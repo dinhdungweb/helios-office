@@ -36,7 +36,7 @@ Chia hai đợt như thiết kế mục 12. Đóng task nào chạy `npm run typ
 | # | Item | Việc | Trạng thái |
 |---|---|---|---|
 | 9 | LV-17 → LV-21, AT-22 | Đơn vắng mặt, OT, giải trình, đổi ca, thôi việc + cập nhật công | |
-| 10 | AP-17, AP-18, AP-20, LV-08 | Chuyển tiếp, duyệt hàng loạt, người theo dõi, đính kèm | |
+| 10 | AP-17, AP-18, AP-20, LV-08 | Chuyển tiếp, duyệt hàng loạt, người theo dõi, đính kèm | ✅ Đã xong trên nhánh Task 10. Typecheck, lint, audit strict và 540 unit + 52 e2e đạt. Chrome đã thử chuyển tiếp giữa hai người, thêm/gỡ người theo dõi, upload/tải file MinIO và duyệt 2 đơn. |
 | 11 | AU-21, AP-21, AP-22, AP-24, AP-26 | Uỷ quyền, quá hạn, trang cảnh báo duyệt, đính kèm email | |
 | 12 | LV-22, LV-23, LV-25 | Đơn công tác, đề xuất chung, lịch nghỉ phòng ban | |
 

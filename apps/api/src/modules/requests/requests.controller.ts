@@ -1,9 +1,11 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
-import { ApiBearerAuth, ApiOkResponse, ApiTags } from "@nestjs/swagger";
+import { BadRequestException, Body, Controller, ForbiddenException, Get, Param, Patch, Post, Query, UseGuards, UploadedFile, UseInterceptors } from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
+import { RequestAttachmentPolicy } from "./request-attachment.policy";
+import { ApiConsumes, ApiBearerAuth, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
-import { CommentDto, CreateRequestDto, ReasonDto, RequestListQueryDto, UpdateRequestDto } from "./requests.dto";
+import { CommentDto, CreateRequestDto, ReasonDto, RequestFollowersDto, RequestListQueryDto, UpdateRequestDto } from "./requests.dto";
 import { RequestsService } from "./requests.service";
 
 // Anyone signed in creates and follows their own requests; seeing other people's needs
@@ -13,7 +15,7 @@ import { RequestsService } from "./requests.service";
 @ApiBearerAuth()
 @Controller("requests")
 export class RequestsController {
-  constructor(private readonly requests: RequestsService) {}
+  constructor(private readonly requests: RequestsService, private readonly attachments: RequestAttachmentPolicy) {}
 
   @Get()
   @ApiOkResponse({ description: "Requests by box: mine, to_approve, processed, following, all (HR, data scope) (LV-03)." })
@@ -25,6 +27,25 @@ export class RequestsController {
   @ApiOkResponse({ description: "Request types that can be created, with the fields workflow conditions can use." })
   types() {
     return this.requests.types();
+  }
+
+  @Get("participants")
+  participants(@CurrentUser() user: AuthenticatedUser) {
+    return this.requests.participants(user);
+  }
+
+  @Patch(":id/followers")
+  followers(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() dto: RequestFollowersDto) {
+    return this.requests.updateFollowers(user, id, dto);
+  }
+
+  @Post(":id/attachments")
+  @ApiConsumes("multipart/form-data")
+  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: 10 * 1024 * 1024, files: 1 } }))
+  attachment(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @UploadedFile() file?: Express.Multer.File) {
+    if (!user.account?.employeeId) throw new ForbiddenException("Tài khoản chưa gắn hồ sơ nhân sự.");
+    if (!file?.size) throw new BadRequestException("Hãy chọn file đính kèm.");
+    return this.attachments.upload(user, id, file);
   }
 
   @Get(":id")

@@ -190,7 +190,7 @@ describe("API authentication and permissions (e2e)", () => {
   });
 
   describe("permission rules for routes guarded in Phase 0", () => {
-    const cases: Array<{ method: "get" | "post"; path: string; body?: Record<string, unknown>; allowed: string[]; denied: string[] }> = [
+    const cases: Array<{ method: "get" | "post" | "patch"; path: string; body?: Record<string, unknown>; allowed: string[]; denied: string[] }> = [
       {
         method: "get",
         path: "/api/v1/payroll-cycles",
@@ -262,6 +262,15 @@ describe("API authentication and permissions (e2e)", () => {
         denied: []
       }
     ];
+
+    const denied = ["token-no-permissions", "token-system-admin"];
+    cases.push(
+      { method: "post", path: "/api/v1/approvals/e2e-id/forward", body: { employeeId: "peer", version: 1 }, allowed: [], denied },
+      { method: "post", path: "/api/v1/approvals/bulk", body: { action: "approve", items: [{ stepId: "step", version: 1 }] }, allowed: [], denied },
+      { method: "patch", path: "/api/v1/requests/e2e-id/followers", body: { employeeIds: ["peer"], version: 1 }, allowed: [], denied },
+      { method: "post", path: "/api/v1/requests/e2e-id/attachments", allowed: [], denied },
+      { method: "get", path: "/api/v1/requests/participants", allowed: [], denied }
+    );
 
     for (const testCase of cases) {
       it(`${testCase.method.toUpperCase()} ${testCase.path}`, async () => {

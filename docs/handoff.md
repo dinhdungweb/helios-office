@@ -8,7 +8,7 @@
 - **Phase 0, 1:** đã đóng, đã merge `main`.
 - **Phase 2 (chấm công):** 33/33 item `done`, gate kỹ thuật pass. **Chưa đóng phase:** còn task 24 (đối chiếu một tháng log máy chấm công thật với bảng công HR tính tay), xem `docs/plans/phase-2.md`.
 - **Phase 3a (engine phê duyệt + nghỉ phép):** xong 2026-11-27, đã thử tay toàn bộ trên DB local. Phase 3 đạt 35/53 item.
-- **Phase 3b:** chưa bắt đầu.
+- **Phase 3b, Task 10:** hoàn thành trên nhánh con `feat/AP-17-forward-bulk-followers` từ `feat/phase-2`. Kiểm tra TypeScript, lint, 540 unit + 52 e2e, audit strict và smoke test Chrome đã đạt. Phase 3 đạt 39/53 item khi tính nhánh Task 10.
 - Kiểm tra lần cuối: typecheck sạch, lint 0 lỗi (88 cảnh báo, ngưỡng 89), 524 unit + 47 e2e pass, `npm run audit:features -- --strict` 0 lỗi.
 
 ## Nguồn sự thật
@@ -27,7 +27,7 @@
 1. **Mở PR** `feat/phase-2` → `main` với nội dung ở mục "PR". Trên máy Windows `gh` chưa đăng nhập và GitHub yêu cầu bật 2FA cho tài khoản `dungdev1010`.
 2. **Phase 3b** (`docs/plans/phase-3.md` task 9–12):
    - Task 9: đơn vắng mặt, làm thêm (OT), giải trình chấm công, đổi ca, thôi việc (LV-17 → LV-21) và cập nhật công cho từng loại (AT-22). Mỗi loại là một `RequestTypeHandler` như `apps/api/src/modules/leave/leave-request.handler.ts`, đăng ký vào `RequestTypeRegistry`. Form web có sẵn dạng tĩnh ở `apps/web/components/user/*-request-create-board.tsx`.
-   - Task 10: chuyển tiếp, duyệt hàng loạt, người theo dõi, đính kèm (AP-17, AP-18, AP-20, LV-08).
+   - Task 10 đã xong trên nhánh con. Chờ review theo quy trình của repo. Không cần migration mới (AP-17, AP-18, AP-20, LV-08).
    - Task 11: uỷ quyền, quá hạn, trang cảnh báo duyệt, đính kèm email (AU-21, AP-21, AP-22, AP-24, AP-26). Bảng `ApprovalDelegation` và phần engine thêm người được uỷ quyền đã có sẵn.
    - Task 12: đơn công tác, đề xuất chung, lịch nghỉ phòng ban (LV-22, LV-23, LV-25).
 3. **Đóng Phase 2** khi có dữ liệu thật cho task 24.

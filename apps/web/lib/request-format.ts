@@ -68,8 +68,12 @@ export type RequestDetail = RequestSummary & {
   requester: Person;
   workflow: { id: string; name: string; version: number } | null;
   steps: RequestStep[];
-  followers: Person[];
+  followers: (Person & { source?: string })[];
+  attachments: { id: string; fileName: string; size: number }[];
   permissions: {
+    canForward: boolean;
+    canManageFollowers: boolean;
+    canAttach: boolean;
     canEdit: boolean;
     canSubmit: boolean;
     canRecall: boolean;

@@ -1,5 +1,7 @@
 "use client";
 
+import { RequestPeopleSelect } from "./request-people-select";
+import { uploadRequestAttachment } from "@/lib/request-attachment-client";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -7,7 +9,7 @@ import { useState, useTransition, type ReactNode } from "react";
 import { CollapseButton } from "@/components/user/collapse-button";
 import { StatusBadge } from "@/components/user/requests-board";
 import { CheckCircle, Clock, FileText, FlowArrow, PaperPlaneTilt, PencilSimple, Trash, WarningCircle, X } from "@/lib/icons";
-import { cancelRequestAction, commentRequestAction, decideRequestAction, recallRequestAction, submitRequestAction, type ActionResult } from "@/lib/request-actions";
+import { cancelRequestAction, commentRequestAction, decideRequestAction, forwardApprovalAction, updateRequestFollowersAction, recallRequestAction, submitRequestAction, type ActionResult } from "@/lib/request-actions";
 import {
   ACTION_LABEL,
   formatDate,
@@ -166,6 +168,11 @@ export function RequestDetailBoard({ request, timeline }: { request: RequestDeta
   const [error, setError] = useState<string | null>(null);
   const [working, startWorking] = useTransition();
   const { permissions } = request;
+  const [forwardTo, setForwardTo] = useState("");
+  const [editingFollowers, setEditingFollowers] = useState(false);
+  const [followerIds, setFollowerIds] = useState<string[]>([]);
+  const [attachment, setAttachment] = useState<File | null>(null);
+  const assigned = request.steps.find((step) => step.id === permissions.myStepId)?.assignees.map((person) => person.id) ?? [];
   const payload = request.payload;
 
   const run = (work: () => Promise<ActionResult>) => {
@@ -286,6 +293,15 @@ export function RequestDetailBoard({ request, timeline }: { request: RequestDeta
         </p>
       ) : null}
 
+      {permissions.canForward && permissions.myStepId ? (
+        <Panel title="Chuyển tiếp duyệt">
+          <RequestPeopleSelect label="Người nhận" value={forwardTo} onChange={setForwardTo} exclude={[request.requester.id, ...assigned]} disabled={working} />
+          <button className="secondary-button" type="button" disabled={working || !forwardTo} onClick={() => run(() => forwardApprovalAction(permissions.myStepId!, forwardTo, request.version))}>
+            Chuyển tiếp
+          </button>
+        </Panel>
+      ) : null}
+
       {tab === "workflow" ? (
         <div className="request-detail-layout">
           <div className="request-detail-main">
@@ -357,6 +373,58 @@ export function RequestDetailBoard({ request, timeline }: { request: RequestDeta
                   </div>
                 ) : null}
               </dl>
+            </Panel>
+
+            <Panel title="Người theo dõi">
+              {request.followers.length ? <ul>{request.followers.map((person) => <li key={person.id}>{person.fullName}</li>)}</ul> : <p>Chưa có người theo dõi.</p>}
+              {permissions.canManageFollowers && (editingFollowers ? (
+                <>
+                  <RequestPeopleSelect
+                    label="Người theo dõi do bạn chọn"
+                    multiple value={followerIds} onChange={setFollowerIds}
+                    existing={request.followers}
+                    exclude={request.followers.filter((person) => person.source !== "requester_choice").map((person) => person.id)}
+                    disabled={working}
+                  />
+                  <button className="secondary-button" type="button" disabled={working} onClick={() => run(async () => {
+                    const result = await updateRequestFollowersAction(request.id, followerIds, request.version);
+                    if (result.ok) setEditingFollowers(false);
+                    return result;
+                  })}>Lưu người theo dõi</button>
+                  <button className="secondary-button" type="button" disabled={working} onClick={() => setEditingFollowers(false)}>Hủy</button>
+                </>
+              ) : (
+                <button className="secondary-button" type="button" onClick={() => {
+                  setFollowerIds(request.followers.filter((person) => person.source === "requester_choice").map((person) => person.id));
+                  setEditingFollowers(true);
+                }}>Sửa người theo dõi</button>
+              ))}
+            </Panel>
+
+            <Panel title="File đính kèm">
+              {request.attachments.length ? <ul>{request.attachments.map((file) => (
+                <li key={file.id}><a href={`/api/files/${encodeURIComponent(file.id)}?download=1`}>{file.fileName}</a></li>
+              ))}</ul> : <p>Chưa có file đính kèm.</p>}
+              {permissions.canAttach ? (
+                <form onSubmit={(event) => {
+                  event.preventDefault();
+                  if (!attachment) return;
+                  const form = event.currentTarget;
+                  run(async () => {
+                    const error = await uploadRequestAttachment(request.id, attachment);
+                    if (error) return { ok: false, error };
+                    setAttachment(null);
+                    form.reset();
+                    return { ok: true, data: null };
+                  });
+                }}>
+                  <label className="leave-field">
+                    <span>Chọn file (tối đa 10 MB)</span>
+                    <input type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.webp" onChange={(event) => setAttachment(event.currentTarget.files?.[0] ?? null)} disabled={working} />
+                  </label>
+                  <button className="secondary-button" type="submit" disabled={working || !attachment}>Tải lên</button>
+                </form>
+              ) : null}
             </Panel>
 
             <Panel title="Chi tiết">
