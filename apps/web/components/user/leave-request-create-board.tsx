@@ -1,5 +1,8 @@
 "use client";
 
+import { RequestPeopleSelect } from "./request-people-select";
+import { uploadRequestAttachment } from "@/lib/request-attachment-client";
+import { submitRequestAction } from "@/lib/request-actions";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -39,6 +42,9 @@ export function LeaveRequestCreateBoard({ leaveTypes, balances, request, loadErr
     : [{ key: 0, fromDate: today(), toDate: today(), fromTime: "", toTime: "" }];
   const [leaveTypeCode, setLeaveTypeCode] = useState(request?.payload.leaveTypeCode ?? leaveTypes[0]?.code ?? "");
   const [rows, setRows] = useState<Row[]>(initialRows);
+  const [savedDraft, setSavedDraft] = useState(request);
+  const [followerIds, setFollowerIds] = useState(request?.followers.filter((person) => person.source === "requester_choice").map((person) => person.id) ?? []);
+  const [files, setFiles] = useState<File[]>([]);
   const [reason, setReason] = useState(request?.payload.reason ?? "");
   const [preview, setPreview] = useState<LeavePreview | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
@@ -85,13 +91,26 @@ export function LeaveRequestCreateBoard({ leaveTypes, balances, request, loadErr
     if (ranges.length === 0) return setSaveError("Hãy nhập ít nhất một khoảng thời gian nghỉ.");
     startSaving(async () => {
       const result = await saveLeaveRequestAction({
-        requestId: request?.id,
-        version: request?.version,
+        requestId: savedDraft?.id,
+        version: savedDraft?.version,
         payload: { leaveTypeCode, ranges, reason: reason.trim() || undefined },
-        followerIds: request?.followers.map((person) => person.id) ?? [],
-        submit
+        followerIds,
+        submit: submit && files.length === 0
       });
       if (!result.ok) return setSaveError(result.error);
+      setSavedDraft(result.data);
+      for (const [index, file] of files.entries()) {
+        const error = await uploadRequestAttachment(result.data.id, file);
+        if (error) {
+          setFiles(files.slice(index));
+          return setSaveError(file.name + " — " + error + " Bản nháp đã được lưu.");
+        }
+      }
+      setFiles([]);
+      if (submit && files.length > 0) {
+        const submitted = await submitRequestAction(result.data.id);
+        if (!submitted.ok) return setSaveError(submitted.error);
+      }
       router.push(`/user/requests/detail?id=${result.data.id}` as Route);
     });
   };
@@ -216,6 +235,14 @@ export function LeaveRequestCreateBoard({ leaveTypes, balances, request, loadErr
           <label className="leave-field leave-description">
             <span>Lý do / mô tả</span>
             <textarea value={reason} onChange={(event) => setReason(event.target.value)} maxLength={5000} placeholder="Nhập lý do nghỉ" aria-label="Lý do nghỉ" />
+          </label>
+        </section>
+
+        <section className="leave-create-section">
+          <RequestPeopleSelect label="Người theo dõi" multiple value={followerIds} onChange={setFollowerIds} existing={request?.followers} disabled={saving} />
+          <label className="leave-field">
+            <span>File đính kèm (tối đa 10 MB mỗi file)</span>
+            <input type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.webp" disabled={saving} onChange={(event) => setFiles(Array.from(event.currentTarget.files ?? []))} />
           </label>
         </section>
 

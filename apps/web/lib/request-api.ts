@@ -79,3 +79,7 @@ export function getBalanceList(params: { year?: number; q?: string; page?: numbe
   if (params.q) query.set("q", params.q);
   return requestJson<BalanceList>(`/leave-balances?${query}`);
 }
+
+export function getRequestParticipants() {
+  return requestJson<{ id: string; fullName: string; code: string }[]>("/requests/participants");
+}
