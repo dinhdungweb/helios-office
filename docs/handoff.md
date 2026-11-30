@@ -7,7 +7,7 @@
 - **`main`:** Phase 0–3 đã đóng (Phase 3 đóng 2026-11-30). Phase 2 có 33/33 item `done` nhưng chưa đóng: còn task 24 (đối chiếu một tháng log máy chấm công thật với bảng HR tính tay), xem `docs/plans/phase-2.md`.
 - **Kiểm thử giao diện Phase 3b:** Codex, PR #7, `docs/test-reports/phase-3b-ui.md` (25/26 PASS; lỗi bộ lọc loại đơn đã sửa ở nhánh `fix/LV-03-type-filter`).
 - **Môi trường Codex riêng:** thư mục `../helios-office-task10`, DB `helios_task10`, Redis db 10, realm `helios-office-task10`, API :4100, web :3100.
-- **Phase 4 (hồ sơ mở rộng & hợp đồng):** chưa bắt đầu, còn 40/52 item.
+- **Phase 4 (hồ sơ mở rộng & hợp đồng):** đang làm trên nhánh `feat/phase-4` (chưa mở PR). Thiết kế đã duyệt: `docs/design/employee-profile-contract.md`; task: `docs/plans/phase-4.md`. Xong task 1–3 (commit `5ead820`, `9ee4a50`) và task 6 (chưa commit). Form tạo hồ sơ chưa thử trên trình duyệt (Chrome đang kết nối nằm trên máy khác, không mở được localhost).
 
 ## Nguồn sự thật
 
@@ -15,14 +15,16 @@
 |---|---|
 | Phạm vi và trạng thái từng chức năng | `docs/backlog.yaml` (`npm run audit:features`, thêm `-- --phase 3`) |
 | Thứ tự phase, điều kiện bắt đầu / đóng | `docs/roadmap.md` |
-| Task chi tiết của phase đang làm | `docs/plans/phase-3.md` |
+| Task chi tiết của phase đang làm | `docs/plans/phase-4.md` |
+| Thiết kế hồ sơ / hợp đồng / mã hoá (Phase 4) | `docs/design/employee-profile-contract.md` |
 | Thiết kế engine phê duyệt (đã duyệt cùng mục 13) | `docs/design/approval-engine.md` |
 | Đã làm gì, theo ngày | `docs/progress-changelog.md` |
 | Quy tắc làm việc trong repo | `CLAUDE.md` / `AGENTS.md` |
 
 ## Việc tiếp theo (theo thứ tự)
 
-1. **Bắt đầu Phase 4** theo quy trình ở `docs/roadmap.md`: chạy `npm run audit:features -- --phase 4`, viết design doc cho trường lương hợp đồng (CT-09) + hồ sơ lương (PY-07) và trường mã hoá (CORE-21), rồi `docs/plans/phase-4.md`.
+1. **Phase 4 task 4** (hồ sơ lương — chuyển nốt `profileData.compensationAmount` đang được mã hoá tại chỗ; làm lại khung "Thông tin lương và phụ cấp" ở tab Hợp đồng của form tạo hồ sơ, nút thêm/xoá của khung này chưa chạy), rồi 5, 7…11. Trước khi làm UI: xem chức năng tương ứng trên https://trial.1office.vn/ (Claude in Chrome, chọn trình duyệt "Browser 2").
+   - Môi trường thật: chạy `npm run migrate:profile-data -w @helios/api -- --dry-run` trên bản sao DB trước, rồi chạy thật. Thoát mã 1 nếu còn hồ sơ trùng số (HR xử lý rồi chạy lại).
 2. Chủ dự án xác nhận: OT tính theo giờ duyệt (chưa đối chiếu giờ chấm); đổi ca chưa có đổi với đồng nghiệp; gộp hai danh bạ chọn người `GET /requests/participants` và `GET /delegations/candidates` (đề xuất: làm cùng danh bạ HR-31).
 3. Chưa gửi thử email quy trình qua SMTP thật (AP-26).
 4. **Đóng Phase 2** khi có dữ liệu thật cho task 24.
@@ -50,6 +52,7 @@ npm run dev            # web :3000, API :4000, worker
 
 - **Trả lời bằng tiếng Việt** (tên kỹ thuật giữ nguyên).
 - **HCNS là nhóm quyền, không phải khu riêng**: màn hình HR đặt trong phân hệ, ẩn hiện theo quyền như 1Office; `/hcns` không dùng nữa.
+- **Giao diện làm giống 1Office**: trước khi làm UI một chức năng, mở trang mẫu https://trial.1office.vn/ (chủ dự án đăng nhập sẵn trên Chrome) xem UI và UX của chức năng đó rồi làm theo.
 - **Cài đặt nằm trong phân hệ của nó** (như 1Office): ví dụ Đơn từ → Cài đặt → Loại nghỉ, Công → Cài đặt. Không đưa vào Cài đặt Nhân sự.
 - Thiết kế Phase 3: đã đồng ý toàn bộ đề xuất ở mục 13 của `docs/design/approval-engine.md` (VÀ trong nhóm / HOẶC giữa nhóm; không có quy trình thì quản lý trực tiếp duyệt; người duyệt trùng người tạo thì bỏ qua, bước cuối thì lên cấp trên; gửi lại thì chạy từ đầu; thời hạn theo giờ đồng hồ; 12 ngày phép + thâm niên, tồn hết hạn 31/03, thử việc chưa dùng được, cấm vượt quỹ; nhân viên không tự huỷ đơn đã duyệt).
 

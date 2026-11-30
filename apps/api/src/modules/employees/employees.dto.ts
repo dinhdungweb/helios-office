@@ -18,6 +18,7 @@ import {
   ValidateNested
 } from "class-validator";
 import { Type } from "class-transformer";
+import { CreateEmployeeRecordsDto } from "../employee-records/employee-records.dto";
 
 export class CreateEmployeeAccountDto {
   @ApiPropertyOptional({ example: "dung.dd" })
@@ -176,6 +177,13 @@ export class CreateEmployeeDto {
   @IsOptional()
   @IsObject()
   profileData?: Record<string, unknown>;
+
+  // Identity documents, bank accounts, relatives… stored encrypted with the new profile (Phase 4 task 6).
+  @ApiPropertyOptional({ type: CreateEmployeeRecordsDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => CreateEmployeeRecordsDto)
+  records?: CreateEmployeeRecordsDto;
 
   @ApiPropertyOptional({ type: CreateEmployeeContractDto })
   @IsOptional()

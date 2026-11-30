@@ -8,6 +8,9 @@ import { COMPANY_SCOPE, type ResolvedScope } from "../../common/data-scope/data-
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { AdminSettingsService } from "../admin-settings/admin-settings.service";
 import { KeycloakAdminService } from "../auth/keycloak-admin.service";
+import { ProfileDataImportService } from "../employee-records/profile-data-import.service";
+import { hasMovableProfileData, splitFromRecords } from "../employee-records/profile-data-split";
+import { redactDeep } from "./employee-redaction";
 import type {
   AttachEmployeeDocumentDto,
   CreateDepartmentDto,
@@ -91,7 +94,8 @@ export class EmployeesService {
     private readonly adminSettings: AdminSettingsService,
     private readonly dataScope: DataScopeService,
     private readonly audit: AuditService,
-    private readonly storage: ObjectStorageService
+    private readonly storage: ObjectStorageService,
+    private readonly profileImport: ProfileDataImportService
   ) {}
 
   async findAll(scope: ResolvedScope = COMPANY_SCOPE) {
@@ -214,6 +218,8 @@ export class EmployeesService {
       await this.assertEmployeeDepartment(dto.departmentId);
       await this.assertEmployeeManager(dto.managerId, undefined);
       const jobCatalog = await this.resolveEmployeeJobCatalog(dto);
+      // Personal numbers in profileData go to the encrypted record tables (Phase 4 task 6).
+      const profileSplit = dto.profileData || dto.records ? splitFromRecords(dto.records, this.profileImport.split(dto.profileData ?? {})) : null;
       const provisionedAccount = dto.createAccount
         ? await this.provisionAccountIdentity(dto)
         : null;
@@ -259,7 +265,7 @@ export class EmployeesService {
           });
         }
 
-        const employee = await tx.employee.create({
+        let employee = await tx.employee.create({
           data: {
             code: dto.code,
             fullName: dto.fullName,
@@ -275,12 +281,17 @@ export class EmployeesService {
             attendanceMode: dto.attendanceMode ?? null,
             payrollTemplate: dto.payrollTemplate ?? null,
             standardWorkdays: dto.standardWorkdays ?? null,
-            profileData: dto.profileData as Prisma.InputJsonValue | undefined,
             departmentId: dto.departmentId,
             managerId: dto.managerId,
             userAccountId
-          }
+          },
+          include: employeeInclude
         });
+
+        const imported = profileSplit ? await this.profileImport.apply(tx, employee, profileSplit) : null;
+        if (imported) {
+          employee = await tx.employee.update({ where: { id: employee.id }, data: { profileData: imported.profileData as Prisma.InputJsonValue }, include: employeeInclude });
+        }
 
         if (dto.contract) {
           await tx.contract.create({
@@ -303,6 +314,7 @@ export class EmployeesService {
             entityId: employee.id,
             afterValue: this.toAuditJson({
               employee,
+              records: imported ? { ...imported.counts, problems: imported.problems.length ? imported.problems : undefined } : undefined,
               auxiliary: {
                 employeeType: dto.employeeType,
                 officialStartDate: dto.officialStartDate,
@@ -354,6 +366,11 @@ export class EmployeesService {
 
     if (dto.managerId !== undefined) {
       await this.assertEmployeeManager(dto.managerId, id);
+    }
+
+    // Personal numbers are changed through /employees/:id/records, where they are encrypted.
+    if (dto.profileData && hasMovableProfileData(dto.profileData, (value) => typeof value === "string" && value.startsWith("pii:"))) {
+      throw new BadRequestException("profileData không được chứa số giấy tờ, ngân hàng, người thân, học vấn, kinh nghiệm hay lương; dùng API hồ sơ /employees/:id/records.");
     }
 
     const jobCatalog = await this.resolveEmployeeJobCatalogForUpdate(before, dto);
@@ -1869,7 +1886,7 @@ export class EmployeesService {
 
   private resolveEmployee(employee: EmployeeWithDepartment) {
     return {
-      ...employee,
+      ...redactDeep(employee),
       name: employee.fullName,
       department: employee.department.name,
       departmentCode: employee.department.code,
@@ -1889,7 +1906,7 @@ export class EmployeesService {
   }
 
   private toAuditJson(value: unknown) {
-    return JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
+    return JSON.parse(JSON.stringify(redactDeep(value))) as Prisma.InputJsonValue;
   }
 
   private async provisionAccountIdentity(dto: CreateEmployeeDto) {

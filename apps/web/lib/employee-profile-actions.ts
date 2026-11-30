@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
+import { RECORD_FIELDS, ROW_FIELD, readRecords, readRows, type Row } from "@/lib/employee-profile-form";
 
 export type EmployeeCreateFormState = {
   ok: boolean;
@@ -20,11 +21,11 @@ const employeeCoreFields = new Set([
   "permissionGroupId", "sendInviteEmail"
 ]);
 
-function readProfileData(formData: FormData) {
-  const profileData: Record<string, string | string[] | boolean> = {};
+function readProfileData(formData: FormData, rows: (group: string) => Row[]) {
+  const profileData: Record<string, unknown> = {};
 
   for (const [key, rawValue] of formData.entries()) {
-    if (key.startsWith("$ACTION_") || employeeCoreFields.has(key) || typeof rawValue !== "string") continue;
+    if (key.startsWith("$ACTION_") || employeeCoreFields.has(key) || RECORD_FIELDS.has(key) || ROW_FIELD.test(key) || typeof rawValue !== "string") continue;
     const value = rawValue.trim();
     if (!value || value === "none") continue;
 
@@ -44,6 +45,11 @@ function readProfileData(formData: FormData) {
   }
 
   profileData.isDigitalContract = formData.has("isDigitalContract");
+  // Not personal numbers: kept with the profile as they are.
+  const party = rows("party");
+  if (party.length) profileData.partyHistory = party;
+  const related = rows("related");
+  if (related.length) profileData.relatedObjects = related;
   return profileData;
 }
 
@@ -171,6 +177,7 @@ export async function createEmployeeProfileAction(
   try {
     const accessToken = await getSessionAccessToken();
     documents = readDocuments(formData);
+    const rows = readRows(formData);
     headers = new Headers({
       "Content-Type": "application/json"
     });
@@ -196,7 +203,8 @@ export async function createEmployeeProfileAction(
       attendanceMode: readOptionalString(formData, "attendanceMode"),
       payrollTemplate: readOptionalString(formData, "payrollTemplate"),
       standardWorkdays: readNumber(formData, "standardWorkdays"),
-      profileData: readProfileData(formData),
+      profileData: readProfileData(formData, rows),
+      records: readRecords(formData, rows, readRequiredString(formData, "fullName")),
       contract: readOptionalString(formData, "contractType") && readOptionalString(formData, "contractStartDate")
         ? {
             type: readRequiredString(formData, "contractType"),
@@ -234,9 +242,13 @@ export async function createEmployeeProfileAction(
   }
 
   if (!response.ok) {
+    // 400 / 409 carry a message worth showing (a number already on another profile, a malformed number…).
+    const body = (await response.json().catch(() => null)) as { message?: string | string[] } | null;
+    // class-validator prefixes nested messages with their path ("records.bankAccounts.0.").
+    const message = (Array.isArray(body?.message) ? body.message : body?.message ? [body.message] : []).map((item) => item.replace(/^(?:[A-Za-z]+\.(?:\d+\.)?)+/, "")).join(". ");
     return {
       ok: false,
-      error: friendlyMutationError(response.status)
+      error: (response.status === 400 || response.status === 409) && message && !/already exists$/.test(message) ? message : friendlyMutationError(response.status)
     };
   }
 

@@ -12592,6 +12592,31 @@
   border-radius: 999px;
 }
 
+.personnel-create-add-row,
+.personnel-create-row-remove {
+  cursor: pointer;
+}
+
+.personnel-create-add-row:hover {
+  background: var(--color-surface-raised, var(--color-surface-muted));
+  border-color: var(--color-text-secondary);
+}
+
+.personnel-create-row-remove:hover {
+  color: var(--color-danger, var(--color-text-primary));
+}
+
+/* Repeated rows (Phase 4 task 6): like 1Office, the column labels show above the first row only. */
+.is-repeat > .personnel-create-field > span,
+.is-repeat > .personnel-create-search-field .personnel-create-field > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
 .personnel-create-note {
   width: 550px;
 }

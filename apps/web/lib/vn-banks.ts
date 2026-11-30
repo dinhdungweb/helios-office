@@ -1,0 +1,53 @@
+import type { FormSelectOption } from "@/components/ui/form-controls";
+
+// Banks for the bank account rows of a personnel profile, shown like 1Office: the short name people
+// know, with the full name under it. The short name is what is stored (EmployeeBankAccount.bankName).
+const BANKS: [short: string, full: string][] = [
+  ["Vietcombank", "Ngân hàng TMCP Ngoại thương Việt Nam"],
+  ["VietinBank", "Ngân hàng TMCP Công thương Việt Nam"],
+  ["BIDV", "Ngân hàng TMCP Đầu tư và Phát triển Việt Nam"],
+  ["Agribank", "Ngân hàng Nông nghiệp và Phát triển Nông thôn Việt Nam"],
+  ["Techcombank", "Ngân hàng TMCP Kỹ thương Việt Nam"],
+  ["MB", "Ngân hàng TMCP Quân đội"],
+  ["ACB", "Ngân hàng TMCP Á Châu"],
+  ["VPBank", "Ngân hàng TMCP Việt Nam Thịnh Vượng"],
+  ["TPBank", "Ngân hàng TMCP Tiên Phong"],
+  ["Sacombank", "Ngân hàng TMCP Sài Gòn Thương Tín"],
+  ["HDBank", "Ngân hàng TMCP Phát triển TP. Hồ Chí Minh"],
+  ["VIB", "Ngân hàng TMCP Quốc tế Việt Nam"],
+  ["SHB", "Ngân hàng TMCP Sài Gòn – Hà Nội"],
+  ["SeABank", "Ngân hàng TMCP Đông Nam Á"],
+  ["MSB", "Ngân hàng TMCP Hàng Hải Việt Nam"],
+  ["OCB", "Ngân hàng TMCP Phương Đông"],
+  ["Eximbank", "Ngân hàng TMCP Xuất Nhập khẩu Việt Nam"],
+  ["LPBank", "Ngân hàng TMCP Lộc Phát Việt Nam"],
+  ["SCB", "Ngân hàng TMCP Sài Gòn"],
+  ["Nam A Bank", "Ngân hàng TMCP Nam Á"],
+  ["Bac A Bank", "Ngân hàng TMCP Bắc Á"],
+  ["ABBANK", "Ngân hàng TMCP An Bình"],
+  ["PVcomBank", "Ngân hàng TMCP Đại Chúng Việt Nam"],
+  ["VietABank", "Ngân hàng TMCP Việt Á"],
+  ["Viet Capital Bank", "Ngân hàng TMCP Bản Việt"],
+  ["Kienlongbank", "Ngân hàng TMCP Kiên Long"],
+  ["NCB", "Ngân hàng TMCP Quốc Dân"],
+  ["BaoViet Bank", "Ngân hàng TMCP Bảo Việt"],
+  ["Saigonbank", "Ngân hàng TMCP Sài Gòn Công Thương"],
+  ["PGBank", "Ngân hàng TMCP Thịnh vượng và Phát triển"],
+  ["VietBank", "Ngân hàng TMCP Việt Nam Thương Tín"],
+  ["CBBank", "Ngân hàng Thương mại TNHH MTV Xây dựng Việt Nam"],
+  ["OceanBank", "Ngân hàng Thương mại TNHH MTV Đại Dương"],
+  ["GPBank", "Ngân hàng Thương mại TNHH MTV Dầu Khí Toàn Cầu"],
+  ["VDB", "Ngân hàng Phát triển Việt Nam"],
+  ["VBSP", "Ngân hàng Chính sách Xã hội"],
+  ["HSBC", "Ngân hàng TNHH MTV HSBC (Việt Nam)"],
+  ["Standard Chartered", "Ngân hàng TNHH MTV Standard Chartered (Việt Nam)"],
+  ["Shinhan Bank", "Ngân hàng TNHH MTV Shinhan Việt Nam"],
+  ["Woori Bank", "Ngân hàng TNHH MTV Woori Việt Nam"],
+  ["UOB", "Ngân hàng TNHH MTV UOB Việt Nam"],
+  ["Public Bank", "Ngân hàng TNHH MTV Public Việt Nam"],
+  ["CIMB", "Ngân hàng TNHH MTV CIMB Việt Nam"],
+  ["Cake by VPBank", "Ngân hàng số Cake by VPBank"],
+  ["Timo", "Ngân hàng số Timo (Bản Việt)"]
+];
+
+export const VN_BANK_OPTIONS: FormSelectOption[] = BANKS.map(([short, full]) => ({ value: short, label: short, description: full }));

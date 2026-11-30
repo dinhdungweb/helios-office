@@ -144,7 +144,7 @@ modules:
         title: Mã hoá trường nhạy cảm (CCCD, tài khoản ngân hàng, lương)
         phase: 4
         status: partial
-        note: "Phase 4 task 1: PiiCipherService (AES-256-GCM, AAD theo bảng + cột, xoay khoá qua PII_ENCRYPTION_KEYS_OLD, HMAC index PII_INDEX_KEY, bắt buộc khoá ở production) + khoá quyền permission.employees-sensitive.view/manage, permission.salary.view/manage. Còn: dùng cho các bảng giấy tờ, ngân hàng, người thân, hồ sơ lương (task 3–4) và chuyển profileData (task 6)"
+        note: "Phase 4 task 1: PiiCipherService (AES-256-GCM, AAD theo bảng + cột, xoay khoá qua PII_ENCRYPTION_KEYS_OLD, HMAC index PII_INDEX_KEY, bắt buộc khoá ở production) + khoá quyền permission.employees-sensitive.view/manage, permission.salary.view/manage. Task 3: giấy tờ, MST, BHXH, ngân hàng, người thân mã hoá. Task 6: form tạo hồ sơ gửi records có cấu trúc, API tách profileData cũ vào bảng mã hoá, npm run migrate:profile-data (chạy lại an toàn, xoá số khỏi audit log cũ), GET /employees và audit log không còn trả bản mã hoá / blind index. Còn: hồ sơ lương (task 4) — tới lúc đó profileData.compensationAmount được mã hoá tại chỗ"
       - id: CORE-22
         title: Tách globals.css (~24k dòng) theo component/màn hình
         phase: 9

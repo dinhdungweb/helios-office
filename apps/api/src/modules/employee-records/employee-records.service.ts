@@ -24,7 +24,7 @@ export const SENSITIVE_MANAGE_PERMISSIONS = ["permission.employees-sensitive.man
 
 export type RecordAccess = { isSelf: boolean; canView: boolean; canManage: boolean; canViewSensitive: boolean; canManageSensitive: boolean };
 
-const F = {
+export const RECORD_PII_FIELDS = {
   document: { table: "EmployeeIdentityDocument", column: "number" },
   taxCode: { table: "Employee", column: "taxCode" },
   socialInsurance: { table: "Employee", column: "socialInsuranceNumber" },
@@ -32,6 +32,7 @@ const F = {
   relativeIdentity: { table: "EmployeeRelative", column: "identityNumber" },
   relativeTax: { table: "EmployeeRelative", column: "taxCode" }
 } satisfies Record<string, PiiField>;
+const F = RECORD_PII_FIELDS;
 
 const day = (value: string | null | undefined) => (value === undefined ? undefined : value ? new Date(`${value}T00:00:00.000Z`) : null);
 const iso = (value: Date | null) => (value ? value.toISOString().slice(0, 10) : null);

@@ -1,3 +1,4 @@
+import { redactDeep } from "../employees/employee-redaction";
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { AccountLifecycleStatus, PermissionGroupStatus, Prisma } from "@prisma/client";
@@ -1078,7 +1079,8 @@ export class AccountAccessService {
   }
 
   private toAuditJson(value: unknown) {
-    return JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
+    // An account snapshot may carry its employee row: no personal numbers in the audit log.
+    return JSON.parse(JSON.stringify(redactDeep(value))) as Prisma.InputJsonValue;
   }
 
   private isUniqueConstraintOn(error: unknown, field: string) {

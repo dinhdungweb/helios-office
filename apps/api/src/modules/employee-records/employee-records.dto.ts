@@ -93,3 +93,15 @@ export class ExperienceDto {
 }
 
 export class UpdateExperienceDto extends PartialType(ExperienceDto) {}
+
+// Phase 4 task 6: the records typed in the "Thêm hồ sơ" form, sent with POST /employees and stored
+// (encrypted) together with the new profile.
+export class CreateEmployeeRecordsDto {
+  @ApiPropertyOptional({ type: [IdentityDocumentDto] }) @IsOptional() @IsArray() @ArrayMaxSize(20) @ValidateNested({ each: true }) @Type(() => IdentityDocumentDto) identityDocuments?: IdentityDocumentDto[];
+  @ApiPropertyOptional({ example: "8012345678" }) @IsOptional() @Matches(NUMBER, { message: "Mã số thuế chỉ gồm chữ, số (3–40 ký tự)." }) taxCode?: string;
+  @ApiPropertyOptional({ example: "7912345678" }) @IsOptional() @Matches(NUMBER, { message: "Số sổ BHXH chỉ gồm chữ, số (3–40 ký tự)." }) socialInsuranceNumber?: string;
+  @ApiPropertyOptional({ type: [BankAccountDto] }) @IsOptional() @IsArray() @ArrayMaxSize(5) @ValidateNested({ each: true }) @Type(() => BankAccountDto) bankAccounts?: BankAccountDto[];
+  @ApiPropertyOptional({ type: [RelativeDto] }) @IsOptional() @IsArray() @ArrayMaxSize(30) @ValidateNested({ each: true }) @Type(() => RelativeDto) relatives?: RelativeDto[];
+  @ApiPropertyOptional({ type: [QualificationDto] }) @IsOptional() @IsArray() @ArrayMaxSize(30) @ValidateNested({ each: true }) @Type(() => QualificationDto) qualifications?: QualificationDto[];
+  @ApiPropertyOptional({ type: [ExperienceDto] }) @IsOptional() @IsArray() @ArrayMaxSize(30) @ValidateNested({ each: true }) @Type(() => ExperienceDto) experiences?: ExperienceDto[];
+}

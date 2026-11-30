@@ -13,7 +13,7 @@ Nhánh: `feat/phase-4`. Thiết kế (đã duyệt 2026-11-30): [employee-profil
 | 3 | HR-23 → HR-26 | Người thân, bằng cấp, kinh nghiệm, ngân hàng, giấy tờ tuỳ thân + MST / BHXH; API + UI trong trang hồ sơ | Unit, e2e quyền (che số với người không có quyền) | ✅ 2026-11-30: 5 bảng + 2 cột mã hoá (migration `20261130030000_employee_records`), `apps/api/src/modules/employee-records/` (7 unit), khung trên tab Sơ yếu lý lịch. Thử API thật: DB chỉ có bản mã hoá, chính mình thấy đủ số, quản lý chỉ thấy `•••• 1234`, sửa không có quyền → 403. Giao diện chưa thử trên trình duyệt. Thêm item HR-37 |
 | 4 | PY-07, CT-09 | Danh mục thành phần lương tối thiểu, hồ sơ lương theo ngày hiệu lực, `salaryAt` | Unit bảng trường hợp ngày biên | |
 | 5 | CT-02 → CT-08, CT-12 | Loại hợp đồng, hợp đồng đầy đủ, gia hạn, chấm dứt, phụ lục, scan | Unit (chồng ngày, gia hạn, hết hạn) | |
-| 6 | — | Script chuyển `profileData` + form tạo hồ sơ gửi dữ liệu có cấu trúc | Chạy hai lần không trùng; không còn khoá nhạy cảm | |
+| 6 | — | Script chuyển `profileData` + form tạo hồ sơ gửi dữ liệu có cấu trúc | Chạy hai lần không trùng; không còn khoá nhạy cảm | ✅ API tách profileData + records có cấu trúc, `migrate:profile-data`, form tạo hồ sơ thêm/xoá dòng như 1Office |
 | 7 | HR-18, HR-19 | Quá trình công tác tự ghi; đơn `personnel_decision` | Unit | |
 | 8 | HR-17, AU-22 | Luồng nghỉ việc chung, job khoá tài khoản, nối LV-21 | Unit + thử API | |
 | 9 | HR-27, HR-28, CT-14 | Hồ sơ của tôi, đơn `profile_change`, hợp đồng của tôi | E2E quyền bản thân / HR / quản lý | |

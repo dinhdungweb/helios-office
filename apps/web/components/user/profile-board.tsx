@@ -35,7 +35,7 @@ import { CollapseButton } from "@/components/user/collapse-button";
 import { Badge } from "@/components/ui/badge";
 import type { EmployeeDirectoryRecord } from "@/lib/employee-directory-api";
 import { EmployeeRecordsPanels } from "@/components/user/employee-records-panels";
-import type { EmployeeRecords } from "@/lib/employee-records";
+import { shown, type EmployeeRecords } from "@/lib/employee-records";
 
 type ProfileInfoRow = {
   label: string;
@@ -985,7 +985,7 @@ function ResumeFieldGrid({ fields }: { fields: Array<{ label: string; value: str
   );
 }
 
-function ResumeInfoPanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
+function ResumeInfoPanel({ employee, records }: { employee?: EmployeeDirectoryRecord; records?: EmployeeRecords | null }) {
   const fields = employee ? [
     { label: "Dân tộc", value: profileValue(employee, "ethnicity") },
     { label: "Tôn giáo", value: profileValue(employee, "religion") },
@@ -994,7 +994,8 @@ function ResumeInfoPanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
     { label: "Chỗ ở hiện nay", value: profileValue(employee, "currentAddress") },
     { label: "Thường trú", value: profileValue(employee, "permanentAddress") },
     { label: "Quốc tịch", value: profileValue(employee, "nationality") },
-    { label: "Mã số thuế cá nhân", value: profileValue(employee, "taxCode") },
+    // Encrypted since Phase 4 (task 6): read from the records API, masked by permission.
+    { label: "Mã số thuế cá nhân", value: records ? shown(records.identity.taxCode).replace("—", "--") : "--" },
     { label: "Loại lao động", value: profileValue(employee, "laborType") },
     { label: "Vùng lương tối thiểu", value: profileValue(employee, "minimumWageRegion") },
     { label: "Trình độ phổ thông", value: profileValue(employee, "generalEducation") },
@@ -1671,7 +1672,7 @@ function ProfileResumeContent({ employee, records, recordsError }: { employee?: 
   return (
     <section className="employee-profile-resume-grid" aria-label="Sơ yếu lý lịch">
       <div className="employee-profile-column">
-        <ResumeInfoPanel employee={employee} />
+        <ResumeInfoPanel employee={employee} records={records} />
         {employee ? (
           records ? (
             <EmployeeRecordsPanels employeeId={employee.id} records={records} />

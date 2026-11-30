@@ -1,12 +1,13 @@
 "use client";
 
-import { useActionState, useEffect, useId, useState } from "react";
+import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { FormCheckbox, FormDatePicker, FormSelect, formatDateInputValue, type FormSelectOption } from "@/components/ui/form-controls";
 import { createEmployeeProfileAction, type EmployeeCreateFormState } from "@/lib/employee-profile-actions";
 import type { EmployeeCreateData } from "@/lib/employee-profile-api";
 import { CaretDown, CheckCircle, MagnifyingGlass, Paperclip, Plus, UploadSimple, X } from "@/lib/icons";
+import { VN_BANK_OPTIONS } from "@/lib/vn-banks";
 
 const initialState: EmployeeCreateFormState = { ok: false };
 
@@ -76,7 +77,22 @@ const simpleOptions = {
     { value: "fixed", label: "Lương cố định" },
     { value: "hourly", label: "Theo giờ" },
     { value: "commission", label: "Theo doanh số" }
-  ]
+  ],
+  // Values match EmployeeRelative.relation.
+  relations: [
+    { value: "father", label: "Bố" },
+    { value: "mother", label: "Mẹ" },
+    { value: "spouse", label: "Vợ / chồng" },
+    { value: "child", label: "Con" },
+    { value: "sibling", label: "Anh chị em" },
+    { value: "other", label: "Khác" }
+  ],
+  studyModes: ["Chính quy", "Tại chức", "Liên thông", "Văn bằng 2", "Từ xa", "Ngắn hạn"].map((label) => ({ value: label, label })),
+  degrees: ["Trung cấp", "Cao đẳng", "Đại học", "Thạc sĩ", "Tiến sĩ", "Khác"].map((label) => ({ value: label, label })),
+  passportTypes: ["Phổ thông", "Công vụ", "Ngoại giao"].map((label) => ({ value: label, label })),
+  passportPlaces: ["Cục Quản lý xuất nhập cảnh", "Phòng Quản lý xuất nhập cảnh Công an tỉnh", "Cơ quan đại diện Việt Nam ở nước ngoài"].map((label) => ({ value: label, label })),
+  partyTypes: ["Đảng viên dự bị", "Đảng viên chính thức"].map((label) => ({ value: label, label })),
+  certificateTypes: ["Chứng chỉ ngoại ngữ", "Chứng chỉ tin học", "Chứng chỉ hành nghề", "Chứng chỉ chuyên môn", "Khác"].map((label) => ({ value: label, label }))
 } satisfies Record<string, FormSelectOption[]>;
 
 function todayValue() {
@@ -225,11 +241,47 @@ function Section({ children, title }: { children: ReactNode; title: string }) {
   );
 }
 
-function AddRowButton({ label }: { label: string }) {
+function AddRowButton({ label, onClick }: { label: string; onClick?: () => void }) {
   return (
-    <button className="personnel-create-add-row" type="button" aria-label={label}>
+    <button className="personnel-create-add-row" type="button" aria-label={label} title={label} onClick={onClick}>
       <Plus size={17} weight="duotone" aria-hidden="true" />
     </button>
+  );
+}
+
+type RowName = (field: string) => string;
+
+// A group of rows the user adds with (+) and removes with ×, like 1Office. Fields are named
+// `group[rowId][field]`; the column labels show on the first row only (later rows keep them for
+// screen readers). Removing every row is allowed: the group is then simply not sent.
+function RepeatableRows({
+  addLabel,
+  children,
+  group,
+  removeLabel,
+  rowClassName
+}: {
+  addLabel: string;
+  children: (name: RowName) => ReactNode;
+  group: string;
+  removeLabel: string;
+  rowClassName: string;
+}) {
+  const [rows, setRows] = useState<number[]>([0]);
+  const nextRow = useRef(1);
+
+  return (
+    <>
+      {rows.map((rowId, position) => (
+        <div className={position > 0 ? `${rowClassName} is-repeat` : rowClassName} key={rowId} role="group" aria-label={`${removeLabel.replace(/^Xóa /, "")} ${position + 1}`}>
+          {children((field) => `${group}[${rowId}][${field}]`)}
+          <button className="personnel-create-row-remove" type="button" aria-label={`${removeLabel} ${position + 1}`} title={removeLabel} onClick={() => setRows((current) => current.filter((id) => id !== rowId))}>
+            <X size={18} weight="duotone" aria-hidden="true" />
+          </button>
+        </div>
+      ))}
+      <AddRowButton label={addLabel} onClick={() => setRows((current) => [...current, nextRow.current++])} />
+    </>
   );
 }
 
@@ -309,23 +361,21 @@ function AttachmentsTab() {
 function RelatedObjectsTab() {
   return (
     <div className="personnel-create-related-list">
-      <div className="personnel-create-related-row">
-        <SelectField
-          className="personnel-create-related-select"
-          label=""
-          name="relatedObject1"
-          options={[
-            { value: "manager", label: "Người quản lý trực tiếp" },
-            { value: "mentor", label: "Người hướng dẫn" },
-            { value: "employee", label: "Nhân sự liên quan" }
-          ]}
-          placeholder="Đối tượng liên quan"
-        />
-        <button className="personnel-create-row-remove" type="button" aria-label="Xóa đối tượng liên quan">
-          <X size={18} weight="duotone" aria-hidden="true" />
-        </button>
-      </div>
-      <AddRowButton label="Thêm đối tượng liên quan" />
+      <RepeatableRows group="related" rowClassName="personnel-create-related-row" addLabel="Thêm đối tượng liên quan" removeLabel="Xóa đối tượng liên quan">
+        {(name) => (
+          <SelectField
+            className="personnel-create-related-select"
+            label=""
+            name={name("kind")}
+            options={[
+              { value: "manager", label: "Người quản lý trực tiếp" },
+              { value: "mentor", label: "Người hướng dẫn" },
+              { value: "employee", label: "Nhân sự liên quan" }
+            ]}
+            placeholder="Đối tượng liên quan"
+          />
+        )}
+      </RepeatableRows>
     </div>
   );
 }
@@ -474,50 +524,50 @@ export function PersonnelProfileCreateBoard({ data }: { data: EmployeeCreateData
             <UploadBox label="Ảnh CC/CCCD/CMND mặt sau" name="identityBackImage" />
           </div>
           <div className="personnel-create-grid">
-            <SelectField name="passportType" options={[{ value: "ordinary", label: "Loại hộ chiếu" }]} placeholder="Loại hộ chiếu" />
+            <SelectField name="passportType" options={simpleOptions.passportTypes} placeholder="Loại hộ chiếu" />
             <TextField name="passportNumber" placeholder="Số hộ chiếu" />
             <DateField name="passportIssuedDate" placeholder="Ngày cấp" />
             <DateField name="passportExpiredDate" placeholder="Ngày hết hạn" />
-            <SelectField name="passportIssuedPlace" options={[{ value: "vn", label: "Nơi cấp" }]} placeholder="Nơi cấp" />
+            <SelectField name="passportIssuedPlace" options={simpleOptions.passportPlaces} placeholder="Nơi cấp" />
           </div>
           <UploadBox label="Ảnh hộ chiếu" name="passportImage" />
         </Section>
 
         <Section title="Thông tin ngân hàng">
-          <div className="personnel-create-grid personnel-create-grid--bank">
-            <TextField label="Số tài khoản" name="bankAccountNumber" />
-            <TextField label="Tên tài khoản" name="bankAccountName" placeholder="Tên tài khoản" />
-            <SelectField label="Ngân hàng" name="bankName" options={[{ value: "none", label: "Chọn ngân hàng" }]} placeholder="Chọn ngân hàng" />
-            <TextField label="Chi nhánh" name="bankBranch" />
-            <button className="personnel-create-row-remove" type="button" aria-label="Xóa thông tin ngân hàng">
-              <X size={18} weight="duotone" aria-hidden="true" />
-            </button>
-          </div>
-          <AddRowButton label="Thêm thông tin ngân hàng" />
+          <RepeatableRows group="bank" rowClassName="personnel-create-grid personnel-create-grid--bank" addLabel="Thêm thông tin ngân hàng" removeLabel="Xóa tài khoản ngân hàng">
+            {(name) => (
+              <>
+                <TextField label="Số tài khoản" name={name("accountNumber")} placeholder="9704723923523" />
+                <TextField label="Tên tài khoản" name={name("accountName")} placeholder="NGUYEN VAN A" />
+                <SelectField label="Ngân hàng" name={name("bankName")} options={VN_BANK_OPTIONS} placeholder="Chọn ngân hàng" />
+                <TextField label="Chi nhánh" name={name("bankBranch")} placeholder="Thanh Xuân" />
+              </>
+            )}
+          </RepeatableRows>
         </Section>
 
         <Section title="Thông tin giấy phép lao động">
-          <div className="personnel-create-grid personnel-create-grid--permit">
-            <TextField label="Số giấy phép lao động" name="workPermitNumber" placeholder="Nhập số giấy phép lao động" />
-            <DateField label="Ngày cấp" name="workPermitIssuedDate" />
-            <DateField label="Ngày hết hạn" name="workPermitExpiredDate" />
-            <button className="personnel-create-row-remove" type="button" aria-label="Xóa giấy phép lao động">
-              <X size={18} weight="duotone" aria-hidden="true" />
-            </button>
-          </div>
-          <AddRowButton label="Thêm giấy phép lao động" />
+          <RepeatableRows group="workPermit" rowClassName="personnel-create-grid personnel-create-grid--permit" addLabel="Thêm giấy phép lao động" removeLabel="Xóa giấy phép lao động">
+            {(name) => (
+              <>
+                <TextField label="Số giấy phép lao động" name={name("number")} placeholder="Nhập số giấy phép lao động" />
+                <DateField label="Ngày cấp" name={name("issuedDate")} placeholder="dd/mm/yyyy" />
+                <DateField label="Ngày hết hạn" name={name("expiryDate")} placeholder="dd/mm/yyyy" />
+              </>
+            )}
+          </RepeatableRows>
         </Section>
 
         <Section title="Thông tin Thị Thực/Tạm trú">
-          <div className="personnel-create-grid personnel-create-grid--permit">
-            <TextField label="Số Thị Thực/Tạm trú" name="visaNumber" placeholder="Nhập số Thị Thực/Tạm trú" />
-            <DateField label="Ngày cấp" name="visaIssuedDate" />
-            <DateField label="Ngày hết hạn" name="visaExpiredDate" />
-            <button className="personnel-create-row-remove" type="button" aria-label="Xóa thị thực">
-              <X size={18} weight="duotone" aria-hidden="true" />
-            </button>
-          </div>
-          <AddRowButton label="Thêm thị thực" />
+          <RepeatableRows group="visa" rowClassName="personnel-create-grid personnel-create-grid--permit" addLabel="Thêm thị thực" removeLabel="Xóa thị thực">
+            {(name) => (
+              <>
+                <TextField label="Số Thị Thực/Tạm trú" name={name("number")} placeholder="Nhập số Thị Thực/Tạm trú" />
+                <DateField label="Ngày cấp" name={name("issuedDate")} placeholder="dd/mm/yyyy" />
+                <DateField label="Ngày hết hạn" name={name("expiryDate")} placeholder="dd/mm/yyyy" />
+              </>
+            )}
+          </RepeatableRows>
         </Section>
 
         <Section title="Thông tin liên hệ">
@@ -532,86 +582,90 @@ export function PersonnelProfileCreateBoard({ data }: { data: EmployeeCreateData
         </Section>
 
         <Section title="Thông tin gia đình & người phụ thuộc">
-          <div className="personnel-create-wide-row">
-            <SelectField label="Mối quan hệ" name="familyRelation" options={[{ value: "parent", label: "Chọn" }]} placeholder="Chọn" />
-            <TextField label="Họ và tên" name="familyName" />
-            <DateField label="Ngày sinh" name="familyBirthDate" />
-            <TextField label="Điện thoại" name="familyPhone" placeholder="098..." />
-            <TextField label="CMT/Căn cước" name="familyIdentity" />
-            <DateField label="Ngày cấp" name="familyIdentityDate" />
-            <SearchField label="Nơi cấp" name="familyIdentityPlace" placeholder="Chọn nơi cấp" />
-            <SelectField label="Phụ thuộc" name="familyDependent" options={simpleOptions.yesNo} defaultValue="no" />
-            <DateField label="Từ ngày" name="familyFromDate" />
-            <DateField label="Đến ngày" name="familyToDate" />
-            <TextField label="Mã số thuế" name="familyTaxCode" placeholder="Nhập mã số" />
-          </div>
-          <AddRowButton label="Thêm người phụ thuộc" />
+          <RepeatableRows group="family" rowClassName="personnel-create-wide-row personnel-create-wide-row--family" addLabel="Thêm người thân" removeLabel="Xóa người thân">
+            {(name) => (
+              <>
+                <SelectField label="Mối quan hệ" name={name("relation")} options={simpleOptions.relations} placeholder="Chọn" />
+                <TextField label="Họ và tên" name={name("fullName")} placeholder="Nguyễn Văn A" />
+                <DateField label="Ngày sinh" name={name("birthDate")} placeholder="dd/mm/yyyy" />
+                <TextField label="Điện thoại" name={name("phone")} placeholder="098..." />
+                <TextField label="CMT/Căn cước" name={name("identityNumber")} placeholder="Nhập số" />
+                <DateField label="Ngày cấp" name={name("identityIssuedDate")} placeholder="dd/mm/yyyy" />
+                <TextField label="Nơi cấp" name={name("identityIssuedPlace")} placeholder="Nhập nơi cấp" />
+                <SelectField label="Người phụ thuộc" name={name("isDependent")} options={simpleOptions.yesNo} defaultValue="no" />
+                <DateField label="Phụ thuộc từ ngày" name={name("dependentFrom")} placeholder="dd/mm/yyyy" />
+                <DateField label="Đến ngày" name={name("dependentTo")} placeholder="dd/mm/yyyy" />
+                <TextField label="Mã số thuế" name={name("taxCode")} placeholder="Nhập mã số" />
+                <TextField label="Nghề nghiệp" name={name("occupation")} placeholder="Nhập nghề nghiệp" />
+              </>
+            )}
+          </RepeatableRows>
         </Section>
 
         <Section title="Quá trình học tập">
-          <div className="personnel-create-wide-row personnel-create-wide-row--study">
-            <DateField label="Từ ngày" name="studyFrom" placeholder="mm/yyyy" />
-            <DateField label="Đến ngày" name="studyTo" placeholder="mm/yyyy" />
-            <SelectField label="Hình thức đào tạo" name="studyType" options={[{ value: "none", label: "Chọn hình thức" }]} />
-            <TextField label="Chuyên ngành" name="studyMajor" placeholder="Chọn chuyên ngành" />
-            <SelectField label="Trình độ học vấn" name="studyLevel" options={[{ value: "none", label: "Chọn trình độ" }]} />
-            <TextField label="Nơi đào tạo" name="studyPlace" placeholder="Chọn nơi đào tạo" />
-            <button className="personnel-create-row-remove" type="button" aria-label="Xóa quá trình học tập">
-              <X size={18} weight="duotone" aria-hidden="true" />
-            </button>
-          </div>
-          <AddRowButton label="Thêm quá trình học tập" />
+          <RepeatableRows group="study" rowClassName="personnel-create-wide-row personnel-create-wide-row--study" addLabel="Thêm quá trình học tập" removeLabel="Xóa quá trình học tập">
+            {(name) => (
+              <>
+                <DateField label="Từ ngày" name={name("fromDate")} placeholder="dd/mm/yyyy" />
+                <DateField label="Đến ngày" name={name("toDate")} placeholder="dd/mm/yyyy" />
+                <SelectField label="Hình thức đào tạo" name={name("mode")} options={simpleOptions.studyModes} placeholder="Chọn hình thức" />
+                <TextField label="Chuyên ngành" name={name("major")} placeholder="Nhập chuyên ngành" />
+                <SelectField label="Trình độ" name={name("level")} options={simpleOptions.degrees} placeholder="Chọn trình độ" />
+                <TextField label="Nơi đào tạo" name={name("institution")} placeholder="Nhập nơi đào tạo" />
+              </>
+            )}
+          </RepeatableRows>
         </Section>
 
         <Section title="Lịch sử đảng viên">
-          <div className="personnel-create-wide-row personnel-create-wide-row--party">
-            <TextField label="Số thẻ" name="partyCardNumber" placeholder="Nhập số thẻ" />
-            <SelectField label="Hình thức" name="partyType" options={[{ value: "none", label: "Chọn hình thức" }]} />
-            <DateField label="Từ ngày" name="partyFrom" />
-            <DateField label="Đến ngày" name="partyTo" />
-            <TextField label="Nơi kết nạp" name="partyJoinPlace" placeholder="Nhập nơi kết nạp" />
-            <TextField label="Nơi điều chuyển" name="partyTransferPlace" placeholder="Nhập nơi điều chuyển" />
-            <button className="personnel-create-row-remove" type="button" aria-label="Xóa lịch sử đảng viên">
-              <X size={18} weight="duotone" aria-hidden="true" />
-            </button>
-          </div>
-          <AddRowButton label="Thêm lịch sử đảng viên" />
+          <RepeatableRows group="party" rowClassName="personnel-create-wide-row personnel-create-wide-row--party" addLabel="Thêm lịch sử đảng viên" removeLabel="Xóa lịch sử đảng viên">
+            {(name) => (
+              <>
+                <TextField label="Số thẻ" name={name("cardNumber")} placeholder="Nhập số thẻ" />
+                <SelectField label="Hình thức" name={name("type")} options={simpleOptions.partyTypes} placeholder="Chọn hình thức" />
+                <DateField label="Từ ngày" name={name("fromDate")} placeholder="dd/mm/yyyy" />
+                <DateField label="Đến ngày" name={name("toDate")} placeholder="dd/mm/yyyy" />
+                <TextField label="Nơi kết nạp" name={name("joinPlace")} placeholder="Nhập nơi kết nạp" />
+                <TextField label="Nơi điều chuyển" name={name("transferPlace")} placeholder="Nhập nơi điều chuyển" />
+              </>
+            )}
+          </RepeatableRows>
         </Section>
 
         <Section title="Kinh nghiệm làm việc">
-          <div className="personnel-create-wide-row personnel-create-wide-row--experience">
-            <DateField label="Từ tháng" name="experienceFrom" placeholder="mm/yyyy" />
-            <DateField label="Đến tháng" name="experienceTo" placeholder="mm/yyyy" />
-            <TextField label="Công ty" name="experienceCompany" />
-            <TextField label="Vị trí" name="experiencePosition" />
-            <TextField label="Người tham chiếu" name="experienceReference" placeholder="Họ tên" />
-            <TextField label="Điện thoại" name="experiencePhone" placeholder="Số điện thoại" />
-            <TextField label="Mô tả công việc" name="experienceDescription" placeholder="Nhập mô tả" />
-            <button className="personnel-create-row-remove" type="button" aria-label="Xóa kinh nghiệm làm việc">
-              <X size={18} weight="duotone" aria-hidden="true" />
-            </button>
-          </div>
-          <AddRowButton label="Thêm kinh nghiệm làm việc" />
+          <RepeatableRows group="experience" rowClassName="personnel-create-wide-row personnel-create-wide-row--experience" addLabel="Thêm kinh nghiệm làm việc" removeLabel="Xóa kinh nghiệm làm việc">
+            {(name) => (
+              <>
+                <DateField label="Từ tháng" name={name("fromDate")} placeholder="dd/mm/yyyy" />
+                <DateField label="Đến tháng" name={name("toDate")} placeholder="dd/mm/yyyy" />
+                <TextField label="Công ty" name={name("company")} placeholder="Tên công ty" />
+                <TextField label="Vị trí" name={name("position")} placeholder="Vị trí" />
+                <TextField label="Người tham chiếu" name={name("reference")} placeholder="Họ tên" />
+                <TextField label="Điện thoại" name={name("referencePhone")} placeholder="Số điện thoại" />
+                <TextField label="Mô tả công việc" name={name("description")} placeholder="Nhập mô tả" />
+              </>
+            )}
+          </RepeatableRows>
         </Section>
 
         <Section title="Chứng chỉ">
-          <div className="personnel-create-wide-row personnel-create-wide-row--certificate">
-            <TextField label="Số hiệu chứng chỉ" name="certificateNumber" placeholder="Nhập số hiệu" />
-            <SelectField label="Đơn vị ban hành" name="certificateIssuer" options={[{ value: "none", label: "Chọn đơn vị ban hành" }]} />
-            <SelectField label="Loại chứng chỉ" name="certificateType" options={[{ value: "none", label: "Chọn loại chứng chỉ" }]} />
-            <TextField label="Phiên bản" name="certificateVersion" placeholder="Phiên bản" />
-            <TextField label="Lần phát hành" name="certificateIssueRound" placeholder="Lần phát hành" />
-            <DateField label="Ngày hiệu lực" name="certificateStart" />
-            <DateField label="Ngày hết hiệu lực" name="certificateEnd" />
-            <label className="personnel-create-file-button">
-              Chọn tệp đính kèm
-              <input name="certificateAttachment" type="file" />
-            </label>
-            <button className="personnel-create-row-remove" type="button" aria-label="Xóa chứng chỉ">
-              <X size={18} weight="duotone" aria-hidden="true" />
-            </button>
-          </div>
-          <AddRowButton label="Thêm chứng chỉ" />
+          <RepeatableRows group="certificate" rowClassName="personnel-create-wide-row personnel-create-wide-row--certificate" addLabel="Thêm chứng chỉ" removeLabel="Xóa chứng chỉ">
+            {(name) => (
+              <>
+                <TextField label="Số hiệu chứng chỉ" name={name("number")} placeholder="Nhập số hiệu" />
+                <TextField label="Đơn vị ban hành" name={name("issuer")} placeholder="Nhập đơn vị ban hành" />
+                <SelectField label="Loại chứng chỉ" name={name("type")} options={simpleOptions.certificateTypes} placeholder="Chọn loại chứng chỉ" />
+                <TextField label="Phiên bản" name={name("version")} placeholder="Phiên bản" />
+                <TextField label="Lần phát hành" name={name("issueRound")} placeholder="Lần phát hành" />
+                <DateField label="Ngày hiệu lực" name={name("fromDate")} placeholder="dd/mm/yyyy" />
+                <DateField label="Ngày hết hiệu lực" name={name("expiryDate")} placeholder="dd/mm/yyyy" />
+                <label className="personnel-create-file-button">
+                  Chọn tệp đính kèm
+                  <input name="certificateAttachment" type="file" />
+                </label>
+              </>
+            )}
+          </RepeatableRows>
           <UploadBox label="Ảnh đại diện" name="avatarImage" />
         </Section>
 
