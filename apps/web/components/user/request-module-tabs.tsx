@@ -2,15 +2,16 @@ import type { Route } from "next";
 import Link from "next/link";
 import { getRequestAccess } from "@/lib/request-api";
 
-export type RequestModuleTabKey = "list" | "balances" | "settings";
+export type RequestModuleTabKey = "list" | "balances" | "delegations" | "settings";
 
 // Tab bar of the "Đơn từ" module, like 1Office: everyone has their requests and leave balance; leave
-// settings show to people who manage leave (settings live in their module).
+// delegation of approvals (AU-21) for anyone with a profile; settings show to people who manage leave (settings live in their module).
 export async function RequestModuleTabs({ active }: { active: RequestModuleTabKey }) {
   const access = await getRequestAccess();
   const tabs: Array<{ key: RequestModuleTabKey; label: string; href: string; show: boolean }> = [
     { key: "list", label: "Danh sách đơn", href: "/user/requests", show: true },
     { key: "balances", label: "Quỹ phép", href: "/user/requests/balances", show: true },
+    { key: "delegations", label: "Uỷ quyền", href: "/user/requests/delegations", show: access.hasProfile || access.canManageWorkflows },
     { key: "settings", label: "Cài đặt", href: "/user/requests/settings/leave-types", show: access.canManageLeave }
   ];
 

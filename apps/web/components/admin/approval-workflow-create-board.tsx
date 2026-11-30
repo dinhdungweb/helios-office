@@ -9,6 +9,7 @@ import type { DepartmentRecord } from "@/lib/org-chart-api";
 import type { JobPositionRecord, JobTitleRecord } from "@/lib/position-title-api";
 import { createApprovalWorkflowAction, updateApprovalWorkflowAction, type ApprovalWorkflowFormState } from "@/lib/approval-workflow-actions";
 import type { ApprovalWorkflowDetail } from "@/lib/approval-workflow-api";
+import { uploadWorkflowAttachmentAction } from "@/lib/workflow-attachment-actions";
 import { ArrowRight, ArrowSquareOut, Bell, BookmarkSimple, CaretDown, CheckCircle, CurvePath, EnvelopeSimple, FitToScreen, FlowConnection, MagnifyingGlass, Network, Paperclip, Plus, ShieldCheck, SquaresFour, User, WarningCircle, X } from "@/lib/icons";
 
 const initialState: ApprovalWorkflowFormState = { ok: false };
@@ -153,6 +154,8 @@ type EmailNodeConfig = {
   bccId: string;
   content: string;
   attachmentNames: string[];
+  // AP-26: files of the workflow (purpose workflow_attachment) sent with the email.
+  attachments?: Array<{ fileId: string; fileName: string }>;
 };
 
 type CommunicationNodeConfig = NotificationNodeConfig | EmailNodeConfig;
@@ -1570,16 +1573,97 @@ function sanitizeCommunicationContent(value: string) {
   return documentValue.body.innerHTML.trim();
 }
 
+const MAX_EMAIL_ATTACHMENTS = 5;
+
+// AP-26: upload files for an email node. Files belong to the workflow, so it must be saved first.
+// Taking a file off the list keeps it in storage: older versions of the workflow may still send it.
+function EmailAttachmentsField({
+  nodeId,
+  workflowId,
+  value,
+  onChange
+}: {
+  nodeId: string;
+  workflowId?: string;
+  value: Array<{ fileId: string; fileName: string }>;
+  onChange: (attachments: Array<{ fileId: string; fileName: string }>) => void;
+}) {
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const noteId = `communication-attachments-note-${nodeId}`;
+
+  const upload = async (files: FileList | null) => {
+    if (!files || !workflowId) return;
+    const room = MAX_EMAIL_ATTACHMENTS - value.length;
+    const picked = Array.from(files).slice(0, Math.max(0, room));
+    if (picked.length < files.length) setError(`Tối đa ${MAX_EMAIL_ATTACHMENTS} file mỗi email.`);
+    else setError(null);
+    setUploading(true);
+    const added: Array<{ fileId: string; fileName: string }> = [];
+    for (const file of picked) {
+      const formData = new FormData();
+      formData.set("workflowId", workflowId);
+      formData.set("file", file);
+      const result = await uploadWorkflowAttachmentAction(formData);
+      if (result.ok) added.push(result.data);
+      else setError(result.error);
+    }
+    setUploading(false);
+    if (added.length > 0) onChange([...value, ...added]);
+  };
+
+  return (
+    <div className={`communication-node-attachments${workflowId ? "" : " is-disabled"}`}>
+      <label>
+        <span><Paperclip size={18} aria-hidden="true" /> Đính kèm</span>
+        <input
+          aria-describedby={noteId}
+          disabled={!workflowId || uploading || value.length >= MAX_EMAIL_ATTACHMENTS}
+          multiple
+          type="file"
+          accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.webp"
+          onChange={(event) => {
+            void upload(event.target.files);
+            event.target.value = "";
+          }}
+        />
+      </label>
+      <small id={noteId}>
+        {workflowId
+          ? uploading
+            ? "Đang tải file lên…"
+            : `PDF, Word, Excel hoặc ảnh; tối đa ${MAX_EMAIL_ATTACHMENTS} file, tổng 20 MB mỗi email.`
+          : "Lưu quy trình trước, sau đó mở lại để đính kèm file."}
+      </small>
+      {error ? <small role="alert">{error}</small> : null}
+      {value.length > 0 ? (
+        <ul className="communication-node-attachment-list">
+          {value.map((item) => (
+            <li key={item.fileId}>
+              <a href={`/api/files/${item.fileId}`} target="_blank" rel="noreferrer">{item.fileName}</a>
+              <button className="icon-button" type="button" aria-label={`Bỏ đính kèm ${item.fileName}`} onClick={() => onChange(value.filter((other) => other.fileId !== item.fileId))}>
+                <X size={14} aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
 function CommunicationNodeSettingsModal({
   node,
   employees,
   catalogOptions,
+  workflowId,
   onCancel,
   onSave
 }: {
   node: WorkflowCanvasNode;
   employees: EmployeeDirectoryRecord[];
   catalogOptions: ApprovalAudienceOption[];
+  workflowId?: string;
   onCancel: () => void;
   onSave: (config: CommunicationNodeConfig) => void;
 }) {
@@ -1707,13 +1791,12 @@ function CommunicationNodeSettingsModal({
           </div>
 
           {isEmail && "attachmentNames" in draft ? (
-            <label className="communication-node-attachments is-disabled">
-              <span><Paperclip size={18} aria-hidden="true" /> Đính kèm</span>
-              {/* Files cannot be persisted until the shared file service (CORE-11) exists. */}
-              <input aria-describedby={`communication-attachments-note-${node.id}`} disabled multiple type="file" />
-              <small id={`communication-attachments-note-${node.id}`}>Chưa hỗ trợ đính kèm file — sẽ mở khi có dịch vụ lưu trữ file.</small>
-              {draft.attachmentNames.length > 0 ? <small>{draft.attachmentNames.join(", ")}</small> : null}
-            </label>
+            <EmailAttachmentsField
+              nodeId={node.id}
+              workflowId={workflowId}
+              value={draft.attachments ?? []}
+              onChange={(attachments) => updateDraft({ attachments, attachmentNames: attachments.map((item) => item.fileName) })}
+            />
           ) : null}
         </div>
         <footer>
@@ -2248,7 +2331,9 @@ export function ApprovalWorkflowCreateBoard({
       y: nextY,
       ...(sourceNode.approvalConfig ? { approvalConfig: { ...sourceNode.approvalConfig } } : {}),
       ...(sourceNode.notificationConfig ? { notificationConfig: { ...sourceNode.notificationConfig } } : {}),
-      ...(sourceNode.emailConfig ? { emailConfig: { ...sourceNode.emailConfig, attachmentNames: [...sourceNode.emailConfig.attachmentNames] } } : {})
+      ...(sourceNode.emailConfig
+        ? { emailConfig: { ...sourceNode.emailConfig, attachmentNames: [...sourceNode.emailConfig.attachmentNames], attachments: [...(sourceNode.emailConfig.attachments ?? [])] } }
+        : {})
     }]);
     setNodeContextMenu(null);
   };
@@ -2807,6 +2892,7 @@ export function ApprovalWorkflowCreateBoard({
           employees={employees}
           key={editingCommunicationNode.id}
           node={editingCommunicationNode}
+          workflowId={initial?.id}
           onCancel={() => setEditingCommunicationNodeId(null)}
           onSave={saveCommunicationNodeConfig}
         />

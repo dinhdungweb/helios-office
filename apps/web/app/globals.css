@@ -1770,7 +1770,8 @@
   border-radius: var(--radius-xs);
 }
 
-.communication-node-attachments > span {
+.communication-node-attachments > span,
+.communication-node-attachments label > span {
   display: flex;
   align-items: center;
   gap: var(--space-5);
@@ -1785,6 +1786,27 @@
 .communication-node-attachments.is-disabled input {
   opacity: .5;
   cursor: not-allowed;
+}
+
+.communication-node-attachments label {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.communication-node-attachment-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.communication-node-attachment-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 640px) {
@@ -27872,4 +27894,134 @@ small {
 .approval-workflow-form-error ul {
   margin: var(--space-3) 0 0;
   padding-left: var(--space-8);
+}
+
+/* AU-21: Đơn từ → Uỷ quyền */
+.delegations-page .leave-type-hint,
+.delegations-page > [role="alert"] {
+  margin: var(--space-4) var(--space-8);
+}
+
+.delegations-table {
+  margin: 0 var(--space-8) var(--space-8);
+  width: calc(100% - 2 * var(--space-8));
+}
+
+.delegation-form {
+  margin: var(--space-6) var(--space-8);
+}
+
+.delegation-scope {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.delegation-scope a {
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  color: var(--color-text-tertiary);
+  text-decoration: none;
+}
+
+.delegation-scope a.is-active {
+  border-color: var(--color-primary-border);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+}
+
+.delegation-picker {
+  position: relative;
+}
+
+.delegation-picker-results {
+  position: absolute;
+  z-index: 20;
+  top: 100%;
+  left: 0;
+  right: 0;
+  max-height: 280px;
+  margin: var(--space-1) 0 0;
+  padding: var(--space-1);
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 8px;
+  background: var(--color-surface-muted);
+  box-shadow: 0 8px 24px var(--color-overlay-muted);
+}
+
+.delegation-picker-results button {
+  display: block;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.delegation-picker-results button:hover,
+.delegation-picker-results button:focus-visible {
+  background: var(--color-surface-strong);
+}
+
+.delegation-picker-results small,
+.delegation-picked small {
+  color: var(--color-text-secondary);
+}
+
+.delegation-picked {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 36px;
+}
+
+.delegation-types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  margin: var(--space-4) 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+}
+
+.delegation-types legend {
+  padding: 0 var(--space-2);
+  color: var(--color-text-secondary);
+}
+
+.delegation-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.delegation-state {
+  display: inline-block;
+  padding: 2px var(--space-3);
+  border-radius: 999px;
+  background: var(--color-surface-strong);
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
+}
+
+.delegation-state--in_effect {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+.delegation-state--upcoming {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+}
+
+.delegation-state--cancelled,
+.delegation-state--ended {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
 }

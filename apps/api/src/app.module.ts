@@ -26,6 +26,7 @@ import { LeaveRequestsModule } from "./modules/leave-requests/leave-requests.mod
 import { RequestsModule } from "./modules/requests/requests.module";
 import { LeaveModule } from "./modules/leave/leave.module";
 import { AttendanceRequestsModule } from "./modules/attendance-requests/attendance-requests.module";
+import { DelegationsModule } from "./modules/delegations/delegations.module";
 import { NotificationsModule } from "./modules/notifications/notifications.module";
 import { TwoFactorModule } from "./modules/two-factor/two-factor.module";
 import { ShiftsModule } from "./modules/shifts/shifts.module";
@@ -69,6 +70,7 @@ import { UserPreferencesModule } from "./modules/user-preferences/user-preferenc
     RequestsModule,
     LeaveModule,
     AttendanceRequestsModule,
+    DelegationsModule,
     AttendanceModule,
     DeviceAuthModule,
     PayrollModule,

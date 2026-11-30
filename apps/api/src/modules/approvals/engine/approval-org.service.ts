@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 import { resolveCustomPermissionKeys, resolveEffectivePermissionKeys } from "../../account-access/account-access.utils";
 import type { Delegation, OrgChart } from "./approvers";
+import { companyDay } from "./company-day";
 
 type Client = Prisma.TransactionClient;
 
@@ -48,7 +49,7 @@ export class ApprovalOrgService {
   }
 
   async delegations(tx: Client, onDate: Date): Promise<Delegation[]> {
-    const day = new Date(Date.UTC(onDate.getUTCFullYear(), onDate.getUTCMonth(), onDate.getUTCDate()));
+    const day = companyDay(onDate);
     return tx.approvalDelegation.findMany({
       where: { status: "active", fromDate: { lte: day }, toDate: { gte: day } },
       select: { delegatorId: true, delegateId: true, requestTypes: true }
