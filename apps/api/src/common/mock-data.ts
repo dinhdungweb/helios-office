@@ -290,6 +290,31 @@ export const accountPermissionCatalog = [
     label: "Quản lý nhân sự trong bộ phận",
     adminOnly: false
   },
+  // Phase 4 (CORE-21, PY-07): personal numbers and salary, decrypted only with these, in scope.
+  {
+    key: "permission.employees-sensitive.view",
+    category: "Nhân sự",
+    label: "Xem giấy tờ, mã số thuế, BHXH, tài khoản ngân hàng, người thân",
+    adminOnly: false
+  },
+  {
+    key: "permission.employees-sensitive.manage",
+    category: "Nhân sự",
+    label: "Sửa giấy tờ, mã số thuế, BHXH, tài khoản ngân hàng, người thân",
+    adminOnly: false
+  },
+  {
+    key: "permission.salary.view",
+    category: "Nhân sự",
+    label: "Xem hồ sơ lương và mức lương trong hợp đồng",
+    adminOnly: false
+  },
+  {
+    key: "permission.salary.manage",
+    category: "Nhân sự",
+    label: "Sửa hồ sơ lương",
+    adminOnly: false
+  },
   {
     key: "hr.dashboard.attendance.view",
     category: "Dashboard HCNS",

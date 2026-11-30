@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { ApiProperty, ApiPropertyOptional, PartialType } from "@nestjs/swagger";
 import { AccountAdminRole, AccountLifecycleStatus, EmployeeStatus } from "@prisma/client";
 import {
   ArrayMinSize,
@@ -627,4 +627,26 @@ export class UpdateJobTitleDto {
   @IsOptional()
   @IsString()
   description?: string | null;
+}
+
+// HR-12 → HR-16: editing the catalogs. Every field optional; `status` archives or brings back.
+export class UpdateJobLevelDto extends PartialType(CreateJobLevelDto) {
+  @ApiPropertyOptional({ enum: ["active", "archived"] }) @IsOptional() @IsIn(["active", "archived"]) status?: "active" | "archived";
+}
+
+export class UpdateWorkplaceDto extends PartialType(CreateWorkplaceDto) {
+  @ApiPropertyOptional({ enum: ["active", "archived"] }) @IsOptional() @IsIn(["active", "archived"]) status?: "active" | "archived";
+}
+
+export class UpdateInternalPenaltyDto extends PartialType(CreateInternalPenaltyDto) {
+  @ApiPropertyOptional({ enum: ["active", "archived"] }) @IsOptional() @IsIn(["active", "archived"]) status?: "active" | "archived";
+}
+
+export class UpdateWelfareBenefitDto extends PartialType(CreateWelfareBenefitDto) {
+  @ApiPropertyOptional({ enum: ["active", "archived"] }) @IsOptional() @IsIn(["active", "archived"]) status?: "active" | "archived";
+}
+
+// `items`, when given, replace the package's items.
+export class UpdateWelfarePackageDto extends PartialType(CreateWelfarePackageDto) {
+  @ApiPropertyOptional({ enum: ["active", "archived"] }) @IsOptional() @IsIn(["active", "archived"]) status?: "active" | "archived";
 }

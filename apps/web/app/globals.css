@@ -28143,3 +28143,21 @@ small {
 .proposal-items-table tfoot th {
   text-align: right;
 }
+
+/* HR-12 → HR-16: the name of a catalog item opens its edit dialog */
+.catalog-edit-link {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.catalog-edit-link:hover,
+.catalog-edit-link:focus-visible {
+  color: var(--color-primary-strong);
+  text-decoration: underline;
+}

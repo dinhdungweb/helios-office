@@ -1,5 +1,6 @@
 "use client";
 
+import { CatalogEditDialog } from "@/components/admin/catalog-edit-dialog";
 import { useActionState, useEffect, useMemo, useRef, useState, useTransition, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import { FormCheckbox } from "@/components/ui/form-controls";
@@ -175,6 +176,8 @@ function InternalPenaltyDialog({ onClose }: { onClose: () => void }) {
 export function InternalPenaltySettingsBoard({ data, query = "" }: { data: InternalPenaltyData; query?: string }) {
   const router = useRouter();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  // HR-12 → HR-16: the item being edited.
+  const [editing, setEditing] = useState<InternalPenaltyRecord | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [importMessage, setImportMessage] = useState<string | null>(null);
   const [deleteMessage, setDeleteMessage] = useState<string | null>(null);
@@ -345,7 +348,7 @@ export function InternalPenaltySettingsBoard({ data, query = "" }: { data: Inter
                     </span>
                   </td>
                   <td>
-                    <strong>{penalty.violation}</strong>
+                    <button className="catalog-edit-link" type="button" title="Sửa" aria-label={`Sửa ${penalty.violation}`} onClick={() => setEditing(penalty)}><strong>{penalty.violation}</strong></button>
                     <small>{formatCreatedAt(penalty.createdAt)}</small>
                   </td>
                   <td className="internal-penalty-amount">{formatAmount(penalty.amount)}</td>
@@ -358,6 +361,16 @@ export function InternalPenaltySettingsBoard({ data, query = "" }: { data: Inter
       )}
 
       {isDialogOpen ? <InternalPenaltyDialog onClose={() => setIsDialogOpen(false)} /> : null}
+      {editing ? (
+        <CatalogEditDialog
+          resource="internal-penalties"
+          itemId={editing.id}
+          title="Sửa phạt nội bộ"
+          fields={[{ name: "violation", label: "Lỗi vi phạm", required: true }, { name: "amount", label: "Số tiền", type: "amount" }, { name: "description", label: "Mô tả" }]}
+          initial={editing}
+          onClose={() => setEditing(null)}
+        />
+      ) : null}
     </section>
   );
 }

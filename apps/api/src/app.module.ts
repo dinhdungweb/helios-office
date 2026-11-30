@@ -6,6 +6,7 @@ import { resolve } from "node:path";
 import { AuditModule } from "./common/audit/audit.module";
 import { DataScopeModule } from "./common/data-scope/data-scope.module";
 import { FilesModule } from "./common/files/files.module";
+import { PiiModule } from "./common/pii/pii.module";
 import { ImportExportModule } from "./common/import-export/import-export.module";
 import { PrismaModule } from "./common/prisma/prisma.module";
 import { QueueModule } from "./common/queue/queue.module";
@@ -55,6 +56,7 @@ import { UserPreferencesModule } from "./modules/user-preferences/user-preferenc
     PrismaModule,
     QueueModule,
     FilesModule,
+    PiiModule,
     ImportExportModule,
     AuditModule,
     DataScopeModule,

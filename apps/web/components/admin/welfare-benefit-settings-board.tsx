@@ -1,5 +1,6 @@
 "use client";
 
+import { CatalogEditDialog } from "@/components/admin/catalog-edit-dialog";
 import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { FormCheckbox } from "@/components/ui/form-controls";
@@ -152,6 +153,8 @@ function WelfareBenefitDialog({ onClose }: { onClose: () => void }) {
 export function WelfareBenefitSettingsBoard({ data, query = "" }: { data: WelfareBenefitData; query?: string }) {
   const router = useRouter();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  // HR-12 → HR-16: the item being edited.
+  const [editing, setEditing] = useState<WelfareBenefitRecord | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [deleteMessage, setDeleteMessage] = useState<string | null>(null);
   const [isDeleting, startDeleteTransition] = useTransition();
@@ -290,7 +293,7 @@ export function WelfareBenefitSettingsBoard({ data, query = "" }: { data: Welfar
                     </span>
                   </td>
                   <td>
-                    <strong>{benefit.name}</strong>
+                    <button className="catalog-edit-link" type="button" title="Sửa" aria-label={`Sửa ${benefit.name}`} onClick={() => setEditing(benefit)}><strong>{benefit.name}</strong></button>
                     <small>{formatCreatedAt(benefit.createdAt)}</small>
                   </td>
                   <td className="internal-penalty-amount">{formatAmount(benefit.amount)}</td>
@@ -303,6 +306,16 @@ export function WelfareBenefitSettingsBoard({ data, query = "" }: { data: Welfar
       )}
 
       {isDialogOpen ? <WelfareBenefitDialog onClose={() => setIsDialogOpen(false)} /> : null}
+      {editing ? (
+        <CatalogEditDialog
+          resource="welfare-benefits"
+          itemId={editing.id}
+          title="Sửa phúc lợi"
+          fields={[{ name: "name", label: "Tên phúc lợi", required: true }, { name: "amount", label: "Số tiền", type: "amount" }, { name: "description", label: "Mô tả" }]}
+          initial={editing}
+          onClose={() => setEditing(null)}
+        />
+      ) : null}
     </section>
   );
 }

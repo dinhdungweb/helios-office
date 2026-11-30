@@ -143,7 +143,8 @@ modules:
       - id: CORE-21
         title: Mã hoá trường nhạy cảm (CCCD, tài khoản ngân hàng, lương)
         phase: 4
-        status: todo
+        status: partial
+        note: "Phase 4 task 1: PiiCipherService (AES-256-GCM, AAD theo bảng + cột, xoay khoá qua PII_ENCRYPTION_KEYS_OLD, HMAC index PII_INDEX_KEY, bắt buộc khoá ở production) + khoá quyền permission.employees-sensitive.view/manage, permission.salary.view/manage. Còn: dùng cho các bảng giấy tờ, ngân hàng, người thân, hồ sơ lương (task 3–4) và chuyển profileData (task 6)"
       - id: CORE-22
         title: Tách globals.css (~24k dòng) theo component/màn hình
         phase: 9
@@ -451,30 +452,35 @@ modules:
         ui: /admin/settings/job-titles
         status: done
       - id: HR-12
-        title: Cấp bậc (thiếu sửa)
+        title: Cấp bậc
         api: ["GET /job-levels", "POST /job-levels", "PATCH /job-levels/:id", "DELETE /job-levels/:id"]
         ui: /admin/settings/job-levels
-        status: partial
+        status: done
+        note: "Sửa (PATCH, có audit log, đổi trạng thái hoạt động / lưu trữ) — API + nút Sửa trên tên cấp bậc mở hộp thoại sửa dùng chung (CatalogEditDialog). Phase 4 task 2"
       - id: HR-13
-        title: Nơi làm việc (thiếu sửa)
+        title: Nơi làm việc
         api: ["GET /workplaces", "POST /workplaces", "PATCH /workplaces/:id", "DELETE /workplaces/:id"]
         ui: /admin/settings/workplaces
-        status: partial
+        status: done
+        note: "Sửa (PATCH, có audit log, đổi trạng thái hoạt động / lưu trữ) — API + nút Sửa trên tên nơi làm việc mở hộp thoại sửa dùng chung (CatalogEditDialog). Phase 4 task 2"
       - id: HR-14
-        title: Danh mục kỷ luật nội bộ (thiếu sửa)
+        title: Danh mục kỷ luật nội bộ
         api: ["GET /internal-penalties", "POST /internal-penalties", "PATCH /internal-penalties/:id", "DELETE /internal-penalties/:id"]
         ui: /admin/settings/internal-penalties
-        status: partial
+        status: done
+        note: "Sửa (PATCH, có audit log, đổi trạng thái hoạt động / lưu trữ) — API + nút Sửa trên tên lỗi vi phạm mở hộp thoại sửa dùng chung (CatalogEditDialog). Phase 4 task 2"
       - id: HR-15
-        title: Danh mục phúc lợi (thiếu sửa)
+        title: Danh mục phúc lợi
         api: ["GET /welfare-benefits", "POST /welfare-benefits", "PATCH /welfare-benefits/:id", "DELETE /welfare-benefits/:id"]
         ui: /admin/settings/welfare-benefits
-        status: partial
+        status: done
+        note: "Sửa (PATCH, có audit log, đổi trạng thái hoạt động / lưu trữ) — API + nút Sửa trên tên phúc lợi mở hộp thoại sửa dùng chung (CatalogEditDialog). Phase 4 task 2"
       - id: HR-16
-        title: Gói phúc lợi (thiếu sửa)
+        title: Gói phúc lợi
         api: ["GET /welfare-packages", "POST /welfare-packages", "PATCH /welfare-packages/:id", "DELETE /welfare-packages/:id"]
         ui: /admin/settings/welfare-packages
-        status: partial
+        status: done
+        note: "Sửa tên, thời hạn, mô tả, trạng thái qua hộp thoại sửa dùng chung; API nhận items để thay toàn bộ khoản phụ cấp (giao diện sửa khoản phụ cấp chưa có: xoá và tạo lại gói). Phase 4 task 2"
       - id: HR-17
         title: Cho nghỉ việc / chấm dứt (ngày nghỉ, lý do, bàn giao, khoá tài khoản)
         api: ["POST /employees/:id/terminate"]

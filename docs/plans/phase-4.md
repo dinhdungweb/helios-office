@@ -1,0 +1,25 @@
+# Phase 4 — Hồ sơ mở rộng & hợp đồng: plan
+
+Nhánh: `feat/phase-4`. Thiết kế (đã duyệt 2026-11-30): [employee-profile-contract.md](../design/employee-profile-contract.md). Phạm vi: `npm run audit:features -- --phase 4` (52 item, 12 done khi bắt đầu) + `PY-07`.
+
+Đóng task nào chạy `npm run typecheck && npm run lint && npm run test && npm run audit:features -- --strict`; task có giao diện thì thử trên trình duyệt (hoặc giao Codex theo mẫu kiểm thử Phase 3b).
+
+## Task
+
+| # | Item | Việc | Kiểm tra | Trạng thái |
+|---|---|---|---|---|
+| 1 | CORE-21 | `PiiCipherService` (AES-256-GCM, AAD theo bảng + cột, xoay khoá), HMAC index, khoá `PII_ENCRYPTION_KEY` / `PII_INDEX_KEY`; khoá quyền mới `employees.sensitive.*`, `contracts.*`, `payroll.salary.*` | Unit: mã hoá / giải mã, IV khác nhau, sai AAD, xoay khoá, thiếu khoá ở production | ✅ 2026-11-30: `apps/api/src/common/pii/` (7 unit), 4 khoá quyền mới (migration `20261130020000_pii_permissions`), biến môi trường trong `.env.example`. CORE-21 còn `partial` tới khi các bảng task 3–4 dùng |
+| 2 | HR-12 → HR-16 | Sửa cấp bậc, nơi làm việc, danh mục kỷ luật, phúc lợi, gói phúc lợi | Unit + e2e guard | ✅ 2026-11-30: PATCH 5 danh mục (audit, lưu trữ / khôi phục), hộp thoại sửa dùng chung trên 5 trang cài đặt; 3 unit; thử API thật (sửa, lưu trữ, 401) |
+| 3 | HR-23 → HR-26 | Người thân, bằng cấp, kinh nghiệm, ngân hàng, giấy tờ tuỳ thân + MST / BHXH; API + UI trong trang hồ sơ | Unit, e2e quyền (che số với người không có quyền) | |
+| 4 | PY-07, CT-09 | Danh mục thành phần lương tối thiểu, hồ sơ lương theo ngày hiệu lực, `salaryAt` | Unit bảng trường hợp ngày biên | |
+| 5 | CT-02 → CT-08, CT-12 | Loại hợp đồng, hợp đồng đầy đủ, gia hạn, chấm dứt, phụ lục, scan | Unit (chồng ngày, gia hạn, hết hạn) | |
+| 6 | — | Script chuyển `profileData` + form tạo hồ sơ gửi dữ liệu có cấu trúc | Chạy hai lần không trùng; không còn khoá nhạy cảm | |
+| 7 | HR-18, HR-19 | Quá trình công tác tự ghi; đơn `personnel_decision` | Unit | |
+| 8 | HR-17, AU-22 | Luồng nghỉ việc chung, job khoá tài khoản, nối LV-21 | Unit + thử API | |
+| 9 | HR-27, HR-28, CT-14 | Hồ sơ của tôi, đơn `profile_change`, hợp đồng của tôi | E2E quyền bản thân / HR / quản lý | |
+| 10 | CT-10, CT-11, CT-13 | Mẫu hợp đồng, sinh .docx, cảnh báo hết hạn 30 / 15 / 7 ngày | Unit + job | |
+| 11 | HR-07, HR-20 → HR-22, HR-29, HR-31 → HR-34, HR-36, CT-15 | Phần còn lại: tài liệu, khen thưởng / kỷ luật / phúc lợi, import, danh bạ (gộp route chọn người), sinh nhật, tìm kiếm server, lịch sử hồ sơ, export hợp đồng | Unit + e2e guard | |
+
+## Tiêu chí hoàn thành (roadmap)
+
+HR quản lý trọn vòng đời một nhân sự: tạo hồ sơ → ký hợp đồng → điều chuyển → gia hạn → nghỉ việc.

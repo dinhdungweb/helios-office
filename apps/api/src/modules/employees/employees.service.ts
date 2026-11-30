@@ -22,8 +22,13 @@ import type {
   LinkEmployeeAccountDto,
   UpdateDepartmentDto,
   UpdateEmployeeDto,
+  UpdateInternalPenaltyDto,
+  UpdateJobLevelDto,
   UpdateJobPositionDto,
-  UpdateJobTitleDto
+  UpdateJobTitleDto,
+  UpdateWelfareBenefitDto,
+  UpdateWelfarePackageDto,
+  UpdateWorkplaceDto
 } from "./employees.dto";
 
 const employeeInclude = {
@@ -70,6 +75,12 @@ const departmentInclude = {
 type DepartmentWithCounts = Prisma.DepartmentGetPayload<{
   include: typeof departmentInclude;
 }>;
+
+// HR-12 → HR-16: archiving through an edit stamps archivedAt like the archive routes; restoring clears it.
+function archiveFields(status: "active" | "archived" | undefined) {
+  if (!status) return {};
+  return { status: status as JobCatalogStatus, archivedAt: status === "archived" ? new Date() : null };
+}
 
 @Injectable()
 export class EmployeesService {
@@ -859,6 +870,23 @@ export class EmployeesService {
     }
   }
 
+  // HR-12
+  async updateJobLevel(id: string, dto: UpdateJobLevelDto, actorId?: string) {
+    const before = await this.prisma.jobLevel.findUnique({ where: { id } });
+    if (!before) throw new NotFoundException(`Job level ${id} was not found`);
+    try {
+      const level = await this.prisma.jobLevel.update({
+        where: { id },
+        data: { name: dto.name, description: dto.description, sortOrder: dto.sortOrder, ...archiveFields(dto.status) }
+      });
+      await this.writeEmployeeAudit("job_level.update", "JobLevel", id, before, level, actorId);
+      return level;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw new ConflictException("Job level name already exists");
+      throw error;
+    }
+  }
+
   async deleteJobLevel(id: string, actorId?: string) {
     const level = await this.prisma.jobLevel.findUnique({ where: { id } });
     if (!level) throw new NotFoundException(`Job level ${id} was not found`);
@@ -912,6 +940,32 @@ export class EmployeesService {
     }
   }
 
+  // HR-13
+  async updateWorkplace(id: string, dto: UpdateWorkplaceDto, actorId?: string) {
+    const before = await this.prisma.workplace.findUnique({ where: { id }, include: { department: { select: { id: true, name: true } } } });
+    if (!before) throw new NotFoundException(`Workplace ${id} was not found`);
+    try {
+      const workplace = await this.prisma.workplace.update({
+        where: { id },
+        data: {
+          name: dto.name,
+          addressLine: dto.addressLine,
+          administrativeArea: dto.administrativeArea,
+          departmentId: dto.departmentId,
+          description: dto.description,
+          ...archiveFields(dto.status)
+        },
+        include: { department: { select: { id: true, name: true } } }
+      });
+      await this.writeEmployeeAudit("workplace.update", "Workplace", id, before, workplace, actorId);
+      return workplace;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw new ConflictException("Workplace name already exists");
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") throw new BadRequestException("The selected department does not exist");
+      throw error;
+    }
+  }
+
   async deleteWorkplace(id: string, actorId?: string) {
     const workplace = await this.prisma.workplace.findUnique({
       where: { id },
@@ -959,6 +1013,20 @@ export class EmployeesService {
       penalty,
       actorId
     );
+    return penalty;
+  }
+
+  // HR-14
+  async updateInternalPenalty(id: string, dto: UpdateInternalPenaltyDto, actorId?: string) {
+    const include = { createdBy: { select: { id: true, fullName: true, avatarUrl: true } } };
+    const before = await this.prisma.internalPenalty.findUnique({ where: { id }, include });
+    if (!before) throw new NotFoundException(`Internal penalty ${id} was not found`);
+    const penalty = await this.prisma.internalPenalty.update({
+      where: { id },
+      data: { violation: dto.violation, amount: dto.amount, description: dto.description, ...archiveFields(dto.status) },
+      include
+    });
+    await this.writeEmployeeAudit("internal_penalty.update", "InternalPenalty", id, before, penalty, actorId);
     return penalty;
   }
 
@@ -1024,6 +1092,20 @@ export class EmployeesService {
       benefit,
       actorId
     );
+    return benefit;
+  }
+
+  // HR-15
+  async updateWelfareBenefit(id: string, dto: UpdateWelfareBenefitDto, actorId?: string) {
+    const include = { createdBy: { select: { id: true, fullName: true, avatarUrl: true } } };
+    const before = await this.prisma.welfareBenefit.findUnique({ where: { id }, include });
+    if (!before) throw new NotFoundException(`Welfare benefit ${id} was not found`);
+    const benefit = await this.prisma.welfareBenefit.update({
+      where: { id },
+      data: { name: dto.name, amount: dto.amount, description: dto.description, ...archiveFields(dto.status) },
+      include
+    });
+    await this.writeEmployeeAudit("welfare_benefit.update", "WelfareBenefit", id, before, benefit, actorId);
     return benefit;
   }
 
@@ -1119,6 +1201,50 @@ export class EmployeesService {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
         throw new BadRequestException("A selected catalog item does not exist");
       }
+      throw error;
+    }
+  }
+
+  // HR-16. Items given replace the package's items, in one transaction.
+  async updateWelfarePackage(id: string, dto: UpdateWelfarePackageDto, actorId?: string) {
+    const include = {
+      createdBy: { select: { id: true, fullName: true, avatarUrl: true } },
+      position: { select: { id: true, name: true } },
+      jobTitle: { select: { id: true, name: true } },
+      jobLevel: { select: { id: true, name: true } },
+      items: { include: { benefit: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" as const } }
+    };
+    const before = await this.prisma.welfarePackage.findUnique({ where: { id }, include });
+    if (!before) throw new NotFoundException(`Welfare package ${id} was not found`);
+    const startDate = dto.startDate === undefined ? before.startDate : dto.startDate ? new Date(dto.startDate) : null;
+    const endDate = dto.endDate === undefined ? before.endDate : dto.endDate ? new Date(dto.endDate) : null;
+    if (startDate && endDate && endDate < startDate) throw new BadRequestException("End date must not be earlier than start date");
+
+    try {
+      const welfarePackage = await this.prisma.$transaction(async (tx) => {
+        if (dto.items) await tx.welfarePackageItem.deleteMany({ where: { packageId: id } });
+        return tx.welfarePackage.update({
+          where: { id },
+          data: {
+            name: dto.name,
+            startDate,
+            endDate,
+            positionId: dto.positionId,
+            jobTitleId: dto.jobTitleId,
+            jobLevelId: dto.jobLevelId,
+            description: dto.description,
+            ...archiveFields(dto.status),
+            ...(dto.items
+              ? { items: { create: dto.items.map((item) => ({ benefitId: item.benefitId ?? null, amount: item.amount, paymentMethod: item.paymentMethod ?? null })) } }
+              : {})
+          },
+          include
+        });
+      });
+      await this.writeEmployeeAudit("welfare_package.update", "WelfarePackage", id, before, welfarePackage, actorId);
+      return welfarePackage;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") throw new BadRequestException("A selected catalog item does not exist");
       throw error;
     }
   }
