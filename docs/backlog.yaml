@@ -510,19 +510,27 @@ modules:
       - id: HR-23
         title: Người phụ thuộc / người thân
         api: ["GET /employees/:id/dependents", "POST /employees/:id/dependents", "PATCH /employees/:id/dependents/:dependentId", "DELETE /employees/:id/dependents/:dependentId"]
-        status: todo
+        ui: /user?customMenu=employee-profile&employeeId=…&profileTab=resume
+        status: done
+        note: "EmployeeRelative: quan hệ, ngày sinh, CCCD và MST mã hoá, người phụ thuộc từ / đến ngày (cho PY-12). Phase 4 task 3: bảng riêng, API + DTO, xem khi là chính mình hoặc HR trong phạm vi, audit log không chứa số; khung trên tab Sơ yếu lý lịch thay phần đọc profileData. Sửa cần permission.employees-sensitive.manage"
       - id: HR-24
         title: Bằng cấp, chứng chỉ
         api: ["GET /employees/:id/qualifications", "POST /employees/:id/qualifications", "PATCH /employees/:id/qualifications/:qualificationId", "DELETE /employees/:id/qualifications/:qualificationId"]
-        status: todo
+        ui: /user?customMenu=employee-profile&employeeId=…&profileTab=resume
+        status: done
+        note: "EmployeeQualification: học vấn / chứng chỉ. Phase 4 task 3: bảng riêng, API + DTO, xem khi là chính mình hoặc HR trong phạm vi, audit log không chứa số; khung trên tab Sơ yếu lý lịch thay phần đọc profileData. Sửa cần employees.department.manage"
       - id: HR-25
         title: Kinh nghiệm làm việc trước đây
-        api: ["GET /employees/:id/experiences", "POST /employees/:id/experiences", "DELETE /employees/:id/experiences/:experienceId"]
-        status: todo
+        api: ["GET /employees/:id/experiences", "POST /employees/:id/experiences", "PATCH /employees/:id/experiences/:experienceId", "DELETE /employees/:id/experiences/:experienceId"]
+        ui: /user?customMenu=employee-profile&employeeId=…&profileTab=resume
+        status: done
+        note: "EmployeeExperience. Phase 4 task 3: bảng riêng, API + DTO, xem khi là chính mình hoặc HR trong phạm vi, audit log không chứa số; khung trên tab Sơ yếu lý lịch thay phần đọc profileData. Sửa cần employees.department.manage"
       - id: HR-26
         title: Tài khoản ngân hàng nhân sự (mã hoá)
         api: ["GET /employees/:id/bank-accounts", "PUT /employees/:id/bank-accounts"]
-        status: todo
+        ui: /user?customMenu=employee-profile&employeeId=…&profileTab=resume
+        status: done
+        note: "EmployeeBankAccount: số tài khoản mã hoá, một tài khoản nhận lương; PUT thay cả danh sách, tài khoản cũ không gửi lại số thì giữ số. Phase 4 task 3: bảng riêng, API + DTO, xem khi là chính mình hoặc HR trong phạm vi, audit log không chứa số; khung trên tab Sơ yếu lý lịch thay phần đọc profileData. Sửa cần permission.employees-sensitive.manage"
         depends: [CORE-21]
       - id: HR-27
         title: Hồ sơ của tôi (bỏ mock ở profile-board)
@@ -572,6 +580,13 @@ modules:
         ui: /apps/personnel-profile-profile
         status: todo
         note: Bảng rộng, phải cuộn ngang mới thấy nút sửa
+      - id: HR-37
+        title: Giấy tờ tuỳ thân (CCCD, hộ chiếu, visa, giấy phép lao động), mã số thuế, số BHXH — mã hoá
+        api: ["GET /employees/:id/records", "GET /employees/:id/identity", "POST /employees/:id/identity-documents", "PATCH /employees/:id/identity-documents/:documentId", "DELETE /employees/:id/identity-documents/:documentId", "PUT /employees/:id/tax-insurance"]
+        ui: /user?customMenu=employee-profile&employeeId=…&profileTab=resume
+        status: done
+        note: "EmployeeIdentityDocument (CCCD, hộ chiếu, visa, giấy phép lao động) + Employee.taxCode / socialInsuranceNumber, mã hoá, chặn trùng số giữa hai hồ sơ bằng blind index. Phase 4 task 3: bảng riêng, API + DTO, xem khi là chính mình hoặc HR trong phạm vi, audit log không chứa số; khung trên tab Sơ yếu lý lịch thay phần đọc profileData. Xem đầy đủ số của người khác ghi audit employee_sensitive.view"
+        depends: [CORE-21]
       - id: HR-35
         title: Trường tuỳ chỉnh cho hồ sơ
         api: ["GET /employee-fields", "POST /employee-fields", "PATCH /employee-fields/:id", "DELETE /employee-fields/:id"]

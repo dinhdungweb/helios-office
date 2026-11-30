@@ -28161,3 +28161,53 @@ small {
   color: var(--color-primary-strong);
   text-decoration: underline;
 }
+
+/* Phase 4 task 3: personal records on the profile resume tab */
+.employee-record-panel-actions,
+.employee-record-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.employee-record-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-10, 24px);
+  margin: 0 0 var(--space-6);
+}
+
+.employee-record-numbers div {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.employee-record-numbers dt {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.employee-record-numbers dd {
+  margin: 0;
+  font-weight: var(--font-weight-strong);
+}
+
+.employee-record-tag {
+  margin-left: var(--space-2);
+  padding: 1px var(--space-3);
+  border-radius: 999px;
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+.employee-record-masked-note {
+  margin: 0 0 var(--space-4);
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
+.employee-record-table td:last-child {
+  width: 1%;
+  white-space: nowrap;
+}

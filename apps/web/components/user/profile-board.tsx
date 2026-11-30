@@ -34,6 +34,8 @@ import type { ReactNode } from "react";
 import { CollapseButton } from "@/components/user/collapse-button";
 import { Badge } from "@/components/ui/badge";
 import type { EmployeeDirectoryRecord } from "@/lib/employee-directory-api";
+import { EmployeeRecordsPanels } from "@/components/user/employee-records-panels";
+import type { EmployeeRecords } from "@/lib/employee-records";
 
 type ProfileInfoRow = {
   label: string;
@@ -1663,13 +1665,25 @@ function ProfileOverviewContent({ employee }: { employee?: EmployeeDirectoryReco
   );
 }
 
-function ProfileResumeContent({ employee }: { employee?: EmployeeDirectoryRecord }) {
+// Phase 4 task 3: a real profile shows its records from the API (numbers masked by permission);
+// the panels reading profileData are only used for the sample profile without an employee.
+function ProfileResumeContent({ employee, records, recordsError }: { employee?: EmployeeDirectoryRecord; records?: EmployeeRecords | null; recordsError?: string }) {
   return (
     <section className="employee-profile-resume-grid" aria-label="Sơ yếu lý lịch">
       <div className="employee-profile-column">
         <ResumeInfoPanel employee={employee} />
-        <IdentityPanel employee={employee} />
-        <BankPanel employee={employee} />
+        {employee ? (
+          records ? (
+            <EmployeeRecordsPanels employeeId={employee.id} records={records} />
+          ) : (
+            <p className="account-dialog-error" role="alert">{recordsError ?? "Không tải được giấy tờ, ngân hàng, người thân của hồ sơ này."}</p>
+          )
+        ) : (
+          <>
+            <IdentityPanel employee={employee} />
+            <BankPanel employee={employee} />
+          </>
+        )}
       </div>
 
       <aside className="employee-profile-column" aria-label="Hồ sơ và ảnh giấy tờ">
@@ -1747,18 +1761,22 @@ function ProfileFurloughContent() {
 export function ProfileBoard({
   activeTab = "overview",
   employee,
-  isAdminView
+  isAdminView,
+  records,
+  recordsError
 }: {
   activeTab?: ProfileTabKey;
   employee?: EmployeeDirectoryRecord;
   isAdminView?: boolean;
+  records?: EmployeeRecords | null;
+  recordsError?: string;
 }) {
   const resolvedActiveTab = isAdminView && activeTab === "furlough" ? "overview" : activeTab;
 
   return (
     <main className="employee-profile-page" aria-label="Hồ sơ cá nhân">
       <ProfileTabs activeTab={resolvedActiveTab} employee={employee} isAdminView={isAdminView} />
-      {resolvedActiveTab === "resume" ? <ProfileResumeContent employee={employee} /> : null}
+      {resolvedActiveTab === "resume" ? <ProfileResumeContent employee={employee} records={records} recordsError={recordsError} /> : null}
       {resolvedActiveTab === "work" ? <ProfileWorkContent employee={employee} /> : null}
       {resolvedActiveTab === "benefit" ? <ProfileBenefitContent employee={employee} /> : null}
       {resolvedActiveTab === "allowance" ? <ProfileAllowanceContent employee={employee} /> : null}

@@ -334,6 +334,14 @@ model Employee {
   attendanceMode            String?
   payrollTemplate           String?
   standardWorkdays          Int?
+  // CORE-21: personal tax code and social insurance book number, encrypted (PiiCipherService),
+  // with the last 4 characters for display and a blind index for exact lookup / uniqueness.
+  taxCode                   String?
+  taxCodeLast4              String?
+  taxCodeIndex              String?                      @unique
+  socialInsuranceNumber     String?
+  socialInsuranceLast4      String?
+  socialInsuranceIndex      String?                      @unique
   profileData               Json?
   userAccountId             String?                      @unique
   departmentId              String
@@ -346,6 +354,11 @@ model Employee {
   directReports             Employee[]                   @relation("EmployeeManager")
   contracts                 Contract[]
   documents                 EmployeeDocument[]
+  identityDocuments         EmployeeIdentityDocument[]
+  bankAccounts              EmployeeBankAccount[]
+  relatives                 EmployeeRelative[]
+  qualifications            EmployeeQualification[]
+  experiences               EmployeeExperience[]
   attendanceRawLogs         AttendanceRawLog[]
   attendanceDays            AttendanceDay[]
   attendanceAdjustments     AttendanceAdjustment[]
@@ -1668,4 +1681,115 @@ model AuditLog {
   @@index([createdAt])
   @@index([entityType, entityId])
   @@index([actorAccountId])
+}
+
+// Phase 4 task 3 (docs/design/employee-profile-contract.md §4.1–4.4). Numbers marked "encrypted"
+// hold PiiCipherService values; *Last4 is for masked display, *Index the blind index.
+
+// CCCD / CMND, passport, visa, work permit of one person (HR-37).
+model EmployeeIdentityDocument {
+  id          String    @id @default(uuid())
+  employeeId  String
+  employee    Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  // national_id | passport | visa | work_permit
+  kind        String
+  number      String // encrypted
+  numberLast4 String
+  numberIndex String
+  issuedDate  DateTime? @db.Date
+  issuedPlace String?
+  expiryDate  DateTime? @db.Date
+  // passport type, visa category...
+  subType     String?
+  frontFileId String?
+  backFileId  String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([kind, numberIndex])
+  @@index([employeeId])
+}
+
+// HR-26: bank accounts; the primary one receives the salary.
+model EmployeeBankAccount {
+  id                 String   @id @default(uuid())
+  employeeId         String
+  employee           Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  bankName           String
+  bankBranch         String?
+  accountName        String
+  accountNumber      String // encrypted
+  accountNumberLast4 String
+  isPrimary          Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([employeeId])
+}
+
+// HR-23: relatives; dependents for the family deduction of personal income tax (PY-12).
+model EmployeeRelative {
+  id                  String    @id @default(uuid())
+  employeeId          String
+  employee            Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  fullName            String
+  // father | mother | spouse | child | sibling | other
+  relation            String
+  birthDate           DateTime? @db.Date
+  phone               String?
+  occupation          String?
+  identityNumber      String? // encrypted
+  identityNumberLast4 String?
+  taxCode             String? // encrypted
+  taxCodeLast4        String?
+  isDependent         Boolean   @default(false)
+  dependentFrom       DateTime? @db.Date
+  dependentTo         DateTime? @db.Date
+  note                String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@index([employeeId])
+}
+
+// HR-24: education and certificates.
+model EmployeeQualification {
+  id               String    @id @default(uuid())
+  employeeId       String
+  employee         Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  // education | certificate
+  kind             String
+  name             String
+  institution      String?
+  major            String?
+  level            String?
+  grade            String?
+  number           String?
+  fromDate         DateTime? @db.Date
+  toDate           DateTime? @db.Date
+  expiryDate       DateTime? @db.Date
+  attachmentFileId String?
+  note             String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([employeeId])
+}
+
+// HR-25: work before joining.
+model EmployeeExperience {
+  id             String    @id @default(uuid())
+  employeeId     String
+  employee       Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  company        String
+  position       String?
+  fromDate       DateTime? @db.Date
+  toDate         DateTime? @db.Date
+  description    String?
+  reference      String?
+  referencePhone String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([employeeId])
 }
