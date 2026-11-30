@@ -301,8 +301,8 @@ export const DELEGATION_STATE_LABEL: Record<DelegationState, string> = {
   cancelled: "Đã huỷ"
 };
 
-// Request types a delegation can be limited to (empty = all).
-export const DELEGABLE_REQUEST_TYPES: Array<{ type: string; label: string }> = [
+// Every request type, in the order the module shows them (filters, delegations).
+export const REQUEST_TYPE_OPTIONS: Array<{ type: string; label: string }> = [
   { type: "leave", label: "Đơn xin nghỉ" },
   { type: "absence", label: "Đơn vắng mặt" },
   { type: "overtime", label: "Đơn làm thêm" },
@@ -363,3 +363,6 @@ export type LeaveCalendar = {
     totals: { leaveDays: number; tripDays: number; pending: number };
   }>;
 };
+
+// Request types a delegation can be limited to (empty = all).
+export const DELEGABLE_REQUEST_TYPES = REQUEST_TYPE_OPTIONS;

@@ -8,6 +8,7 @@ import { bulkApprovalAction } from "@/lib/request-actions";
 import { Badge } from "@/components/ui/badge";
 import { CaretLeft, CaretRight, MagnifyingGlass, Plus } from "@/lib/icons";
 import {
+  REQUEST_TYPE_OPTIONS,
   REQUEST_BOX_LABEL,
   REQUEST_STATUS_LABEL,
   REQUEST_STATUS_TONE,
@@ -31,10 +32,8 @@ export type RequestsBoardProps = {
 };
 
 const STATUS_FILTERS: Array<RequestStatus | ""> = ["", "pending", "returned", "approved", "rejected", "draft", "cancelled"];
-const TYPE_FILTERS = [
-  { value: "", label: "Mọi loại đơn" },
-  { value: "leave", label: "Đơn xin nghỉ" }
-];
+// Every request type the API accepts as a filter (REQUEST_TYPES), not only leave.
+const TYPE_FILTERS = [{ value: "", label: "Mọi loại đơn" }, ...REQUEST_TYPE_OPTIONS.map((item) => ({ value: item.type, label: item.label }))];
 
 function href(box: RequestBox, filters: RequestsBoardProps["filters"], page = 1) {
   const query = new URLSearchParams({ box });
