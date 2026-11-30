@@ -55,10 +55,18 @@ export type SplitExperience = {
   reference: string | null;
   referencePhone: string | null;
 };
-// Salary profiles come with task 4. Until then the amount stays in profileData.compensationAmount,
-// encrypted; type, form, start date and note are not sensitive and stay as they are. `raw` is what
-// was typed, `amount` the whole VND read from it (null when unreadable).
-export type SplitCompensation = { raw: string; amount: number | null };
+// The old form's salary block, moved to a salary profile (task 4). `raw` is what was typed, or
+// `encrypted` when an earlier run (task 6) encrypted it in place; `amount` is the whole VND read from
+// the plain text (null when unreadable or still encrypted).
+export type SplitCompensation = {
+  raw: string | null;
+  encrypted: string | null;
+  amount: number | null;
+  type: string | null;
+  form: string | null;
+  startDate: string | null;
+  note: string | null;
+};
 
 export type ProfileDataSplit = {
   identityDocuments: SplitIdentityDocument[];
@@ -88,9 +96,12 @@ const GROUPS = {
 
 const SINGLE_KEYS = ["taxCode", "socialInsuranceNumber"] as const;
 export const COMPENSATION_AMOUNT_KEY = "compensationAmount";
+const COMPENSATION_KEYS = [COMPENSATION_AMOUNT_KEY, "compensationType", "compensationForm", "compensationStartDate", "compensationNote"];
+// An amount that could not be read stays here, encrypted, for HR to look at; never moved again.
+export const COMPENSATION_UNREADABLE_KEY = "compensationUnreadable";
 
 // Every key the split takes out of profileData.
-export const MOVED_PROFILE_KEYS: readonly string[] = [...SINGLE_KEYS, ...Object.values(GROUPS).flat(), COMPENSATION_AMOUNT_KEY];
+export const MOVED_PROFILE_KEYS: readonly string[] = [...SINGLE_KEYS, ...Object.values(GROUPS).flat(), ...COMPENSATION_KEYS];
 
 // Keys that must never stay in profileData as plain text (the migration's final check).
 export const SENSITIVE_PROFILE_KEYS: readonly string[] = [
@@ -100,14 +111,15 @@ export const SENSITIVE_PROFILE_KEYS: readonly string[] = [
 
 export const PROFILE_DATA_MIGRATED_KEY = "_migratedAt";
 
-// Whether profileData still holds anything the split would move (compensationAmount counts only
-// while it is plain text).
-export function hasMovableProfileData(data: unknown, isEncrypted: (value: unknown) => boolean) {
+// Whether profileData still holds anything the split would move. The salary block counts only with
+// an amount (the old form always sent its default type "salary").
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function hasMovableProfileData(data: unknown, _isEncrypted?: (value: unknown) => boolean) {
   if (!data || typeof data !== "object" || Array.isArray(data)) return false;
   return MOVED_PROFILE_KEYS.some((key) => {
     const value = (data as Raw)[key];
     if (value === undefined || value === null || value === "") return false;
-    if (key === COMPENSATION_AMOUNT_KEY) return !isEncrypted(value);
+    if (COMPENSATION_KEYS.includes(key)) return key === COMPENSATION_AMOUNT_KEY;
     return true;
   });
 }
@@ -166,7 +178,7 @@ function readNumber(value: string | null, label: string, problems: string[]) {
   return normalized;
 }
 
-function readAmount(value: string | null, problems: string[]) {
+export function readAmount(value: string | null, problems: string[]) {
   if (!value) return null;
   const digits = value.replace(/[\s.,_]/g, "").replace(/(đ|vnd|vnđ)$/i, "");
   if (!/^\d{1,15}$/.test(digits)) {
@@ -317,13 +329,21 @@ export function splitProfileData(input: unknown): ProfileDataSplit {
     });
   }
 
-  // Already encrypted (a second run): left as it is, in rest.
   const amounts = list(data[COMPENSATION_AMOUNT_KEY]).filter(Boolean);
+  const first = (key: string) => text(list(data[key]).find(Boolean));
   let compensation: SplitCompensation | null = null;
-  if (amounts.length && amounts[0].startsWith("pii:")) rest[COMPENSATION_AMOUNT_KEY] = data[COMPENSATION_AMOUNT_KEY];
-  else if (amounts.length) {
+  if (amounts.length) {
     if (amounts.length > 1) problems.push(`Lương / phụ cấp: có ${amounts.length} số tiền, chỉ giữ số đầu.`);
-    compensation = { raw: amounts[0], amount: readAmount(amounts[0], problems) };
+    const encrypted = amounts[0].startsWith("pii:");
+    compensation = {
+      raw: encrypted ? null : amounts[0],
+      encrypted: encrypted ? amounts[0] : null,
+      amount: encrypted ? null : readAmount(amounts[0], problems),
+      type: first("compensationType"),
+      form: first("compensationForm"),
+      startDate: readDate(first("compensationStartDate"), "Lương — từ ngày", problems),
+      note: first("compensationNote")
+    };
   }
 
   return { identityDocuments, taxCode, socialInsuranceNumber, bankAccounts, relatives, qualifications, experiences, compensation, rest, problems };

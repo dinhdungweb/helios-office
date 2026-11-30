@@ -1,0 +1,62 @@
+// PY-07 (Phase 4 task 4): salary profiles as GET /employees/:id/salary-profiles returns them, shared
+// by the server loader and the client panels. Amounts are whole VND.
+
+export type SalaryComponentKind = "salary" | "allowance";
+
+export type SalaryComponent = {
+  id: string;
+  code: string;
+  name: string;
+  kind: SalaryComponentKind;
+  taxable: boolean;
+  insurable: boolean;
+  description: string | null;
+  status: "active" | "archived";
+  createdAt: string;
+};
+
+export type SalaryLine = { id: string; componentId: string; code: string; name: string; kind: SalaryComponentKind; amount: number };
+
+export type SalaryProfile = {
+  id: string;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  replaced: boolean;
+  sourceType: "manual" | "contract" | "appendix" | "decision" | "migration";
+  sourceId: string | null;
+  note: string | null;
+  createdAt: string;
+  insuranceSalary: number | null;
+  total: number;
+  lines: SalaryLine[];
+};
+
+export type SalaryHistory = {
+  permissions: { isSelf: boolean; canView: boolean; canManage: boolean };
+  today: string;
+  current: SalaryProfile | null;
+  history: SalaryProfile[];
+};
+
+// One group of the editor: from a date, a few salary / allowance lines.
+export type SalaryGroupInput = { effectiveFrom: string; note?: string; insuranceSalary?: number; lines: { componentId: string; amount: number }[] };
+
+export const SALARY_KIND_LABEL: Record<SalaryComponentKind, string> = { salary: "Lương", allowance: "Phụ cấp" };
+
+export const SALARY_SOURCE_LABEL: Record<SalaryProfile["sourceType"], string> = {
+  manual: "Từ cập nhật hồ sơ",
+  contract: "Từ hợp đồng lao động",
+  appendix: "Từ phụ lục hợp đồng",
+  decision: "Từ quyết định điều chỉnh lương",
+  migration: "Chuyển từ hồ sơ cũ"
+};
+
+export function formatMoney(value: number | null | undefined) {
+  return value === null || value === undefined ? "—" : new Intl.NumberFormat("vi-VN").format(value);
+}
+
+// "15.000.000" / "15,000,000" / "15000000 đ" → 15000000; null when not a whole number.
+export function parseMoney(value: string) {
+  const digits = value.replace(/[\s.,_]/g, "").replace(/(đ|vnd|vnđ)$/i, "");
+  return /^\d{1,12}$/.test(digits) ? Number(digits) : null;
+}

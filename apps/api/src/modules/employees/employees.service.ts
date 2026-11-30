@@ -11,6 +11,7 @@ import { KeycloakAdminService } from "../auth/keycloak-admin.service";
 import { ProfileDataImportService } from "../employee-records/profile-data-import.service";
 import { hasMovableProfileData, splitFromRecords } from "../employee-records/profile-data-split";
 import { redactDeep } from "./employee-redaction";
+import { SalaryProfilesService } from "../salary-profiles/salary-profiles.service";
 import type {
   AttachEmployeeDocumentDto,
   CreateDepartmentDto,
@@ -95,7 +96,8 @@ export class EmployeesService {
     private readonly dataScope: DataScopeService,
     private readonly audit: AuditService,
     private readonly storage: ObjectStorageService,
-    private readonly profileImport: ProfileDataImportService
+    private readonly profileImport: ProfileDataImportService,
+    private readonly salaryProfiles: SalaryProfilesService
   ) {}
 
   async findAll(scope: ResolvedScope = COMPANY_SCOPE) {
@@ -293,16 +295,31 @@ export class EmployeesService {
           employee = await tx.employee.update({ where: { id: employee.id }, data: { profileData: imported.profileData as Prisma.InputJsonValue }, include: employeeInclude });
         }
 
-        if (dto.contract) {
-          await tx.contract.create({
-            data: {
-              employeeId: employee.id,
-              type: dto.contract.type,
-              startDate: new Date(dto.contract.startDate),
-              endDate: dto.contract.endDate ? new Date(dto.contract.endDate) : null,
-              status: "active"
-            }
-          });
+        const contract = dto.contract
+          ? await tx.contract.create({
+              data: {
+                employeeId: employee.id,
+                type: dto.contract.type,
+                startDate: new Date(dto.contract.startDate),
+                endDate: dto.contract.endDate ? new Date(dto.contract.endDate) : null,
+                status: "active",
+                // CT-09: the salary in force when the contract starts, printed on the contract.
+                ...(await this.salaryProfiles.contractSnapshot(tx, dto.salaryProfiles ?? [], dto.contract.startDate.slice(0, 10)))
+              }
+            })
+          : null;
+
+        // PY-07: each salary group of the form becomes a salary profile row.
+        const salaryRows = [];
+        for (const group of dto.salaryProfiles ?? []) {
+          salaryRows.push(
+            await this.salaryProfiles.insert(tx, employee.id, {
+              ...group,
+              sourceType: contract ? "contract" : "manual",
+              sourceId: contract?.id ?? null,
+              createdById: actorId ?? null
+            })
+          );
         }
 
         await tx.auditLog.create({
@@ -315,6 +332,8 @@ export class EmployeesService {
             afterValue: this.toAuditJson({
               employee,
               records: imported ? { ...imported.counts, problems: imported.problems.length ? imported.problems : undefined } : undefined,
+              // Which salary items from when, never the amounts.
+              salaryProfiles: salaryRows.length ? salaryRows : undefined,
               auxiliary: {
                 employeeType: dto.employeeType,
                 officialStartDate: dto.officialStartDate,

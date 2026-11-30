@@ -21,11 +21,24 @@ const employeeCoreFields = new Set([
   "permissionGroupId", "sendInviteEmail"
 ]);
 
+// PY-07: the salary groups, checked by the form and by the API (CreateSalaryProfileDto).
+function readSalaryProfiles(formData: FormData) {
+  const raw = formData.get("salaryProfilesJson");
+  if (typeof raw !== "string" || !raw.trim()) return undefined;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new Error("Thông tin lương không hợp lệ.");
+  }
+  return Array.isArray(parsed) && parsed.length ? parsed : undefined;
+}
+
 function readProfileData(formData: FormData, rows: (group: string) => Row[]) {
   const profileData: Record<string, unknown> = {};
 
   for (const [key, rawValue] of formData.entries()) {
-    if (key.startsWith("$ACTION_") || employeeCoreFields.has(key) || RECORD_FIELDS.has(key) || ROW_FIELD.test(key) || typeof rawValue !== "string") continue;
+    if (key.startsWith("$ACTION_") || key === "salaryProfilesJson" || employeeCoreFields.has(key) || RECORD_FIELDS.has(key) || ROW_FIELD.test(key) || typeof rawValue !== "string") continue;
     const value = rawValue.trim();
     if (!value || value === "none") continue;
 
@@ -205,6 +218,7 @@ export async function createEmployeeProfileAction(
       standardWorkdays: readNumber(formData, "standardWorkdays"),
       profileData: readProfileData(formData, rows),
       records: readRecords(formData, rows, readRequiredString(formData, "fullName")),
+      salaryProfiles: readSalaryProfiles(formData),
       contract: readOptionalString(formData, "contractType") && readOptionalString(formData, "contractStartDate")
         ? {
             type: readRequiredString(formData, "contractType"),

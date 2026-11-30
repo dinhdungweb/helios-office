@@ -5,6 +5,7 @@ import { PiiCipherService } from "../src/common/pii/pii-cipher.service";
 import { PrismaService } from "../src/common/prisma/prisma.service";
 import { ProfileDataImportService } from "../src/modules/employee-records/profile-data-import.service";
 import { migrateProfileData } from "../src/modules/employee-records/profile-data-migration";
+import { SalaryProfilesService } from "../src/modules/salary-profiles/salary-profiles.service";
 
 // Phase 4 task 6: moves personal data out of Employee.profileData into the encrypted record tables
 // and scrubs the audit log values that copied it. Needs the same PII_* keys as the API.
@@ -18,7 +19,7 @@ async function main() {
   const pii = new PiiCipherService(new ConfigService());
   pii.onModuleInit();
   try {
-    const report = await migrateProfileData(prisma, new ProfileDataImportService(pii), { dryRun, log: (line) => console.log(line) });
+    const report = await migrateProfileData(prisma, new ProfileDataImportService(pii, new SalaryProfilesService(prisma, pii, {} as never, {} as never)), { dryRun, log: (line) => console.log(line) });
     console.log(`\n${dryRun ? "[Chạy thử — chưa ghi gì] " : ""}Đã đọc ${report.scanned} hồ sơ: chuyển ${report.migrated}, bỏ qua ${report.skipped} (không còn gì để chuyển), giữ nguyên ${report.conflicts.length} (trùng số).`);
     console.log(`Số dòng: ${Object.entries(report.counts).map(([key, count]) => `${key} ${count}`).join(", ") || "0"}`);
     if (!dryRun) console.log(`Audit log đã xoá số: ${report.auditLogsRedacted}`);

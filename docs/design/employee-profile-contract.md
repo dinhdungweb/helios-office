@@ -150,6 +150,8 @@ Một người chỉ có **một hợp đồng `active`** tại một ngày; t�
 
 ### 4.6 Hồ sơ lương (PY-07, CT-09)
 
+> **Sửa khi làm task 4 (2026-11-30), để giống 1Office:** hồ sơ lương lưu **theo dòng** — mỗi dòng là một khoản trong danh mục (loại `salary` hoặc `allowance`) với số tiền mã hoá, thay cho cột cố định `basicSalary` + danh sách phụ cấp; `payType` bỏ (khoản "Lương theo giờ", "Lương ngày công"… nói lên cách trả). `salaryAt` vẫn trả `basicSalary` = tổng các dòng loại `salary`, `allowances` = các dòng loại `allowance`, cùng `insuranceSalary` (cột riêng, mã hoá). Nhập lại **cùng ngày** thì dòng mới thay dòng cũ (dòng cũ có `effectiveTo` = ngày trước `effectiveFrom`, không bao giờ áp dụng, vẫn hiện trong lịch sử). Mã nguồn: `apps/api/src/modules/salary-profiles`, quy tắc ngày ở `salary-timeline.ts`.
+
 ```prisma
 // Danh mục tối thiểu ở Phase 4; Phase 5 (PY-05) thêm công thức, khấu trừ.
 model SalaryComponent {

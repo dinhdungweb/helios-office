@@ -44,7 +44,7 @@ const OLD_FORM = {
 describe("splitProfileData (Phase 4 task 6)", () => {
   it("moves every personal key out and keeps the rest", () => {
     const split = splitProfileData(OLD_FORM);
-    expect(split.rest).toEqual({ gender: "male", bloodType: "O", permanentAddress: "12 Lý Thường Kiệt", compensationType: "salary", onboardingItem1: true, isDigitalContract: false });
+    expect(split.rest).toEqual({ gender: "male", bloodType: "O", permanentAddress: "12 Lý Thường Kiệt", onboardingItem1: true, isDigitalContract: false });
     expect(plainSensitiveKeys(split.rest)).toEqual([]);
     expect(split.identityDocuments).toEqual([
       { kind: "national_id", number: "079203004567", issuedDate: "2021-04-10", issuedPlace: "Cục Cảnh sát QLHC", expiryDate: null, subType: null },
@@ -55,7 +55,7 @@ describe("splitProfileData (Phase 4 task 6)", () => {
     expect(split.relatives[0]).toMatchObject({ fullName: "Nguyễn Thị Lan", relation: "mother", identityNumber: "079170001234", taxCode: "8099999999", isDependent: true, note: "Ngày cấp CCCD: 2020-01-01" });
     expect(split.qualifications[0]).toMatchObject({ kind: "education", name: "Đại học", fromDate: "2015-09-01", toDate: "2019-06-01", note: "Hình thức đào tạo: Chính quy" });
     expect(split.experiences[0]).toMatchObject({ company: "Công ty A", fromDate: "2019-07-01" });
-    expect(split.compensation).toEqual({ raw: "15.000.000", amount: 15000000 });
+    expect(split.compensation).toEqual({ raw: "15.000.000", encrypted: null, amount: 15000000, type: "salary", form: null, startDate: null, note: null });
     expect(split.problems).toEqual([]);
   });
 
@@ -72,7 +72,7 @@ describe("splitProfileData (Phase 4 task 6)", () => {
     const split = splitProfileData({ identityNumber: "079203004567", identityIssuedDate: "31/02/2020", familyIdentity: "079170001234", familyPhone: "0901", compensationAmount: "mười triệu" });
     expect(split.identityDocuments[0].issuedDate).toBeNull();
     expect(split.relatives).toEqual([]);
-    expect(split.compensation).toEqual({ raw: "mười triệu", amount: null });
+    expect(split.compensation).toMatchObject({ raw: "mười triệu", amount: null });
     expect(split.problems).toHaveLength(3);
     expect(split.problems.join(" ")).not.toContain("079");
   });
@@ -84,10 +84,12 @@ describe("splitProfileData (Phase 4 task 6)", () => {
     expect(split.rest).toEqual({ gender: "female" });
   });
 
-  it("leaves an encrypted amount alone and has nothing to move on a second run", () => {
-    const migrated = { gender: "male", compensationAmount: "pii:v1:k:iv:tag:ct", _migratedAt: "2026-11-30T00:00:00.000Z" };
+  it("moves an amount task 6 encrypted in place, and nothing once it is gone", () => {
+    const encrypted = { gender: "male", compensationType: "salary", compensationStartDate: "2025-01-01", compensationAmount: "pii:v1:k:iv:tag:ct", _migratedAt: "2026-11-30T00:00:00.000Z" };
+    expect(hasMovableProfileData(encrypted, isEncrypted)).toBe(true);
+    expect(splitProfileData(encrypted).compensation).toMatchObject({ raw: null, encrypted: "pii:v1:k:iv:tag:ct", amount: null, startDate: "2025-01-01" });
+    const migrated = { gender: "male", compensationType: "salary", compensationUnreadable: "pii:v1:k:iv:tag:ct", _migratedAt: "2026-11-30T00:00:00.000Z" };
     expect(hasMovableProfileData(migrated, isEncrypted)).toBe(false);
-    expect(splitProfileData(migrated).rest).toEqual(migrated);
     expect(hasMovableProfileData(OLD_FORM, isEncrypted)).toBe(true);
     expect(MOVED_PROFILE_KEYS).toContain("experienceCompany");
   });

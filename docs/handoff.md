@@ -7,7 +7,7 @@
 - **`main`:** Phase 0–3 đã đóng (Phase 3 đóng 2026-11-30). Phase 2 có 33/33 item `done` nhưng chưa đóng: còn task 24 (đối chiếu một tháng log máy chấm công thật với bảng HR tính tay), xem `docs/plans/phase-2.md`.
 - **Kiểm thử giao diện Phase 3b:** Codex, PR #7, `docs/test-reports/phase-3b-ui.md` (25/26 PASS; lỗi bộ lọc loại đơn đã sửa ở nhánh `fix/LV-03-type-filter`).
 - **Môi trường Codex riêng:** thư mục `../helios-office-task10`, DB `helios_task10`, Redis db 10, realm `helios-office-task10`, API :4100, web :3100.
-- **Phase 4 (hồ sơ mở rộng & hợp đồng):** đang làm trên nhánh `feat/phase-4` (chưa mở PR). Thiết kế đã duyệt: `docs/design/employee-profile-contract.md`; task: `docs/plans/phase-4.md`. Xong task 1–3 (commit `5ead820`, `9ee4a50`) và task 6 (chưa commit). Form tạo hồ sơ chưa thử trên trình duyệt (Chrome đang kết nối nằm trên máy khác, không mở được localhost).
+- **Phase 4 (hồ sơ mở rộng & hợp đồng):** đang làm trên nhánh `feat/phase-4` (chưa mở PR). Thiết kế đã duyệt: `docs/design/employee-profile-contract.md`; task: `docs/plans/phase-4.md`. Xong task 1–3 (`5ead820`, `9ee4a50`), task 6 (`2276338`) và task 4 (chưa commit). Form tạo hồ sơ chưa thử trên trình duyệt (Chrome đang kết nối nằm trên máy khác, không mở được localhost).
 
 ## Nguồn sự thật
 
@@ -23,7 +23,7 @@
 
 ## Việc tiếp theo (theo thứ tự)
 
-1. **Phase 4 task 4** (hồ sơ lương — chuyển nốt `profileData.compensationAmount` đang được mã hoá tại chỗ; làm lại khung "Thông tin lương và phụ cấp" ở tab Hợp đồng của form tạo hồ sơ, nút thêm/xoá của khung này chưa chạy), rồi 5, 7…11. Trước khi làm UI: xem chức năng tương ứng trên https://trial.1office.vn/ (Claude in Chrome, chọn trình duyệt "Browser 2").
+1. **Phase 4 task 5** (hợp đồng CT-02 → CT-08, CT-12; CT-09 đã có cột lương mã hoá + chụp lương khi tạo từ form hồ sơ), rồi 7…11. Trước khi làm UI: xem chức năng tương ứng trên https://trial.1office.vn/ (Claude in Chrome, chọn trình duyệt "Browser 2").
    - Môi trường thật: chạy `npm run migrate:profile-data -w @helios/api -- --dry-run` trên bản sao DB trước, rồi chạy thật. Thoát mã 1 nếu còn hồ sơ trùng số (HR xử lý rồi chạy lại).
 2. Chủ dự án xác nhận: OT tính theo giờ duyệt (chưa đối chiếu giờ chấm); đổi ca chưa có đổi với đồng nghiệp; gộp hai danh bạ chọn người `GET /requests/participants` và `GET /delegations/candidates` (đề xuất: làm cùng danh bạ HR-31).
 3. Chưa gửi thử email quy trình qua SMTP thật (AP-26).

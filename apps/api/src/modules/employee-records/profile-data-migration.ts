@@ -39,7 +39,7 @@ export async function migrateProfileData(prisma: PrismaClient, importer: Profile
     for (const [key, value] of Object.entries(counts)) report.counts[key] = (report.counts[key] ?? 0) + value;
   };
 
-  const employees = await prisma.employee.findMany({ select: { id: true, code: true, fullName: true, profileData: true }, orderBy: { code: "asc" } });
+  const employees = await prisma.employee.findMany({ select: { id: true, code: true, fullName: true, startDate: true, profileData: true }, orderBy: { code: "asc" } });
   for (const employee of employees) {
     report.scanned += 1;
     if (!hasMovableProfileData(employee.profileData, isEncrypted)) {

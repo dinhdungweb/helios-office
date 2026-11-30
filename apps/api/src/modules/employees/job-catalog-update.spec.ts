@@ -36,7 +36,7 @@ function setup() {
   const prisma: Row = Object.fromEntries(Object.keys(tables).map((name) => [name, model(name)]));
   prisma.auditLog = { create: async ({ data }: Row) => audits.push(data) };
   prisma.$transaction = async (run: (tx: Row) => unknown) => run(prisma);
-  const service = new EmployeesService(prisma as never, {} as never, { get: () => undefined } as never, {} as never, {} as never, { contextFields: () => ({}) } as never, {} as never, {} as never);
+  const service = new EmployeesService(prisma as never, {} as never, { get: () => undefined } as never, {} as never, {} as never, { contextFields: () => ({}) } as never, {} as never, {} as never, {} as never);
   return { service, tables, audits };
 }
 

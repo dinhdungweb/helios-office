@@ -74,6 +74,7 @@ const service = new EmployeesService(
   dataScope,
   audit,
   storage,
+  {} as never,
   {} as never
 );
 

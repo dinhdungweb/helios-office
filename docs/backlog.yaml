@@ -144,7 +144,7 @@ modules:
         title: Mã hoá trường nhạy cảm (CCCD, tài khoản ngân hàng, lương)
         phase: 4
         status: partial
-        note: "Phase 4 task 1: PiiCipherService (AES-256-GCM, AAD theo bảng + cột, xoay khoá qua PII_ENCRYPTION_KEYS_OLD, HMAC index PII_INDEX_KEY, bắt buộc khoá ở production) + khoá quyền permission.employees-sensitive.view/manage, permission.salary.view/manage. Task 3: giấy tờ, MST, BHXH, ngân hàng, người thân mã hoá. Task 6: form tạo hồ sơ gửi records có cấu trúc, API tách profileData cũ vào bảng mã hoá, npm run migrate:profile-data (chạy lại an toàn, xoá số khỏi audit log cũ), GET /employees và audit log không còn trả bản mã hoá / blind index. Còn: hồ sơ lương (task 4) — tới lúc đó profileData.compensationAmount được mã hoá tại chỗ"
+        note: "Phase 4 task 1: PiiCipherService (AES-256-GCM, AAD theo bảng + cột, xoay khoá qua PII_ENCRYPTION_KEYS_OLD, HMAC index PII_INDEX_KEY, bắt buộc khoá ở production) + khoá quyền permission.employees-sensitive.view/manage, permission.salary.view/manage. Task 3: giấy tờ, MST, BHXH, ngân hàng, người thân mã hoá. Task 6: form tạo hồ sơ gửi records có cấu trúc, API tách profileData cũ vào bảng mã hoá, npm run migrate:profile-data (chạy lại an toàn, xoá số khỏi audit log cũ), GET /employees và audit log không còn trả bản mã hoá / blind index. Task 4: hồ sơ lương mã hoá, lương cũ trong profileData chuyển sang hồ sơ lương. Còn: hợp đồng đầy đủ (task 5)"
       - id: CORE-22
         title: Tách globals.css (~24k dòng) theo component/màn hình
         phase: 9
@@ -635,7 +635,8 @@ modules:
         status: todo
       - id: CT-09
         title: Trường lương trong hợp đồng (lương cơ bản, lương đóng BH, phụ cấp)
-        status: todo
+        status: partial
+        note: "Phase 4 task 4: cột basicSalary / insuranceSalary / allowances (mã hoá) trên Contract; hợp đồng tạo từ form hồ sơ chụp lại mức lương đang áp dụng ngày bắt đầu và sinh dòng hồ sơ lương nguồn contract. Còn: form / chi tiết hợp đồng (task 5)"
       - id: CT-10
         title: Mẫu hợp đồng
         api: ["GET /contract-templates", "POST /contract-templates", "PATCH /contract-templates/:id", "DELETE /contract-templates/:id"]
@@ -1168,7 +1169,9 @@ modules:
       - id: PY-05
         title: Thành phần lương (thu nhập, khấu trừ, công thức)
         api: ["GET /salary-components", "POST /salary-components", "PATCH /salary-components/:id", "DELETE /salary-components/:id"]
-        status: todo
+        ui: ["/admin/settings/salary-components"]
+        status: partial
+        note: "Phase 4 task 4: danh mục tối thiểu (Lương / Phụ cấp, tính thuế TNCN, tính BHXH, 11 khoản mặc định), sửa / ngừng dùng / xoá khi chưa dùng; ghi cần permission.salary.manage. Còn (Phase 5): khấu trừ, công thức"
       - id: PY-06
         title: Mẫu bảng lương + công thức
         api: ["GET /payroll-templates", "POST /payroll-templates", "PATCH /payroll-templates/:id", "DELETE /payroll-templates/:id"]
@@ -1177,7 +1180,9 @@ modules:
       - id: PY-07
         title: Hồ sơ lương nhân sự (lương cơ bản, phụ cấp, lịch sử thay đổi)
         api: ["GET /employees/:id/salary-profiles", "POST /employees/:id/salary-profiles"]
-        status: todo
+        ui: ["/user?customMenu=employee-profile&tab=work (Lịch sử lương)", "/apps/personnel-profile-profile/add (tab Hợp đồng → Thông tin lương và phụ cấp)"]
+        status: done
+        note: "Phase 4 task 4: SalaryProfile theo ngày hiệu lực, dòng lương / phụ cấp mã hoá (AES-GCM), thêm dòng mới tự đóng dòng trước, nhập lại cùng ngày thì thay (lịch sử giữ nguyên); salaryAt(employeeId, ngày) cho Phase 5. Xem: chính mình + permission.salary.view/manage theo phạm vi (quản lý trực tiếp không xem); ghi: permission.salary.manage; xem lương người khác ghi audit salary.view, audit không chứa số tiền. profileData.compensation* cũ chuyển qua migrate:profile-data"
       - id: PY-08
         title: Tính lương từ công, OT, phép, thưởng phạt (chạy nền)
         api: ["POST /payroll-cycles/:id/calculate"]

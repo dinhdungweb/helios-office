@@ -359,6 +359,7 @@ model Employee {
   relatives                 EmployeeRelative[]
   qualifications            EmployeeQualification[]
   experiences               EmployeeExperience[]
+  salaryProfiles            SalaryProfile[]
   attendanceRawLogs         AttendanceRawLog[]
   attendanceDays            AttendanceDay[]
   attendanceAdjustments     AttendanceAdjustment[]
@@ -849,6 +850,12 @@ model Contract {
   endDate    DateTime?
   status     String
   fileUrl    String?
+  // CT-09: salary when the contract was signed (encrypted, whole VND). The salary profile stays the
+  // source of truth; this is the snapshot printed on the contract.
+  basicSalary     String?
+  insuranceSalary String?
+  // [{ componentId, name, kind, amount (encrypted) }]
+  allowances      Json?
   employee   Employee  @relation(fields: [employeeId], references: [id])
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
@@ -1792,4 +1799,61 @@ model EmployeeExperience {
   updatedAt      DateTime  @updatedAt
 
   @@index([employeeId])
+}
+
+// PY-07 (Phase 4 task 4): salary and allowance items, chosen on salary profile lines (like 1Office:
+// "Lương" / "Phụ cấp" then the item). Phase 5 (PY-05) adds formulas and deductions.
+model SalaryComponent {
+  id          String              @id @default(uuid())
+  code        String              @unique
+  name        String
+  // salary | allowance
+  kind        String
+  // Counted for personal income tax / for the social insurance salary.
+  taxable     Boolean             @default(true)
+  insurable   Boolean             @default(false)
+  description String?
+  status      JobCatalogStatus    @default(active)
+  archivedAt  DateTime?
+  createdById String?
+  lines       SalaryProfileLine[]
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  @@index([status])
+}
+
+// PY-07: an employee's salary from a date. Rows are never edited: a new row closes the one before
+// (effectiveTo = day before); a row added for the same day replaces it (the old one then ends the
+// day before it starts, so it never applies). salaryAt(employee, day) reads the row covering the day.
+model SalaryProfile {
+  id              String              @id @default(uuid())
+  employeeId      String
+  employee        Employee            @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  effectiveFrom   DateTime            @db.Date
+  effectiveTo     DateTime?           @db.Date
+  // Encrypted, whole VND; null = not set.
+  insuranceSalary String?
+  // manual | contract | appendix | decision | migration
+  sourceType      String
+  sourceId        String?
+  note            String?
+  createdById     String?
+  lines           SalaryProfileLine[]
+  createdAt       DateTime            @default(now())
+
+  @@index([employeeId, effectiveFrom])
+}
+
+model SalaryProfileLine {
+  id              String          @id @default(uuid())
+  salaryProfileId String
+  salaryProfile   SalaryProfile   @relation(fields: [salaryProfileId], references: [id], onDelete: Cascade)
+  componentId     String
+  component       SalaryComponent @relation(fields: [componentId], references: [id])
+  // Encrypted, whole VND.
+  amount          String
+
+  @@index([salaryProfileId])
+  @@index([componentId])
 }

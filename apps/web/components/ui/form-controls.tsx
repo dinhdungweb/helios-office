@@ -33,7 +33,9 @@ type FormSelectProps = {
 type FormDatePickerProps = {
   defaultValue?: string;
   disabled?: boolean;
-  name: string;
+  // Without a name nothing is submitted (a value read through onValueChange instead).
+  name?: string;
+  onValueChange?: (value: string) => void;
   placeholder: string;
   required?: boolean;
 };
@@ -208,7 +210,7 @@ export function FormSelect({
   );
 }
 
-export function FormDatePicker({ defaultValue = "", disabled = false, name, placeholder, required = false }: FormDatePickerProps) {
+export function FormDatePicker({ defaultValue = "", disabled = false, name, onValueChange, placeholder, required = false }: FormDatePickerProps) {
   const initialDate = parseDateValue(defaultValue) ?? new Date();
   const [isOpen, setIsOpen] = useState(false);
   const [placement, setPlacement] = useState<"above" | "below">("below");
@@ -265,7 +267,7 @@ export function FormDatePicker({ defaultValue = "", disabled = false, name, plac
 
   return (
     <div className="form-date-picker employee-date-picker" ref={rootRef}>
-      <input name={name} type="hidden" value={selectedValue} disabled={disabled} />
+      {name ? <input name={name} type="hidden" value={selectedValue} disabled={disabled} /> : null}
       <button
         className={joinClassNames(
           "form-control",
@@ -322,7 +324,9 @@ export function FormDatePicker({ defaultValue = "", disabled = false, name, plac
                   type="button"
                   key={`${viewDate.getFullYear()}-${viewDate.getMonth()}-${day}`}
                   onClick={() => {
-                    setSelectedValue(formatDateInputValue(new Date(viewDate.getFullYear(), viewDate.getMonth(), day)));
+                    const nextValue = formatDateInputValue(new Date(viewDate.getFullYear(), viewDate.getMonth(), day));
+                    setSelectedValue(nextValue);
+                    onValueChange?.(nextValue);
                     setIsOpen(false);
                   }}
                 >

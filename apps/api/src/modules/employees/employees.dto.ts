@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from "@nestjs/swagger";
 import { AccountAdminRole, AccountLifecycleStatus, EmployeeStatus } from "@prisma/client";
 import {
+  ArrayMaxSize,
   ArrayMinSize,
   IsArray,
   IsBoolean,
@@ -19,6 +20,7 @@ import {
 } from "class-validator";
 import { Type } from "class-transformer";
 import { CreateEmployeeRecordsDto } from "../employee-records/employee-records.dto";
+import { CreateSalaryProfileDto } from "../salary-profiles/salary-profiles.dto";
 
 export class CreateEmployeeAccountDto {
   @ApiPropertyOptional({ example: "dung.dd" })
@@ -184,6 +186,16 @@ export class CreateEmployeeDto {
   @ValidateNested()
   @Type(() => CreateEmployeeRecordsDto)
   records?: CreateEmployeeRecordsDto;
+
+  // PY-07: the "Thông tin lương và phụ cấp" groups of the form, each from its own date. Needs
+  // permission.salary.manage over the department.
+  @ApiPropertyOptional({ type: [CreateSalaryProfileDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @ValidateNested({ each: true })
+  @Type(() => CreateSalaryProfileDto)
+  salaryProfiles?: CreateSalaryProfileDto[];
 
   @ApiPropertyOptional({ type: CreateEmployeeContractDto })
   @IsOptional()

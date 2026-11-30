@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Res, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, ForbiddenException, Get, Param, Patch, Post, Res, UseGuards } from "@nestjs/common";
 import type { Response } from "express";
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import { CurrentUser } from "../auth/current-user.decorator";
@@ -10,6 +10,7 @@ import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import { EMPLOYEE_DIRECTORY_KEYS, EMPLOYEE_MANAGE_KEYS } from "./employee-permissions";
 import { AttachEmployeeDocumentDto, CreateEmployeeDto, LinkEmployeeAccountDto, UpdateEmployeeDto } from "./employees.dto";
 import { EmployeesService } from "./employees.service";
+import { SalaryProfilesService } from "../salary-profiles/salary-profiles.service";
 
 // Same keys as the route decorators: the data scope is the widest one among those the caller holds.
 const DIRECTORY_KEYS = EMPLOYEE_DIRECTORY_KEYS;
@@ -22,7 +23,8 @@ const MANAGE_KEYS = EMPLOYEE_MANAGE_KEYS;
 export class EmployeesController {
   constructor(
     private readonly employeesService: EmployeesService,
-    private readonly dataScope: DataScopeService
+    private readonly dataScope: DataScopeService,
+    private readonly salaryProfiles: SalaryProfilesService
   ) {}
 
   @Get()
@@ -37,6 +39,9 @@ export class EmployeesController {
   @ApiOkResponse({ description: "Create an employee profile and optionally provision a linked user account." })
   async create(@Body() body: CreateEmployeeDto, @CurrentUser() user: AuthenticatedUser) {
     const scope = await this.dataScope.resolve(user, MANAGE_KEYS);
+    if (body.salaryProfiles?.length && !(await this.salaryProfiles.canManageDepartment(user, body.departmentId))) {
+      throw new ForbiddenException("Cần quyền quản lý lương trong phạm vi để nhập lương khi tạo hồ sơ.");
+    }
     return this.employeesService.create(body, user.account?.employeeId ?? undefined, scope);
   }
 

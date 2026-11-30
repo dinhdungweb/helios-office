@@ -2,14 +2,15 @@ import { ConflictException, Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PiiCipherService, type PiiField } from "../../common/pii/pii-cipher.service";
 import { RECORD_PII_FIELDS as F } from "./employee-records.service";
-import { COMPENSATION_AMOUNT_KEY, PROFILE_DATA_MIGRATED_KEY, splitProfileData, type ProfileDataSplit } from "./profile-data-split";
+import { SalaryProfilesService } from "../salary-profiles/salary-profiles.service";
+import { COMPENSATION_AMOUNT_KEY, COMPENSATION_UNREADABLE_KEY, PROFILE_DATA_MIGRATED_KEY, readAmount, splitProfileData, type ProfileDataSplit } from "./profile-data-split";
 
 // Phase 4 task 6: writes what splitProfileData() took out of Employee.profileData into the encrypted
 // record tables (task 3) and returns the profileData to keep. Used when a profile is created and by
 // `npm run migrate:profile-data`. The caller runs it in the same transaction as the profileData
 // update, so a second run finds nothing left to move and creates no duplicates.
 
-// Until salary profiles exist (task 4), the amount stays in profileData, encrypted with this field.
+// Task 6 encrypted the old salary amount in place with this field; task 4 moves it to a salary profile.
 export const COMPENSATION_PII_FIELD: PiiField = { table: "Employee", column: `profileData.${COMPENSATION_AMOUNT_KEY}` };
 
 export type ProfileDataImportResult = {
@@ -26,7 +27,10 @@ export class ProfileDataConflict extends ConflictException {}
 
 @Injectable()
 export class ProfileDataImportService {
-  constructor(private readonly pii: PiiCipherService) {}
+  constructor(
+    private readonly pii: PiiCipherService,
+    private readonly salary: SalaryProfilesService
+  ) {}
 
   split(profileData: unknown) {
     return splitProfileData(profileData);
@@ -34,7 +38,7 @@ export class ProfileDataImportService {
 
   async apply(
     tx: Prisma.TransactionClient,
-    employee: { id: string; fullName: string },
+    employee: { id: string; fullName: string; startDate: Date },
     split: ProfileDataSplit,
     options: { markMigrated?: boolean } = {}
   ): Promise<ProfileDataImportResult> {
@@ -163,8 +167,23 @@ export class ProfileDataImportService {
 
     const profileData: Record<string, unknown> = { ...split.rest };
     if (split.compensation) {
-      profileData[COMPENSATION_AMOUNT_KEY] = this.pii.encrypt(split.compensation.amount !== null ? String(split.compensation.amount) : split.compensation.raw, COMPENSATION_PII_FIELD);
-      counts.compensation = 1;
+      const compensation = split.compensation;
+      const amount = compensation.amount ?? (compensation.encrypted ? readAmount(this.pii.decrypt(compensation.encrypted, COMPENSATION_PII_FIELD), problems) : null);
+      // The old form: "salary" (fixed / hourly / commission), "allowance" or "bonus".
+      const code = compensation.type === "allowance" || compensation.type === "bonus" ? "other_allowance" : compensation.form === "hourly" ? "hourly" : "basic";
+      const component = amount === null ? null : await tx.salaryComponent.findUnique({ where: { code } });
+      if (amount === null || !component) {
+        if (amount !== null) problems.push(`Lương / phụ cấp: không có khoản "${code}" trong danh mục, giữ số tiền đã mã hoá để HR nhập lại.`);
+        profileData[COMPENSATION_UNREADABLE_KEY] = compensation.encrypted ?? this.pii.encrypt(compensation.raw ?? "", COMPENSATION_PII_FIELD);
+      } else {
+        await this.salary.insert(tx, employee.id, {
+          effectiveFrom: compensation.startDate ?? employee.startDate.toISOString().slice(0, 10),
+          note: compensation.note ?? "Chuyển từ hồ sơ cũ",
+          lines: [{ componentId: component.id, amount }],
+          sourceType: "migration"
+        });
+        counts.compensation = 1;
+      }
     }
     if (options.markMigrated) profileData[PROFILE_DATA_MIGRATED_KEY] = new Date().toISOString();
 

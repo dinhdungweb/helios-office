@@ -36,6 +36,8 @@ import { Badge } from "@/components/ui/badge";
 import type { EmployeeDirectoryRecord } from "@/lib/employee-directory-api";
 import { EmployeeRecordsPanels } from "@/components/user/employee-records-panels";
 import { shown, type EmployeeRecords } from "@/lib/employee-records";
+import type { SalaryComponent, SalaryHistory } from "@/lib/salary-profiles";
+import { WorkSalaryTabsPanel } from "./salary-history-panel";
 
 type ProfileInfoRow = {
   label: string;
@@ -1192,28 +1194,20 @@ function ContractListPanel({ employee }: { employee?: EmployeeDirectoryRecord })
   );
 }
 
-function WorkTimelineTabsPanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
+type SalaryPanelData = { components: SalaryComponent[]; history: SalaryHistory | null; error?: string };
+
+// Phase 4 task 4: the work timeline, with the salary history tab next to it (WorkSalaryTabsPanel).
+function WorkTimelineTabsPanel({ employee, salary }: { employee?: EmployeeDirectoryRecord; salary?: SalaryPanelData }) {
   const contract = employee?.contracts?.[0];
-  return (
-    <section className="employee-profile-panel" aria-labelledby="profile-work-timeline-title">
-      <header className="employee-profile-panel-header profile-work-history-header">
-        <div className="profile-work-history-tabs" role="tablist" aria-label="Lịch sử công việc">
-          <button className="is-active" id="profile-work-timeline-title" type="button" role="tab" aria-selected="true">
-            Quá trình làm việc
-          </button>
-          <button type="button" role="tab" aria-selected="false">
-            Lịch sử lương thỏa thuận
-          </button>
-        </div>
-
-        <div className="employee-profile-panel-actions">
-          <button className="icon-button" type="button" aria-label="Lọc quá trình làm việc">
-            <FunnelSimple size={16} weight="duotone" aria-hidden="true" />
-          </button>
-          <CollapseButton label="quá trình làm việc" />
-        </div>
-      </header>
-
+  const workActions = (
+    <>
+      <button className="icon-button" type="button" aria-label="Lọc quá trình làm việc">
+        <FunnelSimple size={16} weight="duotone" aria-hidden="true" />
+      </button>
+      <CollapseButton label="quá trình làm việc" />
+    </>
+  );
+  const workTimeline = (
       <div className="profile-work-timeline">
         <div className="profile-work-node">
           <span className="profile-work-dot">
@@ -1248,7 +1242,17 @@ function WorkTimelineTabsPanel({ employee }: { employee?: EmployeeDirectoryRecor
           </div>
         </div>
       </div>
-    </section>
+  );
+
+  return (
+    <WorkSalaryTabsPanel
+      components={salary?.components ?? []}
+      employeeId={employee?.id ?? ""}
+      salary={employee ? (salary?.history ?? null) : null}
+      salaryError={employee ? salary?.error : undefined}
+      workActions={workActions}
+      workTimeline={workTimeline}
+    />
   );
 }
 
@@ -1695,7 +1699,7 @@ function ProfileResumeContent({ employee, records, recordsError }: { employee?: 
   );
 }
 
-function ProfileWorkContent({ employee }: { employee?: EmployeeDirectoryRecord }) {
+function ProfileWorkContent({ employee, salary }: { employee?: EmployeeDirectoryRecord; salary?: SalaryPanelData }) {
   return (
     <section className="employee-profile-work-grid" aria-label="Công việc và hợp đồng">
       <div className="employee-profile-column">
@@ -1704,7 +1708,7 @@ function ProfileWorkContent({ employee }: { employee?: EmployeeDirectoryRecord }
       </div>
 
       <aside className="employee-profile-column" aria-label="Lịch sử công việc và hợp đồng">
-        <WorkTimelineTabsPanel employee={employee} />
+        <WorkTimelineTabsPanel employee={employee} salary={salary} />
       </aside>
     </section>
   );
@@ -1764,13 +1768,15 @@ export function ProfileBoard({
   employee,
   isAdminView,
   records,
-  recordsError
+  recordsError,
+  salary
 }: {
   activeTab?: ProfileTabKey;
   employee?: EmployeeDirectoryRecord;
   isAdminView?: boolean;
   records?: EmployeeRecords | null;
   recordsError?: string;
+  salary?: SalaryPanelData;
 }) {
   const resolvedActiveTab = isAdminView && activeTab === "furlough" ? "overview" : activeTab;
 
@@ -1778,7 +1784,7 @@ export function ProfileBoard({
     <main className="employee-profile-page" aria-label="Hồ sơ cá nhân">
       <ProfileTabs activeTab={resolvedActiveTab} employee={employee} isAdminView={isAdminView} />
       {resolvedActiveTab === "resume" ? <ProfileResumeContent employee={employee} records={records} recordsError={recordsError} /> : null}
-      {resolvedActiveTab === "work" ? <ProfileWorkContent employee={employee} /> : null}
+      {resolvedActiveTab === "work" ? <ProfileWorkContent employee={employee} salary={salary} /> : null}
       {resolvedActiveTab === "benefit" ? <ProfileBenefitContent employee={employee} /> : null}
       {resolvedActiveTab === "allowance" ? <ProfileAllowanceContent employee={employee} /> : null}
       {resolvedActiveTab === "furlough" ? <ProfileFurloughContent /> : null}

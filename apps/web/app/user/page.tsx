@@ -29,6 +29,7 @@ import { getCurrentSessionUser } from "@/lib/auth-user";
 import { announcements } from "@/lib/mock-data";
 import { getEmployeeDirectoryData } from "@/lib/employee-directory-api";
 import { getEmployeeRecords } from "@/lib/employee-records-api";
+import { getSalaryComponents, getSalaryHistory } from "@/lib/salary-profiles-api";
 import { getMyAttendanceData, getMyMonthConfirmation, getMyShiftSchedule, resolveAttendanceMonth } from "@/lib/attendance-api";
 import { getAttendanceModuleTabs } from "@/lib/attendance-module";
 
@@ -359,6 +360,15 @@ async function UserProfile({
   const isAdminView = Boolean(employee && sessionUser?.account?.adminRole === "system_admin");
   // Phase 4 task 3: the records (identity, bank, relatives…) only for the resume tab, where they show.
   const recordsResult = employee && activeTab === "resume" ? await getEmployeeRecords(employee.id) : null;
+  // Phase 4 task 4: the salary history only for the work tab; left out when the viewer may not see it.
+  const [salaryResult, componentsResult] = employee && activeTab === "work" ? await Promise.all([getSalaryHistory(employee.id), getSalaryComponents()]) : [null, null];
+  const salary = salaryResult
+    ? salaryResult.ok
+      ? { history: salaryResult.data, components: salaryResult.data.permissions.canManage && componentsResult?.ok ? componentsResult.data : [] }
+      : salaryResult.hidden
+        ? undefined
+        : { history: null, components: [], error: salaryResult.error }
+    : undefined;
 
   if (employeeId && !employee) {
     return (
@@ -385,6 +395,7 @@ async function UserProfile({
         isAdminView={isAdminView}
         records={recordsResult?.ok ? recordsResult.data : null}
         recordsError={recordsResult && !recordsResult.ok ? recordsResult.error : undefined}
+        salary={salary}
       />
     </UserFrame>
   );

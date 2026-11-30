@@ -24,6 +24,7 @@ export type PersonnelSettingsItem =
   | "workplace"
   | "internal-penalty"
   | "benefits"
+  | "salary-components"
   | "approval";
 
 type PersonnelSettingsWorkspaceShellProps = {
@@ -39,6 +40,7 @@ const generalItems = [
   { key: "workplace", href: "/admin/settings/workplaces", label: "Nơi làm việc" },
   { key: "internal-penalty", href: "/admin/settings/internal-penalties", label: "Phạt nội bộ" },
   { key: "benefits", href: "/admin/settings/welfare-benefits", label: "Chế độ phúc lợi" },
+  { key: "salary-components", href: "/admin/settings/salary-components", label: "Thành phần lương" },
   { key: "career-path", label: "Lộ trình thăng tiến" },
   { key: "approval", href: "/admin/settings/approval-workflows", label: "Quy trình duyệt" }
 ] as const;

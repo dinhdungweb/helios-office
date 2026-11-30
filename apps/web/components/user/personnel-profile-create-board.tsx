@@ -8,6 +8,8 @@ import { createEmployeeProfileAction, type EmployeeCreateFormState } from "@/lib
 import type { EmployeeCreateData } from "@/lib/employee-profile-api";
 import { CaretDown, CheckCircle, MagnifyingGlass, Paperclip, Plus, UploadSimple, X } from "@/lib/icons";
 import { VN_BANK_OPTIONS } from "@/lib/vn-banks";
+import type { SalaryComponent } from "@/lib/salary-profiles";
+import { SalaryGroupEditor, emptySalaryGroup, salaryGroupsPayload, type SalaryGroupDraft } from "./salary-group-editor";
 
 const initialState: EmployeeCreateFormState = { ok: false };
 
@@ -384,12 +386,18 @@ function ContractTab({
   departmentOptions,
   jobTitleOptions,
   managerOptions,
-  positionOptions
+  positionOptions,
+  salaryComponents,
+  salaryGroups,
+  onSalaryGroupsChange
 }: {
   departmentOptions: FormSelectOption[];
   jobTitleOptions: FormSelectOption[];
   managerOptions: FormSelectOption[];
   positionOptions: FormSelectOption[];
+  salaryComponents: SalaryComponent[];
+  salaryGroups: SalaryGroupDraft[];
+  onSalaryGroupsChange: (groups: SalaryGroupDraft[]) => void;
 }) {
   return (
     <>
@@ -413,25 +421,8 @@ function ContractTab({
       </Section>
 
       <Section title="Thông tin lương và phụ cấp">
-        <div className="personnel-create-compensation-card">
-          <button className="personnel-create-row-remove personnel-create-compensation-remove" type="button" aria-label="Xóa nhóm lương và phụ cấp">
-            <X size={18} weight="duotone" aria-hidden="true" />
-          </button>
-          <div className="personnel-create-grid personnel-create-grid--compensation-top">
-            <DateField label="Từ ngày" name="compensationStartDate" />
-            <TextField label="Ghi chú" name="compensationNote" placeholder="Viết ghi chú" />
-          </div>
-          <div className="personnel-create-grid personnel-create-grid--compensation-pay">
-            <SelectField label="Lương và phụ cấp" name="compensationType" options={simpleOptions.salaryTypes} defaultValue="salary" />
-            <SelectField label="Hình thức" name="compensationForm" options={simpleOptions.salaryForms} placeholder="Chọn hình thức" />
-            <TextField label="Số tiền" name="compensationAmount" placeholder="Nhập lương" />
-            <button className="personnel-create-row-remove" type="button" aria-label="Xóa dòng lương và phụ cấp">
-              <X size={18} weight="duotone" aria-hidden="true" />
-            </button>
-          </div>
-          <AddRowButton label="Thêm lương hoặc phụ cấp" />
-        </div>
-        <AddRowButton label="Thêm nhóm lương và phụ cấp" />
+        {/* PY-07: each group becomes a salary profile from its date (needs permission.salary.manage). */}
+        <SalaryGroupEditor components={salaryComponents} groups={salaryGroups} onChange={onSalaryGroupsChange} />
       </Section>
 
       <label className="personnel-create-field personnel-create-note">
@@ -442,8 +433,11 @@ function ContractTab({
   );
 }
 
-export function PersonnelProfileCreateBoard({ data }: { data: EmployeeCreateData }) {
+export function PersonnelProfileCreateBoard({ data, salaryComponents = [] }: { data: EmployeeCreateData; salaryComponents?: SalaryComponent[] }) {
   const [state, formAction, isPending] = useActionState(createEmployeeProfileAction, initialState);
+  const [salaryGroups, setSalaryGroups] = useState<SalaryGroupDraft[]>(() => [emptySalaryGroup(1, 2)]);
+  const [salaryError, setSalaryError] = useState<string | null>(null);
+  const salaryPayload = salaryGroupsPayload(salaryGroups);
   const [activeTab, setActiveTab] = useState<PersonnelCreateTabId>("resume");
   const router = useRouter();
   const departmentOptions = dataOptions(data.departments);
@@ -478,7 +472,21 @@ export function PersonnelProfileCreateBoard({ data }: { data: EmployeeCreateData
         ))}
       </nav>
 
-      <form className="personnel-create-form" action={formAction}>
+      <form
+        className="personnel-create-form"
+        action={formAction}
+        onSubmit={(event) => {
+          // The salary block is checked here: its state is not made of form fields.
+          if (!salaryPayload.ok) {
+            event.preventDefault();
+            setSalaryError(salaryPayload.error);
+            setActiveTab("contract");
+            return;
+          }
+          setSalaryError(null);
+        }}
+      >
+        <input name="salaryProfilesJson" type="hidden" value={salaryPayload.ok ? JSON.stringify(salaryPayload.groups) : "[]"} />
         <input name="status" type="hidden" value="active" />
         <input name="employeeType" type="hidden" value="official" />
 
@@ -681,6 +689,9 @@ export function PersonnelProfileCreateBoard({ data }: { data: EmployeeCreateData
             jobTitleOptions={jobTitleOptions}
             managerOptions={managerOptions}
             positionOptions={positionOptions}
+            salaryComponents={salaryComponents}
+            salaryGroups={salaryGroups}
+            onSalaryGroupsChange={setSalaryGroups}
           />
         </fieldset>
 
@@ -712,6 +723,7 @@ export function PersonnelProfileCreateBoard({ data }: { data: EmployeeCreateData
           </p>
         ) : null}
         {state.error ? <p className="employee-create-error personnel-create-message" role="alert">{state.error}</p> : null}
+        {salaryError ? <p className="employee-create-error personnel-create-message" role="alert">{salaryError}</p> : null}
 
         <footer className="personnel-create-actionbar">
           <button className="primary-button" disabled={isPending || data.source === "unavailable"} type="submit">
