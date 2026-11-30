@@ -218,11 +218,13 @@ type WindowAdjustment = { type: string; workDate: Date; paid: boolean | null; ch
 
 // Approved absence, overtime and explanation adjustments (AT-22, design §8) of one person, by date:
 // absence = the window out (paid = on company business), overtime = the approved window, explanation
-// = the check-in / check-out times to count as punches.
+// = the check-in / check-out times to count as punches, business_trip = a day (or part) away on
+// company business.
 export function toRequestInputs(adjustments: WindowAdjustment[]) {
   const absences = new Map<string, DayAbsence[]>();
   const overtime = new Map<string, number>();
   const explanations = new Map<string, Date[]>();
+  const businessTrips = new Map<string, Array<{ start: Date | null; end: Date | null }>>();
   for (const adjustment of adjustments) {
     const date = isoDate(adjustment.workDate);
     if (adjustment.type === "absence" && adjustment.checkIn && adjustment.checkOut) {
@@ -230,12 +232,14 @@ export function toRequestInputs(adjustments: WindowAdjustment[]) {
     } else if (adjustment.type === "overtime" && adjustment.checkIn && adjustment.checkOut) {
       const minutes = Math.max(0, Math.round((adjustment.checkOut.getTime() - adjustment.checkIn.getTime()) / 60_000));
       overtime.set(date, (overtime.get(date) ?? 0) + minutes);
+    } else if (adjustment.type === "business_trip") {
+      businessTrips.set(date, [...(businessTrips.get(date) ?? []), { start: adjustment.checkIn, end: adjustment.checkOut }]);
     } else if (adjustment.type === "explanation") {
       const times = [adjustment.checkIn, adjustment.checkOut].filter((value): value is Date => value !== null);
       if (times.length > 0) explanations.set(date, [...(explanations.get(date) ?? []), ...times]);
     }
   }
-  return { absences, overtime, explanations };
+  return { absences, overtime, explanations, businessTrips };
 }
 
 function toManualOverride(adjustment: {

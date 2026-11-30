@@ -7,7 +7,7 @@
 - **`main`:** Phase 0–2, Phase 3a, Phase 3b task 9 (PR #2, #3 đã merge 2026-11-27).
 - **PR đang mở:** #4 Task 10 (chuyển tiếp, duyệt lô, người theo dõi, đính kèm đơn — trợ lý khác làm, đã rebase lên `main`), #5 Task 11 (uỷ quyền, quá hạn, trang cảnh báo duyệt, email kèm file — đã gộp sẵn nhánh của #4). Merge #4 trước rồi #5.
 - **Phase 2:** 33/33 item `done`, chưa đóng phase: còn task 24 (đối chiếu một tháng log máy chấm công thật với bảng HR tính tay), xem `docs/plans/phase-2.md`.
-- **Phase 3:** task 1–11 xong; còn task 12 (đơn công tác, đề xuất chung, lịch nghỉ phòng ban). Giao diện task 9 và 11 chưa thử trên trình duyệt.
+- **Phase 3:** 53/53 item done. Task 12 (đơn công tác, đề xuất, lịch nghỉ phòng ban) trên nhánh `feat/LV-22-trip-proposal-calendar`, tách từ nhánh task 11. Giao diện task 9, 11, 12 chưa thử trên trình duyệt. Chưa đóng phase (còn gate).
 - **Môi trường Task 10 riêng:** thư mục `../helios-office-task10`, DB `helios_task10`, Redis db 10, API :4100, web :3100. Nhánh đã được viết lại khi rebase: cần `git fetch && git reset --hard origin/feat/AP-17-forward-bulk-followers` trước khi làm tiếp ở đó.
 - Kiểm tra lần cuối (nhánh #5 gộp #4): xem mô tả PR #5.
 
@@ -25,8 +25,8 @@
 ## Việc tiếp theo (theo thứ tự)
 
 1. **Merge PR #4 rồi #5** (CI GitHub chưa chạy được vì tài khoản bị khoá billing; các bước đã pass trên local).
-2. **Phase 3b task 12** (`docs/plans/phase-3.md`): đơn công tác, đề xuất chung, lịch nghỉ phòng ban (LV-22, LV-23, LV-25).
-3. **Thử giao diện trên trình duyệt:** 5 form task 9, trang Uỷ quyền, trang cảnh báo duyệt, ô đính kèm của node email.
+2. **Task 12:** mở PR `feat/LV-22-trip-proposal-calendar` → `main` sau khi #4, #5 vào `main`; rồi chạy gate đóng Phase 3 trên `main`.
+3. **Thử giao diện trên trình duyệt:** 5 form task 9, trang Uỷ quyền, trang cảnh báo duyệt, ô đính kèm của node email, form công tác, form đề xuất, trang Lịch nghỉ.
 4. Chủ dự án xác nhận: OT tính theo giờ duyệt (chưa đối chiếu giờ chấm); đổi ca chưa có đổi với đồng nghiệp; gộp hai danh bạ chọn người `GET /requests/participants` (task 10) và `GET /delegations/candidates` (task 11).
 5. **Đóng Phase 2** khi có dữ liệu thật cho task 24.
 
@@ -57,6 +57,8 @@ npm run dev            # web :3000, API :4000, worker
 - Thiết kế Phase 3: đã đồng ý toàn bộ đề xuất ở mục 13 của `docs/design/approval-engine.md` (VÀ trong nhóm / HOẶC giữa nhóm; không có quy trình thì quản lý trực tiếp duyệt; người duyệt trùng người tạo thì bỏ qua, bước cuối thì lên cấp trên; gửi lại thì chạy từ đầu; thời hạn theo giờ đồng hồ; 12 ngày phép + thâm niên, tồn hết hạn 31/03, thử việc chưa dùng được, cấm vượt quỹ; nhân viên không tự huỷ đơn đã duyệt).
 
 ## Mẹo đã rút ra
+
+- `nest start --watch` (trong `npm run dev`) có lúc không nạp lại sau khi đổi nhánh: route mới trả 404 dù `dist` đã build. Chạy thử bằng một bản API tạm: `cd apps/api && API_PORT=4050 node dist/main`.
 
 - `note` trong `docs/backlog.yaml` luôn đặt trong ngoặc kép (dấu `: ` làm hỏng YAML). Chạy `npm run audit:features -- --strict` sau mỗi lần sửa backlog.
 - Lọc kết quả Jest bằng `grep -E "Tests:|Suites:|failed to run"`; Jest báo "worker ran out of memory" là do máy thiếu RAM, chạy lại với `--runInBand`.

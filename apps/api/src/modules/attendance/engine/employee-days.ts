@@ -74,6 +74,9 @@ export type EmployeeDaysInput = {
   absences?: Map<string, DayAbsence[]>;
   overtime?: Map<string, number>;
   explanations?: Map<string, Date[]>;
+  // LV-22: approved business trip days. A null start / end means from the shift's start / to its
+  // end, so a whole day follows the shift worked that day.
+  businessTrips?: Map<string, Array<{ start: Date | null; end: Date | null }>>;
 };
 
 export type EmployeeDay = { workDate: string; result: DayResult | null; shiftCode: string | null; holidayType: HolidayType | null; punchCount: number; policy: EnginePolicy | null };
@@ -180,6 +183,12 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
     const explained = input.explanations?.get(day.date) ?? [];
     const recorded = day.shift ? assigned.get(day.date) ?? [] : free.get(day.date) ?? [];
     const punches = explained.length > 0 ? [...recorded, ...explained].sort((a, b) => a.getTime() - b.getTime()) : recorded;
+    // A business trip is time out on company business covering (part of) the shift.
+    const trips = day.shift ? input.businessTrips?.get(day.date) ?? [] : [];
+    const tripWindows = trips.map((trip) => {
+      const schedule = scheduleFor(day.date, engineShiftFor(day.shift!), day.enginePolicy);
+      return { start: trip.start ?? new Date(schedule.start), end: trip.end ?? new Date(schedule.end), counted: true };
+    });
     const input_ = {
       workDate: day.date,
       shift: day.shift ? engineShiftFor(day.shift) : null,
@@ -189,12 +198,13 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
       employment: input.employment,
       manual: input.manual.get(day.date) ?? null,
       leave: input.leave?.get(day.date) ?? null,
-      absences: input.absences?.get(day.date) ?? [],
+      absences: [...(input.absences?.get(day.date) ?? []), ...tripWindows],
       overtimeMinutes: input.overtime?.get(day.date) ?? 0
     };
     const result = calculateDay(input_);
     if (result && day.autoDetected) result.flags.push("auto_shift");
     if (result && explained.length > 0) result.flags.push("explained");
+    if (result && tripWindows.length > 0) result.flags.push("business_trip");
     return { ...day, input: input_, punches, result };
   });
 

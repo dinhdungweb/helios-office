@@ -1,7 +1,7 @@
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
 import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
-import type { BalanceList, DelegationList, LeaveBalance, LeaveType, RequestBox, RequestDetail, RequestList, TimelineEntry } from "@/lib/request-format";
+import type { BalanceList, DelegationList, LeaveCalendar, LeaveBalance, LeaveType, RequestBox, RequestDetail, RequestList, TimelineEntry } from "@/lib/request-format";
 
 // Server-side loading for the "Đơn từ" module (LV-01 → LV-16, AP-14, AP-19). Client components
 // import types and labels from request-format.ts.
@@ -87,4 +87,12 @@ export function getDelegations(scope: "mine" | "all" = "mine") {
 
 export function getRequestParticipants() {
   return requestJson<{ id: string; fullName: string; code: string }[]>("/requests/participants");
+}
+
+// LV-25: who is away in a department over a month.
+export function getLeaveCalendar(month?: string, departmentId?: string) {
+  const query = new URLSearchParams();
+  if (month) query.set("month", month);
+  if (departmentId) query.set("departmentId", departmentId);
+  return requestJson<LeaveCalendar>(`/leave-requests/calendar${query.size ? `?${query}` : ""}`);
 }

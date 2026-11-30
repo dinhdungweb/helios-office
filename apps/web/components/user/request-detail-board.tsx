@@ -370,7 +370,7 @@ export function RequestDetailBoard({ request, timeline }: { request: RequestDeta
                 </div>
                 <div className="request-field request-field--full">
                   <dt>Lý do</dt>
-                  <dd>{payload.reason || "—"}</dd>
+                  <dd>{String(payload.reason || payload.purpose || payload.description || "") || "—"}</dd>
                 </div>
                 {request.cancelReason ? (
                   <div className="request-field request-field--full">

@@ -958,11 +958,15 @@ modules:
         depends: [LV-02, RC-15]
       - id: LV-22
         title: Đơn công tác
-        status: todo
+        ui: /user/requests/new?type=business-trip
+        status: done
+        note: "Loại business_trip (CT): nhiều khoảng ngày, giờ đi ngày đầu / giờ về ngày cuối, nơi đến, mục đích, phương tiện, chi phí dự kiến; chỉ tính ngày có ca, tối đa 60 ngày, chặn trùng đơn công tác khác. Duyệt → adjustment business_trip mỗi ngày; engine tính như vắng mặt việc công ty phủ cả ca (hoặc từ giờ đi / đến giờ về), cờ business_trip. Điều kiện quy trình: số ngày, chi phí, nơi đến"
         depends: [LV-02]
       - id: LV-23
         title: Đề xuất chung (mua sắm, tạm ứng, thanh toán) với form động
-        status: todo
+        ui: /user/requests/new?type=proposal
+        status: done
+        note: "Loại proposal (DX): mua sắm / tạm ứng / thanh toán / khác, bảng hạng mục (tên, số lượng, đơn vị, đơn giá) tự tính thành tiền và tổng (VND nguyên); thanh toán bắt buộc người nhận. Điều kiện quy trình: amount, proposal_kind, item_count (vd trên 10 triệu lên giám đốc). Duyệt chưa sinh chứng từ chi (để Phase 5). Mẫu do admin tự thêm trường: LV-26"
         depends: [LV-02]
       - id: LV-24
         title: Trang danh sách đơn nối API (bỏ requestRows viết cứng)
@@ -973,7 +977,15 @@ modules:
       - id: LV-25
         title: Lịch nghỉ của phòng ban
         api: ["GET /leave-requests/calendar"]
+        ui: /user/requests/calendar
+        status: done
+        note: "Đơn từ → Lịch nghỉ: lịch tháng theo người của một phòng ban — nghỉ (P), công tác (CT), vắng mặt (V), đã duyệt hoặc đang chờ (viền đứt), tổng ngày nghỉ / công tác đã duyệt. Ai cũng xem phòng mình; permission.requests.view / manage xem các phòng trong phạm vi. Không trả lý do. Route riêng (LeaveCalendarController) vì /leave-requests cần quyền HR"
+      - id: LV-26
+        title: Mẫu đề xuất tuỳ biến (admin tự thêm trường cho từng loại đề xuất)
+        phase: 9
         status: todo
+        depends: [LV-23]
+        note: "Tách từ LV-23 khi làm Phase 3b task 12: LV-23 có các loại cố định với bảng hạng mục; trình tạo mẫu (trường, kiểu, bắt buộc) để sau"
 
   # ---------------------------------------------------------------------------
   - code: AP

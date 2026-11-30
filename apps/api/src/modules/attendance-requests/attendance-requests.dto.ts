@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsOptional, IsString, Matches, MaxLength, ValidateNested } from "class-validator";
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from "class-validator";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^\d{2}:\d{2}$/;
@@ -63,4 +63,27 @@ export class ResignationPayloadDto {
 
 export class RequestOptionsQueryDto {
   @ApiProperty({ example: "2026-12-01" }) @Matches(DATE) date!: string;
+}
+
+export class TripRangeDto {
+  @ApiProperty({ example: "2026-12-07" }) @Matches(DATE) fromDate!: string;
+  @ApiProperty({ example: "2026-12-09" }) @Matches(DATE) toDate!: string;
+  @ApiPropertyOptional({ example: "13:00", description: "Leaves at this time on the first day (else the whole day)." }) @IsOptional() @Matches(TIME) fromTime?: string;
+  @ApiPropertyOptional({ example: "12:00", description: "Back at this time on the last day (else the whole day)." }) @IsOptional() @Matches(TIME) toTime?: string;
+}
+
+// LV-22: business trip.
+export class BusinessTripPayloadDto {
+  @ApiProperty({ type: [TripRangeDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(5)
+  @ValidateNested({ each: true })
+  @Type(() => TripRangeDto)
+  ranges!: TripRangeDto[];
+
+  @ApiProperty({ example: "Đà Nẵng" }) @IsString() @MaxLength(300) destination!: string;
+  @ApiProperty({ example: "Gặp đối tác, khảo sát cửa hàng" }) @IsString() @MaxLength(5000) purpose!: string;
+  @ApiPropertyOptional({ example: "Máy bay" }) @IsOptional() @IsString() @MaxLength(200) transport?: string;
+  @ApiPropertyOptional({ example: 5000000, description: "Estimated cost in VND." }) @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(10_000_000_000) estimatedCost?: number;
 }

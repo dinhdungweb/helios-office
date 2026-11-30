@@ -16,6 +16,7 @@ import { LeaveAccrualModule } from "../modules/leave/leave-accrual.module";
 import { ApprovalsModule } from "../modules/approvals/approvals.module";
 import { AttendanceRequestsModule } from "../modules/attendance-requests/attendance-requests.module";
 import { LeaveModule } from "../modules/leave/leave.module";
+import { ProposalsModule } from "../modules/proposals/proposals.module";
 import { NotificationDeliveryService } from "../modules/notifications/notification-delivery.service";
 import { AttendanceRecalcProcessor } from "./attendance-recalc.processor";
 import { AttendanceReminderScheduler } from "./attendance-reminder.scheduler";
@@ -54,7 +55,8 @@ import { ApprovalOverdueScheduler } from "./approval-overdue.scheduler";
     // system runs the same follow-up (leave balance, timesheet) as one approved by a person.
     ApprovalsModule,
     LeaveModule,
-    AttendanceRequestsModule
+    AttendanceRequestsModule,
+    ProposalsModule
   ],
   providers: [WorkerRuntime, RealtimeEmitter, NotificationDeliveryService, NotificationsProcessor, EmailProcessor, ImportExportProcessor, AttendanceRecalcProcessor, FileCleanupService, AttendanceReminderScheduler, LeaveAccrualScheduler, ApprovalOverdueScheduler],
   exports: [WorkerRuntime]

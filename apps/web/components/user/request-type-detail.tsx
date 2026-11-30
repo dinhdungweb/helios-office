@@ -1,5 +1,8 @@
 import {
   formatDate,
+  formatMoney,
+  type BusinessTripPayload,
+  type ProposalPayload,
   formatHours,
   formatTime,
   type AbsencePayload,
@@ -29,6 +32,10 @@ export function typeFact(request: RequestDetail): { label: string; value: string
       return { label: "Báo trước", value: `${(payload as Partial<ResignationPayload>).noticeDays ?? 0} ngày` };
     case "checkin_out":
       return { label: "Ca làm việc", value: (payload as Partial<CheckinOutPayload>).shiftCode ?? "Không có ca" };
+    case "business_trip":
+      return { label: "Nơi công tác", value: (payload as Partial<BusinessTripPayload>).destination ?? "" };
+    case "proposal":
+      return { label: "Tổng tiền", value: formatMoney((payload as Partial<ProposalPayload>).totalAmount ?? 0) };
     default:
       return { label: "Tính công", value: payload.paid === undefined ? "" : payload.paid ? "Có lương" : "Không lương" };
   }
@@ -68,6 +75,31 @@ function table(request: RequestDetail): Table | null {
         label: "Đổi ca",
         headers: ["Ngày", "Ca hiện tại", "Đổi sang"],
         rows: [{ key: "change", cells: [formatDate(item.date), item.fromShift ? `${item.fromShift.code} · ${item.fromShift.name}` : "Ngày nghỉ", item.toShift ? `${item.toShift.code} · ${item.toShift.name}` : ""] }]
+      };
+    }
+    case "business_trip": {
+      const item = payload as Partial<BusinessTripPayload>;
+      return {
+        label: "Ngày công tác",
+        headers: ["Ngày", "Thời gian", "Ca"],
+        rows: [
+          ...(item.days ?? []).map((day) => ({ key: day.date, cells: [formatDate(day.date), day.fromTime ? `Từ ${day.fromTime}` : day.toTime ? `Đến ${day.toTime}` : "Cả ngày", day.shiftCode] })),
+          { key: "info", cells: ["Phương tiện / chi phí", item.transport || "—", item.estimatedCost ? formatMoney(item.estimatedCost) : "—"] }
+        ]
+      };
+    }
+    case "proposal": {
+      const item = payload as Partial<ProposalPayload>;
+      return {
+        label: "Hạng mục đề xuất",
+        headers: ["Hạng mục", "Số lượng × đơn giá", "Thành tiền"],
+        rows: [
+          ...(item.items ?? []).map((line, index) => ({
+            key: `${index}`,
+            cells: [line.note ? `${line.name} (${line.note})` : line.name, `${line.quantity.toLocaleString("vi-VN")}${line.unit ? ` ${line.unit}` : ""} × ${formatMoney(line.unitPrice)}`, formatMoney(line.amount)]
+          })),
+          { key: "total", cells: ["Tổng cộng", item.payee ? `Nhận tiền: ${item.payee}` : "", formatMoney(item.totalAmount ?? 0)] }
+        ]
       };
     }
     case "resignation": {
