@@ -28578,3 +28578,44 @@ small {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Checked in the browser (task 4): the item lists of these short dialogs open below the dialog edge,
+   so the dialog does not clip them; the name column of the catalog gets the free width. */
+.salary-dialog,
+.salary-dialog .account-dialog-form,
+.salary-component-dialog,
+.salary-component-dialog .account-dialog-form {
+  overflow: visible;
+}
+
+.salary-dialog .account-dialog-form,
+.salary-component-dialog .account-dialog-form {
+  max-height: none;
+}
+
+.salary-component-dialog {
+  width: min(880px, calc(100vw - 32px));
+}
+
+.salary-component-table {
+  min-width: 820px;
+}
+
+.salary-component-table th:nth-child(1),
+.salary-component-table td:nth-child(1) { width: 58px; }
+.salary-component-table th:nth-child(2),
+.salary-component-table td:nth-child(2) { width: auto; text-align: left; }
+.salary-component-table th:nth-child(3),
+.salary-component-table td:nth-child(3) { width: 120px; }
+.salary-component-table th:nth-child(4),
+.salary-component-table td:nth-child(4),
+.salary-component-table th:nth-child(5),
+.salary-component-table td:nth-child(5) { width: 150px; }
+.salary-component-table th:nth-child(6),
+.salary-component-table td:nth-child(6) { width: 140px; }
+
+.salary-component-table td:nth-child(2) .catalog-edit-link,
+.salary-component-table td:nth-child(2) small {
+  display: block;
+  text-align: left;
+}
