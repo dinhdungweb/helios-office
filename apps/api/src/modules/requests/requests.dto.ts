@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, Matches, MaxLength, Min, MinLength } from "class-validator";
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, ValidateNested, Matches, MaxLength, Min, MinLength } from "class-validator";
 import { ListQueryDto } from "../../common/pagination/list-query";
 import { REQUEST_TYPES, type RequestType } from "../approvals/engine/request-types";
 
@@ -119,4 +119,59 @@ export class CommentDto {
   @MinLength(1)
   @MaxLength(5000)
   body!: string;
+}
+
+export class ForwardApprovalDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(80)
+  employeeId!: string;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  version!: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  reason?: string;
+}
+
+export class BulkApprovalItemDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(80)
+  stepId!: string;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  version!: number;
+}
+
+export class BulkApprovalDto extends ReasonDto {
+  @IsIn(["approve", "reject"])
+  action!: "approve" | "reject";
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(30)
+  @ValidateNested({ each: true })
+  @Type(() => BulkApprovalItemDto)
+  items!: BulkApprovalItemDto[];
+}
+
+export class RequestFollowersDto {
+  @IsArray()
+  @ArrayMaxSize(50)
+  @IsString({ each: true })
+  @MinLength(1, { each: true })
+  @MaxLength(80, { each: true })
+  employeeIds!: string[];
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  version!: number;
 }

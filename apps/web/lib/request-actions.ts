@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
+import { getRequestParticipants } from "@/lib/request-api";
 import type { LeavePreview, LeaveRange, LeaveType, RequestDetail, RequestOptions } from "@/lib/request-format";
 
 // Server actions of the "Đơn từ" module. Every result carries the API's own reason when it refuses.
@@ -118,5 +119,29 @@ export async function saveLeaveTypeAction(id: string | null, input: LeaveTypeInp
 export async function deleteLeaveTypeAction(id: string) {
   const result = await call(`/leave-types/${id}`, "DELETE");
   revalidatePath("/user/requests/settings/leave-types");
+  return result;
+}
+
+export async function requestParticipantsAction() {
+  return getRequestParticipants();
+}
+
+export async function forwardApprovalAction(stepId: string, employeeId: string, version: number) {
+  const result = await call(`/approvals/${encodeURIComponent(stepId)}/forward`, "POST", { employeeId, version });
+  refresh("detail");
+  return result;
+}
+
+export async function updateRequestFollowersAction(id: string, employeeIds: string[], version: number) {
+  const result = await call(`/requests/${encodeURIComponent(id)}/followers`, "PATCH", { employeeIds, version });
+  refresh(id);
+  return result;
+}
+
+export async function bulkApprovalAction(action: "approve" | "reject", items: { stepId: string; version: number }[], reason?: string) {
+  const result = await call<Array<{ stepId: string; ok: true; requestId: string } | { stepId: string; ok: false; status: number; reason: string }>>(
+    "/approvals/bulk", "POST", { action, items, reason }
+  );
+  refresh("detail");
   return result;
 }
