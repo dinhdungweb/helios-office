@@ -52,7 +52,12 @@ export type EmailNodeConfig = {
   bccId?: string;
   content: string;
   attachmentNames?: string[];
+  // AP-26: files (purpose workflow_attachment, owned by the workflow) sent with the email.
+  attachments?: EmailAttachment[];
 };
+
+export type EmailAttachment = { fileId: string; fileName: string };
+export const MAX_EMAIL_ATTACHMENTS = 5;
 
 export type FlowNode = {
   id: string;
@@ -249,7 +254,20 @@ export function sanitizeFlow(flow: FlowDefinition): FlowDefinition {
     nodes: flow.nodes.map((node) => ({
       ...node,
       ...(node.notificationConfig ? { notificationConfig: { ...node.notificationConfig, content: sanitizeRichText(node.notificationConfig.content) } } : {}),
-      ...(node.emailConfig ? { emailConfig: { ...node.emailConfig, content: sanitizeRichText(node.emailConfig.content) } } : {})
+      ...(node.emailConfig
+        ? { emailConfig: { ...node.emailConfig, content: sanitizeRichText(node.emailConfig.content), attachments: cleanAttachments(node.emailConfig.attachments) } }
+        : {})
     }))
   };
+}
+
+// Keeps only well-formed attachment references, at most MAX_EMAIL_ATTACHMENTS, no duplicates.
+function cleanAttachments(value: unknown): EmailAttachment[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  return value
+    .filter((item): item is EmailAttachment => isObject(item) && typeof item.fileId === "string" && typeof item.fileName === "string" && item.fileId.length > 0)
+    .filter((item) => !seen.has(item.fileId) && Boolean(seen.add(item.fileId)))
+    .slice(0, MAX_EMAIL_ATTACHMENTS)
+    .map((item) => ({ fileId: item.fileId, fileName: item.fileName.slice(0, 200) }));
 }

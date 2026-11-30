@@ -7,22 +7,23 @@ type FetchResult<T> = {
   value: T | null;
 };
 
-type LeaveRequestRecord = {
-  id: string;
-  type?: string;
-  status?: string;
-  fromDate?: string;
-  toDate?: string;
-  totalDays?: number | string;
-  reason?: string | null;
-  createdAt?: string;
-  employee?: {
-    code?: string;
-    fullName?: string;
-    department?: {
-      name?: string;
-    } | null;
-  } | null;
+// GET /approvals/alerts (AP-24).
+type AlertPerson = { id: string; code?: string; fullName: string; department?: { name?: string } | null };
+type AlertStep = {
+  stepId: string;
+  stepName: string;
+  dueAt: string | null;
+  overdueHours: number;
+  handledAt: string | null;
+  assignees: Array<{ id: string; fullName: string; resolvedFrom: string; onBehalfOfId: string | null }>;
+  request: { id: string; code: string; type: string; typeLabel: string; title: string; submittedAt: string | null; requester: AlertPerson };
+};
+type ApprovalAlertsRecord = {
+  summary: { pending: number; overdue: number; dueSoon: number; needsAttention: number; unassigned: number; defaultWorkflow: number };
+  overdue: AlertStep[];
+  dueSoon: AlertStep[];
+  unassigned: AlertStep[];
+  needsAttention: Array<{ id: string; code: string; typeLabel: string; title: string; submittedAt: string | null; requester: AlertPerson; problem: string }>;
 };
 
 type DeviceAuthRequestRecord = {
@@ -218,13 +219,6 @@ function getDepartmentName(employee: EmployeeRecord) {
   return employee.department?.name ?? "Chưa gán phòng ban";
 }
 
-function addDays(days: number) {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-
-  return date;
-}
-
 function daysUntil(value?: string | null) {
   if (!value) {
     return Number.POSITIVE_INFINITY;
@@ -243,30 +237,54 @@ function daysUntil(value?: string | null) {
   return Math.ceil((date.getTime() - today.getTime()) / 86400000);
 }
 
-function buildApprovalRequests(leaveRequests: LeaveRequestRecord[]): AdminApprovalItem[] {
-  return leaveRequests
-    .filter((request) => request.status === "pending")
-    .map((request) => ({
-      id: `leave-${request.id}`,
-      assignee: "Admin hệ thống",
-      category: "approval",
-      createdAt: formatDateTime(request.createdAt),
-      department: request.employee?.department?.name ?? "Chưa rõ phòng ban",
-      description: [
-        request.reason ?? "Đơn từ đang chờ xử lý",
-        request.fromDate && request.toDate ? `${formatDate(request.fromDate)} - ${formatDate(request.toDate)}` : null,
-        request.totalDays ? `${request.totalDays} ngày` : null
-      ]
-        .filter(Boolean)
-        .join(" · "),
-      dueAt: formatDate(addDays(1).toISOString()),
-      href: "/user?customMenu=user-board-requests",
-      priority: "high",
-      requester: request.employee?.fullName ?? request.employee?.code ?? "Nhân sự",
-      source: "Đơn từ",
-      status: "pending",
-      title: request.type ?? "Đơn từ chờ duyệt"
-    }));
+const requestHref = (id: string) => `/user/requests/detail?id=${id}`;
+const assigneeNames = (step: AlertStep) => (step.assignees.length > 0 ? step.assignees.map((item) => item.fullName).join(", ") : "Chưa có người duyệt");
+
+// AP-24: approval problems from the engine itself — overdue and due-soon steps, requests nobody can
+// approve, steps left with nobody to decide.
+function buildApprovalRequests(alerts: ApprovalAlertsRecord | null): AdminApprovalItem[] {
+  if (!alerts) return [];
+  const fromStep = (step: AlertStep, kind: "overdue" | "due_soon" | "unassigned"): AdminApprovalItem => ({
+    id: `${kind}-${step.stepId}`,
+    assignee: assigneeNames(step),
+    category: kind === "unassigned" ? "workflow" : kind === "overdue" ? "approval" : "deadline",
+    createdAt: formatDateTime(step.request.submittedAt),
+    department: step.request.requester.department?.name ?? "Chưa rõ phòng ban",
+    description: [
+      `${step.request.code} · ${step.stepName}`,
+      kind === "overdue" ? `quá hạn ${step.overdueHours} giờ` : null,
+      kind === "unassigned" ? "không còn ai chờ duyệt ở bước này" : null
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    dueAt: formatDateTime(step.dueAt),
+    href: requestHref(step.request.id),
+    priority: kind === "due_soon" ? "high" : "critical",
+    requester: step.request.requester.fullName,
+    source: step.request.typeLabel,
+    status: "pending",
+    title: kind === "overdue" ? "Đơn quá hạn duyệt" : kind === "due_soon" ? "Đơn sắp hết hạn duyệt" : "Bước duyệt không có người xử lý"
+  });
+  return [
+    ...alerts.overdue.map((step) => fromStep(step, "overdue")),
+    ...alerts.dueSoon.map((step) => fromStep(step, "due_soon")),
+    ...alerts.unassigned.map((step) => fromStep(step, "unassigned")),
+    ...alerts.needsAttention.map((request) => ({
+      id: `attention-${request.id}`,
+      assignee: "Quản trị quy trình",
+      category: "workflow" as const,
+      createdAt: formatDateTime(request.submittedAt),
+      department: request.requester.department?.name ?? "Chưa rõ phòng ban",
+      description: `${request.code} · ${request.problem}`,
+      dueAt: "Cần xử lý",
+      href: requestHref(request.id),
+      priority: "critical" as const,
+      requester: request.requester.fullName,
+      source: request.typeLabel,
+      status: "pending" as const,
+      title: "Đơn cần kiểm tra quy trình"
+    }))
+  ];
 }
 
 function buildSecurityAlerts(deviceRequests: DeviceAuthRequestRecord[], accounts: AccountSummary | null): AdminApprovalItem[] {
@@ -417,15 +435,7 @@ function buildSystemNotifications(settings: AdminSettingsPayload | null): AdminS
       time: event.time,
       title: event.action
     })) ?? [];
-  const releaseNote: AdminSystemNotification = {
-    id: "release-note",
-    description: "Bổ sung trung tâm phê duyệt và cảnh báo cho tài khoản Admin.",
-    status: "info",
-    time: "Hôm nay",
-    title: "Cập nhật phiên bản"
-  };
-
-  return [...eventNotifications, releaseNote].slice(0, 5);
+  return eventNotifications;
 }
 
 function buildAlertGroups(items: AdminApprovalItem[], notifications: AdminSystemNotification[]): AdminAlertGroup[] {
@@ -436,10 +446,10 @@ function buildAlertGroups(items: AdminApprovalItem[], notifications: AdminSystem
       id: "approval-requests",
       category: "approval",
       count: countByCategory("approval"),
-      description: "Đơn hành chính, nhân sự và tài chính đang chờ Admin xử lý.",
+      description: "Đơn quá hạn duyệt (bước còn mở sau thời hạn của quy trình).",
       href: "#approval-table",
       priority: "high",
-      title: "Phê duyệt đơn từ"
+      title: "Đơn quá hạn duyệt"
     },
     {
       id: "security-alerts",
@@ -481,8 +491,8 @@ function buildAlertGroups(items: AdminApprovalItem[], notifications: AdminSystem
 }
 
 export async function getAdminApprovalAlertsData(): Promise<AdminApprovalAlertsData> {
-  const [leaveResult, deviceResult, employeeResult, attendanceResult, accountResult, settingsResult] = await Promise.all([
-    readData<LeaveRequestRecord[]>("/leave-requests"),
+  const [alertsResult, deviceResult, employeeResult, attendanceResult, accountResult, settingsResult] = await Promise.all([
+    readData<ApprovalAlertsRecord>("/approvals/alerts"),
     readData<DeviceAuthRequestRecord[]>("/device-auth/requests"),
     readData<EmployeeRecord[]>("/employees"),
     readData<AttendanceSummary>("/attendance/summary"),
@@ -490,21 +500,20 @@ export async function getAdminApprovalAlertsData(): Promise<AdminApprovalAlertsD
     readData<AdminSettingsPayload>("/admin-settings")
   ]);
 
-  const leaveRequests = leaveResult.value ?? [];
   const deviceRequests = deviceResult.value ?? [];
   const employees = employeeResult.value ?? [];
   const attendance = attendanceResult.value;
   const settings = settingsResult.value;
   const accounts = accountResult.value;
   const items = [
-    ...buildApprovalRequests(leaveRequests),
+    ...buildApprovalRequests(alertsResult.value),
     ...buildSecurityAlerts(deviceRequests, accounts),
     ...buildDeadlineAlerts(employees),
     ...buildWorkflowAlerts(attendance, settings)
   ];
   const notifications = buildSystemNotifications(settings);
   const alerts = buildAlertGroups(items, notifications);
-  const errors = [leaveResult, deviceResult, employeeResult, attendanceResult, accountResult, settingsResult]
+  const errors = [alertsResult, deviceResult, employeeResult, attendanceResult, accountResult, settingsResult]
     .filter((result) => result.source === "unavailable" && result.error)
     .map((result) => result.error as string);
 
@@ -522,7 +531,7 @@ export async function getAdminApprovalAlertsData(): Promise<AdminApprovalAlertsD
     notifications,
     source: errors.length === 0 ? "api" : errors.length >= 5 ? "unavailable" : "partial",
     summary: {
-      pendingApprovals: items.filter((item) => item.category === "approval" && item.status === "pending").length,
+      pendingApprovals: alertsResult.value?.summary.pending ?? 0,
       securityAlerts: items.filter((item) => item.category === "security").length,
       deadlineAlerts: items.filter((item) => item.category === "deadline").length,
       workflowAlerts: items.filter((item) => item.category === "workflow").length,

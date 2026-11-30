@@ -1343,20 +1343,25 @@ model ApprovalWorkflowVersion {
 
 // One pass of a request through one approval node of the diagram.
 model ApprovalStep {
-  id        String             @id @default(uuid())
-  requestId String
-  request   Request            @relation(fields: [requestId], references: [id], onDelete: Cascade)
-  nodeId    String
-  name      String
+  id                String             @id @default(uuid())
+  requestId         String
+  request           Request            @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  nodeId            String
+  name              String
   // any: the first decision counts · all: everyone must approve.
-  mode      String             @default("any")
-  status    ApprovalStepStatus @default(active)
-  round     Int
-  dueAt     DateTime?
-  openedAt  DateTime           @default(now())
-  closedAt  DateTime?
-  assignees ApprovalAssignee[]
-  actions   ApprovalAction[]
+  mode              String             @default("any")
+  status            ApprovalStepStatus @default(active)
+  round             Int
+  dueAt             DateTime?
+  // AP-21: reminder an hour before dueAt, the last daily reminder once overdue, and when the
+  // overdue action (auto approve / reject, substitute) ran.
+  preDueRemindedAt  DateTime?
+  overdueRemindedAt DateTime?
+  overdueHandledAt  DateTime?
+  openedAt          DateTime           @default(now())
+  closedAt          DateTime?
+  assignees         ApprovalAssignee[]
+  actions           ApprovalAction[]
 
   @@index([requestId])
   @@index([status, dueAt])
@@ -1424,19 +1429,24 @@ model RequestComment {
 
 // AU-21: someone approves in place of an absent approver (§5.8).
 model ApprovalDelegation {
-  id           String   @id @default(uuid())
+  id           String    @id @default(uuid())
   delegatorId  String
   delegateId   String
-  fromDate     DateTime @db.Date
-  toDate       DateTime @db.Date
+  fromDate     DateTime  @db.Date
+  toDate       DateTime  @db.Date
   // Empty = every request type.
-  requestTypes String[] @default([])
-  status       String   @default("active")
+  requestTypes String[]  @default([])
+  // active | ended (stopped early) | cancelled
+  status       String    @default("active")
+  note         String?
   createdById  String?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  endedAt      DateTime?
+  endedById    String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   @@index([delegatorId, fromDate, toDate])
+  @@index([delegateId])
 }
 
 // LV-09. Seeded from the Labour Code; HR edits them.

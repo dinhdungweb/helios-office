@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
-import type { LeavePreview, LeaveRange, LeaveType, RequestDetail, RequestOptions } from "@/lib/request-format";
+import type { Delegation, DelegationPerson, LeavePreview, LeaveRange, LeaveType, RequestDetail, RequestOptions } from "@/lib/request-format";
 
 // Server actions of the "Đơn từ" module. Every result carries the API's own reason when it refuses.
 
@@ -118,5 +118,30 @@ export async function saveLeaveTypeAction(id: string | null, input: LeaveTypeInp
 export async function deleteLeaveTypeAction(id: string) {
   const result = await call(`/leave-types/${id}`, "DELETE");
   revalidatePath("/user/requests/settings/leave-types");
+  return result;
+}
+
+// AU-21: delegation of approvals.
+export type DelegationInput = { delegatorId?: string; delegateId: string; fromDate: string; toDate: string; requestTypes: string[]; note?: string };
+
+export async function searchDelegatesAction(q: string) {
+  return call<DelegationPerson[]>(`/delegations/candidates?q=${encodeURIComponent(q)}`, "GET");
+}
+
+export async function createDelegationAction(input: DelegationInput) {
+  const result = await call<Delegation>("/delegations", "POST", input);
+  revalidatePath("/user/requests/delegations");
+  return result;
+}
+
+export async function endDelegationAction(id: string) {
+  const result = await call<Delegation>(`/delegations/${id}`, "PATCH", { status: "ended" });
+  revalidatePath("/user/requests/delegations");
+  return result;
+}
+
+export async function cancelDelegationAction(id: string) {
+  const result = await call<Delegation>(`/delegations/${id}`, "DELETE");
+  revalidatePath("/user/requests/delegations");
   return result;
 }

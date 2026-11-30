@@ -37,7 +37,7 @@ Chia hai đợt như thiết kế mục 12. Đóng task nào chạy `npm run typ
 |---|---|---|---|
 | 9 | LV-17 → LV-21, AT-22 | Đơn vắng mặt, OT, giải trình, đổi ca, thôi việc + cập nhật công | ✅ 2026-11-27: 5 handler (`apps/api/src/modules/attendance-requests/`), engine công nhận absence / overtime / explanation, cột `overtimeMinutes`, form web nối API. 17 unit handler + 11 unit engine. Thử API thật trên DB local: tạo → duyệt → bảng công tính lại → HR huỷ → trả lại. Giao diện chưa thử trên trình duyệt |
 | 10 | AP-17, AP-18, AP-20, LV-08 | Chuyển tiếp, duyệt hàng loạt, người theo dõi, đính kèm | |
-| 11 | AU-21, AP-21, AP-22, AP-24, AP-26 | Uỷ quyền, quá hạn, trang cảnh báo duyệt, đính kèm email | |
+| 11 | AU-21, AP-21, AP-22, AP-24, AP-26 | Uỷ quyền, quá hạn, trang cảnh báo duyệt, đính kèm email | ✅ 2026-11-30 (nhánh `feat/AU-21-delegation-overdue`): API uỷ quyền + áp vào bước đang mở, duyệt thay, job quá hạn trong worker, `GET /approvals/alerts`, email thật cho node email kèm file. 19 unit mới. Thử API thật: uỷ quyền, duyệt thay, kết thúc sớm, cảnh báo, tự duyệt khi quá hạn. Chưa thử giao diện trên trình duyệt, chưa gửi qua SMTP thật |
 | 12 | LV-22, LV-23, LV-25 | Đơn công tác, đề xuất chung, lịch nghỉ phòng ban | |
 
 ## Tiêu chí hoàn thành (roadmap)

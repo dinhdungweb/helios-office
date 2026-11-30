@@ -1,7 +1,7 @@
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
 import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
-import type { BalanceList, LeaveBalance, LeaveType, RequestBox, RequestDetail, RequestList, TimelineEntry } from "@/lib/request-format";
+import type { BalanceList, DelegationList, LeaveBalance, LeaveType, RequestBox, RequestDetail, RequestList, TimelineEntry } from "@/lib/request-format";
 
 // Server-side loading for the "Đơn từ" module (LV-01 → LV-16, AP-14, AP-19). Client components
 // import types and labels from request-format.ts.
@@ -78,4 +78,9 @@ export function getBalanceList(params: { year?: number; q?: string; page?: numbe
   if (params.year) query.set("year", String(params.year));
   if (params.q) query.set("q", params.q);
   return requestJson<BalanceList>(`/leave-balances?${query}`);
+}
+
+// AU-21: delegations I gave or received; "all" for approval admins.
+export function getDelegations(scope: "mine" | "all" = "mine") {
+  return requestJson<DelegationList>(`/delegations?scope=${scope}`);
 }

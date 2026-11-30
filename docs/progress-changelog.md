@@ -8,6 +8,23 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 - Ghi rõ phạm vi, file/module chính, trạng thái kiểm tra và việc tiếp theo.
 - Những phần chưa hoàn tất phải ghi là `Chưa xong` hoặc `Tiếp theo` để tránh nhầm là đã chạy thật.
 
+## 2026-11-30
+
+### Phase 3b — task 11: uỷ quyền, quá hạn, trang cảnh báo duyệt, đính kèm email
+
+Trạng thái: nhánh `feat/AU-21-delegation-overdue` (tách từ `main`). Item: AU-21, AP-21, AP-22, AP-24, AP-26 đặt `done`. Task 10 do trợ lý khác làm song song trên `feat/AP-17-forward-bulk-followers`.
+
+- Uỷ quyền (AU-21 / AP-22): Đơn từ → Uỷ quyền. Mỗi người tự uỷ quyền cho người khác theo khoảng ngày và loại đơn; quản trị quy trình tạo hộ và xem tất cả. Đang hiệu lực thì người nhận vào ngay các bước đang chờ người uỷ quyền, bắt đầu sau thì worker áp khi tới ngày, kết thúc sớm / huỷ thì gỡ ra. Một trong hai người duyệt là đủ cho phần của người uỷ quyền, kể cả bước "tất cả cùng duyệt"; trang đơn ghi "duyệt thay cho …". Sửa lỗi có sẵn: uỷ quyền tra theo ngày UTC, từ 0h đến 7h sáng bị lệch một ngày.
+- Quá hạn (AP-21): worker mỗi 5 phút nhắc trước hạn 1 giờ, quá hạn thì làm theo cấu hình node (không có thì của quy trình): tự duyệt / tự từ chối (chạy đủ việc sau duyệt), thêm người duyệt thay, hoặc nhắc mỗi ngày. Migration `20261130010000_delegation_overdue` thêm cột theo dõi nhắc / xử lý của bước và 3 loại thông báo mới.
+- Trang cảnh báo duyệt (AP-24): `GET /approvals/alerts` (quá hạn, sắp hết hạn, cần kiểm tra, bước không còn ai duyệt). Trang chuyển sang chỉ đọc: bỏ các nút duyệt / gán / đánh dấu xong vốn chỉ đổi giao diện mà không lưu gì, mỗi dòng mở đúng nơi xử lý.
+- Email của quy trình (AP-26): node email gửi email thật (To / CC / BCC, nội dung đã lọc, link tới đơn) kèm tối đa 5 file của quy trình; tải file ngay trong màn thiết kế khi quy trình đã lưu.
+
+Kiểm tra: typecheck, lint 0 lỗi (87 cảnh báo), 571 unit + 47 e2e pass, `audit:features --strict` 0 lỗi. Thử API thật trên DB local (tạm gắn tài khoản admin vào hồ sơ emp-001 làm người nhận uỷ quyền, đã gỡ sau khi thử).
+
+Chưa xong:
+- Chưa thử giao diện (trang Uỷ quyền, trang cảnh báo, ô đính kèm của node email) trên trình duyệt.
+- Chưa gửi email qua SMTP thật (SMTP local đang tắt); phần đọc file và gắn vào email mới có unit test.
+
 ## 2026-11-27
 
 ### Phase 3b — task 9: đơn vắng mặt, làm thêm, giải trình, đổi ca, thôi việc

@@ -308,9 +308,11 @@ modules:
         note: Bảng LoginEvent do Helios tự ghi (không dùng Keycloak events vì Keycloak chỉ thấy IP của server web). Route đăng nhập/callback của web gửi mỗi lần thử (thành công, sai mật khẩu, mật khẩu tạm, chưa gắn tài khoản, bị khoá) kèm IP + user agent của trình duyệt tới POST /auth/login-events, xác thực bằng WEB_SERVICE_TOKEN (cấu hình chung web + API); thiếu token thì bỏ qua, không chặn đăng nhập
       - id: AU-21
         title: Uỷ quyền duyệt thay khi vắng mặt
-        api: ["GET /delegations", "POST /delegations", "PATCH /delegations/:id", "DELETE /delegations/:id"]
+        api: ["GET /delegations", "POST /delegations", "PATCH /delegations/:id", "DELETE /delegations/:id", "GET /delegations/candidates"]
+        ui: /user/requests/delegations
         phase: 3
-        status: todo
+        status: done
+        note: "Đơn từ → Uỷ quyền: tự uỷ quyền (chỉ cần hồ sơ) hoặc quản trị quy trình tạo hộ / xem tất cả; theo khoảng ngày giờ VN và loại đơn (rỗng = tất cả); chặn tự uỷ quyền, trùng thời gian + loại, người nhận đã nghỉ. Hiệu lực ngay thì thêm người nhận vào bước đang mở; bắt đầu sau thì worker áp khi tới ngày; kết thúc sớm / huỷ thì gỡ khỏi bước chưa xử lý. candidates chỉ trả tên, mã, chức danh, phòng ban (≤ 20 người)"
       - id: AU-22
         title: Tự khoá tài khoản khi nhân sự nghỉ việc
         phase: 4
@@ -1074,12 +1076,14 @@ modules:
         status: todo
       - id: AP-21
         title: Nhắc và xử lý quá hạn theo overdueAction
-        status: todo
+        status: done
         depends: [CORE-16]
+        note: "Worker mỗi 5 phút (ApprovalOverdueScheduler): nhắc trước hạn 1 giờ (approval.due_soon), quá hạn thì theo overdueAction của node, không có thì của quy trình — auto_approve / auto_reject (hệ thống hành động, chạy đủ việc sau duyệt như trừ phép, ghi công), substitute (thêm người thay của node), none (nhắc người duyệt + người theo dõi mỗi ngày một lần, approval.overdue). Mỗi bước được nhận việc bằng update có điều kiện nên không làm hai lần. Hạn tính theo giờ đồng hồ"
       - id: AP-22
         title: Duyệt thay theo uỷ quyền
-        status: todo
+        status: done
         depends: [AU-21]
+        note: "Người nhận uỷ quyền là người được giao của bước (resolvedFrom delegation, onBehalfOfId); khi một trong hai duyệt thì dòng của người kia thành superseded, nên bước “tất cả cùng duyệt” không phải chờ cả hai. Trang đơn hiện “duyệt thay cho …”. Không uỷ quyền nối tiếp"
       - id: AP-23
         title: Thông báo cho người duyệt và người tạo
         status: done
@@ -1087,9 +1091,10 @@ modules:
         note: "Engine gửi sau commit: approval.assigned cho người duyệt, request.approved / rejected / returned / cancelled cho người tạo và người theo dõi, approval.workflow_notice cho node thông báo / email (gửi email thật cho node email thuộc AP-26)"
       - id: AP-24
         title: Trang cảnh báo duyệt cho admin nối dữ liệu thật
+        api: ["GET /approvals/alerts"]
         ui: /admin/approvals-alerts
-        status: partial
-        note: Đang fallback mock-data
+        status: done
+        note: "GET /approvals/alerts (permission.approvals.manage): bước quá hạn, sắp hết hạn 24 giờ, đơn engine đánh dấu cần kiểm tra, bước không còn ai chờ duyệt. Trang chỉ đọc, mỗi dòng mở đơn / nơi xử lý; bỏ các nút duyệt / gán / đánh dấu xong chỉ đổi state trên trình duyệt và thông báo phiên bản giả"
       - id: AP-25
         title: Lọc HTML nội dung node thông báo/email phía server (khi lưu flowDefinition và trước khi gửi)
         status: done
@@ -1097,11 +1102,9 @@ modules:
         depends: [AP-04]
       - id: AP-26
         title: Đính kèm file cho node gửi email
-        status: todo
-        note: Ô đính kèm đang khoá trên UI cho tới khi có file service
+        status: done
+        note: "Node email gửi email thật (To / CC / BCC theo người trong sơ đồ, nội dung đã lọc, link tới đơn) qua hàng đợi email; đính kèm tối đa 5 file (purpose workflow_attachment, thuộc quy trình, tổng 20 MB), worker đọc từ MinIO. Tải file trong màn thiết kế khi quy trình đã lưu; bỏ khỏi danh sách không xoá file (phiên bản cũ có thể còn dùng). Chưa gửi thử qua SMTP thật"
         depends: [CORE-11]
-
-  # ---------------------------------------------------------------------------
   - code: PY
     name: Lương, bảo hiểm, thuế
     phase: 5

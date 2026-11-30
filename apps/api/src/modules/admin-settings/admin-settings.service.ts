@@ -1027,7 +1027,16 @@ export class AdminSettingsService {
   // Sends one email with the stored SMTP settings (notification emails, NT-06). When SMTP is
   // switched off or incomplete it returns { sent: false, reason } instead of throwing, so a queued
   // job is not retried for a configuration problem; transport errors throw and are retried.
-  async sendEmail(message: { to: string; subject: string; text: string; html: string }) {
+  // AP-26: workflow emails add CC / BCC and attachments read from object storage.
+  async sendEmail(message: {
+    to: string | string[];
+    cc?: string[];
+    bcc?: string[];
+    subject: string;
+    text: string;
+    html: string;
+    attachments?: Array<{ filename: string; content: Buffer; contentType?: string }>;
+  }) {
     const payload = this.readSmtpPayload((await this.ensureSmtpSetting()).payload);
 
     if (!payload.enabled) {

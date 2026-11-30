@@ -1,17 +1,23 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from "@nestjs/common";
 import { Prisma, type ApprovalAssigneeStatus, type ApprovalStepStatus, type ApprovalWorkflowVersion, type Request } from "@prisma/client";
 import { AuditService } from "../../../common/audit/audit.service";
 import { PrismaService } from "../../../common/prisma/prisma.service";
 import { NotificationsService } from "../../notifications/notifications.service";
 import { ApprovalOrgService } from "./approval-org.service";
 import { resolveApprovers, resolveAudience, type OrgChart, type ResolveResult } from "./approvers";
+import { sanitizeRichText } from "../../../common/html/sanitize-html";
 import { defaultFlow, parseFlow, sanitizeFlow, splitAudience, type FlowDefinition, type FlowNode } from "./flow";
 import { RequestTypeRegistry, REQUEST_TYPE_LABEL, isRequestType, type HandlerContext } from "./request-types";
 import { pickWorkflow, runFrom } from "./runner";
+import { WorkflowEmailService } from "./workflow-email.service";
 
 type Tx = Prisma.TransactionClient;
 
 export type EngineActor = { employeeId: string; accountId?: string };
+
+// The engine acting on its own (overdue actions, delegations taking effect): no employee behind it.
+export const SYSTEM_ACTOR: EngineActor = { employeeId: "" };
+const actorIdOf = (actor: EngineActor) => actor.employeeId || null;
 
 // A notification to send after commit, or (with `run`) deferred work a handler asked for.
 export type Notice = { event: string; employeeIds: string[]; title: string; body?: string; link?: string; requestId: string; run?: () => Promise<unknown> };
@@ -56,7 +62,9 @@ export class ApprovalEngineService {
     private readonly audit: AuditService,
     private readonly notifications: NotificationsService,
     private readonly registry: RequestTypeRegistry,
-    private readonly org: ApprovalOrgService
+    private readonly org: ApprovalOrgService,
+    // AP-26: real emails for email nodes (absent in unit tests that do not need them).
+    @Optional() private readonly workflowEmail?: WorkflowEmailService
   ) {}
 
   // §5.1 + §5.3. Called inside the caller's transaction (create-and-submit is one unit).
@@ -86,7 +94,7 @@ export class ApprovalEngineService {
     await tx.approvalAction.create({
       data: {
         requestId: request.id,
-        actorId: actor.employeeId,
+        actorId: actorIdOf(actor),
         action: round > 1 ? "resubmit" : "submit",
         data: { workflowId: picked?.id ?? null, version: version?.version ?? null, defaultWorkflow: !version }
       }
@@ -148,7 +156,13 @@ export class ApprovalEngineService {
       await this.writeAudit(tx, `request.${decision}`, current, actor, { stepId, reason: note });
 
       if (decision === "approve") {
-        const others = step.assignees.filter((item) => item.id !== assignee.id && item.status === "pending");
+        // AP-22: a delegate's approval stands for the person they replace, and the other way round,
+        // so an "everyone approves" step does not wait for both of them.
+        const principal = assignee.onBehalfOfId ?? assignee.employeeId;
+        const stand = step.assignees.filter((item) => item.id !== assignee.id && item.status === "pending" && (item.employeeId === principal || item.onBehalfOfId === principal));
+        if (stand.length > 0) await tx.approvalAssignee.updateMany({ where: { id: { in: stand.map((item) => item.id) }, status: "pending" }, data: { status: "superseded", actedAt: now } });
+        const covered = new Set(stand.map((item) => item.id));
+        const others = step.assignees.filter((item) => item.id !== assignee.id && item.status === "pending" && !covered.has(item.id));
         if (step.mode === "all" && others.length > 0) return [];
         await this.closeStep(tx, stepId, "approved", "superseded");
         return this.advance(tx, current, flow, step.nodeId, actor, { approverId: actor.employeeId, at: now });
@@ -230,6 +244,68 @@ export class ApprovalEngineService {
     return this.prisma.request.findUniqueOrThrow({ where: { id: requestId } });
   }
 
+  // AP-21: the overdue action of a step, taken by the system. Returns false when the step was
+  // already handled, closed or decided by someone in the meantime.
+  async systemDecide(stepId: string, decision: "approve" | "reject", reason: string): Promise<boolean> {
+    const notices = await this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.approvalStep.updateMany({ where: { id: stepId, status: "active", overdueHandledAt: null }, data: { overdueHandledAt: new Date() } });
+      if (claimed.count === 0) return null;
+      const step = await tx.approvalStep.findUniqueOrThrow({ where: { id: stepId }, include: { request: { include: { workflowVersion: true } } } });
+      const { workflowVersion, ...request } = step.request;
+      if (request.status !== "pending") return null;
+
+      const now = new Date();
+      await tx.approvalAction.create({ data: { requestId: request.id, stepId, actorType: "system", action: decision === "approve" ? "auto_approve" : "auto_reject", reason } });
+      const current = await this.transition(tx, request, {});
+      await this.writeAudit(tx, decision === "approve" ? "request.auto_approve" : "request.auto_reject", current, SYSTEM_ACTOR, { stepId, reason });
+
+      if (decision === "approve") {
+        await this.closeStep(tx, stepId, "approved", "superseded");
+        return this.advance(tx, current, flowOf(workflowVersion), step.nodeId, SYSTEM_ACTOR, null);
+      }
+      await this.closeStep(tx, stepId, "rejected", "superseded");
+      const ended = await this.transition(tx, current, { status: "rejected", decidedAt: now });
+      const deferred: Notice[] = [];
+      await this.registry.get(request.type)?.onWithdrawn?.(ended, this.context(tx, ended, SYSTEM_ACTOR, deferred));
+      return [...deferred, this.requesterNotice(ended, "request.rejected", "bị từ chối", reason), ...(await this.followerNotices(tx, ended, "request.rejected", "bị từ chối"))];
+    });
+    if (notices === null) return false;
+    await this.dispatch(notices);
+    return true;
+  }
+
+  // Adds people to an open step (delegation taking effect AU-21 / AP-22, overdue substitute AP-21).
+  // People already on the step and the requester are left out. Returns the employee ids added.
+  async addAssignees(
+    tx: Tx,
+    step: { id: string; requestId: string },
+    people: Array<{ employeeId: string; resolvedFrom: string; onBehalfOfId?: string | null }>,
+    action: string,
+    reason: string
+  ): Promise<{ added: string[]; notices: Notice[] }> {
+    const request = await tx.request.findUniqueOrThrow({ where: { id: step.requestId } });
+    const present = new Set((await tx.approvalAssignee.findMany({ where: { stepId: step.id }, select: { employeeId: true } })).map((item) => item.employeeId));
+    const fresh = people.filter((item, index) => item.employeeId && item.employeeId !== request.requesterId && !present.has(item.employeeId) && people.findIndex((other) => other.employeeId === item.employeeId) === index);
+    if (fresh.length === 0) return { added: [], notices: [] };
+    await tx.approvalAssignee.createMany({
+      data: fresh.map((item) => ({ stepId: step.id, employeeId: item.employeeId, resolvedFrom: item.resolvedFrom, onBehalfOfId: item.onBehalfOfId ?? null })),
+      skipDuplicates: true
+    });
+    await tx.approvalAction.create({ data: { requestId: request.id, stepId: step.id, actorType: "system", action, reason, data: { employeeIds: fresh.map((item) => item.employeeId) } } });
+    const added = fresh.map((item) => item.employeeId);
+    return {
+      added,
+      notices: [{ event: "approval.assigned", employeeIds: added, title: `${this.label(request)} ${request.code} cần bạn duyệt`, body: reason, link: requestLink(request.id), requestId: request.id }]
+    };
+  }
+
+  // Resolves an audience value of the diagram (employee:…, department:…) to employee ids.
+  async audienceOf(tx: Tx, value: string | undefined, requesterId: string) {
+    if (!value) return [];
+    const org = await this.org.orgChart(tx);
+    return splitAudience(value).flatMap((item) => resolveAudience(org, item, requesterId).map((person) => person.employeeId));
+  }
+
   async dispatch(notices: Notice[], actor?: EngineActor) {
     for (const notice of notices) {
       if (notice.run) {
@@ -288,6 +364,7 @@ export class ApprovalEngineService {
     for (const event of result.events) {
       if (event.kind === "notify") {
         notices.push(this.nodeNotice(event.node, request, org, last));
+        if (event.node.type === "email" && this.workflowEmail) notices.push(this.emailNotice(event.node, request, org, last));
         await tx.approvalAction.create({ data: { requestId: request.id, actorType: "system", action: "notify", data: { nodeId: event.node.id } } });
       } else {
         const skipped = await tx.approvalStep.create({
@@ -389,11 +466,7 @@ export class ApprovalEngineService {
 
   private nodeNotice(node: FlowNode, request: Request, org: OrgChart, last: LastApproval): Notice {
     const config = node.type === "email" ? node.emailConfig : node.notificationConfig;
-    const recipients = splitAudience(config?.recipientId).flatMap((value) => {
-      if (value === "dynamic:created_by" || value === "dynamic:post_creator") return [request.requesterId];
-      if (value === "dynamic:approval_user") return last ? [last.approverId] : [];
-      return resolveAudience(org, value, request.requesterId).map((item) => item.employeeId);
-    });
+    const recipients = this.audienceIds(config?.recipientId, request, org, last);
     const subject = node.type === "email" ? node.emailConfig?.subject : undefined;
     return {
       event: "approval.workflow_notice",
@@ -402,6 +475,43 @@ export class ApprovalEngineService {
       body: plainText(config?.content ?? "") || undefined,
       link: requestLink(request.id),
       requestId: request.id
+    };
+  }
+
+  // People named by a node's recipient / CC / BCC field: dynamic values, then the org chart.
+  private audienceIds(value: string | undefined, request: Request, org: OrgChart, last: LastApproval) {
+    return splitAudience(value).flatMap((item) => {
+      if (item === "dynamic:created_by" || item === "dynamic:post_creator") return [request.requesterId];
+      if (item === "dynamic:approval_user") return last ? [last.approverId] : [];
+      return resolveAudience(org, item, request.requesterId).map((person) => person.employeeId);
+    });
+  }
+
+  // AP-26: the email of an email node, sent once the transaction has committed.
+  private emailNotice(node: FlowNode, request: Request, org: OrgChart, last: LastApproval): Notice {
+    const config = node.emailConfig;
+    const toIds = this.audienceIds(config?.recipientId, request, org, last);
+    const ccIds = this.audienceIds(config?.ccId, request, org, last);
+    const bccIds = this.audienceIds(config?.bccId, request, org, last);
+    const subject = config?.subject || config?.title || `${this.label(request)} ${request.code}`;
+    const contentHtml = sanitizeRichText(config?.content ?? "");
+    return {
+      event: "deferred",
+      employeeIds: [],
+      title: `Email "${subject}"`,
+      requestId: request.id,
+      run: () =>
+        this.workflowEmail!.send({
+          workflowVersionId: request.workflowVersionId,
+          toIds,
+          ccIds,
+          bccIds,
+          subject,
+          contentHtml,
+          contentText: plainText(contentHtml),
+          link: requestLink(request.id),
+          attachments: config?.attachments ?? []
+        })
     };
   }
 
@@ -452,7 +562,7 @@ export class ApprovalEngineService {
     return {
       tx,
       requesterId: request.requesterId,
-      actorId: actor.employeeId,
+      actorId: actor.employeeId || undefined,
       defer: (label, run) => sink.push({ event: "deferred", employeeIds: [], title: label, requestId: request.id, run })
     };
   }
@@ -473,7 +583,7 @@ export class ApprovalEngineService {
     await tx.auditLog.create({
       data: {
         ...this.audit.contextFields(),
-        actorId: actor.employeeId,
+        actorId: actorIdOf(actor),
         action,
         entityType: "Request",
         entityId: request.id,

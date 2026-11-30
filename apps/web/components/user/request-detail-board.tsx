@@ -141,7 +141,11 @@ function StepList({ steps }: { steps: RequestStep[] }) {
                         <Avatar name={assignee.fullName} />
                         <span>
                           {assignee.fullName} · {ASSIGNEE_STATUS_LABEL[assignee.status] ?? assignee.status}
-                          {RESOLVED_FROM_LABEL[assignee.resolvedFrom] ? <small> ({RESOLVED_FROM_LABEL[assignee.resolvedFrom]})</small> : null}
+                          {assignee.onBehalfOfId ? (
+                            <small> (duyệt thay cho {step.assignees.find((item) => item.id === assignee.onBehalfOfId)?.fullName ?? "người được uỷ quyền"})</small>
+                          ) : RESOLVED_FROM_LABEL[assignee.resolvedFrom] ? (
+                            <small> ({RESOLVED_FROM_LABEL[assignee.resolvedFrom]})</small>
+                          ) : null}
                           {assignee.actedAt ? <small> · {formatDateTime(assignee.actedAt)}</small> : null}
                         </span>
                       </li>

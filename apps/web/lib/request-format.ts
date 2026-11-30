@@ -168,7 +168,9 @@ export const ACTION_LABEL: Record<string, string> = {
   notify: "Đã gửi thông báo theo quy trình",
   complete: "Quy trình kết thúc",
   error: "Quy trình gặp lỗi",
-  reminder: "Đã nhắc người duyệt"
+  reminder: "Đã nhắc người duyệt",
+  delegate: "Thêm người duyệt thay theo uỷ quyền",
+  substitute: "Thêm người duyệt thay khi quá hạn"
 };
 
 export const MIN_UNIT_LABEL: Record<LeaveType["minUnit"], string> = { day: "Cả ngày", half_day: "Nửa ngày", hour: "Theo giờ" };
@@ -265,3 +267,42 @@ export function formatQuantity(request: Pick<RequestSummary, "quantity" | "unit"
   if (request.quantity === null) return "";
   return request.unit === "hour" ? formatHours(request.quantity) : formatDays(request.quantity);
 }
+
+// AU-21: approval delegation.
+export type DelegationPerson = { id: string; code?: string; fullName: string; title?: string | null; department?: { id: string; name: string } | null };
+export type DelegationState = "upcoming" | "in_effect" | "expired" | "ended" | "cancelled";
+export type Delegation = {
+  id: string;
+  delegator: DelegationPerson;
+  delegate: DelegationPerson;
+  fromDate: string;
+  toDate: string;
+  requestTypes: string[];
+  requestTypeLabels: string[];
+  note: string | null;
+  status: "active" | "ended" | "cancelled";
+  state: DelegationState;
+  endedAt: string | null;
+  createdAt: string;
+};
+export type DelegationList = { canManage: boolean; items: Delegation[] };
+
+export const DELEGATION_STATE_LABEL: Record<DelegationState, string> = {
+  upcoming: "Chưa bắt đầu",
+  in_effect: "Đang hiệu lực",
+  expired: "Đã hết hạn",
+  ended: "Đã kết thúc sớm",
+  cancelled: "Đã huỷ"
+};
+
+// Request types a delegation can be limited to (empty = all).
+export const DELEGABLE_REQUEST_TYPES: Array<{ type: string; label: string }> = [
+  { type: "leave", label: "Đơn xin nghỉ" },
+  { type: "absence", label: "Đơn vắng mặt" },
+  { type: "overtime", label: "Đơn làm thêm" },
+  { type: "checkin_out", label: "Đơn giải trình chấm công" },
+  { type: "shift_change", label: "Đơn đổi ca" },
+  { type: "resignation", label: "Đơn xin thôi việc" },
+  { type: "business_trip", label: "Đơn công tác" },
+  { type: "proposal", label: "Đề xuất" }
+];
