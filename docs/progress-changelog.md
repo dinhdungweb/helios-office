@@ -10,6 +10,13 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ## 2026-11-30
 
+### Đóng Phase 3 — Engine phê duyệt & đơn từ
+
+- Gate trên `main` `d377b58` (sau PR #4, #5, #6): typecheck sạch, lint 0 lỗi (87 cảnh báo), 596 unit + 52 e2e pass, build API + web pass, `audit:features --strict` 0 lỗi 0 cảnh báo, 53/53 item Phase 3 `done`.
+- Luồng tiêu chí hoàn thành chạy qua API trên bản build của `main`: khanglm tạo NP-2026-000015 → haianh nhận thông báo, duyệt → quỹ phép năm ghi đã dùng 1 ngày → bảng công 26/11 nghỉ phép có lương 1 công → khanglm nhận thông báo "đã được duyệt".
+- Kiểm thử giao diện 3b trên Chrome (Codex, PR #7, `docs/test-reports/phase-3b-ui.md`): 25/26 PASS. Lỗi D2 (ô lọc loại đơn chỉ có "Đơn xin nghỉ") đã sửa: ô lọc có đủ 8 loại đơn.
+- Chuẩn bị Phase 4: còn 40/52 item (34 todo, 6 partial). Cần chốt trước khi code: trường lương trong hợp đồng (CT-09) cùng hồ sơ lương (PY-07) để Phase 5 dùng được, danh sách trường mã hoá (CORE-21). Đơn thôi việc (LV-21) đã ghi ngày nghỉ việc vào hồ sơ: HR-17 / AU-22 (nghỉ việc + tự khoá tài khoản) nên nối vào đây. Hai danh bạ chọn người (`/requests/participants`, `/delegations/candidates`) nên gộp khi làm danh bạ HR-31.
+
 ### Phase 3b — task 12: đơn công tác, đề xuất chung, lịch nghỉ phòng ban
 
 Trạng thái: nhánh `feat/LV-22-trip-proposal-calendar` (tách từ nhánh task 11, đã gồm task 10). Item: LV-22, LV-23, LV-25 đặt `done`; thêm LV-26 (mẫu đề xuất tuỳ biến, Phase 9). Phase 3 đạt 53/53 item.

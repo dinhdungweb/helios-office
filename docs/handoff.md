@@ -4,12 +4,10 @@
 
 ## Đang ở đâu
 
-- **`main`:** Phase 0–2, Phase 3a, Phase 3b task 9 (PR #2, #3 đã merge 2026-11-27).
-- **PR đang mở:** #4 Task 10 (chuyển tiếp, duyệt lô, người theo dõi, đính kèm đơn — trợ lý khác làm, đã rebase lên `main`), #5 Task 11 (uỷ quyền, quá hạn, trang cảnh báo duyệt, email kèm file — đã gộp sẵn nhánh của #4). Merge #4 trước rồi #5.
-- **Phase 2:** 33/33 item `done`, chưa đóng phase: còn task 24 (đối chiếu một tháng log máy chấm công thật với bảng HR tính tay), xem `docs/plans/phase-2.md`.
-- **Phase 3:** 53/53 item done. Task 12 (đơn công tác, đề xuất, lịch nghỉ phòng ban) trên nhánh `feat/LV-22-trip-proposal-calendar`, tách từ nhánh task 11. Giao diện task 9, 11, 12 chưa thử trên trình duyệt. Chưa đóng phase (còn gate).
-- **Môi trường Task 10 riêng:** thư mục `../helios-office-task10`, DB `helios_task10`, Redis db 10, API :4100, web :3100. Nhánh đã được viết lại khi rebase: cần `git fetch && git reset --hard origin/feat/AP-17-forward-bulk-followers` trước khi làm tiếp ở đó.
-- Kiểm tra lần cuối (nhánh #5 gộp #4): xem mô tả PR #5.
+- **`main`:** Phase 0–3 đã đóng (Phase 3 đóng 2026-11-30). Phase 2 có 33/33 item `done` nhưng chưa đóng: còn task 24 (đối chiếu một tháng log máy chấm công thật với bảng HR tính tay), xem `docs/plans/phase-2.md`.
+- **Kiểm thử giao diện Phase 3b:** Codex, PR #7, `docs/test-reports/phase-3b-ui.md` (25/26 PASS; lỗi bộ lọc loại đơn đã sửa ở nhánh `fix/LV-03-type-filter`).
+- **Môi trường Codex riêng:** thư mục `../helios-office-task10`, DB `helios_task10`, Redis db 10, realm `helios-office-task10`, API :4100, web :3100.
+- **Phase 4 (hồ sơ mở rộng & hợp đồng):** chưa bắt đầu, còn 40/52 item.
 
 ## Nguồn sự thật
 
@@ -24,11 +22,10 @@
 
 ## Việc tiếp theo (theo thứ tự)
 
-1. **Merge PR #4 rồi #5** (CI GitHub chưa chạy được vì tài khoản bị khoá billing; các bước đã pass trên local).
-2. **Task 12:** mở PR `feat/LV-22-trip-proposal-calendar` → `main` sau khi #4, #5 vào `main`; rồi chạy gate đóng Phase 3 trên `main`.
-3. **Thử giao diện trên trình duyệt:** 5 form task 9, trang Uỷ quyền, trang cảnh báo duyệt, ô đính kèm của node email, form công tác, form đề xuất, trang Lịch nghỉ.
-4. Chủ dự án xác nhận: OT tính theo giờ duyệt (chưa đối chiếu giờ chấm); đổi ca chưa có đổi với đồng nghiệp; gộp hai danh bạ chọn người `GET /requests/participants` (task 10) và `GET /delegations/candidates` (task 11).
-5. **Đóng Phase 2** khi có dữ liệu thật cho task 24.
+1. **Bắt đầu Phase 4** theo quy trình ở `docs/roadmap.md`: chạy `npm run audit:features -- --phase 4`, viết design doc cho trường lương hợp đồng (CT-09) + hồ sơ lương (PY-07) và trường mã hoá (CORE-21), rồi `docs/plans/phase-4.md`.
+2. Chủ dự án xác nhận: OT tính theo giờ duyệt (chưa đối chiếu giờ chấm); đổi ca chưa có đổi với đồng nghiệp; gộp hai danh bạ chọn người `GET /requests/participants` và `GET /delegations/candidates` (đề xuất: làm cùng danh bạ HR-31).
+3. Chưa gửi thử email quy trình qua SMTP thật (AP-26).
+4. **Đóng Phase 2** khi có dữ liệu thật cho task 24.
 
 ## Dựng môi trường trên máy mới
 
