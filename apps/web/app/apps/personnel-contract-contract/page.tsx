@@ -6,7 +6,7 @@ export default async function PersonnelContractDirectoryPage() {
   const data = await getPersonnelContractDirectoryData();
 
   return (
-    <UserFrame activeModule="hcns-contracts" showSearch title="Loại hợp đồng">
+    <UserFrame activeModule="hcns-contracts" showSearch title="Hợp đồng lao động">
       <PersonnelContractDirectoryBoard data={data} />
     </UserFrame>
   );

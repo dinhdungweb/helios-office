@@ -1,0 +1,154 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { getApiBaseUrl } from "@/lib/api-base";
+import { getSessionAccessToken } from "@/lib/auth-session";
+import type { TerminationReason } from "@/lib/contracts";
+import type { SalaryGroupInput } from "@/lib/salary-profiles";
+
+// Phase 4 task 5: contract changes (CT-03 → CT-08, CT-12). Ids are checked so an action cannot be
+// pointed at another route.
+
+type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
+
+const ID = /^[\w-]+$/;
+
+export type ContractTermsInput = { departmentId?: string; positionId?: string; jobTitleId?: string; workplaceId?: string; workMode?: string; workingHours?: string };
+export type ContractInput = ContractTermsInput & {
+  employeeId?: string;
+  contractTypeId: string;
+  code?: string;
+  startDate: string;
+  endDate?: string;
+  signedDate?: string;
+  signerId?: string;
+  note?: string;
+  salaryProfiles?: SalaryGroupInput[];
+};
+
+async function send<T>(path: string, method: "POST" | "PATCH" | "DELETE", body?: unknown | FormData): Promise<Result<{ data: T }>> {
+  const accessToken = await getSessionAccessToken();
+  if (!accessToken) return { ok: false, error: "Phiên đăng nhập đã hết hạn. Đăng nhập lại để tiếp tục." };
+  try {
+    const isForm = body instanceof FormData;
+    const response = await fetch(`${getApiBaseUrl()}${path}`, {
+      method,
+      headers: { Authorization: `Bearer ${accessToken}`, ...(body !== undefined && !isForm ? { "Content-Type": "application/json" } : {}) },
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
+      cache: "no-store"
+    });
+    const payload = (await response.json().catch(() => null)) as ({ message?: string | string[] } & T) | null;
+    if (response.ok) return { ok: true, data: payload as T };
+    const message = (Array.isArray(payload?.message) ? payload.message : payload?.message ? [payload.message] : []).map((item) => item.replace(/^(?:[A-Za-z]+\.(?:\d+\.)?)+/, "")).join(". ");
+    if (response.status === 403) return { ok: false, error: message || "Tài khoản hiện tại không có quyền với hợp đồng này." };
+    if (response.status === 413) return { ok: false, error: "Tệp quá lớn (tối đa 10 MB)." };
+    return { ok: false, error: response.status >= 500 || !message ? "Không lưu được. Vui lòng thử lại sau." : message };
+  } catch {
+    return { ok: false, error: "Không kết nối được máy chủ. Vui lòng thử lại sau." };
+  }
+}
+
+function refresh(contractId?: string) {
+  revalidatePath("/apps/personnel-contract-contract");
+  if (contractId) revalidatePath("/apps/personnel-contract-contract/view");
+  revalidatePath("/user");
+}
+
+const clean = <T extends Record<string, unknown>>(input: T) => Object.fromEntries(Object.entries(input).filter(([, value]) => value !== "" && value !== undefined && value !== null)) as T;
+
+export async function createContractAction(input: ContractInput): Promise<Result<{ id: string }>> {
+  if (!input.employeeId || !ID.test(input.employeeId)) return { ok: false, error: "Chọn nhân sự." };
+  const result = await send<{ id: string }>("/contracts", "POST", clean(input));
+  if (!result.ok) return result;
+  refresh(result.data.id);
+  return { ok: true, id: result.data.id };
+}
+
+export async function renewContractAction(contractId: string, input: ContractInput): Promise<Result<{ id: string }>> {
+  if (!ID.test(contractId)) return { ok: false, error: "Yêu cầu không hợp lệ." };
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { employeeId, ...rest } = input;
+  const result = await send<{ id: string }>(`/contracts/${contractId}/renew`, "POST", clean(rest));
+  if (!result.ok) return result;
+  refresh(contractId);
+  return { ok: true, id: result.data.id };
+}
+
+export async function updateContractAction(contractId: string, input: Partial<ContractInput>): Promise<Result> {
+  if (!ID.test(contractId)) return { ok: false, error: "Yêu cầu không hợp lệ." };
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { employeeId, salaryProfiles, ...rest } = input;
+  const result = await send(`/contracts/${contractId}`, "PATCH", rest);
+  if (!result.ok) return result;
+  refresh(contractId);
+  return { ok: true };
+}
+
+export async function terminateContractAction(contractId: string, input: { terminatedAt: string; reason: TerminationReason; note?: string }): Promise<Result> {
+  if (!ID.test(contractId)) return { ok: false, error: "Yêu cầu không hợp lệ." };
+  const result = await send(`/contracts/${contractId}/terminate`, "POST", clean(input));
+  if (!result.ok) return result;
+  refresh(contractId);
+  return { ok: true };
+}
+
+export async function addAppendixAction(
+  contractId: string,
+  input: { code?: string; effectiveFrom: string; effectiveTo?: string; signedDate?: string; note?: string; changes?: ContractTermsInput; salary?: SalaryGroupInput }
+): Promise<Result> {
+  if (!ID.test(contractId)) return { ok: false, error: "Yêu cầu không hợp lệ." };
+  const changes = input.changes ? clean(input.changes) : undefined;
+  const result = await send(`/contracts/${contractId}/appendices`, "POST", clean({ ...input, changes: changes && Object.keys(changes).length ? changes : undefined }));
+  if (!result.ok) return result;
+  refresh(contractId);
+  return { ok: true };
+}
+
+export async function deleteAppendixAction(appendixId: string): Promise<Result> {
+  if (!ID.test(appendixId)) return { ok: false, error: "Yêu cầu không hợp lệ." };
+  const result = await send(`/contract-appendices/${appendixId}`, "DELETE");
+  if (!result.ok) return result;
+  refresh("x");
+  return { ok: true };
+}
+
+export async function uploadContractScanAction(contractId: string, formData: FormData): Promise<Result> {
+  if (!ID.test(contractId)) return { ok: false, error: "Yêu cầu không hợp lệ." };
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Chọn tệp cần tải lên." };
+  if (file.size > 10 * 1024 * 1024) return { ok: false, error: "Tệp quá lớn (tối đa 10 MB)." };
+  const body = new FormData();
+  body.append("file", file, file.name);
+  const result = await send(`/contracts/${contractId}/files`, "POST", body);
+  if (!result.ok) return result;
+  refresh(contractId);
+  return { ok: true };
+}
+
+export async function deleteContractScanAction(fileId: string): Promise<Result> {
+  if (!ID.test(fileId)) return { ok: false, error: "Yêu cầu không hợp lệ." };
+  const result = await send(`/files/${fileId}`, "DELETE");
+  if (!result.ok) return result;
+  refresh("x");
+  return { ok: true };
+}
+
+export async function createContractTypesAction(rows: { name: string; durationMonths?: number; isProbation: boolean }[]): Promise<Result> {
+  const valid = rows.filter((row) => row.name.trim().length >= 2);
+  if (!valid.length) return { ok: false, error: "Hãy nhập ít nhất một tên loại hợp đồng (từ 2 ký tự)." };
+  for (const row of valid) {
+    const result = await send("/contract-types", "POST", clean({ ...row, name: row.name.trim() }));
+    if (!result.ok) return result;
+  }
+  revalidatePath("/admin/settings/contract-types");
+  return { ok: true };
+}
+
+export async function deleteContractTypesAction(ids: string[]): Promise<Result> {
+  for (const id of [...new Set(ids)].filter((item) => ID.test(item))) {
+    const result = await send(`/contract-types/${id}`, "DELETE");
+    if (!result.ok) return result;
+  }
+  revalidatePath("/admin/settings/contract-types");
+  return { ok: true };
+}

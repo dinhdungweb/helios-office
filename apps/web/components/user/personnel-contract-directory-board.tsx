@@ -26,11 +26,11 @@ import {
   ArchiveRestore,
   Package,
   SlidersHorizontal,
-  Trash,
   UploadSimple
 } from "@/lib/icons";
 import { datedCsvFilename, exportCsv } from "@/lib/csv-export";
 import type { PersonnelContractDirectoryData, PersonnelContractRecord } from "@/lib/personnel-contract-directory-api";
+import { CONTRACT_STATUS_LABEL, CONTRACT_STATUS_TONE, isEnded } from "@/lib/contracts";
 
 const pageSize = 50;
 type ContractFilterPanel = "sort" | "group" | "columns";
@@ -85,32 +85,13 @@ function formatDate(value?: string | null) {
   }).format(date);
 }
 
-function statusLabel(status: string) {
-  if (status === "ended" || status === "terminated" || status === "liquidated") {
-    return "Đã thanh lý";
-  }
-
-  if (status === "draft") {
-    return "Bản nháp";
-  }
-
-  if (status === "renewal_due") {
-    return "Sắp hết hạn";
-  }
-
-  return "Đang hiệu lực";
+// Phase 4 task 5: status read from the dates by the API (like 1Office).
+function statusLabel(status: PersonnelContractRecord["status"]) {
+  return CONTRACT_STATUS_LABEL[status] ?? status;
 }
 
-function statusTone(status: string) {
-  if (status === "ended" || status === "terminated" || status === "liquidated" || status === "draft") {
-    return "is-ended";
-  }
-
-  if (status === "renewal_due") {
-    return "is-warning";
-  }
-
-  return "is-active";
+function statusTone(status: PersonnelContractRecord["status"]) {
+  return CONTRACT_STATUS_TONE[status] ?? "is-active";
 }
 
 function creatorInitials(contract: PersonnelContractRecord) {
@@ -135,7 +116,10 @@ function contractDetailHref(contractId: string) {
 
 export function PersonnelContractDirectoryBoard({ data }: { data: PersonnelContractDirectoryData }) {
   const router = useRouter();
-  const [contracts, setContracts] = useState<PersonnelContractRecord[]>(() => data.contracts);
+  // "Tất cả" or "Hết hiệu lực" (expired, renewed, terminated), like 1Office.
+  const [tab, setTab] = useState<"all" | "ended">("all");
+  const endedCount = data.contracts.filter((contract) => isEnded(contract.status)).length;
+  const contracts = useMemo(() => (tab === "ended" ? data.contracts.filter((contract) => isEnded(contract.status)) : data.contracts), [data.contracts, tab]);
   const [selectedContractIds, setSelectedContractIds] = useState<Set<string>>(() => new Set());
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [activeFilterPanel, setActiveFilterPanel] = useState<ActiveContractFilterPanel>(null);
@@ -187,10 +171,9 @@ export function PersonnelContractDirectoryBoard({ data }: { data: PersonnelContr
   }, [pageCount]);
 
   useEffect(() => {
-    setContracts(data.contracts);
     setSelectedContractIds(new Set());
     setCurrentPage(1);
-  }, [data.contracts]);
+  }, [data.contracts, tab]);
 
   useEffect(() => {
     if (!isFilterOpen) {
@@ -246,15 +229,6 @@ export function PersonnelContractDirectoryBoard({ data }: { data: PersonnelContr
     });
   };
 
-  const deleteSelectedContracts = () => {
-    if (selectedContractIds.size === 0) {
-      return;
-    }
-
-    setContracts((current) => current.filter((contract) => !selectedContractIds.has(contract.id)));
-    setSelectedContractIds(new Set());
-  };
-
   const openContractDetail = (contractId: string) => {
     router.push(contractDetailHref(contractId) as Route);
   };
@@ -299,10 +273,6 @@ export function PersonnelContractDirectoryBoard({ data }: { data: PersonnelContr
             <span>Biểu mẫu</span>
             <CaretDown size={13} weight="duotone" aria-hidden="true" />
           </button>
-          <button type="button" onClick={deleteSelectedContracts}>
-            <Trash size={16} weight="duotone" aria-hidden="true" />
-            <span>Xóa</span>
-          </button>
           <button type="button" onClick={() => exportContracts(selectedContracts)}>
             <Export size={16} weight="duotone" aria-hidden="true" />
             <span>Export</span>
@@ -313,8 +283,11 @@ export function PersonnelContractDirectoryBoard({ data }: { data: PersonnelContr
           <button className="personnel-contract-strip-icon-button" type="button" aria-label="Mở menu trạng thái hợp đồng">
             <List size={18} strokeWidth={1.8} aria-hidden="true" />
           </button>
-          <button className="is-active" type="button">
-            Tất cả ({contractCount})
+          <button className={tab === "all" ? "is-active" : ""} type="button" onClick={() => setTab("all")}>
+            Tất cả ({data.contracts.length})
+          </button>
+          <button className={tab === "ended" ? "is-active" : ""} type="button" onClick={() => setTab("ended")}>
+            Hết hiệu lực ({endedCount})
           </button>
         </nav>
       )}

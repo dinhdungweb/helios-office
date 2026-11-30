@@ -12,7 +12,8 @@ const CATALOGS = {
   "internal-penalties": "/admin/settings/internal-penalties",
   "welfare-benefits": "/admin/settings/welfare-benefits",
   "welfare-packages": "/admin/settings/welfare-packages",
-  "salary-components": "/admin/settings/salary-components"
+  "salary-components": "/admin/settings/salary-components",
+  "contract-types": "/admin/settings/contract-types"
 } as const;
 
 export type CatalogResource = keyof typeof CATALOGS;

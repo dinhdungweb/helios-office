@@ -11,6 +11,7 @@ import { KeycloakAdminService } from "../auth/keycloak-admin.service";
 import { ProfileDataImportService } from "../employee-records/profile-data-import.service";
 import { hasMovableProfileData, splitFromRecords } from "../employee-records/profile-data-split";
 import { redactDeep } from "./employee-redaction";
+import { nextContractCode, suggestEndDate } from "../contracts/contract-rules";
 import { SalaryProfilesService } from "../salary-profiles/salary-profiles.service";
 import type {
   AttachEmployeeDocumentDto,
@@ -295,14 +296,26 @@ export class EmployeesService {
           employee = await tx.employee.update({ where: { id: employee.id }, data: { profileData: imported.profileData as Prisma.InputJsonValue }, include: employeeInclude });
         }
 
+        // CT-03: the contract of the form, typed from the catalog (code or id) and numbered HĐ-<year>-NNNN.
+        const contractType = dto.contract ? await tx.contractType.findFirst({ where: { OR: [{ code: dto.contract.type }, { id: dto.contract.type }] } }) : null;
+        if (dto.contract && !contractType) throw new BadRequestException("Loại hợp đồng không tồn tại.");
+        const contractStart = dto.contract?.startDate.slice(0, 10);
+        const contractYear = contractStart ? Number(contractStart.slice(0, 4)) : 0;
+        const contractEnd = dto.contract ? (dto.contract.endDate?.slice(0, 10) ?? suggestEndDate(contractStart!, contractType!.durationMonths)) : null;
         const contract = dto.contract
           ? await tx.contract.create({
               data: {
+                code: nextContractCode(contractYear, (await tx.contract.findMany({ where: { code: { startsWith: `HĐ-${contractYear}-` } }, select: { code: true } })).map((row) => row.code)),
                 employeeId: employee.id,
-                type: dto.contract.type,
-                startDate: new Date(dto.contract.startDate),
-                endDate: dto.contract.endDate ? new Date(dto.contract.endDate) : null,
+                type: contractType!.code,
+                contractTypeId: contractType!.id,
+                startDate: new Date(`${contractStart}T00:00:00.000Z`),
+                endDate: contractEnd ? new Date(`${contractEnd}T00:00:00.000Z`) : null,
                 status: "active",
+                departmentId: dto.departmentId,
+                positionId: jobCatalog.positionId,
+                jobTitleId: jobCatalog.jobTitleId,
+                createdById: actorId ?? null,
                 // CT-09: the salary in force when the contract starts, printed on the contract.
                 ...(await this.salaryProfiles.contractSnapshot(tx, dto.salaryProfiles ?? [], dto.contract.startDate.slice(0, 10)))
               }
@@ -1510,21 +1523,6 @@ export class EmployeesService {
     await this.prisma.jobTitle.delete({ where: { id } });
     await this.writeEmployeeAudit("job_title.delete", "JobTitle", id, title, null, actorId);
     return { id, deleted: true };
-  }
-
-  async findContracts() {
-    return this.prisma.contract.findMany({
-      include: {
-        employee: {
-          select: {
-            id: true,
-            code: true,
-            fullName: true
-          }
-        }
-      },
-      orderBy: { startDate: "desc" }
-    });
   }
 
   async getOrgChart() {

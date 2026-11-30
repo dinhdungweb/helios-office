@@ -28619,3 +28619,172 @@ small {
   display: block;
   text-align: left;
 }
+
+/* Phase 4 task 5: contracts (form hints, dialogs, appendices, attachments). */
+.personnel-create-terms {
+  display: contents;
+}
+
+.contract-form-hint {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.personnel-contract-create-page > .contract-form-hint {
+  padding: var(--space-6) var(--space-8);
+  background: var(--color-primary-soft);
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-sm);
+}
+
+.contract-form-files {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-5) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-size-sm);
+}
+
+.contract-form-files li,
+.contract-file-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.contract-form-files button,
+.contract-row-action {
+  display: inline-grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  padding: 0;
+  color: var(--color-text-secondary);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.contract-form-files button:hover,
+.contract-row-action:hover {
+  color: var(--color-danger);
+}
+
+.contract-dialog {
+  width: min(560px, calc(100vw - 32px));
+}
+
+.contract-appendix-dialog {
+  width: min(760px, calc(100vw - 32px));
+}
+
+.contract-dialog,
+.contract-dialog .account-dialog-form {
+  overflow: visible;
+}
+
+.contract-dialog .account-dialog-form {
+  max-height: none;
+}
+
+.contract-dialog-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6) var(--space-7);
+}
+
+.contract-dialog-field .leave-control {
+  min-height: 44px;
+}
+
+.contract-dialog-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-5);
+  font-size: var(--font-size-md);
+}
+
+.contract-upload-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-primary);
+  cursor: pointer;
+  font-size: var(--font-size-sm);
+}
+
+.contract-upload-button input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.contract-file-list {
+  display: grid;
+  gap: var(--space-5);
+  margin: 0;
+  padding: var(--space-7) var(--space-8);
+  list-style: none;
+  font-size: var(--font-size-md);
+}
+
+.contract-file-list a {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.contract-file-list small {
+  margin-left: auto;
+  color: var(--color-text-secondary);
+}
+
+.contract-panel-message {
+  margin: var(--space-6) var(--space-8) 0;
+}
+
+.contract-type-create-row {
+  grid-template-columns: minmax(0, 1fr) 140px auto 28px;
+}
+
+@media (max-width: 720px) {
+  .contract-dialog-grid,
+  .contract-type-create-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Text tabs of the contract list (Tất cả / Hết hiệu lực): not the 32px icon-button width. */
+.personnel-contract-list-strip button:not(.personnel-contract-strip-icon-button) {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.personnel-contract-list-strip button:not(.is-active):not(.personnel-contract-strip-icon-button) {
+  color: var(--color-text-secondary);
+}
+
+.personnel-contract-list-strip button:not(.personnel-contract-strip-icon-button):hover {
+  background: transparent;
+  border-color: transparent;
+}
+
+/* Read-only fields of the contract dialogs; the appendix dialog scrolls when the salary block opens. */
+.contract-dialog-field input[readonly] {
+  color: var(--color-text-secondary);
+  background: var(--color-surface-raised);
+}
+
+.contract-appendix-dialog .account-dialog-form {
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
+}

@@ -842,14 +842,41 @@ model WelfarePackageItem {
   @@index([benefitId])
 }
 
+// CT-01 → CT-12 (Phase 4 task 5). status: active | superseded | terminated. Whether an active
+// contract has started or run out is read from its dates (not_started / expired are not stored).
+// One employee has at most one active contract on a day (checked by ContractsService).
 model Contract {
   id         String    @id @default(uuid())
+  // HĐ-<year>-<4 digits>, generated; HR may change it (unique).
+  code       String?   @unique
   employeeId String
+  // Code of the contract type (kept for older readers); contractTypeId is the reference.
   type       String
+  contractTypeId String?
+  contractType   ContractType? @relation(fields: [contractTypeId], references: [id])
   startDate  DateTime
   endDate    DateTime?
   status     String
   fileUrl    String?
+  signedDate DateTime? @db.Date
+  // Employee signing for the company.
+  signerId   String?
+  // Work terms at signing.
+  departmentId String?
+  positionId   String?
+  jobTitleId   String?
+  workplaceId  String?
+  workMode     String?
+  workingHours String?
+  // Renewal: the new contract points to the one it replaces (that one becomes superseded).
+  renewedFromId String?
+  terminatedAt  DateTime? @db.Date
+  // resignation | new_contract | termination_decision
+  terminationReason String?
+  terminationNote   String?
+  note        String?
+  createdById String?
+  appendices  ContractAppendix[]
   // CT-09: salary when the contract was signed (encrypted, whole VND). The salary profile stays the
   // source of truth; this is the snapshot printed on the contract.
   basicSalary     String?
@@ -1856,4 +1883,42 @@ model SalaryProfileLine {
 
   @@index([salaryProfileId])
   @@index([componentId])
+}
+
+// CT-08: contract types (probation, fixed term, indefinite...). durationMonths suggests the end date.
+model ContractType {
+  id             String           @id @default(uuid())
+  code           String           @unique
+  name           String
+  durationMonths Int?
+  isProbation    Boolean          @default(false)
+  description    String?
+  status         JobCatalogStatus @default(active)
+  archivedAt     DateTime?
+  contracts      Contract[]
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([status])
+}
+
+// CT-07: an appendix changes the terms of a contract from a date (work terms in `changes`, salary
+// through a salary profile row with sourceType appendix).
+model ContractAppendix {
+  id              String    @id @default(uuid())
+  contractId      String
+  contract        Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  code            String    @unique
+  signedDate      DateTime? @db.Date
+  effectiveFrom   DateTime  @db.Date
+  effectiveTo     DateTime? @db.Date
+  // { departmentId?, positionId?, jobTitleId?, workplaceId?, workMode?, workingHours? }
+  changes         Json?
+  note            String?
+  salaryProfileId String?
+  createdById     String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([contractId])
 }

@@ -134,7 +134,9 @@ model ContractAppendix { id, contractId, code, signedDate, effectiveDate, conten
 model ContractTemplate { id, name, contractTypeId?, fileId /* .docx có {{truong}} */, status }
 ```
 
-Trạng thái hợp đồng:
+> **Sửa khi làm task 5 (2026-11-30), để giống 1Office:** không có bản nháp — hợp đồng tạo ra là có hiệu lực từ ngày bắt đầu. Trong DB chỉ lưu `active | superseded | terminated`; "Chưa hiệu lực" (chưa tới ngày bắt đầu) và "Hết hiệu lực" (qua ngày kết thúc) được đọc từ ngày khi trả về, nên không cần job hằng ngày đổi trạng thái. Mã nguồn: `apps/api/src/modules/contracts`, quy tắc ngày ở `contract-rules.ts`.
+
+Trạng thái hợp đồng (bản đầu, trước khi sửa):
 
 ```mermaid
 stateDiagram-v2

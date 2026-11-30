@@ -9,6 +9,7 @@ import type { EmployeeCreateData } from "@/lib/employee-profile-api";
 import { CaretDown, CheckCircle, MagnifyingGlass, Paperclip, Plus, UploadSimple, X } from "@/lib/icons";
 import { VN_BANK_OPTIONS } from "@/lib/vn-banks";
 import type { SalaryComponent } from "@/lib/salary-profiles";
+import type { ContractType } from "@/lib/contracts";
 import { SalaryGroupEditor, emptySalaryGroup, salaryGroupsPayload, type SalaryGroupDraft } from "./salary-group-editor";
 
 const initialState: EmployeeCreateFormState = { ok: false };
@@ -53,12 +54,6 @@ const simpleOptions = {
   yesNo: [
     { value: "no", label: "Không" },
     { value: "yes", label: "Có" }
-  ],
-  contractTypes: [
-    { value: "official", label: "Hợp đồng lao động chính thức" },
-    { value: "probation", label: "Hợp đồng thử việc" },
-    { value: "seasonal", label: "Hợp đồng thời vụ" },
-    { value: "service", label: "Hợp đồng dịch vụ" }
   ],
   workModes: [
     { value: "fulltime", label: "Nhân viên Fulltime" },
@@ -389,8 +384,10 @@ function ContractTab({
   positionOptions,
   salaryComponents,
   salaryGroups,
-  onSalaryGroupsChange
+  onSalaryGroupsChange,
+  contractTypeOptions
 }: {
+  contractTypeOptions: FormSelectOption[];
   departmentOptions: FormSelectOption[];
   jobTitleOptions: FormSelectOption[];
   managerOptions: FormSelectOption[];
@@ -404,7 +401,7 @@ function ContractTab({
       <Section title="Thông tin chung">
         <div className="personnel-create-grid personnel-create-grid--contract">
           <TextField label="Mã HĐ" name="contractCode" />
-          <SelectField label="Loại hợp đồng" name="contractType" options={simpleOptions.contractTypes} />
+          <SelectField label="Loại hợp đồng" name="contractType" options={contractTypeOptions} />
           <SelectField className="is-wide" label="Phòng ban" name="departmentId" options={departmentOptions} defaultValue={departmentOptions[0]?.value} required />
           <SelectField className="is-wide" label="Vị trí" name="positionId" options={positionOptions} defaultValue={positionOptions[0]?.value} required />
           <SelectField className="is-wide" label="Chức danh" name="jobTitleId" options={jobTitleOptions} defaultValue={jobTitleOptions[0]?.value} required />
@@ -433,7 +430,9 @@ function ContractTab({
   );
 }
 
-export function PersonnelProfileCreateBoard({ data, salaryComponents = [] }: { data: EmployeeCreateData; salaryComponents?: SalaryComponent[] }) {
+export function PersonnelProfileCreateBoard({ data, salaryComponents = [], contractTypes = [] }: { data: EmployeeCreateData; salaryComponents?: SalaryComponent[]; contractTypes?: ContractType[] }) {
+  // CT-08: the contract types of the catalog; the code is sent (the API also accepts the id).
+  const contractTypeOptions = contractTypes.filter((type) => type.status === "active").map((type) => ({ value: type.code, label: type.name, description: type.durationMonths ? `${type.durationMonths} tháng` : "Không xác định thời hạn" }));
   const [state, formAction, isPending] = useActionState(createEmployeeProfileAction, initialState);
   const [salaryGroups, setSalaryGroups] = useState<SalaryGroupDraft[]>(() => [emptySalaryGroup(1, 2)]);
   const [salaryError, setSalaryError] = useState<string | null>(null);
@@ -692,6 +691,7 @@ export function PersonnelProfileCreateBoard({ data, salaryComponents = [] }: { d
             salaryComponents={salaryComponents}
             salaryGroups={salaryGroups}
             onSalaryGroupsChange={setSalaryGroups}
+            contractTypeOptions={contractTypeOptions}
           />
         </fieldset>
 

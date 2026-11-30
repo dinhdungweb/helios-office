@@ -144,7 +144,7 @@ modules:
         title: Mã hoá trường nhạy cảm (CCCD, tài khoản ngân hàng, lương)
         phase: 4
         status: partial
-        note: "Phase 4 task 1: PiiCipherService (AES-256-GCM, AAD theo bảng + cột, xoay khoá qua PII_ENCRYPTION_KEYS_OLD, HMAC index PII_INDEX_KEY, bắt buộc khoá ở production) + khoá quyền permission.employees-sensitive.view/manage, permission.salary.view/manage. Task 3: giấy tờ, MST, BHXH, ngân hàng, người thân mã hoá. Task 6: form tạo hồ sơ gửi records có cấu trúc, API tách profileData cũ vào bảng mã hoá, npm run migrate:profile-data (chạy lại an toàn, xoá số khỏi audit log cũ), GET /employees và audit log không còn trả bản mã hoá / blind index. Task 4: hồ sơ lương mã hoá, lương cũ trong profileData chuyển sang hồ sơ lương. Còn: hợp đồng đầy đủ (task 5)"
+        note: "Phase 4 task 1: PiiCipherService (AES-256-GCM, AAD theo bảng + cột, xoay khoá qua PII_ENCRYPTION_KEYS_OLD, HMAC index PII_INDEX_KEY, bắt buộc khoá ở production) + khoá quyền permission.employees-sensitive.view/manage, permission.salary.view/manage. Task 3: giấy tờ, MST, BHXH, ngân hàng, người thân mã hoá. Task 6: form tạo hồ sơ gửi records có cấu trúc, API tách profileData cũ vào bảng mã hoá, npm run migrate:profile-data (chạy lại an toàn, xoá số khỏi audit log cũ), GET /employees và audit log không còn trả bản mã hoá / blind index. Task 4: hồ sơ lương mã hoá, lương cũ trong profileData chuyển sang hồ sơ lương. Task 5: hợp đồng mã hoá lương, GET /contracts lọc theo phạm vi dữ liệu"
       - id: CORE-22
         title: Tách globals.css (~24k dòng) theo component/màn hình
         phase: 9
@@ -603,40 +603,51 @@ modules:
         api: ["GET /contracts"]
         ui: /apps/personnel-contract-contract
         status: done
+        note: "Phase 4 task 5: lọc theo phạm vi dữ liệu (trước đó trả mọi hợp đồng), tab Tất cả / Hết hiệu lực như 1Office, bỏ nút Xoá chỉ xoá trên giao diện"
       - id: CT-02
         title: Chi tiết hợp đồng
         api: ["GET /contracts/:id"]
         ui: /apps/personnel-contract-contract/view
-        status: todo
+        status: done
+        note: "Phase 4 task 5: GET /contracts/:id — thông tin chung, lương ghi trên hợp đồng + dòng hồ sơ lương của hợp đồng / phụ lục (chỉ người có quyền xem lương), phụ lục, bản scan, gia hạn từ / được thay bằng. Trạng thái đọc theo ngày: Chưa hiệu lực / Đang hiệu lực / Hết hiệu lực / Đã gia hạn / Đã thanh lý"
       - id: CT-03
         title: Tạo hợp đồng
         api: ["POST /contracts"]
         ui: /apps/personnel-contract-contract/add
-        status: todo
+        status: done
+        note: "Phase 4 task 5: tạo hợp đồng (mã HĐ-<năm>-NNNN tự sinh, sửa được), ngày kết thúc gợi ý theo thời hạn của loại, điều khoản lấy từ hồ sơ khi để trống, chặn chồng ngày với hợp đồng còn hiệu lực; lương nhập ở form sinh dòng hồ sơ lương nguồn contract (cần permission.salary.manage). Không có bản nháp như 1Office"
       - id: CT-04
         title: Sửa hợp đồng
         api: ["PATCH /contracts/:id"]
-        status: todo
+        status: done
+        ui: "/apps/personnel-contract-contract/add?edit=:id"
+        note: "Phase 4 task 5: sửa hợp đồng chưa thanh lý / chưa bị thay, kiểm lại chồng ngày; lương không sửa ở đây (dùng phụ lục)"
       - id: CT-05
         title: Gia hạn hợp đồng
         api: ["POST /contracts/:id/renew"]
-        status: todo
+        status: done
+        ui: "/apps/personnel-contract-contract/add?renewFrom=:id"
+        note: "Phase 4 task 5: nút Tạo mới trên hợp đồng (như 1Office): hợp đồng mới renewedFromId, hợp đồng cũ superseded và kết thúc ngày trước ngày bắt đầu mới"
       - id: CT-06
         title: Chấm dứt hợp đồng
         api: ["POST /contracts/:id/terminate"]
-        status: todo
+        status: done
+        note: "Phase 4 task 5: Thanh lý (ngày + lý do: thôi việc / ký hợp đồng mới / quyết định chấm dứt HĐLĐ + ghi chú); hợp đồng áp dụng tới hết ngày thanh lý. Luồng nghỉ việc chung nối ở task 8"
       - id: CT-07
         title: Phụ lục hợp đồng
         api: ["GET /contracts/:id/appendices", "POST /contracts/:id/appendices", "PATCH /contract-appendices/:id", "DELETE /contract-appendices/:id"]
-        status: todo
+        status: done
+        note: "Phase 4 task 5: phụ lục (mã <HĐ>_PL01…), đổi điều khoản làm việc và / hoặc lương từ ngày hiệu lực (dòng hồ sơ lương nguồn appendix, cần permission.salary.manage); phụ lục đã đổi lương không xoá / không đổi ngày được. Áp điều khoản vào hồ sơ + quá trình công tác: task 7 (HR-18)"
       - id: CT-08
         title: Danh mục loại hợp đồng
         api: ["GET /contract-types", "POST /contract-types", "PATCH /contract-types/:id", "DELETE /contract-types/:id"]
-        status: todo
+        status: done
+        ui: ["/admin/settings/contract-types"]
+        note: "Phase 4 task 5: 6 loại mặc định (thử việc 2 tháng, xác định thời hạn 12 tháng, không xác định thời hạn, bán thời gian, thời vụ, dịch vụ); thời hạn (tháng) gợi ý ngày kết thúc; ngừng dùng / xoá khi chưa có hợp đồng"
       - id: CT-09
         title: Trường lương trong hợp đồng (lương cơ bản, lương đóng BH, phụ cấp)
-        status: partial
-        note: "Phase 4 task 4: cột basicSalary / insuranceSalary / allowances (mã hoá) trên Contract; hợp đồng tạo từ form hồ sơ chụp lại mức lương đang áp dụng ngày bắt đầu và sinh dòng hồ sơ lương nguồn contract. Còn: form / chi tiết hợp đồng (task 5)"
+        status: done
+        note: "Phase 4 task 4–5: cột basicSalary / insuranceSalary / allowances (mã hoá) trên Contract; khi tạo / gia hạn hợp đồng: lương nhập ở form (sinh dòng hồ sơ lương nguồn contract) hoặc mức đang áp dụng trong hồ sơ lương ngày bắt đầu. Chi tiết hợp đồng chỉ hiện lương cho chính nhân viên và người có permission.salary.view"
       - id: CT-10
         title: Mẫu hợp đồng
         api: ["GET /contract-templates", "POST /contract-templates", "PATCH /contract-templates/:id", "DELETE /contract-templates/:id"]
@@ -649,7 +660,8 @@ modules:
       - id: CT-12
         title: Upload bản scan hợp đồng đã ký
         api: ["POST /contracts/:id/files"]
-        status: todo
+        status: done
+        note: "Phase 4 task 5: POST /contracts/:id/files (PDF / ảnh, tối đa 10 MB, purpose contract_scan); đọc: nhân viên đó + người xem được hợp đồng; xoá: người quản lý hợp đồng (DELETE /files/:id)"
         depends: [CORE-11]
       - id: CT-13
         title: Cảnh báo hợp đồng sắp hết hạn (job hằng ngày + API)

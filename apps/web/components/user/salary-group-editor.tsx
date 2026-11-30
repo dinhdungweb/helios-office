@@ -22,20 +22,22 @@ export function emptySalaryGroup(key: number, lineKey: number, effectiveFrom = "
 export function salaryGroupsPayload(groups: SalaryGroupDraft[]): { ok: true; groups: SalaryGroupInput[] } | { ok: false; error: string } {
   const result: SalaryGroupInput[] = [];
   for (const [index, group] of groups.entries()) {
-    const label = groups.length > 1 ? `Nhóm lương ${index + 1}: ` : "";
+    const prefix = groups.length > 1 ? `Nhóm lương ${index + 1}: ` : "";
+    const label = (message: string) => (prefix ? `${prefix}${message}` : message.charAt(0).toUpperCase() + message.slice(1));
     const lines = group.lines.filter((line) => line.componentId || line.amount.trim());
-    if (!lines.length && !group.effectiveFrom && !group.note.trim() && !group.insuranceSalary.trim()) continue;
-    if (!group.effectiveFrom) return { ok: false, error: `${label}chọn ngày áp dụng (Từ ngày).` };
-    if (!lines.length) return { ok: false, error: `${label}thêm ít nhất một khoản lương hoặc phụ cấp.` };
+    // A group with only its (prefilled) date and nothing else is left out.
+    if (!lines.length && !group.note.trim() && !group.insuranceSalary.trim()) continue;
+    if (!group.effectiveFrom) return { ok: false, error: label(`chọn ngày áp dụng (Từ ngày).`) };
+    if (!lines.length) return { ok: false, error: label(`thêm ít nhất một khoản lương hoặc phụ cấp.`) };
     const parsed = [];
     for (const line of lines) {
-      if (!line.componentId) return { ok: false, error: `${label}chọn khoản cho số tiền đã nhập.` };
+      if (!line.componentId) return { ok: false, error: label(`chọn khoản cho số tiền đã nhập.`) };
       const amount = parseMoney(line.amount);
-      if (amount === null) return { ok: false, error: `${label}số tiền phải là số nguyên (đồng).` };
+      if (amount === null) return { ok: false, error: label(`số tiền phải là số nguyên (đồng).`) };
       parsed.push({ componentId: line.componentId, amount });
     }
     const insurance = group.insuranceSalary.trim() ? parseMoney(group.insuranceSalary) : undefined;
-    if (insurance === null) return { ok: false, error: `${label}lương đóng BHXH phải là số nguyên (đồng).` };
+    if (insurance === null) return { ok: false, error: label(`lương đóng BHXH phải là số nguyên (đồng).`) };
     result.push({ effectiveFrom: group.effectiveFrom, note: group.note.trim() || undefined, insuranceSalary: insurance, lines: parsed });
   }
   return { ok: true, groups: result };

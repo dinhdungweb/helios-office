@@ -1,0 +1,513 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { JobCatalogStatus, Prisma } from "@prisma/client";
+import { AuditService } from "../../common/audit/audit.service";
+import { DataScopeService } from "../../common/data-scope/data-scope.service";
+import type { ResolvedScope } from "../../common/data-scope/data-scope.types";
+import { PiiCipherService } from "../../common/pii/pii-cipher.service";
+import { PrismaService } from "../../common/prisma/prisma.service";
+import { companyDay } from "../approvals/engine/company-day";
+import type { AuthenticatedUser } from "../auth/auth.types";
+import { SALARY_PII, SalaryProfilesService } from "../salary-profiles/salary-profiles.service";
+import { componentCode } from "../salary-profiles/salary-profiles.service";
+import { addDays, displayStatus, effectiveEnd, nextAppendixCode, nextContractCode, overlapping, suggestEndDate, type ContractDates } from "./contract-rules";
+import type {
+  ContractListQueryDto,
+  ContractTermsDto,
+  ContractTypeDto,
+  CreateContractAppendixDto,
+  CreateContractDto,
+  RenewContractDto,
+  TerminateContractDto,
+  UpdateContractAppendixDto,
+  UpdateContractDto,
+  UpdateContractTypeDto
+} from "./contracts.dto";
+
+// CT-01 → CT-12 (Phase 4 task 5). Contracts are read by HR within their data scope; the salary
+// written on a contract (CT-09) only by the employee and HR holding permission.salary.view.
+export const CONTRACT_VIEW_KEYS = ["permission.hrm-contracts.view", "permission.hrm-contracts.manage", "employees.department.manage", "system.accounts.manage"];
+export const CONTRACT_MANAGE_KEYS = ["permission.hrm-contracts.manage", "employees.department.manage"];
+
+const day = (value: string) => new Date(`${value}T00:00:00.000Z`);
+const iso = (value: Date | null | undefined) => (value ? value.toISOString().slice(0, 10) : null);
+const today = () => iso(companyDay())!;
+
+const contractInclude = {
+  employee: { select: { id: true, code: true, fullName: true, departmentId: true, department: { select: { name: true } } } },
+  contractType: true,
+  appendices: { orderBy: { effectiveFrom: "asc" } }
+} satisfies Prisma.ContractInclude;
+type ContractRow = Prisma.ContractGetPayload<{ include: typeof contractInclude }>;
+
+const datesOf = (row: { status: string; startDate: Date; endDate: Date | null; terminatedAt: Date | null }): ContractDates => ({
+  status: row.status,
+  startDate: iso(row.startDate)!,
+  endDate: iso(row.endDate),
+  terminatedAt: iso(row.terminatedAt)
+});
+
+@Injectable()
+export class ContractsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly dataScope: DataScopeService,
+    private readonly audit: AuditService,
+    private readonly pii: PiiCipherService,
+    private readonly salary: SalaryProfilesService
+  ) {}
+
+  // --- contract types (CT-08) -----------------------------------------------------------------------
+
+  listTypes(includeArchived = false) {
+    return this.prisma.contractType.findMany({ where: includeArchived ? undefined : { status: JobCatalogStatus.active }, orderBy: [{ isProbation: "desc" }, { name: "asc" }] });
+  }
+
+  async createType(user: AuthenticatedUser, dto: ContractTypeDto) {
+    const code = dto.code ?? componentCode(dto.name);
+    if (await this.prisma.contractType.findUnique({ where: { code } })) throw new ConflictException(`Mã loại hợp đồng ${code} đã có.`);
+    const created = await this.prisma.contractType.create({ data: { code, name: dto.name.trim(), durationMonths: dto.durationMonths ?? null, isProbation: dto.isProbation ?? false, description: dto.description } });
+    await this.writeAudit(user, "contract_type.create", "ContractType", created.id, null, created);
+    return created;
+  }
+
+  async updateType(user: AuthenticatedUser, id: string, dto: UpdateContractTypeDto) {
+    const before = await this.prisma.contractType.findUnique({ where: { id } });
+    if (!before) throw new NotFoundException("Không tìm thấy loại hợp đồng.");
+    if (dto.code && dto.code !== before.code && (await this.prisma.contractType.findUnique({ where: { code: dto.code } }))) throw new ConflictException(`Mã loại hợp đồng ${dto.code} đã có.`);
+    const status = dto.status === undefined ? undefined : dto.status === "archived" ? JobCatalogStatus.archived : JobCatalogStatus.active;
+    const updated = await this.prisma.contractType.update({
+      where: { id },
+      data: {
+        name: dto.name?.trim(),
+        code: dto.code,
+        durationMonths: dto.durationMonths === undefined ? undefined : dto.durationMonths,
+        isProbation: dto.isProbation,
+        description: dto.description,
+        ...(status ? { status, archivedAt: status === JobCatalogStatus.archived ? (before.archivedAt ?? new Date()) : null } : {})
+      }
+    });
+    await this.writeAudit(user, "contract_type.update", "ContractType", id, before, updated);
+    return updated;
+  }
+
+  async deleteType(user: AuthenticatedUser, id: string) {
+    const before = await this.prisma.contractType.findUnique({ where: { id }, include: { _count: { select: { contracts: true } } } });
+    if (!before) throw new NotFoundException("Không tìm thấy loại hợp đồng.");
+    if (before._count.contracts > 0) throw new ConflictException("Loại này đã có hợp đồng; chuyển sang Không hoạt động thay vì xoá.");
+    await this.prisma.contractType.delete({ where: { id } });
+    await this.writeAudit(user, "contract_type.delete", "ContractType", id, before, null);
+    return { id };
+  }
+
+  // --- contracts ------------------------------------------------------------------------------------
+
+  async list(user: AuthenticatedUser, query: ContractListQueryDto) {
+    const scope = await this.dataScope.resolve(user, CONTRACT_VIEW_KEYS);
+    const q = query.q?.trim();
+    const rows = await this.prisma.contract.findMany({
+      where: {
+        employee: this.dataScope.employeeWhere(scope),
+        ...(query.employeeId ? { employeeId: query.employeeId } : {}),
+        ...(q ? { OR: [{ code: { contains: q, mode: "insensitive" } }, { employee: { fullName: { contains: q, mode: "insensitive" } } }, { employee: { code: { contains: q, mode: "insensitive" } } }] } : {})
+      },
+      include: contractInclude,
+      orderBy: [{ startDate: "desc" }, { createdAt: "desc" }]
+    });
+    const names = await this.names(rows);
+    const now = today();
+    return rows.map((row) => this.summary(row, names, now)).filter((row) => !query.status || row.status === query.status);
+  }
+
+  async detail(user: AuthenticatedUser, id: string) {
+    const row = await this.load(user, id, "view");
+    const names = await this.names([row]);
+    const access = await this.salary.access(user, row.employeeId);
+    const [files, renewals, salaryRows] = await Promise.all([
+      this.prisma.storedFile.findMany({ where: { purpose: "contract_scan", ownerId: row.id, status: "ready" }, select: { id: true, fileName: true, mimeType: true, size: true, createdAt: true }, orderBy: { createdAt: "asc" } }),
+      this.prisma.contract.findMany({ where: { OR: [{ renewedFromId: row.id }, ...(row.renewedFromId ? [{ id: row.renewedFromId }] : [])] }, select: { id: true, code: true, renewedFromId: true } }),
+      access.canView ? this.salary.list(user, row.employeeId).then((history) => history.history.filter((item) => item.sourceId === row.id || row.appendices.some((appendix) => appendix.salaryProfileId === item.id))) : Promise.resolve([])
+    ]);
+    const manage = await this.canManage(user, row.employee);
+    return {
+      ...this.summary(row, names, today()),
+      permissions: { canManage: manage, canViewSalary: access.canView, canManageSalary: access.canManage },
+      salary: access.canView ? this.contractSalary(row) : null,
+      salaryProfiles: salaryRows,
+      appendices: row.appendices.map((appendix) => this.presentAppendix(appendix, names)),
+      files,
+      renewedFrom: renewals.find((item) => item.id === row.renewedFromId) ?? null,
+      renewedBy: renewals.find((item) => item.renewedFromId === row.id) ?? null
+    };
+  }
+
+  async create(user: AuthenticatedUser, dto: CreateContractDto) {
+    const employee = await this.prisma.employee.findUnique({ where: { id: dto.employeeId }, select: { id: true, departmentId: true } });
+    if (!employee) throw new NotFoundException("Không tìm thấy nhân sự.");
+    if (!(await this.canManage(user, employee))) throw new ForbiddenException("Cần quyền quản lý hợp đồng trong phạm vi.");
+    if (dto.salaryProfiles?.length && !(await this.salary.canManageDepartment(user, employee.departmentId))) throw new ForbiddenException("Cần quyền quản lý lương trong phạm vi để nhập lương.");
+    const created = await this.uniqueCode(() => this.prisma.$transaction((tx) => this.insert(tx, user, employee.id, dto, null)));
+    await this.writeAudit(user, "contract.create", "Contract", created.id, null, created);
+    return { id: created.id, code: created.code };
+  }
+
+  async update(user: AuthenticatedUser, id: string, dto: UpdateContractDto) {
+    const before = await this.load(user, id, "manage");
+    if (before.status !== "active") throw new ConflictException("Chỉ sửa được hợp đồng chưa thanh lý, chưa được thay thế.");
+    const type = dto.contractTypeId ? await this.activeType(dto.contractTypeId) : before.contractType;
+    const start = dto.startDate ?? iso(before.startDate)!;
+    const end = dto.endDate !== undefined ? dto.endDate : iso(before.endDate);
+    if (end && end < start) throw new BadRequestException("Ngày kết thúc phải sau ngày bắt đầu.");
+    await this.assertNoOverlap(this.prisma, before.employeeId, { start, end }, before.id);
+    const updated = await this.uniqueCode(() =>
+      this.prisma.contract.update({
+        where: { id },
+        data: {
+          code: dto.code?.trim(),
+          ...(type ? { contractTypeId: type.id, type: type.code } : {}),
+          startDate: dto.startDate ? day(dto.startDate) : undefined,
+          endDate: dto.endDate !== undefined ? (dto.endDate ? day(dto.endDate) : null) : undefined,
+          signedDate: dto.signedDate !== undefined ? (dto.signedDate ? day(dto.signedDate) : null) : undefined,
+          signerId: dto.signerId,
+          note: dto.note,
+          ...this.terms(dto)
+        }
+      })
+    );
+    await this.writeAudit(user, "contract.update", "Contract", id, before, updated);
+    return { id: updated.id, code: updated.code };
+  }
+
+  // CT-05: the new contract starts on dto.startDate; this one ends the day before (superseded).
+  async renew(user: AuthenticatedUser, id: string, dto: RenewContractDto) {
+    const before = await this.load(user, id, "manage");
+    if (before.status !== "active") throw new ConflictException("Chỉ gia hạn được hợp đồng đang có hiệu lực.");
+    if (dto.startDate <= iso(before.startDate)!) throw new BadRequestException("Hợp đồng mới phải bắt đầu sau ngày bắt đầu của hợp đồng cũ.");
+    if (dto.salaryProfiles?.length && !(await this.salary.canManageDepartment(user, before.employee.departmentId))) throw new ForbiddenException("Cần quyền quản lý lương trong phạm vi để nhập lương.");
+    const oldEnd = effectiveEnd(datesOf(before));
+    const closeOn = addDays(dto.startDate, -1);
+    const created = await this.uniqueCode(() =>
+      this.prisma.$transaction(async (tx) => {
+        await tx.contract.update({ where: { id }, data: { status: "superseded", endDate: oldEnd === null || oldEnd > closeOn ? day(closeOn) : undefined } });
+        return this.insert(tx, user, before.employeeId, { ...dto, employeeId: before.employeeId }, id);
+      })
+    );
+    await this.writeAudit(user, "contract.renew", "Contract", id, { status: before.status, endDate: iso(before.endDate) }, { status: "superseded", renewedBy: created.id });
+    await this.writeAudit(user, "contract.create", "Contract", created.id, null, created);
+    return { id: created.id, code: created.code };
+  }
+
+  // CT-06 (1Office "Thanh lý"): the contract applies until terminatedAt.
+  async terminate(user: AuthenticatedUser, id: string, dto: TerminateContractDto) {
+    const before = await this.load(user, id, "manage");
+    if (before.status !== "active") throw new ConflictException("Hợp đồng đã được thanh lý hoặc đã được thay thế.");
+    if (dto.terminatedAt < iso(before.startDate)!) throw new BadRequestException("Ngày thanh lý không được trước ngày bắt đầu hợp đồng.");
+    const updated = await this.prisma.contract.update({ where: { id }, data: { status: "terminated", terminatedAt: day(dto.terminatedAt), terminationReason: dto.reason, terminationNote: dto.note ?? null } });
+    await this.writeAudit(user, "contract.terminate", "Contract", id, { status: before.status }, { status: updated.status, terminatedAt: dto.terminatedAt, reason: dto.reason });
+    return { id, status: displayStatus(datesOf(updated), today()) };
+  }
+
+  // --- appendices (CT-07) ---------------------------------------------------------------------------
+
+  async listAppendices(user: AuthenticatedUser, contractId: string) {
+    const row = await this.load(user, contractId, "view");
+    const names = await this.names([row]);
+    return row.appendices.map((appendix) => this.presentAppendix(appendix, names));
+  }
+
+  async createAppendix(user: AuthenticatedUser, contractId: string, dto: CreateContractAppendixDto) {
+    const contract = await this.load(user, contractId, "manage");
+    if (contract.status !== "active") throw new ConflictException("Chỉ thêm phụ lục cho hợp đồng chưa thanh lý, chưa được thay thế.");
+    const end = effectiveEnd(datesOf(contract));
+    if (dto.effectiveFrom < iso(contract.startDate)! || (end && dto.effectiveFrom > end)) throw new BadRequestException("Phụ lục phải có hiệu lực trong thời hạn hợp đồng.");
+    if (dto.effectiveTo && dto.effectiveTo < dto.effectiveFrom) throw new BadRequestException("Ngày kết thúc phụ lục phải sau ngày bắt đầu.");
+    if (dto.salary && !(await this.salary.canManageDepartment(user, contract.employee.departmentId))) throw new ForbiddenException("Cần quyền quản lý lương trong phạm vi để đổi lương.");
+    const created = await this.uniqueCode(() =>
+      this.prisma.$transaction(async (tx) => {
+        const count = await tx.contractAppendix.count({ where: { contractId } });
+        const appendix = await tx.contractAppendix.create({
+          data: {
+            contractId,
+            code: dto.code?.trim() || nextAppendixCode(contract.code ?? contract.id.slice(0, 8), count),
+            effectiveFrom: day(dto.effectiveFrom),
+            effectiveTo: dto.effectiveTo ? day(dto.effectiveTo) : null,
+            signedDate: dto.signedDate ? day(dto.signedDate) : null,
+            changes: dto.changes ? (this.cleanTerms(dto.changes) as Prisma.InputJsonValue) : undefined,
+            note: dto.note ?? null,
+            createdById: user.account?.employeeId ?? null
+          }
+        });
+        if (!dto.salary) return appendix;
+        const salary = await this.salary.insert(tx, contract.employeeId, {
+          ...dto.salary,
+          effectiveFrom: dto.effectiveFrom,
+          sourceType: "appendix",
+          sourceId: appendix.id,
+          createdById: user.account?.employeeId ?? null
+        });
+        return tx.contractAppendix.update({ where: { id: appendix.id }, data: { salaryProfileId: salary.id } });
+      })
+    );
+    await this.writeAudit(user, "contract_appendix.create", "ContractAppendix", created.id, null, created);
+    return { id: created.id, code: created.code };
+  }
+
+  async updateAppendix(user: AuthenticatedUser, id: string, dto: UpdateContractAppendixDto) {
+    const before = await this.prisma.contractAppendix.findUnique({ where: { id } });
+    if (!before) throw new NotFoundException("Không tìm thấy phụ lục.");
+    await this.load(user, before.contractId, "manage");
+    if (before.salaryProfileId && dto.effectiveFrom && dto.effectiveFrom !== iso(before.effectiveFrom)) {
+      throw new ConflictException("Phụ lục đã đổi lương: không đổi được ngày hiệu lực; hãy lập phụ lục mới.");
+    }
+    const updated = await this.uniqueCode(() =>
+      this.prisma.contractAppendix.update({
+        where: { id },
+        data: {
+          code: dto.code?.trim(),
+          effectiveFrom: dto.effectiveFrom ? day(dto.effectiveFrom) : undefined,
+          effectiveTo: dto.effectiveTo !== undefined ? (dto.effectiveTo ? day(dto.effectiveTo) : null) : undefined,
+          signedDate: dto.signedDate !== undefined ? (dto.signedDate ? day(dto.signedDate) : null) : undefined,
+          changes: dto.changes ? (this.cleanTerms(dto.changes) as Prisma.InputJsonValue) : undefined,
+          note: dto.note
+        }
+      })
+    );
+    await this.writeAudit(user, "contract_appendix.update", "ContractAppendix", id, before, updated);
+    return { id };
+  }
+
+  async deleteAppendix(user: AuthenticatedUser, id: string) {
+    const before = await this.prisma.contractAppendix.findUnique({ where: { id } });
+    if (!before) throw new NotFoundException("Không tìm thấy phụ lục.");
+    await this.load(user, before.contractId, "manage");
+    if (before.salaryProfileId) throw new ConflictException("Phụ lục đã đổi lương nên được giữ lại trong lịch sử; hãy lập phụ lục mới để điều chỉnh.");
+    await this.prisma.contractAppendix.delete({ where: { id } });
+    await this.writeAudit(user, "contract_appendix.delete", "ContractAppendix", id, before, null);
+    return { id };
+  }
+
+  // --- for the scan file policy (CT-12) -------------------------------------------------------------
+
+  async fileAccess(user: AuthenticatedUser, contractId: string) {
+    const row = await this.prisma.contract.findUnique({ where: { id: contractId }, select: { employeeId: true, employee: { select: { id: true, departmentId: true } } } });
+    if (!row) return { read: false, manage: false };
+    const isSelf = user.account?.employeeId === row.employeeId;
+    const [view, manage] = await Promise.all([this.inScope(user, CONTRACT_VIEW_KEYS, row.employee), this.canManage(user, row.employee)]);
+    return { read: isSelf || view, manage };
+  }
+
+  async requireManage(user: AuthenticatedUser, contractId: string) {
+    await this.load(user, contractId, "manage");
+  }
+
+  // --- internals ------------------------------------------------------------------------------------
+
+  private async insert(tx: Prisma.TransactionClient, user: AuthenticatedUser, employeeId: string, dto: CreateContractDto, renewedFromId: string | null) {
+    const type = await this.activeType(dto.contractTypeId, tx);
+    const end = dto.endDate ?? suggestEndDate(dto.startDate, type.durationMonths);
+    if (end && end < dto.startDate) throw new BadRequestException("Ngày kết thúc phải sau ngày bắt đầu.");
+    await this.assertNoOverlap(tx, employeeId, { start: dto.startDate, end }, renewedFromId ?? undefined);
+    const year = Number(dto.startDate.slice(0, 4));
+    const code = dto.code?.trim() || nextContractCode(year, (await tx.contract.findMany({ where: { code: { startsWith: `HĐ-${year}-` } }, select: { code: true } })).map((row) => row.code));
+    const snapshot = dto.salaryProfiles?.length
+      ? await this.salary.contractSnapshot(tx, dto.salaryProfiles, dto.startDate)
+      : await this.snapshotFromProfile(employeeId, dto.startDate);
+    // Like 1Office: work terms left empty are taken from the profile as it is now.
+    const profile = await tx.employee.findUniqueOrThrow({ where: { id: employeeId }, select: { departmentId: true, positionId: true, jobTitleId: true } });
+    const terms = this.terms(dto);
+    const created = await tx.contract.create({
+      data: {
+        code,
+        employeeId,
+        type: type.code,
+        contractTypeId: type.id,
+        startDate: day(dto.startDate),
+        endDate: end ? day(end) : null,
+        status: "active",
+        signedDate: dto.signedDate ? day(dto.signedDate) : null,
+        signerId: dto.signerId ?? null,
+        note: dto.note ?? null,
+        renewedFromId,
+        createdById: user.account?.employeeId ?? null,
+        ...terms,
+        departmentId: terms.departmentId ?? profile.departmentId,
+        positionId: terms.positionId ?? profile.positionId,
+        jobTitleId: terms.jobTitleId ?? profile.jobTitleId,
+        ...snapshot
+      }
+    });
+    for (const group of dto.salaryProfiles ?? []) {
+      await this.salary.insert(tx, employeeId, { ...group, sourceType: "contract", sourceId: created.id, createdById: user.account?.employeeId ?? null });
+    }
+    return created;
+  }
+
+  // CT-09: without salary on the form, the contract records the salary in force on its first day.
+  private async snapshotFromProfile(employeeId: string, startDay: string) {
+    const current = await this.salary.salaryAt(employeeId, startDay);
+    if (!current) return {};
+    const allowances = current.allowances.map((line) => ({ componentId: line.componentId, name: line.name, amount: this.pii.encryptAmount(line.amount, SALARY_PII.contractAllowance) }));
+    return {
+      basicSalary: this.pii.encryptAmount(current.basicSalary, SALARY_PII.contractBasic),
+      insuranceSalary: current.insuranceSalary === null ? null : this.pii.encryptAmount(current.insuranceSalary, SALARY_PII.contractInsurance),
+      allowances: allowances.length ? allowances : undefined
+    };
+  }
+
+  private contractSalary(row: ContractRow) {
+    const allowances = Array.isArray(row.allowances) ? (row.allowances as { componentId: string; name: string; amount: string }[]) : [];
+    return {
+      basicSalary: row.basicSalary ? this.pii.decryptAmount(row.basicSalary, SALARY_PII.contractBasic) : null,
+      insuranceSalary: row.insuranceSalary ? this.pii.decryptAmount(row.insuranceSalary, SALARY_PII.contractInsurance) : null,
+      allowances: allowances.map((item) => ({ componentId: item.componentId, name: item.name, amount: this.pii.decryptAmount(item.amount, SALARY_PII.contractAllowance) }))
+    };
+  }
+
+  private async assertNoOverlap(tx: Prisma.TransactionClient, employeeId: string, range: { start: string; end: string | null }, ignoreId?: string) {
+    const contracts = await tx.contract.findMany({ where: { employeeId, status: "active" }, select: { id: true, code: true, status: true, startDate: true, endDate: true, terminatedAt: true } });
+    const clash = overlapping(contracts.map((row) => ({ ...datesOf(row), id: row.id, code: row.code })), range, ignoreId);
+    if (clash.length) throw new ConflictException(`Nhân sự đã có hợp đồng ${clash[0].code ?? ""} còn hiệu lực trong khoảng này; hãy gia hạn hoặc thanh lý hợp đồng đó trước.`.replace("  ", " "));
+  }
+
+  private async activeType(id: string, tx: Prisma.TransactionClient = this.prisma) {
+    const type = await tx.contractType.findFirst({ where: { OR: [{ id }, { code: id }] } });
+    if (!type) throw new BadRequestException("Loại hợp đồng không tồn tại.");
+    if (type.status !== JobCatalogStatus.active) throw new BadRequestException(`Loại "${type.name}" đã ngừng dùng.`);
+    return type;
+  }
+
+  private terms(dto: ContractTermsDto) {
+    const clean = (value: string | undefined) => (value === undefined ? undefined : value || null);
+    return {
+      departmentId: clean(dto.departmentId),
+      positionId: clean(dto.positionId),
+      jobTitleId: clean(dto.jobTitleId),
+      workplaceId: clean(dto.workplaceId),
+      workMode: clean(dto.workMode),
+      workingHours: clean(dto.workingHours)
+    };
+  }
+
+  private cleanTerms(dto: ContractTermsDto) {
+    return Object.fromEntries(Object.entries(this.terms(dto)).filter(([, value]) => value));
+  }
+
+  private async load(user: AuthenticatedUser, id: string, need: "view" | "manage") {
+    const row = await this.prisma.contract.findUnique({ where: { id }, include: contractInclude });
+    if (!row) throw new NotFoundException("Không tìm thấy hợp đồng.");
+    const isSelf = need === "view" && user.account?.employeeId === row.employeeId;
+    if (!isSelf && !(await this.inScope(user, CONTRACT_VIEW_KEYS, row.employee))) throw new NotFoundException("Không tìm thấy hợp đồng.");
+    if (need === "manage" && !(await this.canManage(user, row.employee))) throw new ForbiddenException("Cần quyền quản lý hợp đồng trong phạm vi.");
+    return row;
+  }
+
+  private canManage(user: AuthenticatedUser, employee: { id: string; departmentId: string }) {
+    return this.inScope(user, CONTRACT_MANAGE_KEYS, employee);
+  }
+
+  private async inScope(user: AuthenticatedUser, keys: readonly string[], employee: { id: string; departmentId: string }) {
+    const account = user.account;
+    if (!account) return false;
+    if (account.adminRole !== "system_admin" && (await this.dataScope.grantsFor(account.id, keys)).length === 0) return false;
+    const scope: ResolvedScope = await this.dataScope.resolve(user, keys);
+    if (scope.level === "company") return true;
+    return scope.employeeIds.includes(employee.id) || scope.departmentIds.includes(employee.departmentId);
+  }
+
+  // Names of the departments, positions, titles, workplaces and signers the rows point to.
+  private async names(rows: { departmentId: string | null; positionId: string | null; jobTitleId: string | null; workplaceId: string | null; signerId: string | null; appendices?: { changes: Prisma.JsonValue }[] }[]) {
+    const collect = (key: "departmentId" | "positionId" | "jobTitleId" | "workplaceId") => {
+      const ids = new Set<string>();
+      for (const row of rows) {
+        if (row[key]) ids.add(row[key]!);
+        for (const appendix of row.appendices ?? []) {
+          const value = (appendix.changes as Record<string, string> | null)?.[key];
+          if (value) ids.add(value);
+        }
+      }
+      return [...ids];
+    };
+    const [departments, positions, titles, workplaces, signers] = await Promise.all([
+      this.prisma.department.findMany({ where: { id: { in: collect("departmentId") } }, select: { id: true, name: true } }),
+      this.prisma.jobPosition.findMany({ where: { id: { in: collect("positionId") } }, select: { id: true, name: true } }),
+      this.prisma.jobTitle.findMany({ where: { id: { in: collect("jobTitleId") } }, select: { id: true, name: true } }),
+      this.prisma.workplace.findMany({ where: { id: { in: collect("workplaceId") } }, select: { id: true, name: true } }),
+      this.prisma.employee.findMany({ where: { id: { in: rows.map((row) => row.signerId).filter((id): id is string => Boolean(id)) } }, select: { id: true, fullName: true } })
+    ]);
+    const map = (items: { id: string; name?: string; fullName?: string }[]) => new Map(items.map((item) => [item.id, item.name ?? item.fullName ?? ""]));
+    return { departments: map(departments), positions: map(positions), titles: map(titles), workplaces: map(workplaces), signers: map(signers) };
+  }
+
+  private summary(row: ContractRow, names: Awaited<ReturnType<ContractsService["names"]>>, now: string) {
+    const dates = datesOf(row);
+    return {
+      id: row.id,
+      code: row.code,
+      employee: { id: row.employee.id, code: row.employee.code, fullName: row.employee.fullName, departmentName: row.employee.department?.name ?? null },
+      contractType: row.contractType ? { id: row.contractType.id, code: row.contractType.code, name: row.contractType.name, isProbation: row.contractType.isProbation } : { id: null, code: row.type, name: row.type, isProbation: false },
+      storedStatus: row.status,
+      status: displayStatus(dates, now),
+      startDate: dates.startDate,
+      endDate: dates.endDate,
+      effectiveEnd: effectiveEnd(dates),
+      signedDate: iso(row.signedDate),
+      signer: row.signerId ? { id: row.signerId, fullName: names.signers.get(row.signerId) ?? null } : null,
+      department: row.departmentId ? { id: row.departmentId, name: names.departments.get(row.departmentId) ?? null } : null,
+      position: row.positionId ? { id: row.positionId, name: names.positions.get(row.positionId) ?? null } : null,
+      jobTitle: row.jobTitleId ? { id: row.jobTitleId, name: names.titles.get(row.jobTitleId) ?? null } : null,
+      workplace: row.workplaceId ? { id: row.workplaceId, name: names.workplaces.get(row.workplaceId) ?? null } : null,
+      workMode: row.workMode,
+      workingHours: row.workingHours,
+      terminatedAt: dates.terminatedAt,
+      terminationReason: row.terminationReason,
+      terminationNote: row.terminationNote,
+      renewedFromId: row.renewedFromId,
+      note: row.note,
+      appendixCount: row.appendices.length,
+      createdAt: row.createdAt
+    };
+  }
+
+  private presentAppendix(appendix: ContractRow["appendices"][number], names: Awaited<ReturnType<ContractsService["names"]>>) {
+    const changes = (appendix.changes as Record<string, string> | null) ?? {};
+    return {
+      id: appendix.id,
+      code: appendix.code,
+      effectiveFrom: iso(appendix.effectiveFrom),
+      effectiveTo: iso(appendix.effectiveTo),
+      signedDate: iso(appendix.signedDate),
+      note: appendix.note,
+      hasSalary: Boolean(appendix.salaryProfileId),
+      changes: {
+        department: changes.departmentId ? { id: changes.departmentId, name: names.departments.get(changes.departmentId) ?? null } : null,
+        position: changes.positionId ? { id: changes.positionId, name: names.positions.get(changes.positionId) ?? null } : null,
+        jobTitle: changes.jobTitleId ? { id: changes.jobTitleId, name: names.titles.get(changes.jobTitleId) ?? null } : null,
+        workplace: changes.workplaceId ? { id: changes.workplaceId, name: names.workplaces.get(changes.workplaceId) ?? null } : null,
+        workMode: changes.workMode ?? null,
+        workingHours: changes.workingHours ?? null
+      },
+      createdAt: appendix.createdAt
+    };
+  }
+
+  private async uniqueCode<T>(run: () => Promise<T>) {
+    try {
+      return await run();
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw new ConflictException("Mã đã được dùng, hãy chọn mã khác.");
+      throw error;
+    }
+  }
+
+  // Salary columns never reach the audit log.
+  private async writeAudit(user: AuthenticatedUser, action: string, entityType: string, entityId: string, before: unknown, after: unknown) {
+    const strip = (value: unknown) => {
+      if (!value || typeof value !== "object") return undefined;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { basicSalary, insuranceSalary, allowances, employee, appendices, ...rest } = value as Record<string, unknown>;
+      return JSON.parse(JSON.stringify(rest)) as Prisma.InputJsonValue;
+    };
+    await this.prisma.auditLog.create({
+      data: { ...this.audit.contextFields(), actorId: user.account?.employeeId ?? null, action, entityType, entityId, beforeValue: strip(before), afterValue: strip(after) }
+    });
+  }
+}

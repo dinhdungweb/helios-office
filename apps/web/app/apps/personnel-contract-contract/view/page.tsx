@@ -1,6 +1,9 @@
 import { PersonnelContractDetailBoard } from "@/components/user/personnel-contract-detail-board";
 import { UserFrame } from "@/components/user/user-frame";
 import { getPersonnelContractDetailData } from "@/lib/personnel-contract-directory-api";
+import { getContractFormOptions, type ContractFormOptions } from "@/lib/contract-form-options";
+
+const NO_OPTIONS: ContractFormOptions = { employees: [], departments: [], positions: [], jobTitles: [], workplaces: [], contractTypes: [], salaryComponents: [] };
 
 type PersonnelContractDetailPageProps = {
   searchParams?: Promise<{
@@ -17,11 +20,13 @@ export default async function PersonnelContractDetailPage({ searchParams }: Pers
   const params = searchParams ? await searchParams : undefined;
   const contractId = firstParam(params?.ID) ?? firstParam(params?.id);
   const data = await getPersonnelContractDetailData(contractId);
-  const title = data.contract?.employeeName ?? "Chi tiết hợp đồng";
+  // The appendix dialog lists departments, titles… only for those who may add one.
+  const options = data.contract?.permissions.canManage ? await getContractFormOptions() : NO_OPTIONS;
+  const title = data.contract?.employee.fullName ?? "Chi tiết hợp đồng";
 
   return (
     <UserFrame activeModule="hcns-contracts" showSearch title={title}>
-      <PersonnelContractDetailBoard data={data} />
+      <PersonnelContractDetailBoard data={data} options={options} />
     </UserFrame>
   );
 }

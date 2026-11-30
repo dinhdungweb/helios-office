@@ -1,273 +1,281 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
-import { FormCheckbox, FormDatePicker, FormSelect, type FormSelectOption } from "@/components/ui/form-controls";
-import type { EmployeeCreateData } from "@/lib/employee-profile-api";
-import { CaretDown, CheckCircle, MagnifyingGlass, Paperclip, Plus, UploadSimple, X } from "@/lib/icons";
+import { useId, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import type { Route } from "next";
+import { useRouter } from "next/navigation";
+import { FormDatePicker, FormSelect } from "@/components/ui/form-controls";
+import { createContractAction, renewContractAction, updateContractAction, uploadContractScanAction, type ContractInput } from "@/lib/contract-actions";
+import type { ContractFormOptions } from "@/lib/contract-form-options";
+import { WORK_MODE_OPTIONS, type ContractDetail } from "@/lib/contracts";
+import { formatDay } from "@/lib/employee-records";
+import { CaretDown, CheckCircle, Paperclip, UploadSimple, X } from "@/lib/icons";
+import { SalaryGroupEditor, emptySalaryGroup, salaryGroupsPayload, type SalaryGroupDraft } from "./salary-group-editor";
 
-const contractOptions = {
-  names: [
-    { value: "official", label: "Hợp đồng lao động chính thức" },
-    { value: "probation", label: "Hợp đồng thử việc" },
-    { value: "seasonal", label: "Hợp đồng thời vụ" },
-    { value: "service", label: "Hợp đồng dịch vụ" }
-  ],
-  workModes: [
-    { value: "fulltime", label: "Nhân viên Fulltime" },
-    { value: "parttime", label: "Nhân viên Parttime" },
-    { value: "remote", label: "Làm việc từ xa" }
-  ],
-  workplaces: [
-    { value: "office", label: "Văn phòng" },
-    { value: "store", label: "Cửa hàng" },
-    { value: "warehouse", label: "Kho vận" }
-  ],
-  workingHours: [
-    { value: "office-hours", label: "Giờ hành chính" },
-    { value: "shift", label: "Theo ca" },
-    { value: "flexible", label: "Linh hoạt" }
-  ],
-  salaryTypes: [
-    { value: "salary", label: "Lương" },
-    { value: "allowance", label: "Phụ cấp" },
-    { value: "bonus", label: "Thưởng" }
-  ],
-  salaryForms: [
-    { value: "fixed", label: "Lương cố định" },
-    { value: "hourly", label: "Theo giờ" },
-    { value: "commission", label: "Theo doanh số" }
-  ]
-} satisfies Record<string, FormSelectOption[]>;
+// CT-03 / CT-04 / CT-05 (Phase 4 task 5), laid out like 1Office's "Tạo mới hợp đồng":
+// - create: pick the employee; work terms are filled from the profile;
+// - renew ("Tạo mới" on a contract): same employee, starts the day after the current contract ends,
+//   which then ends the day before (superseded);
+// - edit: everything but the employee and the salary (salary changes go through an appendix).
 
-function dataOptions<T extends { id: string; name: string }>(items: T[]) {
-  return items.map((item) => ({ value: item.id, label: item.name }));
-}
+export type ContractFormMode = "create" | "renew" | "edit";
 
-function fieldLabel(label?: string, placeholder?: string) {
-  return label ?? placeholder;
-}
-
-function TextField({
-  className,
-  defaultValue,
-  label,
-  name,
-  placeholder,
-  required
-}: {
-  className?: string;
-  defaultValue?: string;
-  label?: string;
-  name: string;
-  placeholder?: string;
-  required?: boolean;
-}) {
-  const labelText = fieldLabel(label, placeholder);
-
-  return (
-    <label className={["personnel-create-field", className].filter(Boolean).join(" ")}>
-      {labelText ? <span>{labelText}{required ? " *" : ""}</span> : null}
-      <input defaultValue={defaultValue} name={name} placeholder={placeholder ?? label} required={required} />
-    </label>
-  );
-}
-
-function DateField({
-  className,
-  label,
-  name,
-  placeholder,
-  required
-}: {
-  className?: string;
-  label?: string;
-  name: string;
-  placeholder?: string;
-  required?: boolean;
-}) {
-  const labelText = fieldLabel(label, placeholder);
-
-  return (
-    <label className={["personnel-create-field", "personnel-create-field--date", className].filter(Boolean).join(" ")}>
-      {labelText ? <span>{labelText}{required ? " *" : ""}</span> : null}
-      <FormDatePicker name={name} placeholder={placeholder ?? label ?? "dd/mm/yyyy"} required={required} />
-    </label>
-  );
-}
-
-function SelectField({
-  className,
-  defaultValue,
-  label,
-  name,
-  options,
-  placeholder,
-  required
-}: {
-  className?: string;
-  defaultValue?: string;
-  label?: string;
-  name: string;
-  options: FormSelectOption[];
-  placeholder?: string;
-  required?: boolean;
-}) {
-  const labelText = fieldLabel(label, placeholder);
-  const controlLabel = label || placeholder || name;
-
-  return (
-    <label className={["personnel-create-field", className].filter(Boolean).join(" ")}>
-      {labelText ? <span>{labelText}{required ? " *" : ""}</span> : null}
-      <FormSelect
-        ariaLabel={`Chọn ${controlLabel}`}
-        defaultValue={defaultValue}
-        menuLabel={controlLabel}
-        name={name}
-        options={options}
-        placeholder={placeholder ?? label ?? "Chọn"}
-        required={required}
-      />
-    </label>
-  );
-}
-
-function SearchField(props: Parameters<typeof TextField>[0]) {
-  return (
-    <div className="personnel-create-search-field">
-      <TextField {...props} />
-      <MagnifyingGlass size={18} weight="duotone" aria-hidden="true" />
-    </div>
-  );
+function addDays(day: string, days: number) {
+  const date = new Date(`${day}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
 }
 
 function Section({ children, title }: { children: ReactNode; title: string }) {
-  const [isCollapsed, setIsCollapsed] = useState(false);
-  const contentId = useId();
-
+  const [collapsed, setCollapsed] = useState(false);
+  const bodyId = useId();
   return (
-    <section className={isCollapsed ? "personnel-create-section is-collapsed" : "personnel-create-section"}>
+    <section className={collapsed ? "personnel-create-section is-collapsed" : "personnel-create-section"}>
       <h2>
-        <button
-          className="personnel-create-section-toggle"
-          type="button"
-          aria-controls={contentId}
-          aria-expanded={!isCollapsed}
-          onClick={() => setIsCollapsed((current) => !current)}
-        >
+        <button className="personnel-create-section-toggle" type="button" aria-controls={bodyId} aria-expanded={!collapsed} onClick={() => setCollapsed((value) => !value)}>
           <CaretDown size={16} weight="duotone" aria-hidden="true" />
           <span>{title}</span>
         </button>
       </h2>
-      <div className="personnel-create-section-body" id={contentId} hidden={isCollapsed}>
+      <div className="personnel-create-section-body" id={bodyId} hidden={collapsed}>
         {children}
       </div>
     </section>
   );
 }
 
-function AddRowButton({ label }: { label: string }) {
+function Field({ children, className, label, required }: { children: ReactNode; className?: string; label: string; required?: boolean }) {
   return (
-    <button className="personnel-create-add-row" type="button" aria-label={label}>
-      <Plus size={17} weight="duotone" aria-hidden="true" />
-    </button>
-  );
-}
-
-function AttachmentDropzone() {
-  return (
-    <section className="personnel-create-attachment-dropzone" aria-label="Đính kèm">
-      <span className="personnel-create-attachment-legend">Đính kèm</span>
-      <span className="personnel-create-attachment-icon" aria-hidden="true">
-        <UploadSimple size={26} weight="duotone" />
+    <label className={["personnel-create-field", className].filter(Boolean).join(" ")}>
+      <span>
+        {label}
+        {required ? " *" : ""}
       </span>
-      <div className="personnel-create-attachment-content">
-        <p>Kéo thả file vào đây để tải lên hoặc</p>
-        <div className="personnel-create-attachment-actions">
-          <label className="personnel-create-source-button is-primary">
-            <Paperclip size={15} weight="duotone" aria-hidden="true" />
-            <span>CHỌN TỪ MÁY</span>
-            <input name="attachments" type="file" multiple />
-          </label>
-          <button className="personnel-create-source-button" type="button">
-            <UploadSimple size={15} weight="duotone" aria-hidden="true" />
-            <span>CHỌN TỪ CLOUD</span>
-          </button>
-        </div>
-      </div>
-    </section>
+      {children}
+    </label>
   );
 }
 
-export function PersonnelContractCreateBoard({ data }: { data: EmployeeCreateData }) {
-  const departments = dataOptions(data.departments);
-  const positions = dataOptions(data.positions);
-  const jobTitles = dataOptions(data.jobTitles);
+function Select({ label, value, options, onChange, className, required, placeholder }: { label: string; value: string; options: { value: string; label: string; description?: string }[]; onChange: (value: string) => void; className?: string; required?: boolean; placeholder?: string }) {
+  return (
+    <Field className={className} label={label} required={required}>
+      <FormSelect ariaLabel={`Chọn ${label}`} defaultValue={value || undefined} menuLabel={label} options={options} placeholder={placeholder ?? label} onValueChange={onChange} />
+    </Field>
+  );
+}
+
+function DateInput({ label, value, onChange, required, hint }: { label: string; value: string; onChange: (value: string) => void; required?: boolean; hint?: string }) {
+  return (
+    <Field className="personnel-create-field--date" label={label} required={required}>
+      <FormDatePicker defaultValue={value} placeholder={hint ?? "dd/mm/yyyy"} onValueChange={onChange} />
+    </Field>
+  );
+}
+
+type FormState = Omit<ContractInput, "salaryProfiles"> & { employeeId: string };
+
+function initialState(mode: ContractFormMode, contract: ContractDetail | null, presetEmployeeId: string | undefined, options: ContractFormOptions): FormState {
+  if (contract && mode !== "create") {
+    const nextStart = mode === "renew" ? addDays(contract.effectiveEnd ?? contract.startDate, 1) : contract.startDate;
+    // Renewing: terms the old contract left empty come from the profile as it is now.
+    const profile = mode === "renew" ? options.employees.find((item) => item.id === contract.employee.id) : undefined;
+    return {
+      employeeId: contract.employee.id,
+      contractTypeId: mode === "renew" ? "" : (contract.contractType.id ?? ""),
+      code: mode === "edit" ? (contract.code ?? "") : "",
+      startDate: nextStart,
+      endDate: mode === "edit" ? (contract.endDate ?? "") : "",
+      signedDate: mode === "edit" ? (contract.signedDate ?? "") : "",
+      signerId: mode === "edit" ? (contract.signer?.id ?? "") : "",
+      departmentId: contract.department?.id ?? profile?.departmentId ?? "",
+      positionId: contract.position?.id ?? profile?.positionId ?? "",
+      jobTitleId: contract.jobTitle?.id ?? profile?.jobTitleId ?? "",
+      workplaceId: contract.workplace?.id ?? "",
+      workMode: contract.workMode ?? "",
+      workingHours: contract.workingHours ?? "",
+      note: mode === "edit" ? (contract.note ?? "") : ""
+    };
+  }
+  const employee = options.employees.find((item) => item.id === presetEmployeeId);
+  return {
+    employeeId: employee?.id ?? "",
+    contractTypeId: "",
+    code: "",
+    startDate: "",
+    endDate: "",
+    signedDate: "",
+    signerId: "",
+    departmentId: employee?.departmentId ?? "",
+    positionId: employee?.positionId ?? "",
+    jobTitleId: employee?.jobTitleId ?? "",
+    workplaceId: "",
+    workMode: "",
+    workingHours: "",
+    note: ""
+  };
+}
+
+export function PersonnelContractCreateBoard({
+  contract = null,
+  mode = "create",
+  options,
+  presetEmployeeId
+}: {
+  contract?: ContractDetail | null;
+  mode?: ContractFormMode;
+  options: ContractFormOptions;
+  presetEmployeeId?: string;
+}) {
+  const router = useRouter();
+  const [form, setForm] = useState<FormState>(() => initialState(mode, contract, presetEmployeeId, options));
+  // Remounts the uncontrolled selects when the employee (and so the prefilled terms) changes.
+  const [termsKey, setTermsKey] = useState(0);
+  const [salaryGroups, setSalaryGroups] = useState<SalaryGroupDraft[]>(() => [emptySalaryGroup(1, 2, mode === "renew" ? initialState(mode, contract, presetEmployeeId, options).startDate : "")]);
+  const [files, setFiles] = useState<File[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, startSaving] = useTransition();
+  const fileInput = useRef<HTMLInputElement | null>(null);
+
+  const set = (change: Partial<FormState>) => setForm((current) => ({ ...current, ...change }));
+  const opts = (items: { id: string; name: string }[]) => items.map((item) => ({ value: item.id, label: item.name }));
+  const employeeOptions = useMemo(() => options.employees.map((item) => ({ value: item.id, label: `${item.code} - ${item.fullName}` })), [options.employees]);
+  const typeOptions = options.contractTypes.filter((type) => type.status === "active").map((type) => ({ value: type.id, label: type.name, description: type.durationMonths ? `${type.durationMonths} tháng` : "Không xác định thời hạn" }));
+  const selectedType = options.contractTypes.find((type) => type.id === form.contractTypeId);
+  const endHint = !form.endDate && selectedType ? (selectedType.durationMonths ? `Để trống: tự tính ${selectedType.durationMonths} tháng` : "Để trống: không thời hạn") : "dd/mm/yyyy";
+
+  const chooseEmployee = (employeeId: string) => {
+    const employee = options.employees.find((item) => item.id === employeeId);
+    set({ employeeId, departmentId: employee?.departmentId ?? "", positionId: employee?.positionId ?? "", jobTitleId: employee?.jobTitleId ?? "" });
+    setTermsKey((value) => value + 1);
+  };
+
+  const submit = () => {
+    setError(null);
+    if (!form.employeeId) return setError("Chọn nhân sự.");
+    if (mode !== "edit" && !form.contractTypeId) return setError("Chọn loại hợp đồng (Tên hợp đồng).");
+    if (!form.startDate) return setError("Chọn ngày hiệu lực.");
+    const salary = mode === "edit" ? { ok: true as const, groups: [] } : salaryGroupsPayload(salaryGroups);
+    if (!salary.ok) return setError(salary.error);
+    const input: ContractInput = { ...form, salaryProfiles: salary.groups.length ? salary.groups : undefined };
+    startSaving(async () => {
+      const result =
+        mode === "edit" && contract
+          ? await updateContractAction(contract.id, input).then((value) => (value.ok ? { ok: true as const, id: contract.id } : value))
+          : mode === "renew" && contract
+            ? await renewContractAction(contract.id, input)
+            : await createContractAction(input);
+      if (!result.ok) return setError(result.error);
+      for (const file of files) {
+        const body = new FormData();
+        body.append("file", file);
+        const uploaded = await uploadContractScanAction(result.id, body);
+        if (!uploaded.ok) {
+          setError(`Đã lưu hợp đồng, nhưng chưa tải lên được ${file.name}: ${uploaded.error}`);
+          router.push(`/apps/personnel-contract-contract/view?ID=${result.id}` as Route);
+          return;
+        }
+      }
+      router.push(`/apps/personnel-contract-contract/view?ID=${result.id}` as Route);
+    });
+  };
+
+  const title = mode === "edit" ? "Sửa hợp đồng" : mode === "renew" ? "Tạo mới hợp đồng (gia hạn)" : "Tạo mới hợp đồng";
 
   return (
-    <main className="personnel-profile-create-page personnel-contract-create-page" aria-label="Tạo mới hợp đồng">
-      {data.source === "unavailable" ? (
-        <section className="account-api-banner admin-user-api-banner" role="status">
-          <strong>Chưa kết nối được dữ liệu nhân sự</strong>
-          <span>{data.error ?? "Hãy bật API server rồi tải lại trang."}</span>
-        </section>
+    <main className="personnel-profile-create-page personnel-contract-create-page" aria-label={title}>
+      {mode === "renew" && contract ? (
+        <p className="contract-form-hint" role="note">
+          Gia hạn từ hợp đồng <strong>{contract.code}</strong>: hợp đồng này sẽ kết thúc ngày trước ngày hiệu lực của hợp đồng mới.
+        </p>
       ) : null}
 
-      <form className="personnel-create-form personnel-contract-create-form" onSubmit={(event) => event.preventDefault()}>
+      <form
+        className="personnel-create-form personnel-contract-create-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          submit();
+        }}
+      >
         <Section title="Thông tin chung">
           <div className="personnel-create-grid personnel-create-grid--labor-contract">
-            <SearchField className="is-wide" label="Nhân sự" name="employeeId" placeholder="Nhân sự" required />
-            <TextField defaultValue="-01" label="Mã HĐ" name="contractCode" required />
-            <SelectField className="is-span-2" name="contractName" options={contractOptions.names} placeholder="Tên hợp đồng" />
-            <SelectField className="is-wide" name="departmentId" options={departments} placeholder="Phòng ban" />
-            <SelectField className="is-wide" name="positionId" options={positions} placeholder="Vị trí" />
-            <SelectField className="is-wide" name="jobTitleId" options={jobTitles} placeholder="Chức vụ" />
-            <SelectField className="is-wide" name="rankId" options={jobTitles} placeholder="Cấp bậc" />
-            <SelectField name="workMode" options={contractOptions.workModes} placeholder="Hình thức làm việc" />
-            <SelectField className="is-span-2" name="workplace" options={contractOptions.workplaces} placeholder="Nơi làm việc" />
-            <DateField label="Hiệu lực từ ngày" name="effectiveFrom" required />
-            <DateField name="effectiveTo" placeholder="Hiệu lực đến ngày" />
-            <SelectField name="workingHours" options={contractOptions.workingHours} placeholder="Giờ làm việc" />
-            <DateField name="signedDate" placeholder="Ngày ký" />
-            <SearchField className="is-span-2" name="signerId" placeholder="Người ký" />
+            {mode === "create" ? (
+              <Select className="is-wide" label="Nhân sự" value={form.employeeId} options={employeeOptions} onChange={chooseEmployee} required placeholder="Tìm với mã, họ tên..." />
+            ) : (
+              <Field className="is-wide" label="Nhân sự" required>
+                <input value={contract ? `${contract.employee.code} - ${contract.employee.fullName}` : ""} readOnly aria-readonly="true" />
+              </Field>
+            )}
+            <Field label="Mã HĐ">
+              <input value={form.code ?? ""} placeholder="Tự sinh khi để trống" onChange={(event) => set({ code: event.target.value })} />
+            </Field>
+            <Select className="is-span-2" label="Tên hợp đồng" value={form.contractTypeId} options={typeOptions} onChange={(value) => set({ contractTypeId: value })} required={mode !== "edit"} />
+            <div className="personnel-create-terms" key={termsKey}>
+              <Select className="is-wide" label="Phòng ban" value={form.departmentId ?? ""} options={opts(options.departments)} onChange={(value) => set({ departmentId: value })} />
+              <Select className="is-wide" label="Vị trí" value={form.positionId ?? ""} options={opts(options.positions)} onChange={(value) => set({ positionId: value })} />
+              <Select className="is-wide" label="Chức vụ" value={form.jobTitleId ?? ""} options={opts(options.jobTitles)} onChange={(value) => set({ jobTitleId: value })} />
+            </div>
+            <Select label="Hình thức làm việc" value={form.workMode ?? ""} options={WORK_MODE_OPTIONS} onChange={(value) => set({ workMode: value })} />
+            <Select className="is-span-2" label="Nơi làm việc" value={form.workplaceId ?? ""} options={opts(options.workplaces)} onChange={(value) => set({ workplaceId: value })} />
+            <DateInput label="Hiệu lực từ ngày" value={form.startDate} onChange={(value) => set({ startDate: value })} required />
+            <DateInput label="Hiệu lực đến ngày" value={form.endDate ?? ""} onChange={(value) => set({ endDate: value })} hint={endHint} />
+            <Field label="Giờ làm việc">
+              <input value={form.workingHours ?? ""} placeholder="VD: 08:00 – 17:30" onChange={(event) => set({ workingHours: event.target.value })} />
+            </Field>
+            <DateInput label="Ngày ký" value={form.signedDate ?? ""} onChange={(value) => set({ signedDate: value })} />
+            <Select className="is-span-2" label="Người ký" value={form.signerId ?? ""} options={employeeOptions} onChange={(value) => set({ signerId: value })} placeholder="Người ký phía công ty" />
           </div>
-          <FormCheckbox className="personnel-create-contract-check" name="isDigitalContract" label="Ký số" />
         </Section>
 
-        <Section title="Thông tin lương và phụ cấp">
-          <div className="personnel-create-compensation-card">
-            <button className="personnel-create-row-remove personnel-create-compensation-remove" type="button" aria-label="Xóa nhóm lương và phụ cấp">
-              <X size={18} weight="duotone" aria-hidden="true" />
-            </button>
-            <div className="personnel-create-grid personnel-create-grid--compensation-top">
-              <DateField label="Từ ngày" name="compensationStartDate" required />
-              <TextField label="Ghi chú" name="compensationNote" placeholder="Viết ghi chú" />
+        {mode === "edit" ? (
+          <p className="contract-form-hint">Lương của hợp đồng không sửa ở đây: dùng <strong>Phụ lục</strong> để đổi lương từ một ngày, lịch sử lương được giữ nguyên.</p>
+        ) : (
+          <Section title="Thông tin lương và phụ cấp">
+            <SalaryGroupEditor components={options.salaryComponents} groups={salaryGroups} onChange={setSalaryGroups} />
+            <p className="contract-form-hint">Để trống: hợp đồng ghi lại mức lương đang áp dụng trong hồ sơ lương vào ngày hiệu lực.</p>
+          </Section>
+        )}
+
+        <Field className="personnel-create-note" label="Mô tả">
+          <textarea value={form.note ?? ""} placeholder="Nhập mô tả" maxLength={5000} onChange={(event) => set({ note: event.target.value })} />
+        </Field>
+
+        <section className="personnel-create-attachment-dropzone" aria-label="Đính kèm">
+          <span className="personnel-create-attachment-legend">Đính kèm bản scan</span>
+          <span className="personnel-create-attachment-icon" aria-hidden="true">
+            <UploadSimple size={26} weight="duotone" />
+          </span>
+          <div className="personnel-create-attachment-content">
+            <p>PDF hoặc ảnh, tối đa 10 MB mỗi tệp</p>
+            <div className="personnel-create-attachment-actions">
+              <label className="personnel-create-source-button is-primary">
+                <Paperclip size={15} weight="duotone" aria-hidden="true" />
+                <span>CHỌN TỪ MÁY</span>
+                <input ref={fileInput} type="file" accept="application/pdf,image/*" multiple onChange={(event) => setFiles((current) => [...current, ...Array.from(event.target.files ?? [])])} />
+              </label>
             </div>
-            <div className="personnel-create-grid personnel-create-grid--compensation-pay">
-              <SelectField label="Lương và phụ cấp" name="compensationType" options={contractOptions.salaryTypes} defaultValue="salary" required />
-              <SelectField label="Hình thức" name="compensationForm" options={contractOptions.salaryForms} placeholder="Chọn hình thức" />
-              <TextField label="Số tiền" name="compensationAmount" placeholder="Nhập lương" />
-              <button className="personnel-create-row-remove" type="button" aria-label="Xóa dòng lương và phụ cấp">
-                <X size={18} weight="duotone" aria-hidden="true" />
-              </button>
-            </div>
-            <AddRowButton label="Thêm lương hoặc phụ cấp" />
+            {files.length ? (
+              <ul className="contract-form-files">
+                {files.map((file, index) => (
+                  <li key={`${file.name}-${index}`}>
+                    <span>{file.name}</span>
+                    <button type="button" aria-label={`Bỏ ${file.name}`} onClick={() => setFiles((current) => current.filter((_, position) => position !== index))}>
+                      <X size={14} weight="duotone" aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </div>
-          <AddRowButton label="Thêm nhóm lương và phụ cấp" />
-        </Section>
+        </section>
 
-        <label className="personnel-create-field personnel-create-note">
-          <span>Mô tả</span>
-          <textarea name="description" placeholder="Nhập mô tả" />
-        </label>
-
-        <AttachmentDropzone />
+        {mode === "renew" && contract?.effectiveEnd ? <p className="contract-form-hint">Hợp đồng hiện tại kết thúc {formatDay(contract.effectiveEnd)}.</p> : null}
+        {error ? <p className="employee-create-error personnel-create-message" role="alert">{error}</p> : null}
 
         <footer className="personnel-create-actionbar">
-          <button className="primary-button" disabled={data.source === "unavailable"} type="submit">
+          <button className="primary-button" disabled={saving} type="submit">
             <CheckCircle size={16} weight="duotone" aria-hidden="true" />
-            CẬP NHẬT
+            {saving ? "ĐANG LƯU" : "CẬP NHẬT"}
           </button>
-          <a className="secondary-button" href="/apps/personnel-contract-contract">
+          <a className="secondary-button" href={contract ? `/apps/personnel-contract-contract/view?ID=${contract.id}` : "/apps/personnel-contract-contract"}>
             HỦY BỎ
           </a>
         </footer>
