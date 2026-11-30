@@ -39,7 +39,9 @@ const requestCreateItems = [
   { label: "Đơn làm thêm", href: "/user/requests/new?type=overtime" },
   { label: "Đơn checkin/out", href: "/user/requests/new?type=checkin-out" },
   { label: "Đơn đổi ca", href: "/user/requests/new?type=shift-change" },
-  { label: "Đơn thôi việc", href: "/user/requests/new?type=resignation" }
+  { label: "Đơn thôi việc", href: "/user/requests/new?type=resignation" },
+  { label: "Đơn công tác", href: "/user/requests/new?type=business-trip" },
+  { label: "Đề xuất (mua sắm, tạm ứng, thanh toán)", href: "/user/requests/new?type=proposal" }
 ];
 
 const adminShortcutItems = [

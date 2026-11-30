@@ -214,7 +214,9 @@ export const REQUEST_FORM_SLUG: Record<string, string> = {
   overtime: "overtime",
   checkin_out: "checkin-out",
   shift_change: "shift-change",
-  resignation: "resignation"
+  resignation: "resignation",
+  business_trip: "business-trip",
+  proposal: "proposal"
 };
 
 export function requestTypeOfSlug(slug: string | undefined) {
@@ -310,3 +312,54 @@ export const DELEGABLE_REQUEST_TYPES: Array<{ type: string; label: string }> = [
   { type: "business_trip", label: "Đơn công tác" },
   { type: "proposal", label: "Đề xuất" }
 ];
+
+// Phase 3b task 12: business trips (LV-22), proposals (LV-23), department leave calendar (LV-25).
+export type BusinessTripPayload = {
+  ranges: Array<{ fromDate: string; toDate: string; fromTime: string | null; toTime: string | null }>;
+  days: Array<{ date: string; fromTime: string | null; toTime: string | null; shiftCode: string }>;
+  destination: string;
+  purpose: string;
+  transport: string | null;
+  estimatedCost: number | null;
+};
+
+export type ProposalKind = "purchase" | "advance" | "payment" | "other";
+export const PROPOSAL_KIND_LABEL: Record<ProposalKind, string> = { purchase: "Đề xuất mua sắm", advance: "Đề nghị tạm ứng", payment: "Đề nghị thanh toán", other: "Đề xuất khác" };
+export type ProposalPayload = {
+  kind: ProposalKind;
+  kindLabel: string;
+  title: string;
+  items: Array<{ name: string; quantity: number; unitPrice: number; unit: string | null; note: string | null; amount: number }>;
+  totalAmount: number;
+  neededBy: string | null;
+  payee: string | null;
+  paymentDetails: string | null;
+  description: string | null;
+};
+
+export function formatMoney(value: number | null | undefined) {
+  if (value === null || value === undefined) return "";
+  return `${Math.round(value).toLocaleString("vi-VN")} đ`;
+}
+
+export type CalendarEntry = {
+  date: string;
+  type: "leave" | "business_trip" | "absence";
+  status: "pending" | "approved";
+  requestId: string;
+  code: string;
+  label: string;
+  amount: number;
+  unit: "day" | "hour";
+};
+export type LeaveCalendar = {
+  month: string;
+  department: { id: string; name: string };
+  departments: Array<{ id: string; name: string }>;
+  days: Array<{ date: string; weekday: number; holiday: { name: string; type: string } | null }>;
+  people: Array<{
+    employee: { id: string; code: string; fullName: string; title: string; avatarUrl: string | null };
+    entries: CalendarEntry[];
+    totals: { leaveDays: number; tripDays: number; pending: number };
+  }>;
+};

@@ -1,6 +1,7 @@
 import type { Request } from "@prisma/client";
 import { RequestTypeRegistry } from "../approvals/engine/request-types";
 import { AbsenceRequestHandler } from "./absence-request.handler";
+import { BusinessTripRequestHandler } from "./business-trip-request.handler";
 import { CheckinOutRequestHandler, nextDayCheckOut } from "./checkin-out-request.handler";
 import { OvertimeRequestHandler } from "./overtime-request.handler";
 import { ResignationRequestHandler } from "./resignation-request.handler";
@@ -258,5 +259,42 @@ describe("ResignationRequestHandler (LV-21)", () => {
 
     await handlers.resignation.onCancelledAfterApproval({ ...request, payload: db.requests[0].payload } as Request, context);
     expect(db.employees[0].endDate).toBeNull();
+  });
+});
+
+describe("BusinessTripRequestHandler (LV-22)", () => {
+  const trip = (overrides: Row = {}) => ({ ranges: [{ fromDate: "2026-12-04", toDate: "2026-12-07" }], destination: "Đà Nẵng", purpose: "Gặp đối tác", ...overrides });
+  const make = () => {
+    const base = setup();
+    return { ...base, handler: new BusinessTripRequestHandler(new RequestTypeRegistry(), base.recalc as never) };
+  };
+
+  it("keeps only working days of the trip and the leave / return times", async () => {
+    const { handler, context } = make();
+    const { payload, summary } = await handler.prepare(trip({ ranges: [{ fromDate: "2026-12-04", toDate: "2026-12-07", fromTime: "13:00", toTime: "12:00" }] }), context);
+    // Fri 04 (from 13:00), Sat / Sun skipped, Mon 07 (until 12:00).
+    expect(payload.days).toEqual([
+      { date: "2026-12-04", fromTime: "13:00", toTime: null, shiftCode: "HC" },
+      { date: "2026-12-07", fromTime: null, toTime: "12:00", shiftCode: "HC" }
+    ]);
+    expect(summary).toMatchObject({ title: "Công tác Đà Nẵng", quantity: 2, unit: "day" });
+  });
+
+  it("refuses a trip with no working day, a return before leaving and a clash with another trip", async () => {
+    const { handler, context, db } = make();
+    await rejects(handler.prepare(trip({ ranges: [{ fromDate: "2026-12-05", toDate: "2026-12-06" }] }), context), "không có ngày làm việc");
+    await rejects(handler.prepare(trip({ ranges: [{ fromDate: "2026-12-07", toDate: "2026-12-04" }] }), context), "ngày về phải sau");
+    db.requests.push({ id: "ct", code: "CT-2026-000003", type: "business_trip", status: "approved", payload: { days: [{ date: "2026-12-07" }] } });
+    await rejects(handler.prepare(trip(), context), "CT-2026-000003");
+  });
+
+  it("writes one business_trip adjustment per working day and revokes them on cancel", async () => {
+    const { handler, context, db, asRequest } = make();
+    const { payload } = await handler.prepare(trip({ ranges: [{ fromDate: "2026-12-04", toDate: "2026-12-04", fromTime: "13:00" }] }), context);
+    const request = asRequest("business_trip", payload);
+    await handler.onApproved(request, context);
+    expect(db.adjustments).toEqual([expect.objectContaining({ type: "business_trip", paid: true, checkIn: new Date("2026-12-04T06:00:00.000Z"), checkOut: null })]);
+    await handler.onCancelledAfterApproval(request, context);
+    expect(db.adjustments[0].revokedAt).toBeInstanceOf(Date);
   });
 });

@@ -1,4 +1,6 @@
 import { AbsenceRequestCreateBoard } from "@/components/user/absence-request-create-board";
+import { BusinessTripRequestCreateBoard } from "@/components/user/business-trip-request-create-board";
+import { ProposalRequestCreateBoard } from "@/components/user/proposal-request-create-board";
 import { CheckinOutRequestCreateBoard } from "@/components/user/checkin-out-request-create-board";
 import { LeaveRequestCreateBoard } from "@/components/user/leave-request-create-board";
 import { OvertimeRequestCreateBoard } from "@/components/user/overtime-request-create-board";
@@ -25,7 +27,9 @@ const forms: Record<string, { title: string; render: (props: FormProps) => React
   overtime: { title: "Tạo mới đơn làm thêm", render: (props) => <OvertimeRequestCreateBoard {...props} /> },
   checkin_out: { title: "Tạo mới đơn checkin/out", render: (props) => <CheckinOutRequestCreateBoard {...props} /> },
   shift_change: { title: "Tạo mới đơn đổi ca", render: (props) => <ShiftChangeRequestCreateBoard {...props} /> },
-  resignation: { title: "Tạo mới đơn xin thôi việc", render: (props) => <ResignationRequestCreateBoard {...props} /> }
+  resignation: { title: "Tạo mới đơn xin thôi việc", render: (props) => <ResignationRequestCreateBoard {...props} /> },
+  business_trip: { title: "Tạo mới đơn công tác", render: (props) => <BusinessTripRequestCreateBoard {...props} /> },
+  proposal: { title: "Tạo mới đề xuất", render: (props) => <ProposalRequestCreateBoard {...props} /> }
 };
 
 export default async function NewRequestPage({ searchParams }: NewRequestPageProps) {

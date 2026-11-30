@@ -1,0 +1,146 @@
+import { BadRequestException, Injectable, OnModuleInit } from "@nestjs/common";
+import type { Request } from "@prisma/client";
+import { RequestTypeRegistry, type ConditionFieldDef, type HandlerContext, type RequestSummary, type RequestTypeHandler } from "../approvals/engine/request-types";
+import { AttendanceRecalcService } from "../attendance/attendance-recalc.service";
+import { addDays, zonedInstant } from "../attendance/engine/zoned-time";
+import { BusinessTripPayloadDto } from "./attendance-requests.dto";
+import { assertPeriodsOpen, dbDate, parseMinute, parsePayload, recalculateLater, resolveDay, revokeAdjustments, sameTypeRequests, timeZoneOf } from "./request-day";
+
+export type TripRange = { fromDate: string; toDate: string; fromTime: string | null; toTime: string | null };
+// One working day of the trip: whole day, or from / to a time on the first / last day.
+export type TripDay = { date: string; fromTime: string | null; toTime: string | null; shiftCode: string };
+
+export type BusinessTripPayload = {
+  ranges: TripRange[];
+  days: TripDay[];
+  destination: string;
+  purpose: string;
+  transport: string | null;
+  estimatedCost: number | null;
+};
+
+export function businessTripPayloadOf(request: Pick<Request, "payload">): BusinessTripPayload {
+  const payload = (request.payload ?? {}) as Partial<BusinessTripPayload>;
+  return {
+    ranges: payload.ranges ?? [],
+    days: payload.days ?? [],
+    destination: payload.destination ?? "",
+    purpose: payload.purpose ?? "",
+    transport: payload.transport ?? null,
+    estimatedCost: payload.estimatedCost ?? null
+  };
+}
+
+const MAX_DAYS = 60;
+
+// LV-22: business trip (docs/design/approval-engine.md §6, §8). Days away count as worked: each
+// working day of the trip becomes a "business_trip" adjustment, which the engine treats as time out
+// on company business covering the shift (or the part after leaving / before coming back).
+@Injectable()
+export class BusinessTripRequestHandler implements RequestTypeHandler<BusinessTripPayload>, OnModuleInit {
+  readonly type = "business_trip" as const;
+
+  constructor(
+    private readonly registry: RequestTypeRegistry,
+    private readonly recalc: AttendanceRecalcService
+  ) {}
+
+  onModuleInit() {
+    this.registry.register(this);
+  }
+
+  async prepare(raw: unknown, context: HandlerContext & { requestId?: string }): Promise<{ payload: BusinessTripPayload; summary: RequestSummary }> {
+    const dto = await parsePayload(BusinessTripPayloadDto, raw, "Thông tin đơn công tác chưa hợp lệ: cần khoảng ngày (YYYY-MM-DD), nơi công tác và mục đích.");
+    const { tx, requesterId } = context;
+    if (!dto.destination.trim() || !dto.purpose.trim()) throw new BadRequestException("Hãy nhập nơi công tác và mục đích chuyến đi.");
+
+    const ranges: TripRange[] = dto.ranges
+      .map((range) => ({ fromDate: range.fromDate, toDate: range.toDate, fromTime: range.fromTime ?? null, toTime: range.toTime ?? null }))
+      .sort((a, b) => a.fromDate.localeCompare(b.fromDate));
+    for (const [index, range] of ranges.entries()) {
+      if (range.toDate < range.fromDate) throw new BadRequestException(`Khoảng ${index + 1}: ngày về phải sau hoặc bằng ngày đi.`);
+      if (range.fromDate === range.toDate && range.fromTime && range.toTime && parseMinute(range.toTime) <= parseMinute(range.fromTime)) {
+        throw new BadRequestException(`Ngày ${range.fromDate}: giờ về phải sau giờ đi.`);
+      }
+      if (index > 0 && range.fromDate <= ranges[index - 1].toDate) throw new BadRequestException("Các khoảng công tác trong đơn bị trùng ngày.");
+    }
+
+    const days: TripDay[] = [];
+    let calendarDays = 0;
+    for (const range of ranges) {
+      for (let date = range.fromDate; date <= range.toDate; date = addDays(date, 1)) {
+        calendarDays += 1;
+        if (calendarDays > MAX_DAYS) throw new BadRequestException(`Một đơn công tác tối đa ${MAX_DAYS} ngày.`);
+        const day = await resolveDay(tx, requesterId, date);
+        if (!day.shift) continue;
+        days.push({ date, fromTime: date === range.fromDate ? range.fromTime : null, toTime: date === range.toDate ? range.toTime : null, shiftCode: day.shift.code });
+      }
+    }
+    if (days.length === 0) throw new BadRequestException("Khoảng công tác không có ngày làm việc nào (theo lịch ca).");
+
+    const from = ranges[0].fromDate;
+    const to = ranges.at(-1)!.toDate;
+    for (const other of await sameTypeRequests(tx, this.type, requesterId, from, to, context.requestId)) {
+      const taken = new Set(businessTripPayloadOf(other).days.map((day) => day.date));
+      const clash = days.find((day) => taken.has(day.date));
+      if (clash) throw new BadRequestException(`Ngày ${clash.date} đã có đơn công tác ${other.code}.`);
+    }
+    await assertPeriodsOpen(tx, days.map((day) => day.date), "đơn công tác");
+
+    const payload: BusinessTripPayload = {
+      ranges,
+      days,
+      destination: dto.destination.trim(),
+      purpose: dto.purpose.trim(),
+      transport: dto.transport?.trim() || null,
+      estimatedCost: dto.estimatedCost ?? null
+    };
+    return {
+      payload,
+      summary: { title: `Công tác ${payload.destination}`, subType: null, fromDate: dbDate(from), toDate: dbDate(to), quantity: days.length, unit: "day" }
+    };
+  }
+
+  conditionFields(): ConditionFieldDef[] {
+    return [
+      { key: "trip_days", label: "Số ngày công tác (ngày làm việc)", kind: "number" },
+      { key: "estimated_cost", label: "Chi phí dự kiến (VND)", kind: "number" },
+      { key: "destination", label: "Nơi công tác", kind: "text" }
+    ];
+  }
+
+  conditionRecord(request: Request) {
+    const payload = businessTripPayloadOf(request);
+    return { trip_days: payload.days.length, estimated_cost: payload.estimatedCost ?? 0, destination: payload.destination };
+  }
+
+  affectedDates(request: Request) {
+    return businessTripPayloadOf(request).days.map((day) => day.date);
+  }
+
+  async onApproved(request: Request, context: HandlerContext) {
+    const payload = businessTripPayloadOf(request);
+    const timeZone = await timeZoneOf(context.tx);
+    await context.tx.attendanceAdjustment.createMany({
+      data: payload.days.map((day) => ({
+        employeeId: request.requesterId,
+        workDate: dbDate(day.date),
+        type: "business_trip" as const,
+        paid: true,
+        punchesSet: false,
+        // null = from the shift's start / to its end (the engine reads the shift of the day).
+        checkIn: day.fromTime ? new Date(zonedInstant(day.date, parseMinute(day.fromTime), timeZone)) : null,
+        checkOut: day.toTime ? new Date(zonedInstant(day.date, parseMinute(day.toTime), timeZone)) : null,
+        reason: `${request.code} · Công tác ${payload.destination}`,
+        sourceRequestId: request.id,
+        createdById: context.actorId ?? null
+      }))
+    });
+    recalculateLater(this.recalc, request, context, this.affectedDates(request));
+  }
+
+  async onCancelledAfterApproval(request: Request, context: HandlerContext) {
+    await revokeAdjustments(request, context);
+    recalculateLater(this.recalc, request, context, this.affectedDates(request));
+  }
+}

@@ -317,3 +317,21 @@ describe("calculateEmployeeDays with approved explanations", () => {
     expect(days.find((day) => day.workDate === "2026-10-21")!.result).toMatchObject({ workedMinutes: 360, overtimeMinutes: 120 });
   });
 });
+
+// Phase 3b task 12 (LV-22): an approved business trip counts as worked.
+describe("calculateEmployeeDays with business trips", () => {
+  it("counts a whole trip day as a full day worked without punches", () => {
+    const days = run({ businessTrips: new Map([["2026-10-21", [{ start: null, end: null }]]]) });
+    expect(days.find((day) => day.workDate === "2026-10-21")!.result).toMatchObject({ status: "on_time", workUnits: 1, workedMinutes: 480, checkIn: null, flags: ["absence", "business_trip"] });
+  });
+
+  it("adds the afternoon away to a morning worked", () => {
+    const days = run({ punches: [vn("2026-10-21", "08:00"), vn("2026-10-21", "12:00")], businessTrips: new Map([["2026-10-21", [{ start: vn("2026-10-21", "13:00"), end: null }]]]) });
+    expect(days.find((day) => day.workDate === "2026-10-21")!.result).toMatchObject({ status: "on_time", workUnits: 1, earlyMinutes: 0 });
+  });
+
+  it("ignores a trip on a day without a shift", () => {
+    const days = run({ from: "2026-10-24", to: "2026-10-24", businessTrips: new Map([["2026-10-24", [{ start: null, end: null }]]]) });
+    expect(days[0].result).toMatchObject({ status: "day_off", workUnits: 0 });
+  });
+});

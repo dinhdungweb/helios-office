@@ -10,6 +10,19 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ## 2026-11-30
 
+### Phase 3b — task 12: đơn công tác, đề xuất chung, lịch nghỉ phòng ban
+
+Trạng thái: nhánh `feat/LV-22-trip-proposal-calendar` (tách từ nhánh task 11, đã gồm task 10). Item: LV-22, LV-23, LV-25 đặt `done`; thêm LV-26 (mẫu đề xuất tuỳ biến, Phase 9). Phase 3 đạt 53/53 item.
+
+- Đơn công tác (CT): khoảng ngày, giờ đi / giờ về, nơi đến, mục đích, phương tiện, chi phí dự kiến. Duyệt xong, ngày công tác có ca được tính là đi làm (cả ca, hoặc từ giờ đi / đến giờ về), bảng công có cờ công tác.
+- Đề xuất (DX): mua sắm, tạm ứng, thanh toán, khác; bảng hạng mục tự tính tổng tiền. Quy trình rẽ nhánh được theo tổng tiền và loại. Duyệt chưa sinh chứng từ chi (Phase 5).
+- Lịch nghỉ phòng ban: Đơn từ → Lịch nghỉ, lịch tháng theo người với nghỉ / công tác / vắng mặt đã duyệt hoặc đang chờ. Ai cũng xem phòng mình, HR xem theo phạm vi; không hiện lý do.
+
+Kiểm tra: typecheck, lint 0 lỗi (87 cảnh báo), 596 unit + 52 e2e pass, `audit:features --strict` 0 lỗi. Thử API thật trên DB local (qua một bản API tạm ở cổng 4050 vì `nest --watch` của phiên dev không tự nạp lại).
+
+Chưa xong: thử giao diện (form công tác, form đề xuất, trang Lịch nghỉ) trên trình duyệt.
+
+
 ### Phase 3b — task 11: uỷ quyền, quá hạn, trang cảnh báo duyệt, đính kèm email
 
 Trạng thái: nhánh `feat/AU-21-delegation-overdue` (tách từ `main`). Item: AU-21, AP-21, AP-22, AP-24, AP-26 đặt `done`. Task 10 do trợ lý khác làm song song trên `feat/AP-17-forward-bulk-followers`.

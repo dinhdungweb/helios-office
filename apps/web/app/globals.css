@@ -28025,3 +28025,121 @@ small {
   background: var(--color-danger-soft);
   color: var(--color-danger);
 }
+
+/* LV-25: Đơn từ → Lịch nghỉ */
+.leave-calendar-legend {
+  margin: var(--space-4) var(--space-8);
+}
+
+.leave-calendar-scroll {
+  margin: 0 var(--space-8) var(--space-8);
+  overflow-x: auto;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 8px;
+}
+
+.leave-calendar-table {
+  border-collapse: collapse;
+  min-width: 100%;
+  font-size: 13px;
+}
+
+.leave-calendar-table th,
+.leave-calendar-table td {
+  min-width: 30px;
+  height: 36px;
+  padding: 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+  border-right: 1px solid var(--color-border-subtle);
+  text-align: center;
+}
+
+.leave-calendar-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--color-surface-strong);
+  font-weight: var(--font-weight-strong);
+}
+
+.leave-calendar-table thead th span,
+.leave-calendar-table thead th small {
+  display: block;
+}
+
+.leave-calendar-table thead th small,
+.leave-calendar-person small {
+  color: var(--color-text-secondary);
+  font-weight: normal;
+}
+
+.leave-calendar-table .is-off {
+  background: var(--color-surface-raised);
+}
+
+.leave-calendar-person {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 180px;
+  padding: var(--space-2) var(--space-4) !important;
+  background: var(--color-surface-muted);
+  text-align: left !important;
+}
+
+.leave-calendar-person small {
+  display: block;
+}
+
+.leave-calendar-total {
+  min-width: 56px !important;
+  font-weight: var(--font-weight-strong);
+}
+
+.leave-calendar-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 3px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: var(--font-weight-strong);
+  text-decoration: none;
+}
+
+.leave-calendar-cell.is-leave {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+}
+
+.leave-calendar-cell.is-business_trip {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+.leave-calendar-cell.is-absence {
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+}
+
+.leave-calendar-cell.is-pending {
+  border-style: dashed;
+  border-color: currentColor;
+  background: transparent;
+}
+
+/* LV-23: hạng mục đề xuất */
+.proposal-items-table {
+  margin: var(--space-4) 0;
+}
+
+.proposal-items-table input {
+  width: 100%;
+  min-width: 70px;
+}
+
+.proposal-items-table tfoot th {
+  text-align: right;
+}
