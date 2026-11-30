@@ -76,6 +76,7 @@ function fakePrisma() {
       update: async ({ where, data }: Row) => apply(db.steps.find((row) => row.id === where.id)!, data)
     },
     approvalAssignee: {
+      create: async ({ data }: Row) => db.assignees.push({ id: id("asg"), status: "pending", ...data }),
       updateMany: async ({ where, data }: Row) => {
         const rows = db.assignees.filter((row) => matches(row, where));
         rows.forEach((row) => apply(row, data));
@@ -83,6 +84,7 @@ function fakePrisma() {
       }
     },
     requestFollower: {
+      updateMany: async ({ where, data }: Row) => db.followers.filter((row) => matches(row, where)).forEach((row) => apply(row, data)),
       createMany: async ({ data }: Row) => data.forEach((row: Row) => db.followers.some((item) => item.employeeId === row.employeeId && item.requestId === row.requestId) || db.followers.push(row)),
       findMany: async ({ where }: Row) => db.followers.filter((row) => matches(row, where))
     },
@@ -383,5 +385,60 @@ describe("ApprovalEngineService", () => {
     expect(db.assignees.map((item) => `${item.employeeId}:${item.resolvedFrom}`)).toEqual(["admin:fallback_admin"]);
     expect(request().needsAttention).toBe(true);
     expect(openStep().nodeId).toBe("nobody");
+  });
+});
+
+describe("Chuyển tiếp bước duyệt", () => {
+  it("đổi người xử lý, tăng version, ghi timeline và audit", async () => {
+    const { engine, db, submit, openStep, request, notifications } = setup();
+    await submit();
+    const stepId = openStep().id;
+    const version = request().version;
+    await engine.forward(stepId, { employeeId: "head" }, "peer", version);
+    expect(request().version).toBe(version + 1);
+    expect(db.assignees).toEqual(expect.arrayContaining([
+      expect.objectContaining({ employeeId: "head", status: "forwarded" }),
+      expect.objectContaining({ employeeId: "peer", status: "pending", resolvedFrom: "forward" })
+    ]));
+    expect(db.actions).toContainEqual(expect.objectContaining({ action: "forward", data: { forwardedFrom: "head", forwardedTo: "peer" } }));
+    expect(db.audits).toContainEqual(expect.objectContaining({ action: "request.forward" }));
+    expect(notifications.notify).toHaveBeenLastCalledWith(expect.objectContaining({ recipients: { employeeIds: ["peer"] } }));
+    await expect(engine.decide(stepId, { employeeId: "head" }, "approve")).rejects.toThrow(ForbiddenException);
+    await expect(engine.decide(stepId, { employeeId: "peer" }, "approve")).resolves.toMatchObject({ status: "pending" });
+  });
+
+  it("từ chối người không được giao", async () => {
+    const { engine, submit, openStep, request } = setup();
+    await submit();
+    await expect(engine.forward(openStep().id, { employeeId: "peer" }, "hr", request().version)).rejects.toThrow(ForbiddenException);
+  });
+
+  it.each(["head", "staff"])("từ chối chuyển tiếp cho %s", async (employeeId) => {
+    const { engine, submit, openStep, request } = setup();
+    await submit();
+    await expect(engine.forward(openStep().id, { employeeId: "head" }, employeeId, request().version)).rejects.toThrow(BadRequestException);
+  });
+
+  it("từ chối phiên bản cũ và bước đã đóng", async () => {
+    const { engine, submit, openStep, request } = setup();
+    await submit();
+    const stepId = openStep().id;
+    await expect(engine.forward(stepId, { employeeId: "head" }, "peer", 1)).rejects.toThrow(ConflictException);
+    await engine.decide(stepId, { employeeId: "head" }, "approve");
+    await expect(engine.forward(stepId, { employeeId: "head" }, "peer", request().version)).rejects.toThrow(ConflictException);
+  });
+});
+
+describe("Thông báo cho người theo dõi", () => {
+  it("gửi thông báo khi gửi, rút và hủy đơn", async () => {
+    const { engine, db, submit, notifications } = setup();
+    db.followers.push({ requestId: "req-1", employeeId: "peer", source: "requester_choice" });
+    const owner = { employeeId: "staff" };
+    await submit();
+    await engine.recall("req-1", owner);
+    await engine.cancel("req-1", owner, undefined, false);
+    for (const event of ["request.submitted", "request.recalled", "request.cancelled"]) {
+      expect(notifications.notify).toHaveBeenCalledWith(expect.objectContaining({ event, recipients: { employeeIds: ["peer"] } }));
+    }
   });
 });

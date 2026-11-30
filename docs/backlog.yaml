@@ -879,7 +879,8 @@ modules:
       - id: LV-08
         title: Đính kèm file vào đơn
         api: ["POST /requests/:id/attachments"]
-        status: todo
+        status: done
+        note: "Upload multipart vào MinIO qua FilesService; chỉ người tạo, assignee hoặc follower có quyền tải. Đã thử tải file trên Chrome."
         depends: [CORE-11]
       - id: LV-09
         title: Danh mục loại nghỉ (có lương/không lương, trừ phép, cần giấy tờ)
@@ -1060,11 +1061,13 @@ modules:
       - id: AP-17
         title: Chuyển tiếp người duyệt
         api: ["POST /approvals/:id/forward"]
-        status: todo
+        status: done
+        note: "Chuyển tiếp trong engine với version; ghi timeline và audit, báo người nhận. Đã thử trên Chrome."
       - id: AP-18
         title: Duyệt hàng loạt
         api: ["POST /approvals/bulk"]
-        status: todo
+        status: done
+        note: "Duyệt và từ chối hàng loạt theo transaction riêng, báo lỗi từng bước. Chrome đã duyệt thành công 2 đơn."
       - id: AP-19
         title: Timeline lịch sử duyệt
         api: ["GET /approvals/:id/timeline"]
@@ -1073,7 +1076,9 @@ modules:
         note: "Lịch sử hoạt động trên trang chi tiết (hành động + bình luận). Thử trình duyệt"
       - id: AP-20
         title: Người theo dõi đơn
-        status: todo
+        api: ["PATCH /requests/:id/followers", "GET /requests/participants"]
+        status: done
+        note: "Người tạo sửa người theo dõi do mình chọn, giữ người do workflow hoặc node chỉ định. Đã thử quyền xem và gỡ người theo dõi trên Chrome."
       - id: AP-21
         title: Nhắc và xử lý quá hạn theo overdueAction
         status: done

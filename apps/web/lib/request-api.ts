@@ -84,3 +84,7 @@ export function getBalanceList(params: { year?: number; q?: string; page?: numbe
 export function getDelegations(scope: "mine" | "all" = "mine") {
   return requestJson<DelegationList>(`/delegations?scope=${scope}`);
 }
+
+export function getRequestParticipants() {
+  return requestJson<{ id: string; fullName: string; code: string }[]>("/requests/participants");
+}

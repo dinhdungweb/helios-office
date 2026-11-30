@@ -1,15 +1,15 @@
 # Bàn giao phiên làm việc
 
-Đọc file này trước tiên khi bắt đầu một phiên mới (máy mới, người mới, hoặc Claude Code ở phiên khác). Cập nhật nó mỗi khi dừng giữa chừng. Cập nhật lần cuối: 2026-11-27.
+Đọc file này trước tiên khi bắt đầu một phiên mới (máy mới, người mới, hoặc Claude Code ở phiên khác). Cập nhật nó mỗi khi dừng giữa chừng. Cập nhật lần cuối: 2026-11-30.
 
 ## Đang ở đâu
 
-- **Nhánh làm việc:** `feat/phase-2`, đã push lên `origin`. Chưa merge vào `main`; **PR chưa mở** (nội dung PR soạn sẵn ở mục "PR" bên dưới).
-- **Phase 0, 1:** đã đóng, đã merge `main`.
-- **Phase 2 (chấm công):** 33/33 item `done`, gate kỹ thuật pass. **Chưa đóng phase:** còn task 24 (đối chiếu một tháng log máy chấm công thật với bảng công HR tính tay), xem `docs/plans/phase-2.md`.
-- **Phase 3a (engine phê duyệt + nghỉ phép):** xong 2026-11-27, đã thử tay toàn bộ trên DB local. Phase 3 đạt 35/53 item.
-- **Phase 3b:** task 9 xong 2026-11-27 trên nhánh `feat/LV-17-request-types` (tách từ `feat/phase-2`, chưa merge): đơn vắng mặt, làm thêm, giải trình, đổi ca, thôi việc. Giao diện 5 form chưa thử trên trình duyệt. Task 10 do trợ lý khác làm trên `feat/AP-17-forward-bulk-followers` (thư mục `../helios-office-task10`, DB `helios_task10`, Redis db 10, API :4100, web :3100), đã push, chưa có PR; nhánh tách từ `feat/phase-2` cũ nên cần rebase lên `main`. Task 11 xong 2026-11-30 trên `feat/AU-21-delegation-overdue` (uỷ quyền, quá hạn, trang cảnh báo, email kèm file), chưa thử giao diện trên trình duyệt.
-- Kiểm tra lần cuối (task 9): typecheck sạch, lint 0 lỗi (88 cảnh báo, ngưỡng 89), 552 unit + 47 e2e pass, `npm run audit:features -- --strict` 0 lỗi.
+- **`main`:** Phase 0–2, Phase 3a, Phase 3b task 9 (PR #2, #3 đã merge 2026-11-27).
+- **PR đang mở:** #4 Task 10 (chuyển tiếp, duyệt lô, người theo dõi, đính kèm đơn — trợ lý khác làm, đã rebase lên `main`), #5 Task 11 (uỷ quyền, quá hạn, trang cảnh báo duyệt, email kèm file — đã gộp sẵn nhánh của #4). Merge #4 trước rồi #5.
+- **Phase 2:** 33/33 item `done`, chưa đóng phase: còn task 24 (đối chiếu một tháng log máy chấm công thật với bảng HR tính tay), xem `docs/plans/phase-2.md`.
+- **Phase 3:** task 1–11 xong; còn task 12 (đơn công tác, đề xuất chung, lịch nghỉ phòng ban). Giao diện task 9 và 11 chưa thử trên trình duyệt.
+- **Môi trường Task 10 riêng:** thư mục `../helios-office-task10`, DB `helios_task10`, Redis db 10, API :4100, web :3100. Nhánh đã được viết lại khi rebase: cần `git fetch && git reset --hard origin/feat/AP-17-forward-bulk-followers` trước khi làm tiếp ở đó.
+- Kiểm tra lần cuối (nhánh #5 gộp #4): xem mô tả PR #5.
 
 ## Nguồn sự thật
 
@@ -24,20 +24,17 @@
 
 ## Việc tiếp theo (theo thứ tự)
 
-1. **Mở PR** `feat/phase-2` → `main` với nội dung ở mục "PR". Trên máy Windows `gh` chưa đăng nhập và GitHub yêu cầu bật 2FA cho tài khoản `dungdev1010`.
-2. **Phase 3b** (`docs/plans/phase-3.md` task 9–12):
-   - Task 9: xong (`apps/api/src/modules/attendance-requests/`). Còn thử giao diện trên trình duyệt; chủ dự án cần xác nhận: OT tính theo giờ duyệt (chưa đối chiếu giờ chấm), đổi ca chưa có đổi với đồng nghiệp.
-   - Task 10: chuyển tiếp, duyệt hàng loạt, người theo dõi, đính kèm (AP-17, AP-18, AP-20, LV-08).
-   - Task 11: xong (`apps/api/src/modules/delegations/`, `approvals/engine/approval-delegations.service.ts`, `approval-overdue.service.ts`, `workflow-email.service.ts`). Còn thử giao diện trên trình duyệt và gửi email qua SMTP thật.
-   - Task 12: đơn công tác, đề xuất chung, lịch nghỉ phòng ban (LV-22, LV-23, LV-25).
-3. **Đóng Phase 2** khi có dữ liệu thật cho task 24.
+1. **Merge PR #4 rồi #5** (CI GitHub chưa chạy được vì tài khoản bị khoá billing; các bước đã pass trên local).
+2. **Phase 3b task 12** (`docs/plans/phase-3.md`): đơn công tác, đề xuất chung, lịch nghỉ phòng ban (LV-22, LV-23, LV-25).
+3. **Thử giao diện trên trình duyệt:** 5 form task 9, trang Uỷ quyền, trang cảnh báo duyệt, ô đính kèm của node email.
+4. Chủ dự án xác nhận: OT tính theo giờ duyệt (chưa đối chiếu giờ chấm); đổi ca chưa có đổi với đồng nghiệp; gộp hai danh bạ chọn người `GET /requests/participants` (task 10) và `GET /delegations/candidates` (task 11).
+5. **Đóng Phase 2** khi có dữ liệu thật cho task 24.
 
 ## Dựng môi trường trên máy mới
 
 ```bash
 git clone https://github.com/dinhdungweb/helios-office.git
 cd helios-office
-git checkout feat/phase-2
 # .env KHÔNG có trong git (chứa secret): chép tay từ máy cũ vào thư mục gốc repo.
 npm install
 docker compose up -d postgres redis keycloak minio

@@ -101,7 +101,7 @@ export class ApprovalEngineService {
     });
 
     const settings = (version?.settings ?? {}) as { followerId?: string | null };
-    if (settings.followerId) await this.addFollowers(tx, request.id, [settings.followerId], "workflow");
+    await this.addFollowers(tx, request.id, splitAudience(settings.followerId), "workflow");
     const deferred: Notice[] = [];
     await this.registry.get(request.type)?.onSubmitted?.(submitted, this.context(tx, submitted, actor, deferred));
     await this.writeAudit(tx, round > 1 ? "request.resubmit" : "request.submit", submitted, actor);
@@ -120,11 +120,11 @@ export class ApprovalEngineService {
       if (!step) throw new NotFoundException("Không tìm thấy bước duyệt.");
       const { workflowVersion, ...request } = step.request;
       requestId = request.id;
+      const assignee = step.assignees.find((item) => item.employeeId === actor.employeeId);
+      if (!assignee || assignee.status === "forwarded") throw new ForbiddenException("Bạn không phải người duyệt bước này.");
       if (expectedVersion !== undefined && expectedVersion !== request.version) throw this.staleError();
       if (request.status !== "pending" || step.status !== "active") throw this.staleError();
 
-      const assignee = step.assignees.find((item) => item.employeeId === actor.employeeId);
-      if (!assignee) throw new ForbiddenException("Bạn không phải người duyệt bước này.");
       if (assignee.status !== "pending") throw this.staleError();
       const note = reason?.trim() || null;
       if (decision !== "approve" && !note) throw new BadRequestException(decision === "reject" ? "Hãy nhập lý do từ chối." : "Hãy nhập lý do trả lại.");
@@ -188,6 +188,61 @@ export class ApprovalEngineService {
     return this.prisma.request.findUniqueOrThrow({ where: { id: requestId } });
   }
 
+  async forward(stepId: string, actor: EngineActor, employeeId: string, expectedVersion: number, reason?: string) {
+    const { request, notice } = await this.prisma.$transaction(async (tx) => {
+      const step = await tx.approvalStep.findUnique({
+        where: { id: stepId },
+        include: { assignees: true, request: { include: { workflowVersion: true } } }
+      });
+      if (!step) throw new NotFoundException("Không tìm thấy bước duyệt.");
+      const { workflowVersion, ...request } = step.request;
+      const assignee = step.assignees.find((item) => item.employeeId === actor.employeeId);
+      if (!assignee || assignee.status === "forwarded") throw new ForbiddenException("Bạn không còn quyền xử lý bước này.");
+      if (request.version !== expectedVersion || request.status !== "pending" || step.status !== "active" || assignee.status !== "pending") {
+        throw this.staleError();
+      }
+      const node = flowOf(workflowVersion).nodes.find((item) => item.id === step.nodeId);
+      if (node?.approvalConfig?.allowForward === false) throw new ForbiddenException("Bước duyệt này không cho phép chuyển tiếp.");
+      if (employeeId === actor.employeeId || employeeId === request.requesterId) {
+        throw new BadRequestException("Không thể chuyển tiếp cho chính mình hoặc người tạo đơn.");
+      }
+      if (step.assignees.some((item) => item.employeeId === employeeId)) {
+        throw new BadRequestException("Người này đã được giao ở bước hiện tại.");
+      }
+      const org = await this.org.orgChart(tx);
+      if (!org.employees.get(employeeId)?.active) throw new BadRequestException("Người nhận cần có tài khoản đang hoạt động.");
+
+      const now = new Date();
+      const claimed = await tx.approvalAssignee.updateMany({
+        where: { id: assignee.id, status: "pending" },
+        data: { status: "forwarded", actedAt: now }
+      });
+      if (claimed.count === 0) throw this.staleError();
+      const current = await this.transition(tx, request, {});
+      await tx.approvalAssignee.create({
+        data: { stepId, employeeId, resolvedFrom: "forward", onBehalfOfId: assignee.onBehalfOfId }
+      });
+      const data = { forwardedFrom: actor.employeeId, forwardedTo: employeeId };
+      const note = reason?.trim() || null;
+      await tx.approvalAction.create({ data: { requestId: request.id, stepId, actorId: actor.employeeId, action: "forward", reason: note, data } });
+      await this.writeAudit(tx, "request.forward", current, actor, { ...data, stepId, reason: note });
+
+      return {
+        request: current,
+        notice: {
+          event: "approval.assigned",
+          employeeIds: [employeeId],
+          title: `Đơn ${request.code} được chuyển tiếp cho bạn`,
+          body: note ?? request.title,
+          link: requestLink(request.id),
+          requestId: request.id
+        }
+      };
+    });
+    await this.dispatch([notice], actor);
+    return request;
+  }
+
   // LV-06: the requester takes a pending request back to draft while nobody acted on the current step.
   async recall(requestId: string, actor: EngineActor) {
     const notices = await this.prisma.$transaction(async (tx) => {
@@ -204,7 +259,7 @@ export class ApprovalEngineService {
       const deferred: Notice[] = [];
       await this.registry.get(request.type)?.onWithdrawn?.(recalled, this.context(tx, recalled, actor, deferred));
       await this.writeAudit(tx, "request.recall", recalled, actor);
-      return deferred;
+      return [...deferred, ...(await this.followerNotices(tx, recalled, "request.recalled", "đã được rút"))];
     });
     await this.dispatch(notices, actor);
     return this.prisma.request.findUniqueOrThrow({ where: { id: requestId } });
@@ -238,7 +293,11 @@ export class ApprovalEngineService {
       const cancelled = await this.transition(tx, request, { status: "cancelled", cancelReason: note, decidedAt: new Date() });
       await tx.approvalAction.create({ data: { requestId, actorId: actor.employeeId, action: "cancel", reason: note } });
       await this.writeAudit(tx, "request.cancel", cancelled, actor, { reason: note, asManager });
-      return isRequester ? deferred : [...deferred, this.requesterNotice(cancelled, "request.cancelled", "đã bị huỷ", note ?? undefined)];
+      return [
+        ...deferred,
+        ...(!isRequester ? [this.requesterNotice(cancelled, "request.cancelled", "đã bị huỷ", note ?? undefined)] : []),
+        ...(await this.followerNotices(tx, cancelled, "request.cancelled", "đã bị huỷ"))
+      ];
     });
     await this.dispatch(notices, actor);
     return this.prisma.request.findUniqueOrThrow({ where: { id: requestId } });
@@ -419,6 +478,7 @@ export class ApprovalEngineService {
           link: requestLink(request.id),
           requestId: request.id
         });
+        if (fromNodeId === "start") notices.push(...await this.followerNotices(tx, request, "request.submitted", "đã được gửi duyệt"));
         return notices;
       }
       case "approved": {
@@ -432,12 +492,13 @@ export class ApprovalEngineService {
         const rejected = await this.transition(tx, request, { status: "rejected", decidedAt: now });
         await handler?.onWithdrawn?.(rejected, this.context(tx, rejected, actor, notices));
         await tx.approvalAction.create({ data: { requestId: request.id, actorType: "system", action: "complete", data: { outcome: "rejected" } } });
-        return [...notices, this.requesterNotice(rejected, "request.rejected", "không được duyệt")];
+        return [...notices, this.requesterNotice(rejected, "request.rejected", "không được duyệt"), ...(await this.followerNotices(tx, rejected, "request.rejected", "không được duyệt"))];
       }
       case "error": {
         await this.transition(tx, request, { needsAttention: true });
         await tx.approvalAction.create({ data: { requestId: request.id, actorType: "system", action: "error", reason: outcome.message } });
         this.logger.warn(`Request ${request.code}: ${outcome.message}`);
+        if (fromNodeId === "start") notices.push(...await this.followerNotices(tx, request, "request.submitted", "đã được gửi duyệt"));
         return notices;
       }
     }
@@ -528,6 +589,8 @@ export class ApprovalEngineService {
   private async addFollowers(tx: Tx, requestId: string, employeeIds: string[], source: string) {
     const ids = [...new Set(employeeIds.filter(Boolean))];
     if (ids.length === 0) return;
+    // Giữ quyền theo dõi do quy trình cấp dù người tạo bỏ lựa chọn của mình sau đó.
+    await tx.requestFollower.updateMany({ where: { requestId, employeeId: { in: ids }, source: "requester_choice" }, data: { source } });
     await tx.requestFollower.createMany({ data: ids.map((employeeId) => ({ requestId, employeeId, source })), skipDuplicates: true });
   }
 

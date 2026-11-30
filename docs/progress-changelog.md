@@ -27,6 +27,14 @@ Chưa xong:
 
 ## 2026-11-27
 
+### Phase 3b — Task 10 (AP-17, AP-18, AP-20, LV-08)
+
+- AP-17: engine chuyển bước đang mở cho người nhận có tài khoản hoạt động, theo cấu hình của node và version của đơn. Người cũ mất quyền duyệt, người mới nhận thông báo. Lưu timeline và audit log.
+- AP-18: hộp duyệt hỗ trợ chọn nhiều đơn. Duyệt hoặc từ chối chạy transaction riêng cho từng đơn và trả kết quả theo bước.
+- AP-20: người tạo quản lý danh sách theo dõi ở form và trang chi tiết. Quyền theo dõi do workflow hoặc node cấp được giữ. Người theo dõi xem đơn và timeline, nhận thông báo thay đổi trạng thái.
+- LV-08: đính kèm khi đơn là nháp hoặc bị trả lại. Endpoint multipart tối đa 10 MB mỗi file, dùng FilesService và MinIO. Người tạo, người được giao duyệt và người theo dõi mới có quyền tải. Giữ nguyên schema.
+- Kiểm tra: typecheck đạt; lint 0 lỗi, 88 cảnh báo; 540 unit + 52 e2e đạt; audit strict 0 lỗi và 0 cảnh báo. Chrome trên DB và realm riêng đã kiểm tra tạo đơn có file, tải file bằng tài khoản theo dõi, gỡ quyền xem, chuyển tiếp và duyệt hàng loạt 2/2 đơn.
+
 ### Phase 3b — task 9: đơn vắng mặt, làm thêm, giải trình, đổi ca, thôi việc
 
 Trạng thái: nhánh `feat/LV-17-request-types` (tách từ `feat/phase-2`). Item: LV-17 → LV-21, AT-22 đặt `done`.

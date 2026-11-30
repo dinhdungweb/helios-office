@@ -72,7 +72,7 @@ function setup(options: { grants?: string[]; request?: Record<string, unknown> }
     conditionRecord: () => ({})
   };
   registry.register(handler as never);
-  const service = new RequestsService(prisma as never, { contextFields: () => ({}) } as never, dataScope as never, engine as never, registry);
+  const service = new RequestsService(prisma as never, { contextFields: () => ({}) } as never, dataScope as never, engine as never, registry, { list: jest.fn().mockResolvedValue([]) } as never);
   return { service, prisma, tx, engine, handler, dataScope };
 }
 
@@ -173,5 +173,39 @@ describe("RequestsService", () => {
   it("lists creatable types with their condition fields", () => {
     const { service } = setup();
     expect(service.types()).toEqual([{ type: "leave", label: "Đơn xin nghỉ", conditionFields: [{ key: "total_days", label: "Số ngày", kind: "number" }] }]);
+  });
+});
+
+describe("Phase 3b — xử lý đơn", () => {
+  it("xử lý từng bước độc lập và trả lý do cho bước thất bại", async () => {
+    const { service, engine } = setup();
+    engine.decide.mockRejectedValueOnce(new ForbiddenException("Không được giao bước này"));
+    await expect(service.bulk(user("head"), {
+      action: "approve", items: [{ stepId: "denied", version: 1 }, { stepId: "allowed", version: 2 }]
+    })).resolves.toEqual([
+      { stepId: "denied", ok: false, status: 403, reason: "Không được giao bước này" },
+      { stepId: "allowed", ok: true, requestId: "req-1" }
+    ]);
+    expect(engine.decide).toHaveBeenLastCalledWith("allowed", { employeeId: "head", accountId: "acc-head" }, "approve", undefined, 2);
+  });
+
+  it("cho người theo dõi xem đơn và timeline nhưng không cấp quyền duyệt", async () => {
+    const { service, prisma, engine } = setup({ request: { status: "pending" } });
+    prisma.requestFollower.count.mockResolvedValue(1);
+    Object.assign(prisma.approvalAction, { findMany: jest.fn().mockResolvedValue([]) });
+    Object.assign(prisma, { requestComment: { findMany: jest.fn().mockResolvedValue([]) } });
+    const follower = user("peer");
+    await expect(service.detail(follower, "req-1")).resolves.toMatchObject({ permissions: { myStepId: null, canForward: false, canManageFollowers: false } });
+    await expect(service.timeline(follower, "req-1")).resolves.toEqual([]);
+    engine.decide.mockRejectedValueOnce(new ForbiddenException());
+    await expect(service.decide(follower, "step-1", "approve")).rejects.toThrow(ForbiddenException);
+    await expect(service.updateFollowers(follower, "req-1", { employeeIds: [], version: 1 })).rejects.toThrow(ForbiddenException);
+  });
+
+  it("chỉ thay phần người theo dõi do người tạo chọn và ghi audit", async () => {
+    const { service, tx } = setup();
+    await service.updateFollowers(user("staff"), "req-1", { employeeIds: ["peer"], version: 1 });
+    expect(tx.requestFollower.deleteMany).toHaveBeenCalledWith({ where: { requestId: "req-1", source: "requester_choice", employeeId: { notIn: ["peer"] } } });
+    expect(tx.auditLog.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ action: "request.followers" }) }));
   });
 });

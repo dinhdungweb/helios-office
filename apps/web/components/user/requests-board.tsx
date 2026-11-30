@@ -3,7 +3,8 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useState, useTransition, type ReactNode } from "react";
+import { bulkApprovalAction } from "@/lib/request-actions";
 import { Badge } from "@/components/ui/badge";
 import { CaretLeft, CaretRight, MagnifyingGlass, Plus } from "@/lib/icons";
 import {
@@ -57,6 +58,29 @@ export function RequestsBoard({ box, boxes, toApproveCount, list, error, filters
   const router = useRouter();
   const [search, setSearch] = useState(filters.q ?? "");
   const items = list?.items ?? [];
+  const [selected, setSelected] = useState<string[]>([]);
+  const [bulkReason, setBulkReason] = useState("");
+  const [bulkResult, setBulkResult] = useState<{ text: string; errors: string[] } | null>(null);
+  const [working, startWorking] = useTransition();
+  const showBulk = box === "to_approve";
+  const selectedRows = items.filter((row) => row.myStepId && selected.includes(row.id));
+  const runBulk = (action: "approve" | "reject") => {
+    setBulkResult(null);
+    startWorking(async () => {
+      const result = await bulkApprovalAction(action, selectedRows.map((row) => ({ stepId: row.myStepId!, version: row.version })), bulkReason.trim() || undefined);
+      if (!result.ok) {
+        setBulkResult({ text: result.error, errors: [] });
+        return;
+      }
+      const errors = result.data.flatMap((item) => item.ok ? [] : [
+        (selectedRows.find((row) => row.myStepId === item.stepId)?.code ?? item.stepId) + ": " + item.reason
+      ]);
+      setSelected([]);
+      setBulkReason("");
+      setBulkResult({ text: "Đã xử lý " + (result.data.length - errors.length) + "/" + result.data.length + " đơn.", errors });
+      router.refresh();
+    });
+  };
   const showRequester = box !== "mine";
   const open = (id: string) => router.push(`/user/requests/detail?id=${id}` as Route);
   const first = list && list.total > 0 ? (list.page - 1) * list.limit + 1 : 0;
@@ -114,6 +138,24 @@ export function RequestsBoard({ box, boxes, toApproveCount, list, error, filters
 
       {error ? <p className="requests-error" role="alert">{error}</p> : null}
 
+      {showBulk && selectedRows.length ? (
+        <section className="requests-toolbar" aria-label="Xử lý các đơn đã chọn">
+          <span>Đã chọn {selectedRows.length} đơn</span>
+          <button className="primary-button" type="button" disabled={working} onClick={() => runBulk("approve")}>Duyệt đã chọn</button>
+          <label>
+            Lý do từ chối
+            <input maxLength={2000} value={bulkReason} disabled={working} onChange={(event) => setBulkReason(event.target.value)} />
+          </label>
+          <button className="secondary-button" type="button" disabled={working || !bulkReason.trim()} onClick={() => runBulk("reject")}>Từ chối đã chọn</button>
+        </section>
+      ) : null}
+      {showBulk && bulkResult ? (
+        <div className="requests-error" role="status">
+          {bulkResult.text}
+          {bulkResult.errors.length ? <ul>{bulkResult.errors.map((message) => <li key={message}>{message}</li>)}</ul> : null}
+        </div>
+      ) : null}
+
       <section className="requests-table-shell" aria-labelledby="requests-table-title">
         <h2 className="sr-only" id="requests-table-title">
           {REQUEST_BOX_LABEL[box]}
@@ -121,6 +163,7 @@ export function RequestsBoard({ box, boxes, toApproveCount, list, error, filters
         <table className="requests-table">
           <thead>
             <tr>
+              {showBulk ? <th scope="col">Chọn</th> : null}
               <th scope="col">Mã đơn</th>
               {showRequester ? <th scope="col">Người tạo</th> : null}
               {showRequester ? <th scope="col">Phòng ban</th> : null}
@@ -147,6 +190,20 @@ export function RequestsBoard({ box, boxes, toApproveCount, list, error, filters
                   }
                 }}
               >
+                {showBulk ? (
+                  <td onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
+                    {row.myStepId ? <input
+                      type="checkbox"
+                      aria-label={"Chọn đơn " + row.code}
+                      checked={selected.includes(row.id)}
+                      disabled={working}
+                      onChange={(event) => {
+                        const checked = event.currentTarget.checked;
+                        setSelected((ids) => checked ? [...ids, row.id] : ids.filter((id) => id !== row.id));
+                      }}
+                    /> : null}
+                  </td>
+                ) : null}
                 <td>
                   <Link className="request-table-link" href={`/user/requests/detail?id=${row.id}` as Route} onClick={(event) => event.stopPropagation()}>
                     {row.code}
@@ -182,7 +239,7 @@ export function RequestsBoard({ box, boxes, toApproveCount, list, error, filters
             ))}
             {items.length === 0 && !error ? (
               <tr>
-                <td className="requests-empty" colSpan={showRequester ? 9 : 7}>
+                <td className="requests-empty" colSpan={(showRequester ? 9 : 7) + Number(showBulk)}>
                   {box === "to_approve" ? "Không có đơn nào đang chờ bạn duyệt." : "Chưa có đơn nào."}
                 </td>
               </tr>

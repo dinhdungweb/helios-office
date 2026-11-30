@@ -1,5 +1,6 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, HttpException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma, type Request } from "@prisma/client";
+import { RequestAttachmentPolicy } from "./request-attachment.policy";
 import { AuditService } from "../../common/audit/audit.service";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import type { ResolvedScope } from "../../common/data-scope/data-scope.types";
@@ -9,7 +10,7 @@ import type { AuthenticatedUser } from "../auth/auth.types";
 import { ApprovalEngineService, type EngineActor, type Notice } from "../approvals/engine/approval-engine.service";
 import { parseFlow } from "../approvals/engine/flow";
 import { REQUEST_CODE_PREFIX, REQUEST_TYPE_LABEL, RequestTypeRegistry, isRequestType, type RequestType } from "../approvals/engine/request-types";
-import type { CreateRequestDto, RequestListQueryDto, UpdateRequestDto } from "./requests.dto";
+import type { BulkApprovalDto, ForwardApprovalDto, RequestFollowersDto, CreateRequestDto, RequestListQueryDto, UpdateRequestDto } from "./requests.dto";
 
 type Tx = Prisma.TransactionClient;
 
@@ -53,7 +54,8 @@ export class RequestsService {
     private readonly audit: AuditService,
     private readonly dataScope: DataScopeService,
     private readonly engine: ApprovalEngineService,
-    private readonly registry: RequestTypeRegistry
+    private readonly registry: RequestTypeRegistry,
+    private readonly attachments: RequestAttachmentPolicy
   ) {}
 
   // Request types that can be created now, with their condition fields for the workflow designer.
@@ -157,6 +159,48 @@ export class RequestsService {
     return this.detail(user, request.id);
   }
 
+  async forward(user: AuthenticatedUser, stepId: string, dto: ForwardApprovalDto) {
+    await this.engine.forward(stepId, this.actor(user), dto.employeeId, dto.version, dto.reason);
+    return { stepId };
+  }
+
+  async bulk(user: AuthenticatedUser, dto: BulkApprovalDto) {
+    const actor = this.actor(user);
+    const results = [];
+    for (const item of dto.items) {
+      try {
+        const request = await this.engine.decide(item.stepId, actor, dto.action, dto.reason, item.version);
+        results.push({ stepId: item.stepId, ok: true as const, requestId: request.id });
+      } catch (error) {
+        const status = error instanceof HttpException ? error.getStatus() : 500;
+        const reason = error instanceof HttpException && status < 500 ? error.message : "Không xử lý được đơn. Vui lòng thử lại.";
+        results.push({ stepId: item.stepId, ok: false as const, status, reason });
+      }
+    }
+    return results;
+  }
+
+  async participants(user: AuthenticatedUser) {
+    const actor = this.actor(user);
+    return this.prisma.employee.findMany({
+      where: { id: { not: actor.employeeId }, status: { in: ["active", "onboarding", "offboarding"] }, userAccount: { accountStatus: "active" } },
+      select: { id: true, fullName: true, code: true },
+      orderBy: [{ fullName: "asc" }, { id: "asc" }]
+    });
+  }
+
+  async updateFollowers(user: AuthenticatedUser, id: string, dto: RequestFollowersDto) {
+    const actor = this.actor(user);
+    await this.prisma.$transaction(async (tx) => {
+      const request = await this.own(tx, id, actor);
+      const result = await tx.request.updateMany({ where: { id, version: dto.version }, data: { version: { increment: 1 } } });
+      if (result.count === 0) throw this.staleError();
+      await this.setFollowers(tx, id, dto.employeeIds, actor.employeeId, true);
+      await this.writeAudit(tx, "request.followers", { ...request, version: request.version + 1 }, actor, { employeeIds: dto.employeeIds });
+    });
+    return this.detail(user, id);
+  }
+
   // LV-03 + AP-14.
   async list(user: AuthenticatedUser, query: RequestListQueryDto) {
     const box = query.box ?? "mine";
@@ -238,6 +282,7 @@ export class RequestsService {
       select: { id: true, fullName: true, avatarUrl: true }
     });
     const isRequester = me === request.requesterId;
+    const attachments = await this.attachments.list(user, request);
     const editable = request.status === "draft" || request.status === "returned";
 
     return {
@@ -265,8 +310,12 @@ export class RequestsService {
           actedAt: item.actedAt
         }))
       })),
-      followers,
+      followers: followers.map((person) => ({ ...person, source: request.followers.find((follower) => follower.employeeId === person.id)?.source })),
+      attachments,
       permissions: {
+        canForward: Boolean(myStep) && node?.approvalConfig?.allowForward !== false,
+        canManageFollowers: isRequester,
+        canAttach: isRequester && editable,
         canEdit: isRequester && editable,
         canSubmit: isRequester && editable,
         canRecall: isRequester && request.status === "pending" && !request.steps.some((step) => step.status === "active" && step.assignees.some((item) => item.status !== "pending")),
