@@ -20360,6 +20360,12 @@ small {
   gap: var(--space-5);
 }
 
+.request-detail-panel-empty {
+  margin: 0;
+  padding: var(--space-7) var(--space-8);
+  color: var(--color-text-secondary);
+}
+
 .request-general-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(220px, 1fr));

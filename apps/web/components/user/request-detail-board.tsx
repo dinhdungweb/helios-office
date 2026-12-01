@@ -382,7 +382,7 @@ export function RequestDetailBoard({ request, timeline }: { request: RequestDeta
             </Panel>
 
             <Panel title="Người theo dõi">
-              {request.followers.length ? <ul>{request.followers.map((person) => <li key={person.id}>{person.fullName}</li>)}</ul> : <p>Chưa có người theo dõi.</p>}
+              {request.followers.length ? <ul>{request.followers.map((person) => <li key={person.id}>{person.fullName}</li>)}</ul> : <p className="request-detail-panel-empty">Chưa có người theo dõi.</p>}
               {permissions.canManageFollowers && (editingFollowers ? (
                 <>
                   <RequestPeopleSelect
@@ -410,7 +410,7 @@ export function RequestDetailBoard({ request, timeline }: { request: RequestDeta
             <Panel title="File đính kèm">
               {request.attachments.length ? <ul>{request.attachments.map((file) => (
                 <li key={file.id}><a href={`/api/files/${encodeURIComponent(file.id)}?download=1`}>{file.fileName}</a></li>
-              ))}</ul> : <p>Chưa có file đính kèm.</p>}
+              ))}</ul> : <p className="request-detail-panel-empty">Chưa có file đính kèm.</p>}
               {permissions.canAttach ? (
                 <form onSubmit={(event) => {
                   event.preventDefault();

@@ -10,6 +10,10 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ## 2026-12-01
 
+### Chi tiết đơn — Khoảng đệm trạng thái trống
+
+- AP-20 và LV-08: căn lề hai dòng “Chưa có người theo dõi” và “Chưa có file đính kèm” theo tiêu đề khung. Đã xác nhận trực tiếp trên Safari với đơn vắng mặt.
+
 ### Khôi phục dashboard tài khoản Admin
 
 - Khôi phục giao diện `/user` cho admin từ commit `a5078a3` trên workspace UI. Dashboard gồm bảng tin Nhân sự, Hợp đồng, Công việc, tiến trình duyệt và các khung lịch, thông báo, chấm công. Link dashboard và cảnh báo cũ chuyển về các màn tương ứng tại `/user`.
