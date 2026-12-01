@@ -35,6 +35,8 @@ import { CONTRACT_STATUS_LABEL, type ContractSummary } from "@/lib/contracts";
 import { Badge } from "@/components/ui/badge";
 import type { EmployeeDirectoryRecord } from "@/lib/employee-directory-api";
 import { EmployeeDocumentsPanel } from "@/components/user/employee-documents-panel";
+import { EmployeeAuditHistory } from "@/components/user/employee-audit-history";
+import type { EmployeeAuditResult } from "@/lib/employee-audit-api";
 import { EmployeeRecordsPanels } from "@/components/user/employee-records-panels";
 import { EmployeeRewardsPanel } from "@/components/user/employee-rewards-panel";
 import { EmployeeDisciplinesPanel } from "@/components/user/employee-disciplines-panel";
@@ -90,7 +92,7 @@ type DisciplineItem = {
 export type ProfileTabKey = "overview" | "resume" | "work" | "benefit" | "allowance" | "furlough";
 
 type ProfileTabItem = {
-  key: ProfileTabKey | "compensatory";
+  key: ProfileTabKey | "audit" | "compensatory";
   label: string;
 };
 
@@ -895,18 +897,19 @@ function AssetPanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
 
 function ProfileTabs({
   activeTab,
+  canViewAudit,
   employee,
   isAdminView,
   selfService
 }: {
-  activeTab: ProfileTabKey;
+  activeTab: ProfileTabKey | "audit";
+  canViewAudit?: boolean;
   employee?: EmployeeDirectoryRecord;
   isAdminView?: boolean;
   selfService?: ReactNode;
 }) {
-  const visibleTabs = isAdminView
-    ? profileTabs.filter((tab) => tab.key !== "furlough" && tab.key !== "compensatory")
-    : profileTabs;
+  const visibleTabs = profileTabs.filter((tab) => !isAdminView || (tab.key !== "furlough" && tab.key !== "compensatory"));
+  if (canViewAudit) visibleTabs.push({ key: "audit", label: "Lịch sử thay đổi" });
 
   return (
     <header className="employee-profile-tabs">
@@ -938,7 +941,7 @@ function ProfileTabs({
         })}
       </div>
 
-      {isAdminView ? (
+      {activeTab === "audit" ? null : isAdminView ? (
         <div className="employee-profile-actions employee-profile-actions--admin">
           <button type="button">
             <UserStatus size={15} weight="duotone" aria-hidden="true" />
@@ -1789,6 +1792,8 @@ function ProfileFurloughContent() {
 
 export function ProfileBoard({
   activeTab = "overview",
+  auditResult,
+  canViewAudit,
   employee,
   isAdminView,
   overviewActions,
@@ -1803,7 +1808,9 @@ export function ProfileBoard({
   ownContracts,
   ownContractsError
 }: {
-  activeTab?: ProfileTabKey;
+  activeTab?: ProfileTabKey | "audit";
+  auditResult?: EmployeeAuditResult;
+  canViewAudit?: boolean;
   employee?: EmployeeDirectoryRecord;
   isAdminView?: boolean;
   overviewActions?: ReactNode;
@@ -1822,7 +1829,14 @@ export function ProfileBoard({
 
   return (
     <main className="employee-profile-page" aria-label="Hồ sơ cá nhân">
-      <ProfileTabs activeTab={resolvedActiveTab} employee={employee} isAdminView={isAdminView} selfService={selfService} />
+      <ProfileTabs activeTab={resolvedActiveTab} canViewAudit={canViewAudit} employee={employee} isAdminView={isAdminView} selfService={selfService} />
+      {resolvedActiveTab === "audit" && employee && auditResult ? (
+        <div className="employee-audit-panel">
+          <ProfilePanel title="Lịch sử thay đổi hồ sơ" id="employee-audit-heading">
+            <EmployeeAuditHistory employeeId={employee.id} result={auditResult} />
+          </ProfilePanel>
+        </div>
+      ) : null}
       {resolvedActiveTab === "overview" ? overviewActions : null}
       {resolvedActiveTab === "resume" ? <ProfileResumeContent employee={employee} records={records} recordsError={recordsError} /> : null}
       {resolvedActiveTab === "work" ? <ProfileWorkContent employee={employee} salary={salary} workHistory={workHistory} ownContracts={ownContracts} ownContractsError={ownContractsError} /> : null}

@@ -595,8 +595,10 @@ modules:
       - id: HR-34
         title: Lịch sử thay đổi của một hồ sơ
         api: ["GET /employees/:id/audit"]
-        status: todo
+        ui: "/user?customMenu=employee-profile&tab=audit"
+        status: done
         depends: [CORE-13]
+        note: "Tab Lịch sử thay đổi đọc các bản ghi audit gắn với hồ sơ. Quyền employees.department.manage trong phạm vi hoặc quản trị hệ thống. Trả nội dung trước/sau cho các trường được liệt kê và tên thao tác cho dữ liệu hạn chế."
       - id: HR-36
         title: Ghim cột thao tác (nút sửa) bên phải bảng danh sách nhân sự
         ui: /apps/personnel-profile-profile

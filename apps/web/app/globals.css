@@ -21254,6 +21254,68 @@ small {
   display: none;
 }
 
+.employee-audit-panel {
+  padding: var(--space-8);
+}
+
+.profile-contract-table.employee-audit-table {
+  min-width: 520px;
+}
+
+.profile-contract-table.employee-audit-table th:first-child,
+.profile-contract-table.employee-audit-table td:first-child {
+  width: 10rem;
+  text-align: start;
+}
+
+.profile-contract-table.employee-audit-table th:nth-child(2) {
+  width: 13rem;
+}
+
+.employee-audit-table td {
+  padding-block: var(--space-6);
+  vertical-align: top;
+}
+
+.employee-audit-fields,
+.employee-audit-details summary,
+.employee-audit-pagination {
+  color: var(--color-text-secondary);
+}
+
+.employee-audit-fields,
+.employee-audit-details {
+  margin-top: var(--space-4);
+  white-space: normal;
+}
+
+.employee-audit-changes {
+  display: grid;
+  gap: var(--space-5);
+  margin: var(--space-5) 0 0;
+  padding: var(--space-6);
+  background: var(--color-surface-strong);
+  border-radius: var(--radius-sm);
+}
+
+.employee-audit-changes > div {
+  display: grid;
+  grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr);
+  gap: var(--space-6);
+}
+
+.employee-audit-changes dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.employee-audit-pagination {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-6) var(--space-8);
+}
+
 .employee-termination-panel {
   margin: var(--space-8) var(--space-8) 0;
 }

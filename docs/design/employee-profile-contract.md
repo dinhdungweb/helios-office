@@ -230,6 +230,11 @@ Worker chạy lúc khởi động và mỗi đầu phút: khi đã qua ngày là
 - Kết hợp `q`, `departmentId`, `positionId`, `jobTitleId` và `filter=all|active|new|resigned`. Các giá trị trong `counts` phản ánh từ khóa và bộ lọc tổ chức ở từng tab. Tab `new` tính theo tháng vào làm tại Việt Nam. API và export đều kiểm tra phạm vi quyền.
 - `view=legacy` giữ phản hồi mảng cho các màn đang cần toàn bộ tập dữ liệu. `view=managers` trả mã, tên và chức danh của nhân sự đang làm việc trong phạm vi để chọn quản lý khi mở form sửa.
 
+### 5.6 Lịch sử thay đổi hồ sơ (HR-34)
+
+- `GET /employees/:id/audit` dùng phân trang của CORE-10, sắp mới nhất trước. Yêu cầu quyền `employees.department.manage` trong phạm vi hoặc quản trị hệ thống. Hồ sơ không tồn tại hoặc ngoài phạm vi trả 404.
+- Tab đọc audit đã ghi cho hồ sơ, gồm các thao tác với giấy tờ, người thân, bằng cấp và kinh nghiệm khi audit có ID nhân sự. Mỗi dòng có thời điểm, người thực hiện và tên thao tác. Giá trị trước/sau giới hạn ở các trường công việc đã liệt kê. Dữ liệu cá nhân chỉ hiện tên mục thay đổi. Nhật ký truy cập dữ liệu nhạy cảm vẫn thuộc nhật ký hệ thống.
+
 ## 6. Mã hoá dữ liệu nhạy cảm (CORE-21)
 
 ### 6.1 Trường mã hoá

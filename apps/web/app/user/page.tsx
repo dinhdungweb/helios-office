@@ -12,7 +12,7 @@ import { AttendanceModuleTabs } from "@/components/attendance/attendance-module-
 import { AttendanceBoard } from "@/components/user/attendance-board";
 import { CheckinOutRequestCreateBoard } from "@/components/user/checkin-out-request-create-board";
 import { EmployeeTerminationPanel } from "@/components/user/employee-termination-panel";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { OvertimeRequestCreateBoard } from "@/components/user/overtime-request-create-board";
 import { MyProfile } from "@/components/user/my-profile";
 import { ProfileBoard, type ProfileTabKey } from "@/components/user/profile-board";
@@ -33,7 +33,8 @@ import { getPersonnelContractDirectoryData } from "@/lib/personnel-contract-dire
 import { getRequestList } from "@/lib/request-api";
 import { getHolidayData } from "@/lib/shift-api";
 import { announcements } from "@/lib/mock-data";
-import { getEmployeeDirectoryData } from "@/lib/employee-directory-api";
+import { getEmployeeDirectoryData, getEmployeeProfileById } from "@/lib/employee-directory-api";
+import { getEmployeeAudit } from "@/lib/employee-audit-api";
 import { getEmployeeTermination } from "@/lib/employee-lifecycle-api";
 import { getEmployeeRecords } from "@/lib/employee-records-api";
 import { getEmployeeRewards } from "@/lib/employee-rewards-api";
@@ -52,6 +53,7 @@ type UserPageProps = {
     dashboardPage?: string;
     dashboardQueue?: string;
     employeeId?: string;
+    auditPage?: string;
     month?: string;
     profileTab?: string;
     tab?: string;
@@ -377,22 +379,35 @@ function UserResignationCreate() {
 
 async function UserProfile({
   activeTab = "overview",
+  auditPage,
   employeeId
 }: {
-  activeTab?: ProfileTabKey;
+  activeTab?: ProfileTabKey | "audit";
+  auditPage?: string;
   employeeId?: string;
 }) {
-  const [sessionUser, directoryData] = employeeId
-    ? await Promise.all([getCurrentSessionUser(), getEmployeeDirectoryData()])
-    : [await getCurrentSessionUser(), null] as const;
-  const employee = directoryData?.employees.find((item) => (
-    item.id === employeeId ||
-    item.code === employeeId ||
-    item.accountId === employeeId
-  ));
+  const [sessionUser, employee] = await Promise.all([
+    getCurrentSessionUser(),
+    employeeId ? (activeTab === "audit"
+      ? getEmployeeProfileById(employeeId)
+      : getEmployeeDirectoryData().then(({ employees }) => employees.find((item) => (
+        item.id === employeeId ||
+        item.code === employeeId ||
+        item.accountId === employeeId
+      )))) : undefined
+  ]);
   const isAdminView = Boolean(employee && sessionUser?.account?.adminRole === "system_admin");
   const permissionKeys = sessionUser?.account?.effectivePermissionKeys ?? [];
   const canManageTermination = isAdminView || permissionKeys.includes("employees.department.manage");
+  if (activeTab === "audit" && (!employee || !canManageTermination)) notFound();
+  const requestedAuditPage = Number(auditPage);
+  const validAuditPage = Number.isInteger(requestedAuditPage) && requestedAuditPage >= 1 && requestedAuditPage <= 1_000_000
+    ? requestedAuditPage : 1;
+  const auditResult = employee && activeTab === "audit" ? await getEmployeeAudit(employee.id, validAuditPage) : undefined;
+  if (employee && auditResult?.ok && auditResult.data.page > auditResult.data.pageCount) {
+    const params = new URLSearchParams({ customMenu: "employee-profile", employeeId: employee.id, tab: "audit", auditPage: String(auditResult.data.pageCount) });
+    redirect(`/user?${params}`);
+  }
   const isOverview = activeTab === "overview" || (isAdminView && activeTab === "furlough");
   const [terminationResult, rewards, disciplines, welfare] = await Promise.all([
     employee && canManageTermination && activeTab === "overview" ? getEmployeeTermination(employee.id) : null,
@@ -434,6 +449,8 @@ async function UserProfile({
     >
       <ProfileBoard
         activeTab={activeTab}
+        auditResult={auditResult}
+        canViewAudit={Boolean(employee && canManageTermination)}
         employee={employee}
         isAdminView={isAdminView}
         overviewActions={employee && terminationResult && (terminationResult.ok ? (
@@ -575,7 +592,7 @@ export default async function UserPage({ searchParams }: UserPageProps) {
   ) {
     const activeTab = resolveProfileTab(params);
     return params.customMenu === "employee-profile" && params.employeeId
-      ? <UserProfile activeTab={activeTab} employeeId={params.employeeId} />
+      ? <UserProfile activeTab={params.tab === "audit" ? "audit" : activeTab} auditPage={params.auditPage} employeeId={params.employeeId} />
       : <MyProfile activeTab={activeTab} />;
   }
 

@@ -10,6 +10,13 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ## 2026-12-01
 
+### Phase 4 — Lịch sử thay đổi hồ sơ nhân sự
+
+- HR-34 hoàn tất. HCNS có quyền trong phạm vi mở **Nhân sự → hồ sơ → Lịch sử thay đổi** để xem thời điểm, người thực hiện, thao tác và giá trị trước/sau của các trường công việc được phép. Dữ liệu cá nhân chỉ hiện tên mục thay đổi.
+- Đã mở chi tiết hồ sơ và xem bố cục cùng khung **Quá trình làm việc** trên 1Office Trial. Phiên Trial hiện tại chưa tìm thấy nhật ký chỉnh sửa riêng. Helios đặt lịch sử thay đổi trong dãy tab của hồ sơ quản lý.
+- Đã thử trên Safari với tài khoản HCNS, gồm mở chi tiết trước/sau, sang trang hai và kiểm tra hồ sơ trống. Tài khoản nhân viên thường mở **Hồ sơ của tôi** như cũ. E2E và API dev kiểm tra quyền, phạm vi, dữ liệu hạn chế và audit của bằng cấp đã xóa. Đã dọn hai hồ sơ thử và các bản ghi thử.
+- Tiếp theo là HR-36, ghim cột thao tác bên phải bảng danh sách nhân sự.
+
 ### Phase 4 — Lọc và phân trang hồ sơ nhân sự
 
 - HR-33 hoàn tất. Danh sách quản lý hồ sơ tìm theo mã nhân sự, mã chấm công, tên và thông tin tổ chức. Có thể kết hợp tab trạng thái với phòng ban, vị trí và chức vụ. Mỗi trang mặc định 50 bản ghi. Số bản ghi theo tab và file Excel đều tính theo bộ lọc và phạm vi quyền.

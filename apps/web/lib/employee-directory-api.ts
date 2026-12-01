@@ -271,6 +271,10 @@ export function getEmployeeManagerOptions() {
   return requestJson<EmployeeManagerOption[]>("/employees?view=managers");
 }
 
+export async function getEmployeeProfileById(id: string) {
+  return requestJson<ApiEmployee>(`/employees/${encodeURIComponent(id)}`).then(normalizeEmployee).catch(() => undefined);
+}
+
 export type EmployeeImportType = { type: string; columns: Array<{ key: string; header: string }> };
 
 export async function getEmployeeImportType(): Promise<EmployeeImportType | null> {
