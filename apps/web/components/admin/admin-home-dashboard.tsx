@@ -129,7 +129,7 @@ export function AdminHomeDashboard({
           <div className="admin-home-queue-column">
             {queueTabs}
             <DashboardWorkflow requests={pending} query={activeQuery} now={now} />
-            <DashboardCompanyNotices announcements={data.internal.announcements} />
+            <DashboardCompanyNotices announcements={data.internal.announcements} employeeEvents={data.internal.employeeEvents} />
           </div>
           <aside className="admin-home-widget-column" aria-label="Tình trạng công việc, lịch và chấm công">
             <DashboardWorkChart requests={pending} now={now} />

@@ -2,6 +2,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { AdminHomeDatePicker } from "@/components/admin/admin-home-date-picker";
 import { CollapseButton } from "@/components/user/collapse-button";
+import { UpcomingEmployeeEventList } from "@/components/user/upcoming-employee-events";
 import { ResponsiveTable } from "@/components/ui/primitives";
 import type { AdminDashboardData } from "@/lib/admin-dashboard-api";
 import type { AttendanceData, MyScheduleData } from "@/lib/attendance-api";
@@ -137,18 +138,17 @@ export function DashboardWorkChart({ requests, now }: { requests: RequestResult;
   );
 }
 
-export function DashboardCompanyNotices({ announcements }: { announcements: AdminDashboardData["internal"]["announcements"] }) {
+export function DashboardCompanyNotices({ announcements, employeeEvents }: Pick<AdminDashboardData["internal"], "announcements" | "employeeEvents">) {
   return (
     <section className="user-panel" aria-labelledby="admin-home-notices">
       <header className="user-panel-header">
         <h2 id="admin-home-notices">Thông báo công ty</h2>
-        <div className="user-panel-tools">
-          {announcements.length > 0 && <span className="admin-home-muted">Dữ liệu mẫu</span>}
-          <CollapseButton label="thông báo công ty" />
-        </div>
+        <CollapseButton label="thông báo công ty" />
       </header>
+      <UpcomingEmployeeEventList data={employeeEvents} />
       {announcements.length > 0 ? (
         <div className="user-notice-list">
+          <span className="admin-home-muted">Thông báo mẫu</span>
           {announcements.map((announcement) => {
             const published = new Date(announcement.publishedAt);
             return (

@@ -10,6 +10,12 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ## 2026-12-01
 
+### Phase 4 — Sinh nhật và kỷ niệm ngày vào làm
+
+- Task 11 (HR-31) hoàn tất. API lấy sự kiện của nhân sự đang làm việc trong 30 ngày tính từ hôm nay theo giờ Việt Nam. Áp quyền xem sinh nhật và phạm vi dữ liệu. Dashboard hiển thị ngày diễn ra sự kiện, họ tên và loại sự kiện. Sự kiện 29/02 hiển thị vào 28/02 trong năm không nhuận.
+- Đã mở dashboard 1Office Trial và thấy các bài chúc mừng sinh nhật trong **Thông báo công ty**. Helios hiển thị sự kiện tại khung đó trên trang chủ admin, và tại **Sự kiện nhân sự sắp tới** trên dashboard HCNS. Bảng tin và gửi lời chúc thuộc WP-16.
+- Đã thử trực tiếp trên Safari và API dev với hồ sơ giả lập có sinh nhật hôm nay, kỷ niệm sau hai ngày, hồ sơ đã nghỉ và hồ sơ ngoài khoảng 30 ngày. Đã dọn dữ liệu thử. Typecheck, 664 unit test, 68 E2E và audit strict đạt. Tiếp theo là HR-32 — Danh bạ nhân viên.
+
 ### Phase 4 — Import hồ sơ từ Excel
 
 - Task 11 (HR-29) hoàn tất. Nút **Import** nằm trên thanh công cụ danh sách hồ sơ. Đã xem vị trí nút trực tiếp trên 1Office Trial và dùng [hướng dẫn Import Hồ sơ nhân sự](https://1office.vn/support_feature/import-ho-so-nhan-su) để đối chiếu các bước. Helios dùng hộp thoại import có sẵn để tải mẫu Excel, kiểm tra từng dòng, xem trước và xác nhận nhập.

@@ -1,5 +1,6 @@
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
+import type { UpcomingEmployeeEvents } from "@/lib/employee-events";
 
 type AccountSummary = {
   totalAccounts: number;
@@ -126,11 +127,7 @@ export type AdminDashboardData = {
   };
   internal: {
     announcements: AnnouncementRecord[];
-    birthdays: Array<{
-      name: string;
-      initials: string;
-      date: string;
-    }>;
+    employeeEvents: UpcomingEmployeeEvents | null;
     averageReadRate: number;
   };
   operations: {
@@ -307,7 +304,8 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
     attendanceResult,
     deviceResult,
     settingsResult,
-    announcementResult
+    announcementResult,
+    employeeEventResult
   ] = await Promise.all([
     readData<AccountSummary>("/account-access/summary"),
     readData<EmployeeRecord[]>("/employees"),
@@ -316,7 +314,8 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
     readData<AttendanceSummary>("/attendance/summary"),
     readData<DeviceAuthRequest[]>("/device-auth/requests"),
     readData<AdminSettingsPayload>("/admin-settings"),
-    readData<AnnouncementRecord[]>("/announcements")
+    readData<AnnouncementRecord[]>("/announcements"),
+    readData<UpcomingEmployeeEvents>("/employees/upcoming-events")
   ]);
   const employees = employeeResult.value ?? [];
   const departments = departmentResult.value ?? [];
@@ -341,7 +340,8 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
     attendanceResult,
     deviceResult,
     settingsResult,
-    announcementResult
+    announcementResult,
+    employeeEventResult
   ]
     .filter((result) => result.source === "unavailable" && result.error)
     .map((result) => result.error as string);
@@ -384,8 +384,7 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
     },
     internal: {
       announcements: announcements.slice(0, 3),
-      // No birthday API yet (backlog HR-31); show an empty state instead of sample people.
-      birthdays: [],
+      employeeEvents: employeeEventResult.value,
       averageReadRate: announcements.length
         ? Math.round(announcements.reduce((sum, announcement) => sum + announcement.readRate, 0) / announcements.length)
         : 0

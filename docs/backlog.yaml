@@ -71,7 +71,7 @@ modules:
         title: Bỏ fallback mock-data âm thầm ở dashboard, hiển thị trạng thái lỗi tải dữ liệu
         phase: 0
         status: done
-        note: Dashboard admin/HCNS, cảnh báo duyệt, device-auth không còn thay dữ liệu giả khi API lỗi; sinh nhật hiện trạng thái rỗng tới HR-31. Mock phía API (posts, announcements...) thuộc WP/NT
+        note: Dashboard admin/HCNS, cảnh báo duyệt, device-auth không còn thay dữ liệu giả khi API lỗi; sự kiện nhân sự lấy dữ liệu thật qua HR-31. Mock phía API (posts, announcements...) thuộc WP/NT
       - id: CORE-07
         title: ESLint + Prettier cho web và api
         phase: 0
@@ -575,9 +575,11 @@ modules:
         note: POST /exports type "employees" (phạm vi dữ liệu, lọc status — nhận danh sách — và departmentId); nút Export trên thanh công cụ danh bạ theo tab đang chọn. Export các dòng đang chọn vẫn là CSV phía trình duyệt
         depends: [CORE-19]
       - id: HR-31
-        title: Sinh nhật / kỷ niệm ngày vào làm sắp tới (đang mock)
+        title: Sinh nhật / kỷ niệm ngày vào làm sắp tới
         api: ["GET /employees/upcoming-events"]
-        status: todo
+        ui: /user, /hcns
+        status: done
+        note: 30 ngày tính từ hôm nay theo giờ Việt Nam. Quyền hr.dashboard.birthdays.view và phạm vi dữ liệu. Chỉ trả ngày diễn ra, tên và loại sự kiện. Ngày 29/02 hiển thị vào 28/02 trong năm không nhuận.
       - id: HR-32
         title: Danh bạ nhân viên cho user thường (giới hạn trường)
         api: ["GET /directory"]

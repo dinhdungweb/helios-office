@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, ForbiddenException, Get, Param, Patch, Post, Query, Res, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, ForbiddenException, Get, Header, Param, Patch, Post, Query, Res, UseGuards } from "@nestjs/common";
 import type { Response } from "express";
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import { CurrentUser } from "../auth/current-user.decorator";
@@ -8,6 +8,7 @@ import { PermissionGuard } from "../auth/permission.guard";
 import { RequireAnyPermission, RequirePermissions } from "../auth/permissions.decorator";
 import { IMAGE_MIME_TYPES } from "../../common/files/file-purposes";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
+import { EMPLOYEE_EVENTS_PERMISSION, EmployeeEventsService } from "./employee-events.service";
 import { EMPLOYEE_DIRECTORY_KEYS, EMPLOYEE_MANAGE_KEYS } from "./employee-permissions";
 import { AttachEmployeeDocumentDto, CreateEmployeeDto, LinkEmployeeAccountDto, UpdateEmployeeDto } from "./employees.dto";
 import { ProfileChangeDto } from "./my-profile.dto";
@@ -28,7 +29,8 @@ export class EmployeesController {
     private readonly employeesService: EmployeesService,
     private readonly dataScope: DataScopeService,
     private readonly salaryProfiles: SalaryProfilesService,
-    private readonly myProfile: MyProfileService
+    private readonly myProfile: MyProfileService,
+    private readonly employeeEvents: EmployeeEventsService
   ) {}
 
   @Get()
@@ -135,6 +137,14 @@ export class EmployeesController {
   async removeDocument(@Param("id") id: string, @Param("documentId") documentId: string, @CurrentUser() user: AuthenticatedUser) {
     const scope = await this.dataScope.resolve(user, MANAGE_KEYS);
     return this.employeesService.removeDocument(id, documentId, user.account?.employeeId ?? undefined, scope);
+  }
+
+  @Get("upcoming-events")
+  @Header("Cache-Control", "private, no-store")
+  @RequirePermissions(EMPLOYEE_EVENTS_PERMISSION)
+  @ApiOkResponse({ description: "Birthdays and work anniversaries in scope, from today through the next 29 days in Vietnam time." })
+  upcomingEvents(@CurrentUser() user: AuthenticatedUser) {
+    return this.employeeEvents.upcoming(user);
   }
 
   @Get(":id")
