@@ -21181,8 +21181,26 @@ small {
   margin: var(--space-8) var(--space-8) 0;
 }
 
-.account-dialog.employee-termination-dialog {
+.account-dialog.employee-termination-dialog,
+.account-dialog.my-profile-update-dialog {
   width: min(520px, calc(100vw - 32px));
+}
+
+.my-profile-update-dialog .employee-date-menu,
+.my-profile-update-dialog .leave-reason-menu {
+  position: relative;
+  inset: auto;
+}
+
+.my-profile-update-dialog .employee-date-menu {
+  max-width: 100%;
+}
+
+.employee-date-menu header .form-date-year {
+  width: auto;
+  min-height: 28px;
+  padding: 0 var(--space-3);
+  font-size: var(--font-size-sm);
 }
 
 .employee-termination-content,

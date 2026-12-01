@@ -1,10 +1,11 @@
 import { Injectable } from "@nestjs/common";
 import type { Prisma, Request } from "@prisma/client";
+import type { AuthenticatedUser } from "../../auth/auth.types";
 
 // What each request type adds to the engine (docs/design/approval-engine.md §6). A type's module
 // registers its handler on init; the engine and the requests API look handlers up by type.
 
-export const REQUEST_TYPES = ["leave", "absence", "overtime", "checkin_out", "shift_change", "resignation", "business_trip", "proposal", "personnel_decision"] as const;
+export const REQUEST_TYPES = ["leave", "absence", "overtime", "checkin_out", "shift_change", "resignation", "business_trip", "proposal", "personnel_decision", "profile_change"] as const;
 export type RequestType = (typeof REQUEST_TYPES)[number];
 
 // Prefix of the request code, e.g. NP-2026-000123.
@@ -17,7 +18,8 @@ export const REQUEST_CODE_PREFIX: Record<RequestType, string> = {
   resignation: "TV",
   business_trip: "CT",
   proposal: "DX",
-  personnel_decision: "QD"
+  personnel_decision: "QD",
+  profile_change: "HS"
 };
 
 export const REQUEST_TYPE_LABEL: Record<RequestType, string> = {
@@ -29,7 +31,8 @@ export const REQUEST_TYPE_LABEL: Record<RequestType, string> = {
   resignation: "Đơn xin thôi việc",
   business_trip: "Đơn công tác",
   proposal: "Đề xuất",
-  personnel_decision: "Quyết định nhân sự"
+  personnel_decision: "Quyết định nhân sự",
+  profile_change: "Đề nghị cập nhật hồ sơ"
 };
 
 export function isRequestType(value: unknown): value is RequestType {
@@ -66,6 +69,8 @@ export interface RequestTypeHandler<P = Record<string, unknown>> {
   prepare(payload: unknown, context: HandlerContext & { requestId?: string }): Promise<{ payload: P; summary: RequestSummary }>;
   conditionFields(): ConditionFieldDef[];
   conditionRecord(request: Request): Record<string, unknown>;
+  present?(request: Request, user: AuthenticatedUser): Promise<{ payload: Record<string, unknown>; canDecide?: boolean }>;
+  authorizeDecision?(request: Request, context: HandlerContext): Promise<void>;
   // Submitted (also resubmitted): e.g. reserve leave days.
   onSubmitted?(request: Request, context: HandlerContext): Promise<void>;
   // Rejected, returned, recalled or cancelled before approval: release what onSubmitted took.

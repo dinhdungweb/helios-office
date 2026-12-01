@@ -31,6 +31,7 @@ import { FileCleanupService } from "./file-cleanup.service";
 import { LeaveAccrualScheduler } from "./leave-accrual.scheduler";
 import { ApprovalOverdueScheduler } from "./approval-overdue.scheduler";
 import { PersonnelDecisionScheduler } from "./personnel-decision.scheduler";
+import { ProfileChangesModule } from "../modules/employees/profile-changes.module";
 import { PersonnelDecisionsModule } from "../modules/personnel-decisions/personnel-decisions.module";
 import { EmployeeTerminationScheduler } from "./employee-termination.scheduler";
 
@@ -65,7 +66,8 @@ import { EmployeeTerminationScheduler } from "./employee-termination.scheduler";
     AttendanceRequestsModule,
     ProposalsModule,
     // HR-19: approved decisions applied on their effective date.
-    PersonnelDecisionsModule
+    PersonnelDecisionsModule,
+    ProfileChangesModule
   ],
   providers: [WorkerRuntime, RealtimeEmitter, NotificationDeliveryService, NotificationsProcessor, EmailProcessor, ImportExportProcessor, AttendanceRecalcProcessor, FileCleanupService, AttendanceReminderScheduler, LeaveAccrualScheduler, ApprovalOverdueScheduler, PersonnelDecisionScheduler, EmployeeTerminationScheduler],
   exports: [WorkerRuntime]

@@ -19,6 +19,7 @@ import { EmployeeTerminationPanel } from "@/components/user/employee-termination
 import { redirect } from "next/navigation";
 import { OvertimeRequestCreateBoard } from "@/components/user/overtime-request-create-board";
 import { PersonnelDirectoryBoard } from "@/components/user/personnel-directory-board";
+import { MyProfile } from "@/components/user/my-profile";
 import { ProfileBoard, type ProfileTabKey } from "@/components/user/profile-board";
 import { ResignationRequestCreateBoard } from "@/components/user/resignation-request-create-board";
 import { SalaryBoard } from "@/components/user/salary-board";
@@ -546,7 +547,10 @@ export default async function UserPage({ searchParams }: UserPageProps) {
     params?.customMenu === "user-profile" ||
     params?.customMenu === "employee-profile"
   ) {
-    return <UserProfile activeTab={resolveProfileTab(params)} employeeId={params.employeeId} />;
+    const activeTab = resolveProfileTab(params);
+    return params.customMenu === "employee-profile" && params.employeeId
+      ? <UserProfile activeTab={activeTab} employeeId={params.employeeId} />
+      : <MyProfile activeTab={activeTab} />;
   }
 
   return <UserHome />;

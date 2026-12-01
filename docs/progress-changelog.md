@@ -10,6 +10,14 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ## 2026-12-01
 
+### Phase 4 — Hồ sơ và hợp đồng của tôi
+
+- Task 8, phần giao diện: trên Safari đã kiểm tra thanh công cụ, modal Cho nghỉ việc và chọn ngày bằng bộ chọn dùng chung. Commit `927085f`.
+- Task 9 (HR-27, HR-28, CT-14): hồ sơ và hợp đồng lấy dữ liệu từ phiên đăng nhập. Nhân viên lưu trực tiếp điện thoại, email cá nhân và địa chỉ hiện tại. Các trường trong danh mục đề nghị đi qua engine, mỗi đơn cập nhật một trường. Payload mã hoá giá trị và lý do. Khi HCNS duyệt, hệ thống áp thay đổi, ghi audit và thêm quá trình công tác nếu đổi phòng ban, vị trí hoặc chức danh.
+- Safari cục bộ: mở hồ sơ, sơ yếu lý lịch, lịch sử lương, danh sách và chi tiết hợp đồng. Lưu số điện thoại, chọn năm và ngày sinh, gửi đề nghị, duyệt bằng tài khoản HCNS thử, rồi mở hồ sơ để xác nhận ngày sinh đã cập nhật. Đã kiểm tra lại sau khi sửa lớp CSS phủ lên nút modal, vùng lịch bị cắt và nội dung lý do bị giữ khi đổi chế độ. Màn cấu hình loại quy trình còn cần kiểm tra trực tiếp trên Safari.
+- API cục bộ: thử với nhân viên, HCNS và quản lý. Kiểm tra quyền xem hợp đồng, dữ liệu nhạy cảm được mã hoá, từ chối và duyệt theo quyền, ghi quá trình công tác và audit. Đã dọn tài khoản và quy trình thử. Typecheck đạt, lint 0 lỗi và 88 cảnh báo, 642 unit và 57 E2E pass, audit strict 0 lỗi.
+- Trước khi nhận đơn thật, cấu hình một quy trình đang hoạt động cho “Đề nghị cập nhật hồ sơ” và giao bước cho HCNS có quyền đúng phạm vi. Task 10 tiếp theo gồm mẫu hợp đồng, sinh DOCX và cảnh báo hết hạn.
+
 ### Phase 4 — Quyết định nhân sự và luồng nghỉ việc
 
 - Task 7 (HR-18, HR-19): thử Safari với form hồ sơ và quyết định đã áp dụng. Thử API với tài khoản kiểm thử tạm từ tạo đến duyệt, áp điều chuyển và đọc quá trình công tác.

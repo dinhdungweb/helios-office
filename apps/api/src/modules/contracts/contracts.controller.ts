@@ -28,6 +28,11 @@ export class ContractsController {
     return this.contracts.list(user, query);
   }
 
+  @Get("me")
+  mine(@CurrentUser() user: AuthenticatedUser) {
+    return this.contracts.mine(user);
+  }
+
   @Get(":id")
   @ApiOkResponse({ description: "One contract with its appendices, scans and (when allowed) salary." })
   detail(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {

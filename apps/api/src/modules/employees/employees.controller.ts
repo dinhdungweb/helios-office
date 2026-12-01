@@ -9,6 +9,8 @@ import { RequireAnyPermission, RequirePermissions } from "../auth/permissions.de
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import { EMPLOYEE_DIRECTORY_KEYS, EMPLOYEE_MANAGE_KEYS } from "./employee-permissions";
 import { AttachEmployeeDocumentDto, CreateEmployeeDto, LinkEmployeeAccountDto, UpdateEmployeeDto } from "./employees.dto";
+import { ProfileChangeDto } from "./my-profile.dto";
+import { MyProfileService } from "./my-profile.service";
 import { EmployeesService } from "./employees.service";
 import { SalaryProfilesService } from "../salary-profiles/salary-profiles.service";
 
@@ -24,7 +26,8 @@ export class EmployeesController {
   constructor(
     private readonly employeesService: EmployeesService,
     private readonly dataScope: DataScopeService,
-    private readonly salaryProfiles: SalaryProfilesService
+    private readonly salaryProfiles: SalaryProfilesService,
+    private readonly myProfile: MyProfileService
   ) {}
 
   @Get()
@@ -43,6 +46,21 @@ export class EmployeesController {
       throw new ForbiddenException("Cần quyền quản lý lương trong phạm vi để nhập lương khi tạo hồ sơ.");
     }
     return this.employeesService.create(body, user.account?.employeeId ?? undefined, scope);
+  }
+
+  @Get("me")
+  me(@CurrentUser() user: AuthenticatedUser) {
+    return this.myProfile.get(user);
+  }
+
+  @Patch("me")
+  updateMyContact(@CurrentUser() user: AuthenticatedUser, @Body() dto: unknown) {
+    return this.myProfile.contact(user, dto);
+  }
+
+  @Post("me/change-requests")
+  requestMyProfileChange(@CurrentUser() user: AuthenticatedUser, @Body() dto: ProfileChangeDto) {
+    return this.myProfile.request(user, dto);
   }
 
   @Patch(":id")

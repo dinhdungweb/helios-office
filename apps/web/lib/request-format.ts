@@ -312,7 +312,8 @@ export const REQUEST_TYPE_OPTIONS: Array<{ type: string; label: string }> = [
   { type: "resignation", label: "Đơn xin thôi việc" },
   { type: "business_trip", label: "Đơn công tác" },
   { type: "proposal", label: "Đề xuất" },
-  { type: "personnel_decision", label: "Quyết định nhân sự" }
+  { type: "personnel_decision", label: "Quyết định nhân sự" },
+  { type: "profile_change", label: "Đề nghị cập nhật hồ sơ" }
 ];
 
 // Phase 3b task 12: business trips (LV-22), proposals (LV-23), department leave calendar (LV-25).

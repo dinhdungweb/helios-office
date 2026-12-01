@@ -36,6 +36,8 @@ export function typeFact(request: RequestDetail): { label: string; value: string
       return { label: "Nơi công tác", value: (payload as Partial<BusinessTripPayload>).destination ?? "" };
     case "proposal":
       return { label: "Tổng tiền", value: formatMoney((payload as Partial<ProposalPayload>).totalAmount ?? 0) };
+    case "profile_change":
+      return { label: "Thông tin cần cập nhật", value: String(payload.label ?? "") };
     case "personnel_decision":
       return { label: "Quyết định", value: `${String(payload.kindLabel ?? "")} ${String(payload.number ?? "")} — hiệu lực ${formatDate(String(payload.effectiveDate ?? ""))}` };
     default:
@@ -88,6 +90,18 @@ function table(request: RequestDetail): Table | null {
           ...(item.days ?? []).map((day) => ({ key: day.date, cells: [formatDate(day.date), day.fromTime ? `Từ ${day.fromTime}` : day.toTime ? `Đến ${day.toTime}` : "Cả ngày", day.shiftCode] })),
           { key: "info", cells: ["Phương tiện / chi phí", item.transport || "—", item.estimatedCost ? formatMoney(item.estimatedCost) : "—"] }
         ]
+      };
+    }
+    case "profile_change": {
+      const show = (value: unknown) => value
+        ? payload.field === "birthDate" ? formatDate(String(value)) : String(value)
+        : "—";
+      return {
+        label: "Nội dung cập nhật hồ sơ",
+        headers: payload.restricted ? ["Thông tin", "Giá trị"] : ["Thông tin", "Trong hồ sơ", "Đề nghị"],
+        rows: [{ key: "profile-change", cells: payload.restricted
+          ? [String(payload.label ?? ""), "Giới hạn quyền xem"]
+          : [String(payload.label ?? ""), show(payload.before), show(payload.proposed)] }]
       };
     }
     case "personnel_decision": {

@@ -38,6 +38,7 @@ type FormDatePickerProps = {
   onValueChange?: (value: string) => void;
   placeholder: string;
   required?: boolean;
+  yearRange?: { from: number; to: number };
 };
 
 type FormCheckboxProps = Omit<InputHTMLAttributes<HTMLInputElement>, "className" | "type"> & {
@@ -210,7 +211,7 @@ export function FormSelect({
   );
 }
 
-export function FormDatePicker({ defaultValue = "", disabled = false, name, onValueChange, placeholder, required = false }: FormDatePickerProps) {
+export function FormDatePicker({ defaultValue = "", disabled = false, name, onValueChange, placeholder, required = false, yearRange }: FormDatePickerProps) {
   const initialDate = parseDateValue(defaultValue) ?? new Date();
   const [isOpen, setIsOpen] = useState(false);
   const [placement, setPlacement] = useState<"above" | "below">("below");
@@ -295,11 +296,25 @@ export function FormDatePicker({ defaultValue = "", disabled = false, name, onVa
       {isOpen ? (
         <div className={joinClassNames("form-date-menu", "employee-date-menu", `is-${placement}`)} id={menuId} role="dialog" aria-label={placeholder}>
           <header>
-            <button type="button" aria-label="Tháng trước" onClick={() => setViewDate((date) => new Date(date.getFullYear(), date.getMonth() - 1, 1))}>
+            <button type="button" aria-label="Tháng trước" disabled={Boolean(yearRange && viewDate.getFullYear() <= yearRange.from && viewDate.getMonth() === 0)} onClick={() => setViewDate((date) => new Date(date.getFullYear(), date.getMonth() - 1, 1))}>
               <CaretDown size={18} weight="duotone" aria-hidden="true" />
             </button>
-            <strong>{String(viewDate.getMonth() + 1).padStart(2, "0")}/{viewDate.getFullYear()}</strong>
-            <button type="button" aria-label="Tháng sau" onClick={() => setViewDate((date) => new Date(date.getFullYear(), date.getMonth() + 1, 1))}>
+            {yearRange ? (
+              <strong>
+                {String(viewDate.getMonth() + 1).padStart(2, "0")}/
+                <select
+                  aria-label="Năm"
+                  className="form-date-year"
+                  value={viewDate.getFullYear()}
+                  onChange={(event) => setViewDate(new Date(Number(event.target.value), viewDate.getMonth(), 1))}
+                >
+                  {Array.from({ length: yearRange.to - yearRange.from + 1 }, (_, index) => yearRange.to - index).map((year) => (
+                    <option key={year} value={year}>{year}</option>
+                  ))}
+                </select>
+              </strong>
+            ) : <strong>{String(viewDate.getMonth() + 1).padStart(2, "0")}/{viewDate.getFullYear()}</strong>}
+            <button type="button" aria-label="Tháng sau" disabled={Boolean(yearRange && viewDate.getFullYear() >= yearRange.to && viewDate.getMonth() === 11)} onClick={() => setViewDate((date) => new Date(date.getFullYear(), date.getMonth() + 1, 1))}>
               <CaretDown size={18} weight="duotone" aria-hidden="true" />
             </button>
           </header>

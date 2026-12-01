@@ -1,0 +1,39 @@
+import { redirect } from "next/navigation";
+import { ProfileBoard, type ProfileTabKey } from "@/components/user/profile-board";
+import { MyProfileUpdate } from "@/components/user/my-profile-update";
+import { UserFrame } from "@/components/user/user-frame";
+import { getMyContracts, getMyProfile } from "@/lib/my-profile-api";
+import { getWorkHistory } from "@/lib/work-history-api";
+
+export async function MyProfile({ activeTab = "overview" }: { activeTab?: ProfileTabKey }) {
+  if (activeTab === "furlough") redirect("/user/requests/balances");
+  const [profile, contracts] = await Promise.all([
+    getMyProfile(), activeTab === "work" ? getMyContracts() : null
+  ]);
+  const data = profile.data;
+  if (!data) {
+    return (
+      <UserFrame activeModule="profile" title="Hồ sơ của tôi">
+        <main className="employee-profile-page">
+          <section className="account-api-banner" role="alert">{profile.error}</section>
+        </main>
+      </UserFrame>
+    );
+  }
+
+  const work = activeTab === "work" ? await getWorkHistory(data.employee.id) : null;
+  return (
+    <UserFrame activeModule="profile" title={data.employee.fullName}>
+      <ProfileBoard
+        activeTab={activeTab}
+        employee={data.employee}
+        selfService={<MyProfileUpdate profile={data.employee.profileData} records={data.records} options={data.options} />}
+        records={{ ...data.records, permissions: { ...data.records.permissions, canManage: false, canManageSensitive: false } }}
+        salary={{ history: { ...data.salary, permissions: { ...data.salary.permissions, canManage: false } }, components: [] }}
+        workHistory={work ? work.ok ? { history: work.data } : { history: null, error: work.error } : undefined}
+        ownContracts={contracts?.data}
+        ownContractsError={contracts?.error}
+      />
+    </UserFrame>
+  );
+}

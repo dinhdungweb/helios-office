@@ -276,7 +276,8 @@ export class RequestsService {
     if (!access.canView) throw new NotFoundException("Không tìm thấy đơn.");
 
     const me = user.account?.employeeId ?? null;
-    const myStep = me
+    const presentation = await this.registry.get(request.type)?.present?.(request, user);
+    const myStep = me && presentation?.canDecide !== false
       ? request.steps.find((step) => step.status === "active" && step.assignees.some((item) => item.employeeId === me && item.status === "pending"))
       : undefined;
     const node = myStep ? parseFlow(request.workflowVersion?.flowDefinition).nodes.find((item) => item.id === myStep.nodeId) : undefined;
@@ -290,7 +291,7 @@ export class RequestsService {
 
     return {
       ...this.summary(request),
-      payload: request.payload,
+      payload: presentation?.payload ?? request.payload,
       requester: request.requester,
       workflow: request.workflowVersion
         ? { id: request.workflowVersion.workflow.id, name: request.workflowVersion.workflow.name, version: request.workflowVersion.version }
@@ -319,10 +320,10 @@ export class RequestsService {
         canForward: Boolean(myStep) && node?.approvalConfig?.allowForward !== false,
         canManageFollowers: isRequester,
         canAttach: isRequester && editable,
-        canEdit: isRequester && editable,
+        canEdit: isRequester && editable && request.type !== "profile_change",
         canSubmit: isRequester && editable,
         canRecall: isRequester && request.status === "pending" && !request.steps.some((step) => step.status === "active" && step.assignees.some((item) => item.status !== "pending")),
-        canCancel: (isRequester && ["draft", "returned", "pending"].includes(request.status)) || (access.canManage && !["rejected", "cancelled"].includes(request.status)),
+        canCancel: (isRequester && ["draft", "returned", "pending"].includes(request.status)) || (access.canManage && !["rejected", "cancelled"].includes(request.status) && (request.type !== "profile_change" || request.status !== "approved")),
         myStepId: myStep?.id ?? null,
         canReturn: Boolean(myStep) && node?.approvalConfig?.allowReturn !== false,
         canComment: access.canComment

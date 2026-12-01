@@ -543,17 +543,16 @@ modules:
         depends: [CORE-21]
       - id: HR-27
         title: Hồ sơ của tôi (bỏ mock ở profile-board)
-        api: ["GET /employees/me"]
+        api: ["GET /employees/me", "PATCH /employees/me"]
         ui: /user/profile
-        status: todo
+        status: done
+        note: "SĐT, email cá nhân và địa chỉ hiện tại cập nhật ngay, có audit theo tên trường. Dữ liệu giấy tờ, số tài khoản và lương dùng bộ đọc riêng theo phiên đăng nhập."
       - id: HR-28
         title: Nhân viên gửi yêu cầu cập nhật hồ sơ, HR duyệt
-        api:
-          - "POST /employees/me/change-requests"
-          - "GET /employee-change-requests"
-          - "POST /employee-change-requests/:id/approve"
-          - "POST /employee-change-requests/:id/reject"
-        status: todo
+        api: ["POST /employees/me/change-requests"]
+        ui: /user/profile
+        status: done
+        note: "Đơn profile_change đi qua hộp đơn và bước duyệt chung LV-03/LV-04/AP-14. Mỗi đơn đề nghị một trường trong danh mục form. Số và lý do nằm trong payload mã hoá. Cần quy trình đang hoạt động giao cho HCNS có quyền trong phạm vi."
         depends: [HR-27]
       - id: HR-29
         title: Import hồ sơ từ Excel
@@ -680,7 +679,8 @@ modules:
       - id: CT-14
         title: Hợp đồng của tôi
         api: ["GET /contracts/me"]
-        status: todo
+        ui: /user/profile?tab=work
+        status: done
       - id: CT-15
         title: Import / export hợp đồng
         status: todo

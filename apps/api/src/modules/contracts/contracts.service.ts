@@ -119,6 +119,19 @@ export class ContractsService {
     return rows.map((row) => this.summary(row, names, now)).filter((row) => !query.status || row.status === query.status);
   }
 
+  async mine(user: AuthenticatedUser) {
+    const employeeId = user.account?.employeeId;
+    if (!employeeId) throw new ForbiddenException("Tài khoản chưa gắn hồ sơ nhân sự.");
+    const rows = await this.prisma.contract.findMany({
+      where: { employeeId },
+      include: contractInclude,
+      orderBy: [{ startDate: "desc" }, { createdAt: "desc" }]
+    });
+    const names = await this.names(rows);
+    const now = today();
+    return rows.map((row) => this.summary(row, names, now));
+  }
+
   async detail(user: AuthenticatedUser, id: string) {
     const row = await this.load(user, id, "view");
     const names = await this.names([row]);

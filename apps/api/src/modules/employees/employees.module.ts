@@ -2,6 +2,9 @@ import { Module } from "@nestjs/common";
 import { AdminSettingsModule } from "../admin-settings/admin-settings.module";
 import { AuthModule } from "../auth/auth.module";
 import { EmployeeRecordsModule } from "../employee-records/employee-records.module";
+import { RequestsModule } from "../requests/requests.module";
+import { MyProfileService } from "./my-profile.service";
+import { ProfileChangesModule } from "./profile-changes.module";
 import { SalaryProfilesModule } from "../salary-profiles/salary-profiles.module";
 import { DepartmentsController } from "./departments.controller";
 import { EmployeeDocumentFilePolicy } from "./employee-document-file.policy";
@@ -10,9 +13,9 @@ import { EmployeesService } from "./employees.service";
 import { JobCatalogController } from "./job-catalog.controller";
 
 @Module({
-  imports: [AuthModule, AdminSettingsModule, EmployeeRecordsModule, SalaryProfilesModule],
+  imports: [AuthModule, AdminSettingsModule, EmployeeRecordsModule, SalaryProfilesModule, RequestsModule, ProfileChangesModule],
   controllers: [EmployeesController, DepartmentsController, JobCatalogController],
-  providers: [EmployeesService, EmployeeDocumentFilePolicy],
+  providers: [EmployeesService, EmployeeDocumentFilePolicy, MyProfileService],
   exports: [EmployeesService]
 })
 export class EmployeesModule {}
