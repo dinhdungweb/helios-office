@@ -79,6 +79,15 @@ export async function getPersonnelContractDirectoryData(): Promise<PersonnelCont
   }
 }
 
+export async function getContractTransferTypes() {
+  type TransferType = { type: string; columns: Array<{ key: string; header: string }> };
+  const [imports, exports] = await Promise.all([
+    requestJson<TransferType[]>("/imports/types").catch(() => []),
+    requestJson<TransferType[]>("/exports/types").catch(() => [])
+  ]);
+  return { importType: imports.find(({ type }) => type === "contracts") ?? null, canExport: exports.some(({ type }) => type === "contracts") };
+}
+
 export async function getPersonnelContractDetailData(contractId?: string | null): Promise<PersonnelContractDetailData> {
   const id = contractId?.trim();
   if (!id || !/^[\w-]+$/.test(id)) return { contract: null, source: "api" };

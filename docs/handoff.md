@@ -7,7 +7,7 @@
 - **`main`:** Phase 0–3 đã đóng (Phase 3 đóng 2026-11-30). Phase 2 có 33/33 item `done` nhưng chưa đóng: còn task 24 (đối chiếu một tháng log máy chấm công thật với bảng HR tính tay), xem `docs/plans/phase-2.md`.
 - **Kiểm thử giao diện Phase 3b:** Codex, PR #7, `docs/test-reports/phase-3b-ui.md` (25/26 PASS; lỗi bộ lọc loại đơn đã sửa ở nhánh `fix/LV-03-type-filter`).
 - **Môi trường Codex riêng:** thư mục `../helios-office-task10`, DB `helios_task10`, Redis db 10, realm `helios-office-task10`, API :4100, web :3100.
-- **Phase 4 (hồ sơ mở rộng & hợp đồng):** đang làm trên nhánh `feat/phase-4` (chưa mở PR). Xong task 1–10. Task 10 đã áp migration dev, thử Safari luồng mẫu và bảng hết hạn, đọc nội dung Word qua MinIO và thử worker ở các mốc 30/15/7 ngày. Task 9 đã thử trên Safari luồng lưu liên hệ, gửi và duyệt ngày sinh, xem hợp đồng. API đã thử quyền bản thân / HCNS / quản lý và dọn dữ liệu thử. Task 7 commit `9c082e0`; mở form hồ sơ và chi tiết quyết định trên Safari, thử tạo → duyệt → áp dụng quyết định điều chuyển → đọc lịch sử qua API với hồ sơ thử riêng. Task 8 đã thử form HR, hai nguồn lập lịch, hoàn tác và khóa tài khoản qua API và worker.
+- **Phase 4 (hồ sơ mở rộng & hợp đồng):** đang làm trên nhánh `feat/phase-4` (chưa mở PR). Xong phần triển khai task 1–11, đạt 52/53 mục. CT-15 đã thử nhập và xuất Excel trên Safari với HCNS, xác minh file xuất trên MinIO và audit qua DB. Task 10 đã áp migration dev, thử Safari luồng mẫu và bảng hết hạn, đọc nội dung Word qua MinIO và thử worker ở các mốc 30/15/7 ngày. Task 9 đã thử trên Safari luồng lưu liên hệ, gửi và duyệt ngày sinh, xem hợp đồng. API đã thử quyền bản thân / HCNS / quản lý và dọn dữ liệu thử. Task 7 commit `9c082e0`; mở form hồ sơ và chi tiết quyết định trên Safari, thử tạo → duyệt → áp dụng quyết định điều chuyển → đọc lịch sử qua API với hồ sơ thử riêng. Task 8 đã thử form HR, hai nguồn lập lịch, hoàn tác và khóa tài khoản qua API và worker.
 - **Bản sửa UI theo 1Office:** commit cục bộ `a5078a3` ở nhánh riêng `fix/AP-17-request-ui` trong workspace Codex. Chưa push.
 
 ## Nguồn sự thật
@@ -24,7 +24,7 @@
 
 ## Việc tiếp theo (theo thứ tự)
 
-1. **Phase 4 task 11**. HR-07, HR-20 đến HR-22, HR-29, HR-31 đến HR-34 và HR-36 đã xong. Tiếp theo là CT-15 (import / export hợp đồng). Phụ lục hợp đồng hiện ghi điều khoản vào quá trình công tác. Áp điều khoản vào hồ sơ vẫn còn mở, riêng quyết định điều chuyển đã có.
+1. **Rà soát CORE-21 để chốt Phase 4.** Đối chiếu toàn bộ đường đọc, ghi, audit và chuyển dữ liệu cũ của CCCD, ngân hàng và lương với tiêu chí backlog. Phụ lục hợp đồng hiện ghi điều khoản vào quá trình công tác. Áp điều khoản vào hồ sơ vẫn còn mở, riêng quyết định điều chuyển đã có.
    - HR-34 thêm tab **Lịch sử thay đổi** trên hồ sơ quản lý. API kiểm tra `employees.department.manage` trong phạm vi. Chỉ các giá trị công việc nằm trong danh sách cho phép được hiển thị trước và sau.
    - HR-33 đã chuyển phản hồi mặc định của `GET /employees` sang phân trang. Các màn cần mảng cũ dùng `?view=legacy`. Bộ lọc hồ sơ nằm trên URL và cũng được áp dụng khi export.
    - Để dùng đơn Task 9, quản trị mở Cài đặt quy trình duyệt, bật loại “Đề nghị cập nhật hồ sơ” và chỉ định HCNS có quyền trong phạm vi. Đơn giấy tờ, thuế, BHXH và tài khoản ngân hàng cần quyền quản lý dữ liệu nhạy cảm. Giao diện cấu hình loại mới còn cần kiểm tra trực tiếp trên Safari.

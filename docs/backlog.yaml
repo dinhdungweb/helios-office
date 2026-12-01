@@ -705,7 +705,9 @@ modules:
         status: done
       - id: CT-15
         title: Import / export hợp đồng
-        status: todo
+        status: done
+        ui: /apps/personnel-contract-contract
+        note: "Excel qua CORE-18/19. Nhập sau bước xem trước, báo lỗi theo dòng, kiểm tra lại quyền và thời hạn trước khi ghi, có audit và quá trình công tác. Xuất theo bộ lọc hoặc dòng được chọn, giới hạn theo phạm vi quyền, loại trừ dữ liệu lương."
         depends: [CORE-18, CORE-19]
 
   # ---------------------------------------------------------------------------

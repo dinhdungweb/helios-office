@@ -10,6 +10,13 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ## 2026-12-01
 
+### Phase 4 — Nhập và xuất hợp đồng Excel
+
+- CT-15 hoàn tất. Trên **Nhân sự → Hợp đồng**, HCNS dùng **Import** để tải mẫu, xem trước và xác nhận các dòng hợp lệ. **Export** xuất danh sách theo bộ lọc hoặc các dòng được chọn. File chỉ gồm thông tin hợp đồng và tổ chức trong phạm vi quyền.
+- Đã đối chiếu vị trí và thứ tự **Export → Import → Cài đặt** trên 1Office Trial. Chưa xem được nội dung hộp thoại nhập của Trial. Helios dùng hộp thoại nhập Excel dùng chung.
+- Đã thử trên Safari với tài khoản HCNS. Từ bốn dòng, hệ thống nhập một hợp đồng và báo ba lỗi gồm ngày sai, mã trùng và thời hạn chồng. Đã xuất một dòng, đọc lại file từ MinIO và kiểm tra quyền, audit, lịch sử công tác, tạo đồng thời và gia hạn qua API thật.
+- Phase 4 đạt 52/53 mục. Còn CORE-21 ở trạng thái `partial`.
+
 ### Phase 4 — Ghim cột thao tác danh sách nhân sự
 
 - HR-36 hoàn tất. Cột **Sửa hồ sơ** nằm ở mép phải vùng cuộn của bảng. Trên Safari với tài khoản HCNS đã kéo bảng từ đầu đến cuối, kiểm tra vị trí nút ở mức zoom 100% và 200%, mở đúng form sửa rồi thử chọn dòng và mở bộ lọc.

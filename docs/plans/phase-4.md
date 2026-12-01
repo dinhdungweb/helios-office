@@ -18,7 +18,7 @@ Nhánh: `feat/phase-4`. Thiết kế (đã duyệt 2026-11-30): [employee-profil
 | 8 | HR-17, AU-22 | Luồng nghỉ việc chung, job khoá tài khoản, nối LV-21 | Unit + thử API | ✅ 2026-12-01: Safari mở được form HR cho nghỉ. Thử API thật với tài khoản thử: lên lịch, chống trùng, hoàn tác, duyệt và hủy đơn thôi việc, khóa ngay và worker tự khóa. |
 | 9 | HR-27, HR-28, CT-14 | Hồ sơ của tôi, đơn `profile_change`, hợp đồng của tôi | E2E quyền bản thân / HR / quản lý | ✅ 2026-12-01: API thử ba vai trò. Safari lưu liên hệ, gửi và duyệt ngày sinh, mở hợp đồng. Bật quy trình HCNS trước khi nhận đơn thật. |
 | 10 | CT-10, CT-11, CT-13 | Mẫu hợp đồng, sinh .docx, cảnh báo hết hạn 30 / 15 / 7 ngày | Unit + job | ✅ 2026-12-01: Safari thử tải mẫu lên và sinh Word; API xác minh nội dung và quyền tải. Worker thật gửi đủ ba mốc và chống trùng. |
-| 11 | HR-07, HR-20 → HR-22, HR-29, HR-31 → HR-34, HR-36, CT-15 | Phần còn lại: tài liệu, khen thưởng / kỷ luật / phúc lợi, import, danh bạ (gộp route chọn người), sinh nhật, tìm kiếm server, lịch sử hồ sơ, export hợp đồng | Unit + e2e guard | |
+| 11 | HR-07, HR-20 → HR-22, HR-29, HR-31 → HR-34, HR-36, CT-15 | Phần còn lại: tài liệu, khen thưởng / kỷ luật / phúc lợi, import, danh bạ (gộp route chọn người), sinh nhật, tìm kiếm server, lịch sử hồ sơ, export hợp đồng | Unit + e2e guard | ✅ 2026-12-01. CT-15 đã thử trên Safari và xác minh file Excel từ worker thật, quyền của nhân viên thử và audit. |
 
 ## Tiêu chí hoàn thành (roadmap)
 

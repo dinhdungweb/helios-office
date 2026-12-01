@@ -11,6 +11,7 @@ import { SALARY_PII, SalaryProfilesService } from "../salary-profiles/salary-pro
 import { componentCode } from "../salary-profiles/salary-profiles.service";
 import { termsOf, writeWorkHistory } from "../work-history/work-history";
 import { addDays, displayStatus, effectiveEnd, nextAppendixCode, nextContractCode, overlapping, suggestEndDate, type ContractDates } from "./contract-rules";
+import { lockContractEmployees } from "./contract-transfer-access";
 import type {
   ContractListQueryDto,
   ContractTermsDto,
@@ -159,21 +160,40 @@ export class ContractsService {
     if (!employee) throw new NotFoundException("Không tìm thấy nhân sự.");
     if (!(await this.canManage(user, employee))) throw new ForbiddenException("Cần quyền quản lý hợp đồng trong phạm vi.");
     if (dto.salaryProfiles?.length && !(await this.salary.canManageDepartment(user, employee.departmentId))) throw new ForbiddenException("Cần quyền quản lý lương trong phạm vi để nhập lương.");
-    const created = await this.uniqueCode(() => this.prisma.$transaction((tx) => this.insert(tx, user, employee.id, dto, null)));
+    const created = await this.uniqueCode(() => this.prisma.$transaction(async (tx) => {
+      await lockContractEmployees(tx, [employee.id]);
+      return this.insert(tx, user.account?.employeeId ?? null, employee.id, dto, null);
+    }));
     await this.writeAudit(user, "contract.create", "Contract", created.id, null, created);
     return { id: created.id, code: created.code };
   }
 
+  async insertImported(tx: Prisma.TransactionClient, dto: CreateContractDto, actor: { accountId: string; employeeId: string | null }) {
+    const created = await this.uniqueCode(() => this.insert(tx, actor.employeeId, dto.employeeId, dto, null));
+    await tx.auditLog.create({
+      data: {
+        actorId: actor.employeeId, actorAccountId: actor.accountId, action: "contract.create",
+        entityType: "Contract", entityId: created.id,
+        afterValue: {
+          source: "import", code: created.code, employeeId: created.employeeId, contractTypeId: created.contractTypeId,
+          startDate: iso(created.startDate), endDate: iso(created.endDate), signedDate: iso(created.signedDate)
+        }
+      }
+    });
+  }
+
   async update(user: AuthenticatedUser, id: string, dto: UpdateContractDto) {
-    const before = await this.load(user, id, "manage");
-    if (before.status !== "active") throw new ConflictException("Chỉ sửa được hợp đồng chưa thanh lý, chưa được thay thế.");
-    const type = dto.contractTypeId ? await this.activeType(dto.contractTypeId) : before.contractType;
-    const start = dto.startDate ?? iso(before.startDate)!;
-    const end = dto.endDate !== undefined ? dto.endDate : iso(before.endDate);
-    if (end && end < start) throw new BadRequestException("Ngày kết thúc phải sau ngày bắt đầu.");
-    await this.assertNoOverlap(this.prisma, before.employeeId, { start, end }, before.id);
-    const updated = await this.uniqueCode(() =>
-      this.prisma.contract.update({
+    const { employeeId } = await this.load(user, id, "manage");
+    const { before, updated } = await this.uniqueCode(() => this.prisma.$transaction(async (tx) => {
+      await lockContractEmployees(tx, [employeeId]);
+      const before = await tx.contract.findUniqueOrThrow({ where: { id }, include: { contractType: true } });
+      if (before.status !== "active") throw new ConflictException("Chỉ sửa được hợp đồng chưa thanh lý, chưa được thay thế.");
+      const type = dto.contractTypeId ? await this.activeType(dto.contractTypeId, tx) : before.contractType;
+      const start = dto.startDate ?? iso(before.startDate)!;
+      const end = dto.endDate !== undefined ? dto.endDate : iso(before.endDate);
+      if (end && end < start) throw new BadRequestException("Ngày kết thúc phải sau ngày bắt đầu.");
+      await this.assertNoOverlap(tx, employeeId, { start, end }, id);
+      const updated = await tx.contract.update({
         where: { id },
         data: {
           code: dto.code?.trim(),
@@ -185,24 +205,28 @@ export class ContractsService {
           note: dto.note,
           ...this.terms(dto)
         }
-      })
-    );
+      });
+      return { before, updated };
+    }));
     await this.writeAudit(user, "contract.update", "Contract", id, before, updated);
     return { id: updated.id, code: updated.code };
   }
 
   // CT-05: the new contract starts on dto.startDate; this one ends the day before (superseded).
   async renew(user: AuthenticatedUser, id: string, dto: RenewContractDto) {
-    const before = await this.load(user, id, "manage");
-    if (before.status !== "active") throw new ConflictException("Chỉ gia hạn được hợp đồng đang có hiệu lực.");
-    if (dto.startDate <= iso(before.startDate)!) throw new BadRequestException("Hợp đồng mới phải bắt đầu sau ngày bắt đầu của hợp đồng cũ.");
-    if (dto.salaryProfiles?.length && !(await this.salary.canManageDepartment(user, before.employee.departmentId))) throw new ForbiddenException("Cần quyền quản lý lương trong phạm vi để nhập lương.");
-    const oldEnd = effectiveEnd(datesOf(before));
+    const loaded = await this.load(user, id, "manage");
+    if (dto.salaryProfiles?.length && !(await this.salary.canManageDepartment(user, loaded.employee.departmentId))) throw new ForbiddenException("Cần quyền quản lý lương trong phạm vi để nhập lương.");
     const closeOn = addDays(dto.startDate, -1);
-    const created = await this.uniqueCode(() =>
+    const { before, created } = await this.uniqueCode(() =>
       this.prisma.$transaction(async (tx) => {
+        await lockContractEmployees(tx, [loaded.employeeId]);
+        const before = await tx.contract.findUniqueOrThrow({ where: { id } });
+        if (before.status !== "active") throw new ConflictException("Chỉ gia hạn được hợp đồng đang có hiệu lực.");
+        if (dto.startDate <= iso(before.startDate)!) throw new BadRequestException("Hợp đồng mới phải bắt đầu sau ngày bắt đầu của hợp đồng cũ.");
+        const oldEnd = effectiveEnd(datesOf(before));
         await tx.contract.update({ where: { id }, data: { status: "superseded", endDate: oldEnd === null || oldEnd > closeOn ? day(closeOn) : undefined } });
-        return this.insert(tx, user, before.employeeId, { ...dto, employeeId: before.employeeId }, id);
+        const created = await this.insert(tx, user.account?.employeeId ?? null, before.employeeId, { ...dto, employeeId: before.employeeId }, id);
+        return { before, created };
       })
     );
     await this.writeAudit(user, "contract.renew", "Contract", id, { status: before.status, endDate: iso(before.endDate) }, { status: "superseded", renewedBy: created.id });
@@ -340,7 +364,7 @@ export class ContractsService {
 
   // --- internals ------------------------------------------------------------------------------------
 
-  private async insert(tx: Prisma.TransactionClient, user: AuthenticatedUser, employeeId: string, dto: CreateContractDto, renewedFromId: string | null) {
+  private async insert(tx: Prisma.TransactionClient, actorEmployeeId: string | null, employeeId: string, dto: CreateContractDto, renewedFromId: string | null) {
     const type = await this.activeType(dto.contractTypeId, tx);
     const end = dto.endDate ?? suggestEndDate(dto.startDate, type.durationMonths);
     if (end && end < dto.startDate) throw new BadRequestException("Ngày kết thúc phải sau ngày bắt đầu.");
@@ -366,7 +390,7 @@ export class ContractsService {
         signerId: dto.signerId ?? null,
         note: dto.note ?? null,
         renewedFromId,
-        createdById: user.account?.employeeId ?? null,
+        createdById: actorEmployeeId,
         ...terms,
         departmentId: terms.departmentId ?? profile.departmentId,
         positionId: terms.positionId ?? profile.positionId,
@@ -375,7 +399,7 @@ export class ContractsService {
       }
     });
     for (const group of dto.salaryProfiles ?? []) {
-      await this.salary.insert(tx, employeeId, { ...group, sourceType: "contract", sourceId: created.id, createdById: user.account?.employeeId ?? null });
+      await this.salary.insert(tx, employeeId, { ...group, sourceType: "contract", sourceId: created.id, createdById: actorEmployeeId });
     }
     // HR-18: the contract appears in the work history.
     await writeWorkHistory(tx, {
@@ -386,7 +410,7 @@ export class ContractsService {
       after: { contract: { id: created.id, code: created.code, type: type.name }, ...(await termsOf(tx, { departmentId: created.departmentId, positionId: created.positionId, jobTitleId: created.jobTitleId })) },
       sourceType: "contract",
       sourceId: created.id,
-      createdById: user.account?.employeeId ?? null
+      createdById: actorEmployeeId
     });
     return created;
   }

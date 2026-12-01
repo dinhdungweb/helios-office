@@ -2,6 +2,8 @@ import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/auth.module";
 import { NotificationsModule } from "../notifications/notifications.module";
 import { ContractExpiryService } from "./contract-expiry.service";
+import { ContractImportHandler } from "./contract-import.handler";
+import { ContractExportHandler } from "./contract-export.handler";
 import { ContractTemplateFilePolicy } from "./contract-template-file.policy";
 import { ContractTemplatesController } from "./contract-templates.controller";
 import { ContractTemplatesService } from "./contract-templates.service";
@@ -16,7 +18,7 @@ import { ContractsService } from "./contracts.service";
 @Module({
   imports: [AuthModule, SalaryProfilesModule, NotificationsModule],
   controllers: [ContractsController, ContractAppendicesController, ContractTypesController, ContractTemplatesController],
-  providers: [ContractsService, ContractScanFilePolicy, ContractTemplateFilePolicy, ContractTemplatesService, ContractExpiryService],
+  providers: [ContractsService, ContractScanFilePolicy, ContractTemplateFilePolicy, ContractTemplatesService, ContractExpiryService, ContractImportHandler, ContractExportHandler],
   exports: [ContractsService, ContractExpiryService]
 })
 export class ContractsModule {}

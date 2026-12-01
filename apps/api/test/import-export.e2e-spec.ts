@@ -269,6 +269,12 @@ describe("Import / export (e2e)", () => {
     }
   };
 
+  it("requires contract permission for contract import templates and exports", async () => {
+    await call("get", "/imports/templates/contracts", "token-sales").expect(200);
+    await call("get", "/imports/templates/contracts", "token-none").expect(403);
+    await call("post", "/exports", "token-none").send({ type: "contracts" }).expect(403);
+  });
+
   describe("export", () => {
     it("builds an .xlsx limited to the requester's data scope", async () => {
       const created = await call("post", "/exports", "token-sales").send({ type: "employees" }).expect(201);

@@ -12,7 +12,9 @@ import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { ResponsiveToolbarActionMenu } from "@/components/admin/responsive-toolbar-action-menu";
 import { FormCheckbox } from "@/components/ui/form-controls";
+import { ImportDialog } from "@/components/ui/import-dialog";
 import { ListPagination } from "@/components/ui/list-pagination";
+import { ExportStatus, useServerExport } from "@/components/ui/use-server-export";
 import {
   CaretRight,
   CaretDown,
@@ -28,7 +30,6 @@ import {
   SlidersHorizontal,
   UploadSimple
 } from "@/lib/icons";
-import { datedCsvFilename, exportCsv } from "@/lib/csv-export";
 import type { PersonnelContractDirectoryData, PersonnelContractRecord } from "@/lib/personnel-contract-directory-api";
 import { CONTRACT_STATUS_LABEL, CONTRACT_STATUS_TONE, isEnded } from "@/lib/contracts";
 
@@ -114,7 +115,12 @@ function contractDetailHref(contractId: string) {
   return `/apps/personnel-contract-contract/view?ID=${encodeURIComponent(contractId)}`;
 }
 
-export function PersonnelContractDirectoryBoard({ data }: { data: PersonnelContractDirectoryData }) {
+export function PersonnelContractDirectoryBoard({ canExport, data, filter, importType }: {
+  canExport: boolean;
+  data: PersonnelContractDirectoryData;
+  filter?: "active" | "expiring";
+  importType: { type: string; columns: Array<{ key: string; header: string }> } | null;
+}) {
   const router = useRouter();
   // "Tất cả" or "Hết hiệu lực" (expired, renewed, terminated), like 1Office.
   const [tab, setTab] = useState<"all" | "ended">("all");
@@ -122,6 +128,8 @@ export function PersonnelContractDirectoryBoard({ data }: { data: PersonnelContr
   const contracts = useMemo(() => (tab === "ended" ? data.contracts.filter((contract) => isEnded(contract.status)) : data.contracts), [data.contracts, tab]);
   const [selectedContractIds, setSelectedContractIds] = useState<Set<string>>(() => new Set());
   const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
+  const serverExport = useServerExport();
   const [activeFilterPanel, setActiveFilterPanel] = useState<ActiveContractFilterPanel>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const filterRef = useRef<HTMLDivElement | null>(null);
@@ -143,26 +151,12 @@ export function PersonnelContractDirectoryBoard({ data }: { data: PersonnelContr
   const displayStart = visibleContracts.length > 0 ? pageStartIndex + 1 : 0;
   const displayEnd = pageStartIndex + visibleContracts.length;
 
-  const exportContracts = (rows: PersonnelContractRecord[]) => {
-    exportCsv({
-      filename: datedCsvFilename("danh-sach-hop-dong"),
-      rows,
-      columns: [
-        { header: "Người tạo", value: (contract) => contract.creatorName },
-        { header: "Mã HĐ", value: (contract) => contract.code },
-        { header: "Mã NS", value: (contract) => contract.employeeCode },
-        { header: "Tên nhân sự", value: (contract) => contract.employeeName },
-        { header: "Phòng ban", value: (contract) => contract.departmentName },
-        { header: "Tên hợp đồng", value: (contract) => contract.contractName },
-        { header: "Đã tạo ký số", value: (contract) => contract.digitalStatus },
-        { header: "Trạng thái hồ sơ ký", value: (contract) => contract.signingProfileStatus },
-        { header: "Ngày hoàn tất ký số", value: (contract) => formatDate(contract.signedCompletedAt) },
-        { header: "Ngày ký", value: (contract) => formatDate(contract.signedDate) },
-        { header: "Hiệu lực từ ngày", value: (contract) => formatDate(contract.startDate) },
-        { header: "Đến ngày", value: (contract) => formatDate(contract.endDate) },
-        { header: "Tình trạng", value: (contract) => statusLabel(contract.status) },
-        { header: "Ngày tạo", value: (contract) => formatDate(contract.createdAt) }
-      ]
+  const exportContracts = (selection: PersonnelContractRecord[] | null = null) => {
+    if (!canExport || serverExport.running || (selection && !selection.length)) return;
+    void serverExport.run("contracts", {
+      ...(filter ? { filter } : {}),
+      ...(tab === "ended" ? { status: "ended" } : {}),
+      ...(selection ? { ids: selection.map(({ id }) => id).join(",") } : {})
     });
   };
 
@@ -251,12 +245,15 @@ export function PersonnelContractDirectoryBoard({ data }: { data: PersonnelContr
 
   return (
     <main className="admin-user-list-page personnel-contract-directory-page" aria-label="Loại hợp đồng">
-      {data.source === "unavailable" ? (
-        <section className="account-api-banner admin-user-api-banner" role="status">
-          <strong>Chưa kết nối được dữ liệu hợp đồng</strong>
-          <span>{data.error ?? "Hãy bật API server rồi tải lại trang."}</span>
-        </section>
-      ) : null}
+      <div>
+        {data.source === "unavailable" ? (
+          <section className="account-api-banner admin-user-api-banner" role="status">
+            <strong>Chưa kết nối được dữ liệu hợp đồng</strong>
+            <span>{data.error ?? "Hãy bật API server rồi tải lại trang."}</span>
+          </section>
+        ) : null}
+        <ExportStatus state={serverExport.state} onDismiss={serverExport.dismiss} />
+      </div>
 
       {hasSelectedRows ? (
         <section className="department-directory-bulk-actions personnel-contract-bulk-actions" aria-label="Thao tác với hợp đồng đã chọn">
@@ -273,10 +270,10 @@ export function PersonnelContractDirectoryBoard({ data }: { data: PersonnelContr
             <span>Biểu mẫu</span>
             <CaretDown size={13} weight="duotone" aria-hidden="true" />
           </button>
-          <button type="button" onClick={() => exportContracts(selectedContracts)}>
+          {canExport ? <button type="button" disabled={serverExport.running} onClick={() => exportContracts(selectedContracts)}>
             <Export size={16} weight="duotone" aria-hidden="true" />
-            <span>Export</span>
-          </button>
+            <span>{serverExport.running ? "Đang xuất..." : "Export"}</span>
+          </button> : null}
         </section>
       ) : (
         <nav className="admin-group-list-strip personnel-contract-list-strip" aria-label="Trạng thái hợp đồng">
@@ -397,17 +394,18 @@ export function PersonnelContractDirectoryBoard({ data }: { data: PersonnelContr
           <ResponsiveToolbarActionMenu
             ariaLabel="Mở menu thao tác hợp đồng"
             actions={[
-              {
+              ...(canExport ? [{
                 key: "export",
                 icon: <Export size={16} weight="duotone" aria-hidden="true" />,
-                label: "Export",
-                onClick: () => exportContracts(contracts)
-              },
-              {
+                label: serverExport.running ? "Đang xuất..." : "Export",
+                onClick: () => exportContracts()
+              }] : []),
+              ...(importType ? [{
                 key: "import",
                 icon: <UploadSimple size={16} weight="duotone" aria-hidden="true" />,
-                label: "Import"
-              },
+                label: "Import",
+                onClick: () => setIsImportOpen(true)
+              }] : []),
               {
                 key: "settings",
                 href: "/apps/personnel-contract-contract/templates",
@@ -504,6 +502,18 @@ export function PersonnelContractDirectoryBoard({ data }: { data: PersonnelContr
           </tbody>
         </table>
       </div>
+      {isImportOpen && importType ? (
+        <ImportDialog
+          type={importType.type}
+          title="Import hợp đồng lao động"
+          columns={importType.columns}
+          onClose={() => setIsImportOpen(false)}
+          onImported={() => {
+            setCurrentPage(1);
+            router.refresh();
+          }}
+        />
+      ) : null}
     </main>
   );
 }
