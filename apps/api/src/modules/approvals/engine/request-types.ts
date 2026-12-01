@@ -69,7 +69,7 @@ export interface RequestTypeHandler<P = Record<string, unknown>> {
   prepare(payload: unknown, context: HandlerContext & { requestId?: string }): Promise<{ payload: P; summary: RequestSummary }>;
   conditionFields(): ConditionFieldDef[];
   conditionRecord(request: Request): Record<string, unknown>;
-  present?(request: Request, user: AuthenticatedUser): Promise<{ payload: Record<string, unknown>; canDecide?: boolean }>;
+  present?(request: Request, user: AuthenticatedUser): Promise<{ payload: Record<string, unknown>; canDecide?: boolean; canCancel?: boolean }>;
   authorizeDecision?(request: Request, context: HandlerContext): Promise<void>;
   // Submitted (also resubmitted): e.g. reserve leave days.
   onSubmitted?(request: Request, context: HandlerContext): Promise<void>;

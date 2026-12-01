@@ -67,13 +67,16 @@ export class PersonnelDecisionHandler implements RequestTypeHandler<DecisionPayl
 
   async present(request: Request) {
     const payload = decisionPayloadOf(request);
-    return { payload: {
-      ...payload,
-      items: payload.items.map(({ salary, ...item }) => ({
-        ...item,
-        salary: salary ? { lines: salary.lines.map(({ componentId, name }) => ({ componentId, name })) } : null
-      }))
-    } };
+    return {
+      canCancel: !payload.appliedAt,
+      payload: {
+        ...payload,
+        items: payload.items.map(({ salary, ...item }) => ({
+          ...item,
+          salary: salary ? { lines: salary.lines.map(({ componentId, name }) => ({ componentId, name })) } : null
+        }))
+      }
+    };
   }
 
   async prepare(raw: unknown, context: HandlerContext): Promise<{ payload: DecisionPayload; summary: RequestSummary }> {

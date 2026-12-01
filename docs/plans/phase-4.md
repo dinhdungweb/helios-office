@@ -23,3 +23,5 @@ Nhánh: `feat/phase-4`. Thiết kế (đã duyệt 2026-11-30): [employee-profil
 ## Tiêu chí hoàn thành (roadmap)
 
 HR quản lý trọn vòng đời một nhân sự: tạo hồ sơ → ký hợp đồng → điều chuyển → gia hạn → nghỉ việc.
+
+Đạt nghiệm thu cục bộ ngày 01/12/2026 trên cùng một hồ sơ. [Kết quả và nội dung PR](../test-reports/phase-4-acceptance.md).

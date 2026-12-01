@@ -150,10 +150,10 @@ function DateField({
   const fieldLabel = getFieldLabel(label, placeholder);
 
   return (
-    <label className={["personnel-create-field", "personnel-create-field--date", className].filter(Boolean).join(" ")}>
+    <div className={["personnel-create-field", "personnel-create-field--date", className].filter(Boolean).join(" ")}>
       {fieldLabel ? <span>{fieldLabel}{required ? " *" : ""}</span> : null}
-      <FormDatePicker defaultValue={defaultValue} name={name} placeholder={placeholder ?? label ?? "dd/mm/yyyy"} required={required} />
-    </label>
+      <FormDatePicker defaultValue={defaultValue} floating name={name} placeholder={placeholder ?? label ?? "dd/mm/yyyy"} required={required} />
+    </div>
   );
 }
 
@@ -178,18 +178,19 @@ function SelectField({
   const controlLabel = label || placeholder || name;
 
   return (
-    <label className={["personnel-create-field", className].filter(Boolean).join(" ")}>
+    <div className={["personnel-create-field", className].filter(Boolean).join(" ")}>
       {fieldLabel ? <span>{fieldLabel}{required ? " *" : ""}</span> : null}
       <FormSelect
         ariaLabel={`Chọn ${controlLabel}`}
         defaultValue={defaultValue}
+        floating
         menuLabel={controlLabel}
         name={name}
         options={options}
         placeholder={placeholder ?? label ?? "Chọn"}
         required={required}
       />
-    </label>
+    </div>
   );
 }
 

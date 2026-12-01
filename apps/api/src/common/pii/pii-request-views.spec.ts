@@ -60,3 +60,11 @@ it("keeps salary labels in the approval request and reserves amounts for the aud
     entityId: "staff", afterValue: { requestId: "decision" }
   }] });
 });
+
+it("only offers cancellation before a personnel decision is applied", async () => {
+  const handler = new PersonnelDecisionHandler({} as never, pii, {} as never);
+  const before = { payload: { items: [], appliedAt: null } } as unknown as Request;
+  const after = { payload: { items: [], appliedAt: "2026-12-01T00:00:00Z" } } as unknown as Request;
+  expect((await handler.present(before)).canCancel).toBe(true);
+  expect((await handler.present(after)).canCancel).toBe(false);
+});

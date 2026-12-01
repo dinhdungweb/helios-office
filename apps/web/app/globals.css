@@ -21356,7 +21356,8 @@ small {
   width: min(520px, calc(100vw - 32px));
 }
 
-.account-dialog .form-menu-floating {
+.account-dialog .form-menu-floating,
+.personnel-create-field .form-menu-floating {
   position: fixed;
   inset: auto;
   z-index: 90;

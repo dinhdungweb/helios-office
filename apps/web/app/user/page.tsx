@@ -29,7 +29,7 @@ import { getUpcomingEmployeeEvents } from "@/lib/employee-events";
 import { getAdminDashboardData } from "@/lib/admin-dashboard-api";
 import { getAdminApprovalAlertsData } from "@/lib/admin-approval-alerts-api";
 import { getCurrentSessionUser, getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
-import { getPersonnelContractDirectoryData } from "@/lib/personnel-contract-directory-api";
+import { getEmployeeContracts, getPersonnelContractDirectoryData } from "@/lib/personnel-contract-directory-api";
 import { getRequestList } from "@/lib/request-api";
 import { getHolidayData } from "@/lib/shift-api";
 import { announcements } from "@/lib/mock-data";
@@ -418,7 +418,9 @@ async function UserProfile({
   // Phase 4 task 3: the records (identity, bank, relatives…) only for the resume tab, where they show.
   const recordsResult = employee && activeTab === "resume" ? await getEmployeeRecords(employee.id) : null;
   // Phase 4 task 4: the salary history only for the work tab; left out when the viewer may not see it.
-  const [salaryResult, componentsResult, workHistoryResult] = employee && activeTab === "work" ? await Promise.all([getSalaryHistory(employee.id), getSalaryComponents(), getWorkHistory(employee.id)]) : [null, null, null];
+  const [salaryResult, componentsResult, workHistoryResult, contractsResult] = employee && activeTab === "work"
+    ? await Promise.all([getSalaryHistory(employee.id), getSalaryComponents(), getWorkHistory(employee.id), getEmployeeContracts(employee.id)])
+    : [null, null, null, null];
   const workHistory = workHistoryResult ? (workHistoryResult.ok ? { history: workHistoryResult.data } : { history: null, error: workHistoryResult.error }) : undefined;
   const salary = salaryResult
     ? salaryResult.ok
@@ -470,6 +472,8 @@ async function UserProfile({
         welfare={welfare}
         salary={salary}
         workHistory={workHistory}
+        ownContracts={contractsResult?.contracts}
+        ownContractsError={contractsResult?.error}
       />
     </UserFrame>
   );

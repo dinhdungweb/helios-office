@@ -34,6 +34,7 @@ type FormSelectProps = {
 };
 
 type FormDatePickerProps = {
+  ariaLabel?: string;
   defaultValue?: string;
   disabled?: boolean;
   floating?: boolean;
@@ -268,7 +269,7 @@ export function FormSelect({
   );
 }
 
-export function FormDatePicker({ defaultValue = "", disabled = false, floating = false, name, onValueChange, placeholder, required = false, yearRange }: FormDatePickerProps) {
+export function FormDatePicker({ ariaLabel, defaultValue = "", disabled = false, floating = false, name, onValueChange, placeholder, required = false, yearRange }: FormDatePickerProps) {
   const initialDate = parseDateValue(defaultValue) ?? new Date();
   const [isOpen, setIsOpen] = useState(false);
   const [placement, setPlacement] = useState<"above" | "below">("below");
@@ -342,7 +343,7 @@ export function FormDatePicker({ defaultValue = "", disabled = false, floating =
         aria-controls={menuId}
         aria-expanded={isOpen}
         aria-haspopup="dialog"
-        aria-label={placeholder}
+        aria-label={ariaLabel ?? placeholder}
         aria-required={required}
         disabled={disabled}
         onClick={toggleMenu}
@@ -353,7 +354,7 @@ export function FormDatePicker({ defaultValue = "", disabled = false, floating =
       </button>
 
       {isOpen ? (
-        <div className={joinClassNames("form-date-menu", "employee-date-menu", floating && "form-menu-floating", `is-${placement}`)} ref={menuRef} id={menuId} role="dialog" aria-label={placeholder}>
+        <div className={joinClassNames("form-date-menu", "employee-date-menu", floating && "form-menu-floating", `is-${placement}`)} ref={menuRef} id={menuId} role="dialog" aria-label={ariaLabel ?? placeholder}>
           <header>
             <button type="button" aria-label="Tháng trước" disabled={Boolean(yearRange && viewDate.getFullYear() <= yearRange.from && viewDate.getMonth() === 0)} onClick={() => setViewDate((date) => new Date(date.getFullYear(), date.getMonth() - 1, 1))}>
               <CaretDown size={18} weight="duotone" aria-hidden="true" />

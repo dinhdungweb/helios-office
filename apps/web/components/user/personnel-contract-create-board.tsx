@@ -44,30 +44,30 @@ function Section({ children, title }: { children: ReactNode; title: string }) {
   );
 }
 
-function Field({ children, className, label, required }: { children: ReactNode; className?: string; label: string; required?: boolean }) {
+function Field({ as: Element = "label", children, className, label, required }: { as?: "div" | "label"; children: ReactNode; className?: string; label: string; required?: boolean }) {
   return (
-    <label className={["personnel-create-field", className].filter(Boolean).join(" ")}>
+    <Element className={["personnel-create-field", className].filter(Boolean).join(" ")}>
       <span>
         {label}
         {required ? " *" : ""}
       </span>
       {children}
-    </label>
+    </Element>
   );
 }
 
 function Select({ label, value, options, onChange, className, required, placeholder }: { label: string; value: string; options: { value: string; label: string; description?: string }[]; onChange: (value: string) => void; className?: string; required?: boolean; placeholder?: string }) {
   return (
-    <Field className={className} label={label} required={required}>
-      <FormSelect ariaLabel={`Chọn ${label}`} defaultValue={value || undefined} menuLabel={label} options={options} placeholder={placeholder ?? label} onValueChange={onChange} />
+    <Field as="div" className={className} label={label} required={required}>
+      <FormSelect ariaLabel={`Chọn ${label}`} defaultValue={value || undefined} floating menuLabel={label} options={options} placeholder={placeholder ?? label} required={required} onValueChange={onChange} />
     </Field>
   );
 }
 
 function DateInput({ label, value, onChange, required, hint }: { label: string; value: string; onChange: (value: string) => void; required?: boolean; hint?: string }) {
   return (
-    <Field className="personnel-create-field--date" label={label} required={required}>
-      <FormDatePicker defaultValue={value} placeholder={hint ?? "dd/mm/yyyy"} onValueChange={onChange} />
+    <Field as="div" className="personnel-create-field--date" label={label} required={required}>
+      <FormDatePicker ariaLabel={label} defaultValue={value} floating placeholder={hint ?? "dd/mm/yyyy"} required={required} onValueChange={onChange} />
     </Field>
   );
 }

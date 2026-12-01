@@ -10,6 +10,12 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ## 2026-12-01
 
+### Phase 4 — Nghiệm thu vòng đời nhân sự
+
+- Đã thử trên cùng hồ sơ giả lập, từ tạo hồ sơ, lập hợp đồng, duyệt điều chuyển, gia hạn đến nghỉ việc. Kiểm tra nhật ký, hoàn tác lịch nghỉ và mốc xử lý đến hạn bằng API, PostgreSQL và Safari.
+- Sửa lỗi HCNS không lưu được hồ sơ khi API nhóm quyền trả 403, lịch bị khuất sát thanh lưu, phòng ban hợp đồng cũ bị gán theo hồ sơ hiện tại và nút Hủy đơn trên quyết định đã áp dụng.
+- Phase 4 đạt 53/53 mục và đạt nghiệm thu local. Nội dung PR và kết quả từng bước nằm trong [báo cáo nghiệm thu](test-reports/phase-4-acceptance.md).
+
 ### Phase 4 — Mã hóa dữ liệu nhạy cảm và xoay khóa
 
 - CORE-21 hoàn tất. API đơn điều chỉnh lương chỉ trả tên các khoản. Trang quyết định trả số tiền theo quyền và phạm vi. Lượt xem đầy đủ lương hoặc số giấy tờ của người khác qua hai loại đơn được ghi audit, loại trừ giá trị nhạy cảm.

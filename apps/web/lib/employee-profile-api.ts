@@ -1,6 +1,5 @@
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
-import type { PermissionGroup } from "@/lib/account-access-api";
 
 export type DepartmentOption = {
   id: string;
@@ -35,7 +34,6 @@ export type EmployeeCreateData = {
   positions: JobPositionOption[];
   jobTitles: JobTitleOption[];
   managers: EmployeeOption[];
-  groups: PermissionGroup[];
   source: "api" | "unavailable";
   error?: string;
 };
@@ -53,17 +51,6 @@ type ApiEmployee = {
   fullName?: string;
   title: string;
   department: string;
-};
-
-type ApiPermissionGroup = {
-  id: string;
-  name: string;
-  description?: string;
-  roleScope?: "system_admin" | "user";
-  status?: "active" | "archived";
-  archivedAt?: string | null;
-  memberCount?: number;
-  permissionKeys?: string[];
 };
 
 type ApiJobPosition = {
@@ -100,21 +87,6 @@ async function requestJson<T>(path: string) {
   return response.json() as Promise<T>;
 }
 
-function normalizeGroup(group: ApiPermissionGroup): PermissionGroup {
-  return {
-    id: group.id,
-    name: group.name,
-    summary: group.description ?? group.name,
-    role: group.roleScope ?? "user",
-    status: group.status === "archived" ? "archived" : "active",
-    archivedAt: group.archivedAt ?? null,
-    memberCount: group.memberCount ?? 0,
-    permissionKeys: group.permissionKeys ?? [],
-    // Only used to pick a group here; scopes are edited on the group settings page.
-    permissionScopes: {}
-  };
-}
-
 function normalizeEmployee(employee: ApiEmployee): EmployeeOption {
   return {
     id: employee.id,
@@ -145,12 +117,11 @@ function normalizeJobTitle(title: ApiJobTitle): JobTitleOption {
 
 export async function getEmployeeCreateData(): Promise<EmployeeCreateData> {
   try {
-    const [departments, positions, jobTitles, employees, groups] = await Promise.all([
+    const [departments, positions, jobTitles, employees] = await Promise.all([
       requestJson<ApiDepartment[]>("/departments"),
       requestJson<ApiJobPosition[]>("/job-positions"),
       requestJson<ApiJobTitle[]>("/job-titles"),
-      requestJson<ApiEmployee[]>("/employees?view=legacy"),
-      requestJson<ApiPermissionGroup[]>("/account-access/groups")
+      requestJson<ApiEmployee[]>("/employees?view=legacy")
     ]);
 
     return {
@@ -158,7 +129,6 @@ export async function getEmployeeCreateData(): Promise<EmployeeCreateData> {
       positions: positions.map(normalizePosition),
       jobTitles: jobTitles.map(normalizeJobTitle),
       managers: employees.map(normalizeEmployee),
-      groups: groups.map(normalizeGroup),
       source: "api"
     };
   } catch (error) {
@@ -167,7 +137,6 @@ export async function getEmployeeCreateData(): Promise<EmployeeCreateData> {
       positions: [],
       jobTitles: [],
       managers: [],
-      groups: [],
       source: "unavailable",
       error: error instanceof Error ? error.message : "Cannot reach employee create API"
     };

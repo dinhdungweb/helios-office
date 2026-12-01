@@ -88,6 +88,15 @@ export async function getContractTransferTypes() {
   return { importType: imports.find(({ type }) => type === "contracts") ?? null, canExport: exports.some(({ type }) => type === "contracts") };
 }
 
+export async function getEmployeeContracts(employeeId: string) {
+  try {
+    const contracts = await requestJson<ContractSummary[]>(`/contracts?employeeId=${encodeURIComponent(employeeId)}`);
+    return { contracts };
+  } catch {
+    return { error: "Không tải được danh sách hợp đồng của nhân sự này." };
+  }
+}
+
 export async function getPersonnelContractDetailData(contractId?: string | null): Promise<PersonnelContractDetailData> {
   const id = contractId?.trim();
   if (!id || !/^[\w-]+$/.test(id)) return { contract: null, source: "api" };

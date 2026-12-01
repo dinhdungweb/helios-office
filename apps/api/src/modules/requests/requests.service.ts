@@ -350,7 +350,10 @@ export class RequestsService {
         canEdit: isRequester && editable && request.type !== "profile_change",
         canSubmit: isRequester && editable,
         canRecall: isRequester && request.status === "pending" && !request.steps.some((step) => step.status === "active" && step.assignees.some((item) => item.status !== "pending")),
-        canCancel: (isRequester && ["draft", "returned", "pending"].includes(request.status)) || (access.canManage && !["rejected", "cancelled"].includes(request.status) && (request.type !== "profile_change" || request.status !== "approved")),
+        canCancel: presentation?.canCancel !== false && (
+          (isRequester && ["draft", "returned", "pending"].includes(request.status)) ||
+          (access.canManage && !["rejected", "cancelled"].includes(request.status) && (request.type !== "profile_change" || request.status !== "approved"))
+        ),
         myStepId: myStep?.id ?? null,
         canReturn: Boolean(myStep) && node?.approvalConfig?.allowReturn !== false,
         canComment: access.canComment
