@@ -286,3 +286,47 @@ export async function createEmployeeProfileAction(
       : undefined
   };
 }
+
+
+export async function uploadEmployeeDocumentAction(employeeId: string, data: FormData) {
+  if (!/^[\w-]+$/.test(employeeId)) return { ok: false, error: "Hồ sơ không hợp lệ." } as const;
+  const file = data.get("file");
+  const fieldName = data.get("fieldName");
+  if (!(file instanceof File) || !file.size || typeof fieldName !== "string" || !fieldName) {
+    return { ok: false, error: "Chọn nhóm tài liệu và một tệp để tải lên." } as const;
+  }
+  if (file.size > 5 * 1024 * 1024) return { ok: false, error: "Tệp vượt quá giới hạn 5 MB." } as const;
+  if (["identityFrontImage", "identityBackImage", "passportImage"].includes(fieldName) &&
+    !["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    return { ok: false, error: "Ảnh giấy tờ phải là JPG, PNG hoặc WebP." } as const;
+  }
+  const token = await getSessionAccessToken();
+  if (!token) return { ok: false, error: "Phiên đăng nhập đã hết hạn." } as const;
+  const headers = new Headers({ Authorization: `Bearer ${token}`, "Content-Type": "application/json" });
+  const failed = await uploadDocuments(employeeId, [{ fieldName, file }], headers);
+  if (failed.length) return { ok: false, error: "Không tải được tài liệu. Kiểm tra loại tệp và quyền quản lý hồ sơ." } as const;
+  revalidatePath("/user");
+  revalidatePath("/user/profile");
+  return { ok: true } as const;
+}
+
+export async function deleteEmployeeDocumentAction(employeeId: string, documentId: string) {
+  if (!/^[\w-]+$/.test(employeeId) || !/^[\w-]+$/.test(documentId)) {
+    return { ok: false, error: "Tài liệu không hợp lệ." } as const;
+  }
+  const token = await getSessionAccessToken();
+  if (!token) return { ok: false, error: "Phiên đăng nhập đã hết hạn." } as const;
+  try {
+    const response = await fetch(`${getApiBaseUrl()}/employees/${employeeId}/documents/${documentId}`, {
+      method: "DELETE", headers: { Authorization: `Bearer ${token}` }, cache: "no-store"
+    });
+    if (!response.ok) {
+      return { ok: false, error: response.status === 403 ? "Bạn không có quyền xóa tài liệu hồ sơ này." : "Không xóa được tài liệu." } as const;
+    }
+    revalidatePath("/user");
+    revalidatePath("/user/profile");
+    return { ok: true } as const;
+  } catch {
+    return { ok: false, error: "Không kết nối được máy chủ." } as const;
+  }
+}

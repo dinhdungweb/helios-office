@@ -21926,29 +21926,33 @@ small {
   line-height: var(--line-height-base);
 }
 
-.profile-document-placeholder {
-  display: grid;
-  min-height: 204px;
-  place-items: center;
-  padding: var(--space-8);
-  background: var(--color-warning-soft);
-  border-radius: var(--radius-md);
+.profile-document-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
 }
 
-.profile-document-placeholder div {
-  display: grid;
-  width: 224px;
-  min-height: 156px;
-  place-items: center;
-  align-content: center;
-  gap: var(--space-6);
+.profile-document-actions .secondary-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.profile-document-empty {
+  margin: 0;
+  padding: var(--space-6);
   color: var(--color-text-secondary);
   background: var(--color-surface-raised);
+  border-radius: var(--radius-sm);
+  text-align: center;
 }
 
-.profile-document-placeholder span {
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-strong);
+.profile-document-files {
+  margin: 0;
+}
+
+.employee-document-dialog {
+  width: min(520px, calc(100vw - 32px));
 }
 
 .profile-work-info-fields {

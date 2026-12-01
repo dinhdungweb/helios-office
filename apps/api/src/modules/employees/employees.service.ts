@@ -214,8 +214,8 @@ export class EmployeesService {
     return { id: document.id, deleted: true };
   }
 
-  downloadUrl(file: { objectKey: string; fileName: string; mimeType: string }) {
-    return this.storage.presignDownload(file.objectKey, file.fileName, file.mimeType);
+  downloadUrl(file: { objectKey: string; fileName: string; mimeType: string }, disposition: "inline" | "attachment" = "attachment") {
+    return this.storage.presignDownload(file.objectKey, file.fileName, file.mimeType, disposition);
   }
 
   async create(dto: CreateEmployeeDto, actorId?: string, scope: ResolvedScope = COMPANY_SCOPE) {

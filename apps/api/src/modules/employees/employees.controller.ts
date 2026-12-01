@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, ForbiddenException, Get, Param, Patch, Post, Res, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, ForbiddenException, Get, Param, Patch, Post, Query, Res, UseGuards } from "@nestjs/common";
 import type { Response } from "express";
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import { CurrentUser } from "../auth/current-user.decorator";
@@ -6,6 +6,7 @@ import type { AuthenticatedUser } from "../auth/auth.types";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { PermissionGuard } from "../auth/permission.guard";
 import { RequireAnyPermission, RequirePermissions } from "../auth/permissions.decorator";
+import { IMAGE_MIME_TYPES } from "../../common/files/file-purposes";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import { EMPLOYEE_DIRECTORY_KEYS, EMPLOYEE_MANAGE_KEYS } from "./employee-permissions";
 import { AttachEmployeeDocumentDto, CreateEmployeeDto, LinkEmployeeAccountDto, UpdateEmployeeDto } from "./employees.dto";
@@ -87,25 +88,36 @@ export class EmployeesController {
   }
 
   @Get(":id/documents/:documentId")
-  @RequireAnyPermission(...DIRECTORY_KEYS)
   async getDocument(
     @Param("id") id: string,
     @Param("documentId") documentId: string,
     @CurrentUser() user: AuthenticatedUser,
+    @Query("inline") inline: string | undefined,
     @Res() response: Response
   ) {
-    const scope = await this.dataScope.resolve(user, DIRECTORY_KEYS);
+    const account = user.account;
+    const own = account?.employeeId === id;
+    if (!own && account?.adminRole !== "system_admin" && !DIRECTORY_KEYS.some((key) => account?.effectivePermissionKeys.includes(key))) {
+      throw new ForbiddenException("Bạn không có quyền xem tài liệu hồ sơ này.");
+    }
+    const scope = own
+      ? { level: "self" as const, employeeIds: [id], departmentIds: [] }
+      : await this.dataScope.resolve(user, DIRECTORY_KEYS);
     const document = await this.employeesService.getDocument(id, documentId, scope);
+    const safeImages: readonly string[] = IMAGE_MIME_TYPES;
+    const disposition = inline === "1" && safeImages.includes(document.mimeType) ? "inline" : "attachment";
+    response.setHeader("Cache-Control", "private, no-store");
 
     if (document.file) {
-      response.redirect(302, await this.employeesService.downloadUrl(document.file));
+      response.redirect(302, await this.employeesService.downloadUrl(document.file, disposition));
       return;
     }
 
     // Legacy documents stored their bytes in Postgres before object storage (HR-07).
     response.setHeader("Content-Type", document.mimeType);
     response.setHeader("Content-Length", document.size.toString());
-    response.setHeader("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(document.fileName)}`);
+    response.setHeader("X-Content-Type-Options", "nosniff");
+    response.setHeader("Content-Disposition", `${disposition}; filename*=UTF-8''${encodeURIComponent(document.fileName)}`);
     response.send(document.content);
   }
 

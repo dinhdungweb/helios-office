@@ -10,6 +10,12 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ## 2026-12-01
 
+### Phase 4 — Tài liệu hồ sơ nhân sự
+
+- Task 11 (HR-07): tab Sơ yếu lý lịch hiển thị ảnh giấy tờ, bằng cấp, chứng chỉ và tài liệu đính kèm. Nhân viên xem và tải tài liệu của mình. Người có quyền quản lý hồ sơ trong phạm vi có thể tải lên và xóa, sử dụng MinIO và audit hiện có.
+- Đã mở 1Office Trial trước khi sửa để xem nhóm giấy tờ và nút Tải lên. Trên Safari cục bộ, đã tải ảnh thử, mở ảnh trong tab mới và kiểm tra hộp thoại xác nhận xóa. API cục bộ xác nhận quyền truy cập, nội dung tệp cũ và mới, xóa tệp khỏi MinIO và audit cho cả thêm lẫn xóa. Đã dọn dữ liệu thử.
+- Typecheck đạt, lint 0 lỗi và 88 cảnh báo, 648 unit test và 58 E2E đạt. Tiếp theo trong Task 11 là HR-20 — Khen thưởng theo nhân sự.
+
 ### Phase 4 — Biểu mẫu hợp đồng và cảnh báo hết hạn
 
 - Rà lại UX trên 1Office Trial và sửa thanh thao tác Helios. Biểu mẫu là menu nổi dưới nút ở chi tiết hợp đồng; bấm một dòng để sinh Word và bắt đầu tải. Danh sách mở danh mục từ Cài đặt; quản trị dùng khung Cài đặt đối tượng → Hợp đồng lao động. Safari cục bộ đã kiểm tra đường dẫn, vị trí menu, Esc và xuất một tệp thử. Nội dung tệp đã xác minh qua API. Trial chưa hiện các dòng mẫu ở hợp đồng đã mở, nên chưa đối chiếu được chi tiết menu có dữ liệu và màn danh mục.

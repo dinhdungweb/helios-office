@@ -27,6 +27,7 @@ const prisma = {
   $disconnect: async () => undefined,
   employee: {
     findMany: async () => employees,
+    count: async ({ where }: { where: { AND: [{ id: string }] } }) => Number(Boolean(employeeById(where.AND[0].id))),
     findUnique: async ({ where }: { where: { id: string } }) => employeeById(where.id) ?? null,
     findUniqueOrThrow: async ({ where }: { where: { id: string } }) => employeeById(where.id)
   },
@@ -37,6 +38,11 @@ const prisma = {
   jobPosition: empty,
   jobTitle: empty,
   workplace: empty,
+  employeeDocument: {
+    findFirst: async ({ where }: { where: { id: string; employeeId: string } }) => where.employeeId === "staff" && where.id === "legacy-pdf"
+      ? { file: null, mimeType: "application/pdf", fileName: "Hồ sơ.pdf", size: 4, content: Buffer.from("%PDF") }
+      : null
+  },
   employeeIdentityDocument: empty,
   employeeBankAccount: empty,
   employeeRelative: empty,
@@ -93,6 +99,20 @@ describe("Employee self-service (e2e)", () => {
   it("rejects linked-employee overrides on the contact route", async () => {
     await request(app.getHttpServer()).patch("/api/v1/employees/me").set("Authorization", "Bearer staff")
       .send({ phone: "0900000000", employeeId: "manager", fullName: "Unapproved" }).expect(400);
+  });
+
+  it("lets an employee download their own legacy document and prevents cross-profile reads", async () => {
+    const server = request(app.getHttpServer());
+    const path = "/api/v1/employees/staff/documents/legacy-pdf";
+    const document = await server.get(path + "?inline=1").set("Authorization", "Bearer staff")
+      .expect("Content-Type", /application\/pdf/)
+      .expect("Content-Disposition", /^attachment;/)
+      .expect("Cache-Control", "private, no-store")
+      .expect(200);
+    expect(document.body.toString()).toBe("%PDF");
+    await server.get(path).set("Authorization", "Bearer manager").expect(403);
+    await server.get("/api/v1/employees/manager/documents/legacy-pdf").set("Authorization", "Bearer manager").expect(404);
+    await server.get(path).set("Authorization", "Bearer hr").expect(200);
   });
 
   it("requires a linked employee even for authenticated accounts", async () => {

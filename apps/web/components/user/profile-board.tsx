@@ -15,7 +15,6 @@ import {
   GenderMale,
   Heart,
   HouseLine,
-  ImageBroken,
   Medal,
   Money,
   Package,
@@ -35,6 +34,7 @@ import { CollapseButton } from "@/components/user/collapse-button";
 import { CONTRACT_STATUS_LABEL, type ContractSummary } from "@/lib/contracts";
 import { Badge } from "@/components/ui/badge";
 import type { EmployeeDirectoryRecord } from "@/lib/employee-directory-api";
+import { EmployeeDocumentsPanel } from "@/components/user/employee-documents-panel";
 import { EmployeeRecordsPanels } from "@/components/user/employee-records-panels";
 import { shown, type EmployeeRecords } from "@/lib/employee-records";
 import type { SalaryComponent, SalaryHistory } from "@/lib/salary-profiles";
@@ -284,12 +284,6 @@ const bankRows = [
     bankName: "--",
     branch: "--"
   }
-];
-
-const documentSections = [
-  { id: "front", label: "Ảnh CC/CCCD/CMND mặt trước" },
-  { id: "back", label: "Ảnh CC/CCCD/CMND mặt sau" },
-  { id: "passport", label: "Ảnh hộ chiếu" }
 ];
 
 const workInfoFields: Array<{ label: string; value: string; variant?: "status" }> = [
@@ -1076,30 +1070,6 @@ function BankPanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
   );
 }
 
-function DocumentImagesPanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
-  const fieldNames: Record<string, string> = { front: "identityFrontImage", back: "identityBackImage", passport: "passportImage" };
-  return (
-    <ProfilePanel title="Ảnh CCCD" id="profile-resume-documents">
-      <div className="profile-document-list">
-        {documentSections.map((section) => {
-          const document = employee?.documents?.find((item) => item.fieldName === fieldNames[section.id]);
-          return (
-          <section className="profile-document-section" aria-labelledby={`document-${section.id}`} key={section.id}>
-            <h3 id={`document-${section.id}`}>{section.label}</h3>
-            <div className="profile-document-placeholder" role="img" aria-label={document ? document.fileName : `${section.label} chưa có ảnh`}>
-              <div>
-                {document ? <FileText size={44} weight="duotone" aria-hidden="true" /> : <ImageBroken size={44} weight="duotone" aria-hidden="true" />}
-                <span>{document?.fileName ?? "Chưa có ảnh"}</span>
-              </div>
-            </div>
-          </section>
-          );
-        })}
-      </div>
-    </ProfilePanel>
-  );
-}
-
 function WorkInfoPanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
   const contract = employee?.contracts?.[0];
   const fields = employee ? [
@@ -1732,7 +1702,7 @@ function ProfileResumeContent({ employee, records, recordsError }: { employee?: 
 
       <aside className="employee-profile-column" aria-label="Hồ sơ và ảnh giấy tờ">
         <InfoCard employee={employee} />
-        <DocumentImagesPanel employee={employee} />
+        {employee ? <EmployeeDocumentsPanel key={employee.id} employeeId={employee.id} documents={employee.documents} canManage={records?.permissions.canManage} /> : null}
       </aside>
     </section>
   );

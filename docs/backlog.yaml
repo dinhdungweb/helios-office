@@ -412,8 +412,9 @@ modules:
       - id: HR-07
         title: Upload / xoá tài liệu hồ sơ qua file service
         api: ["POST /employees/:id/documents", "DELETE /employees/:id/documents/:documentId"]
-        status: partial
-        note: API attach/xoá qua file service (MinIO) + web tạo hồ sơ upload qua presign đã xong (2026-10-20); còn thiếu UI xem/xoá tài liệu trong trang hồ sơ
+        ui: /user?customMenu=employee-profile&employeeId=…&tab=resume
+        status: done
+        note: Tab Sơ yếu lý lịch liệt kê tài liệu theo nhóm, mở ảnh và tải tệp qua API có xác thực. Nhân viên đọc tài liệu của mình. Người có quyền quản lý trong phạm vi hồ sơ tải lên qua MinIO và xóa có audit.
         depends: [CORE-11]
       - id: HR-08
         title: Sơ đồ tổ chức
