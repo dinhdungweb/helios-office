@@ -10,6 +10,11 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ## 2026-12-01
 
+### Khôi phục dashboard tài khoản Admin
+
+- Khôi phục giao diện `/user` cho admin từ commit `a5078a3` trên workspace UI. Dashboard gồm bảng tin Nhân sự, Hợp đồng, Công việc, tiến trình duyệt và các khung lịch, thông báo, chấm công. Link dashboard và cảnh báo cũ chuyển về các màn tương ứng tại `/user`.
+- Đã kiểm tra trực tiếp phần trên và phần dưới trên Safari, mở ô Hợp đồng còn hiệu lực để xác nhận bộ lọc. Kiểm tra HTTP bằng hai tài khoản xác nhận trang chủ admin, trang chủ nhân viên, cảnh báo và đổi ngày. Typecheck, audit strict và 706 test đạt.
+
 ### Phase 4 — Tài liệu hồ sơ nhân sự
 
 - Task 11 (HR-07): tab Sơ yếu lý lịch hiển thị ảnh giấy tờ, bằng cấp, chứng chỉ và tài liệu đính kèm. Nhân viên xem và tải tài liệu của mình. Người có quyền quản lý hồ sơ trong phạm vi có thể tải lên và xóa, sử dụng MinIO và audit hiện có.

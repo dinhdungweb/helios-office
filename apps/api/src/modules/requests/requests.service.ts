@@ -23,7 +23,7 @@ const LIST_INCLUDE = {
   requester: PERSON,
   steps: {
     where: { status: "active" as const },
-    select: { id: true, name: true, dueAt: true, assignees: { select: { employeeId: true, status: true, employee: { select: { id: true, fullName: true, avatarUrl: true } } } } }
+    select: { id: true, name: true, dueAt: true, round: true, status: true, assignees: { select: { employeeId: true, status: true, employee: { select: { id: true, fullName: true, avatarUrl: true } } } } }
   }
 } satisfies Prisma.RequestInclude;
 
@@ -238,10 +238,15 @@ export class RequestsService {
 
     const where: Prisma.RequestWhereInput = { AND: filters };
     const { skip, take } = pageArgs(query);
+    const includeProgress = query.progress === "1";
     const [rows, total] = await Promise.all([
       this.prisma.request.findMany({
         where,
-        include: LIST_INCLUDE,
+        include: {
+          ...LIST_INCLUDE,
+          steps: includeProgress ? { select: LIST_INCLUDE.steps.select } : LIST_INCLUDE.steps,
+          ...(includeProgress ? { _count: { select: { followers: true } } } as const : {})
+        },
         orderBy: sortArgs(query, ["createdAt", "submittedAt", "fromDate", "code"], "createdAt"),
         skip,
         take
@@ -250,19 +255,29 @@ export class RequestsService {
     ]);
 
     return paginated(
-      rows.map((row) => ({
-        ...this.summary(row),
-        requester: row.requester,
-        currentStep: row.steps[0]
-          ? {
-              id: row.steps[0].id,
-              name: row.steps[0].name,
-              dueAt: row.steps[0].dueAt,
-              assignees: row.steps[0].assignees.map((item) => ({ ...item.employee, status: item.status }))
+      rows.map((row) => {
+        const activeSteps = row.steps.filter((step) => step.status === "active");
+        const currentStep = activeSteps[0];
+        const openedSteps = includeProgress ? row.steps.filter((step) => step.round === row.round) : [];
+        return {
+          ...this.summary(row),
+          requester: row.requester,
+          currentStep: currentStep ? {
+            id: currentStep.id,
+            name: currentStep.name,
+            dueAt: currentStep.dueAt,
+            assignees: currentStep.assignees.map((item) => ({ ...item.employee, status: item.status }))
+          } : null,
+          myStepId: me ? (activeSteps.find((step) => step.assignees.some((item) => item.employeeId === me && item.status === "pending"))?.id ?? null) : null,
+          ...(includeProgress ? {
+            progress: {
+              completed: openedSteps.filter((step) => step.status === "approved" || step.status === "skipped").length,
+              opened: openedSteps.length,
+              followers: row._count?.followers ?? 0
             }
-          : null,
-        myStepId: me ? (row.steps.find((step) => step.assignees.some((item) => item.employeeId === me && item.status === "pending"))?.id ?? null) : null
-      })),
+          } : {})
+        };
+      }),
       total,
       query
     );

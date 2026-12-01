@@ -31,6 +31,7 @@ export type RequestListItem = RequestSummary & {
   requester: Person;
   currentStep: { id: string; name: string; dueAt: string | null; assignees: Array<Person & { status: string }> } | null;
   myStepId: string | null;
+  progress?: { completed: number; opened: number; followers: number };
 };
 
 export type RequestList = { items: RequestListItem[]; total: number; page: number; limit: number; pageCount: number };

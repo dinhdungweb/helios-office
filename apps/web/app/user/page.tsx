@@ -27,7 +27,13 @@ import { ShiftChangeRequestCreateBoard } from "@/components/user/shift-change-re
 import { Badge } from "@/components/ui/badge";
 import { CollapseButton } from "@/components/user/collapse-button";
 import { UserFrame } from "@/components/user/user-frame";
-import { getCurrentSessionUser } from "@/lib/auth-user";
+import { AdminHomeDashboard } from "@/components/admin/admin-home-dashboard";
+import { getAdminDashboardData } from "@/lib/admin-dashboard-api";
+import { getAdminApprovalAlertsData } from "@/lib/admin-approval-alerts-api";
+import { getCurrentSessionUser, getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
+import { getPersonnelContractDirectoryData } from "@/lib/personnel-contract-directory-api";
+import { getRequestList } from "@/lib/request-api";
+import { getHolidayData } from "@/lib/shift-api";
 import { announcements } from "@/lib/mock-data";
 import { getEmployeeDirectoryData } from "@/lib/employee-directory-api";
 import { getEmployeeTermination } from "@/lib/employee-lifecycle-api";
@@ -41,6 +47,9 @@ type UserPageProps = {
   searchParams?: Promise<{
     customMenu?: string;
     create?: string;
+    dashboardDate?: string;
+    dashboardPage?: string;
+    dashboardQueue?: string;
     employeeId?: string;
     month?: string;
     profileTab?: string;
@@ -247,7 +256,67 @@ function CompanyNoticesPanel() {
   );
 }
 
-function UserHome() {
+async function UserHome({ dashboardDate, dashboardPage, dashboardQueue }: {
+  dashboardDate?: string;
+  dashboardPage?: string;
+  dashboardQueue?: string;
+}) {
+  const { account } = (await getCurrentSessionUserOrSignOut()) ?? {};
+  if (account?.adminRole === "system_admin" && account.accountStatus === "active") {
+    const queue = dashboardQueue === "mine" ? "to_approve" : "all";
+    const showAlerts = dashboardQueue === "alerts";
+    const now = new Date();
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(now);
+    const requestedDate = /^20\d{2}-\d{2}-\d{2}$/.test(dashboardDate ?? "") ? new Date(`${dashboardDate}T00:00:00Z`) : null;
+    const day = requestedDate && Number.isFinite(requestedDate.getTime()) && requestedDate.toISOString().slice(0, 10) === dashboardDate
+      ? dashboardDate
+      : today;
+    const requestedPage = Number(dashboardPage);
+    const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, 10_000) : 1;
+    const month = day.slice(0, 7);
+    const eventYear = Number(today.slice(0, 4));
+    const [data, employees, contracts, pending, assigned, alerts, myRequests, followed, attendance, schedule, monthConfirmation, holidays, nextHolidays] = await Promise.all([
+      getAdminDashboardData(),
+      getEmployeeDirectoryData(),
+      getPersonnelContractDirectoryData(),
+      getRequestList({ box: "all", status: "pending", page, limit: 50, includeProgress: !showAlerts }),
+      getRequestList({ box: "to_approve", status: "pending", limit: 4 }),
+      showAlerts ? getAdminApprovalAlertsData() : undefined,
+      !showAlerts && queue === "all" && account.employeeId ? getRequestList({ box: "mine", status: "pending", limit: 4 }) : undefined,
+      !showAlerts && queue === "all" && account.employeeId ? getRequestList({ box: "following", status: "pending", limit: 4 }) : undefined,
+      !showAlerts && account.employeeId ? getMyAttendanceData(month) : undefined,
+      !showAlerts && account.employeeId ? getMyShiftSchedule(month) : undefined,
+      !showAlerts && account.employeeId ? getMyMonthConfirmation(month) : undefined,
+      !showAlerts ? getHolidayData(eventYear) : undefined,
+      !showAlerts ? getHolidayData(eventYear + 1) : undefined
+    ]);
+    return (
+      <UserFrame activeModule="home" title="Trang chủ">
+        <AdminHomeDashboard
+          alerts={alerts}
+          assigned={assigned}
+          attendance={attendance ?? { source: "unavailable", days: [] }}
+          contracts={contracts}
+          data={data}
+          day={day}
+          employees={employees}
+          events={[holidays, nextHolidays].flatMap((result) => result?.source === "api" ? result.holidays : [])
+            .filter((event) => event.date.slice(0, 10) >= today)
+            .sort((left, right) => left.date.localeCompare(right.date))
+            .slice(0, 4)}
+          eventsAvailable={holidays?.source === "api" || nextHolidays?.source === "api"}
+          followed={followed}
+          myRequests={myRequests}
+          now={now.getTime()}
+          pending={pending}
+          queue={queue}
+          schedule={schedule ?? { source: "unavailable", month, error: "Tài khoản chưa có lịch ca." }}
+          standard={monthConfirmation?.standard}
+        />
+      </UserFrame>
+    );
+  }
+
   return (
     <UserFrame activeModule="home">
       <main className="user-dashboard" aria-label="Trang chủ cá nhân">
@@ -553,5 +622,5 @@ export default async function UserPage({ searchParams }: UserPageProps) {
       : <MyProfile activeTab={activeTab} />;
   }
 
-  return <UserHome />;
+  return <UserHome dashboardDate={params?.dashboardDate} dashboardPage={params?.dashboardPage} dashboardQueue={params?.dashboardQueue} />;
 }

@@ -27,12 +27,12 @@ import {
 import { datedCsvFilename, exportCsv } from "@/lib/csv-export";
 import type { EmployeeDirectoryData, EmployeeDirectoryRecord } from "@/lib/employee-directory-api";
 
-type PersonnelFilter = "all" | "active" | "resigned";
+import { matchesPersonnelFilter as matchesFilter, type PersonnelFilter } from "@/lib/dashboard-filters";
 
 const pageSize = 50;
 
 // Same split as matchesFilter, as params of the API's "employees" export.
-const EXPORT_STATUS_PARAMS: Record<PersonnelFilter, Record<string, string>> = {
+const EXPORT_STATUS_PARAMS: Record<Exclude<PersonnelFilter, "new">, Record<string, string>> = {
   all: {},
   active: { status: "active,onboarding,offboarding" },
   resigned: { status: "resigned" }
@@ -41,6 +41,7 @@ const EXPORT_STATUS_PARAMS: Record<PersonnelFilter, Record<string, string>> = {
 const tabs: Array<{ key: PersonnelFilter; label: string }> = [
   { key: "all", label: "Tất cả" },
   { key: "active", label: "Đang làm việc" },
+  { key: "new", label: "Mới tháng này" },
   { key: "resigned", label: "Nghỉ việc" }
 ];
 
@@ -54,18 +55,6 @@ function formatDate(value?: string | null) {
     month: "2-digit",
     year: "numeric"
   }).format(new Date(value));
-}
-
-function matchesFilter(employee: EmployeeDirectoryRecord, filter: PersonnelFilter) {
-  if (filter === "all") {
-    return true;
-  }
-
-  if (filter === "active") {
-    return employee.status !== "resigned";
-  }
-
-  return employee.status === "resigned";
 }
 
 function tabCount(employees: EmployeeDirectoryRecord[], filter: PersonnelFilter) {
@@ -88,8 +77,8 @@ function employeeProfileHref(employee: EmployeeDirectoryRecord) {
   return `/user?customMenu=employee-profile&employeeId=${encodeURIComponent(employee.id)}`;
 }
 
-export function PersonnelDirectoryBoard({ data }: { data: EmployeeDirectoryData }) {
-  const [activeFilter, setActiveFilter] = useState<PersonnelFilter>("all");
+export function PersonnelDirectoryBoard({ data, initialFilter = "all" }: { data: EmployeeDirectoryData; initialFilter?: PersonnelFilter }) {
+  const [activeFilter, setActiveFilter] = useState<PersonnelFilter>(initialFilter);
   const [selectedEmployeeIds, setSelectedEmployeeIds] = useState<Set<string>>(() => new Set());
   const [isBulkMenuOpen, setIsBulkMenuOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
@@ -355,7 +344,11 @@ export function PersonnelDirectoryBoard({ data }: { data: EmployeeDirectoryData 
                 label: serverExport.running ? "Đang xuất..." : "Export",
                 // Built by the API within the user's data scope, not from the rows loaded here.
                 onClick: () => {
-                  if (!serverExport.running) void serverExport.run("employees", EXPORT_STATUS_PARAMS[activeFilter]);
+                  if (activeFilter === "new") {
+                    exportEmployees(filteredEmployees);
+                  } else if (!serverExport.running) {
+                    void serverExport.run("employees", EXPORT_STATUS_PARAMS[activeFilter]);
+                  }
                 }
               },
               {

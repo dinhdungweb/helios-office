@@ -202,15 +202,6 @@ const moduleCatalog: PersonalModule[] = [
     permissionKey: "menu.hrm.performance"
   },
   {
-    key: "admin-console",
-    label: "Quản trị",
-    href: "/admin",
-    group: "Quản trị",
-    icon: ShieldCheck,
-    permissionKey: "menu.admin.console",
-    adminOnly: true
-  },
-  {
     key: "admin-settings",
     label: "Cấu hình",
     href: "/admin/settings",
@@ -222,8 +213,8 @@ const moduleCatalog: PersonalModule[] = [
 ];
 
 const adminModuleCatalog: PersonalModule[] = [
-  { key: "dashboard", label: "Trang chủ", href: "/admin", group: "Quản trị", icon: House, exact: true },
-  { key: "approvals", label: "Phê duyệt", href: "/admin/approvals-alerts", group: "Quản trị", icon: CheckCircle },
+  { key: "dashboard", label: "Trang chủ", href: "/user", group: "Quản trị", icon: House, exact: true },
+  { key: "approvals", label: "Phê duyệt", href: "/user?dashboardQueue=alerts", group: "Quản trị", icon: CheckCircle },
   {
     key: "admin-users",
     label: "Người dùng",
@@ -541,7 +532,7 @@ function getDefaultMenuKeys(availableKeys: Set<string>, isAdmin: boolean, varian
   const configuredDefaultKeys = sidebarVariantConfig[variant].defaultKeys;
   const preferredKeys = configuredDefaultKeys ?? (
     isAdmin
-      ? ["home", "admin-console", "admin-settings"]
+      ? ["home", "admin-settings"]
       : ["home", "attendance", "requests", "profile", "work-tasks"]
   );
 

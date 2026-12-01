@@ -91,7 +91,7 @@ function getQuickCreateFallbackMenuKeys(viewer: UserFrameViewer, variant: "user"
   }
 
   if (viewer.isAdmin) {
-    return ["home", "admin-console", "admin-settings"];
+    return ["home", "admin-settings"];
   }
 
   const permissionSet = new Set(viewer.permissionKeys);

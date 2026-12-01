@@ -1,13 +1,30 @@
+import Link from "next/link";
+import { isContractActive, isContractExpiring } from "@/lib/dashboard-filters";
 import { PersonnelContractDirectoryBoard } from "@/components/user/personnel-contract-directory-board";
 import { UserFrame } from "@/components/user/user-frame";
 import { getPersonnelContractDirectoryData } from "@/lib/personnel-contract-directory-api";
 
-export default async function PersonnelContractDirectoryPage() {
+export default async function PersonnelContractDirectoryPage({ searchParams }: { searchParams?: Promise<{ filter?: string }> }) {
+  const filter = (await searchParams)?.filter;
+  const selection = filter === "expiring"
+    ? { label: "Hợp đồng hết hạn trong 45 ngày tới", matches: isContractExpiring }
+    : filter === "active"
+      ? { label: "Hợp đồng còn hiệu lực", matches: isContractActive }
+      : null;
   const data = await getPersonnelContractDirectoryData();
 
   return (
     <UserFrame activeModule="hcns-contracts" showSearch title="Hợp đồng lao động">
-      <PersonnelContractDirectoryBoard data={data} />
+      {selection ? (
+        <section className="account-api-banner" aria-label="Bộ lọc hợp đồng">
+          <strong>{selection.label}</strong>
+          <Link href="/apps/personnel-contract-contract">Bỏ lọc</Link>
+        </section>
+      ) : null}
+      <PersonnelContractDirectoryBoard
+        key={selection?.label ?? "all"}
+        data={selection ? { ...data, contracts: data.contracts.filter((contract) => selection.matches(contract)) } : data}
+      />
     </UserFrame>
   );
 }

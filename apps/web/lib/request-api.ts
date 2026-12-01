@@ -42,13 +42,14 @@ export async function getRequestAccess() {
   };
 }
 
-export function getRequestList(params: { box: RequestBox; status?: string; type?: string; q?: string; page?: number; from?: string; to?: string }) {
-  const query = new URLSearchParams({ box: params.box, limit: "30", page: String(params.page ?? 1) });
+export function getRequestList(params: { box: RequestBox; status?: string; type?: string; q?: string; page?: number; limit?: number; from?: string; to?: string; includeProgress?: boolean }) {
+  const query = new URLSearchParams({ box: params.box, limit: String(params.limit ?? 30), page: String(params.page ?? 1) });
   if (params.status) query.set("status", params.status);
   if (params.type) query.set("type", params.type);
   if (params.q) query.set("q", params.q);
   if (params.from) query.set("from", params.from);
   if (params.to) query.set("to", params.to);
+  if (params.includeProgress) query.set("progress", "1");
   return requestJson<RequestList>(`/requests?${query}`);
 }
 

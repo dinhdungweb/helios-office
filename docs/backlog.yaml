@@ -680,7 +680,7 @@ modules:
         title: Cảnh báo hợp đồng sắp hết hạn (job hằng ngày + API)
         api: ["GET /contracts/expiring"]
         status: done
-        ui: /admin/approvals-alerts
+        ui: /user?dashboardQueue=alerts
         note: "Hợp đồng còn hiệu lực trong hạn 30 ngày, theo phạm vi quyền. Worker gửi thông báo ở các mốc 30, 15, 7 ngày giờ Việt Nam cho HCNS trong phạm vi và quản lý trực tiếp. Ghi dấu từng hợp đồng, ngày hết hạn và mốc để tránh lặp."
         depends: [CORE-16]
       - id: CT-14
@@ -1159,7 +1159,7 @@ modules:
       - id: AP-24
         title: Trang cảnh báo duyệt cho admin nối dữ liệu thật
         api: ["GET /approvals/alerts"]
-        ui: /admin/approvals-alerts
+        ui: /user?dashboardQueue=alerts
         status: done
         note: "GET /approvals/alerts (permission.approvals.manage): bước quá hạn, sắp hết hạn 24 giờ, đơn engine đánh dấu cần kiểm tra, bước không còn ai chờ duyệt. Trang chỉ đọc, mỗi dòng mở đơn / nơi xử lý; bỏ các nút duyệt / gán / đánh dấu xong chỉ đổi state trên trình duyệt và thông báo phiên bản giả"
       - id: AP-25
