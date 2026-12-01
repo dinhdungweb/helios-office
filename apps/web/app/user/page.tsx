@@ -35,7 +35,7 @@ import { getPersonnelContractDirectoryData } from "@/lib/personnel-contract-dire
 import { getRequestList } from "@/lib/request-api";
 import { getHolidayData } from "@/lib/shift-api";
 import { announcements } from "@/lib/mock-data";
-import { getEmployeeDirectoryData } from "@/lib/employee-directory-api";
+import { getEmployeeDirectoryData, getEmployeeImportType } from "@/lib/employee-directory-api";
 import { getEmployeeTermination } from "@/lib/employee-lifecycle-api";
 import { getEmployeeRecords } from "@/lib/employee-records-api";
 import { getEmployeeRewards } from "@/lib/employee-rewards-api";
@@ -502,11 +502,11 @@ async function UserProfile({
 }
 
 async function UserPersonnelDirectory() {
-  const data = await getEmployeeDirectoryData();
+  const [data, importType] = await Promise.all([getEmployeeDirectoryData(), getEmployeeImportType()]);
 
   return (
     <UserFrame activeModule="hcns-employees" showSearch title="Danh sách nhân sự">
-      <PersonnelDirectoryBoard data={data} />
+      <PersonnelDirectoryBoard data={data} importType={importType} />
     </UserFrame>
   );
 }

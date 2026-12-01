@@ -1,9 +1,11 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EmployeeEditorDialog } from "@/components/admin/employee-editor-dialog";
 import { ResponsiveToolbarActionMenu } from "@/components/admin/responsive-toolbar-action-menu";
 import { FormCheckbox } from "@/components/ui/form-controls";
+import { ImportDialog } from "@/components/ui/import-dialog";
 import { ListPagination } from "@/components/ui/list-pagination";
 import { ExportStatus, useServerExport } from "@/components/ui/use-server-export";
 import {
@@ -25,7 +27,7 @@ import {
   UserStatus
 } from "@/lib/icons";
 import { datedCsvFilename, exportCsv } from "@/lib/csv-export";
-import type { EmployeeDirectoryData, EmployeeDirectoryRecord } from "@/lib/employee-directory-api";
+import type { EmployeeDirectoryData, EmployeeDirectoryRecord, EmployeeImportType } from "@/lib/employee-directory-api";
 
 import { matchesPersonnelFilter as matchesFilter, type PersonnelFilter } from "@/lib/dashboard-filters";
 
@@ -77,7 +79,13 @@ function employeeProfileHref(employee: EmployeeDirectoryRecord) {
   return `/user?customMenu=employee-profile&employeeId=${encodeURIComponent(employee.id)}`;
 }
 
-export function PersonnelDirectoryBoard({ data, initialFilter = "all" }: { data: EmployeeDirectoryData; initialFilter?: PersonnelFilter }) {
+export function PersonnelDirectoryBoard({ data, importType, initialFilter = "all" }: {
+  data: EmployeeDirectoryData;
+  importType: EmployeeImportType | null;
+  initialFilter?: PersonnelFilter;
+}) {
+  const router = useRouter();
+  const [isImportOpen, setIsImportOpen] = useState(false);
   const [activeFilter, setActiveFilter] = useState<PersonnelFilter>(initialFilter);
   const [selectedEmployeeIds, setSelectedEmployeeIds] = useState<Set<string>>(() => new Set());
   const [isBulkMenuOpen, setIsBulkMenuOpen] = useState(false);
@@ -366,11 +374,12 @@ export function PersonnelDirectoryBoard({ data, initialFilter = "all" }: { data:
                 icon: <ChatCircleText size={16} weight="duotone" aria-hidden="true" />,
                 label: "Sms/Zalo"
               },
-              {
+              ...(importType ? [{
                 key: "import",
                 icon: <UploadSimple size={16} weight="duotone" aria-hidden="true" />,
-                label: "Import"
-              },
+                label: "Import",
+                onClick: () => setIsImportOpen(true)
+              }] : []),
               {
                 key: "settings",
                 href: "/admin/settings/job-positions",
@@ -464,6 +473,19 @@ export function PersonnelDirectoryBoard({ data, initialFilter = "all" }: { data:
         </table>
       </div>
 
+      {isImportOpen && importType ? (
+        <ImportDialog
+          columns={importType.columns}
+          title="Import hồ sơ nhân sự"
+          type={importType.type}
+          onClose={() => setIsImportOpen(false)}
+          onImported={() => {
+            setCurrentPage(1);
+            setActiveFilter("all");
+            router.refresh();
+          }}
+        />
+      ) : null}
       {editingEmployee ? (
         <EmployeeEditorDialog
           key={editingEmployee.id}

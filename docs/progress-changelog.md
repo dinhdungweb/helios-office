@@ -10,6 +10,12 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ## 2026-12-01
 
+### Phase 4 — Import hồ sơ từ Excel
+
+- Task 11 (HR-29) hoàn tất. Nút **Import** nằm trên thanh công cụ danh sách hồ sơ. Đã xem vị trí nút trực tiếp trên 1Office Trial và dùng [hướng dẫn Import Hồ sơ nhân sự](https://1office.vn/support_feature/import-ho-so-nhan-su) để đối chiếu các bước. Helios dùng hộp thoại import có sẵn để tải mẫu Excel, kiểm tra từng dòng, xem trước và xác nhận nhập.
+- File tạo hồ sơ mới với mã nhân sự, họ tên, phòng ban, ngày vào làm, vị trí hoặc chức danh và mã chấm công. Mã đang dùng được báo lỗi. Worker kiểm tra lại quyền và phòng ban trước khi ghi, lưu lịch sử tiếp nhận và audit. Tài khoản đăng nhập, hợp đồng, lương và giấy tờ xử lý qua các chức năng riêng.
+- Đã thử trên Safari với file ba dòng: một hồ sơ tạo thành công, hai dòng bị báo lỗi do phòng ban không hợp lệ và mã trùng. Đã kiểm tra mẫu Excel qua API, hồ sơ sau khi danh sách làm mới, lịch sử và audit trên DB dev, rồi dọn dữ liệu thử. Typecheck, 662 unit test, 66 E2E và audit strict đạt. Tiếp theo là HR-31 — Sinh nhật và kỷ niệm ngày vào làm.
+
 ### Phase 4 — Gán phúc lợi
 
 - Task 11 (HR-22) hoàn tất. Khung **Chế độ phúc lợi** ở tab **Bảo hiểm & Phúc lợi** dùng các cột Ngày hưởng, Tên phúc lợi, Số tiền và Hình thức đã đối chiếu trực tiếp trên 1Office Trial. HCNS gán khoản lẻ hoặc nguyên gói từ HR-15 và HR-16. Gói áp theo thời gian, vị trí, chức danh và cấp bậc đã cấu hình.

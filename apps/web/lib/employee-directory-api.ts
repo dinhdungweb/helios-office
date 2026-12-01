@@ -208,3 +208,10 @@ export async function getEmployeeDirectoryData(): Promise<EmployeeDirectoryData>
     };
   }
 }
+
+export type EmployeeImportType = { type: string; columns: Array<{ key: string; header: string }> };
+
+export async function getEmployeeImportType(): Promise<EmployeeImportType | null> {
+  const types = await requestJson<EmployeeImportType[]>("/imports/types").catch(() => []);
+  return types.find(({ type }) => type === "employees") ?? null;
+}

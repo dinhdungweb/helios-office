@@ -564,7 +564,9 @@ modules:
       - id: HR-29
         title: Import hồ sơ từ Excel
         api: ["POST /employees/import"]
-        status: todo
+        ui: /apps/personnel-profile-profile
+        status: done
+        note: Tạo hồ sơ mới từ Excel qua CORE-18. Kiểm tra mã nhân sự và mã chấm công, phòng ban theo phạm vi, vị trí hoặc chức danh đang hoạt động, lịch sử tiếp nhận và audit.
         depends: [CORE-18]
       - id: HR-30
         title: Export hồ sơ ra Excel
