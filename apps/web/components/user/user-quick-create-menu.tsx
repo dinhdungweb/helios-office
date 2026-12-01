@@ -55,6 +55,7 @@ const adminShortcutItems = [
 
 type UserQuickCreateMenuProps = {
   fallbackMenuKeys?: string[];
+  includeRequests?: boolean;
   menuStorageKey?: string;
   mode?: UserQuickCreateMode;
   orgChartData?: OrgChartData;
@@ -385,6 +386,7 @@ function DepartmentTypeDialog({ onClose }: { onClose: () => void }) {
 
 export function UserQuickCreateMenu({
   fallbackMenuKeys,
+  includeRequests = false,
   menuStorageKey,
   mode = "default",
   orgChartData
@@ -401,7 +403,8 @@ export function UserQuickCreateMenu({
   const firstItemRef = useRef<HTMLAnchorElement | HTMLButtonElement | null>(null);
   const isAdminMode = mode === "admin";
   const fallbackMenuSignature = fallbackMenuKeys?.join("|") ?? "";
-  const quickCreateItems = isAdminMode ? [] : getDynamicQuickCreateItems(visibleMenuKeys);
+  const contextMenuKeys = includeRequests ? [...(visibleMenuKeys ?? []), "requests"] : visibleMenuKeys;
+  const quickCreateItems = isAdminMode ? [] : getDynamicQuickCreateItems(contextMenuKeys);
 
   useEffect(() => {
     const fallbackKeys = fallbackMenuKeys ?? null;

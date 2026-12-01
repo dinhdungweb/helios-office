@@ -1,11 +1,11 @@
-import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { ApiProperty, ApiPropertyOptional, PickType } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, ValidateNested, Matches, MaxLength, Min, MinLength } from "class-validator";
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, ValidateNested, Matches, Max, MaxLength, Min, MinLength } from "class-validator";
 import { ListQueryDto } from "../../common/pagination/list-query";
 import { REQUEST_TYPES, type RequestType } from "../approvals/engine/request-types";
 
 const STATUSES = ["draft", "pending", "returned", "approved", "rejected", "cancelled"] as const;
-export const REQUEST_BOXES = ["mine", "to_approve", "processed", "following", "all"] as const;
+export const REQUEST_BOXES = ["mine", "to_approve", "processed", "following", "department", "all"] as const;
 export type RequestBox = (typeof REQUEST_BOXES)[number];
 
 export class CreateRequestDto {
@@ -66,6 +66,19 @@ export class RequestListQueryDto extends ListQueryDto {
   @IsIn(STATUSES)
   status?: (typeof STATUSES)[number];
 
+  @ApiPropertyOptional({ example: 2026, description: "Year the request was created in Vietnam time." })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(2000)
+  @Max(2100)
+  createdYear?: number;
+
+  @ApiPropertyOptional({ enum: ["1"], description: "Include progress through the steps opened in the current workflow round." })
+  @IsOptional()
+  @IsIn(["1"])
+  progress?: "1";
+
   @ApiPropertyOptional({ example: "2026-12-01", description: "Requests overlapping [from, to]." })
   @IsOptional()
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
@@ -76,6 +89,8 @@ export class RequestListQueryDto extends ListQueryDto {
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   to?: string;
 }
+
+export class RequestDashboardQueryDto extends PickType(RequestListQueryDto, ["createdYear"] as const) {}
 
 export class ReasonDto {
   @ApiPropertyOptional()

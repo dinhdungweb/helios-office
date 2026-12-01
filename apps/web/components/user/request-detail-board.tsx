@@ -1,5 +1,6 @@
 "use client";
 
+import { Button, FormField, FormInput, ToolbarActions } from "@/components/ui/primitives";
 import { RequestPeopleSelect } from "./request-people-select";
 import { uploadRequestAttachment } from "@/lib/request-attachment-client";
 import type { Route } from "next";
@@ -173,11 +174,14 @@ export function RequestDetailBoard({ request, timeline }: { request: RequestDeta
   const [error, setError] = useState<string | null>(null);
   const [working, startWorking] = useTransition();
   const { permissions } = request;
+  const [isForwarding, setIsForwarding] = useState(false);
   const [forwardTo, setForwardTo] = useState("");
   const [editingFollowers, setEditingFollowers] = useState(false);
   const [followerIds, setFollowerIds] = useState<string[]>([]);
   const [attachment, setAttachment] = useState<File | null>(null);
   const assigned = request.steps.find((step) => step.id === permissions.myStepId)?.assignees.map((person) => person.id) ?? [];
+  const attachments = request.attachments ?? [];
+  const comments = timeline.filter((entry) => entry.kind === "comment");
   const payload = request.payload;
   const fact = typeFact(request);
 
@@ -227,6 +231,10 @@ export function RequestDetailBoard({ request, timeline }: { request: RequestDeta
                   <CheckCircle size={15} weight="duotone" aria-hidden="true" />
                   Duyệt
                 </button>
+                {permissions.canForward ? (
+                  <Button disabled={working} aria-expanded={isForwarding} aria-controls="request-forward-panel"
+                    onClick={() => { setIsForwarding(!isForwarding); setForwardTo(""); }}>Chuyển tiếp</Button>
+                ) : null}
                 <button type="button" disabled={working} onClick={() => setPending("reject")}>
                   <WarningCircle size={15} weight="duotone" aria-hidden="true" />
                   Từ chối
@@ -299,13 +307,19 @@ export function RequestDetailBoard({ request, timeline }: { request: RequestDeta
         </p>
       ) : null}
 
-      {permissions.canForward && permissions.myStepId ? (
-        <Panel title="Chuyển tiếp duyệt">
-          <RequestPeopleSelect label="Người nhận" value={forwardTo} onChange={setForwardTo} exclude={[request.requester.id, ...assigned]} disabled={working} />
-          <button className="secondary-button" type="button" disabled={working || !forwardTo} onClick={() => run(() => forwardApprovalAction(permissions.myStepId!, forwardTo, request.version))}>
-            Chuyển tiếp
-          </button>
-        </Panel>
+      {isForwarding && permissions.canForward && permissions.myStepId ? (
+        <section id="request-forward-panel" className="request-reason-box" aria-label="Chuyển tiếp duyệt">
+          <RequestPeopleSelect label="Người nhận" value={forwardTo} onChange={setForwardTo}
+            exclude={[request.requester.id, ...assigned]} disabled={working} />
+          <ToolbarActions>
+            <Button disabled={working} onClick={() => setIsForwarding(false)}>Quay lại</Button>
+            <Button variant="primary" isLoading={working} disabled={!forwardTo} onClick={() => run(async () => {
+              const result = await forwardApprovalAction(permissions.myStepId!, forwardTo, request.version);
+              if (result.ok) setIsForwarding(false);
+              return result;
+            })}>Xác nhận chuyển tiếp</Button>
+          </ToolbarActions>
+        </section>
       ) : null}
 
       {tab === "workflow" ? (
@@ -381,7 +395,7 @@ export function RequestDetailBoard({ request, timeline }: { request: RequestDeta
               </dl>
             </Panel>
 
-            <Panel title="Người theo dõi">
+            {(request.followers.length > 0 || permissions.canManageFollowers) && <Panel title="Người theo dõi">
               {request.followers.length ? <ul>{request.followers.map((person) => <li key={person.id}>{person.fullName}</li>)}</ul> : <p>Chưa có người theo dõi.</p>}
               {permissions.canManageFollowers && (editingFollowers ? (
                 <>
@@ -405,14 +419,14 @@ export function RequestDetailBoard({ request, timeline }: { request: RequestDeta
                   setEditingFollowers(true);
                 }}>Sửa người theo dõi</button>
               ))}
-            </Panel>
+            </Panel>}
 
-            <Panel title="File đính kèm">
-              {request.attachments.length ? <ul>{request.attachments.map((file) => (
+            {(attachments.length > 0 || permissions.canAttach) && <Panel title="File đính kèm">
+              {attachments.length ? <ul className="request-file-list">{attachments.map((file) => (
                 <li key={file.id}><a href={`/api/files/${encodeURIComponent(file.id)}?download=1`}>{file.fileName}</a></li>
               ))}</ul> : <p>Chưa có file đính kèm.</p>}
               {permissions.canAttach ? (
-                <form onSubmit={(event) => {
+                <form className="request-attachment-form" onSubmit={(event) => {
                   event.preventDefault();
                   if (!attachment) return;
                   const form = event.currentTarget;
@@ -424,14 +438,13 @@ export function RequestDetailBoard({ request, timeline }: { request: RequestDeta
                     return { ok: true, data: null };
                   });
                 }}>
-                  <label className="leave-field">
-                    <span>Chọn file (tối đa 10 MB)</span>
-                    <input type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.webp" onChange={(event) => setAttachment(event.currentTarget.files?.[0] ?? null)} disabled={working} />
-                  </label>
+                  <FormField label="File tải lên" helpText="Tối đa 10 MB mỗi file.">
+                    <FormInput className="request-file-input" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.webp" onChange={(event) => setAttachment(event.currentTarget.files?.[0] ?? null)} disabled={working} />
+                  </FormField>
                   <button className="secondary-button" type="submit" disabled={working || !attachment}>Tải lên</button>
                 </form>
               ) : null}
-            </Panel>
+            </Panel>}
 
             <Panel title="Chi tiết">
               <RequestTypeDetailTable request={request} />
@@ -441,14 +454,19 @@ export function RequestDetailBoard({ request, timeline }: { request: RequestDeta
           <aside className="request-detail-side" aria-label="Lịch sử và thảo luận">
             <Panel title="Lịch sử hoạt động">
               <ol className="request-activity-list">
-                {[...timeline].reverse().map((entry) => (
+                {timeline.filter((entry) => entry.kind !== "comment").reverse().map((entry) => (
                   <TimelineItem entry={entry} key={`${entry.kind}-${entry.id}`} />
                 ))}
               </ol>
             </Panel>
 
-            {permissions.canComment ? (
-              <Panel title="Thảo luận">
+            <Panel title="Thảo luận">
+              {comments.length > 0 ? (
+                <ol className="request-activity-list">
+                  {comments.map((entry) => <TimelineItem entry={entry} key={entry.id} />)}
+                </ol>
+              ) : <p className="request-discussion-empty">Không có thảo luận nào</p>}
+              {permissions.canComment ? (
                 <form
                   className="request-comment-box"
                   aria-label="Viết thảo luận"
@@ -462,8 +480,8 @@ export function RequestDetailBoard({ request, timeline }: { request: RequestDeta
                     <PaperPlaneTilt size={18} weight="duotone" aria-hidden="true" />
                   </button>
                 </form>
-              </Panel>
-            ) : null}
+              ) : null}
+            </Panel>
           </aside>
         </div>
       )}

@@ -1,7 +1,7 @@
 // Types and labels of requests (Phase 3), shared by server loaders and client components.
 
 export type RequestStatus = "draft" | "pending" | "returned" | "approved" | "rejected" | "cancelled";
-export type RequestBox = "mine" | "to_approve" | "processed" | "following" | "all";
+export type RequestBox = "mine" | "to_approve" | "processed" | "following" | "department" | "all";
 
 export type Person = { id: string; code?: string; fullName: string; avatarUrl?: string | null; department?: { id: string; name: string } | null };
 
@@ -31,6 +31,7 @@ export type RequestListItem = RequestSummary & {
   requester: Person;
   currentStep: { id: string; name: string; dueAt: string | null; assignees: Array<Person & { status: string }> } | null;
   myStepId: string | null;
+  progress?: { completed: number; opened: number; followers: number };
 };
 
 export type RequestList = { items: RequestListItem[]; total: number; page: number; limit: number; pageCount: number };
@@ -153,8 +154,19 @@ export const REQUEST_BOX_LABEL: Record<RequestBox, string> = {
   to_approve: "Cần tôi duyệt",
   processed: "Tôi đã xử lý",
   following: "Tôi theo dõi",
+  department: "Đơn từ phòng ban bạn",
   all: "Tất cả đơn"
 };
+
+export const REQUEST_LIST_TABS: { box: RequestBox; label: string; status?: RequestStatus }[] = [
+  { box: "to_approve", label: "Đơn từ bạn duyệt - Chờ duyệt" },
+  { box: "all", status: "pending", label: REQUEST_STATUS_LABEL.pending },
+  { box: "all", status: "approved", label: REQUEST_STATUS_LABEL.approved },
+  { box: "all", status: "rejected", label: REQUEST_STATUS_LABEL.rejected },
+  { box: "mine", label: "Đơn từ của bạn" },
+  { box: "department", label: REQUEST_BOX_LABEL.department },
+  { box: "all", label: "Tất cả" }
+];
 
 export const ACTION_LABEL: Record<string, string> = {
   create: "đã tạo đơn",

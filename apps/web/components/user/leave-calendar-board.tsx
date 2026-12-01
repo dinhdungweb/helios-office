@@ -22,11 +22,61 @@ function cellTitle(entries: CalendarEntry[]) {
     .join("\n");
 }
 
+function LeaveCalendarMonth({ calendar }: { calendar: LeaveCalendar }) {
+  const byDate = new Map<string, Array<{ name: string; entry: CalendarEntry }>>();
+  for (const person of calendar.people) {
+    for (const entry of person.entries) {
+      const items = byDate.get(entry.date) ?? [];
+      items.push({ name: person.employee.fullName, entry });
+      byDate.set(entry.date, items);
+    }
+  }
+  const leading = (calendar.days[0]?.weekday ?? 1) - 1;
+  const slots = Array.from({ length: Math.ceil((leading + calendar.days.length) / 7) * 7 },
+    (_, index) => calendar.days[index - leading]);
+
+  return (
+    <div className="leave-month-scroll" role="region" aria-label="Lịch theo tháng" tabIndex={0}>
+      <table className="leave-month-table">
+        <thead>
+          <tr>{WEEKDAY.slice(1).map((day) => <th scope="col" key={day}>{day}</th>)}</tr>
+        </thead>
+        <tbody>
+          {Array.from({ length: slots.length / 7 }, (_, row) => (
+            <tr key={row}>
+              {slots.slice(row * 7, row * 7 + 7).map((day, column) => day ? (
+                <td key={day.date} className={day.weekday >= 6 ? "is-off" : undefined}>
+                  <time dateTime={day.date}>{Number(day.date.slice(8))}</time>
+                  {day.holiday ? <span className="leave-month-holiday">{day.holiday.name}</span> : null}
+                  <ul>
+                    {byDate.get(day.date)?.map(({ name, entry }, index) => (
+                      <li key={`${entry.requestId}-${index}`}>
+                        <Link
+                          href={`/user/requests/detail?id=${entry.requestId}` as Route}
+                          className={`leave-calendar-cell is-${entry.type}${entry.status === "pending" ? " is-pending" : ""}`}
+                          title={cellTitle([entry])}
+                        >
+                          {TYPE_LABEL[entry.type]} · {name}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </td>
+              ) : <td key={column} className="is-off" />)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 // LV-25: who is away in the department over the month. P = leave, CT = business trip, V = time out;
 // a dashed cell is still waiting for approval. The cell opens the request (its own page checks access).
-export function LeaveCalendarBoard({ calendar, loadError, moduleTabs }: { calendar: LeaveCalendar | null; loadError?: string; moduleTabs?: ReactNode }) {
+export function LeaveCalendarBoard({ calendar, loadError, moduleTabs, view }: { calendar: LeaveCalendar | null; loadError?: string; moduleTabs?: ReactNode; view: "month" | "people" }) {
   const router = useRouter();
-  const link = (month: string, departmentId?: string) => `/user/requests/calendar?month=${month}${departmentId ? `&departmentId=${departmentId}` : ""}` as Route;
+  const link = (month: string, departmentId: string, nextView = view) =>
+    `/user/requests/calendar?${new URLSearchParams({ month, departmentId, view: nextView })}` as Route;
 
   return (
     <main className="requests-board-page leave-calendar-page" aria-label="Lịch nghỉ phòng ban">
@@ -45,6 +95,10 @@ export function LeaveCalendarBoard({ calendar, loadError, moduleTabs }: { calend
             </Link>
           </div>
           <div className="requests-toolbar-right">
+            <select className="leave-control" value={view} onChange={(event) => router.push(link(calendar.month, calendar.department.id, event.target.value === "people" ? "people" : "month"))} aria-label="Chế độ xem lịch">
+              <option value="month">Xem theo tháng</option>
+              <option value="people">Xem theo nhân viên</option>
+            </select>
             {calendar.departments.length > 1 ? (
               <select className="leave-control" value={calendar.department.id} onChange={(event) => router.push(link(calendar.month, event.target.value))} aria-label="Phòng ban">
                 {calendar.departments.map((department) => (
@@ -62,7 +116,9 @@ export function LeaveCalendarBoard({ calendar, loadError, moduleTabs }: { calend
 
       {loadError ? <p role="alert">{loadError}</p> : null}
 
-      {calendar ? (
+      {calendar && view === "month" ? <LeaveCalendarMonth calendar={calendar} /> : null}
+
+      {calendar && view === "people" ? (
         <>
           <p className="leave-type-hint leave-calendar-legend">
             <span className="leave-calendar-cell is-leave">P</span> nghỉ · <span className="leave-calendar-cell is-business_trip">CT</span> công tác · <span className="leave-calendar-cell is-absence">V</span> vắng mặt trong giờ ·{" "}

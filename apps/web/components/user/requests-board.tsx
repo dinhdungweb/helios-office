@@ -3,17 +3,18 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type ReactNode } from "react";
+import { useRef, useState, useTransition, type ReactNode } from "react";
 import { bulkApprovalAction } from "@/lib/request-actions";
+import { FormCheckbox } from "@/components/ui/form-controls";
+import { Button, FormField, FormTextarea, ToolbarActions } from "@/components/ui/primitives";
 import { Badge } from "@/components/ui/badge";
-import { CaretLeft, CaretRight, MagnifyingGlass, Plus } from "@/lib/icons";
+import { CaretDown, CaretLeft, CaretRight, SlidersHorizontal } from "@/lib/icons";
 import {
   REQUEST_TYPE_OPTIONS,
   REQUEST_BOX_LABEL,
   REQUEST_STATUS_LABEL,
   REQUEST_STATUS_TONE,
   formatDate,
-  formatDays,
   initials,
   requestRange,
   type RequestBox,
@@ -24,14 +25,15 @@ import {
 export type RequestsBoardProps = {
   box: RequestBox;
   boxes: RequestBox[];
-  toApproveCount: number;
+  companyYear: number;
+  tabs: { box: RequestBox; label: string; status?: RequestStatus; total: number | null }[];
   list: RequestList | null;
   error?: string;
-  filters: { status?: string; type?: string; q?: string };
+  filters: { status?: string; type?: string; q?: string; createdYear?: number };
   moduleTabs?: ReactNode;
 };
 
-const STATUS_FILTERS: Array<RequestStatus | ""> = ["", "pending", "returned", "approved", "rejected", "draft", "cancelled"];
+const STATUS_FILTERS: Array<RequestStatus | ""> = ["", "pending", "approved", "rejected", "returned", "cancelled", "draft"];
 // Every request type the API accepts as a filter (REQUEST_TYPES), not only leave.
 const TYPE_FILTERS = [{ value: "", label: "Mọi loại đơn" }, ...REQUEST_TYPE_OPTIONS.map((item) => ({ value: item.type, label: item.label }))];
 
@@ -40,6 +42,7 @@ function href(box: RequestBox, filters: RequestsBoardProps["filters"], page = 1)
   if (filters.status) query.set("status", filters.status);
   if (filters.type) query.set("type", filters.type);
   if (filters.q) query.set("q", filters.q);
+  if (filters.createdYear !== undefined) query.set("year", String(filters.createdYear));
   if (page > 1) query.set("page", String(page));
   return `/user/requests?${query}` as Route;
 }
@@ -53,16 +56,24 @@ export function StatusBadge({ status }: { status: RequestStatus }) {
 }
 
 // LV-24 + LV-03 + AP-14: the request list by box (mine, to approve, processed, following, all for HR).
-export function RequestsBoard({ box, boxes, toApproveCount, list, error, filters, moduleTabs }: RequestsBoardProps) {
+export function RequestsBoard({ box, boxes, companyYear, tabs, list, error, filters, moduleTabs }: RequestsBoardProps) {
   const router = useRouter();
-  const [search, setSearch] = useState(filters.q ?? "");
+  const quickFiltersRef = useRef<HTMLDetailsElement>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const items = list?.items ?? [];
   const [selected, setSelected] = useState<string[]>([]);
+  const [confirmBulk, setConfirmBulk] = useState<"approve" | "reject" | null>(null);
   const [bulkReason, setBulkReason] = useState("");
   const [bulkResult, setBulkResult] = useState<{ text: string; errors: string[] } | null>(null);
   const [working, startWorking] = useTransition();
   const showBulk = box === "to_approve";
-  const selectedRows = items.filter((row) => row.myStepId && selected.includes(row.id));
+  const eligibleRows = items.filter((row) => row.myStepId);
+  const selectedRows = eligibleRows.filter((row) => selected.includes(row.id));
+  const allSelected = eligibleRows.length > 0 && selectedRows.length === eligibleRows.length;
+  const clearBulk = () => {
+    setConfirmBulk(null);
+    setBulkReason("");
+  };
   const runBulk = (action: "approve" | "reject") => {
     setBulkResult(null);
     startWorking(async () => {
@@ -75,7 +86,7 @@ export function RequestsBoard({ box, boxes, toApproveCount, list, error, filters
         (selectedRows.find((row) => row.myStepId === item.stepId)?.code ?? item.stepId) + ": " + item.reason
       ]);
       setSelected([]);
-      setBulkReason("");
+      clearBulk();
       setBulkResult({ text: "Đã xử lý " + (result.data.length - errors.length) + "/" + result.data.length + " đơn.", errors });
       router.refresh();
     });
@@ -84,68 +95,132 @@ export function RequestsBoard({ box, boxes, toApproveCount, list, error, filters
   const open = (id: string) => router.push(`/user/requests/detail?id=${id}` as Route);
   const first = list && list.total > 0 ? (list.page - 1) * list.limit + 1 : 0;
   const last = list ? Math.min(list.total, list.page * list.limit) : 0;
+  const primaryStatuses = ["pending", "approved", "rejected"] as const;
+  const extraBoxes = boxes.filter((item) => item === "processed" || item === "following");
+  const statuses = STATUS_FILTERS.filter((status) =>
+    (status !== "draft" || box === "mine" || filters.status === "draft") &&
+    (box !== "all" || !primaryStatuses.some((primary) => primary === status))
+  );
+  const extraStatus = statuses.find((status) => status === filters.status) ?? "";
+  const latestYear = Math.min(2100, Math.max(companyYear, filters.createdYear ?? companyYear));
+  const years = Array.from({ length: latestYear - 1999 }, (_, index) => latestYear - index);
 
   return (
     <main className="requests-board-page" aria-label="Danh sách đơn từ">
-      {moduleTabs}
-      <header className="requests-tabs">
-        <div className="requests-tab-list" role="tablist" aria-label="Hộp đơn từ">
-          {boxes.map((item) => (
-            <Link key={item} className={item === box ? "is-active" : undefined} role="tab" aria-selected={item === box} href={href(item, {})}>
-              {REQUEST_BOX_LABEL[item]}
-              {item === "to_approve" && toApproveCount > 0 ? <span className="requests-tab-count">{toApproveCount}</span> : null}
-            </Link>
-          ))}
-        </div>
-        <Link className="primary-button requests-create-button" href={"/user/requests/new?type=leave" as Route}>
-          <Plus size={15} weight="bold" aria-hidden="true" />
-          Tạo đơn xin nghỉ
-        </Link>
+      <header className="requests-tabs requests-inbox-tabs">
+        {moduleTabs}
+        <nav className="requests-tab-list" aria-label="Hộp đơn và trạng thái">
+          {tabs.map((view) => {
+            const active = view.box === box && (box !== "all" || view.status === filters.status);
+            return (
+              <Link
+                aria-current={active ? "page" : undefined}
+                className={active ? "is-active" : undefined}
+                href={href(view.box, { ...filters, status: view.status })}
+                key={view.status ?? view.box}
+              >
+                {view.label}
+                {view.total !== null ? <span className="requests-tab-count">({view.total > 999 ? "999+" : view.total})</span> : null}
+              </Link>
+            );
+          })}
+        </nav>
       </header>
 
       <section className="requests-toolbar" aria-label="Công cụ danh sách">
         <div className="requests-toolbar-left">
+          <button
+            aria-controls="requests-quick-filters"
+            aria-expanded={filtersOpen}
+            aria-label="Bộ lọc danh sách đơn từ"
+            className={filters.type || extraStatus ? "admin-user-filter-trigger is-active" : "admin-user-filter-trigger"}
+            onClick={() => {
+              if (quickFiltersRef.current) quickFiltersRef.current.open = !quickFiltersRef.current.open;
+            }}
+            type="button"
+          >
+            <SlidersHorizontal size={16} aria-hidden="true" />
+          </button>
           <span>{list ? (list.total > 0 ? `Hiển thị ${first} - ${last} / ${list.total} bản ghi` : "Không có đơn nào") : ""}</span>
         </div>
-        <form
-          className="requests-toolbar-right"
-          onSubmit={(event) => {
-            event.preventDefault();
-            router.push(href(box, { ...filters, q: search.trim() || undefined }));
-          }}
-        >
-          <label className="requests-search">
-            <MagnifyingGlass size={16} weight="duotone" aria-hidden="true" />
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm mã đơn, tiêu đề, người tạo" aria-label="Tìm đơn" />
-          </label>
-          <select aria-label="Lọc theo trạng thái" value={filters.status ?? ""} onChange={(event) => router.push(href(box, { ...filters, status: event.target.value || undefined }))}>
-            {STATUS_FILTERS.map((status) => (
-              <option key={status} value={status}>
-                {status ? REQUEST_STATUS_LABEL[status] : "Mọi trạng thái"}
-              </option>
-            ))}
+        <div className="requests-toolbar-right">
+          <select
+            aria-label="Lọc theo năm tạo"
+            value={filters.createdYear ?? ""}
+            onChange={(event) => router.push(href(box, { ...filters, createdYear: Number(event.target.value) || undefined }))}
+          >
+            <option value="">Mọi năm tạo</option>
+            {years.map((year) => <option key={year} value={year}>{year}</option>)}
           </select>
-          <select aria-label="Lọc theo loại đơn" value={filters.type ?? ""} onChange={(event) => router.push(href(box, { ...filters, type: event.target.value || undefined }))}>
-            {TYPE_FILTERS.map((type) => (
-              <option key={type.value} value={type.value}>
-                {type.label}
-              </option>
-            ))}
-          </select>
-        </form>
+          <details className="request-quick-filters" id="requests-quick-filters" ref={quickFiltersRef} onToggle={(event) => setFiltersOpen(event.currentTarget.open)}>
+            <summary>Lọc nhanh <CaretDown size={14} aria-hidden="true" /></summary>
+            <div className="request-quick-filters-panel">
+              <FormField label="Loại đơn">
+                <select aria-label="Lọc theo loại đơn" className="form-input" value={filters.type ?? ""} onChange={(event) => router.push(href(box, { ...filters, type: event.target.value || undefined }))}>
+                  {TYPE_FILTERS.map((type) => (
+                    <option key={type.value} value={type.value}>
+                      {type.label}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+              {box !== "to_approve" ? (
+                <FormField label="Trạng thái">
+                  <select aria-label="Lọc theo trạng thái" className="form-input" value={extraStatus} onChange={(event) => router.push(href(box, { ...filters, status: event.target.value || undefined }))}>
+                    {statuses.map((status) => (
+                      <option key={status} value={status}>
+                        {status ? REQUEST_STATUS_LABEL[status] : box === "all" ? "Trạng thái khác" : "Mọi trạng thái"}
+                      </option>
+                    ))}
+                  </select>
+                </FormField>
+              ) : null}
+              {extraBoxes.length > 0 ? (
+                <FormField label="Hộp đơn">
+                  <select
+                    aria-label="Hộp đơn khác"
+                    className="form-input"
+                    value={box === "processed" || box === "following" ? box : ""}
+                    onChange={(event) => {
+                      const nextBox = extraBoxes.find((item) => item === event.target.value);
+                      if (nextBox) router.push(href(nextBox, { ...filters, status: undefined }));
+                    }}
+                  >
+                    <option value="" disabled>Hộp đơn khác</option>
+                    {extraBoxes.map((item) => <option key={item} value={item}>{REQUEST_BOX_LABEL[item]}</option>)}
+                  </select>
+                </FormField>
+              ) : null}
+            </div>
+          </details>
+        </div>
       </section>
 
       {error ? <p className="requests-error" role="alert">{error}</p> : null}
 
       {showBulk && selectedRows.length ? (
-        <section className="requests-toolbar" aria-label="Xử lý các đơn đã chọn">
-          <span>Đã chọn {selectedRows.length} đơn</span>
-          <button className="primary-button" type="button" disabled={working} onClick={() => runBulk("approve")}>Duyệt đã chọn</button>
-          <label>
-            Lý do từ chối
-            <input maxLength={2000} value={bulkReason} disabled={working} onChange={(event) => setBulkReason(event.target.value)} />
-          </label>
-          <button className="secondary-button" type="button" disabled={working || !bulkReason.trim()} onClick={() => runBulk("reject")}>Từ chối đã chọn</button>
+        <section className="requests-toolbar request-bulk-toolbar" aria-label="Xử lý các đơn đã chọn">
+          <span role="status">Đã chọn {selectedRows.length} đơn</span>
+          <ToolbarActions>
+            <Button variant="text" disabled={working} onClick={() => { setSelected([]); clearBulk(); }}>Bỏ chọn</Button>
+            <Button disabled={working} onClick={() => setConfirmBulk("reject")}>Từ chối đã chọn</Button>
+            <Button variant="primary" disabled={working} onClick={() => setConfirmBulk("approve")}>Duyệt đã chọn</Button>
+          </ToolbarActions>
+        </section>
+      ) : null}
+      {showBulk && selectedRows.length && confirmBulk ? (
+        <section className="request-reason-box" aria-label="Xác nhận xử lý hàng loạt">
+          <strong>{confirmBulk === "approve" ? "Duyệt" : "Từ chối"} {selectedRows.length} đơn đã chọn?</strong>
+          {confirmBulk === "reject" ? (
+            <FormField label="Lý do từ chối">
+              <FormTextarea maxLength={2000} value={bulkReason} disabled={working} onChange={(event) => setBulkReason(event.target.value)} />
+            </FormField>
+          ) : null}
+          <ToolbarActions>
+            <Button disabled={working} onClick={clearBulk}>Quay lại</Button>
+            <Button variant="primary" isLoading={working} disabled={confirmBulk === "reject" && !bulkReason.trim()}
+              onClick={() => runBulk(confirmBulk)}>Xác nhận {confirmBulk === "approve" ? "duyệt" : "từ chối"}</Button>
+          </ToolbarActions>
         </section>
       ) : null}
       {showBulk && bulkResult ? (
@@ -162,15 +237,23 @@ export function RequestsBoard({ box, boxes, toApproveCount, list, error, filters
         <table className="requests-table">
           <thead>
             <tr>
-              {showBulk ? <th scope="col">Chọn</th> : null}
+              {showBulk ? (
+                <th scope="col">
+                  <FormCheckbox label={<span className="sr-only">Chọn tất cả đơn trên trang</span>} checked={allSelected}
+                    disabled={working || eligibleRows.length === 0}
+                    onChange={() => {
+                      setSelected(allSelected ? [] : eligibleRows.map((row) => row.id));
+                      clearBulk();
+                    }} />
+                </th>
+              ) : null}
               <th scope="col">Mã đơn</th>
               {showRequester ? <th scope="col">Người tạo</th> : null}
-              {showRequester ? <th scope="col">Phòng ban</th> : null}
-              <th scope="col">Loại đơn</th>
-              <th scope="col">Thời gian</th>
-              <th scope="col">Số ngày</th>
               <th scope="col">Trạng thái</th>
               <th scope="col">Bước duyệt</th>
+              <th scope="col">Loại đơn</th>
+              {showRequester ? <th scope="col">Phòng ban</th> : null}
+              <th scope="col">Thời gian</th>
               <th scope="col">Ngày tạo</th>
             </tr>
           </thead>
@@ -191,13 +274,13 @@ export function RequestsBoard({ box, boxes, toApproveCount, list, error, filters
               >
                 {showBulk ? (
                   <td onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
-                    {row.myStepId ? <input
-                      type="checkbox"
-                      aria-label={"Chọn đơn " + row.code}
+                    {row.myStepId ? <FormCheckbox
+                      label={<span className="sr-only">Chọn đơn {row.code}</span>}
                       checked={selected.includes(row.id)}
                       disabled={working}
                       onChange={(event) => {
                         const checked = event.currentTarget.checked;
+                        clearBulk();
                         setSelected((ids) => checked ? [...ids, row.id] : ids.filter((id) => id !== row.id));
                       }}
                     /> : null}
@@ -216,10 +299,6 @@ export function RequestsBoard({ box, boxes, toApproveCount, list, error, filters
                     </span>
                   </td>
                 ) : null}
-                {showRequester ? <td>{row.requester.department?.name ?? ""}</td> : null}
-                <td>{row.title}</td>
-                <td>{requestRange(row)}</td>
-                <td>{row.unit === "day" ? formatDays(row.quantity) : row.quantity ?? ""}</td>
                 <td>
                   <StatusBadge status={row.status} />
                   {row.needsAttention ? <span className="request-flag" title="Cần admin kiểm tra quy trình"> !</span> : null}
@@ -233,12 +312,15 @@ export function RequestsBoard({ box, boxes, toApproveCount, list, error, filters
                     ""
                   )}
                 </td>
+                <td>{row.title}</td>
+                {showRequester ? <td>{row.requester.department?.name ?? ""}</td> : null}
+                <td>{requestRange(row)}</td>
                 <td>{formatDate(row.createdAt)}</td>
               </tr>
             ))}
             {items.length === 0 && !error ? (
               <tr>
-                <td className="requests-empty" colSpan={(showRequester ? 9 : 7) + Number(showBulk)}>
+                <td className="requests-empty" colSpan={(showRequester ? 8 : 6) + Number(showBulk)}>
                   {box === "to_approve" ? "Không có đơn nào đang chờ bạn duyệt." : "Chưa có đơn nào."}
                 </td>
               </tr>

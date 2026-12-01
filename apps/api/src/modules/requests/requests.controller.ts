@@ -5,7 +5,7 @@ import { ApiConsumes, ApiBearerAuth, ApiOkResponse, ApiTags } from "@nestjs/swag
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
-import { CommentDto, CreateRequestDto, ReasonDto, RequestFollowersDto, RequestListQueryDto, UpdateRequestDto } from "./requests.dto";
+import { CommentDto, CreateRequestDto, ReasonDto, RequestDashboardQueryDto, RequestFollowersDto, RequestListQueryDto, UpdateRequestDto } from "./requests.dto";
 import { RequestsService } from "./requests.service";
 
 // Anyone signed in creates and follows their own requests; seeing other people's needs
@@ -21,6 +21,12 @@ export class RequestsController {
   @ApiOkResponse({ description: "Requests by box: mine, to_approve, processed, following, all (HR, data scope) (LV-03)." })
   list(@CurrentUser() user: AuthenticatedUser, @Query() query: RequestListQueryDto) {
     return this.requests.list(user, query);
+  }
+
+  @Get("dashboard")
+  @ApiOkResponse({ description: "Annual request counts in the viewer's permitted scope (LV-27)." })
+  dashboard(@CurrentUser() user: AuthenticatedUser, @Query() query: RequestDashboardQueryDto) {
+    return this.requests.dashboard(user, query.createdYear);
   }
 
   @Get("types")

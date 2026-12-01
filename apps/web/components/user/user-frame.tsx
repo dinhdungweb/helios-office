@@ -35,6 +35,8 @@ type UserFrameProps = {
   activeModule: UserModuleKey;
   children: ReactNode;
   showSearch?: boolean;
+  showRequestQuickCreate?: boolean;
+  requestSearch?: { query?: string; params: Record<string, string> };
   title?: string;
 };
 
@@ -90,7 +92,7 @@ function getQuickCreateFallbackMenuKeys(viewer: UserFrameViewer, variant: "user"
   }
 
   if (viewer.isAdmin) {
-    return ["home", "admin-console", "admin-settings"];
+    return ["home", "admin-settings"];
   }
 
   const permissionSet = new Set(viewer.permissionKeys);
@@ -121,7 +123,9 @@ function UserTopbar({
   quickCreateFallbackMenuKeys,
   quickCreateMenuStorageKey,
   orgChartData,
+  requestSearch,
   showSearch,
+  showRequestQuickCreate,
   title,
   user
 }: {
@@ -130,7 +134,9 @@ function UserTopbar({
   quickCreateFallbackMenuKeys: string[];
   quickCreateMenuStorageKey: string;
   orgChartData?: OrgChartData;
+  requestSearch?: UserFrameProps["requestSearch"];
   showSearch?: boolean;
+  showRequestQuickCreate?: boolean;
   title?: string;
   user: UserProfile;
 }) {
@@ -142,6 +148,7 @@ function UserTopbar({
         </div>
         <UserQuickCreateMenu
           fallbackMenuKeys={quickCreateFallbackMenuKeys}
+          includeRequests={showRequestQuickCreate}
           menuStorageKey={quickCreateMenuStorageKey}
           mode={activeModule === "admin" ? "admin" : "default"}
           orgChartData={orgChartData}
@@ -150,15 +157,20 @@ function UserTopbar({
       </div>
 
       {showSearch ? (
-        <form className="user-top-search" role="search" aria-label="Tìm kiếm đơn từ">
+        <form className="user-top-search" role="search" aria-label="Tìm kiếm đơn từ" action={requestSearch ? "/user/requests" : undefined}>
+          {requestSearch && Object.entries(requestSearch.params).map(([name, value]) => (
+            <input key={name} name={name} type="hidden" value={value} />
+          ))}
           <MagnifyingGlass size={17} weight="duotone" aria-hidden="true" />
           <label className="sr-only" htmlFor="user-top-search">
             Tìm kiếm
           </label>
-          <input id="user-top-search" name="q" type="search" placeholder="Tìm kiếm" />
-          <button className="icon-button" type="button" aria-label="Bộ lọc tìm kiếm">
-            <SlidersHorizontal size={17} weight="duotone" aria-hidden="true" />
-          </button>
+          <input defaultValue={requestSearch?.query} key={requestSearch?.query} id="user-top-search" name="q" type="search" placeholder="Tìm kiếm" />
+          {!requestSearch && (
+            <button className="icon-button" type="button" aria-label="Bộ lọc tìm kiếm">
+              <SlidersHorizontal size={17} weight="duotone" aria-hidden="true" />
+            </button>
+          )}
         </form>
       ) : null}
 
@@ -189,7 +201,7 @@ function UserTopbar({
   );
 }
 
-export async function UserFrame({ activeModule, children, showSearch, title }: UserFrameProps) {
+export async function UserFrame({ activeModule, children, requestSearch, showSearch, showRequestQuickCreate, title }: UserFrameProps) {
   const isAdminFrame = activeModule === "admin";
   const isHcnsFrame = activeModule === "hcns";
   const sidebarVariant = isAdminFrame ? "admin" : isHcnsFrame ? "hcns" : "user";
@@ -233,7 +245,9 @@ export async function UserFrame({ activeModule, children, showSearch, title }: U
           quickCreateFallbackMenuKeys={quickCreateFallbackMenuKeys}
           quickCreateMenuStorageKey={quickCreateMenuStorageKey}
           orgChartData={quickCreateOrgChartData}
+          requestSearch={requestSearch}
           showSearch={showSearch}
+          showRequestQuickCreate={showRequestQuickCreate}
           title={title}
           user={viewer.profile}
         />

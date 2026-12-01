@@ -10,6 +10,13 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ## 2026-11-30
 
+### Đối chiếu giao diện Đơn từ, Nhân sự và Cài đặt với 1Office Trial
+
+- LV-27 thêm dashboard Đơn từ với tab Tổng hợp và Tổng quan. Báo cáo đọc số liệu thật theo quyền xem đơn, nhóm số đơn nghỉ theo loại và phòng ban. Tổng quan liên kết tới các thao tác hiện có theo quyền.
+- LV-25 bổ sung lịch dạng lưới tuần trong tháng. Chế độ theo nhân viên vẫn xem được từ cùng màn.
+- RP-02 đưa hai tab dashboard vào phân hệ Nhân sự. ST-01 điều chỉnh bố cục Trung tâm cài đặt và chuyển ô Tự động sang danh sách quy trình duyệt.
+- Kiểm tra trên Safari với bản cục bộ, chạy typecheck, lint các tệp sửa và test RequestsService.
+
 ### Đóng Phase 3 — Engine phê duyệt & đơn từ
 
 - Gate trên `main` `d377b58` (sau PR #4, #5, #6): typecheck sạch, lint 0 lỗi (87 cảnh báo), 596 unit + 52 e2e pass, build API + web pass, `audit:features --strict` 0 lỗi 0 cảnh báo, 53/53 item Phase 3 `done`.

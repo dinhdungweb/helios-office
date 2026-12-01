@@ -1,14 +1,15 @@
 "use client";
 
+import { FormField, FormInput } from "@/components/ui/primitives";
 import { RequestPeopleSelect } from "./request-people-select";
 import { uploadRequestAttachment } from "@/lib/request-attachment-client";
 import { submitRequestAction } from "@/lib/request-actions";
 import type { Route } from "next";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
+import { RequestFormFooter } from "@/components/user/request-form-parts";
 import { CollapseButton } from "@/components/user/collapse-button";
-import { Check, PaperPlaneTilt, Plus, X } from "@/lib/icons";
+import { Plus, X } from "@/lib/icons";
 import { previewLeaveAction, saveLeaveRequestAction } from "@/lib/request-actions";
 import { MIN_UNIT_LABEL, formatDate, formatDays, type LeaveBalance, type LeavePreview, type LeaveRange, type LeaveType, type RequestDetail } from "@/lib/request-format";
 
@@ -240,31 +241,13 @@ export function LeaveRequestCreateBoard({ leaveTypes, balances, request, loadErr
 
         <section className="leave-create-section">
           <RequestPeopleSelect label="Người theo dõi" multiple value={followerIds} onChange={setFollowerIds} existing={request?.followers} disabled={saving} />
-          <label className="leave-field">
-            <span>File đính kèm (tối đa 10 MB mỗi file)</span>
-            <input type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.webp" disabled={saving} onChange={(event) => setFiles(Array.from(event.currentTarget.files ?? []))} />
-          </label>
+          <FormField label="File đính kèm" helpText="Tối đa 10 MB mỗi file.">
+            <FormInput className="request-file-input" type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.webp" disabled={saving} onChange={(event) => setFiles(Array.from(event.currentTarget.files ?? []))} />
+          </FormField>
         </section>
 
-        {saveError ? (
-          <p className="leave-save-error" role="alert">
-            {saveError}
-          </p>
-        ) : null}
-
-        <footer className="leave-create-actionbar">
-          <button className="primary-button" type="submit" disabled={saving || Boolean(previewError)}>
-            <PaperPlaneTilt size={15} weight="duotone" aria-hidden="true" />
-            {saving ? "Đang gửi…" : "Gửi duyệt"}
-          </button>
-          <button className="secondary-button" type="button" disabled={saving} onClick={() => save(false)}>
-            <Check size={15} weight="duotone" aria-hidden="true" />
-            Lưu nháp
-          </button>
-          <Link className="secondary-button" href={(editing ? `/user/requests/detail?id=${request?.id}` : "/user/requests") as Route}>
-            Huỷ bỏ
-          </Link>
-        </footer>
+        <RequestFormFooter saving={saving} disabled={Boolean(previewError)} onDraft={() => save(false)}
+          request={savedDraft ?? request} error={saveError} />
       </form>
     </main>
   );

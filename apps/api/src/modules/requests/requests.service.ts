@@ -10,6 +10,7 @@ import type { AuthenticatedUser } from "../auth/auth.types";
 import { ApprovalEngineService, type EngineActor, type Notice } from "../approvals/engine/approval-engine.service";
 import { parseFlow } from "../approvals/engine/flow";
 import { REQUEST_CODE_PREFIX, REQUEST_TYPE_LABEL, RequestTypeRegistry, isRequestType, type RequestType } from "../approvals/engine/request-types";
+import { todayIn } from "../attendance-requests/request-day";
 import type { BulkApprovalDto, ForwardApprovalDto, RequestFollowersDto, CreateRequestDto, RequestListQueryDto, UpdateRequestDto } from "./requests.dto";
 
 type Tx = Prisma.TransactionClient;
@@ -23,7 +24,7 @@ const LIST_INCLUDE = {
   requester: PERSON,
   steps: {
     where: { status: "active" as const },
-    select: { id: true, name: true, dueAt: true, assignees: { select: { employeeId: true, status: true, employee: { select: { id: true, fullName: true, avatarUrl: true } } } } }
+    select: { id: true, name: true, dueAt: true, round: true, status: true, assignees: { select: { employeeId: true, status: true, employee: { select: { id: true, fullName: true, avatarUrl: true } } } } }
   }
 } satisfies Prisma.RequestInclude;
 
@@ -207,11 +208,16 @@ export class RequestsService {
     const me = user.account?.employeeId ?? null;
     const filters: Prisma.RequestWhereInput[] = [];
 
-    if (box === "all") {
+    if (box === "all" || box === "department") {
       const scope = await this.hrScope(user, REQUEST_VIEW_PERMISSIONS);
       if (!scope) throw new ForbiddenException("Bạn không có quyền xem đơn của người khác.");
       if (scope.level !== "company") filters.push({ requester: this.dataScope.employeeWhere(scope) });
       filters.push({ status: { not: "draft" } });
+      if (box === "department") {
+        const employee = me ? await this.prisma.employee.findUnique({ where: { id: me }, select: { departmentId: true } }) : null;
+        if (!employee?.departmentId) return paginated([], 0, query);
+        filters.push({ requester: { departmentId: employee.departmentId } });
+      }
     } else if (!me) {
       return paginated([], 0, query);
     } else if (box === "mine") {
@@ -226,6 +232,12 @@ export class RequestsService {
 
     if (query.type) filters.push({ type: query.type });
     if (query.status) filters.push({ status: query.status });
+    if (query.createdYear !== undefined) {
+      filters.push({ createdAt: {
+        gte: new Date(`${query.createdYear}-01-01T00:00:00+07:00`),
+        lt: new Date(`${query.createdYear + 1}-01-01T00:00:00+07:00`)
+      } });
+    }
     if (query.from) filters.push({ OR: [{ toDate: { gte: new Date(`${query.from}T00:00:00.000Z`) } }, { toDate: null }] });
     if (query.to) filters.push({ OR: [{ fromDate: { lte: new Date(`${query.to}T00:00:00.000Z`) } }, { fromDate: null }] });
     if (query.q?.trim()) {
@@ -235,10 +247,15 @@ export class RequestsService {
 
     const where: Prisma.RequestWhereInput = { AND: filters };
     const { skip, take } = pageArgs(query);
+    const includeProgress = query.progress === "1";
     const [rows, total] = await Promise.all([
       this.prisma.request.findMany({
         where,
-        include: LIST_INCLUDE,
+        include: {
+          ...LIST_INCLUDE,
+          steps: includeProgress ? { select: LIST_INCLUDE.steps.select } : LIST_INCLUDE.steps,
+          ...(includeProgress ? { _count: { select: { followers: true } } } as const : {})
+        },
         orderBy: sortArgs(query, ["createdAt", "submittedAt", "fromDate", "code"], "createdAt"),
         skip,
         take
@@ -247,22 +264,105 @@ export class RequestsService {
     ]);
 
     return paginated(
-      rows.map((row) => ({
-        ...this.summary(row),
-        requester: row.requester,
-        currentStep: row.steps[0]
-          ? {
-              id: row.steps[0].id,
-              name: row.steps[0].name,
-              dueAt: row.steps[0].dueAt,
-              assignees: row.steps[0].assignees.map((item) => ({ ...item.employee, status: item.status }))
+      rows.map((row) => {
+        const activeSteps = row.steps.filter((step) => step.status === "active");
+        const currentStep = activeSteps[0];
+        const openedSteps = includeProgress ? row.steps.filter((step) => step.round === row.round) : [];
+        return {
+          ...this.summary(row),
+          requester: row.requester,
+          currentStep: currentStep ? {
+            id: currentStep.id,
+            name: currentStep.name,
+            dueAt: currentStep.dueAt,
+            assignees: currentStep.assignees.map((item) => ({ ...item.employee, status: item.status }))
+          } : null,
+          myStepId: me ? (activeSteps.find((step) => step.assignees.some((item) => item.employeeId === me && item.status === "pending"))?.id ?? null) : null,
+          ...(includeProgress ? {
+            progress: {
+              completed: openedSteps.filter((step) => step.status === "approved" || step.status === "skipped").length,
+              opened: openedSteps.length,
+              followers: row._count?.followers ?? 0
             }
-          : null,
-        myStepId: me ? (row.steps.find((step) => step.assignees.some((item) => item.employeeId === me && item.status === "pending"))?.id ?? null) : null
-      })),
+          } : {})
+        };
+      }),
       total,
       query
     );
+  }
+
+  async dashboard(user: AuthenticatedUser, year = Number(companyYear())) {
+    const scope = await this.hrScope(user, REQUEST_VIEW_PERMISSIONS);
+    const employeeId = user.account?.employeeId;
+    const box = scope ? "all" : "mine";
+    const today = todayIn("Asia/Ho_Chi_Minh");
+    const reference = new Date(`${today.startsWith(`${year}-`) ? today : `${year}-12-31`}T00:00:00.000Z`);
+    const monthStart = new Date(Date.UTC(year, reference.getUTCMonth(), 1));
+    const monthEnd = new Date(Date.UTC(year, reference.getUTCMonth() + 1, 0));
+    const weekStart = new Date(Date.UTC(year, reference.getUTCMonth(), reference.getUTCDate() - (reference.getUTCDay() + 6) % 7));
+    const weekEnd = new Date(Date.UTC(weekStart.getUTCFullYear(), weekStart.getUTCMonth(), weekStart.getUTCDate() + 6));
+    const result = {
+      year, box, byType: [], byLeaveType: [], byDepartment: [],
+      metrics: { month: reference.getUTCMonth() + 1, weekStart: dateOnly(weekStart)!, leaveMonth: 0, unpaidLeave: 0, leaveWeek: 0, resigned: 0, overtime: 0, absence: 0 }
+    };
+    if (!scope && !employeeId) return result;
+
+    const where: Prisma.RequestWhereInput = {
+      status: { not: "draft" },
+      createdAt: {
+        gte: new Date(`${year}-01-01T00:00:00+07:00`),
+        lt: new Date(`${year + 1}-01-01T00:00:00+07:00`)
+      },
+      ...(scope
+        ? scope.level === "company" ? {} : { requester: this.dataScope.employeeWhere(scope) }
+        : { requesterId: employeeId ?? { in: [] } })
+    };
+    const [typeRows, leaveRows, requesterRows, approvedPeople, unpaidTypes] = await Promise.all([
+      this.prisma.request.groupBy({ by: ["type", "status"], where, _count: { _all: true } }),
+      this.prisma.request.groupBy({ by: ["title"], where: { ...where, type: "leave", status: "approved" }, _count: { _all: true } }),
+      this.prisma.request.groupBy({ by: ["requesterId"], where: { ...where, type: "leave", status: "approved" }, _count: { _all: true } }),
+      this.prisma.request.findMany({
+        where: { ...where, status: "approved", type: { in: ["leave", "resignation", "overtime", "absence"] } },
+        select: { type: true, subType: true, requesterId: true, fromDate: true, toDate: true }
+      }),
+      this.prisma.leaveType.findMany({ where: { paid: false }, select: { code: true } })
+    ]);
+    const employees = requesterRows.length
+      ? await this.prisma.employee.findMany({
+          where: { id: { in: requesterRows.map((row) => row.requesterId) } },
+          select: { id: true, department: { select: { id: true, name: true } } }
+        })
+      : [];
+    const employeeById = new Map(employees.map((employee) => [employee.id, employee]));
+    const departmentCounts = new Map<string, { label: string; count: number }>();
+    for (const row of requesterRows) {
+      const department = employeeById.get(row.requesterId)?.department;
+      const key = department?.id ?? "";
+      const count = (departmentCounts.get(key)?.count ?? 0) + row._count._all;
+      departmentCounts.set(key, { label: department?.name ?? "Chưa có phòng ban", count });
+    }
+    const leaveRowsForPeople = approvedPeople.filter((row) => row.type === "leave");
+    const countPeople = (rows: typeof approvedPeople) => new Set(rows.map((row) => row.requesterId)).size;
+    const overlaps = (row: (typeof approvedPeople)[number], start: Date, end: Date) =>
+      Boolean(row.fromDate && row.fromDate <= end && (row.toDate ?? row.fromDate) >= start);
+    const unpaidCodes = new Set(unpaidTypes.map(({ code }) => code));
+    return {
+      year,
+      box,
+      byType: typeRows.map((row) => ({ type: row.type, status: row.status, count: row._count._all })),
+      byLeaveType: leaveRows.map((row) => ({ label: row.title, count: row._count._all })),
+      byDepartment: Array.from(departmentCounts.values()),
+      metrics: {
+        ...result.metrics,
+        leaveMonth: countPeople(leaveRowsForPeople.filter((row) => overlaps(row, monthStart, monthEnd))),
+        unpaidLeave: countPeople(leaveRowsForPeople.filter((row) => row.subType && unpaidCodes.has(row.subType))),
+        leaveWeek: countPeople(leaveRowsForPeople.filter((row) => overlaps(row, weekStart, weekEnd))),
+        resigned: countPeople(approvedPeople.filter((row) => row.type === "resignation")),
+        overtime: countPeople(approvedPeople.filter((row) => row.type === "overtime")),
+        absence: countPeople(approvedPeople.filter((row) => row.type === "absence"))
+      }
+    };
   }
 
   // LV-04.

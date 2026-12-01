@@ -57,7 +57,7 @@ const settingsTiles: SettingsCenterTile[] = [
     key: "notifications",
     title: "Thông báo",
     description: "Cài đặt quyền thông báo",
-    href: "/admin/approvals-alerts",
+    href: "/user?dashboardQueue=alerts",
     icon: Bell,
     tone: "red"
   },
@@ -73,7 +73,7 @@ const settingsTiles: SettingsCenterTile[] = [
     key: "automation",
     title: "Tự động",
     description: "Quy trình công việc và duyệt",
-    href: "/admin/settings/accounts/permissions",
+    href: "/admin/settings/approval-workflows",
     icon: FlowArrow,
     tone: "red"
   },
@@ -108,7 +108,7 @@ export function AdminSettingsCenter() {
           return (
             <a className="admin-settings-center-tile" href={tile.href} key={tile.key}>
               <span className={`admin-settings-center-icon admin-settings-center-icon--${tile.tone}`}>
-                <Icon size={34} weight="duotone" aria-hidden="true" />
+                <Icon size={34} weight="fill" aria-hidden="true" />
               </span>
               <strong>{tile.title}</strong>
               <span>{tile.description}</span>

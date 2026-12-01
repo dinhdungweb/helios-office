@@ -4,6 +4,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
+import { Button } from "@/components/ui/primitives";
 import { Check, PaperPlaneTilt } from "@/lib/icons";
 import { requestOptionsAction, saveRequestAction } from "@/lib/request-actions";
 import type { RequestDetail, RequestOptions } from "@/lib/request-format";
@@ -75,15 +76,14 @@ export function RequestFormFooter({ saving, disabled, onDraft, request, error }:
           {error}
         </p>
       ) : null}
-      <footer className="leave-create-actionbar">
-        <button className="primary-button" type="submit" disabled={saving || disabled}>
-          <PaperPlaneTilt size={15} weight="duotone" aria-hidden="true" />
-          {saving ? "Đang gửi…" : "Gửi duyệt"}
-        </button>
-        <button className="secondary-button" type="button" disabled={saving} onClick={onDraft}>
-          <Check size={15} weight="duotone" aria-hidden="true" />
+      <footer className="leave-create-actionbar request-form-actionbar" aria-label="Thao tác với đơn">
+        <Button variant="primary" type="submit" disabled={disabled} isLoading={saving}
+          icon={<PaperPlaneTilt size={15} weight="duotone" aria-hidden="true" />}>
+          Gửi duyệt
+        </Button>
+        <Button disabled={saving} onClick={onDraft} icon={<Check size={15} weight="duotone" aria-hidden="true" />}>
           Lưu nháp
-        </button>
+        </Button>
         <Link className="secondary-button" href={(request ? `/user/requests/detail?id=${request.id}` : "/user/requests") as Route}>
           Huỷ bỏ
         </Link>

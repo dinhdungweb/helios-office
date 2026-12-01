@@ -1,7 +1,7 @@
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
 import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
-import type { BalanceList, DelegationList, LeaveCalendar, LeaveBalance, LeaveType, RequestBox, RequestDetail, RequestList, TimelineEntry } from "@/lib/request-format";
+import type { BalanceList, DelegationList, LeaveCalendar, LeaveBalance, LeaveType, RequestBox, RequestDetail, RequestList, RequestStatus, TimelineEntry } from "@/lib/request-format";
 
 // Server-side loading for the "Đơn từ" module (LV-01 → LV-16, AP-14, AP-19). Client components
 // import types and labels from request-format.ts.
@@ -42,19 +42,40 @@ export async function getRequestAccess() {
   };
 }
 
-export function getRequestList(params: { box: RequestBox; status?: string; type?: string; q?: string; page?: number; from?: string; to?: string }) {
-  const query = new URLSearchParams({ box: params.box, limit: "30", page: String(params.page ?? 1) });
+export function getRequestList(params: { box: RequestBox; status?: string; type?: string; q?: string; page?: number; limit?: number; from?: string; to?: string; createdYear?: number; includeProgress?: boolean }) {
+  const query = new URLSearchParams({ box: params.box, limit: String(params.limit ?? 30), page: String(params.page ?? 1) });
   if (params.status) query.set("status", params.status);
   if (params.type) query.set("type", params.type);
   if (params.q) query.set("q", params.q);
   if (params.from) query.set("from", params.from);
   if (params.to) query.set("to", params.to);
+  if (params.createdYear !== undefined) query.set("createdYear", String(params.createdYear));
+  if (params.includeProgress) query.set("progress", "1");
   return requestJson<RequestList>(`/requests?${query}`);
 }
 
-export async function getToApproveCount() {
-  const result = await requestJson<RequestList>("/requests?box=to_approve&limit=1");
-  return result.ok ? result.data.total : 0;
+type RequestDashboardCount = { label: string; count: number };
+
+export type RequestDashboardData = {
+  year: number;
+  box: "all" | "mine";
+  byType: Array<{ type: string; status: RequestStatus; count: number }>;
+  byLeaveType: RequestDashboardCount[];
+  byDepartment: RequestDashboardCount[];
+  metrics: {
+    month: number;
+    weekStart: string;
+    leaveMonth: number;
+    unpaidLeave: number;
+    leaveWeek: number;
+    resigned: number;
+    overtime: number;
+    absence: number;
+  };
+};
+
+export function getRequestDashboard(year?: number) {
+  return requestJson<RequestDashboardData>(`/requests/dashboard${year === undefined ? "" : `?createdYear=${year}`}`);
 }
 
 export function getRequestDetail(id: string) {

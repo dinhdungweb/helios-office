@@ -156,7 +156,7 @@ function AlertSection({ category, description, emptyText, items, title }: { cate
 function NotificationPanel({ notifications }: { notifications: AdminSystemNotification[] }) {
   return (
     <section className="admin-approval-panel" id="system-notifications" aria-labelledby="system-notifications-title">
-      <SectionHeader eyebrow="System notifications" id="system-notifications-title" title="Thông báo từ hệ thống" />
+      <SectionHeader eyebrow="Sự kiện mới nhất" id="system-notifications-title" title="Thông báo từ hệ thống" />
       {notifications.length === 0 ? (
         <EmptyState title="Không có thông báo hệ thống">Các sự kiện cấu hình gần đây sẽ hiện ở đây.</EmptyState>
       ) : (
@@ -195,11 +195,10 @@ export function AdminApprovalAlertsBoard({ data }: AdminApprovalAlertsBoardProps
   const byCategory = (category: AdminApprovalCategory) => data.items.filter((item) => item.category === category);
 
   return (
-    <main className="admin-approval-page" aria-label="Phê duyệt và cảnh báo Admin">
+    <section className="admin-approval-page" aria-label="Phê duyệt và cảnh báo Admin">
       <section className="admin-approval-heading" aria-labelledby="admin-approval-page-title">
         <div>
-          <p>Approval & alert center</p>
-          <h1 id="admin-approval-page-title">Phê duyệt & cảnh báo</h1>
+          <h2 id="admin-approval-page-title">Phê duyệt & cảnh báo</h2>
           <span>Cập nhật {data.generatedAt}</span>
         </div>
         <div className="admin-approval-heading-actions">
@@ -233,13 +232,20 @@ export function AdminApprovalAlertsBoard({ data }: AdminApprovalAlertsBoardProps
         <SummaryCard icon={Bell} label="Mốc thời hạn" value={data.summary.deadlineAlerts} />
       </section>
 
+      <nav className="admin-dashboard-jumps" aria-label="Đi tới nhóm cảnh báo">
+        <a href="#section-approval">Quá hạn duyệt</a>
+        <a href="#section-workflow">Quy trình</a>
+        <a href="#section-deadline">Thời hạn</a>
+        <a href="#section-security">Bảo mật</a>
+      </nav>
+
       <div className="admin-approval-section-stack">
-        <AlertSection category="approval" description="Overdue approvals" emptyText="Không có đơn quá hạn duyệt" items={byCategory("approval")} title="Đơn quá hạn duyệt" />
-        <AlertSection category="workflow" description="Workflow alerts" emptyText="Không có điểm nghẽn quy trình" items={byCategory("workflow")} title="Quy trình cần kiểm tra" />
-        <AlertSection category="deadline" description="Deadlines" emptyText="Không có mốc thời hạn cần xử lý" items={byCategory("deadline")} title="Sắp hết hạn: đơn, hợp đồng, thử việc" />
-        <AlertSection category="security" description="Security alerts" emptyText="Không có cảnh báo bảo mật" items={byCategory("security")} title="Cảnh báo bảo mật & tài khoản" />
+        <AlertSection category="approval" description="Các bước đã quá thời hạn xử lý" emptyText="Không có đơn quá hạn duyệt" items={byCategory("approval")} title="Đơn quá hạn duyệt" />
+        <AlertSection category="workflow" description="Các đơn và cấu hình cần rà soát" emptyText="Không có điểm nghẽn quy trình" items={byCategory("workflow")} title="Quy trình cần kiểm tra" />
+        <AlertSection category="deadline" description="Các mốc cần theo dõi" emptyText="Không có mốc thời hạn cần xử lý" items={byCategory("deadline")} title="Sắp hết hạn: đơn, hợp đồng, thử việc" />
+        <AlertSection category="security" description="Yêu cầu xác thực và kích hoạt" emptyText="Không có cảnh báo bảo mật" items={byCategory("security")} title="Cảnh báo bảo mật & tài khoản" />
         <NotificationPanel notifications={data.notifications} />
       </div>
-    </main>
+    </section>
   );
 }

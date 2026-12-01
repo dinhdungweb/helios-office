@@ -1,14 +1,17 @@
+import type { Route } from "next";
+import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
+import { ModuleFlow, type ModuleFlowStep } from "@/components/ui/module-flow";
 import {
   ArrowSquareOut,
   Briefcase,
   Cake,
-  CalendarCheck,
   ChartLineUp,
   CheckCircle,
   ClipboardText,
   FileClock,
   FunnelSimple,
+  GearSix,
   Money,
   Target,
   Umbrella,
@@ -19,6 +22,10 @@ import type { HcnsDashboardData, HcnsDashboardWidgetKey } from "@/lib/hcns-dashb
 
 type HcnsDashboardBoardProps = {
   data: HcnsDashboardData;
+  baseHref: "/hcns" | "/apps/personnel-profile-profile";
+  view: "summary" | "overview";
+  canManagePersonnel: boolean;
+  isSystemAdmin: boolean;
 };
 
 const attendanceStatusLabel: Record<string, string> = {
@@ -185,7 +192,7 @@ function RequestsPanel({ data }: { data: HcnsDashboardData }) {
           <p>Approval requests</p>
           <h2 id="hcns-requests-title">Đơn từ chờ HCNS xử lý</h2>
         </div>
-        <a className="secondary-button" href="/admin/approvals-alerts">
+        <a className="secondary-button" href="/user?dashboardQueue=alerts">
           <ClipboardText size={16} weight="duotone" aria-hidden="true" />
           Xem tất cả
         </a>
@@ -457,33 +464,49 @@ function BirthdayPanel({ data }: { data: HcnsDashboardData }) {
   );
 }
 
-export function HcnsDashboardBoard({ data }: HcnsDashboardBoardProps) {
-  const hasVisibleWidgets = data.visibleWidgets.length > 0;
+export function HcnsDashboardBoard({ data, baseHref, view, canManagePersonnel, isSystemAdmin }: HcnsDashboardBoardProps) {
+  const overview = view === "overview";
+  const moduleLinks = [
+    { label: "Hợp đồng lao động", href: "/apps/personnel-contract-contract", show: hasWidget(data, "contracts") },
+    { label: "Bảng công", href: "/user/attendance", show: hasWidget(data, "attendance") },
+    { label: "Đơn từ", href: "/user/requests/dashboard", show: hasWidget(data, "requests") }
+  ].filter((module) => module.show);
+  const overviewSteps: ModuleFlowStep[] = [];
+  if (isSystemAdmin) {
+    overviewSteps.push({ title: "Cài đặt nhân sự", role: "Quản trị", icon: GearSix, links: [
+      { label: "Cơ cấu tổ chức", href: "/admin/settings/org-chart" },
+      { label: "Vị trí công việc", href: "/admin/settings/job-positions" }
+    ] });
+  }
+  if (canManagePersonnel) {
+    overviewSteps.push({ title: "Tạo hồ sơ nhân sự", role: "Quản lý", icon: Users, links: [
+      { label: "Thêm hồ sơ", href: "/apps/personnel-profile-profile/add" }
+    ] });
+  }
+  if (canManagePersonnel || hasAnyWidget(data, ["organization", "people"])) {
+    overviewSteps.push({ title: "Hồ sơ nhân sự", role: "Dữ liệu nhân viên", icon: ClipboardText, links: [
+      { label: "Danh sách nhân sự", href: "/apps/personnel-profile-profile" }
+    ] });
+  }
+  if (moduleLinks.length) {
+    overviewSteps.push({ title: "Phân hệ liên quan", role: "Nhân sự", icon: Briefcase, links: moduleLinks });
+  }
   const hasMetricWidgets = hasAnyWidget(data, ["organization", "requests", "attendance", "contracts"]);
   const hasMainWidgets = hasAnyWidget(data, ["attendance", "requests", "people", "contracts"]);
   const hasSideWidgets = hasAnyWidget(data, ["organization", "analytics", "modules", "birthdays", "shortcuts"]);
   const layoutClassName =
     hasMainWidgets && hasSideWidgets ? "hcns-dashboard-layout" : "hcns-dashboard-layout hcns-dashboard-layout--single";
+  const summaryHref = baseHref === "/hcns" ? baseHref : `${baseHref}?view=summary`;
 
   return (
-    <main className="admin-dashboard-page hcns-dashboard-page" aria-label="Dashboard HCNS">
-      <section className="admin-dashboard-heading" aria-labelledby="hcns-dashboard-title">
-        <div>
-          <p>HR command center</p>
-          <h1 id="hcns-dashboard-title">Dashboard HCNS</h1>
-          <span>Cập nhật {data.generatedAt}</span>
-        </div>
-        <div className="admin-dashboard-heading-actions">
-          <a className="secondary-button" href="/apps/personnel-profile-profile">
-            <Users size={16} weight="duotone" aria-hidden="true" />
-            Hồ sơ nhân sự
-          </a>
-          <a className="primary-button" href="/apps/personnel-profile-profile/add">
-            <CalendarCheck size={16} weight="duotone" aria-hidden="true" />
-            Thêm nhân sự
-          </a>
-        </div>
-      </section>
+    <main className="admin-dashboard-page hcns-dashboard-page" aria-label="Dashboard Nhân sự">
+      <div className="personnel-dashboard-toolbar">
+        <nav className="attendance-board-tabs" aria-label="Dashboard Nhân sự">
+          <Link href={summaryHref as Route} className={overview ? undefined : "is-active"} aria-current={overview ? undefined : "page"}>Tổng hợp</Link>
+          <Link href={`${baseHref}?view=overview` as Route} className={overview ? "is-active" : undefined} aria-current={overview ? "page" : undefined}>Tổng quan</Link>
+        </nav>
+        <small>Cập nhật {data.generatedAt}</small>
+      </div>
 
       {data.source !== "api" ? (
         <section className="account-api-banner" role="status">
@@ -492,7 +515,7 @@ export function HcnsDashboardBoard({ data }: HcnsDashboardBoardProps) {
         </section>
       ) : null}
 
-      {hasMetricWidgets ? (
+      {!overview && hasMetricWidgets ? (
         <section className="hcns-dashboard-metric-grid" aria-label="Tổng quan HCNS">
           {hasWidget(data, "organization") ? (
             <MetricCard
@@ -506,7 +529,7 @@ export function HcnsDashboardBoard({ data }: HcnsDashboardBoardProps) {
           {hasWidget(data, "requests") ? (
             <MetricCard
               detail="Đơn nghỉ, đổi ca, làm thêm"
-              href="/admin/approvals-alerts"
+              href="/user?dashboardQueue=alerts"
               icon={ClipboardText}
               label="Đơn từ chờ xử lý"
               value={data.requests.pendingCount}
@@ -531,7 +554,10 @@ export function HcnsDashboardBoard({ data }: HcnsDashboardBoardProps) {
         </section>
       ) : null}
 
-      {hasVisibleWidgets ? (
+      {overview ? (
+        overviewSteps.length ? <ModuleFlow title="Hồ sơ nhân sự" description="Hồ sơ nhân viên là dữ liệu dùng chung cho hợp đồng, bảng công và đơn từ." steps={overviewSteps} />
+          : <p className="account-empty-state">Bạn chưa được cấp quyền xem các phân hệ trên dashboard.</p>
+      ) : data.visibleWidgets.length > 0 ? (
         <section className={layoutClassName}>
           {hasMainWidgets ? (
             <div className="hcns-dashboard-main">
@@ -559,7 +585,7 @@ export function HcnsDashboardBoard({ data }: HcnsDashboardBoardProps) {
                     <Users size={17} weight="duotone" aria-hidden="true" />
                     Tạo hồ sơ nhân sự
                   </a>
-                  <a href="/admin/approvals-alerts">
+                  <a href="/user?dashboardQueue=alerts">
                     <ClipboardText size={17} weight="duotone" aria-hidden="true" />
                     Duyệt đơn từ
                   </a>

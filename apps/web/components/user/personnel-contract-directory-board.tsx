@@ -1,8 +1,8 @@
 "use client";
 
 import {
+  Fragment,
   useEffect,
-  useMemo,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -11,61 +11,15 @@ import {
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { ResponsiveToolbarActionMenu } from "@/components/admin/responsive-toolbar-action-menu";
-import { FormCheckbox } from "@/components/ui/form-controls";
+import { FormCheckbox, FormSelect } from "@/components/ui/form-controls";
 import { ListPagination } from "@/components/ui/list-pagination";
-import {
-  CaretRight,
-  CaretDown,
-  Certificate,
-  Export,
-  FormTemplate,
-  GearSix,
-  List,
-  ListBullets,
-  ListNumbers,
-  ArchiveRestore,
-  Package,
-  SlidersHorizontal,
-  Trash,
-  UploadSimple
-} from "@/lib/icons";
+import { Button, FormField } from "@/components/ui/primitives";
+import { Export, SlidersHorizontal } from "@/lib/icons";
 import { datedCsvFilename, exportCsv } from "@/lib/csv-export";
 import type { PersonnelContractDirectoryData, PersonnelContractRecord } from "@/lib/personnel-contract-directory-api";
 
 const pageSize = 50;
-type ContractFilterPanel = "sort" | "group" | "columns";
-type ActiveContractFilterPanel = ContractFilterPanel | null;
-
-const contractFilterOptions: Record<ContractFilterPanel, string[]> = {
-  sort: [
-    "Cấp bậc",
-    "Chức vụ",
-    "Đã tạo ký số",
-    "Đến ngày",
-    "Giờ làm việc",
-    "Hiệu lực từ ngày",
-    "Hình thức hợp đồng",
-    "Hợp đồng cha",
-    "Hợp đồng hiện tại của nhân sự",
-    "Ký số"
-  ],
-  group: ["Phòng ban", "Chi nhánh công ty", "Đang hiệu lực", "Hết hiệu lực", "Chưa hiệu lực", "Thanh lý", "Nhân sự"],
-  columns: [
-    "Người tạo",
-    "Mã HĐ",
-    "Tên nhân sự",
-    "Phòng ban",
-    "Tên hợp đồng",
-    "Đã tạo ký số",
-    "Trạng thái hồ sơ ký",
-    "Ngày hoàn tất ký số",
-    "Ngày ký",
-    "Hiệu lực từ ngày",
-    "Đến ngày",
-    "Tình trạng",
-    "Ngày tạo"
-  ]
-};
+type ContractTab = "all" | "ended" | "types";
 
 function formatDate(value?: string | null) {
   if (!value) {
@@ -87,7 +41,7 @@ function formatDate(value?: string | null) {
 
 function statusLabel(status: string) {
   if (status === "ended" || status === "terminated" || status === "liquidated") {
-    return "Đã thanh lý";
+    return "Hết hiệu lực";
   }
 
   if (status === "draft") {
@@ -135,27 +89,34 @@ function contractDetailHref(contractId: string) {
 
 export function PersonnelContractDirectoryBoard({ data }: { data: PersonnelContractDirectoryData }) {
   const router = useRouter();
-  const [contracts, setContracts] = useState<PersonnelContractRecord[]>(() => data.contracts);
+  const [tab, setTab] = useState<ContractTab>("all");
+  const [contractType, setContractType] = useState("");
   const [selectedContractIds, setSelectedContractIds] = useState<Set<string>>(() => new Set());
   const [isFilterOpen, setIsFilterOpen] = useState(false);
-  const [activeFilterPanel, setActiveFilterPanel] = useState<ActiveContractFilterPanel>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const filterRef = useRef<HTMLDivElement | null>(null);
+  const types = [...new Set(data.contracts.map((contract) => contract.contractName))].sort((a, b) => a.localeCompare(b, "vi"));
+  const scopedContracts = data.contracts.filter((contract) => !contractType || contract.contractName === contractType);
+  const expiredContracts = scopedContracts.filter((contract) => contract.status === "ended");
+  const contracts = tab === "ended" ? expiredContracts : scopedContracts;
+  if (tab === "types") contracts.sort((a, b) => a.contractName.localeCompare(b.contractName, "vi"));
+  const tabs = [
+    { key: "all", label: "Tất cả", count: scopedContracts.length },
+    { key: "ended", label: "Hết hiệu lực", count: expiredContracts.length },
+    { key: "types", label: "Loại hợp đồng", count: scopedContracts.length }
+  ] as const;
   const contractCount = contracts.length;
   const pageCount = Math.max(1, Math.ceil(Math.max(contractCount, 1) / pageSize));
   const safePage = Math.min(currentPage, pageCount);
   const pageStartIndex = (safePage - 1) * pageSize;
-  const visibleContracts = useMemo(() => contracts.slice(pageStartIndex, pageStartIndex + pageSize), [contracts, pageStartIndex]);
+  const visibleContracts = contracts.slice(pageStartIndex, pageStartIndex + pageSize);
   const visibleContractIds = visibleContracts.map((contract) => contract.id);
   const selectedVisibleCount = visibleContractIds.filter((id) => selectedContractIds.has(id)).length;
   const areAllVisibleContractsSelected = visibleContractIds.length > 0 && selectedVisibleCount === visibleContractIds.length;
   const isSomeVisibleContractSelected = selectedVisibleCount > 0 && !areAllVisibleContractsSelected;
   const selectedCount = selectedContractIds.size;
   const hasSelectedRows = selectedCount > 0;
-  const selectedContracts = useMemo(
-    () => contracts.filter((contract) => selectedContractIds.has(contract.id)),
-    [contracts, selectedContractIds]
-  );
+  const selectedContracts = contracts.filter((contract) => selectedContractIds.has(contract.id));
   const displayStart = visibleContracts.length > 0 ? pageStartIndex + 1 : 0;
   const displayEnd = pageStartIndex + visibleContracts.length;
 
@@ -187,7 +148,6 @@ export function PersonnelContractDirectoryBoard({ data }: { data: PersonnelContr
   }, [pageCount]);
 
   useEffect(() => {
-    setContracts(data.contracts);
     setSelectedContractIds(new Set());
     setCurrentPage(1);
   }, [data.contracts]);
@@ -246,13 +206,9 @@ export function PersonnelContractDirectoryBoard({ data }: { data: PersonnelContr
     });
   };
 
-  const deleteSelectedContracts = () => {
-    if (selectedContractIds.size === 0) {
-      return;
-    }
-
-    setContracts((current) => current.filter((contract) => !selectedContractIds.has(contract.id)));
+  const resetSelection = () => {
     setSelectedContractIds(new Set());
+    setCurrentPage(1);
   };
 
   const openContractDetail = (contractId: string) => {
@@ -284,40 +240,22 @@ export function PersonnelContractDirectoryBoard({ data }: { data: PersonnelContr
         </section>
       ) : null}
 
-      {hasSelectedRows ? (
-        <section className="department-directory-bulk-actions personnel-contract-bulk-actions" aria-label="Thao tác với hợp đồng đã chọn">
-          <button type="button">
-            <Certificate size={16} weight="duotone" aria-hidden="true" />
-            <span>Tạo hồ sơ ký số</span>
+      <nav className="admin-group-list-strip personnel-contract-list-strip" aria-label="Trạng thái hợp đồng">
+        {tabs.map(({ key, label, count }) => (
+          <button
+            className={tab === key ? "is-active" : undefined}
+            aria-pressed={tab === key}
+            key={key}
+            onClick={() => {
+              setTab(key);
+              resetSelection();
+            }}
+            type="button"
+          >
+            {label} ({count})
           </button>
-          <button type="button">
-            <ArchiveRestore size={16} weight="duotone" aria-hidden="true" />
-            <span>Thanh lý</span>
-          </button>
-          <button type="button">
-            <FormTemplate size={16} weight="duotone" aria-hidden="true" />
-            <span>Biểu mẫu</span>
-            <CaretDown size={13} weight="duotone" aria-hidden="true" />
-          </button>
-          <button type="button" onClick={deleteSelectedContracts}>
-            <Trash size={16} weight="duotone" aria-hidden="true" />
-            <span>Xóa</span>
-          </button>
-          <button type="button" onClick={() => exportContracts(selectedContracts)}>
-            <Export size={16} weight="duotone" aria-hidden="true" />
-            <span>Export</span>
-          </button>
-        </section>
-      ) : (
-        <nav className="admin-group-list-strip personnel-contract-list-strip" aria-label="Trạng thái hợp đồng">
-          <button className="personnel-contract-strip-icon-button" type="button" aria-label="Mở menu trạng thái hợp đồng">
-            <List size={18} strokeWidth={1.8} aria-hidden="true" />
-          </button>
-          <button className="is-active" type="button">
-            Tất cả ({contractCount})
-          </button>
-        </nav>
-      )}
+        ))}
+      </nav>
 
       <section className="admin-user-toolbar department-directory-toolbar personnel-contract-toolbar has-responsive-actions" aria-label="Công cụ danh sách hợp đồng">
         <div className="admin-user-toolbar-left">
@@ -327,79 +265,30 @@ export function PersonnelContractDirectoryBoard({ data }: { data: PersonnelContr
               type="button"
               aria-label="Bộ lọc danh sách hợp đồng"
               aria-expanded={isFilterOpen}
-              onClick={() => {
-                setIsFilterOpen((current) => !current);
-                setActiveFilterPanel(null);
-              }}
+              onClick={() => setIsFilterOpen((current) => !current)}
             >
               <SlidersHorizontal size={18} strokeWidth={1.8} aria-hidden="true" />
             </button>
             {isFilterOpen ? (
-              <div
-                className={activeFilterPanel ? "admin-user-filter-popover has-submenu personnel-contract-filter-popover" : "admin-user-filter-popover personnel-contract-filter-popover"}
-                role="menu"
-                aria-label="Bộ lọc danh sách hợp đồng"
-                onMouseLeave={() => setActiveFilterPanel(null)}
-              >
-                <div className="admin-user-filter-menu">
-                  <button
-                    className={activeFilterPanel === "sort" ? "is-active" : undefined}
-                    type="button"
-                    role="menuitem"
-                    aria-expanded={activeFilterPanel === "sort"}
-                    onMouseEnter={() => setActiveFilterPanel("sort")}
-                    onFocus={() => setActiveFilterPanel("sort")}
-                    onClick={() => setActiveFilterPanel("sort")}
-                  >
-                    <ListNumbers size={17} weight="duotone" aria-hidden="true" />
-                    <span>Sắp xếp danh sách</span>
-                    <CaretRight size={15} weight="duotone" aria-hidden="true" />
-                  </button>
-                  <button
-                    className={activeFilterPanel === "group" ? "is-active" : undefined}
-                    type="button"
-                    role="menuitem"
-                    aria-expanded={activeFilterPanel === "group"}
-                    onMouseEnter={() => setActiveFilterPanel("group")}
-                    onFocus={() => setActiveFilterPanel("group")}
-                    onClick={() => setActiveFilterPanel("group")}
-                  >
-                    <Package size={17} weight="duotone" aria-hidden="true" />
-                    <span>Gộp nhóm theo</span>
-                    <CaretRight size={15} weight="duotone" aria-hidden="true" />
-                  </button>
-                  <button
-                    className={activeFilterPanel === "columns" ? "is-active" : undefined}
-                    type="button"
-                    role="menuitem"
-                    aria-expanded={activeFilterPanel === "columns"}
-                    onMouseEnter={() => setActiveFilterPanel("columns")}
-                    onFocus={() => setActiveFilterPanel("columns")}
-                    onClick={() => setActiveFilterPanel("columns")}
-                  >
-                    <ListBullets size={17} weight="duotone" aria-hidden="true" />
-                    <span>Chọn cột hiển thị</span>
-                    <CaretRight size={15} weight="duotone" aria-hidden="true" />
-                  </button>
+              <div className="admin-user-filter-popover">
+                <div className="personnel-directory-filter-menu">
+                  <FormField label="Loại hợp đồng">
+                    <FormSelect
+                      ariaLabel="Loại hợp đồng"
+                      defaultValue={contractType}
+                      menuLabel="Chọn loại hợp đồng"
+                      placeholder="Tất cả loại hợp đồng"
+                      onValueChange={(value) => {
+                        setContractType(value);
+                        resetSelection();
+                      }}
+                      options={[
+                        { value: "", label: "Tất cả loại hợp đồng" },
+                        ...types.map((type) => ({ value: type, label: type }))
+                      ]}
+                    />
+                  </FormField>
                 </div>
-
-                {activeFilterPanel ? (
-                  <div className="admin-user-submenu personnel-contract-filter-submenu" role="group" aria-label="Tùy chọn bộ lọc hợp đồng">
-                    {activeFilterPanel === "columns"
-                      ? contractFilterOptions.columns.map((option) => (
-                          <label className="personnel-contract-column-toggle" key={option}>
-                            <span>{option}</span>
-                            <input type="checkbox" defaultChecked />
-                            <span className="admin-user-column-switch" aria-hidden="true" />
-                          </label>
-                        ))
-                      : contractFilterOptions[activeFilterPanel].map((option) => (
-                          <button type="button" key={option}>
-                            <span>{option}</span>
-                          </button>
-                        ))}
-                  </div>
-                ) : null}
               </div>
             ) : null}
           </div>
@@ -420,30 +309,10 @@ export function PersonnelContractDirectoryBoard({ data }: { data: PersonnelContr
           />
         </div>
 
-        {hasSelectedRows ? null : (
-          <ResponsiveToolbarActionMenu
-            ariaLabel="Mở menu thao tác hợp đồng"
-            actions={[
-              {
-                key: "export",
-                icon: <Export size={16} weight="duotone" aria-hidden="true" />,
-                label: "Export",
-                onClick: () => exportContracts(contracts)
-              },
-              {
-                key: "import",
-                icon: <UploadSimple size={16} weight="duotone" aria-hidden="true" />,
-                label: "Import"
-              },
-              {
-                key: "settings",
-                href: "/admin/settings/job-positions",
-                icon: <GearSix size={16} weight="duotone" aria-hidden="true" />,
-                label: "Cài đặt"
-              }
-            ]}
-          />
-        )}
+        <Button variant="text" onClick={() => exportContracts(hasSelectedRows ? selectedContracts : contracts)}>
+          <Export size={16} aria-hidden="true" />
+          {hasSelectedRows ? "Xuất danh sách đã chọn" : "Export"}
+        </Button>
       </section>
 
       <div className="admin-user-table-shell personnel-contract-table-shell" tabIndex={0} aria-label="Bảng danh sách hợp đồng có thể cuộn ngang">
@@ -463,11 +332,7 @@ export function PersonnelContractDirectoryBoard({ data }: { data: PersonnelContr
               <th scope="col">Người tạo</th>
               <th scope="col">Mã HĐ</th>
               <th scope="col">Tên nhân sự</th>
-              <th scope="col">Phòng ban</th>
               <th scope="col">Tên hợp đồng</th>
-              <th scope="col">Đã tạo ký số</th>
-              <th scope="col">Trạng thái hồ sơ ký</th>
-              <th scope="col">Ngày hoàn tất ký số</th>
               <th scope="col">Ngày ký</th>
               <th scope="col">Hiệu lực từ ngày</th>
               <th scope="col">Đến ngày</th>
@@ -476,54 +341,57 @@ export function PersonnelContractDirectoryBoard({ data }: { data: PersonnelContr
             </tr>
           </thead>
           <tbody>
-            {visibleContracts.map((contract) => (
-              <tr
-                className="personnel-contract-clickable-row"
-                key={contract.id}
-                tabIndex={0}
-                onClick={(event) => openContractDetailFromRow(event, contract.id)}
-                onKeyDown={(event) => openContractDetailFromKeyboard(event, contract.id)}
-              >
-                <td>
-                  <FormCheckbox
-                    checked={selectedContractIds.has(contract.id)}
-                    className="admin-user-table-checkbox"
-                    label={<span className="sr-only">Chọn hợp đồng {contract.code}</span>}
-                    onChange={() => toggleContract(contract.id)}
-                  />
-                </td>
-                <td>
-                  <span className="personnel-contract-avatar" title={contract.creatorName}>
-                    {creatorInitials(contract)}
-                  </span>
-                </td>
-                <th scope="row">
-                  <a className="personnel-contract-code-link" href={contractDetailHref(contract.id)}>
-                    {contract.code}
-                  </a>
-                </th>
-                <td>
-                  <a className="personnel-contract-employee-chip" href={contractDetailHref(contract.id)}>
-                    {contract.employeeName}
-                  </a>
-                </td>
-                <td>{contract.departmentName}</td>
-                <td>{contract.contractName}</td>
-                <td>{contract.digitalStatus}</td>
-                <td>{contract.signingProfileStatus}</td>
-                <td>{formatDate(contract.signedCompletedAt)}</td>
-                <td>{formatDate(contract.signedDate)}</td>
-                <td>{formatDate(contract.startDate)}</td>
-                <td>{formatDate(contract.endDate)}</td>
-                <td>
-                  <span className={`personnel-contract-status ${statusTone(contract.status)}`}>{statusLabel(contract.status)}</span>
-                </td>
-                <td>{formatDate(contract.createdAt)}</td>
-              </tr>
+            {visibleContracts.map((contract, index) => (
+              <Fragment key={contract.id}>
+                {tab === "types" && contract.contractName !== visibleContracts[index - 1]?.contractName ? (
+                  <tr className="personnel-directory-group-row">
+                    <td aria-hidden="true" />
+                    <th colSpan={9}>{contract.contractName}</th>
+                  </tr>
+                ) : null}
+                <tr
+                  className="personnel-contract-clickable-row"
+                  tabIndex={0}
+                  onClick={(event) => openContractDetailFromRow(event, contract.id)}
+                  onKeyDown={(event) => openContractDetailFromKeyboard(event, contract.id)}
+                >
+                  <td>
+                    <FormCheckbox
+                      checked={selectedContractIds.has(contract.id)}
+                      className="admin-user-table-checkbox"
+                      label={<span className="sr-only">Chọn hợp đồng {contract.code}</span>}
+                      onChange={() => toggleContract(contract.id)}
+                    />
+                  </td>
+                  <td>
+                    <span className="personnel-contract-avatar" title={contract.creatorName}>
+                      {creatorInitials(contract)}
+                    </span>
+                  </td>
+                  <th scope="row">
+                    <a className="personnel-contract-code-link" href={contractDetailHref(contract.id)}>
+                      {contract.code}
+                    </a>
+                  </th>
+                  <td>
+                    <a className="personnel-contract-employee-chip" href={contractDetailHref(contract.id)}>
+                      {contract.employeeName}
+                    </a>
+                  </td>
+                  <td>{contract.contractName}</td>
+                  <td>{formatDate(contract.signedDate)}</td>
+                  <td>{formatDate(contract.startDate)}</td>
+                  <td>{formatDate(contract.endDate)}</td>
+                  <td>
+                    <span className={`personnel-contract-status ${statusTone(contract.status)}`}>{statusLabel(contract.status)}</span>
+                  </td>
+                  <td>{formatDate(contract.createdAt)}</td>
+                </tr>
+              </Fragment>
             ))}
             {visibleContracts.length === 0 ? (
               <tr>
-                <td colSpan={14}>
+                <td colSpan={10}>
                   <span className="account-empty-state">Không có hợp đồng.</span>
                 </td>
               </tr>

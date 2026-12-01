@@ -52,8 +52,9 @@ function setup(options: { grants?: string[]; request?: Record<string, unknown> }
   };
   const prisma = {
     ...tx,
-    request: { ...tx.request, findMany: jest.fn().mockResolvedValue([]), count: jest.fn().mockResolvedValue(0) },
+    request: { ...tx.request, findMany: jest.fn().mockResolvedValue([]), count: jest.fn().mockResolvedValue(0), groupBy: jest.fn().mockResolvedValue([]) },
     approvalAssignee: { count: jest.fn().mockResolvedValue(0) },
+    leaveType: { findMany: jest.fn().mockResolvedValue([]) },
     requestFollower: { ...tx.requestFollower, count: jest.fn().mockResolvedValue(0) },
     employee: { ...tx.employee, findMany: jest.fn().mockResolvedValue([]), findUnique: jest.fn().mockResolvedValue({ departmentId: "sales" }) },
     $transaction: jest.fn(async (run: (client: typeof tx) => unknown) => run(tx))
@@ -77,6 +78,80 @@ function setup(options: { grants?: string[]; request?: Record<string, unknown> }
 }
 
 describe("RequestsService", () => {
+  it("limits personal dashboard counts to the viewer's non-draft requests in the Vietnam year", async () => {
+    const { service, prisma } = setup();
+
+    await expect(service.dashboard(user("staff"), 2026)).resolves.toMatchObject({ box: "mine", year: 2026 });
+    expect(prisma.request.groupBy).toHaveBeenCalledTimes(3);
+    for (const [query] of prisma.request.groupBy.mock.calls) {
+      expect(query.where).toMatchObject({
+        requesterId: "staff",
+        createdAt: {
+          gte: new Date("2025-12-31T17:00:00.000Z"),
+          lt: new Date("2026-12-31T17:00:00.000Z")
+        }
+      });
+    }
+    expect(prisma.request.groupBy.mock.calls.map(([query]) => query.where.status)).toEqual([
+      { not: "draft" }, "approved", "approved"
+    ]);
+  });
+
+  it("aggregates dashboard counts by department within the granted request scope", async () => {
+    const { service, prisma } = setup({ grants: ["permission.requests.view"] });
+    prisma.request.groupBy
+      .mockResolvedValueOnce([{ type: "leave", status: "approved", _count: { _all: 3 } }])
+      .mockResolvedValueOnce([{ title: "Nghỉ phép năm", _count: { _all: 3 } }])
+      .mockResolvedValueOnce([
+        { requesterId: "first", _count: { _all: 2 } },
+        { requesterId: "second", _count: { _all: 1 } }
+      ]);
+    prisma.employee.findMany.mockResolvedValue([
+      { id: "first", department: { id: "sales", name: "Bán hàng" } },
+      { id: "second", department: { id: "sales", name: "Bán hàng" } }
+    ]);
+
+    await expect(service.dashboard(user("hr"), 2026)).resolves.toMatchObject({
+      box: "all",
+      year: 2026,
+      byType: [{ type: "leave", status: "approved", count: 3 }],
+      byLeaveType: [{ label: "Nghỉ phép năm", count: 3 }],
+      byDepartment: [{ label: "Bán hàng", count: 3 }]
+    });
+    for (const [query] of prisma.request.groupBy.mock.calls) {
+      expect(query.where).toMatchObject({ requester: { departmentId: { in: ["sales"] } } });
+    }
+  });
+
+  it("returns an empty personal dashboard without querying requests for an account without a profile or grant", async () => {
+    const { service, prisma } = setup();
+
+    await expect(service.dashboard(user(null), 2026)).resolves.toMatchObject({
+      box: "mine", year: 2026, byType: [], byLeaveType: [], byDepartment: []
+    });
+    expect(prisma.request.groupBy).not.toHaveBeenCalled();
+  });
+
+  it("counts each person once and includes leave spanning the reporting week and month", async () => {
+    const { service, prisma } = setup();
+    const now = jest.spyOn(Date, "now").mockReturnValue(new Date("2026-11-30T09:00:00.000Z").getTime());
+    const leave = { type: "leave", subType: "unpaid", requesterId: "staff" };
+    prisma.leaveType.findMany.mockResolvedValue([{ code: "unpaid" }]);
+    prisma.request.findMany.mockResolvedValue([
+      { ...leave, fromDate: new Date("2026-11-27"), toDate: new Date("2026-12-02") },
+      { ...leave, fromDate: new Date("2026-11-30"), toDate: new Date("2026-11-30") },
+      { ...leave, requesterId: "previous", subType: "annual", fromDate: new Date("2026-11-10"), toDate: null }
+    ]);
+
+    try {
+      await expect(service.dashboard(user("staff"), 2026)).resolves.toMatchObject({
+        metrics: { month: 11, weekStart: "2026-11-30", leaveMonth: 2, unpaidLeave: 1, leaveWeek: 1 }
+      });
+    } finally {
+      now.mockRestore();
+    }
+  });
+
   it("creates a draft with a numbered code and the handler's summary", async () => {
     const { service, tx, engine } = setup();
 
@@ -156,6 +231,48 @@ describe("RequestsService", () => {
     expect(prisma.request.findMany.mock.calls[0][0].where.AND[0]).toEqual({
       status: "pending",
       steps: { some: { status: "active", assignees: { some: { employeeId: "head", status: "pending" } } } }
+    });
+  });
+
+  it("limits the department box to the viewer's own department and their granted scope", async () => {
+    const without = setup();
+    await expect(without.service.list(user("staff"), { box: "department" })).rejects.toThrow(ForbiddenException);
+
+    const { service, prisma } = setup({ grants: ["permission.requests.view"] });
+    await service.list(user("hr"), { box: "department" });
+    expect(prisma.employee.findUnique).toHaveBeenCalledWith({ where: { id: "hr" }, select: { departmentId: true } });
+    expect(prisma.request.findMany.mock.calls[0][0].where.AND).toEqual([
+      { requester: { departmentId: { in: ["sales"] } } },
+      { status: { not: "draft" } },
+      { requester: { departmentId: "sales" } }
+    ]);
+  });
+
+  it("filters by the Vietnam creation year while retaining the personal box and status", async () => {
+    const { service, prisma } = setup();
+    await service.list(user("staff"), { box: "mine", status: "draft", createdYear: 2026 });
+
+    expect(prisma.request.findMany.mock.calls[0][0].where.AND).toEqual([
+      { requesterId: "staff" },
+      { status: "draft" },
+      { createdAt: { gte: new Date("2025-12-31T17:00:00Z"), lt: new Date("2026-12-31T17:00:00Z") } }
+    ]);
+    expect(prisma.request.count).toHaveBeenCalledWith({ where: prisma.request.findMany.mock.calls[0][0].where });
+  });
+
+  it("reports progress only from the current round without confusing a finished step with the active step", async () => {
+    const { service, prisma } = setup();
+    prisma.request.findMany.mockResolvedValue([stored({
+      round: 2,
+      steps: [
+        { id: "old", round: 1, status: "approved", assignees: [] },
+        { id: "finished", round: 2, status: "approved", assignees: [] },
+        { id: "next", round: 2, status: "active", name: "Duyệt cuối", assignees: [] }
+      ],
+      _count: { followers: 3 }
+    })]);
+    await expect(service.list(user("staff"), { box: "mine", progress: "1" })).resolves.toMatchObject({
+      items: [{ currentStep: { id: "next" }, progress: { completed: 1, opened: 2, followers: 3 } }]
     });
   });
 

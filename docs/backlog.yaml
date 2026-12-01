@@ -979,13 +979,20 @@ modules:
         api: ["GET /leave-requests/calendar"]
         ui: /user/requests/calendar
         status: done
-        note: "Đơn từ → Lịch nghỉ: lịch tháng theo người của một phòng ban — nghỉ (P), công tác (CT), vắng mặt (V), đã duyệt hoặc đang chờ (viền đứt), tổng ngày nghỉ / công tác đã duyệt. Ai cũng xem phòng mình; permission.requests.view / manage xem các phòng trong phạm vi. Không trả lý do. Route riêng (LeaveCalendarController) vì /leave-requests cần quyền HR"
+        note: "Đơn từ → Lịch nghỉ: lịch tháng dạng tuần và bảng theo nhân viên của một phòng ban. Có nghỉ (P), công tác (CT), vắng mặt (V), đã duyệt hoặc đang chờ (viền đứt), tổng ngày nghỉ / công tác đã duyệt ở bảng. Ai cũng xem phòng mình; permission.requests.view / manage xem các phòng trong phạm vi. Không trả lý do. Route riêng (LeaveCalendarController) vì /leave-requests cần quyền HR"
       - id: LV-26
         title: Mẫu đề xuất tuỳ biến (admin tự thêm trường cho từng loại đề xuất)
         phase: 9
         status: todo
         depends: [LV-23]
         note: "Tách từ LV-23 khi làm Phase 3b task 12: LV-23 có các loại cố định với bảng hạng mục; trình tạo mẫu (trường, kiểu, bắt buộc) để sau"
+      - id: LV-27
+        title: Dashboard và thống kê Đơn từ
+        api: ["GET /requests/dashboard"]
+        ui: /user/requests/dashboard
+        status: done
+        depends: [LV-03]
+        note: "Thống kê theo năm tạo đơn, lấy dữ liệu thật trong phạm vi được cấp hoặc theo hồ sơ cá nhân. Tổng hợp có KPI, biểu đồ loại nghỉ và phòng ban; Tổng quan mở các bước tạo đơn, phê duyệt và bảng công. Có test phạm vi dữ liệu và đếm nhân sự theo kỳ."
 
   # ---------------------------------------------------------------------------
   - code: AP
@@ -1109,7 +1116,7 @@ modules:
       - id: AP-24
         title: Trang cảnh báo duyệt cho admin nối dữ liệu thật
         api: ["GET /approvals/alerts"]
-        ui: /admin/approvals-alerts
+        ui: /user?dashboardQueue=alerts
         status: done
         note: "GET /approvals/alerts (permission.approvals.manage): bước quá hạn, sắp hết hạn 24 giờ, đơn engine đánh dấu cần kiểm tra, bước không còn ai chờ duyệt. Trang chỉ đọc, mỗi dòng mở đơn / nơi xử lý; bỏ các nút duyệt / gán / đánh dấu xong chỉ đổi state trên trình duyệt và thông báo phiên bản giả"
       - id: AP-25
@@ -1677,7 +1684,7 @@ modules:
         note: Đang trả mock-data
       - id: RP-02
         title: Dashboard HCNS dùng dữ liệu thật
-        ui: /hcns
+        ui: /hcns; /apps/personnel-profile-profile (Dashboard)
         status: partial
         note: Có fallback mock-data
       - id: RP-03

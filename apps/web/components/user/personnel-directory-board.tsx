@@ -1,46 +1,38 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { EmployeeEditorDialog } from "@/components/admin/employee-editor-dialog";
 import { ResponsiveToolbarActionMenu } from "@/components/admin/responsive-toolbar-action-menu";
-import { FormCheckbox } from "@/components/ui/form-controls";
+import { FormCheckbox, FormSelect } from "@/components/ui/form-controls";
 import { ListPagination } from "@/components/ui/list-pagination";
+import { Button, FormField, FormInput } from "@/components/ui/primitives";
 import { ExportStatus, useServerExport } from "@/components/ui/use-server-export";
 import {
-  CaretRight,
   CaretDown,
-  Certificate,
-  ChatCircleText,
-  EnvelopeSimple,
-  FileDownload,
   Export,
-  FileText,
   GearSix,
-  ListBullets,
   PencilSimple,
   SlidersHorizontal,
-  Tag,
-  Trash,
-  UploadSimple,
-  UserStatus
+  X
 } from "@/lib/icons";
 import { datedCsvFilename, exportCsv } from "@/lib/csv-export";
 import type { EmployeeDirectoryData, EmployeeDirectoryRecord } from "@/lib/employee-directory-api";
 
-type PersonnelFilter = "all" | "active" | "resigned";
+import { matchesPersonnelFilter, type PersonnelFilter } from "@/lib/dashboard-filters";
 
 const pageSize = 50;
 
 // Same split as matchesFilter, as params of the API's "employees" export.
-const EXPORT_STATUS_PARAMS: Record<PersonnelFilter, Record<string, string>> = {
+const EXPORT_STATUS_PARAMS: Record<Exclude<PersonnelFilter, "new">, Record<string, string>> = {
   all: {},
   active: { status: "active,onboarding,offboarding" },
   resigned: { status: "resigned" }
 };
 
 const tabs: Array<{ key: PersonnelFilter; label: string }> = [
-  { key: "all", label: "Tất cả" },
   { key: "active", label: "Đang làm việc" },
+  { key: "all", label: "Tất cả" },
+  { key: "new", label: "Mới trong tháng" },
   { key: "resigned", label: "Nghỉ việc" }
 ];
 
@@ -56,20 +48,8 @@ function formatDate(value?: string | null) {
   }).format(new Date(value));
 }
 
-function matchesFilter(employee: EmployeeDirectoryRecord, filter: PersonnelFilter) {
-  if (filter === "all") {
-    return true;
-  }
-
-  if (filter === "active") {
-    return employee.status !== "resigned";
-  }
-
-  return employee.status === "resigned";
-}
-
 function tabCount(employees: EmployeeDirectoryRecord[], filter: PersonnelFilter) {
-  return employees.filter((employee) => matchesFilter(employee, filter)).length;
+  return employees.filter((employee) => matchesPersonnelFilter(employee, filter)).length;
 }
 
 function positionLabel(employee: EmployeeDirectoryRecord) {
@@ -88,32 +68,48 @@ function employeeProfileHref(employee: EmployeeDirectoryRecord) {
   return `/user?customMenu=employee-profile&employeeId=${encodeURIComponent(employee.id)}`;
 }
 
-export function PersonnelDirectoryBoard({ data }: { data: EmployeeDirectoryData }) {
-  const [activeFilter, setActiveFilter] = useState<PersonnelFilter>("all");
+export function PersonnelDirectoryBoard({ data, initialFilter = "all" }: { data: EmployeeDirectoryData; initialFilter?: PersonnelFilter }) {
+  const [activeFilter, setActiveFilter] = useState<PersonnelFilter>(initialFilter);
+  const [departmentId, setDepartmentId] = useState("");
+  const [search, setSearch] = useState("");
+  const [groupByDepartment, setGroupByDepartment] = useState(true);
+  const [collapsedDepartments, setCollapsedDepartments] = useState<Set<string>>(() => new Set());
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [selectedEmployeeIds, setSelectedEmployeeIds] = useState<Set<string>>(() => new Set());
-  const [isBulkMenuOpen, setIsBulkMenuOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [editingEmployee, setEditingEmployee] = useState<EmployeeDirectoryRecord | null>(null);
-  const bulkMenuRef = useRef<HTMLDivElement | null>(null);
+  const filterRef = useRef<HTMLDivElement>(null);
+  const filterTriggerRef = useRef<HTMLButtonElement>(null);
   const serverExport = useServerExport();
-  const filteredEmployees = useMemo(
-    () => data.employees.filter((employee) => matchesFilter(employee, activeFilter)),
-    [activeFilter, data.employees]
-  );
+  const keyword = search.trim().toLocaleLowerCase("vi");
+  const hasAdditionalFilters = Boolean(departmentId || keyword);
+  const scopedEmployees = useMemo(() => data.employees.filter((employee) => {
+    const matchesDepartment = !departmentId || employee.departmentId === departmentId;
+    const fields = [employee.code, employee.fullName, employee.attendanceCode];
+    const matchesKeyword = !keyword || fields.some((value) => value?.toLocaleLowerCase("vi").includes(keyword));
+    return matchesDepartment && matchesKeyword;
+  }), [data.employees, departmentId, keyword]);
+  const filteredEmployees = scopedEmployees.filter((employee) => matchesPersonnelFilter(employee, activeFilter));
+  const departmentCounts = new Map<string, number>();
+  if (groupByDepartment) {
+    filteredEmployees.sort((left, right) => left.department.localeCompare(right.department, "vi") || left.departmentId.localeCompare(right.departmentId));
+    for (const employee of filteredEmployees) {
+      departmentCounts.set(employee.departmentId, (departmentCounts.get(employee.departmentId) ?? 0) + 1);
+    }
+  }
   const pageCount = Math.max(1, Math.ceil(Math.max(filteredEmployees.length, 1) / pageSize));
   const safePage = Math.min(currentPage, pageCount);
   const pageStartIndex = (safePage - 1) * pageSize;
   const visibleEmployees = filteredEmployees.slice(pageStartIndex, pageStartIndex + pageSize);
-  const visibleEmployeeIds = visibleEmployees.map((employee) => employee.id);
+  const visibleEmployeeIds = visibleEmployees
+    .filter((employee) => !groupByDepartment || !collapsedDepartments.has(employee.departmentId))
+    .map((employee) => employee.id);
   const selectedVisibleCount = visibleEmployeeIds.filter((id) => selectedEmployeeIds.has(id)).length;
   const areAllVisibleEmployeesSelected = visibleEmployeeIds.length > 0 && selectedVisibleCount === visibleEmployeeIds.length;
   const isSomeVisibleEmployeeSelected = selectedVisibleCount > 0 && !areAllVisibleEmployeesSelected;
   const selectedCount = selectedEmployeeIds.size;
   const hasSelectedRows = selectedCount > 0;
-  const selectedEmployees = useMemo(
-    () => filteredEmployees.filter((employee) => selectedEmployeeIds.has(employee.id)),
-    [filteredEmployees, selectedEmployeeIds]
-  );
+  const selectedEmployees = filteredEmployees.filter((employee) => selectedEmployeeIds.has(employee.id));
   const displayStart = visibleEmployees.length > 0 ? pageStartIndex + 1 : 0;
   const displayEnd = pageStartIndex + visibleEmployees.length;
 
@@ -136,39 +132,34 @@ export function PersonnelDirectoryBoard({ data }: { data: EmployeeDirectoryData 
     });
   };
 
-  useEffect(() => {
+  const resetListSelection = () => {
     setCurrentPage(1);
-  }, [activeFilter]);
+    setSelectedEmployeeIds(new Set());
+  };
 
   useEffect(() => {
     setCurrentPage((page) => Math.min(Math.max(page, 1), pageCount));
   }, [pageCount]);
 
   useEffect(() => {
-    if (!isBulkMenuOpen) {
-      return;
-    }
+    if (!isFilterOpen) return;
 
     const closeOnOutsideClick = (event: PointerEvent) => {
-      if (!bulkMenuRef.current?.contains(event.target as Node)) {
-        setIsBulkMenuOpen(false);
-      }
+      if (!filterRef.current?.contains(event.target as Node)) setIsFilterOpen(false);
     };
-
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setIsBulkMenuOpen(false);
-      }
+      if (event.key !== "Escape") return;
+      setIsFilterOpen(false);
+      filterTriggerRef.current?.focus();
     };
 
     document.addEventListener("pointerdown", closeOnOutsideClick);
     document.addEventListener("keydown", closeOnEscape);
-
     return () => {
       document.removeEventListener("pointerdown", closeOnOutsideClick);
       document.removeEventListener("keydown", closeOnEscape);
     };
-  }, [isBulkMenuOpen]);
+  }, [isFilterOpen]);
 
   const toggleAllVisibleEmployees = () => {
     setSelectedEmployeeIds((current) => {
@@ -207,122 +198,94 @@ export function PersonnelDirectoryBoard({ data }: { data: EmployeeDirectoryData 
         </section>
       ) : null}
 
-      {hasSelectedRows ? (
-        <section className="personnel-directory-selection-bar" aria-label="Thao tác với nhân sự đã chọn">
-          <div className="personnel-directory-selection-actions">
-            <button type="button">
-              <Certificate size={16} weight="duotone" aria-hidden="true" />
-              <span>Tạo hồ sơ ký số</span>
-            </button>
-            <button type="button">
-              <UserStatus size={16} weight="duotone" aria-hidden="true" />
-              <span>Trạng thái</span>
-            </button>
-            <button type="button">
-              <FileDownload size={16} weight="duotone" aria-hidden="true" />
-              <span>Tải hồ sơ</span>
-            </button>
-            <button type="button">
-              <FileText size={16} weight="duotone" aria-hidden="true" />
-              <span>Biểu mẫu</span>
-              <CaretDown size={13} weight="duotone" aria-hidden="true" />
-            </button>
-            <button type="button">
-              <EnvelopeSimple size={16} weight="duotone" aria-hidden="true" />
-              <span>Email</span>
-            </button>
-            <div className="personnel-directory-bulk-menu-wrap" ref={bulkMenuRef}>
-              <button
-                className="personnel-directory-bulk-more"
-                type="button"
-                aria-label="Mở thêm thao tác nhân sự"
-                aria-expanded={isBulkMenuOpen}
-                aria-haspopup="menu"
-                onClick={() => setIsBulkMenuOpen((current) => !current)}
-              >
-                <CaretDown size={16} weight="duotone" aria-hidden="true" />
-              </button>
-
-              {isBulkMenuOpen ? (
-                <div className="personnel-directory-bulk-menu" role="menu">
-                  <button className="personnel-directory-mobile-menu-item" type="button" role="menuitem">
-                    <Certificate size={17} weight="duotone" aria-hidden="true" />
-                    <span>Tạo hồ sơ ký số</span>
-                  </button>
-                  <button className="personnel-directory-mobile-menu-item" type="button" role="menuitem">
-                    <UserStatus size={17} weight="duotone" aria-hidden="true" />
-                    <span>Trạng thái</span>
-                  </button>
-                  <button className="personnel-directory-mobile-menu-item" type="button" role="menuitem">
-                    <FileDownload size={17} weight="duotone" aria-hidden="true" />
-                    <span>Tải hồ sơ</span>
-                  </button>
-                  <button className="personnel-directory-mobile-menu-item" type="button" role="menuitem">
-                    <FileText size={17} weight="duotone" aria-hidden="true" />
-                    <span>Biểu mẫu</span>
-                    <CaretRight size={15} weight="duotone" aria-hidden="true" />
-                  </button>
-                  <button className="personnel-directory-mobile-menu-item" type="button" role="menuitem">
-                    <EnvelopeSimple size={17} weight="duotone" aria-hidden="true" />
-                    <span>Email</span>
-                  </button>
-                  <button type="button" role="menuitem">
-                    <ChatCircleText size={17} weight="duotone" aria-hidden="true" />
-                    <span>Sms/Zalo</span>
-                    <CaretRight size={15} weight="duotone" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      exportEmployees(selectedEmployees);
-                      setIsBulkMenuOpen(false);
-                    }}
-                  >
-                    <Export size={17} weight="duotone" aria-hidden="true" />
-                    <span>Export</span>
-                  </button>
-                  <button type="button" role="menuitem">
-                    <Tag size={17} weight="duotone" aria-hidden="true" />
-                    <span>Gắn/Di chuyển nhãn</span>
-                  </button>
-                  <button type="button" role="menuitem">
-                    <Trash size={17} weight="duotone" aria-hidden="true" />
-                    <span>Xóa</span>
-                  </button>
-                </div>
-              ) : null}
-            </div>
-          </div>
-
-          <button className="personnel-directory-view-mode" type="button">
-            <ListBullets size={17} weight="duotone" aria-hidden="true" />
-            <span>Danh sách</span>
-            <CaretDown size={13} weight="duotone" aria-hidden="true" />
+      <nav className="department-directory-tabs personnel-directory-tabs" aria-label="Trạng thái nhân sự">
+        {tabs.map((tab) => (
+          <button
+            className={activeFilter === tab.key ? "is-active" : undefined}
+            key={tab.key}
+            type="button"
+            aria-pressed={activeFilter === tab.key}
+            onClick={() => {
+              setActiveFilter(tab.key);
+              resetListSelection();
+            }}
+          >
+            {tab.label} ({tabCount(scopedEmployees, tab.key)})
           </button>
-        </section>
-      ) : (
-        <nav className="department-directory-tabs personnel-directory-tabs" aria-label="Trạng thái nhân sự">
-          {tabs.map((tab) => (
-            <button
-              className={activeFilter === tab.key ? "is-active" : undefined}
-              key={tab.key}
-              type="button"
-              onClick={() => setActiveFilter(tab.key)}
-            >
-              {tab.label} ({tabCount(data.employees, tab.key)})
-            </button>
-          ))}
-        </nav>
-      )}
+        ))}
+      </nav>
 
       <ExportStatus state={serverExport.state} onDismiss={serverExport.dismiss} />
 
       <section className="admin-user-toolbar department-directory-toolbar personnel-directory-toolbar has-responsive-actions" aria-label="Công cụ danh sách nhân sự">
         <div className="admin-user-toolbar-left">
-          <button className="admin-user-filter-trigger" type="button" aria-label="Bộ lọc danh sách nhân sự">
-            <SlidersHorizontal size={18} strokeWidth={1.8} aria-hidden="true" />
-          </button>
+          <div className="admin-user-filter-wrap" ref={filterRef}>
+            <button
+              aria-controls={isFilterOpen ? "personnel-directory-filters" : undefined}
+              aria-expanded={isFilterOpen}
+              aria-label="Bộ lọc danh sách nhân sự"
+              className={isFilterOpen || hasAdditionalFilters ? "admin-user-filter-trigger is-active" : "admin-user-filter-trigger"}
+              onClick={() => setIsFilterOpen((open) => !open)}
+              ref={filterTriggerRef}
+              type="button"
+            >
+              <SlidersHorizontal size={18} strokeWidth={1.8} aria-hidden="true" />
+            </button>
+            {isFilterOpen ? (
+              <div className="admin-user-filter-popover" id="personnel-directory-filters">
+                <div className="personnel-directory-filter-menu">
+                  <FormField label="Tìm nhân sự">
+                    <FormInput
+                      placeholder="Tên, mã nhân sự, mã chấm công"
+                      value={search}
+                      onChange={(event) => {
+                        setSearch(event.target.value);
+                        resetListSelection();
+                      }}
+                    />
+                  </FormField>
+                  <FormField label="Phòng ban">
+                    <FormSelect
+                      ariaLabel="Phòng ban"
+                      defaultValue={departmentId}
+                      key={departmentId}
+                      menuLabel="Chọn phòng ban"
+                      placeholder="Tất cả phòng ban"
+                      onValueChange={(value) => {
+                        setDepartmentId(value);
+                        resetListSelection();
+                      }}
+                      options={[
+                        { value: "", label: "Tất cả phòng ban" },
+                        ...data.departments.map(({ id, name }) => ({ value: id, label: name }))
+                      ]}
+                    />
+                  </FormField>
+                  <FormCheckbox
+                    checked={groupByDepartment}
+                    label="Gộp nhóm theo phòng ban"
+                    onChange={(event) => {
+                      setGroupByDepartment(event.target.checked);
+                      resetListSelection();
+                    }}
+                  />
+                  <Button
+                    variant="text"
+                    disabled={!hasAdditionalFilters && groupByDepartment}
+                    onClick={() => {
+                      setSearch("");
+                      setDepartmentId("");
+                      setGroupByDepartment(true);
+                      setCollapsedDepartments(new Set());
+                      resetListSelection();
+                    }}
+                  >
+                    Xóa bộ lọc
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+          </div>
           {hasSelectedRows ? (
             <span>
               Đã chọn <strong>{selectedCount}</strong> bản ghi
@@ -340,53 +303,39 @@ export function PersonnelDirectoryBoard({ data }: { data: EmployeeDirectoryData 
           />
         </div>
 
-        {hasSelectedRows ? null : (
-          <ResponsiveToolbarActionMenu
-            ariaLabel="Mở menu thao tác nhân sự"
-            actions={[
-              {
-                key: "tag",
-                icon: <Tag size={16} weight="duotone" aria-hidden="true" />,
-                label: "Nhãn"
-              },
-              {
-                key: "export",
-                icon: <Export size={16} weight="duotone" aria-hidden="true" />,
-                label: serverExport.running ? "Đang xuất..." : "Export",
-                // Built by the API within the user's data scope, not from the rows loaded here.
-                onClick: () => {
-                  if (!serverExport.running) void serverExport.run("employees", EXPORT_STATUS_PARAMS[activeFilter]);
-                }
-              },
-              {
-                key: "update-address",
-                icon: <PencilSimple size={16} weight="duotone" aria-hidden="true" />,
-                label: "Cập nhật địa chỉ mới"
-              },
-              {
-                key: "email",
-                icon: <EnvelopeSimple size={16} weight="duotone" aria-hidden="true" />,
-                label: "Email"
-              },
-              {
-                key: "sms",
-                icon: <ChatCircleText size={16} weight="duotone" aria-hidden="true" />,
-                label: "Sms/Zalo"
-              },
-              {
-                key: "import",
-                icon: <UploadSimple size={16} weight="duotone" aria-hidden="true" />,
-                label: "Import"
-              },
-              {
-                key: "settings",
-                href: "/admin/settings/job-positions",
-                icon: <GearSix size={16} weight="duotone" aria-hidden="true" />,
-                label: "Cài đặt"
+        <ResponsiveToolbarActionMenu
+          ariaLabel="Mở menu thao tác nhân sự"
+          actions={hasSelectedRows ? [
+            {
+              key: "clear-selection",
+              icon: <X size={16} aria-hidden="true" />,
+              label: "Bỏ chọn",
+              onClick: () => setSelectedEmployeeIds(new Set())
+            },
+            {
+              key: "export-selected",
+              icon: <Export size={16} weight="duotone" aria-hidden="true" />,
+              label: "Xuất danh sách đã chọn",
+              onClick: () => exportEmployees(selectedEmployees)
+            }
+          ] : [
+            {
+              key: "export",
+              icon: <Export size={16} weight="duotone" aria-hidden="true" />,
+              label: serverExport.running ? "Đang xuất..." : "Export",
+              onClick: () => {
+                if (activeFilter === "new" || hasAdditionalFilters) exportEmployees(filteredEmployees);
+                else if (!serverExport.running) void serverExport.run("employees", EXPORT_STATUS_PARAMS[activeFilter]);
               }
-            ]}
-          />
-        )}
+            },
+            {
+              key: "settings",
+              href: "/admin/settings/job-positions",
+              icon: <GearSix size={16} weight="duotone" aria-hidden="true" />,
+              label: "Cài đặt"
+            }
+          ]}
+        />
       </section>
 
       <div className="admin-user-table-shell personnel-directory-table-shell" tabIndex={0} aria-label="Bảng danh sách nhân sự có thể cuộn ngang">
@@ -409,61 +358,74 @@ export function PersonnelDirectoryBoard({ data }: { data: EmployeeDirectoryData 
               <th scope="col">Phòng ban</th>
               <th scope="col">Vị trí</th>
               <th scope="col">Chức vụ</th>
-              <th scope="col">Cấp bậc <span aria-hidden="true">↑</span></th>
               <th scope="col">Ngày vào</th>
-              <th scope="col">Chữ ký số</th>
-              <th scope="col">Ngày sinh</th>
-              <th scope="col">Giới tính</th>
               <th scope="col">Ngày tạo TK HOffice</th>
               <th scope="col"><span className="sr-only">Tác vụ</span></th>
             </tr>
           </thead>
           <tbody>
-            {visibleEmployees.map((employee) => (
-              <tr key={employee.id}>
-                <td>
-                  <FormCheckbox
-                    checked={selectedEmployeeIds.has(employee.id)}
-                    className="admin-user-table-checkbox"
-                    label={<span className="sr-only">Chọn {employee.fullName}</span>}
-                    onChange={() => toggleEmployee(employee.id)}
-                  />
-                </td>
-                <th scope="row">
-                  <span className="personnel-directory-code">{employee.code}</span>
-                </th>
-                <td>{employee.attendanceCode ?? "--"}</td>
-                <td>
-                  <a className="personnel-directory-name-link" href={employeeProfileHref(employee)}>
-                    {employee.fullName}
-                  </a>
-                </td>
-                <td>{employee.department}</td>
-                <td>{positionLabel(employee)}</td>
-                <td>{titleLabel(employee)}</td>
-                <td>--</td>
-                <td>{formatDate(employee.startDate)}</td>
-                <td>Chưa tạo</td>
-                <td>--</td>
-                <td>--</td>
-                <td>{formatDate(accountCreatedDate(employee))}</td>
-                <td>
-                  <button
-                    className="icon-button"
-                    type="button"
-                    aria-label={`Sửa hồ sơ ${employee.fullName}`}
-                    title="Sửa hồ sơ"
-                    onClick={() => setEditingEmployee(employee)}
-                  >
-                    <PencilSimple size={16} weight="duotone" aria-hidden="true" />
-                  </button>
-                </td>
-              </tr>
+            {visibleEmployees.map((employee, index) => (
+              <Fragment key={employee.id}>
+                {groupByDepartment && employee.departmentId !== visibleEmployees[index - 1]?.departmentId ? (
+                  <tr className="personnel-directory-group-row">
+                    <td aria-hidden="true" />
+                    <th colSpan={9}>
+                      <button
+                        type="button"
+                        aria-expanded={!collapsedDepartments.has(employee.departmentId)}
+                        onClick={() => {
+                          const next = new Set(collapsedDepartments);
+                          if (!next.delete(employee.departmentId)) next.add(employee.departmentId);
+                          setCollapsedDepartments(next);
+                        }}
+                      >
+                        {employee.department} ({departmentCounts.get(employee.departmentId)})
+                        <CaretDown size={14} aria-hidden="true" />
+                      </button>
+                    </th>
+                  </tr>
+                ) : null}
+                <tr hidden={groupByDepartment && collapsedDepartments.has(employee.departmentId)}>
+                  <td>
+                    <FormCheckbox
+                      checked={selectedEmployeeIds.has(employee.id)}
+                      className="admin-user-table-checkbox"
+                      label={<span className="sr-only">Chọn {employee.fullName}</span>}
+                      onChange={() => toggleEmployee(employee.id)}
+                    />
+                  </td>
+                  <th scope="row">
+                    <span className="personnel-directory-code">{employee.code}</span>
+                  </th>
+                  <td>{employee.attendanceCode ?? "--"}</td>
+                  <td>
+                    <a className="personnel-directory-name-link" href={employeeProfileHref(employee)}>
+                      {employee.fullName}
+                    </a>
+                  </td>
+                  <td>{employee.department}</td>
+                  <td>{positionLabel(employee)}</td>
+                  <td>{titleLabel(employee)}</td>
+                  <td>{formatDate(employee.startDate)}</td>
+                  <td>{formatDate(accountCreatedDate(employee))}</td>
+                  <td>
+                    <button
+                      className="icon-button"
+                      type="button"
+                      aria-label={`Sửa hồ sơ ${employee.fullName}`}
+                      title="Sửa hồ sơ"
+                      onClick={() => setEditingEmployee(employee)}
+                    >
+                      <PencilSimple size={16} weight="duotone" aria-hidden="true" />
+                    </button>
+                  </td>
+                </tr>
+              </Fragment>
             ))}
             {visibleEmployees.length === 0 ? (
               <tr>
-                <td colSpan={14}>
-                  <span className="account-empty-state">Không có nhân sự ở trạng thái này.</span>
+                <td colSpan={10}>
+                  <span className="account-empty-state">Không có nhân sự phù hợp với bộ lọc.</span>
                 </td>
               </tr>
             ) : null}

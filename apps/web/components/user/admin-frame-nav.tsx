@@ -22,8 +22,8 @@ type AdminNavItem = {
 };
 
 const adminRailItems: AdminNavItem[] = [
-  { key: "dashboard", label: "Trang chủ", href: "/admin", icon: House, exact: true },
-  { key: "approvals", label: "Phê duyệt", href: "/admin/approvals-alerts", icon: CheckCircle },
+  { key: "dashboard", label: "Trang chủ", href: "/user", icon: House, exact: true },
+  { key: "approvals", label: "Phê duyệt", href: "/user?dashboardQueue=alerts", icon: CheckCircle },
   {
     key: "settings",
     label: "Cấu hình",
