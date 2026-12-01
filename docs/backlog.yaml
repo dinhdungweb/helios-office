@@ -519,7 +519,9 @@ modules:
       - id: HR-22
         title: Gán phúc lợi / gói phúc lợi cho nhân sự
         api: ["GET /employees/:id/welfare", "POST /employees/:id/welfare"]
-        status: todo
+        ui: /user?customMenu=employee-profile&employeeId=…&tab=benefit
+        status: done
+        note: Tab Bảo hiểm và Phúc lợi hiển thị các khoản đã gán. HCNS gán khoản lẻ hoặc nguyên gói theo ngày hưởng. Kiểm tra trạng thái danh mục, thời gian và vị trí hoặc chức danh hoặc cấp bậc áp dụng. Lưu lịch sử, mã hóa số tiền, chống trùng cùng ngày và ghi audit. Hình thức hưởng được ghi nhận trên hồ sơ.
         depends: [HR-15, HR-16]
       - id: HR-23
         title: Người phụ thuộc / người thân

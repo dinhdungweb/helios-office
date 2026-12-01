@@ -363,6 +363,7 @@ model Employee {
   workHistory               EmployeeWorkHistory[]
   rewards                   EmployeeReward[]
   disciplines               EmployeeDiscipline[]
+  welfareGrants             EmployeeWelfareGrant[]
   terminations              EmployeeTermination[]
   attendanceRawLogs         AttendanceRawLog[]
   attendanceDays            AttendanceDay[]
@@ -445,6 +446,24 @@ model EmployeeDiscipline {
   @@unique([employeeId, decisionNumber])
   @@index([employeeId, effectiveDate, createdAt])
   @@index([penaltyId])
+}
+
+// Catalog IDs and display values are snapshots. Changes to catalog entries never rewrite grants.
+model EmployeeWelfareGrant {
+  id            String   @id @default(uuid())
+  employeeId    String
+  employee      Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  benefitId     String
+  benefitName   String
+  packageId     String?
+  packageName   String?
+  effectiveDate DateTime @db.Date
+  amount        String
+  paymentMethod String?
+  createdAt     DateTime @default(now())
+
+  @@unique([employeeId, benefitId, effectiveDate])
+  @@index([employeeId, effectiveDate, createdAt])
 }
 
 model Department {

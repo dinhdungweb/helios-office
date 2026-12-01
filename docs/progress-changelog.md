@@ -10,6 +10,12 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ## 2026-12-01
 
+### Phase 4 — Gán phúc lợi
+
+- Task 11 (HR-22) hoàn tất. Khung **Chế độ phúc lợi** ở tab **Bảo hiểm & Phúc lợi** dùng các cột Ngày hưởng, Tên phúc lợi, Số tiền và Hình thức đã đối chiếu trực tiếp trên 1Office Trial. HCNS gán khoản lẻ hoặc nguyên gói từ HR-15 và HR-16. Gói áp theo thời gian, vị trí, chức danh và cấp bậc đã cấu hình.
+- Các khoản trong một gói được ghi trong cùng giao dịch. Trùng khoản cùng ngày thì từ chối cả gói. Bản ghi giữ tên và số tiền tại thời điểm gán. Số tiền được mã hóa, đọc và điều chỉnh theo quyền. Hình thức hưởng là dữ liệu ghi nhận trên hồ sơ.
+- Migration `20261201050000_employee_welfare` đã áp trên DB dev. Safari thử mở dropdown, xem trước và lưu gói hai khoản. API cục bộ thử gán khoản lẻ, xem hồ sơ cá nhân, quyền lương, chống trùng và giữ lịch sử khi danh mục đổi. Đã dọn dữ liệu thử. Sửa khóa React trùng trong khung bảo hiểm và kiểm tra lại trên Safari. Typecheck đạt, 660 unit test và 64 E2E đạt. Tiếp theo là HR-29 — Import hồ sơ từ Excel.
+
 ### Phase 4 — Kỷ luật theo nhân sự
 
 - Task 11 (HR-21) hoàn tất. Tab **Thông tin chung** có khung **Kỷ luật**. Form đối chiếu các trường trên quyết định mẫu 1Office Trial và cho chọn hình thức đang hoạt động từ danh mục HR-14. Tên hình thức trên bản ghi cũ được giữ khi mục danh mục đổi tên hoặc bị gỡ. Hình thức thực thi là thông tin ghi nhận trên hồ sơ.

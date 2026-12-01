@@ -38,9 +38,11 @@ import { EmployeeDocumentsPanel } from "@/components/user/employee-documents-pan
 import { EmployeeRecordsPanels } from "@/components/user/employee-records-panels";
 import { EmployeeRewardsPanel } from "@/components/user/employee-rewards-panel";
 import { EmployeeDisciplinesPanel } from "@/components/user/employee-disciplines-panel";
+import { EmployeeWelfarePanel } from "@/components/user/employee-welfare-panel";
 import { shown, type EmployeeRecords } from "@/lib/employee-records";
 import type { EmployeeRewardsResult } from "@/lib/employee-rewards";
 import type { EmployeeDisciplinesResult } from "@/lib/employee-disciplines";
+import type { EmployeeWelfareResult } from "@/lib/employee-welfare";
 import type { SalaryComponent, SalaryHistory } from "@/lib/salary-profiles";
 import { WorkSalaryTabsPanel } from "./salary-history-panel";
 import { WorkHistoryTimeline } from "./work-history-timeline";
@@ -1285,8 +1287,8 @@ function InsuranceInfoPanel({ employee }: { employee?: EmployeeDirectoryRecord }
           <section className="profile-insurance-section" aria-labelledby={`insurance-section-${index}`} key={section.title}>
             {index > 0 ? <h3 id={`insurance-section-${index}`}>{section.title}</h3> : null}
             <dl className="profile-insurance-fields">
-              {section.fields.map((field) => (
-                <div key={`${section.title}-${field.label}`}>
+              {section.fields.map((field, index) => (
+                <div key={`${field.label}-${index}`}>
                   <dt>
                     {field.label}
                     {field.help ? <span aria-label="Có ghi chú">?</span> : null}
@@ -1735,12 +1737,13 @@ function ProfileWorkContent({ employee, salary, workHistory, ownContracts, ownCo
   );
 }
 
-function ProfileBenefitContent({ employee }: { employee?: EmployeeDirectoryRecord }) {
+function ProfileBenefitContent({ employee, welfare }: { employee?: EmployeeDirectoryRecord; welfare?: EmployeeWelfareResult }) {
   return (
     <section className="employee-profile-benefit-grid" aria-label="Bảo hiểm và phúc lợi">
       <div className="employee-profile-column">
         <InsuranceInfoPanel employee={employee} />
         <InsuranceContributionPanel employee={employee} />
+        {employee && welfare ? <EmployeeWelfarePanel key={employee.id} employeeId={employee.id} result={welfare} /> : null}
       </div>
 
       <aside className="employee-profile-column" aria-label="Lịch sử khai báo bảo hiểm">
@@ -1793,6 +1796,7 @@ export function ProfileBoard({
   recordsError,
   rewards,
   disciplines,
+  welfare,
   salary,
   workHistory,
   selfService,
@@ -1807,6 +1811,7 @@ export function ProfileBoard({
   recordsError?: string;
   rewards?: EmployeeRewardsResult;
   disciplines?: EmployeeDisciplinesResult;
+  welfare?: EmployeeWelfareResult;
   salary?: SalaryPanelData;
   workHistory?: WorkHistoryData;
   selfService?: ReactNode;
@@ -1821,7 +1826,7 @@ export function ProfileBoard({
       {resolvedActiveTab === "overview" ? overviewActions : null}
       {resolvedActiveTab === "resume" ? <ProfileResumeContent employee={employee} records={records} recordsError={recordsError} /> : null}
       {resolvedActiveTab === "work" ? <ProfileWorkContent employee={employee} salary={salary} workHistory={workHistory} ownContracts={ownContracts} ownContractsError={ownContractsError} /> : null}
-      {resolvedActiveTab === "benefit" ? <ProfileBenefitContent employee={employee} /> : null}
+      {resolvedActiveTab === "benefit" ? <ProfileBenefitContent employee={employee} welfare={welfare} /> : null}
       {resolvedActiveTab === "allowance" ? <ProfileAllowanceContent employee={employee} /> : null}
       {resolvedActiveTab === "furlough" ? <ProfileFurloughContent /> : null}
       {resolvedActiveTab === "overview" ? <ProfileOverviewContent employee={employee} rewards={rewards} disciplines={disciplines} /> : null}

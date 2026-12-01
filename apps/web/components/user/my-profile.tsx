@@ -6,6 +6,7 @@ import { getMyContracts, getMyProfile } from "@/lib/my-profile-api";
 import { getWorkHistory } from "@/lib/work-history-api";
 import { getEmployeeRewards } from "@/lib/employee-rewards-api";
 import { getEmployeeDisciplines } from "@/lib/employee-disciplines-api";
+import { getEmployeeWelfare } from "@/lib/employee-welfare-api";
 
 export async function MyProfile({ activeTab = "overview" }: { activeTab?: ProfileTabKey }) {
   if (activeTab === "furlough") redirect("/user/requests/balances");
@@ -23,10 +24,11 @@ export async function MyProfile({ activeTab = "overview" }: { activeTab?: Profil
     );
   }
 
-  const [work, rewards, disciplines] = await Promise.all([
+  const [work, rewards, disciplines, welfare] = await Promise.all([
     activeTab === "work" ? getWorkHistory(data.employee.id) : null,
     activeTab === "overview" ? getEmployeeRewards(data.employee.id) : undefined,
-    activeTab === "overview" ? getEmployeeDisciplines(data.employee.id) : undefined
+    activeTab === "overview" ? getEmployeeDisciplines(data.employee.id) : undefined,
+    activeTab === "benefit" ? getEmployeeWelfare(data.employee.id) : undefined
   ]);
   return (
     <UserFrame activeModule="profile" title={data.employee.fullName}>
@@ -42,6 +44,10 @@ export async function MyProfile({ activeTab = "overview" }: { activeTab?: Profil
           ok: true,
           data: { ...disciplines.data, penalties: [], permissions: { ...disciplines.data.permissions, canAdd: false, canSetCompensation: false } }
         } : disciplines}
+        welfare={welfare?.ok ? {
+          ok: true,
+          data: { ...welfare.data, benefits: [], packages: [], permissions: { ...welfare.data.permissions, canAssign: false, canSetAmount: false } }
+        } : welfare}
         ownContracts={contracts?.data}
         ownContractsError={contracts?.error}
       />

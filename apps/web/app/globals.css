@@ -21604,11 +21604,11 @@ small {
   background: var(--color-success-soft);
 }
 
-:is(.employee-reward-dialog, .employee-discipline-dialog) {
+:is(.employee-reward-dialog, .employee-discipline-dialog, .employee-welfare-dialog) {
   width: min(620px, calc(100vw - 32px));
 }
 
-:is(.employee-reward-fields, .employee-discipline-fields) {
+:is(.employee-reward-fields, .employee-discipline-fields, .employee-welfare-fields) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-7);
@@ -21618,8 +21618,33 @@ small {
   align-items: start;
 }
 
+.employee-welfare-message {
+  margin: 0;
+  padding: var(--space-8);
+}
+
+.employee-welfare-message:not(.account-dialog-error) {
+  color: var(--color-text-secondary);
+}
+
+.employee-welfare-table td small {
+  display: block;
+}
+
+.employee-welfare-package-preview {
+  padding: var(--space-7);
+  background: var(--color-surface-strong);
+  border-radius: var(--radius-sm);
+}
+
+.employee-welfare-package-preview ul {
+  display: grid;
+  gap: var(--space-3);
+  margin-block: var(--space-4) 0;
+}
+
 @media (max-width: 480px) {
-  :is(.employee-reward-fields, .employee-discipline-fields) {
+  :is(.employee-reward-fields, .employee-discipline-fields, .employee-welfare-fields) {
     grid-template-columns: minmax(0, 1fr);
   }
 }
