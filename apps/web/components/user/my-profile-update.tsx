@@ -107,7 +107,7 @@ export function MyProfileUpdate({ profile, records, options }: {
         onCloseRequest={close}
         onCancel={(event) => { event.preventDefault(); close(); }}
         onKeyDown={(event) => {
-          if (event.key === "Escape" && event.currentTarget.querySelector(".form-date-button[aria-expanded='true']")) event.preventDefault();
+          if (event.key === "Escape" && event.currentTarget.querySelector(".form-control[aria-expanded='true']")) event.preventDefault();
         }}
       >
         {result ? (
@@ -122,7 +122,7 @@ export function MyProfileUpdate({ profile, records, options }: {
           <form className="account-dialog-form" key={opening} onSubmit={submit}>
             <div className="account-dialog-field">
               <span>Loại cập nhật</span>
-              <FormSelect ariaLabel="Loại cập nhật" menuLabel="Loại cập nhật" placeholder="Chọn loại cập nhật" defaultValue="contact" disabled={pending} onValueChange={(value) => { setMode(value); setField(""); setError(""); }} options={[
+              <FormSelect floating ariaLabel="Loại cập nhật" menuLabel="Loại cập nhật" placeholder="Chọn loại cập nhật" defaultValue="contact" disabled={pending} onValueChange={(value) => { setMode(value); setField(""); setError(""); }} options={[
                 { value: "contact", label: "Thông tin liên hệ" },
                 { value: "change", label: "Đề nghị cập nhật hồ sơ" }
               ]} />
@@ -137,17 +137,17 @@ export function MyProfileUpdate({ profile, records, options }: {
               <Fragment key="change">
                 <div className="account-dialog-field">
                   <span>Thông tin cần sửa</span>
-                  <FormSelect ariaLabel="Thông tin cần sửa" menuLabel="Thông tin cần sửa" placeholder="Chọn thông tin" disabled={pending} onValueChange={setField}
+                  <FormSelect floating ariaLabel="Thông tin cần sửa" menuLabel="Thông tin cần sửa" placeholder="Chọn thông tin" disabled={pending} onValueChange={setField}
                     options={fields.filter(([key]) => (key !== "documentNumber" || records.identity.documents.length) && (key !== "bankAccountNumber" || records.bankAccounts.length)).map(([value, label]) => ({ value, label }))} />
                 </div>
                 {field ? (
                   <div className="account-dialog-field" key={field}>
-                    {recordOptions ? <FormSelect ariaLabel="Hồ sơ cần sửa" menuLabel="Hồ sơ cần sửa" name="recordId" placeholder="Chọn giấy tờ hoặc tài khoản" options={recordOptions} required /> : null}
+                    {recordOptions ? <FormSelect floating ariaLabel="Hồ sơ cần sửa" menuLabel="Hồ sơ cần sửa" name="recordId" placeholder="Chọn giấy tờ hoặc tài khoản" options={recordOptions} required /> : null}
                     <span>Giá trị đề nghị</span>
                     {field === "birthDate" ? (
-                      <FormDatePicker name="value" defaultValue={scalar("birthDate").slice(0, 10)} placeholder="Chọn ngày sinh" required yearRange={{ from: 1900, to: new Date().getFullYear() }} />
+                      <FormDatePicker floating name="value" defaultValue={scalar("birthDate").slice(0, 10)} placeholder="Chọn ngày sinh" required yearRange={{ from: 1900, to: new Date().getFullYear() }} />
                     ) : valueOptions ? (
-                      <FormSelect ariaLabel="Giá trị đề nghị" menuLabel="Giá trị đề nghị" name="value" placeholder="Chọn giá trị" options={valueOptions} required />
+                      <FormSelect floating ariaLabel="Giá trị đề nghị" menuLabel="Giá trị đề nghị" name="value" placeholder="Chọn giá trị" options={valueOptions} required />
                     ) : (
                       <input aria-label="Giá trị đề nghị" name="value" maxLength={500} required />
                     )}

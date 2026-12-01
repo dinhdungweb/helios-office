@@ -21186,14 +21186,15 @@ small {
   width: min(520px, calc(100vw - 32px));
 }
 
-.my-profile-update-dialog .employee-date-menu,
-.my-profile-update-dialog .leave-reason-menu {
-  position: relative;
+.my-profile-update-dialog .form-menu-floating {
+  position: fixed;
   inset: auto;
-}
-
-.my-profile-update-dialog .employee-date-menu {
-  max-width: 100%;
+  z-index: 90;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
 }
 
 .employee-date-menu header .form-date-year {
