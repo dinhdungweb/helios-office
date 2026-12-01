@@ -253,8 +253,8 @@ Worker chạy lúc khởi động và mỗi đầu phút: khi đã qua ngày là
 ### 6.2 Cách mã hoá
 
 - `PiiCipherService` (common): `encrypt(text) → "pii:v1:<keyId>:<iv>:<tag>:<ciphertext>"` (AES-256-GCM, IV ngẫu nhiên 12 byte, AAD = tên bảng + tên cột để không chép chuỗi mã hoá từ cột này sang cột khác được), `decrypt(value)`, `isEncrypted(value)`.
-- Khoá: `PII_ENCRYPTION_KEY` (32 byte, base64), **bắt buộc ở production**, tách khỏi `SETTINGS_SECRET_KEY`. `keyId` = 8 ký tự đầu SHA-256 của khoá, để xoay khoá: thêm `PII_ENCRYPTION_KEYS_OLD` (giải mã được), job `pii:rotate` mã hoá lại bằng khoá mới.
-- **Mất khoá là mất dữ liệu**: sao lưu khoá tách khỏi bản sao lưu DB (ghi vào `docs/deploy` khi làm).
+- Khoá `PII_ENCRYPTION_KEY` (32 byte, base64) bắt buộc ở production và tách khỏi `SETTINGS_SECRET_KEY`. `keyId` là 8 ký tự đầu SHA-256 của khoá. Cách mã hoá lại dữ liệu đã lưu được ghi ở [quy trình xoay khóa](#65-xoay-khóa).
+- Sao lưu khóa tách khỏi bản sao lưu DB. Giữ khóa giải mã tương ứng với từng bản sao lưu còn trong thời hạn lưu trữ.
 - Số tiền lưu dạng chuỗi số nguyên VND trước khi mã hoá. Hệ quả: không cộng / lọc lương bằng SQL; Phase 5 tính trong ứng dụng (≈200 người, không đáng kể).
 - Ghi audit log: **không** bao giờ ghi giá trị giải mã; `beforeValue` / `afterValue` của các bảng trên chỉ ghi "đã đổi" + 4 số cuối.
 
@@ -271,6 +271,13 @@ Worker chạy lúc khởi động và mỗi đầu phút: khi đã qua ngày là
 | Sửa | `permission.employees-sensitive.manage`, `permission.salary.manage`, `permission.hrm-contracts.manage` | — |
 
 Quản lý trực tiếp **không** thấy lương (câu hỏi 3). Mỗi lần xem đầy đủ lương / giấy tờ của **người khác** ghi audit log `view` (để trả lời "ai đã xem lương của tôi").
+
+### 6.5 Xoay khóa
+
+1. Sao lưu DB và khóa hiện tại. Chạy thử việc chuyển `profileData` cũ trên bản sao DB rồi xử lý các dòng báo lỗi trước khi chuyển trên môi trường đích.
+2. Chuẩn bị cấu hình với khóa mới trong `PII_ENCRYPTION_KEY` và khóa hiện tại trong `PII_ENCRYPTION_KEYS_OLD`. Giữ nguyên `PII_INDEX_KEY` để giữ khả năng tra cứu và chặn trùng. Trước khi áp dụng trên môi trường đích, dừng API, worker và các tiến trình ghi dữ liệu.
+3. Chạy `npm run pii:rotate -w @helios/api -- --dry-run`, rồi dùng `--apply` để mã hoá lại. Lệnh kiểm tra giá trị hiện có bằng xác thực AES-GCM, ghi các ô dùng khóa cũ và giữ nguyên dữ liệu nghiệp vụ. Nếu có lỗi hoặc xung đột, giữ các khóa cũ và chạy lại sau khi xử lý.
+4. Chạy lại `--dry-run` để xác nhận còn 0 ô cần cập nhật. Sau đó chạy thử với cấu hình chỉ có khóa mới. Khi kiểm tra qua, bỏ khóa cũ khỏi môi trường chạy và khởi động API cùng worker.
 
 ## 7. API (tóm tắt)
 

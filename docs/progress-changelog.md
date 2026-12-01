@@ -10,6 +10,12 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ## 2026-12-01
 
+### Phase 4 — Mã hóa dữ liệu nhạy cảm và xoay khóa
+
+- CORE-21 hoàn tất. API đơn điều chỉnh lương chỉ trả tên các khoản. Trang quyết định trả số tiền theo quyền và phạm vi. Lượt xem đầy đủ lương hoặc số giấy tờ của người khác qua hai loại đơn được ghi audit, loại trừ giá trị nhạy cảm.
+- Đã thử chuyển hồ sơ cũ, làm sạch audit, xoay khóa và đọc lại bằng khóa mới trên PostgreSQL riêng. Đã thử quyền đọc qua API local. Trên Safari, tài khoản HCNS xem được nội dung đơn và tab quy trình duyệt, còn số tiền bị che trên quyết định thử.
+- Phase 4 đạt 53/53 mục. Bước tiếp theo là kiểm thử nghiệm thu vòng đời nhân sự và chuẩn bị PR.
+
 ### Phase 4 — Nhập và xuất hợp đồng Excel
 
 - CT-15 hoàn tất. Trên **Nhân sự → Hợp đồng**, HCNS dùng **Import** để tải mẫu, xem trước và xác nhận các dòng hợp lệ. **Export** xuất danh sách theo bộ lọc hoặc các dòng được chọn. File chỉ gồm thông tin hợp đồng và tổ chức trong phạm vi quyền.

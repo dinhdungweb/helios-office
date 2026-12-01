@@ -25,6 +25,7 @@ const LABELS: Record<ProfileChangeField, string> = {
 const SENSITIVE = new Set<ProfileChangeField>(["taxCode", "socialInsuranceNumber", "documentNumber", "bankAccountNumber"]);
 const JSON_FIELDS = new Set<ProfileChangeField>(["birthDate", "gender", "maritalStatus", "birthPlace", "hometown", "permanentAddress", "nationality", "ethnicity", "religion"]);
 const CIPHER = { table: "Request", column: "payload.profile_change" };
+export { CIPHER as PROFILE_CHANGE_CIPHER };
 
 type Stored = { field: ProfileChangeField; sealed: string };
 type Change = { before: string | null; value: string | null; reason: string; recordId?: string };
@@ -135,14 +136,21 @@ export class ProfileChangeHandler implements RequestTypeHandler<Stored>, OnModul
   }
 
   async present(request: Request, user: AuthenticatedUser) {
-    const { field, change } = this.open(request);
+    const { field } = request.payload as Stored;
     const access = await this.records.access(user, request.requesterId);
     const canRead = access.isSelf || (SENSITIVE.has(field) ? access.canViewSensitive : access.canManage);
     const canDecide = !access.isSelf && (SENSITIVE.has(field) ? access.canManageSensitive : access.canManage);
     if (!canRead) return { payload: { label: LABELS[field], restricted: true }, canDecide };
+    const { change } = this.open(request);
     const [before, proposed] = await Promise.all([
       this.catalog(this.prisma, field, change.before, true), this.catalog(this.prisma, field, change.value, true)
     ]);
+    if (!access.isSelf && SENSITIVE.has(field)) {
+      await this.prisma.auditLog.create({ data: {
+        ...this.audit.contextFields(), actorId: user.account?.employeeId, action: "employee_sensitive.view",
+        entityType: "Employee", entityId: request.requesterId, afterValue: { requestId: request.id, field }
+      } });
+    }
     return { payload: { label: LABELS[field], field, before, proposed, reason: change.reason }, canDecide };
   }
 

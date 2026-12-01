@@ -65,6 +65,17 @@ export class PersonnelDecisionHandler implements RequestTypeHandler<DecisionPayl
     this.registry.register(this);
   }
 
+  async present(request: Request) {
+    const payload = decisionPayloadOf(request);
+    return { payload: {
+      ...payload,
+      items: payload.items.map(({ salary, ...item }) => ({
+        ...item,
+        salary: salary ? { lines: salary.lines.map(({ componentId, name }) => ({ componentId, name })) } : null
+      }))
+    } };
+  }
+
   async prepare(raw: unknown, context: HandlerContext): Promise<{ payload: DecisionPayload; summary: RequestSummary }> {
     const dto = await parsePayload(CreatePersonnelDecisionDto, raw, "Thông tin quyết định chưa hợp lệ: cần loại, ngày quyết định, ngày hiệu lực và ít nhất một nhân viên.");
     const number = (raw as { number?: string }).number?.trim();

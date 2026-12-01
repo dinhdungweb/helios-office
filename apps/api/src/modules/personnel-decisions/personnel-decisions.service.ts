@@ -1,5 +1,6 @@
 import { ForbiddenException, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import type { Request } from "@prisma/client";
+import { AuditService } from "../../common/audit/audit.service";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import { PiiCipherService } from "../../common/pii/pii-cipher.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
@@ -35,7 +36,8 @@ export class PersonnelDecisionsService {
     private readonly requests: RequestsService,
     private readonly handler: PersonnelDecisionHandler,
     private readonly salary: SalaryProfilesService,
-    private readonly pii: PiiCipherService
+    private readonly pii: PiiCipherService,
+    private readonly audit: AuditService
   ) {}
 
   async create(user: AuthenticatedUser, dto: CreatePersonnelDecisionDto) {
@@ -75,8 +77,9 @@ export class PersonnelDecisionsService {
     if (!row || !(await this.canView(user, row))) throw new NotFoundException("Không tìm thấy quyết định.");
     const payload = decisionPayloadOf(row);
     const items = [];
+    const salaryViews = new Set<string>();
     for (const item of payload.items) {
-      const canSeeSalary = await this.canViewSalary(user, item.employeeId);
+      const canSeeSalary = item.salary && await this.canViewSalary(user, item.employeeId);
       items.push({
         ...item,
         salary: item.salary
@@ -87,6 +90,14 @@ export class PersonnelDecisionsService {
             }
           : null
       });
+      if (canSeeSalary && user.account?.employeeId !== item.employeeId) salaryViews.add(item.employeeId);
+    }
+    if (salaryViews.size) {
+      const context = this.audit.contextFields();
+      await this.prisma.auditLog.createMany({ data: [...salaryViews].map((employeeId) => ({
+        ...context, actorId: user.account?.employeeId, action: "salary.view", entityType: "Employee",
+        entityId: employeeId, afterValue: { requestId: row.id }
+      })) });
     }
     return {
       ...this.summary(row),
