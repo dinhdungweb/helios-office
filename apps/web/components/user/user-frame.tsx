@@ -8,6 +8,7 @@ import {
 } from "@/lib/icons";
 import type { ReactNode } from "react";
 import { AppLauncher } from "@/components/dashboard/app-launcher";
+import { canViewPersonnelBoard } from "@/lib/personnel-access";
 import { ProfileMenu } from "@/components/user/profile-menu";
 import { UserQuickCreateMenu } from "@/components/user/user-quick-create-menu";
 import { UserPersonalNavigation } from "@/components/user/user-personal-navigation";
@@ -119,6 +120,7 @@ function getQuickCreateFallbackMenuKeys(viewer: UserFrameViewer, variant: "user"
 function UserTopbar({
   activeModule,
   canOpenAdminSettings,
+  canViewPersonnel,
   quickCreateFallbackMenuKeys,
   quickCreateMenuStorageKey,
   orgChartData,
@@ -128,6 +130,7 @@ function UserTopbar({
 }: {
   activeModule: UserModuleKey;
   canOpenAdminSettings: boolean;
+  canViewPersonnel: boolean;
   quickCreateFallbackMenuKeys: string[];
   quickCreateMenuStorageKey: string;
   orgChartData?: OrgChartData;
@@ -139,7 +142,7 @@ function UserTopbar({
     <header className="user-topbar">
       <div className="user-title-cluster">
         <div className="user-mobile-launcher">
-          <AppLauncher />
+          <AppLauncher canViewPersonnel={canViewPersonnel} />
         </div>
         <UserQuickCreateMenu
           fallbackMenuKeys={quickCreateFallbackMenuKeys}
@@ -192,7 +195,7 @@ function UserTopbar({
 
 export async function UserFrame({ activeModule, children, showSearch, title }: UserFrameProps) {
   const isAdminFrame = activeModule === "admin";
-  const isHcnsFrame = activeModule === "hcns";
+  const isHcnsFrame = activeModule === "hcns" || activeModule.startsWith("hcns-");
   const sidebarVariant = isAdminFrame ? "admin" : isHcnsFrame ? "hcns" : "user";
   const sessionUser = await getCurrentSessionUserOrSignOut();
   const quickCreateOrgChartData = isAdminFrame ? await getOrgChartData() : undefined;
@@ -231,6 +234,7 @@ export async function UserFrame({ activeModule, children, showSearch, title }: U
         <UserTopbar
           activeModule={activeModule}
           canOpenAdminSettings={viewer.isAdmin}
+          canViewPersonnel={canViewPersonnelBoard(viewer.isAdmin, viewer.permissionKeys)}
           quickCreateFallbackMenuKeys={quickCreateFallbackMenuKeys}
           quickCreateMenuStorageKey={quickCreateMenuStorageKey}
           orgChartData={quickCreateOrgChartData}

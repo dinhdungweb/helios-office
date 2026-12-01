@@ -1,14 +1,10 @@
 import {
-  CalendarBlank,
   CaretDown,
-  CaretLeft,
-  CaretRight,
   ChatCircle,
   ClipboardText,
   Clock,
   Heart,
-  ThumbsUp,
-  WarningCircle
+  ThumbsUp
 } from "@/lib/icons";
 import { AbsenceRequestCreateBoard } from "@/components/user/absence-request-create-board";
 import { AttendanceConfirmationBanner } from "@/components/attendance/attendance-confirmation-banner";
@@ -28,6 +24,9 @@ import { Badge } from "@/components/ui/badge";
 import { CollapseButton } from "@/components/user/collapse-button";
 import { UserFrame } from "@/components/user/user-frame";
 import { AdminHomeDashboard } from "@/components/admin/admin-home-dashboard";
+import { DashboardDailyAttendance } from "@/components/admin/admin-home-widgets";
+import { PersonalHomeEvents } from "@/components/user/personal-home-events";
+import { getUpcomingEmployeeEvents } from "@/lib/employee-events";
 import { getAdminDashboardData } from "@/lib/admin-dashboard-api";
 import { getAdminApprovalAlertsData } from "@/lib/admin-approval-alerts-api";
 import { getCurrentSessionUser, getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
@@ -114,65 +113,6 @@ function EmptyWorkPanel({ panel }: { panel: EmptyPanel }) {
         <ClipboardText size={36} weight="duotone" aria-hidden="true" />
         <p>{panel.message}</p>
       </div>
-    </section>
-  );
-}
-
-function AttendancePanel() {
-  return (
-    <section className="user-panel user-attendance-panel" aria-labelledby="attendance-title">
-      <header className="user-panel-header">
-        <h2 id="attendance-title">Thứ 5, 09/07/2026</h2>
-        <div className="user-panel-tools">
-          <button className="icon-button" type="button" aria-label="Ngày trước">
-            <CaretLeft size={17} weight="duotone" aria-hidden="true" />
-          </button>
-          <button className="icon-button" type="button" aria-label="Ngày sau">
-            <CaretRight size={17} weight="duotone" aria-hidden="true" />
-          </button>
-          <button className="icon-button" type="button" aria-label="Chọn ngày">
-            <CalendarBlank size={17} weight="duotone" aria-hidden="true" />
-          </button>
-          <CollapseButton label="chấm công" />
-        </div>
-      </header>
-
-      <div className="attendance-grid">
-        <article className="attendance-card attendance-card--danger">
-          <div>
-            <span>Giờ vào</span>
-            <strong>--</strong>
-            <small>
-              <Clock size={13} weight="duotone" aria-hidden="true" />
-              Chưa check in
-            </small>
-          </div>
-          <WarningCircle size={19} weight="duotone" aria-hidden="true" />
-        </article>
-
-        <article className="attendance-card attendance-card--warning">
-          <div>
-            <span>Giờ ra</span>
-            <strong>--</strong>
-            <small>
-              <Clock size={13} weight="duotone" aria-hidden="true" />
-              Chưa đến giờ
-            </small>
-          </div>
-          <Clock size={19} weight="duotone" aria-hidden="true" />
-        </article>
-
-        <article className="attendance-total">
-          <span>Công</span>
-          <strong>0</strong>
-          <small>00:00p</small>
-        </article>
-      </div>
-
-      <p className="attendance-note">
-        <Clock size={14} weight="duotone" aria-hidden="true" />
-        Chưa có dữ liệu chấm công
-      </p>
     </section>
   );
 }
@@ -265,19 +205,19 @@ async function UserHome({ dashboardDate, dashboardPage, dashboardQueue }: {
   dashboardQueue?: string;
 }) {
   const { account } = (await getCurrentSessionUserOrSignOut()) ?? {};
+  const now = new Date();
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(now);
+  const requestedDate = /^20\d{2}-\d{2}-\d{2}$/.test(dashboardDate ?? "") ? new Date(`${dashboardDate}T00:00:00Z`) : null;
+  const day = requestedDate && Number.isFinite(requestedDate.getTime()) && requestedDate.toISOString().slice(0, 10) === dashboardDate
+    ? dashboardDate
+    : today;
+  const month = day.slice(0, 7);
+  const eventYear = Number(today.slice(0, 4));
   if (account?.adminRole === "system_admin" && account.accountStatus === "active") {
     const queue = dashboardQueue === "mine" ? "to_approve" : "all";
     const showAlerts = dashboardQueue === "alerts";
-    const now = new Date();
-    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(now);
-    const requestedDate = /^20\d{2}-\d{2}-\d{2}$/.test(dashboardDate ?? "") ? new Date(`${dashboardDate}T00:00:00Z`) : null;
-    const day = requestedDate && Number.isFinite(requestedDate.getTime()) && requestedDate.toISOString().slice(0, 10) === dashboardDate
-      ? dashboardDate
-      : today;
     const requestedPage = Number(dashboardPage);
     const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, 10_000) : 1;
-    const month = day.slice(0, 7);
-    const eventYear = Number(today.slice(0, 4));
     const [data, employees, contracts, pending, assigned, alerts, myRequests, followed, attendance, schedule, monthConfirmation, holidays, nextHolidays] = await Promise.all([
       getAdminDashboardData(),
       getEmployeeDirectoryData(),
@@ -320,6 +260,13 @@ async function UserHome({ dashboardDate, dashboardPage, dashboardQueue }: {
     );
   }
 
+  const [attendance, schedule, holidays, employeeEvents] = await Promise.all([
+    account?.employeeId ? getMyAttendanceData(month) : null,
+    account?.employeeId ? getMyShiftSchedule(month) : null,
+    account ? Promise.all([getHolidayData(eventYear), getHolidayData(eventYear + 1)]) : [],
+    account?.effectivePermissionKeys.includes("hr.dashboard.birthdays.view") ? getUpcomingEmployeeEvents() : null
+  ]);
+
   return (
     <UserFrame activeModule="home">
       <main className="user-dashboard" aria-label="Trang chủ cá nhân">
@@ -330,8 +277,19 @@ async function UserHome({ dashboardDate, dashboardPage, dashboardQueue }: {
         </section>
 
         <section className="user-dashboard-column" aria-label="Lịch và thông báo">
-          <AttendancePanel />
+          <DashboardDailyAttendance
+            attendance={attendance ?? { source: "unavailable", days: [] }}
+            schedule={schedule ?? { source: "unavailable", month, error: "Tài khoản chưa có lịch ca." }}
+            day={day}
+            query=""
+          />
           <TrainingPanel />
+          <PersonalHomeEvents
+            today={today}
+            holidays={holidays.flatMap((result) => result.source === "api" ? result.holidays : [])}
+            employeeEvents={employeeEvents}
+            available={holidays.some((result) => result.source === "api") || employeeEvents !== null}
+          />
           <CompanyNoticesPanel />
         </section>
       </main>

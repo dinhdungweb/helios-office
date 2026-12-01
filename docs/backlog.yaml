@@ -577,7 +577,7 @@ modules:
       - id: HR-31
         title: Sinh nhật / kỷ niệm ngày vào làm sắp tới
         api: ["GET /employees/upcoming-events"]
-        ui: /user, /hcns
+        ui: /user
         status: done
         note: 30 ngày tính từ hôm nay theo giờ Việt Nam. Quyền hr.dashboard.birthdays.view và phạm vi dữ liệu. Chỉ trả ngày diễn ra, tên và loại sự kiện. Ngày 29/02 hiển thị vào 28/02 trong năm không nhuận.
       - id: HR-32
@@ -1740,10 +1740,10 @@ modules:
         status: partial
         note: Đang trả mock-data
       - id: RP-02
-        title: Dashboard HCNS dùng dữ liệu thật
-        ui: /hcns
+        title: Dashboard Nhân sự dùng dữ liệu thật
+        ui: /apps/personnel/board
         status: partial
-        note: Có fallback mock-data
+        note: Có tab Báo cáo, Tổng hợp và sơ đồ nghiệp vụ Tổng quan. Báo cáo đọc các chỉ số theo quyền từ API hiện có. Cấu hình và chia sẻ biểu đồ chưa triển khai.
       - id: RP-03
         title: Biến động nhân sự (vào / ra)
         api: ["GET /reports/headcount"]

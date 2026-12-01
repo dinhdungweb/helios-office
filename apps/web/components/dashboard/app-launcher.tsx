@@ -59,7 +59,7 @@ const launcherSections: LauncherSection[] = [
     items: [
       { label: "Đơn từ", icon: ClipboardText, tone: "blue" },
       { label: "Tuyển dụng", icon: UsersThree, tone: "red" },
-      { label: "Nhân sự", icon: Users, tone: "green" },
+      { label: "Nhân sự", icon: Users, tone: "green", href: "/apps/personnel/board" },
       { label: "Đánh giá", icon: FileText, tone: "orange" },
       { label: "IVAN", icon: Umbrella, tone: "purple" },
       { label: "Đào tạo", icon: GraduationCap, tone: "red" },
@@ -72,7 +72,7 @@ const launcherSections: LauncherSection[] = [
   }
 ];
 
-export function AppLauncher() {
+export function AppLauncher({ canViewPersonnel = false }: { canViewPersonnel?: boolean } = {}) {
   const [isOpen, setIsOpen] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
@@ -205,6 +205,8 @@ export function AppLauncher() {
                             <span>{item.label}</span>
                           </>
                         );
+
+                        if (item.href === "/apps/personnel/board" && !canViewPersonnel) return null;
 
                         return item.href ? (
                           <Link

@@ -10,6 +10,7 @@ import {
 } from "react";
 import { usePathname } from "next/navigation";
 import { AppLauncher } from "@/components/dashboard/app-launcher";
+import { canViewPersonnelBoard } from "@/lib/personnel-access";
 import {
   Bank,
   BookOpenText,
@@ -286,13 +287,10 @@ const adminModuleCatalog: PersonalModule[] = [
 ];
 
 const hcnsModuleCatalog: PersonalModule[] = [
-  { key: "dashboard", label: "Trang chủ", href: "/hcns", group: "HRM", icon: House, exact: true },
-  { key: "attendance", label: "Công", href: "/hcns#attendance", group: "HRM", icon: CalendarCheck },
-  { key: "requests", label: "Đơn từ", href: "/hcns#requests", group: "HRM", icon: ClipboardText },
-  { key: "people", label: "Hồ sơ", href: "/apps/personnel-profile-profile", group: "HRM", icon: Users },
+  { key: "dashboard", label: "Dashboard", href: "/apps/personnel/board", group: "HRM", icon: ChartLineUp },
+  { key: "people", label: "Nhân sự", href: "/apps/personnel-profile-profile", group: "HRM", icon: Users },
   { key: "contracts", label: "Hợp đồng", href: "/apps/personnel-contract-contract", group: "HRM", icon: Briefcase },
-  { key: "decisions", label: "Quyết định", href: "/apps/personnel-decision", group: "HRM", icon: ClipboardText },
-  { key: "analytics", label: "BI HRM", href: "/hcns#analytics", group: "HRM", icon: ChartLineUp }
+  { key: "decisions", label: "Quyết định", href: "/apps/personnel-decision", group: "HRM", icon: ClipboardText }
 ];
 
 const sidebarVariantConfig = {
@@ -318,9 +316,9 @@ const sidebarVariantConfig = {
   },
   hcns: {
     aiLabel: "AI Support",
-    defaultKeys: ["dashboard", "attendance", "requests", "people", "contracts"],
+    defaultKeys: ["dashboard", "people", "contracts", "decisions"],
     groupOrder: ["HRM"],
-    mobileKeys: ["dashboard", "attendance", "requests", "people", "contracts"],
+    mobileKeys: ["dashboard", "people", "contracts", "decisions"],
     navLabel: "Module HCNS",
     preferenceScope: "hcns.sidebar",
     railClassName: "hcns-rail",
@@ -801,9 +799,12 @@ export function UserPersonalNavigation({
   const config = sidebarVariantConfig[variant];
   const permissionSet = useMemo(() => new Set(permissionKeys), [permissionKeys]);
   const catalog = useMemo(() => getModuleCatalog(variant), [variant]);
+  const canViewPersonnel = canViewPersonnelBoard(isAdmin, permissionKeys);
   const availableModules = useMemo(
-    () => catalog.filter((item) => variant === "user" ? hasModuleAccess(item, permissionSet, isAdmin) : true),
-    [catalog, isAdmin, permissionSet, variant]
+    () => catalog.filter((item) => variant === "user"
+      ? hasModuleAccess(item, permissionSet, isAdmin)
+      : variant !== "hcns" || item.key !== "dashboard" || canViewPersonnel),
+    [canViewPersonnel, catalog, isAdmin, permissionSet, variant]
   );
   const availableKeys = useMemo(() => new Set(availableModules.map((item) => item.key)), [availableModules]);
   const defaultMenuKeys = useMemo(() => getDefaultMenuKeys(availableKeys, isAdmin, variant), [availableKeys, isAdmin, variant]);
@@ -919,7 +920,7 @@ export function UserPersonalNavigation({
     <>
       <aside className={config.railClassName ? `user-rail ${config.railClassName}` : "user-rail"} aria-label={config.railLabel}>
         <div className="user-rail-launcher">
-          <AppLauncher />
+          <AppLauncher canViewPersonnel={canViewPersonnel} />
         </div>
 
         <nav className={config.railNavClassName ? `user-rail-nav ${config.railNavClassName}` : "user-rail-nav"} aria-label={config.navLabel}>
