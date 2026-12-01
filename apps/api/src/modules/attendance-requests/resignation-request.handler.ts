@@ -1,7 +1,8 @@
 import { BadRequestException, Injectable, OnModuleInit } from "@nestjs/common";
-import type { Prisma, Request } from "@prisma/client";
+import type { Request } from "@prisma/client";
 import { RequestTypeRegistry, type ConditionFieldDef, type HandlerContext, type RequestSummary, type RequestTypeHandler } from "../approvals/engine/request-types";
 import { localDate } from "../attendance/engine/zoned-time";
+import { EmployeeLifecycleService } from "../employees/employee-lifecycle.service";
 import { ResignationPayloadDto } from "./attendance-requests.dto";
 import { dbDate, isoDate, parsePayload, sameTypeRequests, timeZoneOf, todayIn } from "./request-day";
 
@@ -11,7 +12,7 @@ export type ResignationPayload = {
   noticeDays: number;
   reason: string;
   handover: string | null;
-  // Set on approval: the end date the profile had before, restored if HR cancels the request.
+  // Written by approvals before HR-17; still used to roll those legacy approvals back.
   previousEndDate?: string | null;
 };
 
@@ -35,7 +36,7 @@ const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T
 export class ResignationRequestHandler implements RequestTypeHandler<ResignationPayload>, OnModuleInit {
   readonly type = "resignation" as const;
 
-  constructor(private readonly registry: RequestTypeRegistry) {}
+  constructor(private readonly registry: RequestTypeRegistry, private readonly lifecycle: EmployeeLifecycleService) {}
 
   onModuleInit() {
     this.registry.register(this);
@@ -77,20 +78,20 @@ export class ResignationRequestHandler implements RequestTypeHandler<Resignation
   }
 
   async onApproved(request: Request, context: HandlerContext) {
-    const { tx } = context;
-    const payload = resignationPayloadOf(request);
-    const employee = await tx.employee.findUniqueOrThrow({ where: { id: request.requesterId }, select: { endDate: true } });
-    const previousEndDate = employee.endDate ? isoDate(employee.endDate) : null;
-    await tx.request.update({ where: { id: request.id }, data: { payload: { ...payload, previousEndDate } as Prisma.InputJsonValue } });
-    await tx.employee.update({ where: { id: request.requesterId }, data: { endDate: dbDate(payload.lastWorkingDate) } });
+    const { lastWorkingDate, reason, handover } = resignationPayloadOf(request);
+    await this.lifecycle.scheduleIn(context.tx, request.requesterId, {
+      lastWorkingDate, reason, handover: handover ?? undefined
+    }, { employeeId: context.actorId }, request.id);
   }
 
-  // Restores the end date, unless HR changed it since the approval.
   async onCancelledAfterApproval(request: Request, context: HandlerContext) {
     const { tx } = context;
+    if (await this.lifecycle.cancelIn(tx, request.requesterId, "Huỷ đơn thôi việc đã duyệt", { employeeId: context.actorId }, request.id)) return;
+    // Legacy approvals only changed endDate.
+    if (!request.payload || typeof request.payload !== "object" || !Object.hasOwn(request.payload, "previousEndDate")) return;
     const payload = resignationPayloadOf(request);
-    const employee = await tx.employee.findUnique({ where: { id: request.requesterId }, select: { endDate: true } });
-    if (employee?.endDate && isoDate(employee.endDate) === payload.lastWorkingDate) {
+    const employee = await tx.employee.findUnique({ where: { id: request.requesterId }, select: { endDate: true, status: true } });
+    if (employee?.endDate && employee.status !== "offboarding" && employee.status !== "resigned" && isoDate(employee.endDate) === payload.lastWorkingDate) {
       await tx.employee.update({ where: { id: request.requesterId }, data: { endDate: payload.previousEndDate ? dbDate(payload.previousEndDate) : null } });
     }
   }

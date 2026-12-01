@@ -15,6 +15,7 @@ import { AttendanceConfirmationBanner } from "@/components/attendance/attendance
 import { AttendanceModuleTabs } from "@/components/attendance/attendance-module-tabs";
 import { AttendanceBoard } from "@/components/user/attendance-board";
 import { CheckinOutRequestCreateBoard } from "@/components/user/checkin-out-request-create-board";
+import { EmployeeTerminationPanel } from "@/components/user/employee-termination-panel";
 import { redirect } from "next/navigation";
 import { OvertimeRequestCreateBoard } from "@/components/user/overtime-request-create-board";
 import { PersonnelDirectoryBoard } from "@/components/user/personnel-directory-board";
@@ -28,6 +29,7 @@ import { UserFrame } from "@/components/user/user-frame";
 import { getCurrentSessionUser } from "@/lib/auth-user";
 import { announcements } from "@/lib/mock-data";
 import { getEmployeeDirectoryData } from "@/lib/employee-directory-api";
+import { getEmployeeTermination } from "@/lib/employee-lifecycle-api";
 import { getEmployeeRecords } from "@/lib/employee-records-api";
 import { getSalaryComponents, getSalaryHistory } from "@/lib/salary-profiles-api";
 import { getWorkHistory } from "@/lib/work-history-api";
@@ -359,6 +361,11 @@ async function UserProfile({
     item.accountId === employeeId
   ));
   const isAdminView = Boolean(employee && sessionUser?.account?.adminRole === "system_admin");
+  const permissionKeys = sessionUser?.account?.effectivePermissionKeys ?? [];
+  const canManageTermination = isAdminView || permissionKeys.includes("employees.department.manage");
+  const terminationResult = employee && canManageTermination && activeTab === "overview"
+    ? await getEmployeeTermination(employee.id)
+    : null;
   // Phase 4 task 3: the records (identity, bank, relatives…) only for the resume tab, where they show.
   const recordsResult = employee && activeTab === "resume" ? await getEmployeeRecords(employee.id) : null;
   // Phase 4 task 4: the salary history only for the work tab; left out when the viewer may not see it.
@@ -391,6 +398,16 @@ async function UserProfile({
       showSearch={Boolean(employee)}
       title={employee?.fullName}
     >
+      {employee && terminationResult && (terminationResult.ok ? (
+        terminationResult.termination || employee.status !== "resigned" ? (
+          <EmployeeTerminationPanel
+            key={employee.id}
+            employeeId={employee.id}
+            canLock={isAdminView || permissionKeys.includes("system.accounts.manage")}
+            termination={terminationResult.termination}
+          />
+        ) : null
+      ) : <p className="account-api-banner" role="alert">{terminationResult.error}</p>)}
       <ProfileBoard
         activeTab={activeTab}
         employee={employee}

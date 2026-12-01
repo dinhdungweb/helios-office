@@ -204,9 +204,9 @@ model SalaryProfileComponent { id, salaryProfileId, componentCode, amount /* Enc
 3. Đóng dòng hồ sơ lương đang hiệu lực tại `lastWorkingDate`.
 4. Ghi `EmployeeWorkHistory` kind `termination`.
 
-Gọi từ: đơn thôi việc được duyệt (`ResignationRequestHandler.onApproved`, thay phần đang ghi `endDate`) và nút "Cho nghỉ việc" của HR (`POST /employees/:id/terminate`). Huỷ đơn / HR huỷ → hoàn tác 1–4.
+Gọi từ: đơn thôi việc được duyệt (`ResignationRequestHandler.onApproved`, thay phần đang ghi `endDate`) và nút "Cho nghỉ việc" của HR (`POST /employees/:id/terminate`). Huỷ trước khi lịch có hiệu lực hoặc tài khoản bị khoá sẽ hoàn tác 1–4. Lịch do HR lập hủy trong hồ sơ. Lịch do đơn thôi việc sinh ra hủy từ đơn đã duyệt. Hệ thống chỉ hoàn tác các giá trị còn khớp lịch đã áp dụng. Đơn đã duyệt trước HR-17 giữ logic cũ và không được lên lịch khóa hồi tố.
 
-Worker chạy hằng ngày: người có `endDate` < hôm nay (giờ VN) và chưa khoá → trạng thái `resigned`, **khoá tài khoản** và thu hồi mọi phiên đăng nhập (cột `UserAccount.sessionsRevokedAt` đã có), gỡ khỏi các bước duyệt đang mở (người được giao chuyển sang `cancelled`, đơn đánh dấu cần kiểm tra để admin giao lại). HR có nút "Khoá ngay".
+Worker chạy lúc khởi động và mỗi đầu phút: khi đã qua ngày làm việc cuối theo giờ Việt Nam, chuyển lịch chưa hoàn thành sang `resigned`, khoá tài khoản và thu hồi phiên đăng nhập (qua `UserAccount.sessionsRevokedAt` và Keycloak), gỡ người nghỉ khỏi các bước duyệt mở và đánh dấu đơn cần kiểm tra. HR có quyền quản lý tài khoản có thể chọn "Khoá ngay" để thực hiện phần quyền truy cập trước ngày nghỉ.
 
 ### 5.2 Hợp đồng
 

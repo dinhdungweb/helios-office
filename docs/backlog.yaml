@@ -317,8 +317,10 @@ modules:
       - id: AU-22
         title: Tự khoá tài khoản khi nhân sự nghỉ việc
         phase: 4
-        status: todo
+        api: ["POST /employees/:id/lock-account"]
+        status: done
         depends: [HR-17]
+        note: "Worker xử lý từ 00:00 giờ Việt Nam ngày sau ngày làm việc cuối. Helios chặn phiên cũ ngay khi khoá, vô hiệu hoá tài khoản và thu hồi phiên Keycloak, thử lại nếu Keycloak tạm lỗi. Khoá ngay yêu cầu thêm system.accounts.manage."
       - id: AU-23
         title: SSO Google/Microsoft qua Keycloak identity provider
         phase: 9
@@ -483,8 +485,10 @@ modules:
         note: "Sửa tên, thời hạn, mô tả, trạng thái qua hộp thoại sửa dùng chung; API nhận items để thay toàn bộ khoản phụ cấp (giao diện sửa khoản phụ cấp chưa có: xoá và tạo lại gói). Phase 4 task 2"
       - id: HR-17
         title: Cho nghỉ việc / chấm dứt (ngày nghỉ, lý do, bàn giao, khoá tài khoản)
-        api: ["POST /employees/:id/terminate"]
-        status: todo
+        api: ["POST /employees/:id/terminate", "GET /employees/:id/termination", "DELETE /employees/:id/termination"]
+        ui: /user?customMenu=employee-profile (Nghỉ việc)
+        status: done
+        note: "Đơn thôi việc được duyệt và HR cho nghỉ dùng chung dịch vụ: lưu lịch sử, kết thúc hợp đồng và hồ sơ lương tại ngày làm việc cuối. Hủy lịch trước khi có hiệu lực và trước khi khoá hoàn tác ba phần. Worker chuyển sang đã nghỉ và gắn cờ đơn đang chờ người duyệt đã nghỉ."
       - id: HR-18
         title: Quá trình công tác (điều chuyển, thăng chức, đổi lương)
         api: ["GET /employees/:id/work-history", "POST /employees/:id/work-history"]
@@ -993,7 +997,7 @@ modules:
         title: Form nghỉ việc nối API, tự tạo offboarding
         ui: /user/requests/new?type=resignation
         status: done
-        note: "Loại resignation (TV): ngày làm việc cuối, lý do, bàn giao, số ngày báo trước (dùng được trong điều kiện quy trình). Duyệt → ghi endDate hồ sơ (giữ ngày cũ để HR huỷ thì trả lại). Phần tự tạo checklist offboarding làm cùng RC-15 (Phase 7): gọi từ ResignationRequestHandler.onApproved"
+        note: "Loại resignation (TV): ngày làm việc cuối, lý do, bàn giao, số ngày báo trước. Duyệt và hủy đi qua dịch vụ HR-17. Với đơn đã duyệt trước HR-17, hủy giữ cách hoàn tác endDate cũ. Checklist offboarding thuộc RC-15 (Phase 7)."
         depends: [LV-02, RC-15]
       - id: LV-22
         title: Đơn công tác

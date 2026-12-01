@@ -83,6 +83,7 @@ function setup() {
   const { client, db } = fakeDb();
   const registry = new RequestTypeRegistry();
   const recalc = { request: jest.fn() };
+  const lifecycle = { scheduleIn: jest.fn(), cancelIn: jest.fn().mockResolvedValue(true) };
   const deferred: Array<{ label: string; run: () => Promise<unknown> }> = [];
   const context = { tx: client as never, requesterId: "staff", actorId: "hr", defer: (label: string, run: () => Promise<unknown>) => deferred.push({ label, run }) };
   const handlers = {
@@ -90,13 +91,13 @@ function setup() {
     overtime: new OvertimeRequestHandler(registry, recalc as never),
     checkinOut: new CheckinOutRequestHandler(registry, recalc as never),
     shiftChange: new ShiftChangeRequestHandler(registry, recalc as never),
-    resignation: new ResignationRequestHandler(registry)
+    resignation: new ResignationRequestHandler(registry, lifecycle as never)
   };
   const asRequest = (type: string, payload: unknown, overrides: Row = {}) => ({ id: `req-${type}`, code: "XX-2026-000001", type, requesterId: "staff", status: "pending", payload, ...overrides }) as Request;
   const runDeferred = async () => {
     for (const item of deferred.splice(0)) await item.run();
   };
-  return { db, context, handlers, recalc, asRequest, runDeferred };
+  return { db, context, handlers, recalc, lifecycle, asRequest, runDeferred };
 }
 
 const rejects = (promise: Promise<unknown>, text: string) => expect(promise).rejects.toThrow(text);
@@ -247,17 +248,26 @@ describe("ResignationRequestHandler (LV-21)", () => {
     await rejects(handlers.resignation.prepare({ lastWorkingDate: "2099-01-15", reason: "Chuyển việc" }, context), "TV-2026-000001");
   });
 
-  it("sets the end date on approval and restores it on cancel", async () => {
-    const { handlers, context, db, asRequest } = setup();
+  it("schedules and cancels a resignation through the shared lifecycle in the approval transaction", async () => {
+    const { handlers, context, lifecycle, asRequest } = setup();
     const { payload } = await handlers.resignation.prepare({ lastWorkingDate: "2099-01-15", reason: "Chuyển việc", handover: "Bàn giao cho Hải Anh" }, context);
     expect(payload.noticeDays).toBeGreaterThan(0);
     const request = asRequest("resignation", payload);
-    db.requests.push(request as Row);
     await handlers.resignation.onApproved(request, context);
-    expect(iso(db.employees[0].endDate!)).toBe("2099-01-15");
-    expect((db.requests[0].payload as Row).previousEndDate).toBeNull();
+    expect(lifecycle.scheduleIn).toHaveBeenCalledWith(context.tx, "staff", {
+      lastWorkingDate: "2099-01-15", reason: "Chuyển việc", handover: "Bàn giao cho Hải Anh"
+    }, { employeeId: "hr" }, request.id);
+    await handlers.resignation.onCancelledAfterApproval(request, context);
+    expect(lifecycle.cancelIn).toHaveBeenCalledWith(context.tx, "staff", expect.any(String), { employeeId: "hr" }, request.id);
+  });
 
-    await handlers.resignation.onCancelledAfterApproval({ ...request, payload: db.requests[0].payload } as Request, context);
+  it("restores the end date for an approval made before the lifecycle existed", async () => {
+    const { handlers, context, lifecycle, db, asRequest } = setup();
+    lifecycle.cancelIn.mockResolvedValue(false);
+    db.employees[0].endDate = new Date("2099-01-15");
+    await handlers.resignation.onCancelledAfterApproval(asRequest("resignation", {
+      lastWorkingDate: "2099-01-15", previousEndDate: null
+    }), context);
     expect(db.employees[0].endDate).toBeNull();
   });
 });

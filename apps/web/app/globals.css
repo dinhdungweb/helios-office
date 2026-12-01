@@ -21177,6 +21177,39 @@ small {
   display: none;
 }
 
+.employee-termination-panel {
+  margin: var(--space-8) var(--space-8) 0;
+}
+
+.employee-termination-content,
+.employee-termination-form {
+  padding: var(--space-8);
+}
+
+.employee-termination-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin: 0 0 var(--space-8);
+}
+
+.employee-termination-summary dd {
+  margin: var(--space-3) 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.employee-termination-form {
+  display: grid;
+  gap: var(--space-7);
+  max-width: 560px;
+}
+
+.employee-termination-form label {
+  display: grid;
+  gap: var(--space-3);
+}
+
 .employee-profile-panel-header {
   justify-content: space-between;
   gap: var(--space-8);

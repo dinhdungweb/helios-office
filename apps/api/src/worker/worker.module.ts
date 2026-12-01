@@ -13,6 +13,7 @@ import { AttendanceCalculationModule } from "../modules/attendance/attendance-ca
 import { AttendanceReminderModule } from "../modules/attendance/attendance-reminder.module";
 import { AttendanceTransferModule } from "../modules/attendance/attendance-transfer.module";
 import { EmployeeTransferModule } from "../modules/employees/employee-transfer.module";
+import { EmployeeLifecycleModule } from "../modules/employees/employee-lifecycle.module";
 import { LeaveAccrualModule } from "../modules/leave/leave-accrual.module";
 import { ApprovalsModule } from "../modules/approvals/approvals.module";
 import { AttendanceRequestsModule } from "../modules/attendance-requests/attendance-requests.module";
@@ -31,6 +32,7 @@ import { LeaveAccrualScheduler } from "./leave-accrual.scheduler";
 import { ApprovalOverdueScheduler } from "./approval-overdue.scheduler";
 import { PersonnelDecisionScheduler } from "./personnel-decision.scheduler";
 import { PersonnelDecisionsModule } from "../modules/personnel-decisions/personnel-decisions.module";
+import { EmployeeTerminationScheduler } from "./employee-termination.scheduler";
 
 // Root module of the background worker process (src/worker.ts). No HTTP server: it consumes the
 // BullMQ queues the API produces into. AdminSettingsModule provides the SMTP settings for email.
@@ -51,6 +53,7 @@ import { PersonnelDecisionsModule } from "../modules/personnel-decisions/personn
     PiiModule,
     ImportExportModule,
     EmployeeTransferModule,
+    EmployeeLifecycleModule,
     AttendanceCalculationModule,
     AttendanceTransferModule,
     AttendanceReminderModule,
@@ -64,7 +67,7 @@ import { PersonnelDecisionsModule } from "../modules/personnel-decisions/personn
     // HR-19: approved decisions applied on their effective date.
     PersonnelDecisionsModule
   ],
-  providers: [WorkerRuntime, RealtimeEmitter, NotificationDeliveryService, NotificationsProcessor, EmailProcessor, ImportExportProcessor, AttendanceRecalcProcessor, FileCleanupService, AttendanceReminderScheduler, LeaveAccrualScheduler, ApprovalOverdueScheduler, PersonnelDecisionScheduler],
+  providers: [WorkerRuntime, RealtimeEmitter, NotificationDeliveryService, NotificationsProcessor, EmailProcessor, ImportExportProcessor, AttendanceRecalcProcessor, FileCleanupService, AttendanceReminderScheduler, LeaveAccrualScheduler, ApprovalOverdueScheduler, PersonnelDecisionScheduler, EmployeeTerminationScheduler],
   exports: [WorkerRuntime]
 })
 export class WorkerModule {}

@@ -8,6 +8,14 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 - Ghi rõ phạm vi, file/module chính, trạng thái kiểm tra và việc tiếp theo.
 - Những phần chưa hoàn tất phải ghi là `Chưa xong` hoặc `Tiếp theo` để tránh nhầm là đã chạy thật.
 
+## 2026-12-01
+
+### Phase 4 — Quyết định nhân sự và luồng nghỉ việc
+
+- Task 7 (HR-18, HR-19): thử Safari với form hồ sơ và quyết định đã áp dụng. Thử API với tài khoản kiểm thử tạm từ tạo đến duyệt, áp điều chuyển và đọc quá trình công tác.
+- Task 8 (HR-17, AU-22, LV-21): lịch nghỉ việc dùng chung cho HR và đơn đã duyệt. Thử API với dữ liệu tạm để kiểm tra lịch sử, chấm dứt hợp đồng, đóng hồ sơ lương, chống lịch trùng, hoàn tác và khóa ngay. Worker chạy trên môi trường cục bộ đã xử lý lịch đến hạn, vô hiệu phiên Keycloak và đánh dấu đơn đang chờ người duyệt đã nghỉ.
+- Typecheck, lint trong giới hạn repo, 642 unit test và 52 e2e đều đạt. Migration đã áp trên DB dev.
+
 ## 2026-11-30
 
 ### Đóng Phase 3 — Engine phê duyệt & đơn từ
