@@ -10,6 +10,7 @@ import { IMAGE_MIME_TYPES } from "../../common/files/file-purposes";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import { EMPLOYEE_EVENTS_PERMISSION, EmployeeEventsService } from "./employee-events.service";
 import { EMPLOYEE_DIRECTORY_KEYS, EMPLOYEE_MANAGE_KEYS } from "./employee-permissions";
+import { EmployeeListQueryDto } from "./employee-list-query";
 import { AttachEmployeeDocumentDto, CreateEmployeeDto, LinkEmployeeAccountDto, UpdateEmployeeDto } from "./employees.dto";
 import { ProfileChangeDto } from "./my-profile.dto";
 import { MyProfileService } from "./my-profile.service";
@@ -35,9 +36,12 @@ export class EmployeesController {
 
   @Get()
   @RequireAnyPermission(...DIRECTORY_KEYS)
-  @ApiOkResponse({ description: "Employee directory within the caller's data scope." })
-  async findAll(@CurrentUser() user: AuthenticatedUser) {
-    return this.employeesService.findAll(await this.dataScope.resolve(user, DIRECTORY_KEYS));
+  @ApiOkResponse({ description: "Paginated employee profiles and tab counts within the caller's data scope." })
+  async findAll(@CurrentUser() user: AuthenticatedUser, @Query() query: EmployeeListQueryDto) {
+    const scope = await this.dataScope.resolve(user, DIRECTORY_KEYS);
+    if (query.view === "legacy") return this.employeesService.findAll(scope);
+    if (query.view === "managers") return this.employeesService.listManagerOptions(scope);
+    return this.employeesService.listPage(scope, query);
   }
 
   @Post()

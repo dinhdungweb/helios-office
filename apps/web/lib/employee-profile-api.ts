@@ -149,7 +149,7 @@ export async function getEmployeeCreateData(): Promise<EmployeeCreateData> {
       requestJson<ApiDepartment[]>("/departments"),
       requestJson<ApiJobPosition[]>("/job-positions"),
       requestJson<ApiJobTitle[]>("/job-titles"),
-      requestJson<ApiEmployee[]>("/employees"),
+      requestJson<ApiEmployee[]>("/employees?view=legacy"),
       requestJson<ApiPermissionGroup[]>("/account-access/groups")
     ]);
 

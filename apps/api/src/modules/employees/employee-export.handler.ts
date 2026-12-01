@@ -4,10 +4,11 @@ import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import { ImportExportRegistry } from "../../common/import-export/import-export.registry";
 import type { ExportHandler, TransferContext } from "../../common/import-export/import-export.types";
 import { PrismaService } from "../../common/prisma/prisma.service";
+import { EMPLOYEE_LIST_FILTER_FIELDS, EMPLOYEE_LIST_TABS, employeeListWhere, employeeTabWhere, type EmployeeListFilters, type EmployeeListTab } from "./employee-list-query";
 import { EMPLOYEE_DIRECTORY_KEYS } from "./employee-permissions";
 
 // status: one status or a comma-separated list ("active,onboarding,offboarding").
-type EmployeeExportParams = { statuses?: EmployeeStatus[]; departmentId?: string };
+type EmployeeExportParams = EmployeeListFilters & { statuses?: EmployeeStatus[]; filter?: EmployeeListTab };
 
 const STATUS_LABELS: Record<EmployeeStatus, string> = {
   active: "Đang làm việc",
@@ -53,20 +54,30 @@ export class EmployeeExportHandler implements ExportHandler<EmployeeExportParams
 
     if (input.status !== undefined) {
       const statuses = typeof input.status === "string" ? input.status.split(",").map((status) => status.trim()) : [];
-      if (statuses.length === 0 || statuses.some((status) => !(status in STATUS_LABELS))) throw new BadRequestException("Unknown employee status");
+      if (statuses.length === 0 || statuses.some((status) => !Object.hasOwn(STATUS_LABELS, status))) throw new BadRequestException("Unknown employee status");
       result.statuses = statuses as EmployeeStatus[];
     }
-    if (input.departmentId !== undefined) {
-      if (typeof input.departmentId !== "string" || !input.departmentId) throw new BadRequestException("departmentId must be a string");
-      result.departmentId = input.departmentId;
+    for (const field of EMPLOYEE_LIST_FILTER_FIELDS) {
+      const value = input[field];
+      if (value === undefined) continue;
+      if (typeof value !== "string" || !value.trim() || value.length > 128) throw new BadRequestException(`${field} must be a string of up to 128 characters`);
+      result[field] = value.trim();
+    }
+    if (input.q !== undefined) {
+      if (typeof input.q !== "string" || input.q.length > 200) throw new BadRequestException("q must be a string of up to 200 characters");
+      result.q = input.q.trim();
+    }
+    if (input.filter !== undefined) {
+      if (!EMPLOYEE_LIST_TABS.includes(input.filter as EmployeeListTab)) throw new BadRequestException("Unknown employee list tab");
+      result.filter = input.filter as EmployeeListTab;
     }
     return result;
   }
 
   async rows(params: EmployeeExportParams, context: TransferContext) {
-    const filters: Prisma.EmployeeWhereInput[] = [this.dataScope.employeeWhere(context.scope)];
+    const filters: Prisma.EmployeeWhereInput[] = [employeeListWhere(this.dataScope.employeeWhere(context.scope), params)];
     if (params.statuses) filters.push({ status: { in: params.statuses } });
-    if (params.departmentId) filters.push({ departmentId: params.departmentId });
+    if (params.filter) filters.push(employeeTabWhere(params.filter));
 
     const employees = await this.prisma.employee.findMany({
       where: { AND: filters },

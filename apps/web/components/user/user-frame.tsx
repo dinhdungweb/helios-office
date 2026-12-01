@@ -37,6 +37,7 @@ export type UserModuleKey =
 type UserFrameProps = {
   activeModule: UserModuleKey;
   children: ReactNode;
+  search?: ReactNode;
   showSearch?: boolean;
   title?: string;
 };
@@ -125,6 +126,7 @@ function UserTopbar({
   quickCreateFallbackMenuKeys,
   quickCreateMenuStorageKey,
   orgChartData,
+  search,
   showSearch,
   title,
   user
@@ -135,6 +137,7 @@ function UserTopbar({
   quickCreateFallbackMenuKeys: string[];
   quickCreateMenuStorageKey: string;
   orgChartData?: OrgChartData;
+  search?: ReactNode;
   showSearch?: boolean;
   title?: string;
   user: UserProfile;
@@ -154,7 +157,7 @@ function UserTopbar({
         <h1>{title ?? user.name}</h1>
       </div>
 
-      {showSearch ? (
+      {search ?? (showSearch ? (
         <form className="user-top-search" role="search" aria-label="Tìm kiếm đơn từ">
           <MagnifyingGlass size={17} weight="duotone" aria-hidden="true" />
           <label className="sr-only" htmlFor="user-top-search">
@@ -165,7 +168,7 @@ function UserTopbar({
             <SlidersHorizontal size={17} weight="duotone" aria-hidden="true" />
           </button>
         </form>
-      ) : null}
+      ) : null)}
 
       <nav className="user-top-actions" aria-label="Truy cập nhanh">
         <button className="icon-button" type="button" aria-label="Bài đã lưu">
@@ -194,7 +197,7 @@ function UserTopbar({
   );
 }
 
-export async function UserFrame({ activeModule, children, showSearch, title }: UserFrameProps) {
+export async function UserFrame({ activeModule, children, search, showSearch, title }: UserFrameProps) {
   const isAdminFrame = activeModule === "admin";
   const isHcnsFrame = activeModule === "hcns" || activeModule.startsWith("hcns-");
   const sidebarVariant = isAdminFrame ? "admin" : isHcnsFrame ? "hcns" : "user";
@@ -239,6 +242,7 @@ export async function UserFrame({ activeModule, children, showSearch, title }: U
           quickCreateFallbackMenuKeys={quickCreateFallbackMenuKeys}
           quickCreateMenuStorageKey={quickCreateMenuStorageKey}
           orgChartData={quickCreateOrgChartData}
+          search={search}
           showSearch={showSearch}
           title={title}
           user={viewer.profile}

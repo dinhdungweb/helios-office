@@ -224,6 +224,12 @@ Worker chạy lúc khởi động và mỗi đầu phút: khi đã qua ngày là
 
 `GET /directory`: mọi người đăng nhập, chỉ trường công khai (tên, mã, chức danh, phòng ban, email công việc, SĐT nội bộ, ảnh). **Thay** cho `GET /requests/participants` (Task 10) và `GET /delegations/candidates` (Task 11) — hai route này gọi chung service rồi đánh dấu bỏ ở Phase 9.
 
+### 5.5 Danh sách quản lý hồ sơ (HR-33)
+
+- `GET /employees` trả `items`, `total`, `page`, `limit`, `pageCount` và `counts` theo chuẩn CORE-10. Mỗi trang mặc định 50 bản ghi, sắp theo ngày tạo giảm dần và dùng ID để ổn định thứ tự khi trùng ngày. Có thể chọn `sort=createdAt|code|fullName|startDate` và `order=asc|desc`.
+- Kết hợp `q`, `departmentId`, `positionId`, `jobTitleId` và `filter=all|active|new|resigned`. Các giá trị trong `counts` phản ánh từ khóa và bộ lọc tổ chức ở từng tab. Tab `new` tính theo tháng vào làm tại Việt Nam. API và export đều kiểm tra phạm vi quyền.
+- `view=legacy` giữ phản hồi mảng cho các màn đang cần toàn bộ tập dữ liệu. `view=managers` trả mã, tên và chức danh của nhân sự đang làm việc trong phạm vi để chọn quản lý khi mở form sửa.
+
 ## 6. Mã hoá dữ liệu nhạy cảm (CORE-21)
 
 ### 6.1 Trường mã hoá

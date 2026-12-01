@@ -6,11 +6,13 @@ import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import { ObjectStorageService } from "../../common/files/object-storage.service";
 import { COMPANY_SCOPE, type ResolvedScope } from "../../common/data-scope/data-scope.types";
 import { PrismaService } from "../../common/prisma/prisma.service";
+import { pageArgs, paginated, sortArgs } from "../../common/pagination/list-query";
 import { AdminSettingsService } from "../admin-settings/admin-settings.service";
 import { KeycloakAdminService } from "../auth/keycloak-admin.service";
 import { ProfileDataImportService } from "../employee-records/profile-data-import.service";
 import { hasMovableProfileData, splitFromRecords } from "../employee-records/profile-data-split";
 import { redactDeep } from "./employee-redaction";
+import { EMPLOYEE_LIST_SORTS, employeeListWhere, employeeTabWhere, type EmployeeListQueryDto } from "./employee-list-query";
 import { nextContractCode, suggestEndDate } from "../contracts/contract-rules";
 import { companyDay } from "../approvals/engine/company-day";
 import { recordTermsChange, termsOf, writeWorkHistory } from "../work-history/work-history";
@@ -66,6 +68,18 @@ type EmployeeWithDepartment = Prisma.EmployeeGetPayload<{
   include: typeof employeeInclude;
 }>;
 
+const employeeListSelect = {
+  id: true, code: true, fullName: true, title: true, status: true, startDate: true, officialStartDate: true,
+  endDate: true, employeeType: true, avatarUrl: true, workEmail: true, workPhone: true, attendanceCode: true,
+  attendanceMode: true, payrollTemplate: true, standardWorkdays: true, departmentId: true, positionId: true,
+  jobTitleId: true, managerId: true, createdAt: true,
+  department: { select: { name: true } },
+  position: { select: { name: true } },
+  jobTitle: { select: { name: true } },
+  manager: { select: { fullName: true, code: true } },
+  userAccount: { select: { id: true, email: true, accountStatus: true, displayName: true, createdAt: true } }
+} satisfies Prisma.EmployeeSelect;
+
 const departmentInclude = {
   parent: {
     select: {
@@ -113,6 +127,51 @@ export class EmployeesService {
     });
 
     return employees.map((employee) => this.resolveEmployee(employee));
+  }
+
+  async listPage(scope: ResolvedScope, query: EmployeeListQueryDto) {
+    const base = employeeListWhere(this.dataScope.employeeWhere(scope), query);
+    const today = companyDay();
+    const newHires = { AND: [base, employeeTabWhere("new", today)] };
+    const where = { AND: [base, employeeTabWhere(query.filter, today)] };
+    const { skip, take } = pageArgs(query);
+    const countsByStatus = this.prisma.employee.groupBy({ by: ["status"], where: base, _count: { _all: true } });
+
+    const [rows, totals, newCount] = await this.prisma.$transaction([
+      this.prisma.employee.findMany({
+        where, skip, take, select: employeeListSelect,
+        orderBy: [sortArgs(query, EMPLOYEE_LIST_SORTS, "createdAt"), { id: "asc" }]
+      }),
+      countsByStatus,
+      this.prisma.employee.count({ where: newHires })
+    ], { isolationLevel: "RepeatableRead" });
+
+    const all = totals.reduce((total, row) => total + row._count._all, 0);
+    const resigned = totals.find(({ status }) => status === "resigned")?._count._all ?? 0;
+    const counts = { all, active: all - resigned, new: newCount, resigned };
+    const items = rows.map(({ department, position, jobTitle, manager, userAccount, ...row }) => ({
+      ...row,
+      name: row.fullName,
+      department: department.name,
+      positionName: position?.name ?? null,
+      jobTitleName: jobTitle?.name ?? null,
+      managerName: manager?.fullName ?? null,
+      managerCode: manager?.code ?? null,
+      accountId: userAccount?.id ?? null,
+      accountEmail: userAccount?.email ?? null,
+      accountStatus: userAccount?.accountStatus ?? null,
+      accountDisplayName: userAccount?.displayName ?? null,
+      accountCreatedAt: userAccount?.createdAt ?? null
+    }));
+    return { ...paginated(items, counts[query.filter ?? "all"], query), counts };
+  }
+
+  listManagerOptions(scope: ResolvedScope) {
+    return this.prisma.employee.findMany({
+      where: { AND: [this.dataScope.employeeWhere(scope), { status: "active" }] },
+      select: { id: true, fullName: true, code: true, title: true },
+      orderBy: [{ fullName: "asc" }, { id: "asc" }]
+    });
   }
 
   async findOneInScope(id: string, scope: ResolvedScope) {

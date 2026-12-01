@@ -577,7 +577,7 @@ export async function getHcnsDashboardData(permissionKeys?: readonly string[]): 
   const shouldReadAttendance = visibleWidgetSet.has("attendance");
   const shouldReadContracts = visibleWidgetSet.has("contracts");
   const [employeeResult, departmentResult, leaveResult, attendanceResult, attendanceSummaryResult, contractResult, eventResult] = await Promise.all([
-    shouldReadEmployees ? readData<EmployeeRecord[]>("/employees") : skippedData<EmployeeRecord[]>([]),
+    shouldReadEmployees ? readData<EmployeeRecord[]>("/employees?view=legacy") : skippedData<EmployeeRecord[]>([]),
     shouldReadDepartments ? readData<DepartmentRecord[]>("/departments") : skippedData<DepartmentRecord[]>([]),
     shouldReadLeaveRequests ? readData<LeaveRequestRecord[]>("/leave-requests") : skippedData<LeaveRequestRecord[]>([]),
     shouldReadAttendance ? readData<{ items: AttendanceRecord[] }>(`/attendance?from=${daysAgoInVietnam(6)}&limit=200`) : skippedData<{ items: AttendanceRecord[] }>({ items: [] }),

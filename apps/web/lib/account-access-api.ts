@@ -307,7 +307,7 @@ export async function getAccountAccessData(): Promise<AccountAccessData> {
       fetchJson<ApiAccount[]>("/account-access/accounts"),
       fetchJson<ApiPermissionGroup[]>("/account-access/groups"),
       fetchJson<ApiPermission[]>("/account-access/permissions"),
-      fetchJson<ApiEmployee[]>("/employees")
+      fetchJson<ApiEmployee[]>("/employees?view=legacy")
     ]);
 
     return {

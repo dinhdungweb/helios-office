@@ -487,7 +487,7 @@ export async function getAdminApprovalAlertsData(): Promise<AdminApprovalAlertsD
   const [alertsResult, deviceResult, employeeResult, attendanceResult, accountResult, settingsResult, contractResult] = await Promise.all([
     readData<ApprovalAlertsRecord>("/approvals/alerts"),
     readData<DeviceAuthRequestRecord[]>("/device-auth/requests"),
-    readData<EmployeeRecord[]>("/employees"),
+    readData<EmployeeRecord[]>("/employees?view=legacy"),
     readData<AttendanceSummary>("/attendance/summary"),
     readData<AccountSummary>("/account-access/summary"),
     readData<AdminSettingsPayload>("/admin-settings"),

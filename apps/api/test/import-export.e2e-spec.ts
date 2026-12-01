@@ -51,8 +51,11 @@ const queued: Array<{ queue: string; name: string; data: { jobId: string } }> = 
 
 function matches(employee: (typeof employees)[number], where: Prisma.EmployeeWhereInput): boolean {
   if (where.AND) return ([] as Prisma.EmployeeWhereInput[]).concat(where.AND).every((part) => matches(employee, part));
-  if (where.OR) return where.OR.some((part) => matches(employee, part));
+  if (where.OR && !where.OR.some((part) => matches(employee, part))) return false;
   if (where.code && typeof where.code === "object" && Array.isArray(where.code.in)) return where.code.in.includes(employee.code.toLowerCase());
+  if (where.code && typeof where.code === "object" && typeof where.code.contains === "string") {
+    return employee.code.toLowerCase().includes(where.code.contains.toLowerCase());
+  }
   if (where.attendanceCode && typeof where.attendanceCode === "object" && Array.isArray(where.attendanceCode.in)) {
     return Boolean(employee.attendanceCode && where.attendanceCode.in.includes(employee.attendanceCode.toLowerCase()));
   }
@@ -62,8 +65,9 @@ function matches(employee: (typeof employees)[number], where: Prisma.EmployeeWhe
     return (where.departmentId.in as string[]).includes(employee.departmentId);
   }
   if (typeof where.departmentId === "string") return employee.departmentId === where.departmentId;
+  if (typeof where.status === "string") return employee.status === where.status;
   if (where.status && typeof where.status === "object" && "in" in where.status) return (where.status.in as string[]).includes(employee.status);
-  return Object.keys(where).length === 0;
+  return Object.keys(where).every((key) => key === "OR");
 }
 
 // A tiny in-memory table: enough of Prisma's API for the import/export services and handlers.
@@ -288,6 +292,18 @@ describe("Import / export (e2e)", () => {
       const created = await call("post", "/exports", "token-company").send({ type: "employees", params: { status: "resigned,offboarding" } }).expect(201);
       await runQueued();
       expect((await call("get", `/exports/${created.body.id}`, "token-company")).body.rowCount).toBe(1);
+    });
+
+    it("exports the same search, department and tab selection across all pages", async () => {
+      const create = (departmentId: string, account: string) =>
+        call("post", "/exports", account).send({ type: "employees", params: { q: "e3", departmentId, filter: "resigned" } }).expect(201);
+      const found = await create("accounting", "token-company");
+      const filteredOut = await create("sales", "token-company");
+      const outOfScope = await create("accounting", "token-sales");
+      await runQueued();
+      expect((await call("get", `/exports/${found.body.id}`, "token-company")).body.rowCount).toBe(1);
+      expect((await call("get", `/exports/${filteredOut.body.id}`, "token-company")).body.rowCount).toBe(0);
+      expect((await call("get", `/exports/${outOfScope.body.id}`, "token-sales")).body.rowCount).toBe(0);
     });
 
     it("hides another account's export and rejects bad requests", async () => {

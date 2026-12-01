@@ -308,7 +308,7 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
     employeeEventResult
   ] = await Promise.all([
     readData<AccountSummary>("/account-access/summary"),
-    readData<EmployeeRecord[]>("/employees"),
+    readData<EmployeeRecord[]>("/employees?view=legacy"),
     readData<DepartmentRecord[]>("/departments"),
     readData<ApprovalAlertsRecord>("/approvals/alerts"),
     readData<AttendanceSummary>("/attendance/summary"),

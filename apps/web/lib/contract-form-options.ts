@@ -33,7 +33,7 @@ const named = (items: { id: string; name: string; status?: string }[]) => items.
 
 export async function getContractFormOptions(): Promise<ContractFormOptions> {
   const [employees, departments, positions, jobTitles, workplaces, contractTypes, salaryComponents] = await Promise.all([
-    load<{ id: string; code: string; fullName: string; departmentId: string | null; positionId: string | null; jobTitleId: string | null }[]>("/employees", []),
+    load<{ id: string; code: string; fullName: string; departmentId: string | null; positionId: string | null; jobTitleId: string | null }[]>("/employees?view=legacy", []),
     load<{ id: string; name: string; status?: string }[]>("/departments", []),
     load<{ id: string; name: string; status?: string }[]>("/job-positions", []),
     load<{ id: string; name: string; status?: string }[]>("/job-titles", []),

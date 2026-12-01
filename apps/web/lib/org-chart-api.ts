@@ -127,7 +127,7 @@ export async function getOrgChartData(): Promise<OrgChartData> {
   try {
     const [departments, employees] = await Promise.all([
       requestJson<ApiDepartment[]>("/departments?includeArchived=true"),
-      requestJson<ApiEmployee[]>("/employees")
+      requestJson<ApiEmployee[]>("/employees?view=legacy")
     ]);
 
     return {

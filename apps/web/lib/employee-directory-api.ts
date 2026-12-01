@@ -1,5 +1,7 @@
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
+import type { PersonnelFilter } from "@/lib/dashboard-filters";
+import { personnelListParams, type PersonnelListQuery } from "@/lib/personnel-list-query";
 
 export type EmployeeDirectoryStatus = "active" | "onboarding" | "offboarding" | "resigned";
 
@@ -98,6 +100,10 @@ export type DirectoryPage = {
   limit: number;
   pageCount: number;
 };
+
+type PersonnelPage = Omit<DirectoryPage, "items"> & { counts: Record<PersonnelFilter, number> };
+export type PersonnelListData = EmployeeDirectoryData & { pagination: PersonnelPage };
+export type EmployeeManagerOption = Pick<EmployeeDirectoryRecord, "id" | "code" | "fullName" | "title">;
 
 type ApiEmployee = Omit<EmployeeDirectoryRecord, "name" | "fullName" | "status"> & {
   fullName?: string;
@@ -204,22 +210,30 @@ function normalizeAccount(account: ApiAccount): EmployeeDirectoryOption {
   };
 }
 
+async function getEmployeeDirectoryOptions() {
+  const [departments, positions, jobTitles, accounts] = await Promise.all([
+    requestJson<ApiDepartment[]>("/departments"),
+    requestJson<ApiCatalogItem[]>("/job-positions"),
+    requestJson<ApiCatalogItem[]>("/job-titles"),
+    requestJson<ApiAccount[]>("/account-access/accounts").catch(() => [])
+  ]);
+  return {
+    departments: departments.map(normalizeDepartment),
+    positions: positions.map(normalizePosition),
+    jobTitles: jobTitles.map(normalizeJobTitle),
+    accounts: accounts.map(normalizeAccount)
+  };
+}
+
 export async function getEmployeeDirectoryData(): Promise<EmployeeDirectoryData> {
   try {
-    const [employees, departments, positions, jobTitles] = await Promise.all([
-      requestJson<ApiEmployee[]>("/employees"),
-      requestJson<ApiDepartment[]>("/departments"),
-      requestJson<ApiCatalogItem[]>("/job-positions"),
-      requestJson<ApiCatalogItem[]>("/job-titles")
+    const [employees, options] = await Promise.all([
+      requestJson<ApiEmployee[]>("/employees?view=legacy"),
+      getEmployeeDirectoryOptions()
     ]);
-    const accounts = await requestJson<ApiAccount[]>("/account-access/accounts").catch(() => []);
-
     return {
       employees: employees.map(normalizeEmployee),
-      departments: departments.map(normalizeDepartment),
-      positions: positions.map(normalizePosition),
-      jobTitles: jobTitles.map(normalizeJobTitle),
-      accounts: accounts.map(normalizeAccount),
+      ...options,
       source: "api"
     };
   } catch (error) {
@@ -233,6 +247,28 @@ export async function getEmployeeDirectoryData(): Promise<EmployeeDirectoryData>
       error: error instanceof Error ? error.message : "Cannot reach employee directory API"
     };
   }
+}
+
+export async function getPersonnelListData(query: PersonnelListQuery): Promise<PersonnelListData> {
+  try {
+    const params = personnelListParams(query);
+    const [{ items, ...pagination }, options] = await Promise.all([
+      requestJson<PersonnelPage & { items: ApiEmployee[] }>(`/employees?${params}`),
+      getEmployeeDirectoryOptions()
+    ]);
+    return { employees: items.map(normalizeEmployee), ...options, pagination, source: "api" };
+  } catch (error) {
+    return {
+      employees: [], departments: [], positions: [], jobTitles: [], accounts: [],
+      pagination: { page: query.page, limit: 50, pageCount: 1, total: 0, counts: { all: 0, active: 0, new: 0, resigned: 0 } },
+      source: "unavailable",
+      error: error instanceof Error ? error.message : "Không tải được danh sách nhân sự."
+    };
+  }
+}
+
+export function getEmployeeManagerOptions() {
+  return requestJson<EmployeeManagerOption[]>("/employees?view=managers");
 }
 
 export type EmployeeImportType = { type: string; columns: Array<{ key: string; header: string }> };

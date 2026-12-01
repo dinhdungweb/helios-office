@@ -10,6 +10,13 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ## 2026-12-01
 
+### Phase 4 — Lọc và phân trang hồ sơ nhân sự
+
+- HR-33 hoàn tất. Danh sách quản lý hồ sơ tìm theo mã nhân sự, mã chấm công, tên và thông tin tổ chức. Có thể kết hợp tab trạng thái với phòng ban, vị trí và chức vụ. Mỗi trang mặc định 50 bản ghi. Số bản ghi theo tab và file Excel đều tính theo bộ lọc và phạm vi quyền.
+- `GET /employees` mặc định trả dữ liệu phân trang. Các màn đang cần mảng đầy đủ dùng `?view=legacy`. Bộ chọn quản lý tải danh sách rút gọn khi mở form sửa. Các bộ lọc nằm trên URL nên giữ được khi chuyển trang hoặc tải lại.
+- Đã mở 1Office Trial và thử tìm mã trong tab Đang làm việc. Trên Safari cục bộ với tài khoản HCNS đã thử qua trang hai, tìm theo mã, đổi trạng thái, chọn phòng ban, xem trạng thái trống, mở bộ chọn quản lý và xuất Excel. Đã đọc lại file trên MinIO, xác nhận đúng một hồ sơ khớp bộ lọc rồi dọn file cùng 54 hồ sơ thử.
+- Tiếp theo là HR-34, lịch sử thay đổi của từng hồ sơ.
+
 ### Phase 4 — Danh bạ nhân viên
 
 - HR-32 hoàn tất. Nhân viên mở **Bảng chức năng → HRM → Danh bạ nhân viên** để tra theo tên, mã, chức danh hoặc phòng ban. Trang chỉ hiển thị thông tin công việc của nhân viên còn làm việc. HCNS cập nhật email công việc và số điện thoại nội bộ trong form hồ sơ. Hai trường này để trống trên hồ sơ cũ cho đến khi được nhập.

@@ -8,7 +8,7 @@ import {
   updateEmployeeDirectoryAction,
   type EmployeeDirectoryFormState
 } from "@/lib/employee-directory-actions";
-import type { EmployeeDirectoryData, EmployeeDirectoryRecord } from "@/lib/employee-directory-api";
+import type { EmployeeDirectoryData, EmployeeDirectoryRecord, EmployeeManagerOption } from "@/lib/employee-directory-api";
 
 const initialState: EmployeeDirectoryFormState = { ok: false };
 
@@ -58,10 +58,12 @@ function buildOptionList(items: EmployeeDirectoryData["departments"], emptyLabel
 export function EmployeeEditorDialog({
   data,
   employee,
+  managers,
   onClose
 }: {
   data: EmployeeDirectoryData;
   employee: EmployeeDirectoryRecord;
+  managers: EmployeeManagerOption[];
   onClose: () => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
@@ -71,14 +73,17 @@ export function EmployeeEditorDialog({
   const jobTitleOptions = buildOptionList(data.jobTitles, "Chưa gán chức danh");
   const managerOptions = [
     { value: "none", label: "Chưa gán" },
-    ...data.employees
-      .filter((manager) => manager.id !== employee.id && manager.status === "active")
+    ...managers
+      .filter((manager) => manager.id !== employee.id)
       .map((manager) => ({
         value: manager.id,
         label: manager.fullName,
         description: `${manager.code} · ${manager.title}`
       }))
   ];
+  if (employee.managerId && !managerOptions.some((option) => option.value === employee.managerId)) {
+    managerOptions.push({ value: employee.managerId, label: employee.managerName ?? "Quản lý hiện tại", description: employee.managerCode ?? "" });
+  }
   const accountSource = employee.accountId && !data.accounts.some((account) => account.id === employee.accountId)
     ? [
         {

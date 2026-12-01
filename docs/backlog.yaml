@@ -89,7 +89,7 @@ modules:
       - id: CORE-10
         title: Chuẩn phân trang/lọc/sắp xếp dùng chung cho mọi list API
         status: done
-        note: Helper ListQueryDto/pageArgs/sortArgs/paginated (common/pagination) + test, đang dùng ở /audit-logs và /notifications. List API mới dùng chuẩn này; chuyển các list cũ sang chuẩn là CORE-27 (GET /employees giữ dạng mảng tới HR-33 vì 8 chỗ trên web đang dùng)
+        note: "Helper ListQueryDto/pageArgs/sortArgs/paginated (common/pagination) và test. Đang dùng ở /audit-logs, /notifications, /directory và /employees. Chuyển các danh sách cũ còn lại ở CORE-27."
       - id: CORE-11
         title: File service MinIO (presign upload, tải, xoá)
         api: ["POST /files/presign", "POST /files/:id/complete", "POST /files", "GET /files/:id", "DELETE /files/:id"]
@@ -166,7 +166,7 @@ modules:
         title: Chuyển các list API cũ sang chuẩn phân trang/lọc/sắp xếp của CORE-10
         phase: 9
         status: todo
-        note: Tách từ CORE-10 khi đóng Phase 1. Các list API viết trước CORE-10 vẫn trả mảng; chuyển kèm sửa chỗ web đang dùng (GET /employees đi cùng HR-33)
+        note: "Tách từ CORE-10 khi đóng Phase 1. HR-33 đã phân trang mặc định GET /employees. Chuyển nốt các màn dùng view=legacy và các API danh sách cũ sang cách đọc phù hợp với từng màn."
       - id: CORE-28
         title: Quét virus file tải lên
         phase: 9
@@ -588,8 +588,10 @@ modules:
         note: "Mở từ Bảng chức năng → HRM → Danh bạ nhân viên. Kết quả phân trang chỉ có thông tin công việc. Bộ chọn người theo dõi, chuyển tiếp và ủy quyền dùng chung API. Hai route chọn người cũ giữ tương thích đến Phase 9."
       - id: HR-33
         title: Lọc / tìm kiếm / phân trang server-side cho danh sách hồ sơ
-        status: todo
+        ui: /apps/personnel-profile-profile
+        status: done
         depends: [CORE-10]
+        note: "GET /employees phân trang và đếm theo phạm vi quyền. Kết hợp tìm kiếm, tab trạng thái, phòng ban, vị trí và chức vụ. Export dùng cùng bộ lọc. Các màn cần mảng đầy đủ dùng view=legacy trong giai đoạn chuyển tiếp."
       - id: HR-34
         title: Lịch sử thay đổi của một hồ sơ
         api: ["GET /employees/:id/audit"]
