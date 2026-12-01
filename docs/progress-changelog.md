@@ -12,6 +12,7 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ### Phase 4 — Biểu mẫu hợp đồng và cảnh báo hết hạn
 
+- Rà lại UX trên 1Office Trial và sửa thanh thao tác Helios. Biểu mẫu là menu nổi dưới nút ở chi tiết hợp đồng; bấm một dòng để sinh Word và bắt đầu tải. Danh sách mở danh mục từ Cài đặt; quản trị dùng khung Cài đặt đối tượng → Hợp đồng lao động. Safari cục bộ đã kiểm tra đường dẫn, vị trí menu, Esc và xuất một tệp thử. Nội dung tệp đã xác minh qua API. Trial chưa hiện các dòng mẫu ở hợp đồng đã mở, nên chưa đối chiếu được chi tiết menu có dữ liệu và màn danh mục.
 - Task 10 (CT-10, CT-11, CT-13): quản lý mẫu Word, chọn mẫu từ thanh thao tác hợp đồng và sinh tệp vào Đính kèm. Mẫu có thể áp dụng cho tất cả hoặc một loại hợp đồng. Tệp có trường lương yêu cầu quyền xem lương khi sinh và tải.
 - Cảnh báo quản trị đọc `GET /contracts/expiring` theo phạm vi trong 30 ngày. Worker gửi ở mốc 30, 15 và 7 ngày theo giờ Việt Nam cho HCNS trong phạm vi và quản lý trực tiếp. Khóa chống gửi lặp cả khi chạy lại worker.
 - Trước khi làm UI đã mở 1Office Trial để đối chiếu danh sách, cài đặt hợp đồng và nút Biểu mẫu trên trang chi tiết. Safari cục bộ đã thử tải mẫu lên, đổi tên, chọn mẫu và sinh Word, rồi thấy hợp đồng thử hiện trong bảng cảnh báo. Đã tải và đọc đúng nội dung Word qua API và MinIO. Lượt tải bằng Safari hiện cần quyền của trình duyệt.

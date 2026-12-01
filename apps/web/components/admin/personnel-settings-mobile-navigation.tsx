@@ -18,11 +18,11 @@ const generalItems = [
 
 const objectItems = [
   { key: "profile", label: "Hồ sơ nhân sự" },
-  { key: "contract", label: "Hợp đồng lao động" },
+  { key: "contract-templates", label: "Hợp đồng lao động", href: "/apps/personnel-contract-contract/templates" },
   { key: "decision", label: "Quyết định" }
 ] as const;
 
-export function PersonnelSettingsMobileNavigation({ activeItem }: { activeItem: PersonnelSettingsItem }) {
+export function PersonnelSettingsMobileNavigation({ activeItem, backHref }: { activeItem: PersonnelSettingsItem; backHref: string }) {
   const [isOpen, setIsOpen] = useState(false);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const triggerButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -85,7 +85,7 @@ export function PersonnelSettingsMobileNavigation({ activeItem }: { activeItem: 
             aria-label="Menu cài đặt nhân sự"
           >
             <header>
-              <a href="/apps/personnel-profile-profile">
+              <a href={backHref}>
                 <CaretLeft size={17} weight="duotone" aria-hidden="true" />
                 Quay lại phân hệ
               </a>
@@ -136,7 +136,10 @@ export function PersonnelSettingsMobileNavigation({ activeItem }: { activeItem: 
                   <CaretDown size={16} weight="duotone" aria-hidden="true" />
                 </h2>
                 <div>
-                  {objectItems.map((item) => (
+                  {objectItems.map((item) => "href" in item ? (
+                    <a className={activeItem === item.key ? "is-current" : undefined} key={item.key} href={item.href}
+                      aria-current={activeItem === item.key ? "page" : undefined}>{item.label}</a>
+                  ) : (
                     <span className="is-disabled has-caret" key={item.key} aria-disabled="true">
                       {item.label}
                       <CaretRight size={15} weight="duotone" aria-hidden="true" />

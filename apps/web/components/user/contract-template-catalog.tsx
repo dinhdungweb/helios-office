@@ -93,18 +93,17 @@ function TemplateEditor({ template, types, fields, onClose }: {
   );
 }
 
-export function ContractTemplateCatalog({ data, types }: { data: ContractTemplatesData; types: ContractType[] }) {
+export function ContractTemplateCatalog({ data, types, query }: { data: ContractTemplatesData; types: ContractType[]; query?: string }) {
   const router = useRouter();
   const [editor, setEditor] = useState<{ template: ContractTemplate | null } | null>(null);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
   return (
-    <main className="personnel-contract-page" aria-label="Mẫu hợp đồng">
+    <>
       <section className="personnel-catalog-panel personnel-title-catalog-panel" aria-labelledby="contract-template-title">
         <header className="personnel-catalog-header personnel-title-catalog-header">
           <div className="personnel-title-tabs">
-            <a href="/apps/personnel-contract-contract">Hợp đồng</a>
-            <h2 className="contract-template-heading" id="contract-template-title">Mẫu hợp đồng</h2>
+            <h2 className="contract-template-heading" id="contract-template-title">Biểu mẫu</h2>
           </div>
           {data.canManage ? (
             <div className="personnel-catalog-actions">
@@ -143,9 +142,9 @@ export function ContractTemplateCatalog({ data, types }: { data: ContractTemplat
                 ))}</tbody>
               </table>
             </div>
-          ) : <div className="personnel-level-empty workplace-empty"><FileText size={32} aria-hidden="true" /><span>Chưa có mẫu hợp đồng</span></div>}
+          ) : <div className="personnel-level-empty workplace-empty"><FileText size={32} aria-hidden="true" /><span>{query ? "Không tìm thấy mẫu phù hợp" : "Chưa có mẫu hợp đồng"}</span></div>}
       </section>
       {editor ? <TemplateEditor template={editor.template} types={types} fields={data.fields} onClose={() => setEditor(null)} /> : null}
-    </main>
+    </>
   );
 }

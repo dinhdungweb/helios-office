@@ -21197,6 +21197,48 @@ small {
   border-radius: var(--radius-md);
 }
 
+.contract-template-menu {
+  position: fixed;
+  inset: auto;
+  align-content: start;
+  height: max-content;
+  margin: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.contract-template-menu:not(:popover-open) {
+  display: none;
+}
+
+.contract-template-menu :is(button, a) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  min-height: 38px;
+  padding: var(--space-3) var(--space-7);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+  font: inherit;
+}
+
+.contract-template-menu :is(button:hover, a:hover, button:focus-visible, a:focus-visible) {
+  background: var(--color-surface-strong);
+}
+
+.contract-template-menu button:disabled {
+  opacity: .6;
+}
+
+.contract-template-menu-message {
+  margin: 0;
+  padding: var(--space-4) var(--space-7);
+  color: var(--color-text-secondary);
+}
+
 .contract-template-heading {
   margin: 0;
   font-size: var(--font-size-lg);

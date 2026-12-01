@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { FormDatePicker, FormSelect } from "@/components/ui/form-controls";
 import { ModalDialog } from "@/components/ui/primitives";
@@ -191,51 +191,97 @@ function AppendixDialog({ contract, options, onClose }: { contract: ContractDeta
   );
 }
 
-function RenderTemplateDialog({ contract, templates, error, onClose }: {
-  contract: ContractDetail; templates: ContractTemplate[]; error?: string; onClose: () => void;
+function ContractTemplateMenu({ contractId, templates, error }: {
+  contractId: string; templates: ContractTemplate[]; error?: string;
 }) {
   const router = useRouter();
-  const [templateId, setTemplateId] = useState(templates.length === 1 ? templates[0].id : "");
-  const [fileId, setFileId] = useState("");
+  const menuId = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const [download, setDownload] = useState("");
   const [failure, setFailure] = useState("");
   const [pending, start] = useTransition();
+
+  useEffect(() => {
+    const popup = menu.current;
+    const anchor = trigger.current;
+    if (!popup || !anchor) return;
+
+    function placeMenu() {
+      if (!popup || !anchor) return;
+      const rect = anchor.getBoundingClientRect();
+      const margin = 8;
+      const width = Math.min(280, document.documentElement.clientWidth - margin * 2);
+      const left = Math.max(margin, rect.right - width);
+      const below = window.innerHeight - rect.bottom - margin * 2;
+      const above = rect.top - margin * 2;
+      const openAbove = below < 160 && above > below;
+      Object.assign(popup.style, {
+        width: `${width}px`,
+        left: `${left}px`,
+        top: openAbove ? "auto" : `${rect.bottom + 4}px`,
+        bottom: openAbove ? `${window.innerHeight - rect.top + 4}px` : "auto",
+        maxHeight: `${Math.min(360, Math.max(0, openAbove ? above : below))}px`
+      });
+    }
+
+    const reposition = () => { if (popup.matches(":popover-open")) placeMenu(); };
+    popup.addEventListener("beforetoggle", placeMenu);
+    window.addEventListener("resize", reposition);
+    window.addEventListener("scroll", reposition, true);
+    return () => {
+      popup.removeEventListener("beforetoggle", placeMenu);
+      window.removeEventListener("resize", reposition);
+      window.removeEventListener("scroll", reposition, true);
+    };
+  }, []);
+
+  function exportWord(templateId: string) {
+    setFailure("");
+    setDownload("");
+    start(async () => {
+      const result = await renderContractTemplate(contractId, templateId);
+      if (!result.ok) {
+        setFailure(result.error);
+        return;
+      }
+      const href = `/api/files/${encodeURIComponent(result.id)}?download=1`;
+      setDownload(href);
+      router.refresh();
+      window.location.assign(href);
+    });
+  }
+
   return (
-    <Dialog title="Biểu mẫu hợp đồng" onClose={() => { if (!pending) onClose(); }}>
-      <div className="account-dialog-form contract-dialog-form">
-        {error ? <p className="account-dialog-error" role="alert">{error}</p> : fileId ? (
-          <p role="status">Đã tạo tệp Word. Tệp cũng xuất hiện trong mục Đính kèm.</p>
-        ) : templates.length ? (
-          <div className="form-field">
-            <span>Chọn mẫu</span>
-            <FormSelect floating ariaLabel="Chọn mẫu" menuLabel="Mẫu hợp đồng" placeholder="Chọn mẫu" defaultValue={templateId}
-              options={templates.map((template) => ({ value: template.id, label: template.name }))} onValueChange={setTemplateId} />
-          </div>
-        ) : (
-          <p>Chưa có mẫu phù hợp. <a href="/apps/personnel-contract-contract/templates">Quản lý mẫu hợp đồng</a></p>
-        )}
-        {failure ? <p className="account-dialog-error" role="alert">{failure}</p> : null}
-        <div className="account-dialog-actions">
-          <button type="button" className="secondary-button" disabled={pending} onClick={onClose}>Đóng</button>
-          {fileId ? <a className="primary-button" href={`/api/files/${encodeURIComponent(fileId)}?download=1`}>Tải tệp Word</a> :
-            <button type="button" className="primary-button" disabled={!templateId || pending} onClick={() => {
-              setFailure("");
-              start(async () => {
-                const result = await renderContractTemplate(contract.id, templateId);
-                if (!result.ok) return setFailure(result.error);
-                setFileId(result.id);
-                router.refresh();
-              });
-            }}>{pending ? "Đang tạo…" : "Tạo tệp Word"}</button>}
-        </div>
+    <div className="admin-account-action-menu-wrap">
+      <button className="admin-account-action-button" type="button" ref={trigger} popoverTarget={menuId}>
+        <FormTemplate size={16} weight="duotone" aria-hidden="true" />
+        Biểu mẫu
+        <CaretDown size={13} aria-hidden="true" />
+      </button>
+      <div className="admin-account-action-menu contract-template-menu" id={menuId} ref={menu} popover="auto" aria-label="Biểu mẫu hợp đồng">
+        {error ? <p className="contract-template-menu-message" role="alert">{error}</p> :
+          templates.length ? templates.map((template) => (
+            <button key={template.id} type="button" onClick={() => exportWord(template.id)} disabled={pending}
+              aria-label={`Xuất Word theo mẫu ${template.name}`}>
+              <FormTemplate size={16} aria-hidden="true" />
+              <span>{template.name}</span>
+            </button>
+          )) : <p className="contract-template-menu-message">Chưa có mẫu phù hợp.</p>}
+        {pending ? <p className="contract-template-menu-message" role="status">Đang tạo tệp Word…</p> : null}
+        {failure ? <p className="contract-template-menu-message" role="alert">{failure}</p> : null}
+        {download ? <a href={download}><span>Tải tệp Word</span></a> : null}
+        <span className="admin-account-action-menu-separator" aria-hidden="true" />
+        <a href="/apps/personnel-contract-contract/templates">Cài đặt biểu mẫu</a>
       </div>
-    </Dialog>
+    </div>
   );
 }
 
 export function ContractDetailActions({ contract, options, templates, templateError }: {
   contract: ContractDetail; options: ContractFormOptions; templates: ContractTemplate[]; templateError?: string;
 }) {
-  const [dialog, setDialog] = useState<"terminate" | "appendix" | "template" | null>(null);
+  const [dialog, setDialog] = useState<"terminate" | "appendix" | null>(null);
   const open = contract.permissions.canManage && contract.storedStatus === "active";
   return (
     <div className="admin-group-detail-actions personnel-contract-detail-actions" aria-label="Tác vụ hợp đồng">
@@ -264,13 +310,8 @@ export function ContractDetailActions({ contract, options, templates, templateEr
         </>
       ) : null}
       {contract.permissions.canManage ? (
-        <button className="admin-account-action-button" type="button" aria-haspopup="dialog" onClick={() => setDialog("template")}>
-          <FormTemplate size={16} weight="duotone" aria-hidden="true" />
-          Biểu mẫu
-          <CaretDown size={13} aria-hidden="true" />
-        </button>
+        <ContractTemplateMenu key={contract.id} contractId={contract.id} templates={templates} error={templateError} />
       ) : null}
-      {dialog === "template" ? <RenderTemplateDialog contract={contract} templates={templates} error={templateError} onClose={() => setDialog(null)} /> : null}
       {dialog === "terminate" ? <TerminateDialog contract={contract} onClose={() => setDialog(null)} /> : null}
       {dialog === "appendix" ? <AppendixDialog contract={contract} options={options} onClose={() => setDialog(null)} /> : null}
     </div>
