@@ -910,7 +910,7 @@ modules:
         api: ["GET /requests/:id"]
         ui: /user/requests/detail
         status: done
-        note: "Trang chi tiết: thông tin, các ngày nghỉ, các bước duyệt theo lần gửi, lịch sử, thao tác theo quyền. Thử trình duyệt"
+        note: "Trang chi tiết có thông tin, các ngày nghỉ, sơ đồ theo phiên bản gắn với đơn, chi tiết người duyệt và các lần gửi trước, lịch sử và thao tác theo quyền. Safari đã thử đổi chế độ sơ đồ và mở chi tiết bước."
       - id: LV-05
         title: Sửa đơn nháp / bị trả lại
         api: ["PATCH /requests/:id"]

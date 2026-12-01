@@ -10,6 +10,11 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ## 2026-12-01
 
+### Chi tiết đơn — Sơ đồ quy trình duyệt
+
+- LV-04: đối chiếu tab Quy trình duyệt trên một đơn thôi việc tại 1Office Trial. Helios hiển thị sơ đồ theo phiên bản gắn với đơn, có chế độ xem rút gọn và khung chi tiết bước. API chỉ trả dữ liệu trình bày của sơ đồ, bên cạnh thông tin các bước đã có.
+- Safari đã thử sơ đồ trên đơn vắng mặt, bật xem rút gọn và mở bước để kiểm tra hạn duyệt và người duyệt thay. API cục bộ kiểm tra cả đơn dùng quy trình mặc định và đơn đã duyệt bằng một phiên bản riêng. Typecheck, audit strict và 707 test đạt.
+
 ### Chi tiết đơn — Khoảng đệm trạng thái trống
 
 - AP-20 và LV-08: căn lề hai dòng “Chưa có người theo dõi” và “Chưa có file đính kèm” theo tiêu đề khung. Đã xác nhận trực tiếp trên Safari với đơn vắng mặt.

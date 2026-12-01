@@ -8,7 +8,7 @@ import { paginated, pageArgs, sortArgs } from "../../common/pagination/list-quer
 import { PrismaService } from "../../common/prisma/prisma.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { ApprovalEngineService, type EngineActor, type Notice } from "../approvals/engine/approval-engine.service";
-import { parseFlow } from "../approvals/engine/flow";
+import { defaultFlow, parseFlow } from "../approvals/engine/flow";
 import { REQUEST_CODE_PREFIX, REQUEST_TYPE_LABEL, RequestTypeRegistry, isRequestType, type RequestType } from "../approvals/engine/request-types";
 import type { BulkApprovalDto, ForwardApprovalDto, RequestFollowersDto, CreateRequestDto, RequestListQueryDto, UpdateRequestDto } from "./requests.dto";
 
@@ -295,7 +295,8 @@ export class RequestsService {
     const myStep = me && presentation?.canDecide !== false
       ? request.steps.find((step) => step.status === "active" && step.assignees.some((item) => item.employeeId === me && item.status === "pending"))
       : undefined;
-    const node = myStep ? parseFlow(request.workflowVersion?.flowDefinition).nodes.find((item) => item.id === myStep.nodeId) : undefined;
+    const flow = request.workflowVersion ? parseFlow(request.workflowVersion.flowDefinition) : request.usedDefaultWorkflow ? defaultFlow() : null;
+    const node = myStep ? flow?.nodes.find((item) => item.id === myStep.nodeId) : undefined;
     const followers = await this.prisma.employee.findMany({
       where: { id: { in: request.followers.map((item) => item.employeeId) } },
       select: { id: true, fullName: true, avatarUrl: true }
@@ -311,6 +312,21 @@ export class RequestsService {
       workflow: request.workflowVersion
         ? { id: request.workflowVersion.workflow.id, name: request.workflowVersion.workflow.name, version: request.workflowVersion.version }
         : null,
+      workflowDiagram: flow ? {
+        nodes: flow.nodes.map(({ id, type, label, x, y, approvalConfig, conditionConfig, notificationConfig }) => ({
+          id,
+          type,
+          label: type === "approval" ? approvalConfig?.name || label
+            : type === "condition" ? conditionConfig?.name || label
+            : type === "notification" ? notificationConfig?.title || label
+            : label,
+          x: x ?? (type === "start" ? flow.startNodePosition?.x : undefined),
+          y: y ?? (type === "start" ? flow.startNodePosition?.y : undefined)
+        })),
+        edges: flow.edges.map(({ source, target, branch }) => ({
+          source, target, branch: branch === "success" || branch === "failure" ? branch : undefined
+        }))
+      } : null,
       steps: request.steps.map((step) => ({
         id: step.id,
         nodeId: step.nodeId,

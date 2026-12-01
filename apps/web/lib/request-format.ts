@@ -64,10 +64,22 @@ export type LeavePayload = {
   days: LeaveDay[];
 };
 
+export type WorkflowDiagram = {
+  nodes: {
+    id: string;
+    type: "start" | "approval" | "condition" | "notification" | "email" | "approved" | "rejected";
+    label?: string;
+    x?: number;
+    y?: number;
+  }[];
+  edges: { source: string; target: string; branch?: "success" | "failure" }[];
+};
+
 export type RequestDetail = RequestSummary & {
   payload: Partial<LeavePayload> & Record<string, unknown>;
   requester: Person;
   workflow: { id: string; name: string; version: number } | null;
+  workflowDiagram?: WorkflowDiagram | null;
   steps: RequestStep[];
   followers: (Person & { source?: string })[];
   attachments: { id: string; fileName: string; size: number }[];
