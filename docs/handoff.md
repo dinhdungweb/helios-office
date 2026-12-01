@@ -53,6 +53,7 @@ npm run dev            # web :3000, API :4000, worker
 
 ## Quy ước đã thống nhất với chủ dự án
 
+- **Kiểm tra UI trước khi báo xong.** Với mỗi thay đổi ảnh hưởng đến giao diện, mở bản chạy trên Safari, xem lại bố cục và thao tác trực tiếp qua luồng vừa sửa. Báo rõ những gì đã kiểm tra và phần nào chưa kiểm tra được.
 - **Trả lời bằng tiếng Việt** (tên kỹ thuật giữ nguyên).
 - **HCNS là nhóm quyền, không phải khu riêng**: màn hình HR đặt trong phân hệ, ẩn hiện theo quyền như 1Office; `/hcns` không dùng nữa.
 - **Giao diện làm giống 1Office**: trước khi làm UI một chức năng, mở trang mẫu https://trial.1office.vn/ (chủ dự án đăng nhập sẵn trên Chrome) xem UI và UX của chức năng đó rồi làm theo.

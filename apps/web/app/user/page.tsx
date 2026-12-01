@@ -398,20 +398,20 @@ async function UserProfile({
       showSearch={Boolean(employee)}
       title={employee?.fullName}
     >
-      {employee && terminationResult && (terminationResult.ok ? (
-        terminationResult.termination || employee.status !== "resigned" ? (
-          <EmployeeTerminationPanel
-            key={employee.id}
-            employeeId={employee.id}
-            canLock={isAdminView || permissionKeys.includes("system.accounts.manage")}
-            termination={terminationResult.termination}
-          />
-        ) : null
-      ) : <p className="account-api-banner" role="alert">{terminationResult.error}</p>)}
       <ProfileBoard
         activeTab={activeTab}
         employee={employee}
         isAdminView={isAdminView}
+        overviewActions={employee && terminationResult && (terminationResult.ok ? (
+          terminationResult.termination || employee.status !== "resigned" ? (
+            <EmployeeTerminationPanel
+              key={employee.id}
+              employeeId={employee.id}
+              canLock={isAdminView || permissionKeys.includes("system.accounts.manage")}
+              termination={terminationResult.termination}
+            />
+          ) : null
+        ) : <p className="account-api-banner" role="alert">{terminationResult.error}</p>)}
         records={recordsResult?.ok ? recordsResult.data : null}
         recordsError={recordsResult && !recordsResult.ok ? recordsResult.error : undefined}
         salary={salary}

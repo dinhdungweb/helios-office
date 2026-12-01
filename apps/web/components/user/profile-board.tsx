@@ -1783,6 +1783,7 @@ export function ProfileBoard({
   activeTab = "overview",
   employee,
   isAdminView,
+  overviewActions,
   records,
   recordsError,
   salary,
@@ -1791,6 +1792,7 @@ export function ProfileBoard({
   activeTab?: ProfileTabKey;
   employee?: EmployeeDirectoryRecord;
   isAdminView?: boolean;
+  overviewActions?: ReactNode;
   records?: EmployeeRecords | null;
   recordsError?: string;
   salary?: SalaryPanelData;
@@ -1801,6 +1803,7 @@ export function ProfileBoard({
   return (
     <main className="employee-profile-page" aria-label="Hồ sơ cá nhân">
       <ProfileTabs activeTab={resolvedActiveTab} employee={employee} isAdminView={isAdminView} />
+      {resolvedActiveTab === "overview" ? overviewActions : null}
       {resolvedActiveTab === "resume" ? <ProfileResumeContent employee={employee} records={records} recordsError={recordsError} /> : null}
       {resolvedActiveTab === "work" ? <ProfileWorkContent employee={employee} salary={salary} workHistory={workHistory} /> : null}
       {resolvedActiveTab === "benefit" ? <ProfileBenefitContent employee={employee} /> : null}

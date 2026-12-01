@@ -21181,6 +21181,10 @@ small {
   margin: var(--space-8) var(--space-8) 0;
 }
 
+.account-dialog.employee-termination-dialog {
+  width: min(520px, calc(100vw - 32px));
+}
+
 .employee-termination-content,
 .employee-termination-form {
   padding: var(--space-8);
