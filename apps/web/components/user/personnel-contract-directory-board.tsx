@@ -409,6 +409,12 @@ export function PersonnelContractDirectoryBoard({ data }: { data: PersonnelContr
                 label: "Import"
               },
               {
+                key: "templates",
+                href: "/apps/personnel-contract-contract/templates",
+                icon: <FormTemplate size={16} weight="duotone" aria-hidden="true" />,
+                label: "Biểu mẫu"
+              },
+              {
                 key: "settings",
                 href: "/admin/settings/job-positions",
                 icon: <GearSix size={16} weight="duotone" aria-hidden="true" />,

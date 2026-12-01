@@ -137,7 +137,7 @@ export class ContractsService {
     const names = await this.names([row]);
     const access = await this.salary.access(user, row.employeeId);
     const [files, renewals, salaryRows] = await Promise.all([
-      this.prisma.storedFile.findMany({ where: { purpose: "contract_scan", ownerId: row.id, status: "ready" }, select: { id: true, fileName: true, mimeType: true, size: true, createdAt: true }, orderBy: { createdAt: "asc" } }),
+      this.prisma.storedFile.findMany({ where: { purpose: { in: ["contract_scan", "contract_generated", ...(access.canView ? ["contract_generated_salary"] : [])] }, ownerId: row.id, status: "ready" }, select: { id: true, fileName: true, mimeType: true, size: true, createdAt: true }, orderBy: { createdAt: "asc" } }),
       this.prisma.contract.findMany({ where: { OR: [{ renewedFromId: row.id }, ...(row.renewedFromId ? [{ id: row.renewedFromId }] : [])] }, select: { id: true, code: true, renewedFromId: true } }),
       access.canView ? this.salary.list(user, row.employeeId).then((history) => history.history.filter((item) => item.sourceId === row.id || row.appendices.some((appendix) => appendix.salaryProfileId === item.id))) : Promise.resolve([])
     ]);

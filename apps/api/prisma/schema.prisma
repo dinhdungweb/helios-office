@@ -619,6 +619,7 @@ model StoredFile {
   uploadedById     String?
   uploadedBy       UserAccount?      @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
   employeeDocument EmployeeDocument?
+  contractTemplate ContractTemplate?
   importJobs       ImportJob[]       @relation("ImportJobFile")
   exportJob        ExportJob?        @relation("ExportJobFile")
   createdAt        DateTime          @default(now())
@@ -879,6 +880,7 @@ model Contract {
   note        String?
   createdById String?
   appendices  ContractAppendix[]
+  expiryReminders ContractExpiryReminder[]
   // CT-09: salary when the contract was signed (encrypted, whole VND). The salary profile stays the
   // source of truth; this is the snapshot printed on the contract.
   basicSalary     String?
@@ -1887,7 +1889,34 @@ model SalaryProfileLine {
   @@index([componentId])
 }
 
-// CT-08: contract types (probation, fixed term, indefinite...). durationMonths suggests the end date.
+// CT-10: source Word file and the fields recognized at upload.
+model ContractTemplate {
+  id             String           @id @default(uuid())
+  name           String           @unique
+  contractTypeId String?
+  contractType   ContractType?    @relation(fields: [contractTypeId], references: [id], onDelete: SetNull)
+  fileId         String           @unique
+  file           StoredFile       @relation(fields: [fileId], references: [id])
+  status         JobCatalogStatus @default(active)
+  fields         String[]
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([contractTypeId, status])
+}
+
+// CT-13: one notification per milestone for this contract end date.
+model ContractExpiryReminder {
+  contractId String
+  contract   Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  endDate    DateTime @db.Date
+  daysBefore Int
+  sentAt     DateTime @default(now())
+
+  @@id([contractId, endDate, daysBefore])
+}
+
+// CT-08: contract types. durationMonths suggests the end date.
 model ContractType {
   id             String           @id @default(uuid())
   code           String           @unique
@@ -1900,6 +1929,8 @@ model ContractType {
   contracts      Contract[]
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
+
+  templates      ContractTemplate[]
 
   @@index([status])
 }

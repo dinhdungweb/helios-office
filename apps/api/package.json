@@ -38,6 +38,7 @@
     "bullmq": "^5.66.1",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.3",
+    "docxtemplater": "^3.71.1",
     "dotenv": "^17.4.2",
     "exceljs": "^4.4.0",
     "helmet": "^8.3.0",
@@ -45,8 +46,10 @@
     "jose": "^6.2.3",
     "nodemailer": "^9.0.3",
     "pg": "^8.22.0",
+    "pizzip": "^3.3.0",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2"
+    "rxjs": "^7.8.2",
+    "yauzl": "^3.4.0"
   },
   "devDependencies": {
     "@nestjs/cli": "^11.0.14",
@@ -57,6 +60,7 @@
     "@types/multer": "^2.3.0",
     "@types/node": "^25.0.2",
     "@types/supertest": "^6.0.3",
+    "@types/yauzl": "^3.4.0",
     "jest": "^30.2.0",
     "prisma": "^7.8.0",
     "socket.io-client": "^4.8.4",

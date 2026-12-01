@@ -6,7 +6,12 @@ import type { AuthenticatedUser } from "../auth/auth.types";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { ContractListQueryDto, CreateContractAppendixDto, CreateContractDto, RenewContractDto, TerminateContractDto, UpdateContractDto } from "./contracts.dto";
-import { ContractsService } from "./contracts.service";
+import { PermissionGuard } from "../auth/permission.guard";
+import { RequireAnyPermission } from "../auth/permissions.decorator";
+import { ContractExpiryService, ExpiringContractsQueryDto } from "./contract-expiry.service";
+import { ContractTemplatesService } from "./contract-templates.service";
+import { RenderContractDto } from "./contract-templates.dto";
+import { CONTRACT_VIEW_KEYS, ContractsService } from "./contracts.service";
 
 const SCAN_MAX_BYTES = 10 * 1024 * 1024;
 
@@ -19,7 +24,9 @@ const SCAN_MAX_BYTES = 10 * 1024 * 1024;
 export class ContractsController {
   constructor(
     private readonly contracts: ContractsService,
-    private readonly files: FilesService
+    private readonly files: FilesService,
+    private readonly templates: ContractTemplatesService,
+    private readonly expiry: ContractExpiryService
   ) {}
 
   @Get()
@@ -31,6 +38,13 @@ export class ContractsController {
   @Get("me")
   mine(@CurrentUser() user: AuthenticatedUser) {
     return this.contracts.mine(user);
+  }
+
+  @Get("expiring")
+  @UseGuards(PermissionGuard)
+  @RequireAnyPermission(...CONTRACT_VIEW_KEYS)
+  expiring(@CurrentUser() user: AuthenticatedUser, @Query() query: ExpiringContractsQueryDto) {
+    return this.expiry.list(user, query.days);
   }
 
   @Get(":id")
@@ -73,6 +87,11 @@ export class ContractsController {
   @ApiOkResponse({ description: "Add an appendix; with salary, a salary profile row from its date." })
   addAppendix(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() body: CreateContractAppendixDto) {
     return this.contracts.createAppendix(user, id, body);
+  }
+
+  @Post(":id/render")
+  render(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() body: RenderContractDto) {
+    return this.templates.render(user, id, body.templateId);
   }
 
   @Post(":id/files")

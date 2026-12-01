@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 import { FormDatePicker, FormSelect } from "@/components/ui/form-controls";
 import { ModalDialog } from "@/components/ui/primitives";
 import { addAppendixAction, deleteAppendixAction, deleteContractScanAction, terminateContractAction, uploadContractScanAction } from "@/lib/contract-actions";
+import { renderContractTemplate } from "@/lib/contract-template-actions";
+import type { ContractTemplate } from "@/lib/contract-templates-api";
 import type { ContractFormOptions } from "@/lib/contract-form-options";
 import { TERMINATION_REASON_LABEL, WORK_MODE_LABEL, WORK_MODE_OPTIONS, type ContractAppendix, type ContractDetail, type TerminationReason } from "@/lib/contracts";
 import { formatDay } from "@/lib/employee-records";
-import { ArchiveRestore, Certificate, FormTemplate, LinkSimple, PencilSimple, Paperclip, Plus, Trash } from "@/lib/icons";
+import { ArchiveRestore, CaretDown, Certificate, FormTemplate, LinkSimple, PencilSimple, Paperclip, Plus, Trash } from "@/lib/icons";
 import { SalaryGroupEditor, emptySalaryGroup, salaryGroupsPayload, type SalaryGroupDraft } from "./salary-group-editor";
 import type { SalaryGroupInput } from "@/lib/salary-profiles";
 
@@ -25,7 +27,10 @@ function Dialog({ title, className, onClose, children }: { title: string; classN
     };
   }, []);
   return (
-    <ModalDialog className={["contract-dialog", className].filter(Boolean).join(" ")} ref={ref} title={title} onCloseRequest={onClose}>
+    <ModalDialog className={["contract-dialog", className].filter(Boolean).join(" ")} ref={ref} title={title} onCloseRequest={onClose}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && event.currentTarget.querySelector(".form-menu-floating")) event.preventDefault();
+      }}>
       {children}
     </ModalDialog>
   );
@@ -186,8 +191,51 @@ function AppendixDialog({ contract, options, onClose }: { contract: ContractDeta
   );
 }
 
-export function ContractDetailActions({ contract, options }: { contract: ContractDetail; options: ContractFormOptions }) {
-  const [dialog, setDialog] = useState<"terminate" | "appendix" | null>(null);
+function RenderTemplateDialog({ contract, templates, error, onClose }: {
+  contract: ContractDetail; templates: ContractTemplate[]; error?: string; onClose: () => void;
+}) {
+  const router = useRouter();
+  const [templateId, setTemplateId] = useState(templates.length === 1 ? templates[0].id : "");
+  const [fileId, setFileId] = useState("");
+  const [failure, setFailure] = useState("");
+  const [pending, start] = useTransition();
+  return (
+    <Dialog title="Biểu mẫu hợp đồng" onClose={() => { if (!pending) onClose(); }}>
+      <div className="account-dialog-form contract-dialog-form">
+        {error ? <p className="account-dialog-error" role="alert">{error}</p> : fileId ? (
+          <p role="status">Đã tạo tệp Word. Tệp cũng xuất hiện trong mục Đính kèm.</p>
+        ) : templates.length ? (
+          <div className="form-field">
+            <span>Chọn mẫu</span>
+            <FormSelect floating ariaLabel="Chọn mẫu" menuLabel="Mẫu hợp đồng" placeholder="Chọn mẫu" defaultValue={templateId}
+              options={templates.map((template) => ({ value: template.id, label: template.name }))} onValueChange={setTemplateId} />
+          </div>
+        ) : (
+          <p>Chưa có mẫu phù hợp. <a href="/apps/personnel-contract-contract/templates">Quản lý mẫu hợp đồng</a></p>
+        )}
+        {failure ? <p className="account-dialog-error" role="alert">{failure}</p> : null}
+        <div className="account-dialog-actions">
+          <button type="button" className="secondary-button" disabled={pending} onClick={onClose}>Đóng</button>
+          {fileId ? <a className="primary-button" href={`/api/files/${encodeURIComponent(fileId)}?download=1`}>Tải tệp Word</a> :
+            <button type="button" className="primary-button" disabled={!templateId || pending} onClick={() => {
+              setFailure("");
+              start(async () => {
+                const result = await renderContractTemplate(contract.id, templateId);
+                if (!result.ok) return setFailure(result.error);
+                setFileId(result.id);
+                router.refresh();
+              });
+            }}>{pending ? "Đang tạo…" : "Tạo tệp Word"}</button>}
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+export function ContractDetailActions({ contract, options, templates, templateError }: {
+  contract: ContractDetail; options: ContractFormOptions; templates: ContractTemplate[]; templateError?: string;
+}) {
+  const [dialog, setDialog] = useState<"terminate" | "appendix" | "template" | null>(null);
   const open = contract.permissions.canManage && contract.storedStatus === "active";
   return (
     <div className="admin-group-detail-actions personnel-contract-detail-actions" aria-label="Tác vụ hợp đồng">
@@ -215,10 +263,14 @@ export function ContractDetailActions({ contract, options }: { contract: Contrac
           </button>
         </>
       ) : null}
-      <button className="admin-account-action-button" type="button" disabled title="Sinh hợp đồng từ mẫu chưa hỗ trợ (CT-10, CT-11)">
-        <FormTemplate size={16} weight="duotone" aria-hidden="true" />
-        Biểu mẫu
-      </button>
+      {contract.permissions.canManage ? (
+        <button className="admin-account-action-button" type="button" aria-haspopup="dialog" onClick={() => setDialog("template")}>
+          <FormTemplate size={16} weight="duotone" aria-hidden="true" />
+          Biểu mẫu
+          <CaretDown size={13} aria-hidden="true" />
+        </button>
+      ) : null}
+      {dialog === "template" ? <RenderTemplateDialog contract={contract} templates={templates} error={templateError} onClose={() => setDialog(null)} /> : null}
       {dialog === "terminate" ? <TerminateDialog contract={contract} onClose={() => setDialog(null)} /> : null}
       {dialog === "appendix" ? <AppendixDialog contract={contract} options={options} onClose={() => setDialog(null)} /> : null}
     </div>
@@ -341,7 +393,7 @@ export function ContractFilesPanel({ contract }: { contract: ContractDetail }) {
         <ul className="contract-file-list">
           {contract.files.map((file) => (
             <li key={file.id}>
-              <a href={`/api/files/${file.id}`} target="_blank" rel="noreferrer">{file.fileName}</a>
+              <a href={`/api/files/${encodeURIComponent(file.id)}`} target="_blank" rel="noreferrer">{file.fileName}</a>
               <small>{formatSize(file.size)}</small>
               {canManage ? (
                 <button
@@ -365,7 +417,7 @@ export function ContractFilesPanel({ contract }: { contract: ContractDetail }) {
           ))}
         </ul>
       ) : (
-        <div className="personnel-contract-detail-empty">Chưa có bản scan nào.</div>
+        <div className="personnel-contract-detail-empty">Chưa có tệp đính kèm.</div>
       )}
     </section>
   );

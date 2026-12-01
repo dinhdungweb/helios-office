@@ -50,13 +50,6 @@ type EmployeeRecord = {
   department?: {
     name?: string;
   } | string | null;
-  contracts?: Array<{
-    id: string;
-    type: string;
-    startDate: string;
-    endDate?: string | null;
-    status: string;
-  }>;
 };
 
 type AttendanceSummary = {
@@ -330,30 +323,30 @@ function buildSecurityAlerts(deviceRequests: DeviceAuthRequestRecord[], accounts
   ];
 }
 
-function buildDeadlineAlerts(employees: EmployeeRecord[]): AdminApprovalItem[] {
-  const contractItems = employees.flatMap((employee) =>
-    (employee.contracts ?? [])
-      .filter((contract) => {
-        const remainingDays = daysUntil(contract.endDate);
+type ExpiringContract = {
+  id: string;
+  type: string;
+  endDate: string;
+  daysRemaining: number;
+  employee: { fullName: string; department: string };
+};
 
-        return contract.status !== "ended" && remainingDays >= 0 && remainingDays <= 45;
-      })
-      .map((contract) => ({
-        id: `contract-${contract.id}`,
-        assignee: "HCNS",
-        category: "deadline" as const,
-        createdAt: "Tự động",
-        department: getDepartmentName(employee),
-        description: `${contract.type} · ${employee.title ?? "Chưa có chức danh"}`,
-        dueAt: formatDate(contract.endDate),
-        href: `/apps/personnel-profile-profile`,
-        priority: daysUntil(contract.endDate) <= 15 ? "critical" as const : "high" as const,
-        requester: employee.fullName ?? employee.code,
-        source: "Hợp đồng",
-        status: "pending" as const,
-        title: "Hợp đồng sắp hết hạn"
-      }))
-  );
+function buildDeadlineAlerts(employees: EmployeeRecord[], contracts: ExpiringContract[]): AdminApprovalItem[] {
+  const contractItems: AdminApprovalItem[] = contracts.map((contract) => ({
+    id: `contract-${contract.id}`,
+    assignee: "HCNS",
+    category: "deadline",
+    createdAt: "Tự động",
+    department: contract.employee.department,
+    description: `${contract.type} · Còn ${contract.daysRemaining} ngày`,
+    dueAt: formatDate(contract.endDate),
+    href: `/apps/personnel-contract-contract/view?ID=${encodeURIComponent(contract.id)}`,
+    priority: contract.daysRemaining <= 15 ? "critical" : "high",
+    requester: contract.employee.fullName,
+    source: "Hợp đồng",
+    status: "pending",
+    title: "Hợp đồng sắp hết hạn"
+  }));
 
   const probationItems = employees
     .filter((employee) => {
@@ -491,13 +484,14 @@ function buildAlertGroups(items: AdminApprovalItem[], notifications: AdminSystem
 }
 
 export async function getAdminApprovalAlertsData(): Promise<AdminApprovalAlertsData> {
-  const [alertsResult, deviceResult, employeeResult, attendanceResult, accountResult, settingsResult] = await Promise.all([
+  const [alertsResult, deviceResult, employeeResult, attendanceResult, accountResult, settingsResult, contractResult] = await Promise.all([
     readData<ApprovalAlertsRecord>("/approvals/alerts"),
     readData<DeviceAuthRequestRecord[]>("/device-auth/requests"),
     readData<EmployeeRecord[]>("/employees"),
     readData<AttendanceSummary>("/attendance/summary"),
     readData<AccountSummary>("/account-access/summary"),
-    readData<AdminSettingsPayload>("/admin-settings")
+    readData<AdminSettingsPayload>("/admin-settings"),
+    readData<ExpiringContract[]>("/contracts/expiring")
   ]);
 
   const deviceRequests = deviceResult.value ?? [];
@@ -508,12 +502,12 @@ export async function getAdminApprovalAlertsData(): Promise<AdminApprovalAlertsD
   const items = [
     ...buildApprovalRequests(alertsResult.value),
     ...buildSecurityAlerts(deviceRequests, accounts),
-    ...buildDeadlineAlerts(employees),
+    ...buildDeadlineAlerts(employees, contractResult.value ?? []),
     ...buildWorkflowAlerts(attendance, settings)
   ];
   const notifications = buildSystemNotifications(settings);
   const alerts = buildAlertGroups(items, notifications);
-  const errors = [alertsResult, deviceResult, employeeResult, attendanceResult, accountResult, settingsResult]
+  const errors = [alertsResult, deviceResult, employeeResult, attendanceResult, accountResult, settingsResult, contractResult]
     .filter((result) => result.source === "unavailable" && result.error)
     .map((result) => result.error as string);
 

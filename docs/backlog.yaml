@@ -659,11 +659,15 @@ modules:
       - id: CT-10
         title: Mẫu hợp đồng
         api: ["GET /contract-templates", "POST /contract-templates", "PATCH /contract-templates/:id", "DELETE /contract-templates/:id"]
-        status: todo
+        status: done
+        ui: /apps/personnel-contract-contract/templates
+        note: "Mẫu Word .docx tối đa 5 MB; có thể dùng chung hoặc gắn với loại hợp đồng. Quản lý tên, tệp và trạng thái. Lưu nguồn qua file service."
       - id: CT-11
-        title: Sinh file Word/PDF từ mẫu
+        title: Sinh file Word từ mẫu
         api: ["POST /contracts/:id/render"]
-        status: todo
+        status: done
+        ui: "/apps/personnel-contract-contract/view?ID=…"
+        note: "Phase 4 task 10 xuất .docx. Biểu mẫu áp dữ liệu nhân viên và hợp đồng, lưu ở Đính kèm. Tệp có trường lương được lọc theo quyền xem lương trong hợp đồng."
         depends: [CT-10]
       - id: CT-12
         title: Upload bản scan hợp đồng đã ký
@@ -674,7 +678,9 @@ modules:
       - id: CT-13
         title: Cảnh báo hợp đồng sắp hết hạn (job hằng ngày + API)
         api: ["GET /contracts/expiring"]
-        status: todo
+        status: done
+        ui: /admin/approvals-alerts
+        note: "Hợp đồng còn hiệu lực trong hạn 30 ngày, theo phạm vi quyền. Worker gửi thông báo ở các mốc 30, 15, 7 ngày giờ Việt Nam cho HCNS trong phạm vi và quản lý trực tiếp. Ghi dấu từng hợp đồng, ngày hết hạn và mốc để tránh lặp."
         depends: [CORE-16]
       - id: CT-14
         title: Hợp đồng của tôi

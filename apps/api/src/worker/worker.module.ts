@@ -33,6 +33,8 @@ import { ApprovalOverdueScheduler } from "./approval-overdue.scheduler";
 import { PersonnelDecisionScheduler } from "./personnel-decision.scheduler";
 import { ProfileChangesModule } from "../modules/employees/profile-changes.module";
 import { PersonnelDecisionsModule } from "../modules/personnel-decisions/personnel-decisions.module";
+import { ContractsModule } from "../modules/contracts/contracts.module";
+import { ContractExpiryScheduler } from "./contract-expiry.scheduler";
 import { EmployeeTerminationScheduler } from "./employee-termination.scheduler";
 
 // Root module of the background worker process (src/worker.ts). No HTTP server: it consumes the
@@ -67,9 +69,10 @@ import { EmployeeTerminationScheduler } from "./employee-termination.scheduler";
     ProposalsModule,
     // HR-19: approved decisions applied on their effective date.
     PersonnelDecisionsModule,
-    ProfileChangesModule
+    ProfileChangesModule,
+    ContractsModule
   ],
-  providers: [WorkerRuntime, RealtimeEmitter, NotificationDeliveryService, NotificationsProcessor, EmailProcessor, ImportExportProcessor, AttendanceRecalcProcessor, FileCleanupService, AttendanceReminderScheduler, LeaveAccrualScheduler, ApprovalOverdueScheduler, PersonnelDecisionScheduler, EmployeeTerminationScheduler],
+  providers: [WorkerRuntime, RealtimeEmitter, NotificationDeliveryService, NotificationsProcessor, EmailProcessor, ImportExportProcessor, AttendanceRecalcProcessor, FileCleanupService, AttendanceReminderScheduler, LeaveAccrualScheduler, ApprovalOverdueScheduler, PersonnelDecisionScheduler, EmployeeTerminationScheduler, ContractExpiryScheduler],
   exports: [WorkerRuntime]
 })
 export class WorkerModule {}

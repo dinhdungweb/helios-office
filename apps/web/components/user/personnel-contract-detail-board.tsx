@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { ContractTemplate } from "@/lib/contract-templates-api";
 import type { ContractFormOptions } from "@/lib/contract-form-options";
 import { CONTRACT_STATUS_LABEL, CONTRACT_STATUS_TONE, TERMINATION_REASON_LABEL, WORK_MODE_LABEL, type ContractDetail } from "@/lib/contracts";
 import { formatDay } from "@/lib/employee-records";
@@ -168,7 +169,9 @@ function RelatedPanel({ contract }: { contract: ContractDetail }) {
   );
 }
 
-export function PersonnelContractDetailBoard({ data, options }: { data: PersonnelContractDetailData; options: ContractFormOptions }) {
+export function PersonnelContractDetailBoard({ data, options, templates, templateError }: {
+  data: PersonnelContractDetailData; options: ContractFormOptions; templates: ContractTemplate[]; templateError?: string;
+}) {
   const contract = data.contract;
 
   return (
@@ -186,7 +189,7 @@ export function PersonnelContractDetailBoard({ data, options }: { data: Personne
             Chi tiết
           </a>
         </nav>
-        {contract ? <ContractDetailActions contract={contract} options={options} /> : null}
+        {contract ? <ContractDetailActions contract={contract} options={options} templates={templates} templateError={templateError} /> : null}
       </section>
 
       {contract ? (

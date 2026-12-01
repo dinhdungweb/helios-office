@@ -21186,7 +21186,7 @@ small {
   width: min(520px, calc(100vw - 32px));
 }
 
-.my-profile-update-dialog .form-menu-floating {
+.account-dialog .form-menu-floating {
   position: fixed;
   inset: auto;
   z-index: 90;
@@ -21195,6 +21195,24 @@ small {
   overscroll-behavior: contain;
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-md);
+}
+
+.contract-template-heading {
+  margin: 0;
+  font-size: var(--font-size-lg);
+}
+
+.contract-template-fields {
+  display: grid;
+  gap: var(--space-3);
+  max-height: min(210px, 32dvh);
+  margin: var(--space-5) 0 0;
+  overflow-y: auto;
+}
+
+.contract-template-fields dd {
+  margin: 0;
+  color: var(--color-text-secondary);
 }
 
 .employee-date-menu header .form-date-year {
@@ -28743,6 +28761,11 @@ small {
 
 .contract-dialog .account-dialog-form {
   max-height: none;
+}
+
+.contract-template-editor-dialog .account-dialog-form {
+  max-height: calc(min(760px, 100dvh - 32px) - 68px);
+  overflow-y: auto;
 }
 
 .contract-dialog-grid {

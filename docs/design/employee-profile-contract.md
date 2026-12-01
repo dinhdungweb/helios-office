@@ -213,7 +213,7 @@ Worker chạy lúc khởi động và mỗi đầu phút: khi đã qua ngày là
 - Tạo (CT-03): chọn loại → gợi ý ngày kết thúc theo `durationMonths`; mức lương điền sẵn từ hồ sơ lương hiện tại. Lưu `draft`; "Ký / kích hoạt" chuyển `active` (hoặc tự kích hoạt khi tới `startDate`).
 - Gia hạn (CT-05): tạo hợp đồng mới `renewedFromId`, hợp đồng cũ `superseded` từ ngày trước ngày bắt đầu mới.
 - Cảnh báo hết hạn (CT-13): job hằng ngày gửi `contract.expiring` (đã có trong danh mục thông báo) trước **30, 15 và 7 ngày** (câu hỏi 6); trang cảnh báo admin (AP-24) thay phần "hợp đồng sắp hết hạn" đang đọc `/employees`.
-- Sinh file (CT-11): mẫu `.docx` có trường `{{employee.fullName}}`, `{{contract.basicSalary}}`…; render bằng thư viện docx-template phía API, lưu kết quả qua file service (`contract_scan` đã có).
+- Sinh file (CT-11): mẫu `.docx` có trường `{{employee.fullName}}`, `{{contract.basicSalary}}`…; render bằng Docxtemplater phía API, lưu kết quả qua file service. Tệp sinh từ mẫu có trường lương kiểm tra thêm quyền xem lương khi liệt kê và tải xuống.
 
 ### 5.3 Hồ sơ của tôi và yêu cầu cập nhật (HR-27, HR-28)
 

@@ -10,6 +10,13 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ## 2026-12-01
 
+### Phase 4 — Biểu mẫu hợp đồng và cảnh báo hết hạn
+
+- Task 10 (CT-10, CT-11, CT-13): quản lý mẫu Word, chọn mẫu từ thanh thao tác hợp đồng và sinh tệp vào Đính kèm. Mẫu có thể áp dụng cho tất cả hoặc một loại hợp đồng. Tệp có trường lương yêu cầu quyền xem lương khi sinh và tải.
+- Cảnh báo quản trị đọc `GET /contracts/expiring` theo phạm vi trong 30 ngày. Worker gửi ở mốc 30, 15 và 7 ngày theo giờ Việt Nam cho HCNS trong phạm vi và quản lý trực tiếp. Khóa chống gửi lặp cả khi chạy lại worker.
+- Trước khi làm UI đã mở 1Office Trial để đối chiếu danh sách, cài đặt hợp đồng và nút Biểu mẫu trên trang chi tiết. Safari cục bộ đã thử tải mẫu lên, đổi tên, chọn mẫu và sinh Word, rồi thấy hợp đồng thử hiện trong bảng cảnh báo. Đã tải và đọc đúng nội dung Word qua API và MinIO. Lượt tải bằng Safari hiện cần quyền của trình duyệt.
+- Migration `20261201020000_contract_templates_expiry` đã áp lên DB dev. Đã chạy worker thật với Redis và PostgreSQL bằng hợp đồng thử để kiểm tra cả ba mốc và phát lại cùng một thông báo. Đã dọn hợp đồng, mẫu, tệp MinIO và tài khoản thử. Typecheck, lint, 648 unit test, 57 E2E và audit strict đạt.
+
 ### Phase 4 — Hồ sơ và hợp đồng của tôi
 
 - Task 8, phần giao diện: trên Safari đã kiểm tra thanh công cụ, modal Cho nghỉ việc và chọn ngày bằng bộ chọn dùng chung. Commit `927085f`.

@@ -20,6 +20,9 @@ export type FileKind = "image" | "document" | "spreadsheet";
 export const FILE_PURPOSES = {
   employee_document: { kind: "document", ownerType: "Employee" },
   contract_scan: { kind: "document", ownerType: "Contract" },
+  contract_template: { kind: "document", ownerType: "ContractTemplate" },
+  contract_generated: { kind: "document", ownerType: "Contract" },
+  contract_generated_salary: { kind: "document", ownerType: "Contract" },
   request_attachment: { kind: "document", ownerType: "Request" },
   // Owned by the employee checking in: the photo is taken before the punch exists (AT-14).
   checkin_photo: { kind: "image", ownerType: "Employee" },
