@@ -29,6 +29,8 @@ import { WorkerRuntime } from "./worker-runtime.service";
 import { FileCleanupService } from "./file-cleanup.service";
 import { LeaveAccrualScheduler } from "./leave-accrual.scheduler";
 import { ApprovalOverdueScheduler } from "./approval-overdue.scheduler";
+import { PersonnelDecisionScheduler } from "./personnel-decision.scheduler";
+import { PersonnelDecisionsModule } from "../modules/personnel-decisions/personnel-decisions.module";
 
 // Root module of the background worker process (src/worker.ts). No HTTP server: it consumes the
 // BullMQ queues the API produces into. AdminSettingsModule provides the SMTP settings for email.
@@ -58,9 +60,11 @@ import { ApprovalOverdueScheduler } from "./approval-overdue.scheduler";
     ApprovalsModule,
     LeaveModule,
     AttendanceRequestsModule,
-    ProposalsModule
+    ProposalsModule,
+    // HR-19: approved decisions applied on their effective date.
+    PersonnelDecisionsModule
   ],
-  providers: [WorkerRuntime, RealtimeEmitter, NotificationDeliveryService, NotificationsProcessor, EmailProcessor, ImportExportProcessor, AttendanceRecalcProcessor, FileCleanupService, AttendanceReminderScheduler, LeaveAccrualScheduler, ApprovalOverdueScheduler],
+  providers: [WorkerRuntime, RealtimeEmitter, NotificationDeliveryService, NotificationsProcessor, EmailProcessor, ImportExportProcessor, AttendanceRecalcProcessor, FileCleanupService, AttendanceReminderScheduler, LeaveAccrualScheduler, ApprovalOverdueScheduler, PersonnelDecisionScheduler],
   exports: [WorkerRuntime]
 })
 export class WorkerModule {}

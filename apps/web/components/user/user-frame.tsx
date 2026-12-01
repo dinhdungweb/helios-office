@@ -29,7 +29,8 @@ export type UserModuleKey =
   | "admin"
   | "hcns"
   | "hcns-employees"
-  | "hcns-contracts";
+  | "hcns-contracts"
+  | "hcns-decisions";
 
 type UserFrameProps = {
   activeModule: UserModuleKey;

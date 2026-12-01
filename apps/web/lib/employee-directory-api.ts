@@ -47,7 +47,9 @@ export type EmployeeDirectoryRecord = {
   }>;
   contracts?: Array<{
     id: string;
+    code?: string | null;
     type: string;
+    contractType?: { name: string } | null;
     startDate: string;
     endDate?: string | null;
     status: string;

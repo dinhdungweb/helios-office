@@ -360,6 +360,7 @@ model Employee {
   qualifications            EmployeeQualification[]
   experiences               EmployeeExperience[]
   salaryProfiles            SalaryProfile[]
+  workHistory               EmployeeWorkHistory[]
   attendanceRawLogs         AttendanceRawLog[]
   attendanceDays            AttendanceDay[]
   attendanceAdjustments     AttendanceAdjustment[]
@@ -1921,4 +1922,27 @@ model ContractAppendix {
   updatedAt       DateTime  @updatedAt
 
   @@index([contractId])
+}
+
+// HR-18 (Phase 4 task 7): work history of an employee, written by the code that makes each change
+// (profile creation, profile edits, contracts, decisions, salary). before / after hold departments,
+// positions, titles, manager as { id, name }, never an amount (salary rows point to SalaryProfile).
+model EmployeeWorkHistory {
+  id            String   @id @default(uuid())
+  employeeId    String
+  employee      Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  // hire | transfer | promotion | title_change | manager_change | salary_change | contract | decision | termination | manual
+  kind          String
+  effectiveDate DateTime @db.Date
+  before        Json?
+  after         Json?
+  // profile | contract | appendix | decision | salary_profile | manual
+  sourceType    String
+  sourceId      String?
+  title         String
+  note          String?
+  createdById   String?
+  createdAt     DateTime @default(now())
+
+  @@index([employeeId, effectiveDate])
 }

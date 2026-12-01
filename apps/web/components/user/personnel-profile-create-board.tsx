@@ -11,6 +11,7 @@ import { VN_BANK_OPTIONS } from "@/lib/vn-banks";
 import type { SalaryComponent } from "@/lib/salary-profiles";
 import type { ContractType } from "@/lib/contracts";
 import { SalaryGroupEditor, emptySalaryGroup, salaryGroupsPayload, type SalaryGroupDraft } from "./salary-group-editor";
+import { useScrollToError } from "@/components/ui/use-scroll-to-error";
 
 const initialState: EmployeeCreateFormState = { ok: false };
 
@@ -385,9 +386,11 @@ function ContractTab({
   salaryComponents,
   salaryGroups,
   onSalaryGroupsChange,
-  contractTypeOptions
+  contractTypeOptions,
+  canSetSalary
 }: {
   contractTypeOptions: FormSelectOption[];
+  canSetSalary: boolean;
   departmentOptions: FormSelectOption[];
   jobTitleOptions: FormSelectOption[];
   managerOptions: FormSelectOption[];
@@ -419,7 +422,11 @@ function ContractTab({
 
       <Section title="Thông tin lương và phụ cấp">
         {/* PY-07: each group becomes a salary profile from its date (needs permission.salary.manage). */}
-        <SalaryGroupEditor components={salaryComponents} groups={salaryGroups} onChange={onSalaryGroupsChange} />
+        {canSetSalary ? (
+          <SalaryGroupEditor components={salaryComponents} groups={salaryGroups} onChange={onSalaryGroupsChange} />
+        ) : (
+          <p className="contract-form-hint">Nhập lương khi tạo hồ sơ cần quyền quản lý lương; người có quyền thêm sau ở tab Công việc → Lịch sử lương.</p>
+        )}
       </Section>
 
       <label className="personnel-create-field personnel-create-note">
@@ -430,13 +437,15 @@ function ContractTab({
   );
 }
 
-export function PersonnelProfileCreateBoard({ data, salaryComponents = [], contractTypes = [] }: { data: EmployeeCreateData; salaryComponents?: SalaryComponent[]; contractTypes?: ContractType[] }) {
+export function PersonnelProfileCreateBoard({ data, salaryComponents = [], contractTypes = [], canSetSalary = false }: { data: EmployeeCreateData; salaryComponents?: SalaryComponent[]; contractTypes?: ContractType[]; canSetSalary?: boolean }) {
   // CT-08: the contract types of the catalog; the code is sent (the API also accepts the id).
   const contractTypeOptions = contractTypes.filter((type) => type.status === "active").map((type) => ({ value: type.code, label: type.name, description: type.durationMonths ? `${type.durationMonths} tháng` : "Không xác định thời hạn" }));
   const [state, formAction, isPending] = useActionState(createEmployeeProfileAction, initialState);
   const [salaryGroups, setSalaryGroups] = useState<SalaryGroupDraft[]>(() => [emptySalaryGroup(1, 2)]);
   const [salaryError, setSalaryError] = useState<string | null>(null);
-  const salaryPayload = salaryGroupsPayload(salaryGroups);
+  const salaryPayload = canSetSalary ? salaryGroupsPayload(salaryGroups) : ({ ok: true, groups: [] } as const);
+  const salaryErrorRef = useScrollToError(salaryError);
+  const stateErrorRef = useScrollToError(state.error);
   const [activeTab, setActiveTab] = useState<PersonnelCreateTabId>("resume");
   const router = useRouter();
   const departmentOptions = dataOptions(data.departments);
@@ -692,6 +701,7 @@ export function PersonnelProfileCreateBoard({ data, salaryComponents = [], contr
             salaryGroups={salaryGroups}
             onSalaryGroupsChange={setSalaryGroups}
             contractTypeOptions={contractTypeOptions}
+            canSetSalary={canSetSalary}
           />
         </fieldset>
 
@@ -722,8 +732,8 @@ export function PersonnelProfileCreateBoard({ data, salaryComponents = [], contr
             <a href={`/user?customMenu=employee-profile&employeeId=${state.employeeId}`}>Mở hồ sơ</a>
           </p>
         ) : null}
-        {state.error ? <p className="employee-create-error personnel-create-message" role="alert">{state.error}</p> : null}
-        {salaryError ? <p className="employee-create-error personnel-create-message" role="alert">{salaryError}</p> : null}
+        {state.error ? <p className="employee-create-error personnel-create-message" ref={stateErrorRef} role="alert">{state.error}</p> : null}
+        {salaryError ? <p className="employee-create-error personnel-create-message" ref={salaryErrorRef} role="alert">{salaryError}</p> : null}
 
         <footer className="personnel-create-actionbar">
           <button className="primary-button" disabled={isPending || data.source === "unavailable"} type="submit">

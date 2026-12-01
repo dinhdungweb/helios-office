@@ -177,6 +177,15 @@ const moduleCatalog: PersonalModule[] = [
     legacyPermissionKeys: ["hr.dashboard.contracts.view"]
   },
   {
+    key: "hcns-decisions",
+    label: "Quyết định",
+    href: "/apps/personnel-decision",
+    group: "HRM",
+    icon: ClipboardText,
+    permissionKey: "menu.hrm.employees",
+    legacyPermissionKeys: ["employees.department.manage"]
+  },
+  {
     key: "hrm-recruitment",
     label: "Tuyển dụng",
     href: "#",
@@ -291,6 +300,7 @@ const hcnsModuleCatalog: PersonalModule[] = [
   { key: "requests", label: "Đơn từ", href: "/hcns#requests", group: "HRM", icon: ClipboardText },
   { key: "people", label: "Hồ sơ", href: "/apps/personnel-profile-profile", group: "HRM", icon: Users },
   { key: "contracts", label: "Hợp đồng", href: "/apps/personnel-contract-contract", group: "HRM", icon: Briefcase },
+  { key: "decisions", label: "Quyết định", href: "/apps/personnel-decision", group: "HRM", icon: ClipboardText },
   { key: "analytics", label: "BI HRM", href: "/hcns#analytics", group: "HRM", icon: ChartLineUp }
 ];
 

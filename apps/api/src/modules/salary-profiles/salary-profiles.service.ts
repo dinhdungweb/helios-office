@@ -9,6 +9,7 @@ import type { AuthenticatedUser } from "../auth/auth.types";
 import type { CreateSalaryComponentDto, CreateSalaryProfileDto, UpdateSalaryComponentDto } from "./salary-profiles.dto";
 import { planInsert, rowAt } from "./salary-timeline";
 import type { SalaryLineDto } from "./salary-profiles.dto";
+import { writeWorkHistory } from "../work-history/work-history";
 
 // PY-07 / CT-09 (Phase 4 task 4, docs/design/employee-profile-contract.md §4.6, §6.4): salary profiles
 // by effective date, amounts encrypted. Who sees them: the employee, and HR holding
@@ -183,6 +184,18 @@ export class SalaryProfilesService {
         createdById: input.createdById ?? null,
         lines: { create: input.lines.map((line) => ({ componentId: line.componentId, amount: this.pii.encryptAmount(line.amount, SALARY_PII.lineAmount) })) }
       }
+    });
+    // HR-18: which items changed and from when (amounts stay in the salary profile).
+    await writeWorkHistory(tx, {
+      employeeId,
+      kind: "salary_change",
+      effectiveDate: input.effectiveFrom,
+      title: "Thay đổi lương và phụ cấp",
+      after: { salaryProfileId: created.id, components: input.lines.map((line) => byId.get(line.componentId)!.name) },
+      sourceType: input.sourceType === "contract" ? "contract" : input.sourceType === "appendix" ? "appendix" : input.sourceType === "decision" ? "decision" : "salary_profile",
+      sourceId: input.sourceId ?? created.id,
+      note: input.note?.trim() || null,
+      createdById: input.createdById ?? null
     });
     return {
       id: created.id,

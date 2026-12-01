@@ -12,6 +12,8 @@ import { ProfileDataImportService } from "../employee-records/profile-data-impor
 import { hasMovableProfileData, splitFromRecords } from "../employee-records/profile-data-split";
 import { redactDeep } from "./employee-redaction";
 import { nextContractCode, suggestEndDate } from "../contracts/contract-rules";
+import { companyDay } from "../approvals/engine/company-day";
+import { recordTermsChange, termsOf, writeWorkHistory } from "../work-history/work-history";
 import { SalaryProfilesService } from "../salary-profiles/salary-profiles.service";
 import type {
   AttachEmployeeDocumentDto,
@@ -42,8 +44,10 @@ const employeeInclude = {
   jobTitle: true,
   manager: true,
   userAccount: true,
+  // Only what profile pages show: never the salary written on a contract (CT-09, encrypted).
   contracts: {
-    orderBy: { startDate: "desc" }
+    orderBy: { startDate: "desc" },
+    select: { id: true, code: true, type: true, status: true, startDate: true, endDate: true, terminatedAt: true, createdAt: true, contractType: { select: { name: true } } }
   },
   documents: {
     select: {
@@ -322,6 +326,30 @@ export class EmployeesService {
             })
           : null;
 
+        // HR-18: the history starts with the hire (and the contract of the form).
+        await writeWorkHistory(tx, {
+          employeeId: employee.id,
+          kind: "hire",
+          effectiveDate: dto.startDate.slice(0, 10),
+          title: "Tiếp nhận nhân sự",
+          after: { ...(await termsOf(tx, { departmentId: employee.departmentId, positionId: employee.positionId, jobTitleId: employee.jobTitleId, managerId: employee.managerId })) },
+          sourceType: "profile",
+          sourceId: employee.id,
+          createdById: actorId ?? null
+        });
+        if (contract) {
+          await writeWorkHistory(tx, {
+            employeeId: employee.id,
+            kind: "contract",
+            effectiveDate: contractStart!,
+            title: contractType!.name,
+            after: { contract: { id: contract.id, code: contract.code, type: contractType!.name } },
+            sourceType: "contract",
+            sourceId: contract.id,
+            createdById: actorId ?? null
+          });
+        }
+
         // PY-07: each salary group of the form becomes a salary profile row.
         const salaryRows = [];
         for (const group of dto.salaryProfiles ?? []) {
@@ -408,7 +436,9 @@ export class EmployeesService {
     const jobCatalog = await this.resolveEmployeeJobCatalogForUpdate(before, dto);
 
     try {
-      const employee = await this.prisma.employee.update({
+      // HR-18: a change of department, position, title or manager is written to the work history.
+      const employee = await this.prisma.$transaction(async (tx) => {
+        const updated = await tx.employee.update({
         where: { id },
         data: {
           code: dto.code,
@@ -431,6 +461,15 @@ export class EmployeesService {
           managerId: dto.managerId
         },
         include: employeeInclude
+      });
+        await recordTermsChange(
+          tx,
+          id,
+          { departmentId: before.departmentId, positionId: before.positionId, jobTitleId: before.jobTitleId, managerId: before.managerId },
+          { departmentId: updated.departmentId, positionId: updated.positionId, jobTitleId: updated.jobTitleId, managerId: updated.managerId },
+          { effectiveDate: companyDay().toISOString().slice(0, 10), sourceType: "profile", sourceId: id, createdById: actorId ?? null }
+        );
+        return updated;
       });
 
       await this.writeEmployeeAudit("employee.update", "Employee", employee.id, before, employee, actorId);

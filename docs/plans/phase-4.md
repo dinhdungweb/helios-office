@@ -14,7 +14,7 @@ Nhánh: `feat/phase-4`. Thiết kế (đã duyệt 2026-11-30): [employee-profil
 | 4 | PY-07, CT-09 | Danh mục thành phần lương tối thiểu, hồ sơ lương theo ngày hiệu lực, `salaryAt` | Unit bảng trường hợp ngày biên | ✅ lưu theo dòng như 1Office (mục 4.6 đã sửa); CT-09 partial tới task 5 |
 | 5 | CT-02 → CT-08, CT-12 | Loại hợp đồng, hợp đồng đầy đủ, gia hạn, chấm dứt, phụ lục, scan | Unit (chồng ngày, gia hạn, hết hạn) | ✅ không có bản nháp (như 1Office); trạng thái hết hạn đọc theo ngày, không cần job |
 | 6 | — | Script chuyển `profileData` + form tạo hồ sơ gửi dữ liệu có cấu trúc | Chạy hai lần không trùng; không còn khoá nhạy cảm | ✅ API tách profileData + records có cấu trúc, `migrate:profile-data`, form tạo hồ sơ thêm/xoá dòng như 1Office |
-| 7 | HR-18, HR-19 | Quá trình công tác tự ghi; đơn `personnel_decision` | Unit | |
+| 7 | HR-18, HR-19 | Quá trình công tác tự ghi; đơn `personnel_decision` | Unit | ✅ module Quyết định như 1Office (4 loại: điều chuyển, bổ nhiệm, miễn nhiệm, điều chỉnh lương) |
 | 8 | HR-17, AU-22 | Luồng nghỉ việc chung, job khoá tài khoản, nối LV-21 | Unit + thử API | |
 | 9 | HR-27, HR-28, CT-14 | Hồ sơ của tôi, đơn `profile_change`, hợp đồng của tôi | E2E quyền bản thân / HR / quản lý | |
 | 10 | CT-10, CT-11, CT-13 | Mẫu hợp đồng, sinh .docx, cảnh báo hết hạn 30 / 15 / 7 ngày | Unit + job | |

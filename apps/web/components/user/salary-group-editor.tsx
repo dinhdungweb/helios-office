@@ -50,11 +50,14 @@ function formatTyping(value: string) {
 
 export function SalaryGroupEditor({
   allowMultiple = true,
+  hideDate = false,
   components,
   groups,
   onChange
 }: {
   allowMultiple?: boolean;
+  // The date comes from elsewhere (a decision's effective date).
+  hideDate?: boolean;
   components: SalaryComponent[];
   groups: SalaryGroupDraft[];
   onChange: (groups: SalaryGroupDraft[]) => void;
@@ -83,10 +86,10 @@ export function SalaryGroupEditor({
             </button>
           ) : null}
           <div className="salary-editor-head">
-            <label className="salary-editor-field">
+            {hideDate ? null : <label className="salary-editor-field">
               <span>Từ ngày <b>*</b></span>
               <FormDatePicker defaultValue={group.effectiveFrom} placeholder="dd/mm/yyyy" onValueChange={(value) => updateGroup(group.key, { effectiveFrom: value })} />
-            </label>
+            </label>}
             <label className="salary-editor-field">
               <span>Lương đóng BHXH</span>
               <input inputMode="numeric" placeholder="Nhập" value={group.insuranceSalary} onChange={(event) => updateGroup(group.key, { insuranceSalary: formatTyping(event.target.value) })} />

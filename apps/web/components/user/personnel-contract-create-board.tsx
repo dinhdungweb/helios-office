@@ -10,6 +10,7 @@ import { WORK_MODE_OPTIONS, type ContractDetail } from "@/lib/contracts";
 import { formatDay } from "@/lib/employee-records";
 import { CaretDown, CheckCircle, Paperclip, UploadSimple, X } from "@/lib/icons";
 import { SalaryGroupEditor, emptySalaryGroup, salaryGroupsPayload, type SalaryGroupDraft } from "./salary-group-editor";
+import { useScrollToError } from "@/components/ui/use-scroll-to-error";
 
 // CT-03 / CT-04 / CT-05 (Phase 4 task 5), laid out like 1Office's "Tạo mới hợp đồng":
 // - create: pick the employee; work terms are filled from the profile;
@@ -118,12 +119,14 @@ export function PersonnelContractCreateBoard({
   contract = null,
   mode = "create",
   options,
-  presetEmployeeId
+  presetEmployeeId,
+  canSetSalary = false
 }: {
   contract?: ContractDetail | null;
   mode?: ContractFormMode;
   options: ContractFormOptions;
   presetEmployeeId?: string;
+  canSetSalary?: boolean;
 }) {
   const router = useRouter();
   const [form, setForm] = useState<FormState>(() => initialState(mode, contract, presetEmployeeId, options));
@@ -134,6 +137,7 @@ export function PersonnelContractCreateBoard({
   const [error, setError] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
   const fileInput = useRef<HTMLInputElement | null>(null);
+  const errorRef = useScrollToError(error);
 
   const set = (change: Partial<FormState>) => setForm((current) => ({ ...current, ...change }));
   const opts = (items: { id: string; name: string }[]) => items.map((item) => ({ value: item.id, label: item.name }));
@@ -229,8 +233,10 @@ export function PersonnelContractCreateBoard({
           <p className="contract-form-hint">Lương của hợp đồng không sửa ở đây: dùng <strong>Phụ lục</strong> để đổi lương từ một ngày, lịch sử lương được giữ nguyên.</p>
         ) : (
           <Section title="Thông tin lương và phụ cấp">
-            <SalaryGroupEditor components={options.salaryComponents} groups={salaryGroups} onChange={setSalaryGroups} />
-            <p className="contract-form-hint">Để trống: hợp đồng ghi lại mức lương đang áp dụng trong hồ sơ lương vào ngày hiệu lực.</p>
+            {canSetSalary ? <SalaryGroupEditor components={options.salaryComponents} groups={salaryGroups} onChange={setSalaryGroups} /> : null}
+            <p className="contract-form-hint">
+              {canSetSalary ? "Để trống: hợp đồng ghi lại mức lương đang áp dụng trong hồ sơ lương vào ngày hiệu lực." : "Hợp đồng ghi lại mức lương đang áp dụng trong hồ sơ lương vào ngày hiệu lực. Nhập lương mới cần quyền quản lý lương."}
+            </p>
           </Section>
         )}
 
@@ -268,7 +274,7 @@ export function PersonnelContractCreateBoard({
         </section>
 
         {mode === "renew" && contract?.effectiveEnd ? <p className="contract-form-hint">Hợp đồng hiện tại kết thúc {formatDay(contract.effectiveEnd)}.</p> : null}
-        {error ? <p className="employee-create-error personnel-create-message" role="alert">{error}</p> : null}
+        {error ? <p className="employee-create-error personnel-create-message" ref={errorRef} role="alert">{error}</p> : null}
 
         <footer className="personnel-create-actionbar">
           <button className="primary-button" disabled={saving} type="submit">

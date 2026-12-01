@@ -488,10 +488,15 @@ modules:
       - id: HR-18
         title: Quá trình công tác (điều chuyển, thăng chức, đổi lương)
         api: ["GET /employees/:id/work-history", "POST /employees/:id/work-history"]
-        status: todo
+        ui: "/user?customMenu=employee-profile&tab=work (Quá trình làm việc)"
+        status: done
+        note: "Phase 4 task 7: EmployeeWorkHistory tự ghi khi tạo hồ sơ (tiếp nhận), sửa phòng ban / vị trí / chức danh / quản lý (điều chuyển / thăng chức theo rank / đổi chức danh / đổi quản lý), tạo / gia hạn / thanh lý hợp đồng, phụ lục, thêm dòng lương (chỉ tên khoản, không số tiền), quyết định có hiệu lực; dòng thủ công qua POST. Dữ liệu cũ: dòng tiếp nhận + hợp đồng sinh trong migration. Nghỉ việc: task 8"
       - id: HR-19
         title: Quyết định điều chuyển/bổ nhiệm đi qua phê duyệt
-        status: todo
+        api: ["GET /personnel-decisions", "GET /personnel-decisions/:id", "POST /personnel-decisions"]
+        ui: ["/apps/personnel-decision", "/apps/personnel-decision/add", "/apps/personnel-decision/view"]
+        status: done
+        note: "Phase 4 task 7: loại đơn personnel_decision (mã QD-...) của engine phê duyệt — điều chuyển, bổ nhiệm, miễn nhiệm, điều chỉnh lương; nhiều nhân viên một quyết định; chỉ tạo qua /personnel-decisions (kiểm quyền hồ sơ + quyền lương), POST /requests chung bị chặn. Duyệt xong: tới ngày hiệu lực thì áp ngay, chưa tới thì worker áp (30 phút / lần); áp rồi thì không huỷ được. Số tiền mã hoá trong payload, chỉ hiện cho chính nhân viên và người có permission.salary.view"
         depends: [HR-18, AP-10]
       - id: HR-20
         title: Khen thưởng theo nhân sự

@@ -28788,3 +28788,110 @@ small {
   max-height: calc(100vh - 120px);
   overflow-y: auto;
 }
+
+/* HR-18: work history badges and notes. */
+.work-history-badge {
+  padding: 0 var(--space-4);
+  color: var(--color-text-secondary);
+  background: var(--color-surface-raised);
+  border-radius: var(--radius-xs);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+}
+
+.work-history-badge.is-hire,
+.work-history-badge.is-promotion {
+  color: var(--color-success);
+  background: var(--color-success-soft);
+}
+
+.work-history-badge.is-decision,
+.work-history-badge.is-transfer {
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.work-history-badge.is-termination {
+  color: var(--color-danger);
+  background: var(--color-danger-soft);
+}
+
+.work-history-note {
+  color: var(--color-text-secondary);
+  font-style: italic;
+}
+
+.profile-work-card h4 a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: inherit;
+}
+
+/* HR-19: decisions module. */
+.decision-create-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-left: auto;
+  color: var(--color-primary);
+  font-size: var(--font-size-md);
+}
+
+.decision-table td small.decision-pending-apply {
+  display: block;
+  margin-top: var(--space-2);
+  color: var(--color-text-secondary);
+}
+
+.decision-table tr.is-clickable {
+  cursor: pointer;
+}
+
+.decision-rows {
+  justify-items: start;
+}
+
+.decision-row {
+  display: grid;
+  gap: var(--space-6);
+  width: 100%;
+}
+
+.decision-row .personnel-create-field input[readonly] {
+  color: var(--color-text-secondary);
+  background: var(--color-surface-raised);
+}
+
+.decision-row.is-repeat .decision-row-terms > .personnel-create-field > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.decision-list-panel {
+  width: auto;
+  max-width: none;
+  margin: var(--space-8);
+}
+
+.decision-table th,
+.decision-table td {
+  white-space: nowrap;
+}
+
+.decision-table td:nth-child(5) {
+  white-space: normal;
+}
+
+.decision-row-terms > .personnel-create-field:first-child {
+  width: 240px;
+}
+
+.decision-row-terms > .personnel-create-field:nth-child(2),
+.decision-row-terms > .personnel-create-field:nth-child(5) {
+  width: 200px;
+}

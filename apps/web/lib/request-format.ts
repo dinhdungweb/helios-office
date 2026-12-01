@@ -216,7 +216,8 @@ export const REQUEST_FORM_SLUG: Record<string, string> = {
   shift_change: "shift-change",
   resignation: "resignation",
   business_trip: "business-trip",
-  proposal: "proposal"
+  proposal: "proposal",
+  personnel_decision: "personnel-decision"
 };
 
 export function requestTypeOfSlug(slug: string | undefined) {
@@ -310,7 +311,8 @@ export const REQUEST_TYPE_OPTIONS: Array<{ type: string; label: string }> = [
   { type: "shift_change", label: "Đơn đổi ca" },
   { type: "resignation", label: "Đơn xin thôi việc" },
   { type: "business_trip", label: "Đơn công tác" },
-  { type: "proposal", label: "Đề xuất" }
+  { type: "proposal", label: "Đề xuất" },
+  { type: "personnel_decision", label: "Quyết định nhân sự" }
 ];
 
 // Phase 3b task 12: business trips (LV-22), proposals (LV-23), department leave calendar (LV-25).

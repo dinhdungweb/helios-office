@@ -2,6 +2,7 @@ import { PersonnelContractCreateBoard, type ContractFormMode } from "@/component
 import { UserFrame } from "@/components/user/user-frame";
 import { getContractFormOptions } from "@/lib/contract-form-options";
 import { getPersonnelContractDetailData } from "@/lib/personnel-contract-directory-api";
+import { canManageSalary } from "@/lib/salary-permission";
 
 // CT-03 / CT-04 / CT-05: ?employeeId= preselects the employee, ?renewFrom= renews a contract
 // ("Tạo mới" on a contract, like 1Office), ?edit= edits one.
@@ -11,7 +12,7 @@ export default async function PersonnelContractCreatePage({ searchParams }: { se
   const params = (searchParams ? await searchParams : undefined) ?? {};
   const sourceId = params.edit ?? params.renewFrom;
   const mode: ContractFormMode = params.edit ? "edit" : params.renewFrom ? "renew" : "create";
-  const [options, source] = await Promise.all([getContractFormOptions(), sourceId ? getPersonnelContractDetailData(sourceId) : Promise.resolve(null)]);
+  const [options, source, canSetSalary] = await Promise.all([getContractFormOptions(), sourceId ? getPersonnelContractDetailData(sourceId) : Promise.resolve(null), canManageSalary()]);
   const contract = source?.contract ?? null;
   const title = mode === "edit" ? "Sửa hợp đồng" : "Tạo mới hợp đồng";
 
@@ -25,7 +26,7 @@ export default async function PersonnelContractCreatePage({ searchParams }: { se
           </section>
         </main>
       ) : (
-        <PersonnelContractCreateBoard contract={contract} mode={mode} options={options} presetEmployeeId={params.employeeId} />
+        <PersonnelContractCreateBoard contract={contract} mode={mode} options={options} presetEmployeeId={params.employeeId} canSetSalary={canSetSalary} />
       )}
     </UserFrame>
   );

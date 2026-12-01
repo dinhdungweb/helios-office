@@ -9,6 +9,7 @@ import { companyDay } from "../approvals/engine/company-day";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { SALARY_PII, SalaryProfilesService } from "../salary-profiles/salary-profiles.service";
 import { componentCode } from "../salary-profiles/salary-profiles.service";
+import { termsOf, writeWorkHistory } from "../work-history/work-history";
 import { addDays, displayStatus, effectiveEnd, nextAppendixCode, nextContractCode, overlapping, suggestEndDate, type ContractDates } from "./contract-rules";
 import type {
   ContractListQueryDto,
@@ -201,7 +202,21 @@ export class ContractsService {
     const before = await this.load(user, id, "manage");
     if (before.status !== "active") throw new ConflictException("Hợp đồng đã được thanh lý hoặc đã được thay thế.");
     if (dto.terminatedAt < iso(before.startDate)!) throw new BadRequestException("Ngày thanh lý không được trước ngày bắt đầu hợp đồng.");
-    const updated = await this.prisma.contract.update({ where: { id }, data: { status: "terminated", terminatedAt: day(dto.terminatedAt), terminationReason: dto.reason, terminationNote: dto.note ?? null } });
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const row = await tx.contract.update({ where: { id }, data: { status: "terminated", terminatedAt: day(dto.terminatedAt), terminationReason: dto.reason, terminationNote: dto.note ?? null } });
+      await writeWorkHistory(tx, {
+        employeeId: before.employeeId,
+        kind: "contract",
+        effectiveDate: dto.terminatedAt,
+        title: `Thanh lý hợp đồng ${before.code ?? ""}`.trim(),
+        before: { contract: { id: before.id, code: before.code, type: before.contractType?.name ?? before.type } },
+        sourceType: "contract",
+        sourceId: before.id,
+        note: dto.note ?? null,
+        createdById: user.account?.employeeId ?? null
+      });
+      return row;
+    });
     await this.writeAudit(user, "contract.terminate", "Contract", id, { status: before.status }, { status: updated.status, terminatedAt: dto.terminatedAt, reason: dto.reason });
     return { id, status: displayStatus(datesOf(updated), today()) };
   }
@@ -235,6 +250,17 @@ export class ContractsService {
             note: dto.note ?? null,
             createdById: user.account?.employeeId ?? null
           }
+        });
+        await writeWorkHistory(tx, {
+          employeeId: contract.employeeId,
+          kind: "contract",
+          effectiveDate: dto.effectiveFrom,
+          title: `Phụ lục hợp đồng ${appendix.code}`,
+          after: { contract: { id: contract.id, code: contract.code }, ...(dto.changes ? await termsOf(tx, dto.changes) : {}) },
+          sourceType: "appendix",
+          sourceId: appendix.id,
+          note: dto.note ?? null,
+          createdById: user.account?.employeeId ?? null
         });
         if (!dto.salary) return appendix;
         const salary = await this.salary.insert(tx, contract.employeeId, {
@@ -338,6 +364,17 @@ export class ContractsService {
     for (const group of dto.salaryProfiles ?? []) {
       await this.salary.insert(tx, employeeId, { ...group, sourceType: "contract", sourceId: created.id, createdById: user.account?.employeeId ?? null });
     }
+    // HR-18: the contract appears in the work history.
+    await writeWorkHistory(tx, {
+      employeeId,
+      kind: "contract",
+      effectiveDate: dto.startDate,
+      title: renewedFromId ? `Gia hạn: ${type.name}` : type.name,
+      after: { contract: { id: created.id, code: created.code, type: type.name }, ...(await termsOf(tx, { departmentId: created.departmentId, positionId: created.positionId, jobTitleId: created.jobTitleId })) },
+      sourceType: "contract",
+      sourceId: created.id,
+      createdById: user.account?.employeeId ?? null
+    });
     return created;
   }
 

@@ -67,10 +67,11 @@ export class RequestsService {
     }));
   }
 
-  async create(user: AuthenticatedUser, dto: CreateRequestDto) {
+  async create(user: AuthenticatedUser, dto: CreateRequestDto, options: { internal?: boolean } = {}) {
     const actor = this.actor(user);
     const handler = this.registry.get(dto.type);
     if (!handler) throw new BadRequestException(`${REQUEST_TYPE_LABEL[dto.type]} chưa được hỗ trợ.`);
+    if (handler.internalOnly && !options.internal) throw new ForbiddenException(`${REQUEST_TYPE_LABEL[dto.type]} được tạo ở module riêng của nó.`);
 
     let notices: Notice[] = [];
     const created = await this.prisma.$transaction(async (tx) => {
@@ -109,7 +110,9 @@ export class RequestsService {
       if (request.status !== "draft" && request.status !== "returned") throw new ConflictException("Chỉ sửa được đơn nháp hoặc đơn bị trả lại.");
       if (dto.version !== undefined && dto.version !== request.version) throw this.staleError();
 
-      const { payload, summary } = await this.registry.require(request.type).prepare(dto.payload, { tx, requesterId: request.requesterId, actorId: actor.employeeId, requestId: id });
+      const handler = this.registry.require(request.type);
+      if (handler.internalOnly) throw new ForbiddenException(`${REQUEST_TYPE_LABEL[request.type as keyof typeof REQUEST_TYPE_LABEL] ?? "Đơn này"} được sửa ở module riêng của nó.`);
+      const { payload, summary } = await handler.prepare(dto.payload, { tx, requesterId: request.requesterId, actorId: actor.employeeId, requestId: id });
       const result = await tx.request.updateMany({
         where: { id, version: request.version },
         data: {

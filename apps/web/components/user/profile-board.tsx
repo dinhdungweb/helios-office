@@ -38,6 +38,8 @@ import { EmployeeRecordsPanels } from "@/components/user/employee-records-panels
 import { shown, type EmployeeRecords } from "@/lib/employee-records";
 import type { SalaryComponent, SalaryHistory } from "@/lib/salary-profiles";
 import { WorkSalaryTabsPanel } from "./salary-history-panel";
+import { WorkHistoryTimeline } from "./work-history-timeline";
+import type { WorkHistory } from "@/lib/work-history";
 
 type ProfileInfoRow = {
   label: string;
@@ -613,12 +615,12 @@ function WorkHistoryPanel({ employee }: { employee?: EmployeeDirectoryRecord }) 
             <article className="profile-work-card">
               <div>
                 <h4>
-                  {contract?.type ?? "Chưa có hợp đồng"}
+                  {contract ? (contract.contractType?.name ?? contract.type) : "Chưa có hợp đồng"}
                   <ArrowSquareOut size={15} weight="duotone" aria-hidden="true" />
                 </h4>
                 <time dateTime={contract?.startDate}>{formatProfileDate(contract?.startDate)}</time>
               </div>
-              <p>{profileValue(employee, "contractCode")} • {contract?.type ?? "--"} • {employee?.jobTitleName ?? "--"}</p>
+              <p>{contract?.code ?? profileValue(employee, "contractCode")} • {contract ? (contract.contractType?.name ?? contract.type) : "--"} • {employee?.jobTitleName ?? "--"}</p>
               <p className="profile-breadcrumb">Helios › {employee?.department ?? "--"}</p>
             </article>
 
@@ -1101,7 +1103,7 @@ function WorkInfoPanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
     { label: "Ngày vào", value: formatProfileDate(employee.startDate) },
     { label: "Ngày chính thức", value: formatProfileDate(employee.officialStartDate) },
     { label: "Loại lao động", value: employee.employeeType ?? profileValue(employee, "laborType") },
-    { label: "Tên hợp đồng", value: contract?.type ?? "--" },
+    { label: "Tên hợp đồng", value: contract ? (contract.contractType?.name ?? contract.type) : "--" },
     { label: "Nơi làm việc", value: profileValue(employee, "workplace") },
     { label: "Cấp bậc", value: profileValue(employee, "contractRankId") },
     { label: "Mã đồng bộ", value: profileValue(employee, "syncCode") },
@@ -1125,12 +1127,21 @@ function WorkInfoPanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
 }
 
 function ContractListPanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
+  // Phase 4 task 5: code, type name and the status read from the dates, like the contract pages.
+  const today = new Date().toISOString().slice(0, 10);
+  const statusOf = (contract: NonNullable<EmployeeDirectoryRecord["contracts"]>[number]) => {
+    if (contract.status === "terminated") return "Đã thanh lý";
+    if (contract.status === "superseded") return "Đã gia hạn";
+    if (contract.startDate.slice(0, 10) > today) return "Chưa hiệu lực";
+    if (contract.endDate && contract.endDate.slice(0, 10) < today) return "Hết hiệu lực";
+    return "Đang hiệu lực";
+  };
   const rows = employee ? (employee.contracts ?? []).map((contract) => ({
-    id: profileValue(employee, "contractCode") !== "--" ? profileValue(employee, "contractCode") : contract.id,
+    id: contract.code ?? contract.id,
     creator: "--",
-    name: contract.type,
+    name: contract.contractType?.name ?? contract.type,
     department: employee.department,
-    status: contract.status === "active" ? "Đang hiệu lực" : contract.status,
+    status: statusOf(contract),
     signedAt: formatProfileDate(profileValue(employee, "contractSignedDate") === "--" ? null : profileValue(employee, "contractSignedDate")),
     effectiveFrom: formatProfileDate(contract.startDate),
     effectiveTo: formatProfileDate(contract.endDate),
@@ -1197,7 +1208,9 @@ function ContractListPanel({ employee }: { employee?: EmployeeDirectoryRecord })
 type SalaryPanelData = { components: SalaryComponent[]; history: SalaryHistory | null; error?: string };
 
 // Phase 4 task 4: the work timeline, with the salary history tab next to it (WorkSalaryTabsPanel).
-function WorkTimelineTabsPanel({ employee, salary }: { employee?: EmployeeDirectoryRecord; salary?: SalaryPanelData }) {
+type WorkHistoryData = { history: WorkHistory | null; error?: string };
+
+function WorkTimelineTabsPanel({ employee, salary, workHistory }: { employee?: EmployeeDirectoryRecord; salary?: SalaryPanelData; workHistory?: WorkHistoryData }) {
   const contract = employee?.contracts?.[0];
   const workActions = (
     <>
@@ -1207,7 +1220,10 @@ function WorkTimelineTabsPanel({ employee, salary }: { employee?: EmployeeDirect
       <CollapseButton label="quá trình làm việc" />
     </>
   );
-  const workTimeline = (
+  // HR-18: the recorded history for a real profile; the sample profile keeps its illustration.
+  const workTimeline = employee && workHistory ? (
+    <WorkHistoryTimeline entries={workHistory.history?.entries ?? []} error={workHistory.error} />
+  ) : (
       <div className="profile-work-timeline">
         <div className="profile-work-node">
           <span className="profile-work-dot">
@@ -1222,12 +1238,12 @@ function WorkTimelineTabsPanel({ employee, salary }: { employee?: EmployeeDirect
             <article className="profile-work-card">
               <div>
                 <h4>
-                  {contract?.type ?? "Chưa có hợp đồng"}
+                  {contract ? (contract.contractType?.name ?? contract.type) : "Chưa có hợp đồng"}
                   <ArrowSquareOut size={15} weight="duotone" aria-hidden="true" />
                 </h4>
                 <time dateTime={contract?.startDate}>{formatProfileDate(contract?.startDate)}</time>
               </div>
-              <p>{profileValue(employee, "contractCode")} • {contract?.type ?? "--"} • {employee?.jobTitleName ?? "--"}</p>
+              <p>{contract?.code ?? profileValue(employee, "contractCode")} • {contract ? (contract.contractType?.name ?? contract.type) : "--"} • {employee?.jobTitleName ?? "--"}</p>
               <p className="profile-breadcrumb">Helios › {employee?.department ?? "--"}</p>
             </article>
 
@@ -1699,7 +1715,7 @@ function ProfileResumeContent({ employee, records, recordsError }: { employee?: 
   );
 }
 
-function ProfileWorkContent({ employee, salary }: { employee?: EmployeeDirectoryRecord; salary?: SalaryPanelData }) {
+function ProfileWorkContent({ employee, salary, workHistory }: { employee?: EmployeeDirectoryRecord; salary?: SalaryPanelData; workHistory?: WorkHistoryData }) {
   return (
     <section className="employee-profile-work-grid" aria-label="Công việc và hợp đồng">
       <div className="employee-profile-column">
@@ -1708,7 +1724,7 @@ function ProfileWorkContent({ employee, salary }: { employee?: EmployeeDirectory
       </div>
 
       <aside className="employee-profile-column" aria-label="Lịch sử công việc và hợp đồng">
-        <WorkTimelineTabsPanel employee={employee} salary={salary} />
+        <WorkTimelineTabsPanel employee={employee} salary={salary} workHistory={workHistory} />
       </aside>
     </section>
   );
@@ -1769,7 +1785,8 @@ export function ProfileBoard({
   isAdminView,
   records,
   recordsError,
-  salary
+  salary,
+  workHistory
 }: {
   activeTab?: ProfileTabKey;
   employee?: EmployeeDirectoryRecord;
@@ -1777,6 +1794,7 @@ export function ProfileBoard({
   records?: EmployeeRecords | null;
   recordsError?: string;
   salary?: SalaryPanelData;
+  workHistory?: WorkHistoryData;
 }) {
   const resolvedActiveTab = isAdminView && activeTab === "furlough" ? "overview" : activeTab;
 
@@ -1784,7 +1802,7 @@ export function ProfileBoard({
     <main className="employee-profile-page" aria-label="Hồ sơ cá nhân">
       <ProfileTabs activeTab={resolvedActiveTab} employee={employee} isAdminView={isAdminView} />
       {resolvedActiveTab === "resume" ? <ProfileResumeContent employee={employee} records={records} recordsError={recordsError} /> : null}
-      {resolvedActiveTab === "work" ? <ProfileWorkContent employee={employee} salary={salary} /> : null}
+      {resolvedActiveTab === "work" ? <ProfileWorkContent employee={employee} salary={salary} workHistory={workHistory} /> : null}
       {resolvedActiveTab === "benefit" ? <ProfileBenefitContent employee={employee} /> : null}
       {resolvedActiveTab === "allowance" ? <ProfileAllowanceContent employee={employee} /> : null}
       {resolvedActiveTab === "furlough" ? <ProfileFurloughContent /> : null}
