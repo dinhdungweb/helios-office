@@ -17,6 +17,8 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 - Đã chỉnh Helios theo luồng đã kiểm tra. HCNS vào **Trang chủ cá nhân** tại `/user`. Khung **Lịch và sự kiện** đọc lịch và sự kiện nhân sự theo quyền. Từ bảng chức năng, **Nhân sự** mở `/apps/personnel/board` với **Báo cáo**, **Tổng hợp** và **Tổng quan**. Đường dẫn `/hcns` cũ điều hướng sang **Tổng hợp**. Các chỉ số báo cáo dùng API hiện có. Thiết kế và chia sẻ báo cáo tùy chỉnh còn thuộc RP-02.
 - Kiểm thử trên Safari bằng tài khoản HCNS dev: đăng nhập vào Trang chủ cá nhân, mở Nhân sự từ bảng chức năng, đổi tab báo cáo và nhóm Hợp đồng, thử đường dẫn cũ. Đã sửa lỗi cấu trúc bảng phát hiện khi thử UI và mở lại hai tab báo cáo để xác nhận.
 
+- Đã gỡ URL `/hcns`. Menu Nhân sự mở `/apps/personnel/board`. Ba URL cũ cho danh sách hồ sơ, tạo hồ sơ và phân ca vẫn dẫn tới các trang tương ứng. Quy ước đối chiếu cả UI lẫn chức năng với 1Office Trial được ghi trong tài liệu bàn giao.
+
 ### Phase 4 — Sinh nhật và kỷ niệm ngày vào làm
 
 - Task 11 (HR-31) hoàn tất. API lấy sự kiện của nhân sự đang làm việc trong 30 ngày tính từ hôm nay theo giờ Việt Nam. Áp quyền xem sinh nhật và phạm vi dữ liệu. Dashboard hiển thị ngày diễn ra sự kiện, họ tên và loại sự kiện. Sự kiện 29/02 hiển thị vào 28/02 trong năm không nhuận.

@@ -57,7 +57,7 @@ npm run dev            # web :3000, API :4000, worker
 - **Kiểm tra UI trước khi báo xong.** Với mỗi thay đổi ảnh hưởng đến giao diện, mở bản chạy trên Safari, xem lại bố cục và thao tác trực tiếp qua luồng vừa sửa. Báo rõ những gì đã kiểm tra và phần nào chưa kiểm tra được.
 - **Trả lời bằng tiếng Việt** (tên kỹ thuật giữ nguyên).
 - **HCNS là nhóm quyền, không phải khu riêng**: màn hình HR đặt trong phân hệ, ẩn hiện theo quyền như 1Office; `/hcns` không dùng nữa.
-- **Giao diện làm giống 1Office**: trước khi làm UI một chức năng, mở trang mẫu https://trial.1office.vn/ (chủ dự án đăng nhập sẵn trên Chrome) xem UI và UX của chức năng đó rồi làm theo.
+- **UI và chức năng theo 1Office Trial.** Trước mỗi thay đổi, mở chức năng tương ứng trên https://trial.1office.vn/ với vai trò phù hợp. Đối chiếu vị trí menu, bố cục, thứ tự thao tác, trạng thái và quyền. Dùng các component sẵn có của Helios, rồi thử lại luồng trên trình duyệt. Ghi rõ phần chưa đối chiếu được trước khi báo xong.
 - **Cài đặt nằm trong phân hệ của nó** (như 1Office): ví dụ Đơn từ → Cài đặt → Loại nghỉ, Công → Cài đặt. Không đưa vào Cài đặt Nhân sự.
 - Thiết kế Phase 3: đã đồng ý toàn bộ đề xuất ở mục 13 của `docs/design/approval-engine.md` (VÀ trong nhóm / HOẶC giữa nhóm; không có quy trình thì quản lý trực tiếp duyệt; người duyệt trùng người tạo thì bỏ qua, bước cuối thì lên cấp trên; gửi lại thì chạy từ đầu; thời hạn theo giờ đồng hồ; 12 ngày phép + thâm niên, tồn hết hạn 31/03, thử việc chưa dùng được, cấm vượt quỹ; nhân viên không tự huỷ đơn đã duyệt).
 
