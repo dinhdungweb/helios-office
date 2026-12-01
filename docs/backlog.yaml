@@ -506,7 +506,9 @@ modules:
       - id: HR-20
         title: Khen thưởng theo nhân sự
         api: ["GET /employees/:id/rewards", "POST /employees/:id/rewards"]
-        status: todo
+        ui: /user?customMenu=employee-profile&employeeId=…
+        status: done
+        note: Hồ sơ có danh sách và form thêm khen thưởng. Nhân viên đọc hồ sơ của mình. Người quản lý thêm trong phạm vi, quyền lương kiểm soát tiền thưởng được mã hóa. Số quyết định duy nhất theo hồ sơ và thao tác thêm có audit. Kiểu thanh toán là thông tin ghi nhận trên hồ sơ.
       - id: HR-21
         title: Kỷ luật theo nhân sự
         api: ["GET /employees/:id/disciplines", "POST /employees/:id/disciplines"]

@@ -10,6 +10,12 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ## 2026-12-01
 
+### Phase 4 — Khen thưởng theo nhân sự
+
+- Task 11 (HR-20) hoàn tất. Thêm khung **Khen thưởng** trong tab **Thông tin chung** của hồ sơ. Form ghi số và ngày quyết định, ngày hiệu lực, cấp ra quyết định, hình thức, lý do và thông tin thanh toán. Đã đối chiếu form và lựa chọn với **Nhân sự → Quyết định** trên 1Office Trial. Kiểu thanh toán được lưu để theo dõi trên hồ sơ.
+- Nhân viên xem được khen thưởng của mình. Quyền quản lý hồ sơ áp theo phạm vi. Quyền lương kiểm soát xem và nhập tiền thưởng. Số tiền được mã hóa, số quyết định trùng bị từ chối và audit thêm bản ghi không chứa tiền thưởng hoặc lý do.
+- Migration `20261201030000_employee_rewards` đã áp trên DB dev. Đã thử trên Safari chọn ngày và dropdown mở nổi, lưu và đọc lại một bản ghi. API cục bộ xác nhận quyền, chống trùng, mã hóa và audit. Đã dọn dữ liệu kiểm thử. Typecheck đạt, 653 unit test và 60 E2E đạt. Tiếp theo là HR-21 — Kỷ luật theo nhân sự.
+
 ### Chi tiết đơn — Sơ đồ quy trình duyệt
 
 - LV-04: đối chiếu tab Quy trình duyệt trên một đơn thôi việc tại 1Office Trial. Helios hiển thị sơ đồ theo phiên bản gắn với đơn, có chế độ xem rút gọn và khung chi tiết bước. API chỉ trả dữ liệu trình bày của sơ đồ, bên cạnh thông tin các bước đã có.

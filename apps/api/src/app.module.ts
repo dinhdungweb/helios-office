@@ -29,6 +29,7 @@ import { LeaveModule } from "./modules/leave/leave.module";
 import { AttendanceRequestsModule } from "./modules/attendance-requests/attendance-requests.module";
 import { DelegationsModule } from "./modules/delegations/delegations.module";
 import { EmployeeRecordsModule } from "./modules/employee-records/employee-records.module";
+import { EmployeeRewardsModule } from "./modules/employee-rewards/employee-rewards.module";
 import { SalaryProfilesModule } from "./modules/salary-profiles/salary-profiles.module";
 import { ContractsModule } from "./modules/contracts/contracts.module";
 import { WorkHistoryModule } from "./modules/work-history/work-history.module";
@@ -81,6 +82,7 @@ import { UserPreferencesModule } from "./modules/user-preferences/user-preferenc
     AttendanceRequestsModule,
     DelegationsModule,
     EmployeeRecordsModule,
+    EmployeeRewardsModule,
     SalaryProfilesModule,
     ContractsModule,
     WorkHistoryModule,

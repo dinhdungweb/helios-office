@@ -361,6 +361,7 @@ model Employee {
   experiences               EmployeeExperience[]
   salaryProfiles            SalaryProfile[]
   workHistory               EmployeeWorkHistory[]
+  rewards                   EmployeeReward[]
   terminations              EmployeeTermination[]
   attendanceRawLogs         AttendanceRawLog[]
   attendanceDays            AttendanceDay[]
@@ -385,6 +386,37 @@ model Employee {
 
   @@index([positionId])
   @@index([jobTitleId])
+}
+
+enum EmployeeRewardForm {
+  certificate
+  training
+  gift
+  sticker
+  cash
+}
+
+enum EmployeeRewardPayment {
+  paid
+  payroll
+}
+
+model EmployeeReward {
+  id               String                 @id @default(uuid())
+  employeeId       String
+  employee         Employee               @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  decisionNumber   String
+  decisionDate     DateTime               @db.Date
+  effectiveDate    DateTime               @db.Date
+  issuingAuthority String?
+  form             EmployeeRewardForm
+  reason           String?
+  amount           String?
+  payment          EmployeeRewardPayment?
+  createdAt        DateTime               @default(now())
+
+  @@unique([employeeId, decisionNumber])
+  @@index([employeeId, effectiveDate, createdAt])
 }
 
 model Department {

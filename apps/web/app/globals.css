@@ -21582,6 +21582,42 @@ small {
   padding: var(--space-8);
 }
 
+.profile-rewards-empty,
+.profile-rewards-list {
+  margin: 0;
+}
+
+.profile-rewards-empty {
+  color: var(--color-text-secondary);
+}
+
+.profile-rewards-list {
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.profile-rewards-list .profile-discipline-icon {
+  color: var(--color-success);
+  background: var(--color-success-soft);
+}
+
+.employee-reward-dialog {
+  width: min(620px, calc(100vw - 32px));
+}
+
+.employee-reward-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-7);
+}
+
+@media (max-width: 480px) {
+  .employee-reward-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .profile-effect-banner,
 .profile-money-banner,
 .profile-debt-banner {

@@ -38,6 +38,7 @@ import { announcements } from "@/lib/mock-data";
 import { getEmployeeDirectoryData } from "@/lib/employee-directory-api";
 import { getEmployeeTermination } from "@/lib/employee-lifecycle-api";
 import { getEmployeeRecords } from "@/lib/employee-records-api";
+import { getEmployeeRewards } from "@/lib/employee-rewards-api";
 import { getSalaryComponents, getSalaryHistory } from "@/lib/salary-profiles-api";
 import { getWorkHistory } from "@/lib/work-history-api";
 import { getMyAttendanceData, getMyMonthConfirmation, getMyShiftSchedule, resolveAttendanceMonth } from "@/lib/attendance-api";
@@ -433,9 +434,10 @@ async function UserProfile({
   const isAdminView = Boolean(employee && sessionUser?.account?.adminRole === "system_admin");
   const permissionKeys = sessionUser?.account?.effectivePermissionKeys ?? [];
   const canManageTermination = isAdminView || permissionKeys.includes("employees.department.manage");
-  const terminationResult = employee && canManageTermination && activeTab === "overview"
-    ? await getEmployeeTermination(employee.id)
-    : null;
+  const [terminationResult, rewards] = await Promise.all([
+    employee && canManageTermination && activeTab === "overview" ? getEmployeeTermination(employee.id) : null,
+    employee && (activeTab === "overview" || (isAdminView && activeTab === "furlough")) ? getEmployeeRewards(employee.id) : undefined
+  ]);
   // Phase 4 task 3: the records (identity, bank, relatives…) only for the resume tab, where they show.
   const recordsResult = employee && activeTab === "resume" ? await getEmployeeRecords(employee.id) : null;
   // Phase 4 task 4: the salary history only for the work tab; left out when the viewer may not see it.
@@ -484,6 +486,7 @@ async function UserProfile({
         ) : <p className="account-api-banner" role="alert">{terminationResult.error}</p>)}
         records={recordsResult?.ok ? recordsResult.data : null}
         recordsError={recordsResult && !recordsResult.ok ? recordsResult.error : undefined}
+        rewards={rewards}
         salary={salary}
         workHistory={workHistory}
       />

@@ -36,7 +36,9 @@ import { Badge } from "@/components/ui/badge";
 import type { EmployeeDirectoryRecord } from "@/lib/employee-directory-api";
 import { EmployeeDocumentsPanel } from "@/components/user/employee-documents-panel";
 import { EmployeeRecordsPanels } from "@/components/user/employee-records-panels";
+import { EmployeeRewardsPanel } from "@/components/user/employee-rewards-panel";
 import { shown, type EmployeeRecords } from "@/lib/employee-records";
+import type { EmployeeRewardsResult } from "@/lib/employee-rewards";
 import type { SalaryComponent, SalaryHistory } from "@/lib/salary-profiles";
 import { WorkSalaryTabsPanel } from "./salary-history-panel";
 import { WorkHistoryTimeline } from "./work-history-timeline";
@@ -1654,7 +1656,7 @@ function LeaveUsageHistoryPanel() {
   );
 }
 
-function ProfileOverviewContent({ employee }: { employee?: EmployeeDirectoryRecord }) {
+function ProfileOverviewContent({ employee, rewards }: { employee?: EmployeeDirectoryRecord; rewards?: EmployeeRewardsResult }) {
   return (
     <section className="employee-profile-grid" aria-label="Tổng quan hồ sơ nhân sự">
       <div className="employee-profile-column">
@@ -1672,7 +1674,7 @@ function ProfileOverviewContent({ employee }: { employee?: EmployeeDirectoryReco
         <AwarenessPanel employee={employee} />
         <WorkEffectPanel employee={employee} />
         <FinancePanel employee={employee} />
-        <DisciplinePanel employee={employee} />
+        {employee && rewards ? <EmployeeRewardsPanel key={employee.id} employeeId={employee.id} employeeName={employee.fullName} result={rewards} /> : <DisciplinePanel employee={employee} />}
         <AssetPanel employee={employee} />
       </div>
     </section>
@@ -1782,6 +1784,7 @@ export function ProfileBoard({
   overviewActions,
   records,
   recordsError,
+  rewards,
   salary,
   workHistory,
   selfService,
@@ -1794,6 +1797,7 @@ export function ProfileBoard({
   overviewActions?: ReactNode;
   records?: EmployeeRecords | null;
   recordsError?: string;
+  rewards?: EmployeeRewardsResult;
   salary?: SalaryPanelData;
   workHistory?: WorkHistoryData;
   selfService?: ReactNode;
@@ -1811,7 +1815,7 @@ export function ProfileBoard({
       {resolvedActiveTab === "benefit" ? <ProfileBenefitContent employee={employee} /> : null}
       {resolvedActiveTab === "allowance" ? <ProfileAllowanceContent employee={employee} /> : null}
       {resolvedActiveTab === "furlough" ? <ProfileFurloughContent /> : null}
-      {resolvedActiveTab === "overview" ? <ProfileOverviewContent employee={employee} /> : null}
+      {resolvedActiveTab === "overview" ? <ProfileOverviewContent employee={employee} rewards={rewards} /> : null}
     </main>
   );
 }
