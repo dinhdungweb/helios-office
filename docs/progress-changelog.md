@@ -10,6 +10,12 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ## 2026-12-01
 
+### Phase 4 — Ghim cột thao tác danh sách nhân sự
+
+- HR-36 hoàn tất. Cột **Sửa hồ sơ** nằm ở mép phải vùng cuộn của bảng. Trên Safari với tài khoản HCNS đã kéo bảng từ đầu đến cuối, kiểm tra vị trí nút ở mức zoom 100% và 200%, mở đúng form sửa rồi thử chọn dòng và mở bộ lọc.
+- Đã đối chiếu thanh thao tác khi chọn hồ sơ trên 1Office Trial. Thao tác theo từng dòng trên bản mẫu được mô tả trong [hướng dẫn Hồ sơ nhân sự 1Office](https://1office.vn/support_feature/ho-so-nhan-su-4). Helios giữ nút sửa có sẵn và ghim cột theo HR-36. Khi thiếu chiều ngang, dải thao tác toolbar cuộn riêng để tránh chồng lên số bản ghi và phân trang.
+- Tiếp theo là CT-15, import / export hợp đồng.
+
 ### Phase 4 — Lịch sử thay đổi hồ sơ nhân sự
 
 - HR-34 hoàn tất. HCNS có quyền trong phạm vi mở **Nhân sự → hồ sơ → Lịch sử thay đổi** để xem thời điểm, người thực hiện, thao tác và giá trị trước/sau của các trường công việc được phép. Dữ liệu cá nhân chỉ hiện tên mục thay đổi.

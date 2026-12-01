@@ -602,8 +602,8 @@ modules:
       - id: HR-36
         title: Ghim cột thao tác (nút sửa) bên phải bảng danh sách nhân sự
         ui: /apps/personnel-profile-profile
-        status: todo
-        note: Bảng rộng, phải cuộn ngang mới thấy nút sửa
+        status: done
+        note: "Cột Sửa ghim ở mép phải vùng cuộn khi có quyền sửa hồ sơ. Toolbar giữ bộ lọc, số bản ghi và phân trang tách khỏi dải thao tác cuộn ngang."
       - id: HR-37
         title: Giấy tờ tuỳ thân (CCCD, hộ chiếu, visa, giấy phép lao động), mã số thuế, số BHXH — mã hoá
         api: ["GET /employees/:id/records", "GET /employees/:id/identity", "POST /employees/:id/identity-documents", "PATCH /employees/:id/identity-documents/:documentId", "DELETE /employees/:id/identity-documents/:documentId", "PUT /employees/:id/tax-insurance"]

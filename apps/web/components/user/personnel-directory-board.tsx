@@ -474,7 +474,7 @@ export function PersonnelDirectoryBoard({ canEdit, data, importType, query }: {
               <th scope="col">Ngày sinh</th>
               <th scope="col">Giới tính</th>
               <th scope="col">Ngày tạo TK HOffice</th>
-              {canEdit ? <th scope="col"><span className="sr-only">Tác vụ</span></th> : null}
+              {canEdit ? <th className="personnel-directory-action-cell" scope="col"><span className="sr-only">Tác vụ</span></th> : null}
             </tr>
           </thead>
           <tbody>
@@ -506,7 +506,7 @@ export function PersonnelDirectoryBoard({ canEdit, data, importType, query }: {
                 <td>--</td>
                 <td>--</td>
                 <td>{formatDate(accountCreatedDate(employee))}</td>
-                {canEdit ? <td>
+                {canEdit ? <td className="personnel-directory-action-cell">
                   <button
                     className="icon-button"
                     type="button"

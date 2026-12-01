@@ -24,7 +24,7 @@
 
 ## Việc tiếp theo (theo thứ tự)
 
-1. **Phase 4 task 11**. HR-07, HR-20 đến HR-22, HR-29 và HR-31 đến HR-34 đã xong. Tiếp theo là HR-36 (ghim cột thao tác bên phải danh sách hồ sơ), rồi CT-15 (export hợp đồng). Phụ lục hợp đồng hiện ghi điều khoản vào quá trình công tác. Áp điều khoản vào hồ sơ vẫn còn mở, riêng quyết định điều chuyển đã có.
+1. **Phase 4 task 11**. HR-07, HR-20 đến HR-22, HR-29, HR-31 đến HR-34 và HR-36 đã xong. Tiếp theo là CT-15 (import / export hợp đồng). Phụ lục hợp đồng hiện ghi điều khoản vào quá trình công tác. Áp điều khoản vào hồ sơ vẫn còn mở, riêng quyết định điều chuyển đã có.
    - HR-34 thêm tab **Lịch sử thay đổi** trên hồ sơ quản lý. API kiểm tra `employees.department.manage` trong phạm vi. Chỉ các giá trị công việc nằm trong danh sách cho phép được hiển thị trước và sau.
    - HR-33 đã chuyển phản hồi mặc định của `GET /employees` sang phân trang. Các màn cần mảng cũ dùng `?view=legacy`. Bộ lọc hồ sơ nằm trên URL và cũng được áp dụng khi export.
    - Để dùng đơn Task 9, quản trị mở Cài đặt quy trình duyệt, bật loại “Đề nghị cập nhật hồ sơ” và chỉ định HCNS có quyền trong phạm vi. Đơn giấy tờ, thuế, BHXH và tài khoản ngân hàng cần quyền quản lý dữ liệu nhạy cảm. Giao diện cấu hình loại mới còn cần kiểm tra trực tiếp trên Safari.

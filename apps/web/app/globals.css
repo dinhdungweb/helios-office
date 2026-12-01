@@ -6116,6 +6116,16 @@
   overflow: visible;
 }
 
+.personnel-directory-toolbar .admin-user-toolbar-left,
+.personnel-directory-toolbar .admin-user-toolbar-actions > :is(a, button) {
+  flex: 0 0 auto;
+}
+
+.personnel-directory-toolbar .admin-user-toolbar-actions {
+  flex: 0 1 auto;
+  justify-content: flex-start;
+}
+
 .personnel-list-filter-panel {
   position: absolute;
   inset-block-start: calc(100% + var(--space-4));
@@ -6131,7 +6141,7 @@
   box-shadow: var(--shadow-popover);
 }
 
-.personnel-list-filter-panel .leave-control {
+.personnel-list-filter-panel .form-field .leave-control {
   min-height: 36px;
 }
 
@@ -6163,6 +6173,27 @@
 .personnel-directory-table th:nth-child(13),
 .personnel-directory-table td:nth-child(13) {
   min-width: 170px;
+}
+
+.personnel-directory-table .personnel-directory-action-cell {
+  position: sticky;
+  inset-inline-end: 0;
+  z-index: 1;
+  width: 52px;
+  min-width: 52px;
+  padding-inline: var(--space-4);
+  background-color: var(--color-surface-muted);
+  box-shadow: -1px 0 var(--color-border-subtle);
+  text-align: center;
+}
+
+.personnel-directory-table thead .personnel-directory-action-cell {
+  z-index: 2;
+  background-color: var(--color-surface-strong);
+}
+
+.personnel-directory-table tbody tr:hover .personnel-directory-action-cell {
+  background-color: inherit;
 }
 
 .personnel-directory-code {
