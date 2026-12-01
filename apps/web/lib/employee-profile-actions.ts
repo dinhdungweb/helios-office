@@ -16,7 +16,7 @@ export type EmployeeCreateFormState = {
 const employeeCoreFields = new Set([
   "code", "fullName", "title", "positionId", "jobTitleId", "departmentId", "managerId",
   "startDate", "status", "employeeType", "officialStartDate", "avatarUrl", "attendanceCode",
-  "attendanceMode", "payrollTemplate", "standardWorkdays", "createAccount", "username",
+  "attendanceMode", "payrollTemplate", "standardWorkdays", "workEmail", "workPhone", "createAccount", "username",
   "initialPassword", "requirePasswordChange", "adminRole", "accountStatus",
   "permissionGroupId", "sendInviteEmail"
 ]);
@@ -212,6 +212,8 @@ export async function createEmployeeProfileAction(
       employeeType: readOptionalString(formData, "employeeType"),
       officialStartDate: readOptionalString(formData, "officialStartDate"),
       avatarUrl: readOptionalString(formData, "avatarUrl"),
+      workEmail: readOptionalString(formData, "workEmail"),
+      workPhone: readOptionalString(formData, "workPhone"),
       attendanceCode: readOptionalString(formData, "attendanceCode"),
       attendanceMode: readOptionalString(formData, "attendanceMode"),
       payrollTemplate: readOptionalString(formData, "payrollTemplate"),

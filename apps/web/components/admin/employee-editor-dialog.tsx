@@ -205,6 +205,18 @@ export function EmployeeEditorDialog({
         </div>
 
         <fieldset className="account-dialog-permissions employee-directory-fieldset">
+          <legend>Liên hệ công việc (hiển thị trong danh bạ)</legend>
+          <div className="account-dialog-grid">
+            <FormField label="Email công việc">
+              <FormInput name="workEmail" type="email" maxLength={254} defaultValue={employee.workEmail ?? ""} />
+            </FormField>
+            <FormField label="Số điện thoại nội bộ">
+              <FormInput name="workPhone" type="tel" maxLength={32} defaultValue={employee.workPhone ?? ""} />
+            </FormField>
+          </div>
+        </fieldset>
+
+        <fieldset className="account-dialog-permissions employee-directory-fieldset">
           <legend>Cấu hình chấm công & lương</legend>
           <div className="account-dialog-grid">
             <FormField label="Mã chấm công">

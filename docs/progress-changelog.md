@@ -10,6 +10,13 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ## 2026-12-01
 
+### Phase 4 — Danh bạ nhân viên
+
+- HR-32 hoàn tất. Nhân viên mở **Bảng chức năng → HRM → Danh bạ nhân viên** để tra theo tên, mã, chức danh hoặc phòng ban. Trang chỉ hiển thị thông tin công việc của nhân viên còn làm việc. HCNS cập nhật email công việc và số điện thoại nội bộ trong form hồ sơ. Hai trường này để trống trên hồ sơ cũ cho đến khi được nhập.
+- Bộ chọn người theo dõi, chuyển tiếp duyệt và nhận ủy quyền dùng `GET /directory`. Hai API cũ vẫn tương thích và được lên lịch bỏ ở Phase 9. Migration `20261201150000_employee_directory_contacts` đã áp trên DB dev.
+- Đã đối chiếu bố cục danh sách hồ sơ trên 1Office Trial bằng phiên HCNS. Chưa thấy màn danh bạ dành riêng cho nhân viên thường trong phiên Trial. Trên Safari cục bộ đã mở danh bạ từ menu bằng tài khoản nhân viên, tìm được đúng hồ sơ thử, kiểm tra trạng thái trống và thấy kết quả ở cả bộ chọn người theo dõi lẫn ủy quyền. API dev xác nhận phân quyền, phân trang, liên hệ công việc và tương thích với hai route cũ. Đã dọn hai hồ sơ thử.
+- Tiếp theo là HR-33, lọc, tìm kiếm và phân trang phía máy chủ cho màn quản lý hồ sơ.
+
 ### Dashboard Nhân sự — Bố cục và thao tác báo cáo
 
 - RP-02: Đối chiếu trực tiếp trên 1Office Trial bằng phiên HCNS. Tách Báo cáo, Báo cáo chỉ số, Tổng hợp và Tổng quan. Báo cáo mới mở ở trạng thái trống trước khi thêm widget. Báo cáo chỉ số và Tổng hợp hiển thị thẻ số liệu và biểu đồ từ API nhân sự, hợp đồng theo quyền.

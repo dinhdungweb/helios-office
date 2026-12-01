@@ -14,7 +14,6 @@ import { CheckinOutRequestCreateBoard } from "@/components/user/checkin-out-requ
 import { EmployeeTerminationPanel } from "@/components/user/employee-termination-panel";
 import { redirect } from "next/navigation";
 import { OvertimeRequestCreateBoard } from "@/components/user/overtime-request-create-board";
-import { PersonnelDirectoryBoard } from "@/components/user/personnel-directory-board";
 import { MyProfile } from "@/components/user/my-profile";
 import { ProfileBoard, type ProfileTabKey } from "@/components/user/profile-board";
 import { ResignationRequestCreateBoard } from "@/components/user/resignation-request-create-board";
@@ -34,7 +33,7 @@ import { getPersonnelContractDirectoryData } from "@/lib/personnel-contract-dire
 import { getRequestList } from "@/lib/request-api";
 import { getHolidayData } from "@/lib/shift-api";
 import { announcements } from "@/lib/mock-data";
-import { getEmployeeDirectoryData, getEmployeeImportType } from "@/lib/employee-directory-api";
+import { getEmployeeDirectoryData } from "@/lib/employee-directory-api";
 import { getEmployeeTermination } from "@/lib/employee-lifecycle-api";
 import { getEmployeeRecords } from "@/lib/employee-records-api";
 import { getEmployeeRewards } from "@/lib/employee-rewards-api";
@@ -459,16 +458,6 @@ async function UserProfile({
   );
 }
 
-async function UserPersonnelDirectory() {
-  const [data, importType] = await Promise.all([getEmployeeDirectoryData(), getEmployeeImportType()]);
-
-  return (
-    <UserFrame activeModule="hcns-employees" showSearch title="Danh sách nhân sự">
-      <PersonnelDirectoryBoard data={data} importType={importType} />
-    </UserFrame>
-  );
-}
-
 function resolveProfileTab(params?: { customMenu?: string; profileTab?: string; tab?: string }): ProfileTabKey {
   if (
     params?.customMenu === "user-board-profile-resume" ||
@@ -569,7 +558,7 @@ export default async function UserPage({ searchParams }: UserPageProps) {
     params?.customMenu === "personnel-profile" ||
     params?.customMenu === "hcns-employees"
   ) {
-    return <UserPersonnelDirectory />;
+    redirect("/apps/personnel-profile-profile");
   }
 
   if (

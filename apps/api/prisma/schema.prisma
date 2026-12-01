@@ -330,6 +330,8 @@ model Employee {
   endDate                   DateTime?
   employeeType              String?
   avatarUrl                 String?
+  workEmail                 String?
+  workPhone                 String?
   attendanceCode            String?                      @unique
   attendanceMode            String?
   payrollTemplate           String?

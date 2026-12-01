@@ -24,6 +24,7 @@ export type UserModuleKey =
   | "attendance"
   | "payroll"
   | "requests"
+  | "directory"
   | "profile"
   | "loans"
   | "settings"

@@ -584,7 +584,8 @@ modules:
         title: Danh bạ nhân viên cho user thường (giới hạn trường)
         api: ["GET /directory"]
         ui: /apps/personnel-profile-profile
-        status: todo
+        status: done
+        note: "Mở từ Bảng chức năng → HRM → Danh bạ nhân viên. Kết quả phân trang chỉ có thông tin công việc. Bộ chọn người theo dõi, chuyển tiếp và ủy quyền dùng chung API. Hai route chọn người cũ giữ tương thích đến Phase 9."
       - id: HR-33
         title: Lọc / tìm kiếm / phân trang server-side cho danh sách hồ sơ
         status: todo

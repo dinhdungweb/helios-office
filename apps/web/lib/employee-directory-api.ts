@@ -15,6 +15,8 @@ export type EmployeeDirectoryRecord = {
   endDate?: string | null;
   employeeType?: string | null;
   avatarUrl?: string | null;
+  workEmail?: string | null;
+  workPhone?: string | null;
   attendanceCode?: string | null;
   attendanceMode?: string | null;
   payrollTemplate?: string | null;
@@ -78,6 +80,25 @@ export type EmployeeDirectoryData = {
   error?: string;
 };
 
+export type DirectoryEntry = {
+  id: string;
+  code: string;
+  fullName: string;
+  title: string;
+  department: { name: string };
+  workEmail: string | null;
+  workPhone: string | null;
+  avatarUrl: string | null;
+};
+
+export type DirectoryPage = {
+  items: DirectoryEntry[];
+  total: number;
+  page: number;
+  limit: number;
+  pageCount: number;
+};
+
 type ApiEmployee = Omit<EmployeeDirectoryRecord, "name" | "fullName" | "status"> & {
   fullName?: string;
   name?: string;
@@ -126,6 +147,11 @@ async function requestJson<T>(path: string) {
   }
 
   return response.json() as Promise<T>;
+}
+
+export function getWorkDirectory(q: string, page: number) {
+  const params = new URLSearchParams({ q, page: String(page) });
+  return requestJson<DirectoryPage>(`/directory?${params}`).catch(() => null);
 }
 
 function normalizeEmployee(employee: ApiEmployee): EmployeeDirectoryRecord {

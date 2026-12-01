@@ -107,6 +107,8 @@ export async function updateEmployeeDirectoryAction(
       status: readRequiredString(formData, "status"),
       employeeType: readNullableString(formData, "employeeType"),
       avatarUrl: readNullableString(formData, "avatarUrl"),
+      workEmail: formData.has("workEmail") ? readNullableString(formData, "workEmail") : undefined,
+      workPhone: formData.has("workPhone") ? readNullableString(formData, "workPhone") : undefined,
       startDate: readRequiredString(formData, "startDate"),
       officialStartDate: readNullableString(formData, "officialStartDate"),
       endDate: readNullableString(formData, "endDate"),

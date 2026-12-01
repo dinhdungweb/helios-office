@@ -6,6 +6,7 @@ import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import type { ResolvedScope } from "../../common/data-scope/data-scope.types";
 import { paginated, pageArgs, sortArgs } from "../../common/pagination/list-query";
 import { PrismaService } from "../../common/prisma/prisma.service";
+import { directoryParticipants } from "../directory/directory.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { ApprovalEngineService, type EngineActor, type Notice } from "../approvals/engine/approval-engine.service";
 import { defaultFlow, parseFlow } from "../approvals/engine/flow";
@@ -184,12 +185,7 @@ export class RequestsService {
   }
 
   async participants(user: AuthenticatedUser) {
-    const actor = this.actor(user);
-    return this.prisma.employee.findMany({
-      where: { id: { not: actor.employeeId }, status: { in: ["active", "onboarding", "offboarding"] }, userAccount: { accountStatus: "active" } },
-      select: { id: true, fullName: true, code: true },
-      orderBy: [{ fullName: "asc" }, { id: "asc" }]
-    });
+    return directoryParticipants(this.prisma, user);
   }
 
   async updateFollowers(user: AuthenticatedUser, id: string, dto: RequestFollowersDto) {

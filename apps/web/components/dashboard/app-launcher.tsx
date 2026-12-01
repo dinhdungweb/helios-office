@@ -60,6 +60,7 @@ const launcherSections: LauncherSection[] = [
       { label: "Đơn từ", icon: ClipboardText, tone: "blue" },
       { label: "Tuyển dụng", icon: UsersThree, tone: "red" },
       { label: "Nhân sự", icon: Users, tone: "green", href: "/apps/personnel/board" },
+      { label: "Danh bạ nhân viên", icon: UsersThree, tone: "green", href: "/apps/personnel-profile-profile?view=directory" },
       { label: "Đánh giá", icon: FileText, tone: "orange" },
       { label: "IVAN", icon: Umbrella, tone: "purple" },
       { label: "Đào tạo", icon: GraduationCap, tone: "red" },

@@ -24,12 +24,12 @@
 
 ## Việc tiếp theo (theo thứ tự)
 
-1. **Phase 4 task 11**. HR-07, HR-20 đến HR-22, HR-29 và HR-31 đã xong. Tiếp theo là HR-32 (danh bạ và gộp các route chọn người), HR-33 (tìm kiếm), HR-34 (lịch sử hồ sơ), HR-36 (ghim cột) và CT-15 (export hợp đồng). Còn mở: phụ lục hợp đồng chưa tự áp điều khoản (phòng ban…) vào hồ sơ — hiện chỉ ghi vào quá trình công tác; quyết định điều chuyển thì có áp.
+1. **Phase 4 task 11**. HR-07, HR-20 đến HR-22, HR-29, HR-31 và HR-32 đã xong. Tiếp theo là HR-33 (lọc, tìm kiếm và phân trang danh sách hồ sơ quản lý), HR-34 (lịch sử hồ sơ), HR-36 (ghim cột) và CT-15 (export hợp đồng). Phụ lục hợp đồng hiện ghi điều khoản vào quá trình công tác. Áp điều khoản vào hồ sơ vẫn còn mở, riêng quyết định điều chuyển đã có.
    - Để dùng đơn Task 9, quản trị mở Cài đặt quy trình duyệt, bật loại “Đề nghị cập nhật hồ sơ” và chỉ định HCNS có quyền trong phạm vi. Đơn giấy tờ, thuế, BHXH và tài khoản ngân hàng cần quyền quản lý dữ liệu nhạy cảm. Giao diện cấu hình loại mới còn cần kiểm tra trực tiếp trên Safari.
    - Thử giao diện task 7 (2026-11-30) còn để lại: khung "Chuyển tiếp duyệt" ở trang chi tiết đơn luôn mở, ô chọn kiểu trình duyệt kéo hết chiều ngang (có từ trước); nút "Huỷ đơn" vẫn hiện với quyết định đã áp (bấm thì báo không huỷ được); người lập quyết định có thể chọn chính mình; khung "Danh sách hợp đồng" trong hồ sơ ghi phòng ban hiện tại của nhân sự thay vì phòng ban trên hợp đồng.
    - Engine: bước duyệt có thể không có người nhận khi người lập không có quản lý và admin dự phòng không gắn hồ sơ (gặp khi thử quyết định do Hải Anh lập) — cần cấu hình quy trình cho loại "Quyết định nhân sự" hoặc gắn admin với một hồ sơ. Trước khi làm UI: xem chức năng tương ứng trên https://trial.1office.vn/ (Claude in Chrome, trình duyệt "Browser 2" — máy khác, đã đăng nhập 1Office). Thử giao diện local trên "Browser 1" (máy này, http://localhost:3000, tài khoản thử trong .env).
    - Môi trường thật: chạy `npm run migrate:profile-data -w @helios/api -- --dry-run` trên bản sao DB trước, rồi chạy thật. Thoát mã 1 nếu còn hồ sơ trùng số (HR xử lý rồi chạy lại).
-2. Chủ dự án xác nhận: OT tính theo giờ duyệt (chưa đối chiếu giờ chấm); đổi ca chưa có đổi với đồng nghiệp; gộp hai danh bạ chọn người `GET /requests/participants` và `GET /delegations/candidates` (đề xuất: làm cùng danh bạ HR-32).
+2. Chủ dự án xác nhận OT tính theo giờ duyệt. Đối chiếu giờ chấm và đổi ca với đồng nghiệp vẫn còn mở. HR-32 đã chuyển các bộ chọn người sang `GET /directory`. Hai route cũ dùng chung truy vấn tới khi dọn ở Phase 9.
 3. Chưa gửi thử email quy trình qua SMTP thật (AP-26).
 4. **Đóng Phase 2** khi có dữ liệu thật cho task 24.
 

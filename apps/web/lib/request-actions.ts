@@ -126,7 +126,7 @@ export async function deleteLeaveTypeAction(id: string) {
 export type DelegationInput = { delegatorId?: string; delegateId: string; fromDate: string; toDate: string; requestTypes: string[]; note?: string };
 
 export async function searchDelegatesAction(q: string) {
-  return call<DelegationPerson[]>(`/delegations/candidates?q=${encodeURIComponent(q)}`, "GET");
+  return call<DelegationPerson[]>(`/directory?purpose=delegation&q=${encodeURIComponent(q)}`, "GET");
 }
 
 export async function createDelegationAction(input: DelegationInput) {

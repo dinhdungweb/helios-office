@@ -22,7 +22,7 @@ export class DelegationsController {
   }
 
   @Get("candidates")
-  @ApiOkResponse({ description: "People who can receive a delegation: name, code, title and department of working employees (at most 20)." })
+  @ApiOkResponse({ description: "Compatibility route. Use GET /directory?purpose=delegation. Scheduled for removal in Phase 9." })
   candidates(@Query() query: CandidateQueryDto) {
     return this.delegations.candidates(query.q);
   }

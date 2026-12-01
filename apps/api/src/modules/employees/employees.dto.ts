@@ -14,6 +14,8 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  Matches,
+  MaxLength,
   Min,
   MinLength,
   ValidateNested
@@ -155,6 +157,18 @@ export class CreateEmployeeDto {
   @IsString()
   avatarUrl?: string;
 
+  @ApiPropertyOptional({ description: "Work email visible in the employee directory." })
+  @IsOptional()
+  @IsEmail()
+  @MaxLength(254)
+  workEmail?: string;
+
+  @ApiPropertyOptional({ description: "Work phone or internal extension visible in the employee directory." })
+  @IsOptional()
+  @Matches(/^\+?[0-9](?:[0-9 .()-]*[0-9])?$/)
+  @MaxLength(32)
+  workPhone?: string;
+
   @ApiPropertyOptional({ example: "HL-006" })
   @IsOptional()
   @IsString()
@@ -283,6 +297,18 @@ export class UpdateEmployeeDto {
   @IsOptional()
   @IsString()
   avatarUrl?: string | null;
+
+  @ApiPropertyOptional({ description: "Work email visible in the employee directory.", nullable: true })
+  @IsOptional()
+  @IsEmail()
+  @MaxLength(254)
+  workEmail?: string | null;
+
+  @ApiPropertyOptional({ description: "Work phone or internal extension visible in the employee directory.", nullable: true })
+  @IsOptional()
+  @Matches(/^\+?[0-9](?:[0-9 .()-]*[0-9])?$/)
+  @MaxLength(32)
+  workPhone?: string | null;
 
   @ApiPropertyOptional({ example: "HL-006", nullable: true })
   @IsOptional()

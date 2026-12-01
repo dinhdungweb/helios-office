@@ -87,7 +87,7 @@ export function getDelegations(scope: "mine" | "all" = "mine") {
 }
 
 export function getRequestParticipants() {
-  return requestJson<{ id: string; fullName: string; code: string }[]>("/requests/participants");
+  return requestJson<{ id: string; fullName: string; code: string }[]>("/directory?purpose=participants");
 }
 
 // LV-25: who is away in a department over a month.

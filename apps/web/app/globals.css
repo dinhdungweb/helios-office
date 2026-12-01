@@ -6160,6 +6160,61 @@
   font-size: 12px;
 }
 
+.work-directory-page {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.work-directory-toolbar,
+.work-directory-paging {
+  flex-wrap: wrap;
+}
+
+.work-directory-toolbar {
+  padding-block: var(--space-5);
+}
+
+.work-directory-search,
+.work-directory-person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.work-directory-search {
+  flex: 0 1 380px;
+  min-width: 0;
+}
+
+.work-directory-search .form-input {
+  min-height: 32px;
+}
+
+.work-directory-search button {
+  flex: none;
+}
+
+.admin-user-table.work-directory-table {
+  min-width: 790px;
+}
+
+.work-directory-table td:first-child,
+.work-directory-table th:first-child {
+  width: auto;
+  text-align: left;
+}
+
+.work-directory-avatar {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+}
+
+.work-directory-avatar img {
+  position: absolute;
+  inset: 0;
+  object-fit: cover;
+}
+
 .personnel-contract-directory-page {
   grid-template-rows: auto auto minmax(0, 1fr);
   padding: 0;

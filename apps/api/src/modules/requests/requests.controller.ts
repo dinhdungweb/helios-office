@@ -30,6 +30,7 @@ export class RequestsController {
   }
 
   @Get("participants")
+  @ApiOkResponse({ description: "Compatibility route. Use GET /directory?purpose=participants. Scheduled for removal in Phase 9." })
   participants(@CurrentUser() user: AuthenticatedUser) {
     return this.requests.participants(user);
   }

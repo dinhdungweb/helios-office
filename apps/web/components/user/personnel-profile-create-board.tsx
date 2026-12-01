@@ -597,6 +597,13 @@ export function PersonnelProfileCreateBoard({ data, salaryComponents = [], contr
           </div>
         </Section>
 
+        <Section title="Liên hệ công việc (hiển thị trong danh bạ)">
+          <div className="personnel-create-grid personnel-create-grid--contact">
+            <TextField label="Email công việc" name="workEmail" type="email" />
+            <TextField label="Số điện thoại nội bộ" name="workPhone" type="tel" />
+          </div>
+        </Section>
+
         <Section title="Thông tin gia đình & người phụ thuộc">
           <RepeatableRows group="family" rowClassName="personnel-create-wide-row personnel-create-wide-row--family" addLabel="Thêm người thân" removeLabel="Xóa người thân">
             {(name) => (
