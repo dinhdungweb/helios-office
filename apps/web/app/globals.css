@@ -21583,15 +21583,17 @@ small {
 }
 
 .profile-rewards-empty,
-.profile-rewards-list {
+.profile-disciplines-empty,
+.profile-rewards-list,
+.profile-disciplines-list {
   margin: 0;
 }
 
-.profile-rewards-empty {
+:is(.profile-rewards-empty, .profile-disciplines-empty) {
   color: var(--color-text-secondary);
 }
 
-.profile-rewards-list {
+:is(.profile-rewards-list, .profile-disciplines-list) {
   padding: 0;
   list-style: none;
   overflow-wrap: anywhere;
@@ -21602,18 +21604,22 @@ small {
   background: var(--color-success-soft);
 }
 
-.employee-reward-dialog {
+:is(.employee-reward-dialog, .employee-discipline-dialog) {
   width: min(620px, calc(100vw - 32px));
 }
 
-.employee-reward-fields {
+:is(.employee-reward-fields, .employee-discipline-fields) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-7);
 }
 
+.employee-discipline-fields {
+  align-items: start;
+}
+
 @media (max-width: 480px) {
-  .employee-reward-fields {
+  :is(.employee-reward-fields, .employee-discipline-fields) {
     grid-template-columns: minmax(0, 1fr);
   }
 }

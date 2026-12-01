@@ -5,6 +5,7 @@ import { UserFrame } from "@/components/user/user-frame";
 import { getMyContracts, getMyProfile } from "@/lib/my-profile-api";
 import { getWorkHistory } from "@/lib/work-history-api";
 import { getEmployeeRewards } from "@/lib/employee-rewards-api";
+import { getEmployeeDisciplines } from "@/lib/employee-disciplines-api";
 
 export async function MyProfile({ activeTab = "overview" }: { activeTab?: ProfileTabKey }) {
   if (activeTab === "furlough") redirect("/user/requests/balances");
@@ -22,9 +23,10 @@ export async function MyProfile({ activeTab = "overview" }: { activeTab?: Profil
     );
   }
 
-  const [work, rewards] = await Promise.all([
+  const [work, rewards, disciplines] = await Promise.all([
     activeTab === "work" ? getWorkHistory(data.employee.id) : null,
-    activeTab === "overview" ? getEmployeeRewards(data.employee.id) : undefined
+    activeTab === "overview" ? getEmployeeRewards(data.employee.id) : undefined,
+    activeTab === "overview" ? getEmployeeDisciplines(data.employee.id) : undefined
   ]);
   return (
     <UserFrame activeModule="profile" title={data.employee.fullName}>
@@ -36,6 +38,10 @@ export async function MyProfile({ activeTab = "overview" }: { activeTab?: Profil
         salary={{ history: { ...data.salary, permissions: { ...data.salary.permissions, canManage: false } }, components: [] }}
         workHistory={work ? work.ok ? { history: work.data } : { history: null, error: work.error } : undefined}
         rewards={rewards?.ok ? { ok: true, data: { ...rewards.data, permissions: { ...rewards.data.permissions, canAdd: false, canSetAmount: false } } } : rewards}
+        disciplines={disciplines?.ok ? {
+          ok: true,
+          data: { ...disciplines.data, penalties: [], permissions: { ...disciplines.data.permissions, canAdd: false, canSetCompensation: false } }
+        } : disciplines}
         ownContracts={contracts?.data}
         ownContractsError={contracts?.error}
       />

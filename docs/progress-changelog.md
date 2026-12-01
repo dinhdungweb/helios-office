@@ -10,6 +10,12 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ## 2026-12-01
 
+### Phase 4 — Kỷ luật theo nhân sự
+
+- Task 11 (HR-21) hoàn tất. Tab **Thông tin chung** có khung **Kỷ luật**. Form đối chiếu các trường trên quyết định mẫu 1Office Trial và cho chọn hình thức đang hoạt động từ danh mục HR-14. Tên hình thức trên bản ghi cũ được giữ khi mục danh mục đổi tên hoặc bị gỡ. Hình thức thực thi là thông tin ghi nhận trên hồ sơ.
+- Nhân viên đọc bản ghi của mình. Quyền quản lý hồ sơ được kiểm tra theo phạm vi. Mức bồi hoàn được mã hóa và chỉ hiện với chính nhân viên hoặc người có quyền lương trong phạm vi. Thêm bản ghi có audit và chặn số quyết định trùng.
+- Đã áp migration `20261201040000_employee_disciplines` trên DB dev. Dùng Safari chọn hình thức và ngày, lưu một bản ghi giả lập, rồi xác nhận lịch sử còn hiển thị khi mục danh mục thử bị gỡ. API cục bộ xác nhận phân quyền, kiểm tra danh mục, mã hóa và audit. Đã dọn dữ liệu thử. Typecheck, 657 unit test, 62 E2E và audit strict đạt. Tiếp theo là HR-22 — Gán phúc lợi.
+
 ### Phase 4 — Khen thưởng theo nhân sự
 
 - Task 11 (HR-20) hoàn tất. Thêm khung **Khen thưởng** trong tab **Thông tin chung** của hồ sơ. Form ghi số và ngày quyết định, ngày hiệu lực, cấp ra quyết định, hình thức, lý do và thông tin thanh toán. Đã đối chiếu form và lựa chọn với **Nhân sự → Quyết định** trên 1Office Trial. Kiểu thanh toán được lưu để theo dõi trên hồ sơ.

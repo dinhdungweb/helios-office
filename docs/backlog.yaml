@@ -512,7 +512,9 @@ modules:
       - id: HR-21
         title: Kỷ luật theo nhân sự
         api: ["GET /employees/:id/disciplines", "POST /employees/:id/disciplines"]
-        status: todo
+        ui: /user?customMenu=employee-profile&employeeId=…
+        status: done
+        note: Tab Thông tin chung hiển thị các quyết định đã ghi. Người có quyền quản lý hồ sơ trong phạm vi chọn hình thức đang hoạt động từ HR-14. Bản ghi lưu tên tại thời điểm lập quyết định. Mức bồi hoàn được mã hóa và phân quyền theo quyền lương. Thao tác thêm có audit. Hình thức thực thi được ghi nhận trên hồ sơ.
         depends: [HR-14]
       - id: HR-22
         title: Gán phúc lợi / gói phúc lợi cho nhân sự

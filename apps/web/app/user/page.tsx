@@ -39,6 +39,7 @@ import { getEmployeeDirectoryData } from "@/lib/employee-directory-api";
 import { getEmployeeTermination } from "@/lib/employee-lifecycle-api";
 import { getEmployeeRecords } from "@/lib/employee-records-api";
 import { getEmployeeRewards } from "@/lib/employee-rewards-api";
+import { getEmployeeDisciplines } from "@/lib/employee-disciplines-api";
 import { getSalaryComponents, getSalaryHistory } from "@/lib/salary-profiles-api";
 import { getWorkHistory } from "@/lib/work-history-api";
 import { getMyAttendanceData, getMyMonthConfirmation, getMyShiftSchedule, resolveAttendanceMonth } from "@/lib/attendance-api";
@@ -434,9 +435,11 @@ async function UserProfile({
   const isAdminView = Boolean(employee && sessionUser?.account?.adminRole === "system_admin");
   const permissionKeys = sessionUser?.account?.effectivePermissionKeys ?? [];
   const canManageTermination = isAdminView || permissionKeys.includes("employees.department.manage");
-  const [terminationResult, rewards] = await Promise.all([
+  const isOverview = activeTab === "overview" || (isAdminView && activeTab === "furlough");
+  const [terminationResult, rewards, disciplines] = await Promise.all([
     employee && canManageTermination && activeTab === "overview" ? getEmployeeTermination(employee.id) : null,
-    employee && (activeTab === "overview" || (isAdminView && activeTab === "furlough")) ? getEmployeeRewards(employee.id) : undefined
+    employee && isOverview ? getEmployeeRewards(employee.id) : undefined,
+    employee && isOverview ? getEmployeeDisciplines(employee.id) : undefined
   ]);
   // Phase 4 task 3: the records (identity, bank, relatives…) only for the resume tab, where they show.
   const recordsResult = employee && activeTab === "resume" ? await getEmployeeRecords(employee.id) : null;
@@ -487,6 +490,7 @@ async function UserProfile({
         records={recordsResult?.ok ? recordsResult.data : null}
         recordsError={recordsResult && !recordsResult.ok ? recordsResult.error : undefined}
         rewards={rewards}
+        disciplines={disciplines}
         salary={salary}
         workHistory={workHistory}
       />

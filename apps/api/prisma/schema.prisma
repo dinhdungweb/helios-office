@@ -362,6 +362,7 @@ model Employee {
   salaryProfiles            SalaryProfile[]
   workHistory               EmployeeWorkHistory[]
   rewards                   EmployeeReward[]
+  disciplines               EmployeeDiscipline[]
   terminations              EmployeeTermination[]
   attendanceRawLogs         AttendanceRawLog[]
   attendanceDays            AttendanceDay[]
@@ -417,6 +418,33 @@ model EmployeeReward {
 
   @@unique([employeeId, decisionNumber])
   @@index([employeeId, effectiveDate, createdAt])
+}
+
+enum EmployeeDisciplineExecution {
+  settled
+  payroll
+}
+
+model EmployeeDiscipline {
+  id               String                       @id @default(uuid())
+  employeeId       String
+  employee         Employee                     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  penaltyId        String?
+  penalty          InternalPenalty?             @relation(fields: [penaltyId], references: [id], onDelete: SetNull)
+  // Preserve the decision's wording when the catalog entry is changed or removed.
+  penaltyName      String
+  decisionNumber   String
+  decisionDate     DateTime                     @db.Date
+  effectiveDate    DateTime                     @db.Date
+  issuingAuthority String?
+  reason           String?
+  compensation     String?
+  execution        EmployeeDisciplineExecution?
+  createdAt        DateTime                     @default(now())
+
+  @@unique([employeeId, decisionNumber])
+  @@index([employeeId, effectiveDate, createdAt])
+  @@index([penaltyId])
 }
 
 model Department {
@@ -811,6 +839,7 @@ model InternalPenalty {
   archivedAt  DateTime?
   createdById String?
   createdBy   Employee?        @relation("InternalPenaltyCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  disciplines EmployeeDiscipline[]
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
 
