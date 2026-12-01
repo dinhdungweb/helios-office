@@ -10,6 +10,12 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ## 2026-12-01
 
+### Dashboard Nhân sự — Bố cục và thao tác báo cáo
+
+- RP-02: Đối chiếu trực tiếp trên 1Office Trial bằng phiên HCNS. Tách Báo cáo, Báo cáo chỉ số, Tổng hợp và Tổng quan. Báo cáo mới mở ở trạng thái trống trước khi thêm widget. Báo cáo chỉ số và Tổng hợp hiển thị thẻ số liệu và biểu đồ từ API nhân sự, hợp đồng theo quyền.
+- Có bộ lọc nhiều phòng ban và kỳ ngày tạo, cùng màn thiết kế để thêm, gỡ, đổi thứ tự và lưu bố cục theo tài khoản. Tổng quan có các nhóm nghiệp vụ, sơ đồ nhiều nhánh, liên kết và thu phóng. Chia sẻ bố cục và các chỉ số chưa có nguồn dữ liệu vẫn thuộc RP-02.
+- Đã thử Safari bằng HCNS dev: áp phòng ban và đổi kỳ, kiểm tra thẻ và biểu đồ, thêm widget, lưu, tải lại, đổi nhóm nghiệp vụ và thử thu phóng. Đã dọn bố cục kiểm thử.
+
 ### Đối chiếu trang chủ của tài khoản HCNS
 
 - Đã kiểm tra trực tiếp trên Safari bằng tài khoản thử `helioskth` thuộc **CHEN INSPIRED HCNS** (Enterprise). Sau khi đăng nhập, tài khoản ở **Trang chủ cá nhân** tại `/user?customMenu=user-board-board`, với việc cá nhân, chấm công, lịch đào tạo và lịch sự kiện. Danh sách lịch sự kiện có các dòng sinh nhật.

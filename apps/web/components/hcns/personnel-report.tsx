@@ -1,48 +1,68 @@
-import { ResponsiveTable } from "@/components/ui/primitives";
-import type { HcnsDashboardData } from "@/lib/hcns-dashboard-api";
+import type { CSSProperties } from "react";
+import { Briefcase, FileClock, Users, UserStatus } from "@/lib/icons";
+import { widgetLabels } from "@/lib/personnel-board-config";
+import type { ChartGroup, PersonnelBoardData } from "@/lib/personnel-board-data";
 
-export function PersonnelReport({ data, detailed }: { data: HcnsDashboardData; detailed: boolean }) {
-  const widgets = new Set(data.visibleWidgets);
-  const report = [
-    { label: "Nhân sự đang làm việc", enabled: widgets.has("organization"), source: "/employees", value: data.organization.activeEmployees },
-    { label: "Nhân sự mới tháng này", enabled: widgets.has("people"), source: "/employees", value: data.movement.newHiresThisMonth },
-    { label: "Hợp đồng sắp hết hạn", enabled: widgets.has("contracts"), source: "/contracts", value: data.contracts.expiringCount },
-    { id: "requests", label: "Đơn từ chờ xử lý", enabled: widgets.has("requests"), source: "/leave-requests", value: data.requests.pendingCount },
-    { id: "attendance", label: "Bản ghi công cần kiểm tra", enabled: widgets.has("attendance"), source: "/attendance/summary", value: data.attendance.needReview }
-  ].filter(({ enabled }) => enabled);
-  const errors = new Set(data.errors.map((message) => message.split(" ")[0]));
+const metricIcons = { active: Users, expiring: FileClock, newContracts: Briefcase, headcount: Users, resigned: UserStatus, newEmployees: Users };
+const chartColors = ["var(--color-success)", "var(--color-primary)", "var(--color-warning)", "var(--color-module-purple)", "var(--color-module-red)"];
+
+function PersonnelChart({ title, rows, pie }: { title: string; rows: ChartGroup[]; pie: boolean }) {
+  const groups = pie && rows.length > 5
+    ? [...rows.slice(0, 4), { label: "Nhóm còn lại", count: rows.slice(4).reduce((sum, row) => sum + row.count, 0) }]
+    : rows.slice(0, 10);
+  const total = groups.reduce((sum, row) => sum + row.count, 0);
+  const colors = groups.map(({ count }, index) => {
+    const countBefore = groups.slice(0, index).reduce((sum, group) => sum + group.count, 0);
+    const start = countBefore / total * 100;
+    const end = (countBefore + count) / total * 100;
+    return `${chartColors[index % chartColors.length]} ${start}% ${end}%`;
+  });
 
   return (
-    <main className="personnel-report-board">
-      <section className="user-panel" aria-label="Chỉ số nhân sự">
-        <ResponsiveTable label="Chỉ số nhân sự">
-          <table>
-            <thead><tr><th scope="col">Chỉ số</th><th scope="col">Số lượng</th></tr></thead>
-            <tbody>
-              {report.map(({ id, label, source, value }) => (
-                <tr id={id} key={label}><th scope="row">{label}</th><td>{errors.has(source) ? "—" : value.toLocaleString("vi-VN")}</td></tr>
-              ))}
-              {!report.length && <tr><td colSpan={2}><span className="account-empty-state">Chưa có báo cáo được chia sẻ với tài khoản này.</span></td></tr>}
-            </tbody>
-          </table>
-        </ResponsiveTable>
-      </section>
-      {detailed && widgets.has("organization") && (
-        <section className="user-panel" id="analytics" aria-labelledby="personnel-report-departments">
-          <header className="user-panel-header"><h2 id="personnel-report-departments">Nhân sự theo phòng ban</h2></header>
-          <ResponsiveTable label="Nhân sự theo phòng ban">
-            <table>
-              <thead><tr><th scope="col">Phòng ban</th><th scope="col">Nhân sự</th></tr></thead>
-              <tbody>
-                {data.organization.departments.map(({ id, name, headcount }) => (
-                  <tr key={id}><th scope="row">{name}</th><td>{headcount.toLocaleString("vi-VN")}</td></tr>
-                ))}
-                {!data.organization.departments.length && <tr><td colSpan={2}><span className="account-empty-state">Chưa có dữ liệu phòng ban.</span></td></tr>}
-              </tbody>
-            </table>
-          </ResponsiveTable>
-        </section>
-      )}
+    <article className="user-panel personnel-chart">
+      <h2>{title}</h2>
+      {groups.length > 0 ? (
+        <div className={pie ? "personnel-chart-pie-layout" : "personnel-chart-bars"}>
+          {pie && <div className="personnel-chart-pie" aria-hidden="true" style={{ background: `conic-gradient(${colors.join(",")})` }} />}
+          <ul>
+            {groups.map(({ label, count }, index) => (
+              <li key={label}>
+                <span className="personnel-chart-key" aria-hidden="true" style={{ background: chartColors[index % chartColors.length] }} />
+                <span>{label}</span>
+                <strong>{count.toLocaleString("vi-VN")}</strong>
+                {!pie && <span className="personnel-chart-bar" aria-hidden="true" style={{ "--bar-width": `${count / groups[0].count * 100}%` } as CSSProperties} />}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : <p className="account-empty-state">Chưa có dữ liệu trong kỳ đã chọn.</p>}
+    </article>
+  );
+}
+
+export function PersonnelReport({ data, summary }: { data: PersonnelBoardData; summary: boolean }) {
+  return (
+    <main className={`personnel-report-board${summary ? " personnel-report-board--summary" : ""}`} aria-label="Nội dung báo cáo">
+      {data.unavailable && <p className="account-empty-state" role="status">Một phần dữ liệu báo cáo chưa tải được.</p>}
+      {data.widgets.map((key) => {
+        if (key in data.metrics) {
+          const metric = key as keyof typeof data.metrics;
+          const Icon = metricIcons[metric];
+          const value = data.metrics[metric];
+          if (value === null) return null;
+          const tone = metric === "expiring" ? "attention" : metric === "resigned" ? "critical" : "positive";
+          return (
+            <article className={`user-panel admin-home-metric admin-home-metric--${tone} personnel-report-metric`} key={key}>
+              <span className="admin-home-metric-icon"><Icon size={32} aria-hidden="true" /></span>
+              <span><span className="admin-home-metric-label">{widgetLabels[metric]}</span><strong>{value.toLocaleString("vi-VN")}</strong></span>
+            </article>
+          );
+        }
+
+        const chart = key as keyof typeof data.charts;
+        const rows = data.charts[chart];
+        return rows && <PersonnelChart key={key} title={widgetLabels[chart]} rows={rows} pie={chart === "gender" || chart === "contractTypes"} />;
+      })}
     </main>
   );
 }

@@ -29790,21 +29790,159 @@ small {
   }
 }
 
+.personnel-dashboard-tabs {
+  min-height: 48px;
+  flex-wrap: wrap;
+}
+
+.personnel-dashboard-tools,
+.personnel-overview-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.personnel-dashboard-tools {
+  margin-inline-start: auto;
+}
+
+.personnel-report-period {
+  margin-inline-end: var(--space-4);
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-sm);
+}
+
 .personnel-report-board {
   display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   align-content: start;
   gap: var(--space-8);
   padding: var(--space-8);
 }
 
+.personnel-report-board > p {
+  grid-column: 1 / -1;
+}
+
+.personnel-report-board .personnel-report-metric {
+  grid-column: span 2;
+  min-height: 148px;
+  text-decoration: none;
+}
+
+.personnel-chart {
+  grid-column: span 3;
+  min-width: 0;
+  min-height: 316px;
+  padding: calc(2 * var(--space-8));
+}
+
+.personnel-report-board--summary .personnel-chart {
+  grid-column: span 4;
+}
+
+.personnel-chart h2 {
+  margin: 0 0 var(--space-8);
+  font-size: var(--font-size-lg);
+}
+
+.personnel-chart ul {
+  display: grid;
+  gap: var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.personnel-chart li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.personnel-chart-key {
+  width: var(--space-6);
+  height: var(--space-6);
+  border-radius: var(--radius-xl);
+}
+
+.personnel-chart-pie-layout {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: calc(2 * var(--space-8));
+}
+
+.personnel-chart-pie-layout ul {
+  flex: 1 1 160px;
+}
+
+.personnel-chart-pie {
+  width: min(100%, 248px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
+.personnel-chart-bar {
+  grid-column: 2 / -1;
+  width: var(--bar-width);
+  min-height: var(--space-5);
+  border-radius: var(--radius-xs);
+  background: var(--color-info);
+}
+
+.personnel-report-dialog {
+  display: grid;
+  gap: var(--space-8);
+  padding: var(--space-8);
+}
+
+.personnel-report-dialog fieldset {
+  margin: 0;
+  padding: var(--space-6);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.personnel-report-checklist,
+.personnel-widget-editor {
+  display: grid;
+  gap: var(--space-5);
+  max-height: 260px;
+  overflow: auto;
+}
+
+.personnel-widget-editor {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.personnel-widget-editor li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+  align-items: center;
+  gap: var(--space-3);
+}
+
 .personnel-overview {
   display: grid;
-  justify-items: center;
   gap: var(--space-8);
-  padding: var(--space-8) var(--space-8);
+  min-width: 0;
+  padding: var(--space-8);
+}
+
+.personnel-overview-heading {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: start;
+  gap: var(--space-8);
 }
 
 .personnel-overview-tabs {
+  grid-column: 2;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -29814,10 +29952,14 @@ small {
   background: var(--color-surface-muted);
 }
 
+.personnel-overview-tools {
+  justify-self: end;
+}
+
 .personnel-overview-tabs a {
   padding: var(--space-4) var(--space-6);
   border-radius: var(--radius-sm);
-  color: var(--color-text-secondary);
+  color: var(--color-text-tertiary);
   text-decoration: none;
 }
 
@@ -29828,73 +29970,213 @@ small {
   font-weight: var(--font-weight-strong);
 }
 
-.personnel-overview-tabs a:focus-visible {
+.personnel-overview-tabs a:focus-visible,
+.personnel-overview-canvas:focus-visible {
   outline: 2px solid var(--color-accent-primary);
   outline-offset: 2px;
 }
 
-.personnel-overview h2 {
-  margin: var(--space-8) 0 0;
+.personnel-overview-description {
+  margin: var(--space-8) auto 0;
+  max-width: 800px;
+  text-align: center;
+}
+
+.personnel-overview-description h2 {
+  margin: 0;
   font-size: var(--font-size-lg);
+  text-transform: uppercase;
+}
+
+.personnel-overview-description p {
+  margin: var(--space-7) 0 0;
+}
+
+.personnel-overview-canvas {
+  overflow-x: auto;
+  padding: var(--space-6) var(--space-3);
 }
 
 .personnel-overview-flow {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(200px, 1fr) 96px minmax(200px, 1fr) 96px minmax(180px, .85fr);
   align-items: center;
-  gap: var(--space-6);
-  width: min(100%, 960px);
+  min-width: 800px;
+  max-width: 1140px;
+  margin: auto;
 }
 
 .personnel-overview-flow section {
-  align-self: stretch;
   padding: var(--space-8);
 }
 
 .personnel-overview-flow h3 {
   display: flex;
   align-items: center;
-  gap: var(--space-4);
-  margin: 0 0 var(--space-6);
+  gap: var(--space-5);
+  margin: 0 0 var(--space-7);
   font-size: var(--font-size-md);
-}
-
-.personnel-overview-flow .personnel-overview-records {
-  border-top: 3px solid var(--color-accent-primary);
-}
-
-.personnel-report-board table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.personnel-report-board th,
-.personnel-report-board td {
-  padding: var(--space-6) var(--space-8);
-  border-bottom: 1px solid var(--color-border-subtle);
-  text-align: start;
-}
-
-.personnel-report-board :is(th, td):last-child:not([colspan]) {
-  width: 8rem;
-  text-align: end;
 }
 
 .personnel-overview-flow ul {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-5);
   margin: 0;
-  padding-inline-start: var(--space-7);
+  padding-inline-start: var(--space-8);
 }
 
-@media (max-width: 760px) {
-  .personnel-overview-flow {
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: stretch;
+.personnel-overview-flow a {
+  color: var(--color-accent-primary-strong);
+}
+
+.personnel-overview-stages section > a {
+  display: block;
+  margin-top: var(--space-7);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.personnel-overview-stages {
+  display: grid;
+}
+
+.personnel-overview-stage-arrow {
+  justify-self: center;
+  color: var(--color-text-secondary);
+}
+
+.personnel-overview-connection {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+.personnel-overview-flow .personnel-overview-records {
+  overflow: hidden;
+  padding: 0 0 var(--space-8);
+}
+
+.personnel-overview-records h3 {
+  padding: var(--space-8);
+  color: var(--color-primary-contrast);
+  background: var(--color-primary-strong);
+}
+
+.personnel-overview-records ul {
+  padding-inline: calc(2 * var(--space-8)) var(--space-8);
+}
+
+.personnel-overview-related {
+  border: 1px dashed var(--color-accent-primary);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-muted);
+}
+
+@media (max-width: 840px) {
+  .personnel-report-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .personnel-overview-arrow {
-    justify-self: center;
-    transform: rotate(90deg);
+  .personnel-report-board .personnel-report-metric {
+    grid-column: span 1;
+  }
+
+  .personnel-report-board .personnel-chart {
+    grid-column: 1 / -1;
+  }
+
+  .personnel-overview-heading {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 530px) {
+  .personnel-report-board,
+  .personnel-report-board .personnel-report-metric {
+    grid-template-columns: minmax(0, 1fr);
+    grid-column: 1 / -1;
+  }
+
+  .personnel-report-period {
+    display: none;
+  }
+}
+
+.personnel-filter-modal {
+  width: min(550px, calc(100vw - 2 * var(--space-8)));
+  margin: min(18vh, 170px) var(--space-8) auto auto;
+  overflow: visible;
+}
+
+.personnel-report-department-field {
+  position: relative;
+}
+
+.personnel-department-trigger {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  text-align: start;
+}
+
+.personnel-department-options {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-6);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+  box-shadow: var(--shadow-popover);
+}
+
+.personnel-report-design {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 356px);
+  align-items: start;
+  gap: var(--space-8);
+  padding: var(--space-8);
+}
+
+.personnel-report-design .personnel-report-board {
+  min-height: min(540px, 70vh);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+}
+
+.personnel-widget-panel h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.personnel-report-dialog .account-dialog-actions .primary-button {
+  min-height: 36px;
+  padding: var(--space-3) var(--space-7);
+  color: var(--color-primary-contrast);
+  background: var(--color-primary-strong);
+  border-radius: var(--radius-sm);
+}
+
+.personnel-report-dialog .account-dialog-actions .primary-button:disabled {
+  opacity: .65;
+}
+
+@media (max-width: 1080px) {
+  .personnel-report-design {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .personnel-widget-panel {
+    grid-row: 1;
   }
 }

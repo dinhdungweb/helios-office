@@ -1743,7 +1743,7 @@ modules:
         title: Dashboard Nhân sự dùng dữ liệu thật
         ui: /apps/personnel/board
         status: partial
-        note: Có tab Báo cáo, Tổng hợp và sơ đồ nghiệp vụ Tổng quan. Báo cáo đọc các chỉ số theo quyền từ API hiện có. Cấu hình và chia sẻ biểu đồ chưa triển khai.
+        note: Có Báo cáo, Báo cáo chỉ số, Tổng hợp và Tổng quan. Bộ lọc phòng ban và kỳ ngày tạo áp vào dữ liệu theo quyền. Hỗ trợ thêm, gỡ, đổi thứ tự widget và lưu bố cục theo tài khoản. Chia sẻ bố cục và biểu đồ ngoài dữ liệu hiện có còn mở.
       - id: RP-03
         title: Biến động nhân sự (vào / ra)
         api: ["GET /reports/headcount"]
