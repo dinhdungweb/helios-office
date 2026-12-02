@@ -8,6 +8,13 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 - Ghi rõ phạm vi, file/module chính, trạng thái kiểm tra và việc tiếp theo.
 - Những phần chưa hoàn tất phải ghi là `Chưa xong` hoặc `Tiếp theo` để tránh nhầm là đã chạy thật.
 
+## 2026-12-02
+
+### Phase 4 — Mở PR để review
+
+- Đã mở PR từ `feat/phase-4` vào `main` sau nghiệm thu. PR gồm kết quả kiểm thử và lưu ý triển khai chuyển dữ liệu hồ sơ cũ. [PR #9](https://github.com/dinhdungweb/helios-office/pull/9).
+- Task 24 của Phase 2 còn cần log máy chấm công thật và bảng công HR tính tay của cùng một tháng để đối chiếu.
+
 ## 2026-12-01
 
 ### Phase 4 — Nghiệm thu vòng đời nhân sự

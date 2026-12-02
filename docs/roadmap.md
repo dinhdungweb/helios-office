@@ -197,7 +197,7 @@ Phase 4 và 6 có thể chạy song song với 2–3 nếu có nhiều người.
 
 ## Phase 4 — Hồ sơ mở rộng & hợp đồng
 
-**Tiến độ 2026-12-01:** 53/53 mục triển khai và nghiệm thu vòng đời nhân sự cục bộ đã xong trên `feat/phase-4`. Còn PR trước khi đóng phase. [Báo cáo nghiệm thu](test-reports/phase-4-acceptance.md).
+**Tiến độ 2026-12-02:** 53/53 mục triển khai và nghiệm thu vòng đời nhân sự cục bộ đã xong. Đang chờ review để đóng Phase 4. [PR #9](https://github.com/dinhdungweb/helios-office/pull/9) · [Báo cáo nghiệm thu](test-reports/phase-4-acceptance.md).
 
 **Mục tiêu:** hồ sơ nhân sự và hợp đồng đầy đủ như 1Office, nhân viên tự xem/cập nhật hồ sơ của mình.
 
