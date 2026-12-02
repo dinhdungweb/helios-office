@@ -1,0 +1,105 @@
+.workspace {
+  min-width: 0;
+  padding: var(--space-8);
+}
+
+.fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.panel {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-7);
+  padding: var(--space-8);
+  margin-bottom: var(--space-7);
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-7);
+}
+
+.header h1,
+.header h2,
+.panel p {
+  margin: 0;
+}
+
+.header h1,
+.header h2 {
+  font-size: var(--font-size-lg);
+}
+
+.panel p {
+  color: var(--color-text-tertiary);
+}
+
+.panel table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.panel th,
+.panel td {
+  padding: var(--space-5) var(--space-7);
+  border-block-end: 1px solid var(--color-border-subtle);
+  text-align: start;
+}
+
+.panel thead,
+.panel tfoot {
+  background: var(--color-surface-strong);
+}
+
+.columns {
+  min-width: 890px;
+}
+
+.columns td:nth-child(4) {
+  width: 34%;
+}
+
+.workspace :global(.form-select-menu.form-menu-floating) {
+  position: fixed;
+  inset: auto;
+  z-index: 90;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.panel td.center {
+  text-align: center;
+}
+
+.results td {
+  font-variant-numeric: tabular-nums;
+}
+
+.error {
+  color: var(--color-danger);
+  background: var(--color-danger-soft);
+  border-radius: var(--radius-sm);
+  padding: var(--space-7);
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

@@ -1,8 +1,11 @@
+import Link from "next/link";
 import {
   CalendarBlank,
   CaretDown,
   CaretUp
 } from "@/lib/icons";
+import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
+import { canManagePayroll, payrollTemplatePath } from "@/lib/payroll-template";
 
 type SalaryMonth = {
   month: string;
@@ -91,7 +94,8 @@ function SalaryDetailItem({ item }: { item: SalaryDetailGroup }) {
   );
 }
 
-export function SalaryBoard() {
+export async function SalaryBoard() {
+  const account = (await getCurrentSessionUserOrSignOut())?.account;
   return (
     <main className="salary-board-page" aria-label="Bảng lương">
       <header className="salary-board-toolbar">
@@ -104,10 +108,13 @@ export function SalaryBoard() {
           </button>
         </div>
 
-        <button className="salary-year-select" type="button" aria-label="Chọn năm">
-          <CalendarBlank size={16} weight="duotone" aria-hidden="true" />
-          Chọn năm
-        </button>
+        <div className="toolbar-actions">
+          {canManagePayroll(account) && <Link className="secondary-button" href={payrollTemplatePath}>Loại bảng lương</Link>}
+          <button className="salary-year-select" type="button" aria-label="Chọn năm">
+            <CalendarBlank size={16} weight="duotone" aria-hidden="true" />
+            Chọn năm
+          </button>
+        </div>
       </header>
 
       <section className="salary-board-layout">

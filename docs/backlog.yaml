@@ -1220,8 +1220,9 @@ modules:
       - id: PY-06
         title: Mẫu bảng lương + công thức
         api: ["GET /payroll-templates", "POST /payroll-templates", "PATCH /payroll-templates/:id", "DELETE /payroll-templates/:id", "POST /payroll-templates/preview"]
+        ui: ["/apps/payroll/templates (tính thử)"]
         status: partial
-        note: "API tính thử mẫu bằng giá trị truyền vào, dùng bốn nguồn cột dạng số và quy tắc tổng hợp khi tách dòng. Còn lưu mẫu, phiên bản, giao diện và nối với kỳ lương."
+        note: "Giao diện tính thử gọi API thật, dùng bốn nguồn cột dạng số và quy tắc tổng hợp khi tách dòng. Đã thử trên Safari. Còn lưu mẫu, phiên bản và nối với kỳ lương."
         depends: [PY-05]
       - id: PY-07
         title: Hồ sơ lương nhân sự (lương cơ bản, phụ cấp, lịch sử thay đổi)

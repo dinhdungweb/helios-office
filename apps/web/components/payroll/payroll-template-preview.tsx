@@ -1,0 +1,195 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { TwoFactorPanel } from "@/components/auth/two-factor-panel";
+import { FormSelect } from "@/components/ui/form-controls";
+import { Button, FormInput, ResponsiveTable, ToolbarActions } from "@/components/ui/primitives";
+import { Plus, X } from "@/lib/icons";
+import {
+  payrollAggregates, payrollSources, payrollSystems,
+  type PayrollColumn, type PayrollPreview, type PayrollSegment
+} from "@/lib/payroll-template";
+import { previewPayrollAction } from "@/lib/payroll-template-actions";
+import type { TwoFactorStatus } from "@/lib/two-factor-actions";
+import styles from "./payroll-template-preview.module.css";
+
+type DraftColumn = PayrollColumn & { id: number };
+type DraftSegment = PayrollSegment & { id: number };
+
+const exampleColumns: DraftColumn[] = [
+  { id: 1, key: "SALARY_TYPE_CB", label: "Lương cơ bản", source: "system", value: "SALARY_TYPE_CB", aggregate: "last", showOnPayslip: false },
+  { id: 2, key: "NUMBER_WORKDAY", label: "Công chuẩn", source: "system", value: "NUMBER_WORKDAY", aggregate: "last", showOnPayslip: false },
+  { id: 3, key: "CAL_WORKDAY", label: "Công làm việc", source: "system", value: "CAL_WORKDAY", aggregate: "sum", showOnPayslip: true },
+  { id: 4, key: "LUONG_NGAY_CONG", label: "Lương ngày công", source: "formula", value: "SALARY_TYPE_CB/NUMBER_WORKDAY*CAL_WORKDAY", aggregate: "sum", showOnPayslip: true }
+];
+
+const exampleSegments: DraftSegment[] = [
+  { id: 1, systemValues: { SALARY_TYPE_CB: "10000000", NUMBER_WORKDAY: "20", CAL_WORKDAY: "8" }, importedValues: {} },
+  { id: 2, systemValues: { SALARY_TYPE_CB: "12500000", NUMBER_WORKDAY: "20", CAL_WORKDAY: "10" }, importedValues: {} }
+];
+
+const sourceOptions = [...payrollSources];
+const aggregateOptions = [...payrollAggregates];
+
+function displayNumber(value: string) {
+  const [whole, fraction] = value.split(".");
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return fraction === undefined ? grouped : `${grouped},${fraction}`;
+}
+
+export function PayrollTemplatePreview() {
+  const [columns, setColumns] = useState(exampleColumns);
+  const [segments, setSegments] = useState(exampleSegments);
+  const [nextColumn, setNextColumn] = useState(5);
+  const [nextSegment, setNextSegment] = useState(3);
+  const [preview, setPreview] = useState<PayrollPreview | null>(null);
+  const [error, setError] = useState("");
+  const [verification, setVerification] = useState<TwoFactorStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const systemInputs = [...new Set(columns.flatMap((column) => column.source === "system" && column.value ? [column.value] : []))];
+  const importedColumns = columns.filter((column) => column.source === "import");
+
+  function clearResult() {
+    setPreview(null);
+    setError("");
+  }
+
+  function updateColumn(id: number, patch: Partial<PayrollColumn>) {
+    clearResult();
+    setColumns((current) => current.map((column) => column.id === id ? { ...column, ...patch } : column));
+  }
+
+  function addColumn() {
+    clearResult();
+    setColumns([...columns, { id: nextColumn, key: "", label: "", source: "import", aggregate: "sum", showOnPayslip: true }]);
+    setNextColumn(nextColumn + 1);
+  }
+
+  function addSegment() {
+    clearResult();
+    setSegments([...segments, { id: nextSegment, systemValues: {}, importedValues: {} }]);
+    setNextSegment(nextSegment + 1);
+  }
+
+  function updateSegment(id: number, source: "systemValues" | "importedValues", key: string, value: string) {
+    clearResult();
+    setSegments((current) => current.map((segment) =>
+      segment.id === id ? { ...segment, [source]: { ...segment[source], [key]: value } } : segment
+    ));
+  }
+
+  async function calculate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    clearResult();
+    setBusy(true);
+    try {
+      const result = await previewPayrollAction({
+        columns: columns.map(({ key, label, source, value, aggregate, showOnPayslip }) => ({
+          key: key.trim(), label: label.trim(), source, value: value?.trim(), aggregate, showOnPayslip
+        })),
+        segments: segments.map(({ systemValues, importedValues }) => ({
+          systemValues: Object.fromEntries(systemInputs.map((key) => [key, systemValues[key]?.trim() ?? ""])),
+          importedValues: Object.fromEntries(importedColumns.map(({ key, id }) => [key.trim().toUpperCase(), importedValues[id]?.trim() ?? ""]))
+        }))
+      });
+      if (result.ok) {
+        setPreview(result.data);
+      } else {
+        setError(result.error);
+        setVerification(result.verification ?? null);
+      }
+    } catch {
+      setError("Không tính thử được. Vui lòng thử lại sau.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className={styles.workspace} aria-label="Loại bảng lương">
+      <form onSubmit={calculate}>
+        <fieldset className={styles.fields} disabled={busy || Boolean(verification)}>
+          <section className={styles.panel} aria-labelledby="payroll-columns">
+            <header className={styles.header}>
+              <h1 id="payroll-columns">Tính thử mẫu bảng lương</h1>
+              <Button onClick={addColumn} disabled={busy || columns.length >= 50} icon={<Plus size={16} aria-hidden="true" />}>Thêm cột</Button>
+            </header>
+            <p>Công thức dùng từ khóa cột, các phép +, −, ×, ÷ và hàm SUM, MIN, MAX, ROUND. Nhập phép nhân bằng * và phép chia bằng /.</p>
+            <ResponsiveTable label="Các cột mẫu lương">
+              <table className={styles.columns}>
+                <thead><tr><th>Tiêu đề cột</th><th>Từ khóa</th><th>Nguồn giá trị</th><th>Giá trị hoặc công thức</th><th>Tổng hợp dòng</th><th>Hiện trên phiếu</th><th><span className={styles.hidden}>Thao tác</span></th></tr></thead>
+                <tbody>
+                  {columns.map((column, index) => (
+                    <tr key={column.id}>
+                      <td><FormInput aria-label={`Tiêu đề cột ${index + 1}`} required maxLength={100} value={column.label} onChange={(event) => updateColumn(column.id, { label: event.target.value })} /></td>
+                      <td><FormInput aria-label={`Từ khóa cột ${index + 1}`} required maxLength={40} pattern="[A-Za-z][A-Za-z0-9_]{0,39}" value={column.key} onChange={(event) => updateColumn(column.id, { key: event.target.value })} /></td>
+                      <td><FormSelect ariaLabel={`Nguồn cột ${index + 1}`} menuLabel="Nguồn giá trị" placeholder="Chọn nguồn" floating defaultValue={column.source} options={sourceOptions} onValueChange={(source) => updateColumn(column.id, { source: source as PayrollColumn["source"], value: undefined })} /></td>
+                      <td>
+                        {column.source === "system" ? (
+                          <FormSelect ariaLabel={`Giá trị hệ thống cột ${index + 1}`} menuLabel="Giá trị hệ thống" floating defaultValue={column.value} options={payrollSystems} placeholder="Chọn biến hệ thống" onValueChange={(value) => updateColumn(column.id, { value })} />
+                        ) : column.source === "import" ? <span>Nhập ở dữ liệu tính thử</span> : (
+                          <FormInput aria-label={`Giá trị cột ${index + 1}`} required maxLength={500} inputMode={column.source === "constant" ? "decimal" : "text"} value={column.value ?? ""} onChange={(event) => updateColumn(column.id, { value: event.target.value })} />
+                        )}
+                      </td>
+                      <td><FormSelect ariaLabel={`Tổng hợp cột ${index + 1}`} menuLabel="Tổng hợp dòng" placeholder="Chọn cách tổng hợp" floating defaultValue={column.aggregate} options={aggregateOptions} onValueChange={(aggregate) => updateColumn(column.id, { aggregate: aggregate as PayrollColumn["aggregate"] })} /></td>
+                      <td className={styles.center}><input type="checkbox" aria-label={`Hiện cột ${index + 1} trên phiếu lương`} checked={column.showOnPayslip} onChange={(event) => updateColumn(column.id, { showOnPayslip: event.target.checked })} /></td>
+                      <td><Button variant="text" aria-label={`Xóa cột ${index + 1}`} disabled={columns.length === 1} onClick={() => { clearResult(); setColumns(columns.filter(({ id }) => id !== column.id)); }}><X size={16} aria-hidden="true" /></Button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </ResponsiveTable>
+          </section>
+          <section className={styles.panel} aria-labelledby="payroll-segments">
+            <header className={styles.header}>
+              <h2 id="payroll-segments">Dữ liệu tính thử</h2>
+              <Button onClick={addSegment} disabled={segments.length >= 30} icon={<Plus size={16} aria-hidden="true" />}>Thêm dòng</Button>
+            </header>
+            <p>Mỗi dòng là một giai đoạn lương, xếp từ cũ đến mới. Dùng dấu chấm cho phần thập phân.</p>
+            <ResponsiveTable label="Dữ liệu theo giai đoạn">
+              <table>
+                <thead><tr><th>Giai đoạn</th>{systemInputs.map((key) => <th key={key}>{payrollSystems.find(({ value }) => value === key)?.label}</th>)}{importedColumns.map(({ id, label }) => <th key={id}>{label || "Cột nhập tay"}</th>)}<th><span className={styles.hidden}>Thao tác</span></th></tr></thead>
+                <tbody>
+                  {segments.map((segment, index) => (
+                    <tr key={segment.id}>
+                      <th scope="row">Dòng {index + 1}</th>
+                      {systemInputs.map((key) => (
+                        <td key={key}><FormInput aria-label={`${payrollSystems.find(({ value }) => value === key)?.label}, dòng ${index + 1}`} required inputMode="decimal" value={segment.systemValues[key] ?? ""} onChange={(event) => updateSegment(segment.id, "systemValues", key, event.target.value)} /></td>
+                      ))}
+                      {importedColumns.map(({ id, label }) => (
+                        <td key={id}><FormInput aria-label={`${label || "Cột nhập tay"}, dòng ${index + 1}`} required inputMode="decimal" value={segment.importedValues[id] ?? ""} onChange={(event) => updateSegment(segment.id, "importedValues", String(id), event.target.value)} /></td>
+                      ))}
+                      <td><Button variant="text" aria-label={`Xóa dòng ${index + 1}`} disabled={segments.length === 1} onClick={() => { clearResult(); setSegments(segments.filter(({ id }) => id !== segment.id)); }}><X size={16} aria-hidden="true" /></Button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </ResponsiveTable>
+            <ToolbarActions><Button type="submit" variant="primary" isLoading={busy}>Tính thử</Button></ToolbarActions>
+          </section>
+        </fieldset>
+      </form>
+      {error && <p role="alert" className={styles.error}>{error}</p>}
+      {verification && (
+        <section className={styles.panel} aria-label="Xác thực bảo mật 2 lớp">
+          <TwoFactorPanel mode="login" status={verification} onDone={() => { setVerification(null); setError(""); }} />
+          <Button onClick={() => { setVerification(null); setError(""); }}>Hủy xác thực</Button>
+        </section>
+      )}
+      {preview && (
+        <section className={styles.panel} aria-labelledby="payroll-preview-result">
+          <header className={styles.header}><h2 id="payroll-preview-result">Kết quả tính thử</h2></header>
+          <p role="status">Đã tính {preview.segments.length} dòng dữ liệu.</p>
+          <ResponsiveTable label="Kết quả theo cột">
+            <table className={styles.results}>
+              <thead><tr><th>Giai đoạn</th>{preview.columns.map(({ key, label }) => <th key={key}>{label}</th>)}</tr></thead>
+              <tbody>{preview.segments.map((row, index) => <tr key={index}><th scope="row">Dòng {index + 1}</th>{preview.columns.map(({ key }) => <td key={key}>{displayNumber(row[key])}</td>)}</tr>)}</tbody>
+              <tfoot><tr><th scope="row">Tổng hợp</th>{preview.columns.map(({ key }) => <td key={key}>{displayNumber(preview.totals[key])}</td>)}</tr></tfoot>
+            </table>
+          </ResponsiveTable>
+        </section>
+      )}
+    </main>
+  );
+}
