@@ -49,3 +49,19 @@ export type PayrollPreview = {
   segments: PayrollValues[];
   totals: PayrollValues;
 };
+
+export type PayrollTemplateSummary = {
+  id: string;
+  code: string;
+  name: string;
+  currentVersion: number;
+  archivedAt: string | null;
+  updatedAt: string;
+};
+
+export type PayrollTemplateDetail = PayrollTemplateSummary & {
+  versions: { number: number; createdAt: string }[];
+  snapshot: { number: number; name: string; columns: PayrollColumn[] };
+};
+
+export type PayrollTemplateConfiguration = { name: string; columns: PayrollColumn[] };

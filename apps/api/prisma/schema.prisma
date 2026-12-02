@@ -1648,6 +1648,28 @@ model LeaveBalanceTransaction {
   @@index([requestId])
 }
 
+model PayrollTemplate {
+  id             String                   @id @default(uuid())
+  code           String                   @unique
+  name           String
+  currentVersion Int                      @default(1)
+  archivedAt     DateTime?
+  createdAt      DateTime                 @default(now())
+  updatedAt      DateTime                 @updatedAt
+  versions       PayrollTemplateVersion[]
+}
+
+model PayrollTemplateVersion {
+  templateId String
+  number     Int
+  name       String
+  columns    Json
+  createdAt  DateTime        @default(now())
+  template   PayrollTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+
+  @@id([templateId, number])
+}
+
 model PayrollCycle {
   id                 String        @id @default(uuid())
   name               String

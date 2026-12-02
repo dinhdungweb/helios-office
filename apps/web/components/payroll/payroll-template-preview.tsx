@@ -1,15 +1,17 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useRef, useState, type FormEvent } from "react";
 import { TwoFactorPanel } from "@/components/auth/two-factor-panel";
 import { FormSelect } from "@/components/ui/form-controls";
-import { Button, FormInput, ResponsiveTable, ToolbarActions } from "@/components/ui/primitives";
+import { Button, FormField, FormInput, ModalDialog, ResponsiveTable, ToolbarActions } from "@/components/ui/primitives";
 import { Plus, X } from "@/lib/icons";
 import {
-  payrollAggregates, payrollSources, payrollSystems,
-  type PayrollColumn, type PayrollPreview, type PayrollSegment
+  payrollAggregates, payrollSources, payrollSystems, payrollTemplatePath,
+  type PayrollColumn, type PayrollPreview, type PayrollSegment, type PayrollTemplateDetail
 } from "@/lib/payroll-template";
-import { previewPayrollAction } from "@/lib/payroll-template-actions";
+import { archivePayrollTemplateAction, previewPayrollAction, savePayrollTemplateAction } from "@/lib/payroll-template-actions";
 import type { TwoFactorStatus } from "@/lib/two-factor-actions";
 import styles from "./payroll-template-preview.module.css";
 
@@ -30,6 +32,8 @@ const exampleSegments: DraftSegment[] = [
 
 const sourceOptions = [...payrollSources];
 const aggregateOptions = [...payrollAggregates];
+const emptyColumn: DraftColumn = { id: 1, key: "", label: "", source: "import", aggregate: "sum", showOnPayslip: true };
+const emptySegment: DraftSegment = { id: 1, systemValues: {}, importedValues: {} };
 
 function displayNumber(value: string) {
   const [whole, fraction] = value.split(".");
@@ -37,16 +41,31 @@ function displayNumber(value: string) {
   return fraction === undefined ? grouped : `${grouped},${fraction}`;
 }
 
-export function PayrollTemplatePreview() {
-  const [columns, setColumns] = useState(exampleColumns);
-  const [segments, setSegments] = useState(exampleSegments);
-  const [nextColumn, setNextColumn] = useState(5);
-  const [nextSegment, setNextSegment] = useState(3);
+export function PayrollTemplatePreview({ mode, template }: { mode: "preview" | "template"; template?: PayrollTemplateDetail }) {
+  const router = useRouter();
+  const archiveDialog = useRef<HTMLDialogElement>(null);
+  const nameField = useRef<HTMLInputElement>(null);
+  const codeField = useRef<HTMLInputElement>(null);
+  const demo = mode === "preview";
+  const snapshot = template?.snapshot;
+  const readOnly = Boolean(template && (template.archivedAt || template.currentVersion !== snapshot?.number));
+  const [name, setName] = useState(snapshot?.name ?? "");
+  const [code, setCode] = useState(template?.code ?? "");
+  const [columns, setColumns] = useState<DraftColumn[]>(() => snapshot
+    ? snapshot.columns.map((column, index) => ({ ...column, id: index + 1 })) : demo ? exampleColumns : [emptyColumn]);
+  const [segments, setSegments] = useState(demo ? exampleSegments : [emptySegment]);
+  const [nextColumn, setNextColumn] = useState(columns.length + 1);
+  const [nextSegment, setNextSegment] = useState(segments.length + 1);
   const [preview, setPreview] = useState<PayrollPreview | null>(null);
   const [error, setError] = useState("");
   const [verification, setVerification] = useState<TwoFactorStatus | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<"preview" | "save" | "archive" | null>(null);
+  const [notice, setNotice] = useState("");
+  const busy = pending !== null;
 
+  const payloadColumns = columns.map(({ key, label, source, value, aggregate, showOnPayslip }) => ({
+    key: key.trim(), label: label.trim(), source, value: value?.trim(), aggregate, showOnPayslip
+  }));
   const systemInputs = [...new Set(columns.flatMap((column) => column.source === "system" && column.value ? [column.value] : []))];
   const importedColumns = columns.filter((column) => column.source === "import");
 
@@ -82,12 +101,10 @@ export function PayrollTemplatePreview() {
   async function calculate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     clearResult();
-    setBusy(true);
+    setPending("preview");
     try {
       const result = await previewPayrollAction({
-        columns: columns.map(({ key, label, source, value, aggregate, showOnPayslip }) => ({
-          key: key.trim(), label: label.trim(), source, value: value?.trim(), aggregate, showOnPayslip
-        })),
+        columns: payloadColumns,
         segments: segments.map(({ systemValues, importedValues }) => ({
           systemValues: Object.fromEntries(systemInputs.map((key) => [key, systemValues[key]?.trim() ?? ""])),
           importedValues: Object.fromEntries(importedColumns.map(({ key, id }) => [key.trim().toUpperCase(), importedValues[id]?.trim() ?? ""]))
@@ -102,23 +119,82 @@ export function PayrollTemplatePreview() {
     } catch {
       setError("Không tính thử được. Vui lòng thử lại sau.");
     } finally {
-      setBusy(false);
+      setPending(null);
+    }
+  }
+
+  async function mutate(action: "save" | "archive") {
+    if (demo || readOnly || busy || verification) return;
+    if (action === "save" && (!nameField.current?.reportValidity() || !codeField.current?.reportValidity())) return;
+    setPending(action);
+    setNotice("");
+    setError("");
+    archiveDialog.current?.close();
+    try {
+      const result = action === "archive" && template
+        ? await archivePayrollTemplateAction(template.id, template.currentVersion)
+        : await savePayrollTemplateAction({ name: name.trim(), columns: payloadColumns },
+          template ? { id: template.id, expectedVersion: template.currentVersion } : { code: code.trim() });
+      if (!result.ok) {
+        setError(result.error);
+        setVerification(result.verification ?? null);
+        return;
+      }
+      if (action === "archive") {
+        router.push(payrollTemplatePath);
+        return;
+      }
+      setNotice(`Đã lưu phiên bản ${result.data.currentVersion}.`);
+      router.replace(`${payrollTemplatePath}?id=${result.data.id}`);
+    } catch {
+      setError("Không cập nhật được mẫu bảng lương. Vui lòng thử lại sau.");
+    } finally {
+      setPending(null);
     }
   }
 
   return (
     <main className={styles.workspace} aria-label="Loại bảng lương">
+      <header className={`${styles.header} ${styles.navigation}`}>
+        <Link className="secondary-button" href={payrollTemplatePath}>Danh sách mẫu</Link>
+        {template && snapshot && (
+          <ToolbarActions>
+            <FormSelect ariaLabel="Phiên bản mẫu" menuLabel="Phiên bản mẫu" placeholder="Chọn phiên bản" className={styles.versions} floating
+              defaultValue={String(snapshot.number)} disabled={busy}
+              options={template.versions.map(({ number }) => ({
+                value: String(number), label: `Phiên bản ${number}${number === template.currentVersion ? " (mới nhất)" : ""}`
+              }))}
+              onValueChange={(number) => router.push(`${payrollTemplatePath}?id=${template.id}&version=${number}`)} />
+            {!readOnly && <Button disabled={busy || Boolean(verification)} onClick={() => archiveDialog.current?.showModal()}>Ngừng sử dụng</Button>}
+          </ToolbarActions>
+        )}
+      </header>
       <form onSubmit={calculate}>
         <fieldset className={styles.fields} disabled={busy || Boolean(verification)}>
+          {!demo && (
+            <section className={styles.panel} aria-labelledby="payroll-metadata">
+              <header className={styles.header}><h1 id="payroll-metadata">{readOnly ? "Xem loại bảng lương" : template ? "Sửa loại bảng lương" : "Tạo loại bảng lương"}</h1></header>
+              {readOnly && <p>{template?.archivedAt ? "Mẫu đã ngừng sử dụng." : "Đang xem phiên bản cũ."}</p>}
+              <div className={styles.metadata}>
+                <FormField label="Mã loại bảng lương">
+                  <FormInput ref={codeField} readOnly={Boolean(template)} required maxLength={40} pattern="[A-Za-z][A-Za-z0-9_]{0,39}" value={code} onChange={(event) => setCode(event.target.value)} />
+                </FormField>
+                <FormField label="Tên bảng lương">
+                  <FormInput ref={nameField} readOnly={readOnly} required maxLength={120} value={name} onChange={(event) => setName(event.target.value)} />
+                </FormField>
+              </div>
+            </section>
+          )}
+          <fieldset className={`${styles.fields}${readOnly ? ` ${styles.readOnlyColumns}` : ""}`} disabled={readOnly}>
           <section className={styles.panel} aria-labelledby="payroll-columns">
             <header className={styles.header}>
-              <h1 id="payroll-columns">Tính thử mẫu bảng lương</h1>
-              <Button onClick={addColumn} disabled={busy || columns.length >= 50} icon={<Plus size={16} aria-hidden="true" />}>Thêm cột</Button>
+              {demo ? <h1 id="payroll-columns">Tính thử mẫu bảng lương</h1> : <h2 id="payroll-columns">Cấu hình danh sách cột</h2>}
+              {!readOnly && <Button onClick={addColumn} disabled={columns.length >= 50} icon={<Plus size={16} aria-hidden="true" />}>Thêm cột</Button>}
             </header>
             <p>Công thức dùng từ khóa cột, các phép +, −, ×, ÷ và hàm SUM, MIN, MAX, ROUND. Nhập phép nhân bằng * và phép chia bằng /.</p>
             <ResponsiveTable label="Các cột mẫu lương">
               <table className={styles.columns}>
-                <thead><tr><th>Tiêu đề cột</th><th>Từ khóa</th><th>Nguồn giá trị</th><th>Giá trị hoặc công thức</th><th>Tổng hợp dòng</th><th>Hiện trên phiếu</th><th><span className={styles.hidden}>Thao tác</span></th></tr></thead>
+                <thead><tr><th>Tiêu đề cột</th><th>Từ khóa</th><th>Nguồn giá trị</th><th>Giá trị hoặc công thức</th><th>Tổng hợp dòng</th><th>Hiện trên phiếu</th>{!readOnly && <th><span className={styles.hidden}>Thao tác</span></th>}</tr></thead>
                 <tbody>
                   {columns.map((column, index) => (
                     <tr key={column.id}>
@@ -134,13 +210,14 @@ export function PayrollTemplatePreview() {
                       </td>
                       <td><FormSelect ariaLabel={`Tổng hợp cột ${index + 1}`} menuLabel="Tổng hợp dòng" placeholder="Chọn cách tổng hợp" floating defaultValue={column.aggregate} options={aggregateOptions} onValueChange={(aggregate) => updateColumn(column.id, { aggregate: aggregate as PayrollColumn["aggregate"] })} /></td>
                       <td className={styles.center}><input type="checkbox" aria-label={`Hiện cột ${index + 1} trên phiếu lương`} checked={column.showOnPayslip} onChange={(event) => updateColumn(column.id, { showOnPayslip: event.target.checked })} /></td>
-                      <td><Button variant="text" aria-label={`Xóa cột ${index + 1}`} disabled={columns.length === 1} onClick={() => { clearResult(); setColumns(columns.filter(({ id }) => id !== column.id)); }}><X size={16} aria-hidden="true" /></Button></td>
+                      {!readOnly && <td><Button variant="text" aria-label={`Xóa cột ${index + 1}`} disabled={columns.length === 1} onClick={() => { clearResult(); setColumns(columns.filter(({ id }) => id !== column.id)); }}><X size={16} aria-hidden="true" /></Button></td>}
                     </tr>
                   ))}
                 </tbody>
               </table>
             </ResponsiveTable>
           </section>
+          </fieldset>
           <section className={styles.panel} aria-labelledby="payroll-segments">
             <header className={styles.header}>
               <h2 id="payroll-segments">Dữ liệu tính thử</h2>
@@ -166,11 +243,26 @@ export function PayrollTemplatePreview() {
                 </tbody>
               </table>
             </ResponsiveTable>
-            <ToolbarActions><Button type="submit" variant="primary" isLoading={busy}>Tính thử</Button></ToolbarActions>
+            <ToolbarActions>
+              <Button type="submit" variant={demo || readOnly ? "primary" : "secondary"} isLoading={pending === "preview"}>Tính thử</Button>
+              {!demo && !readOnly && <Button variant="primary" onClick={() => void mutate("save")} isLoading={pending === "save"}>Lưu mẫu</Button>}
+            </ToolbarActions>
           </section>
         </fieldset>
       </form>
+      {notice && <p role="status">{notice}</p>}
       {error && <p role="alert" className={styles.error}>{error}</p>}
+      {template && !readOnly && (
+        <ModalDialog ref={archiveDialog} title="Ngừng sử dụng mẫu bảng lương" onCloseRequest={() => archiveDialog.current?.close()}>
+          <div className={styles.confirmation}>
+            <p>Mẫu {template.name} sẽ được chuyển sang trạng thái ngừng sử dụng. Bạn vẫn có thể xem các phiên bản đã lưu.</p>
+            <ToolbarActions>
+              <Button autoFocus onClick={() => archiveDialog.current?.close()}>Hủy</Button>
+              <Button variant="primary" onClick={() => void mutate("archive")}>Xác nhận ngừng sử dụng</Button>
+            </ToolbarActions>
+          </div>
+        </ModalDialog>
+      )}
       {verification && (
         <section className={styles.panel} aria-label="Xác thực bảo mật 2 lớp">
           <TwoFactorPanel mode="login" status={verification} onDone={() => { setVerification(null); setError(""); }} />

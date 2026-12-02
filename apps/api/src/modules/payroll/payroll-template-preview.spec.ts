@@ -1,6 +1,6 @@
 import { compilePayrollExpression } from "./payroll-expression";
 import type { PayrollPreviewColumnDto, PayrollPreviewSegmentDto } from "./payroll-template-preview.dto";
-import { previewPayrollTemplate } from "./payroll-template-preview";
+import { previewPayrollTemplate, validatePayrollTemplateColumns } from "./payroll-template-preview";
 
 const column = (key: string, source: PayrollPreviewColumnDto["source"], aggregate: PayrollPreviewColumnDto["aggregate"], value?: string) => ({
   key, label: key, source, aggregate, value
@@ -49,4 +49,21 @@ it.each([
   [[column("A", "system", "sum", "RAW_PRIVATE_VALUE")], "nguồn hệ thống hợp lệ"]
 ] as const)("rejects an invalid template or inputs %#", (columns, message) => {
   expect(() => previewPayrollTemplate({ columns: [...columns], segments: [segment()] })).toThrow(message);
+});
+
+it("normalizes a saved configuration without requiring per-employee values", () => {
+  expect(validatePayrollTemplateColumns([
+    { ...column("a", "import", "sum"), label: " Đơn giá " },
+    column("b", "formula", "sum", " A * 2 ")
+  ])).toEqual([
+    { key: "A", label: "Đơn giá", source: "import", aggregate: "sum", showOnPayslip: true },
+    { key: "B", label: "b", source: "formula", aggregate: "sum", value: "A * 2", showOnPayslip: true }
+  ]);
+});
+
+it("rejects a constant formula chain that divides by zero before saving", () => {
+  expect(() => validatePayrollTemplateColumns([
+    column("A", "constant", "last", "0"),
+    column("B", "formula", "sum", "100 / A")
+  ])).toThrow("Cột B: Không thể chia cho 0.");
 });

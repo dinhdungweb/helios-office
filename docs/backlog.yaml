@@ -1219,10 +1219,10 @@ modules:
         note: "Phase 4 task 4: danh mục tối thiểu (Lương / Phụ cấp, tính thuế TNCN, tính BHXH, 11 khoản mặc định), sửa / ngừng dùng / xoá khi chưa dùng; ghi cần permission.salary.manage. Còn (Phase 5): khấu trừ, công thức"
       - id: PY-06
         title: Mẫu bảng lương + công thức
-        api: ["GET /payroll-templates", "POST /payroll-templates", "PATCH /payroll-templates/:id", "DELETE /payroll-templates/:id", "POST /payroll-templates/preview"]
-        ui: ["/apps/payroll/templates (tính thử)"]
+        api: ["GET /payroll-templates", "GET /payroll-templates/:id", "POST /payroll-templates", "PATCH /payroll-templates/:id", "DELETE /payroll-templates/:id", "POST /payroll-templates/preview"]
+        ui: ["/apps/payroll/templates (danh sách, cấu hình, lịch sử và tính thử)"]
         status: partial
-        note: "Giao diện tính thử gọi API thật, dùng bốn nguồn cột dạng số và quy tắc tổng hợp khi tách dòng. Đã thử trên Safari. Còn lưu mẫu, phiên bản và nối với kỳ lương."
+        note: "Đã có danh sách, lưu mẫu, phiên bản bất biến, ngừng sử dụng, kiểm tra công thức và tính thử bốn nguồn cột dạng số. Đã kiểm tra Safari, quyền, audit và cập nhật đồng thời. Còn ghim phiên bản vào kỳ lương và nối dữ liệu kỳ công đã chốt."
         depends: [PY-05]
       - id: PY-07
         title: Hồ sơ lương nhân sự (lương cơ bản, phụ cấp, lịch sử thay đổi)

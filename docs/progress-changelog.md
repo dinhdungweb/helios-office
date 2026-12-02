@@ -14,7 +14,8 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 - Đã mở trực tiếp phân hệ Bảng lương và màn sửa Loại bảng lương của 1Office Trial trên Safari. Trial cho chọn danh sách nhân sự từ bảng chấm công hoặc cập nhật thủ công, rồi cấu hình giá trị và cách tổng hợp từng cột. Đã thoát biểu mẫu mà không lưu. [Loại bảng lương của 1Office](https://1office.vn/support_feature/loai-bang-luong-2).
 - Đã thêm giao diện tính thử PY-06 tại `/apps/payroll/templates`, mở từ nút Loại bảng lương trên trang Lương với quyền quản lý. Bốn nguồn cột gồm biến hệ thống, công thức, hằng số và giá trị nhập tay. Giao diện gọi API thật và dùng bước xác thực bổ sung khi chính sách lương yêu cầu.
-- Đã thử trên Safari với hai giai đoạn giả lập, kết quả lương ngày công 10.250.000 đồng. Đã thử tổng hợp cột hằng số, giá trị nhập tay và lỗi chia cho 0 báo đúng dòng/cột. Dropdown dùng bộ chọn chung và mở nổi ngoài bảng. Còn lưu mẫu/phiên bản và nối nguồn kỳ công đã chốt.
+- Đã thử trên Safari với hai giai đoạn giả lập, kết quả lương ngày công 10.250.000 đồng. Đã thử tổng hợp cột hằng số, giá trị nhập tay và lỗi chia cho 0 báo đúng dòng/cột. Dropdown dùng bộ chọn chung và mở nổi ngoài bảng.
+- Đã lưu cấu hình mẫu và giữ các phiên bản cũ. Trên Safari đã thử tạo, tính thử, lưu, mở lại, sửa, ngừng sử dụng và xem lại bản cũ. API thật đã kiểm tra quyền, công thức lỗi, mã trùng, lưu lại nội dung cũ, hai lượt lưu đồng thời và bản ghi audit. Bước sau là ghim phiên bản vào kỳ lương và nối kỳ công đã chốt.
 
 ### Phase 4 — Mở PR để review
 

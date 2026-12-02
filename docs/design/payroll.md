@@ -28,7 +28,13 @@
 - `columns` gồm `key`, `label`, `source`, `value` (tùy nguồn), `aggregate` và `showOnPayslip` (mặc định bật). Nguồn `system` tham chiếu biến có sẵn, `formula` tham chiếu từ khóa của cột, `constant` nhận hằng số, còn `import` nhận giá trị nhập cho từng dòng.
 - `segments` chứa `systemValues` và `importedValues`. Dùng chuỗi số thập phân với dấu chấm. Ví dụ một cột hệ thống tham chiếu `CAL_WORKDAY` và nhận giá trị `"8.5"` trong `systemValues`.
 - Công thức hỗ trợ `+`, `-`, `*`, `/`, ngoặc, `SUM`, `MIN`, `MAX` và `ROUND`. Kết quả dạng chuỗi thập phân theo từng giai đoạn và tổng hợp theo `sum`, `min`, `max` hoặc `last` ở từng cột. Chỉ làm tròn khi công thức yêu cầu `ROUND`.
-- Lượt tính thử nhận giá trị từ request. Lưu mẫu và phiên bản, lấy kỳ công đã chốt, áp chính sách thuế/bảo hiểm và công bố phiếu lương thuộc các bước sau.
+- Lượt tính thử nhận giá trị từ request. Mẫu lưu cấu hình riêng. Lấy kỳ công đã chốt, áp chính sách thuế/bảo hiểm và công bố phiếu lương thuộc các bước sau.
+
+### Lưu mẫu và phiên bản (PY-06)
+
+- Mã mẫu duy nhất và cố định sau khi tạo. Mỗi lần đổi tên hoặc cấu hình cột tạo một bản mới. Chỉ lưu cấu hình, gồm tên, từ khóa, nguồn, công thức, cách tổng hợp và hiển thị trên phiếu. Các giá trị nhập để tính thử không được lưu vào mẫu.
+- Khi lưu, API kiểm tra cú pháp, từ khóa nguồn và thứ tự phụ thuộc. Công thức có đủ hằng số được kiểm tra kết quả ngay. Công thức dùng dữ liệu hệ thống hoặc nhập tay được đánh giá khi có đầu vào. Yêu cầu sửa và ngừng sử dụng phải gửi số phiên bản đang xem. API trả 409 khi phiên bản đó đã cũ.
+- Người có quyền quản lý lương có thể đọc phiên bản cũ, sửa bản mới nhất và ngừng sử dụng mẫu. Audit ghi tài khoản, số phiên bản và trạng thái. Bước tiếp theo là lưu tham chiếu phiên bản đã chọn trên kỳ lương.
 
 ## Tính, duyệt và công bố
 

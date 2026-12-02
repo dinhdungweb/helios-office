@@ -80,6 +80,26 @@ function aggregate(values: Prisma.Decimal[], rule: PayrollPreviewColumnDto["aggr
   }
 }
 
+export function validatePayrollTemplateColumns(input: PayrollPreviewColumnDto[]) {
+  const columns = input.map(compile);
+  const known = new Map<string, Prisma.Decimal>();
+  for (const column of computationOrder(columns)) {
+    try {
+      if (column.constant) {
+        known.set(column.key, checked(column.constant));
+      } else if (column.formula && [...column.formula.references].every((key) => known.has(key))) {
+        known.set(column.key, checked(column.formula.evaluate(known)));
+      }
+    } catch (error) {
+      if (!(error instanceof PayrollFormulaError)) throw error;
+      throw new PayrollFormulaError(`Cột ${column.key}: ${error.message}`);
+    }
+  }
+  return columns.map(({ key, label, source, value, aggregate, showOnPayslip }) => ({
+    key, label, source, ...(value ? { value } : {}), aggregate, showOnPayslip: showOnPayslip ?? true
+  }));
+}
+
 export function previewPayrollTemplate(input: PayrollTemplatePreviewDto) {
   const columns = input.columns.map(compile);
   const order = computationOrder(columns);
