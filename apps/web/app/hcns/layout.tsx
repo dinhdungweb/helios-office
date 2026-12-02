@@ -7,7 +7,7 @@ export default async function HcnsLayout({ children }: { children: ReactNode }) 
   const user = await getCurrentSessionUserOrSignOut();
 
   if (!user?.account || user.account.accountStatus !== "active") {
-    redirect("/login?redirectTo=/hcns");
+    redirect("/login");
   }
 
   return children;

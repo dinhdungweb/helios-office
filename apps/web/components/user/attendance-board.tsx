@@ -474,7 +474,7 @@ function formatDayMonth(value: string) {
   return `${day}/${month}`;
 }
 
-function AttendanceStatsPanel({ days, month, scheduleAvailable, groupStandard }: { days: AttendanceDay[]; month: string; scheduleAvailable: boolean; groupStandard?: MonthStandard | null }) {
+function AttendanceStatsPanel({ days, month, scheduleAvailable, groupStandard, compact = false }: { days: AttendanceDay[]; month: string; scheduleAvailable: boolean; groupStandard?: MonthStandard | null; compact?: boolean }) {
   const [activeStatTab, setActiveStatTab] = useState<"active" | "inactive">("active");
   const [year, monthNumber] = month.split("-").map(Number);
   const monthDays = days.filter((day) => !day.isEmpty);
@@ -505,7 +505,9 @@ function AttendanceStatsPanel({ days, month, scheduleAvailable, groupStandard }:
     { label: "Giờ ngoài ca", value: (sum((result) => result.outsideShiftMinutes) / 60).toFixed(2) }
   ];
   const generatedLabels = new Set(generatedStats.map((item) => item.label));
-  const visibleStats = activeStatTab === "active" ? generatedStats : inactiveAttendanceStats.filter((item) => !generatedLabels.has(item.label));
+  const visibleStats = compact && results.length === 0
+    ? []
+    : activeStatTab === "active" ? generatedStats : inactiveAttendanceStats.filter((item) => !generatedLabels.has(item.label));
 
   return (
     <aside className="attendance-stats-panel" aria-labelledby="attendance-stats-title">
@@ -559,15 +561,32 @@ function AttendanceStatsPanel({ days, month, scheduleAvailable, groupStandard }:
         </button>
       </div>
 
-      <dl className="attendance-stat-list">
+      {visibleStats.length > 0 && <dl className="attendance-stat-list">
         {visibleStats.map((item) => (
           <div key={item.label}>
             <dt>{item.label}</dt>
             <dd>{item.value}</dd>
           </div>
         ))}
-      </dl>
+      </dl>}
     </aside>
+  );
+}
+
+export function DashboardAttendanceStats({ data, schedule, standard }: {
+  data: AttendanceData;
+  schedule: MyScheduleData;
+  standard?: MonthStandard | null;
+}) {
+  const days = buildAttendanceDays(schedule.month, data.days, schedule.source === "api" ? schedule.days : null);
+  return (
+    <AttendanceStatsPanel
+      compact
+      days={days}
+      groupStandard={standard}
+      month={schedule.month}
+      scheduleAvailable={schedule.source === "api"}
+    />
   );
 }
 

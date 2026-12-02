@@ -1,7 +1,10 @@
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
+import type { ContractDetail, ContractStatus, ContractSummary, ContractType } from "@/lib/contracts";
 
-export type PersonnelContractStatus = "active" | "ended" | "renewal_due" | "draft" | string;
+// Phase 4 task 5: contracts from GET /contracts (data scope applied by the API).
+
+export type PersonnelContractStatus = ContractStatus;
 
 export type PersonnelContractRecord = {
   id: string;
@@ -30,182 +33,94 @@ export type PersonnelContractDirectoryData = {
   source: "api" | "unavailable";
 };
 
-export type PersonnelContractDetailData = PersonnelContractDirectoryData & {
-  contract: PersonnelContractRecord | null;
-};
-
-type ApiContract = {
-  id: string;
-  code?: string | null;
-  contractCode?: string | null;
-  employeeId?: string | null;
-  type?: string | null;
-  name?: string | null;
-  title?: string | null;
-  startDate: string;
-  endDate?: string | null;
-  status?: PersonnelContractStatus | null;
-  signedDate?: string | null;
-  signedCompletedAt?: string | null;
-  digitalStatus?: string | null;
-  signingProfileStatus?: string | null;
-  createdAt?: string | null;
-  creatorName?: string | null;
-  employee?: {
-    id?: string;
-    code?: string;
-    fullName?: string;
-    name?: string;
-    department?: {
-      name?: string;
-    } | null;
-    departmentName?: string | null;
-  } | null;
-};
-
-type ApiEmployee = {
-  id: string;
-  code?: string;
-  fullName?: string;
-  name?: string;
-  department?: string | { name?: string } | null;
-  departmentName?: string | null;
-  positionName?: string | null;
-  jobTitleName?: string | null;
+export type PersonnelContractDetailData = {
+  contract: ContractDetail | null;
+  error?: string;
+  source: "api" | "unavailable";
 };
 
 async function requestJson<T>(path: string) {
-  const headers = new Headers();
   const accessToken = await getSessionAccessToken();
-
-  if (accessToken) {
-    headers.set("Authorization", `Bearer ${accessToken}`);
-  }
-
-  const response = await fetch(`${getApiBaseUrl()}${path}`, {
-    headers,
-    cache: "no-store"
-  });
-
-  if (!response.ok) {
-    throw new Error(`${path} returned ${response.status}`);
-  }
-
+  const response = await fetch(`${getApiBaseUrl()}${path}`, { headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {}, cache: "no-store" });
+  if (!response.ok) throw Object.assign(new Error(`${path} returned ${response.status}`), { status: response.status });
   return response.json() as Promise<T>;
 }
 
-function employeeDepartment(employee?: ApiEmployee | null) {
-  if (!employee?.department) {
-    return employee?.departmentName ?? "--";
-  }
-
-  if (typeof employee.department === "string") {
-    return employee.department;
-  }
-
-  return employee.department.name ?? employee.departmentName ?? "--";
-}
-
-function contractTypeLabel(value?: string | null) {
-  const labels: Record<string, string> = {
-    fixed_term: "Hợp đồng chính thức",
-    indefinite: "Hợp đồng chính thức",
-    official: "Hợp đồng chính thức",
-    probation: "Hợp đồng thử việc",
-    seasonal: "Hợp đồng thời vụ",
-    service: "Hợp đồng dịch vụ"
-  };
-
-  if (!value) {
-    return "--";
-  }
-
-  return labels[value] ?? value;
-}
-
-function resolveStatus(contract: ApiContract): PersonnelContractStatus {
-  const endDate = contract.endDate ? new Date(contract.endDate) : null;
-
-  if (contract.status === "ended" || contract.status === "terminated" || contract.status === "liquidated") {
-    return "ended";
-  }
-
-  if (endDate && Number.isFinite(endDate.valueOf()) && endDate.getTime() < Date.now()) {
-    return "ended";
-  }
-
-  return contract.status ?? "active";
-}
-
-function normalizeContract(contract: ApiContract, employeeById: Map<string, ApiEmployee>, index: number): PersonnelContractRecord {
-  const employee = contract.employeeId ? employeeById.get(contract.employeeId) : null;
-  const contractEmployee = contract.employee;
-  const employeeCode = contractEmployee?.code ?? employee?.code ?? null;
-  const employeeName = contractEmployee?.fullName ?? contractEmployee?.name ?? employee?.fullName ?? employee?.name ?? "Nhân sự";
-  const departmentName = contractEmployee?.department?.name ?? contractEmployee?.departmentName ?? employeeDepartment(employee);
-  const positionName = employee?.positionName ?? null;
-  const jobTitleName = employee?.jobTitleName ?? null;
-  const numberSuffix = String(index + 1).padStart(2, "0");
-  const code = contract.code ?? contract.contractCode ?? (employeeCode ? `${employeeCode}-${numberSuffix}` : contract.id);
-
+function toRecord(contract: ContractSummary): PersonnelContractRecord {
   return {
     id: contract.id,
-    code,
-    creatorName: contract.creatorName ?? "Admin",
-    createdAt: contract.createdAt ?? null,
-    employeeCode,
-    employeeId: contract.employeeId ?? contractEmployee?.id ?? null,
-    employeeName,
-    departmentName,
-    positionName,
-    jobTitleName,
-    contractName: contract.name ?? contract.title ?? contractTypeLabel(contract.type),
-    digitalStatus: contract.digitalStatus ?? "Chưa tạo",
-    signingProfileStatus: contract.signingProfileStatus ?? "--",
-    signedCompletedAt: contract.signedCompletedAt ?? null,
-    signedDate: contract.signedDate ?? null,
+    code: contract.code ?? "--",
+    // Digital signing (CT, Phase 4 later) is not built yet: shown as not created, like 1Office.
+    creatorName: "Helios",
+    createdAt: contract.createdAt,
+    employeeCode: contract.employee.code,
+    employeeId: contract.employee.id,
+    employeeName: contract.employee.fullName,
+    departmentName: contract.department?.name ?? contract.employee.departmentName ?? "--",
+    positionName: contract.position?.name ?? null,
+    jobTitleName: contract.jobTitle?.name ?? null,
+    contractName: contract.contractType.name,
+    digitalStatus: "Chưa tạo",
+    signingProfileStatus: "--",
+    signedCompletedAt: null,
+    signedDate: contract.signedDate,
     startDate: contract.startDate,
-    endDate: contract.endDate ?? null,
-    status: resolveStatus(contract)
+    endDate: contract.effectiveEnd,
+    status: contract.status
   };
 }
 
 export async function getPersonnelContractDirectoryData(): Promise<PersonnelContractDirectoryData> {
   try {
-    const [contracts, employees] = await Promise.all([
-      requestJson<ApiContract[]>("/contracts"),
-      requestJson<ApiEmployee[]>("/employees").catch(() => [])
-    ]);
-    const employeeById = new Map(employees.map((employee) => [employee.id, employee]));
-
-    return {
-      contracts: contracts.map((contract, index) => normalizeContract(contract, employeeById, index)),
-      source: "api"
-    };
+    const contracts = await requestJson<ContractSummary[]>("/contracts");
+    return { contracts: contracts.map(toRecord), source: "api" };
   } catch (error) {
-    return {
-      contracts: [],
-      error: error instanceof Error ? error.message : "Cannot reach contract directory API",
-      source: "unavailable"
-    };
+    return { contracts: [], error: error instanceof Error ? error.message : "Cannot reach contract API", source: "unavailable" };
+  }
+}
+
+export async function getContractTransferTypes() {
+  type TransferType = { type: string; columns: Array<{ key: string; header: string }> };
+  const [imports, exports] = await Promise.all([
+    requestJson<TransferType[]>("/imports/types").catch(() => []),
+    requestJson<TransferType[]>("/exports/types").catch(() => [])
+  ]);
+  return { importType: imports.find(({ type }) => type === "contracts") ?? null, canExport: exports.some(({ type }) => type === "contracts") };
+}
+
+export async function getEmployeeContracts(employeeId: string) {
+  try {
+    const contracts = await requestJson<ContractSummary[]>(`/contracts?employeeId=${encodeURIComponent(employeeId)}`);
+    return { contracts };
+  } catch {
+    return { error: "Không tải được danh sách hợp đồng của nhân sự này." };
   }
 }
 
 export async function getPersonnelContractDetailData(contractId?: string | null): Promise<PersonnelContractDetailData> {
-  const data = await getPersonnelContractDirectoryData();
-  const normalizedId = contractId?.trim();
-  const contract = normalizedId
-    ? data.contracts.find(
-        (item) =>
-          item.id === normalizedId ||
-          item.code === normalizedId ||
-          item.employeeId === normalizedId ||
-          item.employeeCode === normalizedId
-      ) ?? data.contracts[0] ?? null
-    : data.contracts[0] ?? null;
+  const id = contractId?.trim();
+  if (!id || !/^[\w-]+$/.test(id)) return { contract: null, source: "api" };
+  try {
+    return { contract: await requestJson<ContractDetail>(`/contracts/${id}`), source: "api" };
+  } catch (error) {
+    const status = (error as { status?: number }).status;
+    if (status === 404) return { contract: null, source: "api" };
+    return { contract: null, error: error instanceof Error ? error.message : "Cannot reach contract API", source: "unavailable" };
+  }
+}
 
-  return {
-    ...data,
-    contract
-  };
+export async function getContractTypes(includeArchived = false): Promise<ContractType[]> {
+  try {
+    return await requestJson<ContractType[]>(`/contract-types${includeArchived ? "?includeArchived=true" : ""}`);
+  } catch {
+    return [];
+  }
+}
+
+export async function getContractTypesResult(): Promise<{ ok: true; data: ContractType[] } | { ok: false; error: string }> {
+  try {
+    return { ok: true, data: await requestJson<ContractType[]>("/contract-types?includeArchived=true") };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "Cannot reach contract type API" };
+  }
 }

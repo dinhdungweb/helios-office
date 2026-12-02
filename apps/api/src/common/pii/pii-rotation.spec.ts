@@ -1,0 +1,54 @@
+import { ConfigService } from "@nestjs/config";
+import type { Prisma, PrismaClient } from "@prisma/client";
+import { DECISION_AMOUNT } from "../../modules/personnel-decisions/personnel-decision.handler";
+import { PiiCipherService } from "./pii-cipher.service";
+import { rotatePii } from "./pii-rotation";
+
+const old = "test first key";
+const current = "test new key";
+const taxField = { table: "Employee", column: "taxCode" };
+
+function setup() {
+  const first = new PiiCipherService(new ConfigService({ PII_ENCRYPTION_KEY: old, PII_INDEX_KEY: "index" }));
+  const next = new PiiCipherService(new ConfigService({ PII_ENCRYPTION_KEY: current, PII_ENCRYPTION_KEYS_OLD: old, PII_INDEX_KEY: "index" }));
+  const tax = first.encrypt("0001234567", taxField);
+  const line = first.encryptAmount(1500, DECISION_AMOUNT);
+  const decision = { items: [{ salary: { lines: [{ componentId: "a", amount: line }], insuranceSalary: null } }], appliedAt: null };
+  const query = jest.fn(async (sql: Prisma.Sql) => {
+    if (sql.sql.includes('"id" >')) return [];
+    if (sql.sql.includes('"taxCode" AS') && sql.sql.includes('FROM "Employee"')) return [{ id: "emp", value: tax }];
+    if (sql.values.includes("personnel_decision")) return [{ id: "doc", value: decision }];
+    return [];
+  });
+  const execute = jest.fn<Promise<number>, [Prisma.Sql]>().mockResolvedValue(1);
+  const prisma = { $queryRaw: query, $executeRaw: execute } as unknown as PrismaClient;
+  return { first, next, tax, decision, query, execute, prisma };
+}
+
+it("previews and rotates scalar and JSON amounts without touching indexes or business fields", async () => {
+  const { next, tax, decision, execute, prisma, first } = setup();
+  expect(await rotatePii(prisma, next, false)).toEqual({ checked: 2, changed: 2, concurrent: 0 });
+  expect(execute).not.toHaveBeenCalled();
+  expect(await rotatePii(prisma, next, true)).toEqual({ checked: 2, changed: 2, concurrent: 0 });
+  const [employee, request] = execute.mock.calls.map(([sql]) => sql);
+  const [replacement, id, original] = employee.values as string[];
+  expect([id, original]).toEqual(["emp", tax]);
+  expect(employee.sql).not.toContain("taxCodeIndex");
+  expect(next.decrypt(replacement, taxField)).toBe("0001234567");
+  expect(next.needsRotation(replacement)).toBe(false);
+  expect(next.index("0001234567", "tax_code")).toEqual(first.index("0001234567", "tax_code"));
+  const rotated = JSON.parse(String(request.values[0]));
+  expect(request.values[2]).toBe(JSON.stringify(decision));
+  const { amount, componentId } = rotated.items[0].salary.lines[0];
+  expect(next.decryptAmount(amount, DECISION_AMOUNT)).toBe(1500);
+  expect(componentId).toBe("a");
+  expect(rotated.appliedAt).toBeNull();
+});
+
+it("reports concurrent writes and refuses to handle a value that cannot be authenticated", async () => {
+  const { query, execute, next, prisma } = setup();
+  execute.mockResolvedValueOnce(0);
+  expect(await rotatePii(prisma, next, true)).toEqual({ checked: 2, changed: 1, concurrent: 1 });
+  query.mockResolvedValueOnce([{ id: "emp", value: "fake unencrypted number" }]);
+  await expect(rotatePii(prisma, next, false)).rejects.toThrow("Không xác thực được EmployeeIdentityDocument.number");
+});

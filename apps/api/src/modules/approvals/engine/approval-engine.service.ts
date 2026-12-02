@@ -126,6 +126,7 @@ export class ApprovalEngineService {
       if (request.status !== "pending" || step.status !== "active") throw this.staleError();
 
       if (assignee.status !== "pending") throw this.staleError();
+      await this.registry.get(request.type)?.authorizeDecision?.(request, this.context(tx, request, actor, []));
       const note = reason?.trim() || null;
       if (decision !== "approve" && !note) throw new BadRequestException(decision === "reject" ? "Hãy nhập lý do từ chối." : "Hãy nhập lý do trả lại.");
 

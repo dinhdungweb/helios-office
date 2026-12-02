@@ -73,7 +73,9 @@ const service = new EmployeesService(
   {} as AdminSettingsService,
   dataScope,
   audit,
-  storage
+  storage,
+  {} as never,
+  {} as never
 );
 
 function addFile(overrides: Partial<FileRow> = {}) {

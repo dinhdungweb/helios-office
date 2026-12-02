@@ -30,12 +30,19 @@ export class NotificationsService {
   // Single entry point for every module (docs/design/notification.md §2). Queues one job and
   // returns; the worker resolves recipients, writes notifications, pushes realtime and email.
   // Without Redis it writes in-app notifications directly so nothing is lost.
-  async notify(input: NotifyInput): Promise<{ queued: boolean; delivered?: number }> {
+  async notify(input: NotifyInput, options?: { jobId: string }): Promise<{ queued: boolean; delivered?: number }> {
     try {
-      await this.queue.add(NOTIFICATIONS_QUEUE, input.event, input);
+      if (options) {
+        await this.queue.add(NOTIFICATIONS_QUEUE, input.event, { ...input, deduplicationKey: options.jobId }, {
+          jobId: options.jobId,
+          removeOnComplete: { age: 86_400 }
+        });
+      } else {
+        await this.queue.add(NOTIFICATIONS_QUEUE, input.event, input);
+      }
       return { queued: true };
     } catch (error) {
-      if (!(error instanceof QueueUnavailableError)) throw error;
+      if (!(error instanceof QueueUnavailableError) || options) throw error;
 
       this.logger.warn(`Queue unavailable, delivering "${input.event}" in-app only: ${error.message}`);
       const result = await this.delivery.deliverInApp(input);

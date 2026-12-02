@@ -6,6 +6,7 @@ import { resolve } from "node:path";
 import { AuditModule } from "./common/audit/audit.module";
 import { DataScopeModule } from "./common/data-scope/data-scope.module";
 import { FilesModule } from "./common/files/files.module";
+import { PiiModule } from "./common/pii/pii.module";
 import { ImportExportModule } from "./common/import-export/import-export.module";
 import { PrismaModule } from "./common/prisma/prisma.module";
 import { QueueModule } from "./common/queue/queue.module";
@@ -27,6 +28,15 @@ import { RequestsModule } from "./modules/requests/requests.module";
 import { LeaveModule } from "./modules/leave/leave.module";
 import { AttendanceRequestsModule } from "./modules/attendance-requests/attendance-requests.module";
 import { DelegationsModule } from "./modules/delegations/delegations.module";
+import { DirectoryModule } from "./modules/directory/directory.module";
+import { EmployeeRecordsModule } from "./modules/employee-records/employee-records.module";
+import { EmployeeRewardsModule } from "./modules/employee-rewards/employee-rewards.module";
+import { EmployeeDisciplinesModule } from "./modules/employee-disciplines/employee-disciplines.module";
+import { EmployeeWelfareModule } from "./modules/employee-welfare/employee-welfare.module";
+import { SalaryProfilesModule } from "./modules/salary-profiles/salary-profiles.module";
+import { ContractsModule } from "./modules/contracts/contracts.module";
+import { WorkHistoryModule } from "./modules/work-history/work-history.module";
+import { PersonnelDecisionsModule } from "./modules/personnel-decisions/personnel-decisions.module";
 import { LeaveCalendarModule } from "./modules/leave-calendar/leave-calendar.module";
 import { ProposalsModule } from "./modules/proposals/proposals.module";
 import { NotificationsModule } from "./modules/notifications/notifications.module";
@@ -55,6 +65,7 @@ import { UserPreferencesModule } from "./modules/user-preferences/user-preferenc
     PrismaModule,
     QueueModule,
     FilesModule,
+    PiiModule,
     ImportExportModule,
     AuditModule,
     DataScopeModule,
@@ -73,6 +84,15 @@ import { UserPreferencesModule } from "./modules/user-preferences/user-preferenc
     LeaveModule,
     AttendanceRequestsModule,
     DelegationsModule,
+    DirectoryModule,
+    EmployeeRecordsModule,
+    EmployeeRewardsModule,
+    EmployeeDisciplinesModule,
+    EmployeeWelfareModule,
+    SalaryProfilesModule,
+    ContractsModule,
+    WorkHistoryModule,
+    PersonnelDecisionsModule,
     ProposalsModule,
     LeaveCalendarModule,
     AttendanceModule,

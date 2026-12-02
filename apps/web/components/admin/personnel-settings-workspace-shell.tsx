@@ -24,6 +24,9 @@ export type PersonnelSettingsItem =
   | "workplace"
   | "internal-penalty"
   | "benefits"
+  | "salary-components"
+  | "contract-types"
+  | "contract-templates"
   | "approval";
 
 type PersonnelSettingsWorkspaceShellProps = {
@@ -31,6 +34,7 @@ type PersonnelSettingsWorkspaceShellProps = {
   children: ReactNode;
   searchAction: string;
   searchDefaultValue?: string;
+  backHref?: string;
 };
 
 const generalItems = [
@@ -39,13 +43,15 @@ const generalItems = [
   { key: "workplace", href: "/admin/settings/workplaces", label: "Nơi làm việc" },
   { key: "internal-penalty", href: "/admin/settings/internal-penalties", label: "Phạt nội bộ" },
   { key: "benefits", href: "/admin/settings/welfare-benefits", label: "Chế độ phúc lợi" },
+  { key: "salary-components", href: "/admin/settings/salary-components", label: "Thành phần lương" },
+  { key: "contract-types", href: "/admin/settings/contract-types", label: "Loại hợp đồng" },
   { key: "career-path", label: "Lộ trình thăng tiến" },
   { key: "approval", href: "/admin/settings/approval-workflows", label: "Quy trình duyệt" }
 ] as const;
 
 const objectItems = [
   { key: "profile", label: "Hồ sơ nhân sự" },
-  { key: "contract", label: "Hợp đồng lao động" },
+  { key: "contract-templates", label: "Hợp đồng lao động", href: "/apps/personnel-contract-contract/templates" },
   { key: "decision", label: "Quyết định" }
 ] as const;
 
@@ -106,7 +112,10 @@ function PersonnelSettingsNavigation({
           <CaretDown size={16} weight="duotone" aria-hidden="true" />
         </h2>
         <div>
-          {objectItems.map((item) => (
+          {objectItems.map((item) => "href" in item ? (
+            <a className={activeItem === item.key ? "is-current" : undefined} key={item.key} href={item.href}
+              aria-current={activeItem === item.key ? "page" : undefined}>{item.label}</a>
+          ) : (
             <span className="is-disabled has-caret" key={item.key} aria-disabled="true">
               {item.label}
               <CaretRight size={15} weight="duotone" aria-hidden="true" />
@@ -122,7 +131,8 @@ export async function PersonnelSettingsWorkspaceShell({
   activeItem,
   children,
   searchAction,
-  searchDefaultValue = ""
+  searchDefaultValue = "",
+  backHref = "/apps/personnel-profile-profile"
 }: PersonnelSettingsWorkspaceShellProps) {
   const sessionUser = await getCurrentSessionUser();
   const account = sessionUser?.account;
@@ -143,7 +153,7 @@ export async function PersonnelSettingsWorkspaceShell({
   return (
     <div className="personnel-settings-shell">
       <aside className="personnel-settings-sidebar">
-        <a className="personnel-settings-back" href="/apps/personnel-profile-profile">
+        <a className="personnel-settings-back" href={backHref}>
           <CaretLeft size={17} weight="duotone" aria-hidden="true" />
           Quay lại phân hệ
         </a>
@@ -152,7 +162,7 @@ export async function PersonnelSettingsWorkspaceShell({
 
       <div className="personnel-settings-workspace">
         <header className="personnel-settings-topbar">
-          <PersonnelSettingsMobileNavigation activeItem={activeItem} />
+          <PersonnelSettingsMobileNavigation activeItem={activeItem} backHref={backHref} />
 
           <h1>Nhân sự</h1>
 

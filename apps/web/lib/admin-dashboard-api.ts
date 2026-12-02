@@ -1,5 +1,6 @@
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
+import type { UpcomingEmployeeEvents } from "@/lib/employee-events";
 
 type AccountSummary = {
   totalAccounts: number;
@@ -29,18 +30,14 @@ type DepartmentRecord = {
   headcount?: number;
 };
 
-type LeaveRequestRecord = {
-  id: string;
-  type?: string;
-  status?: string;
-  createdAt?: string;
-  employee?: {
-    fullName?: string;
-    code?: string;
-    department?: {
-      name?: string;
-    };
-  };
+type ApprovalAlertsRecord = {
+  summary: { pending: number; overdue: number };
+  needsAttention: Array<{
+    id: string;
+    code: string;
+    typeLabel: string;
+    requester: { fullName: string };
+  }>;
 };
 
 type AttendanceSummary = {
@@ -77,7 +74,7 @@ type AdminSettingsPayload = {
 type AnnouncementRecord = {
   id: string;
   title: string;
-  time: string;
+  publishedAt: string;
   audience: string;
   readRate: number;
 };
@@ -97,15 +94,10 @@ export type AdminDashboardData = {
     activeAccounts: number;
     totalAccounts: number;
     accountUsagePercent: number;
-    storageUsedGb: number;
-    storageLimitGb: number;
-    storageUsagePercent: number;
-    remainingDays: number;
-    expiryDate: string;
   };
   approvals: {
     pendingRequests: number;
-    overdueTasks: number;
+    overdueRequests: number;
     securityAlerts: number;
     devicePending: number;
     attendanceNeedReview: number;
@@ -135,17 +127,8 @@ export type AdminDashboardData = {
   };
   internal: {
     announcements: AnnouncementRecord[];
-    birthdays: Array<{
-      name: string;
-      initials: string;
-      date: string;
-    }>;
+    employeeEvents: UpcomingEmployeeEvents | null;
     averageReadRate: number;
-    interactions: {
-      likes: number;
-      comments: number;
-      posts: number;
-    };
   };
   operations: {
     settingsConfigured: number;
@@ -277,19 +260,18 @@ function buildMonthlyMovement(employees: EmployeeRecord[]) {
 }
 
 function buildApprovalItems(
-  leaveRequests: LeaveRequestRecord[],
+  alerts: ApprovalAlertsRecord | null,
   devices: DeviceAuthRequest[],
   attendanceSummary: AttendanceSummary | null
 ) {
-  const pendingLeaves = leaveRequests.filter((request) => request.status === "pending");
   const pendingDevices = devices.filter((request) => request.status === "pending");
   const items = [
-    ...pendingLeaves.slice(0, 2).map((request) => ({
+    ...(alerts?.needsAttention ?? []).slice(0, 2).map((request) => ({
       id: request.id,
-      title: request.type ?? "Đơn từ chờ duyệt",
-      description: `${request.employee?.fullName ?? request.employee?.code ?? "Nhân sự"} · ${request.employee?.department?.name ?? "Chưa rõ phòng ban"}`,
+      title: request.typeLabel + " cần kiểm tra",
+      description: request.requester.fullName + " · " + request.code,
       tone: "warning" as const,
-      href: "/admin/approvals-alerts"
+      href: "/user/requests/detail?id=" + encodeURIComponent(request.id)
     })),
     ...pendingDevices.slice(0, 2).map((request) => ({
       id: request.id,
@@ -306,7 +288,7 @@ function buildApprovalItems(
       title: "Dữ liệu công cần rà soát",
       description: `${attendanceSummary.recordsNeedReview} bản ghi chưa hợp lệ`,
       tone: "warning",
-      href: "/admin/approvals-alerts"
+      href: "/user/attendance/timesheet"
     });
   }
 
@@ -318,20 +300,22 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
     accountResult,
     employeeResult,
     departmentResult,
-    leaveResult,
+    alertsResult,
     attendanceResult,
     deviceResult,
     settingsResult,
-    announcementResult
+    announcementResult,
+    employeeEventResult
   ] = await Promise.all([
     readData<AccountSummary>("/account-access/summary"),
-    readData<EmployeeRecord[]>("/employees"),
+    readData<EmployeeRecord[]>("/employees?view=legacy"),
     readData<DepartmentRecord[]>("/departments"),
-    readData<LeaveRequestRecord[]>("/leave-requests"),
+    readData<ApprovalAlertsRecord>("/approvals/alerts"),
     readData<AttendanceSummary>("/attendance/summary"),
     readData<DeviceAuthRequest[]>("/device-auth/requests"),
     readData<AdminSettingsPayload>("/admin-settings"),
-    readData<AnnouncementRecord[]>("/announcements")
+    readData<AnnouncementRecord[]>("/announcements"),
+    readData<UpcomingEmployeeEvents>("/employees/upcoming-events")
   ]);
   const employees = employeeResult.value ?? [];
   const departments = departmentResult.value ?? [];
@@ -343,7 +327,7 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
     systemAdmins: 0,
     customizedAccounts: 0
   };
-  const leaveRequests = leaveResult.value ?? [];
+  const approvalAlerts = alertsResult.value;
   const attendanceSummary = attendanceResult.value;
   const deviceRequests = deviceResult.value ?? [];
   const settings = settingsResult.value;
@@ -352,20 +336,16 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
     accountResult,
     employeeResult,
     departmentResult,
-    leaveResult,
+    alertsResult,
     attendanceResult,
     deviceResult,
     settingsResult,
-    announcementResult
+    announcementResult,
+    employeeEventResult
   ]
     .filter((result) => result.source === "unavailable" && result.error)
     .map((result) => result.error as string);
   const activeEmployees = employees.filter((employee) => employee.status === "active").length;
-  const storageLimitGb = 100;
-  const storageUsedGb = Math.max(18, Math.round((accounts.totalAccounts + employees.length * 3.7) * 10) / 10);
-  const expiryDate = new Date();
-  expiryDate.setDate(expiryDate.getDate() + 118);
-  const pendingRequests = leaveRequests.filter((request) => request.status === "pending").length;
   const devicePending = deviceRequests.filter((request) => request.status === "pending").length;
   const attendanceNeedReview = attendanceSummary?.recordsNeedReview ?? 0;
   const validRecords = attendanceSummary?.validRecords ?? 0;
@@ -385,24 +365,15 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
       activeEmployees,
       activeAccounts: accounts.activeAccounts,
       totalAccounts: accounts.totalAccounts,
-      accountUsagePercent: percent(accounts.activeAccounts, accounts.totalAccounts || employees.length || 1),
-      storageUsedGb,
-      storageLimitGb,
-      storageUsagePercent: percent(storageUsedGb, storageLimitGb),
-      remainingDays: 118,
-      expiryDate: new Intl.DateTimeFormat("vi-VN", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric"
-      }).format(expiryDate)
+      accountUsagePercent: percent(accounts.activeAccounts, accounts.totalAccounts || employees.length || 1)
     },
     approvals: {
-      pendingRequests,
-      overdueTasks: settings?.overview.needsReview ?? 0,
+      pendingRequests: approvalAlerts?.summary.pending ?? 0,
+      overdueRequests: approvalAlerts?.summary.overdue ?? 0,
       securityAlerts: devicePending + accounts.pendingActivation,
       devicePending,
       attendanceNeedReview,
-      items: buildApprovalItems(leaveRequests, deviceRequests, attendanceSummary)
+      items: buildApprovalItems(approvalAlerts, deviceRequests, attendanceSummary)
     },
     hrm: {
       newEmployeesThisMonth: employees.filter((employee) => isThisMonth(employee.startDate)).length,
@@ -413,16 +384,10 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
     },
     internal: {
       announcements: announcements.slice(0, 3),
-      // No birthday API yet (backlog HR-31); show an empty state instead of sample people.
-      birthdays: [],
+      employeeEvents: employeeEventResult.value,
       averageReadRate: announcements.length
         ? Math.round(announcements.reduce((sum, announcement) => sum + announcement.readRate, 0) / announcements.length)
-        : 0,
-      interactions: {
-        likes: 128,
-        comments: 34,
-        posts: announcements.length
-      }
+        : 0
     },
     operations: {
       settingsConfigured: settings?.overview.configured ?? 0,

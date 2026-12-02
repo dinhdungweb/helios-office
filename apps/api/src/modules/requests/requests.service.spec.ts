@@ -141,6 +141,27 @@ describe("RequestsService", () => {
     await expect(service.detail(user("hr"), "req-1")).rejects.toThrow(NotFoundException);
   });
 
+  it("exposes the saved workflow layout without its execution settings", async () => {
+    const { service } = setup({ request: { status: "pending", workflowVersion: {
+      workflow: { id: "flow", name: "Duyệt nghỉ phép" },
+      version: 2,
+      flowDefinition: {
+        startNodePosition: { x: 30, y: 40 },
+        nodes: [
+          { id: "start", type: "start" },
+          { id: "mail", type: "email", x: 230, y: 40, emailConfig: { content: "private mail", recipientId: "private ID" } }
+        ],
+        edges: [{ source: "start", target: "mail", branch: "default" }]
+      }
+    } } });
+
+    const detail = await service.detail(user("staff"), "req-1");
+    expect(JSON.parse(JSON.stringify(detail.workflowDiagram))).toEqual({
+      nodes: [{ id: "start", type: "start", x: 30, y: 40 }, { id: "mail", type: "email", x: 230, y: 40 }],
+      edges: [{ source: "start", target: "mail" }]
+    });
+  });
+
   it("lists the HR box only with permission, limited to the data scope", async () => {
     const without = setup();
     await expect(without.service.list(user("staff"), { box: "all" })).rejects.toThrow(ForbiddenException);

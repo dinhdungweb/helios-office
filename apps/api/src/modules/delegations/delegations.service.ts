@@ -9,6 +9,7 @@ import { ApprovalEngineService, type Notice } from "../approvals/engine/approval
 import { companyDay } from "../approvals/engine/company-day";
 import { REQUEST_TYPE_LABEL, isRequestType } from "../approvals/engine/request-types";
 import type { AuthenticatedUser } from "../auth/auth.types";
+import { directoryDelegates } from "../directory/directory.service";
 import type { CreateDelegationDto, DelegationQueryDto, UpdateDelegationDto } from "./delegations.dto";
 
 type Tx = Prisma.TransactionClient;
@@ -72,17 +73,7 @@ export class DelegationsService {
   // The picker of the form: working employees matching a name or code. Only what the intranet shows
   // anyway (name, code, title, department).
   async candidates(q?: string) {
-    const text = q?.trim();
-    return this.prisma.employee.findMany({
-      where: {
-        status: { in: WORKING as never },
-        userAccount: { accountStatus: "active" },
-        ...(text ? { OR: [{ fullName: { contains: text, mode: "insensitive" } }, { code: { contains: text, mode: "insensitive" } }] } : {})
-      },
-      select: { id: true, code: true, fullName: true, title: true, department: { select: { id: true, name: true } } },
-      orderBy: { fullName: "asc" },
-      take: 20
-    });
+    return directoryDelegates(this.prisma, q);
   }
 
   async create(user: AuthenticatedUser, dto: CreateDelegationDto) {

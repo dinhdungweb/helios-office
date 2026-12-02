@@ -18,9 +18,9 @@ const departments = [
   { id: "accounting", parentId: "company", permissionStructure: "department" }
 ];
 const employees = [
-  { id: "sales-head", departmentId: "sales", managerId: null },
-  { id: "sales-staff", departmentId: "sales", managerId: "sales-head" },
-  { id: "accountant", departmentId: "accounting", managerId: null }
+  { id: "sales-head", departmentId: "sales", managerId: null, code: "E-01", status: "active", fullName: "Sales lead" },
+  { id: "sales-staff", departmentId: "sales", managerId: "sales-head", code: "E-02", status: "resigned", fullName: "Sales staff" },
+  { id: "accountant", departmentId: "accounting", managerId: null, code: "E-03", status: "active", fullName: "Accountant" }
 ];
 
 const accounts: Record<string, { employeeId: string; scope: string; adminRole: "user" | "system_admin" }> = {
@@ -32,13 +32,19 @@ const employeeQueries: Prisma.EmployeeWhereInput[] = [];
 
 function matches(employee: (typeof employees)[number], where: Prisma.EmployeeWhereInput): boolean {
   if (where.AND) return ([] as Prisma.EmployeeWhereInput[]).concat(where.AND).every((part) => matches(employee, part));
-  if (where.OR) return where.OR.some((part) => matches(employee, part));
+  if (where.OR && !where.OR.some((part) => matches(employee, part))) return false;
+  if (where.code && typeof where.code === "object" && typeof where.code.contains === "string") {
+    return employee.code.toLowerCase().includes(where.code.contains.toLowerCase());
+  }
+  if (typeof where.status === "string") return employee.status === where.status;
+  if (where.status && typeof where.status === "object" && where.status.not) return employee.status !== where.status.not;
   if (typeof where.id === "string") return employee.id === where.id;
   if (where.id && typeof where.id === "object" && "in" in where.id) return (where.id.in as string[]).includes(employee.id);
   if (where.departmentId && typeof where.departmentId === "object" && "in" in where.departmentId) {
     return (where.departmentId.in as string[]).includes(employee.departmentId);
   }
-  return Object.keys(where).length === 0;
+  if (typeof where.departmentId === "string") return employee.departmentId === where.departmentId;
+  return Object.keys(where).every((key) => key === "OR");
 }
 
 function accountRecord(token: string) {
@@ -57,6 +63,7 @@ function accountRecord(token: string) {
 const prismaStub = {
   $connect: async () => undefined,
   $disconnect: async () => undefined,
+  $transaction: (queries: Promise<unknown>[]) => Promise.all(queries),
   userAccount: { findUnique: async ({ where }: { where: { id: string } }) => (accounts[where.id] ? accountRecord(where.id) : null) },
   permissionDefinition: {
     findMany: async (args?: { where?: { key?: { in?: string[] } } }) =>
@@ -68,13 +75,25 @@ const prismaStub = {
   adminSetting: { findUnique: async () => null },
   department: { findMany: async () => departments },
   employee: {
-    findMany: async (args: { where?: Prisma.EmployeeWhereInput; include?: unknown }) => {
-      // Directory listing (has include) is recorded; scope resolution reads the plain tree.
+    findMany: async (args: { where?: Prisma.EmployeeWhereInput; include?: unknown; select?: Prisma.EmployeeSelect; skip?: number; take?: number }) => {
+      // Scope resolution reads the plain tree.
       if (args?.include) {
         employeeQueries.push(args.where ?? {});
         return [];
       }
+      if (args?.select?.attendanceCode) {
+        return employees
+          .filter((employee) => matches(employee, args.where ?? {}))
+          .slice(args.skip ?? 0, (args.skip ?? 0) + (args.take ?? 50))
+          .map((employee) => ({ ...employee, department: { name: employee.departmentId } }));
+      }
       return employees;
+    },
+    groupBy: async ({ where }: { where: Prisma.EmployeeWhereInput }) => {
+      const scoped = employees.filter((employee) => matches(employee, where));
+      return ["active", "resigned"].map((status) => ({
+        status, _count: { _all: scoped.filter((employee) => employee.status === status).length }
+      }));
     },
     findUnique: async ({ where }: { where: { id: string } }) => employees.find((employee) => employee.id === where.id) ?? null,
     count: async ({ where }: { where: Prisma.EmployeeWhereInput }) => employees.filter((employee) => matches(employee, where)).length
@@ -129,15 +148,35 @@ describe("Data scope on /employees (e2e)", () => {
 
   it("lists only the caller's department (plus reports) for a department-scoped grant", async () => {
     employeeQueries.length = 0;
-    await get("/employees", "token-sales-department").expect(200);
+    const legacy = await get("/employees?view=legacy", "token-sales-department").expect(200);
+    expect(Array.isArray(legacy.body)).toBe(true);
     const visible = employees.filter((employee) => matches(employee, employeeQueries[0])).map((employee) => employee.id);
     expect(visible.sort()).toEqual(["sales-head", "sales-staff"]);
   });
 
   it("lists everyone for a company-wide grant", async () => {
     employeeQueries.length = 0;
-    await get("/employees", "token-company").expect(200);
+    await get("/employees?view=legacy", "token-company").expect(200);
     expect(employeeQueries[0]).toEqual({});
+  });
+
+  it("counts and paginates matched rows within scope", async () => {
+    const response = await get("/employees?q=e-&departmentId=sales&limit=1&page=2", "token-sales-department").expect(200);
+    expect(response.body).toMatchObject({
+      items: [{ id: "sales-staff" }], page: 2, pageCount: 2, total: 2, limit: 1,
+      counts: { all: 2, active: 1, new: 0, resigned: 1 }
+    });
+    const resigned = await get("/employees?filter=resigned&q=e-", "token-sales-department").expect(200);
+    expect(resigned.body).toMatchObject({ items: [{ id: "sales-staff" }], total: 1, counts: { all: 2, active: 1, resigned: 1 } });
+    const excluded = await get("/employees?departmentId=accounting&q=e-03", "token-sales-department").expect(200);
+    expect(excluded.body).toMatchObject({ items: [], total: 0, counts: { all: 0, active: 0, resigned: 0 } });
+  });
+
+  it("validates filters, identifiers and sort fields", async () => {
+    await get("/employees?filter=unknown", "token-company").expect(400);
+    await get("/employees?limit=201", "token-company").expect(400);
+    await get("/employees?sort=taxCode", "token-company").expect(400);
+    await get("/employees?departmentId=", "token-company").expect(400);
   });
 
   it("returns 404 for a single employee outside the scope", async () => {

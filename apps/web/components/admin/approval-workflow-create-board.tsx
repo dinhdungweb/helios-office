@@ -29,6 +29,7 @@ const workflowObjectGroups: WorkflowPickerGroup[] = [{
   label: "Nhân sự",
   options: [
     { value: "personnel_profile", label: "Cập nhật thông tin" },
+    { value: "profile_change", label: "Đề nghị cập nhật hồ sơ" },
     { value: "decision", label: "Quyết định" }
   ]
 }, {

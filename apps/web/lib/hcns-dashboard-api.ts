@@ -1,5 +1,6 @@
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
+import type { UpcomingEmployeeEvents } from "@/lib/employee-events";
 
 type FetchResult<T> = {
   error?: string;
@@ -184,12 +185,8 @@ export type HcnsDashboardData = {
     metric: string;
     status: "configured" | "review" | "planned";
   }>;
+  employeeEvents: UpcomingEmployeeEvents | null;
   movement: {
-    birthdays: Array<{
-      date: string;
-      initials: string;
-      name: string;
-    }>;
     newHires: Array<{
       department: string;
       employee: string;
@@ -508,8 +505,6 @@ function buildMovement(employees: EmployeeRecord[]) {
     }));
 
   return {
-    // No birthday API yet (backlog HR-31); show an empty state instead of sample people.
-    birthdays: [],
     newHires,
     newHiresThisMonth: activeEmployees.filter((employee) => isThisMonth(employee.startDate)).length,
     probationEnding,
@@ -574,20 +569,21 @@ function buildAnalytics(employees: EmployeeRecord[]) {
 export async function getHcnsDashboardData(permissionKeys?: readonly string[]): Promise<HcnsDashboardData> {
   const visibleWidgets = resolveVisibleHcnsDashboardWidgets(permissionKeys);
   const visibleWidgetSet = new Set(visibleWidgets);
-  const shouldReadEmployees = ["organization", "analytics", "people", "contracts", "birthdays"].some((widget) =>
+  const shouldReadEmployees = ["organization", "analytics", "people", "contracts"].some((widget) =>
     visibleWidgetSet.has(widget as HcnsDashboardWidgetKey)
   );
   const shouldReadDepartments = visibleWidgetSet.has("organization");
   const shouldReadLeaveRequests = visibleWidgetSet.has("requests");
   const shouldReadAttendance = visibleWidgetSet.has("attendance");
   const shouldReadContracts = visibleWidgetSet.has("contracts");
-  const [employeeResult, departmentResult, leaveResult, attendanceResult, attendanceSummaryResult, contractResult] = await Promise.all([
-    shouldReadEmployees ? readData<EmployeeRecord[]>("/employees") : skippedData<EmployeeRecord[]>([]),
+  const [employeeResult, departmentResult, leaveResult, attendanceResult, attendanceSummaryResult, contractResult, eventResult] = await Promise.all([
+    shouldReadEmployees ? readData<EmployeeRecord[]>("/employees?view=legacy") : skippedData<EmployeeRecord[]>([]),
     shouldReadDepartments ? readData<DepartmentRecord[]>("/departments") : skippedData<DepartmentRecord[]>([]),
     shouldReadLeaveRequests ? readData<LeaveRequestRecord[]>("/leave-requests") : skippedData<LeaveRequestRecord[]>([]),
     shouldReadAttendance ? readData<{ items: AttendanceRecord[] }>(`/attendance?from=${daysAgoInVietnam(6)}&limit=200`) : skippedData<{ items: AttendanceRecord[] }>({ items: [] }),
     shouldReadAttendance ? readData<AttendanceSummary>("/attendance/summary") : skippedData<AttendanceSummary | null>(null),
-    shouldReadContracts ? readData<ContractRecord[]>("/contracts") : skippedData<ContractRecord[]>([])
+    shouldReadContracts ? readData<ContractRecord[]>("/contracts") : skippedData<ContractRecord[]>([]),
+    visibleWidgetSet.has("birthdays") ? readData<UpcomingEmployeeEvents>("/employees/upcoming-events") : skippedData(null)
   ]);
   const employees = employeeResult.value ?? [];
   const departments = departmentResult.value ?? [];
@@ -624,6 +620,7 @@ export async function getHcnsDashboardData(permissionKeys?: readonly string[]): 
         status: "configured"
       }
     ],
+    employeeEvents: eventResult.value,
     movement: buildMovement(employees),
     organization: buildOrganization(employees, departments),
     requests: buildPendingRequests(leaveRequests),

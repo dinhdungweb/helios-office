@@ -6,9 +6,10 @@ import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import type { ResolvedScope } from "../../common/data-scope/data-scope.types";
 import { paginated, pageArgs, sortArgs } from "../../common/pagination/list-query";
 import { PrismaService } from "../../common/prisma/prisma.service";
+import { directoryParticipants } from "../directory/directory.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { ApprovalEngineService, type EngineActor, type Notice } from "../approvals/engine/approval-engine.service";
-import { parseFlow } from "../approvals/engine/flow";
+import { defaultFlow, parseFlow } from "../approvals/engine/flow";
 import { REQUEST_CODE_PREFIX, REQUEST_TYPE_LABEL, RequestTypeRegistry, isRequestType, type RequestType } from "../approvals/engine/request-types";
 import type { BulkApprovalDto, ForwardApprovalDto, RequestFollowersDto, CreateRequestDto, RequestListQueryDto, UpdateRequestDto } from "./requests.dto";
 
@@ -23,7 +24,7 @@ const LIST_INCLUDE = {
   requester: PERSON,
   steps: {
     where: { status: "active" as const },
-    select: { id: true, name: true, dueAt: true, assignees: { select: { employeeId: true, status: true, employee: { select: { id: true, fullName: true, avatarUrl: true } } } } }
+    select: { id: true, name: true, dueAt: true, round: true, status: true, assignees: { select: { employeeId: true, status: true, employee: { select: { id: true, fullName: true, avatarUrl: true } } } } }
   }
 } satisfies Prisma.RequestInclude;
 
@@ -67,10 +68,11 @@ export class RequestsService {
     }));
   }
 
-  async create(user: AuthenticatedUser, dto: CreateRequestDto) {
+  async create(user: AuthenticatedUser, dto: CreateRequestDto, options: { internal?: boolean } = {}) {
     const actor = this.actor(user);
     const handler = this.registry.get(dto.type);
     if (!handler) throw new BadRequestException(`${REQUEST_TYPE_LABEL[dto.type]} chưa được hỗ trợ.`);
+    if (handler.internalOnly && !options.internal) throw new ForbiddenException(`${REQUEST_TYPE_LABEL[dto.type]} được tạo ở module riêng của nó.`);
 
     let notices: Notice[] = [];
     const created = await this.prisma.$transaction(async (tx) => {
@@ -109,7 +111,9 @@ export class RequestsService {
       if (request.status !== "draft" && request.status !== "returned") throw new ConflictException("Chỉ sửa được đơn nháp hoặc đơn bị trả lại.");
       if (dto.version !== undefined && dto.version !== request.version) throw this.staleError();
 
-      const { payload, summary } = await this.registry.require(request.type).prepare(dto.payload, { tx, requesterId: request.requesterId, actorId: actor.employeeId, requestId: id });
+      const handler = this.registry.require(request.type);
+      if (handler.internalOnly) throw new ForbiddenException(`${REQUEST_TYPE_LABEL[request.type as keyof typeof REQUEST_TYPE_LABEL] ?? "Đơn này"} được sửa ở module riêng của nó.`);
+      const { payload, summary } = await handler.prepare(dto.payload, { tx, requesterId: request.requesterId, actorId: actor.employeeId, requestId: id });
       const result = await tx.request.updateMany({
         where: { id, version: request.version },
         data: {
@@ -181,12 +185,7 @@ export class RequestsService {
   }
 
   async participants(user: AuthenticatedUser) {
-    const actor = this.actor(user);
-    return this.prisma.employee.findMany({
-      where: { id: { not: actor.employeeId }, status: { in: ["active", "onboarding", "offboarding"] }, userAccount: { accountStatus: "active" } },
-      select: { id: true, fullName: true, code: true },
-      orderBy: [{ fullName: "asc" }, { id: "asc" }]
-    });
+    return directoryParticipants(this.prisma, user);
   }
 
   async updateFollowers(user: AuthenticatedUser, id: string, dto: RequestFollowersDto) {
@@ -235,10 +234,15 @@ export class RequestsService {
 
     const where: Prisma.RequestWhereInput = { AND: filters };
     const { skip, take } = pageArgs(query);
+    const includeProgress = query.progress === "1";
     const [rows, total] = await Promise.all([
       this.prisma.request.findMany({
         where,
-        include: LIST_INCLUDE,
+        include: {
+          ...LIST_INCLUDE,
+          steps: includeProgress ? { select: LIST_INCLUDE.steps.select } : LIST_INCLUDE.steps,
+          ...(includeProgress ? { _count: { select: { followers: true } } } as const : {})
+        },
         orderBy: sortArgs(query, ["createdAt", "submittedAt", "fromDate", "code"], "createdAt"),
         skip,
         take
@@ -247,19 +251,29 @@ export class RequestsService {
     ]);
 
     return paginated(
-      rows.map((row) => ({
-        ...this.summary(row),
-        requester: row.requester,
-        currentStep: row.steps[0]
-          ? {
-              id: row.steps[0].id,
-              name: row.steps[0].name,
-              dueAt: row.steps[0].dueAt,
-              assignees: row.steps[0].assignees.map((item) => ({ ...item.employee, status: item.status }))
+      rows.map((row) => {
+        const activeSteps = row.steps.filter((step) => step.status === "active");
+        const currentStep = activeSteps[0];
+        const openedSteps = includeProgress ? row.steps.filter((step) => step.round === row.round) : [];
+        return {
+          ...this.summary(row),
+          requester: row.requester,
+          currentStep: currentStep ? {
+            id: currentStep.id,
+            name: currentStep.name,
+            dueAt: currentStep.dueAt,
+            assignees: currentStep.assignees.map((item) => ({ ...item.employee, status: item.status }))
+          } : null,
+          myStepId: me ? (activeSteps.find((step) => step.assignees.some((item) => item.employeeId === me && item.status === "pending"))?.id ?? null) : null,
+          ...(includeProgress ? {
+            progress: {
+              completed: openedSteps.filter((step) => step.status === "approved" || step.status === "skipped").length,
+              opened: openedSteps.length,
+              followers: row._count?.followers ?? 0
             }
-          : null,
-        myStepId: me ? (row.steps.find((step) => step.assignees.some((item) => item.employeeId === me && item.status === "pending"))?.id ?? null) : null
-      })),
+          } : {})
+        };
+      }),
       total,
       query
     );
@@ -273,10 +287,12 @@ export class RequestsService {
     if (!access.canView) throw new NotFoundException("Không tìm thấy đơn.");
 
     const me = user.account?.employeeId ?? null;
-    const myStep = me
+    const presentation = await this.registry.get(request.type)?.present?.(request, user);
+    const myStep = me && presentation?.canDecide !== false
       ? request.steps.find((step) => step.status === "active" && step.assignees.some((item) => item.employeeId === me && item.status === "pending"))
       : undefined;
-    const node = myStep ? parseFlow(request.workflowVersion?.flowDefinition).nodes.find((item) => item.id === myStep.nodeId) : undefined;
+    const flow = request.workflowVersion ? parseFlow(request.workflowVersion.flowDefinition) : request.usedDefaultWorkflow ? defaultFlow() : null;
+    const node = myStep ? flow?.nodes.find((item) => item.id === myStep.nodeId) : undefined;
     const followers = await this.prisma.employee.findMany({
       where: { id: { in: request.followers.map((item) => item.employeeId) } },
       select: { id: true, fullName: true, avatarUrl: true }
@@ -287,11 +303,26 @@ export class RequestsService {
 
     return {
       ...this.summary(request),
-      payload: request.payload,
+      payload: presentation?.payload ?? request.payload,
       requester: request.requester,
       workflow: request.workflowVersion
         ? { id: request.workflowVersion.workflow.id, name: request.workflowVersion.workflow.name, version: request.workflowVersion.version }
         : null,
+      workflowDiagram: flow ? {
+        nodes: flow.nodes.map(({ id, type, label, x, y, approvalConfig, conditionConfig, notificationConfig }) => ({
+          id,
+          type,
+          label: type === "approval" ? approvalConfig?.name || label
+            : type === "condition" ? conditionConfig?.name || label
+            : type === "notification" ? notificationConfig?.title || label
+            : label,
+          x: x ?? (type === "start" ? flow.startNodePosition?.x : undefined),
+          y: y ?? (type === "start" ? flow.startNodePosition?.y : undefined)
+        })),
+        edges: flow.edges.map(({ source, target, branch }) => ({
+          source, target, branch: branch === "success" || branch === "failure" ? branch : undefined
+        }))
+      } : null,
       steps: request.steps.map((step) => ({
         id: step.id,
         nodeId: step.nodeId,
@@ -316,10 +347,13 @@ export class RequestsService {
         canForward: Boolean(myStep) && node?.approvalConfig?.allowForward !== false,
         canManageFollowers: isRequester,
         canAttach: isRequester && editable,
-        canEdit: isRequester && editable,
+        canEdit: isRequester && editable && request.type !== "profile_change",
         canSubmit: isRequester && editable,
         canRecall: isRequester && request.status === "pending" && !request.steps.some((step) => step.status === "active" && step.assignees.some((item) => item.status !== "pending")),
-        canCancel: (isRequester && ["draft", "returned", "pending"].includes(request.status)) || (access.canManage && !["rejected", "cancelled"].includes(request.status)),
+        canCancel: presentation?.canCancel !== false && (
+          (isRequester && ["draft", "returned", "pending"].includes(request.status)) ||
+          (access.canManage && !["rejected", "cancelled"].includes(request.status) && (request.type !== "profile_change" || request.status !== "approved"))
+        ),
         myStepId: myStep?.id ?? null,
         canReturn: Boolean(myStep) && node?.approvalConfig?.allowReturn !== false,
         canComment: access.canComment

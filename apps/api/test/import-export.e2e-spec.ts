@@ -20,11 +20,11 @@ import type { AuthenticatedUser } from "../src/modules/auth/auth.types";
 const KEY = "employees.department.manage";
 
 const departments = [
-  { id: "company", parentId: null, permissionStructure: "company", name: "Công ty" },
-  { id: "sales", parentId: "company", permissionStructure: "department", name: "Kinh doanh" },
-  { id: "accounting", parentId: "company", permissionStructure: "department", name: "Kế toán" }
+  { id: "company", code: "COMPANY", parentId: null, permissionStructure: "company", name: "Công ty" },
+  { id: "sales", code: "SALES", parentId: "company", permissionStructure: "department", name: "Kinh doanh" },
+  { id: "accounting", code: "ACCOUNTING", parentId: "company", permissionStructure: "department", name: "Kế toán" }
 ];
-const employees = [
+const employees: Array<{ id: string; code: string; fullName: string; departmentId: string; managerId: string | null; status: string; attendanceCode?: string }> = [
   { id: "sales-head", code: "E1", fullName: "Trưởng KD", departmentId: "sales", managerId: null, status: "active" },
   { id: "sales-staff", code: "E2", fullName: "Nhân viên KD", departmentId: "sales", managerId: "sales-head", status: "active" },
   { id: "accountant", code: "E3", fullName: "Kế toán viên", departmentId: "accounting", managerId: null, status: "resigned" }
@@ -51,15 +51,23 @@ const queued: Array<{ queue: string; name: string; data: { jobId: string } }> = 
 
 function matches(employee: (typeof employees)[number], where: Prisma.EmployeeWhereInput): boolean {
   if (where.AND) return ([] as Prisma.EmployeeWhereInput[]).concat(where.AND).every((part) => matches(employee, part));
-  if (where.OR) return where.OR.some((part) => matches(employee, part));
+  if (where.OR && !where.OR.some((part) => matches(employee, part))) return false;
+  if (where.code && typeof where.code === "object" && Array.isArray(where.code.in)) return where.code.in.includes(employee.code.toLowerCase());
+  if (where.code && typeof where.code === "object" && typeof where.code.contains === "string") {
+    return employee.code.toLowerCase().includes(where.code.contains.toLowerCase());
+  }
+  if (where.attendanceCode && typeof where.attendanceCode === "object" && Array.isArray(where.attendanceCode.in)) {
+    return Boolean(employee.attendanceCode && where.attendanceCode.in.includes(employee.attendanceCode.toLowerCase()));
+  }
   if (typeof where.id === "string") return employee.id === where.id;
   if (where.id && typeof where.id === "object" && "in" in where.id) return (where.id.in as string[]).includes(employee.id);
   if (where.departmentId && typeof where.departmentId === "object" && "in" in where.departmentId) {
     return (where.departmentId.in as string[]).includes(employee.departmentId);
   }
   if (typeof where.departmentId === "string") return employee.departmentId === where.departmentId;
+  if (typeof where.status === "string") return employee.status === where.status;
   if (where.status && typeof where.status === "object" && "in" in where.status) return (where.status.in as string[]).includes(employee.status);
-  return Object.keys(where).length === 0;
+  return Object.keys(where).every((key) => key === "OR");
 }
 
 // A tiny in-memory table: enough of Prisma's API for the import/export services and handlers.
@@ -108,6 +116,7 @@ function accountRecord(token: string) {
   const account = accounts[token];
   return {
     id: token,
+    employee: { id: account.employeeId },
     adminRole: "user",
     accountStatus: "active",
     customPermissionsEnabled: false,
@@ -129,6 +138,11 @@ const prismaStub: Row = {
   adminSetting: { findUnique: async () => null },
   department: { findMany: async () => departments },
   employee: {
+    createManyAndReturn: async ({ data }: { data: typeof employees }) => {
+      const created = data.map((record) => ({ ...record, id: randomUUID(), managerId: null, status: "active" }));
+      employees.push(...created);
+      return created;
+    },
     findMany: async (args: { where?: Prisma.EmployeeWhereInput; include?: unknown }) => {
       const found = employees.filter((employee) => matches(employee, args?.where ?? {}));
       if (!args?.include) return found;
@@ -153,7 +167,12 @@ const prismaStub: Row = {
   exportJob: table("exportJob"),
   storedFile: table("storedFile"),
   jobPosition: table("jobPosition"),
-  auditLog: table("auditLog"),
+  auditLog: {
+    ...table("auditLog"),
+    createMany: async ({ data }: { data: Row[] }) => Promise.all(data.map((record) => table("auditLog").create({ data: record })))
+  },
+  employeeWorkHistory: { createMany: jest.fn() },
+  jobTitle: { findMany: async () => [{ id: "staff", code: "STAFF", name: "Nhân viên" }] },
   $transaction: async (input: unknown) => (typeof input === "function" ? input(prismaStub) : Promise.all(input as Promise<unknown>[]))
 };
 
@@ -202,8 +221,7 @@ function fakeUser(token: string): AuthenticatedUser {
 }
 
 // An uploaded import file owned by `token`, as /files/presign + complete would leave it.
-async function uploadedSheet(token: string, rows: unknown[][]) {
-  const headers = ["Mã vị trí", "Tên vị trí", "Nhóm vị trí"];
+async function uploadedSheet(token: string, rows: unknown[][], headers = ["Mã vị trí", "Tên vị trí", "Nhóm vị trí"]) {
   const body = await writeSheet("Vị trí", headers.map((header, index) => ({ key: `c${index}`, header })), rows.map((row) => Object.fromEntries(row.map((value, index) => [`c${index}`, value]))) as never);
   const id = randomUUID();
   objects.set(`import_file/${id}`, body);
@@ -251,6 +269,12 @@ describe("Import / export (e2e)", () => {
     }
   };
 
+  it("requires contract permission for contract import templates and exports", async () => {
+    await call("get", "/imports/templates/contracts", "token-sales").expect(200);
+    await call("get", "/imports/templates/contracts", "token-none").expect(403);
+    await call("post", "/exports", "token-none").send({ type: "contracts" }).expect(403);
+  });
+
   describe("export", () => {
     it("builds an .xlsx limited to the requester's data scope", async () => {
       const created = await call("post", "/exports", "token-sales").send({ type: "employees" }).expect(201);
@@ -274,6 +298,18 @@ describe("Import / export (e2e)", () => {
       const created = await call("post", "/exports", "token-company").send({ type: "employees", params: { status: "resigned,offboarding" } }).expect(201);
       await runQueued();
       expect((await call("get", `/exports/${created.body.id}`, "token-company")).body.rowCount).toBe(1);
+    });
+
+    it("exports the same search, department and tab selection across all pages", async () => {
+      const create = (departmentId: string, account: string) =>
+        call("post", "/exports", account).send({ type: "employees", params: { q: "e3", departmentId, filter: "resigned" } }).expect(201);
+      const found = await create("accounting", "token-company");
+      const filteredOut = await create("sales", "token-company");
+      const outOfScope = await create("accounting", "token-sales");
+      await runQueued();
+      expect((await call("get", `/exports/${found.body.id}`, "token-company")).body.rowCount).toBe(1);
+      expect((await call("get", `/exports/${filteredOut.body.id}`, "token-company")).body.rowCount).toBe(0);
+      expect((await call("get", `/exports/${outOfScope.body.id}`, "token-sales")).body.rowCount).toBe(0);
     });
 
     it("hides another account's export and rejects bad requests", async () => {
@@ -333,6 +369,71 @@ describe("Import / export (e2e)", () => {
         ["POS-OLD", "Vị trí cũ (đổi tên)"]
       ]);
       expect([...tables.auditLog.values()].filter((entry) => entry.action === "import.commit")).toHaveLength(1);
+    });
+
+    const employeeHeaders = ["Mã nhân sự", "Họ và tên", "Mã phòng ban", "Ngày vào làm", "Mã chức danh", "Mã chấm công"];
+
+    it("imports new employee profiles within scope and writes hire history and audit", async () => {
+      const fileId = await uploadedSheet("token-sales", [
+        ["HR29-01", "Nguyễn Thử", "SALES", "01/12/2026", "STAFF"],
+        ["hr29-01", "Mã trùng", "SALES", "01/12/2026", "STAFF"],
+        ["HR29-02", "Ngoài phạm vi", "ACCOUNTING", "01/12/2026", "STAFF"],
+        ["HR29-03", "Sai ngày", "SALES", "31/02/2026", "STAFF"],
+        ["e1", "Mã đã dùng", "SALES", "01/12/2026", "STAFF"],
+        ["HR29-04", "Mã chấm công trùng", "SALES", "01/12/2026", "STAFF", "hr29-01"]
+      ], employeeHeaders);
+
+      expect((await call("get", "/imports/types", "token-none")).body).toEqual([]);
+      await call("get", "/imports/templates/employees", "token-sales").expect(200);
+      await call("post", "/employees/import", "token-sales").send({ fileId: "bad-id" }).expect(400);
+      await call("post", "/employees/import", "token-none").send({ fileId }).expect(403);
+      await call("post", "/employees/import", "token-company").send({ fileId }).expect(400);
+
+      const created = await call("post", "/employees/import", "token-sales").send({ fileId }).expect(201);
+      const path = `/imports/${created.body.id}`;
+      await runQueued();
+      const preview = await call("get", path, "token-sales").expect(200);
+      expect(preview.body).toMatchObject({ status: "invalid", totalRows: 6, validRows: 1, invalidRows: 5 });
+      expect(preview.body.errors).toEqual(expect.arrayContaining([
+        expect.objectContaining({ row: 3, column: "code" }),
+        expect.objectContaining({ row: 4, column: "departmentCode" }),
+        expect.objectContaining({ row: 5, column: "startDate" }),
+        expect.objectContaining({ row: 6, column: "code" }),
+        expect.objectContaining({ row: 7, column: "attendanceCode" })
+      ]));
+      expect(employees.some(({ code }) => code === "HR29-01")).toBe(false);
+      await call("get", path, "token-company").expect(404);
+      await call("post", `${path}/commit`, "token-sales").send({}).expect(409);
+      await call("post", `${path}/commit`, "token-sales").send({ skipInvalid: true }).expect(201);
+      await runQueued();
+      expect((await call("get", path, "token-sales")).body).toMatchObject({ status: "committed", result: { created: 1 } });
+      const added = employees.find(({ code }) => code === "HR29-01");
+      expect(added).toMatchObject({ departmentId: "sales", attendanceCode: "HR29-01", jobTitleId: "staff", startDate: new Date("2026-12-01") });
+      expect(prismaStub.employeeWorkHistory.createMany).toHaveBeenCalledWith({
+        data: [expect.objectContaining({ employeeId: added?.id, kind: "hire", createdById: "sales-head" })]
+      });
+      expect([...tables.auditLog.values()].find(({ entityId }) => entityId === added?.id)).toMatchObject({
+        action: "employee.create", actorAccountId: "token-sales", afterValue: { code: "HR29-01", departmentId: "sales", source: "import" }
+      });
+    });
+
+    it("rechecks department scope in the worker after confirmation", async () => {
+      const fileId = await uploadedSheet("token-sales", [
+        ["HR29-05", "Nhân sự thử", "SALES", "01/12/2026", "STAFF"]
+      ], employeeHeaders);
+      const created = await call("post", "/employees/import", "token-sales").send({ fileId }).expect(201);
+      const path = `/imports/${created.body.id}`;
+      await runQueued();
+      expect((await call("get", path, "token-sales")).body.status).toBe("validated");
+      await call("post", `${path}/commit`, "token-sales").send({}).expect(201);
+      accounts["token-sales"].scope = "self";
+      try {
+        await runQueued();
+        expect((await call("get", path, "token-sales")).body).toMatchObject({ status: "failed", error: expect.stringContaining("phạm vi") });
+        expect(employees.some(({ code }) => code === "HR29-05")).toBe(false);
+      } finally {
+        accounts["token-sales"].scope = "department";
+      }
     });
 
     it("marks a file without the required columns invalid", async () => {

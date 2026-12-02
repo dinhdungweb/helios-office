@@ -76,6 +76,13 @@ const dynamicQuickCreateItems: DynamicQuickCreateItem[] = [
     type: "link"
   },
   {
+    href: "/apps/personnel-decision/add",
+    key: "personnel-decision",
+    label: "Quyết định",
+    moduleKeys: ["hcns-decisions", "hcns-employees"],
+    type: "link"
+  },
+  {
     key: "requests",
     label: "Đơn từ",
     moduleKeys: ["requests"],

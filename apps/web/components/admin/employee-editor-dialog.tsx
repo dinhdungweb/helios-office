@@ -8,7 +8,7 @@ import {
   updateEmployeeDirectoryAction,
   type EmployeeDirectoryFormState
 } from "@/lib/employee-directory-actions";
-import type { EmployeeDirectoryData, EmployeeDirectoryRecord } from "@/lib/employee-directory-api";
+import type { EmployeeDirectoryData, EmployeeDirectoryRecord, EmployeeManagerOption } from "@/lib/employee-directory-api";
 
 const initialState: EmployeeDirectoryFormState = { ok: false };
 
@@ -58,10 +58,12 @@ function buildOptionList(items: EmployeeDirectoryData["departments"], emptyLabel
 export function EmployeeEditorDialog({
   data,
   employee,
+  managers,
   onClose
 }: {
   data: EmployeeDirectoryData;
   employee: EmployeeDirectoryRecord;
+  managers: EmployeeManagerOption[];
   onClose: () => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
@@ -71,14 +73,17 @@ export function EmployeeEditorDialog({
   const jobTitleOptions = buildOptionList(data.jobTitles, "Chưa gán chức danh");
   const managerOptions = [
     { value: "none", label: "Chưa gán" },
-    ...data.employees
-      .filter((manager) => manager.id !== employee.id && manager.status === "active")
+    ...managers
+      .filter((manager) => manager.id !== employee.id)
       .map((manager) => ({
         value: manager.id,
         label: manager.fullName,
         description: `${manager.code} · ${manager.title}`
       }))
   ];
+  if (employee.managerId && !managerOptions.some((option) => option.value === employee.managerId)) {
+    managerOptions.push({ value: employee.managerId, label: employee.managerName ?? "Quản lý hiện tại", description: employee.managerCode ?? "" });
+  }
   const accountSource = employee.accountId && !data.accounts.some((account) => account.id === employee.accountId)
     ? [
         {
@@ -203,6 +208,18 @@ export function EmployeeEditorDialog({
             <FormInput name="avatarUrl" type="url" defaultValue={employee.avatarUrl ?? ""} placeholder="https://" />
           </FormField>
         </div>
+
+        <fieldset className="account-dialog-permissions employee-directory-fieldset">
+          <legend>Liên hệ công việc (hiển thị trong danh bạ)</legend>
+          <div className="account-dialog-grid">
+            <FormField label="Email công việc">
+              <FormInput name="workEmail" type="email" maxLength={254} defaultValue={employee.workEmail ?? ""} />
+            </FormField>
+            <FormField label="Số điện thoại nội bộ">
+              <FormInput name="workPhone" type="tel" maxLength={32} defaultValue={employee.workPhone ?? ""} />
+            </FormField>
+          </div>
+        </fieldset>
 
         <fieldset className="account-dialog-permissions employee-directory-fieldset">
           <legend>Cấu hình chấm công & lương</legend>

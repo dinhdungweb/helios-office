@@ -6,8 +6,17 @@ import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import { ObjectStorageService } from "../../common/files/object-storage.service";
 import { COMPANY_SCOPE, type ResolvedScope } from "../../common/data-scope/data-scope.types";
 import { PrismaService } from "../../common/prisma/prisma.service";
+import { pageArgs, paginated, sortArgs } from "../../common/pagination/list-query";
 import { AdminSettingsService } from "../admin-settings/admin-settings.service";
 import { KeycloakAdminService } from "../auth/keycloak-admin.service";
+import { ProfileDataImportService } from "../employee-records/profile-data-import.service";
+import { hasMovableProfileData, splitFromRecords } from "../employee-records/profile-data-split";
+import { redactDeep } from "./employee-redaction";
+import { EMPLOYEE_LIST_SORTS, employeeListWhere, employeeTabWhere, type EmployeeListQueryDto } from "./employee-list-query";
+import { nextContractCode, suggestEndDate } from "../contracts/contract-rules";
+import { companyDay } from "../approvals/engine/company-day";
+import { recordTermsChange, termsOf, writeWorkHistory } from "../work-history/work-history";
+import { SalaryProfilesService } from "../salary-profiles/salary-profiles.service";
 import type {
   AttachEmployeeDocumentDto,
   CreateDepartmentDto,
@@ -22,8 +31,13 @@ import type {
   LinkEmployeeAccountDto,
   UpdateDepartmentDto,
   UpdateEmployeeDto,
+  UpdateInternalPenaltyDto,
+  UpdateJobLevelDto,
   UpdateJobPositionDto,
-  UpdateJobTitleDto
+  UpdateJobTitleDto,
+  UpdateWelfareBenefitDto,
+  UpdateWelfarePackageDto,
+  UpdateWorkplaceDto
 } from "./employees.dto";
 
 const employeeInclude = {
@@ -32,8 +46,10 @@ const employeeInclude = {
   jobTitle: true,
   manager: true,
   userAccount: true,
+  // Only what profile pages show: never the salary written on a contract (CT-09, encrypted).
   contracts: {
-    orderBy: { startDate: "desc" }
+    orderBy: { startDate: "desc" },
+    select: { id: true, code: true, type: true, status: true, startDate: true, endDate: true, terminatedAt: true, createdAt: true, contractType: { select: { name: true } } }
   },
   documents: {
     select: {
@@ -51,6 +67,18 @@ const employeeInclude = {
 type EmployeeWithDepartment = Prisma.EmployeeGetPayload<{
   include: typeof employeeInclude;
 }>;
+
+const employeeListSelect = {
+  id: true, code: true, fullName: true, title: true, status: true, startDate: true, officialStartDate: true,
+  endDate: true, employeeType: true, avatarUrl: true, workEmail: true, workPhone: true, attendanceCode: true,
+  attendanceMode: true, payrollTemplate: true, standardWorkdays: true, departmentId: true, positionId: true,
+  jobTitleId: true, managerId: true, createdAt: true,
+  department: { select: { name: true } },
+  position: { select: { name: true } },
+  jobTitle: { select: { name: true } },
+  manager: { select: { fullName: true, code: true } },
+  userAccount: { select: { id: true, email: true, accountStatus: true, displayName: true, createdAt: true } }
+} satisfies Prisma.EmployeeSelect;
 
 const departmentInclude = {
   parent: {
@@ -71,6 +99,12 @@ type DepartmentWithCounts = Prisma.DepartmentGetPayload<{
   include: typeof departmentInclude;
 }>;
 
+// HR-12 → HR-16: archiving through an edit stamps archivedAt like the archive routes; restoring clears it.
+function archiveFields(status: "active" | "archived" | undefined) {
+  if (!status) return {};
+  return { status: status as JobCatalogStatus, archivedAt: status === "archived" ? new Date() : null };
+}
+
 @Injectable()
 export class EmployeesService {
   constructor(
@@ -80,7 +114,9 @@ export class EmployeesService {
     private readonly adminSettings: AdminSettingsService,
     private readonly dataScope: DataScopeService,
     private readonly audit: AuditService,
-    private readonly storage: ObjectStorageService
+    private readonly storage: ObjectStorageService,
+    private readonly profileImport: ProfileDataImportService,
+    private readonly salaryProfiles: SalaryProfilesService
   ) {}
 
   async findAll(scope: ResolvedScope = COMPANY_SCOPE) {
@@ -91,6 +127,51 @@ export class EmployeesService {
     });
 
     return employees.map((employee) => this.resolveEmployee(employee));
+  }
+
+  async listPage(scope: ResolvedScope, query: EmployeeListQueryDto) {
+    const base = employeeListWhere(this.dataScope.employeeWhere(scope), query);
+    const today = companyDay();
+    const newHires = { AND: [base, employeeTabWhere("new", today)] };
+    const where = { AND: [base, employeeTabWhere(query.filter, today)] };
+    const { skip, take } = pageArgs(query);
+    const countsByStatus = this.prisma.employee.groupBy({ by: ["status"], where: base, _count: { _all: true } });
+
+    const [rows, totals, newCount] = await this.prisma.$transaction([
+      this.prisma.employee.findMany({
+        where, skip, take, select: employeeListSelect,
+        orderBy: [sortArgs(query, EMPLOYEE_LIST_SORTS, "createdAt"), { id: "asc" }]
+      }),
+      countsByStatus,
+      this.prisma.employee.count({ where: newHires })
+    ], { isolationLevel: "RepeatableRead" });
+
+    const all = totals.reduce((total, row) => total + row._count._all, 0);
+    const resigned = totals.find(({ status }) => status === "resigned")?._count._all ?? 0;
+    const counts = { all, active: all - resigned, new: newCount, resigned };
+    const items = rows.map(({ department, position, jobTitle, manager, userAccount, ...row }) => ({
+      ...row,
+      name: row.fullName,
+      department: department.name,
+      positionName: position?.name ?? null,
+      jobTitleName: jobTitle?.name ?? null,
+      managerName: manager?.fullName ?? null,
+      managerCode: manager?.code ?? null,
+      accountId: userAccount?.id ?? null,
+      accountEmail: userAccount?.email ?? null,
+      accountStatus: userAccount?.accountStatus ?? null,
+      accountDisplayName: userAccount?.displayName ?? null,
+      accountCreatedAt: userAccount?.createdAt ?? null
+    }));
+    return { ...paginated(items, counts[query.filter ?? "all"], query), counts };
+  }
+
+  listManagerOptions(scope: ResolvedScope) {
+    return this.prisma.employee.findMany({
+      where: { AND: [this.dataScope.employeeWhere(scope), { status: "active" }] },
+      select: { id: true, fullName: true, code: true, title: true },
+      orderBy: [{ fullName: "asc" }, { id: "asc" }]
+    });
   }
 
   async findOneInScope(id: string, scope: ResolvedScope) {
@@ -192,8 +273,8 @@ export class EmployeesService {
     return { id: document.id, deleted: true };
   }
 
-  downloadUrl(file: { objectKey: string; fileName: string; mimeType: string }) {
-    return this.storage.presignDownload(file.objectKey, file.fileName, file.mimeType);
+  downloadUrl(file: { objectKey: string; fileName: string; mimeType: string }, disposition: "inline" | "attachment" = "attachment") {
+    return this.storage.presignDownload(file.objectKey, file.fileName, file.mimeType, disposition);
   }
 
   async create(dto: CreateEmployeeDto, actorId?: string, scope: ResolvedScope = COMPANY_SCOPE) {
@@ -203,6 +284,8 @@ export class EmployeesService {
       await this.assertEmployeeDepartment(dto.departmentId);
       await this.assertEmployeeManager(dto.managerId, undefined);
       const jobCatalog = await this.resolveEmployeeJobCatalog(dto);
+      // Personal numbers in profileData go to the encrypted record tables (Phase 4 task 6).
+      const profileSplit = dto.profileData || dto.records ? splitFromRecords(dto.records, this.profileImport.split(dto.profileData ?? {})) : null;
       const provisionedAccount = dto.createAccount
         ? await this.provisionAccountIdentity(dto)
         : null;
@@ -248,7 +331,7 @@ export class EmployeesService {
           });
         }
 
-        const employee = await tx.employee.create({
+        let employee = await tx.employee.create({
           data: {
             code: dto.code,
             fullName: dto.fullName,
@@ -260,27 +343,85 @@ export class EmployeesService {
             officialStartDate: dto.officialStartDate ? new Date(dto.officialStartDate) : null,
             employeeType: dto.employeeType ?? null,
             avatarUrl: dto.avatarUrl ?? null,
+            workEmail: dto.workEmail ?? null,
+            workPhone: dto.workPhone ?? null,
             attendanceCode: dto.attendanceCode ?? dto.code,
             attendanceMode: dto.attendanceMode ?? null,
             payrollTemplate: dto.payrollTemplate ?? null,
             standardWorkdays: dto.standardWorkdays ?? null,
-            profileData: dto.profileData as Prisma.InputJsonValue | undefined,
             departmentId: dto.departmentId,
             managerId: dto.managerId,
             userAccountId
-          }
+          },
+          include: employeeInclude
         });
 
-        if (dto.contract) {
-          await tx.contract.create({
-            data: {
-              employeeId: employee.id,
-              type: dto.contract.type,
-              startDate: new Date(dto.contract.startDate),
-              endDate: dto.contract.endDate ? new Date(dto.contract.endDate) : null,
-              status: "active"
-            }
+        const imported = profileSplit ? await this.profileImport.apply(tx, employee, profileSplit) : null;
+        if (imported) {
+          employee = await tx.employee.update({ where: { id: employee.id }, data: { profileData: imported.profileData as Prisma.InputJsonValue }, include: employeeInclude });
+        }
+
+        // CT-03: the contract of the form, typed from the catalog (code or id) and numbered HĐ-<year>-NNNN.
+        const contractType = dto.contract ? await tx.contractType.findFirst({ where: { OR: [{ code: dto.contract.type }, { id: dto.contract.type }] } }) : null;
+        if (dto.contract && !contractType) throw new BadRequestException("Loại hợp đồng không tồn tại.");
+        const contractStart = dto.contract?.startDate.slice(0, 10);
+        const contractYear = contractStart ? Number(contractStart.slice(0, 4)) : 0;
+        const contractEnd = dto.contract ? (dto.contract.endDate?.slice(0, 10) ?? suggestEndDate(contractStart!, contractType!.durationMonths)) : null;
+        const contract = dto.contract
+          ? await tx.contract.create({
+              data: {
+                code: nextContractCode(contractYear, (await tx.contract.findMany({ where: { code: { startsWith: `HĐ-${contractYear}-` } }, select: { code: true } })).map((row) => row.code)),
+                employeeId: employee.id,
+                type: contractType!.code,
+                contractTypeId: contractType!.id,
+                startDate: new Date(`${contractStart}T00:00:00.000Z`),
+                endDate: contractEnd ? new Date(`${contractEnd}T00:00:00.000Z`) : null,
+                status: "active",
+                departmentId: dto.departmentId,
+                positionId: jobCatalog.positionId,
+                jobTitleId: jobCatalog.jobTitleId,
+                createdById: actorId ?? null,
+                // CT-09: the salary in force when the contract starts, printed on the contract.
+                ...(await this.salaryProfiles.contractSnapshot(tx, dto.salaryProfiles ?? [], dto.contract.startDate.slice(0, 10)))
+              }
+            })
+          : null;
+
+        // HR-18: the history starts with the hire (and the contract of the form).
+        await writeWorkHistory(tx, {
+          employeeId: employee.id,
+          kind: "hire",
+          effectiveDate: dto.startDate.slice(0, 10),
+          title: "Tiếp nhận nhân sự",
+          after: { ...(await termsOf(tx, { departmentId: employee.departmentId, positionId: employee.positionId, jobTitleId: employee.jobTitleId, managerId: employee.managerId })) },
+          sourceType: "profile",
+          sourceId: employee.id,
+          createdById: actorId ?? null
+        });
+        if (contract) {
+          await writeWorkHistory(tx, {
+            employeeId: employee.id,
+            kind: "contract",
+            effectiveDate: contractStart!,
+            title: contractType!.name,
+            after: { contract: { id: contract.id, code: contract.code, type: contractType!.name } },
+            sourceType: "contract",
+            sourceId: contract.id,
+            createdById: actorId ?? null
           });
+        }
+
+        // PY-07: each salary group of the form becomes a salary profile row.
+        const salaryRows = [];
+        for (const group of dto.salaryProfiles ?? []) {
+          salaryRows.push(
+            await this.salaryProfiles.insert(tx, employee.id, {
+              ...group,
+              sourceType: contract ? "contract" : "manual",
+              sourceId: contract?.id ?? null,
+              createdById: actorId ?? null
+            })
+          );
         }
 
         await tx.auditLog.create({
@@ -292,6 +433,9 @@ export class EmployeesService {
             entityId: employee.id,
             afterValue: this.toAuditJson({
               employee,
+              records: imported ? { ...imported.counts, problems: imported.problems.length ? imported.problems : undefined } : undefined,
+              // Which salary items from when, never the amounts.
+              salaryProfiles: salaryRows.length ? salaryRows : undefined,
               auxiliary: {
                 employeeType: dto.employeeType,
                 officialStartDate: dto.officialStartDate,
@@ -345,10 +489,17 @@ export class EmployeesService {
       await this.assertEmployeeManager(dto.managerId, id);
     }
 
+    // Personal numbers are changed through /employees/:id/records, where they are encrypted.
+    if (dto.profileData && hasMovableProfileData(dto.profileData, (value) => typeof value === "string" && value.startsWith("pii:"))) {
+      throw new BadRequestException("profileData không được chứa số giấy tờ, ngân hàng, người thân, học vấn, kinh nghiệm hay lương; dùng API hồ sơ /employees/:id/records.");
+    }
+
     const jobCatalog = await this.resolveEmployeeJobCatalogForUpdate(before, dto);
 
     try {
-      const employee = await this.prisma.employee.update({
+      // HR-18: a change of department, position, title or manager is written to the work history.
+      const employee = await this.prisma.$transaction(async (tx) => {
+        const updated = await tx.employee.update({
         where: { id },
         data: {
           code: dto.code,
@@ -362,6 +513,8 @@ export class EmployeesService {
           endDate: dto.endDate === undefined ? undefined : dto.endDate ? new Date(dto.endDate) : null,
           employeeType: dto.employeeType,
           avatarUrl: dto.avatarUrl,
+          workEmail: dto.workEmail,
+          workPhone: dto.workPhone,
           attendanceCode: dto.attendanceCode,
           attendanceMode: dto.attendanceMode,
           payrollTemplate: dto.payrollTemplate,
@@ -371,6 +524,15 @@ export class EmployeesService {
           managerId: dto.managerId
         },
         include: employeeInclude
+      });
+        await recordTermsChange(
+          tx,
+          id,
+          { departmentId: before.departmentId, positionId: before.positionId, jobTitleId: before.jobTitleId, managerId: before.managerId },
+          { departmentId: updated.departmentId, positionId: updated.positionId, jobTitleId: updated.jobTitleId, managerId: updated.managerId },
+          { effectiveDate: companyDay().toISOString().slice(0, 10), sourceType: "profile", sourceId: id, createdById: actorId ?? null }
+        );
+        return updated;
       });
 
       await this.writeEmployeeAudit("employee.update", "Employee", employee.id, before, employee, actorId);
@@ -859,6 +1021,23 @@ export class EmployeesService {
     }
   }
 
+  // HR-12
+  async updateJobLevel(id: string, dto: UpdateJobLevelDto, actorId?: string) {
+    const before = await this.prisma.jobLevel.findUnique({ where: { id } });
+    if (!before) throw new NotFoundException(`Job level ${id} was not found`);
+    try {
+      const level = await this.prisma.jobLevel.update({
+        where: { id },
+        data: { name: dto.name, description: dto.description, sortOrder: dto.sortOrder, ...archiveFields(dto.status) }
+      });
+      await this.writeEmployeeAudit("job_level.update", "JobLevel", id, before, level, actorId);
+      return level;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw new ConflictException("Job level name already exists");
+      throw error;
+    }
+  }
+
   async deleteJobLevel(id: string, actorId?: string) {
     const level = await this.prisma.jobLevel.findUnique({ where: { id } });
     if (!level) throw new NotFoundException(`Job level ${id} was not found`);
@@ -912,6 +1091,32 @@ export class EmployeesService {
     }
   }
 
+  // HR-13
+  async updateWorkplace(id: string, dto: UpdateWorkplaceDto, actorId?: string) {
+    const before = await this.prisma.workplace.findUnique({ where: { id }, include: { department: { select: { id: true, name: true } } } });
+    if (!before) throw new NotFoundException(`Workplace ${id} was not found`);
+    try {
+      const workplace = await this.prisma.workplace.update({
+        where: { id },
+        data: {
+          name: dto.name,
+          addressLine: dto.addressLine,
+          administrativeArea: dto.administrativeArea,
+          departmentId: dto.departmentId,
+          description: dto.description,
+          ...archiveFields(dto.status)
+        },
+        include: { department: { select: { id: true, name: true } } }
+      });
+      await this.writeEmployeeAudit("workplace.update", "Workplace", id, before, workplace, actorId);
+      return workplace;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw new ConflictException("Workplace name already exists");
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") throw new BadRequestException("The selected department does not exist");
+      throw error;
+    }
+  }
+
   async deleteWorkplace(id: string, actorId?: string) {
     const workplace = await this.prisma.workplace.findUnique({
       where: { id },
@@ -959,6 +1164,20 @@ export class EmployeesService {
       penalty,
       actorId
     );
+    return penalty;
+  }
+
+  // HR-14
+  async updateInternalPenalty(id: string, dto: UpdateInternalPenaltyDto, actorId?: string) {
+    const include = { createdBy: { select: { id: true, fullName: true, avatarUrl: true } } };
+    const before = await this.prisma.internalPenalty.findUnique({ where: { id }, include });
+    if (!before) throw new NotFoundException(`Internal penalty ${id} was not found`);
+    const penalty = await this.prisma.internalPenalty.update({
+      where: { id },
+      data: { violation: dto.violation, amount: dto.amount, description: dto.description, ...archiveFields(dto.status) },
+      include
+    });
+    await this.writeEmployeeAudit("internal_penalty.update", "InternalPenalty", id, before, penalty, actorId);
     return penalty;
   }
 
@@ -1024,6 +1243,20 @@ export class EmployeesService {
       benefit,
       actorId
     );
+    return benefit;
+  }
+
+  // HR-15
+  async updateWelfareBenefit(id: string, dto: UpdateWelfareBenefitDto, actorId?: string) {
+    const include = { createdBy: { select: { id: true, fullName: true, avatarUrl: true } } };
+    const before = await this.prisma.welfareBenefit.findUnique({ where: { id }, include });
+    if (!before) throw new NotFoundException(`Welfare benefit ${id} was not found`);
+    const benefit = await this.prisma.welfareBenefit.update({
+      where: { id },
+      data: { name: dto.name, amount: dto.amount, description: dto.description, ...archiveFields(dto.status) },
+      include
+    });
+    await this.writeEmployeeAudit("welfare_benefit.update", "WelfareBenefit", id, before, benefit, actorId);
     return benefit;
   }
 
@@ -1119,6 +1352,50 @@ export class EmployeesService {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
         throw new BadRequestException("A selected catalog item does not exist");
       }
+      throw error;
+    }
+  }
+
+  // HR-16. Items given replace the package's items, in one transaction.
+  async updateWelfarePackage(id: string, dto: UpdateWelfarePackageDto, actorId?: string) {
+    const include = {
+      createdBy: { select: { id: true, fullName: true, avatarUrl: true } },
+      position: { select: { id: true, name: true } },
+      jobTitle: { select: { id: true, name: true } },
+      jobLevel: { select: { id: true, name: true } },
+      items: { include: { benefit: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" as const } }
+    };
+    const before = await this.prisma.welfarePackage.findUnique({ where: { id }, include });
+    if (!before) throw new NotFoundException(`Welfare package ${id} was not found`);
+    const startDate = dto.startDate === undefined ? before.startDate : dto.startDate ? new Date(dto.startDate) : null;
+    const endDate = dto.endDate === undefined ? before.endDate : dto.endDate ? new Date(dto.endDate) : null;
+    if (startDate && endDate && endDate < startDate) throw new BadRequestException("End date must not be earlier than start date");
+
+    try {
+      const welfarePackage = await this.prisma.$transaction(async (tx) => {
+        if (dto.items) await tx.welfarePackageItem.deleteMany({ where: { packageId: id } });
+        return tx.welfarePackage.update({
+          where: { id },
+          data: {
+            name: dto.name,
+            startDate,
+            endDate,
+            positionId: dto.positionId,
+            jobTitleId: dto.jobTitleId,
+            jobLevelId: dto.jobLevelId,
+            description: dto.description,
+            ...archiveFields(dto.status),
+            ...(dto.items
+              ? { items: { create: dto.items.map((item) => ({ benefitId: item.benefitId ?? null, amount: item.amount, paymentMethod: item.paymentMethod ?? null })) } }
+              : {})
+          },
+          include
+        });
+      });
+      await this.writeEmployeeAudit("welfare_package.update", "WelfarePackage", id, before, welfarePackage, actorId);
+      return welfarePackage;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") throw new BadRequestException("A selected catalog item does not exist");
       throw error;
     }
   }
@@ -1348,21 +1625,6 @@ export class EmployeesService {
     await this.prisma.jobTitle.delete({ where: { id } });
     await this.writeEmployeeAudit("job_title.delete", "JobTitle", id, title, null, actorId);
     return { id, deleted: true };
-  }
-
-  async findContracts() {
-    return this.prisma.contract.findMany({
-      include: {
-        employee: {
-          select: {
-            id: true,
-            code: true,
-            fullName: true
-          }
-        }
-      },
-      orderBy: { startDate: "desc" }
-    });
   }
 
   async getOrgChart() {
@@ -1743,7 +2005,7 @@ export class EmployeesService {
 
   private resolveEmployee(employee: EmployeeWithDepartment) {
     return {
-      ...employee,
+      ...redactDeep(employee),
       name: employee.fullName,
       department: employee.department.name,
       departmentCode: employee.department.code,
@@ -1763,7 +2025,7 @@ export class EmployeesService {
   }
 
   private toAuditJson(value: unknown) {
-    return JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
+    return JSON.parse(JSON.stringify(redactDeep(value))) as Prisma.InputJsonValue;
   }
 
   private async provisionAccountIdentity(dto: CreateEmployeeDto) {

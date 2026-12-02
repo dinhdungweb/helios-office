@@ -1,5 +1,6 @@
 "use client";
 
+import { CatalogEditDialog } from "@/components/admin/catalog-edit-dialog";
 import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { FormCheckbox } from "@/components/ui/form-controls";
@@ -229,6 +230,8 @@ export function WelfarePackageSettingsBoard({
 }) {
   const router = useRouter();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  // HR-12 → HR-16: the item being edited.
+  const [editing, setEditing] = useState<WelfarePackageRecord | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [deleteMessage, setDeleteMessage] = useState<string | null>(null);
   const [isDeleting, startDeleteTransition] = useTransition();
@@ -335,7 +338,7 @@ export function WelfarePackageSettingsBoard({
                 <tr key={item.id}>
                   <td><FormCheckbox label={<span className="sr-only">Chọn {item.name}</span>} checked={selectedIds.includes(item.id)} onChange={() => setSelectedIds((current) => current.includes(item.id) ? current.filter((id) => id !== item.id) : [...current, item.id])} /></td>
                   <td><span className="internal-penalty-creator" title={item.createdBy?.fullName ?? "Admin"}>{creatorInitials(item)}</span></td>
-                  <td><strong>{item.name}</strong><small>{item.items.length} phụ cấp</small></td>
+                  <td><button className="catalog-edit-link" type="button" title="Sửa" aria-label={`Sửa ${item.name}`} onClick={() => setEditing(item)}><strong>{item.name}</strong></button><small>{item.items.length} phụ cấp</small></td>
                   <td>{formatPeriod(item)}</td>
                   <td className="internal-penalty-amount">{formatAmount(item.items.reduce((sum, row) => sum + row.amount, 0))}</td>
                   <td><span className="internal-penalty-status">{item.status === "active" ? "Hoạt động" : "Không hoạt động"}</span></td>
@@ -347,6 +350,16 @@ export function WelfarePackageSettingsBoard({
       )}
 
       {isDialogOpen ? <WelfarePackageDialog catalog={catalog} onClose={() => setIsDialogOpen(false)} /> : null}
+      {editing ? (
+        <CatalogEditDialog
+          resource="welfare-packages"
+          itemId={editing.id}
+          title="Sửa gói phúc lợi (các khoản phụ cấp giữ nguyên)"
+          fields={[{ name: "name", label: "Tên gói phúc lợi", required: true }, { name: "startDate", label: "Từ ngày", type: "date" }, { name: "endDate", label: "Đến ngày", type: "date" }, { name: "description", label: "Mô tả" }]}
+          initial={{ ...editing, startDate: editing.startDate?.slice(0, 10) ?? null, endDate: editing.endDate?.slice(0, 10) ?? null }}
+          onClose={() => setEditing(null)}
+        />
+      ) : null}
     </section>
   );
 }

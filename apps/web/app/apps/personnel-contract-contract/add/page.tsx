@@ -1,13 +1,33 @@
-import { PersonnelContractCreateBoard } from "@/components/user/personnel-contract-create-board";
+import { PersonnelContractCreateBoard, type ContractFormMode } from "@/components/user/personnel-contract-create-board";
 import { UserFrame } from "@/components/user/user-frame";
-import { getEmployeeCreateData } from "@/lib/employee-profile-api";
+import { getContractFormOptions } from "@/lib/contract-form-options";
+import { getPersonnelContractDetailData } from "@/lib/personnel-contract-directory-api";
+import { canManageSalary } from "@/lib/salary-permission";
 
-export default async function PersonnelContractCreatePage() {
-  const data = await getEmployeeCreateData();
+// CT-03 / CT-04 / CT-05: ?employeeId= preselects the employee, ?renewFrom= renews a contract
+// ("Tạo mới" on a contract, like 1Office), ?edit= edits one.
+type Params = { employeeId?: string; renewFrom?: string; edit?: string };
+
+export default async function PersonnelContractCreatePage({ searchParams }: { searchParams?: Promise<Params> }) {
+  const params = (searchParams ? await searchParams : undefined) ?? {};
+  const sourceId = params.edit ?? params.renewFrom;
+  const mode: ContractFormMode = params.edit ? "edit" : params.renewFrom ? "renew" : "create";
+  const [options, source, canSetSalary] = await Promise.all([getContractFormOptions(), sourceId ? getPersonnelContractDetailData(sourceId) : Promise.resolve(null), canManageSalary()]);
+  const contract = source?.contract ?? null;
+  const title = mode === "edit" ? "Sửa hợp đồng" : "Tạo mới hợp đồng";
 
   return (
-    <UserFrame activeModule="hcns-contracts" showSearch title="Tạo mới hợp đồng">
-      <PersonnelContractCreateBoard data={data} />
+    <UserFrame activeModule="hcns-contracts" showSearch title={title}>
+      {sourceId && !contract ? (
+        <main className="personnel-profile-create-page">
+          <section className="account-api-banner" role="alert">
+            <strong>Không tìm thấy hợp đồng</strong>
+            <span>{source?.error ?? "Hợp đồng không tồn tại hoặc tài khoản hiện tại không có quyền xem."}</span>
+          </section>
+        </main>
+      ) : (
+        <PersonnelContractCreateBoard contract={contract} mode={mode} options={options} presetEmployeeId={params.employeeId} canSetSalary={canSetSalary} />
+      )}
     </UserFrame>
   );
 }

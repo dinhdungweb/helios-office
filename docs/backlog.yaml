@@ -71,7 +71,7 @@ modules:
         title: Bỏ fallback mock-data âm thầm ở dashboard, hiển thị trạng thái lỗi tải dữ liệu
         phase: 0
         status: done
-        note: Dashboard admin/HCNS, cảnh báo duyệt, device-auth không còn thay dữ liệu giả khi API lỗi; sinh nhật hiện trạng thái rỗng tới HR-31. Mock phía API (posts, announcements...) thuộc WP/NT
+        note: Dashboard admin/HCNS, cảnh báo duyệt, device-auth không còn thay dữ liệu giả khi API lỗi; sự kiện nhân sự lấy dữ liệu thật qua HR-31. Mock phía API (posts, announcements...) thuộc WP/NT
       - id: CORE-07
         title: ESLint + Prettier cho web và api
         phase: 0
@@ -89,7 +89,7 @@ modules:
       - id: CORE-10
         title: Chuẩn phân trang/lọc/sắp xếp dùng chung cho mọi list API
         status: done
-        note: Helper ListQueryDto/pageArgs/sortArgs/paginated (common/pagination) + test, đang dùng ở /audit-logs và /notifications. List API mới dùng chuẩn này; chuyển các list cũ sang chuẩn là CORE-27 (GET /employees giữ dạng mảng tới HR-33 vì 8 chỗ trên web đang dùng)
+        note: "Helper ListQueryDto/pageArgs/sortArgs/paginated (common/pagination) và test. Đang dùng ở /audit-logs, /notifications, /directory và /employees. Chuyển các danh sách cũ còn lại ở CORE-27."
       - id: CORE-11
         title: File service MinIO (presign upload, tải, xoá)
         api: ["POST /files/presign", "POST /files/:id/complete", "POST /files", "GET /files/:id", "DELETE /files/:id"]
@@ -143,7 +143,8 @@ modules:
       - id: CORE-21
         title: Mã hoá trường nhạy cảm (CCCD, tài khoản ngân hàng, lương)
         phase: 4
-        status: todo
+        status: done
+        note: "AES-256-GCM theo bảng và cột, HMAC để tra cứu chính xác và chống trùng. Mã hóa giấy tờ, MST, BHXH, tài khoản ngân hàng, người thân và lương. Quyền xem trong phạm vi, ghi audit khi đọc đầy đủ dữ liệu của người khác. Đã kiểm thử migrate:profile-data, làm sạch audit cũ và pii:rotate trên PostgreSQL riêng. Môi trường thật áp dụng theo hướng dẫn triển khai."
       - id: CORE-22
         title: Tách globals.css (~24k dòng) theo component/màn hình
         phase: 9
@@ -165,7 +166,7 @@ modules:
         title: Chuyển các list API cũ sang chuẩn phân trang/lọc/sắp xếp của CORE-10
         phase: 9
         status: todo
-        note: Tách từ CORE-10 khi đóng Phase 1. Các list API viết trước CORE-10 vẫn trả mảng; chuyển kèm sửa chỗ web đang dùng (GET /employees đi cùng HR-33)
+        note: "Tách từ CORE-10 khi đóng Phase 1. HR-33 đã phân trang mặc định GET /employees. Chuyển nốt các màn dùng view=legacy và các API danh sách cũ sang cách đọc phù hợp với từng màn."
       - id: CORE-28
         title: Quét virus file tải lên
         phase: 9
@@ -316,8 +317,10 @@ modules:
       - id: AU-22
         title: Tự khoá tài khoản khi nhân sự nghỉ việc
         phase: 4
-        status: todo
+        api: ["POST /employees/:id/lock-account"]
+        status: done
         depends: [HR-17]
+        note: "Worker xử lý từ 00:00 giờ Việt Nam ngày sau ngày làm việc cuối. Helios chặn phiên cũ ngay khi khoá, vô hiệu hoá tài khoản và thu hồi phiên Keycloak, thử lại nếu Keycloak tạm lỗi. Khoá ngay yêu cầu thêm system.accounts.manage."
       - id: AU-23
         title: SSO Google/Microsoft qua Keycloak identity provider
         phase: 9
@@ -409,8 +412,9 @@ modules:
       - id: HR-07
         title: Upload / xoá tài liệu hồ sơ qua file service
         api: ["POST /employees/:id/documents", "DELETE /employees/:id/documents/:documentId"]
-        status: partial
-        note: API attach/xoá qua file service (MinIO) + web tạo hồ sơ upload qua presign đã xong (2026-10-20); còn thiếu UI xem/xoá tài liệu trong trang hồ sơ
+        ui: /user?customMenu=employee-profile&employeeId=…&tab=resume
+        status: done
+        note: Tab Sơ yếu lý lịch liệt kê tài liệu theo nhóm, mở ảnh và tải tệp qua API có xác thực. Nhân viên đọc tài liệu của mình. Người có quyền quản lý trong phạm vi hồ sơ tải lên qua MinIO và xóa có audit.
         depends: [CORE-11]
       - id: HR-08
         title: Sơ đồ tổ chức
@@ -451,91 +455,118 @@ modules:
         ui: /admin/settings/job-titles
         status: done
       - id: HR-12
-        title: Cấp bậc (thiếu sửa)
+        title: Cấp bậc
         api: ["GET /job-levels", "POST /job-levels", "PATCH /job-levels/:id", "DELETE /job-levels/:id"]
         ui: /admin/settings/job-levels
-        status: partial
+        status: done
+        note: "Sửa (PATCH, có audit log, đổi trạng thái hoạt động / lưu trữ) — API + nút Sửa trên tên cấp bậc mở hộp thoại sửa dùng chung (CatalogEditDialog). Phase 4 task 2"
       - id: HR-13
-        title: Nơi làm việc (thiếu sửa)
+        title: Nơi làm việc
         api: ["GET /workplaces", "POST /workplaces", "PATCH /workplaces/:id", "DELETE /workplaces/:id"]
         ui: /admin/settings/workplaces
-        status: partial
+        status: done
+        note: "Sửa (PATCH, có audit log, đổi trạng thái hoạt động / lưu trữ) — API + nút Sửa trên tên nơi làm việc mở hộp thoại sửa dùng chung (CatalogEditDialog). Phase 4 task 2"
       - id: HR-14
-        title: Danh mục kỷ luật nội bộ (thiếu sửa)
+        title: Danh mục kỷ luật nội bộ
         api: ["GET /internal-penalties", "POST /internal-penalties", "PATCH /internal-penalties/:id", "DELETE /internal-penalties/:id"]
         ui: /admin/settings/internal-penalties
-        status: partial
+        status: done
+        note: "Sửa (PATCH, có audit log, đổi trạng thái hoạt động / lưu trữ) — API + nút Sửa trên tên lỗi vi phạm mở hộp thoại sửa dùng chung (CatalogEditDialog). Phase 4 task 2"
       - id: HR-15
-        title: Danh mục phúc lợi (thiếu sửa)
+        title: Danh mục phúc lợi
         api: ["GET /welfare-benefits", "POST /welfare-benefits", "PATCH /welfare-benefits/:id", "DELETE /welfare-benefits/:id"]
         ui: /admin/settings/welfare-benefits
-        status: partial
+        status: done
+        note: "Sửa (PATCH, có audit log, đổi trạng thái hoạt động / lưu trữ) — API + nút Sửa trên tên phúc lợi mở hộp thoại sửa dùng chung (CatalogEditDialog). Phase 4 task 2"
       - id: HR-16
-        title: Gói phúc lợi (thiếu sửa)
+        title: Gói phúc lợi
         api: ["GET /welfare-packages", "POST /welfare-packages", "PATCH /welfare-packages/:id", "DELETE /welfare-packages/:id"]
         ui: /admin/settings/welfare-packages
-        status: partial
+        status: done
+        note: "Sửa tên, thời hạn, mô tả, trạng thái qua hộp thoại sửa dùng chung; API nhận items để thay toàn bộ khoản phụ cấp (giao diện sửa khoản phụ cấp chưa có: xoá và tạo lại gói). Phase 4 task 2"
       - id: HR-17
         title: Cho nghỉ việc / chấm dứt (ngày nghỉ, lý do, bàn giao, khoá tài khoản)
-        api: ["POST /employees/:id/terminate"]
-        status: todo
+        api: ["POST /employees/:id/terminate", "GET /employees/:id/termination", "DELETE /employees/:id/termination"]
+        ui: /user?customMenu=employee-profile (Nghỉ việc)
+        status: done
+        note: "Đơn thôi việc được duyệt và HR cho nghỉ dùng chung dịch vụ: lưu lịch sử, kết thúc hợp đồng và hồ sơ lương tại ngày làm việc cuối. Hủy lịch trước khi có hiệu lực và trước khi khoá hoàn tác ba phần. Worker chuyển sang đã nghỉ và gắn cờ đơn đang chờ người duyệt đã nghỉ."
       - id: HR-18
         title: Quá trình công tác (điều chuyển, thăng chức, đổi lương)
         api: ["GET /employees/:id/work-history", "POST /employees/:id/work-history"]
-        status: todo
+        ui: "/user?customMenu=employee-profile&tab=work (Quá trình làm việc)"
+        status: done
+        note: "Phase 4 task 7: EmployeeWorkHistory tự ghi khi tạo hồ sơ (tiếp nhận), sửa phòng ban / vị trí / chức danh / quản lý (điều chuyển / thăng chức theo rank / đổi chức danh / đổi quản lý), tạo / gia hạn / thanh lý hợp đồng, phụ lục, thêm dòng lương (chỉ tên khoản, không số tiền), quyết định có hiệu lực; dòng thủ công qua POST. Dữ liệu cũ: dòng tiếp nhận + hợp đồng sinh trong migration. Nghỉ việc: task 8"
       - id: HR-19
         title: Quyết định điều chuyển/bổ nhiệm đi qua phê duyệt
-        status: todo
+        api: ["GET /personnel-decisions", "GET /personnel-decisions/:id", "POST /personnel-decisions"]
+        ui: ["/apps/personnel-decision", "/apps/personnel-decision/add", "/apps/personnel-decision/view"]
+        status: done
+        note: "Phase 4 task 7: loại đơn personnel_decision (mã QD-...) của engine phê duyệt — điều chuyển, bổ nhiệm, miễn nhiệm, điều chỉnh lương; nhiều nhân viên một quyết định; chỉ tạo qua /personnel-decisions (kiểm quyền hồ sơ + quyền lương), POST /requests chung bị chặn. Duyệt xong: tới ngày hiệu lực thì áp ngay, chưa tới thì worker áp (30 phút / lần); áp rồi thì không huỷ được. Số tiền mã hoá trong payload, chỉ hiện cho chính nhân viên và người có permission.salary.view"
         depends: [HR-18, AP-10]
       - id: HR-20
         title: Khen thưởng theo nhân sự
         api: ["GET /employees/:id/rewards", "POST /employees/:id/rewards"]
-        status: todo
+        ui: /user?customMenu=employee-profile&employeeId=…
+        status: done
+        note: Hồ sơ có danh sách và form thêm khen thưởng. Nhân viên đọc hồ sơ của mình. Người quản lý thêm trong phạm vi, quyền lương kiểm soát tiền thưởng được mã hóa. Số quyết định duy nhất theo hồ sơ và thao tác thêm có audit. Kiểu thanh toán là thông tin ghi nhận trên hồ sơ.
       - id: HR-21
         title: Kỷ luật theo nhân sự
         api: ["GET /employees/:id/disciplines", "POST /employees/:id/disciplines"]
-        status: todo
+        ui: /user?customMenu=employee-profile&employeeId=…
+        status: done
+        note: Tab Thông tin chung hiển thị các quyết định đã ghi. Người có quyền quản lý hồ sơ trong phạm vi chọn hình thức đang hoạt động từ HR-14. Bản ghi lưu tên tại thời điểm lập quyết định. Mức bồi hoàn được mã hóa và phân quyền theo quyền lương. Thao tác thêm có audit. Hình thức thực thi được ghi nhận trên hồ sơ.
         depends: [HR-14]
       - id: HR-22
         title: Gán phúc lợi / gói phúc lợi cho nhân sự
         api: ["GET /employees/:id/welfare", "POST /employees/:id/welfare"]
-        status: todo
+        ui: /user?customMenu=employee-profile&employeeId=…&tab=benefit
+        status: done
+        note: Tab Bảo hiểm và Phúc lợi hiển thị các khoản đã gán. HCNS gán khoản lẻ hoặc nguyên gói theo ngày hưởng. Kiểm tra trạng thái danh mục, thời gian và vị trí hoặc chức danh hoặc cấp bậc áp dụng. Lưu lịch sử, mã hóa số tiền, chống trùng cùng ngày và ghi audit. Hình thức hưởng được ghi nhận trên hồ sơ.
         depends: [HR-15, HR-16]
       - id: HR-23
         title: Người phụ thuộc / người thân
         api: ["GET /employees/:id/dependents", "POST /employees/:id/dependents", "PATCH /employees/:id/dependents/:dependentId", "DELETE /employees/:id/dependents/:dependentId"]
-        status: todo
+        ui: /user?customMenu=employee-profile&employeeId=…&profileTab=resume
+        status: done
+        note: "EmployeeRelative: quan hệ, ngày sinh, CCCD và MST mã hoá, người phụ thuộc từ / đến ngày (cho PY-12). Phase 4 task 3: bảng riêng, API + DTO, xem khi là chính mình hoặc HR trong phạm vi, audit log không chứa số; khung trên tab Sơ yếu lý lịch thay phần đọc profileData. Sửa cần permission.employees-sensitive.manage"
       - id: HR-24
         title: Bằng cấp, chứng chỉ
         api: ["GET /employees/:id/qualifications", "POST /employees/:id/qualifications", "PATCH /employees/:id/qualifications/:qualificationId", "DELETE /employees/:id/qualifications/:qualificationId"]
-        status: todo
+        ui: /user?customMenu=employee-profile&employeeId=…&profileTab=resume
+        status: done
+        note: "EmployeeQualification: học vấn / chứng chỉ. Phase 4 task 3: bảng riêng, API + DTO, xem khi là chính mình hoặc HR trong phạm vi, audit log không chứa số; khung trên tab Sơ yếu lý lịch thay phần đọc profileData. Sửa cần employees.department.manage"
       - id: HR-25
         title: Kinh nghiệm làm việc trước đây
-        api: ["GET /employees/:id/experiences", "POST /employees/:id/experiences", "DELETE /employees/:id/experiences/:experienceId"]
-        status: todo
+        api: ["GET /employees/:id/experiences", "POST /employees/:id/experiences", "PATCH /employees/:id/experiences/:experienceId", "DELETE /employees/:id/experiences/:experienceId"]
+        ui: /user?customMenu=employee-profile&employeeId=…&profileTab=resume
+        status: done
+        note: "EmployeeExperience. Phase 4 task 3: bảng riêng, API + DTO, xem khi là chính mình hoặc HR trong phạm vi, audit log không chứa số; khung trên tab Sơ yếu lý lịch thay phần đọc profileData. Sửa cần employees.department.manage"
       - id: HR-26
         title: Tài khoản ngân hàng nhân sự (mã hoá)
         api: ["GET /employees/:id/bank-accounts", "PUT /employees/:id/bank-accounts"]
-        status: todo
+        ui: /user?customMenu=employee-profile&employeeId=…&profileTab=resume
+        status: done
+        note: "EmployeeBankAccount: số tài khoản mã hoá, một tài khoản nhận lương; PUT thay cả danh sách, tài khoản cũ không gửi lại số thì giữ số. Phase 4 task 3: bảng riêng, API + DTO, xem khi là chính mình hoặc HR trong phạm vi, audit log không chứa số; khung trên tab Sơ yếu lý lịch thay phần đọc profileData. Sửa cần permission.employees-sensitive.manage"
         depends: [CORE-21]
       - id: HR-27
         title: Hồ sơ của tôi (bỏ mock ở profile-board)
-        api: ["GET /employees/me"]
+        api: ["GET /employees/me", "PATCH /employees/me"]
         ui: /user/profile
-        status: todo
+        status: done
+        note: "SĐT, email cá nhân và địa chỉ hiện tại cập nhật ngay, có audit theo tên trường. Dữ liệu giấy tờ, số tài khoản và lương dùng bộ đọc riêng theo phiên đăng nhập."
       - id: HR-28
         title: Nhân viên gửi yêu cầu cập nhật hồ sơ, HR duyệt
-        api:
-          - "POST /employees/me/change-requests"
-          - "GET /employee-change-requests"
-          - "POST /employee-change-requests/:id/approve"
-          - "POST /employee-change-requests/:id/reject"
-        status: todo
+        api: ["POST /employees/me/change-requests"]
+        ui: /user/profile
+        status: done
+        note: "Đơn profile_change đi qua hộp đơn và bước duyệt chung LV-03/LV-04/AP-14. Mỗi đơn đề nghị một trường trong danh mục form. Số và lý do nằm trong payload mã hoá. Cần quy trình đang hoạt động giao cho HCNS có quyền trong phạm vi."
         depends: [HR-27]
       - id: HR-29
         title: Import hồ sơ từ Excel
         api: ["POST /employees/import"]
-        status: todo
+        ui: /apps/personnel-profile-profile
+        status: done
+        note: Tạo hồ sơ mới từ Excel qua CORE-18. Kiểm tra mã nhân sự và mã chấm công, phòng ban theo phạm vi, vị trí hoặc chức danh đang hoạt động, lịch sử tiếp nhận và audit.
         depends: [CORE-18]
       - id: HR-30
         title: Export hồ sơ ra Excel
@@ -544,28 +575,42 @@ modules:
         note: POST /exports type "employees" (phạm vi dữ liệu, lọc status — nhận danh sách — và departmentId); nút Export trên thanh công cụ danh bạ theo tab đang chọn. Export các dòng đang chọn vẫn là CSV phía trình duyệt
         depends: [CORE-19]
       - id: HR-31
-        title: Sinh nhật / kỷ niệm ngày vào làm sắp tới (đang mock)
+        title: Sinh nhật / kỷ niệm ngày vào làm sắp tới
         api: ["GET /employees/upcoming-events"]
-        status: todo
+        ui: /user
+        status: done
+        note: 30 ngày tính từ hôm nay theo giờ Việt Nam. Quyền hr.dashboard.birthdays.view và phạm vi dữ liệu. Chỉ trả ngày diễn ra, tên và loại sự kiện. Ngày 29/02 hiển thị vào 28/02 trong năm không nhuận.
       - id: HR-32
         title: Danh bạ nhân viên cho user thường (giới hạn trường)
         api: ["GET /directory"]
         ui: /apps/personnel-profile-profile
-        status: todo
+        status: done
+        note: "Mở từ Bảng chức năng → HRM → Danh bạ nhân viên. Kết quả phân trang chỉ có thông tin công việc. Bộ chọn người theo dõi, chuyển tiếp và ủy quyền dùng chung API. Hai route chọn người cũ giữ tương thích đến Phase 9."
       - id: HR-33
         title: Lọc / tìm kiếm / phân trang server-side cho danh sách hồ sơ
-        status: todo
+        ui: /apps/personnel-profile-profile
+        status: done
         depends: [CORE-10]
+        note: "GET /employees phân trang và đếm theo phạm vi quyền. Kết hợp tìm kiếm, tab trạng thái, phòng ban, vị trí và chức vụ. Export dùng cùng bộ lọc. Các màn cần mảng đầy đủ dùng view=legacy trong giai đoạn chuyển tiếp."
       - id: HR-34
         title: Lịch sử thay đổi của một hồ sơ
         api: ["GET /employees/:id/audit"]
-        status: todo
+        ui: "/user?customMenu=employee-profile&tab=audit"
+        status: done
         depends: [CORE-13]
+        note: "Tab Lịch sử thay đổi đọc các bản ghi audit gắn với hồ sơ. Quyền employees.department.manage trong phạm vi hoặc quản trị hệ thống. Trả nội dung trước/sau cho các trường được liệt kê và tên thao tác cho dữ liệu hạn chế."
       - id: HR-36
         title: Ghim cột thao tác (nút sửa) bên phải bảng danh sách nhân sự
         ui: /apps/personnel-profile-profile
-        status: todo
-        note: Bảng rộng, phải cuộn ngang mới thấy nút sửa
+        status: done
+        note: "Cột Sửa ghim ở mép phải vùng cuộn khi có quyền sửa hồ sơ. Toolbar giữ bộ lọc, số bản ghi và phân trang tách khỏi dải thao tác cuộn ngang."
+      - id: HR-37
+        title: Giấy tờ tuỳ thân (CCCD, hộ chiếu, visa, giấy phép lao động), mã số thuế, số BHXH — mã hoá
+        api: ["GET /employees/:id/records", "GET /employees/:id/identity", "POST /employees/:id/identity-documents", "PATCH /employees/:id/identity-documents/:documentId", "DELETE /employees/:id/identity-documents/:documentId", "PUT /employees/:id/tax-insurance"]
+        ui: /user?customMenu=employee-profile&employeeId=…&profileTab=resume
+        status: done
+        note: "EmployeeIdentityDocument (CCCD, hộ chiếu, visa, giấy phép lao động) + Employee.taxCode / socialInsuranceNumber, mã hoá, chặn trùng số giữa hai hồ sơ bằng blind index. Phase 4 task 3: bảng riêng, API + DTO, xem khi là chính mình hoặc HR trong phạm vi, audit log không chứa số; khung trên tab Sơ yếu lý lịch thay phần đọc profileData. Xem đầy đủ số của người khác ghi audit employee_sensitive.view"
+        depends: [CORE-21]
       - id: HR-35
         title: Trường tuỳ chỉnh cho hồ sơ
         api: ["GET /employee-fields", "POST /employee-fields", "PATCH /employee-fields/:id", "DELETE /employee-fields/:id"]
@@ -582,65 +627,87 @@ modules:
         api: ["GET /contracts"]
         ui: /apps/personnel-contract-contract
         status: done
+        note: "Phase 4 task 5: lọc theo phạm vi dữ liệu (trước đó trả mọi hợp đồng), tab Tất cả / Hết hiệu lực như 1Office, bỏ nút Xoá chỉ xoá trên giao diện"
       - id: CT-02
         title: Chi tiết hợp đồng
         api: ["GET /contracts/:id"]
         ui: /apps/personnel-contract-contract/view
-        status: todo
+        status: done
+        note: "Phase 4 task 5: GET /contracts/:id — thông tin chung, lương ghi trên hợp đồng + dòng hồ sơ lương của hợp đồng / phụ lục (chỉ người có quyền xem lương), phụ lục, bản scan, gia hạn từ / được thay bằng. Trạng thái đọc theo ngày: Chưa hiệu lực / Đang hiệu lực / Hết hiệu lực / Đã gia hạn / Đã thanh lý"
       - id: CT-03
         title: Tạo hợp đồng
         api: ["POST /contracts"]
         ui: /apps/personnel-contract-contract/add
-        status: todo
+        status: done
+        note: "Phase 4 task 5: tạo hợp đồng (mã HĐ-<năm>-NNNN tự sinh, sửa được), ngày kết thúc gợi ý theo thời hạn của loại, điều khoản lấy từ hồ sơ khi để trống, chặn chồng ngày với hợp đồng còn hiệu lực; lương nhập ở form sinh dòng hồ sơ lương nguồn contract (cần permission.salary.manage). Không có bản nháp như 1Office"
       - id: CT-04
         title: Sửa hợp đồng
         api: ["PATCH /contracts/:id"]
-        status: todo
+        status: done
+        ui: "/apps/personnel-contract-contract/add?edit=:id"
+        note: "Phase 4 task 5: sửa hợp đồng chưa thanh lý / chưa bị thay, kiểm lại chồng ngày; lương không sửa ở đây (dùng phụ lục)"
       - id: CT-05
         title: Gia hạn hợp đồng
         api: ["POST /contracts/:id/renew"]
-        status: todo
+        status: done
+        ui: "/apps/personnel-contract-contract/add?renewFrom=:id"
+        note: "Phase 4 task 5: nút Tạo mới trên hợp đồng (như 1Office): hợp đồng mới renewedFromId, hợp đồng cũ superseded và kết thúc ngày trước ngày bắt đầu mới"
       - id: CT-06
         title: Chấm dứt hợp đồng
         api: ["POST /contracts/:id/terminate"]
-        status: todo
+        status: done
+        note: "Phase 4 task 5: Thanh lý (ngày + lý do: thôi việc / ký hợp đồng mới / quyết định chấm dứt HĐLĐ + ghi chú); hợp đồng áp dụng tới hết ngày thanh lý. Luồng nghỉ việc chung nối ở task 8"
       - id: CT-07
         title: Phụ lục hợp đồng
         api: ["GET /contracts/:id/appendices", "POST /contracts/:id/appendices", "PATCH /contract-appendices/:id", "DELETE /contract-appendices/:id"]
-        status: todo
+        status: done
+        note: "Phase 4 task 5: phụ lục (mã <HĐ>_PL01…), đổi điều khoản làm việc và / hoặc lương từ ngày hiệu lực (dòng hồ sơ lương nguồn appendix, cần permission.salary.manage); phụ lục đã đổi lương không xoá / không đổi ngày được. Áp điều khoản vào hồ sơ + quá trình công tác: task 7 (HR-18)"
       - id: CT-08
         title: Danh mục loại hợp đồng
         api: ["GET /contract-types", "POST /contract-types", "PATCH /contract-types/:id", "DELETE /contract-types/:id"]
-        status: todo
+        status: done
+        ui: ["/admin/settings/contract-types"]
+        note: "Phase 4 task 5: 6 loại mặc định (thử việc 2 tháng, xác định thời hạn 12 tháng, không xác định thời hạn, bán thời gian, thời vụ, dịch vụ); thời hạn (tháng) gợi ý ngày kết thúc; ngừng dùng / xoá khi chưa có hợp đồng"
       - id: CT-09
         title: Trường lương trong hợp đồng (lương cơ bản, lương đóng BH, phụ cấp)
-        status: todo
+        status: done
+        note: "Phase 4 task 4–5: cột basicSalary / insuranceSalary / allowances (mã hoá) trên Contract; khi tạo / gia hạn hợp đồng: lương nhập ở form (sinh dòng hồ sơ lương nguồn contract) hoặc mức đang áp dụng trong hồ sơ lương ngày bắt đầu. Chi tiết hợp đồng chỉ hiện lương cho chính nhân viên và người có permission.salary.view"
       - id: CT-10
         title: Mẫu hợp đồng
         api: ["GET /contract-templates", "POST /contract-templates", "PATCH /contract-templates/:id", "DELETE /contract-templates/:id"]
-        status: todo
+        status: done
+        ui: /apps/personnel-contract-contract/templates
+        note: "Mẫu Word .docx tối đa 5 MB; có thể dùng chung hoặc gắn với loại hợp đồng. Quản lý tên, tệp và trạng thái. Lưu nguồn qua file service."
       - id: CT-11
-        title: Sinh file Word/PDF từ mẫu
+        title: Sinh file Word từ mẫu
         api: ["POST /contracts/:id/render"]
-        status: todo
+        status: done
+        ui: "/apps/personnel-contract-contract/view?ID=…"
+        note: "Phase 4 task 10 xuất .docx. Biểu mẫu áp dữ liệu nhân viên và hợp đồng, lưu ở Đính kèm. Tệp có trường lương được lọc theo quyền xem lương trong hợp đồng."
         depends: [CT-10]
       - id: CT-12
         title: Upload bản scan hợp đồng đã ký
         api: ["POST /contracts/:id/files"]
-        status: todo
+        status: done
+        note: "Phase 4 task 5: POST /contracts/:id/files (PDF / ảnh, tối đa 10 MB, purpose contract_scan); đọc: nhân viên đó + người xem được hợp đồng; xoá: người quản lý hợp đồng (DELETE /files/:id)"
         depends: [CORE-11]
       - id: CT-13
         title: Cảnh báo hợp đồng sắp hết hạn (job hằng ngày + API)
         api: ["GET /contracts/expiring"]
-        status: todo
+        status: done
+        ui: /user?dashboardQueue=alerts
+        note: "Hợp đồng còn hiệu lực trong hạn 30 ngày, theo phạm vi quyền. Worker gửi thông báo ở các mốc 30, 15, 7 ngày giờ Việt Nam cho HCNS trong phạm vi và quản lý trực tiếp. Ghi dấu từng hợp đồng, ngày hết hạn và mốc để tránh lặp."
         depends: [CORE-16]
       - id: CT-14
         title: Hợp đồng của tôi
         api: ["GET /contracts/me"]
-        status: todo
+        ui: /user/profile?tab=work
+        status: done
       - id: CT-15
         title: Import / export hợp đồng
-        status: todo
+        status: done
+        ui: /apps/personnel-contract-contract
+        note: "Excel qua CORE-18/19. Nhập sau bước xem trước, báo lỗi theo dòng, kiểm tra lại quyền và thời hạn trước khi ghi, có audit và quá trình công tác. Xuất theo bộ lọc hoặc dòng được chọn, giới hạn theo phạm vi quyền, loại trừ dữ liệu lương."
         depends: [CORE-18, CORE-19]
 
   # ---------------------------------------------------------------------------
@@ -860,7 +927,7 @@ modules:
         api: ["GET /requests/:id"]
         ui: /user/requests/detail
         status: done
-        note: "Trang chi tiết: thông tin, các ngày nghỉ, các bước duyệt theo lần gửi, lịch sử, thao tác theo quyền. Thử trình duyệt"
+        note: "Trang chi tiết có thông tin, các ngày nghỉ, sơ đồ theo phiên bản gắn với đơn, chi tiết người duyệt và các lần gửi trước, lịch sử và thao tác theo quyền. Safari đã thử đổi chế độ sơ đồ và mở chi tiết bước."
       - id: LV-05
         title: Sửa đơn nháp / bị trả lại
         api: ["PATCH /requests/:id"]
@@ -954,7 +1021,7 @@ modules:
         title: Form nghỉ việc nối API, tự tạo offboarding
         ui: /user/requests/new?type=resignation
         status: done
-        note: "Loại resignation (TV): ngày làm việc cuối, lý do, bàn giao, số ngày báo trước (dùng được trong điều kiện quy trình). Duyệt → ghi endDate hồ sơ (giữ ngày cũ để HR huỷ thì trả lại). Phần tự tạo checklist offboarding làm cùng RC-15 (Phase 7): gọi từ ResignationRequestHandler.onApproved"
+        note: "Loại resignation (TV): ngày làm việc cuối, lý do, bàn giao, số ngày báo trước. Duyệt và hủy đi qua dịch vụ HR-17. Với đơn đã duyệt trước HR-17, hủy giữ cách hoàn tác endDate cũ. Checklist offboarding thuộc RC-15 (Phase 7)."
         depends: [LV-02, RC-15]
       - id: LV-22
         title: Đơn công tác
@@ -1109,7 +1176,7 @@ modules:
       - id: AP-24
         title: Trang cảnh báo duyệt cho admin nối dữ liệu thật
         api: ["GET /approvals/alerts"]
-        ui: /admin/approvals-alerts
+        ui: /user?dashboardQueue=alerts
         status: done
         note: "GET /approvals/alerts (permission.approvals.manage): bước quá hạn, sắp hết hạn 24 giờ, đơn engine đánh dấu cần kiểm tra, bước không còn ai chờ duyệt. Trang chỉ đọc, mỗi dòng mở đơn / nơi xử lý; bỏ các nút duyệt / gán / đánh dấu xong chỉ đổi state trên trình duyệt và thông báo phiên bản giả"
       - id: AP-25
@@ -1147,7 +1214,9 @@ modules:
       - id: PY-05
         title: Thành phần lương (thu nhập, khấu trừ, công thức)
         api: ["GET /salary-components", "POST /salary-components", "PATCH /salary-components/:id", "DELETE /salary-components/:id"]
-        status: todo
+        ui: ["/admin/settings/salary-components"]
+        status: partial
+        note: "Phase 4 task 4: danh mục tối thiểu (Lương / Phụ cấp, tính thuế TNCN, tính BHXH, 11 khoản mặc định), sửa / ngừng dùng / xoá khi chưa dùng; ghi cần permission.salary.manage. Còn (Phase 5): khấu trừ, công thức"
       - id: PY-06
         title: Mẫu bảng lương + công thức
         api: ["GET /payroll-templates", "POST /payroll-templates", "PATCH /payroll-templates/:id", "DELETE /payroll-templates/:id"]
@@ -1156,7 +1225,9 @@ modules:
       - id: PY-07
         title: Hồ sơ lương nhân sự (lương cơ bản, phụ cấp, lịch sử thay đổi)
         api: ["GET /employees/:id/salary-profiles", "POST /employees/:id/salary-profiles"]
-        status: todo
+        ui: ["/user?customMenu=employee-profile&tab=work (Lịch sử lương)", "/apps/personnel-profile-profile/add (tab Hợp đồng → Thông tin lương và phụ cấp)"]
+        status: done
+        note: "Phase 4 task 4: SalaryProfile theo ngày hiệu lực, dòng lương / phụ cấp mã hoá (AES-GCM), thêm dòng mới tự đóng dòng trước, nhập lại cùng ngày thì thay (lịch sử giữ nguyên); salaryAt(employeeId, ngày) cho Phase 5. Xem: chính mình + permission.salary.view/manage theo phạm vi (quản lý trực tiếp không xem); ghi: permission.salary.manage; xem lương người khác ghi audit salary.view, audit không chứa số tiền. profileData.compensation* cũ chuyển qua migrate:profile-data"
       - id: PY-08
         title: Tính lương từ công, OT, phép, thưởng phạt (chạy nền)
         api: ["POST /payroll-cycles/:id/calculate"]
@@ -1676,10 +1747,10 @@ modules:
         status: partial
         note: Đang trả mock-data
       - id: RP-02
-        title: Dashboard HCNS dùng dữ liệu thật
-        ui: /hcns
+        title: Dashboard Nhân sự dùng dữ liệu thật
+        ui: /apps/personnel/board
         status: partial
-        note: Có fallback mock-data
+        note: Có Báo cáo, Báo cáo chỉ số, Tổng hợp và Tổng quan. Bộ lọc phòng ban và kỳ ngày tạo áp vào dữ liệu theo quyền. Hỗ trợ thêm, gỡ, đổi thứ tự widget và lưu bố cục theo tài khoản. Chia sẻ bố cục và biểu đồ ngoài dữ liệu hiện có còn mở.
       - id: RP-03
         title: Biến động nhân sự (vào / ra)
         api: ["GET /reports/headcount"]

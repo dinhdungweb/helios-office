@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { createHash } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { PrismaService } from "../../common/prisma/prisma.service";
 
@@ -19,6 +20,8 @@ export type NotifyInput = {
   actorAccountId?: string;
   // The account that caused the event is skipped unless this is set.
   includeActor?: boolean;
+  // Set by callers with a stable job identity so worker retries have no duplicate side effects.
+  deduplicationKey?: string;
 };
 
 export type DeliveryResult = {
@@ -83,7 +86,11 @@ export class NotificationDeliveryService {
 
     const notifications = inAppAccountIds.length
       ? await this.prisma.notification.createManyAndReturn({
+          ...(input.deduplicationKey ? { skipDuplicates: true } : {}),
           data: inAppAccountIds.map((accountId) => ({
+            ...(input.deduplicationKey ? {
+              id: createHash("sha256").update(input.deduplicationKey).update("\0").update(accountId).digest("hex")
+            } : {}),
             accountId,
             event: input.event,
             title: input.title,

@@ -39,6 +39,12 @@ const nextConfig: NextConfig = {
   ...(process.env.NODE_ENV === "production" ? {} : { allowedDevOrigins }),
   reactStrictMode: true,
   typedRoutes: true,
+  async redirects() {
+    return [
+      { source: "/admin", destination: "/user", permanent: false },
+      { source: "/admin/approvals-alerts", destination: "/user?dashboardQueue=alerts", permanent: false }
+    ];
+  },
   experimental: {
     serverActions: {
       bodySizeLimit: "25mb"

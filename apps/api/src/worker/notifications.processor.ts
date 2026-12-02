@@ -54,7 +54,14 @@ export class NotificationsProcessor implements OnModuleInit {
         webOrigin: this.webOrigin
       });
       const job: NotificationEmailJob = { accountId: recipient.id, event: input.event, to: recipient.email, ...email };
-      await this.queue.add(EMAIL_QUEUE, input.event, job);
+      if (input.deduplicationKey) {
+        await this.queue.add(EMAIL_QUEUE, input.event, job, {
+          jobId: `${input.deduplicationKey}-email-${recipient.id}`,
+          removeOnComplete: { age: 86_400 }
+        });
+      } else {
+        await this.queue.add(EMAIL_QUEUE, input.event, job);
+      }
     }
 
     return { inApp: result.notifications.length, emailQueued: recipients.length };

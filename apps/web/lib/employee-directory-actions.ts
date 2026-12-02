@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
+import { getEmployeeManagerOptions } from "@/lib/employee-directory-api";
 
 export type EmployeeDirectoryFormState = {
   ok: boolean;
@@ -10,6 +11,10 @@ export type EmployeeDirectoryFormState = {
 };
 
 const mutationError = "Không lưu được hồ sơ nhân sự. Hãy kiểm tra dữ liệu và thử lại.";
+
+export async function listEmployeeManagersAction() {
+  return getEmployeeManagerOptions().catch(() => null);
+}
 
 function readOptionalString(formData: FormData, key: string) {
   const value = formData.get(key);
@@ -107,6 +112,8 @@ export async function updateEmployeeDirectoryAction(
       status: readRequiredString(formData, "status"),
       employeeType: readNullableString(formData, "employeeType"),
       avatarUrl: readNullableString(formData, "avatarUrl"),
+      workEmail: formData.has("workEmail") ? readNullableString(formData, "workEmail") : undefined,
+      workPhone: formData.has("workPhone") ? readNullableString(formData, "workPhone") : undefined,
       startDate: readRequiredString(formData, "startDate"),
       officialStartDate: readNullableString(formData, "officialStartDate"),
       endDate: readNullableString(formData, "endDate"),

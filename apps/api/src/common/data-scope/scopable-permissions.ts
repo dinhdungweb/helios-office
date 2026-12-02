@@ -32,7 +32,12 @@ export const SCOPABLE_PERMISSION_KEYS: readonly string[] = [
   "hr.dashboard.organization.view",
   "reports.company.view",
   // Phase 3: adjusting leave balances is limited to people in scope.
-  "permission.leave.manage"
+  "permission.leave.manage",
+  // Phase 4 (CORE-21, PY-07): personal numbers and salary of people in scope.
+  "permission.employees-sensitive.view",
+  "permission.employees-sensitive.manage",
+  "permission.salary.view",
+  "permission.salary.manage"
 ];
 
 export function isScopablePermission(key: string) {

@@ -330,10 +330,20 @@ model Employee {
   endDate                   DateTime?
   employeeType              String?
   avatarUrl                 String?
+  workEmail                 String?
+  workPhone                 String?
   attendanceCode            String?                      @unique
   attendanceMode            String?
   payrollTemplate           String?
   standardWorkdays          Int?
+  // CORE-21: personal tax code and social insurance book number, encrypted (PiiCipherService),
+  // with the last 4 characters for display and a blind index for exact lookup / uniqueness.
+  taxCode                   String?
+  taxCodeLast4              String?
+  taxCodeIndex              String?                      @unique
+  socialInsuranceNumber     String?
+  socialInsuranceLast4      String?
+  socialInsuranceIndex      String?                      @unique
   profileData               Json?
   userAccountId             String?                      @unique
   departmentId              String
@@ -346,6 +356,17 @@ model Employee {
   directReports             Employee[]                   @relation("EmployeeManager")
   contracts                 Contract[]
   documents                 EmployeeDocument[]
+  identityDocuments         EmployeeIdentityDocument[]
+  bankAccounts              EmployeeBankAccount[]
+  relatives                 EmployeeRelative[]
+  qualifications            EmployeeQualification[]
+  experiences               EmployeeExperience[]
+  salaryProfiles            SalaryProfile[]
+  workHistory               EmployeeWorkHistory[]
+  rewards                   EmployeeReward[]
+  disciplines               EmployeeDiscipline[]
+  welfareGrants             EmployeeWelfareGrant[]
+  terminations              EmployeeTermination[]
   attendanceRawLogs         AttendanceRawLog[]
   attendanceDays            AttendanceDay[]
   attendanceAdjustments     AttendanceAdjustment[]
@@ -369,6 +390,82 @@ model Employee {
 
   @@index([positionId])
   @@index([jobTitleId])
+}
+
+enum EmployeeRewardForm {
+  certificate
+  training
+  gift
+  sticker
+  cash
+}
+
+enum EmployeeRewardPayment {
+  paid
+  payroll
+}
+
+model EmployeeReward {
+  id               String                 @id @default(uuid())
+  employeeId       String
+  employee         Employee               @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  decisionNumber   String
+  decisionDate     DateTime               @db.Date
+  effectiveDate    DateTime               @db.Date
+  issuingAuthority String?
+  form             EmployeeRewardForm
+  reason           String?
+  amount           String?
+  payment          EmployeeRewardPayment?
+  createdAt        DateTime               @default(now())
+
+  @@unique([employeeId, decisionNumber])
+  @@index([employeeId, effectiveDate, createdAt])
+}
+
+enum EmployeeDisciplineExecution {
+  settled
+  payroll
+}
+
+model EmployeeDiscipline {
+  id               String                       @id @default(uuid())
+  employeeId       String
+  employee         Employee                     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  penaltyId        String?
+  penalty          InternalPenalty?             @relation(fields: [penaltyId], references: [id], onDelete: SetNull)
+  // Preserve the decision's wording when the catalog entry is changed or removed.
+  penaltyName      String
+  decisionNumber   String
+  decisionDate     DateTime                     @db.Date
+  effectiveDate    DateTime                     @db.Date
+  issuingAuthority String?
+  reason           String?
+  compensation     String?
+  execution        EmployeeDisciplineExecution?
+  createdAt        DateTime                     @default(now())
+
+  @@unique([employeeId, decisionNumber])
+  @@index([employeeId, effectiveDate, createdAt])
+  @@index([penaltyId])
+}
+
+// Catalog IDs and display values are snapshots. Changes to catalog entries never rewrite grants.
+model EmployeeWelfareGrant {
+  id            String   @id @default(uuid())
+  employeeId    String
+  employee      Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  benefitId     String
+  benefitName   String
+  packageId     String?
+  packageName   String?
+  effectiveDate DateTime @db.Date
+  amount        String
+  paymentMethod String?
+  createdAt     DateTime @default(now())
+
+  @@unique([employeeId, benefitId, effectiveDate])
+  @@index([employeeId, effectiveDate, createdAt])
 }
 
 model Department {
@@ -603,6 +700,7 @@ model StoredFile {
   uploadedById     String?
   uploadedBy       UserAccount?      @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
   employeeDocument EmployeeDocument?
+  contractTemplate ContractTemplate?
   importJobs       ImportJob[]       @relation("ImportJobFile")
   exportJob        ExportJob?        @relation("ExportJobFile")
   createdAt        DateTime          @default(now())
@@ -762,6 +860,7 @@ model InternalPenalty {
   archivedAt  DateTime?
   createdById String?
   createdBy   Employee?        @relation("InternalPenaltyCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  disciplines EmployeeDiscipline[]
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
 
@@ -828,14 +927,48 @@ model WelfarePackageItem {
   @@index([benefitId])
 }
 
+// CT-01 → CT-12 (Phase 4 task 5). status: active | superseded | terminated. Whether an active
+// contract has started or run out is read from its dates (not_started / expired are not stored).
+// One employee has at most one active contract on a day (checked by ContractsService).
 model Contract {
   id         String    @id @default(uuid())
+  // HĐ-<year>-<4 digits>, generated; HR may change it (unique).
+  code       String?   @unique
   employeeId String
+  // Code of the contract type (kept for older readers); contractTypeId is the reference.
   type       String
+  contractTypeId String?
+  contractType   ContractType? @relation(fields: [contractTypeId], references: [id])
   startDate  DateTime
   endDate    DateTime?
   status     String
   fileUrl    String?
+  signedDate DateTime? @db.Date
+  // Employee signing for the company.
+  signerId   String?
+  // Work terms at signing.
+  departmentId String?
+  positionId   String?
+  jobTitleId   String?
+  workplaceId  String?
+  workMode     String?
+  workingHours String?
+  // Renewal: the new contract points to the one it replaces (that one becomes superseded).
+  renewedFromId String?
+  terminatedAt  DateTime? @db.Date
+  // resignation | new_contract | termination_decision
+  terminationReason String?
+  terminationNote   String?
+  note        String?
+  createdById String?
+  appendices  ContractAppendix[]
+  expiryReminders ContractExpiryReminder[]
+  // CT-09: salary when the contract was signed (encrypted, whole VND). The salary profile stays the
+  // source of truth; this is the snapshot printed on the contract.
+  basicSalary     String?
+  insuranceSalary String?
+  // [{ componentId, name, kind, amount (encrypted) }]
+  allowances      Json?
   employee   Employee  @relation(fields: [employeeId], references: [id])
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
@@ -1668,4 +1801,283 @@ model AuditLog {
   @@index([createdAt])
   @@index([entityType, entityId])
   @@index([actorAccountId])
+}
+
+// Phase 4 task 3 (docs/design/employee-profile-contract.md §4.1–4.4). Numbers marked "encrypted"
+// hold PiiCipherService values; *Last4 is for masked display, *Index the blind index.
+
+// CCCD / CMND, passport, visa, work permit of one person (HR-37).
+model EmployeeIdentityDocument {
+  id          String    @id @default(uuid())
+  employeeId  String
+  employee    Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  // national_id | passport | visa | work_permit
+  kind        String
+  number      String // encrypted
+  numberLast4 String
+  numberIndex String
+  issuedDate  DateTime? @db.Date
+  issuedPlace String?
+  expiryDate  DateTime? @db.Date
+  // passport type, visa category...
+  subType     String?
+  frontFileId String?
+  backFileId  String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([kind, numberIndex])
+  @@index([employeeId])
+}
+
+// HR-26: bank accounts; the primary one receives the salary.
+model EmployeeBankAccount {
+  id                 String   @id @default(uuid())
+  employeeId         String
+  employee           Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  bankName           String
+  bankBranch         String?
+  accountName        String
+  accountNumber      String // encrypted
+  accountNumberLast4 String
+  isPrimary          Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([employeeId])
+}
+
+// HR-23: relatives; dependents for the family deduction of personal income tax (PY-12).
+model EmployeeRelative {
+  id                  String    @id @default(uuid())
+  employeeId          String
+  employee            Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  fullName            String
+  // father | mother | spouse | child | sibling | other
+  relation            String
+  birthDate           DateTime? @db.Date
+  phone               String?
+  occupation          String?
+  identityNumber      String? // encrypted
+  identityNumberLast4 String?
+  taxCode             String? // encrypted
+  taxCodeLast4        String?
+  isDependent         Boolean   @default(false)
+  dependentFrom       DateTime? @db.Date
+  dependentTo         DateTime? @db.Date
+  note                String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@index([employeeId])
+}
+
+// HR-24: education and certificates.
+model EmployeeQualification {
+  id               String    @id @default(uuid())
+  employeeId       String
+  employee         Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  // education | certificate
+  kind             String
+  name             String
+  institution      String?
+  major            String?
+  level            String?
+  grade            String?
+  number           String?
+  fromDate         DateTime? @db.Date
+  toDate           DateTime? @db.Date
+  expiryDate       DateTime? @db.Date
+  attachmentFileId String?
+  note             String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([employeeId])
+}
+
+// HR-25: work before joining.
+model EmployeeExperience {
+  id             String    @id @default(uuid())
+  employeeId     String
+  employee       Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  company        String
+  position       String?
+  fromDate       DateTime? @db.Date
+  toDate         DateTime? @db.Date
+  description    String?
+  reference      String?
+  referencePhone String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([employeeId])
+}
+
+// PY-07 (Phase 4 task 4): salary and allowance items, chosen on salary profile lines (like 1Office:
+// "Lương" / "Phụ cấp" then the item). Phase 5 (PY-05) adds formulas and deductions.
+model SalaryComponent {
+  id          String              @id @default(uuid())
+  code        String              @unique
+  name        String
+  // salary | allowance
+  kind        String
+  // Counted for personal income tax / for the social insurance salary.
+  taxable     Boolean             @default(true)
+  insurable   Boolean             @default(false)
+  description String?
+  status      JobCatalogStatus    @default(active)
+  archivedAt  DateTime?
+  createdById String?
+  lines       SalaryProfileLine[]
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  @@index([status])
+}
+
+// PY-07: an employee's salary from a date. Rows are never edited: a new row closes the one before
+// (effectiveTo = day before); a row added for the same day replaces it (the old one then ends the
+// day before it starts, so it never applies). salaryAt(employee, day) reads the row covering the day.
+model SalaryProfile {
+  id              String              @id @default(uuid())
+  employeeId      String
+  employee        Employee            @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  effectiveFrom   DateTime            @db.Date
+  effectiveTo     DateTime?           @db.Date
+  // Encrypted, whole VND; null = not set.
+  insuranceSalary String?
+  // manual | contract | appendix | decision | migration
+  sourceType      String
+  sourceId        String?
+  note            String?
+  createdById     String?
+  lines           SalaryProfileLine[]
+  createdAt       DateTime            @default(now())
+
+  @@index([employeeId, effectiveFrom])
+}
+
+model SalaryProfileLine {
+  id              String          @id @default(uuid())
+  salaryProfileId String
+  salaryProfile   SalaryProfile   @relation(fields: [salaryProfileId], references: [id], onDelete: Cascade)
+  componentId     String
+  component       SalaryComponent @relation(fields: [componentId], references: [id])
+  // Encrypted, whole VND.
+  amount          String
+
+  @@index([salaryProfileId])
+  @@index([componentId])
+}
+
+// CT-10: source Word file and the fields recognized at upload.
+model ContractTemplate {
+  id             String           @id @default(uuid())
+  name           String           @unique
+  contractTypeId String?
+  contractType   ContractType?    @relation(fields: [contractTypeId], references: [id], onDelete: SetNull)
+  fileId         String           @unique
+  file           StoredFile       @relation(fields: [fileId], references: [id])
+  status         JobCatalogStatus @default(active)
+  fields         String[]
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([contractTypeId, status])
+}
+
+// CT-13: one notification per milestone for this contract end date.
+model ContractExpiryReminder {
+  contractId String
+  contract   Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  endDate    DateTime @db.Date
+  daysBefore Int
+  sentAt     DateTime @default(now())
+
+  @@id([contractId, endDate, daysBefore])
+}
+
+// CT-08: contract types. durationMonths suggests the end date.
+model ContractType {
+  id             String           @id @default(uuid())
+  code           String           @unique
+  name           String
+  durationMonths Int?
+  isProbation    Boolean          @default(false)
+  description    String?
+  status         JobCatalogStatus @default(active)
+  archivedAt     DateTime?
+  contracts      Contract[]
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  templates      ContractTemplate[]
+
+  @@index([status])
+}
+
+// CT-07: an appendix changes the terms of a contract from a date (work terms in `changes`, salary
+// through a salary profile row with sourceType appendix).
+model ContractAppendix {
+  id              String    @id @default(uuid())
+  contractId      String
+  contract        Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  code            String    @unique
+  signedDate      DateTime? @db.Date
+  effectiveFrom   DateTime  @db.Date
+  effectiveTo     DateTime? @db.Date
+  // { departmentId?, positionId?, jobTitleId?, workplaceId?, workMode?, workingHours? }
+  changes         Json?
+  note            String?
+  salaryProfileId String?
+  createdById     String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([contractId])
+}
+
+// HR-18 (Phase 4 task 7): work history of an employee, written by the code that makes each change
+// (profile creation, profile edits, contracts, decisions, salary). before / after hold departments,
+// positions, titles, manager as { id, name }, never an amount (salary rows point to SalaryProfile).
+model EmployeeWorkHistory {
+  id            String   @id @default(uuid())
+  employeeId    String
+  employee      Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  // hire | transfer | promotion | title_change | manager_change | salary_change | contract | decision | termination | manual
+  kind          String
+  effectiveDate DateTime @db.Date
+  before        Json?
+  after         Json?
+  // profile | contract | appendix | decision | salary_profile | manual
+  sourceType    String
+  sourceId      String?
+  title         String
+  note          String?
+  createdById   String?
+  createdAt     DateTime @default(now())
+
+  @@index([employeeId, effectiveDate])
+}
+
+model EmployeeTermination {
+  id               String    @id @default(uuid())
+  employeeId       String
+  employee         Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  requestId        String?   @unique
+  lastWorkingDate  DateTime  @db.Date
+  reason           String
+  handover         String?
+  snapshot         Json
+  createdById      String?
+  createdAt        DateTime  @default(now())
+  cancelledAt      DateTime?
+  completedAt      DateTime?
+  lockedAccountId  String?
+  accountLockedAt  DateTime?
+  keycloakSyncedAt DateTime?
+
+  @@index([employeeId, cancelledAt])
+  @@index([completedAt, cancelledAt, lastWorkingDate])
 }

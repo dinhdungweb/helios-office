@@ -1,13 +1,14 @@
 # Bàn giao phiên làm việc
 
-Đọc file này trước tiên khi bắt đầu một phiên mới (máy mới, người mới, hoặc Claude Code ở phiên khác). Cập nhật nó mỗi khi dừng giữa chừng. Cập nhật lần cuối: 2026-11-30.
+Đọc file này trước tiên khi bắt đầu một phiên mới (máy mới, người mới, hoặc Claude Code ở phiên khác). Cập nhật nó mỗi khi dừng giữa chừng. Cập nhật lần cuối: 2026-12-02.
 
 ## Đang ở đâu
 
 - **`main`:** Phase 0–3 đã đóng (Phase 3 đóng 2026-11-30). Phase 2 có 33/33 item `done` nhưng chưa đóng: còn task 24 (đối chiếu một tháng log máy chấm công thật với bảng HR tính tay), xem `docs/plans/phase-2.md`.
 - **Kiểm thử giao diện Phase 3b:** Codex, PR #7, `docs/test-reports/phase-3b-ui.md` (25/26 PASS; lỗi bộ lọc loại đơn đã sửa ở nhánh `fix/LV-03-type-filter`).
 - **Môi trường Codex riêng:** thư mục `../helios-office-task10`, DB `helios_task10`, Redis db 10, realm `helios-office-task10`, API :4100, web :3100.
-- **Phase 4 (hồ sơ mở rộng & hợp đồng):** chưa bắt đầu, còn 40/52 item.
+- **Phase 4 (hồ sơ mở rộng & hợp đồng):** hoàn tất 53/53 mục và đã nghiệm thu cục bộ. Đang chờ review [PR #9](https://github.com/dinhdungweb/helios-office/pull/9) từ `feat/phase-4` vào `main`. CORE-21 đã thử chuyển dữ liệu, xoay khóa, quyền và audit bằng dữ liệu thử. CT-15 đã thử nhập và xuất Excel trên Safari với HCNS, xác minh file xuất trên MinIO và audit qua DB. Task 10 đã áp migration dev, thử Safari luồng mẫu và bảng hết hạn, đọc nội dung Word qua MinIO và thử worker ở các mốc 30/15/7 ngày. Task 9 đã thử trên Safari luồng lưu liên hệ, gửi và duyệt ngày sinh, xem hợp đồng. API đã thử quyền bản thân / HCNS / quản lý và dọn dữ liệu thử. Task 7 commit `9c082e0`; mở form hồ sơ và chi tiết quyết định trên Safari, thử tạo → duyệt → áp dụng quyết định điều chuyển → đọc lịch sử qua API với hồ sơ thử riêng. Task 8 đã thử form HR, hai nguồn lập lịch, hoàn tác và khóa tài khoản qua API và worker.
+- **Bản sửa UI theo 1Office:** commit `a5078a3` đã push lên nhánh riêng `fix/AP-17-request-ui`.
 
 ## Nguồn sự thật
 
@@ -15,15 +16,22 @@
 |---|---|
 | Phạm vi và trạng thái từng chức năng | `docs/backlog.yaml` (`npm run audit:features`, thêm `-- --phase 3`) |
 | Thứ tự phase, điều kiện bắt đầu / đóng | `docs/roadmap.md` |
-| Task chi tiết của phase đang làm | `docs/plans/phase-3.md` |
+| Task chi tiết của phase đang làm | `docs/plans/phase-4.md` |
+| Thiết kế hồ sơ / hợp đồng / mã hoá (Phase 4) | `docs/design/employee-profile-contract.md` |
 | Thiết kế engine phê duyệt (đã duyệt cùng mục 13) | `docs/design/approval-engine.md` |
 | Đã làm gì, theo ngày | `docs/progress-changelog.md` |
 | Quy tắc làm việc trong repo | `CLAUDE.md` / `AGENTS.md` |
 
 ## Việc tiếp theo (theo thứ tự)
 
-1. **Bắt đầu Phase 4** theo quy trình ở `docs/roadmap.md`: chạy `npm run audit:features -- --phase 4`, viết design doc cho trường lương hợp đồng (CT-09) + hồ sơ lương (PY-07) và trường mã hoá (CORE-21), rồi `docs/plans/phase-4.md`.
-2. Chủ dự án xác nhận: OT tính theo giờ duyệt (chưa đối chiếu giờ chấm); đổi ca chưa có đổi với đồng nghiệp; gộp hai danh bạ chọn người `GET /requests/participants` và `GET /delegations/candidates` (đề xuất: làm cùng danh bạ HR-31).
+1. **Review PR Phase 4.** Đã nghiệm thu trên cùng hồ sơ thử (tạo hồ sơ → lập hợp đồng → điều chuyển → gia hạn → nghỉ việc). Kết quả và lỗi đã sửa nằm ở [báo cáo nghiệm thu](test-reports/phase-4-acceptance.md). Phụ lục hợp đồng hiện ghi điều khoản vào quá trình công tác. Áp điều khoản vào hồ sơ vẫn còn mở, riêng quyết định điều chuyển đã có.
+   - HR-34 thêm tab **Lịch sử thay đổi** trên hồ sơ quản lý. API kiểm tra `employees.department.manage` trong phạm vi. Chỉ các giá trị công việc nằm trong danh sách cho phép được hiển thị trước và sau.
+   - HR-33 đã chuyển phản hồi mặc định của `GET /employees` sang phân trang. Các màn cần mảng cũ dùng `?view=legacy`. Bộ lọc hồ sơ nằm trên URL và cũng được áp dụng khi export.
+   - Để dùng đơn Task 9, quản trị mở Cài đặt quy trình duyệt, bật loại “Đề nghị cập nhật hồ sơ” và chỉ định HCNS có quyền trong phạm vi. Đơn giấy tờ, thuế, BHXH và tài khoản ngân hàng cần quyền quản lý dữ liệu nhạy cảm. Giao diện cấu hình loại mới còn cần kiểm tra trực tiếp trên Safari.
+   - Điểm UX còn theo dõi từ task 7: khung "Chuyển tiếp duyệt" mở mặc định, ô chọn kiểu trình duyệt kéo hết chiều ngang và người lập quyết định có thể chọn chính mình.
+   - Engine: bước duyệt có thể không có người nhận khi người lập không có quản lý và admin dự phòng không gắn hồ sơ (gặp khi thử quyết định do Hải Anh lập) — cần cấu hình quy trình cho loại "Quyết định nhân sự" hoặc gắn admin với một hồ sơ. Trước khi làm UI: xem chức năng tương ứng trên https://trial.1office.vn/ (Claude in Chrome, trình duyệt "Browser 2" — máy khác, đã đăng nhập 1Office). Thử giao diện local trên "Browser 1" (máy này, http://localhost:3000, tài khoản thử trong .env).
+   - Môi trường thật: chạy `npm run migrate:profile-data -w @helios/api -- --dry-run` trên bản sao DB trước, rồi chạy thật. Thoát mã 1 nếu còn hồ sơ trùng số (HR xử lý rồi chạy lại).
+2. Chủ dự án xác nhận OT tính theo giờ duyệt. Đối chiếu giờ chấm và đổi ca với đồng nghiệp vẫn còn mở. HR-32 đã chuyển các bộ chọn người sang `GET /directory`. Hai route cũ dùng chung truy vấn tới khi dọn ở Phase 9.
 3. Chưa gửi thử email quy trình qua SMTP thật (AP-26).
 4. **Đóng Phase 2** khi có dữ liệu thật cho task 24.
 
@@ -48,8 +56,10 @@ npm run dev            # web :3000, API :4000, worker
 
 ## Quy ước đã thống nhất với chủ dự án
 
+- **Kiểm tra UI trước khi báo xong.** Với mỗi thay đổi ảnh hưởng đến giao diện, mở bản chạy trên Safari, xem lại bố cục và thao tác trực tiếp qua luồng vừa sửa. Báo rõ những gì đã kiểm tra và phần nào chưa kiểm tra được.
 - **Trả lời bằng tiếng Việt** (tên kỹ thuật giữ nguyên).
 - **HCNS là nhóm quyền, không phải khu riêng**: màn hình HR đặt trong phân hệ, ẩn hiện theo quyền như 1Office; `/hcns` không dùng nữa.
+- **UI và chức năng theo 1Office Trial.** Trước mỗi thay đổi, mở chức năng tương ứng trên https://trial.1office.vn/ với vai trò phù hợp. Đối chiếu vị trí menu, bố cục, thứ tự thao tác, trạng thái và quyền. Dùng các component sẵn có của Helios, rồi thử lại luồng trên trình duyệt. Ghi rõ phần chưa đối chiếu được trước khi báo xong.
 - **Cài đặt nằm trong phân hệ của nó** (như 1Office): ví dụ Đơn từ → Cài đặt → Loại nghỉ, Công → Cài đặt. Không đưa vào Cài đặt Nhân sự.
 - Thiết kế Phase 3: đã đồng ý toàn bộ đề xuất ở mục 13 của `docs/design/approval-engine.md` (VÀ trong nhóm / HOẶC giữa nhóm; không có quy trình thì quản lý trực tiếp duyệt; người duyệt trùng người tạo thì bỏ qua, bước cuối thì lên cấp trên; gửi lại thì chạy từ đầu; thời hạn theo giờ đồng hồ; 12 ngày phép + thâm niên, tồn hết hạn 31/03, thử việc chưa dùng được, cấm vượt quỹ; nhân viên không tự huỷ đơn đã duyệt).
 

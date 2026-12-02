@@ -1,5 +1,5 @@
-import { ProfileBoard, type ProfileTabKey } from "@/components/user/profile-board";
-import { UserFrame } from "@/components/user/user-frame";
+import { MyProfile } from "@/components/user/my-profile";
+import type { ProfileTabKey } from "@/components/user/profile-board";
 
 type UserProfilePageProps = {
   searchParams?: Promise<{
@@ -26,9 +26,5 @@ function resolveProfileTab(tab?: string): ProfileTabKey {
 export default async function UserProfilePage({ searchParams }: UserProfilePageProps) {
   const params = searchParams ? await searchParams : undefined;
 
-  return (
-    <UserFrame activeModule="profile">
-      <ProfileBoard activeTab={resolveProfileTab(params?.tab)} />
-    </UserFrame>
-  );
+  return <MyProfile activeTab={resolveProfileTab(params?.tab)} />;
 }

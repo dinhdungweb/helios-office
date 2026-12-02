@@ -1,5 +1,6 @@
 "use client";
 
+import { RequestWorkflowDiagram } from "./request-workflow-diagram";
 import { RequestPeopleSelect } from "./request-people-select";
 import { uploadRequestAttachment } from "@/lib/request-attachment-client";
 import type { Route } from "next";
@@ -118,14 +119,14 @@ function TimelineItem({ entry }: { entry: TimelineEntry }) {
   );
 }
 
-function StepList({ steps }: { steps: RequestStep[] }) {
+function StepList({ steps, showRounds = false }: { steps: RequestStep[]; showRounds?: boolean }) {
   if (steps.length === 0) return <p className="request-steps-empty">Đơn chưa được gửi duyệt.</p>;
   const rounds = [...new Set(steps.map((step) => step.round))].sort((a, b) => b - a);
   return (
     <div className="request-steps">
       {rounds.map((round) => (
         <div key={round} className="request-steps-round">
-          {rounds.length > 1 ? <h3>Lần gửi {round}</h3> : null}
+          {showRounds ? <h3>Lần gửi {round}</h3> : null}
           <ol>
             {steps
               .filter((step) => step.round === round)
@@ -309,20 +310,7 @@ export function RequestDetailBoard({ request, timeline }: { request: RequestDeta
       ) : null}
 
       {tab === "workflow" ? (
-        <div className="request-detail-layout">
-          <div className="request-detail-main">
-            <Panel title="Các bước duyệt">
-              {request.workflow ? (
-                <p className="request-workflow-name">
-                  Quy trình: {request.workflow.name} (phiên bản {request.workflow.version})
-                </p>
-              ) : request.usedDefaultWorkflow ? (
-                <p className="request-workflow-name">Chưa có quy trình riêng cho loại đơn này: quản lý trực tiếp duyệt.</p>
-              ) : null}
-              <StepList steps={request.steps} />
-            </Panel>
-          </div>
-        </div>
+        <RequestWorkflowDiagram request={request} timeline={timeline} renderSteps={(steps, showRounds) => <StepList steps={steps} showRounds={showRounds} />} />
       ) : (
         <div className="request-detail-layout">
           <div className="request-detail-main">
@@ -382,7 +370,7 @@ export function RequestDetailBoard({ request, timeline }: { request: RequestDeta
             </Panel>
 
             <Panel title="Người theo dõi">
-              {request.followers.length ? <ul>{request.followers.map((person) => <li key={person.id}>{person.fullName}</li>)}</ul> : <p>Chưa có người theo dõi.</p>}
+              {request.followers.length ? <ul>{request.followers.map((person) => <li key={person.id}>{person.fullName}</li>)}</ul> : <p className="request-detail-panel-empty">Chưa có người theo dõi.</p>}
               {permissions.canManageFollowers && (editingFollowers ? (
                 <>
                   <RequestPeopleSelect
@@ -410,7 +398,7 @@ export function RequestDetailBoard({ request, timeline }: { request: RequestDeta
             <Panel title="File đính kèm">
               {request.attachments.length ? <ul>{request.attachments.map((file) => (
                 <li key={file.id}><a href={`/api/files/${encodeURIComponent(file.id)}?download=1`}>{file.fileName}</a></li>
-              ))}</ul> : <p>Chưa có file đính kèm.</p>}
+              ))}</ul> : <p className="request-detail-panel-empty">Chưa có file đính kèm.</p>}
               {permissions.canAttach ? (
                 <form onSubmit={(event) => {
                   event.preventDefault();

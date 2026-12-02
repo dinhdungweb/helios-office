@@ -1,9 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { EmployeeEditorDialog } from "@/components/admin/employee-editor-dialog";
 import { ResponsiveToolbarActionMenu } from "@/components/admin/responsive-toolbar-action-menu";
-import { FormCheckbox } from "@/components/ui/form-controls";
+import { FormCheckbox, FormSelect } from "@/components/ui/form-controls";
+import { Button } from "@/components/ui/primitives";
+import { ImportDialog } from "@/components/ui/import-dialog";
 import { ListPagination } from "@/components/ui/list-pagination";
 import { ExportStatus, useServerExport } from "@/components/ui/use-server-export";
 import {
@@ -25,22 +29,16 @@ import {
   UserStatus
 } from "@/lib/icons";
 import { datedCsvFilename, exportCsv } from "@/lib/csv-export";
-import type { EmployeeDirectoryData, EmployeeDirectoryRecord } from "@/lib/employee-directory-api";
+import { listEmployeeManagersAction } from "@/lib/employee-directory-actions";
+import type { EmployeeDirectoryRecord, EmployeeImportType, EmployeeManagerOption, PersonnelListData } from "@/lib/employee-directory-api";
+import { personnelListFilters, personnelListHref, personnelListParams, type PersonnelListQuery } from "@/lib/personnel-list-query";
 
-type PersonnelFilter = "all" | "active" | "resigned";
-
-const pageSize = 50;
-
-// Same split as matchesFilter, as params of the API's "employees" export.
-const EXPORT_STATUS_PARAMS: Record<PersonnelFilter, Record<string, string>> = {
-  all: {},
-  active: { status: "active,onboarding,offboarding" },
-  resigned: { status: "resigned" }
-};
+import type { PersonnelFilter } from "@/lib/dashboard-filters";
 
 const tabs: Array<{ key: PersonnelFilter; label: string }> = [
   { key: "all", label: "Tất cả" },
   { key: "active", label: "Đang làm việc" },
+  { key: "new", label: "Mới tháng này" },
   { key: "resigned", label: "Nghỉ việc" }
 ];
 
@@ -54,22 +52,6 @@ function formatDate(value?: string | null) {
     month: "2-digit",
     year: "numeric"
   }).format(new Date(value));
-}
-
-function matchesFilter(employee: EmployeeDirectoryRecord, filter: PersonnelFilter) {
-  if (filter === "all") {
-    return true;
-  }
-
-  if (filter === "active") {
-    return employee.status !== "resigned";
-  }
-
-  return employee.status === "resigned";
-}
-
-function tabCount(employees: EmployeeDirectoryRecord[], filter: PersonnelFilter) {
-  return employees.filter((employee) => matchesFilter(employee, filter)).length;
 }
 
 function positionLabel(employee: EmployeeDirectoryRecord) {
@@ -88,34 +70,106 @@ function employeeProfileHref(employee: EmployeeDirectoryRecord) {
   return `/user?customMenu=employee-profile&employeeId=${encodeURIComponent(employee.id)}`;
 }
 
-export function PersonnelDirectoryBoard({ data }: { data: EmployeeDirectoryData }) {
-  const [activeFilter, setActiveFilter] = useState<PersonnelFilter>("all");
-  const [selectedEmployeeIds, setSelectedEmployeeIds] = useState<Set<string>>(() => new Set());
+function PersonnelFilterMenu({ data, query }: { data: PersonnelListData; query: PersonnelListQuery }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+  const filtered = personnelListFilters.some(({ key }) => Boolean(query[key]));
+
+  useEffect(() => {
+    if (!open) return;
+    const handleOutside = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || rootRef.current?.querySelector('[aria-haspopup="listbox"][aria-expanded="true"]')) return;
+      setOpen(false);
+      buttonRef.current?.focus();
+    };
+    document.addEventListener("pointerdown", handleOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("pointerdown", handleOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [open]);
+
+  return (
+    <div className="admin-user-filter-wrap" ref={rootRef}>
+      <button
+        className={`admin-user-filter-trigger${filtered || open ? " is-active" : ""}`}
+        type="button"
+        ref={buttonRef}
+        aria-label="Bộ lọc danh sách nhân sự"
+        aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <SlidersHorizontal size={18} strokeWidth={1.8} aria-hidden="true" />
+      </button>
+      {open ? (
+        <form action="/apps/personnel-profile-profile" id={panelId} className="personnel-list-filter-panel" aria-label="Bộ lọc hồ sơ">
+          <input name="filter" type="hidden" value={query.filter} />
+          <input name="q" type="hidden" value={query.q} />
+          {personnelListFilters.map(({ key, label, options }) => {
+            const choices = data[options].map(({ id, name }) => ({ value: id, label: name }));
+            if (query[key] && !choices.some(({ value }) => value === query[key])) {
+              choices.push({ value: query[key], label: "Đã chọn" });
+            }
+            return (
+              <div className="form-field" key={key}>
+                <span>{label}</span>
+                <FormSelect
+                  ariaLabel={label}
+                  defaultValue={query[key]}
+                  menuLabel={`Danh sách ${label.toLocaleLowerCase("vi")}`}
+                  name={key}
+                  options={[{ value: "", label: "Tất cả" }, ...choices]}
+                  placeholder="Tất cả"
+                />
+              </div>
+            );
+          })}
+          <div className="personnel-list-filter-actions">
+            {filtered ? (
+              <Link className="secondary-button" href={personnelListHref({ ...query, departmentId: "", positionId: "", jobTitleId: "", page: 1 })}>
+                Bỏ lọc
+              </Link>
+            ) : null}
+            <Button type="submit" variant="primary">Áp dụng</Button>
+          </div>
+        </form>
+      ) : null}
+    </div>
+  );
+}
+
+export function PersonnelDirectoryBoard({ canEdit, data, importType, query }: {
+  canEdit: boolean;
+  data: PersonnelListData;
+  importType: EmployeeImportType | null;
+  query: PersonnelListQuery;
+}) {
+  const router = useRouter();
+  const [isImportOpen, setIsImportOpen] = useState(false);
+  const [selectedEmployees, setSelectedEmployees] = useState<Map<string, EmployeeDirectoryRecord>>(() => new Map());
   const [isBulkMenuOpen, setIsBulkMenuOpen] = useState(false);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [editingEmployee, setEditingEmployee] = useState<EmployeeDirectoryRecord | null>(null);
+  const [editor, setEditor] = useState<{ employee: EmployeeDirectoryRecord; managers: EmployeeManagerOption[] } | null>(null);
+  const [editorError, setEditorError] = useState("");
+  const [loadingEditor, startEditor] = useTransition();
   const bulkMenuRef = useRef<HTMLDivElement | null>(null);
   const serverExport = useServerExport();
-  const filteredEmployees = useMemo(
-    () => data.employees.filter((employee) => matchesFilter(employee, activeFilter)),
-    [activeFilter, data.employees]
-  );
-  const pageCount = Math.max(1, Math.ceil(Math.max(filteredEmployees.length, 1) / pageSize));
-  const safePage = Math.min(currentPage, pageCount);
-  const pageStartIndex = (safePage - 1) * pageSize;
-  const visibleEmployees = filteredEmployees.slice(pageStartIndex, pageStartIndex + pageSize);
-  const visibleEmployeeIds = visibleEmployees.map((employee) => employee.id);
-  const selectedVisibleCount = visibleEmployeeIds.filter((id) => selectedEmployeeIds.has(id)).length;
-  const areAllVisibleEmployeesSelected = visibleEmployeeIds.length > 0 && selectedVisibleCount === visibleEmployeeIds.length;
+  const { page, limit, pageCount, total, counts } = data.pagination;
+  const pageStartIndex = (page - 1) * limit;
+  const visibleEmployees = data.employees;
+  const selectedVisibleCount = visibleEmployees.filter(({ id }) => selectedEmployees.has(id)).length;
+  const areAllVisibleEmployeesSelected = visibleEmployees.length > 0 && selectedVisibleCount === visibleEmployees.length;
   const isSomeVisibleEmployeeSelected = selectedVisibleCount > 0 && !areAllVisibleEmployeesSelected;
-  const selectedCount = selectedEmployeeIds.size;
+  const selectedCount = selectedEmployees.size;
   const hasSelectedRows = selectedCount > 0;
-  const selectedEmployees = useMemo(
-    () => filteredEmployees.filter((employee) => selectedEmployeeIds.has(employee.id)),
-    [filteredEmployees, selectedEmployeeIds]
-  );
   const displayStart = visibleEmployees.length > 0 ? pageStartIndex + 1 : 0;
-  const displayEnd = pageStartIndex + visibleEmployees.length;
+  const displayEnd = visibleEmployees.length ? pageStartIndex + visibleEmployees.length : 0;
 
   const exportEmployees = (employees: EmployeeDirectoryRecord[]) => {
     exportCsv({
@@ -135,14 +189,6 @@ export function PersonnelDirectoryBoard({ data }: { data: EmployeeDirectoryData 
       ]
     });
   };
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [activeFilter]);
-
-  useEffect(() => {
-    setCurrentPage((page) => Math.min(Math.max(page, 1), pageCount));
-  }, [pageCount]);
 
   useEffect(() => {
     if (!isBulkMenuOpen) {
@@ -171,30 +217,42 @@ export function PersonnelDirectoryBoard({ data }: { data: EmployeeDirectoryData 
   }, [isBulkMenuOpen]);
 
   const toggleAllVisibleEmployees = () => {
-    setSelectedEmployeeIds((current) => {
-      const next = new Set(current);
+    setSelectedEmployees((current) => {
+      const next = new Map(current);
 
       if (areAllVisibleEmployeesSelected) {
-        visibleEmployeeIds.forEach((id) => next.delete(id));
+        visibleEmployees.forEach(({ id }) => next.delete(id));
       } else {
-        visibleEmployeeIds.forEach((id) => next.add(id));
+        visibleEmployees.forEach((employee) => next.set(employee.id, employee));
       }
 
       return next;
     });
   };
 
-  const toggleEmployee = (employeeId: string) => {
-    setSelectedEmployeeIds((current) => {
-      const next = new Set(current);
+  const toggleEmployee = (employee: EmployeeDirectoryRecord) => {
+    setSelectedEmployees((current) => {
+      const next = new Map(current);
 
-      if (next.has(employeeId)) {
-        next.delete(employeeId);
+      if (next.has(employee.id)) {
+        next.delete(employee.id);
       } else {
-        next.add(employeeId);
+        next.set(employee.id, employee);
       }
 
       return next;
+    });
+  };
+
+  const openEditor = (employee: EmployeeDirectoryRecord) => {
+    setEditorError("");
+    startEditor(async () => {
+      const managers = await listEmployeeManagersAction();
+      if (!managers) {
+        setEditorError("Không tải được danh sách quản lý. Vui lòng thử lại.");
+        return;
+      }
+      setEditor({ employee, managers });
     });
   };
 
@@ -275,7 +333,7 @@ export function PersonnelDirectoryBoard({ data }: { data: EmployeeDirectoryData 
                     type="button"
                     role="menuitem"
                     onClick={() => {
-                      exportEmployees(selectedEmployees);
+                      exportEmployees(Array.from(selectedEmployees.values()));
                       setIsBulkMenuOpen(false);
                     }}
                   >
@@ -305,12 +363,13 @@ export function PersonnelDirectoryBoard({ data }: { data: EmployeeDirectoryData 
         <nav className="department-directory-tabs personnel-directory-tabs" aria-label="Trạng thái nhân sự">
           {tabs.map((tab) => (
             <button
-              className={activeFilter === tab.key ? "is-active" : undefined}
+              className={query.filter === tab.key ? "is-active" : undefined}
               key={tab.key}
               type="button"
-              onClick={() => setActiveFilter(tab.key)}
+              aria-pressed={query.filter === tab.key}
+              onClick={() => router.push(personnelListHref({ ...query, filter: tab.key, page: 1 }))}
             >
-              {tab.label} ({tabCount(data.employees, tab.key)})
+              {tab.label} ({counts[tab.key]})
             </button>
           ))}
         </nav>
@@ -320,23 +379,21 @@ export function PersonnelDirectoryBoard({ data }: { data: EmployeeDirectoryData 
 
       <section className="admin-user-toolbar department-directory-toolbar personnel-directory-toolbar has-responsive-actions" aria-label="Công cụ danh sách nhân sự">
         <div className="admin-user-toolbar-left">
-          <button className="admin-user-filter-trigger" type="button" aria-label="Bộ lọc danh sách nhân sự">
-            <SlidersHorizontal size={18} strokeWidth={1.8} aria-hidden="true" />
-          </button>
+          <PersonnelFilterMenu data={data} query={query} />
           {hasSelectedRows ? (
             <span>
               Đã chọn <strong>{selectedCount}</strong> bản ghi
             </span>
           ) : (
             <span>
-              Hiển thị {displayStart} - {displayEnd} / {filteredEmployees.length} bản ghi
+              Hiển thị {displayStart} - {displayEnd} / {total} bản ghi
             </span>
           )}
           <ListPagination
             ariaLabel="Chọn trang nhân sự"
-            currentPage={safePage}
+            currentPage={page}
             pageCount={pageCount}
-            onPageChange={setCurrentPage}
+            onPageChange={(nextPage) => router.push(personnelListHref({ ...query, page: nextPage }))}
           />
         </div>
 
@@ -353,9 +410,9 @@ export function PersonnelDirectoryBoard({ data }: { data: EmployeeDirectoryData 
                 key: "export",
                 icon: <Export size={16} weight="duotone" aria-hidden="true" />,
                 label: serverExport.running ? "Đang xuất..." : "Export",
-                // Built by the API within the user's data scope, not from the rows loaded here.
                 onClick: () => {
-                  if (!serverExport.running) void serverExport.run("employees", EXPORT_STATUS_PARAMS[activeFilter]);
+                  if (serverExport.running) return;
+                  void serverExport.run("employees", Object.fromEntries(personnelListParams({ ...query, page: 1 })));
                 }
               },
               {
@@ -373,11 +430,12 @@ export function PersonnelDirectoryBoard({ data }: { data: EmployeeDirectoryData 
                 icon: <ChatCircleText size={16} weight="duotone" aria-hidden="true" />,
                 label: "Sms/Zalo"
               },
-              {
+              ...(importType ? [{
                 key: "import",
                 icon: <UploadSimple size={16} weight="duotone" aria-hidden="true" />,
-                label: "Import"
-              },
+                label: "Import",
+                onClick: () => setIsImportOpen(true)
+              }] : []),
               {
                 key: "settings",
                 href: "/admin/settings/job-positions",
@@ -389,6 +447,7 @@ export function PersonnelDirectoryBoard({ data }: { data: EmployeeDirectoryData 
         )}
       </section>
 
+      {editorError ? <p className="account-api-banner admin-user-api-banner" role="alert">{editorError}</p> : null}
       <div className="admin-user-table-shell personnel-directory-table-shell" tabIndex={0} aria-label="Bảng danh sách nhân sự có thể cuộn ngang">
         <table className="admin-user-table personnel-directory-table">
           <thead>
@@ -397,8 +456,8 @@ export function PersonnelDirectoryBoard({ data }: { data: EmployeeDirectoryData 
                 <FormCheckbox
                   checked={areAllVisibleEmployeesSelected}
                   className="admin-user-table-checkbox"
-                  disabled={visibleEmployeeIds.length === 0}
-                  label={<span className="sr-only">Chọn tất cả nhân sự</span>}
+                  disabled={visibleEmployees.length === 0}
+                  label={<span className="sr-only">Chọn tất cả nhân sự trên trang này</span>}
                   aria-checked={isSomeVisibleEmployeeSelected ? "mixed" : areAllVisibleEmployeesSelected}
                   onChange={toggleAllVisibleEmployees}
                 />
@@ -409,13 +468,13 @@ export function PersonnelDirectoryBoard({ data }: { data: EmployeeDirectoryData 
               <th scope="col">Phòng ban</th>
               <th scope="col">Vị trí</th>
               <th scope="col">Chức vụ</th>
-              <th scope="col">Cấp bậc <span aria-hidden="true">↑</span></th>
+              <th scope="col">Cấp bậc</th>
               <th scope="col">Ngày vào</th>
               <th scope="col">Chữ ký số</th>
               <th scope="col">Ngày sinh</th>
               <th scope="col">Giới tính</th>
               <th scope="col">Ngày tạo TK HOffice</th>
-              <th scope="col"><span className="sr-only">Tác vụ</span></th>
+              {canEdit ? <th className="personnel-directory-action-cell" scope="col"><span className="sr-only">Tác vụ</span></th> : null}
             </tr>
           </thead>
           <tbody>
@@ -423,10 +482,10 @@ export function PersonnelDirectoryBoard({ data }: { data: EmployeeDirectoryData 
               <tr key={employee.id}>
                 <td>
                   <FormCheckbox
-                    checked={selectedEmployeeIds.has(employee.id)}
+                    checked={selectedEmployees.has(employee.id)}
                     className="admin-user-table-checkbox"
                     label={<span className="sr-only">Chọn {employee.fullName}</span>}
-                    onChange={() => toggleEmployee(employee.id)}
+                    onChange={() => toggleEmployee(employee)}
                   />
                 </td>
                 <th scope="row">
@@ -447,23 +506,24 @@ export function PersonnelDirectoryBoard({ data }: { data: EmployeeDirectoryData 
                 <td>--</td>
                 <td>--</td>
                 <td>{formatDate(accountCreatedDate(employee))}</td>
-                <td>
+                {canEdit ? <td className="personnel-directory-action-cell">
                   <button
                     className="icon-button"
                     type="button"
                     aria-label={`Sửa hồ sơ ${employee.fullName}`}
                     title="Sửa hồ sơ"
-                    onClick={() => setEditingEmployee(employee)}
+                    disabled={loadingEditor}
+                    onClick={() => openEditor(employee)}
                   >
                     <PencilSimple size={16} weight="duotone" aria-hidden="true" />
                   </button>
-                </td>
+                </td> : null}
               </tr>
             ))}
             {visibleEmployees.length === 0 ? (
               <tr>
-                <td colSpan={14}>
-                  <span className="account-empty-state">Không có nhân sự ở trạng thái này.</span>
+                <td colSpan={canEdit ? 14 : 13}>
+                  <span className="account-empty-state">Không tìm thấy hồ sơ phù hợp.</span>
                 </td>
               </tr>
             ) : null}
@@ -471,12 +531,24 @@ export function PersonnelDirectoryBoard({ data }: { data: EmployeeDirectoryData 
         </table>
       </div>
 
-      {editingEmployee ? (
+      {isImportOpen && importType ? (
+        <ImportDialog
+          columns={importType.columns}
+          title="Import hồ sơ nhân sự"
+          type={importType.type}
+          onClose={() => setIsImportOpen(false)}
+          onImported={() => {
+            router.refresh();
+          }}
+        />
+      ) : null}
+      {editor ? (
         <EmployeeEditorDialog
-          key={editingEmployee.id}
+          key={editor.employee.id}
           data={data}
-          employee={editingEmployee}
-          onClose={() => setEditingEmployee(null)}
+          employee={editor.employee}
+          managers={editor.managers}
+          onClose={() => setEditor(null)}
         />
       ) : null}
     </main>

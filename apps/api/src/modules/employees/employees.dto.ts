@@ -1,6 +1,7 @@
-import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { ApiProperty, ApiPropertyOptional, PartialType } from "@nestjs/swagger";
 import { AccountAdminRole, AccountLifecycleStatus, EmployeeStatus } from "@prisma/client";
 import {
+  ArrayMaxSize,
   ArrayMinSize,
   IsArray,
   IsBoolean,
@@ -13,11 +14,15 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  Matches,
+  MaxLength,
   Min,
   MinLength,
   ValidateNested
 } from "class-validator";
 import { Type } from "class-transformer";
+import { CreateEmployeeRecordsDto } from "../employee-records/employee-records.dto";
+import { CreateSalaryProfileDto } from "../salary-profiles/salary-profiles.dto";
 
 export class CreateEmployeeAccountDto {
   @ApiPropertyOptional({ example: "dung.dd" })
@@ -152,6 +157,18 @@ export class CreateEmployeeDto {
   @IsString()
   avatarUrl?: string;
 
+  @ApiPropertyOptional({ description: "Work email visible in the employee directory." })
+  @IsOptional()
+  @IsEmail()
+  @MaxLength(254)
+  workEmail?: string;
+
+  @ApiPropertyOptional({ description: "Work phone or internal extension visible in the employee directory." })
+  @IsOptional()
+  @Matches(/^\+?[0-9](?:[0-9 .()-]*[0-9])?$/)
+  @MaxLength(32)
+  workPhone?: string;
+
   @ApiPropertyOptional({ example: "HL-006" })
   @IsOptional()
   @IsString()
@@ -176,6 +193,23 @@ export class CreateEmployeeDto {
   @IsOptional()
   @IsObject()
   profileData?: Record<string, unknown>;
+
+  // Identity documents, bank accounts, relatives… stored encrypted with the new profile (Phase 4 task 6).
+  @ApiPropertyOptional({ type: CreateEmployeeRecordsDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => CreateEmployeeRecordsDto)
+  records?: CreateEmployeeRecordsDto;
+
+  // PY-07: the "Thông tin lương và phụ cấp" groups of the form, each from its own date. Needs
+  // permission.salary.manage over the department.
+  @ApiPropertyOptional({ type: [CreateSalaryProfileDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @ValidateNested({ each: true })
+  @Type(() => CreateSalaryProfileDto)
+  salaryProfiles?: CreateSalaryProfileDto[];
 
   @ApiPropertyOptional({ type: CreateEmployeeContractDto })
   @IsOptional()
@@ -263,6 +297,18 @@ export class UpdateEmployeeDto {
   @IsOptional()
   @IsString()
   avatarUrl?: string | null;
+
+  @ApiPropertyOptional({ description: "Work email visible in the employee directory.", nullable: true })
+  @IsOptional()
+  @IsEmail()
+  @MaxLength(254)
+  workEmail?: string | null;
+
+  @ApiPropertyOptional({ description: "Work phone or internal extension visible in the employee directory.", nullable: true })
+  @IsOptional()
+  @Matches(/^\+?[0-9](?:[0-9 .()-]*[0-9])?$/)
+  @MaxLength(32)
+  workPhone?: string | null;
 
   @ApiPropertyOptional({ example: "HL-006", nullable: true })
   @IsOptional()
@@ -627,4 +673,26 @@ export class UpdateJobTitleDto {
   @IsOptional()
   @IsString()
   description?: string | null;
+}
+
+// HR-12 → HR-16: editing the catalogs. Every field optional; `status` archives or brings back.
+export class UpdateJobLevelDto extends PartialType(CreateJobLevelDto) {
+  @ApiPropertyOptional({ enum: ["active", "archived"] }) @IsOptional() @IsIn(["active", "archived"]) status?: "active" | "archived";
+}
+
+export class UpdateWorkplaceDto extends PartialType(CreateWorkplaceDto) {
+  @ApiPropertyOptional({ enum: ["active", "archived"] }) @IsOptional() @IsIn(["active", "archived"]) status?: "active" | "archived";
+}
+
+export class UpdateInternalPenaltyDto extends PartialType(CreateInternalPenaltyDto) {
+  @ApiPropertyOptional({ enum: ["active", "archived"] }) @IsOptional() @IsIn(["active", "archived"]) status?: "active" | "archived";
+}
+
+export class UpdateWelfareBenefitDto extends PartialType(CreateWelfareBenefitDto) {
+  @ApiPropertyOptional({ enum: ["active", "archived"] }) @IsOptional() @IsIn(["active", "archived"]) status?: "active" | "archived";
+}
+
+// `items`, when given, replace the package's items.
+export class UpdateWelfarePackageDto extends PartialType(CreateWelfarePackageDto) {
+  @ApiPropertyOptional({ enum: ["active", "archived"] }) @IsOptional() @IsIn(["active", "archived"]) status?: "active" | "archived";
 }

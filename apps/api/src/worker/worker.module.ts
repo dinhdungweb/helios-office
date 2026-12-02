@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { AuditModule } from "../common/audit/audit.module";
 import { DataScopeModule } from "../common/data-scope/data-scope.module";
 import { FilesModule } from "../common/files/files.module";
+import { PiiModule } from "../common/pii/pii.module";
 import { ImportExportModule } from "../common/import-export/import-export.module";
 import { PrismaModule } from "../common/prisma/prisma.module";
 import { QueueModule } from "../common/queue/queue.module";
@@ -12,6 +13,7 @@ import { AttendanceCalculationModule } from "../modules/attendance/attendance-ca
 import { AttendanceReminderModule } from "../modules/attendance/attendance-reminder.module";
 import { AttendanceTransferModule } from "../modules/attendance/attendance-transfer.module";
 import { EmployeeTransferModule } from "../modules/employees/employee-transfer.module";
+import { EmployeeLifecycleModule } from "../modules/employees/employee-lifecycle.module";
 import { LeaveAccrualModule } from "../modules/leave/leave-accrual.module";
 import { ApprovalsModule } from "../modules/approvals/approvals.module";
 import { AttendanceRequestsModule } from "../modules/attendance-requests/attendance-requests.module";
@@ -28,6 +30,12 @@ import { WorkerRuntime } from "./worker-runtime.service";
 import { FileCleanupService } from "./file-cleanup.service";
 import { LeaveAccrualScheduler } from "./leave-accrual.scheduler";
 import { ApprovalOverdueScheduler } from "./approval-overdue.scheduler";
+import { PersonnelDecisionScheduler } from "./personnel-decision.scheduler";
+import { ProfileChangesModule } from "../modules/employees/profile-changes.module";
+import { PersonnelDecisionsModule } from "../modules/personnel-decisions/personnel-decisions.module";
+import { ContractsModule } from "../modules/contracts/contracts.module";
+import { ContractExpiryScheduler } from "./contract-expiry.scheduler";
+import { EmployeeTerminationScheduler } from "./employee-termination.scheduler";
 
 // Root module of the background worker process (src/worker.ts). No HTTP server: it consumes the
 // BullMQ queues the API produces into. AdminSettingsModule provides the SMTP settings for email.
@@ -45,8 +53,10 @@ import { ApprovalOverdueScheduler } from "./approval-overdue.scheduler";
     AdminSettingsModule,
     // Imports/exports: the jobs, their handlers and the object storage they read and write.
     FilesModule,
+    PiiModule,
     ImportExportModule,
     EmployeeTransferModule,
+    EmployeeLifecycleModule,
     AttendanceCalculationModule,
     AttendanceTransferModule,
     AttendanceReminderModule,
@@ -56,9 +66,13 @@ import { ApprovalOverdueScheduler } from "./approval-overdue.scheduler";
     ApprovalsModule,
     LeaveModule,
     AttendanceRequestsModule,
-    ProposalsModule
+    ProposalsModule,
+    // HR-19: approved decisions applied on their effective date.
+    PersonnelDecisionsModule,
+    ProfileChangesModule,
+    ContractsModule
   ],
-  providers: [WorkerRuntime, RealtimeEmitter, NotificationDeliveryService, NotificationsProcessor, EmailProcessor, ImportExportProcessor, AttendanceRecalcProcessor, FileCleanupService, AttendanceReminderScheduler, LeaveAccrualScheduler, ApprovalOverdueScheduler],
+  providers: [WorkerRuntime, RealtimeEmitter, NotificationDeliveryService, NotificationsProcessor, EmailProcessor, ImportExportProcessor, AttendanceRecalcProcessor, FileCleanupService, AttendanceReminderScheduler, LeaveAccrualScheduler, ApprovalOverdueScheduler, PersonnelDecisionScheduler, EmployeeTerminationScheduler, ContractExpiryScheduler],
   exports: [WorkerRuntime]
 })
 export class WorkerModule {}

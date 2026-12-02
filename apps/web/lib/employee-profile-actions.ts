@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
+import { RECORD_FIELDS, ROW_FIELD, readRecords, readRows, type Row } from "@/lib/employee-profile-form";
 
 export type EmployeeCreateFormState = {
   ok: boolean;
@@ -15,16 +16,29 @@ export type EmployeeCreateFormState = {
 const employeeCoreFields = new Set([
   "code", "fullName", "title", "positionId", "jobTitleId", "departmentId", "managerId",
   "startDate", "status", "employeeType", "officialStartDate", "avatarUrl", "attendanceCode",
-  "attendanceMode", "payrollTemplate", "standardWorkdays", "createAccount", "username",
+  "attendanceMode", "payrollTemplate", "standardWorkdays", "workEmail", "workPhone", "createAccount", "username",
   "initialPassword", "requirePasswordChange", "adminRole", "accountStatus",
   "permissionGroupId", "sendInviteEmail"
 ]);
 
-function readProfileData(formData: FormData) {
-  const profileData: Record<string, string | string[] | boolean> = {};
+// PY-07: the salary groups, checked by the form and by the API (CreateSalaryProfileDto).
+function readSalaryProfiles(formData: FormData) {
+  const raw = formData.get("salaryProfilesJson");
+  if (typeof raw !== "string" || !raw.trim()) return undefined;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new Error("Thông tin lương không hợp lệ.");
+  }
+  return Array.isArray(parsed) && parsed.length ? parsed : undefined;
+}
+
+function readProfileData(formData: FormData, rows: (group: string) => Row[]) {
+  const profileData: Record<string, unknown> = {};
 
   for (const [key, rawValue] of formData.entries()) {
-    if (key.startsWith("$ACTION_") || employeeCoreFields.has(key) || typeof rawValue !== "string") continue;
+    if (key.startsWith("$ACTION_") || key === "salaryProfilesJson" || employeeCoreFields.has(key) || RECORD_FIELDS.has(key) || ROW_FIELD.test(key) || typeof rawValue !== "string") continue;
     const value = rawValue.trim();
     if (!value || value === "none") continue;
 
@@ -44,6 +58,11 @@ function readProfileData(formData: FormData) {
   }
 
   profileData.isDigitalContract = formData.has("isDigitalContract");
+  // Not personal numbers: kept with the profile as they are.
+  const party = rows("party");
+  if (party.length) profileData.partyHistory = party;
+  const related = rows("related");
+  if (related.length) profileData.relatedObjects = related;
   return profileData;
 }
 
@@ -171,6 +190,7 @@ export async function createEmployeeProfileAction(
   try {
     const accessToken = await getSessionAccessToken();
     documents = readDocuments(formData);
+    const rows = readRows(formData);
     headers = new Headers({
       "Content-Type": "application/json"
     });
@@ -192,11 +212,15 @@ export async function createEmployeeProfileAction(
       employeeType: readOptionalString(formData, "employeeType"),
       officialStartDate: readOptionalString(formData, "officialStartDate"),
       avatarUrl: readOptionalString(formData, "avatarUrl"),
+      workEmail: readOptionalString(formData, "workEmail"),
+      workPhone: readOptionalString(formData, "workPhone"),
       attendanceCode: readOptionalString(formData, "attendanceCode"),
       attendanceMode: readOptionalString(formData, "attendanceMode"),
       payrollTemplate: readOptionalString(formData, "payrollTemplate"),
       standardWorkdays: readNumber(formData, "standardWorkdays"),
-      profileData: readProfileData(formData),
+      profileData: readProfileData(formData, rows),
+      records: readRecords(formData, rows, readRequiredString(formData, "fullName")),
+      salaryProfiles: readSalaryProfiles(formData),
       contract: readOptionalString(formData, "contractType") && readOptionalString(formData, "contractStartDate")
         ? {
             type: readRequiredString(formData, "contractType"),
@@ -234,9 +258,13 @@ export async function createEmployeeProfileAction(
   }
 
   if (!response.ok) {
+    // 400 / 409 carry a message worth showing (a number already on another profile, a malformed number…).
+    const body = (await response.json().catch(() => null)) as { message?: string | string[] } | null;
+    // class-validator prefixes nested messages with their path ("records.bankAccounts.0.").
+    const message = (Array.isArray(body?.message) ? body.message : body?.message ? [body.message] : []).map((item) => item.replace(/^(?:[A-Za-z]+\.(?:\d+\.)?)+/, "")).join(". ");
     return {
       ok: false,
-      error: friendlyMutationError(response.status)
+      error: (response.status === 400 || response.status === 409) && message && !/already exists$/.test(message) ? message : friendlyMutationError(response.status)
     };
   }
 
@@ -259,4 +287,48 @@ export async function createEmployeeProfileAction(
       ? `Đã tạo hồ sơ, nhưng chưa tải lên được: ${failedUploads.join(", ")}. Kiểm tra định dạng (PDF, Word, Excel, ảnh) và thử lại trong hồ sơ.`
       : undefined
   };
+}
+
+
+export async function uploadEmployeeDocumentAction(employeeId: string, data: FormData) {
+  if (!/^[\w-]+$/.test(employeeId)) return { ok: false, error: "Hồ sơ không hợp lệ." } as const;
+  const file = data.get("file");
+  const fieldName = data.get("fieldName");
+  if (!(file instanceof File) || !file.size || typeof fieldName !== "string" || !fieldName) {
+    return { ok: false, error: "Chọn nhóm tài liệu và một tệp để tải lên." } as const;
+  }
+  if (file.size > 5 * 1024 * 1024) return { ok: false, error: "Tệp vượt quá giới hạn 5 MB." } as const;
+  if (["identityFrontImage", "identityBackImage", "passportImage"].includes(fieldName) &&
+    !["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    return { ok: false, error: "Ảnh giấy tờ phải là JPG, PNG hoặc WebP." } as const;
+  }
+  const token = await getSessionAccessToken();
+  if (!token) return { ok: false, error: "Phiên đăng nhập đã hết hạn." } as const;
+  const headers = new Headers({ Authorization: `Bearer ${token}`, "Content-Type": "application/json" });
+  const failed = await uploadDocuments(employeeId, [{ fieldName, file }], headers);
+  if (failed.length) return { ok: false, error: "Không tải được tài liệu. Kiểm tra loại tệp và quyền quản lý hồ sơ." } as const;
+  revalidatePath("/user");
+  revalidatePath("/user/profile");
+  return { ok: true } as const;
+}
+
+export async function deleteEmployeeDocumentAction(employeeId: string, documentId: string) {
+  if (!/^[\w-]+$/.test(employeeId) || !/^[\w-]+$/.test(documentId)) {
+    return { ok: false, error: "Tài liệu không hợp lệ." } as const;
+  }
+  const token = await getSessionAccessToken();
+  if (!token) return { ok: false, error: "Phiên đăng nhập đã hết hạn." } as const;
+  try {
+    const response = await fetch(`${getApiBaseUrl()}/employees/${employeeId}/documents/${documentId}`, {
+      method: "DELETE", headers: { Authorization: `Bearer ${token}` }, cache: "no-store"
+    });
+    if (!response.ok) {
+      return { ok: false, error: response.status === 403 ? "Bạn không có quyền xóa tài liệu hồ sơ này." : "Không xóa được tài liệu." } as const;
+    }
+    revalidatePath("/user");
+    revalidatePath("/user/profile");
+    return { ok: true } as const;
+  } catch {
+    return { ok: false, error: "Không kết nối được máy chủ." } as const;
+  }
 }

@@ -3,11 +3,13 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type InputHTMLAttributes,
-  type ReactNode
+  type ReactNode,
+  type RefObject
 } from "react";
 import { CalendarBlank, CaretDown, Check } from "@/lib/icons";
 
@@ -22,6 +24,7 @@ type FormSelectProps = {
   className?: string;
   defaultValue?: string;
   disabled?: boolean;
+  floating?: boolean;
   menuLabel: string;
   name?: string;
   onValueChange?: (value: string) => void;
@@ -31,11 +34,16 @@ type FormSelectProps = {
 };
 
 type FormDatePickerProps = {
+  ariaLabel?: string;
   defaultValue?: string;
   disabled?: boolean;
-  name: string;
+  floating?: boolean;
+  // Without a name nothing is submitted (a value read through onValueChange instead).
+  name?: string;
+  onValueChange?: (value: string) => void;
   placeholder: string;
   required?: boolean;
+  yearRange?: { from: number; to: number };
 };
 
 type FormCheckboxProps = Omit<InputHTMLAttributes<HTMLInputElement>, "className" | "type"> & {
@@ -101,11 +109,62 @@ function getCalendarCells(year: number, month: number) {
   ];
 }
 
+// A fixed menu stays inside the dialog for focus and outside its scrollable form for layout.
+function useFloatingMenu(
+  open: boolean,
+  anchorRef: RefObject<HTMLDivElement | null>,
+  menuRef: RefObject<HTMLDivElement | null>,
+  maxWidth?: number
+) {
+  useLayoutEffect(() => {
+    const anchor = anchorRef.current;
+    const menu = menuRef.current;
+    if (!open || !anchor || !menu) return;
+
+    function position() {
+      if (!anchor || !menu) return;
+      const viewport = window.visualViewport;
+      const margin = 8;
+      const gap = 4;
+      const leftEdge = (viewport?.offsetLeft ?? 0) + margin;
+      const topEdge = (viewport?.offsetTop ?? 0) + margin;
+      const rightEdge = leftEdge + (viewport?.width ?? document.documentElement.clientWidth) - margin * 2;
+      const bottomEdge = topEdge + (viewport?.height ?? window.innerHeight) - margin * 2;
+      const rect = anchor.getBoundingClientRect();
+      const width = Math.min(maxWidth ?? rect.width, rightEdge - leftEdge);
+      menu.style.width = `${width}px`;
+      menu.style.left = `${Math.max(leftEdge, Math.min(rect.left, rightEdge - width))}px`;
+
+      const below = Math.max(0, bottomEdge - rect.bottom - gap);
+      const above = Math.max(0, rect.top - topEdge - gap);
+      const naturalHeight = Math.min(320, menu.scrollHeight + 2);
+      const openAbove = naturalHeight > below && above > below;
+      const height = Math.min(naturalHeight, openAbove ? above : below);
+      menu.style.maxHeight = `${height}px`;
+      menu.style.top = `${openAbove ? rect.top - gap - height : rect.bottom + gap}px`;
+    }
+
+    position();
+    window.addEventListener("scroll", position, true);
+    window.addEventListener("resize", position);
+    const viewport = window.visualViewport;
+    viewport?.addEventListener("resize", position);
+    viewport?.addEventListener("scroll", position);
+    return () => {
+      window.removeEventListener("scroll", position, true);
+      window.removeEventListener("resize", position);
+      viewport?.removeEventListener("resize", position);
+      viewport?.removeEventListener("scroll", position);
+    };
+  }, [anchorRef, maxWidth, menuRef, open]);
+}
+
 export function FormSelect({
   ariaLabel,
   className,
   defaultValue,
   disabled = false,
+  floating = false,
   menuLabel,
   name,
   onValueChange,
@@ -118,13 +177,15 @@ export function FormSelect({
   const [selectedValue, setSelectedValue] = useState(defaultValue ?? "");
   const menuId = useId();
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useFloatingMenu(isOpen && floating, rootRef, menuRef);
   const selectedOption = options.find((option) => getOptionValue(option) === selectedValue);
 
   function toggleMenu() {
     setIsOpen((current) => {
       const willOpen = !current;
 
-      if (willOpen) {
+      if (willOpen && !floating) {
         const rect = rootRef.current?.getBoundingClientRect();
 
         if (rect) {
@@ -183,7 +244,7 @@ export function FormSelect({
       </button>
 
       {isOpen ? (
-        <div className={joinClassNames("form-select-menu", "leave-reason-menu", `is-${placement}`)} id={menuId} role="listbox" aria-label={menuLabel}>
+        <div className={joinClassNames("form-select-menu", "leave-reason-menu", floating && "form-menu-floating", `is-${placement}`)} ref={menuRef} id={menuId} role="listbox" aria-label={menuLabel}>
           {options.map((option) => (
             <button
               className="form-select-option leave-reason-option"
@@ -208,7 +269,7 @@ export function FormSelect({
   );
 }
 
-export function FormDatePicker({ defaultValue = "", disabled = false, name, placeholder, required = false }: FormDatePickerProps) {
+export function FormDatePicker({ ariaLabel, defaultValue = "", disabled = false, floating = false, name, onValueChange, placeholder, required = false, yearRange }: FormDatePickerProps) {
   const initialDate = parseDateValue(defaultValue) ?? new Date();
   const [isOpen, setIsOpen] = useState(false);
   const [placement, setPlacement] = useState<"above" | "below">("below");
@@ -216,6 +277,8 @@ export function FormDatePicker({ defaultValue = "", disabled = false, name, plac
   const [viewDate, setViewDate] = useState(() => new Date(initialDate.getFullYear(), initialDate.getMonth(), 1));
   const menuId = useId();
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useFloatingMenu(isOpen && floating, rootRef, menuRef, 300);
   const selectedDate = parseDateValue(selectedValue);
   const cells = useMemo(() => getCalendarCells(viewDate.getFullYear(), viewDate.getMonth()), [viewDate]);
 
@@ -249,7 +312,7 @@ export function FormDatePicker({ defaultValue = "", disabled = false, name, plac
     setIsOpen((current) => {
       const willOpen = !current;
 
-      if (willOpen) {
+      if (willOpen && !floating) {
         const rect = rootRef.current?.getBoundingClientRect();
 
         if (rect) {
@@ -265,7 +328,7 @@ export function FormDatePicker({ defaultValue = "", disabled = false, name, plac
 
   return (
     <div className="form-date-picker employee-date-picker" ref={rootRef}>
-      <input name={name} type="hidden" value={selectedValue} disabled={disabled} />
+      {name ? <input name={name} type="hidden" value={selectedValue} disabled={disabled} /> : null}
       <button
         className={joinClassNames(
           "form-control",
@@ -280,7 +343,7 @@ export function FormDatePicker({ defaultValue = "", disabled = false, name, plac
         aria-controls={menuId}
         aria-expanded={isOpen}
         aria-haspopup="dialog"
-        aria-label={placeholder}
+        aria-label={ariaLabel ?? placeholder}
         aria-required={required}
         disabled={disabled}
         onClick={toggleMenu}
@@ -291,13 +354,27 @@ export function FormDatePicker({ defaultValue = "", disabled = false, name, plac
       </button>
 
       {isOpen ? (
-        <div className={joinClassNames("form-date-menu", "employee-date-menu", `is-${placement}`)} id={menuId} role="dialog" aria-label={placeholder}>
+        <div className={joinClassNames("form-date-menu", "employee-date-menu", floating && "form-menu-floating", `is-${placement}`)} ref={menuRef} id={menuId} role="dialog" aria-label={ariaLabel ?? placeholder}>
           <header>
-            <button type="button" aria-label="Tháng trước" onClick={() => setViewDate((date) => new Date(date.getFullYear(), date.getMonth() - 1, 1))}>
+            <button type="button" aria-label="Tháng trước" disabled={Boolean(yearRange && viewDate.getFullYear() <= yearRange.from && viewDate.getMonth() === 0)} onClick={() => setViewDate((date) => new Date(date.getFullYear(), date.getMonth() - 1, 1))}>
               <CaretDown size={18} weight="duotone" aria-hidden="true" />
             </button>
-            <strong>{String(viewDate.getMonth() + 1).padStart(2, "0")}/{viewDate.getFullYear()}</strong>
-            <button type="button" aria-label="Tháng sau" onClick={() => setViewDate((date) => new Date(date.getFullYear(), date.getMonth() + 1, 1))}>
+            {yearRange ? (
+              <strong>
+                {String(viewDate.getMonth() + 1).padStart(2, "0")}/
+                <select
+                  aria-label="Năm"
+                  className="form-date-year"
+                  value={viewDate.getFullYear()}
+                  onChange={(event) => setViewDate(new Date(Number(event.target.value), viewDate.getMonth(), 1))}
+                >
+                  {Array.from({ length: yearRange.to - yearRange.from + 1 }, (_, index) => yearRange.to - index).map((year) => (
+                    <option key={year} value={year}>{year}</option>
+                  ))}
+                </select>
+              </strong>
+            ) : <strong>{String(viewDate.getMonth() + 1).padStart(2, "0")}/{viewDate.getFullYear()}</strong>}
+            <button type="button" aria-label="Tháng sau" disabled={Boolean(yearRange && viewDate.getFullYear() >= yearRange.to && viewDate.getMonth() === 11)} onClick={() => setViewDate((date) => new Date(date.getFullYear(), date.getMonth() + 1, 1))}>
               <CaretDown size={18} weight="duotone" aria-hidden="true" />
             </button>
           </header>
@@ -322,7 +399,9 @@ export function FormDatePicker({ defaultValue = "", disabled = false, name, plac
                   type="button"
                   key={`${viewDate.getFullYear()}-${viewDate.getMonth()}-${day}`}
                   onClick={() => {
-                    setSelectedValue(formatDateInputValue(new Date(viewDate.getFullYear(), viewDate.getMonth(), day)));
+                    const nextValue = formatDateInputValue(new Date(viewDate.getFullYear(), viewDate.getMonth(), day));
+                    setSelectedValue(nextValue);
+                    onValueChange?.(nextValue);
                     setIsOpen(false);
                   }}
                 >

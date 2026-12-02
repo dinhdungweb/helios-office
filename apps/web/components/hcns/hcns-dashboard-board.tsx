@@ -1,3 +1,4 @@
+import { UpcomingEmployeeEventList } from "@/components/user/upcoming-employee-events";
 import { Badge } from "@/components/ui/badge";
 import {
   ArrowSquareOut,
@@ -437,22 +438,10 @@ function BirthdayPanel({ data }: { data: HcnsDashboardData }) {
     <section className="admin-dashboard-panel" aria-labelledby="hcns-birthday-title">
       <header className="admin-dashboard-panel-header">
         <div>
-          <p>Internal events</p>
-          <h2 id="hcns-birthday-title">Sinh nhật sắp tới</h2>
+          <h2 id="hcns-birthday-title">Sự kiện nhân sự sắp tới</h2>
         </div>
       </header>
-      <div className="hcns-dashboard-birthday-list">
-        {data.movement.birthdays.length === 0 ? <p className="account-empty-state">Chưa có dữ liệu sinh nhật sắp tới.</p> : null}
-        {data.movement.birthdays.map((birthday) => (
-          <article key={`${birthday.name}-${birthday.date}`}>
-            <span>{birthday.initials}</span>
-            <div>
-              <strong>{birthday.name}</strong>
-              <small>{birthday.date}</small>
-            </div>
-          </article>
-        ))}
-      </div>
+      <UpcomingEmployeeEventList data={data.employeeEvents} />
     </section>
   );
 }

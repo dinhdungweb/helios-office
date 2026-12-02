@@ -5,7 +5,7 @@ import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { PermissionGuard } from "../auth/permission.guard";
 import { RequireAnyPermission } from "../auth/permissions.decorator";
-import { CreateInternalPenaltyDto, CreateJobLevelDto, CreateJobPositionDto, CreateJobTitleDto, CreateWelfareBenefitDto, CreateWelfarePackageDto, CreateWorkplaceDto, UpdateJobPositionDto, UpdateJobTitleDto } from "./employees.dto";
+import { CreateInternalPenaltyDto, CreateJobLevelDto, CreateJobPositionDto, CreateJobTitleDto, CreateWelfareBenefitDto, CreateWelfarePackageDto, CreateWorkplaceDto, UpdateInternalPenaltyDto, UpdateJobLevelDto, UpdateJobPositionDto, UpdateJobTitleDto, UpdateWelfareBenefitDto, UpdateWelfarePackageDto, UpdateWorkplaceDto } from "./employees.dto";
 import { EmployeesService } from "./employees.service";
 
 @ApiTags("job-catalog")
@@ -64,6 +64,12 @@ export class JobCatalogController {
     return this.employeesService.createJobLevel(body, user.account?.employeeId ?? undefined);
   }
 
+  @Patch("job-levels/:id")
+  @ApiOkResponse({ description: "Edit or archive a job level (HR-12)." })
+  updateJobLevel(@Param("id") id: string, @Body() body: UpdateJobLevelDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.employeesService.updateJobLevel(id, body, user.account?.employeeId ?? undefined);
+  }
+
   @Delete("job-levels/:id")
   @ApiOkResponse({ description: "Delete a job level." })
   deleteLevel(@Param("id") id: string, @CurrentUser() user: AuthenticatedUser) {
@@ -80,6 +86,12 @@ export class JobCatalogController {
   @ApiOkResponse({ description: "Create a workplace." })
   createWorkplace(@Body() body: CreateWorkplaceDto, @CurrentUser() user: AuthenticatedUser) {
     return this.employeesService.createWorkplace(body, user.account?.employeeId ?? undefined);
+  }
+
+  @Patch("workplaces/:id")
+  @ApiOkResponse({ description: "Edit or archive a workplace (HR-13)." })
+  updateWorkplace(@Param("id") id: string, @Body() body: UpdateWorkplaceDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.employeesService.updateWorkplace(id, body, user.account?.employeeId ?? undefined);
   }
 
   @Delete("workplaces/:id")
@@ -100,6 +112,12 @@ export class JobCatalogController {
     return this.employeesService.createInternalPenalty(body, user.account?.employeeId ?? undefined);
   }
 
+  @Patch("internal-penalties/:id")
+  @ApiOkResponse({ description: "Edit or archive an internal penalty (HR-14)." })
+  updateInternalPenalty(@Param("id") id: string, @Body() body: UpdateInternalPenaltyDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.employeesService.updateInternalPenalty(id, body, user.account?.employeeId ?? undefined);
+  }
+
   @Delete("internal-penalties/:id")
   @ApiOkResponse({ description: "Delete an internal penalty." })
   deleteInternalPenalty(@Param("id") id: string, @CurrentUser() user: AuthenticatedUser) {
@@ -118,6 +136,12 @@ export class JobCatalogController {
     return this.employeesService.createWelfareBenefit(body, user.account?.employeeId ?? undefined);
   }
 
+  @Patch("welfare-benefits/:id")
+  @ApiOkResponse({ description: "Edit or archive a welfare benefit (HR-15)." })
+  updateWelfareBenefit(@Param("id") id: string, @Body() body: UpdateWelfareBenefitDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.employeesService.updateWelfareBenefit(id, body, user.account?.employeeId ?? undefined);
+  }
+
   @Delete("welfare-benefits/:id")
   @ApiOkResponse({ description: "Delete a welfare benefit." })
   deleteWelfareBenefit(@Param("id") id: string, @CurrentUser() user: AuthenticatedUser) {
@@ -134,6 +158,12 @@ export class JobCatalogController {
   @ApiOkResponse({ description: "Create a welfare package." })
   createWelfarePackage(@Body() body: CreateWelfarePackageDto, @CurrentUser() user: AuthenticatedUser) {
     return this.employeesService.createWelfarePackage(body, user.account?.employeeId ?? undefined);
+  }
+
+  @Patch("welfare-packages/:id")
+  @ApiOkResponse({ description: "Edit or archive a welfare package; items given replace the old ones (HR-16)." })
+  updateWelfarePackage(@Param("id") id: string, @Body() body: UpdateWelfarePackageDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.employeesService.updateWelfarePackage(id, body, user.account?.employeeId ?? undefined);
   }
 
   @Delete("welfare-packages/:id")

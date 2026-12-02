@@ -1,23 +1,20 @@
 import {
-  CalendarBlank,
   CaretDown,
-  CaretLeft,
-  CaretRight,
   ChatCircle,
   ClipboardText,
   Clock,
   Heart,
-  ThumbsUp,
-  WarningCircle
+  ThumbsUp
 } from "@/lib/icons";
 import { AbsenceRequestCreateBoard } from "@/components/user/absence-request-create-board";
 import { AttendanceConfirmationBanner } from "@/components/attendance/attendance-confirmation-banner";
 import { AttendanceModuleTabs } from "@/components/attendance/attendance-module-tabs";
 import { AttendanceBoard } from "@/components/user/attendance-board";
 import { CheckinOutRequestCreateBoard } from "@/components/user/checkin-out-request-create-board";
-import { redirect } from "next/navigation";
+import { EmployeeTerminationPanel } from "@/components/user/employee-termination-panel";
+import { notFound, redirect } from "next/navigation";
 import { OvertimeRequestCreateBoard } from "@/components/user/overtime-request-create-board";
-import { PersonnelDirectoryBoard } from "@/components/user/personnel-directory-board";
+import { MyProfile } from "@/components/user/my-profile";
 import { ProfileBoard, type ProfileTabKey } from "@/components/user/profile-board";
 import { ResignationRequestCreateBoard } from "@/components/user/resignation-request-create-board";
 import { SalaryBoard } from "@/components/user/salary-board";
@@ -25,9 +22,26 @@ import { ShiftChangeRequestCreateBoard } from "@/components/user/shift-change-re
 import { Badge } from "@/components/ui/badge";
 import { CollapseButton } from "@/components/user/collapse-button";
 import { UserFrame } from "@/components/user/user-frame";
-import { getCurrentSessionUser } from "@/lib/auth-user";
+import { AdminHomeDashboard } from "@/components/admin/admin-home-dashboard";
+import { DashboardDailyAttendance } from "@/components/admin/admin-home-widgets";
+import { PersonalHomeEvents } from "@/components/user/personal-home-events";
+import { getUpcomingEmployeeEvents } from "@/lib/employee-events";
+import { getAdminDashboardData } from "@/lib/admin-dashboard-api";
+import { getAdminApprovalAlertsData } from "@/lib/admin-approval-alerts-api";
+import { getCurrentSessionUser, getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
+import { getEmployeeContracts, getPersonnelContractDirectoryData } from "@/lib/personnel-contract-directory-api";
+import { getRequestList } from "@/lib/request-api";
+import { getHolidayData } from "@/lib/shift-api";
 import { announcements } from "@/lib/mock-data";
-import { getEmployeeDirectoryData } from "@/lib/employee-directory-api";
+import { getEmployeeDirectoryData, getEmployeeProfileById } from "@/lib/employee-directory-api";
+import { getEmployeeAudit } from "@/lib/employee-audit-api";
+import { getEmployeeTermination } from "@/lib/employee-lifecycle-api";
+import { getEmployeeRecords } from "@/lib/employee-records-api";
+import { getEmployeeRewards } from "@/lib/employee-rewards-api";
+import { getEmployeeDisciplines } from "@/lib/employee-disciplines-api";
+import { getEmployeeWelfare } from "@/lib/employee-welfare-api";
+import { getSalaryComponents, getSalaryHistory } from "@/lib/salary-profiles-api";
+import { getWorkHistory } from "@/lib/work-history-api";
 import { getMyAttendanceData, getMyMonthConfirmation, getMyShiftSchedule, resolveAttendanceMonth } from "@/lib/attendance-api";
 import { getAttendanceModuleTabs } from "@/lib/attendance-module";
 
@@ -35,7 +49,11 @@ type UserPageProps = {
   searchParams?: Promise<{
     customMenu?: string;
     create?: string;
+    dashboardDate?: string;
+    dashboardPage?: string;
+    dashboardQueue?: string;
     employeeId?: string;
+    auditPage?: string;
     month?: string;
     profileTab?: string;
     tab?: string;
@@ -96,65 +114,6 @@ function EmptyWorkPanel({ panel }: { panel: EmptyPanel }) {
         <ClipboardText size={36} weight="duotone" aria-hidden="true" />
         <p>{panel.message}</p>
       </div>
-    </section>
-  );
-}
-
-function AttendancePanel() {
-  return (
-    <section className="user-panel user-attendance-panel" aria-labelledby="attendance-title">
-      <header className="user-panel-header">
-        <h2 id="attendance-title">Thứ 5, 09/07/2026</h2>
-        <div className="user-panel-tools">
-          <button className="icon-button" type="button" aria-label="Ngày trước">
-            <CaretLeft size={17} weight="duotone" aria-hidden="true" />
-          </button>
-          <button className="icon-button" type="button" aria-label="Ngày sau">
-            <CaretRight size={17} weight="duotone" aria-hidden="true" />
-          </button>
-          <button className="icon-button" type="button" aria-label="Chọn ngày">
-            <CalendarBlank size={17} weight="duotone" aria-hidden="true" />
-          </button>
-          <CollapseButton label="chấm công" />
-        </div>
-      </header>
-
-      <div className="attendance-grid">
-        <article className="attendance-card attendance-card--danger">
-          <div>
-            <span>Giờ vào</span>
-            <strong>--</strong>
-            <small>
-              <Clock size={13} weight="duotone" aria-hidden="true" />
-              Chưa check in
-            </small>
-          </div>
-          <WarningCircle size={19} weight="duotone" aria-hidden="true" />
-        </article>
-
-        <article className="attendance-card attendance-card--warning">
-          <div>
-            <span>Giờ ra</span>
-            <strong>--</strong>
-            <small>
-              <Clock size={13} weight="duotone" aria-hidden="true" />
-              Chưa đến giờ
-            </small>
-          </div>
-          <Clock size={19} weight="duotone" aria-hidden="true" />
-        </article>
-
-        <article className="attendance-total">
-          <span>Công</span>
-          <strong>0</strong>
-          <small>00:00p</small>
-        </article>
-      </div>
-
-      <p className="attendance-note">
-        <Clock size={14} weight="duotone" aria-hidden="true" />
-        Chưa có dữ liệu chấm công
-      </p>
     </section>
   );
 }
@@ -241,7 +200,74 @@ function CompanyNoticesPanel() {
   );
 }
 
-function UserHome() {
+async function UserHome({ dashboardDate, dashboardPage, dashboardQueue }: {
+  dashboardDate?: string;
+  dashboardPage?: string;
+  dashboardQueue?: string;
+}) {
+  const { account } = (await getCurrentSessionUserOrSignOut()) ?? {};
+  const now = new Date();
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(now);
+  const requestedDate = /^20\d{2}-\d{2}-\d{2}$/.test(dashboardDate ?? "") ? new Date(`${dashboardDate}T00:00:00Z`) : null;
+  const day = requestedDate && Number.isFinite(requestedDate.getTime()) && requestedDate.toISOString().slice(0, 10) === dashboardDate
+    ? dashboardDate
+    : today;
+  const month = day.slice(0, 7);
+  const eventYear = Number(today.slice(0, 4));
+  if (account?.adminRole === "system_admin" && account.accountStatus === "active") {
+    const queue = dashboardQueue === "mine" ? "to_approve" : "all";
+    const showAlerts = dashboardQueue === "alerts";
+    const requestedPage = Number(dashboardPage);
+    const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, 10_000) : 1;
+    const [data, employees, contracts, pending, assigned, alerts, myRequests, followed, attendance, schedule, monthConfirmation, holidays, nextHolidays] = await Promise.all([
+      getAdminDashboardData(),
+      getEmployeeDirectoryData(),
+      getPersonnelContractDirectoryData(),
+      getRequestList({ box: "all", status: "pending", page, limit: 50, includeProgress: !showAlerts }),
+      getRequestList({ box: "to_approve", status: "pending", limit: 4 }),
+      showAlerts ? getAdminApprovalAlertsData() : undefined,
+      !showAlerts && queue === "all" && account.employeeId ? getRequestList({ box: "mine", status: "pending", limit: 4 }) : undefined,
+      !showAlerts && queue === "all" && account.employeeId ? getRequestList({ box: "following", status: "pending", limit: 4 }) : undefined,
+      !showAlerts && account.employeeId ? getMyAttendanceData(month) : undefined,
+      !showAlerts && account.employeeId ? getMyShiftSchedule(month) : undefined,
+      !showAlerts && account.employeeId ? getMyMonthConfirmation(month) : undefined,
+      !showAlerts ? getHolidayData(eventYear) : undefined,
+      !showAlerts ? getHolidayData(eventYear + 1) : undefined
+    ]);
+    return (
+      <UserFrame activeModule="home" title="Trang chủ">
+        <AdminHomeDashboard
+          alerts={alerts}
+          assigned={assigned}
+          attendance={attendance ?? { source: "unavailable", days: [] }}
+          contracts={contracts}
+          data={data}
+          day={day}
+          employees={employees}
+          events={[holidays, nextHolidays].flatMap((result) => result?.source === "api" ? result.holidays : [])
+            .filter((event) => event.date.slice(0, 10) >= today)
+            .sort((left, right) => left.date.localeCompare(right.date))
+            .slice(0, 4)}
+          eventsAvailable={holidays?.source === "api" || nextHolidays?.source === "api"}
+          followed={followed}
+          myRequests={myRequests}
+          now={now.getTime()}
+          pending={pending}
+          queue={queue}
+          schedule={schedule ?? { source: "unavailable", month, error: "Tài khoản chưa có lịch ca." }}
+          standard={monthConfirmation?.standard}
+        />
+      </UserFrame>
+    );
+  }
+
+  const [attendance, schedule, holidays, employeeEvents] = await Promise.all([
+    account?.employeeId ? getMyAttendanceData(month) : null,
+    account?.employeeId ? getMyShiftSchedule(month) : null,
+    account ? Promise.all([getHolidayData(eventYear), getHolidayData(eventYear + 1)]) : [],
+    account?.effectivePermissionKeys.includes("hr.dashboard.birthdays.view") ? getUpcomingEmployeeEvents() : null
+  ]);
+
   return (
     <UserFrame activeModule="home">
       <main className="user-dashboard" aria-label="Trang chủ cá nhân">
@@ -252,8 +278,19 @@ function UserHome() {
         </section>
 
         <section className="user-dashboard-column" aria-label="Lịch và thông báo">
-          <AttendancePanel />
+          <DashboardDailyAttendance
+            attendance={attendance ?? { source: "unavailable", days: [] }}
+            schedule={schedule ?? { source: "unavailable", month, error: "Tài khoản chưa có lịch ca." }}
+            day={day}
+            query=""
+          />
           <TrainingPanel />
+          <PersonalHomeEvents
+            today={today}
+            holidays={holidays.flatMap((result) => result.source === "api" ? result.holidays : [])}
+            employeeEvents={employeeEvents}
+            available={holidays.some((result) => result.source === "api") || employeeEvents !== null}
+          />
           <CompanyNoticesPanel />
         </section>
       </main>
@@ -342,20 +379,56 @@ function UserResignationCreate() {
 
 async function UserProfile({
   activeTab = "overview",
+  auditPage,
   employeeId
 }: {
-  activeTab?: ProfileTabKey;
+  activeTab?: ProfileTabKey | "audit";
+  auditPage?: string;
   employeeId?: string;
 }) {
-  const [sessionUser, directoryData] = employeeId
-    ? await Promise.all([getCurrentSessionUser(), getEmployeeDirectoryData()])
-    : [await getCurrentSessionUser(), null] as const;
-  const employee = directoryData?.employees.find((item) => (
-    item.id === employeeId ||
-    item.code === employeeId ||
-    item.accountId === employeeId
-  ));
+  const [sessionUser, employee] = await Promise.all([
+    getCurrentSessionUser(),
+    employeeId ? (activeTab === "audit"
+      ? getEmployeeProfileById(employeeId)
+      : getEmployeeDirectoryData().then(({ employees }) => employees.find((item) => (
+        item.id === employeeId ||
+        item.code === employeeId ||
+        item.accountId === employeeId
+      )))) : undefined
+  ]);
   const isAdminView = Boolean(employee && sessionUser?.account?.adminRole === "system_admin");
+  const permissionKeys = sessionUser?.account?.effectivePermissionKeys ?? [];
+  const canManageTermination = isAdminView || permissionKeys.includes("employees.department.manage");
+  if (activeTab === "audit" && (!employee || !canManageTermination)) notFound();
+  const requestedAuditPage = Number(auditPage);
+  const validAuditPage = Number.isInteger(requestedAuditPage) && requestedAuditPage >= 1 && requestedAuditPage <= 1_000_000
+    ? requestedAuditPage : 1;
+  const auditResult = employee && activeTab === "audit" ? await getEmployeeAudit(employee.id, validAuditPage) : undefined;
+  if (employee && auditResult?.ok && auditResult.data.page > auditResult.data.pageCount) {
+    const params = new URLSearchParams({ customMenu: "employee-profile", employeeId: employee.id, tab: "audit", auditPage: String(auditResult.data.pageCount) });
+    redirect(`/user?${params}`);
+  }
+  const isOverview = activeTab === "overview" || (isAdminView && activeTab === "furlough");
+  const [terminationResult, rewards, disciplines, welfare] = await Promise.all([
+    employee && canManageTermination && activeTab === "overview" ? getEmployeeTermination(employee.id) : null,
+    employee && isOverview ? getEmployeeRewards(employee.id) : undefined,
+    employee && isOverview ? getEmployeeDisciplines(employee.id) : undefined,
+    employee && activeTab === "benefit" ? getEmployeeWelfare(employee.id) : undefined
+  ]);
+  // Phase 4 task 3: the records (identity, bank, relatives…) only for the resume tab, where they show.
+  const recordsResult = employee && activeTab === "resume" ? await getEmployeeRecords(employee.id) : null;
+  // Phase 4 task 4: the salary history only for the work tab; left out when the viewer may not see it.
+  const [salaryResult, componentsResult, workHistoryResult, contractsResult] = employee && activeTab === "work"
+    ? await Promise.all([getSalaryHistory(employee.id), getSalaryComponents(), getWorkHistory(employee.id), getEmployeeContracts(employee.id)])
+    : [null, null, null, null];
+  const workHistory = workHistoryResult ? (workHistoryResult.ok ? { history: workHistoryResult.data } : { history: null, error: workHistoryResult.error }) : undefined;
+  const salary = salaryResult
+    ? salaryResult.ok
+      ? { history: salaryResult.data, components: salaryResult.data.permissions.canManage && componentsResult?.ok ? componentsResult.data : [] }
+      : salaryResult.hidden
+        ? undefined
+        : { history: null, components: [], error: salaryResult.error }
+    : undefined;
 
   if (employeeId && !employee) {
     return (
@@ -376,17 +449,32 @@ async function UserProfile({
       showSearch={Boolean(employee)}
       title={employee?.fullName}
     >
-      <ProfileBoard activeTab={activeTab} employee={employee} isAdminView={isAdminView} />
-    </UserFrame>
-  );
-}
-
-async function UserPersonnelDirectory() {
-  const data = await getEmployeeDirectoryData();
-
-  return (
-    <UserFrame activeModule="hcns-employees" showSearch title="Danh sách nhân sự">
-      <PersonnelDirectoryBoard data={data} />
+      <ProfileBoard
+        activeTab={activeTab}
+        auditResult={auditResult}
+        canViewAudit={Boolean(employee && canManageTermination)}
+        employee={employee}
+        isAdminView={isAdminView}
+        overviewActions={employee && terminationResult && (terminationResult.ok ? (
+          terminationResult.termination || employee.status !== "resigned" ? (
+            <EmployeeTerminationPanel
+              key={employee.id}
+              employeeId={employee.id}
+              canLock={isAdminView || permissionKeys.includes("system.accounts.manage")}
+              termination={terminationResult.termination}
+            />
+          ) : null
+        ) : <p className="account-api-banner" role="alert">{terminationResult.error}</p>)}
+        records={recordsResult?.ok ? recordsResult.data : null}
+        recordsError={recordsResult && !recordsResult.ok ? recordsResult.error : undefined}
+        rewards={rewards}
+        disciplines={disciplines}
+        welfare={welfare}
+        salary={salary}
+        workHistory={workHistory}
+        ownContracts={contractsResult?.contracts}
+        ownContractsError={contractsResult?.error}
+      />
     </UserFrame>
   );
 }
@@ -491,7 +579,7 @@ export default async function UserPage({ searchParams }: UserPageProps) {
     params?.customMenu === "personnel-profile" ||
     params?.customMenu === "hcns-employees"
   ) {
-    return <UserPersonnelDirectory />;
+    redirect("/apps/personnel-profile-profile");
   }
 
   if (
@@ -506,8 +594,11 @@ export default async function UserPage({ searchParams }: UserPageProps) {
     params?.customMenu === "user-profile" ||
     params?.customMenu === "employee-profile"
   ) {
-    return <UserProfile activeTab={resolveProfileTab(params)} employeeId={params.employeeId} />;
+    const activeTab = resolveProfileTab(params);
+    return params.customMenu === "employee-profile" && params.employeeId
+      ? <UserProfile activeTab={params.tab === "audit" ? "audit" : activeTab} auditPage={params.auditPage} employeeId={params.employeeId} />
+      : <MyProfile activeTab={activeTab} />;
   }
 
-  return <UserHome />;
+  return <UserHome dashboardDate={params?.dashboardDate} dashboardPage={params?.dashboardPage} dashboardQueue={params?.dashboardQueue} />;
 }

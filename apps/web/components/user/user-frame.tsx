@@ -8,6 +8,7 @@ import {
 } from "@/lib/icons";
 import type { ReactNode } from "react";
 import { AppLauncher } from "@/components/dashboard/app-launcher";
+import { canViewPersonnelBoard } from "@/lib/personnel-access";
 import { ProfileMenu } from "@/components/user/profile-menu";
 import { UserQuickCreateMenu } from "@/components/user/user-quick-create-menu";
 import { UserPersonalNavigation } from "@/components/user/user-personal-navigation";
@@ -23,17 +24,20 @@ export type UserModuleKey =
   | "attendance"
   | "payroll"
   | "requests"
+  | "directory"
   | "profile"
   | "loans"
   | "settings"
   | "admin"
   | "hcns"
   | "hcns-employees"
-  | "hcns-contracts";
+  | "hcns-contracts"
+  | "hcns-decisions";
 
 type UserFrameProps = {
   activeModule: UserModuleKey;
   children: ReactNode;
+  search?: ReactNode;
   showSearch?: boolean;
   title?: string;
 };
@@ -90,7 +94,7 @@ function getQuickCreateFallbackMenuKeys(viewer: UserFrameViewer, variant: "user"
   }
 
   if (viewer.isAdmin) {
-    return ["home", "admin-console", "admin-settings"];
+    return ["home", "admin-settings"];
   }
 
   const permissionSet = new Set(viewer.permissionKeys);
@@ -118,18 +122,22 @@ function getQuickCreateFallbackMenuKeys(viewer: UserFrameViewer, variant: "user"
 function UserTopbar({
   activeModule,
   canOpenAdminSettings,
+  canViewPersonnel,
   quickCreateFallbackMenuKeys,
   quickCreateMenuStorageKey,
   orgChartData,
+  search,
   showSearch,
   title,
   user
 }: {
   activeModule: UserModuleKey;
   canOpenAdminSettings: boolean;
+  canViewPersonnel: boolean;
   quickCreateFallbackMenuKeys: string[];
   quickCreateMenuStorageKey: string;
   orgChartData?: OrgChartData;
+  search?: ReactNode;
   showSearch?: boolean;
   title?: string;
   user: UserProfile;
@@ -138,7 +146,7 @@ function UserTopbar({
     <header className="user-topbar">
       <div className="user-title-cluster">
         <div className="user-mobile-launcher">
-          <AppLauncher />
+          <AppLauncher canViewPersonnel={canViewPersonnel} />
         </div>
         <UserQuickCreateMenu
           fallbackMenuKeys={quickCreateFallbackMenuKeys}
@@ -149,7 +157,7 @@ function UserTopbar({
         <h1>{title ?? user.name}</h1>
       </div>
 
-      {showSearch ? (
+      {search ?? (showSearch ? (
         <form className="user-top-search" role="search" aria-label="Tìm kiếm đơn từ">
           <MagnifyingGlass size={17} weight="duotone" aria-hidden="true" />
           <label className="sr-only" htmlFor="user-top-search">
@@ -160,7 +168,7 @@ function UserTopbar({
             <SlidersHorizontal size={17} weight="duotone" aria-hidden="true" />
           </button>
         </form>
-      ) : null}
+      ) : null)}
 
       <nav className="user-top-actions" aria-label="Truy cập nhanh">
         <button className="icon-button" type="button" aria-label="Bài đã lưu">
@@ -189,9 +197,9 @@ function UserTopbar({
   );
 }
 
-export async function UserFrame({ activeModule, children, showSearch, title }: UserFrameProps) {
+export async function UserFrame({ activeModule, children, search, showSearch, title }: UserFrameProps) {
   const isAdminFrame = activeModule === "admin";
-  const isHcnsFrame = activeModule === "hcns";
+  const isHcnsFrame = activeModule === "hcns" || activeModule.startsWith("hcns-");
   const sidebarVariant = isAdminFrame ? "admin" : isHcnsFrame ? "hcns" : "user";
   const sessionUser = await getCurrentSessionUserOrSignOut();
   const quickCreateOrgChartData = isAdminFrame ? await getOrgChartData() : undefined;
@@ -230,9 +238,11 @@ export async function UserFrame({ activeModule, children, showSearch, title }: U
         <UserTopbar
           activeModule={activeModule}
           canOpenAdminSettings={viewer.isAdmin}
+          canViewPersonnel={canViewPersonnelBoard(viewer.isAdmin, viewer.permissionKeys)}
           quickCreateFallbackMenuKeys={quickCreateFallbackMenuKeys}
           quickCreateMenuStorageKey={quickCreateMenuStorageKey}
           orgChartData={quickCreateOrgChartData}
+          search={search}
           showSearch={showSearch}
           title={title}
           user={viewer.profile}

@@ -1,11 +1,12 @@
 "use client";
 
+import { CatalogEditDialog } from "@/components/admin/catalog-edit-dialog";
 import { useActionState, useEffect, useMemo, useRef, useState, useTransition, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import { FormCheckbox } from "@/components/ui/form-controls";
 import { FormInput, ModalDialog, StateBlock } from "@/components/ui/primitives";
 import { createWorkplaceAction, deleteWorkplacesAction, type WorkplaceFormState } from "@/lib/workplace-actions";
-import type { WorkplaceData, WorkplaceDepartment } from "@/lib/workplace-api";
+import type { WorkplaceData, WorkplaceDepartment, WorkplaceRecord } from "@/lib/workplace-api";
 import { datedCsvFilename, exportCsv } from "@/lib/csv-export";
 import { CaretDown, Export, FileText, MagnifyingGlass, Plus, Trash, UploadSimple } from "@/lib/icons";
 
@@ -116,6 +117,8 @@ function WorkplaceDialog({
 export function WorkplaceSettingsBoard({ data, query = "" }: { data: WorkplaceData; query?: string }) {
   const router = useRouter();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  // HR-12 → HR-16: the item being edited.
+  const [editing, setEditing] = useState<WorkplaceRecord | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [importMessage, setImportMessage] = useState<string | null>(null);
   const [deleteMessage, setDeleteMessage] = useState<string | null>(null);
@@ -301,7 +304,7 @@ export function WorkplaceSettingsBoard({ data, query = "" }: { data: WorkplaceDa
                       onChange={() => toggleWorkplace(workplace.id)}
                     />
                   </td>
-                  <td>{workplace.name}</td>
+                  <td><button className="catalog-edit-link" type="button" title="Sửa" aria-label={`Sửa ${workplace.name}`} onClick={() => setEditing(workplace)}>{workplace.name}</button></td>
                   <td>{workplace.addressLine || "--"}</td>
                   <td>{workplace.administrativeArea || "--"}</td>
                   <td>{workplace.department?.name || "--"}</td>
@@ -313,6 +316,22 @@ export function WorkplaceSettingsBoard({ data, query = "" }: { data: WorkplaceDa
       )}
 
       {isDialogOpen ? <WorkplaceDialog departments={data.departments} onClose={() => setIsDialogOpen(false)} /> : null}
+      {editing ? (
+        <CatalogEditDialog
+          resource="workplaces"
+          itemId={editing.id}
+          title="Sửa nơi làm việc"
+          fields={[
+            { name: "name", label: "Nơi làm việc", required: true },
+            { name: "addressLine", label: "Địa chỉ" },
+            { name: "administrativeArea", label: "Khu vực hành chính" },
+            { name: "departmentId", label: "Phòng ban", type: "select", options: data.departments.map((department) => ({ value: department.id, label: department.name })) },
+            { name: "description", label: "Mô tả" }
+          ]}
+          initial={{ ...editing, departmentId: editing.department?.id ?? null }}
+          onClose={() => setEditing(null)}
+        />
+      ) : null}
     </section>
   );
 }

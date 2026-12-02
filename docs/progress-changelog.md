@@ -8,6 +8,149 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 - Ghi rõ phạm vi, file/module chính, trạng thái kiểm tra và việc tiếp theo.
 - Những phần chưa hoàn tất phải ghi là `Chưa xong` hoặc `Tiếp theo` để tránh nhầm là đã chạy thật.
 
+## 2026-12-02
+
+### Phase 4 — Mở PR để review
+
+- Đã mở PR từ `feat/phase-4` vào `main` sau nghiệm thu. PR gồm kết quả kiểm thử và lưu ý triển khai chuyển dữ liệu hồ sơ cũ. [PR #9](https://github.com/dinhdungweb/helios-office/pull/9).
+- Task 24 của Phase 2 còn cần log máy chấm công thật và bảng công HR tính tay của cùng một tháng để đối chiếu.
+
+## 2026-12-01
+
+### Phase 4 — Nghiệm thu vòng đời nhân sự
+
+- Đã thử trên cùng hồ sơ giả lập, từ tạo hồ sơ, lập hợp đồng, duyệt điều chuyển, gia hạn đến nghỉ việc. Kiểm tra nhật ký, hoàn tác lịch nghỉ và mốc xử lý đến hạn bằng API, PostgreSQL và Safari.
+- Sửa lỗi HCNS không lưu được hồ sơ khi API nhóm quyền trả 403, lịch bị khuất sát thanh lưu, phòng ban hợp đồng cũ bị gán theo hồ sơ hiện tại và nút Hủy đơn trên quyết định đã áp dụng.
+- Phase 4 đạt 53/53 mục và đạt nghiệm thu local. Nội dung PR và kết quả từng bước nằm trong [báo cáo nghiệm thu](test-reports/phase-4-acceptance.md).
+
+### Phase 4 — Mã hóa dữ liệu nhạy cảm và xoay khóa
+
+- CORE-21 hoàn tất. API đơn điều chỉnh lương chỉ trả tên các khoản. Trang quyết định trả số tiền theo quyền và phạm vi. Lượt xem đầy đủ lương hoặc số giấy tờ của người khác qua hai loại đơn được ghi audit, loại trừ giá trị nhạy cảm.
+- Đã thử chuyển hồ sơ cũ, làm sạch audit, xoay khóa và đọc lại bằng khóa mới trên PostgreSQL riêng. Đã thử quyền đọc qua API local. Trên Safari, tài khoản HCNS xem được nội dung đơn và tab quy trình duyệt, còn số tiền bị che trên quyết định thử.
+- Phase 4 đạt 53/53 mục. Bước tiếp theo là kiểm thử nghiệm thu vòng đời nhân sự và chuẩn bị PR.
+
+### Phase 4 — Nhập và xuất hợp đồng Excel
+
+- CT-15 hoàn tất. Trên **Nhân sự → Hợp đồng**, HCNS dùng **Import** để tải mẫu, xem trước và xác nhận các dòng hợp lệ. **Export** xuất danh sách theo bộ lọc hoặc các dòng được chọn. File chỉ gồm thông tin hợp đồng và tổ chức trong phạm vi quyền.
+- Đã đối chiếu vị trí và thứ tự **Export → Import → Cài đặt** trên 1Office Trial. Chưa xem được nội dung hộp thoại nhập của Trial. Helios dùng hộp thoại nhập Excel dùng chung.
+- Đã thử trên Safari với tài khoản HCNS. Từ bốn dòng, hệ thống nhập một hợp đồng và báo ba lỗi gồm ngày sai, mã trùng và thời hạn chồng. Đã xuất một dòng, đọc lại file từ MinIO và kiểm tra quyền, audit, lịch sử công tác, tạo đồng thời và gia hạn qua API thật.
+- Phase 4 đạt 52/53 mục. Còn CORE-21 ở trạng thái `partial`.
+
+### Phase 4 — Ghim cột thao tác danh sách nhân sự
+
+- HR-36 hoàn tất. Cột **Sửa hồ sơ** nằm ở mép phải vùng cuộn của bảng. Trên Safari với tài khoản HCNS đã kéo bảng từ đầu đến cuối, kiểm tra vị trí nút ở mức zoom 100% và 200%, mở đúng form sửa rồi thử chọn dòng và mở bộ lọc.
+- Đã đối chiếu thanh thao tác khi chọn hồ sơ trên 1Office Trial. Thao tác theo từng dòng trên bản mẫu được mô tả trong [hướng dẫn Hồ sơ nhân sự 1Office](https://1office.vn/support_feature/ho-so-nhan-su-4). Helios giữ nút sửa có sẵn và ghim cột theo HR-36. Khi thiếu chiều ngang, dải thao tác toolbar cuộn riêng để tránh chồng lên số bản ghi và phân trang.
+- Tiếp theo là CT-15, import / export hợp đồng.
+
+### Phase 4 — Lịch sử thay đổi hồ sơ nhân sự
+
+- HR-34 hoàn tất. HCNS có quyền trong phạm vi mở **Nhân sự → hồ sơ → Lịch sử thay đổi** để xem thời điểm, người thực hiện, thao tác và giá trị trước/sau của các trường công việc được phép. Dữ liệu cá nhân chỉ hiện tên mục thay đổi.
+- Đã mở chi tiết hồ sơ và xem bố cục cùng khung **Quá trình làm việc** trên 1Office Trial. Phiên Trial hiện tại chưa tìm thấy nhật ký chỉnh sửa riêng. Helios đặt lịch sử thay đổi trong dãy tab của hồ sơ quản lý.
+- Đã thử trên Safari với tài khoản HCNS, gồm mở chi tiết trước/sau, sang trang hai và kiểm tra hồ sơ trống. Tài khoản nhân viên thường mở **Hồ sơ của tôi** như cũ. E2E và API dev kiểm tra quyền, phạm vi, dữ liệu hạn chế và audit của bằng cấp đã xóa. Đã dọn hai hồ sơ thử và các bản ghi thử.
+- Tiếp theo là HR-36, ghim cột thao tác bên phải bảng danh sách nhân sự.
+
+### Phase 4 — Lọc và phân trang hồ sơ nhân sự
+
+- HR-33 hoàn tất. Danh sách quản lý hồ sơ tìm theo mã nhân sự, mã chấm công, tên và thông tin tổ chức. Có thể kết hợp tab trạng thái với phòng ban, vị trí và chức vụ. Mỗi trang mặc định 50 bản ghi. Số bản ghi theo tab và file Excel đều tính theo bộ lọc và phạm vi quyền.
+- `GET /employees` mặc định trả dữ liệu phân trang. Các màn đang cần mảng đầy đủ dùng `?view=legacy`. Bộ chọn quản lý tải danh sách rút gọn khi mở form sửa. Các bộ lọc nằm trên URL nên giữ được khi chuyển trang hoặc tải lại.
+- Đã mở 1Office Trial và thử tìm mã trong tab Đang làm việc. Trên Safari cục bộ với tài khoản HCNS đã thử qua trang hai, tìm theo mã, đổi trạng thái, chọn phòng ban, xem trạng thái trống, mở bộ chọn quản lý và xuất Excel. Đã đọc lại file trên MinIO, xác nhận đúng một hồ sơ khớp bộ lọc rồi dọn file cùng 54 hồ sơ thử.
+- Tiếp theo là HR-34, lịch sử thay đổi của từng hồ sơ.
+
+### Phase 4 — Danh bạ nhân viên
+
+- HR-32 hoàn tất. Nhân viên mở **Bảng chức năng → HRM → Danh bạ nhân viên** để tra theo tên, mã, chức danh hoặc phòng ban. Trang chỉ hiển thị thông tin công việc của nhân viên còn làm việc. HCNS cập nhật email công việc và số điện thoại nội bộ trong form hồ sơ. Hai trường này để trống trên hồ sơ cũ cho đến khi được nhập.
+- Bộ chọn người theo dõi, chuyển tiếp duyệt và nhận ủy quyền dùng `GET /directory`. Hai API cũ vẫn tương thích và được lên lịch bỏ ở Phase 9. Migration `20261201150000_employee_directory_contacts` đã áp trên DB dev.
+- Đã đối chiếu bố cục danh sách hồ sơ trên 1Office Trial bằng phiên HCNS. Chưa thấy màn danh bạ dành riêng cho nhân viên thường trong phiên Trial. Trên Safari cục bộ đã mở danh bạ từ menu bằng tài khoản nhân viên, tìm được đúng hồ sơ thử, kiểm tra trạng thái trống và thấy kết quả ở cả bộ chọn người theo dõi lẫn ủy quyền. API dev xác nhận phân quyền, phân trang, liên hệ công việc và tương thích với hai route cũ. Đã dọn hai hồ sơ thử.
+- Tiếp theo là HR-33, lọc, tìm kiếm và phân trang phía máy chủ cho màn quản lý hồ sơ.
+
+### Dashboard Nhân sự — Bố cục và thao tác báo cáo
+
+- RP-02: Đối chiếu trực tiếp trên 1Office Trial bằng phiên HCNS. Tách Báo cáo, Báo cáo chỉ số, Tổng hợp và Tổng quan. Báo cáo mới mở ở trạng thái trống trước khi thêm widget. Báo cáo chỉ số và Tổng hợp hiển thị thẻ số liệu và biểu đồ từ API nhân sự, hợp đồng theo quyền.
+- Có bộ lọc nhiều phòng ban và kỳ ngày tạo, cùng màn thiết kế để thêm, gỡ, đổi thứ tự và lưu bố cục theo tài khoản. Tổng quan có các nhóm nghiệp vụ, sơ đồ nhiều nhánh, liên kết và thu phóng. Chia sẻ bố cục và các chỉ số chưa có nguồn dữ liệu vẫn thuộc RP-02.
+- Đã thử Safari bằng HCNS dev: áp phòng ban và đổi kỳ, kiểm tra thẻ và biểu đồ, thêm widget, lưu, tải lại, đổi nhóm nghiệp vụ và thử thu phóng. Đã dọn bố cục kiểm thử.
+
+### Đối chiếu trang chủ của tài khoản HCNS
+
+- Đã kiểm tra trực tiếp trên Safari bằng tài khoản thử `helioskth` thuộc **CHEN INSPIRED HCNS** (Enterprise). Sau khi đăng nhập, tài khoản ở **Trang chủ cá nhân** tại `/user?customMenu=user-board-board`, với việc cá nhân, chấm công, lịch đào tạo và lịch sự kiện. Danh sách lịch sự kiện có các dòng sinh nhật.
+- Cùng phiên HCNS mở được mục **Dashboard** của phân hệ Nhân sự tại `/apps/personnel/board`. Màn mặc định hiển thị **Báo cáo** và thanh tab có **Tổng hợp**, **Tổng quan**. Đã mở **Tổng quan** và thấy sơ đồ nghiệp vụ hồ sơ, bảo hiểm và phúc lợi, hợp đồng và quyết định. Đây là chức năng khác với trang chủ mở sau đăng nhập.
+- Đã chỉnh Helios theo luồng đã kiểm tra. HCNS vào **Trang chủ cá nhân** tại `/user`. Khung **Lịch và sự kiện** đọc lịch và sự kiện nhân sự theo quyền. Từ bảng chức năng, **Nhân sự** mở `/apps/personnel/board` với **Báo cáo**, **Tổng hợp** và **Tổng quan**. Đường dẫn `/hcns` cũ điều hướng sang **Tổng hợp**. Các chỉ số báo cáo dùng API hiện có. Thiết kế và chia sẻ báo cáo tùy chỉnh còn thuộc RP-02.
+- Kiểm thử trên Safari bằng tài khoản HCNS dev: đăng nhập vào Trang chủ cá nhân, mở Nhân sự từ bảng chức năng, đổi tab báo cáo và nhóm Hợp đồng, thử đường dẫn cũ. Đã sửa lỗi cấu trúc bảng phát hiện khi thử UI và mở lại hai tab báo cáo để xác nhận.
+
+- Đã gỡ URL `/hcns`. Menu Nhân sự mở `/apps/personnel/board`. Ba URL cũ cho danh sách hồ sơ, tạo hồ sơ và phân ca vẫn dẫn tới các trang tương ứng. Quy ước đối chiếu cả UI lẫn chức năng với 1Office Trial được ghi trong tài liệu bàn giao.
+
+### Phase 4 — Sinh nhật và kỷ niệm ngày vào làm
+
+- Task 11 (HR-31) hoàn tất. API lấy sự kiện của nhân sự đang làm việc trong 30 ngày tính từ hôm nay theo giờ Việt Nam. Áp quyền xem sinh nhật và phạm vi dữ liệu. Dashboard hiển thị ngày diễn ra sự kiện, họ tên và loại sự kiện. Sự kiện 29/02 hiển thị vào 28/02 trong năm không nhuận.
+- Đã mở dashboard 1Office Trial và thấy các bài chúc mừng sinh nhật trong **Thông báo công ty**. Helios hiển thị sự kiện tại khung đó trên trang chủ admin, và tại **Sự kiện nhân sự sắp tới** trên dashboard HCNS. Bảng tin và gửi lời chúc thuộc WP-16.
+- Đã thử trực tiếp trên Safari và API dev với hồ sơ giả lập có sinh nhật hôm nay, kỷ niệm sau hai ngày, hồ sơ đã nghỉ và hồ sơ ngoài khoảng 30 ngày. Đã dọn dữ liệu thử. Typecheck, 664 unit test, 68 E2E và audit strict đạt. Tiếp theo là HR-32 — Danh bạ nhân viên.
+
+### Phase 4 — Import hồ sơ từ Excel
+
+- Task 11 (HR-29) hoàn tất. Nút **Import** nằm trên thanh công cụ danh sách hồ sơ. Đã xem vị trí nút trực tiếp trên 1Office Trial và dùng [hướng dẫn Import Hồ sơ nhân sự](https://1office.vn/support_feature/import-ho-so-nhan-su) để đối chiếu các bước. Helios dùng hộp thoại import có sẵn để tải mẫu Excel, kiểm tra từng dòng, xem trước và xác nhận nhập.
+- File tạo hồ sơ mới với mã nhân sự, họ tên, phòng ban, ngày vào làm, vị trí hoặc chức danh và mã chấm công. Mã đang dùng được báo lỗi. Worker kiểm tra lại quyền và phòng ban trước khi ghi, lưu lịch sử tiếp nhận và audit. Tài khoản đăng nhập, hợp đồng, lương và giấy tờ xử lý qua các chức năng riêng.
+- Đã thử trên Safari với file ba dòng: một hồ sơ tạo thành công, hai dòng bị báo lỗi do phòng ban không hợp lệ và mã trùng. Đã kiểm tra mẫu Excel qua API, hồ sơ sau khi danh sách làm mới, lịch sử và audit trên DB dev, rồi dọn dữ liệu thử. Typecheck, 662 unit test, 66 E2E và audit strict đạt. Tiếp theo là HR-31 — Sinh nhật và kỷ niệm ngày vào làm.
+
+### Phase 4 — Gán phúc lợi
+
+- Task 11 (HR-22) hoàn tất. Khung **Chế độ phúc lợi** ở tab **Bảo hiểm & Phúc lợi** dùng các cột Ngày hưởng, Tên phúc lợi, Số tiền và Hình thức đã đối chiếu trực tiếp trên 1Office Trial. HCNS gán khoản lẻ hoặc nguyên gói từ HR-15 và HR-16. Gói áp theo thời gian, vị trí, chức danh và cấp bậc đã cấu hình.
+- Các khoản trong một gói được ghi trong cùng giao dịch. Trùng khoản cùng ngày thì từ chối cả gói. Bản ghi giữ tên và số tiền tại thời điểm gán. Số tiền được mã hóa, đọc và điều chỉnh theo quyền. Hình thức hưởng là dữ liệu ghi nhận trên hồ sơ.
+- Migration `20261201050000_employee_welfare` đã áp trên DB dev. Safari thử mở dropdown, xem trước và lưu gói hai khoản. API cục bộ thử gán khoản lẻ, xem hồ sơ cá nhân, quyền lương, chống trùng và giữ lịch sử khi danh mục đổi. Đã dọn dữ liệu thử. Sửa khóa React trùng trong khung bảo hiểm và kiểm tra lại trên Safari. Typecheck đạt, 660 unit test và 64 E2E đạt. Tiếp theo là HR-29 — Import hồ sơ từ Excel.
+
+### Phase 4 — Kỷ luật theo nhân sự
+
+- Task 11 (HR-21) hoàn tất. Tab **Thông tin chung** có khung **Kỷ luật**. Form đối chiếu các trường trên quyết định mẫu 1Office Trial và cho chọn hình thức đang hoạt động từ danh mục HR-14. Tên hình thức trên bản ghi cũ được giữ khi mục danh mục đổi tên hoặc bị gỡ. Hình thức thực thi là thông tin ghi nhận trên hồ sơ.
+- Nhân viên đọc bản ghi của mình. Quyền quản lý hồ sơ được kiểm tra theo phạm vi. Mức bồi hoàn được mã hóa và chỉ hiện với chính nhân viên hoặc người có quyền lương trong phạm vi. Thêm bản ghi có audit và chặn số quyết định trùng.
+- Đã áp migration `20261201040000_employee_disciplines` trên DB dev. Dùng Safari chọn hình thức và ngày, lưu một bản ghi giả lập, rồi xác nhận lịch sử còn hiển thị khi mục danh mục thử bị gỡ. API cục bộ xác nhận phân quyền, kiểm tra danh mục, mã hóa và audit. Đã dọn dữ liệu thử. Typecheck, 657 unit test, 62 E2E và audit strict đạt. Tiếp theo là HR-22 — Gán phúc lợi.
+
+### Phase 4 — Khen thưởng theo nhân sự
+
+- Task 11 (HR-20) hoàn tất. Thêm khung **Khen thưởng** trong tab **Thông tin chung** của hồ sơ. Form ghi số và ngày quyết định, ngày hiệu lực, cấp ra quyết định, hình thức, lý do và thông tin thanh toán. Đã đối chiếu form và lựa chọn với **Nhân sự → Quyết định** trên 1Office Trial. Kiểu thanh toán được lưu để theo dõi trên hồ sơ.
+- Nhân viên xem được khen thưởng của mình. Quyền quản lý hồ sơ áp theo phạm vi. Quyền lương kiểm soát xem và nhập tiền thưởng. Số tiền được mã hóa, số quyết định trùng bị từ chối và audit thêm bản ghi không chứa tiền thưởng hoặc lý do.
+- Migration `20261201030000_employee_rewards` đã áp trên DB dev. Đã thử trên Safari chọn ngày và dropdown mở nổi, lưu và đọc lại một bản ghi. API cục bộ xác nhận quyền, chống trùng, mã hóa và audit. Đã dọn dữ liệu kiểm thử. Typecheck đạt, 653 unit test và 60 E2E đạt. Tiếp theo là HR-21 — Kỷ luật theo nhân sự.
+
+### Chi tiết đơn — Sơ đồ quy trình duyệt
+
+- LV-04: đối chiếu tab Quy trình duyệt trên một đơn thôi việc tại 1Office Trial. Helios hiển thị sơ đồ theo phiên bản gắn với đơn, có chế độ xem rút gọn và khung chi tiết bước. API chỉ trả dữ liệu trình bày của sơ đồ, bên cạnh thông tin các bước đã có.
+- Safari đã thử sơ đồ trên đơn vắng mặt, bật xem rút gọn và mở bước để kiểm tra hạn duyệt và người duyệt thay. API cục bộ kiểm tra cả đơn dùng quy trình mặc định và đơn đã duyệt bằng một phiên bản riêng. Typecheck, audit strict và 707 test đạt.
+
+### Chi tiết đơn — Khoảng đệm trạng thái trống
+
+- AP-20 và LV-08: căn lề hai dòng “Chưa có người theo dõi” và “Chưa có file đính kèm” theo tiêu đề khung. Đã xác nhận trực tiếp trên Safari với đơn vắng mặt.
+
+### Khôi phục dashboard tài khoản Admin
+
+- Khôi phục giao diện `/user` cho admin từ commit `a5078a3` trên workspace UI. Dashboard gồm bảng tin Nhân sự, Hợp đồng, Công việc, tiến trình duyệt và các khung lịch, thông báo, chấm công. Link dashboard và cảnh báo cũ chuyển về các màn tương ứng tại `/user`.
+- Đã kiểm tra trực tiếp phần trên và phần dưới trên Safari, mở ô Hợp đồng còn hiệu lực để xác nhận bộ lọc. Kiểm tra HTTP bằng hai tài khoản xác nhận trang chủ admin, trang chủ nhân viên, cảnh báo và đổi ngày. Typecheck, audit strict và 706 test đạt.
+
+### Phase 4 — Tài liệu hồ sơ nhân sự
+
+- Task 11 (HR-07): tab Sơ yếu lý lịch hiển thị ảnh giấy tờ, bằng cấp, chứng chỉ và tài liệu đính kèm. Nhân viên xem và tải tài liệu của mình. Người có quyền quản lý hồ sơ trong phạm vi có thể tải lên và xóa, sử dụng MinIO và audit hiện có.
+- Đã mở 1Office Trial trước khi sửa để xem nhóm giấy tờ và nút Tải lên. Trên Safari cục bộ, đã tải ảnh thử, mở ảnh trong tab mới và kiểm tra hộp thoại xác nhận xóa. API cục bộ xác nhận quyền truy cập, nội dung tệp cũ và mới, xóa tệp khỏi MinIO và audit cho cả thêm lẫn xóa. Đã dọn dữ liệu thử.
+- Typecheck đạt, lint 0 lỗi và 88 cảnh báo, 648 unit test và 58 E2E đạt. Tiếp theo trong Task 11 là HR-20 — Khen thưởng theo nhân sự.
+
+### Phase 4 — Biểu mẫu hợp đồng và cảnh báo hết hạn
+
+- Rà lại UX trên 1Office Trial và sửa thanh thao tác Helios. Biểu mẫu là menu nổi dưới nút ở chi tiết hợp đồng; bấm một dòng để sinh Word và bắt đầu tải. Danh sách mở danh mục từ Cài đặt; quản trị dùng khung Cài đặt đối tượng → Hợp đồng lao động. Safari cục bộ đã kiểm tra đường dẫn, vị trí menu, Esc và xuất một tệp thử. Nội dung tệp đã xác minh qua API. Trial chưa hiện các dòng mẫu ở hợp đồng đã mở, nên chưa đối chiếu được chi tiết menu có dữ liệu và màn danh mục.
+- Task 10 (CT-10, CT-11, CT-13): quản lý mẫu Word, chọn mẫu từ thanh thao tác hợp đồng và sinh tệp vào Đính kèm. Mẫu có thể áp dụng cho tất cả hoặc một loại hợp đồng. Tệp có trường lương yêu cầu quyền xem lương khi sinh và tải.
+- Cảnh báo quản trị đọc `GET /contracts/expiring` theo phạm vi trong 30 ngày. Worker gửi ở mốc 30, 15 và 7 ngày theo giờ Việt Nam cho HCNS trong phạm vi và quản lý trực tiếp. Khóa chống gửi lặp cả khi chạy lại worker.
+- Trước khi làm UI đã mở 1Office Trial để đối chiếu danh sách, cài đặt hợp đồng và nút Biểu mẫu trên trang chi tiết. Safari cục bộ đã thử tải mẫu lên, đổi tên, chọn mẫu và sinh Word, rồi thấy hợp đồng thử hiện trong bảng cảnh báo. Đã tải và đọc đúng nội dung Word qua API và MinIO. Lượt tải bằng Safari hiện cần quyền của trình duyệt.
+- Migration `20261201020000_contract_templates_expiry` đã áp lên DB dev. Đã chạy worker thật với Redis và PostgreSQL bằng hợp đồng thử để kiểm tra cả ba mốc và phát lại cùng một thông báo. Đã dọn hợp đồng, mẫu, tệp MinIO và tài khoản thử. Typecheck, lint, 648 unit test, 57 E2E và audit strict đạt.
+
+### Phase 4 — Hồ sơ và hợp đồng của tôi
+
+- Task 8, phần giao diện: trên Safari đã kiểm tra thanh công cụ, modal Cho nghỉ việc và chọn ngày bằng bộ chọn dùng chung. Commit `927085f`.
+- Task 9 (HR-27, HR-28, CT-14): hồ sơ và hợp đồng lấy dữ liệu từ phiên đăng nhập. Nhân viên lưu trực tiếp điện thoại, email cá nhân và địa chỉ hiện tại. Các trường trong danh mục đề nghị đi qua engine, mỗi đơn cập nhật một trường. Payload mã hoá giá trị và lý do. Khi HCNS duyệt, hệ thống áp thay đổi, ghi audit và thêm quá trình công tác nếu đổi phòng ban, vị trí hoặc chức danh.
+- Safari cục bộ: mở hồ sơ, sơ yếu lý lịch, lịch sử lương, danh sách và chi tiết hợp đồng. Lưu số điện thoại, chọn năm và ngày sinh, gửi đề nghị, duyệt bằng tài khoản HCNS thử, rồi mở hồ sơ để xác nhận ngày sinh đã cập nhật. Đã kiểm tra lại sau khi sửa lớp CSS phủ lên nút modal, vùng lịch bị cắt và nội dung lý do bị giữ khi đổi chế độ. Màn cấu hình loại quy trình còn cần kiểm tra trực tiếp trên Safari.
+- Sửa modal Cập nhật hồ sơ để danh sách chọn và lịch mở nổi trên form. Trên Safari đã đối chiếu vị trí modal trước và sau khi mở, chọn ngày và kiểm tra phím Escape.
+- API cục bộ: thử với nhân viên, HCNS và quản lý. Kiểm tra quyền xem hợp đồng, dữ liệu nhạy cảm được mã hoá, từ chối và duyệt theo quyền, ghi quá trình công tác và audit. Đã dọn tài khoản và quy trình thử. Typecheck đạt, lint 0 lỗi và 88 cảnh báo, 642 unit và 57 E2E pass, audit strict 0 lỗi.
+- Trước khi nhận đơn thật, cấu hình một quy trình đang hoạt động cho “Đề nghị cập nhật hồ sơ” và giao bước cho HCNS có quyền đúng phạm vi. Task 10 tiếp theo gồm mẫu hợp đồng, sinh DOCX và cảnh báo hết hạn.
+
+### Phase 4 — Quyết định nhân sự và luồng nghỉ việc
+
+- Task 7 (HR-18, HR-19): thử Safari với form hồ sơ và quyết định đã áp dụng. Thử API với tài khoản kiểm thử tạm từ tạo đến duyệt, áp điều chuyển và đọc quá trình công tác.
+- Task 8 (HR-17, AU-22, LV-21): lịch nghỉ việc dùng chung cho HR và đơn đã duyệt. Thử API với dữ liệu tạm để kiểm tra lịch sử, chấm dứt hợp đồng, đóng hồ sơ lương, chống lịch trùng, hoàn tác và khóa ngay. Worker chạy trên môi trường cục bộ đã xử lý lịch đến hạn, vô hiệu phiên Keycloak và đánh dấu đơn đang chờ người duyệt đã nghỉ.
+- Typecheck, lint trong giới hạn repo, 642 unit test và 52 e2e đều đạt. Migration đã áp trên DB dev.
+
 ## 2026-11-30
 
 ### Đóng Phase 3 — Engine phê duyệt & đơn từ

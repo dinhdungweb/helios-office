@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Res, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, ForbiddenException, Get, Header, Param, Patch, Post, Query, Res, UseGuards } from "@nestjs/common";
 import type { Response } from "express";
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import { CurrentUser } from "../auth/current-user.decorator";
@@ -6,10 +6,16 @@ import type { AuthenticatedUser } from "../auth/auth.types";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { PermissionGuard } from "../auth/permission.guard";
 import { RequireAnyPermission, RequirePermissions } from "../auth/permissions.decorator";
+import { IMAGE_MIME_TYPES } from "../../common/files/file-purposes";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
+import { EMPLOYEE_EVENTS_PERMISSION, EmployeeEventsService } from "./employee-events.service";
 import { EMPLOYEE_DIRECTORY_KEYS, EMPLOYEE_MANAGE_KEYS } from "./employee-permissions";
+import { EmployeeListQueryDto } from "./employee-list-query";
 import { AttachEmployeeDocumentDto, CreateEmployeeDto, LinkEmployeeAccountDto, UpdateEmployeeDto } from "./employees.dto";
+import { ProfileChangeDto } from "./my-profile.dto";
+import { MyProfileService } from "./my-profile.service";
 import { EmployeesService } from "./employees.service";
+import { SalaryProfilesService } from "../salary-profiles/salary-profiles.service";
 
 // Same keys as the route decorators: the data scope is the widest one among those the caller holds.
 const DIRECTORY_KEYS = EMPLOYEE_DIRECTORY_KEYS;
@@ -22,14 +28,20 @@ const MANAGE_KEYS = EMPLOYEE_MANAGE_KEYS;
 export class EmployeesController {
   constructor(
     private readonly employeesService: EmployeesService,
-    private readonly dataScope: DataScopeService
+    private readonly dataScope: DataScopeService,
+    private readonly salaryProfiles: SalaryProfilesService,
+    private readonly myProfile: MyProfileService,
+    private readonly employeeEvents: EmployeeEventsService
   ) {}
 
   @Get()
   @RequireAnyPermission(...DIRECTORY_KEYS)
-  @ApiOkResponse({ description: "Employee directory within the caller's data scope." })
-  async findAll(@CurrentUser() user: AuthenticatedUser) {
-    return this.employeesService.findAll(await this.dataScope.resolve(user, DIRECTORY_KEYS));
+  @ApiOkResponse({ description: "Paginated employee profiles and tab counts within the caller's data scope." })
+  async findAll(@CurrentUser() user: AuthenticatedUser, @Query() query: EmployeeListQueryDto) {
+    const scope = await this.dataScope.resolve(user, DIRECTORY_KEYS);
+    if (query.view === "legacy") return this.employeesService.findAll(scope);
+    if (query.view === "managers") return this.employeesService.listManagerOptions(scope);
+    return this.employeesService.listPage(scope, query);
   }
 
   @Post()
@@ -37,7 +49,25 @@ export class EmployeesController {
   @ApiOkResponse({ description: "Create an employee profile and optionally provision a linked user account." })
   async create(@Body() body: CreateEmployeeDto, @CurrentUser() user: AuthenticatedUser) {
     const scope = await this.dataScope.resolve(user, MANAGE_KEYS);
+    if (body.salaryProfiles?.length && !(await this.salaryProfiles.canManageDepartment(user, body.departmentId))) {
+      throw new ForbiddenException("Cần quyền quản lý lương trong phạm vi để nhập lương khi tạo hồ sơ.");
+    }
     return this.employeesService.create(body, user.account?.employeeId ?? undefined, scope);
+  }
+
+  @Get("me")
+  me(@CurrentUser() user: AuthenticatedUser) {
+    return this.myProfile.get(user);
+  }
+
+  @Patch("me")
+  updateMyContact(@CurrentUser() user: AuthenticatedUser, @Body() dto: unknown) {
+    return this.myProfile.contact(user, dto);
+  }
+
+  @Post("me/change-requests")
+  requestMyProfileChange(@CurrentUser() user: AuthenticatedUser, @Body() dto: ProfileChangeDto) {
+    return this.myProfile.request(user, dto);
   }
 
   @Patch(":id")
@@ -64,25 +94,36 @@ export class EmployeesController {
   }
 
   @Get(":id/documents/:documentId")
-  @RequireAnyPermission(...DIRECTORY_KEYS)
   async getDocument(
     @Param("id") id: string,
     @Param("documentId") documentId: string,
     @CurrentUser() user: AuthenticatedUser,
+    @Query("inline") inline: string | undefined,
     @Res() response: Response
   ) {
-    const scope = await this.dataScope.resolve(user, DIRECTORY_KEYS);
+    const account = user.account;
+    const own = account?.employeeId === id;
+    if (!own && account?.adminRole !== "system_admin" && !DIRECTORY_KEYS.some((key) => account?.effectivePermissionKeys.includes(key))) {
+      throw new ForbiddenException("Bạn không có quyền xem tài liệu hồ sơ này.");
+    }
+    const scope = own
+      ? { level: "self" as const, employeeIds: [id], departmentIds: [] }
+      : await this.dataScope.resolve(user, DIRECTORY_KEYS);
     const document = await this.employeesService.getDocument(id, documentId, scope);
+    const safeImages: readonly string[] = IMAGE_MIME_TYPES;
+    const disposition = inline === "1" && safeImages.includes(document.mimeType) ? "inline" : "attachment";
+    response.setHeader("Cache-Control", "private, no-store");
 
     if (document.file) {
-      response.redirect(302, await this.employeesService.downloadUrl(document.file));
+      response.redirect(302, await this.employeesService.downloadUrl(document.file, disposition));
       return;
     }
 
     // Legacy documents stored their bytes in Postgres before object storage (HR-07).
     response.setHeader("Content-Type", document.mimeType);
     response.setHeader("Content-Length", document.size.toString());
-    response.setHeader("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(document.fileName)}`);
+    response.setHeader("X-Content-Type-Options", "nosniff");
+    response.setHeader("Content-Disposition", `${disposition}; filename*=UTF-8''${encodeURIComponent(document.fileName)}`);
     response.send(document.content);
   }
 
@@ -100,6 +141,14 @@ export class EmployeesController {
   async removeDocument(@Param("id") id: string, @Param("documentId") documentId: string, @CurrentUser() user: AuthenticatedUser) {
     const scope = await this.dataScope.resolve(user, MANAGE_KEYS);
     return this.employeesService.removeDocument(id, documentId, user.account?.employeeId ?? undefined, scope);
+  }
+
+  @Get("upcoming-events")
+  @Header("Cache-Control", "private, no-store")
+  @RequirePermissions(EMPLOYEE_EVENTS_PERMISSION)
+  @ApiOkResponse({ description: "Birthdays and work anniversaries in scope, from today through the next 29 days in Vietnam time." })
+  upcomingEvents(@CurrentUser() user: AuthenticatedUser) {
+    return this.employeeEvents.upcoming(user);
   }
 
   @Get(":id")

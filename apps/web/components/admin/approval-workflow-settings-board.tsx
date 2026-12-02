@@ -18,6 +18,7 @@ const objectLabels: Record<string, string> = {
   resignation: "Đơn xin thôi việc",
   decision: "Quyết định",
   personnel_profile: "Hồ sơ nhân sự",
+  profile_change: "Đề nghị cập nhật hồ sơ",
   labor_contract: "Hợp đồng lao động",
   leave_request: "Đơn nghỉ phép",
   proposal: "Đề xuất"

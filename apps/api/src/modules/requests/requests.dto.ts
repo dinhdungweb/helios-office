@@ -51,6 +51,11 @@ export class UpdateRequestDto {
 }
 
 export class RequestListQueryDto extends ListQueryDto {
+  @ApiPropertyOptional({ enum: ["1"], description: "Include progress through the current workflow round." })
+  @IsOptional()
+  @IsIn(["1"])
+  progress?: "1";
+
   @ApiPropertyOptional({ enum: REQUEST_BOXES, default: "mine" })
   @IsOptional()
   @IsIn(REQUEST_BOXES)

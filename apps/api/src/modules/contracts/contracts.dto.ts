@@ -1,0 +1,83 @@
+import { ApiProperty, ApiPropertyOptional, OmitType, PartialType } from "@nestjs/swagger";
+import { Type } from "class-transformer";
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from "class-validator";
+import { CreateSalaryProfileDto } from "../salary-profiles/salary-profiles.dto";
+import { TERMINATION_REASONS } from "./contract-rules";
+
+// CT-02 → CT-08 (Phase 4 task 5).
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const DATE_MESSAGE = { message: "Ngày không hợp lệ (YYYY-MM-DD)." };
+
+export class ContractTypeDto {
+  @ApiProperty({ example: "Hợp đồng xác định thời hạn" }) @IsString() @MinLength(2) @MaxLength(200) name!: string;
+  @ApiPropertyOptional({ example: "fixed_term" }) @IsOptional() @Matches(/^[a-z][a-z0-9_]{1,49}$/, { message: "Mã chỉ gồm chữ thường không dấu, số và dấu gạch dưới." }) code?: string;
+  @ApiPropertyOptional({ example: 12, description: "Suggests the end date; empty = open ended." }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(120) durationMonths?: number | null;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() isProbation?: boolean;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(1000) description?: string;
+}
+
+export class UpdateContractTypeDto extends PartialType(ContractTypeDto) {
+  @ApiPropertyOptional({ enum: ["active", "archived"] }) @IsOptional() @IsIn(["active", "archived"]) status?: "active" | "archived";
+}
+
+// Work terms written on a contract or changed by an appendix.
+export class ContractTermsDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() departmentId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() positionId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() jobTitleId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() workplaceId?: string;
+  @ApiPropertyOptional({ example: "fulltime" }) @IsOptional() @IsString() @MaxLength(100) workMode?: string;
+  @ApiPropertyOptional({ example: "08:00 – 17:30, thứ 2 – thứ 6" }) @IsOptional() @IsString() @MaxLength(200) workingHours?: string;
+}
+
+export class CreateContractDto extends ContractTermsDto {
+  @ApiProperty() @IsString() employeeId!: string;
+  @ApiProperty() @IsString() contractTypeId!: string;
+  @ApiPropertyOptional({ example: "HĐ-2026-0001", description: "Generated when left out." }) @IsOptional() @IsString() @MinLength(2) @MaxLength(60) code?: string;
+  @ApiProperty({ example: "2026-12-01" }) @Matches(DATE, DATE_MESSAGE) startDate!: string;
+  @ApiPropertyOptional({ example: "2027-11-30", description: "Left out: from the type's duration, or open ended." }) @IsOptional() @Matches(DATE, DATE_MESSAGE) endDate?: string;
+  @ApiPropertyOptional() @IsOptional() @Matches(DATE, DATE_MESSAGE) signedDate?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() signerId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(5000) note?: string;
+  // CT-09: salary groups of the form; each becomes a salary profile row (sourceType contract). Needs
+  // permission.salary.manage. Without them, the contract records the salary in force on its start.
+  @ApiPropertyOptional({ type: [CreateSalaryProfileDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @ValidateNested({ each: true })
+  @Type(() => CreateSalaryProfileDto)
+  salaryProfiles?: CreateSalaryProfileDto[];
+}
+
+// Everything but the employee and the salary (salary changes go through an appendix).
+export class UpdateContractDto extends PartialType(OmitType(CreateContractDto, ["employeeId", "salaryProfiles"] as const)) {}
+
+// CT-05: a new contract replacing this one from startDate (this one ends the day before).
+export class RenewContractDto extends OmitType(CreateContractDto, ["employeeId"] as const) {}
+
+export class TerminateContractDto {
+  @ApiProperty({ example: "2026-12-31", description: "Last day the contract applies." }) @Matches(DATE, DATE_MESSAGE) terminatedAt!: string;
+  @ApiProperty({ enum: TERMINATION_REASONS }) @IsIn(TERMINATION_REASONS) reason!: (typeof TERMINATION_REASONS)[number];
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(2000) note?: string;
+}
+
+export class CreateContractAppendixDto {
+  @ApiPropertyOptional({ description: "Generated (<contract code>_PL01) when left out." }) @IsOptional() @IsString() @MinLength(2) @MaxLength(80) code?: string;
+  @ApiProperty({ example: "2027-01-01" }) @Matches(DATE, DATE_MESSAGE) effectiveFrom!: string;
+  @ApiPropertyOptional() @IsOptional() @Matches(DATE, DATE_MESSAGE) effectiveTo?: string;
+  @ApiPropertyOptional() @IsOptional() @Matches(DATE, DATE_MESSAGE) signedDate?: string;
+  @ApiPropertyOptional({ type: ContractTermsDto }) @IsOptional() @ValidateNested() @Type(() => ContractTermsDto) changes?: ContractTermsDto;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(5000) note?: string;
+  // A new salary from effectiveFrom (salary profile row, sourceType appendix). Needs permission.salary.manage.
+  @ApiPropertyOptional({ type: CreateSalaryProfileDto }) @IsOptional() @ValidateNested() @Type(() => CreateSalaryProfileDto) salary?: CreateSalaryProfileDto;
+}
+
+// The salary of an appendix is history: it cannot be edited, only followed by another appendix.
+export class UpdateContractAppendixDto extends PartialType(OmitType(CreateContractAppendixDto, ["salary"] as const)) {}
+
+export class ContractListQueryDto {
+  @ApiPropertyOptional({ enum: ["not_started", "active", "expired", "superseded", "terminated"] }) @IsOptional() @IsIn(["not_started", "active", "expired", "superseded", "terminated"]) status?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() employeeId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(100) q?: string;
+}

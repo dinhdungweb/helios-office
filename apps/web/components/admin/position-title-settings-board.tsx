@@ -1,5 +1,6 @@
 "use client";
 
+import { CatalogEditDialog } from "@/components/admin/catalog-edit-dialog";
 import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { FormCheckbox, FormSelect } from "@/components/ui/form-controls";
@@ -366,6 +367,8 @@ function JobLevelDialog({ onClose }: { onClose: () => void }) {
 function JobLevelCatalog({ data, query }: { data: PositionTitleData; query: string }) {
   const router = useRouter();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  // HR-12 → HR-16: the item being edited.
+  const [editing, setEditing] = useState<JobLevelRecord | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [deleteMessage, setDeleteMessage] = useState<string | null>(null);
   const [isDeleting, startDeleteTransition] = useTransition();
@@ -506,7 +509,7 @@ function JobLevelCatalog({ data, query }: { data: PositionTitleData; query: stri
                       onChange={() => toggleLevel(level.id)}
                     />
                   </td>
-                  <td>{level.name}</td>
+                  <td><button className="catalog-edit-link" type="button" title="Sửa" aria-label={`Sửa ${level.name}`} onClick={() => setEditing(level)}>{level.name}</button></td>
                   <td>{level.description || "--"}</td>
                   <td>
                     <span className={level.status === "active" ? "personnel-title-status is-active" : "personnel-title-status is-archived"}>
@@ -521,6 +524,16 @@ function JobLevelCatalog({ data, query }: { data: PositionTitleData; query: stri
       )}
 
       {isDialogOpen ? <JobLevelDialog onClose={() => setIsDialogOpen(false)} /> : null}
+      {editing ? (
+        <CatalogEditDialog
+          resource="job-levels"
+          itemId={editing.id}
+          title="Sửa cấp bậc"
+          fields={[{ name: "name", label: "Tên cấp bậc", required: true }, { name: "description", label: "Mô tả" }, { name: "sortOrder", label: "Thứ tự", type: "number" }]}
+          initial={editing}
+          onClose={() => setEditing(null)}
+        />
+      ) : null}
     </section>
   );
 }

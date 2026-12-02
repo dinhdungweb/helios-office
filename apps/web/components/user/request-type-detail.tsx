@@ -36,6 +36,10 @@ export function typeFact(request: RequestDetail): { label: string; value: string
       return { label: "Nơi công tác", value: (payload as Partial<BusinessTripPayload>).destination ?? "" };
     case "proposal":
       return { label: "Tổng tiền", value: formatMoney((payload as Partial<ProposalPayload>).totalAmount ?? 0) };
+    case "profile_change":
+      return { label: "Thông tin cần cập nhật", value: String(payload.label ?? "") };
+    case "personnel_decision":
+      return { label: "Quyết định", value: `${String(payload.kindLabel ?? "")} ${String(payload.number ?? "")} — hiệu lực ${formatDate(String(payload.effectiveDate ?? ""))}` };
     default:
       return { label: "Tính công", value: payload.paid === undefined ? "" : payload.paid ? "Có lương" : "Không lương" };
   }
@@ -86,6 +90,38 @@ function table(request: RequestDetail): Table | null {
           ...(item.days ?? []).map((day) => ({ key: day.date, cells: [formatDate(day.date), day.fromTime ? `Từ ${day.fromTime}` : day.toTime ? `Đến ${day.toTime}` : "Cả ngày", day.shiftCode] })),
           { key: "info", cells: ["Phương tiện / chi phí", item.transport || "—", item.estimatedCost ? formatMoney(item.estimatedCost) : "—"] }
         ]
+      };
+    }
+    case "profile_change": {
+      const show = (value: unknown) => value
+        ? payload.field === "birthDate" ? formatDate(String(value)) : String(value)
+        : "—";
+      return {
+        label: "Nội dung cập nhật hồ sơ",
+        headers: payload.restricted ? ["Thông tin", "Giá trị"] : ["Thông tin", "Trong hồ sơ", "Đề nghị"],
+        rows: [{ key: "profile-change", cells: payload.restricted
+          ? [String(payload.label ?? ""), "Giới hạn quyền xem"]
+          : [String(payload.label ?? ""), show(payload.before), show(payload.proposed)] }]
+      };
+    }
+    case "personnel_decision": {
+      // HR-19: old → new terms per employee; salary amounts are encrypted in the payload and shown
+      // on the decision page to those allowed to see salaries.
+      type Ref = { name?: string } | null;
+      const items = ((payload as { items?: Array<{ employeeId: string; employeeName: string; before: Record<string, Ref>; after: Record<string, Ref>; salary: { lines: { name: string }[] } | null }> }).items ?? []);
+      const name = (ref: Ref | undefined) => ref?.name ?? "--";
+      // "Old → new" only where the decision changes something.
+      const change = (before: Ref | undefined, after: Ref | undefined) => (name(before) === name(after) ? name(after) : `${name(before)} → ${name(after)}`);
+      const salaryKind = (payload as { kind?: string }).kind === "salary_adjustment";
+      return {
+        label: "Nhân viên trong quyết định",
+        headers: salaryKind ? ["Nhân viên", "Phòng ban", "Điều chỉnh lương"] : ["Nhân viên", "Phòng ban", "Vị trí", "Chức vụ"],
+        rows: items.map((item) => ({
+          key: item.employeeId,
+          cells: salaryKind
+            ? [item.employeeName, name(item.before.department), item.salary ? `${item.salary.lines.map((line) => line.name).join(", ")} (số tiền xem ở trang quyết định)` : "--"]
+            : [item.employeeName, change(item.before.department, item.after.department), change(item.before.position, item.after.position), change(item.before.jobTitle, item.after.jobTitle)]
+        }))
       };
     }
     case "proposal": {
