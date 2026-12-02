@@ -12,6 +12,8 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ### Phase 5 — Tính thử công thức mẫu bảng lương
 
+- **PY-08.** API tính thử dùng công, nghỉ có lương và phút OT từ bảng công đã chốt. Thử local một kỳ vắt qua hai tháng, kết quả 200 từ mẫu bản 1 dù mẫu mới nhất đã là bản 2. Thử lỗi tháng chưa chốt, thiếu ngày, mở chốt lại và tài khoản thiếu quyền. Audit chỉ ghi nguồn và mốc chốt. Không sinh phiếu lương.
+
 - **PY-03 / PY-06.** Đã đối chiếu hộp thoại tạo bảng lương theo tháng trên 1Office Trial. Helios tạo kỳ nháp từ loại bảng lương và lưu tham chiếu đến đúng phiên bản người dùng thấy khi tạo. Đã thử Safari kỳ tháng 2 dùng bản 1, kỳ tháng 3 dùng bản 2 và tính lại bản 1 ra đúng 200. API kiểm tra quyền, ngày cuối tháng nhuận, mẫu cũ hoặc ngừng dùng, tạo trùng đồng thời và audit.
 
 - Đã mở trực tiếp phân hệ Bảng lương và màn sửa Loại bảng lương của 1Office Trial trên Safari. Trial cho chọn danh sách nhân sự từ bảng chấm công hoặc cập nhật thủ công, rồi cấu hình giá trị và cách tổng hợp từng cột. Đã thoát biểu mẫu mà không lưu. [Loại bảng lương của 1Office](https://1office.vn/support_feature/loai-bang-luong-2).

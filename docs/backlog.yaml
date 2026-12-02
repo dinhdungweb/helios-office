@@ -1235,8 +1235,9 @@ modules:
         note: "Phase 4 task 4: SalaryProfile theo ngày hiệu lực, dòng lương / phụ cấp mã hoá (AES-GCM), thêm dòng mới tự đóng dòng trước, nhập lại cùng ngày thì thay (lịch sử giữ nguyên); salaryAt(employeeId, ngày) cho Phase 5. Xem: chính mình + permission.salary.view/manage theo phạm vi (quản lý trực tiếp không xem); ghi: permission.salary.manage; xem lương người khác ghi audit salary.view, audit không chứa số tiền. profileData.compensation* cũ chuyển qua migrate:profile-data"
       - id: PY-08
         title: Tính lương từ công, OT, phép, thưởng phạt (chạy nền)
-        api: ["POST /payroll-cycles/:id/calculate"]
-        status: todo
+        api: ["POST /payroll-cycles/:id/preview", "POST /payroll-cycles/:id/calculate"]
+        status: partial
+        note: "API tính thử một nhân sự bằng mẫu đã gắn, công thực tế, nghỉ có lương và phút OT của bảng công đã chốt. Kiểm tra từng tháng và ngày trong thời gian làm việc, ghi mốc chốt vào audit, không sinh phiếu lương. Còn UI, hồ sơ lương theo ngày hiệu lực, các điều chỉnh và job tính hàng loạt."
         depends: [AT-17, PY-06, PY-07, CORE-16]
       - id: PY-09
         title: Sửa tay dòng lương

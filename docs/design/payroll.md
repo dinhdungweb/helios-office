@@ -39,6 +39,16 @@
 
 ## Tính, duyệt và công bố
 
+### Tính thử từ bảng công đã chốt (PY-08)
+
+`POST /api/v1/payroll-cycles/:id/preview` nhận `employeeId`, các giá trị thử tùy mẫu gồm `standardWorkdays`, `basicSalary`, `insuranceSalary` và `importedValues`. Giá trị thử là chuỗi số thập phân. API dùng quyền quản lý lương, phạm vi nhân sự và bước xác thực lương theo chính sách.
+
+- Chỉ áp dụng kỳ nháp đã gắn mẫu. Đọc mẫu, từng tháng công và dữ liệu từng ngày trong cùng một snapshot giao dịch. Tháng chưa chốt hoặc thiếu ngày trong thời gian làm việc sẽ báo lỗi. Một kỳ có thể đi qua nhiều tháng.
+- Một dòng tính thử cộng riêng công làm việc, nghỉ có lương và phút OT của kỳ. Công chuẩn, mức lương và cột nhập tay vẫn lấy từ request. Chưa tách giai đoạn đổi lương hay áp quy tắc chi trả thật.
+- Phản hồi và audit ghi phiên bản mẫu, tháng công, thời điểm chốt và khoảng ngày làm việc đã đọc. Audit không lưu số tiền và kết quả. API không sinh phiếu lương hay đổi trạng thái kỳ.
+
+### Luồng tính lương chính thức
+
 1. Tạo kỳ nháp, chọn mẫu và phạm vi nhân sự. Kiểm tra kỳ công, dữ liệu lương, cấu hình và người có dữ liệu thiếu.
 2. Tính theo thứ tự phụ thuộc của mẫu. Xác định khoản thu nhập, căn cứ áp dụng chính sách, khoản khấu trừ và thực nhận. Báo lỗi theo nhân sự và khoản cụ thể khi thiếu dữ liệu, thay vì mặc định đưa về 0.
 3. Mỗi lần tính giữ phiên bản dữ liệu và đầu vào cần tái hiện. Job chạy lại cùng đầu vào phải cho cùng kết quả. Chỉ thay kết quả nháp sau khi lần tính mới hoàn tất. Điều chỉnh tay lưu riêng, có lý do và cảnh báo nếu lần tính lại làm thay đổi căn cứ.
