@@ -21,6 +21,15 @@
 - Công thức tham chiếu mã khoản hoặc biến đầu vào trong danh sách cho phép, dùng số thập phân, phép toán và các hàm có định nghĩa rõ. Không thực thi mã nguồn do người dùng nhập. Phát hiện mã lạ, vòng lặp, chia cho 0 và công thức sai kiểu. Tính theo thứ tự phụ thuộc. Dùng bộ phân tích công thức chung với AT-27, giữ riêng danh sách biến của từng phân hệ.
 - Giữ phép tính trung gian ở dạng thập phân. Cấu hình mốc và cách làm tròn cho từng nhóm tiền sau khi kế toán xác nhận. Lưu ngữ cảnh làm tròn của kỳ để đối chiếu khi cần.
 
+### API tính thử mẫu (PY-06)
+
+`POST /api/v1/payroll-templates/preview` nhận cấu hình cột và dữ liệu thử của từng giai đoạn, theo thứ tự thời gian. API cần quyền quản lý kỳ lương và dùng bước xác thực lương theo chính sách. Luồng cấu hình tham khảo cách 1Office lấy giá trị theo cột và tổng hợp dòng khi dữ liệu thay đổi giữa kỳ. [Hướng dẫn Loại bảng lương](https://1office.vn/support_feature/loai-bang-luong-2).
+
+- `columns` gồm `key`, `label`, `source`, `value` (tùy nguồn), `aggregate` và `showOnPayslip` (mặc định bật). Nguồn `system` tham chiếu biến có sẵn, `formula` tham chiếu từ khóa của cột, `constant` nhận hằng số, còn `import` nhận giá trị nhập cho từng dòng.
+- `segments` chứa `systemValues` và `importedValues`. Dùng chuỗi số thập phân với dấu chấm. Ví dụ một cột hệ thống tham chiếu `CAL_WORKDAY` và nhận giá trị `"8.5"` trong `systemValues`.
+- Công thức hỗ trợ `+`, `-`, `*`, `/`, ngoặc, `SUM`, `MIN`, `MAX` và `ROUND`. Kết quả dạng chuỗi thập phân theo từng giai đoạn và tổng hợp theo `sum`, `min`, `max` hoặc `last` ở từng cột. Chỉ làm tròn khi công thức yêu cầu `ROUND`.
+- Lượt tính thử nhận giá trị từ request. Lưu mẫu và phiên bản, lấy kỳ công đã chốt, áp chính sách thuế/bảo hiểm và công bố phiếu lương thuộc các bước sau.
+
 ## Tính, duyệt và công bố
 
 1. Tạo kỳ nháp, chọn mẫu và phạm vi nhân sự. Kiểm tra kỳ công, dữ liệu lương, cấu hình và người có dữ liệu thiếu.

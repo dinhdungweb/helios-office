@@ -1219,8 +1219,9 @@ modules:
         note: "Phase 4 task 4: danh mục tối thiểu (Lương / Phụ cấp, tính thuế TNCN, tính BHXH, 11 khoản mặc định), sửa / ngừng dùng / xoá khi chưa dùng; ghi cần permission.salary.manage. Còn (Phase 5): khấu trừ, công thức"
       - id: PY-06
         title: Mẫu bảng lương + công thức
-        api: ["GET /payroll-templates", "POST /payroll-templates", "PATCH /payroll-templates/:id", "DELETE /payroll-templates/:id"]
-        status: todo
+        api: ["GET /payroll-templates", "POST /payroll-templates", "PATCH /payroll-templates/:id", "DELETE /payroll-templates/:id", "POST /payroll-templates/preview"]
+        status: partial
+        note: "API tính thử mẫu bằng giá trị truyền vào, dùng bốn nguồn cột dạng số và quy tắc tổng hợp khi tách dòng. Còn lưu mẫu, phiên bản, giao diện và nối với kỳ lương."
         depends: [PY-05]
       - id: PY-07
         title: Hồ sơ lương nhân sự (lương cơ bản, phụ cấp, lịch sử thay đổi)

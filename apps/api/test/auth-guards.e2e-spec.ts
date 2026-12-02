@@ -145,6 +145,23 @@ describe("API authentication and permissions (e2e)", () => {
     expect(routes.length).toBeGreaterThan(50);
   });
 
+  it("restricts payroll previews to managers and evaluates a valid workbook", async () => {
+    const server = request(app.getHttpServer());
+    const input = {
+      columns: [
+        { key: "CONG", label: "Số công", source: "system", value: "CAL_WORKDAY", aggregate: "sum" },
+        { key: "KET_QUA", label: "Kết quả", source: "formula", value: "=CONG * 100", aggregate: "sum" }
+      ],
+      segments: [{ systemValues: { CAL_WORKDAY: "1.5" }, importedValues: {} }]
+    };
+    const path = "/api/v1/payroll-templates/preview";
+    await server.post(path).send(input).expect(401);
+    await server.post(path).set("Authorization", "Bearer token-payroll-viewer").send(input).expect(403);
+    const result = await server.post(path).set("Authorization", "Bearer token-system-admin").send(input).expect(200);
+    expect(result.body.totals).toEqual({ CONG: "1.5", KET_QUA: "150" });
+    await server.post(path).set("Authorization", "Bearer token-system-admin").send({ ...input, segments: [] }).expect(400);
+  });
+
   it("rejects every non-public route without a token (401)", async () => {
     const failures: string[] = [];
 

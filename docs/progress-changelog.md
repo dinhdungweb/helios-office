@@ -10,6 +10,11 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ## 2026-12-02
 
+### Phase 5 — Tính thử công thức mẫu bảng lương
+
+- Đã thêm API tính thử PY-06. Bốn nguồn cột gồm giá trị hệ thống, công thức, hằng số và dữ liệu nhập. Khi có nhiều dòng cho một nhân sự, mẫu chọn cách tổng hợp theo cột. Đã đối chiếu tài liệu chính thức, phiên Trial chưa mở được vì công cụ trình duyệt mất kết nối. [Loại bảng lương của 1Office](https://1office.vn/support_feature/loai-bang-luong-2).
+- API thật đã thử với hai giai đoạn lương giả lập, kết quả công thức lương ngày công là 10.250.000 đồng. Đã xác nhận quyền quản lý, lỗi chia cho 0 và không lưu kỳ lương khi tính thử. Còn giao diện, lưu mẫu/phiên bản và nối dữ liệu kỳ công.
+
 ### Phase 4 — Mở PR để review
 
 - Đã mở PR từ `feat/phase-4` vào `main` sau nghiệm thu. PR gồm kết quả kiểm thử và lưu ý triển khai chuyển dữ liệu hồ sơ cũ. [PR #9](https://github.com/dinhdungweb/helios-office/pull/9).
