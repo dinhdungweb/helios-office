@@ -1195,9 +1195,10 @@ modules:
     items:
       - id: PY-01
         title: Danh sách kỳ lương
-        api: ["GET /payroll-cycles"]
+        api: ["GET /payroll-cycles", "GET /payroll-cycles/summary"]
+        ui: ["/apps/payroll/cycles"]
         status: partial
-        note: Đọc DB, đã có guard
+        note: "Danh sách đọc DB, hiển thị kỳ, trạng thái và phiên bản mẫu gắn với kỳ. API tóm tắt dùng guard quyền xem hoặc quản lý lương, không trả dòng tiền hay hồ sơ nhân sự."
       - id: PY-02
         title: Quy trình lương mẫu
         api: ["GET /payroll-cycles/workflow"]
@@ -1206,7 +1207,9 @@ modules:
       - id: PY-03
         title: Tạo / sửa kỳ lương
         api: ["POST /payroll-cycles", "PATCH /payroll-cycles/:id"]
-        status: todo
+        ui: ["/apps/payroll/templates (Tạo kỳ lương)"]
+        status: partial
+        note: "Đã tạo kỳ nháp theo tháng từ mẫu đang dùng. API ghim phiên bản đã chọn, chặn tạo trùng tháng hoặc từ phiên bản đã cũ, và ghi audit. Còn sửa thông tin kỳ."
       - id: PY-04
         title: Bảng lương chi tiết của kỳ
         api: ["GET /payroll-cycles/:id/items"]
@@ -1222,7 +1225,7 @@ modules:
         api: ["GET /payroll-templates", "GET /payroll-templates/:id", "POST /payroll-templates", "PATCH /payroll-templates/:id", "DELETE /payroll-templates/:id", "POST /payroll-templates/preview"]
         ui: ["/apps/payroll/templates (danh sách, cấu hình, lịch sử và tính thử)"]
         status: partial
-        note: "Đã có danh sách, lưu mẫu, phiên bản bất biến, ngừng sử dụng, kiểm tra công thức và tính thử bốn nguồn cột dạng số. Đã kiểm tra Safari, quyền, audit và cập nhật đồng thời. Còn ghim phiên bản vào kỳ lương và nối dữ liệu kỳ công đã chốt."
+        note: "Đã có danh sách, lưu mẫu, phiên bản bất biến, kiểm tra công thức và tính thử bốn nguồn cột dạng số. Kỳ mới ghim chính xác phiên bản đã chọn và mở được bản đó từ danh sách. Còn nối dữ liệu bảng công đã chốt với engine tính lương (PY-08)."
         depends: [PY-05]
       - id: PY-07
         title: Hồ sơ lương nhân sự (lương cơ bản, phụ cấp, lịch sử thay đổi)

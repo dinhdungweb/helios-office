@@ -34,6 +34,21 @@
   margin: 0;
 }
 
+.cycleDialog:global(.account-dialog) {
+  width: min(580px, calc(100vw - 32px));
+}
+
+.cycleForm {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.cyclePeriod {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(5.5rem, 1fr);
+  gap: var(--space-7);
+}
+
 @media (max-width: 560px) {
   .metadata {
     grid-template-columns: 1fr;
@@ -98,7 +113,7 @@
   background: var(--color-surface-strong);
 }
 
-.panel th a {
+.panel :is(th, td) a {
   color: var(--color-text-primary);
   text-decoration: underline;
   text-underline-offset: var(--space-2);

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
+import { payrollCyclePath, type PayrollCycleSummary } from "@/lib/payroll-cycle";
 import {
   payrollTemplatePath, type PayrollPreview, type PayrollPreviewInput,
   type PayrollTemplateConfiguration, type PayrollTemplateDetail, type PayrollTemplateSummary
@@ -16,13 +17,18 @@ type PayrollResult<T> =
 const templateIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const invalidTemplate = { ok: false, status: 404, error: "Không tìm thấy mẫu bảng lương." } as const;
 
-async function requestPayrollTemplate<T>(path: string, method: "GET" | "POST" | "PATCH" | "DELETE", input?: unknown): Promise<PayrollResult<T>> {
+async function requestPayrollTemplate<T>(
+  path: string, method: "GET" | "POST" | "PATCH" | "DELETE", input?: unknown,
+  resource: "payroll-templates" | "payroll-cycles" = "payroll-templates"
+): Promise<PayrollResult<T>> {
   const accessToken = await getSessionAccessToken();
   if (!accessToken) return { ok: false, error: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại." };
 
-  const fallback = "Không thực hiện được thao tác trên mẫu bảng lương. Vui lòng thử lại sau.";
+  const fallback = resource === "payroll-cycles"
+    ? "Không thực hiện được thao tác trên kỳ lương. Vui lòng thử lại sau."
+    : "Không thực hiện được thao tác trên mẫu bảng lương. Vui lòng thử lại sau.";
   try {
-    const response = await fetch(`${getApiBaseUrl()}/payroll-templates${path}`, {
+    const response = await fetch(`${getApiBaseUrl()}/${resource}${path}`, {
       method,
       headers: { Authorization: `Bearer ${accessToken}`, ...(input === undefined ? {} : { "Content-Type": "application/json" }) },
       body: input === undefined ? undefined : JSON.stringify(input),
@@ -37,7 +43,7 @@ async function requestPayrollTemplate<T>(path: string, method: "GET" | "POST" | 
         ? { ok: false, error: "Xác thực bảo mật 2 lớp để truy cập bảng lương.", verification: status.data }
         : { ok: false, error: status.error };
     }
-    if (response.status === 403) return { ok: false, error: "Tài khoản hiện tại không có quyền quản lý bảng lương." };
+    if (response.status === 403) return { ok: false, error: "Tài khoản hiện tại không có quyền thực hiện thao tác này." };
     if (response.status === 401) return { ok: false, error: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại." };
     const message = Array.isArray(body?.message) ? body.message.join(". ") : body?.message;
     return { ok: false, status: response.status, error: [400, 404, 409].includes(response.status) && message ? message : fallback };
@@ -72,5 +78,15 @@ export async function archivePayrollTemplateAction(id: string, expectedVersion: 
   if (!templateIdPattern.test(id)) return invalidTemplate;
   const result = await requestPayrollTemplate<PayrollTemplateSummary>(`/${encodeURIComponent(id)}?version=${encodeURIComponent(expectedVersion)}`, "DELETE");
   if (result.ok) revalidatePath(payrollTemplatePath);
+  return result;
+}
+
+export async function listPayrollCycleSummaries() {
+  return requestPayrollTemplate<PayrollCycleSummary[]>("/summary", "GET", undefined, "payroll-cycles");
+}
+
+export async function createPayrollCycleAction(input: { templateId: string; templateVersion: number; month: string }) {
+  const result = await requestPayrollTemplate<PayrollCycleSummary>("", "POST", input, "payroll-cycles");
+  if (result.ok) revalidatePath(payrollCyclePath);
   return result;
 }

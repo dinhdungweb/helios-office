@@ -1666,6 +1666,7 @@ model PayrollTemplateVersion {
   columns    Json
   createdAt  DateTime        @default(now())
   template   PayrollTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  cycles     PayrollCycle[]
 
   @@id([templateId, number])
 }
@@ -1677,9 +1678,15 @@ model PayrollCycle {
   periodEnd          DateTime
   status             PayrollStatus @default(draft)
   lockedAttendanceAt DateTime?
+  templateId         String?
+  templateVersion    Int?
+  pinnedTemplate     PayrollTemplateVersion? @relation(fields: [templateId, templateVersion], references: [templateId, number], onDelete: Restrict, onUpdate: Restrict)
   items              PayrollItem[]
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
+
+  @@unique([templateId, periodStart])
+  @@index([templateId, templateVersion])
 }
 
 model PayrollItem {

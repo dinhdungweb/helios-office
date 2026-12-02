@@ -5,6 +5,7 @@ import {
   CaretUp
 } from "@/lib/icons";
 import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
+import { canViewPayrollCycles, payrollCyclePath } from "@/lib/payroll-cycle";
 import { canManagePayroll, payrollTemplatePath } from "@/lib/payroll-template";
 
 type SalaryMonth = {
@@ -110,6 +111,7 @@ export async function SalaryBoard() {
 
         <div className="toolbar-actions">
           {canManagePayroll(account) && <Link className="secondary-button" href={payrollTemplatePath}>Loại bảng lương</Link>}
+          {canViewPayrollCycles(account) && <Link className="secondary-button" href={payrollCyclePath}>Kỳ lương</Link>}
           <button className="salary-year-select" type="button" aria-label="Chọn năm">
             <CalendarBlank size={16} weight="duotone" aria-hidden="true" />
             Chọn năm

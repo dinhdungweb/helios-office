@@ -34,7 +34,8 @@
 
 - Mã mẫu duy nhất và cố định sau khi tạo. Mỗi lần đổi tên hoặc cấu hình cột tạo một bản mới. Chỉ lưu cấu hình, gồm tên, từ khóa, nguồn, công thức, cách tổng hợp và hiển thị trên phiếu. Các giá trị nhập để tính thử không được lưu vào mẫu.
 - Khi lưu, API kiểm tra cú pháp, từ khóa nguồn và thứ tự phụ thuộc. Công thức có đủ hằng số được kiểm tra kết quả ngay. Công thức dùng dữ liệu hệ thống hoặc nhập tay được đánh giá khi có đầu vào. Yêu cầu sửa và ngừng sử dụng phải gửi số phiên bản đang xem. API trả 409 khi phiên bản đó đã cũ.
-- Người có quyền quản lý lương có thể đọc phiên bản cũ, sửa bản mới nhất và ngừng sử dụng mẫu. Audit ghi tài khoản, số phiên bản và trạng thái. Bước tiếp theo là lưu tham chiếu phiên bản đã chọn trên kỳ lương.
+- Người có quyền quản lý lương có thể đọc phiên bản cũ, sửa bản mới nhất và ngừng sử dụng mẫu. Audit ghi tài khoản, số phiên bản và trạng thái.
+- Khi tạo kỳ theo tháng, khóa ngoại ghép trỏ đến mã định danh mẫu và số phiên bản. API từ chối phiên bản đã cũ hoặc mẫu đã ngừng dùng và chỉ cho tạo một kỳ mỗi mẫu mỗi tháng. Kỳ cũ chưa từng có phiên bản vẫn có thể xem trong danh sách. Engine tính lương sẽ đọc cấu hình qua khóa ngoại này.
 
 ## Tính, duyệt và công bố
 
