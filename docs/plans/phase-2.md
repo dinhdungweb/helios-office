@@ -92,7 +92,7 @@ Tổ chức màn hình (2026-10-22): HCNS là nhóm quyền như 1Office, không
 
 | # | Item | Việc | Kiểm tra | Trạng thái |
 |---|---|---|---|---|
-| 24 | – | Nạp một tháng log thật từ máy chấm công, HR chỉnh chính sách theo mục 10 thiết kế, so bảng công với bảng HR tính tay; mỗi chỗ lệch phải giải thích được bằng một cài đặt hoặc thành bug | **Tiêu chí hoàn thành của roadmap** | |
+| 24 | – | Nạp một tháng log thật từ máy chấm công, HR chỉnh chính sách theo mục 10 thiết kế, so bảng công với bảng HR tính tay; mỗi chỗ lệch phải giải thích được bằng một cài đặt hoặc thành bug | **Tiêu chí hoàn thành của roadmap** | Chờ dữ liệu. Ngày 02/12/2026 chưa có máy chấm công và bảng công HR tính tay để đối chiếu. |
 
 ## Rủi ro và cách xử lý
 

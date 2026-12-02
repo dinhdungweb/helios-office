@@ -1,0 +1,49 @@
+# Phase 5 — Thiết kế bảng lương
+
+**Bản nháp kỹ thuật ngày 02/12/2026.** Kế toán và HCNS cần duyệt các quy tắc nghiệp vụ trước khi viết engine. Phase 5 triển khai khi Phase 2, 3 và 4 đã đóng. Task 24 của Phase 2 đang chờ một tháng log máy chấm công và bảng công đối chiếu của HCNS. Giai đoạn thiết kế có thể dùng dữ liệu giả lập. [Roadmap](../roadmap.md#phase-5--lương-bảo-hiểm-thuế) · [Task 24](../plans/phase-2.md#2g-đối-chiếu-và-đóng-phase).
+
+## Dữ liệu đầu vào
+
+| Nguồn | Cách dùng |
+|---|---|
+| Kỳ công đã chốt (AT-17) | Đọc công, giờ làm thêm và ngày nghỉ theo từng ngày trong kỳ lương. Ghi lại từng tháng công và thời điểm chốt. Nếu kỳ lương đi qua hai tháng, kiểm tra đủ cả hai tháng và lấy đúng khoảng ngày. |
+| Hồ sơ lương (PY-07) | Dùng các dòng có hiệu lực tại từng ngày để tách giai đoạn khi nhân sự đổi lương giữa kỳ. Tái sử dụng quy tắc hiệu lực của `SalaryProfilesService.salaryAt`. |
+| Hồ sơ nhân sự và hợp đồng | Xác định khoảng đủ điều kiện tính lương trong kỳ, bao gồm ngày vào, ngày làm việc cuối và các thay đổi hợp đồng có hiệu lực. |
+| Điều chỉnh (PY-13, PY-14) | Chỉ lấy khoản được áp dụng cho kỳ và đã đủ điều kiện duyệt. Lưu nguồn khoản thưởng, phạt và tạm ứng để tránh tính hai lần. |
+| Thuế và bảo hiểm (PY-11, PY-12) | Gắn phiên bản chính sách theo kỳ, dữ liệu người phụ thuộc và căn cứ tính đã được kế toán xác nhận. |
+
+`AttendancePeriod.lockedAt` chỉ có ý nghĩa cùng phạm vi tháng của nó. `PayrollCycle.lockedAttendanceAt` hiện có là một mốc tổng hợp. Đề xuất lưu riêng danh sách tháng công đầu vào và kiểm tra lại các mốc chốt khi chạy job, duyệt và công bố. Nếu tháng công được mở lại sau lần tính nháp, báo kỳ lương cần tính lại. Giữ nguyên phiếu đã công bố, điều chỉnh qua kỳ bổ sung có audit.
+
+## Thành phần và mẫu bảng lương
+
+- **PY-05.** Giữ mã ổn định của các khoản lương/phụ cấp hiện có, thêm khấu trừ và phân biệt nguồn giá trị đến từ hồ sơ, điều chỉnh hay công thức. Khấu trừ là giá trị không âm được trừ khi tính thực nhận. Quyền quản lý hồ sơ lương và quyền cấu hình công thức cần được xác nhận riêng.
+- **PY-06.** Mỗi mẫu có phiên bản. Mẫu kiểm tra công thức trước khi kích hoạt. Kỳ lương đã tính giữ phiên bản mẫu để truy vết. Mẫu tiếp theo dùng phiên bản mới.
+- Công thức tham chiếu mã khoản hoặc biến đầu vào trong danh sách cho phép, dùng số thập phân, phép toán và các hàm có định nghĩa rõ. Không thực thi mã nguồn do người dùng nhập. Phát hiện mã lạ, vòng lặp, chia cho 0 và công thức sai kiểu. Tính theo thứ tự phụ thuộc. Dùng bộ phân tích công thức chung với AT-27, giữ riêng danh sách biến của từng phân hệ.
+- Giữ phép tính trung gian ở dạng thập phân. Cấu hình mốc và cách làm tròn cho từng nhóm tiền sau khi kế toán xác nhận. Lưu ngữ cảnh làm tròn của kỳ để đối chiếu khi cần.
+
+## Tính, duyệt và công bố
+
+1. Tạo kỳ nháp, chọn mẫu và phạm vi nhân sự. Kiểm tra kỳ công, dữ liệu lương, cấu hình và người có dữ liệu thiếu.
+2. Tính theo thứ tự phụ thuộc của mẫu. Xác định khoản thu nhập, căn cứ áp dụng chính sách, khoản khấu trừ và thực nhận. Báo lỗi theo nhân sự và khoản cụ thể khi thiếu dữ liệu, thay vì mặc định đưa về 0.
+3. Mỗi lần tính giữ phiên bản dữ liệu và đầu vào cần tái hiện. Job chạy lại cùng đầu vào phải cho cùng kết quả. Chỉ thay kết quả nháp sau khi lần tính mới hoàn tất. Điều chỉnh tay lưu riêng, có lý do và cảnh báo nếu lần tính lại làm thay đổi căn cứ.
+4. Chốt kết quả, trình duyệt qua engine hiện có, rồi công bố phiếu lương đã duyệt. Nhân viên chỉ thấy phiếu của mình sau công bố. Bên xem bảng lương theo kỳ cần quyền phù hợp, phạm vi dữ liệu và bước xác thực bổ sung nếu chính sách yêu cầu.
+
+## Quyền và dữ liệu nhạy cảm
+
+`PayrollItem` hiện có giá trị tổng dạng `Decimal` và phần chi tiết `payload` dạng JSON. Trước khi ghi bảng lương thật, thiết kế schema phải bao phủ mã hóa tổng tiền và chi tiết, chuyển dữ liệu cũ nếu có và tránh trả trực tiếp hàng Prisma qua API. Tái sử dụng CORE-21 và cơ chế step-up hiện tại của API lương. Audit ghi người thao tác, kỳ và mục thay đổi. Giữ giá trị lương, khóa mã hóa và thông tin người phụ thuộc ngoài nhật ký. [Thiết kế CORE-21](employee-profile-contract.md#6-mã-hoá-dữ-liệu-nhạy-cảm-core-21).
+
+## Các quyết định cần kế toán và HCNS xác nhận
+
+| Quyết định | Nội dung cần chốt |
+|---|---|
+| Kỳ lương và kỳ công | Có kỳ lệch tháng không, ngày chốt, ngày chi trả và xử lý thay đổi sau chốt |
+| Công chuẩn và tính theo tỷ lệ | Căn cứ công chuẩn, ngày vào/ra giữa kỳ, nghỉ có lương hoặc không lương, thay đổi lương giữa kỳ |
+| Làm thêm và điều chỉnh | Cách dùng phút OT đã duyệt, khoản thưởng/phạt, tạm ứng và khoản hồi tố |
+| Thuế, bảo hiểm và làm tròn | Nguồn cấu hình chính thức, ngày hiệu lực, căn cứ tính, mốc làm tròn và bộ kết quả đối chiếu |
+| Quyền và công bố | Người cấu hình công thức, tính, duyệt, công bố, sửa tay, xuất và xem phiếu |
+
+## Kiểm thử trước khi dùng thật
+
+- Dữ liệu giả lập bao phủ người làm đủ kỳ, vào/ra giữa kỳ, đổi lương giữa kỳ, kỳ vắt qua hai tháng công, mở lại kỳ công, thiếu dữ liệu và chạy lại job.
+- Đối chiếu theo từng khoản trên bộ mẫu độc lập do kế toán xác nhận. Thử quyền giữa hai phòng ban và quyền tự xem phiếu sau công bố.
+- Khi có dữ liệu, chạy song song một kỳ lương thật với bảng kế toán và xử lý từng sai lệch trước khi nghiệm thu Phase 5.

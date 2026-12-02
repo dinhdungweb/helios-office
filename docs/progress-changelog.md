@@ -13,7 +13,8 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 ### Phase 4 — Mở PR để review
 
 - Đã mở PR từ `feat/phase-4` vào `main` sau nghiệm thu. PR gồm kết quả kiểm thử và lưu ý triển khai chuyển dữ liệu hồ sơ cũ. [PR #9](https://github.com/dinhdungweb/helios-office/pull/9).
-- Task 24 của Phase 2 còn cần log máy chấm công thật và bảng công HR tính tay của cùng một tháng để đối chiếu.
+- Task 24 của Phase 2 đang chờ dữ liệu. Hiện chưa có máy chấm công và bảng công HR tính tay để đối chiếu cùng một tháng.
+- Đã soạn bản nháp thiết kế Phase 5 để kế toán và HCNS chốt công thức, làm tròn và cách lấy công đã chốt. [Thiết kế bảng lương](design/payroll.md).
 
 ## 2026-12-01
 

@@ -238,7 +238,7 @@ Phase 4 và 6 có thể chạy song song với 2–3 nếu có nhiều người.
 4. Chốt / trình duyệt / công bố (PY-10), phiếu lương + email + phản hồi (PY-15 → PY-17).
 5. Tạm ứng, import/export, bảo mật (PY-14, PY-18, PY-19).
 
-**Thiết kế cần chốt:** `docs/design/payroll.md` — cách biểu diễn công thức, thứ tự tính, làm tròn, kỳ lương lệch tháng, nhân sự vào/ra giữa kỳ.
+**Thiết kế cần chốt:** cách biểu diễn công thức, thứ tự tính, làm tròn, kỳ lương lệch tháng, nhân sự vào/ra giữa kỳ. Có thể rà soát bản nháp trong lúc chờ dữ liệu nghiệm thu Phase 2. [Thiết kế bảng lương](design/payroll.md).
 
 **Tiêu chí hoàn thành:** chạy song song một kỳ lương thật với cách tính hiện tại của kế toán, sai lệch = 0.
 

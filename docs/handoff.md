@@ -33,7 +33,7 @@
    - Môi trường thật: chạy `npm run migrate:profile-data -w @helios/api -- --dry-run` trên bản sao DB trước, rồi chạy thật. Thoát mã 1 nếu còn hồ sơ trùng số (HR xử lý rồi chạy lại).
 2. Chủ dự án xác nhận OT tính theo giờ duyệt. Đối chiếu giờ chấm và đổi ca với đồng nghiệp vẫn còn mở. HR-32 đã chuyển các bộ chọn người sang `GET /directory`. Hai route cũ dùng chung truy vấn tới khi dọn ở Phase 9.
 3. Chưa gửi thử email quy trình qua SMTP thật (AP-26).
-4. **Đóng Phase 2** khi có dữ liệu thật cho task 24.
+4. **Đóng Phase 2** khi có dữ liệu thật cho task 24. Ngày 02/12/2026 chưa có máy chấm công và bảng tính tay của HR. Trong lúc chờ, rà soát [bản nháp thiết kế Phase 5](design/payroll.md) trên nhánh `docs/phase-5-payroll-design`.
 
 ## Dựng môi trường trên máy mới
 
