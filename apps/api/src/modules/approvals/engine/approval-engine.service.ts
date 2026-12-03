@@ -8,8 +8,8 @@ import { ApprovalOrgService } from "./approval-org.service";
 import { resolveApprovers, resolveAudience, type OrgChart, type ResolveResult } from "./approvers";
 import { sanitizeRichText } from "../../../common/html/sanitize-html";
 import { defaultFlow, parseFlow, sanitizeFlow, splitAudience, type FlowDefinition, type FlowNode } from "./flow";
-import { RequestTypeRegistry, REQUEST_TYPE_LABEL, isRequestType, type HandlerContext } from "./request-types";
-import { pickWorkflow, runFrom } from "./runner";
+import { RequestTypeRegistry, REQUEST_TYPE_LABEL, REQUEST_WORKFLOW_OBJECT, isRequestType, isRequestWorkflowType, type HandlerContext } from "./request-types";
+import { pickRequestWorkflow, runFrom } from "./runner";
 import { WorkflowEmailService } from "./workflow-email.service";
 
 type Tx = Prisma.TransactionClient;
@@ -74,10 +74,10 @@ export class ApprovalEngineService {
       throw new ConflictException("Chỉ gửi được đơn nháp hoặc đơn bị trả lại.");
     }
     const workflows = await tx.approvalWorkflowDefinition.findMany({
-      where: { status: "active", objectType: request.type },
-      select: { id: true, objectType: true, subObject: true, status: true, updatedAt: true, currentVersion: true }
+      where: { status: "active", objectType: isRequestWorkflowType(request.type) ? { in: [request.type, REQUEST_WORKFLOW_OBJECT] } : request.type },
+      select: { id: true, objectType: true, subObject: true, requestTypes: true, status: true, updatedAt: true, currentVersion: true }
     });
-    const picked = pickWorkflow(workflows, request.type, request.subType);
+    const picked = pickRequestWorkflow(workflows, request.type, request.subType);
     const version = picked
       ? await tx.approvalWorkflowVersion.findUnique({ where: { workflowId_version: { workflowId: picked.id, version: picked.currentVersion } } })
       : null;

@@ -1285,6 +1285,7 @@ model ApprovalWorkflowDefinition {
   status                            ApprovalWorkflowStatus    @default(active)
   objectType                        String
   subObject                         String                    @default("all")
+  requestTypes                      String[]                  @default([])
   versionMode                       Boolean                   @default(true)
   approvalType                      String                    @default("workflow")
   followerId                        String?

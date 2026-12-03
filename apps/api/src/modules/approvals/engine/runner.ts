@@ -1,6 +1,7 @@
 import type { ResolveResult } from "./approvers";
 import { evaluateCondition, type ConditionRecord } from "./conditions";
 import { conditionSlots, outgoing, type FlowDefinition, type FlowNode } from "./flow";
+import { isRequestWorkflowType, REQUEST_WORKFLOW_OBJECT } from "./request-types";
 
 // Walks a workflow diagram from a node until it reaches an approval step that needs people or an
 // end node (docs/design/approval-engine.md §5.3). Pure: approver resolution is passed in.
@@ -116,5 +117,18 @@ export function pickWorkflow<T extends WorkflowCandidate>(candidates: T[], type:
     const rightExact = subType && right.subObject === subType ? 1 : 0;
     return rightExact - leftExact || right.updatedAt.getTime() - left.updatedAt.getTime();
   });
+  return matching[0] ?? null;
+}
+
+export function pickRequestWorkflow<T extends WorkflowCandidate & { requestTypes?: string[] }>(
+  candidates: T[], type: string, subType: string | null | undefined
+): T | null {
+  const specific = pickWorkflow(candidates, type, subType);
+  if (specific || !isRequestWorkflowType(type)) return specific;
+
+  const matching = candidates.filter((item) => item.status === "active" && item.objectType === REQUEST_WORKFLOW_OBJECT &&
+    (item.requestTypes?.length === 0 || item.requestTypes?.includes(type)));
+  matching.sort((left, right) => (right.requestTypes?.length ? 1 : 0) - (left.requestTypes?.length ? 1 : 0) ||
+    right.updatedAt.getTime() - left.updatedAt.getTime());
   return matching[0] ?? null;
 }

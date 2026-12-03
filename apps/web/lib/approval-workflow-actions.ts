@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { REQUEST_WORKFLOW_OBJECT } from "@/lib/approval-workflow-scope";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
 
@@ -69,6 +70,7 @@ function readWorkflowForm(formData: FormData): { payload: Record<string, unknown
       status: requestedStatus,
       objectType,
       subObject: String(formData.get("subObject") ?? "").trim() || "all",
+      ...(objectType === REQUEST_WORKFLOW_OBJECT ? { requestTypes: formData.getAll("requestTypes") } : {}),
       versionMode: checked(formData, "versionMode"),
       approvalType,
       followerId: String(formData.get("followerId") ?? "") || undefined,

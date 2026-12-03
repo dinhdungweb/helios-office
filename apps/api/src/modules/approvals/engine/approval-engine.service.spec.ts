@@ -181,6 +181,25 @@ function setup(flow: FlowDefinition | null = twoSteps) {
 }
 
 describe("ApprovalEngineService", () => {
+  it.each([
+    ["leave", "group-v2"],
+    ["overtime", "group-v2"],
+    ["absence", null],
+    ["payroll_cycle", null]
+  ])("pins the shared version for %s only when it belongs to a selected request type", async (type, expectedVersion) => {
+    const { db, submit, request } = setup(null);
+    request().type = type;
+    db.workflows.push({
+      id: "group", objectType: "requests", subObject: "all", status: "active",
+      currentVersion: 2, requestTypes: ["leave", "overtime"], updatedAt: new Date()
+    });
+    db.versions.push({ id: "group-v2", workflowId: "group", version: 2, flowDefinition: twoSteps, settings: {} });
+
+    await submit();
+
+    expect(request()).toMatchObject({ workflowVersionId: expectedVersion, usedDefaultWorkflow: expectedVersion === null });
+  });
+
   it("submits to the matching workflow version and opens the first step", async () => {
     const { db, submit, openStep, request, handler, notifications } = setup();
 

@@ -5,6 +5,7 @@ import { RequestDetailBoard } from "@/components/user/request-detail-board";
 import { RequestsBoard, type RequestWorkspaceTab } from "@/components/user/requests-board";
 import { ErrorState } from "@/components/ui/primitives";
 import { UserFrame } from "@/components/user/user-frame";
+import { REQUEST_WORKFLOW_LIST } from "@/lib/approval-workflow-scope";
 import { getRequestAccess, getRequestDetail, getRequestList, getRequestTimeline } from "@/lib/request-api";
 import type { RequestBox } from "@/lib/request-format";
 import { cleanRequestFilters, requestTypes, requestUrl, requestView, type RequestParams } from "@/lib/request-workspace";
@@ -55,7 +56,7 @@ export default async function UserRequestsPage({ searchParams }: UserRequestsPag
   const tabs: RequestWorkspaceTab[] = type ? [{ key: active, box, status: filters.status, group: filters.statusGroup, label: "Tất cả" }] : scopedTabs;
   const closeUrl = requestUrl(params, { request: undefined, tab: undefined });
   const settingsHref = access.canManageLeave ? "/user/requests/settings/leave-types"
-    : access.canManageWorkflows ? "/admin/settings/approval-workflows" : undefined;
+    : access.canManageWorkflows ? REQUEST_WORKFLOW_LIST : undefined;
   const title = type ? <><Link href={requestUrl(params, { type: undefined, box: defaultBox, status: undefined, group: undefined,
     page: undefined, request: undefined, tab: undefined })}>Danh sách đơn từ</Link> / {type.label} năm {filters.year}</>
     : `Danh sách đơn từ năm ${filters.year}`;

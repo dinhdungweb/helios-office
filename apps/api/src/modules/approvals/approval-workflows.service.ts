@@ -4,6 +4,7 @@ import { AuditService } from "../../common/audit/audit.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import type { CreateApprovalWorkflowDto, UpdateApprovalWorkflowDto } from "./approval-workflows.dto";
 import { parseFlow, sanitizeFlow, validateFlow } from "./engine/flow";
+import { REQUEST_WORKFLOW_OBJECT } from "./engine/request-types";
 
 const PEOPLE = {
   follower: { select: { id: true, fullName: true, avatarUrl: true } },
@@ -30,6 +31,12 @@ function settingsOf(workflow: Pick<ApprovalWorkflowDefinition, (typeof SETTING_F
 
 function json(value: unknown) {
   return value === null || value === undefined ? undefined : (JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue);
+}
+
+function workflowScope(objectType: string, subObject: string | undefined, requestTypes: string[] = []) {
+  if (objectType === REQUEST_WORKFLOW_OBJECT) return { objectType, subObject: "all", requestTypes };
+  if (requestTypes.length) throw new BadRequestException("Chỉ chọn nhiều loại đơn khi đối tượng là Đơn từ.");
+  return { objectType, subObject: subObject || "all", requestTypes };
 }
 
 // Approval workflow definitions (AP-01 → AP-08, AP-25). The engine runs ApprovalWorkflowVersion
@@ -67,6 +74,7 @@ export class ApprovalWorkflowsService {
 
   async create(dto: CreateApprovalWorkflowDto, actorId?: string) {
     const flow = this.checkedFlow(dto.flowDefinition, dto.status === "active");
+    const scope = workflowScope(dto.objectType, dto.subObject, dto.requestTypes ?? []);
 
     const workflow = await this.prisma
       .$transaction(async (tx) => {
@@ -75,8 +83,7 @@ export class ApprovalWorkflowsService {
             code: dto.code?.trim() || null,
             name: dto.name.trim(),
             status: dto.status,
-            objectType: dto.objectType,
-            subObject: dto.subObject || "all",
+            ...scope,
             versionMode: dto.versionMode ?? true,
             approvalType: dto.approvalType || "workflow",
             followerId: dto.followerId || null,
@@ -112,12 +119,20 @@ export class ApprovalWorkflowsService {
     const flow = dto.flowDefinition !== undefined ? this.checkedFlow(dto.flowDefinition, nextStatus === "active") : null;
     if (!flow && dto.status === "active" && before.status !== "active") this.checkedFlow(before.flowDefinition, true);
 
+    const scopeChanged = dto.objectType !== undefined || dto.subObject !== undefined || dto.requestTypes !== undefined;
+    const objectType = dto.objectType ?? before.objectType;
+    const sameObject = objectType === before.objectType;
+    const scope = scopeChanged ? workflowScope(
+      objectType,
+      dto.subObject ?? before.subObject,
+      dto.requestTypes ?? (sameObject ? before.requestTypes : undefined)
+    ) : undefined;
+
     const data: Prisma.ApprovalWorkflowDefinitionUncheckedUpdateInput = {
       ...(dto.code !== undefined ? { code: dto.code?.trim() || null } : {}),
       ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
       ...(dto.status !== undefined ? { status: dto.status } : {}),
-      ...(dto.objectType !== undefined ? { objectType: dto.objectType } : {}),
-      ...(dto.subObject !== undefined ? { subObject: dto.subObject || "all" } : {}),
+      ...scope,
       ...(dto.versionMode !== undefined ? { versionMode: dto.versionMode } : {}),
       ...(dto.approvalType !== undefined ? { approvalType: dto.approvalType || "workflow" } : {}),
       ...(dto.followerId !== undefined ? { followerId: dto.followerId || null } : {}),
@@ -166,6 +181,7 @@ export class ApprovalWorkflowsService {
         status: "draft",
         objectType: source.objectType,
         subObject: source.subObject,
+        requestTypes: source.requestTypes,
         versionMode: source.versionMode,
         approvalType: source.approvalType,
         followerId: source.followerId ?? undefined,

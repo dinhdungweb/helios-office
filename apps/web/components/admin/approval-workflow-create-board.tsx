@@ -9,6 +9,7 @@ import type { DepartmentRecord } from "@/lib/org-chart-api";
 import type { JobPositionRecord, JobTitleRecord } from "@/lib/position-title-api";
 import { createApprovalWorkflowAction, updateApprovalWorkflowAction, type ApprovalWorkflowFormState } from "@/lib/approval-workflow-actions";
 import type { ApprovalWorkflowDetail } from "@/lib/approval-workflow-api";
+import { REQUEST_WORKFLOW_LIST, REQUEST_WORKFLOW_OBJECT, REQUEST_WORKFLOW_TYPES } from "@/lib/approval-workflow-scope";
 import { uploadWorkflowAttachmentAction } from "@/lib/workflow-attachment-actions";
 import { ArrowRight, ArrowSquareOut, Bell, BookmarkSimple, CaretDown, CheckCircle, CurvePath, EnvelopeSimple, FitToScreen, FlowConnection, MagnifyingGlass, Network, Paperclip, Plus, ShieldCheck, SquaresFour, User, WarningCircle, X } from "@/lib/icons";
 
@@ -44,6 +45,12 @@ const workflowObjectGroups: WorkflowPickerGroup[] = [{
     { value: "resignation", label: "Đơn xin thôi việc" }
   ]
 }, { label: "Bảng lương", options: [{ value: "payroll_cycle", label: "Bảng lương" }] }];
+
+const groupedRequestOption = { value: REQUEST_WORKFLOW_OBJECT, label: "Đơn từ" };
+const workflowTargetGroups = workflowObjectGroups.map((group) => group.label === "Đơn từ"
+  ? { options: [groupedRequestOption] }
+  : group
+);
 
 // Leave types seeded by migration 20261126010000_approval_engine; "Tất cả" when left empty.
 const leaveSubObjectGroups: WorkflowPickerGroup[] = [{
@@ -1871,13 +1878,62 @@ function canvasFromFlow(flow: Record<string, unknown>): LoadedCanvas {
   };
 }
 
+function WorkflowRequestTypePicker({ value, onChange }: { value: string[]; onChange: (value: string[]) => void }) {
+  const picker = useRef<HTMLDetailsElement>(null);
+  const selected = REQUEST_WORKFLOW_TYPES.filter(({ type }) => value.includes(type));
+  useEffect(() => {
+    const closeOutside = (event: PointerEvent) => {
+      if (picker.current?.open && !picker.current.contains(event.target as Node)) picker.current.open = false;
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, []);
+  return (
+    <details
+      className="approval-workflow-floating-field approval-workflow-request-picker has-value"
+      ref={picker}
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && event.currentTarget.open) {
+          event.preventDefault();
+          event.currentTarget.open = false;
+          event.currentTarget.querySelector("summary")?.focus();
+        }
+      }}
+    >
+      <summary aria-labelledby="workflow-request-types-label workflow-request-types-value">
+        <span id="workflow-request-types-label">Đối tượng con</span>
+        <span id="workflow-request-types-value" className="approval-workflow-request-picker-value">
+          {selected.length ? selected.map(({ type, label }) => <span key={type}>{label}</span>) : "Tất cả loại đơn"}
+        </span>
+        <CaretDown size={16} aria-hidden="true" />
+      </summary>
+      {value.map((type) => <input key={type} name="requestTypes" type="hidden" value={type} />)}
+      <div className="approval-workflow-flow-picker-menu approval-workflow-request-options" role="group" aria-labelledby="workflow-request-types-label">
+        <FormCheckbox checked={value.length === 0} label="Tất cả loại đơn" onChange={() => onChange([])} />
+        {REQUEST_WORKFLOW_TYPES.map(({ type, label }) => (
+          <FormCheckbox
+            checked={value.includes(type)}
+            key={type}
+            label={label}
+            onChange={(event) => onChange(event.target.checked ? [...value, type] : value.filter((item) => item !== type))}
+          />
+        ))}
+      </div>
+    </details>
+  );
+}
+
 export function ApprovalWorkflowCreateBoard({
   employees,
   departments = [],
   positions = [],
   titles = [],
   initial = null,
-  newPayroll = false
+  newPayroll = false,
+  requestScope = false
 }: {
   employees: EmployeeDirectoryRecord[];
   departments?: DepartmentRecord[];
@@ -1886,16 +1942,24 @@ export function ApprovalWorkflowCreateBoard({
   // Editing an existing workflow (AP-04).
   initial?: ApprovalWorkflowDetail | null;
   newPayroll?: boolean;
+  requestScope?: boolean;
 }) {
+  const [formPanel, setFormPanel] = useState<"general" | "secondary">("general");
   const [loaded] = useState<LoadedCanvas | null>(() => (initial ? canvasFromFlow(initial.flowDefinition) : null));
-  const [activeTab, setActiveTab] = useState<"general" | "flow">(initial ? "flow" : "general");
-  const [displayStatus, setDisplayStatus] = useState(initial ? (initial.status === "active" ? "active" : "inactive") : "");
+  const [displayStatus, setDisplayStatus] = useState(!initial || initial.status === "active" ? "active" : "inactive");
   const [followerId, setFollowerId] = useState(initial?.followerId ?? "");
   const [followerSearch, setFollowerSearch] = useState("");
   const [isFollowerOpen, setIsFollowerOpen] = useState(false);
-  const [objectType, setObjectType] = useState(initial?.objectType ?? (newPayroll ? "payroll_cycle" : ""));
+  const [objectType, setObjectType] = useState(initial?.objectType ?? (newPayroll ? "payroll_cycle" : requestScope ? REQUEST_WORKFLOW_OBJECT : ""));
+  const [requestTypes, setRequestTypes] = useState(initial?.requestTypes ?? []);
+  const legacyRequest = REQUEST_WORKFLOW_TYPES.find(({ type }) => type === initial?.objectType);
+  const availableGroups = requestScope ? [{ options: [groupedRequestOption] }] : workflowTargetGroups;
+  const objectGroups = legacyRequest ? [...availableGroups, { options: [{ value: legacyRequest.type, label: legacyRequest.label }] }] : availableGroups;
+  const listHref = newPayroll || initial?.objectType === "payroll_cycle"
+    ? "/apps/payroll/settings?section=workflows"
+    : requestScope ? REQUEST_WORKFLOW_LIST : "/admin/settings/approval-workflows";
   const [subObject, setSubObject] = useState(initial && initial.subObject !== "all" ? initial.subObject : "");
-  const [approvalType, setApprovalType] = useState(initial?.approvalType ?? "");
+  const [approvalType, setApprovalType] = useState(initial?.approvalType || "workflow");
   const [isNodePaletteOpen, setIsNodePaletteOpen] = useState(false);
   const [workflowNodes, setWorkflowNodes] = useState<WorkflowCanvasNode[]>(loaded?.nodes ?? []);
   const [workflowEdges, setWorkflowEdges] = useState<WorkflowCanvasEdge[]>(loaded?.edges ?? []);
@@ -2071,8 +2135,8 @@ export function ApprovalWorkflowCreateBoard({
   }, [startNodePosition, updateWorkflowEdgePaths, workflowNodes]);
 
   useEffect(() => {
-    if (state.ok) window.location.assign(newPayroll || initial?.objectType === "payroll_cycle" ? "/apps/payroll/settings?section=workflows" : "/admin/settings/approval-workflows");
-  }, [state.ok, newPayroll, initial?.objectType]);
+    if (state.ok) window.location.assign(listHref);
+  }, [state.ok, listHref]);
 
   useEffect(() => {
     if (!isFollowerOpen) return;
@@ -2514,22 +2578,55 @@ export function ApprovalWorkflowCreateBoard({
   const contextMenuNode = workflowNodes.find((node) => node.id === nodeContextMenu?.nodeId);
   const canUndoWorkflow = historyVersion >= 0 && undoStackRef.current.length > 0;
   const canRedoWorkflow = historyVersion >= 0 && redoStackRef.current.length > 0;
+  const subObjectGroups = objectType === "decision" ? decisionSubObjectGroups : objectType === "leave" ? leaveSubObjectGroups : null;
 
   return (
     <section className="approval-workflow-create-card" aria-labelledby="approval-workflow-create-title">
       <h2 className="sr-only" id="approval-workflow-create-title">{initial ? "Sửa quy trình " + initial.name : "Tạo mới quy trình duyệt"}</h2>
-      <form action={formAction} className="approval-workflow-form">
-        <div className="approval-workflow-form-tabs" role="tablist" aria-label="Các bước cấu hình quy trình">
-          <button className={activeTab === "general" ? "is-active" : undefined} type="button" role="tab" aria-selected={activeTab === "general"} onClick={() => setActiveTab("general")}>Thông tin chung</button>
-          <button className={activeTab === "flow" ? "is-active" : undefined} type="button" role="tab" aria-selected={activeTab === "flow"} onClick={() => setActiveTab("flow")}>Cài đặt quy trình</button>
+      <form
+        action={formAction}
+        className="approval-workflow-form"
+        onInvalidCapture={(event) => {
+          if (formPanel !== "secondary" || !(event.target instanceof HTMLElement)) return;
+          const field = event.target;
+          setFormPanel("general");
+          requestAnimationFrame(() => field.focus());
+        }}
+      >
+        <div className="approval-workflow-form-tabs" role="tablist" aria-label="Cài đặt quy trình" onKeyDown={(event) => {
+          if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+          event.preventDefault();
+          const next = event.key === "Home" ? "general" : event.key === "End" ? "secondary" : formPanel === "general" ? "secondary" : "general";
+          setFormPanel(next);
+          event.currentTarget.querySelector<HTMLButtonElement>(`#approval-workflow-tab-${next}`)?.focus();
+        }}>
+          {(["general", "secondary"] as const).map((panel) => (
+            <button
+              aria-controls={`approval-workflow-panel-${panel}`}
+              aria-selected={formPanel === panel}
+              className={formPanel === panel ? "is-active" : undefined}
+              id={`approval-workflow-tab-${panel}`}
+              key={panel}
+              role="tab"
+              tabIndex={formPanel === panel ? 0 : -1}
+              type="button"
+              onClick={() => setFormPanel(panel)}
+            >
+              {panel === "general" ? "Thông tin chung" : "Nâng cao"}
+            </button>
+          ))}
         </div>
-
-        <div className={activeTab === "general" ? "approval-workflow-form-panel is-active" : "approval-workflow-form-panel"} role="tabpanel">
+        <div
+          className="approval-workflow-form-panel"
+          id="approval-workflow-panel-general"
+          role="tabpanel"
+          aria-labelledby="approval-workflow-tab-general"
+          hidden={formPanel !== "general"}
+        >
           <h3><CaretDown size={17} aria-hidden="true" /> Thông tin chung</h3>
-          <div className="approval-workflow-field-grid">
+          <div className="approval-workflow-field-grid approval-workflow-identity-fields">
             <label className="approval-workflow-floating-field"><span>Mã quy trình</span><input name="code" placeholder="Mã quy trình" defaultValue={initial?.code ?? ""} /></label>
-            <label className={`approval-workflow-floating-field approval-workflow-select${displayStatus ? " has-value" : ""}`}><span>Trạng thái <b aria-hidden="true">*</b></span><select name="displayStatus" required value={displayStatus} onChange={(event) => setDisplayStatus(event.target.value)}><option value="" disabled hidden></option><option value="active">Hoạt động</option><option value="inactive">Tạm dừng</option></select><CaretDown size={16} aria-hidden="true" /></label>
-            <label className="approval-workflow-floating-field is-wide"><span>Tên quy trình <b aria-hidden="true">*</b></span><input name="name" placeholder="Tên quy trình" required minLength={2} defaultValue={initial?.name ?? ""} />{initial ? <input name="id" type="hidden" value={initial.id} /> : null}</label>
+            <label className="approval-workflow-floating-field"><span>Tên quy trình <b aria-hidden="true">*</b></span><input name="name" placeholder="Tên quy trình" required minLength={2} defaultValue={initial?.name ?? ""} />{initial ? <input name="id" type="hidden" value={initial.id} /> : null}</label>
             <div
               className={`approval-workflow-floating-field approval-workflow-follower-picker is-wide${followerId || isFollowerOpen ? " has-value" : ""}${isFollowerOpen ? " is-open" : ""}`}
               ref={followerPickerRef}
@@ -2611,26 +2708,9 @@ export function ApprovalWorkflowCreateBoard({
             </div>
           </div>
 
-          <div className="approval-workflow-options">
-            <FormCheckbox defaultChecked={initial?.showFlowInObject ?? false} name="showFlowInObject" label="Hiển thị quy trình trong đối tượng" />
-            <FormCheckbox defaultChecked={initial?.allowAttachmentsAfterApproved ?? false} name="allowAttachmentsAfterApproved" label="Cho phép đính kèm thêm tài liệu khi bản ghi đã duyệt" />
-            <FormCheckbox defaultChecked={initial?.allowDocumentChangesAfterApproved ?? false} name="allowDocumentChangesAfterApproved" label="Cho phép sửa, xóa tài liệu khi đã duyệt" />
-            <FormCheckbox defaultChecked={initial?.allowDiscussionAfterApproved ?? true} name="allowDiscussionAfterApproved" label="Cho phép thêm, sửa, xóa thảo luận khi bản ghi đã duyệt" />
-          </div>
-
-          <fieldset className="approval-workflow-overdue-options">
-            <legend><CaretDown size={17} aria-hidden="true" /> Cài đặt khi bước duyệt quá hạn</legend>
-            <label><input defaultChecked={initial?.overdueAction === "auto_approve"} type="radio" name="overdueAction" value="auto_approve" /> Hệ thống tự động duyệt và chuyển sang bước tiếp theo</label>
-            <label><input defaultChecked={initial?.overdueAction === "auto_reject"} type="radio" name="overdueAction" value="auto_reject" /> Hệ thống tự động không duyệt</label>
-            <label><input defaultChecked={initial?.overdueAction === "substitute"} type="radio" name="overdueAction" value="substitute" /> Chuyển cho người duyệt thay thế</label>
-            <label><input defaultChecked={!initial || !["auto_approve", "auto_reject", "substitute"].includes(initial.overdueAction)} type="radio" name="overdueAction" value="none" /> Không áp dụng xử lý</label>
-          </fieldset>
-        </div>
-
-        <div className={activeTab === "flow" ? "approval-workflow-form-panel is-active" : "approval-workflow-form-panel"} role="tabpanel">
           <div className="approval-workflow-flow-fields">
             <ApprovalWorkflowPicker
-              groups={workflowObjectGroups}
+              groups={objectGroups}
               id="approval-workflow-object-type"
               label="Đối tượng"
               name="objectType"
@@ -2642,18 +2722,19 @@ export function ApprovalWorkflowCreateBoard({
                 setSubObject("");
               }}
             />
-            {objectType !== "personnel_profile" && objectType !== "payroll_cycle" ? (
+            {objectType === REQUEST_WORKFLOW_OBJECT ? (
+              <WorkflowRequestTypePicker value={requestTypes} onChange={setRequestTypes} />
+            ) : objectType !== "personnel_profile" && objectType !== "payroll_cycle" ? (
               <ApprovalWorkflowPicker
-                emptyMessage="Hãy chọn đối tượng trước"
-                groups={objectType === "decision" ? decisionSubObjectGroups : objectType === "leave" ? leaveSubObjectGroups : []}
+                groups={subObjectGroups ?? []}
                 id="approval-workflow-sub-object"
                 label="Đối tượng con"
                 name="subObject"
-                placeholder="Chọn đối tượng con"
+                placeholder="Tất cả"
                 value={subObject}
                 onValueChange={setSubObject}
               />
-            ) : null}
+            ) : <input name="subObject" type="hidden" value={subObject} />}
             <ApprovalWorkflowPicker
               groups={approvalTypeGroups}
               id="approval-workflow-approval-type"
@@ -2668,6 +2749,7 @@ export function ApprovalWorkflowCreateBoard({
             <input name="flowDefinition" readOnly type="hidden" value={JSON.stringify(flowDefinition)} />
           </div>
 
+          <h3 className="approval-workflow-diagram-title"><CaretDown size={17} aria-hidden="true" /> Cài đặt quy trình</h3>
           <div className="approval-workflow-toolbar-shell" ref={nodePaletteRef}>
             <div className="approval-workflow-toolbar" aria-label="Công cụ sơ đồ">
               <div>
@@ -2840,6 +2922,34 @@ export function ApprovalWorkflowCreateBoard({
           </div>
         </div>
 
+        <div className="approval-workflow-form-panel" id="approval-workflow-panel-secondary" role="tabpanel" aria-labelledby="approval-workflow-tab-secondary" hidden={formPanel !== "secondary"}>
+          <h3><CaretDown size={17} aria-hidden="true" /> Cài đặt hiển thị và quyền</h3>
+          <div className="approval-workflow-field-grid">
+            <label className="approval-workflow-floating-field approval-workflow-select is-wide has-value">
+              <span>Trạng thái</span>
+              <select name="displayStatus" value={displayStatus} onChange={(event) => setDisplayStatus(event.target.value)}>
+                <option value="active">Hoạt động</option>
+                <option value="inactive">Tạm dừng</option>
+              </select>
+              <CaretDown size={16} aria-hidden="true" />
+            </label>
+          </div>
+          <div className="approval-workflow-options">
+            <FormCheckbox defaultChecked={initial?.showFlowInObject ?? false} name="showFlowInObject" label="Hiển thị quy trình trong đối tượng" />
+            <FormCheckbox defaultChecked={initial?.allowAttachmentsAfterApproved ?? false} name="allowAttachmentsAfterApproved" label="Cho phép đính kèm thêm tài liệu khi bản ghi đã duyệt" />
+            <FormCheckbox defaultChecked={initial?.allowDocumentChangesAfterApproved ?? false} name="allowDocumentChangesAfterApproved" label="Cho phép sửa, xóa tài liệu khi đã duyệt" />
+            <FormCheckbox defaultChecked={initial?.allowDiscussionAfterApproved ?? true} name="allowDiscussionAfterApproved" label="Cho phép thêm, sửa, xóa thảo luận khi bản ghi đã duyệt" />
+          </div>
+
+          <fieldset className="approval-workflow-overdue-options">
+            <legend><CaretDown size={17} aria-hidden="true" /> Cài đặt khi bước duyệt quá hạn</legend>
+            <label><input defaultChecked={initial?.overdueAction === "auto_approve"} type="radio" name="overdueAction" value="auto_approve" /> Hệ thống tự động duyệt và chuyển sang bước tiếp theo</label>
+            <label><input defaultChecked={initial?.overdueAction === "auto_reject"} type="radio" name="overdueAction" value="auto_reject" /> Hệ thống tự động không duyệt</label>
+            <label><input defaultChecked={initial?.overdueAction === "substitute"} type="radio" name="overdueAction" value="substitute" /> Chuyển cho người duyệt thay thế</label>
+            <label><input defaultChecked={!initial || !["auto_approve", "auto_reject", "substitute"].includes(initial.overdueAction)} type="radio" name="overdueAction" value="none" /> Không áp dụng xử lý</label>
+          </fieldset>
+        </div>
+
         {state.error ? (
           <div className="approval-workflow-form-error" role="alert">
             <p>{state.error}</p>
@@ -2848,7 +2958,7 @@ export function ApprovalWorkflowCreateBoard({
         ) : null}
         <footer className="approval-workflow-form-actions">
           <button className="primary-button" disabled={isPending} name="intent" value="active" type="submit">{isPending ? "ĐANG LƯU" : "CẬP NHẬT"}</button>
-          <a className="secondary-button" href={newPayroll || initial?.objectType === "payroll_cycle" ? "/apps/payroll/settings?section=workflows" : "/admin/settings/approval-workflows"}>HỦY BỎ</a>
+          <a className="secondary-button" href={listHref}>HỦY BỎ</a>
           <button className="secondary-button" disabled={isPending} name="intent" value="draft" type="submit">LƯU NHÁP</button>
         </footer>
       </form>

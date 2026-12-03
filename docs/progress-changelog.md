@@ -10,6 +10,14 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ## 2026-12-03
 
+### AP-27 — Gộp nhiều loại đơn trong một quy trình duyệt
+
+- Đối chiếu bằng Safari với vai trò quản trị trên 1Office Trial. Tạo mới từ cài đặt Đơn từ chọn sẵn đối tượng Đơn từ. Ô Đối tượng con cho phép chọn nhiều loại đơn, hiển thị các loại đã chọn và giữ danh sách mở khi chọn. Thông tin và sơ đồ ở Thông tin chung, tùy chọn quyền và xử lý quá hạn ở Nâng cao. Đã mở cấu hình một bước duyệt trên Trial và thoát mà không lưu.
+- Helios có điểm vào Đơn từ → Cài đặt → Quy trình duyệt. Tạo mới chọn sẵn Đơn từ và Quy trình duyệt. Sơ đồ nằm cùng Thông tin chung. Các tùy chọn riêng nằm ở tab Nâng cao. Helios dùng các loại đơn hiện có và chọn người duyệt theo từng bước. Trường Người duyệt tối cao của Trial chưa có nghiệp vụ tương ứng.
+- Migration lưu danh sách loại đơn trên một định nghĩa. Quy trình riêng theo loại hoặc loại nghỉ được ưu tiên. Nếu không có quy trình riêng, nhóm liệt kê loại đơn được ưu tiên trước nhóm Tất cả loại đơn. Những đơn đang chạy giữ phiên bản đã gắn. Quyết định nhân sự, hồ sơ và Bảng lương xử lý theo phạm vi riêng.
+- Safari dev đã đi từ Cài đặt loại nghỉ đến danh sách, tạo một bản nháp cho Đơn xin nghỉ và Đơn làm thêm, mở lại, chuyển sang Nâng cao và lưu tùy chọn hiển thị. API xác nhận giữ cả hai loại đơn khi lưu, cập nhật và nhân bản, chặn phạm vi sai và yêu cầu đăng nhập. Kiểm thử engine xác nhận hai loại đã chọn dùng cùng phiên bản và các loại ngoài phạm vi không được gắn. Đã áp migration trên DB dev và dọn bản nháp thử.
+- Bố cục Thông tin chung và Nâng cao dùng chung cho Đơn từ, Nhân sự và Bảng lương. Chỉ đối tượng Đơn từ có ô chọn nhiều loại đơn. Dùng kiểu tab, nút, bảng và công cụ sơ đồ của Helios.
+
 ### AP-01 / AP-04 / AP-07 / AP-08 — Thao tác trên danh sách quy trình duyệt
 
 - Đối chiếu 1Office Trial ở Cài đặt → Quy trình duyệt của Nhân sự và Đơn từ. Trial hiển thị các cột dữ liệu đến Người cập nhật và mở thao tác bằng chuột phải trên dòng. Helios chuyển Cập nhật, Kích hoạt hoặc Tạm dừng và Nhân bản vào menu theo dòng, cũng có nút ba chấm cạnh tên quy trình để mở bằng bàn phím hoặc cảm ứng.

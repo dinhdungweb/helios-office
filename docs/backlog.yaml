@@ -1196,6 +1196,13 @@ modules:
         status: done
         note: "Node email gửi email thật (To / CC / BCC theo người trong sơ đồ, nội dung đã lọc, link tới đơn) qua hàng đợi email; đính kèm tối đa 5 file (purpose workflow_attachment, thuộc quy trình, tổng 20 MB), worker đọc từ MinIO. Tải file trong màn thiết kế khi quy trình đã lưu; bỏ khỏi danh sách không xoá file (phiên bản cũ có thể còn dùng). Chưa gửi thử qua SMTP thật"
         depends: [CORE-11]
+      - id: AP-27
+        title: Một quy trình duyệt áp dụng cho nhiều loại Đơn từ
+        status: done
+        api: ["GET /approval-workflows", "POST /approval-workflows", "PATCH /approval-workflows/:id", "POST /approval-workflows/:id/duplicate"]
+        ui: ["/user/requests/settings/leave-types", "/admin/settings/approval-workflows", "/admin/settings/approval-workflows/new", "/admin/settings/approval-workflows/[id]"]
+        depends: [AP-02, AP-04, AP-10]
+        note: "Đối tượng Đơn từ chọn được nhiều loại đơn trong cùng quy trình. Danh sách rỗng áp dụng mọi loại đơn hỗ trợ. Quy trình riêng theo loại hoặc loại nghỉ được ưu tiên, còn đơn đang chạy giữ phiên bản đã gắn."
   - code: PY
     name: Lương, bảo hiểm, thuế
     phase: 5

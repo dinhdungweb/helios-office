@@ -8,6 +8,7 @@ export type ApprovalWorkflowRecord = {
   status: "draft" | "active" | "archived";
   objectType: string;
   subObject: string;
+  requestTypes?: string[];
   versionMode: boolean;
   approvalType: string;
   showFlowInObject: boolean;

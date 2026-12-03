@@ -8,6 +8,15 @@ import type { AuthenticatedUser } from "../../auth/auth.types";
 export const REQUEST_TYPES = ["leave", "absence", "overtime", "checkin_out", "shift_change", "resignation", "business_trip", "proposal", "personnel_decision", "profile_change", "payroll_cycle"] as const;
 export type RequestType = (typeof REQUEST_TYPES)[number];
 
+export const REQUEST_WORKFLOW_OBJECT = "requests";
+export const REQUEST_WORKFLOW_TYPES = REQUEST_TYPES.filter((type) =>
+  type !== "personnel_decision" && type !== "profile_change" && type !== "payroll_cycle"
+);
+
+export function isRequestWorkflowType(value: string) {
+  return REQUEST_WORKFLOW_TYPES.some((type) => type === value);
+}
+
 // Prefix of the request code, e.g. NP-2026-000123.
 export const REQUEST_CODE_PREFIX: Record<RequestType, string> = {
   leave: "NP",

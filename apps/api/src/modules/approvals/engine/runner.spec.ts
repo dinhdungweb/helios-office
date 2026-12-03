@@ -1,6 +1,6 @@
 import type { ResolveResult } from "./approvers";
 import type { FlowDefinition, FlowNode } from "./flow";
-import { hasLaterApproval, pickWorkflow, runFrom, type RunContext } from "./runner";
+import { hasLaterApproval, pickRequestWorkflow, pickWorkflow, runFrom, type RunContext } from "./runner";
 
 const approval = (id: string): FlowNode => ({ id, type: "approval", label: id, approvalConfig: { name: id, approverId: id } });
 const node = (id: string, type: FlowNode["type"]): FlowNode => ({ id, type, label: id });
@@ -13,6 +13,38 @@ const daysOver = (id: string, days: string, slotIds = [`${id}:s1`]): FlowNode =>
   }))
 });
 const edge = (source: string, target: string, branch = "default") => ({ source, target, branch });
+
+describe("pickRequestWorkflow", () => {
+  const selected = {
+    id: "group", objectType: "requests", subObject: "all", status: "active",
+    requestTypes: ["leave", "overtime"], updatedAt: new Date("2026-12-01")
+  };
+  const all = { ...selected, id: "all-requests", requestTypes: [], updatedAt: new Date("2026-12-02") };
+
+  it("matches both selected types with a single workflow and skips unselected types", () => {
+    expect(pickRequestWorkflow([selected], "leave", "annual")).toBe(selected);
+    expect(pickRequestWorkflow([selected], "overtime", null)).toBe(selected);
+    expect(pickRequestWorkflow([selected], "absence", null)).toBeNull();
+  });
+
+  it("prefers explicit selection and keeps all-types workflows as a fallback", () => {
+    expect(pickRequestWorkflow([all, selected], "leave", "annual")).toBe(selected);
+    expect(pickRequestWorkflow([all, selected], "absence", null)).toBe(all);
+    expect(pickRequestWorkflow([{ ...selected, status: "draft" }], "leave", "annual")).toBeNull();
+  });
+
+  it("preserves legacy subtype and request-type precedence", () => {
+    const leave = { ...selected, id: "leave", objectType: "leave", requestTypes: [] };
+    const annual = { ...leave, id: "annual", subObject: "annual" };
+    expect(pickRequestWorkflow([selected, leave, annual], "leave", "annual")).toBe(annual);
+    expect(pickRequestWorkflow([selected, leave, annual], "leave", "sick")).toBe(leave);
+    expect(pickRequestWorkflow([selected, annual], "leave", "sick")).toBe(selected);
+  });
+
+  it.each(["personnel_decision", "profile_change", "payroll_cycle"])("excludes %s from the Đơn từ group", (type) => {
+    expect(pickRequestWorkflow([all], type, null)).toBeNull();
+  });
+});
 
 const someone: ResolveResult = { assignees: [{ employeeId: "x", resolvedFrom: "employee" }], skip: false, needsAttention: false };
 const nobody: ResolveResult = { assignees: [], skip: true, needsAttention: false };

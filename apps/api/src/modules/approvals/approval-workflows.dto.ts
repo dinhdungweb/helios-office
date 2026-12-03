@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from "@nestjs/swagger";
-import { IsBoolean, IsIn, IsObject, IsOptional, IsString, MinLength } from "class-validator";
+import { ArrayUnique, IsArray, IsBoolean, IsIn, IsObject, IsOptional, IsString, MinLength } from "class-validator";
+import { REQUEST_WORKFLOW_TYPES } from "./engine/request-types";
 
 export class CreateApprovalWorkflowDto {
   @ApiPropertyOptional({ example: "QD-001" })
@@ -25,6 +26,13 @@ export class CreateApprovalWorkflowDto {
   @IsOptional()
   @IsString()
   subObject?: string;
+
+  @ApiPropertyOptional({ isArray: true, enum: REQUEST_WORKFLOW_TYPES, description: "For the requests object. Empty applies to all request form types." })
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @IsIn(REQUEST_WORKFLOW_TYPES, { each: true })
+  requestTypes?: string[];
 
   @ApiPropertyOptional({ example: true })
   @IsOptional()
