@@ -106,12 +106,13 @@
   overflow: clip;
 }
 
-.user-workspace > .approval-workflow-create-card {
-  margin: calc(2 * var(--space-8)) var(--space-8) var(--space-8);
+.user-workspace > .approval-workflow-create-card,
+.user-workspace > .approval-workflow-version-bar {
+  margin: calc(2 * var(--space-8));
 }
 
 .user-workspace > .approval-workflow-version-bar {
-  margin: calc(2 * var(--space-8)) var(--space-8) var(--space-7);
+  margin-block-end: var(--space-7);
 }
 
 .user-workspace > .approval-workflow-version-bar + .approval-workflow-create-card {
@@ -2245,7 +2246,7 @@
 
   .user-workspace > .approval-workflow-create-card,
   .user-workspace > .approval-workflow-version-bar {
-    margin: var(--space-8) var(--space-7) var(--space-7);
+    margin: var(--space-8);
   }
 
   .approval-workflow-field-grid,
