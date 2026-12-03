@@ -102,6 +102,22 @@
   border-radius: var(--radius-md);
 }
 
+.approval-workflow-create-card {
+  overflow: clip;
+}
+
+.user-workspace > .approval-workflow-create-card {
+  margin: calc(2 * var(--space-8)) var(--space-8) var(--space-8);
+}
+
+.user-workspace > .approval-workflow-version-bar {
+  margin: calc(2 * var(--space-8)) var(--space-8) var(--space-7);
+}
+
+.user-workspace > .approval-workflow-version-bar + .approval-workflow-create-card {
+  margin-block-start: 0;
+}
+
 .approval-workflow-list-header {
   display: flex;
   align-items: center;
@@ -290,6 +306,7 @@
   flex: 1;
   min-width: 0;
   padding: var(--space-8);
+  padding-block-end: calc(var(--space-8) + var(--space-5));
 }
 
 .approval-workflow-form-panel:not([hidden]) { display: block; }
@@ -358,6 +375,7 @@
 
 .approval-workflow-field-grid input,
 .approval-workflow-field-grid select,
+.approval-workflow-flow-fields .approval-node-audience-picker > input,
 .approval-workflow-flow-fields select {
   width: 100%;
   min-height: 53px;
@@ -513,6 +531,7 @@
 }
 
 .approval-workflow-field-grid input:focus-visible,
+.approval-workflow-flow-fields .approval-node-audience-picker > input:focus-visible,
 .approval-workflow-select select:focus-visible {
   border-color: var(--color-text-primary);
   outline: 2px solid color-mix(in srgb, var(--color-accent-primary) 20%, transparent);
@@ -570,7 +589,24 @@
 }
 
 .approval-workflow-flow-fields {
-  grid-template-columns: minmax(0, 605px);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.approval-workflow-flow-fields:has(> .approval-node-audience-picker) {
+  row-gap: var(--space-4);
+  margin-block-end: 22px;
+}
+
+.approval-workflow-flow-fields .approval-node-audience-menu {
+  position: absolute;
+  inset: 100% 0 auto;
+  max-height: min(340px, 44dvh);
+  border: 1px solid var(--color-border-subtle);
+  overscroll-behavior: contain;
+}
+
+.approval-workflow-flow-fields > small {
+  color: var(--color-text-secondary);
 }
 
 .approval-workflow-identity-fields {
@@ -2168,10 +2204,14 @@
 }
 
 .approval-workflow-form-actions {
+  position: sticky;
+  z-index: 3;
+  bottom: 0;
   display: flex;
   gap: var(--space-6);
   margin-top: auto;
   padding: var(--space-7) var(--space-8);
+  background: var(--color-surface-muted);
   border-top: 1px solid var(--color-border-strong);
 }
 
@@ -2202,6 +2242,11 @@
   .approval-workflow-list-header,
   .approval-workflow-form-tabs,
   .approval-workflow-form-actions { padding-right: var(--space-7); padding-left: var(--space-7); }
+
+  .user-workspace > .approval-workflow-create-card,
+  .user-workspace > .approval-workflow-version-bar {
+    margin: var(--space-8) var(--space-7) var(--space-7);
+  }
 
   .approval-workflow-field-grid,
   .approval-workflow-flow-fields,
@@ -2248,11 +2293,7 @@
   .condition-node-clause > .condition-node-remove { grid-column: 3; grid-row: 1; }
 
   .approval-workflow-form-actions {
-    position: sticky;
-    z-index: 3;
-    bottom: 0;
     flex-wrap: wrap;
-    background: var(--color-surface-muted);
   }
 }
 

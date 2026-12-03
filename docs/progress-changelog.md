@@ -15,6 +15,7 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 - Đã mở mục Thông tin chung của quy trình Đơn từ trên Safari trong 1Office Trial và đọc chú thích của trường Người duyệt tối cao. Người được chọn có quyền duyệt hoặc không duyệt cả bản ghi lúc đang chờ và bỏ qua các bước còn lại.
 - Helios cho chọn người, phòng ban, vị trí hoặc chức vụ. Quyền gắn với phiên bản được áp dụng khi gửi đơn, hiện ở hộp chờ duyệt và không suy ra từ vai trò Admin. Quyền dùng cho nhóm Đơn từ và các loại đơn lẻ có hỗ trợ. Người tạo không thể dùng quyền tối cao cho chính đơn của mình.
 - Đã áp migration `20261203182000_request_supreme_approvers` ở DB dev. Trên Safari đã thêm một chức vụ vào danh sách, lưu nháp và xác nhận lựa chọn qua API. Luồng API local đã thử hộp chờ duyệt, duyệt và từ chối toàn đơn, lưu người thực hiện, bỏ qua bước đang mở, chặn người không có quyền và chặn gửi lại quyết định cũ. Kiểm thử engine cũng xác nhận kiểm tra kỳ công đã chốt. Đã dọn dữ liệu thử. Toàn bộ 806 bài kiểm thử qua. Chưa triển khai mã này lên server test.
+- Đối chiếu lại form trên 1Office Trial và Safari dev. Ô Người duyệt tối cao dùng chiều rộng, chiều cao và viền của trường chuẩn. Danh sách nổi không đẩy các trường dưới. Đã kiểm tra khoảng trống giữa thanh trên và form Đơn từ, khoảng trống trước thanh thao tác, và nút lưu hiển thị khi cuộn sơ đồ.
 
 ### AP-27 — Gộp nhiều loại đơn trong một quy trình duyệt
 
