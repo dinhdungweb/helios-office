@@ -28534,21 +28534,21 @@ small {
   text-decoration: underline;
 }
 
-.approval-workflow-row-actions {
+.approval-workflow-name-cell {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-5);
-  white-space: nowrap;
 }
 
-.approval-workflow-row-actions a,
-.approval-workflow-row-actions button {
-  padding: 0;
-  color: var(--color-info);
-  background: transparent;
-  border: 0;
-  text-decoration: none;
-  cursor: pointer;
+.approval-workflow-name-cell .approval-workflow-name-link {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.approval-workflow-menu-trigger {
+  flex: 0 0 auto;
 }
 
 .approval-workflow-version-bar {

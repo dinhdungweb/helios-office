@@ -10,6 +10,12 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ## 2026-12-03
 
+### AP-01 / AP-04 / AP-07 / AP-08 — Thao tác trên danh sách quy trình duyệt
+
+- Đối chiếu 1Office Trial ở Cài đặt → Quy trình duyệt của Nhân sự và Đơn từ. Trial hiển thị các cột dữ liệu đến Người cập nhật và mở thao tác bằng chuột phải trên dòng. Helios chuyển Cập nhật, Kích hoạt hoặc Tạm dừng và Nhân bản vào menu theo dòng, cũng có nút ba chấm cạnh tên quy trình để mở bằng bàn phím hoặc cảm ứng.
+- Đã kiểm tra trên Safari dev với một quy trình nháp Đơn xin nghỉ mới tạo qua API. Cuộn đến các cột cuối, mở menu bằng nút ba chấm và chuột phải, đóng bằng Escape và thử Nhân bản. Bản sao xuất hiện trong danh sách. Đã dọn hai bản nháp thử.
+- Trial tách danh sách theo phân hệ, có sắp xếp bằng tiêu đề cột và thêm Cài đặt, Xóa, Chi tiết trong menu dòng. Trial đặt đối tượng và sơ đồ trong Thông tin chung, còn Helios dùng tab Cài đặt quy trình riêng. Chưa đối chiếu trọn luồng lưu theo từng vai trò trên Trial.
+
 ### LV-03 / LV-04 / AP-14 / AP-18 — Danh sách và chi tiết Đơn từ
 
 - Đối chiếu trước trên Safari với 1Office Trial. Đã chuyển hộp duyệt, chọn dòng, mở Trường hiển thị, lọc nhanh sang danh sách Đơn xin nghỉ và bấm đúp mở chi tiết. Đã xem sơ đồ duyệt trong khung bên phải. Import của Trial có menu theo loại và lịch sử. Trial báo lỗi khi thử Export.
