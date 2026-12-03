@@ -5,7 +5,7 @@ import { ApiConsumes, ApiBearerAuth, ApiOkResponse, ApiTags } from "@nestjs/swag
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
-import { CommentDto, CreateRequestDto, ReasonDto, RequestFollowersDto, RequestListQueryDto, UpdateRequestDto } from "./requests.dto";
+import { CommentDto, CreateRequestDto, FinalRequestDecisionDto, ReasonDto, RequestFollowersDto, RequestListQueryDto, UpdateRequestDto } from "./requests.dto";
 import { RequestsService } from "./requests.service";
 
 // Anyone signed in creates and follows their own requests; seeing other people's needs
@@ -71,6 +71,12 @@ export class RequestsController {
   @ApiOkResponse({ description: "Send a draft or returned request for approval (LV-02)." })
   submit(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
     return this.requests.submit(user, id);
+  }
+
+  @Post(":id/final-decision")
+  @ApiOkResponse({ description: "Complete or reject a pending request as a configured supreme approver." })
+  finalDecision(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() dto: FinalRequestDecisionDto) {
+    return this.requests.finalDecision(user, id, dto);
   }
 
   @Post(":id/recall")

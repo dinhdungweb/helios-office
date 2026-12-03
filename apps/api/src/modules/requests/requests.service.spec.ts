@@ -171,12 +171,15 @@ describe("RequestsService", () => {
     expect(JSON.stringify(withGrant.prisma.request.findMany.mock.calls[0][0].where)).toContain("sales");
   });
 
-  it("filters the approver box to open steps assigned to me", async () => {
+  it("shows pending requests assigned to me by step or as a supreme approver", async () => {
     const { service, prisma } = setup();
     await service.list(user("head"), { box: "to_approve" });
     expect(prisma.request.findMany.mock.calls[0][0].where.AND[0]).toEqual({
       status: "pending",
-      steps: { some: { status: "active", assignees: { some: { employeeId: "head", status: "pending" } } } }
+      OR: [
+        { steps: { some: { status: "active", assignees: { some: { employeeId: "head", status: "pending" } } } } },
+        { supremeApproverIds: { has: "head" } }
+      ]
     });
   });
 

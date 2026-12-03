@@ -8,10 +8,10 @@ import { paginated, pageArgs, sortArgs } from "../../common/pagination/list-quer
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { directoryParticipants } from "../directory/directory.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
-import { ApprovalEngineService, type EngineActor, type Notice } from "../approvals/engine/approval-engine.service";
+import { ApprovalEngineService, canMakeFinalDecision, type EngineActor, type Notice } from "../approvals/engine/approval-engine.service";
 import { defaultFlow, parseFlow } from "../approvals/engine/flow";
-import { REQUEST_CODE_PREFIX, REQUEST_TYPE_LABEL, RequestTypeRegistry, isRequestType, type RequestType } from "../approvals/engine/request-types";
-import type { BulkApprovalDto, ForwardApprovalDto, RequestFollowersDto, CreateRequestDto, RequestBox, RequestListQueryDto, UpdateRequestDto } from "./requests.dto";
+import { REQUEST_CODE_PREFIX, REQUEST_TYPE_LABEL, RequestTypeRegistry, isRequestType, isRequestWorkflowType, type RequestType } from "../approvals/engine/request-types";
+import type { BulkApprovalDto, FinalRequestDecisionDto, ForwardApprovalDto, RequestFollowersDto, CreateRequestDto, RequestBox, RequestListQueryDto, UpdateRequestDto } from "./requests.dto";
 
 type Tx = Prisma.TransactionClient;
 
@@ -247,8 +247,14 @@ export class RequestsService {
       all: scope ? submitted : noRequests,
       department: scope && departmentId ? { AND: [submitted, { requester: { departmentId } }] } : noRequests,
       mine: me ? { requesterId: me } : noRequests,
-      to_approve: me ? { status: "pending", steps: { some: { status: "active", assignees: { some: { employeeId: me, status: "pending" } } } } } : noRequests,
-      processed: me ? { steps: { some: { assignees: { some: { employeeId: me, status: { not: "pending" } } } } } } : noRequests,
+      to_approve: me ? { status: "pending", OR: [
+        { steps: { some: { status: "active", assignees: { some: { employeeId: me, status: "pending" } } } } },
+        { supremeApproverIds: { has: me } }
+      ] } : noRequests,
+      processed: me ? { OR: [
+        { steps: { some: { assignees: { some: { employeeId: me, status: { not: "pending" } } } } } },
+        { actions: { some: { actorId: me, action: { in: ["supreme_approve", "supreme_reject"] } } } }
+      ] } : noRequests,
       following: me ? { followers: { some: { employeeId: me } }, status: { not: "draft" } } : noRequests
     };
 
@@ -423,6 +429,7 @@ export class RequestsService {
       followers: followers.map((person) => ({ ...person, source: request.followers.find((follower) => follower.employeeId === person.id)?.source })),
       attachments,
       permissions: {
+        canMakeFinalDecision: presentation?.canDecide !== false && canMakeFinalDecision(request, me),
         canForward: Boolean(myStep) && node?.approvalConfig?.allowForward !== false,
         canManageFollowers: isRequester,
         canAttach: isRequester && editable,
@@ -438,6 +445,11 @@ export class RequestsService {
         canComment: access.canComment
       }
     };
+  }
+
+  async finalDecision(user: AuthenticatedUser, id: string, dto: FinalRequestDecisionDto) {
+    await this.engine.finalDecision(id, { ...this.actor(user), session: user }, dto.action, dto.version, dto.reason);
+    return this.detail(user, id);
   }
 
   // AP-19: steps, actions and comments in order.
@@ -498,7 +510,8 @@ export class RequestsService {
 
   private async access(user: AuthenticatedUser, request: Request & { workflowVersion?: { settings: Prisma.JsonValue } | null }) {
     const me = user.account?.employeeId ?? null;
-    let involved = me === request.requesterId;
+    let involved = me === request.requesterId || Boolean(me && request.status !== "draft" &&
+      isRequestWorkflowType(request.type) && request.supremeApproverIds?.includes(me));
     if (!involved && me) {
       const [assigned, following] = await Promise.all([
         this.prisma.approvalAssignee.count({ where: { employeeId: me, step: { requestId: request.id } } }),

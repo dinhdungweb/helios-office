@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from "@nestjs/swagger";
-import { ArrayUnique, IsArray, IsBoolean, IsIn, IsObject, IsOptional, IsString, MinLength } from "class-validator";
+import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsObject, IsOptional, IsString, Matches, MinLength } from "class-validator";
 import { REQUEST_WORKFLOW_TYPES } from "./engine/request-types";
 
 export class CreateApprovalWorkflowDto {
@@ -33,6 +33,14 @@ export class CreateApprovalWorkflowDto {
   @ArrayUnique()
   @IsIn(REQUEST_WORKFLOW_TYPES, { each: true })
   requestTypes?: string[];
+
+  @ApiPropertyOptional({ type: [String], description: "Employees, departments, positions or titles allowed to decide the entire request." })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @ArrayUnique()
+  @Matches(/^(?:(?:department|position|title):)?[\w-]{1,80}$/, { each: true })
+  supremeApprovers?: string[];
 
   @ApiPropertyOptional({ example: true })
   @IsOptional()

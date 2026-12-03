@@ -1203,6 +1203,13 @@ modules:
         ui: ["/user/requests/settings/leave-types", "/admin/settings/approval-workflows", "/admin/settings/approval-workflows/new", "/admin/settings/approval-workflows/[id]"]
         depends: [AP-02, AP-04, AP-10]
         note: "Đối tượng Đơn từ chọn được nhiều loại đơn trong cùng quy trình. Danh sách rỗng áp dụng mọi loại đơn hỗ trợ. Quy trình riêng theo loại hoặc loại nghỉ được ưu tiên, còn đơn đang chạy giữ phiên bản đã gắn."
+      - id: AP-28
+        title: Người duyệt tối cao cho quy trình Đơn từ
+        status: done
+        api: ["POST /requests/:id/final-decision", "GET /requests/:id", "GET /requests", "POST /approval-workflows", "PATCH /approval-workflows/:id"]
+        ui: ["/user/requests", "/user/requests/detail", "/admin/settings/approval-workflows/new", "/admin/settings/approval-workflows/[id]"]
+        depends: [AP-06, AP-15, AP-27]
+        note: "Cấu hình người, phòng ban, vị trí hoặc chức vụ. Hệ thống xác định người được quyền khi gửi đơn. Người được chỉ định có thể duyệt hoặc từ chối toàn đơn đang chờ, giữ kiểm tra kỳ công, lý do từ chối, phiên bản và lịch sử. Không tự duyệt đơn của mình."
   - code: PY
     name: Lương, bảo hiểm, thuế
     phase: 5

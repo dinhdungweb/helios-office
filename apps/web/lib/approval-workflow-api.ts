@@ -9,6 +9,7 @@ export type ApprovalWorkflowRecord = {
   objectType: string;
   subObject: string;
   requestTypes?: string[];
+  supremeApprovers?: string[];
   versionMode: boolean;
   approvalType: string;
   showFlowInObject: boolean;

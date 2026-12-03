@@ -96,6 +96,12 @@ export async function decideRequestAction(input: { stepId: string; action: "appr
   return result;
 }
 
+export async function finalRequestDecisionAction(id: string, action: "approve" | "reject", version: number, reason?: string) {
+  const result = await call<RequestDetail>(`/requests/${id}/final-decision`, "POST", { action, version, reason });
+  refresh(id);
+  return result;
+}
+
 export async function commentRequestAction(id: string, body: string) {
   const result = await call(`/requests/${id}/comments`, "POST", { body });
   refresh(id);

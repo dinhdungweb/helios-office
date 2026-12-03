@@ -13,7 +13,7 @@ import styles from "./requests-board.module.css";
 import { requestDetailUrl } from "@/lib/request-workspace";
 import { RequestTypeDetailTable, typeFact } from "@/components/user/request-type-detail";
 import { ArrowSquareOut, CheckCircle, Clock, FileText, FlowArrow, PaperPlaneTilt, PencilSimple, Trash, WarningCircle, X } from "@/lib/icons";
-import { cancelRequestAction, commentRequestAction, decideRequestAction, forwardApprovalAction, updateRequestFollowersAction, recallRequestAction, submitRequestAction, type ActionResult } from "@/lib/request-actions";
+import { cancelRequestAction, commentRequestAction, decideRequestAction, finalRequestDecisionAction, forwardApprovalAction, updateRequestFollowersAction, recallRequestAction, submitRequestAction, type ActionResult } from "@/lib/request-actions";
 import {
   ACTION_LABEL,
   formatDate,
@@ -59,7 +59,7 @@ const RESOLVED_FROM_LABEL: Record<string, string> = {
   forward: "được chuyển tiếp"
 };
 
-type PendingAction = "reject" | "return" | "cancel" | null;
+type PendingAction = "reject" | "return" | "cancel" | "final_approve" | "final_reject" | null;
 
 function Panel({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
   const panelId = `request-detail-${title.toLowerCase().replace(/\s+/g, "-")}`;
@@ -203,12 +203,14 @@ export function RequestDetailBoard({ request, timeline, initialTab = "detail", e
 
   const confirmPending = () => {
     const text = reason.trim();
+    if (pending === "final_approve") return run(() => finalRequestDecisionAction(request.id, "approve", request.version, text));
     if (!text) return setError(pending === "cancel" ? "Hãy nhập lý do huỷ đơn." : "Hãy nhập lý do.");
+    if (pending === "final_reject") return run(() => finalRequestDecisionAction(request.id, "reject", request.version, text));
     if (pending === "cancel") return run(() => cancelRequestAction(request.id, text));
     run(() => decideRequestAction({ stepId: permissions.myStepId!, action: pending!, reason: text, version: request.version, requestId: request.id }));
   };
 
-  const canAct = permissions.myStepId || permissions.canEdit || permissions.canSubmit || permissions.canRecall || permissions.canCancel;
+  const canAct = permissions.canMakeFinalDecision || permissions.myStepId || permissions.canEdit || permissions.canSubmit || permissions.canRecall || permissions.canCancel;
 
   return (
     <section className={`request-detail-page ${styles.detailFrame}${embedded ? ` ${styles.embedded}` : ""}`} aria-label={`Chi tiết ${request.title} ${request.code}`}>
@@ -252,6 +254,12 @@ export function RequestDetailBoard({ request, timeline, initialTab = "detail", e
             ) : null}
             {permissions.canForward && permissions.myStepId && <button type="button" aria-expanded={showForward}
               onClick={() => setShowForward((value) => !value)}><FlowArrow size={15} aria-hidden="true" /> Chuyển tiếp</button>}
+            {permissions.canMakeFinalDecision ? (
+              <>
+                <button type="button" disabled={working} onClick={() => setPending("final_approve")}>Duyệt toàn đơn</button>
+                <button type="button" disabled={working} onClick={() => setPending("final_reject")}>Từ chối toàn đơn</button>
+              </>
+            ) : null}
             {permissions.canEdit ? (
               <Link href={`/user/requests/new?type=${REQUEST_FORM_SLUG[request.type] ?? request.type}&id=${request.id}` as Route}>
                 <PencilSimple size={15} weight="duotone" aria-hidden="true" />
@@ -285,8 +293,11 @@ export function RequestDetailBoard({ request, timeline, initialTab = "detail", e
 
       {pending ? (
         <div className="request-reason-box" role="group" aria-label="Nhập lý do">
+          {pending === "final_approve" || pending === "final_reject" ? (
+            <p>{pending === "final_approve" ? "Duyệt toàn đơn" : "Từ chối toàn đơn"} và bỏ qua các bước duyệt còn lại.</p>
+          ) : null}
           <label>
-            <span>{pending === "reject" ? "Lý do từ chối" : pending === "return" ? "Cần bổ sung gì? (lý do trả lại)" : "Lý do huỷ đơn"}</span>
+            <span>{pending === "final_approve" ? "Ghi chú (không bắt buộc)" : pending === "reject" || pending === "final_reject" ? "Lý do từ chối" : pending === "return" ? "Cần bổ sung gì? (lý do trả lại)" : "Lý do huỷ đơn"}</span>
             <textarea autoFocus value={reason} onChange={(event) => setReason(event.target.value)} maxLength={2000} />
           </label>
           <div>

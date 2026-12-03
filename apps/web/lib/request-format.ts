@@ -89,6 +89,7 @@ export type RequestDetail = RequestSummary & {
   followers: (Person & { source?: string })[];
   attachments: { id: string; fileName: string; size: number }[];
   permissions: {
+    canMakeFinalDecision?: boolean;
     canForward: boolean;
     canManageFollowers: boolean;
     canAttach: boolean;
@@ -181,6 +182,8 @@ export const ACTION_LABEL: Record<string, string> = {
   resubmit: "đã gửi lại đơn",
   approve: "đã duyệt",
   reject: "đã từ chối",
+  supreme_approve: "đã duyệt toàn đơn với quyền Người duyệt tối cao",
+  supreme_reject: "đã từ chối toàn đơn với quyền Người duyệt tối cao",
   return: "đã trả lại để bổ sung",
   forward: "đã chuyển tiếp",
   recall: "đã rút đơn",

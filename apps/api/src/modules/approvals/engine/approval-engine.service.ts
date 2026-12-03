@@ -37,6 +37,11 @@ function flowOf(version: Pick<ApprovalWorkflowVersion, "flowDefinition"> | null 
   return version ? parseFlow(version.flowDefinition) : defaultFlow();
 }
 
+export function canMakeFinalDecision(request: Pick<Request, "status" | "type" | "requesterId" | "supremeApproverIds">, employeeId: string | null) {
+  return Boolean(employeeId && request.status === "pending" && isRequestWorkflowType(request.type) &&
+    request.requesterId !== employeeId && request.supremeApproverIds?.includes(employeeId));
+}
+
 function plainText(html: string) {
   return html.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
 }
@@ -81,6 +86,13 @@ export class ApprovalEngineService {
     const version = picked
       ? await tx.approvalWorkflowVersion.findUnique({ where: { workflowId_version: { workflowId: picked.id, version: picked.currentVersion } } })
       : null;
+    const settings = (version?.settings ?? {}) as { followerId?: string | null; supremeApprovers?: string[] };
+    const selectors = isRequestWorkflowType(request.type) && Array.isArray(settings.supremeApprovers) ? settings.supremeApprovers : [];
+    const supremeApproverIds = selectors.length
+      ? resolveAudience(await this.org.orgChart(tx), selectors.join(","), request.requesterId)
+        .map(({ employeeId }) => employeeId)
+        .filter((employeeId) => employeeId !== request.requesterId)
+      : [];
 
     const round = request.round + 1;
     const submitted = await this.transition(tx, request, {
@@ -89,6 +101,7 @@ export class ApprovalEngineService {
       submittedAt: new Date(),
       decidedAt: null,
       workflowVersionId: version?.id ?? null,
+      supremeApproverIds,
       usedDefaultWorkflow: !version,
       needsAttention: false
     });
@@ -101,13 +114,56 @@ export class ApprovalEngineService {
       }
     });
 
-    const settings = (version?.settings ?? {}) as { followerId?: string | null };
     await this.addFollowers(tx, request.id, splitAudience(settings.followerId), "workflow");
     const deferred: Notice[] = [];
     await this.registry.get(request.type)?.onSubmitted?.(submitted, this.context(tx, submitted, actor, deferred));
     await this.writeAudit(tx, round > 1 ? "request.resubmit" : "request.submit", submitted, actor);
 
     return [...deferred, ...(await this.advance(tx, submitted, flowOf(version), "start", actor, null))];
+  }
+
+  async finalDecision(requestId: string, actor: EngineActor, decision: "approve" | "reject", expectedVersion: number, reason?: string) {
+    const result = await this.prisma.$transaction(async (tx) => {
+      const request = await this.requestOf(tx, requestId);
+      if (!request.supremeApproverIds?.includes(actor.employeeId) || request.requesterId === actor.employeeId ||
+        !isRequestWorkflowType(request.type)) throw new ForbiddenException("Bạn không có quyền duyệt toàn đơn này.");
+      if (expectedVersion !== request.version || request.status !== "pending") throw this.staleError();
+
+      const handler = this.registry.get(request.type);
+      const notices: Notice[] = [];
+      await handler?.authorizeDecision?.(request, this.context(tx, request, actor, notices));
+      const note = reason?.trim() || null;
+      const approved = decision === "approve";
+      if (!approved && !note) throw new BadRequestException("Hãy nhập lý do từ chối.");
+      if (approved) await this.assertPeriodsOpen(tx, handler?.affectedDates?.(request) ?? []);
+
+      const openSteps = await tx.approvalStep.findMany({ where: { requestId, status: "active" }, select: { id: true } });
+      const current = await this.transition(tx, request, {
+        status: approved ? "approved" : "rejected",
+        decidedAt: new Date(),
+        needsAttention: false
+      });
+      for (const step of openSteps) await this.closeStep(tx, step.id, "skipped", "superseded");
+
+      const action = approved ? "supreme_approve" : "supreme_reject";
+      const skippedStepIds = openSteps.map(({ id }) => id);
+      await tx.approvalAction.create({ data: { requestId, actorId: actor.employeeId, action, reason: note, data: { skippedStepIds } } });
+      await this.writeAudit(tx, `request.${action}`, current, actor, { reason: note, skippedStepIds });
+      const context = this.context(tx, current, actor, notices);
+      if (approved) await handler?.onApproved?.(current, context);
+      else await handler?.onWithdrawn?.(current, context);
+
+      const event = approved ? "request.approved" : "request.rejected";
+      const message = approved ? "đã được duyệt" : "bị từ chối";
+      notices.push(this.requesterNotice(current, event, message, note ?? undefined));
+      notices.push(...await this.followerNotices(tx, current, event, message));
+      return { request: current, notices };
+    }).catch((error: unknown) => {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") throw this.staleError();
+      throw error;
+    });
+    await this.dispatch(result.notices, actor);
+    return result.request;
   }
 
   // §5.7: approve / reject / return by an assignee of an open step.

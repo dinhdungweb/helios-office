@@ -9,7 +9,7 @@ import type { DepartmentRecord } from "@/lib/org-chart-api";
 import type { JobPositionRecord, JobTitleRecord } from "@/lib/position-title-api";
 import { createApprovalWorkflowAction, updateApprovalWorkflowAction, type ApprovalWorkflowFormState } from "@/lib/approval-workflow-actions";
 import type { ApprovalWorkflowDetail } from "@/lib/approval-workflow-api";
-import { REQUEST_WORKFLOW_LIST, REQUEST_WORKFLOW_OBJECT, REQUEST_WORKFLOW_TYPES } from "@/lib/approval-workflow-scope";
+import { isRequestWorkflowObject, REQUEST_WORKFLOW_LIST, REQUEST_WORKFLOW_OBJECT, REQUEST_WORKFLOW_TYPES } from "@/lib/approval-workflow-scope";
 import { uploadWorkflowAttachmentAction } from "@/lib/workflow-attachment-actions";
 import { ArrowRight, ArrowSquareOut, Bell, BookmarkSimple, CaretDown, CheckCircle, CurvePath, EnvelopeSimple, FitToScreen, FlowConnection, MagnifyingGlass, Network, Paperclip, Plus, ShieldCheck, SquaresFour, User, WarningCircle, X } from "@/lib/icons";
 
@@ -748,6 +748,7 @@ function ApprovalNodeAudiencePicker({
   value,
   employees,
   catalogOptions = [],
+  allowDynamic = true,
   hasError = false,
   onValueChange
 }: {
@@ -757,6 +758,7 @@ function ApprovalNodeAudiencePicker({
   value: string;
   employees: EmployeeDirectoryRecord[];
   catalogOptions?: ApprovalAudienceOption[];
+  allowDynamic?: boolean;
   hasError?: boolean;
   onValueChange: (value: string) => void;
 }) {
@@ -770,12 +772,13 @@ function ApprovalNodeAudiencePicker({
       label: employee.fullName,
       meta: `${employee.code} · ${employee.department}`
     })), [employees]);
-  const allOptions = [...approvalDynamicAudienceOptions, ...catalogOptions, ...userOptions];
+  const dynamicAudience = allowDynamic ? approvalDynamicAudienceOptions : [];
+  const allOptions = [...dynamicAudience, ...catalogOptions, ...userOptions];
   const selectedOption = allOptions.find((option) => option.value === value);
   const normalizedSearch = search.trim().toLocaleLowerCase("vi");
   const matchesSearch = (option: ApprovalAudienceOption) => !normalizedSearch
     || `${option.label} ${option.meta}`.toLocaleLowerCase("vi").includes(normalizedSearch);
-  const dynamicOptions = approvalDynamicAudienceOptions.filter(matchesSearch);
+  const dynamicOptions = dynamicAudience.filter(matchesSearch);
   const filteredCatalogGroups = [
     { key: "department", label: "Phòng ban" },
     { key: "position", label: "Vị trí" },
@@ -1952,6 +1955,7 @@ export function ApprovalWorkflowCreateBoard({
   const [isFollowerOpen, setIsFollowerOpen] = useState(false);
   const [objectType, setObjectType] = useState(initial?.objectType ?? (newPayroll ? "payroll_cycle" : requestScope ? REQUEST_WORKFLOW_OBJECT : ""));
   const [requestTypes, setRequestTypes] = useState(initial?.requestTypes ?? []);
+  const [supremeApprovers, setSupremeApprovers] = useState(initial?.supremeApprovers ?? []);
   const legacyRequest = REQUEST_WORKFLOW_TYPES.find(({ type }) => type === initial?.objectType);
   const availableGroups = requestScope ? [{ options: [groupedRequestOption] }] : workflowTargetGroups;
   const objectGroups = legacyRequest ? [...availableGroups, { options: [{ value: legacyRequest.type, label: legacyRequest.label }] }] : availableGroups;
@@ -2708,6 +2712,36 @@ export function ApprovalWorkflowCreateBoard({
             </div>
           </div>
 
+          {isRequestWorkflowObject(objectType) ? (
+            <div className="approval-workflow-flow-fields">
+              <ApprovalNodeAudiencePicker
+                allowDynamic={false}
+                catalogOptions={catalogAudienceOptions}
+                employees={activeEmployees}
+                id="approval-workflow-supreme-approvers"
+                label="Người duyệt tối cao"
+                value=""
+                onValueChange={(value) => setSupremeApprovers((current) => value && !current.includes(value) && current.length < 50 ? [...current, value] : current)}
+              />
+              {supremeApprovers.length > 0 ? (
+                <ul className="approval-workflow-supreme-approvers" aria-label="Người duyệt tối cao đã chọn">
+                  {supremeApprovers.map((value) => {
+                    const label = catalogAudienceOptions.find((option) => option.value === value)?.label
+                      ?? employees.find((employee) => employee.id === value)?.fullName ?? value;
+                    return (
+                      <li key={value}>
+                        <input type="hidden" name="supremeApprovers" value={value} />
+                        <button type="button" aria-label={`Bỏ chọn ${label}`} onClick={() => setSupremeApprovers((current) => current.filter((item) => item !== value))}>
+                          {label} <X size={14} aria-hidden="true" />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : null}
+              <small>Người được chọn có thể duyệt hoặc từ chối toàn đơn khi đang chờ, bỏ qua các bước còn lại.</small>
+            </div>
+          ) : null}
           <div className="approval-workflow-flow-fields">
             <ApprovalWorkflowPicker
               groups={objectGroups}

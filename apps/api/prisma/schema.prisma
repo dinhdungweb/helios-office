@@ -1286,6 +1286,7 @@ model ApprovalWorkflowDefinition {
   objectType                        String
   subObject                         String                    @default("all")
   requestTypes                      String[]                  @default([])
+  supremeApprovers                  String[]                  @default([])
   versionMode                       Boolean                   @default(true)
   approvalType                      String                    @default("workflow")
   followerId                        String?
@@ -1441,6 +1442,7 @@ model Request {
   // "day" or "hour": what quantity counts.
   unit                String?
   workflowVersionId   String?
+  supremeApproverIds  String[]                 @default([])
   workflowVersion     ApprovalWorkflowVersion? @relation(fields: [workflowVersionId], references: [id], onDelete: SetNull)
   usedDefaultWorkflow Boolean                  @default(false)
   needsAttention      Boolean                  @default(false)
@@ -1462,6 +1464,7 @@ model Request {
   @@index([requesterId, status])
   @@index([type, status])
   @@index([fromDate, toDate])
+  @@index([supremeApproverIds], type: Gin)
 }
 
 // A frozen copy of a workflow's diagram and settings; requests point here so editing a workflow

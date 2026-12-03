@@ -71,6 +71,7 @@ function readWorkflowForm(formData: FormData): { payload: Record<string, unknown
       objectType,
       subObject: String(formData.get("subObject") ?? "").trim() || "all",
       ...(objectType === REQUEST_WORKFLOW_OBJECT ? { requestTypes: formData.getAll("requestTypes") } : {}),
+      supremeApprovers: formData.getAll("supremeApprovers"),
       versionMode: checked(formData, "versionMode"),
       approvalType,
       followerId: String(formData.get("followerId") ?? "") || undefined,

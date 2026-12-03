@@ -158,6 +158,7 @@ function setup(flow: FlowDefinition | null = twoSteps) {
     quantity: null,
     unit: "day",
     workflowVersionId: null,
+    supremeApproverIds: [],
     usedDefaultWorkflow: false,
     needsAttention: false,
     round: 0,
@@ -181,6 +182,45 @@ function setup(flow: FlowDefinition | null = twoSteps) {
 }
 
 describe("ApprovalEngineService", () => {
+  it("lets the configured supreme approver complete the whole request and closes outstanding steps", async () => {
+    const { db, submit, engine, request, openStep, handler } = setup();
+    db.versions[0].settings = { supremeApprovers: ["hr", "staff"] };
+    await submit();
+
+    expect(request().supremeApproverIds).toEqual(["hr"]);
+    const original = openStep();
+    await expect(engine.finalDecision(request().id, { employeeId: "admin" }, "approve", request().version))
+      .rejects.toThrow(ForbiddenException);
+    const version = request().version;
+    await engine.finalDecision(request().id, { employeeId: "hr" }, "approve", version);
+
+    expect(request()).toMatchObject({ status: "approved" });
+    expect(original.status).toBe("skipped");
+    expect(db.steps).toHaveLength(1);
+    expect(db.assignees[0].status).toBe("superseded");
+    expect(handler.onApproved).toHaveBeenCalledTimes(1);
+    expect(db.actions.at(-1)).toMatchObject({ actorId: "hr", action: "supreme_approve", data: { skippedStepIds: [original.id] } });
+    await expect(engine.finalDecision(request().id, { employeeId: "hr" }, "approve", version)).rejects.toThrow(ConflictException);
+  });
+
+  it("keeps normal period checks and requires a reason for a supreme refusal", async () => {
+    const { db, submit, engine, request, openStep, handler } = setup();
+    db.versions[0].settings = { supremeApprovers: ["hr"] };
+    await submit();
+    db.periods.push({ month: "2026-12", status: "locked" });
+    const actor = { employeeId: "hr" };
+    const id = request().id;
+    const version = request().version;
+
+    await expect(engine.finalDecision(id, actor, "approve", version)).rejects.toThrow(BadRequestException);
+    await expect(engine.finalDecision(id, actor, "reject", version)).rejects.toThrow(BadRequestException);
+    expect(openStep().status).toBe("active");
+    await engine.finalDecision(id, actor, "reject", version, "  Không đúng chính sách  ");
+    expect(request().status).toBe("rejected");
+    expect(handler.onWithdrawn).toHaveBeenCalledTimes(1);
+    expect(db.actions.at(-1)).toMatchObject({ action: "supreme_reject", reason: "Không đúng chính sách" });
+  });
+
   it.each([
     ["leave", "group-v2"],
     ["overtime", "group-v2"],

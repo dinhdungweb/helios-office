@@ -4,7 +4,7 @@ import { AuditService } from "../../common/audit/audit.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import type { CreateApprovalWorkflowDto, UpdateApprovalWorkflowDto } from "./approval-workflows.dto";
 import { parseFlow, sanitizeFlow, validateFlow } from "./engine/flow";
-import { REQUEST_WORKFLOW_OBJECT } from "./engine/request-types";
+import { isRequestWorkflowType, REQUEST_WORKFLOW_OBJECT } from "./engine/request-types";
 
 const PEOPLE = {
   follower: { select: { id: true, fullName: true, avatarUrl: true } },
@@ -16,6 +16,7 @@ const PEOPLE = {
 const SETTING_FIELDS = [
   "overdueAction",
   "followerId",
+  "supremeApprovers",
   "approvalType",
   "allowAttachmentsAfterApproved",
   "allowDocumentChangesAfterApproved",
@@ -37,6 +38,13 @@ function workflowScope(objectType: string, subObject: string | undefined, reques
   if (objectType === REQUEST_WORKFLOW_OBJECT) return { objectType, subObject: "all", requestTypes };
   if (requestTypes.length) throw new BadRequestException("Chỉ chọn nhiều loại đơn khi đối tượng là Đơn từ.");
   return { objectType, subObject: subObject || "all", requestTypes };
+}
+
+function supremeScope(objectType: string, approvers: string[]) {
+  if (approvers.length && objectType !== REQUEST_WORKFLOW_OBJECT && !isRequestWorkflowType(objectType)) {
+    throw new BadRequestException("Người duyệt tối cao chỉ áp dụng cho quy trình Đơn từ.");
+  }
+  return approvers;
 }
 
 // Approval workflow definitions (AP-01 → AP-08, AP-25). The engine runs ApprovalWorkflowVersion
@@ -84,6 +92,7 @@ export class ApprovalWorkflowsService {
             name: dto.name.trim(),
             status: dto.status,
             ...scope,
+            supremeApprovers: supremeScope(dto.objectType, dto.supremeApprovers ?? []),
             versionMode: dto.versionMode ?? true,
             approvalType: dto.approvalType || "workflow",
             followerId: dto.followerId || null,
@@ -122,6 +131,9 @@ export class ApprovalWorkflowsService {
     const scopeChanged = dto.objectType !== undefined || dto.subObject !== undefined || dto.requestTypes !== undefined;
     const objectType = dto.objectType ?? before.objectType;
     const sameObject = objectType === before.objectType;
+    const supremeApprovers = dto.supremeApprovers !== undefined
+      ? supremeScope(objectType, dto.supremeApprovers ?? [])
+      : !sameObject && objectType !== REQUEST_WORKFLOW_OBJECT && !isRequestWorkflowType(objectType) ? [] : undefined;
     const scope = scopeChanged ? workflowScope(
       objectType,
       dto.subObject ?? before.subObject,
@@ -133,6 +145,7 @@ export class ApprovalWorkflowsService {
       ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
       ...(dto.status !== undefined ? { status: dto.status } : {}),
       ...scope,
+      ...(supremeApprovers !== undefined ? { supremeApprovers } : {}),
       ...(dto.versionMode !== undefined ? { versionMode: dto.versionMode } : {}),
       ...(dto.approvalType !== undefined ? { approvalType: dto.approvalType || "workflow" } : {}),
       ...(dto.followerId !== undefined ? { followerId: dto.followerId || null } : {}),
@@ -144,7 +157,7 @@ export class ApprovalWorkflowsService {
       ...(flow ? { flowDefinition: flow as Prisma.InputJsonValue } : {}),
       updatedById: actorId ?? null
     };
-    const versioned = Object.keys(dto).some((key) => VERSIONED_FIELDS.has(key) && (dto as Record<string, unknown>)[key] !== undefined);
+    const versioned = supremeApprovers !== undefined || Object.keys(dto).some((key) => VERSIONED_FIELDS.has(key) && (dto as Record<string, unknown>)[key] !== undefined);
 
     return this.prisma
       .$transaction(async (tx) => {
@@ -182,6 +195,7 @@ export class ApprovalWorkflowsService {
         objectType: source.objectType,
         subObject: source.subObject,
         requestTypes: source.requestTypes,
+        supremeApprovers: source.supremeApprovers,
         versionMode: source.versionMode,
         approvalType: source.approvalType,
         followerId: source.followerId ?? undefined,

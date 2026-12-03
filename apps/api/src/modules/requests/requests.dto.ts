@@ -144,6 +144,21 @@ export class CommentDto {
   body!: string;
 }
 
+export class FinalRequestDecisionDto {
+  @IsIn(["approve", "reject"])
+  action!: "approve" | "reject";
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  version!: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  reason?: string;
+}
+
 export class ForwardApprovalDto {
   @IsString()
   @MinLength(1)
