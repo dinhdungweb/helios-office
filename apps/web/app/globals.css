@@ -108,7 +108,7 @@
 
 .user-workspace > .approval-workflow-create-card,
 .user-workspace > .approval-workflow-version-bar {
-  margin: calc(2 * var(--space-8));
+  margin: var(--space-8);
 }
 
 .user-workspace > .approval-workflow-version-bar {
@@ -2246,7 +2246,7 @@
 
   .user-workspace > .approval-workflow-create-card,
   .user-workspace > .approval-workflow-version-bar {
-    margin: var(--space-8);
+    margin: var(--space-7);
   }
 
   .approval-workflow-field-grid,

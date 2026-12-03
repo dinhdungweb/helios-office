@@ -17,6 +17,7 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 - Đã áp migration `20261203182000_request_supreme_approvers` ở DB dev. Trên Safari đã thêm một chức vụ vào danh sách, lưu nháp và xác nhận lựa chọn qua API. Luồng API local đã thử hộp chờ duyệt, duyệt và từ chối toàn đơn, lưu người thực hiện, bỏ qua bước đang mở, chặn người không có quyền và chặn gửi lại quyết định cũ. Kiểm thử engine cũng xác nhận kiểm tra kỳ công đã chốt. Đã dọn dữ liệu thử. Toàn bộ 806 bài kiểm thử qua. Chưa triển khai mã này lên server test.
 - Đối chiếu lại form trên 1Office Trial và Safari dev. Ô Người duyệt tối cao dùng chiều rộng, chiều cao và viền của trường chuẩn. Danh sách nổi không đẩy các trường dưới. Đã kiểm tra khoảng trống giữa thanh trên và form Đơn từ, khoảng trống trước thanh thao tác, và nút lưu hiển thị khi cuộn sơ đồ.
 - Đồng nhất lề trên, trái và phải của khung tạo và sửa quy trình Đơn từ. Màn hình lớn dùng 32 px, màn hình hẹp dùng 16 px. Đã đối chiếu trên Safari dev.
+- Thu ba lề đều về 16 px trên màn hình lớn và 12 px trên màn hình hẹp theo phản hồi của người dùng.
 
 ### AP-27 — Gộp nhiều loại đơn trong một quy trình duyệt
 
