@@ -24,7 +24,7 @@ export default async function ShiftSchedulePage({ searchParams }: ShiftScheduleP
   const [data, patterns, tabs] = await Promise.all([getScheduleData(range.from, range.to), getShiftPatterns(), getAttendanceModuleTabs("shift-schedule")]);
 
   return (
-    <UserFrame activeModule="attendance" title="Phân ca">
+    <UserFrame activeModule="attendance" sidebarItem="schedule" title="Phân ca">
       <main className="attendance-board-page" aria-label="Phân ca">
         <header className="attendance-module-header">
           <AttendanceModuleTabs tabs={tabs} />

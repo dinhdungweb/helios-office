@@ -217,7 +217,7 @@ export function RequestWorkflowDiagram({ request, timeline, renderSteps }: {
               ) : <div className={className} style={style} key={node.id}>{content}</div>;
             })}
           </div>
-        ) : <p className="request-flow-empty">Đơn chưa được gửi duyệt.</p>}
+        ) : <p className="request-flow-empty">{request.status === "draft" ? "Đơn chưa được gửi duyệt." : "Chưa có dữ liệu sơ đồ cho đơn này."}</p>}
       </div>
       {selected && <aside className="request-flow-inspector" aria-label="Chi tiết bước duyệt">
         <header><h2>Chi tiết bước duyệt</h2><button type="button" className="icon-button" aria-label="Đóng chi tiết bước duyệt" onClick={() => setSelectedId(undefined)}><X size={16} aria-hidden="true" /></button></header>

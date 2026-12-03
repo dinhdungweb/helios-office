@@ -177,6 +177,12 @@ modules:
         title: Sửa lỗi hydration mismatch xuất hiện trên mọi trang dùng khung chung
         status: done
         note: Phát hiện 2026-10-20 khi chạy thử; console báo "A tree hydrated but some attributes ... didn't match". Nguyên nhân là script trong layout gốc đặt màu giao diện đã lưu lên style của thẻ html trước khi React hydrate (cố ý, để không nháy màu); đặt suppressHydrationWarning trên html (chỉ áp cho thuộc tính của chính thẻ này). Kiểm tra 2026-10-21 trên 7 trang chính (người dùng, admin, HCNS) với màu giao diện đã chọn, 0 lỗi console
+      - id: CORE-29
+        title: Tìm và mở các phân hệ, điều hướng theo thanh bên
+        phase: 9
+        status: partial
+        ui: [/user/requests/alerts, /user/attendance/leave-balances]
+        note: "Đối chiếu Safari với 1Office Trial. Bảng chức năng tìm theo tên. Thanh bên theo từng phân hệ và lưu thứ tự, bật tắt theo tài khoản. Liên kết chỉ hiện theo quyền của màn hình đích. Mục chưa triển khai hiển thị tắt."
 
   # ---------------------------------------------------------------------------
   - code: AU
@@ -920,14 +926,15 @@ modules:
       - id: LV-03
         title: Danh sách đơn của tôi / cần tôi duyệt / tôi theo dõi
         api: ["GET /requests"]
+        ui: /user/requests
         status: done
-        note: "Hộp Đơn của tôi / Cần tôi duyệt (có số đếm) / Tôi đã xử lý / Tôi theo dõi / Tất cả (HR theo phạm vi). Thử trình duyệt hai vai"
+        note: "Danh sách theo năm và các hộp duyệt/cá nhân/phòng ban theo quyền, số đếm từ API. Có lọc nhanh theo loại, tìm nâng cao, chọn và sắp xếp cột, phân trang, xuất CSV, chọn đơn và ba kiểu xem chi tiết. Còn nghiệp vụ Nhãn và Import đơn hàng loạt."
       - id: LV-04
         title: Chi tiết đơn
         api: ["GET /requests/:id"]
         ui: /user/requests/detail
         status: done
-        note: "Trang chi tiết có thông tin, các ngày nghỉ, sơ đồ theo phiên bản gắn với đơn, chi tiết người duyệt và các lần gửi trước, lịch sử và thao tác theo quyền. Safari đã thử đổi chế độ sơ đồ và mở chi tiết bước."
+        note: "Trang chi tiết có thông tin, các ngày nghỉ, sơ đồ theo phiên bản gắn với đơn, chi tiết người duyệt và các lần gửi trước, lịch sử và thao tác theo quyền. Safari đã thử đổi chế độ sơ đồ, mở chi tiết bước và quay về đúng hộp từ Mặc định, Trượt qua hoặc Chia đôi."
       - id: LV-05
         title: Sửa đơn nháp / bị trả lại
         api: ["PATCH /requests/:id"]
@@ -1195,10 +1202,10 @@ modules:
     items:
       - id: PY-01
         title: Danh sách kỳ lương
-        api: ["GET /payroll-cycles", "GET /payroll-cycles/summary"]
-        ui: ["/apps/payroll/cycles"]
+        api: ["GET /payroll-cycles", "GET /payroll-cycles/summary", "POST /payroll-cycles/summary/export", "GET /payroll-settings", "PATCH /payroll-settings", "GET /payroll-settings/product-types", "POST /payroll-settings/product-types"]
+        ui: ["/apps/payroll/cycles", "/apps/payroll/settings"]
         status: partial
-        note: "Danh sách đọc DB, hiển thị kỳ, trạng thái và phiên bản mẫu gắn với kỳ. API tóm tắt dùng guard quyền xem hoặc quản lý lương, không trả dòng tiền hay hồ sơ nhân sự."
+        note: "Danh sách có chín cột mặc định, panel trường bên trái, thứ tự cột, bộ lọc nâng cao, lối tắt theo tài khoản, chọn kiểu xem, Export toàn kết quả hoặc theo trường và Import. Cài đặt lưu định dạng mã mẫu và mã sản phẩm, thời hạn hoàn chốt, tùy chọn xem phiếu và trao đổi HR, áp dụng quy trình duyệt và phân công kiêm nhiệm."
       - id: PY-02
         title: Quy trình lương mẫu
         api: ["GET /payroll-cycles/workflow"]
@@ -1206,14 +1213,16 @@ modules:
         note: Dữ liệu mẫu
       - id: PY-03
         title: Tạo / sửa kỳ lương
-        api: ["POST /payroll-cycles", "PATCH /payroll-cycles/:id"]
-        ui: ["/apps/payroll/templates (Tạo kỳ lương)"]
+        api: ["POST /payroll-cycles", "GET /payroll-cycles/scope-options", "PATCH /payroll-cycles/:id", "DELETE /payroll-cycles/:id", "GET /payroll-cycles/:id/configuration", "GET /payroll-cycles/:id/configuration/people", "PATCH /payroll-cycles/:id/configuration"]
+        ui: ["/apps/payroll/templates (Tạo kỳ lương)", "/apps/payroll/cycles/:id/edit (Sửa cấu hình bảng lương)"]
         status: partial
-        note: "Đã tạo kỳ nháp theo tháng từ mẫu đang dùng. API ghim phiên bản đã chọn, chặn tạo trùng tháng hoặc từ phiên bản đã cũ, và ghi audit. Còn sửa thông tin kỳ."
+        note: "Tạo kỳ nháp từ phiên bản mẫu đang dùng theo tháng, phòng ban và vị trí. Trang Sửa lưu tên, từ khóa, ngày chi, quản lý, theo dõi, mô tả, hiển thị phiếu và tiêu đề cột. Kiểm tra quyền toàn bộ kỳ, 2FA, phiên bản và audit. Kỳ xóa mềm nhường tháng cho kỳ mới. Còn nguồn bảng công, quyền xem riêng, liên kết tổng hợp, sửa công thức và Nhân bản."
       - id: PY-04
         title: Bảng lương chi tiết của kỳ
-        api: ["GET /payroll-cycles/:id/items"]
-        status: todo
+        api: ["GET /payroll-cycles/:id/items", "GET /payroll-cycles/:id/export", "GET /payroll-cycles/:id/history"]
+        ui: ["/apps/payroll/cycles (Bảng lương, Chi tiết công thức, Tổng hợp lương, Dashboard)"]
+        status: partial
+        note: "Bảng chi tiết có tiến độ, ba hàng tiêu đề, cột động, cột Excel, chọn nhân sự, mở hồ sơ từ tên và xem trước Phiếu lương theo cấu hình của mẫu. Lịch sử hoạt động đọc audit của từng kỳ. Có sắp xếp tab và tùy chỉnh nhóm tác vụ theo tài khoản. Còn Biểu mẫu, Cấu hình cột, xuất phiếu hàng loạt, Export tổng hợp và cấu hình Dashboard."
       - id: PY-05
         title: Thành phần lương (thu nhập, khấu trừ, công thức)
         api: ["GET /salary-components", "POST /salary-components", "PATCH /salary-components/:id", "DELETE /salary-components/:id"]
@@ -1222,10 +1231,10 @@ modules:
         note: "Phase 4 task 4: danh mục tối thiểu (Lương / Phụ cấp, tính thuế TNCN, tính BHXH, 11 khoản mặc định), sửa / ngừng dùng / xoá khi chưa dùng; ghi cần permission.salary.manage. Còn (Phase 5): khấu trừ, công thức"
       - id: PY-06
         title: Mẫu bảng lương + công thức
-        api: ["GET /payroll-templates", "GET /payroll-templates/:id", "POST /payroll-templates", "PATCH /payroll-templates/:id", "DELETE /payroll-templates/:id", "POST /payroll-templates/preview"]
+        api: ["GET /payroll-templates", "GET /payroll-templates/code-policy", "GET /payroll-templates/:id", "POST /payroll-templates", "PATCH /payroll-templates/:id", "DELETE /payroll-templates/:id", "POST /payroll-templates/preview"]
         ui: ["/apps/payroll/templates (danh sách, cấu hình, lịch sử và tính thử)"]
         status: partial
-        note: "Đã có danh sách, lưu mẫu, phiên bản bất biến, kiểm tra công thức và tính thử bốn nguồn cột dạng số. Kỳ mới ghim chính xác phiên bản đã chọn và mở được bản đó từ danh sách. Còn nối dữ liệu bảng công đã chốt với engine tính lương (PY-08)."
+        note: "Đã có danh sách, lưu mẫu, phiên bản bất biến, kiểm tra công thức và tính thử bốn nguồn cột dạng số. Tạo mẫu hỗ trợ mã tự sinh theo cấu trúc cấu hình, bộ đếm tuần tự và tùy chọn cho nhập mã tay. Kỳ mới ghim phiên bản đã chọn. Còn nối dữ liệu bảng công đã chốt với engine tính lương (PY-08)."
         depends: [PY-05]
       - id: PY-07
         title: Hồ sơ lương nhân sự (lương cơ bản, phụ cấp, lịch sử thay đổi)
@@ -1235,18 +1244,22 @@ modules:
         note: "Phase 4 task 4: SalaryProfile theo ngày hiệu lực, dòng lương / phụ cấp mã hoá (AES-GCM), thêm dòng mới tự đóng dòng trước, nhập lại cùng ngày thì thay (lịch sử giữ nguyên); salaryAt(employeeId, ngày) cho Phase 5. Xem: chính mình + permission.salary.view/manage theo phạm vi (quản lý trực tiếp không xem); ghi: permission.salary.manage; xem lương người khác ghi audit salary.view, audit không chứa số tiền. profileData.compensation* cũ chuyển qua migrate:profile-data"
       - id: PY-08
         title: Tính lương từ công, OT, phép, thưởng phạt (chạy nền)
-        api: ["POST /payroll-cycles/:id/preview", "POST /payroll-cycles/:id/calculate"]
+        api: ["POST /payroll-cycles/:id/preview", "POST /payroll-cycles/:id/calculate", "POST /payroll-cycles/:id/recalculate", "POST /payroll-cycles/:id/recalculate-all"]
         status: partial
-        note: "API tính thử một nhân sự bằng mẫu đã gắn, công thực tế, nghỉ có lương và phút OT của bảng công đã chốt. Kiểm tra từng tháng và ngày trong thời gian làm việc, ghi mốc chốt vào audit, không sinh phiếu lương. Còn UI, hồ sơ lương theo ngày hiệu lực, các điều chỉnh và job tính hàng loạt."
+        note: "Tính thử và lưu từ dữ liệu nhập tay từng nhân sự. Menu dòng có Tính toán lại từ đầu vào đã lưu và Sửa số liệu. Menu kỳ tính lại toàn bộ các dòng đã lưu đầu vào theo công thức ghim, có phạm vi toàn kỳ, 2FA và audit. API tính thử từ bảng công đã chốt và hồ sơ lương vẫn dùng riêng. Còn nối nguồn tự động, công chuẩn, điều chỉnh, hàng đợi và tiến độ chạy."
         depends: [AT-17, PY-06, PY-07, CORE-16]
       - id: PY-09
         title: Sửa tay dòng lương
-        api: ["PATCH /payroll-items/:id"]
-        status: todo
+        api: ["PATCH /payroll-items/:id", "POST /payroll-cycles/:id/calculate"]
+        ui: ["/apps/payroll/cycles (Sửa ngay trong bảng lương, Sửa thực lĩnh)"]
+        status: partial
+        note: "Sửa thực lĩnh nhập tay và chỉnh ô nguồn nhập hoặc kết quả công thức của kỳ nháp có mẫu với một dòng tính. Hỗ trợ khôi phục công thức, tính lại cột phụ thuộc, kiểm tra phạm vi và phiên bản, mã hóa và audit. Khi nhiều dòng tính, ô tổng hợp chỉ hiển thị; nhập đầu vào từng dòng qua Sửa số liệu. Còn đối chiếu sửa ô trong kỳ có tách dòng và sửa cột phát sinh từ Excel."
       - id: PY-10
         title: Chốt / trình duyệt / công bố kỳ lương
-        api: ["POST /payroll-cycles/:id/lock", "POST /payroll-cycles/:id/submit", "POST /payroll-cycles/:id/publish"]
-        status: todo
+        api: ["POST /payroll-cycles/:id/lock", "POST /payroll-cycles/:id/unlock", "GET /payroll-cycles/:id/approval", "POST /payroll-cycles/:id/submit", "POST /payroll-cycles/:id/publish", "GET /payroll-settings/lock-rules", "POST /payroll-settings/lock-rules", "PATCH /payroll-settings/lock-rules/:id", "DELETE /payroll-settings/lock-rules/:id"]
+        ui: ["/apps/payroll/cycles (Chốt, Bỏ chốt, Quy trình duyệt, Công bố)", "/apps/payroll/settings?section=alerts", "/apps/payroll/settings?section=workflows"]
+        status: partial
+        note: "Chốt có kiểm tra dòng lương và cảnh báo. Bật cấu hình để chốt tự trình duyệt qua phiên bản quy trình Bảng lương đã kích hoạt. Quyết định cần đúng người, quyền đọc toàn kỳ, 2FA và audit. Kỳ đủ điều kiện cho phép công bố phiếu. Còn gửi thông báo/phiếu hàng loạt và đối chiếu các lựa chọn quy trình trên Trial."
         depends: [AP-10]
       - id: PY-11
         title: Cấu hình BHXH/BHYT/BHTN (tỷ lệ, mức trần)
@@ -1270,25 +1283,71 @@ modules:
         title: Phiếu lương của tôi (bỏ dữ liệu viết cứng ở salary-board)
         api: ["GET /payslips/me", "GET /payslips/me/:cycleId"]
         ui: /user/payroll
-        status: todo
+        status: partial
+        note: "Nhân viên tự xem phiếu của chính mình theo quyền, số tháng, cấu hình cột và tách dòng. Mặc định lấy kỳ đã công bố. Đã nối luồng công bố và trao đổi với HR. Khi công bố, phiếu khả dụng được thông báo hàng loạt theo PY-16."
         depends: [PY-10]
       - id: PY-16
         title: Gửi phiếu lương qua email
         api: ["POST /payroll-cycles/:id/send-payslips"]
-        status: todo
+        ui: ["/apps/payroll/cycles (Công bố hoặc Gửi phiếu lương)"]
+        status: partial
+        note: "Tự lên lịch thông báo sau công bố. Có thể gửi cho kỳ cũ đã công bố. Worker gửi thông báo và email chứa liên kết riêng, áp điều kiện xem phiếu và chống gửi trùng. Môi trường thật cần SMTP."
       - id: PY-17
         title: Phản hồi / khiếu nại phiếu lương
-        api: ["POST /payslips/:id/feedback"]
-        status: todo
+        api: ["GET /payslips/me/:cycleId/feedback", "POST /payslips/me/:cycleId/feedback", "GET /payslips/:id/feedback", "POST /payslips/:id/feedback"]
+        ui: ["/user/payroll", "/apps/payroll/cycles (Chi tiết lương → Trao đổi)"]
+        status: partial
+        note: "Luồng trao đổi nhân viên và HCNS áp hạn theo lần chốt gần nhất, mã hóa nội dung, audit sự kiện gửi, kiểm tra phạm vi quản lý và xem phiếu cá nhân. Còn thông báo tin nhắn mới."
       - id: PY-18
         title: Import / export bảng lương
-        api: ["POST /payroll-cycles/:id/import", "GET /payroll-cycles/:id/export"]
-        status: todo
+        api: ["POST /payroll-cycles/import/preview", "POST /payroll-cycles/import/commit", "GET /payroll-cycles/import/history", "POST /payroll-cycles/:id/import", "POST /payroll-cycles/:id/import-notes", "GET /payroll-cycles/:id/export"]
+        ui: ["/apps/payroll/cycles (Import, Export)", "/apps/payroll/cycles/import", "/apps/payroll/cycles/import/history", "/apps/payroll/cycles/:id/import"]
+        status: partial
+        note: "Tạo kỳ nháp từ Excel với từ khóa, ánh xạ cột, lỗi theo hàng, xem trước, lịch sử, chống gửi lại, mã hóa và xuất cột bổ sung. Kỳ nháp hiện có nhận giá trị và ghi chú theo mã nhân sự, cột và dòng tách. Ghi chú mã hóa và hỗ trợ quyền xem riêng theo ô. Còn Import dữ liệu dùng trong hàm tính lương và quyền xem cấp kỳ."
         depends: [CORE-18, CORE-19]
       - id: PY-19
         title: Quyền xem lương theo phạm vi + mã hoá dữ liệu lương
         status: todo
         depends: [CORE-15, CORE-21]
+      - id: PY-20
+        title: Đính kèm tài liệu của kỳ lương
+        api: ["GET /payroll-cycles/:id/attachments", "POST /payroll-cycles/:id/attachments"]
+        ui: ["/apps/payroll/cycles (Đính kèm)"]
+        status: partial
+        note: "Đã thêm, liệt kê và tải tài liệu từ MinIO theo quyền toàn bộ kỳ và 2FA. Audit ghi ID tệp. Đã thử API và danh sách trên Safari. Còn kiểm thử service và phạm vi liên phòng ban."
+        depends: [CORE-11, PY-04, PY-19]
+      - id: PY-21
+        title: Quản lý nhân sự trong kỳ lương
+        api: ["GET /payroll-cycles/:id/member-options", "GET /payroll-cycles/:id/member-history", "POST /payroll-cycles/:id/members", "POST /payroll-cycles/:id/members/:employeeId/result", "POST /payroll-cycles/:id/members/remove"]
+        ui: ["/apps/payroll/cycles (Thêm người, chọn và xóa dòng)"]
+        status: partial
+        note: "Thêm theo người hoặc bộ lọc, nhập thực lĩnh cho dòng chờ, chọn và xóa nhân sự khỏi kỳ nháp trong phạm vi. Xóa có xác nhận và audit. Lịch sử cập nhật nhân sự đọc sự kiện thêm và xóa của kỳ. Còn các điều kiện lọc đầy đủ theo Trial."
+        depends: [PY-03, PY-04, PY-09, PY-19]
+      - id: PY-22
+        title: Danh mục sản phẩm khoán và loại đơn giá
+        api: ["GET /payroll-products", "POST /payroll-products", "PATCH /payroll-products/:id", "DELETE /payroll-products/:id", "GET /payroll-products/export", "GET /payroll-products/import/template", "POST /payroll-products/import", "POST /payroll-products/:id/image", "GET /payroll-cycles/:id/piecework", "POST /payroll-cycles/:id/piecework", "DELETE /payroll-cycles/:id/piecework/:entryId"]
+        ui: ["/apps/payroll/products", "/apps/payroll/settings?section=product-types", "/apps/payroll/cycles (Sản lượng)"]
+        status: partial
+        note: "Có đối tượng theo nhân sự, đơn vị và vị trí. Ghi sản lượng theo ngày, nhân sự, sản phẩm và loại đơn giá. Nguồn Tiền sản lượng trong công thức dùng số lượng nhân đơn giá đã ghi nhận. Có ảnh, tạo, sửa, nhân bản, xóa mềm và Import/Export danh mục. Đã kiểm thử dữ liệu giả lập."
+      - id: PY-23
+        title: API tích hợp bảng lương
+        api: ["GET /payroll-settings/api-key", "POST /payroll-settings/api-key", "DELETE /payroll-settings/api-key", "GET /payroll-api/payrolls", "POST /payroll-api/payrolls", "GET /payroll-api/list", "POST /payroll-api/list", "POST /payroll-api"]
+        ui: ["/apps/payroll/settings?section=api"]
+        status: partial
+        note: "Mã sinh ngẫu nhiên, chỉ lưu băm, cấp/đổi/thu hồi qua quản trị và 2FA. Client gửi mã qua header. Có danh sách theo tháng, chi tiết kỳ đã duyệt/công bố và nhập kỳ nháp theo từ khóa, mã nhân sự và cột. Còn nối với hệ thống tích hợp thực tế."
+      - id: PY-24
+        title: Lấy nhân sự kiêm nhiệm vào kỳ lương
+        api: ["GET /payroll-settings/secondary-assignments", "POST /payroll-settings/secondary-assignments", "DELETE /payroll-settings/secondary-assignments/:id"]
+        ui: ["/apps/payroll/settings?section=secondary", "/apps/payroll/cycles"]
+        status: partial
+        note: "Lấy người kiêm nhiệm theo phòng ban và ngày hiệu lực nếu bật khi tạo kỳ. Có nguồn từ bảng công đã chốt đúng tháng. Giữ quyền dữ liệu theo phạm vi hiện có. Kỳ nguồn có thể dùng trong PY-25."
+      - id: PY-25
+        title: Bảng lương tổng hợp liên công ty
+        api: ["GET /payroll-consolidations", "POST /payroll-consolidations", "GET /payroll-consolidations/:id"]
+        ui: ["/apps/payroll/consolidations"]
+        status: partial
+        note: "Quản lý phạm vi công ty chọn kỳ đã duyệt hoặc công bố cùng tháng cho ít nhất hai công ty. Tổng cộng và chi tiết theo nhân sự, công ty, kỳ nguồn, tiền tệ. Xác nhận bằng dữ liệu giả lập. Còn đối chiếu với bảng chi trả thật."
+        depends: [PY-10, PY-24]
 
   # ---------------------------------------------------------------------------
   - code: WP

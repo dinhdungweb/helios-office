@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { Route } from "next";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import type { LauncherDestinations } from "@/lib/app-launcher";
 import {
   BookOpenText,
   Briefcase,
@@ -32,16 +33,17 @@ type LauncherItem = {
   icon: Icon;
   tone: "blue" | "green" | "orange" | "purple" | "red";
   href?: Route;
+  destination?: keyof LauncherDestinations;
 };
 
 type LauncherSection = {
-  title?: string;
+  title: string;
   items: LauncherItem[];
 };
 
 const launcherSections: LauncherSection[] = [
   {
-    title: "Văn phòng",
+    title: "WORKPLACE",
     items: [
       { label: "Mạng nội bộ", icon: GlobeHemisphereWest, tone: "blue", href: "/social" },
       { label: "Công việc", icon: ClipboardText, tone: "green" },
@@ -57,33 +59,42 @@ const launcherSections: LauncherSection[] = [
   {
     title: "HRM",
     items: [
-      { label: "Đơn từ", icon: ClipboardText, tone: "blue" },
+      { label: "Đơn từ", icon: ClipboardText, tone: "blue", destination: "requests" },
       { label: "Tuyển dụng", icon: UsersThree, tone: "red" },
-      { label: "Nhân sự", icon: Users, tone: "green", href: "/apps/personnel/board" },
-      { label: "Danh bạ nhân viên", icon: UsersThree, tone: "green", href: "/apps/personnel-profile-profile?view=directory" },
+      { label: "Nhân sự", icon: Users, tone: "green", destination: "personnel" },
       { label: "Đánh giá", icon: FileText, tone: "orange" },
       { label: "IVAN", icon: Umbrella, tone: "purple" },
       { label: "Đào tạo", icon: GraduationCap, tone: "red" },
-      { label: "Chấm công", icon: CheckCircle, tone: "blue" },
-      { label: "Bảng lương", icon: CurrencyDollar, tone: "red" },
+      { label: "Chấm công", icon: CheckCircle, tone: "blue", destination: "attendance" },
+      { label: "Bảng lương", icon: CurrencyDollar, tone: "red", destination: "payroll" },
       { label: "Ứng lương", icon: MoneyWavy, tone: "green" },
       { label: "KPI", icon: Target, tone: "green" },
-      { label: "OKR", icon: Target, tone: "orange" }
+      { label: "OKR", icon: Target, tone: "orange" },
+      { label: "Danh bạ nhân viên", icon: UsersThree, tone: "green", href: "/apps/personnel-profile-profile?view=directory" }
     ]
   }
 ];
 
-export function AppLauncher({ canViewPersonnel = false }: { canViewPersonnel?: boolean } = {}) {
+function normalizeSearch(value: string) {
+  return value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").trim();
+}
+
+export function AppLauncher({ destinations = {} }: { destinations?: LauncherDestinations }) {
   const [isOpen, setIsOpen] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
-  const [isMounted, setIsMounted] = useState(false);
+  const [isSearching, setIsSearching] = useState(false);
+  const [query, setQuery] = useState("");
   const panelId = useId();
   const closeTimerRef = useRef<number | null>(null);
   const firstItemRef = useRef<HTMLAnchorElement | null>(null);
-
-  useEffect(() => {
-    setIsMounted(true);
-  }, []);
+  const searchRef = useRef<HTMLInputElement | null>(null);
+  const queryKey = normalizeSearch(query);
+  const visibleSections = launcherSections.map((section) => ({
+    ...section,
+    items: section.items.filter((item) =>
+      (!item.destination || destinations[item.destination]) && normalizeSearch(item.label).includes(queryKey)
+    )
+  })).filter((section) => section.items.length > 0);
 
   function openLauncher() {
     if (closeTimerRef.current !== null) {
@@ -94,9 +105,12 @@ export function AppLauncher({ canViewPersonnel = false }: { canViewPersonnel?: b
   }
 
   function closeLauncher() {
+    if (closeTimerRef.current !== null) return;
     setIsVisible(false);
     closeTimerRef.current = window.setTimeout(() => {
       setIsOpen(false);
+      setIsSearching(false);
+      setQuery("");
       closeTimerRef.current = null;
     }, 240);
   }
@@ -122,6 +136,10 @@ export function AppLauncher({ canViewPersonnel = false }: { canViewPersonnel?: b
       window.cancelAnimationFrame(frame);
     };
   }, [isOpen]);
+
+  useEffect(() => {
+    if (isSearching) searchRef.current?.focus();
+  }, [isSearching]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -160,7 +178,7 @@ export function AppLauncher({ canViewPersonnel = false }: { canViewPersonnel?: b
         <SquaresFour size={19} weight="duotone" aria-hidden="true" />
       </button>
 
-      {isMounted && isOpen ? createPortal(
+      {isOpen ? createPortal(
         <div className="launcher-layer" data-state={isVisible ? "open" : "closed"} role="presentation">
           <button
             className="launcher-backdrop"
@@ -176,14 +194,20 @@ export function AppLauncher({ canViewPersonnel = false }: { canViewPersonnel?: b
             role="dialog"
           >
             <header className="launcher-header">
-              <div className="launcher-brand" aria-label="Helios Office">
+              {isSearching ? (
+                <div className="launcher-search" role="search" aria-label="Tìm phân hệ">
+                  <MagnifyingGlass size={19} weight="duotone" aria-hidden="true" />
+                  <input aria-label="Tìm chức năng" autoComplete="off" placeholder="Tìm kiếm" type="search"
+                    value={query} onChange={(event) => setQuery(event.target.value)} ref={searchRef} />
+                </div>
+              ) : <div className="launcher-brand" aria-label="Helios Office">
                 <span>H</span>
                 <strong>Helios Office</strong>
-              </div>
+              </div>}
               <div className="launcher-header-actions">
-                <button className="icon-button" type="button" aria-label="Tìm chức năng">
+                {!isSearching && <button className="icon-button" type="button" aria-label="Tìm chức năng" onClick={() => setIsSearching(true)}>
                   <MagnifyingGlass size={19} weight="duotone" aria-hidden="true" />
-                </button>
+                </button>}
                 <button className="icon-button" type="button" aria-label="Đóng bảng chức năng" onClick={closeLauncher}>
                   <X size={18} weight="duotone" aria-hidden="true" />
                 </button>
@@ -191,42 +215,41 @@ export function AppLauncher({ canViewPersonnel = false }: { canViewPersonnel?: b
             </header>
 
             <div className="launcher-content">
-              {launcherSections.map((section, sectionIndex) => (
-                <section className="launcher-section" key={section.title ?? "main"}>
-                  {section.title ? <h2>{section.title}</h2> : null}
-                  {section.items.length > 0 ? (
-                    <div className="launcher-grid">
-                      {section.items.map((item, itemIndex) => {
-                        const isFirstItem = sectionIndex === 0 && itemIndex === 0;
-                        const itemContent = (
-                          <>
-                            <span className={`launcher-icon launcher-icon--${item.tone}`}>
-                              <item.icon size={25} weight="duotone" aria-hidden="true" />
-                            </span>
-                            <span>{item.label}</span>
-                          </>
-                        );
+              {visibleSections.length === 0 && <p role="status">Không có kết quả nào</p>}
+              {visibleSections.map((section, sectionIndex) => (
+                <section className="launcher-section" key={section.title}>
+                  <h2>{section.title}</h2>
+                  <div className="launcher-grid">
+                    {section.items.map((item, itemIndex) => {
+                      const isFirstItem = sectionIndex === 0 && itemIndex === 0;
+                      const href = item.destination ? destinations[item.destination] : item.href;
+                      const itemContent = (
+                        <>
+                          <span className={`launcher-icon launcher-icon--${item.tone}`}>
+                            <item.icon size={25} weight="duotone" aria-hidden="true" />
+                          </span>
+                          <span>{item.label}</span>
+                        </>
+                      );
 
-                        if (item.href === "/apps/personnel/board" && !canViewPersonnel) return null;
-
-                        return item.href ? (
-                          <Link
-                            className="launcher-item"
-                            href={item.href}
-                            key={item.label}
-                            onClick={closeLauncher}
-                            ref={isFirstItem ? firstItemRef : undefined}
-                          >
-                            {itemContent}
-                          </Link>
-                        ) : (
-                          <button className="launcher-item" key={item.label} type="button">
-                            {itemContent}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  ) : null}
+                      return href ? (
+                        <Link
+                          className="launcher-item"
+                          href={href}
+                          key={item.label}
+                          onClick={closeLauncher}
+                          ref={isFirstItem ? firstItemRef : undefined}
+                        >
+                          {itemContent}
+                        </Link>
+                      ) : (
+                        <button aria-label={`${item.label} (chưa triển khai)`} className="launcher-item"
+                          disabled key={item.label} title="Chưa triển khai" type="button">
+                          {itemContent}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </section>
               ))}
             </div>

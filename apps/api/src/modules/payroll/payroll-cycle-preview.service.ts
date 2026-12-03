@@ -1,31 +1,72 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
+import { PiiCipherService } from "../../common/pii/pii-cipher.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { monthChunks } from "../attendance/attendance-recalc.service";
 import { localDate } from "../attendance/engine/zoned-time";
+import { PIECEWORK_AMOUNT, pieceworkTotals, usesPiecework } from "./payroll-piecework";
 import type { AuthenticatedUser } from "../auth/auth.types";
+import { SALARY_PII, SalaryProfilesService } from "../salary-profiles/salary-profiles.service";
+import { rowAt } from "../salary-profiles/salary-timeline";
 import type { PayrollCyclePreviewDto } from "./payroll-cycle-preview.dto";
 import { PayrollDecimal, PayrollFormulaError } from "./payroll-expression";
-import type { PayrollPreviewColumnDto } from "./payroll-template-preview.dto";
+import type { PayrollPreviewColumnDto, PayrollPreviewSegmentDto } from "./payroll-template-preview.dto";
 import { previewPayrollTemplate } from "./payroll-template-preview";
 
 const payrollManage = "permission.payroll.manage";
 const toDay = (date: Date) => date.toISOString().slice(0, 10);
 const dbDate = (day: string) => new Date(`${day}T00:00:00.000Z`);
 
+type AttendanceDay = { workDate: Date; workUnits: Prisma.Decimal; paidLeaveUnits: Prisma.Decimal; overtimeMinutes: number };
+type Segment = {
+  from: string;
+  to: string;
+  profileId: string | null;
+  systemValues: Record<string, string>;
+};
+
+function attendanceTotals(days: AttendanceDay[]) {
+  return {
+    CAL_WORKDAY: days.reduce((sum, day) => sum.plus(day.workUnits), new PayrollDecimal(0)).toFixed(),
+    PAID_LEAVE_UNITS: days.reduce((sum, day) => sum.plus(day.paidLeaveUnits), new PayrollDecimal(0)).toFixed(),
+    OVERTIME_MINUTES: String(days.reduce((sum, day) => sum + day.overtimeMinutes, 0))
+  };
+}
+
+function importedInputs(input: PayrollCyclePreviewDto, segments: Segment[], needsImports: boolean) {
+  const bySegment = input.importsBySegment;
+  if (bySegment == null) {
+    if (segments.length > 1 && needsImports) {
+      throw new BadRequestException(`Nhập giá trị theo ngày bắt đầu từng giai đoạn: ${segments.map(({ from }) => from).join(", ")}.`);
+    }
+    return segments.map(() => input.importedValues ?? {});
+  }
+  if (input.importedValues != null) {
+    throw new BadRequestException("Chỉ dùng một trong hai trường importedValues hoặc importsBySegment.");
+  }
+  const starts = new Set(segments.map(({ from }) => from));
+  for (const [date, values] of Object.entries(bySegment)) {
+    if (!starts.has(date) || !values || typeof values !== "object" || Array.isArray(values)) {
+      throw new BadRequestException("Giá trị nhập theo giai đoạn phải là một nhóm số, với khóa là ngày bắt đầu giai đoạn.");
+    }
+  }
+  return segments.map(({ from }) => Object.hasOwn(bySegment, from) ? bySegment[from] : {});
+}
+
 @Injectable()
 export class PayrollCyclePreviewService {
   constructor(
-    private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly scopes: DataScopeService
+    private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly scopes: DataScopeService,
+    private readonly salaries: SalaryProfilesService, private readonly pii: PiiCipherService
   ) {}
 
   async preview(user: AuthenticatedUser, id: string, input: PayrollCyclePreviewDto) {
     const scope = await this.scopes.resolve(user, [payrollManage]);
     return this.prisma.$transaction(async (tx) => {
       const cycle = await tx.payrollCycle.findUnique({
-        where: { id },
+        where: { id, deletedAt: null },
         select: { status: true, periodStart: true, periodEnd: true, pinnedTemplate: true }
       });
       if (!cycle) throw new NotFoundException("Không tìm thấy kỳ lương.");
@@ -52,37 +93,91 @@ export class PayrollCyclePreviewService {
 
       const days = await tx.attendanceDay.findMany({
         where: { employeeId: employee.id, workDate: { gte: dbDate(from), lte: dbDate(to) } },
-        select: { workUnits: true, paidLeaveUnits: true, overtimeMinutes: true }
+        orderBy: { workDate: "asc" },
+        select: { workDate: true, workUnits: true, paidLeaveUnits: true, overtimeMinutes: true }
       });
       const expected = (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1;
       if (days.length !== expected) {
         throw new ConflictException(`Bảng công đã chốt còn thiếu ${expected - days.length} ngày của nhân sự trong khoảng ${from} đến ${to}.`);
       }
-      const attendance = {
-        CAL_WORKDAY: days.reduce((sum, day) => sum.plus(day.workUnits), new PayrollDecimal(0)).toFixed(),
-        PAID_LEAVE_UNITS: days.reduce((sum, day) => sum.plus(day.paidLeaveUnits), new PayrollDecimal(0)).toFixed(),
-        OVERTIME_MINUTES: String(days.reduce((sum, day) => sum + day.overtimeMinutes, 0))
-      };
-      const systemValues = {
-        ...attendance,
-        ...(input.standardWorkdays != null && { NUMBER_WORKDAY: input.standardWorkdays }),
-        ...(input.basicSalary != null && { SALARY_TYPE_CB: input.basicSalary }),
-        ...(input.insuranceSalary != null && { INSURANCE_SALARY: input.insuranceSalary })
-      };
+      const columns = cycle.pinnedTemplate.columns as unknown as PayrollPreviewColumnDto[];
+      const attendance = attendanceTotals(days);
+      const manual = input.basicSalary != null || input.insuranceSalary != null;
+      const needsBasic = columns.some(({ source, value }) => source === "system" && value === "SALARY_TYPE_CB");
+      const needsInsurance = columns.some(({ source, value }) => source === "system" && value === "INSURANCE_SALARY");
+      const useProfiles = !manual && (needsBasic || needsInsurance);
+      const segments = useProfiles
+        ? await this.profileSegments(tx, user, employee.id, from, to, days, needsBasic, needsInsurance)
+        : [{
+          from, to, profileId: null, systemValues: {
+            ...attendance,
+            ...(input.basicSalary != null && { SALARY_TYPE_CB: input.basicSalary }),
+            ...(input.insuranceSalary != null && { INSURANCE_SALARY: input.insuranceSalary })
+          }
+        }];
+      const piecework = usesPiecework(columns) ? await pieceworkTotals(tx, id, employee.id, segments) : null;
+      const imports = importedInputs(input, segments, columns.some(({ source }) => source === "import"));
+      const result = this.evaluate(columns, segments.map(({ systemValues }, index) => ({
+        systemValues: { ...systemValues, ...(piecework && { [PIECEWORK_AMOUNT]: piecework[index] }), ...(input.standardWorkdays != null && { NUMBER_WORKDAY: input.standardWorkdays }) },
+        importedValues: imports[index]
+      })));
       const template = { id: cycle.pinnedTemplate.templateId, version: cycle.pinnedTemplate.number };
-      const result = this.evaluate(
-        cycle.pinnedTemplate.columns as unknown as PayrollPreviewColumnDto[], systemValues, input.importedValues ?? {}
-      );
+      const salarySegments = segments.map(({ from, to, profileId }) => ({ from, to, profileId }));
       await tx.auditLog.create({
         data: {
           ...this.audit.contextFields(),
           actorId: user.account?.employeeId, actorAccountId: user.account?.id,
           action: "payroll_cycle.preview", entityType: "PayrollCycle", entityId: id,
-          afterValue: { employeeId: employee.id, template, sources, from, to }
+          afterValue: { employeeId: employee.id, template, sources, from, to, ...(useProfiles && { salarySegments }) }
         }
       });
-      return { cycleId: id, employeeId: employee.id, template, sources, from, to, attendance, result };
+      return { cycleId: id, employeeId: employee.id, template, sources, from, to, attendance, salarySegments, result };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+  }
+
+  private async profileSegments(
+    tx: Prisma.TransactionClient, user: AuthenticatedUser, employeeId: string,
+    from: string, to: string, days: AttendanceDay[], needsBasic: boolean, needsInsurance: boolean
+  ): Promise<Segment[]> {
+    if (!(await this.salaries.access(user, employeeId)).canView) {
+      throw new ForbiddenException("Tài khoản cần quyền xem hồ sơ lương của nhân sự này để lấy mức lương tự động.");
+    }
+    const rows = await tx.salaryProfile.findMany({
+      where: { employeeId, effectiveFrom: { lte: dbDate(to) }, OR: [{ effectiveTo: null }, { effectiveTo: { gte: dbDate(from) } }] },
+      orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+      select: {
+        id: true, effectiveFrom: true, effectiveTo: true, insuranceSalary: needsInsurance,
+        lines: needsBasic ? { where: { component: { kind: "salary" } }, select: { amount: true } } : false
+      }
+    });
+    const timeline = rows.map((row) => ({
+      id: row.id, effectiveFrom: toDay(row.effectiveFrom), effectiveTo: row.effectiveTo ? toDay(row.effectiveTo) : null, row
+    }));
+    const groups: Array<{ row: typeof rows[number]; days: AttendanceDay[] }> = [];
+    for (const day of days) {
+      const date = toDay(day.workDate);
+      const profile = rowAt(timeline, date);
+      if (!profile) throw new ConflictException(`Chưa có hồ sơ lương hiệu lực ngày ${date}.`);
+      const last = groups.at(-1);
+      if (last?.row.id === profile.id) last.days.push(day);
+      else groups.push({ row: profile.row, days: [day] });
+    }
+    return groups.map(({ row, days }) => {
+      const from = toDay(days[0].workDate);
+      const to = toDay(days[days.length - 1].workDate);
+      const systemValues: Record<string, string> = attendanceTotals(days);
+      if (needsBasic) {
+        if (!row.lines.length) throw new ConflictException(`Hồ sơ lương hiệu lực ngày ${from} chưa có lương cơ bản.`);
+        systemValues.SALARY_TYPE_CB = row.lines.reduce(
+          (total, line) => total + BigInt(this.pii.decryptAmount(line.amount, SALARY_PII.lineAmount)), BigInt(0)
+        ).toString();
+      }
+      if (needsInsurance) {
+        if (row.insuranceSalary === null) throw new ConflictException(`Hồ sơ lương hiệu lực ngày ${from} chưa có lương đóng bảo hiểm.`);
+        systemValues.INSURANCE_SALARY = String(this.pii.decryptAmount(row.insuranceSalary, SALARY_PII.insuranceSalary));
+      }
+      return { from, to, profileId: row.id, systemValues };
+    });
   }
 
   private async lockedMonths(tx: Prisma.TransactionClient, from: string, to: string) {
@@ -97,9 +192,9 @@ export class PayrollCyclePreviewService {
     return periods.map(({ month, lockedAt }) => ({ month, lockedAt: lockedAt!.toISOString() }));
   }
 
-  private evaluate(columns: PayrollPreviewColumnDto[], systemValues: Record<string, string>, importedValues: Record<string, string>) {
+  private evaluate(columns: PayrollPreviewColumnDto[], segments: PayrollPreviewSegmentDto[]) {
     try {
-      return previewPayrollTemplate({ columns, segments: [{ systemValues, importedValues }] });
+      return previewPayrollTemplate({ columns, segments });
     } catch (error) {
       if (!(error instanceof PayrollFormulaError)) throw error;
       throw new BadRequestException(error.message);

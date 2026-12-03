@@ -180,6 +180,69 @@ describe("RequestsService", () => {
     });
   });
 
+  it("intersects the department box with existing permission scope and the local creation year", async () => {
+    const { service, prisma } = setup({ grants: ["permission.requests.view"] });
+    prisma.employee.findUnique.mockResolvedValue({ departmentId: "own-department" });
+    await service.list(user("hr"), { box: "department", year: 2026, workspace: "1" });
+    expect(prisma.request.findMany.mock.calls[0][0].where.AND).toEqual([
+      { AND: [{ status: { not: "draft" }, requester: { departmentId: { in: ["sales"] } } }, { requester: { departmentId: "own-department" } }] },
+      { createdAt: { gte: new Date("2025-12-31T17:00:00.000Z"), lt: new Date("2026-12-31T17:00:00.000Z") } }
+    ]);
+  });
+
+  it("keeps organization-wide counts unavailable to an ordinary employee", async () => {
+    const { service } = setup();
+    await expect(service.list(user("staff"), { box: "department" })).rejects.toThrow(ForbiddenException);
+    const list = await service.list(user("staff"), { box: "mine", workspace: "1" });
+    expect(list).toMatchObject({ counts: { mine: 0, to_approve: 0, processed: 0, following: 0 } });
+    expect(list).not.toHaveProperty("counts.all");
+    expect(list).not.toHaveProperty("counts.department");
+  });
+
+  it("projects only approved reason fields into list rows", async () => {
+    const { service, prisma } = setup();
+    prisma.request.findMany.mockResolvedValue([
+      stored({ payload: { leaveTypeName: "Nghỉ phép năm", reason: "Chi tiết", unrelated: "ẩn",
+        days: [{ date: "2026-12-03" }, { date: "2026-12-01" }, { date: "2026-12-01" }, { date: "ẩn" }] } }),
+      stored({ type: "profile_change", payload: { reason: "nhạy cảm", value: "ẩn" } })
+    ]);
+    const list = await service.list(user("staff"), { workspace: "rows" });
+    expect(list.items.map(({ reason }) => reason)).toEqual(["Nghỉ phép năm", null]);
+    expect(list.items[0].dates).toEqual(["2026-12-01", "2026-12-03"]);
+    expect(list.items[0]).not.toHaveProperty("payload");
+    expect(list).not.toHaveProperty("counts");
+  });
+
+  it("shows only the current approval opinion in the scoped declined workspace and its export", async () => {
+    const { service, prisma } = setup({ grants: ["permission.requests.view"] });
+    const approverOpinion = { reason: "Vui lòng bổ sung hồ sơ", stepId: "step-2" };
+    const history = { actions: [approverOpinion], steps: [{ id: "step-2", round: 2, status: "rejected", assignees: [] }] };
+    prisma.request.findMany.mockResolvedValue([
+      stored({ ...history, status: "rejected", round: 2 }),
+      stored({ ...history, status: "returned", round: 2 }),
+      stored({ ...history, status: "rejected", round: 3 }),
+      stored({ ...history, status: "cancelled", round: 2 })
+    ]);
+    const filters = { box: "all", statusGroup: "not_approved" } as const;
+
+    for (const workspace of ["1", "rows"] as const) {
+      const result = await service.list(user("hr"), { ...filters, workspace });
+      expect(result.items.map((item) => item.approverOpinion)).toEqual([
+        approverOpinion.reason, approverOpinion.reason, null, null
+      ]);
+      expect(prisma.request.findMany).toHaveBeenLastCalledWith(expect.objectContaining({
+        include: expect.objectContaining({ actions: expect.objectContaining({
+          where: { action: { in: ["reject", "auto_reject", "return"] } }, take: 1
+        }) })
+      }));
+    }
+
+    const all = await service.list(user("hr"), { box: "all", workspace: "1" });
+    expect(all.items[0]).not.toHaveProperty("approverOpinion");
+    expect(prisma.request.findMany.mock.lastCall?.[0].include.actions).toBe(false);
+    await expect(setup().service.list(user("staff"), { ...filters, workspace: "1" })).rejects.toThrow(ForbiddenException);
+  });
+
   it("gives an empty personal box to an account without a profile", async () => {
     const { service } = setup();
     await expect(service.list(user(null), { box: "mine" })).resolves.toMatchObject({ items: [], total: 0 });
@@ -207,7 +270,7 @@ describe("Phase 3b — xử lý đơn", () => {
       { stepId: "denied", ok: false, status: 403, reason: "Không được giao bước này" },
       { stepId: "allowed", ok: true, requestId: "req-1" }
     ]);
-    expect(engine.decide).toHaveBeenLastCalledWith("allowed", { employeeId: "head", accountId: "acc-head" }, "approve", undefined, 2);
+    expect(engine.decide).toHaveBeenLastCalledWith("allowed", { employeeId: "head", accountId: "acc-head", session: user("head") }, "approve", undefined, 2);
   });
 
   it("cho người theo dõi xem đơn và timeline nhưng không cấp quyền duyệt", async () => {

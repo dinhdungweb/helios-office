@@ -22,7 +22,7 @@ export default async function AttendanceDevicesPage({ searchParams }: DevicesPag
   const data = await getDeviceBoardData(view, access, { ...filters, page: Math.max(1, Number(params?.page) || 1) });
 
   return (
-    <UserFrame activeModule="attendance" title="Máy chấm công">
+    <UserFrame activeModule="attendance" sidebarItem="devices" title="Máy chấm công">
       <main className="attendance-board-page" aria-label="Máy chấm công">
         <header className="attendance-module-header">
           <AttendanceModuleTabs tabs={tabs} />

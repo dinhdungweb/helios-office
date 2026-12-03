@@ -24,7 +24,7 @@ export default async function TimesheetPage({ searchParams }: TimesheetPageProps
   ]);
 
   return (
-    <UserFrame activeModule="attendance" title="Bảng chấm công">
+    <UserFrame activeModule="attendance" sidebarItem="timesheet" title="Bảng chấm công">
       <main className="attendance-board-page" aria-label="Bảng chấm công">
         <header className="attendance-module-header">
           <AttendanceModuleTabs tabs={tabs} />

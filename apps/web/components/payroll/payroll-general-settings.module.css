@@ -1,0 +1,203 @@
+.shell:global(.personnel-settings-shell) {
+  grid-template-columns: 230px minmax(0, 1fr);
+}
+
+.shell :global(.personnel-settings-sidebar) {
+  width: 230px;
+}
+
+.topbar:global(.personnel-settings-topbar) {
+  display: block;
+}
+
+.topbarInner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-7);
+  min-height: 61px;
+  width: min(1000px, 100%);
+  margin-inline: auto;
+}
+
+.mobileBack {
+  display: none;
+}
+
+.content:global(.personnel-settings-main) {
+  padding-block: var(--space-8) 0;
+}
+
+.content > * {
+  max-width: 1000px;
+  margin-inline: auto;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-bottom: var(--space-7);
+}
+
+.historyButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 32px;
+  padding-inline: var(--space-5);
+  color: var(--color-text-tertiary);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--font-size-sm);
+}
+
+.settings {
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border-subtle);
+}
+
+.settings > h2 {
+  margin: 0;
+  padding: var(--space-8);
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.codeSettings {
+  padding-inline: var(--space-8);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.codeSettings summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  list-style: none;
+  padding: var(--space-8) 0;
+  cursor: pointer;
+}
+
+.codeSettings summary::-webkit-details-marker {
+  display: none;
+}
+
+.codeSettings:not([open]) summary svg {
+  rotate: -90deg;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(225px, 42%);
+  align-items: center;
+  gap: var(--space-8);
+  min-height: 68px;
+  padding: var(--space-8);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.codeSettings .row:last-child {
+  border-bottom: 0;
+}
+
+.row p {
+  margin: var(--space-4) 0 0;
+  color: var(--color-text-secondary);
+  font-style: italic;
+}
+
+.row :global(.form-switch) {
+  justify-self: end;
+}
+
+.row :global(.form-menu-floating) {
+  position: fixed;
+  inset: auto;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  overscroll-behavior: contain;
+}
+
+.footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-7);
+  padding: var(--space-7) var(--space-8);
+  background: var(--color-surface-muted);
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.footer [role="alert"] {
+  color: var(--color-accent-primary);
+}
+
+.historyDialog > ul,
+.historyDialog > p {
+  max-height: min(60vh, 480px);
+  overflow: auto;
+  margin: 0;
+  padding: var(--space-8);
+  list-style: none;
+}
+
+.historyDialog li + li {
+  margin-top: var(--space-7);
+  padding-top: var(--space-7);
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+@media (max-width: 1023px) {
+  .shell:global(.personnel-settings-shell) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .shell :global(.personnel-settings-sidebar) {
+    position: static;
+    display: block;
+    width: auto;
+    grid-column: 1;
+  }
+
+  .shell :global(.personnel-settings-sidebar) > a,
+  .shell :global(.personnel-settings-nav) h2,
+  .shell :global(.personnel-settings-nav) section > div::before,
+  .shell :global(.personnel-settings-nav) section > div > :is(a, span)::before {
+    display: none;
+  }
+
+  .shell :global(.personnel-settings-nav) {
+    padding: var(--space-5) var(--space-8);
+  }
+
+  .shell :global(.personnel-settings-nav) section > div {
+    display: flex;
+    padding-inline: 0;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  .shell :global(.personnel-settings-workspace) {
+    grid-column: 1;
+  }
+
+  .mobileBack {
+    display: block;
+    margin-inline-start: calc(-1 * var(--space-8));
+  }
+}
+
+@media (max-width: 600px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+  }
+
+  .row :global(.form-switch) {
+    justify-self: start;
+  }
+}

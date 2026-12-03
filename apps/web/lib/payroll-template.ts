@@ -9,13 +9,22 @@ export function canManagePayroll(account: {
     (account.adminRole === "system_admin" || account.effectivePermissionKeys.includes("permission.payroll.manage"));
 }
 
+export const pieceworkAmountKey = "PIECEWORK_AMOUNT";
+
 export const payrollSystems = [
   { value: "SALARY_TYPE_CB", label: "Lương cơ bản" },
+  { value: "SALARY_TYPE_HQ", label: "Mức lương hiệu quả công việc" },
   { value: "NUMBER_WORKDAY", label: "Công chuẩn" },
   { value: "CAL_WORKDAY", label: "Công làm việc" },
+  { value: "WORKDAY_ON", label: "Số ngày đi làm" },
+  { value: "CAL_HOUR_OVERTIME_SHIFTDAY", label: "Giờ làm thêm ngày thường" },
+  { value: "CAL_HOUR_OVERTIME_LEAVEDAY", label: "Giờ làm thêm ngày nghỉ" },
+  { value: "CAL_HOUR_OVERTIME_HOLIDAY", label: "Giờ làm thêm ngày lễ" },
+  { value: "CONG_PCXANG", label: "Ngày công tính hỗ trợ xăng xe" },
   { value: "OVERTIME_MINUTES", label: "Phút làm thêm" },
   { value: "PAID_LEAVE_UNITS", label: "Công nghỉ có lương" },
-  { value: "INSURANCE_SALARY", label: "Lương đóng bảo hiểm" }
+  { value: "INSURANCE_SALARY", label: "Lương đóng bảo hiểm" },
+  { value: pieceworkAmountKey, label: "Tiền sản lượng" }
 ];
 
 export const payrollSources = [
@@ -38,11 +47,13 @@ export type PayrollColumn = {
   source: typeof payrollSources[number]["value"];
   value?: string;
   aggregate: typeof payrollAggregates[number]["value"];
+  aggregateFormula?: string;
+  inputType?: "number" | "text";
   showOnPayslip: boolean;
 };
 
 export type PayrollValues = Record<string, string>;
-export type PayrollSegment = { systemValues: PayrollValues; importedValues: PayrollValues };
+export type PayrollSegment = { systemValues: PayrollValues; importedValues: PayrollValues; formulaOverrides?: PayrollValues; from?: string; to?: string };
 export type PayrollPreviewInput = { columns: PayrollColumn[]; segments: PayrollSegment[] };
 export type PayrollPreview = {
   columns: Omit<PayrollColumn, "value">[];

@@ -16,9 +16,11 @@ import { EmployeeTransferModule } from "../modules/employees/employee-transfer.m
 import { EmployeeLifecycleModule } from "../modules/employees/employee-lifecycle.module";
 import { LeaveAccrualModule } from "../modules/leave/leave-accrual.module";
 import { ApprovalsModule } from "../modules/approvals/approvals.module";
+import { PayrollApprovalsModule } from "../modules/payroll/payroll-approvals.module";
 import { AttendanceRequestsModule } from "../modules/attendance-requests/attendance-requests.module";
 import { LeaveModule } from "../modules/leave/leave.module";
 import { ProposalsModule } from "../modules/proposals/proposals.module";
+import { NotificationsModule } from "../modules/notifications/notifications.module";
 import { NotificationDeliveryService } from "../modules/notifications/notification-delivery.service";
 import { AttendanceRecalcProcessor } from "./attendance-recalc.processor";
 import { AttendanceReminderScheduler } from "./attendance-reminder.scheduler";
@@ -34,6 +36,7 @@ import { PersonnelDecisionScheduler } from "./personnel-decision.scheduler";
 import { ProfileChangesModule } from "../modules/employees/profile-changes.module";
 import { PersonnelDecisionsModule } from "../modules/personnel-decisions/personnel-decisions.module";
 import { ContractsModule } from "../modules/contracts/contracts.module";
+import { PayrollPayslipNoticeScheduler } from "./payroll-payslip-notice.scheduler";
 import { ContractExpiryScheduler } from "./contract-expiry.scheduler";
 import { EmployeeTerminationScheduler } from "./employee-termination.scheduler";
 
@@ -64,6 +67,8 @@ import { EmployeeTerminationScheduler } from "./employee-termination.scheduler";
     // AP-21: the approval engine with every request type, so an overdue step approved by the
     // system runs the same follow-up (leave balance, timesheet) as one approved by a person.
     ApprovalsModule,
+    PayrollApprovalsModule,
+    NotificationsModule,
     LeaveModule,
     AttendanceRequestsModule,
     ProposalsModule,
@@ -72,7 +77,7 @@ import { EmployeeTerminationScheduler } from "./employee-termination.scheduler";
     ProfileChangesModule,
     ContractsModule
   ],
-  providers: [WorkerRuntime, RealtimeEmitter, NotificationDeliveryService, NotificationsProcessor, EmailProcessor, ImportExportProcessor, AttendanceRecalcProcessor, FileCleanupService, AttendanceReminderScheduler, LeaveAccrualScheduler, ApprovalOverdueScheduler, PersonnelDecisionScheduler, EmployeeTerminationScheduler, ContractExpiryScheduler],
+  providers: [WorkerRuntime, RealtimeEmitter, NotificationDeliveryService, NotificationsProcessor, EmailProcessor, ImportExportProcessor, AttendanceRecalcProcessor, FileCleanupService, AttendanceReminderScheduler, LeaveAccrualScheduler, ApprovalOverdueScheduler, PersonnelDecisionScheduler, EmployeeTerminationScheduler, ContractExpiryScheduler, PayrollPayslipNoticeScheduler],
   exports: [WorkerRuntime]
 })
 export class WorkerModule {}

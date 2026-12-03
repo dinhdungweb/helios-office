@@ -12,7 +12,7 @@ export default async function TimesheetStandardWorkdaysPage() {
   const [tabs, data] = await Promise.all([getAttendanceModuleTabs("timesheet"), getStandardWorkdayData()]);
 
   return (
-    <UserFrame activeModule="attendance" title="Công chuẩn">
+    <UserFrame activeModule="attendance" sidebarItem="timesheet" title="Công chuẩn">
       <main className="attendance-board-page" aria-label="Công chuẩn">
         <header className="attendance-module-header">
           <AttendanceModuleTabs tabs={tabs} />

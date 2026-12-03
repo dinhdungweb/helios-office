@@ -3,6 +3,7 @@ import { Prisma, type ApprovalAssigneeStatus, type ApprovalStepStatus, type Appr
 import { AuditService } from "../../../common/audit/audit.service";
 import { PrismaService } from "../../../common/prisma/prisma.service";
 import { NotificationsService } from "../../notifications/notifications.service";
+import type { AuthenticatedUser } from "../../auth/auth.types";
 import { ApprovalOrgService } from "./approval-org.service";
 import { resolveApprovers, resolveAudience, type OrgChart, type ResolveResult } from "./approvers";
 import { sanitizeRichText } from "../../../common/html/sanitize-html";
@@ -13,7 +14,7 @@ import { WorkflowEmailService } from "./workflow-email.service";
 
 type Tx = Prisma.TransactionClient;
 
-export type EngineActor = { employeeId: string; accountId?: string };
+export type EngineActor = { employeeId: string; accountId?: string; session?: AuthenticatedUser };
 
 // The engine acting on its own (overdue actions, delegations taking effect): no employee behind it.
 export const SYSTEM_ACTOR: EngineActor = { employeeId: "" };
@@ -627,6 +628,7 @@ export class ApprovalEngineService {
       tx,
       requesterId: request.requesterId,
       actorId: actor.employeeId || undefined,
+      ...(actor.session && { actorSession: actor.session }),
       defer: (label, run) => sink.push({ event: "deferred", employeeIds: [], title: label, requestId: request.id, run })
     };
   }

@@ -16761,6 +16761,26 @@ input:disabled {
   gap: var(--space-5);
 }
 
+.launcher-search {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  gap: var(--space-5);
+  color: var(--color-text-tertiary);
+}
+
+.launcher-search input {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-5);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+}
+
 .launcher-brand {
   display: inline-flex;
   align-items: center;
@@ -16816,7 +16836,7 @@ input:disabled {
   min-width: 0;
   padding: 0;
   font: inherit;
-  color: var(--color-text-secondary);
+  color: var(--color-text-primary);
   background: transparent;
   border: 0;
   border-radius: var(--radius-sm);
@@ -16825,9 +16845,18 @@ input:disabled {
   text-decoration: none;
 }
 
-.launcher-item:hover .launcher-icon,
+.launcher-item:not(:disabled):hover .launcher-icon,
 .launcher-item:focus-visible .launcher-icon {
   border-color: var(--color-border-strong);
+}
+
+.launcher-item:disabled {
+  color: var(--color-text-secondary);
+  cursor: default;
+}
+
+.launcher-item:disabled .launcher-icon {
+  opacity: .5;
 }
 
 .launcher-item:focus-visible {
@@ -16835,11 +16864,8 @@ input:disabled {
 }
 
 .launcher-item > span:last-child {
-  max-width: 88px;
-  overflow: hidden;
-  color: var(--color-text-secondary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .launcher-icon {
@@ -21366,6 +21392,72 @@ small {
   overscroll-behavior: contain;
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-md);
+}
+
+.form-month-picker {
+  position: relative;
+}
+
+.form-month-picker-input {
+  position: relative;
+}
+
+.form-month-picker-input .form-input {
+  padding-inline-end: 2.75rem;
+}
+
+.form-month-picker-input > button {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 2.75rem;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+}
+
+.form-month-picker .form-month-picker-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.form-month-picker-grid > button {
+  justify-self: center;
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+.payroll-template-row-menu {
+  z-index: 1000;
+  display: grid;
+  align-content: start;
+  width: 200px;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+  color: var(--color-text-primary);
+  box-shadow: 0 8px 22px var(--color-overlay-muted);
+}
+
+.payroll-template-row-menu :is(button, a) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-7);
+  min-height: 36px;
+  padding: var(--space-5) var(--space-7);
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.payroll-template-row-menu :is(button, a):is(:hover, :focus-visible) {
+  background: var(--color-surface-strong);
 }
 
 .contract-template-menu {

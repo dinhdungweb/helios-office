@@ -12,7 +12,7 @@ export default async function TimesheetHistoryPage() {
   const [tabs, data] = await Promise.all([getAttendanceModuleTabs("timesheet"), getRecalcData()]);
 
   return (
-    <UserFrame activeModule="attendance" title="Lịch sử tính công">
+    <UserFrame activeModule="attendance" sidebarItem="timesheet" title="Lịch sử tính công">
       <main className="attendance-board-page" aria-label="Lịch sử tính công">
         <header className="attendance-module-header">
           <AttendanceModuleTabs tabs={tabs} />

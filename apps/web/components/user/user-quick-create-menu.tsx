@@ -6,6 +6,7 @@ import { FormCheckbox, FormSelect } from "@/components/ui/form-controls";
 import { FormField, FormInput, FormTextarea, ModalDialog } from "@/components/ui/primitives";
 import { createDepartmentAction, type DepartmentFormState } from "@/lib/org-chart-actions";
 import type { OrgChartData, OrgEmployeeOption } from "@/lib/org-chart-api";
+import { payrollTemplatePath } from "@/lib/payroll-template";
 import { CaretRight, MagnifyingGlass, Plus } from "@/lib/icons";
 
 type UserQuickCreateMode = "default" | "admin";
@@ -61,6 +62,13 @@ type UserQuickCreateMenuProps = {
 };
 
 const dynamicQuickCreateItems: DynamicQuickCreateItem[] = [
+  {
+    href: `${payrollTemplatePath}?mode=new`,
+    key: "payroll-template",
+    label: "Loại bảng lương",
+    moduleKeys: ["payroll-template"],
+    type: "link"
+  },
   {
     href: "/apps/personnel-profile-profile/add",
     key: "employee-profile",

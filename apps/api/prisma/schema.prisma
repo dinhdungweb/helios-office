@@ -376,6 +376,9 @@ model Employee {
   approvalAssignments       ApprovalAssignee[]
   leaveBalances             LeaveBalance[]
   payrollItems              PayrollItem[]
+  payrollCycleMemberships   PayrollCycleMember[]
+  payrollSecondaryAssignments PayrollSecondaryAssignment[]
+  payrollPiecework          PayrollPiecework[]
   assetAssignments          AssetAssignment[]
   deviceAuthRequests        DeviceAuthRequest[]
   auditLogs                 AuditLog[]
@@ -484,6 +487,7 @@ model Department {
   parent              Department?      @relation("DepartmentTree", fields: [parentId], references: [id])
   children            Department[]     @relation("DepartmentTree")
   employees           Employee[]
+  payrollSecondaryAssignments PayrollSecondaryAssignment[]
   workplaces          Workplace[]
   // Shift for the department's working days when nobody scheduled one (AT-07, design §5.3).
   defaultShiftId      String?
@@ -1452,6 +1456,7 @@ model Request {
   actions             ApprovalAction[]
   followers           RequestFollower[]
   comments            RequestComment[]
+  payrollCycle        PayrollCycle?
 
   @@index([requesterId, status])
   @@index([type, status])
@@ -1678,31 +1683,139 @@ model PayrollCycle {
   periodEnd          DateTime
   status             PayrollStatus @default(draft)
   lockedAttendanceAt DateTime?
+  lockedAt           DateTime?
+  publishedAt        DateTime?
+  approvalRequestId  String?       @unique
+  approvalRequest    Request?      @relation(fields: [approvalRequestId], references: [id], onDelete: Restrict)
+  piecework          PayrollPiecework[]
+  payslipNotice      PayrollPayslipNotice?
   templateId         String?
   templateVersion    Int?
   pinnedTemplate     PayrollTemplateVersion? @relation(fields: [templateId, templateVersion], references: [templateId, number], onDelete: Restrict, onUpdate: Restrict)
+  application        Json?
+  importedKind       String?
+  importedKeyword    String?
+  importFingerprint  String?       @unique
+  importedColumns    Json?
+  calculationOutputs Json?
+  configurationKeyword String?
+  showPayslip        Boolean       @default(true)
+  configuration      Json?
+  deletedAt          DateTime?
+  members            PayrollCycleMember[]
   items              PayrollItem[]
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
 
-  @@unique([templateId, periodStart])
+  // Active cycles are unique per template and month via a partial PostgreSQL index.
   @@index([templateId, templateVersion])
+}
+
+model PayrollCycleMember {
+  payrollCycleId String
+  employeeId     String
+  payrollCycle   PayrollCycle @relation(fields: [payrollCycleId], references: [id], onDelete: Cascade)
+  employee       Employee     @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@id([payrollCycleId, employeeId])
+  @@index([employeeId])
 }
 
 model PayrollItem {
   id             String       @id @default(uuid())
   payrollCycleId String
   employeeId     String
-  grossAmount    Decimal
-  netAmount      Decimal
+  grossAmount    Decimal?
+  netAmount      Decimal?
+  amountsCipher  String?
+  importedDataCipher String?
+  calculationCipher String?
+  fieldNotesCipher String?
   currency       String       @default("VND")
   payload        Json
   payrollCycle   PayrollCycle @relation(fields: [payrollCycleId], references: [id])
   employee       Employee     @relation(fields: [employeeId], references: [id])
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
+  feedback       PayrollPayslipMessage[]
 
   @@unique([payrollCycleId, employeeId])
+}
+
+model PayrollPayslipMessage {
+  id            String      @id @default(uuid())
+  payrollItemId String
+  payrollItem   PayrollItem @relation(fields: [payrollItemId], references: [id], onDelete: Cascade)
+  authorAccountId String
+  fromHr        Boolean
+  bodyCipher    String
+  createdAt     DateTime    @default(now())
+
+  @@index([payrollItemId, createdAt, id])
+}
+
+model PayrollProduct {
+  id               String   @id @default(uuid())
+  code             String   @unique
+  name             String
+  unit             String
+  variant          String?
+  description      String?
+  active           Boolean  @default(true)
+  rates            Json
+  audience         Json?
+  piecework        PayrollPiecework[]
+  createdBy        String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  deletedAt        DateTime?
+}
+
+model PayrollPiecework {
+  id           String       @id @default(uuid())
+  cycleId      String
+  employeeId   String
+  productId    String
+  typeId       String
+  typeName     String
+  productName  String
+  workDate     DateTime     @db.Date
+  dayKind      String
+  quantity     Decimal      @db.Decimal(18, 4)
+  unitPrice    Decimal      @db.Decimal(18, 4)
+  cycle        PayrollCycle @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  employee     Employee     @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  product      PayrollProduct @relation(fields: [productId], references: [id], onDelete: Restrict)
+  @@unique([cycleId, employeeId, productId, typeId, workDate], map: "PayrollPiecework_cycleId_employeeId_productId_typeId_workDate_k")
+}
+
+model PayrollConsolidation {
+  id        String   @id @default(uuid())
+  name      String
+  month     String
+  sources   Json
+  createdAt DateTime @default(now())
+}
+
+model PayrollPayslipNotice {
+  cycleId      String       @id
+  cycle        PayrollCycle @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  createdAt    DateTime     @default(now())
+  dispatchedAt DateTime?
+  @@index([dispatchedAt, createdAt])
+}
+
+model PayrollSecondaryAssignment {
+  id           String     @id @default(uuid())
+  employeeId   String
+  departmentId String
+  startsOn     DateTime   @db.Date
+  endsOn       DateTime?  @db.Date
+  employee     Employee   @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  department   Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+
+  @@unique([employeeId, departmentId, startsOn])
+  @@index([departmentId, startsOn, endsOn])
 }
 
 model Objective {

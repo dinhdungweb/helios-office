@@ -10,6 +10,7 @@ import {
 } from "react";
 import { usePathname } from "next/navigation";
 import { AppLauncher } from "@/components/dashboard/app-launcher";
+import type { LauncherDestinations } from "@/lib/app-launcher";
 import { canViewPersonnelBoard } from "@/lib/personnel-access";
 import {
   Bank,
@@ -64,6 +65,7 @@ type UserPersonalNavigationProps = {
   activeModule?: string;
   accountId: string;
   isAdmin: boolean;
+  launcherDestinations: LauncherDestinations;
   permissionKeys: string[];
   variant?: "user" | "admin" | "hcns";
 };
@@ -791,6 +793,7 @@ export function UserPersonalNavigation({
   activeModule,
   accountId,
   isAdmin,
+  launcherDestinations,
   permissionKeys,
   variant = "user"
 }: UserPersonalNavigationProps) {
@@ -920,7 +923,7 @@ export function UserPersonalNavigation({
     <>
       <aside className={config.railClassName ? `user-rail ${config.railClassName}` : "user-rail"} aria-label={config.railLabel}>
         <div className="user-rail-launcher">
-          <AppLauncher canViewPersonnel={canViewPersonnel} />
+          <AppLauncher destinations={launcherDestinations} />
         </div>
 
         <nav className={config.railNavClassName ? `user-rail-nav ${config.railNavClassName}` : "user-rail-nav"} aria-label={config.navLabel}>

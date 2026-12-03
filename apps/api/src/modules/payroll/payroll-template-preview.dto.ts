@@ -12,6 +12,8 @@ export class PayrollPreviewColumnDto {
   @IsIn(sources) source!: (typeof sources)[number];
   @IsOptional() @IsString() @MaxLength(500) value?: string;
   @IsIn(aggregates) aggregate!: (typeof aggregates)[number];
+  @IsOptional() @IsString() @MaxLength(500) aggregateFormula?: string;
+  @IsOptional() @IsIn(["number", "text"]) inputType?: "number" | "text";
   @IsOptional() @IsBoolean() showOnPayslip?: boolean;
 }
 

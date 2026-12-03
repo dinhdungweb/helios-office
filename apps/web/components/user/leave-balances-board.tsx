@@ -103,7 +103,9 @@ export function LeaveBalancesBoard({
   listError,
   canAdjust,
   q,
-  moduleTabs
+  moduleTabs,
+  path = "/user/requests/balances",
+  showPersonal = true
 }: {
   year: number;
   mine: LeaveBalance[];
@@ -113,33 +115,35 @@ export function LeaveBalancesBoard({
   canAdjust: boolean;
   q?: string;
   moduleTabs?: ReactNode;
+  path?: "/user/requests/balances" | "/user/attendance/leave-balances";
+  showPersonal?: boolean;
 }) {
   const router = useRouter();
   const [search, setSearch] = useState(q ?? "");
   const [adjusting, setAdjusting] = useState<string | null>(null);
   const showList = list !== null || listError;
-  const link = (nextYear: number, query = q) => `/user/requests/balances?year=${nextYear}${query ? `&q=${encodeURIComponent(query)}` : ""}` as Route;
+  const link = (nextYear: number, query?: string) => `${path}?year=${nextYear}${query ? `&q=${encodeURIComponent(query)}` : ""}` as Route;
 
   return (
     <main className="requests-board-page leave-balances-page" aria-label="Quỹ phép">
       {moduleTabs}
       <header className="requests-toolbar">
         <div className="requests-toolbar-left">
-          <Link href={link(year - 1)} aria-label="Năm trước">
+          <Link href={link(year - 1, q)} aria-label="Năm trước">
             ‹
           </Link>
           <strong>Năm {year}</strong>
-          <Link href={link(year + 1)} aria-label="Năm sau">
+          <Link href={link(year + 1, q)} aria-label="Năm sau">
             ›
           </Link>
         </div>
       </header>
 
-      <section className="leave-balances-section" aria-labelledby="my-balance-title">
+      {showPersonal && <section className="leave-balances-section" aria-labelledby="my-balance-title">
         <h2 id="my-balance-title">Quỹ phép của tôi</h2>
         {mineError ? <p role="alert">{mineError}</p> : <BalanceTable balances={mine} />}
         <p className="leave-type-hint">Phép năm được cộng dồn mỗi tháng; phép tồn năm trước được dùng trước và hết hạn ngày 31/03.</p>
-      </section>
+      </section>}
 
       {showList ? (
         <section className="leave-balances-section" aria-labelledby="all-balance-title">

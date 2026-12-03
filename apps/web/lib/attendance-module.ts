@@ -8,7 +8,7 @@ export type AttendanceModuleTabKey = "personal" | "timesheet" | "shift-schedule"
 
 export type AttendanceModuleTab = { key: AttendanceModuleTabKey; label: string; href: string; active: boolean };
 
-const ATTENDANCE_READ = [
+export const ATTENDANCE_READ = [
   "permission.attendance.view",
   "permission.attendance.manage",
   "permission.attendance-timesheets.view",
@@ -17,7 +17,7 @@ const ATTENDANCE_READ = [
 const ATTENDANCE_SETUP = ["permission.attendance-timesheets.manage"];
 // Raw punches are readable with attendance view; machines and sync errors need their own rights.
 const DEVICE_MANAGE = "attendance.device.manage";
-const DEVICE_TAB = [DEVICE_MANAGE, "permission.attendance.manage", "permission.attendance.view"];
+export const DEVICE_TAB = [DEVICE_MANAGE, "permission.attendance.manage", "permission.attendance.view"];
 
 const TABS: Array<{ key: AttendanceModuleTabKey; label: string; href: string; permissions: string[] | null }> = [
   { key: "personal", label: "Bảng công cá nhân", href: "/user/attendance", permissions: null },

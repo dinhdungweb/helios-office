@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   formatDate,
   formatMoney,
@@ -154,6 +155,10 @@ function table(request: RequestDetail): Table | null {
 }
 
 export function RequestTypeDetailTable({ request }: { request: RequestDetail }) {
+  if (request.type === "payroll_cycle") {
+    const { cycleId } = request.payload as { cycleId?: string };
+    return cycleId ? <Link className="secondary-button" href={`/apps/payroll/cycles?cycle=${encodeURIComponent(cycleId)}`}>Mở bảng lương</Link> : null;
+  }
   const data = table(request);
   if (!data) return null;
   return (

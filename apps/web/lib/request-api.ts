@@ -1,6 +1,6 @@
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
-import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
+import { getCurrentSessionUserOrSignOut, type CurrentSessionUser } from "@/lib/auth-user";
 import type { BalanceList, DelegationList, LeaveCalendar, LeaveBalance, LeaveType, RequestBox, RequestDetail, RequestList, TimelineEntry } from "@/lib/request-format";
 
 // Server-side loading for the "Đơn từ" module (LV-01 → LV-16, AP-14, AP-19). Client components
@@ -23,13 +23,16 @@ async function requestJson<T>(path: string): Promise<Loaded<T>> {
   }
 }
 
-const REQUEST_VIEW = ["permission.requests.view", "permission.requests.manage"];
+export const REQUEST_VIEW = ["permission.requests.view", "permission.requests.manage"];
 const LEAVE_MANAGE = "permission.leave.manage";
 const APPROVAL_MANAGE = "permission.approvals.manage";
 
 // What the viewer may open in the module, from their effective permissions.
 export async function getRequestAccess() {
-  const account = (await getCurrentSessionUserOrSignOut())?.account;
+  return describeRequestAccess((await getCurrentSessionUserOrSignOut())?.account);
+}
+
+export function describeRequestAccess(account: CurrentSessionUser["account"] | undefined) {
   const isAdmin = account?.adminRole === "system_admin";
   const granted = new Set(account?.effectivePermissionKeys ?? []);
   const has = (keys: string[]) => isAdmin || keys.some((key) => granted.has(key));
@@ -42,7 +45,11 @@ export async function getRequestAccess() {
   };
 }
 
-export function getRequestList(params: { box: RequestBox; status?: string; type?: string; q?: string; page?: number; limit?: number; from?: string; to?: string; includeProgress?: boolean }) {
+export function getRequestList(params: {
+  box: RequestBox; status?: string; type?: string; q?: string; page?: number; limit?: number; from?: string; to?: string; includeProgress?: boolean;
+  workspace?: "1" | "rows"; year?: number; statusGroup?: "not_approved"; created?: string; department?: string; position?: string;
+  sort?: string; order?: "asc" | "desc";
+}) {
   const query = new URLSearchParams({ box: params.box, limit: String(params.limit ?? 30), page: String(params.page ?? 1) });
   if (params.status) query.set("status", params.status);
   if (params.type) query.set("type", params.type);
@@ -50,6 +57,10 @@ export function getRequestList(params: { box: RequestBox; status?: string; type?
   if (params.from) query.set("from", params.from);
   if (params.to) query.set("to", params.to);
   if (params.includeProgress) query.set("progress", "1");
+  if (params.year) query.set("year", String(params.year));
+  for (const key of ["workspace", "statusGroup", "created", "department", "position", "sort", "order"] as const) {
+    if (params[key]) query.set(key, params[key]);
+  }
   return requestJson<RequestList>(`/requests?${query}`);
 }
 

@@ -1,23 +1,340 @@
-import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
+import { DataScopeService } from "../../common/data-scope/data-scope.service";
+import type { ResolvedScope } from "../../common/data-scope/data-scope.types";
+import { writeSheet } from "../../common/import-export/spreadsheet";
+import { PiiCipherService } from "../../common/pii/pii-cipher.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
-import type { CreatePayrollCycleDto } from "./payroll-cycle.dto";
+import { columnDisplay, type CycleConfiguration } from "./payroll-cycle-configuration";
+import type { CreatePayrollCycleDto, ExportPayrollSummaryDto } from "./payroll-cycle.dto";
+import { employedDuringPayroll } from "./payroll-cycle-scope";
+import { readPayrollSettings } from "./payroll-settings";
+import { summarizePayrollRows } from "./payroll-cycle-summary";
+import { openPayrollCalculation, openPayrollFieldNotes, openPayrollImportData, payrollAmounts } from "./payroll-money";
+import type { PayrollPreviewColumnDto } from "./payroll-template-preview.dto";
+import { usesPiecework } from "./payroll-piecework";
+import type { ImportColumn } from "./payroll-workbook";
 
 const summary = {
   id: true, name: true, periodStart: true, periodEnd: true, status: true, templateId: true, templateVersion: true,
+  createdAt: true, importedKind: true, importedKeyword: true, configurationKeyword: true, showPayslip: true, _count: { select: { items: true } },
   pinnedTemplate: { select: { name: true, template: { select: { code: true } } } }
 } satisfies Prisma.PayrollCycleSelect;
 
+const employeeExportColumns = [
+  { key: "code", header: "Mã nhân sự" },
+  { key: "name", header: "Họ và tên", width: 30 },
+  { key: "department", header: "Phòng ban", width: 30 },
+  { key: "gross", header: "Tổng thu nhập" },
+  { key: "net", header: "Thực lĩnh" },
+  { key: "currency", header: "Tiền tệ" }
+];
+
+const payrollManage = "permission.payroll.manage";
+const payrollView = "permission.payroll.view";
+
+type Application = { departments: string[]; positions: string[]; restricted: boolean; source?: "attendance" };
+
+function applicationLabel(names: string[] | undefined, restricted: boolean | undefined) {
+  if (!names) return null;
+  return names.length ? names.join(", ") : restricted ? "Trong phạm vi quản lý" : "Tất cả";
+}
+
+const summaryExportColumns = [
+  { key: "createdBy", header: "Tạo bởi" },
+  { key: "progress", header: "% Tính toán" },
+  { key: "name", header: "Tên bảng lương", width: 48 },
+  { key: "status", header: "Trạng thái" },
+  { key: "departments", header: "Phòng ban áp dụng", width: 32 },
+  { key: "positions", header: "Vị trí áp dụng", width: 32 },
+  { key: "employees", header: "Nhân sự" },
+  { key: "amount", header: "Tổng tiền", width: 24 },
+  { key: "createdAt", header: "Ngày tạo" },
+  { key: "keyword", header: "Từ khóa" },
+  { key: "period", header: "Thời gian áp dụng", width: 24 },
+  { key: "template", header: "Loại bảng lương", width: 24 }
+];
+
+const statusLabels = {
+  draft: "Chưa chốt", reviewing: "Đang duyệt", approved: "Đã duyệt", published: "Đã công bố", locked: "Đã chốt"
+};
+
+function amountCell(amount: Prisma.Decimal | null) {
+  if (amount === null) return null;
+  return amount.sd() <= 15 ? amount.toNumber() : amount.toFixed();
+}
+
 @Injectable()
 export class PayrollCyclesService {
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly scopes: DataScopeService,
+    private readonly pii: PiiCipherService
+  ) {}
 
-  listSummaries() {
-    return this.prisma.payrollCycle.findMany({
+  async listSummaries(user: AuthenticatedUser, cycleIds?: string[]) {
+    const scope = await this.scopes.resolve(user, cycleIds ? [payrollManage] : [payrollView, payrollManage]);
+    const employeeAccess = this.scopes.viaEmployee(scope);
+    const cycles = await this.prisma.payrollCycle.findMany({
+      where: { deletedAt: null, ...(cycleIds && { id: { in: cycleIds } }) },
       orderBy: [{ periodStart: "desc" }, { name: "asc" }, { id: "asc" }],
-      select: summary
+      select: { ...summary, application: true, pinnedTemplate: { select: { ...summary.pinnedTemplate.select, columns: true } }, _count: { select: { items: { where: employeeAccess } } } }
+    });
+    if (!cycles.length) return [];
+
+    const ids = cycles.map(({ id }) => id);
+    const [creationLogs, memberships, results] = await Promise.all([this.prisma.auditLog.findMany({
+      where: {
+        action: "payroll_cycle.create",
+        entityType: "PayrollCycle",
+        entityId: { in: ids }
+      },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      distinct: ["entityId"],
+      select: {
+        entityId: true,
+        actorAccount: { select: { displayName: true } },
+        employee: { select: { fullName: true } }
+      }
+    }), this.prisma.payrollCycleMember.findMany({
+      where: { payrollCycleId: { in: ids }, ...employeeAccess },
+      select: { payrollCycleId: true, employeeId: true }
+    }), this.prisma.payrollItem.findMany({
+      where: { payrollCycleId: { in: ids }, ...employeeAccess },
+      select: { payrollCycleId: true, employeeId: true, netAmount: true, amountsCipher: true, currency: true }
+    })]);
+    const creators = new Map(creationLogs.map(({ entityId, actorAccount, employee }) => [
+      entityId, actorAccount?.displayName || employee?.fullName || null
+    ]));
+
+    const members = new Map<string, Set<string>>();
+    for (const { payrollCycleId, employeeId } of memberships) {
+      const group = members.get(payrollCycleId) ?? new Set<string>();
+      group.add(employeeId);
+      members.set(payrollCycleId, group);
+    }
+    const totals = new Map<string, Map<string, Prisma.Decimal>>();
+    const calculated = new Map<string, Set<string>>();
+    for (const row of results) {
+      const { payrollCycleId, employeeId, currency } = row;
+      const group = totals.get(payrollCycleId) ?? new Map<string, Prisma.Decimal>();
+      group.set(currency, (group.get(currency) ?? new Prisma.Decimal(0)).plus(payrollAmounts(this.pii, row).net));
+      totals.set(payrollCycleId, group);
+      const finished = calculated.get(payrollCycleId) ?? new Set<string>();
+      finished.add(employeeId);
+      calculated.set(payrollCycleId, finished);
+    }
+    if (!cycleIds && totals.size) {
+      await this.prisma.auditLog.create({
+        data: {
+          ...this.audit.contextFields(),
+          actorId: user.account?.employeeId, actorAccountId: user.account?.id,
+          action: "payroll_cycle.summary.view", entityType: "PayrollCycle", entityId: "list",
+          afterValue: { scope: scope.level, listedCycles: cycles.length, cyclesWithTotals: totals.size }
+        }
+      });
+    }
+    return cycles.map(({ application: value, pinnedTemplate, ...cycle }) => {
+      const application = value as Application | null;
+      const finished = calculated.get(cycle.id);
+      const memberIds = members.get(cycle.id);
+      const employeeCount = new Set([...(memberIds ?? []), ...(finished ?? [])]).size;
+      const currencyTotals = [...(totals.get(cycle.id) ?? [])].sort(([left], [right]) => left.localeCompare(right));
+      return {
+        ...cycle,
+        createdBy: creators.get(cycle.id) ?? null,
+        pinnedTemplate: pinnedTemplate && { name: pinnedTemplate.name, template: pinnedTemplate.template },
+        usesPiecework: usesPiecework((pinnedTemplate?.columns ?? []) as unknown as PayrollPreviewColumnDto[]),
+        applicationDepartments: applicationLabel(application?.departments, application?.restricted),
+        source: application?.source ?? "manual",
+        applicationPositions: applicationLabel(application?.positions, application?.restricted),
+        applicationDepartmentNames: application?.departments,
+        applicationPositionNames: application?.positions,
+        employeeCount,
+        calculationProgress: (application || memberIds?.size) && employeeCount > 0 ? Math.floor((finished?.size ?? 0) * 100 / employeeCount) : null,
+        totals: currencyTotals.map(([currency, amount]) => ({ currency, amount: amount.toFixed() }))
+      };
+    });
+  }
+
+  async exportSummaries(user: AuthenticatedUser, ids: string[], fields?: ExportPayrollSummaryDto["fields"]) {
+    const summaries = await this.listSummaries(user, ids);
+    if (summaries.length !== ids.length) throw new NotFoundException("Có bảng lương không còn trong danh sách.");
+    const columns = fields
+      ? fields.map((key) => summaryExportColumns.find((column) => column.key === key)!)
+      : summaryExportColumns.slice(0, 9);
+    const body = await writeSheet("Danh sách bảng lương", columns, summaries.map((row) => ({
+      createdBy: row.createdBy,
+      progress: row.calculationProgress === null ? null : `${row.calculationProgress}%`,
+      name: row.name,
+      status: statusLabels[row.status],
+      departments: row.applicationDepartments,
+      positions: row.applicationPositions,
+      employees: row.employeeCount,
+      amount: row.totals.length === 1 && row.totals[0].currency === "VND" ? amountCell(new Prisma.Decimal(row.totals[0].amount)) :
+        row.totals.length ? row.totals.map(({ amount, currency }) => `${amount} ${currency}`).join(", ") : null,
+      createdAt: row.createdAt,
+      keyword: row.configurationKeyword ?? row.importedKeyword ?? row.pinnedTemplate?.template.code ?? null,
+      period: `${row.periodStart.toISOString().slice(0, 10)} – ${row.periodEnd.toISOString().slice(0, 10)}`,
+      template: row.pinnedTemplate?.name ?? (row.importedKind === "primary" ? "Chính" : row.importedKind === "secondary" ? "Phụ" : null)
+    })));
+    await this.prisma.auditLog.create({
+      data: {
+        ...this.audit.contextFields(),
+        actorId: user.account?.employeeId, actorAccountId: user.account?.id,
+        action: "payroll_cycle.summary.export", entityType: "PayrollCycle", entityId: "list",
+        afterValue: { cycleIds: summaries.map(({ id }) => id), fields: columns.map(({ key }) => key) }
+      }
+    });
+    return { body, fileName: "danh-sach-bang-luong.xlsx" };
+  }
+
+  async scopeOptions(user: AuthenticatedUser) {
+    const scope = await this.scopes.resolve(user, [payrollManage]);
+    return this.getScopeOptions(this.prisma, scope);
+  }
+
+  private async getScopeOptions(db: Prisma.TransactionClient, scope: ResolvedScope) {
+    const employeeAccess = this.scopes.employeeWhere(scope);
+    const access = scope.level === "company" ? {} : { employees: { some: employeeAccess } };
+    const select = { id: true, name: true };
+    const [departments, positions] = await Promise.all([
+      db.department.findMany({ where: { status: "active", ...access }, select, orderBy: { name: "asc" } }),
+      db.jobPosition.findMany({ where: { status: "active", ...access }, select, orderBy: { name: "asc" } })
+    ]);
+    return { departments, positions };
+  }
+
+  async readItems(user: AuthenticatedUser, id: string) {
+    const { items, scope, importedColumns, members, pinnedTemplate, calculationOutputs, configuration } =
+      await this.itemsInScope(user, id, [payrollView, payrollManage], true);
+    const settings = configuration as CycleConfiguration | null;
+    const templateColumns = columnDisplay((pinnedTemplate?.columns ?? []) as unknown as PayrollPreviewColumnDto[], settings);
+    const canManage = user.account?.adminRole === "system_admin" || user.account?.effectivePermissionKeys.includes(payrollManage);
+    const manageScope = canManage ? await this.scopes.resolve(user, [payrollManage]) : null;
+    const mayEdit = (employeeId: string, departmentId: string) => Boolean(manageScope && (
+      manageScope.level === "company" || manageScope.employeeIds.includes(employeeId) || manageScope.departmentIds.includes(departmentId)
+    ));
+    const readable = items.map(({ amountsCipher, importedDataCipher, calculationCipher, fieldNotesCipher, employee, ...row }) => {
+      const { gross, net } = payrollAmounts(this.pii, { ...row, amountsCipher });
+      const calculation = openPayrollCalculation(this.pii, calculationCipher);
+      const canEdit = mayEdit(employee.id, employee.department.id);
+      const isOwn = employee.id === user.account?.employeeId;
+      const fieldNotes = (canEdit || isOwn ? openPayrollFieldNotes(this.pii, fieldNotesCipher) : [])
+        .filter((note) => canEdit || note.employeeVisible)
+        .map(({ field, segment, text }) => ({ field, segment, text }));
+      return {
+        id: row.id, currency: row.currency, employee, grossAmount: gross, netAmount: net,
+        canEdit,
+        imported: openPayrollImportData(this.pii, importedDataCipher), fieldNotes,
+        calculation: calculation && { totals: calculation.totals, segments: calculation.segments,
+          ...(canEdit && { inputs: calculation.inputs, revision: row.updatedAt.toISOString() }) }
+      };
+    });
+    const extra = columnDisplay((importedColumns as ImportColumn[] | null) ?? [], settings);
+    const directory = readable.length ? await this.prisma.department.findMany({
+      where: scope === "company" ? undefined : { id: { in: [...new Set(readable.map((row) => row.employee.department.id))] } },
+      select: { id: true, name: true, parentId: true }
+    }) : [];
+    const grouped = summarizePayrollRows(readable, {
+      calculation: templateColumns.filter(({ inputType }) => inputType !== "text").map(({ key }) => key),
+      excel: extra.map(({ key }) => key)
+    }, directory);
+    await this.auditItems(user, id, "view", scope, items.length);
+    return {
+      importedColumns: extra,
+      calculationOutputs,
+      templateColumns: canManage ? templateColumns : templateColumns.map(({ key, label, source, aggregate, showOnPayslip, inputType }) =>
+        ({ key, label, source, aggregate, showOnPayslip, inputType })),
+      pendingMembers: members?.map(({ employee }) => ({
+        id: employee.id, code: employee.code, name: employee.fullName, department: employee.department.name, jobTitle: employee.jobTitle?.name,
+        canEdit: mayEdit(employee.id, employee.department.id)
+      })) ?? [],
+      items: readable.map(({ employee, ...row }) => ({
+        ...row, employeeId: employee.id, code: employee.code, name: employee.fullName, department: employee.department.name, jobTitle: employee.jobTitle?.name
+      })),
+      ...grouped
+    };
+  }
+
+  async exportItems(user: AuthenticatedUser, id: string) {
+    const { items, scope, periodStart, importedColumns, pinnedTemplate, configuration } = await this.itemsInScope(user, id, [payrollManage]);
+    const settings = configuration as CycleConfiguration | null;
+    const template = columnDisplay((pinnedTemplate?.columns ?? []) as unknown as PayrollPreviewColumnDto[], settings);
+    const calculated = template.map(({ key, label }) => ({ key: `calc_${key}`, header: label }));
+    const extra = columnDisplay((importedColumns as ImportColumn[] | null) ?? [], settings).map(({ key, label }) => ({ key, header: label }));
+    const body = await writeSheet("Bảng lương", [...employeeExportColumns, ...extra, ...calculated], items.map((row) => {
+      const { gross, net } = payrollAmounts(this.pii, row);
+      const values = openPayrollCalculation(this.pii, row.calculationCipher)?.totals ?? {};
+      return {
+        code: row.employee.code,
+        name: row.employee.fullName,
+        department: row.employee.department.name,
+        gross: amountCell(gross),
+        net: amountCell(net),
+        currency: row.currency,
+        ...openPayrollImportData(this.pii, row.importedDataCipher),
+        ...Object.fromEntries(template.map(({ key, inputType }) => {
+          const value = values[key];
+          return [`calc_${key}`, value === undefined ? null : inputType !== "text" && /^-?\d+(\.\d+)?$/.test(value)
+            ? amountCell(new Prisma.Decimal(value)) : value];
+        }))
+      };
+    }));
+    await this.auditItems(user, id, "export", scope, items.length);
+    return { body, fileName: `bang-luong-${periodStart.toISOString().slice(0, 7)}.xlsx` };
+  }
+
+  private async itemsInScope(user: AuthenticatedUser, id: string, permissions: string[], includePending = false) {
+    const scope = await this.scopes.resolve(user, permissions);
+    const access = this.scopes.viaEmployee(scope);
+    const cycle = await this.prisma.payrollCycle.findFirst({
+      where: { id, deletedAt: null,
+        ...(scope.level === "company" ? {} : { OR: [{ items: { some: access } }, { members: { some: access } }] }) },
+      select: {
+        periodStart: true,
+        importedColumns: true,
+        configuration: true,
+        calculationOutputs: true,
+        pinnedTemplate: { select: { columns: true } },
+        members: {
+          where: includePending
+            ? { employee: { ...access.employee, payrollItems: { none: { payrollCycleId: id } } } }
+            : { employeeId: { in: [] } },
+          select: { employee: { select: { id: true, code: true, fullName: true, department: { select: { id: true, name: true } }, jobTitle: { select: { name: true } } } } },
+          orderBy: { employee: { code: "asc" } }
+        },
+        items: {
+          where: access,
+          orderBy: [{ employee: { code: "asc" } }, { id: "asc" }],
+          select: {
+            id: true, grossAmount: true, netAmount: true, amountsCipher: true, importedDataCipher: true,
+            calculationCipher: true, fieldNotesCipher: true, currency: true, updatedAt: true,
+            employee: { select: {
+              id: true, code: true, fullName: true,
+              department: { select: { id: true, name: true, businessUnit: true } },
+              position: { select: { id: true, name: true } },
+              jobTitle: { select: { id: true, name: true } }
+            } }
+          }
+        }
+      }
+    });
+    if (!cycle) throw new NotFoundException("Không tìm thấy kỳ lương.");
+    return { ...cycle, scope: scope.level };
+  }
+
+  private auditItems(user: AuthenticatedUser, id: string, action: "view" | "export", scope: string, itemCount: number) {
+    return this.prisma.auditLog.create({
+      data: {
+        ...this.audit.contextFields(),
+        actorId: user.account?.employeeId, actorAccountId: user.account?.id,
+        action: `payroll_cycle.items.${action}`, entityType: "PayrollCycle", entityId: id,
+        afterValue: { scope, itemCount }
+      }
     });
   }
 
@@ -25,6 +342,9 @@ export class PayrollCyclesService {
     const [year, month] = input.month.split("-").map(Number);
     const periodStart = new Date(Date.UTC(year, month - 1, 1));
     const periodEnd = new Date(Date.UTC(year, month, 0));
+    const fromAttendance = input.source === "attendance";
+    const scoped = fromAttendance || input.departmentIds !== undefined || input.positionIds !== undefined;
+    const scope = scoped ? await this.scopes.resolve(user, [payrollManage]) : null;
 
     try {
       return await this.prisma.$transaction(async (tx) => {
@@ -42,10 +362,57 @@ export class PayrollCyclesService {
           where: { templateId_number: { templateId: input.templateId, number: input.templateVersion } },
           select: { name: true }
         });
+        const departmentIds = input.departmentIds ?? [];
+        const positionIds = input.positionIds ?? [];
+        let application: Application | undefined;
+        let employeeIds: string[] = [];
+        let lockedAttendanceAt: Date | undefined;
+        if (fromAttendance) {
+          const [period] = await tx.$queryRaw<{ lockedAt: Date | null }[]>`
+            SELECT "lockedAt" FROM "AttendancePeriod" WHERE "month" = ${input.month} AND "status" = 'locked' FOR SHARE
+          `;
+          if (!period?.lockedAt) throw new ConflictException("Cần chốt bảng công của tháng trước khi dùng làm nguồn nhân sự.");
+          lockedAttendanceAt = period.lockedAt;
+        }
+        if (scope) {
+          const options = await this.getScopeOptions(tx, scope);
+          const departments = options.departments.filter(({ id }) => departmentIds.includes(id));
+          const positions = options.positions.filter(({ id }) => positionIds.includes(id));
+          if (departments.length !== departmentIds.length || positions.length !== positionIds.length) {
+            throw new BadRequestException("Phòng ban hoặc vị trí nằm ngoài phạm vi quản lý lương.");
+          }
+          application = {
+            departments: departments.map(({ name }) => name),
+            positions: positions.map(({ name }) => name),
+            restricted: scope.level !== "company",
+            ...(fromAttendance && { source: "attendance" as const })
+          };
+          const { includeSecondaryEmployees } = await readPayrollSettings(tx);
+          const department = departmentIds.length ? { departmentId: { in: departmentIds } } : null;
+          const eligibleDepartments: Prisma.EmployeeWhereInput = !department ? {} : includeSecondaryEmployees ? { OR: [
+            department,
+            { payrollSecondaryAssignments: { some: { ...department, startsOn: { lte: periodEnd },
+              OR: [{ endsOn: null }, { endsOn: { gte: periodStart } }] } } }
+          ] } : department;
+          const employees = await tx.employee.findMany({
+            where: { AND: [
+              this.scopes.employeeWhere(scope),
+              employedDuringPayroll(periodStart, periodEnd),
+              eligibleDepartments,
+              ...(fromAttendance ? [{ attendanceDays: { some: { workDate: { gte: periodStart, lte: periodEnd } } } }] : []),
+              ...(positionIds.length ? [{ positionId: { in: positionIds } }] : [])
+            ] },
+            select: { id: true }
+          });
+          employeeIds = employees.map(({ id }) => id);
+          if (fromAttendance && !employeeIds.length) throw new BadRequestException("Bảng công đã chốt không có nhân sự phù hợp.");
+        }
         const cycle = await tx.payrollCycle.create({
           data: {
             name: `${pinned.name} - Tháng ${String(month).padStart(2, "0")}/${year}`,
-            templateId: input.templateId, templateVersion: input.templateVersion, periodStart, periodEnd
+            templateId: input.templateId, templateVersion: input.templateVersion, periodStart, periodEnd,
+            application, lockedAttendanceAt,
+            ...(employeeIds.length ? { members: { createMany: { data: employeeIds.map((employeeId) => ({ employeeId })) } } } : {})
           },
           select: summary
         });
@@ -54,7 +421,10 @@ export class PayrollCyclesService {
             ...this.audit.contextFields(),
             actorId: user.account?.employeeId, actorAccountId: user.account?.id,
             action: "payroll_cycle.create", entityType: "PayrollCycle", entityId: cycle.id,
-            afterValue: { templateId: input.templateId, templateVersion: input.templateVersion, month: input.month }
+            afterValue: {
+              templateId: input.templateId, templateVersion: input.templateVersion, month: input.month,
+              ...(application ? { departmentIds, positionIds, employeeCount: employeeIds.length, source: application.source ?? "manual" } : {})
+            }
           }
         });
         return cycle;

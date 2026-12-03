@@ -7,9 +7,10 @@ import { PermissionGuard } from "../auth/permission.guard";
 import { RequireAnyPermission } from "../auth/permissions.decorator";
 import { CreateApprovalWorkflowDto, UpdateApprovalWorkflowDto } from "./approval-workflows.dto";
 import { ApprovalWorkflowsService } from "./approval-workflows.service";
+import { PayrollWorkflowGuard } from "./payroll-workflow.guard";
 
 @ApiTags("approval-workflows")
-@UseGuards(JwtAuthGuard, PermissionGuard)
+@UseGuards(JwtAuthGuard, PermissionGuard, PayrollWorkflowGuard)
 @RequireAnyPermission("permission.approvals.manage", "employees.department.manage", "system.accounts.manage")
 @ApiBearerAuth()
 @Controller("approval-workflows")
@@ -18,8 +19,9 @@ export class ApprovalWorkflowsController {
 
   @Get()
   @ApiOkResponse({ description: "Approval workflow definitions." })
-  findAll(@Query("includeArchived") includeArchived?: string) {
-    return this.workflows.findAll(includeArchived === "true");
+  async findAll(@CurrentUser() user: AuthenticatedUser, @Query("includeArchived") includeArchived?: string) {
+    const rows = await this.workflows.findAll(includeArchived === "true");
+    return user.account?.adminRole === "system_admin" ? rows : rows.filter(({ objectType }) => objectType !== "payroll_cycle");
   }
 
   @Get(":id")

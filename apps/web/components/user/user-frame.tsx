@@ -8,10 +8,12 @@ import {
 } from "@/lib/icons";
 import type { ReactNode } from "react";
 import { AppLauncher } from "@/components/dashboard/app-launcher";
-import { canViewPersonnelBoard } from "@/lib/personnel-access";
+import { getLauncherDestinations, type LauncherDestinations } from "@/lib/app-launcher";
 import { ProfileMenu } from "@/components/user/profile-menu";
 import { UserQuickCreateMenu } from "@/components/user/user-quick-create-menu";
 import { UserPersonalNavigation } from "@/components/user/user-personal-navigation";
+import { ModuleSidebar } from "@/components/user/module-sidebar";
+import { getModuleSidebar, type SidebarGroup } from "@/lib/module-sidebar";
 import { getCurrentSessionUserOrSignOut, type CurrentSessionUser } from "@/lib/auth-user";
 import { IdleLogoutWatcher } from "@/components/user/idle-logout-watcher";
 import { NotificationBell } from "@/components/user/notification-bell";
@@ -37,9 +39,12 @@ export type UserModuleKey =
 type UserFrameProps = {
   activeModule: UserModuleKey;
   children: ReactNode;
+  moduleNavigation?: ReactNode;
+  moduleQuickCreateKeys?: string[];
+  sidebarItem?: "timesheet" | "schedule" | "devices" | "leave" | "reports" | "alerts";
   search?: ReactNode;
   showSearch?: boolean;
-  title?: string;
+  title?: ReactNode;
 };
 
 type UserFrameViewer = {
@@ -122,7 +127,7 @@ function getQuickCreateFallbackMenuKeys(viewer: UserFrameViewer, variant: "user"
 function UserTopbar({
   activeModule,
   canOpenAdminSettings,
-  canViewPersonnel,
+  launcherDestinations,
   quickCreateFallbackMenuKeys,
   quickCreateMenuStorageKey,
   orgChartData,
@@ -133,27 +138,27 @@ function UserTopbar({
 }: {
   activeModule: UserModuleKey;
   canOpenAdminSettings: boolean;
-  canViewPersonnel: boolean;
+  launcherDestinations: LauncherDestinations;
   quickCreateFallbackMenuKeys: string[];
-  quickCreateMenuStorageKey: string;
+  quickCreateMenuStorageKey?: string;
   orgChartData?: OrgChartData;
   search?: ReactNode;
   showSearch?: boolean;
-  title?: string;
+  title?: ReactNode;
   user: UserProfile;
 }) {
   return (
     <header className="user-topbar">
       <div className="user-title-cluster">
         <div className="user-mobile-launcher">
-          <AppLauncher canViewPersonnel={canViewPersonnel} />
+          <AppLauncher destinations={launcherDestinations} />
         </div>
-        <UserQuickCreateMenu
+        {(quickCreateMenuStorageKey || quickCreateFallbackMenuKeys.length > 0) && <UserQuickCreateMenu
           fallbackMenuKeys={quickCreateFallbackMenuKeys}
           menuStorageKey={quickCreateMenuStorageKey}
           mode={activeModule === "admin" ? "admin" : "default"}
           orgChartData={orgChartData}
-        />
+        />}
         <h1>{title ?? user.name}</h1>
       </div>
 
@@ -197,50 +202,48 @@ function UserTopbar({
   );
 }
 
-export async function UserFrame({ activeModule, children, search, showSearch, title }: UserFrameProps) {
+export async function UserFrame({ activeModule, children, moduleNavigation, moduleQuickCreateKeys, sidebarItem, search, showSearch, title }: UserFrameProps) {
   const isAdminFrame = activeModule === "admin";
   const isHcnsFrame = activeModule === "hcns" || activeModule.startsWith("hcns-");
   const sidebarVariant = isAdminFrame ? "admin" : isHcnsFrame ? "hcns" : "user";
   const sessionUser = await getCurrentSessionUserOrSignOut();
+  const launcherDestinations = getLauncherDestinations(sessionUser?.account);
   const quickCreateOrgChartData = isAdminFrame ? await getOrgChartData() : undefined;
   const viewer = resolveViewer(sessionUser);
   const quickCreateMenuStorageKey = sidebarVariant === "user"
     ? `helios:user-sidebar:${viewer.id}`
     : `helios:${sidebarVariant}.sidebar:${viewer.id}`;
   const quickCreateFallbackMenuKeys = getQuickCreateFallbackMenuKeys(viewer, sidebarVariant);
+  let sidebarGroup: SidebarGroup | undefined;
+  if (isHcnsFrame) sidebarGroup = "personnel";
+  if (activeModule === "requests") sidebarGroup = "requests";
+  if (activeModule === "attendance" && sidebarItem) sidebarGroup = "attendance";
+  const activeSidebarItem = sidebarItem ?? ({ "hcns-employees": "people", "hcns-contracts": "contracts", "hcns-decisions": "decisions",
+    hcns: "dashboard", requests: "requests" } as Partial<Record<UserModuleKey, string>>)[activeModule];
 
   return (
     <div className="user-shell">
-      {isAdminFrame ? (
-        <UserPersonalNavigation
-          accountId={viewer.id}
-          isAdmin={viewer.isAdmin}
-          permissionKeys={viewer.permissionKeys}
-          variant="admin"
-        />
-      ) : isHcnsFrame ? (
-        <UserPersonalNavigation
-          accountId={viewer.id}
-          isAdmin={viewer.isAdmin}
-          permissionKeys={viewer.permissionKeys}
-          variant="hcns"
-        />
+      {moduleNavigation ?? (sidebarGroup && activeSidebarItem ? (
+        <ModuleSidebar active={activeSidebarItem} config={getModuleSidebar(sidebarGroup, sessionUser?.account ?? null, launcherDestinations)}
+          launcher={launcherDestinations} />
       ) : (
         <UserPersonalNavigation
-          activeModule={activeModule}
+          activeModule={isAdminFrame ? undefined : activeModule}
           accountId={viewer.id}
           isAdmin={viewer.isAdmin}
+          launcherDestinations={launcherDestinations}
           permissionKeys={viewer.permissionKeys}
+          variant={sidebarVariant}
         />
-      )}
+      ))}
 
       <div className="user-workspace">
         <UserTopbar
           activeModule={activeModule}
           canOpenAdminSettings={viewer.isAdmin}
-          canViewPersonnel={canViewPersonnelBoard(viewer.isAdmin, viewer.permissionKeys)}
-          quickCreateFallbackMenuKeys={quickCreateFallbackMenuKeys}
-          quickCreateMenuStorageKey={quickCreateMenuStorageKey}
+          launcherDestinations={launcherDestinations}
+          quickCreateFallbackMenuKeys={moduleQuickCreateKeys ?? quickCreateFallbackMenuKeys}
+          quickCreateMenuStorageKey={moduleQuickCreateKeys ? undefined : quickCreateMenuStorageKey}
           orgChartData={quickCreateOrgChartData}
           search={search}
           showSearch={showSearch}

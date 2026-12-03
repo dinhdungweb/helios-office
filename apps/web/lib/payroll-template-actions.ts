@@ -3,28 +3,38 @@
 import { revalidatePath } from "next/cache";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
-import { payrollCyclePath, type PayrollCycleSummary } from "@/lib/payroll-cycle";
+import {
+  payrollCyclePath, type AddPayrollMembers, type PayrollAttachment, type PayrollCycleApproval, type PayrollCycleHistory, type PayrollCycleItems, type PayrollImportRecord,
+  type PayrollCycleConfiguration, type PayrollCycleConfigurationInput, type PayrollCyclePerson,
+  type PayrollCycleScopeOptions, type PayrollCycleSummary, type PayrollMemberOption, type CycleCalculationInput, type CycleCalculationPreview
+} from "@/lib/payroll-cycle";
 import {
   payrollTemplatePath, type PayrollPreview, type PayrollPreviewInput,
   type PayrollTemplateConfiguration, type PayrollTemplateDetail, type PayrollTemplateSummary
 } from "@/lib/payroll-template";
 import { getTwoFactorStatus, type TwoFactorStatus } from "@/lib/two-factor-actions";
+import { payrollProductsPath, payrollSettingsPath, type PayrollGeneralOptions, type PayrollGeneralSettings, type PayrollIntegrationStatus, type PayrollLockRule, type PayrollLockRulesScreen, type PayrollProduct, type PayrollProductInput, type PayrollProductsScreen, type PayrollProductType, type PayrollSecondaryAssignmentInput, type PayrollSecondaryScreen, type Payslip, type PayslipDetail, type PayslipFeedback } from "@/lib/payroll-settings";
+
+import { payrollConsolidationsPath, type ConsolidationDetail, type ConsolidationInput, type ConsolidationScreen, type PieceworkInput, type PieceworkScreen } from "@/lib/payroll-reporting";
 
 type PayrollResult<T> =
   | { ok: true; data: T }
-  | { ok: false; error: string; status?: number; verification?: TwoFactorStatus };
+  | { ok: false; error: string; status?: number; code?: string; verification?: TwoFactorStatus };
 
 const templateIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const invalidTemplate = { ok: false, status: 404, error: "Không tìm thấy mẫu bảng lương." } as const;
 
 async function requestPayrollTemplate<T>(
   path: string, method: "GET" | "POST" | "PATCH" | "DELETE", input?: unknown,
-  resource: "payroll-templates" | "payroll-cycles" = "payroll-templates"
+  resource: "payroll-templates" | "payroll-cycles" | "payroll-items" | "payroll-settings" | "payroll-products" | "payslips" | "payslips/me" | "payroll-consolidations" = "payroll-templates"
 ): Promise<PayrollResult<T>> {
   const accessToken = await getSessionAccessToken();
   if (!accessToken) return { ok: false, error: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại." };
 
-  const fallback = resource === "payroll-cycles"
+  const fallback = resource === "payroll-settings"
+    ? "Không thực hiện được thao tác trên cài đặt bảng lương. Vui lòng thử lại sau."
+    : resource === "payslips/me" || resource === "payslips" ? "Không thực hiện được thao tác trên phiếu lương. Vui lòng thử lại sau."
+    : resource !== "payroll-templates"
     ? "Không thực hiện được thao tác trên kỳ lương. Vui lòng thử lại sau."
     : "Không thực hiện được thao tác trên mẫu bảng lương. Vui lòng thử lại sau.";
   try {
@@ -46,10 +56,116 @@ async function requestPayrollTemplate<T>(
     if (response.status === 403) return { ok: false, error: "Tài khoản hiện tại không có quyền thực hiện thao tác này." };
     if (response.status === 401) return { ok: false, error: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại." };
     const message = Array.isArray(body?.message) ? body.message.join(". ") : body?.message;
-    return { ok: false, status: response.status, error: [400, 404, 409].includes(response.status) && message ? message : fallback };
+    return { ok: false, status: response.status, code: body?.code, error: [400, 404, 409].includes(response.status) && message ? message : fallback };
   } catch {
     return { ok: false, error: fallback };
   }
+}
+
+export async function getPayrollGeneralSettings() {
+  return requestPayrollTemplate<PayrollGeneralSettings>("", "GET", undefined, "payroll-settings");
+}
+
+export async function updatePayrollGeneralSettings(input: Omit<PayrollGeneralOptions, "templateCode" | "productCode"> & {
+  templateCode: Omit<PayrollGeneralOptions["templateCode"], "next"> & { next?: number };
+  productCode: Omit<PayrollGeneralOptions["productCode"], "next"> & { next?: number };
+}) {
+  const result = await requestPayrollTemplate<PayrollGeneralOptions>("", "PATCH", input, "payroll-settings");
+  if (result.ok) revalidatePath(payrollSettingsPath);
+  return result;
+}
+
+export async function getPayrollTemplateCodePolicy() {
+  return requestPayrollTemplate<{ allowManual: boolean }>("/code-policy", "GET");
+}
+
+export async function getPayrollLockRules() {
+  return requestPayrollTemplate<PayrollLockRulesScreen>("/lock-rules", "GET", undefined, "payroll-settings");
+}
+
+export async function savePayrollLockRule(rule: Omit<PayrollLockRule, "id">, id?: string) {
+  if (id && !templateIdPattern.test(id)) return { ok: false, error: "Không tìm thấy cảnh báo." } as const;
+  const result = await requestPayrollTemplate<{ id: string }>(`/lock-rules${id ? `/${id}` : ""}`, id ? "PATCH" : "POST", rule, "payroll-settings");
+  if (result.ok) revalidatePath(payrollSettingsPath);
+  return result;
+}
+
+export async function deletePayrollLockRule(id: string) {
+  if (!templateIdPattern.test(id)) return { ok: false, error: "Không tìm thấy cảnh báo." } as const;
+  const result = await requestPayrollTemplate<{ id: string }>(`/lock-rules/${id}`, "DELETE", undefined, "payroll-settings");
+  if (result.ok) revalidatePath(payrollSettingsPath);
+  return result;
+}
+
+export async function getPayrollProductTypes() {
+  return requestPayrollTemplate<PayrollProductType[]>("/product-types", "GET", undefined, "payroll-settings");
+}
+
+export async function createPayrollProductTypes(names: string[]) {
+  const result = await requestPayrollTemplate<PayrollProductType[]>("/product-types", "POST", { names }, "payroll-settings");
+  if (result.ok) revalidatePath(payrollSettingsPath);
+  return result;
+}
+
+export async function listPayrollProducts() {
+  return requestPayrollTemplate<PayrollProductsScreen>("", "GET", undefined, "payroll-products");
+}
+
+export async function savePayrollProduct(input: PayrollProductInput, id?: string) {
+  const result = await requestPayrollTemplate<PayrollProduct>(id ? `/${encodeURIComponent(id)}` : "", id ? "PATCH" : "POST", input, "payroll-products");
+  if (result.ok) revalidatePath(payrollProductsPath);
+  return result;
+}
+
+export async function deletePayrollProduct(id: string) {
+  const result = await requestPayrollTemplate<{ id: string }>(`/${encodeURIComponent(id)}`, "DELETE", undefined, "payroll-products");
+  if (result.ok) revalidatePath(payrollProductsPath);
+  return result;
+}
+
+export async function getPayrollIntegrationStatus() {
+  return requestPayrollTemplate<PayrollIntegrationStatus>("/api-key", "GET", undefined, "payroll-settings");
+}
+
+export async function rotatePayrollIntegrationKey() {
+  const result = await requestPayrollTemplate<PayrollIntegrationStatus & { token: string }>("/api-key", "POST", undefined, "payroll-settings");
+  if (result.ok) revalidatePath(payrollSettingsPath);
+  return result;
+}
+
+export async function revokePayrollIntegrationKey() {
+  const result = await requestPayrollTemplate<PayrollIntegrationStatus>("/api-key", "DELETE", undefined, "payroll-settings");
+  if (result.ok) revalidatePath(payrollSettingsPath);
+  return result;
+}
+
+export async function getPayrollSecondaryAssignments() {
+  return requestPayrollTemplate<PayrollSecondaryScreen>("/secondary-assignments", "GET", undefined, "payroll-settings");
+}
+
+export async function changePayrollSecondaryAssignment(input: PayrollSecondaryAssignmentInput | string) {
+  const result = typeof input === "string"
+    ? await requestPayrollTemplate<{ id: string }>(`/secondary-assignments/${encodeURIComponent(input)}`, "DELETE", undefined, "payroll-settings")
+    : await requestPayrollTemplate<{ id: string }>("/secondary-assignments", "POST", input, "payroll-settings");
+  if (result.ok) revalidatePath(payrollSettingsPath);
+  return result;
+}
+
+export async function listMyPayslips() {
+  return requestPayrollTemplate<Payslip[]>("", "GET", undefined, "payslips/me");
+}
+
+export async function getMyPayslip(cycleId: string) {
+  if (!templateIdPattern.test(cycleId)) return { ok: false, status: 404, error: "Không tìm thấy phiếu lương." } as const;
+  return requestPayrollTemplate<PayslipDetail>(`/${encodeURIComponent(cycleId)}`, "GET", undefined, "payslips/me");
+}
+
+export async function getPayslipFeedback(id: string, own: boolean) {
+  return requestPayrollTemplate<PayslipFeedback>(`/${encodeURIComponent(id)}/feedback`, "GET", undefined, own ? "payslips/me" : "payslips");
+}
+
+export async function sendPayslipFeedback(id: string, own: boolean, message: string) {
+  return requestPayrollTemplate<PayslipFeedback>(`/${encodeURIComponent(id)}/feedback`, "POST", { message }, own ? "payslips/me" : "payslips");
 }
 
 export async function previewPayrollAction(input: PayrollPreviewInput) {
@@ -65,7 +181,7 @@ export async function getPayrollTemplate(id: string, version?: number): Promise<
   return requestPayrollTemplate<PayrollTemplateDetail>(`/${encodeURIComponent(id)}${version ? `?version=${encodeURIComponent(version)}` : ""}`, "GET");
 }
 
-export async function savePayrollTemplateAction(configuration: PayrollTemplateConfiguration, target: { id: string; expectedVersion: number } | { code: string }): Promise<PayrollResult<PayrollTemplateSummary>> {
+export async function savePayrollTemplateAction(configuration: PayrollTemplateConfiguration, target: { id: string; expectedVersion: number } | { code?: string }): Promise<PayrollResult<PayrollTemplateSummary>> {
   if ("id" in target && !templateIdPattern.test(target.id)) return invalidTemplate;
   const result = "id" in target
     ? await requestPayrollTemplate<PayrollTemplateSummary>(`/${encodeURIComponent(target.id)}`, "PATCH", { ...configuration, expectedVersion: target.expectedVersion })
@@ -85,8 +201,149 @@ export async function listPayrollCycleSummaries() {
   return requestPayrollTemplate<PayrollCycleSummary[]>("/summary", "GET", undefined, "payroll-cycles");
 }
 
-export async function createPayrollCycleAction(input: { templateId: string; templateVersion: number; month: string }) {
+export async function getPayrollCycleApproval(id: string) {
+  return requestPayrollTemplate<PayrollCycleApproval>(`/${encodeURIComponent(id)}/approval`, "GET", undefined, "payroll-cycles");
+}
+
+export async function changePayrollCycleApproval(id: string, operation: "submit" | "publish" | "send-payslips") {
+  const action = operation;
+  const result = await requestPayrollTemplate<{ id: string; status: string }>(`/${encodeURIComponent(id)}/${action}`, "POST", undefined, "payroll-cycles");
+  if (result.ok) revalidatePath(payrollCyclePath);
+  return result;
+}
+
+export async function getPayrollCycleScopeOptions() {
+  return requestPayrollTemplate<PayrollCycleScopeOptions>("/scope-options", "GET", undefined, "payroll-cycles");
+}
+
+export async function getPayrollCycleItems(id: string) {
+  return requestPayrollTemplate<PayrollCycleItems>(`/${encodeURIComponent(id)}/items`, "GET", undefined, "payroll-cycles");
+}
+
+export async function previewCycleCalculation(id: string, input: CycleCalculationInput) {
+  return requestPayrollTemplate<CycleCalculationPreview>(`/${encodeURIComponent(id)}/calculate`, "POST", { ...input, save: false }, "payroll-cycles");
+}
+
+export async function saveCycleCalculation(id: string, input: CycleCalculationInput, revision: string | null) {
+  const result = await requestPayrollTemplate<{ id: string }>(`/${encodeURIComponent(id)}/calculate`, "POST",
+    { ...input, save: true, expectedRevision: revision ?? undefined }, "payroll-cycles");
+  if (result.ok) revalidatePath(payrollCyclePath);
+  return result;
+}
+
+export async function recalculatePayrollRow(id: string, employeeId: string, expectedRevision: string) {
+  const result = await requestPayrollTemplate<{ id: string }>(`/${encodeURIComponent(id)}/recalculate`, "POST",
+    { employeeId, expectedRevision }, "payroll-cycles");
+  if (result.ok) revalidatePath(payrollCyclePath);
+  return result;
+}
+
+export async function recalculatePayrollCycle(id: string) {
+  const result = await requestPayrollTemplate<{ id: string; calculated: number }>(
+    `/${encodeURIComponent(id)}/recalculate-all`, "POST", undefined, "payroll-cycles");
+  if (result.ok) revalidatePath(payrollCyclePath);
+  return result;
+}
+
+export async function deletePayrollCycle(id: string) {
+  const result = await requestPayrollTemplate<{ id: string }>(
+    `/${encodeURIComponent(id)}`, "DELETE", undefined, "payroll-cycles");
+  if (result.ok) revalidatePath(payrollCyclePath);
+  return result;
+}
+
+export async function getPayrollCycleHistory(id: string, kind: "activity" | "members", before?: string) {
+  const path = kind === "members" ? "member-history" : "history";
+  return requestPayrollTemplate<PayrollCycleHistory>(
+    `/${encodeURIComponent(id)}/${path}${before ? `?before=${encodeURIComponent(before)}` : ""}`, "GET", undefined, "payroll-cycles");
+}
+
+export async function getPayrollCycleConfiguration(id: string) {
+  return requestPayrollTemplate<PayrollCycleConfiguration>(`/${encodeURIComponent(id)}/configuration`, "GET", undefined, "payroll-cycles");
+}
+
+export async function findPayrollCycleConfigurationPeople(id: string, query: string) {
+  return requestPayrollTemplate<PayrollCyclePerson[]>(
+    `/${encodeURIComponent(id)}/configuration/people?q=${encodeURIComponent(query)}`, "GET", undefined, "payroll-cycles");
+}
+
+export async function updatePayrollCycleConfiguration(id: string, input: PayrollCycleConfigurationInput) {
+  const result = await requestPayrollTemplate<{ id: string }>(`/${encodeURIComponent(id)}/configuration`, "PATCH", input, "payroll-cycles");
+  if (result.ok) revalidatePath(payrollCyclePath);
+  return result;
+}
+
+export async function getPayrollCycleAttachments(id: string) {
+  return requestPayrollTemplate<PayrollAttachment[]>(`/${encodeURIComponent(id)}/attachments`, "GET", undefined, "payroll-cycles");
+}
+
+export async function getPayrollImportHistory() {
+  return requestPayrollTemplate<PayrollImportRecord[]>("/import/history", "GET", undefined, "payroll-cycles");
+}
+
+export async function findPayrollMemberOptions(id: string, query: string) {
+  return requestPayrollTemplate<PayrollMemberOption[]>(`/${encodeURIComponent(id)}/member-options?q=${encodeURIComponent(query)}`, "GET", undefined, "payroll-cycles");
+}
+
+export async function addPayrollMembersAction(id: string, input: AddPayrollMembers) {
+  const result = await requestPayrollTemplate<{ id: string; added: number }>(`/${encodeURIComponent(id)}/members`, "POST", input, "payroll-cycles");
+  if (result.ok) revalidatePath(payrollCyclePath);
+  return result;
+}
+
+export async function createPayrollCycleAction(input: {
+  templateId: string; templateVersion: number; month: string; departmentIds: string[]; positionIds: string[];
+  source?: "manual" | "attendance";
+}) {
   const result = await requestPayrollTemplate<PayrollCycleSummary>("", "POST", input, "payroll-cycles");
   if (result.ok) revalidatePath(payrollCyclePath);
+  return result;
+}
+
+export async function mutatePayrollCycleAction(id: string, command:
+  { name: string } | { lock: boolean; reason?: string } | { net: string; employeeId?: string } | { employeeIds: string[] }
+) {
+  const path = `/${encodeURIComponent(id)}`;
+  const result = "employeeIds" in command
+    ? await requestPayrollTemplate<{ id: string; removed: number }>(`${path}/members/remove`, "POST", command, "payroll-cycles")
+    : "net" in command
+    ? command.employeeId
+      ? await requestPayrollTemplate<{ id: string }>(`${path}/members/${encodeURIComponent(command.employeeId)}/result`, "POST", { net: command.net }, "payroll-cycles")
+      : await requestPayrollTemplate<{ id: string }>(path, "PATCH", command, "payroll-items")
+    : "name" in command
+      ? await requestPayrollTemplate<{ id: string }>(path, "PATCH", command, "payroll-cycles")
+      : await requestPayrollTemplate<{ id: string }>(`${path}/${command.lock ? "lock" : "unlock"}`, "POST",
+        command.lock && command.reason ? { reason: command.reason } : undefined, "payroll-cycles");
+  if (result.ok) revalidatePath(payrollCyclePath);
+  return result;
+}
+
+export async function getPayrollPiecework(id: string) {
+  return requestPayrollTemplate<PieceworkScreen>(`/${encodeURIComponent(id)}/piecework`, "GET", undefined, "payroll-cycles");
+}
+
+export async function savePayrollPiecework(id: string, input: PieceworkInput) {
+  const result = await requestPayrollTemplate<{ id: string }>(`/${encodeURIComponent(id)}/piecework`, "POST", input, "payroll-cycles");
+  if (result.ok) revalidatePath(payrollCyclePath);
+  return result;
+}
+
+export async function removePayrollPiecework(id: string, entry: string) {
+  const result = await requestPayrollTemplate<{ id: string }>(`/${encodeURIComponent(id)}/piecework/${encodeURIComponent(entry)}`, "DELETE", undefined, "payroll-cycles");
+  if (result.ok) revalidatePath(payrollCyclePath);
+  return result;
+}
+
+export async function listPayrollConsolidations() {
+  return requestPayrollTemplate<ConsolidationScreen>("", "GET", undefined, "payroll-consolidations");
+}
+
+export async function getPayrollConsolidation(id: string) {
+  return requestPayrollTemplate<ConsolidationDetail>(`/${encodeURIComponent(id)}`, "GET", undefined, "payroll-consolidations");
+}
+
+export async function createPayrollConsolidation(input: ConsolidationInput) {
+  const result = await requestPayrollTemplate<{ id: string }>("", "POST", input, "payroll-consolidations");
+  if (result.ok) revalidatePath(payrollConsolidationsPath);
   return result;
 }

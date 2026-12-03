@@ -1,9 +1,12 @@
 import { Prisma } from "@prisma/client";
 import type { AuditService } from "../../common/audit/audit.service";
 import type { DataScopeService } from "../../common/data-scope/data-scope.service";
+import type { PiiCipherService } from "../../common/pii/pii-cipher.service";
 import type { PrismaService } from "../../common/prisma/prisma.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
+import type { SalaryProfilesService } from "../salary-profiles/salary-profiles.service";
 import { PayrollCyclePreviewService } from "./payroll-cycle-preview.service";
+import type { PayrollPreviewColumnDto } from "./payroll-template-preview.dto";
 
 const user: AuthenticatedUser = {
   sub: "admin", roles: [], claims: {},
@@ -18,33 +21,51 @@ const day = (work: string, leave: string, overtimeMinutes: number) => ({
 });
 const input = { employeeId: "employee" };
 
+const profileColumns: PayrollPreviewColumnDto[] = [
+  { source: "system", key: "BASIC", label: "Lương cơ bản", value: "SALARY_TYPE_CB", aggregate: "last" },
+  { source: "system", key: "CONG", label: "Công", value: "CAL_WORKDAY", aggregate: "sum" },
+  { source: "formula", key: "KET_QUA", label: "Kết quả thử", value: "BASIC * CONG", aggregate: "sum" }
+];
+
 function setup(periods = lockedPeriods, days = [day("0.10", "0.30", 45), day("0.20", "0.25", 15)]) {
+  const columns: PayrollPreviewColumnDto[] = [
+    { source: "system", key: "CONG", label: "Công", value: "CAL_WORKDAY", aggregate: "sum" },
+    { source: "formula", key: "KET_QUA", label: "Kết quả thử", value: "CONG * 100", aggregate: "sum" }
+  ];
+  const cycle = {
+    status: "draft", periodStart: new Date("2026-01-01"), periodEnd: new Date("2026-02-28"),
+    pinnedTemplate: {
+      templateId: "template", number: 1,
+      columns
+    }
+  };
   const tx = {
-    payrollCycle: { findUnique: jest.fn().mockResolvedValue({
-      status: "draft", periodStart: new Date("2026-01-01"), periodEnd: new Date("2026-02-28"),
-      pinnedTemplate: {
-        templateId: "template", number: 1,
-        columns: [
-          { source: "system", key: "CONG", label: "Công", value: "CAL_WORKDAY", aggregate: "sum" },
-          { source: "formula", key: "KET_QUA", label: "Kết quả thử", value: "CONG * 100", aggregate: "sum" }
-        ]
-      }
-    }) },
+    payrollCycle: { findUnique: jest.fn().mockResolvedValue(cycle) },
     employee: { findFirst: jest.fn().mockResolvedValue({
       id: "employee", startDate: new Date("2026-01-30T17:00:00Z"), endDate: new Date("2026-01-31T17:00:00Z")
     }) },
     attendancePolicy: { findUnique: jest.fn().mockResolvedValue({ timezone: "Asia/Ho_Chi_Minh" }) },
     attendancePeriod: { findMany: jest.fn().mockResolvedValue(periods) },
-    attendanceDay: { findMany: jest.fn().mockResolvedValue(days) },
+    attendanceDay: { findMany: jest.fn().mockResolvedValue(days.map((row, index) => ({
+      ...row, workDate: new Date(index === 0 ? "2026-01-31" : "2026-02-01")
+    }))) },
+    salaryProfile: { findMany: jest.fn().mockResolvedValue([
+      { id: "replacement", effectiveFrom: new Date("2026-02-01"), effectiveTo: null, lines: [{ amount: "200" }] },
+      { id: "replaced", effectiveFrom: new Date("2026-02-01"), effectiveTo: new Date("2026-01-31"), lines: [{ amount: "999" }] },
+      { id: "previous", effectiveFrom: new Date("2026-01-01"), effectiveTo: new Date("2026-01-31"), lines: [{ amount: "100" }] }
+    ]) },
     auditLog: { create: jest.fn() }
   };
   const prisma = { $transaction: jest.fn(async (work: (transaction: typeof tx) => unknown) => work(tx)) };
   const audit = { contextFields: () => ({}) };
   const scopes = { resolve: jest.fn(), employeeWhere: jest.fn().mockReturnValue({ departmentId: "department" }) };
+  const salaryAccess = { access: jest.fn().mockResolvedValue({ canView: true }) };
+  const pii = { decryptAmount: jest.fn((value: string) => Number(value)) };
   return {
-    tx,
+    tx, cycle, salaryAccess, pii,
     service: new PayrollCyclePreviewService(
-      prisma as unknown as PrismaService, audit as AuditService, scopes as unknown as DataScopeService
+      prisma as unknown as PrismaService, audit as AuditService, scopes as unknown as DataScopeService,
+      salaryAccess as unknown as SalaryProfilesService, pii as unknown as PiiCipherService
     )
   };
 }
@@ -54,6 +75,42 @@ it("requires an independently locked record for every month even when the employ
   await expect(service.preview(user, "cycle", input)).rejects.toThrow("Chưa chốt bảng công tháng 2026-02");
   expect(tx.attendanceDay.findMany).not.toHaveBeenCalled();
   expect(tx.auditLog.create).not.toHaveBeenCalled();
+});
+
+it("uses effective profiles in date order and ignores a profile replaced on its first day", async () => {
+  const { service, cycle, pii, tx } = setup();
+  cycle.pinnedTemplate.columns = profileColumns;
+  const preview = await service.preview(user, "cycle", input);
+  expect(preview.result.segments.map(({ KET_QUA }) => KET_QUA)).toEqual(["10", "40"]);
+  expect(preview.result.totals.KET_QUA).toBe("50");
+  expect(preview.salarySegments.map(({ profileId }) => profileId)).toEqual(["previous", "replacement"]);
+  expect(pii.decryptAmount.mock.calls.map(([amount]) => amount)).toEqual(["100", "200"]);
+  expect(tx.auditLog.create).toHaveBeenCalledWith({ data: expect.objectContaining({
+    afterValue: expect.objectContaining({ salarySegments: preview.salarySegments })
+  }) });
+});
+
+it("requires access to the salary record for automatic amounts while preserving manual preview", async () => {
+  const { service, cycle, salaryAccess, tx } = setup();
+  cycle.pinnedTemplate.columns = profileColumns;
+  salaryAccess.access.mockResolvedValue({ canView: false });
+  await expect(service.preview(user, "cycle", input)).rejects.toThrow("cần quyền xem hồ sơ lương");
+  expect(tx.salaryProfile.findMany).not.toHaveBeenCalled();
+  const manual = await service.preview(user, "cycle", { ...input, basicSalary: "100" });
+  expect(manual.result.totals.KET_QUA).toBe("30");
+  expect(tx.salaryProfile.findMany).not.toHaveBeenCalled();
+});
+
+it("reports gaps in the salary timeline and does not repeat imported amounts across profiles", async () => {
+  const { service, cycle, tx } = setup();
+  cycle.pinnedTemplate.columns = [...profileColumns, { source: "import", key: "PHU", label: "Phụ cấp thử", aggregate: "sum" }];
+  await expect(service.preview(user, "cycle", { ...input, importedValues: { PHU: "9" } })).rejects.toThrow("Nhập giá trị theo ngày bắt đầu");
+  const preview = await service.preview(user, "cycle", {
+    ...input, importsBySegment: { "2026-01-31": { PHU: "4" }, "2026-02-01": { PHU: "5" } }
+  });
+  expect(preview.result.totals.PHU).toBe("9");
+  tx.salaryProfile.findMany.mockResolvedValue([]);
+  await expect(service.preview(user, "cycle", input)).rejects.toThrow("Chưa có hồ sơ lương hiệu lực ngày 2026-01-31");
 });
 
 it("reports a missing day instead of counting it as zero", async () => {

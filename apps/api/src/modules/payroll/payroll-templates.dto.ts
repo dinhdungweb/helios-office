@@ -1,5 +1,5 @@
 import { Type } from "class-transformer";
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsInt, IsString, Matches, Max, MaxLength, Min, ValidateNested } from "class-validator";
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from "class-validator";
 import { PayrollPreviewColumnDto } from "./payroll-template-preview.dto";
 
 class PayrollTemplateConfigurationDto {
@@ -11,7 +11,7 @@ class PayrollTemplateConfigurationDto {
 }
 
 export class CreatePayrollTemplateDto extends PayrollTemplateConfigurationDto {
-  @IsString() @Matches(/^[A-Za-z][A-Za-z0-9_]{0,39}$/) code!: string;
+  @IsOptional() @IsString() @Matches(/^[A-Za-z][A-Za-z0-9_]{0,39}$/) code?: string;
 }
 
 export class UpdatePayrollTemplateDto extends PayrollTemplateConfigurationDto {

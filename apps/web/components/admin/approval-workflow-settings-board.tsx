@@ -21,7 +21,8 @@ const objectLabels: Record<string, string> = {
   profile_change: "Đề nghị cập nhật hồ sơ",
   labor_contract: "Hợp đồng lao động",
   leave_request: "Đơn nghỉ phép",
-  proposal: "Đề xuất"
+  proposal: "Đề xuất",
+  payroll_cycle: "Bảng lương"
 };
 
 // Leave types seeded by migration 20261126010000_approval_engine; other codes show as stored.
@@ -49,7 +50,7 @@ function initials(person: ApprovalWorkflowRecord["createdBy"]) {
   return person?.fullName.split(" ").filter(Boolean).slice(-2).map((part) => part[0]).join("").toUpperCase() || "A";
 }
 
-export function ApprovalWorkflowSettingsBoard({ data, query = "" }: { data: ApprovalWorkflowData; query?: string }) {
+export function ApprovalWorkflowSettingsBoard({ data, query = "", payroll = false }: { data: ApprovalWorkflowData; query?: string; payroll?: boolean }) {
   const router = useRouter();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [message, setMessage] = useState("");
@@ -98,7 +99,7 @@ export function ApprovalWorkflowSettingsBoard({ data, query = "" }: { data: Appr
         ) : (
           <h2 id="approval-workflow-title"><Plus size={18} aria-hidden="true" /> Quy trình duyệt</h2>
         )}
-        <Link className="approval-workflow-create-link" href="/admin/settings/approval-workflows/new">
+        <Link className="approval-workflow-create-link" href={payroll ? "/admin/settings/approval-workflows/new?object=payroll_cycle" : "/admin/settings/approval-workflows/new"}>
           <Plus size={16} aria-hidden="true" /> Tạo mới
         </Link>
       </header>

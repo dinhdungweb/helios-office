@@ -29,6 +29,12 @@ export class PayrollTemplatesController {
     return this.templates.list();
   }
 
+  @Get("code-policy")
+  @SkipAudit()
+  codePolicy() {
+    return this.templates.codePolicy();
+  }
+
   @Get(":id")
   detail(
     @Param("id", ParseUUIDPipe) id: string,

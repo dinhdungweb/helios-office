@@ -1,4 +1,4 @@
-import { compilePayrollExpression } from "./payroll-expression";
+import { compilePayrollExpression, payrollNumeric } from "./payroll-expression";
 import type { PayrollPreviewColumnDto, PayrollPreviewSegmentDto } from "./payroll-template-preview.dto";
 import { previewPayrollTemplate, validatePayrollTemplateColumns } from "./payroll-template-preview";
 
@@ -31,11 +31,54 @@ it("calculates four column sources in dependency order and aggregates two salary
 });
 
 it("preserves decimal precision, precedence and rounded negative values", () => {
-  const evaluate = (formula: string) => compilePayrollExpression(formula).evaluate(new Map()).toFixed();
+  const evaluate = (formula: string) => payrollNumeric(compilePayrollExpression(formula).evaluate(new Map())).toFixed();
   expect(evaluate("0.1+0.2")).toBe("0.3");
   expect(evaluate("2 * (3 + 4) - 9 / 3")).toBe("11");
   expect(evaluate("ROUND(-1.25, 1)")).toBe("-1.3");
+  expect(evaluate("ROUND(-12500, -3)")).toBe("-13000");
+  expect(evaluate("IF(0, 1/0, 6)")).toBe("6");
   expect(evaluate("SUM(MIN(9,2), MAX(3,4))")).toBe("6");
+});
+
+it("reads text grades, uses a separate formula after aggregating and rounds to the nearest thousand", () => {
+  const columns: PayrollPreviewColumnDto[] = [
+    { ...column("XEPLOAI", "import", "last"), inputType: "text" },
+    column("HESO_XEPLOAI", "formula", "last", 'IF(XEPLOAI="A", 1, IF(XEPLOAI="A+", 1.1, 0.75))'),
+    column("WORKDAY_ON", "system", "sum", "WORKDAY_ON"),
+    column("NUMBER_WORKDAY", "system", "last", "NUMBER_WORKDAY"),
+    { ...column("HESO_CONG", "formula", "last", "WORKDAY_ON/NUMBER_WORKDAY"), aggregateFormula: "WORKDAY_ON/NUMBER_WORKDAY" },
+    { ...column("AN_TRUA", "formula", "last", "ROUND(800000*HESO_CONG,-3)"), aggregateFormula: "ROUND(800000*HESO_CONG,-3)" }
+  ];
+  const result = previewPayrollTemplate({ columns, segments: [
+    segment({ WORKDAY_ON: "10", NUMBER_WORKDAY: "27" }, { XEPLOAI: "A+" }),
+    segment({ WORKDAY_ON: "9", NUMBER_WORKDAY: "27" }, { XEPLOAI: "b" })
+  ] });
+  expect(result.segments.map(({ HESO_XEPLOAI, AN_TRUA }) => [HESO_XEPLOAI, AN_TRUA])).toEqual([["1.1", "296000"], ["0.75", "267000"]]);
+  expect(result.totals).toMatchObject({ WORKDAY_ON: "19", NUMBER_WORKDAY: "27", AN_TRUA: "563000" });
+});
+
+it("uses a manual formula result in dependent calculations and restores the original formula when cleared", () => {
+  const columns = [
+    column("BASE", "import", "sum"),
+    { ...column("GROSS", "formula", "sum", "BASE*2"), aggregateFormula: "BASE*2" },
+    column("NET", "formula", "sum", "GROSS-5")
+  ];
+  const input = { columns, segments: [segment({}, { BASE: "20" })] };
+  expect(previewPayrollTemplate(input, [{ GROSS: "0" }]).totals).toEqual({ BASE: "20", GROSS: "0", NET: "-5" });
+  expect(previewPayrollTemplate(input, [{}]).totals).toEqual({ BASE: "20", GROSS: "40", NET: "35" });
+});
+
+it("applies a manual result to the selected payroll segment and rolls up the changed dependencies", () => {
+  const columns = [
+    column("BASE", "import", "sum"),
+    column("GROSS", "formula", "sum", "BASE*2"),
+    { ...column("NET", "formula", "sum", "GROSS-5"), aggregateFormula: "GROSS-10" }
+  ];
+  const input = { columns, segments: [segment({}, { BASE: "20" }), segment({}, { BASE: "30" })] };
+  const changed = previewPayrollTemplate(input, [{}, { GROSS: "45" }]);
+  expect(changed.segments.map(({ GROSS, NET }) => [GROSS, NET])).toEqual([["40", "35"], ["45", "40"]]);
+  expect(changed.totals).toEqual({ BASE: "50", GROSS: "85", NET: "75" });
+  expect(() => previewPayrollTemplate(input, [{}, { GROSS: "invalid" }])).toThrow("Dòng 2, cột GROSS");
 });
 
 it.each([

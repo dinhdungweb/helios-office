@@ -8,17 +8,20 @@ import {
 } from "@/lib/icons";
 import { AppLauncher } from "@/components/dashboard/app-launcher";
 import { ProfileMenu } from "@/components/user/profile-menu";
+import { getLauncherDestinations } from "@/lib/app-launcher";
+import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
 import type { UserProfile } from "@/lib/mock-data";
 
 type TopNavProps = {
   user: UserProfile;
 };
 
-export function TopNav({ user }: TopNavProps) {
+export async function TopNav({ user }: TopNavProps) {
+  const account = (await getCurrentSessionUserOrSignOut())?.account;
   return (
     <header className="top-nav">
       <div className="brand-cluster">
-        <AppLauncher />
+        <AppLauncher destinations={getLauncherDestinations(account)} />
         <div className="brand-mark" aria-label="Helios Office">
           <span>H</span>
           <strong>Office</strong>

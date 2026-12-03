@@ -1,61 +1,96 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { PayrollTemplateAccess } from "@/components/payroll/payroll-template-access";
-import styles from "@/components/payroll/payroll-template-preview.module.css";
-import { EmptyState, ErrorState, ResponsiveTable, ToolbarActions } from "@/components/ui/primitives";
+import { PayrollCycleDetail } from "@/components/payroll/payroll-cycle-detail";
+import { PayrollCycleImportAction } from "@/components/payroll/payroll-cycle-import";
+import { PayrollCycleTable } from "@/components/payroll/payroll-cycle-table";
+import { PayrollCycleSearch } from "@/components/payroll/payroll-cycle-search";
+import { PayrollCycleShortcuts } from "@/components/payroll/payroll-cycle-shortcuts";
+import { PayrollCycleListExport, PayrollCycleSelection } from "@/components/payroll/payroll-cycle-selection";
+import { PayrollNavigation } from "@/components/payroll/payroll-navigation";
+import { PayrollListLayout, payrollListPage } from "@/components/payroll/payroll-list-layout";
+import { cycleColumns, listView, payrollFilterValues, payrollListUrl, visibleListColumns, type PayrollListParams } from "@/components/payroll/payroll-list-controls";
+import styles from "@/components/payroll/payroll-list.module.css";
+import { EmptyState, ErrorState } from "@/components/ui/primitives";
 import { UserFrame } from "@/components/user/user-frame";
 import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
-import { canViewPayrollCycles, payrollCyclePath, payrollCycleStatusLabels } from "@/lib/payroll-cycle";
-import { canManagePayroll, payrollTemplatePath } from "@/lib/payroll-template";
+import { canViewPayrollCycles, payrollCyclePath } from "@/lib/payroll-cycle";
+import { canManagePayroll } from "@/lib/payroll-template";
 import { listPayrollCycleSummaries } from "@/lib/payroll-template-actions";
+import { payrollSettingsPath } from "@/lib/payroll-settings";
+import { GearSix } from "@/lib/icons";
 
-const periodDate = new Intl.DateTimeFormat("vi-VN", { timeZone: "UTC" });
+type Params = PayrollListParams & { cycle?: string; tab?: string };
 
-export default async function PayrollCyclesPage() {
+export default async function PayrollCyclesPage({ searchParams }: { searchParams: Promise<Params> }) {
   const account = (await getCurrentSessionUserOrSignOut())?.account;
   if (!account) redirect(`/login?redirectTo=${payrollCyclePath}`);
   if (!canViewPayrollCycles(account)) notFound();
 
   const canManage = canManagePayroll(account);
-  const result = await listPayrollCycleSummaries();
+  const [result, params] = await Promise.all([listPayrollCycleSummaries(), searchParams]);
+  const rows = result.ok ? result.data : [];
+  const departmentOptions = [...new Set(rows.flatMap((row) => row.applicationDepartmentNames ?? []))].sort((a, b) => a.localeCompare(b, "vi"));
+  const positionOptions = [...new Set(rows.flatMap((row) => row.applicationPositionNames ?? []))].sort((a, b) => a.localeCompare(b, "vi"));
+  const departments = payrollFilterValues(params.departments).filter((name) => departmentOptions.includes(name));
+  const positions = payrollFilterValues(params.positions).filter((name) => positionOptions.includes(name));
+  const filtered = rows.filter((row) => {
+    const checks: boolean[] = [];
+    if (departments.length) checks.push(row.applicationDepartments === "Tất cả" || departments.some((name) => row.applicationDepartmentNames?.includes(name)));
+    if (positions.length) checks.push(row.applicationPositions === "Tất cả" || positions.some((name) => row.applicationPositionNames?.includes(name)));
+    if (params.status) checks.push(row.status === params.status);
+    return !checks.length || (params.match === "any" ? checks.some(Boolean) : checks.every(Boolean));
+  });
+  const sorted = params.sort === "oldest"
+    ? filtered.sort((left, right) => left.periodStart.localeCompare(right.periodStart) || left.name.localeCompare(right.name, "vi"))
+    : params.sort === "name"
+      ? filtered.sort((left, right) => right.periodStart.slice(0, 7).localeCompare(left.periodStart.slice(0, 7)) || left.name.localeCompare(right.name, "vi"))
+      : filtered;
+  const info = payrollListPage(params, sorted, (row) => {
+    const period = row.periodStart.slice(0, 7);
+    const [year, month] = period.split("-");
+    return `${row.name} ${row.configurationKeyword ?? row.importedKeyword ?? row.pinnedTemplate?.template.code ?? ""} ${row.applicationDepartments ?? ""} ${row.applicationPositions ?? ""} ${period} ${month}/${year}`;
+  });
+  const mode = listView(params.view);
+  const active = rows.find(({ id }) => id === params.cycle);
+  const baseUrl = payrollListUrl(payrollCyclePath, params);
+  const list = (
+    <PayrollCycleSelection ids={info.rows.map(({ id }) => id)}>
+      <PayrollListLayout path={payrollCyclePath} info={info} params={params} columns={cycleColumns} viewMode
+        actions={<>{canManage && <>
+          <PayrollCycleListExport filteredIds={info.matches.map(({ id }) => id)} />
+          <PayrollCycleImportAction />
+        </>}{account.adminRole === "system_admin" && (
+          <Link className={styles.toolbarButton} href={`${payrollSettingsPath}?${new URLSearchParams({ back: baseUrl })}`}>
+            <GearSix size={15} aria-hidden="true" /> Cài đặt
+          </Link>
+        )}</>}>
+        {!result.ok ? (
+          result.verification ? <PayrollTemplateAccess status={result.verification} /> : <ErrorState title={result.error} />
+        ) : info.rows.length ? (
+          <PayrollCycleTable rows={info.rows} canManage={canManage} columns={visibleListColumns(cycleColumns, params.cols)} baseUrl={baseUrl} activeId={active?.id} />
+        ) : <EmptyState title={info.query || departments.length || positions.length || params.status ? "Không tìm thấy bảng lương" : "Chưa có bảng lương"} />}
+      </PayrollListLayout>
+    </PayrollCycleSelection>
+  );
+
   return (
-    <UserFrame activeModule="payroll" title="Kỳ lương">
-      <main className={styles.workspace}>
-        <section className={styles.panel} aria-labelledby="payroll-cycles">
-          <header className={styles.header}>
-            <h1 id="payroll-cycles">Danh sách kỳ lương</h1>
-            {canManage && (
-              <ToolbarActions><Link className="secondary-button" href={payrollTemplatePath}>Loại bảng lương</Link></ToolbarActions>
-            )}
-          </header>
-          {!result.ok ? (
-            result.verification ? <PayrollTemplateAccess status={result.verification} /> : <ErrorState title={result.error} />
-          ) : result.data.length ? (
-            <ResponsiveTable label="Danh sách kỳ lương">
-              <table>
-                <thead><tr><th>Tên kỳ lương</th><th>Từ ngày</th><th>Đến ngày</th><th>Mẫu</th><th>Phiên bản mẫu</th><th>Trạng thái</th></tr></thead>
-                <tbody>
-                  {result.data.map((cycle) => (
-                    <tr key={cycle.id}>
-                      <th scope="row">{cycle.name}</th>
-                      <td>{periodDate.format(new Date(cycle.periodStart))}</td>
-                      <td>{periodDate.format(new Date(cycle.periodEnd))}</td>
-                      <td>{cycle.pinnedTemplate?.template.code ?? "Chưa gắn mẫu"}</td>
-                      <td>
-                        {canManage && cycle.templateId && cycle.templateVersion ? (
-                          <Link href={`${payrollTemplatePath}?id=${cycle.templateId}&version=${cycle.templateVersion}`}
-                            aria-label={`Xem mẫu ${cycle.pinnedTemplate?.name}, phiên bản ${cycle.templateVersion}`}>{cycle.templateVersion}</Link>
-                        ) : cycle.templateVersion ?? "—"}
-                      </td>
-                      <td>{payrollCycleStatusLabels[cycle.status]}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </ResponsiveTable>
-          ) : <EmptyState title="Chưa có kỳ lương" />}
-        </section>
-      </main>
+    <PayrollCycleShortcuts>
+    <UserFrame activeModule="payroll" title={active && mode === "full" ? <>
+      {active.name}
+      {active.calculationProgress != null && <span className={styles.detailProgress}
+        data-complete={active.calculationProgress === 100 || undefined}> {active.calculationProgress}%</span>}
+    </> : "Danh sách bảng lương"}
+      moduleNavigation={<PayrollNavigation account={account} active="cycles" />}
+      moduleQuickCreateKeys={canManage ? ["payroll-template"] : []}
+      search={<PayrollCycleSearch key={`${info.query}:${params.departments}:${params.positions}:${params.status}:${params.match}`}
+        query={info.query} params={params} departments={departmentOptions} positions={positionOptions}
+        selectedDepartments={departments} selectedPositions={positions} />}>
+      <div className={active && mode === "split" ? styles.split : undefined}>
+        {(!active || mode !== "full") && list}
+        {active && <PayrollCycleDetail cycle={active} canManage={canManage} baseUrl={baseUrl} tab={params.tab} mode={mode} history={rows} />}
+      </div>
     </UserFrame>
+    </PayrollCycleShortcuts>
   );
 }

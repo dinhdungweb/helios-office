@@ -8,12 +8,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
 import { CollapseButton } from "@/components/user/collapse-button";
-import { StatusBadge } from "@/components/user/requests-board";
+import { StatusBadge } from "./request-status-badge";
+import styles from "./requests-board.module.css";
+import { requestDetailUrl } from "@/lib/request-workspace";
 import { RequestTypeDetailTable, typeFact } from "@/components/user/request-type-detail";
-import { CheckCircle, Clock, FileText, FlowArrow, PaperPlaneTilt, PencilSimple, Trash, WarningCircle, X } from "@/lib/icons";
+import { ArrowSquareOut, CheckCircle, Clock, FileText, FlowArrow, PaperPlaneTilt, PencilSimple, Trash, WarningCircle, X } from "@/lib/icons";
 import { cancelRequestAction, commentRequestAction, decideRequestAction, forwardApprovalAction, updateRequestFollowersAction, recallRequestAction, submitRequestAction, type ActionResult } from "@/lib/request-actions";
 import {
   ACTION_LABEL,
+  formatDate,
   formatDateTime,
   formatQuantity,
   initials,
@@ -165,9 +168,13 @@ function StepList({ steps, showRounds = false }: { steps: RequestStep[]; showRou
 
 // LV-04 + AP-15 / AP-16 / AP-19: one request with its steps, history, discussion and the actions
 // the viewer may take.
-export function RequestDetailBoard({ request, timeline }: { request: RequestDetail; timeline: TimelineEntry[] }) {
+export function RequestDetailBoard({ request, timeline, initialTab = "detail", embedded = false, closeUrl }: {
+  request: RequestDetail; timeline: TimelineEntry[]; initialTab?: "detail" | "workflow";
+  embedded?: boolean; closeUrl?: Route;
+}) {
   const router = useRouter();
-  const [tab, setTab] = useState<"detail" | "workflow">("detail");
+  const [tab, setTab] = useState(initialTab);
+  const [showForward, setShowForward] = useState(false);
   const [pending, setPending] = useState<PendingAction>(null);
   const [reason, setReason] = useState("");
   const [comment, setComment] = useState("");
@@ -201,10 +208,10 @@ export function RequestDetailBoard({ request, timeline }: { request: RequestDeta
     run(() => decideRequestAction({ stepId: permissions.myStepId!, action: pending!, reason: text, version: request.version, requestId: request.id }));
   };
 
-  const canAct = permissions.myStepId || permissions.canEdit || permissions.canRecall || permissions.canCancel;
+  const canAct = permissions.myStepId || permissions.canEdit || permissions.canSubmit || permissions.canRecall || permissions.canCancel;
 
   return (
-    <main className="request-detail-page" aria-label={`Chi tiết ${request.title} ${request.code}`}>
+    <section className={`request-detail-page ${styles.detailFrame}${embedded ? ` ${styles.embedded}` : ""}`} aria-label={`Chi tiết ${request.title} ${request.code}`}>
       <header className="request-detail-tabs">
         <nav role="tablist" aria-label="Nội dung đơn">
           <button className={tab === "detail" ? "is-active" : undefined} type="button" role="tab" aria-selected={tab === "detail"} onClick={() => setTab("detail")}>
@@ -215,8 +222,11 @@ export function RequestDetailBoard({ request, timeline }: { request: RequestDeta
           </button>
         </nav>
 
-        {canAct ? (
+        {canAct || closeUrl ? (
           <div className="request-detail-actions" aria-label="Thao tác với đơn">
+            {embedded && closeUrl && <Link className={styles.detailLink} href={requestDetailUrl(request.id, tab, closeUrl)} prefetch={false}>
+              <ArrowSquareOut size={16} aria-hidden="true" /> Mở toàn trang
+            </Link>}
             {permissions.myStepId ? (
               <>
                 <button
@@ -240,6 +250,8 @@ export function RequestDetailBoard({ request, timeline }: { request: RequestDeta
                 ) : null}
               </>
             ) : null}
+            {permissions.canForward && permissions.myStepId && <button type="button" aria-expanded={showForward}
+              onClick={() => setShowForward((value) => !value)}><FlowArrow size={15} aria-hidden="true" /> Chuyển tiếp</button>}
             {permissions.canEdit ? (
               <Link href={`/user/requests/new?type=${REQUEST_FORM_SLUG[request.type] ?? request.type}&id=${request.id}` as Route}>
                 <PencilSimple size={15} weight="duotone" aria-hidden="true" />
@@ -264,6 +276,9 @@ export function RequestDetailBoard({ request, timeline }: { request: RequestDeta
                 Huỷ đơn
               </button>
             ) : null}
+            {closeUrl && <Link className={styles.detailLink} href={closeUrl} scroll={false} aria-label="Đóng chi tiết đơn" title="Về danh sách đơn">
+              <X size={17} aria-hidden="true" />
+            </Link>}
           </div>
         ) : null}
       </header>
@@ -300,7 +315,7 @@ export function RequestDetailBoard({ request, timeline }: { request: RequestDeta
         </p>
       ) : null}
 
-      {permissions.canForward && permissions.myStepId ? (
+      {showForward && permissions.canForward && permissions.myStepId ? (
         <Panel title="Chuyển tiếp duyệt">
           <RequestPeopleSelect label="Người nhận" value={forwardTo} onChange={setForwardTo} exclude={[request.requester.id, ...assigned]} disabled={working} />
           <button className="secondary-button" type="button" disabled={working || !forwardTo} onClick={() => run(() => forwardApprovalAction(permissions.myStepId!, forwardTo, request.version))}>
@@ -328,8 +343,12 @@ export function RequestDetailBoard({ request, timeline }: { request: RequestDeta
                     <dd>{request.requester.department?.name ?? ""}</dd>
                   </div>
                   <div className="request-field">
+                    <dt>Chức vụ</dt>
+                    <dd>{request.requester.jobTitle?.name ?? "—"}</dd>
+                  </div>
+                  <div className="request-field">
                     <dt>Loại đơn</dt>
-                    <dd>{request.title}</dd>
+                    <dd>{request.typeLabel}</dd>
                   </div>
                   <div className="request-field">
                     <dt>{fact.label}</dt>
@@ -338,8 +357,12 @@ export function RequestDetailBoard({ request, timeline }: { request: RequestDeta
                 </div>
                 <div className="request-field-column">
                   <div className="request-field">
-                    <dt>Mã đơn</dt>
-                    <dd>{request.code}</dd>
+                    <dt>Mã nhân viên</dt>
+                    <dd>{request.requester.code ?? "—"}</dd>
+                  </div>
+                  <div className="request-field">
+                    <dt>Vị trí</dt>
+                    <dd>{request.requester.position?.name ?? "—"}</dd>
                   </div>
                   <div className="request-field">
                     <dt>Trạng thái</dt>
@@ -355,6 +378,14 @@ export function RequestDetailBoard({ request, timeline }: { request: RequestDeta
                     <dt>{request.unit === "hour" ? "Số giờ" : "Số ngày"}</dt>
                     <dd>{formatQuantity(request) || "—"}</dd>
                   </div>
+                </div>
+                <div className="request-field">
+                  <dt>Mã đơn</dt>
+                  <dd>{request.code}</dd>
+                </div>
+                <div className="request-field">
+                  <dt>Ngày tạo</dt>
+                  <dd>{formatDate(request.createdAt)}</dd>
                 </div>
                 <div className="request-field request-field--full">
                   <dt>Lý do</dt>
@@ -455,6 +486,6 @@ export function RequestDetailBoard({ request, timeline }: { request: RequestDeta
           </aside>
         </div>
       )}
-    </main>
+    </section>
   );
 }

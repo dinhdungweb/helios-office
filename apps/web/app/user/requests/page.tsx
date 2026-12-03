@@ -1,37 +1,74 @@
-import { RequestModuleTabs } from "@/components/user/request-module-tabs";
-import { RequestsBoard } from "@/components/user/requests-board";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { RequestListSearch } from "@/components/user/request-list-search";
+import { RequestDetailBoard } from "@/components/user/request-detail-board";
+import { RequestsBoard, type RequestWorkspaceTab } from "@/components/user/requests-board";
+import { ErrorState } from "@/components/ui/primitives";
 import { UserFrame } from "@/components/user/user-frame";
-import { getRequestAccess, getRequestList, getToApproveCount } from "@/lib/request-api";
+import { getRequestAccess, getRequestDetail, getRequestList, getRequestTimeline } from "@/lib/request-api";
 import type { RequestBox } from "@/lib/request-format";
+import { cleanRequestFilters, requestTypes, requestUrl, requestView, type RequestParams } from "@/lib/request-workspace";
 
-type UserRequestsPageProps = {
-  searchParams?: Promise<{ box?: string; status?: string; type?: string; q?: string; page?: string }>;
-};
-
-const PERSONAL_BOXES: RequestBox[] = ["mine", "to_approve", "processed", "following"];
+type UserRequestsPageProps = { searchParams?: Promise<RequestParams> };
 
 export default async function UserRequestsPage({ searchParams }: UserRequestsPageProps) {
-  const params = searchParams ? await searchParams : undefined;
-  const access = await getRequestAccess();
-  const boxes = access.canViewAll ? [...PERSONAL_BOXES, "all" as const] : PERSONAL_BOXES;
-  const box = boxes.includes(params?.box as RequestBox) ? (params!.box as RequestBox) : "mine";
-  const filters = { status: params?.status || undefined, type: params?.type || undefined, q: params?.q || undefined };
-  const [list, toApproveCount] = await Promise.all([
-    getRequestList({ box, ...filters, page: Number(params?.page) || 1 }),
-    getToApproveCount()
+  const [raw, access] = await Promise.all([searchParams, getRequestAccess()]);
+  const inputs = raw ?? {};
+  const filters = cleanRequestFilters(inputs);
+  const allowed: RequestBox[] = ["mine", "to_approve", "processed", "following"];
+  if (access.canViewAll) allowed.push("all", "department");
+  const defaultBox = !access.hasProfile && access.canViewAll ? "all" : "to_approve";
+  const box = allowed.find((value) => value === inputs.box) ?? defaultBox;
+  const mode = requestView(inputs.view);
+  const type = requestTypes.find(({ type }) => type === filters.type);
+  const id = mode !== "full" && typeof inputs.request === "string" && /^[A-Za-z0-9_-]{1,110}$/.test(inputs.request) ? inputs.request : undefined;
+  const tab = inputs.tab === "workflow" ? "workflow" : "detail";
+  const params: RequestParams = {
+    box, year: String(filters.year), page: filters.page > 1 ? String(filters.page) : undefined,
+    status: filters.status, group: filters.statusGroup, type: filters.type, q: filters.q,
+    created: filters.created, department: filters.department, position: filters.position,
+    sort: filters.sort.value, view: mode, cols: typeof inputs.cols === "string" ? inputs.cols.slice(0, 350) : undefined, request: id, tab: id ? tab : undefined
+  };
+  const [list, detail, timeline] = await Promise.all([
+    getRequestList({ ...filters, box, sort: filters.sort.sort, order: filters.sort.order, limit: 50, workspace: "1", includeProgress: true }),
+    id ? getRequestDetail(id) : null,
+    id ? getRequestTimeline(id) : null
   ]);
+  if (list.ok && list.data.page > list.data.pageCount) {
+    redirect(requestUrl(params, { page: String(list.data.pageCount), request: undefined, tab: undefined }));
+  }
+  const mainTabs: RequestWorkspaceTab[] = [
+    { key: "to_approve", box: "to_approve", label: "Đơn từ bạn duyệt - Chờ duyệt" },
+    ...(access.canViewAll ? [
+      { key: "waiting", box: "all", status: "pending", label: "Chờ duyệt" },
+      { key: "approved", box: "all", status: "approved", label: "Đã duyệt" },
+      { key: "not_approved", box: "all", group: "not_approved", label: "Không duyệt" }
+    ] satisfies RequestWorkspaceTab[] : []),
+    { key: "mine", box: "mine", label: "Đơn từ của bạn" },
+    ...(allowed.includes("department") ? [{ key: "department", box: "department", label: "Đơn từ phòng ban bạn" }] satisfies RequestWorkspaceTab[] : []),
+    ...(access.canViewAll ? [{ key: "all", box: "all", label: "Tất cả" }] satisfies RequestWorkspaceTab[] : [])
+  ];
+  const scopedTabs = box === "following" || box === "processed" ? [
+    ...mainTabs, { key: box, box, label: box === "following" ? "Tôi theo dõi" : "Tôi đã xử lý" }
+  ] : mainTabs;
+  const active = box === "all" ? filters.statusGroup ?? (filters.status === "pending" ? "waiting" : filters.status === "approved" ? "approved" : "all") : box;
+  const tabs: RequestWorkspaceTab[] = type ? [{ key: active, box, status: filters.status, group: filters.statusGroup, label: "Tất cả" }] : scopedTabs;
+  const closeUrl = requestUrl(params, { request: undefined, tab: undefined });
+  const settingsHref = access.canManageLeave ? "/user/requests/settings/leave-types"
+    : access.canManageWorkflows ? "/admin/settings/approval-workflows" : undefined;
+  const title = type ? <><Link href={requestUrl(params, { type: undefined, box: defaultBox, status: undefined, group: undefined,
+    page: undefined, request: undefined, tab: undefined })}>Danh sách đơn từ</Link> / {type.label} năm {filters.year}</>
+    : `Danh sách đơn từ năm ${filters.year}`;
 
-  return (
-    <UserFrame activeModule="requests" showSearch title="Đơn từ">
-      <RequestsBoard
-        box={box}
-        boxes={boxes}
-        error={list.ok ? undefined : list.error}
-        filters={filters}
-        list={list.ok ? list.data : null}
-        moduleTabs={<RequestModuleTabs active="list" />}
-        toApproveCount={toApproveCount}
-      />
-    </UserFrame>
-  );
+  return <UserFrame activeModule="requests" title={title}
+    search={<RequestListSearch key={JSON.stringify([box, filters.q, filters.created, filters.department, filters.position, filters.status, filters.statusGroup])} params={params} />}>
+    <RequestsBoard key={requestUrl(params, { cols: undefined, view: undefined, request: undefined, tab: undefined })}
+      params={params} active={active} tabs={tabs} list={list.ok ? list.data : null} listError={list.ok ? undefined : list.error}
+      canViewAll={access.canViewAll} hasProfile={access.hasProfile} mode={mode} canDelegate={access.hasProfile || access.canManageWorkflows}
+      canSeeCalendar={access.hasProfile || access.canViewAll} settingsHref={settingsHref}>
+      {id && <>{detail?.ok ? <RequestDetailBoard key={`${id}:${tab}`} request={detail.data} timeline={timeline?.ok ? timeline.data : []}
+        embedded initialTab={tab} closeUrl={closeUrl} />
+        : <ErrorState title={detail?.error ?? "Không tìm thấy đơn"} action={<Link href={closeUrl} scroll={false}>Đóng chi tiết</Link>} />}</>}
+    </RequestsBoard>
+  </UserFrame>;
 }

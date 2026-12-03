@@ -483,6 +483,11 @@ function buildAlertGroups(items: AdminApprovalItem[], notifications: AdminSystem
   ];
 }
 
+export async function getRequestApprovalAlerts() {
+  const result = await readData<ApprovalAlertsRecord>("/approvals/alerts");
+  return { items: buildApprovalRequests(result.value), ok: result.source === "api" };
+}
+
 export async function getAdminApprovalAlertsData(): Promise<AdminApprovalAlertsData> {
   const [alertsResult, deviceResult, employeeResult, attendanceResult, accountResult, settingsResult, contractResult] = await Promise.all([
     readData<ApprovalAlertsRecord>("/approvals/alerts"),

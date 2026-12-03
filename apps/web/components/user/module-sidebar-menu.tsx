@@ -1,0 +1,166 @@
+"use client";
+
+import Link from "next/link";
+import { useRef, useState } from "react";
+import { AppLauncher } from "@/components/dashboard/app-launcher";
+import { FormSwitch } from "@/components/ui/form-controls";
+import { ModalDialog } from "@/components/ui/primitives";
+import type { LauncherDestinations } from "@/lib/app-launcher";
+import {
+  Archive, CalendarBlank, CalendarCheck, ChartLineSquare, ClipboardText, Clock, CurrencyDollar, FileText,
+  FormTemplate, IdentificationBadge, ListBullets, MagicWand, Phone, UserCircle, Users, WarningCircle
+} from "@/lib/icons";
+import type { ModuleSidebarConfig, ModuleSidebarPreference, SidebarIcon, SidebarItem } from "@/lib/module-sidebar";
+import styles from "./module-sidebar.module.css";
+
+const icons = {
+  dashboard: ChartLineSquare, requests: ClipboardText, warning: WarningCircle, attendance: Clock,
+  calendar: CalendarBlank, device: Phone, leave: CalendarCheck, reports: ListBullets, people: Users,
+  contracts: FileText, decisions: IdentificationBadge, payroll: CurrencyDollar, templates: FormTemplate, products: Archive
+};
+
+function ItemIcon({ icon, size = 18 }: { icon: SidebarIcon; size?: number }) {
+  if (icon === "tax") return <span className={styles.taxIcon} aria-hidden="true">%</span>;
+  const Icon = icons[icon];
+  return <Icon aria-hidden="true" size={size} weight="duotone" />;
+}
+
+function SidebarLink({ item, mobile = false, selected }: { item: SidebarItem; mobile?: boolean; selected: boolean }) {
+  const className = `${mobile ? "user-mobile-nav-link" : "user-rail-link"}${selected ? " is-current" : ""}`;
+  const content = <><ItemIcon icon={item.icon} /><span>{item.label}</span></>;
+  return item.href ? (
+    <Link href={item.href} className={className} aria-current={selected ? "page" : undefined} title={item.label}>{content}</Link>
+  ) : (
+    <span className={className} aria-disabled="true" title={`${item.label} chưa triển khai`}>{content}</span>
+  );
+}
+
+export function ModuleSidebarMenu({ active, className, config, launcher, saved }: {
+  active: string;
+  className?: string;
+  config: ModuleSidebarConfig;
+  launcher: LauncherDestinations;
+  saved: ModuleSidebarPreference;
+}) {
+  const [committed, setCommitted] = useState<ModuleSidebarPreference>();
+  const [draft, setDraft] = useState<ModuleSidebarPreference>(saved);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const preference = committed ?? saved;
+  const byKey = new Map(config.items.map((item) => [item.key, item]));
+  const orderItems = ({ order }: ModuleSidebarPreference) => [...new Set([...order, ...byKey.keys()])]
+    .flatMap((key) => byKey.get(key) ?? []);
+  const visible = orderItems(preference).filter((item) => !preference.hidden.includes(item.key));
+  const editable = orderItems(draft);
+
+  function openCustomizer() {
+    setDraft(preference);
+    setError("");
+    dialog.current?.showModal();
+  }
+
+  function closeCustomizer() {
+    if (!saving) dialog.current?.close();
+  }
+
+  function moveItem(item: string, target: string) {
+    const order = editable.map((entry) => entry.key);
+    const from = order.indexOf(item);
+    const to = order.indexOf(target);
+    if (from < 0 || to < 0 || from === to) return;
+    order.splice(from, 1);
+    order.splice(to, 0, item);
+    setDraft({ ...draft, order: [...order, ...draft.order.filter((key) => !byKey.has(key))] });
+  }
+
+  async function save() {
+    setSaving(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/user-preferences/${encodeURIComponent(config.scope)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ value: draft })
+      });
+      if (!response.ok) throw new Error("Could not save sidebar preferences");
+      setCommitted(draft);
+      dialog.current?.close();
+    } catch {
+      setError("Chưa lưu được tùy chỉnh. Vui lòng thử lại.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const customizeLabel = `Tùy chỉnh menu ${config.name}`;
+  return (
+    <>
+      <aside className={`user-rail ${styles.rail}${className ? ` ${className}` : ""}`} aria-label={`Điều hướng ${config.name}`}>
+        <div className="user-rail-launcher"><AppLauncher destinations={launcher} /></div>
+        <nav className="user-rail-nav" aria-label={`Phân hệ ${config.name}`}>
+          {visible.map((item) => <SidebarLink key={item.key} item={item} selected={item.key === active} />)}
+          <div className={styles.customize}>
+            <button className="user-rail-link user-rail-link-button" type="button" aria-label={customizeLabel} onClick={openCustomizer}>
+              <MagicWand size={18} aria-hidden="true" /><span>Tùy chỉnh</span>
+            </button>
+          </div>
+        </nav>
+        <span className="user-ai-link" aria-disabled="true" title="AI Support chưa triển khai"><UserCircle size={18} aria-hidden="true" /><span>AI Support</span></span>
+      </aside>
+
+      <nav className={`user-mobile-nav ${styles.mobileRail}`} aria-label={`Điều hướng ${config.name} trên thiết bị di động`}>
+        {visible.filter((item) => item.href).map((item) => <SidebarLink key={item.key} item={item} mobile selected={item.key === active} />)}
+        <button className="user-mobile-nav-link user-mobile-nav-button" type="button" aria-label={customizeLabel} onClick={openCustomizer}>
+          <MagicWand size={18} aria-hidden="true" /><span>Tùy chỉnh</span>
+        </button>
+      </nav>
+
+      <ModalDialog className={styles.dialog} ref={dialog} title={customizeLabel} onCloseRequest={closeCustomizer}
+        onCancel={(event) => { event.preventDefault(); closeCustomizer(); }}>
+        <form onSubmit={(event) => { event.preventDefault(); void save(); }}>
+          <ul className={styles.preferenceList}>
+            {editable.map((item, index) => (
+              <li className={styles.preferenceRow} key={item.key} data-sidebar-item={item.key}>
+                <button type="button" className={styles.grip} disabled={saving}
+                  aria-label={`Đổi thứ tự ${item.label}`} title="Kéo để đổi thứ tự hoặc dùng phím mũi tên lên, xuống"
+                  onPointerDown={(event) => {
+                    if (event.button !== 0) return;
+                    event.preventDefault();
+                    event.currentTarget.focus();
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                  }}
+                  onPointerUp={(event) => {
+                    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+                    const row = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-sidebar-item]");
+                    const target = row?.dataset.sidebarItem;
+                    if (target) moveItem(item.key, target);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+                    event.preventDefault();
+                    const adjacent = editable[index + (event.key === "ArrowUp" ? -1 : 1)];
+                    if (adjacent) moveItem(item.key, adjacent.key);
+                  }}>
+                  <span aria-hidden="true" />
+                </button>
+                <ItemIcon icon={item.icon} size={16} />
+                <span>{item.label}</span>
+                <FormSwitch label={<span className="sr-only">Hiện {item.label}</span>} role="switch"
+                  checked={!draft.hidden.includes(item.key)} disabled={saving}
+                  onChange={(event) => setDraft({ ...draft, hidden: event.target.checked
+                    ? draft.hidden.filter((key) => key !== item.key)
+                    : [...draft.hidden, item.key] })} />
+              </li>
+            ))}
+          </ul>
+          {error && <p className={styles.error} role="alert">{error}</p>}
+          <footer className={styles.footer}>
+            <button className={styles.reset} type="button" disabled={saving} onClick={() => setDraft({ order: [], hidden: [] })}>Mặc định</button>
+            <button className="primary-button" type="submit" disabled={saving}>{saving ? "Đang lưu…" : "Cập nhật"}</button>
+          </footer>
+        </form>
+      </ModalDialog>
+    </>
+  );
+}

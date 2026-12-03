@@ -11,14 +11,15 @@ import type { AuthenticatedUser } from "../auth/auth.types";
 import { ApprovalEngineService, type EngineActor, type Notice } from "../approvals/engine/approval-engine.service";
 import { defaultFlow, parseFlow } from "../approvals/engine/flow";
 import { REQUEST_CODE_PREFIX, REQUEST_TYPE_LABEL, RequestTypeRegistry, isRequestType, type RequestType } from "../approvals/engine/request-types";
-import type { BulkApprovalDto, ForwardApprovalDto, RequestFollowersDto, CreateRequestDto, RequestListQueryDto, UpdateRequestDto } from "./requests.dto";
+import type { BulkApprovalDto, ForwardApprovalDto, RequestFollowersDto, CreateRequestDto, RequestBox, RequestListQueryDto, UpdateRequestDto } from "./requests.dto";
 
 type Tx = Prisma.TransactionClient;
 
 export const REQUEST_VIEW_PERMISSIONS = ["permission.requests.view", "permission.requests.manage"] as const;
 export const REQUEST_MANAGE_PERMISSIONS = ["permission.requests.manage"] as const;
 
-const PERSON = { select: { id: true, code: true, fullName: true, avatarUrl: true, department: { select: { id: true, name: true } } } } as const;
+const PERSON = { select: { id: true, code: true, fullName: true, avatarUrl: true, department: { select: { id: true, name: true } },
+  position: { select: { id: true, name: true } }, jobTitle: { select: { id: true, name: true } } } } as const;
 
 const LIST_INCLUDE = {
   requester: PERSON,
@@ -44,6 +45,30 @@ function dateOnly(value: Date | null) {
 
 function companyYear(now = new Date()) {
   return new Intl.DateTimeFormat("en", { timeZone: "Asia/Ho_Chi_Minh", year: "numeric" }).format(now);
+}
+
+const declinedStatuses = { in: ["rejected", "cancelled", "returned"] } satisfies Prisma.EnumRequestStatusFilter;
+const scopeRestrictedBoxes: RequestBox[] = ["all", "department"];
+const noRequests = { id: { in: [] } } satisfies Prisma.RequestWhereInput;
+const vietnamOffset = 7 * 60 * 60 * 1000;
+
+function listReason(request: Request) {
+  const payload = request.payload as Record<string, unknown> | null;
+  const fields: Partial<Record<RequestType, string[]>> = {
+    leave: ["leaveTypeName", "reason"], absence: ["kindLabel", "reason"], overtime: ["reason", "kindLabel"],
+    checkin_out: ["reason"], shift_change: ["reason"], resignation: ["reason"], business_trip: ["purpose"]
+  };
+  const value = fields[request.type as RequestType]?.map((key) => payload?.[key]).find((item) => typeof item === "string" && item.trim());
+  return typeof value === "string" ? value.trim().slice(0, 300) : null;
+}
+
+function listDates(request: Request) {
+  const payload = request.payload as Record<string, unknown> | null;
+  const days = request.type === "leave" || request.type === "business_trip" ? payload?.days
+    : request.type === "absence" ? payload?.ranges : null;
+  if (!Array.isArray(days)) return [];
+  const dates = days.flatMap((day) => typeof day?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day.date) ? [day.date] : []);
+  return [...new Set<string>(dates)].sort();
 }
 
 // Requests of every type (LV-02 → LV-07) and the approver's inbox / timeline (AP-14, AP-19).
@@ -159,7 +184,7 @@ export class RequestsService {
   }
 
   async decide(user: AuthenticatedUser, stepId: string, action: "approve" | "reject" | "return", reason?: string, version?: number) {
-    const request = await this.engine.decide(stepId, this.actor(user), action, reason, version);
+    const request = await this.engine.decide(stepId, { ...this.actor(user), session: user }, action, reason, version);
     return this.detail(user, request.id);
   }
 
@@ -169,7 +194,7 @@ export class RequestsService {
   }
 
   async bulk(user: AuthenticatedUser, dto: BulkApprovalDto) {
-    const actor = this.actor(user);
+    const actor = { ...this.actor(user), session: user };
     const results = [];
     for (const item of dto.items) {
       try {
@@ -204,57 +229,100 @@ export class RequestsService {
   async list(user: AuthenticatedUser, query: RequestListQueryDto) {
     const box = query.box ?? "mine";
     const me = user.account?.employeeId ?? null;
+    const workspace = Boolean(query.workspace);
+    const includeCounts = query.workspace === "1";
+    const needsScope = includeCounts || scopeRestrictedBoxes.includes(box);
+    const scope = needsScope ? await this.hrScope(user, REQUEST_VIEW_PERMISSIONS) : null;
+    if (scopeRestrictedBoxes.includes(box) && !scope) throw new ForbiddenException("Bạn không có quyền xem đơn của người khác.");
+    if (!me && !workspace && box !== "all") return paginated([], 0, query);
+
+    const departmentId = scope && me && (includeCounts || box === "department")
+      ? (await this.prisma.employee.findUnique({ where: { id: me }, select: { departmentId: true } }))?.departmentId
+      : null;
+    const submitted: Prisma.RequestWhereInput = {
+      status: { not: "draft" },
+      ...(scope && scope.level !== "company" && { requester: this.dataScope.employeeWhere(scope) })
+    };
+    const restrictions: Record<RequestBox, Prisma.RequestWhereInput> = {
+      all: scope ? submitted : noRequests,
+      department: scope && departmentId ? { AND: [submitted, { requester: { departmentId } }] } : noRequests,
+      mine: me ? { requesterId: me } : noRequests,
+      to_approve: me ? { status: "pending", steps: { some: { status: "active", assignees: { some: { employeeId: me, status: "pending" } } } } } : noRequests,
+      processed: me ? { steps: { some: { assignees: { some: { employeeId: me, status: { not: "pending" } } } } } } : noRequests,
+      following: me ? { followers: { some: { employeeId: me } }, status: { not: "draft" } } : noRequests
+    };
+
     const filters: Prisma.RequestWhereInput[] = [];
-
-    if (box === "all") {
-      const scope = await this.hrScope(user, REQUEST_VIEW_PERMISSIONS);
-      if (!scope) throw new ForbiddenException("Bạn không có quyền xem đơn của người khác.");
-      if (scope.level !== "company") filters.push({ requester: this.dataScope.employeeWhere(scope) });
-      filters.push({ status: { not: "draft" } });
-    } else if (!me) {
-      return paginated([], 0, query);
-    } else if (box === "mine") {
-      filters.push({ requesterId: me });
-    } else if (box === "to_approve") {
-      filters.push({ status: "pending", steps: { some: { status: "active", assignees: { some: { employeeId: me, status: "pending" } } } } });
-    } else if (box === "processed") {
-      filters.push({ steps: { some: { assignees: { some: { employeeId: me, status: { not: "pending" } } } } } });
-    } else {
-      filters.push({ followers: { some: { employeeId: me } }, status: { not: "draft" } });
-    }
-
     if (query.type) filters.push({ type: query.type });
-    if (query.status) filters.push({ status: query.status });
+    if (query.year) {
+      filters.push({ createdAt: { gte: new Date(Date.UTC(query.year, 0, 1) - vietnamOffset), lt: new Date(Date.UTC(query.year + 1, 0, 1) - vietnamOffset) } });
+    }
+    if (query.created) {
+      const time = Date.parse(`${query.created}T00:00:00+07:00`);
+      filters.push({ createdAt: { gte: new Date(time), lt: new Date(time + 86_400_000) } });
+    }
+    const department = query.department?.trim();
+    const position = query.position?.trim();
+    if (department) filters.push({ requester: { department: { name: { contains: department, mode: "insensitive" } } } });
+    if (position) filters.push({ requester: { position: { name: { contains: position, mode: "insensitive" } } } });
     if (query.from) filters.push({ OR: [{ toDate: { gte: new Date(`${query.from}T00:00:00.000Z`) } }, { toDate: null }] });
     if (query.to) filters.push({ OR: [{ fromDate: { lte: new Date(`${query.to}T00:00:00.000Z`) } }, { fromDate: null }] });
     if (query.q?.trim()) {
-      const q = query.q.trim();
-      filters.push({ OR: [{ code: { contains: q, mode: "insensitive" } }, { title: { contains: q, mode: "insensitive" } }, { requester: { fullName: { contains: q, mode: "insensitive" } } }] });
+      const contains = { contains: query.q.trim(), mode: "insensitive" as const };
+      filters.push({ OR: [{ code: contains }, { title: contains }, { requester: { fullName: contains } }, { requester: { code: contains } }] });
     }
 
-    const where: Prisma.RequestWhereInput = { AND: filters };
+    const states: Prisma.RequestWhereInput[] = [];
+    if (query.status) states.push({ status: query.status });
+    if (query.statusGroup === "not_approved") states.push({ status: declinedStatuses });
+    const where: Prisma.RequestWhereInput = { AND: [restrictions[box], ...filters, ...states] };
+    const tabs: [string, Prisma.RequestWhereInput][] = [
+      ["to_approve", restrictions.to_approve], ["mine", restrictions.mine], ["following", restrictions.following], ["processed", restrictions.processed],
+      ...(scope ? [
+        ["all", restrictions.all], ["department", restrictions.department],
+        ["waiting", { AND: [submitted, { status: "pending" }] }],
+        ["approved", { AND: [submitted, { status: "approved" }] }],
+        ["not_approved", { AND: [submitted, { status: declinedStatuses }] }]
+      ] satisfies [string, Prisma.RequestWhereInput][] : [])
+    ];
     const { skip, take } = pageArgs(query);
     const includeProgress = query.progress === "1";
-    const [rows, total] = await Promise.all([
+    const includeApproverOpinion = workspace && box === "all" && query.statusGroup === "not_approved";
+    const [rows, total, counts] = await Promise.all([
       this.prisma.request.findMany({
         where,
         include: {
           ...LIST_INCLUDE,
-          steps: includeProgress ? { select: LIST_INCLUDE.steps.select } : LIST_INCLUDE.steps,
+          steps: includeProgress || workspace ? { select: LIST_INCLUDE.steps.select } : LIST_INCLUDE.steps,
+          actions: includeApproverOpinion ? {
+            where: { action: { in: ["reject", "auto_reject", "return"] } },
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+            take: 1,
+            select: { reason: true, stepId: true }
+          } : false,
           ...(includeProgress ? { _count: { select: { followers: true } } } as const : {})
         },
-        orderBy: sortArgs(query, ["createdAt", "submittedAt", "fromDate", "code"], "createdAt"),
+        orderBy: [
+          query.sort === "toDate" ? { toDate: { sort: query.order ?? "desc", nulls: "last" } }
+            : sortArgs(query, ["createdAt", "submittedAt", "fromDate", "code"], "createdAt"),
+          { id: "desc" }
+        ],
         skip,
         take
       }),
-      this.prisma.request.count({ where })
+      this.prisma.request.count({ where }),
+      includeCounts ? Promise.all(tabs.map(async ([key, rule]) => [
+        key, await this.prisma.request.count({ where: { AND: [rule, ...filters] } })
+      ] as const)) : null
     ]);
 
-    return paginated(
+    const result = paginated(
       rows.map((row) => {
         const activeSteps = row.steps.filter((step) => step.status === "active");
         const currentStep = activeSteps[0];
         const openedSteps = includeProgress ? row.steps.filter((step) => step.round === row.round) : [];
+        const decision = row.actions?.[0];
+        const currentDecision = decision && row.steps.some((step) => step.id === decision.stepId && step.round === row.round);
         return {
           ...this.summary(row),
           requester: row.requester,
@@ -265,6 +333,16 @@ export class RequestsService {
             assignees: currentStep.assignees.map((item) => ({ ...item.employee, status: item.status }))
           } : null,
           myStepId: me ? (activeSteps.find((step) => step.assignees.some((item) => item.employeeId === me && item.status === "pending"))?.id ?? null) : null,
+          ...(workspace ? {
+            reason: listReason(row),
+            dates: listDates(row),
+            approvers: [...new Set(row.steps.filter((step) => step.round === row.round &&
+              (step.status === "active" || step.status === "approved" || step.status === "rejected")).flatMap(({ assignees }) =>
+              assignees.map(({ employee }) => employee.fullName)))]
+          } : {}),
+          ...(includeApproverOpinion ? {
+            approverOpinion: row.status !== "cancelled" && currentDecision ? decision.reason : null
+          } : {}),
           ...(includeProgress ? {
             progress: {
               completed: openedSteps.filter((step) => step.status === "approved" || step.status === "skipped").length,
@@ -277,6 +355,7 @@ export class RequestsService {
       total,
       query
     );
+    return counts ? { ...result, counts: Object.fromEntries(counts) } : result;
   }
 
   // LV-04.

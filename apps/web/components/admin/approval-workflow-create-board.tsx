@@ -43,7 +43,7 @@ const workflowObjectGroups: WorkflowPickerGroup[] = [{
     { value: "shift_change", label: "Đơn đổi ca" },
     { value: "resignation", label: "Đơn xin thôi việc" }
   ]
-}];
+}, { label: "Bảng lương", options: [{ value: "payroll_cycle", label: "Bảng lương" }] }];
 
 // Leave types seeded by migration 20261126010000_approval_engine; "Tất cả" when left empty.
 const leaveSubObjectGroups: WorkflowPickerGroup[] = [{
@@ -1876,7 +1876,8 @@ export function ApprovalWorkflowCreateBoard({
   departments = [],
   positions = [],
   titles = [],
-  initial = null
+  initial = null,
+  newPayroll = false
 }: {
   employees: EmployeeDirectoryRecord[];
   departments?: DepartmentRecord[];
@@ -1884,6 +1885,7 @@ export function ApprovalWorkflowCreateBoard({
   titles?: JobTitleRecord[];
   // Editing an existing workflow (AP-04).
   initial?: ApprovalWorkflowDetail | null;
+  newPayroll?: boolean;
 }) {
   const [loaded] = useState<LoadedCanvas | null>(() => (initial ? canvasFromFlow(initial.flowDefinition) : null));
   const [activeTab, setActiveTab] = useState<"general" | "flow">(initial ? "flow" : "general");
@@ -1891,7 +1893,7 @@ export function ApprovalWorkflowCreateBoard({
   const [followerId, setFollowerId] = useState(initial?.followerId ?? "");
   const [followerSearch, setFollowerSearch] = useState("");
   const [isFollowerOpen, setIsFollowerOpen] = useState(false);
-  const [objectType, setObjectType] = useState(initial?.objectType ?? "");
+  const [objectType, setObjectType] = useState(initial?.objectType ?? (newPayroll ? "payroll_cycle" : ""));
   const [subObject, setSubObject] = useState(initial && initial.subObject !== "all" ? initial.subObject : "");
   const [approvalType, setApprovalType] = useState(initial?.approvalType ?? "");
   const [isNodePaletteOpen, setIsNodePaletteOpen] = useState(false);
@@ -2069,8 +2071,8 @@ export function ApprovalWorkflowCreateBoard({
   }, [startNodePosition, updateWorkflowEdgePaths, workflowNodes]);
 
   useEffect(() => {
-    if (state.ok) window.location.assign("/admin/settings/approval-workflows");
-  }, [state.ok]);
+    if (state.ok) window.location.assign(newPayroll || initial?.objectType === "payroll_cycle" ? "/apps/payroll/settings?section=workflows" : "/admin/settings/approval-workflows");
+  }, [state.ok, newPayroll, initial?.objectType]);
 
   useEffect(() => {
     if (!isFollowerOpen) return;
@@ -2640,7 +2642,7 @@ export function ApprovalWorkflowCreateBoard({
                 setSubObject("");
               }}
             />
-            {objectType !== "personnel_profile" ? (
+            {objectType !== "personnel_profile" && objectType !== "payroll_cycle" ? (
               <ApprovalWorkflowPicker
                 emptyMessage="Hãy chọn đối tượng trước"
                 groups={objectType === "decision" ? decisionSubObjectGroups : objectType === "leave" ? leaveSubObjectGroups : []}
@@ -2846,7 +2848,7 @@ export function ApprovalWorkflowCreateBoard({
         ) : null}
         <footer className="approval-workflow-form-actions">
           <button className="primary-button" disabled={isPending} name="intent" value="active" type="submit">{isPending ? "ĐANG LƯU" : "CẬP NHẬT"}</button>
-          <a className="secondary-button" href="/admin/settings/approval-workflows">HỦY BỎ</a>
+          <a className="secondary-button" href={newPayroll || initial?.objectType === "payroll_cycle" ? "/apps/payroll/settings?section=workflows" : "/admin/settings/approval-workflows"}>HỦY BỎ</a>
           <button className="secondary-button" disabled={isPending} name="intent" value="draft" type="submit">LƯU NHÁP</button>
         </footer>
       </form>

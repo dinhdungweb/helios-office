@@ -1,6 +1,8 @@
 import { Controller, Get, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
+import type { AuthenticatedUser } from "../auth/auth.types";
+import { CurrentUser } from "../auth/current-user.decorator";
 import { PermissionGuard } from "../auth/permission.guard";
 import { RequireAnyPermission } from "../auth/permissions.decorator";
 import { RequireTwoFactorStepUp } from "../auth/two-factor.decorators";
@@ -18,8 +20,8 @@ export class PayrollController {
 
   @Get()
   @ApiOkResponse({ description: "Payroll cycles and approval status." })
-  findCycles() {
-    return this.payrollService.findCycles();
+  findCycles(@CurrentUser() user: AuthenticatedUser) {
+    return this.payrollService.findCycles(user);
   }
 
   @Get("workflow")

@@ -87,7 +87,7 @@ function SectionHeader({ action, eyebrow, id, title }: { action?: ReactNode; eye
 
 // AP-24: read-only. Each row opens where the problem is handled (the request, the device queue,
 // the profile...); nothing is approved or "resolved" on this page itself.
-function AlertTable({ emptyText, items, tableLabel }: { emptyText: string; items: AdminApprovalItem[]; tableLabel: string }) {
+export function AlertTable({ emptyText, items, tableLabel }: { emptyText: string; items: AdminApprovalItem[]; tableLabel: string }) {
   if (items.length === 0) {
     return <EmptyState title={emptyText}>Khi có dữ liệu phát sinh, hệ thống sẽ hiển thị trong mục này.</EmptyState>;
   }

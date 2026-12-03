@@ -8,9 +8,178 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 - Ghi rõ phạm vi, file/module chính, trạng thái kiểm tra và việc tiếp theo.
 - Những phần chưa hoàn tất phải ghi là `Chưa xong` hoặc `Tiếp theo` để tránh nhầm là đã chạy thật.
 
+## 2026-12-03
+
+### LV-03 / LV-04 / AP-14 / AP-18 — Danh sách và chi tiết Đơn từ
+
+- Đối chiếu trước trên Safari với 1Office Trial. Đã chuyển hộp duyệt, chọn dòng, mở Trường hiển thị, lọc nhanh sang danh sách Đơn xin nghỉ và bấm đúp mở chi tiết. Đã xem sơ đồ duyệt trong khung bên phải. Import của Trial có menu theo loại và lịch sử. Trial báo lỗi khi thử Export.
+- Helios hiển thị các hộp và số đếm theo quyền, bộ chọn năm, phân trang 50 dòng, bộ lọc nâng cao và bảng theo cấu hình cột. Bộ lọc nhanh mở danh sách theo loại. Nút Bước duyệt mở sơ đồ ngay. Khung chi tiết hỗ trợ Mặc định, Trượt qua và Chia đôi. Đóng chi tiết toàn trang quay về đúng bộ lọc ban đầu.
+- Checkbox hiện thao tác theo những đơn đã chọn. Duyệt hàng loạt gọi engine hiện có và xác nhận trước khi gửi. Export tạo CSV theo cột hiển thị, toàn bộ bộ lọc hoặc các dòng đã chọn. Nhãn và Import hàng loạt còn chờ nghiệp vụ.
+- Safari đã thử chuyển hộp, đổi năm, lọc loại, tìm mã nhân viên, bật tắt cột, chọn và bỏ chọn dòng, bấm đúp, mở bước duyệt, chuyển tab và quay lại từ chi tiết toàn trang. Đã sửa và xác nhận header Trượt qua nằm trên thanh đầu trang. Safari hiện yêu cầu cấp quyền tải file khi bấm Export. API dev xác nhận bộ lọc, số đếm và quyền trên ba tài khoản thử.
+- Danh sách Đơn từ cuộn dọc và ngang trong vùng bảng. Đã thử trên Safari: toolbar và tiêu đề cột giữ nguyên vị trí khi cuộn dọc, cuộn ngang xem được các cột cuối.
+- Thanh cuộn ngang và dọc của bảng dùng màu xám và bo tròn theo style Helios. Đã thử kéo ngang tới cột Chi tiết ngày và cuộn dọc trên Safari 26.1.
+- Đối chiếu hai tab trên 1Office Trial. Helios bật sẵn cột Chi tiết ngày ở tab Tất cả và thêm cột Ý kiến người duyệt ở tab Không duyệt. Ý kiến lấy từ lượt duyệt hiện tại theo phạm vi quyền xem đơn. Đã thấy dữ liệu của cả hai cột trên Safari với đơn thử ở DB dev và đã dọn dữ liệu thử.
+
+### PY-16 / PY-22 / PY-25 — Thông báo phiếu, lương khoán và tổng hợp liên công ty
+
+- Đối chiếu Safari với Trial ở form Sản phẩm khoán và kỳ **Đã tổng hợp**. Helios có đối tượng áp dụng theo nhân sự, đơn vị hoặc vị trí. Kỳ dùng nguồn **Tiền sản lượng** có tab **Sản lượng**. Số lượng nhân đơn giá được đưa vào công thức theo ngày và giai đoạn. Khi sửa số lượng, hệ thống giữ đơn giá cũ và tính lại kết quả nháp trong cùng giao dịch.
+- Mục **Lương → Báo cáo** tổng hợp kỳ nguồn đã duyệt hoặc công bố cùng tháng cho ít nhất hai công ty. Người lập chọn công ty của từng kỳ. Báo cáo hiển thị tổng tiền theo loại tiền tệ và giữ từng dòng theo nhân sự, công ty và kỳ nguồn. Báo cáo chỉ đọc dữ liệu kỳ nguồn, nên tạo báo cáo không tạo thêm phiếu lương.
+- Khi công bố, kỳ đủ điều kiện hiển thị phiếu được xếp lịch thông báo. Với kỳ cũ đã công bố, quản lý có thể chọn **Gửi phiếu lương**. Worker tạo thông báo và gửi liên kết về phiếu cá nhân qua SMTP khi được cấu hình. Thông báo không chứa số tiền. Một kỳ chỉ xếp lịch một lần.
+- Đã áp migration `20261203130000_payroll_piecework_consolidation_notices` ở DB dev. Safari đã nhập và lưu sản lượng bằng lịch nổi, mở đối tượng đã lưu trên sản phẩm và tạo báo cáo hai công ty. API dev xác nhận kiểm tra phạm vi, công thức hai giai đoạn, giữ đơn giá, chống gửi trùng và gửi qua SMTP cục bộ. Dữ liệu giả lập đã dọn. Typecheck và audit tính năng qua. Lint có 82 cảnh báo hiện có, 0 lỗi. Toàn bộ 789 bài kiểm thử qua.
+- Còn nghiệm thu với dữ liệu chi trả thật, SMTP triển khai và hệ thống ngoài gọi API. Luồng nhập sản lượng và thông báo dùng giao diện Helios. Trial xác nhận trường đối tượng và kết quả tổng hợp, chưa xác nhận được các luồng còn lại trên mẫu.
+
+### PY-10 / PY-17 / PY-22 / PY-23 / PY-24 — Duyệt, tích hợp và các cài đặt còn lại
+
+- Đối chiếu Safari với Trial ở màn API, quy trình duyệt và Sản phẩm khoán. Helios dùng engine phê duyệt hiện có cho đối tượng Bảng lương. Khi bật cấu hình, Chốt chuyển kỳ sang quy trình đang hoạt động, ghim phiên bản, kiểm tra quyền toàn kỳ và bước xác thực lương của người duyệt. Kết quả đã duyệt có thể công bố để từng nhân viên tự xem phiếu.
+- API tích hợp có cấp, đổi và thu hồi mã. Mã chỉ lưu dạng băm. Kết nối dùng header `X-Payroll-Api-Key`. Có đọc danh sách kỳ theo tháng/năm, đọc cột đã chọn của kỳ đã duyệt/công bố và nhập giá trị vào kỳ nháp theo từ khóa, kỳ và mã nhân sự.
+- Trao đổi phiếu lương nối hai phía nhân viên và HCNS, mã hóa tin nhắn, áp thời hạn từ mốc Chốt và ghi audit. Danh mục Sản phẩm khoán có mã tự sinh, đơn giá ngày thường/nghỉ tuần/nghỉ lễ, ảnh lưu qua MinIO và Import/Export Excel. Phân công kiêm nhiệm theo phòng ban và thời gian hiệu lực được tính khi tạo kỳ. Có thể lấy danh sách từ bảng công đã chốt đúng tháng.
+- Đã áp bốn migration từ `20261203120000_payroll_cycle_approval` đến `20261203123000_payroll_secondary_assignments` ở DB dev. Safari đã mở Cài đặt, API, trình thiết kế chọn sẵn Bảng lương, form sản phẩm có ảnh, Import, lịch nổi kiêm nhiệm và bộ chọn nguồn bảng công. API dev đã chạy Chốt → Duyệt → Công bố → Trao đổi, thử đọc/nhập và thu hồi mã, nhập/xuất Excel, tải ảnh MinIO theo quyền, và duyệt dữ liệu nguồn bảng công đã chốt. Đã dọn dữ liệu giả lập. Typecheck, lint, audit tính năng và 785 bài kiểm thử đã qua.
+- Còn đối tượng áp dụng sản phẩm, nguồn sản lượng cho công thức, tổng hợp lương liên công ty, thông báo phiếu, và nghiệm thu với hệ thống tích hợp thật.
+
+### PY-01 / PY-06 / PY-10 / PY-15 — Nghiệp vụ cài đặt bảng lương
+
+- Đối chiếu các mục Cài đặt trên Safari với 1Office Trial. Helios tạo mã mẫu theo cấu trúc, bộ đếm và tùy chọn nhập tay. Danh mục Loại sản phẩm lưu được nhiều loại đơn giá trong một lần. Quy tắc Cảnh báo khi chốt chọn nhiều mẫu, kiểm tra nhóm điều kiện trên từng dòng và chặn chốt hoặc yêu cầu người chốt ghi lý do.
+- Trang `/user/payroll` hiển thị phiếu của nhân sự đăng nhập. Lựa chọn Tất cả hoặc 1–12 tháng, xem tách dòng và xem kỳ chưa chốt áp dụng ở API. Mặc định phiếu chỉ hiển thị sau công bố. API giữ kiểm tra quyền và 2FA. Thao tác quản trị và lý do chốt có audit.
+- Đã thử Safari mở trợ giúp mã, chọn mẫu và cột trong modal, lưu cảnh báo, lưu hai loại đơn giá cùng lúc, mở bộ chọn số tháng và kiểm tra trạng thái trống của phiếu lương. API dev xác nhận hai lượt tạo mẫu đồng thời không trùng mã, chặn ghi thiếu quyền, lọc phiếu theo nhân sự và cấu hình, chống trùng loại đơn giá, chặn chốt và yêu cầu lý do. Bản ghi thử đã được dọn.
+- Còn quy trình duyệt và công bố kỳ lương, API tích hợp, danh sách và mã sản phẩm khoán, trao đổi với HR trên phiếu và nguồn nhân sự kiêm nhiệm.
+
+### PY-01 — Cài đặt danh sách bảng lương
+
+- Đối chiếu Safari với Trial. Cài đặt trên toolbar mở trang riêng có Cài đặt chung và Quay lại phân hệ. Chọn cột hiển thị vẫn nằm trong menu bên trái. Helios giữ bộ lọc, kiểu xem và cột đã chọn khi quay lại.
+- Quản trị hệ thống lưu được thời hạn bỏ chốt và xem lịch sử hoạt động. API kiểm tra quyền, 2FA và ghi audit. Mặc định không giới hạn. Mốc thời hạn dùng lần chốt gần nhất trong audit của kỳ. Kỳ cũ thiếu mốc chốt vẫn được bỏ chốt nếu giới hạn lớn hơn 0. Các phần chưa có nghiệp vụ hiện ở trạng thái tắt.
+- Đã thử trên Safari mở hai lối vào, cập nhật rồi đọc lịch sử, khôi phục giá trị ban đầu và quay lại đúng danh sách. API dev xác nhận chặn truy cập thiếu quyền, từ chối dữ liệu sai, cho bỏ chốt khi còn hạn và chặn khi hết hạn trên kỳ QA.
+
+### CORE-29 — Thanh bên theo phân hệ
+
+- Đối chiếu Safari với 1Office Trial. Nhân sự, Đơn từ, Chấm công và Bảng lương có các mục thanh bên riêng. Mục cha vẫn được chọn khi mở chi tiết hoặc các tab trong cùng màn. Hộp Tùy chỉnh chỉ chứa các mục của phân hệ đang mở và có kéo đổi thứ tự, công tắc hiển thị, Mặc định, Cập nhật.
+- Helios dùng thanh bên theo phân hệ cho Nhân sự, Đơn từ, Chấm công quản lý và Lương. Các màn cá nhân tiếp tục dùng thanh bên cá nhân. Phân ca và Máy chấm có lối vào trên thanh bên. Ngày nghỉ mở bảng tổng hợp phép theo phạm vi quyền hiện có. Cảnh báo trong Đơn từ đọc dữ liệu engine với quyền quản trị phê duyệt. Dashboard và Báo cáo Nhân sự mở hai chế độ của trang Nhân sự hiện có. Tùy chỉnh lưu theo từng phân hệ và tài khoản qua API user-preferences, đọc được cấu hình Nhân sự lưu theo định dạng cũ.
+- Đã thử Safari chuyển giữa các phân hệ, mở Hợp đồng, Dashboard Nhân sự, Phân ca, Máy chấm, đổi năm ở Ngày nghỉ, mở Cảnh báo và vào chi tiết kỳ lương. Đã thử kéo thả, phím mũi tên, ẩn mục, lưu, tải lại, kiểm tra menu Đơn từ độc lập với menu Lương, khôi phục mặc định và thoát khi chưa lưu. Tài khoản quản lý thử mở được bảng công cá nhân và đơn từ. Kiểm tra HTTP xác nhận không hiện link Cảnh báo và không đọc được các trang quản lý chưa được cấp quyền.
+- Các mục còn tắt gồm Dashboard của Đơn từ, Chấm công và Lương, Báo cáo Chấm công, Cảnh báo Nhân sự, Thuế TNCN, Sản phẩm và Báo cáo Lương.
+- Đổi icon Dashboard trên thanh bên thành biểu đồ đường trong ô bo góc. Đã đối chiếu với 1Office Trial và kiểm tra trên Safari ở phân hệ Lương.
+
+### CORE-29 — Bảng chức năng
+
+- Đối chiếu trên Safari. 1Office Trial dùng nút bốn ô để mở các phân hệ theo nhóm WORKPLACE và HRM. Ô tìm lọc theo tên phân hệ. Sau khi vào, thanh trái hiện các trang của phân hệ đó, còn tab và nút Cài đặt nằm trong màn đang mở. Tùy chỉnh của Nhân sự cho đổi thứ tự hoặc bật tắt mục trên thanh bên.
+- Helios đã nối Đơn từ, Chấm công và Bảng lương từ menu chung, dùng quyền hiện tại để chọn đích. Nối ô tìm có và không dấu, hiện rõ các mục chưa triển khai và giữ lối vào Danh bạ nhân viên. Admin mở tất cả đơn và bảng chấm công tháng. Người có quyền xem lương quản lý mở danh sách kỳ.
+- Trên Safari đã thử từ Trang chủ tìm và mở Chấm công, từ đó sang Đơn từ, Lương, mẫu bảng lương và Dashboard Nhân sự. Đã thử kết quả rỗng. Với tài khoản quản lý thử không có quyền lương, phản hồi HTTP của Trang chủ và Mạng nội bộ trả liên kết bảng công cá nhân và đơn từ, ẩn mục bảng lương quản lý. Trong Helios, Chấm công và Đơn từ hiện các trang cấp hai ở hàng tab. Tùy chỉnh thanh bên Lương và các phân hệ chưa triển khai vẫn còn mở.
+
 ## 2026-12-02
 
+### Phase 5 — Sửa cấu hình bảng lương
+
+- Đối chiếu trên Safari. Trial mở trang riêng từ nút Sửa, gồm phần thông tin kỳ và danh sách cột. Helios đưa cả hai điểm vào từ danh sách và chi tiết sang trang Sửa cấu hình bảng lương, có Cập nhật và Hủy bỏ ở cuối trang.
+- Lưu tên, từ khóa, ngày chi lương, người quản lý, người theo dõi, mô tả, hiển thị phiếu lương, tiêu đề cột và cột hiển thị trên phiếu. Đổi tiêu đề áp dụng cho bảng và Excel. Kiểm tra quyền toàn kỳ, 2FA, kỳ nháp và phiên bản khi lưu. Audit ghi các trường cấu hình, công thức và số lương vẫn dùng phiên bản đã ghim. Migration `20261202175000_payroll_cycle_configuration` đã áp ở dev.
+- Safari đã thử lưu kỳ giả lập, quay đúng tab, xác nhận tên mới và ẩn tab Phiếu lương, tìm người theo dõi, mở từ danh sách và hủy về danh sách. API đã thử dữ liệu cũ, ngày không hợp lệ, cột lạ, khóa kỳ và tiêu đề Excel. Còn lấy nhân sự từ bảng công, cấp quyền xem theo người, liên kết bảng tổng hợp và sửa công thức tại kỳ.
+
+### Phase 5 — Nghiệp vụ của menu chi tiết kỳ lương
+
+- Đối chiếu Safari với Trial. Tính lại và Xóa mở xác nhận. Lịch sử cập nhật nhân sự và Lịch sử hoạt động mở popup riêng. Đã thấy màn chỉnh bố cục và popup nhóm tác vụ. Trial báo thiếu quyền ở Cấu hình cột và Nhân bản.
+- Helios tính lại các dòng có đầu vào đã lưu bằng phiên bản công thức đã ghim, giữ giá trị ghi đè và dữ liệu các dòng nhập tay. Hai lịch sử đọc audit của kỳ. Xóa mềm kỳ nháp giữ dữ liệu và audit, giải phóng tháng cho kỳ mới. Tất cả các API cấp kỳ này kiểm tra quyền toàn bộ kỳ và 2FA.
+- Sắp xếp bố cục đổi thứ tự tab. Tùy chỉnh cho đổi thứ tự, nhóm và ẩn tác vụ trong menu. Lưu theo tài khoản và có Mặc định. Đã thử đổi thứ tự tab, tải lại, ẩn tác vụ và khôi phục trên Safari. Đã thử Tính lại, đọc lịch sử và mở/hủy xác nhận Xóa.
+- Hai form Import giá trị và ghi chú đã nối API. Tệp Excel khớp theo mã nhân sự và cột, hỗ trợ dòng tách. Giá trị được tính lại theo công thức; ghi chú mã hóa, có tùy chọn quyền xem của nhân sự. Đã thử hai form và dropdown trên Safari. API dev kiểm tra cập nhật, không sửa ô hệ thống, không ghi đè ô đã có khi chọn ô trống, hoàn tác cả tệp sai, giữ ghi chú khi tính lại, và ẩn kỳ đã xóa khỏi các đường đọc. Hai migration xóa mềm và ghi chú đã áp lên DB dev.
+- Còn Biểu mẫu, Chọn từ drive khác, Cấu hình cột, Nhân bản và Import nguồn dữ liệu dùng trong các hàm tính lương. Tính lại cấp kỳ hiện dùng đầu vào đã lưu. Còn đối chiếu cập nhật nguồn bảng công tự động và bố cục kéo thả toàn trang của Trial.
+
+### Phase 5 — Màu nút của modal Chốt và Sửa bảng lương
+
+- Đã tái hiện trên Safari lỗi CSS thanh công cụ làm mất nền của nút Chốt, Cập nhật và viền nút Hủy bỏ. Thu hẹp CSS vào các nút và liên kết của thanh công cụ. Xác nhận cả hai modal dùng lại nền đỏ, chữ trắng cho nút chính và nền trắng, viền nhẹ cho Hủy bỏ theo giao diện Helios.
+
+### Phase 5 — Thanh tác vụ trong chi tiết bảng lương
+
+- Đối chiếu trên Safari và thêm đủ 11 mục theo thứ tự, nhóm và biểu tượng của menu Trial. Nối Chốt/Bỏ chốt, Sửa tên và Thêm tài liệu → Tải lên trực tiếp với nghiệp vụ đã có. Các mục thiếu nghiệp vụ hiển thị tắt. Nút Import trong kỳ mở đúng ba lựa chọn ở trạng thái tắt.
+- Đã thử menu, chuyển giữa Import và Thao tác khác, mở và hủy form Sửa, mở và hủy trình chọn tệp, chốt và bỏ chốt trên kỳ lương QA. Chưa gửi tệp từ điểm vào mới trong ca kiểm thử này.
+
+### Phase 5 — Mở hồ sơ từ tên trong bảng lương
+
+- Đã đối chiếu trên Safari. Bấm tên nhân sự trong bảng lương mở Hồ sơ nhân sự ở tab Thông tin chung, ngay trong cùng tab trình duyệt. Helios dùng đường dẫn hồ sơ sẵn có, bỏ nút ba chấm cạnh tên và mở Tính toán lại, Sửa số liệu bằng chuột phải.
+- Đã thử trên kỳ QA của Helios. Bấm tên mở đúng hồ sơ, quay lại bằng nút của Safari giữ đúng kỳ, chuột phải mở menu tại bảng và Escape đóng menu.
+
+### Phase 5 — Phiếu lương và thao tác chọn nhân sự
+
+- Đã mở tab Phiếu lương bên phải trên Trial và đối chiếu bảng hai cột Chỉ tiêu/Giá trị. Helios dùng cấu hình Hiện/Ẩn của mẫu đã ghim. Safari xác nhận một chỉ tiêu vẫn hiện ở Chi tiết lương và được ẩn ở Phiếu lương.
+- Đã đối chiếu trang chọn nhân sự. Helios có chọn từng dòng/chọn tất cả, thanh tác vụ và số bản ghi đã chọn. Có xóa dòng ở kỳ nháp. Đã thử chọn, bỏ chọn, mở xác nhận và hủy qua Safari. API dùng kỳ giả lập để thử xóa dòng đã tính và dòng chờ, chặn kỳ đã chốt và yêu cầu không hợp lệ, ghi audit. Định dạng xuất phiếu hàng loạt của Trial chưa xác minh.
+- Hiển thị % tính toán sẵn có trên tiêu đề chi tiết kỳ.
+
+### Phase 5 — Đối chiếu ô lương và khung chi tiết nhân sự
+
+- Trên Safari, ô Hệ số xếp loại của dòng đã quan sát trên Trial nhận con trỏ trực tiếp. Biểu tượng đầu dòng mở khung Chi tiết lương bên phải, gồm TT, Cột, Từ khóa, Tiêu đề và Giá trị. Tài liệu xác nhận Trial hỗ trợ tách dòng nghiệp vụ. Chưa xác nhận cách sửa trên một dòng tách của Trial.
+- Bỏ hộp thoại chọn Dòng 1/Dòng 2 trên từng ô tổng hợp của Helios. Thay bảng chi tiết cũ bằng khung bên phải. Giữ sửa trực tiếp trên dòng đơn; dòng tổng hợp nhiều đoạn chỉ hiển thị. Đã thử trên Safari với kỳ QA, khung hiển thị Hệ số xếp loại 0,75 và Thực lĩnh 8.063.000 ₫.
+
+### Phase 5 — Tách Tính toán lại và Sửa số liệu trên từng dòng lương
+
+- Đối chiếu menu chuột phải trên tên nhân sự ở Trial. Helios chuyển thao tác từ nút Tính lại mở form sang menu dòng. Tính toán lại dùng đầu vào đã lưu, giữ giá trị đã nhập tay và chạy qua bộ tính của phiên bản mẫu đã ghim. Sửa số liệu mở form để nhập và tính thử.
+- Đã thử trên Safari với dòng QA 4.236.000 ₫. Đã xác nhận API giữ ghi đè công thức, ghi audit và từ chối kỳ chốt, yêu cầu cũ, người ngoài kỳ và khách. Chưa nối nguồn mới từ bảng công và hồ sơ lương cho thao tác này, còn tính lại cấp kỳ.
+
+### Phase 5 — Rà soát phân hệ Lương, sửa Tổng hợp và Dashboard kỳ
+
+- Đã mở danh sách, menu khi chọn kỳ, năm tab chi tiết, form sửa kỳ, Import trong kỳ, loại bảng lương, cài đặt, Dashboard phân hệ, Thuế TNCN, Sản phẩm và Báo cáo trong Trial. Ghi các điểm chênh lệch và phạm vi chưa nghiệm thu trong [báo cáo đối chiếu](test-reports/phase-5-payroll-parity.md).
+- Tổng hợp lương dùng các cột số của mẫu, tổng theo đơn vị tiền tệ và phòng ban cha có dữ liệu. Đổi nhóm, làm tròn 0–6 trên giao diện và giữ số gốc trong API. Kiểm tra Safari với một kỳ giả lập và kiểm thử phép cộng qua nhiều phòng ban, tiền tệ.
+- Dashboard kỳ có bốn chỉ số và biểu đồ sử dụng thực lĩnh, nhân sự và dữ liệu lịch sử xác định được. Đã mở Safari, xác nhận số thực lĩnh, trung bình và quy đổi năm. Cơ cấu lương và bộ lọc từ cấu hình Trial còn thiếu.
+
+### Phase 5 — Sửa ô ngay trong bảng lương
+
+- Đối chiếu trên Safari ở tab Bảng lương của 1Office Trial. Ô kết quả công thức nhận nhập liệu. Ô số công chuẩn, số ngày đi làm và lương cơ bản hiển thị giá trị hệ thống.
+- Helios cho sửa ô nhập và ô công thức trong kỳ nháp đã tính theo mẫu. Enter hoặc rời ô để lưu, Escape để hủy. Xóa giá trị nhập tay trả ô về công thức. Khi có nhiều dòng tính, mở ô để sửa đúng dòng. Bộ tính cập nhật cột phụ thuộc và tổng hợp qua API hiện có, với quyền quản lý, xác thực, kiểm tra phiên bản và audit.
+- Đã thử trên Safari sửa khấu trừ, sửa thực lĩnh, tải lại, bỏ giá trị nhập tay và sửa riêng dòng thứ hai trên dữ liệu giả lập. API xác nhận chặn ghi đè, chặn ghi đè cột hệ thống, dữ liệu lỗi và kỳ đã chốt. Còn sửa các cột phát sinh trong bảng nhập Excel.
+
+### Phase 5 — Bảng chi tiết kỳ lương và tính theo mẫu
+
+- Đối chiếu trực tiếp kỳ Trial ở tab Bảng lương và Chi tiết công thức. Helios dựng bảng theo từng nhân sự với tiêu đề, từ khóa và chữ cái cột; đọc các cột của phiên bản mẫu đã ghim. Có bảng mở lại từng dòng tính và hàng tổng hợp; các trường chưa có nghiệp vụ để trống.
+- Bổ sung dữ liệu chữ cho cột nhập, `IF` với phép so sánh, `ROUND` với chữ số âm và công thức tổng hợp tham chiếu kết quả của các cột khác. Với dữ liệu HR nhập, chọn cột thực lĩnh và tổng thu nhập của kỳ; tính thử rồi lưu cho từng người. Kết quả và đầu vào được mã hóa. Chỉ người có quyền quản lý trong phạm vi nhân sự mới được đọc đầu vào, tính và lưu; kỳ đã chốt khóa cập nhật. Audit lưu nguồn và phiên bản.
+- Áp migration `20261202143000_payroll_calculation_snapshot` trên DB dev. Ca giả lập có hai dòng, 19/27 công, tổng thu nhập 8.163.000 ₫ và thực lĩnh 8.063.000 ₫. Đã thử Tính lại, Lưu kết quả và mở chi tiết các dòng tính trên Safari. API xác nhận từ chối lưu khi thiếu dữ liệu, ghi đè hoặc kỳ đã chốt, và mở Excel thấy đúng tiền ăn 563.000 ₫. Giữ kỳ dev “QA · Bảng lương thử công thức” để đối chiếu.
+- Còn nối bảng công đã chốt và hồ sơ lương vào luồng lưu kết quả tự động, tính hàng loạt và kiểm tra bảng lương thực tế của công ty.
+
+### Phase 5 — Đối chiếu Danh sách bảng lương theo từng trang
+
+- Đã mở hai tab ở cùng độ rộng trên Safari, đọc thứ tự thanh bên, tab Tất cả, toolbar, chín cột, các cột ẩn, panel tìm kiếm và menu Export. Đã xác nhận Trial nhấp một lần chỉ ở danh sách, nhấp đúp mặc định mở chi tiết toàn trang.
+- Helios có menu hai bước để chọn cột, panel Trường hiển thị bên trái, tìm trường, bật/tắt, đổi thứ tự và trở về mặc định. Bộ lọc nâng cao dùng phòng ban/vị trí đã lưu, từ khóa, trạng thái, điều kiện đồng thời hoặc Hoặc. Lối tắt lưu theo tài khoản qua User Preferences.
+- Đã thử trên Safari bật Từ khóa, tìm tháng 06/2026, lưu và chạy lại lối tắt, mở Chọn trường để export, nhấp một lần và nhấp đúp. Đã kiểm tra Excel tải từ endpoint web có thứ tự cột đúng yêu cầu và từ chối tên trường ngoài danh sách. Cải thiện độ rộng cột, màu tháng, checkbox và đường viền bảng.
+- Còn các trường thiếu nguồn dữ liệu, Lịch sử Export, Cài đặt chung và các mục chưa xây ở thanh bên. Trial mở Cài đặt ở một trang riêng với cấu hình mã, loại sản phẩm, API, cảnh báo và quy trình duyệt. Đây là mốc Danh sách bảng lương, chưa nghiệm thu các trang còn lại theo từng trang.
+
+### Phase 5 — Luồng nhập Excel, chi tiết và chốt bảng lương
+
+- Mở lại 1Office Trial trên Safari. Menu Import có hai mục, dẫn tới trang nhập trực tiếp và lịch sử. Trang nhập có Từ khóa đại diện, thiết lập hàng và ánh xạ cột. Thêm người có chế độ theo bộ lọc và chọn từng nhân sự. Helios dùng cấu trúc trang đang chạy trên Trial và các component dùng chung.
+- Import trực tiếp tạo kỳ nháp, có xem trước lỗi theo hàng, kiểm tra phạm vi nhân sự, lưu cột phát sinh và chặn gửi trùng. Lịch sử đọc các kỳ đã nhập từ nhật ký tạo kỳ. Bộ cột đọc được và file xuất đều dùng kết quả đã lưu.
+- Trong kỳ có sửa tên, Thêm người, nhập hoặc sửa thực lĩnh, Chốt/Bỏ chốt, Dashboard, tổng hợp theo phòng ban, vị trí, chức danh, đơn vị kinh doanh và Đính kèm. Người mới được thêm hiện ngay ở trạng thái chờ nhập. Kỳ phải đủ dòng lương mới chốt được. Tài liệu lưu ở MinIO, yêu cầu quyền toàn bộ kỳ.
+- Migration `20261202131500_payroll_workbook_import` và `20261202133000_payroll_import_keyword` đã áp ở DB dev. Thử từ endpoint web tới PostgreSQL với tệp Excel giả lập, số âm, lỗi trùng mã, số 0, chống nhập trùng, lịch sử, mã hóa, tổng hợp và xuất lại. Đã đọc đúng nội dung đính kèm từ MinIO. Trên Safari đã mở menu Import, form riêng, lịch sử và kỳ đã nhập. Đã thử Chốt/Bỏ chốt, tổng hợp, Dashboard, Đính kèm, hai chế độ Thêm người và lưu thực lĩnh cho người mới. Dữ liệu giả lập đã được dọn khỏi DB và MinIO.
+- Còn cấu hình quyền xem riêng, người theo dõi và phiếu trong luồng nhập, Import vào cột kỳ hiện có, tính hàng loạt, nhân bản, trình duyệt, công bố, cài đặt chung, báo cáo và các phân hệ liên quan. Dashboard hiện có số liệu kỳ, còn biểu đồ cơ cấu và biến động. Trial báo thiếu quyền tạo mới bảng lương khi mở Nhân bản.
+
+### Phase 5 — Chín cột danh sách bảng lương
+
+- Đã đưa đủ chín cột theo thứ tự ảnh 1Office, có ô chọn ở đầu bảng, nhóm và từng dòng. Loại bảng lương và Kỳ lương có thể bật trong Cài đặt. Export xuất các kỳ đã chọn hoặc trang hiện tại. Cài đặt mở bộ chọn cột.
+- Hộp thoại tạo kỳ lưu phòng ban, vị trí và danh sách nhân sự tại thời điểm tạo. Kỳ cũ thiếu phạm vi hiển thị dấu gạch. Tổng tiền là tổng thực lĩnh đã lưu, tách theo quyền xem và đơn vị tiền tệ. Tiến độ dựa trên tỷ lệ nhân sự trong kỳ đã có dòng kết quả.
+- Safari đã kiểm tra đủ cột, chọn một kỳ, Cài đặt, mở bộ chọn phòng ban trong hộp thoại tạo kỳ, cùng nút cuối dòng ở độ rộng desktop. API dev đã thử phạm vi không hợp lệ, số nhân sự chính xác, 0% và 100%, phân biệt thiếu kết quả với số 0, và đọc lại Excel theo kỳ đã chọn. Dữ liệu kiểm thử đã được dọn.
+- Còn Import Excel, cài đặt chung phân hệ, phạm vi mặc định theo loại bảng lương và tiến độ theo lần chạy job tính hàng loạt.
+
+### Phase 5 — Nguồn dữ liệu các cột danh sách lương
+
+- Đối chiếu lại đủ chín cột trên 1Office Trial. Đã thêm Tạo bởi từ sự kiện tạo kỳ. Safari hiển thị người tạo trên hai kỳ thử và dấu gạch trên kỳ cũ thiếu nhật ký. Chi tiết nguồn dữ liệu, thứ tự làm và ca nghiệm thu nằm ở [thiết kế PY-01](design/payroll.md#danh-sách-bảng-lương-py-01).
+- Còn tiến độ tính, phòng ban/vị trí áp dụng và tổng tiền. Số nhân sự hiện đếm dòng lương đã lưu, sẽ dùng danh sách nhân sự của kỳ khi luồng chọn phạm vi hoàn tất.
+
+### Phase 5 — Thanh thao tác chi tiết bảng lương
+
+- Đối chiếu toolbar trong khung chi tiết của 1Office Trial. Helios đưa Chi tiết, Export, Mật độ, Ghim nhân sự và Đóng ra cùng một hàng bên phải các tab. Chi tiết mở toàn trang, Mật độ chỉnh chiều cao dòng và Ghim nhân sự cố định cột mã, tên khi cuộn ngang.
+- Đã bấm các nút trên Safari. Safari hỏi quyền tải về của localhost khi bấm Export. API local đã trả tệp Excel của kỳ thử, đọc lại đúng một dòng và khớp hai ô số tiền với dữ liệu mẫu. API giới hạn theo phạm vi quản lý lương, dùng xác thực theo chính sách và audit chỉ ghi phạm vi cùng số dòng. E2E xác nhận tài khoản chỉ có quyền xem bị từ chối xuất.
+- Import, Thêm người, Tính lại, Chốt và cụm thao tác của danh sách vẫn còn mở.
+
+### Phase 5 — Thao tác mở chi tiết kỳ và loại bảng lương
+
+- Trên 1Office Trial, nhấp đúp một kỳ mở khung bên phải. Đã mở các tab Bảng lương, Chi tiết công thức, Tổng hợp lương, Dashboard và Đính kèm. Dashboard hiển thị tổng quan, cơ cấu và biến động lương theo kỳ. Toolbar danh sách có sắp xếp, chọn cột, kiểu xem, phân trang và Import/Export. Nhấp đúp một loại bảng lương mở trang xem riêng có thông tin chung, cấu hình, lịch sử hoạt động và tab dữ liệu nhập nếu có.
+- Helios có menu Chi tiết, Chi tiết công thức và Tổng hợp lương trên từng kỳ. Hai danh sách có sắp xếp và ẩn/hiện cột. Danh sách kỳ hỗ trợ trang riêng, trượt qua và chia đôi. Trang xem loại bảng lương có thông tin, cấu hình cột, lịch sử phiên bản, tạo bảng lương và lối vào Sửa riêng.
+- Safari đã thử nhấp đúp, chuột phải, ẩn cột, đổi thứ tự nhóm tháng, chia đôi, mở và đóng khung, mở đúng biểu mẫu Sửa, xem phiên bản cũ và đọc dòng lương thử. Tab tổng hợp dùng dòng đã lưu và hiển thị đúng tổng thực lĩnh theo phòng ban. API mới giới hạn dòng lương theo quyền và phạm vi nhân sự, có xác thực hai lớp theo chính sách và audit không ghi số tiền.
+- Còn khác Trial ở bộ cột đầy đủ, các lệnh tính lại/chốt/thêm người, Import/Export, cài đặt bảng, tab dữ liệu nhập của loại, Dashboard, Đính kèm và tổng hợp theo vị trí/chức vụ/khối.
+
+### Phase 5 — Đối chiếu các màn bảng lương
+
+- Đã mở danh sách bảng lương và danh sách loại bảng lương của 1Office Trial trên Safari. Hai danh sách Helios đưa tìm kiếm lên đầu trang và bổ sung tab Tất cả, số bản ghi và phân trang. Danh sách bảng lương nhóm theo tháng có thể thu gọn, hiển thị số dòng nhân sự và ngày tạo thực tế. Nút tạo nhanh của phân hệ hiển thị Loại bảng lương khi có quyền quản lý.
+- Đã đối chiếu màn sửa loại bảng lương. Helios chia phần Thông tin chung và Cấu hình danh sách cột, đưa bộ chọn Giá trị cột lên trước Tiêu đề cột và Từ khóa cột, đặt nút thêm cột dưới bảng và thanh Cập nhật / Hủy bỏ ở cuối. Các trường nguồn nhân sự, phạm vi áp dụng và kiểu hiển thị giá trị còn khác bản mẫu. Khung tính thử và lịch sử phiên bản của Helios vẫn có trong màn sửa.
+- Đã kiểm tra trên Safari cục bộ. Thu gọn nhóm tháng và tìm `06/2026` trả đúng một kỳ. Menu tạo nhanh hiện Loại bảng lương. Menu chuột phải của mẫu mở hộp thoại tạo. Chọn tháng điền `06/2026`, hủy trở về danh sách. Màn sửa mẫu QA tính đúng `100 * 3 = 300`.
+- Danh sách 1Office còn có người tạo, tiến độ tính, phạm vi phòng ban/vị trí, tổng tiền, Import/Export và cài đặt bảng. Các mục này vẫn mở với PY-01 và các luồng bảng lương liên quan.
+
 ### Phase 5 — Tính thử công thức mẫu bảng lương
+
+- **UI tạo bảng lương.** Đối chiếu lại trực tiếp trên 1Office Trial và chuyển thao tác tạo từ nút từng dòng sang menu chuột phải của mẫu. Hộp thoại dùng một ô `mm/yyyy`, lịch nổi dạng lưới tháng và nút đổi năm. Đã thử trên Safari mở menu bằng chuột phải và bàn phím, chọn tháng, nhập trực tiếp, hủy và thông báo trùng kỳ.
+
+- **PY-08.** Tính thử đọc lương cơ bản và lương đóng bảo hiểm từ hồ sơ có hiệu lực, sau khi kiểm tra quyền xem. Đã thử local hai mức lương, bản ghi bị thay thế cùng ngày, chế độ nhập tay và audit. Hai giai đoạn giả lập trả 500.000 đồng mỗi giai đoạn, tổng 1.000.000 đồng.
 
 - **PY-08.** API tính thử dùng công, nghỉ có lương và phút OT từ bảng công đã chốt. Thử local một kỳ vắt qua hai tháng, kết quả 200 từ mẫu bản 1 dù mẫu mới nhất đã là bản 2. Thử lỗi tháng chưa chốt, thiếu ngày, mở chốt lại và tài khoản thiếu quyền. Audit chỉ ghi nguồn và mốc chốt. Không sinh phiếu lương.
 

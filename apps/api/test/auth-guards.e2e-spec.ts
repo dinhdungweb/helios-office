@@ -162,6 +162,29 @@ describe("API authentication and permissions (e2e)", () => {
     await server.post(path).set("Authorization", "Bearer token-system-admin").send({ ...input, segments: [] }).expect(400);
   });
 
+  it("routes the Excel import preview separately from the calculation preview and enforces payroll permissions", async () => {
+    const server = request(app.getHttpServer());
+    const path = "/api/v1/payroll-cycles/import/preview";
+    const preview = (token: string) => server.post(path).set("Authorization", `Bearer ${token}`)
+      .field("name", "Kỳ lương kiểm thử")
+      .field("month", "2026-12")
+      .field("kind", "primary")
+      .field("headerRow", "1")
+      .field("firstRow", "2")
+      .field("codeColumn", "A")
+      .field("nameColumn", "B")
+      .field("amountColumn", "C")
+      .attach("file", Buffer.from("invalid workbook"), "bang-luong.xlsx");
+
+    await preview("token-payroll-viewer").expect(403);
+    const response = await preview("token-system-admin").expect(400);
+    expect(response.body.message).toBe("Không đọc được tệp Excel .xlsx.");
+
+    await server.post("/api/v1/payroll-cycles/2ed4dd73-6acc-4bce-b744-a9a94eee1a7a/attachments")
+      .set("Authorization", "Bearer token-payroll-viewer")
+      .attach("file", Buffer.from("fixture"), "qa.pdf").expect(403);
+  });
+
   it("rejects every non-public route without a token (401)", async () => {
     const failures: string[] = [];
 
@@ -213,6 +236,31 @@ describe("API authentication and permissions (e2e)", () => {
         path: "/api/v1/payroll-cycles",
         allowed: ["token-payroll-viewer", "token-system-admin"],
         denied: ["token-no-permissions", "token-approval-manager"]
+      },
+      {
+        method: "get",
+        path: "/api/v1/payroll-cycles/e2e-cycle/items",
+        allowed: ["token-payroll-viewer", "token-system-admin"],
+        denied: ["token-no-permissions", "token-approval-manager"]
+      },
+      {
+        method: "get",
+        path: "/api/v1/payroll-cycles/scope-options",
+        allowed: ["token-system-admin"],
+        denied: ["token-payroll-viewer", "token-no-permissions"]
+      },
+      {
+        method: "post",
+        path: "/api/v1/payroll-cycles/summary/export",
+        body: { cycleIds: ["e2e-cycle"] },
+        allowed: ["token-system-admin"],
+        denied: ["token-payroll-viewer", "token-no-permissions"]
+      },
+      {
+        method: "get",
+        path: "/api/v1/payroll-cycles/e2e-cycle/export",
+        allowed: ["token-system-admin"],
+        denied: ["token-payroll-viewer", "token-no-permissions", "token-approval-manager"]
       },
       {
         method: "get",

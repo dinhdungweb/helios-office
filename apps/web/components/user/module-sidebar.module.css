@@ -1,0 +1,125 @@
+.rail :global(.user-rail-nav) {
+  gap: var(--space-5);
+  padding-top: var(--space-7);
+}
+
+.rail :global(.user-rail-link) {
+  align-content: center;
+  min-height: 59px;
+}
+
+.rail :global([aria-disabled="true"]) {
+  color: var(--color-text-secondary);
+  background: transparent;
+  opacity: .62;
+}
+
+.customize {
+  position: relative;
+  padding-top: var(--space-7);
+}
+
+.customize::before {
+  position: absolute;
+  top: 0;
+  left: 24%;
+  width: 52%;
+  border-top: 1px solid var(--color-border-subtle);
+  content: "";
+}
+
+.mobileRail:global(.user-mobile-nav) {
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(64px, 1fr);
+  grid-template-columns: none;
+  overflow-x: auto;
+}
+
+.taxIcon {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: var(--font-size-xs);
+}
+
+.dialog:global(.account-dialog) {
+  width: min(400px, calc(100vw - 32px));
+  border-radius: var(--radius-md);
+}
+
+.dialog :global(.account-dialog-header) {
+  padding: var(--space-5) var(--space-8);
+}
+
+.dialog :global(.account-dialog-header h2) {
+  font-size: var(--font-size-md);
+}
+
+.preferenceList {
+  max-height: min(440px, calc(100dvh - 166px));
+  margin: 0;
+  padding: var(--space-8);
+  overflow-y: auto;
+  list-style: none;
+}
+
+.preferenceRow {
+  display: grid;
+  grid-template-columns: 16px 18px 1fr auto;
+  align-items: center;
+  min-height: 44px;
+  gap: var(--space-6);
+}
+
+.preferenceRow > svg {
+  color: var(--color-text-secondary);
+}
+
+.grip {
+  display: grid;
+  height: 28px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.grip:active {
+  cursor: grabbing;
+}
+
+.grip span {
+  width: 8px;
+  height: 12px;
+  background: radial-gradient(circle closest-side, currentColor 70%, transparent) 0 0 / 4px 4px;
+}
+
+.footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-7);
+  padding: var(--space-5) var(--space-8);
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.reset {
+  padding: var(--space-5) 0;
+  color: var(--color-accent-primary);
+  font: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.error {
+  margin: var(--space-5) var(--space-8);
+  color: var(--color-accent-primary);
+}

@@ -1,0 +1,143 @@
+.settings {
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border-subtle);
+}
+
+.catalogHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline-end: var(--space-8);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.catalogHeader h2 {
+  margin: 0;
+  padding: var(--space-8);
+  color: var(--color-accent-primary);
+  border-bottom: 1px solid currentColor;
+  font-size: var(--font-size-md);
+  font-weight: 600;
+}
+
+.catalogTable {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.catalogTable :is(th, td) {
+  padding: var(--space-7) var(--space-8);
+  border-bottom: 1px solid var(--color-border-subtle);
+  font-weight: 400;
+}
+
+.ruleDialog:global(.account-dialog) {
+  width: min(920px, calc(100vw - 32px));
+  overflow: auto;
+}
+
+.catalogDialog:global(.account-dialog) {
+  width: min(550px, calc(100vw - 32px));
+  overflow: auto;
+}
+
+.catalogForm {
+  display: grid;
+  gap: var(--space-8);
+  padding: var(--space-8);
+}
+
+.catalogForm fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.catalogForm legend {
+  margin-bottom: var(--space-5);
+}
+
+.ruleTemplates {
+  position: relative;
+}
+
+.ruleTemplates summary,
+.ruleTemplates > div {
+  padding: var(--space-8);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.ruleTemplates summary {
+  cursor: pointer;
+}
+
+.ruleTemplates > div {
+  position: absolute;
+  z-index: 2;
+  inset-inline: 0;
+  display: grid;
+  gap: var(--space-7);
+  max-height: 230px;
+  overflow: auto;
+  background: var(--color-surface-muted);
+  box-shadow: var(--shadow-card);
+}
+
+.catalogForm .ruleGroup {
+  margin-block: var(--space-7);
+  padding: var(--space-7);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.condition {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(75px, 0.65fr) minmax(95px, 1fr) auto;
+  align-items: center;
+  gap: var(--space-5);
+  margin-bottom: var(--space-5);
+}
+
+.productName {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: end;
+  gap: var(--space-5);
+}
+
+.ruleModes label {
+  display: block;
+  margin-block: var(--space-4);
+}
+
+.feedbackThread { padding: var(--space-8); }
+.feedbackThread h3 { margin: 0 0 var(--space-7); }
+.feedbackThread ol { padding: 0; list-style: none; }
+.feedbackThread li { padding: var(--space-6) 0; border-bottom: 1px solid var(--color-border-subtle); }
+.feedbackThread li p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.feedbackThread time { color: var(--color-text-secondary); font-size: var(--font-size-sm); }
+.feedbackThread form { display: grid; gap: var(--space-7); }
+.feedbackThread form button { justify-self: end; }
+
+@media (max-width: 600px) {
+  .condition {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+.audienceField { grid-column: 1 / -1; }
+
+.audienceOptions > label {
+  display: flex;
+  margin-block: var(--space-4);
+}
+
+.catalogForm[hidden] { display: none; }
+
+.sourceTable {
+  table-layout: fixed;
+  min-width: 420px;
+}

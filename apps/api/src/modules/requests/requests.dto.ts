@@ -1,11 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, ValidateNested, Matches, MaxLength, Min, MinLength } from "class-validator";
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsObject, IsOptional, IsString, ValidateNested, Matches, Max, MaxLength, Min, MinLength } from "class-validator";
 import { ListQueryDto } from "../../common/pagination/list-query";
 import { REQUEST_TYPES, type RequestType } from "../approvals/engine/request-types";
 
 const STATUSES = ["draft", "pending", "returned", "approved", "rejected", "cancelled"] as const;
-export const REQUEST_BOXES = ["mine", "to_approve", "processed", "following", "all"] as const;
+export const REQUEST_BOXES = ["mine", "to_approve", "processed", "following", "department", "all"] as const;
 export type RequestBox = (typeof REQUEST_BOXES)[number];
 
 export class CreateRequestDto {
@@ -65,6 +65,24 @@ export class RequestListQueryDto extends ListQueryDto {
   @IsOptional()
   @IsIn(REQUEST_TYPES)
   type?: RequestType;
+
+  @IsOptional() @IsIn(["1", "rows"])
+  workspace?: "1" | "rows";
+
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1900) @Max(9998)
+  year?: number;
+
+  @IsOptional() @IsIn(["not_approved"])
+  statusGroup?: "not_approved";
+
+  @IsOptional() @IsString() @MaxLength(160)
+  department?: string;
+
+  @IsOptional() @IsString() @MaxLength(160)
+  position?: string;
+
+  @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) @IsDateString({ strict: true })
+  created?: string;
 
   @ApiPropertyOptional({ enum: STATUSES })
   @IsOptional()

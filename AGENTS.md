@@ -54,3 +54,9 @@ This project is indexed by GitNexus as **helios-office** (6300 symbols, 16923 re
 - Chỉ đặt `status: done` khi đạt Definition of Done ở đầu file backlog (DB, API + DTO, guard/permission, audit log, UI nối API thật, test).
 - Sau khi làm: cập nhật `status` và chạy `npm run audit:features` — không được còn lỗi, và mọi route mới phải xuất hiện trong backlog.
 - Không xoá item; bỏ thì đặt `status: skipped` kèm `note`.
+
+## Đối chiếu giao diện với 1Office
+
+- Trước khi thêm hoặc sửa UI, mở đúng màn hình 1Office Trial trên trình duyệt với vai trò tương ứng. Kiểm tra cả điểm vào, vị trí nút, thứ tự thao tác, trường nhập, hộp thoại, menu nổi, trạng thái và quyền.
+- Với luồng đã có trong Trial, bám theo bố cục và hành vi quan sát được. Dùng component chung của Helios để thực hiện luồng đó. Nếu còn khác biệt cần quyết định hoặc chưa xem được bản mẫu, ghi cụ thể điểm đó trong bàn giao.
+- Mở lại Helios trên Safari, thao tác cùng luồng và đối chiếu từng điểm vừa sửa. Ghi rõ phạm vi đã kiểm tra vào `docs/progress-changelog.md`.

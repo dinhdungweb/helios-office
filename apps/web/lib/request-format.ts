@@ -1,9 +1,10 @@
 // Types and labels of requests (Phase 3), shared by server loaders and client components.
 
 export type RequestStatus = "draft" | "pending" | "returned" | "approved" | "rejected" | "cancelled";
-export type RequestBox = "mine" | "to_approve" | "processed" | "following" | "all";
+export type RequestBox = "mine" | "to_approve" | "processed" | "following" | "department" | "all";
 
-export type Person = { id: string; code?: string; fullName: string; avatarUrl?: string | null; department?: { id: string; name: string } | null };
+export type Person = { id: string; code?: string; fullName: string; avatarUrl?: string | null; department?: { id: string; name: string } | null;
+  position?: { id: string; name: string } | null; jobTitle?: { id: string; name: string } | null };
 
 export type RequestSummary = {
   id: string;
@@ -31,10 +32,14 @@ export type RequestListItem = RequestSummary & {
   requester: Person;
   currentStep: { id: string; name: string; dueAt: string | null; assignees: Array<Person & { status: string }> } | null;
   myStepId: string | null;
+  reason?: string | null;
+  approverOpinion?: string | null;
+  approvers?: string[];
+  dates?: string[];
   progress?: { completed: number; opened: number; followers: number };
 };
 
-export type RequestList = { items: RequestListItem[]; total: number; page: number; limit: number; pageCount: number };
+export type RequestList = { items: RequestListItem[]; total: number; page: number; limit: number; pageCount: number; counts?: Record<string, number> };
 
 export type StepAssignee = Person & { status: string; resolvedFrom: string; onBehalfOfId: string | null; actedAt: string | null };
 
@@ -166,6 +171,7 @@ export const REQUEST_BOX_LABEL: Record<RequestBox, string> = {
   to_approve: "Cần tôi duyệt",
   processed: "Tôi đã xử lý",
   following: "Tôi theo dõi",
+  department: "Đơn từ phòng ban bạn",
   all: "Tất cả đơn"
 };
 

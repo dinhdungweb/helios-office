@@ -31,6 +31,7 @@ type FormSelectProps = {
   options: FormSelectOption[];
   placeholder: string;
   required?: boolean;
+  value?: string;
 };
 
 type FormDatePickerProps = {
@@ -110,7 +111,7 @@ function getCalendarCells(year: number, month: number) {
 }
 
 // A fixed menu stays inside the dialog for focus and outside its scrollable form for layout.
-function useFloatingMenu(
+export function useFloatingMenu(
   open: boolean,
   anchorRef: RefObject<HTMLDivElement | null>,
   menuRef: RefObject<HTMLDivElement | null>,
@@ -170,11 +171,13 @@ export function FormSelect({
   onValueChange,
   options,
   placeholder,
-  required = false
+  required = false,
+  value
 }: FormSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [placement, setPlacement] = useState<"above" | "below">("below");
-  const [selectedValue, setSelectedValue] = useState(defaultValue ?? "");
+  const [internalValue, setInternalValue] = useState(defaultValue ?? "");
+  const selectedValue = value ?? internalValue;
   const menuId = useId();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -254,7 +257,7 @@ export function FormSelect({
               key={getOptionValue(option)}
               onClick={() => {
                 const nextValue = getOptionValue(option);
-                setSelectedValue(nextValue);
+                if (value === undefined) setInternalValue(nextValue);
                 onValueChange?.(nextValue);
                 setIsOpen(false);
               }}

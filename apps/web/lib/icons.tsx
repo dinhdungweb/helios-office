@@ -1,6 +1,7 @@
 import { forwardRef, type SVGProps } from "react";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import {
+  Activity01Icon,
   Add01Icon,
   AlertCircleIcon,
   ArrowLeft01Icon,
@@ -34,6 +35,8 @@ import {
   CircleIcon,
   ClipboardListIcon,
   Clock01Icon,
+  CloudUploadIcon,
+  Copy01Icon,
   DashboardSquare02Icon,
   Delete01Icon,
   DollarCircleIcon,
@@ -44,6 +47,7 @@ import {
   FileClockIcon,
   FileDownloadIcon,
   FileExportIcon,
+  FileImportIcon,
   FitToScreenIcon,
   Flag02Icon,
   FlowConnectionIcon,
@@ -77,6 +81,8 @@ import {
   News01Icon,
   PackageIcon,
   PencilEdit02Icon,
+  PinIcon,
+  ReloadIcon,
   PlayStoreIcon,
   Search01Icon,
   SealIcon,
@@ -147,6 +153,7 @@ export const CaretRight = createIcon(ArrowRight01Icon);
 export const CaretUp = createIcon(ArrowUp01Icon);
 export const Certificate = createIcon(Certificate01Icon);
 export const ChartLineUp = createIcon(ChartLineData01Icon);
+export const ChartLineSquare = createIcon(Activity01Icon);
 export const ChatCircle = createIcon(BubbleChatIcon);
 export const ChatCircleText = createIcon(Chatting01Icon);
 export const Check = createIcon(CheckIcon);
@@ -154,7 +161,9 @@ export const CheckCircle = createIcon(CheckmarkCircle02Icon);
 export const Circle = createIcon(CircleIcon);
 export const ClipboardText = createIcon(ClipboardListIcon);
 export const Clock = createIcon(Clock01Icon);
+export const CloudUpload = createIcon(CloudUploadIcon);
 export const Columns = createIcon(LayoutTwoColumnIcon);
+export const Copy = createIcon(Copy01Icon);
 export const CurrencyDollar = createIcon(DollarCircleIcon);
 export const CurvePath = createIcon(EaseCurveControlPointsIcon);
 export const DotsThree = createIcon(MoreHorizontalIcon);
@@ -166,6 +175,7 @@ export const FileText = createIcon(File02Icon);
 export const FormTemplate = createIcon(FormIcon);
 export const FileClock = createIcon(FileClockIcon);
 export const FileDownload = createIcon(FileDownloadIcon);
+export const FileImport = createIcon(FileImportIcon);
 export const Flag = createIcon(Flag02Icon);
 export const FitToScreen = createIcon(FitToScreenIcon);
 export const FlowArrow = createIcon(ChartNetworkIcon);
@@ -203,8 +213,10 @@ export const PaperPlaneTilt = createIcon(SentIcon);
 export const Paperclip = createIcon(Attachment01Icon);
 export const PencilSimple = createIcon(PencilEdit02Icon);
 export const Phone = createIcon(Call02Icon);
+export const Pin = createIcon(PinIcon);
 export const PlayStore = createIcon(PlayStoreIcon);
 export const Plus = createIcon(Add01Icon);
+export const Reload = createIcon(ReloadIcon);
 export const SealCheck = createIcon(SealIcon);
 export const ShareFat = createIcon(Share05Icon);
 export const ShieldCheck = createIcon(SecurityCheckIcon);

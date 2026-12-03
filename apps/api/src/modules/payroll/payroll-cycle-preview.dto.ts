@@ -9,4 +9,5 @@ export class PayrollCyclePreviewDto {
   @IsOptional() @IsString() @Matches(decimal) basicSalary?: string;
   @IsOptional() @IsString() @Matches(decimal) insuranceSalary?: string;
   @IsOptional() @IsObject() importedValues?: Record<string, string>;
+  @IsOptional() @IsObject() importsBySegment?: Record<string, Record<string, string>>;
 }

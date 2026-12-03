@@ -45,7 +45,7 @@ export default async function PersonnelBoardPage({ searchParams }: { searchParam
   });
 
   return (
-    <UserFrame activeModule="hcns" title={design ? "Thiết kế báo cáo" : active.label}>
+    <UserFrame activeModule="hcns" sidebarItem={overview ? undefined : "reports"} title={design ? "Thiết kế báo cáo" : active.label}>
       <nav aria-label="Dashboard Nhân sự" className="attendance-board-tabs request-module-tabs personnel-dashboard-tabs">
         {tabs.map((tab) => (
           <Link key={tab.key} href={tabHref(tab.key, period.key, data?.selectedDepartments, design)}

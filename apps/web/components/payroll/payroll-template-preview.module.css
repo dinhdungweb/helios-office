@@ -43,10 +43,8 @@
   gap: var(--space-8);
 }
 
-.cyclePeriod {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(5.5rem, 1fr);
-  gap: var(--space-7);
+.rowActions {
+  width: 3rem;
 }
 
 @media (max-width: 560px) {
@@ -123,8 +121,23 @@
   min-width: 890px;
 }
 
-.columns td:nth-child(4) {
+.columns td:nth-child(5) {
   width: 34%;
+}
+
+.editorSection h2 {
+  color: var(--color-primary-strong);
+}
+
+.editorFooter {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 2;
+  display: flex;
+  gap: var(--space-5);
+  padding: var(--space-7) var(--space-8);
+  border-block-start: 1px solid var(--color-border-subtle);
+  background: var(--color-surface-muted);
 }
 
 .workspace :global(.form-select-menu.form-menu-floating) {
@@ -160,4 +173,58 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+.scopeFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-7);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.scopePicker {
+  position: relative;
+}
+
+.scopePicker summary {
+  display: grid;
+  gap: var(--space-3);
+  list-style: none;
+  cursor: pointer;
+}
+
+.scopePicker summary::-webkit-details-marker {
+  display: none;
+}
+
+.scopePicker summary > span:last-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-6);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.scopeOptions {
+  position: absolute;
+  z-index: 5;
+  inset-inline: 0;
+  inset-block-start: calc(100% + 4px);
+  display: grid;
+  gap: var(--space-4);
+  min-width: 14rem;
+  max-height: 12rem;
+  overflow: auto;
+  padding: var(--space-6);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+  box-shadow: 0 8px 22px var(--color-overlay-muted);
+}
+
+.scopePicker:last-child .scopeOptions {
+  inset-inline: auto 0;
 }

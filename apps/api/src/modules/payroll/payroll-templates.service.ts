@@ -5,6 +5,7 @@ import { AuditService } from "../../common/audit/audit.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { PayrollFormulaError } from "./payroll-expression";
+import { identifyPayrollTemplate, readPayrollSettings } from "./payroll-settings";
 import { validatePayrollTemplateColumns } from "./payroll-template-preview";
 import type { CreatePayrollTemplateDto, UpdatePayrollTemplateDto } from "./payroll-templates.dto";
 
@@ -32,6 +33,11 @@ export class PayrollTemplatesService {
     });
   }
 
+  async codePolicy() {
+    const { templateCode: { allowManual } } = await readPayrollSettings(this.prisma);
+    return { allowManual };
+  }
+
   async detail(id: string, version?: number) {
     const template = await this.prisma.payrollTemplate.findUnique({
       where: { id },
@@ -51,9 +57,10 @@ export class PayrollTemplatesService {
     const columns = prepareColumns(input.columns);
     try {
       return await this.prisma.$transaction(async (tx) => {
+        const code = await identifyPayrollTemplate(tx, user, input.code);
         const template = await tx.payrollTemplate.create({
           data: {
-            code: input.code.toUpperCase(), name,
+            code, name,
             versions: { create: { number: 1, name, columns } }
           },
           select: summary

@@ -1,30 +1,66 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { TwoFactorPanel } from "@/components/auth/two-factor-panel";
-import { FormSelect } from "@/components/ui/form-controls";
-import { Button, FormField, FormInput, ModalDialog, ToolbarActions } from "@/components/ui/primitives";
-import { payrollCyclePath } from "@/lib/payroll-cycle";
+import { FormMonthPicker } from "@/components/ui/form-month-picker";
+import { FormCheckbox, FormSelect } from "@/components/ui/form-controls";
+import { Button, ModalDialog, ToolbarActions } from "@/components/ui/primitives";
+import { CaretDown } from "@/lib/icons";
+import { payrollCyclePath, type PayrollCycleScopeOptions } from "@/lib/payroll-cycle";
 import type { PayrollTemplateSummary } from "@/lib/payroll-template";
-import { createPayrollCycleAction } from "@/lib/payroll-template-actions";
+import { createPayrollCycleAction, getPayrollCycleScopeOptions } from "@/lib/payroll-template-actions";
 import type { TwoFactorStatus } from "@/lib/two-factor-actions";
 import styles from "./payroll-template-preview.module.css";
 
-const monthOptions = Array.from({ length: 12 }, (_, index) => ({
-  value: String(index + 1).padStart(2, "0"), label: `Tháng ${index + 1}`
-}));
+function ScopePicker({ label, options, selection, onChange }: {
+  label: string; options: { id: string; name: string }[]; selection: string[]; onChange: (ids: string[]) => void;
+}) {
+  return (
+    <details className={styles.scopePicker}>
+      <summary><span>{label}</span><span>{selection.length ? `${selection.length} đã chọn` : "Tất cả"} <CaretDown size={14} aria-hidden="true" /></span></summary>
+      <div className={styles.scopeOptions}>
+        <FormCheckbox label="Tất cả" checked={!selection.length} onChange={() => onChange([])} />
+        {options.map(({ id, name }) => <FormCheckbox key={id} label={name} checked={selection.includes(id)}
+          onChange={(event) => onChange(event.target.checked ? [...selection, id] : selection.filter((selected) => selected !== id))} />)}
+      </div>
+    </details>
+  );
+}
 
 export function PayrollCycleCreate({
-  template, currentYear
-}: { template: Pick<PayrollTemplateSummary, "id" | "name" | "currentVersion">; currentYear: string }) {
+  template, currentYear, onClose
+}: { template: Pick<PayrollTemplateSummary, "id" | "name" | "currentVersion">; currentYear: number; onClose: () => void }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [month, setMonth] = useState("");
-  const [year, setYear] = useState(currentYear);
   const [error, setError] = useState("");
   const [verification, setVerification] = useState<TwoFactorStatus | null>(null);
   const [busy, setBusy] = useState(false);
+  const [options, setOptions] = useState<PayrollCycleScopeOptions | null>(null);
+  const [optionAttempt, setOptionAttempt] = useState(0);
+  const [departments, setDepartments] = useState<string[]>([]);
+  const [positions, setPositions] = useState<string[]>([]);
+  const [source, setSource] = useState<"manual" | "attendance">("manual");
+
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void getPayrollCycleScopeOptions().then((result) => {
+      if (!active) return;
+      if (result.ok) setOptions(result.data);
+      else {
+        setError(result.error);
+        setVerification(result.verification ?? null);
+      }
+    }).catch(() => {
+      if (active) setError("Không tải được phòng ban và vị trí.");
+    });
+    return () => { active = false; };
+  }, [optionAttempt]);
 
   function close() {
     if (!busy) dialog.current?.close();
@@ -32,16 +68,18 @@ export function PayrollCycleCreate({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || verification) return;
-    if (!month) {
-      setError("Hãy chọn tháng tạo kỳ lương.");
+    if (busy || verification || !options) return;
+    const [number, year] = month.split("/");
+    if (!/^(0[1-9]|1[0-2])\/(20\d{2}|2100)$/.test(month)) {
+      setError("Hãy chọn tháng tạo bảng lương theo định dạng mm/yyyy.");
       return;
     }
     setBusy(true);
     setError("");
     try {
       const result = await createPayrollCycleAction({
-        templateId: template.id, templateVersion: template.currentVersion, month: `${year}-${month}`
+        templateId: template.id, templateVersion: template.currentVersion, month: `${year}-${number}`,
+        departmentIds: departments, positionIds: positions, source
       });
       if (!result.ok) {
         setError(result.error);
@@ -58,35 +96,35 @@ export function PayrollCycleCreate({
   }
 
   return (
-    <>
-      <Button onClick={() => dialog.current?.showModal()} aria-label={`Tạo kỳ lương từ ${template.name}`}>Tạo kỳ lương</Button>
-      <ModalDialog className={styles.cycleDialog} ref={dialog} title="Tạo kỳ lương" onCloseRequest={close}
-        onCancel={(event) => { if (busy) event.preventDefault(); }}>
+      <ModalDialog className={styles.cycleDialog} ref={dialog} title="Tạo bảng lương" onCloseRequest={close}
+        onClose={onClose} onCancel={(event) => { if (busy) event.preventDefault(); }}>
         <div className={styles.confirmation}>
-          <p>{template.name} · Phiên bản {template.currentVersion}</p>
           {verification ? (
-            <TwoFactorPanel mode="login" status={verification} onDone={() => { setVerification(null); setError(""); }} />
+            <TwoFactorPanel mode="login" status={verification} onDone={() => {
+              setVerification(null);
+              setError("");
+              if (!options) setOptionAttempt((value) => value + 1);
+            }} />
           ) : (
             <form className={styles.cycleForm} onSubmit={submit}>
-              <div className={styles.cyclePeriod}>
-                <div className="form-field">
-                  <span>Tháng</span>
-                  <FormSelect ariaLabel="Tháng tạo kỳ lương" menuLabel="Tháng" placeholder="Chọn tháng" options={monthOptions}
-                    defaultValue={month} disabled={busy} onValueChange={setMonth} floating required />
-                </div>
-                <FormField label="Năm">
-                  <FormInput type="number" required min={2000} max={2100} disabled={busy} value={year} onChange={(event) => setYear(event.target.value)} />
-                </FormField>
-              </div>
+              <FormMonthPicker label="Chọn tháng tạo bảng lương" value={month} currentYear={currentYear} disabled={busy} onChange={setMonth} />
+              <FormSelect ariaLabel="Danh sách nhân sự lấy từ" menuLabel="Nguồn nhân sự" placeholder="Danh sách nhân sự lấy từ"
+                value={source} disabled={busy} floating options={[{ value: "manual", label: "Cập nhật thủ công" }, { value: "attendance", label: "Bảng chấm công đã chốt" }]}
+                onValueChange={(value) => setSource(value === "attendance" ? "attendance" : "manual")} />
+              {options ? (
+                <fieldset className={styles.scopeFields} disabled={busy}>
+                  <ScopePicker label="Phòng ban áp dụng" options={options.departments} selection={departments} onChange={setDepartments} />
+                  <ScopePicker label="Vị trí áp dụng" options={options.positions} selection={positions} onChange={setPositions} />
+                </fieldset>
+              ) : error ? <Button onClick={() => { setError(""); setOptionAttempt((value) => value + 1); }}>Thử tải lại</Button> : <p role="status">Đang tải phạm vi áp dụng…</p>}
               <ToolbarActions>
-                <Button disabled={busy} onClick={close}>Hủy</Button>
-                <Button variant="primary" type="submit" isLoading={busy}>Tạo kỳ lương</Button>
+                <Button disabled={busy} onClick={close}>Hủy bỏ</Button>
+                <Button variant="primary" type="submit" isLoading={busy} disabled={!options}>Cập nhật</Button>
               </ToolbarActions>
             </form>
           )}
           {error && <p className={styles.error} role="alert">{error}</p>}
         </div>
       </ModalDialog>
-    </>
   );
 }
