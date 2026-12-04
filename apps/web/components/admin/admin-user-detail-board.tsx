@@ -69,7 +69,7 @@ const statusLabels: Record<ManagedUserAccount["status"], string> = {
 };
 
 function accountLogin(account: ManagedUserAccount) {
-  return account.email.includes("@") ? account.email.split("@")[0] : account.email;
+  return account.username || (account.email.includes("@") ? account.email.split("@")[0] : account.email);
 }
 
 function groupNameFor(account: ManagedUserAccount, groups: PermissionGroup[]) {

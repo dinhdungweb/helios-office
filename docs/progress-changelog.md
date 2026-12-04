@@ -10,6 +10,12 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ## 2026-12-04
 
+### AU-04 / AU-05 — Tên đăng nhập thực trên chi tiết tài khoản
+
+- Điều tra QA-CC-23: DB/Keycloak server active/enabled, username `23qnscc`, bắt đổi mật khẩu lần đầu; không yêu cầu email mời. Chưa kết luận vì chưa có lỗi cụ thể từ người dùng, chưa thử mật khẩu hay đặt lại.
+- Đối chiếu trực tiếp Chrome 1Office Trial → Cài đặt hệ thống → Người dùng → chi tiết user 8122. Trường Tài khoản hiện username thật tách với email. Sửa giá trị hiển thị ở chi tiết, sửa tài khoản và đổi nhóm; giữ fallback email cho tài khoản cũ chưa có username.
+- GitNexus: detail LOW (2 caller, 2 process), edit LOW (1 caller, 1 process), change-group HIGH (1 caller, 2 process), đã cảnh báo trước sửa. Typecheck web và audit strict đạt. Chờ build và kiểm tra Safari.
+
 ### AU-04 / AU-05 / AU-06 / HR-03 — Cấp tài khoản theo 1Office Trial
 
 - Đã xem trực tiếp Trial trên Safari: Nhân sự → chuột phải hồ sơ → Tạo tài khoản; hộp **Kích hoạt tài khoản** có tên đăng nhập, nhóm và thông tin phân hệ, mật khẩu, ba lựa chọn tự động, ngày kích hoạt, HỦY BỎ / CẬP NHẬT. Đã hủy, không cấp quyền, đổi mật khẩu hoặc gửi thư trên Trial. Phiên mẫu là Tổng Giám đốc; nhóm HCNS quan sát được có Quản trị hệ thống, chưa xác minh HCNS thường.
