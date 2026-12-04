@@ -10,6 +10,11 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ## 2026-12-04
 
+### AU-04 — Kiểm tra tên đăng nhập sau triển khai
+
+- Commit `d99683e` đã push và triển khai lúc 18:28 trên server test; build web đạt, health DB/Redis/worker up. Chỉ cập nhật source hiện tại, dọn build tạm, ổ còn 9.7GB. Safari mở chi tiết, sửa và hộp đổi nhóm QA-CC-23 xác nhận username `23qnscc`, không lưu thay đổi quyền. Typecheck, build web, audit strict và GitNexus detect_changes staged đã đạt.
+- DB/Keycloak: account active/enabled, không khóa tạm, yêu cầu đổi mật khẩu lần đầu; email mời tắt. Người dùng xác nhận thử trên office.sunrockgroup.vn, chưa có nội dung lỗi cụ thể. Chưa nghiệm thu đăng nhập account này và không đặt lại mật khẩu. Lỗi hiển thị username đã sửa; chưa kết luận nguyên nhân đăng nhập.
+
 ### AU-04 / AU-05 — Tên đăng nhập thực trên chi tiết tài khoản
 
 - Điều tra QA-CC-23: DB/Keycloak server active/enabled, username `23qnscc`, bắt đổi mật khẩu lần đầu; không yêu cầu email mời. Chưa kết luận vì chưa có lỗi cụ thể từ người dùng, chưa thử mật khẩu hay đặt lại.
