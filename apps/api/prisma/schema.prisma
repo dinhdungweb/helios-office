@@ -82,6 +82,7 @@ enum JobCatalogStatus {
 model UserAccount {
   id                        String                   @id @default(uuid())
   keycloakUserId            String                   @unique
+  username                  String?                  @unique
   email                     String                   @unique
   displayName               String
   employee                  Employee?
@@ -106,6 +107,7 @@ model UserAccount {
   temporaryPasswordIssuedAt DateTime?
   inviteEmailRequested      Boolean                  @default(false)
   inviteSentAt              DateTime?
+  activationScheduledAt     DateTime?
   activatedAt               DateTime?
   closedAt                  DateTime?
   // Access tokens issued before this instant are refused (AU-17 force logout), so signing an
@@ -127,6 +129,7 @@ model UserAccount {
   exportJobs                ExportJob[]
   createdAt                 DateTime                 @default(now())
   updatedAt                 DateTime                 @updatedAt
+  @@index([activationScheduledAt])
 }
 
 enum TwoFactorMethod {

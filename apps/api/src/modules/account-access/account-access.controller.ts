@@ -42,6 +42,12 @@ export class AccountAccessController {
     return this.accountAccessService.findSummary();
   }
 
+  @Get("unprovisioned-employees")
+  @ApiOkResponse({ description: "Employee profiles without an account, for the inactive user tab." })
+  findUnprovisionedEmployees() {
+    return this.accountAccessService.findUnprovisionedEmployees();
+  }
+
   @Get("accounts")
   @ApiOkResponse({ description: "User accounts with role, group, status, and effective permissions." })
   findAccounts() {

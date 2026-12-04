@@ -1,3 +1,5 @@
+import { generateTemporaryPassword } from "./account-password.service";
+import { activationInstant, usernameBase } from "./account-provisioning.utils";
 import { redactDeep } from "../employees/employee-redaction";
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
@@ -91,6 +93,34 @@ export class AccountAccessService {
       systemAdmins: accounts.filter((account) => account.adminRole === "system_admin").length,
       customizedAccounts: accounts.filter((account) => account.customPermissionsEnabled).length
     };
+  }
+
+  async findUnprovisionedEmployees() {
+    const employees = await this.prisma.employee.findMany({
+      where: { userAccountId: null, status: { not: "resigned" } },
+      select: { id: true, code: true, fullName: true, title: true, workEmail: true, createdAt: true, department: { select: { name: true } } },
+      orderBy: [{ createdAt: "desc" }, { id: "asc" }]
+    });
+    return employees.map(({ fullName, department, workEmail, ...employee }) => ({ ...employee, name: fullName, department: department.name, email: workEmail }));
+  }
+
+  async activateDueAccounts(now = new Date()) {
+    const due = await this.prisma.userAccount.findMany({
+      where: { accountStatus: "pending_activation", activationScheduledAt: { lte: now } },
+      select: { id: true }, take: 100, orderBy: { activationScheduledAt: "asc" }
+    });
+    let activated = 0;
+    let failed = 0;
+    for (const account of due) {
+      // One identity-provider failure must not prevent other employees from being activated.
+      try {
+        await this.activateAccount(account.id);
+        activated++;
+      } catch {
+        failed++;
+      }
+    }
+    return { activated, failed };
   }
 
   async findAccounts() {
@@ -321,14 +351,33 @@ export class AccountAccessService {
   }
 
   async createAccount(dto: CreateUserAccountDto, actorId?: string) {
+    // AU-05: never replace the binding of an already provisioned employee.
+    const employee = dto.employeeId ? await this.prisma.employee.findUnique({ where: { id: dto.employeeId } }) : null;
+    if (dto.employeeId && !employee) throw new NotFoundException("Không tìm thấy hồ sơ nhân sự.");
+    if (employee?.userAccountId) throw new ConflictException("Nhân sự đã có tài khoản.");
+    if (employee?.status === "resigned") throw new BadRequestException("Không thể cấp tài khoản cho nhân sự đã nghỉ việc.");
+    const scheduledAt = dto.activationDate ? activationInstant(dto.activationDate) : null;
+    const activationScheduledAt = scheduledAt && scheduledAt > new Date() ? scheduledAt : null;
+    let username = dto.username?.trim().toLowerCase() || dto.email.trim().toLowerCase();
+    if (dto.autoUsername) {
+      if (!employee) throw new BadRequestException("Chọn nhân sự để tạo tên đăng nhập tự động.");
+      const base = usernameBase(employee.fullName);
+      let suffix = 0;
+      while (await this.keycloakAdmin.findUserIdByLogin(suffix ? `${base}${suffix}` : base)) {
+        if (++suffix > 1000) throw new ConflictException("Không tạo được tên đăng nhập. Hãy nhập tên khác.");
+      }
+      username = suffix ? `${base}${suffix}` : base;
+    }
+    if (!/^[a-z0-9][a-z0-9._@-]{1,79}$/.test(username)) throw new BadRequestException("Tên đăng nhập gồm 2–80 chữ cái, số hoặc các ký tự . _ @ -");
+    const initialPassword = dto.randomPassword ? generateTemporaryPassword() : dto.initialPassword;
     const adminRole = dto.adminRole ?? "user";
     const isSystemAdmin = adminRole === "system_admin";
     const customPermissionKeys = isSystemAdmin ? [] : dto.customPermissionKeys ?? [];
     const permissionGroupId = isSystemAdmin ? null : dto.permissionGroupId;
-    const accountStatus = dto.accountStatus ?? AccountLifecycleStatus.pending_activation;
+    const accountStatus = activationScheduledAt ? AccountLifecycleStatus.pending_activation : dto.accountStatus ?? AccountLifecycleStatus.pending_activation;
     const requirePasswordChange = dto.requirePasswordChange ?? true;
     const sendInviteEmail = dto.sendInviteEmail ?? false;
-    const temporaryPasswordIssuedAt = dto.initialPassword ? new Date() : null;
+    const temporaryPasswordIssuedAt = initialPassword ? new Date() : null;
     if (isSystemAdmin) {
       await this.assertSingleSystemAdmin();
     }
@@ -344,19 +393,22 @@ export class AccountAccessService {
     }
 
     const provisionedUser = await this.keycloakAdmin.provisionUser({
+      createOnly: true,
       email: dto.email,
       displayName: dto.displayName,
       enabled: this.isKeycloakUserEnabled(accountStatus),
-      initialPassword: dto.initialPassword,
-      temporaryPassword: Boolean(dto.initialPassword && requirePasswordChange),
+      initialPassword,
+      temporaryPassword: Boolean(initialPassword && requirePasswordChange),
       requiredActions: requirePasswordChange ? ["UPDATE_PASSWORD"] : [],
       roles: [adminRole],
-      username: dto.username ?? dto.email
+      username
     });
     const created = await this.prisma.$transaction(async (tx) => {
       const account = await tx.userAccount.create({
         data: {
           keycloakUserId: provisionedUser.id,
+          username: provisionedUser.username,
+          activationScheduledAt,
           email: dto.email,
           displayName: dto.displayName,
           roles: [adminRole],
@@ -374,15 +426,20 @@ export class AccountAccessService {
       });
 
       if (!isSystemAdmin && dto.employeeId) {
-        await tx.employee.update({
-          where: { id: dto.employeeId },
+        const bound = await tx.employee.updateMany({
+          where: { id: dto.employeeId, userAccountId: null },
           data: { userAccountId: account.id }
         });
+        if (bound.count !== 1) throw new ConflictException("Nhân sự đã được cấp tài khoản. Hãy tải lại danh sách.");
       }
 
       await this.writeAudit(tx, "account.create", "UserAccount", account.id, null, account, actorId);
 
       return account;
+    }).catch(async (error: unknown) => {
+      // The identity is new (createOnly). Disable it if the binding/audit transaction failed.
+      await this.keycloakAdmin.updateUser(provisionedUser.id, { enabled: false });
+      throw error;
     });
 
     await this.deliverInviteIfReady(created.id, actorId);
@@ -513,6 +570,7 @@ export class AccountAccessService {
       accountStatus: AccountLifecycleStatus.active
     }, actorId);
 
+    await this.prisma.userAccount.update({ where: { id }, data: { activationScheduledAt: null } });
     await this.deliverInviteIfReady(id, actorId);
 
     return this.findOne(id);
@@ -896,7 +954,7 @@ export class AccountAccessService {
   }
 
   private resolvePermissionGroup(group: PermissionGroupRecord, permissionCatalog: PermissionCatalogItem[]) {
-    const { _count, licensePlan: _licensePlan, ...permissionGroup } = group;
+    const { _count, ...permissionGroup } = group;
 
     return {
       ...permissionGroup,

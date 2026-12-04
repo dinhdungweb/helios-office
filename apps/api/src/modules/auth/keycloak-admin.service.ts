@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, ServiceUnavailableException } from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable, ServiceUnavailableException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 
 type KeycloakTokenResponse = {
@@ -32,6 +32,7 @@ type KeycloakRealmRepresentation = {
 };
 
 export type ProvisionKeycloakUserInput = {
+  createOnly?: boolean;
   email: string;
   displayName: string;
   enabled: boolean;
@@ -73,6 +74,7 @@ export class KeycloakAdminService {
     const profile = this.splitDisplayName(input.displayName);
 
     if (existing?.id) {
+      if (input.createOnly) throw new ConflictException("Tên đăng nhập hoặc email đã được sử dụng.");
       await this.updateUser(existing.id, {
         displayName: input.displayName,
         email: input.email,

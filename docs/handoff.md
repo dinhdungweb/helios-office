@@ -1,8 +1,11 @@
 # Bàn giao phiên làm việc
 
-Đọc file này trước tiên khi bắt đầu một phiên mới (máy mới, người mới, hoặc Claude Code ở phiên khác). Cập nhật nó mỗi khi dừng giữa chừng. Cập nhật lần cuối: 2026-12-03.
+Đọc file này trước tiên khi bắt đầu một phiên mới (máy mới, người mới, hoặc Claude Code ở phiên khác). Cập nhật nó mỗi khi dừng giữa chừng. Cập nhật lần cuối: 2026-12-04.
 
 ## Đang ở đâu
+
+- **AU-04 / AU-05 / AU-06 / HR-03:** đã triển khai code cấp tài khoản theo Trial ở worktree `/Users/dinhdung/dev/helios-office-au05`, nhánh `feat/AU-05-trial-account-activation` (nền `30c7369`). Đã kiểm tra Safari hai điểm vào, menu/nhóm/lịch/Escape/hủy và 1809/824/574px; API/Keycloak/DB dev thật đã thử cấp, đổi mật khẩu lần đầu, đăng nhập, quyền, đóng và kích hoạt theo ngày. 63 test, typecheck, build và audit đạt. Chưa triển khai tại thời điểm ghi: server đúng `157.66.81.25`, source `/opt/helios-office-test/source`, nền `30c7369`, chỉ dirty next-env tự sinh. Bản dev thử dùng cổng web 3205/API 4205 (loopback), không chạm tiến độ dở trong worktree chính. Xem tiến độ 04/12 để biết khác biệt email/giá/cấp từng hồ sơ và phần chưa nghiệm thu SMTP/HCNS thường.
+- **QA máy chấm công server test:** hồ sơ `QA-CC-23`, tên **QA Nhân sự chấm công 23**, mã chấm công `23`, id `2f04e672-fc72-42c6-a885-e19380b60ebe` đã tạo trước đó trên `office.sunrockgroup.vn`. Giữ để chủ dự án test máy thật; hiện chưa có tài khoản và email. Không dùng các hồ sơ QA dev thay cho hồ sơ này.
 
 - **`main`:** Phase 0–3 đã đóng (Phase 3 đóng 2026-11-30). Phase 2 có 33/33 item `done` nhưng chưa đóng: còn task 24 (đối chiếu một tháng log máy chấm công thật với bảng HR tính tay), xem `docs/plans/phase-2.md`.
 - **Kiểm thử giao diện Phase 3b:** Codex, PR #7, `docs/test-reports/phase-3b-ui.md` (25/26 PASS; lỗi bộ lọc loại đơn đã sửa ở nhánh `fix/LV-03-type-filter`).

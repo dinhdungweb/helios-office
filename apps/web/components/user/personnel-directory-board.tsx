@@ -1,5 +1,9 @@
 "use client";
 
+import { AccountActivationModal } from "@/components/admin/account-provision-dialog";
+import type { getAccountProvisionOptions, AccountProvisionEmployee } from "@/lib/account-access-api";
+import { PayrollRowMenu, usePayrollRowMenu } from "@/components/payroll/payroll-row-menu";
+import { DotsThree, CheckCircle } from "@/lib/icons";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
@@ -145,12 +149,16 @@ function PersonnelFilterMenu({ data, query }: { data: PersonnelListData; query: 
   );
 }
 
-export function PersonnelDirectoryBoard({ canEdit, data, importType, query }: {
+export function PersonnelDirectoryBoard({ canEdit, data, importType, query, provisionOptions }: {
+  provisionOptions?: Awaited<ReturnType<typeof getAccountProvisionOptions>> | null;
   canEdit: boolean;
   data: PersonnelListData;
   importType: EmployeeImportType | null;
   query: PersonnelListQuery;
 }) {
+  const rowMenu = usePayrollRowMenu<EmployeeDirectoryRecord>();
+  const [provisionNotice, setProvisionNotice] = useState("");
+  const [activating, setActivating] = useState<AccountProvisionEmployee | null>(null);
   const router = useRouter();
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [selectedEmployees, setSelectedEmployees] = useState<Map<string, EmployeeDirectoryRecord>>(() => new Map());
@@ -447,6 +455,7 @@ export function PersonnelDirectoryBoard({ canEdit, data, importType, query }: {
         )}
       </section>
 
+      {provisionNotice ? <p role="status" className="account-api-banner admin-user-api-banner">{provisionNotice}</p> : null}
       {editorError ? <p className="account-api-banner admin-user-api-banner" role="alert">{editorError}</p> : null}
       <div className="admin-user-table-shell personnel-directory-table-shell" tabIndex={0} aria-label="Bảng danh sách nhân sự có thể cuộn ngang">
         <table className="admin-user-table personnel-directory-table">
@@ -474,12 +483,12 @@ export function PersonnelDirectoryBoard({ canEdit, data, importType, query }: {
               <th scope="col">Ngày sinh</th>
               <th scope="col">Giới tính</th>
               <th scope="col">Ngày tạo TK HOffice</th>
-              {canEdit ? <th className="personnel-directory-action-cell" scope="col"><span className="sr-only">Tác vụ</span></th> : null}
+              {canEdit || provisionOptions ? <th className="personnel-directory-action-cell" scope="col"><span className="sr-only">Tác vụ</span></th> : null}
             </tr>
           </thead>
           <tbody>
             {visibleEmployees.map((employee) => (
-              <tr key={employee.id}>
+              <tr key={employee.id} onContextMenu={(event) => { if (canEdit || provisionOptions) rowMenu.open(event, employee, true); }}>
                 <td>
                   <FormCheckbox
                     checked={selectedEmployees.has(employee.id)}
@@ -506,7 +515,9 @@ export function PersonnelDirectoryBoard({ canEdit, data, importType, query }: {
                 <td>--</td>
                 <td>--</td>
                 <td>{formatDate(accountCreatedDate(employee))}</td>
-                {canEdit ? <td className="personnel-directory-action-cell">
+                {canEdit || provisionOptions ? <td className="personnel-directory-action-cell">
+                  <button className="icon-button" type="button" aria-label={`Thao tác với ${employee.fullName}`} onClick={(event) => rowMenu.open(event, employee, false)}><DotsThree size={18} aria-hidden="true" /></button>
+                  {canEdit ? <>
                   <button
                     className="icon-button"
                     type="button"
@@ -517,6 +528,7 @@ export function PersonnelDirectoryBoard({ canEdit, data, importType, query }: {
                   >
                     <PencilSimple size={16} weight="duotone" aria-hidden="true" />
                   </button>
+                  </> : null}
                 </td> : null}
               </tr>
             ))}
@@ -530,6 +542,18 @@ export function PersonnelDirectoryBoard({ canEdit, data, importType, query }: {
           </tbody>
         </table>
       </div>
+
+      <PayrollRowMenu controller={rowMenu} label="Thao tác hồ sơ nhân sự">
+        {rowMenu.menu && canEdit ? <button type="button" onClick={() => { const employee = rowMenu.menu!.row; rowMenu.close(); openEditor(employee); }}><PencilSimple size={16} aria-hidden="true" />Sửa</button> : null}
+        {rowMenu.menu && provisionOptions && !rowMenu.menu.row.accountId ? <button type="button" onClick={() => {
+          const employee = provisionOptions.employees.find(({ id }) => id === rowMenu.menu!.row.id);
+          rowMenu.close();
+          if (employee) setActivating(employee);
+          else setEditorError("Hồ sơ đã có tài khoản hoặc không còn đủ điều kiện. Hãy tải lại danh sách.");
+        }}><CheckCircle size={16} aria-hidden="true" />Tạo tài khoản</button> : null}
+      </PayrollRowMenu>
+      {activating && provisionOptions ? <AccountActivationModal employees={[activating]} groups={provisionOptions.groups} permissions={provisionOptions.permissions}
+        onClose={() => setActivating(null)} onSuccess={(message) => setProvisionNotice(message ?? "Đã kích hoạt tài khoản.")} /> : null}
 
       {isImportOpen && importType ? (
         <ImportDialog

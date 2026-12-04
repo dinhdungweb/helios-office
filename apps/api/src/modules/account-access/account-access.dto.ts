@@ -7,6 +7,7 @@ import {
   IsArray,
   IsBoolean,
   IsEmail,
+  IsDateString,
   IsEnum,
   IsIn,
   IsInt,
@@ -22,6 +23,22 @@ import {
 import { SCOPE_LEVELS, type ScopeLevel } from "../../common/data-scope/data-scope.types";
 
 export class CreateUserAccountDto {
+  @ApiPropertyOptional({ default: false })
+  @IsOptional()
+  @IsBoolean()
+  autoUsername?: boolean;
+
+  @ApiPropertyOptional({ default: false })
+  @IsOptional()
+  @IsBoolean()
+  randomPassword?: boolean;
+
+  @ApiPropertyOptional({ example: "2026-12-04" })
+  @IsOptional()
+  @IsDateString({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  activationDate?: string;
+
   @ApiPropertyOptional({ example: "linhmn" })
   @IsOptional()
   @IsString()
@@ -30,6 +47,8 @@ export class CreateUserAccountDto {
   @ApiPropertyOptional({ example: "Welcome@123" })
   @IsOptional()
   @IsString()
+  @MinLength(8)
+  @MaxLength(128)
   initialPassword?: string;
 
   @ApiPropertyOptional({ default: true })

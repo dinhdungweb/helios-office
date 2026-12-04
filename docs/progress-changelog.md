@@ -8,6 +8,19 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 - Ghi rõ phạm vi, file/module chính, trạng thái kiểm tra và việc tiếp theo.
 - Những phần chưa hoàn tất phải ghi là `Chưa xong` hoặc `Tiếp theo` để tránh nhầm là đã chạy thật.
 
+## 2026-12-04
+
+### AU-04 / AU-05 / AU-06 / HR-03 — Cấp tài khoản theo 1Office Trial
+
+- Đã xem trực tiếp Trial trên Safari: Nhân sự → chuột phải hồ sơ → Tạo tài khoản; hộp **Kích hoạt tài khoản** có tên đăng nhập, nhóm và thông tin phân hệ, mật khẩu, ba lựa chọn tự động, ngày kích hoạt, HỦY BỎ / CẬP NHẬT. Đã hủy, không cấp quyền, đổi mật khẩu hoặc gửi thư trên Trial. Phiên mẫu là Tổng Giám đốc; nhóm HCNS quan sát được có Quản trị hệ thống, chưa xác minh HCNS thường.
+- Helios dùng chung hộp kích hoạt rộng 700px từ menu dòng hồ sơ (chuột phải hoặc ba chấm) và **Người dùng → Chưa kích hoạt → chọn một hồ sơ → Kích hoạt**. Tab này lấy hồ sơ chưa liên kết tài khoản; Chờ kích hoạt lấy tài khoản pending. Giữ kiểm tra `system.accounts.manage`, không tự cấp quyền quản trị cho HCNS.
+- API giữ POST/PATCH tài khoản, bổ sung GET `/account-access/unprovisioned-employees`. Tên đăng nhập chuẩn hóa tiếng Việt và thêm số khi trùng; mật khẩu ngẫu nhiên sinh ở server. Chặn cấp trùng, hồ sơ nghỉ việc và ghi đè liên kết khi hai yêu cầu đồng thời; không tái sử dụng/đổi mật khẩu của danh tính Keycloak có sẵn. Có audit và vô hiệu hóa danh tính mới nếu transaction DB thất bại.
+- Migration `20261204110000_account_activation_schedule` thêm username và lịch kích hoạt. Ngày tính theo Asia/Ho_Chi_Minh; tài khoản tương lai bị tắt trên Keycloak đến hạn. Worker kiểm tra mỗi phút và dùng chung luồng kích hoạt/audit/thư mời. Một lỗi không chặn các hồ sơ còn lại.
+- Safari dev (`127.0.0.1:3205`): đã mở từ cả hai điểm vào, xem nhóm, lịch, bỏ nhóm, hủy và Escape, kiểm tra 1809/824/574px, sửa khoảng trắng khi chọn dòng. Hồ sơ có tài khoản không còn Tạo tài khoản. Không nhập mật khẩu mới hoặc cấp quyền qua browser trong lượt đối chiếu UI.
+- Kiểm thử: 33 unit tài khoản, 30 e2e guard/worker; typecheck API/web, build API và web webpack, audit features strict đạt. API + Keycloak + DB dev thật đã thử tạo hồ sơ/cấp → buộc đổi mật khẩu tạm → đổi lần đầu → đăng nhập → đúng liên kết → biến mất khỏi Chưa kích hoạt → 403 với nhân viên thường → đóng và từ chối đăng nhập. Đã thử tài khoản tương lai bị tắt, đưa lịch đến hạn trong fixture dev, worker kích hoạt và xóa lịch, 3 audit, rồi đóng. Dữ liệu QA dev giữ đóng, không gửi email thật.
+- Khác biệt có chủ đích: dùng loại tài khoản và quyền từ DB Helios, không sao chép giá thuê bao Trial; hồ sơ chưa có email cần nhập email công việc. Đang hỗ trợ cấp từng hồ sơ; chưa nghiệm thu cấp hàng loạt và SMTP thật. Form hiện thông báo nếu tài khoản đã tạo nhưng email chưa gửi được.
+- Bản sửa trên nhánh `feat/AU-05-trial-account-activation`, worktree `/Users/dinhdung/dev/helios-office-au05`, nền `30c7369`. Chưa triển khai tại thời điểm ghi entry này; cập nhật kết quả bên dưới sau khi kiểm tra server.
+
 ## 2026-12-03
 
 ### AP-28 — Người duyệt tối cao

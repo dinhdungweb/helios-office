@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { UnprovisionedEmployeesBoard } from "./unprovisioned-employees-board";
 import { BulkAccountGroupChangeDialog } from "@/components/admin/bulk-account-group-change-dialog";
 import { ResponsiveToolbarActionMenu } from "@/components/admin/responsive-toolbar-action-menu";
 import { FormCheckbox } from "@/components/ui/form-controls";
@@ -28,7 +29,7 @@ import type {
 } from "@/lib/account-access-api";
 import { datedCsvFilename, exportCsv } from "@/lib/csv-export";
 
-type UserListFilter = AccountLifecycleStatus | "waiting" | "device";
+type UserListFilter = AccountLifecycleStatus | "unprovisioned" | "device";
 type FilterPanel = "sort" | "columns" | null;
 type SortDirection = "asc" | "desc";
 type UserColumnKey =
@@ -57,14 +58,14 @@ type UserColumnKey =
 const statusLabels: Record<AccountLifecycleStatus, string> = {
   active: "Đang hoạt động",
   closed: "Đã khóa",
-  pending_activation: "Chưa kích hoạt"
+  pending_activation: "Chờ kích hoạt"
 };
 
 const tabOrder: Array<{ key: UserListFilter; label: string }> = [
   { key: "active", label: "Đang hoạt động" },
   { key: "closed", label: "Đã khóa" },
-  { key: "pending_activation", label: "Chưa kích hoạt" },
-  { key: "waiting", label: "Chờ kích hoạt" },
+  { key: "unprovisioned", label: "Chưa kích hoạt" },
+  { key: "pending_activation", label: "Chờ kích hoạt" },
   { key: "device", label: "Xác thực thiết bị" }
 ];
 
@@ -127,7 +128,7 @@ function ApiStatusBanner({ data }: { data: AccountAccessData }) {
 }
 
 function getAccountName(account: ManagedUserAccount) {
-  return account.email.includes("@") ? account.email.split("@")[0] : account.email;
+  return account.username || (account.email.includes("@") ? account.email.split("@")[0] : account.email);
 }
 
 function isSystemAdminAccount(account: ManagedUserAccount) {
@@ -139,7 +140,7 @@ function getDisplayDate(account: ManagedUserAccount) {
 }
 
 function getTabCount(accounts: ManagedUserAccount[], filter: UserListFilter) {
-  if (filter === "waiting" || filter === "device") {
+  if (filter === "unprovisioned" || filter === "device") {
     return 0;
   }
 
@@ -147,7 +148,7 @@ function getTabCount(accounts: ManagedUserAccount[], filter: UserListFilter) {
 }
 
 function matchesFilter(account: ManagedUserAccount, filter: UserListFilter) {
-  if (filter === "waiting" || filter === "device") {
+  if (filter === "unprovisioned" || filter === "device") {
     return false;
   }
 
@@ -591,14 +592,15 @@ export function AdminUserListBoard({ data }: { data: AccountAccessData }) {
               className={activeFilter === tab.key ? "is-active" : undefined}
               key={tab.key}
               type="button"
-              onClick={() => setActiveFilter(tab.key)}
+              onClick={() => { setActiveFilter(tab.key); clearSelectedAccounts(); }}
             >
-              {tab.label} ({getTabCount(userAccounts, tab.key)})
+              {tab.label} ({tab.key === "unprovisioned" ? data.availableEmployees.length : getTabCount(userAccounts, tab.key)})
             </button>
           ))}
         </nav>
       )}
 
+      {activeFilter === "unprovisioned" ? <UnprovisionedEmployeesBoard data={data} /> : <>
       <section className="admin-user-toolbar has-responsive-actions" aria-label="Công cụ danh sách người dùng">
         <div className="admin-user-toolbar-left">
           <div className="admin-user-filter-wrap" ref={filterRef}>
@@ -809,6 +811,7 @@ export function AdminUserListBoard({ data }: { data: AccountAccessData }) {
           </tbody>
         </table>
       </div>
+      </>}
     </main>
   );
 }

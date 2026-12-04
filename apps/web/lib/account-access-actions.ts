@@ -113,6 +113,9 @@ function readAccountPayload(
   const customPermissionKeys = readCustomPermissionKeys(formData);
 
   return {
+    autoUsername: options.includeProvisionPolicy ? readBoolean(formData, "autoUsername") : undefined,
+    randomPassword: options.includeProvisionPolicy ? readBoolean(formData, "randomPassword") : undefined,
+    activationDate: options.includeProvisionPolicy ? readOptionalString(formData, "activationDate") : undefined,
     username: readOptionalString(formData, "username"),
     initialPassword: readOptionalString(formData, "initialPassword"),
     requirePasswordChange: options.includeProvisionPolicy ? readBoolean(formData, "requirePasswordChange") : undefined,
@@ -186,10 +189,17 @@ export async function resendAccountInviteAction(_state: AccountFormState, formDa
 
 export async function createAccountAction(_state: AccountFormState, formData: FormData): Promise<AccountFormState> {
   try {
-    await createAccount(readAccountPayload(formData, { includeProvisionPolicy: true }));
+    const account = await createAccount(readAccountPayload(formData, { includeProvisionPolicy: true }));
     revalidatePath("/admin/settings/accounts");
+    revalidatePath("/apps/personnel-profile-profile");
+    revalidatePath("/user");
 
-    return { ok: true };
+    const message = account.status === "pending_activation" || account.accountStatus === "pending_activation"
+      ? `Đã tạo tài khoản ${account.username ?? account.email}, chờ đến ngày kích hoạt.`
+      : account.inviteEmailRequested && !account.inviteSentAt
+        ? `Đã kích hoạt tài khoản ${account.username ?? account.email}. Chưa gửi được email đăng nhập; kiểm tra SMTP hoặc gửi lại thư mời trong chi tiết tài khoản.`
+        : account.inviteSentAt ? `Đã kích hoạt tài khoản ${account.username ?? account.email} và gửi email đăng nhập.` : `Đã kích hoạt tài khoản ${account.username ?? account.email}.`;
+    return { ok: true, message };
   } catch (error) {
     return {
       ok: false,

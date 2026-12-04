@@ -204,12 +204,14 @@ modules:
         status: done
       - id: AU-04
         title: Danh sách và chi tiết tài khoản
-        api: ["GET /account-access/accounts", "GET /account-access/accounts/:id"]
+        api: ["GET /account-access/accounts", "GET /account-access/accounts/:id", "GET /account-access/unprovisioned-employees"]
         status: done
       - id: AU-05
         title: Tạo và sửa tài khoản
         api: ["POST /account-access/accounts", "PATCH /account-access/accounts/:id"]
         status: done
+        note: "Luồng cấp từng tài khoản từ menu hồ sơ và tab Chưa kích hoạt theo Trial. Có tên tự động chống trùng, mật khẩu ngẫu nhiên, ngày kích hoạt, worker, guard và audit; kiểm tra Safari, API thật dev và test quyền."
+
       - id: AU-06
         title: Kích hoạt / đóng tài khoản
         api: ["POST /account-access/accounts/:id/activate", "POST /account-access/accounts/:id/close"]

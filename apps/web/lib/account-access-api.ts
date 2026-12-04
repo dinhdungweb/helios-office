@@ -33,6 +33,7 @@ export type PermissionGroup = {
   name: string;
   summary: string;
   role: AccountRole;
+  licensePlan?: "standard" | "professional" | "enterprise";
   status: PermissionGroupStatus;
   archivedAt?: string | null;
   memberCount: number;
@@ -47,9 +48,13 @@ export type AccountProvisionEmployee = {
   title: string;
   department: string;
   accountEmail?: string | null;
+  email?: string | null;
+  createdAt?: string;
 };
 
 export type ManagedUserAccount = {
+  username?: string | null;
+  activationScheduledAt?: string | null;
   id: string;
   employeeCode?: string;
   name: string;
@@ -82,6 +87,9 @@ export type AccountAccessData = {
 };
 
 export type AccountMutationPayload = {
+  autoUsername?: boolean;
+  randomPassword?: boolean;
+  activationDate?: string;
   username?: string;
   initialPassword?: string;
   requirePasswordChange?: boolean;
@@ -119,6 +127,7 @@ type ApiPermissionGroup = {
   name: string;
   description?: string;
   roleScope?: AccountRole;
+  licensePlan?: PermissionGroup["licensePlan"];
   status?: PermissionGroupStatus;
   archivedAt?: string | null;
   memberCount?: number;
@@ -127,6 +136,8 @@ type ApiPermissionGroup = {
 };
 
 type ApiAccount = {
+  username?: string | null;
+  activationScheduledAt?: string | null;
   id: string;
   email: string;
   displayName: string;
@@ -152,15 +163,7 @@ type ApiAccount = {
   } | null;
 };
 
-type ApiEmployee = {
-  id: string;
-  code: string;
-  name?: string;
-  fullName?: string;
-  title: string;
-  department: string;
-  accountEmail?: string | null;
-};
+
 
 const emptySummary: AccountAccessSummary = {
   totalAccounts: 0,
@@ -251,6 +254,7 @@ function normalizeGroup(group: ApiPermissionGroup): PermissionGroup {
     name: group.name,
     summary: group.description ?? "Chua co mo ta.",
     role: toAccountRole(group.roleScope),
+    licensePlan: group.licensePlan,
     status: group.status === "archived" ? "archived" : "active",
     archivedAt: group.archivedAt ?? null,
     memberCount: group.memberCount ?? 0,
@@ -268,6 +272,8 @@ function normalizeAccount(account: ApiAccount): ManagedUserAccount {
 
   return {
     id: account.id,
+    username: account.username,
+    activationScheduledAt: account.activationScheduledAt,
     employeeCode: isSystemAdmin ? undefined : account.employee?.code,
     name,
     email: account.email,
@@ -289,16 +295,6 @@ function normalizeAccount(account: ApiAccount): ManagedUserAccount {
   };
 }
 
-function normalizeProvisionEmployee(employee: ApiEmployee): AccountProvisionEmployee {
-  return {
-    id: employee.id,
-    code: employee.code,
-    name: employee.name ?? employee.fullName ?? employee.code,
-    title: employee.title,
-    department: employee.department,
-    accountEmail: employee.accountEmail
-  };
-}
 
 export async function getAccountAccessData(): Promise<AccountAccessData> {
   try {
@@ -307,7 +303,7 @@ export async function getAccountAccessData(): Promise<AccountAccessData> {
       fetchJson<ApiAccount[]>("/account-access/accounts"),
       fetchJson<ApiPermissionGroup[]>("/account-access/groups"),
       fetchJson<ApiPermission[]>("/account-access/permissions"),
-      fetchJson<ApiEmployee[]>("/employees?view=legacy")
+      fetchJson<AccountProvisionEmployee[]>("/account-access/unprovisioned-employees")
     ]);
 
     return {
@@ -315,7 +311,7 @@ export async function getAccountAccessData(): Promise<AccountAccessData> {
       accounts: accounts.map(normalizeAccount),
       groups: groups.map(normalizeGroup),
       permissions,
-      availableEmployees: employees.map(normalizeProvisionEmployee).filter((employee) => !employee.accountEmail),
+      availableEmployees: employees,
       source: "api"
     };
   } catch (error) {
@@ -352,7 +348,7 @@ export async function resendAccountInvite(accountId: string) {
 export async function createAccount(
   payload: Required<Pick<AccountMutationPayload, "email" | "displayName">> & AccountMutationPayload
 ) {
-  return requestJson<unknown>("/account-access/accounts", {
+  return requestJson<ApiAccount>("/account-access/accounts", {
     method: "POST",
     headers: {
       "Content-Type": "application/json"
@@ -450,4 +446,13 @@ export async function updateAccountPermissionOverrides(
     },
     body: JSON.stringify(payload)
   });
+}
+
+export async function getAccountProvisionOptions() {
+  const [employees, groups, permissions] = await Promise.all([
+    fetchJson<AccountProvisionEmployee[]>("/account-access/unprovisioned-employees"),
+    fetchJson<ApiPermissionGroup[]>("/account-access/groups"),
+    fetchJson<ApiPermission[]>("/account-access/permissions")
+  ]);
+  return { employees, groups: groups.map(normalizeGroup), permissions };
 }

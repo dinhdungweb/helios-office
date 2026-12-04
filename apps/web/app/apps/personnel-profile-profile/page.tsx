@@ -1,3 +1,4 @@
+import { getAccountProvisionOptions } from "@/lib/account-access-api";
 import { redirect } from "next/navigation";
 import { PersonnelDirectoryBoard } from "@/components/user/personnel-directory-board";
 import { UserFrame } from "@/components/user/user-frame";
@@ -48,7 +49,11 @@ export default async function PersonnelProfileDirectoryPage({ searchParams }: {
   }
 
   const query = readPersonnelListQuery(params);
-  const [data, importType] = await Promise.all([getPersonnelListData(query), getEmployeeImportType()]);
+  const canProvision = account.adminRole === "system_admin" || account.effectivePermissionKeys.includes("system.accounts.manage");
+  const [data, importType, provisionOptions] = await Promise.all([
+    getPersonnelListData(query), getEmployeeImportType(),
+    canProvision ? getAccountProvisionOptions().catch(() => null) : null
+  ]);
   if (data.source === "api" && data.pagination.page > data.pagination.pageCount) {
     redirect(personnelListHref({ ...query, page: data.pagination.pageCount }));
   }
@@ -56,7 +61,7 @@ export default async function PersonnelProfileDirectoryPage({ searchParams }: {
 
   return (
     <UserFrame activeModule="hcns-employees" search={<PersonnelSearch key={queryKey} query={query} />} title="Danh sách nhân sự">
-      <PersonnelDirectoryBoard canEdit={canEditProfiles} key={queryKey} data={data} importType={importType} query={query} />
+      <PersonnelDirectoryBoard provisionOptions={provisionOptions} canEdit={canEditProfiles} key={queryKey} data={data} importType={importType} query={query} />
     </UserFrame>
   );
 }
