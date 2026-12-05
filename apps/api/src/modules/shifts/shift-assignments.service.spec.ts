@@ -65,6 +65,22 @@ describe("ShiftAssignmentsService (AT-07)", () => {
     ]);
   });
 
+  it("exposes position, employment dates in company time and shift units for the schedule UI", async () => {
+    const { service, prisma } = setup();
+    prisma.employee.findMany.mockResolvedValue([{
+      id: "e1", code: "QA", fullName: "QA Phân ca", startDate: new Date("2026-10-21T00:00:00+07:00"), endDate: null,
+      position: { id: "p1", name: "Nhân viên" }, department: { id: "d1", name: "Kinh doanh", defaultShiftId: null }
+    }]);
+    prisma.shift.findMany.mockResolvedValue([{
+      id: "hc", code: "HC", name: "Hành chính", color: null, status: "active", type: "fixed", startMinute: 480, endMinute: 1020,
+      breakStartMinute: 720, breakEndMinute: 780, requiredMinutes: null, workUnits: 1
+    }]);
+    const grid = await service.schedule(user, { from: "2026-10-20", to: "2026-10-23" });
+    expect(grid.employees[0]).toMatchObject({ startDate: "2026-10-21", endDate: null, position: { id: "p1", name: "Nhân viên" } });
+    expect(grid.shifts[0]).toMatchObject({ workUnits: 1, requiredMinutes: 480 });
+    expect(prisma.employee.findMany.mock.calls[0][0].where.AND[0]).toEqual({ departmentId: { in: ["d-sales"] } });
+  });
+
   it("refuses a range that is backwards or too long", async () => {
     const { service } = setup();
     await expect(service.schedule(user, { from: "2026-10-24", to: "2026-10-23" })).rejects.toBeInstanceOf(BadRequestException);

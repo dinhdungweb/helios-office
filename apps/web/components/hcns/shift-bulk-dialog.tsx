@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { FormDatePicker, FormSelect } from "@/components/ui/form-controls";
 import { ModalDialog } from "@/components/ui/primitives";
 import { bulkAssignAction } from "@/lib/shift-actions";
 import type { BulkAssignInput, BulkAssignSummary, ScheduleGrid, ShiftPatternRecord } from "@/lib/shift-format";
@@ -136,11 +137,11 @@ export function ShiftBulkDialog({ grid, patterns, preselectedEmployeeIds, onClos
         <div className="shift-dialog-grid">
           <label className="account-dialog-field">
             <span>Từ ngày</span>
-            <input required type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
+            <FormDatePicker ariaLabel="Từ ngày" placeholder="Chọn ngày bắt đầu" value={from} onValueChange={setFrom} floating required />
           </label>
           <label className="account-dialog-field">
             <span>Đến ngày</span>
-            <input min={from} required type="date" value={to} onChange={(event) => setTo(event.target.value)} />
+            <FormDatePicker ariaLabel="Đến ngày" placeholder="Chọn ngày kết thúc" min={from} value={to} onValueChange={setTo} floating required />
           </label>
         </div>
 
@@ -160,12 +161,7 @@ export function ShiftBulkDialog({ grid, patterns, preselectedEmployeeIds, onClos
             <>
               <label className="account-dialog-field">
                 <span>Ca</span>
-                <select value={shiftId} onChange={(event) => setShiftId(event.target.value)}>
-                  {activeShifts.map((shift) => (
-                    <option key={shift.id} value={shift.id}>{shift.code} — {shift.name}</option>
-                  ))}
-                  <option value="off">Nghỉ</option>
-                </select>
+                <FormSelect ariaLabel="Ca làm việc" menuLabel="Chọn ca làm việc" placeholder="Chọn ca" value={shiftId} onValueChange={setShiftId} floating options={[...activeShifts.map((shift) => ({ value: shift.id, label: `${shift.code} — ${shift.name}` })), { value: "off", label: "Nghỉ" }]} />
               </label>
               <div className="shift-bulk-options" role="group" aria-label="Các thứ trong tuần">
                 {WEEKDAYS.map((weekday) => (
@@ -179,11 +175,7 @@ export function ShiftBulkDialog({ grid, patterns, preselectedEmployeeIds, onClos
           ) : (
             <label className="account-dialog-field">
               <span>Mẫu (ngày 1 của mẫu = ngày bắt đầu)</span>
-              <select value={patternId} onChange={(event) => setPatternId(event.target.value)}>
-                {activePatterns.map((pattern) => (
-                  <option key={pattern.id} value={pattern.id}>{pattern.name} — chu kỳ {pattern.days.length} ngày</option>
-                ))}
-              </select>
+              <FormSelect ariaLabel="Mẫu xếp ca" menuLabel="Chọn mẫu xếp ca" placeholder="Chọn mẫu" value={patternId} onValueChange={setPatternId} floating options={activePatterns.map((pattern) => ({ value: pattern.id, label: `${pattern.name} — chu kỳ ${pattern.days.length} ngày` }))} />
             </label>
           )}
         </fieldset>

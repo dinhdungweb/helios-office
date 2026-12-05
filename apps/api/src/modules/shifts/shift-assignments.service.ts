@@ -58,7 +58,7 @@ export class ShiftAssignmentsService {
             { status: { not: EmployeeStatus.resigned } }
           ]
         },
-        select: { id: true, code: true, fullName: true, department: { select: { id: true, name: true, defaultShiftId: true } } },
+        select: { id: true, code: true, fullName: true, startDate: true, endDate: true, position: { select: { id: true, name: true } }, department: { select: { id: true, name: true, defaultShiftId: true } } },
         orderBy: [{ department: { name: "asc" } }, { code: "asc" }]
       }),
       this.prisma.shiftAssignment.findMany({
@@ -81,6 +81,8 @@ export class ShiftAssignmentsService {
         code: shift.code,
         name: shift.name,
         color: shift.color,
+        workUnits: Number(shift.workUnits),
+        requiredMinutes: requiredMinutesFor(shift),
         startMinute: shift.startMinute,
         endMinute: shift.endMinute,
         status: shift.status
@@ -90,6 +92,9 @@ export class ShiftAssignmentsService {
         id: employee.id,
         code: employee.code,
         fullName: employee.fullName,
+        position: employee.position ?? null,
+        startDate: employee.startDate ? localDate(employee.startDate.getTime(), policy?.timezone ?? "Asia/Ho_Chi_Minh") : null,
+        endDate: employee.endDate ? localDate(employee.endDate.getTime(), policy?.timezone ?? "Asia/Ho_Chi_Minh") : null,
         department: { id: employee.department.id, name: employee.department.name },
         days: dates.map((date) => {
           const assignment = assignmentByCell.get(`${employee.id}:${date}`);

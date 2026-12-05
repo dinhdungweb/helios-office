@@ -125,6 +125,8 @@ export type ScheduleCell = {
 };
 
 export type ScheduleShift = {
+  workUnits?: number;
+  requiredMinutes?: number;
   id: string;
   code: string;
   name: string;
@@ -139,7 +141,7 @@ export type ScheduleGrid = {
   to: string;
   shifts: ScheduleShift[];
   holidays: Array<{ date: string; name: string; type: HolidayType }>;
-  employees: Array<{ id: string; code: string; fullName: string; department: { id: string; name: string }; days: ScheduleCell[] }>;
+  employees: Array<{ id: string; code: string; fullName: string; position?: { id: string; name: string } | null; startDate?: string | null; endDate?: string | null; department: { id: string; name: string }; days: ScheduleCell[] }>;
 };
 
 export type ScheduleData = { source: "api"; grid: ScheduleGrid } | { source: "unavailable"; from: string; to: string; error: string };

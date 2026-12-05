@@ -761,14 +761,14 @@ modules:
         api: ["GET /shift-assignments", "POST /shift-assignments", "DELETE /shift-assignments/:id", "POST /shift-assignments/clear", "PUT /departments/:id/default-shift"]
         ui: /user/attendance/shift-schedule
         status: done
-        note: Lịch ca theo tuần (người × ngày) áp phạm vi dữ liệu; ca theo thứ bậc lịch riêng → ca mặc định phòng ban → ca mặc định công ty, chỉ ngày làm việc (ngày làm bù tính là ngày làm). Xếp / về mặc định cho nhiều ô, ca mặc định phòng ban. Thử trình duyệt 2026-10-22 (thứ 7 làm bù hiện ca, xếp nghỉ / xếp ca / về mặc định, ca mặc định phòng ban, người không có quyền thấy thông báo rõ). Kỳ đã chốt từ chối xếp ca (AT-17)
+        note: "Lịch ca theo tuần (người × ngày) áp phạm vi dữ liệu; ca theo thứ bậc lịch riêng → ca mặc định phòng ban → ca mặc định công ty, chỉ ngày làm việc (ngày làm bù tính là ngày làm). Xếp / về mặc định cho nhiều ô, ca mặc định phòng ban. Thử trình duyệt 2026-10-22 (thứ 7 làm bù hiện ca, xếp nghỉ / xếp ca / về mặc định, ca mặc định phòng ban, người không có quyền thấy thông báo rõ). Kỳ đã chốt từ chối xếp ca (AT-17). Cập nhật UI: Lịch phân ca quản trị theo scope; 05/12/2026 đối chiếu Safari Trial trực tiếp và áp local3000: mặc định tháng, cột nhân sự/vị trí riêng và sticky, header ngày hai tầng, popup chi tiết, tìm/phòng ban, responsive, giữ tuần. Người chỉ xem không thấy nút ghi. UI QA13/12: N→CA2→về mặc địnhN, xác nhận không còn assignment. API đọc chỉ thêm vị trí/ngày làm việc/định mức ca; assign/clear/guard/audit/recalc/kỳ chốt giữ nguyên. 19test API, typecheck/build/lint; xem docs/test-reports/2026-12-05-admin-shift-schedule-trial-ui.md để biết phần chưa giống mẫu."
         depends: [AT-05]
       - id: AT-08
         title: Xếp ca hàng loạt / theo lịch lặp
         api: ["POST /shift-assignments/bulk", "GET /shift-patterns", "POST /shift-patterns", "PATCH /shift-patterns/:id", "DELETE /shift-patterns/:id"]
         ui: /user/attendance/shift-schedule
         status: done
-        note: Một ca vào các thứ đã chọn hoặc mẫu lặp N ngày (tạo ở Cài đặt ca) cho người / cả phòng ban trong phạm vi, tối đa 366 ngày; bắt buộc xem trước số ô mới / ghi đè / không đổi; tuỳ chọn giữ ô đã xếp riêng. Lịch ca xem theo tháng như Phân ca 1Office. Thử trình duyệt 2026-10-22 (mẫu 14 ngày, xem trước, lưu, lưới tháng đúng mẫu, dọn)
+        note: "Một ca vào các thứ đã chọn hoặc mẫu lặp N ngày (tạo ở Cài đặt ca) cho người / cả phòng ban trong phạm vi, tối đa 366 ngày; bắt buộc xem trước số ô mới / ghi đè / không đổi; tuỳ chọn giữ ô đã xếp riêng. Lịch ca xem theo tháng như Phân ca 1Office. Thử trình duyệt 2026-10-22 (mẫu 14 ngày, xem trước, lưu, lưới tháng đúng mẫu, dọn). Cập nhật UI: Xếp hàng loạt/theo lịch lặp giữ API và preview bắt buộc. 05/12/2026 chuyển ngày/ca/mẫu sang component chung; Safari local chọn1QA, preview23ô, đổiT2 làm lưu bị khóa cho tới preview mới, mở lịch/HỦY BỎ, không lưu hàng loạt. Mặc định bảng tháng; chưa quan sát được UI ghi/lặp của Trial trong phiên này. Xem docs/test-reports/2026-12-05-admin-shift-schedule-trial-ui.md."
         depends: [AT-07]
       - id: AT-09
         title: Lịch ca của tôi

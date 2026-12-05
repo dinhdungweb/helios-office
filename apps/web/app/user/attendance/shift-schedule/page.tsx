@@ -1,12 +1,13 @@
-import { AttendanceModuleTabs } from "@/components/attendance/attendance-module-tabs";
+import { ScheduleSearch } from "@/components/hcns/shift-schedule-controls";
+import styles from "@/components/hcns/shift-schedule.module.css";
 import { ShiftScheduleBoard } from "@/components/hcns/shift-schedule-board";
 import { UserFrame } from "@/components/user/user-frame";
-import { getAttendanceModuleTabs } from "@/lib/attendance-module";
+import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
 import { getScheduleData, getShiftPatterns } from "@/lib/shift-api";
 import { addCalendarDays, mondayOf, monthRange } from "@/lib/shift-format";
 
 type ShiftSchedulePageProps = {
-  searchParams?: Promise<{ from?: string; department?: string; view?: string }>;
+  searchParams?: Promise<{ from?: string; department?: string; view?: string; q?: string }>;
 };
 
 function todayInVietnam() {
@@ -19,17 +20,16 @@ export default async function ShiftSchedulePage({ searchParams }: ShiftScheduleP
   const params = searchParams ? await searchParams : undefined;
   const requested = params?.from && /^\d{4}-\d{2}-\d{2}$/.test(params.from) ? params.from : todayInVietnam();
   // Month view like 1Office's "Phân ca"; week view for day-to-day edits.
-  const view = params?.view === "month" ? "month" : "week";
+  const view = params?.view === "week" ? "week" : "month";
   const range = view === "month" ? monthRange(requested) : { from: mondayOf(requested), to: addCalendarDays(mondayOf(requested), 6) };
-  const [data, patterns, tabs] = await Promise.all([getScheduleData(range.from, range.to), getShiftPatterns(), getAttendanceModuleTabs("shift-schedule")]);
+  const [data, patterns, user] = await Promise.all([getScheduleData(range.from, range.to), getShiftPatterns(), getCurrentSessionUserOrSignOut()]);
+  const canManage = user?.account?.adminRole === "system_admin" || Boolean(user?.account?.effectivePermissionKeys?.includes("permission.attendance-timesheets.manage"));
+  const departments = data.source === "api" ? [...new Map(data.grid.employees.map((employee) => [employee.department.id, employee.department])).values()] : [];
 
   return (
-    <UserFrame activeModule="attendance" sidebarItem="schedule" title="Phân ca">
-      <main className="attendance-board-page" aria-label="Phân ca">
-        <header className="attendance-module-header">
-          <AttendanceModuleTabs tabs={tabs} />
-        </header>
-        <ShiftScheduleBoard data={data} departmentId={params?.department ?? ""} patterns={patterns} view={view} />
+    <UserFrame activeModule="attendance" sidebarItem="schedule" title="Bảng phân ca" search={<ScheduleSearch key={`${range.from}-${params?.department ?? ""}-${params?.q ?? ""}`} from={range.from} view={view} department={params?.department ?? ""} q={params?.q ?? ""} departments={departments} />}>
+      <main className={styles.page} aria-label="Phân ca">
+        <ShiftScheduleBoard key={`${range.from}-${view}-${params?.department ?? ""}-${params?.q ?? ""}`} data={data} departmentId={params?.department ?? ""} patterns={patterns} view={view} q={params?.q ?? ""} canManage={canManage} />
       </main>
     </UserFrame>
   );
