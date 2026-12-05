@@ -1,0 +1,312 @@
+"use client";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Plus, UploadSimple, X } from "@/lib/icons";
+import { MachineSelect } from "./attendance-machine-select";
+import { excelColumn } from "@/lib/attendance-device-import-format";
+import {
+  LEAVE_IMPORT_FIELDS,
+  type LeaveColumnMapping,
+  type LeaveImportHistory,
+} from "@/lib/leave-report-format";
+import { startLeaveImportAction } from "@/lib/leave-report-import-action";
+import {
+  commitImportAction,
+  getImportAction,
+  type ImportJobView,
+} from "@/lib/import-export-actions";
+import styles from "./leave-reports.module.css";
+export function LeaveReportImport() {
+  const router = useRouter();
+  const [mapping, setMapping] = useState<LeaveColumnMapping[]>([
+    { field: "code", column: "A" },
+    { field: "annual", column: "E" },
+    { field: "date", column: "F" },
+  ]);
+  const [from, setFrom] = useState("2"),
+    [to, setTo] = useState("4"),
+    [file, setFile] = useState(""),
+    [error, setError] = useState(""),
+    [issues, setIssues] = useState<ImportJobView["errors"]>([]),
+    [busy, setBusy] = useState(false);
+  const active = useRef(true);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
+  const poll = async (id: string, status: ImportJobView["status"]) => {
+    for (let i = 0; i < 120 && active.current; i++) {
+      await new Promise((r) => setTimeout(r, 1000));
+      const result = await getImportAction(id);
+      if (!result.ok) throw new Error(result.error);
+      if (result.data.status !== status) return result.data;
+    }
+    throw new Error("Xử lý lâu hơn dự kiến. Kiểm tra lại lịch sử import sau.");
+  };
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    setIssues([]);
+    try {
+      const start = await startLeaveImportAction(
+        new FormData(e.currentTarget),
+        mapping,
+        Number(from),
+        to ? Number(to) : undefined,
+      );
+      if (!start.ok) throw new Error(start.error);
+      const checked = await poll(start.data.id, "validating");
+      if (checked.status !== "validated") {
+        setIssues(checked.errors);
+        throw new Error(checked.error ?? "File có dữ liệu chưa hợp lệ.");
+      }
+      const saved = await commitImportAction(checked.id, false);
+      if (!saved.ok) throw new Error(saved.error);
+      const result = await poll(checked.id, "committing");
+      if (result.status !== "committed")
+        throw new Error(result.error ?? "Không cập nhật được phép.");
+      router.push("/user/attendance/leave-balances/import-histories");
+      router.refresh();
+    } catch (e) {
+      if (active.current)
+        setError(e instanceof Error ? e.message : "Không import được phép.");
+    } finally {
+      if (active.current) setBusy(false);
+    }
+  };
+  const change = (i: number, key: keyof LeaveColumnMapping, value: string) =>
+    setMapping((prev) =>
+      prev.map((m, n) => (i === n ? { ...m, [key]: value } : m)),
+    );
+  return (
+    <main className={styles.importShell}>
+      <header className={styles.importHeading}>
+        <span>Import bảng tổng hợp phép</span>
+        <span>
+          <UploadSimple size={15} />
+          Import
+        </span>
+      </header>
+      <form className={styles.importForm} onSubmit={submit}>
+        <div className={styles.importContent}>
+          <p>
+            Chú ý: Chọn các trường dữ liệu tương ứng từ file excel bạn có để
+            thực hiện import hàng loạt
+          </p>
+          <div className={styles.importFields}>
+            <div className={styles.importRange}>
+              <label>
+                <span>Từ hàng</span>
+                <input
+                  type="number"
+                  aria-label="Từ hàng"
+                  min={2}
+                  max={1048576}
+                  value={from}
+                  required
+                  disabled={busy}
+                  onChange={(e) => setFrom(e.target.value)}
+                />
+              </label>
+              <label>
+                <span>Đến hàng</span>
+                <input
+                  aria-label="Đến hàng"
+                  type="number"
+                  min={Number(from) || 2}
+                  max={1048576}
+                  value={to}
+                  disabled={busy}
+                  onChange={(e) => setTo(e.target.value)}
+                />
+              </label>
+            </div>
+            <div className={styles.importLabels}>
+              <span>
+                Trường <b>*</b>
+              </span>
+              <span>
+                Cột <b>*</b>
+              </span>
+            </div>
+            {mapping.map((m, i) => (
+              <div className={styles.importMapping} key={i}>
+                <MachineSelect
+                  label={`Trường ${i + 1}`}
+                  value={m.field}
+                  options={LEAVE_IMPORT_FIELDS.filter(
+                    (f) =>
+                      m.field === f.value ||
+                      !mapping.some((x) => x.field === f.value),
+                  )}
+                  disabled={busy}
+                  onChange={(v) => change(i, "field", v)}
+                />
+                <MachineSelect
+                  label={`Cột ${i + 1}`}
+                  value={m.column}
+                  options={Array.from({ length: 120 }, (_, n) => ({
+                    value: excelColumn(n),
+                    label: excelColumn(n),
+                  }))}
+                  disabled={busy}
+                  onChange={(v) => change(i, "column", v)}
+                />
+                <button
+                  type="button"
+                  className={styles.remove}
+                  aria-label={`Xóa ánh xạ ${i + 1}`}
+                  onClick={() =>
+                    setMapping((prev) => prev.filter((_, n) => n !== i))
+                  }
+                  disabled={busy}
+                >
+                  <X size={19} />
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              className={styles.addRow}
+              aria-label="Thêm trường import"
+              disabled={busy || mapping.length >= 7}
+              onClick={() =>
+                setMapping((prev) => [
+                  ...prev,
+                  { field: "", column: excelColumn(prev.length) },
+                ])
+              }
+            >
+              <Plus size={16} />
+            </button>
+            <label className={styles.importFile}>
+              <span>{file || "Đính kèm file excel .xlsx"}</span>
+              <UploadSimple size={18} />
+              <input
+                type="file"
+                name="file"
+                aria-label="Đính kèm file excel .xlsx"
+                accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                required
+                disabled={busy}
+                onChange={(e) => setFile(e.target.files?.[0]?.name ?? "")}
+              />
+            </label>
+          </div>
+          {busy ? <p role="status">Đang cập nhật...</p> : null}
+          {error ? (
+            <p role="alert" className={styles.error}>
+              {error}
+            </p>
+          ) : null}
+          {issues.length ? (
+            <ul className={styles.error}>
+              {issues.map((issue, i) => (
+                <li key={i}>
+                  Hàng {issue.row}: {issue.message}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+        <footer className={styles.importFooter}>
+          <button className="primary-button" type="submit" disabled={busy}>
+            {busy ? "ĐANG CẬP NHẬT..." : "CẬP NHẬT"}
+          </button>
+          <Link
+            href="/user/attendance/leave-balances"
+            className="secondary-button"
+            aria-disabled={busy}
+            onClick={(e) => {
+              if (busy) e.preventDefault();
+            }}
+          >
+            HỦY BỎ
+          </Link>
+        </footer>
+      </form>
+    </main>
+  );
+}
+const date = (v: string) => {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit",
+    day: "2-digit", month: "2-digit", year: "numeric", hour12: false,
+  }).formatToParts(new Date(v));
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(p => p.type === type)?.value ?? "";
+  return `${part("hour")}:${part("minute")} ${part("day")}/${part("month")}/${part("year")}`;
+};
+export function LeaveReportImportHistories({
+  items,
+}: {
+  items: LeaveImportHistory[];
+}) {
+  return (
+    <main className={styles.importShell}>
+      <header className={styles.importHeading}>
+        <span>Lịch sử import Bảng tổng hợp phép</span>
+        <Link href="/user/attendance/leave-balances/import">
+          <UploadSimple size={15} />
+          Import
+        </Link>
+      </header>
+      <div className={styles.historyShell}>
+        <table className={styles.history}>
+          <thead>
+            <tr>
+              {[
+                "Bắt đầu",
+                "Cập nhật",
+                "Thành công",
+                "Trạng thái",
+                "Tiến độ",
+                "Thực hiện",
+              ].map((s) => (
+                <th key={s}>{s}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((job) => (
+              <tr key={job.id}>
+                <td>{date(job.createdAt)}</td>
+                <td>{date(job.updatedAt)}</td>
+                <td>
+                  {job.status === "committed" ? job.validRows : 0}/
+                  {job.totalRows}
+                </td>
+                <td>
+                  {(
+                    {
+                      validating: "Đang kiểm tra",
+                      validated: "Đã kiểm tra",
+                      invalid: "Dữ liệu lỗi",
+                      committing: "Đang cập nhật",
+                      committed: "Kết thúc",
+                      failed: "Thất bại",
+                    } as Record<string, string>
+                  )[job.status] ?? job.status}
+                </td>
+                <td>
+                  {["committed", "failed", "invalid"].includes(job.status)
+                    ? "100%"
+                    : "--"}
+                </td>
+                <td>{job.createdBy.displayName}</td>
+              </tr>
+            ))}
+            {!items.length ? (
+              <tr>
+                <td colSpan={6}>Chưa có lịch sử import.</td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
+    </main>
+  );
+}

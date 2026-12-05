@@ -931,6 +931,21 @@ modules:
         status: partial
         note: "05/12: đã có form theo từng loại Hanet/On-premise/Dahahi/Sunbeam, mã hóa cấu hình bằng PiiCipher, scaninterval/page thật và mask secret khi sửa. App đồng bộ hiện chỉ đọc thật ZK/Ronald Jack. Credential đã mã hóa; còn API/SDK chính thức, adapter và kiểm thử hãng. Cấu hình không đồng nghĩa đã kết nối; trạng thái kết nối trống khi chưa có dữ liệu thật."
         depends: [AT-19]
+      - id: AT-34
+        title: Ngày nghỉ quản trị theo Trial trực tiếp — bảng phép năm/tháng, chỉnh phép, lọc và Excel
+        phase: 9
+        api: ["GET /leave-reports", "GET /leave-reports/options", "GET /leave-reports/:employeeId/entries", "POST /leave-reports/:employeeId/entries", "POST /leave-reports/:employeeId/recalculate", "GET /leave-reports/import-histories"]
+        ui: [/user/attendance/leave-balances, /user/attendance/leave-balances/import, /user/attendance/leave-balances/import-histories]
+        status: partial
+        note: "05/12 Trial Admin trực tiếp, bảng năm/tháng22cột, sửa multirow có lịch hiệu lực/khóa revision/audit, tính lại, lọc và Excel đã nối thật. Safari QA tăng/giảm/future/month/export1dòng/hoàn tác/responsive đạt; 62test leave+3workbook/build/typecheck/lint/audit strict. Safari Import/reimport1/1 không cộng trùng, dọn phép QA về3. Còn semantics số phép Trial và AT35 chính sách riêng. Chưa push/deploy. Xem docs/test-reports/2026-12-05-admin-leave-report-trial.md."
+        depends: [LV-11, LV-12, LV-13, LV-14, CORE-18, CORE-19]
+      - id: AT-35
+        title: Cài đặt phép theo đối tượng và thời gian áp dụng như Trial
+        phase: 9
+        status: todo
+        note: "Trial có nhóm cài đặt theo thời gian/phòng ban/vị trí/chức vụ/cấp bậc/người, hợp đồng, chu kỳ, thâm niên, lũy kế và ứng phép. Hiện engine dùng quy tắc cố định LV13/14; cần nối toàn bộ chính sách thật trước khi hiển thị form tùy chỉnh."
+        depends: [AT-34, LV-13, LV-14]
+
 
 
   # ---------------------------------------------------------------------------

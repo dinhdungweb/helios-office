@@ -1,0 +1,741 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import { Prisma } from "@prisma/client";
+import { createHash, randomUUID } from "node:crypto";
+import { PrismaService } from "../../common/prisma/prisma.service";
+import { AuditService } from "../../common/audit/audit.service";
+import { DataScopeService } from "../../common/data-scope/data-scope.service";
+import type { ResolvedScope } from "../../common/data-scope/data-scope.types";
+import type { AuthenticatedUser } from "../auth/auth.types";
+import { localDate } from "../attendance/engine/zoned-time";
+import { parseCalendarDate } from "../shifts/assignment-date";
+import {
+  LeaveBalancesService,
+  BALANCE_VIEW_PERMISSIONS,
+  LEAVE_MANAGE_PERMISSION,
+  totalsOf,
+  type BalanceField,
+} from "./leave-balances.service";
+import { accrualTarget, carryOverOf, expiringCarryOver } from "./leave-rules";
+import { leavePeriod, type Movement, type Category } from "./leave-report-math";
+import {
+  parseReportFilter,
+  matchesReport,
+  reportValue,
+  REPORT_FIELDS,
+} from "./leave-report-filter";
+import type {
+  LeaveReportQueryDto,
+  SaveLeaveManualDto,
+} from "./leave-report.dto";
+type Tx = Prisma.TransactionClient;
+const today = () => localDate(Date.now(), "Asia/Ho_Chi_Minh");
+const date = (v: Date) => v.toISOString().slice(0, 10);
+const fieldOf = (category: Category): BalanceField =>
+  category === "used"
+    ? "used"
+    : category === "carryover"
+      ? "carriedOver"
+      : "adjusted";
+const revision = (rows: unknown) =>
+  createHash("sha256").update(JSON.stringify(rows)).digest("hex");
+const SELECT = {
+  id: true,
+  code: true,
+  fullName: true,
+  departmentId: true,
+  positionId: true,
+  jobTitleId: true,
+  status: true,
+  startDate: true,
+  endDate: true,
+  department: { select: { id: true, name: true } },
+  position: { select: { id: true, name: true } },
+  jobTitle: { select: { id: true, name: true } },
+} as const;
+@Injectable()
+export class LeaveReportService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly scopes: DataScopeService,
+    private readonly balances: LeaveBalancesService,
+    private readonly audit: AuditService,
+  ) {}
+  async list(user: AuthenticatedUser, query: LeaveReportQueryDto) {
+    const rows = await this.load(
+      query,
+      await this.scopes.resolve(user, BALANCE_VIEW_PERMISSIONS),
+    );
+    const limit = query.limit ?? 50,
+      page = Math.max(1, query.page ?? 1);
+    return {
+      year: query.year ?? Number(today().slice(0, 4)),
+      month: query.month ?? null,
+      items: rows.slice((page - 1) * limit, page * limit),
+      total: rows.length,
+      page,
+      limit,
+      pageCount: Math.max(1, Math.ceil(rows.length / limit)),
+    };
+  }
+  async load(query: LeaveReportQueryDto, scope: ResolvedScope) {
+    const year = query.year ?? Number(today().slice(0, 4));
+    const start = query.month
+      ? `${year}-${String(query.month).padStart(2, "0")}-01`
+      : `${year}-01-01`;
+    const end = query.month
+      ? new Date(Date.UTC(year, query.month, 0)).toISOString().slice(0, 10)
+      : `${year}-12-31`;
+    const employees = await this.prisma.employee.findMany({
+      where: {
+        AND: [
+          this.scopes.employeeWhere(scope),
+          {
+            OR: [
+              {
+                AND: [
+                  { startDate: { lte: new Date(`${end}T23:59:59Z`) } },
+                  {
+                    OR: [
+                      { endDate: null },
+                      { endDate: { gte: new Date(`${start}T00:00:00Z`) } },
+                    ],
+                  },
+                ],
+              },
+              {
+                leaveManualEntries: {
+                  some: {
+                    year,
+                    deletedAt: null,
+                    effectiveDate: { lte: new Date(`${end}T23:59:59Z`) },
+                  },
+                },
+              },
+            ],
+          },
+        ],
+      },
+      select: SELECT,
+      orderBy: { fullName: "asc" },
+      take: 10001,
+    });
+    if (employees.length > 10000)
+      throw new BadRequestException(
+        "Phạm vi quá lớn. Thu hẹp dữ liệu trước khi xem báo cáo.",
+      );
+    const ids = employees.map((e) => e.id);
+    const balances = await this.prisma.leaveBalance.findMany({
+      where: {
+        employeeId: { in: ids },
+        year,
+        leaveType: { deductsBalance: true },
+      },
+      include: { transactions: true, leaveType: { select: { code: true } } },
+    });
+    const requestIds = [
+      ...new Set(
+        balances.flatMap((b) =>
+          b.transactions.flatMap((t) => (t.requestId ? [t.requestId] : [])),
+        ),
+      ),
+    ];
+    const requests = requestIds.length
+      ? await this.prisma.request.findMany({
+          where: { id: { in: requestIds } },
+          select: { id: true, payload: true },
+        })
+      : [];
+    const requestDays = new Map(
+      requests.map((r) => [
+        r.id,
+        (r.payload as unknown as { days?: { date: string; units: number }[] })
+          ?.days ?? [],
+      ]),
+    );
+    const filter = parseReportFilter(query.filter);
+    const q = (query.q ?? "").trim().toLocaleLowerCase("vi");
+    const rows = employees
+      .map((employee) => {
+        const movements: Movement[] = [];
+        for (const b of balances.filter((b) => b.employeeId === employee.id)) {
+          const totals = totalsOf(b);
+          const sums: Record<string, number> = {};
+          for (const t of b.transactions) {
+            const amount = Number(t.amount);
+            sums[t.field] = (sums[t.field] ?? 0) + amount;
+            const days =
+              t.field === "used" && t.requestId
+                ? requestDays
+                    .get(t.requestId)
+                    ?.filter(
+                      (d) =>
+                        typeof d.date === "string" &&
+                        d.date.startsWith(`${year}-`) &&
+                        Number.isFinite(d.units) &&
+                        d.units > 0,
+                    )
+                : [];
+            if (days?.length) {
+              const units = days.reduce((s, d) => s + d.units, 0);
+              for (const d of days)
+                movements.push({
+                  field: t.field,
+                  amount: (amount * d.units) / units,
+                  date: d.date,
+                  category: t.category,
+                });
+              continue;
+            }
+            const month = /^accrual:(\d{4}-\d{2})/.exec(t.sourceKey ?? "")?.[1];
+            const at = t.effectiveDate
+              ? date(t.effectiveDate)
+              : month
+                ? `${month}-01`
+                : t.kind === "carry_over"
+                  ? `${year}-01-01`
+                  : t.kind === "expire" && b.carryOverExpiresAt
+                    ? new Date(b.carryOverExpiresAt.getTime() + 86400000)
+                        .toISOString()
+                        .slice(0, 10)
+                    : localDate(t.createdAt.getTime(), "Asia/Ho_Chi_Minh");
+            movements.push({
+              field: t.field,
+              amount,
+              date: at,
+              category: t.category,
+              seniorityEligible: b.leaveType.code === "annual",
+            });
+          }
+          // Some old balances were seeded without a ledger; reconcile their real opening amounts.
+          for (const [field, value] of Object.entries(totals)) {
+            const delta = value - (sums[field] ?? 0);
+            if (Math.abs(delta) > 0.001)
+              movements.push({
+                field,
+                amount: delta,
+                date: `${year}-01-01`,
+                seniorityEligible: b.leaveType.code === "annual",
+              });
+          }
+        }
+        const person = {
+          startDate: localDate(
+            employee.startDate.getTime(),
+            "Asia/Ho_Chi_Minh",
+          ),
+          endDate: employee.endDate
+            ? localDate(employee.endDate.getTime(), "Asia/Ho_Chi_Minh")
+            : null,
+        };
+        return {
+          employee,
+          code: employee.code,
+          fullName: employee.fullName,
+          departmentId: employee.departmentId,
+          positionId: employee.positionId,
+          jobTitleId: employee.jobTitleId,
+          status: employee.status,
+          year,
+          ...leavePeriod(movements, year, query.month, person),
+        };
+      })
+      .filter(
+        (r) =>
+          (!q ||
+            `${r.code} ${r.fullName}`.toLocaleLowerCase("vi").includes(q)) &&
+          matchesReport(r, filter, today()),
+      );
+    const sort = query.sort ?? "fullName";
+    if (!Object.hasOwn(REPORT_FIELDS, sort) && sort !== "department")
+      throw new BadRequestException("Cột sắp xếp không hợp lệ.");
+    return rows.sort((a, b) => {
+      const x =
+          sort === "department"
+            ? a.employee.department.name
+            : reportValue(a, sort),
+        y =
+          sort === "department"
+            ? b.employee.department.name
+            : reportValue(b, sort);
+      return (
+        (typeof x === "number" && typeof y === "number"
+          ? x - y
+          : String(x ?? "").localeCompare(String(y ?? ""), "vi")) *
+        (query.order === "desc" ? -1 : 1)
+      );
+    });
+  }
+  async options(user: AuthenticatedUser) {
+    const scope = await this.scopes.resolve(user, BALANCE_VIEW_PERMISSIONS);
+    const people = await this.prisma.employee.findMany({
+      where: this.scopes.employeeWhere(scope),
+      select: {
+        department: { select: { id: true, name: true } },
+        position: { select: { id: true, name: true } },
+        jobTitle: { select: { id: true, name: true } },
+      },
+      take: 10000,
+    });
+    const distinct = (key: "department" | "position" | "jobTitle") => [
+      ...new Map(
+        people.flatMap((p) =>
+          p[key]
+            ? [
+                [
+                  p[key]!.id,
+                  { value: p[key]!.id, label: p[key]!.name },
+                ] as const,
+              ]
+            : [],
+        ),
+      ).values(),
+    ];
+    return {
+      departmentId: distinct("department"),
+      positionId: distinct("position"),
+      jobTitleId: distinct("jobTitle"),
+    };
+  }
+  private async allowed(
+    user: AuthenticatedUser,
+    employeeId: string,
+    manage = false,
+  ) {
+    const scope = await this.scopes.resolve(
+      user,
+      manage ? [LEAVE_MANAGE_PERMISSION] : BALANCE_VIEW_PERMISSIONS,
+    );
+    await this.scopes.assertEmployeeInScope(scope, employeeId);
+  }
+  async entries(user: AuthenticatedUser, employeeId: string, year: number) {
+    await this.allowed(user, employeeId);
+    const rows = await this.prisma.leaveManualEntry.findMany({
+      where: { employeeId, year, deletedAt: null },
+      orderBy: [{ effectiveDate: "asc" }, { id: "asc" }],
+    });
+    return {
+      revision: revision(rows),
+      rows: rows.map((r) => ({
+        id: r.id,
+        date: date(r.effectiveDate),
+        category: r.category,
+        amount: Number(r.amount),
+        note: r.note,
+      })),
+    };
+  }
+  async save(
+    user: AuthenticatedUser,
+    employeeId: string,
+    dto: SaveLeaveManualDto,
+  ) {
+    await this.allowed(user, employeeId, true);
+    await this.prisma.$transaction(
+      (tx) =>
+        this.saveWithin(
+          tx,
+          employeeId,
+          dto,
+          user.account?.employeeId ?? null,
+          user.account!.id,
+        ),
+      { timeout: 30000 },
+    );
+    return this.entries(user, employeeId, dto.year);
+  }
+  async saveWithin(
+    tx: Tx,
+    employeeId: string,
+    dto: SaveLeaveManualDto,
+    actorId: string | null,
+    accountId: string,
+    merge = false,
+  ) {
+    await tx.$executeRaw(
+      Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`leave-manual:${employeeId}:${dto.year}`}))`,
+    );
+    const before = await tx.leaveManualEntry.findMany({
+      where: { employeeId, year: dto.year, deletedAt: null },
+      orderBy: [{ effectiveDate: "asc" }, { id: "asc" }],
+    });
+    if (!merge && revision(before) !== dto.revision)
+      throw new ConflictException(
+        "Dữ liệu phép đã thay đổi. Đóng và mở lại form để cập nhật.",
+      );
+    const rowIds = dto.rows.flatMap((r) => (r.id ? [r.id] : []));
+    if (
+      new Set(rowIds).size !== rowIds.length ||
+      rowIds.some((id) => !before.some((r) => r.id === id))
+    )
+      throw new BadRequestException("Dòng phép không hợp lệ.");
+    const annual = await tx.leaveType.findUnique({ where: { code: "annual" } });
+    if (!annual?.deductsBalance)
+      throw new BadRequestException("Chưa có loại phép năm sử dụng quỹ phép.");
+    if (
+      merge &&
+      before.length +
+        dto.rows.filter(
+          (row) =>
+            !before.some(
+              (old) =>
+                date(old.effectiveDate) === row.date &&
+                old.category === row.category,
+            ),
+        ).length >
+        100
+    )
+      throw new BadRequestException(
+        "Tối đa 100 dòng phép thủ công mỗi nhân sự/năm.",
+      );
+    const output = [];
+    for (const row of dto.rows) {
+      parseCalendarDate(row.date);
+      if (!row.date.startsWith(`${dto.year}-`))
+        throw new BadRequestException(
+          "Ngày điều chỉnh phải thuộc năm đang xem.",
+        );
+      const old = row.id
+        ? before.find((r) => r.id === row.id)
+        : merge
+          ? before.find(
+              (r) =>
+                date(r.effectiveDate) === row.date &&
+                r.category === row.category,
+            )
+          : undefined;
+      const id = old?.id ?? randomUUID();
+      const desired = row.date <= today() ? row.amount : 0;
+      if (
+        old &&
+        Number(old.appliedAmount) !== 0 &&
+        (old.category !== row.category || date(old.effectiveDate) !== row.date)
+      ) {
+        await this.movement(
+          tx,
+          employeeId,
+          annual.id,
+          dto.year,
+          old.category as Category,
+          -Number(old.appliedAmount),
+          date(old.effectiveDate),
+          old.note,
+          actorId,
+          id,
+        );
+      }
+      const previous =
+        old &&
+        old.category === row.category &&
+        date(old.effectiveDate) === row.date
+          ? Number(old.appliedAmount)
+          : 0;
+      await this.movement(
+        tx,
+        employeeId,
+        annual.id,
+        dto.year,
+        row.category,
+        desired - previous,
+        row.date,
+        row.note,
+        actorId,
+        id,
+      );
+      const data = {
+        effectiveDate: new Date(`${row.date}T00:00:00Z`),
+        category: row.category,
+        amount: row.amount,
+        note: row.note.trim(),
+        appliedAmount: desired,
+      };
+      output.push(
+        old
+          ? await tx.leaveManualEntry.update({ where: { id }, data })
+          : await tx.leaveManualEntry.create({
+              data: { id, employeeId, year: dto.year, ...data },
+            }),
+      );
+    }
+    if (!merge)
+      for (const old of before.filter((r) => !rowIds.includes(r.id))) {
+        await this.movement(
+          tx,
+          employeeId,
+          annual.id,
+          dto.year,
+          old.category as Category,
+          -Number(old.appliedAmount),
+          date(old.effectiveDate),
+          old.note,
+          actorId,
+          old.id,
+        );
+        await tx.leaveManualEntry.update({
+          where: { id: old.id },
+          data: { deletedAt: new Date(), appliedAmount: 0 },
+        });
+      }
+    await tx.auditLog.create({
+      data: {
+        ...this.audit.contextFields(),
+        actorId: actorId ?? undefined,
+        actorAccountId: accountId,
+        action: "leave_report.edit",
+        entityType: "Employee",
+        entityId: employeeId,
+        beforeValue: JSON.parse(JSON.stringify(before)),
+        afterValue: JSON.parse(JSON.stringify(output)),
+      },
+    });
+  }
+  private async movement(
+    tx: Tx,
+    employeeId: string,
+    leaveTypeId: string,
+    year: number,
+    category: Category,
+    amount: number,
+    effectiveDate: string,
+    reason: string,
+    actorId: string | null,
+    id: string,
+  ) {
+    if (!amount) return;
+    const sourceKey = `manual:${id}:${randomUUID()}`;
+    await this.balances.post(tx, {
+      employeeId,
+      leaveTypeId,
+      year,
+      field: fieldOf(category),
+      amount: Math.round(amount * 100) / 100,
+      kind: "adjust",
+      reason: reason || "Điều chỉnh phép trực tiếp",
+      actorId,
+      sourceKey,
+    });
+    await tx.leaveBalanceTransaction.updateMany({
+      where: { sourceKey, balance: { employeeId, year } },
+      data: { effectiveDate: new Date(`${effectiveDate}T00:00:00Z`), category },
+    });
+  }
+  async applyDue() {
+    const pending = await this.prisma.leaveManualEntry.findMany({
+      where: {
+        deletedAt: null,
+        effectiveDate: { lte: new Date(`${today()}T00:00:00Z`) },
+        NOT: {
+          appliedAmount: { equals: this.prisma.leaveManualEntry.fields.amount },
+        },
+      },
+      select: { employeeId: true, year: true },
+      distinct: ["employeeId", "year"],
+    });
+    for (const item of pending)
+      await this.prisma.$transaction(async (tx) => {
+        await tx.$executeRaw(
+          Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`leave-manual:${item.employeeId}:${item.year}`}))`,
+        );
+        const annual = await tx.leaveType.findUnique({
+          where: { code: "annual" },
+        });
+        if (!annual) return;
+        const rows = await tx.leaveManualEntry.findMany({
+          where: {
+            ...item,
+            deletedAt: null,
+            effectiveDate: { lte: new Date(`${today()}T00:00:00Z`) },
+          },
+        });
+        for (const row of rows) {
+          const delta = Number(row.amount) - Number(row.appliedAmount);
+          if (!delta) continue;
+          await this.movement(
+            tx,
+            item.employeeId,
+            annual.id,
+            item.year,
+            row.category as Category,
+            delta,
+            date(row.effectiveDate),
+            row.note,
+            null,
+            row.id,
+          );
+          await tx.leaveManualEntry.update({
+            where: { id: row.id },
+            data: { appliedAmount: row.amount },
+          });
+          await tx.auditLog.create({
+            data: {
+              action: "leave_report.apply",
+              entityType: "LeaveManualEntry",
+              entityId: row.id,
+              afterValue: {
+                amount: Number(row.amount),
+                date: date(row.effectiveDate),
+              },
+            },
+          });
+        }
+      });
+    return { appliedGroups: pending.length };
+  }
+  async recalculate(user: AuthenticatedUser, employeeId: string, year: number) {
+    await this.allowed(user, employeeId, true);
+    const day = today(),
+      currentYear = Number(day.slice(0, 4));
+    if (year > currentYear)
+      throw new BadRequestException("Chưa thể tính phép cho năm tương lai.");
+    const employee = await this.prisma.employee.findUnique({
+      where: { id: employeeId },
+      select: { startDate: true, endDate: true },
+    });
+    if (!employee) throw new NotFoundException();
+    const annual = await this.prisma.leaveType.findUnique({
+      where: { code: "annual" },
+    });
+    if (!annual) throw new BadRequestException("Chưa có loại phép năm.");
+    const month = year === currentYear ? Number(day.slice(5, 7)) : 12;
+    await this.prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw(
+          Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`leave-manual:${employeeId}:${year}`}))`,
+        );
+        const current = await tx.leaveBalance.findUnique({
+          where: {
+            employeeId_leaveTypeId_year: {
+              employeeId,
+              leaveTypeId: annual.id,
+              year,
+            },
+          },
+        });
+        const target = accrualTarget(
+          {
+            startDate: localDate(
+              employee.startDate.getTime(),
+              "Asia/Ho_Chi_Minh",
+            ),
+            endDate: employee.endDate
+              ? localDate(employee.endDate.getTime(), "Asia/Ho_Chi_Minh")
+              : null,
+          },
+          year,
+          month,
+        );
+        const accrualKey = `recalculate:${year}-${String(month).padStart(2, "0")}:${randomUUID()}`;
+        await this.balances.post(tx, {
+          employeeId,
+          leaveTypeId: annual.id,
+          year,
+          field: "entitled",
+          amount:
+            Math.round((target - Number(current?.entitled ?? 0)) * 100) / 100,
+          kind: "accrual",
+          sourceKey: accrualKey,
+          actorId: user.account?.employeeId,
+          reason: "Tính toán lại phép",
+        });
+        await tx.leaveBalanceTransaction.updateMany({
+          where: { sourceKey: accrualKey, balance: { employeeId, year } },
+          data: {
+            effectiveDate: new Date(
+              `${year}-${String(month).padStart(2, "0")}-01T00:00:00Z`,
+            ),
+          },
+        });
+        const previous = await tx.leaveBalance.findUnique({
+          where: {
+            employeeId_leaveTypeId_year: {
+              employeeId,
+              leaveTypeId: annual.id,
+              year: year - 1,
+            },
+          },
+        });
+        const carry = carryOverOf(totalsOf(previous));
+        if (
+          carry > 0 &&
+          (await this.balances.post(tx, {
+            employeeId,
+            leaveTypeId: annual.id,
+            year,
+            field: "carriedOver",
+            amount: carry,
+            kind: "carry_over",
+            sourceKey: `carry:${year - 1}`,
+          }))
+        )
+          await tx.leaveBalance.update({
+            where: {
+              employeeId_leaveTypeId_year: {
+                employeeId,
+                leaveTypeId: annual.id,
+                year,
+              },
+            },
+            data: { carryOverExpiresAt: new Date(`${year}-03-31T00:00:00Z`) },
+          });
+        const fresh = await tx.leaveBalance.findUnique({
+          where: {
+            employeeId_leaveTypeId_year: {
+              employeeId,
+              leaveTypeId: annual.id,
+              year,
+            },
+          },
+        });
+        if (fresh?.carryOverExpiresAt && date(fresh.carryOverExpiresAt) < day)
+          await this.balances.post(tx, {
+            employeeId,
+            leaveTypeId: annual.id,
+            year,
+            field: "expired",
+            amount: expiringCarryOver(totalsOf(fresh)),
+            kind: "expire",
+            sourceKey: `recalculate-expire:${year}:${randomUUID()}`,
+          });
+        await tx.auditLog.create({
+          data: {
+            ...this.audit.contextFields(),
+            actorAccountId: user.account!.id,
+            actorId: user.account?.employeeId ?? undefined,
+            action: "leave_report.recalculate",
+            entityType: "Employee",
+            entityId: employeeId,
+            afterValue: { year, month },
+          },
+        });
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+    return { employeeId, year };
+  }
+  async histories(user: AuthenticatedUser) {
+    return this.prisma.importJob.findMany({
+      where: {
+        type: "leave-report",
+        ...(user.account?.adminRole === "system_admin"
+          ? {}
+          : { createdById: user.account!.id }),
+      },
+      select: {
+        id: true,
+        createdAt: true,
+        updatedAt: true,
+        status: true,
+        totalRows: true,
+        validRows: true,
+        result: true,
+        createdBy: { select: { displayName: true } },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    });
+  }
+}

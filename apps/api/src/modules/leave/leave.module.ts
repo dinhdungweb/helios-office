@@ -1,3 +1,6 @@
+import { LeaveReportController } from "./leave-report.controller";
+import { LeaveReportService } from "./leave-report.service";
+import { LeaveReportImportHandler, LeaveReportExportHandler } from "./leave-report-transfer.handler";
 import { Module } from "@nestjs/common";
 import { ApprovalsModule } from "../approvals/approvals.module";
 import { AttendanceCalculationModule } from "../attendance/attendance-calculation.module";
@@ -14,8 +17,8 @@ import { LeaveTypesService } from "./leave-types.service";
 // with the approval engine's RequestTypeRegistry on init.
 @Module({
   imports: [AuthModule, ApprovalsModule, AttendanceCalculationModule],
-  controllers: [LeaveTypesController, LeaveBalancesController, LeavePreviewController],
-  providers: [LeaveTypesService, LeaveBalancesService, LeaveScheduleService, LeaveRequestHandler],
-  exports: [LeaveBalancesService]
+  controllers: [LeaveReportController, LeaveTypesController, LeaveBalancesController, LeavePreviewController],
+  providers: [LeaveReportService, LeaveReportImportHandler, LeaveReportExportHandler, LeaveTypesService, LeaveBalancesService, LeaveScheduleService, LeaveRequestHandler],
+  exports: [LeaveBalancesService, LeaveReportService]
 })
 export class LeaveModule {}

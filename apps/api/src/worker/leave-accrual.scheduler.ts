@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnApplicationShutdown, OnModuleInit } from "@nestjs/common";
+import { LeaveReportService } from "../modules/leave/leave-report.service";
 import { LeaveBalancesService } from "../modules/leave/leave-balances.service";
 
 const FIRST_RUN_DELAY_MS = 60_000;
@@ -11,7 +12,7 @@ export class LeaveAccrualScheduler implements OnModuleInit, OnApplicationShutdow
   private readonly logger = new Logger("LeaveAccrual");
   private timers: NodeJS.Timeout[] = [];
 
-  constructor(private readonly balances: LeaveBalancesService) {}
+  constructor(private readonly balances: LeaveBalancesService, private readonly reports: LeaveReportService) {}
 
   onModuleInit() {
     this.timers.push(setTimeout(() => void this.run(), FIRST_RUN_DELAY_MS));
@@ -25,6 +26,7 @@ export class LeaveAccrualScheduler implements OnModuleInit, OnApplicationShutdow
   async run() {
     try {
       const result = await this.balances.tick();
+      await this.reports.applyDue();
       if (result.accrued + result.carried + result.expired > 0) this.logger.log(`Leave balances: ${JSON.stringify(result)}`);
     } catch (error) {
       this.logger.warn(`Leave accrual failed: ${error instanceof Error ? error.message : error}`);

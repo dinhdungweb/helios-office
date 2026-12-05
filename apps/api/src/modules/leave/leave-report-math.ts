@@ -1,0 +1,142 @@
+import { accrualTarget } from "./leave-rules";
+export type Category =
+  | "carryover"
+  | "annual"
+  | "seniority"
+  | "used"
+  | "advance";
+export type Group = {
+  total: number;
+  used: number;
+  expired: number;
+  closing: number;
+};
+export type ReportNumbers = {
+  total: Group;
+  carryover: Group;
+  annual: Group;
+  seniority: Group;
+  advance: number;
+  remaining: number;
+};
+export type Movement = {
+  field: string;
+  amount: number;
+  date: string;
+  category?: string | null;
+  seniorityEligible?: boolean;
+};
+const r = (n: number) => Math.round(n * 100) / 100;
+const empty = (): Group => ({ total: 0, used: 0, expired: 0, closing: 0 });
+export function leaveSnapshot(
+  movements: Movement[],
+  date: string,
+  person?: { startDate: string; endDate?: string | null },
+  year = Number(date.slice(0, 4)),
+): ReportNumbers {
+  const carryover = empty(),
+    annual = empty(),
+    seniority = empty();
+  let advance = 0,
+    eligible = 0,
+    bonus = 0;
+  const byEvent = new Map<string, Movement>();
+  for (const m of movements.filter((m) => m.date <= date)) {
+    const key = `${m.date}:${m.field}:${m.category ?? ""}:${m.seniorityEligible !== false}`;
+    const old = byEvent.get(key);
+    byEvent.set(key, { ...m, amount: (old?.amount ?? 0) + m.amount });
+  }
+  const rank = (field: string) =>
+    field === "used" ? 1 : field === "expired" ? 2 : 0;
+  const events = [...byEvent.values()].sort(
+    (a, b) => a.date.localeCompare(b.date) || rank(a.field) - rank(b.field),
+  );
+  const remaining = (g: Group) => g.total - g.used - g.expired;
+  const consume = (field: "used" | "expired", amount: number) => {
+    let rest = amount;
+    if (amount >= 0) {
+      for (const g of [carryover, annual, seniority]) {
+        const used = Math.min(rest, Math.max(0, remaining(g)));
+        g[field] += used;
+        rest -= used;
+      }
+      annual[field] += rest;
+    } else {
+      for (const g of [seniority, annual, carryover]) {
+        const refund = Math.min(-rest, Math.max(0, g[field]));
+        g[field] -= refund;
+        rest += refund;
+      }
+      annual[field] += rest;
+    }
+  };
+  for (const m of events) {
+    if (m.field === "entitled") {
+      let deltaBonus = 0;
+      if (m.seniorityEligible !== false && person) {
+        eligible += m.amount;
+        const target = Math.max(
+          0,
+          Math.min(
+            eligible,
+            accrualTarget(person, year, Number(m.date.slice(5, 7)), 0),
+          ),
+        );
+        deltaBonus = target - bonus;
+        bonus = target;
+      }
+      annual.total += m.amount - deltaBonus;
+      seniority.total += deltaBonus;
+    } else if (m.field === "carriedOver") carryover.total += m.amount;
+    else if (m.field === "adjusted") {
+      if (m.category === "seniority") seniority.total += m.amount;
+      else if (m.category === "advance") advance += m.amount;
+      else annual.total += m.amount;
+    } else if (m.field === "used" || m.field === "expired")
+      consume(m.field, m.amount);
+  }
+  for (const g of [carryover, annual, seniority]) {
+    g.total = r(g.total);
+    g.used = r(g.used);
+    g.expired = r(g.expired);
+    g.closing = r(remaining(g));
+  }
+  const total = empty();
+  for (const k of ["total", "used", "expired", "closing"] as const)
+    total[k] = r(carryover[k] + annual[k] + seniority[k]);
+  return {
+    total,
+    carryover,
+    annual,
+    seniority,
+    advance: r(advance),
+    remaining: r(total.closing + advance),
+  };
+}
+export function leavePeriod(
+  movements: Movement[],
+  year: number,
+  month?: number,
+  person?: { startDate: string; endDate?: string | null },
+): ReportNumbers {
+  const end = month
+    ? new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10)
+    : `${year}-12-31`;
+  const result = leaveSnapshot(movements, end, person, year);
+  if (!month) return result;
+  const before = new Date(Date.UTC(year, month - 1, 0))
+    .toISOString()
+    .slice(0, 10);
+  const initial = leaveSnapshot(movements, before, person, year);
+  for (const key of ["total", "carryover", "annual", "seniority"] as const) {
+    const g = result[key],
+      p = initial[key];
+    g.total = r(g.total - p.total + p.closing);
+    g.used = r(g.used - p.used);
+    g.expired = r(g.expired - p.expired);
+    g.closing = r(g.total - g.used - g.expired);
+  }
+  result.advance = r(result.advance - initial.advance);
+  result.remaining = r(result.total.closing + result.advance);
+  return result;
+}
