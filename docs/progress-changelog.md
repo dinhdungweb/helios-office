@@ -8,6 +8,10 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 - Ghi rõ phạm vi, file/module chính, trạng thái kiểm tra và việc tiếp theo.
 - Những phần chưa hoàn tất phải ghi là `Chưa xong` hoặc `Tiếp theo` để tránh nhầm là đã chạy thật.
 
+## 2026-12-05
+
+- **LV-03 / LV-17…LV-35 — đang triển khai:** sửa điểm vào cá nhân mặc định `mine`, giữ danh sách được giao duyệt theo quyền hiện có. Đã đối chiếu trực tiếp 10 form Trial trong Chrome, sau đó thử các form Helios trên Safari bằng hồ sơ nhân viên local; xem cả menu, ngày/giờ, thêm dòng, mô tả, đính kèm, liên kết và thanh nút. Dùng chung controls, nhãn CẬP NHẬT/HỦY BỎ/LƯU NHÁP; bố cục compact ~550px và bảng ngày/ca rộng, xuống cột ở ~830/570px. Sửa hiển thị chi tiết ba loại mới, lưu các trường bổ sung, đổi nhiều ngày có snapshot riêng và kiểm tra trùng. Tạo nháp bằng UI thật GT-2026-000048 và DC-2026-000049 ở local, không gửi duyệt/không sửa Trial. 318 unit, 9 e2e phạm vi đạt; API build/typecheck và feature audit strict đạt. Web build cuối, GitNexus detect_changes, push và kiểm chứng Safari production còn đang thực hiện. Phạm vi/giới hạn ghi trong [báo cáo](test-reports/2026-12-05-employee-request-ui.md).
+
 ## 2026-12-04
 
 ### AU-04 — Kiểm tra tên đăng nhập sau triển khai

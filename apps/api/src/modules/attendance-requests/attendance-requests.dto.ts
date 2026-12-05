@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from "class-validator";
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from "class-validator";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^\d{2}:\d{2}$/;
@@ -16,6 +16,7 @@ export class AbsenceRangeDto {
 
 // LV-17: time out during working hours.
 export class AbsencePayloadDto {
+  @IsOptional() @IsBoolean() attendanceCloseRequested?: boolean;
   @ApiProperty({ enum: ["company", "personal"], description: "company = on company business (counts as worked); personal = taken off the hours worked." })
   @IsIn(["company", "personal"])
   kind!: "company" | "personal";
@@ -32,15 +33,39 @@ export class AbsencePayloadDto {
 }
 
 // LV-18: overtime. An end time not after the start time ends the next day.
-export class OvertimePayloadDto {
-  @ApiProperty({ example: "2026-12-01" }) @Matches(DATE) date!: string;
+class OvertimeRangeDto {
+  @IsOptional() @IsString() @MaxLength(1000) rowReason?: string;
+  @IsOptional() @IsString() @MaxLength(300) attendanceLocation?: string;
+  @IsOptional() @IsString() @MaxLength(300) attendancePosition?: string;
+  @IsOptional() @IsString() @MaxLength(1000) note?: string;
+  @ApiProperty({ example: "2026-12-01" }) @IsDateString({ strict: true }) @Matches(DATE) date!: string;
   @ApiProperty({ example: "18:00" }) @Matches(TIME) fromTime!: string;
   @ApiProperty({ example: "21:00" }) @Matches(TIME) toTime!: string;
+}
+
+export class OvertimePayloadDto extends OvertimeRangeDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(5000) reason?: string;
+  @IsOptional() @IsIn(["work", "leave"]) compensationMode?: "work" | "leave";
+  @IsOptional() @IsBoolean() attendanceCloseRequested?: boolean;
+}
+
+export class OvertimeRangesDto {
+  @ApiProperty({ type: [OvertimeRangeDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(10)
+  @ValidateNested({ each: true })
+  @Type(() => OvertimeRangeDto)
+  ranges!: OvertimeRangeDto[];
+
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(5000) reason?: string;
+  @IsOptional() @IsIn(["work", "leave"]) compensationMode?: "work" | "leave";
+  @IsOptional() @IsBoolean() attendanceCloseRequested?: boolean;
 }
 
 // LV-20: explanation of a missing / wrong check-in or check-out. At least one time is required.
 export class CheckinOutPayloadDto {
+  @IsOptional() @IsString() @MaxLength(5000) description?: string;
   @ApiProperty({ example: "2026-12-01" }) @Matches(DATE) date!: string;
   @ApiPropertyOptional({ example: "08:00" }) @IsOptional() @Matches(TIME) checkIn?: string;
   @ApiPropertyOptional({ example: "17:00" }) @IsOptional() @Matches(TIME) checkOut?: string;
@@ -50,7 +75,9 @@ export class CheckinOutPayloadDto {
 // LV-19: work another shift on a date.
 export class ShiftChangePayloadDto {
   @ApiProperty({ example: "2026-12-01" }) @Matches(DATE) date!: string;
-  @ApiProperty({ description: "The shift to work instead." }) @IsString() toShiftId!: string;
+  @ApiPropertyOptional({ description: "The shift to work instead for a change on the same day." }) @IsOptional() @IsString() toShiftId?: string;
+  @IsOptional() @IsDateString({ strict: true }) @Matches(DATE) exchangeDate?: string;
+  @IsOptional() @IsString() @MaxLength(100) colleagueId?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(5000) reason?: string;
 }
 
@@ -63,6 +90,7 @@ export class ResignationPayloadDto {
 
 export class RequestOptionsQueryDto {
   @ApiProperty({ example: "2026-12-01" }) @Matches(DATE) date!: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() employeeId?: string;
 }
 
 export class TripRangeDto {
@@ -72,8 +100,17 @@ export class TripRangeDto {
   @ApiPropertyOptional({ example: "12:00", description: "Back at this time on the last day (else the whole day)." }) @IsOptional() @Matches(TIME) toTime?: string;
 }
 
-// LV-22: business trip.
+class BusinessTripChargeDto {
+  @IsString() @MaxLength(200) name!: string;
+  @IsInt() @Min(0) @Max(10_000_000_000) amount!: number;
+}
+
+// LV-22 / LV-35: business trip.
 export class BusinessTripPayloadDto {
+  @IsOptional() @IsString() @MaxLength(300) address?: string;
+  @IsOptional() @IsString() @MaxLength(1000) tripReason?: string;
+  @IsOptional() @IsString() @MaxLength(300) attendanceLocation?: string;
+  @IsOptional() @IsBoolean() attendanceCloseRequested?: boolean;
   @ApiProperty({ type: [TripRangeDto] })
   @IsArray()
   @ArrayMinSize(1)
@@ -82,8 +119,19 @@ export class BusinessTripPayloadDto {
   @Type(() => TripRangeDto)
   ranges!: TripRangeDto[];
 
+  @ApiPropertyOptional({ enum: ["domestic", "international"] }) @IsOptional() @IsIn(["domestic", "international"])
+  travelType?: "domestic" | "international";
   @ApiProperty({ example: "Đà Nẵng" }) @IsString() @MaxLength(300) destination!: string;
   @ApiProperty({ example: "Gặp đối tác, khảo sát cửa hàng" }) @IsString() @MaxLength(5000) purpose!: string;
   @ApiPropertyOptional({ example: "Máy bay" }) @IsOptional() @IsString() @MaxLength(200) transport?: string;
   @ApiPropertyOptional({ example: 5000000, description: "Estimated cost in VND." }) @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(10_000_000_000) estimatedCost?: number;
+
+  @IsOptional() @IsArray() @ArrayMaxSize(30) @ValidateNested({ each: true }) @Type(() => BusinessTripChargeDto)
+  charges?: BusinessTripChargeDto[];
+}
+
+export class ShiftChangeEntriesDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(10) @ValidateNested({ each: true }) @Type(() => ShiftChangePayloadDto)
+  entries!: ShiftChangePayloadDto[];
+  @IsOptional() @IsString() @MaxLength(5000) reason?: string;
 }

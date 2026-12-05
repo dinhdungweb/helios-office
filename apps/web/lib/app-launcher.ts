@@ -16,7 +16,7 @@ export function getLauncherDestinations(account: CurrentSessionUser["account"] |
   const canViewTimesheet = isAdmin || ATTENDANCE_READ.some((key) => keys.includes(key));
 
   return {
-    requests: canViewAllRequests ? "/user/requests?box=all" : "/user/requests",
+    requests: canViewAllRequests ? "/user/requests?box=all" : "/user/requests?box=mine",
     personnel: canViewPersonnelBoard(isAdmin, keys) ? "/apps/personnel/board" : undefined,
     attendance: canViewTimesheet ? "/user/attendance/timesheet" : "/user/attendance",
     payroll: canViewPayrollCycles(account) ? payrollCyclePath : undefined

@@ -330,7 +330,7 @@ function UserPayroll() {
 
 // The request list and leave form live on their own pages since they read real data (Phase 3).
 function UserRequests(): never {
-  redirect("/user/requests");
+  redirect("/user/requests?box=mine");
 }
 
 function UserLeaveCreate(): never {

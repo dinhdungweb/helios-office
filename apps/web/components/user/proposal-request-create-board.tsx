@@ -1,8 +1,10 @@
 "use client";
 
+import { RequestDateField } from "./request-date-time-fields";
+import { RequestSelectField, RequestTextArea } from "./request-fields";
+
 import { useState } from "react";
-import { CollapseButton } from "@/components/user/collapse-button";
-import { RequestFormFooter, useRequestSave } from "@/components/user/request-form-parts";
+import { RequestFormFooter, RequestFormHeading, useRequestSave } from "@/components/user/request-form-parts";
 import { Plus, X } from "@/lib/icons";
 import { PROPOSAL_KIND_LABEL, formatMoney, type ProposalKind, type ProposalPayload, type RequestDetail } from "@/lib/request-format";
 
@@ -26,7 +28,7 @@ export function ProposalRequestCreateBoard({ request, loadError }: { request?: R
   const [payee, setPayee] = useState(initial?.payee ?? "");
   const [paymentDetails, setPaymentDetails] = useState(initial?.paymentDetails ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
-  const { save, saving, error, setError } = useRequestSave("proposal", request, loadError);
+  const { save, saving, error, setError, attachments } = useRequestSave("proposal", request, loadError);
 
   const amountOf = (item: Item) => {
     const quantity = number(item.quantity);
@@ -66,35 +68,18 @@ export function ProposalRequestCreateBoard({ request, loadError }: { request?: R
           send(true);
         }}
       >
-        <section className="leave-create-section" aria-labelledby="proposal-general-title">
-          <header className="leave-create-section-header">
-            <CollapseButton className="leave-create-collapse" label="Thông tin chung" />
-            <h2 id="proposal-general-title">{request ? `Đơn ${request.code}` : "Thông tin chung"}</h2>
-          </header>
+        <section className="leave-create-section leave-create-section--proposal" aria-labelledby="proposal-general-title">
+          <RequestFormHeading id="proposal-general-title" request={request} />
 
           <div className="leave-create-grid leave-create-grid--summary">
-            <label className="leave-field">
-              <span>
-                Loại đề xuất <strong>*</strong>
-              </span>
-              <select className="leave-control" value={kind} onChange={(event) => setKind(event.target.value as ProposalKind)} aria-label="Loại đề xuất">
-                {(Object.keys(PROPOSAL_KIND_LABEL) as ProposalKind[]).map((value) => (
-                  <option key={value} value={value}>
-                    {PROPOSAL_KIND_LABEL[value]}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <RequestSelectField label="Loại đề xuất" options={Object.entries(PROPOSAL_KIND_LABEL).map(([value, label]) => ({ value, label }))} placeholder="Chọn loại đề xuất" value={kind} onValueChange={(value) => setKind(value as ProposalKind)} required />
             <label className="leave-field leave-field--wide">
               <span>
                 Tiêu đề <strong>*</strong>
               </span>
               <input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={200} placeholder="Ví dụ: Mua laptop cho nhân viên mới" aria-label="Tiêu đề đề xuất" required />
             </label>
-            <label className="leave-field">
-              <span>Cần trước ngày</span>
-              <input type="date" value={neededBy} onChange={(event) => setNeededBy(event.target.value)} aria-label="Cần trước ngày" />
-            </label>
+            <RequestDateField label="Cần trước ngày" value={neededBy} onValueChange={(value) => setNeededBy(value)} ariaLabel="Cần trước ngày" />
           </div>
 
           {kind === "payment" || kind === "purchase" ? (
@@ -112,68 +97,67 @@ export function ProposalRequestCreateBoard({ request, loadError }: { request?: R
             </div>
           ) : null}
 
-          <table className="requests-table proposal-items-table" aria-label="Hạng mục đề xuất">
-            <thead>
-              <tr>
-                <th scope="col">Hạng mục *</th>
-                <th scope="col">Số lượng</th>
-                <th scope="col">Đơn vị</th>
-                <th scope="col">Đơn giá (VND)</th>
-                <th scope="col">Thành tiền</th>
-                <th scope="col">Ghi chú</th>
-                <th scope="col" />
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((item, index) => (
-                <tr key={item.key}>
-                  <td>
-                    <input value={item.name} onChange={(event) => update(item.key, { name: event.target.value })} maxLength={300} aria-label={`Tên hạng mục ${index + 1}`} />
-                  </td>
-                  <td>
-                    <input value={item.quantity} onChange={(event) => update(item.key, { quantity: event.target.value })} inputMode="decimal" aria-label={`Số lượng hạng mục ${index + 1}`} />
-                  </td>
-                  <td>
-                    <input value={item.unit} onChange={(event) => update(item.key, { unit: event.target.value })} maxLength={30} aria-label={`Đơn vị hạng mục ${index + 1}`} />
-                  </td>
-                  <td>
-                    <input value={item.unitPrice} onChange={(event) => update(item.key, { unitPrice: event.target.value })} inputMode="numeric" aria-label={`Đơn giá hạng mục ${index + 1}`} />
-                  </td>
-                  <td>{formatMoney(amountOf(item))}</td>
-                  <td>
-                    <input value={item.note} onChange={(event) => update(item.key, { note: event.target.value })} maxLength={1000} aria-label={`Ghi chú hạng mục ${index + 1}`} />
-                  </td>
-                  <td>
-                    <button className="icon-button" type="button" aria-label={`Xoá hạng mục ${index + 1}`} disabled={items.length === 1} onClick={() => setItems((current) => current.filter((other) => other.key !== item.key))}>
-                      <X size={16} weight="duotone" aria-hidden="true" />
-                    </button>
-                  </td>
+          <div className="proposal-items-scroll">
+            <table className="requests-table proposal-items-table" aria-label="Hạng mục đề xuất">
+              <thead>
+                <tr>
+                  <th scope="col">Hạng mục *</th>
+                  <th scope="col">Số lượng</th>
+                  <th scope="col">Đơn vị</th>
+                  <th scope="col">Đơn giá (VND)</th>
+                  <th scope="col">Thành tiền</th>
+                  <th scope="col">Ghi chú</th>
+                  <th scope="col" />
                 </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr>
-                <th scope="row" colSpan={4}>
-                  Tổng cộng
-                </th>
-                <td>
-                  <strong>{formatMoney(total)}</strong>
-                </td>
-                <td colSpan={2} />
-              </tr>
-            </tfoot>
-          </table>
+              </thead>
+              <tbody>
+                {items.map((item, index) => (
+                  <tr key={item.key}>
+                    <td>
+                      <input value={item.name} onChange={(event) => update(item.key, { name: event.target.value })} maxLength={300} aria-label={`Tên hạng mục ${index + 1}`} />
+                    </td>
+                    <td>
+                      <input value={item.quantity} onChange={(event) => update(item.key, { quantity: event.target.value })} inputMode="decimal" aria-label={`Số lượng hạng mục ${index + 1}`} />
+                    </td>
+                    <td>
+                      <input value={item.unit} onChange={(event) => update(item.key, { unit: event.target.value })} maxLength={30} aria-label={`Đơn vị hạng mục ${index + 1}`} />
+                    </td>
+                    <td>
+                      <input value={item.unitPrice} onChange={(event) => update(item.key, { unitPrice: event.target.value })} inputMode="numeric" aria-label={`Đơn giá hạng mục ${index + 1}`} />
+                    </td>
+                    <td>{formatMoney(amountOf(item))}</td>
+                    <td>
+                      <input value={item.note} onChange={(event) => update(item.key, { note: event.target.value })} maxLength={1000} aria-label={`Ghi chú hạng mục ${index + 1}`} />
+                    </td>
+                    <td>
+                      <button className="icon-button" type="button" aria-label={`Xoá hạng mục ${index + 1}`} disabled={items.length === 1} onClick={() => setItems((current) => current.filter((other) => other.key !== item.key))}>
+                        <X size={16} weight="duotone" aria-hidden="true" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row" colSpan={4}>
+                    Tổng cộng
+                  </th>
+                  <td>
+                    <strong>{formatMoney(total)}</strong>
+                  </td>
+                  <td colSpan={2} />
+                </tr>
+              </tfoot>
+            </table>
+          </div>
           <button className="leave-add-time" type="button" aria-label="Thêm hạng mục" disabled={items.length >= 50} onClick={() => setItems((current) => [...current, blank(Math.max(...current.map((item) => item.key)) + 1)])}>
             <Plus size={18} weight="duotone" aria-hidden="true" />
           </button>
 
-          <label className="leave-field leave-description">
-            <span>Mô tả / lý do</span>
-            <textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={5000} placeholder="Vì sao cần, dùng cho việc gì" aria-label="Mô tả đề xuất" />
-          </label>
+          <RequestTextArea label="Mô tả / lý do" value={description} onValueChange={setDescription} placeholder="Vì sao cần, dùng cho việc gì" />
         </section>
 
-        <RequestFormFooter saving={saving} onDraft={() => send(false)} request={request} error={error} />
+        <RequestFormFooter attachments={attachments} saving={saving} onDraft={() => send(false)} request={request} error={error} />
       </form>
     </main>
   );

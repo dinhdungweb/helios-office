@@ -22,7 +22,7 @@ export type AbsenceKind = "company" | "personal";
 export const ABSENCE_KIND_LABEL: Record<AbsenceKind, string> = { company: "Việc công ty", personal: "Việc riêng" };
 
 export type AbsenceRange = { date: string; fromTime: string; toTime: string; minutes: number };
-export type AbsencePayload = { kind: AbsenceKind; kindLabel: string; ranges: AbsenceRange[]; reason: string | null };
+export type AbsencePayload = { kind: AbsenceKind; kindLabel: string; ranges: AbsenceRange[]; reason: string | null; attendanceCloseRequested?: boolean };
 
 export function absencePayloadOf(request: Pick<Request, "payload">): AbsencePayload {
   const payload = (request.payload ?? {}) as Partial<AbsencePayload>;
@@ -82,7 +82,7 @@ export class AbsenceRequestHandler implements RequestTypeHandler<AbsencePayload>
     await assertPeriodsOpen(tx, ranges.map((range) => range.date), "đơn vắng mặt");
 
     const minutes = ranges.reduce((sum, range) => sum + range.minutes, 0);
-    const payload: AbsencePayload = { kind: dto.kind, kindLabel: ABSENCE_KIND_LABEL[dto.kind], ranges, reason: dto.reason?.trim() || null };
+    const payload: AbsencePayload = { attendanceCloseRequested: dto.attendanceCloseRequested === true, kind: dto.kind, kindLabel: ABSENCE_KIND_LABEL[dto.kind], ranges, reason: dto.reason?.trim() || null };
     return {
       payload,
       summary: {

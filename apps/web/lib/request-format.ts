@@ -57,7 +57,15 @@ export type RequestStep = {
 };
 
 export type LeaveDay = { date: string; minutes: number; units: number };
-export type LeaveRange = { fromDate: string; toDate: string; fromTime?: string | null; toTime?: string | null };
+export type LeaveHalf = "first" | "second";
+export type RequestCreationTarget = { id: string; code: string; fullName: string; department: { name: string } };
+export type RequestCreationResult = { id: string; code: string };
+export type RequestCloudFile = { id: string; fileName: string; size: number; mimeType: string };
+export type RequestFormField = { key: string; label: string; kind: "text" | "number" | "date" | "choice"; required: boolean; options: string[] };
+export type RequestRelatedItem = { id: string; code: string; title: string };
+export type StoredRequestExtras = { fields: Array<{ key: string; label: string; value: string }>; relatedRequestIds: string[] };
+export type WorkRegimeReason = { code: string; label: string; late: number; early: number; total: number };
+export type LeaveRange = { fromDate: string; toDate: string; fromTime?: string | null; toTime?: string | null; fromHalf?: LeaveHalf; toHalf?: LeaveHalf };
 
 export type LeavePayload = {
   leaveTypeCode: string;
@@ -66,6 +74,7 @@ export type LeavePayload = {
   deductsBalance: boolean;
   ranges: LeaveRange[];
   reason: string | null;
+  descriptionFormat?: "markdown";
   days: LeaveDay[];
 };
 
@@ -81,7 +90,7 @@ export type WorkflowDiagram = {
 };
 
 export type RequestDetail = RequestSummary & {
-  payload: Partial<LeavePayload> & Record<string, unknown>;
+  payload: Partial<LeavePayload> & { formExtras?: StoredRequestExtras; compensatory?: CompensatoryCredit } & Record<string, unknown>;
   requester: Person;
   workflow: { id: string; name: string; version: number } | null;
   workflowDiagram?: WorkflowDiagram | null;
@@ -236,6 +245,9 @@ export const REQUEST_FORM_SLUG: Record<string, string> = {
   overtime: "overtime",
   checkin_out: "checkin-out",
   shift_change: "shift-change",
+  shift_extension: "shift-extension",
+  shift_registration: "shift-registration",
+  work_regime: "work-regime",
   resignation: "resignation",
   business_trip: "business-trip",
   proposal: "proposal",
@@ -248,9 +260,21 @@ export function requestTypeOfSlug(slug: string | undefined) {
   return entry?.[0] ?? null;
 }
 
-export type AbsencePayload = { kind: "company" | "personal"; kindLabel: string; ranges: Array<{ date: string; fromTime: string; toTime: string; minutes: number }>; reason: string | null };
-export type OvertimePayload = { date: string; fromTime: string; toTime: string; overnight: boolean; minutes: number; kind: "weekday" | "day_off" | "holiday"; kindLabel: string; shiftCode: string | null; reason: string | null };
+export type AbsencePayload = { attendanceCloseRequested?: boolean; kind: "company" | "personal"; kindLabel: string; ranges: Array<{ date: string; fromTime: string; toTime: string; minutes: number }>; reason: string | null };
+export type OvertimeRange = {
+  rowReason?: string; attendanceLocation?: string; attendancePosition?: string; note?: string; date: string; fromTime: string; toTime: string; overnight: boolean; minutes: number; kind: "weekday" | "day_off" | "holiday"; kindLabel: string; shiftCode: string | null };
+export type OvertimeCompensationPolicy = { leaveTypeId: string; minutesPerDay: number };
+export type OvertimeLimits = Partial<Record<"day" | "week" | "month" | "year", number>>;
+export type CompensatoryCredit = OvertimeCompensationPolicy & { leaveTypeName: string; credits: Array<{ year: number; units: number }> };
+export type OvertimePayload = Omit<OvertimeRange, "kind"> & {
+  kind: OvertimeRange["kind"] | "mixed";
+  reason: string | null;
+  ranges?: OvertimeRange[];
+  compensatory?: CompensatoryCredit;
+  attendanceCloseRequested?: boolean;
+};
 export type CheckinOutPayload = {
+  description?: string;
   date: string;
   checkIn: string | null;
   checkOut: string | null;
@@ -260,7 +284,8 @@ export type CheckinOutPayload = {
   reason: string | null;
 };
 export type ShiftRef = { id: string; code: string; name: string };
-export type ShiftChangePayload = { date: string; fromShift: ShiftRef | null; toShift: ShiftRef; reason: string | null };
+export type ShiftChangeEntry = { date: string; fromShift: ShiftRef | null; toShift: ShiftRef; reason: string | null; exchange?: { employeeId: string; employeeName?: string; date: string } };
+export type ShiftChangePayload = ShiftChangeEntry & { entries?: ShiftChangeEntry[] };
 export type ResignationPayload = { lastWorkingDate: string; noticeDays: number; reason: string; handover: string | null };
 
 export type RequestOptions = {
@@ -271,6 +296,8 @@ export type RequestOptions = {
   recorded: { checkIn: string | null; checkOut: string | null; status: string | null; workUnits: number } | null;
   shifts: Array<ShiftRef & { startMinute: number; endMinute: number }>;
 };
+
+export type ShiftExchangeOptions = { people: Array<Pick<RequestCreationTarget, "id" | "code" | "fullName">>; shift: RequestOptions["shift"]; employed: boolean };
 
 export function minuteLabel(minute: number) {
   const value = ((minute % 1440) + 1440) % 1440;
@@ -331,8 +358,11 @@ export const REQUEST_TYPE_OPTIONS: Array<{ type: string; label: string }> = [
   { type: "overtime", label: "Đơn làm thêm" },
   { type: "checkin_out", label: "Đơn giải trình chấm công" },
   { type: "shift_change", label: "Đơn đổi ca" },
+  { type: "shift_extension", label: "Đơn tăng ca" },
+  { type: "shift_registration", label: "Đơn đăng ký ca" },
   { type: "resignation", label: "Đơn xin thôi việc" },
   { type: "business_trip", label: "Đơn công tác" },
+  { type: "work_regime", label: "Đơn làm theo chế độ" },
   { type: "proposal", label: "Đề xuất" },
   { type: "personnel_decision", label: "Quyết định nhân sự" },
   { type: "profile_change", label: "Đề nghị cập nhật hồ sơ" }
@@ -340,13 +370,21 @@ export const REQUEST_TYPE_OPTIONS: Array<{ type: string; label: string }> = [
 
 // Phase 3b task 12: business trips (LV-22), proposals (LV-23), department leave calendar (LV-25).
 export type BusinessTripPayload = {
+  address?: string;
+  tripReason?: string;
+  attendanceLocation?: string;
+  attendanceCloseRequested?: boolean;
   ranges: Array<{ fromDate: string; toDate: string; fromTime: string | null; toTime: string | null }>;
   days: Array<{ date: string; fromTime: string | null; toTime: string | null; shiftCode: string }>;
+  travelType?: "domestic" | "international";
   destination: string;
   purpose: string;
   transport: string | null;
   estimatedCost: number | null;
+  charges?: Array<{ name: string; amount: number }>;
 };
+
+export const BUSINESS_TRIP_TYPES = { domestic: "Công tác trong nước", international: "Công tác nước ngoài" };
 
 export type ProposalKind = "purchase" | "advance" | "payment" | "other";
 export const PROPOSAL_KIND_LABEL: Record<ProposalKind, string> = { purchase: "Đề xuất mua sắm", advance: "Đề nghị tạm ứng", payment: "Đề nghị thanh toán", other: "Đề xuất khác" };

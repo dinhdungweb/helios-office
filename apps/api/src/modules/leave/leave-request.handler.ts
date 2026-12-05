@@ -20,6 +20,7 @@ export type LeavePayload = {
   deductsBalance: boolean;
   ranges: LeaveRange[];
   reason: string | null;
+  descriptionFormat?: "markdown";
   days: LeaveDay[];
 };
 
@@ -101,8 +102,16 @@ export class LeaveRequestHandler implements RequestTypeHandler<LeavePayload>, On
       leaveTypeName: leaveType.name,
       paid: leaveType.paid,
       deductsBalance: leaveType.deductsBalance,
-      ranges: dto.ranges.map((range) => ({ fromDate: range.fromDate, toDate: range.toDate, fromTime: range.fromTime ?? null, toTime: range.toTime ?? null })),
+      ranges: dto.ranges.map((range) => ({
+        fromDate: range.fromDate,
+        toDate: range.toDate,
+        fromTime: range.fromTime ?? null,
+        toTime: range.toTime ?? null,
+        ...(range.fromHalf ? { fromHalf: range.fromHalf } : {}),
+        ...(range.toHalf ? { toHalf: range.toHalf } : {})
+      })),
       reason: dto.reason?.trim() || null,
+      ...(dto.descriptionFormat === "markdown" && dto.reason?.trim() ? { descriptionFormat: dto.descriptionFormat } : {}),
       days: computed.days
     };
     return {
@@ -164,7 +173,9 @@ export class LeaveRequestHandler implements RequestTypeHandler<LeavePayload>, On
     const timeZone = policy?.timezone ?? "Asia/Ho_Chi_Minh";
     await context.tx.attendanceAdjustment.createMany({
       data: payload.days.map((day) => {
-        const window = leaveWindow(payload.ranges, day.date, timeZone);
+        const window = day.window
+          ? { start: new Date(zonedInstant(day.date, day.window.start, timeZone)), end: new Date(zonedInstant(day.date, day.window.end, timeZone)) }
+          : leaveWindow(payload.ranges, day.date, timeZone);
         return {
           employeeId: request.requesterId,
           workDate: new Date(`${day.date}T00:00:00.000Z`),
@@ -231,12 +242,12 @@ export class LeaveRequestHandler implements RequestTypeHandler<LeavePayload>, On
       select: { code: true, payload: true }
     });
     for (const other of others) {
-      const taken = new Map(leavePayloadOf(other).days.map((day) => [day.date, day.minutes]));
+      const taken = new Map(leavePayloadOf(other).days.map((day) => [day.date, day]));
       for (const day of days) {
         const already = taken.get(day.date);
-        if (already === undefined) continue;
+        if (!already) continue;
         const shift = shiftOn(day.date);
-        if (!shift || already + day.minutes > shift.requiredMinutes) {
+        if (!shift || (day.half && already.half === day.half) || already.minutes + day.minutes > shift.requiredMinutes) {
           throw new BadRequestException(`Ngày ${day.date} đã có đơn nghỉ ${other.code}.`);
         }
       }

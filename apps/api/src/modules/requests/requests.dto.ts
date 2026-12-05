@@ -30,6 +30,24 @@ export class CreateRequestDto {
   followerIds?: string[];
 }
 
+export class CreateOnBehalfDto extends CreateRequestDto {
+  @ApiProperty({ type: [String] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(25)
+  @IsString({ each: true })
+  employeeIds!: string[];
+}
+
+export class SubmitOnBehalfDto {
+  @ApiProperty({ type: [String] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(25)
+  @IsString({ each: true })
+  requestIds!: string[];
+}
+
 export class UpdateRequestDto {
   @ApiProperty()
   @IsObject()

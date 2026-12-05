@@ -3,7 +3,15 @@ import { MINUTES_PER_DAY, offsetFromStart, shiftLengthMinutes } from "../shifts/
 
 // Leave rules (docs/design/approval-engine.md §7). Pure; dates are YYYY-MM-DD in the company zone.
 
-export type LeaveRange = { fromDate: string; toDate: string; fromTime?: string | null; toTime?: string | null };
+export type LeaveHalf = "first" | "second";
+export type LeaveRange = {
+  fromDate: string;
+  toDate: string;
+  fromTime?: string | null;
+  toTime?: string | null;
+  fromHalf?: LeaveHalf | null;
+  toHalf?: LeaveHalf | null;
+};
 
 // The shift worked on a date, or null for a day off / holiday.
 export type LeaveDayShift = {
@@ -16,7 +24,13 @@ export type LeaveDayShift = {
   flexible: boolean;
 };
 
-export type LeaveDay = { date: string; minutes: number; units: number };
+export type LeaveDay = {
+  date: string;
+  minutes: number;
+  units: number;
+  half?: LeaveHalf;
+  window?: { start: number; end: number };
+};
 
 export type MinUnit = "day" | "half_day" | "hour";
 
@@ -66,6 +80,20 @@ function coveredMinutes(shift: LeaveDayShift, fromMinute: number | null, toMinut
 
 export type LeaveUnitsResult = { days: LeaveDay[]; total: number; errors: string[] };
 
+function halfShift(shift: LeaveDayShift, half: LeaveHalf) {
+  const middle = Math.floor(shift.requiredMinutes / 2);
+  const minutes = half === "first" ? middle : shift.requiredMinutes - middle;
+  if (shift.flexible) return { minutes, half };
+
+  const length = shiftLengthMinutes(shift.startMinute, shift.endMinute);
+  const breakStart = shift.breakStartMinute === null ? length : offsetFromStart(shift.startMinute, shift.breakStartMinute);
+  const breakEnd = shift.breakEndMinute === null ? length : offsetFromStart(shift.startMinute, shift.breakEndMinute);
+  const breakLength = breakEnd - breakStart;
+  const start = half === "first" ? 0 : middle + (middle >= breakStart ? breakLength : 0);
+  const end = half === "second" ? length : middle + (middle > breakStart ? breakLength : 0);
+  return { minutes, half, window: { start: shift.startMinute + start, end: shift.startMinute + end } };
+}
+
 // LV-15: how much leave a set of ranges takes, by the shifts worked on those dates. Days off and
 // holidays count zero. `minUnit` rounds each day: whole days, halves, or exact hours.
 export function leaveUnits(ranges: LeaveRange[], shiftOn: (date: string) => LeaveDayShift | null, minUnit: MinUnit): LeaveUnitsResult {
@@ -79,6 +107,14 @@ export function leaveUnits(ranges: LeaveRange[], shiftOn: (date: string) => Leav
     }
     const fromMinute = parseTime(range.fromTime);
     const toMinute = parseTime(range.toTime);
+    if ((range.fromHalf || range.toHalf) && (range.fromTime || range.toTime)) {
+      errors.push("Mỗi khoảng nghỉ chỉ chọn theo ca hoặc theo giờ.");
+      continue;
+    }
+    if (range.fromDate === range.toDate && range.fromHalf === "second" && range.toHalf === "first") {
+      errors.push(`Ngày ${range.fromDate}: ca kết thúc phải từ ca bắt đầu trở đi.`);
+      continue;
+    }
     if ((range.fromTime && fromMinute === null) || (range.toTime && toMinute === null)) {
       errors.push("Giờ nghỉ phải theo dạng HH:mm.");
       continue;
@@ -87,10 +123,13 @@ export function leaveUnits(ranges: LeaveRange[], shiftOn: (date: string) => Leav
     for (let date = range.fromDate; date <= range.toDate; date = addDays(date, 1)) {
       const shift = shiftOn(date);
       if (!shift || shift.requiredMinutes <= 0) continue;
-      const minutes = coveredMinutes(shift, date === range.fromDate ? fromMinute : null, date === range.toDate ? toMinute : null);
+      const fromDayHalf = date === range.fromDate ? range.fromHalf : null;
+      const toDayHalf = date === range.toDate ? range.toHalf : null;
+      const partial = fromDayHalf === "second" ? halfShift(shift, "second") : toDayHalf === "first" ? halfShift(shift, "first") : null;
+      const minutes = partial?.minutes ?? coveredMinutes(shift, date === range.fromDate ? fromMinute : null, date === range.toDate ? toMinute : null);
       if (minutes <= 0) continue;
 
-      const fraction = minutes / shift.requiredMinutes;
+      const fraction = partial ? 0.5 : minutes / shift.requiredMinutes;
       let units: number;
       if (minUnit === "day") {
         if (fraction < 1) errors.push(`Loại nghỉ này chỉ nghỉ cả ngày (ngày ${date} đang chọn một phần ngày).`);
@@ -106,7 +145,7 @@ export function leaveUnits(ranges: LeaveRange[], shiftOn: (date: string) => Leav
         errors.push(`Ngày ${date} bị chọn trùng ở hai khoảng thời gian.`);
         continue;
       }
-      byDate.set(date, { date, minutes, units });
+      byDate.set(date, { ...partial, date, minutes, units });
     }
   }
 

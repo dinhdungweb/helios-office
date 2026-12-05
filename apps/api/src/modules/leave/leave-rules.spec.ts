@@ -53,6 +53,16 @@ describe("leaveUnits (LV-15)", () => {
     expect(leaveUnits([{ fromDate: "2026-12-01", toDate: "2026-12-01", fromTime: "02:00", toTime: "06:00" }], schedule(night), "half_day").total).toBe(0.5);
   });
 
+  it("calculates separate halves across dates with a break or a shift crossing midnight", () => {
+    const ranges = [{ fromDate: "2026-12-01", toDate: "2026-12-02", fromHalf: "second" as const, toHalf: "first" as const }];
+    const result = leaveUnits(ranges, (date) => date === "2026-12-01" ? office : night, "half_day");
+    expect(result.days).toEqual([
+      { date: "2026-12-01", units: 0.5, minutes: 240, half: "second", window: { start: 780, end: 1020 } },
+      { date: "2026-12-02", units: 0.5, minutes: 240, half: "first", window: { start: 1320, end: 1560 } }
+    ]);
+    expect(leaveUnits([{ ...ranges[0], toDate: ranges[0].fromDate }], schedule(), "half_day").errors[0]).toContain("ca kết thúc");
+  });
+
   it("reports overlapping ranges and reversed dates", () => {
     expect(leaveUnits([{ fromDate: "2026-12-01", toDate: "2026-12-02" }, { fromDate: "2026-12-02", toDate: "2026-12-03" }], schedule(), "half_day").errors[0]).toContain("trùng");
     expect(leaveUnits([{ fromDate: "2026-12-05", toDate: "2026-12-01" }], schedule(), "half_day").errors[0]).toContain("trước ngày bắt đầu");

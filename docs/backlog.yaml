@@ -396,6 +396,7 @@ modules:
         api: ["GET /employees"]
         ui: /apps/personnel-profile-profile
         status: done
+        note: "Bảng nhóm theo phòng ban mặc định, có bộ chọn cột, ba kiểu xem hồ sơ, nút sửa ghim và bộ lọc theo quyền. Đã đối chiếu 1Office Trial và thử trực tiếp trên Safari."
       - id: HR-02
         title: Chi tiết hồ sơ nhân sự
         api: ["GET /employees/:id"]
@@ -924,13 +925,13 @@ modules:
         api: ["POST /requests", "POST /requests/:id/submit", "GET /requests/types"]
         status: done
         depends: [AP-10]
-        note: "Thử trình duyệt 2026-11-26: khanglm tạo đơn nghỉ và gửi duyệt, quy trình mặc định giao quản lý trực tiếp"
+        note: "Thử trình duyệt 2026-11-26: khanglm tạo đơn nghỉ và gửi duyệt, quy trình mặc định giao quản lý trực tiếp. Safari 2026-12-04: dấu + → Đơn từ mở hộp chọn các loại Helios hỗ trợ, chọn loại vào thẳng form."
       - id: LV-03
         title: Danh sách đơn của tôi / cần tôi duyệt / tôi theo dõi
         api: ["GET /requests"]
         ui: /user/requests
         status: done
-        note: "Danh sách theo năm và các hộp duyệt/cá nhân/phòng ban theo quyền, số đếm từ API. Có lọc nhanh theo loại, tìm nâng cao, chọn và sắp xếp cột, phân trang, xuất CSV, chọn đơn và ba kiểu xem chi tiết. Còn nghiệp vụ Nhãn và Import đơn hàng loạt."
+        note: "05/12: điểm vào Đơn từ của nhân viên mặc định hộp của tôi; hộp được giao duyệt giữ riêng, không cấp quyền quản trị. Đối chiếu live Trial đủ 10 form, dùng chung lịch/giờ, danh mục, đính kèm, liên kết và thanh thao tác. Danh sách theo năm và các hộp duyệt/cá nhân/phòng ban theo quyền, số đếm từ API. Có lọc nhanh theo loại, tìm nâng cao, chọn và sắp xếp cột, phân trang, xuất CSV, chọn đơn và ba kiểu xem chi tiết. Còn nghiệp vụ Nhãn và Import đơn hàng loạt."
       - id: LV-04
         title: Chi tiết đơn
         api: ["GET /requests/:id"]
@@ -999,7 +1000,7 @@ modules:
         title: Form đơn nghỉ phép nối API
         ui: /user/requests/new
         status: done
-        note: "Form nối API: loại nghỉ, nhiều khoảng thời gian, xem trước số ngày theo ca và quỹ phép còn lại, lưu nháp / gửi duyệt. Thử trình duyệt: chiều 02/12 + 03/12 = 1,5 ngày"
+        note: "Form nối API: lý do, tính công, chọn nửa ca theo ngày, nhiều khoảng, xem trước số ngày và quỹ phép, lưu nháp / gửi duyệt và tệp đính kèm. Loại nghỉ theo giờ và bản nháp cũ vẫn hỗ trợ giờ. Safari dev 2026-12-04 đã xác nhận xem trước 0,5 ngày."
         depends: [LV-02]
       - id: LV-17
         title: Form vắng mặt / ra ngoài nối API
@@ -1011,7 +1012,7 @@ modules:
         title: Form làm thêm giờ (OT) nối API
         ui: /user/requests/new?type=overtime
         status: done
-        note: "Loại overtime (LT): ngày + giờ (qua nửa đêm được), loại ngày thường / nghỉ / lễ lấy từ lịch ca; chặn giờ trong ca, trùng đơn khác, dưới 15 phút, quá 16 giờ. Duyệt → adjustment overtime, AttendanceDay.overtimeMinutes, cột Giờ làm thêm trên bảng công và file Excel. Tính theo giờ được duyệt, chưa đối chiếu với giờ chấm thực tế"
+        note: "Loại overtime (LT): nhiều khoảng giờ, có thể qua nửa đêm, loại ngày thường / nghỉ / lễ lấy từ lịch ca. Chặn giờ trong ca, giờ trùng giữa các khoảng hoặc trùng đơn đã có, dưới 15 phút, tổng quá 16 giờ. Duyệt và hủy ghi hoặc thu hồi từng khoảng; API vẫn đọc được đơn một khoảng cũ. Chưa đối chiếu giờ được duyệt với giờ chấm thực tế."
         depends: [LV-02]
       - id: LV-19
         title: Form đổi ca nối API
@@ -1036,7 +1037,7 @@ modules:
         title: Đơn công tác
         ui: /user/requests/new?type=business-trip
         status: done
-        note: "Loại business_trip (CT): nhiều khoảng ngày, giờ đi ngày đầu / giờ về ngày cuối, nơi đến, mục đích, phương tiện, chi phí dự kiến; chỉ tính ngày có ca, tối đa 60 ngày, chặn trùng đơn công tác khác. Duyệt → adjustment business_trip mỗi ngày; engine tính như vắng mặt việc công ty phủ cả ca (hoặc từ giờ đi / đến giờ về), cờ business_trip. Điều kiện quy trình: số ngày, chi phí, nơi đến"
+        note: "Loại business_trip (CT): nhiều khoảng ngày, giờ đi ngày đầu / giờ về ngày cuối, hình thức trong nước / nước ngoài, nơi đến, mục đích, phương tiện, chi phí dự kiến. Chỉ tính ngày có ca, tối đa 60 ngày, chặn trùng đơn công tác khác. Duyệt → adjustment business_trip mỗi ngày; engine tính như vắng mặt việc công ty phủ cả ca (hoặc từ giờ đi / đến giờ về), cờ business_trip. Điều kiện quy trình: số ngày, chi phí, nơi đến"
         depends: [LV-02]
       - id: LV-23
         title: Đề xuất chung (mua sắm, tạm ứng, thanh toán) với form động
@@ -1062,6 +1063,70 @@ modules:
         status: todo
         depends: [LV-23]
         note: "Tách từ LV-23 khi làm Phase 3b task 12: LV-23 có các loại cố định với bảng hạng mục; trình tạo mẫu (trường, kiểu, bắt buộc) để sau"
+      - id: LV-27
+        title: Tạo đơn hộ một hoặc nhiều nhân viên theo phạm vi quản lý
+        phase: 9
+        status: done
+        depends: [LV-02, LV-08]
+        api: ["GET /requests/creation-targets", "POST /requests/on-behalf", "POST /requests/on-behalf/submit"]
+        note: "Giữ người được tạo hộ là chủ đơn và người thực hiện trong audit. Ràng buộc quyền quản lý Đơn từ và phạm vi dữ liệu hiện hành. Một lần tạo nhiều đơn, đính kèm, gửi lô nháp có kiểm tra lại phạm vi. Đã thử mã ngoài phạm vi và giữ đúng chủ đơn qua API dev."
+      - id: LV-28
+        title: Đăng ký ca và tăng ca theo ca được cấu hình
+        phase: 9
+        status: partial
+        depends: [AT-07, LV-18, LV-19]
+        ui: ["/user/requests/new?type=shift-extension", "/user/requests/new?type=shift-registration"]
+        note: "Tăng ca lấy ca mẫu, bỏ giờ nghỉ giữa ca, ghi nhiều khoảng OT ngoài ca chính và hỗ trợ mô tả có định dạng. Đăng ký ca theo ngày cố định hoặc theo khoảng ngày, ghi lịch ngày chưa có ca. Còn nhiều ca chính cùng ngày, nghỉ bù và chốt theo quy tắc cấu hình riêng."
+      - id: LV-29
+        title: Đơn làm theo chế độ
+        phase: 9
+        status: done
+        depends: [LV-02, AT-05]
+        api: ["GET /work-regime-reasons", "PUT /work-regime-reasons"]
+        ui: ["/user/requests/new?type=work-regime", "/user/requests/settings/work-regime-reasons"]
+        note: "Danh mục lý do có hạn mức. Form nhập thời lượng HH:mm cho đi muộn/về sớm hoặc tổng linh hoạt. Duyệt tạo điều chỉnh miễn vi phạm trong hạn mức của ca cố định; giữ giờ thực làm và yêu cầu chấm công. Cấu hình lý do do người có quyền thiết lập chấm công quản lý."
+      - id: LV-30
+        title: Chọn tệp từ thư viện tài liệu cho đơn
+        phase: 9
+        status: done
+        depends: [LV-08]
+        api: ["GET /requests/cloud-files", "GET /requests/cloud-files/:id/content"]
+        note: "Chọn lại tệp đã tải trong phân hệ Đơn từ khi tài khoản vẫn có quyền đọc. Sao tệp qua luồng đính kèm hiện có. API dev đã kiểm tra nội dung và từ chối tài khoản khác."
+      - id: LV-31
+        title: Cấu hình trường bổ sung theo loại đơn
+        phase: 9
+        status: done
+        depends: [LV-02]
+        api: ["GET /request-form-fields/:type", "PUT /request-form-fields/:type"]
+        ui: /user/requests/settings/form-fields
+        note: "Quản trị cấu hình theo loại đơn. Hỗ trợ văn bản, số, ngày, danh sách, bắt buộc. Lưu nhãn và giá trị trên đơn, giữ trường cũ khi cấu hình gỡ trường. Cấu hình có audit."
+      - id: LV-32
+        title: Liên kết đơn từ liên quan khi tạo đơn
+        phase: 9
+        status: done
+        depends: [LV-02, LV-04]
+        note: "Chọn đơn của người lập. Chi tiết chỉ tải bản ghi liên kết khi người xem có quyền xem bản ghi đó. Công việc, dự án và dữ liệu CRM thuộc phạm vi phân hệ tương ứng."
+      - id: LV-33
+        title: Đổi ca giữa hai ngày hoặc với đồng nghiệp
+        phase: 9
+        status: done
+        depends: [LV-19, AT-07]
+        api: ["GET /attendance-requests/swap-options"]
+        note: "Đổi ca của chính mình hỗ trợ nhiều ngày trong một đơn, kiểm tra trùng, lưu từng lịch trước khi duyệt để hoàn tác. Hoán đổi hai lịch của chính mình hoặc với đồng nghiệp cùng phòng vẫn gồm một cặp trong mỗi đơn. Người có ca đổi xác nhận trực tiếp trước quy trình duyệt. Ghi và hoàn tác hai ca trong một giao dịch, chặn kỳ đã chốt và lịch bị sửa sau đó."
+      - id: LV-34
+        title: Làm thêm tính nghỉ bù và yêu cầu chốt theo cấu hình
+        phase: 9
+        status: done
+        depends: [LV-18, LV-28]
+        api: ["GET /attendance-requests/overtime-policy", "PUT /attendance-requests/overtime-policy", "GET /attendance-requests/overtime-allowance"]
+        ui: /user/requests/settings/overtime-policy
+        note: "Làm thêm và tăng ca có thể ghi giờ tính công hoặc cộng nghỉ bù theo quỹ và tỷ lệ đã cấu hình. Có thu hồi qua sổ cái, giờ còn theo ngày/tuần/tháng/năm và kiểm tra lại khi gửi. Yêu cầu chốt công đi cùng dữ liệu quy trình. Chốt kỳ vẫn theo phân quyền bảng công."
+      - id: LV-35
+        title: Kê phụ phí công tác theo hạng mục
+        phase: 9
+        status: done
+        depends: [LV-22]
+        note: "Nhiều dòng phụ phí. API tính tổng tiền, lưu chi tiết và dùng tổng cho điều kiện duyệt. Đơn cũ đọc được số tiền dự kiến."
 
   # ---------------------------------------------------------------------------
   - code: AP

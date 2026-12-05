@@ -1248,6 +1248,7 @@ enum AttendanceAdjustmentType {
   explanation
   shift_swap
   business_trip
+  work_regime
 }
 
 // A change to one work date that the engine applies last (AT-15; Phase 3 adds approved requests).

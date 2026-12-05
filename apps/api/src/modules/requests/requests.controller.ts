@@ -5,7 +5,7 @@ import { ApiConsumes, ApiBearerAuth, ApiOkResponse, ApiTags } from "@nestjs/swag
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
-import { CommentDto, CreateRequestDto, FinalRequestDecisionDto, ReasonDto, RequestFollowersDto, RequestListQueryDto, UpdateRequestDto } from "./requests.dto";
+import { CommentDto, CreateOnBehalfDto, CreateRequestDto, FinalRequestDecisionDto, ReasonDto, RequestFollowersDto, RequestListQueryDto, SubmitOnBehalfDto, UpdateRequestDto } from "./requests.dto";
 import { RequestsService } from "./requests.service";
 
 // Anyone signed in creates and follows their own requests; seeing other people's needs
@@ -33,6 +33,21 @@ export class RequestsController {
   @ApiOkResponse({ description: "Compatibility route. Use GET /directory?purpose=participants. Scheduled for removal in Phase 9." })
   participants(@CurrentUser() user: AuthenticatedUser) {
     return this.requests.participants(user);
+  }
+
+  @Get("creation-targets")
+  creationTargets(@CurrentUser() user: AuthenticatedUser, @Query("q") q?: string) {
+    return this.requests.creationTargets(user, typeof q === "string" ? q.trim().slice(0, 120) : "");
+  }
+
+  @Post("on-behalf")
+  createOnBehalf(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateOnBehalfDto) {
+    return this.requests.createOnBehalf(user, dto);
+  }
+
+  @Post("on-behalf/submit")
+  submitOnBehalf(@CurrentUser() user: AuthenticatedUser, @Body() dto: SubmitOnBehalfDto) {
+    return this.requests.submitOnBehalf(user, dto.requestIds);
   }
 
   @Patch(":id/followers")

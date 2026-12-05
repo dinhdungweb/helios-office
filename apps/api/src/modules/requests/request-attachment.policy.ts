@@ -3,13 +3,15 @@ import type { Request, StoredFile } from "@prisma/client";
 import type { FileAccessPolicy, FileOwner } from "../../common/files/file-access-policy";
 import { FilesService } from "../../common/files/files.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
+import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
+import { requestCreationScope } from "./request-creation-scope";
 
 @Injectable()
 export class RequestAttachmentPolicy implements FileAccessPolicy, OnModuleInit {
   readonly purpose = "request_attachment";
 
-  constructor(private readonly prisma: PrismaService, private readonly files: FilesService) {}
+  constructor(private readonly prisma: PrismaService, private readonly files: FilesService, private readonly dataScope: DataScopeService) {}
 
   onModuleInit() {
     this.files.registerPolicy(this);
@@ -18,10 +20,10 @@ export class RequestAttachmentPolicy implements FileAccessPolicy, OnModuleInit {
   async canUpload(user: AuthenticatedUser, owner: FileOwner) {
     const employeeId = user.account?.employeeId;
     if (!employeeId || owner.ownerType !== "Request") return false;
-    return Boolean(await this.prisma.request.findFirst({
-      where: { id: owner.ownerId, requesterId: employeeId, status: { in: ["draft", "returned"] } },
-      select: { id: true }
-    }));
+    const request = await this.prisma.request.findUnique({ where: { id: owner.ownerId } });
+    if (!request || (request.status !== "draft" && request.status !== "returned")) return false;
+    if (request.requesterId === employeeId) return true;
+    return request.status === "draft" && this.isScopedCreator(user, request.id);
   }
 
   async canRead(user: AuthenticatedUser, file: StoredFile) {
@@ -51,11 +53,24 @@ export class RequestAttachmentPolicy implements FileAccessPolicy, OnModuleInit {
     const employeeId = user.account?.employeeId;
     if (!employeeId) return false;
     if (employeeId === request.requesterId) return true;
-    if (request.status === "draft") return false;
+    if (request.status === "draft") return this.isScopedCreator(user, request.id);
     const [assigned, following] = await Promise.all([
       this.prisma.approvalAssignee.count({ where: { employeeId, step: { requestId: request.id } } }),
       this.prisma.requestFollower.count({ where: { employeeId, requestId: request.id } })
     ]);
-    return assigned > 0 || following > 0;
+    return assigned > 0 || following > 0 || this.isScopedCreator(user, request.id);
+  }
+
+  private async isScopedCreator(user: AuthenticatedUser, requestId: string) {
+    const scope = await requestCreationScope(this.dataScope, user);
+    if (!scope) return false;
+    return Boolean(await this.prisma.request.findFirst({
+      where: {
+        id: requestId,
+        requester: this.dataScope.employeeWhere(scope),
+        actions: { some: { action: "create", actorId: user.account!.employeeId! } }
+      },
+      select: { id: true }
+    }));
   }
 }

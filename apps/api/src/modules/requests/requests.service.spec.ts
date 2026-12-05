@@ -39,13 +39,16 @@ const stored = (overrides: Record<string, unknown> = {}) => ({
 function setup(options: { grants?: string[]; request?: Record<string, unknown> } = {}) {
   const request = stored(options.request);
   const tx = {
+    adminSetting: { findUnique: jest.fn().mockResolvedValue(null) },
     request: {
+      count: jest.fn().mockResolvedValue(0),
       create: jest.fn(async ({ data }) => ({ ...stored(), ...data, id: "req-new" })),
       findUnique: jest.fn().mockResolvedValue(request),
+      findMany: jest.fn().mockResolvedValue([]),
       updateMany: jest.fn().mockResolvedValue({ count: 1 })
     },
     requestFollower: { createMany: jest.fn(), deleteMany: jest.fn() },
-    employee: { count: jest.fn(async ({ where }) => where.id.in.length) },
+    employee: { count: jest.fn(async ({ where }) => where.id.in.length), findMany: jest.fn().mockResolvedValue([]) },
     approvalAction: { create: jest.fn() },
     auditLog: { create: jest.fn() },
     $queryRaw: jest.fn().mockResolvedValue([{ value: BigInt(42) }])
@@ -108,6 +111,41 @@ describe("RequestsService", () => {
   it("needs an employee profile", async () => {
     const { service } = setup();
     await expect(service.create(user(null), { type: "leave", payload: {} })).rejects.toThrow(ForbiddenException);
+  });
+
+  it("rejects a batch with even one employee outside the request manager's scope", async () => {
+    const { service, tx, handler } = setup({ grants: ["permission.requests.manage"] });
+    tx.employee.findMany.mockResolvedValue([{ id: "staff", code: "NV001" }]);
+
+    await expect(service.createOnBehalf(user("hr"), { type: "leave", employeeIds: ["staff", "outside"], payload: {} })).rejects.toThrow(ForbiddenException);
+    expect(tx.employee.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { AND: expect.arrayContaining([{ departmentId: { in: ["sales"] } }]) } }));
+    expect(handler.prepare).not.toHaveBeenCalled();
+    expect(tx.request.create).not.toHaveBeenCalled();
+  });
+
+  it("keeps each employee as the requester and the manager as the audited actor", async () => {
+    const { service, tx, handler, engine } = setup({ grants: ["permission.requests.manage"] });
+    tx.employee.findMany.mockResolvedValue([{ id: "staff", code: "NV001" }, { id: "second", code: "NV002" }]);
+    const result = await service.createOnBehalf(user("hr"), { type: "leave", employeeIds: ["staff", "second", "second"], payload: {}, submit: true });
+
+    expect(result).toHaveLength(2);
+    expect(handler.prepare).toHaveBeenCalledWith({}, expect.objectContaining({ requesterId: "staff", actorId: "hr" }));
+    expect(handler.prepare).toHaveBeenCalledWith({}, expect.objectContaining({ requesterId: "second", actorId: "hr" }));
+    expect(tx.approvalAction.create).toHaveBeenCalledWith({ data: expect.objectContaining({ actorId: "hr", data: { onBehalf: true, requesterId: "second" } }) });
+    expect(engine.submit).toHaveBeenCalledTimes(2);
+  });
+
+  it("requires the current manage grant and the original creator when sending on behalf", async () => {
+    const draft = stored();
+    const withoutGrant = setup({ grants: ["permission.requests.view"] });
+    await expect(withoutGrant.service.submitOnBehalf(user("hr"), [draft.id])).rejects.toThrow(ForbiddenException);
+    const scoped = setup({ grants: ["permission.requests.manage"] });
+    await expect(scoped.service.submitOnBehalf(user("hr"), [draft.id])).rejects.toThrow(ForbiddenException);
+    expect(scoped.tx.request.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({
+      actions: { some: { action: "create", actorId: "hr" } },
+      requester: { departmentId: { in: ["sales"] } }
+    }) }));
+    expect(scoped.engine.submit).not.toHaveBeenCalled();
   });
 
   it("lets only the requester edit, and only drafts or returned requests", async () => {

@@ -1,7 +1,7 @@
 import type { AttendancePolicy, HolidayType, Shift } from "@prisma/client";
 import { requiredMinutesFor, resolveShiftRules } from "../../shifts/shift-rules";
 import { datesBetween, resolveDayShift } from "../../shifts/shift-resolver";
-import { assignPunches, calculateDay, scheduleFor, type DayAbsence, type DayLeave, type DayResult, type EnginePolicy, type EngineShift, type ManualOverride } from "./attendance-engine";
+import { assignPunches, calculateDay, scheduleFor, type DayAbsence, type DayLeave, type DayResult, type EnginePolicy, type EngineShift, type ManualOverride, type WorkRegimeAllowance } from "./attendance-engine";
 import { addDays, localDate, zonedInstant } from "./zoned-time";
 
 // One employee over a range of work dates: resolves each date's shift, splits the punches between
@@ -73,6 +73,7 @@ export type EmployeeDaysInput = {
   // check-out times of approved explanations (LV-20), which count as punches of that work date.
   absences?: Map<string, DayAbsence[]>;
   overtime?: Map<string, number>;
+  workRegimes?: Map<string, WorkRegimeAllowance>;
   explanations?: Map<string, Date[]>;
   // LV-22: approved business trip days. A null start / end means from the shift's start / to its
   // end, so a whole day follows the shift worked that day.
@@ -199,6 +200,7 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
       manual: input.manual.get(day.date) ?? null,
       leave: input.leave?.get(day.date) ?? null,
       absences: [...(input.absences?.get(day.date) ?? []), ...tripWindows],
+      workRegime: input.workRegimes?.get(day.date),
       overtimeMinutes: input.overtime?.get(day.date) ?? 0
     };
     const result = calculateDay(input_);

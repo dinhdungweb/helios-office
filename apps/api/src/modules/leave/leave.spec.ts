@@ -105,6 +105,18 @@ describe("LeaveRequestHandler", () => {
     expect(payload.reason).toBe("Về quê");
   });
 
+  it("preserves formatted descriptions while keeping plain text compatible", async () => {
+    const { handler, context, give } = setup();
+    await give(5);
+    const input = { leaveTypeCode: "annual", ranges: [range("2026-12-04")], reason: "**Mô tả**" };
+
+    const plain = await handler.prepare(input, context);
+    expect(plain.payload).not.toHaveProperty("descriptionFormat");
+
+    const formatted = await handler.prepare({ ...input, descriptionFormat: "markdown" }, context);
+    expect(formatted.payload).toMatchObject({ descriptionFormat: "markdown", reason: input.reason });
+  });
+
   it.each<[string, Row, string]>([
     ["an unknown type", { leaveTypeCode: "nope", ranges: [range("2026-12-01")] }, "không tồn tại"],
     ["no working day", { leaveTypeCode: "annual", ranges: [range("2026-12-05", "2026-12-06")] }, "không có ngày làm việc"],
@@ -148,6 +160,21 @@ describe("LeaveRequestHandler", () => {
 
     await expect(handler.prepare({ leaveTypeCode: "annual", ranges: [range("2026-12-01")] }, context)).rejects.toThrow("NP-2026-000009");
     await expect(handler.prepare({ leaveTypeCode: "annual", ranges: [range("2026-12-01", "2026-12-01", { fromTime: "13:00", toTime: "17:00" })] }, context)).resolves.toBeTruthy();
+  });
+
+  it("preserves the selected half and rejects a second request for the same half", async () => {
+    const { handler, context, give, db } = setup();
+    await give(5);
+    const date = "2026-12-01";
+    const first = { fromDate: date, toDate: date, fromHalf: "first", toHalf: "first" };
+    const second = { ...first, fromHalf: "second", toHalf: "second" };
+    const { payload } = await handler.prepare({ leaveTypeCode: "annual", ranges: [first] }, context);
+    expect(payload.ranges[0]).toMatchObject(first);
+    expect(payload.days[0]).toMatchObject({ units: 0.5, half: "first", window: { start: 480, end: 720 } });
+    db.requests.push({ code: "NP-2026-000004", payload });
+
+    await expect(handler.prepare({ leaveTypeCode: "annual", ranges: [first] }, context)).rejects.toThrow("NP-2026-000004");
+    await expect(handler.prepare({ leaveTypeCode: "annual", ranges: [second] }, context)).resolves.toMatchObject({ summary: { quantity: 0.5 } });
   });
 
   it("reserves on submit, moves to used on approval, refunds when HR cancels", async () => {
@@ -199,6 +226,23 @@ describe("LeaveRequestHandler", () => {
 });
 
 describe("LeaveRequestHandler on the timesheet (AT-22)", () => {
+  it("writes the selected second half using the shift's actual hours", async () => {
+    const { handler, context, give, asRequest, db } = setup();
+    await give(5);
+    const { payload } = await handler.prepare({
+      leaveTypeCode: "annual",
+      ranges: [{ fromDate: "2026-12-01", toDate: "2026-12-01", fromHalf: "second", toHalf: "second" }]
+    }, context);
+    const request = asRequest(payload);
+    await handler.onSubmitted(request, context);
+    await handler.onApproved(request, context);
+    expect(db.adjustments[0]).toMatchObject({
+      workUnits: 0.5,
+      checkIn: new Date("2026-12-01T06:00:00.000Z"),
+      checkOut: new Date("2026-12-01T10:00:00.000Z")
+    });
+  });
+
   it("writes one leave adjustment per day on approval and recalculates after commit", async () => {
     const { handler, context, give, asRequest, db, recalc, deferred } = setup();
     await give(5);

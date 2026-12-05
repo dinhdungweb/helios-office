@@ -1,9 +1,17 @@
 "use client";
 
+import { RequestDateField, RequestTimeField } from "./request-date-time-fields";
+import { RequestSelectField, RequestTextArea } from "./request-fields";
+
+import { Plus, X } from "@/lib/icons";
 import { useState } from "react";
-import { CollapseButton } from "@/components/user/collapse-button";
-import { RequestFormFooter, today, useDayOptions, useRequestSave } from "@/components/user/request-form-parts";
+import { RequestFormFooter, RequestFormHeading, today, useDayOptions, useRequestSave } from "@/components/user/request-form-parts";
 import { formatTime, shiftLabel, type CheckinOutPayload, type RequestDetail } from "@/lib/request-format";
+
+const entryOptions = [
+  { value: "in", label: "Giờ vào" },
+  { value: "out", label: "Giờ ra" },
+];
 
 // LV-20: explanation of a missing or wrong check-in / check-out. Approved, the times count as punches
 // of that work date and the day is recalculated.
@@ -12,17 +20,19 @@ export function CheckinOutRequestCreateBoard({ request, loadError }: { request?:
   const [date, setDate] = useState(initial?.date ?? today());
   const [checkIn, setCheckIn] = useState(initial?.checkIn ?? "");
   const [checkOut, setCheckOut] = useState(initial?.checkOut ?? "");
+  const [description, setDescription] = useState(initial?.description ?? "");
   const [reason, setReason] = useState(initial?.reason ?? "");
   const { options, error: optionsError } = useDayOptions(date);
-  const { save, saving, error, setError } = useRequestSave("checkin_out", request, loadError);
+  const { save, saving, error, setError, attachments } = useRequestSave("checkin_out", request, loadError);
 
   const send = (submit: boolean) => {
-    if (!checkIn && !checkOut) return setError("Hãy nhập giờ vào, giờ ra hoặc cả hai cần giải trình.");
+    if (!(entry !== "out" && checkIn) && !(entry !== "in" && checkOut)) return setError("Hãy nhập giờ vào, giờ ra hoặc cả hai cần giải trình.");
     if (!reason.trim()) return setError("Hãy nhập lý do giải trình.");
-    save({ date, checkIn: checkIn || undefined, checkOut: checkOut || undefined, reason: reason.trim() }, submit);
+    save({ date, checkIn: entry !== "out" ? checkIn || undefined : undefined, checkOut: entry !== "in" ? checkOut || undefined : undefined, reason: reason.trim(), description: description.trim() || undefined }, submit);
   };
 
   const recorded = options?.recorded;
+  const [entry, setEntry] = useState(() => initial?.checkIn && initial?.checkOut ? "both" : initial?.checkOut ? "out" : "in");
 
   return (
     <main className="leave-create-page" aria-label={request ? `Sửa đơn ${request.code}` : "Tạo mới đơn checkin/out"}>
@@ -33,55 +43,32 @@ export function CheckinOutRequestCreateBoard({ request, loadError }: { request?:
           send(true);
         }}
       >
-        <section className="leave-create-section" aria-labelledby="checkin-general-title">
-          <header className="leave-create-section-header">
-            <CollapseButton className="leave-create-collapse" label="Thông tin chung" />
-            <h2 id="checkin-general-title">{request ? `Đơn ${request.code}` : "Thông tin chung"}</h2>
-          </header>
+        <section className="leave-create-section leave-create-section--wide" aria-labelledby="checkin-general-title">
+          <RequestFormHeading id="checkin-general-title" request={request} />
 
-          <div className="leave-create-grid leave-create-grid--time">
-            <label className="leave-field">
-              <span>
-                Ngày checkin/out <strong>*</strong>
-              </span>
-              <input type="date" value={date} max={today()} onChange={(event) => setDate(event.target.value)} aria-label="Ngày checkin/out" required />
-            </label>
-            <label className="leave-field">
-              <span>Giờ vào</span>
-              <input type="time" value={checkIn} onChange={(event) => setCheckIn(event.target.value)} aria-label="Giờ vào cần giải trình" />
-            </label>
-            <label className="leave-field">
-              <span>Giờ ra</span>
-              <input type="time" value={checkOut} onChange={(event) => setCheckOut(event.target.value)} aria-label="Giờ ra cần giải trình" />
-            </label>
-          </div>
-
-          <div className="leave-create-grid leave-create-grid--summary">
-            <label className="leave-field leave-field--readonly leave-field--wide">
-              <span>Ca làm việc</span>
-              <input value={options?.shift ? shiftLabel(options.shift) : options ? "Không có ca" : ""} readOnly aria-label="Ca làm việc trong ngày" />
-            </label>
-            <label className="leave-field leave-field--readonly">
-              <span>Đã ghi nhận</span>
-              <input
-                value={recorded ? `Vào ${formatTime(recorded.checkIn) || "—"} · Ra ${formatTime(recorded.checkOut) || "—"}` : options ? "Chưa có dữ liệu công" : ""}
-                readOnly
-                aria-label="Giờ chấm công đã ghi nhận"
-              />
-            </label>
-          </div>
+          {(entry === "both" ? ["in", "out"] : [entry]).map((kind, index) => (
+            <div className="leave-create-grid leave-create-grid--checkin-details" key={kind}>
+              <RequestDateField label="Ngày" value={date} max={today()} onValueChange={setDate} ariaLabel={`Ngày checkin/out, dòng ${index + 1}`} required />
+              <RequestTimeField label="Giờ" value={kind === "in" ? checkIn : checkOut} required onValueChange={kind === "in" ? setCheckIn : setCheckOut} ariaLabel={kind === "in" ? "Giờ vào" : "Giờ ra"} />
+              <RequestSelectField label="Loại chốt" options={entryOptions} placeholder="Chọn loại chốt" value={kind} onValueChange={(next) => {
+                if (entry === "both") { setError("Mỗi ngày gồm tối đa một giờ vào và một giờ ra."); return; }
+                setEntry(next);
+              }} />
+              <label className="leave-field leave-field--readonly"><span>Ca</span><input value={options?.shift ? shiftLabel(options.shift) : options ? "Không có ca" : ""} readOnly /></label>
+              <RequestSelectField label="Lý do" value={reason} onValueChange={setReason} required creatable maxLength={5000} options={[]} placeholder="Chọn lý do" ariaLabel={`Lý do giải trình, dòng ${index + 1}`} />
+              <label className="leave-field leave-field--readonly"><span>Phạt tiền</span><input readOnly value="Không" title="Đơn giải trình hiện không áp dụng khoản phạt tiền tự động." /></label>
+              <button type="button" className="icon-button leave-row-remove" aria-label={`Xóa dòng chốt ${index + 1}`} disabled={entry !== "both"} onClick={() => setEntry(kind === "in" ? "out" : "in")}><X size={18} aria-hidden="true" /></button>
+            </div>
+          ))}
+          <button type="button" className="leave-add-time" aria-label="Thêm dòng chốt" disabled={entry === "both"} onClick={() => setEntry("both")}><Plus size={18} aria-hidden="true" /></button>
+          {recorded && <p className="request-limit-note">Đã ghi nhận: Vào {formatTime(recorded.checkIn) || "—"} · Ra {formatTime(recorded.checkOut) || "—"}</p>}
           {optionsError ? <p className="leave-preview-error" role="alert">{optionsError}</p> : null}
           <p className="leave-type-hint">Chỉ nhập giờ cần bổ sung hoặc sửa. Với ca đêm, giờ ra trước giờ vào ca được tính sang ngày hôm sau.</p>
 
-          <label className="leave-field leave-description">
-            <span>
-              Lý do <strong>*</strong>
-            </span>
-            <textarea value={reason} onChange={(event) => setReason(event.target.value)} maxLength={5000} placeholder="Ví dụ: quên chấm công, máy chấm công lỗi" aria-label="Nhập mô tả đơn checkin/out" required />
-          </label>
+          <RequestTextArea value={description} onValueChange={setDescription} />
         </section>
 
-        <RequestFormFooter saving={saving} onDraft={() => send(false)} request={request} error={error} />
+        <RequestFormFooter attachments={attachments} saving={saving} onDraft={() => send(false)} request={request} error={error} />
       </form>
     </main>
   );

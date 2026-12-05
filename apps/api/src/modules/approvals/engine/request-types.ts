@@ -5,7 +5,7 @@ import type { AuthenticatedUser } from "../../auth/auth.types";
 // What each request type adds to the engine (docs/design/approval-engine.md §6). A type's module
 // registers its handler on init; the engine and the requests API look handlers up by type.
 
-export const REQUEST_TYPES = ["leave", "absence", "overtime", "checkin_out", "shift_change", "resignation", "business_trip", "proposal", "personnel_decision", "profile_change", "payroll_cycle"] as const;
+export const REQUEST_TYPES = ["leave", "absence", "overtime", "checkin_out", "shift_change", "shift_extension", "shift_registration", "work_regime", "resignation", "business_trip", "proposal", "personnel_decision", "profile_change", "payroll_cycle"] as const;
 export type RequestType = (typeof REQUEST_TYPES)[number];
 
 export const REQUEST_WORKFLOW_OBJECT = "requests";
@@ -24,6 +24,9 @@ export const REQUEST_CODE_PREFIX: Record<RequestType, string> = {
   overtime: "LT",
   checkin_out: "GT",
   shift_change: "DC",
+  shift_extension: "TC",
+  shift_registration: "DKC",
+  work_regime: "CD",
   resignation: "TV",
   business_trip: "CT",
   proposal: "DX",
@@ -38,6 +41,9 @@ export const REQUEST_TYPE_LABEL: Record<RequestType, string> = {
   overtime: "Đơn làm thêm",
   checkin_out: "Đơn giải trình chấm công",
   shift_change: "Đơn đổi ca",
+  shift_extension: "Đơn tăng ca",
+  shift_registration: "Đơn đăng ký ca",
+  work_regime: "Đơn làm theo chế độ",
   resignation: "Đơn xin thôi việc",
   business_trip: "Đơn công tác",
   proposal: "Đề xuất",

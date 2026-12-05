@@ -1,9 +1,11 @@
-import { Controller, Get, NotFoundException, Query, UseGuards } from "@nestjs/common";
+import { Controller, Get, Query, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import { PrismaService } from "../../common/prisma/prisma.service";
+import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import { CurrentUser } from "../auth/current-user.decorator";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
+import { requestTargetForOptions } from "../requests/request-creation-scope";
 import { RequestOptionsQueryDto } from "./attendance-requests.dto";
 import { dbDate, resolveDay } from "./request-day";
 
@@ -15,13 +17,12 @@ import { dbDate, resolveDay } from "./request-day";
 @ApiBearerAuth()
 @Controller("attendance-requests")
 export class AttendanceRequestOptionsController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly dataScope: DataScopeService) {}
 
   @Get("options")
   @ApiOkResponse({ description: "My shift, holiday and recorded punches on the date, plus the active shifts." })
   async options(@CurrentUser() user: AuthenticatedUser, @Query() query: RequestOptionsQueryDto) {
-    const employeeId = user.account?.employeeId;
-    if (!employeeId) throw new NotFoundException("Tài khoản chưa gắn với hồ sơ nhân sự.");
+    const employeeId = await requestTargetForOptions(this.dataScope, user, query.employeeId);
 
     const [day, recorded, shifts] = await Promise.all([
       resolveDay(this.prisma as never, employeeId, query.date),

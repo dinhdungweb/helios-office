@@ -20,6 +20,8 @@ export type FormSelectOption = {
 };
 
 type FormSelectProps = {
+  creatable?: boolean;
+  maxLength?: number;
   ariaLabel: string;
   className?: string;
   defaultValue?: string;
@@ -39,11 +41,14 @@ type FormDatePickerProps = {
   defaultValue?: string;
   disabled?: boolean;
   floating?: boolean;
+  min?: string;
+  max?: string;
   // Without a name nothing is submitted (a value read through onValueChange instead).
   name?: string;
   onValueChange?: (value: string) => void;
   placeholder: string;
   required?: boolean;
+  value?: string;
   yearRange?: { from: number; to: number };
 };
 
@@ -161,6 +166,8 @@ export function useFloatingMenu(
 }
 
 export function FormSelect({
+  creatable = false,
+  maxLength = 1000,
   ariaLabel,
   className,
   defaultValue,
@@ -183,8 +190,22 @@ export function FormSelect({
   const menuRef = useRef<HTMLDivElement>(null);
   useFloatingMenu(isOpen && floating, rootRef, menuRef);
   const selectedOption = options.find((option) => getOptionValue(option) === selectedValue);
+  const [search, setSearch] = useState("");
+  const customInput = useRef<HTMLInputElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const choices = creatable ? options.filter((option) => option.label.toLocaleLowerCase("vi").includes(search.trim().toLocaleLowerCase("vi"))) : options;
+  function selectCustom() {
+    const next = search.trim();
+    if (!next) return;
+    if (value === undefined) setInternalValue(next);
+    onValueChange?.(next);
+    setIsOpen(false);
+    trigger.current?.focus();
+  }
+  useEffect(() => { if (isOpen && creatable) customInput.current?.focus(); }, [isOpen, creatable]);
 
   function toggleMenu() {
+    if (creatable && !isOpen) setSearch("");
     setIsOpen((current) => {
       const willOpen = !current;
 
@@ -232,23 +253,29 @@ export function FormSelect({
     <div className={joinClassNames("form-select", "leave-reason-select", className)} ref={rootRef}>
       {name ? <input name={name} type="hidden" value={selectedValue} disabled={disabled} /> : null}
       <button
-        className={joinClassNames("form-control", "leave-control", isOpen && "is-open", `is-${placement}`, selectedOption && "has-value")}
+        className={joinClassNames("form-control", "leave-control", isOpen && "is-open", `is-${placement}`, (selectedOption || (creatable && selectedValue)) && "has-value")}
+        ref={trigger}
         type="button"
         aria-controls={menuId}
         aria-expanded={isOpen}
-        aria-haspopup="listbox"
+        aria-haspopup={creatable ? "dialog" : "listbox"}
         aria-label={ariaLabel}
         aria-required={required}
         disabled={disabled}
         onClick={toggleMenu}
       >
-        <span>{selectedOption?.label ?? placeholder}</span>
+        <span>{selectedOption?.label ?? (creatable && selectedValue ? selectedValue : placeholder)}</span>
         <CaretDown size={16} weight="duotone" aria-hidden="true" />
       </button>
 
       {isOpen ? (
-        <div className={joinClassNames("form-select-menu", "leave-reason-menu", floating && "form-menu-floating", `is-${placement}`)} ref={menuRef} id={menuId} role="listbox" aria-label={menuLabel}>
-          {options.map((option) => (
+        <div className={joinClassNames("form-select-menu", "leave-reason-menu", floating && "form-menu-floating", `is-${placement}`)} ref={menuRef} id={menuId} role={creatable ? "dialog" : "listbox"} aria-label={menuLabel}>
+          {creatable && <input ref={customInput} className="request-catalog-search" aria-label={`Tìm hoặc nhập ${ariaLabel.toLocaleLowerCase("vi")}`} placeholder="Tìm kiếm…" value={search} maxLength={maxLength} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => {
+            if (event.key === "Enter") { event.preventDefault(); selectCustom(); }
+            if (event.key === "Escape") trigger.current?.focus();
+          }} />}
+          <div role={creatable ? "listbox" : undefined} aria-label={creatable ? menuLabel : undefined}>
+          {choices.map((option) => (
             <button
               className="form-select-option leave-reason-option"
               type="button"
@@ -260,30 +287,38 @@ export function FormSelect({
                 if (value === undefined) setInternalValue(nextValue);
                 onValueChange?.(nextValue);
                 setIsOpen(false);
+                if (creatable) trigger.current?.focus();
               }}
             >
               <span>{option.label}</span>
               {option.description ? <small>{option.description}</small> : null}
             </button>
           ))}
+          {creatable && search.trim() && !options.some((option) => getOptionValue(option) === search.trim()) && <button className="form-select-option leave-reason-option" type="button" role="option" aria-selected={false} onClick={selectCustom}>Chọn “{search.trim()}”</button>}
+          </div>
+          {creatable && !choices.length && !search.trim() && <p className="request-catalog-empty">Nhập giá trị để chọn.</p>}
         </div>
       ) : null}
     </div>
   );
 }
 
-export function FormDatePicker({ ariaLabel, defaultValue = "", disabled = false, floating = false, name, onValueChange, placeholder, required = false, yearRange }: FormDatePickerProps) {
-  const initialDate = parseDateValue(defaultValue) ?? new Date();
+export function FormDatePicker({ ariaLabel, defaultValue = "", disabled = false, floating = false, min, max, name, onValueChange, placeholder, required = false, value, yearRange }: FormDatePickerProps) {
+  const initialDate = parseDateValue(value ?? defaultValue) ?? parseDateValue(min) ?? parseDateValue(max) ?? new Date();
   const [isOpen, setIsOpen] = useState(false);
   const [placement, setPlacement] = useState<"above" | "below">("below");
-  const [selectedValue, setSelectedValue] = useState(defaultValue);
+  const [internalValue, setInternalValue] = useState(defaultValue);
+  const selectedValue = value ?? internalValue;
   const [viewDate, setViewDate] = useState(() => new Date(initialDate.getFullYear(), initialDate.getMonth(), 1));
   const menuId = useId();
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   useFloatingMenu(isOpen && floating, rootRef, menuRef, 300);
   const selectedDate = parseDateValue(selectedValue);
   const cells = useMemo(() => getCalendarCells(viewDate.getFullYear(), viewDate.getMonth()), [viewDate]);
+  const monthStart = formatDateInputValue(viewDate);
+  const monthEnd = formatDateInputValue(new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 0));
 
   useEffect(() => {
     if (!isOpen) {
@@ -299,6 +334,7 @@ export function FormDatePicker({ ariaLabel, defaultValue = "", disabled = false,
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setIsOpen(false);
+        if (value !== undefined) triggerRef.current?.focus();
       }
     };
 
@@ -309,9 +345,14 @@ export function FormDatePicker({ ariaLabel, defaultValue = "", disabled = false,
       document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isOpen]);
+  }, [isOpen, value]);
 
   function toggleMenu() {
+    if (!isOpen && value !== undefined) {
+      const boundedValue = min && value < min ? min : max && value > max ? max : value;
+      const date = parseDateValue(boundedValue) ?? parseDateValue(max) ?? new Date();
+      setViewDate(new Date(date.getFullYear(), date.getMonth(), 1));
+    }
     setIsOpen((current) => {
       const willOpen = !current;
 
@@ -333,6 +374,7 @@ export function FormDatePicker({ ariaLabel, defaultValue = "", disabled = false,
     <div className="form-date-picker employee-date-picker" ref={rootRef}>
       {name ? <input name={name} type="hidden" value={selectedValue} disabled={disabled} /> : null}
       <button
+        ref={triggerRef}
         className={joinClassNames(
           "form-control",
           "leave-control",
@@ -359,7 +401,7 @@ export function FormDatePicker({ ariaLabel, defaultValue = "", disabled = false,
       {isOpen ? (
         <div className={joinClassNames("form-date-menu", "employee-date-menu", floating && "form-menu-floating", `is-${placement}`)} ref={menuRef} id={menuId} role="dialog" aria-label={ariaLabel ?? placeholder}>
           <header>
-            <button type="button" aria-label="Tháng trước" disabled={Boolean(yearRange && viewDate.getFullYear() <= yearRange.from && viewDate.getMonth() === 0)} onClick={() => setViewDate((date) => new Date(date.getFullYear(), date.getMonth() - 1, 1))}>
+            <button type="button" aria-label="Tháng trước" disabled={Boolean((min && monthStart <= min) || (yearRange && viewDate.getFullYear() <= yearRange.from && viewDate.getMonth() === 0))} onClick={() => setViewDate((date) => new Date(date.getFullYear(), date.getMonth() - 1, 1))}>
               <CaretDown size={18} weight="duotone" aria-hidden="true" />
             </button>
             {yearRange ? (
@@ -377,7 +419,7 @@ export function FormDatePicker({ ariaLabel, defaultValue = "", disabled = false,
                 </select>
               </strong>
             ) : <strong>{String(viewDate.getMonth() + 1).padStart(2, "0")}/{viewDate.getFullYear()}</strong>}
-            <button type="button" aria-label="Tháng sau" disabled={Boolean(yearRange && viewDate.getFullYear() >= yearRange.to && viewDate.getMonth() === 11)} onClick={() => setViewDate((date) => new Date(date.getFullYear(), date.getMonth() + 1, 1))}>
+            <button type="button" aria-label="Tháng sau" disabled={Boolean((max && monthEnd >= max) || (yearRange && viewDate.getFullYear() >= yearRange.to && viewDate.getMonth() === 11))} onClick={() => setViewDate((date) => new Date(date.getFullYear(), date.getMonth() + 1, 1))}>
               <CaretDown size={18} weight="duotone" aria-hidden="true" />
             </button>
           </header>
@@ -390,6 +432,7 @@ export function FormDatePicker({ ariaLabel, defaultValue = "", disabled = false,
 
           <div className="form-date-grid employee-date-grid">
             {cells.map((day, index) => {
+              const nextValue = day === null ? "" : formatDateInputValue(new Date(viewDate.getFullYear(), viewDate.getMonth(), day));
               const isSelected =
                 Boolean(day) &&
                 selectedDate?.getFullYear() === viewDate.getFullYear() &&
@@ -401,11 +444,12 @@ export function FormDatePicker({ ariaLabel, defaultValue = "", disabled = false,
                   className={isSelected ? "is-active" : undefined}
                   type="button"
                   key={`${viewDate.getFullYear()}-${viewDate.getMonth()}-${day}`}
+                  disabled={Boolean((min && nextValue < min) || (max && nextValue > max))}
                   onClick={() => {
-                    const nextValue = formatDateInputValue(new Date(viewDate.getFullYear(), viewDate.getMonth(), day));
-                    setSelectedValue(nextValue);
+                    if (value === undefined) setInternalValue(nextValue);
                     onValueChange?.(nextValue);
                     setIsOpen(false);
+                    if (value !== undefined) triggerRef.current?.focus();
                   }}
                 >
                   {day}

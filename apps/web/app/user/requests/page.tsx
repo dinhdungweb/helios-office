@@ -18,7 +18,7 @@ export default async function UserRequestsPage({ searchParams }: UserRequestsPag
   const filters = cleanRequestFilters(inputs);
   const allowed: RequestBox[] = ["mine", "to_approve", "processed", "following"];
   if (access.canViewAll) allowed.push("all", "department");
-  const defaultBox = !access.hasProfile && access.canViewAll ? "all" : "to_approve";
+  const defaultBox = access.canViewAll ? (access.hasProfile ? "to_approve" : "all") : "mine";
   const box = allowed.find((value) => value === inputs.box) ?? defaultBox;
   const mode = requestView(inputs.view);
   const type = requestTypes.find(({ type }) => type === filters.type);
@@ -49,6 +49,7 @@ export default async function UserRequestsPage({ searchParams }: UserRequestsPag
     ...(allowed.includes("department") ? [{ key: "department", box: "department", label: "Đơn từ phòng ban bạn" }] satisfies RequestWorkspaceTab[] : []),
     ...(access.canViewAll ? [{ key: "all", box: "all", label: "Tất cả" }] satisfies RequestWorkspaceTab[] : [])
   ];
+  if (!access.canViewAll) mainTabs.sort((left, right) => Number(right.box === "mine") - Number(left.box === "mine"));
   const scopedTabs = box === "following" || box === "processed" ? [
     ...mainTabs, { key: box, box, label: box === "following" ? "Tôi theo dõi" : "Tôi đã xử lý" }
   ] : mainTabs;

@@ -1,6 +1,8 @@
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma, type Request } from "@prisma/client";
+import { requestCreationScope, REQUEST_MANAGE_PERMISSIONS } from "./request-creation-scope";
 import { RequestAttachmentPolicy } from "./request-attachment.policy";
+import { prepareRequestFormExtras } from "./request-form-fields";
 import { AuditService } from "../../common/audit/audit.service";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import type { ResolvedScope } from "../../common/data-scope/data-scope.types";
@@ -10,13 +12,13 @@ import { directoryParticipants } from "../directory/directory.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { ApprovalEngineService, canMakeFinalDecision, type EngineActor, type Notice } from "../approvals/engine/approval-engine.service";
 import { defaultFlow, parseFlow } from "../approvals/engine/flow";
+import { shiftConsentEmployee, shiftConsentNode, withShiftConsent } from "../approvals/engine/shift-consent";
 import { REQUEST_CODE_PREFIX, REQUEST_TYPE_LABEL, RequestTypeRegistry, isRequestType, isRequestWorkflowType, type RequestType } from "../approvals/engine/request-types";
-import type { BulkApprovalDto, FinalRequestDecisionDto, ForwardApprovalDto, RequestFollowersDto, CreateRequestDto, RequestBox, RequestListQueryDto, UpdateRequestDto } from "./requests.dto";
+import type { BulkApprovalDto, FinalRequestDecisionDto, ForwardApprovalDto, RequestFollowersDto, CreateOnBehalfDto, CreateRequestDto, RequestBox, RequestListQueryDto, UpdateRequestDto } from "./requests.dto";
 
 type Tx = Prisma.TransactionClient;
 
 export const REQUEST_VIEW_PERMISSIONS = ["permission.requests.view", "permission.requests.manage"] as const;
-export const REQUEST_MANAGE_PERMISSIONS = ["permission.requests.manage"] as const;
 
 const PERSON = { select: { id: true, code: true, fullName: true, avatarUrl: true, department: { select: { id: true, name: true } },
   position: { select: { id: true, name: true } }, jobTitle: { select: { id: true, name: true } } } } as const;
@@ -51,6 +53,9 @@ const declinedStatuses = { in: ["rejected", "cancelled", "returned"] } satisfies
 const scopeRestrictedBoxes: RequestBox[] = ["all", "department"];
 const noRequests = { id: { in: [] } } satisfies Prisma.RequestWhereInput;
 const vietnamOffset = 7 * 60 * 60 * 1000;
+const ON_BEHALF_TYPES: ReadonlySet<RequestType> = new Set([
+  "leave", "absence", "overtime", "checkin_out", "shift_extension", "shift_registration", "business_trip", "work_regime", "resignation"
+]);
 
 function listReason(request: Request) {
   const payload = request.payload as Record<string, unknown> | null;
@@ -101,31 +106,128 @@ export class RequestsService {
 
     let notices: Notice[] = [];
     const created = await this.prisma.$transaction(async (tx) => {
-      const { payload, summary } = await handler.prepare(dto.payload, { tx, requesterId: actor.employeeId, actorId: actor.employeeId });
-      const request = await tx.request.create({
-        data: {
-          code: await this.nextCode(tx, dto.type),
-          type: dto.type,
-          subType: summary.subType ?? null,
-          requesterId: actor.employeeId,
-          status: "draft",
-          title: summary.title,
-          payload: payload as Prisma.InputJsonValue,
-          fromDate: summary.fromDate ?? null,
-          toDate: summary.toDate ?? null,
-          quantity: summary.quantity ?? null,
-          unit: summary.unit ?? null
-        }
-      });
-      await this.setFollowers(tx, request.id, dto.followerIds ?? [], actor.employeeId);
-      await tx.approvalAction.create({ data: { requestId: request.id, actorId: actor.employeeId, action: "create" } });
-      await this.writeAudit(tx, "request.create", request, actor);
+      const request = await this.createIn(tx, dto, actor, actor.employeeId);
       if (dto.submit) notices = await this.engine.submit(tx, request, actor);
       return request;
     });
 
     await this.engine.dispatch(notices, actor);
     return this.detail(user, created.id);
+  }
+
+  async creationTargets(user: AuthenticatedUser, q: string) {
+    const scope = await requestCreationScope(this.dataScope, user);
+    if (!scope) return { allowed: false, types: [], employees: [] };
+    const types = [...ON_BEHALF_TYPES].filter((type) => this.registry.get(type));
+    if (!q) return { allowed: true, types, employees: [] };
+    const employees = await this.prisma.employee.findMany({
+      where: {
+        AND: [
+          this.dataScope.employeeWhere(scope),
+          { id: { not: user.account!.employeeId! }, status: { in: ["active", "onboarding", "offboarding"] } },
+          { OR: [{ code: { contains: q, mode: "insensitive" } }, { fullName: { contains: q, mode: "insensitive" } }] }
+        ]
+      },
+      select: { id: true, code: true, fullName: true, department: { select: { name: true } } },
+      orderBy: [{ fullName: "asc" }, { code: "asc" }],
+      take: 25
+    });
+    return { allowed: true, types, employees };
+  }
+
+  async createOnBehalf(user: AuthenticatedUser, dto: CreateOnBehalfDto) {
+    const actor = this.actor(user);
+    const scope = await requestCreationScope(this.dataScope, user);
+    if (!scope) throw new ForbiddenException("Bạn chưa có quyền tạo hộ đơn từ.");
+    if (!ON_BEHALF_TYPES.has(dto.type) || !this.registry.get(dto.type)) {
+      throw new BadRequestException("Loại đơn này không hỗ trợ tạo hộ.");
+    }
+
+    const ids = [...new Set(dto.employeeIds)].sort();
+    const notices: Notice[] = [];
+    const created = await this.prisma.$transaction(async (tx) => {
+      const targets = await tx.employee.findMany({
+        where: { AND: [
+          this.dataScope.employeeWhere(scope),
+          { id: { in: ids, not: actor.employeeId }, status: { in: ["active", "onboarding", "offboarding"] } }
+        ] },
+        select: { id: true, code: true }
+      });
+      if (targets.length !== ids.length) throw new ForbiddenException("Có nhân viên ngoài phạm vi tạo hộ hoặc đã ngừng làm việc.");
+      const requests: Request[] = [];
+      for (const target of targets) {
+        try {
+          requests.push(await this.createIn(tx, dto, actor, target.id));
+        } catch (error) {
+          if (error instanceof BadRequestException) throw new BadRequestException(`${target.code}: ${error.message}`);
+          throw error;
+        }
+      }
+      if (dto.submit) {
+        for (const request of requests) notices.push(...await this.engine.submit(tx, request, actor));
+      }
+      return requests;
+    }, { timeout: 25_000 });
+    await this.engine.dispatch(notices, actor);
+    return created.map((request) => ({ id: request.id, code: request.code }));
+  }
+
+  async submitOnBehalf(user: AuthenticatedUser, requestIds: string[]) {
+    const actor = this.actor(user);
+    const scope = await requestCreationScope(this.dataScope, user);
+    if (!scope) throw new ForbiddenException("Bạn chưa có quyền gửi đơn tạo hộ.");
+    const ids = [...new Set(requestIds)].sort();
+    const notices: Notice[] = [];
+    const submitted = await this.prisma.$transaction(async (tx) => {
+      const requests = await tx.request.findMany({
+        where: {
+          id: { in: ids },
+          requesterId: { not: actor.employeeId },
+          requester: this.dataScope.employeeWhere(scope),
+          actions: { some: { action: "create", actorId: actor.employeeId } }
+        },
+        orderBy: { id: "asc" }
+      });
+      if (requests.length !== ids.length) throw new ForbiddenException("Có đơn được lập bởi người khác hoặc ngoài phạm vi quản lý.");
+      for (const request of requests) {
+        if (request.status !== "draft") throw new ConflictException("Chỉ gửi được đơn tạo hộ đang ở trạng thái nháp.");
+        notices.push(...await this.engine.submit(tx, request, actor));
+      }
+      return requests;
+    }, { timeout: 25_000 });
+    await this.engine.dispatch(notices, actor);
+    return submitted.map((request) => ({ id: request.id, code: request.code }));
+  }
+
+  private async createIn(tx: Tx, dto: CreateRequestDto, actor: EngineActor, requesterId: string) {
+    const { formExtras: inputExtras, ...input } = dto.payload;
+    const { payload, summary } = await this.registry.require(dto.type).prepare(input, { tx, requesterId, actorId: actor.employeeId });
+    const formExtras = await prepareRequestFormExtras(tx, dto.type, inputExtras, actor.employeeId);
+    const request = await tx.request.create({
+      data: {
+        code: await this.nextCode(tx, dto.type),
+        type: dto.type,
+        subType: summary.subType ?? null,
+        requesterId,
+        status: "draft",
+        title: summary.title,
+        payload: (formExtras ? { ...payload, formExtras } : payload) as Prisma.InputJsonValue,
+        fromDate: summary.fromDate ?? null,
+        toDate: summary.toDate ?? null,
+        quantity: summary.quantity ?? null,
+        unit: summary.unit ?? null
+      }
+    });
+    const onBehalf = requesterId !== actor.employeeId;
+    await this.setFollowers(tx, request.id, dto.followerIds ?? [], requesterId);
+    await tx.approvalAction.create({ data: {
+      requestId: request.id,
+      actorId: actor.employeeId,
+      action: "create",
+      ...(onBehalf ? { data: { onBehalf: true, requesterId } } : {})
+    } });
+    await this.writeAudit(tx, "request.create", request, actor, onBehalf ? { onBehalf: true, requesterId } : {});
+    return request;
   }
 
   // LV-05: the requester edits a draft or a returned request.
@@ -138,13 +240,15 @@ export class RequestsService {
 
       const handler = this.registry.require(request.type);
       if (handler.internalOnly) throw new ForbiddenException(`${REQUEST_TYPE_LABEL[request.type as keyof typeof REQUEST_TYPE_LABEL] ?? "Đơn này"} được sửa ở module riêng của nó.`);
-      const { payload, summary } = await handler.prepare(dto.payload, { tx, requesterId: request.requesterId, actorId: actor.employeeId, requestId: id });
+      const { formExtras: inputExtras, ...input } = dto.payload;
+      const { payload, summary } = await handler.prepare(input, { tx, requesterId: request.requesterId, actorId: actor.employeeId, requestId: id });
+      const formExtras = await prepareRequestFormExtras(tx, request.type, inputExtras, actor.employeeId, request);
       const result = await tx.request.updateMany({
         where: { id, version: request.version },
         data: {
           subType: summary.subType ?? null,
           title: summary.title,
-          payload: payload as Prisma.InputJsonValue,
+          payload: (formExtras ? { ...payload, formExtras } : payload) as Prisma.InputJsonValue,
           fromDate: summary.fromDate ?? null,
           toDate: summary.toDate ?? null,
           quantity: summary.quantity ?? null,
@@ -376,7 +480,11 @@ export class RequestsService {
     const myStep = me && presentation?.canDecide !== false
       ? request.steps.find((step) => step.status === "active" && step.assignees.some((item) => item.employeeId === me && item.status === "pending"))
       : undefined;
-    const flow = request.workflowVersion ? parseFlow(request.workflowVersion.flowDefinition) : request.usedDefaultWorkflow ? defaultFlow() : null;
+    const configured = request.workflowVersion ? parseFlow(request.workflowVersion.flowDefinition) : request.usedDefaultWorkflow ? defaultFlow() : null;
+    const flow = configured ? withShiftConsent(configured, request) : null;
+    const colleague = shiftConsentEmployee(request);
+    const consentConfirmed = !colleague || request.steps.some((step) => step.nodeId === shiftConsentNode(request.id) && step.round === request.round &&
+      step.assignees.some((assignee) => assignee.employeeId === colleague && assignee.status === "approved" && assignee.onBehalfOfId === null));
     const node = myStep ? flow?.nodes.find((item) => item.id === myStep.nodeId) : undefined;
     const followers = await this.prisma.employee.findMany({
       where: { id: { in: request.followers.map((item) => item.employeeId) } },
@@ -429,7 +537,7 @@ export class RequestsService {
       followers: followers.map((person) => ({ ...person, source: request.followers.find((follower) => follower.employeeId === person.id)?.source })),
       attachments,
       permissions: {
-        canMakeFinalDecision: presentation?.canDecide !== false && canMakeFinalDecision(request, me),
+        canMakeFinalDecision: consentConfirmed && presentation?.canDecide !== false && canMakeFinalDecision(request, me),
         canForward: Boolean(myStep) && node?.approvalConfig?.allowForward !== false,
         canManageFollowers: isRequester,
         canAttach: isRequester && editable,

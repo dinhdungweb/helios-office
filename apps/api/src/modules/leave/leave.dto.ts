@@ -57,6 +57,8 @@ export class LeaveRangeDto {
   @ApiProperty({ example: "2026-12-01" }) @Matches(DATE) toDate!: string;
   @ApiPropertyOptional({ example: "08:00" }) @IsOptional() @Matches(TIME) fromTime?: string;
   @ApiPropertyOptional({ example: "12:00" }) @IsOptional() @Matches(TIME) toTime?: string;
+  @ApiPropertyOptional({ enum: ["first", "second"] }) @IsOptional() @IsIn(["first", "second"]) fromHalf?: "first" | "second";
+  @ApiPropertyOptional({ enum: ["first", "second"] }) @IsOptional() @IsIn(["first", "second"]) toHalf?: "first" | "second";
 }
 
 // The payload of a leave request (POST /requests with type "leave").
@@ -78,6 +80,11 @@ export class LeavePayloadDto {
   @IsString()
   @MaxLength(5000)
   reason?: string;
+
+  @ApiPropertyOptional({ enum: ["markdown"] })
+  @IsOptional()
+  @IsIn(["markdown"])
+  descriptionFormat?: "markdown";
 }
 
 export class BalanceQueryDto extends ListQueryDto {
@@ -98,4 +105,5 @@ export class PreviewLeaveDto extends LeavePayloadDto {
   @IsOptional()
   @IsString()
   requestId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() employeeId?: string;
 }

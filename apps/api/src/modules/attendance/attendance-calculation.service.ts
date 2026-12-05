@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../common/prisma/prisma.service";
-import type { DayAbsence, DayLeave, ManualOverride } from "./engine/attendance-engine";
+import type { DayAbsence, DayLeave, ManualOverride, WorkRegimeAllowance } from "./engine/attendance-engine";
 import { calculateEmployeeDays, type CalcShift, type EmployeeDay, dependencyReach } from "./engine/employee-days";
 import { addDays, localDate, zonedInstant } from "./engine/zoned-time";
 
@@ -214,7 +214,7 @@ export function toLeaveByDate(
   return byDate;
 }
 
-type WindowAdjustment = { type: string; workDate: Date; paid: boolean | null; checkIn: Date | null; checkOut: Date | null };
+type WindowAdjustment = { type: string; workDate: Date; paid: boolean | null; checkIn: Date | null; checkOut: Date | null; before?: Prisma.JsonValue };
 
 // Approved absence, overtime and explanation adjustments (AT-22, design §8) of one person, by date:
 // absence = the window out (paid = on company business), overtime = the approved window, explanation
@@ -225,11 +225,12 @@ export function toRequestInputs(adjustments: WindowAdjustment[]) {
   const overtime = new Map<string, number>();
   const explanations = new Map<string, Date[]>();
   const businessTrips = new Map<string, Array<{ start: Date | null; end: Date | null }>>();
+  const workRegimes = new Map<string, WorkRegimeAllowance>();
   for (const adjustment of adjustments) {
     const date = isoDate(adjustment.workDate);
     if (adjustment.type === "absence" && adjustment.checkIn && adjustment.checkOut) {
       absences.set(date, [...(absences.get(date) ?? []), { start: adjustment.checkIn, end: adjustment.checkOut, counted: adjustment.paid === true }]);
-    } else if (adjustment.type === "overtime" && adjustment.checkIn && adjustment.checkOut) {
+    } else if (adjustment.type === "overtime" && adjustment.paid !== false && adjustment.checkIn && adjustment.checkOut) {
       const minutes = Math.max(0, Math.round((adjustment.checkOut.getTime() - adjustment.checkIn.getTime()) / 60_000));
       overtime.set(date, (overtime.get(date) ?? 0) + minutes);
     } else if (adjustment.type === "business_trip") {
@@ -237,9 +238,14 @@ export function toRequestInputs(adjustments: WindowAdjustment[]) {
     } else if (adjustment.type === "explanation") {
       const times = [adjustment.checkIn, adjustment.checkOut].filter((value): value is Date => value !== null);
       if (times.length > 0) explanations.set(date, [...(explanations.get(date) ?? []), ...times]);
+    } else if (adjustment.type === "work_regime" && adjustment.before) {
+      const allowance = adjustment.before as Partial<WorkRegimeAllowance>;
+      if (typeof allowance.late === "number" && typeof allowance.early === "number" && typeof allowance.total === "number" && typeof allowance.flexible === "boolean") {
+        workRegimes.set(date, { late: allowance.late, early: allowance.early, total: allowance.total, flexible: allowance.flexible });
+      }
     }
   }
-  return { absences, overtime, explanations, businessTrips };
+  return { absences, overtime, explanations, businessTrips, workRegimes };
 }
 
 function toManualOverride(adjustment: {

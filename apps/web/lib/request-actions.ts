@@ -4,13 +4,14 @@ import { revalidatePath } from "next/cache";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
 import { getRequestParticipants } from "@/lib/request-api";
-import type { Delegation, DelegationPerson, LeavePreview, LeaveRange, LeaveType, RequestDetail, RequestOptions } from "@/lib/request-format";
+import type { OvertimeCompensationPolicy, OvertimeLimits, RequestCloudFile, RequestFormField, RequestList, RequestRelatedItem, ShiftExchangeOptions } from "@/lib/request-format";
+import type { Delegation, DelegationPerson, LeavePreview, LeaveRange, LeaveType, RequestCreationResult, RequestCreationTarget, RequestDetail, RequestOptions, WorkRegimeReason } from "@/lib/request-format";
 
 // Server actions of the "Đơn từ" module. Every result carries the API's own reason when it refuses.
 
 export type ActionResult<T = unknown> = { ok: true; data: T } | { ok: false; error: string };
 
-async function call<T>(path: string, method: "GET" | "POST" | "PATCH" | "DELETE", body?: unknown): Promise<ActionResult<T>> {
+async function call<T>(path: string, method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", body?: unknown): Promise<ActionResult<T>> {
   const accessToken = await getSessionAccessToken();
   if (!accessToken) return { ok: false, error: "Phiên đăng nhập đã hết hạn. Đăng nhập lại để tiếp tục." };
   try {
@@ -39,8 +40,56 @@ function refresh(id?: string) {
 
 export type LeaveFormInput = { leaveTypeCode: string; ranges: LeaveRange[]; reason?: string };
 
-export async function previewLeaveAction(input: LeaveFormInput & { requestId?: string }) {
+export async function previewLeaveAction(input: LeaveFormInput & { requestId?: string; employeeId?: string }) {
   return call<LeavePreview>("/leave-requests/preview", "POST", input);
+}
+
+export async function requestCreationTargetsAction(query = "") {
+  return call<{ allowed: boolean; types: string[]; employees: RequestCreationTarget[] }>(`/requests/creation-targets?q=${encodeURIComponent(query)}`, "GET");
+}
+
+export async function requestCloudFilesAction(query: string) {
+  return call<RequestCloudFile[]>(`/requests/cloud-files?q=${encodeURIComponent(query)}`, "GET");
+}
+
+export async function requestFormFieldsAction(type: string) {
+  return call<{ fields: RequestFormField[]; canManage: boolean }>(`/request-form-fields/${encodeURIComponent(type)}`, "GET");
+}
+
+export async function saveRequestFormFieldsAction(type: string, fields: RequestFormField[]) {
+  return call<RequestFormField[]>(`/request-form-fields/${encodeURIComponent(type)}`, "PUT", { fields });
+}
+
+export async function searchRequestRelationsAction(query: string) {
+  return call<RequestList>(`/requests?box=mine&limit=15&q=${encodeURIComponent(query.trim().slice(0, 120))}`, "GET");
+}
+
+export async function readRequestRelationsAction(ids: string[]) {
+  const unique = [...new Set(ids)].filter((id) => typeof id === "string" && /^[a-zA-Z0-9_-]{1,100}$/.test(id)).slice(0, 10);
+  const requests = await Promise.all(unique.map((id) => call<RequestRelatedItem>(`/requests/${encodeURIComponent(id)}`, "GET")));
+  return requests.flatMap((result) => result.ok ? [{ id: result.data.id, code: result.data.code, title: result.data.title }] : []);
+}
+
+export async function workRegimeReasonsAction() {
+  return call<WorkRegimeReason[]>("/work-regime-reasons", "GET");
+}
+
+export async function saveWorkRegimeReasonsAction(reasons: WorkRegimeReason[]) {
+  const result = await call<WorkRegimeReason[]>("/work-regime-reasons", "PUT", { reasons });
+  if (result.ok) revalidatePath("/user/requests/new");
+  return result;
+}
+
+export async function createRequestOnBehalfAction(input: { type: string; employeeIds: string[]; payload: object; followerIds: string[]; submit: boolean }) {
+  const result = await call<RequestCreationResult[]>("/requests/on-behalf", "POST", input);
+  if (result.ok) refresh();
+  return result;
+}
+
+export async function submitRequestsOnBehalfAction(requestIds: string[]) {
+  const result = await call<RequestCreationResult[]>("/requests/on-behalf/submit", "POST", { requestIds });
+  if (result.ok) refresh();
+  return result;
 }
 
 export async function saveLeaveRequestAction(input: { requestId?: string; version?: number; payload: LeaveFormInput; followerIds: string[]; submit: boolean }) {
@@ -65,8 +114,32 @@ export async function saveRequestAction(input: { type: string; requestId?: strin
 }
 
 // LV-18 → LV-20: my shift, holiday and recorded punches on a date, and the shifts I may change to.
-export async function requestOptionsAction(date: string) {
-  return call<RequestOptions>(`/attendance-requests/options?date=${encodeURIComponent(date)}`, "GET");
+export async function requestOptionsAction(date: string, employeeId?: string) {
+  const query = new URLSearchParams({ date });
+  if (employeeId) query.set("employeeId", employeeId);
+  return call<RequestOptions>(`/attendance-requests/options?${query}`, "GET");
+}
+
+export async function shiftExchangeOptionsAction(date: string, employeeId: string) {
+  const query = new URLSearchParams({ date });
+  if (employeeId) query.set("employeeId", employeeId);
+  return call<ShiftExchangeOptions>(`/attendance-requests/swap-options?${query}`, "GET");
+}
+
+export async function overtimePolicyAction() {
+  return call<{ policy: OvertimeCompensationPolicy | null; limits: OvertimeLimits; canManage: boolean }>("/attendance-requests/overtime-policy", "GET");
+}
+
+export async function saveOvertimePolicyAction(policy: OvertimeCompensationPolicy | null, limits: OvertimeLimits) {
+  return call<{ policy: OvertimeCompensationPolicy | null; limits: OvertimeLimits; canManage: boolean }>("/attendance-requests/overtime-policy", "PUT", {
+    enabled: Boolean(policy), ...policy, limits
+  });
+}
+
+export async function overtimeAllowanceAction(date: string, employeeId?: string) {
+  const query = new URLSearchParams({ date });
+  if (employeeId) query.set("employeeId", employeeId);
+  return call<OvertimeLimits>(`/attendance-requests/overtime-allowance?${query}`, "GET");
 }
 
 export async function submitRequestAction(id: string) {

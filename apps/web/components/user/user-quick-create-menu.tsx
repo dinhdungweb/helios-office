@@ -7,7 +7,9 @@ import { FormField, FormInput, FormTextarea, ModalDialog } from "@/components/ui
 import { createDepartmentAction, type DepartmentFormState } from "@/lib/org-chart-actions";
 import type { OrgChartData, OrgEmployeeOption } from "@/lib/org-chart-api";
 import { payrollTemplatePath } from "@/lib/payroll-template";
-import { CaretRight, MagnifyingGlass, Plus } from "@/lib/icons";
+import { requestCreationTargetsAction } from "@/lib/request-actions";
+import { REQUEST_FORM_SLUG } from "@/lib/request-format";
+import { CalendarBlank, CaretRight, CheckCircle, Clock, FileText, MagnifyingGlass, Plus, User } from "@/lib/icons";
 
 type UserQuickCreateMode = "default" | "admin";
 type DynamicQuickCreateKind = "requests";
@@ -35,15 +37,41 @@ type SidebarMenuChangeDetail = {
 const sidebarMenuChangedEvent = "helios:sidebar-menu-changed";
 
 const requestCreateItems = [
-  { label: "Đơn xin nghỉ", href: "/user/requests/new?type=leave" },
-  { label: "Đơn vắng mặt", href: "/user/requests/new?type=absence" },
-  { label: "Đơn làm thêm", href: "/user/requests/new?type=overtime" },
-  { label: "Đơn checkin/out", href: "/user/requests/new?type=checkin-out" },
-  { label: "Đơn đổi ca", href: "/user/requests/new?type=shift-change" },
-  { label: "Đơn thôi việc", href: "/user/requests/new?type=resignation" },
-  { label: "Đơn công tác", href: "/user/requests/new?type=business-trip" },
-  { label: "Đề xuất (mua sắm, tạm ứng, thanh toán)", href: "/user/requests/new?type=proposal" }
+  { label: "Đơn xin nghỉ", description: "Xin nghỉ theo ca hoặc theo ngày.", icon: CalendarBlank, href: "/user/requests/new?type=leave" },
+  { label: "Đơn vắng mặt", description: "Xin vắng mặt trong giờ làm việc.", icon: User, href: "/user/requests/new?type=absence" },
+  { label: "Đơn làm thêm", description: "Đăng ký làm ngoài giờ của ca.", icon: Clock, href: "/user/requests/new?type=overtime" },
+  { label: "Đơn checkin/out", description: "Bổ sung giờ vào hoặc giờ ra.", icon: CheckCircle, href: "/user/requests/new?type=checkin-out" },
+  { label: "Đơn đổi ca", description: "Đổi ca đã được phân.", icon: CalendarBlank, href: "/user/requests/new?type=shift-change" },
+  { label: "Đơn tăng ca", description: "Xin làm thêm một ca ngoài ca đã phân.", icon: Clock, href: "/user/requests/new?type=shift-extension" },
+  { label: "Đơn đăng ký ca", description: "Chọn ca cho các ngày chưa có lịch.", icon: CalendarBlank, href: "/user/requests/new?type=shift-registration" },
+  { label: "Đơn công tác", description: "Đăng ký thời gian và địa điểm công tác.", icon: CalendarBlank, href: "/user/requests/new?type=business-trip" },
+  { label: "Đơn làm theo chế độ", description: "Đăng ký thời gian được đi muộn hoặc về sớm.", icon: Clock, href: "/user/requests/new?type=work-regime" },
+  { label: "Đơn thôi việc", description: "Xin chấm dứt công việc.", icon: User, href: "/user/requests/new?type=resignation" },
+  { label: "Đề xuất", description: "Đề xuất mua sắm, tạm ứng hoặc thanh toán.", icon: FileText, href: "/user/requests/new?type=proposal" }
 ];
+
+function RequestQuickCreateDialog({ onBehalfTypes, onClose }: { onBehalfTypes?: string[]; onClose: () => void }) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    dialogRef.current?.showModal();
+  }, []);
+
+  const slugs = new Set(onBehalfTypes?.map((type) => REQUEST_FORM_SLUG[type]));
+  const items = onBehalfTypes ? requestCreateItems.filter(({ href }) => slugs.has(href.split("type=")[1])) : requestCreateItems;
+  return (
+    <ModalDialog ref={dialogRef} className="request-quick-create-dialog" title={onBehalfTypes ? "Tạo mới đơn từ cho người khác" : "Tạo mới đơn từ"} onCloseRequest={onClose} onClose={onClose}>
+      <div className="request-quick-create-grid">
+        {items.map(({ href, label, description, icon: Icon }) => (
+          <a className="request-quick-create-choice" href={onBehalfTypes ? `${href}&mode=on-behalf` : href} key={href}>
+            <span className="request-quick-create-icon"><Icon size={22} weight="duotone" aria-hidden="true" /></span>
+            <span><strong>{label}</strong><small>{description}</small></span>
+          </a>
+        ))}
+      </div>
+    </ModalDialog>
+  );
+}
 
 const adminShortcutItems = [
   { label: "Phòng ban, chi nhánh" },
@@ -409,14 +437,27 @@ export function UserQuickCreateMenu({
   const [isDepartmentDialogOpen, setIsDepartmentDialogOpen] = useState(false);
   const [isBusinessDialogOpen, setIsBusinessDialogOpen] = useState(false);
   const [isDepartmentTypeDialogOpen, setIsDepartmentTypeDialogOpen] = useState(false);
+  const [requestDialog, setRequestDialog] = useState<"self" | "on-behalf" | null>(null);
+  const [onBehalfTypes, setOnBehalfTypes] = useState<string[]>([]);
   const [visibleMenuKeys, setVisibleMenuKeys] = useState<string[] | null>(fallbackMenuKeys ?? null);
   const [activeGroup, setActiveGroup] = useState<"requests" | null>(null);
   const menuId = useId();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const firstItemRef = useRef<HTMLAnchorElement | HTMLButtonElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const isAdminMode = mode === "admin";
   const fallbackMenuSignature = fallbackMenuKeys?.join("|") ?? "";
   const quickCreateItems = isAdminMode ? [] : getDynamicQuickCreateItems(visibleMenuKeys);
+  const checkCreationAccess = isOpen && quickCreateItems.some(({ key }) => key === "requests");
+
+  useEffect(() => {
+    if (!checkCreationAccess) return;
+    let current = true;
+    void requestCreationTargetsAction().then((result) => {
+      if (current) setOnBehalfTypes(result.ok && result.data.allowed ? result.data.types ?? [] : []);
+    });
+    return () => { current = false; };
+  }, [checkCreationAccess]);
 
   useEffect(() => {
     const fallbackKeys = fallbackMenuKeys ?? null;
@@ -503,6 +544,7 @@ export function UserQuickCreateMenu({
         aria-haspopup="menu"
         aria-label={isAdminMode ? "Mở menu cấu hình nhanh" : "Tạo nhanh"}
         className={isAdminMode ? "icon-button user-quick-create is-admin-mode" : "icon-button user-quick-create"}
+        ref={triggerRef}
         type="button"
         onClick={() => {
           setIsOpen((current) => !current);
@@ -610,14 +652,16 @@ export function UserQuickCreateMenu({
                     if (item.type === "nested") {
                       return (
                         <button
-                          aria-expanded={activeGroup === item.key}
-                          aria-haspopup="menu"
+                          aria-haspopup="dialog"
                           className={activeGroup === item.key ? "user-quick-create-item is-active" : "user-quick-create-item"}
                           key={item.key}
                           ref={ref}
                           role="menuitem"
                           type="button"
-                          onClick={() => setActiveGroup(item.key)}
+                          onClick={() => {
+                            setIsOpen(false);
+                            setRequestDialog("self");
+                          }}
                           onMouseEnter={() => setActiveGroup(item.key)}
                         >
                           <span>{item.label}</span>
@@ -641,6 +685,22 @@ export function UserQuickCreateMenu({
                   })
                 ) : (
                   <p className="user-quick-create-empty">Chưa có mục tạo nhanh</p>
+                )}
+                {onBehalfTypes.length > 0 && checkCreationAccess && (
+                  <button
+                    type="button"
+                    className="user-quick-create-item"
+                    role="menuitem"
+                    aria-haspopup="dialog"
+                    onMouseEnter={() => setActiveGroup(null)}
+                    onClick={() => {
+                      setIsOpen(false);
+                      setRequestDialog("on-behalf");
+                    }}
+                  >
+                    <span>Tạo hộ đơn từ</span>
+                    <CaretRight size={15} weight="duotone" aria-hidden="true" />
+                  </button>
                 )}
               </div>
 
@@ -672,6 +732,10 @@ export function UserQuickCreateMenu({
       ) : null}
       {isBusinessDialogOpen ? <BusinessUnitDialog onClose={() => setIsBusinessDialogOpen(false)} /> : null}
       {isDepartmentTypeDialogOpen ? <DepartmentTypeDialog onClose={() => setIsDepartmentTypeDialogOpen(false)} /> : null}
+      {requestDialog ? <RequestQuickCreateDialog onBehalfTypes={requestDialog === "on-behalf" ? onBehalfTypes : undefined} onClose={() => {
+        setRequestDialog(null);
+        triggerRef.current?.focus();
+      }} /> : null}
     </div>
   );
 }

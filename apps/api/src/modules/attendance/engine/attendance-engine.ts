@@ -64,6 +64,7 @@ export type DayLeave = { paidUnits: number; unpaidUnits: number; windows: Array<
 // Approved time out during the shift (LV-17): late / early minutes inside it are forgiven; time
 // out on company business counts as worked, personal time out is taken off the hours worked.
 export type DayAbsence = { start: Date; end: Date; counted: boolean };
+export type WorkRegimeAllowance = { late: number; early: number; total: number; flexible: boolean };
 
 export type DayInput = {
   workDate: string;
@@ -75,6 +76,7 @@ export type DayInput = {
   manual?: ManualOverride | null;
   leave?: DayLeave | null;
   absences?: DayAbsence[];
+  workRegime?: WorkRegimeAllowance;
   // Approved overtime on the date (LV-18), recorded as approved.
   overtimeMinutes?: number;
 };
@@ -236,7 +238,11 @@ export function calculateDay(input: DayInput): DayResult | null {
   const finish = (result: DayResult) => {
     result.overtimeMinutes = overtimeMinutes;
     if (overtimeMinutes > 0) result.flags.push("overtime");
-    return applyManual(applyLeave(result, input.leave ?? null, shift, policy, breakInterval), manual);
+    applyLeave(result, input.leave ?? null, shift, policy, breakInterval);
+    if (input.workRegime && shift?.type === "fixed" && result.checkIn && result.checkOut) {
+      applyWorkRegime(result, input.workRegime);
+    }
+    return applyManual(result, manual);
   };
   const punches = [...input.punches].map((punch) => punch.getTime()).sort((a, b) => a - b);
   const base: DayResult = {
@@ -405,6 +411,18 @@ export function calculateDay(input: DayInput): DayResult | null {
   if (missing) base.status = missing;
 
   return finish(base);
+}
+
+function applyWorkRegime(result: DayResult, allowance: WorkRegimeAllowance) {
+  if (result.status !== "late" && result.status !== "early_leave" && result.status !== "late_and_early") return;
+  const late = Math.min(result.lateMinutes, allowance.flexible ? allowance.total : allowance.late);
+  const early = Math.min(result.earlyMinutes, allowance.flexible ? allowance.total - late : allowance.early);
+  if (late + early === 0) return;
+  result.lateMinutes -= late;
+  result.earlyMinutes -= early;
+  result.flags.push("work_regime");
+  result.status = result.lateMinutes > 0 && result.earlyMinutes > 0 ? "late_and_early"
+    : result.lateMinutes > 0 ? "late" : result.earlyMinutes > 0 ? "early_leave" : "on_time";
 }
 
 const WORKING_STATUSES = new Set<AttendanceDayStatus>(["on_time", "late", "early_leave", "late_and_early", "missing_checkin", "missing_checkout", "absent"]);

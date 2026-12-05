@@ -182,6 +182,21 @@ function setup(flow: FlowDefinition | null = twoSteps) {
 }
 
 describe("ApprovalEngineService", () => {
+  it("opens a required non-forwardable colleague step before the regular shift-change flow", async () => {
+    const { engine, db, submit, openStep, request } = setup();
+    db.requests[0].type = "shift_change";
+    db.requests[0].payload = { exchange: { employeeId: "peer", date: "2026-12-01" } };
+    db.workflows[0].objectType = "shift_change";
+    await submit();
+    const confirmation = openStep();
+    expect(confirmation.nodeId).toBe("shift-consent-req-1");
+    expect(db.assignees.map((item) => item.employeeId)).toEqual(["peer"]);
+    await expect(engine.forward(confirmation.id, { employeeId: "peer" }, "admin", request().version)).rejects.toThrow("không cho phép chuyển tiếp");
+    await expect(engine.decide(confirmation.id, { employeeId: "admin" }, "approve")).rejects.toThrow(ForbiddenException);
+    await engine.decide(confirmation.id, { employeeId: "peer" }, "approve");
+    expect(openStep().nodeId).toBe("manager");
+  });
+
   it("lets the configured supreme approver complete the whole request and closes outstanding steps", async () => {
     const { db, submit, engine, request, openStep, handler } = setup();
     db.versions[0].settings = { supremeApprovers: ["hr", "staff"] };

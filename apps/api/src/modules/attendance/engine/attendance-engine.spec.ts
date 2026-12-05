@@ -79,6 +79,20 @@ describe("calculateDay — design §6.4 (office 08:00–17:00, break 12:00–13:
     expect(day({ times: ["08:00"] }).flags).toContain("needs_explanation");
     expect(day({ times: ["17:01"] })).toMatchObject({ status: "missing_checkin", workUnits: 0 });
   });
+
+  it("applies a single flexible work-regime allowance to both ends of the day without inventing worked time", () => {
+    const workRegime = { flexible: true, total: 60, late: 0, early: 0 };
+    const result = day({ times: ["08:45", "16:20"], workRegime });
+    expect(result).toMatchObject({ lateMinutes: 0, earlyMinutes: 25, workedMinutes: 395, status: "early_leave" });
+    expect(result.flags).toContain("work_regime");
+    expect(day({ times: [], workRegime })).toMatchObject({ status: "absent", workedMinutes: 0 });
+  });
+
+  it("honours separate late and early limits", () => {
+    const workRegime = { flexible: false, total: 50, late: 20, early: 30 };
+    const result = day({ times: ["08:45", "16:40"], workRegime });
+    expect(result).toMatchObject({ lateMinutes: 25, earlyMinutes: 0, status: "late" });
+  });
 });
 
 describe("calculateDay — policy options", () => {

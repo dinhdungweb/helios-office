@@ -4,8 +4,12 @@ import { AbsenceRequestHandler } from "./absence-request.handler";
 import { BusinessTripRequestHandler } from "./business-trip-request.handler";
 import { CheckinOutRequestHandler, nextDayCheckOut } from "./checkin-out-request.handler";
 import { OvertimeRequestHandler } from "./overtime-request.handler";
+import { OvertimeCompensationService } from "./overtime-compensation.service";
 import { ResignationRequestHandler } from "./resignation-request.handler";
 import { ShiftChangeRequestHandler } from "./shift-change-request.handler";
+import { ShiftExtensionRequestHandler, ShiftRegistrationRequestHandler } from "./shift-plan-request.handlers";
+import { dbDate } from "./request-day";
+import { WorkRegimeRequestHandler } from "./work-regime-request.handler";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- loosely typed in-memory test double
 type Row = Record<string, any>;
@@ -30,7 +34,8 @@ function fakeDb() {
     requests: [] as Row[],
     adjustments: [] as Row[],
     days: [] as Row[],
-    employees: [{ id: "staff", startDate: new Date("2023-01-02T00:00:00Z"), endDate: null as Date | null, department: { defaultShiftId: null } }] as Row[]
+    employees: [{ id: "staff", departmentId: "team", startDate: new Date("2023-01-02T00:00:00Z"), endDate: null as Date | null, department: { defaultShiftId: null } }] as Row[],
+    approvalAssignees: [] as Row[]
   };
   const pick = (row: Row | undefined, select?: Row) => (row && select ? Object.fromEntries(Object.keys(select).map((key) => [key, row[key]])) : row ?? null);
   const findAssignment = (where: Row) => db.assignments.find((row) => row.employeeId === where.employeeId_date.employeeId && iso(row.date) === iso(where.employeeId_date.date));
@@ -38,6 +43,7 @@ function fakeDb() {
     attendancePolicy: { findUnique: async () => ({ timezone: "Asia/Ho_Chi_Minh", workWeekdays: [1, 2, 3, 4, 5], defaultShiftId: "hc" }) },
     employee: {
       findUnique: async ({ where }: Row) => db.employees.find((row) => row.id === where.id) ?? null,
+      findFirst: async ({ where }: Row) => db.employees.find((row) => row.id === where.id && row.departmentId === where.departmentId && row.userAccount?.accountStatus === "active") ?? null,
       findUniqueOrThrow: async ({ where }: Row) => db.employees.find((row) => row.id === where.id)!,
       update: async ({ where, data }: Row) => Object.assign(db.employees.find((row) => row.id === where.id)!, data)
     },
@@ -50,15 +56,37 @@ function fakeDb() {
         return create;
       },
       update: async ({ where, data }: Row) => Object.assign(findAssignment(where)!, data),
+      updateMany: async ({ where, data }: Row) => {
+        const existing = db.assignments.find((row) => row.employeeId === where.employeeId && iso(row.date) === iso(where.date) && row.shiftId === where.shiftId && row.note === where.note);
+        if (existing) Object.assign(existing, data);
+        return { count: Number(Boolean(existing)) };
+      },
       delete: async ({ where }: Row) => {
         db.assignments.splice(db.assignments.indexOf(findAssignment(where)!), 1);
+      },
+      createMany: async ({ data }: Row) => db.assignments.push(...data),
+      create: async ({ data }: Row) => db.assignments.push(data),
+      deleteMany: async ({ where }: Row) => {
+        const before = db.assignments.length;
+        const slots = where.OR ?? [where];
+        db.assignments = db.assignments.filter((row) => row.employeeId !== where.employeeId || row.note !== where.note ||
+          !slots.some((item: Row) => iso(item.date) === iso(row.date) && item.shiftId === row.shiftId));
+        return { count: before - db.assignments.length };
       }
     },
     holiday: { findFirst: async ({ where }: Row) => db.holidays.find((row) => iso(row.date) === iso(where.date)) ?? null },
     shift: {
       findUnique: async ({ where }: Row) => db.shifts.find((row) => row.id === where.id) ?? null,
-      findFirst: async ({ where }: Row) => db.shifts.find((row) => row.id === where.id && row.status === where.status) ?? null
+      findFirst: async ({ where }: Row) => db.shifts.find((row) => row.id === where.id && row.status === where.status) ?? null,
+      findMany: async ({ where }: Row) => db.shifts.filter((row) => where.id.in.includes(row.id) && row.status === where.status)
     },
+    adminSetting: { findUnique: async ({ where }: Row) => ({ payload: where.key === "requests.overtime_compensation"
+      ? { leaveTypeId: "bank", minutesPerDay: 480 }
+      : [{ code: "policy", label: "Chế độ thử", late: 15, early: 30, total: 45 }] }) },
+    leaveType: { findUnique: async () => ({ name: "Nghỉ bù thử", deductsBalance: true, status: "active" }) },
+    approvalAssignee: { count: async ({ where }: Row) => db.approvalAssignees.filter((row) =>
+      row.employeeId === where.employeeId && row.status === where.status && row.onBehalfOfId === where.onBehalfOfId &&
+      row.step.requestId === where.step.requestId && row.step.nodeId === where.step.nodeId && row.step.round === where.step.round && row.step.status === where.step.status).length },
     request: {
       findMany: async ({ where }: Row) => db.requests.filter((row) => row.type === where.type && where.status.in.includes(row.status) && row.id !== where.id?.not),
       update: async ({ where, data }: Row) => Object.assign(db.requests.find((row) => row.id === where.id) ?? {}, data)
@@ -68,7 +96,9 @@ function fakeDb() {
     attendanceAdjustment: {
       create: async ({ data }: Row) => db.adjustments.push({ revokedAt: null, ...data }),
       createMany: async ({ data }: Row) => data.forEach((row: Row) => db.adjustments.push({ revokedAt: null, ...row })),
-      findFirst: async ({ where }: Row) => db.adjustments.find((row) => row.sourceRequestId === where.sourceRequestId && row.type === where.type && row.revokedAt === null) ?? null,
+      findFirst: async ({ where }: Row) => db.adjustments.find((row) => row.sourceRequestId === where.sourceRequestId && row.type === where.type && row.revokedAt === null &&
+        (!where.employeeId || row.employeeId === where.employeeId) && (!where.workDate || iso(row.workDate) === iso(where.workDate))) ?? null,
+      findMany: async ({ where }: Row) => db.adjustments.filter((row) => row.sourceRequestId === where.sourceRequestId && row.type === where.type && row.revokedAt === null),
       updateMany: async ({ where, data }: Row) => {
         const rows = db.adjustments.filter((row) => row.sourceRequestId === where.sourceRequestId && row.revokedAt === null);
         rows.forEach((row) => Object.assign(row, data));
@@ -86,9 +116,14 @@ function setup() {
   const lifecycle = { scheduleIn: jest.fn(), cancelIn: jest.fn().mockResolvedValue(true) };
   const deferred: Array<{ label: string; run: () => Promise<unknown> }> = [];
   const context = { tx: client as never, requesterId: "staff", actorId: "hr", defer: (label: string, run: () => Promise<unknown>) => deferred.push({ label, run }) };
+  const ledger = { post: jest.fn(), heldBy: jest.fn().mockResolvedValue([]), available: jest.fn().mockResolvedValue(1) };
+  const overtime = new OvertimeRequestHandler(registry, recalc as never, new OvertimeCompensationService(ledger as never));
   const handlers = {
     absence: new AbsenceRequestHandler(registry, recalc as never),
-    overtime: new OvertimeRequestHandler(registry, recalc as never),
+    overtime,
+    shiftExtension: new ShiftExtensionRequestHandler(registry, overtime, recalc as never),
+    shiftRegistration: new ShiftRegistrationRequestHandler(registry, recalc as never),
+    workRegime: new WorkRegimeRequestHandler(registry, recalc as never),
     checkinOut: new CheckinOutRequestHandler(registry, recalc as never),
     shiftChange: new ShiftChangeRequestHandler(registry, recalc as never),
     resignation: new ResignationRequestHandler(registry, lifecycle as never)
@@ -97,10 +132,110 @@ function setup() {
   const runDeferred = async () => {
     for (const item of deferred.splice(0)) await item.run();
   };
-  return { db, context, handlers, recalc, lifecycle, asRequest, runDeferred };
+  return { db, context, handlers, ledger, recalc, lifecycle, asRequest, runDeferred };
 }
 
 const rejects = (promise: Promise<unknown>, text: string) => expect(promise).rejects.toThrow(text);
+
+describe("Shift exchanges and compensatory overtime", () => {
+  it("exchanges two days of the same employee and restores both original slots", async () => {
+    const { handlers, context, db, asRequest, recalc, runDeferred } = setup();
+    const { payload } = await handlers.shiftChange.prepare({ date: TUE, exchangeDate: SAT }, context);
+    const request = asRequest("shift_change", payload);
+    await handlers.shiftChange.onApproved(request, context);
+    expect(db.assignments.map((row) => [iso(row.date), row.shiftId])).toEqual([[TUE, null], [SAT, "hc"]]);
+    await runDeferred();
+    expect(recalc.request.mock.calls.map(([input]) => input.from)).toEqual([TUE, SAT]);
+    await handlers.shiftChange.onCancelledAfterApproval(request, context);
+    expect(db.assignments).toHaveLength(0);
+    expect(db.adjustments.every((row) => row.revokedAt instanceof Date)).toBe(true);
+  });
+
+  it("requires direct consent from the named colleague in the current approval round", async () => {
+    const { handlers, context, db, asRequest } = setup();
+    db.employees.push({ ...db.employees[0], id: "peer", fullName: "Đồng nghiệp", userAccount: { accountStatus: "active" } });
+    db.assignments.push({ employeeId: "peer", date: new Date(TUE), shiftId: "night", note: "Ca ban đầu" });
+    const { payload } = await handlers.shiftChange.prepare({ date: TUE, exchangeDate: TUE, colleagueId: "peer" }, context);
+    const request = asRequest("shift_change", payload, { round: 2 });
+    const consent = { employeeId: "peer", status: "approved", onBehalfOfId: null, step: { requestId: request.id, nodeId: `shift-consent-${request.id}`, round: 1, status: "approved" } };
+    db.approvalAssignees.push(consent);
+    await rejects(handlers.shiftChange.onApproved(request, context), "chưa xác nhận");
+    consent.step.round = 2;
+    await handlers.shiftChange.onApproved(request, context);
+    expect(db.assignments).toEqual(expect.arrayContaining([
+      expect.objectContaining({ employeeId: "staff", shiftId: "night" }),
+      expect.objectContaining({ employeeId: "peer", shiftId: "hc" })
+    ]));
+    await handlers.shiftChange.onCancelledAfterApproval(request, context);
+    expect(db.assignments).toEqual([expect.objectContaining({ employeeId: "peer", shiftId: "night", note: "Ca ban đầu" })]);
+  });
+
+  it("records compensatory overtime as leave credit and reverses it through the ledger", async () => {
+    const { handlers, context, db, asRequest, ledger } = setup();
+    const { payload } = await handlers.overtime.prepare({
+      date: SAT, fromTime: "08:00", toTime: "12:00", compensationMode: "leave", attendanceCloseRequested: true
+    }, context);
+    const request = asRequest("overtime", payload);
+    expect(handlers.overtime.conditionRecord(request)).toMatchObject({ compensation_mode: "leave", attendance_close_requested: "yes" });
+    await handlers.overtime.onApproved(request, context);
+    expect(db.adjustments).toEqual([expect.objectContaining({ paid: false, type: "overtime" })]);
+    expect(ledger.post).toHaveBeenCalledWith(context.tx, expect.objectContaining({ amount: 0.5, leaveTypeId: "bank", sourceKey: `overtime-credit:${request.id}` }));
+    ledger.heldBy.mockResolvedValue([{ employeeId: "staff", leaveTypeId: "bank", year: 2026, amount: 0.5 }]);
+    ledger.available.mockResolvedValueOnce(0.25);
+    await rejects(handlers.overtime.onCancelledAfterApproval(request, context), "không đủ");
+    await handlers.overtime.onCancelledAfterApproval(request, context);
+    expect(ledger.post).toHaveBeenCalledWith(context.tx, expect.objectContaining({ amount: -0.5, leaveTypeId: "bank", sourceKey: `overtime-refund:${request.id}` }));
+  });
+});
+
+describe("New shift request types (LV-28)", () => {
+  it("registers a shift on an open day and rolls it back only while the assignment still belongs to the request", async () => {
+    const { handlers, context, db, asRequest } = setup();
+    const handler = handlers.shiftRegistration;
+    await rejects(handler.prepare({ entries: [{ date: TUE, shiftId: "hc" }], reason: "Đi làm" }, context), "đã có lịch");
+    const { payload } = await handler.prepare({ entries: [{ date: SAT, shiftId: "hc" }], reason: "Đi làm", registrationMode: "fixed" }, context);
+    expect(payload.registrationMode).toBe("fixed");
+    const request = asRequest("shift_registration", payload);
+    await handler.onApproved(request, context);
+    expect(db.assignments).toHaveLength(1);
+    await handler.onCancelledAfterApproval(request, context);
+    expect(db.assignments).toHaveLength(0);
+    expect(db.adjustments[0].revokedAt).toBeInstanceOf(Date);
+  });
+
+  it("requires each date in the interval when registering by date range", async () => {
+    const { handlers, context } = setup();
+    const entries = [{ date: SAT, shiftId: "hc" }, { date: "2026-12-07", shiftId: "hc" }];
+    await rejects(handlers.shiftRegistration.prepare({ entries, reason: "Đi làm", registrationMode: "range" }, context), "từng ngày trong khoảng");
+  });
+
+  it("excludes the break of an extra shift and shares conflict checks with timed overtime", async () => {
+    const { handlers, context, db, asRequest } = setup();
+    const { payload, summary } = await handlers.shiftExtension.prepare({ entries: [{ date: SAT, shiftId: "hc" }], reason: "**Kiểm kê**", descriptionFormat: "markdown" }, context);
+    expect(summary.quantity).toBe(8);
+    expect(payload).toMatchObject({ reason: "**Kiểm kê**", descriptionFormat: "markdown" });
+    await handlers.shiftExtension.onApproved(asRequest("shift_extension", payload), context);
+    expect(db.adjustments).toHaveLength(2);
+    expect(db.adjustments.map(({ checkIn, checkOut }) => (checkOut.getTime() - checkIn.getTime()) / 60_000)).toEqual([240, 240]);
+    db.requests.push({ id: "extra", code: "TC-2026-000004", type: "shift_extension", status: "approved", payload });
+    await rejects(handlers.overtime.prepare({ date: SAT, fromTime: "09:00", toTime: "11:00" }, context), "TC-2026-000004");
+  });
+});
+
+describe("Work regime (LV-29)", () => {
+  it("limits requests to configured reasons and writes one allowance per eligible work day", async () => {
+    const { handlers, context, db, asRequest } = setup();
+    const handler = handlers.workRegime;
+    const form = { reasonCode: "policy", reason: "Kiểm thử", fromDate: TUE, toDate: TUE, flexible: true, total: 45, late: 0, early: 0 };
+    await rejects(handler.prepare({ ...form, total: 60 }, context), "hạn mức");
+    const { payload } = await handler.prepare(form, context);
+    const request = asRequest("work_regime", payload);
+    await handler.onApproved(request, context);
+    expect(db.adjustments[0]).toMatchObject({ type: "work_regime", before: { late: 0, early: 0, total: 45, flexible: true } });
+    await handler.onCancelledAfterApproval(request, context);
+    expect(db.adjustments[0].revokedAt).toBeInstanceOf(Date);
+  });
+});
 
 describe("AbsenceRequestHandler (LV-17)", () => {
   it("summarises the hours out and the kind", async () => {
@@ -175,6 +310,32 @@ describe("OvertimeRequestHandler (LV-18)", () => {
     const { payload } = await handlers.overtime.prepare({ date: SAT, fromTime: "22:00", toTime: "02:00" }, context);
     await handlers.overtime.onApproved(asRequest("overtime", payload), context);
     expect(db.adjustments[0]).toMatchObject({ type: "overtime", checkIn: new Date("2026-12-05T15:00:00.000Z"), checkOut: new Date("2026-12-05T19:00:00.000Z") });
+  });
+
+  it("approves and revokes every interval across multiple dates", async () => {
+    const { handlers, context, asRequest, db } = setup();
+    const { payload, summary } = await handlers.overtime.prepare({ ranges: [
+      { date: SAT, fromTime: "09:00", toTime: "10:00" },
+      { date: TUE, fromTime: "18:00", toTime: "19:30" }
+    ] }, context);
+    expect(summary).toMatchObject({ quantity: 2.5, subType: "mixed", fromDate: new Date(TUE), toDate: new Date(SAT) });
+    const request = asRequest("overtime", payload);
+    expect(handlers.overtime.affectedDates(request)).toEqual([TUE, SAT]);
+    await handlers.overtime.onApproved(request, context);
+    expect(db.adjustments.map(({ workDate }) => iso(workDate))).toEqual([TUE, SAT]);
+    await handlers.overtime.onCancelledAfterApproval(request, context);
+    expect(db.adjustments.every(({ revokedAt }) => revokedAt instanceof Date)).toBe(true);
+  });
+
+  it("rejects overlapping intervals across midnight and overlap with a saved multi-interval request", async () => {
+    const { handlers, context, db } = setup();
+    const sunday = "2026-12-06";
+    const night = { date: SAT, fromTime: "22:00", toTime: "02:00" };
+    const conflicting = { date: sunday, fromTime: "01:00", toTime: "03:00" };
+    await rejects(handlers.overtime.prepare({ ranges: [night, conflicting] }, context), "bị trùng");
+    const { payload } = await handlers.overtime.prepare({ ranges: [night] }, context);
+    db.requests.push({ id: "lt", code: "LT-2026-000017", type: "overtime", status: "pending", payload });
+    await rejects(handlers.overtime.prepare(conflicting, context), "LT-2026-000017");
   });
 });
 
@@ -281,7 +442,11 @@ describe("BusinessTripRequestHandler (LV-22)", () => {
 
   it("keeps only working days of the trip and the leave / return times", async () => {
     const { handler, context } = make();
-    const { payload, summary } = await handler.prepare(trip({ ranges: [{ fromDate: "2026-12-04", toDate: "2026-12-07", fromTime: "13:00", toTime: "12:00" }] }), context);
+    const { payload, summary } = await handler.prepare(trip({
+      travelType: "international",
+      ranges: [{ fromDate: "2026-12-04", toDate: "2026-12-07", fromTime: "13:00", toTime: "12:00" }]
+    }), context);
+    expect(payload.travelType).toBe("international");
     // Fri 04 (from 13:00), Sat / Sun skipped, Mon 07 (until 12:00).
     expect(payload.days).toEqual([
       { date: "2026-12-04", fromTime: "13:00", toTime: null, shiftCode: "HC" },
@@ -298,6 +463,14 @@ describe("BusinessTripRequestHandler (LV-22)", () => {
     await rejects(handler.prepare(trip(), context), "CT-2026-000003");
   });
 
+  it("calculates the estimated cost from all expense rows instead of trusting the submitted total", async () => {
+    const { handler, context } = make();
+    const { payload } = await handler.prepare(trip({ charges: [{ name: " Xe ", amount: 300_000 }, { name: "Ăn trưa", amount: 120_000 }], estimatedCost: 1 }), context);
+    expect(payload.estimatedCost).toBe(420_000);
+    expect(payload.charges?.[0].name).toBe("Xe");
+    await rejects(handler.prepare(trip({ charges: [{ name: " ", amount: 30 }] }), context), "tên từng phụ phí");
+  });
+
   it("writes one business_trip adjustment per working day and revokes them on cancel", async () => {
     const { handler, context, db, asRequest } = make();
     const { payload } = await handler.prepare(trip({ ranges: [{ fromDate: "2026-12-04", toDate: "2026-12-04", fromTime: "13:00" }] }), context);
@@ -306,5 +479,57 @@ describe("BusinessTripRequestHandler (LV-22)", () => {
     expect(db.adjustments).toEqual([expect.objectContaining({ type: "business_trip", paid: true, checkIn: new Date("2026-12-04T06:00:00.000Z"), checkOut: null })]);
     await handler.onCancelledAfterApproval(request, context);
     expect(db.adjustments[0].revokedAt).toBeInstanceOf(Date);
+  });
+});
+
+describe("Trial request form fields (LV-03 / LV-17 / LV-18 / LV-20 / LV-22)", () => {
+  it("retains check-in description separately from its required explanation", async () => {
+    const { handlers, context } = setup();
+    const { payload } = await handlers.checkinOut.prepare({ date: PAST_TUE, checkIn: "08:00", reason: "Quên chấm", description: " Máy chấm công lỗi " }, context);
+    expect(payload).toMatchObject({ reason: "Quên chấm", description: "Máy chấm công lỗi" });
+  });
+  it("retains a close-attendance request without changing absence calculations", async () => {
+    const { handlers, context } = setup();
+    const { payload, summary } = await handlers.absence.prepare({ kind: "company", ranges: [{ date: TUE, fromTime: "14:00", toTime: "15:00" }], attendanceCloseRequested: true }, context);
+    expect(payload.attendanceCloseRequested).toBe(true);
+    expect(summary.quantity).toBe(1);
+  });
+  it("retains per-row overtime notes and location without allowing extra work inside a shift", async () => {
+    const { handlers, context } = setup();
+    const { payload } = await handlers.overtime.prepare({ ranges: [{ date: TUE, fromTime: "18:00", toTime: "19:00", rowReason: " Kiểm kê ", attendanceLocation: "Văn phòng", attendancePosition: "Tầng 1", note: "Ca tối" }] }, context);
+    expect(payload.ranges?.[0]).toMatchObject({ rowReason: "Kiểm kê", attendanceLocation: "Văn phòng", attendancePosition: "Tầng 1", note: "Ca tối" });
+    await rejects(handlers.overtime.prepare({ date: TUE, fromTime: "09:00", toTime: "10:00", attendanceLocation: "Văn phòng" }, context), "trùng với ca");
+  });
+});
+
+describe("Multiple shift-change rows (LV-19 / LV-33)", () => {
+  it("applies and reverses each date using its own assignment snapshot", async () => {
+    const { handlers, context, db, asRequest } = setup();
+    db.assignments.push({ employeeId: "staff", date: dbDate(TUE), shiftId: "hc", note: "Lịch gốc" });
+    const { payload, summary } = await handlers.shiftChange.prepare({ entries: [{ date: TUE, toShiftId: "night" }, { date: SAT, toShiftId: "night" }], reason: "Đổi hai ngày" }, context);
+    expect(payload.entries).toHaveLength(2);
+    expect(summary).toMatchObject({ quantity: 2, fromDate: dbDate(TUE), toDate: dbDate(SAT) });
+    const request = asRequest("shift_change", payload);
+    expect(handlers.shiftChange.affectedDates(request)).toEqual([TUE, SAT]);
+    expect(handlers.shiftChange.conditionRecord(request)).toMatchObject({ to_shift: "CD", from_shift: "mixed" });
+    await handlers.shiftChange.onApproved(request, context);
+    expect(db.assignments).toHaveLength(2);
+    expect(db.assignments.every((row) => row.shiftId === "night")).toBe(true);
+    await handlers.shiftChange.onCancelledAfterApproval(request, context);
+    expect(db.assignments).toEqual([{ employeeId: "staff", date: dbDate(TUE), shiftId: "hc", note: "Lịch gốc" }]);
+    expect(db.adjustments.every((row) => row.revokedAt instanceof Date)).toBe(true);
+  });
+  it("rejects duplicate dates and keeps paired exchanges in a separate request", async () => {
+    const { handlers, context } = setup();
+    await rejects(handlers.shiftChange.prepare({ entries: [{date:TUE,toShiftId:"night"},{date:TUE,toShiftId:"night"}] }, context), "Một ngày");
+    await rejects(handlers.shiftChange.prepare({ entries: [{date:TUE,exchangeDate:SAT}] }, context), "từng cặp");
+  });
+  it("detects a collision with the second row and allows days outside the stored rows", async () => {
+    const { handlers, context, db } = setup();
+    const { payload } = await handlers.shiftChange.prepare({ entries: [{date:TUE,toShiftId:"night"},{date:SAT,toShiftId:"night"}] }, context);
+    db.requests.push({ id:"multi",code:"DC-MULTI",type:"shift_change",requesterId:"staff",status:"pending",payload });
+    await rejects(handlers.shiftChange.prepare({ date:SAT,toShiftId:"night" },context), "DC-MULTI");
+    await expect(handlers.shiftChange.prepare({date:"2026-12-02",toShiftId:"night"},context)).resolves.toHaveProperty("payload.date","2026-12-02");
+    await rejects(handlers.shiftChange.prepare({date:TUE,exchangeDate:SAT},context), "DC-MULTI");
   });
 });

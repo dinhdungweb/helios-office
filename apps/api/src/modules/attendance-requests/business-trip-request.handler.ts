@@ -11,12 +11,18 @@ export type TripRange = { fromDate: string; toDate: string; fromTime: string | n
 export type TripDay = { date: string; fromTime: string | null; toTime: string | null; shiftCode: string };
 
 export type BusinessTripPayload = {
+  address?: string;
+  tripReason?: string;
+  attendanceLocation?: string;
+  attendanceCloseRequested?: boolean;
   ranges: TripRange[];
   days: TripDay[];
+  travelType?: BusinessTripPayloadDto["travelType"];
   destination: string;
   purpose: string;
   transport: string | null;
   estimatedCost: number | null;
+  charges?: BusinessTripPayloadDto["charges"];
 };
 
 export function businessTripPayloadOf(request: Pick<Request, "payload">): BusinessTripPayload {
@@ -53,6 +59,10 @@ export class BusinessTripRequestHandler implements RequestTypeHandler<BusinessTr
     const dto = await parsePayload(BusinessTripPayloadDto, raw, "Thông tin đơn công tác chưa hợp lệ: cần khoảng ngày (YYYY-MM-DD), nơi công tác và mục đích.");
     const { tx, requesterId } = context;
     if (!dto.destination.trim() || !dto.purpose.trim()) throw new BadRequestException("Hãy nhập nơi công tác và mục đích chuyến đi.");
+    const charges = dto.charges?.map(({ name, amount }) => ({ name: name.trim(), amount }));
+    const estimatedCost = charges ? charges.reduce((sum, { amount }) => sum + amount, 0) : dto.estimatedCost ?? null;
+    if (charges?.some(({ name }) => !name)) throw new BadRequestException("Hãy nhập tên từng phụ phí công tác.");
+    if (estimatedCost !== null && estimatedCost > 10_000_000_000) throw new BadRequestException("Tổng phụ phí tối đa 10 tỷ đồng.");
 
     const ranges: TripRange[] = dto.ranges
       .map((range) => ({ fromDate: range.fromDate, toDate: range.toDate, fromTime: range.fromTime ?? null, toTime: range.toTime ?? null }))
@@ -88,12 +98,18 @@ export class BusinessTripRequestHandler implements RequestTypeHandler<BusinessTr
     await assertPeriodsOpen(tx, days.map((day) => day.date), "đơn công tác");
 
     const payload: BusinessTripPayload = {
+      ...(dto.address?.trim() ? { address: dto.address.trim() } : {}),
+      ...(dto.tripReason?.trim() ? { tripReason: dto.tripReason.trim() } : {}),
+      ...(dto.attendanceLocation?.trim() ? { attendanceLocation: dto.attendanceLocation.trim() } : {}),
+      attendanceCloseRequested: dto.attendanceCloseRequested === true,
       ranges,
       days,
+      ...(dto.travelType ? { travelType: dto.travelType } : {}),
+      ...(charges ? { charges } : {}),
       destination: dto.destination.trim(),
       purpose: dto.purpose.trim(),
       transport: dto.transport?.trim() || null,
-      estimatedCost: dto.estimatedCost ?? null
+      estimatedCost
     };
     return {
       payload,

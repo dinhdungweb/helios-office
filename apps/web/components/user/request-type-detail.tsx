@@ -25,8 +25,13 @@ export function typeFact(request: RequestDetail): { label: string; value: string
   switch (request.type) {
     case "absence":
       return { label: "Loại vắng mặt", value: String(payload.kindLabel ?? "") };
+    case "shift_extension":
     case "overtime":
       return { label: "Loại làm thêm", value: String(payload.kindLabel ?? "") };
+    case "shift_registration":
+      return { label: "Kiểu đăng ký", value: payload.registrationMode === "fixed" ? "Theo ngày cố định" : "Theo khoảng ngày" };
+    case "work_regime":
+      return { label: "Chế độ", value: payload.flexible ? "Thời gian linh hoạt" : "Đi muộn / Về sớm" };
     case "shift_change":
       return { label: "Ca hiện tại", value: (payload as Partial<ShiftChangePayload>).fromShift?.code ?? "Ngày nghỉ" };
     case "resignation":
@@ -55,12 +60,26 @@ function table(request: RequestDetail): Table | null {
       const ranges = (payload as Partial<AbsencePayload>).ranges ?? [];
       return { label: "Các khoảng vắng mặt", headers: ["Ngày", "Thời gian", "Số giờ"], rows: ranges.map((range, index) => ({ key: `${index}`, cells: [formatDate(range.date), `${range.fromTime} – ${range.toTime}`, hours(range.minutes)] })) };
     }
+    case "shift_registration": {
+      const entries = Array.isArray(payload.entries) ? payload.entries as Array<{ date: string; code?: string; name?: string; rowReason?: string }> : [];
+      return { label: "Chi tiết đăng ký ca", headers: ["Ngày", "Ca", "Lý do"], rows: entries.map((entry, index) => ({ key: String(index), cells: [formatDate(entry.date), `${entry.code ?? ""} · ${entry.name ?? ""}`, entry.rowReason || "—"] })) };
+    }
+    case "work_regime": {
+      return { label: "Thời gian làm theo chế độ", headers: ["Từ ngày – Đến ngày", "Chế độ", "Thời lượng"], rows: payload.flexible ? [
+        { key: "flexible", cells: [`${formatDate(String(payload.fromDate))} – ${formatDate(String(payload.toDate))}`, "Thời gian linh hoạt", hours(Number(payload.total ?? 0))] }
+      ] : [
+        { key: "late", cells: [`${formatDate(String(payload.fromDate))} – ${formatDate(String(payload.toDate))}`, "Đi muộn", hours(Number(payload.late ?? 0))] },
+        { key: "early", cells: ["", "Về sớm", hours(Number(payload.early ?? 0))] }
+      ] };
+    }
+    case "shift_extension":
     case "overtime": {
       const item = payload as Partial<OvertimePayload>;
+      const ranges = item.ranges?.length ? item.ranges : [item];
       return {
-        label: "Giờ làm thêm",
-        headers: ["Ngày", "Thời gian", "Số giờ"],
-        rows: [{ key: "ot", cells: [formatDate(item.date), `${item.fromTime} – ${item.toTime}${item.overnight ? " (hôm sau)" : ""}`, hours(item.minutes ?? 0)] }]
+        label: request.type === "shift_extension" ? "Chi tiết tăng ca" : "Giờ làm thêm",
+        headers: ["Ngày", "Thời gian / Ca", "Số giờ / Thông tin bổ sung"],
+        rows: ranges.map((range, index) => ({ key: String(index), cells: [formatDate(range.date), `${range.fromTime} – ${range.toTime}${range.overnight ? " (hôm sau)" : ""}${range.shiftCode ? ` · ${range.shiftCode}` : ""}`, [hours(range.minutes ?? 0), range.rowReason, range.attendanceLocation, range.attendancePosition, range.note].filter(Boolean).join(" · ")] }))
       };
     }
     case "checkin_out": {
@@ -79,7 +98,7 @@ function table(request: RequestDetail): Table | null {
       return {
         label: "Đổi ca",
         headers: ["Ngày", "Ca hiện tại", "Đổi sang"],
-        rows: [{ key: "change", cells: [formatDate(item.date), item.fromShift ? `${item.fromShift.code} · ${item.fromShift.name}` : "Ngày nghỉ", item.toShift ? `${item.toShift.code} · ${item.toShift.name}` : ""] }]
+        rows: (item.entries ?? [item]).map((entry, index) => ({ key: String(index), cells: [formatDate(entry.date), entry.fromShift ? `${entry.fromShift.code} · ${entry.fromShift.name}` : "Ngày nghỉ", entry.toShift ? `${entry.toShift.code} · ${entry.toShift.name}` : ""] }))
       };
     }
     case "business_trip": {

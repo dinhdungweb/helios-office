@@ -1,8 +1,13 @@
 "use client";
 
+import { RequestDateField, RequestTimeField } from "./request-date-time-fields";
+import { RequestSelectField, RequestTextArea } from "./request-fields";
+import { RequestOvertimeTerms } from "./request-overtime-terms";
+import { RequestOvertimeAllowance } from "./request-overtime-allowance";
+
 import { useState } from "react";
-import { CollapseButton } from "@/components/user/collapse-button";
-import { RequestFormFooter, today, useDayOptions, useRequestSave } from "@/components/user/request-form-parts";
+import { RequestFormFooter, RequestFormHeading, today, useDayOptions, useRequestSave } from "@/components/user/request-form-parts";
+import { Plus, X } from "@/lib/icons";
 import { formatHours, shiftLabel, type OvertimePayload, type RequestDetail } from "@/lib/request-format";
 
 function spanMinutes(fromTime: string, toTime: string) {
@@ -15,23 +20,61 @@ function spanMinutes(fromTime: string, toTime: string) {
   return end - start;
 }
 
+type OvertimeRow = { key: number; date: string; fromTime: string; toTime: string; rowReason?: string; attendanceLocation?: string; attendancePosition?: string; note?: string };
+type Terms = { compensationMode: "work" | "leave"; attendanceCloseRequested: boolean };
+
+function OvertimeRangeFields({ row, index, remove, update, terms, onTermsChange }: {
+  terms: Terms;
+  onTermsChange: (value: Terms) => void;
+  row: OvertimeRow;
+  index: number;
+  remove?: () => void;
+  update: (patch: Partial<OvertimeRow>) => void;
+}) {
+  const { options, error } = useDayOptions(row.date);
+
+  return (
+    <>
+      <div className="request-overtime-table"><div className="leave-create-grid leave-create-grid--overtime-details">
+        <RequestDateField label="Ngày làm thêm" value={row.date} onValueChange={(value) => update({ date: value })} ariaLabel={`Ngày làm thêm, khoảng ${index + 1}`} required />
+        <RequestTimeField label="Từ giờ" value={row.fromTime} onValueChange={(value) => update({ fromTime: value })} ariaLabel={`Từ giờ, khoảng ${index + 1}`} required />
+        <RequestTimeField label="Đến giờ" value={row.toTime} onValueChange={(value) => update({ toTime: value })} ariaLabel={`Đến giờ, khoảng ${index + 1}`} required />
+        <RequestOvertimeAllowance date={row.date} inline />
+        <label className="leave-field leave-field--readonly">
+          <span>Ca làm việc</span>
+          <input value={options?.shift ? shiftLabel(options.shift) : options ? "Không có ca" : ""} readOnly />
+        </label>
+        <RequestSelectField label="Lý do" options={[]} placeholder="Chọn lý do" creatable value={row.rowReason ?? ""} onValueChange={(rowReason) => update({rowReason})} />
+        <RequestOvertimeTerms value={terms} onChange={onTermsChange} inline />
+        <RequestSelectField label="Địa điểm chấm công" options={[]} placeholder="Chọn địa điểm" creatable maxLength={300} value={row.attendanceLocation ?? ""} onValueChange={(attendanceLocation) => update({attendanceLocation})} />
+        <RequestSelectField label="Vị trí chấm công" options={[]} placeholder="Chọn vị trí" creatable maxLength={300} value={row.attendancePosition ?? ""} onValueChange={(attendancePosition) => update({attendancePosition})} />
+        <label className="leave-field"><span>Ghi chú</span><input value={row.note ?? ""} maxLength={1000} onChange={(event) => update({note: event.target.value})} /></label>
+        <button className="icon-button leave-row-remove" type="button" aria-label={`Xóa khoảng làm thêm ${index + 1}`} disabled={!remove} onClick={remove}>
+          <X size={18} weight="duotone" aria-hidden="true" />
+        </button>
+      </div></div>
+      {error && <p className="leave-preview-error" role="alert">{error}</p>}
+    </>
+  );
+}
+
 // LV-18: overtime. Whether it is weekday / day off / holiday overtime comes from the schedule on the
 // server; the form shows the shift of the day so the hours can be picked outside it.
 export function OvertimeRequestCreateBoard({ request, loadError }: { request?: RequestDetail | null; loadError?: string }) {
   const initial = request?.payload as Partial<OvertimePayload> | undefined;
-  const [date, setDate] = useState(initial?.date ?? today());
-  const [fromTime, setFromTime] = useState(initial?.fromTime ?? "");
-  const [toTime, setToTime] = useState(initial?.toTime ?? "");
+  const [rows, setRows] = useState<OvertimeRow[]>(() => initial?.ranges?.length
+    ? initial.ranges.map((range, key) => ({ key, ...range }))
+    : [{ key: 0, date: initial?.date ?? today(), fromTime: initial?.fromTime ?? "", toTime: initial?.toTime ?? "" }]);
   const [reason, setReason] = useState(initial?.reason ?? "");
-  const { options, error: optionsError } = useDayOptions(date);
-  const { save, saving, error, setError } = useRequestSave("overtime", request, loadError);
-  const minutes = spanMinutes(fromTime, toTime);
-
-  const dayKind = !options ? "" : options.holiday && options.holiday.type !== "compensatory_workday" ? `Ngày lễ (${options.holiday.name})` : options.shift ? "Ngày thường" : "Ngày nghỉ";
+  const [terms, setTerms] = useState<{ compensationMode: "work" | "leave"; attendanceCloseRequested: boolean }>(() => ({
+    compensationMode: initial?.compensatory ? "leave" : "work", attendanceCloseRequested: Boolean(initial?.attendanceCloseRequested)
+  }));
+  const { save, saving, error, setError, attachments } = useRequestSave("overtime", request, loadError);
+  const minutes = rows.reduce((total, row) => total + spanMinutes(row.fromTime, row.toTime), 0);
 
   const send = (submit: boolean) => {
-    if (!date || !fromTime || !toTime) return setError("Hãy nhập ngày, giờ bắt đầu và giờ kết thúc làm thêm.");
-    save({ date, fromTime, toTime, reason: reason.trim() || undefined }, submit);
+    if (rows.some((row) => !row.date || !row.fromTime || !row.toTime)) return setError("Hãy nhập đủ ngày, giờ bắt đầu và giờ kết thúc của từng khoảng làm thêm.");
+    save({ ranges: rows.map(({ key: _key, ...range }) => range), reason: reason.trim() || undefined, ...terms }, submit);
   };
 
   return (
@@ -43,57 +86,36 @@ export function OvertimeRequestCreateBoard({ request, loadError }: { request?: R
           send(true);
         }}
       >
-        <section className="leave-create-section" aria-labelledby="overtime-general-title">
-          <header className="leave-create-section-header">
-            <CollapseButton className="leave-create-collapse" label="Thông tin chung" />
-            <h2 id="overtime-general-title">{request ? `Đơn ${request.code}` : "Thông tin chung"}</h2>
-          </header>
+        <section className="leave-create-section leave-create-section--full" aria-labelledby="overtime-general-title">
+          <RequestFormHeading id="overtime-general-title" request={request} />
 
-          <div className="leave-create-grid leave-create-grid--time">
-            <label className="leave-field">
-              <span>
-                Ngày làm thêm <strong>*</strong>
-              </span>
-              <input type="date" value={date} onChange={(event) => setDate(event.target.value)} aria-label="Ngày làm thêm" required />
-            </label>
-            <label className="leave-field">
-              <span>
-                Từ giờ <strong>*</strong>
-              </span>
-              <input type="time" value={fromTime} onChange={(event) => setFromTime(event.target.value)} aria-label="Giờ bắt đầu làm thêm" required />
-            </label>
-            <label className="leave-field">
-              <span>
-                Đến giờ <strong>*</strong>
-              </span>
-              <input type="time" value={toTime} onChange={(event) => setToTime(event.target.value)} aria-label="Giờ kết thúc làm thêm" required />
-            </label>
-            <label className="leave-field leave-field--readonly">
-              <span>Số giờ</span>
-              <input value={minutes ? formatHours(Math.round((minutes / 60) * 100) / 100) : ""} readOnly aria-label="Số giờ làm thêm" />
-            </label>
-          </div>
+          {rows.map((row, index) => (
+            <OvertimeRangeFields
+              key={row.key}
+              row={row}
+              index={index} terms={terms} onTermsChange={setTerms}
+              update={(patch) => setRows((current) => current.map((item) => item.key === row.key ? { ...item, ...patch } : item))}
+              remove={rows.length > 1 ? () => setRows((current) => current.filter((item) => item.key !== row.key)) : undefined}
+            />
+          ))}
+          <button
+            className="leave-add-time"
+            type="button"
+            aria-label="Thêm khoảng làm thêm"
+            disabled={rows.length >= 10}
+            onClick={() => setRows((current) => {
+              const last = current[current.length - 1];
+              return [...current, { key: Math.max(...current.map((item) => item.key)) + 1, date: last.date, fromTime: "", toTime: "" }];
+            })}
+          >
+            <Plus size={18} weight="duotone" aria-hidden="true" />
+          </button>
+          <p className="leave-type-hint">{minutes > 0 ? `Thời lượng: ${formatHours(Math.round((minutes / 60) * 100) / 100)} · ` : ""}Giờ làm thêm phải nằm ngoài ca. Giờ kết thúc nhỏ hơn giờ bắt đầu nghĩa là làm qua nửa đêm.</p>
 
-          <div className="leave-create-grid leave-create-grid--summary">
-            <label className="leave-field leave-field--readonly leave-field--wide">
-              <span>Ca làm việc</span>
-              <input value={options?.shift ? shiftLabel(options.shift) : options ? "Không có ca" : ""} readOnly aria-label="Ca làm việc trong ngày" />
-            </label>
-            <label className="leave-field leave-field--readonly">
-              <span>Loại ngày</span>
-              <input value={dayKind} readOnly aria-label="Loại ngày làm thêm" />
-            </label>
-          </div>
-          {optionsError ? <p className="leave-preview-error" role="alert">{optionsError}</p> : null}
-          <p className="leave-type-hint">Giờ làm thêm phải nằm ngoài giờ ca. Giờ kết thúc nhỏ hơn giờ bắt đầu nghĩa là làm qua nửa đêm.</p>
-
-          <label className="leave-field leave-description">
-            <span>Lý do / nội dung công việc</span>
-            <textarea value={reason} onChange={(event) => setReason(event.target.value)} maxLength={5000} placeholder="Nhập lý do làm thêm" aria-label="Ghi chú đơn làm thêm" />
-          </label>
+          <RequestTextArea value={reason} onValueChange={setReason} required />
         </section>
 
-        <RequestFormFooter saving={saving} onDraft={() => send(false)} request={request} error={error} />
+        <RequestFormFooter attachments={attachments} saving={saving} onDraft={() => send(false)} request={request} error={error} />
       </form>
     </main>
   );

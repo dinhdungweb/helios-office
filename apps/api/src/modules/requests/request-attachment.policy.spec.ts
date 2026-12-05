@@ -12,7 +12,8 @@ function setup(status = "pending") {
     requestFollower: { count: jest.fn(async ({ where }) => Number(where.employeeId === "follower")) }
   };
   const files = { registerPolicy: jest.fn(), uploadDirect: jest.fn() };
-  return { policy: new RequestAttachmentPolicy(prisma as never, files as never), files };
+  const scope = { grantsFor: jest.fn().mockResolvedValue([]) };
+  return { policy: new RequestAttachmentPolicy(prisma as never, files as never, scope as never), files };
 }
 
 describe("Quyền tải file đính kèm đơn", () => {

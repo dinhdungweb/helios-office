@@ -10,6 +10,7 @@ export type CheckinOutPayload = {
   date: string;
   checkIn: string | null;
   checkOut: string | null;
+  description?: string;
   // The check-out is on the next calendar day (night shift, or out after midnight).
   checkOutNextDay: boolean;
   shiftCode: string | null;
@@ -73,6 +74,7 @@ export class CheckinOutRequestHandler implements RequestTypeHandler<CheckinOutPa
       checkOutNextDay,
       shiftCode: day.shift?.code ?? null,
       recorded: { checkIn: stored?.checkIn?.toISOString() ?? null, checkOut: stored?.checkOut?.toISOString() ?? null, status: stored?.status ?? null },
+      description: dto.description?.trim() || undefined,
       reason: dto.reason.trim()
     };
     const what = dto.checkIn && dto.checkOut ? "giờ vào, giờ ra" : dto.checkIn ? "giờ vào" : "giờ ra";

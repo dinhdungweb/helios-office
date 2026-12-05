@@ -1,9 +1,11 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Post, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Post, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import { PrismaService } from "../../common/prisma/prisma.service";
+import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
+import { requestTargetForOptions } from "../requests/request-creation-scope";
 import { LeaveBalancesService } from "./leave-balances.service";
 import { LeaveRequestHandler } from "./leave-request.handler";
 import { unitsByYear } from "./leave-rules";
@@ -19,15 +21,16 @@ export class LeavePreviewController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly handler: LeaveRequestHandler,
-    private readonly balances: LeaveBalancesService
+    private readonly balances: LeaveBalancesService,
+    private readonly dataScope: DataScopeService
   ) {}
 
   @Post("preview")
   @ApiOkResponse({ description: "Days a leave request would take, per date, and the balance left; 400 with the reason when it cannot be sent." })
   async preview(@CurrentUser() user: AuthenticatedUser, @Body() dto: PreviewLeaveDto) {
-    const employeeId = user.account?.employeeId;
-    if (!employeeId) throw new ForbiddenException("Tài khoản chưa gắn hồ sơ nhân sự.");
-    const { payload, summary } = await this.prisma.$transaction((tx) => this.handler.prepare(dto, { tx, requesterId: employeeId, requestId: dto.requestId }));
+    const employeeId = await requestTargetForOptions(this.dataScope, user, dto.employeeId);
+    const requestId = dto.employeeId && dto.employeeId !== user.account?.employeeId ? undefined : dto.requestId;
+    const { payload, summary } = await this.prisma.$transaction((tx) => this.handler.prepare(dto, { tx, requesterId: employeeId, requestId }));
     const leaveType = await this.prisma.leaveType.findUnique({ where: { code: payload.leaveTypeCode } });
     if (!leaveType) throw new BadRequestException("Loại nghỉ không tồn tại.");
     const remaining = payload.deductsBalance

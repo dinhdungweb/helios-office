@@ -2,6 +2,8 @@
 
 import { RequestWorkflowDiagram } from "./request-workflow-diagram";
 import { RequestPeopleSelect } from "./request-people-select";
+import { RequestDescriptionText } from "./request-description";
+import { RequestExtrasDetail } from "./request-extras";
 import { uploadRequestAttachment } from "@/lib/request-attachment-client";
 import type { Route } from "next";
 import Link from "next/link";
@@ -16,12 +18,16 @@ import { ArrowSquareOut, CheckCircle, Clock, FileText, FlowArrow, PaperPlaneTilt
 import { cancelRequestAction, commentRequestAction, decideRequestAction, finalRequestDecisionAction, forwardApprovalAction, updateRequestFollowersAction, recallRequestAction, submitRequestAction, type ActionResult } from "@/lib/request-actions";
 import {
   ACTION_LABEL,
+  BUSINESS_TRIP_TYPES,
   formatDate,
   formatDateTime,
+  formatDays,
+  formatMoney,
   formatQuantity,
   initials,
   REQUEST_FORM_SLUG,
   requestRange,
+  type BusinessTripPayload,
   type RequestDetail,
   type RequestStep,
   type TimelineEntry
@@ -398,10 +404,48 @@ export function RequestDetailBoard({ request, timeline, initialTab = "detail", e
                   <dt>Ngày tạo</dt>
                   <dd>{formatDate(request.createdAt)}</dd>
                 </div>
+                {request.type === "business_trip" && (payload.travelType === "domestic" || payload.travelType === "international") && (
+                  <div className="request-field">
+                    <dt>Hình thức công tác</dt>
+                    <dd>{BUSINESS_TRIP_TYPES[payload.travelType]}</dd>
+                  </div>
+                )}
+                {request.type === "business_trip" && Boolean((payload as Partial<BusinessTripPayload>).charges?.length) && (
+                  <div className="request-field request-field--full">
+                    <dt>Phụ phí công tác</dt>
+                    <dd><ul>{(payload as Partial<BusinessTripPayload>).charges?.map(({ name, amount }, index) => (
+                      <li key={index}>{name} · {formatMoney(amount)}</li>
+                    ))}</ul></dd>
+                  </div>
+                )}
+                {request.type === "shift_change" && typeof payload.exchange === "object" && payload.exchange !== null && "date" in payload.exchange && (
+                  <div className="request-field request-field--full">
+                    <dt>Hoán đổi ca</dt>
+                    <dd>{formatDate(String(payload.date ?? ""))} ↔ {formatDate(String(payload.exchange.date))}
+                      {"employeeName" in payload.exchange && payload.exchange.employeeName ? ` · ${String(payload.exchange.employeeName)}` : ""}
+                    </dd>
+                  </div>
+                )}
+                {payload.compensatory && (
+                  <div className="request-field request-field--full">
+                    <dt>Nghỉ bù</dt>
+                    <dd>{payload.compensatory.leaveTypeName} · {payload.compensatory.credits.map(({ year, units }) => `${formatDays(units)} (${year})`).join(", ")}</dd>
+                  </div>
+                )}
+                {([ ["description", "Mô tả"], ["address", "Địa chỉ công tác"], ["tripReason", "Lý do công tác"], ["attendanceLocation", "Địa điểm chấm công"] ] as const).map(([key, label]) => typeof payload[key] === "string" && payload[key] ? <div className="request-field request-field--full" key={key}><dt>{label}</dt><dd>{String(payload[key])}</dd></div> : null)}
+                {payload.attendanceCloseRequested === true && (
+                  <div className="request-field">
+                    <dt>Yêu cầu chốt công</dt>
+                    <dd>Có</dd>
+                  </div>
+                )}
                 <div className="request-field request-field--full">
                   <dt>Lý do</dt>
-                  <dd>{String(payload.reason || payload.purpose || payload.description || "") || "—"}</dd>
+                  <dd>{(request.type === "leave" || request.type === "shift_extension") && payload.descriptionFormat === "markdown" && typeof payload.reason === "string"
+                    ? <RequestDescriptionText value={payload.reason} />
+                    : String(payload.reason || payload.purpose || payload.description || "") || "—"}</dd>
                 </div>
+                {payload.formExtras && <RequestExtrasDetail details={payload.formExtras} />}
                 {request.cancelReason ? (
                   <div className="request-field request-field--full">
                     <dt>Lý do huỷ</dt>

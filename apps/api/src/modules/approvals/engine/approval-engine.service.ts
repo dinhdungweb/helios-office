@@ -11,6 +11,7 @@ import { defaultFlow, parseFlow, sanitizeFlow, splitAudience, type FlowDefinitio
 import { RequestTypeRegistry, REQUEST_TYPE_LABEL, REQUEST_WORKFLOW_OBJECT, isRequestType, isRequestWorkflowType, type HandlerContext } from "./request-types";
 import { pickRequestWorkflow, runFrom } from "./runner";
 import { WorkflowEmailService } from "./workflow-email.service";
+import { shiftConsentEmployee, shiftConsentNode, withShiftConsent } from "./shift-consent";
 
 type Tx = Prisma.TransactionClient;
 
@@ -33,14 +34,16 @@ export function requestLink(requestId: string) {
   return `/user/requests/detail?id=${requestId}`;
 }
 
-function flowOf(version: Pick<ApprovalWorkflowVersion, "flowDefinition"> | null | undefined): FlowDefinition {
-  return version ? parseFlow(version.flowDefinition) : defaultFlow();
+function flowOf(version: Pick<ApprovalWorkflowVersion, "flowDefinition"> | null | undefined, request: Request): FlowDefinition {
+  return withShiftConsent(version ? parseFlow(version.flowDefinition) : defaultFlow(), request);
 }
 
 export function canMakeFinalDecision(request: Pick<Request, "status" | "type" | "requesterId" | "supremeApproverIds">, employeeId: string | null) {
   return Boolean(employeeId && request.status === "pending" && isRequestWorkflowType(request.type) &&
     request.requesterId !== employeeId && request.supremeApproverIds?.includes(employeeId));
 }
+
+
 
 function plainText(html: string) {
   return html.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
@@ -119,7 +122,7 @@ export class ApprovalEngineService {
     await this.registry.get(request.type)?.onSubmitted?.(submitted, this.context(tx, submitted, actor, deferred));
     await this.writeAudit(tx, round > 1 ? "request.resubmit" : "request.submit", submitted, actor);
 
-    return [...deferred, ...(await this.advance(tx, submitted, flowOf(version), "start", actor, null))];
+    return [...deferred, ...(await this.advance(tx, submitted, flowOf(version, submitted), "start", actor, null))];
   }
 
   async finalDecision(requestId: string, actor: EngineActor, decision: "approve" | "reject", expectedVersion: number, reason?: string) {
@@ -166,6 +169,8 @@ export class ApprovalEngineService {
     return result.request;
   }
 
+
+
   // §5.7: approve / reject / return by an assignee of an open step.
   async decide(stepId: string, actor: EngineActor, decision: Decision, reason?: string, expectedVersion?: number) {
     let requestId = "";
@@ -187,7 +192,7 @@ export class ApprovalEngineService {
       const note = reason?.trim() || null;
       if (decision !== "approve" && !note) throw new BadRequestException(decision === "reject" ? "Hãy nhập lý do từ chối." : "Hãy nhập lý do trả lại.");
 
-      const flow = flowOf(workflowVersion);
+      const flow = flowOf(workflowVersion, request);
       const node = flow.nodes.find((item) => item.id === step.nodeId);
       if (decision === "return" && node?.approvalConfig?.allowReturn === false) {
         throw new BadRequestException("Bước duyệt này không cho phép trả lại.");
@@ -259,7 +264,7 @@ export class ApprovalEngineService {
       if (request.version !== expectedVersion || request.status !== "pending" || step.status !== "active" || assignee.status !== "pending") {
         throw this.staleError();
       }
-      const node = flowOf(workflowVersion).nodes.find((item) => item.id === step.nodeId);
+      const node = flowOf(workflowVersion, request).nodes.find((item) => item.id === step.nodeId);
       if (node?.approvalConfig?.allowForward === false) throw new ForbiddenException("Bước duyệt này không cho phép chuyển tiếp.");
       if (employeeId === actor.employeeId || employeeId === request.requesterId) {
         throw new BadRequestException("Không thể chuyển tiếp cho chính mình hoặc người tạo đơn.");
@@ -370,6 +375,8 @@ export class ApprovalEngineService {
       const step = await tx.approvalStep.findUniqueOrThrow({ where: { id: stepId }, include: { request: { include: { workflowVersion: true } } } });
       const { workflowVersion, ...request } = step.request;
       if (request.status !== "pending") return null;
+      if (shiftConsentEmployee(request) && step.nodeId === shiftConsentNode(request.id)) return null;
+      if (shiftConsentEmployee(request) && step.nodeId === shiftConsentNode(request.id)) return null;
 
       const now = new Date();
       await tx.approvalAction.create({ data: { requestId: request.id, stepId, actorType: "system", action: decision === "approve" ? "auto_approve" : "auto_reject", reason } });
@@ -378,7 +385,7 @@ export class ApprovalEngineService {
 
       if (decision === "approve") {
         await this.closeStep(tx, stepId, "approved", "superseded");
-        return this.advance(tx, current, flowOf(workflowVersion), step.nodeId, SYSTEM_ACTOR, null);
+        return this.advance(tx, current, flowOf(workflowVersion, current), step.nodeId, SYSTEM_ACTOR, null);
       }
       await this.closeStep(tx, stepId, "rejected", "superseded");
       const ended = await this.transition(tx, current, { status: "rejected", decidedAt: now });
@@ -459,11 +466,16 @@ export class ApprovalEngineService {
       this.org.fallbackAdminIds(tx)
     ]);
     const handler = this.registry.get(request.type);
+    const colleague = shiftConsentEmployee(request);
     const record = this.conditionRecord(request, org, last);
     const result = runFrom(sanitizeFlow(flow), fromNodeId, {
       record,
-      resolve: (node, isLastApproval): ResolveResult =>
-        resolveApprovers(org, {
+      resolve: (node, isLastApproval): ResolveResult => {
+        if (colleague && node.id === shiftConsentNode(request.id)) {
+          if (!org.employees.get(colleague)?.active) throw new BadRequestException("Đồng nghiệp cần xác nhận phải có tài khoản đang hoạt động.");
+          return { assignees: [{ employeeId: colleague, resolvedFrom: "employee" }], skip: false, needsAttention: false };
+        }
+        return resolveApprovers(org, {
           approverValue: node.approvalConfig?.approverId ?? "",
           substituteValue: node.approvalConfig?.substituteId,
           requesterId: request.requesterId,
@@ -472,7 +484,8 @@ export class ApprovalEngineService {
           escalateIfOnlySelf: isLastApproval,
           delegations,
           fallbackAdminIds
-        })
+        });
+      }
     });
 
     const notices: Notice[] = [];
