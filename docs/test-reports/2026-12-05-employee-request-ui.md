@@ -24,9 +24,9 @@ Safari local `http://127.0.0.1:3206`, API 4206, hồ sơ Lê Minh Khang. Mở c�
 
 ## Kiểm tra mã
 
-318 unit (17 suites) về requests/attendance requests/approval engine/leave/attendance engine; 9 e2e phạm vi dữ liệu; typecheck API/web, build API và audit features strict đạt. Lint các file thay đổi: 0 lỗi, 8 cảnh báo hook có sẵn. Build web webpack cuối đạt. Production đang chờ triển khai và xác minh.
+319 unit (18 suites) về requests/attendance requests/approval engine/leave/attendance engine; 9 e2e phạm vi dữ liệu; typecheck API/web, build API và audit features strict đạt. Lint các file thay đổi: 0 lỗi, 8 cảnh báo hook có sẵn. Build web webpack cuối đạt. Production đã triển khai và kiểm chứng bằng Safari như ghi dưới đây.
 
-GitNexus upstream impact đã chạy trước các sửa symbol; đã cảnh báo HIGH/CRITICAL cho engine/shared controls/launcher và chi tiết. CLI dùng do không có GitNexus MCP trong phiên. Index không có FTS và có giới hạn flow: không coi thiếu cạnh là không có ảnh hưởng. detect_changes staged/compare main phải chạy trước commit.
+GitNexus upstream impact đã chạy trước các sửa symbol; đã cảnh báo HIGH/CRITICAL cho engine/shared controls/launcher và chi tiết. CLI dùng do không có GitNexus MCP trong phiên. Index không có FTS và có giới hạn flow: không coi thiếu cạnh là không có ảnh hưởng. detect_changes staged/compare main đã chạy trước commit: staged 93 file/156 process (critical do controls dùng chung); compare main gồm 570 file/752 process, bao gồm nền release chưa có trên main. Đã kiểm tra danh sách file staged đúng phạm vi request/controls và docs.
 
 ## Giới hạn nghiệp vụ cần phân biệt với giao diện
 
@@ -38,4 +38,14 @@ GitNexus upstream impact đã chạy trước các sửa symbol; đã cảnh bá
 
 ## Production
 
-Chưa triển khai tại thời điểm ghi báo cáo. Sau deploy cần xác nhận bằng phiên Safari browserqfl đang có sẵn, kiểm tra menu vào mine và các form mới; không đăng xuất vì mật khẩu mới do người dùng tự đặt.
+Code commit `0d5c061` đã push `fix/LV-03-employee-request-ui` và triển khai lúc 11:46 ngày 05/12/2026 (UTC+7). Source VPS cập nhật tại chỗ trong `releases/au05-4bf5823`, không clone thêm. Migration work_regime, build API/web đạt; health database/Redis/worker up. Script `deploy-lv03-0d5c061.sh`, log `lv03-0d5c061-build.log`; giữ DB backup `before-lv03-0d5c061.dump` (500K, quyền 600). Các lần build lỗi ref/quyền đã khôi phục dịch vụ cũ trước khi sửa và chạy lại thành công.
+
+Safari production bằng `browserqfl` / QA First Login Browser:
+
+- Base `/user/requests` mặc định hộp cá nhân, tab “Đơn từ của bạn” đứng đầu và active; sidebar cũng về `?box=mine`. Không có link cài đặt admin. Hộp được giao duyệt riêng có 0 đơn, không phải quyền quản trị.
+- Menu tạo nhanh đủ 10 mẫu + đề xuất, không có tạo hộ với nhân viên này. Đã mở và xem thực tế đủ 10 mẫu và đề xuất trên web sau triển khai; đối chiếu trường, bố cục, mô tả, đính kèm hai nút trong khung, mục liên quan, footer. Công tác đã cuộn xuống kiểm tra phần cuối.
+- Mẫu làm theo chế độ báo chưa có lý do được cấu hình, nút gửi tắt; chưa thay cấu hình nghiệp vụ công ty để tạo dữ liệu giả.
+- Lưu **GT-2026-000001** bằng UI lúc 11:57, id `bfcaa4e3-fdca-4544-8c4c-4fca9c5d9ba5`: chọn 08:00 bằng popup giờ chung, thêm giờ ra 17:00, nhập lý do và mô tả khác nhau, bấm LƯU NHÁP. Chi tiết hiển thị đúng `QA-FIRST-0512`, tên QA First Login Browser, Phòng HCNS, trạng thái Nháp và cả hai giờ. Mở Sửa giữ đủ hai dòng/ngày/lý do/mô tả. Bấm sidebar về danh sách cá nhân có đúng đơn này. Không gửi duyệt, không gửi email, không đổi mật khẩu hoặc quyền tài khoản.
+- Responsive ~1810/830/570px đã kiểm tra trên bản local; production lượt này kiểm tra màn hình lớn. Chưa nghiệm thu gửi/duyệt tất cả loại bằng tài khoản production này; phần engine được kiểm thử tự động và giới hạn nghiệp vụ nêu trên vẫn áp dụng.
+
+Sau kiểm chứng đã dọn riêng build dự phòng tái tạo được `rollback-lv03-0d5c061` (757MB) và thư mục cache `resume-lv03-0d5c061` (4KB). Giữ source đang chạy, một source dự phòng cũ, storage và DB dumps. Health vẫn up; ổ trống **9,3GB, dùng 86%** lúc 11:58.
