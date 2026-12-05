@@ -1,3 +1,4 @@
+import { DeviceConnectorService } from "./device-connector.service";
 import { Module } from "@nestjs/common";
 import { AttendanceAdjustmentsService } from "./attendance-adjustments.service";
 import { AttendanceController } from "./attendance.controller";
@@ -20,6 +21,6 @@ import { AuthModule } from "../auth/auth.module";
 @Module({
   imports: [AuthModule, AttendanceCalculationModule, AttendanceTransferModule, AttendanceReminderModule],
   controllers: [AttendanceController, AttendanceCheckInController, AttendanceDevicesController, AttendanceLocationsController, StandardWorkdayController],
-  providers: [AttendanceService, AttendanceAdjustmentsService, AttendanceDevicesService, AttendanceCheckInService, AttendanceLocationsService, AttendanceLogsService, AttendanceSyncGuard, CheckinPhotoFilePolicy]
+  providers: [DeviceConnectorService, AttendanceService, AttendanceAdjustmentsService, AttendanceDevicesService, AttendanceCheckInService, AttendanceLocationsService, AttendanceLogsService, AttendanceSyncGuard, CheckinPhotoFilePolicy]
 })
 export class AttendanceModule {}

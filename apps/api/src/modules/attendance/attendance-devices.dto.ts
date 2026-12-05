@@ -1,7 +1,22 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from "@nestjs/swagger";
-import { IsIn, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, ValidateIf } from "class-validator";
+import { Type } from "class-transformer";
+import { IsInt, ValidateNested, IsIn, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, ValidateIf } from "class-validator";
 
+export class AttendanceDeviceConnectorDto {
+  @IsOptional() @IsString() @MaxLength(255) clientId?: string;
+  @IsOptional() @IsString() @MaxLength(2000) clientSecret?: string;
+  @IsOptional() @IsString() @MaxLength(4000) token?: string;
+  @IsOptional() @IsString() @MaxLength(1000) apiUrl?: string;
+  @IsOptional() @IsString() @MaxLength(255) domain?: string;
+  @IsOptional() @IsString() @MaxLength(2000) appKey?: string;
+  @IsOptional() @IsString() @MaxLength(2000) secretKey?: string;
+  @IsOptional() @IsString() @MaxLength(255) username?: string;
+  @IsOptional() @IsString() @MaxLength(2000) password?: string;
+}
 export class CreateAttendanceDeviceDto {
+  @IsOptional() @ValidateNested() @Type(() => AttendanceDeviceConnectorDto) connector?: AttendanceDeviceConnectorDto;
+  @IsOptional() @IsInt() @IsIn([10, 15, 20]) scanInterval?: number;
+  @IsOptional() @IsInt() @IsIn([20, 40, 60, 80, 100, 300, 400, 500]) scanPageSize?: number;
   @ApiProperty({ example: "VP-01", description: "The id the device sends as device_id when syncing" })
   @IsString()
   @IsNotEmpty({ message: "Nhập mã máy." })

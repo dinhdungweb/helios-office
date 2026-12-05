@@ -1350,6 +1350,9 @@ model AttendanceDevice {
   ipAddress String?
   syncFromDate DateTime? @db.Date
   allowedPunches String @default("both")
+  connectorConfigEncrypted String?
+  scanInterval Int?
+  scanPageSize Int?
   createdById String?
   createdByName String?
   note        String?

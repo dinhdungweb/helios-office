@@ -1,4 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { DeviceConnectorService } from "./device-connector.service";
+import { deviceFilterFacts, parseDeviceFilter, matchesDeviceFilter } from "./device-filter";
 import { Prisma } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
@@ -23,9 +25,10 @@ const DEVICE_INCLUDE = {
 
 type DeviceRow = Prisma.AttendanceDeviceGetPayload<{ include: typeof DEVICE_INCLUDE }>;
 
-function toView(device: DeviceRow) {
-  const { _count, ...rest } = device;
-  return { ...rest, logCount: _count.rawLogs, errorCount: _count.syncErrors };
+function toView(device: DeviceRow, connector: ReturnType<DeviceConnectorService["view"]>) {
+  const { _count, connectorConfigEncrypted: _encrypted, ...rest } = device;
+  void _encrypted;
+  return { ...rest, connector, logCount: _count.rawLogs, errorCount: _count.syncErrors };
 }
 
 @Injectable()
@@ -34,12 +37,14 @@ export class AttendanceDevicesService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly scopes: DataScopeService,
-    private readonly recalc: AttendanceRecalcService
+    private readonly recalc: AttendanceRecalcService,
+    private readonly connectors: DeviceConnectorService
   ) {}
 
-  async findAll() {
+  async findAll(filter?: string) {
+    const parsed = parseDeviceFilter(filter);
     const devices = await this.prisma.attendanceDevice.findMany({ include: DEVICE_INCLUDE, orderBy: [{ status: "asc" }, { deviceId: "asc" }] });
-    return this.views(devices);
+    return this.views(devices, parsed);
   }
 
   async create(dto: CreateAttendanceDeviceDto, actorId?: string, creator?: { id: string; name: string }) {
@@ -49,6 +54,7 @@ export class AttendanceDevicesService {
         data: {
           deviceId: dto.deviceId.trim(),
           ...normalizeDeviceSettings(dto),
+          ...this.connectors.prepare(dto),
           createdById: creator?.id ?? null,
           createdByName: creator?.name.slice(0, 160) ?? null,
           status: dto.status ?? "active"
@@ -56,7 +62,7 @@ export class AttendanceDevicesService {
         include: DEVICE_INCLUDE
       });
       await this.writeAudit("attendance_device.create", device.id, null, device, actorId);
-      return toView(device);
+      return toView(device, this.connectors.view(device.connectorConfigEncrypted));
     } catch (error) {
       throw this.uniqueId(error);
     }
@@ -69,12 +75,13 @@ export class AttendanceDevicesService {
       where: { id },
       data: {
         ...normalizeDeviceSettings(dto),
+        ...this.connectors.prepare(dto, before),
         ...(dto.status !== undefined ? { status: dto.status } : {})
       },
       include: DEVICE_INCLUDE
     });
     await this.writeAudit(dto.status && dto.status !== before.status ? `attendance_device.${dto.status === "active" ? "enable" : "disable"}` : "attendance_device.update", id, before, device, actorId);
-    return toView(device);
+    return toView(device, this.connectors.view(device.connectorConfigEncrypted));
   }
 
   async remove(id: string, actorId?: string) {
@@ -91,14 +98,21 @@ export class AttendanceDevicesService {
     return (await this.views([await this.find(id)]))[0];
   }
 
-  private async views(devices: DeviceRow[]) {
-    if (!devices.length) return [];
-    const counts = await this.prisma.$queryRaw<Array<{ deviceId: string; people: bigint }>>(Prisma.sql`
-      SELECT "deviceId", COUNT(DISTINCT "employeeId") AS people
-      FROM "AttendanceRawLog" WHERE "deviceId" IN (${Prisma.join(devices.map(d => d.deviceId))}) GROUP BY "deviceId"
-    `);
-    const byId = new Map(counts.map(row => [row.deviceId, Number(row.people)]));
-    return devices.map(device => ({ ...toView(device), employeeCount: byId.get(device.deviceId) ?? 0 }));
+  private async views(devices: DeviceRow[], filter = parseDeviceFilter()) {
+    const facts = await deviceFilterFacts(this.prisma, devices.map(d => d.deviceId));
+    return devices.flatMap(device => {
+      const item = { ...toView(device, this.connectors.view(device.connectorConfigEncrypted)), employeeCount: facts.get(device.deviceId)?.people ?? 0 };
+      return matchesDeviceFilter(item, filter, facts.get(device.deviceId)?.employees ?? []) ? [item] : [];
+    });
+  }
+
+  async filterOptions(user: AuthenticatedUser) {
+    const scope = await this.scopes.resolve(user, [DEVICE_MANAGE_PERMISSION]);
+    const [creators, employees] = await Promise.all([
+      this.prisma.attendanceDevice.findMany({ where: { createdById: { not: null } }, select: { createdById: true, createdByName: true }, distinct: ["createdById"] }),
+      this.prisma.employee.findMany({ where: this.scopes.employeeWhere(scope), select: { id: true, code: true, fullName: true }, orderBy: { fullName: "asc" }, take: 2000 })
+    ]);
+    return { creators: creators.map(c => ({ value: c.createdById!, label: c.createdByName || "—" })), employees: employees.map(e => ({ value: e.id, label: `${e.code} - ${e.fullName}` })) };
   }
 
   // Replay retained machine data into the existing calculation queue; does not send a LAN command.
@@ -138,7 +152,7 @@ export class AttendanceDevicesService {
   }
 
   private async writeAudit(action: string, entityId: string, before: unknown, after: unknown, actorId?: string) {
-    const json = (value: unknown) => (value === null ? undefined : (JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue));
+    const json = (value: unknown) => (value === null ? undefined : (JSON.parse(JSON.stringify(value, (key, item) => key === "connectorConfigEncrypted" ? item ? "[configured]" : null : item)) as Prisma.InputJsonValue));
     await this.prisma.auditLog.create({
       data: { ...this.audit.contextFields(), actorId, action, entityType: "AttendanceDevice", entityId, beforeValue: json(before), afterValue: json(after) }
     });

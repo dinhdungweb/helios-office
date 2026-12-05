@@ -920,16 +920,16 @@ modules:
       - id: AT-32
         title: Giao diện Máy chấm theo Trial trực tiếp và cấu hình tiếp nhận log
         phase: 9
-        api: ["GET /attendance-devices/:id", "POST /attendance-devices/:id/reprocess"]
-        ui: /user/attendance/devices/new
+        api: ["GET /attendance-devices/:id", "POST /attendance-devices/:id/reprocess", "GET /attendance-devices/filter-options"]
+        ui: [/user/attendance/devices/new, /user/attendance/devices/import]
         status: partial
-        note: "05/12: đã có list3tab, trang thêm/modal sửa, metadata thật, chiều/ngày tải áp khi sync, context/select/cột/sort/search, Excel API+worker có preview/audit và replay có scope. Safari tạo/sửa/tạm dừng/replay rỗng/export1dòng/import1máy đạt; 201test attendance. Còn builder lọc VÀ-HOẶC/lưu lối tắt; wizard Import/Export và điểm vào plus Trial không phản hồi nên chưa đối chiếu đủ. Giữ2máyQA local, chưa push/deploy. Xem docs/test-reports/2026-12-05-attendance-devices-trial-ui.md. Kết nối hãng ngoài ZK/Ronald Jack ở AT-33."
+        note: "05/12 hiệu chỉnh Trial trực tiếp: đủ13form/4nhánh hãng, bỏ trường/action tự thêm, tìm17trường VÀ-HOẶC, section tác vụ, cấu hình mã hóa, Import trang riêng ánh xạ cột/hàng. Safari13loại/HanetQA tạo-sửa giữ secret/AND-OR/actionconfig/ImportQA không trùng/responsive đạt; 211test attendance+4workbook, build/typecheck/lint/audit strict. Giữ3máyQA local. Partial do chưa quan sát Chi tiết/Export/sort/cột/saveShortcut và kết quả submitImport Trial; không tuyên bố giống toàn bộ. Chưa push/deploy. Xem docs/test-reports/2026-12-05-attendance-devices-trial-ui.md; adapter ở AT33."
         depends: [AT-19, AT-20, AT-21, CORE-18, CORE-19]
       - id: AT-33
         title: Kết nối Hanet Cloud và adapter các hãng ngoài ZK/Ronald Jack
         phase: 9
-        status: todo
-        note: "Trial có credential/chu kỳ quét riêng Hanet. App đồng bộ hiện chỉ đọc thật ZK/Ronald Jack. Cần API/SDK chính thức, lưu credential mã hóa và kiểm thử hãng trước khi cho bật kết nối; không thu thập secret trên form chưa có adapter."
+        status: partial
+        note: "05/12: đã có form theo từng loại Hanet/On-premise/Dahahi/Sunbeam, mã hóa cấu hình bằng PiiCipher, scaninterval/page thật và mask secret khi sửa. App đồng bộ hiện chỉ đọc thật ZK/Ronald Jack. Credential đã mã hóa; còn API/SDK chính thức, adapter và kiểm thử hãng. Cấu hình không đồng nghĩa đã kết nối; trạng thái kết nối trống khi chưa có dữ liệu thật."
         depends: [AT-19]
 
 

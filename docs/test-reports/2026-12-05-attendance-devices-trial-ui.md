@@ -1,3 +1,52 @@
+# AT-32 — Hiệu chỉnh bám mẫu Trial trực tiếp, 05/12/2026
+
+Trạng thái mới thay cho mốc 3b937f5 lưu bên dưới. Nhánh `fix/AT-19-trial-attendance-devices`; source áp chọn lọc vào localhost:3000/API4000. Chưa push/deploy. AT32/33 giữ partial vì một số popup chưa xem được và adapter hãng còn thiếu.
+
+## Mẫu đã quan sát thêm
+
+- Trial Admin: đủ13loại và4nhánh form, placeholder, chiều chấm, phút quét và số bản ghi. Không lưu bản nháp Trial.
+- List không có cột3chấm; menu chuột phải không có Bật/Tắt. Máy dừng bị vô hiệu hóa Đẩy lại. Modal Tùy chỉnh400px có Section1/2, thêm tác vụ/section, kéo sắp thứ tự, MẶC ĐỊNH/CẬP NHẬT và khung Tác vụ chưa hiển thị.
+- Tìm kiếm17trường, AND trong nhóm/OR giữa nhóm, operator cùng dòng/xóa dòng, TÌM KIẾM/LƯU VÀO LỐI TẮT. Bỏ trường trạng thái cố định và nút xóa bộ lọc tự thêm.
+- Người dùng mở trang Trial `/apps/timekeep-attendance-machine/import`: trang riêng, chọn Excel/mẫu, Thông tin hàng,cột, Từ hàng2/Đến hàng, mặc định5dòng loại máy-A/ngày tải-B/mã máy-C/tên địa điểm-D/mã địa điểm-E, xóa dòng/giá trị, cộng dòng, CẬP NHẬT/HỦY BỎ. Menu14trường và120cột A–DP. Chỉ xem, không upload/submit Trial.
+
+## Thay đổi
+
+- Bỏ Thông tin khác/tên riêng/nơi làm việc/ghi chú khỏi form; giữ giá trị lịch sử khi sửa. Đủ13loại đúng thứ tự/nhãn, gồm2ZD trùng nhãn;4nhánh Hanet/On-premise/Dahahi/Sunbeam riêng và9loại IP/domain. Common Select/DatePicker/Switch; placeholder đúng. Plus mở thẳng modal, URL thêm riêng vẫn dùng được. `quickCreateAction` là prop tùy chọn, phân hệ khác giữ luồng cũ.
+- Migration additive `20261205123000_attendance_device_connector_settings` áp riêng DB5433; Prisma root từ schema root, client worktree riêng. JSON credential mã hóa PiiCipher, response chỉ public fields/configuredSecrets. Sửa bỏ trống secret giữ giá trị. Audit tạo/sửa/import ghi `[configured]`, không secret/ciphertext.
+- Filter17trường dùng cùng predicate list/export; parser giới hạn nhóm/điều kiện/kích thước và chặn field/operator/prototype lạ; options người có guard/scope. Tác vụ và lối tắt lưu theo tài khoản qua preferences.
+- Import là `/user/attendance/devices/import`, bỏ wizard modal chung. Server action kiểm quyền, chọn hàng/cột, giữ số hàng lỗi gốc, giới hạn5000, chỉ copy giá trị/cached formula, không thực thi formula/link. Dùng jobs/DTO/worker/transaction/audit hiện có: CẬP NHẬT→validate→chỉ commit khi tất cả hợp lệ→list; lỗi giữ trên trang, không tự bỏ qua. Trường tính toán số log/người/nhân sự/tình trạng/lần tải cuối không ghi đè bằng Excel.
+- Không giả kết nối Hanet: cột Tình trạng chưa có dữ liệu ghi --. Replay chỉ tính lại log đã nhận theo scope, không gọi máy/cloud. Ingestion ZK/RonaldJack giữ luồng cũ.
+
+## Safari localhost
+
+| Ca | Kết quả thực tế |
+|---|---|
+|13loại|Đã mở từng loại: Hanet/On-premise/Dahahi/Sunbeam đúng nhóm riêng; ZK/Soyal/2ZD/SunbeamDevice/RonaldJack/Morpho/Somac/Hiki chỉ IP/domain; hủy bản nháp|
+|HanetQA|Tạo QA-AT32-HANET inactive, dữ liệu kết nối QA giả; sửa scan10→15 không nhập lại secret; lưu được. Đọc DB xác nhận mã hóa/audit|
+|AND/OR|LoạiZK→2; ANDmã0512→1; ORnhóm mãHANET→2|
+|Tác vụ|Chuột phảiQA→Tùy chỉnh2section; +TÁC VỤ→Tất cả tác vụ đã được sắp xếp; lưu nguyên mặc định thành công|
+|Import|List→Import trang riêng→tệp /tmp/QA-AT32-devices.xlsx đã được user cho phép→mappingC/H/A/E/F→hàng2–2→CẬP NHẬT→list3máy, QA-AT32-IMPORT cập nhật đúng, không trùng; inactive/both/QA Local/ngày05/12; IP không ánh xạ nên về rỗng theo importer|
+|Responsive|Zoom300%≈605CSSpx: không tràn cột, cuộn được, footer ở trên bottom nav; trả100%|
+|Chỉnh cuối|Mở lại ZK xác nhận placeholder192.168.0.1 bằng AX/screenshot; hủy|
+
+Giữ3máyQA local; không đụng mã23/người thật/production/Trial/SRG. Không dùng API/DB mutation thay ca browser. Next dev tự restart do ngưỡng bộ nhớ khi compile, đã nạp lại và hoàn thành import sau đó.
+
+## Kiểm tra tự động
+
+211test/21suite attendance +4test mapped workbook đạt: nhóm lọc/parser/prototype, mã hóa/giữ secret, audit redaction, ZDthứ2/ngàyVN, đổi cột/giới hạn hàng/số hàng gốc, mapping lạ/trùng/thiếu, giới hạn5000, formula/date/rich text và template5cột. API typecheck client riêng, web typecheck/webpack build, lint, audit features strict và diff check đạt. Build cuối trước chỉnh placeholder/CSSfooter; chỉnh nhỏ cuối kiểm Safari/lint/typecheck.
+
+GitNexus: service CRITICAL đã cảnh báo; list LOW1caller/2flow; editor HIGH2caller/4flow đã cảnh báo; transfer/settings LOW nhưng DI có ranh giới không giải hết. FTS unavailable, dùng rg khi query rỗng. Detect_changes staged ghi37tệp/218symbol/36flow, CRITICAL; đã review service/DTO/registry và prop tùy chọn UserFrame. Comparemain gồm666tệp/3375symbol/1072flow, CRITICAL; không coi toàn bộ là thay đổi lượt này. Detect_changes staged/comparemain và review thủ công trước commit; comparemain có cả thay đổi nhánh cha.
+
+## Điểm chưa có căn cứ để tuyên bố giống toàn bộ
+
+- Submenu Chi tiết/popup Export/sort/cột Trial chưa mở được bằng công cụ. Hộp Chi tiết hiện có của Helios chưa coi là bản sao Trial; không dùng route Trial đoán đã trả lỗi. Hộp lưu lối tắt chưa đối chiếu trực tiếp; không bấm lưu Trial.
+- Không upload Trial nên chưa quan sát kết quả submit Import. Template5cột theo trang quan sát, chưa xác nhận nội dung file tải Trial. Các cột tính toán chỉ được bỏ qua, không nhập đè dữ liệu tính toán.
+- Hanet/On-premise/Dahahi/Sunbeam và hãng ngoài ZK/RonaldJack chưa có adapter/SDK và ca phần cứng. Credential đã mã hóa không có nghĩa máy thật đã kết nối; AT33 chưa xong.
+
+---
+
+## Lịch sử mốc 3b937f5 trước hiệu chỉnh
+
 # AT-32 — Máy chấm công theo Trial trực tiếp (05/12/2026)
 
 ## Phạm vi và trạng thái

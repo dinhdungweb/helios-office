@@ -34,7 +34,7 @@ function setup(stored = device()) {
   };
   const scopes = { resolve: jest.fn().mockResolvedValue({ level: "department" }), employeeWhere: jest.fn().mockReturnValue({ departmentId: "allowed" }) };
   const recalc = { request: jest.fn().mockResolvedValue({ id: "job-1", status: "queued" }) };
-  return { service: new AttendanceDevicesService(prisma as never, { contextFields: () => ({}) } as never, scopes as never, recalc as never), prisma, scopes, recalc };
+  return { service: new AttendanceDevicesService(prisma as never, { contextFields: () => ({}) } as never, scopes as never, recalc as never, { prepare: () => ({}), view: () => ({configuredSecrets:[]}) } as never), prisma, scopes, recalc };
 }
 
 describe("AttendanceDevicesService (AT-19)", () => {
@@ -82,6 +82,15 @@ describe("AttendanceService.syncFromDevice with a turned-off device (AT-19)", ()
 });
 
 describe("AT-32 device settings and replay", () => {
+  it("redacts encrypted provider settings from responses and audit snapshots", async () => {
+    const { service, prisma } = setup(device({ connectorConfigEncrypted: "opaque-provider-ciphertext", machineType: "hanet" }));
+    const result = await service.update("dev-1", { status: "inactive" });
+    expect(result).not.toHaveProperty("connectorConfigEncrypted");
+    const audit = prisma.auditLog.create.mock.calls[0][0].data;
+    expect(audit.beforeValue.connectorConfigEncrypted).toBe("[configured]");
+    expect(audit.afterValue.connectorConfigEncrypted).toBe("[configured]");
+    expect(JSON.stringify(audit)).not.toContain("opaque-provider-ciphertext");
+  });
   const caller = { sub: "qa", roles: [], claims: {}, account: { id: "account", employeeId: "hr" } } as never;
   it("persists metadata, creator and nullable settings without changing the legacy default", async () => {
     const { service, prisma } = setup();

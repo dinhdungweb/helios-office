@@ -1,0 +1,55 @@
+import { BadRequestException } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
+import type { PrismaService } from "../../common/prisma/prisma.service";
+import { DEVICE_TYPE_LABELS } from "./device-settings";
+import { addDays, localDate } from "./engine/zoned-time";
+export type DeviceCondition = { field: string; op: string; value?: string | string[]; to?: string };
+export type DeviceFilter = DeviceCondition[][];
+export const DEVICE_FILTER_FIELDS: Record<string, "text" | "set" | "number" | "date"> = { machineType: "set", createdById: "set", createdAt: "date", syncFromDate: "date", deviceName: "text", deviceId: "text", locationName: "text", storeCode: "text", ipAddress: "text", connection: "set", allowedPunches: "set", status: "set", logCount: "number", employeeCount: "number", employeeId: "set", lastSyncAt: "date", today: "date" };
+const OPS = { text: ["contains", "not_contains", "eq", "ne", "empty", "not_empty"], set: ["in", "not_in", "empty", "not_empty"], number: ["eq", "ne", "gt", "gte", "lt", "lte", "between", "empty", "not_empty"], date: ["eq", "before", "after", "between", "before_today", "is_today", "after_today", "eq_today", "prev_week", "this_week", "next_week", "prev_month", "this_month", "next_month", "prev_year", "this_year", "next_year", "none", "empty", "not_empty"] };
+export function parseDeviceFilter(input?: string): DeviceFilter {
+  if (!input) return [];
+  let data: unknown;
+  try { if (input.length > 24000) throw new Error(); data = JSON.parse(input); } catch { throw new BadRequestException("Bộ lọc máy chấm không hợp lệ."); }
+  if (!Array.isArray(data) || data.length > 8) throw new BadRequestException("Tối đa 8 nhóm điều kiện.");
+  for (const group of data) {
+    if (!Array.isArray(group) || group.length > 12) throw new BadRequestException("Tối đa 12 điều kiện mỗi nhóm.");
+    for (const c of group) {
+      if (!c || typeof c !== "object" || typeof c.field !== "string" || !Object.hasOwn(DEVICE_FILTER_FIELDS, c.field) || typeof c.op !== "string" || !OPS[DEVICE_FILTER_FIELDS[c.field]].includes(c.op) || (c.value !== undefined && !(typeof c.value === "string" && c.value.length <= 400 || Array.isArray(c.value) && c.value.length <= 100 && c.value.every((v: unknown) => typeof v === "string" && v.length <= 200))) || (c.to !== undefined && (typeof c.to !== "string" || c.to.length > 400))) throw new BadRequestException("Điều kiện máy chấm không hợp lệ.");
+    }
+  }
+  return data as DeviceFilter;
+}
+export async function deviceFilterFacts(prisma: PrismaService, ids: string[]) {
+  if (!ids.length) return new Map<string, { logs: number; people: number; employees: string[] }>();
+  const rows = await prisma.$queryRaw<Array<{ deviceId: string; logs: bigint; people: bigint; employees: string[] }>>(Prisma.sql`SELECT "deviceId", COUNT(*) AS logs, COUNT(DISTINCT "employeeId") AS people, ARRAY_AGG(DISTINCT "employeeId") AS employees FROM "AttendanceRawLog" WHERE "deviceId" IN (${Prisma.join(ids)}) GROUP BY "deviceId"`);
+  return new Map(rows.map(r => [r.deviceId, { logs: Number(r.logs ?? 0), people: Number(r.people), employees: r.employees ?? [] }]));
+}
+const fold = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").toLowerCase();
+const dateOnly = (v: unknown) => v instanceof Date ? v.toISOString().slice(0, 10) : String(v ?? "").slice(0, 10);
+function dateRange(op: string, today: string): [string, string] | null {
+  const date = new Date(`${today}T00:00:00Z`);
+  const delta = op.startsWith("prev_") ? -1 : op.startsWith("next_") ? 1 : 0;
+  if (op.endsWith("week")) { const start = addDays(today, -((date.getUTCDay() + 6) % 7) + delta * 7); return [start, addDays(start, 6)]; }
+  if (op.endsWith("month")) { const start = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + delta, 1)); const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0)); return [dateOnly(start), dateOnly(end)]; }
+  if (op.endsWith("year")) { const year = date.getUTCFullYear() + delta; return [`${year}-01-01`, `${year}-12-31`]; }
+  return null;
+}
+export function matchesDeviceFilter(record: object, filter: DeviceFilter, employees: string[] = [], today = localDate(Date.now(), "Asia/Ho_Chi_Minh")) {
+  const row = record as Record<string, unknown>;
+  const groups = filter.filter(g => g.length);
+  if (!groups.length) return true;
+  return groups.some(group => group.every(c => {
+    const raw = c.field === "employeeId" ? employees : c.field === "today" ? today : c.field === "deviceName" ? DEVICE_TYPE_LABELS[String(row.machineType)] ?? row.deviceName : c.field === "connection" ? row.connectionStatus ?? "" : row[c.field];
+    if (c.op === "none") return true;
+    if (c.op === "empty") return raw === null || raw === undefined || raw === "" || Array.isArray(raw) && !raw.length;
+    if (c.op === "not_empty") return !(raw === null || raw === undefined || raw === "" || Array.isArray(raw) && !raw.length);
+    const type = DEVICE_FILTER_FIELDS[c.field];
+    if (type === "set") { const values = Array.isArray(c.value) ? c.value : c.value ? [c.value] : []; if (!values.length) return true; const found = (Array.isArray(raw) ? raw : [String(raw ?? "")]).some(v => values.includes(v)); return c.op === "not_in" ? !found : found; }
+    const value = Array.isArray(c.value) ? c.value[0] : c.value ?? "";
+    if (type === "date") { const d = dateOnly(raw); if (!d) return false; const period = dateRange(c.op, today); if (period) return d >= period[0] && d <= period[1]; if (["is_today", "eq_today"].includes(c.op)) return d === today; if (c.op === "before_today") return d < today; if (c.op === "after_today") return d > today; if (!value) return true; return c.op === "eq" ? d === value : c.op === "before" ? d < value : c.op === "after" ? d > value : d >= value && d <= (c.to || value); }
+    if (!value) return true;
+    if (type === "number") { const a = Number(raw); const b = Number(value); if (!Number.isFinite(a) || !Number.isFinite(b)) return false; return c.op === "eq" ? a === b : c.op === "ne" ? a !== b : c.op === "gt" ? a > b : c.op === "gte" ? a >= b : c.op === "lt" ? a < b : c.op === "lte" ? a <= b : a >= b && a <= Number(c.to || value); }
+    const a = fold(raw); const b = fold(value); return c.op === "contains" ? a.includes(b) : c.op === "not_contains" ? !a.includes(b) : c.op === "eq" ? a === b : a !== b;
+  }));
+}

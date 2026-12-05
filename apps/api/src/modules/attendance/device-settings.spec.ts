@@ -40,6 +40,21 @@ describe("AT-32 spreadsheet devices", () => {
     const registry = { registerImport: jest.fn(), registerExport: jest.fn() };
     return { handler: new DeviceTransferHandler(prisma as never, registry as never), prisma, tx, registry };
   };
+  it("accepts the second ZD type and Vietnamese dates from mapped spreadsheets", async () => {
+    expect(normalizeDeviceSettings({ machineType: "zd_v2" })).toMatchObject({ machineType: "zd_v2" });
+    const {handler}=setup();
+    const result=await handler.validate([{row:5,values:{deviceId:"QA-DATE",machineType:"ZK Device",syncFromDate:"05/12/2026"}}]);
+    expect(result[0]).toMatchObject({row:5,data:{syncFromDate:"2026-12-05",machineType:"zk"}});
+    expect(result[0].errors).toBeUndefined();
+  });
+  it("redacts provider ciphertext when importing metadata for an existing device",async()=>{
+    const {handler,tx}=setup();
+    tx.attendanceDevice.findUnique.mockResolvedValue({id:"device",deviceId:"QA",connectorConfigEncrypted:"provider-cipher"} as never);
+    tx.attendanceDevice.upsert.mockResolvedValue({id:"device",deviceId:"QA",connectorConfigEncrypted:"provider-cipher"} as never);
+    await handler.commit([{row:2,data:{deviceId:"QA",status:"inactive"}}],{accountId:"qa"} as never);
+    const audit=tx.auditLog.create.mock.calls[0][0].data;
+    expect(audit.beforeValue.connectorConfigEncrypted).toBe("[configured]");expect(audit.afterValue.connectorConfigEncrypted).toBe("[configured]");expect(JSON.stringify(audit)).not.toContain("provider-cipher");
+  });
   it("registers guarded transfer type, maps human labels and flags duplicate or invalid dates", async () => {
     const { handler, registry } = setup(); handler.onModuleInit();
     expect(registry.registerImport).toHaveBeenCalledWith(handler);

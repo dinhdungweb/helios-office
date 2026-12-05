@@ -43,6 +43,7 @@ type UserFrameProps = {
   children: ReactNode;
   moduleNavigation?: ReactNode;
   moduleQuickCreateKeys?: string[];
+  quickCreateAction?: ReactNode;
   sidebarItem?: "timesheet" | "schedule" | "devices" | "leave" | "reports" | "alerts";
   search?: ReactNode;
   showSearch?: boolean;
@@ -131,6 +132,7 @@ function UserTopbar({
   activeModule,
   canOpenAdminSettings,
   launcherDestinations,
+  quickCreateAction,
   quickCreateFallbackMenuKeys,
   quickCreateMenuStorageKey,
   orgChartData,
@@ -142,6 +144,7 @@ function UserTopbar({
   activeModule: UserModuleKey;
   canOpenAdminSettings: boolean;
   launcherDestinations: LauncherDestinations;
+  quickCreateAction?: ReactNode;
   quickCreateFallbackMenuKeys: string[];
   quickCreateMenuStorageKey?: string;
   orgChartData?: OrgChartData;
@@ -156,12 +159,12 @@ function UserTopbar({
         <div className="user-mobile-launcher">
           <AppLauncher destinations={launcherDestinations} />
         </div>
-        {(quickCreateMenuStorageKey || quickCreateFallbackMenuKeys.length > 0) && <UserQuickCreateMenu
+        {quickCreateAction ?? ((quickCreateMenuStorageKey || quickCreateFallbackMenuKeys.length > 0) && <UserQuickCreateMenu
           fallbackMenuKeys={quickCreateFallbackMenuKeys}
           menuStorageKey={quickCreateMenuStorageKey}
           mode={activeModule === "admin" ? "admin" : "default"}
           orgChartData={orgChartData}
-        />}
+        />)}
         <h1>{title ?? user.name}</h1>
       </div>
 
@@ -205,7 +208,7 @@ function UserTopbar({
   );
 }
 
-export async function UserFrame({ activeModule, children, moduleNavigation, moduleQuickCreateKeys, sidebarItem, search, showSearch, title, requestBackHref }: UserFrameProps) {
+export async function UserFrame({ activeModule, children, moduleNavigation, moduleQuickCreateKeys, quickCreateAction, sidebarItem, search, showSearch, title, requestBackHref }: UserFrameProps) {
   const isAdminFrame = activeModule === "admin";
   const isHcnsFrame = activeModule === "hcns" || activeModule.startsWith("hcns-");
   const sidebarVariant = isAdminFrame ? "admin" : isHcnsFrame ? "hcns" : "user";
@@ -246,6 +249,7 @@ export async function UserFrame({ activeModule, children, moduleNavigation, modu
           activeModule={activeModule}
           canOpenAdminSettings={viewer.isAdmin}
           launcherDestinations={launcherDestinations}
+          quickCreateAction={quickCreateAction}
           quickCreateFallbackMenuKeys={moduleQuickCreateKeys ?? quickCreateFallbackMenuKeys}
           quickCreateMenuStorageKey={moduleQuickCreateKeys ? undefined : quickCreateMenuStorageKey}
           orgChartData={quickCreateOrgChartData}

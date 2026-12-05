@@ -8,6 +8,10 @@ export type DeviceView = "devices" | "errors" | "logs";
 
 export type AttendanceDeviceRecord = {
   id: string;
+  createdById?: string | null;
+  scanInterval?: number | null;
+  scanPageSize?: number | null;
+  connector?: { clientId: string; apiUrl: string; domain: string; username: string; configuredSecrets: string[] };
   machineType?: string | null;
   locationName?: string | null;
   ipAddress?: string | null;
@@ -58,13 +62,15 @@ export type SyncErrorRecord = {
 
 export type Paged<T> = { items: T[]; total: number; page: number; limit: number; pageCount: number };
 
-export type DeviceFilters = { from?: string; to?: string; deviceId?: string; q?: string; status?: string; page?: number };
+export type DeviceFilterOptions = { creators: Array<{ value: string; label: string }>; employees: Array<{ value: string; label: string }> };
+export type DeviceFilters = { filter?: string; from?: string; to?: string; deviceId?: string; q?: string; status?: string; page?: number };
 
 export type DeviceBoardData =
   | {
       source: "api";
       view: DeviceView;
       devices: AttendanceDeviceRecord[];
+      filterOptions: DeviceFilterOptions;
       workplaces: Array<{ id: string; name: string }>;
       logs: (Paged<RawLogRecord> & { from: string; to: string }) | null;
       errors: Paged<SyncErrorRecord> | null;
@@ -93,8 +99,8 @@ function query(values: Record<string, string | number | undefined>) {
 export async function getDeviceBoardData(view: DeviceView, access: { devices: boolean; errors: boolean; logs: boolean }, filters: DeviceFilters): Promise<DeviceBoardData> {
   const page = filters.page ?? 1;
   try {
-    const [devices, workplaces, logs, errors, open] = await Promise.all([
-      access.devices ? requestJson<AttendanceDeviceRecord[]>("/attendance-devices") : Promise.resolve([]),
+    const [devices, workplaces, logs, errors, open, filterOptions] = await Promise.all([
+      access.devices ? requestJson<AttendanceDeviceRecord[]>(`/attendance-devices?${query({ filter: filters.filter })}`) : Promise.resolve([]),
       access.devices && view === "devices"
         ? requestJson<Array<{ id: string; name: string; status: string }>>("/workplaces").catch(() => [])
         : Promise.resolve([]),
@@ -107,12 +113,14 @@ export async function getDeviceBoardData(view: DeviceView, access: { devices: bo
         ? requestJson<Paged<SyncErrorRecord>>(`/attendance/sync-errors?${query({ status: filters.status, deviceId: filters.deviceId, q: filters.q, page, limit: 50 })}`)
         : Promise.resolve(null),
       // Badge on the "Lỗi đồng bộ" switch.
-      access.errors ? requestJson<Paged<SyncErrorRecord>>("/attendance/sync-errors?limit=1").catch(() => null) : Promise.resolve(null)
+      access.errors ? requestJson<Paged<SyncErrorRecord>>("/attendance/sync-errors?limit=1").catch(() => null) : Promise.resolve(null),
+      access.devices && view === "devices" ? requestJson<DeviceFilterOptions>("/attendance-devices/filter-options") : Promise.resolve({ creators: [], employees: [] })
     ]);
     return {
       source: "api",
       view,
       devices,
+      filterOptions,
       workplaces: workplaces.filter((item) => item.status !== "archived").map(({ id, name }) => ({ id, name })),
       logs,
       errors,

@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import { CurrentUser } from "../auth/current-user.decorator";
 import type { AuthenticatedUser } from "../auth/auth.types";
@@ -18,9 +18,12 @@ export class AttendanceDevicesController {
 
   @Get()
   @ApiOkResponse({ description: "Attendance machines (AT-19) with their last sync, log and error counts." })
-  findAll() {
-    return this.devices.findAll();
+  findAll(@Query("filter") filter?: string) {
+    return this.devices.findAll(filter);
   }
+
+  @Get("filter-options")
+  filterOptions(@CurrentUser() user: AuthenticatedUser) { return this.devices.filterOptions(user); }
 
   @Get(":id")
   findOne(@Param("id") id: string) { return this.devices.findOne(id); }

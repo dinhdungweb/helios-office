@@ -1562,3 +1562,10 @@ Theo yêu cầu chủ dự án, khôi phục toàn bộ 7 file code/API của l�
 ### 2026-12-05 — AT-31: sửa đúng điểm vào và form phân ca
 
 Xem lại Trial trực tiếp: dấu +→Phân ca, Xem theo là bảng công. Thay luồng toolbar/chọn ô bằng trang tạo riêng, form nhóm/cá nhân và4mode có API ghi lịch nguyên tử. Safari local Admin đã lưu QA13/12CA2, đọc lại đúng người/giờ/ghi chú; nhóm/chu kỳ và600px mở/hủy.24testAPI+3planner; phần nghiệp vụ còn khác giữ partial. [Báo cáo đối chiếu](test-reports/2026-12-05-shift-assignment-actions-trial-ui.md). Chưa push/deploy.
+
+
+## 2026-12-05 — AT-32 hiệu chỉnh Máy chấm theo Trial trực tiếp
+
+- **05/12 — AT-32 hiệu chỉnh bám mẫu:** từ3b937f5, nhánh `fix/AT-19-trial-attendance-devices`. Đã xem13loại/4nhánh form, builder17trường VÀ-HOẶC, modal section và Import Trial do user mở sẵn. Import đã thành trang riêng/ánh xạ hàng-cột. Safari13loại/HanetQA tạo-sửa giữ secret/AND-OR/actionconfig/ImportQA cập nhật không trùng/responsive605CSSpx đạt. 211test attendance+4workbook, typecheck/build/lint/audit strict. Migration connector_settings áp riêngDB5433, root patch chọn lọc giữ payroll/WorkerModule. Giữ3máyQA inactive; ImportQA không ánh xạIP nên IP rỗng. AT32/33 partial: Chi tiết/Export/sort/cột/saveShortcut và kết quả submitImport Trial chưa quan sát đủ, cloudSDK chưa adapter. Chưa push/deploy, VPS vẫn27368c9. Báo cáo `docs/test-reports/2026-12-05-attendance-devices-trial-ui.md` mục hiệu chỉnh là trạng thái mới; phần dưới là lịch sử. Không còn chờ mởImport/uploadapproval.
+
+Phạm vi Safari: mở/hủy13form, HanetQA tạo/sửa, AND/OR, modal tác vụ/khung chưa hiển thị/lưu mặc định, Import list→tệpQA→mappingC/H/A/E/F→hàng2–2→CẬP NHẬT→list3máy không trùng, responsive/placeholder. Không ghi Trial/SRG/VPS.

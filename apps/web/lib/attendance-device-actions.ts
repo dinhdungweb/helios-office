@@ -16,6 +16,9 @@ export type DevicePayload = {
   workplaceId: string;
   note: string;
   machineType?: string;
+  connector?: Partial<Record<"clientId" | "clientSecret" | "token" | "apiUrl" | "domain" | "appKey" | "secretKey" | "username" | "password", string>>;
+  scanInterval?: number;
+  scanPageSize?: number;
   locationName?: string;
   ipAddress?: string;
   syncFromDate?: string;
@@ -51,6 +54,9 @@ async function send<T>(method: "GET" | "POST" | "PATCH" | "DELETE", path: string
 
 function devicePayload(payload: DevicePayload) {
   return {
+    ...(payload.connector !== undefined ? { connector: payload.connector } : {}),
+    ...(payload.scanInterval !== undefined ? { scanInterval: payload.scanInterval } : {}),
+    ...(payload.scanPageSize !== undefined ? { scanPageSize: payload.scanPageSize } : {}),
     ...(payload.deviceId !== undefined ? { deviceId: payload.deviceId.trim() } : {}),
     ...(payload.machineType !== undefined ? { machineType: payload.machineType || null } : {}),
     ...(payload.locationName !== undefined ? { locationName: payload.locationName.trim() || null } : {}),
