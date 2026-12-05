@@ -209,8 +209,8 @@ modules:
       - id: AU-05
         title: Tạo và sửa tài khoản
         api: ["POST /account-access/accounts", "PATCH /account-access/accounts/:id"]
-        status: done
-        note: "Luồng cấp từng tài khoản từ menu hồ sơ và tab Chưa kích hoạt theo Trial. Có tên tự động chống trùng, mật khẩu ngẫu nhiên, ngày kích hoạt, worker, guard và audit; kiểm tra Safari, API thật dev và test quyền."
+        status: partial
+        note: "Luồng cấp từng tài khoản từ menu hồ sơ và tab Chưa kích hoạt theo Trial. Có tên tự động chống trùng, mật khẩu ngẫu nhiên, ngày kích hoạt, worker, guard và audit; kiểm tra Safari, API thật dev và test quyền. 05/12 E2E Safari production: cấp qa.e2e0512 nhóm Nhân viên và đăng nhập đúng QA-E2E-0512; tắt gửi email vẫn bị UI bắt email, dùng .invalid để tiếp tục kiểm thử. Còn sửa và nghiệm thu lại cấp tài khoản không email."
 
       - id: AU-06
         title: Kích hoạt / đóng tài khoản
@@ -931,7 +931,7 @@ modules:
         api: ["GET /requests"]
         ui: ["/user/requests", "/user?customMenu=approval-approval"]
         status: done
-        note: "05/12: tách điểm vào cá nhân theo SRG nhân viên, giữ sidebar cá nhân, một tab Tất cả chỉ lấy mine; giữ context/bộ lọc qua chi tiết/quy trình/tạo/sửa/lưu/hủy. HRM vào phân hệ riêng; không đổi quyền.  điểm vào Đơn từ của nhân viên mặc định hộp của tôi; hộp được giao duyệt giữ riêng, không cấp quyền quản trị. Đối chiếu live Trial đủ 10 form, dùng chung lịch/giờ, danh mục, đính kèm, liên kết và thanh thao tác. Danh sách theo năm và các hộp duyệt/cá nhân/phòng ban theo quyền, số đếm từ API. Có lọc nhanh theo loại, tìm nâng cao, chọn và sắp xếp cột, phân trang, xuất CSV, chọn đơn và ba kiểu xem chi tiết. Còn nghiệp vụ Nhãn và Import đơn hàng loạt."
+        note: "05/12: tách điểm vào cá nhân theo SRG nhân viên, giữ sidebar cá nhân, một tab Tất cả chỉ lấy mine; giữ context/bộ lọc qua chi tiết/quy trình/tạo/sửa/lưu/hủy. HRM vào phân hệ riêng; không đổi quyền.  điểm vào Đơn từ của nhân viên mặc định hộp của tôi; hộp được giao duyệt giữ riêng, không cấp quyền quản trị. Đối chiếu live Trial đủ 10 form, dùng chung lịch/giờ, danh mục, đính kèm, liên kết và thanh thao tác. Danh sách theo năm và các hộp duyệt/cá nhân/phòng ban theo quyền, số đếm từ API. Có lọc nhanh theo loại, tìm nâng cao, chọn và sắp xếp cột, phân trang, xuất CSV, chọn đơn và ba kiểu xem chi tiết. Còn nghiệp vụ Nhãn và Import đơn hàng loạt. 05/12 E2E production: cá nhân thấy đúng DKC-2026-000002 Đã duyệt; còn lỗi link thông báo mở detail thiếu back nên đổi sang sidebar phân hệ, không nâng quyền. Theo dõi cùng CORE-29."
       - id: LV-04
         title: Chi tiết đơn
         api: ["GET /requests/:id"]
@@ -1076,7 +1076,7 @@ modules:
         status: partial
         depends: [AT-07, LV-18, LV-19]
         ui: ["/user/requests/new?type=shift-extension", "/user/requests/new?type=shift-registration"]
-        note: "Tăng ca lấy ca mẫu, bỏ giờ nghỉ giữa ca, ghi nhiều khoảng OT ngoài ca chính và hỗ trợ mô tả có định dạng. Đăng ký ca theo ngày cố định hoặc theo khoảng ngày, ghi lịch ngày chưa có ca. Còn nhiều ca chính cùng ngày, nghỉ bù và chốt theo quy tắc cấu hình riêng."
+        note: "Tăng ca lấy ca mẫu, bỏ giờ nghỉ giữa ca, ghi nhiều khoảng OT ngoài ca chính và hỗ trợ mô tả có định dạng. Đăng ký ca theo ngày cố định hoặc theo khoảng ngày, ghi lịch ngày chưa có ca. Còn nhiều ca chính cùng ngày, nghỉ bù và chốt theo quy tắc cấu hình riêng. 05/12 E2E Safari production: QA-E2E-0512 đăng ký HC06/12, qua quy trình điều kiện/Admin duyệt thật, lịch ca từ Nghỉ thànhHC và nhân viên thấy08:00–17:00. Một ca đăng ký đạt; giữ partial cho các phần còn lại."
       - id: LV-29
         title: Đơn làm theo chế độ
         phase: 9
@@ -1204,7 +1204,7 @@ modules:
         title: Duyệt / từ chối
         api: ["POST /approvals/:id/decision"]
         status: done
-        note: "Duyệt / từ chối lưu DB theo bước, khoá lạc quan. Thử trình duyệt: duyệt → quỹ phép trừ, bảng công ghi nghỉ, người tạo nhận thông báo"
+        note: "Duyệt / từ chối lưu DB theo bước, khoá lạc quan. Thử trình duyệt: duyệt → quỹ phép trừ, bảng công ghi nghỉ, người tạo nhận thông báo 05/12 Safari production: Admin chỉ định duyệt DKC-2026-000002, lịch sử đúng người/bước/thời gian, hộp chờ về 0, nhân viên nhận thông báo và lịch ca06/12 cập nhật HC."
         depends: [AP-13]
       - id: AP-16
         title: Trả lại để bổ sung
