@@ -35,7 +35,7 @@ Giữ3máyQA local; không đụng mã23/người thật/production/Trial/SRG. K
 
 211test/21suite attendance +4test mapped workbook đạt: nhóm lọc/parser/prototype, mã hóa/giữ secret, audit redaction, ZDthứ2/ngàyVN, đổi cột/giới hạn hàng/số hàng gốc, mapping lạ/trùng/thiếu, giới hạn5000, formula/date/rich text và template5cột. API typecheck client riêng, web typecheck/webpack build, lint, audit features strict và diff check đạt. Build cuối trước chỉnh placeholder/CSSfooter; chỉnh nhỏ cuối kiểm Safari/lint/typecheck.
 
-GitNexus: service CRITICAL đã cảnh báo; list LOW1caller/2flow; editor HIGH2caller/4flow đã cảnh báo; transfer/settings LOW nhưng DI có ranh giới không giải hết. FTS unavailable, dùng rg khi query rỗng. Detect_changes staged ghi37tệp/218symbol/36flow, CRITICAL; đã review service/DTO/registry và prop tùy chọn UserFrame. Comparemain gồm666tệp/3375symbol/1072flow, CRITICAL; không coi toàn bộ là thay đổi lượt này. Detect_changes staged/comparemain và review thủ công trước commit; comparemain có cả thay đổi nhánh cha.
+GitNexus: service CRITICAL đã cảnh báo; list LOW1caller/2flow; editor HIGH2caller/4flow đã cảnh báo; transfer/settings LOW nhưng DI có ranh giới không giải hết. FTS unavailable, dùng rg khi query rỗng. Detect_changes staged ghi37tệp/218symbol/36flow, CRITICAL; đã review service/DTO/registry và prop tùy chọn UserFrame. Comparemain sau bỏ file do analyzer tự sinh gồm665tệp/3467symbol/1072flow, CRITICAL; không coi toàn bộ là thay đổi lượt này. Detect_changes staged/comparemain và review thủ công trước commit; comparemain có cả thay đổi nhánh cha.
 
 ## Điểm chưa có căn cứ để tuyên bố giống toàn bộ
 
