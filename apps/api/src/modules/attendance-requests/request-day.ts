@@ -1,3 +1,5 @@
+import { effectivePlanDay, planPersonSelect } from "../shifts/assignment-plan";
+import { loadAssignmentPlans } from "../shifts/assignment-plan-loader";
 import { BadRequestException } from "@nestjs/common";
 import type { Prisma, Request, Shift } from "@prisma/client";
 import { plainToInstance, type ClassConstructor } from "class-transformer";
@@ -50,6 +52,8 @@ export type ResolvedDay = {
   date: string;
   employed: boolean;
   shift: DayShift | null;
+  shifts?: DayShift[];
+  fromPlan?: boolean;
   holiday: { name: string; type: string } | null;
   assignment: { shiftId: string | null; note: string | null } | null;
 };
@@ -60,8 +64,8 @@ const SHIFT_FIELDS = { id: true, code: true, name: true, type: true, startMinute
 // the department / company default on working days. Holidays are free unless a shift was assigned.
 export async function resolveDay(tx: Tx, employeeId: string, date: string): Promise<ResolvedDay> {
   const [employee, assignment, holiday, policy] = await Promise.all([
-    tx.employee.findUnique({ where: { id: employeeId }, select: { startDate: true, endDate: true, department: { select: { defaultShiftId: true } } } }),
-    tx.shiftAssignment.findUnique({ where: { employeeId_date: { employeeId, date: dbDate(date) } }, select: { shiftId: true, note: true } }),
+    tx.employee.findUnique({ where: { id: employeeId }, select: { ...planPersonSelect, department: { select: { defaultShiftId: true } } } }),
+    tx.shiftAssignment.findUnique({ where: { employeeId_date: { employeeId, date: dbDate(date) } }, select: { shiftId: true, note: true, updatedAt: true } }),
     tx.holiday.findFirst({ where: { date: dbDate(date) }, select: { name: true, type: true } }),
     tx.attendancePolicy.findUnique({ where: { id: "default" } })
   ]);
@@ -71,10 +75,12 @@ export async function resolveDay(tx: Tx, employeeId: string, date: string): Prom
   const endDate = employee.endDate ? localDate(employee.endDate.getTime(), timeZone) : null;
   const employed = date >= startDate && (!endDate || date <= endDate);
 
-  const offForHoliday = !assignment && holiday !== null && holiday.type !== "compensatory_workday";
+  const plans = await loadAssignmentPlans(tx, date, date);
+  const plan = effectivePlanDay(plans, employee, date, todayIn(timeZone), assignment, timeZone);
+  const offForHoliday = !assignment && !plan && holiday !== null && holiday.type !== "compensatory_workday";
   const resolved = resolveDayShift({
     date,
-    assignment: assignment ? { shiftId: assignment.shiftId } : undefined,
+    assignment: plan ? { shiftId: plan.shiftIds[0] ?? null } : assignment ? { shiftId: assignment.shiftId } : undefined,
     departmentDefaultShiftId: employee.department.defaultShiftId,
     companyDefaultShiftId: policy?.defaultShiftId,
     workWeekdays: policy?.workWeekdays ?? [1, 2, 3, 4, 5],
@@ -83,7 +89,8 @@ export async function resolveDay(tx: Tx, employeeId: string, date: string): Prom
   // An archived shift still on the schedule counts as no shift, as in the engine.
   const shift =
     !employed || offForHoliday || !resolved.shiftId ? null : await tx.shift.findFirst({ where: { id: resolved.shiftId, status: "active" }, select: SHIFT_FIELDS });
-  return { date, employed, shift, holiday, assignment };
+  const selected = plan?.shiftIds.length ? await tx.shift.findMany({ where: { id: { in: plan.shiftIds }, status: "active" }, select: SHIFT_FIELDS }) : shift ? [shift] : [];
+  return { date, employed, shift, shifts: selected, fromPlan: !!plan, holiday, assignment };
 }
 
 // The shift's time on its date, in instants (an end not after the start ends the next day).

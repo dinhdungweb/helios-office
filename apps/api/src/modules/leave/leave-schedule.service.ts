@@ -1,3 +1,5 @@
+import { effectivePlanDay, planPersonSelect } from "../shifts/assignment-plan";
+import { loadAssignmentPlans } from "../shifts/assignment-plan-loader";
 import { Injectable } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 import { localDate } from "../attendance/engine/zoned-time";
@@ -17,14 +19,15 @@ const asDate = (value: string) => new Date(`${value}T00:00:00.000Z`);
 export class LeaveScheduleService {
   async load(tx: Client, employeeId: string, from: string, to: string): Promise<(date: string) => LeaveDayShift | null> {
     const [employee, assignments, holidays, policy, shifts] = await Promise.all([
-      tx.employee.findUnique({ where: { id: employeeId }, select: { startDate: true, endDate: true, department: { select: { defaultShiftId: true } } } }),
-      tx.shiftAssignment.findMany({ where: { employeeId, date: { gte: asDate(from), lte: asDate(to) } }, select: { date: true, shiftId: true } }),
+      tx.employee.findUnique({ where: { id: employeeId }, select: { ...planPersonSelect, department: { select: { defaultShiftId: true } } } }),
+      tx.shiftAssignment.findMany({ where: { employeeId, date: { gte: asDate(from), lte: asDate(to) } }, select: { date: true, shiftId: true, updatedAt: true } }),
       tx.holiday.findMany({ where: { date: { gte: asDate(from), lte: asDate(to) } } }),
       tx.attendancePolicy.findUnique({ where: { id: "default" } }),
       tx.shift.findMany()
     ]);
     if (!employee) return () => null;
 
+    const plans = await loadAssignmentPlans(tx, from, to);
     const timeZone = policy?.timezone ?? "Asia/Ho_Chi_Minh";
     const startDate = localDate(employee.startDate.getTime(), timeZone);
     const endDate = employee.endDate ? localDate(employee.endDate.getTime(), timeZone) : null;
@@ -36,11 +39,12 @@ export class LeaveScheduleService {
       if (date < startDate || (endDate && date > endDate)) return null;
       const assignment = assignmentByDate.get(date);
       const holiday = holidayByDate.get(date);
-      if (!assignment && holiday && holiday.type !== "compensatory_workday") return null;
+      const plan = effectivePlanDay(plans, employee, date, localDate(Date.now(), timeZone), assignment, timeZone);
+      if (!assignment && !plan && holiday && holiday.type !== "compensatory_workday") return null;
 
       const resolved = resolveDayShift({
         date,
-        assignment: assignment ? { shiftId: assignment.shiftId } : undefined,
+        assignment: plan ? { shiftId: plan.shiftIds[0] ?? null } : assignment ? { shiftId: assignment.shiftId } : undefined,
         departmentDefaultShiftId: employee.department.defaultShiftId,
         companyDefaultShiftId: policy?.defaultShiftId,
         workWeekdays: policy?.workWeekdays ?? [1, 2, 3, 4, 5],
@@ -48,6 +52,8 @@ export class LeaveScheduleService {
       });
       const shift = resolved.shiftId ? shiftsById.get(resolved.shiftId) : undefined;
       if (!shift) return null;
+      const segments = (plan?.shiftIds ?? [shift.id]).flatMap(id => { const s = shiftsById.get(id); return s ? [{ startMinute: s.startMinute, endMinute: s.endMinute, breakStartMinute: s.breakStartMinute, breakEndMinute: s.breakEndMinute, requiredMinutes: requiredMinutesFor(s), workUnits: Number(s.workUnits), flexible: s.type === "flexible" }] : []; });
+      if (segments.length > 1) return { ...segments[0], segments, requiredMinutes: segments.reduce((n,s) => n + s.requiredMinutes,0), workUnits: segments.reduce((n,s) => n + s.workUnits,0) };
       return {
         startMinute: shift.startMinute,
         endMinute: shift.endMinute,

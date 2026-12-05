@@ -120,3 +120,11 @@ describe("balance totals", () => {
     expect(expiringCarryOver({ ...balance, used: 1, expired: 2 })).toBe(0);
   });
 });
+
+describe("AT-31 leave over multiple shifts",()=>{
+  const first={startMinute:480,endMinute:720,breakStartMinute:null,breakEndMinute:null,requiredMinutes:240,workUnits:0.5,flexible:false};
+  const second={...first,startMinute:840,endMinute:1080};
+  const shift={...first,requiredMinutes:480,workUnits:1,segments:[first,second]};
+  it("excludes the gap from hourly leave",()=>{const result=leaveUnits([{fromDate:"2026-12-07",toDate:"2026-12-07",fromTime:"11:00",toTime:"15:00"}],()=>shift,"hour");expect(result.total).toBe(0.25);expect(result.days[0].minutes).toBe(120);});
+  it("places a half-day window at the actual shift boundary",()=>{const result=leaveUnits([{fromDate:"2026-12-07",toDate:"2026-12-07",fromHalf:"second"}],()=>shift,"half_day");expect(result.total).toBe(0.5);expect(result.days[0].window).toEqual({start:840,end:1080});});
+});

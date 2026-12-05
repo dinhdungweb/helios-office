@@ -1,0 +1,22 @@
+"use client";
+import { FormDatePicker, FormSelect } from "@/components/ui/form-controls";
+import { X } from "@/lib/icons";
+import { ASSIGNMENT_FIELDS, DATE_OPERATORS, type AssignmentOptions, type PlanCondition } from "@/lib/assignment-plan";
+import { AssignmentMultiSelect } from "./assignment-multi-select";
+import styles from "./shift-assignment-form.module.css";
+export function AssignmentConditions({ groups, onChange, options, disabled }: { groups: PlanCondition[][]; onChange: (groups: PlanCondition[][]) => void; options: AssignmentOptions; disabled: boolean }) {
+  const update = (g: number, i: number, patch: Partial<PlanCondition>) => onChange(groups.map((group, gi) => gi === g ? group.map((condition, ci) => ci === i ? { ...condition, ...patch } : condition) : group));
+  return <div className={styles.narrow}><h3>Đối tượng áp dụng</h3>{groups.map((group, gi) => <div className={styles.conditionGroup} key={gi}>
+    {gi ? <p className={styles.orLabel}>Hoặc</p> : null}
+    {group.map((condition, ci) => {
+      const field = ASSIGNMENT_FIELDS.find(f => f.value === condition.field)!;
+      const operators = field.type === "date" ? DATE_OPERATORS : [{ value: "in", label: "thuộc" }, { value: "not_in", label: "không thuộc" }, ...(field.type === "text" ? [{ value: "contains", label: "chứa" }] : []), { value: "empty", label: "chưa có dữ liệu" }, { value: "not_empty", label: "có dữ liệu" }, { value: "any", label: "không áp dụng" }];
+      const needsValue = ["eq", "neq", "in", "not_in", "contains", "before", "after", "between"].includes(condition.operator);
+      const catalog = ["departments", "positions", "jobTitles", "employees"].includes(field.type) ? options[field.type as "departments" | "positions" | "jobTitles" | "employees"].map(v => ({ value: v.id, label: "name" in v ? v.name : `${v.fullName} (${v.code})` })) : field.type === "status" ? [{ value: "active", label: "Đang làm việc" }, { value: "onboarding", label: "Đang tiếp nhận" }, { value: "offboarding", label: "Đang nghỉ việc" }, { value: "resigned", label: "Đã nghỉ việc" }] : null;
+      return <div className={styles.condition} key={`${condition.field}-${ci}`}><div className={styles.conditionHeading}><span>{field.label}</span><FormSelect ariaLabel={`Điều kiện ${field.label} nhóm ${gi + 1}`} menuLabel="Toán tử" placeholder="Toán tử" value={condition.operator} options={operators} onValueChange={operator => update(gi,ci,{ operator, values: [] })} disabled={disabled} /><button className="icon-button" type="button" aria-label={`Xóa điều kiện ${field.label} nhóm ${gi + 1}`} disabled={disabled} onClick={() => onChange(groups.map((g, i) => i === gi ? g.filter((_, n) => n !== ci) : g))}><X size={13} /></button></div>
+        {needsValue ? catalog ? <AssignmentMultiSelect label={field.type === "departments" ? "Chọn phòng ban" : "Chọn nhiều"} value={condition.values} options={catalog} onChange={values => update(gi,ci,{values})} disabled={disabled} /> : field.type === "date" ? <div className={styles.datePair}><FormDatePicker ariaLabel={`${field.label} nhóm ${gi + 1}`} value={condition.values[0] ?? ""} placeholder="dd/mm/yyyy" onValueChange={value => update(gi,ci,{ values: [value, ...(condition.operator === "between" ? [condition.values[1] ?? ""] : [])] })} disabled={disabled} />{condition.operator === "between" ? <FormDatePicker ariaLabel={`Đến ${field.label} nhóm ${gi+1}`} value={condition.values[1] ?? ""} min={condition.values[0]} placeholder="dd/mm/yyyy" onValueChange={value => update(gi,ci,{values:[condition.values[0] ?? "",value]})} disabled={disabled} /> : null}</div> : <input className="form-input" aria-label={`${field.label} nhóm ${gi + 1}`} value={condition.values[0] ?? ""} onChange={e => update(gi,ci,{ values: [e.target.value] })} disabled={disabled} /> : null}
+      </div>;
+    })}
+    <div className={styles.conditionActions}><FormSelect ariaLabel={`Thêm điều kiện nhóm ${gi + 1}`} menuLabel="Chọn trường điều kiện" placeholder="+ Điều kiện" options={ASSIGNMENT_FIELDS.filter(f => !group.some(c => c.field === f.value))} value="" disabled={disabled} onValueChange={field => onChange(groups.map((g,i) => i === gi ? [...g,{ field, operator: ASSIGNMENT_FIELDS.find(f => f.value === field)?.type === "date" ? "eq" : "in", values: [] }] : g))} /><button type="button" disabled={disabled} onClick={() => onChange([...groups, []])}>Hoặc</button>{gi ? <button type="button" disabled={disabled} onClick={() => onChange(groups.filter((_, i) => i !== gi))}>Xóa</button> : null}</div>
+  </div>)}</div>;
+}

@@ -335,3 +335,19 @@ describe("calculateEmployeeDays with business trips", () => {
     expect(days[0].result).toMatchObject({ status: "day_off", workUnits: 0 });
   });
 });
+
+describe("AT-31 multiple assigned shifts and mobile attendance", () => {
+  const day = "2026-10-19";
+  const morning=shift("morning",480,720,{workUnits:0.5}); const afternoon=shift("afternoon",780,1020,{workUnits:0.5});
+  const planned = { shiftIds:["morning","afternoon"],kind:"shifts" as const,title:"QA",planId:"plan",autoAttendance:false };
+  const multiple = (overrides: Partial<EmployeeDaysInput> = {}) => run({from:day,to:day,shifts:new Map([[morning.id,morning],[afternoon.id,afternoon]]),planned:new Map([[day,planned]]),...overrides})[0];
+  it("counts the two shifts separately without counting the gap",()=>{
+    const result=multiple({punches:[vn(day,"08:00"),vn(day,"12:00"),vn(day,"13:00"),vn(day,"17:00") ]});
+    expect(result.shiftCode).toBe("MORNING + AFTERNOON");expect(result.result).toMatchObject({workedMinutes:480,workUnits:1,lateMinutes:0,earlyMinutes:0,status:"on_time"});expect(result.punchCount).toBe(4);
+  });
+  it("preserves a missing punch in the second shift",()=>{const result=multiple({punches:[vn(day,"08:00"),vn(day,"12:00"),vn(day,"13:00")]});expect(result.result?.status).toBe("missing_checkout");expect(result.result?.workUnits).toBe(0.5);});
+  it("lets a shared boundary serve as checkout and checkin without double-counting minutes",()=>{const second=shift("afternoon",720,960,{workUnits:0.5});const result=multiple({shifts:new Map([[morning.id,morning],[second.id,second]]),punches:[vn(day,"08:00"),vn(day,"12:00"),vn(day,"16:00")]});expect(result.result).toMatchObject({workedMinutes:480,workUnits:1,status:"on_time"});expect(result.punchCount).toBe(3);});
+  it("grants automatic attendance after shift end without inventing raw logs",()=>{const result=multiple({now:vn(day,"18:00").getTime(),planned:new Map([[day,{...planned,autoAttendance:true}]])});expect(result.result).toMatchObject({workedMinutes:480,workUnits:1,status:"on_time"});expect(result.result?.flags).toContain("scheduled_auto_attendance");});
+  it("does not grant future hours before the shift ends",()=>{const result=multiple({now:vn(day,"07:00").getTime(),planned:new Map([[day,{...planned,autoAttendance:true}]])});expect(result.result?.workUnits).toBe(0);expect(result.result?.flags).not.toContain("scheduled_auto_attendance");});
+  it("applies an HR unit override once for the whole day",()=>{const result=multiple({planned:new Map([[day,{...planned,autoAttendance:true}]]),manual:new Map([[day,{workUnits:0.75}]])});expect(result.result?.workUnits).toBe(0.75);});
+});

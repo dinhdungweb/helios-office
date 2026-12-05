@@ -1,3 +1,6 @@
+import { effectivePlanDay, planScopeContains } from "./assignment-plan";
+import { loadAssignmentPlans } from "./assignment-plan-loader";
+import { planPersonSelect } from "./assignment-plan";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { EmployeeStatus, JobCatalogStatus, Prisma } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
@@ -43,6 +46,8 @@ export class ShiftAssignmentsService {
   async schedule(user: AuthenticatedUser, query: ScheduleQueryDto) {
     const dates = this.range(query.from, query.to);
     const scope = await this.dataScope.resolve(user, ATTENDANCE_READ_PERMISSIONS);
+    const canManage = user.account?.adminRole === "system_admin" || user.account?.effectivePermissionKeys?.includes(ATTENDANCE_SETUP_PERMISSION);
+    const writeScope = canManage ? await this.dataScope.resolve(user, [ATTENDANCE_SETUP_PERMISSION]) : null;
     const from = parseCalendarDate(query.from);
     const to = parseCalendarDate(query.to);
 
@@ -58,18 +63,20 @@ export class ShiftAssignmentsService {
             { status: { not: EmployeeStatus.resigned } }
           ]
         },
-        select: { id: true, code: true, fullName: true, startDate: true, endDate: true, position: { select: { id: true, name: true } }, department: { select: { id: true, name: true, defaultShiftId: true } } },
+        select: { ...planPersonSelect, position: { select: { id: true, name: true } }, department: { select: { id: true, name: true, defaultShiftId: true } } },
         orderBy: [{ department: { name: "asc" } }, { code: "asc" }]
       }),
       this.prisma.shiftAssignment.findMany({
         where: { date: { gte: from, lte: to } },
-        select: { id: true, employeeId: true, date: true, shiftId: true, note: true }
+        select: { id: true, employeeId: true, date: true, shiftId: true, note: true, updatedAt: true }
       }),
       this.prisma.holiday.findMany({ where: { date: { gte: from, lte: to } } }),
       this.prisma.attendancePolicy.findUnique({ where: { id: "default" } }),
       this.prisma.shift.findMany({ orderBy: [{ status: "asc" }, { startMinute: "asc" }] })
     ]);
 
+    const plans = await loadAssignmentPlans(this.prisma, query.from, query.to);
+    const today = localDate(Date.now(), policy?.timezone ?? "Asia/Ho_Chi_Minh");
     const assignmentByCell = new Map(assignments.map((assignment) => [`${assignment.employeeId}:${dateKey(assignment.date)}`, assignment]));
     const holidayByDate = new Map(holidays.map((holiday) => [dateKey(holiday.date), holiday]));
 
@@ -98,15 +105,16 @@ export class ShiftAssignmentsService {
         department: { id: employee.department.id, name: employee.department.name },
         days: dates.map((date) => {
           const assignment = assignmentByCell.get(`${employee.id}:${date}`);
+          const plan = effectivePlanDay(plans, employee, date, today, assignment, policy?.timezone ?? "Asia/Ho_Chi_Minh");
           const resolved = resolveDayShift({
             date,
-            assignment: assignment ? { shiftId: assignment.shiftId } : undefined,
+            assignment: plan ? { shiftId: plan.shiftIds[0] ?? null } : assignment ? { shiftId: assignment.shiftId } : undefined,
             departmentDefaultShiftId: employee.department.defaultShiftId,
             companyDefaultShiftId: policy?.defaultShiftId,
             workWeekdays: policy?.workWeekdays ?? [1, 2, 3, 4, 5],
             holiday: holidayByDate.get(date)
           });
-          return { date, ...resolved, assignmentId: assignment?.id ?? null, note: assignment?.note ?? null };
+          return { date, ...resolved, shiftIds: plan?.shiftIds ?? (resolved.shiftId ? [resolved.shiftId] : []), plan: plan ? { ...plan, canEdit: !!writeScope && planScopeContains(writeScope, plans.find(p => p.id === plan.planId)!.scope as { level: string; departmentIds?: string[]; employeeIds?: string[] }) } : null, assignmentId: plan ? null : assignment?.id ?? null, note: plan?.title ?? assignment?.note ?? null };
         })
       }))
     };
@@ -182,15 +190,17 @@ export class ShiftAssignmentsService {
     const [employee, assignments, holidays, policy, shifts] = await Promise.all([
       this.prisma.employee.findUnique({
         where: { id: employeeId },
-        select: { startDate: true, endDate: true, department: { select: { defaultShiftId: true } } }
+        select: { ...planPersonSelect, department: { select: { defaultShiftId: true } } }
       }),
-      this.prisma.shiftAssignment.findMany({ where: { employeeId, date: { gte: from, lte: to } }, select: { date: true, shiftId: true, note: true } }),
+      this.prisma.shiftAssignment.findMany({ where: { employeeId, date: { gte: from, lte: to } }, select: { date: true, shiftId: true, note: true, updatedAt: true } }),
       this.prisma.holiday.findMany({ where: { date: { gte: from, lte: to } } }),
       this.prisma.attendancePolicy.findUnique({ where: { id: "default" } }),
       this.prisma.shift.findMany()
     ]);
     if (!employee) throw new NotFoundException("Không tìm thấy hồ sơ nhân sự.");
 
+    const plans = await loadAssignmentPlans(this.prisma, query.from, query.to);
+    const today = localDate(Date.now(), policy?.timezone ?? "Asia/Ho_Chi_Minh");
     const timeZone = policy?.timezone ?? "Asia/Ho_Chi_Minh";
     const startDate = localDate(employee.startDate.getTime(), timeZone);
     const endDate = employee.endDate ? localDate(employee.endDate.getTime(), timeZone) : null;
@@ -205,22 +215,29 @@ export class ShiftAssignmentsService {
         const holiday = holidayByDate.get(date);
         const assignment = assignmentByDate.get(date);
         const employed = date >= startDate && (!endDate || date <= endDate);
+        const plan = effectivePlanDay(plans, employee, date, today, assignment, policy?.timezone ?? "Asia/Ho_Chi_Minh");
         const resolved = employed
           ? resolveDayShift({
               date,
-              assignment: assignment ? { shiftId: assignment.shiftId } : undefined,
+              assignment: plan ? { shiftId: plan.shiftIds[0] ?? null } : assignment ? { shiftId: assignment.shiftId } : undefined,
               departmentDefaultShiftId: employee.department.defaultShiftId,
               companyDefaultShiftId: policy?.defaultShiftId,
               workWeekdays: policy?.workWeekdays ?? [1, 2, 3, 4, 5],
               holiday
             })
           : { shiftId: null, source: "none" as const };
-        const shift = resolved.shiftId ? shiftsById.get(resolved.shiftId) : undefined;
+        const selected = (plan?.shiftIds ?? (resolved.shiftId ? [resolved.shiftId] : [])).flatMap(id => { const item = shiftsById.get(id); return item ? [item] : []; }).sort((a,b) => a.startMinute - b.startMinute);
+        const primary = selected[0];
+        const last = selected.reduce((last, item) => (item.endMinute <= item.startMinute ? item.endMinute + 1440 : item.endMinute) > (last.endMinute <= last.startMinute ? last.endMinute + 1440 : last.endMinute) ? item : last, primary);
+        const shift = primary ? { ...primary, code: selected.map(item => item.code).join(" + "), name: selected.map(item => item.name).join(" + "), endMinute: last.endMinute, workUnits: selected.reduce((n,item) => n + Number(item.workUnits),0) } : undefined;
         return {
           date,
           employed,
           source: resolved.source,
-          note: assignment?.note ?? null,
+          note: plan?.title ?? assignment?.note ?? null,
+          shifts: (plan?.shiftIds ?? (resolved.shiftId ? [resolved.shiftId] : [])).flatMap(id => { const s = shiftsById.get(id); return s ? [{ id: s.id, code: s.code, name: s.name, startMinute: s.startMinute, endMinute: s.endMinute }] : []; }),
+          supportDepartmentId: plan?.departmentId ?? null,
+          autoAttendance: plan?.autoAttendance ?? false,
           holiday: holiday ? { name: holiday.name, type: holiday.type, paid: holiday.paid } : null,
           shift: shift
             ? {
@@ -233,7 +250,7 @@ export class ShiftAssignmentsService {
                 endMinute: shift.endMinute,
                 breakStartMinute: shift.breakStartMinute,
                 breakEndMinute: shift.breakEndMinute,
-                requiredMinutes: requiredMinutesFor(shift),
+                requiredMinutes: selected.reduce((n,item) => n + requiredMinutesFor(item),0),
                 workUnits: Number(shift.workUnits)
               }
             : null

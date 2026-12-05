@@ -1,3 +1,6 @@
+import { effectivePlanDay } from "../shifts/assignment-plan";
+import { loadAssignmentPlans } from "../shifts/assignment-plan-loader";
+import { planPersonSelect } from "../shifts/assignment-plan";
 import { BadRequestException, Injectable } from "@nestjs/common";
 import type { AttendanceDayStatus, Prisma } from "@prisma/client";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
@@ -98,7 +101,7 @@ export class AttendanceTimesheetService {
       this.prisma.employee.count({ where }),
       this.prisma.employee.findMany({
         where,
-        select: { id: true, code: true, fullName: true, positionId: true, position: { select: { id: true, name: true } }, startDate: true, endDate: true, department: { select: { id: true, name: true, defaultShiftId: true } } },
+        select: { ...planPersonSelect, position: { select: { id: true, name: true } }, startDate: true, endDate: true, department: { select: { id: true, name: true, defaultShiftId: true } } },
         orderBy: [{ department: { name: "asc" } }, { code: "asc" }],
         skip,
         take
@@ -121,7 +124,7 @@ export class AttendanceTimesheetService {
         where: { employeeId: { in: ids }, workDate: { gte: dbDate(from), lte: dbDate(to) } },
         include: { shift: { select: { code: true, color: true } } }
       }),
-      this.prisma.shiftAssignment.findMany({ where: { employeeId: { in: ids }, date: { gte: dbDate(from), lte: dbDate(to) } }, select: { employeeId: true, date: true, shiftId: true } }),
+      this.prisma.shiftAssignment.findMany({ where: { employeeId: { in: ids }, date: { gte: dbDate(from), lte: dbDate(to) } }, select: { employeeId: true, date: true, shiftId: true, updatedAt: true } }),
       this.prisma.holiday.findMany({ where: { date: { gte: dbDate(from), lte: dbDate(to) } } }),
       this.prisma.shift.findMany(),
       this.periods.view(month),
@@ -129,8 +132,9 @@ export class AttendanceTimesheetService {
       this.confirmations.counts(month, this.dataScope.employeeWhere(scope)),
       this.standards.resolverFor(month)
     ]);
+    const plans = await loadAssignmentPlans(this.prisma, from, to);
     const resultByCell = new Map(results.map((result) => [`${result.employeeId}:${isoDate(result.workDate)}`, result]));
-    const assignmentByCell = new Map(assignments.map((assignment) => [`${assignment.employeeId}:${isoDate(assignment.date)}`, assignment.shiftId]));
+    const assignmentByCell = new Map(assignments.map((assignment) => [`${assignment.employeeId}:${isoDate(assignment.date)}`, assignment]));
     const holidayByDate = new Map(holidays.map((holiday) => [isoDate(holiday.date), holiday]));
     const shiftsById = new Map(shifts.map((shift) => [shift.id, shift]));
 
@@ -144,10 +148,12 @@ export class AttendanceTimesheetService {
         const key = `${employee.id}:${date}`;
         const holiday = holidayByDate.get(date);
         const employed = date >= startDate && (!endDate || date <= endDate);
+        const assignment = assignmentByCell.get(key);
+        const plan = effectivePlanDay(plans, employee, date, today, assignment, timeZone);
         const resolved = employed
           ? resolveDayShift({
               date,
-              assignment: assignmentByCell.has(key) ? { shiftId: assignmentByCell.get(key)! } : undefined,
+              assignment: plan ? { shiftId: plan.shiftIds[0] ?? null } : assignment ? { shiftId: assignment.shiftId } : undefined,
               departmentDefaultShiftId: employee.department.defaultShiftId,
               companyDefaultShiftId: policy.defaultShiftId,
               workWeekdays: policy.workWeekdays,
@@ -156,8 +162,9 @@ export class AttendanceTimesheetService {
           : { shiftId: null, source: "none" as const };
         const shift = resolved.shiftId ? shiftsById.get(resolved.shiftId) : undefined;
         if (shift && !(holiday && holiday.type !== "compensatory_workday")) {
-          standardUnits += Number(shift.workUnits);
-          standardMinutes += requiredMinutesFor(shift);
+          const dayShifts = (plan?.shiftIds ?? [shift.id]).flatMap(id => { const item = shiftsById.get(id); return item ? [item] : []; });
+          standardUnits += dayShifts.reduce((total, item) => total + Number(item.workUnits), 0);
+          standardMinutes += dayShifts.reduce((total, item) => total + requiredMinutesFor(item), 0);
         }
 
         const result = resultByCell.get(key);
@@ -166,7 +173,7 @@ export class AttendanceTimesheetService {
           employed,
           id: result?.id ?? null,
           status: result?.status ?? null,
-          shiftCode: result?.shift?.code ?? shift?.code ?? null,
+          shiftCode: (result?.policySnapshot as { shiftCode?: string } | null)?.shiftCode ?? result?.shift?.code ?? (plan?.shiftIds.map(id => shiftsById.get(id)?.code).filter(Boolean).join(" + ") || shift?.code) ?? null,
           shiftColor: result?.shift?.color ?? shift?.color ?? null,
           checkIn: result?.checkIn ?? null,
           checkOut: result?.checkOut ?? null,

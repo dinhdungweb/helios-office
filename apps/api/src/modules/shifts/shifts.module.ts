@@ -1,3 +1,6 @@
+import { AssignmentPlansController } from "./assignment-plans.controller";
+import { AssignmentPlansService } from "./assignment-plans.service";
+import { AssignmentPlanFilesPolicy } from "./assignment-plan-files.policy";
 import { Module } from "@nestjs/common";
 import { AttendanceCalculationModule } from "../attendance/attendance-calculation.module";
 import { AuthModule } from "../auth/auth.module";
@@ -15,8 +18,8 @@ import { ShiftsService } from "./shifts.service";
 
 @Module({
   imports: [AuthModule, AttendanceCalculationModule],
-  controllers: [MyShiftsController, ShiftsController, AttendancePolicyController, HolidaysController, ShiftAssignmentsController, ShiftPatternsController, DepartmentShiftController],
-  providers: [ShiftsService, HolidaysService, ShiftAssignmentsService, ShiftPatternsService],
+  controllers: [AssignmentPlansController, MyShiftsController, ShiftsController, AttendancePolicyController, HolidaysController, ShiftAssignmentsController, ShiftPatternsController, DepartmentShiftController],
+  providers: [AssignmentPlansService, AssignmentPlanFilesPolicy, ShiftsService, HolidaysService, ShiftAssignmentsService, ShiftPatternsService],
   exports: [ShiftsService, HolidaysService, ShiftAssignmentsService]
 })
 export class ShiftsModule {}

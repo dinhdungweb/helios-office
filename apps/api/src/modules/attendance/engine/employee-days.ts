@@ -1,3 +1,4 @@
+import type { PlanDay } from "../../shifts/assignment-plan";
 import type { AttendancePolicy, HolidayType, Shift } from "@prisma/client";
 import { requiredMinutesFor, resolveShiftRules } from "../../shifts/shift-rules";
 import { datesBetween, resolveDayShift } from "../../shifts/shift-resolver";
@@ -60,6 +61,8 @@ export type EmployeeDaysInput = {
   holidays: Map<string, { type: HolidayType; paid: boolean }>;
   // Dates with an assignment; shiftId null = assigned a day off.
   assignments: Map<string, string | null>;
+  planned?: Map<string, PlanDay>;
+  now?: number;
   departmentDefaultShiftId: string | null;
   // AT-29: who the person is, for shifts detected from punches.
   departmentId?: string | null;
@@ -131,11 +134,12 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
       (shift.applyDepartmentIds.length === 0 || (input.departmentId != null && shift.applyDepartmentIds.includes(input.departmentId))) &&
       (shift.applyPositionIds.length === 0 || (input.positionId != null && shift.applyPositionIds.includes(input.positionId)))
   );
-  const plan = dates.map((date) => {
+  const plan = dates.flatMap((date) => {
+    const planned = input.planned?.get(date);
     const holiday = input.holidays.get(date) ?? null;
     const resolved = resolveDayShift({
       date,
-      assignment: input.assignments.has(date) ? { shiftId: input.assignments.get(date)! } : undefined,
+      assignment: planned ? (planned.kind === "auto" ? undefined : { shiftId: planned.shiftIds[0] ?? null }) : input.assignments.has(date) ? { shiftId: input.assignments.get(date)! } : undefined,
       departmentDefaultShiftId: input.departmentDefaultShiftId,
       companyDefaultShiftId: policy.defaultShiftId,
       workWeekdays: policy.workWeekdays,
@@ -146,14 +150,16 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
     let autoDetected = false;
     // AT-29: without an assignment (and outside holidays) the punches may pick a detected shift.
     const offForHoliday = holiday !== null && holiday.type !== "compensatory_workday";
-    if (detectable.length > 0 && !input.assignments.has(date) && !offForHoliday) {
+    if (detectable.length > 0 && (planned?.kind === "auto" || (!planned && !input.assignments.has(date))) && !offForHoliday) {
       const picked = detectShift(date, shift ? [shift, ...detectable.filter((item) => item.id !== shift!.id)] : detectable, input.punches, policy);
       if (picked && picked.id !== shift?.id) {
         shift = picked;
         autoDetected = true;
       }
     }
-    return { date, holiday, shift, autoDetected, enginePolicy: enginePolicyFor(policy, shift) };
+    const selected = planned?.kind === "shifts" ? planned.shiftIds.flatMap(id => { const item = input.shifts.get(id); return item ? [item] : []; }) : shift ? [shift] : [];
+    const totalUnits = selected.reduce((sum, item) => sum + item.workUnits, 0);
+    return (selected.length ? selected : [null]).map((item, index) => ({ date, key: `${date}:${index}`, holiday, shift: item, autoDetected, autoAttendance: planned?.autoAttendance ?? false, multiple: selected.length > 1, fraction: totalUnits && item ? item.workUnits / totalUnits : 1, first: index === 0, enginePolicy: enginePolicyFor(policy, item) }));
   });
 
   const scheduled = plan
@@ -161,7 +167,7 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
     .map((day) => {
       const schedule = scheduleFor(day.date, engineShiftFor(day.shift!), day.enginePolicy);
       return {
-        workDate: day.date,
+        workDate: day.key,
         start: schedule.start,
         end: schedule.end,
         windowBeforeMinutes: day.enginePolicy.punchWindowBeforeMinutes,
@@ -182,7 +188,20 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
 
   const days = plan.map((day) => {
     const explained = input.explanations?.get(day.date) ?? [];
-    const recorded = day.shift ? assigned.get(day.date) ?? [] : free.get(day.date) ?? [];
+    let recorded = day.shift ? assigned.get(day.key) ?? [] : free.get(day.date) ?? [];
+    let rawRecorded = recorded;
+    if (day.shift) {
+      const own = scheduleFor(day.date, engineShiftFor(day.shift), day.enginePolicy);
+      // A shared endpoint can be the checkout of one shift and the checkin of the next.
+      const endpoints = plan.filter(other => other.date === day.date && other.key !== day.key && other.shift).flatMap(other => {
+        const adjacent = scheduleFor(other.date, engineShiftFor(other.shift!), other.enginePolicy);
+        return adjacent.end === own.start ? [own.start] : adjacent.start === own.end ? [own.end] : [];
+      });
+      recorded = [...new Map([...recorded, ...input.punches.filter(p => endpoints.includes(p.getTime()))].map(p => [p.getTime(), p])).values()].sort((a,b) => a.getTime() - b.getTime());
+      rawRecorded = recorded;
+      if (day.autoAttendance && own.end <= (input.now ?? Number.POSITIVE_INFINITY)) recorded = [new Date(own.start), new Date(own.end)];
+    }
+    const actualPunchCount = new Set([...rawRecorded, ...explained].map(p => p.getTime()));
     const punches = explained.length > 0 ? [...recorded, ...explained].sort((a, b) => a.getTime() - b.getTime()) : recorded;
     // A business trip is time out on company business covering (part of) the shift.
     const trips = day.shift ? input.businessTrips?.get(day.date) ?? [] : [];
@@ -197,32 +216,35 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
       punches,
       policy: day.enginePolicy,
       employment: input.employment,
-      manual: input.manual.get(day.date) ?? null,
-      leave: input.leave?.get(day.date) ?? null,
+      manual: day.multiple && input.manual.has(day.date) ? { ...input.manual.get(day.date), workUnits: undefined, status: undefined } : input.manual.get(day.date) ?? null,
+      leave: input.leave?.get(day.date) ? { ...input.leave.get(day.date)!, paidUnits: input.leave.get(day.date)!.paidUnits * day.fraction, unpaidUnits: input.leave.get(day.date)!.unpaidUnits * day.fraction } : null,
       absences: [...(input.absences?.get(day.date) ?? []), ...tripWindows],
       workRegime: input.workRegimes?.get(day.date),
-      overtimeMinutes: input.overtime?.get(day.date) ?? 0
+      overtimeMinutes: day.first ? input.overtime?.get(day.date) ?? 0 : 0
     };
     const result = calculateDay(input_);
+    if (result && day.autoAttendance && day.shift && scheduleFor(day.date, engineShiftFor(day.shift), day.enginePolicy).end <= (input.now ?? Number.POSITIVE_INFINITY)) result.flags.push("scheduled_auto_attendance");
     if (result && day.autoDetected) result.flags.push("auto_shift");
     if (result && explained.length > 0) result.flags.push("explained");
     if (result && tripWindows.length > 0) result.flags.push("business_trip");
-    return { ...day, input: input_, punches, result };
+    return { ...day, input: input_, punches, actualPunchCount, result };
   });
 
   if (policy.continuousShiftMaxDays >= 2) joinContinuousShifts(days, policy.continuousShiftMaxDays);
   if (policy.overnightSplit === "split" || policy.overnightSplit === "split_full") splitOvernight(days, policy.overnightSplit, policy.timezone);
 
-  return days
-    .filter((day) => day.date >= input.from && day.date <= input.to)
-    .map((day) => ({
-      workDate: day.date,
-      result: day.result,
-      shiftCode: day.shift?.code ?? null,
-      holidayType: day.holiday?.type ?? null,
-      punchCount: day.punches.length,
-      policy: day.result ? day.enginePolicy : null
-    }));
+  return dates.filter(date => date >= input.from && date <= input.to).map(date => {
+    const parts = days.filter(day => day.date === date);
+    const first = parts[0];
+    const result = combineShiftResults(parts.map(part => part.result));
+    const manual = input.manual.get(date);
+    if (result && parts.length > 1 && manual) {
+      if (manual.workUnits != null) result.workUnits = manual.workUnits;
+      if (manual.status != null) result.status = manual.status;
+      if (!result.flags.includes("manual")) result.flags.push("manual");
+    }
+    return { workDate: date, result, shiftCode: parts.map(part => part.shift?.code).filter(Boolean).join(" + ") || null, holidayType: first.holiday?.type ?? null, punchCount: new Set(parts.flatMap(part => [...part.actualPunchCount])).size, policy: result ? first.enginePolicy : null };
+  });
 }
 
 // AT-29: the candidate whose punch window holds the most punches, then the one whose start and end
@@ -316,4 +338,18 @@ function splitOvernight(days: PlannedDay[], mode: "split" | "split_full", timeZo
     result.workUnits = keptUnits;
     result.flags.push("split_to_next");
   }
+}
+
+// Stored figures remain one row per employee/date; each shift is calculated independently first.
+export function combineShiftResults(parts: Array<DayResult | null>): DayResult | null {
+  const results = parts.filter((part): part is DayResult => part !== null);
+  if (!results.length) return null;
+  if (results.length === 1) return results[0];
+  const result = { ...results[0], flags: [...new Set(results.flatMap(part => part.flags).concat("multiple_shifts"))] };
+  for (const key of ["workedMinutes", "lateMinutes", "earlyMinutes", "outsideShiftMinutes", "nightMinutes", "workUnits", "paidLeaveUnits", "overtimeMinutes"] as const) result[key] = Math.round(results.reduce((sum, part) => sum + part[key], 0) * 100) / 100;
+  for (const key of ["scheduledStart", "checkIn"] as const) { const dates = results.flatMap(p => p[key] ? [p[key]!] : []); result[key] = dates.length ? new Date(Math.min(...dates.map(d => d.getTime()))) : null; }
+  for (const key of ["scheduledEnd", "checkOut"] as const) { const dates = results.flatMap(p => p[key] ? [p[key]!] : []); result[key] = dates.length ? new Date(Math.max(...dates.map(d => d.getTime()))) : null; }
+  const priority: DayResult["status"][] = ["missing_checkin", "missing_checkout", "absent", "late_and_early", "late", "early_leave", "leave", "holiday", "on_time", "day_off"];
+  result.status = result.lateMinutes > 0 && result.earlyMinutes > 0 ? "late_and_early" : priority.find(status => results.some(part => part.status === status)) ?? "on_time";
+  return result;
 }

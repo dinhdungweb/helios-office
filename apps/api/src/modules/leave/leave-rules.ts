@@ -15,6 +15,7 @@ export type LeaveRange = {
 
 // The shift worked on a date, or null for a day off / holiday.
 export type LeaveDayShift = {
+  segments?: LeaveDayShift[];
   startMinute: number;
   endMinute: number;
   breakStartMinute: number | null;
@@ -55,7 +56,25 @@ function overlap(start: number, end: number, otherStart: number, otherEnd: numbe
 }
 
 // Minutes of the shift covered between two times of day (offsets follow the shift past midnight).
-function coveredMinutes(shift: LeaveDayShift, fromMinute: number | null, toMinute: number | null) {
+function coveredMinutes(shift: LeaveDayShift, fromMinute: number | null, toMinute: number | null): number {
+  if (shift.segments?.length) {
+    const earliest = Math.min(...shift.segments.map(segment => segment.startMinute));
+    const nextDay = shift.segments.some(segment => segment.endMinute <= segment.startMinute) && fromMinute !== null && toMinute !== null && fromMinute < earliest && toMinute < earliest;
+    const from = fromMinute === null ? null : fromMinute + (nextDay ? 1440 : 0);
+    const to = toMinute === null ? null : toMinute + (nextDay || (fromMinute !== null && toMinute < fromMinute) ? 1440 : 0);
+    return shift.segments.reduce((sum, segment) => {
+      if (segment.flexible) return sum + coveredMinutes(segment, fromMinute, toMinute);
+      const end = segment.endMinute <= segment.startMinute ? segment.endMinute + 1440 : segment.endMinute;
+      const start = Math.max(segment.startMinute, from ?? segment.startMinute); const finish = Math.min(end, to ?? end);
+      let minutes = Math.max(0, finish - start);
+      if (segment.breakStartMinute !== null && segment.breakEndMinute !== null) {
+        const breakStart = segment.breakStartMinute + (segment.breakStartMinute < segment.startMinute ? 1440 : 0);
+        const breakEnd = segment.breakEndMinute + (segment.breakEndMinute < segment.startMinute ? 1440 : 0);
+        minutes -= overlap(start, finish, breakStart, breakEnd);
+      }
+      return sum + Math.min(segment.requiredMinutes, Math.max(0, minutes));
+    },0);
+  }
   if (shift.flexible) {
     // A flexible shift has no fixed hours: a part day counts by its own length.
     if (fromMinute === null && toMinute === null) return shift.requiredMinutes;
@@ -81,6 +100,15 @@ function coveredMinutes(shift: LeaveDayShift, fromMinute: number | null, toMinut
 export type LeaveUnitsResult = { days: LeaveDay[]; total: number; errors: string[] };
 
 function halfShift(shift: LeaveDayShift, half: LeaveHalf) {
+  if (shift.segments?.length) {
+    const parts = shift.segments.flatMap(segment => {
+      const end = segment.endMinute <= segment.startMinute ? segment.endMinute + 1440 : segment.endMinute;
+      return segment.breakStartMinute != null && segment.breakEndMinute != null ? [{ start: segment.startMinute, end: segment.breakStartMinute }, { start: segment.breakEndMinute, end }] : [{ start: segment.startMinute, end }];
+    }).sort((a,b) => a.start - b.start);
+    const middle = Math.floor(shift.requiredMinutes / 2); let rest = middle; let split = parts[0].start;
+    for (let i = 0; i < parts.length; i++) { const part = parts[i]; if (rest <= part.end - part.start) { split = rest === part.end - part.start && half === "second" && parts[i + 1] ? parts[i + 1].start : part.start + rest; break; } rest -= part.end - part.start; }
+    return { minutes: half === "first" ? middle : shift.requiredMinutes - middle, half, window: { start: half === "first" ? parts[0].start : split, end: half === "first" ? split : parts[parts.length - 1].end } };
+  }
   const middle = Math.floor(shift.requiredMinutes / 2);
   const minutes = half === "first" ? middle : shift.requiredMinutes - middle;
   if (shift.flexible) return { minutes, half };

@@ -48,3 +48,11 @@ describe("ShiftAssignmentsService.mySchedule (AT-09)", () => {
     await expect(setup().service.mySchedule(user(null), { from: "2026-10-20", to: "2026-10-25" })).rejects.toBeInstanceOf(NotFoundException);
   });
 });
+
+it("AT-31: returns all personal shifts and the combined units",async()=>{
+ const {service,prisma}=setup();
+ Object.assign(prisma,{shiftAssignmentPlan:{findMany:jest.fn().mockResolvedValue([{id:"p",title:"QA multiple",scope:{level:"company"},updatedAt:new Date(),config:{kind:"individual",category:"regular",mode:"fixed",from:"2026-10-24",to:"2026-10-24",cycle:3,conditions:[],rows:[{employeeIds:["emp-1"],date:"2026-10-24",slots:{fixed:["hc","sat"]}}],fileIds:[]}}])}});
+ prisma.employee.findUnique.mockResolvedValue({id:"emp-1",departmentId:"qa",startDate:new Date("2026-01-01"),endDate:null,department:{defaultShiftId:null}} as never);
+ prisma.shift.findMany.mockResolvedValue([hc,{...sat,startMinute:1020,endMinute:1260}]);
+ const result=await service.mySchedule(user("emp-1"),{from:"2026-10-24",to:"2026-10-24"});expect(result.days[0].shifts).toHaveLength(2);expect(result.days[0].shift).toMatchObject({code:"HC + T7",requiredMinutes:720,workUnits:1.5});
+});

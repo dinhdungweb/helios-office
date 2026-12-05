@@ -1,3 +1,5 @@
+import { effectivePlanDay, planPersonSelect } from "../shifts/assignment-plan";
+import { loadAssignmentPlans } from "../shifts/assignment-plan-loader";
 import { timingSafeEqual } from "node:crypto";
 import { ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from "@nestjs/common";
 import { DeviceAuthStatus, type Prisma } from "@prisma/client";
@@ -221,31 +223,39 @@ export class AttendanceCheckInService {
       this.prisma.holiday.findMany({ where: { date: { in: [new Date(`${yesterday}T00:00:00.000Z`), new Date(`${today}T00:00:00.000Z`)] } } }),
       this.prisma.shift.findMany({ where: { status: "active" } })
     ]);
+    const [plans, person] = await Promise.all([loadAssignmentPlans(this.prisma, yesterday, today), this.prisma.employee.findUnique({ where: { id: employee.id }, select: planPersonSelect })]);
     const byId = new Map(shifts.map((item) => [item.id, item]));
-    const applies = (item: { applyDepartmentIds: string[]; applyPositionIds: string[] }) =>
-      (item.applyDepartmentIds.length === 0 || item.applyDepartmentIds.includes(employee.departmentId)) &&
-      (item.applyPositionIds.length === 0 || (employee.positionId !== null && item.applyPositionIds.includes(employee.positionId)));
+    const destinations = new Map<string, { departmentId?: string; positionId?: string }>();
+    const applies = (item: { id: string; applyDepartmentIds: string[]; applyPositionIds: string[] }) => {
+      const destination = destinations.get(item.id);
+      const departmentId = destination?.departmentId ?? employee.departmentId; const positionId = destination?.positionId ?? employee.positionId;
+      return (item.applyDepartmentIds.length === 0 || item.applyDepartmentIds.includes(departmentId)) && (item.applyPositionIds.length === 0 || (positionId !== null && item.applyPositionIds.includes(positionId)));
+    };
     const resolve = (date: string) => {
       const assignment = assignments.find((row) => row.date.toISOString().slice(0, 10) === date);
       const holiday = holidays.find((row) => row.date.toISOString().slice(0, 10) === date) ?? null;
+      const plan = person ? effectivePlanDay(plans, person, date, today, assignment, timeZone) : undefined;
       const resolved = resolveDayShift({
         date,
-        assignment: assignment ? { shiftId: assignment.shiftId } : undefined,
+        assignment: plan && plan.kind !== "auto" ? { shiftId: plan.shiftIds[0] ?? null } : assignment ? { shiftId: assignment.shiftId } : undefined,
         departmentDefaultShiftId: employee.department.defaultShiftId,
         companyDefaultShiftId: policy.defaultShiftId,
         workWeekdays: policy.workWeekdays,
         holiday
       });
-      return resolved.shiftId ? byId.get(resolved.shiftId) ?? null : null;
+      return (plan?.shiftIds ?? (resolved.shiftId ? [resolved.shiftId] : [])).flatMap(id => { const shift = byId.get(id); if (plan?.departmentId) destinations.set(id,{departmentId:plan.departmentId,positionId:plan.positionId}); else destinations.delete(id); return shift ? [shift] : []; });
     };
     const view = (item: (typeof shifts)[number]) => ({ id: item.id, name: item.name, locationIds: item.locationIds, appliesToMe: applies(item) });
 
-    const night = resolve(yesterday);
-    if (night && night.endMinute <= night.startMinute) {
+    const nights = resolve(yesterday).filter(shift => shift.endMinute <= shift.startMinute);
+    for (const night of nights) {
       const schedule = scheduleFor(yesterday, { ...night, requiredMinutes: requiredMinutesFor(night), workUnits: Number(night.workUnits) }, { timezone: timeZone, overnightAttribution: "shift_start" });
       if (now <= schedule.end + (night.punchWindowAfterMinutes ?? policy.punchWindowAfterMinutes) * 60_000) return view(night);
     }
-    const current = resolve(today);
+    const current = resolve(today).sort((a,b) => {
+      const distance = (shift: typeof a) => { const schedule = scheduleFor(today, { ...shift, requiredMinutes: requiredMinutesFor(shift), workUnits: Number(shift.workUnits) }, { timezone: timeZone, overnightAttribution: "shift_start" }); return now < schedule.start ? schedule.start - now : now > schedule.end ? now - schedule.end : 0; };
+      return distance(a) - distance(b);
+    })[0];
     if (current) return view(current);
     const detected = shifts.find((item) => item.autoDetect && applies(item));
     return detected ? view(detected) : null;

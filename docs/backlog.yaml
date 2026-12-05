@@ -910,12 +910,12 @@ modules:
         note: 1Office có, công ty hiện chưa dùng
         depends: [AT-05]
       - id: AT-31
-        title: Luồng tạo phân ca theo Trial trực tiếp (phòng ban/vị trí, cá nhân, lịch tuần/ngày/chu kỳ/khoảng ngày)
+        title: Luồng tạo phân ca theo Trial trực tiếp (nhóm/cá nhân/lưu động, lịch lặp, điều kiện và đính kèm)
         phase: 9
-        api: ["POST /shift-assignments/calendar"]
+        api: ["POST /shift-assignments/calendar", "GET /shift-assignment-plans/options", "GET /shift-assignment-plans/files", "GET /shift-assignment-plans/:id", "POST /shift-assignment-plans"]
         ui: /user/attendance/shift-schedule/new
-        status: partial
-        note: "05/12: sửa sai điểm vào/action của AT-07. Trial dấu +→Phân ca mở trang tạo mới, Xem theo chọn bảng công. Bổ sung form và lưu lịch nhiều ca nguyên tử. Phân ca lưu động/điều kiện chức vụ/không ngày kết thúc/đính kèm cần mô hình nghiệp vụ riêng, không giả lập đã có."
+        status: done
+        note: "05/12: hoàn thành DB/API có DTO+guard/scope/audit, UI nhóm/cá nhân/lưu động, tuần/cố định/chu kỳ/khoảng ngày, lịch mở, nhiều ca, điều kiện VÀ/HOẶC và chức vụ, đính kèm máy/Cloud. Safari đã lưu/mở lại bốn kế hoạch QA, lịch sang 01/2027, hai ca/ngày và hỗ trợ tự động 0.5 công/240 phút/0 vân tay; upload sau xác nhận và Cloud dùng lại đạt. 327 test/35 suite, typecheck, build, audit strict. Báo cáo docs/test-reports/2026-12-05-shift-assignment-complete.md ghi rõ giới hạn Trial/custom fields/thứ7/cột bảng công AT26. Chưa push/deploy."
         depends: [AT-07, AT-08]
 
   # ---------------------------------------------------------------------------

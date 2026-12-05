@@ -28,7 +28,8 @@ function dayLabel(date: string) {
 }
 
 function ShiftBadge({ cell, shift }: { cell: ScheduleCell; shift: ScheduleShift | undefined }) {
-  if (!cell.shiftId || !shift) return <span className={styles.off}>N</span>;
+  if (cell.plan?.kind === "auto") return <span className={styles.off}>TĐ</span>;
+  if (!cell.shiftId || !shift) return <span className={styles.off}>{cell.plan?.kind === "cancel" ? "NTh" : "N"}</span>;
   return <span className={styles.code} style={{ "--shift-color": shift.color ?? "var(--color-text-primary)" } as CSSProperties}>{shift.code}</span>;
 }
 
@@ -55,6 +56,10 @@ export function ShiftScheduleBoard({ data, departmentId, view, q }: BoardProps) 
   }
 
   const shiftsById = new Map(grid.shifts.map((shift) => [shift.id, shift]));
+  const shiftsForCell = (cell: ScheduleCell) => (cell.shiftIds ?? (cell.shiftId ? [cell.shiftId] : [])).flatMap(id => { const shift = shiftsById.get(id); return shift ? [shift] : []; });
+  const cellShift = (cell: ScheduleCell): ScheduleShift | undefined => {
+    const shifts = shiftsForCell(cell); return shifts.length ? { ...shifts[0], code: shifts.map(s => s.code).join(" + "), name: shifts.map(s => s.name).join(" + "), workUnits: shifts.reduce((n,s) => n + (s.workUnits ?? 0),0), requiredMinutes: shifts.reduce((n,s) => n + (s.requiredMinutes ?? 0),0) } : undefined;
+  };
   const holidays = new Map(grid.holidays.map((holiday) => [holiday.date, holiday]));
   const employees = grid.employees.filter((employee) => (!departmentId || employee.department.id === departmentId) && `${employee.fullName} ${employee.code}`.toLocaleLowerCase("vi").includes(q.trim().toLocaleLowerCase("vi")));
   const dates = Array.from({ length: Math.round((Date.parse(grid.to) - Date.parse(grid.from)) / 86400000) + 1 }, (_, index) => addCalendarDays(grid.from, index));
@@ -69,7 +74,7 @@ export function ShiftScheduleBoard({ data, departmentId, view, q }: BoardProps) 
   const doExport = () => exportCsv({ filename: `phan-ca-${grid.from}-${grid.to}.csv`, rows: employees, columns: [
     { header: "Mã NV", value: (employee) => employee.code }, { header: "Họ và tên", value: (employee) => employee.fullName },
     { header: "Phòng ban", value: (employee) => employee.department.name }, { header: "Vị trí", value: (employee) => employee.position?.name },
-    ...dates.map((date) => ({ header: dateText(date), value: (employee: typeof employees[number]) => { const cell = employee.days.find((day) => day.date === date); return !cell || !employed(employee, date) ? "" : cell.shiftId ? shiftsById.get(cell.shiftId)?.code ?? "" : "N"; } }))
+    ...dates.map((date) => ({ header: dateText(date), value: (employee: typeof employees[number]) => { const cell = employee.days.find((day) => day.date === date); return !cell || !employed(employee, date) ? "" : cell.plan?.kind === "auto" ? "TĐ" : cell.shiftId ? cellShift(cell)?.code ?? "" : cell.plan?.kind === "cancel" ? "NTh" : "N"; } }))
   ] });
 
   return (
@@ -99,16 +104,16 @@ export function ShiftScheduleBoard({ data, departmentId, view, q }: BoardProps) 
           <td className="timesheet-sticky timesheet-col-index">{index + 1}</td><td className="timesheet-sticky timesheet-col-code" title={employee.code}>{employee.code}</td>
           <th className="timesheet-sticky timesheet-col-name" scope="row" title={employee.fullName}>{employee.fullName}</th>
           <td className="timesheet-sticky timesheet-col-department" title={employee.department.name}>{employee.department.name}</td><td className="timesheet-col-position" title={employee.position?.name}>{employee.position?.name ?? "—"}</td>
-          {employee.days.map((cell) => { const shift = cell.shiftId ? shiftsById.get(cell.shiftId) : undefined; const active = employed(employee, cell.date); return <td key={cell.date} className={`timesheet-cell${["T7", "CN"].includes(dayLabel(cell.date).weekday) ? " is-weekend" : ""}${holidays.get(cell.date) && holidays.get(cell.date)?.type !== "compensatory_workday" ? " is-holiday" : ""}`}>
-            {active ? <button type="button" aria-label={`${employee.fullName}, ngày ${dateText(cell.date)}: ${shift?.code ?? "Nghỉ"}`} title={`${shift?.name ?? "Ngày nghỉ"} · ${SOURCE_LABELS[cell.source]}`} onClick={(event) => {
+          {employee.days.map((cell) => { const shift = cellShift(cell); const active = employed(employee, cell.date); return <td key={cell.date} className={`timesheet-cell${["T7", "CN"].includes(dayLabel(cell.date).weekday) ? " is-weekend" : ""}${holidays.get(cell.date) && holidays.get(cell.date)?.type !== "compensatory_workday" ? " is-holiday" : ""}`}>
+            {active ? <button type="button" aria-label={`${employee.fullName}, ngày ${dateText(cell.date)}: ${cell.plan?.kind === "auto" ? "Tự động lấy ca" : shift?.code ?? (cell.plan?.kind === "cancel" ? "Nghỉ thường/Hủy ca" : "Nghỉ")}`} title={`${cell.plan?.kind === "auto" ? "Tự động lấy ca" : shift?.name ?? (cell.plan?.kind === "cancel" ? "Nghỉ thường/Hủy ca" : "Ngày nghỉ")} · ${SOURCE_LABELS[cell.source]}`} onClick={(event) => {
               const rect = event.currentTarget.getBoundingClientRect(); setOpened({ employeeId: employee.id, date: cell.date, x: rect.left, y: rect.bottom + 4 });
             }}><ShiftBadge cell={cell} shift={shift} /></button> : <span />}
           </td>; })}
-          <td className="timesheet-total" title="Số công dự kiến theo lịch ca">{employee.days.every((cell) => !employed(employee, cell.date) || !cell.shiftId || shiftsById.get(cell.shiftId)?.workUnits !== undefined) ? Number(employee.days.reduce((sum, cell) => sum + (employed(employee, cell.date) && cell.shiftId ? shiftsById.get(cell.shiftId)?.workUnits ?? 0 : 0), 0).toFixed(2)) : "—"}</td>
-          <td className="timesheet-total" title="Số giờ dự kiến theo lịch ca, đã trừ nghỉ giữa ca">{employee.days.every((cell) => !employed(employee, cell.date) || !cell.shiftId || shiftsById.get(cell.shiftId)?.requiredMinutes !== undefined) ? Number((employee.days.reduce((sum, cell) => sum + (employed(employee, cell.date) && cell.shiftId ? shiftsById.get(cell.shiftId)?.requiredMinutes ?? 0 : 0), 0) / 60).toFixed(2)) : "—"}</td>
+          <td className="timesheet-total" title="Số công dự kiến theo lịch ca">{employee.days.every((cell) => !employed(employee, cell.date) || !cell.shiftId || cellShift(cell)?.workUnits !== undefined) ? Number(employee.days.reduce((sum, cell) => sum + (employed(employee, cell.date) && cell.shiftId ? cellShift(cell)?.workUnits ?? 0 : 0), 0).toFixed(2)) : "—"}</td>
+          <td className="timesheet-total" title="Số giờ dự kiến theo lịch ca, đã trừ nghỉ giữa ca">{employee.days.every((cell) => !employed(employee, cell.date) || !cell.shiftId || cellShift(cell)?.requiredMinutes !== undefined) ? Number((employee.days.reduce((sum, cell) => sum + (employed(employee, cell.date) && cell.shiftId ? cellShift(cell)?.requiredMinutes ?? 0 : 0), 0) / 60).toFixed(2)) : "—"}</td>
         </tr>)}{!employees.length ? <tr><td className="timesheet-empty" colSpan={dates.length + 7}>Không có nhân sự phù hợp.</td></tr> : null}</tbody></table>
       </div>
-      {opened && openEmployee && openCell ? <ScheduleDayPopover anchor={opened} employee={openEmployee} cell={openCell} shift={openCell.shiftId ? shiftsById.get(openCell.shiftId) : undefined} canManage={false} onClose={() => setOpened(null)} onEdit={() => {}} /> : null}
+      {opened && openEmployee && openCell ? <ScheduleDayPopover anchor={opened} employee={openEmployee} cell={openCell} shift={cellShift(openCell)} shifts={shiftsForCell(openCell)} canManage={false} onClose={() => setOpened(null)} onEdit={() => {}} /> : null}
     </section>
   );
 }

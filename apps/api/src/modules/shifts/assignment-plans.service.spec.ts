@@ -1,0 +1,25 @@
+jest.mock("jose", () => ({}));
+import { AssignmentPlansService } from "./assignment-plans.service";
+const config = {kind:"individual",category:"regular",mode:"fixed",from:"2026-12-07",to:"2026-12-07",cycle:3,conditions:[],rows:[{employeeIds:["qa"],date:"2026-12-07",slots:{fixed:["a"]}}],fileIds:[]};
+function setup() {
+ const saved={id:"p",title:"QA",config,scope:{level:"company"},from:new Date("2026-12-07"),to:new Date("2026-12-07"),createdById:"admin",createdAt:new Date(),updatedAt:new Date("2026-12-05")};
+ const prisma={employee:{findMany:jest.fn().mockResolvedValue([{id:"qa"}])},department:{findMany:jest.fn().mockResolvedValue([{id:"dep"}])},jobPosition:{findMany:jest.fn().mockResolvedValue([{id:"pos"}])},jobTitle:{findMany:jest.fn().mockResolvedValue([])},shift:{findMany:jest.fn().mockResolvedValue([{id:"a",startMinute:480,endMinute:720}])},storedFile:{count:jest.fn().mockResolvedValue(0),findMany:jest.fn().mockResolvedValue([])},attendancePolicy:{findUnique:jest.fn().mockResolvedValue({timezone:"Asia/Ho_Chi_Minh",shiftCreateAheadDays:null,shiftEditWindowDays:null})},attendancePeriod:{findFirst:jest.fn().mockResolvedValue(null)},shiftAssignmentPlan:{findUnique:jest.fn().mockResolvedValue(saved),create:jest.fn().mockResolvedValue(saved),updateMany:jest.fn().mockResolvedValue({count:1}),findUniqueOrThrow:jest.fn().mockResolvedValue(saved)},auditLog:{create:jest.fn().mockResolvedValue({})},$transaction:jest.fn()};
+ prisma.$transaction.mockImplementation(async fn=>fn(prisma));
+ const scopes={resolve:jest.fn().mockResolvedValue({level:"company"}),employeeWhere:()=>({})};const recalc={request:jest.fn().mockResolvedValue(null)};const periods={assertOpen:jest.fn().mockResolvedValue(undefined)};
+ const service=new AssignmentPlansService(prisma as never,scopes as never,{contextFields:()=>({})} as never,recalc as never,periods as never);
+ return {prisma,scopes,recalc,service};
+}
+const user={account:{id:"admin",employeeId:null}} as never;
+describe("AT-31 plans persistence",()=>{
+ it("persists config and audit atomically then recalculates",async()=>{const {service,prisma,recalc}=setup();expect(await service.save(user,"QA",config)).toMatchObject({id:"p"});expect(prisma.shiftAssignmentPlan.create).toHaveBeenCalled();expect(prisma.auditLog.create).toHaveBeenCalledWith({data:expect.objectContaining({action:"shift_plan.create",entityId:"p"})});expect(recalc.request).toHaveBeenCalled();});
+ it("rejects out-of-scope people before writing",async()=>{const {service,prisma}=setup();prisma.employee.findMany.mockResolvedValue([]);await expect(service.save(user,"QA",config)).rejects.toThrow("phạm vi");expect(prisma.$transaction).not.toHaveBeenCalled();});
+ it("rejects archived shifts and foreign attachments",async()=>{const a=setup();a.prisma.shift.findMany.mockResolvedValue([]);await expect(a.service.save(user,"QA",config)).rejects.toThrow("hoạt động");const b=setup();await expect(b.service.save(user,"QA",{...config,fileIds:["foreign"]})).rejects.toThrow("Đính kèm");});
+ it("rejects overlapping shifts and locked periods",async()=>{const a=setup();a.prisma.shift.findMany.mockResolvedValue([{id:"a",startMinute:480,endMinute:720},{id:"b",startMinute:660,endMinute:900}]);await expect(a.service.save(user,"QA",{...config,rows:[{...config.rows[0],slots:{fixed:["a","b"]}}]})).rejects.toThrow("trùng giờ");const b=setup();b.prisma.attendancePeriod.findFirst.mockResolvedValue({month:"2026-12"} as never);await expect(b.service.save(user,"QA",config)).rejects.toThrow("chốt");});
+ it("refuses a stale edit and checks version again inside transaction",async()=>{const a=setup();await expect(a.service.save(user,"QA",config,"p","2026-12-04T00:00:00.000Z")).rejects.toThrow("Tải lại");const b=setup();b.prisma.shiftAssignmentPlan.updateMany.mockResolvedValue({count:0});await expect(b.service.save(user,"QA",config,"p","2026-12-05T00:00:00.000Z")).rejects.toThrow("Tải lại");expect(b.prisma.auditLog.create).not.toHaveBeenCalled();});
+ it("honors the existing create-ahead policy for an open end",async()=>{const {service,prisma}=setup();prisma.attendancePolicy.findUnique.mockResolvedValue({timezone:"Asia/Ho_Chi_Minh",shiftCreateAheadDays:14,shiftEditWindowDays:null} as never);await expect(service.save(user,"QA",{...config,mode:"weekly",to:null,rows:[{...config.rows[0],slots:{mon:["a"]}}]})).rejects.toThrow("giới hạn");});
+});
+
+it("AT-31 refuses an individual fixed date before employment",async()=>{
+ const {service,prisma}=setup();prisma.employee.findMany.mockResolvedValue([{id:"qa",startDate:new Date("2027-01-01"),endDate:null}] as never);
+ await expect(service.save(user,"QA",config)).rejects.toThrow("thời gian làm việc");expect(prisma.$transaction).not.toHaveBeenCalled();
+});

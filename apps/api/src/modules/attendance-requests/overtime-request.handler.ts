@@ -120,10 +120,10 @@ export class OvertimeRequestHandler implements RequestTypeHandler<OvertimePayloa
       if (!day.employed) throw new BadRequestException(`Ngày ${range.date} bạn chưa (hoặc không còn) làm việc tại công ty.`);
       const holiday = day.holiday && day.holiday.type !== "compensatory_workday";
       const kind: OvertimeKind = holiday ? "holiday" : day.shift ? "weekday" : "day_off";
-      if (day.shift) {
-        const { startMinute: start, endMinute: end } = day.shift;
+      for (const assignedShift of day.shifts ?? (day.shift ? [day.shift] : [])) {
+        const { startMinute: start, endMinute: end } = assignedShift;
         if (overlaps(span, { start, end: end <= start ? end + 1440 : end })) {
-          throw new BadRequestException(`Giờ làm thêm trùng với ca ${day.shift.code} (${minuteLabel(start)} – ${minuteLabel(end)}). Hãy chọn giờ ngoài ca.`);
+          throw new BadRequestException(`Giờ làm thêm trùng với ca ${assignedShift.code} (${minuteLabel(start)} – ${minuteLabel(end)}). Hãy chọn giờ ngoài ca.`);
         }
       }
       return { ...(range.rowReason?.trim() ? { rowReason: range.rowReason.trim() } : {}), ...(range.attendanceLocation?.trim() ? { attendanceLocation: range.attendanceLocation.trim() } : {}), ...(range.attendancePosition?.trim() ? { attendancePosition: range.attendancePosition.trim() } : {}), ...(range.note?.trim() ? { note: range.note.trim() } : {}), date: range.date, fromTime: range.fromTime, toTime: range.toTime, overnight: span.end > 1440, minutes, kind, kindLabel: OVERTIME_KIND_LABEL[kind], shiftCode: day.shift?.code ?? null };

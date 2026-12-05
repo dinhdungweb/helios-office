@@ -117,6 +117,8 @@ export type HolidayData = { source: "api"; year: number; holidays: HolidayRecord
 export type ScheduleSource = "assignment" | "department" | "company" | "none";
 
 export type ScheduleCell = {
+  shiftIds?: string[];
+  plan?: { planId: string; kind: "shifts" | "off" | "cancel" | "auto"; title: string; departmentId?: string; departmentName?: string; positionId?: string; positionName?: string; autoAttendance: boolean; canEdit?: boolean } | null;
   date: string;
   shiftId: string | null;
   source: ScheduleSource;

@@ -23,6 +23,7 @@ export const FILE_PURPOSES = {
   contract_template: { kind: "document", ownerType: "ContractTemplate" },
   contract_generated: { kind: "document", ownerType: "Contract" },
   contract_generated_salary: { kind: "document", ownerType: "Contract" },
+  shift_plan_attachment: { kind: "document", ownerType: "UserAccount" },
   request_attachment: { kind: "document", ownerType: "Request" },
   payroll_cycle_attachment: { kind: "document", ownerType: "PayrollCycle" },
   payroll_product_photo: { kind: "image", ownerType: "PayrollProduct" },

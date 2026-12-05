@@ -43,3 +43,49 @@
 .field > input::placeholder { color: transparent; }
 
 .form :global(.form-menu-floating) { position: fixed; z-index: 160; right: auto; bottom: auto; margin: 0; transform: none; overflow: auto; }
+.multiSelect { position: relative; min-width: 170px; }
+.chipControl { border: 1px solid var(--color-border-subtle); border-radius: var(--radius-xs); min-height: 48px; display: flex; align-items: center; flex-wrap: wrap; background: var(--color-surface-muted); }
+.chipControl > button { background: transparent; border: 0; color: var(--color-text-secondary); padding: 10px 12px; min-height: 44px; flex: 1; display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; font: inherit; cursor: pointer; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; }
+.chips:empty { display: none; }
+.chips > span { display: inline-flex; align-items: center; gap: 6px; background: var(--color-surface-strong); border-radius: var(--radius-xs); padding: 4px 6px; font-size: 13px; white-space: normal; }
+.chips button { display: grid; place-items: center; padding: 2px; border: 0; background: transparent; color: inherit; cursor: pointer; }
+.multiMenu { position: fixed; z-index: 170; overflow: auto; background: var(--color-surface-muted); border: 1px solid var(--color-border-subtle); box-shadow: var(--shadow-card); padding: 8px; display: grid; gap: 4px; border-radius: var(--radius-xs); }
+.multiMenu > input { width: 100%; min-height: 36px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-xs); padding: 6px 8px; font: inherit; }
+.multiMenu > div { padding: 6px; }
+.multiMenu small { display: block; color: var(--color-text-secondary); font-size: 12px; white-space: normal; }
+.conditionGroup { display: grid; gap: 20px; }
+.conditionHeading { display: flex; gap: 8px; align-items: center; }
+.conditionHeading :global(.form-select) { width: auto; min-width: 100px; }
+.conditionHeading :global(.form-control) { border: none; min-height: 24px; padding: 0; background: transparent; font-size: 14px; color: var(--color-text-secondary); }
+.conditionHeading .icon-button { margin-left: auto; }
+.conditionActions { display: flex; align-items: center; gap: 5px; }
+.conditionActions :global(.form-select) { width: 135px; }
+.conditionActions :global(.form-control), .conditionActions > button { min-height: 26px; background: var(--color-surface-strong); border: 0; border-radius: 0; font: inherit; font-size: 12px; padding: 3px 7px; color: var(--color-text-primary); cursor: pointer; }
+.orLabel { margin: 0; color: var(--color-text-secondary); }
+.attachments { width: 550px; max-width: 100%; margin: 24px 0; }
+.attachments > span { color: var(--color-text-secondary); font-size: 12px; }
+.dropZone { padding: 20px; border: 1px dashed var(--color-border-subtle); display: flex; gap: 20px; align-items: center; justify-content: center; }
+.dropZone > svg { color: var(--color-accent-primary); flex-shrink: 0; }
+.dropZone p { margin: 0 0 10px; }
+.dropZone small { display: block; margin-top: 8px; color: var(--color-text-secondary); }
+.uploadActions { display: flex; gap: 8px; flex-wrap: wrap; }
+.uploadActions button { font-size: 12px; min-height: 32px; padding: 6px 10px; }
+.fileRow { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--color-border-subtle); }
+.fileRow a { overflow-wrap: anywhere; }
+.fileRow small { margin-left: auto; color: var(--color-text-secondary); white-space: nowrap; }
+.library { width: min(600px, calc(100vw - 24px)); }
+.library > div { padding: 20px; display: grid; gap: 16px; max-height: 55vh; overflow: auto; }
+.library footer { display: flex; justify-content: flex-end; gap: 8px; padding: 16px; border-top: 1px solid var(--color-border-subtle); }
+.peopleTable td { min-width: 150px; }
+.peopleTable td:first-child { min-width: 40px; }
+@media (max-width: 700px) { .dropZone { padding: 16px; gap: 12px; } .dropZone > svg { display: none; } .conditionHeading { flex-wrap: wrap; } }
+.conditionActions :global(.form-select-menu) { left: 0; right: auto; width: min(550px, calc(100vw - 80px)); }
+.conditionHeading :global(.form-select-menu) { left: 0; right: auto; width: min(320px, calc(100vw - 100px)); }
+
+.peopleTable :global(.form-select-option) { white-space: normal; overflow-wrap: anywhere; }
+.peopleTable :global(.form-select-option) small { white-space: normal; overflow-wrap: anywhere; }
+.tableShell:has(.groupTable) { overflow: visible; border: 0; }
+.groupTable { width: 100%; table-layout: fixed; }
+.groupTable .multiSelect { min-width: 0; }
+.conditionActions :global(.form-select-menu), .conditionHeading :global(.form-select-menu) { max-height: 320px; overflow-y: auto; }

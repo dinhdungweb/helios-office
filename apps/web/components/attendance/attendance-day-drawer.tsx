@@ -228,7 +228,7 @@ export function AttendanceDayDrawer({ dayId, canEdit, locked, onClose, onChanged
             <p>Tên ca: {detail.shift?.name ?? "Không có ca"}</p>
             <p>Mã ca: {detail.shift?.code ?? "—"}</p>
             {detail.shift ? <p>Thời gian: {minuteToTime(detail.shift.startMinute)} – {minuteToTime(detail.shift.endMinute)}</p> : null}
-            <p>Chốt vân tay: {detail.checkIn ? `${vnParts(detail.checkIn).time}, ${displayDate(vnParts(detail.checkIn).date)}` : "Chưa có giờ vào"} – {detail.checkOut ? `${vnParts(detail.checkOut).time}, ${displayDate(vnParts(detail.checkOut).date)}` : "Chưa có giờ ra"}</p>
+            <p>{detail.flags.includes("scheduled_auto_attendance") ? "Tự động chấm công theo phân ca" : "Chốt vân tay"}: {detail.checkIn ? `${vnParts(detail.checkIn).time}, ${displayDate(vnParts(detail.checkIn).date)}` : "Chưa có giờ vào"} – {detail.checkOut ? `${vnParts(detail.checkOut).time}, ${displayDate(vnParts(detail.checkOut).date)}` : "Chưa có giờ ra"}</p>
             <p>Số giờ: {hours(detail.workedMinutes)} giờ</p><p>Số công được tính: {detail.workUnits}</p>
             <p>Trạng thái: <span className={VIOLATIONS.has(detail.status) ? "is-danger" : undefined}>{STATUS_LABELS[detail.status]}</span></p>
             {detail.flags.includes("adjusted") ? <p>Đã sửa tay</p> : null}
@@ -241,7 +241,7 @@ export function AttendanceDayDrawer({ dayId, canEdit, locked, onClose, onChanged
             {tab === "penalties" ? <section><h3>Vi phạm trong ngày</h3><dl className="timesheet-drawer-facts"><div><dt>Đi muộn</dt><dd>{detail.lateMinutes} phút</dd></div><div><dt>Về sớm</dt><dd>{detail.earlyMinutes} phút</dd></div><div><dt>Chấm công</dt><dd>{STATUS_LABELS[detail.status]}</dd></div></dl><p>Tiền phạt và công phạt chưa được cấu hình.</p></section> : null}
             {tab === "calculation" ? <section className={styles.calculation}>
               <h3>1. Ca làm việc được áp dụng</h3><p>{detail.shift ? `${detail.shift.code} — ${detail.shift.name} (${minuteToTime(detail.shift.startMinute)} – ${minuteToTime(detail.shift.endMinute)})` : "Không có ca làm việc"}</p>
-              <h3>2. Chốt vân tay được ghi nhận</h3><p>{detail.checkIn ? `${vnParts(detail.checkIn).time} ${displayDate(vnParts(detail.checkIn).date)}` : "Chưa có giờ vào"} – {detail.checkOut ? `${vnParts(detail.checkOut).time} ${displayDate(vnParts(detail.checkOut).date)}` : "Chưa có giờ ra"}</p>
+              <h3>2. {detail.flags.includes("scheduled_auto_attendance") ? "Giờ tự động theo phân ca" : "Chốt vân tay được ghi nhận"}</h3><p>{detail.checkIn ? `${vnParts(detail.checkIn).time} ${displayDate(vnParts(detail.checkIn).date)}` : "Chưa có giờ vào"} – {detail.checkOut ? `${vnParts(detail.checkOut).time} ${displayDate(vnParts(detail.checkOut).date)}` : "Chưa có giờ ra"}</p>
               <h3>3. Kết quả tính công</h3><p>Số giờ: {hours(detail.workedMinutes)} · Số công: {detail.workUnits} · Công nghỉ có lương: {detail.paidLeaveUnits}</p><p>Đi muộn: {detail.lateMinutes} phút · Về sớm: {detail.earlyMinutes} phút</p>
               <p>Cập nhật {vnParts(detail.calculatedAt).time} {displayDate(vnParts(detail.calculatedAt).date)} · {SOURCE_LABELS[detail.lastChangeSource] ?? detail.lastChangeSource}</p>
               {detail.flags.length ? <p>{detail.flags.includes("adjusted") ? "Có sửa tay đang áp dụng. " : ""}{detail.flags.includes("needs_explanation") ? "Cần giải trình chấm công." : ""}</p> : null}

@@ -56,8 +56,8 @@ describe("ShiftAssignmentsService (AT-07)", () => {
     const [an, binh] = grid.employees;
 
     expect(an.days).toEqual([
-      { date: "2026-10-23", shiftId: "hc", source: "company", assignmentId: null, note: null },
-      { date: "2026-10-24", shiftId: "hc", source: "assignment", assignmentId: "a1", note: "Trực thứ 7" }
+      { date: "2026-10-23", shiftId: "hc", shiftIds: ["hc"], plan: null, source: "company", assignmentId: null, note: null },
+      { date: "2026-10-24", shiftId: "hc", shiftIds: ["hc"], plan: null, source: "assignment", assignmentId: "a1", note: "Trực thứ 7" }
     ]);
     expect(binh.days.map((cell: { shiftId: string | null; source: string }) => [cell.shiftId, cell.source])).toEqual([
       ["night", "department"],
@@ -176,5 +176,16 @@ describe("ShiftAssignmentsService schedule limits (AT-28)", () => {
   it("allows anything when no limit is set", async () => {
     const { service } = limited({});
     await expect(service.assign(user, { employeeIds: ["e1"], dates: ["2026-10-24", "2027-03-01"], shiftId: "night" })).resolves.toEqual({ assigned: 2 });
+  });
+});
+
+describe("AT-31 saved plans in the schedule grid",()=>{
+  it("reads both shifts and exposes the editor only within the write scope",async()=>{
+    const {service,prisma}=setup();
+    Object.assign(prisma,{shiftAssignmentPlan:{findMany:jest.fn().mockResolvedValue([{id:"plan",title:"QA two shifts",scope:{level:"department",departmentIds:["d-sales"],employeeIds:[]},updatedAt:new Date("2026-10-22"),config:{kind:"individual",category:"regular",mode:"fixed",from:"2026-10-23",to:"2026-10-23",cycle:3,conditions:[],rows:[{employeeIds:["e1"],date:"2026-10-23",slots:{fixed:["a","b"]}}],fileIds:[]}}])}});
+    prisma.employee.findMany.mockResolvedValue([{id:"e1",code:"QA",fullName:"QA",departmentId:"d-sales",startDate:new Date("2026-01-01"),endDate:null,department:{id:"d-sales",name:"Kinh doanh",defaultShiftId:null}}]);
+    const manager={...user,account:{...user.account!,effectivePermissionKeys:["permission.attendance-timesheets.manage"]}};
+    const result=await service.schedule(manager,{from:"2026-10-23",to:"2026-10-23"});expect(result.employees[0].days[0]).toMatchObject({shiftId:"a",shiftIds:["a","b"],note:"QA two shifts",plan:{canEdit:true}});
+    const readonly=await service.schedule(user,{from:"2026-10-23",to:"2026-10-23"});expect(readonly.employees[0].days[0].plan?.canEdit).toBe(false);
   });
 });

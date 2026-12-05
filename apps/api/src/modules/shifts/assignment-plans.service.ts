@@ -1,0 +1,122 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
+import { PrismaService } from "../../common/prisma/prisma.service";
+import { DataScopeService } from "../../common/data-scope/data-scope.service";
+import { AuditService } from "../../common/audit/audit.service";
+import { AttendanceRecalcService } from "../attendance/attendance-recalc.service";
+import { AttendancePeriodService } from "../attendance/attendance-period.service";
+import { localDate, addDays } from "../attendance/engine/zoned-time";
+import type { AuthenticatedUser } from "../auth/auth.types";
+import { ATTENDANCE_SETUP_PERMISSION } from "./shifts.controller";
+import { validatePlan, planPersonSelect, planScopeContains, type PlanConfig } from "./assignment-plan";
+
+
+const db = (date: string) => new Date(`${date}T00:00:00Z`);
+@Injectable()
+export class AssignmentPlansService {
+  constructor(private readonly prisma: PrismaService, private readonly scopes: DataScopeService, private readonly audit: AuditService, private readonly recalc: AttendanceRecalcService, private readonly periods: AttendancePeriodService) {}
+
+  async options(user: AuthenticatedUser) {
+    const scope = await this.scopes.resolve(user, [ATTENDANCE_SETUP_PERMISSION]);
+    const [employees, departments, positions, jobTitles] = await Promise.all([
+      this.prisma.employee.findMany({ where: { AND: [this.scopes.employeeWhere(scope), { status: { not: "resigned" } }] }, select: { ...planPersonSelect, department: { select: { id: true, name: true } }, position: { select: { id: true, name: true } } }, orderBy: { code: "asc" } }),
+      this.prisma.department.findMany({ where: scope.level === "company" ? {} : { id: { in: scope.departmentIds } }, select: { id: true, name: true } }),
+      this.prisma.jobPosition.findMany({ where: { status: "active" }, select: { id: true, name: true } }),
+      this.prisma.jobTitle.findMany({ where: { status: "active" }, select: { id: true, name: true } })
+    ]);
+    return { employees, departments, positions, jobTitles };
+  }
+
+  async files(user: AuthenticatedUser) {
+    return this.prisma.storedFile.findMany({ where: { uploadedById: user.account!.id, purpose: "shift_plan_attachment", status: "ready" }, select: { id: true, fileName: true, size: true }, orderBy: { createdAt: "desc" }, take: 100 });
+  }
+
+  async find(user: AuthenticatedUser, id: string) {
+    const plan = await this.prisma.shiftAssignmentPlan.findUnique({ where: { id } });
+    if (!plan) throw new NotFoundException("Không tìm thấy phân ca.");
+    const scope = await this.scopes.resolve(user, [ATTENDANCE_SETUP_PERMISSION]);
+    const previous = plan.scope as { level: string; departmentIds?: string[]; employeeIds?: string[] };
+    if (!planScopeContains(scope, previous)) throw new NotFoundException("Phân ca không còn trong phạm vi của bạn.");
+    const files = await this.prisma.storedFile.findMany({ where: { id: { in: (plan.config as unknown as PlanConfig).fileIds }, status: "ready" }, select: { id: true, fileName: true, size: true } });
+    return { ...plan, files };
+  }
+
+  async save(user: AuthenticatedUser, title: string, value: unknown, id?: string, expectedUpdatedAt?: string) {
+    if (typeof title !== "string" || !title.trim() || title.length > 180) throw new BadRequestException("Nhập tiêu đề phân ca (tối đa 180 ký tự).");
+    const config = validatePlan(value);
+    if (config.mode === "fixed" && config.kind !== "mobile") {
+      const dates = config.rows.map(row => row.date).sort(); config.from = dates[0]; config.to = dates[dates.length - 1];
+    }
+    const old = id ? await this.find(user, id) : null;
+    if (old && expectedUpdatedAt !== old.updatedAt.toISOString()) throw new ConflictException("Phân ca đã được thay đổi. Tải lại trang trước khi lưu.");
+    const scope = await this.scopes.resolve(user, [ATTENDANCE_SETUP_PERMISSION]);
+    const options = await this.options(user);
+    const employeeIds = [...new Set(config.rows.flatMap(r => r.employeeIds))];
+    if (employeeIds.some(v => !options.employees.some(e => e.id === v))) throw new BadRequestException("Có nhân sự ngoài phạm vi được phân ca.");
+    const check = (ids: string[], allowed: { id: string }[]) => ids.every(id => allowed.some(v => v.id === id));
+    for (const group of config.conditions) for (const condition of group) {
+      const catalog = condition.field === "departmentId" ? options.departments : condition.field === "positionId" ? options.positions : condition.field === "jobTitleId" ? options.jobTitles : condition.field === "managerId" ? options.employees : null;
+      if (catalog && !["empty", "not_empty", "any"].includes(condition.operator) && !check(condition.values, catalog)) throw new BadRequestException("Điều kiện chứa đối tượng ngoài phạm vi hoặc đã ngừng hoạt động.");
+    }
+    for (const row of config.rows) if (config.kind === "mobile" && (!check([row.departmentId!], options.departments) || !check([row.positionId!], options.positions))) throw new BadRequestException("Phòng ban hỗ trợ/vị trí ngoài phạm vi.");
+    for (const row of config.rows) {
+      if (config.kind === "mobile") { row.departmentName = options.departments.find(d => d.id === row.departmentId)!.name; row.positionName = options.positions.find(p => p.id === row.positionId)!.name; }
+      else { delete row.departmentId; delete row.positionId; delete row.departmentName; delete row.positionName; row.autoAttendance = false; }
+    }
+    const shiftIds = [...new Set(config.rows.flatMap(r => Object.values(r.slots).flat()).filter(v => !["off", "cancel", "auto"].includes(v)))];
+    const shifts = await this.prisma.shift.findMany({ where: { id: { in: shiftIds }, status: "active" } });
+    if (shifts.length !== shiftIds.length) throw new BadRequestException("Chỉ phân được ca đang hoạt động.");
+    // Multiple actual shifts may meet at an endpoint, but may not overlap (including night shifts).
+    for (const row of config.rows) for (const values of Object.values(row.slots)) {
+      const intervals = values.flatMap(id => { const s = shifts.find(v => v.id === id); return s ? [{ start: s.startMinute, end: s.endMinute <= s.startMinute ? s.endMinute + 1440 : s.endMinute }] : []; }).sort((a, b) => a.start - b.start);
+      if (intervals.some((v, i) => i > 0 && v.start < intervals[i - 1].end)) throw new BadRequestException("Các ca trong cùng ngày bị trùng giờ làm việc.");
+    }
+    if (config.kind !== "groups") {
+      const seen = new Map<string, string>();
+      for (const row of config.rows) for (const employeeId of row.employeeIds) for (const [key, values] of Object.entries(row.slots)) {
+        if (!values.length) continue;
+        const cell = `${employeeId}:${config.mode === "fixed" ? row.date : key}`;
+        const prior = seen.get(cell); const next = JSON.stringify([[...values].sort(),row.departmentId ?? null,row.positionId ?? null,row.autoAttendance ?? false]);
+        if (prior && prior !== next) throw new BadRequestException("Một nhân sự có nhiều dòng phân ca mâu thuẫn.");
+        seen.set(cell, next);
+      }
+    }
+    const files = await this.prisma.storedFile.count({ where: { id: { in: config.fileIds }, purpose: "shift_plan_attachment", status: "ready", OR: [{ uploadedById: user.account!.id }, ...(old ? [{ id: { in: (old.config as unknown as PlanConfig).fileIds } }] : [])] } });
+    if (files !== new Set(config.fileIds).size) throw new BadRequestException("Đính kèm không còn khả dụng hoặc không thuộc tài khoản hiện tại.");
+    const policy = await this.prisma.attendancePolicy.findUnique({ where: { id: "default" } });
+    const today = localDate(Date.now(), policy?.timezone ?? "Asia/Ho_Chi_Minh");
+    if (config.kind !== "groups") for (const row of config.rows) for (const employeeId of row.employeeIds) {
+      const person = options.employees.find(e => e.id === employeeId)!;
+      const first = config.mode === "fixed" ? row.date : config.from; const last = config.mode === "fixed" ? row.date : config.to;
+      const start = person.startDate ? localDate(person.startDate.getTime(), policy?.timezone ?? "Asia/Ho_Chi_Minh") : null;
+      const end = person.endDate ? localDate(person.endDate.getTime(), policy?.timezone ?? "Asia/Ho_Chi_Minh") : null;
+      if ((start && last && start > last) || (end && end < first)) throw new BadRequestException("Ngày phân ca nằm ngoài thời gian làm việc của nhân sự.");
+    }
+    const fixedDates = config.mode === "fixed" ? config.rows.map(r => r.date) : [];
+    if (fixedDates.some(d => d < config.from || (config.to && d > config.to))) throw new BadRequestException("Ngày của dòng phải nằm trong thời gian phân ca.");
+    const from = old && old.from < db(config.from) ? old.from.toISOString().slice(0, 10) : config.from;
+    const until = !config.to || (old && !old.to) ? null : [config.to, old?.to?.toISOString().slice(0, 10) ?? config.to].sort().at(-1)!;
+    const locked = await this.prisma.attendancePeriod.findFirst({ where: { status: "locked", month: { gte: from.slice(0, 7), ...(until ? { lte: until.slice(0, 7) } : {}) } } });
+    if (locked) throw new BadRequestException(`Kỳ công ${locked.month} đã chốt. Không thể thay đổi lịch trong kỳ.`);
+    if (policy?.shiftCreateAheadDays != null && (!config.to || config.to > addDays(config.from, policy.shiftCreateAheadDays))) throw new BadRequestException("Lịch vượt giới hạn xếp ca trước của chính sách. Chọn ngày kết thúc trong giới hạn.");
+    if (old && policy?.shiftEditWindowDays != null && today > addDays(localDate(old.createdAt.getTime(), policy.timezone), policy.shiftEditWindowDays)) throw new BadRequestException("Đã hết thời hạn sửa phân ca.");
+    await this.periods.assertOpen([from, until ?? today].filter(date => date >= from));
+    // Plan and audit are atomic; version protects a form opened before another update.
+    const saved = await this.prisma.$transaction(async tx => {
+      const locked = await tx.attendancePeriod.findFirst({ where: { status: "locked", month: { gte: from.slice(0, 7), ...(until ? { lte: until.slice(0, 7) } : {}) } } });
+      if (locked) throw new BadRequestException(`Kỳ công ${locked.month} đã chốt.`);
+      const data = { title: title.trim(), config: config as unknown as Prisma.InputJsonValue, scope: scope as unknown as Prisma.InputJsonValue, from: db(config.from), to: config.to ? db(config.to) : null };
+      if (old) {
+        const changed = await tx.shiftAssignmentPlan.updateMany({ where: { id: old.id, updatedAt: old.updatedAt }, data });
+        if (changed.count !== 1) throw new ConflictException("Phân ca đã được thay đổi. Tải lại trang trước khi lưu.");
+      }
+      const saved = old ? await tx.shiftAssignmentPlan.findUniqueOrThrow({ where: { id: old.id } }) : await tx.shiftAssignmentPlan.create({ data: { ...data, createdById: user.account!.id } });
+      await tx.auditLog.create({ data: { ...this.audit.contextFields(), actorId: user.account?.employeeId ?? null, action: old ? "shift_plan.update" : "shift_plan.create", entityType: "ShiftAssignmentPlan", entityId: saved.id, beforeValue: old ? { title: old.title, config: old.config } : Prisma.DbNull, afterValue: { title: saved.title, config: saved.config } } });
+      return saved;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    const ids = config.kind === "groups" ? options.employees.map(e => e.id) : employeeIds;
+    if (old) { const prior = old.config as unknown as PlanConfig; ids.push(...(prior.kind === "groups" ? options.employees.map(e => e.id) : prior.rows.flatMap(r => r.employeeIds))); }
+    const job = await this.recalc.request({ from, to: until ?? today, employeeIds: [...new Set(ids)], reason: "schedule", requestedById: user.account?.employeeId ?? undefined });
+    return { id: saved.id, from: config.from, recalc: job };
+  }
+}

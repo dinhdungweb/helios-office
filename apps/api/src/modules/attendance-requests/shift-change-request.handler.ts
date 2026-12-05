@@ -66,7 +66,7 @@ export class ShiftChangeRequestHandler implements RequestTypeHandler<ShiftChange
     if (!target || target.status !== "active") throw new BadRequestException("Ca muốn đổi sang không tồn tại hoặc đã ngừng sử dụng.");
     const day = await resolveDay(tx, requesterId, dto.date);
     if (!day.employed) throw new BadRequestException(`Ngày ${dto.date} bạn chưa (hoặc không còn) làm việc tại công ty.`);
-    if (day.shift?.id === target.id) throw new BadRequestException(`Ngày ${dto.date} bạn đã làm ca ${target.code}.`);
+    if ((!day.shifts || day.shifts.length === 1) && day.shift?.id === target.id) throw new BadRequestException(`Ngày ${dto.date} bạn đã làm ca ${target.code}.`);
 
     const other = (await sameTypeRequests(tx, this.type, requesterId, dto.date, dto.date, context.requestId)).find((item) => {
       const payload = shiftChangePayloadOf(item);
@@ -121,7 +121,8 @@ export class ShiftChangeRequestHandler implements RequestTypeHandler<ShiftChange
 
     const key = { employeeId_date: { employeeId: request.requesterId, date: dbDate(payload.date) } };
     const existing = await tx.shiftAssignment.findUnique({ where: key, select: { shiftId: true, note: true } });
-    const before: Before = { assignment: existing };
+    const effective = await resolveDay(tx, request.requesterId, payload.date);
+    const before: Before = { assignment: effective.fromPlan ? null : existing };
     const note = `Đổi ca theo đơn ${request.code}`;
     await tx.shiftAssignment.upsert({
       where: key,

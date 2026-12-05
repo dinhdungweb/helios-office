@@ -596,6 +596,23 @@ model ShiftPattern {
   updatedAt   DateTime         @updatedAt
 }
 
+// AT-31: a saved rule, resolved for the requested dates (including open-ended schedules).
+// Scope is captured on creation so future matching employees cannot escape the creator's scope.
+model ShiftAssignmentPlan {
+  id          String   @id @default(uuid())
+  title       String
+  config      Json
+  scope       Json
+  from        DateTime @db.Date
+  to          DateTime? @db.Date
+  active      Boolean  @default(true)
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([active, from])
+}
+
 // A person's shift on one date (AT-07), overriding the department and company defaults. A row
 // without shiftId means "day off" that date. Dates are calendar dates in the company time zone.
 model ShiftAssignment {

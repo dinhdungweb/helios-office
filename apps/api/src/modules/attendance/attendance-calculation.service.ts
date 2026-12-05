@@ -1,7 +1,11 @@
+import { effectivePlanDay } from "../shifts/assignment-plan";
+import { loadAssignmentPlans } from "../shifts/assignment-plan-loader";
+import { planPersonSelect } from "../shifts/assignment-plan";
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import type { DayAbsence, DayLeave, ManualOverride, WorkRegimeAllowance } from "./engine/attendance-engine";
+import { datesBetween } from "../shifts/shift-resolver";
 import { calculateEmployeeDays, type CalcShift, type EmployeeDay, dependencyReach } from "./engine/employee-days";
 import { addDays, localDate, zonedInstant } from "./engine/zoned-time";
 
@@ -72,7 +76,7 @@ export class AttendanceCalculationService {
         startDate: { lt: rangeEnd },
         OR: [{ endDate: null }, { endDate: { gte: rangeStart } }]
       },
-      select: { id: true, startDate: true, endDate: true, departmentId: true, positionId: true, department: { select: { defaultShiftId: true } } },
+      select: { ...planPersonSelect, department: { select: { defaultShiftId: true } } },
       orderBy: { id: "asc" }
     });
 
@@ -83,6 +87,7 @@ export class AttendanceCalculationService {
     const context = 1 + 2 * reach;
     const loadFrom = addDays(options.from, -context);
     const loadTo = addDays(options.to, context);
+    const plans = await loadAssignmentPlans(this.prisma, loadFrom, loadTo);
     const holidayRows = await this.prisma.holiday.findMany({ where: { date: { gte: dbDate(loadFrom), lte: dbDate(loadTo) } } });
     const holidays = new Map(holidayRows.map((holiday) => [isoDate(holiday.date), { type: holiday.type, paid: holiday.paid }]));
 
@@ -100,7 +105,7 @@ export class AttendanceCalculationService {
       const [assignmentRows, logs, adjustments, existing] = await Promise.all([
         this.prisma.shiftAssignment.findMany({
           where: { employeeId: { in: ids }, date: { gte: dbDate(loadFrom), lte: dbDate(loadTo) } },
-          select: { employeeId: true, date: true, shiftId: true }
+          select: { employeeId: true, date: true, shiftId: true, updatedAt: true }
         }),
         // Shift windows reach at most 12 hours past a neighbouring day.
         this.prisma.attendanceRawLog.findMany({
@@ -124,6 +129,7 @@ export class AttendanceCalculationService {
       for (const employee of batch) {
         const own = adjustments.filter((adjustment) => adjustment.employeeId === employee.id);
         const days = calculateEmployeeDays({
+          now: Date.now(),
           from: options.from,
           to: options.to,
           policy,
@@ -132,6 +138,11 @@ export class AttendanceCalculationService {
           assignments: new Map(
             assignmentRows.filter((row) => row.employeeId === employee.id).map((row) => [isoDate(row.date), row.shiftId])
           ),
+          planned: new Map(datesBetween(loadFrom, loadTo).flatMap(date => {
+            const assignment = assignmentRows.find(row => row.employeeId === employee.id && isoDate(row.date) === date);
+            const day = effectivePlanDay(plans, employee, date, today, assignment, timeZone);
+            return day ? [[date, day] as const] : [];
+          })),
           departmentDefaultShiftId: employee.department.defaultShiftId,
           departmentId: employee.departmentId,
           positionId: employee.positionId,
