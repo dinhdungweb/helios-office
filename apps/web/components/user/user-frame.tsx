@@ -13,6 +13,8 @@ import { ProfileMenu } from "@/components/user/profile-menu";
 import { UserQuickCreateMenu } from "@/components/user/user-quick-create-menu";
 import { UserPersonalNavigation } from "@/components/user/user-personal-navigation";
 import { ModuleSidebar } from "@/components/user/module-sidebar";
+import { RequestNavigationProvider } from "@/components/user/request-navigation";
+import { isPersonalRequestUrl, personalRequestsPath, requestsPath } from "@/lib/request-workspace";
 import { getModuleSidebar, type SidebarGroup } from "@/lib/module-sidebar";
 import { getCurrentSessionUserOrSignOut, type CurrentSessionUser } from "@/lib/auth-user";
 import { IdleLogoutWatcher } from "@/components/user/idle-logout-watcher";
@@ -45,6 +47,7 @@ type UserFrameProps = {
   search?: ReactNode;
   showSearch?: boolean;
   title?: ReactNode;
+  requestBackHref?: string;
 };
 
 type UserFrameViewer = {
@@ -202,7 +205,7 @@ function UserTopbar({
   );
 }
 
-export async function UserFrame({ activeModule, children, moduleNavigation, moduleQuickCreateKeys, sidebarItem, search, showSearch, title }: UserFrameProps) {
+export async function UserFrame({ activeModule, children, moduleNavigation, moduleQuickCreateKeys, sidebarItem, search, showSearch, title, requestBackHref }: UserFrameProps) {
   const isAdminFrame = activeModule === "admin";
   const isHcnsFrame = activeModule === "hcns" || activeModule.startsWith("hcns-");
   const sidebarVariant = isAdminFrame ? "admin" : isHcnsFrame ? "hcns" : "user";
@@ -216,12 +219,13 @@ export async function UserFrame({ activeModule, children, moduleNavigation, modu
   const quickCreateFallbackMenuKeys = getQuickCreateFallbackMenuKeys(viewer, sidebarVariant);
   let sidebarGroup: SidebarGroup | undefined;
   if (isHcnsFrame) sidebarGroup = "personnel";
-  if (activeModule === "requests") sidebarGroup = "requests";
+  if (activeModule === "requests" && !(requestBackHref && isPersonalRequestUrl(requestBackHref))) sidebarGroup = "requests";
   if (activeModule === "attendance" && sidebarItem) sidebarGroup = "attendance";
   const activeSidebarItem = sidebarItem ?? ({ "hcns-employees": "people", "hcns-contracts": "contracts", "hcns-decisions": "decisions",
     hcns: "dashboard", requests: "requests" } as Partial<Record<UserModuleKey, string>>)[activeModule];
 
   return (
+    <RequestNavigationProvider backUrl={requestBackHref ?? (sidebarGroup || isAdminFrame ? requestsPath : personalRequestsPath)}>
     <div className="user-shell">
       {moduleNavigation ?? (sidebarGroup && activeSidebarItem ? (
         <ModuleSidebar active={activeSidebarItem} config={getModuleSidebar(sidebarGroup, sessionUser?.account ?? null, launcherDestinations)}
@@ -256,5 +260,6 @@ export async function UserFrame({ activeModule, children, moduleNavigation, modu
         <IdleLogoutWatcher idleMinutes={sessionUser.sessionPolicy.idleMinutes} warningSeconds={sessionUser.sessionPolicy.warningSeconds} />
       ) : null}
     </div>
+    </RequestNavigationProvider>
   );
 }

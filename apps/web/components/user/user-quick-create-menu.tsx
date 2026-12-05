@@ -8,6 +8,7 @@ import { createDepartmentAction, type DepartmentFormState } from "@/lib/org-char
 import type { OrgChartData, OrgEmployeeOption } from "@/lib/org-chart-api";
 import { payrollTemplatePath } from "@/lib/payroll-template";
 import { requestCreationTargetsAction } from "@/lib/request-actions";
+import { useRequestNavigation } from "./request-navigation";
 import { REQUEST_FORM_SLUG } from "@/lib/request-format";
 import { CalendarBlank, CaretRight, CheckCircle, Clock, FileText, MagnifyingGlass, Plus, User } from "@/lib/icons";
 
@@ -51,6 +52,7 @@ const requestCreateItems = [
 ];
 
 function RequestQuickCreateDialog({ onBehalfTypes, onClose }: { onBehalfTypes?: string[]; onClose: () => void }) {
+  const { backUrl } = useRequestNavigation();
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -63,7 +65,7 @@ function RequestQuickCreateDialog({ onBehalfTypes, onClose }: { onBehalfTypes?: 
     <ModalDialog ref={dialogRef} className="request-quick-create-dialog" title={onBehalfTypes ? "Tạo mới đơn từ cho người khác" : "Tạo mới đơn từ"} onCloseRequest={onClose} onClose={onClose}>
       <div className="request-quick-create-grid">
         {items.map(({ href, label, description, icon: Icon }) => (
-          <a className="request-quick-create-choice" href={onBehalfTypes ? `${href}&mode=on-behalf` : href} key={href}>
+          <a className="request-quick-create-choice" href={`${href}&back=${encodeURIComponent(backUrl)}${onBehalfTypes ? "&mode=on-behalf" : ""}`} key={href}>
             <span className="request-quick-create-icon"><Icon size={22} weight="duotone" aria-hidden="true" /></span>
             <span><strong>{label}</strong><small>{description}</small></span>
           </a>

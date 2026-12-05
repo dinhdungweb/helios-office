@@ -178,13 +178,13 @@ export function RequestsBoard({ params, active, tabs, list, listError, canViewAl
           <button type="button" className={styles.tool} onClick={() => download(true)} disabled={exporting}><Export size={16} /> Export</button>
           <button type="button" className={styles.tool} onClick={() => setSelected([])} disabled={working}><X size={16} /> Bỏ chọn</button>
         </div> : <>
-          <Menu label="Menu Đơn từ" trigger={<List size={16} />}>
+          {params.context !== "personal" && <Menu label="Menu Đơn từ" trigger={<List size={16} />}>
             <Link href={requestUrl(params, { box: "processed", status: undefined, group: undefined, type: undefined, request: undefined, tab: undefined, page: undefined })}>Tôi đã xử lý</Link>
             <Link href={requestUrl(params, { box: "following", status: undefined, group: undefined, type: undefined, request: undefined, tab: undefined, page: undefined })}>Tôi theo dõi</Link>
             <Link href="/user/requests/balances">Quỹ phép</Link>
             {canSeeCalendar && <Link href="/user/requests/calendar">Lịch nghỉ</Link>}
             {canDelegate && <Link href="/user/requests/delegations">Ủy quyền</Link>}
-          </Menu>
+          </Menu>}
           <nav className={styles.tabNav} aria-label="Hộp đơn từ">
             {tabs.map((entry) => <Link key={entry.key} href={requestUrl(params, { box: entry.box, status: entry.status, group: entry.group,
               request: undefined, tab: undefined, page: undefined })} prefetch={false} scroll={false} aria-current={active === entry.key ? "page" : undefined}>

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRequestNavigation } from "./request-navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { CaretDown, Plus, X } from "@/lib/icons";
 import { readRequestRelationsAction, requestFormFieldsAction, searchRequestRelationsAction } from "@/lib/request-actions";
@@ -165,6 +166,7 @@ export function RequestExtrasFields({
 }
 
 export function RequestExtrasDetail({ details }: { details: StoredRequestExtras }) {
+  const { detailUrl } = useRequestNavigation();
   const [related, setRelated] = useState<RequestRelatedItem[]>([]);
   useEffect(() => {
     if (!details.relatedRequestIds.length) return;
@@ -181,7 +183,7 @@ export function RequestExtrasDetail({ details }: { details: StoredRequestExtras 
         <div className="request-field request-field--full">
           <dt>Đối tượng liên quan</dt>
           <dd><ul>{related.map((item) => (
-            <li key={item.id}><Link href={{ pathname: "/user/requests/detail", query: { id: item.id } }}>{item.code} · {item.title}</Link></li>
+            <li key={item.id}><Link href={detailUrl(item.id)}>{item.code} · {item.title}</Link></li>
           ))}</ul></dd>
         </div>
       )}

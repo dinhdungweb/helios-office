@@ -34,6 +34,7 @@ async function call<T>(path: string, method: "GET" | "POST" | "PUT" | "PATCH" | 
 }
 
 function refresh(id?: string) {
+  revalidatePath("/user");
   revalidatePath("/user/requests");
   if (id) revalidatePath("/user/requests/detail");
 }

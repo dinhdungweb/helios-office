@@ -1,3 +1,5 @@
+import UserRequestsPage from "@/app/user/requests/page";
+import { personalRequestsPath, requestCreateUrl, type RequestParams } from "@/lib/request-workspace";
 import {
   CaretDown,
   ChatCircle,
@@ -6,19 +8,14 @@ import {
   Heart,
   ThumbsUp
 } from "@/lib/icons";
-import { AbsenceRequestCreateBoard } from "@/components/user/absence-request-create-board";
 import { AttendanceConfirmationBanner } from "@/components/attendance/attendance-confirmation-banner";
 import { AttendanceModuleTabs } from "@/components/attendance/attendance-module-tabs";
 import { AttendanceBoard } from "@/components/user/attendance-board";
-import { CheckinOutRequestCreateBoard } from "@/components/user/checkin-out-request-create-board";
 import { EmployeeTerminationPanel } from "@/components/user/employee-termination-panel";
 import { notFound, redirect } from "next/navigation";
-import { OvertimeRequestCreateBoard } from "@/components/user/overtime-request-create-board";
 import { MyProfile } from "@/components/user/my-profile";
 import { ProfileBoard, type ProfileTabKey } from "@/components/user/profile-board";
-import { ResignationRequestCreateBoard } from "@/components/user/resignation-request-create-board";
 import { SalaryBoard } from "@/components/user/salary-board";
-import { ShiftChangeRequestCreateBoard } from "@/components/user/shift-change-request-create-board";
 import { Badge } from "@/components/ui/badge";
 import { CollapseButton } from "@/components/user/collapse-button";
 import { UserFrame } from "@/components/user/user-frame";
@@ -46,7 +43,7 @@ import { getMyAttendanceData, getMyMonthConfirmation, getMyShiftSchedule, resolv
 import { getAttendanceModuleTabs } from "@/lib/attendance-module";
 
 type UserPageProps = {
-  searchParams?: Promise<{
+  searchParams?: Promise<RequestParams & {
     customMenu?: string;
     create?: string;
     dashboardDate?: string;
@@ -328,53 +325,9 @@ function UserPayroll() {
   );
 }
 
-// The request list and leave form live on their own pages since they read real data (Phase 3).
-function UserRequests(): never {
-  redirect("/user/requests?box=mine");
-}
-
-function UserLeaveCreate(): never {
-  redirect("/user/requests/new?type=leave");
-}
-
-function UserAbsenceCreate() {
-  return (
-    <UserFrame activeModule="requests" showSearch title="Tạo mới đơn vắng mặt">
-      <AbsenceRequestCreateBoard />
-    </UserFrame>
-  );
-}
-
-function UserOvertimeCreate() {
-  return (
-    <UserFrame activeModule="requests" showSearch title="Tạo mới đơn làm thêm">
-      <OvertimeRequestCreateBoard />
-    </UserFrame>
-  );
-}
-
-function UserCheckinOutCreate() {
-  return (
-    <UserFrame activeModule="requests" showSearch title="Tạo mới đơn checkin/out">
-      <CheckinOutRequestCreateBoard />
-    </UserFrame>
-  );
-}
-
-function UserShiftChangeCreate() {
-  return (
-    <UserFrame activeModule="requests" showSearch title="Tạo mới đơn đổi ca">
-      <ShiftChangeRequestCreateBoard />
-    </UserFrame>
-  );
-}
-
-function UserResignationCreate() {
-  return (
-    <UserFrame activeModule="requests" showSearch title="Tạo mới đơn xin thôi việc">
-      <ResignationRequestCreateBoard />
-    </UserFrame>
-  );
+// The personal entry shares data/components while keeping its own navigation context.
+function UserRequests({ params }: { params?: RequestParams }) {
+  return <UserRequestsPage searchParams={Promise.resolve({ ...params, context: "personal" })} />;
 }
 
 async function UserProfile({
@@ -544,34 +497,12 @@ export default async function UserPage({ searchParams }: UserPageProps) {
   }
 
   if (
+    params?.customMenu === "approval-approval" ||
     params?.customMenu === "user-board-requests" ||
     params?.customMenu === "user-board-request"
   ) {
-    if (params?.create === "leave") {
-      return <UserLeaveCreate />;
-    }
-
-    if (params?.create === "absence") {
-      return <UserAbsenceCreate />;
-    }
-
-    if (params?.create === "overtime") {
-      return <UserOvertimeCreate />;
-    }
-
-    if (params?.create === "checkin-out") {
-      return <UserCheckinOutCreate />;
-    }
-
-    if (params?.create === "shift-change") {
-      return <UserShiftChangeCreate />;
-    }
-
-    if (params?.create === "resignation") {
-      return <UserResignationCreate />;
-    }
-
-    return <UserRequests />;
+    if (params?.create) redirect(requestCreateUrl(params.create, undefined, personalRequestsPath));
+    return <UserRequests params={params} />;
   }
 
   if (

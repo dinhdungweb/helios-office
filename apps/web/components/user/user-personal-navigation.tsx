@@ -105,7 +105,7 @@ const moduleCatalog: PersonalModule[] = [
   {
     key: "requests",
     label: "Đơn từ",
-    href: "/user?customMenu=user-board-requests",
+    href: "/user?customMenu=approval-approval",
     group: "Cá nhân",
     icon: ClipboardText,
     permissionKey: "menu.user.requests",

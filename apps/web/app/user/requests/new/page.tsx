@@ -1,3 +1,4 @@
+import { requestBackUrl } from "@/lib/request-workspace";
 import Link from "next/link";
 import { AbsenceRequestCreateBoard } from "@/components/user/absence-request-create-board";
 import { BusinessTripRequestCreateBoard } from "@/components/user/business-trip-request-create-board";
@@ -23,6 +24,7 @@ type NewRequestPageProps = {
     // Editing a draft or returned request.
     id?: string;
     mode?: string;
+    back?: string;
   }>;
 };
 
@@ -43,16 +45,17 @@ const forms: Record<string, { title: string; render: (props: FormProps) => React
 
 export default async function NewRequestPage({ searchParams }: NewRequestPageProps) {
   const params = searchParams ? await searchParams : undefined;
+  const back = requestBackUrl(params?.back);
   const type = requestTypeOfSlug(params?.type) ?? "leave";
   const onBehalf = params?.mode === "on-behalf" && !params.id;
   const permission = onBehalf ? await requestCreationTargetsAction() : null;
   if (onBehalf && !(permission?.ok && permission.data.allowed && permission.data.types?.includes(type))) {
     return (
-      <UserFrame activeModule="requests" showSearch title="Tạo hộ đơn từ">
+      <UserFrame activeModule="requests" requestBackHref={back} showSearch title="Tạo hộ đơn từ">
         <main className="leave-create-page">
           <section className="request-creation-unavailable">
             <h2>{permission && !permission.ok ? permission.error : "Tài khoản chưa có quyền tạo hộ loại đơn này"}</h2>
-            <Link className="secondary-button" href={{ pathname: "/user/requests/new", query: { type: params?.type ?? "leave" } }}>Tạo đơn cho tôi</Link>
+            <Link className="secondary-button" href={{ pathname: "/user/requests/new", query: { type: params?.type ?? "leave", back } }}>Tạo đơn cho tôi</Link>
           </section>
         </main>
       </UserFrame>
@@ -74,7 +77,7 @@ export default async function NewRequestPage({ searchParams }: NewRequestPagePro
     const [reasons, session] = await Promise.all([workRegimeReasonsAction(), getCurrentSessionUserOrSignOut()]);
     const canManage = session?.account?.adminRole === "system_admin" || Boolean(session?.account?.effectivePermissionKeys.includes("permission.attendance-timesheets.manage"));
     return (
-      <UserFrame activeModule="requests" showSearch title={editable ? `Sửa đơn ${editable.code}` : "Tạo mới đơn làm theo chế độ"}>
+      <UserFrame activeModule="requests" requestBackHref={back} showSearch title={editable ? `Sửa đơn ${editable.code}` : "Tạo mới đơn làm theo chế độ"}>
         {withTargets(<WorkRegimeRequestCreateBoard request={editable} loadError={reasons.ok ? requestError : reasons.error} reasons={reasons.ok ? reasons.data : []} canManage={canManage} />)}
       </UserFrame>
     );
@@ -83,7 +86,7 @@ export default async function NewRequestPage({ searchParams }: NewRequestPagePro
   const form = forms[type];
   if (form) {
     return (
-      <UserFrame activeModule="requests" showSearch title={editable ? `Sửa đơn ${editable.code}` : form.title}>
+      <UserFrame activeModule="requests" requestBackHref={back} showSearch title={editable ? `Sửa đơn ${editable.code}` : form.title}>
         {withTargets(form.render({ request: editable, loadError: requestError }))}
       </UserFrame>
     );
@@ -93,7 +96,7 @@ export default async function NewRequestPage({ searchParams }: NewRequestPagePro
   const loadError = !leaveTypes.ok ? leaveTypes.error : requestError;
 
   return (
-    <UserFrame activeModule="requests" showSearch title={editable ? `Sửa đơn ${editable.code}` : "Tạo mới đơn xin nghỉ"}>
+    <UserFrame activeModule="requests" requestBackHref={back} showSearch title={editable ? `Sửa đơn ${editable.code}` : "Tạo mới đơn xin nghỉ"}>
       {withTargets(<LeaveRequestCreateBoard
         balances={balances?.ok ? balances.data.balances : []}
         leaveTypes={leaveTypes.ok ? leaveTypes.data : []}

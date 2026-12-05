@@ -11,6 +11,7 @@ import type { RequestCreationResult, RequestDetail, RequestOptions } from "@/lib
 import { CollapseButton } from "./collapse-button";
 import { RequestCloudPicker } from "./request-cloud-picker";
 import { RequestExtrasFields, useRequestExtras } from "./request-extras";
+import { useRequestNavigation } from "./request-navigation";
 import { RequestTargetsField, useRequestTargets } from "./request-creation-targets";
 
 // Shared by the absence, overtime, check-in/out, shift change and resignation forms (LV-17 → LV-21).
@@ -22,6 +23,7 @@ export function today() {
 // Saves as a draft or sends for approval, then opens the request. The API's reason is shown when it refuses.
 export function useRequestSave(type: string, request: RequestDetail | null | undefined, loadError?: string) {
   const router = useRouter();
+  const { detailUrl } = useRequestNavigation();
   const targets = useRequestTargets();
   const [error, setError] = useState<string | null>(loadError ?? null);
   const [saving, startSaving] = useTransition();
@@ -32,7 +34,7 @@ export function useRequestSave(type: string, request: RequestDetail | null | und
   const [result, setResult] = useState<{ requests: RequestCreationResult[]; submitted: boolean } | null>(null);
 
   function finishBatch(requests: RequestCreationResult[], submitted: boolean) {
-    if (requests.length === 1) router.push(`/user/requests/detail?id=${requests[0].id}` as Route);
+    if (requests.length === 1) router.push(detailUrl(requests[0].id));
     else setResult({ requests, submitted });
   }
 
@@ -104,7 +106,7 @@ export function useRequestSave(type: string, request: RequestDetail | null | und
         const submitted = await submitRequestAction(result.data.id);
         if (!submitted.ok) return setError(submitted.error);
       }
-      router.push(`/user/requests/detail?id=${result.data.id}` as Route);
+      router.push(detailUrl(result.data.id));
     });
   };
 
@@ -234,6 +236,7 @@ export function RequestFormHeading({ id, title = "Thông tin chung", request }: 
 }
 
 export function RequestFormFooter({ saving, disabled, onDraft, request, error, attachments }: { saving: boolean; disabled?: boolean; onDraft: () => void; request?: RequestDetail | null; error: string | null; attachments?: RequestAttachmentsProps }) {
+  const { backUrl, detailUrl } = useRequestNavigation();
   return (
     <>
       {attachments && !attachments.result && !attachments.shownInForm && <RequestAttachments {...attachments} />}
@@ -248,7 +251,7 @@ export function RequestFormFooter({ saving, disabled, onDraft, request, error, a
         <button className="primary-button" type="submit" disabled={saving || disabled || Boolean(attachments?.result)}>
           {saving ? "ĐANG LƯU…" : "CẬP NHẬT"}
         </button>
-        <Link className="secondary-button" href={(request ? `/user/requests/detail?id=${request.id}` : "/user/requests?box=mine") as Route}>
+        <Link className="secondary-button" href={request ? detailUrl(request.id) : backUrl as Route}>
           {attachments?.result ? "VỀ DANH SÁCH" : "HỦY BỎ"}
         </Link>
         <button className="secondary-button" type="button" disabled={saving || Boolean(attachments?.result)} onClick={onDraft}>
@@ -260,12 +263,13 @@ export function RequestFormFooter({ saving, disabled, onDraft, request, error, a
 }
 
 export function BatchRequestResult({ requests, submitted }: { requests: RequestCreationResult[]; submitted: boolean }) {
+  const { detailUrl } = useRequestNavigation();
   return (
     <div className="leave-preview" role="status">
       <p>{submitted ? "Đã gửi duyệt" : "Đã lưu nháp"} {requests.length} đơn tạo hộ.</p>
       <ul className="request-target-list">
         {requests.map(({ id, code }) => (
-          <li key={id}><Link className="secondary-button" href={`/user/requests/detail?id=${id}` as Route}>{code}</Link></li>
+          <li key={id}><Link className="secondary-button" href={detailUrl(id)}>{code}</Link></li>
         ))}
       </ul>
     </div>

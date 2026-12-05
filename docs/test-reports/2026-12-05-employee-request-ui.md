@@ -49,3 +49,28 @@ Safari production bằng `browserqfl` / QA First Login Browser:
 - Responsive ~1810/830/570px đã kiểm tra trên bản local; production lượt này kiểm tra màn hình lớn. Chưa nghiệm thu gửi/duyệt tất cả loại bằng tài khoản production này; phần engine được kiểm thử tự động và giới hạn nghiệp vụ nêu trên vẫn áp dụng.
 
 Sau kiểm chứng đã dọn riêng build dự phòng tái tạo được `rollback-lv03-0d5c061` (757MB) và thư mục cache `resume-lv03-0d5c061` (4KB). Giữ source đang chạy, một source dự phòng cũ, storage và DB dumps. Health vẫn up; ổ trống **9,3GB, dùng 86%** lúc 11:58.
+
+## Mở lại nghiệm thu điểm vào cá nhân sau phản hồi
+
+Bản sửa 0d5c061 đã xác nhận hộp mine và dữ liệu chủ đơn, nhưng chưa đạt yêu cầu giữ khu cá nhân. Kiểm tra thêm live Trial bằng phiên Lê Việt Thắng / Tổng Giám đốc cho thấy: từ `/user` bấm Đơn từ → `/user?customMenu=approval-approval`, vẫn giữ thanh bên Trang chủ/Hồ sơ/Công/Đơn từ/Lương. Dấu + → Đơn từ → Xin nghỉ chuyển sang `/apps/approval-leave-leave/add` dùng thanh bên phân hệ; HỦY BỎ quay lại trang cá nhân. Chưa có phiên nhân viên thường để xác nhận số hộp/quyền/điểm vào với vai trò yêu cầu. Đã hỏi người dùng mở phiên đó; không dùng quan sát admin thay bằng chứng nhân viên. Chưa sửa hoặc deploy thêm code.
+
+Nguyên nhân trong code: điểm vào cá nhân `UserRequests` redirect sang route dùng chung; `UserFrame` luôn dùng ModuleSidebar khi activeModule=requests nên mất thanh bên cá nhân ngay ở danh sách. Cần giữ ngữ cảnh cá nhân cho danh sách cùng các đường quay lại; việc form có chuyển khu riêng phải theo phiên nhân viên thực tế.
+
+## Xác minh chỉ đọc trên SRG bằng tài khoản nhân viên
+
+Người dùng cung cấp phiên Chrome tại `srg.1office.vn` và yêu cầu không tạo/sửa bất kỳ dữ liệu nào. Đã thực hiện đúng phạm vi chỉ xem:
+
+- Trang chủ cá nhân → sidebar Đơn từ: `/user?customMenu=approval-approval`, giữ sidebar cá nhân (Trang chủ/Công/Lương/Đơn từ/Hồ sơ/Vay). Tài khoản hiển thị chức vụ Nhân viên Fulltime.
+- Danh sách có một tab Tất cả (59), không có các hộp duyệt như phiên Tổng Giám đốc trên Trial. Các dòng đang xem thuộc hồ sơ đăng nhập; không kết luận quyền API từ việc chỉ xem danh sách.
+- Bấm liên kết Loại đơn chỉ lọc danh sách; vẫn giữ khung cá nhân dù URL chuyển sang route list của app. Mở chi tiết bằng tên nhân sự → Chi tiết/Quy trình duyệt vẫn giữ sidebar cá nhân. Query customMenu giữ ngữ cảnh trang cá nhân. Sidebar Đơn từ quay về danh sách cá nhân. Không mở Sửa hoặc dùng các tác vụ xử lý đơn.
+- Launcher HRM → Đơn từ mở `/apps/approval`, có sidebar Dashboard/Đơn từ riêng, vẫn chỉ có 59 đơn trong danh sách tài khoản này. Vì vậy phân hệ và quyền quản trị phải phân biệt; lỗi Helios hiện tại là gộp điểm vào và mất khung cá nhân.
+- Nút Cài đặt xuất hiện trên SRG nhưng không mở để suy diễn quyền. Dấu + không mở menu trong lượt điều khiển; chưa quan sát được luồng form tạo bằng phiên nhân viên này, không dùng luồng form của admin làm bằng chứng thay thế.
+- Không nhập nội dung, tạo/lưu/gửi/duyệt/sửa đơn, đổi quyền, tải file hoặc sửa cấu hình. Cuối lượt quay về danh sách cá nhân, số đếm vẫn 59. Không sửa code hoặc triển khai trong lượt chỉ xem này.
+
+## Bản sửa ngữ cảnh cá nhân sau đối chiếu SRG
+
+- `/user?customMenu=approval-approval` render danh sách chung trong khung cá nhân, không redirect sang phân hệ. Hai alias user-board-requests/user-board-request vẫn hoạt động. Personal luôn truy vấn box=mine kể cả URL có box khác, một tab Tất cả; không suy quyền từ nhãn Tất cả. Launcher HRM giữ `/user/requests` với các hộp theo quyền hiện có.
+- Context điều hướng giữ bộ lọc/năm/kiểu xem qua chi tiết, tab workflow, sửa, lưu, hủy, đối tượng liên quan và liên kết 10 mẫu + đề xuất. Back URL chỉ nhận route danh sách nội bộ và whitelist tham số. Làm mới cả danh sách cá nhân sau mutation. Không sửa backend, schema, nhóm hay quyền.
+- Safari local `127.0.0.1:3206` / Khang: thấy một tab Tất cả (16) và sidebar cá nhân; lọc mã DC-2026-000049 còn một bản ghi, mở chi tiết/quy trình/Sửa giữ sidebar và bộ lọc. Bấm LƯU NHÁP trên bản nháp thử có sẵn (không đổi nội dung, không gửi duyệt), chuyển về chi tiết đúng ngữ cảnh; Đóng về danh sách giữ mã tìm kiếm. Tạo nhanh → Đơn từ: 10 mẫu + đề xuất đều có back cá nhân; mở nghỉ rồi HỦY BỎ về cùng bộ lọc, không tạo đơn. Xem launcher và mở route phân hệ đã quan sát: sidebar riêng và hai hộp theo quyền vẫn còn.
+- Đăng nhập local ban đầu bị Next Fast Refresh tải lại khi biên dịch route lạnh; lần đăng nhập sau khi biên dịch ổn định thành công. Không sửa cơ chế xác thực hoặc đổi mật khẩu. Phiên browserqfl production vẫn giữ.
+- 5 bài kiểm thử URL chạy source thật (giữ bộ lọc, chi tiết/sửa/quay lại, đủ 11 slug, tách module, chặn URL ngoài/phân hệ khác) đạt; typecheck và lint thay đổi 0 lỗi/5 cảnh báo có sẵn. Build cuối/audit/GitNexus detect và triển khai tiếp theo sẽ cập nhật khi hoàn tất. Chưa sửa dữ liệu SRG.

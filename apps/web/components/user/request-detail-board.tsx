@@ -12,7 +12,7 @@ import { useState, useTransition, type ReactNode } from "react";
 import { CollapseButton } from "@/components/user/collapse-button";
 import { StatusBadge } from "./request-status-badge";
 import styles from "./requests-board.module.css";
-import { requestDetailUrl } from "@/lib/request-workspace";
+import { requestCreateUrl, requestDetailUrl, requestsPath } from "@/lib/request-workspace";
 import { RequestTypeDetailTable, typeFact } from "@/components/user/request-type-detail";
 import { ArrowSquareOut, CheckCircle, Clock, FileText, FlowArrow, PaperPlaneTilt, PencilSimple, Trash, WarningCircle, X } from "@/lib/icons";
 import { cancelRequestAction, commentRequestAction, decideRequestAction, finalRequestDecisionAction, forwardApprovalAction, updateRequestFollowersAction, recallRequestAction, submitRequestAction, type ActionResult } from "@/lib/request-actions";
@@ -267,7 +267,7 @@ export function RequestDetailBoard({ request, timeline, initialTab = "detail", e
               </>
             ) : null}
             {permissions.canEdit ? (
-              <Link href={`/user/requests/new?type=${REQUEST_FORM_SLUG[request.type] ?? request.type}&id=${request.id}` as Route}>
+              <Link href={requestCreateUrl(REQUEST_FORM_SLUG[request.type] ?? request.type, request.id, closeUrl ?? requestsPath)}>
                 <PencilSimple size={15} weight="duotone" aria-hidden="true" />
                 Sửa
               </Link>

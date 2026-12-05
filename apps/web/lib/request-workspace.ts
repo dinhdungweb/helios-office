@@ -2,6 +2,7 @@ import type { RequestBox, RequestListItem, RequestStatus } from "@/lib/request-f
 import { formatDate, formatDays, requestRange, REQUEST_STATUS_LABEL, REQUEST_TYPE_OPTIONS } from "@/lib/request-format";
 
 export const requestsPath = "/user/requests";
+export const personalRequestsPath = "/user?customMenu=approval-approval";
 export const requestViews = [
   { value: "full", label: "Mặc định" },
   { value: "slide", label: "Trượt qua" },
@@ -15,7 +16,7 @@ export const requestSorts = [
 ] as const;
 
 const queryKeys = ["box", "status", "group", "type", "q", "year", "created", "department", "position", "page", "view", "sort", "cols", "request", "tab"] as const;
-export type RequestParams = Partial<Record<(typeof queryKeys)[number], string>>;
+export type RequestParams = Partial<Record<(typeof queryKeys)[number] | "context", string>>;
 export type RequestTabName = RequestBox | "waiting" | "approved" | "not_approved";
 export const requestTypes = [...REQUEST_TYPE_OPTIONS, { type: "payroll_cycle", label: "Duyệt bảng lương" }];
 const statuses: RequestStatus[] = ["draft", "pending", "returned", "approved", "rejected", "cancelled"];
@@ -23,10 +24,13 @@ const statuses: RequestStatus[] = ["draft", "pending", "returned", "approved", "
 export function requestUrl(params: RequestParams, overrides: RequestParams = {}) {
   const values = { ...params, ...overrides };
   const query = new URLSearchParams();
+  const personal = values.context === "personal";
+  if (personal) query.set("customMenu", "approval-approval");
   for (const key of queryKeys) {
     if (typeof values[key] === "string" && values[key]) query.set(key, values[key]);
   }
-  return query.size ? `${requestsPath}?${query}` as const : requestsPath;
+  const path = personal ? "/user" : requestsPath;
+  return query.size ? `${path}?${query}` as const : requestsPath;
 }
 
 export function requestDetailUrl(id: string, tab: "detail" | "workflow", back: string) {
@@ -35,12 +39,24 @@ export function requestDetailUrl(id: string, tab: "detail" | "workflow", back: s
 }
 
 export function requestBackUrl(back?: string) {
-  if (typeof back === "string" && back.startsWith(`${requestsPath}?`)) {
-    const search = new URLSearchParams(back.slice(requestsPath.length + 1));
+  const personal = typeof back === "string" && back.startsWith("/user?") &&
+    new URLSearchParams(back.slice(6)).get("customMenu") === "approval-approval";
+  if (typeof back === "string" && (personal || back.startsWith(`${requestsPath}?`))) {
+    const search = new URLSearchParams(back.slice(back.indexOf("?") + 1));
     const params = Object.fromEntries(queryKeys.map((key) => [key, search.get(key) ?? undefined]));
-    return requestUrl(params, { request: undefined, tab: undefined });
+    return requestUrl(params, { context: personal ? "personal" : undefined, request: undefined, tab: undefined });
   }
   return requestsPath;
+}
+
+export function isPersonalRequestUrl(back: string) {
+  return requestBackUrl(back).startsWith(personalRequestsPath);
+}
+
+export function requestCreateUrl(type: string, id: string | undefined, back: string) {
+  const search = new URLSearchParams({ type, back: requestBackUrl(back) });
+  if (id) search.set("id", id);
+  return `/user/requests/new?${search}` as const;
 }
 
 export function requestYear() {

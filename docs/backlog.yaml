@@ -929,9 +929,9 @@ modules:
       - id: LV-03
         title: Danh sách đơn của tôi / cần tôi duyệt / tôi theo dõi
         api: ["GET /requests"]
-        ui: /user/requests
+        ui: ["/user/requests", "/user?customMenu=approval-approval"]
         status: done
-        note: "05/12: điểm vào Đơn từ của nhân viên mặc định hộp của tôi; hộp được giao duyệt giữ riêng, không cấp quyền quản trị. Đối chiếu live Trial đủ 10 form, dùng chung lịch/giờ, danh mục, đính kèm, liên kết và thanh thao tác. Danh sách theo năm và các hộp duyệt/cá nhân/phòng ban theo quyền, số đếm từ API. Có lọc nhanh theo loại, tìm nâng cao, chọn và sắp xếp cột, phân trang, xuất CSV, chọn đơn và ba kiểu xem chi tiết. Còn nghiệp vụ Nhãn và Import đơn hàng loạt."
+        note: "05/12: tách điểm vào cá nhân theo SRG nhân viên, giữ sidebar cá nhân, một tab Tất cả chỉ lấy mine; giữ context/bộ lọc qua chi tiết/quy trình/tạo/sửa/lưu/hủy. HRM vào phân hệ riêng; không đổi quyền.  điểm vào Đơn từ của nhân viên mặc định hộp của tôi; hộp được giao duyệt giữ riêng, không cấp quyền quản trị. Đối chiếu live Trial đủ 10 form, dùng chung lịch/giờ, danh mục, đính kèm, liên kết và thanh thao tác. Danh sách theo năm và các hộp duyệt/cá nhân/phòng ban theo quyền, số đếm từ API. Có lọc nhanh theo loại, tìm nâng cao, chọn và sắp xếp cột, phân trang, xuất CSV, chọn đơn và ba kiểu xem chi tiết. Còn nghiệp vụ Nhãn và Import đơn hàng loạt."
       - id: LV-04
         title: Chi tiết đơn
         api: ["GET /requests/:id"]
