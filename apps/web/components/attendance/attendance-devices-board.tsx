@@ -3,18 +3,17 @@
 import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import type { Route } from "next";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { AttendanceMachineList } from "./attendance-machine-list";
+import styles from "./attendance-machines.module.css";
+import { FormDatePicker } from "@/components/ui/form-controls";
 import { ModalDialog, StateBlock } from "@/components/ui/primitives";
 import {
-  createDeviceAction,
-  deleteDeviceAction,
   resolveSyncErrorAction,
   searchSyncErrorCandidatesAction,
-  setDeviceStatusAction,
-  updateDeviceAction,
   type SyncErrorCandidate
 } from "@/lib/attendance-device-actions";
-import type { AttendanceDeviceRecord, DeviceBoardData, DeviceView, Paged, SyncErrorRecord } from "@/lib/attendance-device-api";
-import { PencilSimple, Plus, Trash, WarningCircle } from "@/lib/icons";
+import type { DeviceBoardData, DeviceView, Paged, SyncErrorRecord } from "@/lib/attendance-device-api";
+import { WarningCircle } from "@/lib/icons";
 
 const VERIFY_LABELS: Record<string, string> = {
   finger: "Vân tay",
@@ -52,16 +51,6 @@ function vnDateTime(value: string | null, withSeconds = false) {
   return `${parts.date} ${parts.time}${withSeconds ? `:${parts.seconds}` : ""}`;
 }
 
-function sinceLabel(value: string | null) {
-  if (!value) return "Chưa đồng bộ";
-  const minutes = Math.round((Date.now() - new Date(value).getTime()) / 60000);
-  if (minutes < 1) return "Vừa xong";
-  if (minutes < 60) return `${minutes} phút trước`;
-  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)} giờ trước`;
-  return vnDateTime(value);
-}
-
-// Shared shell for the small forms below; opens as a modal on mount.
 function useModal() {
   const ref = useRef<HTMLDialogElement | null>(null);
   useEffect(() => {
@@ -87,113 +76,6 @@ function DialogActions({ busy, disabled, label, busyLabel, tone = "primary", onC
   );
 }
 
-// AT-19: register or edit a machine. The id cannot change once punches refer to it.
-function DeviceDialog({ device, workplaces, onClose, onDone }: { device: AttendanceDeviceRecord | null; workplaces: Array<{ id: string; name: string }>; onClose: () => void; onDone: () => void }) {
-  const ref = useModal();
-  const [form, setForm] = useState({
-    deviceId: device?.deviceId ?? "",
-    deviceName: device?.deviceName ?? "",
-    storeCode: device?.storeCode ?? "",
-    workplaceId: device?.workplaceId ?? "",
-    note: device?.note ?? ""
-  });
-  const [error, setError] = useState<string | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
-  const set = (key: keyof typeof form) => (event: { target: { value: string } }) => setForm((current) => ({ ...current, [key]: event.target.value }));
-  const validId = /^[A-Za-z0-9._-]{1,64}$/.test(form.deviceId.trim());
-
-  const submit = async () => {
-    setError(null);
-    setIsSaving(true);
-    const result = device ? await updateDeviceAction(device.id, form) : await createDeviceAction(form);
-    setIsSaving(false);
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
-    onDone();
-    onClose();
-  };
-
-  return (
-    <ModalDialog className="shift-dialog" ref={ref} title={device ? `Sửa máy ${device.deviceId}` : "Thêm máy chấm công"} onCancel={onClose} onCloseRequest={onClose}>
-      <div className="account-dialog-form">
-        <div className="device-form-grid">
-          <label className="account-dialog-field">
-            <span>Mã máy *</span>
-            <input autoFocus={!device} disabled={Boolean(device)} maxLength={64} placeholder="VD: VP-HN-01" value={form.deviceId} onChange={set("deviceId")} />
-            <small>{device ? "Không đổi được vì log chấm công đã gắn với mã này." : "Trùng device_id máy gửi khi đồng bộ (chữ, số, . _ -)."}</small>
-          </label>
-          <label className="account-dialog-field">
-            <span>Tên máy</span>
-            <input autoFocus={Boolean(device)} maxLength={120} placeholder="VD: Máy cửa chính tầng 1" value={form.deviceName} onChange={set("deviceName")} />
-          </label>
-          <label className="account-dialog-field">
-            <span>Địa điểm làm việc</span>
-            <select value={form.workplaceId} onChange={set("workplaceId")}>
-              <option value="">— Chưa gán —</option>
-              {workplaces.map((workplace) => (
-                <option key={workplace.id} value={workplace.id}>
-                  {workplace.name}
-                </option>
-              ))}
-            </select>
-            {workplaces.length === 0 ? (
-              <small>
-                Chưa có địa điểm nào. Thêm ở{" "}
-                <a href="/admin/settings/workplaces" target="_blank" rel="noreferrer">
-                  Cài đặt › Địa điểm làm việc
-                </a>
-                .
-              </small>
-            ) : null}
-          </label>
-          <label className="account-dialog-field">
-            <span>Mã cửa hàng</span>
-            <input maxLength={64} placeholder="Không bắt buộc" value={form.storeCode} onChange={set("storeCode")} />
-          </label>
-        </div>
-        <label className="account-dialog-field">
-          <span>Ghi chú</span>
-          <textarea maxLength={500} rows={2} value={form.note} onChange={set("note")} />
-        </label>
-        {error ? <p className="account-dialog-error" role="alert">{error}</p> : null}
-        <DialogActions busy={isSaving} busyLabel="ĐANG LƯU..." disabled={!device && !validId} label={device ? "LƯU" : "THÊM MÁY"} onCancel={onClose} onSubmit={submit} />
-      </div>
-    </ModalDialog>
-  );
-}
-
-function DeleteDeviceDialog({ device, onClose, onDone }: { device: AttendanceDeviceRecord; onClose: () => void; onDone: () => void }) {
-  const ref = useModal();
-  const [error, setError] = useState<string | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
-  const submit = async () => {
-    setError(null);
-    setIsSaving(true);
-    const result = await deleteDeviceAction(device.id);
-    setIsSaving(false);
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
-    onDone();
-    onClose();
-  };
-  return (
-    <ModalDialog className="shift-dialog" ref={ref} title="Xoá máy chấm công" onCancel={onClose} onCloseRequest={onClose}>
-      <div className="account-dialog-form">
-        <p className="timesheet-period-text">
-          Xoá máy <strong>{device.deviceName || device.deviceId}</strong> ({device.deviceId})? Máy chưa có log chấm công nên xoá không mất dữ liệu. Nếu máy gửi dữ liệu lại, hệ thống sẽ tự đăng ký lại mã này.
-        </p>
-        {error ? <p className="account-dialog-error" role="alert">{error}</p> : null}
-        <DialogActions busy={isSaving} busyLabel="ĐANG XOÁ..." label="XOÁ MÁY" tone="danger" onCancel={onClose} onSubmit={submit} />
-      </div>
-    </ModalDialog>
-  );
-}
-
-// AT-20: give an unknown code to the right person; every refused punch with that code is imported.
 function AssignDialog({ error: syncError, onClose, onDone }: { error: SyncErrorRecord; onClose: () => void; onDone: (message: string) => void }) {
   const ref = useModal();
   const [term, setTerm] = useState("");
@@ -342,12 +224,12 @@ export function AttendanceDevicesBoard({ data, access, filters }: Props) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [search, setSearch] = useState(filters.q);
-  const [editing, setEditing] = useState<AttendanceDeviceRecord | "new" | null>(null);
-  const [deleting, setDeleting] = useState<AttendanceDeviceRecord | null>(null);
+
+
   const [assigning, setAssigning] = useState<SyncErrorRecord | null>(null);
   const [dismissing, setDismissing] = useState<SyncErrorRecord | null>(null);
   const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
-  const [togglingId, setTogglingId] = useState<string | null>(null);
+
   const [isNavigating, startNavigation] = useTransition();
 
   const navigate = useCallback(
@@ -374,15 +256,6 @@ export function AttendanceDevicesBoard({ data, access, filters }: Props) {
   ];
   const switchView = (view: DeviceView) => navigate({ view, q: null, deviceId: null, status: null, from: null, to: null });
 
-  const toggleStatus = async (device: AttendanceDeviceRecord) => {
-    setNotice(null);
-    setTogglingId(device.id);
-    const result = await setDeviceStatusAction(device.id, device.status === "active" ? "inactive" : "active");
-    setTogglingId(null);
-    if (!result.ok) setNotice({ tone: "error", text: result.error });
-    else done(device.status === "active" ? `Đã tắt máy ${device.deviceId}: dữ liệu máy gửi lên sẽ bị từ chối.` : `Đã bật lại máy ${device.deviceId}.`);
-  };
-
   const deviceFilter =
     data.source === "api" && data.devices.length > 0 ? (
       <select aria-label="Máy" value={filters.deviceId} onChange={(event) => navigate({ deviceId: event.target.value || null })}>
@@ -406,8 +279,10 @@ export function AttendanceDevicesBoard({ data, access, filters }: Props) {
     </form>
   );
 
+  if (data.source === "api" && data.view === "devices") return <AttendanceMachineList data={data} access={access} />;
+
   return (
-    <section className="timesheet device-board" aria-labelledby="device-board-title">
+    <section className={`timesheet device-board ${styles.relatedBoard}`} aria-labelledby="device-board-title">
       <header className="timesheet-toolbar">
         <h1 id="device-board-title">Máy chấm công</h1>
         {views.length > 1 ? (
@@ -429,16 +304,6 @@ export function AttendanceDevicesBoard({ data, access, filters }: Props) {
       ) : (
         <>
           <div className="timesheet-toolbar device-filters">
-            {data.view === "devices" ? (
-              <>
-                <p className="device-hint">
-                  Máy gửi dữ liệu về Helios kèm <strong>mã máy</strong>. Máy lạ được tự thêm ở lần đồng bộ đầu; tắt máy để từ chối dữ liệu mà vẫn giữ lịch sử.
-                </p>
-                <button className="primary-button device-add" type="button" onClick={() => setEditing("new")}>
-                  <Plus size={16} weight="bold" aria-hidden="true" /> Thêm máy
-                </button>
-              </>
-            ) : null}
             {data.view === "errors" ? (
               <>
                 <select aria-label="Trạng thái" value={filters.status || "open"} onChange={(event) => navigate({ status: event.target.value === "open" ? null : event.target.value })}>
@@ -453,9 +318,9 @@ export function AttendanceDevicesBoard({ data, access, filters }: Props) {
             {data.view === "logs" && data.logs ? (
               <>
                 <div className="device-range" role="group" aria-label="Khoảng ngày">
-                  <input aria-label="Từ ngày" max={data.logs.to} type="date" value={data.logs.from} onChange={(event) => event.target.value && navigate({ from: event.target.value })} />
+                  <FormDatePicker floating ariaLabel="Từ ngày" placeholder="Từ ngày" max={data.logs.to} value={data.logs.from} onValueChange={value => value && navigate({ from: value })} />
                   <span aria-hidden="true">→</span>
-                  <input aria-label="Đến ngày" min={data.logs.from} type="date" value={data.logs.to} onChange={(event) => event.target.value && navigate({ to: event.target.value })} />
+                  <FormDatePicker floating ariaLabel="Đến ngày" placeholder="Đến ngày" min={data.logs.from} value={data.logs.to} onValueChange={value => value && navigate({ to: value })} />
                 </div>
                 {deviceFilter}
                 {searchBox("Tìm theo tên hoặc mã nhân viên")}
@@ -467,89 +332,6 @@ export function AttendanceDevicesBoard({ data, access, filters }: Props) {
             <p className={notice.tone === "error" ? "account-dialog-error" : "device-notice"} role={notice.tone === "error" ? "alert" : "status"}>
               {notice.text}
             </p>
-          ) : null}
-
-          {data.view === "devices" ? (
-            <div className={isNavigating ? "timesheet-table-shell device-table-shell is-loading" : "timesheet-table-shell device-table-shell"}>
-              <table className="device-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Mã máy</th>
-                    <th scope="col">Tên máy</th>
-                    <th scope="col">Địa điểm</th>
-                    <th scope="col">Trạng thái</th>
-                    <th scope="col">Đồng bộ gần nhất</th>
-                    <th className="is-number" scope="col">Lượt chấm</th>
-                    <th className="is-number" scope="col">Lỗi</th>
-                    <th scope="col">Ghi chú</th>
-                    <th scope="col">
-                      <span className="sr-only">Thao tác</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.devices.map((device) => (
-                    <tr key={device.id} className={device.status === "inactive" ? "is-inactive" : undefined}>
-                      <td className="device-code">{device.deviceId}</td>
-                      <th scope="row">
-                        {device.deviceName || <span className="device-muted">Chưa đặt tên</span>}
-                        {device.storeCode ? <small>Cửa hàng {device.storeCode}</small> : null}
-                      </th>
-                      <td>{device.workplace?.name ?? <span className="device-muted">—</span>}</td>
-                      <td>
-                        <button
-                          aria-checked={device.status === "active"}
-                          className="device-switch"
-                          disabled={togglingId === device.id}
-                          role="switch"
-                          title={device.status === "active" ? "Tắt máy" : "Bật máy"}
-                          type="button"
-                          onClick={() => toggleStatus(device)}
-                        >
-                          <span aria-hidden="true" />
-                          {device.status === "active" ? "Đang hoạt động" : "Đã tắt"}
-                        </button>
-                      </td>
-                      <td title={vnDateTime(device.lastSyncAt, true)}>{sinceLabel(device.lastSyncAt)}</td>
-                      <td className="is-number">
-                        {device.logCount > 0 && access.logs ? (
-                          <button className="device-link" type="button" onClick={() => navigate({ view: "logs", deviceId: device.deviceId, q: null, status: null })}>
-                            {device.logCount.toLocaleString("vi-VN")}
-                          </button>
-                        ) : (
-                          device.logCount
-                        )}
-                      </td>
-                      <td className="is-number">
-                        {device.errorCount > 0 && access.errors ? (
-                          <button className="device-link is-danger" type="button" onClick={() => navigate({ view: "errors", deviceId: device.deviceId, status: "all", q: null })}>
-                            {device.errorCount}
-                          </button>
-                        ) : (
-                          <span className="device-muted">0</span>
-                        )}
-                      </td>
-                      <td className="device-note">{device.note ?? ""}</td>
-                      <td className="device-actions">
-                        <button aria-label={`Sửa máy ${device.deviceId}`} title="Sửa" type="button" onClick={() => setEditing(device)}>
-                          <PencilSimple size={16} aria-hidden="true" />
-                        </button>
-                        <button
-                          aria-label={`Xoá máy ${device.deviceId}`}
-                          disabled={device.logCount + device.errorCount > 0}
-                          title={device.logCount + device.errorCount > 0 ? "Máy đã có log, chỉ tắt được" : "Xoá"}
-                          type="button"
-                          onClick={() => setDeleting(device)}
-                        >
-                          <Trash size={16} aria-hidden="true" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                  {data.devices.length === 0 ? <EmptyRow colSpan={9}>Chưa có máy chấm công nào. Thêm máy hoặc cho máy đồng bộ lần đầu.</EmptyRow> : null}
-                </tbody>
-              </table>
-            </div>
           ) : null}
 
           {data.view === "errors" && data.errors ? (
@@ -657,8 +439,6 @@ export function AttendanceDevicesBoard({ data, access, filters }: Props) {
             </>
           ) : null}
 
-          {editing ? <DeviceDialog device={editing === "new" ? null : editing} workplaces={data.workplaces} onClose={() => setEditing(null)} onDone={() => done(editing === "new" ? "Đã thêm máy." : "Đã lưu máy.")} /> : null}
-          {deleting ? <DeleteDeviceDialog device={deleting} onClose={() => setDeleting(null)} onDone={() => done("Đã xoá máy.")} /> : null}
           {assigning ? <AssignDialog error={assigning} onClose={() => setAssigning(null)} onDone={done} /> : null}
           {dismissing ? <DismissDialog error={dismissing} onClose={() => setDismissing(null)} onDone={done} /> : null}
         </>

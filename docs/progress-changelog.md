@@ -10,6 +10,12 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ## 2026-12-05
 
+### AT-32 — Máy chấm theo Trial trực tiếp, đã nghiệm thu local
+
+- **05/12 — AT-32 Máy chấm local:** nhánh `fix/AT-19-trial-attendance-devices` tại worktree lv-ui, nền a0cf989. Đã xem Trial trực tiếp list3tab/tạo riêng/sửa modal/menu/columns/search, không ghi Trial. Local3000/API4000 đã nhận patch chọn lọc, migration `20261205113000_attendance_device_settings` áp riêng DB5433, client root giữ schema payroll. Safari tạo/sửa/bật/tắt máyQA, replay0log, xuấtExcel1dòng, uploadQA sau xác nhận→preview1→import1máy đạt; giữ QA-AT32-0512 và QA-AT32-IMPORT inactive. Desktop/zoom300%≈605CSSpx và lịch log đã xem, trả100%. 201test/20suite attendance +6test import cuối, API typecheck/root, web build, lint không lỗi/audit strict đạt. AT32 partial: còn lọc VÀ-HOẶC/lối tắt, Trialplus/import/wizard/chi tiết chưa mở đầy đủ. AT33 todo: cloudHanet/hãng khác chưa adapter, không thu secret giả; ZK/RonaldJack sync giữ thật. Chưa push/deploy. Báo cáo `docs/test-reports/2026-12-05-attendance-devices-trial-ui.md`; không còn chờ đăng nhập/upload approval.
+
+Chi tiết đối chiếu, dữ liệu QA, kiểm tra và phần còn khác: [báo cáo Máy chấm](test-reports/2026-12-05-attendance-devices-trial-ui.md).
+
 ### AT-31 / AT-16 / AT-07 — Đã push và triển khai VPS 157 lúc 18:01:43 ngày 05/12
 
 - Commit code `27368c9` đã push `origin/fix/AT-07-trial-shift-schedule`, triển khai tại chỗ lên `office.sunrockgroup.vn`, source hiện hữu `/opt/helios-office-test/source` (symlink đến `releases/au05-4bf5823`), từ `2ee3ea8` fast-forward đến bản mới. Không clone thêm source, không mang dữ liệu QA local lên production.

@@ -1344,6 +1344,14 @@ model AttendanceDevice {
   storeCode   String?
   workplaceId String?
   workplace   Workplace?            @relation(fields: [workplaceId], references: [id], onDelete: SetNull)
+  // AT-32: device configuration; external provider credentials belong to a connector (AT-33).
+  machineType String?
+  locationName String?
+  ipAddress String?
+  syncFromDate DateTime? @db.Date
+  allowedPunches String @default("both")
+  createdById String?
+  createdByName String?
   note        String?
   // active | inactive
   status      String                @default("active")

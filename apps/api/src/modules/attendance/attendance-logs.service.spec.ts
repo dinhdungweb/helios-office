@@ -49,6 +49,11 @@ function setup(options: { stored?: unknown; owner?: unknown; employee?: unknown;
 }
 
 describe("AttendanceLogsService sync errors (AT-20)", () => {
+  it("preserves machine direction when assigning an unknown attendance code", async () => {
+    const { service, prisma } = setup({ open: [error({ rawPayload: { direction: "out", verify_type: "face" } })] });
+    await service.resolve(user, "err-1", { action: "assign", employeeId: "e1" });
+    expect(prisma.attendanceRawLog.createMany.mock.calls[0][0].data[0]).toMatchObject({ direction: "out", verifyType: "face" });
+  });
   it("gives the unknown code to an employee, imports every refused punch with it and recalculates", async () => {
     const { service, prisma, calculation } = setup();
 

@@ -15,6 +15,11 @@ export type DevicePayload = {
   storeCode: string;
   workplaceId: string;
   note: string;
+  machineType?: string;
+  locationName?: string;
+  ipAddress?: string;
+  syncFromDate?: string;
+  allowedPunches?: "both" | "in" | "out";
   status?: "active" | "inactive";
 };
 
@@ -47,6 +52,11 @@ async function send<T>(method: "GET" | "POST" | "PATCH" | "DELETE", path: string
 function devicePayload(payload: DevicePayload) {
   return {
     ...(payload.deviceId !== undefined ? { deviceId: payload.deviceId.trim() } : {}),
+    ...(payload.machineType !== undefined ? { machineType: payload.machineType || null } : {}),
+    ...(payload.locationName !== undefined ? { locationName: payload.locationName.trim() || null } : {}),
+    ...(payload.ipAddress !== undefined ? { ipAddress: payload.ipAddress.trim() || null } : {}),
+    ...(payload.syncFromDate !== undefined ? { syncFromDate: payload.syncFromDate || null } : {}),
+    ...(payload.allowedPunches !== undefined ? { allowedPunches: payload.allowedPunches } : {}),
     deviceName: payload.deviceName.trim() || null,
     storeCode: payload.storeCode.trim() || null,
     workplaceId: payload.workplaceId || null,
@@ -90,5 +100,11 @@ export async function resolveSyncErrorAction(id: string, input: { action: "assig
     revalidatePath(PAGE);
     revalidatePath("/user/attendance/timesheet");
   }
+  return result;
+}
+
+export async function reprocessDeviceAction(id: string, from: string, to: string) {
+  const result = await send<{ job: { id: string; status: string } | null; logs: number; employees: number }>("POST", `/attendance-devices/${encodeURIComponent(id)}/reprocess`, { from, to });
+  if (result.ok) { revalidatePath(PAGE); revalidatePath("/user/attendance/timesheet"); }
   return result;
 }

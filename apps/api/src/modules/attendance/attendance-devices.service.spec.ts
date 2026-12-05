@@ -26,10 +26,15 @@ function setup(stored = device()) {
       update: jest.fn(async ({ data }) => device({ ...stored, ...data })),
       delete: jest.fn()
     },
+    attendancePolicy: { findUnique: jest.fn().mockResolvedValue({ timezone: "Asia/Ho_Chi_Minh" }) },
+    attendanceRawLog: { groupBy: jest.fn().mockResolvedValue([]) },
+    $queryRaw: jest.fn().mockResolvedValue([]),
     workplace: { findUnique: jest.fn().mockResolvedValue({ id: "wp-1" }) },
     auditLog: { create: jest.fn() }
   };
-  return { service: new AttendanceDevicesService(prisma as never, { contextFields: () => ({}) } as never), prisma };
+  const scopes = { resolve: jest.fn().mockResolvedValue({ level: "department" }), employeeWhere: jest.fn().mockReturnValue({ departmentId: "allowed" }) };
+  const recalc = { request: jest.fn().mockResolvedValue({ id: "job-1", status: "queued" }) };
+  return { service: new AttendanceDevicesService(prisma as never, { contextFields: () => ({}) } as never, scopes as never, recalc as never), prisma, scopes, recalc };
 }
 
 describe("AttendanceDevicesService (AT-19)", () => {
@@ -73,5 +78,41 @@ describe("AttendanceService.syncFromDevice with a turned-off device (AT-19)", ()
     await expect(service.syncFromDevice({ device_id: "VP-01", logs: [{ employee_code: "HL-003", punch_time: "2026-10-20 08:00:00" }] })).rejects.toThrow("đã bị tắt");
     expect(prisma.attendanceDevice.upsert).not.toHaveBeenCalled();
     expect(prisma.attendanceRawLog.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("AT-32 device settings and replay", () => {
+  const caller = { sub: "qa", roles: [], claims: {}, account: { id: "account", employeeId: "hr" } } as never;
+  it("persists metadata, creator and nullable settings without changing the legacy default", async () => {
+    const { service, prisma } = setup();
+    const saved = await service.create({ deviceId: "TS_+01", machineType: "zk", locationName: " Office ", ipAddress: " 127.0.0.1 ", storeCode: " QA ", syncFromDate: "2026-12-05", allowedPunches: "in", status: "inactive" }, "hr", { id: "account", name: "QA Admin" });
+    expect(saved).toMatchObject({ deviceId: "TS_+01", locationName: "Office", ipAddress: "127.0.0.1", storeCode: "QA", syncFromDate: new Date("2026-12-05Z"), allowedPunches: "in", createdByName: "QA Admin", status: "inactive" });
+    await service.update("dev-1", { ipAddress: null });
+    expect(prisma.attendanceDevice.update.mock.calls[0][0].data).toEqual({ ipAddress: null });
+    await expect(service.create({ deviceId: "QA", syncFromDate: "2026-02-30" })).rejects.toThrow();
+    await expect(service.update("dev-1", { machineType: "invalid" })).rejects.toThrow();
+  });
+  it("reports distinct employee counts in both list and detail", async () => {
+    const { service, prisma } = setup();
+    prisma.$queryRaw.mockResolvedValue([{ deviceId: "VP-01", people: 3n }]);
+    await expect(service.findOne("dev-1")).resolves.toMatchObject({ employeeCount: 3 });
+    await expect(service.findAll()).resolves.toEqual([expect.objectContaining({ employeeCount: 3 })]);
+  });
+  it("queues only scoped employees and uses company midnight boundaries", async () => {
+    const { service, prisma, recalc, scopes } = setup();
+    prisma.attendanceRawLog.groupBy.mockResolvedValue([{ employeeId: "e1", _count: { _all: 2 } }] as never);
+    await expect(service.reprocess(caller, "dev-1", "2026-12-04", "2026-12-05")).resolves.toMatchObject({ logs: 2, employees: 1, job: { id: "job-1" } });
+    expect(scopes.resolve).toHaveBeenCalledWith(caller, ["attendance.device.manage"]);
+    expect(prisma.attendanceRawLog.groupBy).toHaveBeenCalledWith(expect.objectContaining({ where: { deviceId: "VP-01", employee: { departmentId: "allowed" }, punchTime: { gte: new Date("2026-12-03T17:00:00Z"), lt: new Date("2026-12-05T17:00:00Z") } } }));
+    expect(recalc.request).toHaveBeenCalledWith({ from: "2026-12-04", to: "2026-12-05", employeeIds: ["e1"], reason: "manual", requestedById: "hr" });
+    expect(prisma.auditLog.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ action: "attendance_device.reprocess" }) }));
+  });
+  it("does not calculate an unfiltered scope for an empty device and rejects invalid ranges", async () => {
+    const { service, recalc } = setup();
+    await expect(service.reprocess(caller, "dev-1", "2026-12-05", "2026-12-05")).resolves.toMatchObject({ logs: 0, employees: 0, job: null });
+    expect(recalc.request).not.toHaveBeenCalled();
+    await expect(service.reprocess(caller, "dev-1", "2026-02-30", "2026-12-05")).rejects.toThrow();
+    await expect(service.reprocess(caller, "dev-1", "2026-12-05", "2026-12-04")).rejects.toThrow();
+    await expect(service.reprocess(caller, "dev-1", "2025-01-01", "2026-12-05")).rejects.toThrow();
   });
 });

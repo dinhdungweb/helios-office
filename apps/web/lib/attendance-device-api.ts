@@ -8,6 +8,13 @@ export type DeviceView = "devices" | "errors" | "logs";
 
 export type AttendanceDeviceRecord = {
   id: string;
+  machineType?: string | null;
+  locationName?: string | null;
+  ipAddress?: string | null;
+  syncFromDate?: string | null;
+  allowedPunches?: "both" | "in" | "out";
+  createdByName?: string | null;
+  employeeCount?: number;
   deviceId: string;
   deviceName: string | null;
   storeCode: string | null;
@@ -120,3 +127,5 @@ export async function getDeviceBoardData(view: DeviceView, access: { devices: bo
     };
   }
 }
+
+export async function getAttendanceDevice(id: string) { return requestJson<AttendanceDeviceRecord>(`/attendance-devices/${encodeURIComponent(id)}`); }

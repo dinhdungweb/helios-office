@@ -2,6 +2,7 @@ import { Type } from "class-transformer";
 import {
   ArrayMaxSize,
   IsArray,
+  IsIn,
   IsOptional,
   IsString,
   Matches,
@@ -22,6 +23,10 @@ export class AttendanceSyncLogDto {
   @IsString()
   @Matches(/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:?\d{2})?$/)
   punch_time!: string;
+
+  @ApiPropertyOptional({ enum: ["in", "out"] })
+  @IsOptional() @IsIn(["in", "out"])
+  direction?: "in" | "out";
 
   @ApiPropertyOptional({ example: "fingerprint" })
   @IsOptional()

@@ -5,7 +5,7 @@ import type { AuthenticatedUser } from "../auth/auth.types";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { PermissionGuard } from "../auth/permission.guard";
 import { RequirePermissions } from "../auth/permissions.decorator";
-import { CreateAttendanceDeviceDto, UpdateAttendanceDeviceDto } from "./attendance-devices.dto";
+import { CreateAttendanceDeviceDto, UpdateAttendanceDeviceDto, ReprocessAttendanceDeviceDto } from "./attendance-devices.dto";
 import { AttendanceDevicesService, DEVICE_MANAGE_PERMISSION } from "./attendance-devices.service";
 
 @ApiTags("attendance")
@@ -22,10 +22,16 @@ export class AttendanceDevicesController {
     return this.devices.findAll();
   }
 
+  @Get(":id")
+  findOne(@Param("id") id: string) { return this.devices.findOne(id); }
+
+  @Post(":id/reprocess")
+  reprocess(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() body: ReprocessAttendanceDeviceDto) { return this.devices.reprocess(user, id, body.from, body.to); }
+
   @Post()
   @ApiOkResponse({ description: "Register a machine ahead of its first sync." })
   create(@CurrentUser() user: AuthenticatedUser, @Body() body: CreateAttendanceDeviceDto) {
-    return this.devices.create(body, user.account?.employeeId ?? undefined);
+    return this.devices.create(body, user.account?.employeeId ?? undefined, user.account ? { id: user.account.id, name: user.account.displayName || user.name || "" } : undefined);
   }
 
   @Patch(":id")

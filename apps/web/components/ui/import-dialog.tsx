@@ -11,7 +11,7 @@ import {
 } from "@/lib/import-export-actions";
 import { FileDownload, UploadSimple } from "@/lib/icons";
 
-export type ImportColumn = { key: string; header: string };
+export type ImportColumn = { key: string; header: string; valueLabels?: Record<string, string> };
 
 const POLL_INTERVAL_MS = 1_000;
 const POLL_LIMIT = 120;
@@ -219,7 +219,7 @@ export function ImportDialog({
                       {job.preview.map((row) => (
                         <tr key={row.row}>
                           <td>{row.row}</td>
-                          {previewColumns.map((column) => <td key={column.key}>{String(row.data[column.key] ?? "")}</td>)}
+                          {previewColumns.map((column) => <td key={column.key}>{column.valueLabels?.[String(row.data[column.key] ?? "")] ?? String(row.data[column.key] ?? "")}</td>)}
                         </tr>
                       ))}
                     </tbody>

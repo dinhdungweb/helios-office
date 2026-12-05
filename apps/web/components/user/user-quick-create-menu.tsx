@@ -92,6 +92,7 @@ type UserQuickCreateMenuProps = {
 };
 
 const dynamicQuickCreateItems: DynamicQuickCreateItem[] = [
+  { href: "/user/attendance/devices/new", key: "attendance-machine", label: "Máy chấm công", moduleKeys: ["attendance-machine"], type: "link" },
   { href: "/user/attendance/shift-schedule/new", key: "shift-assignment", label: "Phân ca", moduleKeys: ["attendance-shift-assignment"], type: "link" },
   {
     href: `${payrollTemplatePath}?mode=new`,

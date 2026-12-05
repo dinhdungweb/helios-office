@@ -144,14 +144,14 @@ export class AttendanceService {
 
     // A new device id registers itself; one HR turned off is refused (AT-19). The machine keeps its
     // punches and sends them again once it is back on.
-    const known = await this.prisma.attendanceDevice.findUnique({ where: { deviceId: dto.device_id }, select: { status: true } });
+    const known = await this.prisma.attendanceDevice.findUnique({ where: { deviceId: dto.device_id }, select: { status: true, syncFromDate: true, allowedPunches: true } });
     if (known?.status === "inactive") {
       throw new ForbiddenException("Máy chấm công này đã bị tắt trên Helios.");
     }
     const device = await this.prisma.attendanceDevice.upsert({
       where: { deviceId: dto.device_id },
       update: {
-        storeCode: dto.store_code?.trim() || null,
+        ...(dto.store_code !== undefined ? { storeCode: dto.store_code.trim() || null } : {}),
         lastSyncAt: new Date()
       },
       create: {
@@ -189,6 +189,7 @@ export class AttendanceService {
 
     let inserted = 0;
     let duplicated = 0;
+    let ignored = 0;
     const errors: AttendanceSyncErrorResult[] = [];
     const acceptedPunches: AcceptedPunch[] = [];
 
@@ -202,13 +203,20 @@ export class AttendanceService {
       }
 
       const employee = employeeMap.get(employeeCode.toLowerCase());
+      const allowed = known?.allowedPunches ?? "both";
+      if ((known?.syncFromDate && localDate(punchTime.getTime(), timeZone) < known.syncFromDate.toISOString().slice(0, 10)) || (allowed !== "both" && log.direction && log.direction !== allowed)) {
+        ignored += 1;
+        continue;
+      }
+      const direction = log.direction ?? (allowed === "in" || allowed === "out" ? allowed : null);
+
       if (!employee) {
-        errors.push(await this.recordSyncError(device.deviceId, dto.store_code, log, punchTime, "EMPLOYEE_NOT_FOUND", "Mã nhân viên chưa tồn tại trên hệ thống"));
+        errors.push(await this.recordSyncError(device.deviceId, dto.store_code, { ...log, direction: direction ?? undefined }, punchTime, "EMPLOYEE_NOT_FOUND", "Mã nhân viên chưa tồn tại trên hệ thống"));
         continue;
       }
 
       if (employee.status === EmployeeStatus.resigned) {
-        errors.push(await this.recordSyncError(device.deviceId, dto.store_code, log, punchTime, "INACTIVE_EMPLOYEE", "Nhân viên đã nghỉ việc"));
+        errors.push(await this.recordSyncError(device.deviceId, dto.store_code, { ...log, direction: direction ?? undefined }, punchTime, "INACTIVE_EMPLOYEE", "Nhân viên đã nghỉ việc"));
         continue;
       }
 
@@ -220,12 +228,14 @@ export class AttendanceService {
             employeeCode,
             storeCode: dto.store_code?.trim() || null,
             punchTime,
+            direction,
             verifyType: log.verify_type?.trim() || null,
             rawPayload: {
               device_id: dto.device_id,
               store_code: dto.store_code ?? null,
               employee_code: employeeCode,
               punch_time: log.punch_time,
+              direction,
               verify_type: log.verify_type ?? null
             } satisfies Prisma.InputJsonValue
           }
@@ -245,7 +255,7 @@ export class AttendanceService {
 
     await this.calculation.recalculateForPunches(acceptedPunches);
 
-    return this.syncResponse(inserted, duplicated, errors);
+    return { ...this.syncResponse(inserted, duplicated, errors), ...(ignored ? { ignored } : {}) };
   }
 
   private syncResponse(inserted: number, duplicated: number, errors: AttendanceSyncErrorResult[]) {
@@ -289,6 +299,7 @@ export class AttendanceService {
           rawPayload: {
             employee_code: employeeCode,
             punch_time: log.punch_time,
+            direction: log.direction ?? null,
             verify_type: log.verify_type ?? null
           } satisfies Prisma.InputJsonValue
         }

@@ -199,6 +199,7 @@ export class AttendanceLogsService {
           employeeCode: code,
           storeCode: item.storeCode,
           punchTime: item.punchTime!,
+          direction: item.rawPayload && typeof item.rawPayload === "object" && !Array.isArray(item.rawPayload) && (item.rawPayload.direction === "in" || item.rawPayload.direction === "out") ? item.rawPayload.direction : null,
           verifyType: verifyType(item.rawPayload),
           rawPayload: item.rawPayload ?? undefined
         })),

@@ -917,6 +917,21 @@ modules:
         status: done
         note: "05/12: hoàn thành DB/API có DTO+guard/scope/audit, UI nhóm/cá nhân/lưu động, tuần/cố định/chu kỳ/khoảng ngày, lịch mở, nhiều ca, điều kiện VÀ/HOẶC và chức vụ, đính kèm máy/Cloud. Safari đã lưu/mở lại bốn kế hoạch QA, lịch sang 01/2027, hai ca/ngày và hỗ trợ tự động 0.5 công/240 phút/0 vân tay; upload sau xác nhận và Cloud dùng lại đạt. 327 test/35 suite, typecheck, build, audit strict. Báo cáo docs/test-reports/2026-12-05-shift-assignment-complete.md ghi rõ giới hạn Trial/custom fields/thứ7/cột bảng công AT26. Code 27368c9 đã push và deploy VPS157 lúc18:01:43, migration/build/health đạt; Safari production form/Cloud/bảng phân ca/bảng công chỉ mở-xem-hủy đạt, chưa lưu mới trên VPS."
         depends: [AT-07, AT-08]
+      - id: AT-32
+        title: Giao diện Máy chấm theo Trial trực tiếp và cấu hình tiếp nhận log
+        phase: 9
+        api: ["GET /attendance-devices/:id", "POST /attendance-devices/:id/reprocess"]
+        ui: /user/attendance/devices/new
+        status: partial
+        note: "05/12: đã có list3tab, trang thêm/modal sửa, metadata thật, chiều/ngày tải áp khi sync, context/select/cột/sort/search, Excel API+worker có preview/audit và replay có scope. Safari tạo/sửa/tạm dừng/replay rỗng/export1dòng/import1máy đạt; 201test attendance. Còn builder lọc VÀ-HOẶC/lưu lối tắt; wizard Import/Export và điểm vào plus Trial không phản hồi nên chưa đối chiếu đủ. Giữ2máyQA local, chưa push/deploy. Xem docs/test-reports/2026-12-05-attendance-devices-trial-ui.md. Kết nối hãng ngoài ZK/Ronald Jack ở AT-33."
+        depends: [AT-19, AT-20, AT-21, CORE-18, CORE-19]
+      - id: AT-33
+        title: Kết nối Hanet Cloud và adapter các hãng ngoài ZK/Ronald Jack
+        phase: 9
+        status: todo
+        note: "Trial có credential/chu kỳ quét riêng Hanet. App đồng bộ hiện chỉ đọc thật ZK/Ronald Jack. Cần API/SDK chính thức, lưu credential mã hóa và kiểm thử hãng trước khi cho bật kết nối; không thu thập secret trên form chưa có adapter."
+        depends: [AT-19]
+
 
   # ---------------------------------------------------------------------------
   - code: LV

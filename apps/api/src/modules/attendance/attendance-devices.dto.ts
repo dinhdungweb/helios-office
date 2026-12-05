@@ -5,8 +5,8 @@ export class CreateAttendanceDeviceDto {
   @ApiProperty({ example: "VP-01", description: "The id the device sends as device_id when syncing" })
   @IsString()
   @IsNotEmpty({ message: "Nhập mã máy." })
-  @MaxLength(64)
-  @Matches(/^[A-Za-z0-9._-]+$/, { message: "Mã máy chỉ gồm chữ không dấu, số, dấu chấm, gạch ngang, gạch dưới." })
+  @MaxLength(100)
+  @Matches(/^[A-Za-z0-9._:+-]+$/, { message: "Mã máy chỉ gồm chữ không dấu, số, dấu chấm, hai chấm, dấu cộng, gạch ngang, gạch dưới." })
   deviceId!: string;
 
   @ApiPropertyOptional({ example: "Máy văn phòng tầng 3" })
@@ -36,6 +36,22 @@ export class CreateAttendanceDeviceDto {
   @MaxLength(500)
   note?: string | null;
 
+
+  @IsOptional() @IsString() @MaxLength(40)
+  machineType?: string | null;
+
+  @IsOptional() @IsString() @MaxLength(160)
+  locationName?: string | null;
+
+  @IsOptional() @IsString() @MaxLength(255)
+  ipAddress?: string | null;
+
+  @IsOptional() @IsString() @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  syncFromDate?: string | null;
+
+  @IsOptional() @IsIn(["both", "in", "out"])
+  allowedPunches?: "both" | "in" | "out";
+
   @ApiPropertyOptional({ enum: ["active", "inactive"] })
   @IsOptional()
   @IsIn(["active", "inactive"])
@@ -44,3 +60,8 @@ export class CreateAttendanceDeviceDto {
 
 // The device id is fixed once created: the machine sends it with every sync.
 export class UpdateAttendanceDeviceDto extends PartialType(CreateAttendanceDeviceDto) {}
+
+export class ReprocessAttendanceDeviceDto {
+  @IsString() @Matches(/^\d{4}-\d{2}-\d{2}$/) from!: string;
+  @IsString() @Matches(/^\d{4}-\d{2}-\d{2}$/) to!: string;
+}
