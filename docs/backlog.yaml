@@ -909,6 +909,14 @@ modules:
         status: todo
         note: 1Office có, công ty hiện chưa dùng
         depends: [AT-05]
+      - id: AT-31
+        title: Luồng tạo phân ca theo Trial trực tiếp (phòng ban/vị trí, cá nhân, lịch tuần/ngày/chu kỳ/khoảng ngày)
+        phase: 9
+        api: ["POST /shift-assignments/calendar"]
+        ui: /user/attendance/shift-schedule/new
+        status: partial
+        note: "05/12: sửa sai điểm vào/action của AT-07. Trial dấu +→Phân ca mở trang tạo mới, Xem theo chọn bảng công. Bổ sung form và lưu lịch nhiều ca nguyên tử. Phân ca lưu động/điều kiện chức vụ/không ngày kết thúc/đính kèm cần mô hình nghiệp vụ riêng, không giả lập đã có."
+        depends: [AT-07, AT-08]
 
   # ---------------------------------------------------------------------------
   - code: LV

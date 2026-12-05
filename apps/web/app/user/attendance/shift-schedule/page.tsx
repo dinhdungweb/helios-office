@@ -27,7 +27,7 @@ export default async function ShiftSchedulePage({ searchParams }: ShiftScheduleP
   const departments = data.source === "api" ? [...new Map(data.grid.employees.map((employee) => [employee.department.id, employee.department])).values()] : [];
 
   return (
-    <UserFrame activeModule="attendance" sidebarItem="schedule" title="Bảng phân ca" search={<ScheduleSearch key={`${range.from}-${params?.department ?? ""}-${params?.q ?? ""}`} from={range.from} view={view} department={params?.department ?? ""} q={params?.q ?? ""} departments={departments} />}>
+    <UserFrame activeModule="attendance" sidebarItem="schedule" moduleQuickCreateKeys={canManage ? ["attendance-shift-assignment"] : []} title="Bảng phân ca" search={<ScheduleSearch key={`${range.from}-${params?.department ?? ""}-${params?.q ?? ""}`} from={range.from} view={view} department={params?.department ?? ""} q={params?.q ?? ""} departments={departments} />}>
       <main className={styles.page} aria-label="Phân ca">
         <ShiftScheduleBoard key={`${range.from}-${view}-${params?.department ?? ""}-${params?.q ?? ""}`} data={data} departmentId={params?.department ?? ""} patterns={patterns} view={view} q={params?.q ?? ""} canManage={canManage} />
       </main>

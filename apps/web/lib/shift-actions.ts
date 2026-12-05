@@ -212,3 +212,10 @@ export async function recalculateAttendanceAction(input: { from: string; to: str
   }
   return result;
 }
+
+// AT-31: one request for all rows/days in the assignment form.
+export async function saveCalendarAssignmentsAction(input: { title: string; cells: Array<{ employeeId: string; date: string; shiftId: string | null }> }) {
+  const result = await request<{ assigned: number; employees: number }>("/shift-assignments/calendar", "POST", input);
+  if (result.ok) revalidatePath("/user/attendance/shift-schedule");
+  return result;
+}

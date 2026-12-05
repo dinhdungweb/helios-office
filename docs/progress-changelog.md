@@ -1538,3 +1538,7 @@ Theo yêu cầu chủ dự án, khôi phục toàn bộ 7 file code/API của l�
 Đã xem trực tiếp Safari Trial bảng phân ca, popupCA_C và lịch tháng; sửa đúng localhost:3000/user/attendance/shift-schedule với bố cục tháng/cột riêng/sticky/popup, dùng chung picker. Safari Admin local thực hiện đủ N→CA2→về mặc địnhN trên QA13/12, DB xác nhận0assignment; bulk preview1người/23ô rồi đổiT2 khóa lưu, mở picker/HỦY BỎ; thử desktop/600px.19testAPI, typecheck/lint/build. Không lưu dữ liệu Trial/production, không push/deploy. [Báo cáo đối chiếu và giới hạn](test-reports/2026-12-05-admin-shift-schedule-trial-ui.md).
 
 - AT-07 kiểm tra bổ sung Safari: tìm HL-002, chuyển tháng01/2027, Xem theo tuần28/12–03/01, lọc Phòng HCNS đạt; đã trả về tháng12 toàn công ty. Export đã tới hộp Safari xin quyền tải localhost, hủy nên chưa nghiệm thu file tải.
+
+### 2026-12-05 — AT-31: sửa đúng điểm vào và form phân ca
+
+Xem lại Trial trực tiếp: dấu +→Phân ca, Xem theo là bảng công. Thay luồng toolbar/chọn ô bằng trang tạo riêng, form nhóm/cá nhân và4mode có API ghi lịch nguyên tử. Safari local Admin đã lưu QA13/12CA2, đọc lại đúng người/giờ/ghi chú; nhóm/chu kỳ và600px mở/hủy.24testAPI+3planner; phần nghiệp vụ còn khác giữ partial. [Báo cáo đối chiếu](test-reports/2026-12-05-shift-assignment-actions-trial-ui.md). Chưa push/deploy.

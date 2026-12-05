@@ -5,7 +5,7 @@ import type { AuthenticatedUser } from "../auth/auth.types";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { PermissionGuard } from "../auth/permission.guard";
 import { RequireAnyPermission, RequirePermissions } from "../auth/permissions.decorator";
-import { AssignShiftsDto, BulkAssignDto, ClearAssignmentsDto, ScheduleQueryDto } from "./shift-assignments.dto";
+import { AssignShiftsDto, CalendarAssignmentsDto, BulkAssignDto, ClearAssignmentsDto, ScheduleQueryDto } from "./shift-assignments.dto";
 import { ShiftAssignmentsService } from "./shift-assignments.service";
 import { ATTENDANCE_READ_PERMISSIONS, ATTENDANCE_SETUP_PERMISSION } from "./shifts.controller";
 
@@ -45,6 +45,14 @@ export class ShiftAssignmentsController {
   @ApiOkResponse({ description: "Bulk scheduling (AT-08): one shift on chosen weekdays or a repeating pattern over a date range; preview counts cells first." })
   bulk(@CurrentUser() user: AuthenticatedUser, @Body() body: BulkAssignDto) {
     return this.assignments.bulk(user, body);
+  }
+
+  @Post("calendar")
+  @HttpCode(200)
+  @RequirePermissions(ATTENDANCE_SETUP_PERMISSION)
+  @ApiOkResponse({ description: "AT-31: atomically assign the mixed shifts of a calendar form." })
+  calendar(@CurrentUser() user: AuthenticatedUser, @Body() body: CalendarAssignmentsDto) {
+    return this.assignments.calendar(user, body);
   }
 
   @Delete(":id")

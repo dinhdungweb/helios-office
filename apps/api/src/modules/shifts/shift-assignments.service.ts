@@ -12,7 +12,7 @@ import { planBulkCells, previewBulk, type BulkCell, type BulkRule } from "./shif
 import { patternDays } from "./shift-patterns.service";
 import { datesBetween, resolveDayShift } from "./shift-resolver";
 import { requiredMinutesFor } from "./shift-rules";
-import { MAX_BULK_DAYS, type AssignShiftsDto, type BulkAssignDto, type ClearAssignmentsDto, type MyScheduleQueryDto, type ScheduleQueryDto } from "./shift-assignments.dto";
+import { MAX_BULK_DAYS, type AssignShiftsDto, type CalendarAssignmentsDto, type BulkAssignDto, type ClearAssignmentsDto, type MyScheduleQueryDto, type ScheduleQueryDto } from "./shift-assignments.dto";
 import { ATTENDANCE_READ_PERMISSIONS, ATTENDANCE_SETUP_PERMISSION } from "./shifts.controller";
 
 const MAX_RANGE_DAYS = 62;
@@ -339,6 +339,49 @@ export class ShiftAssignmentsService {
     await this.recalc.scheduleChanged([...new Set(written.map((cell) => cell.employeeId))], [...new Set(written.map((cell) => cell.date))], actorId);
 
     return { ...summary, saved: true };
+  }
+
+  // AT-31: validate every cell before the single transaction; never leave half a form saved.
+  async calendar(user: AuthenticatedUser, dto: CalendarAssignmentsDto) {
+    if (!dto.title.trim()) throw new BadRequestException("Nhập tiêu đề phân ca.");
+    if (!dto.cells.length || dto.cells.length > MAX_CELLS) throw new BadRequestException(`Mỗi lần xếp từ 1 đến ${MAX_CELLS} ô.`);
+    const keys = dto.cells.map((cell) => `${cell.employeeId}:${cell.date}`);
+    if (new Set(keys).size !== keys.length) throw new BadRequestException("Một nhân sự chỉ được chọn một ca trong cùng ngày.");
+    const employeeIds = [...new Set(dto.cells.map((cell) => cell.employeeId))];
+    const dates = [...new Set(dto.cells.map((cell) => cell.date))].sort();
+    dates.forEach(parseCalendarDate);
+    if (datesBetween(dates[0], dates[dates.length - 1]).length > MAX_BULK_DAYS) throw new BadRequestException("Xếp tối đa 366 ngày một lần.");
+    await this.assertInScope(user, employeeIds);
+    await this.assertActiveShifts(dto.cells.flatMap((cell) => cell.shiftId ? [cell.shiftId] : []));
+    await this.periods.assertOpen(dates);
+    const [employees, policy, existing] = await Promise.all([
+      this.prisma.employee.findMany({ where: { id: { in: employeeIds } }, select: { id: true, startDate: true, endDate: true, status: true } }),
+      this.prisma.attendancePolicy.findUnique({ where: { id: "default" }, select: { timezone: true } }),
+      this.prisma.shiftAssignment.findMany({ where: { employeeId: { in: employeeIds }, date: { in: dates.map(parseCalendarDate) } }, select: { employeeId: true, date: true, shiftId: true, createdAt: true } })
+    ]);
+    const timezone = policy?.timezone ?? "Asia/Ho_Chi_Minh";
+    const byId = new Map(employees.map((employee) => [employee.id, employee]));
+    for (const cell of dto.cells) {
+      const employee = byId.get(cell.employeeId);
+      if (!employee || employee.status === EmployeeStatus.resigned || cell.date < localDate(employee.startDate.getTime(), timezone) || (employee.endDate && cell.date > localDate(employee.endDate.getTime(), timezone))) {
+        throw new BadRequestException("Có ngày phân ca nằm ngoài thời gian làm việc của nhân sự.");
+      }
+    }
+    const previous = new Map(existing.map((row) => [`${row.employeeId}:${dateKey(row.date)}`, row]));
+    const changed = dto.cells.filter((cell) => !previous.has(`${cell.employeeId}:${cell.date}`) || previous.get(`${cell.employeeId}:${cell.date}`)?.shiftId !== cell.shiftId);
+    await this.assertScheduleLimits(
+      changed.filter((cell) => !previous.has(`${cell.employeeId}:${cell.date}`)).map((cell) => cell.date),
+      changed.flatMap((cell) => { const old = previous.get(`${cell.employeeId}:${cell.date}`); return old ? [old] : []; })
+    );
+    const actorId = user.account?.employeeId ?? undefined;
+    await this.prisma.$transaction(changed.map((cell) => this.prisma.shiftAssignment.upsert({
+      where: { employeeId_date: { employeeId: cell.employeeId, date: parseCalendarDate(cell.date) } },
+      create: { employeeId: cell.employeeId, date: parseCalendarDate(cell.date), shiftId: cell.shiftId, note: dto.title.trim(), createdById: actorId },
+      update: { shiftId: cell.shiftId, note: dto.title.trim() }
+    })));
+    await this.writeAudit("shift_assignment.calendar", "ShiftAssignment", "calendar", null, { title: dto.title.trim(), cells: dto.cells, written: changed.length }, actorId);
+    if (changed.length) await this.recalc.scheduleChanged([...new Set(changed.map((cell) => cell.employeeId))], [...new Set(changed.map((cell) => cell.date))], actorId);
+    return { assigned: changed.length, employees: employeeIds.length };
   }
 
   private async bulkRule(dto: BulkAssignDto): Promise<BulkRule> {

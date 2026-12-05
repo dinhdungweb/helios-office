@@ -1,5 +1,6 @@
+import { Type } from "class-transformer";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateIf } from "class-validator";
+import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateIf, ValidateNested } from "class-validator";
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const DATE_MESSAGE = "Ngày phải có dạng YYYY-MM-DD.";
@@ -150,4 +151,19 @@ export class BulkAssignDto {
   @IsString()
   @MaxLength(200)
   note?: string | null;
+}
+
+// AT-31: one atomic calendar write for the different shifts chosen in the Trial-style form.
+export class CalendarAssignmentCellDto {
+  @IsString() employeeId!: string;
+  @Matches(DATE_PATTERN, { message: DATE_MESSAGE }) date!: string;
+  @ValidateIf((_, value) => value !== null)
+  @IsString() shiftId!: string | null;
+}
+
+export class CalendarAssignmentsDto {
+  @IsString() @MaxLength(200) title!: string;
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(5000)
+  @ValidateNested({ each: true }) @Type(() => CalendarAssignmentCellDto)
+  cells!: CalendarAssignmentCellDto[];
 }

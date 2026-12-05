@@ -35,3 +35,12 @@
 .title small { line-height: 16px; }
 .board :global(.timesheet-cell) .code { color: var(--shift-color); }
 .board :global(.timesheet-cell) .off { color: var(--color-text-secondary); }
+
+.timeControl { position: relative; }
+.timeControl :global(.form-month-picker > label), .timeControl :global(.form-month-picker input) { display: none; }
+.timeControl :global(.form-month-picker), .timeControl :global(.form-month-picker-input) { width: auto; min-width: 0; }
+.timeControl :global(.form-month-picker-input > button) { position: static; display: inline-flex; align-items: center; gap: 6px; width: auto; height: 30px; padding: 0 7px; color: var(--color-text-secondary); font-size: 12px; }
+.timeControl :global(.form-month-picker-input > button)::after { content: "Thời gian"; }
+
+.viewPicker > div { width: min(440px, calc(100vw - 32px)); }
+.timeControl > div { width: auto; }
