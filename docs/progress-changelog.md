@@ -1521,3 +1521,13 @@ Tiep theo:
 
 1. Phase 3 Employee directory admin: danh sach nhan su, chi tiet, sua Department/JobPosition/JobTitle.
 2. Sau do chuan hoa manager/reporting line de approval dung chung.
+
+
+### 2026-12-05 — AT-16: hoàn tác bản sửa bảng chấm công
+
+Theo yêu cầu chủ dự án, khôi phục toàn bộ 7 file code/API của lượt sửa vừa rồi về HEAD 5f389be và chuyển 2 file mới ra .logs/at16-reverted (ngoài source). Không commit/push/deploy. Root không có thay đổi ở các file này. Đã tải lại Safari localhost:3000/user/attendance/timesheet với Admin và xác nhận bố cục cũ: ba tab Bảng công cá nhân/Bảng chấm công/Cài đặt, bộ lọc tháng/phòng ban/tìm kiếm, toolbar Chốt công/Xuất Excel/Tính toán, bảng cũ. Dừng sửa UI tại đây theo yêu cầu.
+
+
+### 2026-12-05 — AT-16: bảng chấm công quản trị theo Trial
+
+Đã sửa đúng localhost:3000/user/attendance/timesheet sau khi chủ dự án xác nhận URL. Đối chiếu bảng quản trị Trial trực tiếp trên Safari; toolbar/tab/phân trang/cột cố định/vị trí/popup/lịch tháng và form giờ dùng chung. Safari local Admin thử tháng10–12, dữ liệu Khang19/11, đơn công tác liên quan, form sửa mở/hủy, cuộn ngang, màn hình rộng/950/600px, lọc HCNS đúng1 người, Chốt mở/hủy và trả URL gốc. 13 testAPI; các tổng công/guard/audit giữ nguyên. Không sửa bảng công cá nhân, dữ liệu công hay Trial. Chi tiết và khác biệt còn lại: [báo cáo AT-16](test-reports/2026-12-05-admin-timesheet-trial-ui.md). Chưa push/deploy.

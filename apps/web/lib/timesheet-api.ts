@@ -6,6 +6,7 @@ import type { AttendanceDayStatus } from "@/lib/attendance-api";
 
 export type TimesheetCell = {
   date: string;
+  employed?: boolean;
   id: string | null;
   status: AttendanceDayStatus | null;
   shiftCode: string | null;
@@ -53,7 +54,7 @@ export type TimesheetConfirmation = {
 };
 
 export type TimesheetRow = {
-  employee: { id: string; code: string; fullName: string; department: { id: string; name: string } };
+  employee: { id: string; code: string; fullName: string; position?: { id: string; name: string } | null; department: { id: string; name: string } };
   confirmation: TimesheetConfirmation | null;
   cells: TimesheetCell[];
   totals: TimesheetTotals;
@@ -78,6 +79,7 @@ export type Timesheet = {
   today: string;
   period: AttendancePeriod;
   confirmations: { people: number; confirmed: number; feedback: number; pending: number };
+  departments?: Array<{ id: string; name: string }>;
   dates: Array<{ date: string; weekday: number; holiday: { name: string; type: string } | null }>;
   items: TimesheetRow[];
   total: number;
@@ -101,7 +103,7 @@ async function requestJson<T>(path: string) {
 }
 
 export async function getTimesheetData(input: { month: string; departmentId?: string; q?: string; page?: number }): Promise<TimesheetData> {
-  const params = new URLSearchParams({ month: input.month, limit: "50", page: String(input.page ?? 1) });
+  const params = new URLSearchParams({ month: input.month, limit: "30", page: String(input.page ?? 1) });
   if (input.departmentId) params.set("departmentId", input.departmentId);
   if (input.q) params.set("q", input.q);
   try {
@@ -112,7 +114,7 @@ export async function getTimesheetData(input: { month: string; departmentId?: st
     return {
       source: "api",
       sheet,
-      departments: departments.map(({ id, name }) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, "vi"))
+      departments: (sheet.departments ?? departments).map(({ id, name }) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, "vi"))
     };
   } catch (error) {
     const forbidden = error instanceof Error && error.message.endsWith("returned 403");

@@ -204,7 +204,7 @@ export async function bulkAssignAction(input: BulkAssignInput, preview: boolean)
 }
 
 // AT-12: HR asks for a recalculation; small ones finish before this returns.
-export async function recalculateAttendanceAction(input: { from: string; to: string; departmentIds: string[] }) {
+export async function recalculateAttendanceAction(input: { from: string; to: string; departmentIds?: string[]; employeeIds?: string[] }) {
   const result = await request<RecalcJob>("/attendance/recalculate", "POST", input);
   if (result.ok) {
     revalidatePath("/user/attendance/timesheet/history");

@@ -32,6 +32,7 @@ const round2 = (value: number) => Math.round(value * 100) / 100;
 
 export type TimesheetCell = {
   date: string;
+  employed: boolean;
   // null when the day has no result yet (future, or not calculated).
   id: string | null;
   status: AttendanceDayStatus | null;
@@ -93,15 +94,25 @@ export class AttendanceTimesheetService {
       ]
     };
     const { skip, take } = paged ? pageArgs(query) : { skip: undefined, take: undefined };
-    const [total, employees] = await Promise.all([
+    const [total, employees, departmentPeople] = await Promise.all([
       this.prisma.employee.count({ where }),
       this.prisma.employee.findMany({
         where,
-        select: { id: true, code: true, fullName: true, positionId: true, startDate: true, endDate: true, department: { select: { id: true, name: true, defaultShiftId: true } } },
+        select: { id: true, code: true, fullName: true, positionId: true, position: { select: { id: true, name: true } }, startDate: true, endDate: true, department: { select: { id: true, name: true, defaultShiftId: true } } },
         orderBy: [{ department: { name: "asc" } }, { code: "asc" }],
         skip,
         take
-      })
+      }),
+      paged ? this.prisma.employee.findMany({
+        where: { AND: [
+          this.dataScope.employeeWhere(scope),
+          { startDate: { lt: new Date(zonedInstant(addDays(to, 1), 0, timeZone)) } },
+          { OR: [{ endDate: null }, { endDate: { gte: new Date(zonedInstant(from, 0, timeZone)) } }] }
+        ] },
+        select: { department: { select: { id: true, name: true } } },
+        distinct: ["departmentId"],
+        orderBy: { department: { name: "asc" } }
+      }) : Promise.resolve([])
     ]);
     const ids = employees.map((employee) => employee.id);
 
@@ -152,6 +163,7 @@ export class AttendanceTimesheetService {
         const result = resultByCell.get(key);
         return {
           date,
+          employed,
           id: result?.id ?? null,
           status: result?.status ?? null,
           shiftCode: result?.shift?.code ?? shift?.code ?? null,
@@ -176,7 +188,7 @@ export class AttendanceTimesheetService {
       const standard = standardOf({ departmentId: employee.department.id, positionId: employee.positionId }, { units: standardUnits, minutes: standardMinutes });
       const nightMinutes = results.filter((result) => result.employeeId === employee.id).reduce((totalValue, result) => totalValue + result.nightMinutes, 0);
       return {
-        employee: { id: employee.id, code: employee.code, fullName: employee.fullName, department: { id: employee.department.id, name: employee.department.name } },
+        employee: { id: employee.id, code: employee.code, fullName: employee.fullName, position: employee.position ?? null, department: { id: employee.department.id, name: employee.department.name } },
         confirmation: answers.get(employee.id) ?? null,
         cells,
         totals: {
@@ -210,6 +222,7 @@ export class AttendanceTimesheetService {
       today,
       period,
       confirmations: confirmationCounts,
+      departments: [...new Map(departmentPeople.map((person) => [person.department.id, { id: person.department.id, name: person.department.name }])).values()],
       dates: dates.map((date) => {
         const holiday = holidayByDate.get(date);
         return { date, weekday: isoWeekday(date), holiday: holiday ? { name: holiday.name, type: holiday.type } : null };

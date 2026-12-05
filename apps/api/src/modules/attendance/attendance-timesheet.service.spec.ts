@@ -112,6 +112,20 @@ describe("AttendanceTimesheetService (AT-16)", () => {
     expect(newcomer.totals.standardUnits).toBe(7);
   });
 
+  it("returns the real position and distinguishes days before employment from rest days", async () => {
+    const { service, prisma } = setup();
+    const people = await prisma.employee.findMany();
+    prisma.employee.findMany.mockResolvedValue(people.map((person: Record<string, unknown>, index: number) => ({ ...person, position: index === 0 ? { id: "p1", name: "Nhân viên bán hàng" } : null })));
+    const sheet = await service.monthly(user, { month: "2026-10", limit: 30 });
+    expect(prisma.employee.findMany.mock.calls[1][0].select.position).toEqual({ select: { id: true, name: true } });
+    expect(sheet.items[0].employee.position).toEqual({ id: "p1", name: "Nhân viên bán hàng" });
+    expect(sheet.items[1].employee.position).toBeNull();
+    expect(sheet.departments).toEqual([{ id: "d1", name: "Bán hàng" }]);
+    expect(prisma.employee.findMany.mock.calls[2][0].where.AND[0]).toEqual({ departmentId: { in: ["d1"] } });
+    expect(sheet.items[1].cells.find((cell) => cell.date === "2026-10-20")).toMatchObject({ employed: false, shiftCode: null });
+    expect(sheet.items[1].cells.find((cell) => cell.date === "2026-10-25")).toMatchObject({ employed: true, shiftCode: null });
+  });
+
   it("rejects a malformed month", async () => {
     await expect(setup().service.monthly(user, { month: "2026-13" })).rejects.toThrow("Tháng phải có dạng");
   });

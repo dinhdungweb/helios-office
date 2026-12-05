@@ -58,6 +58,7 @@ export class AttendanceAdjustmentsService {
       adjustments: adjustments.map((item) => ({
         id: item.id,
         type: item.type,
+        sourceRequestId: item.sourceRequestId,
         checkIn: item.punchesSet ? item.checkIn : undefined,
         checkOut: item.punchesSet ? item.checkOut : undefined,
         punchesSet: item.punchesSet,

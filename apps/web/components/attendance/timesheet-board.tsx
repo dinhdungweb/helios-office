@@ -10,7 +10,9 @@ import { AttendanceDayDrawer, STATUS_LABELS } from "@/components/attendance/atte
 import { lockPeriodAction, resolveFeedbackAction, setConfirmationWindowAction, unlockPeriodAction } from "@/lib/attendance-actions";
 import { recalculateAttendanceAction } from "@/lib/shift-actions";
 import type { AttendancePeriod, TimesheetCell, TimesheetData, TimesheetRow } from "@/lib/timesheet-api";
-import { CaretLeft, CaretRight } from "@/lib/icons";
+import { CaretDown, CaretLeft, CaretRight, Check, Clock, Eye, Export, FileImport, GearSix, Lock, Reload, Plus } from "@/lib/icons";
+import { TimesheetDetails, TimesheetMonthControl, TimesheetSearch } from "./timesheet-controls";
+import styles from "./timesheet.module.css";
 
 const WEEKDAY_LABELS = ["", "T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 const VIOLATIONS = new Set(["late", "early_leave", "late_and_early", "missing_checkin", "missing_checkout"]);
@@ -39,6 +41,7 @@ type Display = "hours" | "units";
 // What a day cell shows, like 1Office: hours (or units) worked, a small V for a violation and S
 // for a manual change; N without a shift, L on a holiday, ✕ when absent.
 function cellContent(cell: TimesheetCell, display: Display, isFuture: boolean) {
+  if (cell.employed === false || isFuture) return { text: "", tone: "muted" };
   if (cell.status === null) {
     if (!cell.shiftCode) return { text: "N", tone: "muted" };
     return { text: isFuture ? "" : "–", tone: "muted" };
@@ -49,7 +52,7 @@ function cellContent(cell: TimesheetCell, display: Display, isFuture: boolean) {
   if (cell.status === "day_off") {
     return cell.outsideShiftMinutes > 0 ? { text: display === "hours" ? hours(cell.outsideShiftMinutes) : "0", tone: "info" } : { text: "N", tone: "muted" };
   }
-  if (cell.status === "absent") return { text: "✕", tone: "danger" };
+  if (cell.status === "absent") return { text: "x", tone: "danger" };
   const value = display === "hours" ? hours(cell.workedMinutes) : units(cell.workUnits);
   const missing = cell.status === "missing_checkin" || cell.status === "missing_checkout";
   return { text: value, tone: missing ? "danger" : "normal" };
@@ -223,9 +226,9 @@ export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentI
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [display, setDisplay] = useState<Display>("hours");
-  const [openDay, setOpenDay] = useState<string | null>(null);
-  const [search, setSearch] = useState(q);
+  const [display, setDisplay] = useState<Display>("units");
+  const [openDay, setOpenDay] = useState<{ id: string; x: number; y: number; position?: string; edit?: boolean } | null>(null);
+  const [contextCell, setContextCell] = useState<{ id: string; x: number; y: number; position?: string; date: string; employeeId: string } | null>(null);
   const [periodDialog, setPeriodDialog] = useState<"lock" | "unlock" | null>(null);
   const serverExport = useServerExport();
   const [feedbackRow, setFeedbackRow] = useState<TimesheetRow | null>(null);
@@ -285,85 +288,56 @@ export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentI
   const first = (sheet.page - 1) * sheet.limit + 1;
   const last = Math.min(sheet.total, sheet.page * sheet.limit);
 
+  const details = searchParams.get("tab") === "detail";
+  const departmentName = data.departments.find((item) => item.id === departmentId)?.name ?? "toàn công ty";
   return (
-    <section className="timesheet" aria-labelledby="timesheet-title">
-      <header className="timesheet-toolbar">
-        <h1 id="timesheet-title">
-          Bảng chấm công tháng {monthNumber}/{year} <PeriodBadge period={sheet.period} />
-        </h1>
-        <div className="timesheet-month" role="group" aria-label="Chọn tháng">
-          <button aria-label="Tháng trước" disabled={isNavigating} type="button" onClick={() => navigate({ month: shiftMonth(sheet.month, -1) })}>
-            <CaretLeft size={16} weight="bold" aria-hidden="true" />
+    <section className={`timesheet ${styles.board}`} aria-label="Bảng chấm công tháng">
+      <div className={styles.toolbar}>
+        <nav className={styles.tabs} aria-label="Nội dung bảng chấm công">
+          <button type="button" aria-current={!details ? "page" : undefined} onClick={() => navigate({ tab: null, page: String(sheet.page) })}>Bảng chấm công</button>
+          <button type="button" aria-current={details ? "page" : undefined} onClick={() => navigate({ tab: "detail", page: String(sheet.page) })}>Chi tiết bảng chấm công</button>
+        </nav>
+        <div className={styles.actions} role="group" aria-label="Thao tác bảng chấm công">
+          <details className={styles.viewMenu}>
+            <summary><Eye size={15} aria-hidden="true" />Xem theo</summary>
+            <div><fieldset><legend>Hiển thị ô ngày</legend>
+              <label><input type="radio" name="timesheet-display" checked={display === "units"} onChange={() => setDisplay("units")} />Số công</label>
+              <label><input type="radio" name="timesheet-display" checked={display === "hours"} onChange={() => setDisplay("hours")} />Số giờ</label>
+            </fieldset></div>
+          </details>
+          <button className={styles.monthArrow} aria-label="Tháng trước" disabled={isNavigating} type="button" onClick={() => navigate({ month: shiftMonth(sheet.month, -1) })}><CaretLeft size={13} /></button>
+          <TimesheetMonthControl key={sheet.month} month={sheet.month} disabled={isNavigating} onChange={(month) => navigate({ month })} />
+          <button className={styles.monthArrow} aria-label="Tháng sau" disabled={isNavigating} type="button" onClick={() => navigate({ month: shiftMonth(sheet.month, 1) })}><CaretRight size={13} /></button>
+          {canLock ? <button className={styles.action} type="button" onClick={() => setPeriodDialog(sheet.period.status === "locked" ? "unlock" : "lock")}>
+            <Check size={15} aria-hidden="true" />{sheet.period.status === "locked" ? "Mở chốt" : "Chốt"}
+          </button> : null}
+          <button className={styles.action} disabled title="Chưa hỗ trợ chốt đơn hàng loạt trên bảng chấm công" type="button"><Lock size={15} aria-hidden="true" />Chốt đơn</button>
+          <button className={styles.action} disabled title="Chưa hỗ trợ nhập bảng công; dữ liệu được tính từ các lượt chấm và đơn đã duyệt" type="button"><FileImport size={15} aria-hidden="true" />Import</button>
+          <button className={styles.action} disabled={serverExport.running} type="button" onClick={() => serverExport.run("attendance-timesheet", { month: sheet.month, ...(departmentId ? { departmentId } : {}) })}>
+            <Export size={15} aria-hidden="true" />{serverExport.running ? "Đang xuất..." : "Export"}
           </button>
-          <input aria-label="Tháng" type="month" value={sheet.month} onChange={(event) => event.target.value && navigate({ month: event.target.value })} />
-          <button aria-label="Tháng sau" disabled={isNavigating} type="button" onClick={() => navigate({ month: shiftMonth(sheet.month, 1) })}>
-            <CaretRight size={16} weight="bold" aria-hidden="true" />
-          </button>
+          <button className={styles.action} disabled title="Bảng công tự lấy nhân sự theo thời gian làm việc và phạm vi được xem" type="button"><Plus size={15} aria-hidden="true" />Thêm người</button>
+          {canConfirm ? <>
+            <button className={styles.action} disabled={calculation.running || sheet.period.status === "locked"} type="button" onClick={calculate}><Reload size={15} aria-hidden="true" />{calculation.running ? "Đang tính..." : "Tính toán"}</button>
+            <Link className={styles.action} href="/user/attendance/timesheet/history"><Clock size={15} aria-hidden="true" />Lịch sử</Link>
+          </> : null}
+          <Link className={styles.action} href="/user/attendance/settings/timekeeping"><GearSix size={15} aria-hidden="true" />Cài đặt</Link>
+          <details className={styles.viewMenu}><summary><CaretDown size={15} aria-hidden="true" />Khác</summary><div>
+            {canConfirm && sheet.period.status !== "locked" ? <button type="button" disabled={isTogglingWindow} onClick={toggleConfirmation}>{sheet.period.confirmationOpen ? "Đóng xác nhận" : "Mở xác nhận công"}</button> : null}
+            {canConfirm ? <Link href="/user/attendance/timesheet/standard-workdays">Công chuẩn</Link> : null}
+            <Link href="/user/attendance">Bảng công cá nhân</Link>
+          </div></details>
         </div>
-        <select aria-label="Phòng ban" value={departmentId} onChange={(event) => navigate({ department: event.target.value || null })}>
-          <option value="">Tất cả phòng ban</option>
-          {data.departments.map((department) => (
-            <option key={department.id} value={department.id}>
-              {department.name}
-            </option>
-          ))}
-        </select>
-        <form
-          className="timesheet-search"
-          onSubmit={(event) => {
-            event.preventDefault();
-            navigate({ q: search.trim() || null });
-          }}
-        >
-          <input aria-label="Tìm nhân sự" placeholder="Tìm theo tên hoặc mã" value={search} onChange={(event) => setSearch(event.target.value)} />
-        </form>
-        {canConfirm && sheet.period.status !== "locked" ? (
-          <button className="secondary-button" disabled={isTogglingWindow} type="button" onClick={toggleConfirmation}>
-            {sheet.period.confirmationOpen ? "Đóng xác nhận" : "Mở xác nhận công"}
-          </button>
-        ) : null}
-        {canLock ? (
-          sheet.period.status === "locked" ? (
-            <button className="secondary-button" type="button" onClick={() => setPeriodDialog("unlock")}>
-              Mở chốt
-            </button>
-          ) : (
-            <button className="primary-button" type="button" onClick={() => setPeriodDialog("lock")}>
-              Chốt công
-            </button>
-          )
-        ) : null}
-        <button
-          className="secondary-button"
-          disabled={serverExport.running}
-          type="button"
-          onClick={() => serverExport.run("attendance-timesheet", { month: sheet.month, ...(departmentId ? { departmentId } : {}) })}
-        >
-          {serverExport.running ? "Đang xuất..." : "Xuất Excel"}
-        </button>
-        {canConfirm ? (
-          <>
-            <button className="secondary-button" disabled={calculation.running || sheet.period.status === "locked"} title={sheet.period.status === "locked" ? "Kỳ công đã chốt" : undefined} type="button" onClick={calculate}>
-              {calculation.running ? "Đang tính..." : "Tính toán"}
-            </button>
-            <Link className="secondary-button" href={"/user/attendance/timesheet/history" as Route}>
-              Lịch sử
-            </Link>
-            <Link className="secondary-button" href={"/user/attendance/timesheet/standard-workdays" as Route}>
-              Công chuẩn
-            </Link>
-          </>
-        ) : null}
-        <div className="timesheet-display" role="group" aria-label="Hiển thị ô ngày">
-          <button aria-pressed={display === "hours"} className={display === "hours" ? "is-active" : undefined} type="button" onClick={() => setDisplay("hours")}>
-            Giờ
-          </button>
-          <button aria-pressed={display === "units"} className={display === "units" ? "is-active" : undefined} type="button" onClick={() => setDisplay("units")}>
-            Công
-          </button>
-        </div>
-      </header>
-
+        <div className={styles.mobileSearch}><TimesheetSearch month={sheet.month} department={departmentId} q={q} tab={details ? "detail" : undefined} departments={data.departments} /></div>
+      </div>
+      {!details ? <div className={styles.pagination} aria-label="Phân trang bảng chấm công">
+        <span>Hiển thị {sheet.total ? `${first} - ${last}` : "0"} / {sheet.total} bản ghi</span>
+        <details className={styles.pageMenu}><summary>Trang: {String(sheet.page).padStart(2, "0")} / {String(Math.max(1, sheet.pageCount)).padStart(2, "0")}<CaretDown size={12} aria-hidden="true" /></summary>
+          <div>{Array.from({ length: Math.max(1, sheet.pageCount) }, (_, index) => <button key={index} aria-current={sheet.page === index + 1 ? "page" : undefined} disabled={isNavigating} type="button" onClick={(event) => { navigate({ page: String(index + 1) }); event.currentTarget.closest("details")?.removeAttribute("open"); }}>Trang {index + 1}</button>)}</div>
+        </details>
+        <button aria-label="Trang trước" disabled={sheet.page <= 1 || isNavigating} type="button" onClick={() => navigate({ page: String(sheet.page - 1) })}><CaretLeft size={15} /></button>
+        <button aria-label="Trang sau" disabled={sheet.page >= sheet.pageCount || isNavigating} type="button" onClick={() => navigate({ page: String(sheet.page + 1) })}><CaretRight size={15} /></button>
+      </div> : null}
       {sheet.period.confirmationOpen || sheet.confirmations.confirmed + sheet.confirmations.feedback > 0 ? (
         <p className="timesheet-confirm-summary" role="status">
           {sheet.period.confirmationOpen ? "Đang mở xác nhận công. " : "Đã đóng xác nhận công. "}
@@ -386,7 +360,7 @@ export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentI
         </p>
       ) : null}
 
-      <div className={isNavigating ? "timesheet-table-shell is-loading" : "timesheet-table-shell"} tabIndex={0} aria-label="Bảng chấm công có thể cuộn ngang">
+      {details ? <TimesheetDetails sheet={sheet} departmentName={departmentName} /> : <div className={isNavigating ? "timesheet-table-shell is-loading" : "timesheet-table-shell"} tabIndex={0} aria-label="Bảng chấm công có thể cuộn ngang">
         <table className="timesheet-table">
           <thead>
             <tr>
@@ -399,9 +373,10 @@ export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentI
               <th className="timesheet-sticky timesheet-col-name" rowSpan={2} scope="col">
                 Họ và tên
               </th>
-              <th className="timesheet-col-department" rowSpan={2} scope="col">
+              <th className="timesheet-sticky timesheet-col-department" rowSpan={2} scope="col">
                 Phòng ban
               </th>
+              <th className="timesheet-col-position" rowSpan={2} scope="col">Vị trí</th>
               {sheet.dates.map((item) => (
                 <th
                   key={item.date}
@@ -438,13 +413,13 @@ export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentI
                 Giờ ngoài ca
               </th>
               <th className="timesheet-group" rowSpan={2} scope="col">
-                Giờ làm thêm
+                Làm thêm
               </th>
               <th className="timesheet-group" rowSpan={2} scope="col">
                 Công chuẩn
               </th>
               <th className="timesheet-group" colSpan={2} scope="colgroup">
-                Tổng
+                Công tổng
               </th>
               <th className="timesheet-group" rowSpan={2} scope="col">
                 Xác nhận
@@ -486,7 +461,8 @@ export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentI
                 <th className="timesheet-sticky timesheet-col-name" scope="row">
                   {row.employee.fullName}
                 </th>
-                <td className="timesheet-col-department">{row.employee.department.name}</td>
+                <td className="timesheet-sticky timesheet-col-department">{row.employee.department.name}</td>
+                <td className="timesheet-col-position">{row.employee.position?.name ?? "—"}</td>
                 {row.cells.map((cell, index) => {
                   const meta = sheet.dates[index];
                   const content = cellContent(cell, display, cell.date > sheet.today);
@@ -502,7 +478,7 @@ export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentI
                   return (
                     <td key={cell.date} className={classes}>
                       {cell.id ? (
-                        <button type="button" title={cellTitle(cell, cell.date)} onClick={() => setOpenDay(cell.id)}>
+                        <button type="button" title={cellTitle(cell, cell.date)} aria-label={`${row.employee.fullName}, ngày ${cell.date.split("-").reverse().join("/")}: ${content.text || "Chưa có kết quả"}`} onClick={(event) => { const rect = event.currentTarget.getBoundingClientRect(); setOpenDay({ id: cell.id!, x: rect.left, y: rect.bottom, position: row.employee.position?.name }); }} onContextMenu={(event) => { event.preventDefault(); setContextCell({ id: cell.id!, x: event.clientX, y: event.clientY, position: row.employee.position?.name, date: cell.date, employeeId: row.employee.id }); }}>
                           {content.text}
                           {cell.status && VIOLATIONS.has(cell.status) ? <sup className="timesheet-flag is-violation">V</sup> : null}
                           {cell.adjusted ? <sup className="timesheet-flag is-adjusted">S</sup> : null}
@@ -515,12 +491,12 @@ export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentI
                     </td>
                   );
                 })}
-                <td className="timesheet-total">{row.totals.lateCount || ""}</td>
-                <td className="timesheet-total">{row.totals.lateMinutes || ""}</td>
-                <td className="timesheet-total">{row.totals.earlyCount || ""}</td>
-                <td className="timesheet-total">{row.totals.earlyMinutes || ""}</td>
-                <td className="timesheet-total">{row.totals.missingPunchCount || ""}</td>
-                <td className="timesheet-total">{row.totals.absentDays || ""}</td>
+                <td className="timesheet-total">{row.totals.lateCount}</td>
+                <td className="timesheet-total">{row.totals.lateMinutes}</td>
+                <td className="timesheet-total">{row.totals.earlyCount}</td>
+                <td className="timesheet-total">{row.totals.earlyMinutes}</td>
+                <td className="timesheet-total">{row.totals.missingPunchCount}</td>
+                <td className="timesheet-total">{row.totals.absentDays}</td>
                 <td className="timesheet-total">{units(row.totals.shiftUnits)}</td>
                 <td className="timesheet-total">{row.totals.holidayUnits ? units(row.totals.holidayUnits) : ""}</td>
                 <td className="timesheet-total">{row.totals.nightHours || ""}</td>
@@ -541,17 +517,17 @@ export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentI
             ))}
             {sheet.items.length === 0 ? (
               <tr>
-                <td className="timesheet-empty" colSpan={sheet.dates.length + 19}>
+                <td className="timesheet-empty" colSpan={sheet.dates.length + 20}>
                   Không có nhân sự nào phù hợp trong phạm vi của bạn.
                 </td>
               </tr>
             ) : null}
           </tbody>
         </table>
-      </div>
+      </div>}
 
-      <footer className="timesheet-footer">
-        <div className="timesheet-legend" aria-label="Chú thích">
+      {!details ? <footer className="timesheet-footer">
+        <PeriodBadge period={sheet.period} /><div className="timesheet-legend" aria-label="Chú thích">
           <span>
             <strong>8</strong> giờ làm (hoặc số công)
           </span>
@@ -562,7 +538,7 @@ export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentI
             <sup className="timesheet-flag is-adjusted">S</sup> HR đã sửa tay
           </span>
           <span>
-            <strong className="is-danger">✕</strong> vắng
+            <strong className="is-danger">x</strong> vắng
           </span>
           <span>
             <strong>N</strong> không có ca
@@ -572,18 +548,10 @@ export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentI
           </span>
           <span>Bấm vào ô để xem chi tiết{canEdit ? " và sửa công" : ""}.</span>
         </div>
-        <div className="timesheet-pages">
-          <span>{sheet.total > 0 ? `${first}–${last} / ${sheet.total} người` : "0 người"}</span>
-          <button disabled={sheet.page <= 1 || isNavigating} type="button" onClick={() => navigate({ page: String(sheet.page - 1) })}>
-            ‹ Trước
-          </button>
-          <button disabled={sheet.page >= sheet.pageCount || isNavigating} type="button" onClick={() => navigate({ page: String(sheet.page + 1) })}>
-            Sau ›
-          </button>
-        </div>
-      </footer>
+      </footer> : null}
 
-      {openDay ? <AttendanceDayDrawer canEdit={canEdit} dayId={openDay} locked={sheet.period.status === "locked"} onChanged={refresh} onClose={closeDrawer} /> : null}
+      {contextCell ? <div className={styles.contextLayer} onClick={() => setContextCell(null)} onKeyDown={(event) => { if (event.key === "Escape") setContextCell(null); }}><div className={styles.contextMenu} role="menu" aria-label="Thao tác ngày công" style={{ left: Math.max(8, Math.min(contextCell.x, window.innerWidth - 244)), top: Math.max(8, Math.min(contextCell.y, window.innerHeight - 155)) }}><button autoFocus role="menuitem" type="button" onClick={() => { setOpenDay(contextCell); setContextCell(null); }}>Chi tiết ngày công</button>{canEdit ? <button role="menuitem" disabled={sheet.period.status === "locked"} type="button" onClick={() => { setOpenDay({ ...contextCell, edit: true }); setContextCell(null); }}>Cập nhật chốt vân tay</button> : null}<button role="menuitem" type="button" disabled={!canConfirm || sheet.period.status === "locked"} onClick={async () => { const cell = contextCell; setContextCell(null); if (!window.confirm(`Tính lại công ngày ${cell.date.split("-").reverse().join("/")} của nhân sự đã chọn?`)) return; setCalculation({ running: true, message: null, error: false }); const result = await recalculateAttendanceAction({ from: cell.date, to: cell.date, employeeIds: [cell.employeeId] }); setCalculation({ running: false, message: result.ok ? "Đã yêu cầu tính lại ngày công đã chọn." : result.error, error: !result.ok }); if (result.ok) refresh(); }}>Tính toán lại công</button></div></div> : null}
+      {openDay ? <AttendanceDayDrawer anchor={openDay} initialTab={openDay.edit ? "edit" : "summary"} positionName={openDay.position} canEdit={canEdit} dayId={openDay.id} locked={sheet.period.status === "locked"} onChanged={refresh} onClose={closeDrawer} /> : null}
       {feedbackRow ? <FeedbackDialog month={sheet.month} row={feedbackRow} onClose={() => setFeedbackRow(null)} onDone={refresh} /> : null}
       {periodDialog ? <PeriodDialog mode={periodDialog} month={sheet.month} rows={sheet.items} onClose={() => setPeriodDialog(null)} onDone={refresh} /> : null}
     </section>

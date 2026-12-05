@@ -127,6 +127,17 @@ describe("AttendanceAdjustmentsService (AT-15)", () => {
     await expect(setup({ revoked: 0 }).service.revoke(user, "day-1", {})).rejects.toThrow("không có sửa tay");
   });
 
+  it("exposes the related request id without expanding access to attendance days", async () => {
+    const { service, prisma, dataScope } = setup();
+    prisma.attendanceAdjustment.findMany.mockResolvedValue([
+      { id: "a-leave", type: "leave", sourceRequestId: "request-1", punchesSet: false, workUnits: null, status: "leave", reason: "Nghỉ phép đã duyệt", createdAt: new Date(), createdById: "emp-hr", revokedAt: null }
+    ]);
+    const detail = await service.detail(user, "day-1");
+    expect(detail.adjustments[0]).toMatchObject({ type: "leave", sourceRequestId: "request-1", active: true });
+    expect(dataScope.resolve).toHaveBeenCalled();
+    await expect(setup({ day: null }).service.detail(user, "outside-scope")).rejects.toBeInstanceOf(NotFoundException);
+  });
+
   it("shows the day with its punches and the change history with names", async () => {
     const { service, prisma } = setup();
     prisma.attendanceAdjustment.findMany.mockResolvedValue([

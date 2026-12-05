@@ -9,7 +9,12 @@ import {
   type AttendanceDayDetail
 } from "@/lib/attendance-actions";
 import type { AttendanceDayStatus } from "@/lib/attendance-api";
-import { X } from "@/lib/icons";
+import { X, PencilSimple } from "@/lib/icons";
+import Link from "next/link";
+import type { Route } from "next";
+import { FormTimePicker } from "@/components/ui/form-time-picker";
+import { FormSelect } from "@/components/ui/form-controls";
+import styles from "./timesheet.module.css";
 
 export const STATUS_LABELS: Record<AttendanceDayStatus, string> = {
   on_time: "Đúng giờ",
@@ -73,6 +78,9 @@ function initialForm(detail: AttendanceDayDetail): FormState {
 
 type Props = {
   dayId: string;
+  anchor?: { x: number; y: number };
+  positionName?: string;
+  initialTab?: "summary" | "edit";
   canEdit: boolean;
   // The day's month is locked (AT-17): it can be read but not changed.
   locked: boolean;
@@ -83,7 +91,9 @@ type Props = {
 
 // AT-15/AT-16: one day of the monthly timesheet: the result, the raw punches, the history of
 // manual changes and, for people allowed to, the form to change it.
-export function AttendanceDayDrawer({ dayId, canEdit, locked, onClose, onChanged }: Props) {
+export function AttendanceDayDrawer({ dayId, canEdit, locked, onClose, onChanged, anchor, positionName, initialTab = "summary" }: Props) {
+  const [tab, setTab] = useState(initialTab as string);
+  const panelRef = useRef<HTMLElement | null>(null);
   const [detail, setDetail] = useState<AttendanceDayDetail | null>(null);
   const [form, setForm] = useState<FormState | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -95,6 +105,7 @@ export function AttendanceDayDrawer({ dayId, canEdit, locked, onClose, onChanged
 
   useEffect(() => {
     let cancelled = false;
+    const previousFocus = document.activeElement as HTMLElement | null;
     loadAttendanceDayAction(dayId).then((result) => {
       if (cancelled) return;
       if (result.ok) {
@@ -106,17 +117,24 @@ export function AttendanceDayDrawer({ dayId, canEdit, locked, onClose, onChanged
     });
     closeRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape" && !event.defaultPrevented) onClose();
+      if (event.key === "Tab") {
+        const targets = Array.from(panelRef.current?.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex="0"]') ?? []).filter((element) => element.getClientRects().length > 0);
+        const first = targets[0], last = targets[targets.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => {
       cancelled = true;
       window.removeEventListener("keydown", onKey);
+      if (previousFocus?.isConnected) previousFocus.focus();
     };
   }, [dayId, onClose]);
 
   const original = detail ? initialForm(detail) : null;
-  const activeAdjustment = detail?.adjustments.find((item) => item.active) ?? null;
+  const activeAdjustment = detail?.adjustments.find((item) => item.active && (!item.type || item.type === "manual")) ?? null;
 
   const buildPayload = (): AdjustAttendancePayload | null => {
     if (!detail || !form || !original) return null;
@@ -170,92 +188,66 @@ export function AttendanceDayDrawer({ dayId, canEdit, locked, onClose, onChanged
     });
   };
 
+  const requests = detail?.adjustments.filter((item) => item.type && item.type !== "manual") ?? [];
+  const manual = detail?.adjustments.filter((item) => !item.type || item.type === "manual") ?? [];
+  const tabs = [
+    ["summary", "Tổng hợp"], ["requests", `Đơn từ (${requests.length})`],
+    ["punches", `Chốt vân tay (${detail?.punches.length ?? 0})`], ["penalties", "Phạt"],
+    ["calculation", "Tiến trình tính công"]
+  ];
+  const requestLabels: Record<string, string> = { leave: "Đơn xin nghỉ", absence: "Đơn vắng mặt", explanation: "Đơn giải trình chấm công", overtime: "Đơn làm thêm", shift_swap: "Đơn đổi ca", shift_registration: "Đơn đăng ký ca", business_trip: "Đơn công tác", work_regime: "Đơn làm theo chế độ" };
+  const width = typeof window === "undefined" ? 480 : Math.min(480, window.innerWidth - 24);
+  const left = typeof window === "undefined" ? 12 : Math.max(12, Math.min(anchor?.x ?? (window.innerWidth - width) / 2, window.innerWidth - width - 12));
+  const top = typeof window === "undefined" ? 100 : Math.max(80, Math.min(anchor?.y ?? 160, window.innerHeight - Math.min(640, window.innerHeight - 110) - 12));
   return (
-    <div className="timesheet-drawer-layer" role="presentation" onClick={onClose}>
-      <aside className="timesheet-drawer" role="dialog" aria-modal="true" aria-labelledby="timesheet-drawer-title" onClick={(event) => event.stopPropagation()}>
+    <div className={styles.dayLayer} role="presentation" onClick={onClose}>
+      <aside ref={panelRef} style={{ left, top, width }} className={styles.dayPopover} role="dialog" aria-modal="true" aria-labelledby="timesheet-drawer-title" onClick={(event) => event.stopPropagation()}>
         <header className="timesheet-drawer-header">
           <div>
-            <h2 id="timesheet-drawer-title">{detail ? detail.employee.fullName : "Chi tiết ngày công"}</h2>
-            {detail ? (
-              <p>
-                {detail.employee.code} · {detail.employee.department.name} · {displayDate(detail.workDate)}
-              </p>
-            ) : null}
+            <h2 id="timesheet-drawer-title">{detail ? `${detail.employee.fullName}, ngày ${displayDate(detail.workDate)}` : "Chi tiết ngày công"}</h2>
           </div>
           <button ref={closeRef} className="icon-button" type="button" aria-label="Đóng" onClick={onClose}>
             <X size={18} weight="bold" aria-hidden="true" />
           </button>
         </header>
 
+        {detail ? <nav className={styles.dayTabs} role="tablist" aria-label="Chi tiết ngày công" onKeyDown={(event) => {
+          const index = tabs.findIndex(([key]) => key === tab);
+          const next = event.key === "ArrowRight" ? (index + 1) % tabs.length : event.key === "ArrowLeft" ? (index - 1 + tabs.length) % tabs.length : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : -1;
+          if (next >= 0) { event.preventDefault(); setTab(tabs[next][0]); event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus(); }
+        }}>{tabs.map(([key, label]) => <button key={key} id={`day-tab-${key}`} type="button" role="tab" aria-selected={tab === key} aria-controls="day-panel" tabIndex={tab === key ? 0 : -1} onClick={() => setTab(key)}>{label}</button>)}</nav> : null}
         {!detail ? (
           <p className="timesheet-drawer-empty">{error ?? "Đang tải..."}</p>
         ) : (
-          <div className="timesheet-drawer-body">
-            <section className="timesheet-drawer-summary">
-              <div>
-                <span>Giờ vào</span>
-                <strong>{detail.checkIn ? vnParts(detail.checkIn).time : "--:--"}</strong>
-                {detail.lateMinutes > 0 ? <small className="is-danger">Muộn {detail.lateMinutes} phút</small> : null}
-              </div>
-              <div>
-                <span>Giờ ra</span>
-                <strong>{detail.checkOut ? vnParts(detail.checkOut).time : "--:--"}</strong>
-                {detail.earlyMinutes > 0 ? <small className="is-danger">Sớm {detail.earlyMinutes} phút</small> : null}
-              </div>
-              <div>
-                <span>Giờ làm</span>
-                <strong>{hours(detail.workedMinutes)}</strong>
-              </div>
-              <div>
-                <span>Công</span>
-                <strong>{detail.workUnits}</strong>
-              </div>
-            </section>
-
-            <dl className="timesheet-drawer-facts">
-              <div>
-                <dt>Trạng thái</dt>
-                <dd className={VIOLATIONS.has(detail.status) ? "is-danger" : undefined}>
-                  {STATUS_LABELS[detail.status]}
-                  {detail.flags.includes("adjusted") ? <span className="timesheet-tag">Đã sửa tay</span> : null}
-                  {detail.flags.includes("needs_explanation") ? <span className="timesheet-tag is-warning">Cần giải trình</span> : null}
-                </dd>
-              </div>
-              <div>
-                <dt>Ca</dt>
-                <dd>
-                  {detail.shift
-                    ? `${detail.shift.code} — ${detail.shift.name}, ${minuteToTime(detail.shift.startMinute)}–${minuteToTime(detail.shift.endMinute)}`
-                    : "Không có ca"}
-                </dd>
-              </div>
-              {detail.outsideShiftMinutes > 0 ? (
-                <div>
-                  <dt>Giờ ngoài ca</dt>
-                  <dd>{hours(detail.outsideShiftMinutes)} giờ</dd>
-                </div>
-              ) : null}
-              {detail.nightMinutes > 0 ? (
-                <div>
-                  <dt>Giờ làm đêm</dt>
-                  <dd>{hours(detail.nightMinutes)} giờ</dd>
-                </div>
-              ) : null}
-              {detail.paidLeaveUnits > 0 ? (
-                <div>
-                  <dt>Công lễ</dt>
-                  <dd>{detail.paidLeaveUnits}</dd>
-                </div>
-              ) : null}
-              <div>
-                <dt>Cập nhật</dt>
-                <dd>
-                  {vnParts(detail.calculatedAt).time} {displayDate(vnParts(detail.calculatedAt).date).slice(0, 5)} · {SOURCE_LABELS[detail.lastChangeSource] ?? detail.lastChangeSource}
-                </dd>
-              </div>
-            </dl>
-
-            <h3>Log chấm công</h3>
+          <div id="day-panel" role="tabpanel" aria-label={tab === "edit" ? "Sửa công" : tabs.find(([key]) => key === tab)?.[1]} className={`timesheet-drawer-body ${styles.dayBody}`}>
+            {tab === "summary" ? <>
+            <div className={styles.daySummaryHeading}><div><strong>Công làm việc trong ngày: {detail.workUnits}</strong><p>Công nghỉ có lương trong ngày: {detail.paidLeaveUnits}</p></div>{canEdit ? <button type="button" className="icon-button" aria-label="Sửa công ngày này" disabled={locked} title={locked ? "Kỳ công đã chốt" : "Cập nhật chốt vân tay"} onClick={() => setTab("edit")}><PencilSimple size={17} /></button> : null}</div>
+            <h3>Thông tin nhân sự</h3>
+            <p>Mã: {detail.employee.code}</p><p>Vị trí: {positionName || "—"}</p><p>Phòng ban: {detail.employee.department.name}</p>
+            <h3>Ca làm việc</h3>
+            <p>Tên ca: {detail.shift?.name ?? "Không có ca"}</p>
+            <p>Mã ca: {detail.shift?.code ?? "—"}</p>
+            {detail.shift ? <p>Thời gian: {minuteToTime(detail.shift.startMinute)} – {minuteToTime(detail.shift.endMinute)}</p> : null}
+            <p>Chốt vân tay: {detail.checkIn ? `${vnParts(detail.checkIn).time}, ${displayDate(vnParts(detail.checkIn).date)}` : "Chưa có giờ vào"} – {detail.checkOut ? `${vnParts(detail.checkOut).time}, ${displayDate(vnParts(detail.checkOut).date)}` : "Chưa có giờ ra"}</p>
+            <p>Số giờ: {hours(detail.workedMinutes)} giờ</p><p>Số công được tính: {detail.workUnits}</p>
+            <p>Trạng thái: <span className={VIOLATIONS.has(detail.status) ? "is-danger" : undefined}>{STATUS_LABELS[detail.status]}</span></p>
+            {detail.flags.includes("adjusted") ? <p>Đã sửa tay</p> : null}
+            {detail.flags.includes("needs_explanation") ? <p>Cần giải trình chấm công</p> : null}
+            <button type="button" className={styles.historyLink} onClick={() => setTab("history")}>Lịch sử sửa công</button>
+            </> : null}
+            {tab === "requests" ? <section className={styles.dayRequests}>
+              {requests.length ? requests.map((item) => <article key={item.id}><h3>{requestLabels[item.type ?? ""] ?? "Đơn điều chỉnh công"}</h3><p>{item.reason}</p><p>{item.active ? "Đang áp dụng" : "Đã thu hồi"}</p>{item.sourceRequestId ? <Link href={`/user/requests/detail?id=${encodeURIComponent(item.sourceRequestId)}` as Route}>Xem đơn liên quan</Link> : null}</article>) : <p>Không có điều chỉnh từ đơn được ghi nhận cho ngày này.</p>}
+            </section> : null}
+            {tab === "penalties" ? <section><h3>Vi phạm trong ngày</h3><dl className="timesheet-drawer-facts"><div><dt>Đi muộn</dt><dd>{detail.lateMinutes} phút</dd></div><div><dt>Về sớm</dt><dd>{detail.earlyMinutes} phút</dd></div><div><dt>Chấm công</dt><dd>{STATUS_LABELS[detail.status]}</dd></div></dl><p>Tiền phạt và công phạt chưa được cấu hình.</p></section> : null}
+            {tab === "calculation" ? <section className={styles.calculation}>
+              <h3>1. Ca làm việc được áp dụng</h3><p>{detail.shift ? `${detail.shift.code} — ${detail.shift.name} (${minuteToTime(detail.shift.startMinute)} – ${minuteToTime(detail.shift.endMinute)})` : "Không có ca làm việc"}</p>
+              <h3>2. Chốt vân tay được ghi nhận</h3><p>{detail.checkIn ? `${vnParts(detail.checkIn).time} ${displayDate(vnParts(detail.checkIn).date)}` : "Chưa có giờ vào"} – {detail.checkOut ? `${vnParts(detail.checkOut).time} ${displayDate(vnParts(detail.checkOut).date)}` : "Chưa có giờ ra"}</p>
+              <h3>3. Kết quả tính công</h3><p>Số giờ: {hours(detail.workedMinutes)} · Số công: {detail.workUnits} · Công nghỉ có lương: {detail.paidLeaveUnits}</p><p>Đi muộn: {detail.lateMinutes} phút · Về sớm: {detail.earlyMinutes} phút</p>
+              <p>Cập nhật {vnParts(detail.calculatedAt).time} {displayDate(vnParts(detail.calculatedAt).date)} · {SOURCE_LABELS[detail.lastChangeSource] ?? detail.lastChangeSource}</p>
+              {detail.flags.length ? <p>{detail.flags.includes("adjusted") ? "Có sửa tay đang áp dụng. " : ""}{detail.flags.includes("needs_explanation") ? "Cần giải trình chấm công." : ""}</p> : null}
+            </section> : null}
+            {tab === "punches" ? <>
+            <h3 className="sr-only">Log chấm công</h3>
             {detail.punches.length > 0 ? (
               <ul className="timesheet-drawer-list">
                 {detail.punches.map((punch) => {
@@ -283,10 +275,12 @@ export function AttendanceDayDrawer({ dayId, canEdit, locked, onClose, onChanged
               <p className="timesheet-drawer-empty">Không có log chấm trong khung của ca.</p>
             )}
 
+            </> : null}
+            {tab === "history" ? <>
             <h3>Lịch sử sửa công</h3>
-            {detail.adjustments.length > 0 ? (
+            {manual.length > 0 ? (
               <ul className="timesheet-drawer-history">
-                {detail.adjustments.map((item) => (
+                {manual.map((item) => (
                   <li key={item.id} className={item.active ? undefined : "is-revoked"}>
                     <div>
                       <strong>{item.createdBy ?? "Không rõ"}</strong>
@@ -312,18 +306,19 @@ export function AttendanceDayDrawer({ dayId, canEdit, locked, onClose, onChanged
               <p className="timesheet-drawer-empty">Chưa sửa tay lần nào.</p>
             )}
 
+            </> : null}
             {canEdit && locked ? <p className="timesheet-drawer-locked">Kỳ công tháng này đã chốt nên không sửa được. Mở chốt kỳ công trước nếu cần sửa.</p> : null}
-            {canEdit && !locked && form ? (
+            {tab === "edit" && canEdit && !locked && form ? (
               <form className="timesheet-drawer-form" onSubmit={save}>
                 <h3>Sửa công</h3>
                 <div className="timesheet-drawer-grid">
                   <label className="account-dialog-field">
                     <span>Giờ vào</span>
-                    <input type="time" value={form.checkIn} onChange={(event) => setForm({ ...form, checkIn: event.target.value })} />
+                    <FormTimePicker ariaLabel="Giờ vào" value={form.checkIn} onValueChange={(checkIn) => setForm({ ...form, checkIn })} />
                   </label>
                   <label className="account-dialog-field">
                     <span>Giờ ra</span>
-                    <input type="time" value={form.checkOut} onChange={(event) => setForm({ ...form, checkOut: event.target.value })} />
+                    <FormTimePicker ariaLabel="Giờ ra" value={form.checkOut} onValueChange={(checkOut) => setForm({ ...form, checkOut })} />
                   </label>
                   <label className="timesheet-drawer-check">
                     <input checked={form.checkOutNextDay} type="checkbox" onChange={(event) => setForm({ ...form, checkOutNextDay: event.target.checked })} />
@@ -335,14 +330,7 @@ export function AttendanceDayDrawer({ dayId, canEdit, locked, onClose, onChanged
                   </label>
                   <label className="account-dialog-field">
                     <span>Trạng thái</span>
-                    <select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })}>
-                      <option value="">Theo tính toán ({STATUS_LABELS[detail.status]})</option>
-                      {(Object.keys(STATUS_LABELS) as AttendanceDayStatus[]).map((status) => (
-                        <option key={status} value={status}>
-                          {STATUS_LABELS[status]}
-                        </option>
-                      ))}
-                    </select>
+                    <FormSelect ariaLabel="Trạng thái" menuLabel="Chọn trạng thái" placeholder="Theo tính toán" value={form.status} onValueChange={(status) => setForm({ ...form, status })} options={[{ value: "", label: `Theo tính toán (${STATUS_LABELS[detail.status]})` }, ...(Object.keys(STATUS_LABELS) as AttendanceDayStatus[]).map((status) => ({ value: status, label: STATUS_LABELS[status] }))]} />
                   </label>
                 </div>
                 <label className="account-dialog-field">
@@ -358,7 +346,7 @@ export function AttendanceDayDrawer({ dayId, canEdit, locked, onClose, onChanged
                     </button>
                   ) : null}
                   <button className="primary-button" disabled={isSaving || !payload || form.reason.trim().length < 3} type="submit">
-                    {isSaving ? "Đang lưu..." : "Lưu sửa công"}
+                    {isSaving ? "ĐANG LƯU..." : "CẬP NHẬT"}
                   </button>
                 </div>
               </form>

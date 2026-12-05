@@ -24,6 +24,7 @@ export type AttendanceDayDetail = {
   workUnits: number;
   paidLeaveUnits: number;
   flags: string[];
+  rules?: Record<string, unknown>;
   punchCount: number;
   lastChangeSource: string;
   calculatedAt: string;
@@ -32,6 +33,8 @@ export type AttendanceDayDetail = {
   punches: Array<{ punchTime: string; deviceId: string | null; verifyType: string | null; source: string; direction: string | null; clientDeviceName: string | null; locationName: string | null; photoFileId: string | null }>;
   adjustments: Array<{
     id: string;
+    type?: string;
+    sourceRequestId?: string | null;
     checkIn?: string | null;
     checkOut?: string | null;
     punchesSet: boolean;
