@@ -10,6 +10,13 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ## 2026-12-05
 
+### AT-31 / AT-16 / AT-07 — Đã push và triển khai VPS 157 lúc 18:01:43 ngày 05/12
+
+- Commit code `27368c9` đã push `origin/fix/AT-07-trial-shift-schedule`, triển khai tại chỗ lên `office.sunrockgroup.vn`, source hiện hữu `/opt/helios-office-test/source` (symlink đến `releases/au05-4bf5823`), từ `2ee3ea8` fast-forward đến bản mới. Không clone thêm source, không mang dữ liệu QA local lên production.
+- Backup DB trước thay đổi `rollback-at31-27368c9/before.dump` 507KB/quyền600, giữ SHA cũ và API dist11MB. Prisma status xác nhận chỉ một migration chờ; đã deploy `20261205100000_shift_assignment_plans`. Generate client/build API, restart API+worker, build web webpack và TypeScript đạt, khởi động web18:01:43. Health công khai DB/Redis/worker up, login200, endpoint options chưa đăng nhập401; log xác nhận controller mới được đăng ký.
+- Safari production: đăng nhập Admin bằng thông tin đã lưu trong Safari, không đọc/đổi mật khẩu. Bảng phân ca9hồ sơ tải thật; popup QA-E2E-0512 ngày06/12 giữ HC08:00–17:00, nguồn đơn DKC-2026-000002. Dấu +→Phân ca mở trang mới, menu đủ3kiểu; chuyển lưu động thấy đủ cột hỗ trợ/vị trí/tự động công, Cloud mở trạng thái rỗng qua API thật, HỦY BỎ; bảng công quản trị tải9hồ sơ đúng giao diện mới. Không lưu phân ca, upload, tính lại/chốt công hoặc sửa HR production trong lượt smoke này.
+- Sau nghiệm thu đã dọn riêng web-next rollback763MB (artifact có thể build lại từ Git), giữ DB dump/API dist/SHA/source cũ/storage. Ổ còn9.1GB/87%, mọi container ứng dụng running. Bản sao web tức thời không còn; nếu cần về bản cũ phải checkout SHA cũ và build lại web. Còn giới hạn đối chiếu nghiệp vụ ghi trong báo cáo; chưa nghiệm thu lưu kế hoạch mới/máy chấm thật trên VPS.
+
 ### AT-31 — Hoàn thành phần phân ca còn thiếu theo Trial trực tiếp
 
 - Đã mở Trial quản trị bằng Safari, chỉ xem/chọn thử/hủy; thực hiện nhóm/cá nhân/lưu động, các cách phân công, lịch không ngày kết thúc, nhiều ca, chức vụ/điều kiện VÀ-HOẶC, đính kèm và footer bằng component chung Helios. Không sửa UI bảng công cá nhân.
