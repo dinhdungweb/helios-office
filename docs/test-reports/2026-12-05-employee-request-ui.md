@@ -73,7 +73,7 @@ Người dùng cung cấp phiên Chrome tại `srg.1office.vn` và yêu cầu kh
 - Context điều hướng giữ bộ lọc/năm/kiểu xem qua chi tiết, tab workflow, sửa, lưu, hủy, đối tượng liên quan và liên kết 10 mẫu + đề xuất. Back URL chỉ nhận route danh sách nội bộ và whitelist tham số. Làm mới cả danh sách cá nhân sau mutation. Không sửa backend, schema, nhóm hay quyền.
 - Safari local `127.0.0.1:3206` / Khang: thấy một tab Tất cả (16) và sidebar cá nhân; lọc mã DC-2026-000049 còn một bản ghi, mở chi tiết/quy trình/Sửa giữ sidebar và bộ lọc. Bấm LƯU NHÁP trên bản nháp thử có sẵn (không đổi nội dung, không gửi duyệt), chuyển về chi tiết đúng ngữ cảnh; Đóng về danh sách giữ mã tìm kiếm. Tạo nhanh → Đơn từ: 10 mẫu + đề xuất đều có back cá nhân; mở nghỉ rồi HỦY BỎ về cùng bộ lọc, không tạo đơn. Xem launcher và mở route phân hệ đã quan sát: sidebar riêng và hai hộp theo quyền vẫn còn.
 - Đăng nhập local ban đầu bị Next Fast Refresh tải lại khi biên dịch route lạnh; lần đăng nhập sau khi biên dịch ổn định thành công. Không sửa cơ chế xác thực hoặc đổi mật khẩu. Phiên browserqfl production vẫn giữ.
-- 5 bài kiểm thử URL chạy source thật (giữ bộ lọc, chi tiết/sửa/quay lại, đủ 11 slug, tách module, chặn URL ngoài/phân hệ khác) đạt; typecheck và lint thay đổi 0 lỗi/5 cảnh báo có sẵn. Build cuối/audit/GitNexus detect và triển khai tiếp theo sẽ cập nhật khi hoàn tất. Chưa sửa dữ liệu SRG.
+- 5 bài kiểm thử URL chạy source thật (giữ bộ lọc, chi tiết/sửa/quay lại, đủ 11 slug, tách module, chặn URL ngoài/phân hệ khác) đạt; typecheck và lint thay đổi 0 lỗi/5 cảnh báo có sẵn. Build cuối/audit strict/GitNexus detect và triển khai đều đã hoàn tất như ghi dưới. Chưa sửa dữ liệu SRG.
 
 ### Triển khai bản ngữ cảnh 2ee3ea8
 
@@ -82,3 +82,16 @@ Code đã push nhánh fix/LV-03-employee-request-ui; GitNexus detect staged 19 f
 Deploy tại source VPS hiện tại lúc **12:50:05 ngày 05/12/2026 (UTC+7)**, không clone source và không migration/restart API. Web build biên dịch 109s, TypeScript 58s, sinh static đủ 103 trang, web container chạy; health database/Redis/worker up và login HTTP 200. Script deploy-lv-personal-2ee3ea8.sh, log lv-personal-2ee3ea8-build.log, marker lv-personal-2ee3ea8.done. Giữ rollback-lv-personal-2ee3ea8/web-next tới khi nghiệm thu UI; ổ còn **8,5GB, dùng 88%** khi giữ backup build. Source dự phòng cũ/DB dump/storage vẫn giữ.
 
 Safari riêng tư UUID 8D01EE3E-05AF-4EF9-BE03-A6F2F1550707 còn trang home cũ của browserqfl; tải lại sau deploy chuyển `/login?redirectTo=%2Fuser`. Phiên đã hết hạn, chưa kiểm chứng bản mới bằng browserqfl production. Đã hỏi người dùng tự đăng nhập lại bằng mật khẩu họ đặt; không đăng nhập admin thay, không reset mật khẩu, không tạo tài khoản khác. Kiểm thử Safari local nêu trên đã đạt. API4206/web3206 và tab local do agent mở đã dừng/đóng.
+
+### Nghiệm thu Safari production sau đăng nhập lại — đạt
+
+Người dùng báo đã đăng nhập; kiểm tra đúng Safari riêng tư browserqfl, hồ sơ QA First Login Browser / QA-FIRST-0512, trên code live 2ee3ea8:
+
+1. Từ Trang chủ bấm sidebar Đơn từ → `/user?customMenu=approval-approval`, giữ sidebar cá nhân Công/Đơn từ/Hồ sơ, một tab Tất cả (1), đúng hồ sơ và bản nháp GT-2026-000001. Không hiện hộp duyệt tại điểm vào cá nhân.
+2. Lọc GT-2026-000001 → mở chi tiết → tab Quy trình duyệt (đơn nháp chưa gửi) → mở Sửa: vẫn sidebar cá nhân, back giữ đủ mã tìm kiếm/năm/kiểu xem. Form giữ giờ vào 08:00/giờ ra 17:00. Không sửa dữ liệu; bấm HỦY BỎ về chi tiết, Đóng về đúng bộ lọc cá nhân.
+3. Tạo nhanh → Đơn từ: đọc đủ 10 mẫu + đề xuất, tất cả href giữ back cá nhân. Mở form nghỉ trống, xem khung cá nhân và HỦY BỎ về đúng bộ lọc; không lưu hoặc gửi đơn.
+4. Bảng chức năng → HRM/Đơn từ mở `/user/requests?box=mine` với sidebar phân hệ, hai hộp cá nhân (1)/được giao duyệt (0) riêng. Từ Trang chủ bấm Đơn từ lại trở về đúng khu cá nhân. Kết thúc để danh sách cá nhân không lọc cho người dùng.
+
+Lượt nghiệm thu production này không tạo/lưu/gửi/duyệt đơn, không đổi mật khẩu/quyền và không tác động SRG. Luồng lưu đã thử trên Safari local bằng bản nháp thử, không nói đã lưu production ở bản sửa ngữ cảnh. Không suy ra việc có menu phân hệ là được cấp quyền quản trị.
+
+Sau nghiệm thu đã dọn duy nhất `/opt/helios-office-test/rollback-lv-personal-2ee3ea8` (891MB build tái tạo được). Giữ source đang chạy, source dự phòng cũ, DB dumps và storage. Health sau dọn database/Redis/worker up, web `/login` HTTP200; ổ trống **9,3GB, dùng 86%** lúc 12:56. Không còn chờ đăng nhập hoặc việc triển khai cho bản sửa này.
