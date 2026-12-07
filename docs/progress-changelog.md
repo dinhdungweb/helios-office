@@ -10,6 +10,14 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ## 2026-12-07
 
+
+### AT-32 / AT-34 / AT-35 / LV-27 — Đã push và triển khai VPS157
+
+- Code `a32d9d4` đã push nhánh `feat/AT-35-leave-policies`, source VPS cập nhật tại chỗ từ `27368c9`; backup DB/SHA/API/web runtime, không clone source.
+- Áp4migration bổ sung, Prisma up-to-date, API và web webpack/TypeScript đạt; web khởi động14:23:05 +07. Health DB/Redis/worker up, login200, policy/reports chưa đăng nhập401.
+- Safari production Admin đã mở bảng phép9hồ sơ, Cài đặt + lịch tháng, Máy chấm0/form/loại máy và Import; HỦY không lưu. Không ghi dữ liệu QA/chính sách hoặc thay tài khoản production. Dọn riêng webpack cache tái tạo được, còn9,3GB/86%; backup runtime+DB46MB giữ lại.
+- Phạm vi smoke và giới hạn: [báo cáo triển khai](test-reports/2026-12-07-attendance-leave-vps-deploy.md). AT-32/35 giữ partial cho các kết quả Trial/cloud chưa đối chứng; không còn chờ deploy/đăng nhập.
+
 ### AT-35 / LV-27 — Safari E2E ứng phép và khấu trừ đã đạt
 
 - NP51 gửi/giữ4/duyệt dùng4 trênquỹ3+ứng2, còn1; tắtứngbịchặn4>3, tính lại khôngtrùng, hủydơntrảphép. NP52 khônglương1ngày: pendingkhôngtrừ; approveworker tựtrừ0,5→2,5; tính lại2lầngiữ; cancelworker tựvề3. Mọi ghi qua Safari, không API/DB thayUI.
