@@ -945,7 +945,7 @@ modules:
         api: ["GET /leave-policy", "GET /leave-policy/options", "PUT /leave-policy"]
         ui: [/user/attendance/settings/leave]
         status: partial
-        note: "07/12 Safari local lưu/reload policyQA, 3→4 tính lại không trùng/day15→2/khôi phục4/xóaQA→3; desktop605CSSpx/menu/tab/hidden fields/common picker đạt. Đã sửa nhãn và engine thưởng theo tháng phát sinh phép từ mẫu trực tiếp, chu kỳ và header mobile. 93test leave/typecheck/build/lint/audit strict. 07/12 E2E ứng-khấu trừ có HĐ đã đạt Safari: giữ4/duyệtused4/ứng2 còn1, offứng chặn; worker trừ0,5 khôngtrùng và cancel hoàn về3. Còn đối chiếu kết quả priority/long-unpaid/thâm niên Trial. 07/12 đã push/deploy a32d9d4 lên VPS157, health và Safari smoke đạt; xem docs/test-reports/2026-12-06-leave-policy-settings.md."
+        note: "07/12 Safari local lưu/reload policyQA, 3→4 tính lại không trùng/day15→2/khôi phục4/xóaQA→3; desktop605CSSpx/menu/tab/hidden fields/common picker đạt. Đã sửa nhãn và engine thưởng theo tháng phát sinh phép từ mẫu trực tiếp, chu kỳ và header mobile. 93test leave/typecheck/build/lint/audit strict. 07/12 E2E ứng-khấu trừ có HĐ đã đạt Safari: giữ4/duyệtused4/ứng2 còn1, offứng chặn; worker trừ0,5 khôngtrùng và cancel hoàn về3. Lỗi chuột chọn nhiều do blur đã tái hiện/sửa AssignmentMultiSelect, Safari local các nhóm và hồi quy phân ca đạt, chờ deploy hotfix. Còn đối chiếu kết quả priority/long-unpaid/thâm niên Trial. 07/12 đã push/deploy a32d9d4 lên VPS157, health và Safari smoke đạt; xem docs/test-reports/2026-12-06-leave-policy-settings.md."
         depends: [AT-34, LV-13, LV-14]
 
 

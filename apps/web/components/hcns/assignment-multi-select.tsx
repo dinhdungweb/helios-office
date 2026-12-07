@@ -9,14 +9,29 @@ export function AssignmentMultiSelect({ label, options, value, onChange, disable
   useFloatingMenu(open, anchor, menu, undefined);
   useEffect(() => {
     if (!open) return;
-    const outside = (event: PointerEvent) => { if (!anchor.current?.contains(event.target as Node)) setOpen(false); };
-    document.addEventListener("pointerdown", outside); return () => document.removeEventListener("pointerdown", outside);
+    // Label clicks briefly blur the search before focusing their checkbox. Close on the next actual focus target instead.
+    const outside = (event: Event) => { if (!anchor.current?.contains(event.target as Node)) setOpen(false); };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen(false);
+      trigger.current?.focus();
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    document.addEventListener("keydown", escape, true);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+      document.removeEventListener("keydown", escape, true);
+    };
   }, [open]);
   const toggle = (key: string) => {
     const specials = ["off", "cancel", "auto"];
     onChange(value.includes(key) ? value.filter(v => v !== key) : shifts && specials.includes(key) ? [key] : [...(shifts ? value.filter(v => !specials.includes(v)) : value), key]);
   };
-  return <div className={styles.multiSelect} ref={anchor} onKeyDown={e => { if(e.key === "Escape") { e.preventDefault(); setOpen(false); trigger.current?.focus(); } }} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
+  return <div className={styles.multiSelect} ref={anchor}>
     <div className={styles.chipControl}>
       <div className={styles.chips}>{value.map(v => <span key={v}>{options.find(o => o.value === v)?.label ?? v}<button type="button" aria-label={`Bỏ ${options.find(o => o.value === v)?.label ?? v}`} disabled={disabled} onClick={() => toggle(v)}><X size={12} /></button></span>)}</div>
       <button ref={trigger} type="button" aria-label={label} aria-expanded={open} aria-controls={id} disabled={disabled} onClick={() => setOpen(v => !v)}>{!value.length ? (shifts ? "Chọn ca" : label) : ""}<CaretDown size={15} /></button>

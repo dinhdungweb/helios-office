@@ -11,6 +11,22 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 ## 2026-12-07
 
 
+### AT-35 / AT-31 — Đính chính kiểm thử và sửa lỗi chuột ở chọn nhiều
+
+- Đã tái hiện production bằng tọa độ chuột: bấm chữ Back Office làm menu đóng trước khi chọn. Kiểm tra checkbox qua truy cập phần tử trước đó bỏ sót chuỗi blur; kết luận ban đầu “chọn được” chưa xác nhận được thao tác chuột.
+- Chỉ sửa AssignmentMultiSelect: đóng theo focusin ra ngoài và pointerdown, bỏ onBlur đóng sớm; Escape bắt ở document khi mở để hoạt động cả khi Safari đưa focus về body. Impact3caller/4flow HIGH đã cảnh báo, có hồi quy phân ca.
+- Safari local bằng chuột đạt phòng ban2mục/vị trí/chức vụ/nhân sự/hợp đồng tính phép/hợp đồng ứng/lý do khấu trừ. Xong/Escape/Tab ra ngoài/bấm ngoài đạt. Phân ca chọn PhòngHCNS, HC+CA2 rồi Nghỉ tuần thay2ca đạt; không lưu policy/plan.
+- Lint, webpack build cuối và typecheck sau khi Next tái tạo types đều đạt; audit strict đạt. Chưa push/deploy bản sửa ở mốc này. [Báo cáo](test-reports/2026-12-07-leave-policy-pointer-selection.md).
+
+
+### AT-35 — Kiểm tra ban đầu qua truy cập phần tử (đã đính chính ở mục trên)
+
+- Safari Admin: “Ngày được bắt đầu tính phép” chọn phương án hợp đồng đầu tiên bằng chuột được; loại hợp đồng/chức vụ chọn checkbox và giữ chip được; danh mục vị trí có4giá trị.
+- Các công tắc ứng, thai sản, nghỉ không lương dài hạn, khấu trừ, phép thưởng và giới hạn lũy kế đều bật được, xuất hiện trường phụ. Không bấm CẬP NHẬT; đã HỦY các lựa chọn thử.
+- Riêng Cấp bậc áp dụng trống. Đã mở trang `/admin/settings/job-levels` bằng Admin, xác nhận “Không tìm thấy kết quả nào”; API options lấy từ JobLevel thật, không tự tạo hay sao chép5bậc mẫu Trial. Trial đã mở đúng màn và danh sách cấp bậc, chỉ xem.
+- Chưa tái hiện lỗi chọn ở các ô đã thử; cần user chỉ rõ tên ô khác nếu có. Không sửa code, quyền, cấu hình đã lưu hoặc deploy. AT35 giữ partial cho các giới hạn đã ghi trước đó.
+
+
 ### AT-32 / AT-34 / AT-35 / LV-27 — Đã push và triển khai VPS157
 
 - Code `a32d9d4` đã push nhánh `feat/AT-35-leave-policies`, source VPS cập nhật tại chỗ từ `27368c9`; backup DB/SHA/API/web runtime, không clone source.
