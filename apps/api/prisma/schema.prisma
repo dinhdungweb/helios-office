@@ -379,6 +379,7 @@ model Employee {
   approvalAssignments       ApprovalAssignee[]
   leaveBalances             LeaveBalance[]
   leaveManualEntries        LeaveManualEntry[]
+  leavePolicyStates         LeavePolicyState[]
   payrollItems              PayrollItem[]
   payrollCycleMemberships   PayrollCycleMember[]
   payrollSecondaryAssignments PayrollSecondaryAssignment[]
@@ -1707,6 +1708,28 @@ model LeaveManualEntry {
   updatedAt DateTime @updatedAt
   @@index([employeeId, year])
   @@index([effectiveDate, deletedAt])
+}
+
+// AT-35: versioned company rules; generated ledger entries remain separate from manual grants.
+model LeavePolicySettings {
+  id              String   @id @default("default")
+  monthlyStartDay Int      @default(1)
+  policies        Json
+  revision        Int      @default(1)
+  updatedAt       DateTime @updatedAt
+}
+
+model LeavePolicyState {
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  year       Int
+  revision   Int
+  asOf       String
+  entries    Json
+  closing    Json
+  updatedAt  DateTime @updatedAt
+
+  @@id([employeeId, year])
 }
 
 model PayrollTemplate {

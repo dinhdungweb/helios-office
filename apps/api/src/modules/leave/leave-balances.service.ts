@@ -1,4 +1,5 @@
-import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { LeavePolicySettingsService } from "./leave-policy-settings.service";
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from "@nestjs/common";
 import { Prisma, type LeaveBalance } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
@@ -51,7 +52,8 @@ export class LeaveBalancesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
-    private readonly dataScope: DataScopeService
+    private readonly dataScope: DataScopeService,
+    @Optional() private readonly policySettings?: LeavePolicySettingsService
   ) {}
 
   // Writes one ledger row. With a sourceKey the entry is written once per balance (job reruns).
@@ -98,9 +100,11 @@ export class LeaveBalancesService {
     return [...held.values()].filter((item) => item.amount !== 0);
   }
 
-  async available(tx: Client, employeeId: string, leaveTypeId: string, year: number) {
+  async available(tx: Client, employeeId: string, leaveTypeId: string, year: number, requestDate?: string) {
     const balance = await tx.leaveBalance.findUnique({ where: { employeeId_leaveTypeId_year: { employeeId, leaveTypeId, year } } });
-    return availableOf(totalsOf(balance));
+    const type = await tx.leaveType.findUnique({ where: { id: leaveTypeId } });
+    const advance = type?.code === ANNUAL_LEAVE_CODE ? await this.policySettings?.advance(employeeId, year, requestDate, tx) ?? 0 : 0;
+    return Math.round((availableOf(totalsOf(balance)) + advance) * 100) / 100;
   }
 
   // LV-10.
@@ -186,7 +190,7 @@ export class LeaveBalancesService {
   }
 
   // LV-13 / LV-14, run by the worker every hour; every entry has a sourceKey so reruns change nothing.
-  async tick(now = new Date()) {
+  async tick(now = new Date(), excludedEmployeeIds: string[] = []) {
     const today = companyToday(now);
     const year = Number(today.slice(0, 4));
     const month = Number(today.slice(5, 7));
@@ -194,7 +198,7 @@ export class LeaveBalancesService {
     if (!annual || annual.status !== "active") return { accrued: 0, carried: 0, expired: 0 };
 
     const employees = await this.prisma.employee.findMany({
-      where: { OR: [{ status: { in: [...WORKING_STATUSES] } }, { endDate: { gte: new Date(`${year}-01-01T00:00:00.000Z`) } }] },
+      where: { id: { notIn: excludedEmployeeIds }, OR: [{ status: { in: [...WORKING_STATUSES] } }, { endDate: { gte: new Date(`${year}-01-01T00:00:00.000Z`) } }] },
       select: { id: true, startDate: true, endDate: true }
     });
     const balances = await this.prisma.leaveBalance.findMany({ where: { leaveTypeId: annual.id, year: { in: [year - 1, year] } } });
@@ -242,6 +246,7 @@ export class LeaveBalancesService {
     ]);
     const result = new Map<string, Array<Record<string, unknown>>>();
     for (const employeeId of employeeIds) {
+      const advance = await this.policySettings?.advance(employeeId, year) ?? 0;
       result.set(
         employeeId,
         types.map((type) => {
@@ -250,7 +255,8 @@ export class LeaveBalancesService {
           return {
             leaveType: { id: type.id, code: type.code, name: type.name },
             ...totals,
-            available: availableOf(totals),
+            available: Math.round((availableOf(totals) + (type.code === ANNUAL_LEAVE_CODE ? advance : 0)) * 100) / 100,
+            advanceAvailable: type.code === ANNUAL_LEAVE_CODE ? advance : 0,
             carryOverExpiresAt: balance?.carryOverExpiresAt?.toISOString().slice(0, 10) ?? null
           };
         })

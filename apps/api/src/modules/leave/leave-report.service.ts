@@ -1,8 +1,11 @@
+import { LeavePolicyAccrualService } from "./leave-policy-accrual.service";
+import { LeavePolicySettingsService } from "./leave-policy-settings.service";
 import {
   BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { createHash, randomUUID } from "node:crypto";
@@ -64,6 +67,8 @@ export class LeaveReportService {
     private readonly scopes: DataScopeService,
     private readonly balances: LeaveBalancesService,
     private readonly audit: AuditService,
+    @Optional() private readonly policyAccrual?: LeavePolicyAccrualService,
+    @Optional() private readonly policySettings?: LeavePolicySettingsService,
   ) {}
   async list(user: AuthenticatedUser, query: LeaveReportQueryDto) {
     const rows = await this.load(
@@ -244,7 +249,16 @@ export class LeaveReportService {
           ...leavePeriod(movements, year, query.month, person),
         };
       })
-      .filter(
+;
+    if (this.policySettings) {
+      const config = await this.policySettings.configuration();
+      if (config.policies.some(p => p.advanceEnabled)) for (const row of rows) {
+        const advance = await this.policySettings.advance(row.employee.id, year);
+        row.advance = Math.round((row.advance + advance) * 100) / 100;
+        row.remaining = Math.round((row.remaining + advance) * 100) / 100;
+      }
+    }
+    const filtered = rows      .filter(
         (r) =>
           (!q ||
             `${r.code} ${r.fullName}`.toLocaleLowerCase("vi").includes(q)) &&
@@ -253,7 +267,7 @@ export class LeaveReportService {
     const sort = query.sort ?? "fullName";
     if (!Object.hasOwn(REPORT_FIELDS, sort) && sort !== "department")
       throw new BadRequestException("Cột sắp xếp không hợp lệ.");
-    return rows.sort((a, b) => {
+    return filtered.sort((a, b) => {
       const x =
           sort === "department"
             ? a.employee.department.name
@@ -587,6 +601,7 @@ export class LeaveReportService {
   }
   async recalculate(user: AuthenticatedUser, employeeId: string, year: number) {
     await this.allowed(user, employeeId, true);
+    if (await this.policyAccrual?.recalculate(employeeId, year, { accountId: user.account!.id, employeeId: user.account?.employeeId ?? null })) return { employeeId, year };
     const day = today(),
       currentYear = Number(day.slice(0, 4));
     if (year > currentYear)

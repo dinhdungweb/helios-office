@@ -36,7 +36,7 @@ export class LeavePreviewController {
     const remaining = payload.deductsBalance
       ? await Promise.all(
           [...unitsByYear(payload.days)].map(async ([year, amount]) => {
-            const available = await this.balances.available(this.prisma, employeeId, leaveType.id, year);
+            const available = await this.balances.available(this.prisma, employeeId, leaveType.id, year, payload.days.filter(day => Number(day.date.slice(0, 4)) === year).map(day => day.date).sort().at(-1));
             return { year, available, afterRequest: Math.round((available - amount) * 100) / 100 };
           })
         )

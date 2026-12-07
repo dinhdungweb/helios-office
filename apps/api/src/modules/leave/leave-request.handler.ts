@@ -221,7 +221,8 @@ export class LeaveRequestHandler implements RequestTypeHandler<LeavePayload>, On
 
   private async assertBalance(tx: Tx, employeeId: string, leaveTypeId: string, name: string, days: LeaveDay[]) {
     for (const [year, amount] of unitsByYear(days)) {
-      const available = await this.balances.available(tx, employeeId, leaveTypeId, year);
+      const requestDate = days.filter(day => Number(day.date.slice(0, 4)) === year).map(day => day.date).sort().at(-1);
+      const available = await this.balances.available(tx, employeeId, leaveTypeId, year, requestDate);
       if (amount > available) {
         throw new BadRequestException(`Không đủ ${name.toLocaleLowerCase("vi")} năm ${year}: còn ${available} ngày, đơn cần ${amount} ngày.`);
       }

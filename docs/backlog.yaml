@@ -942,8 +942,10 @@ modules:
       - id: AT-35
         title: Cài đặt phép theo đối tượng và thời gian áp dụng như Trial
         phase: 9
-        status: todo
-        note: "Trial có nhóm cài đặt theo thời gian/phòng ban/vị trí/chức vụ/cấp bậc/người, hợp đồng, chu kỳ, thâm niên, lũy kế và ứng phép. Hiện engine dùng quy tắc cố định LV13/14; cần nối toàn bộ chính sách thật trước khi hiển thị form tùy chỉnh."
+        api: ["GET /leave-policy", "GET /leave-policy/options", "PUT /leave-policy"]
+        ui: [/user/attendance/settings/leave]
+        status: partial
+        note: "07/12 Safari local lưu/reload policyQA, 3→4 tính lại không trùng/day15→2/khôi phục4/xóaQA→3; desktop605CSSpx/menu/tab/hidden fields/common picker đạt. Đã sửa nhãn và engine thưởng theo tháng phát sinh phép từ mẫu trực tiếp, chu kỳ và header mobile. 93test leave/typecheck/build/lint/audit strict. Còn đối chiếu kết quả priority/long-unpaid/thâm niên và E2E ứng-khấu trừ có HĐ. Chưa push/deploy; xem docs/test-reports/2026-12-06-leave-policy-settings.md."
         depends: [AT-34, LV-13, LV-14]
 
 

@@ -55,7 +55,7 @@ export function AttendanceSettingsMobileNavigation({ activeItem }: { activeItem:
           <button aria-label="Đóng menu cài đặt chấm công" className="personnel-settings-mobile-backdrop" type="button" onClick={() => setIsOpen(false)} />
           <aside aria-label="Menu cài đặt chấm công" aria-modal="true" className="personnel-settings-mobile-drawer" id="attendance-settings-mobile-drawer" role="dialog">
             <header>
-              <a href={ATTENDANCE_SETTINGS_BACK}>
+              <a href={activeItem === "leave" ? "/user/attendance/leave-balances" : ATTENDANCE_SETTINGS_BACK}>
                 <CaretLeft size={17} weight="duotone" aria-hidden="true" />
                 Quay lại phân hệ
               </a>

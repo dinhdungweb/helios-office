@@ -71,7 +71,22 @@ export function leaveSnapshot(
     }
   };
   for (const m of events) {
-    if (m.field === "entitled") {
+    if (
+      m.field === "entitled" &&
+      (m.category === "annual" || m.category === "seniority")
+    ) {
+      (m.category === "annual" ? annual : seniority).total += m.amount;
+    } else if (
+      m.field === "expired" &&
+      ["annual", "seniority", "carryover"].includes(m.category ?? "")
+    ) {
+      (m.category === "carryover"
+        ? carryover
+        : m.category === "seniority"
+          ? seniority
+          : annual
+      ).expired += m.amount;
+    } else if (m.field === "entitled") {
       let deltaBonus = 0;
       if (m.seniorityEligible !== false && person) {
         eligible += m.amount;

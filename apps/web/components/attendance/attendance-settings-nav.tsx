@@ -3,7 +3,7 @@ import { CaretDown, CaretRight, GearSix, Package } from "@/lib/icons";
 // Settings of the "Công" module, laid out like 1Office's Timekeeping → Settings: general settings
 // (shifts, GPS/Wifi places, holidays, approval) and object settings (timekeeping; leave later).
 
-export type AttendanceSettingsItem = "shifts" | "locations" | "holidays" | "approval" | "timekeeping";
+export type AttendanceSettingsItem = "shifts" | "locations" | "holidays" | "approval" | "timekeeping" | "leave";
 
 export const ATTENDANCE_SETTINGS_BACK = "/user/attendance/timesheet";
 
@@ -16,7 +16,7 @@ const generalItems: Array<{ key: AttendanceSettingsItem; href: string; label: st
 
 const objectItems: Array<{ key: AttendanceSettingsItem | "leave" | "compensatory"; href?: string; label: string }> = [
   { key: "timekeeping", href: "/user/attendance/settings/timekeeping", label: "Chấm công" },
-  { key: "leave", label: "Nghỉ phép" },
+  { key: "leave", href: "/user/attendance/settings/leave", label: "Nghỉ phép" },
   { key: "compensatory", label: "Nghỉ bù" }
 ];
 
@@ -30,7 +30,7 @@ export function AttendanceSettingsNav({ activeItem, idPrefix, label }: { activeI
           <CaretDown size={16} weight="duotone" aria-hidden="true" />
         </h2>
         <div>
-          {generalItems.map((item) => (
+          {generalItems.filter(item => activeItem !== "leave" || ["shifts", "locations"].includes(item.key)).map((item) => (
             <a aria-current={item.key === activeItem ? "page" : undefined} className={item.key === activeItem ? "is-current" : undefined} href={item.href} key={item.key}>
               {item.label}
             </a>

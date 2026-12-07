@@ -1,3 +1,6 @@
+import { LeavePolicySettingsService } from "./leave-policy-settings.service";
+import { LeavePolicyAccrualService } from "./leave-policy-accrual.service";
+import { LeavePolicyController } from "./leave-policy.controller";
 import { LeaveReportController } from "./leave-report.controller";
 import { LeaveReportService } from "./leave-report.service";
 import { LeaveReportImportHandler, LeaveReportExportHandler } from "./leave-report-transfer.handler";
@@ -17,8 +20,8 @@ import { LeaveTypesService } from "./leave-types.service";
 // with the approval engine's RequestTypeRegistry on init.
 @Module({
   imports: [AuthModule, ApprovalsModule, AttendanceCalculationModule],
-  controllers: [LeaveReportController, LeaveTypesController, LeaveBalancesController, LeavePreviewController],
-  providers: [LeaveReportService, LeaveReportImportHandler, LeaveReportExportHandler, LeaveTypesService, LeaveBalancesService, LeaveScheduleService, LeaveRequestHandler],
-  exports: [LeaveBalancesService, LeaveReportService]
+  controllers: [LeavePolicyController, LeaveReportController, LeaveTypesController, LeaveBalancesController, LeavePreviewController],
+  providers: [LeavePolicySettingsService, LeavePolicyAccrualService, LeaveReportService, LeaveReportImportHandler, LeaveReportExportHandler, LeaveTypesService, LeaveBalancesService, LeaveScheduleService, LeaveRequestHandler],
+  exports: [LeaveBalancesService, LeaveReportService, LeavePolicyAccrualService]
 })
 export class LeaveModule {}

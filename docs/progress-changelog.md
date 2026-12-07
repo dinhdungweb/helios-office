@@ -8,6 +8,14 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 - Ghi rõ phạm vi, file/module chính, trạng thái kiểm tra và việc tiếp theo.
 - Những phần chưa hoàn tất phải ghi là `Chưa xong` hoặc `Tiếp theo` để tránh nhầm là đã chạy thật.
 
+## 2026-12-07
+
+### AT-35 — Đã kiểm tra lưu và tính lại chính sách nghỉ phép trên Safari
+
+- Lưu/reload policy chỉQA_CALC; số dư3→4, tính lại không trùng; day15→2; phục hồi4; xóa policy và tính lại→3. Thử thưởng1/3tháng theo tháng phát sinh phép cũng3→4→gỡ về3. Mọi thay đổi nghiệp vụ QA qua UI localhost, không thay bằng API/DB, không ghi Trial/SRG/prod.
+- Đọc thêm liên tục thưởng/tái tuyển trên Trial, sửa nhãn và engine thưởng theo tháng phát sinh phép. Sửa chu kỳ cắt12/Cùng năm và avatar xuống dòng trên mobile. Desktop/605CSSpx/menu/tab/trường ẩn, cài đặt cũ và lịch tháng bảng công đã xem; trả zoom100%.
+- 93test leave/typecheck/build/lint/audit strict; migration dev đã áp. AT35 partial cho các kết quả nghiệp vụ Trial chưa thể quan sát và E2E ứng/khấu trừ với hợp đồng; chưa push/deploy. [Báo cáo](test-reports/2026-12-06-leave-policy-settings.md).
+
 ## 2026-12-05
 
 ### AT-32 — Máy chấm theo Trial trực tiếp, đã nghiệm thu local
@@ -1574,3 +1582,8 @@ Phạm vi Safari: mở/hủy13form, HanetQA tạo/sửa, AND/OR, modal tác vụ
 ## 2026-12-05 — AT-34 Ngày nghỉ quản trị
 
 Đối chiếu Trial Admin trực tiếp và thực hiện bảng phép năm/tháng, grouped header22cột, pager, lọc, sửa multirow, tính lại từng hồ sơ, Import ánh xạ và lịch sử, Export cùng phạm vi. Safari localhost đã thử cộng/trừ/future/lưu lại/hoàn tác QA, tháng1/tháng12, lọcSRG, Export1dòng; modal605CSSpx đã sửa footer. Các dòng QA đã hoàn tác về3ngày. 62test leave+3workbook, typecheck/build/lint/audit strict đạt. Sau user duyệt upload, Import1/1 số dư3→6, reimport1/1 vẫn6/1dòng, xóa qua form→về3; giữ2lịch sử QA. AT35 chính sách thật chưa triển khai, nút Cài đặt tắt. Chưa push/deploy. Phạm vi và khác biệt chi tiết: [báo cáo](test-reports/2026-12-05-admin-leave-report-trial.md).
+
+
+## 2026-12-06 — AT-35 Cài đặt chính sách nghỉ phép (chưa nghiệm thu Safari)
+
+Đã đối chiếu Trial Admin trực tiếp, hiện thực settings version/scope/audit, quy tắc hợp đồng–chu kỳ–thâm niên–lũy kế–ứng–khấu trừ, sổ cái tự động riêng và worker; UI nối API thật. 92test/7suite leave, API typecheck/web build/lint/audit strict đạt. Source local đã áp, hai bảng mới0setting/0state. Phiên Safari admin hết hạn, đã hỏi user đăng nhập lại, đang chờ; chưa lưu cấu hình hay nghiệm thu UI. Chưa commit/push/deploy. [Báo cáo và bước tiếp tục](test-reports/2026-12-06-leave-policy-settings.md).

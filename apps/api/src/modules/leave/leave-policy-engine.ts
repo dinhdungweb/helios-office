@@ -1,0 +1,716 @@
+import { accrualTarget } from "./leave-rules";
+import {
+  defaultLeavePolicy,
+  type LeavePolicyConfiguration,
+  type LeavePolicyRule,
+  type PolicyPerson,
+  type PolicyAutomaticEntry,
+  type PolicyMovement,
+  type PolicyOpening,
+} from "./leave-policy.types";
+
+const round = (n: number) => Math.round(n * 100) / 100;
+export const monthEnd = (month: string) => {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+};
+export const monthAdd = (date: string, count: number) => {
+  const [y, m] = date.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1 + count, 1)).toISOString().slice(0, 7);
+};
+const monthsBetween = (from: string, to: string) =>
+  (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 +
+  Number(to.slice(5, 7)) -
+  Number(from.slice(5, 7));
+const addMonths = (date: string, n: number) => {
+  const m = monthAdd(date, n);
+  return `${m}-${String(Math.min(Number(date.slice(8, 10)), Number(monthEnd(m).slice(8, 10)))).padStart(2, "0")}`;
+};
+export function policyFor(
+  config: LeavePolicyConfiguration,
+  person: PolicyPerson,
+  month: string,
+) {
+  return (
+    config.policies
+      .filter(
+        (p) =>
+          p.from <= month &&
+          (!p.to || p.to >= month) &&
+          (!p.departments.length ||
+            p.departments.some((id) => person.departmentIds.includes(id))) &&
+          (!p.positions.length ||
+            (!!person.positionId && p.positions.includes(person.positionId))) &&
+          (!p.titles.length ||
+            (!!person.titleId && p.titles.includes(person.titleId))) &&
+          (!p.levels.length ||
+            (!!person.levelId && p.levels.includes(person.levelId))) &&
+          (!p.employees.length || p.employees.includes(person.id)),
+      )
+      .at(-1) ?? null
+  );
+}
+export function contractMatches(
+  c: PolicyPerson["contracts"][number],
+  types: string[],
+) {
+  return (
+    !types.length ||
+    types.includes(c.type) ||
+    (!!c.typeId && types.includes(c.typeId))
+  );
+}
+function sourceDate(source: string, person: PolicyPerson, p: LeavePolicyRule) {
+  if (source === "hire") return person.start;
+  if (source === "official") return person.official;
+  return (
+    person.contracts
+      .filter((c) =>
+        source.startsWith("contract:")
+          ? c.typeId === source.slice(9) || c.type === source.slice(9)
+          : contractMatches(c, p.contractTypes),
+      )
+      .map((c) => c.start)
+      .sort()[0] ?? null
+  );
+}
+function tenureYears(person: PolicyPerson, p: LeavePolicyRule, date: string) {
+  let start = sourceDate(p.senioritySource, person, p);
+  if (!start) return 0;
+  const hires = person.employment
+    .filter((e) => e.kind === "hire" && e.date <= date)
+    .map((e) => e.date)
+    .sort();
+  if (p.rehireMode === "restart") {
+    const latest = hires.at(-1) ?? person.start;
+    if (latest > start) start = latest;
+  }
+  if (
+    p.rehireMode !== "restart" &&
+    p.senioritySource === "hire" &&
+    hires.length
+  )
+    start = hires[0] < start ? hires[0] : start;
+  let gap = 0;
+  if (p.rehireMode === "exclude_gap")
+    for (const end of person.employment.filter(
+      (e) => e.kind === "termination" && e.date <= date,
+    )) {
+      const next = hires.find((h) => h > end.date);
+      if (next) gap += new Date(next).getTime() - new Date(end.date).getTime();
+    }
+  const adjusted = new Date(new Date(date).getTime() - gap)
+    .toISOString()
+    .slice(0, 10);
+  return Math.max(
+    0,
+    Number(adjusted.slice(0, 4)) -
+      Number(start.slice(0, 4)) -
+      (adjusted.slice(5) < start.slice(5) ? 1 : 0),
+  );
+}
+export function policySeniority(
+  person: PolicyPerson,
+  p: LeavePolicyRule,
+  date: string,
+) {
+  if (!p.seniorityEnabled) return 0;
+  let years = tenureYears(person, p, date),
+    days = 0;
+  for (let i = 0; i < p.senioritySteps.length; i++) {
+    const step = p.senioritySteps[i];
+    if (years < step.years) break;
+    years -= step.years;
+    days += step.days;
+    if (i === p.senioritySteps.length - 1)
+      days += Math.floor(years / step.years) * step.days;
+  }
+  return days;
+}
+export function policyMonth(config: LeavePolicyConfiguration, date: string) {
+  const day = Math.min(
+    config.monthlyStartDay,
+    Number(monthEnd(date.slice(0, 7)).slice(8)),
+  );
+  return Number(date.slice(8)) < day ? monthAdd(date, -1) : date.slice(0, 7);
+}
+function windowOf(config: LeavePolicyConfiguration, month: string) {
+  const start = `${month}-${String(Math.min(config.monthlyStartDay, Number(monthEnd(month).slice(8)))).padStart(2, "0")}`;
+  const next = monthAdd(month, 1),
+    finish = `${next}-${String(Math.min(config.monthlyStartDay, Number(monthEnd(next).slice(8)))).padStart(2, "0")}`;
+  return {
+    start,
+    end: new Date(new Date(finish).getTime() - 86400000)
+      .toISOString()
+      .slice(0, 10),
+  };
+}
+function cycleStart(
+  p: LeavePolicyRule,
+  date: string,
+  config: LeavePolicyConfiguration,
+) {
+  const month = policyMonth(config, date);
+  const y =
+    Number(month.slice(0, 4)) -
+    (Number(month.slice(5, 7)) < p.cycleMonth ? 1 : 0);
+  return windowOf(config, `${y}-${String(p.cycleMonth).padStart(2, "0")}`)
+    .start;
+}
+function monthlyPortion(days: number, p: LeavePolicyRule, month: string) {
+  const index = (Number(month.slice(5, 7)) - p.cycleMonth + 12) % 12;
+  return round((days * (index + 1)) / 12) - round((days * index) / 12);
+}
+function monthlyDays(p: LeavePolicyRule, month: string) {
+  return p.monthlyMode === "first" && p.annualDays >= 12
+    ? Number(month.slice(5, 7)) === p.cycleMonth
+      ? p.annualDays - 11
+      : 1
+    : monthlyPortion(p.annualDays, p, month);
+}
+function suspended(p: LeavePolicyRule, person: PolicyPerson, month: string) {
+  return person.leaves.some((l) => {
+    const enabled = l.maternity
+      ? p.maternityExcluded
+      : !l.paid &&
+        new Date(l.to).getTime() - new Date(l.from).getTime() >=
+          29 * 86400000 &&
+        p.longUnpaidExcluded;
+    if (!enabled || l.from.slice(0, 7) > month || l.to.slice(0, 7) < month)
+      return false;
+    const startCut = l.maternity
+        ? p.maternityLeaveCutoff
+        : p.longUnpaidLeaveCutoff,
+      endCut = l.maternity ? p.maternityReturnCutoff : p.longUnpaidReturnCutoff;
+    if (
+      l.from.slice(0, 7) === month &&
+      startCut !== null &&
+      Number(l.from.slice(8)) > startCut
+    )
+      return false;
+    if (
+      l.to.slice(0, 7) === month &&
+      endCut !== null &&
+      Number(l.to.slice(8)) < endCut
+    )
+      return false;
+    return true;
+  });
+}
+export function monthlyPolicyGrant(
+  config: LeavePolicyConfiguration,
+  person: PolicyPerson,
+  month: string,
+  asOf: string,
+  forecast = false,
+) {
+  const p = policyFor(config, person, month),
+    window = windowOf(config, month),
+    end = window.end,
+    start = window.start;
+  if (!p) {
+    const y = Number(month.slice(0, 4)),
+      m = Number(month.slice(5, 7)),
+      info = { startDate: person.start, endDate: person.end };
+    const previous = m > 1 ? accrualTarget(info, y, m - 1) : 0,
+      total = accrualTarget(info, y, m) - previous;
+    const seniority =
+      accrualTarget(info, y, m, 0) -
+      (m > 1 ? accrualTarget(info, y, m - 1, 0) : 0);
+    return {
+      date: `${month}-01`,
+      annual: round(total - seniority),
+      seniority,
+      bonus: 0,
+    };
+  }
+  const zero = { date: start, annual: 0, seniority: 0, bonus: 0 };
+  const anchor = sourceDate(p.startSource, person, p);
+  if (
+    !anchor ||
+    person.start > end ||
+    (person.end && person.end < start) ||
+    anchor > end
+  )
+    return zero;
+  const matching = person.contracts
+    .filter((c) => contractMatches(c, p.contractTypes))
+    .sort((a, b) => a.start.localeCompare(b.start));
+  if (
+    p.contractTypes.length &&
+    !matching.some((c) => c.start <= end && (!c.end || c.end >= start))
+  )
+    return zero;
+  const contractAnchor = p.contractTypes.length ? matching[0].start : anchor;
+  const eligible = addMonths(contractAnchor, p.minimumContractMonths);
+  let firstMonth = eligible.slice(0, 7);
+  if (
+    p.joinCutoff !== null &&
+    Number(eligible.slice(8)) >= p.joinCutoff &&
+    !(p.grantOnContractStart && p.minimumContractMonths === 0)
+  )
+    firstMonth = monthAdd(firstMonth, 1);
+  if (month < firstMonth) return zero;
+  let accrue = p.accrueFrom === "probation" ? person.start : eligible;
+  if (p.joinCutoff !== null && Number(accrue.slice(8)) >= p.joinCutoff)
+    accrue = `${monthAdd(accrue, 1)}-01`;
+  if (accrue > end) return zero;
+  if (
+    p.terminationCutoff !== null &&
+    person.end?.slice(0, 7) === month &&
+    Number(person.end.slice(8)) < p.terminationCutoff
+  )
+    return zero;
+  if (suspended(p, person, month)) return zero;
+  const last = asOf < end ? asOf : end;
+  const unpaid = person.leaves
+    .filter((l) => !l.paid && l.date >= start && l.date <= last)
+    .reduce((s, l) => s + l.units, 0);
+  if (p.maxUnpaidDays !== null && unpaid > p.maxUnpaidDays) return zero;
+  const attendance = person.attendance
+    .filter((a) => a.date >= start && a.date <= last)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const worked = attendance.reduce(
+    (s, a) => s + (a.worked > 0 ? Math.min(1, a.units) : 0),
+    0,
+  );
+  if (!forecast && p.minimumWorkedDays !== null && worked < p.minimumWorkedDays)
+    return zero;
+  let grant =
+    p.grantDay === "end"
+      ? end
+      : p.grantDay === "start"
+        ? start
+        : /^\d+$/.test(p.grantDay)
+          ? `${month}-${String(Math.min(Number(p.grantDay), Number(monthEnd(month).slice(8)))).padStart(2, "0")}`
+          : start;
+  if (/^\d+$/.test(p.grantDay) && grant < start) {
+    const next = monthAdd(month, 1);
+    grant = `${next}-${String(Math.min(Number(p.grantDay), Number(monthEnd(next).slice(8)))).padStart(2, "0")}`;
+    if (grant > end) grant = end;
+  }
+  if (p.grantDay === "worked" || p.grantDay === "actual_worked") {
+    let count = 0;
+    const threshold = p.minimumWorkedDays ?? 20;
+    const day = attendance.find((a) => {
+      count +=
+        p.grantDay === "actual_worked"
+          ? a.worked > 0
+            ? Math.min(1, a.units)
+            : 0
+          : Math.min(1, a.units + a.paidLeave);
+      return count >= threshold;
+    });
+    if (!day && !forecast) return zero;
+    grant = day?.date ?? end;
+  }
+  if (month === firstMonth && eligible > grant) grant = eligible;
+  if (
+    p.grantOnContractStart &&
+    p.minimumContractMonths === 0 &&
+    contractAnchor.slice(0, 7) === month
+  )
+    grant = contractAnchor;
+  if (grant > asOf || (person.end && grant > person.end)) return zero;
+  const months = [month];
+  if (month === firstMonth && p.previousMonths !== "discard")
+    for (let m = accrue.slice(0, 7); m < month; m = monthAdd(m, 1)) {
+      if (m >= cycleStart(p, start, config).slice(0, 7)) months.unshift(m);
+    }
+  const included = months.filter(
+    (m) =>
+      !(
+        p.previousMonths === "exclude_contract_month" &&
+        m === contractAnchor.slice(0, 7)
+      ),
+  );
+  const annual = included.reduce((s, m) => s + monthlyDays(p, m), 0),
+    seniority = included.reduce(
+      (sum, m) => sum + monthlyPortion(policySeniority(person, p, end), p, m),
+      0,
+    );
+  let bonus = 0;
+  if (p.bonusEnabled) {
+    const origin =
+      p.bonusStart === "hire" ? person.start : cycleStart(p, start, config);
+    let continuous = monthsBetween(origin, month) + 1;
+    if (p.bonusContinuity === "attendance") {
+      continuous = 0;
+      // Count consecutive periods that actually grant leave. Attendance and
+      // unpaid-day thresholds already participate in that grant decision.
+      // Disable bonuses while inspecting periods to avoid recursive awards.
+      const withoutBonuses = {
+        ...config,
+        policies: config.policies.map((rule) => ({
+          ...rule,
+          bonusEnabled: false,
+        })),
+      };
+      for (let m = month; m >= origin.slice(0, 7); m = monthAdd(m, -1)) {
+        if (
+          monthlyPolicyGrant(withoutBonuses, person, m, asOf, forecast).annual <= 0
+        )
+          break;
+        continuous++;
+      }
+    }
+    if (continuous > 0 && continuous % p.bonusEveryMonths === 0)
+      bonus = p.bonusDays;
+  }
+  return {
+    date: grant,
+    annual: round(annual),
+    seniority: round(seniority),
+    bonus,
+  };
+}
+
+export function carryExpiry(
+  p: LeavePolicyRule,
+  date: string,
+  monthlyStartDay = Number(date.slice(8)),
+) {
+  if (!p.carryExpiry) return null;
+  if (p.carryExpiry === "custom") {
+    const valid = (year: number) => {
+      const month = `${year}-${p.carryExpiryDate!.slice(0, 2)}`;
+      return `${month}-${String(Math.min(Number(p.carryExpiryDate!.slice(3)), Number(monthEnd(month).slice(8)))).padStart(2, "0")}`;
+    };
+    const year = Number(date.slice(0, 4));
+    const candidate = valid(year);
+    return candidate < date ? valid(year + 1) : candidate;
+  }
+  const [mode, value] = p.carryExpiry.split(":");
+  const n = Number(value);
+  const finishMonth = monthAdd(date, n),
+    finish = `${finishMonth}-${String(Math.min(monthlyStartDay, Number(monthEnd(finishMonth).slice(8)))).padStart(2, "0")}`;
+  let result =
+    mode === "cycle"
+      ? new Date(new Date(finish).getTime() - 86400000)
+          .toISOString()
+          .slice(0, 10)
+      : monthEnd(monthAdd(`${date.slice(0, 4)}-01`, n - 1));
+  while (result < date) result = monthEnd(monthAdd(result, 12));
+  return result;
+}
+
+// Replay actual dated manual grants/usage alongside configured grants. Automatic entries are
+// returned separately; reconciling them never rewrites a request or a manual adjustment.
+export function calculatePolicyYear(
+  config: LeavePolicyConfiguration,
+  person: PolicyPerson,
+  year: number,
+  asOf: string,
+  opening: PolicyOpening,
+  movements: PolicyMovement[],
+) {
+  const until = asOf < `${year}-12-31` ? asOf : `${year}-12-31`;
+  const entries: Record<string, PolicyAutomaticEntry> = {};
+  let annual = opening.annual,
+    seniority = opening.seniority;
+  const lots: { amount: number; expires: string | null }[] =
+    opening.carryLots?.map((l) => ({ ...l })) ??
+    (opening.carryover
+      ? [{ amount: opening.carryover, expires: opening.carryExpiry }]
+      : []);
+  const add = (
+    key: string,
+    date: string,
+    category: PolicyAutomaticEntry["category"],
+    amount: number,
+    fieldOverride?: PolicyAutomaticEntry["field"],
+  ) => {
+    if (!amount) return;
+    const field =
+      category === "carryover"
+        ? "carriedOver"
+        : category === "expired"
+          ? "expired"
+          : category === "deduction"
+            ? "used"
+            : "entitled";
+    entries[key] = {
+      date,
+      category,
+      field: fieldOverride ?? field,
+      amount: round(amount),
+    };
+  };
+  add("opening:annual", `${year}-01-01`, "annual", annual);
+  add("opening:seniority", `${year}-01-01`, "seniority", seniority);
+  add("opening:carry", `${year}-01-01`, "carryover", opening.carryover);
+  const events: { date: string; order: number; run: () => void }[] = [];
+  const consume = (amount: number) => {
+    let rest = amount;
+    for (const lot of lots.sort((a, b) =>
+      (a.expires ?? "9999").localeCompare(b.expires ?? "9999"),
+    )) {
+      const used = Math.min(Math.max(0, lot.amount), rest);
+      lot.amount -= used;
+      rest -= used;
+    }
+    const usedAnnual = Math.min(Math.max(0, annual), rest);
+    annual -= usedAnnual;
+    rest -= usedAnnual;
+    const usedSenior = Math.min(Math.max(0, seniority), rest);
+    seniority -= usedSenior;
+    rest -= usedSenior;
+    annual -= rest;
+  };
+  for (let m = 0; m <= 12; m++) {
+    const month =
+        m === 0 ? `${year - 1}-12` : `${year}-${String(m).padStart(2, "0")}`,
+      start = windowOf(config, month).start,
+      p =
+        policyFor(config, person, month) ??
+        defaultLeavePolicy("legacy", `${year}-01`);
+    if (start > until) break;
+    if (start >= `${year}-01-01` && Number(month.slice(5, 7)) === p.cycleMonth)
+      events.push({
+        date: start,
+        order: 1,
+        run: () => {
+          const carryDebt = -lots.reduce(
+            (sum, lot) => sum + Math.min(0, lot.amount),
+            0,
+          );
+          if (carryDebt) {
+            for (const lot of lots) if (lot.amount < 0) lot.amount = 0;
+            annual -= carryDebt;
+            add(`cycle:${month}:carryDebt`, start, "carryover", carryDebt);
+            add(`cycle:${month}:annualDebt`, start, "annual", -carryDebt);
+          }
+          const positive = Math.max(0, annual) + Math.max(0, seniority),
+            room = p.carryExpiry
+              ? p.carryCapEnabled
+                ? Math.max(
+                    0,
+                    p.carryCap -
+                      lots.reduce((s, l) => s + Math.max(0, l.amount), 0),
+                  )
+                : positive
+              : 0;
+          const carried = Math.min(positive, room),
+            annualTransfer = Math.min(Math.max(0, annual), carried),
+            seniorTransfer = carried - annualTransfer;
+          add(`cycle:${month}:annual`, start, "annual", -annualTransfer);
+          add(`cycle:${month}:seniority`, start, "seniority", -seniorTransfer);
+          add(`cycle:${month}:carry`, start, "carryover", carried);
+          add(
+            `cycle:${month}:expiredAnnual`,
+            start,
+            "annual",
+            Math.max(0, annual) - annualTransfer,
+            "expired",
+          );
+          add(
+            `cycle:${month}:expiredSeniority`,
+            start,
+            "seniority",
+            Math.max(0, seniority) - seniorTransfer,
+            "expired",
+          );
+          if (carried)
+            lots.push({
+              amount: carried,
+              expires: carryExpiry(p, start, config.monthlyStartDay),
+            });
+          if (annual < 0) {
+            if (!p.carryNegative) {
+              add(`cycle:${month}:negative`, start, "annual", -annual);
+              annual = 0;
+            }
+          } else annual = 0;
+          seniority = 0;
+        },
+      });
+    const grant = monthlyPolicyGrant(config, person, month, until);
+    if (grant.date >= `${year}-01-01` && grant.date <= until)
+      events.push({
+        date: grant.date,
+        order: 2,
+        run: () => {
+          annual += grant.annual + grant.bonus;
+          seniority += grant.seniority;
+          add(
+            `grant:${month}:annual`,
+            grant.date,
+            "annual",
+            grant.annual + grant.bonus,
+          );
+          add(
+            `grant:${month}:seniority`,
+            grant.date,
+            "seniority",
+            grant.seniority,
+          );
+        },
+      });
+    if (p.deductionEnabled) {
+      const from = `${month}-${String(Math.min(config.monthlyStartDay, Number(monthEnd(month).slice(8)))).padStart(2, "0")}`,
+        toMonth = monthAdd(month, 1),
+        to = `${toMonth}-${String(Math.min(config.monthlyStartDay, Number(monthEnd(toMonth).slice(8)))).padStart(2, "0")}`;
+      const through = until < to ? until : to;
+      const counted = person.leaves
+        .filter(
+          (l) =>
+            l.date >= from &&
+            l.date < to &&
+            l.date <= through &&
+            p.deductionReasons.includes(l.code),
+        )
+        .sort((a, b) => a.date.localeCompare(b.date));
+      const units = counted.reduce((s, l) => s + l.units, 0),
+        prior = counted
+          .filter((l) => l.date < `${year}-01-01`)
+          .reduce((s, l) => s + l.units, 0);
+      const amount = round(
+        (Math.floor(round(units) / p.deductionEveryDays) -
+          Math.floor(round(prior) / p.deductionEveryDays)) *
+          p.deductionDays,
+      );
+      if (amount)
+        events.push({
+          date: counted.at(-1)!.date,
+          order: 4,
+          run: () => {
+            consume(amount);
+            add(
+              `deduction:${month}`,
+              counted.at(-1)!.date,
+              "deduction",
+              amount,
+            );
+          },
+        });
+    }
+  }
+  for (const [i, e] of movements.entries())
+    if (e.date >= `${year}-01-01` && e.date <= until)
+      events.push({
+        date: e.date,
+        order: 3,
+        run: () => {
+          if (e.category === "annual" || e.category === "advance")
+            annual += e.amount;
+          else if (e.category === "seniority") seniority += e.amount;
+          else if (e.category === "carryover") {
+            const rule =
+              policyFor(config, person, policyMonth(config, e.date)) ??
+              defaultLeavePolicy("legacy", `${year}-01`);
+            lots.push({
+              amount: e.amount,
+              expires: carryExpiry(rule, e.date, config.monthlyStartDay),
+            });
+          } else if (e.category === "used") {
+            if (e.amount >= 0) consume(e.amount);
+            else annual -= e.amount;
+          } else if (e.category === "expired") {
+            consume(e.amount);
+          }
+          void i;
+        },
+      });
+  events.sort((a, b) => a.date.localeCompare(b.date) || a.order - b.order);
+  let expiredSeq = 0;
+  const expire = (day: string) => {
+    for (const lot of lots)
+      if (lot.expires && lot.expires < day && lot.amount > 0) {
+        const amount = lot.amount;
+        lot.amount = 0;
+        const at = new Date(new Date(lot.expires).getTime() + 86400000)
+          .toISOString()
+          .slice(0, 10);
+        add(`expiry:${at}:${expiredSeq++}`, at, "carryover", amount, "expired");
+      }
+  };
+  for (const event of events) {
+    expire(event.date);
+    event.run();
+  }
+  expire(until);
+  return {
+    entries,
+    closing: {
+      annual: round(annual),
+      seniority: round(seniority),
+      carryover: round(lots.reduce((s, l) => s + l.amount, 0)),
+      carryLots: lots
+        .filter((l) => Math.abs(l.amount) > 0.001)
+        .map((l) => ({ amount: round(l.amount), expires: l.expires })),
+      carryExpiry:
+        lots
+          .filter((l) => l.amount > 0 && l.expires)
+          .map((l) => l.expires!)
+          .sort()[0] ?? null,
+    },
+  };
+}
+
+export function policyAdvance(
+  config: LeavePolicyConfiguration,
+  person: PolicyPerson,
+  asOf: string,
+  requestedDate = asOf,
+) {
+  const p = policyFor(config, person, policyMonth(config, asOf));
+  if (
+    !p?.advanceEnabled ||
+    (p.blockAdvanceOnTermination && person.hasTermination)
+  )
+    return 0;
+  const contract = person.contracts
+    .filter(
+      (c) =>
+        c.start <= asOf &&
+        (!c.end || c.end >= asOf) &&
+        contractMatches(c, p.advanceContracts),
+    )
+    .sort((a, b) => a.start.localeCompare(b.start))[0];
+  if (!contract || addMonths(contract.start, p.advanceMinimumMonths) > asOf)
+    return 0;
+  if (p.advanceMode === "custom") return p.advanceDays;
+  const start = cycleStart(p, asOf, config),
+    index = monthsBetween(start, policyMonth(config, asOf)),
+    endIndex =
+      p.advanceMode === "half"
+        ? (Math.floor(index / 6) + 1) * 6 - 1
+        : p.advanceMode === "quarter"
+          ? (Math.floor(index / 3) + 1) * 3 - 1
+          : 11;
+  const until =
+    p.advanceMode === "future"
+      ? requestedDate
+      : windowOf(config, monthAdd(start, endIndex)).end;
+  const currentMonth = policyMonth(config, asOf),
+    futureCurrent = monthlyPolicyGrant(
+      config,
+      person,
+      currentMonth,
+      windowOf(config, currentMonth).end,
+      true,
+    ),
+    current = monthlyPolicyGrant(config, person, currentMonth, asOf);
+  let days = round(
+    (futureCurrent.date <= until
+      ? futureCurrent.annual + futureCurrent.seniority
+      : 0) -
+      current.annual -
+      current.seniority,
+  );
+  for (
+    let m = monthAdd(currentMonth, 1);
+    m <= policyMonth(config, until) && m <= monthAdd(start, 11);
+    m = monthAdd(m, 1)
+  ) {
+    const grant = monthlyPolicyGrant(
+      config,
+      person,
+      m,
+      windowOf(config, m).end,
+      true,
+    );
+    if (grant.date <= until) days += grant.annual + grant.seniority;
+  }
+  return Math.max(0, round(days));
+}

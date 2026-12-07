@@ -491,14 +491,12 @@ export function LeaveReportBoard({
             <List size={15} />
             {data.month ? "Xem theo năm" : "Xem theo tháng"}
           </Link>
-          <button
-            type="button"
-            disabled
-            aria-label="Cài đặt phép chưa được hỗ trợ"
-          >
-            <GearSix size={15} />
-            Cài đặt
-          </button>
+          {canAdjust ? (
+            <Link href="/user/attendance/settings/leave">
+              <GearSix size={15} />
+              Cài đặt
+            </Link>
+          ) : null}
         </div>
       </header>
       <div className={styles.mobileSearch}>

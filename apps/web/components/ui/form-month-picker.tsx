@@ -8,8 +8,8 @@ import { useFloatingMenu } from "@/components/ui/form-controls";
 const months = Array.from({ length: 12 }, (_, index) => String(index + 1).padStart(2, "0"));
 
 export function FormMonthPicker({
-  label, currentYear, value, onChange, disabled
-}: { label: string; currentYear: number; value: string; onChange: (value: string) => void; disabled?: boolean }) {
+  label, currentYear, value, onChange, disabled, required = true
+}: { label: string; currentYear: number; value: string; onChange: (value: string) => void; disabled?: boolean; required?: boolean }) {
   const [year, setYear] = useState(currentYear);
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -44,7 +44,7 @@ export function FormMonthPicker({
     }}>
       <label htmlFor={id}>{label}</label>
       <div className="form-month-picker-input">
-        <FormInput id={id} ref={field} value={value} placeholder="mm/yyyy" maxLength={7} disabled={disabled} required
+        <FormInput id={id} ref={field} value={value} placeholder="mm/yyyy" maxLength={7} disabled={disabled} required={required}
           pattern="(0[1-9]|1[0-2])/(20[0-9]{2}|2100)" onChange={(event) => onChange(event.target.value)}
           onClick={showPicker} />
         <button type="button" aria-label="Mở lịch chọn tháng" aria-expanded={open} aria-controls={`${id}-calendar`}
