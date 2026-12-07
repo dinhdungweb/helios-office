@@ -15,7 +15,7 @@ import styles from "./requests-board.module.css";
 import { requestCreateUrl, requestDetailUrl, requestsPath } from "@/lib/request-workspace";
 import { RequestTypeDetailTable, typeFact } from "@/components/user/request-type-detail";
 import { ArrowSquareOut, CheckCircle, Clock, FileText, FlowArrow, PaperPlaneTilt, PencilSimple, Trash, WarningCircle, X } from "@/lib/icons";
-import { cancelRequestAction, commentRequestAction, decideRequestAction, finalRequestDecisionAction, forwardApprovalAction, updateRequestFollowersAction, recallRequestAction, submitRequestAction, type ActionResult } from "@/lib/request-actions";
+import { cancelRequestAction, commentRequestAction, decideRequestAction, finalRequestDecisionAction, forwardApprovalAction, updateRequestFollowersAction, recallRequestAction, submitRequestAction, submitRequestsOnBehalfAction, type ActionResult } from "@/lib/request-actions";
 import {
   ACTION_LABEL,
   BUSINESS_TRIP_TYPES,
@@ -216,7 +216,7 @@ export function RequestDetailBoard({ request, timeline, initialTab = "detail", e
     run(() => decideRequestAction({ stepId: permissions.myStepId!, action: pending!, reason: text, version: request.version, requestId: request.id }));
   };
 
-  const canAct = permissions.canMakeFinalDecision || permissions.myStepId || permissions.canEdit || permissions.canSubmit || permissions.canRecall || permissions.canCancel;
+  const canAct = permissions.canMakeFinalDecision || permissions.myStepId || permissions.canEdit || permissions.canSubmit || permissions.canSubmitOnBehalf || permissions.canRecall || permissions.canCancel;
 
   return (
     <section className={`request-detail-page ${styles.detailFrame}${embedded ? ` ${styles.embedded}` : ""}`} aria-label={`Chi tiết ${request.title} ${request.code}`}>
@@ -272,8 +272,10 @@ export function RequestDetailBoard({ request, timeline, initialTab = "detail", e
                 Sửa
               </Link>
             ) : null}
-            {permissions.canSubmit ? (
-              <button type="button" disabled={working} onClick={() => run(() => submitRequestAction(request.id))}>
+            {permissions.canSubmit || permissions.canSubmitOnBehalf ? (
+              <button type="button" disabled={working} onClick={() => run(() => permissions.canSubmit
+                ? submitRequestAction(request.id)
+                : submitRequestsOnBehalfAction([request.id]))}>
                 <PaperPlaneTilt size={15} weight="duotone" aria-hidden="true" />
                 Gửi duyệt
               </button>

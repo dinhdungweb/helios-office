@@ -30,7 +30,7 @@ Chỉ hồ sơ giả `QA_CALC_1796197257345` (d159b95f-5ed4-49b3-a4bd-b869e24d20
 
 7. Thử thêm policy chỉQA/annual12/từ12/2026, thưởng1 sau3tháng và “Tính theo tháng phát sinh phép”: lưu qua UI, Tính lại được4 (3phép cơ bản+1thưởng). Gỡ policy và tính lại, số dư lại3.
 
-Không sửa Trial/SRG, hồ sơ23 hoặc production. Chưa thử gửi/duyệt đơn mới sử dụng ứng/khấu trừ với một hồ sơ QA có hợp đồng qua Safari.
+Không sửa Trial/SRG, hồ sơ23 hoặc production. **Cập nhật07/12:** đã thử gửi/duyệt/giữ/hoàn tác ứng và khấu trừ với hợp đồngQA qua Safari, xem [E2E07/12](2026-12-07-leave-policy-e2e.md).
 
 ## Kiểm tra kỹ thuật
 
@@ -40,6 +40,6 @@ Không sửa Trial/SRG, hồ sơ23 hoặc production. Chưa thử gửi/duyệt 
 
 ## Giới hạn đối chiếu
 
-Ưu tiên tab sau cùng khi đồng thời khớp, AND giữa các chiều; không lương dài hạn≥30ngày lịch; mốc thâm niên tương đối và lặp khoảng cuối là quy tắc hiện thực, chưa xác minh kết quả submit trên Trial. Không khẳng định tương đương100% nghiệp vụ chỉ từ quan sát UI. AT-35 giữ `partial` cho đối chiếu kết quả các quy tắc này và E2E ứng/khấu trừ qua đơn có hợp đồng; phần lưu/tính lại cơ bản đã kiểm tra thật.
+Ưu tiên tab sau cùng khi đồng thời khớp, AND giữa các chiều; không lương dài hạn≥30ngày lịch; mốc thâm niên tương đối và lặp khoảng cuối là quy tắc hiện thực, chưa xác minh kết quả submit trên Trial. Không khẳng định tương đương100% nghiệp vụ chỉ từ quan sát UI. AT-35 giữ `partial` cho đối chiếu kết quả các quy tắc Trial này. E2E ứng/khấu trừ qua đơn có hợp đồng đã đạt ngày 07/12; bản sửa gửi nháp tạo hộ cũng đã thử Safari và dọn QA hoàn tất, xem báo cáo E2E liên kết phía trên.
 
 Không còn chờ đăng nhập, upload hay xác nhận tài khoản. Không tạo thêm source/build trên VPS trong phiên này.

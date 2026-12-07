@@ -148,6 +148,56 @@ describe("RequestsService", () => {
     expect(scoped.engine.submit).not.toHaveBeenCalled();
   });
 
+  it("exposes sending a created draft only to its original manager within current scope", async () => {
+    const { service, prisma } = setup({ grants: ["permission.requests.manage"] });
+    const count = jest.fn().mockResolvedValue(1);
+    Object.assign(prisma.approvalAction, { count });
+    await expect(service.detail(user("hr"), "req-1")).resolves.toMatchObject({
+      permissions: { canSubmit: false, canEdit: false, canSubmitOnBehalf: true }
+    });
+    expect(count).toHaveBeenCalledWith({ where: { requestId: "req-1", actorId: "hr", action: "create" } });
+    count.mockResolvedValue(0);
+    await expect(service.detail(user("hr"), "req-1")).resolves.toMatchObject({
+      permissions: { canSubmitOnBehalf: false }
+    });
+  });
+
+  it("does not expose sending a created draft outside scope or after submission", async () => {
+    const { service, prisma } = setup({ grants: ["permission.requests.manage"] });
+    const count = jest.fn().mockResolvedValue(1);
+    Object.assign(prisma.approvalAction, { count });
+    // A follower may read the draft but must still hold management scope to send it.
+    prisma.requestFollower.count.mockResolvedValue(1);
+    prisma.employee.findUnique.mockResolvedValue({ departmentId: "outside" });
+    await expect(service.detail(user("hr"), "req-1")).resolves.toMatchObject({
+      permissions: { canSubmitOnBehalf: false }
+    });
+    expect(count).not.toHaveBeenCalled();
+    prisma.employee.findUnique.mockResolvedValue({ departmentId: "sales" });
+    prisma.request.findUnique.mockResolvedValue(stored({ status: "pending" }));
+    await expect(service.detail(user("hr"), "req-1")).resolves.toMatchObject({
+      permissions: { canSubmitOnBehalf: false }
+    });
+    expect(count).not.toHaveBeenCalled();
+  });
+
+  it("preserves the requester send action and reuses the guarded on-behalf submission", async () => {
+    const { service, prisma, tx, engine } = setup({ grants: ["permission.requests.manage"] });
+    const count = jest.fn();
+    Object.assign(prisma.approvalAction, { count });
+    await expect(service.detail(user("staff"), "req-1")).resolves.toMatchObject({
+      permissions: { canSubmit: true, canSubmitOnBehalf: false }
+    });
+    expect(count).not.toHaveBeenCalled();
+    tx.request.findMany.mockResolvedValue([stored()]);
+    await expect(service.submitOnBehalf(user("hr"), ["req-1"])).resolves.toEqual([
+      { id: "req-1", code: "NP-2026-000001" }
+    ]);
+    expect(engine.submit).toHaveBeenCalledWith(tx, expect.objectContaining({ id: "req-1" }), {
+      employeeId: "hr", accountId: "acc-hr"
+    });
+  });
+
   it("lets only the requester edit, and only drafts or returned requests", async () => {
     const { service } = setup({ request: { status: "pending" } });
     await expect(service.update(user("peer"), "req-1", { payload: {} })).rejects.toThrow(ForbiddenException);

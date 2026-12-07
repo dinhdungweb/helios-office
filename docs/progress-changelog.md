@@ -10,6 +10,12 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ## 2026-12-07
 
+### AT-35 / LV-27 — Safari E2E ứng phép và khấu trừ đã đạt
+
+- NP51 gửi/giữ4/duyệt dùng4 trênquỹ3+ứng2, còn1; tắtứngbịchặn4>3, tính lại khôngtrùng, hủydơntrảphép. NP52 khônglương1ngày: pendingkhôngtrừ; approveworker tựtrừ0,5→2,5; tính lại2lầngiữ; cancelworker tựvề3. Mọi ghi qua Safari, không API/DB thayUI.
+- Đã gỡ policy QA, hủy QA50–53, số dư về 3/used0/ứng0; thanh lý hợp đồng giả và tháo liên kết Admin–QA qua UI, giữ nhóm quyền. Tải lại đã xác minh trạng thái và số dư.
+- Sửa lỗi nháp tạo hộ thiếu Gửi: 4 tệp code, 121 test/8 suite, typecheck/lint/build/audit/detect đạt. Safari NP53 lúc 10:59: lưu nháp → Gửi duyệt → Chờ duyệt → hủy đạt. Không còn chờ công cụ/đăng nhập; chưa push/deploy. [Báo cáo E2E](test-reports/2026-12-07-leave-policy-e2e.md).
+
 ### AT-35 — Đã kiểm tra lưu và tính lại chính sách nghỉ phép trên Safari
 
 - Lưu/reload policy chỉQA_CALC; số dư3→4, tính lại không trùng; day15→2; phục hồi4; xóa policy và tính lại→3. Thử thưởng1/3tháng theo tháng phát sinh phép cũng3→4→gỡ về3. Mọi thay đổi nghiệp vụ QA qua UI localhost, không thay bằng API/DB, không ghi Trial/SRG/prod.

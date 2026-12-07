@@ -493,6 +493,13 @@ export class RequestsService {
     const isRequester = me === request.requesterId;
     const attachments = await this.attachments.list(user, request);
     const editable = request.status === "draft" || request.status === "returned";
+    const canSubmitOnBehalf = Boolean(
+      me && !isRequester && request.status === "draft" && access.canManage &&
+      ON_BEHALF_TYPES.has(request.type as RequestType) &&
+      await this.prisma.approvalAction.count({
+        where: { requestId: request.id, actorId: me, action: "create" }
+      })
+    );
 
     return {
       ...this.summary(request),
@@ -543,6 +550,7 @@ export class RequestsService {
         canAttach: isRequester && editable,
         canEdit: isRequester && editable && request.type !== "profile_change",
         canSubmit: isRequester && editable,
+        canSubmitOnBehalf,
         canRecall: isRequester && request.status === "pending" && !request.steps.some((step) => step.status === "active" && step.assignees.some((item) => item.status !== "pending")),
         canCancel: presentation?.canCancel !== false && (
           (isRequester && ["draft", "returned", "pending"].includes(request.status)) ||

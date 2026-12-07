@@ -945,7 +945,7 @@ modules:
         api: ["GET /leave-policy", "GET /leave-policy/options", "PUT /leave-policy"]
         ui: [/user/attendance/settings/leave]
         status: partial
-        note: "07/12 Safari local lưu/reload policyQA, 3→4 tính lại không trùng/day15→2/khôi phục4/xóaQA→3; desktop605CSSpx/menu/tab/hidden fields/common picker đạt. Đã sửa nhãn và engine thưởng theo tháng phát sinh phép từ mẫu trực tiếp, chu kỳ và header mobile. 93test leave/typecheck/build/lint/audit strict. Còn đối chiếu kết quả priority/long-unpaid/thâm niên và E2E ứng-khấu trừ có HĐ. Chưa push/deploy; xem docs/test-reports/2026-12-06-leave-policy-settings.md."
+        note: "07/12 Safari local lưu/reload policyQA, 3→4 tính lại không trùng/day15→2/khôi phục4/xóaQA→3; desktop605CSSpx/menu/tab/hidden fields/common picker đạt. Đã sửa nhãn và engine thưởng theo tháng phát sinh phép từ mẫu trực tiếp, chu kỳ và header mobile. 93test leave/typecheck/build/lint/audit strict. 07/12 E2E ứng-khấu trừ có HĐ đã đạt Safari: giữ4/duyệtused4/ứng2 còn1, offứng chặn; worker trừ0,5 khôngtrùng và cancel hoàn về3. Còn đối chiếu kết quả priority/long-unpaid/thâm niên Trial. Chưa push/deploy; xem docs/test-reports/2026-12-06-leave-policy-settings.md."
         depends: [AT-34, LV-13, LV-14]
 
 
@@ -1109,7 +1109,7 @@ modules:
         status: done
         depends: [LV-02, LV-08]
         api: ["GET /requests/creation-targets", "POST /requests/on-behalf", "POST /requests/on-behalf/submit"]
-        note: "Giữ người được tạo hộ là chủ đơn và người thực hiện trong audit. Ràng buộc quyền quản lý Đơn từ và phạm vi dữ liệu hiện hành. Một lần tạo nhiều đơn, đính kèm, gửi lô nháp có kiểm tra lại phạm vi. Đã thử mã ngoài phạm vi và giữ đúng chủ đơn qua API dev."
+        note: "Giữ người được tạo hộ là chủ đơn và người thực hiện trong audit. Ràng buộc quyền quản lý Đơn từ và phạm vi dữ liệu hiện hành. Một lần tạo nhiều đơn, đính kèm, gửi lô nháp có kiểm tra lại phạm vi. Đã thử mã ngoài phạm vi và giữ đúng chủ đơn qua API dev. 07/12 Safari phát hiện nháp tạo hộ thiếu Gửi ở chi tiết; đã nối canSubmitOnBehalf với API gửi hộ cũ,121test/typecheck/lint/build/audit/detect đạt. Safari NP53 lưu nháp→gửi→Chờ duyệt→hủy đạt; dọn policy/đơn/HĐ QA và tháo Admin, phép về3/used0/ứng0. Xem docs/test-reports/2026-12-07-leave-policy-e2e.md."
       - id: LV-28
         title: Đăng ký ca và tăng ca theo ca được cấu hình
         phase: 9

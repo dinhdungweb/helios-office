@@ -104,6 +104,7 @@ export type RequestDetail = RequestSummary & {
     canAttach: boolean;
     canEdit: boolean;
     canSubmit: boolean;
+    canSubmitOnBehalf?: boolean;
     canRecall: boolean;
     canCancel: boolean;
     myStepId: string | null;
