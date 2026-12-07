@@ -845,7 +845,7 @@ modules:
         api: ["GET /attendance/sync-errors", "GET /attendance/sync-errors/candidates", "POST /attendance/sync-errors/:id/resolve"]
         ui: /user/attendance/devices?view=errors
         status: done
-        note: Lỗi chưa xử lý / đã xử lý, lọc theo máy và mã. Mã chấm công chưa gán thì HR chọn nhân sự trong phạm vi, mã lưu vào hồ sơ, mọi lượt chấm bị từ chối cùng mã được nhập thành log gốc và công được tính lại; mã đang thuộc người khác thì chặn. Lỗi khác bỏ qua kèm lý do. Có nhật ký
+        note: Lỗi chưa xử lý / đã xử lý, lọc theo máy và mã. Từ 07/12 API ưu tiên ghép device_id + dấu chấm + mã log (VP.23), mã cửa hàng chỉ là địa điểm; giữ mã thô để chống trùng và phản hồi agent. Mã cũ không có tiền tố vẫn khớp nếu không xung đột mã theo máy. HR gán mã ghép cho nhân sự trong phạm vi, chỉ nhập lại lỗi cùng máy và mã, tính lại công; mã đang thuộc người khác thì chặn. Lỗi khác bỏ qua kèm lý do. Có nhật ký. Kiểm thử backend trên nhánh phát hành, chưa deploy.
       - id: AT-21
         title: Xem log chấm công gốc
         api: ["GET /attendance/raw-logs"]

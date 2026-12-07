@@ -27,15 +27,18 @@ function setup(options: { stored?: unknown; owner?: unknown; employee?: unknown;
     attendanceSyncError: {
       findUnique: jest.fn().mockResolvedValue(options.stored === undefined ? error() : options.stored),
       findMany: jest.fn().mockResolvedValue(options.open ?? [error(), error({ id: "err-2", punchTime: new Date("2026-10-20T10:00:00.000Z") })]),
+      count: jest.fn().mockResolvedValue(1),
+      groupBy: jest.fn().mockResolvedValue([]),
       update: jest.fn((args) => ({ update: args })),
       updateMany: jest.fn((args) => ({ updateMany: args }))
     },
     employee: {
       findFirst: jest
         .fn()
-        .mockResolvedValueOnce(options.employee === undefined ? { id: "e1", code: "HL-003", fullName: "Khang", attendanceCode: null } : options.employee)
-        .mockResolvedValueOnce(options.owner ?? null),
-      findMany: jest.fn().mockResolvedValue([{ id: "e1", code: "HL-003", fullName: "Khang", attendanceCode: null, department: { name: "Kỹ thuật" } }]),
+        .mockResolvedValueOnce(options.employee === undefined ? { id: "e1", code: "HL-003", fullName: "Khang", attendanceCode: null } : options.employee),
+      findMany: jest.fn().mockImplementation(async ({ where }) => where.attendanceCode
+        ? options.owner ? [options.owner] : []
+        : [{ id: "e1", code: "HL-003", fullName: "Khang", attendanceCode: null, department: { name: "Kỹ thuật" } }]),
       update: jest.fn((args) => ({ employeeUpdate: args }))
     },
     attendanceRawLog: { createMany: jest.fn((args) => ({ createMany: args })) },
@@ -59,7 +62,11 @@ describe("AttendanceLogsService sync errors (AT-20)", () => {
 
     await expect(service.resolve(user, "err-1", { action: "assign", employeeId: "e1" })).resolves.toEqual({ resolved: 2, imported: 2 });
 
-    expect(prisma.employee.update).toHaveBeenCalledWith({ where: { id: "e1" }, data: { attendanceCode: "9001" } });
+    expect(prisma.employee.update).toHaveBeenCalledWith({ where: { id: "e1" }, data: { attendanceCode: "VP-01.9001" } });
+    expect(prisma.attendanceSyncError.findMany).toHaveBeenCalledWith({ where: {
+      deviceId: "VP-01", employeeCode: { in: ["VP-01.9001", "9001"], mode: "insensitive" },
+      errorType: "EMPLOYEE_NOT_FOUND", resolvedAt: null
+    } });
     const created = prisma.attendanceRawLog.createMany.mock.calls[0][0];
     expect(created.skipDuplicates).toBe(true);
     expect(created.data).toEqual([
@@ -74,6 +81,20 @@ describe("AttendanceLogsService sync errors (AT-20)", () => {
       ],
       "punch_sync"
     );
+  });
+
+  it("shows the qualified mapping code and counts only matching errors from the same machine", async () => {
+    const { service, prisma } = setup({ open: [
+      error({ device: { deviceId: "VP-01", deviceName: "Văn phòng" } })
+    ] });
+    prisma.attendanceSyncError.groupBy.mockResolvedValue([
+      { deviceId: "VP-01", employeeCode: "9001", _count: { _all: 2 } },
+      { deviceId: "VP-01", employeeCode: "vp-01.9001", _count: { _all: 1 } },
+      { deviceId: "CH01", employeeCode: "9001", _count: { _all: 10 } }
+    ]);
+    const result = await service.syncErrors({ q: "VP-01.9001" });
+    expect(result.items[0]).toMatchObject({ employeeCode: "VP-01.9001", sameCodeOpen: 3 });
+    expect(prisma.attendanceSyncError.groupBy).toHaveBeenCalledWith(expect.objectContaining({ by: ["deviceId", "employeeCode"] }));
   });
 
   it("looks up working people in scope to give a code to", async () => {

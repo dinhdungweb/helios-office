@@ -11,6 +11,14 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 ## 2026-12-07
 
 
+### AT-20 — Mapping mã chấm công theo mã máy
+- API đồng bộ ưu tiên mã chấm công `device_id.employee_code` (VP + 23 → VP.23), không dùng store_code làm tiền tố. Giữ nguyên mã log/khóa chống trùng/phản hồi agent; khớp không phân biệt hoa thường, không thêm tiền tố hai lần. Mã không tiền tố cũ chỉ dùng khi khớp duy nhất và không xung đột mã ghép.
+- API lỗi đồng bộ hiển thị, tìm kiếm mã ghép; gán và đếm chỉ trong cùng máy, từ chối mã của nhân viên khác và nhân sự đã nghỉ. Không đổi hồ sơ, không đổi UI, không migration hay đổi hợp đồng API với HOFFICE.
+- 178 test/20 suite attendance trên nền phát hành, 29 test e2e guard API, API typecheck và audit features strict đạt. Chưa kiểm thử máy ZKTeco thực hoặc production; chưa push/deploy. GitNexus chạy lại bằng CLI trực tiếp với thư viện OpenSSL có sẵn: impact sync/resolve/syncErrors LOW (mỗi symbol 1 caller), kết hợp rà soát controller. Giữ nguyên thay đổi khác trong worktree.
+- Với thiết bị cũ ZK có hàng đợi, không xóa/đổi ID tùy tiện: log chờ lưu theo device_id. Cấu hình mã máy VP cho log mới sau khi bản API được deploy; cần đối soát log cũ trước khi chuyển mã.
+
+
+
 ### AT-35 / AT-31 — Đính chính kiểm thử và sửa lỗi chuột ở chọn nhiều
 
 - Đã tái hiện production bằng tọa độ chuột: bấm chữ Back Office làm menu đóng trước khi chọn. Kiểm tra checkbox qua truy cập phần tử trước đó bỏ sót chuỗi blur; kết luận ban đầu “chọn được” chưa xác nhận được thao tác chuột.

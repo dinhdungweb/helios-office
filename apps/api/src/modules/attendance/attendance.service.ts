@@ -5,6 +5,7 @@ import { pageArgs, paginated, sortArgs } from "../../common/pagination/list-quer
 import { PrismaService } from "../../common/prisma/prisma.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import type { AttendanceListQueryDto, MyAttendanceQueryDto } from "./attendance-query.dto";
+import { qualifiedAttendanceCode } from "./attendance-code";
 import { AttendanceCalculationService } from "./attendance-calculation.service";
 import {
   type AttendanceSyncErrorResult,
@@ -163,28 +164,55 @@ export class AttendanceService {
     });
 
     const timeZone = await this.calculation.timezone();
-    const employeeCodes = Array.from(new Set(dto.logs.map((log) => log.employee_code.trim())));
+    const rawCodes = Array.from(new Set(dto.logs.map((log) => log.employee_code.trim())));
+    const qualifiedCodes = rawCodes.map((code) => qualifiedAttendanceCode(device.deviceId, code));
+    const legacyCodes = rawCodes.filter((code) => !code.includes("."));
     const employees = await this.prisma.employee.findMany({
       where: {
         OR: [
-          { code: { in: employeeCodes } },
-          { attendanceCode: { in: employeeCodes } }
+          { code: { in: legacyCodes, mode: "insensitive" } },
+          { attendanceCode: { in: [...qualifiedCodes, ...legacyCodes], mode: "insensitive" } }
         ]
       },
-      select: {
-        id: true,
-        code: true,
-        attendanceCode: true,
-        status: true
-      }
+      select: { id: true, code: true, attendanceCode: true, status: true }
     });
-    const employeeMap = new Map<string, (typeof employees)[number]>();
 
+    // Qualified attendance codes win. Legacy globally unique codes remain supported,
+    // but a raw code already used in a machine namespace must not fall back to another person.
+    type MappedEmployee = (typeof employees)[number];
+    const byAttendanceCode = new Map<string, MappedEmployee[]>();
+    const byLegacyCode = new Map<string, MappedEmployee[]>();
     for (const employee of employees) {
-      employeeMap.set(employee.code.toLowerCase(), employee);
-      if (employee.attendanceCode) {
-        employeeMap.set(employee.attendanceCode.toLowerCase(), employee);
+      const key = employee.attendanceCode?.toLowerCase();
+      if (key) byAttendanceCode.set(key, [...(byAttendanceCode.get(key) ?? []), employee]);
+      const legacy = key ?? employee.code.toLowerCase();
+      byLegacyCode.set(legacy, [...(byLegacyCode.get(legacy) ?? []), employee]);
+    }
+    const unique = (matches?: MappedEmployee[]) => matches?.length === 1 ? matches[0] : undefined;
+    const legacyCandidates = legacyCodes.filter((code) =>
+      !byAttendanceCode.has(qualifiedAttendanceCode(device.deviceId, code).toLowerCase()) &&
+      unique(byLegacyCode.get(code.toLowerCase()))
+    );
+    const reservedLegacyCodes = new Set<string>();
+    for (let offset = 0; offset < legacyCandidates.length; offset += 100) {
+      const batch = legacyCandidates.slice(offset, offset + 100);
+      const namespaced = await this.prisma.employee.findMany({
+        where: { OR: batch.map((code) => ({ attendanceCode: { endsWith: `.${code}`, mode: "insensitive" } })) },
+        select: { attendanceCode: true }
+      });
+      for (const employee of namespaced) {
+        for (const code of batch) {
+          if (employee.attendanceCode?.toLowerCase().endsWith(`.${code.toLowerCase()}`)) reservedLegacyCodes.add(code.toLowerCase());
+        }
       }
+    }
+    const employeeMap = new Map<string, (typeof employees)[number]>();
+    for (const raw of rawCodes) {
+      const qualified = qualifiedAttendanceCode(device.deviceId, raw);
+      const namespaced = byAttendanceCode.get(qualified.toLowerCase());
+      const employee = unique(namespaced) ??
+        (!namespaced && !raw.includes(".") && !reservedLegacyCodes.has(raw.toLowerCase()) ? unique(byLegacyCode.get(raw.toLowerCase())) : undefined);
+      if (employee) employeeMap.set(raw.toLowerCase(), employee);
     }
 
     let inserted = 0;
@@ -211,7 +239,7 @@ export class AttendanceService {
       const direction = log.direction ?? (allowed === "in" || allowed === "out" ? allowed : null);
 
       if (!employee) {
-        errors.push(await this.recordSyncError(device.deviceId, dto.store_code, { ...log, direction: direction ?? undefined }, punchTime, "EMPLOYEE_NOT_FOUND", "Mã nhân viên chưa tồn tại trên hệ thống"));
+        errors.push(await this.recordSyncError(device.deviceId, dto.store_code, { ...log, direction: direction ?? undefined }, punchTime, "EMPLOYEE_NOT_FOUND", `Chưa tìm thấy mã chấm công ${qualifiedAttendanceCode(device.deviceId, employeeCode)}`));
         continue;
       }
 
@@ -234,6 +262,7 @@ export class AttendanceService {
               device_id: dto.device_id,
               store_code: dto.store_code ?? null,
               employee_code: employeeCode,
+              attendance_code: employee.attendanceCode ?? employee.code,
               punch_time: log.punch_time,
               direction,
               verify_type: log.verify_type ?? null
