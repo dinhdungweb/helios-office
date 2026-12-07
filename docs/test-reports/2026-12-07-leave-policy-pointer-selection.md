@@ -37,4 +37,14 @@ Toàn bộ chọn bên dưới bấm bằng tọa độ chuột từ ảnh giao 
 
 ## Kiểm tra kỹ thuật và trạng thái
 
-ESLint tệp sửa, web webpack build cuối cùng đạt. Typecheck chạy song song build ban đầu gặp TS6053 do Next đang tái tạo `.next/types`; chạy lại sau build hoàn tất đã đạt, không sửa tsconfig hay bỏ kiểm tra. Chưa push/deploy tại mốc viết báo cáo; cần commit sau detect_changes và xác minh chuột trên production sau deploy. Không cần migration hoặc restart API/worker cho bản sửa này.
+ESLint tệp sửa, web webpack build cuối cùng đạt. Typecheck chạy song song build ban đầu gặp TS6053 do Next đang tái tạo `.next/types`; chạy lại sau build hoàn tất đã đạt, không sửa tsconfig hay bỏ kiểm tra. Audit features strict đạt. GitNexus detect trước commit: staged 5 tệp/11 symbol/0 flow, LOW, đúng phạm vi; compare main bao gồm toàn bộ lịch sử nhánh dài, không dùng làm phạm vi riêng hotfix. Không cần migration hoặc restart API/worker cho bản sửa này.
+
+
+## Triển khai và kiểm tra production — 07/12/2026
+
+- Đã commit/push `75230603941f868337ffa8d29848aff34a4856f8` lên `fix/AT-35-policy-multiselect`. VPS157 cập nhật source hiện hữu bằng fast-forward từ `a32d9d4`, không clone hoặc tạo release source mới.
+- Script `/opt/helios-office-test/deploy-at35-pointer-7523060.sh` build web-only, log `at35-pointer-7523060-build.log`; giữ SHA/runtime trước sửa ở `rollback-at35-pointer-7523060`. Không đổi DB/API/worker. Web đã phục vụ lại và thao tác chuột đã khác đúng theo patch. Chưa đọc lại marker hoàn tất hoặc số dung lượng cache sau build, không ghi thời điểm kết thúc suy đoán.
+- Safari production Admin, dùng chuột: Phòng ban chọn chữ Back Office và ô vuông Ban Giám Đốc giữ hai chip; Vị trí HR Executive, Chức vụ Nhân viên Fulltime, Người dùng QA First Login Browser (QA-FIRST-0512), Hợp đồng tính phép và Hợp đồng ứng đều chọn Hợp đồng lao động được. Escape đóng menu và trả focus đúng.
+- Lý do khấu trừ đã kiểm tra bằng chuột trên localhost cùng component; chưa kiểm tra lại mục này trên production sau hotfix. Người dùng chuyển tab sang đơn từ nên không tiếp tục thao tác trên trang đó.
+- Không bấm CẬP NHẬT chính sách; các lựa chọn production chỉ nằm trong form và đã rời trang. Không thay cấu hình đang lưu, tài khoản hoặc dữ liệu nghiệp vụ.
+- Kiểm tra sau deploy: `/login` HTTP200; `/api/v1/health` status ok, database/redis/worker up (07/12 lúc 15:52 +07). AT-35 giữ partial cho các kết quả nghiệp vụ Trial đã nêu ở báo cáo chính sách; lỗi chuột chọn nhiều đã sửa và kiểm tra trên web thật.
