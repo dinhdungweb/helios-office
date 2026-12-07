@@ -4,6 +4,8 @@
 
 ## Đang ở đâu
 
+- **07/12 — AT-20 đã deploy VPS157:** code `bfd197c` nhánh `fix/AT-20-machine-code` đã push GitHub, fast-forward source hiện hữu từ 7523060 qua aaPanel Chrome. Backup `/opt/helios-office-test/rollback-at20-bfd197c` (12MB, before.sha, local.patch, api-dist); build đầu lỗi quyền đọc do umask 077, chỉ sửa quyền 9 file thay đổi về www:www/644 rồi build đạt. Không migration, không rebuild web, restart API/worker thành công. Health DB/Redis/worker up lúc 16:40:52 +07, login HTTP200, ổ còn 8.3G. Artifact kiểm tra VP.23 và CH01.23 đạt. Safari production tab lỗi đồng bộ thấy mã ghép ZK.216/ZK.245; tìm ZK.239 ra đúng 1 lỗi 20/09/2118, không gán/ghi dữ liệu. Máy thực cần gửi device_id VP cho hồ sơ VP.23; không tự chuyển hàng đợi cũ ZK hoặc sửa timestamp. Không còn blocker kết nối triển khai.
+
 
 - **07/12 — AT-20 mapping mã máy:** bản phát hành riêng fix/AT-20-machine-code trên 46e6f28, giữ root dirty khác; chưa deploy. Mã máy VP + mã log 23 khớp hồ sơ VP.23, store_code chỉ là địa điểm. Giữ dữ liệu thô và phản hồi agent; hỗ trợ mã cũ không xung đột. Lỗi mapping hiển thị/gán mã ghép, đếm và nhập lại cùng máy; guard/scope/audit cũ giữ nguyên. 178 test/20 suite attendance trên nền phát hành, 29 test e2e guard API, API typecheck và audit features strict đạt. Không migration, không cần rebuild HOFFICE, chưa thử máy thật/production. GitNexus impact LOW sau khi chạy CLI trực tiếp với OpenSSL có sẵn; xác minh caller thủ công. Cần triển khai riêng patch API trên nền production hiện tại, không đưa toàn bộ root dirty lên. Thiết bị cũ ZK có log chờ gắn device_id: không xóa/đổi ID hoặc quét lại lịch sử hàng loạt trước khi đối soát.
 

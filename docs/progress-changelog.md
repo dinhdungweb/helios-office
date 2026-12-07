@@ -10,6 +10,10 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ## 2026-12-07
 
+### AT-20 — Triển khai mapping lên VPS
+- GitHub `fix/AT-20-machine-code`, commit `bfd197c`; source VPS cập nhật tại chỗ qua aaPanel Chrome từ 7523060. Backup runtime API 12MB và SHA/patch cũ; build lại thành công sau khi khôi phục quyền file source về www:www/644, restart API/worker. Không migration, không restart web.
+- Artifact VP.23/CH01.23 đạt; health DB/Redis/worker up lúc 16:40:52 +07, login 200, ổ còn 8.3G. Safari production mở Lỗi đồng bộ thấy mã ghép ZK.216, ZK.245; tìm ZK.239 trả đúng một lỗi. Không ghi thêm log, gán mã hay sửa hồ sơ; chưa thử log ZKTeco thật sau khi cấu hình mã máy VP.
+
 
 ### AT-20 — Mapping mã chấm công theo mã máy
 - API đồng bộ ưu tiên mã chấm công `device_id.employee_code` (VP + 23 → VP.23), không dùng store_code làm tiền tố. Giữ nguyên mã log/khóa chống trùng/phản hồi agent; khớp không phân biệt hoa thường, không thêm tiền tố hai lần. Mã không tiền tố cũ chỉ dùng khi khớp duy nhất và không xung đột mã ghép.
