@@ -30,13 +30,6 @@ type DynamicQuickCreateItem =
       type: "nested";
     };
 
-type SidebarMenuChangeDetail = {
-  menuKeys?: unknown;
-  storageKey?: unknown;
-};
-
-const sidebarMenuChangedEvent = "helios:sidebar-menu-changed";
-
 const requestCreateItems = [
   { label: "Đơn xin nghỉ", description: "Xin nghỉ theo ca hoặc theo ngày.", icon: CalendarBlank, href: "/user/requests/new?type=leave" },
   { label: "Đơn vắng mặt", description: "Xin vắng mặt trong giờ làm việc.", icon: User, href: "/user/requests/new?type=absence" },
@@ -86,7 +79,7 @@ const adminShortcutItems = [
 
 type UserQuickCreateMenuProps = {
   fallbackMenuKeys?: string[];
-  menuStorageKey?: string;
+  allowRequestOnBehalf?: boolean;
   mode?: UserQuickCreateMode;
   orgChartData?: OrgChartData;
 };
@@ -119,7 +112,7 @@ const dynamicQuickCreateItems: DynamicQuickCreateItem[] = [
     href: "/apps/personnel-decision/add",
     key: "personnel-decision",
     label: "Quyết định",
-    moduleKeys: ["hcns-decisions", "hcns-employees"],
+    moduleKeys: ["hcns-decisions", "decisions"],
     type: "link"
   },
   {
@@ -163,28 +156,6 @@ function buildHeadOptions(data?: OrgChartData) {
       value: employee.id
     }))
   ];
-}
-
-function normalizeMenuKeys(value: unknown) {
-  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : null;
-}
-
-function readSidebarMenuKeys(storageKey?: string) {
-  if (!storageKey || typeof window === "undefined") {
-    return null;
-  }
-
-  try {
-    const value = window.localStorage.getItem(storageKey);
-
-    if (!value) {
-      return null;
-    }
-
-    return normalizeMenuKeys(JSON.parse(value));
-  } catch {
-    return null;
-  }
 }
 
 function getDynamicQuickCreateItems(menuKeys: string[] | null) {
@@ -432,7 +403,7 @@ function DepartmentTypeDialog({ onClose }: { onClose: () => void }) {
 
 export function UserQuickCreateMenu({
   fallbackMenuKeys,
-  menuStorageKey,
+  allowRequestOnBehalf = false,
   mode = "default",
   orgChartData
 }: UserQuickCreateMenuProps) {
@@ -443,16 +414,14 @@ export function UserQuickCreateMenu({
   const [isDepartmentTypeDialogOpen, setIsDepartmentTypeDialogOpen] = useState(false);
   const [requestDialog, setRequestDialog] = useState<"self" | "on-behalf" | null>(null);
   const [onBehalfTypes, setOnBehalfTypes] = useState<string[]>([]);
-  const [visibleMenuKeys, setVisibleMenuKeys] = useState<string[] | null>(fallbackMenuKeys ?? null);
   const [activeGroup, setActiveGroup] = useState<"requests" | null>(null);
   const menuId = useId();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const firstItemRef = useRef<HTMLAnchorElement | HTMLButtonElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const isAdminMode = mode === "admin";
-  const fallbackMenuSignature = fallbackMenuKeys?.join("|") ?? "";
-  const quickCreateItems = isAdminMode ? [] : getDynamicQuickCreateItems(visibleMenuKeys);
-  const checkCreationAccess = isOpen && quickCreateItems.some(({ key }) => key === "requests");
+  const quickCreateItems = isAdminMode ? [] : getDynamicQuickCreateItems(fallbackMenuKeys ?? null);
+  const checkCreationAccess = isOpen && allowRequestOnBehalf && quickCreateItems.some(({ key }) => key === "requests");
 
   useEffect(() => {
     if (!checkCreationAccess) return;
@@ -462,44 +431,6 @@ export function UserQuickCreateMenu({
     });
     return () => { current = false; };
   }, [checkCreationAccess]);
-
-  useEffect(() => {
-    const fallbackKeys = fallbackMenuKeys ?? null;
-
-    if (isAdminMode || !menuStorageKey) {
-      setVisibleMenuKeys(fallbackKeys);
-      return;
-    }
-
-    const syncFromStorage = () => {
-      setVisibleMenuKeys(readSidebarMenuKeys(menuStorageKey) ?? fallbackKeys);
-    };
-
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === menuStorageKey) {
-        syncFromStorage();
-      }
-    };
-
-    const onSidebarMenuChanged = (event: Event) => {
-      const detail = (event as CustomEvent<SidebarMenuChangeDetail>).detail;
-
-      if (detail?.storageKey !== menuStorageKey) {
-        return;
-      }
-
-      setVisibleMenuKeys(normalizeMenuKeys(detail.menuKeys) ?? fallbackKeys);
-    };
-
-    syncFromStorage();
-    window.addEventListener("storage", onStorage);
-    window.addEventListener(sidebarMenuChangedEvent, onSidebarMenuChanged);
-
-    return () => {
-      window.removeEventListener("storage", onStorage);
-      window.removeEventListener(sidebarMenuChangedEvent, onSidebarMenuChanged);
-    };
-  }, [fallbackMenuKeys, fallbackMenuSignature, isAdminMode, menuStorageKey]);
 
   useEffect(() => {
     if (activeGroup && !quickCreateItems.some((item) => item.type === "nested" && item.key === activeGroup)) {
@@ -528,6 +459,7 @@ export function UserQuickCreateMenu({
       if (event.key === "Escape") {
         setIsOpen(false);
         setActiveGroup(null);
+        triggerRef.current?.focus();
       }
     };
 

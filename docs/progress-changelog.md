@@ -1639,3 +1639,10 @@ Phạm vi Safari: mở/hủy13form, HanetQA tạo/sửa, AND/OR, modal tác vụ
 2026-12-08: main đã fast-forward đúng nền production và deploy 1625b5d thành công lúc12:55:41+07; timer enabled, tự chạy UP_TO_DATE lúc12:57:07. VPS160 kiểm tra main mỗi60giây; build/test container không secret, backup và health/revision/worker gate, rollback app; giữ2release/3dump. 23test deploy +877unit/87e2e/build/typecheck/lint/audit đạt. Actions bị khóa billing, không phụ thuộc Actions/SSH mới. Xem infra/deploy/README.md và báo cáo CORE31.
 
 Chrome public login hiển thị đầy đủ; phiên Admin hết hạn sau khởi động lại Chrome nên không đăng nhập bằng thông tin giả hoặc ghi nghiệp vụ. Health/login/guard/revision của cả3container/fresh heartbeat đạt; backup pg_restore --list hợp lệ. Không thay UI/API nghiệp vụ, không có route mới.
+
+
+## 2026-12-08 — CORE-29 menu tạo nhanh theo ngữ cảnh
+
+Đã xem Trial trực tiếp Đơn từ/Nhân sự/Công cá nhân/Chấm công quản trị/Bảng lương và tái hiện production lẫn Quyết định/Hợp đồng ở Đơn từ. Tách nguồn menu khỏi localStorage sidebar, lọc theo quyền tạo server, sửa alias ghi đè Hồ sơ, remount ngữ cảnh, Escape trả focus. Safari local đã kiểm tra Nhân sự→Đơn từ, popup11loại, Công cá nhân, Phân ca và Cấu hình; không ghi nghiệp vụ. 10test policy đã nối npm test; đang chốt build/typecheck/lint/audit. CORE-29 partial do thiếu các điểm tạo Công/Lương đã ghi rõ trong báo cáo và docs/design/quick-create-menu.md; chưa tuyên bố khớp toàn bộ Trial.
+
+Chốt local CORE29: Công quản trị có Phân ca/Máy chấm, Escape focus đạt; web build/typecheck/lint0lỗi81cảnhbáo/audit strict và10policytests đạt. Giữ CORE29partial cho điểm tạo Công/Lương chưa có như mẫu; chưa nghiệm thu bản deploy ở mốc này.

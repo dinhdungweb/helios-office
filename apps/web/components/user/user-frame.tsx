@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 import { AppLauncher } from "@/components/dashboard/app-launcher";
 import { getLauncherDestinations, type LauncherDestinations } from "@/lib/app-launcher";
 import { ProfileMenu } from "@/components/user/profile-menu";
+import { getQuickCreateMenuKeys, type QuickCreateContext } from "@/lib/quick-create";
 import { UserQuickCreateMenu } from "@/components/user/user-quick-create-menu";
 import { UserPersonalNavigation } from "@/components/user/user-personal-navigation";
 import { ModuleSidebar } from "@/components/user/module-sidebar";
@@ -89,52 +90,13 @@ function resolveViewer(user: CurrentSessionUser | null): UserFrameViewer {
   };
 }
 
-function hasAnyPermission(permissionSet: Set<string>, keys: string[]) {
-  return keys.some((key) => permissionSet.has(key));
-}
-
-function getQuickCreateFallbackMenuKeys(viewer: UserFrameViewer, variant: "user" | "admin" | "hcns") {
-  if (variant === "admin") {
-    return [];
-  }
-
-  if (variant === "hcns") {
-    return ["dashboard", "attendance", "requests", "people", "contracts"];
-  }
-
-  if (viewer.isAdmin) {
-    return ["home", "admin-settings"];
-  }
-
-  const permissionSet = new Set(viewer.permissionKeys);
-  const keys = ["home"];
-
-  if (hasAnyPermission(permissionSet, ["menu.user.attendance"])) {
-    keys.push("attendance");
-  }
-
-  if (hasAnyPermission(permissionSet, ["menu.user.requests", "requests.personal.create"])) {
-    keys.push("requests");
-  }
-
-  if (hasAnyPermission(permissionSet, ["menu.user.profile", "reports.personal.view"])) {
-    keys.push("profile");
-  }
-
-  if (hasAnyPermission(permissionSet, ["menu.work.tasks", "tasks.assigned.update"])) {
-    keys.push("work-tasks");
-  }
-
-  return keys;
-}
-
 function UserTopbar({
   activeModule,
   canOpenAdminSettings,
   launcherDestinations,
   quickCreateAction,
   quickCreateFallbackMenuKeys,
-  quickCreateMenuStorageKey,
+  quickCreateContext,
   orgChartData,
   search,
   showSearch,
@@ -146,7 +108,7 @@ function UserTopbar({
   launcherDestinations: LauncherDestinations;
   quickCreateAction?: ReactNode;
   quickCreateFallbackMenuKeys: string[];
-  quickCreateMenuStorageKey?: string;
+  quickCreateContext: QuickCreateContext;
   orgChartData?: OrgChartData;
   search?: ReactNode;
   showSearch?: boolean;
@@ -159,9 +121,10 @@ function UserTopbar({
         <div className="user-mobile-launcher">
           <AppLauncher destinations={launcherDestinations} />
         </div>
-        {quickCreateAction ?? ((quickCreateMenuStorageKey || quickCreateFallbackMenuKeys.length > 0) && <UserQuickCreateMenu
+        {quickCreateAction ?? ((activeModule === "admin" || quickCreateFallbackMenuKeys.length > 0) && <UserQuickCreateMenu
           fallbackMenuKeys={quickCreateFallbackMenuKeys}
-          menuStorageKey={quickCreateMenuStorageKey}
+          key={`${quickCreateContext}:${quickCreateFallbackMenuKeys.join("|")}`}
+          allowRequestOnBehalf={quickCreateContext === "requests"}
           mode={activeModule === "admin" ? "admin" : "default"}
           orgChartData={orgChartData}
         />)}
@@ -216,16 +179,15 @@ export async function UserFrame({ activeModule, children, moduleNavigation, modu
   const launcherDestinations = getLauncherDestinations(sessionUser?.account);
   const quickCreateOrgChartData = isAdminFrame ? await getOrgChartData() : undefined;
   const viewer = resolveViewer(sessionUser);
-  const quickCreateMenuStorageKey = sidebarVariant === "user"
-    ? `helios:user-sidebar:${viewer.id}`
-    : `helios:${sidebarVariant}.sidebar:${viewer.id}`;
-  const quickCreateFallbackMenuKeys = getQuickCreateFallbackMenuKeys(viewer, sidebarVariant);
   let sidebarGroup: SidebarGroup | undefined;
   if (isHcnsFrame) sidebarGroup = "personnel";
   if (activeModule === "requests" && !(requestBackHref && isPersonalRequestUrl(requestBackHref))) sidebarGroup = "requests";
   if (activeModule === "attendance" && sidebarItem) sidebarGroup = "attendance";
   const activeSidebarItem = sidebarItem ?? ({ "hcns-employees": "people", "hcns-contracts": "contracts", "hcns-decisions": "decisions",
     hcns: "dashboard", requests: "requests" } as Partial<Record<UserModuleKey, string>>)[activeModule];
+  const quickCreateContext: QuickCreateContext = isAdminFrame ? "admin" : activeModule === "requests" ? "requests" : sidebarGroup ??
+    (activeModule === "payroll" && moduleNavigation ? "payroll" : "personal");
+  const quickCreateFallbackMenuKeys = getQuickCreateMenuKeys(quickCreateContext, sessionUser?.account, moduleQuickCreateKeys);
 
   return (
     <RequestNavigationProvider backUrl={requestBackHref ?? (sidebarGroup || isAdminFrame ? requestsPath : personalRequestsPath)}>
@@ -250,8 +212,8 @@ export async function UserFrame({ activeModule, children, moduleNavigation, modu
           canOpenAdminSettings={viewer.isAdmin}
           launcherDestinations={launcherDestinations}
           quickCreateAction={quickCreateAction}
-          quickCreateFallbackMenuKeys={moduleQuickCreateKeys ?? quickCreateFallbackMenuKeys}
-          quickCreateMenuStorageKey={moduleQuickCreateKeys ? undefined : quickCreateMenuStorageKey}
+          quickCreateFallbackMenuKeys={quickCreateFallbackMenuKeys}
+          quickCreateContext={quickCreateContext}
           orgChartData={quickCreateOrgChartData}
           search={search}
           showSearch={showSearch}

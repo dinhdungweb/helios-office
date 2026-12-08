@@ -182,7 +182,7 @@ modules:
         phase: 9
         status: partial
         ui: [/user/requests/alerts, /user/attendance/leave-balances]
-        note: "Đối chiếu Safari với 1Office Trial. Bảng chức năng tìm theo tên. Thanh bên theo từng phân hệ và lưu thứ tự, bật tắt theo tài khoản. Liên kết chỉ hiện theo quyền của màn hình đích. Mục chưa triển khai hiển thị tắt."
+        note: "Đối chiếu Safari với 1Office Trial. Bảng chức năng tìm theo tên. Thanh bên theo từng phân hệ và lưu thứ tự, bật tắt theo tài khoản. Liên kết chỉ hiện theo quyền của màn hình đích. Mục chưa triển khai hiển thị tắt. 08/12/2026: sửa menu tạo nhanh theo ngữ cảnh server và quyền tạo, bỏ đọc localStorage sidebar, sửa alias ghi đè Hồ sơ bằng Quyết định, Escape trả focus. Trial đã xem Đơn từ/Công cá nhân/Nhân sự/Chấm công quản trị/Bảng lương; Safari local đã QA chuyển phân hệ, popup11loại và Cấu hình riêng. 10test policy/build/typecheck/lint/audit đạt. Còn các điểm tạo Công/Lương chưa nối như bảng đối chiếu docs/design/quick-create-menu.md; không thêm link giả."
 
       - id: CORE-30
         title: Chuyển môi trường Office từ VPS 157 sang VPS 160
