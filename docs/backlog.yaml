@@ -191,8 +191,8 @@ modules:
 
       - id: CORE-31
         title: Tự động kiểm thử, build và deploy production từ nhánh main
-        status: doing
-        note: "VPS160 kiểm tra main mỗi phút, kiểm thử/build trong container giới hạn tài nguyên, backup trước triển khai, đổi source và kiểm tra health, rollback ứng dụng khi lỗi, giữ tối đa bản hiện tại và một bản trước. GitHub Actions hiện bị khóa billing; không phụ thuộc Actions hoặc mở quyền SSH từ GitHub."
+        status: done
+        note: "2026-12-08: main đã fast-forward đúng nền production và deploy 1625b5d thành công lúc12:55:41+07; timer enabled, tự chạy UP_TO_DATE lúc12:57:07. VPS160 kiểm tra main mỗi60giây; build/test container không secret, backup và health/revision/worker gate, rollback app; giữ2release/3dump. 23test deploy +877unit/87e2e/build/typecheck/lint/audit đạt. Actions bị khóa billing, không phụ thuộc Actions/SSH mới. Xem infra/deploy/README.md và báo cáo CORE31."
 
   # ---------------------------------------------------------------------------
   - code: AU

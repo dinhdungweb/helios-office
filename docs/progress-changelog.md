@@ -1632,3 +1632,10 @@ Phạm vi Safari: mở/hủy13form, HanetQA tạo/sửa, AND/OR, modal tác vụ
 - Tách worktree từ production bfd197c, không đưa code local chưa triển khai lên main. Phát hiện main chậm 71 commit và GitHub Actions bị khóa billing trước khi job chạy.
 - Thêm systemd polling main, build/test không có bí mật production, backup migration, kiểm tra revision/health/login/guard/heartbeat, rollback ứng dụng và giới hạn lưu release. Không thay UI/API nghiệp vụ hoặc thêm route.
 - 23 kiểm thử Python bao phủ build lỗi, khởi động lỗi, ngắt giữa deploy, main đổi khi build, bản lỗi không lặp, retention và an toàn đường dẫn. Cài đặt/kiểm thử production còn thực hiện tiếp; không coi là đã bật timer.
+
+
+### CORE-31 — nghiệm thu production 08/12/2026
+
+2026-12-08: main đã fast-forward đúng nền production và deploy 1625b5d thành công lúc12:55:41+07; timer enabled, tự chạy UP_TO_DATE lúc12:57:07. VPS160 kiểm tra main mỗi60giây; build/test container không secret, backup và health/revision/worker gate, rollback app; giữ2release/3dump. 23test deploy +877unit/87e2e/build/typecheck/lint/audit đạt. Actions bị khóa billing, không phụ thuộc Actions/SSH mới. Xem infra/deploy/README.md và báo cáo CORE31.
+
+Chrome public login hiển thị đầy đủ; phiên Admin hết hạn sau khởi động lại Chrome nên không đăng nhập bằng thông tin giả hoặc ghi nghiệp vụ. Health/login/guard/revision của cả3container/fresh heartbeat đạt; backup pg_restore --list hợp lệ. Không thay UI/API nghiệp vụ, không có route mới.
