@@ -184,6 +184,16 @@ modules:
         ui: [/user/requests/alerts, /user/attendance/leave-balances]
         note: "Đối chiếu Safari với 1Office Trial. Bảng chức năng tìm theo tên. Thanh bên theo từng phân hệ và lưu thứ tự, bật tắt theo tài khoản. Liên kết chỉ hiện theo quyền của màn hình đích. Mục chưa triển khai hiển thị tắt."
 
+      - id: CORE-30
+        title: Chuyển môi trường Office từ VPS 157 sang VPS 160
+        status: done
+        note: "2026-12-08: đã chuyển đúng production bfd197c cùng cấu hình/khóa, PostgreSQL/Keycloak, Redis và MinIO sang 160.250.130.77. Snapshot cuối sau khi dừng writer nguồn; checksum/kho tệp/Redis đạt, số bản ghi 191 bảng khớp. Cutover 11:49 +07, DNS Mắt Bão đã trỏ 160, health DB/Redis/worker up; Chrome Admin mở đủ 10 hồ sơ. Nguồn 157 giữ snapshot và proxy tạm cho DNS cache, cả 7 container Office cũ đã dừng. Khóa chuyển đã thu hồi; không gộp local chưa triển khai."
+
+      - id: CORE-31
+        title: Tự động kiểm thử, build và deploy production từ nhánh main
+        status: doing
+        note: "VPS160 kiểm tra main mỗi phút, kiểm thử/build trong container giới hạn tài nguyên, backup trước triển khai, đổi source và kiểm tra health, rollback ứng dụng khi lỗi, giữ tối đa bản hiện tại và một bản trước. GitHub Actions hiện bị khóa billing; không phụ thuộc Actions hoặc mở quyền SSH từ GitHub."
+
   # ---------------------------------------------------------------------------
   - code: AU
     name: Đăng nhập, tài khoản, phân quyền

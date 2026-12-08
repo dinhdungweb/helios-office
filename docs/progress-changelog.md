@@ -1625,3 +1625,10 @@ Phạm vi Safari: mở/hủy13form, HanetQA tạo/sửa, AND/OR, modal tác vụ
 ## 2026-12-06 — AT-35 Cài đặt chính sách nghỉ phép (chưa nghiệm thu Safari)
 
 Đã đối chiếu Trial Admin trực tiếp, hiện thực settings version/scope/audit, quy tắc hợp đồng–chu kỳ–thâm niên–lũy kế–ứng–khấu trừ, sổ cái tự động riêng và worker; UI nối API thật. 92test/7suite leave, API typecheck/web build/lint/audit strict đạt. Source local đã áp, hai bảng mới0setting/0state. Phiên Safari admin hết hạn, đã hỏi user đăng nhập lại, đang chờ; chưa lưu cấu hình hay nghiệm thu UI. Chưa commit/push/deploy. [Báo cáo và bước tiếp tục](test-reports/2026-12-06-leave-policy-settings.md).
+
+
+## 2026-12-08 — CORE-31 tự deploy main
+
+- Tách worktree từ production bfd197c, không đưa code local chưa triển khai lên main. Phát hiện main chậm 71 commit và GitHub Actions bị khóa billing trước khi job chạy.
+- Thêm systemd polling main, build/test không có bí mật production, backup migration, kiểm tra revision/health/login/guard/heartbeat, rollback ứng dụng và giới hạn lưu release. Không thay UI/API nghiệp vụ hoặc thêm route.
+- 23 kiểm thử Python bao phủ build lỗi, khởi động lỗi, ngắt giữa deploy, main đổi khi build, bản lỗi không lặp, retention và an toàn đường dẫn. Cài đặt/kiểm thử production còn thực hiện tiếp; không coi là đã bật timer.

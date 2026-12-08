@@ -1,0 +1,11 @@
+[Unit]
+Description=Check Helios Office main every minute (CORE-31)
+
+[Timer]
+OnBootSec=90s
+OnUnitInactiveSec=60s
+AccuracySec=5s
+Unit=helios-office-deploy.service
+
+[Install]
+WantedBy=timers.target
