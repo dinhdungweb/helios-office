@@ -1,3 +1,4 @@
+import { PayrollCalculationModule } from "./payroll-calculation.module";
 import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/auth.module";
 import { PayrollApprovalsModule } from "./payroll-approvals.module";
@@ -5,8 +6,6 @@ import { SalaryProfilesModule } from "../salary-profiles/salary-profiles.module"
 import { PayrollCycleAttachmentsController } from "./payroll-cycle-attachments.controller";
 import { PayrollCycleAttachmentsService } from "./payroll-cycle-attachments.service";
 import { PayrollCyclePreviewController } from "./payroll-cycle-preview.controller";
-import { PayrollCyclePreviewService } from "./payroll-cycle-preview.service";
-import { PayrollCycleCalculationService } from "./payroll-cycle-calculation.service";
 import { PayrollController } from "./payroll.controller";
 import { PayrollCyclesController } from "./payroll-cycles.controller";
 import { PayrollCyclesService } from "./payroll-cycles.service";
@@ -34,7 +33,7 @@ import { PayslipsController } from "./payslips.controller";
 import { PayslipFeedbackController } from "./payslip-feedback.controller";
 
 @Module({
-  imports: [AuthModule, SalaryProfilesModule, PayrollApprovalsModule],
+  imports: [AuthModule, SalaryProfilesModule, PayrollApprovalsModule, PayrollCalculationModule],
   // Register the static workbook preview before POST :id/preview.
   controllers: [
     PayrollController, PayrollCyclesController, PayrollCycleAttachmentsController, PayrollWorkbookController, PayrollCyclePreviewController,
@@ -42,6 +41,6 @@ import { PayslipFeedbackController } from "./payslip-feedback.controller";
     PayrollSettingsController, PayrollLockRulesController, PayrollProductTypesController, PayrollProductsController, PayslipsController,
     PayrollIntegrationController, PayrollIntegrationSettingsController, PayslipFeedbackController, PayrollSecondaryAssignmentsController, PayrollPieceworkController, PayrollConsolidationsController
   ],
-  providers: [PayrollService, PayrollCyclesService, PayrollCyclePreviewService, PayrollCycleCalculationService, PayrollTemplatesService, PayrollWorkbookService, PayrollCycleMutationsService, PayrollCycleAttachmentsService, PayrollIntegrationGuard, PayrollProductPhotoPolicy]
+  providers: [PayrollService, PayrollCyclesService, PayrollTemplatesService, PayrollWorkbookService, PayrollCycleMutationsService, PayrollCycleAttachmentsService, PayrollIntegrationGuard, PayrollProductPhotoPolicy]
 })
 export class PayrollModule {}

@@ -12,8 +12,8 @@ import { PayrollCycleInputDialog } from "./payroll-cycle-calculation";
 import { PayrollRowMenu, usePayrollRowMenu } from "./payroll-row-menu";
 import styles from "./payroll-detail.module.css";
 
-export function PayrollCycleEmployeeActions({ cycleId, employeeId, name, columns, outputs, saved, revision, children }: {
-  cycleId: string; employeeId: string; name: string; columns: PayrollColumn[];
+export function PayrollCycleEmployeeActions({ cycleId, employeeId, name, columns, outputs, saved, revision, children, automatic = false }: {
+  automatic?: boolean; cycleId: string; employeeId: string; name: string; columns: PayrollColumn[];
   outputs: NonNullable<PayrollCycleItems["calculationOutputs"]>; saved: PayrollSegment[]; revision: string; children: ReactNode;
 }) {
   const router = useRouter();
@@ -66,7 +66,7 @@ export function PayrollCycleEmployeeActions({ cycleId, employeeId, name, columns
     </PayrollRowMenu>
     {(busy || notice) && <span className={styles.rowNotice} role="status">{busy ? "Đang tính toán lại…" : notice}</span>}
     {error && <span className={styles.sheetError} role="alert">{error}</span>}
-    {inputOpen && <PayrollCycleInputDialog cycleId={cycleId} employeeId={employeeId} name={name} columns={columns}
+    {inputOpen && <PayrollCycleInputDialog automatic={automatic} cycleId={cycleId} employeeId={employeeId} name={name} columns={columns}
       outputs={outputs} saved={saved} revision={revision} onClose={() => {
         setInputOpen(false);
         menu.anchor.current?.focus({ preventScroll: true });

@@ -7,7 +7,7 @@ VPS160 kiểm tra nhánh `main` mỗi 60 giây sau lượt trước. Không cầ
 1. Đọc SHA public `main`; chỉ nhận commit tiến lên từ bản đang chạy, không tự downgrade/force push.
 2. Giải nén Git archive vào `releases/<SHA>`. Build ở container Node image ID đang dùng, uid1000, RAM5GiB/3CPU, không Docker socket hoặc bí mật production. Cần tối thiểu8GiB trống.
 3. `npm ci`, Prisma generate, test deploy Python, unit/e2e API, feature audit strict, webpack web/API build, typecheck và lint. Build lỗi giữ nguyên app đang phục vụ; một SHA lỗi không build lại mỗi phút.
-4. Kiểm tra checksum migration đã áp và schema. Tự áp migration mở rộng tương thích bản cũ: bảng mới, index thường, cột nullable/có default. Thay kiểu/xóa/rename/backfill/unique/constraint trên bảng cũ cần migration có kiểm soát riêng. Không reset/seed/db push production.
+4. Kiểm tra checksum migration đã áp và schema. Tự áp migration mở rộng tương thích bản cũ: bảng mới, index thường, UNIQUE INDEX chỉ trên bảng mới trong cùng migration, cột nullable/có default. Thay kiểu/xóa/rename/backfill/unique/constraint trên bảng cũ cần migration có kiểm soát riêng. Không reset/seed/db push production.
 5. Backup PostgreSQL gồm Keycloak trước chuyển bản. Khi có migration mới, dừng ba writer API/web/worker rồi `prisma migrate deploy`.
 6. Chuyển symlink `source`, tạo lại API/web/worker; giữ PostgreSQL/Redis/Keycloak/MinIO. Chờ 3 lượt liên tiếp health tốt, worker heartbeat mới, login200, guard401, và revision cả ba container khớp.
 7. Lỗi sau chuyển: quay về app trước. **Không tự restore DB**, tránh mất dữ liệu mới. Nhật ký pending giúp khôi phục khi bị ngắt giữa chừng.

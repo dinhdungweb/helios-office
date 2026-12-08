@@ -1,4 +1,5 @@
-import { BadRequestException, Body, Controller, Header, HttpCode, Param, ParseUUIDPipe, Post, UploadedFile, UseGuards, UseInterceptors } from "@nestjs/common";
+import { PayrollCalculationRunsService } from "./payroll-calculation-runs.service";
+import { BadRequestException, Body, Controller, Get, Header, HttpCode, Param, ParseUUIDPipe, Post, UploadedFile, UseGuards, UseInterceptors } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { SkipAudit } from "../../common/audit/skip-audit.decorator";
@@ -31,7 +32,7 @@ function workbookRows(options: string, file?: Express.Multer.File) {
 @RequirePermissions("permission.payroll.manage")
 @RequireTwoFactorStepUp("payroll")
 export class PayrollCyclePreviewController {
-  constructor(private readonly previews: PayrollCyclePreviewService, private readonly calculations: PayrollCycleCalculationService) {}
+  constructor(private readonly previews: PayrollCyclePreviewService, private readonly calculations: PayrollCycleCalculationService, private readonly runs: PayrollCalculationRunsService) {}
 
   @Post(":id/preview")
   @HttpCode(200)
@@ -63,7 +64,14 @@ export class PayrollCyclePreviewController {
   @Header("Cache-Control", "private, no-store")
   @SkipAudit()
   recalculateAll(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string) {
-    return this.calculations.recalculateCycle(user, id);
+    return this.runs.request(user, id);
+  }
+
+  @Get(":id/calculation-run")
+  @Header("Cache-Control", "private, no-store")
+  @SkipAudit()
+  calculationRun(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string) {
+    return this.runs.latest(user, id).then(run => ({ run }));
   }
 
   @Post(":id/import")

@@ -1,3 +1,4 @@
+import { payrollAttendanceValues } from "./payroll-attendance-values";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
@@ -5,6 +6,7 @@ import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import { PiiCipherService } from "../../common/pii/pii-cipher.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { monthChunks } from "../attendance/attendance-recalc.service";
+import { payrollStandardUnits } from "./payroll-standard-units";
 import { localDate } from "../attendance/engine/zoned-time";
 import { PIECEWORK_AMOUNT, pieceworkTotals, usesPiecework } from "./payroll-piecework";
 import type { AuthenticatedUser } from "../auth/auth.types";
@@ -63,8 +65,22 @@ export class PayrollCyclePreviewService {
   ) {}
 
   async preview(user: AuthenticatedUser, id: string, input: PayrollCyclePreviewDto) {
-    const scope = await this.scopes.resolve(user, [payrollManage]);
     return this.prisma.$transaction(async (tx) => {
+      const source = await this.prepare(tx, user, id, input);
+      await tx.auditLog.create({ data: {
+        ...this.audit.contextFields(), actorId: user.account?.employeeId, actorAccountId: user.account?.id,
+        action: "payroll_cycle.preview", entityType: "PayrollCycle", entityId: id,
+        afterValue: { employeeId: source.employeeId, template: source.template, sources: source.sources,
+          from: source.from, to: source.to, ...(source.salarySegments.some(segment => segment.profileId) && { salarySegments: source.salarySegments }) }
+      } });
+      return { cycleId: id, employeeId: source.employeeId, template: source.template, sources: source.sources,
+        from: source.from, to: source.to, attendance: source.attendance, salarySegments: source.salarySegments, result: source.result };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+  }
+
+  // Used by the writer inside its transaction, so the checked sources and stored inputs agree.
+  async prepare(tx: Prisma.TransactionClient, user: AuthenticatedUser, id: string, input: PayrollCyclePreviewDto, lockSource = false) {
+    const scope = await this.scopes.resolve(user, [payrollManage]);
       const cycle = await tx.payrollCycle.findUnique({
         where: { id, deletedAt: null },
         select: { status: true, periodStart: true, periodEnd: true, pinnedTemplate: true }
@@ -82,6 +98,7 @@ export class PayrollCyclePreviewService {
 
       const start = toDay(cycle.periodStart);
       const end = toDay(cycle.periodEnd);
+      if (lockSource) await tx.$queryRaw`SELECT "month" FROM "AttendancePeriod" WHERE "month" IN (${Prisma.join(monthChunks(start, end).map(chunk => chunk.from.slice(0, 7)))}) FOR SHARE`;
       const sources = await this.lockedMonths(tx, start, end);
       const policy = await tx.attendancePolicy.findUnique({ where: { id: "default" }, select: { timezone: true } });
       if (!policy) throw new ConflictException("Chưa có chính sách chấm công.");
@@ -94,7 +111,7 @@ export class PayrollCyclePreviewService {
       const days = await tx.attendanceDay.findMany({
         where: { employeeId: employee.id, workDate: { gte: dbDate(from), lte: dbDate(to) } },
         orderBy: { workDate: "asc" },
-        select: { workDate: true, workUnits: true, paidLeaveUnits: true, overtimeMinutes: true }
+        select: { workDate: true, workUnits: true, paidLeaveUnits: true, overtimeMinutes: true, workedMinutes: true, status: true, holidayType: true }
       });
       const expected = (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1;
       if (days.length !== expected) {
@@ -117,22 +134,17 @@ export class PayrollCyclePreviewService {
         }];
       const piecework = usesPiecework(columns) ? await pieceworkTotals(tx, id, employee.id, segments) : null;
       const imports = importedInputs(input, segments, columns.some(({ source }) => source === "import"));
-      const result = this.evaluate(columns, segments.map(({ systemValues }, index) => ({
-        systemValues: { ...systemValues, ...(piecework && { [PIECEWORK_AMOUNT]: piecework[index] }), ...(input.standardWorkdays != null && { NUMBER_WORKDAY: input.standardWorkdays }) },
+      const standardWorkdays = input.standardWorkdays ?? (columns.some(column => column.source === "system" && column.value === "NUMBER_WORKDAY") ? await payrollStandardUnits(tx, employee.id, start, end) : undefined);
+      const requested = new Set(columns.filter(column => column.source === "system").map(column => column.value ?? ""));
+      const inputs = segments.map(({ from, to, systemValues }, index) => ({
+        from, to,
+        systemValues: { ...systemValues, ...payrollAttendanceValues(days.filter(day => toDay(day.workDate) >= from && toDay(day.workDate) <= to), requested), ...(piecework && { [PIECEWORK_AMOUNT]: piecework[index] }), ...(standardWorkdays != null && { NUMBER_WORKDAY: standardWorkdays }) },
         importedValues: imports[index]
-      })));
+      }));
+      const result = this.evaluate(columns, inputs);
       const template = { id: cycle.pinnedTemplate.templateId, version: cycle.pinnedTemplate.number };
       const salarySegments = segments.map(({ from, to, profileId }) => ({ from, to, profileId }));
-      await tx.auditLog.create({
-        data: {
-          ...this.audit.contextFields(),
-          actorId: user.account?.employeeId, actorAccountId: user.account?.id,
-          action: "payroll_cycle.preview", entityType: "PayrollCycle", entityId: id,
-          afterValue: { employeeId: employee.id, template, sources, from, to, ...(useProfiles && { salarySegments }) }
-        }
-      });
-      return { cycleId: id, employeeId: employee.id, template, sources, from, to, attendance, salarySegments, result };
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+      return { cycleId: id, employeeId: employee.id, template, sources, from, to, attendance, salarySegments, inputs, result };
   }
 
   private async profileSegments(

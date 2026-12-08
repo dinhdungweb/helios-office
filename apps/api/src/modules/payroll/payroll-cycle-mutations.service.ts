@@ -91,6 +91,8 @@ export class PayrollCycleMutationsService {
       if (status !== (desired === "locked" ? "draft" : "locked")) throw new ConflictException("Trạng thái bảng lương đã thay đổi.");
       let warnings: Prisma.InputJsonObject = {};
       if (desired === "locked") {
+        const calculation = await tx.payrollCalculationRun.findFirst({ where: { payrollCycleId: id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { status: true } });
+        if (calculation && calculation.status !== "completed") throw new ConflictException("Cần hoàn tất lượt tính lương và xử lý hết lỗi trước khi chốt.");
         const [members, items] = await Promise.all([
           tx.payrollCycleMember.findMany({ where: { payrollCycleId: id }, select: { employeeId: true } }),
           tx.payrollItem.findMany({ where: { payrollCycleId: id }, select: { employeeId: true } })

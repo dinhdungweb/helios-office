@@ -239,7 +239,7 @@ export async function recalculatePayrollRow(id: string, employeeId: string, expe
 }
 
 export async function recalculatePayrollCycle(id: string) {
-  const result = await requestPayrollTemplate<{ id: string; calculated: number }>(
+  const result = await requestPayrollTemplate<{ id: string; status: string; total: number }>(
     `/${encodeURIComponent(id)}/recalculate-all`, "POST", undefined, "payroll-cycles");
   if (result.ok) revalidatePath(payrollCyclePath);
   return result;
@@ -346,4 +346,12 @@ export async function createPayrollConsolidation(input: ConsolidationInput) {
   const result = await requestPayrollTemplate<{ id: string }>("", "POST", input, "payroll-consolidations");
   if (result.ok) revalidatePath(payrollConsolidationsPath);
   return result;
+}
+
+export async function getPayrollCalculationRun(id: string) {
+  const response = await requestPayrollTemplate<{ run: {
+    id: string; status: string; total: number; completed: number; progress: number;
+    errors: { employee: string; message: string }[];
+  } | null }>(`/${encodeURIComponent(id)}/calculation-run`, "GET", undefined, "payroll-cycles");
+  return response.ok ? { ok: true as const, data: response.data.run } : response;
 }

@@ -4,7 +4,9 @@
 
 ## Đang ở đâu
 
-- **08/12 — AT-16/18 phát hành:** đang đưa bản đã QA a292215 lên nền main b026eb3 trong worktree core29; chỉ 13 tệp code/test bảng công và tài liệu. Không migration. Đang chạy kiểm tra tích hợp trước push; chưa tuyên bố đã deploy. Sau đó hoàn thiện PY-06/08 luồng tính từ công đã chốt theo Trial trực tiếp.
+- **08/12 — PY-06/08/10/15 luồng tính lương:** đang chuẩn bị phát hành trên main fdb9c11. Nối công đã chốt/hồ sơ lương hiệu lực/công chuẩn, tính nền BullMQ với tiến độ DB, kiểm tra lại quyền và giữ số cũ khi lỗi. Safari QA DB riêng đã chạy tạo kỳ→tính2người55.120.000→tính lại→nguồn mở lại báo2lỗi/chặn chốt→khôi phục→chốt→khanglm duyệt18:11→Admin công bố→haianh xem đúng phiếu22.060.000. Không sửa nghiệp vụ prod/DB local gốc/credential. Fixture được chuẩn bị script, nghiệp vụ kỳ/duyệt/công bố là UI thật. Controller CORE31 `4945e5d` đã kiểm hash và cài VPS cho chỉ mục duy nhất trên bảng mới; chưa đưa payroll lên main tại mốc này. Xem báo cáo `docs/test-reports/2026-12-08-payroll-calculation-flow.md`, kế hoạch `docs/plans/phase-5.md`. PY partial, thuế/BHXH/điều chỉnh và đối soát tháng thật chưa hoàn tất. Worktreecore29 `.env` trỏ DB QA, tuyệt đối không chép về root.
+
+- **08/12 — AT-16/18 đã lên web:** commit `fdb9c11`, VPS160 DEPLOY_OK17:47:36+07, API/web/worker khỏe. Safari production Admin xác nhận7loại nghỉ/quỹ đầu-dùng-cuối, Công lễ riêng và Nghỉ có lương riêng; chỉ đọc, không ghi dữ liệu. Không migration.
 
 - **08/12 — CORE-29 điểm vào Nhân sự:** sửa tiếp sau6a3bee4: launcher Nhân sự trước gán thẳng board/Báo cáo. Nay Admin và người được đọc hồ sơ vào personnel-profile-profile; người chỉ có quyền báo cáo giữ board. Sidebar Báo cáo trỏ board riêng, Dashboard giữ tabds-stream, không dùng chung destination của launcher. Trial apps/personnel đã xem thực tế mở Danh sách nhân sự; Safari local đã bấm launcher→Nhân sự ra danh sách và bấm Báo cáo ra báo cáo. Thêm5test role routing vào gate UIpolicy (tổng15). Chuẩn bị pushmain/autodeploy; chưa nghiệm thu production tại mốc ghi này. Không API/migration/quyền mới; root áp chọn lọc giữ dirty khác.
 

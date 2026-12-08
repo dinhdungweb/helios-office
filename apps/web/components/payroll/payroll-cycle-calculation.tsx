@@ -14,7 +14,7 @@ import styles from "./payroll-detail.module.css";
 
 type Props = {
   cycleId: string; employeeId: string; name: string; columns: PayrollColumn[];
-  outputs: PayrollCycleItems["calculationOutputs"]; saved?: PayrollSegment[]; revision?: string;
+  automatic?: boolean; outputs: PayrollCycleItems["calculationOutputs"]; saved?: PayrollSegment[]; revision?: string;
 };
 
 const empty = (): PayrollSegment => ({ systemValues: {}, importedValues: {} });
@@ -39,7 +39,7 @@ function CalculationValues({ columns, segments, totals }: { columns: PayrollColu
   </ResponsiveTable>;
 }
 
-export function PayrollCycleInputDialog({ cycleId, employeeId, name, columns, outputs, saved, revision, onClose }: Props & { onClose: () => void }) {
+export function PayrollCycleInputDialog({ cycleId, employeeId, name, columns, outputs, saved, revision, automatic = false, onClose }: Props & { onClose: () => void }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [openedRevision] = useState(revision);
@@ -54,7 +54,7 @@ export function PayrollCycleInputDialog({ cycleId, employeeId, name, columns, ou
   const systemKeys = [...new Set(columns.flatMap(({ source, value }) => source === "system" && value ? [value] : []))];
   const datesRequired = systemKeys.includes(pieceworkAmountKey) && segments.length > 1;
   const fields = [
-    ...systemKeys.filter((key) => key !== pieceworkAmountKey).map((key) => ({ key, label: payrollSystems.find(({ value }) => value === key)?.label ?? key, bucket: "systemValues" as const, text: false })),
+    ...systemKeys.filter((key) => !automatic && key !== pieceworkAmountKey).map((key) => ({ key, label: payrollSystems.find(({ value }) => value === key)?.label ?? key, bucket: "systemValues" as const, text: false })),
     ...columns.flatMap(({ source, key, label, inputType }) => source === "import" ? [{ key, label, bucket: "importedValues" as const, text: inputType === "text" }] : [])
   ];
 
@@ -112,6 +112,7 @@ export function PayrollCycleInputDialog({ cycleId, employeeId, name, columns, ou
     <form className={styles.calculationForm} hidden={Boolean(verification)} onSubmit={submit}>
       <div className={styles.calculationBody}>
         <h3>Nhập số liệu</h3>
+        {automatic && <p>Dữ liệu hệ thống lấy từ bảng chấm công đã chốt và hồ sơ lương có hiệu lực.</p>}
         <div className={styles.outputFields}>
           <label className="form-field"><span>Cột thực lĩnh</span>
             <FormSelect ariaLabel="Cột thực lĩnh" menuLabel="Cột thực lĩnh" placeholder="Chọn cột thực lĩnh" required floating

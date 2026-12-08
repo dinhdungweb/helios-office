@@ -19,7 +19,7 @@ Cập nhật bảng này mỗi khi bắt đầu hoặc đóng một phase.
 | 2 | Ca làm việc & engine tính công | Đang làm — 33/33 item done; typecheck/test/lint/build/audit strict pass trên local (2026-11-26). Còn chờ đối chiếu một tháng log thật với bảng HR tính tay (task 24) rồi mới đóng. Thiết kế: [attendance-engine](design/attendance-engine.md) | [phase-2.md](plans/phase-2.md) | |
 | 3 | Engine phê duyệt & đơn từ | Đã đóng: 53/53 item; gate trên `main` `d377b58` (typecheck, 596 unit + 52 e2e, build, audit strict pass; luồng tiêu chí chạy qua API); kiểm thử giao diện 3b trên Chrome 25/26 PASS, lỗi còn lại (bộ lọc loại đơn) đã sửa — [báo cáo](test-reports/phase-3b-ui.md). Thiết kế: [approval-engine](design/approval-engine.md) | [phase-3.md](plans/phase-3.md) | 2026-11-30 |
 | 4 | Hồ sơ mở rộng & hợp đồng | Đang làm (từ 2026-11-30). Thiết kế: [employee-profile-contract](design/employee-profile-contract.md) | [phase-4.md](plans/phase-4.md) | |
-| 5 | Lương, bảo hiểm, thuế | Chưa bắt đầu | — | |
+| 5 | Lương, bảo hiểm, thuế | Đang làm — luồng tính/duyệt/công bố đã QA local08/12; còn thuế/BHXH/điều chỉnh và đối soát tháng thật. Không coi gate dữ liệu thật Phase2 đã đạt. | [phase-5.md](plans/phase-5.md) | |
 | 6 | Bảng tin & thông báo | Chưa bắt đầu | — | |
 | 7 | Tuyển dụng, onboarding, đào tạo, KPI, tài sản | Chưa bắt đầu | — | |
 | 8 | Công việc, tài liệu, lịch | Chưa bắt đầu | — | |

@@ -47,3 +47,8 @@ Ngày 08/12/2026. Nhánh `fix/AT-16-leave-timesheet`, nền `2cab671` (code VPS 
 - Kiểm tra tích hợp: 65 test/6 suite hồi quy đạt; typecheck web/API, build web webpack và audit strict đạt. Lint 0 lỗi/81 cảnh báo có sẵn.
 - GitNexus impact các điểm vào LOW (1–3 caller trực tiếp); detect staged 17 tệp/20 symbol/6 flow HIGH do các method build trùng tên. Đã soát diff và các caller thật; không schema/migration/engine mutation.
 - Push main để pipeline VPS kiểm thử đầy đủ trước chuyển release. Chưa ghi nhận deploy thành công ở thời điểm commit.
+
+## Xác nhận production08/12/2026
+
+- Main `fdb9c11fbabce433869fe2fcda98da80467cb121`, VPS160 DEPLOY_OK17:47:36+07; service kết thúc17:47:40. Pipeline đầy đủ đạt trước đổi release.
+- Safari Admin production đã reload bảng công:7loại nghỉ, quỹ đầu/đã dùng/cuối, Công lễ và Nghỉ có lương riêng; Trần Thị Mai Ngọc03/12 nghỉ có lương1,07/12 nghỉ không lương1, tổng công hưởng lương1. Chỉ đọc, không sửa/tính/chốt dữ liệu production.

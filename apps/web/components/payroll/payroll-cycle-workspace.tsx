@@ -9,6 +9,7 @@ import { usePayrollCycleDisplay } from "./payroll-cycle-display";
 import { PayrollCycleMembers } from "./payroll-cycle-members";
 import { PayrollCycleToolbarMenus } from "./payroll-cycle-toolbar-menus";
 import { PayrollCycleMutationAction } from "./payroll-cycle-mutation";
+import { PayrollCalculationStatus } from "./payroll-calculation-status";
 import styles from "./payroll-detail.module.css";
 
 type Props = {
@@ -115,6 +116,7 @@ export function PayrollCycleWorkspace({ id, name, status, active, currentTab, ba
           <Link className={styles.iconAction} href={baseUrl} scroll={false} aria-label="Đóng chi tiết bảng lương"><X size={19} /></Link>
         </div>
       </div>
+      {canExport && hasTemplate && <PayrollCalculationStatus cycleId={id} />}
       <div className={styles.cycleBody}>
         {error && <p className={styles.actionError} role="alert">{error}</p>}
         {canExport && <PayrollCycleDirectAttachment id={id} inputRef={attachmentInput} />}

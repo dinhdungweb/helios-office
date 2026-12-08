@@ -192,7 +192,7 @@ modules:
       - id: CORE-31
         title: Tự động kiểm thử, build và deploy production từ nhánh main
         status: done
-        note: "2026-12-08: main đã fast-forward đúng nền production và deploy 1625b5d thành công lúc12:55:41+07; timer enabled, tự chạy UP_TO_DATE lúc12:57:07. VPS160 kiểm tra main mỗi60giây; build/test container không secret, backup và health/revision/worker gate, rollback app; giữ2release/3dump. 23test deploy +877unit/87e2e/build/typecheck/lint/audit đạt. Actions bị khóa billing, không phụ thuộc Actions/SSH mới. Xem infra/deploy/README.md và báo cáo CORE31."
+        note: "2026-12-08: main đã fast-forward đúng nền production và deploy 1625b5d thành công lúc12:55:41+07; timer enabled, tự chạy UP_TO_DATE lúc12:57:07. VPS160 kiểm tra main mỗi60giây; build/test container không secret, backup và health/revision/worker gate, rollback app; giữ2release/3dump. 23test deploy +877unit/87e2e/build/typecheck/lint/audit đạt. Actions bị khóa billing, không phụ thuộc Actions/SSH mới. 08/12 bổ sung2test (tổng25): chỉ cho UNIQUE INDEX trên bảng mới trong cùng migration; vẫn chặn bảng cũ. Controller4945e5d đã kiểm hash/cài riêng trước migration payroll. Xem infra/deploy/README.md và báo cáo CORE31."
 
   # ---------------------------------------------------------------------------
   - code: AU
@@ -828,7 +828,7 @@ modules:
         api: ["GET /attendance/timesheets"]
         ui: /user/attendance/timesheet
         status: done
-        note: "Bảng chấm công quản trị tại /user/attendance/timesheet. 05/12/2026 đối chiếu Safari Trial trực tiếp: hai tab bảng/chi tiết, toolbar và phân trang trên, cột cố định và vị trí thật, popup năm tab, lịch/giờ dùng chung, responsive và bộ lọc phòng ban theo scope/tháng. Giữ tổng công, sửa tay, chốt, xác nhận, export và tính lại theo guard hiện có; trước ngày vào làm và ngày tương lai để trống, vắng x. 13 test API, typecheck/build/lint và Safari local đạt; xem docs/test-reports/2026-12-05-admin-timesheet-trial-ui.md. 08/12 đã sửa local AT-16/18: tách loại nghỉ thật/marker P-Ô-SIL-TS, công lễ/công nghỉ có lương, quỹ tháng từ ledger và popup vắng mặt có giờ/tính công. Safari NP15/VM03/VM09 và desktop605CSSpx đạt, không ghi nghiệp vụ; xem docs/test-reports/2026-12-08-timesheet-leave-display.md. Chưa push/deploy. Mẫu/công thức tùy biến vẫn ở AT-26/27; chưa hỗ trợ Import bảng công/Chốt đơn/Thêm người thủ công."
+        note: "Bảng chấm công quản trị tại /user/attendance/timesheet. 05/12/2026 đối chiếu Safari Trial trực tiếp: hai tab bảng/chi tiết, toolbar và phân trang trên, cột cố định và vị trí thật, popup năm tab, lịch/giờ dùng chung, responsive và bộ lọc phòng ban theo scope/tháng. Giữ tổng công, sửa tay, chốt, xác nhận, export và tính lại theo guard hiện có; trước ngày vào làm và ngày tương lai để trống, vắng x. 13 test API, typecheck/build/lint và Safari local đạt; xem docs/test-reports/2026-12-05-admin-timesheet-trial-ui.md. 08/12 đã sửa local AT-16/18: tách loại nghỉ thật/marker P-Ô-SIL-TS, công lễ/công nghỉ có lương, quỹ tháng từ ledger và popup vắng mặt có giờ/tính công. Safari NP15/VM03/VM09 và desktop605CSSpx đạt, không ghi nghiệp vụ; xem docs/test-reports/2026-12-08-timesheet-leave-display.md. Đã phát hành fdb9c11 lên VPS160 lúc17:47 ngày08/12 và xác nhận Safari production chỉ đọc. Mẫu/công thức tùy biến vẫn ở AT-26/27; chưa hỗ trợ Import bảng công/Chốt đơn/Thêm người thủ công."
         depends: [AT-11]
       - id: AT-17
         title: Chốt / mở chốt bảng công tháng
@@ -1365,7 +1365,7 @@ modules:
         api: ["GET /payroll-templates", "GET /payroll-templates/code-policy", "GET /payroll-templates/:id", "POST /payroll-templates", "PATCH /payroll-templates/:id", "DELETE /payroll-templates/:id", "POST /payroll-templates/preview"]
         ui: ["/apps/payroll/templates (danh sách, cấu hình, lịch sử và tính thử)"]
         status: partial
-        note: "Đã có danh sách, lưu mẫu, phiên bản bất biến, kiểm tra công thức và tính thử bốn nguồn cột dạng số. Tạo mẫu hỗ trợ mã tự sinh theo cấu trúc cấu hình, bộ đếm tuần tự và tùy chọn cho nhập mã tay. Kỳ mới ghim phiên bản đã chọn. Còn nối dữ liệu bảng công đã chốt với engine tính lương (PY-08)."
+        note: "Đã có danh sách, lưu mẫu, phiên bản bất biến, kiểm tra công thức và tính thử bốn nguồn cột dạng số. Tạo mẫu hỗ trợ mã tự sinh theo cấu trúc cấu hình, bộ đếm tuần tự và tùy chọn cho nhập mã tay. Kỳ mới ghim phiên bản đã chọn. 08/12 đã nối nguồn công đã chốt, công chuẩn và hồ sơ lương hiệu lực theo PY-08, nghiệm thu Safari QA hai giai đoạn. Còn đối chiếu đầy đủ cấu hình mẫu/tách dòng Trial và sửa cột Excel."
         depends: [PY-05]
       - id: PY-07
         title: Hồ sơ lương nhân sự (lương cơ bản, phụ cấp, lịch sử thay đổi)
@@ -1375,9 +1375,9 @@ modules:
         note: "Phase 4 task 4: SalaryProfile theo ngày hiệu lực, dòng lương / phụ cấp mã hoá (AES-GCM), thêm dòng mới tự đóng dòng trước, nhập lại cùng ngày thì thay (lịch sử giữ nguyên); salaryAt(employeeId, ngày) cho Phase 5. Xem: chính mình + permission.salary.view/manage theo phạm vi (quản lý trực tiếp không xem); ghi: permission.salary.manage; xem lương người khác ghi audit salary.view, audit không chứa số tiền. profileData.compensation* cũ chuyển qua migrate:profile-data"
       - id: PY-08
         title: Tính lương từ công, OT, phép, thưởng phạt (chạy nền)
-        api: ["POST /payroll-cycles/:id/preview", "POST /payroll-cycles/:id/calculate", "POST /payroll-cycles/:id/recalculate", "POST /payroll-cycles/:id/recalculate-all"]
+        api: ["POST /payroll-cycles/:id/preview", "POST /payroll-cycles/:id/calculate", "POST /payroll-cycles/:id/recalculate", "POST /payroll-cycles/:id/recalculate-all", "GET /payroll-cycles/:id/calculation-run"]
         status: partial
-        note: "Tính thử và lưu từ dữ liệu nhập tay từng nhân sự. Menu dòng có Tính toán lại từ đầu vào đã lưu và Sửa số liệu. Menu kỳ tính lại toàn bộ các dòng đã lưu đầu vào theo công thức ghim, có phạm vi toàn kỳ, 2FA và audit. API tính thử từ bảng công đã chốt và hồ sơ lương vẫn dùng riêng. Còn nối nguồn tự động, công chuẩn, điều chỉnh, hàng đợi và tiến độ chạy."
+        note: "08/12 nối tính/tính lại từ công đã chốt, OT/nghỉ có lương, công chuẩn tháng và hồ sơ lương theo ngày hiệu lực; kỳ thủ công giữ số liệu nhập. Tính cả kỳ chạy BullMQ, tiến độ/lỗi DB, chống chạy trùng và kiểm tra lại quyền/scope; kết quả mã hóa, lỗi giữ số cũ và chặn chốt. Safari QA2người đạt55.120.000, tính lại không trùng, nguồn mở lại báo lỗi. Còn nguồn thưởng/phạt/điều chỉnh, từ khóa riêng doanh nghiệp và đối soát tháng thật. Xem docs/test-reports/2026-12-08-payroll-calculation-flow.md."
         depends: [AT-17, PY-06, PY-07, CORE-16]
       - id: PY-09
         title: Sửa tay dòng lương
@@ -1390,7 +1390,7 @@ modules:
         api: ["POST /payroll-cycles/:id/lock", "POST /payroll-cycles/:id/unlock", "GET /payroll-cycles/:id/approval", "POST /payroll-cycles/:id/submit", "POST /payroll-cycles/:id/publish", "GET /payroll-settings/lock-rules", "POST /payroll-settings/lock-rules", "PATCH /payroll-settings/lock-rules/:id", "DELETE /payroll-settings/lock-rules/:id"]
         ui: ["/apps/payroll/cycles (Chốt, Bỏ chốt, Quy trình duyệt, Công bố)", "/apps/payroll/settings?section=alerts", "/apps/payroll/settings?section=workflows"]
         status: partial
-        note: "Chốt có kiểm tra dòng lương và cảnh báo. Bật cấu hình để chốt tự trình duyệt qua phiên bản quy trình Bảng lương đã kích hoạt. Quyết định cần đúng người, quyền đọc toàn kỳ, 2FA và audit. Kỳ đủ điều kiện cho phép công bố phiếu. Còn gửi thông báo/phiếu hàng loạt và đối chiếu các lựa chọn quy trình trên Trial."
+        note: "Chốt có kiểm tra dòng lương và cảnh báo. Bật cấu hình để chốt tự trình duyệt qua phiên bản quy trình Bảng lương đã kích hoạt. Quyết định cần đúng người, quyền đọc toàn kỳ, 2FA và audit. Kỳ đủ điều kiện cho phép công bố phiếu. 08/12 Safari QA tạo kỳ→tính→chốt→khanglm duyệt→Admin công bố đạt, chặn chốt khi lượt tính lỗi. Còn nghiệm thu gửi email/phiếu hàng loạt và đối chiếu đầy đủ lựa chọn quy trình Trial."
         depends: [AP-10]
       - id: PY-11
         title: Cấu hình BHXH/BHYT/BHTN (tỷ lệ, mức trần)
@@ -1415,7 +1415,7 @@ modules:
         api: ["GET /payslips/me", "GET /payslips/me/:cycleId"]
         ui: /user/payroll
         status: partial
-        note: "Nhân viên tự xem phiếu của chính mình theo quyền, số tháng, cấu hình cột và tách dòng. Mặc định lấy kỳ đã công bố. Đã nối luồng công bố và trao đổi với HR. Khi công bố, phiếu khả dụng được thông báo hàng loạt theo PY-16."
+        note: "Nhân viên tự xem phiếu của chính mình theo quyền, số tháng, cấu hình cột và tách dòng. Mặc định lấy kỳ đã công bố. Đã nối luồng công bố và trao đổi với HR. Khi công bố, phiếu khả dụng được thông báo hàng loạt theo PY-16. 08/12 Safari QA nhân viên chỉ thấy đúng phiếu22.060.000 của mình sau công bố, không thấy phiếu người khác; chưa nghiệm thu chi trả thực tế."
         depends: [PY-10]
       - id: PY-16
         title: Gửi phiếu lương qua email

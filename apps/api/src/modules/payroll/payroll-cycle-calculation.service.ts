@@ -6,6 +6,7 @@ import { PiiCipherService } from "../../common/pii/pii-cipher.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import type { PayrollCycleCalculationDto, PayrollCycleCalculationSegmentDto, RecalculatePayrollRowDto } from "./payroll-cycle-calculation.dto";
+import { PayrollCyclePreviewService } from "./payroll-cycle-preview.service";
 import type { PayrollFieldImportRow } from "./payroll-cycle-field-import";
 import { coversPayrollCycle } from "./payroll-cycle-scope";
 import { parsePayrollNumber, PayrollFormulaError } from "./payroll-expression";
@@ -35,10 +36,11 @@ export type PayrollOutputs = { netKey: string; grossKey: string | null };
 export class PayrollCycleCalculationService {
   constructor(
     private readonly prisma: PrismaService, private readonly scopes: DataScopeService,
-    private readonly pii: PiiCipherService, private readonly audit: AuditService
+    private readonly pii: PiiCipherService, private readonly audit: AuditService,
+    private readonly sources: PayrollCyclePreviewService
   ) {}
 
-  async calculate(user: AuthenticatedUser, id: string, input: PayrollCycleCalculationDto | RecalculatePayrollRowDto) {
+  async calculate(user: AuthenticatedUser, id: string, input: PayrollCycleCalculationDto | RecalculatePayrollRowDto, runId?: string) {
     const scope = await this.scopes.resolve(user, ["permission.payroll.manage"]);
     const manual = "segments" in input ? input : null;
     const save = manual?.save ?? true;
@@ -46,8 +48,9 @@ export class PayrollCycleCalculationService {
       if (save) {
         await tx.$queryRaw`SELECT "id" FROM "PayrollCycle" WHERE "id" = ${id} FOR UPDATE`;
       }
+      if (save && await tx.payrollCalculationRun.count({ where: { payrollCycleId: id, status: { in: ["queued", "running"] }, ...(runId && { id: { not: runId } }) } })) throw new ConflictException("Bảng lương đang tính toán. Hãy chờ hoàn tất.");
       const cycle = await tx.payrollCycle.findUnique({
-        where: { id, deletedAt: null }, select: { status: true, pinnedTemplate: true, calculationOutputs: true, periodStart: true, periodEnd: true }
+        where: { id, deletedAt: null }, select: { status: true, pinnedTemplate: true, calculationOutputs: true, periodStart: true, periodEnd: true, application: true }
       });
       if (!cycle) throw new NotFoundException("Không tìm thấy bảng lương.");
       if (cycle.status !== "draft" || !cycle.pinnedTemplate) throw new ConflictException("Cần kỳ nháp đã gắn loại bảng lương.");
@@ -66,8 +69,22 @@ export class PayrollCycleCalculationService {
       const columns = cycle.pinnedTemplate.columns as unknown as PayrollPreviewColumnDto[];
       const prior = cycle.calculationOutputs as PayrollOutputs | null;
       const outputs = manual ? { netKey: manual.netKey, grossKey: manual.grossKey ?? null } : prior;
-      const segments = manual?.segments ?? openPayrollCalculation(this.pii, existing?.calculationCipher ?? null)?.inputs;
-      if (!outputs || !segments?.length) throw new ConflictException("Chưa có số liệu đã lưu để tính toán lại.");
+      let segments = manual?.segments ?? openPayrollCalculation(this.pii, existing?.calculationCipher ?? null)?.inputs;
+      if (!outputs) throw new ConflictException("Chọn cột Thực lĩnh trong Nhập số liệu của nhân sự đầu tiên trước khi tính cả kỳ.");
+      const automatic = (cycle.application as { source?: string } | null)?.source === "attendance";
+      let sourceAudit: Prisma.InputJsonObject = {};
+      if (automatic) {
+        const priorInputs = segments ?? [];
+        const imports = priorInputs.length > 1
+          ? { importsBySegment: Object.fromEntries(priorInputs.map(segment => [segment.from ?? "", segment.importedValues])) }
+          : { importedValues: priorInputs[0]?.importedValues ?? {} };
+        const prepared = await this.sources.prepare(tx, user, id, { employeeId, ...imports }, save);
+        if (prepared.inputs.length > 1 && priorInputs.length === 1 && Object.keys(priorInputs[0].formulaOverrides ?? {}).length) throw new ConflictException("Nguồn lương đã tách giai đoạn. Kiểm tra công thức sửa tay theo từng giai đoạn.");
+        segments = prepared.inputs.map(segment => ({ ...segment,
+          formulaOverrides: priorInputs.find(prior => prior.from === segment.from || priorInputs.length === 1)?.formulaOverrides }));
+        sourceAudit = { sources: prepared.sources, salarySegments: prepared.salarySegments };
+      }
+      if (!segments?.length) throw new ConflictException("Chưa có số liệu đã lưu để tính toán lại.");
       if (prior && (prior.netKey !== outputs.netKey || prior.grossKey !== outputs.grossKey)) {
         throw new ConflictException("Cột tổng thu nhập và thực lĩnh của kỳ đã được xác lập.");
       }
@@ -86,48 +103,11 @@ export class PayrollCycleCalculationService {
       await tx.auditLog.create({ data: {
         ...this.audit.contextFields(), actorId: user.account?.employeeId, actorAccountId: user.account?.id,
         entityType: "PayrollCycle", entityId: id, action: "payroll_cycle.calculate",
-        afterValue: { employeeId, itemId: row.id, source: manual ? "manual" : "saved", version: cycle.pinnedTemplate.number, segments: inputs.length,
+        afterValue: { employeeId, itemId: row.id, source: automatic ? "attendance" : manual ? "manual" : "saved", ...sourceAudit, version: cycle.pinnedTemplate.number, segments: inputs.length,
           formulaOverrides: inputs.map((segment) => Object.keys(segment.formulaOverrides ?? {})), ...outputs }
       } });
       return { id: row.id };
     }, { isolationLevel: save ? Prisma.TransactionIsolationLevel.ReadCommitted : Prisma.TransactionIsolationLevel.RepeatableRead });
-  }
-
-  async recalculateCycle(user: AuthenticatedUser, id: string) {
-    const scope = await this.scopes.resolve(user, ["permission.payroll.manage"]);
-    return this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "PayrollCycle" WHERE "id" = ${id} FOR UPDATE`;
-      if (!(await coversPayrollCycle(tx, id, scope, this.scopes))) {
-        throw new ForbiddenException("Cần quyền quản lý toàn bộ nhân sự của kỳ.");
-      }
-      const cycle = await tx.payrollCycle.findUniqueOrThrow({
-        where: { id }, select: { status: true, pinnedTemplate: true, calculationOutputs: true }
-      });
-      const outputs = cycle.calculationOutputs as PayrollOutputs | null;
-      if (cycle.status !== "draft" || !cycle.pinnedTemplate || !outputs) {
-        throw new ConflictException("Cần bảng lương chưa chốt, có công thức và số liệu đã lưu.");
-      }
-      const columns = cycle.pinnedTemplate.columns as unknown as PayrollPreviewColumnDto[];
-      const rows = await tx.payrollItem.findMany({ where: { payrollCycleId: id, calculationCipher: { not: null } },
-        select: { id: true, calculationCipher: true, importedDataCipher: true } });
-      if (!rows.length) throw new ConflictException("Chưa có số liệu đã lưu để tính toán lại.");
-      for (const row of rows) {
-        const snapshot = openPayrollCalculation(this.pii, row.calculationCipher);
-        if (!snapshot?.inputs.length) throw new ConflictException("Một dòng lương thiếu số liệu đã lưu.");
-        const { inputs, result, gross, net } = this.evaluate(columns, outputs, snapshot.inputs);
-        await tx.payrollItem.update({ where: { id: row.id }, data: {
-          grossAmount: null, netAmount: null,
-          ...sealPayrollImport(this.pii, { gross, net }, openPayrollImportData(this.pii, row.importedDataCipher)),
-          calculationCipher: sealPayrollCalculation(this.pii, { inputs, segments: result.segments, totals: result.totals })
-        } });
-      }
-      await tx.auditLog.create({ data: {
-        ...this.audit.contextFields(), actorId: user.account?.employeeId, actorAccountId: user.account?.id,
-        entityType: "PayrollCycle", entityId: id, action: "payroll_cycle.recalculate",
-        afterValue: { count: rows.length, version: cycle.pinnedTemplate.number }
-      } });
-      return { id, calculated: rows.length };
-    }, { timeout: 30_000 });
   }
 
   async importFields(user: AuthenticatedUser, id: string, work: PayrollFieldImportRow[], mode: "values" | "notes" = "values") {

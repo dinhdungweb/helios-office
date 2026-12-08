@@ -17,8 +17,8 @@ export class RecalculatePayrollRowDto {
   @IsString() @Matches(/\S/) @MaxLength(100)
   employeeId!: string;
 
-  @IsISO8601()
-  expectedRevision!: string;
+  @IsOptional() @IsISO8601()
+  expectedRevision?: string;
 }
 
 export class PayrollCycleCalculationDto {

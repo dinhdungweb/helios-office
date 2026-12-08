@@ -1,3 +1,5 @@
+import { PayrollCalculationModule } from "../modules/payroll/payroll-calculation.module";
+import { PayrollCalculationProcessor } from "./payroll-calculation.processor";
 import { AssignmentAutoAttendanceScheduler } from "./assignment-auto-attendance.scheduler";
 import { AccountActivationScheduler } from "./account-activation.scheduler";
 import { AccountAccessModule } from "../modules/account-access/account-access.module";
@@ -72,6 +74,7 @@ import { EmployeeTerminationScheduler } from "./employee-termination.scheduler";
     // system runs the same follow-up (leave balance, timesheet) as one approved by a person.
     ApprovalsModule,
     PayrollApprovalsModule,
+    PayrollCalculationModule,
     NotificationsModule,
     LeaveModule,
     AttendanceRequestsModule,
@@ -81,7 +84,7 @@ import { EmployeeTerminationScheduler } from "./employee-termination.scheduler";
     ProfileChangesModule,
     ContractsModule
   ],
-  providers: [AssignmentAutoAttendanceScheduler, AccountActivationScheduler, WorkerRuntime, RealtimeEmitter, NotificationDeliveryService, NotificationsProcessor, EmailProcessor, ImportExportProcessor, AttendanceRecalcProcessor, FileCleanupService, AttendanceReminderScheduler, LeaveAccrualScheduler, ApprovalOverdueScheduler, PersonnelDecisionScheduler, EmployeeTerminationScheduler, ContractExpiryScheduler, PayrollPayslipNoticeScheduler],
+  providers: [PayrollCalculationProcessor, AssignmentAutoAttendanceScheduler, AccountActivationScheduler, WorkerRuntime, RealtimeEmitter, NotificationDeliveryService, NotificationsProcessor, EmailProcessor, ImportExportProcessor, AttendanceRecalcProcessor, FileCleanupService, AttendanceReminderScheduler, LeaveAccrualScheduler, ApprovalOverdueScheduler, PersonnelDecisionScheduler, EmployeeTerminationScheduler, ContractExpiryScheduler, PayrollPayslipNoticeScheduler],
   exports: [WorkerRuntime]
 })
 export class WorkerModule {}

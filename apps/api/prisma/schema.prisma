@@ -80,6 +80,7 @@ enum JobCatalogStatus {
 }
 
 model UserAccount {
+  payrollCalculationRuns PayrollCalculationRun[]
   id                        String                   @id @default(uuid())
   keycloakUserId            String                   @unique
   username                  String?                  @unique
@@ -1756,6 +1757,7 @@ model PayrollTemplateVersion {
 }
 
 model PayrollCycle {
+  calculationRuns PayrollCalculationRun[]
   id                 String        @id @default(uuid())
   name               String
   periodStart        DateTime
@@ -2301,4 +2303,23 @@ model EmployeeTermination {
 
   @@index([employeeId, cancelledAt])
   @@index([completedAt, cancelledAt, lastWorkingDate])
+}
+
+// PY-08: only IDs, revisions and safe error codes; financial inputs remain in PayrollItem ciphertext.
+model PayrollCalculationRun {
+  id String @id @default(uuid())
+  payrollCycleId String
+  payrollCycle PayrollCycle @relation(fields: [payrollCycleId], references: [id], onDelete: Restrict)
+  requestedById String
+  requestedBy UserAccount @relation(fields: [requestedById], references: [id], onDelete: Restrict)
+  status String @default("queued")
+  targets Json
+  processed Json @default("[]")
+  errors Json @default("[]")
+  total Int
+  completed Int @default(0)
+  createdAt DateTime @default(now())
+  startedAt DateTime?
+  finishedAt DateTime?
+  @@index([payrollCycleId, createdAt])
 }

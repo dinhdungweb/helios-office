@@ -1,3 +1,4 @@
+import { PAYROLL_CALCULATION_QUEUE } from "../src/modules/payroll/payroll-calculation-runs.service";
 import { Test } from "@nestjs/testing";
 import { PrismaService } from "../src/common/prisma/prisma.service";
 import { ATTENDANCE_RECALC_QUEUE, EMAIL_QUEUE, EXPORTS_QUEUE, IMPORTS_QUEUE, NOTIFICATIONS_QUEUE } from "../src/common/queue/queue.constants";
@@ -20,8 +21,9 @@ describe("WorkerModule (e2e)", () => {
       .compile();
 
     const app = moduleRef.createNestApplication({ logger: false });
-    await app.init();
-    expect(registered.sort()).toEqual([ATTENDANCE_RECALC_QUEUE, EMAIL_QUEUE, EXPORTS_QUEUE, IMPORTS_QUEUE, NOTIFICATIONS_QUEUE].sort());
-    await app.close();
+    try {
+      await app.init();
+      expect(registered.sort()).toEqual([ATTENDANCE_RECALC_QUEUE, EMAIL_QUEUE, EXPORTS_QUEUE, IMPORTS_QUEUE, NOTIFICATIONS_QUEUE, PAYROLL_CALCULATION_QUEUE].sort());
+    } finally { await app.close(); }
   });
 });

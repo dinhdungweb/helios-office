@@ -109,12 +109,12 @@ export function PayrollCycleMutation({ change, onClose, onSaved }: { change: Cha
         <FormInput name="reason" required maxLength={500} disabled={busy} />
       </FormField>}
       <ToolbarActions>
-        <Button onClick={close} disabled={busy}>Hủy bỏ</Button>
+        <Button onClick={close} disabled={busy}>{change.operation === "recalculate" ? "HỦY BỎ" : "Hủy bỏ"}</Button>
         <Button type="submit" variant="primary" isLoading={busy}>
           {change.operation === "lock" ? "Chốt" : change.operation === "unlock" ? "Bỏ chốt" :
             change.operation === "submit" ? "Trình duyệt" : change.operation === "publish" ? "Công bố" : change.operation === "send-payslips" ? "Gửi" :
             change.operation === "remove" ? "Xóa" :
-              change.operation === "recalculate" || change.operation === "delete" ? "Đồng ý" : "Cập nhật"}
+              change.operation === "recalculate" ? "ĐỒNG Ý" : change.operation === "delete" ? "Đồng ý" : "Cập nhật"}
         </Button>
       </ToolbarActions>
     </form>

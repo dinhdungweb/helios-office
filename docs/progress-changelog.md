@@ -10,6 +10,13 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ## 2026-12-08
 
+### PY-06/08/10/15 — Tính từ công đã chốt và nghiệm thu tới phiếu cá nhân
+
+- Trial Admin trực tiếp: điểm vào mẫu/kỳ, menu Tính lại, hộp xác nhận và thông tin nguồn; không ghi Trial. Nối nguồn công/OT/phép, hồ sơ lương theo hiệu lực và công chuẩn; worker tính cả người chờ, lưu tiến độ/lỗi, chống trùng, kiểm tra quyền/scope hiện tại. Dữ liệu tiền vẫn mã hóa, audit/queue không có tiền/token.
+- Safari QA DB riêng: tạo kỳ2người, đổi lương giữa tháng tách11.060.000+22.000.000, ngườiB22.060.000, tổng55.120.000. Tính lại không trùng; mở nguồn báo2lỗi/giữ số cũ/chặn chốt; khôi phục→chốt→người duyệt khanglm duyệt18:11→Admin công bố→nhân viên haianh đọc đúng22.060.000. Các fixture do script chuẩn bị, thao tác nghiệp vụ kỳ/duyệt/công bố qua UI. Không chạm nghiệp vụ prod/DB local gốc/credential.
+- CORE31 controller4945e5d cho UNIQUE INDEX chỉ trên bảng mới cùng migration,25test deploy đạt và cài VPS bằng SHA cố định/hash xác nhận trước payroll. PY giữ partial cho thuế/BHXH/điều chỉnh/đối soát thực tế; không tuyên bố toàn bộ UI giống Trial. [Báo cáo](test-reports/2026-12-08-payroll-calculation-flow.md).
+- AT16/18 đã phát hành mainfdb9c11, VPS16017:47, Safari production xác nhận nhóm nghỉ/quỹ phép/lễ-có lương riêng, không ghi dữ liệu.
+
 ### AT-16 / AT-18 — Tách nghỉ, ngày lễ và quỹ phép trên bảng công
 
 - Đã xem Trial Admin thực tế: ô lễ0ᴸ/nền đỏ, VM hiển thị số công và popup từng lý do/giờ/tính công; nhóm nghỉ theo lý do và quỹ ba cột.

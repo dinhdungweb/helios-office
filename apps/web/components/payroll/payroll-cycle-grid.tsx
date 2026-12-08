@@ -97,7 +97,7 @@ export function PayrollCycleGrid({ cycle, canManage, data }: { cycle: PayrollCyc
               ...importedColumns.map((column, index) => ({ ...column, value: extra[index] }))
             ];
             const employeeCell = canEdit && calculation?.revision && calculation.inputs?.length && outputs ? (
-              <PayrollCycleEmployeeActions cycleId={cycle.id} employeeId={row.employeeId} name={row.name}
+              <PayrollCycleEmployeeActions automatic={cycle.source === "attendance"} cycleId={cycle.id} employeeId={row.employeeId} name={row.name}
                 columns={templateColumns} outputs={outputs} saved={calculation.inputs} revision={calculation.revision}>
                 {employeeProfileLink(row.employeeId, row.name)}
               </PayrollCycleEmployeeActions>
@@ -129,7 +129,7 @@ export function PayrollCycleGrid({ cycle, canManage, data }: { cycle: PayrollCyc
           })}
           {data.pendingMembers.map((member, index) => {
             const action = editable && member.canEdit && (templateColumns.length
-              ? <PayrollCycleCalculationAction cycleId={cycle.id} employeeId={member.id} name={member.name} columns={templateColumns} outputs={data.calculationOutputs} />
+              ? <PayrollCycleCalculationAction automatic={cycle.source === "attendance"} cycleId={cycle.id} employeeId={member.id} name={member.name} columns={templateColumns} outputs={data.calculationOutputs} />
               : <PayrollCycleMutationAction className={styles.gridAction} change={{ operation: "enter", id: cycle.id, employeeId: member.id, name: member.name }}>Nhập thực lĩnh</PayrollCycleMutationAction>);
             return <tr key={member.id}>
               {rowStart(data.items.length + index, member.id, member.code, member.name, member.jobTitle, action)}
