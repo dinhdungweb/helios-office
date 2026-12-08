@@ -59,6 +59,8 @@ export class AttendanceAdjustmentsService {
         id: item.id,
         type: item.type,
         sourceRequestId: item.sourceRequestId,
+        paid: item.paid,
+        requestWindow: item.type !== "manual" && item.checkIn && item.checkOut ? { from: item.checkIn, to: item.checkOut } : null,
         checkIn: item.punchesSet ? item.checkIn : undefined,
         checkOut: item.punchesSet ? item.checkOut : undefined,
         punchesSet: item.punchesSet,

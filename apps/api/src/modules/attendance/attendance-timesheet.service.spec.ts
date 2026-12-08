@@ -47,6 +47,10 @@ function setup() {
         result("2026-10-16", { status: "missing_checkout", workedMinutes: 0, workUnits: new Prisma.Decimal(0), flags: ["needs_explanation"] })
       ])
     },
+    leaveType: { findMany: jest.fn().mockResolvedValue([]) },
+    attendanceAdjustment: { findMany: jest.fn().mockResolvedValue([]) },
+    leaveBalance: { findMany: jest.fn().mockResolvedValue([]) },
+    request: { findMany: jest.fn().mockResolvedValue([]) },
     shiftAssignment: { findMany: jest.fn().mockResolvedValue([]) },
     holiday: { findMany: jest.fn().mockResolvedValue([{ date: day("2026-10-30"), name: "Nghỉ công ty", type: "company_off", paid: true }]) },
     shift: { findMany: jest.fn().mockResolvedValue([{ id: "hc", code: "HC", color: "#2563eb", type: "fixed", startMinute: 480, endMinute: 1020, breakStartMinute: 720, breakEndMinute: 780, requiredMinutes: null, workUnits: new Prisma.Decimal(1) }]) }
@@ -96,6 +100,8 @@ describe("AttendanceTimesheetService (AT-16)", () => {
       absentDays: 1,
       shiftUnits: 1.92,
       holidayUnits: 0,
+      paidLeaveUnits: 0,
+      unpaidLeaveUnits: 0,
       nightHours: 1,
       outsideHours: 0,
       overtimeHours: 0,
@@ -124,6 +130,29 @@ describe("AttendanceTimesheetService (AT-16)", () => {
     expect(prisma.employee.findMany.mock.calls[2][0].where.AND[0]).toEqual({ departmentId: { in: ["d1"] } });
     expect(sheet.items[1].cells.find((cell) => cell.date === "2026-10-20")).toMatchObject({ employed: false, shiftCode: null });
     expect(sheet.items[1].cells.find((cell) => cell.date === "2026-10-25")).toMatchObject({ employed: true, shiftCode: null });
+  });
+
+  it("separates paid leave from holiday pay without changing payable totals", async () => {
+    const { service, prisma } = setup();
+    prisma.leaveType.findMany.mockResolvedValue([{ code: "annual", name: "Phép năm", paid: true, status: "active" }, { code: "unpaid", name: "Không lương", paid: false, status: "active" }]);
+    prisma.attendanceDay.findMany.mockResolvedValue([
+      result("2026-10-19", { status: "leave", workedMinutes: 0, workUnits: new Prisma.Decimal(0), paidLeaveUnits: new Prisma.Decimal(1) }),
+      result("2026-10-20", { status: "leave", workedMinutes: 0, workUnits: new Prisma.Decimal(0) }),
+      result("2026-10-21", { status: "holiday", holidayType: "holiday", workedMinutes: 0, workUnits: new Prisma.Decimal(0), paidLeaveUnits: new Prisma.Decimal(1) })
+    ]);
+    prisma.attendanceAdjustment.findMany.mockResolvedValue([
+      { employeeId: "e1", workDate: day("2026-10-19"), workUnits: 1, paid: true, sourceRequestId: "paid" },
+      { employeeId: "e1", workDate: day("2026-10-20"), workUnits: 1, paid: false, sourceRequestId: "unpaid" }
+    ]);
+    prisma.request.findMany.mockResolvedValue([
+      { id: "paid", requesterId: "e1", status: "approved", type: "leave", payload: { leaveTypeCode: "annual", leaveTypeName: "Phép năm" } },
+      { id: "unpaid", requesterId: "e1", status: "approved", type: "leave", payload: { leaveTypeCode: "unpaid", leaveTypeName: "Không lương" } }
+    ]);
+    const sheet = await service.monthly(user, { month: "2026-10" });
+    expect(sheet.items[0].totals).toMatchObject({ holidayUnits: 1, paidLeaveUnits: 1, unpaidLeaveUnits: 1, totalUnits: 2, absentDays: 0 });
+    expect(sheet.items[0].leaveTotals).toEqual({ annual: 1, unpaid: 1 });
+    expect(sheet.items[0].cells.find(c => c.date === "2026-10-19")).toMatchObject({ paidLeaveUnits: 1, holidayUnits: 0, leavePaidUnits: 1 });
+    expect(sheet.items[1].leaveTotals).toEqual({ annual: 0, unpaid: 0 });
   });
 
   it("rejects a malformed month", async () => {

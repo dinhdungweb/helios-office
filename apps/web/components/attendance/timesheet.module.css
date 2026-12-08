@@ -97,7 +97,7 @@
   .board :global(.timesheet-col-code) { left: 42px; min-width: 110px; width: 110px; }
   .board :global(.timesheet-col-name) { left: 152px; min-width: 164px; width: 164px; }
   .board :global(.timesheet-col-department) { position: static; min-width: 210px; width: 210px; }
-  .board :global(.timesheet-table-shell) { max-height: calc(100dvh - 300px); }
+  .board :global(.timesheet-table-shell) { min-height: 240px; max-height: max(240px, calc(100dvh - 300px)); }
   .heading { font-size: 14px; }
 }
 @media (max-width: 600px) {
@@ -107,7 +107,7 @@
   .action, .viewMenu > summary { padding: 5px 6px; }
   .board :global(.timesheet-col-code) { position: static; min-width: 110px; }
   .board :global(.timesheet-col-name) { left: 42px; min-width: 150px; width: 150px; }
-  .board :global(.timesheet-table-shell) { margin: 12px 12px 0; max-height: calc(100dvh - 340px); min-height: 240px; }
+  .board :global(.timesheet-table-shell) { margin: 12px 12px 0; max-height: max(240px, calc(100dvh - 340px)); min-height: 240px; }
   .pagination { padding: 4px 12px; gap: 10px; flex-wrap: wrap; font-size: 12px; }
   .facts { grid-template-columns: 1fr; gap: 20px; }
   .details { margin: 12px; padding: 12px; }
@@ -136,3 +136,11 @@
 
 @media (max-width: 900px) { .board :global(.timesheet-col-code) { max-width: 110px; } .board :global(.timesheet-col-name) { max-width: 164px; } }
 @media (max-width: 600px) { .board :global(.timesheet-col-name) { max-width: 150px; } }
+
+.leaveReasonHead { max-width: 112px; }
+.leaveReasonHead > span:first-child { display: block; max-width: 112px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.leaveMarker { display: inline-block; max-width: 34px; overflow: hidden; text-overflow: ellipsis; vertical-align: super; }
+.board :global(.timesheet-table td.is-holiday) { background: color-mix(in srgb, var(--color-danger) 78%, var(--color-surface-muted)); color: var(--color-text-primary); }
+.board :global(.timesheet-table td.is-holiday) button { color: inherit; }
+
+.board :global(.timesheet-cell > span) { grid-auto-flow: column; justify-content: center; gap: 1px; }

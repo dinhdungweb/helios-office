@@ -32,9 +32,12 @@ function vnTime(value: Date | null) {
 }
 
 // The month sheet's day cell: hours worked as a number HR can sum, or a symbol like on screen.
-function dayCell(cell: TimesheetCell): CellValue {
-  if (cell.status === null) return cell.shiftCode ? null : "N";
-  if (cell.status === "holiday") return "L";
+function dayCell(cell: TimesheetCell, today?: string, holiday = false): CellValue {
+  if (cell.employed === false || (today && cell.date > today)) return null;
+  if (cell.status === null) return holiday ? "– L" : cell.shiftCode ? null : "N";
+  if (cell.status === "holiday") return `${round(cell.workedMinutes / 60)} L`;
+  if (cell.leave?.length) return `${round(cell.workedMinutes / 60)} ${cell.leave.map(l => l.symbol ?? l.code.toUpperCase()).join("/")}`;
+  if (cell.status === "leave") return `${round(cell.workedMinutes / 60)} NP`;
   if (cell.status === "absent") return "X";
   if (cell.status === "day_off") return cell.outsideShiftMinutes > 0 ? round(cell.outsideShiftMinutes / 60) : "N";
   return round(cell.workedMinutes / 60);
@@ -86,8 +89,13 @@ export class TimesheetExportHandler implements ExportHandler<TimesheetExportPara
       { key: "earlyMinutes", header: "Về sớm (phút)", width: 10 },
       { key: "missingPunchCount", header: "Quên chấm", width: 10 },
       { key: "absentDays", header: "Vắng (ngày)", width: 10 },
+      ...(sheet.leaveReasons ?? []).map(reason => ({ key: `leave:${reason.code}`, header: `${reason.name} (${reason.symbol ?? reason.code.toUpperCase()})`, width: 18 })),
+      { key: "leaveOpening", header: "Phép đầu kỳ", width: 12 },
+      { key: "leaveUsed", header: "Phép đã dùng trong tháng", width: 16 },
+      { key: "leaveClosing", header: "Phép cuối kỳ", width: 12 },
       { key: "shiftUnits", header: "Công ca", width: 10 },
       { key: "holidayUnits", header: "Công lễ", width: 10 },
+      { key: "paidLeaveUnits", header: "Công nghỉ có lương", width: 16 },
       { key: "nightHours", header: "Giờ đêm", width: 10 },
       { key: "outsideHours", header: "Giờ ngoài ca", width: 10 },
       { key: "overtimeHours", header: "Giờ làm thêm", width: 10 },
@@ -96,13 +104,18 @@ export class TimesheetExportHandler implements ExportHandler<TimesheetExportPara
       { key: "totalUnits", header: "Tổng công", width: 10 },
       { key: "confirmation", header: "Xác nhận", width: 14 }
     ];
+    const holidayDates = new Set(sheet.dates.filter(date => date.holiday && date.holiday.type !== "compensatory_workday").map(date => date.date));
     const monthRows = sheet.items.map((row, index) => ({
       index: index + 1,
       code: row.employee.code,
       fullName: row.employee.fullName,
       department: row.employee.department.name,
-      ...Object.fromEntries(row.cells.map((cell) => [`d${cell.date.slice(8)}`, dayCell(cell)])),
+      ...Object.fromEntries(row.cells.map((cell) => [`d${cell.date.slice(8)}`, dayCell(cell, sheet.today, holidayDates.has(cell.date))])),
       ...row.totals,
+      ...Object.fromEntries((sheet.leaveReasons ?? []).map(reason => [`leave:${reason.code}`, row.leaveTotals?.[reason.code] ?? 0])),
+      leaveOpening: row.leavePeriod?.opening ?? null,
+      leaveUsed: row.leavePeriod?.used ?? null,
+      leaveClosing: row.leavePeriod?.closing ?? null,
       confirmation: row.confirmation ? CONFIRMATION_LABELS[row.confirmation.status] : "Chưa"
     })) as Array<Record<string, CellValue>>;
 
@@ -123,13 +136,16 @@ export class TimesheetExportHandler implements ExportHandler<TimesheetExportPara
       { key: "overtimeHours", header: "Giờ làm thêm", width: 10 },
       { key: "workUnits", header: "Công", width: 8 },
       { key: "holidayUnits", header: "Công lễ", width: 8 },
+      { key: "paidLeaveUnits", header: "Công nghỉ có lương", width: 16 },
+      { key: "unpaidLeaveUnits", header: "Nghỉ không lương (ngày)", width: 16 },
+      { key: "leaveReasons", header: "Loại nghỉ", width: 28 },
       { key: "adjusted", header: "Sửa tay", width: 8 },
       { key: "needsExplanation", header: "Cần giải trình", width: 12 }
     ];
     const weekdayOf = new Map(sheet.dates.map((item) => [item.date, WEEKDAYS[item.weekday]]));
     const detailRows = sheet.items.flatMap((row) =>
       row.cells
-        .filter((cell) => cell.status !== null)
+        .filter((cell) => cell.status !== null && cell.employed !== false && (!sheet.today || cell.date <= sheet.today))
         .map((cell) => ({
           code: row.employee.code,
           fullName: row.employee.fullName,
@@ -146,7 +162,10 @@ export class TimesheetExportHandler implements ExportHandler<TimesheetExportPara
           outsideHours: cell.outsideShiftMinutes ? round(cell.outsideShiftMinutes / 60) : null,
           overtimeHours: cell.overtimeMinutes ? round(cell.overtimeMinutes / 60) : null,
           workUnits: cell.workUnits,
-          holidayUnits: cell.paidLeaveUnits || null,
+          holidayUnits: cell.holidayUnits ?? (cell.status === "holiday" ? cell.paidLeaveUnits : 0),
+          paidLeaveUnits: cell.leavePaidUnits ?? (cell.status === "holiday" ? 0 : cell.paidLeaveUnits),
+          unpaidLeaveUnits: cell.leaveUnpaidUnits ?? 0,
+          leaveReasons: cell.leave?.map(l => `${l.name}: ${l.units} (${l.paid ? "có lương" : "không lương"})`).join("; ") || null,
           adjusted: cell.adjusted ? "Có" : null,
           needsExplanation: cell.needsExplanation ? "Có" : null
         }))

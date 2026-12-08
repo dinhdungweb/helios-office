@@ -8,6 +8,15 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 - Ghi rõ phạm vi, file/module chính, trạng thái kiểm tra và việc tiếp theo.
 - Những phần chưa hoàn tất phải ghi là `Chưa xong` hoặc `Tiếp theo` để tránh nhầm là đã chạy thật.
 
+## 2026-12-08
+
+### AT-16 / AT-18 — Tách nghỉ, ngày lễ và quỹ phép trên bảng công
+
+- Đã xem Trial Admin thực tế: ô lễ0ᴸ/nền đỏ, VM hiển thị số công và popup từng lý do/giờ/tính công; nhóm nghỉ theo lý do và quỹ ba cột.
+- Bảng quản trị/Excel nối danh mục nghỉ và ledger thật, tách Công lễ/Công nghỉ có lương, giữ tổng công engine; nguồn approved/active/scoped, không tính nháp/chờ/hủy. Popup có giờ và nhãn tính công/hưởng lương.
+- Safari local Khang26/11 NP15 thấy0ᴾ/1công nghỉ; VM03 vàVM09 đọc đúng giờ/nhãn; quỹ theo tháng đúng, desktop/605CSSpx đạt sau sửa chiều cao khung. Không ghi nghiệp vụ. 75test/6suite, API typecheck root/private client, web webpack/TypeScript, lint/audit strict đạt; ngày lễ chưa tính hiện–ᴸ, không nhầm nghỉ tuần. Chi tiết theo [báo cáo](test-reports/2026-12-08-timesheet-leave-display.md).
+- Chưa push/deploy. Giới hạn: chưa có ngày lễ đã tính ở local/chưa tải Excel bằng Safari; không tuyên bố đối chứng ô ngày paid Trial chưa gặp. Mẫu/công thức tùy biến AT26/27 giữ phạm vi riêng.
+
 ## 2026-12-07
 
 

@@ -44,7 +44,9 @@ const columns = [
   ["Về sớm", "Số lần, số phút về sớm được ghi nhận"],
   ["Quên chấm", "Số ngày thiếu giờ vào hoặc giờ ra"],
   ["Vắng", "Số ngày được xác định vắng mặt"],
-  ["Công chính", "Công ca, công có lương và giờ làm đêm"],
+  ["Nghỉ", "Số ngày nghỉ đã duyệt theo từng loại nghỉ trong danh mục"],
+  ["Nghỉ phép", "Quỹ đầu tháng, phép đã dùng trong tháng và quỹ cuối tháng theo sổ phép"],
+  ["Công chính", "Tách công ca, công lễ, công nghỉ có lương và giờ làm đêm"],
   ["Làm thêm", "Giờ ngoài ca và giờ làm thêm đã được duyệt"],
   ["Công chuẩn", "Theo lịch ca hoặc quy tắc công chuẩn áp dụng cho nhân sự"],
   ["Công tổng", "Tổng giờ làm và tổng công được ghi nhận"]

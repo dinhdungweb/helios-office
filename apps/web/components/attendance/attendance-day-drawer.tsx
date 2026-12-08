@@ -1,5 +1,7 @@
 "use client";
 
+import type { TimesheetCell } from "@/lib/timesheet-api";
+
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import {
   adjustAttendanceDayAction,
@@ -80,6 +82,7 @@ type Props = {
   dayId: string;
   anchor?: { x: number; y: number };
   positionName?: string;
+  leaveBreakdown?: Pick<TimesheetCell, "holidayUnits" | "leavePaidUnits" | "leaveUnpaidUnits" | "leave">;
   initialTab?: "summary" | "edit";
   canEdit: boolean;
   // The day's month is locked (AT-17): it can be read but not changed.
@@ -91,7 +94,7 @@ type Props = {
 
 // AT-15/AT-16: one day of the monthly timesheet: the result, the raw punches, the history of
 // manual changes and, for people allowed to, the form to change it.
-export function AttendanceDayDrawer({ dayId, canEdit, locked, onClose, onChanged, anchor, positionName, initialTab = "summary" }: Props) {
+export function AttendanceDayDrawer({ dayId, canEdit, locked, onClose, onChanged, anchor, positionName, leaveBreakdown, initialTab = "summary" }: Props) {
   const [tab, setTab] = useState(initialTab as string);
   const panelRef = useRef<HTMLElement | null>(null);
   const [detail, setDetail] = useState<AttendanceDayDetail | null>(null);
@@ -221,7 +224,7 @@ export function AttendanceDayDrawer({ dayId, canEdit, locked, onClose, onChanged
         ) : (
           <div id="day-panel" role="tabpanel" aria-label={tab === "edit" ? "Sửa công" : tabs.find(([key]) => key === tab)?.[1]} className={`timesheet-drawer-body ${styles.dayBody}`}>
             {tab === "summary" ? <>
-            <div className={styles.daySummaryHeading}><div><strong>Công làm việc trong ngày: {detail.workUnits}</strong><p>Công nghỉ có lương trong ngày: {detail.paidLeaveUnits}</p></div>{canEdit ? <button type="button" className="icon-button" aria-label="Sửa công ngày này" disabled={locked} title={locked ? "Kỳ công đã chốt" : "Cập nhật chốt vân tay"} onClick={() => setTab("edit")}><PencilSimple size={17} /></button> : null}</div>
+            <div className={styles.daySummaryHeading}><div><strong>Công làm việc trong ngày: {detail.workUnits}</strong><p>Công nghỉ có lương trong ngày: {leaveBreakdown?.leavePaidUnits ?? detail.paidLeaveUnits}</p>{leaveBreakdown?.holidayUnits ? <p>Công lễ trong ngày: {leaveBreakdown.holidayUnits}</p> : null}{leaveBreakdown?.leaveUnpaidUnits ? <p>Nghỉ không lương trong ngày: {leaveBreakdown.leaveUnpaidUnits}</p> : null}{leaveBreakdown?.leave?.map(leave => <p key={`${leave.code}:${leave.paid}`}>{leave.name}: {leave.units} ngày ({leave.paid ? "có lương" : "không lương"})</p>)}</div>{canEdit ? <button type="button" className="icon-button" aria-label="Sửa công ngày này" disabled={locked} title={locked ? "Kỳ công đã chốt" : "Cập nhật chốt vân tay"} onClick={() => setTab("edit")}><PencilSimple size={17} /></button> : null}</div>
             <h3>Thông tin nhân sự</h3>
             <p>Mã: {detail.employee.code}</p><p>Vị trí: {positionName || "—"}</p><p>Phòng ban: {detail.employee.department.name}</p>
             <h3>Ca làm việc</h3>
@@ -236,13 +239,13 @@ export function AttendanceDayDrawer({ dayId, canEdit, locked, onClose, onChanged
             <button type="button" className={styles.historyLink} onClick={() => setTab("history")}>Lịch sử sửa công</button>
             </> : null}
             {tab === "requests" ? <section className={styles.dayRequests}>
-              {requests.length ? requests.map((item) => <article key={item.id}><h3>{requestLabels[item.type ?? ""] ?? "Đơn điều chỉnh công"}</h3><p>{item.reason}</p><p>{item.active ? "Đang áp dụng" : "Đã thu hồi"}</p>{item.sourceRequestId ? <Link href={`/user/requests/detail?id=${encodeURIComponent(item.sourceRequestId)}` as Route}>Xem đơn liên quan</Link> : null}</article>) : <p>Không có điều chỉnh từ đơn được ghi nhận cho ngày này.</p>}
+              {requests.length ? requests.map((item) => <article key={item.id}><h3>{requestLabels[item.type ?? ""] ?? "Đơn điều chỉnh công"}</h3><p>{item.reason}{item.type === "absence" && item.paid !== null && item.paid !== undefined ? ` (${item.paid ? "tính công" : "không tính công"})` : item.type === "leave" && item.paid !== null && item.paid !== undefined ? ` (${item.paid ? "có lương" : "không lương"})` : ""}</p>{item.requestWindow ? <p>Thời gian: {vnParts(item.requestWindow.from).time} {displayDate(vnParts(item.requestWindow.from).date)} – {vnParts(item.requestWindow.to).time} {displayDate(vnParts(item.requestWindow.to).date)}</p> : null}<p>{item.active ? "Đang áp dụng" : "Đã thu hồi"}</p>{item.sourceRequestId ? <Link href={`/user/requests/detail?id=${encodeURIComponent(item.sourceRequestId)}` as Route}>Xem đơn liên quan</Link> : null}</article>) : <p>Không có điều chỉnh từ đơn được ghi nhận cho ngày này.</p>}
             </section> : null}
             {tab === "penalties" ? <section><h3>Vi phạm trong ngày</h3><dl className="timesheet-drawer-facts"><div><dt>Đi muộn</dt><dd>{detail.lateMinutes} phút</dd></div><div><dt>Về sớm</dt><dd>{detail.earlyMinutes} phút</dd></div><div><dt>Chấm công</dt><dd>{STATUS_LABELS[detail.status]}</dd></div></dl><p>Tiền phạt và công phạt chưa được cấu hình.</p></section> : null}
             {tab === "calculation" ? <section className={styles.calculation}>
               <h3>1. Ca làm việc được áp dụng</h3><p>{detail.shift ? `${detail.shift.code} — ${detail.shift.name} (${minuteToTime(detail.shift.startMinute)} – ${minuteToTime(detail.shift.endMinute)})` : "Không có ca làm việc"}</p>
               <h3>2. {detail.flags.includes("scheduled_auto_attendance") ? "Giờ tự động theo phân ca" : "Chốt vân tay được ghi nhận"}</h3><p>{detail.checkIn ? `${vnParts(detail.checkIn).time} ${displayDate(vnParts(detail.checkIn).date)}` : "Chưa có giờ vào"} – {detail.checkOut ? `${vnParts(detail.checkOut).time} ${displayDate(vnParts(detail.checkOut).date)}` : "Chưa có giờ ra"}</p>
-              <h3>3. Kết quả tính công</h3><p>Số giờ: {hours(detail.workedMinutes)} · Số công: {detail.workUnits} · Công nghỉ có lương: {detail.paidLeaveUnits}</p><p>Đi muộn: {detail.lateMinutes} phút · Về sớm: {detail.earlyMinutes} phút</p>
+              <h3>3. Kết quả tính công</h3><p>Số giờ: {hours(detail.workedMinutes)} · Số công: {detail.workUnits} · Công nghỉ có lương: {leaveBreakdown?.leavePaidUnits ?? detail.paidLeaveUnits} · Công lễ: {leaveBreakdown?.holidayUnits ?? 0}</p><p>Đi muộn: {detail.lateMinutes} phút · Về sớm: {detail.earlyMinutes} phút</p>
               <p>Cập nhật {vnParts(detail.calculatedAt).time} {displayDate(vnParts(detail.calculatedAt).date)} · {SOURCE_LABELS[detail.lastChangeSource] ?? detail.lastChangeSource}</p>
               {detail.flags.length ? <p>{detail.flags.includes("adjusted") ? "Có sửa tay đang áp dụng. " : ""}{detail.flags.includes("needs_explanation") ? "Cần giải trình chấm công." : ""}</p> : null}
             </section> : null}

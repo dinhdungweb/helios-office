@@ -828,7 +828,7 @@ modules:
         api: ["GET /attendance/timesheets"]
         ui: /user/attendance/timesheet
         status: done
-        note: "Bảng chấm công quản trị tại /user/attendance/timesheet. 05/12/2026 đối chiếu Safari Trial trực tiếp: hai tab bảng/chi tiết, toolbar và phân trang trên, cột cố định và vị trí thật, popup năm tab, lịch/giờ dùng chung, responsive và bộ lọc phòng ban theo scope/tháng. Giữ tổng công, sửa tay, chốt, xác nhận, export và tính lại theo guard hiện có; trước ngày vào làm và ngày tương lai để trống, vắng x. 13 test API, typecheck/build/lint và Safari local đạt; xem docs/test-reports/2026-12-05-admin-timesheet-trial-ui.md. Mẫu/công thức tùy biến vẫn ở AT-26/27; chưa hỗ trợ Import bảng công/Chốt đơn/Thêm người thủ công."
+        note: "Bảng chấm công quản trị tại /user/attendance/timesheet. 05/12/2026 đối chiếu Safari Trial trực tiếp: hai tab bảng/chi tiết, toolbar và phân trang trên, cột cố định và vị trí thật, popup năm tab, lịch/giờ dùng chung, responsive và bộ lọc phòng ban theo scope/tháng. Giữ tổng công, sửa tay, chốt, xác nhận, export và tính lại theo guard hiện có; trước ngày vào làm và ngày tương lai để trống, vắng x. 13 test API, typecheck/build/lint và Safari local đạt; xem docs/test-reports/2026-12-05-admin-timesheet-trial-ui.md. 08/12 đã sửa local AT-16/18: tách loại nghỉ thật/marker P-Ô-SIL-TS, công lễ/công nghỉ có lương, quỹ tháng từ ledger và popup vắng mặt có giờ/tính công. Safari NP15/VM03/VM09 và desktop605CSSpx đạt, không ghi nghiệp vụ; xem docs/test-reports/2026-12-08-timesheet-leave-display.md. Chưa push/deploy. Mẫu/công thức tùy biến vẫn ở AT-26/27; chưa hỗ trợ Import bảng công/Chốt đơn/Thêm người thủ công."
         depends: [AT-11]
       - id: AT-17
         title: Chốt / mở chốt bảng công tháng
@@ -842,7 +842,7 @@ modules:
         api: ["POST /exports"]
         ui: /user/attendance/timesheet
         status: done
-        note: Nút Xuất Excel trên bảng chấm công, dùng khung Export chung (POST /exports, type attendance-timesheet, tham số month và departmentId), file tạo ở worker theo phạm vi dữ liệu. Sheet bảng tháng (giờ làm mỗi ngày hoặc N / L / X, cột tổng, xác nhận) và sheet chi tiết ngày. Khung export mở rộng cho nhiều sheet có cột theo dữ liệu. Thử 2026-10-23 — số liệu file khớp màn hình
+        note: Nút Xuất Excel trên bảng chấm công, dùng khung Export chung (POST /exports, type attendance-timesheet, tham số month và departmentId), file tạo ở worker theo phạm vi dữ liệu. Sheet bảng tháng (giờ làm mỗi ngày hoặc N / L / X, cột tổng, xác nhận) và sheet chi tiết ngày. Khung export mở rộng cho nhiều sheet có cột theo dữ liệu. Thử 2026-10-23 — số liệu file khớp màn hình. 08/12 Excel tách lễ/nghỉ có lương, lý do nghỉ và quỹ tháng cùng bảng công; 3test handler đạt, chưa nghiệm thu tải Safari lượt này
         depends: [AT-16, CORE-19]
       - id: AT-19
         title: Quản lý máy chấm công

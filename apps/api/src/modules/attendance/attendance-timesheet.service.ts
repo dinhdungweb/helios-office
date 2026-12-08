@@ -1,3 +1,4 @@
+import { loadTimesheetLeave, type TimesheetLeaveDay } from "./timesheet-leave";
 import { effectivePlanDay } from "../shifts/assignment-plan";
 import { loadAssignmentPlans } from "../shifts/assignment-plan-loader";
 import { planPersonSelect } from "../shifts/assignment-plan";
@@ -46,6 +47,10 @@ export type TimesheetCell = {
   workedMinutes: number;
   workUnits: number;
   paidLeaveUnits: number;
+  holidayUnits: number;
+  leavePaidUnits: number;
+  leaveUnpaidUnits: number;
+  leave: TimesheetLeaveDay[];
   lateMinutes: number;
   earlyMinutes: number;
   outsideShiftMinutes: number;
@@ -132,7 +137,7 @@ export class AttendanceTimesheetService {
       this.confirmations.counts(month, this.dataScope.employeeWhere(scope)),
       this.standards.resolverFor(month)
     ]);
-    const plans = await loadAssignmentPlans(this.prisma, from, to);
+    const [plans, leaveData] = await Promise.all([loadAssignmentPlans(this.prisma, from, to), loadTimesheetLeave(this.prisma, ids, from, to, timeZone)]);
     const resultByCell = new Map(results.map((result) => [`${result.employeeId}:${isoDate(result.workDate)}`, result]));
     const assignmentByCell = new Map(assignments.map((assignment) => [`${assignment.employeeId}:${isoDate(assignment.date)}`, assignment]));
     const holidayByDate = new Map(holidays.map((holiday) => [isoDate(holiday.date), holiday]));
@@ -168,6 +173,12 @@ export class AttendanceTimesheetService {
         }
 
         const result = resultByCell.get(key);
+        const leave = employed ? leaveData.byDay.get(key) ?? [] : [];
+        const totalPaid = result ? Number(result.paidLeaveUnits) : 0;
+        const holidayDay = result?.status === "holiday" || Boolean((result?.holidayType ?? holiday?.type) && (result?.holidayType ?? holiday?.type) !== "compensatory_workday");
+        const approvedPaid = leave.filter(l => l.paid).reduce((sum, l) => sum + l.units, 0);
+        // The stored result remains the source of payable units. This only splits its labels.
+        const leavePaidUnits = holidayDay ? Math.min(totalPaid, approvedPaid) : totalPaid;
         return {
           date,
           employed,
@@ -179,7 +190,11 @@ export class AttendanceTimesheetService {
           checkOut: result?.checkOut ?? null,
           workedMinutes: result?.workedMinutes ?? 0,
           workUnits: result ? Number(result.workUnits) : 0,
-          paidLeaveUnits: result ? Number(result.paidLeaveUnits) : 0,
+          paidLeaveUnits: totalPaid,
+          holidayUnits: round2(totalPaid - leavePaidUnits),
+          leavePaidUnits: round2(leavePaidUnits),
+          leaveUnpaidUnits: round2(leave.filter(l => !l.paid).reduce((sum, l) => sum + l.units, 0)),
+          leave,
           lateMinutes: result?.lateMinutes ?? 0,
           earlyMinutes: result?.earlyMinutes ?? 0,
           outsideShiftMinutes: result?.outsideShiftMinutes ?? 0,
@@ -197,6 +212,8 @@ export class AttendanceTimesheetService {
       return {
         employee: { id: employee.id, code: employee.code, fullName: employee.fullName, position: employee.position ?? null, department: { id: employee.department.id, name: employee.department.name } },
         confirmation: answers.get(employee.id) ?? null,
+        leavePeriod: leaveData.periods.get(employee.id)!,
+        leaveTotals: Object.fromEntries(leaveData.reasons.map(reason => [reason.code, round2(cells.reduce((sum, cell) => sum + cell.leave.filter(l => l.code === reason.code).reduce((total, l) => total + l.units, 0), 0))])),
         cells,
         totals: {
           lateCount: worked.filter((cell) => cell.lateMinutes > 0).length,
@@ -206,7 +223,9 @@ export class AttendanceTimesheetService {
           missingPunchCount: worked.filter((cell) => cell.status === "missing_checkin" || cell.status === "missing_checkout").length,
           absentDays: worked.filter((cell) => cell.status === "absent").length,
           shiftUnits: round2(sum((cell) => cell.workUnits)),
-          holidayUnits: round2(sum((cell) => cell.paidLeaveUnits)),
+          holidayUnits: round2(sum((cell) => cell.holidayUnits)),
+          paidLeaveUnits: round2(sum((cell) => cell.leavePaidUnits)),
+          unpaidLeaveUnits: round2(sum((cell) => cell.leaveUnpaidUnits)),
           nightHours: round2(nightMinutes / 60),
           outsideHours: round2(sum((cell) => cell.outsideShiftMinutes) / 60),
           // LV-18: overtime approved on requests.
@@ -229,6 +248,7 @@ export class AttendanceTimesheetService {
       today,
       period,
       confirmations: confirmationCounts,
+      leaveReasons: leaveData.reasons,
       departments: [...new Map(departmentPeople.map((person) => [person.department.id, { id: person.department.id, name: person.department.name }])).values()],
       dates: dates.map((date) => {
         const holiday = holidayByDate.get(date);

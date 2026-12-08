@@ -16,6 +16,10 @@ export type TimesheetCell = {
   workedMinutes: number;
   workUnits: number;
   paidLeaveUnits: number;
+  holidayUnits?: number;
+  leavePaidUnits?: number;
+  leaveUnpaidUnits?: number;
+  leave?: Array<{ code: string; name: string; paid: boolean; symbol?: string; units: number }>;
   lateMinutes: number;
   earlyMinutes: number;
   outsideShiftMinutes: number;
@@ -32,6 +36,8 @@ export type TimesheetTotals = {
   absentDays: number;
   shiftUnits: number;
   holidayUnits: number;
+  paidLeaveUnits?: number;
+  unpaidLeaveUnits?: number;
   nightHours: number;
   outsideHours: number;
   overtimeHours?: number;
@@ -56,6 +62,8 @@ export type TimesheetConfirmation = {
 export type TimesheetRow = {
   employee: { id: string; code: string; fullName: string; position?: { id: string; name: string } | null; department: { id: string; name: string } };
   confirmation: TimesheetConfirmation | null;
+  leavePeriod?: { opening: number; granted: number; used: number; expired: number; closing: number };
+  leaveTotals?: Record<string, number>;
   cells: TimesheetCell[];
   totals: TimesheetTotals;
 };
@@ -81,6 +89,7 @@ export type Timesheet = {
   confirmations: { people: number; confirmed: number; feedback: number; pending: number };
   departments?: Array<{ id: string; name: string }>;
   dates: Array<{ date: string; weekday: number; holiday: { name: string; type: string } | null }>;
+  leaveReasons?: Array<{ code: string; name: string; paid: boolean; symbol?: string }>;
   items: TimesheetRow[];
   total: number;
   page: number;

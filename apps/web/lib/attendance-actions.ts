@@ -35,6 +35,8 @@ export type AttendanceDayDetail = {
     id: string;
     type?: string;
     sourceRequestId?: string | null;
+    paid?: boolean | null;
+    requestWindow?: { from: string; to: string } | null;
     checkIn?: string | null;
     checkOut?: string | null;
     punchesSet: boolean;

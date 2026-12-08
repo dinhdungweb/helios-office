@@ -40,15 +40,15 @@ type Display = "hours" | "units";
 
 // What a day cell shows, like 1Office: hours (or units) worked, a small V for a violation and S
 // for a manual change; N without a shift, L on a holiday, ✕ when absent.
-function cellContent(cell: TimesheetCell, display: Display, isFuture: boolean) {
+function cellContent(cell: TimesheetCell, display: Display, isFuture: boolean, holiday = false) {
   if (cell.employed === false || isFuture) return { text: "", tone: "muted" };
   if (cell.status === null) {
+    if (holiday) return { text: "–", tone: "info" };
     if (!cell.shiftCode) return { text: "N", tone: "muted" };
     return { text: isFuture ? "" : "–", tone: "muted" };
   }
-  if (cell.status === "holiday") return { text: "L", tone: "info" };
-  // P: a full day of approved leave (AT-22).
-  if (cell.status === "leave") return { text: "P", tone: "info" };
+  if (cell.status === "holiday") return { text: display === "hours" ? hours(cell.workedMinutes) : units(cell.workUnits), tone: "info" };
+  if (cell.status === "leave") return { text: display === "hours" ? hours(cell.workedMinutes) : units(cell.workUnits), tone: "info" };
   if (cell.status === "day_off") {
     return cell.outsideShiftMinutes > 0 ? { text: display === "hours" ? hours(cell.outsideShiftMinutes) : "0", tone: "info" } : { text: "N", tone: "muted" };
   }
@@ -62,6 +62,9 @@ function cellTitle(cell: TimesheetCell, date: string) {
   const parts = [date.split("-").reverse().join("/")];
   if (cell.shiftCode) parts.push(`Ca ${cell.shiftCode}`);
   if (cell.status) parts.push(STATUS_LABELS[cell.status]);
+  for (const leave of cell.leave ?? []) parts.push(`${leave.name}: ${units(leave.units)} ngày (${leave.paid ? "có lương" : "không lương"})`);
+  if (cell.holidayUnits) parts.push(`Công lễ ${units(cell.holidayUnits)}`);
+  if (cell.leavePaidUnits) parts.push(`Công nghỉ có lương ${units(cell.leavePaidUnits)}`);
   if (cell.checkIn || cell.checkOut) parts.push(`${vnTime(cell.checkIn)}–${vnTime(cell.checkOut)}`);
   if (cell.lateMinutes) parts.push(`muộn ${cell.lateMinutes}'`);
   if (cell.earlyMinutes) parts.push(`sớm ${cell.earlyMinutes}'`);
@@ -255,6 +258,8 @@ export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentI
   }
 
   const { sheet } = data;
+  const leaveReasons = sheet.leaveReasons ?? [];
+  const openCell = openDay ? sheet.items.flatMap(row => row.cells).find(cell => cell.id === openDay.id) : undefined;
   const toggleConfirmation = async () => {
     setWindowError(null);
     setIsTogglingWindow(true);
@@ -406,7 +411,9 @@ export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentI
               <th className="timesheet-group" rowSpan={2} scope="col">
                 Vắng
               </th>
-              <th className="timesheet-group" colSpan={3} scope="colgroup">
+              {leaveReasons.length ? <th className="timesheet-group" colSpan={leaveReasons.length} scope="colgroup">Nghỉ</th> : null}
+              <th className="timesheet-group" colSpan={3} scope="colgroup">Nghỉ phép</th>
+              <th className="timesheet-group" colSpan={4} scope="colgroup">
                 Công chính
               </th>
               <th className="timesheet-group" rowSpan={2} scope="col">
@@ -446,9 +453,11 @@ export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentI
               <th scope="col">Phút</th>
               <th scope="col">Lần</th>
               <th scope="col">Phút</th>
+              {leaveReasons.map(reason => <th key={reason.code} className={styles.leaveReasonHead} scope="col" title={`${reason.name} — ngày nghỉ đã duyệt trong tháng`}><span>{reason.symbol ?? reason.code.toUpperCase()}</span><span className="sr-only"> — {reason.name}</span></th>)}
+              <th scope="col">Đầu kỳ</th><th scope="col">Đã dùng</th><th scope="col">Cuối kỳ</th>
               <th scope="col">Công ca</th>
               <th scope="col">Công lễ</th>
-              <th scope="col">Giờ đêm</th>
+              <th scope="col">Nghỉ có lương</th><th scope="col">Giờ đêm</th>
               <th scope="col">Giờ</th>
               <th scope="col">Công</th>
             </tr>
@@ -465,12 +474,18 @@ export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentI
                 <td className="timesheet-col-position">{row.employee.position?.name ?? "—"}</td>
                 {row.cells.map((cell, index) => {
                   const meta = sheet.dates[index];
-                  const content = cellContent(cell, display, cell.date > sheet.today);
+                  const holiday = cell.status === "holiday" || Boolean(meta.holiday && meta.holiday.type !== "compensatory_workday");
+                  const content = cellContent(cell, display, cell.date > sheet.today, holiday);
+                  const markers = cell.date <= sheet.today && cell.employed !== false ? <>
+                    {holiday ? <sup className="timesheet-flag" title="Nghỉ lễ">L</sup> : null}
+                    {(cell.leave ?? []).map(leave => <sup key={`${leave.code}:${leave.paid}`} className={`timesheet-flag ${styles.leaveMarker}`} title={`${leave.name} (${leave.paid ? "có lương" : "không lương"})`}>{leave.symbol ?? leave.code.toUpperCase()}</sup>)}
+                    {cell.status === "leave" && !cell.leave?.length ? <sup className="timesheet-flag" title="Nghỉ phép — xem chi tiết đơn">NP</sup> : null}
+                  </> : null;
                   const classes = [
                     "timesheet-cell",
                     `is-${content.tone}`,
                     meta.weekday >= 6 ? "is-weekend" : "",
-                    meta.holiday && meta.holiday.type !== "compensatory_workday" ? "is-holiday" : "",
+                    holiday ? "is-holiday" : "",
                     cell.date === sheet.today ? "is-today" : ""
                   ]
                     .filter(Boolean)
@@ -478,14 +493,15 @@ export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentI
                   return (
                     <td key={cell.date} className={classes}>
                       {cell.id ? (
-                        <button type="button" title={cellTitle(cell, cell.date)} aria-label={`${row.employee.fullName}, ngày ${cell.date.split("-").reverse().join("/")}: ${content.text || "Chưa có kết quả"}`} onClick={(event) => { const rect = event.currentTarget.getBoundingClientRect(); setOpenDay({ id: cell.id!, x: rect.left, y: rect.bottom, position: row.employee.position?.name }); }} onContextMenu={(event) => { event.preventDefault(); setContextCell({ id: cell.id!, x: event.clientX, y: event.clientY, position: row.employee.position?.name, date: cell.date, employeeId: row.employee.id }); }}>
+                        <button type="button" title={cellTitle(cell, cell.date)} aria-label={`${row.employee.fullName}, ${cellTitle(cell, cell.date)}: ${content.text || "Chưa có kết quả"}`} onClick={(event) => { const rect = event.currentTarget.getBoundingClientRect(); setOpenDay({ id: cell.id!, x: rect.left, y: rect.bottom, position: row.employee.position?.name }); }} onContextMenu={(event) => { event.preventDefault(); setContextCell({ id: cell.id!, x: event.clientX, y: event.clientY, position: row.employee.position?.name, date: cell.date, employeeId: row.employee.id }); }}>
                           {content.text}
+                          {markers}
                           {cell.status && VIOLATIONS.has(cell.status) ? <sup className="timesheet-flag is-violation">V</sup> : null}
                           {cell.adjusted ? <sup className="timesheet-flag is-adjusted">S</sup> : null}
                         </button>
                       ) : (
                         <span title={cellTitle(cell, cell.date)} style={cell.shiftColor && content.text === "" ? ({ "--shift-color": cell.shiftColor } as CSSProperties) : undefined}>
-                          {content.text}
+                          {content.text}{markers}
                         </span>
                       )}
                     </td>
@@ -497,8 +513,13 @@ export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentI
                 <td className="timesheet-total">{row.totals.earlyMinutes}</td>
                 <td className="timesheet-total">{row.totals.missingPunchCount}</td>
                 <td className="timesheet-total">{row.totals.absentDays}</td>
+                {leaveReasons.map(reason => <td key={reason.code} className="timesheet-total" title={reason.name}>{row.leaveTotals?.[reason.code] ? units(row.leaveTotals[reason.code]) : ""}</td>)}
+                <td className="timesheet-total" title={`Quỹ trước ngày ${sheet.from.split("-").reverse().join("/")}`}>{row.leavePeriod ? units(row.leavePeriod.opening) : "—"}</td>
+                <td className="timesheet-total" title="Phép đã dùng trong tháng theo sổ phép">{row.leavePeriod ? units(row.leavePeriod.used) : "—"}</td>
+                <td className="timesheet-total" title={row.leavePeriod ? `Đầu kỳ ${units(row.leavePeriod.opening)} + phát sinh ${units(row.leavePeriod.granted)} − đã dùng ${units(row.leavePeriod.used)} − hết hạn ${units(row.leavePeriod.expired)}` : undefined}>{row.leavePeriod ? units(row.leavePeriod.closing) : "—"}</td>
                 <td className="timesheet-total">{units(row.totals.shiftUnits)}</td>
                 <td className="timesheet-total">{row.totals.holidayUnits ? units(row.totals.holidayUnits) : ""}</td>
+                <td className="timesheet-total">{row.totals.paidLeaveUnits ? units(row.totals.paidLeaveUnits) : ""}</td>
                 <td className="timesheet-total">{row.totals.nightHours || ""}</td>
                 <td className="timesheet-total">{row.totals.outsideHours || ""}</td>
                 <td className="timesheet-total">{row.totals.overtimeHours || ""}</td>
@@ -517,7 +538,7 @@ export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentI
             ))}
             {sheet.items.length === 0 ? (
               <tr>
-                <td className="timesheet-empty" colSpan={sheet.dates.length + 20}>
+                <td className="timesheet-empty" colSpan={sheet.dates.length + 24 + leaveReasons.length}>
                   Không có nhân sự nào phù hợp trong phạm vi của bạn.
                 </td>
               </tr>
@@ -529,7 +550,7 @@ export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentI
       {!details ? <footer className="timesheet-footer">
         <PeriodBadge period={sheet.period} /><div className="timesheet-legend" aria-label="Chú thích">
           <span>
-            <strong>8</strong> giờ làm (hoặc số công)
+            <strong>1</strong> số công (hoặc giờ làm)
           </span>
           <span>
             <sup className="timesheet-flag is-violation">V</sup> đi muộn / về sớm / thiếu chấm
@@ -551,7 +572,7 @@ export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentI
       </footer> : null}
 
       {contextCell ? <div className={styles.contextLayer} onClick={() => setContextCell(null)} onKeyDown={(event) => { if (event.key === "Escape") setContextCell(null); }}><div className={styles.contextMenu} role="menu" aria-label="Thao tác ngày công" style={{ left: Math.max(8, Math.min(contextCell.x, window.innerWidth - 244)), top: Math.max(8, Math.min(contextCell.y, window.innerHeight - 155)) }}><button autoFocus role="menuitem" type="button" onClick={() => { setOpenDay(contextCell); setContextCell(null); }}>Chi tiết ngày công</button>{canEdit ? <button role="menuitem" disabled={sheet.period.status === "locked"} type="button" onClick={() => { setOpenDay({ ...contextCell, edit: true }); setContextCell(null); }}>Cập nhật chốt vân tay</button> : null}<button role="menuitem" type="button" disabled={!canConfirm || sheet.period.status === "locked"} onClick={async () => { const cell = contextCell; setContextCell(null); if (!window.confirm(`Tính lại công ngày ${cell.date.split("-").reverse().join("/")} của nhân sự đã chọn?`)) return; setCalculation({ running: true, message: null, error: false }); const result = await recalculateAttendanceAction({ from: cell.date, to: cell.date, employeeIds: [cell.employeeId] }); setCalculation({ running: false, message: result.ok ? "Đã yêu cầu tính lại ngày công đã chọn." : result.error, error: !result.ok }); if (result.ok) refresh(); }}>Tính toán lại công</button></div></div> : null}
-      {openDay ? <AttendanceDayDrawer anchor={openDay} initialTab={openDay.edit ? "edit" : "summary"} positionName={openDay.position} canEdit={canEdit} dayId={openDay.id} locked={sheet.period.status === "locked"} onChanged={refresh} onClose={closeDrawer} /> : null}
+      {openDay ? <AttendanceDayDrawer anchor={openDay} initialTab={openDay.edit ? "edit" : "summary"} positionName={openDay.position} canEdit={canEdit} dayId={openDay.id} leaveBreakdown={openCell} locked={sheet.period.status === "locked"} onChanged={refresh} onClose={closeDrawer} /> : null}
       {feedbackRow ? <FeedbackDialog month={sheet.month} row={feedbackRow} onClose={() => setFeedbackRow(null)} onDone={refresh} /> : null}
       {periodDialog ? <PeriodDialog mode={periodDialog} month={sheet.month} rows={sheet.items} onClose={() => setPeriodDialog(null)} onDone={refresh} /> : null}
     </section>
