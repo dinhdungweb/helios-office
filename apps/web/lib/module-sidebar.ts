@@ -54,7 +54,7 @@ export function getModuleSidebar(group: SidebarGroup, account: CurrentSessionUse
         ...(has(["permission.hrm-contracts.view", "permission.hrm-contracts.manage", "employees.department.manage", "system.accounts.manage"])
           ? [{ key: "contracts", label: "Hợp đồng", icon: "contracts", href: "/apps/personnel-contract-contract" }] as const : []),
         { key: "decisions", label: "Quyết định", icon: "decisions", href: "/apps/personnel-decision" },
-        ...(launcher.personnel ? [{ ...reports, href: launcher.personnel }] : []),
+        ...(launcher.personnel ? [{ ...reports, href: "/apps/personnel/board" }] as const : []),
         alerts
       ] };
     case "payroll":

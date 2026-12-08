@@ -2,7 +2,7 @@ import type { Route } from "next";
 import type { CurrentSessionUser } from "@/lib/auth-user";
 import { ATTENDANCE_READ } from "@/lib/attendance-module";
 import { canViewPayrollCycles, payrollCyclePath } from "@/lib/payroll-cycle";
-import { canViewPersonnelBoard } from "@/lib/personnel-access";
+import { getPersonnelEntryPath } from "@/lib/personnel-access";
 import { REQUEST_VIEW } from "@/lib/request-api";
 
 export type LauncherDestinations = Partial<Record<"requests" | "personnel" | "attendance" | "payroll", Route>>;
@@ -17,7 +17,7 @@ export function getLauncherDestinations(account: CurrentSessionUser["account"] |
 
   return {
     requests: canViewAllRequests ? "/user/requests?box=all" : "/user/requests?box=mine",
-    personnel: canViewPersonnelBoard(isAdmin, keys) ? "/apps/personnel/board" : undefined,
+    personnel: getPersonnelEntryPath(isAdmin, keys),
     attendance: canViewTimesheet ? "/user/attendance/timesheet" : "/user/attendance",
     payroll: canViewPayrollCycles(account) ? payrollCyclePath : undefined
   };

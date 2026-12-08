@@ -14,6 +14,8 @@ Menu dấu cộng phải lấy từ trang/phân hệ hiện tại và quyền t�
 | Chấm công quản trị | Bảng chấm công; Tự động chấm công; Phân ca; Máy chấm công; Quản lý ngày nghỉ; Bảng tổng hợp nghỉ bù |
 | Bảng lương | Loại bảng lương; Sản phẩm khoán |
 
+Điểm vào **Nhân sự** trong bảng chức năng phải ưu tiên danh sách hồ sơ cho Admin/người được đọc hồ sơ. Người chỉ được xem báo cáo giữ trang báo cáo được phép. Liên kết **Báo cáo** ở thanh bên phải có đích riêng, không dùng chung URL với điểm vào phân hệ.
+
 ## Tokens và nền tảng
 
 Dùng các lớp chung `user-quick-create-*`, typography/spacing/focus hiện có. Không đổi màu, khoảng cách hoặc thiết kế popup trong bản sửa ngữ cảnh.

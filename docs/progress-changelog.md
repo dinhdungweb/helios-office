@@ -1646,3 +1646,8 @@ Chrome public login hiển thị đầy đủ; phiên Admin hết hạn sau kh�
 Đã xem Trial trực tiếp Đơn từ/Nhân sự/Công cá nhân/Chấm công quản trị/Bảng lương và tái hiện production lẫn Quyết định/Hợp đồng ở Đơn từ. Tách nguồn menu khỏi localStorage sidebar, lọc theo quyền tạo server, sửa alias ghi đè Hồ sơ, remount ngữ cảnh, Escape trả focus. Safari local đã kiểm tra Nhân sự→Đơn từ, popup11loại, Công cá nhân, Phân ca và Cấu hình; không ghi nghiệp vụ. 10test policy đã nối npm test; đang chốt build/typecheck/lint/audit. CORE-29 partial do thiếu các điểm tạo Công/Lương đã ghi rõ trong báo cáo và docs/design/quick-create-menu.md; chưa tuyên bố khớp toàn bộ Trial.
 
 Chốt local CORE29: Công quản trị có Phân ca/Máy chấm, Escape focus đạt; web build/typecheck/lint0lỗi81cảnhbáo/audit strict và10policytests đạt. Giữ CORE29partial cho điểm tạo Công/Lương chưa có như mẫu; chưa nghiệm thu bản deploy ở mốc này.
+
+
+### 08/12 — CORE-29 sửa điểm vào Nhân sự
+
+Phản hồi user: launcher Nhân sự mở Báo cáo. Đã xác nhận Trial mở Danh sách nhân sự; sửa role landing profile/report, tách Báo cáo khỏi launcher destination. Safari local đã thao tác đúng cả hai trang; không ghi dữ liệu. Thêm5test role routing, giữ người chỉ có quyền báo cáo và không mở thêm module cho quyền không liên quan. Chưa nghiệm thu production tại mốc ghi.
