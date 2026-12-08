@@ -88,6 +88,13 @@ def additive_sql(sql, existing_tables):
             if any(w in {"DROP", "TRUNCATE", "SELECT", "PROGRAM"} for w in words):
                 raise RuntimeError("Unsupported CREATE TABLE expression")
             created.add(parts[2].strip('"'))
+        elif words[:3] == ["CREATE", "UNIQUE", "INDEX"]:
+            # Safe only on a table created by this same migration: there are no existing rows
+            # or old-app writes for a new uniqueness constraint to reject.
+            if len(parts) < 7 or words[4] != "ON" or parts[5].strip('"') not in created:
+                raise RuntimeError("Unique indexes on existing tables require a controlled change")
+            if any(w in {"DROP", "TRUNCATE", "SELECT", "PROGRAM"} for w in words):
+                raise RuntimeError("Unsupported unique index expression")
         elif words[:2] == ["CREATE", "INDEX"]:
             if any(w in {"DROP", "TRUNCATE", "PROGRAM"} for w in words):
                 raise RuntimeError("Unsupported index expression")

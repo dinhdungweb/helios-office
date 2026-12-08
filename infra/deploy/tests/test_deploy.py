@@ -53,6 +53,14 @@ class MigrationCompatibility(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             additive_sql('CREATE UNIQUE INDEX "uniq" ON "Employee" ("name");', {"Employee"})
 
+    def test_unique_index_on_a_table_created_in_the_same_migration_is_additive(self):
+        sql = 'CREATE TABLE "Run" ("id" TEXT, "cycle" TEXT, "status" TEXT); CREATE UNIQUE INDEX "active" ON "Run" ("cycle") WHERE "status" IN (\'queued\', \'running\');'
+        self.assertEqual(additive_sql(sql, {"Employee"}), {"Run"})
+
+    def test_unique_index_cannot_use_an_unrelated_existing_table(self):
+        with self.assertRaises(RuntimeError):
+            additive_sql('CREATE TABLE "Run" ("id" TEXT); CREATE UNIQUE INDEX "uniq" ON "Employee" ("name");', {"Employee"})
+
     def test_non_unique_index_and_comments_are_allowed(self):
         additive_sql('-- index only\nCREATE INDEX "idx" ON "Employee" ("name"); /* done */', {"Employee"})
 
