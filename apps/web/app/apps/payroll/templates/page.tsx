@@ -39,7 +39,7 @@ export default async function PayrollTemplatesPage({ searchParams }: { searchPar
     ? [...rows].sort((left, right) => left.updatedAt.localeCompare(right.updatedAt))
     : params.sort === "name" ? [...rows].sort((left, right) => left.name.localeCompare(right.name, "vi")) : rows;
   const info = payrollListPage(params, sorted, (row) => `${row.name} ${row.code}`);
-  const title = id ? (mode === "edit" ? "Sửa loại bảng lương" : detail?.ok ? detail.data.snapshot.name : "Chi tiết loại bảng lương") : mode === "new" ? "Tạo loại bảng lương" :
+  const title = id ? (mode === "edit" ? "Sửa loại bảng lương" : detail?.ok ? detail.data.snapshot.name : "Chi tiết loại bảng lương") : mode === "new" ? "Tạo mới loại bảng lương" :
     mode === "preview" ? "Tính thử mẫu bảng lương" : "Danh sách loại bảng lương";
 
   return (

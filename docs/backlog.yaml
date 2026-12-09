@@ -1362,10 +1362,10 @@ modules:
         note: "Phase 4 task 4: danh mục tối thiểu (Lương / Phụ cấp, tính thuế TNCN, tính BHXH, 11 khoản mặc định), sửa / ngừng dùng / xoá khi chưa dùng; ghi cần permission.salary.manage. Còn (Phase 5): khấu trừ, công thức"
       - id: PY-06
         title: Mẫu bảng lương + công thức
-        api: ["GET /payroll-templates", "GET /payroll-templates/code-policy", "GET /payroll-templates/:id", "POST /payroll-templates", "PATCH /payroll-templates/:id", "DELETE /payroll-templates/:id", "POST /payroll-templates/preview"]
+        api: ["GET /payroll-templates", "GET /payroll-templates/code-policy", "GET /payroll-templates/options", "GET /payroll-templates/:id", "POST /payroll-templates", "PATCH /payroll-templates/:id", "DELETE /payroll-templates/:id", "POST /payroll-templates/preview"]
         ui: ["/apps/payroll/templates (danh sách, cấu hình, lịch sử và tính thử)"]
         status: partial
-        note: "Đã có danh sách, lưu mẫu, phiên bản bất biến, kiểm tra công thức và tính thử bốn nguồn cột dạng số. Tạo mẫu hỗ trợ mã tự sinh theo cấu trúc cấu hình, bộ đếm tuần tự và tùy chọn cho nhập mã tay. Kỳ mới ghim phiên bản đã chọn. 08/12 đã nối nguồn công đã chốt, công chuẩn và hồ sơ lương hiệu lực theo PY-08, nghiệm thu Safari QA hai giai đoạn. Còn đối chiếu đầy đủ cấu hình mẫu/tách dòng Trial và sửa cột Excel."
+        note: "Đã có danh sách, lưu mẫu, phiên bản bất biến, kiểm tra công thức và tính thử bốn nguồn cột dạng số. Tạo mẫu hỗ trợ mã tự sinh theo cấu trúc cấu hình, bộ đếm tuần tự và tùy chọn cho nhập mã tay. Kỳ mới ghim phiên bản đã chọn. 08/12 đã nối nguồn công đã chốt, công chuẩn và hồ sơ lương hiệu lực theo PY-08, nghiệm thu Safari QA hai giai đoạn. 09/12 Admin tự cấu hình nguồn/phạm vi/quản lý/phiếu/mô tả cùng phiên bản, kỳ kế thừa; thêm average và THUC_LINH tường minh. Safari QA tạo mẫu và kỳ2người53triệu, sửa mẫu v2 không đổi kỳ v1. Còn lịch tự tạo, quyền xem theo dòng, liên kết tổng hợp, đối chiếu đầy đủ tách dòng Trial và sửa cột Excel."
         depends: [PY-05]
       - id: PY-07
         title: Hồ sơ lương nhân sự (lương cơ bản, phụ cấp, lịch sử thay đổi)

@@ -29,7 +29,12 @@ export function PayrollTemplateTable({ rows, columns, currentYear }: {
           <tbody>
             {rows.map((row) => {
               const cells: Record<string, string | number> = {
+                creator: row.createdBy ?? "—",
                 code: row.code,
+                keyword: row.configuration?.keyword ?? "—",
+                departments: row.configuration?.source === "attendance" ? row.departmentNames?.join(", ") || "Tất cả" : "—",
+                positions: row.configuration?.source === "attendance" ? row.positionNames?.join(", ") || "Tất cả" : "—",
+                managers: row.managerNames?.join(", ") || "—", followers: row.followerNames?.join(", ") || "—",
                 version: row.currentVersion,
                 status: row.archivedAt ? "Ngừng sử dụng" : "Đang sử dụng",
                 updated: updatedDate.format(new Date(row.updatedAt))

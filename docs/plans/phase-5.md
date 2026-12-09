@@ -16,3 +16,11 @@ Ngày 08/12/2026. Người dùng yêu cầu đưa bản local đã kiểm thử 
 - Có quyền, scope và 2FA ở API; worker kiểm tra lại người yêu cầu và scope. Tiền/đầu vào vẫn mã hóa.
 - Safari local kiểm tra cùng các điểm vào; hồi quy API và giao diện, audit strict/typecheck/build trước push/deploy.
 - Không dùng bảng giả lập để tuyên bố nghiệm thu chi trả thật. Thuế/bảo hiểm pháp định, đối soát kế toán và các phần PY khác giữ trạng thái backlog riêng.
+
+## 09/12 — Admin tự cấu hình mẫu (PY-06, PY-03/08)
+
+- Xem Trial Admin trực tiếp `/apps/wage-template/add`: thông tin chung bên trái550px, nguồn công/thủ công ẩn hiện phòng ban-vị trí, người quản lý/theo dõi, hình thức lương và phiếu; hàng cột cuộn ngang, kiểu số/chữ, sáu lựa chọn tổng hợp gồm trung bình/công thức; CẬP NHẬT/HỦY BỎ cố định. Chỉ đổi lựa chọn trong form mới để xem rồi HỦY, không submit Trial.
+- Lưu mặc định vào phiên bản mẫu bất biến, validate scope/catalog/nhân sự, tạo kỳ kế thừa, không sửa kỳ cũ. Kỳ thủ công không tự thêm cả công ty; nguồn công bắt buộc đã chốt. Từ khóa THUC_LINH/TONG_THUNHAP là đầu ra được chỉ định bằng mã, không suy đoán tiêu đề.
+- Admin tự chọn công chuẩn từ nguồn chấm công hoặc cột hằng số, tự đặt hệ số OT/phụ cấp/công thức, không đợi người phát triển cung cấp chính sách công ty. Không đặt26 hay tỷ lệ pháp định cứng.
+- Nghiệm thu Safari QA DB riêng/Redis DB5 để không tranh job root. Kiểm tra lưu→đọc lại→sửa tạo phiên bản→tạo kỳ kế thừa→tính cả kỳ trực tiếp→chốt/duyệt/công bố/phiếu; kiểm tra không đổi snapshot kỳ cũ và quyền ngoài phạm vi.
+- Cấu hình lịch tự tạo, người được xem, liên kết báo cáo tổng hợp và nguồn thuế/BHXH/điều chỉnh/tạm ứng là các phần còn phải nối riêng; không hiển thị lựa chọn giả chỉ lưu mà không có tác dụng. Chưa đóng PY-06/Phase5 cho đến đủ DoD.

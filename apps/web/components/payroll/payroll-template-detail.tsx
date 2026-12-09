@@ -36,6 +36,19 @@ export function PayrollTemplateDetail({ template, currentYear }: { template: Tem
             <dl className={styles.definition}>
               <div><dt>Mã loại bảng lương</dt><dd>{template.code}</dd></div>
               <div><dt>Tên bảng lương</dt><dd>{snapshot.name}</dd></div>
+              {snapshot.configuration && <>
+                <div><dt>Từ khóa đại diện</dt><dd>{snapshot.configuration.keyword}</dd></div>
+                <div><dt>Danh sách nhân sự lấy từ</dt><dd>{snapshot.configuration.source === "attendance" ? "Bảng chấm công đã chốt" : "Cập nhật thủ công"}</dd></div>
+                {snapshot.configuration.source === "attendance" && <>
+                  <div><dt>Phòng ban áp dụng</dt><dd>{template.departments?.map(row => row.name).join(", ") || "Tất cả"}</dd></div>
+                  <div><dt>Vị trí áp dụng</dt><dd>{template.positions?.map(row => row.name).join(", ") || "Tất cả"}</dd></div>
+                </>}
+                <div><dt>Người quản lý</dt><dd>{template.people?.filter(row => snapshot.configuration!.managerIds.includes(row.id)).map(row => row.fullName).join(", ") || "—"}</dd></div>
+                <div><dt>Người theo dõi</dt><dd>{template.people?.filter(row => snapshot.configuration!.followerIds.includes(row.id)).map(row => row.fullName).join(", ") || "—"}</dd></div>
+                <div><dt>Hình thức lương</dt><dd>{snapshot.configuration.payrollMethod === "piecework" ? "Lương khoán" : "Lương ngày công"}</dd></div>
+                <div><dt>Hiển thị phiếu lương</dt><dd>{snapshot.configuration.showPayslip ? "Có" : "Không"}</dd></div>
+                <div><dt>Mô tả</dt><dd>{snapshot.configuration.description || "—"}</dd></div>
+              </>}
               <div><dt>Phiên bản</dt><dd>Bản {snapshot.number}</dd></div>
               <div><dt>Trạng thái</dt><dd>{template.archivedAt ? "Ngừng sử dụng" : "Đang sử dụng"}</dd></div>
               {createdAt && <div><dt>Ngày tạo</dt><dd>{timestamp.format(new Date(createdAt))}</dd></div>}

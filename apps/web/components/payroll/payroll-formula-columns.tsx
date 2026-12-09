@@ -24,7 +24,7 @@ export function PayrollFormulaColumns({ columns, includeEmployee = false }: { co
               <td>{column.source === "system" ? payrollSystems.find(({ value }) => value === column.value)?.label : column.value}</td>
               <td>{column.aggregateFormula || (column.aggregate === "sum" ? "Tổng các giá trị hàng" : column.aggregate === "last"
                 ? "Giá trị của hàng cuối cùng" : payrollAggregates.find(({ value }) => value === column.aggregate)?.label)}</td>
-              <td /><td>{column.showOnPayslip ? "Hiện" : "Ẩn"}</td><td /><td />
+              <td /><td>{column.showOnPayslip ? "Hiện" : "Ẩn"}</td><td /><td>{column.description}</td>
             </tr>
           ))}</tbody>
         </table>

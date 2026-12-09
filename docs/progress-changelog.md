@@ -10,6 +10,11 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ## 2026-12-08
 
+### PY-08 / CORE-31 — Xác nhận production sau deploy
+
+- aaPanel160 DEPLOY_OK18:35:54+07 cho29a045f; đọc .helios-revision trong API/web/worker đều đúng SHA, canonical release đúng, timer tiếp tục UP_TO_DATE. Health DB/Redis/worker up20:14.
+- Safari Admin đăng nhập lại bằng AutoFill, mở danh sách1kỳ/chi tiết3hàng tiêu đề/thông tin nguồn/menu trạng thái. Kỳ cũ đang duyệt/chưa gắn mẫu nên Tính lại/Chốt khóa đúng. Mẫu0; mở form tạo mẫu rồi Hủy về0, không ghi dữ liệu. Không chạy tính/duyệt/công bố lương thật; luồng đầy đủ đã QA Safari local. Không còn chờ cửa sổ/login/deploy. Chi tiết ở báo cáo payroll08/12.
+
 ### PY-06/08/10/15 — Tính từ công đã chốt và nghiệm thu tới phiếu cá nhân
 
 - Trial Admin trực tiếp: điểm vào mẫu/kỳ, menu Tính lại, hộp xác nhận và thông tin nguồn; không ghi Trial. Nối nguồn công/OT/phép, hồ sơ lương theo hiệu lực và công chuẩn; worker tính cả người chờ, lưu tiến độ/lỗi, chống trùng, kiểm tra quyền/scope hiện tại. Dữ liệu tiền vẫn mã hóa, audit/queue không có tiền/token.
@@ -1667,3 +1672,7 @@ Chốt local CORE29: Công quản trị có Phân ca/Máy chấm, Escape focus �
 ### 08/12 — CORE-29 sửa điểm vào Nhân sự
 
 Phản hồi user: launcher Nhân sự mở Báo cáo. Đã xác nhận Trial mở Danh sách nhân sự; sửa role landing profile/report, tách Báo cáo khỏi launcher destination. Safari local đã thao tác đúng cả hai trang; không ghi dữ liệu. Thêm5test role routing, giữ người chỉ có quyền báo cáo và không mở thêm module cho quyền không liên quan. Chưa nghiệm thu production tại mốc ghi.
+
+## 2026-12-09 — PY-06 Admin tự cấu hình mẫu lương
+
+Đã đối chiếu form tạo loại bảng lương trên Trial thực tế; thêm cấu hình versioned và kế thừa kỳ, nguồn/phạm vi/quản lý/phiếu/mô tả, average và đầu ra THUC_LINH tường minh. Safari QA tạo mẫu4cột→kỳ10/2026→tính2/2=53triệu→sửaSTD26→25 thànhv2, kỳ giữv1/26/53triệu. Kiểm tra nguồn, chọn phòng ban và tìm quản lý thật quaUI. Còn lịch tự tạo/quyền xem/liên kết tổng hợp; chưa kết luận toàn bộ parity hoặc màn nhỏ. Xem test-reports/2026-12-09-payroll-admin-configuration.md.

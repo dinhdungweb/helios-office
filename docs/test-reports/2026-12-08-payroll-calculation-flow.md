@@ -49,3 +49,24 @@ DB riêng `helios_payroll_qa_20261208` là bản sao local; API4100, web127.0.0.
 - GitNexus impact trước sửa: preview/calculate LOW1–4caller; mutation UI HIGH3caller và WorkerModule CRITICAL184flow đã cảnh báo trước. Detect staged34tệp/52symbol/1085flow CRITICAL; compare main cục bộ748tệp là lịch sử main cũ, compare origin/main36tệp/53symbol/1010flow CRITICAL gồm CORE31. Đã cảnh báo và rà diff/caller thực tế, không bỏ qua cảnh báo.
 - Context trong index có cạnh sai: payrollAttendanceValues bị nối tới resendInvite/AuthController.me và auth methods dù các file đó không import/gọi helper; kiểm source xác nhận chỉ prepare của payroll gọi helper, hai helper chỉ được import vào preview service. WorkerModule chỉ thêm module/processor, giữ nguyên scheduler cũ; full unit/API/worker module và luồng Safari thật đạt. Không sửa AuthService hoặc permission engine để né kiểm tra.
 - Không đưa .env, fixture/script .logs, dump, generated next-env hoặc cache vào commit. Root working tree cũ giữ riêng, phát hành từ worktree nền main.
+
+## Trạng thái sau push18:23
+
+- Main `29a045ff871813a6d567ced36b23c4fc6f987ea7` đã nhận cả CORE31 và payroll. Detect staged cuối35tệp/54symbol/1085flow CRITICAL, đã cảnh báo và soát như trên. Đang chờ DEPLOY_OK; không dùng trạng thái push làm bằng chứng đã lên web.
+- Root local đã nhận27file code chọn lọc, schema và WorkerModule chỉ thêm phần payroll, không reset/stage/commit dirty cũ. API typecheck +24test payroll +feature audit strict0/0 đạt. Đã tạo lại route types Next local, web typecheck đạt; build/typecheck source phát hành đã đạt đầy đủ.
+- Đã dừng API4100/worker QA riêng sau nghiệm thu để tránh dùng chung queue payroll-calculation với worker local gốc vừa nhận code mới. Web dev3100 đã dừng trước webpack build. Giữ DB QA/dump riêng để truy xuất bằng chứng, không xóa dữ liệu gốc. Local3000/API4000/worker gốc vẫn chạy, health DB/Redis/worker up.
+- Công cụ điều khiển18:24 không tìm thấy cửa sổ Chrome/Safari; đã hỏi người dùng mở lại để kiểm tra journal và web sau deploy. VPS tự build độc lập.
+
+## Production — smoke ngoài trình duyệt sau chuyển release
+
+- Lúc18:36:46+07 ngày08/12, endpoint calculation-run mới đã chuyển404→401 khi chưa đăng nhập; /login200 và /health200, DB/Redis/worker up, heartbeat mới. Kiểm lại cuối phiên vẫn đạt. Source main là29a045ff871813a6d567ced36b23c4fc6f987ea7; đây là bằng chứng API mới đã phục vụ, không thay cho việc đọc journal/SHA container.
+- Chưa đọc được DEPLOY_OK/SHA runtime và chưa mở lại giao diện Admin production: CUA liên tục báo cgWindowNotFound cho cả Chrome/Safari. Đã hỏi người dùng mở lại cửa sổ qua câu hỏi bất đồng bộ; không yêu cầu mật khẩu. Không ghi/tính/công bố dữ liệu lương production để kiểm thử.
+- Code đã push, luồng đầy đủ đã QA Safari local; bước còn lại là khi cửa sổ khả dụng: journal deploy đúng29a045f, kiểm3container cùngSHA, mở danh sách/chi tiết bảng lương production và hộp Tính lại rồi HỦY, không chạy lương thật. Báo cáo có cập nhật xác nhận sau push đang lưu local, không đẩy commit tài liệu riêng để kích lại toàn bộ build.
+
+## Production — đã xác nhận qua aaPanel và Safari20:14
+
+- aaPanel160: journal ghi **DEPLOY_OK lúc18:35:54+07 ngày08/12/2026**, SHA `29a045ff871813a6d567ced36b23c4fc6f987ea7`. Không nhầm các marker DEPLOY_OK bbbb/cccc do unit test in trong journal. Các lượt timer20:05–20:10 đều UP_TO_DATE đúng SHA.
+- Canonical source là releases/29a045ff871813a6d567ced36b23c4fc6f987ea7. Ba container API/web/worker đang running; đọc trực tiếp `/workspace/.helios-revision` trong từng container đều khớp SHA này. Runtime dùng node22 với source bind mount, không dùng image label làm bằng chứng phiên bản.
+- Safari production Admin: phiên cũ hết hạn, đăng nhập lại bằng AutoFill admin đã lưu (không đổi hoặc lưu credential mới). Danh sách có1kỳ cũ; mở chi tiết và xem ba hàng tiêu đề, tab thông tin/công thức, nguồn Cập nhật thủ công, chưa gắn mẫu. Menu Chốt/Tính lại/Sửa bị khóa vì kỳ đang duyệt; không bỏ chốt hoặc đổi trạng thái để thử.
+- Trang mẫu có0mẫu. Mở Tạo nhanh→Loại bảng lương, xem form cấu hình cột/nguồn/công thức/tách dòng/dữ liệu thử bằng AX và screenshot; bấm Hủy bỏ về danh sách vẫn0. Không lưu mẫu hay tạo kỳ QA trên production. Vì không có kỳ nháp có mẫu, **không nghiệm thu hộp Tính lại hoặc tiến độ tính thực tế trên production**; phần đó đã đạt qua Safari local QA theo các bước trên.
+- Health20:14:52+07 trả200/statusok, database/redis/worker up, heartbeat20:14:48. Không còn blocker cửa sổ/đăng nhập/deploy. Phiên Safari để tại danh sách mẫu production; các tab Trial và tab log nhân viên giữ nguyên.

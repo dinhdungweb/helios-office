@@ -1749,6 +1749,7 @@ model PayrollTemplateVersion {
   number     Int
   name       String
   columns    Json
+  configuration Json?
   createdAt  DateTime        @default(now())
   template   PayrollTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
   cycles     PayrollCycle[]

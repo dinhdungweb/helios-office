@@ -19,10 +19,37 @@
 
 .metadata {
   display: grid;
-  grid-template-columns: minmax(180px, 1fr) minmax(240px, 2fr);
-  gap: var(--space-7);
-  max-width: 640px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-8);
+  width: min(550px, 100%);
+  margin-block: var(--space-8);
 }
+
+.metadataRow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--space-5); }
+.metadataRow:not(:first-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.editorCanvas { background: var(--color-surface-muted); padding: var(--space-8); }
+.editorCanvas .panel { border: 0; border-radius: 0; padding: 0; margin-block-end: var(--space-8); }
+.panel[hidden] { display: none; }
+.hint { color: var(--color-text-tertiary); font-size: var(--font-size-sm); }
+.floatingField { position: relative; display: block; margin: 0; }
+.floatingField > span, .labeledControl > span { position: absolute; z-index: 1; inset-inline-start: var(--space-6); inset-block-start: -0.5em; padding-inline: var(--space-2); background: var(--color-surface-muted); color: var(--color-text-tertiary); font-size: var(--font-size-sm); line-height: 1; pointer-events: none; }
+.floatingField :is(input, textarea) { width: 100%; min-height: 48px; }
+.floatingField:has(:placeholder-shown):not(:focus-within) > span { inset-block-start: 50%; transform: translateY(-50%); font-size: var(--font-size-md); }
+.labeledControl { position: relative; min-width: 0; }
+.labeledControl :global(.form-select-button) { min-height: 48px; }
+.source { display: flex; flex-wrap: wrap; gap: var(--space-8); border: 0; padding: 0; margin: 0; }
+.source legend { margin-block-end: var(--space-7); }
+.source label { display: inline-flex; align-items: center; gap: var(--space-5); }
+.source input { accent-color: var(--color-primary-strong); }
+.peoplePicker { position: relative; min-width: 0; }
+.peopleControl { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); min-height: 48px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-xs); padding-inline: var(--space-6); }
+.peopleControl > button { display: flex; align-items: center; justify-content: space-between; flex: 1; gap: var(--space-5); min-height: 44px; border: 0; background: transparent; color: var(--color-text-tertiary); text-align: start; cursor: pointer; }
+.personChip { display: inline-flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-5); border-radius: var(--radius-xs); background: var(--color-surface-strong); }
+.personChip button { display: inline-flex; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.peopleMenu { position: absolute; z-index: 95; inset-inline: 0; inset-block-start: calc(100% + var(--space-3)); display: grid; gap: var(--space-5); padding: var(--space-6); border: 1px solid var(--color-border-subtle); background: var(--color-surface-muted); box-shadow: 0 8px 22px var(--color-overlay-muted); }
+.peopleMenu > div { display: grid; max-height: 230px; overflow: auto; }
+.peopleMenu button { padding: var(--space-6); border: 0; background: transparent; text-align: start; cursor: pointer; }
+.peopleMenu button:hover { background: var(--color-surface-strong); }
 
 .confirmation {
   display: grid;
@@ -118,12 +145,20 @@
 }
 
 .columns {
-  min-width: 890px;
+  min-width: 1950px;
+  table-layout: fixed;
 }
-
-.columns td:nth-child(5) {
-  width: 34%;
-}
+.columns :is(th, td):nth-child(1) { width: 60px; }
+.columns :is(th, td):nth-child(2) { width: 250px; }
+.columns :is(th, td):nth-child(3), .columns :is(th, td):nth-child(4) { width: 170px; }
+.columns :is(th, td):nth-child(5) { width: 350px; }
+.columns :is(th, td):nth-child(6) { width: 270px; }
+.columns :is(th, td):nth-child(7) { width: 130px; }
+.columns :is(th, td):nth-child(8) { width: 100px; }
+.columns :is(th, td):nth-child(9) { width: 300px; }
+.columns :is(th, td):nth-child(10) { width: 45px; }
+.editorCanvas thead { background: transparent; font-size: var(--font-size-sm); color: var(--color-text-tertiary); }
+.columns :is(input, textarea) { min-height: 48px; }
 
 .editorSection h2 {
   color: var(--color-primary-strong);
@@ -227,4 +262,10 @@
 
 .scopePicker:last-child .scopeOptions {
   inset-inline: auto 0;
+}
+
+@media (max-width: 560px) {
+  .metadataRow, .metadataRow:not(:first-child), .scopeFields { grid-template-columns: minmax(0, 1fr); }
+  .editorCanvas { padding: var(--space-7); }
+  .workspace { padding: var(--space-7); }
 }

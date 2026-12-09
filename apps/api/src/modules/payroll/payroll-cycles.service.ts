@@ -16,6 +16,7 @@ import { openPayrollCalculation, openPayrollFieldNotes, openPayrollImportData, p
 import type { PayrollPreviewColumnDto } from "./payroll-template-preview.dto";
 import { usesPiecework } from "./payroll-piecework";
 import type { ImportColumn } from "./payroll-workbook";
+import { templateDefaults, templateOutputColumns } from "./payroll-template-configuration";
 
 const summary = {
   id: true, name: true, periodStart: true, periodEnd: true, status: true, templateId: true, templateVersion: true,
@@ -342,9 +343,7 @@ export class PayrollCyclesService {
     const [year, month] = input.month.split("-").map(Number);
     const periodStart = new Date(Date.UTC(year, month - 1, 1));
     const periodEnd = new Date(Date.UTC(year, month, 0));
-    const fromAttendance = input.source === "attendance";
-    const scoped = fromAttendance || input.departmentIds !== undefined || input.positionIds !== undefined;
-    const scope = scoped ? await this.scopes.resolve(user, [payrollManage]) : null;
+    const grantedScope = await this.scopes.resolve(user, [payrollManage]);
 
     try {
       return await this.prisma.$transaction(async (tx) => {
@@ -360,10 +359,14 @@ export class PayrollCyclesService {
         }
         const pinned = await tx.payrollTemplateVersion.findUniqueOrThrow({
           where: { templateId_number: { templateId: input.templateId, number: input.templateVersion } },
-          select: { name: true }
+          select: { name: true, columns: true, configuration: true }
         });
-        const departmentIds = input.departmentIds ?? [];
-        const positionIds = input.positionIds ?? [];
+        const defaults = templateDefaults(pinned.configuration);
+        const fromAttendance = (input.source ?? defaults?.source) === "attendance";
+        const scoped = fromAttendance || input.departmentIds !== undefined || input.positionIds !== undefined;
+        const scope = scoped ? grantedScope : null;
+        const departmentIds = input.departmentIds ?? (fromAttendance ? defaults?.departmentIds : undefined) ?? [];
+        const positionIds = input.positionIds ?? (fromAttendance ? defaults?.positionIds : undefined) ?? [];
         let application: Application | undefined;
         let employeeIds: string[] = [];
         let lockedAttendanceAt: Date | undefined;
@@ -412,6 +415,12 @@ export class PayrollCyclesService {
             name: `${pinned.name} - Tháng ${String(month).padStart(2, "0")}/${year}`,
             templateId: input.templateId, templateVersion: input.templateVersion, periodStart, periodEnd,
             application, lockedAttendanceAt,
+            ...(defaults && {
+              configurationKeyword: defaults.keyword, showPayslip: defaults.showPayslip,
+              configuration: { payDate: null, description: defaults.description,
+                managerIds: defaults.managerIds, followerIds: defaults.followerIds, columns: [], payrollMethod: defaults.payrollMethod ?? "day_work" }
+            }),
+            calculationOutputs: templateOutputColumns(pinned.columns as unknown as PayrollPreviewColumnDto[]),
             ...(employeeIds.length ? { members: { createMany: { data: employeeIds.map((employeeId) => ({ employeeId })) } } } : {})
           },
           select: summary

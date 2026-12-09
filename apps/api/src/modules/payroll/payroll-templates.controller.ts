@@ -35,6 +35,12 @@ export class PayrollTemplatesController {
     return this.templates.codePolicy();
   }
 
+  @Get("options")
+  @SkipAudit()
+  options(@CurrentUser() user: AuthenticatedUser, @Query("search") search?: string) {
+    return this.templates.options(user, typeof search === "string" ? search : "");
+  }
+
   @Get(":id")
   detail(
     @Param("id", ParseUUIDPipe) id: string,

@@ -2,12 +2,14 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { Prisma } from "@prisma/client";
 import { isDeepStrictEqual } from "node:util";
 import { AuditService } from "../../common/audit/audit.service";
+import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { PayrollFormulaError } from "./payroll-expression";
 import { identifyPayrollTemplate, readPayrollSettings } from "./payroll-settings";
 import { validatePayrollTemplateColumns } from "./payroll-template-preview";
 import type { CreatePayrollTemplateDto, UpdatePayrollTemplateDto } from "./payroll-templates.dto";
+import { templateDefaults, type PayrollTemplateDefaultsDto } from "./payroll-template-configuration";
 
 const summary = {
   id: true, code: true, name: true, currentVersion: true, archivedAt: true, updatedAt: true
@@ -24,13 +26,40 @@ function prepareColumns(columns: CreatePayrollTemplateDto["columns"]) {
 
 @Injectable()
 export class PayrollTemplatesService {
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly scopes: DataScopeService) {}
 
-  list() {
-    return this.prisma.payrollTemplate.findMany({
+  async list() {
+    const rows = await this.prisma.payrollTemplate.findMany({
       orderBy: [{ archivedAt: { sort: "asc", nulls: "first" } }, { updatedAt: "desc" }, { id: "asc" }],
-      select: summary
+      select: { ...summary, versions: { orderBy: { number: "desc" }, take: 1, select: { configuration: true } } }
     });
+    const references = await this.references(rows.map(row => templateDefaults(row.versions[0]?.configuration)));
+    const logs = await this.prisma.auditLog.findMany({ where: { entityType: "PayrollTemplate", entityId: { in: rows.map(row => row.id) }, action: "payroll_template.create" },
+      select: { entityId: true, actorAccount: { select: { displayName: true } }, employee: { select: { fullName: true } } } });
+    const creators = new Map(logs.map(row => [row.entityId, row.actorAccount?.displayName ?? row.employee?.fullName ?? null]));
+    return rows.map(({ versions, ...row }) => {
+      const configuration = templateDefaults(versions[0]?.configuration);
+      const names = (ids: string[] | undefined, entries: { id: string; name: string }[]) => (ids ?? []).map(id => entries.find(row => row.id === id)?.name ?? id);
+      const personNames = references.people.map(person => ({ id: person.id, name: person.fullName }));
+      return { ...row, configuration, createdBy: creators.get(row.id) ?? null,
+        departmentNames: names(configuration?.departmentIds, references.departments), positionNames: names(configuration?.positionIds, references.positions),
+        managerNames: names(configuration?.managerIds, personNames), followerNames: names(configuration?.followerIds, personNames) };
+    });
+  }
+
+  async options(user: AuthenticatedUser, search = "") {
+    const scope = await this.scopes.resolve(user, ["permission.payroll.manage"]);
+    const access = this.scopes.employeeWhere(scope);
+    const catalogAccess = scope.level === "company" ? {} : { employees: { some: access } };
+    const [departments, positions, people] = await Promise.all([
+      this.prisma.department.findMany({ where: { status: "active", ...catalogAccess }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+      this.prisma.jobPosition.findMany({ where: { status: "active", ...catalogAccess }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+      this.prisma.employee.findMany({ where: { AND: [access, { status: "active" }, ...(search.trim() ? [{ OR: [
+        { code: { contains: search.trim().slice(0, 120), mode: "insensitive" as const } },
+        { fullName: { contains: search.trim().slice(0, 120), mode: "insensitive" as const } }
+      ] }] : [])] }, select: { id: true, code: true, fullName: true }, orderBy: [{ fullName: "asc" }, { id: "asc" }], take: 50 })
+    ]);
+    return { departments, positions, people };
   }
 
   async codePolicy() {
@@ -46,10 +75,22 @@ export class PayrollTemplatesService {
     if (!template) throw new NotFoundException("Không tìm thấy mẫu bảng lương.");
     const snapshot = await this.prisma.payrollTemplateVersion.findUnique({
       where: { templateId_number: { templateId: id, number: version ?? template.currentVersion } },
-      select: { number: true, name: true, columns: true }
+      select: { number: true, name: true, columns: true, configuration: true }
     });
     if (!snapshot) throw new NotFoundException("Không tìm thấy phiên bản mẫu bảng lương.");
-    return { ...template, snapshot };
+    const configuration = templateDefaults(snapshot.configuration);
+    const references = await this.references([configuration]);
+    return { ...template, snapshot, ...references };
+  }
+
+  private async references(configurations: (PayrollTemplateDefaultsDto | null)[]) {
+    const ids = (key: "managerIds" | "followerIds" | "departmentIds" | "positionIds") => [...new Set(configurations.flatMap(row => row?.[key] ?? []))];
+    const [departments, positions, people] = await Promise.all([
+      this.prisma.department.findMany({ where: { id: { in: ids("departmentIds") } }, select: { id: true, name: true } }),
+      this.prisma.jobPosition.findMany({ where: { id: { in: ids("positionIds") } }, select: { id: true, name: true } }),
+      this.prisma.employee.findMany({ where: { id: { in: [...new Set([...ids("managerIds"), ...ids("followerIds")])] } }, select: { id: true, code: true, fullName: true } })
+    ]);
+    return { departments, positions, people };
   }
 
   async create(user: AuthenticatedUser, input: CreatePayrollTemplateDto) {
@@ -57,11 +98,12 @@ export class PayrollTemplatesService {
     const columns = prepareColumns(input.columns);
     try {
       return await this.prisma.$transaction(async (tx) => {
+        const configuration = await this.prepareConfiguration(tx, user, input.configuration);
         const code = await identifyPayrollTemplate(tx, user, input.code);
         const template = await tx.payrollTemplate.create({
           data: {
             code, name,
-            versions: { create: { number: 1, name, columns } }
+            versions: { create: { number: 1, name, columns, ...(configuration && { configuration }) } }
           },
           select: summary
         });
@@ -84,18 +126,38 @@ export class PayrollTemplatesService {
       const current = await tx.payrollTemplateVersion.findUniqueOrThrow({
         where: { templateId_number: { templateId: id, number: template.currentVersion } }
       });
-      if (name === current.name && isDeepStrictEqual(columns, current.columns)) return template;
+      const configuration = input.configuration === undefined ? current.configuration
+        : await this.prepareConfiguration(tx, user, input.configuration);
+      if (name === current.name && isDeepStrictEqual(columns, current.columns) && isDeepStrictEqual(configuration, current.configuration)) return template;
       const number = template.currentVersion + 1;
       const result = await tx.payrollTemplate.updateMany({
         where: { id, currentVersion: input.expectedVersion, archivedAt: null },
         data: { name, currentVersion: number }
       });
       if (!result.count) throw new ConflictException("Mẫu đã thay đổi. Hãy tải bản mới nhất rồi sửa lại.");
-      await tx.payrollTemplateVersion.create({ data: { templateId: id, number, name, columns } });
+      await tx.payrollTemplateVersion.create({ data: { templateId: id, number, name, columns, configuration: configuration ?? Prisma.DbNull } });
       await this.writeAudit(tx, user, "payroll_template.update", id,
         { version: input.expectedVersion, archived: false }, { version: number, archived: false });
       return tx.payrollTemplate.findUniqueOrThrow({ where: { id }, select: summary });
     });
+  }
+
+  private async prepareConfiguration(tx: Prisma.TransactionClient, user: AuthenticatedUser, input?: PayrollTemplateDefaultsDto) {
+    if (!input) return null;
+    const scope = await this.scopes.resolve(user, ["permission.payroll.manage"]);
+    const access = this.scopes.employeeWhere(scope);
+    const catalogAccess = scope.level === "company" ? {} : { employees: { some: access } };
+    const peopleIds = [...new Set([...input.managerIds, ...input.followerIds])];
+    const [departments, positions, people] = await Promise.all([
+      tx.department.count({ where: { id: { in: input.departmentIds }, status: "active", ...catalogAccess } }),
+      tx.jobPosition.count({ where: { id: { in: input.positionIds }, status: "active", ...catalogAccess } }),
+      tx.employee.count({ where: { AND: [access, { id: { in: peopleIds }, status: "active" }] } })
+    ]);
+    if (departments !== input.departmentIds.length || positions !== input.positionIds.length || people !== peopleIds.length) {
+      throw new BadRequestException("Phòng ban, vị trí hoặc nhân sự không còn hoạt động hoặc nằm ngoài phạm vi quản lý lương.");
+    }
+    return { ...input, keyword: input.keyword.trim().toUpperCase(), description: input.description.trim(),
+      payrollMethod: input.payrollMethod ?? "day_work" } as Prisma.InputJsonObject;
   }
 
   archive(user: AuthenticatedUser, id: string, expectedVersion: number) {

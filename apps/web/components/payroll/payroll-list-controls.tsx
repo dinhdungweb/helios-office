@@ -29,11 +29,17 @@ export const cycleColumns: readonly ListColumn[] = [
 ];
 
 export const templateColumns: readonly ListColumn[] = [
+  { id: "creator", label: "Người tạo" },
   { id: "code", label: "Mã loại bảng lương" },
   { id: "name", label: "Tên bảng lương", required: true },
-  { id: "version", label: "Phiên bản" },
-  { id: "status", label: "Trạng thái" },
-  { id: "updated", label: "Cập nhật" }
+  { id: "keyword", label: "Từ khóa đại diện" },
+  { id: "departments", label: "Phòng ban áp dụng" },
+  { id: "positions", label: "Vị trí áp dụng" },
+  { id: "managers", label: "Người quản lý" },
+  { id: "followers", label: "Người theo dõi" },
+  { id: "version", label: "Phiên bản", optional: true },
+  { id: "status", label: "Trạng thái", optional: true },
+  { id: "updated", label: "Cập nhật", optional: true }
 ];
 export const listSorts = [
   { value: "newest", label: "Mới nhất trước" },

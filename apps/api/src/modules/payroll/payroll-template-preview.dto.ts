@@ -4,7 +4,7 @@ import {
 } from "class-validator";
 
 const sources = ["system", "formula", "constant", "import"] as const;
-const aggregates = ["sum", "min", "max", "last"] as const;
+const aggregates = ["sum", "min", "max", "last", "average"] as const;
 
 export class PayrollPreviewColumnDto {
   @IsString() @Matches(/^[A-Za-z][A-Za-z0-9_]{0,39}$/) key!: string;
@@ -15,6 +15,7 @@ export class PayrollPreviewColumnDto {
   @IsOptional() @IsString() @MaxLength(500) aggregateFormula?: string;
   @IsOptional() @IsIn(["number", "text"]) inputType?: "number" | "text";
   @IsOptional() @IsBoolean() showOnPayslip?: boolean;
+  @IsOptional() @IsString() @MaxLength(1000) description?: string;
 }
 
 export class PayrollPreviewSegmentDto {

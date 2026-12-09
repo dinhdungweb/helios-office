@@ -8,7 +8,7 @@ import { FormCheckbox, FormSelect } from "@/components/ui/form-controls";
 import { Button, ModalDialog, ToolbarActions } from "@/components/ui/primitives";
 import { CaretDown } from "@/lib/icons";
 import { payrollCyclePath, type PayrollCycleScopeOptions } from "@/lib/payroll-cycle";
-import type { PayrollTemplateSummary } from "@/lib/payroll-template";
+import type { PayrollTemplateSummary, PayrollTemplateDefaults } from "@/lib/payroll-template";
 import { createPayrollCycleAction, getPayrollCycleScopeOptions } from "@/lib/payroll-template-actions";
 import type { TwoFactorStatus } from "@/lib/two-factor-actions";
 import styles from "./payroll-template-preview.module.css";
@@ -21,7 +21,7 @@ function ScopePicker({ label, options, selection, onChange }: {
       <summary><span>{label}</span><span>{selection.length ? `${selection.length} đã chọn` : "Tất cả"} <CaretDown size={14} aria-hidden="true" /></span></summary>
       <div className={styles.scopeOptions}>
         <FormCheckbox label="Tất cả" checked={!selection.length} onChange={() => onChange([])} />
-        {options.map(({ id, name }) => <FormCheckbox key={id} label={name} checked={selection.includes(id)}
+        {[...options, ...selection.filter(id => !options.some(option => option.id === id)).map(id => ({ id, name: `Không còn khả dụng (${id})` }))].map(({ id, name }) => <FormCheckbox key={id} label={name} checked={selection.includes(id)}
           onChange={(event) => onChange(event.target.checked ? [...selection, id] : selection.filter((selected) => selected !== id))} />)}
       </div>
     </details>
@@ -30,7 +30,7 @@ function ScopePicker({ label, options, selection, onChange }: {
 
 export function PayrollCycleCreate({
   template, currentYear, onClose
-}: { template: Pick<PayrollTemplateSummary, "id" | "name" | "currentVersion">; currentYear: number; onClose: () => void }) {
+}: { template: Pick<PayrollTemplateSummary, "id" | "name" | "currentVersion" | "configuration"> & { snapshot?: { configuration?: PayrollTemplateDefaults | null } }; currentYear: number; onClose: () => void }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [month, setMonth] = useState("");
@@ -39,9 +39,10 @@ export function PayrollCycleCreate({
   const [busy, setBusy] = useState(false);
   const [options, setOptions] = useState<PayrollCycleScopeOptions | null>(null);
   const [optionAttempt, setOptionAttempt] = useState(0);
-  const [departments, setDepartments] = useState<string[]>([]);
-  const [positions, setPositions] = useState<string[]>([]);
-  const [source, setSource] = useState<"manual" | "attendance">("manual");
+  const defaults = template.snapshot?.configuration ?? template.configuration;
+  const [departments, setDepartments] = useState<string[]>(defaults?.departmentIds ?? []);
+  const [positions, setPositions] = useState<string[]>(defaults?.positionIds ?? []);
+  const [source, setSource] = useState<"manual" | "attendance">(defaults?.source ?? "manual");
 
   useEffect(() => {
     dialog.current?.showModal();
@@ -79,7 +80,7 @@ export function PayrollCycleCreate({
     try {
       const result = await createPayrollCycleAction({
         templateId: template.id, templateVersion: template.currentVersion, month: `${year}-${number}`,
-        departmentIds: departments, positionIds: positions, source
+        ...(source === "attendance" && { departmentIds: departments, positionIds: positions }), source
       });
       if (!result.ok) {
         setError(result.error);
@@ -108,18 +109,21 @@ export function PayrollCycleCreate({
           ) : (
             <form className={styles.cycleForm} onSubmit={submit}>
               <FormMonthPicker label="Chọn tháng tạo bảng lương" value={month} currentYear={currentYear} disabled={busy} onChange={setMonth} />
+              <details open={!defaults} className={styles.scopePicker}>
+                <summary>Phạm vi và nguồn nhân sự</summary>
               <FormSelect ariaLabel="Danh sách nhân sự lấy từ" menuLabel="Nguồn nhân sự" placeholder="Danh sách nhân sự lấy từ"
                 value={source} disabled={busy} floating options={[{ value: "manual", label: "Cập nhật thủ công" }, { value: "attendance", label: "Bảng chấm công đã chốt" }]}
                 onValueChange={(value) => setSource(value === "attendance" ? "attendance" : "manual")} />
-              {options ? (
+              {source === "attendance" && (options ? (
                 <fieldset className={styles.scopeFields} disabled={busy}>
                   <ScopePicker label="Phòng ban áp dụng" options={options.departments} selection={departments} onChange={setDepartments} />
                   <ScopePicker label="Vị trí áp dụng" options={options.positions} selection={positions} onChange={setPositions} />
                 </fieldset>
-              ) : error ? <Button onClick={() => { setError(""); setOptionAttempt((value) => value + 1); }}>Thử tải lại</Button> : <p role="status">Đang tải phạm vi áp dụng…</p>}
+              ) : error ? <Button onClick={() => { setError(""); setOptionAttempt((value) => value + 1); }}>Thử tải lại</Button> : <p role="status">Đang tải phạm vi áp dụng…</p>)}
+              </details>
               <ToolbarActions>
-                <Button disabled={busy} onClick={close}>Hủy bỏ</Button>
-                <Button variant="primary" type="submit" isLoading={busy} disabled={!options}>Cập nhật</Button>
+                <Button disabled={busy} onClick={close}>HỦY BỎ</Button>
+                <Button variant="primary" type="submit" isLoading={busy} disabled={!options}>CẬP NHẬT</Button>
               </ToolbarActions>
             </form>
           )}

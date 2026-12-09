@@ -95,6 +95,7 @@ function aggregate(values: PayrollScalar[], rule: PayrollPreviewColumnDto["aggre
     case "sum": return PayrollDecimal.sum(...values.map(payrollNumeric));
     case "min": return PayrollDecimal.min(...values.map(payrollNumeric));
     case "max": return PayrollDecimal.max(...values.map(payrollNumeric));
+    case "average": return PayrollDecimal.sum(...values.map(payrollNumeric)).dividedBy(values.length);
     case "last": return values[values.length - 1];
   }
 }
@@ -115,9 +116,10 @@ export function validatePayrollTemplateColumns(input: PayrollPreviewColumnDto[])
       throw new PayrollFormulaError(`Cột ${column.key}: ${error.message}`);
     }
   }
-  return columns.map(({ key, label, source, value, aggregate, aggregateFormula, inputType, showOnPayslip }) => ({
+  return columns.map(({ key, label, source, value, aggregate, aggregateFormula, inputType, showOnPayslip, description }) => ({
     key, label, source, ...(value ? { value } : {}), aggregate, ...(aggregateFormula ? { aggregateFormula } : {}),
-    ...(inputType === "text" ? { inputType } : {}), showOnPayslip: showOnPayslip ?? true
+    ...(inputType === "text" ? { inputType } : {}), showOnPayslip: showOnPayslip ?? true,
+    ...(description?.trim() && { description: description.trim() })
   }));
 }
 

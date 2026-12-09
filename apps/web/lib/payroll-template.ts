@@ -35,10 +35,11 @@ export const payrollSources = [
 ] as const;
 
 export const payrollAggregates = [
-  { value: "sum", label: "Tổng" },
-  { value: "min", label: "Nhỏ nhất" },
-  { value: "max", label: "Lớn nhất" },
-  { value: "last", label: "Dòng cuối" }
+  { value: "sum", label: "Tổng các giá trị hàng" },
+  { value: "min", label: "Giá trị nhỏ nhất của các hàng" },
+  { value: "max", label: "Giá trị lớn nhất của các hàng" },
+  { value: "last", label: "Giá trị của hàng cuối cùng" },
+  { value: "average", label: "Giá trị trung bình của các hàng" }
 ] as const;
 
 export type PayrollColumn = {
@@ -50,6 +51,17 @@ export type PayrollColumn = {
   aggregateFormula?: string;
   inputType?: "number" | "text";
   showOnPayslip: boolean;
+  description?: string;
+};
+
+export type PayrollTemplateDefaults = {
+  keyword: string; source: "manual" | "attendance"; departmentIds: string[]; positionIds: string[];
+  managerIds: string[]; followerIds: string[]; showPayslip: boolean; description: string;
+  payrollMethod?: "day_work" | "piecework";
+};
+export type PayrollTemplateOptions = {
+  departments: { id: string; name: string }[]; positions: { id: string; name: string }[];
+  people: { id: string; code: string; fullName: string }[];
 };
 
 export type PayrollValues = Record<string, string>;
@@ -68,11 +80,17 @@ export type PayrollTemplateSummary = {
   currentVersion: number;
   archivedAt: string | null;
   updatedAt: string;
+  configuration?: PayrollTemplateDefaults | null;
+  createdBy?: string | null;
+  departmentNames?: string[]; positionNames?: string[]; managerNames?: string[]; followerNames?: string[];
 };
 
 export type PayrollTemplateDetail = PayrollTemplateSummary & {
   versions: { number: number; createdAt: string }[];
-  snapshot: { number: number; name: string; columns: PayrollColumn[] };
+  snapshot: { number: number; name: string; columns: PayrollColumn[]; configuration?: PayrollTemplateDefaults | null };
+  people?: PayrollTemplateOptions["people"];
+  departments?: PayrollTemplateOptions["departments"];
+  positions?: PayrollTemplateOptions["positions"];
 };
 
-export type PayrollTemplateConfiguration = { name: string; columns: PayrollColumn[] };
+export type PayrollTemplateConfiguration = { name: string; columns: PayrollColumn[]; configuration?: PayrollTemplateDefaults };

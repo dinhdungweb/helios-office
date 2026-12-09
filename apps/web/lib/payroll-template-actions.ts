@@ -9,7 +9,7 @@ import {
   type PayrollCycleScopeOptions, type PayrollCycleSummary, type PayrollMemberOption, type CycleCalculationInput, type CycleCalculationPreview
 } from "@/lib/payroll-cycle";
 import {
-  payrollTemplatePath, type PayrollPreview, type PayrollPreviewInput,
+  payrollTemplatePath, type PayrollPreview, type PayrollPreviewInput, type PayrollTemplateOptions,
   type PayrollTemplateConfiguration, type PayrollTemplateDetail, type PayrollTemplateSummary
 } from "@/lib/payroll-template";
 import { getTwoFactorStatus, type TwoFactorStatus } from "@/lib/two-factor-actions";
@@ -77,6 +77,10 @@ export async function updatePayrollGeneralSettings(input: Omit<PayrollGeneralOpt
 
 export async function getPayrollTemplateCodePolicy() {
   return requestPayrollTemplate<{ allowManual: boolean }>("/code-policy", "GET");
+}
+
+export async function getPayrollTemplateOptions(search = "") {
+  return requestPayrollTemplate<PayrollTemplateOptions>(`/options?${new URLSearchParams({ search: search.slice(0, 120) })}`, "GET");
 }
 
 export async function getPayrollLockRules() {
@@ -292,7 +296,7 @@ export async function addPayrollMembersAction(id: string, input: AddPayrollMembe
 }
 
 export async function createPayrollCycleAction(input: {
-  templateId: string; templateVersion: number; month: string; departmentIds: string[]; positionIds: string[];
+  templateId: string; templateVersion: number; month: string; departmentIds?: string[]; positionIds?: string[];
   source?: "manual" | "attendance";
 }) {
   const result = await requestPayrollTemplate<PayrollCycleSummary>("", "POST", input, "payroll-cycles");
