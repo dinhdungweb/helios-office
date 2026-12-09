@@ -4,6 +4,8 @@ File này dùng để theo dõi tiến độ triển khai Helios Office: đã l�
 
 ## 2026-12-09 — AT-26/27: khảo sát lại, ưu tiên trang mẫu bảng công
 
+- Sau chốt efaeda9, lượt cuộn16dòng phát hiện khe6px trên tiêu đề dính của bảng tạo tự động. Sửa CSS tách khoảng cách vào padding ô thay vì border-spacing dọc; Safari100/150% xác nhận tiêu đề che kín, footer rõ; hủy nháp/khôi phục zoom. Không đổi JS/API/nghiệp vụ. Webpack build cùng chế độ máy chủ đạt.
+
 - Tiếp17:35–17:55 đã đối chiếu lại Trial hai trang còn lại: Công ăn ba tab/control/count/cột ghim/Settings→ca; Tự động danh sách/menu, hộp sửa nhỏ4trường khác hộp tạo nhiều người. Sửa month picker, cột thứ/ngày và ghim báo cáo mẫu, dialog sửa tự động riêng/readonly/contextmenu/page selector/Import submenu; tạo qua+ lần hai trở lại1dòng sau hủy16dòng. Safari100/150% và Escape đạt. Excel tải quaSafari kiểm độc lập0.5/27/240; công thức QA meal240phút cho1/0/1 ở ba tab. Chưa đóng các giới hạn nghiệp vụ/cấu hình hoặc xác nhận production.
 
 - Safari Trial Admin: danh sách/menu/chọn dòng, form, từ điển và công thức, Hiện/Ẩn/tên cột, 11 cách tính công chuẩn, tooltip làm tròn và cấu hình mở rộng; không lưu Trial.
