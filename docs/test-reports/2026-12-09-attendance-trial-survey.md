@@ -40,3 +40,10 @@ Branch `feat/AT-38-auto-attendance-rules` in sibling worktree `helios-office-at3
 - Regression: 311 API/worker shift/attendance tests across 40 suites; 33 UI policy tests; web/API typecheck; strict feature audit; ESLint 0 errors (81 existing warnings). GitNexus detect on staged files: HIGH, 15 execution flows; scope limited to attendance, shifts, quick-create and backlog/docs.
 
 - Final rollback QA: search QA_CALC returned exactly one row; bulk selection then removal called atomic endpoint, audited deletion and recalculation job done. DB restored 07/12 to absent/0 minutes/0 units/0 punches; original future test rule remained untouched.
+
+## UI correction after comparison with Trial, 16:04–16:11
+Reopened actual Trial admin pages in Safari: template list, add/general/formula, auto employee list and meal report. Observed full-page template editor, tabs on top, left-aligned general fields, single cycle row, effective date pair, viewer and description before employee table, fixed bottom update/cancel; compact lists with state tabs and report tabs/actions above grid, separate filters, day/weekend shading.
+
+Helios correction: full-page template editor replaces modal; common date/select controls, two tabs, fixed action bar, roster table with department/position filters and add/remove rows, formulas displayed in a table with actual two supported scopes. List state badges/tabs and white surface; automatic filters collapsed when unused; meal tabs/action bar, top pagination, shaded weekend columns and sticky employee columns. All report figures and permission scopes unchanged.
+
+Safari QA observed full-page general/formula, visible footer, employee filter adds rows; meal tabs and weekday grid render. Save verification interrupted by active Safari tab switch to Trial; no new QA template row found, so no successful save claimed for this UI pass. Prior persisted-template tests remain applicable; save uses unchanged API action. Remaining Trial configuration differences from section4 still apply, particularly formula scopes/column settings, separate standard settings and viewer modes. This correction does not establish complete functional parity.

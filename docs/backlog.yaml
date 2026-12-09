@@ -894,7 +894,7 @@ modules:
         phase: 5
         api: ["GET /attendance-templates", "GET /attendance-templates/options", "POST /attendance-templates", "PATCH /attendance-templates/:id", "GET /attendance-templates/:id/report"]
         status: partial
-        note: Nhiều bảng chấm công cho các nhóm khác nhau, chu kỳ công không bắt buộc từ ngày 1, tách dòng theo vị trí / mức lương
+        note: "Mẫu lưu DB có đối tượng/chu kỳ/người xem. 09/12 đối chiếu lại Trial: UI tạo/sửa toàn màn hình hai tab, roster theo bộ lọc và thanh lưu cuối trang; còn công thức chung/tách dòng theo vị trí/mức lương và các thiết lập mở rộng."
         depends: [AT-16]
       - id: AT-27
         title: Công thức chấm công tuỳ biến (cấp ca / ngày / tháng, từ khoá của engine)

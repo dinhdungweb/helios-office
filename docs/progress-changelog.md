@@ -1724,3 +1724,5 @@ Sau phản hồi giao diện dư, mở lại Trial Admin form mẫu/chi tiết/h
 - Phạm vi chưa đạt: các công thức chung và chốt mẫu riêng, auto-checkout theo vị trí, điều kiện công ăn nâng cao và ý nghĩa cặp số Trial, các quyền chi tiết. Xem `docs/test-reports/2026-12-09-attendance-trial-survey.md`.
 
 - 09/12 UI follow-up AT-26: Safari local kiểm tra lại form mẫu, sửa bố cục flex và vùng cuộn để footer Hủy/Cập nhật hiển thị đầy đủ ở cả hai tab. Dùng chiều cao theo viewport, không đổi component dùng chung.
+
+- 09/12 AT-26/36/37/38 UI correction: reopened Trial list/add/formula/auto/meal in Safari. Replaced template modal with full page and common controls, moved employee roster below viewers/description with real filter/add/remove table; compacted list tabs and separated auto filters; meal toolbar/tabs, top paging, weekend shading, employee-column pinning. Safari local general/formula/roster/meal checked. No backend figure change; broader Trial config still partial.
