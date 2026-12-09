@@ -1695,3 +1695,5 @@ Phản hồi user: launcher Nhân sự mở Báo cáo. Đã xác nhận Trial m�
 ### 09/12 — PY-06 nghiệm thu hiển thị cuối
 
 Safari QA3100 đã kiểm tra lại quyền xem/cột định danh trong chi tiết kỳ, picker không trùng, đầy đủ 5 tab. Cửa sổ 574px/zoom115% phát hiện và sửa cuộn ngang toàn trang, menu người xem định vị sai và hai thanh cuộn; bảng tự cuộn đến cột cuối, menu mở không nhảy trang/cắt nội dung, một thanh cuộn. Escape/HỦY BỎ đạt, không ghi nghiệp vụ trong lượt này; zoom/cửa sổ đã khôi phục. Chuẩn bị tích hợp main AT-31 trước phát hành, chưa tuyên bố đã deploy.
+
+Chốt trước phát hành: đã gộp main AT-31, 21 UIpolicy/build web/types/lint0lỗi81warning/audit strict đạt. Root đồng bộ patch lương riêng và API/web types đạt; giữ env/dirty khác. Chờ pushmain, DEPLOY_OK và smoke production.
