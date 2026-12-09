@@ -2,8 +2,10 @@
 .tabs{display:flex;gap:6px;flex-wrap:wrap}
 .tabs a{padding:10px 14px;color:var(--color-text-secondary);border-bottom:2px solid transparent;text-decoration:none}
 .tabs .active{color:var(--color-accent-primary);border-color:var(--color-accent-primary)}
-.dialog:global(.account-dialog){width:min(950px,calc(100vw - 32px))}
-.body{padding:18px;max-height:calc(min(760px,100vh - 32px) - 170px);overflow:auto;display:grid;gap:14px;font-size:13px}
+.dialog:global(.account-dialog){width:min(950px,calc(100vw - 32px));height:min(760px,calc(100dvh - 32px))}
+.dialog:global(.account-dialog)[open]{display:flex;flex-direction:column}
+.dialog :global(.account-dialog-header){flex-shrink:0}
+.body{padding:18px;min-height:0;flex:1;overflow:auto;display:grid;gap:14px;font-size:13px}
 .body h3{font-size:15px;margin:8px 0 0}
 .body label{display:grid;gap:6px}
 .body input:not([type=checkbox]),.body select,.body textarea{width:100%;min-height:36px;padding:7px 10px;border:1px solid var(--color-border-subtle);border-radius:5px;background:var(--color-surface);color:var(--color-text-primary)}
@@ -12,8 +14,8 @@
 .body .choice,.body .checkItems label{display:flex;align-items:center;gap:8px}
 .checklist{min-width:0;display:grid;gap:8px;padding:10px;border:1px solid var(--color-border-subtle);border-radius:5px}
 .checkItems{max-height:140px;overflow:auto;display:grid;gap:8px}
-.footer{padding:14px 16px;display:flex;justify-content:flex-end;gap:10px;border-top:1px solid var(--color-border-subtle)}
+.footer{flex-shrink:0;padding:14px 16px;display:flex;justify-content:flex-end;gap:10px;border-top:1px solid var(--color-border-subtle)}
 .error{color:var(--color-danger)}
 @media(max-width:650px){.grid{grid-template-columns:1fr}}
 
-.formTabs{display:flex;gap:8px;padding:10px 18px;border-bottom:1px solid var(--color-border-subtle)}
+.formTabs{flex-shrink:0;display:flex;gap:8px;padding:10px 18px;border-bottom:1px solid var(--color-border-subtle)}

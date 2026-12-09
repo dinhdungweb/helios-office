@@ -1722,3 +1722,5 @@ Sau phản hồi giao diện dư, mở lại Trial Admin form mẫu/chi tiết/h
 - Trial admin Safari: đối chiếu danh sách mẫu, form hai tab, đối tượng/dải ngày, CAL_MEALDAY ở ca/làm thêm, công ăn ba tab và quy tắc tự động theo nhân sự/ca. Không ghi dữ liệu Trial.
 - QA local Safari web3150/API4150: danh sách và form tạo/sửa quy tắc theo ngày, popup lịch, tạo mẫu, báo cáo mẫu, ba tab công ăn, hai mục Tạo nhanh và toggle cấu hình ca. Fixture QA ngày 07/12 từ vắng 0 công thành 1 công/540 phút/0 log, công ăn 0→1 theo công thức đã lưu. Không thay đổi môi trường thật.
 - Phạm vi chưa đạt: các công thức chung và chốt mẫu riêng, auto-checkout theo vị trí, điều kiện công ăn nâng cao và ý nghĩa cặp số Trial, các quyền chi tiết. Xem `docs/test-reports/2026-12-09-attendance-trial-survey.md`.
+
+- 09/12 UI follow-up AT-26: Safari local kiểm tra lại form mẫu, sửa bố cục flex và vùng cuộn để footer Hủy/Cập nhật hiển thị đầy đủ ở cả hai tab. Dùng chiều cao theo viewport, không đổi component dùng chung.
