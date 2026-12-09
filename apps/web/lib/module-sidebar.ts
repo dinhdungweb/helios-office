@@ -12,7 +12,7 @@ export type SidebarGroup = "attendance" | "requests" | "personnel" | "payroll";
 export type SidebarIcon = "dashboard" | "requests" | "warning" | "attendance" | "calendar" | "device"
   | "leave" | "reports" | "people" | "contracts" | "decisions" | "payroll" | "templates" | "tax" | "products";
 
-export type SidebarItem = { key: string; label: string; icon: SidebarIcon; href?: Route };
+export type SidebarItem = { key: string; label: string; icon: SidebarIcon; href?: Route; children?: readonly { label: string; href: Route }[] };
 
 export type ModuleSidebarConfig = {
   name: string;
@@ -34,7 +34,12 @@ export function getModuleSidebar(group: SidebarGroup, account: CurrentSessionUse
       return { name: "Chấm công", scope: "attendance.sidebar", items: [
         dashboard,
         ...(has(ATTENDANCE_READ) ? [
-          { key: "timesheet", label: "Chấm công", icon: "attendance", href: "/user/attendance/timesheet" },
+          { key: "timesheet", label: "Chấm công", icon: "attendance", href: "/user/attendance/timesheet", children: [
+            { label: "Chấm công", href: "/user/attendance/timesheet" },
+            { label: "Bảng chấm công", href: "/user/attendance/timesheet/boards" },
+            { label: "Bảng chấm công ăn", href: "/user/attendance/timesheet/meals" },
+            { label: "Tự động chấm công", href: "/user/attendance/timesheet/automatic" }
+          ] },
           { key: "schedule", label: "Phân ca", icon: "calendar", href: "/user/attendance/shift-schedule" }
         ] as const : []),
         ...(has(DEVICE_TAB) ? [{ key: "devices", label: "Máy chấm", icon: "device", href: "/user/attendance/devices" }] as const : []),

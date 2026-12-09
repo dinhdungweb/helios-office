@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useRef, useState } from "react";
 import { AppLauncher } from "@/components/dashboard/app-launcher";
 import { FormSwitch } from "@/components/ui/form-controls";
@@ -28,11 +29,30 @@ function ItemIcon({ icon, size = 18 }: { icon: SidebarIcon; size?: number }) {
 function SidebarLink({ item, mobile = false, selected }: { item: SidebarItem; mobile?: boolean; selected: boolean }) {
   const className = `${mobile ? "user-mobile-nav-link" : "user-rail-link"}${selected ? " is-current" : ""}`;
   const content = <><ItemIcon icon={item.icon} /><span>{item.label}</span></>;
+  if (item.children?.length) return <SidebarSubmenu item={item} selected={selected} mobile={mobile} className={className} content={content} />;
   return item.href ? (
     <Link href={item.href} className={className} aria-current={selected ? "page" : undefined} title={item.label}>{content}</Link>
   ) : (
     <span className={className} aria-disabled="true" title={`${item.label} chưa triển khai`}>{content}</span>
   );
+}
+
+function SidebarSubmenu({ item, selected, mobile, className, content }: { item: SidebarItem; selected: boolean; mobile: boolean; className: string; content: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const pathname = usePathname();
+  const trigger = useRef<HTMLButtonElement>(null);
+  return <div className={styles.submenuGroup}
+    onPointerEnter={event => { if (!mobile && event.pointerType === "mouse") setOpen(true); }}
+    onPointerLeave={event => { if (!mobile && event.pointerType === "mouse" && !event.currentTarget.contains(document.activeElement)) setOpen(false); }}
+    onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}
+    onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); setOpen(false); trigger.current?.focus(); } }}>
+    <button ref={trigger} type="button" className={`${className} ${mobile ? "user-mobile-nav-button" : "user-rail-link-button"}`} aria-expanded={open} aria-current={selected ? "true" : undefined}
+      onClick={event => setOpen(value => !mobile && event.detail > 0 ? true : !value)}>{content}</button>
+    {open ? <div className={`${styles.submenu} ${mobile ? styles.mobileSubmenu : ""}`} aria-label={`Các mục ${item.label}`}>
+      {item.children?.map(child => <Link key={child.href} href={child.href} aria-current={pathname === child.href ? "page" : undefined}
+        onClick={() => setOpen(false)}>{child.label}</Link>)}
+    </div> : null}
+  </div>;
 }
 
 export function ModuleSidebarMenu({ active, className, config, launcher, saved }: {

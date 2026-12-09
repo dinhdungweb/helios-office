@@ -4,6 +4,9 @@
 
 ## Đang ở đâu
 
+- **09/12 AT-36/37/38:** worktree helios-office-at36 feat/AT-36-attendance-submenu nền d72db43. Đã tạo submenu Chấm công 4 mục + 3 route thật, giữ quyền API, không ghi công/lương. Bảng theo phòng ban / công ăn xem thử ngưỡng phút / lịch tự động từ kế hoạch thật. AT-36–38 partial, chưa mẫu độc lập, chính sách suất ăn hay quy tắc tự động độc lập. 31 UI policy/typecheck/audit strict đạt; GitNexus CRITICAL vì sidebar chung, đã giới hạn item children. Root patch chọn lọc. Safari local đang compile sau đăng nhập; chờ smoke và triển khai. 
+
+
 - **09/12 AT-03 tiếp:** nhánh fix/AT-03-square-attendance-cells, chỉ UI và docs. Ô vuông 1:1 Safari local Admin xác nhận khoảng 170×170px; hiển thị số giờ thực tế kèm V thay ×, test 0/4/6.5/8V. 29 UI policy, audit strict đạt. Chờ xác nhận triển khai chính thức.
 
 

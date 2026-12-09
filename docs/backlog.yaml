@@ -959,6 +959,28 @@ modules:
         depends: [AT-34, LV-13, LV-14]
 
 
+      - id: AT-36
+        title: Menu con Chấm công và danh mục bảng theo phòng ban
+        phase: 9
+        ui: /user/attendance/timesheet/boards
+        status: partial
+        note: "Menu nổi theo quyền hiện hành, bảng theo phòng ban có dữ liệu API thật. Mẫu tùy chỉnh và chu kỳ riêng vẫn thuộc AT-26."
+        depends: [AT-16]
+      - id: AT-37
+        title: Báo cáo công ăn theo ngày và tháng
+        phase: 9
+        ui: /user/attendance/timesheet/meals
+        status: partial
+        note: "Báo cáo đối chiếu phút làm thật và ngưỡng do người xem chọn; chưa áp chính sách trợ cấp hoặc chuyển lương."
+        depends: [AT-16, AT-27]
+      - id: AT-38
+        title: Quản lý lịch tự động chấm công
+        phase: 9
+        ui: /user/attendance/timesheet/automatic
+        status: partial
+        note: "Danh sách lịch thực tế có autoAttendance, mở kế hoạch phân ca theo quyền và tạo bằng luồng phân ca lưu động; quy tắc độc lập chưa triển khai."
+        depends: [AT-31]
+
 
   # ---------------------------------------------------------------------------
   - code: LV

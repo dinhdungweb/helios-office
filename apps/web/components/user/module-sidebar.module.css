@@ -123,3 +123,36 @@
   margin: var(--space-5) var(--space-8);
   color: var(--color-accent-primary);
 }
+
+/* Attendance rail alone has a side-opening navigation disclosure. */
+.rail:has(.submenuGroup) :global(.user-rail-nav) { overflow: visible; }
+.submenuGroup { position: relative; min-width: 0; }
+.submenuGroup > button { width: 100%; }
+.submenu {
+  position: absolute;
+  z-index: 70;
+  left: 100%;
+  top: 0;
+  min-width: 215px;
+  padding: var(--space-4);
+  display: grid;
+  gap: 4px;
+  background: var(--color-surface, #fff);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 13%);
+}
+.submenu a {
+  display: block;
+  white-space: nowrap;
+  padding: 11px 14px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  text-decoration: none;
+}
+.submenu a:hover, .submenu a:focus-visible, .submenu a[aria-current="page"] {
+  background: var(--color-surface-muted);
+  color: var(--color-accent-primary);
+}
+.mobileSubmenu { position: fixed; left: 12px; right: 12px; bottom: 72px; top: auto; min-width: 0; }

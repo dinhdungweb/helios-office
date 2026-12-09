@@ -2,6 +2,10 @@
 
 File này dùng để theo dõi tiến độ triển khai Helios Office: đã làm gì, đang ở trạng thái nào, còn phần nào cần làm tiếp.
 
+## 2026-12-09 — AT-36/37/38: Menu Chấm công và báo cáo bổ sung
+
+- Đối chiếu Trial Admin trang Chấm công và ảnh menu 4 mục. Helios dùng submenu disclosure hover/click/keyboard chỉ tại Chấm công, các route còn lại giữ nguyên. Danh mục bảng theo phòng ban dùng API timesheets theo scope; công ăn là xem thử theo ngưỡng phút do người xem nhập, không ghi công/lương; tự động chấm công đọc kế hoạch phân ca hiệu lực có autoAttendance, chuyển về form thật theo quyền. Không đổi DB/guard/engine. Typecheck, 31 UI policy và audit strict đạt; detect CRITICAL do sidebar dùng chung, 22 luồng; sửa hẹp chỉ item có children. Safari local đã mở đúng route, đang chờ phản hồi đăng nhập/compile. Mẫu bảng độc lập và chính sách suất ăn chính thức chưa có; AT-26/27 và AT-36–38 chưa đóng.
+
 ## 2026-12-09 — AT-03: Ô lịch vuông và số giờ vắng mặt
 
 - Ô lịch cá nhân 1:1, tối thiểu 128px, cuộn ngang khi thiếu chỗ. Vắng mặt hiện giờ công thực tế + V viết trên cao, kể cả 0V; bỏ × trong dữ liệu và chú thích. Giữ màu cảnh báo khi thiếu giờ, xanh nếu đủ giờ. 29 UI policy và audit strict đạt. Safari localhost Admin (chưa gắn hồ sơ) xác nhận hình học ô khoảng 170×170px; trạng thái giờ kiểm tra bằng test 0/4/6.5/8V. Đối chiếu Trial cùng luồng từ lần sửa AT-03 trước, không đổi nghiệp vụ.
