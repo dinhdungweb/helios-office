@@ -1726,3 +1726,5 @@ Sau phản hồi giao diện dư, mở lại Trial Admin form mẫu/chi tiết/h
 - 09/12 UI follow-up AT-26: Safari local kiểm tra lại form mẫu, sửa bố cục flex và vùng cuộn để footer Hủy/Cập nhật hiển thị đầy đủ ở cả hai tab. Dùng chiều cao theo viewport, không đổi component dùng chung.
 
 - 09/12 AT-26/36/37/38 UI correction: reopened Trial list/add/formula/auto/meal in Safari. Replaced template modal with full page and common controls, moved employee roster below viewers/description with real filter/add/remove table; compacted list tabs and separated auto filters; meal toolbar/tabs, top paging, weekend shading, employee-column pinning. Safari local general/formula/roster/meal checked. No backend figure change; broader Trial config still partial.
+
+- 09/12 AT UI hands-on regression: reproduced/fixed pinned header overlap on meal horizontal scroll, wrong edit title/URL, required validation/error visibility, automatic modal16rows clipping and Escape closing outer modal. Safari QA save/edit/readback and invalid inputs checked; 16rows100%/150% calendar/footer checked. Production16:21 still f2bfc0a modal, no writes; no live claim. See survey for exact cases.

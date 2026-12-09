@@ -32,3 +32,5 @@
 @media(max-width:650px){.workspace{margin:10px}.dates{grid-template-columns:1fr}.cycle{grid-template-columns:1fr 1fr}}
 
 .rosterFilter{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:14px 0}.rosterFilter>div{width:240px}.workspace .body>label{max-width:620px;margin:20px 0}.workspace .body>.checklist{max-width:620px}.workspace .body>.tableWrap{margin:0}
+
+.workspace fieldset.body{border:0;margin:0;min-width:0}.workspace .body{font-size:14px}.generalFields{max-width:560px}.workspace .generalFields>label>input:not([type=checkbox]),.workspace .generalFields .form-control{min-height:44px}.workspace .body h3{margin-bottom:18px}.workspace .body>label{max-width:560px}.workspace .body>.checklist{max-width:560px}

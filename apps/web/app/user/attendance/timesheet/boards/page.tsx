@@ -7,7 +7,7 @@ import { listAttendanceTemplates,attendanceTemplateOptions,getAttendanceTemplate
 import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
 import { resolveAttendanceMonth } from "@/lib/attendance-api";
 
-export default async function AttendanceBoardsPage({searchParams}:{searchParams:Promise<{month?:string;status?:string;q?:string;page?:string;template?:string;new?:string}>}){
+export default async function AttendanceBoardsPage({searchParams}:{searchParams:Promise<{month?:string;status?:string;q?:string;page?:string;template?:string;new?:string;edit?:string}>}){
   const params=await searchParams,month=resolveAttendanceMonth(params.month),page=Math.max(1,Math.floor(Number(params.page)||1)),q=params.q??"";
   if(params.template){
     const result=await getAttendanceTemplateReport(params.template,month,page,q);
@@ -24,5 +24,5 @@ export default async function AttendanceBoardsPage({searchParams}:{searchParams:
   const canManage=systemAdmin||Boolean(user?.account?.effectivePermissionKeys?.includes("permission.attendance-timesheets.manage"));
   const [data,options]=await Promise.all([listAttendanceTemplates(status,q,page),canManage?attendanceTemplateOptions():Promise.resolve(null)]);
   const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Ho_Chi_Minh",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
-  return <UserFrame activeModule="attendance" sidebarItem="timesheet" title={params.new==="1"?"Thêm mới bảng chấm công":"Danh sách bảng chấm công"}>{data.ok&&(!options||options.ok)?<AttendanceTemplateBoard key={JSON.stringify({status,q,page,new:params.new})} initialCreate={params.new==="1"} data={data.data} options={options?.ok?options.data:null} accountId={user?.account?.id??""} systemAdmin={systemAdmin} status={status} q={q} today={today}/>:<main className={styles.page}><StateBlock tone="error" title={!data.ok?data.error:options&&!options.ok?options.error:"Không tải được mẫu"}/></main>}</UserFrame>;
+  return <UserFrame activeModule="attendance" sidebarItem="timesheet" title={params.new==="1"?"Thêm mới bảng chấm công":params.edit?"Chỉnh sửa bảng chấm công":"Danh sách bảng chấm công"}>{data.ok&&(!options||options.ok)?<AttendanceTemplateBoard key={JSON.stringify({status,q,page,new:params.new,edit:params.edit})} initialEdit={params.edit} initialCreate={params.new==="1"} data={data.data} options={options?.ok?options.data:null} accountId={user?.account?.id??""} systemAdmin={systemAdmin} status={status} q={q} today={today}/>:<main className={styles.page}><StateBlock tone="error" title={!data.ok?data.error:options&&!options.ok?options.error:"Không tải được mẫu"}/></main>}</UserFrame>;
 }

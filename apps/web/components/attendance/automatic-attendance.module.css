@@ -13,3 +13,11 @@
 .hint { color:var(--color-text-secondary); }
 .error { color:var(--color-danger); }
 .confirm { padding:22px; }
+
+/* Keep header and actions reachable even for the 100-row import preview. */
+.dialog:global(.account-dialog)[open] { display:flex; flex-direction:column; max-height:min(760px,calc(100dvh - 32px)); }
+.dialog :global(.account-dialog-header) { flex-shrink:0; }
+.dialog > form { display:flex; flex-direction:column; min-height:0; max-height:calc(min(760px,100dvh - 32px) - 68px); overflow:hidden; }
+.editor { flex:1; min-height:0; overflow:auto; }
+.editTable th { position:sticky; top:0; z-index:1; background:var(--color-surface-muted); }
+.footer, .hint, .error { flex-shrink:0; }
