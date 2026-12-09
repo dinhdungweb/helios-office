@@ -20,7 +20,7 @@
     "db:migrate": "npm run db:migrate -w apps/api",
     "db:seed": "npm run db:seed -w apps/api",
     "keycloak:bootstrap": "npm run keycloak:bootstrap -w apps/api",
-    "test:ui-policy": "node --experimental-strip-types --test apps/web/lib/quick-create.test.mjs apps/web/lib/personnel-access.test.mjs"
+    "test:ui-policy": "node --experimental-strip-types --test apps/web/lib/quick-create.test.mjs apps/web/lib/personnel-access.test.mjs apps/web/components/hcns/assignment-picker-dismissal.test.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

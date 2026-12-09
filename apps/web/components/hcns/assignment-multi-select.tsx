@@ -3,29 +3,16 @@ import { useEffect, useId, useRef, useState } from "react";
 import { CaretDown, X } from "@/lib/icons";
 import { FormCheckbox, useFloatingMenu } from "@/components/ui/form-controls";
 import styles from "./shift-assignment-form.module.css";
+import { bindAssignmentPickerDismissal } from "./assignment-picker-dismissal";
 export function AssignmentMultiSelect({ label, options, value, onChange, disabled, shifts = false }: { label: string; options: Array<{ value: string; label: string; description?: string }>; value: string[]; onChange: (value: string[]) => void; disabled?: boolean; shifts?: boolean }) {
   const [open, setOpen] = useState(false); const [search, setSearch] = useState("");
   const anchor = useRef<HTMLDivElement>(null); const menu = useRef<HTMLDivElement>(null); const trigger = useRef<HTMLButtonElement>(null); const id = useId();
   useFloatingMenu(open, anchor, menu, undefined);
   useEffect(() => {
     if (!open) return;
-    // Label clicks briefly blur the search before focusing their checkbox. Close on the next actual focus target instead.
-    const outside = (event: Event) => { if (!anchor.current?.contains(event.target as Node)) setOpen(false); };
-    const escape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      event.stopPropagation();
-      setOpen(false);
-      trigger.current?.focus();
-    };
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("focusin", outside);
-    document.addEventListener("keydown", escape, true);
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("focusin", outside);
-      document.removeEventListener("keydown", escape, true);
-    };
+    const root = anchor.current;
+    if (!root) return;
+    return bindAssignmentPickerDismissal(document, root, () => setOpen(false), () => trigger.current?.focus());
   }, [open]);
   const toggle = (key: string) => {
     const specials = ["off", "cancel", "auto"];
