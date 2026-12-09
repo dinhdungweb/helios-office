@@ -42,6 +42,8 @@ import { ProfileChangesModule } from "../modules/employees/profile-changes.modul
 import { PersonnelDecisionsModule } from "../modules/personnel-decisions/personnel-decisions.module";
 import { ContractsModule } from "../modules/contracts/contracts.module";
 import { PayrollPayslipNoticeScheduler } from "./payroll-payslip-notice.scheduler";
+import { PayrollModule } from "../modules/payroll/payroll.module";
+import { PayrollTemplateScheduler } from "./payroll-template.scheduler";
 import { ContractExpiryScheduler } from "./contract-expiry.scheduler";
 import { EmployeeTerminationScheduler } from "./employee-termination.scheduler";
 
@@ -75,6 +77,7 @@ import { EmployeeTerminationScheduler } from "./employee-termination.scheduler";
     ApprovalsModule,
     PayrollApprovalsModule,
     PayrollCalculationModule,
+    PayrollModule,
     NotificationsModule,
     LeaveModule,
     AttendanceRequestsModule,
@@ -84,7 +87,7 @@ import { EmployeeTerminationScheduler } from "./employee-termination.scheduler";
     ProfileChangesModule,
     ContractsModule
   ],
-  providers: [PayrollCalculationProcessor, AssignmentAutoAttendanceScheduler, AccountActivationScheduler, WorkerRuntime, RealtimeEmitter, NotificationDeliveryService, NotificationsProcessor, EmailProcessor, ImportExportProcessor, AttendanceRecalcProcessor, FileCleanupService, AttendanceReminderScheduler, LeaveAccrualScheduler, ApprovalOverdueScheduler, PersonnelDecisionScheduler, EmployeeTerminationScheduler, ContractExpiryScheduler, PayrollPayslipNoticeScheduler],
+  providers: [PayrollTemplateScheduler, PayrollCalculationProcessor, AssignmentAutoAttendanceScheduler, AccountActivationScheduler, WorkerRuntime, RealtimeEmitter, NotificationDeliveryService, NotificationsProcessor, EmailProcessor, ImportExportProcessor, AttendanceRecalcProcessor, FileCleanupService, AttendanceReminderScheduler, LeaveAccrualScheduler, ApprovalOverdueScheduler, PersonnelDecisionScheduler, EmployeeTerminationScheduler, ContractExpiryScheduler, PayrollPayslipNoticeScheduler],
   exports: [WorkerRuntime]
 })
 export class WorkerModule {}

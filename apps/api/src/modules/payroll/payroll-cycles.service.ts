@@ -17,6 +17,7 @@ import type { PayrollPreviewColumnDto } from "./payroll-template-preview.dto";
 import { usesPiecework } from "./payroll-piecework";
 import type { ImportColumn } from "./payroll-workbook";
 import { templateDefaults, templateOutputColumns } from "./payroll-template-configuration";
+import { payrollViewerPolicy } from "./payroll-viewer-policy";
 
 const summary = {
   id: true, name: true, periodStart: true, periodEnd: true, status: true, templateId: true, templateVersion: true,
@@ -82,9 +83,11 @@ export class PayrollCyclesService {
     const cycles = await this.prisma.payrollCycle.findMany({
       where: { deletedAt: null, ...(cycleIds && { id: { in: cycleIds } }) },
       orderBy: [{ periodStart: "desc" }, { name: "asc" }, { id: "asc" }],
-      select: { ...summary, application: true, pinnedTemplate: { select: { ...summary.pinnedTemplate.select, columns: true } }, _count: { select: { items: { where: employeeAccess } } } }
+      select: { ...summary, application: true, configuration: true, pinnedTemplate: { select: { ...summary.pinnedTemplate.select, columns: true } }, _count: { select: { items: { where: employeeAccess } } } }
     });
     if (!cycles.length) return [];
+    const viewerWhere = await payrollViewerPolicy(this.prisma, user, cycles.map(row => row.configuration));
+    const cycleAccess = { OR: cycles.map(row => ({ payrollCycleId: row.id, ...(viewerWhere(row.configuration) && { employee: viewerWhere(row.configuration)! }) })) };
 
     const ids = cycles.map(({ id }) => id);
     const [creationLogs, memberships, results] = await Promise.all([this.prisma.auditLog.findMany({
@@ -101,10 +104,10 @@ export class PayrollCyclesService {
         employee: { select: { fullName: true } }
       }
     }), this.prisma.payrollCycleMember.findMany({
-      where: { payrollCycleId: { in: ids }, ...employeeAccess },
+      where: { payrollCycleId: { in: ids }, AND: [employeeAccess, cycleAccess] },
       select: { payrollCycleId: true, employeeId: true }
     }), this.prisma.payrollItem.findMany({
-      where: { payrollCycleId: { in: ids }, ...employeeAccess },
+      where: { payrollCycleId: { in: ids }, AND: [employeeAccess, cycleAccess] },
       select: { payrollCycleId: true, employeeId: true, netAmount: true, amountsCipher: true, currency: true }
     })]);
     const creators = new Map(creationLogs.map(({ entityId, actorAccount, employee }) => [
@@ -138,7 +141,8 @@ export class PayrollCyclesService {
         }
       });
     }
-    return cycles.map(({ application: value, pinnedTemplate, ...cycle }) => {
+    return cycles.map(({ application: value, pinnedTemplate, configuration, ...cycle }) => {
+      void configuration; // Omit viewer assignments from the public list DTO.
       const application = value as Application | null;
       const finished = calculated.get(cycle.id);
       const memberIds = members.get(cycle.id);
@@ -146,6 +150,7 @@ export class PayrollCyclesService {
       const currencyTotals = [...(totals.get(cycle.id) ?? [])].sort(([left], [right]) => left.localeCompare(right));
       return {
         ...cycle,
+        _count: { items: finished?.size ?? 0 },
         createdBy: creators.get(cycle.id) ?? null,
         pinnedTemplate: pinnedTemplate && { name: pinnedTemplate.name, template: pinnedTemplate.template },
         usesPiecework: usesPiecework((pinnedTemplate?.columns ?? []) as unknown as PayrollPreviewColumnDto[]),
@@ -158,7 +163,7 @@ export class PayrollCyclesService {
         calculationProgress: (application || memberIds?.size) && employeeCount > 0 ? Math.floor((finished?.size ?? 0) * 100 / employeeCount) : null,
         totals: currencyTotals.map(([currency, amount]) => ({ currency, amount: amount.toFixed() }))
       };
-    });
+    }).filter(row => !viewerWhere(cycles.find(cycle => cycle.id === row.id)?.configuration) || row.employeeCount > 0);
   }
 
   async exportSummaries(user: AuthenticatedUser, ids: string[], fields?: ExportPayrollSummaryDto["fields"]) {
@@ -241,15 +246,16 @@ export class PayrollCyclesService {
       select: { id: true, name: true, parentId: true }
     }) : [];
     const grouped = summarizePayrollRows(readable, {
-      calculation: templateColumns.filter(({ inputType }) => inputType !== "text").map(({ key }) => key),
-      excel: extra.map(({ key }) => key)
+      calculation: templateColumns.filter(({ inputType, showInSummary }) => inputType !== "text" && showInSummary !== false).map(({ key }) => key),
+      excel: extra.map(({ key }) => key),
+      aggregates: Object.fromEntries(templateColumns.map(column => [`calc_${column.key}`, column.summaryAggregate ?? "sum"]))
     }, directory);
     await this.auditItems(user, id, "view", scope, items.length);
     return {
       importedColumns: extra,
       calculationOutputs,
-      templateColumns: canManage ? templateColumns : templateColumns.map(({ key, label, source, aggregate, showOnPayslip, inputType }) =>
-        ({ key, label, source, aggregate, showOnPayslip, inputType })),
+      templateColumns: canManage ? templateColumns : templateColumns.map(({ key, label, source, aggregate, showOnPayslip, inputType, showInSummary, summaryAggregate }) =>
+        ({ key, label, source, aggregate, showOnPayslip, inputType, showInSummary, summaryAggregate })),
       pendingMembers: members?.map(({ employee }) => ({
         id: employee.id, code: employee.code, name: employee.fullName, department: employee.department.name, jobTitle: employee.jobTitle?.name,
         canEdit: mayEdit(employee.id, employee.department.id)
@@ -291,10 +297,13 @@ export class PayrollCyclesService {
 
   private async itemsInScope(user: AuthenticatedUser, id: string, permissions: string[], includePending = false) {
     const scope = await this.scopes.resolve(user, permissions);
-    const access = this.scopes.viaEmployee(scope);
+    const metadata = await this.prisma.payrollCycle.findFirst({ where: { id, deletedAt: null }, select: { configuration: true, updatedAt: true } });
+    if (!metadata) throw new NotFoundException("Không tìm thấy kỳ lương.");
+    const viewerWhere = (await payrollViewerPolicy(this.prisma, user, [metadata.configuration]))(metadata.configuration);
+    const access = viewerWhere ? { employee: { AND: [this.scopes.employeeWhere(scope), viewerWhere] } } : this.scopes.viaEmployee(scope);
     const cycle = await this.prisma.payrollCycle.findFirst({
-      where: { id, deletedAt: null,
-        ...(scope.level === "company" ? {} : { OR: [{ items: { some: access } }, { members: { some: access } }] }) },
+      where: { id, deletedAt: null, updatedAt: metadata.updatedAt,
+        ...(scope.level === "company" && !viewerWhere ? {} : { OR: [{ items: { some: access } }, { members: { some: access } }] }) },
       select: {
         periodStart: true,
         importedColumns: true,
@@ -418,7 +427,10 @@ export class PayrollCyclesService {
             ...(defaults && {
               configurationKeyword: defaults.keyword, showPayslip: defaults.showPayslip,
               configuration: { payDate: null, description: defaults.description,
-                managerIds: defaults.managerIds, followerIds: defaults.followerIds, columns: [], payrollMethod: defaults.payrollMethod ?? "day_work" }
+                managerIds: defaults.managerIds, followerIds: defaults.followerIds, columns: [], payrollMethod: defaults.payrollMethod ?? "day_work",
+                linkSummary: defaults.linkSummary ?? true,
+                ...(defaults.viewerRules && { viewerRules: defaults.viewerRules.map(rule => ({ scope: rule.scope,
+                  subjects: rule.subjects.map(subject => ({ type: subject.type, id: subject.id })) })) }) }
             }),
             calculationOutputs: templateOutputColumns(pinned.columns as unknown as PayrollPreviewColumnDto[]),
             ...(employeeIds.length ? { members: { createMany: { data: employeeIds.map((employeeId) => ({ employeeId })) } } } : {})

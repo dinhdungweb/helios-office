@@ -5,7 +5,7 @@ import styles from "./payroll-detail.module.css";
 
 export function PayrollFormulaColumns({ columns, includeEmployee = false }: { columns: PayrollColumn[]; includeEmployee?: boolean }) {
   const displayed = includeEmployee ? [
-    ...payrollIdentityColumns.map((column): PayrollColumn => ({ ...column, source: "system", aggregate: "last", showOnPayslip: true })),
+    ...payrollIdentityColumns.map((column): PayrollColumn => ({ ...column, source: "system", aggregate: "last", showOnPayslip: true, showInSummary: false })),
     ...columns
   ] : columns;
   return (
@@ -24,7 +24,8 @@ export function PayrollFormulaColumns({ columns, includeEmployee = false }: { co
               <td>{column.source === "system" ? payrollSystems.find(({ value }) => value === column.value)?.label : column.value}</td>
               <td>{column.aggregateFormula || (column.aggregate === "sum" ? "Tổng các giá trị hàng" : column.aggregate === "last"
                 ? "Giá trị của hàng cuối cùng" : payrollAggregates.find(({ value }) => value === column.aggregate)?.label)}</td>
-              <td /><td>{column.showOnPayslip ? "Hiện" : "Ẩn"}</td><td /><td>{column.description}</td>
+              <td>{column.showInSummary === false ? "Ẩn" : "Hiện"}</td><td>{column.showOnPayslip ? "Hiện" : "Ẩn"}</td>
+              <td>{includeEmployee && index < payrollIdentityColumns.length ? "—" : payrollAggregates.find(({ value }) => value === (column.summaryAggregate ?? "sum"))?.label}</td><td>{column.description}</td>
             </tr>
           ))}</tbody>
         </table>

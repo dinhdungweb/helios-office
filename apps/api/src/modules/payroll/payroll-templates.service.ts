@@ -51,15 +51,17 @@ export class PayrollTemplatesService {
     const scope = await this.scopes.resolve(user, ["permission.payroll.manage"]);
     const access = this.scopes.employeeWhere(scope);
     const catalogAccess = scope.level === "company" ? {} : { employees: { some: access } };
-    const [departments, positions, people] = await Promise.all([
+    const [departments, positions, people, jobTitles, permissionGroups] = await Promise.all([
       this.prisma.department.findMany({ where: { status: "active", ...catalogAccess }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
       this.prisma.jobPosition.findMany({ where: { status: "active", ...catalogAccess }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
       this.prisma.employee.findMany({ where: { AND: [access, { status: "active" }, ...(search.trim() ? [{ OR: [
         { code: { contains: search.trim().slice(0, 120), mode: "insensitive" as const } },
         { fullName: { contains: search.trim().slice(0, 120), mode: "insensitive" as const } }
-      ] }] : [])] }, select: { id: true, code: true, fullName: true }, orderBy: [{ fullName: "asc" }, { id: "asc" }], take: 50 })
+      ] }] : [])] }, select: { id: true, code: true, fullName: true }, orderBy: [{ fullName: "asc" }, { id: "asc" }], take: 50 }),
+      this.prisma.jobTitle.findMany({ where: { status: "active", ...catalogAccess }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+      this.prisma.permissionGroup.findMany({ where: { status: { not: "archived" } }, select: { id: true, name: true }, orderBy: { name: "asc" } })
     ]);
-    return { departments, positions, people };
+    return { departments, positions, people, jobTitles, permissionGroups };
   }
 
   async codePolicy() {
@@ -84,13 +86,17 @@ export class PayrollTemplatesService {
   }
 
   private async references(configurations: (PayrollTemplateDefaultsDto | null)[]) {
-    const ids = (key: "managerIds" | "followerIds" | "departmentIds" | "positionIds") => [...new Set(configurations.flatMap(row => row?.[key] ?? []))];
-    const [departments, positions, people] = await Promise.all([
+    const viewers = (type: string) => configurations.flatMap(row => row?.viewerRules?.flatMap(rule => rule.subjects.filter(subject => subject.type === type).map(subject => subject.id)) ?? []);
+    const ids = (key: "managerIds" | "followerIds" | "departmentIds" | "positionIds") => [...new Set([
+      ...configurations.flatMap(row => row?.[key] ?? []), ...viewers(key === "departmentIds" ? "department" : key === "positionIds" ? "position" : "employee")])];
+    const [departments, positions, people, jobTitles, permissionGroups] = await Promise.all([
       this.prisma.department.findMany({ where: { id: { in: ids("departmentIds") } }, select: { id: true, name: true } }),
       this.prisma.jobPosition.findMany({ where: { id: { in: ids("positionIds") } }, select: { id: true, name: true } }),
-      this.prisma.employee.findMany({ where: { id: { in: [...new Set([...ids("managerIds"), ...ids("followerIds")])] } }, select: { id: true, code: true, fullName: true } })
+      this.prisma.employee.findMany({ where: { id: { in: [...new Set([...ids("managerIds"), ...ids("followerIds")])] } }, select: { id: true, code: true, fullName: true } }),
+      viewers("jobTitle").length ? this.prisma.jobTitle.findMany({ where: { id: { in: viewers("jobTitle") } }, select: { id: true, name: true } }) : [],
+      viewers("permissionGroup").length ? this.prisma.permissionGroup.findMany({ where: { id: { in: viewers("permissionGroup") } }, select: { id: true, name: true } }) : []
     ]);
-    return { departments, positions, people };
+    return { departments, positions, people, jobTitles, permissionGroups };
   }
 
   async create(user: AuthenticatedUser, input: CreatePayrollTemplateDto) {
@@ -127,7 +133,7 @@ export class PayrollTemplatesService {
         where: { templateId_number: { templateId: id, number: template.currentVersion } }
       });
       const configuration = input.configuration === undefined ? current.configuration
-        : await this.prepareConfiguration(tx, user, input.configuration);
+        : await this.prepareConfiguration(tx, user, { ...templateDefaults(current.configuration), ...input.configuration });
       if (name === current.name && isDeepStrictEqual(columns, current.columns) && isDeepStrictEqual(configuration, current.configuration)) return template;
       const number = template.currentVersion + 1;
       const result = await tx.payrollTemplate.updateMany({
@@ -147,16 +153,25 @@ export class PayrollTemplatesService {
     const scope = await this.scopes.resolve(user, ["permission.payroll.manage"]);
     const access = this.scopes.employeeWhere(scope);
     const catalogAccess = scope.level === "company" ? {} : { employees: { some: access } };
-    const peopleIds = [...new Set([...input.managerIds, ...input.followerIds])];
-    const [departments, positions, people] = await Promise.all([
-      tx.department.count({ where: { id: { in: input.departmentIds }, status: "active", ...catalogAccess } }),
-      tx.jobPosition.count({ where: { id: { in: input.positionIds }, status: "active", ...catalogAccess } }),
-      tx.employee.count({ where: { AND: [access, { id: { in: peopleIds }, status: "active" }] } })
+    const viewerIds = (type: string) => input.viewerRules?.flatMap(rule => rule.subjects.filter(subject => subject.type === type).map(subject => subject.id)) ?? [];
+    const departmentIds = [...new Set([...input.departmentIds, ...viewerIds("department")])], positionIds = [...new Set([...input.positionIds, ...viewerIds("position")])];
+    const peopleIds = [...new Set([...input.managerIds, ...input.followerIds, ...viewerIds("employee")])];
+    const titles = [...new Set(viewerIds("jobTitle"))], groups = [...new Set(viewerIds("permissionGroup"))];
+    const [departments, positions, people, jobTitles, permissionGroups] = await Promise.all([
+      tx.department.count({ where: { id: { in: departmentIds }, status: "active", ...catalogAccess } }),
+      tx.jobPosition.count({ where: { id: { in: positionIds }, status: "active", ...catalogAccess } }),
+      tx.employee.count({ where: { AND: [access, { id: { in: peopleIds }, status: "active" }] } }),
+      titles.length ? tx.jobTitle.count({ where: { id: { in: titles }, status: "active", ...catalogAccess } }) : 0,
+      groups.length ? tx.permissionGroup.count({ where: { id: { in: groups }, status: { not: "archived" } } }) : 0
     ]);
-    if (departments !== input.departmentIds.length || positions !== input.positionIds.length || people !== peopleIds.length) {
+    if (departments !== departmentIds.length || positions !== positionIds.length || people !== peopleIds.length || jobTitles !== titles.length || permissionGroups !== groups.length) {
       throw new BadRequestException("Phòng ban, vị trí hoặc nhân sự không còn hoạt động hoặc nằm ngoài phạm vi quản lý lương.");
     }
-    return { ...input, keyword: input.keyword.trim().toUpperCase(), description: input.description.trim(),
+    const { autoCreate, viewerRules, ...settings } = input;
+    return { ...settings, ...(autoCreate && { autoCreate: { mode: autoCreate.mode, month: autoCreate.month,
+      ...(autoCreate.mode === "day" && { day: autoCreate.day }) } }),
+      ...(viewerRules && { viewerRules: viewerRules.filter(rule => rule.subjects.length).map(rule => ({ scope: rule.scope, subjects: rule.subjects.map(subject => ({ type: subject.type, id: subject.id })) })) }),
+      keyword: input.keyword.trim().toUpperCase(), description: input.description.trim(),
       payrollMethod: input.payrollMethod ?? "day_work" } as Prisma.InputJsonObject;
   }
 

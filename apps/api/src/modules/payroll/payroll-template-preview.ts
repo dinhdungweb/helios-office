@@ -116,10 +116,11 @@ export function validatePayrollTemplateColumns(input: PayrollPreviewColumnDto[])
       throw new PayrollFormulaError(`Cột ${column.key}: ${error.message}`);
     }
   }
-  return columns.map(({ key, label, source, value, aggregate, aggregateFormula, inputType, showOnPayslip, description }) => ({
+  return columns.map(({ key, label, source, value, aggregate, aggregateFormula, inputType, showOnPayslip, description, showInSummary, summaryAggregate }) => ({
     key, label, source, ...(value ? { value } : {}), aggregate, ...(aggregateFormula ? { aggregateFormula } : {}),
     ...(inputType === "text" ? { inputType } : {}), showOnPayslip: showOnPayslip ?? true,
-    ...(description?.trim() && { description: description.trim() })
+    ...(description?.trim() && { description: description.trim() }),
+    ...(showInSummary !== undefined && { showInSummary }), ...(summaryAggregate && { summaryAggregate })
   }));
 }
 

@@ -69,3 +69,22 @@ it("rejects a manager/follower outside the current payroll scope", async () => {
   await expect(service.update(user, "template", { name: "QA", expectedVersion: 1, columns, configuration: defaults })).rejects.toBeInstanceOf(BadRequestException);
   expect(tx.payrollTemplateVersion.create).not.toHaveBeenCalled();
 });
+
+it("keeps advanced settings when an older client updates the base defaults", async () => {
+  const { service, tx, current } = setup();
+  const advanced = { autoCreate: { mode: "day", day: 9, month: "previous" }, linkSummary: false,
+    viewerRules: [{ subjects: [{ type: "department", id: "dept" }], scope: "department" }] };
+  current.configuration = { ...defaults, ...advanced } as PayrollTemplateDefaultsDto;
+  await service.update(user, "template", { expectedVersion: 1, name: "QA", columns, configuration: { ...defaults, showPayslip: true } });
+  expect(tx.payrollTemplateVersion.create.mock.calls[0][0].data.configuration).toEqual({ ...defaults, ...advanced, showPayslip: true });
+  expect(current.configuration.showPayslip).toBe(false);
+});
+
+it("allows the Admin to explicitly remove scheduling and viewer rules", async () => {
+  const { service, tx, current } = setup();
+  current.configuration = { ...defaults, autoCreate: { mode: "day", day: 9, month: "previous" },
+    viewerRules: [{ subjects: [{ type: "department", id: "dept" }], scope: "department" }] };
+  await service.update(user, "template", { expectedVersion: 1, name: "QA", columns,
+    configuration: { ...defaults, autoCreate: { mode: "none", month: "current" }, viewerRules: [] } });
+  expect(tx.payrollTemplateVersion.create.mock.calls[0][0].data.configuration).toMatchObject({ autoCreate: { mode: "none", month: "current" }, viewerRules: [] });
+});

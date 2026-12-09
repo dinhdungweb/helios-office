@@ -1,6 +1,7 @@
 import { Type } from "class-transformer";
+import type { PayrollViewerRuleDto } from "./payroll-template-configuration";
 import {
-  ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsISO8601, IsObject, IsString, IsUUID, Matches, MaxLength, ValidateIf, ValidateNested
+  ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsISO8601, IsObject, IsString, Matches, MaxLength, ValidateIf, ValidateNested
 } from "class-validator";
 
 class ColumnDisplayDto {
@@ -34,10 +35,10 @@ export class PayrollCycleConfigurationDto {
   @IsBoolean()
   showPayslip!: boolean;
 
-  @IsArray() @ArrayMaxSize(20) @ArrayUnique() @IsUUID("all", { each: true })
+  @IsArray() @ArrayMaxSize(20) @ArrayUnique() @IsString({ each: true }) @MaxLength(80, { each: true })
   managerIds!: string[];
 
-  @IsArray() @ArrayMaxSize(50) @ArrayUnique() @IsUUID("all", { each: true })
+  @IsArray() @ArrayMaxSize(50) @ArrayUnique() @IsString({ each: true }) @MaxLength(80, { each: true })
   followerIds!: string[];
 
   @IsArray() @ArrayMaxSize(160) @ArrayUnique((column: ColumnDisplayDto | null) => column?.key)
@@ -45,7 +46,10 @@ export class PayrollCycleConfigurationDto {
   columns!: ColumnDisplayDto[];
 }
 
-export type CycleConfiguration = Pick<PayrollCycleConfigurationDto, "payDate" | "description" | "managerIds" | "followerIds" | "columns">;
+export type CycleConfiguration = Pick<PayrollCycleConfigurationDto, "payDate" | "description" | "managerIds" | "followerIds" | "columns"> & {
+  linkSummary?: boolean; payrollMethod?: "day_work" | "piecework";
+  viewerRules?: PayrollViewerRuleDto[];
+};
 
 export function columnDisplay<T extends { key: string; label: string; showOnPayslip?: boolean }>(
   columns: T[], configuration: Pick<CycleConfiguration, "columns"> | null

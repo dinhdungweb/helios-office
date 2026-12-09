@@ -8,6 +8,7 @@ import { PrismaService } from "../../common/prisma/prisma.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { TwoFactorGateService } from "../auth/two-factor-gate.service";
 import { coversPayrollCycle } from "./payroll-cycle-scope";
+import { payrollViewerPolicy } from "./payroll-viewer-policy";
 
 const manage = ["permission.payroll.manage"];
 const read = ["permission.payroll.view", ...manage];
@@ -64,7 +65,15 @@ export class PayrollCycleAttachmentsService implements FileAccessPolicy, OnModul
 
     await this.secondFactor.check(user, { allowPending: false, stepUp: "payroll" });
     const scope = await this.scopes.resolve(user, keys);
-    return coversPayrollCycle(this.prisma, id, scope, this.scopes);
+    if (!await coversPayrollCycle(this.prisma, id, scope, this.scopes)) return false;
+    const cycle = await this.prisma.payrollCycle.findFirst({ where: { id, deletedAt: null }, select: { configuration: true, updatedAt: true } });
+    if (!cycle) return false;
+    const policy = await payrollViewerPolicy(this.prisma, user, [cycle.configuration]);
+    const employee = policy(cycle.configuration);
+    if (!employee) return true;
+    return Boolean(await this.prisma.payrollCycle.findFirst({ where: { id, deletedAt: null, updatedAt: cycle.updatedAt,
+      OR: [{ members: { some: {} } }, { items: { some: {} } }],
+      members: { every: { employee } }, items: { every: { employee } } }, select: { id: true } }));
   }
 
   private auditFile(user: AuthenticatedUser, id: string, action: "add" | "access", fileId: string) {

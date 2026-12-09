@@ -16,6 +16,7 @@ import type { Notice } from "../approvals/engine/approval-engine.service";
 import { checkPayrollLockRules } from "./payroll-lock-rules";
 import type { PayrollPreviewColumnDto } from "./payroll-template-preview.dto";
 import type { ImportColumn } from "./payroll-workbook";
+import { payrollViewerDescriptions } from "./payroll-viewer-descriptions";
 
 const manage = ["permission.payroll.manage"];
 const memberHistoryActions = ["payroll_cycle.members.add", "payroll_cycle.members.remove"];
@@ -159,6 +160,8 @@ export class PayrollCycleMutationsService {
         name: cycle.name, revision: cycle.updatedAt, status: cycle.status, showPayslip: cycle.showPayslip,
         keyword: cycle.configurationKeyword ?? cycle.importedKeyword ?? cycle.pinnedTemplate?.template.code ?? "",
         payDate: settings?.payDate ?? null, description: settings?.description ?? "", managerIds, followerIds, people,
+        viewerDescriptions: await payrollViewerDescriptions(tx, settings?.viewerRules ?? []),
+        linkSummary: settings?.linkSummary !== false,
         columns: columnDisplay(configurationColumns(cycle), settings)
       };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
@@ -194,6 +197,10 @@ export class PayrollCycleMutationsService {
       const fields = new Map(configurationColumns(cycle).map((column) => [column.key, column]));
       if (input.columns.some(({ key }) => !fields.has(key))) throw new BadRequestException("Có cột không còn trong bảng lương.");
       const configuration = {
+        ...(previous?.linkSummary !== undefined && { linkSummary: previous.linkSummary }),
+        ...(previous?.payrollMethod && { payrollMethod: previous.payrollMethod }),
+        ...(previous?.viewerRules && { viewerRules: previous.viewerRules.map(rule => ({ scope: rule.scope,
+          subjects: rule.subjects.map(subject => ({ type: subject.type, id: subject.id })) })) }),
         payDate: input.payDate, description: input.description.trim(), managerIds: input.managerIds, followerIds: input.followerIds,
         columns: input.columns.map(({ key, label, showOnPayslip }) => ({
           key, label: label.trim(), showOnPayslip: Boolean("source" in fields.get(key)! && showOnPayslip)

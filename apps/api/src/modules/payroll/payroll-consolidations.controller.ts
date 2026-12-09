@@ -16,6 +16,7 @@ import { RequirePermissions } from "../auth/permissions.decorator";
 import { RequireTwoFactorStepUp } from "../auth/two-factor.decorators";
 import { PayrollDecimal } from "./payroll-expression";
 import { payrollAmounts } from "./payroll-money";
+import { linksPayrollSummary } from "./payroll-summary-link";
 
 const manage = "permission.payroll.manage";
 const finalCycles = { deletedAt: null, status: { in: ["approved", "published"] }, items: { some: {} } } satisfies Prisma.PayrollCycleWhereInput;
@@ -65,10 +66,11 @@ export class PayrollConsolidationsController {
     const [reports, cycles, companies] = await Promise.all([
       this.prisma.payrollConsolidation.findMany({ orderBy: [{ month: "desc" }, { createdAt: "desc" }] }),
       this.prisma.payrollCycle.findMany({ where: finalCycles, orderBy: [{ periodStart: "desc" }, { name: "asc" }],
-        select: { id: true, name: true, periodStart: true } }),
+        select: { id: true, name: true, periodStart: true, configuration: true } }),
       this.prisma.department.findMany({ where: company, orderBy: { name: "asc" }, select: { id: true, name: true } })
     ]);
-    return { reports, companies, cycles: cycles.map(({ periodStart, ...row }) => ({ ...row, month: periodStart.toISOString().slice(0, 7) })) };
+    return { reports, companies, cycles: cycles.filter(row => linksPayrollSummary(row.configuration))
+      .map(({ periodStart, id, name }) => ({ id, name, month: periodStart.toISOString().slice(0, 7) })) };
   }
 
   @Post()
@@ -80,12 +82,12 @@ export class PayrollConsolidationsController {
     return this.prisma.$transaction(async (tx) => {
       const [cycles, companies] = await Promise.all([
         tx.payrollCycle.findMany({ where: { ...finalCycles, id: { in: input.sources.map(({ cycleId }) => cycleId) } },
-          select: { id: true, name: true, periodStart: true } }),
+          select: { id: true, name: true, periodStart: true, configuration: true } }),
         tx.department.findMany({ where: { ...company, id: { in: companyIds } }, select: { id: true, name: true } })
       ]);
       if (companies.length !== companyIds.length) throw new BadRequestException("Chọn công ty đã cấu hình trong sơ đồ tổ chức.");
-      if (cycles.length !== input.sources.length || cycles.some(({ periodStart }) => periodStart.toISOString().slice(0, 7) !== input.month)) {
-        throw new ConflictException("Chỉ chọn kỳ đã duyệt hoặc đã công bố trong cùng tháng.");
+      if (cycles.length !== input.sources.length || cycles.some(({ periodStart, configuration }) => periodStart.toISOString().slice(0, 7) !== input.month || !linksPayrollSummary(configuration))) {
+        throw new ConflictException("Chỉ chọn kỳ đã duyệt hoặc đã công bố trong cùng tháng và có liên kết bảng tổng hợp.");
       }
       const cycleNames = new Map(cycles.map(({ id, name }) => [id, name]));
       const companyNames = new Map(companies.map(({ id, name }) => [id, name]));

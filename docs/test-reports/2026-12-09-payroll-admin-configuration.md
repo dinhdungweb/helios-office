@@ -36,3 +36,17 @@ Không sửa dữ liệuDB gốc, production hay credential/nhóm quyền. Khôn
 ## Chưa nghiệm thu / khác biệt còn lại
 
 Chưa resize màn hình nhỏ và thử bộ chọn người bằng bàn phím đầy đủ. Trial có người được xem theo phạm vi dòng, lịch tự tạo kỳ, liên kết tổng hợp và cột tổng hợp riêng: chưa triển khai các phần này, không thêm control giả. Chưa cấu hình BHXH/TNCN/thưởng phạt/tạm ứng hay đối soát tháng thật. Không kết luận toàn bộ UI/chức năng đã giống Trial.
+
+## Bổ sung sau push235b6ef
+
+- Đã push feature branch và main235b6ef. VPS160 nhận09:26:58+07, unit913đạt09:28:41, đang các gate tiếp theo. Office Admin đăng nhập được qua thông tin đã lưu, danh sách mẫu hiện0 trước deploy.
+- Safari cửa sổ574px: form vừa khung; zoom thêm một mức cho bố cục một cột, bảng cấu hình cột có cuộn ngang riêng; cuộn đáy thấy đủ CẬP NHẬT/HỦY BỎ phía trên navigation mobile. Bộ chọn Người theo dõi mở→Escape đóng và trả focus trigger, không thay lựa chọn. Hủy rời form. Chưa test thiết bị mobile thật.
+- Root đã áp duy nhất migration mới thêmJSONB, Prisma generate và typecheckweb/API đạt; healthroot3000/4000/worker bình thường. Giữ nguyên.env và dirty khác. QA4100/worker Redis5 riêng.
+
+## Nghiệm thu production09:41, 09/12/2026
+
+VPS160 journal DEPLOY_OK09:39:33+07 cho235b6ef6812a2a1b4df60155262657f81d2c74c4. Đọc /workspace/.helios-revision trong cả API/web/worker đều đúngSHA. Các gate build/types/tests/audit/lint đạt; lint0lỗi81cảnh báo. Migration additive đã qua gate và app health DB/Redis/worker up.
+
+Safari Admin production: tải lại danh sách0mẫu→Tạo nhanh/Loại bảng lương→form mới đúng trường; mở phòng ban tải catalog thật; chuyển Cập nhật thủ công ẩn bảng công/phòng ban/vị trí; mở Người quản lý tải danh sách thật; Escape đóng, HỦY BỎ về danh sách vẫn0. Không bấm CẬP NHẬT, không tạo mẫu/kỳ hoặc thay đổi chính sách/số lương thật. Nghiệp vụ lưu/tính/version đã QA quaUI trênDB riêng như trên.
+
+API4100/web3100/worker QA đã dừng sau nghiệm thu; root3000/API4000/worker vẫnup. Chỉ docs nghiệm thu saupush còn dirty, không pushdocs-only để tránh kíchbuild lại. PY06 vẫnpartial theo các khoảng trống đã ghi; PY11–14 vẫntodo.

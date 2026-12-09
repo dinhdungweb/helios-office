@@ -36,7 +36,7 @@ const sourceOptions = [
   ...payrollSources.filter(({ value }) => value !== "system")
 ];
 const aggregateOptions = [...payrollAggregates, { value: "formula", label: "Công thức" }];
-const emptyColumn: DraftColumn = { id: 1, key: "", label: "", source: "import", aggregate: "last", showOnPayslip: true };
+const emptyColumn: DraftColumn = { id: 1, key: "", label: "", source: "import", aggregate: "last", showOnPayslip: true, showInSummary: false, summaryAggregate: "sum" };
 const emptySegment: DraftSegment = { id: 1, systemValues: {}, importedValues: {} };
 
 function displayNumber(value: string) {
@@ -75,8 +75,8 @@ export function PayrollTemplatePreview({ mode, template, allowManualCode = true 
   const [notice, setNotice] = useState("");
   const busy = pending !== null;
 
-  const payloadColumns = columns.map(({ key, label, source, value, aggregate, aggregateFormula, inputType, showOnPayslip, description }) => ({
-    key: key.trim(), label: label.trim(), source, value: value?.trim(), aggregate, aggregateFormula: aggregateFormula?.trim(), inputType, showOnPayslip, description
+  const payloadColumns = columns.map(({ key, label, source, value, aggregate, aggregateFormula, inputType, showOnPayslip, description, showInSummary, summaryAggregate }) => ({
+    key: key.trim(), label: label.trim(), source, value: value?.trim(), aggregate, aggregateFormula: aggregateFormula?.trim(), inputType, showOnPayslip, description, showInSummary, summaryAggregate
   }));
   const systemInputs = [...new Set(columns.flatMap((column) => column.source === "system" && column.value ? [column.value] : []))];
   const importedColumns = columns.filter((column) => column.source === "import");
@@ -203,7 +203,8 @@ export function PayrollTemplatePreview({ mode, template, allowManualCode = true 
                 </FormField>
                 </div>
                 <PayrollTemplateGeneralFields value={configuration} onChange={setConfiguration} disabled={readOnly || busy}
-                  initialPeople={template?.people ?? []} />
+                  initialPeople={template?.people ?? []} initialOptions={{ people: template?.people ?? [], departments: template?.departments ?? [],
+                    positions: template?.positions ?? [], jobTitles: template?.jobTitles ?? [], permissionGroups: template?.permissionGroups ?? [] }} />
               </div>
             </section>
           )}
@@ -215,7 +216,7 @@ export function PayrollTemplatePreview({ mode, template, allowManualCode = true 
             <p className={styles.hint}>Công thức dùng từ khóa cột và hàm IF, SUM, MIN, MAX, ROUND. Dùng THUC_LINH cho cột thực lĩnh, TONG_THUNHAP cho tổng thu nhập để tính cả kỳ trực tiếp.</p>
             <ResponsiveTable label="Các cột mẫu lương">
               <table className={styles.columns}>
-                <thead><tr><th>Cột</th><th>Giá trị cột *</th><th>Tiêu đề cột *</th><th>Từ khóa cột *</th><th>Cách tính (công thức/hằng số)</th><th>Giá trị của hàng tổng hợp khi tách dòng</th><th>Kiểu giá trị</th><th>Phiếu lương</th><th>Mô tả</th>{!readOnly && <th><span className={styles.hidden}>Thao tác</span></th>}</tr></thead>
+                <thead><tr><th>Cột</th><th>Giá trị cột *</th><th>Tiêu đề cột *</th><th>Từ khóa cột *</th><th>Cách tính (công thức/hằng số)</th><th>Giá trị của hàng tổng hợp khi tách dòng</th><th>Kiểu giá trị</th><th>Phiếu lương</th><th>Lương tổng hợp</th><th>Giá trị tổng hợp</th><th>Mô tả</th>{!readOnly && <th><span className={styles.hidden}>Thao tác</span></th>}</tr></thead>
                 <tbody>
                   {columns.map((column, index) => (
                     <tr key={column.id}>
@@ -257,6 +258,14 @@ export function PayrollTemplatePreview({ mode, template, allowManualCode = true 
                       <td><FormSelect ariaLabel={`Hiện cột ${index + 1} trên phiếu lương`} menuLabel="Phiếu lương" placeholder="Chọn…" floating
                         value={column.showOnPayslip ? "show" : "hide"} options={[{ value: "show", label: "Hiện" }, { value: "hide", label: "Ẩn" }]}
                         onValueChange={value => updateColumn(column.id, { showOnPayslip: value === "show" })} /></td>
+                      <td><FormSelect ariaLabel={`Hiện cột ${index + 1} trên lương tổng hợp`} menuLabel="Lương tổng hợp" placeholder="Chọn một" floating
+                        disabled={column.inputType === "text"} value={column.showInSummary === false ? "hide" : "show"}
+                        options={[{ value: "hide", label: "Ẩn" }, { value: "show", label: "Hiện" }]}
+                        onValueChange={value => updateColumn(column.id, { showInSummary: value === "show" })} /></td>
+                      <td><FormSelect ariaLabel={`Giá trị tổng hợp cột ${index + 1}`} menuLabel="Giá trị tổng hợp" placeholder="Chọn…" floating
+                        disabled={column.inputType === "text"} value={column.summaryAggregate ?? "sum"}
+                        options={payrollAggregates.filter(({ value }) => value !== "last")}
+                        onValueChange={value => updateColumn(column.id, { summaryAggregate: value as PayrollColumn["summaryAggregate"] })} /></td>
                       <td><FormInput aria-label={`Mô tả cột ${index + 1}`} maxLength={1000} placeholder="Nhập mô tả cho cột này" value={column.description ?? ""}
                         onChange={event => updateColumn(column.id, { description: event.currentTarget.value })} /></td>
                       {!readOnly && <td><Button variant="text" aria-label={`Xóa cột ${index + 1}`} disabled={columns.length === 1} onClick={() => { clearResult(); setColumns(columns.filter(({ id }) => id !== column.id)); }}><X size={16} aria-hidden="true" /></Button></td>}

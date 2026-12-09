@@ -41,6 +41,7 @@ import { PayslipFeedbackController } from "./payslip-feedback.controller";
     PayrollSettingsController, PayrollLockRulesController, PayrollProductTypesController, PayrollProductsController, PayslipsController,
     PayrollIntegrationController, PayrollIntegrationSettingsController, PayslipFeedbackController, PayrollSecondaryAssignmentsController, PayrollPieceworkController, PayrollConsolidationsController
   ],
-  providers: [PayrollService, PayrollCyclesService, PayrollTemplatesService, PayrollWorkbookService, PayrollCycleMutationsService, PayrollCycleAttachmentsService, PayrollIntegrationGuard, PayrollProductPhotoPolicy]
+  providers: [PayrollService, PayrollCyclesService, PayrollTemplatesService, PayrollWorkbookService, PayrollCycleMutationsService, PayrollCycleAttachmentsService, PayrollIntegrationGuard, PayrollProductPhotoPolicy],
+  exports: [PayrollCyclesService]
 })
 export class PayrollModule {}

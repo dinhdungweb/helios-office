@@ -15,6 +15,8 @@ export class PayrollPreviewColumnDto {
   @IsOptional() @IsString() @MaxLength(500) aggregateFormula?: string;
   @IsOptional() @IsIn(["number", "text"]) inputType?: "number" | "text";
   @IsOptional() @IsBoolean() showOnPayslip?: boolean;
+  @IsOptional() @IsBoolean() showInSummary?: boolean;
+  @IsOptional() @IsIn(["sum", "min", "max", "average"]) summaryAggregate?: "sum" | "min" | "max" | "average";
   @IsOptional() @IsString() @MaxLength(1000) description?: string;
 }
 

@@ -119,6 +119,8 @@ export type PayrollCycleConfigurationInput = {
 };
 export type PayrollCycleConfiguration = Omit<PayrollCycleConfigurationInput, "expectedRevision" | "columns"> & {
   revision: string; status: PayrollCycleSummary["status"]; people: PayrollCyclePerson[];
+  viewerDescriptions?: { scope: "all" | "company" | "branch" | "department"; names: string[] }[];
+  linkSummary?: boolean;
   columns: ({ key: string; label: string } & Partial<Omit<PayrollColumn, "key" | "label">>)[];
 };
 export type PayrollImportRecord = { id: string; name: string; createdAt: string; finishedAt: string; employees: number | null; actor: string | null };

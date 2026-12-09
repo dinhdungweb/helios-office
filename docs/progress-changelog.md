@@ -1676,3 +1676,13 @@ Phản hồi user: launcher Nhân sự mở Báo cáo. Đã xác nhận Trial m�
 ## 2026-12-09 — PY-06 Admin tự cấu hình mẫu lương
 
 Đã đối chiếu form tạo loại bảng lương trên Trial thực tế; thêm cấu hình versioned và kế thừa kỳ, nguồn/phạm vi/quản lý/phiếu/mô tả, average và đầu ra THUC_LINH tường minh. Safari QA tạo mẫu4cột→kỳ10/2026→tính2/2=53triệu→sửaSTD26→25 thànhv2, kỳ giữv1/26/53triệu. Kiểm tra nguồn, chọn phòng ban và tìm quản lý thật quaUI. Còn lịch tự tạo/quyền xem/liên kết tổng hợp; chưa kết luận toàn bộ parity hoặc màn nhỏ. Xem test-reports/2026-12-09-payroll-admin-configuration.md.
+
+09/12 09:41: PY-06 main235b6ef DEPLOY_OK09:39:33, cả3runtime cùngSHA. Safari production form/selector/source/Escape/Hủy đạt, vẫn0mẫu; healthup. Không ghi lương thật. Hậu kiểm báo cáo lưu local, không pushdocs-only.
+
+
+## 2026-12-09 — PY-06 cấu hình nâng cao (chưa phát hành)
+
+- Đối chiếu trực tiếp Trial tạo mẫu, bảng lương bảo hiểm 1907 và công ty TH 1905, màn thuế và cài đặt. Chỉ đọc, không ghi Trial.
+- Thêm lịch tạo kỳ nháp, viewer theo 5 đối tượng/4 phạm vi giao quyền hiện có, lọc dòng/tổng/tài liệu, liên kết báo cáo và tổng/min/max/trung bình; phiên bản bất biến và client cũ được giữ.
+- Safari QA Admin tạo BL_0002, worker tạo kỳ tháng 11; tạo kỳ tháng 10 từ công QA, tính 2/2 mỗi người 1.000, tổng hợp trung bình 1.000. Sửa mẫu thành v2 tắt lịch/đổi viewer; Khang đăng nhập UI, xem kỳ v1 và không mở kỳ v2 ngay cả dán URL. Không cấp quyền/tài khoản mới, không ghi lương production.
+- 933 unit / 90 e2e / 15 UI policy, API+web build, types, lint 0 lỗi / 81 warning đạt. Các sửa hiển thị cuối và responsive còn cần quan sát lại trước phát hành. Chi tiết/giới hạn: `test-reports/2026-12-09-payroll-template-advanced.md`.

@@ -51,6 +51,8 @@ export type PayrollColumn = {
   aggregateFormula?: string;
   inputType?: "number" | "text";
   showOnPayslip: boolean;
+  showInSummary?: boolean;
+  summaryAggregate?: "sum" | "min" | "max" | "average";
   description?: string;
 };
 
@@ -58,10 +60,16 @@ export type PayrollTemplateDefaults = {
   keyword: string; source: "manual" | "attendance"; departmentIds: string[]; positionIds: string[];
   managerIds: string[]; followerIds: string[]; showPayslip: boolean; description: string;
   payrollMethod?: "day_work" | "piecework";
+  linkSummary?: boolean;
+  autoCreate?: { mode: "none" | "last_day" | "day"; day?: number; month: "current" | "previous" };
+  viewerRules?: PayrollViewerRule[];
 };
+export type PayrollViewerSubject = { type: "employee" | "department" | "position" | "jobTitle" | "permissionGroup"; id: string };
+export type PayrollViewerRule = { subjects: PayrollViewerSubject[]; scope: "all" | "company" | "branch" | "department" };
 export type PayrollTemplateOptions = {
   departments: { id: string; name: string }[]; positions: { id: string; name: string }[];
   people: { id: string; code: string; fullName: string }[];
+  jobTitles?: { id: string; name: string }[]; permissionGroups?: { id: string; name: string }[];
 };
 
 export type PayrollValues = Record<string, string>;
@@ -91,6 +99,7 @@ export type PayrollTemplateDetail = PayrollTemplateSummary & {
   people?: PayrollTemplateOptions["people"];
   departments?: PayrollTemplateOptions["departments"];
   positions?: PayrollTemplateOptions["positions"];
+  jobTitles?: PayrollTemplateOptions["jobTitles"]; permissionGroups?: PayrollTemplateOptions["permissionGroups"];
 };
 
 export type PayrollTemplateConfiguration = { name: string; columns: PayrollColumn[]; configuration?: PayrollTemplateDefaults };

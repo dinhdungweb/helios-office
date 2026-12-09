@@ -24,3 +24,11 @@ Ngày 08/12/2026. Người dùng yêu cầu đưa bản local đã kiểm thử 
 - Admin tự chọn công chuẩn từ nguồn chấm công hoặc cột hằng số, tự đặt hệ số OT/phụ cấp/công thức, không đợi người phát triển cung cấp chính sách công ty. Không đặt26 hay tỷ lệ pháp định cứng.
 - Nghiệm thu Safari QA DB riêng/Redis DB5 để không tranh job root. Kiểm tra lưu→đọc lại→sửa tạo phiên bản→tạo kỳ kế thừa→tính cả kỳ trực tiếp→chốt/duyệt/công bố/phiếu; kiểm tra không đổi snapshot kỳ cũ và quyền ngoài phạm vi.
 - Cấu hình lịch tự tạo, người được xem, liên kết báo cáo tổng hợp và nguồn thuế/BHXH/điều chỉnh/tạm ứng là các phần còn phải nối riêng; không hiển thị lựa chọn giả chỉ lưu mà không có tác dụng. Chưa đóng PY-06/Phase5 cho đến đủ DoD.
+
+## 09/12 — Hoàn thiện sau đối chiếu trực tiếp
+
+Người dùng yêu cầu đối chiếu web mẫu và làm nốt, bao gồm các phần còn thiếu đã báo. Nhánh feat/PY-06-template-parity-completion nền235b6ef; không gộp root dirty.
+
+- PY06: đã xem lại Trial mới /apps/wage-template/add: đối tượng xem hỗn hợp Nhân sự/Phòng ban/Vị trí/Chức vụ/Quyền; phạm vi tất cả/công ty/chi nhánh/phòng ban. Lịch tự tạo có Không tạo/Ngày cuối tháng/ngày1–31 của tháng trước hoặc tháng hiện tại. Cột Lương tổng hợp Ẩn/Hiện; Giá trị tổng hợp Tổng/Min/Max/Trung bình. Chỉ mở menu, không lưu Trial.
+- Đã bổ sung code: cấu hình lịch versioned và worker tạo kỳ qua service thường, kiểm tra quyền hiện hành/nguồn công và unique; chọn cột/kiểu tổng hợp thực, liên kết tổng hợp và giữ cấu hình khi sửa kỳ; quy tắc xem lọc dòng và tổng API trong quyền phân hệ hiện có. Đang kiểm thử.
+- Đã mở Trial Thuế TNCN: báo cáo Chi tiết, lọc Năm/Quý/Tháng, công ty/từ khóa, Export/Biểu mẫu; tháng12 không có dữ liệu. Cài đặt lương5mục không có trang BHXH/PIT riêng. Cần xem mẫu công thức đang dùng trước khi triển khai PY11/12, tiếp theo PY13/14 và nghiệp thu browser/deploy.

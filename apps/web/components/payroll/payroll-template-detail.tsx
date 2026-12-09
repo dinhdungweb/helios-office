@@ -40,12 +40,24 @@ export function PayrollTemplateDetail({ template, currentYear }: { template: Tem
                 <div><dt>Từ khóa đại diện</dt><dd>{snapshot.configuration.keyword}</dd></div>
                 <div><dt>Danh sách nhân sự lấy từ</dt><dd>{snapshot.configuration.source === "attendance" ? "Bảng chấm công đã chốt" : "Cập nhật thủ công"}</dd></div>
                 {snapshot.configuration.source === "attendance" && <>
-                  <div><dt>Phòng ban áp dụng</dt><dd>{template.departments?.map(row => row.name).join(", ") || "Tất cả"}</dd></div>
-                  <div><dt>Vị trí áp dụng</dt><dd>{template.positions?.map(row => row.name).join(", ") || "Tất cả"}</dd></div>
+                  <div><dt>Phòng ban áp dụng</dt><dd>{template.departments?.filter(row => snapshot.configuration!.departmentIds.includes(row.id)).map(row => row.name).join(", ") || "Tất cả"}</dd></div>
+                  <div><dt>Vị trí áp dụng</dt><dd>{template.positions?.filter(row => snapshot.configuration!.positionIds.includes(row.id)).map(row => row.name).join(", ") || "Tất cả"}</dd></div>
                 </>}
                 <div><dt>Người quản lý</dt><dd>{template.people?.filter(row => snapshot.configuration!.managerIds.includes(row.id)).map(row => row.fullName).join(", ") || "—"}</dd></div>
                 <div><dt>Người theo dõi</dt><dd>{template.people?.filter(row => snapshot.configuration!.followerIds.includes(row.id)).map(row => row.fullName).join(", ") || "—"}</dd></div>
+                <div><dt>Nhân sự có quyền xem</dt><dd>{snapshot.configuration.viewerRules?.length ? snapshot.configuration.viewerRules.map((rule, index) => (
+                  <div key={index}>{rule.subjects.map(subject => {
+                    const entries = subject.type === "employee" ? template.people?.map(row => ({ id: row.id, name: row.fullName }))
+                      : subject.type === "department" ? template.departments : subject.type === "position" ? template.positions
+                        : subject.type === "jobTitle" ? template.jobTitles : template.permissionGroups;
+                    return entries?.find(row => row.id === subject.id)?.name ?? subject.id;
+                  }).join(", ")} — {({ all: "Xem tất cả", company: "Xem theo công ty", branch: "Xem theo chi nhánh", department: "Xem theo phòng ban" })[rule.scope]}</div>
+                )) : "—"}</dd></div>
                 <div><dt>Hình thức lương</dt><dd>{snapshot.configuration.payrollMethod === "piecework" ? "Lương khoán" : "Lương ngày công"}</dd></div>
+                <div><dt>Tự động tạo vào ngày</dt><dd>{!snapshot.configuration.autoCreate || snapshot.configuration.autoCreate.mode === "none" ? "Không tạo"
+                  : snapshot.configuration.autoCreate.mode === "last_day" ? "Ngày cuối cùng của tháng"
+                    : `Ngày ${snapshot.configuration.autoCreate.day} — Bảng lương của tháng ${snapshot.configuration.autoCreate.month === "previous" ? "trước" : "hiện tại"}`}</dd></div>
+                <div><dt>Liên kết bảng tổng hợp</dt><dd>{snapshot.configuration.linkSummary === false ? "Không" : "Có"}</dd></div>
                 <div><dt>Hiển thị phiếu lương</dt><dd>{snapshot.configuration.showPayslip ? "Có" : "Không"}</dd></div>
                 <div><dt>Mô tả</dt><dd>{snapshot.configuration.description || "—"}</dd></div>
               </>}

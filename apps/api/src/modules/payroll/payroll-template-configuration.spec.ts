@@ -1,3 +1,4 @@
+import "reflect-metadata";
 import { templateDefaults, templateOutputColumns } from "./payroll-template-configuration";
 import { previewPayrollTemplate, validatePayrollTemplateColumns } from "./payroll-template-preview";
 

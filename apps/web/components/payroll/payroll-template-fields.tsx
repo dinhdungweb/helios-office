@@ -8,8 +8,15 @@ import { MagnifyingGlass, X } from "@/lib/icons";
 import { getPayrollTemplateOptions } from "@/lib/payroll-template-actions";
 import type { PayrollTemplateDefaults, PayrollTemplateOptions } from "@/lib/payroll-template";
 import styles from "./payroll-template-preview.module.css";
+import { PayrollViewerRules } from "./payroll-viewer-rules";
 
 type Person = PayrollTemplateOptions["people"][number];
+const scheduleOptions = [
+  { value: "none", label: "Không tạo" }, { value: "last_day", label: "Ngày cuối cùng của tháng" },
+  ...(["previous", "current"] as const).flatMap(month => Array.from({ length: 31 }, (_, index) => ({
+    value: `${month}:${index + 1}`, label: `Ngày ${index + 1} — Bảng lương của tháng ${month === "previous" ? "trước" : "hiện tại"}`
+  })))
+];
 
 function TemplatePeoplePicker({ label, value, people, onChange, disabled, limit }: {
   label: string; value: string[]; people: Person[]; onChange: (ids: string[]) => void; disabled: boolean; limit: number;
@@ -61,8 +68,8 @@ function TemplatePeoplePicker({ label, value, people, onChange, disabled, limit 
   </div>;
 }
 
-export function PayrollTemplateGeneralFields({ value, onChange, disabled, initialPeople }: {
-  value: PayrollTemplateDefaults; onChange: (value: PayrollTemplateDefaults) => void; disabled: boolean; initialPeople: Person[];
+export function PayrollTemplateGeneralFields({ value, onChange, disabled, initialPeople, initialOptions }: {
+  value: PayrollTemplateDefaults; onChange: (value: PayrollTemplateDefaults) => void; disabled: boolean; initialPeople: Person[]; initialOptions?: PayrollTemplateOptions;
 }) {
   const [options, setOptions] = useState<PayrollTemplateOptions>();
   const [error, setError] = useState("");
@@ -77,6 +84,7 @@ export function PayrollTemplateGeneralFields({ value, onChange, disabled, initia
     return () => { active = false; };
   }, [attempt]);
   const update = (patch: Partial<PayrollTemplateDefaults>) => onChange({ ...value, ...patch });
+  const people = [...new Map([...initialPeople, ...(options?.people ?? [])].map(person => [person.id, person])).values()];
   return <>
     <FormField label="Từ khóa đại diện *" className={styles.floatingField}>
       <FormInput value={value.keyword} required maxLength={64} placeholder=" " pattern="[A-Za-z_][A-Za-z0-9_]{0,63}"
@@ -96,14 +104,28 @@ export function PayrollTemplateGeneralFields({ value, onChange, disabled, initia
       <small className={styles.hint}>Để trống phòng ban hoặc vị trí để lấy tất cả trong phạm vi được quản lý.</small>
     </>}
     {error && <div role="alert">{error} <Button onClick={() => { setError(""); setAttempt(attempt + 1); }}>Thử lại</Button></div>}
-    <TemplatePeoplePicker label="Người quản lý" value={value.managerIds} people={[...initialPeople, ...(options?.people ?? [])]}
+    <TemplatePeoplePicker label="Người quản lý" value={value.managerIds} people={people}
       onChange={managerIds => update({ managerIds })} disabled={disabled} limit={20} />
-    <TemplatePeoplePicker label="Người theo dõi" value={value.followerIds} people={[...initialPeople, ...(options?.people ?? [])]}
+    <TemplatePeoplePicker label="Người theo dõi" value={value.followerIds} people={people}
       onChange={followerIds => update({ followerIds })} disabled={disabled} limit={50} />
+    <PayrollViewerRules value={value.viewerRules ?? []} onChange={viewerRules => update({ viewerRules })} disabled={disabled}
+      options={options ? { ...options, people } : initialOptions} />
     <div className={styles.metadataRow}>
       <div className={styles.labeledControl}><span>Hình thức lương</span><FormSelect ariaLabel="Hình thức lương" menuLabel="Hình thức lương"
         value={value.payrollMethod ?? "day_work"} options={[{ value: "day_work", label: "Lương ngày công" }, { value: "piecework", label: "Lương khoán" }]}
         floating disabled={disabled} placeholder="Chọn hình thức" onValueChange={method => update({ payrollMethod: method === "piecework" ? "piecework" : "day_work" })} /></div>
+      <div className={styles.labeledControl}><span>Tự động tạo vào ngày</span><FormSelect ariaLabel="Tự động tạo vào ngày" menuLabel="Tự động tạo vào ngày"
+        value={value.autoCreate?.mode === "day" ? `${value.autoCreate.month}:${value.autoCreate.day}` : value.autoCreate?.mode ?? "none"}
+        options={scheduleOptions} floating disabled={disabled} placeholder="Tự động tạo vào ngày" onValueChange={selected => {
+          const [month, day] = selected.split(":");
+          update({ autoCreate: selected === "none" || selected === "last_day" ? { mode: selected, month: "current" }
+            : { mode: "day", month: month === "previous" ? "previous" : "current", day: Number(day) } });
+        }} /></div>
+    </div>
+    <div className={styles.metadataRow}>
+      <div className={styles.labeledControl}><span>Liên kết bảng tổng hợp</span><FormSelect ariaLabel="Liên kết bảng tổng hợp" menuLabel="Liên kết bảng tổng hợp"
+        value={value.linkSummary === false ? "no" : "yes"} options={[{ value: "yes", label: "Có" }, { value: "no", label: "Không" }]}
+        floating disabled={disabled} placeholder="Chọn…" onValueChange={selected => update({ linkSummary: selected === "yes" })} /></div>
       <div className={styles.labeledControl}><span>Hiển thị phiếu lương</span><FormSelect ariaLabel="Hiển thị phiếu lương" menuLabel="Hiển thị phiếu lương"
         value={value.showPayslip ? "yes" : "no"} options={[{ value: "yes", label: "Có" }, { value: "no", label: "Không" }]}
         floating disabled={disabled} placeholder="Chọn…" onValueChange={show => update({ showPayslip: show === "yes" })} /></div>

@@ -87,7 +87,10 @@ export async function PayrollCycleDetail({ cycle, canManage, baseUrl, tab, mode,
                 <div><dt>Người quản lý</dt><dd>{people(configuration?.managerIds)}</dd></div>
                 <div><dt>Người theo dõi</dt><dd>{people(configuration?.followerIds)}</dd></div>
                 <div><dt>Hiển thị phiếu lương</dt><dd>{cycle.showPayslip === false ? "Không" : "Có"}</dd></div>
-                <div><dt>Quyền xem bảng lương</dt><dd /></div>
+                <div><dt>Quyền xem bảng lương</dt><dd>{configuration?.viewerDescriptions?.length ? configuration.viewerDescriptions.map((rule, index) => (
+                  <div key={index}>{rule.names.join(", ")} — {({ all: "Xem tất cả", company: "Xem theo công ty", branch: "Xem theo chi nhánh", department: "Xem theo phòng ban" })[rule.scope]}</div>
+                )) : "—"}</dd></div>
+                {configuration && <div><dt>Liên kết bảng tổng hợp</dt><dd>{configuration.linkSummary === false ? "Không" : "Có"}</dd></div>}
                 <div><dt>Ngày chi lương</dt><dd>{configuration?.payDate && date.format(new Date(configuration.payDate))}</dd></div>
                 <div><dt>Thời gian áp dụng</dt><dd>{date.format(new Date(cycle.periodStart))} – {date.format(new Date(cycle.periodEnd))}</dd></div>
                 <div><dt>Số nhân sự</dt><dd>{cycle.employeeCount ?? cycle._count?.items}</dd></div>
@@ -107,7 +110,7 @@ export async function PayrollCycleDetail({ cycle, canManage, baseUrl, tab, mode,
         ) : group ? (
           <PayrollCycleSummaryTable group={group.name} rows={rows ?? []}
             columns={[
-              ...(data?.templateColumns ?? []).filter(({ inputType }) => inputType !== "text")
+              ...(data?.templateColumns ?? []).filter(({ inputType, showInSummary }) => inputType !== "text" && showInSummary !== false)
                 .map(({ key, label }) => ({ key: `calc_${key}`, label })),
               ...(data?.importedColumns ?? []).map(({ key, label }) => ({ key: `excel_${key}`, label }))
             ]}
