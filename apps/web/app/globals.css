@@ -31399,3 +31399,19 @@ small {
   box-shadow: inset 0 0 0 2px #2563eb;
 }
 .attendance-board-page .attendance-month-cell.is-today .attendance-day-number { color: #2563eb; }
+
+/* AT-03: equal square day tiles; keep a readable minimum on narrow screens. */
+.attendance-board-page .attendance-calendar-panel { overflow: visible; }
+.attendance-board-page .attendance-calendar-grid {
+  min-width: 0;
+  grid-template-columns: repeat(7, minmax(128px, 1fr));
+  overflow-x: auto;
+}
+.attendance-board-page .attendance-month-cell {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  aspect-ratio: 1 / 1;
+  align-self: start;
+}

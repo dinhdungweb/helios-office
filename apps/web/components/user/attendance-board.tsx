@@ -713,7 +713,7 @@ export function AttendanceBoard({
             ))}
           </div>
           <div className="attendance-calendar-legend" aria-label="Chú thích">
-            <span><strong className="attendance-day-score--warning">×<sup>V</sup></strong> Vắng / thiếu chấm</span>
+            <span><strong className="attendance-day-score--warning">4<sup>V</sup></strong> Vắng / thiếu chấm</span>
             <span><strong className="attendance-day-score--danger">8</strong> Đi muộn / về sớm</span>
             <span><strong className="attendance-day-score--success">P</strong> Nghỉ phép có lương</span>
             <span><strong className="attendance-day-score--warning">KL</strong> Nghỉ không lương</span>

@@ -64,5 +64,5 @@ export function presentAttendanceDay(result: AttendanceDayResult | undefined, sc
   const required = result.shift?.requiredMinutes ?? shift?.requiredMinutes;
   const tone = incompleteToday ? "info" : late ? "danger" : missing || (absence && (required == null || credit.minutes < required)) ? "warning" : "success";
   const description = names || (missing && !incompleteToday ? "Vắng hoặc thiếu lượt chấm" : undefined);
-  return { score: result.status === "absent" && !incompleteToday && credit.minutes === 0 ? "×" : credited, tone, symbols: [...new Set(symbols)], timeTone: late && !incompleteToday ? "danger" : undefined, leaveLabel, description };
+  return { score: credited, tone, symbols: [...new Set(symbols)], timeTone: late && !incompleteToday ? "danger" : undefined, leaveLabel, description };
 }

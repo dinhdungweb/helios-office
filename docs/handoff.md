@@ -4,6 +4,9 @@
 
 ## Đang ở đâu
 
+- **09/12 AT-03 tiếp:** nhánh fix/AT-03-square-attendance-cells, chỉ UI và docs. Ô vuông 1:1 Safari local Admin xác nhận khoảng 170×170px; hiển thị số giờ thực tế kèm V thay ×, test 0/4/6.5/8V. 29 UI policy, audit strict đạt. Chờ xác nhận triển khai chính thức.
+
+
 - **09/12 AT-03 sửa công cá nhân:** worktree helios-office-at03/fix/AT-03-personal-attendance-status nền6c9f634. Đã đối chiếu Trial user cá nhân tháng12 (dữ liệu0) và hai ảnh SRG user: tách màu/mã P/KL/ONL/V/L/N, giờ theo ca, phân biệt chưa tính và vắng. API chỉ metadata đơn approved cùng requester/adjustment chưa revoke; không đổi DB/engine/quyền. 57 API/29 UIpolicy/typecheck/audit strict đạt. Root nhận patch chọn lọc giữ dirty khác. Web webpack đạt, Safari local khanglm tháng11/12 xác nhận 8P xanh, ×V vàng, muộn đỏ, N xanh, hôm nay xanh dương, tổng3,75/30h; KL/ONL/L test đơn vị. Chờ deploy production. Xem báo cáo2026-12-09-personal-attendance-status.
 
 - **09/12 PY03 hotfix legacy đang chốt:** UI20a1ed9 đã thấy trênOfficeSafari (form mới, bỏ2shortcut, Hủy0mẫu). User đangdùngChrome, tôntrọngkhôngđiềukhiểnChrome; khôngđọcjournal/3revision. Hậukiểmpháthiệnprodseedpay-2026-06 bịUUIDpipe ởtabđínhkèm. Nhánhfix/PY-03-legacy-payroll-ids thêmPayrollCycleIdPipe kếthừaUUID+chỉnhậnmãthángcũ, áp6controller25handler, giữguard/scope/2FA/recordIDs. 945unit100e2e21policy/APIbuild/types đạt; targetlint0; SafariQA legacyĐínhkèm/Cấuhình/Lịch sử hếtlỗi, khôngghi. API4100session90409 chạybuildmới vớiAPI_PORT4100, DBQA/Redis5; workerQA dừng; web3100session85994. RootUI20ađãsync/types/audit; cần syncAPIhotfix chọnlọc, audit/detect/commit/push và chờwebhếtUUID trướcchốt. BáocáoUItrialcorrectioncóthêmhậukiểmlegacy.

@@ -2,6 +2,10 @@
 
 File này dùng để theo dõi tiến độ triển khai Helios Office: đã làm gì, đang ở trạng thái nào, còn phần nào cần làm tiếp.
 
+## 2026-12-09 — AT-03: Ô lịch vuông và số giờ vắng mặt
+
+- Ô lịch cá nhân 1:1, tối thiểu 128px, cuộn ngang khi thiếu chỗ. Vắng mặt hiện giờ công thực tế + V viết trên cao, kể cả 0V; bỏ × trong dữ liệu và chú thích. Giữ màu cảnh báo khi thiếu giờ, xanh nếu đủ giờ. 29 UI policy và audit strict đạt. Safari localhost Admin (chưa gắn hồ sơ) xác nhận hình học ô khoảng 170×170px; trạng thái giờ kiểm tra bằng test 0/4/6.5/8V. Đối chiếu Trial cùng luồng từ lần sửa AT-03 trước, không đổi nghiệp vụ.
+
 ## 2026-12-09 — AT-03: Màu và ký hiệu công cá nhân
 
 - Đối chiếu Safari Trial trang Công cá nhân (tháng12, dữ liệu 0), ảnh SRG user cung cấp có P/KL/ONL/V/L/N. Sửa Helios theo ngữ nghĩa, giữ component/nhận diện và chức năng chấm công. API /attendance/me thêm danh mục nghỉ từ adjustment còn hiệu lực, đơn approved đúng requester; không thay engine, schema, quyền, bảng quản trị. Tách công lễ/nghỉ, giờ hưởng theo ca; 57 test API và 29 UI policy đạt, tách công online khỏi công nghỉ. Safari local khanglm 11/2026 có 8P xanh, 2/4 đỏ, 8V xanh, tổng3,75/30h và công nghỉ1; tháng12 có ×V vàng, N xanh, hôm nay xanh dương và ngày tương lai xám. Web webpack đạt. Chưa deploy. [Báo cáo](test-reports/2026-12-09-personal-attendance-status.md).
