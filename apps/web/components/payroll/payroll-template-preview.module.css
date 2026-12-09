@@ -23,23 +23,23 @@
 .metadata {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-8);
+  gap: calc(var(--space-8) + var(--space-3));
   width: min(550px, 100%);
   margin-block: var(--space-8);
 }
 
 .metadataRow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--space-5); }
 .metadataRow:not(:first-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.editorCanvas { min-width: 0; max-width: 100%; background: var(--color-surface-muted); padding: var(--space-8); }
+.editorCanvas { min-width: 0; max-width: 100%; background: var(--color-surface-muted); padding: calc(var(--space-8) * 2) var(--space-8) var(--space-8); }
 .editorCanvas .panel { border: 0; border-radius: 0; padding: 0; margin-block-end: var(--space-8); }
 .panel[hidden] { display: none; }
 .hint { color: var(--color-text-tertiary); font-size: var(--font-size-sm); }
-.floatingField { position: relative; display: block; margin: 0; }
+.floatingField { font-weight: var(--font-weight-base); position: relative; display: block; margin: 0; }
 .floatingField > span, .labeledControl > span { position: absolute; z-index: 1; inset-inline-start: var(--space-6); inset-block-start: -0.5em; padding-inline: var(--space-2); background: var(--color-surface-muted); color: var(--color-text-tertiary); font-size: var(--font-size-sm); line-height: 1; pointer-events: none; }
-.floatingField :is(input, textarea) { width: 100%; min-height: 48px; }
+.floatingField :is(input, textarea) { width: 100%; min-height: 48px; font-size: var(--font-size-md); }
 .floatingField:has(:placeholder-shown):not(:focus-within) > span { inset-block-start: 50%; transform: translateY(-50%); font-size: var(--font-size-md); }
 .labeledControl { position: relative; min-width: 0; }
-.labeledControl :global(.form-select-button) { min-height: 48px; }
+.labeledControl :global(.leave-control) { min-height: 48px; }
 .source { display: flex; flex-wrap: wrap; gap: var(--space-8); border: 0; padding: 0; margin: 0; }
 .source legend { margin-block-end: var(--space-7); }
 .source label { display: inline-flex; align-items: center; gap: var(--space-5); }
@@ -58,8 +58,9 @@
 .viewerMenu > div:not(.subjectTabs) { min-height: 0; flex: 1 1 auto; }
 .viewerRules { display: grid; gap: var(--space-7); }
 .viewerRule { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 24px; gap: var(--space-5); align-items: end; }
-.viewerRule label { display: block; color: var(--color-text-secondary); font-size: var(--font-size-sm); margin-block-end: var(--space-5); }
-.viewerRule :global(.form-select-button) { min-height: 48px; }
+.viewerControl { position: relative; }
+.viewerControl > label { position: absolute; z-index: 1; inset-inline-start: var(--space-6); inset-block-start: -0.5em; background: var(--color-surface-muted); padding-inline: var(--space-2); color: var(--color-text-secondary); font-size: var(--font-size-sm); line-height: 1; }
+.viewerRule :global(.leave-control) { min-height: 48px; }
 .viewerRule > button, .viewerRules > button { display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent; cursor: pointer; min-height: 44px; }
 .viewerRules > button { width: 28px; min-height: 28px; border: 1px solid var(--color-border-subtle); border-radius: 50%; }
 .peopleMenu > .subjectTabs { display: flex; flex-wrap: wrap; gap: var(--space-3); }
@@ -180,11 +181,23 @@
 .columns :is(th, td):nth-child(11) { width: 300px; }
 .columns :is(th, td):nth-child(12) { width: 45px; }
 .editorCanvas thead { background: transparent; font-size: var(--font-size-sm); color: var(--color-text-tertiary); }
-.columns :is(input, textarea) { min-height: 48px; }
+.columns :is(input, textarea), .columns :global(.leave-control) { min-height: 48px; font-size: var(--font-size-md); }
+.columns :is(th, td) { padding: 0 var(--space-5) 0 0; border: 0; font-weight: var(--font-weight-base); vertical-align: top; }
+.columns thead th { padding-block-end: var(--space-5); color: var(--color-text-secondary); }
+.columns tbody th input { text-align: center; background: var(--color-surface-strong); }
+.columnEditor { min-width: 0; display: grid; gap: var(--space-7); }
+.metadata[hidden], .columnEditor[hidden] { display: none; }
+.required { color: var(--color-danger); font-style: normal; }
+.addColumn:global(.secondary-button) { width: 26px; min-width: 26px; height: 26px; min-height: 26px; padding: 0; border-radius: 50%; color: var(--color-primary-strong); }
 
-.editorSection h2 {
-  color: var(--color-primary-strong);
-}
+.editorSection h2 { color: var(--color-primary); font-size: var(--font-size-md); font-weight: var(--font-weight-strong); }
+.editorSection h2 > button { font: inherit; display: inline-flex; align-items: center; gap: var(--space-3); padding: 0; border: 0; background: transparent; color: var(--color-primary); cursor: pointer; }
+.editorSection h2 > button[aria-expanded="false"] > svg { transform: rotate(-90deg); }
+.editorSection { justify-content: space-between; }
+.formOptions { position: relative; font-size: var(--font-size-sm); }
+.formOptions > summary { cursor: pointer; list-style: none; padding-inline: var(--space-5); }
+.formOptions > nav { position: absolute; z-index: 80; inset-inline-end: 0; display: grid; gap: var(--space-5); min-width: 220px; padding: var(--space-7); border: 1px solid var(--color-border-subtle); background: var(--color-surface-muted); box-shadow: var(--shadow-popover); }
+
 
 .editorFooter {
   position: sticky;
@@ -231,63 +244,27 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.scopeFields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-7);
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.scopePicker {
-  position: relative;
-}
-
-.scopePicker summary {
-  display: grid;
-  gap: var(--space-3);
-  list-style: none;
-  cursor: pointer;
-}
-
-.scopePicker summary::-webkit-details-marker {
-  display: none;
-}
-
-.scopePicker summary > span:last-child {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-6);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-sm);
-}
-
-.scopeOptions {
-  position: absolute;
-  z-index: 5;
-  inset-inline: 0;
-  inset-block-start: calc(100% + 4px);
-  display: grid;
-  gap: var(--space-4);
-  min-width: 14rem;
-  max-height: 12rem;
-  overflow: auto;
-  padding: var(--space-6);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-muted);
-  box-shadow: 0 8px 22px var(--color-overlay-muted);
-}
-
-.scopePicker:last-child .scopeOptions {
-  inset-inline: auto 0;
-}
-
 @media (max-width: 560px) {
-  .metadataRow, .metadataRow:not(:first-child), .scopeFields { grid-template-columns: minmax(0, 1fr); }
+  .metadataRow, .metadataRow:not(:first-child) { grid-template-columns: minmax(0, 1fr); }
   .editorCanvas { padding: var(--space-7); }
   .workspace { padding: var(--space-7); }
 }
+
+.cycleDialog .confirmation { padding: 0; }
+.cycleDialog .cycleForm { gap: 0; }
+.cycleDialog :global(.form-month-picker) { display: block; position: relative; margin: var(--space-8); }
+.cycleDialog :global(.form-month-picker) > label { position: absolute; z-index: 1; inset-inline-start: var(--space-7); inset-block-start: -0.5em; background: var(--color-surface-muted); padding-inline: var(--space-2); line-height: 1; font-weight: var(--font-weight-base); }
+.cycleDialog :global(.toolbar-actions) { justify-content: flex-end; padding: var(--space-5) var(--space-6); border-block-start: 1px solid var(--color-border-subtle); }
+.cycleDialog .error { margin: var(--space-8); }
+
+.cycleDialog :global(.form-month-picker) > label::after { content: " *"; color: var(--color-danger); }
+
+.floatingField textarea { height: 48px; min-height: 48px; }
+.peopleControl:has(.personChip) > button { min-width: 24px; justify-content: flex-end; }
+.cycleDialog:global(.account-dialog) { border-radius: var(--radius-md); }
+.cycleDialog :global(.account-dialog-header) { min-height: 48px; padding: var(--space-6) var(--space-8); }
+.cycleDialog :global(.account-dialog-header) h2 { font-size: var(--font-size-md); }
+.cycleDialog :global(.account-dialog-header) > button { width: 24px; height: 24px; min-height: 24px; padding: 0; }
+.cycleDialog :global(.form-input) { font-size: var(--font-size-md); }
+.cycleDialog :global(.form-month-picker):has(input:placeholder-shown):not(:focus-within) > label { inset-block-start: 50%; transform: translateY(-50%); font-size: var(--font-size-md); }
+.cycleDialog :global(.form-month-picker):has(input:placeholder-shown):not(:focus-within) input::placeholder { color: transparent; }

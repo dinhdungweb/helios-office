@@ -47,3 +47,11 @@ Môi trường riêng: web `3100`, API `4100`, DB `helios_payroll_qa_20261208`, 
 - Safari cửa sổ 574px, zoom 115%: thông tin và quy tắc xem xếp một cột, chip tên dài xuống dòng, nút cuối form nhìn thấy. Sửa cuộn ngang toàn trang để bảng tự cuộn đến cột cuối; menu tổng hợp không bị cắt. Bộ chọn người xem dùng vị trí cố định theo viewport, focus không kéo trang, một vùng cuộn lựa chọn. Escape đóng/trả focus; HỦY BỎ về danh sách, không lưu thử. Đã khôi phục zoom 100% và kích thước cửa sổ.
 - Bản gộp main AT-31 đã đạt 21 UI policy, web webpack production build, TypeScript và lint 0 lỗi/81 cảnh báo, audit strict. API không thay đổi so với lượt 935 unit/90 e2e đã đạt. GitNexus compare origin/main: 43 tệp/216 ký hiệu/42 luồng, CRITICAL đã cảnh báo và soát đúng phạm vi.
 - Source root đã nhận patch phần lương chọn lọc; WorkerModule giữ provider sẵn có và thêm scheduler lương, không đưa AccountActivationScheduler từ nhánh khác vào root. Root API/web TypeScript đạt, giữ `.env` và thay đổi khác. Chuẩn bị push main và theo dõi auto-deploy; chưa xác nhận production ở mốc này.
+
+## Hậu triển khai 09/12/2026
+
+Main `f8b0d21d39514e4f74aa6ef4c2300272f2999fff` được VPS160 nhận lúc 11:15, DEPLOY_OK lúc **11:27:33 +07**. Đọc marker trong API/web/worker đều cùng SHA. Health lúc 11:27:37: database/Redis/worker up, heartbeat mới. Pipeline VPS đạt 935 unit, 90 e2e, 21 UIpolicy, audit strict, API/web webpack build, types, lint 0 lỗi/81 cảnh báo cũ. Không migration mới.
+
+Safari production Admin: tải lại sau chuyển bản, Tạo nhanh → Loại bảng lương; menu người xem có đủ 5 tab, tải nhân sự/phòng ban thật, một vùng cuộn; phạm vi đủ 4 lựa chọn. Lịch có Không tạo/ngày cuối tháng/ngày 1–31, cấu hình liên kết/phiếu/tổng hợp có mặt. Bảng cuộn riêng, nút footer nhìn thấy. Escape và HỦY BỎ về danh sách vẫn 0 mẫu. Không lưu mẫu, tính hoặc công bố lương thật; nghiệm thu nghiệp vụ ghi đã thực hiện ở QA riêng. Gián đoạn 502 ngắn trong lúc tái tạo container đã hết.
+
+Source root nhận patch lương chọn lọc, root API/web types/audit strict đạt; giữ env và thay đổi khác. QA web3100/API4100 đang chạy, worker QA Redis5 dừng; root4000 health DB/Redis/worker up. PY-06 vẫn partial theo các mục còn mở, PY-11–14 chưa triển khai. Ghi nhận hậu deploy chỉ lưu local, không tạo push docs-only kích thêm một lượt build.

@@ -31,7 +31,7 @@ export function PayrollCalculationStatus({ cycleId }: { cycleId: string }) {
     return () => { active = false; clearTimeout(timer); };
   }, [cycleId, router]);
   if (error) return <p role="alert" className={styles.sheetError}>{error}</p>;
-  if (!run) return null;
+  if (!run || run.status === "completed") return null;
   const busy = ["queued", "running"].includes(run.status);
   return <div className={styles.calculationStatus}>
     <span role="status">{busy ? `Đang tính toán ${run.completed}/${run.total} (${run.progress}%)` :

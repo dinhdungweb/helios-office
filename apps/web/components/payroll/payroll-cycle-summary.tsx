@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { FormSelect } from "@/components/ui/form-controls";
-import { EmptyState, ResponsiveTable } from "@/components/ui/primitives";
+import { ResponsiveTable } from "@/components/ui/primitives";
 import type { PayrollCycleSummaryRow } from "@/lib/payroll-cycle";
 import styles from "./payroll-detail.module.css";
 
@@ -20,9 +20,9 @@ function displayAmount(value: string | null | undefined, precision: number) {
   return sign + integer + (decimal ? `.${decimal}` : "");
 }
 
-export function PayrollCycleSummaryTable({ group, rows, columns, showAmounts, tabs }: {
+export function PayrollCycleSummaryTable({ group, rows, columns, showAmounts, tabs, notice }: {
   group: string; rows: PayrollCycleSummaryRow[]; columns: { key: string; label: string }[];
-  showAmounts: boolean; tabs: ReactNode;
+  showAmounts: boolean; tabs: ReactNode; notice?: ReactNode;
 }) {
   const [precision, setPrecision] = useState(3);
   const currencies = new Set(rows.map((row) => row.currency));
@@ -35,6 +35,7 @@ export function PayrollCycleSummaryTable({ group, rows, columns, showAmounts, ta
           options={precisionOptions} onValueChange={(value) => setPrecision(Number(value))} />
       </div>
     </div>
+    {notice && <p className={styles.summaryNotice}>{notice}</p>}
     {rows.length ? <div className={styles.summaryTable}>
       <ResponsiveTable label={`Tổng hợp lương theo ${group.toLowerCase()}`}>
         <table className={`${styles.grid} ${styles.summaryGrid}`}>
@@ -58,6 +59,6 @@ export function PayrollCycleSummaryTable({ group, rows, columns, showAmounts, ta
           ))}</tbody>
         </table>
       </ResponsiveTable>
-    </div> : <EmptyState title="Chưa có dữ liệu tổng hợp" />}
+    </div> : <p className={styles.payrollEmpty}>Chưa có dữ liệu tổng hợp</p>}
   </section>;
 }

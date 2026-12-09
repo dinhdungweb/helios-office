@@ -54,7 +54,7 @@ export async function PayrollCycleDetail({ cycle, canManage, baseUrl, tab, mode,
 
   return (
     <PayrollCycleWorkspace key={cycle.id} id={cycle.id} active={active} baseUrl={baseUrl} mode={mode} canExport={canManage}
-      name={cycle.name} status={cycle.status} currentTab={group?.tab ?? active} hasTemplate={Boolean(cycle.pinnedTemplate)} hasPiecework={hasPiecework} showPayslip={cycle.showPayslip !== false} approval={approval}>
+      name={cycle.name} source={cycle.source} status={cycle.status} currentTab={group?.tab ?? active} hasTemplate={Boolean(cycle.pinnedTemplate)} hasPiecework={hasPiecework} showPayslip={cycle.showPayslip !== false} approval={approval}>
         {mode !== "full" && <div className={styles.cycleHeading}><h2>{cycle.name}</h2><span>{payrollCycleStatusLabels[cycle.status]}</span></div>}
         {failure?.ok === false ? (
           failure.verification ? <PayrollTemplateAccess status={failure.verification} /> : <ErrorState title={failure.error} />
@@ -72,32 +72,31 @@ export async function PayrollCycleDetail({ cycle, canManage, baseUrl, tab, mode,
           </section>
         ) : formula ? (
           <div className={styles.stack}>
-            <section className={styles.panel}>
-              <h2>Thông tin chung</h2>
+            <details open className={styles.panel}>
+              <summary><h2>Thông tin chung</h2></summary>
               <dl className={styles.definition}>
                 <div><dt>Tên bảng lương</dt><dd>{cycle.name}</dd></div>
                 <div><dt>Loại bảng lương</dt><dd>{cycle.pinnedTemplate && canManage ? (
-                  <Link href={`${payrollTemplatePath}?id=${cycle.templateId}&version=${cycle.templateVersion}`}>{cycle.pinnedTemplate.name} · Bản {cycle.templateVersion}</Link>
+                  <Link href={`${payrollTemplatePath}?id=${cycle.templateId}&version=${cycle.templateVersion}`} title={`Phiên bản ${cycle.templateVersion}`}>{cycle.pinnedTemplate.name}</Link>
                 ) : cycle.pinnedTemplate?.name ?? (cycle.importedKind ? (cycle.importedKind === "primary" ? "Chính" : "Phụ") : "Chưa gắn mẫu")}</dd></div>
                 <div><dt>Từ khóa</dt><dd>{cycle.configurationKeyword ?? cycle.importedKeyword ?? cycle.pinnedTemplate?.template.code}</dd></div>
-                <div><dt>Danh sách nhân sự lấy từ</dt><dd>{cycle.importedKind ? "Import Excel" : cycle.source === "attendance" ? "Bảng chấm công đã chốt" : "Cập nhật thủ công"}</dd></div>
-                <div><dt>Phòng ban áp dụng</dt><dd>{cycle.applicationDepartments}</dd></div>
-                <div><dt>Vị trí áp dụng</dt><dd>{cycle.applicationPositions}</dd></div>
+                <div><dt>Danh sách nhân sự lấy từ</dt><dd>{cycle.importedKind ? "Import Excel" : cycle.source === "attendance" ? "Lấy từ bảng chấm công" : "Cập nhật thủ công"}</dd></div>
+                <div><dt>Phòng ban áp dụng</dt><dd>{cycle.applicationDepartments || "—"}</dd></div>
+                <div><dt>Vị trí áp dụng</dt><dd>{cycle.applicationPositions || "—"}</dd></div>
                 <div><dt>Nhân sự lấy từ bảng chấm công</dt><dd>{cycle.source === "attendance" ? cycle.periodStart.slice(0, 7).split("-").reverse().join("/") : "—"}</dd></div>
-                <div><dt>Người quản lý</dt><dd>{people(configuration?.managerIds)}</dd></div>
-                <div><dt>Người theo dõi</dt><dd>{people(configuration?.followerIds)}</dd></div>
+                <div><dt>Người quản lý</dt><dd>{people(configuration?.managerIds) || "—"}</dd></div>
+                <div><dt>Người theo dõi</dt><dd>{people(configuration?.followerIds) || "—"}</dd></div>
                 <div><dt>Hiển thị phiếu lương</dt><dd>{cycle.showPayslip === false ? "Không" : "Có"}</dd></div>
                 <div><dt>Quyền xem bảng lương</dt><dd>{configuration?.viewerDescriptions?.length ? configuration.viewerDescriptions.map((rule, index) => (
                   <div key={index}>{rule.names.join(", ")} — {({ all: "Xem tất cả", company: "Xem theo công ty", branch: "Xem theo chi nhánh", department: "Xem theo phòng ban" })[rule.scope]}</div>
                 )) : "—"}</dd></div>
-                {configuration && <div><dt>Liên kết bảng tổng hợp</dt><dd>{configuration.linkSummary === false ? "Không" : "Có"}</dd></div>}
-                <div><dt>Ngày chi lương</dt><dd>{configuration?.payDate && date.format(new Date(configuration.payDate))}</dd></div>
-                <div><dt>Thời gian áp dụng</dt><dd>{date.format(new Date(cycle.periodStart))} – {date.format(new Date(cycle.periodEnd))}</dd></div>
+                <div><dt>Ngày chi lương</dt><dd>{configuration?.payDate ? date.format(new Date(configuration.payDate)) : "—"}</dd></div>
+                <div><dt>Thời gian áp dụng</dt><dd>Tháng {cycle.periodStart.slice(0, 7).split("-").reverse().join("/")}</dd></div>
                 <div><dt>Số nhân sự</dt><dd>{cycle.employeeCount ?? cycle._count?.items}</dd></div>
                 <div><dt>Tổng tiền</dt><dd>{cycle.totals?.map(({ amount, currency }) => `${formatPayrollAmount(amount)} ${currency}`).join(" · ")}</dd></div>
-                <div><dt>Mô tả</dt><dd>{configuration?.description}</dd></div>
+                <div className={styles.description}><dt>Mô tả</dt><dd>{configuration?.description || "—"}</dd></div>
               </dl>
-            </section>
+            </details>
             {formulaResult?.ok && <PayrollFormulaColumns includeEmployee columns={formulaResult.data.snapshot.columns.map((column) => {
               const configured = configuredColumns.get(column.key);
               return configured ? { ...column, label: configured.label, showOnPayslip: configured.showOnPayslip ?? column.showOnPayslip } : column;
@@ -109,6 +108,7 @@ export async function PayrollCycleDetail({ cycle, canManage, baseUrl, tab, mode,
           <PayrollCycleAttachments id={cycle.id} files={attachmentResult.data} canManage={canManage} />
         ) : group ? (
           <PayrollCycleSummaryTable group={group.name} rows={rows ?? []}
+            notice={cycle.source === "attendance" ? "Để cập nhật dữ liệu mới nhất của nhân sự ở bảng lương, hãy tính toán lại chấm công của nhân sự ở tháng tương ứng." : undefined}
             columns={[
               ...(data?.templateColumns ?? []).filter(({ inputType, showInSummary }) => inputType !== "text" && showInSummary !== false)
                 .map(({ key, label }) => ({ key: `calc_${key}`, label })),

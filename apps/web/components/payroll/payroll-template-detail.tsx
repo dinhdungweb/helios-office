@@ -29,56 +29,52 @@ export function PayrollTemplateDetail({ template, currentYear }: { template: Tem
           </>}
         </div>
       </div>
+      {template.archivedAt && <p role="status" className={styles.cycleNotice}>Loại bảng lương đã ngừng sử dụng.</p>}
       <div className={styles.templateLayout}>
         <div className={styles.stack}>
-          <section className={styles.panel} aria-labelledby="payroll-template-summary">
-            <h2 id="payroll-template-summary">Thông tin chung</h2>
+          <details open className={styles.panel} aria-labelledby="payroll-template-summary">
+            <summary><h2 id="payroll-template-summary">Thông tin chung</h2></summary>
             <dl className={styles.definition}>
               <div><dt>Mã loại bảng lương</dt><dd>{template.code}</dd></div>
               <div><dt>Tên bảng lương</dt><dd>{snapshot.name}</dd></div>
-              {snapshot.configuration && <>
-                <div><dt>Từ khóa đại diện</dt><dd>{snapshot.configuration.keyword}</dd></div>
-                <div><dt>Danh sách nhân sự lấy từ</dt><dd>{snapshot.configuration.source === "attendance" ? "Bảng chấm công đã chốt" : "Cập nhật thủ công"}</dd></div>
-                {snapshot.configuration.source === "attendance" && <>
-                  <div><dt>Phòng ban áp dụng</dt><dd>{template.departments?.filter(row => snapshot.configuration!.departmentIds.includes(row.id)).map(row => row.name).join(", ") || "Tất cả"}</dd></div>
-                  <div><dt>Vị trí áp dụng</dt><dd>{template.positions?.filter(row => snapshot.configuration!.positionIds.includes(row.id)).map(row => row.name).join(", ") || "Tất cả"}</dd></div>
-                </>}
-                <div><dt>Người quản lý</dt><dd>{template.people?.filter(row => snapshot.configuration!.managerIds.includes(row.id)).map(row => row.fullName).join(", ") || "—"}</dd></div>
-                <div><dt>Người theo dõi</dt><dd>{template.people?.filter(row => snapshot.configuration!.followerIds.includes(row.id)).map(row => row.fullName).join(", ") || "—"}</dd></div>
-                <div><dt>Nhân sự có quyền xem</dt><dd>{snapshot.configuration.viewerRules?.length ? snapshot.configuration.viewerRules.map((rule, index) => (
-                  <div key={index}>{rule.subjects.map(subject => {
-                    const entries = subject.type === "employee" ? template.people?.map(row => ({ id: row.id, name: row.fullName }))
-                      : subject.type === "department" ? template.departments : subject.type === "position" ? template.positions
-                        : subject.type === "jobTitle" ? template.jobTitles : template.permissionGroups;
-                    return entries?.find(row => row.id === subject.id)?.name ?? subject.id;
-                  }).join(", ")} — {({ all: "Xem tất cả", company: "Xem theo công ty", branch: "Xem theo chi nhánh", department: "Xem theo phòng ban" })[rule.scope]}</div>
-                )) : "—"}</dd></div>
-                <div><dt>Hình thức lương</dt><dd>{snapshot.configuration.payrollMethod === "piecework" ? "Lương khoán" : "Lương ngày công"}</dd></div>
-                <div><dt>Tự động tạo vào ngày</dt><dd>{!snapshot.configuration.autoCreate || snapshot.configuration.autoCreate.mode === "none" ? "Không tạo"
-                  : snapshot.configuration.autoCreate.mode === "last_day" ? "Ngày cuối cùng của tháng"
-                    : `Ngày ${snapshot.configuration.autoCreate.day} — Bảng lương của tháng ${snapshot.configuration.autoCreate.month === "previous" ? "trước" : "hiện tại"}`}</dd></div>
-                <div><dt>Liên kết bảng tổng hợp</dt><dd>{snapshot.configuration.linkSummary === false ? "Không" : "Có"}</dd></div>
-                <div><dt>Hiển thị phiếu lương</dt><dd>{snapshot.configuration.showPayslip ? "Có" : "Không"}</dd></div>
-                <div><dt>Mô tả</dt><dd>{snapshot.configuration.description || "—"}</dd></div>
-              </>}
-              <div><dt>Phiên bản</dt><dd>Bản {snapshot.number}</dd></div>
-              <div><dt>Trạng thái</dt><dd>{template.archivedAt ? "Ngừng sử dụng" : "Đang sử dụng"}</dd></div>
-              {createdAt && <div><dt>Ngày tạo</dt><dd>{timestamp.format(new Date(createdAt))}</dd></div>}
+              <div><dt>Từ khoá đại diện</dt><dd>{snapshot.configuration?.keyword || "—"}</dd></div>
+              <div><dt>Người theo dõi</dt><dd>{template.people?.filter(row => snapshot.configuration?.followerIds.includes(row.id)).map(row => row.fullName).join(", ") || "—"}</dd></div>
+              <div><dt>Người quản lý</dt><dd>{template.people?.filter(row => snapshot.configuration?.managerIds.includes(row.id)).map(row => row.fullName).join(", ") || "—"}</dd></div>
+              <div><dt>Quyền xem loại bảng lương</dt><dd>{snapshot.configuration?.viewerRules?.length ? snapshot.configuration.viewerRules.map((rule, index) => (
+                <div key={index}>{rule.subjects.map(subject => {
+                  const entries = subject.type === "employee" ? template.people?.map(row => ({ id: row.id, name: row.fullName }))
+                    : subject.type === "department" ? template.departments : subject.type === "position" ? template.positions
+                      : subject.type === "jobTitle" ? template.jobTitles : template.permissionGroups;
+                  return entries?.find(row => row.id === subject.id)?.name ?? subject.id;
+                }).join(", ")} — {({ all: "Xem tất cả", company: "Xem theo công ty", branch: "Xem theo chi nhánh", department: "Xem theo phòng ban" })[rule.scope]}</div>
+              )) : "—"}</dd></div>
+              <div><dt>Danh sách nhân sự lấy từ</dt><dd>{snapshot.configuration?.source === "attendance" ? "Lấy từ bảng chấm công" : "Cập nhật thủ công"}</dd></div>
+              <div><dt>Theo bảng chấm công</dt><dd>{snapshot.configuration?.source === "attendance" ? "Bảng chấm công toàn công ty" : "—"}</dd></div>
+              <div><dt>Phòng ban áp dụng</dt><dd>{snapshot.configuration?.source === "attendance" ? template.departments?.filter(row => snapshot.configuration!.departmentIds.includes(row.id)).map(row => row.name).join(", ") || "Tất cả" : "—"}</dd></div>
+              <div><dt>Vị trí áp dụng</dt><dd>{snapshot.configuration?.source === "attendance" ? template.positions?.filter(row => snapshot.configuration!.positionIds.includes(row.id)).map(row => row.name).join(", ") || "Tất cả" : "—"}</dd></div>
+              <div><dt>Hình thức lương</dt><dd>{snapshot.configuration?.payrollMethod === "piecework" ? "Lương khoán" : "Lương ngày công"}</dd></div>
+              <div><dt>Hiển thị phiếu lương</dt><dd>{snapshot.configuration?.showPayslip === false ? "Không" : "Có"}</dd></div>
+              <div><dt>Liên kết bảng tổng hợp</dt><dd>{snapshot.configuration?.linkSummary === false ? "Không" : "Có"}</dd></div>
+              <div><dt>Ngày tạo</dt><dd>{createdAt ? timestamp.format(new Date(createdAt)) : "—"}</dd></div>
+              <div><dt>Tự động tạo vào ngày</dt><dd>{!snapshot.configuration?.autoCreate || snapshot.configuration.autoCreate.mode === "none" ? "—"
+                : snapshot.configuration.autoCreate.mode === "last_day" ? "Ngày cuối cùng của tháng"
+                  : `Ngày ${snapshot.configuration.autoCreate.day} — Bảng lương của tháng ${snapshot.configuration.autoCreate.month === "previous" ? "trước" : "hiện tại"}`}</dd></div>
+              <div className={styles.description}><dt>Mô tả</dt><dd>{snapshot.configuration?.description || "—"}</dd></div>
             </dl>
-          </section>
+          </details>
           <PayrollFormulaColumns columns={snapshot.columns} />
         </div>
-        <section className={styles.panel} aria-labelledby="payroll-template-history">
-          <h2 id="payroll-template-history">Lịch sử phiên bản</h2>
+        <details open className={styles.panel} aria-labelledby="payroll-template-history">
+          <summary><h2 id="payroll-template-history">Lịch sử hoạt động</h2></summary>
           <ol className={styles.history}>{versions.map((version) => (
             <li key={version.number}>
               <Link href={`${url}&version=${version.number}`} aria-current={version.number === snapshot.number ? "page" : undefined}>
                 <Clock size={17} aria-hidden="true" />
-                <span><strong>Phiên bản {version.number}</strong><time dateTime={version.createdAt}>{timestamp.format(new Date(version.createdAt))}</time></span>
+                <span className={styles.activityEntry}><span>{version.number === 1 ? "Đã tạo mới loại bảng lương" : "Đã cập nhật loại bảng lương"}</span><time dateTime={version.createdAt}>{timestamp.format(new Date(version.createdAt))}</time><small>Xem phiên bản {version.number}</small></span>
               </Link>
             </li>
           ))}</ol>
-        </section>
+        </details>
       </div>
       {creating && <PayrollCycleCreate template={template} currentYear={currentYear} onClose={() => setCreating(false)} />}
     </main>

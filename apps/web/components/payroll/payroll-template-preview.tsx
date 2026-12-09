@@ -6,7 +6,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { TwoFactorPanel } from "@/components/auth/two-factor-panel";
 import { FormSelect } from "@/components/ui/form-controls";
 import { Button, FormField, FormInput, ModalDialog, ResponsiveTable, ToolbarActions } from "@/components/ui/primitives";
-import { Plus, X } from "@/lib/icons";
+import { CaretDown, Plus, X } from "@/lib/icons";
 import {
   payrollAggregates, payrollSources, payrollSystems, payrollTemplatePath, pieceworkAmountKey,
   type PayrollColumn, type PayrollPreview, type PayrollSegment, type PayrollTemplateDetail, type PayrollTemplateDefaults
@@ -62,7 +62,9 @@ export function PayrollTemplatePreview({ mode, template, allowManualCode = true 
     keyword: template?.code.toUpperCase() ?? "", source: template ? "manual" : "attendance", departmentIds: [], positionIds: [],
     managerIds: [], followerIds: [], showPayslip: true, description: "", payrollMethod: "day_work"
   });
-  const [showPreview, setShowPreview] = useState(demo);
+  const showPreview = demo;
+  const [metadataOpen, setMetadataOpen] = useState(true);
+  const [columnsOpen, setColumnsOpen] = useState(true);
   const [columns, setColumns] = useState<DraftColumn[]>(() => snapshot
     ? snapshot.columns.map((column, index) => ({ ...column, id: index + 1 })) : demo ? exampleColumns : [emptyColumn]);
   const [segments, setSegments] = useState(demo ? exampleSegments : [emptySegment]);
@@ -172,7 +174,7 @@ export function PayrollTemplatePreview({ mode, template, allowManualCode = true 
 
   return (
     <main className={styles.workspace} aria-label="Loại bảng lương">
-      {(demo || template) && <header className={`${styles.header} ${styles.navigation}`}>
+      {(demo || (template && readOnly)) && <header className={`${styles.header} ${styles.navigation}`}>
         <Link className="secondary-button" href={payrollTemplatePath}>Danh sách mẫu</Link>
         {template && snapshot && (
           <ToolbarActions>
@@ -186,19 +188,27 @@ export function PayrollTemplatePreview({ mode, template, allowManualCode = true 
           </ToolbarActions>
         )}
       </header>}
-      <form onSubmit={calculate} className={styles.editorCanvas}>
+      <form onSubmit={calculate} className={styles.editorCanvas} onInvalidCapture={() => { setMetadataOpen(true); setColumnsOpen(true); }}>
         <fieldset className={styles.fields} disabled={busy || Boolean(verification)}>
           {!demo && (
             <section className={styles.panel} aria-labelledby="payroll-metadata">
-              <header className={`${styles.header} ${styles.editorSection}`}><h2 id="payroll-metadata">Thông tin chung</h2></header>
+              <header className={`${styles.header} ${styles.editorSection}`}><h2 id="payroll-metadata"><button type="button" aria-expanded={metadataOpen} aria-controls="payroll-metadata-fields" onClick={() => setMetadataOpen(!metadataOpen)}><CaretDown size={15} />Thông tin chung</button></h2>
+                {template && !readOnly && <details className={styles.formOptions}><summary aria-label="Thao tác mẫu bảng lương">⋯</summary><nav>
+                  <Link href={payrollTemplatePath}>Danh sách loại bảng lương</Link>
+                  <FormSelect ariaLabel="Phiên bản mẫu" menuLabel="Phiên bản mẫu" placeholder="Chọn phiên bản" floating value={String(snapshot?.number)}
+                    options={template.versions.map(({ number }) => ({ value: String(number), label: `Phiên bản ${number}` }))}
+                    onValueChange={number => router.push(`${payrollTemplatePath}?id=${template.id}&version=${number}`)} />
+                  <Button onClick={() => archiveDialog.current?.showModal()}>Ngừng sử dụng</Button>
+                </nav></details>}
+              </header>
               {readOnly && <p>{template?.archivedAt ? "Mẫu đã ngừng sử dụng." : "Đang xem phiên bản cũ."}</p>}
-              <div className={styles.metadata}>
+              <div id="payroll-metadata-fields" className={styles.metadata} hidden={!metadataOpen}>
                 <div className={styles.metadataRow}>
-                <FormField label="Mã loại bảng lương *" className={styles.floatingField}>
+                <FormField label={<>Mã loại bảng lương <em className={styles.required}>*</em></>} className={styles.floatingField}>
                   <FormInput ref={codeField} readOnly={Boolean(template) || !allowManualCode} maxLength={40} pattern="[A-Za-z][A-Za-z0-9_]{0,39}"
                     placeholder="Tự sinh khi lưu" value={code} onChange={(event) => setCode(event.target.value)} />
                 </FormField>
-                <FormField label="Tên bảng lương *" className={styles.floatingField}>
+                <FormField label={<>Tên bảng lương <em className={styles.required}>*</em></>} className={styles.floatingField}>
                   <FormInput ref={nameField} readOnly={readOnly} required maxLength={120} placeholder=" " value={name} onChange={(event) => setName(event.target.value)} />
                 </FormField>
                 </div>
@@ -211,18 +221,18 @@ export function PayrollTemplatePreview({ mode, template, allowManualCode = true 
           <fieldset ref={columnFields} className={`${styles.fields}${readOnly ? ` ${styles.readOnlyColumns}` : ""}`} disabled={readOnly}>
           <section className={styles.panel} aria-labelledby="payroll-columns">
             <header className={`${styles.header} ${styles.editorSection}`}>
-              {demo ? <h1 id="payroll-columns">Tính thử mẫu bảng lương</h1> : <h2 id="payroll-columns">Cấu hình danh sách cột</h2>}
+              {demo ? <h1 id="payroll-columns">Tính thử mẫu bảng lương</h1> : <h2 id="payroll-columns"><button type="button" aria-expanded={columnsOpen} aria-controls="payroll-column-fields" onClick={() => setColumnsOpen(!columnsOpen)}><CaretDown size={15} />Cấu hình danh sách cột</button></h2>}
             </header>
-            <p className={styles.hint}>Công thức dùng từ khóa cột và hàm IF, SUM, MIN, MAX, ROUND. Dùng THUC_LINH cho cột thực lĩnh, TONG_THUNHAP cho tổng thu nhập để tính cả kỳ trực tiếp.</p>
+            <div id="payroll-column-fields" className={styles.columnEditor} hidden={!columnsOpen}>
             <ResponsiveTable label="Các cột mẫu lương">
               <table className={styles.columns}>
                 <thead><tr><th>Cột</th><th>Giá trị cột *</th><th>Tiêu đề cột *</th><th>Từ khóa cột *</th><th>Cách tính (công thức/hằng số)</th><th>Giá trị của hàng tổng hợp khi tách dòng</th><th>Kiểu giá trị</th><th>Phiếu lương</th><th>Lương tổng hợp</th><th>Giá trị tổng hợp</th><th>Mô tả</th>{!readOnly && <th><span className={styles.hidden}>Thao tác</span></th>}</tr></thead>
                 <tbody>
                   {columns.map((column, index) => (
                     <tr key={column.id}>
-                      <th scope="row">{(index >= 26 ? "A" : "") + String.fromCharCode(65 + index % 26)}</th>
-                      <td><FormSelect ariaLabel={`Giá trị cột ${index + 1}`} menuLabel="Giá trị cột" placeholder="Chọn giá trị cột" floating
-                        defaultValue={column.source === "system" ? `system:${column.value}` : column.source}
+                      <th scope="row"><FormInput aria-label={`Cột ${index + 1}`} disabled value={(index >= 26 ? "A" : "") + String.fromCharCode(65 + index % 26)} /></th>
+                      <td><FormSelect ariaLabel={`Giá trị cột ${index + 1}`} menuLabel="Giá trị cột" placeholder="Chọn giá trị của cột" floating
+                        defaultValue={column.source === "import" && !column.key && !column.label ? "" : column.source === "system" ? `system:${column.value}` : column.source}
                         options={sourceOptions} onValueChange={(value) => {
                           const [source, variable] = value.split(":");
                           if (source === column.source && (source !== "system" || variable === column.value)) return;
@@ -230,8 +240,8 @@ export function PayrollTemplatePreview({ mode, template, allowManualCode = true 
                             ...(variable === pieceworkAmountKey && { aggregate: "sum", aggregateFormula: undefined }) });
                         }} />
                       </td>
-                      <td><FormInput aria-label={`Tiêu đề cột ${index + 1}`} required maxLength={100} value={column.label} onChange={(event) => updateColumn(column.id, { label: event.target.value })} /></td>
-                      <td><FormInput aria-label={`Từ khóa cột ${index + 1}`} required maxLength={40} pattern="[A-Za-z][A-Za-z0-9_]{0,39}" value={column.key} onChange={(event) => updateColumn(column.id, { key: event.target.value })} /></td>
+                      <td><FormInput aria-label={`Tiêu đề cột ${index + 1}`} required maxLength={100} placeholder="Tiêu đề cột" value={column.label} onChange={(event) => updateColumn(column.id, { label: event.target.value })} /></td>
+                      <td><FormInput aria-label={`Từ khóa cột ${index + 1}`} required maxLength={40} placeholder="NHẬP TỪ KHÓA" pattern="[A-Za-z][A-Za-z0-9_]{0,39}" value={column.key} onChange={(event) => updateColumn(column.id, { key: event.target.value })} /></td>
                       <td>
                         <FormInput aria-label={`Cách tính cột ${index + 1}`} disabled={column.source === "system" || column.source === "import"}
                           required maxLength={500} inputMode={column.source === "constant" ? "decimal" : "text"}
@@ -274,10 +284,10 @@ export function PayrollTemplatePreview({ mode, template, allowManualCode = true 
                 </tbody>
               </table>
             </ResponsiveTable>
-            {!readOnly && <div><Button onClick={addColumn} disabled={columns.length >= 50} icon={<Plus size={16} aria-hidden="true" />}>Thêm cột</Button></div>}
+            {!readOnly && <div><Button className={styles.addColumn} aria-label="Thêm cột" onClick={addColumn} disabled={columns.length >= 50} icon={<Plus size={16} aria-hidden="true" />} /></div>}
+            </div>
           </section>
           </fieldset>
-          {!demo && <Button onClick={() => setShowPreview(!showPreview)}>{showPreview ? "Đóng tính thử" : "Tính thử công thức"}</Button>}
           <section className={styles.panel} aria-labelledby="payroll-segments" hidden={!showPreview}>
             <fieldset className={styles.fields} disabled={!showPreview}>
             <header className={styles.header}>

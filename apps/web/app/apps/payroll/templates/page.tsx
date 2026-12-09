@@ -11,7 +11,6 @@ import styles from "@/components/payroll/payroll-template-preview.module.css";
 import { EmptyState, ErrorState, ToolbarActions } from "@/components/ui/primitives";
 import { UserFrame } from "@/components/user/user-frame";
 import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
-import { payrollCyclePath } from "@/lib/payroll-cycle";
 import { getPayrollTemplate, getPayrollTemplateCodePolicy, listPayrollTemplates } from "@/lib/payroll-template-actions";
 import { canManagePayroll, payrollTemplatePath } from "@/lib/payroll-template";
 
@@ -68,12 +67,7 @@ export default async function PayrollTemplatesPage({ searchParams }: { searchPar
           </section>
         </main>
       ) : (
-        <PayrollListLayout path={payrollTemplatePath} info={info} params={params} columns={templateColumns} actions={
-          <>
-            <Link href={payrollCyclePath}>Danh sách bảng lương</Link>
-            <Link href={`${payrollTemplatePath}?mode=preview`}>Tính thử mẫu</Link>
-          </>
-        }>
+        <PayrollListLayout path={payrollTemplatePath} info={info} params={params} columns={templateColumns} actions={null}>
           {failure?.verification ? <PayrollTemplateAccess status={failure.verification} /> :
             failure ? <ErrorState title={failure.error} /> :
             info.rows.length ? <PayrollTemplateTable rows={info.rows} columns={visibleListColumns(templateColumns, params.cols)} currentYear={currentYear} /> :

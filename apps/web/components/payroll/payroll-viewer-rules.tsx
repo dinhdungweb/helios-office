@@ -12,10 +12,10 @@ const tabs = [{ type: "employee", label: "Nhân sự" }, { type: "department", l
   { type: "jobTitle", label: "Chức vụ" }, { type: "permissionGroup", label: "Quyền" }] as const;
 const scopes = [{ value: "all", label: "Xem tất cả" }, { value: "company", label: "Xem theo công ty" },
   { value: "branch", label: "Xem theo chi nhánh" }, { value: "department", label: "Xem theo phòng ban" }];
-type Entry = PayrollViewerSubject & { name: string };
+type Entry = PayrollViewerSubject & { name: string; displayName?: string };
 function entries(options?: PayrollTemplateOptions): Entry[] {
   return options ? [
-    ...options.people.map(row => ({ type: "employee" as const, id: row.id, name: `${row.code} – ${row.fullName}` })),
+    ...options.people.map(row => ({ type: "employee" as const, id: row.id, name: `${row.code} – ${row.fullName}`, displayName: row.fullName })),
     ...options.departments.map(row => ({ type: "department" as const, ...row })), ...options.positions.map(row => ({ type: "position" as const, ...row })),
     ...(options.jobTitles ?? []).map(row => ({ type: "jobTitle" as const, ...row })), ...(options.permissionGroups ?? []).map(row => ({ type: "permissionGroup" as const, ...row }))
   ] : [];
@@ -48,7 +48,7 @@ function ViewerSubjects({ value, onChange, options, disabled, index }: {
     document.addEventListener("pointerdown", outside); document.addEventListener("keydown", escape, true);
     return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape, true); };
   }, [open]);
-  const names = new Map([...known, ...entries(options)].map(row => [key(row), row.name]));
+  const names = new Map([...known, ...entries(options)].map(row => [key(row), row.displayName ?? row.name]));
   const available = entries(result?.ok ? result.data : options).filter(row => row.type === tab && !value.some(selected => key(selected) === key(row))
     && row.name.toLocaleLowerCase("vi").includes(query.toLocaleLowerCase("vi")));
   return <div className={styles.peoplePicker} ref={anchor}>
@@ -78,8 +78,8 @@ export function PayrollViewerRules({ value, onChange, options, disabled }: {
   const update = (index: number, patch: Partial<PayrollViewerRule>) => onChange(rows.map((row, at) => at === index ? { ...row, ...patch } : row));
   return <div className={styles.viewerRules}>
     {rows.map((row, index) => <div key={index} className={styles.viewerRule}>
-      <div><label>Nhân sự có quyền xem</label><ViewerSubjects index={index} value={row.subjects} options={options} disabled={disabled} onChange={subjects => update(index, { subjects })} /></div>
-      <div><label>Xem theo</label><FormSelect ariaLabel={`Xem theo ${index + 1}`} menuLabel="Xem theo" placeholder="Chọn…" floating value={row.scope}
+      <div className={styles.viewerControl}><label>Nhân sự có quyền xem</label><ViewerSubjects index={index} value={row.subjects} options={options} disabled={disabled} onChange={subjects => update(index, { subjects })} /></div>
+      <div className={styles.viewerControl}><label>Xem theo</label><FormSelect ariaLabel={`Xem theo ${index + 1}`} menuLabel="Xem theo" placeholder="Chọn…" floating value={row.scope}
         disabled={disabled} options={scopes} onValueChange={scope => update(index, { scope: scope as PayrollViewerRule["scope"] })} /></div>
       <button type="button" disabled={disabled} aria-label={`Xóa quyền xem ${index + 1}`} onClick={() => onChange(rows.filter((_, at) => at !== index))}><X size={16} /></button>
     </div>)}

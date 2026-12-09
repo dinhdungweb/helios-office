@@ -86,7 +86,7 @@ export function PayrollTemplateGeneralFields({ value, onChange, disabled, initia
   const update = (patch: Partial<PayrollTemplateDefaults>) => onChange({ ...value, ...patch });
   const people = [...new Map([...initialPeople, ...(options?.people ?? [])].map(person => [person.id, person])).values()];
   return <>
-    <FormField label="Từ khóa đại diện *" className={styles.floatingField}>
+    <FormField label={<>Từ khoá đại diện <em className={styles.required}>*</em></>} className={styles.floatingField}>
       <FormInput value={value.keyword} required maxLength={64} placeholder=" " pattern="[A-Za-z_][A-Za-z0-9_]{0,63}"
         disabled={disabled} onChange={event => update({ keyword: event.currentTarget.value.toUpperCase() })} />
     </FormField>
@@ -101,7 +101,6 @@ export function PayrollTemplateGeneralFields({ value, onChange, disabled, initia
         options={options?.departments.map(row => ({ value: row.id, label: row.name })) ?? []} disabled={disabled || !options} />
       <AssignmentMultiSelect label="Vị trí áp dụng" value={value.positionIds} onChange={positionIds => update({ positionIds })}
         options={options?.positions.map(row => ({ value: row.id, label: row.name })) ?? []} disabled={disabled || !options} />
-      <small className={styles.hint}>Để trống phòng ban hoặc vị trí để lấy tất cả trong phạm vi được quản lý.</small>
     </>}
     {error && <div role="alert">{error} <Button onClick={() => { setError(""); setAttempt(attempt + 1); }}>Thử lại</Button></div>}
     <TemplatePeoplePicker label="Người quản lý" value={value.managerIds} people={people}

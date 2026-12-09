@@ -16,11 +16,11 @@ import styles from "./payroll-detail.module.css";
 type Menu = "import" | "actions";
 type Change = "lock" | "unlock" | "recalculate" | "delete" | "activity" | "members" | "layout" | "customize";
 
-export function PayrollCycleToolbarMenus({ id, name, status, canManage, hasTemplate, baseUrl, detailUrl, display, onUpload, children }: {
+export function PayrollCycleToolbarMenus({ id, name, status, canManage, hasTemplate, baseUrl, detailUrl, approvalUrl, display, onUpload, children }: {
   id: string; name: string; status: PayrollCycleSummary["status"];
   canManage: boolean; hasTemplate: boolean; baseUrl: PayrollCycleListUrl; detailUrl: PayrollCycleListUrl;
   display: ReturnType<typeof usePayrollCycleDisplay>;
-  onUpload: () => void; children: ReactNode;
+  approvalUrl?: PayrollCycleListUrl; onUpload: () => void; children: ReactNode;
 }) {
   const [open, setOpen] = useState<Menu | null>(null);
   const [documentsOpen, setDocumentsOpen] = useState(false);
@@ -123,19 +123,20 @@ export function PayrollCycleToolbarMenus({ id, name, status, canManage, hasTempl
       </div>}
     </div>}
     {children}
-    {canManage && <div className={styles.cycleActions}>
+    {(canManage || approvalUrl) && <div className={styles.cycleActions}>
       <button type="button" className={styles.actionToggle} aria-label="Thao tác khác" aria-expanded={open === "actions"}
         aria-controls={actionsId} onClick={(event) => toggle("actions", event.currentTarget)}>
         <CaretDown size={16} aria-hidden="true" />
       </button>
       {open === "actions" && <div id={actionsId} className={styles.actionMenu} role="group" aria-label="Thao tác khác">
-        {display.sections.map((items) => <div className={styles.actionGroup} key={items[0]}>
+        {canManage && display.sections.map((items) => <div className={styles.actionGroup} key={items[0]}>
           {items.map((key) => <div key={key}>{actions[key]}</div>)}
         </div>)}
         <div className={styles.actionGroup}>
-          <button type="button" disabled={!display.ready} onClick={() => mutate("customize")}>
+          {approvalUrl && <Link href={approvalUrl} prefetch={false} scroll={false} onClick={close}>Quy trình duyệt</Link>}
+          {canManage && <button type="button" disabled={!display.ready} onClick={() => mutate("customize")}>
             <MagicWand size={16} aria-hidden="true" /> Tùy chỉnh
-          </button>
+          </button>}
         </div>
       </div>}
     </div>}

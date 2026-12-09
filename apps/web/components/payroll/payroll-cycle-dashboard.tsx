@@ -1,11 +1,11 @@
-import { EmptyState } from "@/components/ui/primitives";
 import { ChartLineUp, CurrencyDollar, Users, Wallet } from "@/lib/icons";
 import { formatPayrollAmount, type PayrollCycleItems, type PayrollCycleSummary } from "@/lib/payroll-cycle";
 import styles from "./payroll-detail.module.css";
 
-const number = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
-const axisNumber = new Intl.NumberFormat("vi-VN", { notation: "compact", maximumFractionDigits: 1 });
-const percent = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1, signDisplay: "exceptZero" });
+const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+const axisNumber = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+const percent = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1, signDisplay: "exceptZero" });
+const dashboardAmount = (value: string) => formatPayrollAmount(value).replace(/[.,]/g, separator => separator === "." ? "," : ".");
 const monthLabel = (month: string) => `${month.slice(5, 7)}/${month.slice(0, 4)}`;
 
 type Point = { label: string; value: number; display: string; currency?: string };
@@ -38,13 +38,13 @@ function Plot({ title, points }: { title: string; points: Point[] }) {
 
 function Chart({ title, points }: { title: string; points: Point[] }) {
   const currencies = new Set(points.map(({ currency }) => currency));
-  return <section className={`${styles.panel} ${styles.dashboardChart}`}>
-    <h2>{title}</h2>
+  return <details open className={`${styles.panel} ${styles.dashboardChart}`}>
+    <summary><h2>{title}</h2></summary>
     {points.length ? [...currencies].map((currency) => <div key={currency ?? "all"}>
       {currencies.size > 1 && <p className={styles.chartCurrency}>{currency}</p>}
       <Plot title={title} points={points.filter((point) => point.currency === currency)} />
-    </div>) : <EmptyState title="Chưa có dữ liệu" />}
-  </section>;
+    </div>) : <p className={styles.chartEmpty}>Chưa có dữ liệu</p>}
+  </details>;
 }
 
 function relatedCycles(cycle: PayrollCycleSummary, all: PayrollCycleSummary[]) {
@@ -87,7 +87,7 @@ export function PayrollCycleDashboard({ cycle, data, history }: {
   const points = related.flatMap(({ month: period, totals, calculated }) => totals.map(({ amount, currency }) => ({
     month: period, count: period === month ? data.summaries.currency.find((row) => row.currency === currency)?.count ?? 0
       : totals.length === 1 ? calculated : 0,
-    label: monthLabel(period), value: Number(amount), display: formatPayrollAmount(amount), currency
+    label: monthLabel(period), value: Number(amount), display: dashboardAmount(amount), currency
   })));
   const currentCount = related.filter((item) => item.totals.length).map((item) => ({
     label: monthLabel(item.month), value: item.count, display: number.format(item.count)
@@ -101,36 +101,36 @@ export function PayrollCycleDashboard({ cycle, data, history }: {
   }).filter((point): point is Point & typeof points[number] => point !== null);
 
   return <div className={styles.stack}>
-    <section className={styles.panel}>
-      <h2>Tổng quan lương</h2>
+    <details open className={styles.panel}>
+      <summary><h2>Tổng quan lương</h2></summary>
       <div className={styles.dashboardOverview}>
         <div className={styles.dashboardMetrics}>
           <div><Wallet size={23} aria-hidden="true" /><div>
             {data.summaries.currency.map(({ currency, net }) => {
               const prior = previous?.totals.find((item) => item.currency === currency);
               const delta = prior && Number(prior.amount) ? (Number(net) - Number(prior.amount)) / Math.abs(Number(prior.amount)) * 100 : null;
-              return <strong key={currency}>{formatPayrollAmount(net)} <small>{currency}</small>
+              return <strong key={currency}>{dashboardAmount(net)} {currency !== "VND" && <small>{currency}</small>}
                 {delta !== null && <small>{percent.format(delta)}%</small>}</strong>;
             })}
             {!currencies.size && <strong>—</strong>}<span>Tổng lương kỳ này</span>
           </div></div>
           <div><Users size={23} aria-hidden="true" /><div><strong>{number.format(count)}</strong><span>Số nhân sự</span></div></div>
           <div><CurrencyDollar size={23} aria-hidden="true" /><div>
-            {data.summaries.currency.map(({ currency, count, net }) => <strong key={currency}>{number.format(Number(net) / count)} <small>{currency}</small></strong>)}
+            {data.summaries.currency.map(({ currency, count, net }) => <strong key={currency}>{number.format(Number(net) / count)} {currency !== "VND" && <small>{currency}</small>}</strong>)}
             {!currencies.size && <strong>—</strong>}<span>Lương / nhân sự</span>
           </div></div>
           <div><ChartLineUp size={23} aria-hidden="true" /><div>
-            {data.summaries.currency.map(({ currency, net }) => <strong key={currency}>{number.format(Number(net) * 12)} <small>{currency}</small></strong>)}
+            {data.summaries.currency.map(({ currency, net }) => <strong key={currency}>{number.format(Number(net) * 12)} {currency !== "VND" && <small>{currency}</small>}</strong>)}
             {!currencies.size && <strong>—</strong>}<span>Lương năm (run-rate)</span>
           </div></div>
         </div>
         {previous && <p>So với kỳ {monthLabel(previousMonth)}</p>}
       </div>
-    </section>
+    </details>
     <div className={styles.dashboardCharts}>
-      <section className={`${styles.panel} ${styles.dashboardChart}`}><h2>Cơ cấu lương</h2><EmptyState title="Chưa cấu hình cột cơ cấu lương" /></section>
+      <details open className={`${styles.panel} ${styles.dashboardChart}`}><summary><h2>Cơ cấu lương</h2></summary><p className={styles.chartEmpty}>Chưa có dữ liệu</p></details>
       {groups.map((group) => <Chart key={group.name} title={group.name} points={group.rows.map((row) => ({
-        label: showCurrency(row.label, row.currency), value: Number(row.net), display: formatPayrollAmount(row.net), currency: row.currency
+        label: showCurrency(row.label, row.currency), value: Number(row.net), display: dashboardAmount(row.net), currency: row.currency
       }))} />)}
       <Chart title="Biến động tổng lương theo kỳ" points={points} />
       <Chart title="Biến động nhân sự theo kỳ" points={currentCount} />

@@ -9,12 +9,12 @@ export function PayrollFormulaColumns({ columns, includeEmployee = false }: { co
     ...columns
   ] : columns;
   return (
-    <section className={styles.panel}>
-      <h2>Cấu hình các cột</h2>
+    <details open className={styles.panel}>
+      <summary><h2>Cấu hình các cột</h2></summary>
       <ResponsiveTable label="Cấu hình các cột">
         <table className={styles.grid}>
           <thead><tr><th>Cột</th><th>Tiêu đề cột</th><th>Từ khóa cột</th><th>Loại</th><th>Cách tính (công thức/hằng số)</th>
-            <th>Giá trị của hàng tổng hợp khi tách dòng</th><th>Lương tổng hợp</th><th>Phiếu lương</th><th>Giá trị tổng hợp</th><th>Mô tả</th></tr></thead>
+            <th>Giá trị của hàng tổng hợp khi tách dòng</th>{includeEmployee ? <><th>Lương tổng hợp</th><th>Phiếu lương</th></> : <><th>Phiếu lương</th><th>Lương tổng hợp</th></>}<th>Giá trị tổng hợp</th><th>Mô tả</th></tr></thead>
           <tbody>{displayed.map((column, index) => (
             <tr key={`${column.key}-${index}`}>
               <th scope="row">{payrollColumnLetter(index)}</th>
@@ -24,12 +24,12 @@ export function PayrollFormulaColumns({ columns, includeEmployee = false }: { co
               <td>{column.source === "system" ? payrollSystems.find(({ value }) => value === column.value)?.label : column.value}</td>
               <td>{column.aggregateFormula || (column.aggregate === "sum" ? "Tổng các giá trị hàng" : column.aggregate === "last"
                 ? "Giá trị của hàng cuối cùng" : payrollAggregates.find(({ value }) => value === column.aggregate)?.label)}</td>
-              <td>{column.showInSummary === false ? "Ẩn" : "Hiện"}</td><td>{column.showOnPayslip ? "Hiện" : "Ẩn"}</td>
+              {includeEmployee ? <><td>{column.showInSummary === false ? "Ẩn" : "Hiện"}</td><td>{column.showOnPayslip ? "Hiện" : "Ẩn"}</td></> : <><td>{column.showOnPayslip ? "Hiện" : "Ẩn"}</td><td>{column.showInSummary === false ? "Ẩn" : "Hiện"}</td></>}
               <td>{includeEmployee && index < payrollIdentityColumns.length ? "—" : payrollAggregates.find(({ value }) => value === (column.summaryAggregate ?? "sum"))?.label}</td><td>{column.description}</td>
             </tr>
           ))}</tbody>
         </table>
       </ResponsiveTable>
-    </section>
+    </details>
   );
 }

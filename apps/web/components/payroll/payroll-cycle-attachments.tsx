@@ -3,8 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type Ref } from "react";
 import { TwoFactorPanel } from "@/components/auth/two-factor-panel";
-import { Button, EmptyState, FormField, FormInput, ModalDialog, ResponsiveTable } from "@/components/ui/primitives";
-import { FileDownload, Paperclip } from "@/lib/icons";
+import { ModalDialog, ResponsiveTable } from "@/components/ui/primitives";
+import { FileDownload } from "@/lib/icons";
 import type { PayrollAttachment } from "@/lib/payroll-cycle";
 import { getTwoFactorStatus, type TwoFactorStatus } from "@/lib/two-factor-actions";
 import styles from "./payroll-detail.module.css";
@@ -90,24 +90,9 @@ export function PayrollCycleDirectAttachment({ id, inputRef }: { id: string; inp
   </>;
 }
 
-export function PayrollCycleAttachments({ id, files, canManage }: { id: string; files: PayrollAttachment[]; canManage: boolean }) {
-  const { busy, error, success, upload, verification, clearVerification } = usePayrollCycleAttachmentUpload(id);
-  return <section className={styles.panel}>
-    <h2>Đính kèm</h2>
-    {canManage && <form className={styles.attachmentForm} onSubmit={(event) => {
-      event.preventDefault();
-      if (!verification) void upload(event.currentTarget);
-    }} hidden={Boolean(verification)}>
-      <FormField label="Chọn tài liệu" helpText="Word, Excel, PDF, JPEG, PNG hoặc WebP. Tối đa 10 MB.">
-        <FormInput type="file" name="file" required disabled={busy} accept={attachmentTypes} />
-      </FormField>
-      <Button type="submit" variant="primary" isLoading={busy}><Paperclip size={16} aria-hidden="true" /> Thêm tài liệu</Button>
-    </form>}
-    {verification && <div className={styles.mutationBody}>
-      <TwoFactorPanel mode="login" status={verification} onDone={clearVerification} />
-    </div>}
-    {error && <p className={styles.attachmentFeedback} role="alert">{error}</p>}
-    {success && <p className={styles.attachmentFeedback} role="status">Đã thêm tài liệu.</p>}
+export function PayrollCycleAttachments({ files }: { id: string; files: PayrollAttachment[]; canManage: boolean }) {
+  return <details open className={styles.panel}>
+    <summary><h2>Đính kèm</h2></summary>
     {files.length ? <ResponsiveTable label="Tài liệu của kỳ lương">
       <table className={styles.grid}>
         <thead><tr><th>Tên tài liệu</th><th>Ngày thêm</th><th className={styles.number}>Dung lượng</th><th>Thao tác</th></tr></thead>
@@ -120,6 +105,6 @@ export function PayrollCycleAttachments({ id, files, canManage }: { id: string; 
           </a></td>
         </tr>)}</tbody>
       </table>
-    </ResponsiveTable> : <EmptyState title="Chưa có tài liệu đính kèm" />}
-  </section>;
+    </ResponsiveTable> : <div className={styles.attachmentEmpty}><FileDownload size={30} aria-hidden="true" /><span>Bạn không có file đính kèm nào</span></div>}
+  </details>;
 }

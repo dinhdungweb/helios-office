@@ -16,6 +16,7 @@ type Props = {
   id: string;
   name: string;
   status: PayrollCycleSummary["status"];
+  source?: "manual" | "attendance";
   active: string;
   currentTab: string;
   baseUrl: PayrollCycleListUrl;
@@ -28,7 +29,7 @@ type Props = {
   children: ReactNode;
 };
 
-export function PayrollCycleWorkspace({ id, name, status, active, currentTab, baseUrl, mode, canExport, hasTemplate, hasPiecework, showPayslip, approval, children }: Props) {
+export function PayrollCycleWorkspace({ id, name, source, status, active, currentTab, baseUrl, mode, canExport, hasTemplate, hasPiecework, showPayslip, approval, children }: Props) {
   const display = usePayrollCycleDisplay();
   const [compact, setCompact] = useState(false);
   const [pinned, setPinned] = useState(false);
@@ -79,7 +80,7 @@ export function PayrollCycleWorkspace({ id, name, status, active, currentTab, ba
             {payrollDetailTabs.find(({ value }) => value === tab)?.name}
           </Link>
         ))}{hasPiecework && <Link href={payrollCycleDetailUrl(baseUrl, id, "piecework")} scroll={false} prefetch={false}
-          className={active === "piecework" ? styles.currentTab : undefined} aria-current={active === "piecework" ? "page" : undefined}>Sản lượng</Link>}{approval?.required && <Link href={payrollCycleDetailUrl(baseUrl, id, "approval")} scroll={false} prefetch={false}
+          className={active === "piecework" ? styles.currentTab : undefined} aria-current={active === "piecework" ? "page" : undefined}>Sản lượng</Link>}{active === "approval" && <Link href={payrollCycleDetailUrl(baseUrl, id, "approval")} scroll={false} prefetch={false}
           className={active === "approval" ? styles.currentTab : undefined} aria-current={active === "approval" ? "page" : undefined}>
           Quy trình duyệt
         </Link>}</nav>
@@ -92,16 +93,17 @@ export function PayrollCycleWorkspace({ id, name, status, active, currentTab, ba
             change={{ operation: "send-payslips", id, name }}>Gửi phiếu lương</PayrollCycleMutationAction>}
           {mode !== "full" && <Link href={fullUrl} prefetch={false} title="Mở chi tiết toàn trang"><ArrowSquareOut size={16} aria-hidden="true" /> Chi tiết</Link>}
           <PayrollCycleToolbarMenus id={id} name={name} status={status} canManage={canExport} hasTemplate={hasTemplate}
+            approvalUrl={approval?.required ? payrollCycleDetailUrl(baseUrl, id, "approval") : undefined}
             baseUrl={baseUrl} detailUrl={payrollCycleDetailUrl(baseUrl, id, currentTab)} display={display} onUpload={() => {
             const input = attachmentInput.current;
             if (!input || input.disabled) return;
             input.value = "";
             input.click();
           }}>
-            {canExport && active === "items" && <button type="button" onClick={() => void download()} disabled={exporting}>
+            {canExport && <button type="button" onClick={() => void download()} disabled={exporting}>
               <Export size={16} aria-hidden="true" /> {exporting ? "Đang xuất…" : "Export"}
             </button>}
-            {active === "items" && <>
+            {<>
               <button type="button" aria-pressed={compact} onClick={() => setCompact((value) => !value)}>
                 <List size={16} aria-hidden="true" /> Mật độ
               </button>
@@ -109,15 +111,16 @@ export function PayrollCycleWorkspace({ id, name, status, active, currentTab, ba
                 <Pin size={16} aria-hidden="true" /> Ghim nhân sự
               </button>
             </>}
-            {canExport && status === "draft" && active === "items" && <button type="button" onClick={() => setAdding(true)}>
+            {canExport && status === "draft" && <button type="button" onClick={() => setAdding(true)}>
               <Users size={16} aria-hidden="true" /> Thêm người
             </button>}
           </PayrollCycleToolbarMenus>
-          <Link className={styles.iconAction} href={baseUrl} scroll={false} aria-label="Đóng chi tiết bảng lương"><X size={19} /></Link>
+          {mode !== "full" && <Link className={styles.iconAction} href={baseUrl} scroll={false} aria-label="Đóng chi tiết bảng lương"><X size={19} /></Link>}
         </div>
       </div>
       {canExport && hasTemplate && <PayrollCalculationStatus cycleId={id} />}
       <div className={styles.cycleBody}>
+        {active === "items" && source === "attendance" && <p className={styles.cycleNotice}>Để cập nhật dữ liệu mới nhất của nhân sự ở bảng lương, hãy tính toán lại chấm công của nhân sự ở tháng tương ứng.</p>}
         {error && <p className={styles.actionError} role="alert">{error}</p>}
         {canExport && <PayrollCycleDirectAttachment id={id} inputRef={attachmentInput} />}
         {children}

@@ -1697,3 +1697,9 @@ Phản hồi user: launcher Nhân sự mở Báo cáo. Đã xác nhận Trial m�
 Safari QA3100 đã kiểm tra lại quyền xem/cột định danh trong chi tiết kỳ, picker không trùng, đầy đủ 5 tab. Cửa sổ 574px/zoom115% phát hiện và sửa cuộn ngang toàn trang, menu người xem định vị sai và hai thanh cuộn; bảng tự cuộn đến cột cuối, menu mở không nhảy trang/cắt nội dung, một thanh cuộn. Escape/HỦY BỎ đạt, không ghi nghiệp vụ trong lượt này; zoom/cửa sổ đã khôi phục. Chuẩn bị tích hợp main AT-31 trước phát hành, chưa tuyên bố đã deploy.
 
 Chốt trước phát hành: đã gộp main AT-31, 21 UIpolicy/build web/types/lint0lỗi81warning/audit strict đạt. Root đồng bộ patch lương riêng và API/web types đạt; giữ env/dirty khác. Chờ pushmain, DEPLOY_OK và smoke production.
+
+09/12 11:30: main f8b0d21 DEPLOY_OK11:27:33, cả3revision khớp/healthup. Safari production mở/hủy form mới, bộ chọn người xem/phạm vi/lịch và bảng tổng hợp đạt; danh sách vẫn0mẫu, không ghi lương thật. Hậu kiểm lưu local, không pushdocs-only.
+
+## 2026-12-09 — PY-03/04/06/20 hiệu chỉnh UI theo Trial
+
+Sau phản hồi giao diện dư, mở lại Trial Admin form mẫu/chi tiết/hộp tạo kỳ và cả5tab kỳ1905. Sửa hộp tạo chỉ chọn tháng, form mẫu bỏ hướng dẫn kỹ thuật/tính thử dư, chi tiết đúng thứ tự và toolbar, trạng thái trống/thu gọn/tổng hợp/dashboard, bỏ file native khỏi Đính kèm. Safari QA tạo kỳ01/2027 một trường và xác nhận kế thừa v2; 574px/zoom115%, menu/scroll/footer/Hủy đạt. Chưa push/deploy tại mốc ghi; xem test-reports/2026-12-09-payroll-ui-trial-correction.md.
