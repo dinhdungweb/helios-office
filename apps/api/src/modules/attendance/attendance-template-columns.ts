@@ -1,0 +1,28 @@
+export const ATTENDANCE_TEMPLATE_COLUMNS = [
+  {key:"department",label:"Phòng ban"},{key:"departmentParent",label:"Phòng ban cha"},{key:"departmentFull",label:"Phòng ban đầy đủ"},
+  {key:"jobTitle",label:"Chức vụ"},{key:"position",label:"Vị trí"},{key:"dates",label:"Ngày chấm công"},
+  {key:"lateDays",label:"Đi muộn"},{key:"earlyDays",label:"Về sớm"},{key:"missingDays",label:"Quên chốt"},
+  {key:"absentDays",label:"Nghỉ không lý do"},{key:"daysOff",label:"Nghỉ"},{key:"workUnits",label:"Công ca"},
+  {key:"overtimeHours",label:"Làm thêm"},{key:"mealUnits",label:"Công ăn"},{key:"totalUnits",label:"Công tổng"},
+  {key:"standardUnits",label:"Công chuẩn"},{key:"actualUnits",label:"Công thực tế"},{key:"workedHours",label:"Giờ thực tế"}
+] as const;
+export const DEFAULT_ATTENDANCE_TEMPLATE_COLUMNS = ["department","position","dates","totalUnits"];
+export type TemplateViewerRule={employeeId:string;mode:"all"|"company"|"branch"|"department"};
+export function parseTemplateViewerRules(value:unknown):TemplateViewerRule[]{
+  return Array.isArray(value)?value.filter((x):x is TemplateViewerRule=>Boolean(x&&typeof x==="object"&&typeof x.employeeId==="string"&&["all","company","branch","department"].includes(x.mode))):[];
+}
+export type TemplateDepartment={id:string;name:string;parentId:string|null;permissionStructure:string};
+export function templateDepartmentPath(id:string,departments:TemplateDepartment[]){
+  const map=new Map(departments.map(d=>[d.id,d])),path:TemplateDepartment[]=[],seen=new Set<string>();
+  let current=map.get(id);
+  while(current&&!seen.has(current.id)){seen.add(current.id);path.unshift(current);current=current.parentId?map.get(current.parentId):undefined;}
+  return path;
+}
+export function templateViewerDepartmentIds(own:string,mode:TemplateViewerRule["mode"],departments:TemplateDepartment[]){
+  if(mode==="all")return null;
+  if(mode==="department")return [own];
+  const path=templateDepartmentPath(own,departments);
+  const boundary=[...path].reverse().find(d=>mode==="company"?d.permissionStructure==="company":["company","branch"].includes(d.permissionStructure));
+  const root=boundary?.id??path[0]?.id??own;
+  return departments.filter(d=>templateDepartmentPath(d.id,departments).some(a=>a.id===root)).map(d=>d.id);
+}

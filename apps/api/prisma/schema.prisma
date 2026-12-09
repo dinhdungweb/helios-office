@@ -2357,6 +2357,12 @@ model AttendanceTemplate {
   positionIds     String[] @default([])
   jobTitleIds     String[] @default([])
   viewerIds       String[] @default([])
+  displayColumns String[] @default([])
+  viewerRules Json @default("[]")
+  includeSecondary Boolean @default(false)
+  calculationFrom String?
+  formulaRows Json @default("[]")
+  standardRules Json @default("[]")
   mealShiftFormula String @default("0")
   mealOvertimeFormula String @default("0")
   description     String   @default("")

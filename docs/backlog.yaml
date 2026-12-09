@@ -892,15 +892,15 @@ modules:
       - id: AT-26
         title: Mẫu bảng chấm công (đối tượng, chu kỳ công, người xem, tách dòng)
         phase: 5
-        api: ["GET /attendance-templates", "GET /attendance-templates/options", "POST /attendance-templates", "PATCH /attendance-templates/:id", "GET /attendance-templates/:id/report"]
+        api: ["GET /attendance-templates", "GET /attendance-templates/options", "GET /attendance-templates/:id", "POST /attendance-templates", "POST /attendance-templates/status", "PATCH /attendance-templates/:id", "GET /attendance-templates/:id/report"]
         status: partial
-        note: "Mẫu lưu DB có đối tượng/chu kỳ/người xem. 09/12 đối chiếu lại Trial: UI tạo/sửa toàn màn hình hai tab, roster theo bộ lọc và thanh lưu cuối trang; còn công thức chung/tách dòng theo vị trí/mức lương và các thiết lập mở rộng."
+        note: "09/12 khảo sát lại Trial/Safari theo từng trang: danh sách/chọn dòng/menu/trạng thái/nhân bản/XLSX, form nhãn nổi, cột/viewer modes/kiêm nhiệm/tháng tính lại, công chuẩn riêng11cách nối DB/API/scope/audit. QA lưu/mở lại240phút khớp nguồn và27công chuẩn,100/150%/menu/lịch đạt. Còn tách dòng/làm tròn giờ chốt/OT, đủ cột và công cụ vận hành báo cáo; xem docs/test-reports/2026-12-09-attendance-trial-survey.md. Không đồng nghĩa đã nghiệm thu production hoặc tương đương toàn bộ Trial."
         depends: [AT-16]
       - id: AT-27
         title: Công thức chấm công tuỳ biến (cấp ca / ngày / tháng, từ khoá của engine)
         phase: 5
         status: partial
-        note: Dùng chung bộ máy công thức với lương (PY-05, PY-06). Phase 2 chỉ tính sẵn các đại lượng gốc làm từ khoá
+        note: "09/12 dùng interpreter lương có whitelist cho mẫu: SHIFTS/DATES/OVERTIMES/MONTH, formula/column/constant, số/chữ, Hiện/Ẩn/tên cột tháng, dependency/cycle/runtime-null và tổng hợp bảng con; công chuẩn công thức theo nhóm. Còn các bảng đơn từ, đủ từ khóa Trial/SUMIFS/range và áp dụng vào nguồn công chính thức. Không ghi đè AttendanceDay/payroll bằng công thức báo cáo."
         depends: [AT-11, PY-05]
       - id: AT-28
         title: Cài đặt chấm công kiểu 1Office (giới hạn sửa/tạo phân ca, muộn theo giây, tách giờ qua ngày, ngày liên tiếp không cần chốt)

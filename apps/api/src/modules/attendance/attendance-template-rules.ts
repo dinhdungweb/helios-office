@@ -25,3 +25,10 @@ export function attendanceTemplateSubjects(subject: TemplateSubjects): Prisma.Em
   if (subject.jobTitleIds.length) filters.push({jobTitleId:{in:subject.jobTitleIds}});
   return filters.length ? { [subject.matchMode === "or" ? "OR" : "AND"]: filters } : {};
 }
+
+export function attendanceTemplateSubjectsForPeriod(subject:TemplateSubjects&{includeSecondary?:boolean},from:string,to:string):Prisma.EmployeeWhereInput{
+  const primary=attendanceTemplateSubjects(subject);
+  if(!subject.includeSecondary||subject.subjectMode!=="criteria"||!subject.departmentIds.length)return primary;
+  const secondary={payrollSecondaryAssignments:{some:{departmentId:{in:subject.departmentIds},startsOn:{lte:new Date(to)},OR:[{endsOn:null},{endsOn:{gte:new Date(from)}}]}}} satisfies Prisma.EmployeeWhereInput;
+  return subject.matchMode==="or"?{OR:[primary,secondary]}:{AND:[{OR:[{departmentId:{in:subject.departmentIds}},secondary]},...(subject.positionIds.length?[{positionId:{in:subject.positionIds}}]:[]),...(subject.jobTitleIds.length?[{jobTitleId:{in:subject.jobTitleIds}}]:[])]};
+}

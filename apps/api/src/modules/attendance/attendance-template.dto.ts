@@ -1,10 +1,39 @@
-import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from "class-validator";
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateNested, IsUUID, ArrayMinSize } from "class-validator";
+import {Type} from "class-transformer";
+import {ATTENDANCE_TEMPLATE_COLUMNS} from "./attendance-template-columns";
 import { ListQueryDto } from "../../common/pagination/list-query";
+import {TEMPLATE_STANDARD_MODES} from "./attendance-template-standards";
 export class AttendanceTemplateQueryDto extends ListQueryDto {
   @IsOptional() @IsIn(["active","inactive","all"]) status?: "active"|"inactive"|"all";
 }
 export class AttendanceTemplateReportDto extends ListQueryDto {
   @Matches(/^\d{4}-(0[1-9]|1[0-2])$/) month!: string;
+}
+export class AttendanceTemplateViewerDto {
+  @IsString() @MinLength(1) employeeId!:string;
+  @IsIn(["all","company","branch","department"]) mode!:"all"|"company"|"branch"|"department";
+}
+export class AttendanceTemplateStatusDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100) @IsUUID("4",{each:true}) ids!:string[];
+  @IsBoolean() active!:boolean;
+}
+export class AttendanceTemplateFormulaDto {
+  @IsIn(["SHIFTS","DATES","OVERTIMES","MONTH"]) scope!:"SHIFTS"|"DATES"|"OVERTIMES"|"MONTH";
+  @IsIn(["formula","column","constant"]) kind!:"formula"|"column"|"constant";
+  @Matches(/^[A-Z][A-Z0-9_]{0,39}$/) key!:string;
+  @IsString() @MinLength(1) @MaxLength(200) label!:string;
+  @IsString() @MinLength(1) @MaxLength(500) expression!:string;
+  @IsIn(["number","text"]) result!:"number"|"text";
+  @IsBoolean() personal!:boolean;
+  @IsBoolean() company!:boolean;
+  @IsString() @MaxLength(1000) description!:string;
+  @IsOptional() @IsString() @MaxLength(200) displayLabel?:string;
+}
+export class AttendanceTemplateStandardDto {
+  @IsIn(TEMPLATE_STANDARD_MODES) mode!:(typeof TEMPLATE_STANDARD_MODES)[number];
+  @IsString() @MaxLength(500) expression!:string;
+  @IsArray() @ArrayMaxSize(500) @IsString({each:true}) departmentIds!:string[];
+  @IsArray() @ArrayMaxSize(500) @IsString({each:true}) positionIds!:string[];
 }
 export class AttendanceTemplateDto {
   @IsString() @MinLength(1) @MaxLength(200) name!: string;
@@ -21,6 +50,12 @@ export class AttendanceTemplateDto {
   @IsArray() @ArrayMaxSize(500) @IsString({each:true}) positionIds!: string[];
   @IsArray() @ArrayMaxSize(500) @IsString({each:true}) jobTitleIds!: string[];
   @IsArray() @ArrayMaxSize(500) @IsString({each:true}) viewerIds!: string[];
+  @IsOptional() @IsArray() @ArrayMaxSize(50) @IsIn(ATTENDANCE_TEMPLATE_COLUMNS.map(x=>x.key),{each:true}) displayColumns?:string[];
+  @IsOptional() @IsArray() @ArrayMaxSize(500) @ValidateNested({each:true}) @Type(()=>AttendanceTemplateViewerDto) viewerRules?:AttendanceTemplateViewerDto[];
+  @IsOptional() @IsBoolean() includeSecondary?:boolean;
+  @IsOptional() @Matches(/^20\d{2}-(0[1-9]|1[0-2])$/) calculationFrom?:string|null;
+  @IsOptional() @IsArray() @ArrayMaxSize(100) @ValidateNested({each:true}) @Type(()=>AttendanceTemplateFormulaDto) formulaRows?:AttendanceTemplateFormulaDto[];
+  @IsOptional() @IsArray() @ArrayMaxSize(100) @ValidateNested({each:true}) @Type(()=>AttendanceTemplateStandardDto) standardRules?:AttendanceTemplateStandardDto[];
   @IsString() @MaxLength(500) mealShiftFormula!: string;
   @IsString() @MaxLength(500) mealOvertimeFormula!: string;
   @IsString() @MaxLength(4000) description!: string;

@@ -2,6 +2,15 @@
 
 File này dùng để theo dõi tiến độ triển khai Helios Office: đã làm gì, đang ở trạng thái nào, còn phần nào cần làm tiếp.
 
+## 2026-12-09 — AT-26/27: khảo sát lại, ưu tiên trang mẫu bảng công
+
+- Tiếp17:35–17:55 đã đối chiếu lại Trial hai trang còn lại: Công ăn ba tab/control/count/cột ghim/Settings→ca; Tự động danh sách/menu, hộp sửa nhỏ4trường khác hộp tạo nhiều người. Sửa month picker, cột thứ/ngày và ghim báo cáo mẫu, dialog sửa tự động riêng/readonly/contextmenu/page selector/Import submenu; tạo qua+ lần hai trở lại1dòng sau hủy16dòng. Safari100/150% và Escape đạt. Excel tải quaSafari kiểm độc lập0.5/27/240; công thức QA meal240phút cho1/0/1 ở ba tab. Chưa đóng các giới hạn nghiệp vụ/cấu hình hoặc xác nhận production.
+
+- Safari Trial Admin: danh sách/menu/chọn dòng, form, từ điển và công thức, Hiện/Ẩn/tên cột, 11 cách tính công chuẩn, tooltip làm tròn và cấu hình mở rộng; không lưu Trial.
+- Nối DB/API/audit/guard cho trạng thái hàng loạt, đọc mẫu/nhân bản, cột/người xem/kiêm nhiệm/tháng tính lại, công thức bốn cấp và công chuẩn riêng. Shared controls, nhãn nổi; sửa menu bị cắt và lịch tự mở lại do label lồng nút.
+- Safari QA riêng3150/4150: đổi trạng thái/khôi phục count, nhân bản/hủy, lưu/mở lại tổng phút **240** khớp nguồn DB, công chuẩn **27**, nhiều cột giữ lựa chọn, lịch đóng đúng, form100/150% giữ thanh lưu/hủy và cuộn bảng. Không ghi công/payroll production. [Phạm vi và giới hạn](test-reports/2026-12-09-attendance-trial-survey.md).
+- Chưa xong: tách dòng/làm tròn giờ chốt/OT, các bảng/từ khóa công thức khác, công cụ vận hành báo cáo, toàn bộ cột/quyền; nghiệm thu riêng Công ăn và Tự động chấm công. Item giữ partial; chưa xác nhận production của bản sửa này.
+
 ## 2026-12-09 — AT-36/37/38: Menu Chấm công và báo cáo bổ sung
 
 - Đối chiếu Trial Admin trang Chấm công và ảnh menu 4 mục. Helios dùng submenu disclosure hover/click/keyboard chỉ tại Chấm công, các route còn lại giữ nguyên. Danh mục bảng theo phòng ban dùng API timesheets theo scope; công ăn là xem thử theo ngưỡng phút do người xem nhập, không ghi công/lương; tự động chấm công đọc kế hoạch phân ca hiệu lực có autoAttendance, chuyển về form thật theo quyền. Không đổi DB/guard/engine. Typecheck, 31 UI policy và audit strict đạt; detect CRITICAL do sidebar dùng chung, 22 luồng; sửa hẹp chỉ item có children. Safari local đã mở đúng route, đang chờ phản hồi đăng nhập/compile. Mẫu bảng độc lập và chính sách suất ăn chính thức chưa có; AT-26/27 và AT-36–38 chưa đóng.

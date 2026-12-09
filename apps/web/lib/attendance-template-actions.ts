@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
-import type {AttendanceTemplateInput,TemplateList,TemplateOptions,TemplateReport} from "./attendance-template-types";
+import type {AttendanceTemplate,AttendanceTemplateInput,TemplateList,TemplateOptions,TemplateReport} from "./attendance-template-types";
 async function request<T>(path:string,method="GET",body?:unknown):Promise<{ok:true;data:T}|{ok:false;error:string}> {
   const token=await getSessionAccessToken();
   if(!token)return {ok:false,error:"Phiên đăng nhập đã hết hạn."};
@@ -17,3 +17,6 @@ export async function listAttendanceTemplates(status:string,q:string,page:number
 export async function attendanceTemplateOptions(){return request<TemplateOptions>("/options");}
 export async function saveAttendanceTemplate(input:AttendanceTemplateInput,id?:string){return request(id?"/"+encodeURIComponent(id):"",id?"PATCH":"POST",input);}
 export async function getAttendanceTemplateReport(id:string,month:string,page:number,q:string){return request<TemplateReport>("/"+encodeURIComponent(id)+"/report?"+new URLSearchParams({month,page:String(page),limit:"50",q}));}
+
+export async function getAttendanceTemplate(id:string){return request<AttendanceTemplate>("/"+encodeURIComponent(id));}
+export async function setAttendanceTemplateStatus(ids:string[],active:boolean){return request("/status","POST",{ids,active});}
