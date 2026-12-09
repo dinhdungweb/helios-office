@@ -1,5 +1,6 @@
+import { PayrollCycleIdPipe } from "./payroll-cycle-id.pipe";
 import { PayrollCalculationRunsService } from "./payroll-calculation-runs.service";
-import { BadRequestException, Body, Controller, Get, Header, HttpCode, Param, ParseUUIDPipe, Post, UploadedFile, UseGuards, UseInterceptors } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Get, Header, HttpCode, Param, Post, UploadedFile, UseGuards, UseInterceptors } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { SkipAudit } from "../../common/audit/skip-audit.decorator";
@@ -39,7 +40,7 @@ export class PayrollCyclePreviewController {
   @Header("Cache-Control", "no-store")
   @SkipAudit()
   @ApiOperation({ summary: "Tính thử kỳ lương của một nhân sự bằng bảng công đã chốt" })
-  preview(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Body() input: PayrollCyclePreviewDto) {
+  preview(@CurrentUser() user: AuthenticatedUser, @Param("id", PayrollCycleIdPipe) id: string, @Body() input: PayrollCyclePreviewDto) {
     return this.previews.preview(user, id, input);
   }
 
@@ -47,7 +48,7 @@ export class PayrollCyclePreviewController {
   @HttpCode(200)
   @Header("Cache-Control", "private, no-store")
   @SkipAudit()
-  calculate(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Body() input: PayrollCycleCalculationDto) {
+  calculate(@CurrentUser() user: AuthenticatedUser, @Param("id", PayrollCycleIdPipe) id: string, @Body() input: PayrollCycleCalculationDto) {
     return this.calculations.calculate(user, id, input);
   }
 
@@ -55,7 +56,7 @@ export class PayrollCyclePreviewController {
   @HttpCode(200)
   @Header("Cache-Control", "private, no-store")
   @SkipAudit()
-  recalculate(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Body() input: RecalculatePayrollRowDto) {
+  recalculate(@CurrentUser() user: AuthenticatedUser, @Param("id", PayrollCycleIdPipe) id: string, @Body() input: RecalculatePayrollRowDto) {
     return this.calculations.calculate(user, id, input);
   }
 
@@ -63,14 +64,14 @@ export class PayrollCyclePreviewController {
   @HttpCode(200)
   @Header("Cache-Control", "private, no-store")
   @SkipAudit()
-  recalculateAll(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string) {
+  recalculateAll(@CurrentUser() user: AuthenticatedUser, @Param("id", PayrollCycleIdPipe) id: string) {
     return this.runs.request(user, id);
   }
 
   @Get(":id/calculation-run")
   @Header("Cache-Control", "private, no-store")
   @SkipAudit()
-  calculationRun(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string) {
+  calculationRun(@CurrentUser() user: AuthenticatedUser, @Param("id", PayrollCycleIdPipe) id: string) {
     return this.runs.latest(user, id).then(run => ({ run }));
   }
 
@@ -79,7 +80,7 @@ export class PayrollCyclePreviewController {
   @Header("Cache-Control", "private, no-store")
   @SkipAudit()
   @UseInterceptors(FileInterceptor("file", { limits: importLimits }))
-  async importFields(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string,
+  async importFields(@CurrentUser() user: AuthenticatedUser, @Param("id", PayrollCycleIdPipe) id: string,
     @Body("options") options: string, @UploadedFile() file?: Express.Multer.File) {
     return this.calculations.importFields(user, id, await workbookRows(options, file));
   }
@@ -89,7 +90,7 @@ export class PayrollCyclePreviewController {
   @Header("Cache-Control", "private, no-store")
   @SkipAudit()
   @UseInterceptors(FileInterceptor("file", { limits: importLimits }))
-  async importNotes(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string,
+  async importNotes(@CurrentUser() user: AuthenticatedUser, @Param("id", PayrollCycleIdPipe) id: string,
     @Body("options") options: string, @UploadedFile() file?: Express.Multer.File) {
     return this.calculations.importFields(user, id, await workbookRows(options, file), "notes");
   }

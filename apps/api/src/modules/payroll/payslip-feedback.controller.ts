@@ -1,3 +1,4 @@
+import { PayrollCycleIdPipe } from "./payroll-cycle-id.pipe";
 import { Body, ConflictException, Controller, Get, Header, NotFoundException, Param, ParseUUIDPipe, Post, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import type { Prisma } from "@prisma/client";
@@ -35,13 +36,13 @@ export class PayslipFeedbackController {
   @Get("me/:cycleId/feedback")
   @Header("Cache-Control", "private, no-store")
   @SkipAudit()
-  myFeedback(@CurrentUser() user: AuthenticatedUser, @Param("cycleId", ParseUUIDPipe) cycleId: string) {
+  myFeedback(@CurrentUser() user: AuthenticatedUser, @Param("cycleId", PayrollCycleIdPipe) cycleId: string) {
     return this.feedback(user, { cycleId });
   }
 
   @Post("me/:cycleId/feedback")
   @SkipAudit()
-  myMessage(@CurrentUser() user: AuthenticatedUser, @Param("cycleId", ParseUUIDPipe) cycleId: string, @Body() dto: FeedbackDto) {
+  myMessage(@CurrentUser() user: AuthenticatedUser, @Param("cycleId", PayrollCycleIdPipe) cycleId: string, @Body() dto: FeedbackDto) {
     return this.feedback(user, { cycleId }, dto.message.trim());
   }
 

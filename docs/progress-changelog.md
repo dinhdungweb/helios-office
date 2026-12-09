@@ -1703,3 +1703,5 @@ Chốt trước phát hành: đã gộp main AT-31, 21 UIpolicy/build web/types/
 ## 2026-12-09 — PY-03/04/06/20 hiệu chỉnh UI theo Trial
 
 Sau phản hồi giao diện dư, mở lại Trial Admin form mẫu/chi tiết/hộp tạo kỳ và cả5tab kỳ1905. Sửa hộp tạo chỉ chọn tháng, form mẫu bỏ hướng dẫn kỹ thuật/tính thử dư, chi tiết đúng thứ tự và toolbar, trạng thái trống/thu gọn/tổng hợp/dashboard, bỏ file native khỏi Đính kèm. Safari QA tạo kỳ01/2027 một trường và xác nhận kế thừa v2; 574px/zoom115%, menu/scroll/footer/Hủy đạt. Chưa push/deploy tại mốc ghi; xem test-reports/2026-12-09-payroll-ui-trial-correction.md.
+
+09/12 hậu kiểm UI20a1ed9 đã thấy form mới/shortcut bỏ trênOfficeSafari, Hủy vẫn0mẫu. Phát hiện bản ghi cũpay-2026-06 bịParseUUIDPipe chặn. Sửa tương thích mãtháng bằngpipe riêng ở6controller/25handler, giữ UUID/guard/scope/2FA; 945unit100e2e21policy/APIbuild/types đạt, SafariQA kỳcũ Đínhkèm/Cấuhình/Lịch sử hếtlỗi. Chuẩn bịpushAPIhotfix, khôngghi production.

@@ -33,3 +33,15 @@ Môi trường cô lập QA3100/API4100, DB `helios_payroll_qa_20261208`, Redis5
 ## Kiểm tra và phát hành
 
 Webpack production build, TypeScript, lint0lỗi/81warning cũ, audit strict, 21UIpolicy và4test kế thừa kỳ có sẵn đều đạt. GitNexus detect trướccommit:21tệp28symbol26flow, CRITICAL đã cảnh báo/soát đúng phạm vi UI+docs; không API/DB. GitNexus impact đã chạy trước sửa. ViewerRules HIGH1caller3flow và FormulaColumns HIGH2caller3flow đã cảnh báo, chỉ đổi trình bày; các component còn lại LOW. Chưa push/deploy bản UI ở mốc ghi này.
+
+## Hậu kiểm UI 20a1ed9 và bản vá mã kỳ cũ
+
+12:07–12:09 Safari Office Admin đã thấy bản UI mới: shortcut dư biến mất, form nhóm thu gọn/48px/nút cộng tròn, không còn hướng dẫn kỹ thuật và Tính thử công thức; HỦY về0mẫu. Phiên hết hạn được đăng nhập lại bằng gợi ý Admin lưu sẵn của Safari; không đổi credential. Chrome đang được user dùng nên không đọc journal/revisionVPS, hậu kiểm thực hiện bằng Safari và public health.
+
+Mở kỳ hiện có `pay-2026-06` phát hiện lỗi cũ `Validation failed (uuid is expected)` ở Đính kèm. Các API thêm sau dùng ParseUUIDPipe trong khi bản ghi ban đầu dùng mã tháng. Sửa bằng PayrollCycleIdPipe: kế thừa kiểm UUID hiện có, chỉ nhận thêm dạng legacy tháng hợp lệ pay-YYYY-MM, không nhận non-UUID tùy ý. Áp cho tham số cycleId ở6controller liên quan (25handler); entryId/product/template/payslip ID khác giữ pipe cũ. Không sửa recordID/DB/DTO, không nới guard, scope,2FA hoặc bộ lọc phiếu cá nhân.
+
+10unit pipe và10HTTP hồi quy: UUID/legacy đi đúng service; người thiếu quyền vẫn403, viewer không vào cấu hình quản lý, lỗi scope vẫn403; mã sai400 trước service. HTTP dùng PermissionGuard thật và service giả, không giao dịch thật. Toàn bộ945unit/117suite,100e2e/16suite,21UIpolicy/APIbuild/types đạt. Lint chưa có lỗi, đã gỡ import test không dùng (không thêm cảnh báo). GitNexus impact25handlerUNKNOWN vì biên HTTP không có caller trong index; đã rà route/guard thủ công và testHTTP.
+
+QA4100 đã restart riêng bằng API_PORT4100, giữ DBQA/Redis5/worker dừng. SafariQA3100 mở chính kỳ pay-2026-06: Đính kèm ra trạng thái trống, Chi tiết công thức ra thông tin chung, menu Lịch sử hoạt động ra không có kết quả; không còn UUIDerror, không ghi nghiệp vụ. Chuẩn bị push bản vá sau audit/detect; chưa xác nhận bản vá API lên production ở mốc này.
+
+Chốt local legacy: full lint0lỗi81warning cũ, root APItypes đạt sau đồng bộ API riêng và giữ env/dirty khác. Detect staged13file33symbol19flowCRITICAL đã cảnh báo/soát. Code sẵn phát hành; UI20a1ed9 đã phục vụ, bản APIlegacy còn chờ deploy.

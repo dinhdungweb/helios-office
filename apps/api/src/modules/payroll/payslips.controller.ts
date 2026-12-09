@@ -1,4 +1,5 @@
-import { Controller, Get, Header, NotFoundException, Param, ParseUUIDPipe, UseGuards } from "@nestjs/common";
+import { PayrollCycleIdPipe } from "./payroll-cycle-id.pipe";
+import { Controller, Get, Header, NotFoundException, Param, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import type { Prisma } from "@prisma/client";
 import { PiiCipherService } from "../../common/pii/pii-cipher.service";
@@ -53,7 +54,7 @@ export class PayslipsController {
   @Get(":cycleId")
   @Header("Cache-Control", "private, no-store")
   @SkipAudit()
-  async detail(@CurrentUser() user: AuthenticatedUser, @Param("cycleId", ParseUUIDPipe) cycleId: string) {
+  async detail(@CurrentUser() user: AuthenticatedUser, @Param("cycleId", PayrollCycleIdPipe) cycleId: string) {
     const employeeId = user.account?.employeeId;
     if (!employeeId) throw new NotFoundException("Không tìm thấy phiếu lương.");
     const settings = await readPayrollSettings(this.prisma);

@@ -1,4 +1,5 @@
-import { BadRequestException, Controller, Get, Header, Param, ParseUUIDPipe, Post, UploadedFile, UseGuards, UseInterceptors } from "@nestjs/common";
+import { PayrollCycleIdPipe } from "./payroll-cycle-id.pipe";
+import { BadRequestException, Controller, Get, Header, Param, Post, UploadedFile, UseGuards, UseInterceptors } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { SkipAudit } from "../../common/audit/skip-audit.decorator";
@@ -21,7 +22,7 @@ export class PayrollCycleAttachmentsController {
   @Get(":id/attachments")
   @RequireAnyPermission("permission.payroll.view", "permission.payroll.manage")
   @Header("Cache-Control", "private, no-store")
-  list(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string) {
+  list(@CurrentUser() user: AuthenticatedUser, @Param("id", PayrollCycleIdPipe) id: string) {
     return this.attachments.list(user, id);
   }
 
@@ -30,7 +31,7 @@ export class PayrollCycleAttachmentsController {
   @Header("Cache-Control", "private, no-store")
   @UseInterceptors(FileInterceptor("file", { limits: { files: 1, fields: 0, fileSize: 10 * 1024 * 1024 } }))
   @SkipAudit()
-  upload(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @UploadedFile() file?: Express.Multer.File) {
+  upload(@CurrentUser() user: AuthenticatedUser, @Param("id", PayrollCycleIdPipe) id: string, @UploadedFile() file?: Express.Multer.File) {
     if (!file?.size) throw new BadRequestException("Hãy chọn tài liệu cần đính kèm.");
     return this.attachments.upload(user, id, file);
   }

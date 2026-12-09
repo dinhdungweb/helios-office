@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, Header, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from "@nestjs/common";
+import { PayrollCycleIdPipe } from "./payroll-cycle-id.pipe";
+import { Body, Controller, Delete, Get, Header, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { SkipAudit } from "../../common/audit/skip-audit.decorator";
 import type { AuthenticatedUser } from "../auth/auth.types";
@@ -26,58 +27,58 @@ export class PayrollCycleMutationsController {
   @RequireAnyPermission("permission.payroll.manage", "permission.payroll.view")
   @Header("Cache-Control", "private, no-store")
   @SkipAudit()
-  approvalDetails(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string) {
+  approvalDetails(@CurrentUser() user: AuthenticatedUser, @Param("id", PayrollCycleIdPipe) id: string) {
     return this.approval.details(user, id);
   }
 
   @Post(":id/submit")
   @SkipAudit()
-  submit(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string) {
+  submit(@CurrentUser() user: AuthenticatedUser, @Param("id", PayrollCycleIdPipe) id: string) {
     return this.approval.submit(user, id);
   }
 
   @Post(":id/publish")
   @SkipAudit()
-  publish(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string) {
+  publish(@CurrentUser() user: AuthenticatedUser, @Param("id", PayrollCycleIdPipe) id: string) {
     return this.approval.publish(user, id);
   }
 
   @Post(":id/send-payslips")
   @SkipAudit()
-  sendPayslips(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string) {
+  sendPayslips(@CurrentUser() user: AuthenticatedUser, @Param("id", PayrollCycleIdPipe) id: string) {
     return this.approval.sendPayslips(user, id);
   }
 
   @Get(":id/configuration")
   @Header("Cache-Control", "private, no-store")
   @SkipAudit()
-  configuration(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string) {
+  configuration(@CurrentUser() user: AuthenticatedUser, @Param("id", PayrollCycleIdPipe) id: string) {
     return this.mutations.configuration(user, id);
   }
 
   @Get(":id/configuration/people")
   @Header("Cache-Control", "private, no-store")
   @SkipAudit()
-  configurationPeople(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Query() input: PayrollMemberOptionsDto) {
+  configurationPeople(@CurrentUser() user: AuthenticatedUser, @Param("id", PayrollCycleIdPipe) id: string, @Query() input: PayrollMemberOptionsDto) {
     return this.mutations.configurationPeople(user, id, input.q);
   }
 
   @Patch(":id/configuration")
   @SkipAudit()
-  updateConfiguration(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Body() dto: PayrollCycleConfigurationDto) {
+  updateConfiguration(@CurrentUser() user: AuthenticatedUser, @Param("id", PayrollCycleIdPipe) id: string, @Body() dto: PayrollCycleConfigurationDto) {
     return this.mutations.updateConfiguration(user, id, dto);
   }
   @Get(":id/history")
   @Header("Cache-Control", "private, no-store")
   @SkipAudit()
-  history(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Query("before") before?: string) {
+  history(@CurrentUser() user: AuthenticatedUser, @Param("id", PayrollCycleIdPipe) id: string, @Query("before") before?: string) {
     return this.mutations.history(user, id, false, before);
   }
 
   @Get(":id/member-history")
   @Header("Cache-Control", "private, no-store")
   @SkipAudit()
-  memberHistory(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Query("before") before?: string) {
+  memberHistory(@CurrentUser() user: AuthenticatedUser, @Param("id", PayrollCycleIdPipe) id: string, @Query("before") before?: string) {
     return this.mutations.history(user, id, true, before);
   }
 
@@ -89,7 +90,7 @@ export class PayrollCycleMutationsController {
 
   @Delete(":id")
   @SkipAudit()
-  deleteCycle(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string) {
+  deleteCycle(@CurrentUser() user: AuthenticatedUser, @Param("id", PayrollCycleIdPipe) id: string) {
     return this.mutations.deleteCycle(user, id);
   }
 

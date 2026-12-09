@@ -1347,13 +1347,13 @@ modules:
         api: ["POST /payroll-cycles", "GET /payroll-cycles/scope-options", "PATCH /payroll-cycles/:id", "DELETE /payroll-cycles/:id", "GET /payroll-cycles/:id/configuration", "GET /payroll-cycles/:id/configuration/people", "PATCH /payroll-cycles/:id/configuration"]
         ui: ["/apps/payroll/templates (Tạo kỳ lương)", "/apps/payroll/cycles/:id/edit (Sửa cấu hình bảng lương)"]
         status: partial
-        note: "Tạo kỳ nháp từ phiên bản mẫu đang dùng theo tháng, phòng ban và vị trí. Trang Sửa lưu tên, từ khóa, ngày chi, quản lý, theo dõi, mô tả, hiển thị phiếu và tiêu đề cột. Kiểm tra quyền toàn bộ kỳ, 2FA, phiên bản và audit. Kỳ xóa mềm nhường tháng cho kỳ mới. Còn nguồn bảng công, quyền xem riêng, liên kết tổng hợp, sửa công thức và Nhân bản. 09/12 đối chiếu Trial trực tiếp: hộp tạo từ mẫu chỉ chọn tháng, không nhập lại nguồn/phạm vi; dùng cấu hình phiên bản mẫu qua API hiện có. Safari QA tạo kỳ 01/2027 thành công, đọc lại đúng quyền xem và công thức bản 2."
+        note: "Tạo kỳ nháp từ phiên bản mẫu đang dùng theo tháng, phòng ban và vị trí. Trang Sửa lưu tên, từ khóa, ngày chi, quản lý, theo dõi, mô tả, hiển thị phiếu và tiêu đề cột. Kiểm tra quyền toàn bộ kỳ, 2FA, phiên bản và audit. Kỳ xóa mềm nhường tháng cho kỳ mới. Còn nguồn bảng công, quyền xem riêng, liên kết tổng hợp, sửa công thức và Nhân bản. 09/12 đối chiếu Trial trực tiếp: hộp tạo từ mẫu chỉ chọn tháng, không nhập lại nguồn/phạm vi; dùng cấu hình phiên bản mẫu qua API hiện có. Safari QA tạo kỳ 01/2027 thành công, đọc lại đúng quyền xem và công thức bản 2. 09/12 sửa tương thích mã kỳ cũ pay-YYYY-MM ở lớp tham số API, vẫn giữ UUID mới và guard/phạm vi/2FA hiện có; không đổi ID hoặc dữ liệu cũ."
       - id: PY-04
         title: Bảng lương chi tiết của kỳ
         api: ["GET /payroll-cycles/:id/items", "GET /payroll-cycles/:id/export", "GET /payroll-cycles/:id/history"]
         ui: ["/apps/payroll/cycles (Bảng lương, Chi tiết công thức, Tổng hợp lương, Dashboard)"]
         status: partial
-        note: "Bảng chi tiết có tiến độ, ba hàng tiêu đề, cột động, cột Excel, chọn nhân sự, mở hồ sơ từ tên và xem trước Phiếu lương theo cấu hình của mẫu. Lịch sử hoạt động đọc audit của từng kỳ. Có sắp xếp tab và tùy chỉnh nhóm tác vụ theo tài khoản. Còn Biểu mẫu, Cấu hình cột, xuất phiếu hàng loạt, Export tổng hợp và cấu hình Dashboard. 09/12 sửa bố cục Chi tiết công thức, thứ tự trường, trạng thái trống/thu gọn, toolbar chung năm tab; bỏ thanh hoàn tất thường trực, đưa quy trình duyệt vào menu; đối chiếu Safari Trial và QA thật. Cơ cấu lương chưa có cấu hình dữ liệu, không vẽ số giả."
+        note: "Bảng chi tiết có tiến độ, ba hàng tiêu đề, cột động, cột Excel, chọn nhân sự, mở hồ sơ từ tên và xem trước Phiếu lương theo cấu hình của mẫu. Lịch sử hoạt động đọc audit của từng kỳ. Có sắp xếp tab và tùy chỉnh nhóm tác vụ theo tài khoản. Còn Biểu mẫu, Cấu hình cột, xuất phiếu hàng loạt, Export tổng hợp và cấu hình Dashboard. 09/12 sửa bố cục Chi tiết công thức, thứ tự trường, trạng thái trống/thu gọn, toolbar chung năm tab; bỏ thanh hoàn tất thường trực, đưa quy trình duyệt vào menu; đối chiếu Safari Trial và QA thật. Cơ cấu lương chưa có cấu hình dữ liệu, không vẽ số giả. 09/12 sửa tương thích mã kỳ cũ pay-YYYY-MM ở lớp tham số API, vẫn giữ UUID mới và guard/phạm vi/2FA hiện có; không đổi ID hoặc dữ liệu cũ."
       - id: PY-05
         title: Thành phần lương (thu nhập, khấu trừ, công thức)
         api: ["GET /salary-components", "POST /salary-components", "PATCH /salary-components/:id", "DELETE /salary-components/:id"]
@@ -1415,7 +1415,7 @@ modules:
         api: ["GET /payslips/me", "GET /payslips/me/:cycleId"]
         ui: /user/payroll
         status: partial
-        note: "Nhân viên tự xem phiếu của chính mình theo quyền, số tháng, cấu hình cột và tách dòng. Mặc định lấy kỳ đã công bố. Đã nối luồng công bố và trao đổi với HR. Khi công bố, phiếu khả dụng được thông báo hàng loạt theo PY-16. 08/12 Safari QA nhân viên chỉ thấy đúng phiếu22.060.000 của mình sau công bố, không thấy phiếu người khác; chưa nghiệm thu chi trả thực tế."
+        note: "Nhân viên tự xem phiếu của chính mình theo quyền, số tháng, cấu hình cột và tách dòng. Mặc định lấy kỳ đã công bố. Đã nối luồng công bố và trao đổi với HR. Khi công bố, phiếu khả dụng được thông báo hàng loạt theo PY-16. 08/12 Safari QA nhân viên chỉ thấy đúng phiếu22.060.000 của mình sau công bố, không thấy phiếu người khác; chưa nghiệm thu chi trả thực tế. 09/12 sửa tương thích mã kỳ cũ pay-YYYY-MM ở lớp tham số API, vẫn giữ UUID mới và guard/phạm vi/2FA hiện có; không đổi ID hoặc dữ liệu cũ."
         depends: [PY-10]
       - id: PY-16
         title: Gửi phiếu lương qua email
@@ -1428,7 +1428,7 @@ modules:
         api: ["GET /payslips/me/:cycleId/feedback", "POST /payslips/me/:cycleId/feedback", "GET /payslips/:id/feedback", "POST /payslips/:id/feedback"]
         ui: ["/user/payroll", "/apps/payroll/cycles (Chi tiết lương → Trao đổi)"]
         status: partial
-        note: "Luồng trao đổi nhân viên và HCNS áp hạn theo lần chốt gần nhất, mã hóa nội dung, audit sự kiện gửi, kiểm tra phạm vi quản lý và xem phiếu cá nhân. Còn thông báo tin nhắn mới."
+        note: "Luồng trao đổi nhân viên và HCNS áp hạn theo lần chốt gần nhất, mã hóa nội dung, audit sự kiện gửi, kiểm tra phạm vi quản lý và xem phiếu cá nhân. Còn thông báo tin nhắn mới. 09/12 sửa tương thích mã kỳ cũ pay-YYYY-MM ở lớp tham số API, vẫn giữ UUID mới và guard/phạm vi/2FA hiện có; không đổi ID hoặc dữ liệu cũ."
       - id: PY-18
         title: Import / export bảng lương
         api: ["POST /payroll-cycles/import/preview", "POST /payroll-cycles/import/commit", "GET /payroll-cycles/import/history", "POST /payroll-cycles/:id/import", "POST /payroll-cycles/:id/import-notes", "GET /payroll-cycles/:id/export"]
@@ -1445,7 +1445,7 @@ modules:
         api: ["GET /payroll-cycles/:id/attachments", "POST /payroll-cycles/:id/attachments"]
         ui: ["/apps/payroll/cycles (Đính kèm)"]
         status: partial
-        note: "Đã thêm, liệt kê và tải tài liệu từ MinIO theo quyền toàn bộ kỳ và 2FA. Audit ghi ID tệp. Đã thử API và danh sách trên Safari. Còn kiểm thử service và phạm vi liên phòng ban. 09/12 bỏ form chọn tệp mặc định khỏi tab, giữ thêm tài liệu qua menu thao tác và thông báo kết quả; trạng thái trống theo Trial. Đã kiểm Safari menu, không tải thêm tệp trong lượt sửa UI."
+        note: "Đã thêm, liệt kê và tải tài liệu từ MinIO theo quyền toàn bộ kỳ và 2FA. Audit ghi ID tệp. Đã thử API và danh sách trên Safari. Còn kiểm thử service và phạm vi liên phòng ban. 09/12 bỏ form chọn tệp mặc định khỏi tab, giữ thêm tài liệu qua menu thao tác và thông báo kết quả; trạng thái trống theo Trial. Đã kiểm Safari menu, không tải thêm tệp trong lượt sửa UI. 09/12 sửa tương thích mã kỳ cũ pay-YYYY-MM ở lớp tham số API, vẫn giữ UUID mới và guard/phạm vi/2FA hiện có; không đổi ID hoặc dữ liệu cũ."
         depends: [CORE-11, PY-04, PY-19]
       - id: PY-21
         title: Quản lý nhân sự trong kỳ lương

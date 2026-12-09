@@ -1,3 +1,4 @@
+import { PayrollCycleIdPipe } from "./payroll-cycle-id.pipe";
 import { BadRequestException, Body, ConflictException, Controller, Delete, Get, Header, NotFoundException, Param, ParseUUIDPipe, Post, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { Prisma } from "@prisma/client";
@@ -48,7 +49,7 @@ export class PayrollPieceworkController {
   @Get()
   @Header("Cache-Control", "private, no-store")
   @SkipAudit()
-  async list(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string) {
+  async list(@CurrentUser() user: AuthenticatedUser, @Param("id", PayrollCycleIdPipe) id: string) {
     const cycle = await this.cycle(this.prisma, id);
     const access = await this.employeeWhere(user, id);
     const [employees, entries, products, types, parents] = await Promise.all([
@@ -73,7 +74,7 @@ export class PayrollPieceworkController {
 
   @Post()
   @SkipAudit()
-  async save(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Body() input: PieceworkDto) {
+  async save(@CurrentUser() user: AuthenticatedUser, @Param("id", PayrollCycleIdPipe) id: string, @Body() input: PieceworkDto) {
     const access = await this.employeeWhere(user, id);
     const quantity = new Prisma.Decimal(input.quantity);
     if (quantity.lte(0) || !validWorkDate(input.workDate)) throw new BadRequestException("Nhập ngày hợp lệ và sản lượng lớn hơn 0.");
@@ -120,7 +121,7 @@ export class PayrollPieceworkController {
 
   @Delete(":entryId")
   @SkipAudit()
-  async remove(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Param("entryId", ParseUUIDPipe) entryId: string) {
+  async remove(@CurrentUser() user: AuthenticatedUser, @Param("id", PayrollCycleIdPipe) id: string, @Param("entryId", ParseUUIDPipe) entryId: string) {
     const access = await this.employeeWhere(user, id);
     return this.prisma.$transaction(async (tx) => {
       const cycle = await this.lockDraft(tx, id);
