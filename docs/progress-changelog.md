@@ -2,6 +2,10 @@
 
 File này dùng để theo dõi tiến độ triển khai Helios Office: đã làm gì, đang ở trạng thái nào, còn phần nào cần làm tiếp.
 
+## 2026-12-09 — AT-31: sửa lỗi click chọn ca Safari
+
+- Tái hiện production qua click chuột thật: focus chuyển đến bảng scroll, menu đóng trước checkbox onChange. Sửa dismiss theo pointer/focus, giữ nguyên lựa chọn và nghiệp vụ. 6 test hồi quy/21 UIpolicy, typecheck, lint tệp và audit strict đạt. Đã mở Trial Admin; chưa xác nhận local/production sau sửa vì phiên Safari đang dùng cho payroll. [Báo cáo](test-reports/2026-12-09-shift-picker-safari.md).
+
 ## Quy ước cập nhật
 
 - Mỗi mốc hoàn thành sẽ thêm một entry mới theo ngày.
