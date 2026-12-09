@@ -351,3 +351,30 @@ describe("AT-31 multiple assigned shifts and mobile attendance", () => {
   it("does not grant future hours before the shift ends",()=>{const result=multiple({now:vn(day,"07:00").getTime(),planned:new Map([[day,{...planned,autoAttendance:true}]])});expect(result.result?.workUnits).toBe(0);expect(result.result?.flags).not.toContain("scheduled_auto_attendance");});
   it("applies an HR unit override once for the whole day",()=>{const result=multiple({planned:new Map([[day,{...planned,autoAttendance:true}]]),manual:new Map([[day,{workUnits:0.75}]])});expect(result.result?.workUnits).toBe(0.75);});
 });
+
+describe("independent employee automatic attendance (AT-38)", () => {
+  it("grants scheduled hours after shift end without raw logs, only inside effective range", () => {
+    const days = byDate(run({ automaticAttendanceDates: new Set(["2026-10-20"]), now: vn("2026-10-21","18:00").getTime() }));
+    expect(days.get("2026-10-20")?.result).toMatchObject({workedMinutes:480,workUnits:1,status:"on_time",flags:expect.arrayContaining(["scheduled_auto_attendance"])});
+    expect(days.get("2026-10-20")?.punchCount).toBe(0);
+    expect(days.get("2026-10-19")?.result?.workUnits).toBe(0);
+  });
+  it("does not grant work before shift end, on holiday or assigned rest", () => {
+    const dates = new Set(["2026-10-19","2026-10-20","2026-10-21"]);
+    const days = byDate(run({ automaticAttendanceDates: dates, now: vn("2026-10-21","12:00").getTime(), holidays: new Map([["2026-10-19",{type:"holiday",paid:true}]]), assignments:new Map([["2026-10-20",null]]) }));
+    expect(days.get("2026-10-19")?.result?.flags).not.toContain("scheduled_auto_attendance");
+    expect(days.get("2026-10-20")?.result?.workUnits).toBe(0);
+    expect(days.get("2026-10-21")?.result?.workUnits).toBe(0);
+  });
+});
+
+describe("automatic attendance configured directly on shift",()=>{
+  it("uses the shift rule only after shift end, without creating punches",()=>{
+    const configured=new Map(shifts);
+    configured.set("hc",{...shifts.get("hc")!,autoAttendance:true});
+    const days=byDate(run({shifts:configured,now:vn("2026-10-22","12:00").getTime()}));
+    expect(days.get("2026-10-21")).toMatchObject({punchCount:0,result:{workUnits:1,workedMinutes:480}});
+    expect(days.get("2026-10-22")?.result?.flags).not.toContain("scheduled_auto_attendance");
+    expect(days.get("2026-10-22")?.result?.workUnits).toBe(0);
+  });
+});

@@ -167,3 +167,12 @@ describe("ShiftsService detected shifts (AT-29)", () => {
     expect(detected.recalc.rulesChanged).toHaveBeenCalled();
   });
 });
+
+describe("shift automatic attendance setup",()=>{
+  it("stores the standalone flag and triggers recalculation when turned on",async()=>{
+    const {service,prisma,recalc}=setup();
+    await service.update("shift-1",{autoAttendance:true});
+    expect(prisma.shift.update.mock.calls[0][0].data).toMatchObject({autoAttendance:true});
+    expect(recalc.rulesChanged).toHaveBeenCalledWith("shift",undefined);
+  });
+});

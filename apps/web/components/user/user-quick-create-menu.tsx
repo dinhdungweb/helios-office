@@ -85,6 +85,8 @@ type UserQuickCreateMenuProps = {
 };
 
 const dynamicQuickCreateItems: DynamicQuickCreateItem[] = [
+  {href:"/user/attendance/timesheet/boards?new=1",key:"attendance-template",label:"Bảng chấm công",moduleKeys:["attendance-template"],type:"link"},
+  {href:"/user/attendance/timesheet/automatic?new=1",key:"attendance-automatic",label:"Tự động chấm công",moduleKeys:["attendance-automatic"],type:"link"},
   { href: "/user/attendance/devices/new", key: "attendance-machine", label: "Máy chấm công", moduleKeys: ["attendance-machine"], type: "link" },
   { href: "/user/attendance/shift-schedule/new", key: "shift-assignment", label: "Phân ca", moduleKeys: ["attendance-shift-assignment"], type: "link" },
   {

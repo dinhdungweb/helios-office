@@ -1,0 +1,82 @@
+import { AutomaticAttendanceService, overlappingDates, parseAutomaticDate } from "./automatic-attendance.service";
+import type { AuthenticatedUser } from "../auth/auth.types";
+
+const user = { account: { id: "account", employeeId: null } } as AuthenticatedUser;
+const date = (s: string) => new Date(`${s}T00:00:00Z`);
+const employee = { id: "e1", startDate: date("2026-12-01"), endDate: null };
+function setup() {
+  const rule = { id: "r1", employeeId: "e1", startDate: date("2026-12-01"), endDate: date("2026-12-03"), updatedAt: new Date(), employee };
+  const prisma = {
+    employee: { findFirst: jest.fn().mockResolvedValue(employee), findMany: jest.fn().mockResolvedValue([]) },
+    automaticAttendanceRule: { findFirst: jest.fn().mockResolvedValue(rule), findMany: jest.fn().mockResolvedValue([]),
+      count: jest.fn().mockResolvedValue(0), create: jest.fn().mockResolvedValue(rule), update: jest.fn().mockResolvedValue(rule), delete: jest.fn().mockResolvedValue(rule) },
+    auditLog: { create: jest.fn().mockResolvedValue({}) },
+    $transaction: jest.fn()
+  };
+  prisma.$transaction.mockImplementation(async fn => fn(prisma));
+  const scopes = { resolve: jest.fn().mockResolvedValue({ level: "department" }), employeeWhere: jest.fn().mockReturnValue({ departmentId: "d1" }) };
+  const audit = { contextFields: jest.fn().mockReturnValue({ actorAccountId: "account" }) };
+  const periods = { assertRangeOpen: jest.fn().mockResolvedValue(undefined) };
+  const recalc = { request: jest.fn().mockResolvedValue(null) };
+  const calculation = { timezone: jest.fn().mockResolvedValue("Asia/Ho_Chi_Minh") };
+  const service = new AutomaticAttendanceService(prisma as never, scopes as never, audit as never, periods as never, recalc as never, calculation as never);
+  return { service, prisma, periods, recalc, scopes, rule };
+}
+describe("automatic attendance rules", () => {
+  it("accepts open boundaries and rejects invalid dates/overlap", () => {
+    expect(parseAutomaticDate(null)).toBeNull();
+    expect(() => parseAutomaticDate("2026-02-31")).toThrow();
+    expect(overlappingDates({ startDate: null, endDate: date("2026-11-30") }, { startDate: date("2026-12-01"), endDate: null })).toBe(false);
+    expect(overlappingDates({ startDate: null, endDate: null }, { startDate: date("2026-12-01"), endDate: null })).toBe(true);
+  });
+  it("creates scoped effective rule, audits and queues recalculation", async () => {
+    const { service, prisma, periods, recalc, scopes } = setup();
+    await service.create(user, [{ employeeId: "e1", startDate: "2026-12-01", endDate: "2026-12-03" }]);
+    expect(scopes.resolve).toHaveBeenCalledWith(user, ["permission.attendance-timesheets.manage"]);
+    expect(prisma.employee.findFirst).toHaveBeenCalledWith(expect.objectContaining({where:{AND:[{id:"e1"},{departmentId:"d1"}]}}));
+    expect(periods.assertRangeOpen).toHaveBeenCalledWith("2026-12-01", "2026-12-03");
+    expect(prisma.auditLog.create).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({action:"automatic_attendance.create",actorAccountId:"account"})}));
+    expect(recalc.request).toHaveBeenCalledWith(expect.objectContaining({employeeIds:["e1"],from:"2026-12-01",to:"2026-12-03"}));
+  });
+  it("refuses locked and out-of-scope employees before any write", async () => {
+    const { service, prisma, periods } = setup();
+    periods.assertRangeOpen.mockRejectedValueOnce(new Error("locked"));
+    await expect(service.create(user,[{employeeId:"e1",startDate:"2026-12-01",endDate:"2026-12-03"}])).rejects.toThrow("locked");
+    expect(prisma.automaticAttendanceRule.create).not.toHaveBeenCalled();
+    prisma.employee.findFirst.mockResolvedValueOnce(null);
+    await expect(service.create(user,[{employeeId:"e2"}])).rejects.toThrow("phạm vi");
+    expect(prisma.automaticAttendanceRule.create).not.toHaveBeenCalled();
+  });
+  it("blocks overlapping intervals and scopes delete", async () => {
+    const { service, prisma, rule } = setup();
+    prisma.automaticAttendanceRule.findMany.mockResolvedValueOnce([rule]);
+    await expect(service.create(user,[{employeeId:"e1",startDate:"2026-12-02",endDate:"2026-12-03"}])).rejects.toThrow("trùng ngày");
+    expect(prisma.automaticAttendanceRule.create).not.toHaveBeenCalled();
+    prisma.automaticAttendanceRule.findFirst.mockResolvedValueOnce(null);
+    await expect(service.remove(user,"other")).rejects.toThrow("Không tìm thấy");
+  });
+});
+
+describe("automatic attendance DTO", () => {
+  it("accepts existing non-UUID employee identifiers", async () => {
+    const { validate } = await import("class-validator");
+    const { AutomaticAttendanceRowDto } = await import("./automatic-attendance.dto");
+    expect(await validate(Object.assign(new AutomaticAttendanceRowDto(), { employeeId: "emp-001" }))).toHaveLength(0);
+    expect(await validate(Object.assign(new AutomaticAttendanceRowDto(), { employeeId: "" }))).not.toHaveLength(0);
+  });
+});
+
+describe("automatic attendance bulk operation",()=>{
+  it("checks every row and refuses the entire selection if one is outside scope",async()=>{
+    const {service,prisma,rule}=setup();
+    prisma.automaticAttendanceRule.findFirst.mockResolvedValueOnce(rule).mockResolvedValueOnce(null);
+    await expect(service.removeMany(user,["r1","outside"])).rejects.toThrow("Không tìm thấy");
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(prisma.automaticAttendanceRule.delete).not.toHaveBeenCalled();
+  });
+  it("keeps actual scope outside OR filters",async()=>{
+    const {service,prisma}=setup();
+    await service.list(user,{q:"QA",jobTitleId:"j",match:"or"});
+    expect(prisma.automaticAttendanceRule.findMany).toHaveBeenCalledWith(expect.objectContaining({where:{AND:[{employee:{departmentId:"d1"}},{OR:expect.any(Array)}]}}));
+  });
+});

@@ -1,0 +1,35 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { getApiBaseUrl } from "@/lib/api-base";
+import { getSessionAccessToken } from "@/lib/auth-session";
+import type { AutomaticInput, AutomaticList, AutomaticPerson, AutomaticQuery } from "./automatic-attendance-types";
+
+async function request<T>(path: string, method = "GET", body?: unknown): Promise<{ ok: true; data: T } | { ok: false; error: string }> {
+  const accessToken = await getSessionAccessToken();
+  if (!accessToken) return { ok: false, error: "Phiên đăng nhập đã hết hạn." };
+  try {
+    const response = await fetch(`${getApiBaseUrl()}/automatic-attendance${path}`, { method, headers: { Authorization: `Bearer ${accessToken}`, ...(body ? { "Content-Type": "application/json" } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}), cache: "no-store" });
+    if (!response.ok) {
+      const error = await response.json().catch(() => null);
+      return { ok: false, error: response.status === 403 ? "Bạn không có quyền thực hiện thao tác này." : response.status >= 500 ? "Không xử lý được. Vui lòng tải lại và kiểm tra bản ghi." : Array.isArray(error?.message) ? error.message.join(". ") : error?.message ?? "Yêu cầu không hợp lệ." };
+    }
+    if (method !== "GET") { revalidatePath("/user/attendance/timesheet/automatic"); revalidatePath("/user/attendance/timesheet"); revalidatePath("/user/attendance"); }
+    return { ok: true, data: await response.json() as T };
+  } catch { return { ok: false, error: "Không kết nối được máy chủ." }; }
+}
+export async function listAutomaticAttendance(query: AutomaticQuery) {
+  const p = new URLSearchParams({ page: String(query.page ?? 1), limit: "50" });
+  if (query.q) p.set("q", query.q);
+  if(query.departmentId)p.set("departmentId",query.departmentId);
+  if(query.jobTitleId)p.set("jobTitleId",query.jobTitleId);
+  if(query.match)p.set("match",query.match);
+  if (query.from) p.set("from", query.from);
+  if (query.to) p.set("to", query.to);
+  return request<AutomaticList>(`?${p}`);
+}
+export async function automaticAttendanceOptions() { return request<AutomaticPerson[]>("/options"); }
+export async function saveAutomaticAttendance(rows: AutomaticInput[], id?: string) {
+  if (id) return request(`/${encodeURIComponent(id)}`, "PATCH", { startDate: rows[0]?.startDate, endDate: rows[0]?.endDate });
+  return request("", "POST", { rows });
+}
+export async function removeAutomaticAttendance(ids: string[]) { return request("/bulk-delete","POST",{ids}); }

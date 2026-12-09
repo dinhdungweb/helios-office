@@ -149,6 +149,11 @@ export class CreateShiftDto {
   @MaxLength(500)
   description?: string | null;
 
+  @ApiPropertyOptional({ description: "Automatically calculate scheduled attendance after shift end" })
+  @IsOptional()
+  @IsBoolean()
+  autoAttendance?: boolean;
+
   // AT-29: detect this shift from the punches on days without an assignment.
   @ApiPropertyOptional({ description: "Detect this shift from the punches on days without an assignment" })
   @IsOptional()

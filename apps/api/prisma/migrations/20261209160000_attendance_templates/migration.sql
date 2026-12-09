@@ -1,0 +1,28 @@
+CREATE TABLE "AttendanceTemplate" (
+  "id" TEXT NOT NULL,
+  "name" TEXT NOT NULL,
+  "active" BOOLEAN NOT NULL DEFAULT true,
+  "fromDay" INTEGER NOT NULL,
+  "toDay" INTEGER NOT NULL,
+  "endNextMonth" BOOLEAN NOT NULL DEFAULT false,
+  "effectiveFrom" DATE NOT NULL,
+  "effectiveTo" DATE,
+  "subjectMode" TEXT NOT NULL,
+  "matchMode" TEXT NOT NULL DEFAULT 'and',
+  "employeeIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
+  "departmentIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
+  "positionIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
+  "jobTitleIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
+  "viewerIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
+  "mealShiftFormula" TEXT NOT NULL DEFAULT '0',
+  "mealOvertimeFormula" TEXT NOT NULL DEFAULT '0',
+  "description" TEXT NOT NULL DEFAULT '',
+  "createdById" TEXT NOT NULL,
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updatedAt" TIMESTAMP(3) NOT NULL,
+  CONSTRAINT "AttendanceTemplate_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "AttendanceTemplate_cycle_check" CHECK ("fromDay" BETWEEN 1 AND 31 AND "toDay" BETWEEN 1 AND 31 AND ("endNextMonth" OR "toDay" >= "fromDay")),
+  CONSTRAINT "AttendanceTemplate_dates_check" CHECK ("effectiveTo" IS NULL OR "effectiveTo" >= "effectiveFrom"),
+  CONSTRAINT "AttendanceTemplate_subject_check" CHECK ("subjectMode" IN ('list','criteria') AND "matchMode" IN ('and','or'))
+);
+CREATE INDEX "AttendanceTemplate_active_effectiveFrom_idx" ON "AttendanceTemplate"("active", "effectiveFrom");

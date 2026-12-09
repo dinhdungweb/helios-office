@@ -12,6 +12,8 @@ const actions = {
   "hcns-employees": { contexts: ["personnel"], permissions: ["employees.department.manage"] },
   "hcns-contracts": { contexts: ["personnel"], permissions: ["permission.hrm-contracts.manage", "employees.department.manage"] },
   "hcns-decisions": { contexts: ["personnel"], permissions: ["employees.department.manage"] },
+  "attendance-template": { contexts: ["attendance"], permissions: ["permission.attendance-timesheets.manage"] },
+  "attendance-automatic": { contexts: ["attendance"], permissions: ["permission.attendance-timesheets.manage"] },
   "attendance-shift-assignment": { contexts: ["attendance"], permissions: ["permission.attendance-timesheets.manage"] },
   "attendance-machine": { contexts: ["attendance"], permissions: ["attendance.device.manage"] },
   "payroll-template": { contexts: ["payroll"], permissions: ["permission.payroll.manage"] }

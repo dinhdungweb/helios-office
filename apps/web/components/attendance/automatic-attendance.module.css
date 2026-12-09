@@ -1,0 +1,15 @@
+.toolbar { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:end; gap:12px; }
+.actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.dialog:global(.account-dialog) { width:min(1120px,calc(100vw - 32px)); }
+.editor { padding:16px; overflow-x:auto; }
+.editTable { width:100%; min-width:960px; border-collapse:separate; border-spacing:8px 6px; font-size:13px; }
+.editTable th { text-align:left; font-weight:500; color:var(--color-text-secondary); }
+.editTable td { min-width:100px; }
+.editTable td:nth-child(2) { min-width:240px; }
+.editTable td:nth-child(3), .editTable td:nth-child(4) { min-width:136px; }
+.editTable td:last-child { min-width:32px; }
+.footer { display:flex; justify-content:flex-end; gap:10px; padding:14px 16px; border-top:1px solid var(--color-border-subtle); }
+.hint, .error, .confirm { padding:0 18px; font-size:13px; }
+.hint { color:var(--color-text-secondary); }
+.error { color:var(--color-danger); }
+.confirm { padding:22px; }

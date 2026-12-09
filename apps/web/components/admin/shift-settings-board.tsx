@@ -159,6 +159,14 @@ function ShiftDialog({
           </div>
         </details>
 
+        <details className="shift-dialog-overrides" open={Boolean(shift?.autoAttendance)}>
+          <summary>Chấm công tự động</summary>
+          <label className="shift-auto-toggle">
+            <input type="checkbox" name="autoAttendance" defaultChecked={shift?.autoAttendance ?? false} />
+            <span><strong>Tự động tính công ca này</strong><small>Sau khi ca kết thúc, tính theo thời gian ca đã phân công; không tạo log máy chấm. Kỳ đã chốt không đổi.</small></span>
+          </label>
+        </details>
+
         <details className="shift-dialog-overrides" open={Boolean(shift?.autoDetect)}>
           <summary>Tự động nhận ca theo giờ chấm</summary>
           <label className="shift-auto-toggle">

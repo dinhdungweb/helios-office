@@ -51,7 +51,7 @@ export type CalcShift = Pick<
   | "autoDetect"
   | "applyDepartmentIds"
   | "applyPositionIds"
-> & { workUnits: number };
+> & { workUnits: number; autoAttendance?: boolean };
 
 export type EmployeeDaysInput = {
   from: string;
@@ -62,6 +62,7 @@ export type EmployeeDaysInput = {
   // Dates with an assignment; shiftId null = assigned a day off.
   assignments: Map<string, string | null>;
   planned?: Map<string, PlanDay>;
+  automaticAttendanceDates?: ReadonlySet<string>;
   now?: number;
   departmentDefaultShiftId: string | null;
   // AT-29: who the person is, for shifts detected from punches.
@@ -83,7 +84,7 @@ export type EmployeeDaysInput = {
   businessTrips?: Map<string, Array<{ start: Date | null; end: Date | null }>>;
 };
 
-export type EmployeeDay = { workDate: string; result: DayResult | null; shiftCode: string | null; holidayType: HolidayType | null; punchCount: number; policy: EnginePolicy | null };
+export type EmployeeDay = { workDate: string; result: DayResult | null; shiftCode: string | null; holidayType: HolidayType | null; punchCount: number; policy: EnginePolicy | null; shiftParts?: Array<{shiftId:string;workedMinutes:number;workUnits:number;paidLeaveUnits:number;lateMinutes:number;earlyMinutes:number;status:string}> };
 
 export function enginePolicyFor(policy: CalcPolicy, shift: CalcShift | null): EnginePolicy {
   return {
@@ -159,7 +160,7 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
     }
     const selected = planned?.kind === "shifts" ? planned.shiftIds.flatMap(id => { const item = input.shifts.get(id); return item ? [item] : []; }) : shift ? [shift] : [];
     const totalUnits = selected.reduce((sum, item) => sum + item.workUnits, 0);
-    return (selected.length ? selected : [null]).map((item, index) => ({ date, key: `${date}:${index}`, holiday, shift: item, autoDetected, autoAttendance: planned?.autoAttendance ?? false, multiple: selected.length > 1, fraction: totalUnits && item ? item.workUnits / totalUnits : 1, first: index === 0, enginePolicy: enginePolicyFor(policy, item) }));
+    return (selected.length ? selected : [null]).map((item, index) => ({ date, key: `${date}:${index}`, holiday, shift: item, autoDetected, autoAttendance: Boolean(planned?.autoAttendance || (item && !offForHoliday && (item.autoAttendance || input.automaticAttendanceDates?.has(date)))), multiple: selected.length > 1, fraction: totalUnits && item ? item.workUnits / totalUnits : 1, first: index === 0, enginePolicy: enginePolicyFor(policy, item) }));
   });
 
   const scheduled = plan
@@ -243,7 +244,7 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
       if (manual.status != null) result.status = manual.status;
       if (!result.flags.includes("manual")) result.flags.push("manual");
     }
-    return { workDate: date, result, shiftCode: parts.map(part => part.shift?.code).filter(Boolean).join(" + ") || null, holidayType: first.holiday?.type ?? null, punchCount: new Set(parts.flatMap(part => [...part.actualPunchCount])).size, policy: result ? first.enginePolicy : null };
+    return { workDate: date, result, shiftCode: parts.map(part => part.shift?.code).filter(Boolean).join(" + ") || null, holidayType: first.holiday?.type ?? null, punchCount: new Set(parts.flatMap(part => [...part.actualPunchCount])).size, policy: result ? first.enginePolicy : null, shiftParts: parts.flatMap(part => part.shift && part.result ? [{shiftId:part.shift.id,workedMinutes:part.result.workedMinutes,workUnits:part.result.workUnits,paidLeaveUnits:part.result.paidLeaveUnits,lateMinutes:part.result.lateMinutes,earlyMinutes:part.result.earlyMinutes,status:part.result.status}] : []) };
   });
 }
 

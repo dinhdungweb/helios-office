@@ -373,6 +373,7 @@ model Employee {
   terminations              EmployeeTermination[]
   attendanceRawLogs         AttendanceRawLog[]
   attendanceDays            AttendanceDay[]
+  automaticAttendanceRules  AutomaticAttendanceRule[]
   attendanceAdjustments     AttendanceAdjustment[]
   attendanceConfirmations   AttendanceConfirmation[]
   shiftAssignments          ShiftAssignment[]
@@ -571,6 +572,7 @@ model Shift {
   // AT-29, like 1Office's "Tự động nhận biết theo phòng ban, vị trí": on a day without an assignment,
   // the shift that best fits the punches is taken among these, for people in the groups below
   // (empty lists mean everyone).
+  autoAttendance           Boolean            @default(false)
   autoDetect               Boolean            @default(false)
   applyDepartmentIds       String[]           @default([])
   applyPositionIds         String[]           @default([])
@@ -1074,6 +1076,19 @@ enum AttendanceDayStatus {
 
 // Engine result for one person on one work date (AT-11), recomputed from AttendanceRawLog, the
 // shift schedule, holidays, policy and HR's adjustments. See docs/design/attendance-engine.md §6.
+// AT-38: effective-dated employee eligibility. Independent of mobile shift assignments.
+model AutomaticAttendanceRule {
+  id         String   @id @default(uuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  startDate  DateTime? @db.Date
+  endDate    DateTime? @db.Date
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([employeeId, startDate, endDate])
+}
+
 model AttendanceDay {
   id                  String              @id @default(uuid())
   employeeId          String
@@ -2323,4 +2338,30 @@ model PayrollCalculationRun {
   startedAt DateTime?
   finishedAt DateTime?
   @@index([payrollCycleId, createdAt])
+}
+
+// AT-26: user-defined attendance report membership and cycle, independent of payroll locks.
+model AttendanceTemplate {
+  id              String   @id @default(uuid())
+  name            String
+  active          Boolean  @default(true)
+  fromDay         Int
+  toDay           Int
+  endNextMonth    Boolean  @default(false)
+  effectiveFrom   DateTime @db.Date
+  effectiveTo     DateTime? @db.Date
+  subjectMode     String
+  matchMode       String   @default("and")
+  employeeIds     String[] @default([])
+  departmentIds   String[] @default([])
+  positionIds     String[] @default([])
+  jobTitleIds     String[] @default([])
+  viewerIds       String[] @default([])
+  mealShiftFormula String @default("0")
+  mealOvertimeFormula String @default("0")
+  description     String   @default("")
+  createdById     String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  @@index([active, effectiveFrom])
 }

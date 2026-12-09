@@ -25,6 +25,7 @@ export type ShiftRecord = {
   punchWindowAfterMinutes: number | null;
   description: string | null;
   // AT-29: detected from punches on days without an assignment, for these groups (empty = all).
+  autoAttendance?: boolean;
   autoDetect: boolean;
   applyDepartmentIds: string[];
   applyPositionIds: string[];

@@ -1717,3 +1717,8 @@ Chốt trước phát hành: đã gộp main AT-31, 21 UIpolicy/build web/types/
 Sau phản hồi giao diện dư, mở lại Trial Admin form mẫu/chi tiết/hộp tạo kỳ và cả5tab kỳ1905. Sửa hộp tạo chỉ chọn tháng, form mẫu bỏ hướng dẫn kỹ thuật/tính thử dư, chi tiết đúng thứ tự và toolbar, trạng thái trống/thu gọn/tổng hợp/dashboard, bỏ file native khỏi Đính kèm. Safari QA tạo kỳ01/2027 một trường và xác nhận kế thừa v2; 574px/zoom115%, menu/scroll/footer/Hủy đạt. Chưa push/deploy tại mốc ghi; xem test-reports/2026-12-09-payroll-ui-trial-correction.md.
 
 09/12 hậu kiểm UI20a1ed9 đã thấy form mới/shortcut bỏ trênOfficeSafari, Hủy vẫn0mẫu. Phát hiện bản ghi cũpay-2026-06 bịParseUUIDPipe chặn. Sửa tương thích mãtháng bằngpipe riêng ở6controller/25handler, giữ UUID/guard/scope/2FA; 945unit100e2e21policy/APIbuild/types đạt, SafariQA kỳcũ Đínhkèm/Cấuhình/Lịch sử hếtlỗi. Chuẩn bịpushAPIhotfix, khôngghi production.
+
+### 09/12/2026 — AT-26/27/36/37/38: khảo sát Trial và hiện thực chức năng chấm công
+- Trial admin Safari: đối chiếu danh sách mẫu, form hai tab, đối tượng/dải ngày, CAL_MEALDAY ở ca/làm thêm, công ăn ba tab và quy tắc tự động theo nhân sự/ca. Không ghi dữ liệu Trial.
+- QA local Safari web3150/API4150: danh sách và form tạo/sửa quy tắc theo ngày, popup lịch, tạo mẫu, báo cáo mẫu, ba tab công ăn, hai mục Tạo nhanh và toggle cấu hình ca. Fixture QA ngày 07/12 từ vắng 0 công thành 1 công/540 phút/0 log, công ăn 0→1 theo công thức đã lưu. Không thay đổi môi trường thật.
+- Phạm vi chưa đạt: các công thức chung và chốt mẫu riêng, auto-checkout theo vị trí, điều kiện công ăn nâng cao và ý nghĩa cặp số Trial, các quyền chi tiết. Xem `docs/test-reports/2026-12-09-attendance-trial-survey.md`.

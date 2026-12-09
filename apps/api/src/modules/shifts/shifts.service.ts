@@ -72,7 +72,7 @@ export class ShiftsService {
     try {
       const shift = await this.prisma.shift.update({ where: { id }, data, include: SHIFT_USAGE });
       await this.writeAudit("shift.update", "Shift", id, before, shift, actorId);
-      await this.recalcIfUsed(before, actorId, shift.autoDetect);
+      await this.recalcIfUsed(before, actorId, shift.autoDetect || Boolean(before.autoAttendance) !== Boolean(shift.autoAttendance));
       return toView(shift);
     } catch (error) {
       throw this.uniqueCode(error);
@@ -211,6 +211,7 @@ export class ShiftsService {
       punchWindowBeforeMinutes: dto.punchWindowBeforeMinutes ?? null,
       punchWindowAfterMinutes: dto.punchWindowAfterMinutes ?? null,
       description: dto.description?.trim() || null,
+      autoAttendance: dto.autoAttendance ?? false,
       autoDetect: dto.autoDetect ?? false,
       applyDepartmentIds: [...new Set(dto.applyDepartmentIds ?? [])],
       applyPositionIds: [...new Set(dto.applyPositionIds ?? [])],
@@ -247,6 +248,7 @@ export class ShiftsService {
       missingPunchMode: shift.missingPunchMode,
       punchWindowBeforeMinutes: shift.punchWindowBeforeMinutes,
       punchWindowAfterMinutes: shift.punchWindowAfterMinutes,
+      autoAttendance: shift.autoAttendance,
       autoDetect: shift.autoDetect,
       applyDepartmentIds: shift.applyDepartmentIds,
       applyPositionIds: shift.applyPositionIds,

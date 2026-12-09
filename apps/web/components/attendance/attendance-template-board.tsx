@@ -1,0 +1,52 @@
+"use client";
+import Link from "next/link";
+import {useEffect,useRef,useState,useTransition} from "react";
+import {useRouter} from "next/navigation";
+import {Button,ModalDialog,StateBlock} from "@/components/ui/primitives";
+import {FormDatePicker} from "@/components/ui/form-controls";
+import {saveAttendanceTemplate} from "@/lib/attendance-template-actions";
+import type {AttendanceTemplate,AttendanceTemplateInput,TemplateList,TemplateOptions} from "@/lib/attendance-template-types";
+import styles from "./attendance-subreport.module.css";
+import editorStyles from "./attendance-template.module.css";
+const fmt=(date:string|null)=>date?date.slice(0,10).split("-").reverse().join("/"):"—";
+const blank=(today:string):AttendanceTemplateInput=>({name:"",active:true,fromDay:1,toDay:31,endNextMonth:false,effectiveFrom:today,effectiveTo:null,subjectMode:"list",matchMode:"and",employeeIds:[],departmentIds:[],positionIds:[],jobTitleIds:[],viewerIds:[],mealShiftFormula:"0",mealOvertimeFormula:"0",description:""});
+type Option={id:string;name:string};
+function Checklist({label,items,value,change}:{label:string;items:Option[];value:string[];change:(v:string[])=>void}){
+  const [search,setSearch]=useState("");
+  const norm=search.toLocaleLowerCase();
+  return <fieldset className={editorStyles.checklist}><legend>{label} ({value.length})</legend><input aria-label={`Tìm ${label}`} placeholder="Tìm kiếm" value={search} onChange={e=>setSearch(e.target.value)}/><div className={editorStyles.checkItems}>{items.filter(x=>x.name.toLocaleLowerCase().includes(norm)).map(x=><label key={x.id}><input type="checkbox" checked={value.includes(x.id)} onChange={e=>change(e.target.checked?[...value,x.id]:value.filter(id=>id!==x.id))}/>{x.name}</label>)}</div></fieldset>;
+}
+export function AttendanceTemplateBoard({data,options,status,q,today,accountId,systemAdmin,initialCreate}:{data:TemplateList;options:TemplateOptions|null;status:string;q:string;today:string;accountId:string;systemAdmin:boolean;initialCreate:boolean}){
+  const modal=useRef<HTMLDialogElement>(null);const router=useRouter();const [draft,setDraft]=useState<AttendanceTemplateInput>(()=>blank(today));const [editing,setEditing]=useState<string>();const [message,setMessage]=useState("");const [pending,startTransition]=useTransition();
+  const [tab,setTab]=useState<"general"|"formula">("general");
+  const openedFromShortcut=useRef(false);
+  useEffect(()=>{if(initialCreate&&options&&!openedFromShortcut.current){openedFromShortcut.current=true;modal.current?.showModal();}},[initialCreate,options]);
+  const set=<K extends keyof AttendanceTemplateInput>(key:K,value:AttendanceTemplateInput[K])=>setDraft(d=>({...d,[key]:value}));
+  const open=(row?:AttendanceTemplate)=>{setEditing(row?.id);setMessage("");setTab("general");setDraft(row?{name:row.name,active:row.active,fromDay:row.fromDay,toDay:row.toDay,endNextMonth:row.endNextMonth,effectiveFrom:row.effectiveFrom.slice(0,10),effectiveTo:row.effectiveTo?.slice(0,10)??null,subjectMode:row.subjectMode,matchMode:row.matchMode,employeeIds:row.employeeIds,departmentIds:row.departmentIds,positionIds:row.positionIds,jobTitleIds:row.jobTitleIds,viewerIds:row.viewerIds,mealShiftFormula:row.mealShiftFormula,mealOvertimeFormula:row.mealOvertimeFormula,description:row.description}:blank(today));modal.current?.showModal();};
+  const save=()=>{setMessage("");startTransition(async()=>{const result=await saveAttendanceTemplate(draft,editing);if(!result.ok){setMessage(result.error);return;}modal.current?.close();router.refresh();});};
+  const choices=(key:"department"|"position"|"jobTitle")=>Array.from(new Map((options?.people??[]).flatMap(p=>p[key]?[[p[key]!.id,p[key]!] as const]:[])).values());
+  const people=(options?.people??[]).map(p=>({id:p.id,name:`${p.code} · ${p.fullName}`}));
+  const href=(page:number,tab=status)=>`/user/attendance/timesheet/boards?status=${tab}&q=${encodeURIComponent(q)}&page=${page}` as const;
+  return <main className={styles.page}>
+    <div className={editorStyles.top}><nav aria-label="Trạng thái mẫu" className={editorStyles.tabs}>{([["active","Đang sử dụng"],["inactive","Ngừng sử dụng"],["all","Tất cả"]] as const).map(([id,label])=><Link key={id} className={status===id?editorStyles.active:""} href={href(1,id)}>{label} ({data.counts[id]})</Link>)}</nav><form className={styles.toolbar}><input type="hidden" name="status" value={status}/><input name="q" placeholder="Tìm tên bảng công" aria-label="Tìm kiếm" defaultValue={q}/><Button type="submit">Tìm kiếm</Button>{options&&<Button variant="primary" onClick={()=>open()}>Tạo mẫu</Button>}</form></div>
+    <div className={styles.pagination}><span>{data.total} mẫu</span>{data.page>1&&<Link href={href(data.page-1)}>Trang trước</Link>}<span>Trang {data.page}/{data.pageCount}</span>{data.page<data.pageCount&&<Link href={href(data.page+1)}>Trang sau</Link>}</div>
+    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>Người tạo</th><th>Tên bảng chấm công</th><th>Đối tượng</th><th>Chu kỳ</th><th>Hiệu lực</th><th>Trạng thái</th><th>Ngày tạo</th><th>Thao tác</th></tr></thead><tbody>{data.items.map(row=><tr key={row.id}><td>{row.creatorName}</td><td>{row.active?<Link href={`/user/attendance/timesheet/boards?template=${row.id}&month=${today.slice(0,7)}`}>{row.name}</Link>:row.name}</td><td>{row.subjectMode==="list"?`Danh sách (${row.employeeIds.length})`:"Đối tượng động"}</td><td>Ngày {row.fromDay} – {row.toDay} {row.endNextMonth?"tháng sau":"cùng tháng"}</td><td>{fmt(row.effectiveFrom)} – {fmt(row.effectiveTo)}</td><td>{row.active?"Đang sử dụng":"Ngừng sử dụng"}</td><td>{fmt(row.createdAt)}</td><td>{options&&(systemAdmin||row.createdById===accountId)&&<Button variant="text" onClick={()=>open(row)}>Sửa</Button>}</td></tr>)}</tbody></table></div>
+    {!data.items.length&&<StateBlock tone="empty" title="Chưa có mẫu bảng chấm công"/>}
+    <ModalDialog ref={modal} title={editing?"Sửa mẫu bảng chấm công":"Tạo mẫu bảng chấm công"} className={editorStyles.dialog} onCloseRequest={()=>!pending&&modal.current?.close()}><nav className={editorStyles.formTabs}><Button variant={tab==="general"?"primary":"text"} onClick={()=>setTab("general")}>Thông tin chung</Button><Button variant={tab==="formula"?"primary":"text"} onClick={()=>setTab("formula")}>Công thức</Button></nav><div className={editorStyles.body}>
+      {tab==="general"?<><h3>Thông tin chung</h3><div className={editorStyles.grid}><label className={editorStyles.wide}>Tên bảng chấm công *<input value={draft.name} onChange={e=>set("name",e.target.value)}/></label>
+      <label>Từ ngày trong tháng<input type="number" min={1} max={31} value={draft.fromDay} onChange={e=>set("fromDay",Number(e.target.value))}/></label>
+      <label>Đến ngày trong tháng<input type="number" min={1} max={31} value={draft.toDay} onChange={e=>set("toDay",Number(e.target.value))}/></label>
+      <label>Kỳ kết thúc<select value={String(draft.endNextMonth)} onChange={e=>set("endNextMonth",e.target.value==="true")}><option value="false">Cùng tháng</option><option value="true">Tháng tiếp theo</option></select></label>
+      <label>Áp dụng từ *<FormDatePicker floating ariaLabel="Áp dụng từ" value={draft.effectiveFrom} onValueChange={v=>set("effectiveFrom",v)} placeholder="dd/mm/yyyy"/></label>
+      <label>Áp dụng đến<FormDatePicker floating ariaLabel="Áp dụng đến" value={draft.effectiveTo??""} min={draft.effectiveFrom} onValueChange={v=>set("effectiveTo",v)} placeholder="Không giới hạn"/>{draft.effectiveTo&&<Button variant="text" onClick={()=>set("effectiveTo",null)}>Bỏ ngày</Button>}</label>
+      <label className={editorStyles.choice}><input type="checkbox" checked={draft.active} onChange={e=>set("active",e.target.checked)}/>Đang sử dụng</label></div>
+      <h3>Đối tượng áp dụng</h3><label>Loại đối tượng<select value={draft.subjectMode} onChange={e=>set("subjectMode",e.target.value as "list"|"criteria")}><option value="list">Danh sách nhân sự</option><option value="criteria" disabled={options?.scope!=="company"}>Đối tượng động</option></select></label>
+      {draft.subjectMode==="list"?<Checklist label="Nhân sự" items={people} value={draft.employeeIds} change={v=>set("employeeIds",v)}/>:<><label>Cách kết hợp<select value={draft.matchMode} onChange={e=>set("matchMode",e.target.value as "and"|"or")}><option value="and">Và – tất cả điều kiện</option><option value="or">Hoặc – ít nhất một điều kiện</option></select></label><div className={editorStyles.grid}><Checklist label="Phòng ban" items={choices("department")} value={draft.departmentIds} change={v=>set("departmentIds",v)}/><Checklist label="Vị trí" items={choices("position")} value={draft.positionIds} change={v=>set("positionIds",v)}/><Checklist label="Chức danh" items={choices("jobTitle")} value={draft.jobTitleIds} change={v=>set("jobTitleIds",v)}/></div><p className={styles.notice}>Không chọn điều kiện: toàn công ty, vẫn giới hạn bởi quyền xem thực tế.</p></>}
+      <h3>Người được xem</h3><Checklist label="Nhân sự được xem mẫu" items={people} value={draft.viewerIds} change={v=>set("viewerIds",v)}/><p className={styles.notice}>Chia sẻ mẫu không mở rộng quyền xem dữ liệu chấm công của người xem.</p>
+      <label>Mô tả<textarea value={draft.description} onChange={e=>set("description",e.target.value)}/></label>
+      </>:<><h3>Công thức công ăn · CAL_MEALDAY</h3><p className={styles.notice}>Mặc định 0. Mỗi ca đã tính áp dụng một lần công thức ca; công thức làm thêm dùng tổng phút làm thêm đã duyệt trong ngày. Không chuyển lương tự động.</p>
+      <label>Công ăn theo ca<textarea value={draft.mealShiftFormula} onChange={e=>set("mealShiftFormula",e.target.value)} /></label><p className={styles.notice}>Từ khóa: WORKED_MINUTES, WORK_UNITS, PAID_LEAVE_UNITS, LATE_MINUTES, EARLY_MINUTES, STATUS. Ví dụ: IF(WORKED_MINUTES &gt;= 360,1,0).</p>
+      <label>Công ăn làm thêm<textarea value={draft.mealOvertimeFormula} onChange={e=>set("mealOvertimeFormula",e.target.value)} /></label><p className={styles.notice}>Từ khóa: OVERTIME_MINUTES. Ví dụ: IF(OVERTIME_MINUTES &gt;= 120,1,0).</p>
+      <p className={styles.notice}>Công thức chỉ áp dụng báo cáo công ăn. Công thức tuỳ biến khác và chốt kỳ riêng chưa áp dụng.</p></>}{message&&<p role="alert" className={editorStyles.error}>{message}</p>}</div><footer className={editorStyles.footer}><Button disabled={pending} onClick={()=>modal.current?.close()}>HỦY BỎ</Button><Button variant="primary" isLoading={pending} onClick={save}>CẬP NHẬT</Button></footer></ModalDialog>
+  </main>;
+}

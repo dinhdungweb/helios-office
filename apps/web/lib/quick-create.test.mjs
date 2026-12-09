@@ -26,7 +26,7 @@ test('HR managers retain all three distinct actions in reference order', () => {
 test('attendance read rights cannot create shifts or machines', () => {
   assert.deepEqual(getQuickCreateMenuKeys('attendance', account(['permission.attendance.view'])), []);
   assert.deepEqual(getQuickCreateMenuKeys('attendance', account(['attendance.device.manage'])), ['attendance-machine']);
-  assert.deepEqual(getQuickCreateMenuKeys('attendance', account(['permission.attendance-timesheets.manage'])), ['attendance-shift-assignment']);
+  assert.deepEqual(getQuickCreateMenuKeys('attendance', account(['permission.attendance-timesheets.manage'])), ['attendance-template', 'attendance-automatic', 'attendance-shift-assignment']);
 });
 test('page overrides cannot leak another workspace or grant a missing permission', () => {
   assert.deepEqual(getQuickCreateMenuKeys('requests', admin, ['hcns-contracts', 'hcns-decisions', 'requests']), ['requests']);

@@ -1,0 +1,19 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { getApiBaseUrl } from "@/lib/api-base";
+import { getSessionAccessToken } from "@/lib/auth-session";
+import type {AttendanceTemplateInput,TemplateList,TemplateOptions,TemplateReport} from "./attendance-template-types";
+async function request<T>(path:string,method="GET",body?:unknown):Promise<{ok:true;data:T}|{ok:false;error:string}> {
+  const token=await getSessionAccessToken();
+  if(!token)return {ok:false,error:"Phiên đăng nhập đã hết hạn."};
+  try{
+    const response=await fetch(getApiBaseUrl()+"/attendance-templates"+path,{method,headers:{Authorization:`Bearer ${token}`,...(body?{"Content-Type":"application/json"}:{})},...(body?{body:JSON.stringify(body)}:{}),cache:"no-store"});
+    if(!response.ok){const x=await response.json().catch(()=>null);return {ok:false,error:response.status===403?"Không có quyền thực hiện thao tác này.":response.status>=500?"Máy chủ không xử lý được yêu cầu.":Array.isArray(x?.message)?x.message.join(". "):x?.message??"Yêu cầu không hợp lệ."};}
+    if(method!=="GET")revalidatePath("/user/attendance/timesheet/boards");
+    return {ok:true,data:await response.json() as T};
+  }catch{return {ok:false,error:"Không kết nối được máy chủ."};}
+}
+export async function listAttendanceTemplates(status:string,q:string,page:number){return request<TemplateList>("?"+new URLSearchParams({status,q,page:String(page),limit:"50"}));}
+export async function attendanceTemplateOptions(){return request<TemplateOptions>("/options");}
+export async function saveAttendanceTemplate(input:AttendanceTemplateInput,id?:string){return request(id?"/"+encodeURIComponent(id):"",id?"PATCH":"POST",input);}
+export async function getAttendanceTemplateReport(id:string,month:string,page:number,q:string){return request<TemplateReport>("/"+encodeURIComponent(id)+"/report?"+new URLSearchParams({month,page:String(page),limit:"50",q}));}

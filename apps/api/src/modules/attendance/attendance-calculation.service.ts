@@ -76,7 +76,7 @@ export class AttendanceCalculationService {
         startDate: { lt: rangeEnd },
         OR: [{ endDate: null }, { endDate: { gte: rangeStart } }]
       },
-      select: { ...planPersonSelect, department: { select: { defaultShiftId: true } } },
+      select: { ...planPersonSelect, department: { select: { defaultShiftId: true } }, automaticAttendanceRules: { select: { startDate: true, endDate: true } } },
       orderBy: { id: "asc" }
     });
 
@@ -143,6 +143,9 @@ export class AttendanceCalculationService {
             const day = effectivePlanDay(plans, employee, date, today, assignment, timeZone);
             return day ? [[date, day] as const] : [];
           })),
+          automaticAttendanceDates: new Set(datesBetween(loadFrom, loadTo).filter(date => (employee.automaticAttendanceRules ?? []).some(rule =>
+            (!rule.startDate || isoDate(rule.startDate) <= date) && (!rule.endDate || isoDate(rule.endDate) >= date)
+          ))),
           departmentDefaultShiftId: employee.department.defaultShiftId,
           departmentId: employee.departmentId,
           positionId: employee.positionId,
@@ -293,7 +296,7 @@ function toRow(day: EmployeeDay) {
     flags: result.flags,
     holidayType: day.holidayType,
     punchCount: day.punchCount,
-    policySnapshot: { shiftCode: day.shiftCode, ...day.policy } as Prisma.InputJsonValue
+    policySnapshot: { shiftCode: day.shiftCode, ...day.policy, shiftParts: day.shiftParts ?? [] } as Prisma.InputJsonValue
   };
 }
 

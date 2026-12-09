@@ -1,0 +1,1 @@
+ALTER TABLE "Shift" ADD COLUMN "autoAttendance" BOOLEAN NOT NULL DEFAULT false;
