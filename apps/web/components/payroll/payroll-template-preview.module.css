@@ -3,6 +3,9 @@
   padding: var(--space-8);
 }
 
+/* The wide editor scrolls inside its table; the document must keep the app bar aligned. */
+:global(html):has(.workspace) { overflow-x: clip; }
+
 .navigation {
   margin-bottom: var(--space-7);
 }
@@ -50,6 +53,9 @@
 .peopleMenu > div { display: grid; max-height: 230px; overflow: auto; }
 .peopleMenu button { padding: var(--space-6); border: 0; background: transparent; text-align: start; cursor: pointer; }
 .peopleMenu button:hover { background: var(--color-surface-strong); }
+.peopleMenu.viewerMenu { position: fixed; inset: auto; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; overscroll-behavior: contain; }
+.viewerMenu > input, .viewerMenu > .subjectTabs { flex-shrink: 0; }
+.viewerMenu > div:not(.subjectTabs) { min-height: 0; flex: 1 1 auto; }
 .viewerRules { display: grid; gap: var(--space-7); }
 .viewerRule { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 24px; gap: var(--space-5); align-items: end; }
 .viewerRule label { display: block; color: var(--color-text-secondary); font-size: var(--font-size-sm); margin-block-end: var(--space-5); }
@@ -97,6 +103,8 @@
   padding: 0;
   border: 0;
 }
+
+.panel > :global(.responsive-table-shell) { width: 100%; max-width: 100%; }
 
 .panel {
   display: grid;

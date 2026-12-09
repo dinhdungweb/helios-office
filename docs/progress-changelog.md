@@ -1686,3 +1686,8 @@ Phản hồi user: launcher Nhân sự mở Báo cáo. Đã xác nhận Trial m�
 - Thêm lịch tạo kỳ nháp, viewer theo 5 đối tượng/4 phạm vi giao quyền hiện có, lọc dòng/tổng/tài liệu, liên kết báo cáo và tổng/min/max/trung bình; phiên bản bất biến và client cũ được giữ.
 - Safari QA Admin tạo BL_0002, worker tạo kỳ tháng 11; tạo kỳ tháng 10 từ công QA, tính 2/2 mỗi người 1.000, tổng hợp trung bình 1.000. Sửa mẫu thành v2 tắt lịch/đổi viewer; Khang đăng nhập UI, xem kỳ v1 và không mở kỳ v2 ngay cả dán URL. Không cấp quyền/tài khoản mới, không ghi lương production.
 - 933 unit / 90 e2e / 15 UI policy, API+web build, types, lint 0 lỗi / 81 warning đạt. Các sửa hiển thị cuối và responsive còn cần quan sát lại trước phát hành. Chi tiết/giới hạn: `test-reports/2026-12-09-payroll-template-advanced.md`.
+
+
+### 09/12 — PY-06 nghiệm thu hiển thị cuối
+
+Safari QA3100 đã kiểm tra lại quyền xem/cột định danh trong chi tiết kỳ, picker không trùng, đầy đủ 5 tab. Cửa sổ 574px/zoom115% phát hiện và sửa cuộn ngang toàn trang, menu người xem định vị sai và hai thanh cuộn; bảng tự cuộn đến cột cuối, menu mở không nhảy trang/cắt nội dung, một thanh cuộn. Escape/HỦY BỎ đạt, không ghi nghiệp vụ trong lượt này; zoom/cửa sổ đã khôi phục. Chuẩn bị tích hợp main AT-31 trước phát hành, chưa tuyên bố đã deploy.

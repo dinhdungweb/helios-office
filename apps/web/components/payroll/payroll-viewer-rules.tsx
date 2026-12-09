@@ -42,7 +42,7 @@ function ViewerSubjects({ value, onChange, options, disabled, index }: {
   }, [open, query]);
   useEffect(() => {
     if (!open) return;
-    input.current?.focus();
+    input.current?.focus({ preventScroll: true });
     const outside = (event: Event) => { if (!anchor.current?.contains(event.target as Node)) setOpen(false); };
     const escape = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setOpen(false); trigger.current?.focus(); } };
     document.addEventListener("pointerdown", outside); document.addEventListener("keydown", escape, true);
@@ -59,7 +59,7 @@ function ViewerSubjects({ value, onChange, options, disabled, index }: {
       <button type="button" ref={trigger} disabled={disabled || value.length >= 100} aria-label={`Nhân sự có quyền xem ${index + 1}`} aria-expanded={open} aria-controls={id}
         onClick={() => { setOpen(!open); setQuery(""); setResult(undefined); }}>{!value.length && <span>Chọn…</span>}<MagnifyingGlass size={16} /></button>
     </div>
-    {open && <div id={id} ref={menu} className={styles.peopleMenu} role="group" aria-label="Chọn đối tượng được xem">
+    {open && <div id={id} ref={menu} className={`${styles.peopleMenu} ${styles.viewerMenu}`} role="group" aria-label="Chọn đối tượng được xem">
       <div className={styles.subjectTabs}>{tabs.map(item => <button type="button" key={item.type} aria-pressed={tab === item.type}
         onClick={() => setTab(item.type)}>{item.label}</button>)}</div>
       <FormInput ref={input} type="search" value={query} maxLength={120} aria-label="Tìm đối tượng có quyền xem" placeholder="Tìm kiếm"
