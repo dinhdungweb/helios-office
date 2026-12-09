@@ -30,6 +30,8 @@ export type AttendanceDayResult = {
   nightMinutes: number;
   workUnits: number;
   paidLeaveUnits: number;
+  leave?: Array<{ code: string; name: string; paid: boolean; units: number; symbol: string }>;
+  shift?: { requiredMinutes: number | null; workUnits: number } | null;
   status: AttendanceDayStatus;
   flags: string[];
   holidayType: "holiday" | "compensatory_workday" | "company_off" | null;

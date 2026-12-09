@@ -13,6 +13,7 @@ import {
   type AttendanceSyncLogDto
 } from "./attendance-sync.dto";
 import { addDays, localDate, zonedInstant } from "./engine/zoned-time";
+import { loadPersonalAttendanceLeave } from "./personal-attendance-leave";
 
 type AcceptedPunch = {
   employeeId: string;
@@ -93,12 +94,19 @@ export class AttendanceService {
     if (to < from) throw new BadRequestException("Ngày kết thúc phải sau ngày bắt đầu.");
     if ((Date.parse(to) - Date.parse(from)) / 86_400_000 + 1 > MAX_MY_DAYS) throw new BadRequestException(`Xem tối đa ${MAX_MY_DAYS} ngày một lần.`);
 
-    const days = await this.prisma.attendanceDay.findMany({
-      where: { employeeId, workDate: { gte: dbDate(from), lte: dbDate(to) } },
-      include: DAY_INCLUDE,
-      orderBy: { workDate: "asc" }
-    });
-    return days.map(toDayView);
+    const [days, leave] = await Promise.all([
+      this.prisma.attendanceDay.findMany({
+        where: { employeeId, workDate: { gte: dbDate(from), lte: dbDate(to) } },
+        include: { ...DAY_INCLUDE, shift: { select: { ...DAY_INCLUDE.shift.select, requiredMinutes: true, workUnits: true } } },
+        orderBy: { workDate: "asc" }
+      }),
+      loadPersonalAttendanceLeave(this.prisma, employeeId, dbDate(from), dbDate(to))
+    ]);
+    return days.map(day => ({
+      ...toDayView(day),
+      shift: day.shift ? { ...day.shift, workUnits: Number(day.shift.workUnits) } : null,
+      leave: leave.get(day.workDate.toISOString().slice(0, 10)) ?? []
+    }));
   }
 
   // Dashboard figures for the current month, over the people in the caller's scope. The first

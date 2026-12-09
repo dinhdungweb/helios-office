@@ -20,7 +20,7 @@ const storedDay = {
   paidLeaveUnits: new Prisma.Decimal(0),
   policySnapshot: { lateGraceMinutes: 0 },
   employee: { id: "emp-1", code: "SRG-024", fullName: "A", department: { id: "d1", name: "HCNS" } },
-  shift: { id: "hc", code: "HC", name: "Hành chính", color: null, startMinute: 480, endMinute: 1020 }
+  shift: { id: "hc", code: "HC", name: "Hành chính", color: null, startMinute: 480, endMinute: 1020, requiredMinutes: 480, workUnits: new Prisma.Decimal(1) }
 };
 
 function setup() {
@@ -37,6 +37,8 @@ function setup() {
         { status: "day_off", _count: { _all: 12 } }
       ])
     },
+    attendanceAdjustment: { findMany: jest.fn().mockResolvedValue([]) },
+    request: { findMany: jest.fn().mockResolvedValue([]) },
     attendanceRawLog: { count: jest.fn().mockResolvedValue(120) },
     attendanceSyncError: { count: jest.fn().mockResolvedValue(2) },
     attendanceDevice: { count: jest.fn().mockResolvedValue(1) }
@@ -81,6 +83,16 @@ describe("AttendanceService reads (AT-02, AT-03)", () => {
     });
     await expect(service.findMyDays(user(), { from: "2026-01-01", to: "2026-06-30" })).rejects.toBeInstanceOf(BadRequestException);
     await expect(service.findMyDays(user(null), {})).resolves.toEqual([]);
+  });
+
+  it("adds approved leave display metadata to my day without exposing the request payload", async () => {
+    const { service, prisma } = setup();
+    prisma.attendanceAdjustment.findMany.mockResolvedValue([{ workDate: storedDay.workDate, workUnits: 1, paid: true, sourceRequestId: "r1" }]);
+    prisma.request.findMany.mockResolvedValue([{ id: "r1", subType: "online", payload: { leaveTypeName: "Xin làm online", reason: "private" } }]);
+    const [day] = await service.findMyDays(user(), {});
+    expect(day.leave).toEqual([{ code: "online", name: "Xin làm online", paid: true, units: 1, symbol: "ONL" }]);
+    expect(day.shift).toMatchObject({ requiredMinutes: 480, workUnits: 1 });
+    expect(day).not.toHaveProperty("payload");
   });
 
   it("summarises this month for the dashboards", async () => {

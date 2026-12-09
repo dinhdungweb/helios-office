@@ -31386,3 +31386,16 @@ small {
 @media (max-width: 640px) {
   .leave-create-grid--checkin-details { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* AT-03: semantic workday states, independent of the selected brand accent. */
+.attendance-board-page .attendance-day-score--warning { color: var(--color-warning); }
+.attendance-board-page .attendance-day-score--info { color: #2563eb; }
+.attendance-board-page .attendance-day-flag { color: inherit; }
+.attendance-board-page .attendance-day-lines .attendance-day-time.is-danger { color: var(--color-danger); }
+.attendance-board-page .attendance-day-lines .attendance-day-time.is-success { color: var(--color-success); }
+.attendance-board-page .attendance-day-lines .attendance-day-time.is-warning { color: var(--color-warning); }
+.attendance-board-page .attendance-month-cell.is-today {
+  background: color-mix(in srgb, #2563eb 12%, var(--color-surface-muted));
+  box-shadow: inset 0 0 0 2px #2563eb;
+}
+.attendance-board-page .attendance-month-cell.is-today .attendance-day-number { color: #2563eb; }

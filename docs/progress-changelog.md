@@ -2,6 +2,10 @@
 
 File này dùng để theo dõi tiến độ triển khai Helios Office: đã làm gì, đang ở trạng thái nào, còn phần nào cần làm tiếp.
 
+## 2026-12-09 — AT-03: Màu và ký hiệu công cá nhân
+
+- Đối chiếu Safari Trial trang Công cá nhân (tháng12, dữ liệu 0), ảnh SRG user cung cấp có P/KL/ONL/V/L/N. Sửa Helios theo ngữ nghĩa, giữ component/nhận diện và chức năng chấm công. API /attendance/me thêm danh mục nghỉ từ adjustment còn hiệu lực, đơn approved đúng requester; không thay engine, schema, quyền, bảng quản trị. Tách công lễ/nghỉ, giờ hưởng theo ca; 57 test API và 28 UI policy đạt. Safari local khanglm 11/2026 có 8P xanh, 2/4 đỏ, 8V xanh, tổng3,75/30h và công nghỉ1; tháng12 có ×V vàng, N xanh, hôm nay xanh dương và ngày tương lai xám. Web webpack đạt. Chưa deploy. [Báo cáo](test-reports/2026-12-09-personal-attendance-status.md).
+
 ## 2026-12-09 — AT-31: sửa lỗi click chọn ca Safari
 
 - Tái hiện production qua click chuột thật: focus chuyển đến bảng scroll, menu đóng trước checkbox onChange. Sửa dismiss theo pointer/focus, giữ nguyên lựa chọn và nghiệp vụ. 6 test hồi quy/21 UIpolicy, typecheck, lint tệp và audit strict đạt. Đã mở Trial Admin; chưa xác nhận local/production sau sửa vì phiên Safari đang dùng cho payroll. [Báo cáo](test-reports/2026-12-09-shift-picker-safari.md).

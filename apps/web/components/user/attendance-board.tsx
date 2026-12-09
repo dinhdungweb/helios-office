@@ -15,7 +15,7 @@ import {
   X
 } from "@/lib/icons";
 
-type ScoreTone = "success" | "danger" | "muted" | "info";
+import { attendanceCredit, presentAttendanceDay, type AttendanceTone as ScoreTone } from "@/lib/personal-attendance-presentation";
 
 type AttendanceDay = {
   isEmpty?: boolean;
@@ -29,11 +29,12 @@ type AttendanceDay = {
   time?: string;
   // Second line under the score: the shift's hours or a short status.
   caption?: string;
-  captionTone?: "danger" | "muted";
+  captionTone?: ScoreTone;
+  timeTone?: ScoreTone;
+  symbols?: string[];
+  description?: string;
   schedule?: MyScheduleDay;
   result?: AttendanceDayResult;
-  // Late, early or a missing punch: a small V next to the hours, like 1Office.
-  violation?: boolean;
   isToday?: boolean;
   isFuture?: boolean;
 };
@@ -157,51 +158,18 @@ function buildAttendanceDays(month: string, results: AttendanceDayResult[], sche
       time: checkIn || checkOut ? `${checkIn ?? "--:--"} - ${checkOut ?? "--:--"}` : undefined
     };
 
-    if (result && result.status === "holiday") {
-      days.push({ ...base, score: "L", scoreTone: "info", caption: schedule?.holiday?.name ?? "Nghỉ lễ" });
-    } else if (result && result.status === "leave") {
-      days.push({ ...base, score: "P", scoreTone: "info", caption: "Nghỉ phép (đơn đã duyệt)" });
-    } else if (result && result.status === "day_off") {
-      const worked = result.outsideShiftMinutes > 0;
-      days.push(
-        worked
-          ? { ...base, score: formatHours(result.outsideShiftMinutes), scoreTone: "success", caption: "Làm ngày nghỉ" }
-          : { ...base, score: "N", scoreTone: "muted", caption: "Không có ca" }
-      );
-    } else if (result && result.status === "absent") {
-      days.push(
-        base.isToday
-          ? { ...base, score: "0", scoreTone: "info" }
-          : { ...base, score: "x", scoreTone: "danger", caption: "Vắng", captionTone: "danger" }
-      );
-    } else if (result) {
-      const violation = VIOLATIONS.has(result.status);
-      const missing = result.status === "missing_checkin" || result.status === "missing_checkout";
-      days.push({
-        ...base,
-        score: result.workedMinutes > 0 ? formatHours(result.workedMinutes) : "0",
-        scoreTone: missing ? "danger" : "success",
-        violation,
-        caption: violation ? violationCaption(result) : base.caption,
-        captionTone: violation ? "danger" : "muted"
-      });
-    } else if (schedule && !schedule.employed) {
-      days.push({ ...base, score: "–", scoreTone: "muted", caption: "Ngoài thời gian làm việc" });
-    } else if (isDayOffHoliday(schedule)) {
-      days.push({ ...base, score: "L", scoreTone: "info", caption: schedule!.holiday!.name });
-    } else if (scheduleDays && !shift) {
-      days.push({ ...base, score: "N", scoreTone: "muted", caption: "Không có ca" });
-    } else if (!scheduleDays) {
-      // No schedule (e.g. an account without an employee profile).
-      days.push({ ...base, score: "–", scoreTone: "muted" });
-    } else if (isFuture) {
-      days.push({ ...base, score: "0", scoreTone: "muted" });
-    } else if (base.isToday) {
-      days.push({ ...base, score: "0", scoreTone: "info" });
-    } else {
-      // A past working day not calculated yet.
-      days.push({ ...base, score: "x", scoreTone: "danger", caption: "Chưa có công", captionTone: "danger" });
-    }
+    const display = presentAttendanceDay(result, schedule, isFuture ? "future" : base.isToday ? "today" : "past");
+    days.push({
+      ...base,
+      score: display.score,
+      scoreTone: display.tone,
+      symbols: display.symbols,
+      description: [display.description, result && VIOLATIONS.has(result.status) ? violationCaption(result) : undefined].filter(Boolean).join(" · "),
+      time: display.leaveLabel ?? base.time ?? (result && !base.isToday && result.status !== "day_off" && result.status !== "holiday" ? "Chưa có giờ chấm" : shift && !isDayOffHoliday(schedule) ? shiftHours(shift) : undefined),
+      timeTone: display.leaveLabel ? (display.tone === "warning" ? "warning" : "success") : base.time ? display.timeTone : undefined,
+      caption: shift?.name ?? display.description,
+      captionTone: "muted"
+    });
   }
 
   while (days.length % 7 !== 0) {
@@ -281,7 +249,8 @@ function AttendanceDayCell({
     <button
       className={classes.join(" ")}
       type="button"
-      aria-label={`${day.weekday} ${day.fullDate}${shift ? `, ca ${shift.code}` : ""}, công ${day.score}`}
+      aria-label={`${day.weekday} ${day.fullDate}${shift ? `, ca ${shift.code}` : ""}, giờ ${day.score}${day.symbols?.length ? ` ${day.symbols.join(" ")}` : ""}${day.description ? `, ${day.description}` : ""}`}
+      title={day.description || undefined}
       aria-current={day.isToday ? "date" : undefined}
       onClick={(event) => onSelect(day, event)}
     >
@@ -290,15 +259,11 @@ function AttendanceDayCell({
         {shift ? <ShiftChip shift={shift} /> : isDayOffHoliday(day.schedule) ? <span className="attendance-shift-chip is-holiday">Lễ</span> : null}
       </span>
       <strong className={`attendance-day-score attendance-day-score--${day.scoreTone ?? "muted"}`}>
-        {day.score === "x" ? <X size={18} weight="bold" aria-label="Không có dữ liệu chấm công" /> : day.score}
-        {day.violation ? (
-          <sup className="attendance-day-flag" title="Có vi phạm: đi muộn, về sớm hoặc thiếu giờ chấm">
-            V
-          </sup>
-        ) : null}
+        {day.score}
+        {day.symbols?.length ? <sup className="attendance-day-flag">{day.symbols.join("·")}</sup> : null}
       </strong>
       <span className="attendance-day-lines">
-        {day.time ? <span className="attendance-day-time">{day.time}</span> : null}
+        {day.time ? <span className={`attendance-day-time${day.timeTone ? ` is-${day.timeTone}` : ""}`}>{day.time}</span> : null}
         {day.caption ? <span className={day.captionTone === "danger" ? "attendance-day-shift is-danger" : "attendance-day-shift"}>{day.caption}</span> : null}
       </span>
     </button>
@@ -316,6 +281,7 @@ function AttendanceDetailDialog({
 }) {
   const result = day.result ?? null;
   const schedule = day.schedule;
+  const credit = result ? attendanceCredit(result, schedule) : null;
   const shift = schedule?.shift ?? null;
   const checkIn = formatTime(result?.checkIn ?? null);
   const checkOut = formatTime(result?.checkOut ?? null);
@@ -368,10 +334,10 @@ function AttendanceDetailDialog({
           <article className="attendance-detail-card attendance-detail-card--workday">
             <span>
               <Clock size={17} weight="duotone" aria-hidden="true" />
-              {result && result.workedMinutes > 0 ? `${formatHours(result.workedMinutes)}h` : "-"}
+              {credit && credit.minutes > 0 ? `${formatHours(credit.minutes)}h` : "-"}
             </span>
             <div aria-hidden="true" />
-            <strong>{result ? result.workUnits : 0}</strong>
+            <strong title="Công được hưởng">{credit ? Number((credit.workUnits + credit.leavePaid + credit.holidayPaid).toFixed(2)) : 0}</strong>
           </article>
         </div>
 
@@ -443,15 +409,12 @@ function AttendanceDetailDialog({
                 </div>
               ) : null}
               <div>
-                <dt>Số công</dt>
+                <dt>Số công làm việc</dt>
                 <dd>{result.workUnits}</dd>
               </div>
-              {result.paidLeaveUnits > 0 ? (
-                <div>
-                  <dt>Công lễ</dt>
-                  <dd>{result.paidLeaveUnits}</dd>
-                </div>
-              ) : null}
+              {credit && credit.holidayPaid > 0 ? <div><dt>Công lễ</dt><dd>{credit.holidayPaid}</dd></div> : null}
+              {credit && credit.leavePaid > 0 ? <div><dt>Công nghỉ có lương</dt><dd>{credit.leavePaid}</dd></div> : null}
+              {result.leave?.map(item => <div key={`${item.code}:${item.paid}`}><dt>{item.name} ({item.symbol})</dt><dd>{item.units} công · {item.paid ? "có lương" : "không lương"}</dd></div>)}
             </dl>
             <p className="attendance-detail-meta">
               {result.punchCount} lần chấm · cập nhật {formatTime(result.calculatedAt)} {formatDayMonth(result.calculatedAt)} từ{" "}
@@ -482,7 +445,11 @@ function AttendanceStatsPanel({ days, month, scheduleAvailable, groupStandard, c
   const sum = (pick: (result: AttendanceDayResult) => number) => results.reduce((total, result) => total + pick(result), 0);
   const round = (value: number) => String(Number(value.toFixed(2)));
   const workUnits = sum((result) => result.workUnits);
+  const credits = monthDays.flatMap(day => day.result ? [attendanceCredit(day.result, day.schedule)] : []);
+  const total = (key: "holidayPaid" | "leavePaid" | "leaveUnpaid" | "minutes") => credits.reduce((value, item) => value + item[key], 0);
+  const creditedUnits = workUnits + total("holidayPaid") + total("leavePaid");
   const workedHours = sum((result) => result.workedMinutes) / 60;
+  const creditedHours = total("minutes") / 60;
   // Standard: the shifts scheduled this month, minus days off for a holiday.
   const scheduled = monthDays.filter((day) => day.schedule?.employed && day.schedule.shift && !isDayOffHoliday(day.schedule));
   // AT-25: a group rule set in Cài đặt → Công chuẩn replaces the schedule's figure.
@@ -491,7 +458,10 @@ function AttendanceStatsPanel({ days, month, scheduleAvailable, groupStandard, c
   const standard = (value: number) => (groupStandard || scheduleAvailable ? round(value) : "--");
   const generatedStats: AttendanceStat[] = [
     { label: "Công làm việc", value: round(workUnits) },
-    { label: "Công lễ", value: round(sum((result) => result.paidLeaveUnits)) },
+    { label: "Công lễ", value: round(total("holidayPaid")) },
+    { label: "Công nghỉ có lương", value: round(total("leavePaid")) },
+    { label: "Công nghỉ không lương", value: round(total("leaveUnpaid")) },
+    { label: "Số công nghỉ phép", value: round(total("leavePaid") + total("leaveUnpaid")) },
     { label: "Giờ làm việc thực tính", value: workedHours.toFixed(2) },
     { label: groupStandard ? `Số công chuẩn (${groupStandard.rule ?? "theo nhóm"})` : "Số công chuẩn (theo lịch ca)", value: standard(standardUnits) },
     { label: "Số ngày có ca", value: scheduleAvailable ? String(scheduled.length) : "--" },
@@ -523,7 +493,7 @@ function AttendanceStatsPanel({ days, month, scheduleAvailable, groupStandard, c
           <div>
             <p>Công thực tế</p>
             <strong>
-              {round(workUnits)}/{standard(standardUnits)}
+              {round(creditedUnits)}/{standard(standardUnits)}
             </strong>
           </div>
         </article>
@@ -534,7 +504,7 @@ function AttendanceStatsPanel({ days, month, scheduleAvailable, groupStandard, c
           <div>
             <p>Giờ làm thực tế</p>
             <strong>
-              {workedHours.toFixed(1)}/{standard(standardHours)}
+              {round(creditedHours)}/{standard(standardHours)}
             </strong>
           </div>
         </article>
@@ -741,9 +711,13 @@ export function AttendanceBoard({
             ))}
           </div>
           <div className="attendance-calendar-legend" aria-label="Chú thích">
-            <span><strong className="attendance-day-score--danger">✕</strong> Vắng: có ca nhưng không có dữ liệu chấm</span>
+            <span><strong className="attendance-day-score--warning">×<sup>V</sup></strong> Vắng / thiếu chấm</span>
+            <span><strong className="attendance-day-score--danger">8</strong> Đi muộn / về sớm</span>
+            <span><strong className="attendance-day-score--success">P</strong> Nghỉ phép có lương</span>
+            <span><strong className="attendance-day-score--warning">KL</strong> Nghỉ không lương</span>
+            <span><strong className="attendance-day-score--success">ONL</strong> Đơn làm online đã duyệt</span>
             <span><strong>N</strong> Không có ca</span>
-            <span><strong className="attendance-day-score--info">L</strong> Nghỉ lễ</span>
+            <span><strong className="attendance-day-score--danger">L</strong> Nghỉ lễ</span>
             <span><strong className="attendance-day-score--info">0</strong> Hôm nay, chưa chấm</span>
             <span><strong>0</strong> Chưa tới ngày</span>
           </div>

@@ -1,0 +1,49 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { attendanceCredit, presentAttendanceDay } from "./personal-attendance-presentation.ts";
+const schedule = { employed: true, shift: { name: "HC", requiredMinutes: 480, workUnits: 1 }, holiday: null };
+const result = (attrs = {}) => ({ status: "on_time", workUnits: 1, workedMinutes: 480, lateMinutes: 0, earlyMinutes: 0, paidLeaveUnits: 0, flags: [], holidayType: null, ...attrs });
+const leave = (symbol, paid, units = 1) => ({ symbol, code: symbol, name: symbol, paid, units });
+const display = (attrs, temporal = "past", day = schedule) => presentAttendanceDay(result(attrs), day, temporal);
+test("paid leave and online use actual credited hours and approved metadata", () => {
+  for (const symbol of ["P", "ONL"]) {
+    const d = display({ status: "leave", workedMinutes: 0, workUnits: 0, paidLeaveUnits: 1, leave: [leave(symbol, true)] });
+    assert.deepEqual([d.score, d.tone, d.symbols], ["8", "success", [symbol]]);
+  }
+  assert.equal(display({ status: "leave", workedMinutes: 0, paidLeaveUnits: 1, leave: [leave("P", true)] }, "past", { ...schedule, shift: { requiredMinutes: 360, workUnits: 1 } }).score, "6");
+});
+test("unpaid leave: 0 KL, no credit", () => {
+  const d = display({ status: "leave", workedMinutes: 0, workUnits: 0, leave: [leave("KL", false)] });
+  assert.deepEqual([d.score, d.tone, d.symbols], ["0", "warning", ["KL"]]);
+});
+test("late or early: red hours and time, no V just for lateness", () => {
+  const d = display({ status: "late", lateMinutes: 9 });
+  assert.deepEqual([d.score, d.tone, d.timeTone, d.symbols], ["8", "danger", "danger", []]);
+  assert.equal(display({ status: "early_leave", earlyMinutes: 2 }).tone, "danger");
+});
+test("absence and incomplete attendance distinguish actual absence and today", () => {
+  const d = display({ status: "absent", workedMinutes: 0, workUnits: 0 });
+  assert.deepEqual([d.score, d.tone, d.symbols], ["×", "warning", ["V"]]);
+  assert.equal(display({ status: "missing_checkout", workedMinutes: 0 }, "today").tone, "info");
+  assert.deepEqual(display({ flags: ["absence"], workedMinutes: 390 }).symbols, ["V"]);
+  assert.equal(display({ flags: ["absence"], workedMinutes: 390 }).tone, "warning");
+  assert.equal(display({ flags: ["absence"] }).tone, "success");
+});
+test("past rest green, future grey, no false absence on uncalculated day", () => {
+  assert.equal(display({ status: "day_off", outsideShiftMinutes: 0 }).tone, "success");
+  assert.equal(presentAttendanceDay(undefined, { ...schedule, shift: null }, "future").tone, "muted");
+  assert.deepEqual(presentAttendanceDay(undefined, schedule, "past").symbols, []);
+  assert.equal(presentAttendanceDay(undefined, schedule, "today").tone, "info");
+});
+test("holiday uses red L and separate paid holiday totals", () => {
+  const r = result({ status: "holiday", holidayType: "holiday", workedMinutes: 0, workUnits: 0, paidLeaveUnits: 1 });
+  const d = presentAttendanceDay(r, schedule, "past");
+  assert.deepEqual([d.score, d.tone, d.symbols], ["8", "danger", ["L"]]);
+  assert.deepEqual([attendanceCredit(r, schedule).holidayPaid, attendanceCredit(r, schedule).leavePaid], [1, 0]);
+});
+test("partial paid leave contributes credit without counting same hours twice", () => {
+  const r = result({ workedMinutes: 240, workUnits: 0.5, paidLeaveUnits: 0.5, leave: [leave("P", true, 0.5)] });
+  assert.equal(attendanceCredit(r, schedule).minutes, 480);
+  assert.equal(attendanceCredit({ ...r, workedMinutes: 480 }, schedule).minutes, 480);
+  assert.equal(attendanceCredit(r, schedule).leavePaid, 0.5);
+});
