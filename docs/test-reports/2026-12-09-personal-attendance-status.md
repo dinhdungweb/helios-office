@@ -12,3 +12,5 @@
 
 ## Kiểm thử
 57 test API/5 suite (engine, bảng quản trị, service cá nhân, leave helper), 28 UI policy (7 mới), typecheck API/web, ESLint tệp, audit strict 0 lỗi. Web webpack build đạt; Safari local khanglm tháng12 thấy ×V vàng, N xanh, hôm nay nền xanh, tương lai xám, ngày chưa tính 0 vàng. Tháng11 ngày26 có 8P xanh, popup Phép năm/1 công có lương, tổng 3,75 công và 30 giờ (2,75 công làm/22 giờ + 1 công nghỉ/8 giờ); ngày19/24 đỏ, 20 8V xanh. Sửa thêm không tô đỏ giờ ca dự kiến khi chưa có giờ chấm, popup tổng hưởng công. KL/ONL/L kiểm thử đơn vị, chưa có dữ liệu trình duyệt để xác minh. Không ghi production, không đăng ký thiết bị/xác nhận công.
+
+- Bổ sung hồi quy ONL: công hưởng do online tách khỏi công nghỉ có lương/quỹ phép hiển thị, giữ tổng công và giờ. Không thay ledger. 29 UI policy (8 test mới).

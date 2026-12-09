@@ -337,7 +337,7 @@ function AttendanceDetailDialog({
               {credit && credit.minutes > 0 ? `${formatHours(credit.minutes)}h` : "-"}
             </span>
             <div aria-hidden="true" />
-            <strong title="Công được hưởng">{credit ? Number((credit.workUnits + credit.leavePaid + credit.holidayPaid).toFixed(2)) : 0}</strong>
+            <strong title="Công được hưởng">{credit ? Number((credit.workUnits + credit.leavePaid + credit.onlinePaid + credit.holidayPaid).toFixed(2)) : 0}</strong>
           </article>
         </div>
 
@@ -414,6 +414,7 @@ function AttendanceDetailDialog({
               </div>
               {credit && credit.holidayPaid > 0 ? <div><dt>Công lễ</dt><dd>{credit.holidayPaid}</dd></div> : null}
               {credit && credit.leavePaid > 0 ? <div><dt>Công nghỉ có lương</dt><dd>{credit.leavePaid}</dd></div> : null}
+              {credit && credit.onlinePaid > 0 ? <div><dt>Công làm online</dt><dd>{credit.onlinePaid}</dd></div> : null}
               {result.leave?.map(item => <div key={`${item.code}:${item.paid}`}><dt>{item.name} ({item.symbol})</dt><dd>{item.units} công · {item.paid ? "có lương" : "không lương"}</dd></div>)}
             </dl>
             <p className="attendance-detail-meta">
@@ -446,8 +447,8 @@ function AttendanceStatsPanel({ days, month, scheduleAvailable, groupStandard, c
   const round = (value: number) => String(Number(value.toFixed(2)));
   const workUnits = sum((result) => result.workUnits);
   const credits = monthDays.flatMap(day => day.result ? [attendanceCredit(day.result, day.schedule)] : []);
-  const total = (key: "holidayPaid" | "leavePaid" | "leaveUnpaid" | "minutes") => credits.reduce((value, item) => value + item[key], 0);
-  const creditedUnits = workUnits + total("holidayPaid") + total("leavePaid");
+  const total = (key: "holidayPaid" | "leavePaid" | "onlinePaid" | "leaveUnpaid" | "minutes") => credits.reduce((value, item) => value + item[key], 0);
+  const creditedUnits = workUnits + total("holidayPaid") + total("leavePaid") + total("onlinePaid");
   const workedHours = sum((result) => result.workedMinutes) / 60;
   const creditedHours = total("minutes") / 60;
   // Standard: the shifts scheduled this month, minus days off for a holiday.
@@ -460,6 +461,7 @@ function AttendanceStatsPanel({ days, month, scheduleAvailable, groupStandard, c
     { label: "Công làm việc", value: round(workUnits) },
     { label: "Công lễ", value: round(total("holidayPaid")) },
     { label: "Công nghỉ có lương", value: round(total("leavePaid")) },
+    { label: "Công làm online", value: round(total("onlinePaid")) },
     { label: "Công nghỉ không lương", value: round(total("leaveUnpaid")) },
     { label: "Số công nghỉ phép", value: round(total("leavePaid") + total("leaveUnpaid")) },
     { label: "Giờ làm việc thực tính", value: workedHours.toFixed(2) },

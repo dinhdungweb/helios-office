@@ -11,14 +11,16 @@ export function attendanceCredit(result: AttendanceDayResult, schedule?: MySched
   const totalPaid = Math.max(0, result.paidLeaveUnits);
   const holiday = result.status === "holiday" || (result.holidayType != null && result.holidayType !== "compensatory_workday");
   const explicitLeave = (result.leave ?? []).filter(leave => leave.paid).reduce((sum, leave) => sum + leave.units, 0);
-  const leavePaid = holiday ? Math.min(totalPaid, explicitLeave) : totalPaid;
-  const holidayPaid = Math.max(0, totalPaid - leavePaid);
-  const leaveUnpaid = (result.leave ?? []).filter(leave => !leave.paid).reduce((sum, leave) => sum + leave.units, 0);
+  const paidRequests = holiday ? Math.min(totalPaid, explicitLeave) : totalPaid;
+  const holidayPaid = Math.max(0, totalPaid - paidRequests);
+  const onlinePaid = Math.min(paidRequests, (result.leave ?? []).filter(leave => leave.paid && leave.symbol === "ONL").reduce((sum, leave) => sum + leave.units, 0));
+  const leavePaid = Math.max(0, paidRequests - onlinePaid);
+  const leaveUnpaid = (result.leave ?? []).filter(leave => !leave.paid && leave.symbol !== "ONL").reduce((sum, leave) => sum + leave.units, 0);
   const creditedMinutes = shift && shift.requiredMinutes != null && shift.workUnits > 0 ? totalPaid * shift.requiredMinutes / shift.workUnits : 0;
   const worked = Math.max(0, result.workedMinutes);
   // Do not claim the same shift hours twice on partly paid leave with overlapping punches.
   const minutes = shift?.requiredMinutes != null ? Math.max(worked, Math.min(worked + creditedMinutes, shift.requiredMinutes)) : worked;
-  return { workUnits: result.workUnits, leavePaid, holidayPaid, leaveUnpaid, minutes, creditedMinutes };
+  return { workUnits: result.workUnits, leavePaid, onlinePaid, holidayPaid, leaveUnpaid, minutes, creditedMinutes };
 }
 
 export function presentAttendanceDay(result: AttendanceDayResult | undefined, schedule: MyScheduleDay | undefined, temporal: "past" | "today" | "future"): AttendancePresentation {
@@ -50,7 +52,7 @@ export function presentAttendanceDay(result: AttendanceDayResult | undefined, sc
   }
   if (result.status === "leave") {
     // Missing metadata on an older result cannot identify a particular leave type.
-    return { ...plain(hours(credit.minutes), credit.leavePaid > 0 ? "success" : "warning", symbols.length ? symbols : credit.leavePaid > 0 ? ["P"] : [], names || "Nghỉ phép đã duyệt"), leaveLabel: leaveLabel ?? "Xin nghỉ" };
+    return { ...plain(hours(credit.minutes), credit.leavePaid + credit.onlinePaid > 0 ? "success" : "warning", symbols.length ? symbols : credit.leavePaid > 0 ? ["P"] : [], names || "Nghỉ phép đã duyệt"), leaveLabel: leaveLabel ?? "Xin nghỉ" };
   }
 
   const late = result.lateMinutes > 0 || result.earlyMinutes > 0 || ["late", "early_leave", "late_and_early"].includes(result.status);

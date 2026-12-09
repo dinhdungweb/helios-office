@@ -47,3 +47,11 @@ test("partial paid leave contributes credit without counting same hours twice", 
   assert.equal(attendanceCredit({ ...r, workedMinutes: 480 }, schedule).minutes, 480);
   assert.equal(attendanceCredit(r, schedule).leavePaid, 0.5);
 });
+
+test("online paid credit is not counted as annual or ordinary leave", () => {
+  const r = result({ status: "leave", workUnits: 0, workedMinutes: 0, paidLeaveUnits: 1, leave: [leave("ONL", true, 0.5), leave("P", true, 0.5)] });
+  const c = attendanceCredit(r, schedule);
+  assert.deepEqual([c.onlinePaid, c.leavePaid, c.holidayPaid, c.minutes], [0.5, 0.5, 0, 480]);
+  const online = attendanceCredit({ ...r, leave: [leave("ONL", true)] }, schedule);
+  assert.deepEqual([online.onlinePaid, online.leavePaid, online.minutes], [1, 0, 480]);
+});
