@@ -7,7 +7,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ModalDialog, StateBlock } from "@/components/ui/primitives";
 import { ExportStatus, useServerExport } from "@/components/ui/use-server-export";
 import { AttendanceDayDrawer, STATUS_LABELS } from "@/components/attendance/attendance-day-drawer";
-import { lockPeriodAction, resolveFeedbackAction, setConfirmationWindowAction, unlockPeriodAction } from "@/lib/attendance-actions";
+import { addTimesheetPeopleAction, lockPeriodAction, resolveFeedbackAction, setConfirmationWindowAction, setRequestsLockAction, unlockPeriodAction } from "@/lib/attendance-actions";
+import { ConfirmTaskDialog, TimesheetHistoryPanel } from "./timesheet-toolbar-actions";
 import { recalculateAttendanceAction } from "@/lib/shift-actions";
 import type { AttendancePeriod, TimesheetCell, TimesheetData, TimesheetRow } from "@/lib/timesheet-api";
 import { CaretDown, CaretLeft, CaretRight, Check, Clock, Eye, Export, FileImport, GearSix, Lock, Reload, Plus } from "@/lib/icons";
@@ -239,6 +240,12 @@ export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentI
   // AT-12, like 1Office's "Tính toán" on the timesheet: recalculate the month on screen.
   const [calculation, setCalculation] = useState<{ running: boolean; message: string | null; error: boolean }>({ running: false, message: null, error: false });
   const [isNavigating, startNavigation] = useTransition();
+  // AT-40: Chốt đơn confirm, Thêm người, Lịch sử panel and the Import menu, like 1Office.
+  const [requestsDialog, setRequestsDialog] = useState<{ busy: boolean; error: string } | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [addingPeople, setAddingPeople] = useState(false);
+  const { ref: importMenuRef, onAction: importMenuAction } = useAttendanceToolsMenu();
+  const closeHistory = useCallback(() => setHistoryOpen(false), []);
 
   const navigate = useCallback(
     (changes: Record<string, string | null>) => {
@@ -289,6 +296,23 @@ export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentI
     });
     refresh();
   };
+  const requestsLocked = Boolean(sheet.period.requestsLockedAt);
+  const toggleRequestsLock = async () => {
+    setRequestsDialog({ busy: true, error: "" });
+    const result = await setRequestsLockAction(sheet.month, !requestsLocked);
+    if (!result.ok) { setRequestsDialog({ busy: false, error: result.error }); return; }
+    setRequestsDialog(null);
+    setCalculation({ running: false, error: false, message: requestsLocked ? `Đã mở chốt đơn tháng ${monthNumber}/${year}.` : `Đã chốt đơn tháng ${monthNumber}/${year}: không tạo hoặc sửa đơn cho ngày trong tháng được nữa.` });
+    refresh();
+  };
+  const addPeople = async () => {
+    setAddingPeople(true);
+    const result = await addTimesheetPeopleAction(sheet.month);
+    setAddingPeople(false);
+    if (!result.ok) { setCalculation({ running: false, error: true, message: result.error }); return; }
+    setCalculation({ running: false, error: false, message: result.data.added ? `Tạo bảng chấm công thành công: đã thêm ${result.data.added} nhân sự, đang tính công.` : "Tạo bảng chấm công thành công: bảng đã đủ nhân sự." });
+    refresh();
+  };
   const first = (sheet.page - 1) * sheet.limit + 1;
   const last = Math.min(sheet.total, sheet.page * sheet.limit);
 
@@ -319,16 +343,19 @@ export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentI
           {canLock ? <button className={styles.action} type="button" onClick={() => setPeriodDialog(sheet.period.status === "locked" ? "unlock" : "lock")}>
             <Check size={15} aria-hidden="true" />{sheet.period.status === "locked" ? "Mở chốt" : "Chốt"}
           </button> : null}
-          <button className={styles.action} disabled title="Chưa hỗ trợ chốt đơn hàng loạt trên bảng chấm công" type="button"><Lock size={15} aria-hidden="true" />Chốt đơn</button>
-          <button className={styles.action} disabled title="Chưa hỗ trợ nhập bảng công; dữ liệu được tính từ các lượt chấm và đơn đã duyệt" type="button"><FileImport size={15} aria-hidden="true" />Import</button>
+          {canLock ? <button className={styles.action} type="button" title={requestsLocked ? `Đã chốt đơn${sheet.period.requestsLockedBy ? ` bởi ${sheet.period.requestsLockedBy}` : ""}` : "Không cho tạo đơn từ cho ngày trong tháng này nữa"} onClick={() => setRequestsDialog({ busy: false, error: "" })}><Lock size={15} aria-hidden="true" />{requestsLocked ? "Mở chốt đơn" : "Chốt đơn"}</button> : null}
+          {canEdit ? <details className={styles.viewMenu} ref={importMenuRef} onClick={importMenuAction}>
+            <summary><FileImport size={15} aria-hidden="true" />Import</summary>
+            <div><Link href={`/user/attendance/timesheet/import?month=${sheet.month}`}>Import công ngày</Link></div>
+          </details> : null}
           <button className={styles.action} disabled={serverExport.running} type="button" onClick={() => serverExport.run("attendance-timesheet", { month: sheet.month, ...(departmentId ? { departmentId } : {}) })}>
             <Export size={15} aria-hidden="true" />{serverExport.running ? "Đang xuất..." : "Export"}
           </button>
-          <button className={styles.action} disabled title="Bảng công tự lấy nhân sự theo thời gian làm việc và phạm vi được xem" type="button"><Plus size={15} aria-hidden="true" />Thêm người</button>
           {canConfirm ? <>
+            <button className={styles.action} disabled={addingPeople || sheet.period.status === "locked"} title="Tính công cho nhân sự mới chưa có dữ liệu trong tháng" type="button" onClick={addPeople}><Plus size={15} aria-hidden="true" />{addingPeople ? "Đang thêm..." : "Thêm người"}</button>
             <button className={styles.action} disabled={calculation.running || sheet.period.status === "locked"} type="button" onClick={calculate}><Reload size={15} aria-hidden="true" />{calculation.running ? "Đang tính..." : "Tính toán"}</button>
-            <Link className={styles.action} href="/user/attendance/timesheet/history"><Clock size={15} aria-hidden="true" />Lịch sử</Link>
           </> : null}
+          <button className={styles.action} type="button" onClick={() => setHistoryOpen(true)}><Clock size={15} aria-hidden="true" />Lịch sử</button>
           <Link className={styles.action} href="/user/attendance/settings/timekeeping"><GearSix size={15} aria-hidden="true" />Cài đặt</Link>
           <details className={styles.viewMenu} ref={moreMenuRef} onClick={moreMenuAction}><summary><CaretDown size={15} aria-hidden="true" />Khác</summary><div>
             {canConfirm && sheet.period.status !== "locked" ? <button type="button" disabled={isTogglingWindow} onClick={toggleConfirmation}>{sheet.period.confirmationOpen ? "Đóng xác nhận" : "Mở xác nhận công"}</button> : null}
@@ -577,6 +604,8 @@ export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentI
       {contextCell ? <div className={styles.contextLayer} onClick={() => setContextCell(null)} onKeyDown={(event) => { if (event.key === "Escape") setContextCell(null); }}><div className={styles.contextMenu} role="menu" aria-label="Thao tác ngày công" style={{ left: Math.max(8, Math.min(contextCell.x, window.innerWidth - 244)), top: Math.max(8, Math.min(contextCell.y, window.innerHeight - 155)) }}><button autoFocus role="menuitem" type="button" onClick={() => { setOpenDay(contextCell); setContextCell(null); }}>Chi tiết ngày công</button>{canEdit ? <button role="menuitem" disabled={sheet.period.status === "locked"} type="button" onClick={() => { setOpenDay({ ...contextCell, edit: true }); setContextCell(null); }}>Cập nhật chốt vân tay</button> : null}<button role="menuitem" type="button" disabled={!canConfirm || sheet.period.status === "locked"} onClick={async () => { const cell = contextCell; setContextCell(null); if (!window.confirm(`Tính lại công ngày ${cell.date.split("-").reverse().join("/")} của nhân sự đã chọn?`)) return; setCalculation({ running: true, message: null, error: false }); const result = await recalculateAttendanceAction({ from: cell.date, to: cell.date, employeeIds: [cell.employeeId] }); setCalculation({ running: false, message: result.ok ? "Đã yêu cầu tính lại ngày công đã chọn." : result.error, error: !result.ok }); if (result.ok) refresh(); }}>Tính toán lại công</button></div></div> : null}
       {openDay ? <AttendanceDayDrawer anchor={openDay} initialTab={openDay.edit ? "edit" : "summary"} positionName={openDay.position} canEdit={canEdit} dayId={openDay.id} leaveBreakdown={openCell} locked={sheet.period.status === "locked"} onChanged={refresh} onClose={closeDrawer} /> : null}
       {feedbackRow ? <FeedbackDialog month={sheet.month} row={feedbackRow} onClose={() => setFeedbackRow(null)} onDone={refresh} /> : null}
+      {requestsDialog ? <ConfirmTaskDialog busy={requestsDialog.busy} error={requestsDialog.error} onConfirm={toggleRequestsLock} onClose={() => setRequestsDialog(null)} /> : null}
+      {historyOpen ? <TimesheetHistoryPanel month={sheet.month} onClose={closeHistory} /> : null}
       {periodDialog ? <PeriodDialog mode={periodDialog} month={sheet.month} rows={sheet.items} onClose={() => setPeriodDialog(null)} onDone={refresh} /> : null}
     </section>
   );

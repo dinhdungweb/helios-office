@@ -1,5 +1,15 @@
 # Bàn giao phiên làm việc
 
+## 10/12 — Bước 1 đối chiếu 4 trang Chấm công: Chốt đơn, Thêm người, Import, Lịch sử (AT-40)
+
+Nhánh `feat/AT-40-timesheet-actions` (worktree `../helios-office-at38`). Thanh công cụ Bảng chấm công như Trial:
+- **Chốt đơn / Mở chốt đơn** (quyền chốt kỳ): hộp Xác nhận → `POST /attendance/timesheets/:month/requests-lock`; migration `20261210170000_attendance_requests_lock` (`AttendancePeriod.requestsLockedAt/ById`). Khi đã chốt, `RequestsService` từ chối tạo/sửa đơn có ngày thuộc tháng đó (đường tạo đơn chung, chỉ có tác dụng khi tháng có `requestsLockedAt`); đơn đã gửi vẫn duyệt được.
+- **Thêm người**: `POST .../add-people` tính công cho người trong phạm vi chưa có dữ liệu tháng.
+- **Import → Import công ngày** `/user/attendance/timesheet/import` (handler `attendance-workdays`, cột Mã NV/Tháng/1..31; số 0–3 hoặc x). Ghi như HR sửa tay (thu hồi sửa tay cũ cùng ngày, giữ giờ vào/ra HR đã sửa), số > 0 đặt trạng thái Đúng giờ nếu chưa có trạng thái HR (ô hiện số, không hiện x); audit `attendance.import_workdays`; tháng đã chốt từ chối.
+- **Lịch sử**: panel timeline `GET .../history` gộp audit kỳ, sửa công, xác nhận công theo phạm vi; người làm từ job import hiện tên nhân sự gắn tài khoản.
+
+QA Chrome 3150/4150 trên DB clone: Chốt đơn → nhãn "Mở chốt đơn" + dòng thông báo + lịch sử; mở lại; Thêm người "bảng đã đủ nhân sự"; import HL-003 (01=0.5, 02=x) → ô 0.5 đúng giờ sửa tay, 02 x. Sửa khi QA: trang import treo "Đang xử lý" do ref `active` bị cleanup của Strict Mode đặt false; ô import số vẫn hiện x; tên người làm không thống nhất. 1023 unit/127 suite, typecheck web, audit strict 0 lỗi.
+
 ## 10/12 — Bước 5: Báo cáo chấm công AT-39, Tùy chỉnh menu, Công thức chấm công (AT-16/36/39)
 
 Nhánh làm việc trong worktree `../helios-office-at38` sau 15e2249 (đã push main). Theo khảo sát Trial `/timekeep-report-report/*`:

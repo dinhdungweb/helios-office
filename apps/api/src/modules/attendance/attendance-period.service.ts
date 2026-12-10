@@ -55,10 +55,10 @@ export class AttendancePeriodService {
     this.checkMonth(month);
     const period = await this.prisma.attendancePeriod.findUnique({ where: { month } });
     if (!period) {
-      return { month, status: AttendancePeriodStatus.open, lockedAt: null, lockedBy: null, note: null, unlockedAt: null, unlockedBy: null, unlockReason: null, confirmationOpen: false };
+      return { month, status: AttendancePeriodStatus.open, lockedAt: null, lockedBy: null, note: null, unlockedAt: null, unlockedBy: null, unlockReason: null, confirmationOpen: false, requestsLockedAt: null, requestsLockedBy: null };
     }
 
-    const names = await this.names([period.lockedById, period.unlockedById]);
+    const names = await this.names([period.lockedById, period.unlockedById, period.requestsLockedById]);
     return {
       month,
       status: period.status,
@@ -68,8 +68,25 @@ export class AttendancePeriodService {
       unlockedAt: period.unlockedAt,
       unlockedBy: period.unlockedById ? names.get(period.unlockedById) ?? null : null,
       unlockReason: period.unlockReason,
-      confirmationOpen: Boolean(period.confirmationOpenedAt)
+      confirmationOpen: Boolean(period.confirmationOpenedAt),
+      requestsLockedAt: period.requestsLockedAt,
+      requestsLockedBy: period.requestsLockedById ? names.get(period.requestsLockedById) ?? null : null
     };
+  }
+
+  // AT-40 "Chốt đơn" (1Office): while set, nobody creates or edits attendance requests for days of the
+  // month; requests already sent can still be approved. Separate from the month lock (Chốt).
+  async setRequestsLock(user: AuthenticatedUser, month: string, locked: boolean) {
+    this.checkMonth(month);
+    const before = await this.prisma.attendancePeriod.findUnique({ where: { month } });
+    if (Boolean(before?.requestsLockedAt) === locked) {
+      throw new ConflictException(locked ? `Đơn từ tháng ${monthLabel(month)} đã chốt rồi.` : `Đơn từ tháng ${monthLabel(month)} đang mở.`);
+    }
+    const data = locked ? { requestsLockedAt: new Date(), requestsLockedById: this.actor(user) } : { requestsLockedAt: null, requestsLockedById: null };
+    await this.prisma.attendancePeriod.upsert({ where: { month }, create: { month, ...data }, update: data });
+    await this.writeAudit(locked ? "attendance_period.requests_lock" : "attendance_period.requests_unlock", month,
+      before ? { requestsLockedAt: before.requestsLockedAt } : null, { requestsLocked: locked }, user.account?.employeeId ?? undefined);
+    return this.view(month);
   }
 
   async lock(user: AuthenticatedUser, month: string, note?: string) {

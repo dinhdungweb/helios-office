@@ -990,6 +990,14 @@ modules:
         status: partial
         note: "10/12 theo Trial: danh sách 10 báo cáo (Tiêu đề/Người xem, mô tả cam), trang báo cáo /user/attendance/reports/:key có Xem theo bảng công, Bộ lọc (từ ngày/đến ngày hoặc tháng, phòng ban, từ khóa), Export XLSX, Người xem (thêm/bỏ dòng, quyền Tất cả). Bảng AttendanceReportViewer + audit attendance_report.viewers.update; người quản trị chấm công luôn xem được, chưa cấu hình người xem thì mọi người có quyền đọc chấm công đều mở được, dữ liệu luôn theo data scope. Báo cáo: đơn nghỉ, ra ngoài, làm thêm, đi muộn, về sớm, thời gian làm việc, giờ theo phòng ban, tổng hợp muộn/sớm, tổng giờ làm thêm theo tháng, giờ làm thêm thực tế. Chưa có cột Phạt và Giờ làm thêm quy đổi vì Helios chưa có cấu hình phạt/hệ số; còn QA trực tiếp sau khi migrate."
         depends: [AT-05, AT-16]
+      - id: AT-40
+        title: Thao tác bảng chấm công như 1Office (Chốt đơn, Import công ngày, Thêm người, Lịch sử)
+        phase: 9
+        api: ["POST /attendance/timesheets/:month/requests-lock", "POST /attendance/timesheets/:month/add-people", "GET /attendance/timesheets/:month/history"]
+        ui: /user/attendance/timesheet/import
+        status: partial
+        note: "10/12 theo Trial: Chốt đơn có hộp Xác nhận, cột AttendancePeriod.requestsLockedAt, chặn tạo/sửa đơn có ngày trong tháng đã chốt đơn (đơn đã gửi vẫn duyệt được), audit requests_lock/unlock. Import → Import công ngày (import attendance-workdays: Mã nhân sự, Tháng, cột 1–31; số = công, x = nghỉ không lý do, trống = giữ) ghi như HR sửa tay, tính lại, audit attendance.import_workdays. Thêm người tính công cho nhân sự trong phạm vi chưa có ngày công trong tháng. Lịch sử mở khung dòng thời gian (chốt, chốt đơn, import, sửa công, xác nhận) theo data scope. Chưa có: chốt đơn tự động theo ngày (Cài đặt), các loại import khác của Trial (chốt vân tay, giờ làm thêm, thông số công, số dư làm thêm)."
+        depends: [AT-15, AT-16, AT-17]
 
 
   # ---------------------------------------------------------------------------

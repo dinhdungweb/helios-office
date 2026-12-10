@@ -78,6 +78,9 @@ export type AttendancePeriod = {
   unlockedBy: string | null;
   unlockReason: string | null;
   confirmationOpen: boolean;
+  // AT-40 "Chốt đơn": set while new requests for the month are refused.
+  requestsLockedAt?: string | null;
+  requestsLockedBy?: string | null;
 };
 
 export type Timesheet = {

@@ -1,4 +1,4 @@
-import { ApiPropertyOptional } from "@nestjs/swagger";
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { AttendanceDayStatus } from "@prisma/client";
 import { IsBoolean, IsEnum, IsIn, IsOptional, IsString, Matches, MaxLength, MinLength } from "class-validator";
 import { ListQueryDto } from "../../common/pagination/list-query";
@@ -66,6 +66,13 @@ export class LockPeriodDto {
   @IsString()
   @MaxLength(500)
   note?: string;
+}
+
+// AT-40: lock or reopen new attendance requests for a month ("Chốt đơn").
+export class RequestsLockDto {
+  @ApiProperty({ description: "true = chốt đơn, false = mở chốt đơn" })
+  @IsBoolean()
+  locked!: boolean;
 }
 
 export class UnlockPeriodDto {

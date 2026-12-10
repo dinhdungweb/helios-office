@@ -1,0 +1,99 @@
+import { ConflictException } from "@nestjs/common";
+import type { AuthenticatedUser } from "../auth/auth.types";
+import { AttendanceHistoryService } from "./attendance-history.service";
+import { AttendancePeriodService } from "./attendance-period.service";
+import { AttendanceWorkdayImportHandler, importedStatus, parseImportMonth, parseWorkdayCell } from "./attendance-workday-import.handler";
+
+// AT-40: Chốt đơn, Import công ngày and Lịch sử on the timesheet toolbar.
+const user: AuthenticatedUser = {
+  sub: "kc-1", roles: [], claims: {},
+  account: { id: "acc-hr", email: "hr@helios.test", displayName: "HR", employeeId: "emp-hr", adminRole: "user", accountStatus: "active", effectivePermissionKeys: [] }
+};
+
+describe("Chốt đơn (AT-40)", () => {
+  function setup(stored: Record<string, unknown> | null) {
+    const prisma = {
+      attendancePeriod: { findUnique: jest.fn().mockResolvedValue(stored), upsert: jest.fn() },
+      employee: { findMany: jest.fn().mockResolvedValue([]) },
+      userAccount: { findMany: jest.fn().mockResolvedValue([]) },
+      auditLog: { create: jest.fn() }
+    };
+    return { service: new AttendancePeriodService(prisma as never, { contextFields: () => ({}) } as never), prisma };
+  }
+
+  it("locks requests of a month and audits it", async () => {
+    const { service, prisma } = setup(null);
+    await service.setRequestsLock(user, "2026-12", true);
+    expect(prisma.attendancePeriod.upsert.mock.calls[0][0]).toMatchObject({ where: { month: "2026-12" }, create: { month: "2026-12", requestsLockedById: "emp-hr" } });
+    expect(prisma.auditLog.create.mock.calls[0][0].data).toMatchObject({ action: "attendance_period.requests_lock", entityId: "2026-12" });
+  });
+
+  it("refuses to lock twice and reopens with an audit", async () => {
+    const { service } = setup({ month: "2026-12", requestsLockedAt: new Date() });
+    await expect(service.setRequestsLock(user, "2026-12", true)).rejects.toBeInstanceOf(ConflictException);
+    const reopen = setup({ month: "2026-12", requestsLockedAt: new Date() });
+    await reopen.service.setRequestsLock(user, "2026-12", false);
+    expect(reopen.prisma.attendancePeriod.upsert.mock.calls[0][0].update).toEqual({ requestsLockedAt: null, requestsLockedById: null });
+    expect(reopen.prisma.auditLog.create.mock.calls[0][0].data.action).toBe("attendance_period.requests_unlock");
+  });
+});
+
+describe("Import công ngày (AT-40)", () => {
+  it("reads months and day cells like 1Office", () => {
+    expect(parseImportMonth("12/2026")).toBe("2026-12");
+    expect(parseImportMonth("2026-3")).toBe("2026-03");
+    expect(parseImportMonth("13/2026")).toBeNull();
+    expect(parseWorkdayCell(null)).toBeUndefined();
+    expect(parseWorkdayCell("X")).toEqual({ units: 0, absent: true });
+    expect(parseWorkdayCell("0,5")).toEqual({ units: 0.5, absent: false });
+    expect(parseWorkdayCell(4)).toMatch(/từ 0 đến 3/);
+    expect(parseWorkdayCell("0.125")).toMatch(/2 chữ số/);
+  });
+
+  it("gives an imported worked figure a non-absent status so the board shows the number", () => {
+    expect(importedStatus({ units: 0.5, absent: false }, null)).toBe("on_time");
+    expect(importedStatus({ units: 1, absent: false }, "absent")).toBe("on_time");
+    expect(importedStatus({ units: 1, absent: false }, "late")).toBe("late");
+    expect(importedStatus({ units: 0, absent: true }, "late")).toBe("absent");
+    expect(importedStatus({ units: 0, absent: false }, null)).toBeNull();
+  });
+
+  it("validates people in scope, open months and days of the month", async () => {
+    const prisma = { employee: { findMany: jest.fn().mockResolvedValue([{ id: "e1", code: "NV01" }]) } };
+    const periods = { lockedMonths: jest.fn().mockResolvedValue(new Set(["2026-11"])) };
+    const handler = new AttendanceWorkdayImportHandler(prisma as never, { employeeWhere: () => ({}) } as never, periods as never, {} as never, {} as never);
+    const result = await handler.validate([
+      { row: 3, values: { code: "NV01", month: "02/2026", d1: 1, d2: "x", d3: null, d30: 1 } },
+      { row: 4, values: { code: "NV09", month: "12/2026", d1: 1 } },
+      { row: 5, values: { code: "NV01", month: "11/2026", d1: 1 } },
+      { row: 6, values: { code: "NV01", month: "12/2026", d1: 0.5, d2: "x" } }
+    ], { accountId: "acc", employeeId: null, scope: { level: "company" } as never });
+    expect(result[0].errors?.map((error) => error.message)).toEqual(["Tháng này không có ngày 30."]);
+    expect(result[1].errors?.[0].column).toBe("code");
+    expect(result[2].errors?.[0].message).toMatch(/đã chốt/);
+    expect(result[3].data).toEqual({ employeeId: "e1", month: "2026-12", days: [{ date: "2026-12-01", units: 0.5, absent: false }, { date: "2026-12-02", units: 0, absent: true }] });
+  });
+});
+
+describe("Lịch sử chấm công (AT-40)", () => {
+  it("lists month actions with names and hides days outside the reader's scope", async () => {
+    const at = (minute: number) => new Date(Date.UTC(2026, 11, 10, 8, minute));
+    const prisma = {
+      auditLog: { findMany: jest.fn(async ({ where }) => where.entityType === "AttendancePeriod"
+        ? [{ id: "p1", action: "attendance_period.requests_lock", entityType: "AttendancePeriod", entityId: "2026-12", actorId: "emp-hr", actorAccountId: null, afterValue: {}, createdAt: at(1) }]
+        : where.entityType === "AttendanceDay"
+          ? [{ id: "d1", action: "attendance.adjust", entityType: "AttendanceDay", entityId: "day-in", actorId: "emp-hr", actorAccountId: null, afterValue: { reason: "Quên chấm" }, createdAt: at(2) },
+            { id: "d2", action: "attendance.adjust", entityType: "AttendanceDay", entityId: "day-out", actorId: "emp-hr", actorAccountId: null, afterValue: {}, createdAt: at(3) }]
+          : []) },
+      attendanceDay: { findMany: jest.fn().mockResolvedValue([{ id: "day-in", workDate: new Date("2026-12-03T00:00:00.000Z"), employeeId: "e1" }]) },
+      employee: { findMany: jest.fn().mockResolvedValue([{ id: "emp-hr", code: "HR01", fullName: "Chị HR" }, { id: "e1", code: "NV01", fullName: "An" }]) },
+      userAccount: { findMany: jest.fn().mockResolvedValue([]) }
+    };
+    const service = new AttendanceHistoryService(prisma as never, { resolve: async () => ({ level: "department" }), employeeWhere: () => ({ departmentId: "d1" }) } as never);
+    const { items } = await service.month(user, "2026-12");
+    expect(items.map((item) => [item.actor, item.label, item.detail])).toEqual([
+      ["Chị HR", "đã sửa công", "Nhân sự: NV01 - An · ngày 03/12/2026 · Quên chấm"],
+      ["Chị HR", "đã chốt đơn", null]
+    ]);
+  });
+});

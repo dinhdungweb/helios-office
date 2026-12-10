@@ -103,6 +103,15 @@ describe("RequestsService", () => {
     expect(engine.submit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: "req-new" }), { employeeId: "staff", accountId: "acc-staff" });
   });
 
+  it("refuses a request for days of a month whose requests are locked (Chốt đơn, AT-40)", async () => {
+    const { service, tx, handler } = setup();
+    Object.assign(handler, { affectedDates: () => ["2026-12-03"] });
+    Object.assign(tx, { attendancePeriod: { findMany: jest.fn().mockResolvedValue([{ month: "2026-12" }]) } });
+
+    await expect(service.create(user("staff"), { type: "leave", payload: {} })).rejects.toThrow("Đơn từ tháng 12/2026 đã chốt");
+    expect(tx.request.create).not.toHaveBeenCalled();
+  });
+
   it("refuses request types without a handler yet", async () => {
     const { service } = setup();
     await expect(service.create(user("staff"), { type: "overtime", payload: {} })).rejects.toThrow(BadRequestException);

@@ -1,0 +1,14 @@
+/* AT-40: Import công ngày, laid out like 1Office's import page. */
+.page { display: flex; flex-direction: column; min-height: calc(100dvh - 62px); background: var(--color-surface-muted); }
+.body { flex: 1; padding: 16px 24px; font-size: 14px; color: var(--color-text-primary); }
+.body p { margin: 0 0 14px; line-height: 1.5; }
+.lead { color: var(--color-danger); font-weight: 500; }
+.link { border: 0; background: transparent; padding: 0; color: var(--color-accent-primary); cursor: pointer; font: inherit; }
+.file { display: grid; gap: 8px; max-width: 460px; padding: 12px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-xs); color: var(--color-text-secondary); font-size: 13px; }
+.error { color: var(--color-danger) !important; }
+.done { color: var(--color-success) !important; }
+.issues { margin: 0; padding-left: 18px; color: var(--color-danger); font-size: 13px; max-height: 240px; overflow: auto; }
+.footer { position: sticky; bottom: 0; display: flex; gap: 10px; padding: 12px 24px; border-top: 1px solid var(--color-border-subtle); background: var(--color-surface-muted); }
+.submit { border: 0; border-radius: var(--radius-xs); background: var(--color-accent-primary); color: #fff; padding: 8px 18px; font-weight: 500; cursor: pointer; }
+.submit:disabled { opacity: .6; cursor: not-allowed; }
+.cancel { border: 1px solid var(--color-border-subtle); border-radius: var(--radius-xs); color: var(--color-text-primary); padding: 8px 18px; font-weight: 500; text-decoration: none; }

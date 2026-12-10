@@ -1229,6 +1229,9 @@ model AttendancePeriod {
   // AT-24: employees may confirm or give feedback on their month while this is set.
   confirmationOpenedAt   DateTime?
   confirmationOpenedById String?
+  // AT-40 "Chốt đơn": no new attendance requests for days of this month while set.
+  requestsLockedAt       DateTime?
+  requestsLockedById     String?
   createdAt              DateTime               @default(now())
   updatedAt              DateTime               @updatedAt
 }

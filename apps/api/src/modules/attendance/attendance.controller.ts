@@ -15,7 +15,7 @@ import {
   AttendanceListQueryDto,
   ConfirmationWindowDto,
   ConfirmTimesheetDto,
-  LockPeriodDto,
+  LockPeriodDto, RequestsLockDto,
   MyAttendanceQueryDto,
   MyTimesheetQueryDto,
   ResolveFeedbackDto,
@@ -34,6 +34,7 @@ import { RecalculateAttendanceDto } from "./attendance-recalc.dto";
 import { AttendanceRecalcService } from "./attendance-recalc.service";
 import { RunReminderDto } from "./attendance-reminder.dto";
 import { AttendanceReminderService } from "./attendance-reminder.service";
+import { AttendanceBoardService, AttendanceHistoryService } from "./attendance-history.service";
 
 const ATTENDANCE_MANAGE = "permission.attendance.manage";
 const RECALC_PERMISSIONS = [ATTENDANCE_MANAGE, "permission.attendance-timesheets.manage"];
@@ -53,7 +54,9 @@ export class AttendanceController {
     private readonly logs: AttendanceLogsService,
     private readonly reminders: AttendanceReminderService,
     private readonly dataScope: DataScopeService,
-    private readonly prisma: PrismaService
+    private readonly prisma: PrismaService,
+    private readonly history: AttendanceHistoryService,
+    private readonly board: AttendanceBoardService
   ) {}
 
   @Get()
@@ -91,6 +94,35 @@ export class AttendanceController {
   async lockPeriod(@CurrentUser() user: AuthenticatedUser, @Param("month") month: string, @Body() body: LockPeriodDto) {
     await this.confirmations.assertConfirmedForLock(month);
     return this.periods.lock(user, month, body?.note);
+  }
+
+  @Get("timesheets/:month/history")
+  @UseGuards(JwtAuthGuard, PermissionGuard)
+  @RequireAnyPermission(...TIMESHEET_PERMISSIONS)
+  @ApiBearerAuth()
+  @ApiOkResponse({ description: "Lịch sử chấm công (AT-40): actions on the month's timesheet, newest first, within the data scope." })
+  timesheetHistory(@CurrentUser() user: AuthenticatedUser, @Param("month") month: string) {
+    return this.history.month(user, month);
+  }
+
+  @Post("timesheets/:month/add-people")
+  @HttpCode(200)
+  @UseGuards(JwtAuthGuard, PermissionGuard)
+  @RequireAnyPermission(...RECALC_PERMISSIONS)
+  @ApiBearerAuth()
+  @ApiOkResponse({ description: "Thêm người (AT-40): calculate the month for people in scope who have no attendance days yet." })
+  addPeople(@CurrentUser() user: AuthenticatedUser, @Param("month") month: string) {
+    return this.board.addPeople(user, month, RECALC_PERMISSIONS);
+  }
+
+  @Post("timesheets/:month/requests-lock")
+  @HttpCode(200)
+  @UseGuards(JwtAuthGuard, PermissionGuard)
+  @RequireAnyPermission(PERIOD_LOCK_PERMISSION)
+  @ApiBearerAuth()
+  @ApiOkResponse({ description: "Chốt đơn (AT-40): stop or allow new attendance requests for days of the month." })
+  setRequestsLock(@CurrentUser() user: AuthenticatedUser, @Param("month") month: string, @Body() body: RequestsLockDto) {
+    return this.periods.setRequestsLock(user, month, body.locked);
   }
 
   @Post("timesheets/:month/confirmation")

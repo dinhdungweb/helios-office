@@ -156,3 +156,22 @@ export async function resolveFeedbackAction(month: string, employeeId: string, r
   if (result.ok) revalidatePath("/user/attendance/timesheet");
   return result;
 }
+
+// AT-40: timesheet toolbar actions like 1Office — Chốt đơn, Thêm người, Lịch sử.
+export async function setRequestsLockAction(month: string, locked: boolean) {
+  const result = await post<unknown>(`/attendance/timesheets/${encodeURIComponent(month)}/requests-lock`, { locked });
+  if (result.ok) revalidatePath("/user/attendance/timesheet");
+  return result;
+}
+
+export async function addTimesheetPeopleAction(month: string) {
+  const result = await post<{ added: number; job: { status: string } | null }>(`/attendance/timesheets/${encodeURIComponent(month)}/add-people`, {});
+  if (result.ok) revalidatePath("/user/attendance/timesheet");
+  return result;
+}
+
+export type TimesheetHistoryEntry = { id: string; at: string; actor: string; action: string; label: string; detail: string | null; tone: "info" | "warning" | "danger" };
+
+export async function loadTimesheetHistoryAction(month: string) {
+  return call<{ month: string; items: TimesheetHistoryEntry[] }>(`/attendance/timesheets/${encodeURIComponent(month)}/history`, "GET");
+}

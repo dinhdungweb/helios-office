@@ -1,0 +1,29 @@
+/* AT-40: Xác nhận dialog and the Lịch sử Chấm công side panel (1Office). */
+.confirm { width: min(380px, calc(100vw - 32px)); }
+.confirmBody { padding: 12px 16px 16px; display: grid; gap: 12px; font-size: 14px; }
+.confirmBody p { margin: 0; }
+.confirmBody footer { display: flex; justify-content: center; gap: 10px; }
+.primary { border: 0; border-radius: var(--radius-xs); background: var(--color-accent-primary); color: #fff; padding: 7px 16px; font-weight: 500; cursor: pointer; }
+.secondary { border: 1px solid var(--color-border-subtle); border-radius: var(--radius-xs); background: var(--color-surface-muted); color: var(--color-text-primary); padding: 7px 16px; font-weight: 500; cursor: pointer; }
+.primary:disabled, .secondary:disabled { opacity: .6; cursor: not-allowed; }
+.error { color: var(--color-danger); font-size: 13px; }
+.muted { color: var(--color-text-secondary); font-size: 13px; }
+.layer { position: fixed; inset: 0; z-index: 160; background: rgb(0 0 0 / 18%); }
+.panel { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: min(370px, 100vw); max-height: min(560px, 100dvh); display: flex; flex-direction: column; background: var(--color-surface-muted); box-shadow: var(--shadow-card); border-radius: 0 0 var(--radius-xs) var(--radius-xs); outline: none; }
+.panel > header { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; font-size: 13px; }
+.panel > header h2 { margin: 0; font-size: 13px; font-weight: 500; }
+.panel > header button { border: 0; background: transparent; color: var(--color-accent-primary); cursor: pointer; display: grid; place-items: center; }
+.feed { overflow: auto; padding: 4px 16px 12px; }
+.timeline { list-style: none; margin: 0; padding: 0 0 0 18px; display: grid; gap: 14px; position: relative; }
+.timeline::before { content: ""; position: absolute; left: 6px; top: 6px; bottom: 6px; width: 1px; background: var(--color-border-subtle); }
+.timeline li { position: relative; }
+.dot { position: absolute; left: -18px; top: 8px; width: 13px; height: 13px; border-radius: 50%; background: #1e88e5; }
+.timeline li[data-tone=warning] .dot { background: #f5a623; }
+.timeline li[data-tone=danger] .dot { background: #e53935; }
+.card { background: var(--color-surface-strong); border-radius: var(--radius-xs); padding: 8px 12px; display: grid; gap: 3px; font-size: 12px; }
+.card p { margin: 0; }
+.card strong { color: var(--color-accent-primary); font-weight: 500; }
+.card time { color: var(--color-text-secondary); font-size: 11px; }
+.card em { color: var(--color-text-secondary); font-size: 11px; }
+.panelFooter { padding: 10px 16px; border-top: 1px solid var(--color-border-subtle); font-size: 12px; }
+.panelFooter a { color: var(--color-accent-primary); text-decoration: none; }
