@@ -634,7 +634,7 @@ export function AttendanceBoard({
     <main className="attendance-board-page" aria-label="Bảng công">
       {data.source === "unavailable" ? (
         <div className="account-api-banner" role="status">
-          <strong>Chưa tải được dữ liệu chấm công</strong>
+          <strong>{data.blocked ? "Không xem được bảng chấm công tháng này" : "Chưa tải được dữ liệu chấm công"}</strong>
           <span>{data.error}</span>
         </div>
       ) : null}
@@ -697,7 +697,7 @@ export function AttendanceBoard({
 
       {banner}
 
-      <section className={isNavigating ? "attendance-board-layout is-loading" : "attendance-board-layout"} aria-busy={isNavigating}>
+      {data.blocked ? null : <section className={isNavigating ? "attendance-board-layout is-loading" : "attendance-board-layout"} aria-busy={isNavigating}>
         <div className="attendance-calendar-panel" aria-labelledby="attendance-calendar-title" ref={calendarPanelRef}>
           <h2 className="sr-only" id="attendance-calendar-title">
             Bảng công tháng {pad(monthNumber)}/{year}
@@ -727,7 +727,7 @@ export function AttendanceBoard({
         </div>
 
         <AttendanceStatsPanel days={attendanceDays} groupStandard={standard} month={month} scheduleAvailable={schedule.source === "api"} />
-      </section>
+      </section>}
     </main>
   );
 }

@@ -71,6 +71,8 @@ export type AttendancePolicy = {
   attendanceCodeSource?: "employee_code" | "manual";
   // AT-45 "Khoảng thời gian rỗi được phép miễn chốt", minutes.
   shiftGapExemptMinutes?: number;
+  // AT-46 hạn xem bảng chấm công cá nhân đã chốt: 0 = Tất cả, N tháng.
+  personalTimesheetMonths?: number;
   timesheetDisplay: "total_units" | "total_hours" | "total_minutes" | "shift_units" | "shift_hours" | "shift_minutes";
   requestsLockMode: "manual" | "auto";
   requestsLockAfterDays: number;

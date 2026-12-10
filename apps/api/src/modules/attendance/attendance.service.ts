@@ -14,6 +14,7 @@ import {
 } from "./attendance-sync.dto";
 import { addDays, localDate, zonedInstant } from "./engine/zoned-time";
 import { loadPersonalAttendanceLeave } from "./personal-attendance-leave";
+import { assertPersonalMonthsViewable, monthsBetween } from "./personal-timesheet-access";
 
 type AcceptedPunch = {
   employeeId: string;
@@ -87,12 +88,13 @@ export class AttendanceService {
     const employeeId = user.account?.employeeId;
     if (!employeeId) return [];
 
-    const timeZone = await this.calculation.timezone();
-    const today = localDate(Date.now(), timeZone);
+    const policy = await this.calculation.getPolicy();
+    const today = localDate(Date.now(), policy.timezone);
     const from = query.from ?? `${today.slice(0, 7)}-01`;
     const to = query.to ?? today;
     if (to < from) throw new BadRequestException("Ngày kết thúc phải sau ngày bắt đầu.");
     if ((Date.parse(to) - Date.parse(from)) / 86_400_000 + 1 > MAX_MY_DAYS) throw new BadRequestException(`Xem tối đa ${MAX_MY_DAYS} ngày một lần.`);
+    await assertPersonalMonthsViewable(this.prisma, policy.personalTimesheetMonths, monthsBetween(from, to), today.slice(0, 7));
 
     const [days, leave] = await Promise.all([
       this.prisma.attendanceDay.findMany({

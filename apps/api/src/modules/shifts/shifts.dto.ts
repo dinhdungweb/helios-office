@@ -414,4 +414,12 @@ export class UpdateAttendancePolicyDto {
   @Min(0)
   @Max(720)
   shiftGapExemptMinutes?: number;
+
+  // AT-46: 1Office "Thời gian tối đa cho phép nhân sự xem bảng chấm công cá nhân đã chốt" (0 = Tất cả).
+  @ApiPropertyOptional({ example: 2, description: "0 = every month; N = only locked months among the N before the current one" })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(12)
+  personalTimesheetMonths?: number;
 }

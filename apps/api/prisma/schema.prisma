@@ -722,6 +722,9 @@ model AttendancePolicy {
   // AT-45 "Khoảng thời gian rỗi được phép miễn chốt" in minutes (0 = off): two shifts this close need no
   // check-out of the first and check-in of the second.
   shiftGapExemptMinutes        Int                  @default(0)
+  // AT-46 "Thời gian tối đa cho phép nhân sự xem bảng chấm công cá nhân đã chốt": 0 = all months (locked or not);
+  // N = only locked months among the N months before the current one.
+  personalTimesheetMonths      Int                  @default(0)
   updatedAt                    DateTime             @updatedAt
 }
 

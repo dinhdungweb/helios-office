@@ -1040,8 +1040,8 @@ modules:
         title: Thời gian tối đa cho phép nhân sự xem bảng chấm công cá nhân đã chốt
         phase: 9
         ui: /user/attendance/settings/timekeeping
-        status: todo
-        note: "Trial Cài đặt → Chấm công (đối chiếu 10/12, làm sau bước 5). Trial: chọn Tất cả (xem cả bảng chưa chốt và đã chốt) hoặc N tháng — ví dụ 2 tháng thì chỉ xem bảng cá nhân đã chốt của 2 tháng gần nhất trước tháng hiện tại."
+        status: done
+        note: "Xong 10/12: AttendancePolicy.personalTimesheetMonths (0 = Tất cả, 1–12 tháng), dòng sau Hiển thị trên bảng chấm công như Trial; GET /attendance/me và /attendance/me/timesheet trả 403 khi tháng không được xem, bảng công cá nhân chỉ hiện thông báo. Trial Cài đặt → Chấm công (đối chiếu 10/12, làm sau bước 5). Trial: chọn Tất cả (xem cả bảng chưa chốt và đã chốt) hoặc N tháng — ví dụ 2 tháng thì chỉ xem bảng cá nhân đã chốt của 2 tháng gần nhất trước tháng hiện tại."
         depends: [AT-41]
       - id: AT-47
         title: Ứng trước ngày công

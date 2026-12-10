@@ -472,6 +472,14 @@ export function AttendancePolicyBoard({ data, reminderRuns = [], checkIn = null 
               onChange={(value) => set("timesheetDisplay", value)}
             />
           </Row>
+          <Row label="Thời gian tối đa cho phép nhân sự xem bảng chấm công cá nhân đã chốt" hint={"Lưu ý: Nếu chọn \"Tất cả\" bạn có thể xem được những bảng chấm công chưa chốt và đã chốt.\nVí dụ: Nếu bạn chọn 2 tháng, nhân sự sẽ chỉ được xem bảng chấm công cá nhân đã chốt của 2 tháng gần nhất trước tháng hiện tại."}>
+            <Choice
+              label="Thời gian tối đa cho phép nhân sự xem bảng chấm công cá nhân đã chốt"
+              value={policy.personalTimesheetMonths ?? 0}
+              options={[{ value: 0, label: "Tất cả" }, ...Array.from({ length: 12 }, (_, index) => ({ value: index + 1, label: `${index + 1} tháng` }))]}
+              onChange={(value) => set("personalTimesheetMonths", value)}
+            />
+          </Row>
         </section>
 
         <section className="system-settings-card policy-1office-card" aria-labelledby="policy-other-1office">

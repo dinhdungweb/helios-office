@@ -8,6 +8,7 @@ import type { AuthenticatedUser } from "../auth/auth.types";
 import { AttendanceCalculationService } from "./attendance-calculation.service";
 import { monthBounds } from "./attendance-period.service";
 import { localDate, zonedInstant } from "./engine/zoned-time";
+import { assertPersonalMonthsViewable } from "./personal-timesheet-access";
 
 // Employees confirm their month (AT-24, design §8): HR opens confirmation for a month, each person
 // confirms or sends feedback until the month is locked, and HR records how feedback was handled.
@@ -46,9 +47,11 @@ export class AttendanceConfirmationService {
   async myMonth(user: AuthenticatedUser, month?: string) {
     const employeeId = user.account?.employeeId;
     if (!employeeId) throw new NotFoundException("Tài khoản của bạn chưa gắn với hồ sơ nhân sự.");
-    const timeZone = await this.calculation.timezone();
-    const target = month ?? localDate(Date.now(), timeZone).slice(0, 7);
+    const policy = await this.calculation.getPolicy();
+    const currentMonth = localDate(Date.now(), policy.timezone).slice(0, 7);
+    const target = month ?? currentMonth;
     this.checkMonth(target);
+    await assertPersonalMonthsViewable(this.prisma, policy.personalTimesheetMonths, [target], currentMonth);
     const { from, to } = monthBounds(target);
 
     const [period, confirmation, days, employee, standardOf] = await Promise.all([

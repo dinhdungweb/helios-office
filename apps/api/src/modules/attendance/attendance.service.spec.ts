@@ -43,7 +43,7 @@ function setup() {
     attendanceSyncError: { count: jest.fn().mockResolvedValue(2) },
     attendanceDevice: { count: jest.fn().mockResolvedValue(1) }
   };
-  const calculation = { timezone: jest.fn().mockResolvedValue("Asia/Ho_Chi_Minh") };
+  const calculation = { timezone: jest.fn().mockResolvedValue("Asia/Ho_Chi_Minh"), getPolicy: jest.fn().mockResolvedValue({ timezone: "Asia/Ho_Chi_Minh", personalTimesheetMonths: 0 }) };
   const dataScope = {
     resolve: jest.fn().mockResolvedValue({ level: "department", departmentIds: ["d1"], employeeIds: [] }),
     employeeWhere: jest.fn().mockReturnValue({ departmentId: { in: ["d1"] } })

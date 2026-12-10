@@ -44,6 +44,8 @@ export type AttendanceData = {
   days: AttendanceDayResult[];
   source: "api" | "unavailable";
   error?: string;
+  // AT-46: the company's view limit hides this month from the employee.
+  blocked?: boolean;
 };
 
 function monthBounds(month: string) {
@@ -66,6 +68,11 @@ export async function getMyAttendanceData(month: string): Promise<AttendanceData
       cache: "no-store"
     });
 
+    // AT-46: the company limits which personal months may be viewed; show its reason.
+    if (response.status === 403) {
+      const body = (await response.json().catch(() => null)) as { message?: string } | null;
+      return { days: [], source: "unavailable", blocked: true, error: body?.message ?? "Bạn không được xem bảng chấm công tháng này." };
+    }
     if (!response.ok) {
       throw new Error(`Attendance API returned ${response.status}`);
     }
