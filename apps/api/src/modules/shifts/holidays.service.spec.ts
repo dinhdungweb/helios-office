@@ -1,4 +1,5 @@
-import { BadRequestException, ConflictException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException } from "@nestjs/common";
+import { canCreateHoliday } from "./holiday-create-access";
 import { Prisma } from "@prisma/client";
 import { HolidaysService, parseCalendarDate } from "./holidays.service";
 
@@ -14,8 +15,9 @@ const stored = (overrides: Record<string, unknown> = {}) => ({
   ...overrides
 });
 
-function setup() {
+function setup(holidayCreateScopes: string[] = [], level = "company") {
   const prisma = {
+    attendancePolicy: { findUnique: jest.fn().mockResolvedValue({ holidayCreateScopes }) },
     holiday: {
       findMany: jest.fn().mockResolvedValue([stored()]),
       findUnique: jest.fn().mockResolvedValue(stored()),
@@ -27,7 +29,8 @@ function setup() {
     auditLog: { create: jest.fn() }
   };
   const recalc = { scheduleChanged: jest.fn(), holidaysChanged: jest.fn(), rulesChanged: jest.fn() };
-  return { service: new HolidaysService(prisma as never, { contextFields: () => ({}) } as never, recalc as never), prisma, recalc };
+  const dataScope = { resolve: jest.fn().mockResolvedValue({ level, departmentIds: [], employeeIds: [] }) };
+  return { service: new HolidaysService(prisma as never, { contextFields: () => ({}) } as never, recalc as never, dataScope as never), prisma, recalc, dataScope };
 }
 
 describe("HolidaysService (AT-10)", () => {
@@ -84,5 +87,28 @@ describe("HolidaysService (AT-10)", () => {
       "2028-09-02"
     ]);
     expect(recalc.holidaysChanged).toHaveBeenCalledWith(["2028-01-01", "2028-04-30", "2028-05-01", "2028-09-02"], undefined);
+  });
+});
+
+describe("AT-48 Quyền được tạo mới Quản lý ngày nghỉ", () => {
+  const user = { account: { id: "a1", employeeId: "e1" } } as never;
+
+  it("lets anyone with the create permission create when nothing is chosen", async () => {
+    const { service, dataScope } = setup([], "department");
+    await expect(service.assertCanCreate(user)).resolves.toBeUndefined();
+    expect(dataScope.resolve).not.toHaveBeenCalled();
+  });
+
+  it("only lets attendance managers of a chosen scope create", async () => {
+    await expect(setup(["company"], "company").service.assertCanCreate(user)).resolves.toBeUndefined();
+    await expect(setup(["company"], "department").service.assertCanCreate(user)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(setup(["department"], "department_tree").service.assertCanCreate(user)).resolves.toBeUndefined();
+  });
+
+  it("maps scopes to the Trial options", () => {
+    expect(canCreateHoliday(["all"], "company")).toBe(true);
+    expect(canCreateHoliday(["branch"], "branch")).toBe(true);
+    expect(canCreateHoliday(["branch"], "company")).toBe(false);
+    expect(canCreateHoliday(["department", "branch", "company", "all"], "self")).toBe(false);
   });
 });

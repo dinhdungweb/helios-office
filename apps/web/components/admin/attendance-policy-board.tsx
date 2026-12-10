@@ -128,28 +128,42 @@ const SPLIT_OPTIONS: Array<{ value: AttendancePolicy["timesheetSplit"][number]; 
   { value: "contract", label: "Theo hợp đồng lao động" }
 ];
 
-function SplitChoice({ value, onChange }: { value: AttendancePolicy["timesheetSplit"]; onChange: (value: AttendancePolicy["timesheetSplit"]) => void }) {
+function MultiChoice<T extends string>({ emptyLabel, label, onChange, options, value }: {
+  emptyLabel: string;
+  label: string;
+  onChange: (value: T[]) => void;
+  options: ReadonlyArray<{ value: T; label: string }>;
+  value: T[];
+}) {
   const { ref } = useAttendanceToolsMenu();
-  const toggle = (option: AttendancePolicy["timesheetSplit"][number]) => onChange(value.includes(option) ? value.filter((item) => item !== option) : [...value, option]);
+  const toggle = (option: T) => onChange(value.includes(option) ? value.filter((item) => item !== option) : [...value, option]);
   return (
     <details className="policy-multi" ref={ref}>
-      <summary aria-label="Tách dòng chấm công của nhân sự">
-        {value.length ? SPLIT_OPTIONS.filter((option) => value.includes(option.value)).map((option) => (
+      <summary aria-label={label}>
+        {value.length ? options.filter((option) => value.includes(option.value)).map((option) => (
           <span className="policy-chip" key={option.value}>
             {option.label}
             <button aria-label={`Bỏ ${option.label}`} type="button" onClick={(event) => { event.preventDefault(); toggle(option.value); }}>×</button>
           </span>
-        )) : <span className="policy-multi-empty">Không tách dòng</span>}
+        )) : <span className="policy-multi-empty">{emptyLabel}</span>}
       </summary>
-      <div className="policy-multi-menu" role="group" aria-label="Tách dòng theo">
-        <button className={value.length === 0 ? "is-selected" : undefined} type="button" onClick={() => onChange([])}>Không tách dòng</button>
-        {SPLIT_OPTIONS.map((option) => (
+      <div className="policy-multi-menu" role="group" aria-label={label}>
+        <button className={value.length === 0 ? "is-selected" : undefined} type="button" onClick={() => onChange([])}>{emptyLabel}</button>
+        {options.map((option) => (
           <label key={option.value}><input checked={value.includes(option.value)} type="checkbox" onChange={() => toggle(option.value)} />{option.label}</label>
         ))}
       </div>
     </details>
   );
 }
+
+// AT-48: 1Office "Quyền được tạo mới Quản lý ngày nghỉ".
+const HOLIDAY_CREATE_OPTIONS = [
+  { value: "all", label: "Quản lý tất cả" },
+  { value: "company", label: "Quản lý công ty" },
+  { value: "branch", label: "Quản lý chi nhánh" },
+  { value: "department", label: "Quản lý phòng ban" }
+] as const;
 
 function NumberInput({ label, max, min, onChange, value }: { label: string; max: number; min: number; onChange: (value: number) => void; value: number }) {
   return (
@@ -485,7 +499,7 @@ export function AttendancePolicyBoard({ data, reminderRuns = [], checkIn = null 
         <section className="system-settings-card policy-1office-card" aria-labelledby="policy-other-1office">
           <header><h2 id="policy-other-1office">Cài đặt khác</h2></header>
           <Row label="Tách dòng chấm công của nhân sự" hint="Trong 1 tháng, nhân sự có thể ở phòng ban, vị trí hoặc mức lương, hợp đồng khác nhau. Mỗi giai đoạn hiện trên 1 dòng của bảng chấm công để quản lý dễ theo dõi.">
-            <SplitChoice value={policy.timesheetSplit ?? []} onChange={(value) => set("timesheetSplit", value)} />
+            <MultiChoice emptyLabel="Không tách dòng" label="Tách dòng chấm công của nhân sự" options={SPLIT_OPTIONS} value={policy.timesheetSplit ?? []} onChange={(value) => set("timesheetSplit", value)} />
           </Row>
           <Row label="Hệ số làm tròn phép, nghỉ bù" hint="Ví dụ: chọn 1 chữ số thập phân thì đơn nghỉ theo giờ ra 0,375 ngày được làm tròn thành 0,4. Áp dụng cho đơn nghỉ theo giờ.">
             <Choice
@@ -514,6 +528,9 @@ export function AttendancePolicyBoard({ data, reminderRuns = [], checkIn = null 
               label={<span className="sr-only">Cho phép quyền quản lý phòng ban có thể sửa chấm công</span>}
               onChange={(event) => set("departmentHeadCanEditAttendance", event.target.checked)}
             />
+          </Row>
+          <Row label="Quyền được tạo mới Quản lý ngày nghỉ" hint="Chỉ những người có quyền quản lý chấm công tương ứng mới được tạo mới Quản lý ngày nghỉ. Bỏ trống thì ai có quyền Tạo mới đều tạo được.">
+            <MultiChoice emptyLabel="Chọn quyền tạo" label="Quyền được tạo mới Quản lý ngày nghỉ" options={HOLIDAY_CREATE_OPTIONS} value={policy.holidayCreateScopes ?? []} onChange={(value) => set("holidayCreateScopes", value)} />
           </Row>
           <div className="system-settings-row policy-row-with-sub">
             <div>

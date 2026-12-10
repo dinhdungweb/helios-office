@@ -1054,8 +1054,8 @@ modules:
         title: Quyền được tạo mới Quản lý ngày nghỉ
         phase: 9
         ui: /user/attendance/settings/timekeeping
-        status: todo
-        note: "Trial Cài đặt → Chấm công (đối chiếu 10/12, làm sau bước 5). Trial: chỉ những người có quyền quản lý chấm công tương ứng mới được tạo mới Quản lý ngày nghỉ; bỏ trống thì ai có quyền Tạo mới đều tạo được (chọn danh sách nhân sự)."
+        status: done
+        note: "Xong 10/12: Trial Quản lý ngày nghỉ = tạo ngày nghỉ chung (Nghỉ lễ / sự kiện, nghỉ bù / bất thường) → Helios Ngày nghỉ lễ (/holidays). AttendancePolicy.holidayCreateScopes chọn nhiều Quản lý tất cả / công ty / chi nhánh / phòng ban (sau Cho phép quyền quản lý phòng ban như Trial); có chọn thì POST /holidays và /holidays/fixed đòi phạm vi quyền thiết lập chấm công khớp, bỏ trống thì như cũ. Trial Cài đặt → Chấm công (đối chiếu 10/12, làm sau bước 5). Trial: chỉ những người có quyền quản lý chấm công tương ứng mới được tạo mới Quản lý ngày nghỉ; bỏ trống thì ai có quyền Tạo mới đều tạo được (chọn danh sách nhân sự)."
         depends: [AT-41]
       - id: AT-49
         title: Lương theo phòng ban kiêm nhiệm

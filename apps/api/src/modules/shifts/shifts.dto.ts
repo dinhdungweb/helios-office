@@ -28,6 +28,7 @@ import {
   MinLength,
   ValidateIf
 } from "class-validator";
+import { HOLIDAY_CREATE_SCOPES, type HolidayCreateScope } from "./holiday-create-access";
 
 export const TIMESHEET_SPLITS = ["department_position", "contract", "salary"] as const;
 export const TIMESHEET_DISPLAYS = ["total_units", "total_hours", "total_minutes", "shift_units", "shift_hours", "shift_minutes"] as const;
@@ -428,4 +429,11 @@ export class UpdateAttendancePolicyDto {
   @IsOptional()
   @IsBoolean()
   advanceWorkdays?: boolean;
+
+  // AT-48: 1Office "Quyền được tạo mới Quản lý ngày nghỉ" (empty = anyone with the create permission).
+  @ApiPropertyOptional({ enum: HOLIDAY_CREATE_SCOPES, isArray: true, description: "Attendance management scopes allowed to create days off" })
+  @IsOptional()
+  @IsArray()
+  @IsIn(HOLIDAY_CREATE_SCOPES, { each: true })
+  holidayCreateScopes?: HolidayCreateScope[];
 }

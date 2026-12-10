@@ -75,6 +75,8 @@ export type AttendancePolicy = {
   personalTimesheetMonths?: number;
   // AT-47 Ứng trước ngày công.
   advanceWorkdays?: boolean;
+  // AT-48 Quyền được tạo mới Quản lý ngày nghỉ (empty = anyone with the create permission).
+  holidayCreateScopes?: Array<"all" | "company" | "branch" | "department">;
   timesheetDisplay: "total_units" | "total_hours" | "total_minutes" | "shift_units" | "shift_hours" | "shift_minutes";
   requestsLockMode: "manual" | "auto";
   requestsLockAfterDays: number;

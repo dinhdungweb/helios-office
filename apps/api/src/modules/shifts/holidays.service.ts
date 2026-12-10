@@ -1,8 +1,12 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { HolidayType, Prisma, type Holiday } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
+import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { AttendanceRecalcService } from "../attendance/attendance-recalc.service";
+import { ATTENDANCE_SETUP_PERMISSION } from "../attendance/automatic-attendance.permissions";
+import type { AuthenticatedUser } from "../auth/auth.types";
+import { canCreateHoliday } from "./holiday-create-access";
 import type { CreateHolidayDto, UpdateHolidayDto } from "./holidays.dto";
 
 // Solar public holidays fixed by the Labour Code 2019, Article 112. Lunar ones (Tết Nguyên đán, Giỗ
@@ -34,8 +38,20 @@ export class HolidaysService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
-    private readonly recalc: AttendanceRecalcService
+    private readonly recalc: AttendanceRecalcService,
+    private readonly dataScope: DataScopeService
   ) {}
+
+  // AT-48: when the policy names scopes, only attendance managers of those scopes may create days off.
+  async assertCanCreate(user: AuthenticatedUser) {
+    const policy = await this.prisma.attendancePolicy.findUnique({ where: { id: "default" }, select: { holidayCreateScopes: true } });
+    const allowed = policy?.holidayCreateScopes ?? [];
+    if (!allowed.length) return;
+    const scope = await this.dataScope.resolve(user, [ATTENDANCE_SETUP_PERMISSION]);
+    if (!canCreateHoliday(allowed, scope.level)) {
+      throw new ForbiddenException("Bạn không có quyền quản lý chấm công phù hợp để tạo mới ngày nghỉ.");
+    }
+  }
 
   async findByYear(year = new Date().getFullYear()) {
     const holidays = await this.prisma.holiday.findMany({

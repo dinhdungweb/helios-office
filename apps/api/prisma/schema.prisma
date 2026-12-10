@@ -728,6 +728,9 @@ model AttendancePolicy {
   // AT-47 "Ứng trước ngày công": employees also see the month's provisional units through month end
   // (worked so far + the shifts still scheduled), for companies that pay before the month closes.
   advanceWorkdays              Boolean              @default(false)
+  // AT-48 "Quyền được tạo mới Quản lý ngày nghỉ": all | company | branch | department, matched against the
+  // creator's attendance data scope. Empty = anyone with the create permission.
+  holidayCreateScopes          String[]             @default([])
   updatedAt                    DateTime             @updatedAt
 }
 

@@ -26,9 +26,10 @@ async function request<T = unknown>(path: string, method: "POST" | "PATCH" | "PU
     });
 
     if (!response.ok) {
-      if (response.status === 403) return { ok: false, error: "Tài khoản hiện tại không có quyền cài đặt chấm công." };
       const errorBody = (await response.json().catch(() => null)) as { message?: string | string[] } | null;
       const message = Array.isArray(errorBody?.message) ? errorBody.message.join(". ") : errorBody?.message;
+      // A missing permission keeps the generic text; a business rule (AT-48 quyền tạo ngày nghỉ) shows its own reason.
+      if (response.status === 403) return { ok: false, error: message && message !== "Required permission is missing" ? message : "Tài khoản hiện tại không có quyền cài đặt chấm công." };
       return { ok: false, error: response.status >= 500 || !message ? "Không lưu được. Vui lòng thử lại sau." : message };
     }
 

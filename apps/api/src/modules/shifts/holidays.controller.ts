@@ -26,14 +26,16 @@ export class HolidaysController {
   @Post()
   @RequirePermissions(ATTENDANCE_SETUP_PERMISSION)
   @ApiOkResponse({ description: "Add a holiday, make-up working day or company day off." })
-  create(@Body() body: CreateHolidayDto, @CurrentUser() user: AuthenticatedUser) {
+  async create(@Body() body: CreateHolidayDto, @CurrentUser() user: AuthenticatedUser) {
+    await this.holidays.assertCanCreate(user);
     return this.holidays.create(body, user.account?.employeeId ?? undefined);
   }
 
   @Post("fixed")
   @RequirePermissions(ATTENDANCE_SETUP_PERMISSION)
   @ApiOkResponse({ description: "Add the fixed solar public holidays of a year; existing dates are kept." })
-  addFixed(@Body() body: AddFixedHolidaysDto, @CurrentUser() user: AuthenticatedUser) {
+  async addFixed(@Body() body: AddFixedHolidaysDto, @CurrentUser() user: AuthenticatedUser) {
+    await this.holidays.assertCanCreate(user);
     return this.holidays.addFixedHolidays(body.year, user.account?.employeeId ?? undefined);
   }
 
