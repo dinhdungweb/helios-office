@@ -733,6 +733,9 @@ model AttendancePolicy {
   holidayCreateScopes          String[]             @default([])
   // AT-50 "Định dạng thời gian" on timesheets: 24h | 12h.
   timeFormat                   String               @default("24h")
+  // AT-51 "Tính thời gian ra ngoài trong ca theo chốt vào/ra": minutes from an Ra punch to the next Vào
+  // punch inside a shift, returned as OUTSIDE_MINUTE to timesheet template formulas.
+  outsidePunchGaps             Boolean              @default(false)
   updatedAt                    DateTime             @updatedAt
 }
 

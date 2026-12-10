@@ -442,4 +442,10 @@ export class UpdateAttendancePolicyDto {
   @IsOptional()
   @IsIn(["24h", "12h"])
   timeFormat?: "24h" | "12h";
+
+  // AT-51: 1Office "Tính thời gian ra ngoài trong ca theo chốt vào/ra" (OUTSIDE_MINUTE).
+  @ApiPropertyOptional({ description: "Count minutes between an out punch and the next in punch inside a shift" })
+  @IsOptional()
+  @IsBoolean()
+  outsidePunchGaps?: boolean;
 }

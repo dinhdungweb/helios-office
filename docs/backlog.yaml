@@ -1075,8 +1075,8 @@ modules:
         title: Tính thời gian ra ngoài trong ca theo chốt vào/ra (OUTSIDE_MINUTE)
         phase: 9
         ui: /user/attendance/settings/timekeeping
-        status: todo
-        note: "Trial Cài đặt → Chấm công (đối chiếu 10/12, làm sau bước 5). Trial: thời gian từ chốt Ra đến chốt Vào tiếp theo trong ca trả về từ khóa OUTSIDE_MINUTE ở bảng Ca (và bảng Làm thêm); chiều Vào/Ra theo phân loại chốt (thủ công, import, đơn checkin/out), chốt chưa phân loại theo máy chấm loại Chỉ checkin/Chỉ checkout; chốt lẻ bị bỏ qua. Cần thêm từ khóa vào engine công thức mẫu."
+        status: done
+        note: "Xong 10/12: AttendancePolicy.outsidePunchGaps, công tắc sau Cho phép tách giờ qua ngày như Trial. Engine cộng các khoảng Ra → Vào kế tiếp trong giờ ca theo direction của log (web/app, máy một chiều), bỏ chốt lẻ và chốt chưa phân loại; lưu outsideMinutes theo ca trong snapshot; từ khóa OUTSIDE_MINUTE ở bảng Ca và Ngày (tổng các ca) của bảng công mẫu. Bảng Làm thêm chưa có (Helios gộp làm thêm theo ngày, không có khung giờ). Các cài đặt chỉ hiển thị/phân quyền AT-44/46/47/48/50 không còn kích hoạt tính lại công. Trial Cài đặt → Chấm công (đối chiếu 10/12, làm sau bước 5). Trial: thời gian từ chốt Ra đến chốt Vào tiếp theo trong ca trả về từ khóa OUTSIDE_MINUTE ở bảng Ca (và bảng Làm thêm); chiều Vào/Ra theo phân loại chốt (thủ công, import, đơn checkin/out), chốt chưa phân loại theo máy chấm loại Chỉ checkin/Chỉ checkout; chốt lẻ bị bỏ qua. Cần thêm từ khóa vào engine công thức mẫu."
         depends: [AT-41]
       - id: AT-52
         title: Giờ làm thêm qua ngày tính vào ngày hôm trước

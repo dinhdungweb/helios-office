@@ -1,4 +1,4 @@
-import { calculateEmployeeDays, type CalcPolicy, type CalcShift, type EmployeeDaysInput } from "./employee-days";
+import { calculateEmployeeDays, outsidePunchMinutes, type CalcPolicy, type CalcShift, type EmployeeDaysInput } from "./employee-days";
 import { parsePunchTime } from "../attendance.service";
 
 const TZ = "Asia/Ho_Chi_Minh";
@@ -25,7 +25,8 @@ const policy: CalcPolicy = {
   lateEarlyUnit: "minute",
   overnightSplit: "none",
   continuousShiftMaxDays: 0,
-  shiftGapExemptMinutes: 0
+  shiftGapExemptMinutes: 0,
+  outsidePunchGaps: false
 };
 
 const shift = (id: string, startMinute: number, endMinute: number, extra: Partial<CalcShift> = {}): CalcShift => ({
@@ -365,6 +366,29 @@ describe("Khoảng thời gian rỗi được phép miễn chốt (AT-45)", () =
   it("still needs the middle punches when the gap is larger than the allowance or the setting is off", () => {
     expect(twoShifts(5).result?.status).not.toBe("on_time");
     expect(twoShifts(0).result?.status).not.toBe("on_time");
+  });
+});
+
+describe("Tính thời gian ra ngoài trong ca theo chốt vào/ra (AT-51)", () => {
+  const day = "2026-10-19";
+  const punch = (time: string) => vn(day, time);
+  const labels = (entries: Array<[string, "in" | "out"]>) => new Map(entries.map(([time, direction]) => [punch(time).getTime(), direction] as const));
+  const punches = ["08:00", "10:00", "10:30", "14:00", "15:00", "15:20", "17:00"].map(punch);
+  const directions = labels([["08:00", "in"], ["10:00", "out"], ["10:30", "in"], ["14:00", "out"], ["15:20", "in"], ["17:00", "out"]]);
+  const outside = (on: boolean) => run({ from: day, to: day, punches, punchDirections: directions, policy: { ...policy, outsidePunchGaps: on } })[0].shiftParts?.[0]?.outsideMinutes;
+
+  it("adds each Ra → next Vào gap inside the shift and skips unlabelled punches", () => {
+    // 10:00→10:30 and 14:00→15:20 (15:00 has no label); the last Ra has no Vào after it.
+    expect(outside(true)).toBe(110);
+  });
+  it("is 0 when the setting is off", () => {
+    expect(outside(false)).toBe(0);
+  });
+  it("ignores a Vào without an Ra before it and gaps outside the shift", () => {
+    const shiftWindow = { start: punch("08:00").getTime(), end: punch("17:00").getTime() };
+    expect(outsidePunchMinutes([punch("07:00"), punch("09:00")], labels([["07:00", "out"], ["09:00", "in"]]), shiftWindow)).toBe(0);
+    expect(outsidePunchMinutes([punch("09:00"), punch("09:30")], labels([["09:00", "in"], ["09:30", "in"]]), shiftWindow)).toBe(0);
+    expect(outsidePunchMinutes([punch("09:00"), punch("09:30")], undefined, shiftWindow)).toBe(0);
   });
 });
 

@@ -576,6 +576,14 @@ export function AttendancePolicyBoard({ data, reminderRuns = [], checkIn = null 
               onChange={(value) => set("overnightSplit", value)}
             />
           </Row>
+          <Row label="Tính thời gian ra ngoài trong ca theo chốt vào/ra" hint="Thời gian từ chốt Ra đến chốt Vào tiếp theo trong ca được trả về từ khóa OUTSIDE_MINUTE ở bảng Ca của bảng công mẫu. Chiều Vào/Ra lấy theo phân loại của chốt (chấm trên web/app) hoặc máy chấm công loại Chỉ checkin/Chỉ checkout. Chốt Vào không có chốt Ra trước đó, hoặc chốt Ra không có chốt Vào sau đó sẽ được bỏ qua.">
+            <FormSwitch
+              checked={policy.outsidePunchGaps ?? false}
+              className="system-settings-switch"
+              label={<span className="sr-only">Tính thời gian ra ngoài trong ca theo chốt vào/ra</span>}
+              onChange={(event) => set("outsidePunchGaps", event.target.checked)}
+            />
+          </Row>
           <Row label="Tính đi muộn / về sớm theo giây" hint="Khi bật, đi muộn, về sớm được tính theo giây. Khi tắt, tính theo phút (bỏ qua giây: vào 08:00:59 vẫn đúng giờ).">
             <FormSwitch
               checked={policy.lateEarlyUnit === "second"}

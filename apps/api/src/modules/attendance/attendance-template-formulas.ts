@@ -14,6 +14,7 @@ export const TEMPLATE_SOURCE_KEYWORDS=[
   {key:"WORKMINUTE",label:"Phút làm việc của ca/ngày",scopes:["SHIFTS","DATES"]},
   {key:"LATE_MINUTE",label:"Phút đi muộn",scopes:["SHIFTS","DATES"]},
   {key:"SOON_MINUTE",label:"Phút về sớm",scopes:["SHIFTS","DATES"]},
+  {key:"OUTSIDE_MINUTE",label:"Phút ra ngoài trong ca (từ chốt Ra đến chốt Vào tiếp theo)",scopes:["SHIFTS","DATES"]},
   {key:"PAID_LEAVE_UNITS",label:"Công nghỉ hưởng lương",scopes:["SHIFTS","DATES"]},
   {key:"STATUS",label:"Trạng thái kết quả tính công",scopes:["SHIFTS","DATES"]},
   {key:"OVERTIME_MINUTES",label:"Phút làm thêm đã duyệt trong ngày",scopes:["OVERTIMES","DATES"]},
@@ -73,8 +74,8 @@ export function compileTemplateFormulas(input:unknown):Compiled[]{
   }
   compiled.forEach(visit);return sorted;
 }
-function sourceValues(day:MealSource):Values{
-  return {WORKDAY:day.workUnits,WORKHOUR:day.workedMinutes/60,WORKMINUTE:day.workedMinutes,PAID_LEAVE_UNITS:day.paidLeaveUnits,LATE_MINUTE:day.lateMinutes,SOON_MINUTE:day.earlyMinutes,STATUS:day.status,WORKED_MINUTES:day.workedMinutes,WORK_UNITS:day.workUnits,LATE_MINUTES:day.lateMinutes,EARLY_MINUTES:day.earlyMinutes,CAL_WORKDAY:day.workUnits,CAL_WORKHOUR:day.workedMinutes/60,CAL_WORKMINUTE:day.workedMinutes,CAL_MEALDAY:0};
+function sourceValues(day:MealSource&{outsideMinutes?:number}):Values{
+  return {OUTSIDE_MINUTE:day.outsideMinutes??0,WORKDAY:day.workUnits,WORKHOUR:day.workedMinutes/60,WORKMINUTE:day.workedMinutes,PAID_LEAVE_UNITS:day.paidLeaveUnits,LATE_MINUTE:day.lateMinutes,SOON_MINUTE:day.earlyMinutes,STATUS:day.status,WORKED_MINUTES:day.workedMinutes,WORK_UNITS:day.workUnits,LATE_MINUTES:day.lateMinutes,EARLY_MINUTES:day.earlyMinutes,CAL_WORKDAY:day.workUnits,CAL_WORKHOUR:day.workedMinutes/60,CAL_WORKMINUTE:day.workedMinutes,CAL_MEALDAY:0};
 }
 function runRows(scope:TemplateFormulaScope,values:Values,rows:Compiled[],tables:Partial<Record<TemplateFormulaScope,Values[]>>,issues:string[]):Values{
   for(const row of rows.filter(row=>row.scope===scope)){
@@ -114,6 +115,8 @@ export function evaluateTemplateFormulas(rows:Compiled[],cells:{date:string;sour
     if(sources===null)issues.push(`${cell.date}: Chưa có dữ liệu riêng từng ca; cần tính lại kỳ mở.`);
     const overtimeRows=day.overtimeMinutes>0?[runRows("OVERTIMES",{OVERTIME_MINUTES:day.overtimeMinutes,CAL_WORKHOUR:day.overtimeMinutes/60,CAL_WORKMINUTE:day.overtimeMinutes,CAL_WORKDAY:0,CAL_MEALDAY:legacyMeal("overtime",{OVERTIME_MINUTES:day.overtimeMinutes})},rows,{},issues)]:[];
     const daily=sourceValues(day);daily.OVERTIME_MINUTES=day.overtimeMinutes;
+    // AT-51: the day's time out is the sum over its shifts.
+    daily.OUTSIDE_MINUTE=shiftRows.some(value=>value.OUTSIDE_MINUTE==null)?null:shiftRows.reduce((sum,value)=>sum+Number(value.OUTSIDE_MINUTE??0),0);
     for(const key of outputs){
       const values=shiftRows.map(value=>value[key]);
       daily[key]=values.some(v=>v==null)?null:values.reduce<number>((sum,value)=>sum+Number(value??0),0);

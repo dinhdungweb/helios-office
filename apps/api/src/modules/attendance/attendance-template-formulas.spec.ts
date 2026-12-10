@@ -9,6 +9,12 @@ describe("template formula evaluation",()=>{
   expect(result.days[0].values?.DAILY).toBe(2);expect(result.month.TOTAL).toBe(2);
   expect(result.days[0].columns?.["SHIFTS!ALLOWANCE"]).toBe("0 | 1");expect(result.days[1].values).toBeNull();expect(result.issues).toEqual([]);
  });
+ it("AT-51: OUTSIDE_MINUTE per shift and summed for the day",()=>{
+  const compiled=compileTemplateFormulas([row({key:"OUT",expression:"OUTSIDE_MINUTE"}),row({scope:"DATES",key:"OUT_DAY",expression:"OUTSIDE_MINUTE"})]);
+  const result=evaluateTemplateFormulas(compiled,[{date:dates[0],source:{...source,policySnapshot:{shiftParts:[{...source,outsideMinutes:30},{...source,outsideMinutes:15}]}}},{date:dates[1],source:{...source,policySnapshot:{shiftParts:[source]}}}],dates);
+  expect(result.days[0].columns?.["SHIFTS!OUT"]).toBe("30 | 15");expect(result.days[0].values?.OUT_DAY).toBe(45);
+  expect(result.days[1].values?.OUT_DAY).toBe(0);expect(result.issues).toEqual([]);
+ });
  it("sorts same-table dependencies, allows text, preserves literals which look like a range",()=>{
   const result=evaluateTemplateFormulas(compileTemplateFormulas([row({key:"LABEL",expression:'IF(ALLOWANCE=1,"SUM(DATES!X)","No")',result:"text"}),row({})]),[{date:dates[0],source}],dates);
   expect(result.days[0].columns?.["SHIFTS!LABEL"]).toBe("SUM(DATES!X)");

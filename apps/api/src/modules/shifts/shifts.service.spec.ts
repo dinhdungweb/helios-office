@@ -135,6 +135,12 @@ describe("ShiftsService (AT-05, AT-06)", () => {
     used.prisma.attendancePolicy.upsert.mockResolvedValueOnce({ id: "default", lateGraceMinutes: 3, workWeekdays: [1, 2, 3, 4, 5] });
     await used.service.updatePolicy({ lateGraceMinutes: 3, workWeekdays: [5, 4, 3, 2, 1], missingPunchReminderTime: "07:45" }, "emp-hr");
     expect(used.recalc.rulesChanged).not.toHaveBeenCalled();
+
+    // AT-44/46/47/48/50 change who sees or creates what, never a figure; AT-51 does.
+    await used.service.updatePolicy({ attendanceCodeSource: "employee_code", personalTimesheetMonths: 2, advanceWorkdays: true, holidayCreateScopes: ["company"], timeFormat: "12h" }, "emp-hr");
+    expect(used.recalc.rulesChanged).not.toHaveBeenCalled();
+    await used.service.updatePolicy({ outsidePunchGaps: true }, "emp-hr");
+    expect(used.recalc.rulesChanged).toHaveBeenLastCalledWith("policy", "emp-hr");
   });
 });
 

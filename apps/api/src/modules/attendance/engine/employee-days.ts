@@ -31,6 +31,7 @@ export type CalcPolicy = Pick<
   | "overnightSplit"
   | "continuousShiftMaxDays"
   | "shiftGapExemptMinutes"
+  | "outsidePunchGaps"
 >;
 
 export type CalcShift = Pick<
@@ -71,6 +72,8 @@ export type EmployeeDaysInput = {
   positionId?: string | null;
   employment: { startDate: string | null; endDate: string | null };
   punches: Date[];
+  // AT-51: the Vào / Ra label of a punch (by its time), from the punch classification or the machine type.
+  punchDirections?: ReadonlyMap<number, "in" | "out">;
   manual: Map<string, ManualOverride>;
   // AT-22: approved leave by date.
   leave?: Map<string, DayLeave>;
@@ -85,7 +88,7 @@ export type EmployeeDaysInput = {
   businessTrips?: Map<string, Array<{ start: Date | null; end: Date | null }>>;
 };
 
-export type EmployeeDay = { workDate: string; result: DayResult | null; shiftCode: string | null; holidayType: HolidayType | null; punchCount: number; policy: EnginePolicy | null; shiftParts?: Array<{shiftId:string;workedMinutes:number;workUnits:number;paidLeaveUnits:number;lateMinutes:number;earlyMinutes:number;status:string}> };
+export type EmployeeDay = { workDate: string; result: DayResult | null; shiftCode: string | null; holidayType: HolidayType | null; punchCount: number; policy: EnginePolicy | null; shiftParts?: Array<{shiftId:string;workedMinutes:number;workUnits:number;paidLeaveUnits:number;lateMinutes:number;earlyMinutes:number;status:string;outsideMinutes?:number}> };
 
 export function enginePolicyFor(policy: CalcPolicy, shift: CalcShift | null): EnginePolicy {
   return {
@@ -229,7 +232,11 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
     if (result && day.autoDetected) result.flags.push("auto_shift");
     if (result && explained.length > 0) result.flags.push("explained");
     if (result && tripWindows.length > 0) result.flags.push("business_trip");
-    return { ...day, input: input_, punches, actualPunchCount, result };
+    // AT-51: time out inside the shift, from each Ra punch to the next Vào punch.
+    const outsideMinutes = policy.outsidePunchGaps && day.shift && !day.autoAttendance
+      ? outsidePunchMinutes(rawRecorded, input.punchDirections, scheduleFor(day.date, engineShiftFor(day.shift), day.enginePolicy))
+      : 0;
+    return { ...day, input: input_, punches, actualPunchCount, result, outsideMinutes };
   });
 
   if (policy.continuousShiftMaxDays >= 2) joinContinuousShifts(days, policy.continuousShiftMaxDays);
@@ -246,7 +253,7 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
       if (manual.status != null) result.status = manual.status;
       if (!result.flags.includes("manual")) result.flags.push("manual");
     }
-    return { workDate: date, result, shiftCode: parts.map(part => part.shift?.code).filter(Boolean).join(" + ") || null, holidayType: first.holiday?.type ?? null, punchCount: new Set(parts.flatMap(part => [...part.actualPunchCount])).size, policy: result ? first.enginePolicy : null, shiftParts: parts.flatMap(part => part.shift && part.result ? [{shiftId:part.shift.id,workedMinutes:part.result.workedMinutes,workUnits:part.result.workUnits,paidLeaveUnits:part.result.paidLeaveUnits,lateMinutes:part.result.lateMinutes,earlyMinutes:part.result.earlyMinutes,status:part.result.status}] : []) };
+    return { workDate: date, result, shiftCode: parts.map(part => part.shift?.code).filter(Boolean).join(" + ") || null, holidayType: first.holiday?.type ?? null, punchCount: new Set(parts.flatMap(part => [...part.actualPunchCount])).size, policy: result ? first.enginePolicy : null, shiftParts: parts.flatMap(part => part.shift && part.result ? [{shiftId:part.shift.id,workedMinutes:part.result.workedMinutes,workUnits:part.result.workUnits,paidLeaveUnits:part.result.paidLeaveUnits,lateMinutes:part.result.lateMinutes,earlyMinutes:part.result.earlyMinutes,status:part.result.status,outsideMinutes:part.outsideMinutes}] : []) };
   });
 }
 
@@ -377,4 +384,22 @@ export function combineShiftResults(parts: Array<DayResult | null>): DayResult |
   const priority: DayResult["status"][] = ["missing_checkin", "missing_checkout", "absent", "late_and_early", "late", "early_leave", "leave", "holiday", "on_time", "day_off"];
   result.status = result.lateMinutes > 0 && result.earlyMinutes > 0 ? "late_and_early" : priority.find(status => results.some(part => part.status === status)) ?? "on_time";
   return result;
+}
+
+// AT-51 (1Office OUTSIDE_MINUTE): minutes from an Ra punch to the next Vào punch, clipped to the
+// shift. A Vào with no Ra before it, an Ra with no Vào after it and an unlabelled punch are skipped.
+export function outsidePunchMinutes(punches: Date[], directions: ReadonlyMap<number, "in" | "out"> | undefined, shift: { start: number; end: number }) {
+  if (!directions) return 0;
+  let out: number | null = null;
+  let total = 0;
+  for (const time of punches.map((punch) => punch.getTime()).sort((a, b) => a - b)) {
+    if (time < shift.start || time > shift.end) continue;
+    const direction = directions.get(time);
+    if (direction === "out") out = time;
+    else if (direction === "in" && out !== null) {
+      total += time - out;
+      out = null;
+    }
+  }
+  return Math.round(total / 60_000);
 }

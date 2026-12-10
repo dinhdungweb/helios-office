@@ -8,7 +8,11 @@ import type { CreateShiftDto, UpdateAttendancePolicyDto, UpdateShiftDto } from "
 
 const POLICY_ID = "default";
 // Policy fields that never change a figure: reminders (AT-23) and scheduling limits (AT-28).
-const NON_FIGURE_FIELDS = new Set(["missingPunchReminder", "missingPunchReminderTime", "shiftEditWindowDays", "shiftCreateAheadDays"]);
+// AT-44/46/47/48/50: how codes are matched at sync, who may view or create, and how times show do not move a figure.
+const NON_FIGURE_FIELDS = new Set([
+  "missingPunchReminder", "missingPunchReminderTime", "shiftEditWindowDays", "shiftCreateAheadDays",
+  "attendanceCodeSource", "personalTimesheetMonths", "advanceWorkdays", "holidayCreateScopes", "timeFormat"
+]);
 
 const SHIFT_USAGE = {
   _count: { select: { departmentsDefault: true, policiesDefault: true, shiftAssignments: true } }

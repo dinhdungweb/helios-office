@@ -79,6 +79,8 @@ export type AttendancePolicy = {
   holidayCreateScopes?: Array<"all" | "company" | "branch" | "department">;
   // AT-50 Định dạng thời gian.
   timeFormat?: "24h" | "12h";
+  // AT-51 Tính thời gian ra ngoài trong ca theo chốt vào/ra (OUTSIDE_MINUTE).
+  outsidePunchGaps?: boolean;
   timesheetDisplay: "total_units" | "total_hours" | "total_minutes" | "shift_units" | "shift_hours" | "shift_minutes";
   requestsLockMode: "manual" | "auto";
   requestsLockAfterDays: number;

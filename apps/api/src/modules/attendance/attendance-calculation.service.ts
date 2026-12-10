@@ -113,7 +113,7 @@ export class AttendanceCalculationService {
             employeeId: { in: ids },
             punchTime: { gte: new Date(zonedInstant(addDays(loadFrom, -1), 0, timeZone)), lt: new Date(zonedInstant(addDays(loadTo, 2), 0, timeZone)) }
           },
-          select: { employeeId: true, punchTime: true },
+          select: { employeeId: true, punchTime: true, direction: true },
           orderBy: { punchTime: "asc" }
         }),
         this.prisma.attendanceAdjustment.findMany({
@@ -154,6 +154,8 @@ export class AttendanceCalculationService {
             endDate: employee.endDate ? localDate(employee.endDate.getTime(), timeZone) : null
           },
           punches: logs.filter((log) => log.employeeId === employee.id).map((log) => log.punchTime),
+          // AT-51: labelled Vào / Ra punches (web/app check-ins, single-direction machines).
+          punchDirections: new Map(logs.flatMap((log) => log.employeeId === employee.id && (log.direction === "in" || log.direction === "out") ? [[log.punchTime.getTime(), log.direction] as const] : [])),
           // Later manual adjustments overwrite earlier ones for the same date.
           manual: new Map(
             adjustments
