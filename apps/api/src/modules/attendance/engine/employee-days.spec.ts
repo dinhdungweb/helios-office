@@ -24,7 +24,8 @@ const policy: CalcPolicy = {
   holidayPaid: true,
   lateEarlyUnit: "minute",
   overnightSplit: "none",
-  continuousShiftMaxDays: 0
+  continuousShiftMaxDays: 0,
+  shiftGapExemptMinutes: 0
 };
 
 const shift = (id: string, startMinute: number, endMinute: number, extra: Partial<CalcShift> = {}): CalcShift => ({
@@ -350,6 +351,21 @@ describe("AT-31 multiple assigned shifts and mobile attendance", () => {
   it("grants automatic attendance after shift end without inventing raw logs",()=>{const result=multiple({now:vn(day,"18:00").getTime(),planned:new Map([[day,{...planned,autoAttendance:true}]])});expect(result.result).toMatchObject({workedMinutes:480,workUnits:1,status:"on_time"});expect(result.result?.flags).toContain("scheduled_auto_attendance");});
   it("does not grant future hours before the shift ends",()=>{const result=multiple({now:vn(day,"07:00").getTime(),planned:new Map([[day,{...planned,autoAttendance:true}]])});expect(result.result?.workUnits).toBe(0);expect(result.result?.flags).not.toContain("scheduled_auto_attendance");});
   it("applies an HR unit override once for the whole day",()=>{const result=multiple({planned:new Map([[day,{...planned,autoAttendance:true}]]),manual:new Map([[day,{workUnits:0.75}]])});expect(result.result?.workUnits).toBe(0.75);});
+});
+
+describe("Khoảng thời gian rỗi được phép miễn chốt (AT-45)", () => {
+  const day = "2026-10-19";
+  const morning=shift("morning",480,720,{workUnits:0.5}); const afternoon=shift("afternoon",730,1020,{workUnits:0.5});
+  const planned = { shiftIds:["morning","afternoon"],kind:"shifts" as const,title:"QA",planId:"plan",autoAttendance:false };
+  const twoShifts = (gap: number) => run({from:day,to:day,shifts:new Map([[morning.id,morning],[afternoon.id,afternoon]]),planned:new Map([[day,planned]]),punches:[vn(day,"08:00"),vn(day,"17:00")],policy:{...policy,shiftGapExemptMinutes:gap}})[0];
+  it("counts two shifts 10 minutes apart as continuous work within a 15-minute allowance", () => {
+    const result = twoShifts(15);
+    expect(result.result).toMatchObject({ workUnits: 1, status: "on_time", flags: expect.arrayContaining(["shift_gap_joined"]) });
+  });
+  it("still needs the middle punches when the gap is larger than the allowance or the setting is off", () => {
+    expect(twoShifts(5).result?.status).not.toBe("on_time");
+    expect(twoShifts(0).result?.status).not.toBe("on_time");
+  });
 });
 
 describe("independent employee automatic attendance (AT-38)", () => {

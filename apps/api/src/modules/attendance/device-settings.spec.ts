@@ -5,7 +5,7 @@ import { normalizeDeviceSettings } from "./device-settings";
 describe("AT-32 ingestion configuration", () => {
   const make = (settings = {}) => {
     const prisma = { attendanceDevice: { findUnique: jest.fn().mockResolvedValue({ status: "active", ...settings }), upsert: jest.fn().mockResolvedValue({ deviceId: "QA" }) }, employee: { findMany: jest.fn().mockResolvedValue([{ id: "e1", code: "HL-003", attendanceCode: "23", status: "active" }]) }, attendanceRawLog: { create: jest.fn() }, attendanceSyncError: { create: jest.fn() } };
-    const calc = { timezone: jest.fn().mockResolvedValue("Asia/Ho_Chi_Minh"), recalculateForPunches: jest.fn() };
+    const calc = { timezone: jest.fn().mockResolvedValue("Asia/Ho_Chi_Minh"), recalculateForPunches: jest.fn(), getPolicy: jest.fn().mockResolvedValue({ attendanceCodeSource: "manual" }) };
     return { service: new AttendanceService(prisma as never, calc as never, {} as never), prisma, calc };
   };
   it("keeps the old sync response and a manually assigned location when agent omits store_code", async () => {

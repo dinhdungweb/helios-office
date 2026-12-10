@@ -31590,3 +31590,6 @@ small {
 
 /* AT-57: employee confirmation inside the Chốt (Duyệt chốt công) dialog. */
 .timesheet-period-confirm { display: grid; gap: 8px; justify-items: start; padding: 12px; border: 1px solid var(--color-border-subtle); border-radius: 6px; }
+
+/* AT-45: time box like 1Office (00:30). */
+.policy-time-box { width: 166px; margin-left: auto; }

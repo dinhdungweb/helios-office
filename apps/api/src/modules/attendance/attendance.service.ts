@@ -5,7 +5,7 @@ import { pageArgs, paginated, sortArgs } from "../../common/pagination/list-quer
 import { PrismaService } from "../../common/prisma/prisma.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import type { AttendanceListQueryDto, MyAttendanceQueryDto } from "./attendance-query.dto";
-import { qualifiedAttendanceCode } from "./attendance-code";
+import { matchByEmployeeCode, qualifiedAttendanceCode } from "./attendance-code";
 import { AttendanceCalculationService } from "./attendance-calculation.service";
 import {
   type AttendanceSyncErrorResult,
@@ -221,6 +221,11 @@ export class AttendanceService {
       const employee = unique(namespaced) ??
         (!namespaced && !raw.includes(".") && !reservedLegacyCodes.has(raw.toLowerCase()) ? unique(byLegacyCode.get(raw.toLowerCase())) : undefined);
       if (employee) employeeMap.set(raw.toLowerCase(), employee);
+    }
+    // AT-44: "Mã chấm công lấy theo mã nhân sự" — the employee code wins over typed attendance codes.
+    if ((await this.calculation.getPolicy()).attendanceCodeSource === "employee_code") {
+      const byCode = await this.prisma.employee.findMany({ where: { code: { in: rawCodes, mode: "insensitive" } }, select: { id: true, code: true, attendanceCode: true, status: true } });
+      for (const [raw, employee] of matchByEmployeeCode(rawCodes, byCode)) employeeMap.set(raw, employee);
     }
 
     let inserted = 0;

@@ -1,5 +1,6 @@
 "use client";
 
+import { FormTimePicker } from "@/components/ui/form-time-picker";
 import { useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { FormSwitch } from "@/components/ui/form-controls";
@@ -430,11 +431,31 @@ export function AttendancePolicyBoard({ data, reminderRuns = [], checkIn = null 
         {/* 1Office Cài đặt → Chấm công: "Cài đặt chung" then "Cài đặt khác", same order and labels. */}
         <section className="system-settings-card policy-1office-card" aria-labelledby="policy-general-1office">
           <header><h2 id="policy-general-1office">Cài đặt chung</h2></header>
+          <Row label="Mã chấm công lấy theo" hint="Mã chấm công có thể lấy theo mã nhân sự hoặc mã độc lập, tốt nhất nên lấy theo mã nhân sự. Lấy theo mã nhân sự: mã trên máy chấm công trùng mã nhân sự là nhận đúng người. Nhập mã chấm công: dùng mã chấm công nhập trong hồ sơ nhân sự (theo từng máy).">
+            <Choice
+              label="Mã chấm công lấy theo"
+              value={policy.attendanceCodeSource ?? "manual"}
+              options={[
+                { value: "employee_code", label: "Lấy theo mã nhân sự" },
+                { value: "manual", label: "Nhập mã chấm công" }
+              ]}
+              onChange={(value) => set("attendanceCodeSource", value)}
+            />
+          </Row>
           <Row label="Thời gian được phép sửa bảng phân ca" hint="Ví dụ: khi cài 5 ngày, bạn chỉ được sửa phân ca trong 5 ngày tính từ lúc tạo; quá thời gian này không sửa được bảng phân ca nữa. Để trống là không giới hạn.">
             <OptionalDays label="Thời gian được phép sửa bảng phân ca" max={365} value={policy.shiftEditWindowDays} onChange={(value) => set("shiftEditWindowDays", value)} />
           </Row>
           <Row label="Số ngày tối đa được phép tạo phân ca cho nhân sự" hint="Ví dụ: cài 5 ngày, tạo phân ca cho nhân sự từ ngày 04/07/2024 thì ngày phân ca muộn nhất là 09/07/2024 (tính từ ngày nhỏ nhất trong phân ca). Để trống là không giới hạn.">
             <OptionalDays label="Số ngày tối đa được phép tạo phân ca cho nhân sự" max={366} value={policy.shiftCreateAheadDays} onChange={(value) => set("shiftCreateAheadDays", value)} />
+          </Row>
+          <Row label="Khoảng thời gian rỗi được phép miễn chốt" hint="Ví dụ: chọn 00:15, nhân sự làm 2 ca cách nhau 10 phút thì không cần chốt ra ca trước và vào ca sau, hệ thống tự hiểu là làm nối tiếp. 00:00 là tắt.">
+            <div className="policy-time-box">
+              <FormTimePicker
+                ariaLabel="Khoảng thời gian rỗi được phép miễn chốt"
+                value={policy.shiftGapExemptMinutes ? `${String(Math.floor(policy.shiftGapExemptMinutes / 60)).padStart(2, "0")}:${String(policy.shiftGapExemptMinutes % 60).padStart(2, "0")}` : ""}
+                onValueChange={(value) => { const [hours = 0, minutes = 0] = value ? value.split(":").map(Number) : []; set("shiftGapExemptMinutes", Math.min(720, hours * 60 + minutes)); }}
+              />
+            </div>
           </Row>
           <Row label="Hiển thị trên bảng chấm công" hint="Chọn số liệu hiển thị trong ô ngày của bảng chấm công theo mục đích sử dụng. Trên bảng chấm công vẫn đổi được Số công / Số giờ / Số phút ở Xem theo.">
             <Choice

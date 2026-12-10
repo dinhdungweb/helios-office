@@ -1026,15 +1026,15 @@ modules:
         title: Mã chấm công lấy theo mã nhân sự hoặc mã độc lập
         phase: 9
         ui: /user/attendance/settings/timekeeping
-        status: todo
-        note: "Trial Cài đặt → Chấm công (đối chiếu 10/12, làm sau bước 5). Trial: Mã chấm công lấy theo — theo mã nhân sự (khuyên dùng) hoặc mã độc lập, kèm cài đặt nhập mã. Helios đã có Employee.attendanceCode riêng; cần thêm lựa chọn lấy theo và áp dụng khi ghép log máy chấm."
+        status: done
+        note: "Xong 10/12: AttendancePolicy.attendanceCodeSource (manual|employee_code), dòng đầu Cài đặt chung như Trial; employee_code thì đồng bộ máy chấm ghép mã máy với mã nhân sự (không phân biệt hoa thường). Trial Cài đặt → Chấm công (đối chiếu 10/12, làm sau bước 5). Trial: Mã chấm công lấy theo — theo mã nhân sự (khuyên dùng) hoặc mã độc lập, kèm cài đặt nhập mã. Helios đã có Employee.attendanceCode riêng; cần thêm lựa chọn lấy theo và áp dụng khi ghép log máy chấm."
         depends: [AT-41]
       - id: AT-45
         title: Khoảng thời gian rỗi được phép miễn chốt giữa hai ca
         phase: 9
         ui: /user/attendance/settings/timekeeping
-        status: todo
-        note: "Trial Cài đặt → Chấm công (đối chiếu 10/12, làm sau bước 5). Trial: ví dụ chọn 15 phút, nhân sự làm 2 ca cách nhau 10 phút thì không cần chốt ra ca trước và vào ca sau, hệ thống hiểu là làm nối tiếp (dạng giờ:phút, Trial đang 00:30)."
+        status: done
+        note: "Xong 10/12: AttendancePolicy.shiftGapExemptMinutes, ô giờ sau Số ngày tối đa như Trial; engine ghép hai ca liền kề thiếu checkout/checkin khi khoảng nghỉ ≤ N phút (cờ shift_gap_joined). Trial Cài đặt → Chấm công (đối chiếu 10/12, làm sau bước 5). Trial: ví dụ chọn 15 phút, nhân sự làm 2 ca cách nhau 10 phút thì không cần chốt ra ca trước và vào ca sau, hệ thống hiểu là làm nối tiếp (dạng giờ:phút, Trial đang 00:30)."
         depends: [AT-41]
       - id: AT-46
         title: Thời gian tối đa cho phép nhân sự xem bảng chấm công cá nhân đã chốt

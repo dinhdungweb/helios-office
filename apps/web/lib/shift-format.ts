@@ -67,6 +67,10 @@ export type AttendancePolicy = {
   shiftEditWindowDays: number | null;
   shiftCreateAheadDays: number | null;
   // AT-41: Hiển thị trên bảng chấm công, Chốt đơn từ, Hệ số làm tròn phép.
+  // AT-44 "Mã chấm công lấy theo".
+  attendanceCodeSource?: "employee_code" | "manual";
+  // AT-45 "Khoảng thời gian rỗi được phép miễn chốt", minutes.
+  shiftGapExemptMinutes?: number;
   timesheetDisplay: "total_units" | "total_hours" | "total_minutes" | "shift_units" | "shift_hours" | "shift_minutes";
   requestsLockMode: "manual" | "auto";
   requestsLockAfterDays: number;

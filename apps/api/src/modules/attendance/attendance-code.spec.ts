@@ -1,18 +1,21 @@
 import { Prisma } from "@prisma/client";
 import { AttendanceService } from "./attendance.service";
+import { matchByEmployeeCode } from "./attendance-code";
 
 type Employee = { id: string; code: string; attendanceCode: string | null; status: string };
 const person = (id: string, code: string | null, status = "active"): Employee => ({ id, code: `HL-${id}`, attendanceCode: code, status });
 const punch = { employee_code: "23", punch_time: "2026-12-07 08:00:00" };
 
-function setup(employees: Employee[]) {
+function setup(employees: Employee[], attendanceCodeSource = "manual") {
   const prisma = {
     attendanceDevice: {
       findUnique: jest.fn().mockResolvedValue({ status: "active" }),
       upsert: jest.fn(async ({ where }) => ({ deviceId: where.deviceId }))
     },
     employee: {
-      findMany: jest.fn(async ({ where }) => employees.filter((employee) =>
+      findMany: jest.fn(async ({ where }) => where.code
+        ? employees.filter((employee) => where.code.in.some((code: string) => code.toLowerCase() === employee.code.toLowerCase()))
+        : employees.filter((employee) =>
         where.OR.some((condition: { code?: { in: string[] }; attendanceCode?: { in?: string[]; endsWith?: string } }) => {
           if (condition.code) return condition.code.in.some(code => code.toLowerCase() === employee.code.toLowerCase());
           const code = employee.attendanceCode?.toLowerCase();
@@ -24,9 +27,22 @@ function setup(employees: Employee[]) {
     attendanceRawLog: { create: jest.fn() },
     attendanceSyncError: { findFirst: jest.fn().mockResolvedValue(null), create: jest.fn() }
   };
-  const calc = { timezone: jest.fn().mockResolvedValue("Asia/Ho_Chi_Minh"), recalculateForPunches: jest.fn() };
+  const calc = { timezone: jest.fn().mockResolvedValue("Asia/Ho_Chi_Minh"), getPolicy: jest.fn().mockResolvedValue({ attendanceCodeSource }), recalculateForPunches: jest.fn() };
   return { service: new AttendanceService(prisma as never, calc as never, {} as never), prisma, calc };
 }
+
+describe("AT-44 attendance code taken from the employee code", () => {
+  it("matches the machine code to the employee code before the typed attendance code", async () => {
+    const { service, prisma } = setup([person("vp", "HL-own"), person("own", "VP.HL-vp")], "employee_code");
+    await expect(service.syncFromDevice({ device_id: "VP", logs: [{ ...punch, employee_code: "hl-vp" }] })).resolves.toMatchObject({ inserted: 1, failed: 0 });
+    expect(prisma.attendanceRawLog.create).toHaveBeenCalledWith({ data: expect.objectContaining({ employeeId: "vp" }) });
+  });
+  it("keeps the typed attendance code in manual mode", async () => {
+    const { service, prisma } = setup([person("vp", "HL-own"), person("own", "VP.HL-vp")]);
+    await service.syncFromDevice({ device_id: "VP", logs: [{ ...punch, employee_code: "HL-vp" }] });
+    expect(prisma.attendanceRawLog.create).toHaveBeenCalledWith({ data: expect.objectContaining({ employeeId: "own" }) });
+  });
+});
 
 describe("AT-20 device-scoped attendance codes", () => {
   it("maps raw 23 using the machine ID, not store_code; preserves source data and recalculates the correct employee", async () => {
@@ -74,5 +90,18 @@ describe("AT-20 device-scoped attendance codes", () => {
     const { service, prisma } = setup([person("vp", "VP.23")]);
     prisma.attendanceRawLog.create.mockRejectedValue(new Prisma.PrismaClientKnownRequestError("duplicate", { code: "P2002", clientVersion: "test" }));
     await expect(service.syncFromDevice({ device_id: "VP", logs: [punch] })).resolves.toMatchObject({ duplicated: 1, failed: 0 });
+  });
+});
+
+describe("matchByEmployeeCode (AT-44)", () => {
+  const people = [{ id: "a", code: "HL-001" }, { id: "b", code: "HL-002" }, { id: "c", code: "dup" }, { id: "d", code: "DUP" }];
+  it("matches a machine code to the one employee with that code, ignoring case", () => {
+    const map = matchByEmployeeCode(["hl-001", "HL-002"], people);
+    expect(map.get("hl-001")?.id).toBe("a");
+    expect(map.get("hl-002")?.id).toBe("b");
+  });
+  it("leaves ambiguous and unknown codes to attendance-code matching", () => {
+    const map = matchByEmployeeCode(["dup", "X"], people);
+    expect(map.size).toBe(0);
   });
 });

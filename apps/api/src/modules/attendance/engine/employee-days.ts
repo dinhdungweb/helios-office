@@ -30,6 +30,7 @@ export type CalcPolicy = Pick<
   | "lateEarlyUnit"
   | "overnightSplit"
   | "continuousShiftMaxDays"
+  | "shiftGapExemptMinutes"
 >;
 
 export type CalcShift = Pick<
@@ -232,6 +233,7 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
   });
 
   if (policy.continuousShiftMaxDays >= 2) joinContinuousShifts(days, policy.continuousShiftMaxDays);
+  if ((policy.shiftGapExemptMinutes ?? 0) > 0) joinShiftGaps(days, policy.shiftGapExemptMinutes);
   if (policy.overnightSplit === "split" || policy.overnightSplit === "split_full") splitOvernight(days, policy.overnightSplit, policy.timezone);
 
   return dates.filter(date => date >= input.from && date <= input.to).map(date => {
@@ -298,6 +300,28 @@ function joinContinuousShifts(days: PlannedDay[], maxDays: number) {
       }
       if (day.result!.status !== "absent") break;
     }
+  }
+}
+
+// AT-45, "Khoảng thời gian rỗi được phép miễn chốt": two shifts in a row with a gap of at most
+// `gapMinutes` (e.g. 08:00–12:00 then 12:10–17:00) count as continuous work — the first needs no
+// check-out and the second no check-in. Only untouched shifts (no HR change, leave or explanation) qualify.
+function joinShiftGaps(days: PlannedDay[], gapMinutes: number) {
+  const plain = (day: PlannedDay | undefined) =>
+    Boolean(day?.shift && day.result && !day.input.manual && !day.input.leave && !day.input.absences?.length && !day.result.flags.includes("explained"));
+  for (let index = 0; index + 1 < days.length; index += 1) {
+    const before = days[index];
+    const after = days[index + 1];
+    if (!plain(before) || !plain(after)) continue;
+    if (before.result!.status !== "missing_checkout" || after.result!.status !== "missing_checkin") continue;
+    const end = scheduleFor(before.date, before.input.shift!, before.input.policy).end;
+    const start = scheduleFor(after.date, after.input.shift!, after.input.policy).start;
+    if (start < end || start - end > gapMinutes * 60_000) continue;
+    before.result = calculateDay({ ...before.input, punches: [before.result!.checkIn!, new Date(end)] });
+    after.result = calculateDay({ ...after.input, punches: [new Date(start), after.result!.checkOut!] });
+    before.result?.flags.push("shift_gap_joined");
+    after.result?.flags.push("shift_gap_joined");
+    index += 1;
   }
 }
 

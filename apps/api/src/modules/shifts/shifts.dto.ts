@@ -400,4 +400,18 @@ export class UpdateAttendancePolicyDto {
   @ArrayMaxSize(TIMESHEET_SPLITS.length)
   @IsIn(TIMESHEET_SPLITS, { each: true })
   timesheetSplit?: Array<(typeof TIMESHEET_SPLITS)[number]>;
+
+  // AT-44: 1Office "Mã chấm công lấy theo".
+  @ApiPropertyOptional({ enum: ["employee_code", "manual"], description: "Match machine codes by employee code first, or by the typed attendance code" })
+  @IsOptional()
+  @IsIn(["employee_code", "manual"])
+  attendanceCodeSource?: "employee_code" | "manual";
+
+  // AT-45: 1Office "Khoảng thời gian rỗi được phép miễn chốt", in minutes (0 = off).
+  @ApiPropertyOptional({ example: 15, description: "Two shifts at most this many minutes apart need no punches in between" })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(720)
+  shiftGapExemptMinutes?: number;
 }
