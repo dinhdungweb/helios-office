@@ -11,7 +11,7 @@ const user = (employeeId: string | null = "emp-1"): AuthenticatedUser => ({
   account: { id: "acc-1", email: "a@helios.test", displayName: "A", employeeId, adminRole: "user", accountStatus: "active", effectivePermissionKeys: [] }
 });
 
-function setup(options: { period?: Record<string, unknown> | null; existing?: Record<string, unknown> | null; requireConfirmation?: boolean; people?: number; confirmed?: number } = {}) {
+function setup(options: { period?: Record<string, unknown> | null; existing?: Record<string, unknown> | null; requireConfirmation?: boolean; people?: number; confirmed?: number; advanceWorkdays?: boolean } = {}) {
   const prisma = {
     attendancePeriod: {
       findUnique: jest.fn().mockResolvedValue(options.period === undefined ? { month: "2026-10", status: "open", confirmationOpenedAt: new Date() } : options.period),
@@ -40,7 +40,7 @@ function setup(options: { period?: Record<string, unknown> | null; existing?: Re
   };
   const calculation = {
     timezone: jest.fn().mockResolvedValue("Asia/Ho_Chi_Minh"),
-    getPolicy: jest.fn().mockResolvedValue({ requireTimesheetConfirmation: options.requireConfirmation ?? false })
+    getPolicy: jest.fn().mockResolvedValue({ timezone: "Asia/Ho_Chi_Minh", personalTimesheetMonths: 0, advanceWorkdays: options.advanceWorkdays ?? false, requireTimesheetConfirmation: options.requireConfirmation ?? false })
   };
   const standards = { resolverFor: jest.fn().mockResolvedValue((_target: unknown, schedule: { units: number; minutes: number }) => standardFor(null, "2026-10", schedule, 8)) };
   const service = new AttendanceConfirmationService(prisma as never, dataScope as never, calculation as never, { contextFields: () => ({}) } as never, standards as never);
@@ -48,6 +48,11 @@ function setup(options: { period?: Record<string, unknown> | null; existing?: Re
 }
 
 describe("AttendanceConfirmationService (AT-24)", () => {
+  it("AT-47: tells my board whether Ứng trước ngày công is on", async () => {
+    expect((await setup({ advanceWorkdays: true }).service.myMonth(user(), "2026-10")).advanceWorkdays).toBe(true);
+    expect((await setup().service.myMonth(user(), "2026-10")).advanceWorkdays).toBe(false);
+  });
+
   it("shows my month: totals, whether I can answer, my answer", async () => {
     const result = await setup().service.myMonth(user(), "2026-10");
 

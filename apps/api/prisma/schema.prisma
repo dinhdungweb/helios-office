@@ -725,6 +725,9 @@ model AttendancePolicy {
   // AT-46 "Thời gian tối đa cho phép nhân sự xem bảng chấm công cá nhân đã chốt": 0 = all months (locked or not);
   // N = only locked months among the N months before the current one.
   personalTimesheetMonths      Int                  @default(0)
+  // AT-47 "Ứng trước ngày công": employees also see the month's provisional units through month end
+  // (worked so far + the shifts still scheduled), for companies that pay before the month closes.
+  advanceWorkdays              Boolean              @default(false)
   updatedAt                    DateTime             @updatedAt
 }
 

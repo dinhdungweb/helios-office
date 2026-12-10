@@ -36,6 +36,7 @@ export default async function UserAttendancePage({ searchParams }: UserAttendanc
         moduleTabs={<AttendanceModuleTabs tabs={tabs} />}
         schedule={schedule}
         standard={confirmation?.standard}
+        advance={confirmation?.advanceWorkdays}
       />
     </UserFrame>
   );

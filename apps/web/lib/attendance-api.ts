@@ -156,6 +156,8 @@ export type MyMonthConfirmation = {
   confirmation: AttendanceConfirmation | null;
   // AT-25: the group's standard; null when it follows the shift schedule.
   standard?: MonthStandard | null;
+  // AT-47: show provisional units through month end.
+  advanceWorkdays?: boolean;
 };
 
 export type MonthStandard = { units: number; hours: number; rule: string | null };

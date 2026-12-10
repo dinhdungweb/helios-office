@@ -499,6 +499,14 @@ export function AttendancePolicyBoard({ data, reminderRuns = [], checkIn = null 
               onChange={(value) => set("leaveRoundingDecimals", value)}
             />
           </Row>
+          <Row label="Ứng trước ngày công" hint="Sẽ có những công ty ngày 30 mới kết thúc tháng chấm công nhưng ngày 20 đã phát lương, nhân sự hoàn toàn có thể chấp nhận tạm ứng cho nhân viên công từ ngày 20 – 30 để tính lương. Khi bật, bảng công cá nhân hiện thêm Công tạm tính đến cuối tháng (công đã làm + công các ca còn lại trong tháng).">
+            <FormSwitch
+              checked={policy.advanceWorkdays ?? false}
+              className="system-settings-switch"
+              label={<span className="sr-only">Ứng trước ngày công</span>}
+              onChange={(event) => set("advanceWorkdays", event.target.checked)}
+            />
+          </Row>
           <Row label="Cho phép quyền quản lý phòng ban có thể sửa chấm công" hint="Khi bật, trưởng phòng ban sửa được chấm công của nhân sự phòng ban mình (và phòng ban con): thêm chốt vân tay, sửa công ngày, tính toán lại công.">
             <FormSwitch
               checked={policy.departmentHeadCanEditAttendance}

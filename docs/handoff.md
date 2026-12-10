@@ -10,7 +10,7 @@
 
 **Bước 5 xong (AT-57):** Tiến trình tính công, bỏ menu Khác (xác nhận công vào hộp Chốt, Công chuẩn vào Chi tiết), ≡ Tùy chỉnh tabs (Công ăn, Tự động), Chọn kiểu xem + sắp xếp + "Trang: 01 / 01" trang Tự động. Còn THÊM TAB.
 
-**Tiếp theo:** AT-44, AT-45, AT-46 xong (10/12). Làm tiếp AT-47…AT-56 theo thứ tự, mở Trial trước mỗi mục. Cài đặt mới chỉ cần cột AttendancePolicy + migration + DTO (shifts.dto.ts) + kiểu web (lib/shift-format.ts) + dòng trong attendance-policy-board.tsx.
+**Tiếp theo:** AT-44…AT-47 xong (10/12). Làm tiếp AT-48…AT-56 theo thứ tự, mở Trial trước mỗi mục. Cài đặt mới chỉ cần cột AttendancePolicy + migration + DTO (shifts.dto.ts) + kiểu web (lib/shift-format.ts) + dòng trong attendance-policy-board.tsx.
 
 ## 10/12 — Bước 2 đối chiếu: Cài đặt chấm công còn thiếu (AT-41)
 

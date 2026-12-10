@@ -422,4 +422,10 @@ export class UpdateAttendancePolicyDto {
   @Min(0)
   @Max(12)
   personalTimesheetMonths?: number;
+
+  // AT-47: 1Office "Ứng trước ngày công".
+  @ApiPropertyOptional({ description: "Show employees the month's provisional units through month end" })
+  @IsOptional()
+  @IsBoolean()
+  advanceWorkdays?: boolean;
 }

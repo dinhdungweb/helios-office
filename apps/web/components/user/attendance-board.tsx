@@ -438,7 +438,7 @@ function formatDayMonth(value: string) {
   return `${day}/${month}`;
 }
 
-function AttendanceStatsPanel({ days, month, scheduleAvailable, groupStandard, compact = false }: { days: AttendanceDay[]; month: string; scheduleAvailable: boolean; groupStandard?: MonthStandard | null; compact?: boolean }) {
+function AttendanceStatsPanel({ days, month, scheduleAvailable, groupStandard, compact = false, advance = false }: { days: AttendanceDay[]; month: string; scheduleAvailable: boolean; groupStandard?: MonthStandard | null; compact?: boolean; advance?: boolean }) {
   const [activeStatTab, setActiveStatTab] = useState<"active" | "inactive">("active");
   const [year, monthNumber] = month.split("-").map(Number);
   const monthDays = days.filter((day) => !day.isEmpty);
@@ -457,7 +457,12 @@ function AttendanceStatsPanel({ days, month, scheduleAvailable, groupStandard, c
   const standardUnits = groupStandard ? groupStandard.units : scheduled.reduce((total, day) => total + day.schedule!.shift!.workUnits, 0);
   const standardHours = groupStandard ? groupStandard.hours : scheduled.reduce((total, day) => total + day.schedule!.shift!.requiredMinutes / 60, 0);
   const standard = (value: number) => (groupStandard || scheduleAvailable ? round(value) : "--");
+  // AT-47 Ứng trước ngày công: worked so far plus the shifts still scheduled after today.
+  const today = vietnamDate(new Date());
+  const remainingUnits = scheduled.filter((day) => day.date && day.date > today).reduce((total, day) => total + day.schedule!.shift!.workUnits, 0);
+  const showAdvance = advance && scheduleAvailable && month >= today.slice(0, 7);
   const generatedStats: AttendanceStat[] = [
+    ...(showAdvance ? [{ label: "Công tạm tính đến cuối tháng", value: round(creditedUnits + remainingUnits) }] : []),
     { label: "Công làm việc", value: round(workUnits) },
     { label: "Công lễ", value: round(total("holidayPaid")) },
     { label: "Công nghỉ có lương", value: round(total("leavePaid")) },
@@ -575,13 +580,15 @@ export function AttendanceBoard({
   data,
   moduleTabs,
   schedule,
-  standard
+  standard,
+  advance = false
 }: {
   banner?: ReactNode;
   data: AttendanceData;
   moduleTabs: ReactNode;
   schedule: MyScheduleData;
   standard?: MonthStandard | null;
+  advance?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -726,7 +733,7 @@ export function AttendanceBoard({
           {detailDay ? <AttendanceDetailDialog day={detailDay} onClose={() => setSelectedDate(null)} position={detailPosition} /> : null}
         </div>
 
-        <AttendanceStatsPanel days={attendanceDays} groupStandard={standard} month={month} scheduleAvailable={schedule.source === "api"} />
+        <AttendanceStatsPanel advance={advance} days={attendanceDays} groupStandard={standard} month={month} scheduleAvailable={schedule.source === "api"} />
       </section>}
     </main>
   );

@@ -1047,8 +1047,8 @@ modules:
         title: Ứng trước ngày công
         phase: 9
         ui: /user/attendance/settings/timekeeping
-        status: todo
-        note: "Trial Cài đặt → Chấm công (đối chiếu 10/12, làm sau bước 5). Trial: kỳ công kết thúc ngày 30 nhưng ngày 20 đã phát lương thì cho tạm ứng công từ ngày 20–30 để tính lương. Cần nối với kỳ lương (PY)."
+        status: done
+        note: "Xong 10/12: AttendancePolicy.advanceWorkdays, công tắc sau Hệ số làm tròn phép như Trial; khi bật, bảng công cá nhân (tháng hiện tại/tương lai) hiện Công tạm tính đến cuối tháng = công đã tính + công các ca còn lại. Trial không xem được hành vi khi bật (không lưu trên Trial), làm theo mô tả công khai của 1Office. Trial Cài đặt → Chấm công (đối chiếu 10/12, làm sau bước 5). Trial: kỳ công kết thúc ngày 30 nhưng ngày 20 đã phát lương thì cho tạm ứng công từ ngày 20–30 để tính lương. Cần nối với kỳ lương (PY)."
         depends: [AT-41]
       - id: AT-48
         title: Quyền được tạo mới Quản lý ngày nghỉ
