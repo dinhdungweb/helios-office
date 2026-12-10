@@ -739,6 +739,9 @@ model AttendancePolicy {
   // AT-52 "Cho phép giờ làm thêm qua ngày tính vào ngày hôm trước": an overnight overtime window counts
   // wholly on its start date; off = the part after midnight counts on the next date.
   overtimeOvernightToStartDay  Boolean              @default(true)
+  // AT-53 "Cho phép lấy thời gian của đơn làm thêm (không yêu cầu chốt) để tính giờ chấm công cho ca chính":
+  // an approved overtime window whose request does not ask for attendance close counts its start / end as punches.
+  overtimeRequestPunches       Boolean              @default(false)
   updatedAt                    DateTime             @updatedAt
 }
 

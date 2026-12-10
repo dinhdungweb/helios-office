@@ -125,6 +125,15 @@ export class AttendanceCalculationService {
         })
       ]);
 
+      // AT-53: approved overtime whose request does not ask for attendance close lends its window as punches.
+      const overtimeSources = policy.overtimeRequestPunches
+        ? [...new Set(adjustments.flatMap((adjustment) => adjustment.type === "overtime" && adjustment.sourceRequestId ? [adjustment.sourceRequestId] : []))]
+        : [];
+      const overtimePunchRequests = new Set(overtimeSources.length === 0 ? [] : (await this.prisma.request.findMany({
+        where: { id: { in: overtimeSources } },
+        select: { id: true, payload: true }
+      })).filter((request) => (request.payload as { attendanceCloseRequested?: boolean } | null)?.attendanceCloseRequested !== true).map((request) => request.id));
+
       const writes: Prisma.PrismaPromise<unknown>[] = [];
       for (const employee of batch) {
         const own = adjustments.filter((adjustment) => adjustment.employeeId === employee.id);
@@ -164,7 +173,7 @@ export class AttendanceCalculationService {
           ),
           // Approved leave (AT-22) adds up per date; HR's manual figures still win over it.
           leave: toLeaveByDate(own.filter((adjustment) => adjustment.type === "leave")),
-          ...toRequestInputs(own, { overnightToStartDay: policy.overtimeOvernightToStartDay, timeZone })
+          ...toRequestInputs(own, { overnightToStartDay: policy.overtimeOvernightToStartDay, timeZone, overtimePunchRequests })
         });
 
         const stored = new Map(existing.filter((row) => row.employeeId === employee.id).map((row) => [isoDate(row.workDate), row]));
@@ -230,13 +239,14 @@ export function toLeaveByDate(
   return byDate;
 }
 
-type WindowAdjustment = { type: string; workDate: Date; paid: boolean | null; checkIn: Date | null; checkOut: Date | null; before?: Prisma.JsonValue };
+type WindowAdjustment = { type: string; workDate: Date; paid: boolean | null; checkIn: Date | null; checkOut: Date | null; before?: Prisma.JsonValue; sourceRequestId?: string | null };
 
 // Approved absence, overtime and explanation adjustments (AT-22, design §8) of one person, by date:
 // absence = the window out (paid = on company business), overtime = the approved window, explanation
 // = the check-in / check-out times to count as punches, business_trip = a day (or part) away on
-// company business.
-export function toRequestInputs(adjustments: WindowAdjustment[], options: { overnightToStartDay?: boolean; timeZone?: string } = {}) {
+// company business. AT-53: overtime from a request in overtimePunchRequests also counts its start / end
+// as punches of its work date, like an explanation.
+export function toRequestInputs(adjustments: WindowAdjustment[], options: { overnightToStartDay?: boolean; timeZone?: string; overtimePunchRequests?: ReadonlySet<string> } = {}) {
   const absences = new Map<string, DayAbsence[]>();
   const overtime = new Map<string, number>();
   const explanations = new Map<string, Date[]>();
@@ -244,6 +254,9 @@ export function toRequestInputs(adjustments: WindowAdjustment[], options: { over
   const workRegimes = new Map<string, WorkRegimeAllowance>();
   for (const adjustment of adjustments) {
     const date = isoDate(adjustment.workDate);
+    if (adjustment.type === "overtime" && adjustment.checkIn && adjustment.checkOut && adjustment.sourceRequestId && options.overtimePunchRequests?.has(adjustment.sourceRequestId)) {
+      explanations.set(date, [...(explanations.get(date) ?? []), adjustment.checkIn, adjustment.checkOut]);
+    }
     if (adjustment.type === "absence" && adjustment.checkIn && adjustment.checkOut) {
       absences.set(date, [...(absences.get(date) ?? []), { start: adjustment.checkIn, end: adjustment.checkOut, counted: adjustment.paid === true }]);
     } else if (adjustment.type === "overtime" && adjustment.paid !== false && adjustment.checkIn && adjustment.checkOut) {

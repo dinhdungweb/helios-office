@@ -21,3 +21,22 @@ describe("AT-52 Cho phép giờ làm thêm qua ngày tính vào ngày hôm trư�
     expect(input.overtime.get("2025-01-02")).toBe(420);
   });
 });
+
+describe("AT-53 Lấy thời gian đơn làm thêm (không yêu cầu chốt) để tính giờ chấm công cho ca chính", () => {
+  // 17:00 – 20:00 Vietnam time after an 08:00 – 17:00 shift.
+  const evening = { type: "overtime", paid: true, workDate: new Date("2025-01-01"), checkIn: new Date("2025-01-01T10:00:00Z"), checkOut: new Date("2025-01-01T13:00:00Z"), sourceRequestId: "ot-1" };
+  it("counts the overtime start / end as punches of the work date for a listed request", () => {
+    const input = toRequestInputs([evening], { overtimePunchRequests: new Set(["ot-1"]) });
+    expect(input.explanations.get("2025-01-01")).toEqual([evening.checkIn, evening.checkOut]);
+    expect(input.overtime.get("2025-01-01")).toBe(180);
+  });
+  it("adds no punches when off or when the request asks for attendance close", () => {
+    expect(toRequestInputs([evening]).explanations.size).toBe(0);
+    expect(toRequestInputs([evening], { overtimePunchRequests: new Set(["ot-2"]) }).explanations.size).toBe(0);
+  });
+  it("still lends punches when the overtime is taken as compensatory leave", () => {
+    const input = toRequestInputs([{ ...evening, paid: false }], { overtimePunchRequests: new Set(["ot-1"]) });
+    expect(input.explanations.get("2025-01-01")).toHaveLength(2);
+    expect(input.overtime.size).toBe(0);
+  });
+});

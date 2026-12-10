@@ -454,4 +454,9 @@ export class UpdateAttendancePolicyDto {
   @IsOptional()
   @IsBoolean()
   overtimeOvernightToStartDay?: boolean;
+
+  @ApiPropertyOptional({ description: "Count the start / end of overtime not asking for attendance close as punches of the main shift" })
+  @IsOptional()
+  @IsBoolean()
+  overtimeRequestPunches?: boolean;
 }

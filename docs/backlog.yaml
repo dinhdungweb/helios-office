@@ -1089,8 +1089,8 @@ modules:
         title: Lấy thời gian đơn làm thêm (không yêu cầu chốt) để tính giờ chấm công cho ca chính
         phase: 9
         ui: /user/attendance/settings/timekeeping
-        status: todo
-        note: "Trial Cài đặt → Chấm công (đối chiếu 10/12, làm sau bước 5). Trial: khi bật, đơn làm thêm không yêu cầu chấm công dùng giờ bắt đầu/kết thúc làm thêm làm log chấm công cho ca chính."
+        status: done
+        note: "Trial Cài đặt → Chấm công (đối chiếu 10/12; Trial mặc định TẮT). AttendancePolicy.overtimeRequestPunches: bật = đơn làm thêm đã duyệt mà không chọn Yêu cầu chốt công (attendanceCloseRequested) góp giờ bắt đầu/kết thúc làm punch của ngày đó (như giải trình), kể cả làm thêm đổi nghỉ bù. QA 10/12: ca 08:30–18:00, chỉ chấm vào 08:25 + làm thêm 18:00–20:00: bật = ra 20:00, 1 công; tắt = thiếu giờ ra."
         depends: [AT-41]
       - id: AT-54
         title: Tự động lấy lương lưu động bằng lương chính của nhân sự

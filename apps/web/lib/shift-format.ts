@@ -83,6 +83,8 @@ export type AttendancePolicy = {
   outsidePunchGaps?: boolean;
   // AT-52 Cho phép giờ làm thêm qua ngày tính vào ngày hôm trước.
   overtimeOvernightToStartDay?: boolean;
+  // AT-53 Lấy thời gian đơn làm thêm (không yêu cầu chốt) để tính giờ chấm công cho ca chính.
+  overtimeRequestPunches?: boolean;
   timesheetDisplay: "total_units" | "total_hours" | "total_minutes" | "shift_units" | "shift_hours" | "shift_minutes";
   requestsLockMode: "manual" | "auto";
   requestsLockAfterDays: number;
