@@ -102,6 +102,7 @@ function Choice<T extends string | number>({
 
 // Empty means "no limit" (null).
 function OptionalDays({ label, max, onChange, value }: { label: string; max: number; onChange: (value: number | null) => void; value: number | null }) {
+  // 1Office: an empty box with "Ngày" inside it; empty means no limit.
   return (
     <span className="policy-optional-days">
       <input
@@ -109,12 +110,11 @@ function OptionalDays({ label, max, onChange, value }: { label: string; max: num
         className="system-settings-number-input"
         max={max}
         min={0}
-        placeholder="Không giới hạn"
         type="number"
         value={value ?? ""}
         onChange={(event) => onChange(event.target.value === "" ? null : Math.min(max, Math.max(0, Math.round(Number(event.target.value) || 0))))}
       />
-      <span>ngày</span>
+      <span aria-hidden="true">Ngày</span>
     </span>
   );
 }
@@ -396,38 +396,16 @@ export function AttendancePolicyBoard({ data, reminderRuns = [], checkIn = null 
           </>
         ) : null}
 
-        <section className="system-settings-card" aria-labelledby="policy-general-1office">
+        {/* 1Office Cài đặt → Chấm công: "Cài đặt chung" then "Cài đặt khác", same order and labels. */}
+        <section className="system-settings-card policy-1office-card" aria-labelledby="policy-general-1office">
           <header><h2 id="policy-general-1office">Cài đặt chung</h2></header>
-          <Row label="Tính đi muộn, về sớm" hint="Theo phút: bỏ qua giây, vào 08:00:59 vẫn đúng giờ. Theo giây: muộn 1 giây cũng tính muộn 1 phút.">
-            <Choice
-              label="Tính đi muộn, về sớm"
-              value={policy.lateEarlyUnit}
-              options={[{ value: "minute", label: "Theo phút" }, { value: "second", label: "Theo giây" }]}
-              onChange={(value) => set("lateEarlyUnit", value)}
-            />
+          <Row label="Thời gian được phép sửa bảng phân ca" hint="Ví dụ: khi cài 5 ngày, bạn chỉ được sửa phân ca trong 5 ngày tính từ lúc tạo; quá thời gian này không sửa được bảng phân ca nữa. Để trống là không giới hạn.">
+            <OptionalDays label="Thời gian được phép sửa bảng phân ca" max={365} value={policy.shiftEditWindowDays} onChange={(value) => set("shiftEditWindowDays", value)} />
           </Row>
-          <Row label="Tách giờ làm việc qua ngày" hint="Với ca qua đêm: chia giờ và công tại 0h cho ngày hôm sau. 'Tính đủ giờ ca' chia theo giờ của ca, nên đủ ca thì mỗi ngày luôn được đủ phần của mình.">
-            <Choice
-              label="Tách giờ làm việc qua ngày"
-              value={policy.overnightSplit}
-              options={[
-                { value: "none", label: "Không tách" },
-                { value: "split", label: "Tách giờ qua ngày" },
-                { value: "split_full", label: "Tách giờ qua ngày (tính đủ giờ ca)" }
-              ]}
-              onChange={(value) => set("overnightSplit", value)}
-            />
+          <Row label="Số ngày tối đa được phép tạo phân ca cho nhân sự" hint="Ví dụ: cài 5 ngày, tạo phân ca cho nhân sự từ ngày 04/07/2024 thì ngày phân ca muộn nhất là 09/07/2024 (tính từ ngày nhỏ nhất trong phân ca). Để trống là không giới hạn.">
+            <OptionalDays label="Số ngày tối đa được phép tạo phân ca cho nhân sự" max={366} value={policy.shiftCreateAheadDays} onChange={(value) => set("shiftCreateAheadDays", value)} />
           </Row>
-          <Row label="Số ngày liên tiếp không cần check-in / out" hint="Ca trực nhiều ngày: chấm vào ngày đầu và chấm ra ngày cuối thì cả chuỗi (tối đa số ngày này) được đủ công. Mặc định 2, tối đa 30; 1 là ngày nào cũng phải chấm vào / ra.">
-            <NumberInput label="Số ngày liên tiếp không cần check-in / out" max={30} min={1} value={policy.continuousShiftMaxDays} onChange={(value) => set("continuousShiftMaxDays", value)} />
-          </Row>
-          <Row label="Thời gian được sửa phân ca (kể từ lúc tạo)" hint="Quá số ngày này thì ô phân ca không đổi, không xoá được nữa. Để trống là không giới hạn.">
-            <OptionalDays label="Thời gian được sửa phân ca" max={365} value={policy.shiftEditWindowDays} onChange={(value) => set("shiftEditWindowDays", value)} />
-          </Row>
-          <Row label="Số ngày tối đa được xếp ca trước" hint="Tính từ ngày sớm nhất trong phân ca: đặt 5, phân ca từ 07/04 thì xếp được đến hết 12/04. Để trống là không giới hạn.">
-            <OptionalDays label="Số ngày tối đa được xếp ca trước" max={366} value={policy.shiftCreateAheadDays} onChange={(value) => set("shiftCreateAheadDays", value)} />
-          </Row>
-          <Row label="Hiển thị trên bảng chấm công" hint="Ô ngày trên bảng chấm công hiện số này; trên bảng vẫn đổi được Số công / Số giờ / Số phút. Tổng gồm cả giờ làm thêm (quy ra công theo tỷ lệ của ca ngày đó).">
+          <Row label="Hiển thị trên bảng chấm công" hint="Chọn số liệu hiển thị trong ô ngày của bảng chấm công theo mục đích sử dụng. Trên bảng chấm công vẫn đổi được Số công / Số giờ / Số phút ở Xem theo.">
             <Choice
               label="Hiển thị trên bảng chấm công"
               value={policy.timesheetDisplay}
@@ -442,9 +420,13 @@ export function AttendancePolicyBoard({ data, reminderRuns = [], checkIn = null 
               onChange={(value) => set("timesheetDisplay", value)}
             />
           </Row>
-          <Row label="Hệ số làm tròn phép" hint="Đơn nghỉ theo giờ: 4 giờ / ca 8 giờ có nghỉ trưa có thể ra 0,375 ngày; 1 chữ số thập phân làm tròn thành 0,4. Nghỉ cả ngày và nửa ngày không đổi.">
+        </section>
+
+        <section className="system-settings-card policy-1office-card" aria-labelledby="policy-other-1office">
+          <header><h2 id="policy-other-1office">Cài đặt khác</h2></header>
+          <Row label="Hệ số làm tròn phép, nghỉ bù" hint="Ví dụ: chọn 1 chữ số thập phân thì đơn nghỉ theo giờ ra 0,375 ngày được làm tròn thành 0,4. Áp dụng cho đơn nghỉ theo giờ.">
             <Choice
-              label="Hệ số làm tròn phép"
+              label="Hệ số làm tròn phép, nghỉ bù"
               value={policy.leaveRoundingDecimals}
               options={[
                 { value: 0, label: "Làm tròn đến số nguyên" },
@@ -454,22 +436,50 @@ export function AttendancePolicyBoard({ data, reminderRuns = [], checkIn = null 
               onChange={(value) => set("leaveRoundingDecimals", value)}
             />
           </Row>
-          <Row label="Chốt đơn từ" hint="Chốt đơn không cho tạo hoặc sửa đơn từ có ngày trong tháng đó nữa, tránh sai sót khi tính bảng chấm công. Thủ công: bấm Chốt đơn trên bảng chấm công. Tự động: hệ thống tự chốt sau kỳ công số ngày bên dưới; tháng đã mở chốt bằng tay thì không tự chốt lại.">
+          <div className="system-settings-row policy-row-with-sub">
+            <div>
+              <span className="system-settings-label">Chốt đơn từ</span>
+              <p>Chốt đơn không cho nhân viên tạo đơn từ trong tháng đó nữa, tránh sai sót khi tính bảng chấm công. Có 2 cách: tự động theo ngày cố định hàng tháng, hoặc chốt bằng tay trên bảng chấm công.</p>
+            </div>
             <Choice
               label="Chốt đơn từ"
               value={policy.requestsLockMode}
               options={[{ value: "manual", label: "Thủ công" }, { value: "auto", label: "Tự động" }]}
               onChange={(value) => set("requestsLockMode", value)}
             />
+            {policy.requestsLockMode === "auto" ? (
+              <div className="system-settings-row policy-sub-row">
+                <div>
+                  <span className="system-settings-label">Ngày chốt tự động công sau kỳ công số ngày là</span>
+                  <p>Trường hợp chọn chốt tự động thì chọn số ngày sau kỳ công muốn chốt (10: đơn từ tháng 11 chốt vào ngày 10/12).</p>
+                </div>
+                <NumberInput label="Ngày chốt tự động công sau kỳ công số ngày là" max={31} min={1} value={policy.requestsLockAfterDays} onChange={(value) => set("requestsLockAfterDays", value)} />
+              </div>
+            ) : null}
+          </div>
+          <Row label="Số ngày liên tiếp cho phép không cần checkin/out" hint="Ví dụ: khi cài 5 ngày, chỉ cần chấm ngày đầu tiên và ngày cuối cùng trong 5 ngày đó, các ngày 2, 3, 4 không cần chấm. Mặc định 2 ngày, tối đa 30 ngày liên tiếp.">
+            <NumberInput label="Số ngày liên tiếp cho phép không cần checkin/out" max={30} min={1} value={policy.continuousShiftMaxDays} onChange={(value) => set("continuousShiftMaxDays", value)} />
           </Row>
-          {policy.requestsLockMode === "auto" ? (
-            <Row label="Ngày chốt tự động sau kỳ công" hint="Ví dụ 10: đơn từ tháng 11 tự chốt vào ngày 10/12.">
-              <span className="policy-optional-days">
-                <NumberInput label="Số ngày sau kỳ công tự chốt đơn" max={31} min={1} value={policy.requestsLockAfterDays} onChange={(value) => set("requestsLockAfterDays", value)} />
-                <span>ngày</span>
-              </span>
-            </Row>
-          ) : null}
+          <Row label="Cho phép tách giờ làm việc qua ngày sang ngày hôm sau" hint="Tách giờ qua ngày: giờ làm sau 0h tính công cho ngày hôm sau. Tách giờ qua ngày (tính đủ giờ ca): vẫn tách nhưng ghi nhận đủ tổng giờ làm việc của ca.">
+            <Choice
+              label="Cho phép tách giờ làm việc qua ngày sang ngày hôm sau"
+              value={policy.overnightSplit}
+              options={[
+                { value: "none", label: "Không áp dụng tách giờ" },
+                { value: "split", label: "Tách giờ qua ngày" },
+                { value: "split_full", label: "Tách giờ qua ngày (tính đủ giờ ca)" }
+              ]}
+              onChange={(value) => set("overnightSplit", value)}
+            />
+          </Row>
+          <Row label="Tính đi muộn / về sớm theo giây" hint="Khi bật, đi muộn, về sớm được tính theo giây. Khi tắt, tính theo phút (bỏ qua giây: vào 08:00:59 vẫn đúng giờ).">
+            <FormSwitch
+              checked={policy.lateEarlyUnit === "second"}
+              className="system-settings-switch"
+              label={<span className="sr-only">Tính đi muộn / về sớm theo giây</span>}
+              onChange={(event) => set("lateEarlyUnit", event.target.checked ? "second" : "minute")}
+            />
+          </Row>
         </section>
 
         <section className="system-settings-card" aria-labelledby="policy-reminder">
