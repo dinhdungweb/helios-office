@@ -31587,3 +31587,6 @@ small {
   background: var(--color-primary-strong);
   border-color: var(--color-primary-strong);
 }
+
+/* AT-57: employee confirmation inside the Chốt (Duyệt chốt công) dialog. */
+.timesheet-period-confirm { display: grid; gap: 8px; justify-items: start; padding: 12px; border: 1px solid var(--color-border-subtle); border-radius: 6px; }

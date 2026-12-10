@@ -2,7 +2,7 @@ import { ConflictException } from "@nestjs/common";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { AttendanceHistoryService } from "./attendance-history.service";
 import { AttendancePeriodService, dueRequestsLockMonth } from "./attendance-period.service";
-import { overtimeUnits } from "./attendance-timesheet.service";
+import { calculationProgress, overtimeUnits } from "./attendance-timesheet.service";
 import { AttendanceWorkdayImportHandler, importedStatus, parseImportMonth, parseWorkdayCell } from "./attendance-workday-import.handler";
 
 // AT-40: Chốt đơn, Import công ngày and Lịch sử on the timesheet toolbar.
@@ -189,4 +189,11 @@ describe("Tách dòng chấm công (AT-41)", () => {
     const both = splitSegments("2026-12-01", "2026-12-31", [move, contract], ["department_position", "contract"], current);
     expect(both.map((segment) => [segment.from, segment.to, segment.department?.name])).toEqual([["2026-12-01", "2026-12-14", "HCNS"], ["2026-12-15", "2026-12-19", "IT"], ["2026-12-20", "2026-12-31", "IT"]]);
   });
+});
+
+describe("calculationProgress (AT-57)", () => {
+  it("is the computed share of expected days", () => expect(calculationProgress(40, 30, false)).toBe(75));
+  it("is 100 with nothing to compute yet", () => expect(calculationProgress(0, 0, false)).toBe(100));
+  it("stays below 100 while a recalculation is pending", () => expect(calculationProgress(10, 10, true)).toBe(99));
+  it("never passes 100", () => expect(calculationProgress(10, 12, false)).toBe(100));
 });

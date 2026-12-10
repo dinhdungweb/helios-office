@@ -88,7 +88,10 @@ function vnDateTime(value: string) {
 }
 
 // AT-17: confirm locking (with what is still open on this page) or reopening (reason required).
-function PeriodDialog({ mode, month, rows, onClose, onDone }: { mode: "lock" | "unlock"; month: string; rows: TimesheetRow[]; onClose: () => void; onDone: () => void }) {
+// AT-57: 1Office has no "Khác" menu — its Chốt button is "Duyệt chốt công", so the employee confirmation
+// window (open/close and who answered) lives in this dialog.
+type ConfirmationControl = { open: boolean; confirmed: number; people: number; feedback: number; pending: number; busy: boolean; error: string | null; onToggle: () => void };
+function PeriodDialog({ mode, month, rows, canLock, confirmation, onClose, onDone }: { mode: "lock" | "unlock"; month: string; rows: TimesheetRow[]; canLock: boolean; confirmation: ConfirmationControl | null; onClose: () => void; onDone: () => void }) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -135,18 +138,29 @@ function PeriodDialog({ mode, month, rows, onClose, onDone }: { mode: "lock" | "
         ) : (
           <p className="timesheet-period-text">Mở chốt cho phép sửa công, xếp ca và tính lại trong tháng {label}. Hành động được ghi nhật ký.</p>
         )}
-        <label className="account-dialog-field">
+        {confirmation && mode === "lock" ? (
+          <div className="timesheet-period-confirm">
+            <p className="timesheet-period-text">
+              Xác nhận công: {confirmation.open ? "đang mở" : "đã đóng"} · đã xác nhận <strong>{confirmation.confirmed}/{confirmation.people}</strong> người · <strong>{confirmation.feedback}</strong> phản hồi · {confirmation.pending} chưa trả lời.
+            </p>
+            <button className="secondary-button" disabled={confirmation.busy} type="button" onClick={confirmation.onToggle}>
+              {confirmation.busy ? "ĐANG XỬ LÝ..." : confirmation.open ? "ĐÓNG XÁC NHẬN CÔNG" : "MỞ XÁC NHẬN CÔNG"}
+            </button>
+            {confirmation.error ? <p className="account-dialog-error" role="alert">{confirmation.error}</p> : null}
+          </div>
+        ) : null}
+        {canLock ? <label className="account-dialog-field">
           <span>{mode === "lock" ? "Ghi chú (không bắt buộc)" : "Lý do mở chốt (bắt buộc)"}</span>
           <textarea maxLength={500} rows={2} value={text} onChange={(event) => setText(event.target.value)} />
-        </label>
+        </label> : null}
         {error ? <p className="account-dialog-error" role="alert">{error}</p> : null}
         <div className="account-dialog-actions">
           <button className="secondary-button" type="button" onClick={onClose}>
             HỦY BỎ
           </button>
-          <button className="primary-button" disabled={isSaving || (mode === "unlock" && text.trim().length < 3)} type="button" onClick={submit}>
+          {canLock ? <button className="primary-button" disabled={isSaving || (mode === "unlock" && text.trim().length < 3)} type="button" onClick={submit}>
             {isSaving ? "ĐANG XỬ LÝ..." : mode === "lock" ? "CHỐT CÔNG" : "MỞ CHỐT"}
-          </button>
+          </button> : null}
         </div>
       </div>
     </ModalDialog>
@@ -244,7 +258,6 @@ export function TimesheetBoard({ data, canConfirm, canEdit: canEditPermission, c
   const searchParams = useSearchParams();
   const [display, setDisplay] = useState<Display>(() => displayOf(data.source === "api" ? data.sheet.display : undefined).display);
   const { ref: viewMenuRef, onAction: viewMenuAction } = useAttendanceToolsMenu();
-  const { ref: moreMenuRef, onAction: moreMenuAction } = useAttendanceToolsMenu();
   const { ref: pageMenuRef } = useAttendanceToolsMenu();
   const [openDay, setOpenDay] = useState<{ id: string; x: number; y: number; position?: string; edit?: boolean } | null>(null);
   const [contextCell, setContextCell] = useState<{ id: string; x: number; y: number; position?: string; date: string; employeeId: string } | null>(null);
@@ -358,7 +371,7 @@ export function TimesheetBoard({ data, canConfirm, canEdit: canEditPermission, c
             </div>
           </details>
           <div className={styles.monthCompact}><FormMonthPicker compact label="Tháng" key={sheet.month} currentYear={Number(sheet.month.slice(0,4))} value={`${sheet.month.slice(5)}/${sheet.month.slice(0,4)}`} disabled={isNavigating} onChange={next=>{if(/^(0[1-9]|1[0-2])\/(20\d{2}|2100)$/.test(next))navigate({month:`${next.slice(3)}-${next.slice(0,2)}`});}}/></div>
-          {canLock ? <button className={styles.action} type="button" onClick={() => setPeriodDialog(sheet.period.status === "locked" ? "unlock" : "lock")}>
+          {canLock || (canConfirm && sheet.period.status !== "locked") ? <button className={styles.action} title="Duyệt chốt công" type="button" onClick={() => setPeriodDialog(sheet.period.status === "locked" ? "unlock" : "lock")}>
             <Check size={15} aria-hidden="true" />{sheet.period.status === "locked" ? "Mở chốt" : "Chốt"}
           </button> : null}
           {canLock ? <button className={styles.action} type="button" title={requestsLocked ? `Đã chốt đơn${sheet.period.requestsLockedBy ? ` bởi ${sheet.period.requestsLockedBy}` : ""}` : "Không cho tạo đơn từ cho ngày trong tháng này nữa"} onClick={() => setRequestsDialog({ busy: false, error: "" })}><Lock size={15} aria-hidden="true" />{requestsLocked ? "Mở chốt đơn" : "Chốt đơn"}</button> : null}
@@ -375,11 +388,6 @@ export function TimesheetBoard({ data, canConfirm, canEdit: canEditPermission, c
           </> : null}
           <button className={styles.action} type="button" onClick={() => setHistoryOpen(true)}><Clock size={15} aria-hidden="true" />Lịch sử</button>
           <Link className={styles.action} href="/user/attendance/settings/timekeeping"><GearSix size={15} aria-hidden="true" />Cài đặt</Link>
-          <details className={styles.viewMenu} ref={moreMenuRef} onClick={moreMenuAction}><summary><CaretDown size={15} aria-hidden="true" />Khác</summary><div>
-            {canConfirm && sheet.period.status !== "locked" ? <button type="button" disabled={isTogglingWindow} onClick={toggleConfirmation}>{sheet.period.confirmationOpen ? "Đóng xác nhận" : "Mở xác nhận công"}</button> : null}
-            {canConfirm ? <Link href="/user/attendance/timesheet/standard-workdays">Công chuẩn</Link> : null}
-            <Link href="/user/attendance">Bảng công cá nhân</Link>
-          </div></details>
         </div>
         <div className={styles.mobileSearch}><TimesheetSearch month={sheet.month} department={departmentId} q={q} tab={details ? "detail" : undefined} departments={data.departments} /></div>
       </div>
@@ -391,20 +399,12 @@ export function TimesheetBoard({ data, canConfirm, canEdit: canEditPermission, c
         <button aria-label="Trang trước" disabled={sheet.page <= 1 || isNavigating} type="button" onClick={() => navigate({ page: String(sheet.page - 1) })}><CaretLeft size={15} /></button>
         <button aria-label="Trang sau" disabled={sheet.page >= sheet.pageCount || isNavigating} type="button" onClick={() => navigate({ page: String(sheet.page + 1) })}><CaretRight size={15} /></button>
       </div> : null}
-      {sheet.period.confirmationOpen || sheet.confirmations.confirmed + sheet.confirmations.feedback > 0 ? (
-        <p className="timesheet-confirm-summary" role="status">
-          {sheet.period.confirmationOpen ? "Đang mở xác nhận công. " : "Đã đóng xác nhận công. "}
-          Đã xác nhận <strong>{sheet.confirmations.confirmed}/{sheet.confirmations.people}</strong> người · <strong>{sheet.confirmations.feedback}</strong> phản hồi ·{" "}
-          {sheet.confirmations.pending} chưa trả lời.
-        </p>
-      ) : null}
       <ExportStatus state={serverExport.state} onDismiss={serverExport.dismiss} />
       {calculation.message ? (
         <p className={calculation.error ? "account-dialog-error" : "timesheet-confirm-summary"} role={calculation.error ? "alert" : "status"}>
           {calculation.message}
         </p>
       ) : null}
-      {windowError ? <p className="account-dialog-error" role="alert">{windowError}</p> : null}
       {sheet.period.status === "locked" ? (
         <p className="timesheet-period-banner" role="status">
           Kỳ công đã chốt{sheet.period.lockedAt ? ` lúc ${vnDateTime(sheet.period.lockedAt)}` : ""}
@@ -413,7 +413,7 @@ export function TimesheetBoard({ data, canConfirm, canEdit: canEditPermission, c
         </p>
       ) : null}
 
-      {details ? <TimesheetDetails sheet={sheet} departmentName={departmentName} /> : <div className={isNavigating ? "timesheet-table-shell is-loading" : "timesheet-table-shell"} tabIndex={0} aria-label="Bảng chấm công có thể cuộn ngang">
+      {details ? <TimesheetDetails sheet={sheet} departmentName={departmentName} canManageStandard={canConfirm} /> : <div className={isNavigating ? "timesheet-table-shell is-loading" : "timesheet-table-shell"} tabIndex={0} aria-label="Bảng chấm công có thể cuộn ngang">
         <table className="timesheet-table">
           <thead>
             <tr>
@@ -625,7 +625,7 @@ export function TimesheetBoard({ data, canConfirm, canEdit: canEditPermission, c
       {feedbackRow ? <FeedbackDialog month={sheet.month} row={feedbackRow} onClose={() => setFeedbackRow(null)} onDone={refresh} /> : null}
       {requestsDialog ? <ConfirmTaskDialog busy={requestsDialog.busy} error={requestsDialog.error} onConfirm={toggleRequestsLock} onClose={() => setRequestsDialog(null)} /> : null}
       {historyOpen ? <TimesheetHistoryPanel month={sheet.month} onClose={closeHistory} /> : null}
-      {periodDialog ? <PeriodDialog mode={periodDialog} month={sheet.month} rows={sheet.items} onClose={() => setPeriodDialog(null)} onDone={refresh} /> : null}
+      {periodDialog ? <PeriodDialog mode={periodDialog} month={sheet.month} rows={sheet.items} canLock={canLock} confirmation={canConfirm && sheet.period.status !== "locked" ? { open: sheet.period.confirmationOpen, ...sheet.confirmations, busy: isTogglingWindow, error: windowError, onToggle: toggleConfirmation } : null} onClose={() => setPeriodDialog(null)} onDone={refresh} /> : null}
     </section>
   );
 }

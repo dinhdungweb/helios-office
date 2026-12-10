@@ -1,4 +1,7 @@
 import Link from "next/link";
+import type {Route} from "next";
+import heading from "@/components/attendance/timesheet.module.css";
+import {AttendanceTabBar} from "@/components/attendance/attendance-tab-bar";
 import { UserFrame } from "@/components/user/user-frame";
 import { StateBlock } from "@/components/ui/primitives";
 import styles from "@/components/attendance/attendance-subreport.module.css";
@@ -52,12 +55,13 @@ export default async function MealAttendancePage({searchParams}:{searchParams:Pr
       return {id:row.employee.id,code:row.employee.code,name:row.employee.fullName,department:row.employee.department.name,position:row.employee.position?.name??"--",standardUnits:row.totals.standardUnits,cells,count:cells.reduce((s,c)=>s+(c.shown?c.count:0),0),total:0};
     });
   }else if(company)error=company.error;
+  const progress=(templateResult?.ok?templateResult.data.progress:company?.source==="api"?company.sheet.progress:null)??100;
   const url=(p:number,m:Mode=mode)=>`/user/attendance/timesheet/meals?month=${month}&template=${encodeURIComponent(selected)}&mode=${m}&q=${encodeURIComponent(q)}&page=${p}` as const;
   const limit=templateResult?.ok?templateResult.data.limit:company?.source==="api"?company.sheet.limit:50;
   const headers=["STT","Mã NV","Họ và tên","Phòng ban","Vị trí",...dates,"Tổng","Công chuẩn"];
   const exported=rows.map((row,index)=>[(page-1)*limit+index+1,row.code,row.name,row.department,row.position,...row.cells.map(cell=>!cell.shown?"":pair(cell.count,cell.value)),pair(row.count,row.total),row.standardUnits]);
-  return <UserFrame activeModule="attendance" sidebarItem="timesheet" title={`Bảng chấm công ăn ${from ? `từ ${from.split("-").reverse().join("/")} đến ${to.split("-").reverse().join("/")}` : ""}`} search={<AttendancePageSearch q={q} hidden={{month,template:selected,mode}}/>}><main className={styles.page}>
-    <div className={`${styles.tabBar} ${styles.mealTabs}`}><nav className={styles.tabs} aria-label="Loại công ăn">{([["shift","Công ăn theo ca"],["overtime","Công ăn làm thêm"],["total","Công ăn tổng hợp"]] as const).map(([id,label])=><Link className={id===mode?styles.selected:undefined} key={id} href={url(1,id)}>{label}</Link>)}</nav>
+  return <UserFrame activeModule="attendance" sidebarItem="timesheet" title={<span className={heading.heading}>{`Bảng chấm công ăn ${from ? `từ ${from.split("-").reverse().join("/")} đến ${to.split("-").reverse().join("/")}` : ""}`}{!error?<small>Tiến trình tính công: {progress}%</small>:null}</span>} search={<AttendancePageSearch q={q} hidden={{month,template:selected,mode}}/>}><main className={styles.page}>
+    <div className={`${styles.tabBar} ${styles.mealTabs}`}><AttendanceTabBar storageKey="meals" title="Bảng chấm công ăn" active={mode} tabs={([["shift","Công ăn theo ca"],["overtime","Công ăn làm thêm"],["total","Công ăn tổng hợp"]] as const).map(([id,label])=>({key:id,label,href:url(1,id) as Route}))}/>
     <div className={styles.reportTools}><MealReportControls month={month} mode={mode} selected={selected} q={q} templateSearch={params.templateSearch??""} options={[...(templates.ok?templates.data.items:[]),...(template&&(!templates.ok||!templates.data.items.some(t=>t.id===template!.id))?[template]:[])]}/>{!error&&<MealReportExport compact rows={exported} headers={headers} fileName={`cong-an-${month}-${mode}.xlsx`}/>}<Link href="/user/attendance/settings/timekeeping" className={styles.toolButton}><GearSix size={16} aria-hidden="true"/>Cài đặt</Link></div></div>
     <div className={styles.pagination}><span>Hiển thị {rows.length?((page-1)*(templateResult?.ok?templateResult.data.limit:company?.source==="api"?company.sheet.limit:50)+1):0} – {rows.length?((page-1)*(templateResult?.ok?templateResult.data.limit:company?.source==="api"?company.sheet.limit:50)+rows.length):0} / {total} bản ghi</span>{pageCount>1&&<>{page>1&&<Link href={url(page-1)}>‹</Link>}<span>Trang {page}/{pageCount}</span>{page<pageCount&&<Link href={url(page+1)}>›</Link>}</>}</div>
     {error?<StateBlock tone="error" title={error}/>:<><div className={`${styles.tableWrap} ${styles.mealTableWrap}`}><table className={`${styles.table} ${styles.mealTable}`}><thead><tr><th rowSpan={2}>STT</th><th rowSpan={2}>Mã NV</th><th rowSpan={2}>Họ và tên</th><th rowSpan={2}>Phòng ban</th><th rowSpan={2}>Vị trí</th>{dates.map(date=><th className={`${styles.numeric} ${[0,6].includes(new Date(date).getUTCDay())?styles.weekend:""}`} key={date}>{weekDay(date)}</th>)}<th rowSpan={2}>Tổng</th><th rowSpan={2}>Công chuẩn</th></tr><tr>{dates.map(date=><th className={`${styles.numeric} ${[0,6].includes(new Date(date).getUTCDay())?styles.weekend:""}`} key={date}>{date.slice(8)}</th>)}</tr></thead><tbody>

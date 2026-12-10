@@ -72,6 +72,9 @@
 .detailTable td:last-child { white-space: normal; min-width: 240px; }
 .boardName { color: var(--color-accent-primary); }
 .factWide { grid-column: 1 / -1; }
+.detailSection { margin-top: 32px !important; }
+.detailNote { margin: 0; font-size: 14px; }
+.detailNote a { color: var(--color-accent-primary); }
 .hintIcon { margin-left: 4px; color: var(--color-text-secondary); cursor: help; }
 .activeBadge { display: inline-block; padding: 3px 10px; border-radius: 4px; background: var(--color-success-soft); color: var(--color-success); font-size: 13px; }
 .contextLayer { position: fixed; inset: 0; z-index: 110; }

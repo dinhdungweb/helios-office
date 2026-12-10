@@ -27,7 +27,7 @@
 /* Keep pinned labels above horizontally scrolling weekday headers. */
 .mealTable thead tr:first-child th:nth-child(-n+5){z-index:8}.mealTable thead tr:first-child th:nth-child(n+6){z-index:2}.mealTable thead tr:nth-child(2) th{z-index:2}
 
-.mealTabs{min-height:50px;padding-left:66px;gap:16px}.mealTabs .tabs{gap:22px;flex-shrink:0}.mealTabs .tabs a{padding:15px 0;line-height:18px;font-weight:500}
+.mealTabs{min-height:50px;padding-left:16px;gap:16px}.mealTabs .tabs{gap:22px;flex-shrink:0}.mealTabs .tabs a{padding:15px 0;line-height:18px;font-weight:500}
 .reportTools,.mealControls{display:flex;align-items:center;gap:24px;flex-wrap:wrap}.reportTools{margin-left:auto}
 .toolButton,.reportTools .toolButton{display:inline-flex;align-items:center;gap:6px;padding:0;min-height:36px;color:var(--color-text-secondary);font-size:12px;line-height:20px;text-decoration:none;border:0;background:none;box-shadow:none;border-radius:var(--radius-xs)}
 .templateMenu{position:relative;font-size:12px;color:var(--color-text-secondary)}.templateMenu>summary{display:flex;align-items:center;gap:6px;cursor:pointer;list-style:none;min-height:36px}.templateMenu>summary::-webkit-details-marker{display:none}
@@ -39,7 +39,7 @@
 .mealTableWrap{margin:16px 0 0 16px;max-height:calc(100dvh - 174px);border-radius:0}.mealTable{font-size:14px;min-width:max-content;width:max-content}
 .mealTable th,.mealTable td{height:38px;box-sizing:border-box;padding:8px 10px;line-height:21px}.mealTable thead th{height:35px;line-height:18px;font-size:12px;text-align:center}
 .mealTable th:nth-child(2),.mealTable td:nth-child(2){left:50px;width:130px;min-width:130px;max-width:130px}.mealTable th:nth-child(3),.mealTable td:nth-child(3){left:180px;width:180px;min-width:180px;max-width:180px}.mealTable th:nth-child(4),.mealTable td:nth-child(4){left:360px;width:278px;min-width:278px;max-width:278px}.mealTable th:nth-child(5),.mealTable td:nth-child(5){left:638px;width:253px;min-width:253px;max-width:253px}.mealTable thead tr:nth-child(2) th{top:35px;left:auto;min-width:50px;max-width:none;width:50px}
-@media(max-width:1100px){.mealTabs{padding-left:18px}.reportTools{gap:16px}.mealControls{gap:16px}}@media(max-width:800px){.mealTabs{padding-top:0;padding-bottom:8px}.reportTools{margin-left:0;width:100%}.mealTable th:nth-child(4),.mealTable th:nth-child(5),.mealTable tbody td:nth-child(4),.mealTable tbody td:nth-child(5){position:static}.mealTableWrap{max-height:calc(100dvh - 220px)}}
+@media(max-width:1100px){.mealTabs{padding-left:16px}.reportTools{gap:16px}.mealControls{gap:16px}}@media(max-width:800px){.mealTabs{padding-top:0;padding-bottom:8px}.reportTools{margin-left:0;width:100%}.mealTable th:nth-child(4),.mealTable th:nth-child(5),.mealTable tbody td:nth-child(4),.mealTable tbody td:nth-child(5){position:static}.mealTableWrap{max-height:calc(100dvh - 220px)}}
 
 .mealTable tbody th{top:auto}
 

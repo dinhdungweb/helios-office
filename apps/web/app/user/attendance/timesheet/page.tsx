@@ -30,7 +30,7 @@ export default async function TimesheetPage({ searchParams }: TimesheetPageProps
   return (
     <UserFrame activeModule="attendance" sidebarItem="timesheet" title={
       <span className={styles.heading}>Bảng chấm công {departmentName}{data.source === "api" ? ` từ ${date(data.sheet.from)} đến ${date(data.sheet.to)}` : ""}
-        {data.source === "api" ? <small>{data.sheet.period.status === "locked" ? "Kỳ công đã chốt" : "Kỳ công đang mở"}</small> : null}
+        {data.source === "api" ? <small>Tiến trình tính công: {data.sheet.progress ?? 100}%</small> : null}
       </span>
     } search={<TimesheetSearch month={month} department={params?.department ?? ""} q={params?.q ?? ""} tab={params?.tab} departments={data.source === "api" ? data.departments : []} />}>
       <main className={styles.page} aria-label="Bảng chấm công">

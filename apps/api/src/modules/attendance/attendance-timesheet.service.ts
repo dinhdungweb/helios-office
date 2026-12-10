@@ -82,6 +82,22 @@ export class AttendanceTimesheetService {
     return this.build(scope, query, false);
   }
 
+  private async calculationProgress(where: Prisma.EmployeeWhereInput, from: string, to: string, today: string, timeZone: string) {
+    const last = to < today ? to : today;
+    if (last < from) return 100;
+    const [people, computed, pending] = await Promise.all([
+      this.prisma.employee.findMany({ where, select: { startDate: true, endDate: true } }),
+      this.prisma.attendanceDay.count({ where: { employee: where, workDate: { gte: dbDate(from), lte: dbDate(last) } } }),
+      this.prisma.attendanceRecalcJob.count({ where: { status: { in: ["queued", "running"] }, from: { lte: dbDate(to) }, to: { gte: dbDate(from) } } })
+    ]);
+    const expected = people.reduce((sum, person) => {
+      const start = [from, localDate(person.startDate.getTime(), timeZone)].sort()[1];
+      const end = person.endDate ? [last, localDate(person.endDate.getTime(), timeZone)].sort()[0] : last;
+      return sum + (end >= start ? datesBetween(start, end).length : 0);
+    }, 0);
+    return calculationProgress(expected, computed, pending > 0);
+  }
+
   private async build(scope: ResolvedScope, query: TimesheetQueryDto, paged: boolean) {
     const policy = await this.calculation.getPolicy();
     const timeZone = policy.timezone;
@@ -125,6 +141,7 @@ export class AttendanceTimesheetService {
       }) : Promise.resolve([])
     ]);
     const ids = employees.map((employee) => employee.id);
+    const progress = paged ? await this.calculationProgress(where, from, to, today, timeZone) : null;
 
     const [results, assignments, holidays, shifts, period, answers, confirmationCounts, standardOf] = await Promise.all([
       this.prisma.attendanceDay.findMany({
@@ -282,6 +299,8 @@ export class AttendanceTimesheetService {
       display: policy.timesheetDisplay,
       // AT-41: Tách dòng chấm công, shown on the Chi tiết tab.
       split: splitModes,
+      // AT-57: 1Office "Tiến trình tính công: x%" under the board title.
+      progress,
       period,
       confirmations: confirmationCounts,
       leaveReasons: leaveData.reasons,
@@ -293,6 +312,13 @@ export class AttendanceTimesheetService {
       ...paginated(rows, total, query)
     };
   }
+}
+
+// AT-57: share of the days that should already have a result (each person's employed days up to
+// today) that do; while a recalculation covering the month is queued or running it stays below 100.
+export function calculationProgress(expected: number, computed: number, pending: boolean) {
+  const percent = expected ? Math.min(100, Math.floor((computed * 100) / expected)) : 100;
+  return pending ? Math.min(percent, 99) : percent;
 }
 
 // AT-41: a day's overtime in units, at that day's shift ratio (units per minute); a day without a

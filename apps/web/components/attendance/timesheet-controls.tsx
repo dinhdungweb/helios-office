@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { FormMonthPicker } from "@/components/ui/form-month-picker";
 import { FormSelect } from "@/components/ui/form-controls";
@@ -59,7 +60,7 @@ const formulaRows: FormulaRow[] = [
 const SPLIT_LABELS: Record<string, string> = { department_position: "Theo vị trí, phòng ban", salary: "Lương phụ cấp", contract: "Theo hợp đồng lao động" };
 
 // 1Office "Chi tiết bảng chấm công": the same facts in the same places (two columns, then wide rows).
-export function TimesheetDetails({ sheet, departmentName }: { sheet: Timesheet; departmentName: string }) {
+export function TimesheetDetails({ sheet, departmentName, canManageStandard = false }: { sheet: Timesheet; departmentName: string; canManageStandard?: boolean }) {
   const date = (value: string) => value.split("-").reverse().join("/");
   const split = (sheet.split ?? []).map((mode) => SPLIT_LABELS[mode]).filter(Boolean).join(", ");
   return <section className={styles.details} aria-label="Chi tiết bảng chấm công">
@@ -82,5 +83,8 @@ export function TimesheetDetails({ sheet, departmentName }: { sheet: Timesheet; 
           <td>{row.personal ? "Có" : "Không"}</td><td>{row.board ? "Có" : "Không"}</td><td>{row.display || "--"}</td><td>{row.description || "--"}</td>
         </tr>)}</tbody></table>
     </div>
+    {/* AT-57: Công chuẩn sits on the board's detail, as on a template board, instead of a "Khác" menu. */}
+    <h2 className={styles.detailSection}>Công chuẩn</h2>
+    <p className={styles.detailNote}>Theo lịch ca hoặc quy tắc công chuẩn theo phòng ban, vị trí.{canManageStandard ? <> <Link href="/user/attendance/timesheet/standard-workdays">Cài đặt công chuẩn</Link></> : null}</p>
   </section>;
 }

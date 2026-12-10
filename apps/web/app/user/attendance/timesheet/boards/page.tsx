@@ -1,5 +1,6 @@
 import {TemplateListSearch} from "@/components/attendance/template-list-search";
 import {AttendancePageSearch} from "@/components/attendance/attendance-page-search";
+import heading from "@/components/attendance/timesheet.module.css";
 import {UserFrame} from "@/components/user/user-frame";
 import {StateBlock} from "@/components/ui/primitives";
 import styles from "@/components/attendance/attendance-subreport.module.css";
@@ -16,7 +17,7 @@ export default async function AttendanceBoardsPage({searchParams}:{searchParams:
     const systemAdmin=user?.account?.adminRole==="system_admin";
     const canEdit=report.ok&&(systemAdmin||Boolean(user?.account?.effectivePermissionKeys?.includes("permission.attendance-timesheets.manage")&&report.data.template.createdById===user?.account?.id));
     const templateOptions=[...(templates.ok?templates.data.items:[]),...(report.ok&&(!templates.ok||!templates.data.items.some(t=>t.id===report.data.template.id))?[report.data.template]:[])].map(t=>({id:t.id,name:t.name}));
-    return <UserFrame activeModule="attendance" sidebarItem="timesheet" title={report.ok?`${report.data.template.name} từ ${report.data.from.split("-").reverse().join("/")} đến ${report.data.to.split("-").reverse().join("/")}`:"Bảng chấm công"} search={<AttendancePageSearch q={q} hidden={{template:params.template,month,...(params.tab==="detail"?{tab:"detail"}:{})}}/>}>{report.ok?<AttendanceTemplateReport data={report.data} month={month} q={q} detail={params.tab==="detail"} options={templateOptions} templateSearch={params.templateSearch??""} canEdit={canEdit}/>:<main className={styles.page}><StateBlock tone="error" title={report.error}/></main>}</UserFrame>;
+    return <UserFrame activeModule="attendance" sidebarItem="timesheet" title={report.ok?<span className={heading.heading}>{`${report.data.template.name} từ ${report.data.from.split("-").reverse().join("/")} đến ${report.data.to.split("-").reverse().join("/")}`}<small>Tiến trình tính công: {report.data.progress??100}%</small></span>:"Bảng chấm công"} search={<AttendancePageSearch q={q} hidden={{template:params.template,month,...(params.tab==="detail"?{tab:"detail"}:{})}}/>}>{report.ok?<AttendanceTemplateReport data={report.data} month={month} q={q} detail={params.tab==="detail"} options={templateOptions} templateSearch={params.templateSearch??""} canEdit={canEdit}/>:<main className={styles.page}><StateBlock tone="error" title={report.error}/></main>}</UserFrame>;
   }
   const status=["active","inactive","all"].includes(params.status??"")?params.status!:"active";
   const user=await getCurrentSessionUserOrSignOut(),systemAdmin=user?.account?.adminRole==="system_admin";

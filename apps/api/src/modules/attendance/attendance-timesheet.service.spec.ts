@@ -39,7 +39,9 @@ function setup() {
         { id: "e2", code: "HL-009", fullName: "Mới", startDate: new Date("2026-10-21T00:00:00+07:00"), endDate: null, department: { id: "d1", name: "Bán hàng", defaultShiftId: null } }
       ])
     },
+    attendanceRecalcJob: { count: jest.fn().mockResolvedValue(0) },
     attendanceDay: {
+      count: jest.fn().mockResolvedValue(0),
       findMany: jest.fn().mockResolvedValue([
         result("2026-10-19", { status: "absent", workedMinutes: 0, workUnits: new Prisma.Decimal(0) }),
         result("2026-10-20", { status: "late", lateMinutes: 12, workedMinutes: 468, workUnits: new Prisma.Decimal("0.98"), flags: ["adjusted"] }),

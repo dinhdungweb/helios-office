@@ -1014,6 +1014,14 @@ modules:
         status: done
         note: "10/12 đối chiếu Trial Chi tiết bảng chấm công: Thông tin chung 2 cột theo thứ tự Trial (Tên bảng màu cam, Loại đối tượng, Chu kỳ công ngày, Thời gian áp dụng, Nhân sự có quyền xem ⓘ, Hoạt động, Tách dòng chấm công lấy từ cài đặt — timesheet trả split, Mô tả); bỏ Phòng ban/Trạng thái/Xác nhận công/Ghi chú khỏi tab này (đã có ở bảng chấm công). Bảng Công thức chấm công 10 cột như Trial: Bảng 'Ca (SHIFTS)'…, Thay đổi 'Công thức' / 'Cột mới ($col$2:$col$i)' / 'Hằng số ($B$i)', công thức bắt đầu bằng '=', Kết quả '--', Có/Không, Tên hiển thị ở bảng công, Mô tả. Áp dụng cho cả bảng toàn công ty và bảng theo mẫu."
         depends: [AT-16, AT-41]
+      - id: AT-57
+        title: Giao diện chung các trang Chấm công theo 1Office (Tiến trình tính công, menu ≡ tab, Chọn kiểu xem, sắp xếp, phân trang)
+        phase: 9
+        api: ["GET /attendance/timesheets", "GET /attendance-templates/:id/report"]
+        ui: /user/attendance/timesheet
+        status: done
+        note: "10/12 bước 5 đối chiếu Trial: dòng phụ 'Tiến trình tính công: x%' (ngày công đã tính / ngày cần tính tới hôm nay, <100 khi còn job tính lại) trên bảng toàn công ty, bảng theo mẫu và công ăn; bỏ menu 'Khác' — Chốt là 'Duyệt chốt công' nên mở/đóng xác nhận công và số người đã xác nhận nằm trong hộp Chốt, Công chuẩn chuyển vào tab Chi tiết, Bảng công cá nhân đã có ở menu trái; bỏ dòng thông báo xác nhận công trên bảng. Menu ≡ (danh sách tab + Tùy chỉnh: kéo thả thứ tự, bật/tắt tab trên thanh, MẶC ĐỊNH/CẬP NHẬT, lưu theo trình duyệt) cho Công ăn và Tự động; Tự động có Chọn kiểu xem Mặc định/Trượt qua/Chia đôi với khung chi tiết, tiêu đề cột đang sắp xếp màu cam kèm mũi tên và bấm để đổi chiều, phân trang 'Trang: 01 / 01'. Chưa có: THÊM TAB (tab lọc riêng của Trial) và ý nghĩa chính xác công tắc trong Tùy chỉnh tabs Trial (Trial không có chú thích; Helios dùng là hiện/ẩn trên thanh tab)."
+        depends: [AT-37, AT-38, AT-41]
       - id: AT-44
         title: Mã chấm công lấy theo mã nhân sự hoặc mã độc lập
         phase: 9

@@ -39,3 +39,16 @@
 .listWrap:has(.listTable){margin:16px 0 0 16px;border:0;border-radius:0;max-height:calc(100dvh - 174px)}.field .clearDate{border:0;background:none;box-shadow:none}.filterPopover :global(.form-control){min-height:36px}.filterPopover :global(.form-menu-floating){position:fixed;inset:auto;z-index:90;box-sizing:border-box;overflow:auto}.filterPopover :global(.form-select-menu)>div{display:grid}.filterPopover :global(.form-select-option){width:100%;box-sizing:border-box}
 
 .listTable th[hidden],.listTable td[hidden]{display:none!important}
+/* AT-57: ≡ row, "Chọn kiểu xem" (Mặc định / Trượt qua / Chia đôi) and the sorted-column arrow, as on 1Office. */
+.workspaceBar{display:flex;align-items:center;padding:0 16px}
+.viewMenu{position:relative}.viewMenu>summary{display:grid;place-items:center;width:28px;height:28px;border-radius:6px;cursor:pointer;list-style:none;color:var(--color-text-secondary)}.viewMenu>summary::-webkit-details-marker{display:none}.viewMenu[open]>summary,.viewMenu>summary:hover{color:var(--color-accent-primary)}
+.viewMenu>div{position:absolute;z-index:40;top:calc(100% + 6px);left:0;min-width:180px;display:grid;padding:8px 0;background:var(--color-surface-muted);border-radius:8px;box-shadow:0 8px 24px rgb(15 23 42 / 14%)}.viewMenu>div strong{padding:6px 16px;font-size:13px;font-weight:400;color:var(--color-text-secondary)}.viewMenu>div a{padding:8px 16px;font-size:14px;color:var(--color-text-primary);text-decoration:none}.viewMenu>div a:hover{background:var(--color-surface-strong)}.viewMenu>div a[aria-current="true"]{color:var(--color-accent-primary)}
+.sortHead{display:inline-flex;align-items:center;gap:4px;padding:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer}.sortActive{color:var(--color-accent-primary)}
+.pickRow{cursor:pointer}.pickRow[aria-selected="true"] td{background:var(--color-accent-soft)}
+.splitLayout{display:grid;grid-template-columns:minmax(0,1fr) 420px;align-items:start}
+.splitPanel,.slidePanel{background:var(--color-surface-muted);font-size:14px}.splitPanel{margin:16px 16px 0;border:1px solid var(--color-border-subtle);border-radius:6px}
+.slidePanel{position:fixed;z-index:60;top:50px;right:0;bottom:0;width:min(460px,100vw);box-shadow:-8px 0 24px rgb(15 23 42 / 16%);overflow:auto}
+.splitPanel header,.slidePanel header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--color-border-subtle)}.splitPanel header button,.slidePanel header button{border:0;background:none;cursor:pointer;color:var(--color-text-secondary)}
+.splitPanel dl,.slidePanel dl{display:grid;gap:16px;margin:0;padding:16px}.splitPanel dt,.slidePanel dt{color:var(--color-text-secondary);font-size:13px;margin-bottom:6px}.splitPanel dd,.slidePanel dd{margin:0}
+.splitPanel footer,.slidePanel footer{display:flex;justify-content:flex-end;gap:8px;padding:12px 16px;border-top:1px solid var(--color-border-subtle)}
+@media(max-width:1000px){.splitLayout{grid-template-columns:1fr}}
