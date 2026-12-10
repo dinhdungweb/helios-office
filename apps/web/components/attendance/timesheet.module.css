@@ -161,3 +161,11 @@
 .board :global(.timesheet-cell > span) { grid-auto-flow: column; justify-content: center; gap: 1px; }
 
 .viewGroupLabel{padding:4px 10px;font-size:12px;color:var(--color-text-secondary)}.actions :global(.form-month-picker.is-compact){flex:0 0 auto;min-width:0}
+
+/* AT-41 Tách dòng: the days a split row covers, under the name. */
+.segmentRange {
+  display: block;
+  color: #939393;
+  font-size: 12px;
+  font-weight: 400;
+}

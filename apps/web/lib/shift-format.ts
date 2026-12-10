@@ -71,6 +71,8 @@ export type AttendancePolicy = {
   requestsLockMode: "manual" | "auto";
   requestsLockAfterDays: number;
   leaveRoundingDecimals: number;
+  departmentHeadCanEditAttendance: boolean;
+  timesheetSplit: Array<"department_position" | "contract" | "salary">;
 };
 
 // AT-23: one pass of missing-punch reminders for a work date.

@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from "@nestjs/comm
 import { AttendanceAdjustmentType, Prisma } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
+import { AttendanceEditAccess } from "./attendance-edit-access";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { AttendanceCalculationService } from "./attendance-calculation.service";
@@ -26,7 +27,8 @@ export class AttendanceAdjustmentsService {
     private readonly dataScope: DataScopeService,
     private readonly calculation: AttendanceCalculationService,
     private readonly audit: AuditService,
-    private readonly periods: AttendancePeriodService
+    private readonly periods: AttendancePeriodService,
+    private readonly editAccess: AttendanceEditAccess
   ) {}
 
   // One day with its shift and every manual change ever made to it, newest first.
@@ -143,7 +145,8 @@ export class AttendanceAdjustmentsService {
   }
 
   private async findInScope(user: AuthenticatedUser, id: string, permissions: string[]) {
-    const scope = await this.dataScope.resolve(user, permissions);
+    // AT-41: the permission's scope, or for an allowed department head the departments they head.
+    const scope = await this.editAccess.scope(user, permissions);
     const day = await this.prisma.attendanceDay.findFirst({
       where: { id, employee: this.dataScope.employeeWhere(scope) },
       include: {

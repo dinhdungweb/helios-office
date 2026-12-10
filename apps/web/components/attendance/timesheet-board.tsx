@@ -236,7 +236,9 @@ function PeriodBadge({ period }: { period: AttendancePeriod }) {
 type Props = { data: TimesheetData; canConfirm: boolean; canEdit: boolean; canLock: boolean; departmentId: string; q: string; templates?: {id:string;name:string}[] };
 
 // AT-16: monthly timesheet for the people in the viewer's scope (Công → Bảng chấm công).
-export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentId, q, templates=[] }: Props) {
+export function TimesheetBoard({ data, canConfirm, canEdit: canEditPermission, canLock, departmentId, q, templates=[] }: Props) {
+  // AT-41: an allowed department head may edit too; the API says so with the sheet.
+  const canEdit = canEditPermission || (data.source === "api" && Boolean(data.sheet.access?.edit));
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -510,11 +512,12 @@ export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentI
           </thead>
           <tbody>
             {sheet.items.map((row, rowIndex) => (
-              <tr key={row.employee.id}>
+              <tr key={`${row.employee.id}:${row.segment?.from ?? "month"}`}>
                 <td className="timesheet-sticky timesheet-col-index">{first + rowIndex}</td>
                 <td className="timesheet-sticky timesheet-col-code">{row.employee.code}</td>
                 <th className="timesheet-sticky timesheet-col-name" scope="row">
                   {row.employee.fullName}
+                  {row.segment ? <small className={styles.segmentRange} title="Tách dòng chấm công">{`${row.segment.from.slice(8)}/${row.segment.from.slice(5, 7)}–${row.segment.to.slice(8)}/${row.segment.to.slice(5, 7)}`}</small> : null}
                 </th>
                 <td className="timesheet-sticky timesheet-col-department">{row.employee.department.name}</td>
                 <td className="timesheet-col-position">{row.employee.position?.name ?? "—"}</td>

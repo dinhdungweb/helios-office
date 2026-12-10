@@ -35,6 +35,7 @@ import { AttendanceRecalcService } from "./attendance-recalc.service";
 import { RunReminderDto } from "./attendance-reminder.dto";
 import { AttendanceReminderService } from "./attendance-reminder.service";
 import { AttendanceBoardService, AttendanceHistoryService } from "./attendance-history.service";
+import { AttendanceEditAccess, AttendanceEditGuard } from "./attendance-edit-access";
 
 const ATTENDANCE_MANAGE = "permission.attendance.manage";
 const RECALC_PERMISSIONS = [ATTENDANCE_MANAGE, "permission.attendance-timesheets.manage"];
@@ -56,7 +57,8 @@ export class AttendanceController {
     private readonly dataScope: DataScopeService,
     private readonly prisma: PrismaService,
     private readonly history: AttendanceHistoryService,
-    private readonly board: AttendanceBoardService
+    private readonly board: AttendanceBoardService,
+    private readonly editAccess: AttendanceEditAccess
   ) {}
 
   @Get()
@@ -81,8 +83,10 @@ export class AttendanceController {
   @RequireAnyPermission(...TIMESHEET_PERMISSIONS)
   @ApiBearerAuth()
   @ApiOkResponse({ description: "Monthly timesheet (AT-16): people in scope × days of the month, with month totals; paginated by person." })
-  timesheet(@CurrentUser() user: AuthenticatedUser, @Query() query: TimesheetQueryDto) {
-    return this.timesheets.monthly(user, query);
+  async timesheet(@CurrentUser() user: AuthenticatedUser, @Query() query: TimesheetQueryDto) {
+    // AT-41: tell the board whether this viewer may edit (permission, or an allowed department head).
+    const [sheet, edit] = await Promise.all([this.timesheets.monthly(user, query), this.editAccess.canEdit(user, ATTENDANCE_EDIT_PERMISSIONS)]);
+    return { ...sheet, access: { edit } };
   }
 
   @Post("timesheets/:month/lock")
@@ -220,7 +224,8 @@ export class AttendanceController {
 
   @Post("recalculate")
   @HttpCode(202)
-  @UseGuards(JwtAuthGuard, PermissionGuard)
+  // AT-41: an allowed department head recalculates their departments.
+  @UseGuards(JwtAuthGuard, AttendanceEditGuard)
   @RequireAnyPermission(...RECALC_PERMISSIONS)
   @ApiBearerAuth()
   @ApiOkResponse({ description: "Recalculate attendance for a date range (AT-12), for people in scope; returns the job to follow." })
@@ -230,7 +235,7 @@ export class AttendanceController {
       throw new BadRequestException(`Tính lại tối đa ${MAX_RECALC_DAYS} ngày một lần.`);
     }
 
-    const scope = await this.dataScope.resolve(user, RECALC_PERMISSIONS);
+    const scope = await this.editAccess.scope(user, RECALC_PERMISSIONS);
     const filtered = Boolean(body.departmentIds?.length || body.employeeIds?.length);
     // Everyone (no list stored) only when the caller sees the whole company and picked nobody.
     let employeeIds: string[] | undefined;
@@ -314,7 +319,7 @@ export class AttendanceController {
   }
 
   @Patch(":id")
-  @UseGuards(JwtAuthGuard, PermissionGuard)
+  @UseGuards(JwtAuthGuard, AttendanceEditGuard)
   @RequireAnyPermission(...ATTENDANCE_EDIT_PERMISSIONS)
   @ApiBearerAuth()
   @ApiOkResponse({ description: "HR changes a day by hand (AT-15); a reason is required and the change survives recalculation." })
@@ -323,7 +328,7 @@ export class AttendanceController {
   }
 
   @Delete(":id/adjustment")
-  @UseGuards(JwtAuthGuard, PermissionGuard)
+  @UseGuards(JwtAuthGuard, AttendanceEditGuard)
   @RequireAnyPermission(...ATTENDANCE_EDIT_PERMISSIONS)
   @ApiBearerAuth()
   @ApiOkResponse({ description: "Undo manual changes: the day goes back to the calculated result." })

@@ -134,3 +134,59 @@ describe("Lịch sử chấm công (AT-40)", () => {
     expect(lost.prisma.auditLog.create).not.toHaveBeenCalled();
   });
 });
+
+describe("Quản lý phòng ban sửa chấm công (AT-41)", () => {
+  const { AttendanceEditAccess, headedTree } = jest.requireActual("./attendance-edit-access") as typeof import("./attendance-edit-access");
+  const departments = [
+    { id: "d1", parentId: null, headId: "emp-hr" },
+    { id: "d2", parentId: "d1", headId: null },
+    { id: "d3", parentId: "d2", headId: "other" },
+    { id: "d4", parentId: null, headId: null }
+  ];
+  function make(allowed: boolean, grants: number) {
+    const prisma = {
+      attendancePolicy: { findUnique: jest.fn().mockResolvedValue({ departmentHeadCanEditAttendance: allowed }) },
+      department: { findMany: jest.fn().mockResolvedValue(departments) }
+    };
+    const dataScope = { grantsFor: jest.fn().mockResolvedValue(new Array(grants).fill({})), resolve: jest.fn().mockResolvedValue({ level: "company" }) };
+    return new AttendanceEditAccess(prisma as never, dataScope as never);
+  }
+
+  it("covers the headed departments and every sub-department", () => {
+    expect(headedTree(departments, "emp-hr").sort()).toEqual(["d1", "d2", "d3"]);
+    expect(headedTree(departments, "nobody")).toEqual([]);
+  });
+
+  it("keeps the permission scope, gives an allowed head their departments, refuses otherwise", async () => {
+    expect(await make(false, 1).scope(user, ["permission.attendance.manage"])).toEqual({ level: "company" });
+    expect(await make(true, 0).scope(user, ["permission.attendance.manage"])).toMatchObject({ level: "department_tree", departmentIds: expect.arrayContaining(["d1", "d2", "d3"]) });
+    await expect(make(false, 0).scope(user, ["permission.attendance.manage"])).rejects.toThrow("permission");
+    expect(await make(false, 0).canEdit(user, ["permission.attendance.manage"])).toBe(false);
+    expect(await make(true, 0).canEdit(user, ["permission.attendance.manage"])).toBe(true);
+  });
+});
+
+describe("Tách dòng chấm công (AT-41)", () => {
+  const { splitSegments } = jest.requireActual("./attendance-timesheet.service") as typeof import("./attendance-timesheet.service");
+  const hr = { id: "d-hr", name: "HCNS" };
+  const it_ = { id: "d-it", name: "IT" };
+  const current = { department: it_, position: { id: "p2", name: "Trưởng nhóm" } };
+  const move = { date: "2026-12-15", kind: "transfer", before: { department: hr, position: { id: "p1", name: "Nhân viên" } }, after: { department: it_, position: { id: "p2", name: "Trưởng nhóm" } } };
+  const contract = { date: "2026-12-20", kind: "contract", before: null, after: { contract: { id: "c1" } } };
+
+  it("splits on a department/position change with where the person was on each stretch", () => {
+    const segments = splitSegments("2026-12-01", "2026-12-31", [move], ["department_position"], current);
+    expect(segments).toEqual([
+      { from: "2026-12-01", to: "2026-12-14", department: hr, position: { id: "p1", name: "Nhân viên" } },
+      { from: "2026-12-15", to: "2026-12-31", department: it_, position: { id: "p2", name: "Trưởng nhóm" } }
+    ]);
+  });
+
+  it("splits only on the chosen kinds and never on the 1st", () => {
+    expect(splitSegments("2026-12-01", "2026-12-31", [move, contract], [], current)).toEqual([]);
+    expect(splitSegments("2026-12-01", "2026-12-31", [contract], ["department_position"], current)).toEqual([]);
+    expect(splitSegments("2026-12-01", "2026-12-31", [{ ...move, date: "2026-12-01" }], ["department_position"], current)).toEqual([]);
+    const both = splitSegments("2026-12-01", "2026-12-31", [move, contract], ["department_position", "contract"], current);
+    expect(both.map((segment) => [segment.from, segment.to, segment.department?.name])).toEqual([["2026-12-01", "2026-12-14", "HCNS"], ["2026-12-15", "2026-12-19", "IT"], ["2026-12-20", "2026-12-31", "IT"]]);
+  });
+});

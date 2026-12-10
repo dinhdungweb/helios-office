@@ -67,6 +67,8 @@ export type TimesheetRow = {
   confirmation: TimesheetConfirmation | null;
   leavePeriod?: { opening: number; granted: number; used: number; expired: number; closing: number };
   leaveTotals?: Record<string, number>;
+  // AT-41 Tách dòng: the days this row covers; null = the whole month.
+  segment?: { from: string; to: string } | null;
   cells: TimesheetCell[];
   totals: TimesheetTotals;
 };
@@ -95,6 +97,8 @@ export type Timesheet = {
   today: string;
   // AT-41 "Hiển thị trên bảng chấm công" from the attendance policy.
   display?: TimesheetDisplaySetting;
+  // AT-41: whether this viewer may edit days (permission, or an allowed department head).
+  access?: { edit: boolean };
   period: AttendancePeriod;
   confirmations: { people: number; confirmed: number; feedback: number; pending: number };
   departments?: Array<{ id: string; name: string }>;

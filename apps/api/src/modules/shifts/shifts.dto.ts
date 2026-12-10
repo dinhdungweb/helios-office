@@ -29,6 +29,7 @@ import {
   ValidateIf
 } from "class-validator";
 
+export const TIMESHEET_SPLITS = ["department_position", "contract", "salary"] as const;
 export const TIMESHEET_DISPLAYS = ["total_units", "total_hours", "total_minutes", "shift_units", "shift_hours", "shift_minutes"] as const;
 
 // Times are minutes after midnight (0–1439) in the company time zone; the web converts HH:MM.
@@ -387,4 +388,16 @@ export class UpdateAttendancePolicyDto {
   @Min(0)
   @Max(2)
   leaveRoundingDecimals?: number;
+
+  @ApiPropertyOptional({ description: "Department heads may edit attendance of their departments" })
+  @IsOptional()
+  @IsBoolean()
+  departmentHeadCanEditAttendance?: boolean;
+
+  @ApiPropertyOptional({ enum: TIMESHEET_SPLITS, isArray: true, description: "Split a person's timesheet row when these change during the month" })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(TIMESHEET_SPLITS.length)
+  @IsIn(TIMESHEET_SPLITS, { each: true })
+  timesheetSplit?: Array<(typeof TIMESHEET_SPLITS)[number]>;
 }

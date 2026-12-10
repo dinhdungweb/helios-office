@@ -3,6 +3,7 @@
 import { useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { FormSwitch } from "@/components/ui/form-controls";
+import { useAttendanceToolsMenu } from "@/components/attendance/attendance-tools-menu";
 import { StateBlock } from "@/components/ui/primitives";
 import { updateCheckInPolicyAction } from "@/lib/device-auth-actions";
 import type { CheckInPolicy } from "@/lib/device-auth-api";
@@ -116,6 +117,36 @@ function OptionalDays({ label, max, onChange, value }: { label: string; max: num
       />
       <span aria-hidden="true">Ngày</span>
     </span>
+  );
+}
+
+// 1Office "Tách dòng chấm công của nhân sự": a tag box; the list opens below it.
+const SPLIT_OPTIONS: Array<{ value: AttendancePolicy["timesheetSplit"][number]; label: string }> = [
+  { value: "department_position", label: "Theo vị trí, phòng ban" },
+  { value: "salary", label: "Lương phụ cấp" },
+  { value: "contract", label: "Theo hợp đồng lao động" }
+];
+
+function SplitChoice({ value, onChange }: { value: AttendancePolicy["timesheetSplit"]; onChange: (value: AttendancePolicy["timesheetSplit"]) => void }) {
+  const { ref } = useAttendanceToolsMenu();
+  const toggle = (option: AttendancePolicy["timesheetSplit"][number]) => onChange(value.includes(option) ? value.filter((item) => item !== option) : [...value, option]);
+  return (
+    <details className="policy-multi" ref={ref}>
+      <summary aria-label="Tách dòng chấm công của nhân sự">
+        {value.length ? SPLIT_OPTIONS.filter((option) => value.includes(option.value)).map((option) => (
+          <span className="policy-chip" key={option.value}>
+            {option.label}
+            <button aria-label={`Bỏ ${option.label}`} type="button" onClick={(event) => { event.preventDefault(); toggle(option.value); }}>×</button>
+          </span>
+        )) : <span className="policy-multi-empty">Không tách dòng</span>}
+      </summary>
+      <div className="policy-multi-menu" role="group" aria-label="Tách dòng theo">
+        <button className={value.length === 0 ? "is-selected" : undefined} type="button" onClick={() => onChange([])}>Không tách dòng</button>
+        {SPLIT_OPTIONS.map((option) => (
+          <label key={option.value}><input checked={value.includes(option.value)} type="checkbox" onChange={() => toggle(option.value)} />{option.label}</label>
+        ))}
+      </div>
+    </details>
   );
 }
 
@@ -424,6 +455,9 @@ export function AttendancePolicyBoard({ data, reminderRuns = [], checkIn = null 
 
         <section className="system-settings-card policy-1office-card" aria-labelledby="policy-other-1office">
           <header><h2 id="policy-other-1office">Cài đặt khác</h2></header>
+          <Row label="Tách dòng chấm công của nhân sự" hint="Trong 1 tháng, nhân sự có thể ở phòng ban, vị trí hoặc mức lương, hợp đồng khác nhau. Mỗi giai đoạn hiện trên 1 dòng của bảng chấm công để quản lý dễ theo dõi.">
+            <SplitChoice value={policy.timesheetSplit ?? []} onChange={(value) => set("timesheetSplit", value)} />
+          </Row>
           <Row label="Hệ số làm tròn phép, nghỉ bù" hint="Ví dụ: chọn 1 chữ số thập phân thì đơn nghỉ theo giờ ra 0,375 ngày được làm tròn thành 0,4. Áp dụng cho đơn nghỉ theo giờ.">
             <Choice
               label="Hệ số làm tròn phép, nghỉ bù"
@@ -434,6 +468,14 @@ export function AttendancePolicyBoard({ data, reminderRuns = [], checkIn = null 
                 { value: 2, label: "2 chữ số thập phân" }
               ]}
               onChange={(value) => set("leaveRoundingDecimals", value)}
+            />
+          </Row>
+          <Row label="Cho phép quyền quản lý phòng ban có thể sửa chấm công" hint="Khi bật, trưởng phòng ban sửa được chấm công của nhân sự phòng ban mình (và phòng ban con): thêm chốt vân tay, sửa công ngày, tính toán lại công.">
+            <FormSwitch
+              checked={policy.departmentHeadCanEditAttendance}
+              className="system-settings-switch"
+              label={<span className="sr-only">Cho phép quyền quản lý phòng ban có thể sửa chấm công</span>}
+              onChange={(event) => set("departmentHeadCanEditAttendance", event.target.checked)}
             />
           </Row>
           <div className="system-settings-row policy-row-with-sub">

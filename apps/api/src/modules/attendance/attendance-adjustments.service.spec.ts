@@ -52,7 +52,9 @@ function setup(options: { day?: unknown; active?: unknown; revoked?: number } = 
   };
   const calculation = { timezone: jest.fn().mockResolvedValue("Asia/Ho_Chi_Minh"), recalculate: jest.fn().mockResolvedValue({ days: 1, changed: 1, removed: 0 }) };
   const periods = { assertOpen: jest.fn(), assertRangeOpen: jest.fn(), view: jest.fn().mockResolvedValue({ month: "2026-10", status: "open" }) };
-  const service = new AttendanceAdjustmentsService(prisma as never, dataScope as never, calculation as never, { contextFields: () => ({}) } as never, periods as never);
+  // AT-41: permission holders keep their data scope.
+  const editAccess = { scope: jest.fn((_user: unknown, permissions: string[]) => dataScope.resolve(_user, permissions)) };
+  const service = new AttendanceAdjustmentsService(prisma as never, dataScope as never, calculation as never, { contextFields: () => ({}) } as never, periods as never, editAccess as never);
   return { service, prisma, calculation, dataScope, periods };
 }
 

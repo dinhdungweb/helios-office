@@ -1,5 +1,6 @@
 import { AttendanceTemplateController } from "./attendance-template.controller";
 import { AttendanceReportsController } from "./attendance-reports.controller";
+import { AttendanceEditAccess, AttendanceEditGuard } from "./attendance-edit-access";
 import { AttendanceBoardService, AttendanceHistoryService } from "./attendance-history.service";
 import { AttendanceReportsService } from "./attendance-reports.service";
 import { AttendanceTemplateService } from "./attendance-template.service";
@@ -28,6 +29,6 @@ import { AuthModule } from "../auth/auth.module";
 @Module({
   imports: [AuthModule, AttendanceCalculationModule, AttendanceTransferModule, AttendanceReminderModule],
   controllers: [AttendanceReportsController, AttendanceTemplateController, AutomaticAttendanceController, AttendanceController, AttendanceCheckInController, AttendanceDevicesController, AttendanceLocationsController, StandardWorkdayController],
-  providers: [AttendanceHistoryService, AttendanceBoardService, AttendanceReportsService, AttendanceTemplateService, AutomaticAttendanceService, DeviceConnectorService, AttendanceService, AttendanceAdjustmentsService, AttendanceDevicesService, AttendanceCheckInService, AttendanceLocationsService, AttendanceLogsService, AttendanceSyncGuard, CheckinPhotoFilePolicy]
+  providers: [AttendanceEditAccess, AttendanceEditGuard, AttendanceHistoryService, AttendanceBoardService, AttendanceReportsService, AttendanceTemplateService, AutomaticAttendanceService, DeviceConnectorService, AttendanceService, AttendanceAdjustmentsService, AttendanceDevicesService, AttendanceCheckInService, AttendanceLocationsService, AttendanceLogsService, AttendanceSyncGuard, CheckinPhotoFilePolicy]
 })
 export class AttendanceModule {}

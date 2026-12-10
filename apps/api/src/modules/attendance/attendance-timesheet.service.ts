@@ -139,7 +139,17 @@ export class AttendanceTimesheetService {
       this.confirmations.counts(month, this.dataScope.employeeWhere(scope)),
       this.standards.resolverFor(month)
     ]);
-    const [plans, leaveData] = await Promise.all([loadAssignmentPlans(this.prisma, from, to), loadTimesheetLeave(this.prisma, ids, from, to, timeZone)]);
+    const splitModes = policy.timesheetSplit ?? [];
+    const [plans, leaveData, historyRows] = await Promise.all([
+      loadAssignmentPlans(this.prisma, from, to),
+      loadTimesheetLeave(this.prisma, ids, from, to, timeZone),
+      // AT-41 Tách dòng: changes that start inside the month (the 1st does not split).
+      splitModes.length
+        ? this.prisma.employeeWorkHistory.findMany({ where: { employeeId: { in: ids }, effectiveDate: { gt: dbDate(from), lte: dbDate(to) } }, orderBy: { effectiveDate: "asc" }, select: { employeeId: true, kind: true, effectiveDate: true, before: true, after: true } })
+        : Promise.resolve([])
+    ]);
+    const history = new Map<string, SplitChange[]>();
+    for (const row of historyRows) history.set(row.employeeId, [...(history.get(row.employeeId) ?? []), { date: isoDate(row.effectiveDate), kind: row.kind, before: row.before as SplitTerms | null, after: row.after as SplitTerms | null }]);
     const resultByCell = new Map(results.map((result) => [`${result.employeeId}:${isoDate(result.workDate)}`, result]));
     const assignmentByCell = new Map(assignments.map((assignment) => [`${assignment.employeeId}:${isoDate(assignment.date)}`, assignment]));
     const holidayByDate = new Map(holidays.map((holiday) => [isoDate(holiday.date), holiday]));
@@ -148,11 +158,13 @@ export class AttendanceTimesheetService {
     const defaultMinutes = defaultShift ? requiredMinutesFor(defaultShift) : 0;
     const fallbackRatio = defaultShift && defaultMinutes > 0 ? Number(defaultShift.workUnits) / defaultMinutes : 1 / 480;
 
-    const rows = employees.map((employee) => {
+    const rows = employees.flatMap((employee) => {
       const startDate = localDate(employee.startDate.getTime(), timeZone);
       const endDate = employee.endDate ? localDate(employee.endDate.getTime(), timeZone) : null;
       let standardUnits = 0;
       let standardMinutes = 0;
+      // AT-41: per-day schedule standard, so a split row gets the standard of its own days.
+      const dayStandard = new Map<string, { units: number; minutes: number }>();
 
       const cells: TimesheetCell[] = dates.map((date) => {
         const key = `${employee.id}:${date}`;
@@ -177,6 +189,7 @@ export class AttendanceTimesheetService {
         if (shift && !(holiday && holiday.type !== "compensatory_workday")) {
           standardUnits += dayUnits;
           standardMinutes += dayMinutes;
+          dayStandard.set(date, { units: dayUnits, minutes: dayMinutes });
         }
 
         const result = resultByCell.get(key);
@@ -212,17 +225,26 @@ export class AttendanceTimesheetService {
         };
       });
 
-      const worked = cells.filter((cell) => cell.status !== null);
+      const nightByDate = results.filter((result) => result.employeeId === employee.id).map((result) => [isoDate(result.workDate), result.nightMinutes] as const);
+      const rowFor = (segment: TimesheetSegment | null) => {
+      const inSegment = (date: string) => !segment || (date >= segment.from && date <= segment.to);
+      const rowCells = segment ? cells.map((cell) => (inSegment(cell.date) ? cell : outsideSegment(cell))) : cells;
+      const segmentStandard = [...dayStandard].filter(([date]) => inSegment(date)).reduce((total, [, day]) => ({ units: total.units + day.units, minutes: total.minutes + day.minutes }), { units: 0, minutes: 0 });
+      const worked = rowCells.filter((cell) => cell.status !== null);
       const sum = (pick: (cell: TimesheetCell) => number) => worked.reduce((totalValue, cell) => totalValue + pick(cell), 0);
       // AT-25: the group's rule decides; without one it is what the schedule gives.
-      const standard = standardOf({ departmentId: employee.department.id, positionId: employee.positionId }, { units: standardUnits, minutes: standardMinutes });
-      const nightMinutes = results.filter((result) => result.employeeId === employee.id).reduce((totalValue, result) => totalValue + result.nightMinutes, 0);
+      const department = segment?.department ?? { id: employee.department.id, name: employee.department.name };
+      const position = segment ? segment.position : employee.position ?? null;
+      const standard = standardOf({ departmentId: department.id, positionId: position?.id ?? null }, segment ? segmentStandard : { units: standardUnits, minutes: standardMinutes });
+      const nightMinutes = nightByDate.filter(([date]) => inSegment(date)).reduce((totalValue, [, minutes]) => totalValue + minutes, 0);
       return {
-        employee: { id: employee.id, code: employee.code, fullName: employee.fullName, position: employee.position ?? null, department: { id: employee.department.id, name: employee.department.name } },
+        employee: { id: employee.id, code: employee.code, fullName: employee.fullName, position, department },
+        // AT-41 Tách dòng: the days this row covers; null = the whole month.
+        segment: segment ? { from: segment.from, to: segment.to } : null,
         confirmation: answers.get(employee.id) ?? null,
         leavePeriod: leaveData.periods.get(employee.id)!,
-        leaveTotals: Object.fromEntries(leaveData.reasons.map(reason => [reason.code, round2(cells.reduce((sum, cell) => sum + cell.leave.filter(l => l.code === reason.code).reduce((total, l) => total + l.units, 0), 0))])),
-        cells,
+        leaveTotals: Object.fromEntries(leaveData.reasons.map(reason => [reason.code, round2(rowCells.reduce((sum, cell) => sum + cell.leave.filter(l => l.code === reason.code).reduce((total, l) => total + l.units, 0), 0))])),
+        cells: rowCells,
         totals: {
           lateCount: worked.filter((cell) => cell.lateMinutes > 0).length,
           lateMinutes: sum((cell) => cell.lateMinutes),
@@ -247,6 +269,9 @@ export class AttendanceTimesheetService {
           workingDays: worked.filter((cell) => cell.status !== null && WORK_STATUSES.has(cell.status)).length
         }
       };
+      };
+      const segments = splitSegments(from, to, history.get(employee.id) ?? [], splitModes, { department: { id: employee.department.id, name: employee.department.name }, position: employee.position ?? null });
+      return segments.length > 1 ? segments.map(rowFor) : [rowFor(null)];
     });
 
     return {
@@ -274,4 +299,54 @@ export function overtimeUnits(minutes: number, dayUnits: number, dayMinutes: num
   if (minutes <= 0) return 0;
   const ratio = dayUnits > 0 && dayMinutes > 0 ? dayUnits / dayMinutes : fallbackRatio;
   return Math.round(minutes * ratio * 100) / 100;
+}
+
+// AT-41 "Tách dòng chấm công của nhân sự" (1Office): one row per stretch of the month between changes.
+type Ref = { id: string; name: string } | null;
+type SplitTerms = { department?: Ref; position?: Ref; contract?: unknown } & Record<string, unknown>;
+export type SplitChange = { date: string; kind: string; before: SplitTerms | null; after: SplitTerms | null };
+export type TimesheetSegment = { from: string; to: string; department: { id: string; name: string } | null; position: Ref };
+
+const refId = (value: unknown) => (value && typeof value === "object" && "id" in value ? String((value as { id: unknown }).id) : null);
+
+function movesDepartmentOrPosition(change: SplitChange) {
+  if (!change.before || !change.after) return false;
+  return (["department", "position"] as const).some((key) => key in change.after! && refId(change.after![key]) !== refId(change.before![key]));
+}
+
+export function splitSegments(from: string, to: string, changes: SplitChange[], modes: string[], current: { department: { id: string; name: string }; position: Ref }): TimesheetSegment[] {
+  const relevant = changes.filter((change) =>
+    change.date > from && change.date <= to && (
+      (modes.includes("department_position") && movesDepartmentOrPosition(change)) ||
+      (modes.includes("contract") && change.kind === "contract") ||
+      (modes.includes("salary") && change.kind === "salary_change")
+    ));
+  if (relevant.length === 0) return [];
+  const moves = relevant.filter(movesDepartmentOrPosition);
+  // Where the person was on the 1st: before the first move of the month, else where they are now.
+  const first = moves[0]?.before;
+  let department = (first && "department" in first ? (first.department as Ref) : null) ?? current.department;
+  let position = first && "position" in first ? (first.position as Ref) : current.position;
+  const starts = [...new Set(relevant.map((change) => change.date))].sort();
+  const segments: TimesheetSegment[] = [];
+  let start = from;
+  for (const date of starts) {
+    segments.push({ from: start, to: addDays(date, -1), department, position });
+    for (const move of moves.filter((change) => change.date === date)) {
+      if ("department" in move.after! && move.after!.department) department = move.after!.department as { id: string; name: string };
+      if ("position" in move.after!) position = (move.after!.position as Ref) ?? null;
+    }
+    start = date;
+  }
+  segments.push({ from: start, to, department, position });
+  return segments;
+}
+
+// A day outside a split row: blank on that row, like a day before hire.
+function outsideSegment(cell: TimesheetCell): TimesheetCell {
+  return {
+    ...cell, employed: false, id: null, status: null, checkIn: null, checkOut: null, workedMinutes: 0, workUnits: 0, paidLeaveUnits: 0,
+    holidayUnits: 0, leavePaidUnits: 0, leaveUnpaidUnits: 0, leave: [], lateMinutes: 0, earlyMinutes: 0, outsideShiftMinutes: 0,
+    overtimeMinutes: 0, overtimeUnits: 0, adjusted: false, needsExplanation: false
+  };
 }

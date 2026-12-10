@@ -711,6 +711,11 @@ model AttendancePolicy {
   requestsLockAfterDays        Int                  @default(10)
   // AT-41 "Hệ số làm tròn phép": decimals kept on hour-based leave units (0–2; stored with 2).
   leaveRoundingDecimals        Int                  @default(2)
+  // AT-41 "Cho phép quyền quản lý phòng ban có thể sửa chấm công": heads (Department.headId) edit
+  // days, add punches and recalculate for their departments (and sub-departments).
+  departmentHeadCanEditAttendance Boolean             @default(false)
+  // AT-41 "Tách dòng chấm công của nhân sự": department_position | contract | salary; empty = no split.
+  timesheetSplit               String[]             @default([])
   updatedAt                    DateTime             @updatedAt
 }
 
