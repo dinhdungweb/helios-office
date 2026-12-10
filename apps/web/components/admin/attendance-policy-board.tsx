@@ -553,6 +553,14 @@ export function AttendancePolicyBoard({ data, reminderRuns = [], checkIn = null 
               </div>
             ) : null}
           </div>
+          <Row label="Định dạng thời gian" hint="Định dạng thời gian hiển thị trên bảng chấm công của người dùng">
+            <Choice
+              label="Định dạng thời gian"
+              value={policy.timeFormat ?? "24h"}
+              options={[{ value: "24h", label: "24 giờ" }, { value: "12h", label: "12 giờ" }]}
+              onChange={(value) => set("timeFormat", value)}
+            />
+          </Row>
           <Row label="Số ngày liên tiếp cho phép không cần checkin/out" hint="Ví dụ: khi cài 5 ngày, chỉ cần chấm ngày đầu tiên và ngày cuối cùng trong 5 ngày đó, các ngày 2, 3, 4 không cần chấm. Mặc định 2 ngày, tối đa 30 ngày liên tiếp.">
             <NumberInput label="Số ngày liên tiếp cho phép không cần checkin/out" max={30} min={1} value={policy.continuousShiftMaxDays} onChange={(value) => set("continuousShiftMaxDays", value)} />
           </Row>

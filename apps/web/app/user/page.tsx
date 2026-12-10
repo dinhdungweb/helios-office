@@ -308,6 +308,7 @@ async function UserAttendance({ month }: { month?: string }) {
     <UserFrame activeModule="attendance">
       <AttendanceBoard
         advance={confirmation?.advanceWorkdays}
+        timeFormat={confirmation?.timeFormat}
         banner={<AttendanceConfirmationBanner data={confirmation} />}
         data={data}
         key={schedule.month}

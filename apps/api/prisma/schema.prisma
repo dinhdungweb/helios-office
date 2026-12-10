@@ -731,6 +731,8 @@ model AttendancePolicy {
   // AT-48 "Quyền được tạo mới Quản lý ngày nghỉ": all | company | branch | department, matched against the
   // creator's attendance data scope. Empty = anyone with the create permission.
   holidayCreateScopes          String[]             @default([])
+  // AT-50 "Định dạng thời gian" on timesheets: 24h | 12h.
+  timeFormat                   String               @default("24h")
   updatedAt                    DateTime             @updatedAt
 }
 

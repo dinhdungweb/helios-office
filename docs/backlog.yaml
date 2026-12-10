@@ -1062,14 +1062,14 @@ modules:
         phase: 9
         ui: /user/attendance/settings/timekeeping
         status: todo
-        note: "Trial Cài đặt → Chấm công (đối chiếu 10/12, làm sau bước 5). Trial: khi bật, nhân sự kiêm nhiệm được tính lương và phụ cấp của phòng ban/vị trí kiêm nhiệm trên bảng công lọc theo phòng ban đó thay vì lương phòng ban chính; chỉ hiệu lực khi bật Tách dòng theo vị trí, phòng ban."
+        note: "Chờ 10/12: Helios chưa có lương/phụ cấp riêng cho bản ghi kiêm nhiệm (PayrollSecondaryAssignment chỉ có phòng ban + ngày), Trial chưa tìm thấy nơi nhập lương kiêm nhiệm (Quyết định, hồ sơ Công việc / Lương & Phụ cấp không có); chờ người dùng chỉ chỗ trên Trial. Trial Cài đặt → Chấm công (đối chiếu 10/12, làm sau bước 5). Trial: khi bật, nhân sự kiêm nhiệm được tính lương và phụ cấp của phòng ban/vị trí kiêm nhiệm trên bảng công lọc theo phòng ban đó thay vì lương phòng ban chính; chỉ hiệu lực khi bật Tách dòng theo vị trí, phòng ban."
         depends: [AT-41]
       - id: AT-50
         title: Định dạng thời gian hiển thị trên bảng chấm công (12/24 giờ)
         phase: 9
         ui: /user/attendance/settings/timekeeping
-        status: todo
-        note: "Trial Cài đặt → Chấm công (đối chiếu 10/12, làm sau bước 5). Trial: Định dạng thời gian hiển thị trên bảng chấm công của người dùng, mặc định 24 giờ."
+        status: done
+        note: "Xong 10/12: AttendancePolicy.timeFormat (24h mặc định | 12h), dòng sau Chốt đơn từ như Trial; giờ vào/ra trên bảng công công ty (ô ngày, chi tiết ngày, chốt vân tay) và bảng công cá nhân theo định dạng này (12 giờ: 05:05 PM). Giờ ca và ô nhập giờ giữ 24 giờ. Trial Cài đặt → Chấm công (đối chiếu 10/12, làm sau bước 5). Trial: Định dạng thời gian hiển thị trên bảng chấm công của người dùng, mặc định 24 giờ."
         depends: [AT-41]
       - id: AT-51
         title: Tính thời gian ra ngoài trong ca theo chốt vào/ra (OUTSIDE_MINUTE)

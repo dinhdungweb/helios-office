@@ -71,6 +71,8 @@ export class AttendanceConfirmationService {
       month: target,
       // AT-47 Ứng trước ngày công: the board adds the remaining scheduled shifts as provisional units.
       advanceWorkdays: policy.advanceWorkdays,
+      // AT-50 Định dạng thời gian of check-in/out on my board.
+      timeFormat: policy.timeFormat,
       locked: period?.status === AttendancePeriodStatus.locked,
       confirmationOpen: Boolean(period?.confirmationOpenedAt) && period?.status !== AttendancePeriodStatus.locked,
       confirmation: confirmation ? await this.view(confirmation) : null,

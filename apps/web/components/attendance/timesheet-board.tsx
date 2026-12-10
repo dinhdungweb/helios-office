@@ -11,6 +11,7 @@ import { addTimesheetPeopleAction, lockPeriodAction, resolveFeedbackAction, setC
 import { ConfirmTaskDialog, TimesheetHistoryPanel } from "./timesheet-toolbar-actions";
 import { recalculateAttendanceAction } from "@/lib/shift-actions";
 import type { AttendancePeriod, Timesheet, TimesheetCell, TimesheetData, TimesheetRow } from "@/lib/timesheet-api";
+import { clockLabel, type TimeFormat } from "@/lib/attendance-clock";
 import { CaretDown, CaretLeft, CaretRight, Check, Clock, Eye, Export, FileImport, GearSix, Lock, Reload, Plus } from "@/lib/icons";
 import {FormMonthPicker} from "@/components/ui/form-month-picker";
 import { TimesheetDetails, TimesheetSearch } from "./timesheet-controls";
@@ -29,8 +30,8 @@ function units(value: number) {
   return String(Number(value.toFixed(2)));
 }
 
-function vnTime(value: string | null) {
-  return value ? new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(value)) : "--:--";
+function vnTime(value: string | null, format: TimeFormat = "24h") {
+  return value ? clockLabel(value, format) : "--:--";
 }
 
 type Display = "hours" | "units" | "minutes";
@@ -69,14 +70,14 @@ function cellContent(cell: TimesheetCell, display: Display, isFuture: boolean, h
   return { text: value, tone: missing ? "danger" : "normal" };
 }
 
-function cellTitle(cell: TimesheetCell, date: string) {
+function cellTitle(cell: TimesheetCell, date: string, format: TimeFormat = "24h") {
   const parts = [date.split("-").reverse().join("/")];
   if (cell.shiftCode) parts.push(`Ca ${cell.shiftCode}`);
   if (cell.status) parts.push(STATUS_LABELS[cell.status]);
   for (const leave of cell.leave ?? []) parts.push(`${leave.name}: ${units(leave.units)} ngày (${leave.paid ? "có lương" : "không lương"})`);
   if (cell.holidayUnits) parts.push(`Công lễ ${units(cell.holidayUnits)}`);
   if (cell.leavePaidUnits) parts.push(`Công nghỉ có lương ${units(cell.leavePaidUnits)}`);
-  if (cell.checkIn || cell.checkOut) parts.push(`${vnTime(cell.checkIn)}–${vnTime(cell.checkOut)}`);
+  if (cell.checkIn || cell.checkOut) parts.push(`${vnTime(cell.checkIn, format)}–${vnTime(cell.checkOut, format)}`);
   if (cell.lateMinutes) parts.push(`muộn ${cell.lateMinutes}'`);
   if (cell.earlyMinutes) parts.push(`sớm ${cell.earlyMinutes}'`);
   if (cell.adjusted) parts.push("đã sửa tay");
@@ -542,14 +543,14 @@ export function TimesheetBoard({ data, canConfirm, canEdit: canEditPermission, c
                   return (
                     <td key={cell.date} className={classes}>
                       {cell.id ? (
-                        <button type="button" title={cellTitle(cell, cell.date)} aria-label={`${row.employee.fullName}, ${cellTitle(cell, cell.date)}: ${content.text || "Chưa có kết quả"}`} onClick={(event) => { const rect = event.currentTarget.getBoundingClientRect(); setOpenDay({ id: cell.id!, x: rect.left, y: rect.bottom, position: row.employee.position?.name }); }} onContextMenu={(event) => { event.preventDefault(); setContextCell({ id: cell.id!, x: event.clientX, y: event.clientY, position: row.employee.position?.name, date: cell.date, employeeId: row.employee.id }); }}>
+                        <button type="button" title={cellTitle(cell, cell.date, sheet.timeFormat)} aria-label={`${row.employee.fullName}, ${cellTitle(cell, cell.date, sheet.timeFormat)}: ${content.text || "Chưa có kết quả"}`} onClick={(event) => { const rect = event.currentTarget.getBoundingClientRect(); setOpenDay({ id: cell.id!, x: rect.left, y: rect.bottom, position: row.employee.position?.name }); }} onContextMenu={(event) => { event.preventDefault(); setContextCell({ id: cell.id!, x: event.clientX, y: event.clientY, position: row.employee.position?.name, date: cell.date, employeeId: row.employee.id }); }}>
                           {content.text}
                           {markers}
                           {cell.status && VIOLATIONS.has(cell.status) ? <sup className="timesheet-flag is-violation">V</sup> : null}
                           {cell.adjusted ? <sup className="timesheet-flag is-adjusted">S</sup> : null}
                         </button>
                       ) : (
-                        <span title={cellTitle(cell, cell.date)} style={cell.shiftColor && content.text === "" ? ({ "--shift-color": cell.shiftColor } as CSSProperties) : undefined}>
+                        <span title={cellTitle(cell, cell.date, sheet.timeFormat)} style={cell.shiftColor && content.text === "" ? ({ "--shift-color": cell.shiftColor } as CSSProperties) : undefined}>
                           {content.text}{markers}
                         </span>
                       )}
@@ -621,7 +622,7 @@ export function TimesheetBoard({ data, canConfirm, canEdit: canEditPermission, c
       </footer> : null}
 
       {contextCell ? <div className={styles.contextLayer} onClick={() => setContextCell(null)} onKeyDown={(event) => { if (event.key === "Escape") setContextCell(null); }}><div className={styles.contextMenu} role="menu" aria-label="Thao tác ngày công" style={{ left: Math.max(8, Math.min(contextCell.x, window.innerWidth - 244)), top: Math.max(8, Math.min(contextCell.y, window.innerHeight - 155)) }}><button autoFocus role="menuitem" type="button" onClick={() => { setOpenDay(contextCell); setContextCell(null); }}>Chi tiết ngày công</button>{canEdit ? <button role="menuitem" disabled={sheet.period.status === "locked"} type="button" onClick={() => { setOpenDay({ ...contextCell, edit: true }); setContextCell(null); }}>Cập nhật chốt vân tay</button> : null}<button role="menuitem" type="button" disabled={!canConfirm || sheet.period.status === "locked"} onClick={async () => { const cell = contextCell; setContextCell(null); if (!window.confirm(`Tính lại công ngày ${cell.date.split("-").reverse().join("/")} của nhân sự đã chọn?`)) return; setCalculation({ running: true, message: null, error: false }); const result = await recalculateAttendanceAction({ from: cell.date, to: cell.date, employeeIds: [cell.employeeId] }); setCalculation({ running: false, message: result.ok ? "Đã yêu cầu tính lại ngày công đã chọn." : result.error, error: !result.ok }); if (result.ok) refresh(); }}>Tính toán lại công</button></div></div> : null}
-      {openDay ? <AttendanceDayDrawer anchor={openDay} initialTab={openDay.edit ? "edit" : "summary"} positionName={openDay.position} canEdit={canEdit} dayId={openDay.id} leaveBreakdown={openCell} locked={sheet.period.status === "locked"} onChanged={refresh} onClose={closeDrawer} /> : null}
+      {openDay ? <AttendanceDayDrawer timeFormat={sheet.timeFormat} anchor={openDay} initialTab={openDay.edit ? "edit" : "summary"} positionName={openDay.position} canEdit={canEdit} dayId={openDay.id} leaveBreakdown={openCell} locked={sheet.period.status === "locked"} onChanged={refresh} onClose={closeDrawer} /> : null}
       {feedbackRow ? <FeedbackDialog month={sheet.month} row={feedbackRow} onClose={() => setFeedbackRow(null)} onDone={refresh} /> : null}
       {requestsDialog ? <ConfirmTaskDialog busy={requestsDialog.busy} error={requestsDialog.error} onConfirm={toggleRequestsLock} onClose={() => setRequestsDialog(null)} /> : null}
       {historyOpen ? <TimesheetHistoryPanel month={sheet.month} onClose={closeHistory} /> : null}

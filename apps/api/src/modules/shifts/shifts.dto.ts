@@ -436,4 +436,10 @@ export class UpdateAttendancePolicyDto {
   @IsArray()
   @IsIn(HOLIDAY_CREATE_SCOPES, { each: true })
   holidayCreateScopes?: HolidayCreateScope[];
+
+  // AT-50: 1Office "Định dạng thời gian" hiển thị trên bảng chấm công.
+  @ApiPropertyOptional({ enum: ["24h", "12h"], description: "Clock format of times on timesheets" })
+  @IsOptional()
+  @IsIn(["24h", "12h"])
+  timeFormat?: "24h" | "12h";
 }

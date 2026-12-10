@@ -16,6 +16,7 @@ import {
 } from "@/lib/icons";
 
 import { attendanceCredit, presentAttendanceDay, type AttendanceTone as ScoreTone } from "@/lib/personal-attendance-presentation";
+import { clockLabel, type TimeFormat } from "@/lib/attendance-clock";
 
 type AttendanceDay = {
   isEmpty?: boolean;
@@ -76,17 +77,9 @@ function formatHours(minutes: number) {
   return Number.isInteger(hours) ? String(hours) : hours.toFixed(1);
 }
 
-function formatTime(value: string | null) {
-  if (!value) {
-    return null;
-  }
-
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return null;
-  }
-
-  return new Intl.DateTimeFormat("vi-VN", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Ho_Chi_Minh" }).format(date);
+// AT-50: check-in/out follow the policy's Định dạng thời gian (24 giờ by default).
+function formatTime(value: string | null, format: TimeFormat = "24h") {
+  return value ? clockLabel(value, format) || null : null;
 }
 
 function vietnamDate(value: Date) {
@@ -127,7 +120,7 @@ function violationCaption(result: AttendanceDayResult) {
   return parts.join(" · ");
 }
 
-function buildAttendanceDays(month: string, results: AttendanceDayResult[], scheduleDays: MyScheduleDay[] | null): AttendanceDay[] {
+function buildAttendanceDays(month: string, results: AttendanceDayResult[], scheduleDays: MyScheduleDay[] | null, timeFormat: TimeFormat = "24h"): AttendanceDay[] {
   const [year, monthNumber] = month.split("-").map(Number);
   const resultMap = new Map(results.map((result) => [result.workDate, result]));
   const scheduleMap = new Map((scheduleDays ?? []).map((day) => [day.date, day]));
@@ -142,8 +135,8 @@ function buildAttendanceDays(month: string, results: AttendanceDayResult[], sche
     const schedule = scheduleMap.get(date);
     const shift = schedule?.shift ?? null;
     const isFuture = date > today;
-    const checkIn = formatTime(result?.checkIn ?? null);
-    const checkOut = formatTime(result?.checkOut ?? null);
+    const checkIn = formatTime(result?.checkIn ?? null, timeFormat);
+    const checkOut = formatTime(result?.checkOut ?? null, timeFormat);
     const base: AttendanceDay = {
       date,
       label: day === 1 ? `${pad(day)}/${pad(monthNumber)}` : pad(day),
@@ -273,18 +266,20 @@ function AttendanceDayCell({
 function AttendanceDetailDialog({
   day,
   onClose,
-  position
+  position,
+  timeFormat = "24h"
 }: {
   day: AttendanceDay;
   onClose: () => void;
   position: AttendanceDetailPosition;
+  timeFormat?: TimeFormat;
 }) {
   const result = day.result ?? null;
   const schedule = day.schedule;
   const credit = result ? attendanceCredit(result, schedule) : null;
   const shift = schedule?.shift ?? null;
-  const checkIn = formatTime(result?.checkIn ?? null);
-  const checkOut = formatTime(result?.checkOut ?? null);
+  const checkIn = formatTime(result?.checkIn ?? null, timeFormat);
+  const checkOut = formatTime(result?.checkOut ?? null, timeFormat);
   const inNote = result?.lateMinutes ? `Muộn ${result.lateMinutes} phút` : checkIn ? "Đúng giờ" : null;
   const outNote = result?.earlyMinutes ? `Sớm ${result.earlyMinutes} phút` : checkOut ? "Đúng giờ" : null;
   const cardClass = (value: string | null, late: boolean) =>
@@ -581,7 +576,8 @@ export function AttendanceBoard({
   moduleTabs,
   schedule,
   standard,
-  advance = false
+  advance = false,
+  timeFormat = "24h"
 }: {
   banner?: ReactNode;
   data: AttendanceData;
@@ -589,6 +585,7 @@ export function AttendanceBoard({
   schedule: MyScheduleData;
   standard?: MonthStandard | null;
   advance?: boolean;
+  timeFormat?: TimeFormat;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -602,7 +599,7 @@ export function AttendanceBoard({
   const [monthPickerYear, setMonthPickerYear] = useState(year);
   const [isNavigating, startNavigation] = useTransition();
   const scheduleDays = schedule.source === "api" ? schedule.days : null;
-  const attendanceDays = useMemo(() => buildAttendanceDays(month, data.days, scheduleDays), [data.days, month, scheduleDays]);
+  const attendanceDays = useMemo(() => buildAttendanceDays(month, data.days, scheduleDays, timeFormat), [data.days, month, scheduleDays, timeFormat]);
   const detailDay = attendanceDays.find((day) => day.date === selectedDate) ?? null;
 
   function goToMonth(target: string) {
@@ -730,7 +727,7 @@ export function AttendanceBoard({
             <span><strong className="attendance-day-score--info">0</strong> Hôm nay, chưa chấm</span>
             <span><strong>0</strong> Chưa tới ngày</span>
           </div>
-          {detailDay ? <AttendanceDetailDialog day={detailDay} onClose={() => setSelectedDate(null)} position={detailPosition} /> : null}
+          {detailDay ? <AttendanceDetailDialog day={detailDay} onClose={() => setSelectedDate(null)} position={detailPosition} timeFormat={timeFormat} /> : null}
         </div>
 
         <AttendanceStatsPanel advance={advance} days={attendanceDays} groupStandard={standard} month={month} scheduleAvailable={schedule.source === "api"} />

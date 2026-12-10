@@ -158,6 +158,8 @@ export type MyMonthConfirmation = {
   standard?: MonthStandard | null;
   // AT-47: show provisional units through month end.
   advanceWorkdays?: boolean;
+  // AT-50 Định dạng thời gian.
+  timeFormat?: "24h" | "12h";
 };
 
 export type MonthStandard = { units: number; hours: number; rule: string | null };

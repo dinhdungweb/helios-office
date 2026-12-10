@@ -77,6 +77,8 @@ export type AttendancePolicy = {
   advanceWorkdays?: boolean;
   // AT-48 Quyền được tạo mới Quản lý ngày nghỉ (empty = anyone with the create permission).
   holidayCreateScopes?: Array<"all" | "company" | "branch" | "department">;
+  // AT-50 Định dạng thời gian.
+  timeFormat?: "24h" | "12h";
   timesheetDisplay: "total_units" | "total_hours" | "total_minutes" | "shift_units" | "shift_hours" | "shift_minutes";
   requestsLockMode: "manual" | "auto";
   requestsLockAfterDays: number;

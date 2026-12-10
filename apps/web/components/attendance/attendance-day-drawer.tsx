@@ -17,6 +17,7 @@ import type { Route } from "next";
 import { FormTimePicker } from "@/components/ui/form-time-picker";
 import { FormSelect } from "@/components/ui/form-controls";
 import styles from "./timesheet.module.css";
+import { clockLabel, type TimeFormat } from "@/lib/attendance-clock";
 
 export const STATUS_LABELS: Record<AttendanceDayStatus, string> = {
   on_time: "Đúng giờ",
@@ -90,11 +91,15 @@ type Props = {
   onClose: () => void;
   // Called after a change so the timesheet reloads.
   onChanged: () => void;
+  // AT-50 Định dạng thời gian.
+  timeFormat?: TimeFormat;
 };
 
 // AT-15/AT-16: one day of the monthly timesheet: the result, the raw punches, the history of
 // manual changes and, for people allowed to, the form to change it.
-export function AttendanceDayDrawer({ dayId, canEdit, locked, onClose, onChanged, anchor, positionName, leaveBreakdown, initialTab = "summary" }: Props) {
+export function AttendanceDayDrawer({ dayId, canEdit, locked, onClose, onChanged, anchor, positionName, leaveBreakdown, initialTab = "summary", timeFormat = "24h" }: Props) {
+  // AT-50: check-in/out and punch times follow the policy's Định dạng thời gian.
+  const clock = (value: string) => clockLabel(value, timeFormat);
   const [tab, setTab] = useState(initialTab as string);
   const panelRef = useRef<HTMLElement | null>(null);
   const [detail, setDetail] = useState<AttendanceDayDetail | null>(null);
@@ -231,7 +236,7 @@ export function AttendanceDayDrawer({ dayId, canEdit, locked, onClose, onChanged
             <p>Tên ca: {detail.shift?.name ?? "Không có ca"}</p>
             <p>Mã ca: {detail.shift?.code ?? "—"}</p>
             {detail.shift ? <p>Thời gian: {minuteToTime(detail.shift.startMinute)} – {minuteToTime(detail.shift.endMinute)}</p> : null}
-            <p>{detail.flags.includes("scheduled_auto_attendance") ? "Tự động chấm công theo phân ca" : "Chốt vân tay"}: {detail.checkIn ? `${vnParts(detail.checkIn).time}, ${displayDate(vnParts(detail.checkIn).date)}` : "Chưa có giờ vào"} – {detail.checkOut ? `${vnParts(detail.checkOut).time}, ${displayDate(vnParts(detail.checkOut).date)}` : "Chưa có giờ ra"}</p>
+            <p>{detail.flags.includes("scheduled_auto_attendance") ? "Tự động chấm công theo phân ca" : "Chốt vân tay"}: {detail.checkIn ? `${clock(detail.checkIn)}, ${displayDate(vnParts(detail.checkIn).date)}` : "Chưa có giờ vào"} – {detail.checkOut ? `${clock(detail.checkOut)}, ${displayDate(vnParts(detail.checkOut).date)}` : "Chưa có giờ ra"}</p>
             <p>Số giờ: {hours(detail.workedMinutes)} giờ</p><p>Số công được tính: {detail.workUnits}</p>
             <p>Trạng thái: <span className={VIOLATIONS.has(detail.status) ? "is-danger" : undefined}>{STATUS_LABELS[detail.status]}</span></p>
             {detail.flags.includes("adjusted") ? <p>Đã sửa tay</p> : null}
@@ -244,7 +249,7 @@ export function AttendanceDayDrawer({ dayId, canEdit, locked, onClose, onChanged
             {tab === "penalties" ? <section><h3>Vi phạm trong ngày</h3><dl className="timesheet-drawer-facts"><div><dt>Đi muộn</dt><dd>{detail.lateMinutes} phút</dd></div><div><dt>Về sớm</dt><dd>{detail.earlyMinutes} phút</dd></div><div><dt>Chấm công</dt><dd>{STATUS_LABELS[detail.status]}</dd></div></dl><p>Tiền phạt và công phạt chưa được cấu hình.</p></section> : null}
             {tab === "calculation" ? <section className={styles.calculation}>
               <h3>1. Ca làm việc được áp dụng</h3><p>{detail.shift ? `${detail.shift.code} — ${detail.shift.name} (${minuteToTime(detail.shift.startMinute)} – ${minuteToTime(detail.shift.endMinute)})` : "Không có ca làm việc"}</p>
-              <h3>2. {detail.flags.includes("scheduled_auto_attendance") ? "Giờ tự động theo phân ca" : "Chốt vân tay được ghi nhận"}</h3><p>{detail.checkIn ? `${vnParts(detail.checkIn).time} ${displayDate(vnParts(detail.checkIn).date)}` : "Chưa có giờ vào"} – {detail.checkOut ? `${vnParts(detail.checkOut).time} ${displayDate(vnParts(detail.checkOut).date)}` : "Chưa có giờ ra"}</p>
+              <h3>2. {detail.flags.includes("scheduled_auto_attendance") ? "Giờ tự động theo phân ca" : "Chốt vân tay được ghi nhận"}</h3><p>{detail.checkIn ? `${clock(detail.checkIn)} ${displayDate(vnParts(detail.checkIn).date)}` : "Chưa có giờ vào"} – {detail.checkOut ? `${clock(detail.checkOut)} ${displayDate(vnParts(detail.checkOut).date)}` : "Chưa có giờ ra"}</p>
               <h3>3. Kết quả tính công</h3><p>Số giờ: {hours(detail.workedMinutes)} · Số công: {detail.workUnits} · Công nghỉ có lương: {leaveBreakdown?.leavePaidUnits ?? detail.paidLeaveUnits} · Công lễ: {leaveBreakdown?.holidayUnits ?? 0}</p><p>Đi muộn: {detail.lateMinutes} phút · Về sớm: {detail.earlyMinutes} phút</p>
               <p>Cập nhật {vnParts(detail.calculatedAt).time} {displayDate(vnParts(detail.calculatedAt).date)} · {SOURCE_LABELS[detail.lastChangeSource] ?? detail.lastChangeSource}</p>
               {detail.flags.length ? <p>{detail.flags.includes("adjusted") ? "Có sửa tay đang áp dụng. " : ""}{detail.flags.includes("needs_explanation") ? "Cần giải trình chấm công." : ""}</p> : null}
@@ -257,7 +262,7 @@ export function AttendanceDayDrawer({ dayId, canEdit, locked, onClose, onChanged
                   const local = vnParts(punch.punchTime);
                   return (
                     <li key={punch.punchTime}>
-                      <strong>{local.time}</strong>
+                      <strong>{clock(punch.punchTime)}</strong>
                       <span>
                         {local.date !== detail.workDate ? `${displayDate(local.date).slice(0, 5)} · ` : ""}
                         {punch.source === "machine"
@@ -294,7 +299,7 @@ export function AttendanceDayDrawer({ dayId, canEdit, locked, onClose, onChanged
                     </div>
                     <p>
                       {[
-                        item.punchesSet ? `Vào ${item.checkIn ? vnParts(item.checkIn).time : "--"}, ra ${item.checkOut ? vnParts(item.checkOut).time : "--"}` : null,
+                        item.punchesSet ? `Vào ${item.checkIn ? clock(item.checkIn) : "--"}, ra ${item.checkOut ? clock(item.checkOut) : "--"}` : null,
                         item.workUnits !== null ? `Công ${item.workUnits}` : null,
                         item.status ? STATUS_LABELS[item.status] : null
                       ]

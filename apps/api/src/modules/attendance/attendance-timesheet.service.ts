@@ -297,6 +297,8 @@ export class AttendanceTimesheetService {
       to,
       today,
       display: policy.timesheetDisplay,
+      // AT-50 Định dạng thời gian.
+      timeFormat: policy.timeFormat,
       // AT-41: Tách dòng chấm công, shown on the Chi tiết tab.
       split: splitModes,
       // AT-57: 1Office "Tiến trình tính công: x%" under the board title.

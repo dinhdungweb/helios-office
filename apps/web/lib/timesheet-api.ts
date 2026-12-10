@@ -97,6 +97,8 @@ export type Timesheet = {
   today: string;
   // AT-41 "Hiển thị trên bảng chấm công" from the attendance policy.
   display?: TimesheetDisplaySetting;
+  // AT-50 Định dạng thời gian.
+  timeFormat?: "24h" | "12h";
   // AT-41: whether this viewer may edit days (permission, or an allowed department head).
   access?: { edit: boolean };
   split?: Array<"department_position" | "contract" | "salary">;
