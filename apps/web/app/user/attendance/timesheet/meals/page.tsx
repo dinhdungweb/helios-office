@@ -39,7 +39,7 @@ export default async function MealAttendancePage({searchParams}:{searchParams:Pr
         const count=!c?0:mode==="shift"?c.shift:mode==="overtime"?c.overtime:c.shift+c.overtime;
         return {date:cell.date,shown,count,value:cell.meal?.[mode]??null,absent:!!c?.absent,issue:cell.meal?.issue};
       });
-      return {id:row.employee.id,code:row.employee.code,name:row.employee.fullName,department:row.employee.department.name,position:row.employee.position?.name??"--",cells,count:cells.reduce((s,c)=>s+(c.shown?c.count:0),0),standardUnits:row.aggregates?.standardUnits??null,total:row.mealTotals?row.mealTotals[mode]:cells.some(c=>c.issue&&c.value===null)?null:round(cells.reduce((s,c)=>s+(c.value??0),0))};
+      return {id:row.employee.id+(row.segment?.from??""),code:row.employee.code,name:row.employee.fullName+(row.segment?` (${row.segment.from} – ${row.segment.to})`:""),department:row.employee.department.name,position:row.employee.position?.name??"--",cells,count:cells.reduce((s,c)=>s+(c.shown?c.count:0),0),standardUnits:row.aggregates?.standardUnits??null,total:row.mealTotals?row.mealTotals[mode]:cells.some(c=>c.issue&&c.value===null)?null:round(cells.reduce((s,c)=>s+(c.value??0),0))};
     });
   }else if(templateResult&&!templateResult.ok)error=templateResult.error;
   else if(company?.source==="api"){

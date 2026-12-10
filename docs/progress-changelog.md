@@ -1,5 +1,10 @@
 # Progress Changelog
 
+## 10/12 16h — AT-26/27/36: bổ sung chi tiết form mẫu bảng công
+
+Worktree riêng `../helios-office-at26-form`, nhánh `feat/AT-26-form-completion`, nền b31183c; không sửa source root/at38 đang có các thay đổi khác. Safari Trial/Admin kiểm tra trực tiếp form 2 tab, đối tượng (thuộc/không thuộc, nhóm OR), danh mục 26 cột, 7 bảng công thức, 9 kiểu tách dòng, làm tròn, hiển thị, ngưỡng ngày/năm và ghi chú. Đã triển khai nhóm điều kiện DB/DTO/guard/audit, lọc roster, 26 cột dựa nguồn có thật, 6 trường Cài đặt khác, 3 cách tách theo lịch sử, công thức 3 nguồn bổ sung từ đơn duyệt/log với từ khóa tối thiểu; không đổi công gốc/payroll hoặc chặn duyệt tăng ca. Không tạo dữ liệu Trial/production. QA riêng DB helios_at26_form_qa_20261210, API4160/web3160 Redis13: tạo mẫu QA AT26 form 1012, nhóm HCNS/SRG OR Product, lưu 0.25/giờ tổng/50%/200h/ghi chú, report 5 nhân sự và reload edit giữ đúng DB. Phạm vi còn thiếu: 5 cách tách dòng lịch sử, các từ khóa engine Trial chưa có nguồn, SUMIFS/range tùy ý, phân bổ công chuẩn tháng khi tách, ghi chú rich text; không coi là đạt toàn bộ Trial. Xem báo cáo test-reports/2026-12-10-attendance-template-form-expansion.md.
+
+
 ## 10/12 — Hoàn thiện điều hướng và công cụ bảng Chấm công (AT-16/26/36/37/38)
 
 Đã đối chiếu từng trang Trial/Admin trong Safari theo báo cáo audit, triển khai luồng tương đương bằng component Helios: bảng quản trị có chọn mẫu và lịch compact; bảng mẫu có sort/chọn cột/lọc đối tượng tại header, tìm người xem và chuyển mẫu trong báo cáo; Công ăn mở cài đặt chấm công và ghi rõ tổng trang; Tự động có lọc header/sort/chọn cột. Sort server trước phân trang, giữ scope và quyền; không thay DB/engine.

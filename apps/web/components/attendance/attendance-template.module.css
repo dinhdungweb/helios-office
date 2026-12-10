@@ -91,3 +91,17 @@
 .paging>details{flex:0 0 auto}
 
 .viewerSearch{max-width:324px;margin-bottom:10px}.viewerSearch span{font-size:12px;color:var(--color-text-secondary)}.body .viewerSearch input{min-height:36px}
+
+.conditionBuilder{display:grid;gap:12px;max-width:550px}
+.conditionBuilder>strong{color:var(--color-accent-primary);font-weight:600}
+.conditionGroup{display:grid;gap:12px;padding:12px;border:1px solid var(--color-border-subtle);border-radius:var(--radius-sm)}
+.conditionLine{display:grid;gap:6px;min-width:0}
+.conditionHeading{display:flex;align-items:center;gap:8px}
+.conditionHeading>span{flex:1}
+.conditionHeading>div{min-width:140px}
+.conditionActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.conditionActions>div{min-width:180px}
+.orLabel{font-size:12px;font-weight:600;color:var(--color-accent-primary)}
+.fieldHelp{font-size:12px;color:var(--color-text-secondary);line-height:1.5;margin:4px 0}
+.workspace .rosterFilter{display:grid;max-width:550px;gap:12px;grid-template-columns:minmax(0,1fr)}
+.workspace .rosterFilter>button{justify-self:start}

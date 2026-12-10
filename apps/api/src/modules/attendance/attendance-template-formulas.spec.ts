@@ -45,3 +45,22 @@ describe("template formula evaluation",()=>{
   expect(result.month.STANDARD).toBe(3);expect(result.days[0].meal?.total).toBe(2);expect(result.days[1].values).toBeNull();
  });
 });
+
+describe("approved request and punch formula scopes",()=>{
+ it("aggregates actual source records even without an AttendanceDay",()=>{
+  const base={kind:"column" as const,result:"number" as const,label:"QA",personal:false,company:true,description:""};
+  const rows=compileTemplateFormulas([
+   {...base,scope:"MEETINGS",key:"COMPANY_MINUTES",expression:"IF(HAS_SALARY=1,APPROVED_MINUTE,0)"},
+   {...base,scope:"MONTH",key:"ABSENCE_MINUTES",expression:"SUM(MEETINGS!COMPANY_MINUTES)"},
+   {...base,scope:"MONTH",key:"TRIP_DAYS",expression:"SUM(MISSIONS!ROW_COUNT)"},
+   {...base,scope:"MONTH",key:"PUNCH_COUNT",expression:"SUM(CHECKINOUTS!ROW_COUNT)"}
+  ]);
+  const date="2026-12-01";
+  const report=evaluateTemplateFormulas(rows,[{date,source:null}],[date],undefined,{},new Map([[date,{MEETINGS:[{HAS_SALARY:1,APPROVED_MINUTE:120},{HAS_SALARY:0,APPROVED_MINUTE:45}],MISSIONS:[{ROW_COUNT:1}],CHECKINOUTS:[{ROW_COUNT:1},{ROW_COUNT:1}]}]]));
+  expect(report.month).toMatchObject({ABSENCE_MINUTES:120,TRIP_DAYS:1,PUNCH_COUNT:2});
+  expect(report.issues).toEqual([]);
+ });
+ it("does not permit overriding calculated attendance fields on a source-only table",()=>{
+  expect(()=>compileTemplateFormulas([{scope:"MEETINGS",kind:"column",key:"CAL_WORKDAY",label:"QA",expression:"1",result:"number",personal:false,company:false,description:""}])).toThrow("đã được hệ thống sử dụng");
+ });
+});

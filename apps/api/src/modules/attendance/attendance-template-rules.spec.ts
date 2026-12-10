@@ -1,4 +1,4 @@
-import {attendanceTemplateBounds,attendanceTemplateSubjects} from "./attendance-template-rules";
+import {attendanceTemplateBounds,attendanceTemplateSubjects,attendanceTemplateSubjectsForPeriod} from "./attendance-template-rules";
 describe("attendance template cycles",()=>{
   const effectiveFrom=new Date("2026-01-01"),effectiveTo=null;
   it("uses end of month safely in February",()=>{
@@ -18,4 +18,18 @@ describe("attendance template subjects",()=>{
     expect(attendanceTemplateSubjects({...base,subjectMode:"criteria"})).toEqual({AND:[{departmentId:{in:["d"]}},{positionId:{in:["p"]}}]});
     expect(attendanceTemplateSubjects({...base,subjectMode:"criteria",matchMode:"or"})).toEqual({OR:[{departmentId:{in:["d"]}},{positionId:{in:["p"]}}]});
   });
+});
+
+describe("grouped template subjects",()=>{
+ const base={subjectMode:"criteria",matchMode:"and",employeeIds:[],departmentIds:[],positionIds:[],jobTitleIds:[]};
+ it("supports (department AND position) OR excluded title",()=>{
+  const criteriaGroups=[{conditions:[{field:"department",operator:"in",ids:["d"]},{field:"position",operator:"in",ids:["p"]}]},{conditions:[{field:"jobTitle",operator:"notIn",ids:["j"]}]}];
+  expect(attendanceTemplateSubjects({...base,criteriaGroups})).toEqual({OR:[{AND:[{departmentId:{in:["d"]}},{positionId:{in:["p"]}}]},{AND:[{OR:[{jobTitleId:null},{NOT:{jobTitleId:{in:["j"]}}}]}]}]});
+ });
+ it("keeps secondary department selection period scoped inside each group",()=>{
+  const criteriaGroups=[{conditions:[{field:"department",operator:"in",ids:["d"]},{field:"position",operator:"in",ids:["p"]}]}];
+  const where=attendanceTemplateSubjectsForPeriod({...base,criteriaGroups,includeSecondary:true},"2026-12-01","2026-12-31");
+  expect(where).toEqual({OR:[{AND:[{OR:[{departmentId:{in:["d"]}},{payrollSecondaryAssignments:{some:{departmentId:{in:["d"]},startsOn:{lte:new Date("2026-12-31")},OR:[{endsOn:null},{endsOn:{gte:new Date("2026-12-01")}}]}}}]},{positionId:{in:["p"]}}]}]});
+ });
+ it("fails closed for malformed stored group",()=>expect(attendanceTemplateSubjects({...base,criteriaGroups:[{conditions:[]}]})).toEqual({id:{in:[]}}));
 });

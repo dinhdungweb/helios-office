@@ -2417,6 +2417,13 @@ model AttendanceTemplate {
   calculationFrom String?
   formulaRows Json @default("[]")
   standardRules Json @default("[]")
+  criteriaGroups Json @default("[]")
+  splitMode String @default("none")
+  roundingStep Float @default(0)
+  displayMode String @default("default")
+  overtimeDailyLimit String @default("default")
+  overtimeAnnualLimit Int?
+  reportNote String @default("")
   mealShiftFormula String @default("0")
   mealOvertimeFormula String @default("0")
   description     String   @default("")

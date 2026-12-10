@@ -19,7 +19,7 @@ export class AttendanceTemplateStatusDto {
   @IsBoolean() active!:boolean;
 }
 export class AttendanceTemplateFormulaDto {
-  @IsIn(["SHIFTS","DATES","OVERTIMES","MONTH"]) scope!:"SHIFTS"|"DATES"|"OVERTIMES"|"MONTH";
+  @IsIn(["SHIFTS","DATES","OVERTIMES","MEETINGS","MISSIONS","CHECKINOUTS","MONTH"]) scope!:"SHIFTS"|"DATES"|"OVERTIMES"|"MEETINGS"|"MISSIONS"|"CHECKINOUTS"|"MONTH";
   @IsIn(["formula","column","constant"]) kind!:"formula"|"column"|"constant";
   @Matches(/^[A-Z][A-Z0-9_]{0,39}$/) key!:string;
   @IsString() @MinLength(1) @MaxLength(200) label!:string;
@@ -35,6 +35,14 @@ export class AttendanceTemplateStandardDto {
   @IsString() @MaxLength(500) expression!:string;
   @IsArray() @ArrayMaxSize(500) @IsString({each:true}) departmentIds!:string[];
   @IsArray() @ArrayMaxSize(500) @IsString({each:true}) positionIds!:string[];
+}
+export class AttendanceTemplateConditionDto {
+  @IsIn(["department","position","jobTitle"]) field!:"department"|"position"|"jobTitle";
+  @IsIn(["in","notIn"]) operator!:"in"|"notIn";
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(500) @IsString({each:true}) ids!:string[];
+}
+export class AttendanceTemplateConditionGroupDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(12) @ValidateNested({each:true}) @Type(()=>AttendanceTemplateConditionDto) conditions!:AttendanceTemplateConditionDto[];
 }
 export class AttendanceTemplateDto {
   @IsString() @MinLength(1) @MaxLength(200) name!: string;
@@ -57,6 +65,13 @@ export class AttendanceTemplateDto {
   @IsOptional() @Matches(/^20\d{2}-(0[1-9]|1[0-2])$/) calculationFrom?:string|null;
   @IsOptional() @IsArray() @ArrayMaxSize(100) @ValidateNested({each:true}) @Type(()=>AttendanceTemplateFormulaDto) formulaRows?:AttendanceTemplateFormulaDto[];
   @IsOptional() @IsArray() @ArrayMaxSize(100) @ValidateNested({each:true}) @Type(()=>AttendanceTemplateStandardDto) standardRules?:AttendanceTemplateStandardDto[];
+  @IsOptional() @IsArray() @ArrayMaxSize(20) @ValidateNested({each:true}) @Type(()=>AttendanceTemplateConditionGroupDto) criteriaGroups?:AttendanceTemplateConditionGroupDto[];
+  @IsOptional() @IsIn(["none","organization","position_salary","contract"]) splitMode?:string;
+  @IsOptional() @IsIn([0,0.125,0.25,0.5,1]) roundingStep?:number;
+  @IsOptional() @IsIn(["default","work_total","work_shift","hours_total","hours_shift"]) displayMode?:string;
+  @IsOptional() @IsIn(["default","standard","weekly","hazardous"]) overtimeDailyLimit?:string;
+  @IsOptional() @IsIn([200,300]) overtimeAnnualLimit?:number|null;
+  @IsOptional() @IsString() @MaxLength(4000) reportNote?:string;
   @IsString() @MaxLength(500) mealShiftFormula!: string;
   @IsString() @MaxLength(500) mealOvertimeFormula!: string;
   @IsString() @MaxLength(4000) description!: string;

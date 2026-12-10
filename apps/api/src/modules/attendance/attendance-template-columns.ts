@@ -1,10 +1,10 @@
 export const ATTENDANCE_TEMPLATE_COLUMNS = [
-  {key:"department",label:"Phòng ban"},{key:"departmentParent",label:"Phòng ban cha"},{key:"departmentFull",label:"Phòng ban đầy đủ"},
-  {key:"jobTitle",label:"Chức vụ"},{key:"position",label:"Vị trí"},{key:"dates",label:"Ngày chấm công"},
+  {key:"department",label:"Phòng ban"},{key:"departmentDetail",label:"Phòng ban chi tiết"},{key:"departmentParent",label:"Phòng ban cha"},{key:"departmentFull",label:"Phòng ban đầy đủ"},
+  {key:"company",label:"Công ty"},{key:"branch",label:"Chi nhánh"},{key:"jobTitle",label:"Chức vụ"},{key:"position",label:"Vị trí"},{key:"workplace",label:"Nơi làm việc"},{key:"dates",label:"Ngày chấm công"},
   {key:"lateDays",label:"Đi muộn"},{key:"earlyDays",label:"Về sớm"},{key:"missingDays",label:"Quên chốt"},
-  {key:"absentDays",label:"Nghỉ không lý do"},{key:"daysOff",label:"Nghỉ"},{key:"workUnits",label:"Công ca"},
-  {key:"overtimeHours",label:"Làm thêm"},{key:"mealUnits",label:"Công ăn"},{key:"totalUnits",label:"Công tổng"},
-  {key:"standardUnits",label:"Công chuẩn"},{key:"actualUnits",label:"Công thực tế"},{key:"workedHours",label:"Giờ thực tế"}
+  {key:"absentDays",label:"Nghỉ không lý do"},{key:"daysOff",label:"Nghỉ"},{key:"compensatoryUnits",label:"Nghỉ bù"},{key:"workUnits",label:"Công ca"},{key:"annualLeaveUnits",label:"Nghỉ phép"},
+  {key:"overtimeHours",label:"Làm thêm (giờ)"},{key:"overtimeUnits",label:"Tăng ca (công)"},{key:"mealUnits",label:"Công ăn"},{key:"totalUnits",label:"Công tổng"},
+  {key:"standardUnits",label:"Công chuẩn"},{key:"actualUnits",label:"Công thực tế"},{key:"workedHours",label:"Giờ thực tế"},{key:"scheduledShiftCount",label:"Phân ca (số ca)"}
 ] as const;
 export const DEFAULT_ATTENDANCE_TEMPLATE_COLUMNS = ["department","position","dates","totalUnits"];
 export type TemplateViewerRule={employeeId:string;mode:"all"|"company"|"branch"|"department"};
