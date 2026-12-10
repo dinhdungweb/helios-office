@@ -1,5 +1,9 @@
 # Progress Changelog
 
+## 2026-12-10 — AT-26/27/37/38: sửa sai lệch UI còn lại
+
+Đã mở lại Trial/Admin/Safari từng trang và xác nhận bản09/12 đã lên Office. Sửa header search/list tabs/paging/columns/density, form550px/control48px/section/công thức/roster, toolbar Công ăn/Tự động, bộ chọn tháng compact và hai tab báo cáo mẫu. QA3150/4150: tìm1mẫu, thay roster trong nháp rồi hủy, lọc phòng ban, menu/lịch/Escape, meal1/0/1,100/150%, tab chi tiết giữ mẫu/tháng. Web-only, không API/DB/engine. Chưa đóng nghiệp vụ partial; [phạm vi và QA](test-reports/2026-12-10-attendance-visual-parity.md). Đang chốt check/release, chưa xác nhận live10/12.
+
 File này dùng để theo dõi tiến độ triển khai Helios Office: đã làm gì, đang ở trạng thái nào, còn phần nào cần làm tiếp.
 
 ## 2026-12-09 — AT-26/27: khảo sát lại, ưu tiên trang mẫu bảng công

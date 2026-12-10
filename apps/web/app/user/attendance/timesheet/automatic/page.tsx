@@ -1,3 +1,4 @@
+import {AttendancePageSearch} from "@/components/attendance/attendance-page-search";
 import { UserFrame } from "@/components/user/user-frame";
 import { StateBlock } from "@/components/ui/primitives";
 import { AutomaticAttendanceBoard } from "@/components/attendance/automatic-attendance-board";
@@ -11,7 +12,7 @@ export default async function AutomaticAttendancePage({ searchParams }: { search
   const user = await getCurrentSessionUserOrSignOut();
   const canManage = user?.account?.adminRole === "system_admin" || Boolean(user?.account?.effectivePermissionKeys?.includes("permission.attendance-timesheets.manage"));
   const [data, options] = await Promise.all([listAutomaticAttendance(query), canManage ? automaticAttendanceOptions() : Promise.resolve(null)]);
-  return <UserFrame activeModule="attendance" sidebarItem="timesheet" title="Danh sách nhân sự được tự động chấm công">
+  return <UserFrame activeModule="attendance" sidebarItem="timesheet" title="Danh sách nhân sự được tự động chấm công" search={<AttendancePageSearch q={query.q??""} hidden={{from:query.from??"",to:query.to??"",departmentId:query.departmentId??"",jobTitleId:query.jobTitleId??"",match:query.match}}/>}>
     {data.ok && (!options || options.ok) ? <AutomaticAttendanceBoard key={JSON.stringify(query)} data={data.data} people={options?.ok ? options.data : []} canManage={canManage} query={query} /> :
       <main className={styles.page}><StateBlock tone="error" title={!data.ok ? data.error : options && !options.ok ? options.error : "Không tải được dữ liệu"} /></main>}
   </UserFrame>;

@@ -1,5 +1,13 @@
 # Survey Trial 09/12/2026 — AT-26/27/36/37/38
 
+## Release follow-up `a84c75c` — 09/12, 18:05 onward
+
+The final small correction removes the vertical border-spacing gap above the sticky header of automatic-attendance creation. Safari QA with16draftrows at100%/150% confirms that scrolled inputs no longer show above the header; Update/Cancel remain visible. Webpack production build and strict feature audit pass. GitNexus staged check: LOW,2files,0affected processes, complete result.
+
+Additional Safari QA at200%: template general/formula tabs retain the fixed action bar, date picker fits the visible viewport, formula table scrolls locally. Canceled without creating a template and restored100%zoom. Trial template550 was reopened through right-click→Sửa and both tabs reviewed again; canceled without saving. Its display selector offers: Hiển thị theo công; Công theo ca + làm thêm; Công theo ca; Hiển thị theo giờ; Giờ theo ca + làm thêm; Giờ theo ca, alongside the inherited Theo cài đặt chung. These advanced modes remain an explicit gap, not a working UI promise.
+
+Published commits: `efaeda9` (main implementation), `a84c75c` (header CSS). The deployment timer must finish its isolated quality/build pipeline before switching production; old candidates are discarded when main advances. Public API probe at18:10 still404for the new bulk-status route, health DB/Redis/worker up. Production acceptance is pending at this record; do not mark items done.
+
 ## Re-survey, page 1 first — 09/12, 16:30–17:35
 
 This pass concentrates on **Bảng chấm công → mẫu → tạo/sửa → báo cáo mẫu**, before the other two new pages. Trial Admin in Safari, existing sample edit `ID=550`; drafts canceled, no Trial business writes.

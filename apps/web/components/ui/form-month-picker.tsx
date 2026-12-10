@@ -8,13 +8,14 @@ import { useFloatingMenu } from "@/components/ui/form-controls";
 const months = Array.from({ length: 12 }, (_, index) => String(index + 1).padStart(2, "0"));
 
 export function FormMonthPicker({
-  label, currentYear, value, onChange, disabled, required = true
-}: { label: string; currentYear: number; value: string; onChange: (value: string) => void; disabled?: boolean; required?: boolean }) {
+  label, currentYear, value, onChange, disabled, required = true, compact = false
+}: { label: string; currentYear: number; value: string; onChange: (value: string) => void; disabled?: boolean; required?: boolean; compact?: boolean }) {
   const [year, setYear] = useState(currentYear);
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
+  const compactTrigger = useRef<HTMLButtonElement>(null);
   const id = useId();
   useFloatingMenu(open, root, menu, 300);
 
@@ -34,16 +35,16 @@ export function FormMonthPicker({
   }
 
   return (
-    <div className="form-field form-month-picker" ref={root} onKeyDown={(event) => {
+    <div className={`form-field form-month-picker${compact ? " is-compact" : ""}`} ref={root} onKeyDown={(event) => {
       if (event.key === "Escape" && open) {
         event.preventDefault();
         event.stopPropagation();
         setOpen(false);
-        field.current?.focus();
+        (field.current ?? compactTrigger.current)?.focus();
       }
     }}>
-      <label htmlFor={id}>{label}</label>
-      <div className="form-month-picker-input">
+      {!compact && <label htmlFor={id}>{label}</label>}
+      {compact ? <button ref={compactTrigger} className="form-month-picker-trigger" type="button" aria-label={label} aria-expanded={open} aria-controls={`${id}-calendar`} disabled={disabled} onClick={() => { if (open) setOpen(false); else showPicker(); }}><CalendarBlank size={16} aria-hidden="true"/><span>{label}</span></button> : <div className="form-month-picker-input">
         <FormInput id={id} ref={field} value={value} placeholder="mm/yyyy" maxLength={7} disabled={disabled} required={required}
           pattern="(0[1-9]|1[0-2])/(20[0-9]{2}|2100)" onChange={(event) => onChange(event.target.value)}
           onClick={showPicker} />
@@ -51,7 +52,7 @@ export function FormMonthPicker({
           disabled={disabled} onClick={() => { if (open) setOpen(false); else showPicker(); }}>
           <CalendarBlank size={18} aria-hidden="true" />
         </button>
-      </div>
+      </div>}
       {open && (
         <div className="form-date-menu employee-date-menu form-menu-floating is-below" ref={menu} id={`${id}-calendar`}
           role="group" aria-label="Lịch chọn tháng">
@@ -73,7 +74,7 @@ export function FormMonthPicker({
                   className={selected ? "is-active" : undefined} onClick={() => {
                     onChange(next);
                     setOpen(false);
-                    field.current?.focus();
+                    (field.current ?? compactTrigger.current)?.focus();
                   }}>{Number(month)}</button>
               );
             })}
