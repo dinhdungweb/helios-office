@@ -35,6 +35,10 @@ Typecheck web,33UIpolicy, strict feature audit và webpack production build đ�
 
 Sau commit bbbd93d, thao tác chuột thật vào nút lịch rồi Escape tái hiện popup không đóng vì Safari không tự focus button. Bổ sung focus rõ ràng tại hai trigger (input mặc định và nút compact). Đã kiểm bằng tọa độ chuột: focus đến trigger, Escape đóng và trả đúng input/nút; cả hai chế độ đạt, không đổi tháng hoặc submit dữ liệu. GitNexus trước sửa: CRITICAL8caller/13flow đã nằm trong phạm vi component chung được cảnh báo. Chỉnh nốt vị trí hàng người xem và icon section theo Trial. Sau sửa, webpack/typecheck/33UIpolicy/audit strict/targetlint đều đạt.
 
+## Hậu kiểm dismiss và tệp XLSX
+
+Tiếp tục tái hiện Export không đóng khi click ngoài/Escape. Bổ sung hook riêng cho hai menu Export danh sách mẫu và Import tự động: click ngoài/Escape đóng, Escape trả focus summary, chọn thao tác cũng đóng. Safari đã kiểm cả3cách ở cả2menu. Tải thật và đọc độc lập ExcelJS: danh-sach-bang-cham-cong.xlsx có3hàng (header+2mẫu), mau-tu-dong-cham-cong.xlsx có1hàng/7header. Không upload hoặc ghi nghiệp vụ. Webpack/types/33UIpolicy/auditstrict/targetlint0warning đạt sau sửa; full lint0error81warningcũ. Detect cuốiCRITICAL4file10symbol21flow, đủ kết quả, đã cảnh báo/soát phạm vi web-only.
+
 ## Còn mở
 
 Chưa tương đương toàn bộ Trial: đủ từ khóa/cột/công thức/range, tách dòng/làm tròn giờ chốt/OT, cặp công ăn, checkout theo vị trí, các thao tác vận hành/chốt mẫu và GUI mọi vai trò. Không dùng việc sửa bố cục để đóng các item nghiệp vụ này.

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
+import {useAttendanceToolsMenu} from "./attendance-tools-menu";
 import {CaretLeft,CaretRight,Export,FileImport,GearSix,SlidersHorizontal} from "@/lib/icons";
 import { useRouter } from "next/navigation";
 import { Button, ModalDialog } from "@/components/ui/primitives";
@@ -25,6 +26,7 @@ export function AutomaticAttendanceBoard({ data, people, canManage, query }: { d
   const [message, setMessage] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [pending, startTransition] = useTransition();
+  const {ref:importMenu,onAction:importAction}=useAttendanceToolsMenu();
   const [deleteIds, setDeleteIds] = useState<string[]>([]);
   const deletion = useRef<HTMLDialogElement>(null);
   const openedFromShortcut=useRef(false);
@@ -111,7 +113,7 @@ export function AutomaticAttendanceBoard({ data, people, canManage, query }: { d
       <div className={styles.actions}>
         {canManage&&selected.length>0&&<Button variant="text" onClick={()=>askDelete(selected)}>Xóa ({selected.length})</Button>}
         <Button variant="text" className={sub.toolButton} onClick={()=>void exportRows()}><Export size={16} aria-hidden="true"/>{selected.length?"Export đã chọn":"Export"}</Button>
-        {canManage&&<><details name="automatic-tools" className={styles.importMenu}><summary><FileImport size={16} aria-hidden="true"/>Import</summary><div><button type="button" onClick={()=>importInput.current?.click()}>Chọn file Excel</button><button type="button" onClick={()=>void exportRows(true)}>Tải file mẫu</button></div></details><input ref={importInput} type="file" accept=".xlsx" hidden onChange={event=>{const file=event.target.files?.[0];event.target.value="";if(file)void importWorkbook(file);}}/></>}
+        {canManage&&<><details ref={importMenu} name="automatic-tools" className={styles.importMenu} onClick={importAction}><summary><FileImport size={16} aria-hidden="true"/>Import</summary><div><button type="button" onClick={()=>importInput.current?.click()}>Chọn file Excel</button><button type="button" onClick={()=>void exportRows(true)}>Tải file mẫu</button></div></details><input ref={importInput} type="file" accept=".xlsx" hidden onChange={event=>{const file=event.target.files?.[0];event.target.value="";if(file)void importWorkbook(file);}}/></>}
         <Link className={sub.toolButton} href="/user/attendance/settings/shifts"><GearSix size={16} aria-hidden="true"/>Cài đặt</Link>
       </div>
     </div>
