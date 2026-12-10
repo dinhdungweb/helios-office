@@ -42,3 +42,15 @@ Tiếp tục tái hiện Export không đóng khi click ngoài/Escape. Bổ sung
 ## Còn mở
 
 Chưa tương đương toàn bộ Trial: đủ từ khóa/cột/công thức/range, tách dòng/làm tròn giờ chốt/OT, cặp công ăn, checkout theo vị trí, các thao tác vận hành/chốt mẫu và GUI mọi vai trò. Không dùng việc sửa bố cục để đóng các item nghiệp vụ này.
+
+## Kiểm tra hồi quy API ngày10/12
+
+Chạy lại với CI và múi giờ Asia/Ho_Chi_Minh: 125 bộ/1.005 unit test và 17 bộ/107 e2e test đều đạt. Việc đổi ngày từ09/12 sang10/12 không gây lỗi trong bộ kiểm thử hiện có. Không sửa nguồn API.
+
+Hậu kiểm Office Safari09:37: đăng nhập Admin bằng tài khoản đã lưu, mở danh sách0mẫu; vẫn thấy tìm kiếm dưới tab và nút Thêm mới của bản cũ. Public login không cache, BuildID `rwKL7QgG4IsmlCO-zB1P6`; health DB/Redis/worker đều up. Chưa xác nhận bản9efae47 trên production tại thời điểm này.
+
+## Production ngày10/12 — đã phát hành, đang hậu kiểm
+
+DEPLOY_OK **09:52:48 +07**, SHA `9efae470e049d59110bc4cd03955527b19b74bc1`. Đọc trực tiếp revision trong cả API/web/worker đều khớp. Lint VPS0lỗi/81cảnh báo. BuildID `xt-9HXKSgeVCp0-HpMWuL`, health09:58 DB/Redis/worker up. Phiên SSH người dùng đã mở trong terminal IDE, không đổi xác thực aaPanel hoặc SSH.
+
+Đã thấy trực tiếp Tự động trên Office: header search, toolstrip và empty state mới, menu Import mở hai tác vụ. Hậu kiểm thao tác còn đang chốt vì Safari bị chuyển trang trong lúc kiểm; đã hỏi giữ cửa sổ3–5phút. Không xem việc marker/health khớp là thay thế cho QA giao diện; không ghi nghiệp vụ production.

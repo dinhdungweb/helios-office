@@ -12,6 +12,13 @@ function setup(){
 describe("attendance template scope and report",()=>{
  beforeEach(()=>jest.useFakeTimers().setSystemTime(new Date("2026-12-09T10:00:00+07:00")));
  afterEach(()=>jest.useRealTimers());
+ it("filters visible templates by subject before pagination and sorts the full result",async()=>{
+  const {service,prisma}=setup();
+  await service.list(user,{subjectMode:"criteria",sort:"name",order:"asc",page:2,limit:10,status:"active"});
+  const base={AND:[{OR:[{createdById:"u"},{viewerIds:{has:"e"}}]},{},{subjectMode:"criteria"}]};
+  expect(prisma.attendanceTemplate.findMany).toHaveBeenCalledWith({where:{AND:[base,{active:true}]},skip:10,take:10,orderBy:[{name:"asc"},{id:"asc"}]});
+  expect(prisma.attendanceTemplate.count).toHaveBeenCalledWith({where:{AND:[base,{active:true}]}});
+ });
  it("allows viewer to read but not edit another account's template",async()=>{
   const {service,prisma}=setup();
   await expect(service.update(user,"t",{} as never)).rejects.toThrow("Chỉ người tạo");

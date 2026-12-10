@@ -11,7 +11,8 @@ import { lockPeriodAction, resolveFeedbackAction, setConfirmationWindowAction, u
 import { recalculateAttendanceAction } from "@/lib/shift-actions";
 import type { AttendancePeriod, TimesheetCell, TimesheetData, TimesheetRow } from "@/lib/timesheet-api";
 import { CaretDown, CaretLeft, CaretRight, Check, Clock, Eye, Export, FileImport, GearSix, Lock, Reload, Plus } from "@/lib/icons";
-import { TimesheetDetails, TimesheetMonthControl, TimesheetSearch } from "./timesheet-controls";
+import {FormMonthPicker} from "@/components/ui/form-month-picker";
+import { TimesheetDetails, TimesheetSearch } from "./timesheet-controls";
 import styles from "./timesheet.module.css";
 
 const WEEKDAY_LABELS = ["", "T2", "T3", "T4", "T5", "T6", "T7", "CN"];
@@ -222,10 +223,10 @@ function PeriodBadge({ period }: { period: AttendancePeriod }) {
   return period.status === "locked" ? <span className="timesheet-period is-locked">Đã chốt</span> : <span className="timesheet-period">Đang mở</span>;
 }
 
-type Props = { data: TimesheetData; canConfirm: boolean; canEdit: boolean; canLock: boolean; departmentId: string; q: string };
+type Props = { data: TimesheetData; canConfirm: boolean; canEdit: boolean; canLock: boolean; departmentId: string; q: string; templates?: {id:string;name:string}[] };
 
 // AT-16: monthly timesheet for the people in the viewer's scope (Công → Bảng chấm công).
-export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentId, q }: Props) {
+export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentId, q, templates=[] }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -308,10 +309,10 @@ export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentI
             <div><fieldset><legend>Hiển thị ô ngày</legend>
               <label><input type="radio" name="timesheet-display" checked={display === "units"} onChange={() => setDisplay("units")} />Số công</label>
               <label><input type="radio" name="timesheet-display" checked={display === "hours"} onChange={() => setDisplay("hours")} />Số giờ</label>
-            </fieldset></div>
+            </fieldset>{templates.length>0&&<><hr/><p className={styles.viewGroupLabel}>Bảng chấm công theo mẫu</p>{templates.map(template=><Link key={template.id} href={`/user/attendance/timesheet/boards?${new URLSearchParams({template:template.id,month:sheet.month,q,...(details?{tab:"detail"}:{})})}`}>{template.name}</Link>)}</>}<Link href="/user/attendance/timesheet/boards">Danh sách mẫu bảng công</Link></div>
           </details>
           <button className={styles.monthArrow} aria-label="Tháng trước" disabled={isNavigating} type="button" onClick={() => navigate({ month: shiftMonth(sheet.month, -1) })}><CaretLeft size={13} /></button>
-          <TimesheetMonthControl key={sheet.month} month={sheet.month} disabled={isNavigating} onChange={(month) => navigate({ month })} />
+          <FormMonthPicker compact label={`Tháng ${sheet.month.slice(5)}/${sheet.month.slice(0,4)}`} key={sheet.month} currentYear={Number(sheet.month.slice(0,4))} value={`${sheet.month.slice(5)}/${sheet.month.slice(0,4)}`} disabled={isNavigating} onChange={next=>{if(/^(0[1-9]|1[0-2])\/(20\d{2}|2100)$/.test(next))navigate({month:`${next.slice(3)}-${next.slice(0,2)}`});}}/>
           <button className={styles.monthArrow} aria-label="Tháng sau" disabled={isNavigating} type="button" onClick={() => navigate({ month: shiftMonth(sheet.month, 1) })}><CaretRight size={13} /></button>
           {canLock ? <button className={styles.action} type="button" onClick={() => setPeriodDialog(sheet.period.status === "locked" ? "unlock" : "lock")}>
             <Check size={15} aria-hidden="true" />{sheet.period.status === "locked" ? "Mở chốt" : "Chốt"}

@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
-import { pageArgs, paginated } from "../../common/pagination/list-query";
+import { pageArgs, paginated, sortArgs } from "../../common/pagination/list-query";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { ATTENDANCE_READ_PERMISSIONS, ATTENDANCE_SETUP_PERMISSION } from "./automatic-attendance.permissions";
 import { parseAutomaticDate } from "./automatic-attendance.service";
@@ -29,11 +29,11 @@ export class AttendanceTemplateService {
     return { OR: [{createdById:user.account?.id ?? ""},{viewerIds:{has:user.account?.employeeId ?? ""}}] };
   }
   async list(user: AuthenticatedUser, query: AttendanceTemplateQueryDto) {
-    const base: Prisma.AttendanceTemplateWhereInput = { AND: [this.visible(user), query.q ? {name:{contains:query.q,mode:"insensitive"}} : {}] };
+    const base: Prisma.AttendanceTemplateWhereInput = { AND: [this.visible(user), query.q ? {name:{contains:query.q,mode:"insensitive"}} : {}, query.subjectMode ? {subjectMode:query.subjectMode} : {}] };
     const where: Prisma.AttendanceTemplateWhereInput = { AND:[base,query.status && query.status !== "all" ? {active:query.status==="active"} : {}] };
     const {skip,take}=pageArgs(query);
     const [items,total,active,inactive] = await Promise.all([
-      this.prisma.attendanceTemplate.findMany({where,skip,take,orderBy:[{createdAt:"desc"},{id:"asc"}]}), this.prisma.attendanceTemplate.count({where}),
+      this.prisma.attendanceTemplate.findMany({where,skip,take,orderBy:[sortArgs(query,["name","subjectMode","fromDay","effectiveFrom","active","createdAt"] as const,"createdAt"),{id:"asc"}]}), this.prisma.attendanceTemplate.count({where}),
       this.prisma.attendanceTemplate.count({where:{AND:[base,{active:true}]}}),this.prisma.attendanceTemplate.count({where:{AND:[base,{active:false}]}})
     ]);
     const accounts = await this.prisma.userAccount.findMany({where:{id:{in:[...new Set(items.map(x=>x.createdById))]}},select:{id:true,employee:{select:{fullName:true}}}});

@@ -828,7 +828,7 @@ modules:
         api: ["GET /attendance/timesheets"]
         ui: /user/attendance/timesheet
         status: done
-        note: "Bảng chấm công quản trị tại /user/attendance/timesheet. 05/12/2026 đối chiếu Safari Trial trực tiếp: hai tab bảng/chi tiết, toolbar và phân trang trên, cột cố định và vị trí thật, popup năm tab, lịch/giờ dùng chung, responsive và bộ lọc phòng ban theo scope/tháng. Giữ tổng công, sửa tay, chốt, xác nhận, export và tính lại theo guard hiện có; trước ngày vào làm và ngày tương lai để trống, vắng x. 13 test API, typecheck/build/lint và Safari local đạt; xem docs/test-reports/2026-12-05-admin-timesheet-trial-ui.md. 08/12 đã sửa local AT-16/18: tách loại nghỉ thật/marker P-Ô-SIL-TS, công lễ/công nghỉ có lương, quỹ tháng từ ledger và popup vắng mặt có giờ/tính công. Safari NP15/VM03/VM09 và desktop605CSSpx đạt, không ghi nghiệp vụ; xem docs/test-reports/2026-12-08-timesheet-leave-display.md. Đã phát hành fdb9c11 lên VPS160 lúc17:47 ngày08/12 và xác nhận Safari production chỉ đọc. Mẫu/công thức tùy biến vẫn ở AT-26/27; chưa hỗ trợ Import bảng công/Chốt đơn/Thêm người thủ công."
+        note: "10/12 bổ sung bộ chọn mẫu đang áp dụng từ Xem theo và lịch tháng compact trên toolbar; QA Safari chuyển mẫu/tháng/tab đúng. Bảng chấm công quản trị tại /user/attendance/timesheet. 05/12/2026 đối chiếu Safari Trial trực tiếp: hai tab bảng/chi tiết, toolbar và phân trang trên, cột cố định và vị trí thật, popup năm tab, lịch/giờ dùng chung, responsive và bộ lọc phòng ban theo scope/tháng. Giữ tổng công, sửa tay, chốt, xác nhận, export và tính lại theo guard hiện có; trước ngày vào làm và ngày tương lai để trống, vắng x. 13 test API, typecheck/build/lint và Safari local đạt; xem docs/test-reports/2026-12-05-admin-timesheet-trial-ui.md. 08/12 đã sửa local AT-16/18: tách loại nghỉ thật/marker P-Ô-SIL-TS, công lễ/công nghỉ có lương, quỹ tháng từ ledger và popup vắng mặt có giờ/tính công. Safari NP15/VM03/VM09 và desktop605CSSpx đạt, không ghi nghiệp vụ; xem docs/test-reports/2026-12-08-timesheet-leave-display.md. Đã phát hành fdb9c11 lên VPS160 lúc17:47 ngày08/12 và xác nhận Safari production chỉ đọc. Mẫu/công thức tùy biến vẫn ở AT-26/27; chưa hỗ trợ Import bảng công/Chốt đơn/Thêm người thủ công."
         depends: [AT-11]
       - id: AT-17
         title: Chốt / mở chốt bảng công tháng
@@ -894,7 +894,7 @@ modules:
         phase: 5
         api: ["GET /attendance-templates", "GET /attendance-templates/options", "GET /attendance-templates/:id", "POST /attendance-templates", "POST /attendance-templates/status", "PATCH /attendance-templates/:id", "GET /attendance-templates/:id/report"]
         status: partial
-        note: "10/12 sửa tiếp visual parity qua Safari: header search, list/paging/cột, form/roster48px, section và hai tab báo cáo mẫu; QA nháp/hủy/100–150% đạt. Xem báo cáo2026-12-10-attendance-visual-parity. 09/12 khảo sát lại Trial/Safari theo từng trang: danh sách/chọn dòng/menu/trạng thái/nhân bản/XLSX, form nhãn nổi, cột/viewer modes/kiêm nhiệm/tháng tính lại, công chuẩn riêng11cách nối DB/API/scope/audit. QA lưu/mở lại240phút khớp nguồn và27công chuẩn,100/150%/menu/lịch đạt. Còn tách dòng/làm tròn giờ chốt/OT, đủ cột và công cụ vận hành báo cáo; xem docs/test-reports/2026-12-09-attendance-trial-survey.md. Không đồng nghĩa đã nghiệm thu production hoặc tương đương toàn bộ Trial."
+        note: "10/12 bổ sung sắp xếp server trước pagination, lọc đối tượng theo quyền, chọn cột, tìm người xem và chuyển mẫu báo cáo giữ kỳ/tab; Safari QA đạt. 10/12 sửa tiếp visual parity qua Safari: header search, list/paging/cột, form/roster48px, section và hai tab báo cáo mẫu; QA nháp/hủy/100–150% đạt. Xem báo cáo2026-12-10-attendance-visual-parity. 09/12 khảo sát lại Trial/Safari theo từng trang: danh sách/chọn dòng/menu/trạng thái/nhân bản/XLSX, form nhãn nổi, cột/viewer modes/kiêm nhiệm/tháng tính lại, công chuẩn riêng11cách nối DB/API/scope/audit. QA lưu/mở lại240phút khớp nguồn và27công chuẩn,100/150%/menu/lịch đạt. Còn tách dòng/làm tròn giờ chốt/OT, đủ cột và công cụ vận hành báo cáo; xem docs/test-reports/2026-12-09-attendance-trial-survey.md. Không đồng nghĩa đã nghiệm thu production hoặc tương đương toàn bộ Trial."
         depends: [AT-16]
       - id: AT-27
         title: Công thức chấm công tuỳ biến (cấp ca / ngày / tháng, từ khoá của engine)
@@ -965,14 +965,14 @@ modules:
         phase: 9
         ui: /user/attendance/timesheet/boards
         status: partial
-        note: "Menu nổi theo quyền hiện hành. Đang thay danh mục phòng ban bằng mẫu lưu DB và kỳ theo AT-26; còn công thức, cấu hình mở rộng và thao tác báo cáo."
+        note: "10/12 menu sắp xếp/chọn cột có lưu URL, bộ lọc header theo đối tượng, điều hướng chi tiết mẫu và cài đặt chấm công; QA Safari đạt. Menu nổi theo quyền hiện hành. Đang thay danh mục phòng ban bằng mẫu lưu DB và kỳ theo AT-26; còn công thức, cấu hình mở rộng và thao tác báo cáo."
         depends: [AT-16]
       - id: AT-37
         title: Báo cáo công ăn theo ngày và tháng
         phase: 9
         ui: /user/attendance/timesheet/meals
         status: partial
-        note: "10/12 đối chiếu lại toolbar/tab/grid, header search, tháng compact, cột công chuẩn và Export; QA ba tab1/0/1/150% đạt. Thay ngưỡng nhập tay bằng CAL_MEALDAY mặc định 0, cấu hình theo mẫu AT-26/27; báo cáo theo ca/làm thêm/tổng hợp. Không chuyển lương tự động."
+        note: "10/12 Cài đặt mở đúng chính sách chấm công, tổng trang có nhãn khi phân trang; QA Safari ba tab 1/0/1. 10/12 đối chiếu lại toolbar/tab/grid, header search, tháng compact, cột công chuẩn và Export; QA ba tab1/0/1/150% đạt. Thay ngưỡng nhập tay bằng CAL_MEALDAY mặc định 0, cấu hình theo mẫu AT-26/27; báo cáo theo ca/làm thêm/tổng hợp. Không chuyển lương tự động."
         depends: [AT-16, AT-27]
       - id: AT-38
         title: Quản lý lịch tự động chấm công
@@ -980,7 +980,7 @@ modules:
         api: ["GET /automatic-attendance", "GET /automatic-attendance/options", "POST /automatic-attendance", "POST /automatic-attendance/bulk-delete", "PATCH /automatic-attendance/:id", "DELETE /automatic-attendance/:id"]
         ui: /user/attendance/timesheet/automatic
         status: partial
-        note: "10/12 sửa toolbar/count/paging/filter nổi/header search/density theo Trial; Safari lọc phòng ban/menu sửa/readonly/Escape/hủy đạt. Đối chiếu Trial trực tiếp: danh sách nhân sự theo khoảng hiệu lực, form nhiều dòng, sửa ngày, xóa, tìm kiếm, Export. DB quy tắc độc lập, guard/scope/audit, nối engine không sửa ca hoặc log; khóa kỳ đã chốt. Import XLSX có mẫu và kiểm tra trước khi lưu; Safari QA tạo/sửa khoảng hiệu lực thành công, audit DB đúng. Có bộ lọc phòng ban/chức danh/VÀ/HOẶC và xóa hàng loạt atomic. Có cờ tự động cấp ca và scheduler. Còn đối chiếu kết quả Trial và checkout theo vị trí."
+        note: "10/12 chuyển bộ lọc nâng cao lên header, sắp xếp server đúng scope và trước pagination, chọn cột lưu URL, cài đặt chấm công; Safari lọc/reset/chọn cột đạt. 10/12 sửa toolbar/count/paging/filter nổi/header search/density theo Trial; Safari lọc phòng ban/menu sửa/readonly/Escape/hủy đạt. Đối chiếu Trial trực tiếp: danh sách nhân sự theo khoảng hiệu lực, form nhiều dòng, sửa ngày, xóa, tìm kiếm, Export. DB quy tắc độc lập, guard/scope/audit, nối engine không sửa ca hoặc log; khóa kỳ đã chốt. Import XLSX có mẫu và kiểm tra trước khi lưu; Safari QA tạo/sửa khoảng hiệu lực thành công, audit DB đúng. Có bộ lọc phòng ban/chức danh/VÀ/HOẶC và xóa hàng loạt atomic. Có cờ tự động cấp ca và scheduler. Còn đối chiếu kết quả Trial và checkout theo vị trí."
         depends: [AT-31]
 
 

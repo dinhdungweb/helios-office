@@ -86,3 +86,8 @@
 
 .generalFields :global(.form-switch){line-height:16px;min-height:16px}
 .workspace .body .generalFields .viewerRows{margin-top:-14px}.section>summary{display:flex;align-items:center;gap:8px;list-style:none}.section>summary::-webkit-details-marker{display:none}.section>summary::before{content:"";width:6px;height:6px;border-right:1px solid var(--color-accent-primary);border-bottom:1px solid var(--color-accent-primary);transform:rotate(-45deg);margin-left:4px}.section[open]>summary::before{transform:rotate(45deg);margin-top:-4px}
+
+.listTable th[hidden],.listTable td[hidden]{display:none!important}
+.paging>details{flex:0 0 auto}
+
+.viewerSearch{max-width:324px;margin-bottom:10px}.viewerSearch span{font-size:12px;color:var(--color-text-secondary)}.body .viewerSearch input{min-height:36px}

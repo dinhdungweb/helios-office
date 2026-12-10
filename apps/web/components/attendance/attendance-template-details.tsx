@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type {TemplateReport,TemplateStandardRule} from "@/lib/attendance-template-types";
 import styles from "./attendance-subreport.module.css";
 
@@ -6,14 +7,14 @@ const scopes={SHIFTS:"Ca (SHIFTS)",DATES:"Ngày (DATES)",OVERTIMES:"Làm thêm (
 const kinds={formula:"Công thức",column:"Cột mới",constant:"Hằng số"};
 const standards:Record<TemplateStandardRule["mode"],string>={cycle_sunday:"Số ngày trong bảng chấm công trừ chủ nhật",cycle_weekend:"Số ngày trong bảng chấm công trừ T7, CN",cycle_half_saturday:"Số ngày trong bảng chấm công trừ nửa T7 và ngày CN",cycle_sunday_adjustment:"Số ngày trong bảng chấm công trừ CN và n ngày",scheduled_shifts:"Tổng số ca được phân trong bảng chấm công",cycle_rest_days:"Tổng số ngày trong bảng chấm công trừ số ngày nghỉ tuần",start_sunday:"Số ngày trong tháng bắt đầu trừ chủ nhật",start_weekend:"Số ngày trong tháng bắt đầu trừ T7, CN",end_sunday:"Số ngày trong tháng kết thúc trừ chủ nhật",end_weekend:"Số ngày trong tháng kết thúc trừ T7, CN",custom:"Tùy chỉnh"};
 
-export function AttendanceTemplateDetails({data}:{data:TemplateReport}){
+export function AttendanceTemplateDetails({data,canEdit=false}:{data:TemplateReport;canEdit?:boolean}){
   const template=data.template;
   const rows=template.formulaRows?.length?template.formulaRows:[{scope:"SHIFTS" as const,kind:"formula" as const,key:"CAL_MEALDAY",label:"Công ăn",expression:template.mealShiftFormula,result:"number",personal:false,company:false,displayLabel:"",description:""},{scope:"OVERTIMES" as const,kind:"formula" as const,key:"CAL_MEALDAY",label:"Công ăn",expression:template.mealOvertimeFormula,result:"number",personal:false,company:false,displayLabel:"",description:""}];
   const names=(ids:string[],kind:"department"|"position")=>{if(!ids.length)return "Tất cả";const known=ids.map(id=>data.items.find(row=>row.employee[kind]?.id===id)?.employee[kind]?.name).filter(Boolean);return [...known,...(known.length<ids.length?[`${ids.length-known.length} đối tượng khác`]:[])].join(", ");};
   return <section className={styles.reportDetail} aria-label="Chi tiết bảng chấm công">
     <h2>Thông tin chung</h2>
     <dl className={styles.detailFacts}>
-      <div><dt>Tên bảng chấm công</dt><dd>{template.name}</dd></div><div><dt>Loại đối tượng</dt><dd>{template.subjectMode==="list"?"Danh sách":"Đối tượng"}</dd></div>
+      <div><dt>Tên bảng chấm công</dt><dd>{template.name}{canEdit&&<> · <Link href={`/user/attendance/timesheet/boards?edit=${template.id}`}>Sửa cấu hình</Link></>}</dd></div><div><dt>Loại đối tượng</dt><dd>{template.subjectMode==="list"?"Danh sách":"Đối tượng"}</dd></div>
       <div><dt>Chu kỳ công ngày</dt><dd>{template.fromDay} → {template.toDay===31?"Cuối tháng":template.toDay} ({template.endNextMonth?"tháng kế tiếp":"hàng tháng"})</dd></div><div><dt>Thời gian áp dụng</dt><dd>{date(template.effectiveFrom)}{template.effectiveTo?` → ${date(template.effectiveTo)}`:""}</dd></div>
       <div><dt>Nhân sự có quyền xem</dt><dd>{template.viewerIds.length?`${template.viewerIds.length} nhân sự`:"—"}</dd></div><div><dt>Hoạt động</dt><dd><span className={styles.detailStatus}>{template.active?"Hoạt động":"Không hoạt động"}</span></dd></div>
       <div className={styles.detailWide}><dt>Tách dòng chấm công của nhân sự</dt><dd>—</dd></div>

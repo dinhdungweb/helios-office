@@ -74,6 +74,11 @@ describe("automatic attendance bulk operation",()=>{
     expect(prisma.$transaction).not.toHaveBeenCalled();
     expect(prisma.automaticAttendanceRule.delete).not.toHaveBeenCalled();
   });
+  it("sorts the complete authorized result before pagination",async()=>{
+    const {service,prisma}=setup();
+    await service.list(user,{sort:"fullName",order:"desc",page:3,limit:5});
+    expect(prisma.automaticAttendanceRule.findMany).toHaveBeenCalledWith(expect.objectContaining({where:{AND:[{employee:{departmentId:"d1"}}]},skip:10,take:5,orderBy:[{employee:{fullName:"desc"}},{id:"asc"}]}));
+  });
   it("keeps actual scope outside OR filters",async()=>{
     const {service,prisma}=setup();
     await service.list(user,{q:"QA",jobTitleId:"j",match:"or"});

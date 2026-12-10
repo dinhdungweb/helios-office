@@ -1,5 +1,36 @@
 # Bàn giao phiên làm việc
 
+## 10/12 — Hoàn thiện điều hướng và công cụ bảng Chấm công (AT-16/26/36/37/38)
+
+Đã đối chiếu từng trang Trial/Admin trong Safari theo báo cáo audit, triển khai luồng tương đương bằng component Helios: bảng quản trị có chọn mẫu và lịch compact; bảng mẫu có sort/chọn cột/lọc đối tượng tại header, tìm người xem và chuyển mẫu trong báo cáo; Công ăn mở cài đặt chấm công và ghi rõ tổng trang; Tự động có lọc header/sort/chọn cột. Sort server trước phân trang, giữ scope và quyền; không thay DB/engine.
+
+Safari QA3150/4150: sort hai mẫu theo tên hai chiều, lọc đối tượng trả 0, ẩn cột giữ khi reload; lọc Tự động HCNS trả 0, reset trả 1, ẩn chức danh; chuyển mẫu từ bảng toàn công ty/giữ tháng và tab chi tiết; tìm HL001 trong form và hủy nháp; Công ăn ba tab 1/0/1 và mở đúng trang settings. Không ghi nghiệp vụ. 1007 unit/125 suites, 107 e2e/17 suites, 33 UI policy, typecheck API/web, build API/web, lint mục tiêu và audit strict đạt. Không đóng partial; còn tách dòng/công thức mở rộng và thao tác Chốt đơn/Import/Thêm người, ngữ nghĩa cặp công ăn cần khảo sát. Chưa xác nhận production bản này. Source tại worktree helios-office-at38, không reset root dirty.
+
+
+## 10/12 — Đối chiếu UX/UI và vị trí sau triển khai 9efae47
+
+Safari Admin đã đối chiếu bốn mục Chấm công với Trial, gồm bảng quản trị hai tab, danh sách mẫu/form hai tab/báo cáo mẫu, Công ăn ba tab và Tự động danh sách/hộp tạo-sửa. Office đã xác nhận menu, lịch form và Công ăn Escape, Import/Export Escape, bộ lọc đóng ngoài, tạo/hủy nháp (0 mẫu/quy tắc vẫn 0). QA3150 dùng dữ liệu có sẵn để kiểm menu dòng, báo cáo mẫu 8 người, chi tiết thật, hộp sửa tự động readonly. Không ghi dữ liệu. Sai lệch còn: lọc Tự động đặt trái thay vì header, thiếu sắp xếp/chọn cột/chế độ xem, cài đặt trỏ shifts chung, báo cáo mẫu thiếu chuyển mẫu tại chỗ và thao tác nghiệp vụ, trợ giúp form và cặp công ăn/engine mở rộng. Chi tiết: `../helios-office-at38/docs/test-reports/2026-12-10-attendance-ux-position-audit.md` (P1/P2). Lượt này là audit, chưa sửa source hay push mới; giữ partial. Mốc chờ hậu kiểm nhóm trang chính phía dưới là lịch sử.
+
+## 10/12 09:58 — UI mới đã triển khai, đang chốt hậu kiểm Safari
+
+VPS160 ghi DEPLOY_OK lúc **09:52:48 +07** cho `9efae470e049d59110bc4cd03955527b19b74bc1`. Đã đọc trực tiếp marker trong API/web/worker qua phiên SSH người dùng mở ở terminal Antigravity; cả ba khớp SHA. Không thay mật khẩu hoặc 2FA aaPanel. SSH vẫn ở prompt, đã dừng lệnh theo dõi journal; không dừng pipeline bằng tay. Lint trên VPS: 0 lỗi, 81 cảnh báo cũ. Public BuildID mới `xt-9HXKSgeVCp0-HpMWuL`; health09:58 DB/Redis/worker up, heartbeat mới. Bản cũ là `rwKL7QgG4IsmlCO-zB1P6`.
+
+Safari production đã thấy Tự động: tìm kiếm ở header, toolbar gọn/count/page/Export/Import/Cài đặt, empty state trong bảng; menu Import mở đúng hai tác vụ. Chưa hoàn tất Escape/click ngoài và hai trang còn lại vì user chuyển Safari trong lúc chạy, CUA ngắt nhiều lần. Đã hỏi giữ Safari3–5phút để chốt; không yêu cầu OTP nữa. Phải ghi đúng phạm vi đã kiểm, không lấy deploy thành công thay cho nghiệm thu UI. API hồi quy hôm10/12: 1.005 unit/125 bộ và107e2e/17bộ đều đạt; web build/types/33UIpolicy/auditstrict/targetlint0warning/full lint0error81warning đạt. Không ghi nghiệp vụ Trial/production.
+
+Source vẫn ở worktree `../helios-office-at38` nhánh `fix/AT-26-trial-visual-parity`. Root rất dirty, không reset hoặc chép toàn bộ. Các mục AT-26/27/36–38 giữ partial cho nghiệp vụ nâng cao. Chỉ cập nhật hậu kiểm docs local, **không push docs-only** để tránh kích pipeline lại. Các mốc chờ triển khai phía dưới là lịch sử.
+
+## 10/12 — UI chấm công đã push `bbbd93d` + `38da35e` + `9efae47`, chờ xác nhận Office
+
+Source trong `/Users/dinhdung/dev/helios-office-at38`, nhánh `fix/AT-26-trial-visual-parity`; **đã push main tới9efae47 lúc09:30 ngày10/12**. Không reset/copy worktree vào root rấtdirty/nhánh PY06cũ. Bản a84c75c đã thấy trên Office sáng nay, nên không tiếp tục quy phản hồi UI sai về chưa deploy hôm09/12.
+
+Đã mở Trial/Admin/Safari đúng trang và sửa web-only: danh sách mẫu/headersearch/paging/cột/rowheight/avatarfallback; form550px/control48px/section/công thức/roster đổi người; Công ăn toolbar gọn/monthgrid/cộtngày-ghim/côngchuẩn; Tự động headersearch/filterpopup/toolstrip/density/readonlyedit; báo cáo mẫu2tab + chi tiết nguồn thật. Giữ API/DB/engine/quyền. Partial cho nghiệp vụ nâng cao; không nói giống toàn bộ Trial. Report ở `../helios-office-at38/docs/test-reports/2026-12-10-attendance-visual-parity.md`.
+
+QA3150/4150 DBclone/Redis11: tìm1mẫu; nháp clone bỏHL002 rồi thayHL001→HL002, readonlycode/dept/position thayđúng; Hủy vẫn2mẫu. Lọc departmentId=org-helios-product trả1rule. Meal3tab1/0/1, month/menu/100–150%/scroll pinned đạt. Hộp sửaauto readonly/Escape/Hủy đạt. Report2tab/tháng giữtab đúng. Bộ chọn tháng mặc định và compact đã kiểm chuột thật: phát hiện Safari khôngfocusnút khiếnEscapevôhiệu, sửaexplicitfocus ở2trigger, xác minhfocus/Escapeđạt cả2. Không submit nghiệp vụ Trial/production.
+
+Webpack production/typecheck/33UIpolicy/auditstrict đạt; full lint0lỗi81warningcũ. Detect bbbd93d CRITICAL24file79symbol53flow đủ kết quả, đã cảnh báo/soát;38da35e HIGH3file3symbol6flow đủ, đã cảnh báo/soát. Root chưa đồng bộ source các bản này; dùng worktree/QA3150.
+
+**Tiếp theo:** đợi timerVPS tự test/build/chuyểnmain, khôngpushdocs-only. Public `/login` BuildID trước triển khai là `rwKL7QgG4IsmlCO-zB1P6`. Scriptfingerprint không đủ nhận biết mọi release; fingerprint tham khảo trước triển khai: `94b7c743a868517e3cde5e0b93f173f99220ccf262f6ffe645f91986047f6524` (9script, file `/tmp/attendance-prod-visual-before.json`). APIstatus401 đã có từa84 nên không dùng nó để nhận biết38da. Khi web đổi, mở SafariOffice danh sách0mẫu: headersearch+khôngThêmmới; Tạo nhanh→fullform, Côngthức/control48+collapsibles; Côngăn toolbarcompact; Tự độngtoolstrip/quickcreate. Chỉ mở/hủy, không tạo dữ liệu production. Phải kiểm chuộtmởlịch+Escape trênweb để phân biệt38da vớibbbd, và Export/Import clickngoài/Escape/chọn tácvụ tựđóng để xácnhận9ef.9ef sửa hook dismiss sau lint ref, targetlint0warning/full81warning/type/33policy/audit/webpackđạt; XLSX thật3hàng/2mẫu vàfilemẫu1hàng7headerđãđọc. Health DB/Redis/workerup chưa đồng nghĩaUI mới. Nếu không đổi sau pipeline dài, cầnđọcaaPanelstate/journal; useryêucầutrướckhôngđiềukhiểnChrome, chưacóURLaaPanel hoặcSSHconfig/connector. Chưa xác nhận live cho lượt10/12 tại mốc09:30.
+
 ## 10/12 — đang chốt bản sửa UI `fix/AT-26-trial-visual-parity`
 
 Bản09/12 đã lên Office (08:40 API401/GUI mới), không còn chờ aaPanel cho a84c75c. User phản hồi UI vẫn sai, đã mở Trial lại và sửa web-only tại worktree này: list/form/roster, Công ăn, Tự động, báo cáo mẫu2tab. QA100/150%, header search/filter/menu/month/readonly/Escape/nháp-hủy đạt; xem `docs/test-reports/2026-12-10-attendance-visual-parity.md`. Có propcompact=false mới trong FormMonthPicker chung, CRITICAL6caller13flow đã cảnh báo và QA cả2mode. Không API/DB/engine. Webpack/types/33UIpolicy/audit strict/lint0lỗi81warning đạt. Detect staged+compare origin/main CRITICAL24file79symbol53flow đầy đủ, đã cảnh báo/soát; chuẩn bịcommit/push, chưa live cho10/12. Root vẫndirtyoldbranch, không reset/copy toànbộ; không đè.env/QAdata.

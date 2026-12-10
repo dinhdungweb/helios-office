@@ -5,6 +5,7 @@ import { ListQueryDto } from "../../common/pagination/list-query";
 import {TEMPLATE_STANDARD_MODES} from "./attendance-template-standards";
 export class AttendanceTemplateQueryDto extends ListQueryDto {
   @IsOptional() @IsIn(["active","inactive","all"]) status?: "active"|"inactive"|"all";
+  @IsOptional() @IsIn(["list","criteria"]) subjectMode?: "list"|"criteria";
 }
 export class AttendanceTemplateReportDto extends ListQueryDto {
   @Matches(/^\d{4}-(0[1-9]|1[0-2])$/) month!: string;

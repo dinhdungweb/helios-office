@@ -20,6 +20,8 @@ async function request<T>(path: string, method = "GET", body?: unknown): Promise
 export async function listAutomaticAttendance(query: AutomaticQuery) {
   const p = new URLSearchParams({ page: String(query.page ?? 1), limit: "50" });
   if (query.q) p.set("q", query.q);
+  if(query.sort)p.set("sort",query.sort);
+  if(query.order)p.set("order",query.order);
   if(query.departmentId)p.set("departmentId",query.departmentId);
   if(query.jobTitleId)p.set("jobTitleId",query.jobTitleId);
   if(query.match)p.set("match",query.match);

@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useRef,useState,useTransition} from "react";
-import {useRouter} from "next/navigation";
+import {useRouter,useSearchParams} from "next/navigation";
 import {Button} from "@/components/ui/primitives";
 import {AttendanceTemplateList} from "./attendance-template-list";
 import {AttendanceTemplateStandards} from "./attendance-template-standards";
@@ -25,6 +25,7 @@ function TemplateRoster({people,value,change}:{people:TemplatePerson[];value:str
 }
 const templateDraft=(row:AttendanceTemplate):AttendanceTemplateInput=>({standardRules:row.standardRules??[],formulaRows:row.formulaRows?.length?row.formulaRows:legacyFormulaRows(row.mealShiftFormula,row.mealOvertimeFormula),name:row.name,active:row.active,fromDay:row.fromDay,toDay:row.toDay,endNextMonth:row.endNextMonth,effectiveFrom:row.effectiveFrom.slice(0,10),effectiveTo:row.effectiveTo?.slice(0,10)??null,subjectMode:row.subjectMode,matchMode:row.matchMode,employeeIds:row.employeeIds,departmentIds:row.departmentIds,positionIds:row.positionIds,jobTitleIds:row.jobTitleIds,viewerIds:row.viewerIds,viewerRules:row.viewerRules?.length?row.viewerRules:row.viewerIds.map(employeeId=>({employeeId,mode:"all"})),displayColumns:row.displayColumns??[],includeSecondary:row.includeSecondary??false,calculationFrom:row.calculationFrom??null,mealShiftFormula:row.mealShiftFormula,mealOvertimeFormula:row.mealOvertimeFormula,description:row.description});
 export function AttendanceTemplateBoard({data,options,status,q,today,accountId,systemAdmin,initialCreate,initialEdit,initialTemplate,copyMode}:{data:TemplateList;options:TemplateOptions|null;status:string;q:string;today:string;accountId:string;systemAdmin:boolean;initialCreate:boolean;initialEdit?:string;initialTemplate?:AttendanceTemplate;copyMode?:boolean}){
+  const currentParams=useSearchParams();
   const initialRow=initialTemplate??data.items.find(row=>row.id===initialEdit);
   const [editorOpen,setEditorOpen]=useState(Boolean(options&&(initialCreate||initialRow)));const router=useRouter();const [draft,setDraft]=useState<AttendanceTemplateInput>(()=>initialRow?{...templateDraft(initialRow),...(copyMode?{name:initialRow.name+" (Bản sao)"}:{} )}:blank(today));const [editing]=useState(copyMode?undefined:initialRow?.id);const [message,setMessage]=useState("");const [pending,startTransition]=useTransition();
   const errorRef=useRef<HTMLParagraphElement>(null);
@@ -33,7 +34,7 @@ export function AttendanceTemplateBoard({data,options,status,q,today,accountId,s
   const set=<K extends keyof AttendanceTemplateInput>(key:K,value:AttendanceTemplateInput[K])=>setDraft(d=>({...d,[key]:value}));
   const save=()=>{setMessage("");startTransition(async()=>{const viewerRules=(draft.viewerRules??[]).filter(row=>row.employeeId);const result=await saveAttendanceTemplate({...draft,mealShiftFormula:"0",mealOvertimeFormula:"0",viewerRules,viewerIds:viewerRules.map(row=>row.employeeId)},editing);if(!result.ok){setMessage(result.error);return;}setEditorOpen(false);router.replace("/user/attendance/timesheet/boards");router.refresh();});};
   const choices=(key:"department"|"position"|"jobTitle")=>Array.from(new Map((options?.people??[]).flatMap(p=>p[key]?[[p[key]!.id,p[key]!] as const]:[])).values());
-  const href=(page:number,tab=status)=>`/user/attendance/timesheet/boards?status=${tab}&q=${encodeURIComponent(q)}&page=${page}` as const;
+  const href=(page:number,tab=status)=>{const next=new URLSearchParams(currentParams.toString());["new","copy","edit"].forEach(key=>next.delete(key));next.set("status",tab);next.set("q",q);next.set("page",String(page));return `/user/attendance/timesheet/boards?${next}` as const;};
   const cancel=()=>{setEditorOpen(false);router.replace(href(data.page));};
   return <main className={styles.page}>
     {!editorOpen&&<AttendanceTemplateList data={data} status={status} q={q} today={today} accountId={accountId} systemAdmin={systemAdmin} canManage={Boolean(options)}/>}

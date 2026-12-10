@@ -1,3 +1,4 @@
+import {listAttendanceTemplates} from "@/lib/attendance-template-actions";
 import { TimesheetSearch } from "@/components/attendance/timesheet-controls";
 import styles from "@/components/attendance/timesheet.module.css";
 import { TimesheetBoard } from "@/components/attendance/timesheet-board";
@@ -16,11 +17,12 @@ export default async function TimesheetPage({ searchParams }: TimesheetPageProps
   const params = searchParams ? await searchParams : undefined;
   const month = resolveAttendanceMonth(params?.month);
   const page = Math.max(1, Number(params?.page) || 1);
-  const [data, canEdit, canLock, canConfirm] = await Promise.all([
+  const [data, canEdit, canLock, canConfirm, templates] = await Promise.all([
     getTimesheetData({ month, departmentId: params?.department, q: params?.q, page }),
     canEditAttendance(),
     canLockAttendancePeriods(),
-    canManageConfirmation()
+    canManageConfirmation(),
+    listAttendanceTemplates("active","",1)
   ]);
 
   const departmentName = data.source === "api" ? data.departments.find((item) => item.id === params?.department)?.name ?? "toàn công ty" : "";
@@ -32,7 +34,7 @@ export default async function TimesheetPage({ searchParams }: TimesheetPageProps
       </span>
     } search={<TimesheetSearch month={month} department={params?.department ?? ""} q={params?.q ?? ""} tab={params?.tab} departments={data.source === "api" ? data.departments : []} />}>
       <main className={styles.page} aria-label="Bảng chấm công">
-        <TimesheetBoard canConfirm={canConfirm} canEdit={canEdit} canLock={canLock} data={data} departmentId={params?.department ?? ""} key={`${month}-${params?.department ?? ""}-${params?.q ?? ""}`} q={params?.q ?? ""} />
+        <TimesheetBoard canConfirm={canConfirm} canEdit={canEdit} canLock={canLock} data={data} departmentId={params?.department ?? ""} key={`${month}-${params?.department ?? ""}-${params?.q ?? ""}`} q={params?.q ?? ""} templates={templates.ok?templates.data.items.map(t=>({id:t.id,name:t.name})):[]} />
       </main>
     </UserFrame>
   );

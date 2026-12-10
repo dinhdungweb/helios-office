@@ -52,8 +52,15 @@ export class AutomaticAttendanceService {
     if(interval.length)filters.push({AND:interval});
     const where:Prisma.AutomaticAttendanceRuleWhereInput={AND:[{employee:this.scopes.employeeWhere(scope)},...(filters.length?[{[query.match==="or"?"OR":"AND"]:filters}]:[])]};
     const { skip, take } = pageArgs(query);
+    const direction = query.order ?? "asc";
+    const sorts: Record<string,Prisma.AutomaticAttendanceRuleOrderByWithRelationInput> = {
+      code:{employee:{code:direction}}, fullName:{employee:{fullName:direction}}, startDate:{startDate:direction}, endDate:{endDate:direction},
+      department:{employee:{department:{name:direction}}}, position:{employee:{position:{name:direction}}}, jobTitle:{employee:{jobTitle:{name:direction}}},
+    };
+    const chosen = query.sort && Object.hasOwn(sorts,query.sort) ? sorts[query.sort] : undefined;
+    const orderBy: Prisma.AutomaticAttendanceRuleOrderByWithRelationInput[] = chosen ? [chosen,{id:"asc"}] : [{ employee: { department: { name: "asc" } } }, { employee: { code: "asc" } }, { startDate: "desc" }, { id: "asc" }];
     const [items, total] = await Promise.all([this.prisma.automaticAttendanceRule.findMany({ where, include: { employee: { select: person } },
-      skip, take, orderBy: [{ employee: { department: { name: "asc" } } }, { employee: { code: "asc" } }, { startDate: "desc" }, { id: "asc" }] }),
+      skip, take, orderBy }),
       this.prisma.automaticAttendanceRule.count({ where })]);
     return paginated(items, total, query);
   }

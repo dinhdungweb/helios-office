@@ -1,0 +1,14 @@
+.menu{position:relative;align-self:center;color:var(--color-text-secondary)}
+.menu>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:var(--radius-md)}
+.menu>summary::-webkit-details-marker{display:none}
+.menu>summary:hover,.menu[open]>summary{background:var(--color-surface-raised);color:var(--color-text-primary)}
+.panel{position:absolute;top:calc(100% + 6px);left:0;z-index:85;width:min(310px,calc(100vw - 100px));max-height:65dvh;overflow:auto;box-sizing:border-box;display:grid;gap:10px;padding:16px;background:var(--color-surface-muted);border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);box-shadow:var(--shadow-card);font-size:13px;color:var(--color-text-primary)}
+.panel strong{margin-top:4px;font-size:13px;font-weight:600}
+.column{display:flex;align-items:center;gap:10px;padding:3px 0;cursor:pointer}.column input{width:16px;height:16px;accent-color:var(--color-accent-primary)}
+.reset{border:1px solid var(--color-border-subtle);background:var(--color-surface-muted);color:var(--color-text-primary);padding:8px;border-radius:var(--radius-md);cursor:pointer}
+.headerFilter{position:relative;flex-shrink:0}.headerFilter>summary{cursor:pointer;list-style:none;display:flex;align-items:center;padding:4px}.headerFilter>summary::-webkit-details-marker{display:none}
+.headerPanel{position:absolute;right:0;top:calc(100% + 12px);z-index:91;width:min(500px,calc(100vw - 80px));display:grid;gap:14px;box-sizing:border-box;padding:18px;background:var(--color-surface-muted);border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);box-shadow:var(--shadow-card);color:var(--color-text-primary)}
+.headerPanel label{display:grid;gap:6px;font-size:13px}.headerPanelFooter{display:flex;justify-content:flex-end;gap:8px}
+.filterPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.filterPair>div{display:grid;gap:6px;min-width:0}
+.headerPanel :global(.form-menu-floating){position:fixed;inset:auto;z-index:100;box-sizing:border-box;overflow:auto}
+@media(max-width:600px){.filterPair{grid-template-columns:1fr}.headerPanel{width:min(340px,calc(100vw - 48px));max-height:65dvh;overflow:auto}}

@@ -37,3 +37,5 @@
 @media(max-width:900px){.toolbar{padding:8px 18px}.actions{gap:16px}.filterPopover{grid-template-columns:1fr 1fr}.listWrap{max-height:calc(100dvh - 220px)}}@media(max-width:600px){.filterPopover{grid-template-columns:1fr;max-height:60dvh;overflow:auto}.listTable td:last-child button{opacity:1}}@media(pointer:coarse){.listTable td:last-child button{opacity:1}}
 
 .listWrap:has(.listTable){margin:16px 0 0 16px;border:0;border-radius:0;max-height:calc(100dvh - 174px)}.field .clearDate{border:0;background:none;box-shadow:none}.filterPopover :global(.form-control){min-height:36px}.filterPopover :global(.form-menu-floating){position:fixed;inset:auto;z-index:90;box-sizing:border-box;overflow:auto}.filterPopover :global(.form-select-menu)>div{display:grid}.filterPopover :global(.form-select-option){width:100%;box-sizing:border-box}
+
+.listTable th[hidden],.listTable td[hidden]{display:none!important}

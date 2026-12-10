@@ -1,5 +1,24 @@
 # Progress Changelog
 
+## 10/12 — Hoàn thiện điều hướng và công cụ bảng Chấm công (AT-16/26/36/37/38)
+
+Đã đối chiếu từng trang Trial/Admin trong Safari theo báo cáo audit, triển khai luồng tương đương bằng component Helios: bảng quản trị có chọn mẫu và lịch compact; bảng mẫu có sort/chọn cột/lọc đối tượng tại header, tìm người xem và chuyển mẫu trong báo cáo; Công ăn mở cài đặt chấm công và ghi rõ tổng trang; Tự động có lọc header/sort/chọn cột. Sort server trước phân trang, giữ scope và quyền; không thay DB/engine.
+
+Safari QA3150/4150: sort hai mẫu theo tên hai chiều, lọc đối tượng trả 0, ẩn cột giữ khi reload; lọc Tự động HCNS trả 0, reset trả 1, ẩn chức danh; chuyển mẫu từ bảng toàn công ty/giữ tháng và tab chi tiết; tìm HL001 trong form và hủy nháp; Công ăn ba tab 1/0/1 và mở đúng trang settings. Không ghi nghiệp vụ. 1007 unit/125 suites, 107 e2e/17 suites, 33 UI policy, typecheck API/web, build API/web, lint mục tiêu và audit strict đạt. Không đóng partial; còn tách dòng/công thức mở rộng và thao tác Chốt đơn/Import/Thêm người, ngữ nghĩa cặp công ăn cần khảo sát. Chưa xác nhận production bản này. Source tại worktree helios-office-at38, không reset root dirty.
+
+
+## 10/12 — Đối chiếu UX/UI và vị trí sau triển khai 9efae47
+
+Safari Admin đã đối chiếu bốn mục Chấm công với Trial, gồm bảng quản trị hai tab, danh sách mẫu/form hai tab/báo cáo mẫu, Công ăn ba tab và Tự động danh sách/hộp tạo-sửa. Office đã xác nhận menu, lịch form và Công ăn Escape, Import/Export Escape, bộ lọc đóng ngoài, tạo/hủy nháp (0 mẫu/quy tắc vẫn 0). QA3150 dùng dữ liệu có sẵn để kiểm menu dòng, báo cáo mẫu 8 người, chi tiết thật, hộp sửa tự động readonly. Không ghi dữ liệu. Sai lệch còn: lọc Tự động đặt trái thay vì header, thiếu sắp xếp/chọn cột/chế độ xem, cài đặt trỏ shifts chung, báo cáo mẫu thiếu chuyển mẫu tại chỗ và thao tác nghiệp vụ, trợ giúp form và cặp công ăn/engine mở rộng. Chi tiết: `../helios-office-at38/docs/test-reports/2026-12-10-attendance-ux-position-audit.md` (P1/P2). Lượt này là audit, chưa sửa source hay push mới; giữ partial. Mốc chờ hậu kiểm nhóm trang chính phía dưới là lịch sử.
+
+## 10/12 09:58 — UI mới đã triển khai, đang chốt hậu kiểm Safari
+
+VPS160 ghi DEPLOY_OK lúc **09:52:48 +07** cho `9efae470e049d59110bc4cd03955527b19b74bc1`. Đã đọc trực tiếp marker trong API/web/worker qua phiên SSH người dùng mở ở terminal Antigravity; cả ba khớp SHA. Không thay mật khẩu hoặc 2FA aaPanel. SSH vẫn ở prompt, đã dừng lệnh theo dõi journal; không dừng pipeline bằng tay. Lint trên VPS: 0 lỗi, 81 cảnh báo cũ. Public BuildID mới `xt-9HXKSgeVCp0-HpMWuL`; health09:58 DB/Redis/worker up, heartbeat mới. Bản cũ là `rwKL7QgG4IsmlCO-zB1P6`.
+
+Safari production đã thấy Tự động: tìm kiếm ở header, toolbar gọn/count/page/Export/Import/Cài đặt, empty state trong bảng; menu Import mở đúng hai tác vụ. Chưa hoàn tất Escape/click ngoài và hai trang còn lại vì user chuyển Safari trong lúc chạy, CUA ngắt nhiều lần. Đã hỏi giữ Safari3–5phút để chốt; không yêu cầu OTP nữa. Phải ghi đúng phạm vi đã kiểm, không lấy deploy thành công thay cho nghiệm thu UI. API hồi quy hôm10/12: 1.005 unit/125 bộ và107e2e/17bộ đều đạt; web build/types/33UIpolicy/auditstrict/targetlint0warning/full lint0error81warning đạt. Không ghi nghiệp vụ Trial/production.
+
+Source vẫn ở worktree `../helios-office-at38` nhánh `fix/AT-26-trial-visual-parity`. Root rất dirty, không reset hoặc chép toàn bộ. Các mục AT-26/27/36–38 giữ partial cho nghiệp vụ nâng cao. Chỉ cập nhật hậu kiểm docs local, **không push docs-only** để tránh kích pipeline lại. Các mốc chờ triển khai phía dưới là lịch sử.
+
 ## 2026-12-10 — AT-26/27/37/38: sửa sai lệch UI còn lại
 
 Đã mở lại Trial/Admin/Safari từng trang và xác nhận bản09/12 đã lên Office. Sửa header search/list tabs/paging/columns/density, form550px/control48px/section/công thức/roster, toolbar Công ăn/Tự động, bộ chọn tháng compact và hai tab báo cáo mẫu. QA3150/4150: tìm1mẫu, thay roster trong nháp rồi hủy, lọc phòng ban, menu/lịch/Escape, meal1/0/1,100/150%, tab chi tiết giữ mẫu/tháng. Web-only, không API/DB/engine. Chưa đóng nghiệp vụ partial; [phạm vi và QA](test-reports/2026-12-10-attendance-visual-parity.md). Đang chốt check/release, chưa xác nhận live10/12.

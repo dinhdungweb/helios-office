@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
+import {AttendanceListLayout,useAttendanceListLayout,type ListColumn} from "./attendance-list-layout";
 import {useAttendanceToolsMenu} from "./attendance-tools-menu";
-import {CaretLeft,CaretRight,Export,FileImport,GearSix,SlidersHorizontal} from "@/lib/icons";
+import {CaretLeft,CaretRight,Export,FileImport,GearSix} from "@/lib/icons";
 import { useRouter } from "next/navigation";
 import { Button, ModalDialog } from "@/components/ui/primitives";
 import { FormDatePicker, FormSelect } from "@/components/ui/form-controls";
@@ -12,11 +13,13 @@ import { parseAutomaticImport } from "@/lib/automatic-attendance-import";
 import styles from "./automatic-attendance.module.css";
 import sub from "./attendance-subreport.module.css";
 
+const LIST_COLUMNS:readonly ListColumn[]=[{key:"code",label:"Mã NV",width:244,required:true,sort:"code"},{key:"name",label:"Họ và tên",width:248,required:true,sort:"fullName"},{key:"start",label:"Bắt đầu",width:152,sort:"startDate"},{key:"end",label:"Kết thúc",width:156,sort:"endDate"},{key:"department",label:"Phòng ban",width:350,sort:"department"},{key:"position",label:"Vị trí",width:338,sort:"position"},{key:"title",label:"Chức danh",width:288,sort:"jobTitle"}];
 type Draft = { key: number; employeeId: string; startDate: string; endDate: string };
 const empty = (key: number): Draft => ({ key, employeeId: "", startDate: "", endDate: "" });
 const date = (value?: string | null) => value ? value.slice(0, 10).split("-").reverse().join("/") : "—";
 export function AutomaticAttendanceBoard({ data, people, canManage, query }: { data: AutomaticList; people: AutomaticPerson[]; canManage: boolean; query: AutomaticQuery }) {
   const router = useRouter();
+  const view=useAttendanceListLayout(LIST_COLUMNS);
   const editor = useRef<HTMLDialogElement>(null);
   const importInput = useRef<HTMLInputElement>(null);
   const [importError, setImportError] = useState("");
@@ -32,8 +35,6 @@ export function AutomaticAttendanceBoard({ data, people, canManage, query }: { d
   const openedFromShortcut=useRef(false);
   const [rowMenu,setRowMenu]=useState<{row:AutomaticRule;x:number;y:number}|null>(null);
   const rowMenuRef=useRef<HTMLDivElement>(null);
-  const filterRef=useRef<HTMLDetailsElement>(null);
-  useEffect(()=>{const close=(event:PointerEvent)=>{if(filterRef.current&&!filterRef.current.contains(event.target as Node))filterRef.current.open=false;};document.addEventListener("pointerdown",close);return()=>document.removeEventListener("pointerdown",close);},[]);
   useEffect(()=>{
     if(!rowMenu)return;
     const dismiss=(event:PointerEvent)=>{if(!rowMenuRef.current?.contains(event.target as Node))setRowMenu(null);};
@@ -98,14 +99,12 @@ export function AutomaticAttendanceBoard({ data, people, canManage, query }: { d
     const url = URL.createObjectURL(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
     const a = document.createElement("a"); a.href = url; a.download = template ? "mau-tu-dong-cham-cong.xlsx" : "tu-dong-cham-cong.xlsx"; a.click(); URL.revokeObjectURL(url);
   }
-  const departments=Array.from(new Map(people.map(person=>[person.department.id,person.department])).values());
-  const jobTitles=Array.from(new Map(people.flatMap(person=>person.jobTitle?[[person.jobTitle.id,person.jobTitle] as const]:[])).values());
-  const href = (page: number) => `/user/attendance/timesheet/automatic?q=${encodeURIComponent(query.q ?? "")}&from=${query.from ?? ""}&to=${query.to ?? ""}&departmentId=${encodeURIComponent(query.departmentId??"")}&jobTitleId=${encodeURIComponent(query.jobTitleId??"")}&match=${query.match??"and"}&page=${page}` as const;
+  const href = (page: number) => `/user/attendance/timesheet/automatic?${view.query({new:"",page:String(page)})}` as const;
   return <main className={sub.page}>
     <div className={styles.workspaceBar} aria-hidden="true"/>
     <div className={styles.toolbar}>
       <div className={styles.toolbarLeft}>
-        <details ref={filterRef} name="automatic-tools" className={styles.filters} onKeyDown={event=>{if(event.key==="Escape"){event.preventDefault();event.currentTarget.open=false;event.currentTarget.querySelector("summary")?.focus();}}}><summary aria-label="Bộ lọc tự động chấm công"><SlidersHorizontal size={18} aria-hidden="true"/></summary><form className={styles.filterPopover}><input type="hidden" name="q" value={query.q??""}/><div className={styles.filterField}><span>Từ ngày</span><FormDatePicker floating name="from" defaultValue={query.from??""} ariaLabel="Từ ngày" placeholder="Từ ngày"/></div><div className={styles.filterField}><span>Đến ngày</span><FormDatePicker floating name="to" defaultValue={query.to??""} ariaLabel="Đến ngày" placeholder="Đến ngày"/></div>{canManage&&<><div className={styles.filterField}><span>Phòng ban</span><FormSelect floating name="departmentId" ariaLabel="Phòng ban lọc tự động" menuLabel="Phòng ban" placeholder="Tất cả" defaultValue={query.departmentId??""} options={[{value:"",label:"Tất cả"},...departments.map(d=>({value:d.id,label:d.name}))]}/></div><div className={styles.filterField}><span>Chức danh</span><FormSelect floating name="jobTitleId" ariaLabel="Chức danh lọc tự động" menuLabel="Chức danh" placeholder="Tất cả" defaultValue={query.jobTitleId??""} options={[{value:"",label:"Tất cả"},...jobTitles.map(d=>({value:d.id,label:d.name}))]}/></div></>}<div className={styles.filterField}><span>Kết hợp</span><FormSelect floating name="match" ariaLabel="Kết hợp bộ lọc" menuLabel="Kết hợp" placeholder="Và" defaultValue={query.match??"and"} options={[{value:"and",label:"Và"},{value:"or",label:"Hoặc"}]}/></div><div className={styles.filterActions}><button className="primary-button">ÁP DỤNG</button><Link className="secondary-button" href="/user/attendance/timesheet/automatic">Bỏ lọc</Link></div></form></details>
+        <AttendanceListLayout columns={LIST_COLUMNS} path="/user/attendance/timesheet/automatic" fallbackSort="department" fallbackOrder="asc"/>
         <span>{selected.length?`Đã chọn ${selected.length} bản ghi`:`Hiển thị ${data.total?(data.page-1)*data.limit+1:0} – ${Math.min(data.page*data.limit,data.total)} / ${data.total} bản ghi`}</span>
         <div className={styles.pageSelect}><FormSelect floating ariaLabel="Trang danh sách tự động" menuLabel="Trang" placeholder="Trang" value={String(data.page)} options={Array.from({length:data.pageCount},(_,i)=>({value:String(i+1),label:`Trang ${i+1} / ${data.pageCount}`}))} onValueChange={page=>router.push(href(Number(page)))}/></div>
         {data.page>1?<Link href={href(data.page-1)} aria-label="Trang trước"><CaretLeft size={16}/></Link>:<span aria-hidden="true"><CaretLeft size={16}/></span>}{data.page<data.pageCount?<Link href={href(data.page+1)} aria-label="Trang sau"><CaretRight size={16}/></Link>:<span aria-hidden="true"><CaretRight size={16}/></span>}
@@ -114,12 +113,12 @@ export function AutomaticAttendanceBoard({ data, people, canManage, query }: { d
         {canManage&&selected.length>0&&<Button variant="text" onClick={()=>askDelete(selected)}>Xóa ({selected.length})</Button>}
         <Button variant="text" className={sub.toolButton} onClick={()=>void exportRows()}><Export size={16} aria-hidden="true"/>{selected.length?"Export đã chọn":"Export"}</Button>
         {canManage&&<><details ref={importMenu} name="automatic-tools" className={styles.importMenu} onClick={importAction}><summary><FileImport size={16} aria-hidden="true"/>Import</summary><div><button type="button" onClick={()=>importInput.current?.click()}>Chọn file Excel</button><button type="button" onClick={()=>void exportRows(true)}>Tải file mẫu</button></div></details><input ref={importInput} type="file" accept=".xlsx" hidden onChange={event=>{const file=event.target.files?.[0];event.target.value="";if(file)void importWorkbook(file);}}/></>}
-        <Link className={sub.toolButton} href="/user/attendance/settings/shifts"><GearSix size={16} aria-hidden="true"/>Cài đặt</Link>
+        <Link className={sub.toolButton} href="/user/attendance/settings/timekeeping"><GearSix size={16} aria-hidden="true"/>Cài đặt</Link>
       </div>
     </div>
     {importError&&<p className={styles.error} role="alert">{importError}</p>}
-    <div className={`${sub.tableWrap} ${styles.listWrap}`}><table className={`${sub.table} ${styles.listTable}`}><thead><tr><th><input type="checkbox" aria-label="Chọn tất cả bản ghi trên trang" checked={data.items.length > 0 && selected.length === data.items.length} onChange={e => setSelected(e.target.checked ? data.items.map(row => row.id) : [])} /></th><th>Mã NV</th><th>Họ và tên</th><th>Bắt đầu</th><th>Kết thúc</th><th>Phòng ban</th><th>Vị trí</th><th>Chức danh</th>{canManage && <th aria-label="Thao tác"/>}</tr></thead>
-      <tbody>{data.items.map(row => <tr key={row.id} onContextMenu={event=>{if(!canManage)return;event.preventDefault();showRowMenu(row,event.clientX,event.clientY);}}><td><input type="checkbox" aria-label={`Chọn ${row.employee.code} ${date(row.startDate)}`} checked={selected.includes(row.id)} onChange={e => setSelected(s => e.target.checked ? [...s,row.id] : s.filter(id => id !== row.id))} /></td><td>{row.employee.code}</td><td>{row.employee.fullName}</td><td>{date(row.startDate)}</td><td>{date(row.endDate)}</td><td>{row.employee.department.name}</td><td>{row.employee.position?.name ?? "—"}</td><td>{row.employee.jobTitle?.name ?? "—"}</td>{canManage && <td><Button variant="text" aria-label={`Thao tác ${row.employee.code}`} aria-haspopup="menu" onClick={event=>{const rect=event.currentTarget.getBoundingClientRect();showRowMenu(row,rect.right-216,rect.bottom);}}>•••</Button></td>}</tr>)}{!data.items.length&&<tr><td colSpan={canManage?9:8} className={styles.emptyList}>Chưa có nhân sự được tự động chấm công</td></tr>}</tbody></table></div>
+    <div className={`${sub.tableWrap} ${styles.listWrap}`}><table className={`${sub.table} ${styles.listTable}`} style={{minWidth:view.minWidth}}><thead><tr><th><input type="checkbox" aria-label="Chọn tất cả bản ghi trên trang" checked={data.items.length > 0 && selected.length === data.items.length} onChange={e => setSelected(e.target.checked ? data.items.map(row => row.id) : [])} /></th><th hidden={view.isHidden("code")}>Mã NV</th><th hidden={view.isHidden("name")}>Họ và tên</th><th hidden={view.isHidden("start")}>Bắt đầu</th><th hidden={view.isHidden("end")}>Kết thúc</th><th hidden={view.isHidden("department")}>Phòng ban</th><th hidden={view.isHidden("position")}>Vị trí</th><th hidden={view.isHidden("title")}>Chức danh</th>{canManage && <th aria-label="Thao tác"/>}</tr></thead>
+      <tbody>{data.items.map(row => <tr key={row.id} onContextMenu={event=>{if(!canManage)return;event.preventDefault();showRowMenu(row,event.clientX,event.clientY);}}><td><input type="checkbox" aria-label={`Chọn ${row.employee.code} ${date(row.startDate)}`} checked={selected.includes(row.id)} onChange={e => setSelected(s => e.target.checked ? [...s,row.id] : s.filter(id => id !== row.id))} /></td><td hidden={view.isHidden("code")} title={row.employee.code}>{row.employee.code}</td><td hidden={view.isHidden("name")} title={row.employee.fullName}>{row.employee.fullName}</td><td hidden={view.isHidden("start")} title={date(row.startDate)}>{date(row.startDate)}</td><td hidden={view.isHidden("end")} title={date(row.endDate)}>{date(row.endDate)}</td><td hidden={view.isHidden("department")} title={row.employee.department.name}>{row.employee.department.name}</td><td hidden={view.isHidden("position")} title={row.employee.position?.name ?? "—"}>{row.employee.position?.name ?? "—"}</td><td hidden={view.isHidden("title")} title={row.employee.jobTitle?.name ?? "—"}>{row.employee.jobTitle?.name ?? "—"}</td>{canManage && <td><Button variant="text" aria-label={`Thao tác ${row.employee.code}`} aria-haspopup="menu" onClick={event=>{const rect=event.currentTarget.getBoundingClientRect();showRowMenu(row,rect.right-216,rect.bottom);}}>•••</Button></td>}</tr>)}{!data.items.length&&<tr><td colSpan={LIST_COLUMNS.filter(c=>!view.isHidden(c.key)).length+(canManage?2:1)} className={styles.emptyList}>Chưa có nhân sự được tự động chấm công</td></tr>}</tbody></table></div>
     {rowMenu&&<div ref={rowMenuRef} className={styles.contextMenu} role="menu" aria-label={`Thao tác ${rowMenu.row.employee.code}`} style={{left:rowMenu.x,top:rowMenu.y}}><button role="menuitem" onClick={()=>open(rowMenu.row)}>Sửa</button><button role="menuitem" onClick={()=>askDelete([rowMenu.row.id])}>Xóa</button></div>}
     <ModalDialog ref={editor} onKeyDownCapture={event=>{if(event.key!=="Escape")return;const trigger=editor.current?.querySelector<HTMLButtonElement>('button[aria-expanded="true"]');if(trigger){event.preventDefault();event.stopPropagation();trigger.click();}}} title="Cập nhật tự động chấm công" onCloseRequest={() => !pending && editor.current?.close()} onClose={()=>{setEditing(null);setDraft([empty(counter.current++)]);setMessage("");if(query.initialCreate)router.replace(href(data.page));}} className={`${styles.dialog} ${editing?styles.editDialog:""}`}>
       <form onSubmit={e => { e.preventDefault(); save(); }}>
