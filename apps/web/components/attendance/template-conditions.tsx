@@ -2,9 +2,10 @@
 import {useEffect,useId,useRef,useState} from "react";
 import {Button} from "@/components/ui/primitives";
 import {FormDatePicker,FormSelect,useFloatingMenu} from "@/components/ui/form-controls";
-import {AssignmentMultiSelect} from "@/components/hcns/assignment-multi-select";
+import {TemplatePicker} from "./template-picker";
+import {activeRosterConditions} from "@/lib/attendance-template-roster";
 import {bindAssignmentPickerDismissal} from "@/components/hcns/assignment-picker-dismissal";
-import {TEMPLATE_FILTER_FIELDS,FILTER_STATUS_LABELS,filterDefinition,filterOperators,filterNeedsValue,filterValue,filterValueLabel,matchTemplateFilter,templateFilterToday} from "@/lib/attendance-template-filters";
+import {TEMPLATE_FILTER_FIELDS,FILTER_STATUS_LABELS,filterDefinition,filterOperators,filterNeedsValue,filterValue,filterValueLabel} from "@/lib/attendance-template-filters";
 import type {TemplatePerson,TemplateCondition,TemplateConditionGroup,AttendanceTemplateInput} from "@/lib/attendance-template-types";
 import css from "./attendance-template.module.css";
 
@@ -17,11 +18,7 @@ export function legacyConditionGroups(draft:Pick<AttendanceTemplateInput,"criter
   return draft.matchMode==="or"&&filled.length?filled.map(condition=>({conditions:[condition]})):[{conditions}];
 }
 export function compactConditionGroups(groups:TemplateConditionGroup[]):TemplateConditionGroup[]{
-  return groups.map(group=>({conditions:group.conditions.filter(c=>!filterNeedsValue(c.operator)||c.ids.some(v=>v.trim()))})).filter(group=>group.conditions.length);
-}
-export function matchesTemplateConditions(person:TemplatePerson,groups:TemplateConditionGroup[]):boolean{
-  const active=compactConditionGroups(groups),today=templateFilterToday();
-  return !active.length||active.some(group=>group.conditions.every(c=>matchTemplateFilter(person,c,today)));
+  return activeRosterConditions(groups);
 }
 function ConditionFieldPicker({label,onSelect,disabled}:{label:string;onSelect:(field:TemplateCondition["field"])=>void;disabled:boolean}){
   const [open,setOpen]=useState(false),[search,setSearch]=useState("");
@@ -35,12 +32,12 @@ export function TemplateConditions({people,value,onChange,label="Đối tượng
   const groups=value.length?value:[{conditions:legacyFields.map(field=>emptyCondition(field.value))}];
   const update=(i:number,conditions:TemplateCondition[])=>onChange(groups.map((group,index)=>index===i?{conditions}:group));
   const options=(field:TemplateCondition["field"])=>field==="status"?Object.entries(FILTER_STATUS_LABELS).map(([value,label])=>({value,label})):Array.from(new Map(people.flatMap(p=>{const v=filterValue(p,field);return v?[[v,{value:v,label:filterValueLabel(p,field,v)}] as const]:[]})).values()).sort((a,b)=>a.label.localeCompare(b.label,"vi"));
-  return <div className={css.conditionBuilder}><strong>{label}{required?" *":""}</strong><p className={css.fieldHelp}>VÀ trong cùng nhóm · HOẶC giữa các nhóm.</p>
+  return <div className={css.conditionBuilder}><strong>{label}{required?" *":""}</strong><p className="sr-only">VÀ trong cùng nhóm · HOẶC giữa các nhóm.</p>
     {groups.map((group,i)=><div role="group" aria-label={`Nhóm điều kiện ${i+1}`} key={i} className={css.conditionGroup}>
       {i>0&&<span className={css.orLabel}>HOẶC</span>}
       {group.conditions.map((condition,j)=>{const field=filterDefinition(condition.field),fieldLabel=field?.label??condition.field;const change=(ids:string[])=>update(i,group.conditions.map((c,k)=>k===j?{...c,ids}:c));return <div role="group" aria-label={`Điều kiện ${j+1}: ${fieldLabel}`} key={j} className={css.conditionLine}>
        <div className={css.conditionHeading}><span>{fieldLabel}</span><FormSelect floating ariaLabel={`Toán tử nhóm ${i+1}, dòng ${j+1}`} menuLabel="Toán tử" placeholder="Chọn toán tử" value={condition.operator} options={filterOperators(condition.field)} onValueChange={operator=>update(i,group.conditions.map((c,k)=>k===j?{...c,operator,ids:field?.kind==="date"?[]:c.ids}:c))}/><Button variant="text" aria-label={`Bỏ điều kiện nhóm ${i+1}, dòng ${j+1}`} onClick={()=>update(i,group.conditions.filter((_,k)=>k!==j))}>×</Button></div>
-       {field?.kind==="catalog"&&<AssignmentMultiSelect label={`Chọn ${fieldLabel.toLowerCase()}`} options={options(condition.field)} value={condition.ids} onChange={change}/>}
+       {field?.kind==="catalog"&&<TemplatePicker multiple label={`Chọn ${fieldLabel.toLowerCase()}`} options={options(condition.field)} value={condition.ids} onChange={change}/>}
        {field?.kind==="text"&&<input className="form-control" type="text" aria-label={`${fieldLabel} (nhóm ${i+1}, dòng ${j+1})`} placeholder="Từ khóa" maxLength={200} value={condition.ids[0]??""} onChange={e=>change([e.target.value])}/>}
        {field?.kind==="date"&&filterNeedsValue(condition.operator)&&<div className={css.conditionDates}><FormDatePicker floating ariaLabel={`${fieldLabel} từ ngày (nhóm ${i+1}, dòng ${j+1})`} value={condition.ids[0]??""} placeholder="dd/mm/yyyy" onValueChange={v=>change(condition.operator==="between"?[v,condition.ids[1]??""]:[v])}/>{condition.operator==="between"&&<FormDatePicker floating ariaLabel={`${fieldLabel} đến ngày (nhóm ${i+1}, dòng ${j+1})`} value={condition.ids[1]??""} min={condition.ids[0]||undefined} placeholder="dd/mm/yyyy" onValueChange={v=>change([condition.ids[0]??"",v])}/>}</div>}
       </div>;})}

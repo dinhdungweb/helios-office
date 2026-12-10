@@ -35,3 +35,24 @@ test("attendance roster date predicates support relative days and reject incompl
  assert.equal(match("createdAt","next_month",[]),false);
  assert.equal(match("startDate","eq",["2026-02-30"]),false);
 });
+
+const {rosterFilterResult,replaceRosterOnFilter}=require("./attendance-template-roster.ts");
+const rosterPeople=[person,{id:"sample2",code:"HL-003",fullName:"QA 2",department:{id:"d2",name:"Sales"},position:null,jobTitle:null,filterValues:{status:"active",startDate:"2025-01-01"}}];
+test("roster starts blank and automatically replaces membership only for actual condition changes",()=>{
+ const blank=rosterFilterResult(rosterPeople,[{conditions:[{field:"department",operator:"in",ids:[]}]}],"2026-12-10");
+ assert.equal(blank.active,false);assert.deepEqual(blank.ids,[]);assert.equal(replaceRosterOnFilter("[]",blank),null);
+ const first=rosterFilterResult(rosterPeople,[{conditions:[{field:"department",operator:"in",ids:["d"]}]}],"2026-12-10");
+ assert.deepEqual(replaceRosterOnFilter("[]",first),["sample"]);
+ // Manual removals/changes are NOT overwritten just because an empty condition was added.
+ const optional=rosterFilterResult(rosterPeople,[{conditions:[{field:"department",operator:"in",ids:["d"]},{field:"code",operator:"contains",ids:[]}]}],"2026-12-10");
+ assert.equal(replaceRosterOnFilter(first.signature,optional),null);
+ assert.deepEqual(replaceRosterOnFilter(first.signature,blank),[]);
+});
+test("roster supports AND/OR, zero matches, no duplicates, and no premature range selection",()=>{
+ const result=rosterFilterResult(rosterPeople,[{conditions:[{field:"department",operator:"in",ids:["d","d2"]},{field:"code",operator:"contains",ids:["HL-002"]}]},{conditions:[{field:"code",operator:"eq",ids:["HL-003"]}]},{conditions:[{field:"status",operator:"in",ids:["active"]}]}],"2026-12-10");
+ assert.deepEqual(result.ids,["sample","sample2"]);
+ const none=rosterFilterResult(rosterPeople,[{conditions:[{field:"code",operator:"eq",ids:["missing"]}]}],"2026-12-10");
+ assert.equal(none.active,true);assert.deepEqual(none.ids,[]);
+ const incomplete=rosterFilterResult(rosterPeople,[{conditions:[{field:"startDate",operator:"between",ids:["2023-01-01",""]}]}],"2026-12-10");
+ assert.equal(incomplete.ready,false);assert.equal(replaceRosterOnFilter(result.signature,incomplete),null);
+});

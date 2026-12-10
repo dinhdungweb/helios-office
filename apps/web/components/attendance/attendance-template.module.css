@@ -30,7 +30,6 @@
 .workspace :global(.form-select-menu)>div,.paging :global(.form-select-menu)>div{display:grid;min-width:0}
 .workspace :global(.form-select-option),.paging :global(.form-select-option){width:100%;box-sizing:border-box;white-space:normal}
 .rosterFilter{display:grid;width:100%;max-width:550px;min-width:0;grid-template-columns:minmax(0,1fr);gap:12px;align-items:stretch;margin:14px 0}
-.rosterFilter>button{justify-self:start;max-width:100%;white-space:normal}
 .formulaHeading{display:flex;gap:22px;align-items:center;margin:0 0 12px;list-style:none;cursor:pointer}
 .formulaHeading button{border:0;background:none;box-shadow:none;padding:0;color:var(--color-text-secondary);font-size:12px;min-height:20px;margin-left:42px;display:inline-flex;align-items:center;gap:6px}
 .formulaWrap{overflow:auto;max-width:100%;margin:0 0 10px}
@@ -82,7 +81,7 @@
 
 .formulaSection{margin:0 0 28px}.formulaHeading::-webkit-details-marker{display:none}.formulaHeading::before{content:"";width:6px;height:6px;border-right:1px solid var(--color-accent-primary);border-bottom:1px solid var(--color-accent-primary);transform:rotate(-45deg);margin:0 -16px 0 4px}.formulaSection[open]>.formulaHeading::before{transform:rotate(45deg);margin-top:-4px}.body .addRow,.viewerRows>button{width:24px;min-width:24px;height:24px;min-height:24px;padding:0;border-radius:50%;color:var(--color-accent-primary);font-size:18px;line-height:20px;background:none;box-shadow:none}.viewerRow>button{width:24px;min-width:24px;padding:0;border:0;background:none;box-shadow:none}.generalFields :global(.form-switch-track){width:30px;height:16px}.generalFields :global(.form-switch-track)::after{width:12px;height:12px;top:2px;left:2px}.generalFields :global(.form-switch) input:checked+:global(.form-switch-track)::after{transform:translateX(14px)}
 
-.listTable td:last-child{overflow:visible}.rosterWrap{overflow:auto;width:100%;margin:20px 0 0}.rosterTable{width:100%;min-width:1100px;border-collapse:collapse;font-size:14px}.rosterTable th{padding:12px 10px;text-align:left;font-weight:400;color:var(--color-text-secondary);background:var(--color-surface-raised);border:1px solid var(--color-border-subtle)}.rosterTable td{padding:8px 10px;border:1px solid var(--color-border-subtle)}.rosterTable th:first-child{width:130px}.rosterTable th:nth-child(2){width:260px}.rosterTable th:last-child{width:32px}.rosterTable :global(.form-control){min-height:48px}.rosterTable td:last-child button{border:0;background:none;box-shadow:none;padding:0;min-width:24px;width:24px}.rosterTable input:disabled{opacity:1}
+.listTable td:last-child{overflow:visible}
 
 .generalFields :global(.form-switch){line-height:16px;min-height:16px}
 .workspace .body .generalFields .viewerRows{margin-top:-14px}.section>summary{display:flex;align-items:center;gap:8px;list-style:none}.section>summary::-webkit-details-marker{display:none}.section>summary::before{content:"";width:6px;height:6px;border-right:1px solid var(--color-accent-primary);border-bottom:1px solid var(--color-accent-primary);transform:rotate(-45deg);margin-left:4px}.section[open]>summary::before{transform:rotate(45deg);margin-top:-4px}
@@ -122,3 +121,39 @@
 .conditionFieldMenu{position:fixed;right:auto;bottom:auto;padding:6px;overflow:auto;z-index:100;border:1px solid var(--color-border-subtle);border-radius:var(--radius-sm);background:var(--color-surface-muted)}
 .conditionFieldMenu>input{position:sticky;top:0;width:100%;z-index:1;background:var(--color-surface-muted)}
 .conditionFieldMenu [role=option]{display:block;width:100%;text-align:left;white-space:normal;min-height:36px;padding:8px 12px;font:inherit;border:0;border-radius:var(--radius-sm);background:transparent;color:var(--color-text-primary);cursor:pointer}.conditionFieldMenu [role=option]:hover,.conditionFieldMenu [role=option]:focus-visible{background:var(--color-surface-strong)}
+
+/* Roster is a form of editable rows, rather than a full-width report grid. */
+.rosterFilter{gap:6px;margin:14px 0 8px}
+.rosterCount{margin:0;color:var(--color-text-secondary);font-size:14px;line-height:20px}
+.rosterWrap{width:100%;max-width:1290px;margin:4px 0 0;padding-bottom:6px;overflow-x:auto}
+.rosterTable{width:100%;min-width:1050px;font-size:14px;table-layout:fixed;border-collapse:separate;border-spacing:8px 8px;margin-left:-8px;max-width:100%}
+.rosterTable th,.rosterTable td{padding:0;border:0;background:transparent}
+.rosterTable th{font-size:12px;text-align:left;font-weight:400;color:var(--color-text-secondary);white-space:nowrap}
+.rosterCode{width:108px}.rosterPerson{width:33%}.rosterDepartment{width:24%}.rosterPosition{width:16%}.rosterTitle{width:16%}.rosterDelete{width:32px}
+.rosterTable input:disabled{width:100%;height:48px;padding:0 10px;text-overflow:ellipsis;white-space:nowrap;color:var(--color-text-secondary);background:var(--color-surface-raised);opacity:1;border:1px solid var(--color-border-subtle);border-radius:var(--radius-sm)}
+.rosterTable td:last-child button{border:0;background:none;box-shadow:none;padding:0;min-width:30px;width:30px;font-size:20px;color:var(--color-text-secondary)}
+.rosterWrap>button{margin:0 0 4px 0}
+.conditionBuilder{gap:3px}
+.conditionGroup{gap:12px;padding-bottom:2px}
+.conditionLine{gap:5px}
+.conditionHeading>div{width:185px;flex:0 1 185px}
+.conditionHeading :global(.form-control){min-height:28px;height:28px;padding:2px 7px;background:transparent;border-color:transparent;border-radius:4px;color:var(--color-text-secondary)}
+.conditionHeading :global(.form-control):hover,.conditionHeading :global(.form-control):focus-visible{border-color:var(--color-border-subtle)}
+.conditionHeading>button{min-height:28px}
+.conditionActions{gap:5px;margin-top:3px}
+.conditionActions>div{width:116px}
+.conditionActions :global(.form-control),.conditionActions>button{height:30px;min-height:30px;font-size:12px;padding:3px 8px}
+.templatePicker{position:relative;min-width:0;width:100%}
+.pickerControl{display:flex;flex-wrap:wrap;align-items:center;min-height:48px;gap:4px;padding:5px 10px;border:1px solid var(--color-border-subtle);border-radius:var(--radius-sm);background:var(--color-surface-muted);min-width:0}
+.pickerOpen,.pickerControl:focus-within{border-color:var(--color-accent-primary)}
+.pickerTrigger{display:flex;flex:1 1 25px;align-items:center;gap:8px;justify-content:space-between;min-width:24px;min-height:34px;border:0;background:none;padding:0;text-align:left;color:var(--color-text-primary);cursor:pointer;font:inherit}
+.pickerTrigger>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pickerTrigger svg{flex-shrink:0;color:var(--color-text-secondary)}
+.pickerPlaceholder{color:var(--color-text-secondary)}.pickerSelected{color:var(--color-text-primary)}
+.pickerChip{display:flex;align-items:center;gap:5px;max-width:100%;padding:4px 8px;border-radius:14px;background:var(--color-surface-raised);font-size:12px;color:var(--color-text-primary)}
+.pickerChip>button,.pickerClear{display:grid;place-items:center;flex:none;border:0;background:none;color:var(--color-text-secondary);padding:3px;cursor:pointer}
+.templatePickerMenu{position:fixed;z-index:100;right:auto;bottom:auto;padding:6px;overflow:auto;border:1px solid var(--color-border-subtle);border-radius:var(--radius-sm);background:var(--color-surface-muted)}
+.templatePickerMenu>input{position:sticky;top:0;width:100%;z-index:1;min-height:36px!important;background:var(--color-surface-muted)}
+.pickerOption{display:flex;flex-direction:column;gap:3px;width:100%;min-height:40px;padding:9px 10px;border:0;border-radius:var(--radius-sm);background:none;text-align:left;color:var(--color-text-primary);font:inherit;cursor:pointer}
+.pickerOption[aria-selected=true]{background:var(--color-surface-raised);color:var(--color-accent-primary)}.pickerOption:hover,.pickerOption:focus-visible{background:var(--color-surface-strong)}
+.pickerOption small,.pickerEmpty{font-size:12px;color:var(--color-text-secondary)}.pickerEmpty{padding:8px 10px}
+@media(max-width:420px){.conditionHeading>div{flex:1 1 100px;width:auto}}
