@@ -10,7 +10,7 @@ import { AttendanceDayDrawer, STATUS_LABELS } from "@/components/attendance/atte
 import { addTimesheetPeopleAction, lockPeriodAction, resolveFeedbackAction, setConfirmationWindowAction, setRequestsLockAction, unlockPeriodAction } from "@/lib/attendance-actions";
 import { ConfirmTaskDialog, TimesheetHistoryPanel } from "./timesheet-toolbar-actions";
 import { recalculateAttendanceAction } from "@/lib/shift-actions";
-import type { AttendancePeriod, TimesheetCell, TimesheetData, TimesheetRow } from "@/lib/timesheet-api";
+import type { AttendancePeriod, Timesheet, TimesheetCell, TimesheetData, TimesheetRow } from "@/lib/timesheet-api";
 import { CaretDown, CaretLeft, CaretRight, Check, Clock, Eye, Export, FileImport, GearSix, Lock, Reload, Plus } from "@/lib/icons";
 import {FormMonthPicker} from "@/components/ui/form-month-picker";
 import { TimesheetDetails, TimesheetSearch } from "./timesheet-controls";
@@ -33,24 +33,38 @@ function vnTime(value: string | null) {
   return value ? new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(value)) : "--:--";
 }
 
-type Display = "hours" | "units";
+type Display = "hours" | "units" | "minutes";
+
+// AT-41 "Hiển thị trên bảng chấm công": the policy picks the starting figure, and whether it adds overtime.
+function displayOf(setting: Timesheet["display"]): { display: Display; total: boolean } {
+  const [scope, kind] = (setting ?? "shift_units").split("_");
+  return { display: kind === "hours" ? "hours" : kind === "minutes" ? "minutes" : "units", total: scope === "total" };
+}
+
+function figure(display: Display, minutes: number, unitValue: number) {
+  return display === "hours" ? hours(minutes) : display === "minutes" ? String(minutes) : units(unitValue);
+}
 
 // What a day cell shows, like 1Office: hours (or units) worked, a small V for a violation and S
 // for a manual change; N without a shift, L on a holiday, ✕ when absent.
-function cellContent(cell: TimesheetCell, display: Display, isFuture: boolean, holiday = false) {
+function cellContent(cell: TimesheetCell, display: Display, isFuture: boolean, holiday = false, total = false) {
+  const minutes = cell.workedMinutes + (total ? cell.overtimeMinutes ?? 0 : 0);
+  const unitValue = cell.workUnits + (total ? cell.overtimeUnits ?? 0 : 0);
   if (cell.employed === false || isFuture) return { text: "", tone: "muted" };
   if (cell.status === null) {
     if (holiday) return { text: "–", tone: "info" };
     if (!cell.shiftCode) return { text: "N", tone: "muted" };
     return { text: isFuture ? "" : "–", tone: "muted" };
   }
-  if (cell.status === "holiday") return { text: display === "hours" ? hours(cell.workedMinutes) : units(cell.workUnits), tone: "info" };
-  if (cell.status === "leave") return { text: display === "hours" ? hours(cell.workedMinutes) : units(cell.workUnits), tone: "info" };
+  if (cell.status === "holiday") return { text: figure(display, minutes, unitValue), tone: "info" };
+  if (cell.status === "leave") return { text: figure(display, minutes, unitValue), tone: "info" };
   if (cell.status === "day_off") {
-    return cell.outsideShiftMinutes > 0 ? { text: display === "hours" ? hours(cell.outsideShiftMinutes) : "0", tone: "info" } : { text: "N", tone: "muted" };
+    if (total && unitValue > 0) return { text: figure(display, minutes, unitValue), tone: "info" };
+    return cell.outsideShiftMinutes > 0 ? { text: display === "hours" ? hours(cell.outsideShiftMinutes) : display === "minutes" ? String(cell.outsideShiftMinutes) : "0", tone: "info" } : { text: "N", tone: "muted" };
   }
-  if (cell.status === "absent") return { text: "x", tone: "danger" };
-  const value = display === "hours" ? hours(cell.workedMinutes) : units(cell.workUnits);
+  // An absent day with approved overtime still shows that overtime when the total includes it.
+  if (cell.status === "absent") return total && (cell.overtimeMinutes ?? 0) > 0 ? { text: figure(display, minutes, unitValue), tone: "danger" } : { text: "x", tone: "danger" };
+  const value = figure(display, minutes, unitValue);
   const missing = cell.status === "missing_checkin" || cell.status === "missing_checkout";
   return { text: value, tone: missing ? "danger" : "normal" };
 }
@@ -226,7 +240,7 @@ export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentI
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [display, setDisplay] = useState<Display>("units");
+  const [display, setDisplay] = useState<Display>(() => displayOf(data.source === "api" ? data.sheet.display : undefined).display);
   const { ref: viewMenuRef, onAction: viewMenuAction } = useAttendanceToolsMenu();
   const { ref: moreMenuRef, onAction: moreMenuAction } = useAttendanceToolsMenu();
   const { ref: pageMenuRef } = useAttendanceToolsMenu();
@@ -264,6 +278,7 @@ export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentI
   }
 
   const { sheet } = data;
+  const withOvertime = displayOf(sheet.display).total;
   const leaveReasons = sheet.leaveReasons ?? [];
   const openCell = openDay ? sheet.items.flatMap(row => row.cells).find(cell => cell.id === openDay.id) : undefined;
   const toggleConfirmation = async () => {
@@ -335,6 +350,7 @@ export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentI
               <fieldset><legend>Hiển thị ô ngày</legend>
                 <label><input type="radio" name="timesheet-display" checked={display === "units"} onChange={() => setDisplay("units")} />Số công</label>
                 <label><input type="radio" name="timesheet-display" checked={display === "hours"} onChange={() => setDisplay("hours")} />Số giờ</label>
+                <label><input type="radio" name="timesheet-display" checked={display === "minutes"} onChange={() => setDisplay("minutes")} />Số phút</label>
               </fieldset>
               <Link href="/user/attendance/timesheet/boards">Danh sách mẫu bảng công</Link>
             </div>
@@ -505,7 +521,7 @@ export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentI
                 {row.cells.map((cell, index) => {
                   const meta = sheet.dates[index];
                   const holiday = cell.status === "holiday" || Boolean(meta.holiday && meta.holiday.type !== "compensatory_workday");
-                  const content = cellContent(cell, display, cell.date > sheet.today, holiday);
+                  const content = cellContent(cell, display, cell.date > sheet.today, holiday, withOvertime);
                   const markers = cell.date <= sheet.today && cell.employed !== false ? <>
                     {holiday ? <sup className="timesheet-flag" title="Nghỉ lễ">L</sup> : null}
                     {(cell.leave ?? []).map(leave => <sup key={`${leave.code}:${leave.paid}`} className={`timesheet-flag ${styles.leaveMarker}`} title={`${leave.name} (${leave.paid ? "có lương" : "không lương"})`}>{leave.symbol ?? leave.code.toUpperCase()}</sup>)}

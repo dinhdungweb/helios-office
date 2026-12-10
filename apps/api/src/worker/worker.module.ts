@@ -29,6 +29,7 @@ import { NotificationsModule } from "../modules/notifications/notifications.modu
 import { NotificationDeliveryService } from "../modules/notifications/notification-delivery.service";
 import { AttendanceRecalcProcessor } from "./attendance-recalc.processor";
 import { AttendanceReminderScheduler } from "./attendance-reminder.scheduler";
+import { AttendanceRequestsLockScheduler } from "./attendance-requests-lock.scheduler";
 import { EmailProcessor } from "./email.processor";
 import { ImportExportProcessor } from "./import-export.processor";
 import { NotificationsProcessor } from "./notifications.processor";
@@ -87,7 +88,7 @@ import { EmployeeTerminationScheduler } from "./employee-termination.scheduler";
     ProfileChangesModule,
     ContractsModule
   ],
-  providers: [PayrollTemplateScheduler, PayrollCalculationProcessor, AssignmentAutoAttendanceScheduler, AccountActivationScheduler, WorkerRuntime, RealtimeEmitter, NotificationDeliveryService, NotificationsProcessor, EmailProcessor, ImportExportProcessor, AttendanceRecalcProcessor, FileCleanupService, AttendanceReminderScheduler, LeaveAccrualScheduler, ApprovalOverdueScheduler, PersonnelDecisionScheduler, EmployeeTerminationScheduler, ContractExpiryScheduler, PayrollPayslipNoticeScheduler],
+  providers: [PayrollTemplateScheduler, PayrollCalculationProcessor, AssignmentAutoAttendanceScheduler, AccountActivationScheduler, WorkerRuntime, RealtimeEmitter, NotificationDeliveryService, NotificationsProcessor, EmailProcessor, ImportExportProcessor, AttendanceRecalcProcessor, FileCleanupService, AttendanceReminderScheduler, AttendanceRequestsLockScheduler, LeaveAccrualScheduler, ApprovalOverdueScheduler, PersonnelDecisionScheduler, EmployeeTerminationScheduler, ContractExpiryScheduler, PayrollPayslipNoticeScheduler],
   exports: [WorkerRuntime]
 })
 export class WorkerModule {}

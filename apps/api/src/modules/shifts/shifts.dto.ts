@@ -29,6 +29,8 @@ import {
   ValidateIf
 } from "class-validator";
 
+export const TIMESHEET_DISPLAYS = ["total_units", "total_hours", "total_minutes", "shift_units", "shift_hours", "shift_minutes"] as const;
+
 // Times are minutes after midnight (0–1439) in the company time zone; the web converts HH:MM.
 
 export class CreateShiftDto {
@@ -360,4 +362,29 @@ export class UpdateAttendancePolicyDto {
   @Min(0)
   @Max(366)
   shiftCreateAheadDays?: number | null;
+
+  // AT-41: 1Office "Hiển thị trên bảng chấm công", "Chốt đơn từ" and "Hệ số làm tròn phép".
+  @ApiPropertyOptional({ enum: TIMESHEET_DISPLAYS, description: "What a day cell of the timesheet shows by default" })
+  @IsOptional()
+  @IsIn(TIMESHEET_DISPLAYS)
+  timesheetDisplay?: (typeof TIMESHEET_DISPLAYS)[number];
+
+  @ApiPropertyOptional({ enum: ["manual", "auto"], description: "Chốt đơn by hand on the timesheet, or automatically N days after the month ends" })
+  @IsOptional()
+  @IsIn(["manual", "auto"])
+  requestsLockMode?: "manual" | "auto";
+
+  @ApiPropertyOptional({ example: 10, description: "Days after the month ends before requests are locked automatically" })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(31)
+  requestsLockAfterDays?: number;
+
+  @ApiPropertyOptional({ example: 2, description: "Decimals kept on hour-based leave units: 0, 1 or 2" })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(2)
+  leaveRoundingDecimals?: number;
 }

@@ -996,8 +996,16 @@ modules:
         api: ["POST /attendance/timesheets/:month/requests-lock", "POST /attendance/timesheets/:month/add-people", "GET /attendance/timesheets/:month/history"]
         ui: /user/attendance/timesheet/import
         status: partial
-        note: "10/12 theo Trial: Chốt đơn có hộp Xác nhận, cột AttendancePeriod.requestsLockedAt, chặn tạo/sửa đơn có ngày trong tháng đã chốt đơn (đơn đã gửi vẫn duyệt được), audit requests_lock/unlock. Import → Import công ngày (import attendance-workdays: Mã nhân sự, Tháng, cột 1–31; số = công, x = nghỉ không lý do, trống = giữ) ghi như HR sửa tay, tính lại, audit attendance.import_workdays. Thêm người tính công cho nhân sự trong phạm vi chưa có ngày công trong tháng. Lịch sử mở khung dòng thời gian (chốt, chốt đơn, import, sửa công, xác nhận) theo data scope. Chưa có: chốt đơn tự động theo ngày (Cài đặt), các loại import khác của Trial (chốt vân tay, giờ làm thêm, thông số công, số dư làm thêm)."
+        note: "10/12 theo Trial: Chốt đơn có hộp Xác nhận, cột AttendancePeriod.requestsLockedAt, chặn tạo/sửa đơn có ngày trong tháng đã chốt đơn (đơn đã gửi vẫn duyệt được), audit requests_lock/unlock. Import → Import công ngày (import attendance-workdays: Mã nhân sự, Tháng, cột 1–31; số = công, x = nghỉ không lý do, trống = giữ) ghi như HR sửa tay, tính lại, audit attendance.import_workdays. Thêm người tính công cho nhân sự trong phạm vi chưa có ngày công trong tháng. Lịch sử mở khung dòng thời gian (chốt, chốt đơn, import, sửa công, xác nhận) theo data scope. Chốt đơn tự động: AT-41. Chưa có các loại import khác của Trial (chốt vân tay, giờ làm thêm, thông số công, số dư làm thêm)."
         depends: [AT-15, AT-16, AT-17]
+      - id: AT-41
+        title: Cài đặt chấm công còn thiếu so với 1Office (Hiển thị trên bảng công, Chốt đơn tự động, Làm tròn phép, Quyền QL phòng ban sửa công, Tách dòng)
+        phase: 9
+        api: ["PATCH /attendance-policy"]
+        ui: /user/attendance/settings/timekeeping
+        status: partial
+        note: "10/12 theo Trial Cài đặt → Chấm công: AttendancePolicy.timesheetDisplay (6 lựa chọn: tổng công/giờ/phút gồm làm thêm, công/giờ/phút của ca; bảng chấm công mở theo cài đặt, thêm Số phút; làm thêm quy ra công theo tỷ lệ ca ngày đó), requestsLockMode thủ công/tự động + requestsLockAfterDays (worker 15 phút chốt đơn tháng đã hết N ngày, audit attendance_period.requests_auto_lock, tháng HR đã mở chốt tay thì không tự chốt lại), leaveRoundingDecimals 0–2 cho đơn nghỉ theo giờ (lưu 2 chữ số nên không có 3–5 như Trial; Helios chưa có nghỉ bù). Chưa làm: Cho phép quản lý phòng ban sửa chấm công (đổi quyền guard sửa công/tính lại, rủi ro cao — chờ quyết định), Tách dòng chấm công (cần lịch sử phòng ban/vị trí/lương theo ngày)."
+        depends: [AT-28, AT-40]
 
 
   # ---------------------------------------------------------------------------

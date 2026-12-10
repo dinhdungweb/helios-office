@@ -703,6 +703,14 @@ model AttendancePolicy {
   // may be scheduled at most N days ahead.
   shiftEditWindowDays          Int?
   shiftCreateAheadDays         Int?
+  // AT-41, 1Office "Hiển thị trên bảng chấm công": total_units | total_hours | total_minutes (with
+  // overtime) or shift_units | shift_hours | shift_minutes (the shift only).
+  timesheetDisplay             String               @default("shift_units")
+  // AT-41 "Chốt đơn từ": manual (button on the timesheet) or auto, N days after the month ends.
+  requestsLockMode             String               @default("manual")
+  requestsLockAfterDays        Int                  @default(10)
+  // AT-41 "Hệ số làm tròn phép": decimals kept on hour-based leave units (0–2; stored with 2).
+  leaveRoundingDecimals        Int                  @default(2)
   updatedAt                    DateTime             @updatedAt
 }
 

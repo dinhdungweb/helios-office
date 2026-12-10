@@ -23,6 +23,9 @@ export type TimesheetCell = {
   lateMinutes: number;
   earlyMinutes: number;
   outsideShiftMinutes: number;
+  // AT-41: for "Tổng … (bao gồm làm thêm)" on the board.
+  overtimeMinutes?: number;
+  overtimeUnits?: number;
   adjusted: boolean;
   needsExplanation: boolean;
 };
@@ -83,11 +86,15 @@ export type AttendancePeriod = {
   requestsLockedBy?: string | null;
 };
 
+export type TimesheetDisplaySetting = "total_units" | "total_hours" | "total_minutes" | "shift_units" | "shift_hours" | "shift_minutes";
+
 export type Timesheet = {
   month: string;
   from: string;
   to: string;
   today: string;
+  // AT-41 "Hiển thị trên bảng chấm công" from the attendance policy.
+  display?: TimesheetDisplaySetting;
   period: AttendancePeriod;
   confirmations: { people: number; confirmed: number; feedback: number; pending: number };
   departments?: Array<{ id: string; name: string }>;

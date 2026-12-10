@@ -66,6 +66,11 @@ export type AttendancePolicy = {
   continuousShiftMaxDays: number;
   shiftEditWindowDays: number | null;
   shiftCreateAheadDays: number | null;
+  // AT-41: Hiển thị trên bảng chấm công, Chốt đơn từ, Hệ số làm tròn phép.
+  timesheetDisplay: "total_units" | "total_hours" | "total_minutes" | "shift_units" | "shift_hours" | "shift_minutes";
+  requestsLockMode: "manual" | "auto";
+  requestsLockAfterDays: number;
+  leaveRoundingDecimals: number;
 };
 
 // AT-23: one pass of missing-punch reminders for a work date.

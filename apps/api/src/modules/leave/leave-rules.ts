@@ -124,7 +124,9 @@ function halfShift(shift: LeaveDayShift, half: LeaveHalf) {
 
 // LV-15: how much leave a set of ranges takes, by the shifts worked on those dates. Days off and
 // holidays count zero. `minUnit` rounds each day: whole days, halves, or exact hours.
-export function leaveUnits(ranges: LeaveRange[], shiftOn: (date: string) => LeaveDayShift | null, minUnit: MinUnit): LeaveUnitsResult {
+// `decimals` (AT-41, 0–2) rounds hour-based units like 1Office's "Hệ số làm tròn phép".
+export function leaveUnits(ranges: LeaveRange[], shiftOn: (date: string) => LeaveDayShift | null, minUnit: MinUnit, decimals = 2): LeaveUnitsResult {
+  const step = 10 ** Math.min(2, Math.max(0, Math.trunc(decimals)));
   const errors: string[] = [];
   const byDate = new Map<string, LeaveDay>();
 
@@ -165,7 +167,7 @@ export function leaveUnits(ranges: LeaveRange[], shiftOn: (date: string) => Leav
       } else if (minUnit === "half_day") {
         units = (fraction <= 0.5 ? 0.5 : 1) * shift.workUnits;
       } else {
-        units = round2(fraction * shift.workUnits);
+        units = Math.round(fraction * shift.workUnits * step) / step;
       }
 
       const existing = byDate.get(date);

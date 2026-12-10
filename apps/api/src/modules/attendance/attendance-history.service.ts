@@ -30,6 +30,7 @@ const LABELS: Record<string, { label: string; tone: HistoryEntry["tone"] }> = {
   "attendance_period.unlock": { label: "đã mở chốt bảng chấm công", tone: "warning" },
   "attendance_period.requests_lock": { label: "đã chốt đơn", tone: "danger" },
   "attendance_period.requests_unlock": { label: "đã mở chốt đơn", tone: "warning" },
+  "attendance_period.requests_auto_lock": { label: "đã tự động chốt đơn", tone: "danger" },
   "attendance.import_workdays": { label: "đã import công ngày", tone: "info" },
   "attendance.adjust": { label: "đã sửa công", tone: "info" },
   "attendance.adjust_revoke": { label: "đã bỏ sửa tay", tone: "warning" },

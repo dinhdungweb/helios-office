@@ -427,6 +427,49 @@ export function AttendancePolicyBoard({ data, reminderRuns = [], checkIn = null 
           <Row label="Số ngày tối đa được xếp ca trước" hint="Tính từ ngày sớm nhất trong phân ca: đặt 5, phân ca từ 07/04 thì xếp được đến hết 12/04. Để trống là không giới hạn.">
             <OptionalDays label="Số ngày tối đa được xếp ca trước" max={366} value={policy.shiftCreateAheadDays} onChange={(value) => set("shiftCreateAheadDays", value)} />
           </Row>
+          <Row label="Hiển thị trên bảng chấm công" hint="Ô ngày trên bảng chấm công hiện số này; trên bảng vẫn đổi được Số công / Số giờ / Số phút. Tổng gồm cả giờ làm thêm (quy ra công theo tỷ lệ của ca ngày đó).">
+            <Choice
+              label="Hiển thị trên bảng chấm công"
+              value={policy.timesheetDisplay}
+              options={[
+                { value: "total_units", label: "Tổng công làm việc (bao gồm làm thêm)" },
+                { value: "total_hours", label: "Tổng giờ làm việc (bao gồm làm thêm)" },
+                { value: "total_minutes", label: "Tổng phút làm việc (bao gồm làm thêm)" },
+                { value: "shift_minutes", label: "Phút làm việc của ca" },
+                { value: "shift_hours", label: "Giờ làm việc của ca" },
+                { value: "shift_units", label: "Công làm việc của ca" }
+              ]}
+              onChange={(value) => set("timesheetDisplay", value)}
+            />
+          </Row>
+          <Row label="Hệ số làm tròn phép" hint="Đơn nghỉ theo giờ: 4 giờ / ca 8 giờ có nghỉ trưa có thể ra 0,375 ngày; 1 chữ số thập phân làm tròn thành 0,4. Nghỉ cả ngày và nửa ngày không đổi.">
+            <Choice
+              label="Hệ số làm tròn phép"
+              value={policy.leaveRoundingDecimals}
+              options={[
+                { value: 0, label: "Làm tròn đến số nguyên" },
+                { value: 1, label: "1 chữ số thập phân" },
+                { value: 2, label: "2 chữ số thập phân" }
+              ]}
+              onChange={(value) => set("leaveRoundingDecimals", value)}
+            />
+          </Row>
+          <Row label="Chốt đơn từ" hint="Chốt đơn không cho tạo hoặc sửa đơn từ có ngày trong tháng đó nữa, tránh sai sót khi tính bảng chấm công. Thủ công: bấm Chốt đơn trên bảng chấm công. Tự động: hệ thống tự chốt sau kỳ công số ngày bên dưới; tháng đã mở chốt bằng tay thì không tự chốt lại.">
+            <Choice
+              label="Chốt đơn từ"
+              value={policy.requestsLockMode}
+              options={[{ value: "manual", label: "Thủ công" }, { value: "auto", label: "Tự động" }]}
+              onChange={(value) => set("requestsLockMode", value)}
+            />
+          </Row>
+          {policy.requestsLockMode === "auto" ? (
+            <Row label="Ngày chốt tự động sau kỳ công" hint="Ví dụ 10: đơn từ tháng 11 tự chốt vào ngày 10/12.">
+              <span className="policy-optional-days">
+                <NumberInput label="Số ngày sau kỳ công tự chốt đơn" max={31} min={1} value={policy.requestsLockAfterDays} onChange={(value) => set("requestsLockAfterDays", value)} />
+                <span>ngày</span>
+              </span>
+            </Row>
+          ) : null}
         </section>
 
         <section className="system-settings-card" aria-labelledby="policy-reminder">

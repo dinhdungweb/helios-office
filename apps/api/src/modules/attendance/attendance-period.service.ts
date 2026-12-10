@@ -3,7 +3,7 @@ import { AttendancePeriodStatus, Prisma } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
-import { addDays } from "./engine/zoned-time";
+import { addDays, localDate } from "./engine/zoned-time";
 
 // Attendance periods (AT-17, design §8): a locked month cannot change any more. Manual changes and
 // schedule edits are refused, and recalculations skip its days. Locking also stamps the payroll
@@ -18,6 +18,12 @@ function monthLabel(month: string) {
 export function monthBounds(month: string) {
   const from = `${month}-01`;
   return { from, to: addDays(`${addDays(from, 31).slice(0, 7)}-01`, -1) };
+}
+
+// AT-41 "Chốt đơn tự động": the latest month whose last day is at least `afterDays` days before today.
+export function dueRequestsLockMonth(today: string, afterDays: number) {
+  const next = addDays(addDays(today, -afterDays), 1);
+  return addDays(`${next.slice(0, 7)}-01`, -1).slice(0, 7);
 }
 
 @Injectable()
@@ -70,7 +76,7 @@ export class AttendancePeriodService {
       unlockReason: period.unlockReason,
       confirmationOpen: Boolean(period.confirmationOpenedAt),
       requestsLockedAt: period.requestsLockedAt,
-      requestsLockedBy: period.requestsLockedById ? names.get(period.requestsLockedById) ?? null : null
+      requestsLockedBy: period.requestsLockedById ? names.get(period.requestsLockedById) ?? null : period.requestsLockedAt ? "Hệ thống (tự động)" : null
     };
   }
 
@@ -87,6 +93,24 @@ export class AttendancePeriodService {
     await this.writeAudit(locked ? "attendance_period.requests_lock" : "attendance_period.requests_unlock", month,
       before ? { requestsLockedAt: before.requestsLockedAt } : null, { requestsLocked: locked }, user.account?.employeeId ?? undefined);
     return this.view(month);
+  }
+
+  // AT-41: with "Chốt đơn từ: Tự động", lock requests of the month that ended N days ago. Runs from the
+  // worker; once HR has reopened a month by hand it is left alone.
+  async autoLockRequests(now = new Date()) {
+    const policy = await this.prisma.attendancePolicy.findUnique({ where: { id: "default" }, select: { timezone: true, requestsLockMode: true, requestsLockAfterDays: true } });
+    if (!policy || policy.requestsLockMode !== "auto") return null;
+    const month = dueRequestsLockMonth(localDate(now.getTime(), policy.timezone), policy.requestsLockAfterDays);
+    const current = await this.prisma.attendancePeriod.findUnique({ where: { month }, select: { requestsLockedAt: true } });
+    if (current?.requestsLockedAt) return null;
+    const reopened = await this.prisma.auditLog.findFirst({ where: { entityType: "AttendancePeriod", entityId: month, action: "attendance_period.requests_unlock" }, select: { id: true } });
+    if (reopened) return null;
+    await this.prisma.attendancePeriod.upsert({ where: { month }, create: { month }, update: {} });
+    // Only one worker wins the update, so the audit is written once.
+    const { count } = await this.prisma.attendancePeriod.updateMany({ where: { month, requestsLockedAt: null }, data: { requestsLockedAt: now, requestsLockedById: null } });
+    if (count === 0) return null;
+    await this.writeAudit("attendance_period.requests_auto_lock", month, { requestsLockedAt: null }, { requestsLocked: true, afterDays: policy.requestsLockAfterDays });
+    return month;
   }
 
   async lock(user: AuthenticatedUser, month: string, note?: string) {

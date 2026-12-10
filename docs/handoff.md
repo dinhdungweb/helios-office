@@ -1,5 +1,17 @@
 # Bàn giao phiên làm việc
 
+## 10/12 — Bước 2 đối chiếu: Cài đặt chấm công còn thiếu (AT-41)
+
+Nhánh `feat/AT-41-attendance-settings` sau d05d0f3 (AT-40 đã push main). Cài đặt → Chấm công → Cài đặt chung thêm theo Trial:
+- **Hiển thị trên bảng chấm công** (`timesheetDisplay`, mặc định `shift_units` = hành vi cũ): 6 lựa chọn như Trial. Bảng chấm công mở theo cài đặt; Xem theo có thêm Số phút; kiểu "Tổng" cộng giờ làm thêm (API trả `overtimeUnits` mỗi ô = phút làm thêm × công/phút của ca ngày đó, ngày không ca dùng ca mặc định, không có thì 8 giờ = 1 công); ngày vắng có làm thêm hiện số làm thêm.
+- **Chốt đơn từ** thủ công/tự động + số ngày sau kỳ công (mặc định thủ công, 10): `AttendanceRequestsLockScheduler` 15 phút/lần gọi `AttendancePeriodService.autoLockRequests`, chốt tháng có ngày cuối ≤ hôm nay − N, `updateMany where requestsLockedAt null` để một worker thắng, audit `attendance_period.requests_auto_lock` (Lịch sử: "Hệ thống đã tự động chốt đơn"); tháng đã có audit mở chốt đơn thì không tự chốt lại.
+- **Hệ số làm tròn phép** 0/1/2 chữ số (mặc định 2 = cũ) cho đơn nghỉ theo giờ (`leaveUnits(..., decimals)`); không có 3–5 vì sổ phép lưu 2 chữ số; Helios chưa có nghỉ bù.
+- Migration `20261210190000_attendance_policy_display_requests_lock`.
+
+QA 3150/4150 DB clone: lưu Tổng giờ + Tự động 10 ngày + 1 chữ số → DB; worker tự chốt đơn tháng 11 (10/12), bảng T11 hiện giờ (4, 8; 23/11 vắng có 2 giờ làm thêm hiện 2), nút "Mở chốt đơn" tooltip "Hệ thống (tự động)", lịch sử đúng. Đã trả policy QA về mặc định (T11 vẫn chốt đơn). 1027 unit, 107 e2e, typecheck/lint, audit strict 0 lỗi.
+
+**Chưa làm, chờ người dùng quyết:** "Cho phép quản lý phòng ban sửa chấm công" (đổi guard quyền sửa công/tính lại/thêm chốt cho trưởng phòng `Department.headId` — rủi ro cao) và "Tách dòng chấm công" (cần lịch sử phòng ban/vị trí/lương theo ngày). Tiếp theo: bước 3 tab Chi tiết (Thông tin chung + bảng công thức).
+
 ## 10/12 — Bước 1 đối chiếu 4 trang Chấm công: Chốt đơn, Thêm người, Import, Lịch sử (AT-40)
 
 Nhánh `feat/AT-40-timesheet-actions` (worktree `../helios-office-at38`). Thanh công cụ Bảng chấm công như Trial:

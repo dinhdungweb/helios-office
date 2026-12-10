@@ -38,6 +38,13 @@ describe("leaveUnits (LV-15)", () => {
     expect(result.total).toBe(0.38);
   });
 
+  it("rounds hourly leave to the configured decimals (AT-41)", () => {
+    const range = [{ fromDate: "2026-12-01", toDate: "2026-12-01", fromTime: "10:00", toTime: "14:00" }];
+    expect(leaveUnits(range, schedule(), "hour", 1).total).toBe(0.4);
+    expect(leaveUnits(range, schedule(), "hour", 0).total).toBe(0);
+    expect(leaveUnits(range, schedule(), "hour", 5).total).toBe(0.38);
+  });
+
   it("refuses part days for whole-day leave types", () => {
     const result = leaveUnits([{ fromDate: "2026-12-01", toDate: "2026-12-01", fromTime: "08:00", toTime: "12:00" }], schedule(), "day");
     expect(result.errors[0]).toContain("cả ngày");

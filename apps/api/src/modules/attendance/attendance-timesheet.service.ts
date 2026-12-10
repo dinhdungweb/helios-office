@@ -55,6 +55,8 @@ export type TimesheetCell = {
   earlyMinutes: number;
   outsideShiftMinutes: number;
   overtimeMinutes: number;
+  // AT-41: overtime minutes as units at the day's shift ratio, for "Tổng công (bao gồm làm thêm)".
+  overtimeUnits: number;
   adjusted: boolean;
   needsExplanation: boolean;
 };
@@ -142,6 +144,9 @@ export class AttendanceTimesheetService {
     const assignmentByCell = new Map(assignments.map((assignment) => [`${assignment.employeeId}:${isoDate(assignment.date)}`, assignment]));
     const holidayByDate = new Map(holidays.map((holiday) => [isoDate(holiday.date), holiday]));
     const shiftsById = new Map(shifts.map((shift) => [shift.id, shift]));
+    const defaultShift = policy.defaultShiftId ? shiftsById.get(policy.defaultShiftId) : undefined;
+    const defaultMinutes = defaultShift ? requiredMinutesFor(defaultShift) : 0;
+    const fallbackRatio = defaultShift && defaultMinutes > 0 ? Number(defaultShift.workUnits) / defaultMinutes : 1 / 480;
 
     const rows = employees.map((employee) => {
       const startDate = localDate(employee.startDate.getTime(), timeZone);
@@ -166,10 +171,12 @@ export class AttendanceTimesheetService {
             })
           : { shiftId: null, source: "none" as const };
         const shift = resolved.shiftId ? shiftsById.get(resolved.shiftId) : undefined;
+        const dayShifts = shift ? (plan?.shiftIds ?? [shift.id]).flatMap(id => { const item = shiftsById.get(id); return item ? [item] : []; }) : [];
+        const dayUnits = dayShifts.reduce((total, item) => total + Number(item.workUnits), 0);
+        const dayMinutes = dayShifts.reduce((total, item) => total + requiredMinutesFor(item), 0);
         if (shift && !(holiday && holiday.type !== "compensatory_workday")) {
-          const dayShifts = (plan?.shiftIds ?? [shift.id]).flatMap(id => { const item = shiftsById.get(id); return item ? [item] : []; });
-          standardUnits += dayShifts.reduce((total, item) => total + Number(item.workUnits), 0);
-          standardMinutes += dayShifts.reduce((total, item) => total + requiredMinutesFor(item), 0);
+          standardUnits += dayUnits;
+          standardMinutes += dayMinutes;
         }
 
         const result = resultByCell.get(key);
@@ -199,6 +206,7 @@ export class AttendanceTimesheetService {
           earlyMinutes: result?.earlyMinutes ?? 0,
           outsideShiftMinutes: result?.outsideShiftMinutes ?? 0,
           overtimeMinutes: result?.overtimeMinutes ?? 0,
+          overtimeUnits: overtimeUnits(result?.overtimeMinutes ?? 0, dayUnits, dayMinutes, fallbackRatio),
           adjusted: result?.flags.includes("adjusted") ?? false,
           needsExplanation: result?.flags.includes("needs_explanation") ?? false
         };
@@ -246,6 +254,7 @@ export class AttendanceTimesheetService {
       from,
       to,
       today,
+      display: policy.timesheetDisplay,
       period,
       confirmations: confirmationCounts,
       leaveReasons: leaveData.reasons,
@@ -257,4 +266,12 @@ export class AttendanceTimesheetService {
       ...paginated(rows, total, query)
     };
   }
+}
+
+// AT-41: a day's overtime in units, at that day's shift ratio (units per minute); a day without a
+// shift uses the company default shift, else 1 công = 8 giờ.
+export function overtimeUnits(minutes: number, dayUnits: number, dayMinutes: number, fallbackRatio: number) {
+  if (minutes <= 0) return 0;
+  const ratio = dayUnits > 0 && dayMinutes > 0 ? dayUnits / dayMinutes : fallbackRatio;
+  return Math.round(minutes * ratio * 100) / 100;
 }

@@ -1,7 +1,8 @@
 import { ConflictException } from "@nestjs/common";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { AttendanceHistoryService } from "./attendance-history.service";
-import { AttendancePeriodService } from "./attendance-period.service";
+import { AttendancePeriodService, dueRequestsLockMonth } from "./attendance-period.service";
+import { overtimeUnits } from "./attendance-timesheet.service";
 import { AttendanceWorkdayImportHandler, importedStatus, parseImportMonth, parseWorkdayCell } from "./attendance-workday-import.handler";
 
 // AT-40: Chốt đơn, Import công ngày and Lịch sử on the timesheet toolbar.
@@ -95,5 +96,41 @@ describe("Lịch sử chấm công (AT-40)", () => {
       ["Chị HR", "đã sửa công", "Nhân sự: NV01 - An · ngày 03/12/2026 · Quên chấm"],
       ["Chị HR", "đã chốt đơn", null]
     ]);
+  });
+
+  it("finds the month due for automatic Chốt đơn (AT-41)", () => {
+    expect(dueRequestsLockMonth("2026-12-10", 10)).toBe("2026-11");
+    expect(dueRequestsLockMonth("2026-12-09", 10)).toBe("2026-10");
+    expect(dueRequestsLockMonth("2027-03-03", 3)).toBe("2027-02");
+    expect(dueRequestsLockMonth("2027-03-02", 3)).toBe("2027-01");
+  });
+
+  it("converts overtime minutes to units at the day's shift ratio (AT-41)", () => {
+    expect(overtimeUnits(120, 1, 480, 1 / 480)).toBe(0.25);
+    expect(overtimeUnits(240, 0, 0, 1 / 480)).toBe(0.5);
+    expect(overtimeUnits(0, 1, 480, 1 / 480)).toBe(0);
+  });
+
+  it("locks the due month automatically once, and leaves a month HR reopened (AT-41)", async () => {
+    const make = (mode: string, reopened: boolean, count = 1) => {
+      const prisma = {
+        attendancePolicy: { findUnique: jest.fn().mockResolvedValue({ timezone: "Asia/Ho_Chi_Minh", requestsLockMode: mode, requestsLockAfterDays: 10 }) },
+        attendancePeriod: { findUnique: jest.fn().mockResolvedValue(null), upsert: jest.fn(), updateMany: jest.fn().mockResolvedValue({ count }) },
+        auditLog: { findFirst: jest.fn().mockResolvedValue(reopened ? { id: "a" } : null), create: jest.fn() }
+      };
+      return { service: new AttendancePeriodService(prisma as never, { contextFields: () => ({}) } as never), prisma };
+    };
+    const now = new Date("2026-12-10T03:00:00Z");
+    const manual = make("manual", false);
+    expect(await manual.service.autoLockRequests(now)).toBeNull();
+    expect(manual.prisma.attendancePeriod.updateMany).not.toHaveBeenCalled();
+    expect(await make("auto", true).service.autoLockRequests(now)).toBeNull();
+    const auto = make("auto", false);
+    expect(await auto.service.autoLockRequests(now)).toBe("2026-11");
+    expect(auto.prisma.attendancePeriod.updateMany.mock.calls[0][0].where).toEqual({ month: "2026-11", requestsLockedAt: null });
+    expect(auto.prisma.auditLog.create.mock.calls[0][0].data).toMatchObject({ action: "attendance_period.requests_auto_lock", entityId: "2026-11", actorId: undefined });
+    const lost = make("auto", false, 0);
+    expect(await lost.service.autoLockRequests(now)).toBeNull();
+    expect(lost.prisma.auditLog.create).not.toHaveBeenCalled();
   });
 });
