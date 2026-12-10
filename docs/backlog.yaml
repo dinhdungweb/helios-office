@@ -1014,6 +1014,97 @@ modules:
         status: done
         note: "10/12 đối chiếu Trial Chi tiết bảng chấm công: Thông tin chung 2 cột theo thứ tự Trial (Tên bảng màu cam, Loại đối tượng, Chu kỳ công ngày, Thời gian áp dụng, Nhân sự có quyền xem ⓘ, Hoạt động, Tách dòng chấm công lấy từ cài đặt — timesheet trả split, Mô tả); bỏ Phòng ban/Trạng thái/Xác nhận công/Ghi chú khỏi tab này (đã có ở bảng chấm công). Bảng Công thức chấm công 10 cột như Trial: Bảng 'Ca (SHIFTS)'…, Thay đổi 'Công thức' / 'Cột mới ($col$2:$col$i)' / 'Hằng số ($B$i)', công thức bắt đầu bằng '=', Kết quả '--', Có/Không, Tên hiển thị ở bảng công, Mô tả. Áp dụng cho cả bảng toàn công ty và bảng theo mẫu."
         depends: [AT-16, AT-41]
+      - id: AT-44
+        title: Mã chấm công lấy theo mã nhân sự hoặc mã độc lập
+        phase: 9
+        ui: /user/attendance/settings/timekeeping
+        status: todo
+        note: "Trial Cài đặt → Chấm công (đối chiếu 10/12, làm sau bước 5). Trial: Mã chấm công lấy theo — theo mã nhân sự (khuyên dùng) hoặc mã độc lập, kèm cài đặt nhập mã. Helios đã có Employee.attendanceCode riêng; cần thêm lựa chọn lấy theo và áp dụng khi ghép log máy chấm."
+        depends: [AT-41]
+      - id: AT-45
+        title: Khoảng thời gian rỗi được phép miễn chốt giữa hai ca
+        phase: 9
+        ui: /user/attendance/settings/timekeeping
+        status: todo
+        note: "Trial Cài đặt → Chấm công (đối chiếu 10/12, làm sau bước 5). Trial: ví dụ chọn 15 phút, nhân sự làm 2 ca cách nhau 10 phút thì không cần chốt ra ca trước và vào ca sau, hệ thống hiểu là làm nối tiếp (dạng giờ:phút, Trial đang 00:30)."
+        depends: [AT-41]
+      - id: AT-46
+        title: Thời gian tối đa cho phép nhân sự xem bảng chấm công cá nhân đã chốt
+        phase: 9
+        ui: /user/attendance/settings/timekeeping
+        status: todo
+        note: "Trial Cài đặt → Chấm công (đối chiếu 10/12, làm sau bước 5). Trial: chọn Tất cả (xem cả bảng chưa chốt và đã chốt) hoặc N tháng — ví dụ 2 tháng thì chỉ xem bảng cá nhân đã chốt của 2 tháng gần nhất trước tháng hiện tại."
+        depends: [AT-41]
+      - id: AT-47
+        title: Ứng trước ngày công
+        phase: 9
+        ui: /user/attendance/settings/timekeeping
+        status: todo
+        note: "Trial Cài đặt → Chấm công (đối chiếu 10/12, làm sau bước 5). Trial: kỳ công kết thúc ngày 30 nhưng ngày 20 đã phát lương thì cho tạm ứng công từ ngày 20–30 để tính lương. Cần nối với kỳ lương (PY)."
+        depends: [AT-41]
+      - id: AT-48
+        title: Quyền được tạo mới Quản lý ngày nghỉ
+        phase: 9
+        ui: /user/attendance/settings/timekeeping
+        status: todo
+        note: "Trial Cài đặt → Chấm công (đối chiếu 10/12, làm sau bước 5). Trial: chỉ những người có quyền quản lý chấm công tương ứng mới được tạo mới Quản lý ngày nghỉ; bỏ trống thì ai có quyền Tạo mới đều tạo được (chọn danh sách nhân sự)."
+        depends: [AT-41]
+      - id: AT-49
+        title: Lương theo phòng ban kiêm nhiệm
+        phase: 9
+        ui: /user/attendance/settings/timekeeping
+        status: todo
+        note: "Trial Cài đặt → Chấm công (đối chiếu 10/12, làm sau bước 5). Trial: khi bật, nhân sự kiêm nhiệm được tính lương và phụ cấp của phòng ban/vị trí kiêm nhiệm trên bảng công lọc theo phòng ban đó thay vì lương phòng ban chính; chỉ hiệu lực khi bật Tách dòng theo vị trí, phòng ban."
+        depends: [AT-41]
+      - id: AT-50
+        title: Định dạng thời gian hiển thị trên bảng chấm công (12/24 giờ)
+        phase: 9
+        ui: /user/attendance/settings/timekeeping
+        status: todo
+        note: "Trial Cài đặt → Chấm công (đối chiếu 10/12, làm sau bước 5). Trial: Định dạng thời gian hiển thị trên bảng chấm công của người dùng, mặc định 24 giờ."
+        depends: [AT-41]
+      - id: AT-51
+        title: Tính thời gian ra ngoài trong ca theo chốt vào/ra (OUTSIDE_MINUTE)
+        phase: 9
+        ui: /user/attendance/settings/timekeeping
+        status: todo
+        note: "Trial Cài đặt → Chấm công (đối chiếu 10/12, làm sau bước 5). Trial: thời gian từ chốt Ra đến chốt Vào tiếp theo trong ca trả về từ khóa OUTSIDE_MINUTE ở bảng Ca (và bảng Làm thêm); chiều Vào/Ra theo phân loại chốt (thủ công, import, đơn checkin/out), chốt chưa phân loại theo máy chấm loại Chỉ checkin/Chỉ checkout; chốt lẻ bị bỏ qua. Cần thêm từ khóa vào engine công thức mẫu."
+        depends: [AT-41]
+      - id: AT-52
+        title: Giờ làm thêm qua ngày tính vào ngày hôm trước
+        phase: 9
+        ui: /user/attendance/settings/timekeeping
+        status: todo
+        note: "Trial Cài đặt → Chấm công (đối chiếu 10/12, làm sau bước 5). Trial: ví dụ làm thêm 22:00 01/01 – 07:00 02/01 thì cộng 9 giờ làm thêm vào ngày 01/01."
+        depends: [AT-41]
+      - id: AT-53
+        title: Lấy thời gian đơn làm thêm (không yêu cầu chốt) để tính giờ chấm công cho ca chính
+        phase: 9
+        ui: /user/attendance/settings/timekeeping
+        status: todo
+        note: "Trial Cài đặt → Chấm công (đối chiếu 10/12, làm sau bước 5). Trial: khi bật, đơn làm thêm không yêu cầu chấm công dùng giờ bắt đầu/kết thúc làm thêm làm log chấm công cho ca chính."
+        depends: [AT-41]
+      - id: AT-54
+        title: Tự động lấy lương lưu động bằng lương chính của nhân sự
+        phase: 9
+        ui: /user/attendance/settings/timekeeping
+        status: todo
+        note: "Trial Cài đặt → Chấm công (đối chiếu 10/12, làm sau bước 5). Trial: khi tắt phải cấu hình lương lưu động trong hồ sơ nhân sự, không cấu hình thì bằng 0. Cần khảo sát lương lưu động trên Trial (hồ sơ, bảng lương) trước khi làm."
+        depends: [AT-41]
+      - id: AT-55
+        title: Ưu tiên tính theo đơn xin nghỉ khi trùng ngày với đơn công tác
+        phase: 9
+        ui: /user/attendance/settings/timekeeping
+        status: todo
+        note: "Trial Cài đặt → Chấm công (đối chiếu 10/12, làm sau bước 5). Trial: khi bật, có đơn công tác và thêm đơn xin nghỉ cùng ngày thì tính công theo đơn nghỉ, không ghi nhận công công tác ngày đó; chỉ áp dụng khi không cho xin nghỉ theo giờ."
+        depends: [AT-41]
+      - id: AT-56
+        title: Đơn xin nghỉ không lương vào ngày lễ thì không ghi nhận công lễ
+        phase: 9
+        ui: /user/attendance/settings/timekeeping
+        status: todo
+        note: "Trial Cài đặt → Chấm công (đối chiếu 10/12, làm sau bước 5). Trial: khi bật, nhân sự ca hành chính có đơn nghỉ không tính công phủ hết ca vào ngày lễ thì không ghi nhận công lễ mà tính theo đơn nghỉ; đơn nghỉ một phần ca hoặc nghỉ có tính công vẫn giữ công lễ."
+        depends: [AT-41]
 
 
   # ---------------------------------------------------------------------------

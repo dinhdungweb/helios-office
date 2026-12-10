@@ -6,6 +6,8 @@
 
 **Bước 4 xong (AT-37):** ô công ăn "a|b" = số ca có đi làm | công ăn CAL_MEALDAY, đỏ khi vắng, trống khi không ca (đã xác minh bằng popup ngày trên Trial).
 
+**Sau bước 5:** AT-44…AT-56 (13 cài đặt Chấm công Trial còn thiếu: mã chấm công lấy theo, khoảng rỗi miễn chốt, hạn xem bảng công cá nhân, ứng trước ngày công, quyền tạo Quản lý ngày nghỉ, lương kiêm nhiệm, định dạng giờ, OUTSIDE_MINUTE, làm thêm qua ngày, giờ đơn làm thêm cho ca chính, lương lưu động, ưu tiên đơn nghỉ khi trùng công tác, nghỉ không lương ngày lễ). Mở lại Trial trước mỗi mục.
+
 **Tiếp theo:** bước 5 — UI chung (phụ đề Tiến trình tính công, menu ≡ tab/▯ chế độ xem, phân trang "Trang: 01 / 03", bỏ menu "Khác" thừa + dòng thông báo xác nhận công, chỉ báo sắp xếp trang Tự động).
 
 ## 10/12 — Bước 2 đối chiếu: Cài đặt chấm công còn thiếu (AT-41)
