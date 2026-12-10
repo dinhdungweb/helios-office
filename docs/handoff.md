@@ -8,7 +8,7 @@ Nhánh làm việc trong worktree `../helios-office-at38` sau 15e2249 (đã push
 - Tùy chỉnh menu: nút MẶC ĐỊNH/CẬP NHẬT như Trial. Tab Chi tiết bảng toàn công ty: bảng "Công thức chấm công" 9 cột theo từ khóa engine thật, tên bảng cam.
 - Chưa làm: cột Phạt/Giờ làm thêm quy đổi (Helios chưa có cấu hình phạt/hệ số); tiêu đề Phân ca kèm tên bảng (Phân ca không gắn bảng công).
 
-Kiểm tra: typecheck API/web, lint 0 lỗi, 292 test attendance, e2e auth-guards 29, 33 UI policy, audit strict 0 lỗi. **Chưa QA trực tiếp**: API 4150 cần migrate DB clone + build/restart (cần env QA của người dùng). Chưa `next build` (dev server dùng chung `.next`).
+Kiểm tra: typecheck API/web, lint 0 lỗi, 292 test attendance, e2e auth-guards 29, 33 UI policy, audit strict 0 lỗi. QA Chrome 3150/4150 (DB clone đã migrate + ghi `_prisma_migrations`, API khởi động lại bằng env QA người dùng cho phép đọc, lưu ở scratchpad 600): 10 báo cáo trả 200; đơn nghỉ T11 khớp DB (1 đơn duyệt), tổng giờ làm thêm T11 nhóm phòng ban đỏ, HL-003 2 giờ ngày thường; đi muộn 19/11 240 phút, 24/11 300 phút; lọc Phòng HCNS về 0 dòng; Xem theo mẫu d8ba580a đổi bảng/tên cam; lưu người xem HL-001 → DB + audit, rồi xoá lại rỗng. Sửa khi QA: id phòng ban/nhân sự không phải UUID (`org-*`, `emp-001`) nên DTO/page nhận slug; menu nổi trong Bộ lọc `position: fixed`; tiêu đề tháng lặp "tháng"; ngày hiện dd/mm/yyyy; menu Cài đặt đóng khi bấm ngoài. 1016 unit/126 suite, 107 e2e, 33 UI policy, lint 0 lỗi, audit strict đạt. Export chưa bấm thử trên trình duyệt (không tải file). Chưa `next build` cục bộ (dev server dùng chung `.next`), pipeline VPS sẽ build.
 
 ## 10/12 — Đối chiếu Chấm công vòng 2 (AT-05/16/28/32/34/36), nhánh `fix/AT-26-attendance-parity-round2`
 

@@ -28,11 +28,12 @@ function ViewerAvatars({ viewers }: { viewers: AttendanceReportPerson[] }) {
 
 export function AttendanceReportList({ catalog }: { catalog: AttendanceReportCatalog }) {
   const [editing, setEditing] = useState<CatalogItem | null>(null);
+  const { ref: settingsRef, onAction: settingsAction } = useAttendanceToolsMenu();
   const count = catalog.items.length;
   return <section className={css.panel} aria-labelledby="attendance-report-list-title">
     <header className={css.listHeader}>
       <div><h1 id="attendance-report-list-title">Danh sách báo cáo chấm công</h1><p>Hiển thị {count ? `1-${count}` : 0}/{count} bản ghi</p></div>
-      {catalog.canManage ? <details className={css.menu}><summary className={css.toolButton} aria-label="Cài đặt"><GearSix size={16} /> Cài đặt</summary><div className={css.menuList}>{catalog.items.filter((item) => item.configurable).map((item) => <button type="button" key={item.key} onClick={() => setEditing(item)}>Người xem: {item.title}</button>)}</div></details> : null}
+      {catalog.canManage ? <details className={css.menu} ref={settingsRef} onClick={settingsAction}><summary className={css.toolButton} aria-label="Cài đặt"><GearSix size={16} /> Cài đặt</summary><div className={css.menuList}>{catalog.items.filter((item) => item.configurable).map((item) => <button type="button" key={item.key} onClick={() => setEditing(item)}>Người xem: {item.title}</button>)}</div></details> : null}
     </header>
     <div className={css.tableWrap}>
       <table className={css.table}>
@@ -98,7 +99,7 @@ function headerRows(columns: AttendanceReportColumn[]) {
   return { grouped, top, bottom: columns.filter((column) => column.group) };
 }
 
-const cellText = (value: AttendanceReportCell) => value === null || value === undefined || value === "" ? "--" : String(value);
+const cellText = (value: AttendanceReportCell) => value === null || value === undefined || value === "" ? "--" : typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? viDate(value) : String(value);
 
 export function AttendanceReportView({ data, item, canManage, people, templates, templateId, query }: {
   data: AttendanceReportData; item: CatalogItem; canManage: boolean; people: AttendanceReportPerson[];
@@ -117,7 +118,7 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
   const [month, setMonth] = useState(data.month);
   const [departmentId, setDepartmentId] = useState(query.departmentId);
   const [q, setQ] = useState(query.q);
-  const period = monthly ? `tháng ${monthLabel(data.month)}` : `${viDate(data.from)} - ${viDate(data.to)}`;
+  const period = monthly ? monthLabel(data.month) : `${viDate(data.from)} - ${viDate(data.to)}`;
   const current = { from: data.from, to: data.to, month: data.month, templateId };
   const go = (next: Record<string, string | number | undefined>) => {
     const params = new URLSearchParams();
@@ -155,7 +156,7 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
       let group: string | undefined;
       for (const row of rows) {
         if (row.group && row.group !== group) { group = row.group; sheet.addRow([row.group]).font = { bold: true, color: { argb: "FFFF0000" } }; }
-        sheet.addRow(data.columns.map((column) => row.cells[column.key] ?? ""));
+        sheet.addRow(data.columns.map((column) => { const value = row.cells[column.key]; return typeof value === "number" ? value : value ? cellText(value) : ""; }));
       }
       sheet.columns.forEach((column, index) => { column.width = index < 3 ? 26 : 16; });
       const buffer = await workbook.xlsx.writeBuffer();

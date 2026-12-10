@@ -57,3 +57,5 @@
 .hint { margin: 0; font-size: 12px; color: var(--color-text-secondary); }
 .dialogFooter { display: flex; justify-content: flex-end; gap: 10px; padding-top: 8px; border-top: 1px solid var(--color-border-subtle); }
 .dialogFooter .submit { justify-self: auto; }
+/* useFloatingMenu places menus in viewport coordinates, like the global .account-dialog rule. */
+.filter :global(.form-menu-floating) { position: fixed; inset: auto; z-index: 90; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); }
