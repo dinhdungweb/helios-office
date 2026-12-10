@@ -39,40 +39,47 @@ export function TimesheetMonthControl({ month, disabled, onChange }: { month: st
   </div>;
 }
 
-// AT-16: the company board's fixed calculation, shown like 1Office's "Công thức chấm công".
+// AT-16: the company board's fixed calculation, shown like 1Office's "Công thức chấm công": table with
+// its key, "Công thức" (a system keyword), the formula starting with "=", Có/Không flags and a description.
 // Keywords are the template engine's (attendance-template-formulas.ts), so a custom board can start from them.
-const formulaRows: Array<[table: string, name: string, keyword: string, formula: string, personal: boolean, board: boolean, display: string]> = [
-  ["Ca", "Công ca", "CAL_WORKDAY", "WORKDAY", true, false, "Công"],
-  ["Ca", "Giờ làm của ca", "CAL_WORKHOUR", "WORKHOUR", true, false, "Giờ làm"],
-  ["Ca", "Phút đi muộn", "LATE_MINUTE", "Theo giờ vào ca và quy định đi muộn", true, true, "Đi muộn"],
-  ["Ca", "Phút về sớm", "SOON_MINUTE", "Theo giờ ra ca và quy định về sớm", true, true, "Về sớm"],
-  ["Ca", "Công nghỉ hưởng lương", "PAID_LEAVE_UNITS", "Đơn nghỉ đã duyệt có hưởng lương", true, true, "Nghỉ"],
-  ["Làm thêm", "Giờ làm thêm", "CAL_WORKHOUR", "OVERTIME_MINUTES / 60", true, true, "Làm thêm"],
-  ["Ngày", "Công ngày", "CAL_WORKDAY", "SUM(SHIFTS!CAL_WORKDAY)", true, false, "Công ngày"],
-  ["Tháng", "Công chuẩn", "STANDARD_WORKDAY", "Theo lịch ca hoặc quy tắc công chuẩn", false, true, "Công chuẩn"],
-  ["Tháng", "Công tổng", "CAL_WORKDAY", "SUM(DATES!CAL_WORKDAY) + SUM(DATES!PAID_LEAVE_UNITS)", false, true, "Công tổng"]
+type FormulaRow = { table: string; name: string; keyword: string; formula: string; personal: boolean; board: boolean; display: string; description: string };
+const formulaRows: FormulaRow[] = [
+  { table: "Ca (SHIFTS)", name: "Công làm việc", keyword: "CAL_WORKDAY", formula: "=WORKDAY", personal: true, board: false, display: "Công", description: "Công của ca theo giờ làm thực tế và cách tính công" },
+  { table: "Ca (SHIFTS)", name: "Giờ làm việc thực tính", keyword: "CAL_WORKHOUR", formula: "=WORKHOUR", personal: true, board: false, display: "Giờ làm", description: "" },
+  { table: "Làm thêm (OVERTIMES)", name: "Giờ làm thêm", keyword: "CAL_WORKHOUR", formula: "=OVERTIME_MINUTES/60", personal: true, board: true, display: "Làm thêm", description: "Giờ làm thêm theo đơn đã duyệt" },
+  { table: "Ngày (DATES)", name: "Công làm việc", keyword: "CAL_WORKDAY", formula: "=SUM(SHIFTS!CAL_WORKDAY)", personal: true, board: false, display: "Công ngày", description: "" },
+  { table: "Ngày (DATES)", name: "Giờ làm việc thực tính", keyword: "CAL_WORKHOUR", formula: "=SUM(SHIFTS!CAL_WORKHOUR)", personal: true, board: false, display: "", description: "" },
+  { table: "Tháng (MONTH)", name: "Phút đi muộn", keyword: "LATE_MINUTE", formula: "=SUM(DATES!LATE_MINUTE)", personal: true, board: true, display: "Đi muộn", description: "Theo giờ vào ca và quy định đi muộn" },
+  { table: "Tháng (MONTH)", name: "Phút về sớm", keyword: "SOON_MINUTE", formula: "=SUM(DATES!SOON_MINUTE)", personal: true, board: true, display: "Về sớm", description: "Theo giờ ra ca và quy định về sớm" },
+  { table: "Tháng (MONTH)", name: "Công nghỉ hưởng lương", keyword: "PAID_LEAVE_UNITS", formula: "=SUM(DATES!PAID_LEAVE_UNITS)", personal: true, board: true, display: "Nghỉ", description: "Đơn nghỉ đã duyệt có hưởng lương" },
+  { table: "Tháng (MONTH)", name: "Công chuẩn", keyword: "STANDARD_WORKDAY", formula: "=STANDARD_WORKDAY", personal: false, board: true, display: "Công chuẩn", description: "Theo lịch ca hoặc quy tắc công chuẩn" },
+  { table: "Tháng (MONTH)", name: "Công làm việc", keyword: "CAL_WORKDAY", formula: "=SUM(DATES!CAL_WORKDAY)+SUM(DATES!PAID_LEAVE_UNITS)", personal: false, board: true, display: "Công tổng", description: "Công đi làm cộng công nghỉ hưởng lương" }
 ];
 
+const SPLIT_LABELS: Record<string, string> = { department_position: "Theo vị trí, phòng ban", salary: "Lương phụ cấp", contract: "Theo hợp đồng lao động" };
+
+// 1Office "Chi tiết bảng chấm công": the same facts in the same places (two columns, then wide rows).
 export function TimesheetDetails({ sheet, departmentName }: { sheet: Timesheet; departmentName: string }) {
   const date = (value: string) => value.split("-").reverse().join("/");
+  const split = (sheet.split ?? []).map((mode) => SPLIT_LABELS[mode]).filter(Boolean).join(", ");
   return <section className={styles.details} aria-label="Chi tiết bảng chấm công">
     <h2>Thông tin chung</h2>
     <dl className={styles.facts}>
       <div><dt>Tên bảng chấm công</dt><dd className={styles.boardName}>Bảng chấm công {departmentName}</dd></div>
-      <div><dt>Loại đối tượng</dt><dd>Nhân sự trong phạm vi được xem</dd></div>
+      <div><dt>Loại đối tượng</dt><dd>Danh sách</dd></div>
       <div><dt>Chu kỳ công ngày</dt><dd>1 → Cuối tháng (hàng tháng)</dd></div>
-      <div><dt>Thời gian</dt><dd>{date(sheet.from)} – {date(sheet.to)}</dd></div>
-      <div><dt>Phòng ban</dt><dd>{departmentName}</dd></div>
-      <div><dt>Trạng thái</dt><dd><span className={`timesheet-period${sheet.period.status === "locked" ? " is-locked" : ""}`}>{sheet.period.status === "locked" ? "Đã chốt" : "Đang mở"}</span></dd></div>
-      <div><dt>Xác nhận công</dt><dd>{sheet.period.confirmationOpen ? "Đang mở xác nhận" : "Đã đóng xác nhận"} · {sheet.confirmations.confirmed}/{sheet.confirmations.people} người đã xác nhận</dd></div>
-      <div><dt>Ghi chú kỳ công</dt><dd>{sheet.period.note || "—"}</dd></div>
+      <div><dt>Thời gian áp dụng</dt><dd>{date(sheet.from)}</dd></div>
+      <div><dt>Nhân sự có quyền xem <span className={styles.hintIcon} title="Bảng chấm công toàn công ty: ai có quyền xem chấm công đều xem được, theo phạm vi dữ liệu của mình.">ⓘ</span></dt><dd>--</dd></div>
+      <div><dt>Hoạt động</dt><dd><span className={styles.activeBadge}>Hoạt động</span></dd></div>
+      <div className={styles.factWide}><dt>Tách dòng chấm công của nhân sự</dt><dd>{split || "--"}</dd></div>
+      <div className={styles.factWide}><dt>Mô tả</dt><dd>--</dd></div>
     </dl>
     <h2>Công thức chấm công</h2>
     <div className={styles.detailTable} tabIndex={0} aria-label="Công thức chấm công có thể cuộn ngang">
-      <table><thead><tr><th>Bảng</th><th>Thay đổi</th><th>Tên cột/ô</th><th>Từ khóa</th><th>Công thức/giá trị</th><th>Kết quả</th><th>Bảng công cá nhân</th><th>Bảng công</th><th>Tên hiển thị</th></tr></thead>
-        <tbody>{formulaRows.map(([table, name, keyword, formula, personal, board, display]) => <tr key={`${table}-${name}`}>
-          <td>{table}</td><td>Không</td><td>{name}</td><td><code>{keyword}</code></td><td>{formula}</td><td>Số</td>
-          <td className={styles.flag}>{personal ? "✓" : "--"}</td><td className={styles.flag}>{board ? "✓" : "--"}</td><td>{display}</td>
+      <table><thead><tr><th>Bảng</th><th>Thay đổi</th><th>Tên cột/ô</th><th>Từ khóa</th><th>Công thức/giá trị</th><th>Kết quả</th><th>Bảng công cá nhân</th><th>Bảng công</th><th>Tên hiển thị ở bảng công</th><th>Mô tả</th></tr></thead>
+        <tbody>{formulaRows.map((row) => <tr key={`${row.table}-${row.name}`}>
+          <td>{row.table}</td><td>Công thức</td><td>{row.name}</td><td>{row.keyword}</td><td>{row.formula}</td><td>--</td>
+          <td>{row.personal ? "Có" : "Không"}</td><td>{row.board ? "Có" : "Không"}</td><td>{row.display || "--"}</td><td>{row.description || "--"}</td>
         </tr>)}</tbody></table>
     </div>
   </section>;

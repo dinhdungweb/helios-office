@@ -1,5 +1,11 @@
 # Bàn giao phiên làm việc
 
+## 10/12 — Bước 3 đối chiếu: tab Chi tiết bảng chấm công (AT-42)
+
+Đã xem Trial "Chi tiết bảng chấm công" trước khi sửa. Thông tin chung 2 cột theo thứ tự Trial (Tên bảng cam, Loại đối tượng, Chu kỳ, Thời gian áp dụng, Nhân sự có quyền xem ⓘ, badge Hoạt động, Tách dòng từ cài đặt — `GET /attendance/timesheets` trả `split`, Mô tả). Bảng Công thức chấm công 10 cột như Trial (Bảng "Ca (SHIFTS)", Thay đổi "Công thức"/"Cột mới ($col$2:$col$i)"/"Hằng số ($B$i)", công thức có "=", Kết quả "--", Có/Không, cột Mô tả), áp cho cả bảng công ty (`timesheet-controls.tsx`) và bảng theo mẫu (`attendance-template-details.tsx`). QA 3150 chụp so cạnh Trial đạt.
+
+**Tiếp theo:** bước 4 — Bảng công ăn: khảo sát cặp ô "a|b" trên Trial trước khi làm; bước 5 — UI chung (phụ đề Tiến trình tính công, menu ≡ tab/▯ chế độ xem, phân trang "Trang: 01 / 03", bỏ menu "Khác" thừa + dòng thông báo xác nhận công, chỉ báo sắp xếp trang Tự động).
+
 ## 10/12 — Bước 2 đối chiếu: Cài đặt chấm công còn thiếu (AT-41)
 
 Nhánh `feat/AT-41-attendance-settings` sau d05d0f3 (AT-40 đã push main). Cài đặt → Chấm công → Cài đặt chung thêm theo Trial:

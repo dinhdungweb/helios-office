@@ -99,6 +99,7 @@ export type Timesheet = {
   display?: TimesheetDisplaySetting;
   // AT-41: whether this viewer may edit days (permission, or an allowed department head).
   access?: { edit: boolean };
+  split?: Array<"department_position" | "contract" | "salary">;
   period: AttendancePeriod;
   confirmations: { people: number; confirmed: number; feedback: number; pending: number };
   departments?: Array<{ id: string; name: string }>;

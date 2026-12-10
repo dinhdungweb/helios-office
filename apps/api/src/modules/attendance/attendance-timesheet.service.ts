@@ -280,6 +280,8 @@ export class AttendanceTimesheetService {
       to,
       today,
       display: policy.timesheetDisplay,
+      // AT-41: Tách dòng chấm công, shown on the Chi tiết tab.
+      split: splitModes,
       period,
       confirmations: confirmationCounts,
       leaveReasons: leaveData.reasons,

@@ -1006,6 +1006,14 @@ modules:
         status: partial
         note: "10/12 theo Trial Cài đặt → Chấm công: AttendancePolicy.timesheetDisplay (6 lựa chọn: tổng công/giờ/phút gồm làm thêm, công/giờ/phút của ca; bảng chấm công mở theo cài đặt, thêm Số phút; làm thêm quy ra công theo tỷ lệ ca ngày đó), requestsLockMode thủ công/tự động + requestsLockAfterDays (worker 15 phút chốt đơn tháng đã hết N ngày, audit attendance_period.requests_auto_lock, tháng HR đã mở chốt tay thì không tự chốt lại), leaveRoundingDecimals 0–2 cho đơn nghỉ theo giờ (lưu 2 chữ số nên không có 3–5 như Trial; Helios chưa có nghỉ bù). Theo yêu cầu làm giống Trial: Cho phép quyền quản lý phòng ban có thể sửa chấm công (departmentHeadCanEditAttendance; AttendanceEditGuard/AttendanceEditAccess: trưởng phòng Department.headId không có quyền sửa vẫn sửa công/chốt vào ra, bỏ sửa tay, tính lại cho phòng ban mình và phòng ban con; timesheet trả access.edit) và Tách dòng chấm công của nhân sự (timesheetSplit: Theo vị trí, phòng ban / Lương phụ cấp / Theo hợp đồng lao động, tách theo EmployeeWorkHistory có hiệu lực trong tháng, mỗi dòng có phòng ban, vị trí, tổng riêng; chỉ bảng chấm công và Export). Chưa có các lựa chọn Trial không có dữ liệu trong Helios: công chuẩn, cấp bậc, hình thức làm việc, loại ca, lương vị trí."
         depends: [AT-28, AT-40]
+      - id: AT-42
+        title: Tab Chi tiết bảng chấm công giống 1Office (Thông tin chung, Công thức chấm công)
+        phase: 9
+        api: ["GET /attendance/timesheets"]
+        ui: /user/attendance/timesheet?tab=detail
+        status: done
+        note: "10/12 đối chiếu Trial Chi tiết bảng chấm công: Thông tin chung 2 cột theo thứ tự Trial (Tên bảng màu cam, Loại đối tượng, Chu kỳ công ngày, Thời gian áp dụng, Nhân sự có quyền xem ⓘ, Hoạt động, Tách dòng chấm công lấy từ cài đặt — timesheet trả split, Mô tả); bỏ Phòng ban/Trạng thái/Xác nhận công/Ghi chú khỏi tab này (đã có ở bảng chấm công). Bảng Công thức chấm công 10 cột như Trial: Bảng 'Ca (SHIFTS)'…, Thay đổi 'Công thức' / 'Cột mới ($col$2:$col$i)' / 'Hằng số ($B$i)', công thức bắt đầu bằng '=', Kết quả '--', Có/Không, Tên hiển thị ở bảng công, Mô tả. Áp dụng cho cả bảng toàn công ty và bảng theo mẫu."
+        depends: [AT-16, AT-41]
 
 
   # ---------------------------------------------------------------------------
