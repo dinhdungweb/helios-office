@@ -1,10 +1,30 @@
 # Bàn giao phiên làm việc
 
+## 10/12 — Đối chiếu Chấm công vòng 2 (AT-05/16/28/32/34/36), nhánh `fix/AT-26-attendance-parity-round2`
+
+Đối chiếu Chrome Office production (145ce5b) với Trial theo từng trang Chấm công, sửa web-only trong worktree `../helios-office-at38`:
+- **Lịch chọn tháng compact nằm ngoài màn hình** (left≈1776px): `useFloatingMenu` đặt toạ độ viewport nhưng `.form-month-picker .form-menu-floating` không có `position: fixed`; đã thêm vào nhóm selector chung trong globals.css (áp cho mọi FormMonthPicker).
+- Bảng chấm công: "Xem theo"/"Khác"/phân trang dùng `useAttendanceToolsMenu` (đóng khi click ngoài/Escape); "Xem theo" là danh sách bảng chấm công (bảng hiện tại cam) + Số công/Số giờ; nút "Tháng" không viền, bỏ mũi tên; font tiêu đề 16.8/500, dòng phụ 13.44/500 #939393, tab 14/500, header 500, "Hiển thị" 14px. Ô "–" (chưa tính) giữ nguyên theo AT-03, không đổi thành "0".
+- Rail: mục đang chọn nền #f6f6f6, icon tô đặc bằng CSS (hình kín tô cam, nét bên trong trắng) — **áp cho mọi phân hệ**. Nút "+" phân hệ Chấm công ô 22px viền cam (UserFrame thêm `data-module`).
+- Cài đặt: sidebar mục chọn chữ cam, nhóm không chứa trang hiện tại thu gọn (bấm sang trang đầu nhóm); Ca làm việc dựng lại bảng Mã ca/Tên ca/Giờ vào/Giờ ra/Giờ nghỉ/Kết thúc nghỉ/Check in trước/Check out sau, thao tác nổi khi hover, footer đếm bản ghi; nút lưu Chấm công cam "CẬP NHẬT".
+- Ngày nghỉ: màu nhóm cột theo số đo Trial (tồn #008000 15.4px, tổng phép #fff7f6, sử dụng #ff0000, lũy kế #642efe/#fafafa, thâm niên #8a2908/#f7f5f4, phép năm #ff00ff/#fffbef, ⓘ cam). Máy chấm: header 500, ô 8px 16px, Trạng thái/Tải từ ngày/Ngày tạo canh giữa, badge Hoạt động #13ce74/#c5f1dc.
+
+Chrome QA 3150 (next dev ở worktree): lịch tháng mở dưới nút, chọn 11 → `month=2026-11`; Xem theo đóng click ngoài/Escape; Cài đặt ca hover không tràn ngang; phép/máy chấm đúng màu. Typecheck web, lint 0 lỗi/81 warning cũ, 33 UI policy, audit strict 0 lỗi. **Chưa chạy `next build`** vì dev server 3150 dùng chung `.next`. GitNexus CLI lỗi thiếu `/opt/homebrew/opt/openssl@3` nên impact/detect làm thủ công bằng grep (TimesheetBoard 1 page, UserFrame 64 page chỉ thêm attribute, rail CSS toàn phân hệ). Không ghi dữ liệu Trial/production. Chưa push.
+
+**Còn lại (bước 5, cần backlog/API):** Báo cáo chấm công (10 báo cáo Trial) và Tùy chỉnh menu (popup bật/tắt/kéo thả) đang khoá; tab Chi tiết thiếu bảng Công thức chấm công đầy đủ; tiêu đề Phân ca chưa kèm tên bảng.
+
+## 10/12 11:05 — Hậu kiểm Office bản 145ce5b
+
+Public BuildID chuyển từ xt-9HXKSgeVCp0-HpMWuL sang Qcp2S4ifB8WapKzg7L9bn lúc quan sát 11:02:05 +07. Journal VPS trực tiếp đã thấy 107/107 E2E, web build/typecheck và lint 0 lỗi/81 warning cũ. Health public 11:05:05: DB/Redis/worker up. Phiên IDE bị người dùng chuyển trong lúc đọc nhật ký cuối nên chưa đọc được DEPLOY_OK/marker SHA từng container; không khẳng định timestamp deploy hay marker chưa quan sát.
+
+Safari Admin production: danh sách mẫu (0 bản ghi) mở Tùy chọn bảng, ẩn Người tạo -> URL hide=creator/checkbox 0, khôi phục -> page=1; mở tìm kiếm nâng cao. Tự động (0 quy tắc) có lọc header từ/đến ngày, phòng ban, chức danh, VÀ/HOẶC và menu cột bên trái. Bảng toàn công ty tháng12 hai tab, lịch compact, Xem theo có link danh sách mẫu; chưa có mẫu production để chuyển thực tế (đã kiểm QA). Công ăn có ba tab, chuyển Làm thêm đúng URL, Cài đặt mở đúng timekeeping. Không tạo hay thay đổi nghiệp vụ trên production. UI mới đã được xác nhận thực tế bốn trang; các chức năng mở rộng giữ partial.
+
+
 ## 10/12 — Hoàn thiện điều hướng và công cụ bảng Chấm công (AT-16/26/36/37/38)
 
 Đã đối chiếu từng trang Trial/Admin trong Safari theo báo cáo audit, triển khai luồng tương đương bằng component Helios: bảng quản trị có chọn mẫu và lịch compact; bảng mẫu có sort/chọn cột/lọc đối tượng tại header, tìm người xem và chuyển mẫu trong báo cáo; Công ăn mở cài đặt chấm công và ghi rõ tổng trang; Tự động có lọc header/sort/chọn cột. Sort server trước phân trang, giữ scope và quyền; không thay DB/engine.
 
-Safari QA3150/4150: sort hai mẫu theo tên hai chiều, lọc đối tượng trả 0, ẩn cột giữ khi reload; lọc Tự động HCNS trả 0, reset trả 1, ẩn chức danh; chuyển mẫu từ bảng toàn công ty/giữ tháng và tab chi tiết; tìm HL001 trong form và hủy nháp; Công ăn ba tab 1/0/1 và mở đúng trang settings. Không ghi nghiệp vụ. 1007 unit/125 suites, 107 e2e/17 suites, 33 UI policy, typecheck API/web, build API/web, lint mục tiêu và audit strict đạt. Không đóng partial; còn tách dòng/công thức mở rộng và thao tác Chốt đơn/Import/Thêm người, ngữ nghĩa cặp công ăn cần khảo sát. Chưa xác nhận production bản này. Source tại worktree helios-office-at38, không reset root dirty.
+Safari QA3150/4150: sort hai mẫu theo tên hai chiều, lọc đối tượng trả 0, ẩn cột giữ khi reload; lọc Tự động HCNS trả 0, reset trả 1, ẩn chức danh; chuyển mẫu từ bảng toàn công ty/giữ tháng và tab chi tiết; tìm HL001 trong form và hủy nháp; Công ăn ba tab 1/0/1 và mở đúng trang settings. Không ghi nghiệp vụ. 1007 unit/125 suites, 107 e2e/17 suites, 33 UI policy, typecheck API/web, build API/web, lint mục tiêu và audit strict đạt. Không đóng partial; còn tách dòng/công thức mở rộng và thao tác Chốt đơn/Import/Thêm người, ngữ nghĩa cặp công ăn cần khảo sát. Đã push main 145ce5b2ec58c2949400e0da2b7566d3fc6c8d07; timer VPS đang chờ lượt triển khai. Detect staged CRITICAL: 34 files, 106 symbols, 50 flows; đã rà phạm vi, cảnh báo trước commit. Full lint 0 lỗi/81 warning cũ. Chưa xác nhận production bản này. Source tại worktree helios-office-at38, không reset root dirty.
 
 
 ## 10/12 — Đối chiếu UX/UI và vị trí sau triển khai 9efae47

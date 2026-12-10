@@ -191,7 +191,7 @@ export async function UserFrame({ activeModule, children, moduleNavigation, modu
 
   return (
     <RequestNavigationProvider backUrl={requestBackHref ?? (sidebarGroup || isAdminFrame ? requestsPath : personalRequestsPath)}>
-    <div className="user-shell">
+    <div className="user-shell" data-module={activeModule}>
       {moduleNavigation ?? (sidebarGroup && activeSidebarItem ? (
         <ModuleSidebar active={activeSidebarItem} config={getModuleSidebar(sidebarGroup, sessionUser?.account ?? null, launcherDestinations)}
           launcher={launcherDestinations} />

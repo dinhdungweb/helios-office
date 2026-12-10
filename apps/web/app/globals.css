@@ -2958,7 +2958,18 @@
 }
 
 .personnel-settings-nav a.is-current {
-  box-shadow: inset 0 0 0 1px var(--color-border-subtle);
+  color: var(--color-accent-primary);
+  border-radius: 4px;
+}
+
+.personnel-settings-nav h2 > .personnel-settings-group-link {
+  display: contents;
+  color: inherit;
+  text-decoration: none;
+}
+
+.personnel-settings-nav h2 > .personnel-settings-group-link:hover > span {
+  color: var(--color-accent-primary);
 }
 
 .personnel-settings-nav .is-disabled {
@@ -18053,13 +18064,24 @@ small {
 .user-rail-link.is-current,
 .user-rail-link-button.is-current {
   color: var(--color-accent-primary);
-  background: var(--color-accent-soft);
+  background: var(--color-surface-strong);
   font-weight: var(--font-weight-strong);
 }
 
 .user-rail-link.is-current svg,
 .user-rail-link-button.is-current svg {
   color: var(--color-accent-primary);
+}
+
+/* 1Office tô đặc icon mục đang chọn: hình kín tô cam, nét chi tiết bên trong chuyển trắng. */
+.user-rail-link.is-current svg > :is(circle, rect, ellipse, path[d$="Z"], path[d$="z"]),
+.user-rail-link-button.is-current svg > :is(circle, rect, ellipse, path[d$="Z"], path[d$="z"]) {
+  fill: currentColor;
+}
+
+.user-rail-link.is-current svg:has(> :is(circle, rect, ellipse, path[d$="Z"], path[d$="z"])) > path:not([d$="Z"], [d$="z"]):not(:first-child),
+.user-rail-link-button.is-current svg:has(> :is(circle, rect, ellipse, path[d$="Z"], path[d$="z"])) > path:not([d$="Z"], [d$="z"]):not(:first-child) {
+  stroke: var(--color-surface-muted);
 }
 
 .user-ai-link {
@@ -22135,7 +22157,8 @@ small {
 .account-dialog .form-menu-floating,
 .personnel-create-field .form-menu-floating,
 .leave-create-form .form-menu-floating,
-.form-time-picker .form-menu-floating {
+.form-time-picker .form-menu-floating,
+.form-month-picker .form-menu-floating {
   position: fixed;
   inset: auto;
   z-index: 90;
@@ -31414,4 +31437,33 @@ small {
   min-height: 0;
   aspect-ratio: 1 / 1;
   align-self: start;
+}
+
+/* AT-16: nút tạo nhanh cạnh tiêu đề phân hệ Chấm công theo 1Office — ô 22px viền cam. */
+.user-shell[data-module="attendance"] .user-quick-create:not(.is-admin-mode) {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  padding: 0;
+  color: var(--color-accent-primary);
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-accent-primary);
+  border-radius: 3px;
+}
+
+.user-shell[data-module="attendance"] .user-quick-create:not(.is-admin-mode) svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* AT-28: nút lưu Cài đặt đối tượng → Chấm công theo 1Office — nền cam, chữ "CẬP NHẬT". */
+.system-settings-submit.is-accent {
+  color: var(--color-primary-contrast);
+  background: var(--color-accent-primary);
+  border-color: var(--color-accent-primary);
+}
+
+.system-settings-submit.is-accent:hover:not(:disabled) {
+  background: var(--color-primary-strong);
+  border-color: var(--color-primary-strong);
 }

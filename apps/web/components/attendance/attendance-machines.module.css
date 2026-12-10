@@ -260,3 +260,9 @@
 .editor .placeholderField:has(> input:placeholder-shown) > span { top: -8px; font-size: 12px; }
 .editor .placeholderField input::placeholder { color: var(--color-text-secondary); }
 @media (max-width: 900px) { .importFooter { bottom: 78px; } .importShell { padding-bottom: 78px; } }
+/* AT-32: số đo Máy chấm công Trial — header đậm 500, ô 8px 16px, cột trạng thái/ngày canh giữa, badge xanh 1Office. */
+.table th { font-weight: 500; }
+.table th, .table td { padding: 8px 16px; }
+.table :is(th, td):is([data-col="status"], [data-col="from"], [data-col="created"]) { text-align: center; }
+.badge { min-width: 74px; padding: 4px 10px; font-size: 11.9px; font-weight: 500; text-align: center; border-color: #e3e6e7; background: #f6f7f7; color: var(--color-text-secondary); }
+.badge.active { color: #13ce74; background: #c5f1dc; border-color: #c5f1dc; }

@@ -455,7 +455,7 @@ export function AttendancePolicyBoard({ data, reminderRuns = [], checkIn = null 
       </div>
 
       <footer className="system-settings-submit-bar">
-        <button className="system-settings-submit" disabled={isSaving} type="submit">{isSaving ? "ĐANG LƯU..." : "LƯU"}</button>
+        <button className="system-settings-submit is-accent" disabled={isSaving} type="submit">{isSaving ? "ĐANG CẬP NHẬT..." : "CẬP NHẬT"}</button>
         <span className={feedback?.error ? "system-settings-feedback is-error" : "system-settings-feedback"} role="status" aria-live="polite">
           {feedback?.message}
         </span>

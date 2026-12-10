@@ -13,6 +13,7 @@ import type { AttendancePeriod, TimesheetCell, TimesheetData, TimesheetRow } fro
 import { CaretDown, CaretLeft, CaretRight, Check, Clock, Eye, Export, FileImport, GearSix, Lock, Reload, Plus } from "@/lib/icons";
 import {FormMonthPicker} from "@/components/ui/form-month-picker";
 import { TimesheetDetails, TimesheetSearch } from "./timesheet-controls";
+import { useAttendanceToolsMenu } from "./attendance-tools-menu";
 import styles from "./timesheet.module.css";
 
 const WEEKDAY_LABELS = ["", "T2", "T3", "T4", "T5", "T6", "T7", "CN"];
@@ -25,12 +26,6 @@ function hours(minutes: number) {
 
 function units(value: number) {
   return String(Number(value.toFixed(2)));
-}
-
-function shiftMonth(month: string, delta: number) {
-  const [year, monthNumber] = month.split("-").map(Number);
-  const date = new Date(Date.UTC(year, monthNumber - 1 + delta, 1));
-  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
 function vnTime(value: string | null) {
@@ -231,6 +226,9 @@ export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentI
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [display, setDisplay] = useState<Display>("units");
+  const { ref: viewMenuRef, onAction: viewMenuAction } = useAttendanceToolsMenu();
+  const { ref: moreMenuRef, onAction: moreMenuAction } = useAttendanceToolsMenu();
+  const { ref: pageMenuRef } = useAttendanceToolsMenu();
   const [openDay, setOpenDay] = useState<{ id: string; x: number; y: number; position?: string; edit?: boolean } | null>(null);
   const [contextCell, setContextCell] = useState<{ id: string; x: number; y: number; position?: string; date: string; employeeId: string } | null>(null);
   const [periodDialog, setPeriodDialog] = useState<"lock" | "unlock" | null>(null);
@@ -304,16 +302,20 @@ export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentI
           <button type="button" aria-current={details ? "page" : undefined} onClick={() => navigate({ tab: "detail", page: String(sheet.page) })}>Chi tiết bảng chấm công</button>
         </nav>
         <div className={styles.actions} role="group" aria-label="Thao tác bảng chấm công">
-          <details className={styles.viewMenu}>
+          <details className={styles.viewMenu} ref={viewMenuRef} onClick={viewMenuAction}>
             <summary><Eye size={15} aria-hidden="true" />Xem theo</summary>
-            <div><fieldset><legend>Hiển thị ô ngày</legend>
-              <label><input type="radio" name="timesheet-display" checked={display === "units"} onChange={() => setDisplay("units")} />Số công</label>
-              <label><input type="radio" name="timesheet-display" checked={display === "hours"} onChange={() => setDisplay("hours")} />Số giờ</label>
-            </fieldset>{templates.length>0&&<><hr/><p className={styles.viewGroupLabel}>Bảng chấm công theo mẫu</p>{templates.map(template=><Link key={template.id} href={`/user/attendance/timesheet/boards?${new URLSearchParams({template:template.id,month:sheet.month,q,...(details?{tab:"detail"}:{})})}`}>{template.name}</Link>)}</>}<Link href="/user/attendance/timesheet/boards">Danh sách mẫu bảng công</Link></div>
+            <div className={styles.boardMenu}>
+              <Link aria-current="page" href={`/user/attendance/timesheet?${new URLSearchParams({ month: sheet.month, ...(details ? { tab: "detail" } : {}) })}`}>Bảng chấm công toàn công ty</Link>
+              {templates.map(template=><Link key={template.id} href={`/user/attendance/timesheet/boards?${new URLSearchParams({template:template.id,month:sheet.month,q,...(details?{tab:"detail"}:{})})}`}>{template.name}</Link>)}
+              <hr/>
+              <fieldset><legend>Hiển thị ô ngày</legend>
+                <label><input type="radio" name="timesheet-display" checked={display === "units"} onChange={() => setDisplay("units")} />Số công</label>
+                <label><input type="radio" name="timesheet-display" checked={display === "hours"} onChange={() => setDisplay("hours")} />Số giờ</label>
+              </fieldset>
+              <Link href="/user/attendance/timesheet/boards">Danh sách mẫu bảng công</Link>
+            </div>
           </details>
-          <button className={styles.monthArrow} aria-label="Tháng trước" disabled={isNavigating} type="button" onClick={() => navigate({ month: shiftMonth(sheet.month, -1) })}><CaretLeft size={13} /></button>
-          <FormMonthPicker compact label={`Tháng ${sheet.month.slice(5)}/${sheet.month.slice(0,4)}`} key={sheet.month} currentYear={Number(sheet.month.slice(0,4))} value={`${sheet.month.slice(5)}/${sheet.month.slice(0,4)}`} disabled={isNavigating} onChange={next=>{if(/^(0[1-9]|1[0-2])\/(20\d{2}|2100)$/.test(next))navigate({month:`${next.slice(3)}-${next.slice(0,2)}`});}}/>
-          <button className={styles.monthArrow} aria-label="Tháng sau" disabled={isNavigating} type="button" onClick={() => navigate({ month: shiftMonth(sheet.month, 1) })}><CaretRight size={13} /></button>
+          <div className={styles.monthCompact}><FormMonthPicker compact label="Tháng" key={sheet.month} currentYear={Number(sheet.month.slice(0,4))} value={`${sheet.month.slice(5)}/${sheet.month.slice(0,4)}`} disabled={isNavigating} onChange={next=>{if(/^(0[1-9]|1[0-2])\/(20\d{2}|2100)$/.test(next))navigate({month:`${next.slice(3)}-${next.slice(0,2)}`});}}/></div>
           {canLock ? <button className={styles.action} type="button" onClick={() => setPeriodDialog(sheet.period.status === "locked" ? "unlock" : "lock")}>
             <Check size={15} aria-hidden="true" />{sheet.period.status === "locked" ? "Mở chốt" : "Chốt"}
           </button> : null}
@@ -328,7 +330,7 @@ export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentI
             <Link className={styles.action} href="/user/attendance/timesheet/history"><Clock size={15} aria-hidden="true" />Lịch sử</Link>
           </> : null}
           <Link className={styles.action} href="/user/attendance/settings/timekeeping"><GearSix size={15} aria-hidden="true" />Cài đặt</Link>
-          <details className={styles.viewMenu}><summary><CaretDown size={15} aria-hidden="true" />Khác</summary><div>
+          <details className={styles.viewMenu} ref={moreMenuRef} onClick={moreMenuAction}><summary><CaretDown size={15} aria-hidden="true" />Khác</summary><div>
             {canConfirm && sheet.period.status !== "locked" ? <button type="button" disabled={isTogglingWindow} onClick={toggleConfirmation}>{sheet.period.confirmationOpen ? "Đóng xác nhận" : "Mở xác nhận công"}</button> : null}
             {canConfirm ? <Link href="/user/attendance/timesheet/standard-workdays">Công chuẩn</Link> : null}
             <Link href="/user/attendance">Bảng công cá nhân</Link>
@@ -338,7 +340,7 @@ export function TimesheetBoard({ data, canConfirm, canEdit, canLock, departmentI
       </div>
       {!details ? <div className={styles.pagination} aria-label="Phân trang bảng chấm công">
         <span>Hiển thị {sheet.total ? `${first} - ${last}` : "0"} / {sheet.total} bản ghi</span>
-        <details className={styles.pageMenu}><summary>Trang: {String(sheet.page).padStart(2, "0")} / {String(Math.max(1, sheet.pageCount)).padStart(2, "0")}<CaretDown size={12} aria-hidden="true" /></summary>
+        <details className={styles.pageMenu} ref={pageMenuRef}><summary>Trang: {String(sheet.page).padStart(2, "0")} / {String(Math.max(1, sheet.pageCount)).padStart(2, "0")}<CaretDown size={12} aria-hidden="true" /></summary>
           <div>{Array.from({ length: Math.max(1, sheet.pageCount) }, (_, index) => <button key={index} aria-current={sheet.page === index + 1 ? "page" : undefined} disabled={isNavigating} type="button" onClick={(event) => { navigate({ page: String(index + 1) }); event.currentTarget.closest("details")?.removeAttribute("open"); }}>Trang {index + 1}</button>)}</div>
         </details>
         <button aria-label="Trang trước" disabled={sheet.page <= 1 || isNavigating} type="button" onClick={() => navigate({ page: String(sheet.page - 1) })}><CaretLeft size={15} /></button>

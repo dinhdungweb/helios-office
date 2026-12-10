@@ -210,38 +210,32 @@
   left: auto;
   z-index: 5;
 }
+/* AT-34: màu nhóm cột theo Bảng tổng hợp phép của 1Office (đo trực tiếp trên Trial). */
 .table td.remainingCell {
-  color: var(--color-success);
+  color: #008000;
+  font-size: 15.4px;
 }
 .table td.total {
-  background: color-mix(
-    in srgb,
-    var(--color-danger) 3%,
-    var(--color-surface-muted)
-  );
+  background: #fff7f6;
 }
 .table td.carryover {
-  color: var(--color-analytics-purple, #6941c6);
-  background: var(--color-surface-strong);
+  color: #642efe;
+  background: #fafafa;
 }
 .table td.seniority {
-  color: var(--color-warning);
-  background: var(--color-surface-strong);
+  color: #8a2908;
+  background: #f7f5f4;
 }
 .table td.annual {
-  color: var(--color-info);
-  background: color-mix(
-    in srgb,
-    var(--color-info) 2%,
-    var(--color-surface-muted)
-  );
+  color: #ff00ff;
+  background: #fffbef;
 }
 .table td.used {
-  color: var(--color-danger);
-  font-weight: 500;
+  color: #ff0000;
+  font-weight: 400;
 }
 .info {
-  color: var(--color-warning);
+  color: var(--color-accent-primary);
   font-size: 11px;
 }
 .table tr:hover td {

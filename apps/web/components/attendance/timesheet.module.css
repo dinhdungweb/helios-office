@@ -1,6 +1,6 @@
 .page { min-width: 0; background: var(--color-app-background); }
-.heading { display: block; min-width: 0; font-size: 16px; line-height: 23px; }
-.heading small { display: block; color: var(--color-text-secondary); font-size: 12px; font-weight: 400; line-height: 18px; }
+.heading { display: block; min-width: 0; font-size: 16.8px; font-weight: 500; line-height: 24px; }
+.heading small { display: block; color: #939393; font-size: 13.44px; font-weight: 500; line-height: 18px; }
 .search { position: relative; }
 .search > input[type='search'] { min-width: 0; }
 .filter { margin-left: auto; }
@@ -11,8 +11,8 @@
 .board { display: flex; flex-direction: column; gap: 0; min-width: 0; }
 .toolbar { display: flex; justify-content: space-between; align-items: stretch; gap: 20px; min-height: 48px; padding: 0 16px; background: var(--color-surface-muted); border-bottom: 1px solid var(--color-border-subtle); }
 .tabs { display: flex; flex-shrink: 0; gap: 20px; }
-.tabs button { padding: 0; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--color-text-secondary); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
-.tabs button[aria-current] { color: var(--color-accent-primary); border-bottom-color: var(--color-accent-primary); font-weight: 600; }
+.tabs button { padding: 0; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--color-text-secondary); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.tabs button[aria-current] { color: var(--color-accent-primary); border-bottom-color: var(--color-accent-primary); font-weight: 500; }
 .actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 2px; min-width: 0; }
 .action, .viewMenu > summary { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 5px 8px; border: 0; border-radius: var(--radius-xs); background: transparent; color: var(--color-text-secondary); font: inherit; font-size: 12px; text-decoration: none; white-space: nowrap; cursor: pointer; }
 .action:hover, .viewMenu > summary:hover { color: var(--color-text-primary); background: var(--color-surface-strong); }
@@ -32,7 +32,7 @@
 .month :global(.form-month-picker > label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .month :global(.form-month-picker-input input) { height: 32px; min-height: 32px; padding: 0 30px 0 8px; border: 0; background: transparent; color: var(--color-text-secondary); font-size: 12px; }
 .month :global(.form-month-picker-input > button) { width: 26px; color: var(--color-text-secondary); }
-.pagination { display: flex; align-items: center; gap: 16px; min-height: 46px; padding: 0 16px; background: var(--color-surface-muted); color: var(--color-text-secondary); font-size: 13px; }
+.pagination { display: flex; align-items: center; gap: 16px; min-height: 46px; padding: 0 16px; background: var(--color-surface-muted); color: var(--color-text-secondary); font-size: 14px; }
 .pagination > button { display: grid; place-items: center; width: 24px; height: 28px; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
 .pagination > button:disabled { opacity: .35; cursor: default; }
 .pageMenu summary { display: flex; align-items: center; gap: 5px; cursor: pointer; white-space: nowrap; }
@@ -40,7 +40,7 @@
 .board :global(.timesheet-table-shell) { margin: 16px 16px 0; min-height: min(500px, calc(100dvh - 270px)); max-height: calc(100dvh - 260px); border: 0; border-radius: 0; scrollbar-width: thin; }
 .board :global(.timesheet-table) { font-size: 14px; }
 .board :global(.timesheet-table th), .board :global(.timesheet-table td) { border-color: var(--color-border-subtle); }
-.board :global(.timesheet-table thead th) { height: 35px; background: var(--color-surface-muted); font-size: 12px; font-weight: 400; }
+.board :global(.timesheet-table thead th) { height: 35px; background: var(--color-surface-muted); font-size: 12px; font-weight: 500; }
 .board :global(.timesheet-table thead tr:nth-child(2) th) { top: 35px; }
 .board :global(.timesheet-table tbody td), .board :global(.timesheet-table tbody th) { height: 38px; font-weight: 400; }
 .board :global(.timesheet-col-index) { left: 0; min-width: 54px; width: 54px; }
@@ -115,8 +115,20 @@
   .dayBody :global(.timesheet-drawer-grid) { grid-template-columns: 1fr; }
 }
 
-.monthArrow { display: grid; place-items: center; width: 18px; height: 30px; border: 0; background: transparent; color: var(--color-text-secondary); cursor: pointer; }
-.monthArrow:disabled { opacity: .4; }
+.monthCompact :global(.form-month-picker) { margin: 0; }
+.monthCompact :global(.form-month-picker-trigger) { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 6px 8px; border: 0; border-radius: 4px; background: transparent; color: var(--color-text-secondary); font: inherit; font-size: 12px; font-weight: 400; white-space: nowrap; cursor: pointer; }
+.monthCompact :global(.form-month-picker-trigger:hover), .monthCompact :global(.form-month-picker-trigger[aria-expanded="true"]) { color: var(--color-text-primary); background: var(--color-surface-strong); }
+.monthCompact :global(.form-month-picker-trigger:disabled) { opacity: .5; cursor: default; }
+.monthCompact :global(.form-menu-floating) { z-index: 140; padding: 12px 16px; border: 0; border-radius: 8px; background: var(--color-surface-muted); box-shadow: 0 8px 24px #1d232e24; }
+.monthCompact :global(.form-month-picker-grid) { row-gap: 6px; }
+.monthCompact :global(.form-month-picker-grid button) { border-radius: 50%; font-size: 13px; }
+.monthCompact :global(.form-month-picker-grid button.is-active) { color: #fff; background: var(--color-accent-primary); }
+.viewMenu > .boardMenu { min-width: 340px; max-height: 420px; padding: 6px 0; }
+.viewMenu > .boardMenu > a { display: block; padding: 9px 16px; color: var(--color-text-primary); font-size: 13px; text-decoration: none; white-space: nowrap; }
+.viewMenu > .boardMenu > a:hover { background: var(--color-surface-strong); }
+.viewMenu > .boardMenu > a[aria-current="page"] { color: var(--color-accent-primary); }
+.viewMenu > .boardMenu > hr { margin: 6px 0; border: 0; border-top: 1px solid var(--color-border-subtle); }
+.viewMenu > .boardMenu > fieldset { padding: 4px 16px 8px; }
 .board :global(.timesheet-col-code) { max-width: 131px; overflow: hidden; text-overflow: ellipsis; }
 .board :global(.timesheet-col-name) { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
 .board :global(.timesheet-col-department) { max-width: 278px; overflow: hidden; text-overflow: ellipsis; }

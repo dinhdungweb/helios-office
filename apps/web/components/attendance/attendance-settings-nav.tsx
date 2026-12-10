@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { CaretDown, CaretRight, GearSix, Package } from "@/lib/icons";
 
 // Settings of the "Công" module, laid out like 1Office's Timekeeping → Settings: general settings
@@ -20,31 +21,31 @@ const objectItems: Array<{ key: AttendanceSettingsItem | "leave" | "compensatory
   { key: "compensatory", label: "Nghỉ bù" }
 ];
 
+// 1Office mở một nhóm tại một thời điểm: nhóm không chứa trang hiện tại thu gọn, bấm tiêu đề để sang nhóm đó.
+function GroupHeading({ id, icon, label, open, href }: { id: string; icon: ReactNode; label: string; open: boolean; href: string }) {
+  const content = <>{icon}<span>{label}</span>{open ? <CaretDown size={16} weight="duotone" aria-hidden="true" /> : <CaretRight size={16} weight="duotone" aria-hidden="true" />}</>;
+  return <h2 id={id}>{open ? content : <a className="personnel-settings-group-link" href={href}>{content}</a>}</h2>;
+}
+
 export function AttendanceSettingsNav({ activeItem, idPrefix, label }: { activeItem: AttendanceSettingsItem; idPrefix: string; label: string }) {
+  const generalOpen = generalItems.some((item) => item.key === activeItem);
+  const objectOpen = !generalOpen;
   return (
     <nav className="personnel-settings-nav" aria-label={label}>
       <section aria-labelledby={`${idPrefix}-general`}>
-        <h2 id={`${idPrefix}-general`}>
-          <GearSix size={18} weight="duotone" aria-hidden="true" />
-          <span>Cài đặt chung</span>
-          <CaretDown size={16} weight="duotone" aria-hidden="true" />
-        </h2>
-        <div>
+        <GroupHeading id={`${idPrefix}-general`} icon={<GearSix size={18} weight="duotone" aria-hidden="true" />} label="Cài đặt chung" open={generalOpen} href={generalItems[0].href} />
+        {generalOpen ? <div>
           {generalItems.filter(item => activeItem !== "leave" || ["shifts", "locations"].includes(item.key)).map((item) => (
             <a aria-current={item.key === activeItem ? "page" : undefined} className={item.key === activeItem ? "is-current" : undefined} href={item.href} key={item.key}>
               {item.label}
             </a>
           ))}
-        </div>
+        </div> : null}
       </section>
 
       <section aria-labelledby={`${idPrefix}-object`}>
-        <h2 id={`${idPrefix}-object`}>
-          <Package size={18} weight="duotone" aria-hidden="true" />
-          <span>Cài đặt đối tượng</span>
-          <CaretDown size={16} weight="duotone" aria-hidden="true" />
-        </h2>
-        <div>
+        <GroupHeading id={`${idPrefix}-object`} icon={<Package size={18} weight="duotone" aria-hidden="true" />} label="Cài đặt đối tượng" open={objectOpen} href={objectItems[0].href ?? "/user/attendance/settings/timekeeping"} />
+        {objectOpen ? <div>
           {objectItems.map((item) =>
             item.href ? (
               <a aria-current={item.key === activeItem ? "page" : undefined} className={item.key === activeItem ? "is-current" : undefined} href={item.href} key={item.key}>
@@ -58,7 +59,7 @@ export function AttendanceSettingsNav({ activeItem, idPrefix, label }: { activeI
               </span>
             )
           )}
-        </div>
+        </div> : null}
       </section>
     </nav>
   );

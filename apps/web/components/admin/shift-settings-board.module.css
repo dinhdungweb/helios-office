@@ -1,0 +1,25 @@
+/* AT-05: bảng ca làm việc theo Cài đặt → Ca làm việc của 1Office. */
+.panel { box-sizing: border-box; width: min(1102px, 100%); margin: 0 auto 16px; overflow: hidden; border-radius: 8px; background: var(--color-surface-muted); }
+.header { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 50px; padding: 0 16px; border-bottom: 1px solid var(--color-border-subtle); }
+.tab { align-self: stretch; display: flex; align-items: center; margin: 0; border-bottom: 2px solid var(--color-accent-primary); color: var(--color-accent-primary); font-size: 14px; font-weight: 500; }
+.tool { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 6px 8px; border: 0; border-radius: 4px; background: transparent; color: var(--color-text-secondary); font: inherit; font-size: 12px; cursor: pointer; }
+.tool:hover { color: var(--color-text-primary); background: var(--color-surface-strong); }
+.tableShell { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; }
+.table th, .table td { height: 45px; padding: 8px 16px; border-bottom: 1px solid #e5e7e9; text-align: left; white-space: nowrap; }
+.table th { color: var(--color-text-secondary); font-size: 12px; font-weight: 500; }
+.table td { color: var(--color-text-primary); font-size: 14px; font-weight: 400; }
+.table tbody tr:hover td { background: var(--color-surface-strong); }
+.center { text-align: center !important; }
+.check { width: 16px; padding-right: 0 !important; }
+.box { display: block; width: 14px; height: 14px; border: 1px solid #c9ccd1; border-radius: 3px; }
+.name { margin-right: 6px; }
+.tag { display: inline-block; margin-right: 4px; padding: 0 6px; border-radius: 4px; background: var(--color-surface-strong); color: var(--color-text-secondary); font-size: 11px; line-height: 18px; vertical-align: 1px; }
+.archived td { color: var(--color-text-secondary); }
+.actionsHead { width: 0; padding: 0 !important; }
+.actions { position: sticky; right: 0; width: 0; padding: 0 !important; }
+.actionBar { position: absolute; top: 50%; right: 8px; display: none; gap: 2px; padding: 2px 4px; border-radius: 4px; background: var(--color-surface-muted); box-shadow: 0 2px 8px #1d232e1f; transform: translateY(-50%); }
+.actionBar button { padding: 4px 8px; border: 0; background: transparent; color: var(--color-accent-primary); font: inherit; font-size: 12px; cursor: pointer; }
+.actionBar button:disabled { color: var(--color-text-secondary); cursor: default; }
+.table tbody tr:hover .actionBar, .table tbody tr:focus-within .actionBar { display: flex; }
+.footer { padding: 12px 16px; color: var(--color-text-secondary); font-size: 12px; }

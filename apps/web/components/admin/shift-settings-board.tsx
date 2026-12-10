@@ -6,18 +6,10 @@ import { ModalDialog, StateBlock } from "@/components/ui/primitives";
 import { archiveShiftAction, deleteShiftAction, restoreShiftAction, saveShiftAction, type ShiftActionResult } from "@/lib/shift-actions";
 import { minuteToTime, type AttendancePolicy, type ShiftRecord, type ShiftSettingsData } from "@/lib/shift-format";
 import { Plus } from "@/lib/icons";
+import styles from "./shift-settings-board.module.css";
 
 const LATE_MODE_LABELS = { full: "Tính toàn bộ phút", excess: "Chỉ tính phần vượt ngưỡng" } as const;
 const MISSING_LABELS = { pending: "0 công, chờ giải trình", half: "Nửa công", scheduled: "Lấy giờ chuẩn của ca" } as const;
-
-function hours(minutes: number) {
-  const value = minutes / 60;
-  return `${Number.isInteger(value) ? value : value.toFixed(1)} giờ`;
-}
-
-function timeRange(shift: ShiftRecord) {
-  return `${minuteToTime(shift.startMinute)}–${minuteToTime(shift.endMinute)}`;
-}
 
 type Target = { id: string; name: string };
 
@@ -234,65 +226,62 @@ export function ShiftSettingsBoard({ data }: { data: ShiftSettingsData }) {
     run(() => deleteShiftAction(shift.id));
   };
 
-  return (
-    <section className="personnel-catalog-panel shift-catalog-panel" aria-labelledby="shift-page-title">
-      <header className="personnel-catalog-header">
-        <h2 id="shift-page-title">Cài đặt ca</h2>
-        <div className="personnel-catalog-actions">
-          <button type="button" onClick={() => setEditing("new")}>
-            <Plus size={16} weight="duotone" aria-hidden="true" />
-            Tạo mới
-          </button>
-        </div>
-      </header>
+  const clock = (minutes: number | null) => (minutes === null ? "--" : minuteToTime(minutes));
+  const punchWindow = (minutes: number | null, fallback: number) => {
+    const value = minutes ?? fallback;
+    return value > 0 ? `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}` : "--";
+  };
 
-      <p className="shift-catalog-hint">
-        Ca mặc định của công ty: <strong>{data.policy.defaultShift ? `${data.policy.defaultShift.code} — ${data.policy.defaultShift.name}` : "chưa chọn"}</strong>, áp cho
-        các ngày làm việc của người chưa được xếp ca. Đổi ở <a href="/user/attendance/settings/timekeeping">Cài đặt đối tượng → Chấm công</a>.
-      </p>
+  return (
+    <section className={styles.panel} aria-labelledby="shift-page-title">
+      <header className={styles.header}>
+        <h2 id="shift-page-title" className={styles.tab}>Ca làm việc</h2>
+        <button className={styles.tool} type="button" onClick={() => setEditing("new")}>
+          <Plus size={15} aria-hidden="true" />
+          Tạo mới
+        </button>
+      </header>
       {message ? <p className="personnel-catalog-message is-error" role="alert">{message}</p> : null}
 
-      <div className="personnel-catalog-table-shell" tabIndex={0} aria-label="Bảng ca làm việc có thể cuộn ngang">
-        <table className="personnel-catalog-table shift-catalog-table">
+      <div className={styles.tableShell} tabIndex={0} aria-label="Bảng ca làm việc có thể cuộn ngang">
+        <table className={styles.table}>
           <thead>
             <tr>
-              <th scope="col">Mã</th>
+              <th scope="col" className={styles.check}><span className={styles.box} aria-hidden="true" /></th>
+              <th scope="col">Mã ca</th>
               <th scope="col">Tên ca</th>
-              <th scope="col">Giờ làm</th>
-              <th scope="col">Nghỉ giữa ca</th>
-              <th scope="col">Giờ công</th>
-              <th scope="col">Số công</th>
-              <th scope="col">Muộn / sớm cho phép</th>
-              <th scope="col">Thao tác</th>
+              <th scope="col" className={styles.center}>Giờ vào</th>
+              <th scope="col" className={styles.center}>Giờ ra</th>
+              <th scope="col" className={styles.center}>Giờ nghỉ</th>
+              <th scope="col" className={styles.center}>Kết thúc nghỉ</th>
+              <th scope="col" className={styles.center}>Check in trước</th>
+              <th scope="col" className={styles.center}>Check out sau</th>
+              <th scope="col" className={styles.actionsHead}><span className="sr-only">Thao tác</span></th>
             </tr>
           </thead>
           <tbody>
             {data.shifts.map((shift) => {
               const isDefault = shift.usage.companyDefault || shift.usage.departmentDefaults > 0;
               return (
-                <tr className={shift.status === "archived" ? "is-archived" : undefined} key={shift.id}>
+                <tr className={shift.status === "archived" ? styles.archived : undefined} key={shift.id}>
+                  <td className={styles.check}><span className={styles.box} aria-hidden="true" /></td>
+                  <td>{shift.code}</td>
                   <td>
-                    <span className="shift-code" style={{ background: shift.color ?? "#64748b" }}>{shift.code}</span>
+                    <span className={styles.name}>{shift.name}</span>
+                    {shift.usage.companyDefault ? <small className={styles.tag}>Mặc định công ty</small> : null}
+                    {shift.usage.departmentDefaults > 0 ? <small className={styles.tag}>Mặc định {shift.usage.departmentDefaults} phòng ban</small> : null}
+                    {shift.type === "flexible" ? <small className={styles.tag}>Linh hoạt</small> : null}
+                    {shift.endMinute <= shift.startMinute ? <small className={styles.tag}>Qua đêm</small> : null}
+                    {shift.status === "archived" ? <small className={styles.tag}>Đã lưu trữ</small> : null}
+                    {shift.autoDetect ? <small className={styles.tag} title="Nhận ca theo giờ chấm ở ngày chưa xếp ca">Tự nhận ca</small> : null}
                   </td>
-                  <td>
-                    {shift.name}
-                    {shift.usage.companyDefault ? <small className="shift-tag">Mặc định công ty</small> : null}
-                    {shift.usage.departmentDefaults > 0 ? <small className="shift-tag">Mặc định {shift.usage.departmentDefaults} phòng ban</small> : null}
-                    {shift.status === "archived" ? <small className="shift-tag is-muted">Đã lưu trữ</small> : null}
-                    {shift.autoDetect ? <small className="shift-tag is-auto" title="Nhận ca theo giờ chấm ở ngày chưa xếp ca">Tự nhận ca</small> : null}
-                  </td>
-                  <td>
-                    {shift.type === "flexible" ? `Linh hoạt trong ${timeRange(shift)}` : timeRange(shift)}
-                    {shift.endMinute <= shift.startMinute ? <small className="shift-tag">Qua đêm</small> : null}
-                  </td>
-                  <td>{shift.breakStartMinute !== null ? `${minuteToTime(shift.breakStartMinute)}–${minuteToTime(shift.breakEndMinute)}` : "--"}</td>
-                  <td>{hours(shift.requiredMinutes)}</td>
-                  <td>{shift.workUnits}</td>
-                  <td>
-                    {shift.lateGraceMinutes ?? data.policy.lateGraceMinutes} / {shift.earlyGraceMinutes ?? data.policy.earlyGraceMinutes} phút
-                    {shift.lateGraceMinutes === null && shift.earlyGraceMinutes === null ? <small className="shift-tag is-muted">Theo chính sách</small> : null}
-                  </td>
-                  <td className="shift-actions">
+                  <td className={styles.center}>{minuteToTime(shift.startMinute)}</td>
+                  <td className={styles.center}>{minuteToTime(shift.endMinute)}</td>
+                  <td className={styles.center}>{clock(shift.breakStartMinute)}</td>
+                  <td className={styles.center}>{clock(shift.breakEndMinute)}</td>
+                  <td className={styles.center}>{punchWindow(shift.punchWindowBeforeMinutes, data.policy.punchWindowBeforeMinutes)}</td>
+                  <td className={styles.center}>{punchWindow(shift.punchWindowAfterMinutes, data.policy.punchWindowAfterMinutes)}</td>
+                  <td className={styles.actions}><div className={styles.actionBar}>
                     {shift.status === "active" ? (
                       <>
                         <button disabled={isPending} type="button" onClick={() => setEditing(shift)}>Sửa</button>
@@ -311,13 +300,14 @@ export function ShiftSettingsBoard({ data }: { data: ShiftSettingsData }) {
                     >
                       Xoá
                     </button>
-                  </td>
+                  </div></td>
                 </tr>
               );
             })}
           </tbody>
         </table>
       </div>
+      <footer className={styles.footer}>Hiển thị {data.shifts.length ? `1 - ${data.shifts.length}` : "0"} / {data.shifts.length} bản ghi</footer>
 
       {editing ? <ShiftDialog departments={data.departments} locations={data.locations} policy={data.policy} positions={data.positions} shift={editing === "new" ? null : editing} onClose={() => setEditing(null)} /> : null}
     </section>
