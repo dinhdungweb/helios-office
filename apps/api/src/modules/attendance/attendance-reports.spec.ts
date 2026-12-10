@@ -1,0 +1,98 @@
+import {
+  absenceReport, attendanceReportOf, canOpenReport, departmentHoursReport, leaveReport, overtimeActualReport, overtimeRequestReport,
+  overtimeTotalReport, punctualityReport, summaryReport, workTimeReport, type DaySource, type ReportPerson
+} from "./attendance-reports";
+
+const sales = { id: "d-sales", name: "Kinh doanh" };
+const hr = { id: "d-hr", name: "Nhân sự" };
+const people: ReportPerson[] = [
+  { id: "a", code: "NV01", fullName: "An", department: sales, position: { name: "Sales" } },
+  { id: "b", code: "NV02", fullName: "Bình", department: sales, position: null },
+  { id: "c", code: "NV03", fullName: "Chi", department: hr, position: null }
+];
+const day = (patch: Partial<DaySource>): DaySource => ({
+  employeeId: "a", date: "2026-12-01", shift: "HC - Hành chính", checkIn: "08:10", checkOut: "17:00",
+  workedMinutes: 470, overtimeMinutes: 0, lateMinutes: 0, earlyMinutes: 0, scheduledMinutes: 480, ...patch
+});
+
+describe("attendance reports (AT-39)", () => {
+  it("knows the ten 1Office reports", () => {
+    expect(attendanceReportOf("overtime-total")?.title).toBe("Báo cáo tổng số giờ làm thêm");
+    expect(attendanceReportOf("unknown")).toBeNull();
+  });
+
+  it("sums approved leave days per type inside the range, one row per person and month", () => {
+    const result = leaveReport(people, [
+      { employeeId: "a", leaveType: "annual", days: [{ date: "2026-11-30", units: 1 }, { date: "2026-12-01", units: 1 }, { date: "2026-12-02", units: 0.5 }] },
+      { employeeId: "a", leaveType: "sick", days: [{ date: "2026-12-03", units: 1 }] },
+      { employeeId: "zz", leaveType: "annual", days: [{ date: "2026-12-01", units: 1 }] }
+    ], [{ code: "annual", name: "Nghỉ phép năm" }, { code: "sick", name: "Nghỉ ốm" }], "2026-12-01", "2026-12-10");
+    expect(result.columns.map((column) => column.label)).toEqual(["Mã nhân viên", "Họ và tên", "Tháng", "Phòng ban", "Vị trí", "Nghỉ phép năm", "Nghỉ ốm"]);
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0].cells).toMatchObject({ code: "NV01", month: 12, "type:annual": 1.5, "type:sick": 1 });
+  });
+
+  it("reports absence hours per kind and skips people without any", () => {
+    const result = absenceReport(people, [{ employeeId: "b", kind: "company", ranges: [{ date: "2026-12-02", minutes: 180 }, { date: "2027-01-02", minutes: 60 }] }],
+      [{ key: "company", label: "Việc công ty" }, { key: "personal", label: "Việc riêng" }], "2026-12-01", "2026-12-31");
+    expect(result.rows.map((row) => row.cells["kind:company"])).toEqual(["3h"]);
+    expect(result.rows[0].cells["kind:personal"]).toBeNull();
+  });
+
+  it("lists overtime days with paid and compensatory hours and the year's totals", () => {
+    const result = overtimeRequestReport(people, [
+      { employeeId: "a", compensatory: true, ranges: [{ date: "2026-12-01", fromTime: "18:00", toTime: "19:30", minutes: 90, kind: "weekday" }] },
+      { employeeId: "a", compensatory: false, ranges: [{ date: "2026-06-01", fromTime: "18:00", toTime: "20:00", minutes: 120, kind: "weekday" }] }
+    ], "2026-12-01", "2026-12-10");
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0].cells).toMatchObject({ date: "2026-12-01", hours: null, leaveHours: 1.5, yearHours: 2, yearLeaveHours: 1.5 });
+  });
+
+  it("lists late and early days with punches and minutes", () => {
+    const days = [day({ lateMinutes: 10 }), day({ employeeId: "b", earlyMinutes: 15, date: "2026-12-02" }), day({ employeeId: "c" })];
+    expect(punctualityReport(people, days, "lateMinutes").rows.map((row) => [row.cells.code, row.cells.minutes, row.cells.checkIn])).toEqual([["NV01", "10 phút", "08:10"]]);
+    expect(punctualityReport(people, days, "earlyMinutes").rows.map((row) => row.cells.code)).toEqual(["NV02"]);
+    expect(summaryReport(people, days).rows.map((row) => [row.cells.code, row.cells.lateCount, row.cells.earlyCount])).toEqual([["NV01", 1, null], ["NV02", null, 1]]);
+  });
+
+  it("totals working time per person and per department with productivity", () => {
+    const days = [day({ overtimeMinutes: 60 }), day({ date: "2026-12-02", workedMinutes: 480 }), day({ employeeId: "c", workedMinutes: 240, scheduledMinutes: 480 })];
+    const person = workTimeReport(people, days).rows;
+    expect(person.find((row) => row.id === "a")?.cells).toMatchObject({ worked: 15.83, overtime: 1, total: 16.83, scheduled: 16, productivity: "105.2%" });
+    expect(person.find((row) => row.id === "b")?.cells.worked).toBeNull();
+    const departments = departmentHoursReport(people, days).rows;
+    expect(departments.map((row) => [row.cells.department, row.cells.people, row.cells.productivity])).toEqual([["Kinh doanh", 2, "105.2%"], ["Nhân sự", 1, "50%"]]);
+  });
+
+  it("splits monthly overtime by kind of day and compensatory leave, grouped by department", () => {
+    const result = overtimeTotalReport(people, [day({})], [
+      { employeeId: "a", compensatory: false, ranges: [{ date: "2026-12-05", fromTime: "08:00", toTime: "12:00", minutes: 240, kind: "day_off" }, { date: "2026-12-02", fromTime: "18:00", toTime: "19:00", minutes: 60, kind: "weekday" }] },
+      { employeeId: "a", compensatory: true, ranges: [{ date: "2026-12-25", fromTime: "08:00", toTime: "10:00", minutes: 120, kind: "holiday" }] },
+      { employeeId: "a", compensatory: false, ranges: [{ date: "2026-11-30", fromTime: "18:00", toTime: "19:00", minutes: 60, kind: "weekday" }] }
+    ], "2026-12");
+    const row = result.rows.find((item) => item.id === "a")!;
+    expect(row.group).toBe("Kinh doanh");
+    expect(row.cells).toMatchObject({ dayOff: 4, weekday: 1, holiday: null, leave: 2, overtime: 7, scheduled: 8 });
+    expect(result.rows.map((item) => item.group)).toEqual(["Kinh doanh", "Kinh doanh", "Nhân sự"]);
+  });
+
+  it("measures overtime actually worked inside the approved window, past midnight included", () => {
+    const punches = new Map([["a:2026-12-01", { checkIn: 17 * 60 + 50, checkOut: 19 * 60 }], ["b:2026-12-01", { checkIn: 22 * 60, checkOut: 25 * 60 }]]);
+    const result = overtimeActualReport(people, [
+      { employeeId: "a", compensatory: false, ranges: [{ date: "2026-12-01", fromTime: "18:00", toTime: "20:00", minutes: 120, kind: "weekday" }] },
+      { employeeId: "b", compensatory: false, ranges: [{ date: "2026-12-01", fromTime: "23:00", toTime: "02:00", minutes: 180, kind: "weekday" }] },
+      { employeeId: "c", compensatory: false, ranges: [{ date: "2026-12-01", fromTime: "18:00", toTime: "20:00", minutes: 120, kind: "weekday" }] }
+    ], punches, "2026-12-01", "2026-12-31");
+    expect(result.rows.map((row) => [row.cells.code, row.cells.actual, row.cells.hours, row.cells.status])).toEqual([
+      ["NV01", "18:00 - 19:00", 1, "Có"], ["NV02", "23:00 - 01:00", 2, "Có"], ["NV03", null, null, "Không"]
+    ]);
+  });
+
+  it("lets managers, listed viewers or anyone with read rights on an unrestricted report open it", () => {
+    expect(canOpenReport([], "x", false)).toBe(true);
+    expect(canOpenReport(["a"], "a", false)).toBe(true);
+    expect(canOpenReport(["a"], "b", false)).toBe(false);
+    expect(canOpenReport(["a"], null, false)).toBe(false);
+    expect(canOpenReport(["a"], "b", true)).toBe(true);
+  });
+});

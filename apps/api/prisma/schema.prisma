@@ -374,6 +374,7 @@ model Employee {
   attendanceRawLogs         AttendanceRawLog[]
   attendanceDays            AttendanceDay[]
   automaticAttendanceRules  AutomaticAttendanceRule[]
+  attendanceReportViewers   AttendanceReportViewer[]
   attendanceAdjustments     AttendanceAdjustment[]
   attendanceConfirmations   AttendanceConfirmation[]
   shiftAssignments          ShiftAssignment[]
@@ -1087,6 +1088,20 @@ model AutomaticAttendanceRule {
   updatedAt  DateTime @updatedAt
 
   @@index([employeeId, startDate, endDate])
+}
+
+// AT-39: people allowed to open one attendance report (1Office "Người xem báo cáo"). A report with
+// no viewer is open to everyone holding attendance read permissions; data stays within their scope.
+model AttendanceReportViewer {
+  id          String   @id @default(uuid())
+  reportKey   String
+  employeeId  String
+  employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@unique([reportKey, employeeId])
+  @@index([employeeId])
 }
 
 model AttendanceDay {

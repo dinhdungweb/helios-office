@@ -44,7 +44,8 @@ export function getModuleSidebar(group: SidebarGroup, account: CurrentSessionUse
         ] as const : []),
         ...(has(DEVICE_TAB) ? [{ key: "devices", label: "Máy chấm", icon: "device", href: "/user/attendance/devices" }] as const : []),
         ...(requests.canViewBalances ? [{ key: "leave", label: "Ngày nghỉ", icon: "leave", href: "/user/attendance/leave-balances" }] as const : []),
-        reports
+        // AT-39: attendance reports.
+        has(ATTENDANCE_READ) ? { ...reports, href: "/user/attendance/reports" } : reports
       ] };
     case "requests":
       return { name: "Đơn từ", scope: "requests.sidebar", items: [

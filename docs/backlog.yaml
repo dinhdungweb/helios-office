@@ -982,6 +982,14 @@ modules:
         status: partial
         note: "10/12 chuyển bộ lọc nâng cao lên header, sắp xếp server đúng scope và trước pagination, chọn cột lưu URL, cài đặt chấm công; Safari lọc/reset/chọn cột đạt. 10/12 sửa toolbar/count/paging/filter nổi/header search/density theo Trial; Safari lọc phòng ban/menu sửa/readonly/Escape/hủy đạt. Đối chiếu Trial trực tiếp: danh sách nhân sự theo khoảng hiệu lực, form nhiều dòng, sửa ngày, xóa, tìm kiếm, Export. DB quy tắc độc lập, guard/scope/audit, nối engine không sửa ca hoặc log; khóa kỳ đã chốt. Import XLSX có mẫu và kiểm tra trước khi lưu; Safari QA tạo/sửa khoảng hiệu lực thành công, audit DB đúng. Có bộ lọc phòng ban/chức danh/VÀ/HOẶC và xóa hàng loạt atomic. Có cờ tự động cấp ca và scheduler. Còn đối chiếu kết quả Trial và checkout theo vị trí."
         depends: [AT-31]
+      - id: AT-39
+        title: Báo cáo chấm công
+        phase: 9
+        api: ["GET /attendance-reports", "GET /attendance-reports/:key", "PUT /attendance-reports/:key/viewers"]
+        ui: /user/attendance/reports
+        status: partial
+        note: "10/12 theo Trial: danh sách 10 báo cáo (Tiêu đề/Người xem, mô tả cam), trang báo cáo /user/attendance/reports/:key có Xem theo bảng công, Bộ lọc (từ ngày/đến ngày hoặc tháng, phòng ban, từ khóa), Export XLSX, Người xem (thêm/bỏ dòng, quyền Tất cả). Bảng AttendanceReportViewer + audit attendance_report.viewers.update; người quản trị chấm công luôn xem được, chưa cấu hình người xem thì mọi người có quyền đọc chấm công đều mở được, dữ liệu luôn theo data scope. Báo cáo: đơn nghỉ, ra ngoài, làm thêm, đi muộn, về sớm, thời gian làm việc, giờ theo phòng ban, tổng hợp muộn/sớm, tổng giờ làm thêm theo tháng, giờ làm thêm thực tế. Chưa có cột Phạt và Giờ làm thêm quy đổi vì Helios chưa có cấu hình phạt/hệ số; còn QA trực tiếp sau khi migrate."
+        depends: [AT-05, AT-16]
 
 
   # ---------------------------------------------------------------------------

@@ -1,0 +1,308 @@
+// AT-39: attendance reports as in 1Office Chấm công → Báo cáo. Pure builders over loaded rows so the
+// figures can be tested without a database; the service loads data within the caller's scope.
+
+export const ATTENDANCE_REPORTS = [
+  { key: "leave", title: "Báo cáo đơn xin nghỉ", heading: "Báo cáo đơn xin nghỉ theo ngày", board: false, viewers: true },
+  { key: "absence", title: "Báo cáo đơn vắng mặt", heading: "Báo cáo đơn vắng mặt theo ngày", board: false, viewers: true },
+  { key: "overtime", title: "Báo cáo đơn làm thêm", heading: "Báo cáo đơn làm thêm theo ngày", board: false, viewers: true },
+  { key: "late", title: "Báo cáo đi muộn", heading: "Báo cáo đi muộn theo ngày", board: true, viewers: true },
+  { key: "early", title: "Báo cáo về sớm", heading: "Báo cáo về sớm theo ngày", board: true, viewers: true },
+  { key: "work-time", title: "Báo cáo chi tiết thời gian làm việc theo tháng", heading: "Báo cáo thời gian làm việc", board: true, viewers: true },
+  { key: "department-hours", title: "Báo cáo giờ làm việc theo phòng ban", heading: "Báo cáo giờ làm việc theo ngày", board: true, viewers: true },
+  { key: "summary", title: "Báo cáo tổng hợp", heading: "Báo cáo tổng hợp", board: true, viewers: true },
+  { key: "overtime-total", title: "Báo cáo tổng số giờ làm thêm", heading: "Báo cáo tổng số giờ làm thêm tháng", description: "Theo dõi tổng số giờ làm thêm", board: false, viewers: false, monthly: true },
+  { key: "overtime-actual", title: "Báo cáo làm thêm thực tế", heading: "Báo cáo làm thêm thực tế", description: "Theo dõi làm thêm chốt vào/ra và số giờ làm thêm thực tế", board: false, viewers: true }
+] as const;
+
+export type AttendanceReportKey = (typeof ATTENDANCE_REPORTS)[number]["key"];
+export const ATTENDANCE_REPORT_KEYS = ATTENDANCE_REPORTS.map((report) => report.key) as AttendanceReportKey[];
+
+export function attendanceReportOf(key: string) {
+  return ATTENDANCE_REPORTS.find((report) => report.key === key) ?? null;
+}
+
+export type ReportColumn = { key: string; label: string; group?: string; align?: "left" | "center" | "right" };
+export type ReportCell = string | number | null;
+export type ReportRow = { id: string; group?: string; cells: Record<string, ReportCell> };
+export type ReportPerson = { id: string; code: string; fullName: string; department: { id: string; name: string } | null; position: { name: string } | null };
+
+export const PERSON_COLUMNS: ReportColumn[] = [
+  { key: "code", label: "Mã nhân viên" },
+  { key: "fullName", label: "Họ và tên" },
+  { key: "department", label: "Phòng ban" },
+  { key: "position", label: "Vị trí" }
+];
+
+export function personCells(person: ReportPerson): Record<string, ReportCell> {
+  return { code: person.code, fullName: person.fullName, department: person.department?.name ?? null, position: person.position?.name ?? null };
+}
+
+// Hours with at most two decimals, null when nothing happened so the page shows "--" like 1Office.
+export function hours(minutes: number): number | null {
+  return minutes ? Math.round((minutes / 60) * 100) / 100 : null;
+}
+
+export function amount(value: number): number | null {
+  return value ? Math.round(value * 100) / 100 : null;
+}
+
+const inRange = (date: string, from: string, to: string) => date >= from && date <= to;
+
+// Leave: one row per person and month, one column per leave type, approved days inside the range.
+export type LeaveSource = { employeeId: string; leaveType: string; days: Array<{ date: string; units: number }> };
+export function leaveReport(people: ReportPerson[], requests: LeaveSource[], types: Array<{ code: string; name: string }>, from: string, to: string) {
+  const byPerson = new Map(people.map((person) => [person.id, person]));
+  const totals = new Map<string, { person: ReportPerson; month: string; values: Map<string, number> }>();
+  for (const request of requests) {
+    const person = byPerson.get(request.employeeId);
+    if (!person) continue;
+    for (const day of request.days) {
+      if (!inRange(day.date, from, to) || !day.units) continue;
+      const month = day.date.slice(0, 7);
+      const key = `${person.id}:${month}`;
+      const entry = totals.get(key) ?? { person, month, values: new Map<string, number>() };
+      entry.values.set(request.leaveType, (entry.values.get(request.leaveType) ?? 0) + day.units);
+      totals.set(key, entry);
+    }
+  }
+  const columns: ReportColumn[] = [...PERSON_COLUMNS.slice(0, 2), { key: "month", label: "Tháng", align: "center" }, ...PERSON_COLUMNS.slice(2),
+    ...types.map((type) => ({ key: `type:${type.code}`, label: type.name, align: "center" as const }))];
+  const rows: ReportRow[] = [...totals.values()]
+    .sort((a, b) => a.person.code.localeCompare(b.person.code) || a.month.localeCompare(b.month))
+    .map(({ person, month, values }) => ({
+      id: `${person.id}:${month}`,
+      cells: { ...personCells(person), month: Number(month.slice(5)), ...Object.fromEntries(types.map((type) => [`type:${type.code}`, amount(values.get(type.code) ?? 0)])) }
+    }));
+  return { columns, rows };
+}
+
+// Absence: approved time away per person, one column per kind of absence, in hours.
+export type AbsenceSource = { employeeId: string; kind: string; ranges: Array<{ date: string; minutes: number }> };
+export function absenceReport(people: ReportPerson[], requests: AbsenceSource[], kinds: Array<{ key: string; label: string }>, from: string, to: string) {
+  const byPerson = new Map(people.map((person) => [person.id, person]));
+  const totals = new Map<string, Map<string, number>>();
+  for (const request of requests) {
+    if (!byPerson.has(request.employeeId)) continue;
+    const minutes = request.ranges.filter((range) => inRange(range.date, from, to)).reduce((sum, range) => sum + range.minutes, 0);
+    if (!minutes) continue;
+    const values = totals.get(request.employeeId) ?? new Map<string, number>();
+    values.set(request.kind, (values.get(request.kind) ?? 0) + minutes);
+    totals.set(request.employeeId, values);
+  }
+  const columns: ReportColumn[] = [...PERSON_COLUMNS, ...kinds.map((kind) => ({ key: `kind:${kind.key}`, label: kind.label, align: "center" as const }))];
+  const rows: ReportRow[] = people.filter((person) => totals.has(person.id)).map((person) => ({
+    id: person.id,
+    cells: { ...personCells(person), ...Object.fromEntries(kinds.map((kind) => {
+      const value = hours(totals.get(person.id)?.get(kind.key) ?? 0);
+      return [`kind:${kind.key}`, value === null ? null : `${value}h`];
+    })) }
+  }));
+  return { columns, rows };
+}
+
+// Overtime requests: one row per approved overtime day, with the person's totals for the year.
+export type OvertimeSource = { employeeId: string; compensatory: boolean; ranges: Array<{ date: string; fromTime: string; toTime: string; minutes: number; kind: string }> };
+export function overtimeRequestReport(people: ReportPerson[], requests: OvertimeSource[], from: string, to: string) {
+  const byPerson = new Map(people.map((person) => [person.id, person]));
+  const year = to.slice(0, 4);
+  const yearly = new Map<string, { work: number; leave: number }>();
+  const lines: Array<{ person: ReportPerson; date: string; work: number; leave: number }> = [];
+  for (const request of requests) {
+    const person = byPerson.get(request.employeeId);
+    if (!person) continue;
+    for (const range of request.ranges) {
+      const total = yearly.get(person.id) ?? { work: 0, leave: 0 };
+      if (range.date.startsWith(year)) {
+        if (request.compensatory) total.leave += range.minutes; else total.work += range.minutes;
+        yearly.set(person.id, total);
+      }
+      if (inRange(range.date, from, to)) lines.push({ person, date: range.date, work: request.compensatory ? 0 : range.minutes, leave: request.compensatory ? range.minutes : 0 });
+    }
+  }
+  const columns: ReportColumn[] = [...PERSON_COLUMNS, { key: "date", label: "Ngày", align: "center" },
+    { key: "hours", label: "Số giờ", align: "center" }, { key: "leaveHours", label: "Số giờ nghỉ bù", align: "center" },
+    { key: "yearHours", label: "Số giờ", group: "Tổng trong năm", align: "center" }, { key: "yearLeaveHours", label: "Tổng số giờ nghỉ bù", group: "Tổng trong năm", align: "center" }];
+  const rows: ReportRow[] = lines
+    .sort((a, b) => a.person.code.localeCompare(b.person.code) || a.date.localeCompare(b.date))
+    .map((line, index) => ({
+      id: `${line.person.id}:${line.date}:${index}`,
+      cells: { ...personCells(line.person), date: line.date, hours: hours(line.work), leaveHours: hours(line.leave),
+        yearHours: hours(yearly.get(line.person.id)?.work ?? 0), yearLeaveHours: hours(yearly.get(line.person.id)?.leave ?? 0) }
+    }));
+  return { columns, rows };
+}
+
+export type DaySource = {
+  employeeId: string; date: string; shift: string | null; checkIn: string | null; checkOut: string | null;
+  workedMinutes: number; overtimeMinutes: number; lateMinutes: number; earlyMinutes: number; scheduledMinutes: number;
+};
+
+// Late or early arrivals: one row per day with minutes over the allowed threshold.
+export function punctualityReport(people: ReportPerson[], days: DaySource[], field: "lateMinutes" | "earlyMinutes") {
+  const byPerson = new Map(people.map((person) => [person.id, person]));
+  const label = field === "lateMinutes" ? "Thời gian đi muộn" : "Thời gian về sớm";
+  const columns: ReportColumn[] = [{ key: "code", label: "Mã NV" }, ...PERSON_COLUMNS.slice(1), { key: "shift", label: "Ca làm việc" },
+    { key: "date", label: "Ngày", align: "center" }, { key: "checkIn", label: "Giờ vào", align: "center" }, { key: "checkOut", label: "Giờ về", align: "center" },
+    { key: "minutes", label, align: "center" }];
+  const rows: ReportRow[] = days
+    .filter((day) => day[field] > 0 && byPerson.has(day.employeeId))
+    .sort((a, b) => a.date.localeCompare(b.date) || byPerson.get(a.employeeId)!.code.localeCompare(byPerson.get(b.employeeId)!.code))
+    .map((day) => ({
+      id: `${day.employeeId}:${day.date}`,
+      cells: { ...personCells(byPerson.get(day.employeeId)!), shift: day.shift, date: day.date, checkIn: day.checkIn, checkOut: day.checkOut, minutes: `${day[field]} phút` }
+    }));
+  return { columns, rows };
+}
+
+type TimeTotals = { worked: number; overtime: number; late: number; early: number; scheduled: number };
+const emptyTotals = (): TimeTotals => ({ worked: 0, overtime: 0, late: 0, early: 0, scheduled: 0 });
+function addDay(totals: TimeTotals, day: DaySource) {
+  totals.worked += day.workedMinutes;
+  totals.overtime += day.overtimeMinutes;
+  totals.late += day.lateMinutes;
+  totals.early += day.earlyMinutes;
+  totals.scheduled += day.scheduledMinutes;
+}
+const TIME_COLUMNS: ReportColumn[] = [
+  { key: "worked", label: "Giờ làm ca thực tế", align: "center" },
+  { key: "overtime", label: "Giờ làm thêm thực tế", align: "center" },
+  { key: "late", label: "Số phút đi muộn", align: "center" },
+  { key: "early", label: "Số phút về sớm", align: "center" },
+  { key: "total", label: "Tổng giờ làm thực tế", align: "center" },
+  { key: "scheduled", label: "Giờ làm việc theo phân ca", align: "center" },
+  { key: "productivity", label: "Năng suất lao động", align: "center" }
+];
+function timeCells(totals: TimeTotals): Record<string, ReportCell> {
+  const total = totals.worked + totals.overtime;
+  return {
+    worked: hours(totals.worked), overtime: hours(totals.overtime), late: totals.late || null, early: totals.early || null,
+    total: hours(total), scheduled: hours(totals.scheduled),
+    productivity: totals.scheduled && total ? `${Math.round((total / totals.scheduled) * 1000) / 10}%` : null
+  };
+}
+
+// Working time per person over the range (every person in scope, "--" when nothing was recorded).
+export function workTimeReport(people: ReportPerson[], days: DaySource[]) {
+  const totals = new Map(people.map((person) => [person.id, emptyTotals()]));
+  for (const day of days) { const entry = totals.get(day.employeeId); if (entry) addDay(entry, day); }
+  const columns: ReportColumn[] = [PERSON_COLUMNS[1], PERSON_COLUMNS[2], ...TIME_COLUMNS];
+  const rows: ReportRow[] = people.map((person) => ({ id: person.id, cells: { fullName: person.fullName, department: person.department?.name ?? null, ...timeCells(totals.get(person.id)!) } }));
+  return { columns, rows };
+}
+
+// The same figures summed per department, with the number of people counted.
+export function departmentHoursReport(people: ReportPerson[], days: DaySource[]) {
+  const departmentOf = new Map(people.map((person) => [person.id, person.department]));
+  const groups = new Map<string, { name: string; people: number; totals: TimeTotals }>();
+  for (const person of people) {
+    const id = person.department?.id ?? "none";
+    const entry = groups.get(id) ?? { name: person.department?.name ?? "Chưa có phòng ban", people: 0, totals: emptyTotals() };
+    entry.people += 1;
+    groups.set(id, entry);
+  }
+  for (const day of days) {
+    const department = departmentOf.get(day.employeeId);
+    const entry = groups.get(department?.id ?? "none");
+    if (entry) addDay(entry.totals, day);
+  }
+  const columns: ReportColumn[] = [{ key: "department", label: "Phòng ban" }, { key: "people", label: "Số nhân sự", align: "center" }, ...TIME_COLUMNS];
+  const rows: ReportRow[] = [...groups.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name, "vi"))
+    .map(([id, entry]) => ({ id, cells: { department: entry.name, people: entry.people, ...timeCells(entry.totals) } }));
+  return { columns, rows };
+}
+
+// Late and early counts and minutes per person; people without any are left out like 1Office.
+export function summaryReport(people: ReportPerson[], days: DaySource[]) {
+  const totals = new Map<string, { lateCount: number; late: number; earlyCount: number; early: number }>();
+  for (const day of days) {
+    if (!day.lateMinutes && !day.earlyMinutes) continue;
+    const entry = totals.get(day.employeeId) ?? { lateCount: 0, late: 0, earlyCount: 0, early: 0 };
+    if (day.lateMinutes) { entry.lateCount += 1; entry.late += day.lateMinutes; }
+    if (day.earlyMinutes) { entry.earlyCount += 1; entry.early += day.earlyMinutes; }
+    totals.set(day.employeeId, entry);
+  }
+  const columns: ReportColumn[] = [{ key: "code", label: "Mã NV" }, ...PERSON_COLUMNS.slice(1),
+    { key: "lateCount", label: "Số lần đi muộn", align: "center" }, { key: "late", label: "Số phút đi muộn", align: "center" },
+    { key: "earlyCount", label: "Số lần về sớm", align: "center" }, { key: "early", label: "Số phút về sớm", align: "center" }];
+  const rows: ReportRow[] = people.filter((person) => totals.has(person.id)).map((person) => {
+    const entry = totals.get(person.id)!;
+    return { id: person.id, cells: { ...personCells(person), lateCount: entry.lateCount || null, late: entry.late || null, earlyCount: entry.earlyCount || null, early: entry.early || null } };
+  });
+  return { columns, rows };
+}
+
+// Monthly overtime totals per person, split by the kind of day and by compensatory leave, grouped by department.
+export function overtimeTotalReport(people: ReportPerson[], days: DaySource[], requests: OvertimeSource[], month: string) {
+  const work = new Map(people.map((person) => [person.id, { scheduled: 0, worked: 0 }]));
+  for (const day of days) { const entry = work.get(day.employeeId); if (entry) { entry.scheduled += day.scheduledMinutes; entry.worked += day.workedMinutes; } }
+  const overtime = new Map<string, { weekday: number; dayOff: number; holiday: number; leave: number }>();
+  for (const request of requests) {
+    for (const range of request.ranges) {
+      if (!range.date.startsWith(month) || !work.has(request.employeeId)) continue;
+      const entry = overtime.get(request.employeeId) ?? { weekday: 0, dayOff: 0, holiday: 0, leave: 0 };
+      if (request.compensatory) entry.leave += range.minutes;
+      else if (range.kind === "holiday") entry.holiday += range.minutes;
+      else if (range.kind === "day_off") entry.dayOff += range.minutes;
+      else entry.weekday += range.minutes;
+      overtime.set(request.employeeId, entry);
+    }
+  }
+  const group = `Tháng ${Number(month.slice(5))}`;
+  const columns: ReportColumn[] = [{ key: "code", label: "Mã nhân viên" }, { key: "fullName", label: "Họ và tên" }, { key: "department", label: "Phòng ban" },
+    { key: "scheduled", label: "Tổng số giờ làm theo quy định (theo tháng)", group, align: "center" },
+    { key: "dayOff", label: "Số giờ làm thêm ngày nghỉ tuần", group, align: "center" },
+    { key: "holiday", label: "Số giờ làm thêm ngày nghỉ lễ", group, align: "center" },
+    { key: "weekday", label: "Số giờ làm thêm ngày nghỉ thường", group, align: "center" },
+    { key: "leave", label: "Số giờ làm thêm (nghỉ bù)", group, align: "center" },
+    { key: "worked", label: "Tổng số giờ làm việc trong tháng", group, align: "center" },
+    { key: "overtime", label: "Tổng số giờ làm thêm trong tháng", group, align: "center" }];
+  const rows: ReportRow[] = [...people]
+    .sort((a, b) => (a.department?.name ?? "").localeCompare(b.department?.name ?? "", "vi") || a.code.localeCompare(b.code))
+    .map((person) => {
+      const ot = overtime.get(person.id) ?? { weekday: 0, dayOff: 0, holiday: 0, leave: 0 };
+      const done = work.get(person.id)!;
+      return { id: person.id, group: person.department?.name ?? "Chưa có phòng ban", cells: { code: person.code, fullName: person.fullName, department: person.department?.name ?? null,
+        scheduled: hours(done.scheduled), dayOff: hours(ot.dayOff), holiday: hours(ot.holiday), weekday: hours(ot.weekday), leave: hours(ot.leave),
+        worked: hours(done.worked), overtime: hours(ot.weekday + ot.dayOff + ot.holiday + ot.leave) } };
+    });
+  return { columns, rows };
+}
+
+const clock = (value: string) => { const [h, m] = value.split(":").map(Number); return h * 60 + m; };
+const label = (minute: number) => `${String(Math.floor(minute / 60) % 24).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
+
+// Approved overtime against the punches of that day: the part of the window actually worked.
+export function overtimeActualReport(people: ReportPerson[], requests: OvertimeSource[], punches: Map<string, { checkIn: number | null; checkOut: number | null }>, from: string, to: string) {
+  const byPerson = new Map(people.map((person) => [person.id, person]));
+  const lines: Array<{ person: ReportPerson; date: string; window: string; actual: string | null; minutes: number }> = [];
+  for (const request of requests) {
+    const person = byPerson.get(request.employeeId);
+    if (!person) continue;
+    for (const range of request.ranges) {
+      if (!inRange(range.date, from, to)) continue;
+      const start = clock(range.fromTime);
+      let end = clock(range.toTime);
+      if (end <= start) end += 1440;
+      const punch = punches.get(`${person.id}:${range.date}`);
+      let actual: string | null = null;
+      let minutes = 0;
+      if (punch?.checkIn != null && punch.checkOut != null) {
+        const inAt = Math.max(start, punch.checkIn);
+        const outAt = Math.min(end, punch.checkOut);
+        if (outAt > inAt) { actual = `${label(inAt)} - ${label(outAt)}`; minutes = outAt - inAt; }
+      }
+      lines.push({ person, date: range.date, window: `${range.fromTime} - ${range.toTime}`, actual, minutes });
+    }
+  }
+  const columns: ReportColumn[] = [...PERSON_COLUMNS, { key: "date", label: "Ngày làm thêm", align: "center" }, { key: "window", label: "Khoảng thời gian làm thêm", align: "center" },
+    { key: "actual", label: "Chốt vào, ra", align: "center" }, { key: "hours", label: "Số giờ làm thêm", align: "center" }, { key: "status", label: "Trạng thái làm thêm", align: "center" }];
+  const rows: ReportRow[] = lines
+    .sort((a, b) => a.person.code.localeCompare(b.person.code) || a.date.localeCompare(b.date))
+    .map((line, index) => ({ id: `${line.person.id}:${line.date}:${index}`, cells: { ...personCells(line.person), date: line.date, window: line.window, actual: line.actual, hours: hours(line.minutes), status: line.minutes ? "Có" : "Không" } }));
+  return { columns, rows };
+}
+
+// Who may open a report: managers always; others only when the report has no viewer or lists them.
+export function canOpenReport(viewerIds: readonly string[], employeeId: string | null | undefined, manager: boolean) {
+  return manager || viewerIds.length === 0 || (!!employeeId && viewerIds.includes(employeeId));
+}

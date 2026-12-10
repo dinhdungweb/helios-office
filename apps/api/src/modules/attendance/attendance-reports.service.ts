@@ -1,0 +1,248 @@
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
+import { AuditService } from "../../common/audit/audit.service";
+import { DataScopeService } from "../../common/data-scope/data-scope.service";
+import { PrismaService } from "../../common/prisma/prisma.service";
+import type { AuthenticatedUser } from "../auth/auth.types";
+import { ABSENCE_KIND_LABEL, absencePayloadOf } from "../attendance-requests/absence-request.handler";
+import { overtimePayloadOf } from "../attendance-requests/overtime-request.handler";
+import { ATTENDANCE_READ_PERMISSIONS, ATTENDANCE_SETUP_PERMISSION } from "./automatic-attendance.permissions";
+import { AttendanceCalculationService } from "./attendance-calculation.service";
+import type { AttendanceReportQueryDto } from "./attendance-reports.dto";
+import {
+  ATTENDANCE_REPORTS, absenceReport, attendanceReportOf, canOpenReport, departmentHoursReport, leaveReport, overtimeActualReport,
+  overtimeRequestReport, overtimeTotalReport, punctualityReport, summaryReport, workTimeReport,
+  type AttendanceReportKey, type DaySource, type OvertimeSource, type ReportPerson, type ReportRow
+} from "./attendance-reports";
+import { attendanceTemplateSubjectsForPeriod } from "./attendance-template-rules";
+import { addDays, localDate, zonedInstant } from "./engine/zoned-time";
+
+const MAX_RANGE_DAYS = 366;
+const person = { id: true, code: true, fullName: true, department: { select: { id: true, name: true } }, position: { select: { name: true } } } satisfies Prisma.EmployeeSelect;
+// Reports listing people rather than events are paged by person.
+const PAGED_BY_PERSON = new Set<AttendanceReportKey>(["work-time", "overtime-total"]);
+
+@Injectable()
+export class AttendanceReportsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly scopes: DataScopeService,
+    private readonly audit: AuditService,
+    private readonly calculation: AttendanceCalculationService
+  ) {}
+
+  private isManager(user: AuthenticatedUser) {
+    return user.account?.adminRole === "system_admin" || (user.account?.effectivePermissionKeys ?? []).includes(ATTENDANCE_SETUP_PERMISSION);
+  }
+
+  private async viewersByReport() {
+    const rows = await this.prisma.attendanceReportViewer.findMany({
+      select: { reportKey: true, employee: { select: { id: true, code: true, fullName: true } } },
+      orderBy: { createdAt: "asc" }
+    });
+    const map = new Map<string, Array<{ id: string; code: string; fullName: string }>>();
+    for (const row of rows) map.set(row.reportKey, [...(map.get(row.reportKey) ?? []), row.employee]);
+    return map;
+  }
+
+  // The report list (1Office "Danh sách báo cáo chấm công"): only reports the caller may open.
+  async catalog(user: AuthenticatedUser) {
+    const manager = this.isManager(user);
+    const viewers = await this.viewersByReport();
+    const items = ATTENDANCE_REPORTS
+      .filter((report) => canOpenReport((viewers.get(report.key) ?? []).map((viewer) => viewer.id), user.account?.employeeId, manager))
+      .map((report) => ({ key: report.key, title: report.title, description: "description" in report ? report.description : null, viewers: viewers.get(report.key) ?? [], configurable: report.viewers }));
+    // Candidates for the viewer picker, only for people who may change viewers.
+    const people = manager ? await this.prisma.employee.findMany({
+      where: { OR: [{ endDate: null }, { endDate: { gte: new Date() } }] },
+      select: { id: true, code: true, fullName: true },
+      orderBy: [{ code: "asc" }, { id: "asc" }],
+      take: 2000
+    }) : [];
+    return { items, canManage: manager, people };
+  }
+
+  private async assertCanOpen(user: AuthenticatedUser, key: AttendanceReportKey) {
+    const viewers = await this.prisma.attendanceReportViewer.findMany({ where: { reportKey: key }, select: { employeeId: true } });
+    if (!canOpenReport(viewers.map((viewer) => viewer.employeeId), user.account?.employeeId, this.isManager(user))) {
+      throw new ForbiddenException("Bạn không nằm trong danh sách người xem báo cáo này.");
+    }
+  }
+
+  private async range(query: AttendanceReportQueryDto, monthly: boolean, timeZone: string) {
+    const today = localDate(Date.now(), timeZone);
+    if (monthly) {
+      const month = query.month ?? today.slice(0, 7);
+      const from = `${month}-01`;
+      return { from, to: addDays(`${addDays(from, 31).slice(0, 7)}-01`, -1), month };
+    }
+    const from = query.from ?? `${today.slice(0, 7)}-01`;
+    const to = query.to ?? today;
+    if (from > to) throw new BadRequestException("Từ ngày phải trước hoặc bằng đến ngày.");
+    if ((Date.parse(to) - Date.parse(from)) / 86_400_000 >= MAX_RANGE_DAYS) throw new BadRequestException("Khoảng thời gian báo cáo tối đa 366 ngày.");
+    return { from, to, month: to.slice(0, 7) };
+  }
+
+  async report(user: AuthenticatedUser, key: string, query: AttendanceReportQueryDto) {
+    const definition = attendanceReportOf(key);
+    if (!definition) throw new NotFoundException("Không tìm thấy báo cáo chấm công.");
+    await this.assertCanOpen(user, definition.key);
+    const timeZone = await this.calculation.timezone();
+    const { from, to, month } = await this.range(query, "monthly" in definition && definition.monthly, timeZone);
+    const scope = await this.scopes.resolve(user, ATTENDANCE_READ_PERMISSIONS);
+
+    let templateWhere: Prisma.EmployeeWhereInput = {};
+    if (definition.board && query.templateId) {
+      const template = await this.prisma.attendanceTemplate.findFirst({
+        where: { AND: [{ id: query.templateId, active: true }, user.account?.adminRole === "system_admin" ? {} : { OR: [{ createdById: user.account?.id ?? "" }, { viewerIds: { has: user.account?.employeeId ?? "" } }] }] }
+      });
+      if (!template) throw new NotFoundException("Không tìm thấy bảng chấm công.");
+      templateWhere = attendanceTemplateSubjectsForPeriod(template, from, to);
+    }
+    const where: Prisma.EmployeeWhereInput = { AND: [
+      this.scopes.employeeWhere(scope),
+      templateWhere,
+      query.departmentId ? { departmentId: query.departmentId } : {},
+      query.q ? { OR: [{ code: { contains: query.q, mode: "insensitive" } }, { fullName: { contains: query.q, mode: "insensitive" } }] } : {},
+      { startDate: { lt: new Date(zonedInstant(addDays(to, 1), 0, timeZone)) } },
+      { OR: [{ endDate: null }, { endDate: { gte: new Date(zonedInstant(from, 0, timeZone)) } }] }
+    ] };
+
+    const pagedByPerson = PAGED_BY_PERSON.has(definition.key);
+    const page = Math.max(1, query.page ?? 1);
+    const limit = Math.min(query.limit ?? 50, 200);
+    const [people, totalPeople] = await Promise.all([
+      this.prisma.employee.findMany({ where, select: person, orderBy: [{ code: "asc" }, { id: "asc" }], ...(pagedByPerson ? { skip: (page - 1) * limit, take: limit } : {}) }),
+      pagedByPerson ? this.prisma.employee.count({ where }) : Promise.resolve(0)
+    ]) as [ReportPerson[], number];
+
+    const [built, departmentPeople] = await Promise.all([
+      this.build(definition.key, people, from, to, month, timeZone),
+      this.prisma.employee.findMany({ where: this.scopes.employeeWhere(scope), select: { department: { select: { id: true, name: true } } }, distinct: ["departmentId"], orderBy: { department: { name: "asc" } } })
+    ]);
+    // Event reports are paged on their rows; people reports were paged in the query.
+    const total = pagedByPerson ? totalPeople : built.rows.length;
+    const rows: ReportRow[] = pagedByPerson ? built.rows : built.rows.slice((page - 1) * limit, page * limit);
+    return {
+      key: definition.key, title: definition.title, heading: definition.heading, from, to, month,
+      columns: built.columns, rows, total, page, limit, pageCount: Math.max(1, Math.ceil(total / limit)),
+      departments: departmentPeople.flatMap((row) => (row.department ? [row.department] : []))
+    };
+  }
+
+  private async build(key: AttendanceReportKey, people: ReportPerson[], from: string, to: string, month: string, timeZone: string) {
+    const ids = people.map((item) => item.id);
+    switch (key) {
+      case "leave": {
+        const [requests, types] = await Promise.all([
+          this.approved("leave", ids, from, to),
+          this.prisma.leaveType.findMany({ where: { status: "active" }, select: { code: true, name: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] })
+        ]);
+        return leaveReport(people, requests.map((request) => ({
+          employeeId: request.requesterId,
+          leaveType: request.subType ?? "",
+          days: ((request.payload as { days?: Array<{ date?: string; units?: number }> } | null)?.days ?? [])
+            .filter((day): day is { date: string; units: number } => typeof day.date === "string" && typeof day.units === "number")
+        })), types, from, to);
+      }
+      case "absence": {
+        const requests = await this.approved("absence", ids, from, to);
+        const kinds = Object.entries(ABSENCE_KIND_LABEL).map(([kind, label]) => ({ key: kind, label }));
+        return absenceReport(people, requests.map((request) => {
+          const payload = absencePayloadOf(request);
+          return { employeeId: request.requesterId, kind: payload.kind, ranges: payload.ranges };
+        }), kinds, from, to);
+      }
+      case "overtime":
+        return overtimeRequestReport(people, await this.overtime(ids, `${to.slice(0, 4)}-01-01`, `${to.slice(0, 4)}-12-31`), from, to);
+      case "late":
+      case "early":
+        return punctualityReport(people, await this.days(ids, from, to, timeZone), key === "late" ? "lateMinutes" : "earlyMinutes");
+      case "work-time":
+        return workTimeReport(people, await this.days(ids, from, to, timeZone));
+      case "department-hours":
+        return departmentHoursReport(people, await this.days(ids, from, to, timeZone));
+      case "summary":
+        return summaryReport(people, await this.days(ids, from, to, timeZone));
+      case "overtime-total": {
+        const [days, requests] = await Promise.all([this.days(ids, from, to, timeZone), this.overtime(ids, from, to)]);
+        return overtimeTotalReport(people, days, requests, month);
+      }
+      case "overtime-actual": {
+        const [requests, punches] = await Promise.all([this.overtime(ids, from, to), this.punches(ids, from, to, timeZone)]);
+        return overtimeActualReport(people, requests, punches, from, to);
+      }
+    }
+  }
+
+  private approved(type: string, ids: string[], from: string, to: string) {
+    return this.prisma.request.findMany({
+      where: { type, status: "approved", requesterId: { in: ids }, fromDate: { lte: new Date(to) }, toDate: { gte: new Date(from) } },
+      select: { requesterId: true, subType: true, payload: true }
+    });
+  }
+
+  private async overtime(ids: string[], from: string, to: string): Promise<OvertimeSource[]> {
+    const requests = await this.approved("overtime", ids, from, to);
+    return requests.map((request) => {
+      const payload = overtimePayloadOf(request);
+      const ranges = payload.ranges?.length ? payload.ranges : [{ date: payload.date, fromTime: payload.fromTime, toTime: payload.toTime, minutes: payload.minutes, kind: payload.kind }];
+      return { employeeId: request.requesterId, compensatory: !!payload.compensatory, ranges: ranges.map((range) => ({ date: range.date, fromTime: range.fromTime, toTime: range.toTime, minutes: range.minutes, kind: range.kind })) };
+    });
+  }
+
+  private async days(ids: string[], from: string, to: string, timeZone: string): Promise<DaySource[]> {
+    const time = new Intl.DateTimeFormat("vi-VN", { timeZone, hour: "2-digit", minute: "2-digit", hour12: false });
+    const rows = await this.prisma.attendanceDay.findMany({
+      where: { employeeId: { in: ids }, workDate: { gte: new Date(from), lte: new Date(to) } },
+      select: { employeeId: true, workDate: true, checkIn: true, checkOut: true, scheduledStart: true, scheduledEnd: true, workedMinutes: true, overtimeMinutes: true, lateMinutes: true, earlyMinutes: true,
+        shift: { select: { code: true, name: true, requiredMinutes: true } } }
+    });
+    return rows.map((row) => ({
+      employeeId: row.employeeId,
+      date: row.workDate.toISOString().slice(0, 10),
+      shift: row.shift ? `${row.shift.code} - ${row.shift.name}` : null,
+      checkIn: row.checkIn ? time.format(row.checkIn) : null,
+      checkOut: row.checkOut ? time.format(row.checkOut) : null,
+      workedMinutes: row.workedMinutes, overtimeMinutes: row.overtimeMinutes, lateMinutes: row.lateMinutes, earlyMinutes: row.earlyMinutes,
+      scheduledMinutes: row.shift?.requiredMinutes ?? (row.scheduledStart && row.scheduledEnd ? Math.max(0, Math.round((row.scheduledEnd.getTime() - row.scheduledStart.getTime()) / 60_000)) : 0)
+    }));
+  }
+
+  // Punches as minutes after local midnight of the work date (past 1440 when the day ends after midnight).
+  private async punches(ids: string[], from: string, to: string, timeZone: string) {
+    const rows = await this.prisma.attendanceDay.findMany({
+      where: { employeeId: { in: ids }, workDate: { gte: new Date(from), lte: new Date(addDays(to, 1)) } },
+      select: { employeeId: true, workDate: true, checkIn: true, checkOut: true }
+    });
+    const map = new Map<string, { checkIn: number | null; checkOut: number | null }>();
+    for (const row of rows) {
+      const date = row.workDate.toISOString().slice(0, 10);
+      const midnight = zonedInstant(date, 0, timeZone);
+      const minute = (value: Date | null) => (value ? Math.round((value.getTime() - midnight) / 60_000) : null);
+      map.set(`${row.employeeId}:${date}`, { checkIn: minute(row.checkIn), checkOut: minute(row.checkOut) });
+    }
+    return map;
+  }
+
+  // 1Office "Cập nhật người xem báo cáo": replace the viewer list, with an audit entry.
+  async setViewers(user: AuthenticatedUser, key: string, employeeIds: string[]) {
+    const definition = attendanceReportOf(key);
+    if (!definition || !definition.viewers) throw new NotFoundException("Không tìm thấy báo cáo chấm công.");
+    const unique = [...new Set(employeeIds)];
+    const found = await this.prisma.employee.count({ where: { id: { in: unique } } });
+    if (found !== unique.length) throw new BadRequestException("Có người xem không tồn tại.");
+    return this.prisma.$transaction(async (tx) => {
+      const before = (await tx.attendanceReportViewer.findMany({ where: { reportKey: definition.key }, select: { employeeId: true } })).map((row) => row.employeeId);
+      await tx.attendanceReportViewer.deleteMany({ where: { reportKey: definition.key, employeeId: { notIn: unique } } });
+      await tx.attendanceReportViewer.createMany({ data: unique.map((employeeId) => ({ reportKey: definition.key, employeeId, createdById: user.account?.id ?? null })), skipDuplicates: true });
+      await tx.auditLog.create({ data: {
+        ...this.audit.contextFields(), actorId: user.account?.employeeId ?? null, action: "attendance_report.viewers.update",
+        entityType: "AttendanceReport", entityId: definition.key,
+        beforeValue: { employeeIds: before } as Prisma.InputJsonValue, afterValue: { employeeIds: unique } as Prisma.InputJsonValue
+      } });
+      const viewers = await tx.attendanceReportViewer.findMany({ where: { reportKey: definition.key }, select: { employee: { select: { id: true, code: true, fullName: true } } }, orderBy: { createdAt: "asc" } });
+      return { key: definition.key, viewers: viewers.map((row) => row.employee) };
+    });
+  }
+}

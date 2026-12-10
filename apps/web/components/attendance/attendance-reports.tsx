@@ -1,0 +1,229 @@
+"use client";
+// AT-39: attendance reports (1Office "Báo cáo chấm công") — list, report view, viewers dialog and export.
+import Link from "next/link";
+import type { Route } from "next";
+import { Fragment, useEffect, useRef, useState, useTransition, type FormEvent } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { CaretDown, Export, Eye, FunnelSimple, GearSix, Plus, X } from "@/lib/icons";
+import { ModalDialog } from "@/components/ui/primitives";
+import { FormDatePicker, FormSelect } from "@/components/ui/form-controls";
+import { useAttendanceToolsMenu } from "./attendance-tools-menu";
+import { getAttendanceReport, saveAttendanceReportViewers } from "@/lib/attendance-report-actions";
+import {
+  MONTHLY_REPORTS, REPORTS_WITH_BOARD,
+  type AttendanceReportCatalog, type AttendanceReportCell, type AttendanceReportColumn, type AttendanceReportData, type AttendanceReportPerson
+} from "@/lib/attendance-report-types";
+import css from "./attendance-reports.module.css";
+
+type CatalogItem = AttendanceReportCatalog["items"][number];
+
+const reportHref = (key: string) => `/user/attendance/reports/${key}` as Route;
+const viDate = (value: string) => value ? value.split("-").reverse().join("/") : "";
+const monthLabel = (month: string) => `${month.slice(5)}/${month.slice(0, 4)}`;
+
+function ViewerAvatars({ viewers }: { viewers: AttendanceReportPerson[] }) {
+  if (!viewers.length) return <span className={css.muted}>--</span>;
+  return <span className={css.avatars}>{viewers.slice(0, 5).map((person) => <span key={person.id} className={css.avatar} title={`${person.code} · ${person.fullName}`}>{person.fullName.trim().split(/\s+/).pop()?.charAt(0).toUpperCase()}</span>)}{viewers.length > 5 ? <span className={css.avatarMore}>+{viewers.length - 5}</span> : null}</span>;
+}
+
+export function AttendanceReportList({ catalog }: { catalog: AttendanceReportCatalog }) {
+  const [editing, setEditing] = useState<CatalogItem | null>(null);
+  const count = catalog.items.length;
+  return <section className={css.panel} aria-labelledby="attendance-report-list-title">
+    <header className={css.listHeader}>
+      <div><h1 id="attendance-report-list-title">Danh sách báo cáo chấm công</h1><p>Hiển thị {count ? `1-${count}` : 0}/{count} bản ghi</p></div>
+      {catalog.canManage ? <details className={css.menu}><summary className={css.toolButton} aria-label="Cài đặt"><GearSix size={16} /> Cài đặt</summary><div className={css.menuList}>{catalog.items.filter((item) => item.configurable).map((item) => <button type="button" key={item.key} onClick={() => setEditing(item)}>Người xem: {item.title}</button>)}</div></details> : null}
+    </header>
+    <div className={css.tableWrap}>
+      <table className={css.table}>
+        <thead><tr><th className={css.checkCell} aria-label="Chọn"><input type="checkbox" aria-label="Chọn tất cả" /></th><th>Tiêu đề</th><th className={css.viewerCell}>Người xem</th></tr></thead>
+        <tbody>{catalog.items.map((item) => <tr key={item.key}>
+          <td className={css.checkCell}><input type="checkbox" aria-label={`Chọn ${item.title}`} /></td>
+          <td><Link className={css.reportLink} href={reportHref(item.key)}>{item.title}</Link>{item.description ? <em className={css.description}>{item.description}</em> : null}</td>
+          <td className={css.viewerCell}>{catalog.canManage && item.configurable ? <button type="button" className={css.viewerButton} aria-label={`Người xem ${item.title}`} onClick={() => setEditing(item)}><ViewerAvatars viewers={item.viewers} /></button> : <ViewerAvatars viewers={item.viewers} />}</td>
+        </tr>)}</tbody>
+      </table>
+      {!count ? <p className={css.empty}>Không tìm thấy kết quả nào</p> : null}
+    </div>
+    {editing ? <AttendanceReportViewersDialog item={editing} people={catalog.people} onClose={() => setEditing(null)} /> : null}
+  </section>;
+}
+
+export function AttendanceReportViewersDialog({ item, people, onClose }: { item: CatalogItem; people: AttendanceReportPerson[]; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const router = useRouter();
+  const [rows, setRows] = useState<string[]>(item.viewers.length ? item.viewers.map((viewer) => viewer.id) : [""]);
+  const [error, setError] = useState("");
+  const [pending, start] = useTransition();
+  useEffect(() => { dialog.current?.showModal(); }, []);
+  // Everyone already chosen stays visible in its own row; list each person once.
+  const known = new Map([...people, ...item.viewers].map((person) => [person.id, person]));
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const ids = [...new Set(rows.filter(Boolean))];
+    start(async () => {
+      const result = await saveAttendanceReportViewers(item.key, ids);
+      if (!result.ok) { setError(result.error); return; }
+      onClose();
+      router.refresh();
+    });
+  };
+  return <ModalDialog ref={dialog} className={css.dialog} title="Cập nhật người xem báo cáo" onCloseRequest={onClose} onCancel={onClose}>
+    <form className={css.dialogBody} onSubmit={submit}>
+      <label className={css.field}><span>Tên báo cáo</span><input readOnly value={item.title} /></label>
+      <div className={css.viewerHead}><span>Người xem</span><span>Quyền xem</span></div>
+      {rows.map((value, index) => <div className={css.viewerRow} key={index}>
+        <FormSelect floating ariaLabel={`Người xem dòng ${index + 1}`} menuLabel="Chọn người xem" placeholder="Chọn người xem" value={value}
+          options={[...known.values()].filter((person) => person.id === value || !rows.includes(person.id)).map((person) => ({ value: person.id, label: `${person.code} · ${person.fullName}` }))}
+          onValueChange={(id) => setRows(rows.map((row, i) => i === index ? id : row))} />
+        <input readOnly aria-label={`Quyền xem dòng ${index + 1}`} value="Tất cả" />
+        <button type="button" className={css.removeRow} aria-label={`Bỏ người xem dòng ${index + 1}`} onClick={() => setRows(rows.length > 1 ? rows.filter((_, i) => i !== index) : [""])}><X size={14} /></button>
+      </div>)}
+      <button type="button" className={css.addRow} aria-label="Thêm người xem" onClick={() => setRows([...rows, ""])}><Plus size={14} /></button>
+      <p className={css.hint}>Để trống danh sách: mọi người có quyền xem chấm công đều mở được báo cáo (trong phạm vi dữ liệu của họ).</p>
+      {error ? <p className={css.error} role="alert">{error}</p> : null}
+      <footer className={css.dialogFooter}><button type="button" className={css.cancel} disabled={pending} onClick={onClose}>HỦY BỎ</button><button type="submit" className={css.submit} disabled={pending}>{pending ? "ĐANG LƯU..." : "CẬP NHẬT"}</button></footer>
+    </form>
+  </ModalDialog>;
+}
+
+function headerRows(columns: AttendanceReportColumn[]) {
+  const grouped = columns.some((column) => column.group);
+  const top: Array<{ label: string; span: number; column?: AttendanceReportColumn }> = [];
+  for (const column of columns) {
+    const last = top[top.length - 1];
+    if (column.group && last && !last.column && last.label === column.group) last.span += 1;
+    else top.push(column.group ? { label: column.group, span: 1 } : { label: column.label, span: 1, column });
+  }
+  return { grouped, top, bottom: columns.filter((column) => column.group) };
+}
+
+const cellText = (value: AttendanceReportCell) => value === null || value === undefined || value === "" ? "--" : String(value);
+
+export function AttendanceReportView({ data, item, canManage, people, templates, templateId, query }: {
+  data: AttendanceReportData; item: CatalogItem; canManage: boolean; people: AttendanceReportPerson[];
+  templates: Array<{ id: string; name: string }>; templateId: string; query: { departmentId: string; q: string };
+}) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [viewersOpen, setViewersOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [error, setError] = useState("");
+  const { ref: boardRef, onAction: boardAction } = useAttendanceToolsMenu();
+  const { ref: filterRef } = useAttendanceToolsMenu();
+  const monthly = MONTHLY_REPORTS.has(data.key);
+  const [from, setFrom] = useState(data.from);
+  const [to, setTo] = useState(data.to);
+  const [month, setMonth] = useState(data.month);
+  const [departmentId, setDepartmentId] = useState(query.departmentId);
+  const [q, setQ] = useState(query.q);
+  const period = monthly ? `tháng ${monthLabel(data.month)}` : `${viDate(data.from)} - ${viDate(data.to)}`;
+  const current = { from: data.from, to: data.to, month: data.month, templateId };
+  const go = (next: Record<string, string | number | undefined>) => {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries({ ...current, ...query, ...next })) if (value) params.set(key, String(value));
+    if (monthly) { params.delete("from"); params.delete("to"); } else params.delete("month");
+    router.push(`${pathname}?${params}` as Route);
+  };
+  const applyFilter = (event: FormEvent) => {
+    event.preventDefault();
+    if (!monthly && from && to && from > to) { setError("Từ ngày phải trước hoặc bằng Đến ngày."); return; }
+    setError("");
+    if (filterRef.current) filterRef.current.open = false;
+    go({ from, to, month, departmentId, q, page: undefined });
+  };
+  const exportExcel = async () => {
+    setExporting(true); setError("");
+    try {
+      const filters = { from: data.from, to: data.to, month: data.month, templateId, ...query, limit: 200 };
+      const rows = [];
+      let pageCount = 1;
+      for (let page = 1; page <= pageCount; page += 1) {
+        const result = await getAttendanceReport(data.key, { ...filters, page });
+        if (!result.ok) throw new Error(result.error);
+        rows.push(...result.data.rows);
+        pageCount = Math.min(result.data.pageCount, 100);
+      }
+      const ExcelJS = await import("exceljs");
+      const workbook = new ExcelJS.Workbook();
+      const sheet = workbook.addWorksheet("Báo cáo");
+      sheet.addRow([`${data.heading} ${period}`]);
+      sheet.getRow(1).font = { bold: true, size: 13 };
+      const { grouped } = headerRows(data.columns);
+      if (grouped) sheet.addRow(data.columns.map((column) => column.group ?? ""));
+      sheet.addRow(data.columns.map((column) => column.label));
+      let group: string | undefined;
+      for (const row of rows) {
+        if (row.group && row.group !== group) { group = row.group; sheet.addRow([row.group]).font = { bold: true, color: { argb: "FFFF0000" } }; }
+        sheet.addRow(data.columns.map((column) => row.cells[column.key] ?? ""));
+      }
+      sheet.columns.forEach((column, index) => { column.width = index < 3 ? 26 : 16; });
+      const buffer = await workbook.xlsx.writeBuffer();
+      const url = URL.createObjectURL(new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+      const anchor = document.createElement("a");
+      anchor.href = url; anchor.download = `bao-cao-${data.key}.xlsx`; anchor.click();
+      URL.revokeObjectURL(url);
+    } catch (e) { setError(e instanceof Error ? e.message : "Không xuất được báo cáo."); }
+    finally { setExporting(false); }
+  };
+  const header = headerRows(data.columns);
+  const boardName = templateId ? templates.find((template) => template.id === templateId)?.name : "Bảng chấm công toàn công ty";
+  const start = data.total ? (data.page - 1) * data.limit + 1 : 0;
+  const end = Math.min(data.total, data.page * data.limit);
+  return <section className={css.panel} aria-labelledby="attendance-report-title">
+    <header className={css.reportHeader}>
+      <div><h1 id="attendance-report-title">{data.heading} {period}</h1>{REPORTS_WITH_BOARD.has(data.key) && boardName ? <p className={css.board}>{boardName}</p> : null}</div>
+      <div className={css.toolbar}>
+        {REPORTS_WITH_BOARD.has(data.key) ? <details className={css.menu} ref={boardRef} onClick={boardAction}>
+          <summary className={css.toolButton}>Xem theo <CaretDown size={12} /></summary>
+          <div className={css.menuList}>
+            <button type="button" aria-current={!templateId ? "true" : undefined} onClick={() => go({ templateId: undefined, page: undefined })}>Bảng chấm công toàn công ty</button>
+            {templates.map((template) => <button type="button" key={template.id} aria-current={template.id === templateId ? "true" : undefined} onClick={() => go({ templateId: template.id, page: undefined })}>{template.name}</button>)}
+          </div>
+        </details> : null}
+        <details className={css.menu} ref={filterRef}>
+          <summary className={css.toolButton}><FunnelSimple size={14} /> Bộ lọc</summary>
+          <form className={css.filter} onSubmit={applyFilter}>
+            {monthly ? <label className={css.field}><span>Tháng</span><input type="month" value={month} onChange={(event) => setMonth(event.target.value)} required /></label> : <>
+              <div className={css.field}><span>Từ ngày</span><FormDatePicker floating ariaLabel="Từ ngày" placeholder="Từ ngày" value={from} onValueChange={setFrom} /></div>
+              <div className={css.field}><span>Đến ngày</span><FormDatePicker floating ariaLabel="Đến ngày" placeholder="Đến ngày" value={to} onValueChange={setTo} /></div>
+            </>}
+            <div className={css.field}><span>Phòng ban</span><FormSelect floating ariaLabel="Phòng ban" menuLabel="Phòng ban" placeholder="Tất cả phòng ban" value={departmentId} options={[{ value: "", label: "Tất cả phòng ban" }, ...data.departments.map((department) => ({ value: department.id, label: department.name }))]} onValueChange={setDepartmentId} /></div>
+            <label className={css.field}><span>Từ khóa</span><input type="search" value={q} maxLength={100} placeholder="Mã hoặc tên nhân sự" onChange={(event) => setQ(event.target.value)} /></label>
+            <button type="submit" className={css.submit}>CẬP NHẬT</button>
+          </form>
+        </details>
+        <button type="button" className={css.toolButton} disabled={exporting} onClick={exportExcel}><Export size={14} /> {exporting ? "Đang xuất..." : "Export"}</button>
+        {canManage && item.configurable ? <button type="button" className={css.toolButton} onClick={() => setViewersOpen(true)}><Eye size={14} /> Người xem</button> : null}
+      </div>
+    </header>
+    {error ? <p className={css.error} role="alert">{error}</p> : null}
+    <div className={css.tableWrap}>
+      <table className={css.table}>
+        <thead>
+          <tr>{header.top.map((cell, index) => cell.column
+            ? <th key={cell.column.key} rowSpan={header.grouped ? 2 : 1} className={cell.column.align ? css[cell.column.align] : undefined}>{cell.label}</th>
+            : <th key={`${cell.label}-${index}`} colSpan={cell.span} className={css.center}>{cell.label}</th>)}</tr>
+          {header.grouped ? <tr>{header.bottom.map((column) => <th key={column.key} className={column.align ? css[column.align] : undefined}>{column.label}</th>)}</tr> : null}
+        </thead>
+        <tbody>{data.rows.map((row, index) => {
+          const groupRow = row.group && row.group !== data.rows[index - 1]?.group ? row.group : null;
+          return <Fragment key={row.id}>
+            {groupRow ? <tr className={css.groupRow}><td colSpan={data.columns.length}>{groupRow}</td></tr> : null}
+            <tr>{data.columns.map((column) => <td key={column.key} className={[column.align ? css[column.align] : "", data.key === "department-hours" && column.key === "department" ? css.departmentCell : ""].join(" ")}>{cellText(row.cells[column.key])}</td>)}</tr>
+          </Fragment>;
+        })}</tbody>
+      </table>
+      {!data.rows.length ? <p className={css.empty}>Không tìm thấy kết quả nào</p> : null}
+    </div>
+    {data.pageCount > 1 || data.total ? <footer className={css.pager}>
+      <span>Hiển thị {start}-{end}/{data.total} bản ghi</span>
+      {data.pageCount > 1 ? <span className={css.pages}>
+        <button type="button" disabled={data.page <= 1} onClick={() => go({ page: data.page - 1 })}>‹</button>
+        <span>{data.page}/{data.pageCount}</span>
+        <button type="button" disabled={data.page >= data.pageCount} onClick={() => go({ page: data.page + 1 })}>›</button>
+      </span> : null}
+    </footer> : null}
+    {viewersOpen ? <AttendanceReportViewersDialog item={item} people={people} onClose={() => setViewersOpen(false)} /> : null}
+  </section>;
+}

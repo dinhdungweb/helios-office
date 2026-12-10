@@ -1,5 +1,15 @@
 # Bàn giao phiên làm việc
 
+## 10/12 — Bước 5: Báo cáo chấm công AT-39, Tùy chỉnh menu, Công thức chấm công (AT-16/36/39)
+
+Nhánh làm việc trong worktree `../helios-office-at38` sau 15e2249 (đã push main). Theo khảo sát Trial `/timekeep-report-report/*`:
+- **API** `attendance-reports.*` (`GET /attendance-reports`, `GET /attendance-reports/:key`, `PUT /attendance-reports/:key/viewers`), migration `20261210140000_attendance_report_viewers` (bảng `AttendanceReportViewer`). Quyền: quản trị chấm công luôn xem; chưa cấu hình người xem → ai có quyền đọc chấm công đều mở được; có người xem → chỉ người trong danh sách. Dữ liệu luôn theo DataScope; lưu người xem có audit `attendance_report.viewers.update`. 10 báo cáo builder thuần trong `attendance-reports.ts` (spec 9 test).
+- **Web** `/user/attendance/reports` (Tiêu đề/Người xem, mô tả cam) và `/user/attendance/reports/[key]` (Xem theo bảng công, Bộ lọc, Export XLSX, Người xem, tiêu đề kèm khoảng ngày/tháng, dòng phòng ban đỏ đậm). Sidebar "Báo cáo" đã mở cho người có quyền đọc chấm công.
+- Tùy chỉnh menu: nút MẶC ĐỊNH/CẬP NHẬT như Trial. Tab Chi tiết bảng toàn công ty: bảng "Công thức chấm công" 9 cột theo từ khóa engine thật, tên bảng cam.
+- Chưa làm: cột Phạt/Giờ làm thêm quy đổi (Helios chưa có cấu hình phạt/hệ số); tiêu đề Phân ca kèm tên bảng (Phân ca không gắn bảng công).
+
+Kiểm tra: typecheck API/web, lint 0 lỗi, 292 test attendance, e2e auth-guards 29, 33 UI policy, audit strict 0 lỗi. **Chưa QA trực tiếp**: API 4150 cần migrate DB clone + build/restart (cần env QA của người dùng). Chưa `next build` (dev server dùng chung `.next`).
+
 ## 10/12 — Đối chiếu Chấm công vòng 2 (AT-05/16/28/32/34/36), nhánh `fix/AT-26-attendance-parity-round2`
 
 Đối chiếu Chrome Office production (145ce5b) với Trial theo từng trang Chấm công, sửa web-only trong worktree `../helios-office-at38`:

@@ -176,8 +176,8 @@ export function ModuleSidebarMenu({ active, className, config, launcher, saved }
           </ul>
           {error && <p className={styles.error} role="alert">{error}</p>}
           <footer className={styles.footer}>
-            <button className={styles.reset} type="button" disabled={saving} onClick={() => setDraft({ order: [], hidden: [] })}>Mặc định</button>
-            <button className="primary-button" type="submit" disabled={saving}>{saving ? "Đang lưu…" : "Cập nhật"}</button>
+            <button className={styles.reset} type="button" disabled={saving} onClick={() => setDraft({ order: [], hidden: [] })}>MẶC ĐỊNH</button>
+            <button className="primary-button" type="submit" disabled={saving}>{saving ? "ĐANG LƯU…" : "CẬP NHẬT"}</button>
           </footer>
         </form>
       </ModalDialog>

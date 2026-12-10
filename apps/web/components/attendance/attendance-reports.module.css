@@ -1,0 +1,59 @@
+/* AT-39: attendance reports (1Office "Báo cáo chấm công"). */
+.panel { margin: 16px; background: var(--color-surface-muted); color: var(--color-text-primary); min-height: 450px; display: flex; flex-direction: column; }
+.listHeader, .reportHeader { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 16px; border-bottom: 1px solid var(--color-border-subtle); flex-wrap: wrap; }
+.listHeader h1, .reportHeader h1 { margin: 0; font-size: 16.8px; font-weight: 500; }
+.listHeader p, .board { margin: 2px 0 0; font-size: 13.44px; font-weight: 500; color: #939393; }
+.board { color: var(--color-accent-primary); }
+.toolbar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.toolButton { border: 0; background: transparent; color: var(--color-text-secondary); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; padding: 6px 0; font-size: 13px; list-style: none; }
+.toolButton::-webkit-details-marker { display: none; }
+.toolButton:hover, .toolButton:focus-visible { color: var(--color-accent-primary); }
+.toolButton:disabled { opacity: .45; cursor: not-allowed; }
+.menu { position: relative; }
+.menuList { position: absolute; top: 100%; right: 0; z-index: 45; background: var(--color-surface-muted); box-shadow: var(--shadow-card); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-xs); min-width: 240px; max-height: 360px; overflow: auto; display: grid; padding: 6px 0; }
+.menuList button { border: 0; background: transparent; text-align: left; padding: 9px 16px; color: var(--color-text-primary); cursor: pointer; white-space: nowrap; font-size: 13px; }
+.menuList button:hover, .menuList button:focus-visible { background: var(--color-surface-strong); }
+.menuList button[aria-current=true] { color: var(--color-accent-primary); }
+.filter { position: absolute; top: 100%; right: 0; z-index: 45; width: 320px; display: grid; gap: 12px; padding: 16px; background: var(--color-surface-muted); box-shadow: var(--shadow-card); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-xs); }
+.field { display: grid; gap: 6px; font-size: 13px; color: var(--color-text-secondary); }
+.field input { height: 34px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-xs); padding: 0 10px; font: inherit; color: var(--color-text-primary); background: var(--color-surface-muted); }
+.field input[readonly] { background: var(--color-surface-strong); }
+.submit { justify-self: end; border: 0; border-radius: var(--radius-xs); background: var(--color-accent-primary); color: #fff; padding: 8px 18px; font-weight: 500; cursor: pointer; }
+.submit:disabled, .cancel:disabled { opacity: .6; cursor: not-allowed; }
+.cancel { border: 1px solid var(--color-border-subtle); border-radius: var(--radius-xs); background: var(--color-surface-muted); color: var(--color-text-primary); padding: 8px 18px; font-weight: 500; cursor: pointer; }
+.tableWrap { overflow: auto; flex: 1; }
+.table { width: 100%; border-collapse: collapse; }
+.table th { font-weight: 500; font-size: 12px; color: var(--color-text-secondary); text-align: left; padding: 8px 16px; border-bottom: 1px solid var(--color-border-subtle); border-right: 1px solid var(--color-border-subtle); white-space: nowrap; background: var(--color-surface-muted); }
+.table td { padding: 10px 16px; border-bottom: 1px solid var(--color-border-subtle); font-size: 14px; white-space: nowrap; }
+.table tbody tr:hover td { background: var(--color-surface-strong); }
+.center { text-align: center !important; }
+.right { text-align: right !important; }
+.left { text-align: left; }
+.checkCell { width: 52px; }
+.viewerCell { width: 220px; }
+.reportLink { color: var(--color-text-primary); text-decoration: none; }
+.reportLink:hover, .reportLink:focus-visible { color: var(--color-accent-primary); }
+.description { display: block; margin-top: 3px; color: var(--color-accent-primary); font-size: 12px; white-space: normal; }
+.groupRow td, .departmentCell { color: #ff0000; font-weight: 700; }
+.empty { text-align: center; color: var(--color-text-secondary); padding: 32px 16px; margin: 0; }
+.muted { color: var(--color-text-secondary); }
+.avatars { display: inline-flex; align-items: center; }
+.avatar, .avatarMore { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; margin-left: -6px; border: 2px solid var(--color-surface-muted); background: var(--color-accent-primary); color: #fff; font-size: 12px; font-weight: 500; }
+.avatar:first-child { margin-left: 0; }
+.avatarMore { background: var(--color-surface-strong); color: var(--color-text-secondary); }
+.viewerButton { border: 0; background: transparent; padding: 0; cursor: pointer; }
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; color: var(--color-text-secondary); font-size: 14px; border-top: 1px solid var(--color-border-subtle); }
+.pages { display: inline-flex; align-items: center; gap: 10px; }
+.pages button { border: 1px solid var(--color-border-subtle); background: var(--color-surface-muted); border-radius: var(--radius-xs); width: 28px; height: 28px; cursor: pointer; }
+.pages button:disabled { opacity: .45; cursor: not-allowed; }
+.error { color: var(--color-danger); margin: 8px 16px; }
+.dialog { width: min(640px, calc(100vw - 32px)); }
+.dialogBody { display: grid; gap: 12px; padding: 16px; }
+.viewerHead, .viewerRow { display: grid; grid-template-columns: minmax(0, 1fr) 160px 32px; gap: 10px; align-items: center; }
+.viewerHead { font-size: 13px; color: var(--color-text-secondary); }
+.viewerRow > input { height: 34px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-xs); padding: 0 10px; background: var(--color-surface-strong); color: var(--color-text-primary); font: inherit; }
+.removeRow { border: 0; background: transparent; cursor: pointer; color: var(--color-text-secondary); display: grid; place-items: center; height: 32px; }
+.addRow { justify-self: start; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 0; background: var(--color-accent-primary); color: #fff; cursor: pointer; }
+.hint { margin: 0; font-size: 12px; color: var(--color-text-secondary); }
+.dialogFooter { display: flex; justify-content: flex-end; gap: 10px; padding-top: 8px; border-top: 1px solid var(--color-border-subtle); }
+.dialogFooter .submit { justify-self: auto; }
