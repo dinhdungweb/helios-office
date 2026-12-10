@@ -1,5 +1,6 @@
 import { BadRequestException } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
+import {validTemplateFilter,templateFilterWhere,type TemplateFilterCondition} from "./attendance-template-filters";
 
 export type TemplateSubjects = { subjectMode: string; matchMode: string; employeeIds: string[]; departmentIds: string[]; positionIds: string[]; jobTitleIds: string[]; criteriaGroups?:unknown };
 export type TemplateCycle = { fromDay: number; toDay: number; endNextMonth: boolean; effectiveFrom: Date; effectiveTo: Date | null };
@@ -38,19 +39,12 @@ export function attendanceTemplateSubjectsForPeriod(subject:TemplateSubjects&{in
 }
 
 
-type GroupCondition={field:"department"|"position"|"jobTitle";operator:"in"|"notIn";ids:string[]};
-type ConditionGroup={conditions:GroupCondition[]};
+type ConditionGroup={conditions:TemplateFilterCondition[]};
 export function templateGroupWhere(raw:unknown,period?:{from:string;to:string}):Prisma.EmployeeWhereInput|null {
-  if(!Array.isArray(raw)||raw.length===0)return null;
+  if(raw==null||Array.isArray(raw)&&raw.length===0)return null;
+  if(!Array.isArray(raw))return {id:{in:[]}};
   const groups=raw as ConditionGroup[];
   // Corrupt data must never widen membership.
-  if(groups.some(group=>!Array.isArray(group?.conditions)||!group.conditions.length||group.conditions.some(c=>!["department","position","jobTitle"].includes(c?.field)||!["in","notIn"].includes(c?.operator)||!Array.isArray(c?.ids)||!c.ids.length||c.ids.some(id=>typeof id!=="string"))))return {id:{in:[]}};
-  return {OR:groups.map(group=>({AND:group.conditions.map(condition=>{
-    const key=condition.field==="department"?"departmentId":condition.field==="position"?"positionId":"jobTitleId";
-    const primary:Prisma.EmployeeWhereInput={[key]:{in:condition.ids}};
-    const match=period&&condition.field==="department"?{OR:[primary,{payrollSecondaryAssignments:{some:{departmentId:{in:condition.ids},startsOn:{lte:new Date(period.to)},OR:[{endsOn:null},{endsOn:{gte:new Date(period.from)}}]}}}]}:primary;
-    if(condition.operator==="in")return match;
-    // Nullable position/title are also not members of the excluded set.
-    return condition.field==="department"?{NOT:match}:{OR:[{[key]:null},{NOT:match}]};
-  })}))};
+  if(groups.some(group=>!Array.isArray(group?.conditions)||!group.conditions.length||group.conditions.some(c=>!validTemplateFilter(c))))return {id:{in:[]}};
+  return {OR:groups.map(group=>({AND:group.conditions.map(condition=>templateFilterWhere(condition,period))}))};
 }

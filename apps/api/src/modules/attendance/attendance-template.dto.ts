@@ -2,6 +2,7 @@ import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Ma
 import {Type} from "class-transformer";
 import {ATTENDANCE_TEMPLATE_COLUMNS} from "./attendance-template-columns";
 import { ListQueryDto } from "../../common/pagination/list-query";
+import {TEMPLATE_FILTER_FIELDS,TEMPLATE_FILTER_OPERATORS,type TemplateFilterField,type TemplateFilterOperator} from "./attendance-template-filters";
 import {TEMPLATE_STANDARD_MODES} from "./attendance-template-standards";
 export class AttendanceTemplateQueryDto extends ListQueryDto {
   @IsOptional() @IsIn(["active","inactive","all"]) status?: "active"|"inactive"|"all";
@@ -37,12 +38,12 @@ export class AttendanceTemplateStandardDto {
   @IsArray() @ArrayMaxSize(500) @IsString({each:true}) positionIds!:string[];
 }
 export class AttendanceTemplateConditionDto {
-  @IsIn(["department","position","jobTitle"]) field!:"department"|"position"|"jobTitle";
-  @IsIn(["in","notIn"]) operator!:"in"|"notIn";
-  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(500) @IsString({each:true}) ids!:string[];
+  @IsIn(Object.keys(TEMPLATE_FILTER_FIELDS)) field!:TemplateFilterField;
+  @IsIn(TEMPLATE_FILTER_OPERATORS) operator!:TemplateFilterOperator;
+  @IsArray() @ArrayMaxSize(500) @IsString({each:true}) @MaxLength(200,{each:true}) ids!:string[];
 }
 export class AttendanceTemplateConditionGroupDto {
-  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(12) @ValidateNested({each:true}) @Type(()=>AttendanceTemplateConditionDto) conditions!:AttendanceTemplateConditionDto[];
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(30) @ValidateNested({each:true}) @Type(()=>AttendanceTemplateConditionDto) conditions!:AttendanceTemplateConditionDto[];
 }
 export class AttendanceTemplateDto {
   @IsString() @MinLength(1) @MaxLength(200) name!: string;

@@ -171,3 +171,23 @@ describe("expanded column catalog and criteria form persistence",()=>{
   await expect(service.create(user,{...input,criteriaGroups:[{conditions:[{field:"department",operator:"in",ids:["outside"]}]}]})).rejects.toThrow("Nhóm điều kiện không hợp lệ");
  });
 });
+
+describe("expanded employee filter scope and persistence",()=>{
+  it("returns filter values from scoped people without exposing unrelated profile or manager data",async()=>{
+    const {service,prisma}=setup();
+    prisma.employee.findMany.mockResolvedValueOnce([{id:"e",code:"E",fullName:"QA",department:{id:"d",name:"QA",businessUnit:"Office",departmentType:"group"},position:null,jobTitle:null,managerId:"outside",status:"active",attendanceCode:"001",startDate:new Date("2026-01-01"),createdAt:new Date("2026-11-30T18:00:00Z")}]);
+    const result=await service.options(user);
+    expect(result.people[0]).toMatchObject({id:"e",filterValues:{manager:null,status:"active",attendanceCode:"001",businessUnit:"Office",startDate:"2026-01-01",createdAt:"2026-12-01"}});
+    expect(result.people[0].filterLabels.manager).toBeNull();
+    expect(prisma.employee.findMany).toHaveBeenCalledWith(expect.objectContaining({where:{id:{in:["e"]}}}));
+  });
+  it("persists relative date and text conditions and refuses incompatible validators",async()=>{
+    const {service,prisma,scopes}=setup();scopes.resolve.mockResolvedValue({level:"company"});
+    const create=jest.fn().mockResolvedValue(fixture);prisma.$transaction.mockImplementation(async fn=>fn({attendanceTemplate:{create},auditLog:{create:jest.fn()}}));
+    const input:AttendanceTemplateDto={name:"QA",active:true,fromDay:1,toDay:31,endNextMonth:false,effectiveFrom:"2026-12-01",subjectMode:"criteria",matchMode:"and",employeeIds:[],departmentIds:[],positionIds:[],jobTitleIds:[],viewerIds:[],mealShiftFormula:"0",mealOvertimeFormula:"0",description:"",criteriaGroups:[{conditions:[{field:"code",operator:"contains",ids:[" HL "]},{field:"startDate",operator:"current_year",ids:[]},{field:"endDate",operator:"between",ids:["2026-12-31","2026-12-31"]}]}]};
+    await service.create(user,input);
+    expect(create.mock.calls[0][0].data.criteriaGroups).toEqual([{conditions:[{field:"code",operator:"contains",ids:["HL"]},{field:"startDate",operator:"current_year",ids:[]},{field:"endDate",operator:"between",ids:["2026-12-31","2026-12-31"]}]}]);
+    await expect(service.create(user,{...input,criteriaGroups:[{conditions:[{field:"manager",operator:"in",ids:["outside"]}]}]})).rejects.toThrow("Nhóm điều kiện không hợp lệ");
+    await expect(service.create(user,{...input,criteriaGroups:[{conditions:[{field:"status",operator:"contains",ids:["active"]}]}]})).rejects.toThrow("Nhóm điều kiện không hợp lệ");
+  });
+});

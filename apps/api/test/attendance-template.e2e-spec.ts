@@ -37,4 +37,15 @@ describe("attendance template HTTP guards and DTO",()=>{
   await request(app.getHttpServer()).post("/attendance-templates").send(body).expect(201,{id});
   create.mockClear();await request(app.getHttpServer()).post("/attendance-templates").send({...body,formulaRows:[{...body.formulaRows[0],execute:"javascript"}]}).expect(400);expect(create).not.toHaveBeenCalled();
  });
+ it("accepts expanded text and no-value relative date conditions for authorized editors",async()=>{
+  const input={...body,subjectMode:"criteria",employeeIds:[],criteriaGroups:[{conditions:[{field:"code",operator:"contains",ids:["HL-"]},{field:"startDate",operator:"current_month",ids:[]}]}]};
+  await request(app.getHttpServer()).post("/attendance-templates").send(input).expect(403);
+  permissions=["permission.attendance-timesheets.manage"];
+  await request(app.getHttpServer()).post("/attendance-templates").send(input).expect(201,{id});
+  expect(create).toHaveBeenCalledWith(actor,expect.objectContaining({criteriaGroups:input.criteriaGroups}));
+  create.mockClear();
+  await request(app.getHttpServer()).post("/attendance-templates").send({...input,criteriaGroups:[{conditions:[{field:"taxCode",operator:"contains",ids:["test"]}]}]}).expect(400);
+  expect(create).not.toHaveBeenCalled();
+ });
+
 });

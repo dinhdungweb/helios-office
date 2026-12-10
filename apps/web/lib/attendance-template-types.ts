@@ -1,4 +1,5 @@
-export type TemplateCondition={field:"department"|"position"|"jobTitle";operator:"in"|"notIn";ids:string[]};
+import type {TemplateFilterField} from "./attendance-template-filters";
+export type TemplateCondition={field:TemplateFilterField;operator:string;ids:string[]};
 export type TemplateConditionGroup={conditions:TemplateCondition[]};
 export type TemplateReportSettings={splitMode?:string;roundingStep?:number;displayMode?:string;overtimeDailyLimit?:string;overtimeAnnualLimit?:number|null;reportNote?:string};
 export type TemplateViewerRule={employeeId:string;mode:"all"|"company"|"branch"|"department"};
@@ -12,7 +13,7 @@ export type AttendanceTemplateInput = TemplateReportSettings & {
   subjectMode:"list"|"criteria"; matchMode:"and"|"or"; employeeIds:string[]; departmentIds:string[]; positionIds:string[]; jobTitleIds:string[]; viewerIds:string[]; mealShiftFormula:string;mealOvertimeFormula:string;description:string;
 };
 export type AttendanceTemplate = AttendanceTemplateInput & {id:string;createdById:string;createdAt:string;updatedAt:string;creatorName?:string};
-export type TemplatePerson={id:string;code:string;fullName:string;department:{id:string;name:string};position:{id:string;name:string}|null;jobTitle:{id:string;name:string}|null};
+export type TemplatePerson={id:string;code:string;fullName:string;department:{id:string;name:string};position:{id:string;name:string}|null;jobTitle:{id:string;name:string}|null;filterValues?:Partial<Record<TemplateFilterField,string|null>>;filterLabels?:Partial<Record<TemplateFilterField,string|null>>};
 export type TemplateList={items:AttendanceTemplate[];total:number;page:number;limit:number;pageCount:number;counts:{active:number;inactive:number;all:number}};
 export type TemplateOptions={scope:string;people:TemplatePerson[];columns?:Array<{key:string;label:string}>;formulaKeywords?:Array<{key:string;label:string;scopes:readonly string[]}>};
 export type TemplateReport={display?:string;template:AttendanceTemplate;formulaColumns?:Omit<TemplateFormulaRow,"expression"|"personal"|"company">[];from:string;to:string;today:string;dates:string[];items:{segment?:{from:string;to:string}|null;overtimeIssues?:string[];employee:TemplatePerson;departmentDetail?:string;company?:string|null;branch?:string|null;workplace?:string|null;departmentParent?:string;departmentFull?:string;aggregates?:Record<string,number|null>;mealTotals?:{shift:number|null;overtime:number|null;total:number|null};formulaValues?:Record<string,number|string|null>;formulaIssues?:string[];cells:{date:string;displayValue?:number|null;formulaValues?:Record<string,number|string|null>|null;result:{status:string;workUnits:number;paidLeaveUnits:number;workedMinutes:number;overtimeMinutes:number;lateMinutes:number;earlyMinutes:number}|null;meal:{shift:number|null;overtime:number|null;total:number|null;issue:string|null}|null;mealCount?:{planned:number;shift:number;overtime:number;absent:boolean}|null}[];totalUnits:number|null}[];page:number;limit:number;pageCount:number;total:number;progress?:number};

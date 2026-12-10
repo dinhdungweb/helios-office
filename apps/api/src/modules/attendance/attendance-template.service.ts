@@ -10,6 +10,7 @@ import { parseAutomaticDate } from "./automatic-attendance.service";
 import { compileMealFormula,mealAttendanceCount,mealForAttendanceDay } from "./attendance-meal-formula";
 import { calculationProgress,splitSegments,type SplitChange } from "./attendance-timesheet.service";
 import { attendanceTemplateBounds, attendanceTemplateSubjectsForPeriod } from "./attendance-template-rules";
+import {TEMPLATE_FILTER_FIELDS,validTemplateFilter} from "./attendance-template-filters";
 import {ATTENDANCE_TEMPLATE_COLUMNS,parseTemplateViewerRules,templateDepartmentPath,templateViewerDepartmentIds} from "./attendance-template-columns";
 import type { AttendanceTemplateDto, AttendanceTemplateQueryDto, AttendanceTemplateReportDto } from "./attendance-template.dto";
 import {AttendanceRecalcService} from "./attendance-recalc.service";
@@ -47,7 +48,14 @@ export class AttendanceTemplateService {
   }
   async options(user: AuthenticatedUser) {
     const scope = await this.scopes.resolve(user,[ATTENDANCE_SETUP_PERMISSION]);
-    return {columns:ATTENDANCE_TEMPLATE_COLUMNS,formulaKeywords:TEMPLATE_SOURCE_KEYWORDS,scope:scope.level,people:await this.prisma.employee.findMany({where:this.scopes.employeeWhere(scope),select:person,orderBy:{code:"asc"}})};
+    const rows=await this.prisma.employee.findMany({where:this.scopes.employeeWhere(scope),select:{...person,attendanceCode:true,status:true,employeeType:true,managerId:true,startDate:true,officialStartDate:true,endDate:true,createdAt:true,updatedAt:true,department:{select:{id:true,name:true,businessUnit:true,departmentType:true}},jobTitle:{select:{id:true,name:true,level:{select:{id:true,name:true}}}}},orderBy:{code:"asc"}});
+    const scopedPeople=new Map(rows.map(row=>[row.id,row]));
+    const calendar=(date:Date|null|undefined)=>date?.toISOString().slice(0,10)??null;
+    const timestamp=(date:Date|undefined)=>date?localDate(date.getTime(),"Asia/Ho_Chi_Minh"):null;
+    const people=rows.map(row=>({id:row.id,code:row.code,fullName:row.fullName,department:{id:row.department.id,name:row.department.name},position:row.position,jobTitle:row.jobTitle?{id:row.jobTitle.id,name:row.jobTitle.name}:null,
+      filterValues:{attendanceCode:row.attendanceCode??null,status:row.status??null,employeeType:row.employeeType??null,manager:row.managerId&&scopedPeople.has(row.managerId)?row.managerId:null,businessUnit:row.department.businessUnit??null,departmentType:row.department.departmentType??null,jobLevel:row.jobTitle?.level?.id??null,startDate:calendar(row.startDate),officialStartDate:calendar(row.officialStartDate),endDate:calendar(row.endDate),createdAt:timestamp(row.createdAt),updatedAt:timestamp(row.updatedAt)},
+      filterLabels:{jobLevel:row.jobTitle?.level?.name??null,manager:row.managerId?scopedPeople.get(row.managerId)?.fullName??null:null}}));
+    return {columns:ATTENDANCE_TEMPLATE_COLUMNS,formulaKeywords:TEMPLATE_SOURCE_KEYWORDS,scope:scope.level,people};
   }
   private async existing(user: AuthenticatedUser,id:string,write=false) {
     const row=await this.prisma.attendanceTemplate.findFirst({where:{AND:[{id},this.visible(user)]}});
@@ -73,8 +81,15 @@ export class AttendanceTemplateService {
     const allowed=(key:"department"|"position"|"jobTitle",values:string[]) => values.every(id=>people.some(x=>x[key]?.id===id));
     if (!allowed("department",input.departmentIds)||!allowed("position",input.positionIds)||!allowed("jobTitle",input.jobTitleIds)) throw new BadRequestException("Điều kiện không hợp lệ.");
     if(input.subjectMode==="criteria"&&input.criteriaGroups&&input.criteriaGroups.length===0&&!input.departmentIds.length&&!input.positionIds.length&&!input.jobTitleIds.length)throw new BadRequestException("Chọn ít nhất một điều kiện đối tượng áp dụng.");
-    const criteriaGroups=(input.criteriaGroups??[]).map(group=>({conditions:group.conditions.map(condition=>({...condition,ids:[...new Set(condition.ids)]}))}));
-    if(criteriaGroups.some(group=>!group.conditions.length||group.conditions.some(condition=>!condition.ids.length||!allowed(condition.field,condition.ids))))throw new BadRequestException("Nhóm điều kiện không hợp lệ.");
+    const criteriaGroups=(input.criteriaGroups??[]).map(group=>({conditions:group.conditions.map(condition=>({...condition,ids:TEMPLATE_FILTER_FIELDS[condition.field]==="catalog"?[...new Set(condition.ids)]:condition.ids.map(value=>value.trim())}))}));
+    if(criteriaGroups.some(group=>!group.conditions.length||group.conditions.some(condition=>{
+      if(!validTemplateFilter(condition))return true;
+      if(TEMPLATE_FILTER_FIELDS[condition.field]!=="catalog"||condition.field==="status")return false;
+      if(condition.field==="department"||condition.field==="position"||condition.field==="jobTitle")return !allowed(condition.field,condition.ids);
+      // Catalog IDs must exist in the scoped options; text/date values are validated by their own operators.
+      const field=condition.field as keyof (typeof people)[number]["filterValues"];
+      return !condition.ids.every(id=>people.some(person=>person.filterValues[field]===id));
+    })))throw new BadRequestException("Nhóm điều kiện không hợp lệ.");
     if(standardRules.some(rule=>!allowed("department",rule.departmentIds)||!allowed("position",rule.positionIds)))throw new BadRequestException("Đối tượng công chuẩn không hợp lệ.");
     return {...input,name,effectiveFrom,effectiveTo,criteriaGroups:(input.subjectMode==="criteria"?criteriaGroups:[]) as Prisma.InputJsonValue,employeeIds:input.subjectMode==="list"?[...new Set(input.employeeIds)]:[],departmentIds:input.subjectMode==="criteria"?[...new Set(input.departmentIds)]:[],positionIds:input.subjectMode==="criteria"?[...new Set(input.positionIds)]:[],jobTitleIds:input.subjectMode==="criteria"?[...new Set(input.jobTitleIds)]:[],viewerIds,viewerRules:viewerRules as Prisma.InputJsonValue,displayColumns:[...new Set(input.displayColumns??[])],includeSecondary:input.includeSecondary??false,calculationFrom:input.calculationFrom??null,formulaRows:(input.formulaRows??[]).map(row=>({...row})) as Prisma.InputJsonValue,standardRules:standardRules.map(rule=>({...rule})) as Prisma.InputJsonValue};
   }

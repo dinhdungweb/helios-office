@@ -110,3 +110,15 @@
 @media(max-width:420px){.conditionHeading{flex-wrap:wrap}.conditionHeading>span{margin-right:4px}.conditionHeading>div{flex:1 1 90px}.conditionHeading>button{margin-left:0}}
 .orLabel{font-size:12px;font-weight:600;color:var(--color-accent-primary)}
 .fieldHelp{font-size:12px;color:var(--color-text-secondary);line-height:1.5;margin:4px 0}
+
+/* Expanded conditions: longer labels, clear operators and a searchable field catalog. */
+.conditionHeading>span{white-space:normal;flex:0 1 auto;overflow-wrap:anywhere}
+.conditionHeading>div{width:208px;flex:0 1 208px}
+.conditionDates :global(.form-control){height:48px;min-height:48px}
+.conditionDates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px}
+.conditionLine>input{width:100%;min-height:48px}
+.conditionFieldPicker{position:relative}
+.conditionFieldPicker>button{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left}
+.conditionFieldMenu{position:fixed;right:auto;bottom:auto;padding:6px;overflow:auto;z-index:100;border:1px solid var(--color-border-subtle);border-radius:var(--radius-sm);background:var(--color-surface-muted)}
+.conditionFieldMenu>input{position:sticky;top:0;width:100%;z-index:1;background:var(--color-surface-muted)}
+.conditionFieldMenu [role=option]{display:block;width:100%;text-align:left;white-space:normal;min-height:36px;padding:8px 12px;font:inherit;border:0;border-radius:var(--radius-sm);background:transparent;color:var(--color-text-primary);cursor:pointer}.conditionFieldMenu [role=option]:hover,.conditionFieldMenu [role=option]:focus-visible{background:var(--color-surface-strong)}
