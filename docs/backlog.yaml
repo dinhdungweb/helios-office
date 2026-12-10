@@ -972,7 +972,7 @@ modules:
         phase: 9
         ui: /user/attendance/timesheet/meals
         status: partial
-        note: "10/12 Cài đặt mở đúng chính sách chấm công, tổng trang có nhãn khi phân trang; QA Safari ba tab 1/0/1. 10/12 đối chiếu lại toolbar/tab/grid, header search, tháng compact, cột công chuẩn và Export; QA ba tab1/0/1/150% đạt. Thay ngưỡng nhập tay bằng CAL_MEALDAY mặc định 0, cấu hình theo mẫu AT-26/27; báo cáo theo ca/làm thêm/tổng hợp. Không chuyển lương tự động."
+        note: "10/12 bước 4 đối chiếu Trial: ô công ăn dạng a|b như 1Office — a = số ca có đi làm (tab làm thêm: số lần làm thêm, tổng hợp: cộng cả hai), b = công ăn CAL_MEALDAY; đỏ khi ngày vắng, trống khi không có ca/làm thêm; hàng Tổng công ăn theo ngày hiện tới hôm nay, cột Tổng và Export cũng a|b. Đã xác minh trên Trial: HN_490 ngày 01 công 0.6, popup Công ăn được tính 0 → 1|0; ngày vắng x → 0|0 đỏ; ngày N trống. API mẫu trả mealCount (mealAttendanceCount). 10/12 Cài đặt mở đúng chính sách chấm công, tổng trang có nhãn khi phân trang; QA Safari ba tab 1/0/1. 10/12 đối chiếu lại toolbar/tab/grid, header search, tháng compact, cột công chuẩn và Export; QA ba tab1/0/1/150% đạt. Thay ngưỡng nhập tay bằng CAL_MEALDAY mặc định 0, cấu hình theo mẫu AT-26/27; báo cáo theo ca/làm thêm/tổng hợp. Không chuyển lương tự động."
         depends: [AT-16, AT-27]
       - id: AT-38
         title: Quản lý lịch tự động chấm công

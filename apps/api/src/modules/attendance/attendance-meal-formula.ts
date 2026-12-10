@@ -37,3 +37,14 @@ export function mealForAttendanceDay(day:MealDay,shiftFormula:ReturnType<typeof 
   catch{issue=issue??"Công thức công ăn làm thêm lỗi tại ngày này.";}
   return {shift:shift===null?null:Math.round(shift*100)/100,overtime,total:shift===null||overtime===null?null:Math.round((shift+overtime)*100)/100,issue};
 }
+
+// AT-43: 1Office's meal board shows each day as "a|b": a = shifts actually worked (or approved overtime
+// sessions), b = the CAL_MEALDAY result; the pair turns red on an absent day and stays blank with no shift.
+export type MealAttendanceCount={planned:number;shift:number;overtime:number;absent:boolean};
+export function mealAttendanceCount(day:{shiftId:string|null;status:string;workedMinutes:number;overtimeMinutes:number;policySnapshot:unknown}):MealAttendanceCount{
+  const snapshot=day.policySnapshot as {shiftParts?:Array<{workedMinutes:number}>;shiftCode?:string}|null;
+  const parts=snapshot?.shiftParts;
+  const planned=day.shiftId?(parts?.length||snapshot?.shiftCode?.split(" + ").length||1):0;
+  const shift=!planned?0:parts?.length?parts.filter(part=>part.workedMinutes>0).length:day.workedMinutes>0?planned:0;
+  return {planned,shift,overtime:day.overtimeMinutes>0?1:0,absent:day.status==="absent"};
+}

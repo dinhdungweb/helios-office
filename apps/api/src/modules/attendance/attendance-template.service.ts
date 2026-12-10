@@ -7,7 +7,7 @@ import { pageArgs, paginated, sortArgs } from "../../common/pagination/list-quer
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { ATTENDANCE_READ_PERMISSIONS, ATTENDANCE_SETUP_PERMISSION } from "./automatic-attendance.permissions";
 import { parseAutomaticDate } from "./automatic-attendance.service";
-import { compileMealFormula,mealForAttendanceDay } from "./attendance-meal-formula";
+import { compileMealFormula,mealAttendanceCount,mealForAttendanceDay } from "./attendance-meal-formula";
 import { attendanceTemplateBounds, attendanceTemplateSubjectsForPeriod } from "./attendance-template-rules";
 import {ATTENDANCE_TEMPLATE_COLUMNS,parseTemplateViewerRules,templateDepartmentPath,templateViewerDepartmentIds} from "./attendance-template-columns";
 import type { AttendanceTemplateDto, AttendanceTemplateQueryDto, AttendanceTemplateReportDto } from "./attendance-template.dto";
@@ -160,10 +160,10 @@ export class AttendanceTemplateService {
     const rows=people.map(employee=>{
       const cells=dates.map(date=>{
         const row=byDay.get(employee.id+":"+date);
-        if(!row||date>today)return {date,result:null,meal:null};
+        if(!row||date>today)return {date,result:null,meal:null,mealCount:null};
         const {policySnapshot,flags,...data}=row;
         const result={...data,workUnits:Number(row.workUnits),paidLeaveUnits:Number(row.paidLeaveUnits)};
-        return {date,result,meal:mealForAttendanceDay({...result,policySnapshot,flags},shiftFormula,overtimeFormula)};
+        return {date,result,meal:mealForAttendanceDay({...result,policySnapshot,flags},shiftFormula,overtimeFormula),mealCount:mealAttendanceCount({...result,policySnapshot})};
       });
       const shiftCount=needsSchedule&&policy?dates.reduce((count,date)=>{
         if(date<localDate(employee.startDate.getTime(),timezone)||(employee.endDate&&date>localDate(employee.endDate.getTime(),timezone)))return count;

@@ -54,3 +54,6 @@
 .templateOptions>a{display:block;width:100%;box-sizing:border-box;text-align:left;padding:10px;font-size:13px;text-decoration:none;color:var(--color-text-primary);border-radius:var(--radius-xs)}.templateOptions>a:hover,.templateOptions>a[aria-current=page]{background:var(--color-surface-raised);color:var(--color-accent-primary)}
 
 .detailName { color: var(--color-accent-primary); }
+.mealPair { white-space: nowrap; }
+.mealDivider { margin: 0 1px; color: var(--color-text-secondary); }
+.mealAbsent { color: var(--color-danger, #d93025); }

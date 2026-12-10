@@ -1,4 +1,4 @@
-import {compileMealFormula,mealForAttendanceDay} from "./attendance-meal-formula";
+import {compileMealFormula,mealAttendanceCount,mealForAttendanceDay} from "./attendance-meal-formula";
 const source={shiftId:"shift-1",workedMinutes:480,workUnits:1,paidLeaveUnits:0,lateMinutes:0,earlyMinutes:0,status:"on_time"};
 const day={...source,overtimeMinutes:150,policySnapshot:null,flags:[]};
 const shift=compileMealFormula("IF(WORKED_MINUTES >= 360,1,0)","shift");
@@ -10,4 +10,10 @@ describe("configured meal formula",()=>{
   it("counts no meals for day off without a shift or approved overtime",()=>expect(mealForAttendanceDay({...day,shiftId:null,overtimeMinutes:0},shift,overtime)).toEqual({shift:0,overtime:0,total:0,issue:null}));
   it("rejects unknown and cross-scope keywords",()=>expect(()=>compileMealFormula("OVERTIME_MINUTES","shift")).toThrow());
   it("marks invalid runtime outputs as incomplete rather than zero",()=>expect(mealForAttendanceDay(day,compileMealFormula("-1","shift"),overtime)).toEqual({shift:null,overtime:1,total:null,issue:expect.any(String)}));
+});
+describe("meal attendance count (a|b)",()=>{
+  it("counts a worked single shift",()=>expect(mealAttendanceCount({...day,overtimeMinutes:0})).toEqual({planned:1,shift:1,overtime:0,absent:false}));
+  it("keeps an absent shift planned but not worked",()=>expect(mealAttendanceCount({...day,workedMinutes:0,status:"absent",overtimeMinutes:0})).toEqual({planned:1,shift:0,overtime:0,absent:true}));
+  it("counts worked parts of a split day and one overtime session",()=>expect(mealAttendanceCount({...day,policySnapshot:{shiftParts:[{workedMinutes:240},{workedMinutes:0}]}})).toEqual({planned:2,shift:1,overtime:1,absent:false}));
+  it("has nothing planned without a shift",()=>expect(mealAttendanceCount({...day,shiftId:null,overtimeMinutes:0})).toEqual({planned:0,shift:0,overtime:0,absent:false}));
 });
