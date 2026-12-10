@@ -1,5 +1,25 @@
 # Progress Changelog
 
+## 10/12 16:45 — AT-26/36: sửa bộ lọc Danh sách nhân sự bị co 240px
+
+Đối chiếu trực tiếp Trial chế độ Danh sách: bộ chọn rộng khoảng 550px, nhãn + toán tử cùng hàng, điều kiện/Hoặc cạnh nhau, metadata roster đọc rõ. Lỗi do CSS legacy .rosterFilter>div width:240px còn sót sau đổi sang nhóm điều kiện. Đã bỏ giới hạn cũ, dùng width 100% max550px, layout co giãn, nhãn lựa chọn ngắn có accessible group labels, nút thêm vô hiệu nếu hết nhân sự, ô metadata nháp readonly. Không đổi nghiệp vụ lọc/DB/API. Safari QA3160: desktop form align 550px; HCNS trả 1 HL002, thêm nháp và nút disabled; OR nhóm 2, 125/150% vẫn không co nhãn; chế độ Đối tượng 3 trường align; hủy nháp, số mẫu vẫn 3. Hồi quy UI policy34/typecheck/audit strict đạt. GitNexus TemplateConditions LOW 2 callers/2 flows, TemplateRoster LOW 1 caller/2 flows. Source worktree ../helios-office-at26-form nhánh fix/AT-26-roster-filter-layout; chờ build/push/production.
+
+
+## 10/12 16:39 — AT-26/27/36: chờ kiểm chứng deploy
+
+Code 3e7d3c2 đã lên main 16:25, main e90fdb6 kế thừa. Webpack production thành công. Safari QA bản production 3160 xác nhận 26 cột đã lưu, 7 lựa chọn bảng, công chuẩn có dòng ban đầu, thay MEETINGS thành cột mới/hủy nháp, report đủ 8 cột + 3 cột công thức/ghi chú. Office public BuildID vẫn MNZ6xTooyLv5q0uUY8Een lúc 16:39, health DB/Redis/worker up. IDE SSH phiên cũ đóng, batch SSH không có key hợp lệ, đã hỏi user mở SSH để đọc nhật ký (không hỏi mật khẩu). Chưa biết deploy đang chạy hay lỗi, chưa nghiệm thu Office. Không push docs-only hoặc chạy deploy trùng. Giữ partial cho 5 kiểu tách dòng và từ khóa thiếu nguồn; tiếp theo đọc journal VPS / marker SHA, Safari form mới chỉ mở/hủy, không lưu dữ liệu production.
+
+
+## 10/12 16:29 — QA bản Webpack production AT-26/27
+
+Safari tại localhost:3160 (DB clone riêng, bản production build 3e7d3c2) đã mở lại mẫu QA: tám cột mới nằm trong 26 chip, công thức tháng 3 nguồn đã lưu, menu Bảng đủ 7 lựa chọn; chọn MEETINGS tự chuyển Cột mới, hủy nháp; Công chuẩn hiện dòng chọn đầu; mở báo cáo thấy đủ 8 cột + 3 cột công thức + ghi chú. Không ghi production. Đã push main 16:25, main sau đó có e90fdb6 kế thừa bản này. Public BuildID quan sát 16:28 vẫn MNZ6xTooyLv5q0uUY8Een; SSH IDE cũ đã đóng (terminal zsh), cần hậu kiểm Office qua build/UI.
+
+
+## 10/12 16:25 — AT-26/27/36: form mẫu bảng chấm công đã push main
+
+Commit 3e7d3c2d246ed0f68f2bf8b8c8e71a0cd70e550e, worktree ../helios-office-at26-form. Đối chiếu trực tiếp Trial: điều kiện thuộc/không thuộc nhiều nhóm HOẶC, 26 cột và 7 bảng công thức (từ khóa có nguồn), dòng chọn công chuẩn ban đầu, 6 cấu hình khác tách dòng/làm tròn/hiển thị/OT ngày/năm/ghi chú. Dữ liệu thật, migration đã áp DB clone, DTO/audit/scope. 3 cách tách lịch sử, 5 còn thiếu vì nguồn lịch sử; không sửa công gốc/payroll. QA Safari tạo/mở lại mẫu 2 nhóm/5 người, QA API chọn toàn bộ 26 cột và 3 công thức nguồn mới, báo cáo thành công. 1073 unit/130 suites, 107 e2e/17 suites, 34 UI policy, typecheck, API build, web webpack NODE_ENV=production, lint 0 lỗi/81 warning cũ, audit strict đạt. GitNexus staged HIGH và compare CRITICAL đã cảnh báo/soát. Đã push 16:25; chưa hậu kiểm production. Tham khảo docs/test-reports/2026-12-10-attendance-template-form-expansion.md trong worktree. Không reset root/at38 đang có việc của phiên khác.
+
+
 ## 10/12 16h — AT-26/27/36: bổ sung chi tiết form mẫu bảng công
 
 Worktree riêng `../helios-office-at26-form`, nhánh `feat/AT-26-form-completion`, nền b31183c; không sửa source root/at38 đang có các thay đổi khác. Safari Trial/Admin kiểm tra trực tiếp form 2 tab, đối tượng (thuộc/không thuộc, nhóm OR), danh mục 26 cột, 7 bảng công thức, 9 kiểu tách dòng, làm tròn, hiển thị, ngưỡng ngày/năm và ghi chú. Đã triển khai nhóm điều kiện DB/DTO/guard/audit, lọc roster, 26 cột dựa nguồn có thật, 6 trường Cài đặt khác, 3 cách tách theo lịch sử, công thức 3 nguồn bổ sung từ đơn duyệt/log với từ khóa tối thiểu; không đổi công gốc/payroll hoặc chặn duyệt tăng ca. Không tạo dữ liệu Trial/production. QA riêng DB helios_at26_form_qa_20261210, API4160/web3160 Redis13: tạo mẫu QA AT26 form 1012, nhóm HCNS/SRG OR Product, lưu 0.25/giờ tổng/50%/200h/ghi chú, report 5 nhân sự và reload edit giữ đúng DB. Phạm vi còn thiếu: 5 cách tách dòng lịch sử, các từ khóa engine Trial chưa có nguồn, SUMIFS/range tùy ý, phân bổ công chuẩn tháng khi tách, ghi chú rich text; không coi là đạt toàn bộ Trial. Xem báo cáo test-reports/2026-12-10-attendance-template-form-expansion.md.

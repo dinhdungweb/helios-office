@@ -29,8 +29,8 @@
 .workspace :global(.form-menu-floating),.paging :global(.form-menu-floating){position:fixed;inset:auto;z-index:90;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;border:1px solid var(--color-border-subtle);border-radius:var(--radius-md)}
 .workspace :global(.form-select-menu)>div,.paging :global(.form-select-menu)>div{display:grid;min-width:0}
 .workspace :global(.form-select-option),.paging :global(.form-select-option){width:100%;box-sizing:border-box;white-space:normal}
-.rosterFilter{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:14px 0}
-.rosterFilter>div{width:240px}
+.rosterFilter{display:grid;width:100%;max-width:550px;min-width:0;grid-template-columns:minmax(0,1fr);gap:12px;align-items:stretch;margin:14px 0}
+.rosterFilter>button{justify-self:start;max-width:100%;white-space:normal}
 .formulaHeading{display:flex;gap:22px;align-items:center;margin:0 0 12px;list-style:none;cursor:pointer}
 .formulaHeading button{border:0;background:none;box-shadow:none;padding:0;color:var(--color-text-secondary);font-size:12px;min-height:20px;margin-left:42px;display:inline-flex;align-items:center;gap:6px}
 .formulaWrap{overflow:auto;max-width:100%;margin:0 0 10px}
@@ -92,16 +92,21 @@
 
 .viewerSearch{max-width:324px;margin-bottom:10px}.viewerSearch span{font-size:12px;color:var(--color-text-secondary)}.body .viewerSearch input{min-height:36px}
 
-.conditionBuilder{display:grid;gap:12px;max-width:550px}
+.conditionBuilder{display:grid;width:100%;max-width:550px;min-width:0;grid-template-columns:minmax(0,1fr);gap:8px}
 .conditionBuilder>strong{color:var(--color-accent-primary);font-weight:600}
-.conditionGroup{display:grid;gap:12px;padding:12px;border:1px solid var(--color-border-subtle);border-radius:var(--radius-sm)}
+.conditionGroup{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:16px;padding:0 0 8px}
+.conditionGroup+.conditionGroup{padding-top:12px;border-top:1px solid var(--color-border-subtle)}
 .conditionLine{display:grid;gap:6px;min-width:0}
-.conditionHeading{display:flex;align-items:center;gap:8px}
-.conditionHeading>span{flex:1}
-.conditionHeading>div{min-width:140px}
+.conditionHeading{display:flex;align-items:center;gap:8px;min-width:0}
+.conditionHeading>span{flex:0 0 auto;white-space:nowrap}
+.conditionHeading>div{width:134px;min-width:0;max-width:100%}
+.conditionHeading>button{margin-left:auto;min-width:32px;min-height:32px;padding:4px 8px}
+.conditionHeading :global(.form-control){height:34px;min-height:34px;padding-top:4px;padding-bottom:4px}
+.conditionLine>div:last-child{width:100%;min-width:0}
 .conditionActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.conditionActions>div{min-width:180px}
+.conditionActions>div{width:148px;min-width:0;max-width:100%}
+.conditionActions :global(.form-control){min-height:36px;height:36px;padding-top:4px;padding-bottom:4px}
+.conditionActions>button{min-height:36px}
+@media(max-width:420px){.conditionHeading{flex-wrap:wrap}.conditionHeading>span{margin-right:4px}.conditionHeading>div{flex:1 1 90px}.conditionHeading>button{margin-left:0}}
 .orLabel{font-size:12px;font-weight:600;color:var(--color-accent-primary)}
 .fieldHelp{font-size:12px;color:var(--color-text-secondary);line-height:1.5;margin:4px 0}
-.workspace .rosterFilter{display:grid;max-width:550px;gap:12px;grid-template-columns:minmax(0,1fr)}
-.workspace .rosterFilter>button{justify-self:start}

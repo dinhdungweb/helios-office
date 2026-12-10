@@ -18,3 +18,16 @@ Worktree riêng `../helios-office-at26-form`, nhánh `feat/AT-26-form-completion
 
 - Sau rebase lên fb67f47: 1.073 unit/130 suites, 107 e2e/17 suites, 34 UI policy, API/web type, API build, lint 0 lỗi/81 warning cũ, audit strict đạt. Scoped QA API (normal local auth): options 26 cột/7 scope; cập nhật mẫu QA chọn toàn bộ 26 cột, 2 nhóm & 5 công thức, report 5 người/giờ tổng, số ca 23/20 và nghỉ bù null khi chưa cấu hình; 3 cột công thức mới trả 0 theo dữ liệu hiện có. Unit kiểm dữ liệu khác 0/loại trừ và không expose private payload. Safari kiểm form lưu/mở lại trước khi mở rộng 8 cột/3 nguồn, lúc thử lại bị user chuyển tab nên chưa nghiệm thu dropdown cuối qua Safari. Chưa kiểm production phiên bản này.
 - Detect staged HIGH 28 file/211 symbol/9 flow, đã báo user; compare sau rebase CRITICAL 29 file (kèm next-env sinh build), 44 symbol/1002 flow qua phụ thuộc Prisma, đã soát git diff chỉ schema thêm cột + nhóm AT-26/27/36; không thay engine công gốc, quyền, lương. Web build lần đầu dùng NODE_ENV development gây lỗi prerender, dừng QA dev và chạy Webpack production.
+
+## 10/12 16:29 — QA bản Webpack production AT-26/27
+
+Safari tại localhost:3160 (DB clone riêng, bản production build 3e7d3c2) đã mở lại mẫu QA: tám cột mới nằm trong 26 chip, công thức tháng 3 nguồn đã lưu, menu Bảng đủ 7 lựa chọn; chọn MEETINGS tự chuyển Cột mới, hủy nháp; Công chuẩn hiện dòng chọn đầu; mở báo cáo thấy đủ 8 cột + 3 cột công thức + ghi chú. Không ghi production. Đã push main 16:25, main sau đó có e90fdb6 kế thừa bản này. Public BuildID quan sát 16:28 vẫn MNZ6xTooyLv5q0uUY8Een; SSH IDE cũ đã đóng (terminal zsh), cần hậu kiểm Office qua build/UI.
+
+
+## 10/12 16:39 — AT-26/27/36: chờ kiểm chứng deploy
+
+Code 3e7d3c2 đã lên main 16:25, main e90fdb6 kế thừa. Webpack production thành công. Safari QA bản production 3160 xác nhận 26 cột đã lưu, 7 lựa chọn bảng, công chuẩn có dòng ban đầu, thay MEETINGS thành cột mới/hủy nháp, report đủ 8 cột + 3 cột công thức/ghi chú. Office public BuildID vẫn MNZ6xTooyLv5q0uUY8Een lúc 16:39, health DB/Redis/worker up. IDE SSH phiên cũ đóng, batch SSH không có key hợp lệ, đã hỏi user mở SSH để đọc nhật ký (không hỏi mật khẩu). Chưa biết deploy đang chạy hay lỗi, chưa nghiệm thu Office. Không push docs-only hoặc chạy deploy trùng. Giữ partial cho 5 kiểu tách dòng và từ khóa thiếu nguồn; tiếp theo đọc journal VPS / marker SHA, Safari form mới chỉ mở/hủy, không lưu dữ liệu production.
+
+## 10/12 16:45 — AT-26/36: sửa bộ lọc Danh sách nhân sự bị co 240px
+
+Đối chiếu trực tiếp Trial chế độ Danh sách: bộ chọn rộng khoảng 550px, nhãn + toán tử cùng hàng, điều kiện/Hoặc cạnh nhau, metadata roster đọc rõ. Lỗi do CSS legacy .rosterFilter>div width:240px còn sót sau đổi sang nhóm điều kiện. Đã bỏ giới hạn cũ, dùng width 100% max550px, layout co giãn, nhãn lựa chọn ngắn có accessible group labels, nút thêm vô hiệu nếu hết nhân sự, ô metadata nháp readonly. Không đổi nghiệp vụ lọc/DB/API. Safari QA3160: desktop form align 550px; HCNS trả 1 HL002, thêm nháp và nút disabled; OR nhóm 2, 125/150% vẫn không co nhãn; chế độ Đối tượng 3 trường align; hủy nháp, số mẫu vẫn 3. Hồi quy UI policy34/typecheck/audit strict đạt. GitNexus TemplateConditions LOW 2 callers/2 flows, TemplateRoster LOW 1 caller/2 flows. Source worktree ../helios-office-at26-form nhánh fix/AT-26-roster-filter-layout; chờ build/push/production.
