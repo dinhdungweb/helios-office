@@ -81,6 +81,8 @@ export type AttendancePolicy = {
   timeFormat?: "24h" | "12h";
   // AT-51 Tính thời gian ra ngoài trong ca theo chốt vào/ra (OUTSIDE_MINUTE).
   outsidePunchGaps?: boolean;
+  // AT-52 Cho phép giờ làm thêm qua ngày tính vào ngày hôm trước.
+  overtimeOvernightToStartDay?: boolean;
   timesheetDisplay: "total_units" | "total_hours" | "total_minutes" | "shift_units" | "shift_hours" | "shift_minutes";
   requestsLockMode: "manual" | "auto";
   requestsLockAfterDays: number;

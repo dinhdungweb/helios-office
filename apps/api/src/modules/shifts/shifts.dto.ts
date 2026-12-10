@@ -448,4 +448,10 @@ export class UpdateAttendancePolicyDto {
   @IsOptional()
   @IsBoolean()
   outsidePunchGaps?: boolean;
+
+  // AT-52: 1Office "Cho phép giờ làm thêm qua ngày tính vào ngày hôm trước".
+  @ApiPropertyOptional({ description: "Count an overnight overtime window wholly on its start date" })
+  @IsOptional()
+  @IsBoolean()
+  overtimeOvernightToStartDay?: boolean;
 }

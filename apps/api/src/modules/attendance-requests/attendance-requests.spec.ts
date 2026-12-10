@@ -310,6 +310,8 @@ describe("OvertimeRequestHandler (LV-18)", () => {
     const { payload } = await handlers.overtime.prepare({ date: SAT, fromTime: "22:00", toTime: "02:00" }, context);
     await handlers.overtime.onApproved(asRequest("overtime", payload), context);
     expect(db.adjustments[0]).toMatchObject({ type: "overtime", checkIn: new Date("2026-12-05T15:00:00.000Z"), checkOut: new Date("2026-12-05T19:00:00.000Z") });
+    // AT-52: the next date is recalculated too, as the policy may count the part after midnight there.
+    expect(handlers.overtime.affectedDates(asRequest("overtime", payload))).toEqual([SAT, "2026-12-06"]);
   });
 
   it("approves and revokes every interval across multiple dates", async () => {

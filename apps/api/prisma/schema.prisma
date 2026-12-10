@@ -736,6 +736,9 @@ model AttendancePolicy {
   // AT-51 "Tính thời gian ra ngoài trong ca theo chốt vào/ra": minutes from an Ra punch to the next Vào
   // punch inside a shift, returned as OUTSIDE_MINUTE to timesheet template formulas.
   outsidePunchGaps             Boolean              @default(false)
+  // AT-52 "Cho phép giờ làm thêm qua ngày tính vào ngày hôm trước": an overnight overtime window counts
+  // wholly on its start date; off = the part after midnight counts on the next date.
+  overtimeOvernightToStartDay  Boolean              @default(true)
   updatedAt                    DateTime             @updatedAt
 }
 

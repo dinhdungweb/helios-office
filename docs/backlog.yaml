@@ -1082,8 +1082,8 @@ modules:
         title: Giờ làm thêm qua ngày tính vào ngày hôm trước
         phase: 9
         ui: /user/attendance/settings/timekeeping
-        status: todo
-        note: "Trial Cài đặt → Chấm công (đối chiếu 10/12, làm sau bước 5). Trial: ví dụ làm thêm 22:00 01/01 – 07:00 02/01 thì cộng 9 giờ làm thêm vào ngày 01/01."
+        status: done
+        note: "Trial Cài đặt → Chấm công (đối chiếu 10/12; Trial mặc định BẬT). AttendancePolicy.overtimeOvernightToStartDay (mặc định true): bật = cả khung làm thêm qua đêm tính vào ngày bắt đầu; tắt = phần sau 0h tính vào ngày hôm sau (toRequestInputs tách tại nửa đêm theo múi giờ). Đơn làm thêm qua đêm tính lại cả ngày hôm sau. QA 10/12: 22:00–02:00 tắt = 120/120 phút, bật = 240/0."
         depends: [AT-41]
       - id: AT-53
         title: Lấy thời gian đơn làm thêm (không yêu cầu chốt) để tính giờ chấm công cho ca chính

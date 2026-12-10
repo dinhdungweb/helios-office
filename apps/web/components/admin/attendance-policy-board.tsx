@@ -584,6 +584,14 @@ export function AttendancePolicyBoard({ data, reminderRuns = [], checkIn = null 
               onChange={(event) => set("outsidePunchGaps", event.target.checked)}
             />
           </Row>
+          <Row label="Cho phép giờ làm thêm qua ngày tính vào ngày hôm trước" hint="VD: Làm thêm từ 22:00 01/01/2025 - 07:00 02/01/2025 thì sẽ cộng 9h làm thêm vào ngày 01/01/2025. Khi tắt, 2h tính vào ngày 01/01/2025 và 7h tính vào ngày 02/01/2025.">
+            <FormSwitch
+              checked={policy.overtimeOvernightToStartDay ?? true}
+              className="system-settings-switch"
+              label={<span className="sr-only">Cho phép giờ làm thêm qua ngày tính vào ngày hôm trước</span>}
+              onChange={(event) => set("overtimeOvernightToStartDay", event.target.checked)}
+            />
+          </Row>
           <Row label="Tính đi muộn / về sớm theo giây" hint="Khi bật, đi muộn, về sớm được tính theo giây. Khi tắt, tính theo phút (bỏ qua giây: vào 08:00:59 vẫn đúng giờ).">
             <FormSwitch
               checked={policy.lateEarlyUnit === "second"}

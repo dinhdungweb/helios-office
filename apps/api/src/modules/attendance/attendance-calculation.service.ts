@@ -164,7 +164,7 @@ export class AttendanceCalculationService {
           ),
           // Approved leave (AT-22) adds up per date; HR's manual figures still win over it.
           leave: toLeaveByDate(own.filter((adjustment) => adjustment.type === "leave")),
-          ...toRequestInputs(own)
+          ...toRequestInputs(own, { overnightToStartDay: policy.overtimeOvernightToStartDay, timeZone })
         });
 
         const stored = new Map(existing.filter((row) => row.employeeId === employee.id).map((row) => [isoDate(row.workDate), row]));
@@ -236,7 +236,7 @@ type WindowAdjustment = { type: string; workDate: Date; paid: boolean | null; ch
 // absence = the window out (paid = on company business), overtime = the approved window, explanation
 // = the check-in / check-out times to count as punches, business_trip = a day (or part) away on
 // company business.
-export function toRequestInputs(adjustments: WindowAdjustment[]) {
+export function toRequestInputs(adjustments: WindowAdjustment[], options: { overnightToStartDay?: boolean; timeZone?: string } = {}) {
   const absences = new Map<string, DayAbsence[]>();
   const overtime = new Map<string, number>();
   const explanations = new Map<string, Date[]>();
@@ -247,8 +247,13 @@ export function toRequestInputs(adjustments: WindowAdjustment[]) {
     if (adjustment.type === "absence" && adjustment.checkIn && adjustment.checkOut) {
       absences.set(date, [...(absences.get(date) ?? []), { start: adjustment.checkIn, end: adjustment.checkOut, counted: adjustment.paid === true }]);
     } else if (adjustment.type === "overtime" && adjustment.paid !== false && adjustment.checkIn && adjustment.checkOut) {
-      const minutes = Math.max(0, Math.round((adjustment.checkOut.getTime() - adjustment.checkIn.getTime()) / 60_000));
-      overtime.set(date, (overtime.get(date) ?? 0) + minutes);
+      const minutes = (from: number, to: number) => Math.max(0, Math.round((to - from) / 60_000));
+      const start = adjustment.checkIn.getTime();
+      const end = adjustment.checkOut.getTime();
+      // AT-52 off: the part after the work date's midnight counts on the next date.
+      const midnight = options.overnightToStartDay === false && options.timeZone ? zonedInstant(addDays(date, 1), 0, options.timeZone) : Number.POSITIVE_INFINITY;
+      overtime.set(date, (overtime.get(date) ?? 0) + minutes(start, Math.min(end, midnight)));
+      if (end > midnight) overtime.set(addDays(date, 1), (overtime.get(addDays(date, 1)) ?? 0) + minutes(Math.max(start, midnight), end));
     } else if (adjustment.type === "business_trip") {
       businessTrips.set(date, [...(businessTrips.get(date) ?? []), { start: adjustment.checkIn, end: adjustment.checkOut }]);
     } else if (adjustment.type === "explanation") {

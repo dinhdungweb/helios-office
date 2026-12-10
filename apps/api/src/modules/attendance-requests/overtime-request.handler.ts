@@ -199,7 +199,8 @@ export class OvertimeRequestHandler implements RequestTypeHandler<OvertimePayloa
   }
 
   affectedDates(request: Request) {
-    return [...new Set(rangesOf(overtimePayloadOf(request)).map((range) => range.date))];
+    // AT-52: an overnight window can also count on the next date, depending on the policy.
+    return [...new Set(rangesOf(overtimePayloadOf(request)).flatMap((range) => spanOf(range).end > 1440 ? [range.date, addDays(range.date, 1)] : [range.date]))];
   }
 
   async onApproved(request: Request, context: HandlerContext) {
