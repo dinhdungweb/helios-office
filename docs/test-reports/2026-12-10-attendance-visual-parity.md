@@ -31,6 +31,10 @@ GitNexus trước chỉnh: template/list/formula/standard/roster LOW1caller/2flo
 
 Typecheck web,33UIpolicy, strict feature audit và webpack production build đạt. ESLint toàn repo0lỗi/81warning cũ. GitNexus staged và compare origin/main: CRITICAL24tệp/79symbol/53flow, đủ kết quả không partial/truncated; đã cảnh báo, rà danh sách nguồn và các luồng gián tiếp auth/ca/lương qua component chung. Chỉ sửa web và docs, không tệp API/engine. Chưa xác nhận production của lượt sửa10/12 tại mốc lập báo cáo.
 
+## Hậu kiểm focus bằng chuột Safari
+
+Sau commit bbbd93d, thao tác chuột thật vào nút lịch rồi Escape tái hiện popup không đóng vì Safari không tự focus button. Bổ sung focus rõ ràng tại hai trigger (input mặc định và nút compact). Đã kiểm bằng tọa độ chuột: focus đến trigger, Escape đóng và trả đúng input/nút; cả hai chế độ đạt, không đổi tháng hoặc submit dữ liệu. GitNexus trước sửa: CRITICAL8caller/13flow đã nằm trong phạm vi component chung được cảnh báo. Chỉnh nốt vị trí hàng người xem và icon section theo Trial. Sau sửa, webpack/typecheck/33UIpolicy/audit strict/targetlint đều đạt.
+
 ## Còn mở
 
 Chưa tương đương toàn bộ Trial: đủ từ khóa/cột/công thức/range, tách dòng/làm tròn giờ chốt/OT, cặp công ăn, checkout theo vị trí, các thao tác vận hành/chốt mẫu và GUI mọi vai trò. Không dùng việc sửa bố cục để đóng các item nghiệp vụ này.

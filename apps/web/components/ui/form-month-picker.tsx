@@ -44,12 +44,12 @@ export function FormMonthPicker({
       }
     }}>
       {!compact && <label htmlFor={id}>{label}</label>}
-      {compact ? <button ref={compactTrigger} className="form-month-picker-trigger" type="button" aria-label={label} aria-expanded={open} aria-controls={`${id}-calendar`} disabled={disabled} onClick={() => { if (open) setOpen(false); else showPicker(); }}><CalendarBlank size={16} aria-hidden="true"/><span>{label}</span></button> : <div className="form-month-picker-input">
+      {compact ? <button ref={compactTrigger} className="form-month-picker-trigger" type="button" aria-label={label} aria-expanded={open} aria-controls={`${id}-calendar`} disabled={disabled} onClick={(event) => { event.currentTarget.focus(); if (open) setOpen(false); else showPicker(); }}><CalendarBlank size={16} aria-hidden="true"/><span>{label}</span></button> : <div className="form-month-picker-input">
         <FormInput id={id} ref={field} value={value} placeholder="mm/yyyy" maxLength={7} disabled={disabled} required={required}
           pattern="(0[1-9]|1[0-2])/(20[0-9]{2}|2100)" onChange={(event) => onChange(event.target.value)}
           onClick={showPicker} />
         <button type="button" aria-label="Mở lịch chọn tháng" aria-expanded={open} aria-controls={`${id}-calendar`}
-          disabled={disabled} onClick={() => { if (open) setOpen(false); else showPicker(); }}>
+          disabled={disabled} onClick={(event) => { event.currentTarget.focus(); if (open) setOpen(false); else showPicker(); }}>
           <CalendarBlank size={18} aria-hidden="true" />
         </button>
       </div>}
