@@ -11,7 +11,7 @@ import {
   type ReactNode,
   type RefObject
 } from "react";
-import { CalendarBlank, CaretDown, Check } from "@/lib/icons";
+import { CalendarBlank, CaretDown, Check, Plus } from "@/lib/icons";
 
 export type FormSelectOption = {
   label: string;
@@ -21,6 +21,9 @@ export type FormSelectOption = {
 };
 
 type FormSelectProps = {
+  registeredOnly?:boolean;
+  onCreateOption?: (search:string)=>void;
+  createOptionLabel?:string;
   creatable?: boolean;
   maxLength?: number;
   ariaLabel: string;
@@ -167,6 +170,9 @@ export function useFloatingMenu(
 }
 
 export function FormSelect({
+  registeredOnly=false,
+  onCreateOption,
+  createOptionLabel="Tạo mới",
   creatable = false,
   maxLength = 1000,
   ariaLabel,
@@ -250,11 +256,20 @@ export function FormSelect({
     };
   }, [isOpen]);
 
+  const searchInput=creatable?<input ref={customInput} className="request-catalog-search" aria-label={`Tìm hoặc nhập ${ariaLabel.toLocaleLowerCase("vi")}`} placeholder="Tìm kiếm…" value={search} maxLength={maxLength} onChange={(event)=>setSearch(event.target.value)} onKeyDown={(event)=>{
+    if(event.key==="Enter"){
+      event.preventDefault();
+      if(!onCreateOption&&!registeredOnly){selectCustom();return;}
+      const match=choices.find(option=>option.label.toLocaleLowerCase("vi")===search.trim().toLocaleLowerCase("vi")&&!option.disabled);
+      if(match){const next=getOptionValue(match);if(value===undefined)setInternalValue(next);onValueChange?.(next);setIsOpen(false);trigger.current?.focus();}
+    }
+    if(event.key==="Escape")trigger.current?.focus();
+  }}/>:null;
   return (
     <div className={joinClassNames("form-select", "leave-reason-select", className)} ref={rootRef}>
       {name ? <input name={name} type="hidden" value={selectedValue} disabled={disabled} /> : null}
       <button
-        className={joinClassNames("form-control", "leave-control", isOpen && "is-open", `is-${placement}`, (selectedOption || (creatable && selectedValue)) && "has-value")}
+        className={joinClassNames("form-control", "leave-control", isOpen && "is-open", `is-${placement}`, (selectedOption || (creatable && !registeredOnly && selectedValue)) && "has-value")}
         ref={trigger}
         type="button"
         aria-controls={menuId}
@@ -265,16 +280,13 @@ export function FormSelect({
         disabled={disabled}
         onClick={toggleMenu}
       >
-        <span>{selectedOption?.label ?? (creatable && selectedValue ? selectedValue : placeholder)}</span>
+        <span>{selectedOption?.label ?? (creatable && !registeredOnly && selectedValue ? selectedValue : placeholder)}</span>
         <CaretDown size={16} weight="duotone" aria-hidden="true" />
       </button>
 
       {isOpen ? (
         <div className={joinClassNames("form-select-menu", "leave-reason-menu", floating && "form-menu-floating", `is-${placement}`)} ref={menuRef} id={menuId} role={creatable ? "dialog" : "listbox"} aria-label={menuLabel}>
-          {creatable && <input ref={customInput} className="request-catalog-search" aria-label={`Tìm hoặc nhập ${ariaLabel.toLocaleLowerCase("vi")}`} placeholder="Tìm kiếm…" value={search} maxLength={maxLength} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => {
-            if (event.key === "Enter") { event.preventDefault(); selectCustom(); }
-            if (event.key === "Escape") trigger.current?.focus();
-          }} />}
+          {onCreateOption?<div className="form-select-create-tools">{searchInput}<button type="button" className="icon-button" aria-label={createOptionLabel} title={createOptionLabel} onClick={()=>{setIsOpen(false);onCreateOption(search);}}><Plus size={16} aria-hidden="true"/></button></div>:searchInput}
           <div role={creatable ? "listbox" : undefined} aria-label={creatable ? menuLabel : undefined}>
           {choices.map((option) => (
             <button
@@ -297,9 +309,9 @@ export function FormSelect({
               {option.description ? <small>{option.description}</small> : null}
             </button>
           ))}
-          {creatable && search.trim() && !options.some((option) => getOptionValue(option) === search.trim()) && <button className="form-select-option leave-reason-option" type="button" role="option" aria-selected={false} onClick={selectCustom}>Chọn “{search.trim()}”</button>}
+          {creatable && !registeredOnly && !onCreateOption && search.trim() && !options.some((option) => getOptionValue(option) === search.trim()) && <button className="form-select-option leave-reason-option" type="button" role="option" aria-selected={false} onClick={selectCustom}>Chọn “{search.trim()}”</button>}
           </div>
-          {creatable && !choices.length && !search.trim() && <p className="request-catalog-empty">Nhập giá trị để chọn.</p>}
+          {creatable && !choices.length && (registeredOnly||!search.trim()) && <p className="request-catalog-empty">{registeredOnly?"Không tìm thấy kết quả.":"Nhập giá trị để chọn."}</p>}
         </div>
       ) : null}
     </div>

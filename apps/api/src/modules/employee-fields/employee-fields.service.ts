@@ -1,3 +1,4 @@
+import {employeeCertificateFilterOptions} from "./employee-certificate-filter-options";
 import {canReadSalaryFieldFilters,salaryBuiltinFilter} from "./employee-salary-filter-access";
 import {normalizePiiNumber} from "../../common/pii/pii-cipher.service";
 import {readEmployeeFilterCriteria} from "./employee-filter-criteria";
@@ -43,16 +44,17 @@ export class EmployeeFieldsService {
  }
  async filterMetadata(user:AuthenticatedUser){
   await this.reader(user);
-  const catalogKeys=(Object.keys(EMPLOYEE_BUILTIN_FILTERS) as EmployeeBuiltinFilterKey[]).filter(key=>employeeBuiltinCatalog(key)&&!employeeBuiltinFixedOptions(key));
+  const catalogKeys=(Object.keys(EMPLOYEE_BUILTIN_FILTERS) as EmployeeBuiltinFilterKey[]).filter(key=>key!=="certificateType"&&employeeBuiltinCatalog(key)&&!employeeBuiltinFixedOptions(key));
   const catalogs=employeeBuiltinCatalogValues(await loadEmployeeBuiltinValues(this.prisma,this.pii,catalogKeys),catalogKeys);
   const salaryAccess=await canReadSalaryFieldFilters(this.scopes,user);
-  const fields=[...employeeBuiltinFilterDefinitions(catalogs).filter(field=>salaryAccess||!salaryBuiltinFilter(field.id)),...await this.definitions()];
+  const fields=[...employeeBuiltinFilterDefinitions(catalogs,{certificateType:await employeeCertificateFilterOptions(this.prisma)}).filter(field=>salaryAccess||!salaryBuiltinFilter(field.id)),...await this.definitions()];
   // Trial exposes the table itself as non-searchable, rather than inventing
   // child-field controls. Child paths remain internal typed query support.
   return fields.map(field=>field.type==="tableplus"?{ref:field.id,label:field.name,kind:"unsupported" as const,type:field.type,multiple:false,active:field.active,options:[],referenceType:null}:employeeFieldFilterMetadata(employeeFieldFilterSpecs([field])[0]));
  }
  async validateFilters(conditions:TemplateFilterCondition[]){
-  const specs=employeeFieldFilterSpecs([...employeeBuiltinFilterDefinitions(),...await this.definitions()]);
+  const certificate=conditions.some(condition=>customConditionRef(condition)==="builtin:certificateType");
+  const specs=employeeFieldFilterSpecs([...employeeBuiltinFilterDefinitions({},{certificateType:certificate?await employeeCertificateFilterOptions(this.prisma):[]}),...await this.definitions()]);
   for(const condition of conditions){
    const ref=customConditionRef(condition);
    if(ref&&!validEmployeeFieldFilter(condition,specs.find(spec=>spec.ref===ref)))throw new BadRequestException("Điều kiện trường tùy chỉnh không còn hợp lệ. Kiểm tra cấu hình trường và giá trị lọc.");

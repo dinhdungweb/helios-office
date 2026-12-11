@@ -1,3 +1,4 @@
+import {setCertificateType} from "./certificate-type-link";
 import { ConflictException, Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PiiCipherService, type PiiField } from "../../common/pii/pii-cipher.service";
@@ -131,7 +132,7 @@ export class ProfileDataImportService {
     }
 
     for (const qualification of split.qualifications) {
-      await tx.employeeQualification.create({
+      const createdQualification=await tx.employeeQualification.create({
         data: {
           employeeId: employee.id,
           kind: qualification.kind,
@@ -146,6 +147,7 @@ export class ProfileDataImportService {
           note: qualification.note
         }
       });
+      if(qualification.certificateTypeId!==undefined)await setCertificateType(tx,createdQualification.id,qualification.kind,qualification.certificateTypeId);
       counts.qualifications += 1;
     }
 

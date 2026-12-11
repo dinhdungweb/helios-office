@@ -35,6 +35,7 @@ export type SplitRelative = {
   note: string | null;
 };
 export type SplitQualification = {
+  certificateTypeId?:string|null;
   kind: "education" | "certificate";
   name: string;
   institution: string | null;
@@ -90,7 +91,7 @@ const GROUPS = {
   bank: ["bankAccountNumber", "bankAccountName", "bankName", "bankBranch"],
   family: ["familyRelation", "familyName", "familyBirthDate", "familyPhone", "familyIdentity", "familyIdentityDate", "familyIdentityPlace", "familyDependent", "familyFromDate", "familyToDate", "familyTaxCode"],
   study: ["studyFrom", "studyTo", "studyType", "studyMajor", "studyLevel", "studyPlace"],
-  certificate: ["certificateNumber", "certificateIssuer", "certificateType", "certificateVersion", "certificateIssueRound", "certificateStart", "certificateEnd"],
+  certificate: ["certificateNumber", "certificateIssuer", "certificateType", "certificateTypeId", "certificateVersion", "certificateIssueRound", "certificateStart", "certificateEnd"],
   experience: ["experienceFrom", "experienceTo", "experienceCompany", "experiencePosition", "experienceReference", "experiencePhone", "experienceDescription"]
 } as const;
 
@@ -297,10 +298,11 @@ export function splitProfileData(input: unknown): ProfileDataSplit {
     });
   }
   for (const row of rows(data, GROUPS.certificate, "Chứng chỉ", problems)) {
-    if (!row.certificateType && !row.certificateNumber && !row.certificateIssuer) continue;
+    if (!row.certificateType && !row.certificateTypeId && !row.certificateNumber && !row.certificateIssuer) continue;
     qualifications.push({
       kind: "certificate",
       name: row.certificateType ?? row.certificateNumber ?? "Chứng chỉ",
+      ...(row.certificateTypeId?{certificateTypeId:row.certificateTypeId}:{}),
       institution: row.certificateIssuer,
       major: null,
       level: null,
@@ -357,7 +359,7 @@ export type RecordsInput = {
   socialInsuranceNumber?: string;
   bankAccounts?: { bankName: string; bankBranch?: string; accountName: string; accountNumber?: string; isPrimary?: boolean }[];
   relatives?: { fullName: string; relation: SplitRelative["relation"]; birthDate?: string; phone?: string; occupation?: string; identityNumber?: string | null; taxCode?: string | null; isDependent?: boolean; dependentFrom?: string; dependentTo?: string; note?: string }[];
-  qualifications?: { kind: SplitQualification["kind"]; name: string; institution?: string; major?: string; level?: string; number?: string; fromDate?: string; toDate?: string; expiryDate?: string; note?: string }[];
+  qualifications?: { certificateTypeId?:string|null;kind: SplitQualification["kind"]; name: string; institution?: string; major?: string; level?: string; number?: string; fromDate?: string; toDate?: string; expiryDate?: string; note?: string }[];
   experiences?: { company: string; position?: string; fromDate?: string; toDate?: string; description?: string; reference?: string; referencePhone?: string }[];
 };
 
@@ -396,7 +398,7 @@ export function splitFromRecords(input: RecordsInput | undefined, base: ProfileD
     ],
     qualifications: [
       ...base.qualifications,
-      ...(input.qualifications ?? []).map((item) => ({ kind: item.kind, name: item.name.trim(), institution: t(item.institution), major: t(item.major), level: t(item.level), number: t(item.number), fromDate: t(item.fromDate), toDate: t(item.toDate), expiryDate: t(item.expiryDate), note: t(item.note) }))
+      ...(input.qualifications ?? []).map((item) => ({ ...(item.certificateTypeId!==undefined?{certificateTypeId:item.certificateTypeId}:{}),kind: item.kind, name: item.name.trim(), institution: t(item.institution), major: t(item.major), level: t(item.level), number: t(item.number), fromDate: t(item.fromDate), toDate: t(item.toDate), expiryDate: t(item.expiryDate), note: t(item.note) }))
     ],
     experiences: [
       ...base.experiences,

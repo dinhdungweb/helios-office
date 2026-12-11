@@ -1,0 +1,23 @@
+"use client";
+import {useEffect,useRef,useState,useTransition} from "react";
+import {createPortal} from "react-dom";
+import {FormSelect} from "@/components/ui/form-controls";
+import {FormField,FormInput,ModalDialog} from "@/components/ui/primitives";
+import {createCertificateTypeAction,getCertificateTypesAction,type CertificateTypeOption} from "@/lib/certificate-types-actions";
+
+function CreateCertificateType({initial,onClose,onCreated}:{initial:string;onClose:()=>void;onCreated:(item:CertificateTypeOption)=>void}){
+ const dialog=useRef<HTMLDialogElement>(null),[name,setName]=useState(initial),[error,setError]=useState<string|null>(null),[saving,startSaving]=useTransition();
+ useEffect(()=>{const element=dialog.current;element?.showModal();return()=>{if(element?.open)element.close();};},[]);
+ return createPortal(<ModalDialog ref={dialog} title="Tạo mới loại chứng chỉ" className="certificate-type-create-dialog" onCancel={event=>{event.preventDefault();if(!saving)onClose();}} onCloseRequest={onClose}><form className="account-dialog-form" onSubmit={event=>{event.preventDefault();event.stopPropagation();if(!name.trim()){setError("Nhập tên loại chứng chỉ.");return;}setError(null);startSaving(async()=>{const result=await createCertificateTypeAction(name);if(!result.ok){setError(result.error);return;}onCreated(result.item);});}}><FormField className="approval-workflow-floating-field" label={<>Tên loại chứng chỉ <b>*</b></>}><FormInput placeholder=" " autoFocus aria-label="Tên loại chứng chỉ" value={name} onChange={e=>setName(e.target.value)} required maxLength={200}/></FormField>{error?<p role="alert" className="account-dialog-error">{error}</p>:null}<div className="account-dialog-actions"><button className="secondary-button" type="button" onClick={onClose} disabled={saving}>HỦY BỎ</button><button className="primary-button" type="submit" disabled={saving}>{saving?"ĐANG LƯU…":"CẬP NHẬT"}</button></div></form></ModalDialog>,document.body);
+}
+export function CertificateTypeSelect({name,labelName,value,defaultValue="",selectedName,onValueChange,disabled=false}:{name?:string;labelName?:string;value?:string;defaultValue?:string;selectedName?:string|null;onValueChange?:(value:string)=>void;disabled?:boolean}){
+ const [internal,setInternal]=useState(defaultValue),selected=value??internal;
+ const [catalog,setCatalog]=useState<{loading:boolean;items:CertificateTypeOption[];canManage:boolean;error:string|null}>({loading:true,items:[],canManage:false,error:null});
+ const [create,setCreate]=useState<string|null>(null);
+ useEffect(()=>{let active=true;void getCertificateTypesAction().then(result=>{if(!active)return;setCatalog(result.ok?{loading:false,items:result.items,canManage:result.canManage,error:null}:{loading:false,items:[],canManage:false,error:result.error});});return()=>{active=false;};},[]);
+ const change=(next:string)=>{if(value===undefined)setInternal(next);onValueChange?.(next);};
+ const options=catalog.items.map(item=>({value:item.id,label:item.name}));
+ if(selected&&selectedName&&!options.some(option=>option.value===selected))options.push({value:selected,label:selectedName});
+ const selectedLabel=options.find(option=>option.value===selected)?.label??selectedName??"";
+ return <><div className="certificate-type-select">{name?<input type="hidden" name={name} value={selected} disabled={disabled}/>:null}{labelName?<input type="hidden" name={labelName} value={selectedLabel} disabled={disabled}/>:null}<FormSelect creatable registeredOnly maxLength={200} floating ariaLabel="Chọn loại chứng chỉ" menuLabel="Loại chứng chỉ" placeholder={catalog.loading?"Đang tải…":catalog.error?"Không tải được loại chứng chỉ":"Chọn loại chứng chỉ"} value={selected} disabled={disabled||catalog.loading||Boolean(catalog.error)} onValueChange={change} options={options} onCreateOption={catalog.canManage?search=>setCreate(search):undefined} createOptionLabel="Tạo mới loại chứng chỉ"/>{catalog.error?<p role="alert" className="account-dialog-error">{catalog.error}<button type="button" className="text-button" onClick={()=>{setCatalog(current=>({...current,loading:true}));void getCertificateTypesAction().then(result=>setCatalog(result.ok?{loading:false,items:result.items,canManage:result.canManage,error:null}:{loading:false,items:[],canManage:false,error:result.error}));}}>Thử lại</button></p>:null}</div>{create!==null?<CreateCertificateType initial={create} onClose={()=>setCreate(null)} onCreated={item=>{setCatalog(current=>({...current,items:[...current.items.filter(existing=>existing.id!==item.id),item]}));change(item.id);setCreate(null);}}/>:null}</>;
+}

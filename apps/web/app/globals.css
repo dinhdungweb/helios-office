@@ -31806,3 +31806,28 @@ small {
   color: var(--color-text-secondary);
   cursor: not-allowed;
 }
+
+.form-select-create-tools { display: flex; align-items: center; gap: var(--space-2, 6px); }
+.form-select-create-tools .request-catalog-search { flex: 1; min-width: 0; }
+.form-select-create-tools > .icon-button { flex-shrink: 0; }
+
+/* Trial certificate catalog quick-create: compact header, floating name, cancel before save. */
+.account-dialog.certificate-type-create-dialog {
+  width: min(600px, calc(100vw - 32px));
+  border-radius: var(--radius-xs);
+}
+.certificate-type-create-dialog .account-dialog-header {
+  padding: var(--space-7) var(--space-8);
+}
+.certificate-type-create-dialog .account-dialog-header h2 {
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-strong);
+  line-height: var(--line-height-base);
+}
+.certificate-type-create-dialog .account-dialog-header .icon-button {
+  width: var(--space-8);
+  height: var(--space-8);
+}
+.certificate-type-create-dialog .form-input {
+  min-height: 48px;
+}

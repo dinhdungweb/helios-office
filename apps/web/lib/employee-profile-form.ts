@@ -89,6 +89,7 @@ export function readRecords(formData: FormData, rows: (group: string) => Row[], 
     ...rows("certificate").filter((row) => row.type || row.number || row.issuer).map((row) => ({
       kind: "certificate",
       name: row.type ?? row.number ?? "Chứng chỉ",
+      ...(row.typeId?{certificateTypeId:row.typeId}:{}),
       number: row.number,
       institution: row.issuer,
       fromDate: row.fromDate,

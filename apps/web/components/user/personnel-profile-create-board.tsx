@@ -1,4 +1,5 @@
 "use client";
+import {CertificateTypeSelect} from "./certificate-type-select";
 
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -90,7 +91,7 @@ const simpleOptions = {
   passportTypes: ["Phổ thông", "Công vụ", "Ngoại giao"].map((label) => ({ value: label, label })),
   passportPlaces: ["Cục Quản lý xuất nhập cảnh", "Phòng Quản lý xuất nhập cảnh Công an tỉnh", "Cơ quan đại diện Việt Nam ở nước ngoài"].map((label) => ({ value: label, label })),
   partyTypes: ["Đảng viên dự bị", "Đảng viên chính thức"].map((label) => ({ value: label, label })),
-  certificateTypes: ["Chứng chỉ ngoại ngữ", "Chứng chỉ tin học", "Chứng chỉ hành nghề", "Chứng chỉ chuyên môn", "Khác"].map((label) => ({ value: label, label }))
+
 } satisfies Record<string, FormSelectOption[]>;
 
 function todayValue() {
@@ -678,7 +679,7 @@ export function PersonnelProfileCreateBoard({ data, salaryComponents = [], contr
               <>
                 <TextField label="Số hiệu chứng chỉ" name={name("number")} placeholder="Nhập số hiệu" />
                 <TextField label="Đơn vị ban hành" name={name("issuer")} placeholder="Nhập đơn vị ban hành" />
-                <SelectField label="Loại chứng chỉ" name={name("type")} options={simpleOptions.certificateTypes} placeholder="Chọn loại chứng chỉ" />
+                <div className="personnel-create-field"><span>Loại chứng chỉ</span><CertificateTypeSelect name={name("typeId")} labelName={name("type")}/></div>
                 <TextField label="Phiên bản" name={name("version")} placeholder="Phiên bản" />
                 <TextField label="Lần phát hành" name={name("issueRound")} placeholder="Lần phát hành" />
                 <DateField label="Ngày hiệu lực" name={name("fromDate")} placeholder="dd/mm/yyyy" />

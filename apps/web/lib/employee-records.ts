@@ -34,6 +34,8 @@ export type Relative = {
 };
 
 export type Qualification = {
+  certificateTypeId?:string|null;
+  certificateTypeName?:string|null;
   id: string;
   kind: "education" | "certificate";
   name: string;

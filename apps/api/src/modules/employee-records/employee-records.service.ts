@@ -1,3 +1,4 @@
+import {setCertificateType} from "./certificate-type-link";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
@@ -218,6 +219,7 @@ export class EmployeeRecordsService {
 
   async addQualification(user: AuthenticatedUser, employeeId: string, dto: QualificationDto) {
     await this.require(user, employeeId, "manage");
+    if(dto.certificateTypeId!==undefined)return this.writeTypedQualification(user,employeeId,dto);
     const created = await this.prisma.employeeQualification.create({ data: { employeeId, ...this.qualificationFields(dto) } as Prisma.EmployeeQualificationUncheckedCreateInput });
     await this.writeAudit(user, "employee_qualification.create", "EmployeeQualification", created.id, null, created);
     return { id: created.id };
@@ -225,10 +227,25 @@ export class EmployeeRecordsService {
 
   async updateQualification(user: AuthenticatedUser, employeeId: string, qualificationId: string, dto: UpdateQualificationDto) {
     await this.require(user, employeeId, "manage");
+    if(dto.certificateTypeId!==undefined||dto.kind==="education")return this.writeTypedQualification(user,employeeId,dto,qualificationId);
     const before = await this.owned(this.prisma.employeeQualification.findUnique({ where: { id: qualificationId } }), employeeId, "bằng cấp");
     const updated = await this.prisma.employeeQualification.update({ where: { id: qualificationId }, data: this.qualificationFields(dto) });
     await this.writeAudit(user, "employee_qualification.update", "EmployeeQualification", qualificationId, before, updated);
     return { id: qualificationId };
+  }
+
+  private async writeTypedQualification(user:AuthenticatedUser,employeeId:string,dto:UpdateQualificationDto,qualificationId?:string){
+    return this.prisma.$transaction(async tx=>{
+      const before=qualificationId?await this.owned(tx.employeeQualification.findUnique({where:{id:qualificationId}}),employeeId,"bằng cấp"):null;
+      const previousType=qualificationId?await tx.employeeQualificationCertificateType.findUnique({where:{qualificationId},select:{typeId:true}}):null;
+      const fields=this.qualificationFields(dto);
+      const row=qualificationId?await tx.employeeQualification.update({where:{id:qualificationId},data:fields}):await tx.employeeQualification.create({data:{employeeId,...fields} as Prisma.EmployeeQualificationUncheckedCreateInput});
+      const typeId=await setCertificateType(tx,row.id,row.kind,dto.certificateTypeId);
+      const after={...row,certificateTypeId:typeId===undefined?previousType?.typeId??null:typeId};
+      const json=(value:Record<string,unknown>|null)=>value?auditSafe(value) as Prisma.InputJsonValue:Prisma.DbNull;
+      await tx.auditLog.create({data:{...this.audit.contextFields(),actorId:user.account?.employeeId??null,action:qualificationId?"employee_qualification.update":"employee_qualification.create",entityType:"EmployeeQualification",entityId:row.id,beforeValue:json(before?{...before,certificateTypeId:previousType?.typeId??null}:null),afterValue:json(after)}});
+      return {id:row.id};
+    });
   }
 
   async deleteQualification(user: AuthenticatedUser, employeeId: string, qualificationId: string) {
@@ -327,8 +344,8 @@ export class EmployeeRecordsService {
   }
 
   private async listQualifications(employeeId: string) {
-    const rows = await this.prisma.employeeQualification.findMany({ where: { employeeId }, orderBy: [{ kind: "asc" }, { fromDate: "desc" }] });
-    return rows.map((row) => ({ id: row.id, employeeId: row.employeeId, kind: row.kind, name: row.name, institution: row.institution, major: row.major, level: row.level, grade: row.grade, number: row.number, attachmentFileId: row.attachmentFileId, note: row.note, fromDate: iso(row.fromDate), toDate: iso(row.toDate), expiryDate: iso(row.expiryDate) }));
+    const rows = await this.prisma.employeeQualification.findMany({ where: { employeeId }, include:{certificateTypeLink:{include:{type:{select:{name:true}}}}}, orderBy: [{ kind: "asc" }, { fromDate: "desc" }] });
+    return rows.map((row) => ({ id: row.id, employeeId: row.employeeId, kind: row.kind, name: row.name, certificateTypeId:row.certificateTypeLink?.typeId??null,certificateTypeName:row.certificateTypeLink?.type.name??null,institution: row.institution, major: row.major, level: row.level, grade: row.grade, number: row.number, attachmentFileId: row.attachmentFileId, note: row.note, fromDate: iso(row.fromDate), toDate: iso(row.toDate), expiryDate: iso(row.expiryDate) }));
   }
 
   private async listExperiences(employeeId: string) {

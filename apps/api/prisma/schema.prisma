@@ -2243,11 +2243,33 @@ model EmployeeQualification {
   toDate           DateTime? @db.Date
   expiryDate       DateTime? @db.Date
   attachmentFileId String?
+  certificateTypeLink EmployeeQualificationCertificateType?
   note             String?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
   @@index([employeeId])
+}
+
+model EmployeeCertificateType {
+  id String @id @default(uuid())
+  name String
+  active Boolean @default(true)
+  version Int @default(1)
+  createdById String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  qualifications EmployeeQualificationCertificateType[]
+  @@index([active, name])
+}
+
+// Separate typed classification: a certificate number/name is never a type.
+model EmployeeQualificationCertificateType {
+  qualificationId String @id
+  qualification EmployeeQualification @relation(fields: [qualificationId], references: [id], onDelete: Cascade)
+  typeId String
+  type EmployeeCertificateType @relation(fields: [typeId], references: [id], onDelete: Restrict)
+  @@index([typeId])
 }
 
 // HR-25: work before joining.

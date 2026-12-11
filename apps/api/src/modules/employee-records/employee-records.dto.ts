@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsOptional, IsString, Matches, MaxLength, MinLength, ValidateIf, ValidateNested } from "class-validator";
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsOptional, IsString, IsUUID, Matches, MaxLength, MinLength, ValidateIf, ValidateNested } from "class-validator";
 
 // Phase 4 task 3: personal records of an employee (docs/design/employee-profile-contract.md §4.1–4.4).
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -66,6 +66,7 @@ export class RelativeDto {
 export class UpdateRelativeDto extends PartialType(RelativeDto) {}
 
 export class QualificationDto {
+  @ApiPropertyOptional({nullable:true}) @IsOptional() @IsUUID("4") certificateTypeId?:string|null;
   @ApiProperty({ enum: QUALIFICATION_KINDS }) @IsIn(QUALIFICATION_KINDS) kind!: (typeof QUALIFICATION_KINDS)[number];
   @ApiProperty({ example: "Cử nhân Quản trị kinh doanh" }) @IsString() @MinLength(2) @MaxLength(300) name!: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(300) institution?: string;

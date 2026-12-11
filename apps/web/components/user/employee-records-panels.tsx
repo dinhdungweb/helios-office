@@ -1,4 +1,5 @@
 "use client";
+import {CertificateTypeSelect} from "./certificate-type-select";
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
@@ -24,7 +25,7 @@ import {
 // Numbers show in full only to the person and to HR with the sensitive-data permission; others see
 // "•••• 1234". Buttons appear only for what the viewer may change.
 
-type Field = { name: string; label: string; type?: "text" | "date" | "select" | "yesno"; options?: Record<string, string>; required?: boolean; hint?: string };
+type Field = { name: string; label: string; type?: "text" | "date" | "select" | "yesno" | "certificateType"; options?: Record<string, string>; required?: boolean; hint?: string };
 type DialogSpec = { title: string; fields: Field[]; initial: Record<string, string>; submit: (values: Record<string, string>) => Promise<{ ok: true } | { ok: false; error: string }> };
 
 const blank = (value: string | null | undefined) => value ?? "";
@@ -68,7 +69,7 @@ function RecordDialog({ spec, onClose }: { spec: DialogSpec; onClose: () => void
       >
         {spec.fields.map((field) => (
           <FormField key={field.name} label={field.required ? <>{field.label} <b>*</b></> : field.label}>
-            {field.type === "select" || field.type === "yesno" ? (
+            {field.type === "certificateType" ? <CertificateTypeSelect value={values[field.name]??""} selectedName={spec.initial.certificateTypeName} disabled={values.kind!=="certificate"} onValueChange={next=>setValues(current=>({...current,[field.name]:next}))}/> : field.type === "select" || field.type === "yesno" ? (
               <select className="form-control" value={values[field.name] ?? ""} onChange={(event) => setValues((current) => ({ ...current, [field.name]: event.target.value }))} aria-label={field.label}>
                 {field.type === "yesno" ? (
                   <>
@@ -335,6 +336,7 @@ export function EmployeeRecordsPanels({ employeeId, records }: { employeeId: str
       fields: [
         { name: "kind", label: "Loại", type: "select", options: QUALIFICATION_KIND_LABEL, required: true },
         { name: "name", label: "Tên bằng / chứng chỉ", required: true },
+        {name:"certificateTypeId",label:"Loại chứng chỉ",type:"certificateType"},
         { name: "institution", label: "Nơi đào tạo / cấp" },
         { name: "major", label: "Chuyên ngành" },
         { name: "level", label: "Trình độ" },
@@ -344,9 +346,9 @@ export function EmployeeRecordsPanels({ employeeId, records }: { employeeId: str
         { name: "toDate", label: "Đến ngày", type: "date" },
         { name: "expiryDate", label: "Ngày hết hạn", type: "date" }
       ],
-      initial: Object.fromEntries(["kind", "name", "institution", "major", "level", "grade", "number", "fromDate", "toDate", "expiryDate"].map((key) => [key, blank((item as Record<string, string | null> | undefined)?.[key] ?? (key === "kind" ? "education" : ""))])),
+      initial: Object.fromEntries(["kind", "name", "certificateTypeId", "certificateTypeName", "institution", "major", "level", "grade", "number", "fromDate", "toDate", "expiryDate"].map((key) => [key, blank((item as Record<string, string | null> | undefined)?.[key] ?? (key === "kind" ? "education" : ""))])),
       submit: (values) => {
-        const body = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, key.endsWith("Date") ? optional(value) : value.trim()]));
+        const body = Object.fromEntries(Object.entries(values).filter(([key])=>key!=="certificateTypeName").map(([key, value]) => [key,key==="certificateTypeId"?(values.kind==="certificate"?value.trim()||null:null):key.endsWith("Date") ? optional(value) : value.trim()]));
         return item ? call("qualifications", "PATCH", body, item.id) : call("qualifications", "POST", body);
       }
     });
