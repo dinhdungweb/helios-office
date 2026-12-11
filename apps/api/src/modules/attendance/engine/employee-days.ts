@@ -32,6 +32,7 @@ export type CalcPolicy = Pick<
   | "continuousShiftMaxDays"
   | "shiftGapExemptMinutes"
   | "outsidePunchGaps"
+  | "unpaidLeaveCancelsHoliday"
 >;
 
 export type CalcShift = Pick<
@@ -101,7 +102,8 @@ export function enginePolicyFor(policy: CalcPolicy, shift: CalcShift | null): En
     workUnitRoundingHundredths: policy.workUnitRoundingHundredths,
     outsideShiftMode: policy.outsideShiftMode,
     holidayPaid: policy.holidayPaid,
-    lateEarlyUnit: policy.lateEarlyUnit === "second" ? "second" : "minute"
+    lateEarlyUnit: policy.lateEarlyUnit === "second" ? "second" : "minute",
+    unpaidLeaveCancelsHoliday: policy.unpaidLeaveCancelsHoliday
   };
 }
 

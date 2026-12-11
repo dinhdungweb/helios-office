@@ -87,6 +87,10 @@ export type AttendancePolicy = {
   overtimeRequestPunches?: boolean;
   // AT-54 Tự động lấy lương lưu động bằng lương chính của nhân sự.
   mobileSalaryFromMain?: boolean;
+  // AT-55 Ưu tiên tính theo đơn xin nghỉ khi trùng ngày với đơn công tác.
+  leaveOverridesBusinessTrip?: boolean;
+  // AT-56 Đơn xin nghỉ Không lương vào ngày lễ thì sẽ không ghi nhận công lễ.
+  unpaidLeaveCancelsHoliday?: boolean;
   timesheetDisplay: "total_units" | "total_hours" | "total_minutes" | "shift_units" | "shift_hours" | "shift_minutes";
   requestsLockMode: "manual" | "auto";
   requestsLockAfterDays: number;

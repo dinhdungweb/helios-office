@@ -134,9 +134,23 @@ export class AttendanceCalculationService {
         select: { id: true, payload: true }
       })).filter((request) => (request.payload as { attendanceCloseRequested?: boolean } | null)?.attendanceCloseRequested !== true).map((request) => request.id));
 
+      // AT-55: leave of a type not taken by the hour wins over a business trip on the same date.
+      const leaveRequestIds = policy.leaveOverridesBusinessTrip
+        ? [...new Set(adjustments.flatMap((adjustment) => adjustment.type === "leave" && adjustment.sourceRequestId ? [adjustment.sourceRequestId] : []))]
+        : [];
+      const leaveRequests = leaveRequestIds.length ? await this.prisma.request.findMany({ where: { id: { in: leaveRequestIds } }, select: { id: true, payload: true } }) : [];
+      const leaveCodes = [...new Set(leaveRequests.flatMap((request) => {
+        const code = (request.payload as { leaveTypeCode?: string } | null)?.leaveTypeCode;
+        return code ? [code] : [];
+      }))];
+      const hourlyCodes = new Set(leaveCodes.length ? (await this.prisma.leaveType.findMany({ where: { code: { in: leaveCodes }, minUnit: "hour" }, select: { code: true } })).map((type) => type.code) : []);
+      const hourlyRequests = new Set(leaveRequests.filter((request) => hourlyCodes.has((request.payload as { leaveTypeCode?: string } | null)?.leaveTypeCode ?? "")).map((request) => request.id));
+
       const writes: Prisma.PrismaPromise<unknown>[] = [];
       for (const employee of batch) {
         const own = adjustments.filter((adjustment) => adjustment.employeeId === employee.id);
+        const requestInputs = toRequestInputs(own, { overnightToStartDay: policy.overtimeOvernightToStartDay, timeZone, overtimePunchRequests });
+        if (policy.leaveOverridesBusinessTrip) dropTripsUnderLeave(requestInputs.businessTrips, own, hourlyRequests);
         const days = calculateEmployeeDays({
           now: Date.now(),
           from: options.from,
@@ -173,7 +187,7 @@ export class AttendanceCalculationService {
           ),
           // Approved leave (AT-22) adds up per date; HR's manual figures still win over it.
           leave: toLeaveByDate(own.filter((adjustment) => adjustment.type === "leave")),
-          ...toRequestInputs(own, { overnightToStartDay: policy.overtimeOvernightToStartDay, timeZone, overtimePunchRequests })
+          ...requestInputs
         });
 
         const stored = new Map(existing.filter((row) => row.employeeId === employee.id).map((row) => [isoDate(row.workDate), row]));
@@ -237,6 +251,17 @@ export function toLeaveByDate(
     byDate.set(date, leave);
   }
   return byDate;
+}
+
+// AT-55: removes the business trip of each date with leave, unless that leave was taken by the hour.
+export function dropTripsUnderLeave(
+  businessTrips: Map<string, unknown>,
+  adjustments: Array<{ type: string; workDate: Date; sourceRequestId?: string | null }>,
+  hourlyRequests: ReadonlySet<string>
+) {
+  for (const adjustment of adjustments) {
+    if (adjustment.type === "leave" && !(adjustment.sourceRequestId && hourlyRequests.has(adjustment.sourceRequestId))) businessTrips.delete(isoDate(adjustment.workDate));
+  }
 }
 
 type WindowAdjustment = { type: string; workDate: Date; paid: boolean | null; checkIn: Date | null; checkOut: Date | null; before?: Prisma.JsonValue; sourceRequestId?: string | null };

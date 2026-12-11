@@ -77,9 +77,10 @@ export class LeaveRequestHandler implements RequestTypeHandler<LeavePayload>, On
 
     const from = dto.ranges.map((range) => range.fromDate).sort()[0];
     const to = dto.ranges.map((range) => range.toDate).sort().at(-1)!;
-    const shiftOn = await this.schedule.load(tx, requesterId, from, to);
     // AT-41 "Hệ số làm tròn phép": decimals kept on hour-based leave.
-    const rounding = await tx.attendancePolicy.findUnique({ where: { id: "default" }, select: { leaveRoundingDecimals: true } });
+    const rounding = await tx.attendancePolicy.findUnique({ where: { id: "default" }, select: { leaveRoundingDecimals: true, unpaidLeaveCancelsHoliday: true } });
+    // AT-56: unpaid leave then also takes the holidays of an administrative shift.
+    const shiftOn = await this.schedule.load(tx, requesterId, from, to, { holidayShifts: rounding?.unpaidLeaveCancelsHoliday === true && !leaveType.paid });
     const computed = leaveUnits(dto.ranges, shiftOn, leaveType.minUnit as MinUnit, rounding?.leaveRoundingDecimals ?? 2);
     if (computed.errors.length > 0) throw new BadRequestException(computed.errors[0]);
     if (computed.total <= 0) throw new BadRequestException("Khoảng thời gian đã chọn không có ngày làm việc nào.");

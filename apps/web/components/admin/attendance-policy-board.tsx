@@ -616,6 +616,22 @@ export function AttendancePolicyBoard({ data, reminderRuns = [], checkIn = null 
               onChange={(event) => set("lateEarlyUnit", event.target.checked ? "second" : "minute")}
             />
           </Row>
+          <Row label="Ưu tiên tính theo đơn xin nghỉ khi trùng ngày với đơn công tác" hint="Khi bật, nếu nhân sự có đơn công tác và phát sinh thêm đơn xin nghỉ trong cùng ngày thì hệ thống ưu tiên tính công theo đơn xin nghỉ, không ghi nhận công công tác của ngày đó. Chỉ áp dụng khi không cho phép xin nghỉ theo giờ">
+            <FormSwitch
+              checked={policy.leaveOverridesBusinessTrip ?? false}
+              className="system-settings-switch"
+              label={<span className="sr-only">Ưu tiên tính theo đơn xin nghỉ khi trùng ngày với đơn công tác</span>}
+              onChange={(event) => set("leaveOverridesBusinessTrip", event.target.checked)}
+            />
+          </Row>
+          <Row label="Đơn xin nghỉ Không lương vào ngày lễ thì sẽ không ghi nhận công lễ" hint="Khi bật, nếu nhân sự phân ca hành chính có đơn xin nghỉ không tính công phủ hết ca vào ngày nghỉ lễ thì hệ thống không ghi nhận công lễ cho ngày đó mà tính theo đơn xin nghỉ (giống ca kíp). Đơn nghỉ chỉ một phần ca hoặc đơn nghỉ có tính công vẫn giữ công lễ như cũ">
+            <FormSwitch
+              checked={policy.unpaidLeaveCancelsHoliday ?? false}
+              className="system-settings-switch"
+              label={<span className="sr-only">Đơn xin nghỉ Không lương vào ngày lễ thì sẽ không ghi nhận công lễ</span>}
+              onChange={(event) => set("unpaidLeaveCancelsHoliday", event.target.checked)}
+            />
+          </Row>
         </section>
 
         <section className="system-settings-card" aria-labelledby="policy-reminder">

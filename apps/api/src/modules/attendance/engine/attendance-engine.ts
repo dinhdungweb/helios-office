@@ -44,6 +44,8 @@ export type EnginePolicy = {
   holidayPaid: boolean;
   // AT-28: "minute" ignores the seconds of a punch (1Office's default); "second" counts them.
   lateEarlyUnit: "minute" | "second";
+  // AT-56: unpaid leave covering the whole shift on a holiday replaces the holiday credit.
+  unpaidLeaveCancelsHoliday?: boolean;
 };
 
 export type EngineHoliday = { type: HolidayType; paid: boolean };
@@ -284,7 +286,13 @@ export function calculateDay(input: DayInput): DayResult | null {
   base.scheduledEnd = new Date(schedule.end);
 
   const isHoliday = holiday !== null && holiday.type !== "compensatory_workday";
-  const paidHoliday = isHoliday && holiday!.paid && (holiday!.type === "company_off" || policy.holidayPaid);
+  // AT-56: the day then counts by the leave, as on any working day.
+  const leave = input.leave ?? null;
+  const holidayCancelled = isHoliday && policy.unpaidLeaveCancelsHoliday === true && leave !== null &&
+    leave.paidUnits <= 0 && leave.unpaidUnits >= shift.workUnits - 0.001;
+  if (holidayCancelled) flags.push("holiday_unpaid_leave");
+  const countsAsHoliday = isHoliday && !holidayCancelled;
+  const paidHoliday = countsAsHoliday && holiday!.paid && (holiday!.type === "company_off" || policy.holidayPaid);
   if (paidHoliday) base.paidLeaveUnits = shift.workUnits;
 
   // 3–4. Check-in and check-out (manual punches replace recorded ones).
@@ -321,7 +329,7 @@ export function calculateDay(input: DayInput): DayResult | null {
 
   // 10. Nothing recorded on a scheduled day.
   if (checkIn === null && checkOut === null) {
-    base.status = isHoliday ? "holiday" : "absent";
+    base.status = countsAsHoliday ? "holiday" : "absent";
     return finish(base);
   }
 

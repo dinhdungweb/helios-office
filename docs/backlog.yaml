@@ -1104,15 +1104,15 @@ modules:
         title: Ưu tiên tính theo đơn xin nghỉ khi trùng ngày với đơn công tác
         phase: 9
         ui: /user/attendance/settings/timekeeping
-        status: todo
-        note: "Trial Cài đặt → Chấm công (đối chiếu 10/12, làm sau bước 5). Trial: khi bật, có đơn công tác và thêm đơn xin nghỉ cùng ngày thì tính công theo đơn nghỉ, không ghi nhận công công tác ngày đó; chỉ áp dụng khi không cho xin nghỉ theo giờ."
+        status: done
+        note: "Trial Cài đặt → Chấm công (đối chiếu 11/12; Trial mặc định TẮT). AttendancePolicy.leaveOverridesBusinessTrip: bật = ngày có đơn nghỉ thuộc loại nghỉ không theo giờ (LeaveType.minUnit ≠ hour) thì bỏ cửa sổ công tác của ngày đó (dropTripsUnderLeave), công tính theo đơn nghỉ và chấm công thực. QA 11/12 (script recalculate): công tác cả ngày + nghỉ không lương 0,5: tắt = 0,5 công + 480 phút; bật = 0 công, vắng nửa còn lại."
         depends: [AT-41]
       - id: AT-56
         title: Đơn xin nghỉ không lương vào ngày lễ thì không ghi nhận công lễ
         phase: 9
         ui: /user/attendance/settings/timekeeping
-        status: todo
-        note: "Trial Cài đặt → Chấm công (đối chiếu 10/12, làm sau bước 5). Trial: khi bật, nhân sự ca hành chính có đơn nghỉ không tính công phủ hết ca vào ngày lễ thì không ghi nhận công lễ mà tính theo đơn nghỉ; đơn nghỉ một phần ca hoặc nghỉ có tính công vẫn giữ công lễ."
+        status: done
+        note: "Trial Cài đặt → Chấm công (đối chiếu 11/12; Trial mặc định TẮT). AttendancePolicy.unpaidLeaveCancelsHoliday: bật = đơn nghỉ không lương được tính cả ngày lễ của ca hành chính (LeaveScheduleService holidayShifts) và engine bỏ công lễ khi nghỉ không lương phủ hết ca (cờ holiday_unpaid_leave, trạng thái leave); nghỉ một phần ca hoặc nghỉ có lương giữ công lễ. Đơn đã duyệt trước khi bật không tự thêm ngày lễ. QA 11/12: ngày lễ + nghỉ không lương 1 công: tắt = holiday 1 công lễ; bật = leave, 0."
         depends: [AT-41]
 
 

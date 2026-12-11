@@ -26,7 +26,8 @@ const policy: CalcPolicy = {
   overnightSplit: "none",
   continuousShiftMaxDays: 0,
   shiftGapExemptMinutes: 0,
-  outsidePunchGaps: false
+  outsidePunchGaps: false,
+  unpaidLeaveCancelsHoliday: false
 };
 
 const shift = (id: string, startMinute: number, endMinute: number, extra: Partial<CalcShift> = {}): CalcShift => ({
@@ -416,5 +417,26 @@ describe("automatic attendance configured directly on shift",()=>{
     expect(days.get("2026-10-21")).toMatchObject({punchCount:0,result:{workUnits:1,workedMinutes:480}});
     expect(days.get("2026-10-22")?.result?.flags).not.toContain("scheduled_auto_attendance");
     expect(days.get("2026-10-22")?.result?.workUnits).toBe(0);
+  });
+});
+
+// AT-56: "Đơn xin nghỉ Không lương vào ngày lễ thì sẽ không ghi nhận công lễ".
+describe("calculateEmployeeDays with unpaid leave on a holiday (AT-56)", () => {
+  const holidays = new Map([["2026-10-21", { type: "holiday" as const, paid: true }]]);
+  const unpaid = (units: number) => new Map([["2026-10-21", { paidUnits: 0, unpaidUnits: units, windows: [] }]]);
+  const day = (days: ReturnType<typeof run>) => days.find((item) => item.workDate === "2026-10-21")!.result!;
+  it("keeps the holiday credit when off", () => {
+    expect(day(run({ holidays, leave: unpaid(1) }))).toMatchObject({ status: "holiday", paidLeaveUnits: 1, workUnits: 0 });
+  });
+  it("counts the day by the unpaid leave when it covers the whole shift", () => {
+    const result = day(run({ policy: { ...policy, unpaidLeaveCancelsHoliday: true }, holidays, leave: unpaid(1) }));
+    expect(result).toMatchObject({ status: "leave", paidLeaveUnits: 0, workUnits: 0 });
+    expect(result.flags).toContain("holiday_unpaid_leave");
+  });
+  it("keeps the holiday for part of the shift or paid leave", () => {
+    const on = { ...policy, unpaidLeaveCancelsHoliday: true };
+    expect(day(run({ policy: on, holidays, leave: unpaid(0.5) }))).toMatchObject({ status: "holiday", paidLeaveUnits: 1 });
+    const paid = new Map([["2026-10-21", { paidUnits: 1, unpaidUnits: 0, windows: [] }]]);
+    expect(day(run({ policy: on, holidays, leave: paid }))).toMatchObject({ status: "holiday" });
   });
 });

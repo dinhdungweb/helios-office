@@ -17,7 +17,9 @@ const asDate = (value: string) => new Date(`${value}T00:00:00.000Z`);
 // days off are free unless a shift was assigned on purpose.
 @Injectable()
 export class LeaveScheduleService {
-  async load(tx: Client, employeeId: string, from: string, to: string): Promise<(date: string) => LeaveDayShift | null> {
+  // AT-56: `holidayShifts` keeps the usual (administrative) shift on a holiday, so unpaid leave can
+  // cover it when the policy says such leave replaces the holiday.
+  async load(tx: Client, employeeId: string, from: string, to: string, options: { holidayShifts?: boolean } = {}): Promise<(date: string) => LeaveDayShift | null> {
     const [employee, assignments, holidays, policy, shifts] = await Promise.all([
       tx.employee.findUnique({ where: { id: employeeId }, select: { ...planPersonSelect, department: { select: { defaultShiftId: true } } } }),
       tx.shiftAssignment.findMany({ where: { employeeId, date: { gte: asDate(from), lte: asDate(to) } }, select: { date: true, shiftId: true, updatedAt: true } }),
@@ -40,7 +42,7 @@ export class LeaveScheduleService {
       const assignment = assignmentByDate.get(date);
       const holiday = holidayByDate.get(date);
       const plan = effectivePlanDay(plans, employee, date, localDate(Date.now(), timeZone), assignment, timeZone);
-      if (!assignment && !plan && holiday && holiday.type !== "compensatory_workday") return null;
+      if (!assignment && !plan && holiday && holiday.type !== "compensatory_workday" && !options.holidayShifts) return null;
 
       const resolved = resolveDayShift({
         date,

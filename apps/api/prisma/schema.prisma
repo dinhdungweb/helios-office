@@ -747,6 +747,12 @@ model AttendancePolicy {
   // AT-54 "Tự động lấy lương lưu động bằng lương chính của nhân sự": off = the mobile salary set in the
   // employee profile (EmployeeRoleSalary kind mobile), 0 when none.
   mobileSalaryFromMain         Boolean              @default(true)
+  // AT-55 "Ưu tiên tính theo đơn xin nghỉ khi trùng ngày với đơn công tác": a date with leave of a type
+  // not taken by the hour drops that date's business trip.
+  leaveOverridesBusinessTrip   Boolean              @default(false)
+  // AT-56 "Đơn xin nghỉ Không lương vào ngày lễ thì sẽ không ghi nhận công lễ": unpaid leave covering
+  // the whole shift on a holiday replaces the holiday credit (part-shift or paid leave keeps it).
+  unpaidLeaveCancelsHoliday    Boolean              @default(false)
   updatedAt                    DateTime             @updatedAt
 }
 

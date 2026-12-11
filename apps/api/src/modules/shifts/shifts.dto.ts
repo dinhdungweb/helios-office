@@ -464,4 +464,14 @@ export class UpdateAttendancePolicyDto {
   @IsOptional()
   @IsBoolean()
   mobileSalaryFromMain?: boolean;
+
+  @ApiPropertyOptional({ description: "Leave (not by the hour) on a date drops that date's business trip" })
+  @IsOptional()
+  @IsBoolean()
+  leaveOverridesBusinessTrip?: boolean;
+
+  @ApiPropertyOptional({ description: "Unpaid leave covering the whole shift on a holiday replaces the holiday credit" })
+  @IsOptional()
+  @IsBoolean()
+  unpaidLeaveCancelsHoliday?: boolean;
 }

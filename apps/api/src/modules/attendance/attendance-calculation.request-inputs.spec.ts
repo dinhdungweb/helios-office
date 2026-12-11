@@ -1,4 +1,4 @@
-import { toRequestInputs } from "./attendance-calculation.service";
+import { dropTripsUnderLeave, toRequestInputs } from "./attendance-calculation.service";
 
 it("counts paid and legacy overtime but excludes hours already converted to compensatory leave", () => {
   const shift = { type: "overtime", workDate: new Date("2026-12-01"), checkIn: new Date("2026-12-01T11:00:00Z"), checkOut: new Date("2026-12-01T13:00:00Z") };
@@ -38,5 +38,22 @@ describe("AT-53 Lấy thời gian đơn làm thêm (không yêu cầu chốt) đ
     const input = toRequestInputs([{ ...evening, paid: false }], { overtimePunchRequests: new Set(["ot-1"]) });
     expect(input.explanations.get("2025-01-01")).toHaveLength(2);
     expect(input.overtime.size).toBe(0);
+  });
+});
+
+describe("AT-55 Ưu tiên tính theo đơn xin nghỉ khi trùng ngày với đơn công tác", () => {
+  const trips = () => new Map([["2025-01-01", [{ start: null, end: null }]], ["2025-01-02", [{ start: null, end: null }]]]);
+  it("drops the trip of a date with leave not taken by the hour", () => {
+    const map = trips();
+    dropTripsUnderLeave(map, [{ type: "leave", workDate: new Date("2025-01-01"), sourceRequestId: "day-leave" }], new Set(["hour-leave"]));
+    expect([...map.keys()]).toEqual(["2025-01-02"]);
+  });
+  it("keeps the trip under hourly leave or other adjustments", () => {
+    const map = trips();
+    dropTripsUnderLeave(map, [
+      { type: "leave", workDate: new Date("2025-01-01"), sourceRequestId: "hour-leave" },
+      { type: "absence", workDate: new Date("2025-01-02"), sourceRequestId: "x" }
+    ], new Set(["hour-leave"]));
+    expect(map.size).toBe(2);
   });
 });
