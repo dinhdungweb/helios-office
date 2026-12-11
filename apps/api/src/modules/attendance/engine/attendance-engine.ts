@@ -24,6 +24,23 @@ export type EngineShift = {
   // Minutes that make the full shift (length − break for fixed shifts).
   requiredMinutes: number;
   workUnits: number;
+  // AT-30: the shift's work parts (minutes from its start) when it has several segments, or a break
+  // with mid-shift settings on; the gaps between parts are not work time.
+  parts?: Array<{ start: number; end: number; workUnits: number }> | null;
+  midShift?: MidShiftSettings | null;
+};
+
+// AT-30 1Office "Cài đặt giữa ca".
+export type MidShiftSettings = {
+  // Each part needs its own check-in and check-out.
+  punchRequired: boolean;
+  // Work in the gaps: "auto" counts it as overtime; otherwise it is outside the shift.
+  overtimeMode: "reject" | "auto" | "request";
+  // Late / early at the inner part boundaries count too.
+  lateEarly: boolean;
+  // Punch windows at the inner boundaries; null = the shift's own windows.
+  checkoutWindowMinutes: number | null;
+  checkinWindowMinutes: number | null;
 };
 
 // Company policy merged with the shift's overrides (shift-rules.resolveShiftRules).
@@ -237,9 +254,10 @@ export function calculateDay(input: DayInput): DayResult | null {
   const absences: Array<Interval & { counted: boolean }> = (input.absences ?? [])
     .map((item) => ({ start: item.start.getTime(), end: item.end.getTime(), counted: item.counted }))
     .filter((item) => item.end > item.start);
-  const finish = (result: DayResult) => {
-    result.overtimeMinutes = overtimeMinutes;
+  const finish = (result: DayResult, extraOvertime = 0) => {
+    result.overtimeMinutes = overtimeMinutes + extraOvertime;
     if (overtimeMinutes > 0) result.flags.push("overtime");
+    if (extraOvertime > 0) result.flags.push("mid_shift_overtime");
     applyLeave(result, input.leave ?? null, shift, policy, breakInterval);
     if (input.workRegime && shift?.type === "fixed" && result.checkIn && result.checkOut) {
       applyWorkRegime(result, input.workRegime);
@@ -294,6 +312,22 @@ export function calculateDay(input: DayInput): DayResult | null {
   const countsAsHoliday = isHoliday && !holidayCancelled;
   const paidHoliday = countsAsHoliday && holiday!.paid && (holiday!.type === "company_off" || policy.holidayPaid);
   if (paidHoliday) base.paidLeaveUnits = shift.workUnits;
+
+  // AT-30: a shift of several parts, counted part by part.
+  const manualPunches = !!manual && (manual.checkIn !== undefined || manual.checkOut !== undefined);
+  const mid = shift.midShift ?? null;
+  if (shift.type === "fixed" && shift.parts && shift.parts.length > 1 && !manualPunches && (punches.length > 1 || mid?.punchRequired)) {
+    const parts = shift.parts.map((part) => ({ start: schedule.start + part.start * MINUTE, end: schedule.start + part.end * MINUTE, workUnits: part.workUnits }));
+    breakInterval = { start: parts[0].end, end: parts[1].start };
+    const counted = absences.filter((item) => item.counted).map((item) => intersect(item, shiftInterval)).filter((item) => item.end > item.start);
+    if (punches.length === 0 && counted.length === 0) {
+      base.status = countsAsHoliday ? "holiday" : "absent";
+      return finish(base);
+    }
+    if (isHoliday) flags.push("worked_on_holiday");
+    const outcome = calculateParts(base, parts, punches, absences, counted, schedule.startDate, policy, mid);
+    return finish(base, outcome.extraOvertime);
+  }
 
   // 3–4. Check-in and check-out (manual punches replace recorded ones).
   let checkIn: number | null = null;
@@ -419,6 +453,126 @@ export function calculateDay(input: DayInput): DayResult | null {
   if (missing) base.status = missing;
 
   return finish(base);
+}
+
+type Part = Interval & { workUnits: number };
+
+// AT-30: the day of a shift made of parts. Late / early are measured at the first part's start and
+// the last part's end, and at every part boundary when the mid-shift late / early setting is on.
+function calculateParts(
+  base: DayResult,
+  parts: Part[],
+  punches: number[],
+  absences: Array<Interval & { counted: boolean }>,
+  counted: Interval[],
+  startDate: string,
+  policy: EnginePolicy,
+  mid: MidShiftSettings | null
+) {
+  const flags = base.flags;
+  const last = parts.length - 1;
+  const partUnits = new Array<number | null>(parts.length).fill(null);
+  let missing: AttendanceDayStatus | null = null;
+  let intervals: Interval[] = [];
+
+  if (punches.length > 0) {
+    base.checkIn = new Date(punches[0]);
+    base.checkOut = punches.length > 1 ? new Date(punches[punches.length - 1]) : null;
+  }
+
+  if (mid?.punchRequired) {
+    // Each punch goes to the part whose window holds it, the nearer one when windows overlap.
+    const assigned = assignPunches(
+      parts.map((part, index) => ({
+        workDate: String(index),
+        start: part.start,
+        end: part.end,
+        windowBeforeMinutes: index === 0 ? policy.punchWindowBeforeMinutes : mid.checkinWindowMinutes ?? policy.punchWindowBeforeMinutes,
+        windowAfterMinutes: index === last ? policy.punchWindowAfterMinutes : mid.checkoutWindowMinutes ?? policy.punchWindowAfterMinutes
+      })),
+      punches.map((time) => new Date(time))
+    );
+    parts.forEach((part, index) => {
+      const own = assigned.get(String(index))!.map((item) => item.getTime()).sort((a, b) => a - b);
+      if (own.length >= 2) {
+        intervals.push({ start: roundPunch(own[0], policy.roundingMinutes, "up"), end: roundPunch(own[own.length - 1], policy.roundingMinutes, "down") });
+        return;
+      }
+      if (own.length === 0) return;
+      const isIn = Math.abs(own[0] - part.start) <= Math.abs(own[0] - part.end);
+      if (policy.missingPunchMode === "scheduled") {
+        intervals.push(isIn ? { start: roundPunch(own[0], policy.roundingMinutes, "up"), end: part.end } : { start: part.start, end: roundPunch(own[0], policy.roundingMinutes, "down") });
+        if (!flags.includes("filled_from_schedule")) flags.push("filled_from_schedule");
+        return;
+      }
+      missing ??= isIn ? "missing_checkout" : "missing_checkin";
+      if (!flags.includes("missing_mid_punch")) flags.push("missing_mid_punch");
+      partUnits[index] = policy.missingPunchMode === "pending" ? 0 : part.workUnits * 0.5;
+    });
+    if (missing && policy.missingPunchMode === "pending") flags.push("needs_explanation");
+  } else if (policy.punchPairing === "pairs") {
+    for (let index = 0; index + 1 < punches.length; index += 2) intervals.push({ start: punches[index], end: punches[index + 1] });
+    if (punches.length % 2 === 1) flags.push("unpaired_punch");
+  } else if (punches.length > 1) {
+    intervals = [{ start: roundPunch(punches[0], policy.roundingMinutes, "up"), end: roundPunch(punches[punches.length - 1], policy.roundingMinutes, "down") }];
+  }
+
+  if (absences.length > 0) {
+    flags.push("absence");
+    intervals = subtractIntervals([...intervals, ...counted], absences.filter((item) => !item.counted));
+  }
+  intervals = unionIntervals(intervals);
+
+  const shiftInterval = { start: parts[0].start, end: parts[last].end };
+  const nights = nightIntervals(startDate, policy.timezone);
+  let worked = 0;
+  let night = 0;
+  let inShift = 0;
+  let total = 0;
+  for (const interval of intervals) {
+    total += interval.end - interval.start;
+    inShift += overlap(interval, shiftInterval);
+    for (const part of parts) {
+      const inside = intersect(interval, part);
+      if (inside.end <= inside.start) continue;
+      worked += inside.end - inside.start;
+      for (const window of nights) night += overlap(inside, window);
+    }
+  }
+  const gapWorked = minutes(inShift - worked);
+  base.workedMinutes = minutes(worked);
+  base.nightMinutes = minutes(night);
+  const autoOvertime = mid?.overtimeMode === "auto";
+  base.outsideShiftMinutes = policy.outsideShiftMode === "record" ? minutes(total - inShift) + (autoOvertime ? 0 : gapWorked) : 0;
+
+  // Units part by part: what was worked of each part, or the whole part when presence counts.
+  let units = 0;
+  const lateAt: number[] = [];
+  const earlyAt: number[] = [];
+  parts.forEach((part, index) => {
+    const pieces = intervals.map((interval) => intersect(interval, part)).filter((item) => item.end > item.start);
+    const partWorked = pieces.reduce((sum, item) => sum + item.end - item.start, 0);
+    if (partUnits[index] !== null) units += partUnits[index]!;
+    else if (partWorked > 0) units += policy.workUnitMode === "presence" ? part.workUnits : part.workUnits * Math.min(1, partWorked / (part.end - part.start));
+    if (pieces.length === 0) return;
+    lateAt[index] = pieces[0].start - part.start;
+    earlyAt[index] = part.end - pieces[pieces.length - 1].end;
+  });
+  base.workUnits = roundTo(units, policy.workUnitRoundingHundredths);
+
+  // By minute, 08:00:59 is on time; by second, any second late counts as a minute.
+  const lateMinutesOf = (ms: number) => (policy.lateEarlyUnit === "second" ? Math.ceil(ms / MINUTE) : Math.floor(ms / MINUTE));
+  const counts = (index: number, edge: "late" | "early") => mid?.lateEarly || (edge === "late" ? index === 0 : index === last);
+  const late = lateAt.reduce((sum, ms, index) => sum + (ms !== undefined && counts(index, "late") ? lateMinutesOf(Math.max(0, ms)) : 0), 0);
+  const early = earlyAt.reduce((sum, ms, index) => sum + (ms !== undefined && counts(index, "early") ? Math.ceil(Math.max(0, ms) / MINUTE) : 0), 0);
+  base.lateMinutes = late <= policy.lateGraceMinutes ? 0 : policy.lateCountMode === "excess" ? late - policy.lateGraceMinutes : late;
+  base.earlyMinutes = early <= policy.earlyGraceMinutes ? 0 : policy.lateCountMode === "excess" ? early - policy.earlyGraceMinutes : early;
+  if (absences.length > 0) forgiveInside(base, absences, { start: parts[0].end, end: parts[1].start });
+
+  base.status = missing ?? (base.lateMinutes > 0 && base.earlyMinutes > 0 ? "late_and_early" : base.lateMinutes > 0 ? "late" : base.earlyMinutes > 0 ? "early_leave" : "on_time");
+  // Punches that fall in no part's window: nothing worked.
+  if (!missing && intervals.length === 0) base.status = "absent";
+  return { extraOvertime: autoOvertime ? gapWorked : 0 };
 }
 
 function applyWorkRegime(result: DayResult, allowance: WorkRegimeAllowance) {

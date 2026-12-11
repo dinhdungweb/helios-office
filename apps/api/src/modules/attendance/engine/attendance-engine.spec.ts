@@ -287,3 +287,60 @@ describe("calculateDay — approved time out and overtime", () => {
     expect(day({ times: ["08:00", "17:00"], absences: [out("14:00", "16:00", false)], manual: { workUnits: 1 } })).toMatchObject({ workUnits: 1 });
   });
 });
+
+describe("calculateDay — multi-segment shifts and mid-shift settings (AT-30)", () => {
+  // 08:00–12:00 (0.5 công) and 13:30–17:30 (0.5 công).
+  const SPLIT: EngineShift = {
+    id: "nk", type: "fixed", startMinute: 480, endMinute: 1050, breakStartMinute: null, breakEndMinute: null, requiredMinutes: 480, workUnits: 1,
+    parts: [{ start: 0, end: 240, workUnits: 0.5 }, { start: 330, end: 570, workUnits: 0.5 }],
+    midShift: { punchRequired: false, overtimeMode: "reject", lateEarly: false, checkoutWindowMinutes: null, checkinWindowMinutes: null }
+  };
+  const split = (times: string[], midShift: Partial<NonNullable<EngineShift["midShift"]>> = {}) =>
+    day({ shift: { ...SPLIT, midShift: { ...SPLIT.midShift!, ...midShift } }, times });
+
+  it("counts only the segments; the gap worked is outside the shift", () => {
+    expect(split(["08:00", "17:30"])).toMatchObject({ workedMinutes: 480, workUnits: 1, outsideShiftMinutes: 90, overtimeMinutes: 0, status: "on_time" });
+  });
+
+  it("counts work in the gap as overtime when set to Tự động tính", () => {
+    const result = split(["08:00", "17:30"], { overtimeMode: "auto" });
+    expect(result).toMatchObject({ workedMinutes: 480, workUnits: 1, outsideShiftMinutes: 0, overtimeMinutes: 90 });
+    expect(result.flags).toContain("mid_shift_overtime");
+  });
+
+  it("needs a punch pair in each segment when Bắt buộc chốt giữa ca is on", () => {
+    expect(split(["08:00", "12:00", "13:30", "17:30"], { punchRequired: true })).toMatchObject({ workedMinutes: 480, workUnits: 1, status: "on_time" });
+    const result = split(["08:00", "12:00", "17:30"], { punchRequired: true });
+    expect(result).toMatchObject({ workUnits: 0.5, status: "missing_checkin" });
+    expect(result.flags).toEqual(expect.arrayContaining(["missing_mid_punch", "needs_explanation"]));
+  });
+
+  it("counts late / early at the inner boundaries only when that setting is on", () => {
+    const times = ["08:00", "12:00", "13:45", "17:30"];
+    expect(split(times, { punchRequired: true })).toMatchObject({ lateMinutes: 0, workUnits: 0.97, status: "on_time" });
+    expect(split(times, { punchRequired: true, lateEarly: true })).toMatchObject({ lateMinutes: 15, workUnits: 0.97, status: "late" });
+  });
+
+  it("uses the mid-shift windows for the inner punches", () => {
+    // Out at 12:40 is 40' past the first segment: outside a 30' window it belongs to nobody.
+    const result = split(["08:00", "12:40", "13:30", "17:30"], { punchRequired: true, checkoutWindowMinutes: 30, checkinWindowMinutes: 30 });
+    expect(result).toMatchObject({ status: "missing_checkout", workUnits: 0.5 });
+  });
+});
+
+describe("engineShiftFor — parts (AT-30)", () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { engineShiftFor } = require("./employee-days") as typeof import("./employee-days");
+  const base = { id: "s", code: "S", type: "fixed" as const, startMinute: 480, endMinute: 1020, breakStartMinute: 720, breakEndMinute: 780, requiredMinutes: null, lateGraceMinutes: null, earlyGraceMinutes: null, lateCountMode: null, missingPunchMode: null, punchWindowBeforeMinutes: null, punchWindowAfterMinutes: null, autoDetect: false, applyDepartmentIds: [], applyPositionIds: [], workUnits: 1 };
+
+  it("keeps a plain break shift whole, and cuts it at the break when a mid-shift setting is on", () => {
+    expect(engineShiftFor(base).parts).toBeUndefined();
+    expect(engineShiftFor({ ...base, midShiftPunchRequired: true }).parts).toEqual([{ start: 0, end: 240, workUnits: 0.5 }, { start: 300, end: 540, workUnits: 0.5 }]);
+  });
+
+  it("lays out segments, past midnight too", () => {
+    const shift = engineShiftFor({ ...base, startMinute: 1320, endMinute: 360, segments: [{ startMinute: 1320, endMinute: 120, workUnits: 0.5 }, { startMinute: 150, endMinute: 360, workUnits: 0.5 }] });
+    expect(shift.parts).toEqual([{ start: 0, end: 240, workUnits: 0.5 }, { start: 270, end: 480, workUnits: 0.5 }]);
+    expect(shift.requiredMinutes).toBe(450);
+  });
+});

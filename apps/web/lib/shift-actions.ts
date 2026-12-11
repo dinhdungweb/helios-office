@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
-import { timeToMinute, type AttendancePolicy, type BulkAssignInput, type BulkAssignSummary, type RecalcJob, type StandardRulePayload } from "@/lib/shift-format";
+import { timeToMinute, type AttendancePolicy, type MidShiftOvertimeMode, type BulkAssignInput, type BulkAssignSummary, type RecalcJob, type StandardRulePayload } from "@/lib/shift-format";
 
 export type ShiftActionResult = { ok: true } | { ok: false; error: string };
 export type ShiftDataResult<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -64,12 +64,32 @@ function optionalChoice<T extends string>(formData: FormData, key: string) {
   return value === "" ? null : (value as T);
 }
 
+function readSegments(raw: string) {
+  let rows: Array<{ start: string; end: string; units: string }>;
+  try {
+    rows = JSON.parse(raw || "[]");
+  } catch {
+    throw new Error("Danh sách khoảng làm việc không hợp lệ.");
+  }
+  if (!Array.isArray(rows) || rows.length < 2) throw new Error("Ca nhiều khoảng làm việc cần ít nhất 2 khoảng.");
+  return rows.map((row, index) => {
+    const startMinute = timeToMinute(String(row.start ?? ""));
+    const endMinute = timeToMinute(String(row.end ?? ""));
+    const workUnits = Number(row.units);
+    if (startMinute === null || endMinute === null) throw new Error(`Khoảng ${index + 1}: nhập Từ giờ và Đến giờ.`);
+    if (!(workUnits > 0)) throw new Error(`Khoảng ${index + 1}: nhập Số công.`);
+    return { startMinute, endMinute, workUnits };
+  });
+}
+
 // One form posts both create and edit; an empty shiftId means create.
 export async function saveShiftAction(_state: ShiftActionResult | null, formData: FormData): Promise<ShiftActionResult> {
   try {
-    const type = text(formData, "type") === "flexible" ? "flexible" : "fixed";
-    const startMinute = optionalTime(formData, "start", "Giờ vào");
-    const endMinute = optionalTime(formData, "end", "Giờ ra");
+    // AT-30: a multi-segment shift sends its segments; its start / end are the first and last times.
+    const segments = formData.get("multiSegment") === "on" ? readSegments(text(formData, "segments")) : null;
+    const type = segments ? "fixed" : text(formData, "type") === "flexible" ? "flexible" : "fixed";
+    const startMinute = segments ? segments[0].startMinute : optionalTime(formData, "start", "Giờ vào");
+    const endMinute = segments ? segments[segments.length - 1].endMinute : optionalTime(formData, "end", "Giờ ra");
     if (startMinute === null || endMinute === null) throw new Error("Nhập giờ vào và giờ ra.");
 
     const requiredHours = text(formData, "requiredHours");
@@ -80,10 +100,16 @@ export async function saveShiftAction(_state: ShiftActionResult | null, formData
       color: text(formData, "color") || null,
       startMinute,
       endMinute,
-      breakStartMinute: optionalTime(formData, "breakStart", "Giờ bắt đầu nghỉ"),
-      breakEndMinute: optionalTime(formData, "breakEnd", "Giờ kết thúc nghỉ"),
+      breakStartMinute: segments ? null : optionalTime(formData, "breakStart", "Giờ bắt đầu nghỉ"),
+      breakEndMinute: segments ? null : optionalTime(formData, "breakEnd", "Giờ kết thúc nghỉ"),
       requiredMinutes: type === "flexible" && requiredHours ? Math.round(Number(requiredHours) * 60) : null,
-      workUnits: Number(text(formData, "workUnits") || "1"),
+      workUnits: segments ? Math.round(segments.reduce((sum, item) => sum + item.workUnits, 0) * 100) / 100 : Number(text(formData, "workUnits") || "1"),
+      segments,
+      midShiftPunchRequired: formData.get("midShiftPunchRequired") === "on",
+      midShiftOvertimeMode: optionalChoice<MidShiftOvertimeMode>(formData, "midShiftOvertimeMode") ?? "reject",
+      midShiftLateEarly: formData.get("midShiftLateEarly") === "on",
+      midShiftCheckoutWindowMinutes: optionalInt(formData, "midShiftCheckoutWindowMinutes"),
+      midShiftCheckinWindowMinutes: optionalInt(formData, "midShiftCheckinWindowMinutes"),
       lateGraceMinutes: optionalInt(formData, "lateGraceMinutes"),
       earlyGraceMinutes: optionalInt(formData, "earlyGraceMinutes"),
       lateCountMode: optionalChoice(formData, "lateCountMode"),

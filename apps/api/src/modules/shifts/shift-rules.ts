@@ -11,6 +11,7 @@ import type {
 // means the shift ends the next day.
 
 export const MINUTES_PER_DAY = 1440;
+const isMinute = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) < MINUTES_PER_DAY;
 
 export type ShiftTimes = {
   type: ShiftType;
@@ -19,7 +20,51 @@ export type ShiftTimes = {
   breakStartMinute?: number | null;
   breakEndMinute?: number | null;
   requiredMinutes?: number | null;
+  segments?: unknown;
 };
+
+// AT-30 (1Office "Nhiều khoảng làm việc"): a shift made of several work segments.
+export type ShiftSegment = { startMinute: number; endMinute: number; workUnits: number };
+// A segment placed on the shift's time line: minutes from the shift start.
+export type SegmentSpan = { start: number; end: number; workUnits: number };
+
+export const MID_SHIFT_OVERTIME_MODES = ["reject", "auto", "request"] as const;
+export type MidShiftOvertimeMode = (typeof MID_SHIFT_OVERTIME_MODES)[number];
+
+// The stored list, when it is a usable list of segments (two or more); null otherwise.
+export function readSegments(value: unknown): ShiftSegment[] | null {
+  if (!Array.isArray(value) || value.length < 2) return null;
+  const list = value.filter((item): item is ShiftSegment => !!item && typeof item === "object" && isMinute((item as ShiftSegment).startMinute) && isMinute((item as ShiftSegment).endMinute) && typeof (item as ShiftSegment).workUnits === "number");
+  return list.length === value.length ? list : null;
+}
+
+// Segments laid out from the first start: each time follows the previous one, past midnight when needed.
+export function segmentSpans(segments: ShiftSegment[]): SegmentSpan[] {
+  const origin = segments[0].startMinute;
+  let cursor = 0;
+  return segments.map((segment, index) => {
+    const start = index === 0 ? 0 : cursor + ((segment.startMinute - (origin + cursor)) % MINUTES_PER_DAY + MINUTES_PER_DAY) % MINUTES_PER_DAY;
+    const end = start + (((segment.endMinute - segment.startMinute) % MINUTES_PER_DAY) + MINUTES_PER_DAY) % MINUTES_PER_DAY;
+    cursor = end;
+    return { start, end, workUnits: segment.workUnits };
+  });
+}
+
+export function validateSegments(segments: ShiftSegment[]) {
+  const errors: string[] = [];
+  if (segments.length < 2) return ["Ca nhiều khoảng làm việc cần ít nhất 2 khoảng."];
+  if (segments.length > 6) errors.push("Ca chỉ có tối đa 6 khoảng làm việc.");
+  for (const [index, segment] of segments.entries()) {
+    if (!isMinute(segment.startMinute) || !isMinute(segment.endMinute)) return [`Khoảng ${index + 1}: giờ phải nằm trong 00:00–23:59.`];
+    if (segment.startMinute === segment.endMinute) errors.push(`Khoảng ${index + 1}: Từ giờ và Đến giờ không được trùng nhau.`);
+    if (!(segment.workUnits > 0 && segment.workUnits <= 3)) errors.push(`Khoảng ${index + 1}: số công từ 0,01 đến 3.`);
+  }
+  // Laid out in order, a segment that starts before the previous one ends wraps to the next day and the
+  // whole run passes 24 hours: that is how overlapping or out-of-order segments show up.
+  const spans = segmentSpans(segments);
+  if (spans[spans.length - 1].end >= MINUTES_PER_DAY) errors.push("Các khoảng phải nối tiếp nhau theo thứ tự và cả ca dưới 24 giờ.");
+  return errors;
+}
 
 export function isOvernight(startMinute: number, endMinute: number) {
   return endMinute <= startMinute;
@@ -43,14 +88,14 @@ export function breakLengthMinutes(shift: ShiftTimes) {
 // amount for flexible ones.
 export function requiredMinutesFor(shift: ShiftTimes) {
   if (shift.type === "flexible") return shift.requiredMinutes ?? 0;
+  const segments = readSegments(shift.segments);
+  if (segments) return segmentSpans(segments).reduce((sum, span) => sum + span.end - span.start, 0);
   return shiftLengthMinutes(shift.startMinute, shift.endMinute) - breakLengthMinutes(shift);
 }
 
 export function formatMinute(minute: number) {
   return `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 }
-
-const isMinute = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) < MINUTES_PER_DAY;
 
 // Problems with a shift's times, in the words shown to HR; empty when the shift is valid.
 export function validateShiftTimes(shift: ShiftTimes) {

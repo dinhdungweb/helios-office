@@ -26,14 +26,23 @@ import {
   MaxLength,
   Min,
   MinLength,
-  ValidateIf
+  ValidateIf,
+  ValidateNested
 } from "class-validator";
+import { MID_SHIFT_OVERTIME_MODES, type MidShiftOvertimeMode } from "./shift-rules";
 import { HOLIDAY_CREATE_SCOPES, type HolidayCreateScope } from "./holiday-create-access";
 
 export const TIMESHEET_SPLITS = ["department_position", "contract", "salary"] as const;
 export const TIMESHEET_DISPLAYS = ["total_units", "total_hours", "total_minutes", "shift_units", "shift_hours", "shift_minutes"] as const;
 
 // Times are minutes after midnight (0–1439) in the company time zone; the web converts HH:MM.
+
+// AT-30: one work segment of a multi-segment shift ("Nhiều khoảng làm việc").
+export class ShiftSegmentDto {
+  @ApiProperty({ example: 480 }) @IsInt() @Min(0) @Max(1439) startMinute!: number;
+  @ApiProperty({ example: 720 }) @IsInt() @Min(0) @Max(1439) endMinute!: number;
+  @ApiProperty({ example: 0.5 }) @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.01) @Max(3) workUnits!: number;
+}
 
 export class CreateShiftDto {
   @ApiProperty({ example: "HC" })
@@ -186,6 +195,23 @@ export class CreateShiftDto {
   @ArrayMaxSize(200)
   @IsString({ each: true })
   locationIds?: string[];
+
+  // AT-30: two or more segments make a multi-segment shift (fixed): its start / end / units follow them.
+  @ApiPropertyOptional({ type: [ShiftSegmentDto], nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsArray()
+  @ArrayMaxSize(6)
+  @ValidateNested({ each: true })
+  @Type(() => ShiftSegmentDto)
+  segments?: ShiftSegmentDto[] | null;
+
+  // AT-30 "Cài đặt giữa ca".
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() midShiftPunchRequired?: boolean;
+  @ApiPropertyOptional({ enum: MID_SHIFT_OVERTIME_MODES }) @IsOptional() @IsIn(MID_SHIFT_OVERTIME_MODES) midShiftOvertimeMode?: MidShiftOvertimeMode;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() midShiftLateEarly?: boolean;
+  @ApiPropertyOptional({ nullable: true }) @IsOptional() @ValidateIf((_, value) => value !== null) @IsInt() @Min(0) @Max(720) midShiftCheckoutWindowMinutes?: number | null;
+  @ApiPropertyOptional({ nullable: true }) @IsOptional() @ValidateIf((_, value) => value !== null) @IsInt() @Min(0) @Max(720) midShiftCheckinWindowMinutes?: number | null;
 }
 
 export class UpdateShiftDto extends PartialType(CreateShiftDto) {}

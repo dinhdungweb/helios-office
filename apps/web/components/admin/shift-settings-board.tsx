@@ -4,14 +4,84 @@ import { useActionState, useEffect, useRef, useState, useTransition } from "reac
 import { useRouter } from "next/navigation";
 import { ModalDialog, StateBlock } from "@/components/ui/primitives";
 import { archiveShiftAction, deleteShiftAction, restoreShiftAction, saveShiftAction, type ShiftActionResult } from "@/lib/shift-actions";
-import { minuteToTime, type AttendancePolicy, type ShiftRecord, type ShiftSettingsData } from "@/lib/shift-format";
-import { Plus } from "@/lib/icons";
+import { minuteToTime, timeToMinute, type AttendancePolicy, type ShiftRecord, type ShiftSettingsData } from "@/lib/shift-format";
+import { Plus, X } from "@/lib/icons";
 import styles from "./shift-settings-board.module.css";
 
 const LATE_MODE_LABELS = { full: "Tính toàn bộ phút", excess: "Chỉ tính phần vượt ngưỡng" } as const;
 const MISSING_LABELS = { pending: "0 công, chờ giải trình", half: "Nửa công", scheduled: "Lấy giờ chuẩn của ca" } as const;
 
 type Target = { id: string; name: string };
+type SegmentRow = { start: string; end: string; units: string };
+
+const MID_OVERTIME_LABELS = { reject: "Không chấp nhận", auto: "Tự động tính", request: "Tính theo đơn làm thêm" } as const;
+
+function initialSegments(shift: ShiftRecord | null): SegmentRow[] {
+  if (shift?.segments?.length) return shift.segments.map((item) => ({ start: minuteToTime(item.startMinute), end: minuteToTime(item.endMinute), units: String(item.workUnits) }));
+  return [{ start: "08:00", end: "12:00", units: "0.5" }, { start: "13:30", end: "17:30", units: "0.5" }];
+}
+
+// Minutes of a row, and whether it ends the next day (Qua ngày), as 1Office shows them.
+function rowSpan(row: SegmentRow) {
+  const start = timeToMinute(row.start);
+  const end = timeToMinute(row.end);
+  if (start === null || end === null || start === end) return null;
+  return { minutes: (end - start + 1440) % 1440, overnight: end < start };
+}
+
+// AT-30 1Office "Nhiều khoảng làm việc": Từ giờ, Đến giờ, Qua ngày, Số giờ, Số công per row.
+function SegmentTable({ rows, onChange }: { rows: SegmentRow[]; onChange: (rows: SegmentRow[]) => void }) {
+  const set = (index: number, patch: Partial<SegmentRow>) => onChange(rows.map((row, at) => (at === index ? { ...row, ...patch } : row)));
+  const hours = rows.reduce((sum, row) => sum + (rowSpan(row)?.minutes ?? 0), 0) / 60;
+  const units = rows.reduce((sum, row) => sum + (Number(row.units) || 0), 0);
+  return (
+    <div className="shift-segments">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Từ giờ *</th>
+            <th scope="col">Đến giờ *</th>
+            <th scope="col">Qua ngày</th>
+            <th scope="col">Số giờ</th>
+            <th scope="col">Số công *</th>
+            <th scope="col"><span className="sr-only">Xoá</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, index) => {
+            const span = rowSpan(row);
+            return (
+              <tr key={index}>
+                <td><input aria-label={`Từ giờ khoảng ${index + 1}`} required type="time" value={row.start} onChange={(event) => set(index, { start: event.target.value })} /></td>
+                <td><input aria-label={`Đến giờ khoảng ${index + 1}`} required type="time" value={row.end} onChange={(event) => set(index, { end: event.target.value })} /></td>
+                <td>{span?.overnight ? "Có" : "Không"}</td>
+                <td>{span ? Math.round((span.minutes / 60) * 100) / 100 : ""}</td>
+                <td><input aria-label={`Số công khoảng ${index + 1}`} max="3" min="0.01" required step="0.01" type="number" value={row.units} onChange={(event) => set(index, { units: event.target.value })} /></td>
+                <td>
+                  <button aria-label={`Xoá khoảng ${index + 1}`} className="shift-segment-remove" disabled={rows.length <= 2} type="button" onClick={() => onChange(rows.filter((_, at) => at !== index))}>
+                    <X aria-hidden="true" size={14} />
+                  </button>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colSpan={3}>
+              <button className="shift-segment-add" disabled={rows.length >= 6} type="button" onClick={() => onChange([...rows, { start: rows[rows.length - 1]?.end ?? "08:00", end: "", units: "0.5" }])}>
+                <Plus aria-hidden="true" size={14} /> Thêm khoảng
+              </button>
+            </td>
+            <td><strong>Tổng: {Math.round(hours * 100) / 100}</strong></td>
+            <td><strong>{Math.round(units * 100) / 100}</strong></td>
+            <td />
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  );
+}
 
 // AT-29: ticked groups the detected shift applies to; none ticked means everyone.
 function TargetList({ name, label, note = "không chọn = tất cả", options, selected }: { name: string; label: string; note?: string; options: Target[]; selected: string[] }) {
@@ -52,6 +122,8 @@ function ShiftDialog({
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const [state, formAction, isPending] = useActionState(saveShiftAction, null);
   const [type, setType] = useState(shift?.type ?? "fixed");
+  const [multi, setMulti] = useState(Boolean(shift?.segments?.length));
+  const [segments, setSegments] = useState<SegmentRow[]>(() => initialSegments(shift));
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -81,9 +153,13 @@ function ShiftDialog({
             <span>Tên ca *</span>
             <input defaultValue={shift?.name} minLength={2} name="name" placeholder="VD: Ca đêm" required />
           </label>
+          <label className="shift-auto-toggle shift-dialog-wide">
+            <input checked={multi} name="multiSegment" type="checkbox" onChange={(event) => { setMulti(event.target.checked); if (event.target.checked) setType("fixed"); }} />
+            <span><strong>Nhiều khoảng làm việc</strong><small>Ca gồm nhiều khoảng, mỗi khoảng có số công riêng; thời gian giữa các khoảng không tính công.</small></span>
+          </label>
           <label className="account-dialog-field">
             <span>Loại ca</span>
-            <select name="type" value={type} onChange={(event) => setType(event.target.value as typeof type)}>
+            <select disabled={multi} name="type" value={type} onChange={(event) => setType(event.target.value as typeof type)}>
               <option value="fixed">Cố định (giờ vào/ra cố định)</option>
               <option value="flexible">Linh hoạt (đủ số giờ trong khung)</option>
             </select>
@@ -92,6 +168,12 @@ function ShiftDialog({
             <span>Màu trên lịch</span>
             <input defaultValue={shift?.color ?? "#2563eb"} name="color" type="color" />
           </label>
+          {multi ? (
+            <div className="shift-dialog-wide">
+              <input name="segments" type="hidden" value={JSON.stringify(segments)} />
+              <SegmentTable rows={segments} onChange={setSegments} />
+            </div>
+          ) : (<>
           <label className="account-dialog-field">
             <span>{type === "flexible" ? "Khung từ *" : "Giờ vào *"}</span>
             <input defaultValue={minuteToTime(shift?.startMinute ?? 480)} name="start" required type="time" />
@@ -118,7 +200,40 @@ function ShiftDialog({
             <span>Số công khi đủ giờ</span>
             <input defaultValue={shift?.workUnits ?? 1} max="3" min="0.25" name="workUnits" step="0.25" type="number" />
           </label>
+          </>)}
         </div>
+
+        <details className="shift-dialog-overrides" open={Boolean(shift && (shift.midShiftPunchRequired || shift.midShiftLateEarly || (shift.midShiftOvertimeMode ?? "reject") !== "reject"))}>
+          <summary>Cài đặt giữa ca</summary>
+          <p className="shift-dialog-note">Áp dụng cho ca nhiều khoảng làm việc, hoặc ca có giờ nghỉ (khoảng trước và sau giờ nghỉ).</p>
+          <label className="shift-auto-toggle">
+            <input defaultChecked={shift?.midShiftPunchRequired ?? false} name="midShiftPunchRequired" type="checkbox" />
+            <span><strong>Bắt buộc chốt giữa ca</strong><small>Mỗi khoảng cần chấm vào và chấm ra riêng; thiếu chấm ở khoảng nào thì khoảng đó tính như quên chấm.</small></span>
+          </label>
+          <fieldset className="shift-mid-overtime">
+            <legend>Giờ làm thêm giữa ca</legend>
+            {(Object.keys(MID_OVERTIME_LABELS) as Array<keyof typeof MID_OVERTIME_LABELS>).map((mode) => (
+              <label key={mode}>
+                <input defaultChecked={(shift?.midShiftOvertimeMode ?? "reject") === mode} name="midShiftOvertimeMode" type="radio" value={mode} />
+                {MID_OVERTIME_LABELS[mode]}
+              </label>
+            ))}
+          </fieldset>
+          <label className="shift-auto-toggle">
+            <input defaultChecked={shift?.midShiftLateEarly ?? false} name="midShiftLateEarly" type="checkbox" />
+            <span><strong>Tính thời gian đi muộn, về sớm giữa ca</strong><small>Phút đi muộn, về sớm ở giữa ca được cộng vào thời gian đi muộn, về sớm của cả ca.</small></span>
+          </label>
+          <div className="shift-dialog-grid">
+            <label className="account-dialog-field">
+              <span>Check out cuối ca đầu (phút)</span>
+              <input defaultValue={shift?.midShiftCheckoutWindowMinutes ?? ""} max="720" min="0" name="midShiftCheckoutWindowMinutes" placeholder="Trống = theo cả ca" type="number" />
+            </label>
+            <label className="account-dialog-field">
+              <span>Check in đầu ca sau (phút)</span>
+              <input defaultValue={shift?.midShiftCheckinWindowMinutes ?? ""} max="720" min="0" name="midShiftCheckinWindowMinutes" placeholder="Trống = theo cả ca" type="number" />
+            </label>
+          </div>
+        </details>
 
         <details className="shift-dialog-overrides" open={Boolean(shift && (shift.lateGraceMinutes !== null || shift.earlyGraceMinutes !== null || shift.lateCountMode || shift.missingPunchMode))}>
           <summary>Quy tắc riêng của ca (để trống = theo chính sách chung)</summary>
@@ -271,6 +386,7 @@ export function ShiftSettingsBoard({ data }: { data: ShiftSettingsData }) {
                     {shift.usage.companyDefault ? <small className={styles.tag}>Mặc định công ty</small> : null}
                     {shift.usage.departmentDefaults > 0 ? <small className={styles.tag}>Mặc định {shift.usage.departmentDefaults} phòng ban</small> : null}
                     {shift.type === "flexible" ? <small className={styles.tag}>Linh hoạt</small> : null}
+                    {shift.segments?.length ? <small className={styles.tag} title={shift.segments.map((item) => `${minuteToTime(item.startMinute)}–${minuteToTime(item.endMinute)} (${item.workUnits} công)`).join(", ")}>{shift.segments.length} khoảng</small> : null}
                     {shift.endMinute <= shift.startMinute ? <small className={styles.tag}>Qua đêm</small> : null}
                     {shift.status === "archived" ? <small className={styles.tag}>Đã lưu trữ</small> : null}
                     {shift.autoDetect ? <small className={styles.tag} title="Nhận ca theo giờ chấm ở ngày chưa xếp ca">Tự nhận ca</small> : null}

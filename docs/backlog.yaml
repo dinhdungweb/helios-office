@@ -917,8 +917,9 @@ modules:
       - id: AT-30
         title: Ca nhiều khoảng làm việc, ca làm thêm cố định, cài đặt giữa ca
         phase: 9
-        status: todo
-        note: 1Office có, công ty hiện chưa dùng
+        ui: /user/attendance/settings/shifts
+        status: partial
+        note: "11/12 phần 1 xong theo Trial (Phân ca → Cài đặt → Tạo mới ca): bật Nhiều khoảng làm việc (2–6 khoảng Từ giờ/Đến giờ/Qua ngày/Số giờ/Số công, Tổng; giờ vào/ra, tổng công lấy theo khoảng, giữa các khoảng không tính công) và Cài đặt giữa ca (Bắt buộc chốt giữa ca; Giờ làm thêm giữa ca Không chấp nhận/Tự động tính/Tính theo đơn; Tính muộn/sớm giữa ca; cửa sổ Check out cuối ca đầu/Check in đầu ca sau, trống = theo cả ca). Ca có giờ nghỉ cũng dùng cài đặt giữa ca (cắt 2 khoảng tại giờ nghỉ, công chia theo độ dài). Engine tính từng khoảng; 7 test engine. QA localhost: lưu/sửa/báo lỗi chồng giờ, tính lại ngày 08/12 cho 465 phút, muộn 15, 0,97 công; dữ liệu thử đã xoá. Còn phần 2: Ca làm thêm cố định (Tính công/Nghỉ bù) và Tính giờ ca làm thêm theo ngày của ca chính. Giới hạn: nghỉ phép/đơn theo khoảng giờ vẫn coi khoảng trống giữa ca như giờ làm."
         depends: [AT-05]
       - id: AT-31
         title: Luồng tạo phân ca theo Trial trực tiếp (nhóm/cá nhân/lưu động, lịch lặp, điều kiện và đính kèm)

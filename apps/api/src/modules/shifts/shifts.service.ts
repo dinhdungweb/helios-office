@@ -3,7 +3,7 @@ import { JobCatalogStatus, Prisma, type Shift } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { AttendanceRecalcService } from "../attendance/attendance-recalc.service";
-import { requiredMinutesFor, validateShiftTimes } from "./shift-rules";
+import { readSegments, requiredMinutesFor, validateSegments, validateShiftTimes, type MidShiftOvertimeMode } from "./shift-rules";
 import type { CreateShiftDto, UpdateAttendancePolicyDto, UpdateShiftDto } from "./shifts.dto";
 
 const POLICY_ID = "default";
@@ -186,16 +186,23 @@ export class ShiftsService {
   }
 
   private shiftData(dto: CreateShiftDto) {
-    const type = dto.type ?? "fixed";
+    // AT-30: a multi-segment shift is fixed, spans its segments, has no break and sums their units.
+    const segments = dto.segments && dto.segments.length ? dto.segments.map(({ startMinute, endMinute, workUnits }) => ({ startMinute, endMinute, workUnits: Number(workUnits) })) : null;
+    if (segments) {
+      const problems = validateSegments(segments);
+      if (problems.length) throw new BadRequestException(problems.join(" "));
+    }
+    const type = segments ? "fixed" : dto.type ?? "fixed";
     const times = {
       type,
-      startMinute: dto.startMinute,
-      endMinute: dto.endMinute,
-      breakStartMinute: dto.breakStartMinute ?? null,
-      breakEndMinute: dto.breakEndMinute ?? null,
-      requiredMinutes: type === "flexible" ? dto.requiredMinutes ?? null : null
+      startMinute: segments ? segments[0].startMinute : dto.startMinute,
+      endMinute: segments ? segments[segments.length - 1].endMinute : dto.endMinute,
+      breakStartMinute: segments ? null : dto.breakStartMinute ?? null,
+      breakEndMinute: segments ? null : dto.breakEndMinute ?? null,
+      requiredMinutes: type === "flexible" ? dto.requiredMinutes ?? null : null,
+      segments
     };
-    const errors = validateShiftTimes(times);
+    const errors = segments ? [] : validateShiftTimes(times);
 
     if (errors.length > 0) {
       throw new BadRequestException(errors.join(" "));
@@ -206,9 +213,15 @@ export class ShiftsService {
       name: dto.name.trim(),
       color: dto.color ?? null,
       ...times,
+      segments: segments ?? Prisma.DbNull,
       // Fixed shifts store the derived figure too, so reports need not recompute it.
       requiredMinutes: requiredMinutesFor(times),
-      workUnits: dto.workUnits ?? 1,
+      workUnits: segments ? Math.round(segments.reduce((sum, item) => sum + item.workUnits, 0) * 100) / 100 : dto.workUnits ?? 1,
+      midShiftPunchRequired: dto.midShiftPunchRequired ?? false,
+      midShiftOvertimeMode: dto.midShiftOvertimeMode ?? "reject",
+      midShiftLateEarly: dto.midShiftLateEarly ?? false,
+      midShiftCheckoutWindowMinutes: dto.midShiftCheckoutWindowMinutes ?? null,
+      midShiftCheckinWindowMinutes: dto.midShiftCheckinWindowMinutes ?? null,
       lateGraceMinutes: dto.lateGraceMinutes ?? null,
       earlyGraceMinutes: dto.earlyGraceMinutes ?? null,
       lateCountMode: dto.lateCountMode ?? null,
@@ -258,7 +271,13 @@ export class ShiftsService {
       applyDepartmentIds: shift.applyDepartmentIds,
       applyPositionIds: shift.applyPositionIds,
       locationIds: shift.locationIds,
-      description: shift.description
+      description: shift.description,
+      segments: readSegments(shift.segments),
+      midShiftPunchRequired: shift.midShiftPunchRequired,
+      midShiftOvertimeMode: shift.midShiftOvertimeMode as MidShiftOvertimeMode,
+      midShiftLateEarly: shift.midShiftLateEarly,
+      midShiftCheckoutWindowMinutes: shift.midShiftCheckoutWindowMinutes,
+      midShiftCheckinWindowMinutes: shift.midShiftCheckinWindowMinutes
     };
   }
 

@@ -563,6 +563,16 @@ model Shift {
   endMinute                Int
   breakStartMinute         Int?
   breakEndMinute           Int?
+  // AT-30, 1Office "Nhiều khoảng làm việc": [{ startMinute, endMinute, workUnits }] in clock minutes, in order
+  // (an end at or before its start runs past midnight). Null = one span with an optional break.
+  segments                 Json?
+  // AT-30 "Cài đặt giữa ca" (between segments, or around the break of a one-span shift).
+  midShiftPunchRequired    Boolean            @default(false)
+  // reject | auto | request: time worked between segments is ignored, counted as overtime, or only by an overtime request.
+  midShiftOvertimeMode     String             @default("reject")
+  midShiftLateEarly        Boolean            @default(false)
+  midShiftCheckoutWindowMinutes Int?
+  midShiftCheckinWindowMinutes  Int?
   // Flexible shifts: minutes to work inside the window. Fixed shifts: derived (length − break).
   requiredMinutes          Int?
   workUnits                Decimal            @default(1) @db.Decimal(4, 2)

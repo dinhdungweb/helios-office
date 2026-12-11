@@ -1,6 +1,6 @@
 import type { PlanDay } from "../../shifts/assignment-plan";
 import type { AttendancePolicy, HolidayType, Shift } from "@prisma/client";
-import { requiredMinutesFor, resolveShiftRules } from "../../shifts/shift-rules";
+import { readSegments, requiredMinutesFor, resolveShiftRules, segmentSpans } from "../../shifts/shift-rules";
 import { datesBetween, resolveDayShift } from "../../shifts/shift-resolver";
 import { assignPunches, calculateDay, scheduleFor, type DayAbsence, type DayLeave, type DayResult, type EnginePolicy, type EngineShift, type ManualOverride, type WorkRegimeAllowance } from "./attendance-engine";
 import { addDays, localDate, zonedInstant } from "./zoned-time";
@@ -54,7 +54,17 @@ export type CalcShift = Pick<
   | "autoDetect"
   | "applyDepartmentIds"
   | "applyPositionIds"
-> & { workUnits: number; autoAttendance?: boolean };
+> & {
+  workUnits: number;
+  autoAttendance?: boolean;
+  // AT-30: multi-segment shifts and mid-shift settings (optional so older callers need not set them).
+  segments?: unknown;
+  midShiftPunchRequired?: boolean;
+  midShiftOvertimeMode?: string;
+  midShiftLateEarly?: boolean;
+  midShiftCheckoutWindowMinutes?: number | null;
+  midShiftCheckinWindowMinutes?: number | null;
+};
 
 export type EmployeeDaysInput = {
   from: string;
@@ -124,7 +134,37 @@ export function engineShiftFor(shift: CalcShift): EngineShift {
     breakStartMinute: shift.breakStartMinute,
     breakEndMinute: shift.breakEndMinute,
     requiredMinutes: requiredMinutesFor(shift),
-    workUnits: shift.workUnits
+    workUnits: shift.workUnits,
+    ...shiftParts(shift)
+  };
+}
+
+// AT-30: the parts of a multi-segment shift; a break shift is cut in two at its break (units by
+// length) only when a mid-shift setting is on, so ordinary shifts keep the plain calculation.
+function shiftParts(shift: CalcShift): Pick<EngineShift, "parts" | "midShift"> {
+  const overtimeMode = shift.midShiftOvertimeMode === "auto" || shift.midShiftOvertimeMode === "request" ? shift.midShiftOvertimeMode : "reject";
+  const midShift = {
+    punchRequired: shift.midShiftPunchRequired === true,
+    overtimeMode,
+    lateEarly: shift.midShiftLateEarly === true,
+    checkoutWindowMinutes: shift.midShiftCheckoutWindowMinutes ?? null,
+    checkinWindowMinutes: shift.midShiftCheckinWindowMinutes ?? null
+  } as const;
+  const segments = readSegments(shift.segments);
+  if (segments) return { parts: segmentSpans(segments), midShift };
+  const active = midShift.punchRequired || midShift.lateEarly || overtimeMode === "auto";
+  if (shift.type !== "fixed" || !active || shift.breakStartMinute === null || shift.breakEndMinute === null) return {};
+  const length = (shift.endMinute - shift.startMinute + 1440) % 1440 || 1440;
+  const breakStart = (shift.breakStartMinute - shift.startMinute + 1440) % 1440;
+  const breakEnd = (shift.breakEndMinute - shift.startMinute + 1440) % 1440;
+  if (!(breakStart > 0 && breakEnd > breakStart && breakEnd < length)) return {};
+  const firstUnits = Math.round((shift.workUnits * breakStart / (breakStart + length - breakEnd)) * 100) / 100;
+  return {
+    parts: [
+      { start: 0, end: breakStart, workUnits: firstUnits },
+      { start: breakEnd, end: length, workUnits: Math.round((shift.workUnits - firstUnits) * 100) / 100 }
+    ],
+    midShift
   };
 }
 

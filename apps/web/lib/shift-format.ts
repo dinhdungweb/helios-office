@@ -5,6 +5,9 @@ export type ShiftType = "fixed" | "flexible";
 export type LateCountMode = "full" | "excess";
 export type MissingPunchMode = "pending" | "half" | "scheduled";
 
+export type ShiftSegment = { startMinute: number; endMinute: number; workUnits: number };
+export type MidShiftOvertimeMode = "reject" | "auto" | "request";
+
 export type ShiftRecord = {
   id: string;
   code: string;
@@ -31,6 +34,13 @@ export type ShiftRecord = {
   applyPositionIds: string[];
   // Check-in places of the shift, used when GPS / Wifi check applicable entities (as 1Office).
   locationIds: string[];
+  // AT-30: 1Office "Nhiều khoảng làm việc" (null = one span) and "Cài đặt giữa ca".
+  segments?: ShiftSegment[] | null;
+  midShiftPunchRequired?: boolean;
+  midShiftOvertimeMode?: MidShiftOvertimeMode;
+  midShiftLateEarly?: boolean;
+  midShiftCheckoutWindowMinutes?: number | null;
+  midShiftCheckinWindowMinutes?: number | null;
   status: "active" | "archived";
   usage: { departmentDefaults: number; companyDefault: boolean; assignments: number };
 };
