@@ -370,3 +370,31 @@ describe("calculateDay — fixed overtime windows of the shift (AT-30 Ca làm th
     expect(whole.carryCompensatoryMinutes).toBeUndefined();
   });
 });
+
+// AT-59: 1Office reports overtime as day type × day / night hours.
+describe("Phân loại giờ làm thêm (AT-59)", () => {
+  const TZ = "Asia/Ho_Chi_Minh";
+  const shift: EngineShift = { id: "hc", type: "fixed", startMinute: 480, endMinute: 1020, breakStartMinute: null, breakEndMinute: null, requiredMinutes: 540, workUnits: 1 };
+  const policy = { timezone: TZ, lateGraceMinutes: 0, earlyGraceMinutes: 0, lateCountMode: "full", missingPunchMode: "pending", punchWindowBeforeMinutes: 240, punchWindowAfterMinutes: 600, roundingMinutes: 0, punchPairing: "first_last", overnightAttribution: "shift_start", workUnitMode: "actual", workUnitRoundingHundredths: 1, outsideShiftMode: "record", holidayPaid: true, lateEarlyUnit: "minute" } as const;
+  const punches = [new Date("2026-12-01T08:00:00+07:00"), new Date("2026-12-01T17:00:00+07:00")];
+  const windows = [{ start: new Date("2026-12-01T20:00:00+07:00"), end: new Date("2026-12-01T23:00:00+07:00") }];
+
+  it("splits an approved window into day and night hours of a working day", () => {
+    const result = calculateDay({ workDate: "2026-12-01", shift, holiday: null, punches, policy, overtimeMinutes: 180, overtimeWindows: windows })!;
+    expect(result.overtimeMinutes).toBe(180);
+    expect(result.overtimeByKind).toEqual({ normalDay: 120, normalNight: 60, restDay: 0, restNight: 0, holidayDay: 0, holidayNight: 0 });
+  });
+
+  it("counts a day with no shift as a rest day and a holiday as a holiday", () => {
+    const rest = calculateDay({ workDate: "2026-12-06", shift: null, holiday: null, punches: [], policy, overtimeMinutes: 120, overtimeWindows: [{ start: new Date("2026-12-06T08:00:00+07:00"), end: new Date("2026-12-06T10:00:00+07:00") }] })!;
+    expect(rest.overtimeByKind).toMatchObject({ restDay: 120, restNight: 0, normalDay: 0 });
+    const holiday = calculateDay({ workDate: "2026-12-01", shift, holiday: { type: "holiday", paid: true }, punches: [], policy, overtimeMinutes: 60, overtimeWindows: [{ start: new Date("2026-12-01T23:00:00+07:00"), end: new Date("2026-12-02T00:00:00+07:00") }] })!;
+    expect(holiday.overtimeByKind).toMatchObject({ holidayNight: 60, holidayDay: 0 });
+  });
+
+  it("keeps HR's own figure as day hours when no window says otherwise", () => {
+    const result = calculateDay({ workDate: "2026-12-01", shift, holiday: null, punches, policy, manual: { overtimeMinutes: 90 } })!;
+    expect(result.overtimeMinutes).toBe(90);
+    expect(result.overtimeByKind).toMatchObject({ normalDay: 90, normalNight: 0 });
+  });
+});

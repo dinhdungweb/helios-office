@@ -330,6 +330,8 @@ type WindowAdjustment = { type: string; workDate: Date; paid: boolean | null; ch
 export function toRequestInputs(adjustments: WindowAdjustment[], options: { overnightToStartDay?: boolean; timeZone?: string; overtimePunchRequests?: ReadonlySet<string> } = {}) {
   const absences = new Map<string, DayAbsence[]>();
   const overtime = new Map<string, number>();
+  // AT-59: the approved windows themselves, so the engine can tell night overtime from day overtime.
+  const overtimeWindows = new Map<string, Array<{ start: Date; end: Date }>>();
   const explanations = new Map<string, Date[]>();
   const businessTrips = new Map<string, Array<{ start: Date | null; end: Date | null }>>();
   const workRegimes = new Map<string, WorkRegimeAllowance>();
@@ -346,8 +348,13 @@ export function toRequestInputs(adjustments: WindowAdjustment[], options: { over
       const end = adjustment.checkOut.getTime();
       // AT-52 off: the part after the work date's midnight counts on the next date.
       const midnight = options.overnightToStartDay === false && options.timeZone ? zonedInstant(addDays(date, 1), 0, options.timeZone) : Number.POSITIVE_INFINITY;
-      overtime.set(date, (overtime.get(date) ?? 0) + minutes(start, Math.min(end, midnight)));
-      if (end > midnight) overtime.set(addDays(date, 1), (overtime.get(addDays(date, 1)) ?? 0) + minutes(Math.max(start, midnight), end));
+      const add = (on: string, from: number, to: number) => {
+        if (to <= from) return;
+        overtime.set(on, (overtime.get(on) ?? 0) + minutes(from, to));
+        overtimeWindows.set(on, [...(overtimeWindows.get(on) ?? []), { start: new Date(from), end: new Date(to) }]);
+      };
+      add(date, start, Math.min(end, midnight));
+      if (end > midnight) add(addDays(date, 1), Math.max(start, midnight), end);
     } else if (adjustment.type === "business_trip") {
       businessTrips.set(date, [...(businessTrips.get(date) ?? []), { start: adjustment.checkIn, end: adjustment.checkOut }]);
     } else if (adjustment.type === "explanation") {
@@ -360,7 +367,7 @@ export function toRequestInputs(adjustments: WindowAdjustment[], options: { over
       }
     }
   }
-  return { absences, overtime, explanations, businessTrips, workRegimes };
+  return { absences, overtime, overtimeWindows, explanations, businessTrips, workRegimes };
 }
 
 function toManualOverride(adjustment: {
@@ -399,6 +406,12 @@ function toRow(day: EmployeeDay) {
     outsideShiftMinutes: result.outsideShiftMinutes,
     nightMinutes: result.nightMinutes,
     overtimeMinutes: result.overtimeMinutes,
+    otNormalDayMinutes: result.overtimeByKind.normalDay,
+    otNormalNightMinutes: result.overtimeByKind.normalNight,
+    otRestDayMinutes: result.overtimeByKind.restDay,
+    otRestNightMinutes: result.overtimeByKind.restNight,
+    otHolidayDayMinutes: result.overtimeByKind.holidayDay,
+    otHolidayNightMinutes: result.overtimeByKind.holidayNight,
     workUnits: new Prisma.Decimal(result.workUnits),
     paidLeaveUnits: new Prisma.Decimal(result.paidLeaveUnits),
     status: result.status,
@@ -443,6 +456,12 @@ export function sameFigures(stored: StoredFigures, next: ReturnType<typeof toRow
     stored.outsideShiftMinutes === next.outsideShiftMinutes &&
     stored.nightMinutes === next.nightMinutes &&
     stored.overtimeMinutes === next.overtimeMinutes &&
+    stored.otNormalDayMinutes === next.otNormalDayMinutes &&
+    stored.otNormalNightMinutes === next.otNormalNightMinutes &&
+    stored.otRestDayMinutes === next.otRestDayMinutes &&
+    stored.otRestNightMinutes === next.otRestNightMinutes &&
+    stored.otHolidayDayMinutes === next.otHolidayDayMinutes &&
+    stored.otHolidayNightMinutes === next.otHolidayNightMinutes &&
     Number(stored.workUnits) === Number(next.workUnits) &&
     Number(stored.paidLeaveUnits) === Number(next.paidLeaveUnits) &&
     stored.status === next.status &&

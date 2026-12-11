@@ -108,6 +108,8 @@ export type DayInput = {
   workRegime?: WorkRegimeAllowance;
   // Approved overtime on the date (LV-18), recorded as approved.
   overtimeMinutes?: number;
+  // AT-59: the windows those minutes were worked in, so they can be split by day / night.
+  overtimeWindows?: Array<{ start: Date; end: Date }>;
 };
 
 export type AttendanceDayStatus =
@@ -139,12 +141,23 @@ export type DayResult = {
   overtimeMinutes: number;
   status: AttendanceDayStatus;
   flags: string[];
+  // AT-59: the day's overtime minutes split the way 1Office reports them.
+  overtimeByKind: OvertimeByKind;
   // AT-30: minutes worked in the shift's Nghỉ bù overtime windows (credited as compensatory leave).
   compensatoryMinutes?: number;
   // AT-30: shift overtime past midnight that belongs to the next date; employee-days moves it there.
   carryOvertimeMinutes?: number;
   carryCompensatoryMinutes?: number;
 };
+
+// AT-59 "Làm thêm" of 1Office's Chi tiết bảng chấm công: day type × day or night hours.
+export const OVERTIME_KINDS = ["normalDay", "normalNight", "restDay", "restNight", "holidayDay", "holidayNight"] as const;
+export type OvertimeKind = (typeof OVERTIME_KINDS)[number];
+export type OvertimeByKind = Record<OvertimeKind, number>;
+
+export function emptyOvertimeByKind(): OvertimeByKind {
+  return { normalDay: 0, normalNight: 0, restDay: 0, restNight: 0, holidayDay: 0, holidayNight: 0 };
+}
 
 type Interval = { start: number; end: number };
 
@@ -289,7 +302,10 @@ export function calculateDay(input: DayInput): DayResult | null {
     if (input.workRegime && shift?.type === "fixed" && result.checkIn && result.checkOut) {
       applyWorkRegime(result, input.workRegime);
     }
-    return applyManual(result, manual);
+    const windows = [...(shiftOvertime?.spans ?? []), ...(input.overtimeWindows ?? []).map((window) => ({ start: window.start.getTime(), end: window.end.getTime() }))];
+    applyManual(result, manual);
+    splitOvertime(result, windows, { holiday: Boolean(holiday), rest: !shift }, policy.timezone);
+    return result;
   };
   const punches = [...input.punches].map((punch) => punch.getTime()).sort((a, b) => a - b);
   let shiftStartDate: string | null = null;
@@ -305,6 +321,7 @@ export function calculateDay(input: DayInput): DayResult | null {
     earlyMinutes: 0,
     outsideShiftMinutes: 0,
     nightMinutes: 0,
+    overtimeByKind: emptyOvertimeByKind(),
     workUnits: 0,
     paidLeaveUnits: 0,
     overtimeMinutes: 0,
@@ -612,7 +629,7 @@ function calculateParts(
 function fixedOvertime(shift: EngineShift, startDate: string, presence: Interval[], policy: Pick<EnginePolicy, "timezone">) {
   if (!shift.overtime?.length || presence.length === 0) return null;
   const midnight = zonedInstant(addDays(startDate, 1), 0, policy.timezone);
-  const totals = { work: 0, leave: 0, carryWork: 0, carryLeave: 0, total: 0 };
+  const totals = { work: 0, leave: 0, carryWork: 0, carryLeave: 0, total: 0, spans: [] as Interval[] };
   const present = unionIntervals(presence);
   for (const span of shift.overtime) {
     const window = { start: zonedInstant(startDate, span.start, policy.timezone), end: zonedInstant(startDate, span.end, policy.timezone) };
@@ -628,11 +645,34 @@ function fixedOvertime(shift: EngineShift, startDate: string, presence: Interval
       } else {
         totals.work += sameDay;
         totals.carryWork += nextDay;
+        if (sameDay > 0) totals.spans.push({ start: inside.start, end: Math.min(inside.end, shift.overtimeOnShiftDate ? inside.end : midnight) });
       }
       totals.total += sameDay + nextDay;
     }
   }
   return totals.total > 0 ? totals : null;
+}
+
+// AT-59: 1Office reports overtime by day type and by night hours. The windows worked say how much
+// was at night (22:00–06:00); minutes HR set by hand keep that shape, and with no window at all they
+// count as day hours of the date's own type.
+export function splitOvertime(result: DayResult, windows: Interval[], date: { holiday: boolean; rest: boolean }, timeZone: string) {
+  const kind = date.holiday ? "holiday" : date.rest ? "rest" : "normal";
+  const nights = nightIntervals(result.workDate, timeZone);
+  let night = 0;
+  let total = 0;
+  for (const window of unionIntervals(windows.filter((window) => window.end > window.start))) {
+    total += minutes(window.end - window.start);
+    for (const span of nights) night += minutes(overlap(window, span));
+  }
+  const split = emptyOvertimeByKind();
+  const overtime = result.overtimeMinutes;
+  if (overtime > 0) {
+    const atNight = total > 0 ? Math.round((night / total) * overtime) : 0;
+    split[`${kind}Night`] = Math.min(overtime, atNight);
+    split[`${kind}Day`] = overtime - split[`${kind}Night`];
+  }
+  result.overtimeByKind = split;
 }
 
 function applyWorkRegime(result: DayResult, allowance: WorkRegimeAllowance) {

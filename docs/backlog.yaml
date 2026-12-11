@@ -1031,6 +1031,22 @@ modules:
         status: partial
         note: "11/12 đối chiếu ba trang 1Office Trial. Lịch tháng/tuần có Xem theo mẫu bảng chấm công với đúng quyền người xem và đối tượng của mẫu. Phân ca làm việc có lọc/sắp xếp/phân trang, cột hiện/ẩn và đổi vị trí, lưu tùy chọn theo tài khoản, chi tiết lịch sử/nhân bản/đính kèm, hai luồng nhập Excel. Ca lưu động từ giờ mới được ghi danh mục và phiếu cùng giao dịch; thời lượng 480 phút tương đương một công. Có quy trình hoạt động mới trình duyệt; bản sửa chờ giữ lịch cũ. Hoàn duyệt yêu cầu quyền và lý do, từ chối kỳ đã chốt hoặc bản sửa đang chờ, phục hồi phiên bản trước nếu có, ghi audit và tính lại. Bảng đăng ký đọc Đơn đăng ký ca theo tháng/trạng thái, mở từng ô. Danh sách phiếu và đăng ký xuất trang hoặc toàn bộ lọc. Giữ partial cho các tác vụ Trial ngoài bốn khoảng trống đã nêu, gồm xóa độc lập và cấu hình thảo luận."
         depends: [AT-07, AT-28, AT-30, AT-31]
+      - id: AT-59
+        title: Phân loại giờ làm thêm theo loại ngày và ca đêm
+        phase: 9
+        api: ["GET /attendance/timesheets"]
+        ui: /user/attendance/timesheet
+        status: done
+        note: "11/12 theo Trial: tách giờ làm thêm thành 6 ô: Ngày thường ca ngày, Ngày thường ca đêm, Ngày nghỉ ca ngày, Ngày nghỉ ca đêm, Ngày lễ ca ngày, Ngày lễ ca đêm (thấy ở Chi tiết bảng chấm công, Import thông số công theo ngày và file Import số dư giờ làm thêm lũy kế). Helios mới có tổng overtimeMinutes và nightMinutes. Cần: engine phân loại giờ làm thêm theo loại ngày (lễ nếu có ngày lễ, ngày nghỉ nếu không có ca, còn lại ngày thường) và theo giờ đêm 22:00–06:00, lưu trên AttendanceDay, hiện ở ô ngày và tổng tháng. Engine splitOvertime trong attendance-engine.ts chia overtimeMinutes theo loại ngày (lễ nếu có ngày lễ, ngày nghỉ nếu ngày không có ca, còn lại ngày thường) và theo giờ đêm 22:00–06:00 dựa trên khoảng làm thêm thật (cửa sổ ca làm thêm AT-30 + khoảng của đơn làm thêm đã duyệt); không có khoảng nào (HR sửa tay) thì tính là ca ngày, giữ tỉ lệ cũ khi HR ghi đè số giờ; phần làm thêm qua nửa đêm chuyển sang ngày sau tính là ca đêm. Lưu 6 cột AttendanceDay.ot*, API timesheet trả totals.overtimeByKind (giờ), bảng chấm công có nhóm Làm thêm 7 cột (Số giờ + 6 ô) như Trial, Export thêm 6 cột. Nền cho AT-60."
+        depends: [AT-16, AT-30]
+      - id: AT-60
+        title: Số dư giờ làm thêm lũy kế và import số dư
+        phase: 9
+        api: ["POST /imports"]
+        ui: /user/attendance/timesheet/import
+        status: todo
+        note: "Trial Chấm công → Import → Import số dư giờ làm thêm lũy kế: số dư là tổng giờ làm thêm từ 01/01 tới hết tháng công được chọn (chỉ tháng đã kết thúc). File từ dòng 3: A STT, B Mã nhân sự/Mã chấm công, C Họ tên, D Phòng ban, E→J giờ làm thêm TRONG ngưỡng (miễn thuế) theo thứ tự Ngày thường ca ngày / ca đêm, Ngày nghỉ ca ngày / ca đêm, Ngày lễ ca ngày / ca đêm, K→P giờ VƯỢT ngưỡng (chịu thuế) cùng thứ tự; có file mẫu. Form có Thao tác (Nhập/ghi đè số dư, xoá số dư nhân sự trong file, xoá toàn bộ số dư của năm), Tháng công chốt số dư và Năm. Import lại cùng năm ghi đè, ô trống = 0, dòng trống bỏ qua; sau import phải tính lại công các tháng sau tháng chốt. Cần trước: AT-59 (phân loại làm thêm) và ngưỡng giờ làm thêm miễn thuế."
+        depends: [AT-59, AT-40]
       - id: AT-44
         title: Mã chấm công lấy theo mã nhân sự hoặc mã độc lập
         phase: 9

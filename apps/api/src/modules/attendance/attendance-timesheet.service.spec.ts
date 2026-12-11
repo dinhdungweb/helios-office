@@ -106,6 +106,7 @@ describe("AttendanceTimesheetService (AT-16)", () => {
       unpaidLeaveUnits: 0,
       nightHours: 1,
       outsideHours: 0,
+      overtimeByKind: { normalDay: 0, normalNight: 0, restDay: 0, restNight: 0, holidayDay: 0, holidayNight: 0 },
       overtimeHours: 0,
       // 22 working weekdays in October 2026, less the company day off on 30/10.
       standardUnits: 21,

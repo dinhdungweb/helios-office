@@ -4,6 +4,7 @@ import { loadAssignmentPlans } from "../shifts/assignment-plan-loader";
 import { planPersonSelect } from "../shifts/assignment-plan";
 import { BadRequestException, Injectable } from "@nestjs/common";
 import type { AttendanceDayStatus, Prisma } from "@prisma/client";
+import { emptyOvertimeByKind, type OvertimeByKind } from "./engine/attendance-engine";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import { pageArgs, paginated } from "../../common/pagination/list-query";
 import { PrismaService } from "../../common/prisma/prisma.service";
@@ -56,6 +57,8 @@ export type TimesheetCell = {
   earlyMinutes: number;
   outsideShiftMinutes: number;
   overtimeMinutes: number;
+  // AT-59: those minutes by day type and day / night hours.
+  overtimeByKind: OvertimeByKind;
   // AT-41: overtime minutes as units at the day's shift ratio, for "Tổng công (bao gồm làm thêm)".
   overtimeUnits: number;
   adjusted: boolean;
@@ -243,6 +246,14 @@ export class AttendanceTimesheetService {
           earlyMinutes: result?.earlyMinutes ?? 0,
           outsideShiftMinutes: result?.outsideShiftMinutes ?? 0,
           overtimeMinutes: result?.overtimeMinutes ?? 0,
+          overtimeByKind: {
+            normalDay: result?.otNormalDayMinutes ?? 0,
+            normalNight: result?.otNormalNightMinutes ?? 0,
+            restDay: result?.otRestDayMinutes ?? 0,
+            restNight: result?.otRestNightMinutes ?? 0,
+            holidayDay: result?.otHolidayDayMinutes ?? 0,
+            holidayNight: result?.otHolidayNightMinutes ?? 0
+          },
           overtimeUnits: overtimeUnits(result?.overtimeMinutes ?? 0, dayUnits, dayMinutes, fallbackRatio),
           adjusted: result?.flags.includes("adjusted") ?? false,
           needsExplanation: result?.flags.includes("needs_explanation") ?? false
@@ -284,6 +295,15 @@ export class AttendanceTimesheetService {
           outsideHours: round2(sum((cell) => cell.outsideShiftMinutes) / 60),
           // LV-18: overtime approved on requests.
           overtimeHours: round2(sum((cell) => cell.overtimeMinutes) / 60),
+          // AT-59: the same hours by day type and day / night, as 1Office reports them.
+          overtimeByKind: {
+            normalDay: round2(sum((cell) => cell.overtimeByKind.normalDay) / 60),
+            normalNight: round2(sum((cell) => cell.overtimeByKind.normalNight) / 60),
+            restDay: round2(sum((cell) => cell.overtimeByKind.restDay) / 60),
+            restNight: round2(sum((cell) => cell.overtimeByKind.restNight) / 60),
+            holidayDay: round2(sum((cell) => cell.overtimeByKind.holidayDay) / 60),
+            holidayNight: round2(sum((cell) => cell.overtimeByKind.holidayNight) / 60)
+          },
           standardUnits: standard.units,
           standardHours: standard.hours,
           standardMode: standard.mode,
@@ -384,6 +404,6 @@ function outsideSegment(cell: TimesheetCell): TimesheetCell {
   return {
     ...cell, employed: false, id: null, status: null, checkIn: null, checkOut: null, workedMinutes: 0, workUnits: 0, paidLeaveUnits: 0,
     holidayUnits: 0, leavePaidUnits: 0, leaveUnpaidUnits: 0, leave: [], lateMinutes: 0, earlyMinutes: 0, outsideShiftMinutes: 0,
-    overtimeMinutes: 0, overtimeUnits: 0, adjusted: false, needsExplanation: false
+    overtimeMinutes: 0, overtimeByKind: emptyOvertimeByKind(), overtimeUnits: 0, adjusted: false, needsExplanation: false
   };
 }

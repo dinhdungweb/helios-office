@@ -471,7 +471,7 @@ export function TimesheetBoard({ data, canConfirm, canEdit: canEditPermission, c
               <th className="timesheet-group" rowSpan={2} scope="col">
                 Giờ ngoài ca
               </th>
-              <th className="timesheet-group" rowSpan={2} scope="col">
+              <th className="timesheet-group" colSpan={7} scope="colgroup">
                 Làm thêm
               </th>
               <th className="timesheet-group" rowSpan={2} scope="col">
@@ -510,6 +510,13 @@ export function TimesheetBoard({ data, canConfirm, canEdit: canEditPermission, c
               <th scope="col">Công ca</th>
               <th scope="col">Công lễ</th>
               <th scope="col">Nghỉ có lương</th><th scope="col">Giờ đêm</th>
+              <th scope="col">Số giờ</th>
+              <th scope="col" title="Giờ làm thêm ngày thường, ca ngày">Ngày thường ca ngày</th>
+              <th scope="col" title="Giờ làm thêm ngày thường, ca đêm (22:00–06:00)">Ngày thường ca đêm</th>
+              <th scope="col" title="Giờ làm thêm ngày không có ca, ca ngày">Ngày nghỉ ca ngày</th>
+              <th scope="col" title="Giờ làm thêm ngày không có ca, ca đêm (22:00–06:00)">Ngày nghỉ ca đêm</th>
+              <th scope="col" title="Giờ làm thêm ngày lễ, ca ngày">Ngày lễ ca ngày</th>
+              <th scope="col" title="Giờ làm thêm ngày lễ, ca đêm (22:00–06:00)">Ngày lễ ca đêm</th>
               <th scope="col">Giờ</th>
               <th scope="col">Công</th>
             </tr>
@@ -576,6 +583,12 @@ export function TimesheetBoard({ data, canConfirm, canEdit: canEditPermission, c
                 <td className="timesheet-total">{row.totals.nightHours || ""}</td>
                 <td className="timesheet-total">{row.totals.outsideHours || ""}</td>
                 <td className="timesheet-total">{row.totals.overtimeHours || ""}</td>
+                <td className="timesheet-total">{row.totals.overtimeByKind?.normalDay || ""}</td>
+                <td className="timesheet-total">{row.totals.overtimeByKind?.normalNight || ""}</td>
+                <td className="timesheet-total">{row.totals.overtimeByKind?.restDay || ""}</td>
+                <td className="timesheet-total">{row.totals.overtimeByKind?.restNight || ""}</td>
+                <td className="timesheet-total">{row.totals.overtimeByKind?.holidayDay || ""}</td>
+                <td className="timesheet-total">{row.totals.overtimeByKind?.holidayNight || ""}</td>
                 <td
                   className="timesheet-total"
                   title={row.totals.standardMode === "schedule" ? `Theo lịch ca${row.totals.standardRule ? ` (nhóm ${row.totals.standardRule})` : ""}` : `Nhóm ${row.totals.standardRule}: ${row.totals.standardMode === "auto" ? "số ngày trong tháng trừ Chủ nhật" : "số cố định"}`}
@@ -591,7 +604,7 @@ export function TimesheetBoard({ data, canConfirm, canEdit: canEditPermission, c
             ))}
             {sheet.items.length === 0 ? (
               <tr>
-                <td className="timesheet-empty" colSpan={sheet.dates.length + 24 + leaveReasons.length}>
+                <td className="timesheet-empty" colSpan={sheet.dates.length + 30 + leaveReasons.length}>
                   Không có nhân sự nào phù hợp trong phạm vi của bạn.
                 </td>
               </tr>

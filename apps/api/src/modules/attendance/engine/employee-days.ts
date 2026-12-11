@@ -2,7 +2,7 @@ import type { PlanDay } from "../../shifts/assignment-plan";
 import type { AttendancePolicy, HolidayType, Shift } from "@prisma/client";
 import { overtimeSpans, readOvertimeSegments, readSegments, requiredMinutesFor, resolveShiftRules, segmentSpans } from "../../shifts/shift-rules";
 import { datesBetween, resolveDayShift } from "../../shifts/shift-resolver";
-import { assignPunches, calculateDay, scheduleFor, type DayAbsence, type DayLeave, type DayResult, type EnginePolicy, type EngineShift, type ManualOverride, type WorkRegimeAllowance } from "./attendance-engine";
+import { assignPunches, calculateDay, emptyOvertimeByKind, OVERTIME_KINDS, scheduleFor, splitOvertime, type DayAbsence, type DayLeave, type DayResult, type EnginePolicy, type EngineShift, type ManualOverride, type WorkRegimeAllowance } from "./attendance-engine";
 import { addDays, localDate, zonedInstant } from "./zoned-time";
 
 // One employee over a range of work dates: resolves each date's shift, splits the punches between
@@ -94,6 +94,8 @@ export type EmployeeDaysInput = {
   // check-out times of approved explanations (LV-20), which count as punches of that work date.
   absences?: Map<string, DayAbsence[]>;
   overtime?: Map<string, number>;
+  // AT-59: the approved overtime windows of each date, for the day / night split.
+  overtimeWindows?: Map<string, Array<{ start: Date; end: Date }>>;
   workRegimes?: Map<string, WorkRegimeAllowance>;
   explanations?: Map<string, Date[]>;
   // LV-22: approved business trip days. A null start / end means from the shift's start / to its
@@ -280,7 +282,8 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
       leave: input.leave?.get(day.date) ? { ...input.leave.get(day.date)!, paidUnits: input.leave.get(day.date)!.paidUnits * day.fraction, unpaidUnits: input.leave.get(day.date)!.unpaidUnits * day.fraction } : null,
       absences: [...(input.absences?.get(day.date) ?? []), ...tripWindows],
       workRegime: input.workRegimes?.get(day.date),
-      overtimeMinutes: day.first ? input.overtime?.get(day.date) ?? 0 : 0
+      overtimeMinutes: day.first ? input.overtime?.get(day.date) ?? 0 : 0,
+      overtimeWindows: day.first ? input.overtimeWindows?.get(day.date) ?? [] : []
     };
     const result = calculateDay(input_);
     if (result && day.autoAttendance && day.shift && scheduleFor(day.date, engineShiftFor(day.shift), day.enginePolicy).end <= (input.now ?? Number.POSITIVE_INFINITY)) result.flags.push("scheduled_auto_attendance");
@@ -301,6 +304,12 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
     const next = days.find((other) => other.date === addDays(day.date, 1) && other.result);
     if (next?.result) {
       next.result.overtimeMinutes += result.carryOvertimeMinutes ?? 0;
+      // AT-59: those minutes run from midnight, so they are night hours of the next date's own type.
+      if (result.carryOvertimeMinutes) {
+        const kind = next.result.overtimeByKind;
+        const key = (Object.keys(kind) as Array<keyof typeof kind>).find((name) => name.endsWith("Day") && kind[name] > 0)?.replace("Day", "Night") as keyof typeof kind | undefined;
+        kind[key ?? (next.holiday ? "holidayNight" : next.shift ? "normalNight" : "restNight")] += result.carryOvertimeMinutes;
+      }
       if (result.carryCompensatoryMinutes) next.result.compensatoryMinutes = (next.result.compensatoryMinutes ?? 0) + result.carryCompensatoryMinutes;
       for (const flag of ["shift_overtime", "shift_overtime_leave"]) if (result.flags.includes(flag) && !next.result.flags.includes(flag)) next.result.flags.push(flag);
     }
@@ -320,7 +329,20 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
     if (result && parts.length > 1 && manual) {
       if (manual.workUnits != null) result.workUnits = manual.workUnits;
       if (manual.status != null) result.status = manual.status;
-      if (manual.overtimeMinutes != null) result.overtimeMinutes = manual.overtimeMinutes;
+      if (manual.overtimeMinutes != null) {
+        // AT-59: HR's own figure keeps the day / night shape the shifts gave it.
+        const before = OVERTIME_KINDS.reduce((sum, kind) => sum + result.overtimeByKind[kind], 0);
+        const split = emptyOvertimeByKind();
+        if (manual.overtimeMinutes > 0) {
+          if (before > 0) {
+            for (const kind of OVERTIME_KINDS) split[kind] = Math.round((result.overtimeByKind[kind] / before) * manual.overtimeMinutes);
+          } else {
+            split[first.holiday ? "holidayDay" : first.shift ? "normalDay" : "restDay"] = manual.overtimeMinutes;
+          }
+        }
+        result.overtimeByKind = split;
+        result.overtimeMinutes = manual.overtimeMinutes;
+      }
       if (manual.workedMinutes != null) result.workedMinutes = manual.workedMinutes;
       if (manual.lateMinutes != null) result.lateMinutes = manual.lateMinutes;
       if (manual.earlyMinutes != null) result.earlyMinutes = manual.earlyMinutes;
@@ -452,6 +474,8 @@ export function combineShiftResults(parts: Array<DayResult | null>): DayResult |
   if (results.length === 1) return results[0];
   const result = { ...results[0], flags: [...new Set(results.flatMap(part => part.flags).concat("multiple_shifts"))] };
   for (const key of ["workedMinutes", "lateMinutes", "earlyMinutes", "outsideShiftMinutes", "nightMinutes", "workUnits", "paidLeaveUnits", "overtimeMinutes"] as const) result[key] = Math.round(results.reduce((sum, part) => sum + part[key], 0) * 100) / 100;
+  result.overtimeByKind = { ...emptyOvertimeByKind() };
+  for (const part of results) for (const kind of OVERTIME_KINDS) result.overtimeByKind[kind] += part.overtimeByKind[kind];
   const compensatory = results.reduce((sum, part) => sum + (part.compensatoryMinutes ?? 0), 0);
   if (compensatory > 0) result.compensatoryMinutes = compensatory;
   for (const key of ["scheduledStart", "checkIn"] as const) { const dates = results.flatMap(p => p[key] ? [p[key]!] : []); result[key] = dates.length ? new Date(Math.min(...dates.map(d => d.getTime()))) : null; }

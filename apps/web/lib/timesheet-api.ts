@@ -44,6 +44,8 @@ export type TimesheetTotals = {
   nightHours: number;
   outsideHours: number;
   overtimeHours?: number;
+  // AT-59: those hours by day type and day / night, as 1Office's "Làm thêm" group shows them.
+  overtimeByKind?: { normalDay: number; normalNight: number; restDay: number; restNight: number; holidayDay: number; holidayNight: number };
   standardUnits: number;
   standardMode: "schedule" | "auto" | "fixed";
   standardRule: string | null;

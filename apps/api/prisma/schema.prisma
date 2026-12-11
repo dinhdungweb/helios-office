@@ -1204,6 +1204,13 @@ model AttendanceDay {
   nightMinutes        Int                 @default(0)
   // Approved overtime (LV-18), as approved on the requests.
   overtimeMinutes     Int                 @default(0)
+  // AT-59: the same minutes split the way 1Office reports them — day type × day or night hours.
+  otNormalDayMinutes   Int                @default(0)
+  otNormalNightMinutes Int                @default(0)
+  otRestDayMinutes     Int                @default(0)
+  otRestNightMinutes   Int                @default(0)
+  otHolidayDayMinutes  Int                @default(0)
+  otHolidayNightMinutes Int               @default(0)
   workUnits           Decimal             @default(0) @db.Decimal(5, 2)
   paidLeaveUnits      Decimal             @default(0) @db.Decimal(5, 2)
   status              AttendanceDayStatus
