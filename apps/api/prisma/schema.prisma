@@ -2480,6 +2480,7 @@ model AttendanceTemplate {
   standardRules Json @default("[]")
   criteriaGroups Json @default("[]")
   splitMode String @default("none")
+  splitModes String[] @default([])
   roundingStep Float @default(0)
   displayMode String @default("default")
   overtimeDailyLimit String @default("default")
@@ -2491,7 +2492,30 @@ model AttendanceTemplate {
   createdById     String
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
+  periods         AttendanceTemplatePeriod[]
   @@index([active, effectiveFrom])
+}
+
+// AT-26/27: a template cycle can span calendar months. Closing one template
+// never closes unrelated staff or templates in those months.
+model AttendanceTemplatePeriod {
+  templateId       String
+  template         AttendanceTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  month            String
+  from             DateTime @db.Date
+  to               DateTime @db.Date
+  employeeIds      String[] @default([])
+  lockedAt         DateTime?
+  lockedById       String?
+  requestsLockedAt DateTime?
+  requestsLockedById String?
+  snapshot         Json?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@id([templateId, month])
+  @@index([from, to])
+  @@index([employeeIds], type: Gin)
 }
 
 // AT-54 (and AT-49 later, kind "concurrent"): salary for work in another department / position, entered

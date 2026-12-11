@@ -1,3 +1,4 @@
+import {assertPayrollAttendanceTemplate,payrollAttendanceTemplateOptions} from "./payroll-attendance-template-source";
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { isDeepStrictEqual } from "node:util";
@@ -61,7 +62,7 @@ export class PayrollTemplatesService {
       this.prisma.jobTitle.findMany({ where: { status: "active", ...catalogAccess }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
       this.prisma.permissionGroup.findMany({ where: { status: { not: "archived" } }, select: { id: true, name: true }, orderBy: { name: "asc" } })
     ]);
-    return { departments, positions, people, jobTitles, permissionGroups };
+    return { departments, positions, people, jobTitles, permissionGroups,attendanceTemplates:await payrollAttendanceTemplateOptions(this.prisma,this.scopes,user) };
   }
 
   async codePolicy() {
@@ -89,6 +90,7 @@ export class PayrollTemplatesService {
     const viewers = (type: string) => configurations.flatMap(row => row?.viewerRules?.flatMap(rule => rule.subjects.filter(subject => subject.type === type).map(subject => subject.id)) ?? []);
     const ids = (key: "managerIds" | "followerIds" | "departmentIds" | "positionIds") => [...new Set([
       ...configurations.flatMap(row => row?.[key] ?? []), ...viewers(key === "departmentIds" ? "department" : key === "positionIds" ? "position" : "employee")])];
+    const attendanceIds=[...new Set(configurations.flatMap(row=>row?.attendanceTemplateId?[row.attendanceTemplateId]:[]))];
     const [departments, positions, people, jobTitles, permissionGroups] = await Promise.all([
       this.prisma.department.findMany({ where: { id: { in: ids("departmentIds") } }, select: { id: true, name: true } }),
       this.prisma.jobPosition.findMany({ where: { id: { in: ids("positionIds") } }, select: { id: true, name: true } }),
@@ -96,7 +98,7 @@ export class PayrollTemplatesService {
       viewers("jobTitle").length ? this.prisma.jobTitle.findMany({ where: { id: { in: viewers("jobTitle") } }, select: { id: true, name: true } }) : [],
       viewers("permissionGroup").length ? this.prisma.permissionGroup.findMany({ where: { id: { in: viewers("permissionGroup") } }, select: { id: true, name: true } }) : []
     ]);
-    return { departments, positions, people, jobTitles, permissionGroups };
+    return { departments, positions, people, jobTitles, permissionGroups,attendanceTemplates:attendanceIds.length?await this.prisma.attendanceTemplate.findMany({where:{id:{in:attendanceIds}},select:{id:true,name:true}}):[] };
   }
 
   async create(user: AuthenticatedUser, input: CreatePayrollTemplateDto) {
@@ -150,6 +152,7 @@ export class PayrollTemplatesService {
 
   private async prepareConfiguration(tx: Prisma.TransactionClient, user: AuthenticatedUser, input?: PayrollTemplateDefaultsDto) {
     if (!input) return null;
+    if(input.source==="attendance"&&input.attendanceTemplateId)await assertPayrollAttendanceTemplate(tx,this.scopes,user,input.attendanceTemplateId);
     const scope = await this.scopes.resolve(user, ["permission.payroll.manage"]);
     const access = this.scopes.employeeWhere(scope);
     const catalogAccess = scope.level === "company" ? {} : { employees: { some: access } };

@@ -49,7 +49,7 @@ export function PayrollTemplateDetail({ template, currentYear }: { template: Tem
                 }).join(", ")} — {({ all: "Xem tất cả", company: "Xem theo công ty", branch: "Xem theo chi nhánh", department: "Xem theo phòng ban" })[rule.scope]}</div>
               )) : "—"}</dd></div>
               <div><dt>Danh sách nhân sự lấy từ</dt><dd>{snapshot.configuration?.source === "attendance" ? "Lấy từ bảng chấm công" : "Cập nhật thủ công"}</dd></div>
-              <div><dt>Theo bảng chấm công</dt><dd>{snapshot.configuration?.source === "attendance" ? "Bảng chấm công toàn công ty" : "—"}</dd></div>
+              <div><dt>Theo bảng chấm công</dt><dd>{snapshot.configuration?.source === "attendance" ? snapshot.configuration.attendanceTemplateId?template.attendanceTemplates?.find(row=>row.id===snapshot.configuration!.attendanceTemplateId)?.name??"Mẫu bảng công đã ngừng sử dụng":"Bảng công toàn bộ công ty" : "—"}</dd></div>
               <div><dt>Phòng ban áp dụng</dt><dd>{snapshot.configuration?.source === "attendance" ? template.departments?.filter(row => snapshot.configuration!.departmentIds.includes(row.id)).map(row => row.name).join(", ") || "Tất cả" : "—"}</dd></div>
               <div><dt>Vị trí áp dụng</dt><dd>{snapshot.configuration?.source === "attendance" ? template.positions?.filter(row => snapshot.configuration!.positionIds.includes(row.id)).map(row => row.name).join(", ") || "Tất cả" : "—"}</dd></div>
               <div><dt>Hình thức lương</dt><dd>{snapshot.configuration?.payrollMethod === "piecework" ? "Lương khoán" : "Lương ngày công"}</dd></div>

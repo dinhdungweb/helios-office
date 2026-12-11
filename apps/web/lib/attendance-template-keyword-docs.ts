@@ -1,0 +1,35 @@
+import type {TemplateKeyword} from "./attendance-template-types";
+type Documentation={defaultValue?:string;example?:string;description?:string};
+// Presentation metadata observed in Trial's dictionary; it never supplies values to the calculator.
+const sourceDocs:Record<string,Documentation>={
+ WEEKDAY:{defaultValue:"2,3,4,5,6,7,8",description:"Thứ của ngày đang tính toán"},
+ HOLIDAY:{example:"0|1",description:"Trả lại 1 nếu ca rơi vào ngày lễ, 0 nếu ngược lại"},
+ LEAVEDAY:{example:"0|1",description:"Trả lại 1 nếu ca rơi vào ngày nghỉ tuần, 0 nếu ngược lại"},
+ IS_MAIN:{defaultValue:"0",example:"0|1",description:"Trả lại 1 nếu ca là ca chính, 0 nếu ngược lại"},
+ IS_AUTO:{defaultValue:"0",example:"0|1",description:"Trả lại 1 nếu ca là ca tự động phân, 0 nếu ngược lại"},
+ IS_MANUAL_DATE:{example:"0|1",description:"Chấm công trực tiếp theo ngày, không qua tính toán"},
+ IS_OVERDAY:{defaultValue:"0",example:"0|1",description:"Trả lại 1 nếu ca qua ngày, 0 nếu ngược lại"},
+ IS_CHECKINOUT_AUTO:{defaultValue:"0",example:"0|1",description:"Ca phần mềm tự động chấm công"},
+ IS_CHECKOUT_AUTO:{defaultValue:"0",example:"0|1",description:"Ca phần mềm tự động checkout"},
+ REQUIRED_CHECK_BREAK:{defaultValue:"0",example:"0|1",description:"Ca bắt buộc chốt giữa ca"},
+ SHIFT_ID:{example:"1",description:"ID của ca"},CODE:{example:"HC1",description:"Mã ca"},NAME:{example:"Hành chính 1",description:"Tên ca"},
+ "MEETINGS!DATE":{defaultValue:"Y-m-d"},
+ "MEETINGS!OFF_HOUR":{defaultValue:"0",description:"Đã trừ đi giờ nghỉ, khoảng nghỉ bất thường"},
+ "MEETINGS!HAS_PENALTY":{defaultValue:"0|1",description:"Lý do vắng có bị phạt hay không"},
+ "MEETINGS!HAS_SALARY":{defaultValue:"0",description:"Trả lại 0 hoặc 1"},
+ "MISSIONS!MISSION_ID":{defaultValue:"1"}
+};
+const order:Record<string,string[]>={
+ SHIFTS:["WEEKDAY","HOLIDAY","LEAVEDAY","IS_MAIN","IS_AUTO","IS_MANUAL_DATE","IS_OVERDAY","IS_CHECKINOUT_AUTO","IS_CHECKOUT_AUTO","REQUIRED_CHECK_BREAK","SHIFT_ID","CODE","NAME","DATE","START","END","TIME_START","TIME_END"],
+ MEETINGS:["START","END","TIME_START","TIME_END","OFF_HOUR","DATE","HAS_PENALTY","REASON","HAS_SALARY"],
+ MISSIONS:["MISSION_ID","TIME_START","DATE_START","TIME_END","DATE_END","ADDRESS","MONEY","HOUR","REAL_HOUR","IS_WORK_ABROAD","REASONS_FOR_WORK"]
+};
+export function keywordDocumentation(keyword:TemplateKeyword,scope:string):Documentation{
+ const doc=sourceDocs[scope+"!"+keyword.key]??(["SHIFTS","DATES"].includes(scope)?sourceDocs[keyword.key]:undefined)??{};
+ const formula=keyword.defaults?.[scope];
+ return {...doc,...(formula?{defaultValue:formula.startsWith("=")?formula:"="+formula}:{}),description:doc.description??(keyword.key.startsWith("LEAVE_TYPE_")?"Loại nghỉ trong cấu hình công ty":undefined)};
+}
+export function orderedTemplateKeywords(keywords:TemplateKeyword[],scope:string){
+ const keys=order[scope]??[],rank=(key:string)=>{const index=keys.indexOf(key);return index<0?keys.length:index;};
+ return keywords.filter(keyword=>keyword.scopes.includes(scope)).sort((a,b)=>rank(a.key)-rank(b.key));
+}

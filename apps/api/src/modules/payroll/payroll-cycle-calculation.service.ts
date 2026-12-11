@@ -1,3 +1,4 @@
+import {payrollTemplateSource} from "./payroll-attendance-template-source";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
@@ -243,9 +244,10 @@ export class PayrollCycleCalculationService {
   }
 
   private async withPiecework(tx: Prisma.TransactionClient, id: string, employeeId: string, columns: PayrollPreviewColumnDto[],
-    segments: PayrollCycleCalculationSegmentDto[], cycle: { periodStart: Date; periodEnd: Date }) {
+    segments: PayrollCycleCalculationSegmentDto[], cycle: { periodStart: Date; periodEnd: Date;application?:unknown }) {
     if (!usesPiecework(columns)) return segments;
-    const ranges = calculationWorkRanges(segments, { from: dayKey(cycle.periodStart), to: dayKey(cycle.periodEnd) });
+    const source=payrollTemplateSource(cycle.application);
+    const ranges = calculationWorkRanges(segments, { from: source?.from??dayKey(cycle.periodStart), to: source?.to??dayKey(cycle.periodEnd) });
     const amounts = await pieceworkTotals(tx, id, employeeId, ranges);
     return segments.map((segment, index) => ({
       ...segment, ...ranges[index], systemValues: { ...segment.systemValues, [PIECEWORK_AMOUNT]: amounts[index] }

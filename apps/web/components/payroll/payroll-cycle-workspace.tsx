@@ -1,4 +1,5 @@
 "use client";
+import {payrollAttendanceSourceNotice} from "@/lib/payroll-cycle";
 
 import Link from "next/link";
 import { useRef, useState, type ReactNode } from "react";
@@ -17,6 +18,7 @@ type Props = {
   name: string;
   status: PayrollCycleSummary["status"];
   source?: "manual" | "attendance";
+  attendanceTemplate?:PayrollCycleSummary["attendanceTemplate"];
   active: string;
   currentTab: string;
   baseUrl: PayrollCycleListUrl;
@@ -29,7 +31,7 @@ type Props = {
   children: ReactNode;
 };
 
-export function PayrollCycleWorkspace({ id, name, source, status, active, currentTab, baseUrl, mode, canExport, hasTemplate, hasPiecework, showPayslip, approval, children }: Props) {
+export function PayrollCycleWorkspace({ id, name, source, attendanceTemplate, status, active, currentTab, baseUrl, mode, canExport, hasTemplate, hasPiecework, showPayslip, approval, children }: Props) {
   const display = usePayrollCycleDisplay();
   const [compact, setCompact] = useState(false);
   const [pinned, setPinned] = useState(false);
@@ -120,7 +122,7 @@ export function PayrollCycleWorkspace({ id, name, source, status, active, curren
       </div>
       {canExport && hasTemplate && <PayrollCalculationStatus cycleId={id} />}
       <div className={styles.cycleBody}>
-        {active === "items" && source === "attendance" && <p className={styles.cycleNotice}>Để cập nhật dữ liệu mới nhất của nhân sự ở bảng lương, hãy tính toán lại chấm công của nhân sự ở tháng tương ứng.</p>}
+        {active === "items" && source === "attendance" && <p className={styles.cycleNotice}>{payrollAttendanceSourceNotice(attendanceTemplate)}</p>}
         {error && <p className={styles.actionError} role="alert">{error}</p>}
         {canExport && <PayrollCycleDirectAttachment id={id} inputRef={attachmentInput} />}
         {children}

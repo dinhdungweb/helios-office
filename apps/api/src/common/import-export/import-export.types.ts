@@ -1,4 +1,5 @@
 import type { ResolvedScope } from "../data-scope/data-scope.types";
+import type {AuthenticatedUser} from "../../modules/auth/auth.types";
 
 export type CellValue = string | number | boolean | Date | null;
 
@@ -25,7 +26,7 @@ export type SheetRow = { row: number; values: Record<string, CellValue> };
 export type RowIssue = { row: number; column?: string; message: string };
 
 // Who runs the job and what they may touch; built when the job is created and reused by the worker.
-export type TransferContext = { accountId: string; employeeId: string | null; scope: ResolvedScope };
+export type TransferContext = { accountId: string; employeeId: string | null; scope: ResolvedScope;jobId?:string;options?:Record<string,unknown>;attendanceRange?:{from:string;to:string} };
 
 export type RowValidation<T> = { row: number; data?: T; errors?: Array<{ column?: string; message: string }> };
 
@@ -40,6 +41,8 @@ export interface ImportHandler<T = unknown> {
   // Set instead of `columns` to read the file by the user's own field → column mapping. Such a type
   // has no template; `columns` stays empty and row values are keyed by field.
   readonly mappingFields?: readonly MappingField[];
+  // Optional domain context, normalised/authorised before it is persisted on the job.
+  prepareOptions?(raw:unknown,user:AuthenticatedUser,mapping:MappingOptions|null):Promise<Record<string,unknown>|null>;
   validate(rows: SheetRow[], context: TransferContext): Promise<RowValidation<T>[]>;
   commit(rows: Array<{ row: number; data: T }>, context: TransferContext): Promise<Record<string, number>>;
 }

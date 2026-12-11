@@ -50,6 +50,7 @@
     "pizzip": "^3.3.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
+    "sanitize-html": "2.18.2",
     "yauzl": "^3.4.0"
   },
   "devDependencies": {
@@ -60,6 +61,7 @@
     "@types/jest": "^30.0.0",
     "@types/multer": "^2.3.0",
     "@types/node": "^25.0.2",
+    "@types/sanitize-html": "^2.16.2",
     "@types/supertest": "^6.0.3",
     "@types/yauzl": "^3.4.0",
     "jest": "^30.2.0",
@@ -79,11 +81,26 @@
     "rootDir": "src",
     "testRegex": ".*\\.spec\\.ts$",
     "transform": {
-      "^.+\\.(t|j)s$": "ts-jest"
+      "^.+\\.(t|j)s$": [
+        "ts-jest",
+        {
+          "tsconfig": {
+            "allowJs": true
+          },
+          "diagnostics": {
+            "ignoreCodes": [
+              "TS151001"
+            ]
+          }
+        }
+      ]
     },
     "collectCoverageFrom": [
       "**/*.(t|j)s"
     ],
-    "testEnvironment": "node"
+    "testEnvironment": "node",
+    "transformIgnorePatterns": [
+      "node_modules/(?!(?:jose|htmlparser2|domhandler|domutils|dom-serializer|domelementtype|entities|is-plain-object|launder)/)"
+    ]
   }
 }

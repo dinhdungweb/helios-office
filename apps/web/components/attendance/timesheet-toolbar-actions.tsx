@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ModalDialog } from "@/components/ui/primitives";
 import { loadTimesheetHistoryAction, type TimesheetHistoryEntry } from "@/lib/attendance-actions";
+import {attendanceTemplateHistory} from "@/lib/attendance-template-actions";
 import { X } from "@/lib/icons";
 import css from "./timesheet-toolbar-actions.module.css";
 
@@ -25,16 +26,16 @@ export function ConfirmTaskDialog({ busy, error, onConfirm, onClose }: { busy: b
 
 const timeLabel = (value: string) => new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric", hour12: false }).format(new Date(value)).replace(",", "");
 
-export function TimesheetHistoryPanel({ month, onClose }: { month: string; onClose: () => void }) {
+export function TimesheetHistoryPanel({ month, onClose,templateId }: { month: string; onClose: () => void;templateId?:string }) {
   const [state, setState] = useState<{ items: TimesheetHistoryEntry[] | null; error: string }>({ items: null, error: "" });
   const panel = useRef<HTMLElement>(null);
   useEffect(() => {
     let active = true;
-    loadTimesheetHistoryAction(month).then((result) => {
+    (templateId?attendanceTemplateHistory(templateId,month):loadTimesheetHistoryAction(month)).then((result) => {
       if (active) setState(result.ok ? { items: result.data.items, error: "" } : { items: [], error: result.error });
     });
     return () => { active = false; };
-  }, [month]);
+  }, [month,templateId]);
   useEffect(() => {
     panel.current?.focus();
     const escape = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };

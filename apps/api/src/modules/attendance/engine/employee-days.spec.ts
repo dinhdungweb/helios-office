@@ -75,6 +75,19 @@ function run(overrides: Partial<EmployeeDaysInput>) {
 
 const byDate = (days: ReturnType<typeof run>) => new Map(days.map((day) => [day.workDate, day]));
 
+describe("AT-27 per-shift calculation snapshot",()=>{
+ it.each(["split","split_full"] as const)("preserves mission credit when %s moves it to a day without a shift",mode=>{
+  const days=run({from:"2026-10-23",to:"2026-10-24",policy:{...policy,overnightSplit:mode},assignments:new Map([["2026-10-23","night"],["2026-10-24",null]]),businessTrips:new Map([["2026-10-23",[{start:null,end:null,sourceRequestId:"trip"}]]])});
+  expect(days.map(day=>day.result?.workedMinutes)).toEqual([120,360]);
+  expect(days.map(day=>day.result?.missionCredits)).toEqual([[expect.objectContaining({requestId:"trip",minutes:120,nightMinutes:120,units:0.25})],[expect.objectContaining({requestId:"trip",minutes:360,nightMinutes:360,units:0.75})]]);
+ });
+ it("retains actual night minutes and clocks for template formulas without changing the day total",()=>{
+  const day=byDate(run({from:"2026-10-19",to:"2026-10-19",assignments:new Map([["2026-10-19","night"]]),punches:[vn("2026-10-19","22:00"),vn("2026-10-20","06:00")]})).get("2026-10-19")!;
+  expect(day.result).toMatchObject({workedMinutes:480,nightMinutes:480,workUnits:1});
+  expect(day.shiftParts).toEqual([expect.objectContaining({shiftId:"night",workedMinutes:480,nightMinutes:480,checkIn:"2026-10-19T15:00:00.000Z",checkOut:"2026-10-19T23:00:00.000Z",scheduledStart:"2026-10-19T15:00:00.000Z",scheduledEnd:"2026-10-19T23:00:00.000Z"})]);
+ });
+});
+
 describe("calculateEmployeeDays (AT-11)", () => {
   it("counts a night shift past midnight once, on the day it starts", () => {
     const days = byDate(
@@ -323,6 +336,28 @@ describe("calculateEmployeeDays with approved explanations", () => {
 
 // Phase 3b task 12 (LV-22): an approved business trip counts as worked.
 describe("calculateEmployeeDays with business trips", () => {
+  it.each([{punches:[]},{punches:[vn("2026-10-21","08:00")]}])("requires a complete punch pair instead of granting a trip automatically: %j", ({punches})=>{
+    const day=run({from:"2026-10-21",to:"2026-10-21",punches,businessTrips:new Map([["2026-10-21",[{start:null,end:null,requiresPunches:true}]]])})[0];
+    expect(day.result).toMatchObject({workedMinutes:0,workUnits:0});
+    expect(day.result?.flags).toContain("business_trip");
+    expect(day.result?.flags).toContain("absence_requires_punches");
+  });
+  it("uses actual lateness and worked time when the trip requires punches",()=>{
+    const day=run({from:"2026-10-21",to:"2026-10-21",punches:[vn("2026-10-21","08:30"),vn("2026-10-21","17:00")],businessTrips:new Map([["2026-10-21",[{start:null,end:null,requiresPunches:true}]]])})[0];
+    expect(day.result).toMatchObject({workedMinutes:450,lateMinutes:30,status:"late"});
+  });
+  it("does not use scheduled automatic attendance to bypass a punch-required trip",()=>{
+    const day=run({from:"2026-10-21",to:"2026-10-21",planned:new Map([["2026-10-21",{kind:"shifts",shiftIds:["hc"],autoAttendance:true,title:"QA",planId:"p"}]]),businessTrips:new Map([["2026-10-21",[{start:null,end:null,requiresPunches:true}]]])})[0];
+    expect(day.result).toMatchObject({workedMinutes:0,workUnits:0});
+    expect(day.result?.flags).not.toContain("scheduled_auto_attendance");
+  });
+  it("keeps company absence from lending time when its reason requires punches",()=>{
+    const absence={start:vn("2026-10-21","08:00"),end:vn("2026-10-21","17:00"),counted:true,requiresPunches:true};
+    const missing=run({from:"2026-10-21",to:"2026-10-21",absences:new Map([["2026-10-21",[absence]]])})[0];
+    expect(missing.result).toMatchObject({workedMinutes:0,workUnits:0});
+    const present=run({from:"2026-10-21",to:"2026-10-21",punches:[vn("2026-10-21","08:30"),vn("2026-10-21","17:00")],absences:new Map([["2026-10-21",[absence]]])})[0];
+    expect(present.result).toMatchObject({workedMinutes:450,lateMinutes:30});
+  });
   it("counts a whole trip day as a full day worked without punches", () => {
     const days = run({ businessTrips: new Map([["2026-10-21", [{ start: null, end: null }]]]) });
     expect(days.find((day) => day.workDate === "2026-10-21")!.result).toMatchObject({ status: "on_time", workUnits: 1, workedMinutes: 480, checkIn: null, flags: ["absence", "business_trip"] });

@@ -1,3 +1,4 @@
+import {capturePayrollTemplateSource,type PayrollTemplateSource} from "./payroll-attendance-template-source";
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
@@ -38,7 +39,7 @@ const payrollManage = "permission.payroll.manage";
 const payrollView = "permission.payroll.view";
 
 // departmentIds / positionIds (AT-49) are kept on new cycles only.
-type Application = { departments: string[]; positions: string[]; restricted: boolean; source?: "attendance"; departmentIds?: string[]; positionIds?: string[] };
+type Application = { attendanceTemplate?:PayrollTemplateSource; departments: string[]; positions: string[]; restricted: boolean; source?: "attendance"; departmentIds?: string[]; positionIds?: string[] };
 
 function applicationLabel(names: string[] | undefined, restricted: boolean | undefined) {
   if (!names) return null;
@@ -157,6 +158,7 @@ export class PayrollCyclesService {
         usesPiecework: usesPiecework((pinnedTemplate?.columns ?? []) as unknown as PayrollPreviewColumnDto[]),
         applicationDepartments: applicationLabel(application?.departments, application?.restricted),
         source: application?.source ?? "manual",
+        attendanceTemplate:application?.attendanceTemplate?{id:application.attendanceTemplate.templateId,name:application.attendanceTemplate.name,month:application.attendanceTemplate.month,from:application.attendanceTemplate.from,to:application.attendanceTemplate.to,lockedAt:application.attendanceTemplate.lockedAt}:null,
         applicationPositions: applicationLabel(application?.positions, application?.restricted),
         applicationDepartmentNames: application?.departments,
         applicationPositionNames: application?.positions,
@@ -380,7 +382,11 @@ export class PayrollCyclesService {
         let application: Application | undefined;
         let employeeIds: string[] = [];
         let lockedAttendanceAt: Date | undefined;
-        if (fromAttendance) {
+        const attendanceTemplateId=fromAttendance?(input.attendanceTemplateId===undefined?defaults?.attendanceTemplateId:input.attendanceTemplateId):null;
+        const attendanceTemplate=attendanceTemplateId?await capturePayrollTemplateSource(tx,this.scopes,user,attendanceTemplateId,input.month):undefined;
+        const sourceFrom=attendanceTemplate?new Date(attendanceTemplate.from):periodStart,sourceTo=attendanceTemplate?new Date(attendanceTemplate.to):periodEnd;
+        if(attendanceTemplate)lockedAttendanceAt=new Date(attendanceTemplate.lockedAt);
+        if (fromAttendance&&!attendanceTemplate) {
           const [period] = await tx.$queryRaw<{ lockedAt: Date | null }[]>`
             SELECT "lockedAt" FROM "AttendancePeriod" WHERE "month" = ${input.month} AND "status" = 'locked' FOR SHARE
           `;
@@ -406,20 +412,21 @@ export class PayrollCyclesService {
           const department = departmentIds.length ? { departmentId: { in: departmentIds } } : null;
           const eligibleDepartments: Prisma.EmployeeWhereInput = !department ? {} : includeSecondaryEmployees ? { OR: [
             department,
-            { payrollSecondaryAssignments: { some: { ...department, startsOn: { lte: periodEnd },
-              OR: [{ endsOn: null }, { endsOn: { gte: periodStart } }] } } }
+            { payrollSecondaryAssignments: { some: { ...department, startsOn: { lte: sourceTo },
+              OR: [{ endsOn: null }, { endsOn: { gte: sourceFrom } }] } } }
           ] } : department;
           const employees = await tx.employee.findMany({
             where: { AND: [
               this.scopes.employeeWhere(scope),
-              employedDuringPayroll(periodStart, periodEnd),
+              employedDuringPayroll(sourceFrom, sourceTo),
               eligibleDepartments,
-              ...(fromAttendance ? [{ attendanceDays: { some: { workDate: { gte: periodStart, lte: periodEnd } } } }] : []),
+              ...(attendanceTemplate?[{id:{in:[...new Set(attendanceTemplate.rows.map(row=>row.employeeId))]}}]:fromAttendance ? [{ attendanceDays: { some: { workDate: { gte: periodStart, lte: periodEnd } } } }] : []),
               ...(positionIds.length ? [{ positionId: { in: positionIds } }] : [])
             ] },
             select: { id: true }
           });
           employeeIds = employees.map(({ id }) => id);
+          if(attendanceTemplate)application.attendanceTemplate={...attendanceTemplate,rows:attendanceTemplate.rows.filter(row=>employeeIds.includes(row.employeeId))};
           if (fromAttendance && !employeeIds.length) throw new BadRequestException("Bảng công đã chốt không có nhân sự phù hợp.");
         }
         const cycle = await tx.payrollCycle.create({
@@ -447,7 +454,7 @@ export class PayrollCyclesService {
             action: "payroll_cycle.create", entityType: "PayrollCycle", entityId: cycle.id,
             afterValue: {
               templateId: input.templateId, templateVersion: input.templateVersion, month: input.month,
-              ...(application ? { departmentIds, positionIds, employeeCount: employeeIds.length, source: application.source ?? "manual" } : {})
+              ...(application ? { departmentIds, positionIds, employeeCount: employeeIds.length, source: application.source ?? "manual",...(attendanceTemplate?{attendanceTemplateId:attendanceTemplate.templateId,attendanceMonth:attendanceTemplate.month,attendanceLockedAt:attendanceTemplate.lockedAt,attendanceFrom:attendanceTemplate.from,attendanceTo:attendanceTemplate.to}:{}) } : {})
             }
           }
         });

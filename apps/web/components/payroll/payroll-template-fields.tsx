@@ -96,7 +96,7 @@ export function PayrollTemplateGeneralFields({ value, onChange, disabled, initia
     </fieldset>
     {value.source === "attendance" && <>
       <div className={styles.labeledControl}><span>Lấy từ bảng chấm công</span><FormSelect ariaLabel="Lấy từ bảng chấm công" menuLabel="Bảng chấm công"
-        value="company" options={[{ value: "company", label: "Bảng chấm công toàn công ty" }]} placeholder="Chọn bảng chấm công" floating disabled={disabled} /></div>
+        value={value.attendanceTemplateId??"company"} options={[{ value: "company", label: "Bảng công toàn bộ công ty" },...(options?.attendanceTemplates??initialOptions?.attendanceTemplates??[]).map(row=>({value:row.id,label:row.name}))]} onValueChange={id=>update({attendanceTemplateId:id==="company"?null:id})} placeholder="Chọn bảng chấm công" floating disabled={disabled||!options} /></div>
       <AssignmentMultiSelect label="Phòng ban áp dụng" value={value.departmentIds} onChange={departmentIds => update({ departmentIds })}
         options={options?.departments.map(row => ({ value: row.id, label: row.name })) ?? []} disabled={disabled || !options} />
       <AssignmentMultiSelect label="Vị trí áp dụng" value={value.positionIds} onChange={positionIds => update({ positionIds })}

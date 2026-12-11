@@ -1,4 +1,6 @@
 "use client";
+import type {PersonalTemplateReport} from "@/lib/personal-attendance-templates";
+import {PersonalTemplateStats} from "@/components/attendance/personal-template-stats";
 
 import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import type { Route } from "next";
@@ -34,6 +36,7 @@ type AttendanceDay = {
   timeTone?: ScoreTone;
   symbols?: string[];
   description?: string;
+  computed?: {name:string;value:number|null;unit:string;columns:{label:string;value:number|string|null}[]};
   schedule?: MyScheduleDay;
   result?: AttendanceDayResult;
   isToday?: boolean;
@@ -172,6 +175,21 @@ function buildAttendanceDays(month: string, results: AttendanceDayResult[], sche
   return days;
 }
 
+function buildPersonalTemplateDays(report:PersonalTemplateReport,results:AttendanceDayResult[],scheduleDays:MyScheduleDay[]|null,timeFormat:TimeFormat):AttendanceDay[]{
+ const months=[...new Set(report.dates.map(date=>date.slice(0,7)))];
+ const dates=new Set(report.dates),cells=new Map(report.rows.flatMap(row=>row.cells.map(cell=>[cell.date,cell] as const)));
+ const unit=report.display.startsWith("work")?"Số công":report.display.startsWith("minutes")?"Số phút":"Số giờ";
+ const days=months.flatMap(month=>buildAttendanceDays(month,results,scheduleDays,timeFormat)).filter(day=>day.date&&dates.has(day.date)).map(day=>{
+  const cell=cells.get(day.date!);
+  if(!cell||day.isFuture||!cell.result)return day;
+  return {...day,score:day.score==="N"?"N":cell.displayValue==null?"—":String(Number(cell.displayValue.toFixed(4))),computed:{name:report.name,value:cell.displayValue,unit,columns:report.columns.filter(column=>column.scope!=="MONTH").map(column=>({label:column.label,value:cell.formulaValues[column.scope+"!"+column.key]??null}))}};
+ });
+ const leading=days[0]?.date?(new Date(days[0].date).getUTCDay()+6)%7:0;
+ const result:AttendanceDay[]=[...Array.from({length:leading},()=>({isEmpty:true})),...days];
+ while(result.length%7)result.push({isEmpty:true});
+ return result;
+}
+
 const inactiveAttendanceStats: AttendanceStat[] = [
   { label: "Số lần đi muộn", value: "0" },
   { label: "Số lần về sớm", value: "0" },
@@ -242,7 +260,7 @@ function AttendanceDayCell({
     <button
       className={classes.join(" ")}
       type="button"
-      aria-label={`${day.weekday} ${day.fullDate}${shift ? `, ca ${shift.code}` : ""}, giờ ${day.score}${day.symbols?.length ? ` ${day.symbols.join(" ")}` : ""}${day.description ? `, ${day.description}` : ""}`}
+      aria-label={`${day.weekday} ${day.fullDate}${shift ? `, ca ${shift.code}` : ""}, ${day.computed?.unit.toLocaleLowerCase("vi")??"giờ"} ${day.score}${day.symbols?.length ? ` ${day.symbols.join(" ")}` : ""}${day.description ? `, ${day.description}` : ""}`}
       title={day.description || undefined}
       aria-current={day.isToday ? "date" : undefined}
       onClick={(event) => onSelect(day, event)}
@@ -367,7 +385,8 @@ function AttendanceDetailDialog({
           </p>
         ) : null}
 
-        <p className="attendance-detail-shift">Kết quả tính công</p>
+        {day.computed&&<><p className="attendance-detail-shift">Kết quả theo mẫu {day.computed.name}</p><dl className="attendance-detail-table"><div><dt>{day.computed.unit}</dt><dd>{day.computed.value??"—"}</dd></div>{day.computed.columns.map((column,index)=><div key={index}><dt>{column.label}</dt><dd>{column.value??"—"}</dd></div>)}</dl></>}
+        <p className="attendance-detail-shift">Kết quả tính công gốc</p>
         {result ? (
           <>
             <dl className="attendance-detail-table">
@@ -577,8 +596,12 @@ export function AttendanceBoard({
   schedule,
   standard,
   advance = false,
-  timeFormat = "24h"
+  timeFormat = "24h",
+  templateReport,
+  className=""
 }: {
+  className?:string;
+  templateReport?:PersonalTemplateReport;
   banner?: ReactNode;
   data: AttendanceData;
   moduleTabs: ReactNode;
@@ -599,7 +622,7 @@ export function AttendanceBoard({
   const [monthPickerYear, setMonthPickerYear] = useState(year);
   const [isNavigating, startNavigation] = useTransition();
   const scheduleDays = schedule.source === "api" ? schedule.days : null;
-  const attendanceDays = useMemo(() => buildAttendanceDays(month, data.days, scheduleDays, timeFormat), [data.days, month, scheduleDays, timeFormat]);
+  const attendanceDays = useMemo(() => templateReport?buildPersonalTemplateDays(templateReport,data.days,scheduleDays,timeFormat):buildAttendanceDays(month, data.days, scheduleDays, timeFormat), [data.days, month, scheduleDays, timeFormat,templateReport]);
   const detailDay = attendanceDays.find((day) => day.date === selectedDate) ?? null;
 
   function goToMonth(target: string) {
@@ -635,7 +658,7 @@ export function AttendanceBoard({
   }
 
   return (
-    <main className="attendance-board-page" aria-label="Bảng công">
+    <main className={`attendance-board-page ${className}`} aria-label="Bảng công">
       {data.source === "unavailable" ? (
         <div className="account-api-banner" role="status">
           <strong>{data.blocked ? "Không xem được bảng chấm công tháng này" : "Chưa tải được dữ liệu chấm công"}</strong>
@@ -730,7 +753,7 @@ export function AttendanceBoard({
           {detailDay ? <AttendanceDetailDialog day={detailDay} onClose={() => setSelectedDate(null)} position={detailPosition} timeFormat={timeFormat} /> : null}
         </div>
 
-        <AttendanceStatsPanel advance={advance} days={attendanceDays} groupStandard={standard} month={month} scheduleAvailable={schedule.source === "api"} />
+        {templateReport?<PersonalTemplateStats data={templateReport} month={month}/>:<AttendanceStatsPanel advance={advance} days={attendanceDays} groupStandard={standard} month={month} scheduleAvailable={schedule.source === "api"} />}
       </section>}
     </main>
   );

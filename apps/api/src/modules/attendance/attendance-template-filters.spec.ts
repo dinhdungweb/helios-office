@@ -2,8 +2,8 @@ import {templateFilterWhere,validTemplateFilter,templateFilterDateRange,TEMPLATE
 import {templateGroupWhere} from "./attendance-template-rules";
 
 describe("expanded attendance template filters",()=>{
-  it("exposes 18 backed personnel conditions and rejects unimplemented or mismatched fields",()=>{
-    expect(Object.keys(TEMPLATE_FILTER_FIELDS)).toHaveLength(18);
+  it("exposes backed personnel conditions and rejects unimplemented or mismatched fields",()=>{
+    expect(Object.keys(TEMPLATE_FILTER_FIELDS)).toHaveLength(26);
     expect(validTemplateFilter({field:"taxCode",operator:"contains",ids:["123"]})).toBe(false);
     expect(validTemplateFilter({field:"status",operator:"contains",ids:["active"]})).toBe(false);
     expect(validTemplateFilter({field:"status",operator:"in",ids:["fake"]})).toBe(false);
@@ -39,4 +39,29 @@ describe("expanded attendance template filters",()=>{
     jest.useFakeTimers().setSystemTime(new Date("2026-12-10T01:00:00+07:00"));
     try{expect(templateGroupWhere([{conditions:[{field:"status",operator:"in",ids:["active"]},{field:"startDate",operator:"current_month",ids:[]}]},{conditions:[{field:"code",operator:"eq",ids:["HL002"]}]}])).toEqual({OR:[{AND:[{status:{in:["active"]}},{startDate:{gte:new Date("2026-12-01"),lt:new Date("2027-01-01")}}]},{AND:[{code:{equals:"HL002",mode:"insensitive"}}]}]});}finally{jest.useRealTimers();}
   });
+});
+
+describe("AT-26 Trial empty predicates",()=>{
+ it("matches missing dates and catalogs without generating illegal null filters for required fields",()=>{
+  expect(templateFilterWhere({field:"officialStartDate",operator:"empty",ids:[]})).toEqual({officialStartDate:null});
+  expect(templateFilterWhere({field:"department",operator:"empty",ids:[]})).toEqual({id:{in:[]}});
+  expect(templateFilterWhere({field:"department",operator:"notEmpty",ids:[]})).toEqual({NOT:{id:{in:[]}}});
+  expect(templateFilterWhere({field:"position",operator:"empty",ids:[]})).toEqual({OR:[{positionId:null},{positionId:""}]});
+  expect(validTemplateFilter({field:"fullName",operator:"empty",ids:[]})).toBe(true);
+  expect(validTemplateFilter({field:"fullName",operator:"empty",ids:["x"]})).toBe(false);
+ });
+});
+
+
+describe("AT-26 numeric personnel predicates",()=>{
+ it("compares numeric ranges and rejects incomplete, nonfinite and reversed values",()=>{
+  const condition=(operator:TemplateFilterCondition["operator"],ids:string[])=>({field:"tenureYears",operator,ids}) as TemplateFilterCondition;
+  expect(validTemplateFilter(condition("between",["2","10"]))).toBe(true);
+  expect(validTemplateFilter(condition("between",["10","2"]))).toBe(false);
+  for(const ids of [[""],["Infinity"],["NaN"],["1e999"],["0x10"],["1,5"]])expect(validTemplateFilter(condition("eq",ids))).toBe(false);
+  expect(validTemplateFilter(condition("gte",["0"]))).toBe(true);
+  expect(validTemplateFilter(condition("empty",[]))).toBe(true);
+  expect(validTemplateFilter(condition("contains",["1"]))).toBe(false);
+  expect(templateFilterWhere(condition("gte",["2"]))).toEqual({id:{in:[]}});
+ });
 });

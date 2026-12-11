@@ -1,0 +1,113 @@
+import {AttendanceTemplatePeriodService} from "./attendance-template-period.service";
+import type {AuthenticatedUser} from "../auth/auth.types";
+const actor={account:{id:"owner",employeeId:"e",adminRole:"user",effectivePermissionKeys:["permission.attendance-period.lock"]}} as unknown as AuthenticatedUser;
+const template={id:"t",createdById:"owner",updatedAt:new Date("2026-12-01"),active:true,fromDay:26,toDay:25,endNextMonth:true,effectiveFrom:new Date("2026-01-01"),effectiveTo:null,subjectMode:"list",employeeIds:["e"],formulaRows:[],viewerRules:[]};
+const result={template,items:[{employee:{id:"e"},formulaValues:{},cells:[],formulaIssues:[],totalUnits:2}],formulaColumns:[],total:1,page:1,limit:200,pageCount:1,from:"2026-11-26",to:"2026-12-25"};
+function fixture(){
+ const periods={findUnique:jest.fn().mockResolvedValue(null),upsert:jest.fn(async({create,update})=>({...create,...update,updatedAt:new Date()}))};
+ const prisma={attendanceTemplatePeriod:periods,employee:{findMany:jest.fn().mockResolvedValue([{id:"e"}]),count:jest.fn().mockResolvedValue(1)},attendanceTemplate:{findUnique:jest.fn().mockResolvedValue(template),updateMany:jest.fn().mockResolvedValue({count:1})},importJob:{count:jest.fn().mockResolvedValue(0)},department:{findMany:jest.fn().mockResolvedValue([])},attendanceRecalcJob:{findMany:jest.fn().mockResolvedValue([])},attendanceDay:{aggregate:jest.fn().mockResolvedValue({_count:2,_max:{updatedAt:new Date("2026-12-01")}})},auditLog:{create:jest.fn()},$transaction:jest.fn()};
+ prisma.$transaction.mockImplementation(fn=>fn(prisma));
+ const templates={detail:jest.fn().mockResolvedValue(template),report:jest.fn().mockResolvedValue(result)};
+ const scopes={resolve:jest.fn().mockResolvedValue({level:"company"}),employeeWhere:jest.fn().mockReturnValue({id:{in:["e"]}})};
+ return {prisma,templates,scopes,service:new AttendanceTemplatePeriodService(prisma as never,templates as never,scopes as never,{contextFields:()=>({})} as never)};
+}
+describe("AT-26/27 closing a template cycle",()=>{
+ it("freezes all pages and exact custom-cycle membership with a scoped audit",async()=>{
+  const {service,prisma,templates}=fixture();
+  templates.report.mockImplementation(async(_user,_id,query)=>query.page===1?{...result,total:201,pageCount:2}:{...result,items:[{...result.items[0],employee:{id:"other"}}],total:201,pageCount:2} as never);
+  prisma.employee.findMany.mockResolvedValue([{id:"e"},{id:"other"}]);prisma.employee.count.mockResolvedValue(2);
+  await service.change(actor,"t",{month:"2026-11",action:"lock"});
+  expect(templates.report).toHaveBeenCalledTimes(2);
+  expect(templates.report).toHaveBeenCalledWith(actor,"t",{month:"2026-11",page:2,limit:200},true);
+  const data=prisma.attendanceTemplatePeriod.upsert.mock.calls[0][0].create;
+  expect(data).toMatchObject({templateId:"t",month:"2026-11",from:new Date("2026-11-26"),to:new Date("2026-12-25"),employeeIds:["e","other"]});
+  expect(data.snapshot.items.map((row:{employee:{id:string}})=>row.employee.id)).toEqual(["e","other"]);
+  expect(prisma.auditLog.create).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({action:"attendance_template.lock",entityId:"t",afterValue:{month:"2026-11",from:"2026-11-26",to:"2026-12-25",count:2,reason:null}})}));
+ });
+ it.each(["lock","requests_lock"] as const)("refuses %s when any member is outside the lock/read scope",async action=>{
+  const {service,prisma,templates}=fixture();prisma.employee.count.mockResolvedValue(0);
+  await expect(service.change(actor,"t",{month:"2026-11",action})).rejects.toThrow("ngoài phạm vi");
+  expect(prisma.attendanceTemplatePeriod.upsert).not.toHaveBeenCalled();expect(templates.report).not.toHaveBeenCalled();
+ });
+ it("blocks a close while calculations run, or when a formula has an error",async()=>{
+  const {service,prisma,templates}=fixture();prisma.attendanceRecalcJob.findMany.mockResolvedValueOnce([{employeeIds:["e"]}]);
+  await expect(service.change(actor,"t",{month:"2026-11",action:"lock"})).rejects.toThrow("đang tính");
+  templates.report.mockResolvedValue({...result,items:[{...result.items[0],formulaIssues:["missing source"]}]} as never);
+  await expect(service.change(actor,"t",{month:"2026-11",action:"lock"})).rejects.toThrow("lỗi công thức");
+  expect(prisma.attendanceTemplatePeriod.upsert).not.toHaveBeenCalled();
+ });
+ it("rejects figures/configuration that change while the closing report is assembled",async()=>{
+  const {service,prisma}=fixture();
+  prisma.attendanceDay.aggregate.mockResolvedValueOnce({_count:2,_max:{updatedAt:new Date("2026-12-02")}});
+  await expect(service.change(actor,"t",{month:"2026-11",action:"lock"})).rejects.toThrow("Dữ liệu vừa thay đổi");
+  prisma.attendanceTemplate.findUnique.mockResolvedValue({...template,updatedAt:new Date("2026-12-03")});
+  await expect(service.change(actor,"t",{month:"2026-11",action:"lock"})).rejects.toThrow("Cấu hình vừa thay đổi");
+  expect(prisma.attendanceTemplatePeriod.upsert).not.toHaveBeenCalled();
+ });
+ it("requests-only close neither calculates nor freezes the board",async()=>{
+  const {service,prisma,templates}=fixture();
+  await service.change(actor,"t",{month:"2026-11",action:"requests_lock"});
+  expect(templates.report).not.toHaveBeenCalled();
+  expect(prisma.attendanceTemplatePeriod.upsert.mock.calls[0][0].create).toMatchObject({employeeIds:["e"],requestsLockedById:"owner",requestsLockedAt:expect.any(Date)});
+  expect(prisma.attendanceTemplatePeriod.upsert.mock.calls[0][0].create.snapshot).toBeUndefined();
+ });
+ it("requires an unlock reason and records it without recalculating",async()=>{
+  const {service,prisma,templates}=fixture();
+  prisma.attendanceTemplatePeriod.findUnique.mockResolvedValue({templateId:"t",month:"2026-11",employeeIds:["e"],lockedAt:new Date(),updatedAt:new Date("2026-12-01")} as never);
+  await expect(service.change(actor,"t",{month:"2026-11",action:"unlock"})).rejects.toThrow("lý do");
+  await service.change(actor,"t",{month:"2026-11",action:"unlock",reason:"Đối chiếu chốt bổ sung"});
+  expect(prisma.attendanceTemplatePeriod.upsert.mock.calls[0][0].update).toMatchObject({lockedAt:null});
+  expect(templates.report).not.toHaveBeenCalled();
+ });
+ it("retains frozen values after raw changes and rechecks current scope before pagination",async()=>{
+  const {service,prisma,templates}=fixture();
+  prisma.attendanceTemplatePeriod.findUnique.mockResolvedValue({employeeIds:["e","outside"],lockedAt:new Date(),snapshot:{...result,items:[...result.items,{...result.items[0],employee:{id:"outside"},totalUnits:999}]}} as never);
+  const report=await service.report(actor,"t",{month:"2026-11"});
+  expect(report.items.map(row=>row.totalUnits)).toEqual([2]);expect(report.total).toBe(1);
+  expect(templates.report).not.toHaveBeenCalled();
+  expect(prisma.employee.findMany).toHaveBeenCalledWith(expect.objectContaining({where:{AND:expect.arrayContaining([{id:{in:["e","outside"]}},{id:{in:["e"]}}])}}));
+ });
+ it("denies a viewer and an owner without period-lock permission",async()=>{
+  for(const account of [{...actor.account!,id:"viewer"},{...actor.account!,effectivePermissionKeys:[]}]){
+   const {service,prisma}=fixture();await expect(service.change({account} as never,"t",{month:"2026-11",action:"lock"})).rejects.toThrow("quyền");expect(prisma.attendanceTemplatePeriod.upsert).not.toHaveBeenCalled();
+  }
+ });
+});
+
+describe("closing/import interleaving",()=>{
+ it("does not freeze a report while a template import is committing",async()=>{
+  const {service,prisma}=fixture();prisma.importJob.count.mockResolvedValue(1);
+  await expect(service.change(actor,"t",{month:"2026-11",action:"lock"})).rejects.toThrow("đang import");
+  expect(prisma.attendanceTemplatePeriod.upsert).not.toHaveBeenCalled();
+ });
+ it("rechecks source revisions inside the transaction after locking the template",async()=>{
+  const {service,prisma}=fixture();prisma.attendanceDay.aggregate.mockResolvedValueOnce({_count:2,_max:{updatedAt:new Date("2026-12-01")}}).mockResolvedValueOnce({_count:2,_max:{updatedAt:new Date("2026-12-01")}}).mockResolvedValueOnce({_count:3,_max:{updatedAt:new Date("2026-12-02")}});
+  await expect(service.change(actor,"t",{month:"2026-11",action:"lock"})).rejects.toThrow("Dữ liệu vừa thay đổi");expect(prisma.attendanceTemplatePeriod.upsert).not.toHaveBeenCalled();
+ });
+});
+
+describe("frozen company columns do not depend on the viewer scope level",()=>{
+ it("uses the company checkbox even when the caller can read only themselves",async()=>{
+  const {service,prisma,scopes}=fixture();scopes.resolve.mockResolvedValue({level:"self",departmentIds:[],employeeIds:["e"]} as never);
+  const formula=(key:string,company:boolean)=>({scope:"MONTH",key,kind:"column",label:key,expression:"1",result:"number",company,personal:!company,description:""});
+  const formulas=[formula("COMPANY",true),formula("PERSONAL",false)];
+  prisma.attendanceTemplatePeriod.findUnique.mockResolvedValue({employeeIds:["e"],lockedAt:new Date(),snapshot:{...result,template:{...template,formulaRows:formulas},formulaColumns:formulas,items:[{...result.items[0],formulaValues:{COMPANY:5,PERSONAL:9},formulaTotals:{"MONTH!COMPANY":5,"MONTH!PERSONAL":9}}]}} as never);
+  const report=await service.report(actor,"t",{month:"2026-11"});expect(report.formulaColumns.map(column=>column.key)).toEqual(["COMPANY"]);expect(report.items[0].formulaValues).toEqual({COMPANY:5});expect(report.items[0].formulaTotals).toEqual({"MONTH!COMPANY":5});
+ });
+});
+it("cleans legacy frozen note HTML without changing frozen attendance values",async()=>{
+ const {service,prisma}=fixture();
+ prisma.attendanceTemplatePeriod.findUnique.mockResolvedValue({employeeIds:["e"],lockedAt:new Date(),snapshot:{...result,template:{...template,description:'<p>Description</p><img src=x onerror=alert(1)>',reportNote:'<p><em>Note</em></p><script>alert(1)</script>'}}} as never);
+ const report=await service.report(actor,"t",{month:"2026-11"});expect(report.template.description).toBe('<p>Description</p>');expect(report.template.reportNote).toBe('<p><em>Note</em></p>');expect(report.items[0].totalUnits).toBe(2);
+});
+
+
+it("ignores pending calculations for other staff and blocks global or corrupt selectors",async()=>{
+ const {service,prisma}=fixture();
+ prisma.attendanceRecalcJob.findMany.mockResolvedValue([{employeeIds:["outside"]}]);
+ await expect(service.change(actor,"t",{month:"2026-11",action:"lock"})).resolves.toMatchObject({lockedAt:expect.any(String)});
+ for(const employeeIds of [null,{bad:"e"},["outside",null]]){
+  const {service,prisma}=fixture();prisma.attendanceRecalcJob.findMany.mockResolvedValue([{employeeIds}]);
+  await expect(service.change(actor,"t",{month:"2026-11",action:"lock"})).rejects.toThrow("đang tính");expect(prisma.attendanceTemplatePeriod.upsert).not.toHaveBeenCalled();
+ }
+});

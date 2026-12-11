@@ -100,10 +100,10 @@ export type EmployeeDaysInput = {
   explanations?: Map<string, Date[]>;
   // LV-22: approved business trip days. A null start / end means from the shift's start / to its
   // end, so a whole day follows the shift worked that day.
-  businessTrips?: Map<string, Array<{ start: Date | null; end: Date | null }>>;
+  businessTrips?: Map<string, Array<{ start: Date | null; end: Date | null; requiresPunches?: boolean; sourceRequestId?: string }>>;
 };
 
-export type EmployeeDay = { workDate: string; result: DayResult | null; shiftCode: string | null; holidayType: HolidayType | null; punchCount: number; policy: EnginePolicy | null; shiftParts?: Array<{shiftId:string;workedMinutes:number;workUnits:number;paidLeaveUnits:number;lateMinutes:number;earlyMinutes:number;status:string;outsideMinutes?:number}> };
+export type EmployeeDay = { workDate: string; result: DayResult | null; shiftCode: string | null; holidayType: HolidayType | null; punchCount: number; policy: EnginePolicy | null; shiftParts?: Array<{shiftId:string;workedMinutes:number;workUnits:number;paidLeaveUnits:number;lateMinutes:number;earlyMinutes:number;status:string;outsideMinutes?:number;nightMinutes?:number;checkIn?:string|null;checkOut?:string|null;scheduledStart?:string|null;scheduledEnd?:string|null;flags?:string[];missionCredits?:import("./attendance-engine").MissionCredit[]|null}> };
 
 export function enginePolicyFor(policy: CalcPolicy, shift: CalcShift | null): EnginePolicy {
   return {
@@ -249,6 +249,8 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
   }
 
   const days = plan.map((day) => {
+    const requestRequiresPunches = input.businessTrips?.get(day.date)?.some(trip => trip.requiresPunches) || input.absences?.get(day.date)?.some(absence => absence.requiresPunches);
+    const automaticAttendance = day.autoAttendance && !requestRequiresPunches;
     const explained = input.explanations?.get(day.date) ?? [];
     let recorded = day.shift ? assigned.get(day.key) ?? [] : free.get(day.date) ?? [];
     let rawRecorded = recorded;
@@ -261,7 +263,7 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
       });
       recorded = [...new Map([...recorded, ...input.punches.filter(p => endpoints.includes(p.getTime()))].map(p => [p.getTime(), p])).values()].sort((a,b) => a.getTime() - b.getTime());
       rawRecorded = recorded;
-      if (day.autoAttendance && own.end <= (input.now ?? Number.POSITIVE_INFINITY)) recorded = [new Date(own.start), new Date(own.end)];
+      if (automaticAttendance && own.end <= (input.now ?? Number.POSITIVE_INFINITY)) recorded = [new Date(own.start), new Date(own.end)];
     }
     const actualPunchCount = new Set([...rawRecorded, ...explained].map(p => p.getTime()));
     const punches = explained.length > 0 ? [...recorded, ...explained].sort((a, b) => a.getTime() - b.getTime()) : recorded;
@@ -269,7 +271,7 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
     const trips = day.shift ? input.businessTrips?.get(day.date) ?? [] : [];
     const tripWindows = trips.map((trip) => {
       const schedule = scheduleFor(day.date, engineShiftFor(day.shift!), day.enginePolicy);
-      return { start: trip.start ?? new Date(schedule.start), end: trip.end ?? new Date(schedule.end), counted: true };
+      return { start: trip.start ?? new Date(schedule.start), end: trip.end ?? new Date(schedule.end), counted: true, sourceKind:"mission" as const, ...(trip.sourceRequestId ? {sourceRequestId:trip.sourceRequestId} : {}), ...(trip.requiresPunches ? {requiresPunches:true} : {}) };
     });
     const input_ = {
       workDate: day.date,
@@ -286,12 +288,12 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
       overtimeWindows: day.first ? input.overtimeWindows?.get(day.date) ?? [] : []
     };
     const result = calculateDay(input_);
-    if (result && day.autoAttendance && day.shift && scheduleFor(day.date, engineShiftFor(day.shift), day.enginePolicy).end <= (input.now ?? Number.POSITIVE_INFINITY)) result.flags.push("scheduled_auto_attendance");
+    if (result && automaticAttendance && day.shift && scheduleFor(day.date, engineShiftFor(day.shift), day.enginePolicy).end <= (input.now ?? Number.POSITIVE_INFINITY)) result.flags.push("scheduled_auto_attendance");
     if (result && day.autoDetected) result.flags.push("auto_shift");
     if (result && explained.length > 0) result.flags.push("explained");
     if (result && tripWindows.length > 0) result.flags.push("business_trip");
     // AT-51: time out inside the shift, from each Ra punch to the next Vào punch.
-    const outsideMinutes = policy.outsidePunchGaps && day.shift && !day.autoAttendance
+    const outsideMinutes = policy.outsidePunchGaps && day.shift && !automaticAttendance
       ? outsidePunchMinutes(rawRecorded, input.punchDirections, scheduleFor(day.date, engineShiftFor(day.shift), day.enginePolicy))
       : 0;
     return { ...day, input: input_, punches, actualPunchCount, result, outsideMinutes };
@@ -303,6 +305,7 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
     if (!result || !(result.carryOvertimeMinutes || result.carryCompensatoryMinutes)) continue;
     const next = days.find((other) => other.date === addDays(day.date, 1) && other.result);
     if (next?.result) {
+      if(result.carryOvertimeMinutes)next.result.overtimeSpans=next.result.overtimeSpans===null||!result.carryOvertimeSpans?null:[...(next.result.overtimeSpans??[]),...result.carryOvertimeSpans];
       next.result.overtimeMinutes += result.carryOvertimeMinutes ?? 0;
       // AT-59: those minutes run from midnight, so they are night hours of the next date's own type.
       if (result.carryOvertimeMinutes) {
@@ -315,6 +318,7 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
     }
     delete result.carryOvertimeMinutes;
     delete result.carryCompensatoryMinutes;
+    delete result.carryOvertimeSpans;
   }
 
   if (policy.continuousShiftMaxDays >= 2) joinContinuousShifts(days, policy.continuousShiftMaxDays);
@@ -348,7 +352,7 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
       if (manual.earlyMinutes != null) result.earlyMinutes = manual.earlyMinutes;
       if (!result.flags.includes("manual")) result.flags.push("manual");
     }
-    return { workDate: date, result, shiftCode: parts.map(part => part.shift?.code).filter(Boolean).join(" + ") || null, holidayType: first.holiday?.type ?? null, punchCount: new Set(parts.flatMap(part => [...part.actualPunchCount])).size, policy: result ? first.enginePolicy : null, shiftParts: parts.flatMap(part => part.shift && part.result ? [{shiftId:part.shift.id,workedMinutes:part.result.workedMinutes,workUnits:part.result.workUnits,paidLeaveUnits:part.result.paidLeaveUnits,lateMinutes:part.result.lateMinutes,earlyMinutes:part.result.earlyMinutes,status:part.result.status,outsideMinutes:part.outsideMinutes}] : []) };
+    return { workDate: date, result, shiftCode: parts.map(part => part.shift?.code).filter(Boolean).join(" + ") || null, holidayType: first.holiday?.type ?? null, punchCount: new Set(parts.flatMap(part => [...part.actualPunchCount])).size, policy: result ? first.enginePolicy : null, shiftParts: parts.flatMap(part => part.shift && part.result ? [{shiftId:part.shift.id,workedMinutes:part.result.workedMinutes,workUnits:part.result.workUnits,paidLeaveUnits:part.result.paidLeaveUnits,lateMinutes:part.result.lateMinutes,earlyMinutes:part.result.earlyMinutes,status:part.result.status,outsideMinutes:part.outsideMinutes,nightMinutes:part.result.nightMinutes,checkIn:part.result.checkIn?.toISOString()??null,checkOut:part.result.checkOut?.toISOString()??null,scheduledStart:part.result.scheduledStart?.toISOString()??null,scheduledEnd:part.result.scheduledEnd?.toISOString()??null,flags:[...part.result.flags],missionCredits:part.result.missionCredits===undefined?[]:part.result.missionCredits}] : []) };
   });
 }
 
@@ -456,6 +460,25 @@ function splitOvernight(days: PlannedDay[], mode: "split" | "split_full", timeZo
     const keptMinutes = share(result.workedMinutes);
     const keptNight = share(result.nightMinutes);
     const keptUnits = Math.round(result.workUnits * before * 100) / 100;
+    // Preserve the same configured allocation as the attendance totals. In
+    // split_full (or a trip without clocks) this is deliberately by schedule.
+    if(result.missionCredits===null){next.result.missionCredits=null;}
+    else if(result.missionCredits?.length){
+      const budgets={minutes:[keptMinutes,result.workedMinutes-keptMinutes],nightMinutes:[keptNight,result.nightMinutes-keptNight],units:[keptUnits,result.workUnits-keptUnits]};
+      const carried:NonNullable<DayResult["missionCredits"]>=[];
+      result.missionCredits=result.missionCredits.map(credit=>{
+        const kept={...credit,bookedMinutes:Math.round(credit.bookedMinutes*before)},carry={...credit,bookedMinutes:credit.bookedMinutes-Math.round(credit.bookedMinutes*before)};
+        for(const key of ["minutes","nightMinutes","units"] as const){
+          const factor=key==="units"?1e6:1;
+          const lower=Math.max(0,credit[key]-budgets[key][1]);
+          const amount=Math.max(lower,Math.min(credit[key],budgets[key][0],Math.round(credit[key]*before*factor)/factor));
+          kept[key]=amount;carry[key]=credit[key]-amount;
+          budgets[key][0]-=kept[key];budgets[key][1]-=carry[key];
+        }
+        carried.push(carry);return kept;
+      });
+      if(next.result.missionCredits!==null)next.result.missionCredits=[...(next.result.missionCredits??[]),...carried];
+    }
     next.result.workedMinutes += result.workedMinutes - keptMinutes;
     next.result.nightMinutes += result.nightMinutes - keptNight;
     next.result.workUnits = Math.round((next.result.workUnits + result.workUnits - keptUnits) * 100) / 100;
@@ -473,6 +496,8 @@ export function combineShiftResults(parts: Array<DayResult | null>): DayResult |
   if (!results.length) return null;
   if (results.length === 1) return results[0];
   const result = { ...results[0], flags: [...new Set(results.flatMap(part => part.flags).concat("multiple_shifts"))] };
+  result.missionCredits=results.some(part=>part.missionCredits===null)?null:results.flatMap(part=>part.missionCredits??[]);
+  result.overtimeSpans=results.some(part=>part.overtimeSpans===null)?null:results.flatMap(part=>part.overtimeSpans??[]);
   for (const key of ["workedMinutes", "lateMinutes", "earlyMinutes", "outsideShiftMinutes", "nightMinutes", "workUnits", "paidLeaveUnits", "overtimeMinutes"] as const) result[key] = Math.round(results.reduce((sum, part) => sum + part[key], 0) * 100) / 100;
   result.overtimeByKind = { ...emptyOvertimeByKind() };
   for (const part of results) for (const kind of OVERTIME_KINDS) result.overtimeByKind[kind] += part.overtimeByKind[kind];

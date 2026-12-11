@@ -393,3 +393,31 @@ describe("Phase 3b — xử lý đơn", () => {
     expect(tx.auditLog.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ action: "request.followers" }) }));
   });
 });
+
+describe("AT-26 scoped request closing",()=>{
+ it("checks the requester and each actual date across calendar months before creating",async()=>{
+  const {service,tx,handler}=setup();
+  Object.assign(handler,{affectedDates:()=>["2026-11-26","2026-12-25"]});
+  const period=jest.fn().mockResolvedValue({template:{name:"Kỳ 26–25"}});
+  Object.assign(tx,{attendancePeriod:{findMany:jest.fn().mockResolvedValue([])},attendanceTemplatePeriod:{findFirst:period}});
+  await expect(service.create(user("staff"),{type:"leave",payload:{}})).rejects.toThrow("Kỳ 26–25");
+  expect(period).toHaveBeenCalledWith({where:{employeeIds:{has:"staff"},requestsLockedAt:{not:null},OR:[{from:{lte:new Date("2026-11-26")},to:{gte:new Date("2026-11-26")}},{from:{lte:new Date("2026-12-25")},to:{gte:new Date("2026-12-25")}}]},select:{template:{select:{name:true}}}});
+  expect(tx.request.create).not.toHaveBeenCalled();
+ });
+ it("continues to allow requests outside closed memberships or dates",async()=>{
+  const {service,tx,handler}=setup();
+  Object.assign(handler,{affectedDates:()=>["2026-12-26"]});
+  const period=jest.fn().mockResolvedValue(null);
+  Object.assign(tx,{attendancePeriod:{findMany:jest.fn().mockResolvedValue([])},attendanceTemplatePeriod:{findFirst:period}});
+  await service.create(user("staff"),{type:"leave",payload:{}});
+  expect(tx.request.create).toHaveBeenCalled();
+ });
+ it("cannot move an existing locked request to an open date to bypass closing",async()=>{
+  const {service,tx,handler}=setup({request:{payload:{day:"2026-12-25"}}});
+  Object.assign(handler,{affectedDates:(request:{payload:{day:string}})=>[request.payload.day]});
+  const period=jest.fn().mockResolvedValue({template:{name:"Kỳ đã chốt"}});
+  Object.assign(tx,{attendancePeriod:{findMany:jest.fn().mockResolvedValue([])},attendanceTemplatePeriod:{findFirst:period}});
+  await expect(service.update(user("staff"),"req-1",{payload:{day:"2026-12-26"}})).rejects.toThrow("đã chốt");
+  expect(period.mock.calls[0][0].where.OR).toHaveLength(2);expect(tx.request.updateMany).not.toHaveBeenCalled();
+ });
+});

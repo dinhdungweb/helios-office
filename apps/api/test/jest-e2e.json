@@ -1,16 +1,29 @@
 {
-  "moduleFileExtensions": ["js", "json", "ts"],
+  "moduleFileExtensions": [
+    "js",
+    "json",
+    "ts"
+  ],
   "rootDir": ".",
   "testRegex": ".*\\.e2e-spec\\.ts$",
   "transform": {
     "^.+\\.(t|j)s$": [
       "ts-jest",
       {
-        "tsconfig": { "allowJs": true, "esModuleInterop": true },
-        "diagnostics": { "ignoreCodes": ["TS151001"] }
+        "tsconfig": {
+          "allowJs": true,
+          "esModuleInterop": true
+        },
+        "diagnostics": {
+          "ignoreCodes": [
+            "TS151001"
+          ]
+        }
       }
     ]
   },
-  "transformIgnorePatterns": ["node_modules/(?!jose/)"],
+  "transformIgnorePatterns": [
+    "node_modules/(?!(?:jose|htmlparser2|domhandler|domutils|dom-serializer|domelementtype|entities|is-plain-object|launder)/)"
+  ],
   "testEnvironment": "node"
 }

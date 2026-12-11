@@ -140,6 +140,7 @@ export type PayrollCycleSummary = {
   importedKeyword?: string | null;
   configurationKeyword?: string | null;
   source?: "manual" | "attendance";
+  attendanceTemplate?:{id:string;name:string;month:string;from:string;to:string;lockedAt:string}|null;
   showPayslip?: boolean;
   usesPiecework?: boolean;
   createdAt?: string;
@@ -154,3 +155,7 @@ export type PayrollCycleSummary = {
   _count?: { items: number };
   pinnedTemplate: { name: string; template: { code: string } } | null;
 };
+
+export function payrollAttendanceSourceNotice(source:PayrollCycleSummary["attendanceTemplate"]){
+  return source?`Số liệu lấy từ bản chốt “${source.name}” lúc ${new Intl.DateTimeFormat("vi-VN",{timeZone:"Asia/Ho_Chi_Minh",dateStyle:"short",timeStyle:"short"}).format(new Date(source.lockedAt))}.` : "Để cập nhật dữ liệu mới nhất của nhân sự ở bảng lương, hãy tính toán lại chấm công của nhân sự ở tháng tương ứng.";
+}

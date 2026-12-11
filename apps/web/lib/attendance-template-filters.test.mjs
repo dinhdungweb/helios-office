@@ -8,13 +8,13 @@ const {TEMPLATE_FILTER_FIELDS:API_FIELDS,validTemplateFilter}=require("../../api
 const person={id:"sample",code:"HL-002",fullName:"QA Nhân sự",department:{id:"d",name:"HCNS"},position:null,jobTitle:null,filterValues:{status:"active",startDate:"2023-09-01",attendanceCode:null,createdAt:"2026-12-09"}};
 const match=(field,operator,ids)=>matchTemplateFilter(person,{field,operator,ids},"2026-12-10");
 test("attendance filter menu includes safe HR metadata and the appropriate operators",()=>{
- assert.equal(TEMPLATE_FILTER_FIELDS.length,18);
+ assert.equal(TEMPLATE_FILTER_FIELDS.length,26);
  assert.deepEqual(Object.fromEntries(TEMPLATE_FILTER_FIELDS.map(f=>[f.value,f.kind])),API_FIELDS);
  for(const field of TEMPLATE_FILTER_FIELDS) for(const operator of filterOperators(field.value)){
-   const ids=field.kind==="catalog"?[field.value==="status"?"active":"sample"]:field.kind==="text"?["sample"]:operator.value==="between"?["2026-12-01","2026-12-02"]:["eq","before","after"].includes(operator.value)?["2026-12-01"]:[];
+   const ids=["empty","notEmpty"].includes(operator.value)?[]:field.kind==="catalog"?[field.value==="status"?"active":"sample"]:field.kind==="text"?["sample"]:field.kind==="number"?(operator.value==="between"?["2","10"]:["0.1"]):operator.value==="between"?["2026-12-01","2026-12-02"]:["eq","before","after"].includes(operator.value)?["2026-12-01"]:[];
    assert.equal(validTemplateFilter({field:field.value,operator:operator.value,ids}),true,`${field.value}/${operator.value}`);
  }
- assert.deepEqual(filterOperators("status").map(o=>o.value),["in","notIn"]);
+ assert.deepEqual(filterOperators("status").map(o=>o.value),["in","notIn","empty","notEmpty"]);
  assert.ok(filterOperators("startDate").some(o=>o.value==="next_year"));
  assert.ok(filterOperators("fullName").some(o=>o.value==="notContains"));
 });
@@ -55,4 +55,37 @@ test("roster supports AND/OR, zero matches, no duplicates, and no premature rang
  assert.equal(none.active,true);assert.deepEqual(none.ids,[]);
  const incomplete=rosterFilterResult(rosterPeople,[{conditions:[{field:"startDate",operator:"between",ids:["2023-01-01",""]}]}],"2026-12-10");
  assert.equal(incomplete.ready,false);assert.equal(replaceRosterOnFilter(result.signature,incomplete),null);
+});
+
+test("empty conditions need no input and distinguish nullable values from populated fields",()=>{
+ assert.equal(match("attendanceCode","empty",[]),true);
+ assert.equal(match("attendanceCode","notEmpty",[]),false);
+ assert.equal(match("position","empty",[]),true);
+ assert.equal(match("fullName","notEmpty",[]),true);
+ assert.equal(match("startDate","empty",[]),false);
+ assert.equal(validTemplateFilter({field:"department",operator:"empty",ids:[]}),true);
+ assert.equal(validTemplateFilter({field:"department",operator:"empty",ids:["ignored"]}),false);
+});
+
+test("concurrent-role predicates agree for multiple values, exclusions and empty sets",()=>{
+ const multi={...person,filterValues:{...person.filterValues,secondaryDepartment:["d1","d2"],secondaryPosition:[],contractType:"ct"},filterLabels:{secondaryDepartment:{d1:"Ban A",d2:"Ban B"}}};
+ const match=(field,operator,ids)=>matchTemplateFilter(multi,{field,operator,ids},"2026-12-11");
+ assert.equal(match("secondaryDepartment","in",["d2"]),true);
+ assert.equal(match("secondaryDepartment","notIn",["d1"]),false);
+ assert.equal(match("secondaryDepartment","notIn",["other"]),true);
+ assert.equal(match("secondaryPosition","empty",[]),true);
+ assert.equal(match("contractType","in",["ct"]),true);
+});
+
+
+test("fractional tenure uses all numeric operators identically on API and roster",()=>{
+ const {templateFilterNumberMatches}=require("../../api/src/modules/attendance/attendance-template-filters.ts");
+ const sample={...person,filterValues:{tenureYears:"0.1"}};
+ for(const [op,ids,want] of [["eq",[".1"],true],["neq",["0.2"],true],["gt",["0.1"],false],["gte",["0.1"],true],["lt",["0.2"],true],["lte",["0"],false],["between",["0","0.2"],true],["between",["10","2"],false],["eq",["Infinity"],false]]){
+  const c={field:"tenureYears",operator:op,ids};assert.equal(matchTemplateFilter(sample,c),want);assert.equal(templateFilterNumberMatches("0.1",c),want);
+ }
+ const numericPerson={...sample,filterValues:{tenureYears:"5"}};
+ const result=rosterFilterResult([numericPerson],[{conditions:[{field:"tenureYears",operator:"between",ids:["2","10"]}]}]);
+ assert.equal(result.ready,true);assert.deepEqual(result.ids,["sample"]);
+ for(const ids of [["2",""],["10","2"],["NaN","10"]])assert.equal(rosterFilterResult([sample],[{conditions:[{field:"tenureYears",operator:"between",ids}]}]).ready,false);
 });

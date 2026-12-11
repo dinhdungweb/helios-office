@@ -12,6 +12,7 @@ export class CreatePayrollCycleDto {
   month!: string;
 
   @IsOptional() @IsIn(["manual", "attendance"]) source?: "manual" | "attendance";
+  @IsOptional() @IsUUID() attendanceTemplateId?: string|null;
 
   @IsOptional()
   @IsArray()

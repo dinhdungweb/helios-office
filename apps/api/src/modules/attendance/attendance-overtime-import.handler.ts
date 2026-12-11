@@ -1,3 +1,5 @@
+import {assertTemplateImportWritable} from "./attendance-template-import-lock";
+import {attendanceImportRange} from "./attendance-template-import-range";
 import { Injectable, OnModuleInit } from "@nestjs/common";
 import { AttendanceAdjustmentType, Prisma } from "@prisma/client";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
@@ -101,6 +103,7 @@ export class AttendanceOvertimeImportHandler implements ImportHandler<ImportRow>
     await this.periods.assertOpen(months.map((month) => `${month}-01`));
     let days = 0;
     await this.prisma.$transaction(async (tx) => {
+      await assertTemplateImportWritable(tx,context);
       for (const { data } of rows) {
         const dates = data.days.map((day) => new Date(`${day.date}T00:00:00.000Z`));
         const [active, calculated] = await Promise.all([
@@ -149,7 +152,7 @@ export class AttendanceOvertimeImportHandler implements ImportHandler<ImportRow>
     }, { timeout: 60_000 });
     for (const month of months) {
       const { from, to } = monthBounds(month);
-      await this.calculation.recalculate({ from, to, employeeIds: [...new Set(rows.filter(({ data }) => data.month === month).map(({ data }) => data.employeeId))], source: "manual" });
+      await this.calculation.recalculate({ ...attendanceImportRange(context,from,to), employeeIds: [...new Set(rows.filter(({ data }) => data.month === month).map(({ data }) => data.employeeId))], source: "manual" });
     }
     return { people: rows.length, days };
   }

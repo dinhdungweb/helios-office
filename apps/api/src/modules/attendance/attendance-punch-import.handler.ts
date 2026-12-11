@@ -1,3 +1,5 @@
+import {assertTemplateImportWritable} from "./attendance-template-import-lock";
+import {attendanceImportRange} from "./attendance-template-import-range";
 import { Injectable, OnModuleInit } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
@@ -186,6 +188,7 @@ export class AttendancePunchGridImportHandler implements ImportHandler<GridRow>,
     let created = 0;
     const removedLogs: Array<{ employeeId: string; punchTime: string; deviceId: string | null; source: string }> = [];
     await this.prisma.$transaction(async (tx) => {
+      await assertTemplateImportWritable(tx,context);
       for (const { data } of rows) {
         for (const day of data.days) {
           // "Những ngày có dữ liệu trong file sẽ được xóa đi, cập nhật mới theo file import".
@@ -227,7 +230,7 @@ export class AttendancePunchGridImportHandler implements ImportHandler<GridRow>,
     }, { timeout: 60_000 });
     for (const month of months) {
       const { from, to } = monthBounds(month);
-      await this.calculation.recalculate({ from, to, employeeIds: [...new Set(rows.filter(({ data }) => data.month === month).map(({ data }) => data.employeeId))], source: "manual" });
+      await this.calculation.recalculate({ ...attendanceImportRange(context,from,to), employeeIds: [...new Set(rows.filter(({ data }) => data.month === month).map(({ data }) => data.employeeId))], source: "manual" });
     }
     return { people: rows.length, punches: created, removed: removedLogs.length };
   }
@@ -299,6 +302,7 @@ export class AttendancePunchLogImportHandler implements ImportHandler<LogRow>, O
       return true;
     });
     await this.prisma.$transaction(async (tx) => {
+      await assertTemplateImportWritable(tx,context);
       await tx.attendanceRawLog.createMany({
         data: fresh.map((punch) => ({
           deviceId: punch.deviceId,
@@ -331,7 +335,7 @@ export class AttendancePunchLogImportHandler implements ImportHandler<LogRow>, O
     for (const punch of fresh) byPerson.set(punch.employeeId, [...(byPerson.get(punch.employeeId) ?? []), localDate(punch.punchTime.getTime(), timeZone)]);
     for (const [employeeId, days] of byPerson) {
       const sorted = [...new Set(days)].sort();
-      await this.calculation.recalculate({ from: addDays(sorted[0], -1), to: sorted[sorted.length - 1], employeeIds: [employeeId], source: "manual" });
+      await this.calculation.recalculate({ ...attendanceImportRange(context,addDays(sorted[0], -1),sorted[sorted.length - 1]), employeeIds: [employeeId], source: "manual" });
     }
     return { rows: rows.length, punches: fresh.length, duplicated: punches.length - fresh.length };
   }

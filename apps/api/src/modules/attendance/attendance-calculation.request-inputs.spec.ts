@@ -1,4 +1,14 @@
 import { dropTripsUnderLeave, toRequestInputs } from "./attendance-calculation.service";
+it("passes only a request's own punch requirement to absence and trip windows",()=>{
+ const date=new Date("2026-12-02"),start=new Date("2026-12-02T01:00:00Z"),end=new Date("2026-12-02T10:00:00Z");
+ const adjustments=[{type:"business_trip",workDate:date,checkIn:null,checkOut:null,paid:true,sourceRequestId:"required"},{type:"absence",workDate:date,checkIn:start,checkOut:end,paid:true,sourceRequestId:"required"}];
+ const required=toRequestInputs(adjustments,{punchRequiredRequests:new Set(["required"])});
+ expect(required.businessTrips.get("2026-12-02")?.[0].requiresPunches).toBe(true);
+ expect(required.absences.get("2026-12-02")?.[0]).toMatchObject({counted:true,requiresPunches:true});
+ const other=toRequestInputs(adjustments,{punchRequiredRequests:new Set(["another"])});
+ expect(other.businessTrips.get("2026-12-02")?.[0]).not.toHaveProperty("requiresPunches");
+ expect(other.absences.get("2026-12-02")?.[0]).not.toHaveProperty("requiresPunches");
+});
 
 it("counts paid and legacy overtime but excludes hours already converted to compensatory leave", () => {
   const shift = { type: "overtime", workDate: new Date("2026-12-01"), checkIn: new Date("2026-12-01T11:00:00Z"), checkOut: new Date("2026-12-01T13:00:00Z") };

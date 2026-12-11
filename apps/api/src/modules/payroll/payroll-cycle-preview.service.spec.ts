@@ -199,3 +199,16 @@ describe("AT-49 Lương theo phòng ban kiêm nhiệm", () => {
     expect(roles.concurrentSalaryAt).not.toHaveBeenCalled();
   });
 });
+
+it("calculates selected-template payroll from its frozen computed values, not live days or the global close", async()=>{
+ const {service,cycle,tx}=setup([]);
+ Object.assign(cycle,{application:{source:"attendance",attendanceTemplate:{version:1,templateId:"attendance-template",name:"QA",month:"2026-01",lockedAt:"2026-02-02T00:00:00Z",from:"2026-01-31",to:"2026-02-01",rows:[{employeeId:"employee",from:"2026-01-31",to:"2026-02-01",standardUnits:26,computed:{CAL_WORKDAY:3,CAL_WORKMINUTE_OVERTIME:120},days:[{date:"2026-01-31",workUnits:0.1,paidLeaveUnits:0,overtimeMinutes:0,workedMinutes:60,status:"present",holidayType:null,computed:{CAL_WORKDAY:1,CAL_WORKMINUTE_OVERTIME:60}},{date:"2026-02-01",workUnits:0.2,paidLeaveUnits:0,overtimeMinutes:0,workedMinutes:60,status:"present",holidayType:null,computed:{CAL_WORKDAY:2,CAL_WORKMINUTE_OVERTIME:60}}]}]}}});
+ const preview=await service.preview(user,"cycle",input);
+ expect(preview.attendance).toEqual({CAL_WORKDAY:"3",PAID_LEAVE_UNITS:"0",OVERTIME_MINUTES:"120"});
+ expect(preview.result.totals.KET_QUA).toBe("300");
+ expect(preview.sources).toEqual([{templateId:"attendance-template",month:"2026-01",lockedAt:"2026-02-02T00:00:00Z",from:"2026-01-31",to:"2026-02-01"}]);
+ expect(tx.attendancePeriod.findMany).not.toHaveBeenCalled();expect(tx.attendanceDay.findMany).not.toHaveBeenCalled();
+ cycle.pinnedTemplate.columns=profileColumns;
+ const split=await service.preview(user,"cycle",input);
+ expect(split.result.segments.map(row=>row.KET_QUA)).toEqual(["100","400"]);expect(split.result.totals.KET_QUA).toBe("500");
+});

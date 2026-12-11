@@ -213,7 +213,7 @@ export function PayrollTemplatePreview({ mode, template, allowManualCode = true 
                 </FormField>
                 </div>
                 <PayrollTemplateGeneralFields value={configuration} onChange={setConfiguration} disabled={readOnly || busy}
-                  initialPeople={template?.people ?? []} initialOptions={{ people: template?.people ?? [], departments: template?.departments ?? [],
+                  initialPeople={template?.people ?? []} initialOptions={{ attendanceTemplates:template?.attendanceTemplates,people: template?.people ?? [], departments: template?.departments ?? [],
                     positions: template?.positions ?? [], jobTitles: template?.jobTitles ?? [], permissionGroups: template?.permissionGroups ?? [] }} />
               </div>
             </section>

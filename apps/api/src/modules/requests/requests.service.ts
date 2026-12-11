@@ -79,13 +79,15 @@ function listDates(request: Request) {
 // Requests of every type (LV-02 → LV-07) and the approver's inbox / timeline (AP-14, AP-19).
 // Type-specific rules live in the handlers; the approval flow lives in ApprovalEngineService.
 // AT-40 "Chốt đơn": no request is created or edited for days of a month whose requests are locked.
-async function assertRequestsOpen(tx: Tx, dates: string[]) {
+async function assertRequestsOpen(tx: Tx, dates: string[],requesterId:string) {
   const months = [...new Set(dates.map((date) => date.slice(0, 7)))];
   if (months.length === 0) return;
   const locked = await tx.attendancePeriod.findMany({ where: { month: { in: months }, requestsLockedAt: { not: null } }, select: { month: true }, orderBy: { month: "asc" } });
   if (locked.length > 0) {
     throw new BadRequestException(`Đơn từ tháng ${locked.map(({ month }) => `${Number(month.slice(5))}/${month.slice(0, 4)}`).join(", ")} đã chốt, không tạo hoặc sửa đơn cho những ngày này được.`);
   }
+  const template=await tx.attendanceTemplatePeriod.findFirst({where:{employeeIds:{has:requesterId},requestsLockedAt:{not:null},OR:[...new Set(dates)].map(date=>({from:{lte:new Date(date)},to:{gte:new Date(date)}}))},select:{template:{select:{name:true}}}});
+  if(template)throw new BadRequestException(`Đơn từ thuộc kỳ của ${template.template.name} đã chốt, không tạo hoặc sửa đơn cho những ngày này được.`);
 }
 
 @Injectable()
@@ -213,7 +215,7 @@ export class RequestsService {
     const { formExtras: inputExtras, ...input } = dto.payload;
     const handler = this.registry.require(dto.type);
     const { payload, summary } = await handler.prepare(input, { tx, requesterId, actorId: actor.employeeId });
-    await assertRequestsOpen(tx, handler.affectedDates?.({ type: dto.type, payload } as unknown as Request) ?? []);
+    await assertRequestsOpen(tx, handler.affectedDates?.({ type: dto.type, payload } as unknown as Request) ?? [],requesterId);
     const formExtras = await prepareRequestFormExtras(tx, dto.type, inputExtras, actor.employeeId);
     const request = await tx.request.create({
       data: {
@@ -254,7 +256,7 @@ export class RequestsService {
       if (handler.internalOnly) throw new ForbiddenException(`${REQUEST_TYPE_LABEL[request.type as keyof typeof REQUEST_TYPE_LABEL] ?? "Đơn này"} được sửa ở module riêng của nó.`);
       const { formExtras: inputExtras, ...input } = dto.payload;
       const { payload, summary } = await handler.prepare(input, { tx, requesterId: request.requesterId, actorId: actor.employeeId, requestId: id });
-      await assertRequestsOpen(tx, handler.affectedDates?.({ ...request, payload } as unknown as Request) ?? []);
+      await assertRequestsOpen(tx, [...(handler.affectedDates?.(request)??[]),...(handler.affectedDates?.({ ...request, payload } as unknown as Request) ?? [])],request.requesterId);
       const formExtras = await prepareRequestFormExtras(tx, request.type, inputExtras, actor.employeeId, request);
       const result = await tx.request.updateMany({
         where: { id, version: request.version },

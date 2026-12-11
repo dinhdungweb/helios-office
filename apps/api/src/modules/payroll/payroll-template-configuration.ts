@@ -1,5 +1,5 @@
 import { Type } from "class-transformer";
-import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateIf, ValidateNested } from "class-validator";
+import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateIf, ValidateNested } from "class-validator";
 import type { Prisma } from "@prisma/client";
 
 // Versioned defaults: changing a template never rewrites an existing cycle.
@@ -20,6 +20,7 @@ export class PayrollViewerRuleDto {
 export class PayrollTemplateDefaultsDto {
   @IsString() @Matches(/^[A-Z_][A-Z0-9_]{0,63}$/) keyword!: string;
   @IsIn(["manual", "attendance"]) source!: "manual" | "attendance";
+  @IsOptional() @IsUUID() attendanceTemplateId?: string|null;
   @IsArray() @ArrayMaxSize(100) @ArrayUnique() @IsString({ each: true }) @MaxLength(80, { each: true }) departmentIds!: string[];
   @IsArray() @ArrayMaxSize(100) @ArrayUnique() @IsString({ each: true }) @MaxLength(80, { each: true }) positionIds!: string[];
   @IsArray() @ArrayMaxSize(20) @ArrayUnique() @IsString({ each: true }) @MaxLength(80, { each: true }) managerIds!: string[];

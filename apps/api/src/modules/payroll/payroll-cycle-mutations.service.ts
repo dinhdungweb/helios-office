@@ -1,3 +1,4 @@
+import {payrollTemplateSource} from "./payroll-attendance-template-source";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
@@ -253,14 +254,16 @@ export class PayrollCycleMutationsService {
 
   async memberOptions(user: AuthenticatedUser, id: string, query: string | undefined) {
     const scope = await this.scopes.resolve(user, manage);
-    const period = await this.prisma.payrollCycle.findUnique({ where: { id, deletedAt: null }, select: { status: true, periodStart: true, periodEnd: true } });
+    const period = await this.prisma.payrollCycle.findUnique({ where: { id, deletedAt: null }, select: { status: true, periodStart: true, periodEnd: true,application:true } });
     if (!period) throw new NotFoundException("Không tìm thấy kỳ lương.");
     if (period.status !== "draft") throw new ConflictException("Chỉ thêm được nhân sự khi kỳ chưa chốt.");
     await this.checkWholeCycle(this.prisma, id, scope);
+    const source=payrollTemplateSource(period.application);
     const text = query?.trim();
     return this.prisma.employee.findMany({
       where: { AND: [
-        this.scopes.employeeWhere(scope), employedDuringPayroll(period.periodStart, period.periodEnd), availableForCycle(id),
+        this.scopes.employeeWhere(scope), employedDuringPayroll(source?new Date(source.from):period.periodStart,source?new Date(source.to):period.periodEnd), availableForCycle(id),
+        ...(source?[{id:{in:[...new Set(source.rows.map(row=>row.employeeId))]}}]:[]),
         ...(text ? [{ OR: [{ code: { contains: text, mode: "insensitive" as const } }, { fullName: { contains: text, mode: "insensitive" as const } }] }] : [])
       ] },
       select: memberSelect, orderBy: [{ code: "asc" }, { id: "asc" }], take: 50
@@ -286,9 +289,11 @@ export class PayrollCycleMutationsService {
       if (await this.lockRow(tx, id) !== "draft") throw new ConflictException("Chỉ thêm được nhân sự khi kỳ chưa chốt.");
       await this.checkWholeCycle(tx, id, scope);
       const period = await tx.payrollCycle.findUniqueOrThrow({ where: { id }, select: { periodStart: true, periodEnd: true, application: true } });
+      const source=payrollTemplateSource(period.application);
       const employees = await tx.employee.findMany({
         where: { AND: [
-          this.scopes.employeeWhere(scope), criteria, employedDuringPayroll(period.periodStart, period.periodEnd), availableForCycle(id)
+          this.scopes.employeeWhere(scope), criteria, employedDuringPayroll(source?new Date(source.from):period.periodStart,source?new Date(source.to):period.periodEnd), availableForCycle(id),
+          ...(source?[{id:{in:[...new Set(source.rows.map(row=>row.employeeId))]}}]:[])
         ] },
         select: memberSelect, take: 501
       });

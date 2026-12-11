@@ -53,3 +53,15 @@ it("keeps an old unconfigured template manual and does not invent an output colu
   expect(data.application).toBeUndefined(); expect(data.configuration).toBeUndefined();
   expect(data.calculationOutputs).toBeUndefined();
 });
+
+it("pins a selected closed template and its readable membership without requiring the company period",async()=>{
+ const {service,tx,pinned}=setup();
+ Object.assign(pinned,{configuration:{...defaults,attendanceTemplateId:"attendance-template"}});
+ Object.assign(tx,{attendanceTemplate:{findFirst:jest.fn().mockResolvedValue({id:"attendance-template",name:"QA attendance",createdById:"admin",viewerRules:[]})},attendanceTemplatePeriod:{findUnique:jest.fn().mockResolvedValue({lockedAt:new Date("2026-12-01"),from:new Date("2026-11-01"),to:new Date("2026-11-30"),employeeIds:["employee"],snapshot:{from:"2026-11-01",to:"2026-11-30",items:[{employee:{id:"employee"},segment:null,aggregates:{standardUnits:26},calculatedCore:{CAL_WORKDAY:22},cells:[]}]}})}});
+ await service.create({...actor,account:{id:"admin",adminRole:"system_admin"}} as AuthenticatedUser,input);
+ const data=tx.payrollCycle.create.mock.calls[0][0].data;
+ expect(data.application.attendanceTemplate).toMatchObject({templateId:"attendance-template",month:"2026-11",name:"QA attendance",rows:[{employeeId:"employee",computed:{CAL_WORKDAY:22}}]});
+ expect(data.lockedAttendanceAt).toEqual(new Date("2026-12-01"));
+ expect(tx.$queryRaw).toHaveBeenCalledTimes(2);
+ expect(tx.employee.findMany.mock.calls[1][0].where.AND).toContainEqual({id:{in:["employee"]}});
+});

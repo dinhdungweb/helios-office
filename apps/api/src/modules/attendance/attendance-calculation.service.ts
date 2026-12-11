@@ -137,6 +137,11 @@ export class AttendanceCalculationService {
         select: { id: true, payload: true }
       })).filter((request) => (request.payload as { attendanceCloseRequested?: boolean } | null)?.attendanceCloseRequested !== true).map((request) => request.id));
 
+      // AT-27: paid absence/trip reasons may require actual check-in/out. Such
+      // requests label the day, but never lend the shift synthetic working time.
+      const punchRequiredSources = [...new Set(adjustments.flatMap(adjustment => ["absence", "business_trip"].includes(adjustment.type) && adjustment.sourceRequestId ? [adjustment.sourceRequestId] : []))];
+      const punchRequiredRequests = new Set(punchRequiredSources.length ? (await this.prisma.request.findMany({where:{id:{in:punchRequiredSources}},select:{id:true,payload:true}})).filter(request => (request.payload as {attendanceCloseRequested?:boolean}|null)?.attendanceCloseRequested === true).map(request => request.id) : []);
+
       // AT-55: leave of a type not taken by the hour wins over a business trip on the same date.
       const leaveRequestIds = policy.leaveOverridesBusinessTrip
         ? [...new Set(adjustments.flatMap((adjustment) => adjustment.type === "leave" && adjustment.sourceRequestId ? [adjustment.sourceRequestId] : []))]
@@ -153,7 +158,7 @@ export class AttendanceCalculationService {
       const compensatory = new Map<string, number>();
       for (const employee of batch) {
         const own = adjustments.filter((adjustment) => adjustment.employeeId === employee.id);
-        const requestInputs = toRequestInputs(own, { overnightToStartDay: policy.overtimeOvernightToStartDay, timeZone, overtimePunchRequests });
+        const requestInputs = toRequestInputs(own, { overnightToStartDay: policy.overtimeOvernightToStartDay, timeZone, overtimePunchRequests, punchRequiredRequests });
         if (policy.leaveOverridesBusinessTrip) dropTripsUnderLeave(requestInputs.businessTrips, own, hourlyRequests);
         const days = calculateEmployeeDays({
           now: Date.now(),
@@ -327,21 +332,22 @@ type WindowAdjustment = { type: string; workDate: Date; paid: boolean | null; ch
 // = the check-in / check-out times to count as punches, business_trip = a day (or part) away on
 // company business. AT-53: overtime from a request in overtimePunchRequests also counts its start / end
 // as punches of its work date, like an explanation.
-export function toRequestInputs(adjustments: WindowAdjustment[], options: { overnightToStartDay?: boolean; timeZone?: string; overtimePunchRequests?: ReadonlySet<string> } = {}) {
+export function toRequestInputs(adjustments: WindowAdjustment[], options: { overnightToStartDay?: boolean; timeZone?: string; overtimePunchRequests?: ReadonlySet<string>; punchRequiredRequests?: ReadonlySet<string> } = {}) {
   const absences = new Map<string, DayAbsence[]>();
   const overtime = new Map<string, number>();
   // AT-59: the approved windows themselves, so the engine can tell night overtime from day overtime.
   const overtimeWindows = new Map<string, Array<{ start: Date; end: Date }>>();
   const explanations = new Map<string, Date[]>();
-  const businessTrips = new Map<string, Array<{ start: Date | null; end: Date | null }>>();
+  const businessTrips = new Map<string, Array<{ start: Date | null; end: Date | null; requiresPunches?: boolean; sourceRequestId?: string }>>();
   const workRegimes = new Map<string, WorkRegimeAllowance>();
   for (const adjustment of adjustments) {
     const date = isoDate(adjustment.workDate);
+    const requirement = adjustment.sourceRequestId && options.punchRequiredRequests?.has(adjustment.sourceRequestId) ? {requiresPunches: true} : {};
     if (adjustment.type === "overtime" && adjustment.checkIn && adjustment.checkOut && adjustment.sourceRequestId && options.overtimePunchRequests?.has(adjustment.sourceRequestId)) {
       explanations.set(date, [...(explanations.get(date) ?? []), adjustment.checkIn, adjustment.checkOut]);
     }
     if (adjustment.type === "absence" && adjustment.checkIn && adjustment.checkOut) {
-      absences.set(date, [...(absences.get(date) ?? []), { start: adjustment.checkIn, end: adjustment.checkOut, counted: adjustment.paid === true }]);
+      absences.set(date, [...(absences.get(date) ?? []), { start: adjustment.checkIn, end: adjustment.checkOut, counted: adjustment.paid === true, ...requirement }]);
     } else if (adjustment.type === "overtime" && adjustment.paid !== false && adjustment.checkIn && adjustment.checkOut) {
       const minutes = (from: number, to: number) => Math.max(0, Math.round((to - from) / 60_000));
       const start = adjustment.checkIn.getTime();
@@ -356,7 +362,7 @@ export function toRequestInputs(adjustments: WindowAdjustment[], options: { over
       add(date, start, Math.min(end, midnight));
       if (end > midnight) add(addDays(date, 1), Math.max(start, midnight), end);
     } else if (adjustment.type === "business_trip") {
-      businessTrips.set(date, [...(businessTrips.get(date) ?? []), { start: adjustment.checkIn, end: adjustment.checkOut }]);
+      businessTrips.set(date, [...(businessTrips.get(date) ?? []), { start: adjustment.checkIn, end: adjustment.checkOut, ...(adjustment.sourceRequestId ? {sourceRequestId:adjustment.sourceRequestId} : {}), ...requirement }]);
     } else if (adjustment.type === "explanation") {
       const times = [adjustment.checkIn, adjustment.checkOut].filter((value): value is Date => value !== null);
       if (times.length > 0) explanations.set(date, [...(explanations.get(date) ?? []), ...times]);
@@ -418,7 +424,7 @@ function toRow(day: EmployeeDay) {
     flags: result.flags,
     holidayType: day.holidayType,
     punchCount: day.punchCount,
-    policySnapshot: { shiftCode: day.shiftCode, ...day.policy, shiftParts: day.shiftParts ?? [] } as Prisma.InputJsonValue
+    policySnapshot: { shiftCode: day.shiftCode, ...day.policy, templateSourceVersion: 1, overtimeSpans:result.overtimeSpans===undefined?null:result.overtimeSpans, missionCredits:result.missionCredits===undefined?[]:result.missionCredits, shiftParts: day.shiftParts ?? [] } as Prisma.InputJsonValue
   };
 }
 

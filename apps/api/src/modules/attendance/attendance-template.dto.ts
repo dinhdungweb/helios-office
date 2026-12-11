@@ -4,6 +4,7 @@ import {ATTENDANCE_TEMPLATE_COLUMNS} from "./attendance-template-columns";
 import { ListQueryDto } from "../../common/pagination/list-query";
 import {TEMPLATE_FILTER_FIELDS,TEMPLATE_FILTER_OPERATORS,type TemplateFilterField,type TemplateFilterOperator} from "./attendance-template-filters";
 import {TEMPLATE_STANDARD_MODES} from "./attendance-template-standards";
+import {TEMPLATE_SPLIT_MODES,type TemplateSplitMode} from "./attendance-template-segments";
 export class AttendanceTemplateQueryDto extends ListQueryDto {
   @IsOptional() @IsIn(["active","inactive","all"]) status?: "active"|"inactive"|"all";
   @IsOptional() @IsIn(["list","criteria"]) subjectMode?: "list"|"criteria";
@@ -12,6 +13,15 @@ export class AttendanceTemplateReportDto extends ListQueryDto {
   @Matches(/^\d{4}-(0[1-9]|1[0-2])$/) month!: string;
   // AT-57: custom tab filter (see attendance-tab-filter.ts).
   @IsOptional() @IsString() @MaxLength(20000) filter?: string;
+}
+export class AttendanceTemplateRecalculateDto {
+  @Matches(/^20\d{2}-(0[1-9]|1[0-2])$/) month!:string;
+  @IsIn(["all","missing"]) mode!:"all"|"missing";
+}
+export class AttendanceTemplatePeriodDto {
+  @Matches(/^20\d{2}-(0[1-9]|1[0-2])$/) month!:string;
+  @IsIn(["lock","unlock","requests_lock","requests_unlock"]) action!:"lock"|"unlock"|"requests_lock"|"requests_unlock";
+  @IsOptional() @IsString() @MaxLength(1000) reason?:string;
 }
 export class AttendanceTemplateViewerDto {
   @IsString() @MinLength(1) employeeId!:string;
@@ -69,7 +79,8 @@ export class AttendanceTemplateDto {
   @IsOptional() @IsArray() @ArrayMaxSize(100) @ValidateNested({each:true}) @Type(()=>AttendanceTemplateFormulaDto) formulaRows?:AttendanceTemplateFormulaDto[];
   @IsOptional() @IsArray() @ArrayMaxSize(100) @ValidateNested({each:true}) @Type(()=>AttendanceTemplateStandardDto) standardRules?:AttendanceTemplateStandardDto[];
   @IsOptional() @IsArray() @ArrayMaxSize(20) @ValidateNested({each:true}) @Type(()=>AttendanceTemplateConditionGroupDto) criteriaGroups?:AttendanceTemplateConditionGroupDto[];
-  @IsOptional() @IsIn(["none","organization","position_salary","contract"]) splitMode?:string;
+  @IsOptional() @IsIn(["none",...TEMPLATE_SPLIT_MODES]) splitMode?:string;
+  @IsOptional() @IsArray() @ArrayMaxSize(8) @IsIn(TEMPLATE_SPLIT_MODES,{each:true}) splitModes?:TemplateSplitMode[];
   @IsOptional() @IsIn([0,0.125,0.25,0.5,1]) roundingStep?:number;
   @IsOptional() @IsIn(["default","work_total","work_shift","hours_total","hours_shift"]) displayMode?:string;
   @IsOptional() @IsIn(["default","standard","weekly","hazardous"]) overtimeDailyLimit?:string;

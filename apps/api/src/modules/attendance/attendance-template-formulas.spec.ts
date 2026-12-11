@@ -22,7 +22,8 @@ describe("template formula evaluation",()=>{
  it("rejects cycles, duplicate keys, invalid cross-scope references and unknown source variables",()=>{
   expect(()=>compileTemplateFormulas([row({key:"A",expression:"B+1"}),row({key:"B",expression:"A+1"})])).toThrow("phụ thuộc vòng");
   expect(()=>compileTemplateFormulas([row({}),row({})])).toThrow("Trùng từ khóa");
-  expect(()=>compileTemplateFormulas([row({expression:"SUM(DATES!WORKDAY)"})])).toThrow("Tham chiếu bảng");
+  expect(()=>compileTemplateFormulas([row({expression:"SUM(DATES!WORKDAY)"})])).not.toThrow();
+  expect(()=>compileTemplateFormulas([row({kind:"formula",key:"CAL_WORKDAY",expression:"SUM(DATES!WORKDAY)"})])).toThrow("phụ thuộc vòng");
   expect(()=>compileTemplateFormulas([row({expression:"SALARY/30"})])).toThrow("SALARY");
   expect(()=>compileTemplateFormulas([row({key:"RANGE_0"})])).toThrow("hệ thống");
   expect(()=>compileTemplateFormulas([row({expression:"FETCH(1)"})])).toThrow("chưa được hỗ trợ");
@@ -37,8 +38,9 @@ describe("template formula evaluation",()=>{
   const result=evaluateTemplateFormulas(compileTemplateFormulas([row({kind:"formula",key:"CAL_WORKDAY",expression:"WORKDAY/2"}),row({kind:"formula",key:"CAL_MEALDAY",expression:"IF(WORKHOUR >= 6,1,0)"})]),[{date:dates[0],source}],dates);
   expect(result.month.CAL_WORKDAY).toBe(0.5);expect(result.days[0].meal).toEqual({shift:1,overtime:0,total:1});expect(source.workUnits).toBe(1);
  });
- it("rejects a separate month or day meal override so totals remain shift plus overtime",()=>{
-  expect(()=>compileTemplateFormulas([row({scope:"MONTH",kind:"formula",key:"CAL_MEALDAY",expression:"7"})])).toThrow("tổng hợp");
+ it("supports an explicit month meal override independently from the default sum",()=>{
+  const result=evaluateTemplateFormulas(compileTemplateFormulas([row({scope:"MONTH",kind:"formula",key:"CAL_MEALDAY",expression:"7"})]),[{date:dates[0],source}],dates);
+  expect(result.month.CAL_MEALDAY).toBe(7);
  });
  it("retains legacy meals and counts cycle calendar days while missing attendance remains blank",()=>{
   const result=evaluateTemplateFormulas(compileTemplateFormulas([row({scope:"MONTH",key:"STANDARD",expression:"TOTAL_DAY-TOTAL_SUNDAY"})]),[{date:dates[0],source},{date:dates[1],source:null}],dates,{shift:()=>1,overtime:()=>1});
@@ -63,4 +65,24 @@ describe("approved request and punch formula scopes",()=>{
  it("does not permit overriding calculated attendance fields on a source-only table",()=>{
   expect(()=>compileTemplateFormulas([{scope:"MEETINGS",kind:"column",key:"CAL_WORKDAY",label:"QA",expression:"1",result:"number",personal:false,company:false,description:""}])).toThrow("đã được hệ thống sử dụng");
  });
+});
+
+describe("personal/company totals preserve source cardinality",()=>{
+ it("adds numeric shift values across multiple shifts instead of parsing the joined display string",()=>{
+  const compiled=compileTemplateFormulas([row({key:"HOURS",expression:"WORKHOUR"}),row({key:"TEXT",expression:'"Ca"',result:"text"})]);
+  const result=evaluateTemplateFormulas(compiled,[{date:dates[0],source:{...source,policySnapshot:{shiftParts:[{...source,workedMinutes:240},{...source,workedMinutes:420}]}}}],dates);
+  expect(result.days[0].columns["SHIFTS!HOURS"]).toBe("4 | 7");
+  expect(result.columnTotals["SHIFTS!HOURS"]).toBe(11);
+  expect(result.columnTotals["SHIFTS!TEXT"]).toBe("Ca | Ca");
+ });
+ it("keeps an error total null rather than treating an invalid source as zero",()=>{
+  const result=evaluateTemplateFormulas(compileTemplateFormulas([row({key:"BAD",expression:"1/0"})]),[{date:dates[0],source}],dates);
+  expect(result.columnTotals["SHIFTS!BAD"]).toBeNull();expect(result.issues.join(" ")).toContain("chia cho 0");
+ });
+});
+it("keeps optional payroll OT classifications null for old ambiguous data, reporting only when explicitly used",()=>{
+ const unchanged=evaluateTemplateFormulas([], [{date:dates[0],source}],dates);
+ expect(unchanged.issues).toEqual([]);expect(unchanged.month.CAL_HOUR_OVERTIME_SHIFTDAY).toBeNull();
+ const explicit=evaluateTemplateFormulas(compileTemplateFormulas([row({scope:"MONTH",key:"MY_OT",expression:"CAL_HOUR_OVERTIME_SHIFTDAY"})]),[{date:dates[0],source}],dates);
+ expect(explicit.issues.join(" ")).toContain("Thiếu dữ liệu");expect(explicit.month.MY_OT).toBeNull();
 });

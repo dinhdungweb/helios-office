@@ -1,0 +1,16 @@
+import {templateContractValues} from "./attendance-template-contract-values";
+const contract={code:"HĐ2026",type:"fixed_term",contractTypeId:"type",contractType:{name:"Có thời hạn"},startDate:new Date("2026-01-01"),endDate:new Date("2026-12-31"),terminatedAt:null,workMode:"full_time",workplaceId:"hq",appendices:[{effectiveFrom:new Date("2026-12-10"),effectiveTo:new Date("2026-12-20"),changes:{workMode:"remote",workplaceId:"branch"}}]};
+describe("AT-27 effective contract formula values",()=>{
+ it("uses contract terms and inclusive appendix dates without exposing compensation fields",()=>{
+  const places=new Map([["hq","Trụ sở"],["branch","Chi nhánh"]]);
+  expect(templateContractValues([contract],"2026-12-09",places)).toMatchObject({CONTRACT_CODE:"HĐ2026",CONTRACT_TYPE_ID:"type",CONTRACT_TYPE:"Có thời hạn",CONTRACT_WORK_TYPE:"full_time",WORK_PLACE:"Trụ sở"});
+  for(const day of ["2026-12-10","2026-12-20"])expect(templateContractValues([contract],day,places)).toMatchObject({CONTRACT_WORK_TYPE:"remote",WORK_PLACE:"Chi nhánh"});
+  expect(templateContractValues([contract],"2026-12-21",places).CONTRACT_WORK_TYPE).toBe("full_time");
+  expect(Object.keys(templateContractValues([contract],"2026-12-21",places))).toHaveLength(7);
+ });
+ it("selects the latest effective contract and does not extend one past termination",()=>{
+  const successor={...contract,code:"HĐ2027",startDate:new Date("2027-01-01"),endDate:null,terminatedAt:new Date("2027-02-15")};
+  expect(templateContractValues([contract,successor],"2027-01-01",new Map()).CONTRACT_CODE).toBe("HĐ2027");
+  expect(templateContractValues([contract,successor],"2027-02-16",new Map()).CONTRACT_CODE).toBe("");
+ });
+});

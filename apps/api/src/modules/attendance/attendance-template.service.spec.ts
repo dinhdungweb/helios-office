@@ -1,17 +1,28 @@
 import {AttendanceTemplateService} from "./attendance-template.service";
 import type {AuthenticatedUser} from "../auth/auth.types";
 import type {AttendanceTemplateDto} from "./attendance-template.dto";
+jest.mock("./attendance-template-catalogs",()=>({loadTemplateCatalogs:jest.fn().mockResolvedValue({departments:[{id:"d",name:"QA"}],positions:[],jobTitles:[]})}));
 const user={account:{id:"u",employeeId:"e",adminRole:"admin"}} as unknown as AuthenticatedUser;
 const fixture={id:"t",name:"QA",active:true,fromDay:1,toDay:31,endNextMonth:false,effectiveFrom:new Date("2026-12-01"),effectiveTo:null,subjectMode:"list",matchMode:"and",employeeIds:["e","outside"],departmentIds:[],positionIds:[],jobTitleIds:[],viewerIds:["e"],createdById:"other",mealShiftFormula:"IF(WORKED_MINUTES >= 360,1,0)",mealOvertimeFormula:"0",description:""};
 function setup(){
  const prisma={department:{findMany:jest.fn().mockResolvedValue([])},attendanceTemplate:{findFirst:jest.fn().mockResolvedValue(fixture),findMany:jest.fn().mockResolvedValue([fixture]),count:jest.fn().mockResolvedValue(1)},employee:{findMany:jest.fn().mockResolvedValue([{id:"e",code:"E",fullName:"QA",department:{id:"d",name:"QA"},position:null,jobTitle:null,departmentId:"d",positionId:null,startDate:new Date("2026-01-01"),endDate:null}]),count:jest.fn().mockResolvedValue(1)},attendanceDay:{findMany:jest.fn().mockResolvedValue([{employeeId:"e",workDate:new Date("2026-12-01"),shiftId:"s",workedMinutes:480,workUnits:1,paidLeaveUnits:0,overtimeMinutes:0,lateMinutes:0,earlyMinutes:0,status:"on_time",flags:[],policySnapshot:null}])},attendanceRecalcJob:{count:jest.fn().mockResolvedValue(0)},userAccount:{findMany:jest.fn().mockResolvedValue([])},$transaction:jest.fn()};
  const scopes={resolve:jest.fn().mockResolvedValue({level:"self"}),employeeWhere:jest.fn().mockReturnValue({id:{in:["e"]}})},audit={contextFields:jest.fn()},calculation={getPolicy:jest.fn().mockResolvedValue({timesheetDisplay:"shift_units",workWeekdays:[1,2,3,4,5]}),timezone:jest.fn().mockResolvedValue("Asia/Ho_Chi_Minh")};
+ Object.assign(prisma,{attendanceTemplatePeriod:{findUnique:jest.fn().mockResolvedValue(null),findFirst:jest.fn().mockResolvedValue(null)},attendancePeriod:{findMany:jest.fn().mockResolvedValue([])},auditLog:{create:jest.fn().mockResolvedValue({id:"audit"}),findMany:jest.fn().mockResolvedValue([])},jobTitle:{findMany:jest.fn().mockResolvedValue([])},contract:{findMany:jest.fn().mockResolvedValue([])},shift:{findMany:jest.fn().mockResolvedValue([])},shiftAssignment:{findMany:jest.fn().mockResolvedValue([])},holiday:{findMany:jest.fn().mockResolvedValue([])},leaveType:{findMany:jest.fn().mockResolvedValue([])},attendanceAdjustment:{findMany:jest.fn().mockResolvedValue([])},leaveBalance:{findMany:jest.fn().mockResolvedValue([])}});
  const recalc={request:jest.fn()};
- return {prisma,scopes,recalc,calculation,service:new AttendanceTemplateService(prisma as never,scopes as never,audit as never,calculation as never,recalc as never)};
+ const standards={resolverFor:jest.fn().mockResolvedValue((_target:unknown,schedule:{units:number})=>({units:schedule.units,mode:"schedule"}))};
+ return {prisma,scopes,recalc,calculation,standards,service:new AttendanceTemplateService(prisma as never,scopes as never,audit as never,calculation as never,recalc as never,standards as never,{decryptAmount:jest.fn(value=>Number(value))} as never)};
 }
 describe("attendance template scope and report",()=>{
  beforeEach(()=>jest.useFakeTimers().setSystemTime(new Date("2026-12-09T10:00:00+07:00")));
  afterEach(()=>jest.useRealTimers());
+ it("uses system formula totals for a template with a custom column, even without an explicit CAL_WORKDAY override",async()=>{
+  const {service,prisma}=setup();
+  prisma.attendanceTemplate.findFirst.mockResolvedValue({...fixture,formulaRows:[{scope:"MONTH",kind:"column",key:"OT_HOURS",label:"Giờ tăng ca",expression:"CAL_WORKHOUR_OVERTIME",result:"number",company:true,personal:true,description:""}]} as never);
+  prisma.attendanceDay.findMany.mockResolvedValue([{employeeId:"e",workDate:new Date("2026-12-01"),shiftId:"s",workedMinutes:480,workUnits:1,paidLeaveUnits:0,overtimeMinutes:120,lateMinutes:0,earlyMinutes:0,status:"on_time",flags:[],policySnapshot:null,otNormalDayMinutes:120,otNormalNightMinutes:0}] as never);
+  Object.assign(prisma,{shift:{findMany:jest.fn().mockResolvedValue([{id:"s",type:"fixed",workUnits:1,startMinute:480,endMinute:1020,breakStartMinute:720,breakEndMinute:780,segments:null}])}});
+  const report=await service.report(user,"t",{month:"2026-12"});
+  expect(report.items[0]).toMatchObject({totalUnits:1.25,calculatedCore:{CAL_WORKDAY:1.25},formulaValues:{OT_HOURS:2}});
+ });
  it("filters visible templates by subject before pagination and sorts the full result",async()=>{
   const {service,prisma}=setup();
   await service.list(user,{subjectMode:"criteria",sort:"name",order:"asc",page:2,limit:10,status:"active"});
@@ -40,6 +51,47 @@ describe("attendance template scope and report",()=>{
  });
 });
 
+describe("AT-26 template report operations",()=>{
+ it("never starts a job for a template the caller may only view",async()=>{
+  const {service,recalc}=setup();
+  await expect(service.recalculate(user,"t","2026-12","all")).rejects.toThrow("Chỉ người tạo");
+  expect(recalc.request).not.toHaveBeenCalled();
+ });
+ it("intersects manage scope, read scope, viewers and template membership before queuing or auditing",async()=>{
+  const {service,prisma,recalc}=setup();
+  prisma.attendanceTemplate.findFirst.mockResolvedValueOnce({...fixture,createdById:"u"});
+  recalc.request.mockResolvedValueOnce({id:"j",status:"completed"} as never);
+  const result=await service.recalculate(user,"t","2026-12","all");
+  expect(prisma.employee.findMany).toHaveBeenCalledWith(expect.objectContaining({where:{AND:expect.arrayContaining([{id:{in:["e"]}},{id:{in:["e","outside"]}}])}}));
+  expect(recalc.request).toHaveBeenCalledWith({from:"2026-12-01",to:"2026-12-31",employeeIds:["e"],reason:"manual",requestedById:"u"});
+  expect((prisma as unknown as {auditLog:{create:jest.Mock}}).auditLog.create).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({action:"attendance_template.recalculate",entityId:"t",afterValue:{month:"2026-12",from:"2026-12-01",to:"2026-12-31",employeeIds:["e"],jobId:"j"}})}));
+  expect(result.count).toBe(1);
+ });
+ it("updates only people missing from the period and does not queue an empty population",async()=>{
+  const {service,prisma,recalc}=setup();
+  prisma.attendanceTemplate.findFirst.mockResolvedValueOnce({...fixture,createdById:"u"});
+  const result=await service.recalculate(user,"t","2026-12","missing");
+  expect(result).toEqual({count:0,job:null});expect(recalc.request).not.toHaveBeenCalled();
+  expect(prisma.attendanceDay.findMany).toHaveBeenCalledWith(expect.objectContaining({where:{employeeId:{in:["e"]},workDate:{gte:new Date("2026-12-01"),lte:new Date("2026-12-31")}},distinct:["employeeId"]}));
+ });
+ it("refuses a cycle overlapping any locked calendar month",async()=>{
+  const {service,prisma,recalc}=setup();
+  prisma.attendanceTemplate.findFirst.mockResolvedValueOnce({...fixture,createdById:"u"});
+  (prisma as unknown as {attendancePeriod:{findMany:jest.Mock}}).attendancePeriod.findMany.mockResolvedValueOnce([{month:"2026-12"}]);
+  await expect(service.recalculate(user,"t","2026-12","all")).rejects.toThrow("đã chốt");
+  expect(recalc.request).not.toHaveBeenCalled();
+ });
+ it("does not return formulas, employee IDs or unrelated periods in the history response",async()=>{
+  const {service,prisma}=setup();
+  const audit=(prisma as unknown as {auditLog:{findMany:jest.Mock}}).auditLog.findMany;
+  audit.mockResolvedValueOnce([{id:"a",action:"attendance_template.recalculate",createdAt:new Date("2026-12-11"),employee:{fullName:"QA"},afterValue:{employeeIds:["SECRET"]}}]);
+  const result=await service.history(user,"t","2026-12");
+  expect(result.items[0]).toMatchObject({actor:"QA",label:"đã yêu cầu tính lại bảng công"});
+  expect(JSON.stringify(result)).not.toContain("SECRET");
+  expect(audit).toHaveBeenCalledWith(expect.objectContaining({where:expect.objectContaining({entityId:"t",OR:expect.arrayContaining([{afterValue:{path:["month"],equals:"2026-12"}}])})}));
+ });
+});
+
 describe("template persistence and derived columns",()=>{
  beforeEach(()=>jest.useFakeTimers().setSystemTime(new Date("2026-12-09T10:00:00+07:00")));
  afterEach(()=>jest.useRealTimers());
@@ -49,7 +101,7 @@ describe("template persistence and derived columns",()=>{
   const {service,prisma}=setup();
   const before={...fixture,createdById:"u",formulaRows:[formula],displayColumns:["departmentFull"],viewerRules:[{employeeId:"e",mode:"department"}],includeSecondary:true,calculationFrom:null,updatedAt:new Date()};
   prisma.attendanceTemplate.findFirst.mockResolvedValueOnce(before);
-  const update=jest.fn().mockResolvedValue(before),audit=jest.fn();prisma.$transaction.mockImplementation(async fn=>fn({attendanceTemplate:{update},auditLog:{create:audit}}));
+  const update=jest.fn().mockResolvedValue(before),audit=jest.fn();prisma.$transaction.mockImplementation(async fn=>fn({...prisma,attendanceTemplate:{update},auditLog:{create:audit}}));
   await service.update(user,"t",{...input,viewerIds:["e"]});
   expect(update.mock.calls[0][0].data).toMatchObject({formulaRows:[formula],displayColumns:["departmentFull"],viewerRules:[{employeeId:"e",mode:"department"}],includeSecondary:true});
   expect(audit).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({action:"attendance_template.update"})}));
@@ -57,8 +109,10 @@ describe("template persistence and derived columns",()=>{
  it("calculates a real month column and does not expose a company-only value in a self report",async()=>{
   const {service,prisma,scopes}=setup();
   prisma.attendanceTemplate.findFirst.mockResolvedValue({...fixture,formulaRows:[formula]});
-  let report=await service.report(user,"t",{month:"2026-12"});
+  let report=await service.report(user,"t",{month:"2026-12"},false,true);
   expect(report.formulaColumns).toEqual([]);expect(report.items[0].formulaValues).toEqual({});
+  report=await service.report(user,"t",{month:"2026-12"});
+  expect(report.items[0].formulaValues).toEqual({TOTAL_MINUTES:480});
   scopes.resolve.mockResolvedValue({level:"company"});
   report=await service.report(user,"t",{month:"2026-12"});
   expect(report.items[0].formulaValues).toEqual({TOTAL_MINUTES:480});
@@ -76,7 +130,7 @@ describe("template persistence and derived columns",()=>{
  it("updates every status and writes audits in one serializable transaction",async()=>{
   const {service,prisma}=setup();prisma.attendanceTemplate.findFirst.mockResolvedValue({...fixture,createdById:"u"});
   const update=jest.fn().mockImplementation(async args=>({...fixture,...args.data})),audit=jest.fn();
-  prisma.$transaction.mockImplementation(async fn=>fn({attendanceTemplate:{update},auditLog:{create:audit}}));
+  prisma.$transaction.mockImplementation(async fn=>fn({...prisma,attendanceTemplate:{update},auditLog:{create:audit}}));
   await service.setStatus(user,["a","b","a"],false);
   expect(update).toHaveBeenCalledTimes(2);expect(audit).toHaveBeenCalledTimes(2);
   expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function),{isolationLevel:"Serializable"});
@@ -84,7 +138,7 @@ describe("template persistence and derived columns",()=>{
  it("does not return a failed save after a downstream recalculation error",async()=>{
   const {service,prisma,recalc}=setup();
   const saved={...fixture,createdById:"u",calculationFrom:"2026-12"};
-  const create=jest.fn().mockResolvedValue(saved);prisma.$transaction.mockImplementation(async fn=>fn({attendanceTemplate:{create},auditLog:{create:jest.fn()}}));
+  const create=jest.fn().mockResolvedValue(saved);prisma.$transaction.mockImplementation(async fn=>fn({...prisma,attendanceTemplate:{create},auditLog:{create:jest.fn()}}));
   recalc.request.mockRejectedValue(new Error("queue database unavailable"));
   await expect(service.create(user,{...input,calculationFrom:"2026-12"})).resolves.toEqual(saved);
   expect(create).toHaveBeenCalledTimes(1);expect(recalc.request).toHaveBeenCalledWith(expect.objectContaining({from:"2026-12-01",to:"2026-12-09",employeeIds:["e"]}));
@@ -163,7 +217,7 @@ describe("expanded column catalog and criteria form persistence",()=>{
  });
  it("persists sanitized groups and settings while refusing an out-of-scope filter",async()=>{
   const {service,prisma,scopes}=setup();scopes.resolve.mockResolvedValue({level:"company"});
-  const create=jest.fn().mockResolvedValue(fixture),audit=jest.fn();prisma.$transaction.mockImplementation(async fn=>fn({attendanceTemplate:{create},auditLog:{create:audit}}));
+  const create=jest.fn().mockResolvedValue(fixture),audit=jest.fn();prisma.$transaction.mockImplementation(async fn=>fn({...prisma,attendanceTemplate:{create},auditLog:{create:audit}}));
   const input:AttendanceTemplateDto={name:"QA",active:true,fromDay:1,toDay:31,endNextMonth:false,effectiveFrom:"2026-12-01",subjectMode:"criteria",matchMode:"and",employeeIds:[],departmentIds:[],positionIds:[],jobTitleIds:[],viewerIds:[],mealShiftFormula:"0",mealOvertimeFormula:"0",description:"",roundingStep:0.25,displayMode:"hours_total",reportNote:"QA",criteriaGroups:[{conditions:[{field:"department",operator:"in",ids:["d","d"]}]}]};
   await service.create(user,input);
   expect(create).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({criteriaGroups:[{conditions:[{field:"department",operator:"in",ids:["d"]}]}],roundingStep:0.25,displayMode:"hours_total",reportNote:"QA"})}));
@@ -183,11 +237,71 @@ describe("expanded employee filter scope and persistence",()=>{
   });
   it("persists relative date and text conditions and refuses incompatible validators",async()=>{
     const {service,prisma,scopes}=setup();scopes.resolve.mockResolvedValue({level:"company"});
-    const create=jest.fn().mockResolvedValue(fixture);prisma.$transaction.mockImplementation(async fn=>fn({attendanceTemplate:{create},auditLog:{create:jest.fn()}}));
+    const create=jest.fn().mockResolvedValue(fixture);prisma.$transaction.mockImplementation(async fn=>fn({...prisma,attendanceTemplate:{create},auditLog:{create:jest.fn()}}));
     const input:AttendanceTemplateDto={name:"QA",active:true,fromDay:1,toDay:31,endNextMonth:false,effectiveFrom:"2026-12-01",subjectMode:"criteria",matchMode:"and",employeeIds:[],departmentIds:[],positionIds:[],jobTitleIds:[],viewerIds:[],mealShiftFormula:"0",mealOvertimeFormula:"0",description:"",criteriaGroups:[{conditions:[{field:"code",operator:"contains",ids:[" HL "]},{field:"startDate",operator:"current_year",ids:[]},{field:"endDate",operator:"between",ids:["2026-12-31","2026-12-31"]}]}]};
     await service.create(user,input);
     expect(create.mock.calls[0][0].data.criteriaGroups).toEqual([{conditions:[{field:"code",operator:"contains",ids:["HL"]},{field:"startDate",operator:"current_year",ids:[]},{field:"endDate",operator:"between",ids:["2026-12-31","2026-12-31"]}]}]);
     await expect(service.create(user,{...input,criteriaGroups:[{conditions:[{field:"manager",operator:"in",ids:["outside"]}]}]})).rejects.toThrow("Nhóm điều kiện không hợp lệ");
     await expect(service.create(user,{...input,criteriaGroups:[{conditions:[{field:"status",operator:"contains",ids:["active"]}]}]})).rejects.toThrow("Nhóm điều kiện không hợp lệ");
   });
+});
+
+
+describe("AT-36 configuration membership",()=>{
+ it("opens inactive future templates without requiring attendance results",async()=>{
+  const {service,prisma}=setup();
+  prisma.attendanceTemplate.findFirst.mockResolvedValueOnce({...fixture,active:false,effectiveFrom:new Date("2027-01-01")});
+  const result=await service.people(user,"t",{month:"2027-01",page:2,limit:10,q:"QA",sort:"fullName",order:"asc"});
+  expect(result).toMatchObject({page:2,limit:10,total:1});
+  const where=prisma.employee.findMany.mock.calls[0][0] as unknown as {where:{AND:unknown[]};skip:number;take:number;orderBy:unknown[]};
+  expect(where).toMatchObject({skip:10,take:10,orderBy:[{fullName:"asc"},{id:"asc"}]});
+  expect(where.where.AND).toEqual(expect.arrayContaining([{id:{in:["e"]}},{id:{in:["e","outside"]}},{OR:[{code:{contains:"QA",mode:"insensitive"}},{fullName:{contains:"QA",mode:"insensitive"}}]}]));
+  expect(JSON.stringify(where)).not.toContain("startDate");
+  expect(prisma.attendanceDay.findMany).not.toHaveBeenCalled();
+ });
+ it("does not resolve membership for inaccessible configuration",async()=>{
+  const {service,prisma}=setup();prisma.attendanceTemplate.findFirst.mockResolvedValueOnce(null);
+  await expect(service.people(user,"hidden",{month:"2026-12"})).rejects.toThrow("Không tìm thấy");
+  expect(prisma.employee.findMany).not.toHaveBeenCalled();
+ });
+});
+
+describe("personal reports always calculate exactly the authenticated employee",()=>{
+ it("does not inherit an administrator or manager's wider employee scope",async()=>{
+  const {service,prisma,scopes}=setup();
+  scopes.resolve.mockResolvedValue({level:"company"} as never);
+  await service.report(user,"t",{month:"2026-12",limit:1},false,true);
+  expect(scopes.resolve).not.toHaveBeenCalled();
+  expect(scopes.employeeWhere).toHaveBeenCalledWith({level:"self",departmentIds:[],employeeIds:["e"]});
+  expect(prisma.employee.findMany).toHaveBeenCalledWith(expect.objectContaining({where:{AND:expect.arrayContaining([{id:{in:["e"]}},{id:{in:["e","outside"]}}])},take:1}));
+ });
+});
+
+describe("AT-26 full-cycle standard on split attendance rows",()=>{
+ it.each(["cycle_sunday_adjustment","start_sunday","end_sunday","custom"])("keeps %s as a cycle denominator without inventing prorating",async mode=>{
+  const {service,prisma}=setup();
+  prisma.attendanceTemplate.findFirst.mockResolvedValueOnce({...fixture,splitMode:"organization",standardRules:[{mode,expression:mode==="custom"?"TOTAL_DAY-TOTAL_SUNDAY":mode==="cycle_sunday_adjustment"?"1":"",departmentIds:[],positionIds:[]}]});
+  Object.assign(prisma,{employeeWorkHistory:{findMany:jest.fn().mockResolvedValue([{employeeId:"e",kind:"transfer",effectiveDate:new Date("2026-12-05"),before:{department:{id:"old",name:"Old"}},after:{department:{id:"d",name:"QA"}}}])}});
+  const result=await service.report(user,"t",{month:"2026-12"});
+  expect(result.items).toHaveLength(2);
+  expect(result.items.map(row=>row.aggregates.standardUnits)).toEqual(mode==="cycle_sunday_adjustment"?[26,26]:[27,27]);
+  expect(result.items.flatMap(row=>row.formulaIssues)).toEqual([]);
+  expect(result.items.map(row=>row.cells.length)).toEqual([4,27]);
+ });
+ it("separates different standard groups using the actual cycle schedule and keeps per-row shift counts",async()=>{
+  const {service,prisma,calculation}=setup();
+  prisma.attendanceTemplate.findFirst.mockResolvedValueOnce({...fixture,splitModes:["standard"],displayColumns:["scheduledShiftCount"],standardRules:[{mode:"scheduled_shifts",expression:"",departmentIds:["old"],positionIds:[]},{mode:"custom",expression:"26",departmentIds:["d"],positionIds:[]}]});
+  calculation.getPolicy.mockResolvedValue({defaultShiftId:"s",timesheetDisplay:"shift_units",workWeekdays:[1,2,3,4,5]} as never);
+  Object.assign(prisma,{employeeWorkHistory:{findMany:jest.fn().mockResolvedValue([{employeeId:"e",kind:"transfer",effectiveDate:new Date("2026-12-05"),before:{department:{id:"old",name:"Old"}},after:{department:{id:"d",name:"QA"}}}])},shift:{findMany:jest.fn().mockResolvedValue([{id:"s",workUnits:1,startMinute:480,endMinute:1020,breakStartMinute:720,breakEndMinute:780,requiredMinutes:480}])}});
+  const result=await service.report(user,"t",{month:"2026-12"});
+  expect(result.items).toHaveLength(2);
+  expect(result.items.map(row=>row.aggregates.standardUnits)).toEqual([23,26]);
+  expect(result.items.map(row=>row.aggregates.scheduledShiftCount)).toEqual([4,19]);
+ });
+});
+it("cleans legacy description and note HTML at the read boundary before any client renders the template",async()=>{
+ const {service,prisma}=setup();
+ prisma.attendanceTemplate.findFirst.mockResolvedValue({...fixture,description:'<p><em>Mô tả</em></p><script>alert(1)</script>',reportNote:'<p><strong>Ghi chú</strong></p><img src=x onerror=alert(1)>'} as never);
+ const detail=await service.detail(user,"t");expect(detail.reportNote).toBe('<p><strong>Ghi chú</strong></p>');
+ expect(detail.description).toBe('<p><em>Mô tả</em></p>');
 });

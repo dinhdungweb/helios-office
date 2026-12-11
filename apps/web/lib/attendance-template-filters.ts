@@ -2,26 +2,60 @@ import type {TemplateCondition,TemplatePerson} from "./attendance-template-types
 import {DATE_OPERATORS} from "./assignment-plan";
 
 export const TEMPLATE_FILTER_FIELDS=[
-  {value:"id",label:"ID hồ sơ nhân sự",kind:"text"},{value:"code",label:"Mã NS",kind:"text"},{value:"attendanceCode",label:"Mã chấm công",kind:"text"},{value:"fullName",label:"Họ và tên",kind:"text"},
-  {value:"department",label:"Phòng ban",kind:"catalog"},{value:"businessUnit",label:"Khối nghiệp vụ",kind:"catalog"},{value:"departmentType",label:"Loại phòng ban",kind:"catalog"},{value:"position",label:"Vị trí",kind:"catalog"},{value:"jobTitle",label:"Chức vụ",kind:"catalog"},{value:"jobLevel",label:"Cấp bậc",kind:"catalog"},
-  {value:"manager",label:"Người quản lý trực tiếp",kind:"catalog"},{value:"status",label:"Trạng thái",kind:"catalog"},{value:"employeeType",label:"Loại lao động",kind:"catalog"},
-  {value:"startDate",label:"Ngày vào",kind:"date"},{value:"officialStartDate",label:"Ngày vào chính thức",kind:"date"},{value:"endDate",label:"Ngày nghỉ việc",kind:"date"},{value:"createdAt",label:"Ngày tạo",kind:"date"},{value:"updatedAt",label:"Ngày sửa hồ sơ",kind:"date"},
+  {value:"id",label:"ID hồ sơ nhân sự",kind:"text"},
+  {value:"code",label:"Mã NS",kind:"text"},
+  {value:"attendanceCode",label:"Mã chấm công",kind:"text"},
+  {value:"fullName",label:"Họ và tên",kind:"text"},
+  {value:"department",label:"Phòng ban",kind:"catalog"},
+  {value:"businessUnit",label:"Khối nghiệp vụ",kind:"catalog"},
+  {value:"secondaryDepartment",label:"Phòng ban kiêm nhiệm",kind:"catalog"},
+  {value:"secondaryPosition",label:"Vị trí kiêm nhiệm",kind:"catalog"},
+  {value:"position",label:"Vị trí",kind:"catalog"},
+  {value:"jobTitle",label:"Chức vụ",kind:"catalog"},
+  {value:"startDate",label:"Ngày vào",kind:"date"},
+  {value:"tenureYears",label:"Thâm niên",kind:"number"},
+  {value:"officialStartDate",label:"Ngày vào chính thức",kind:"date"},
+  {value:"accountCreatedAt",label:"Ngày tạo tài khoản",kind:"date"},
+  {value:"status",label:"Trạng thái",kind:"catalog"},
+  {value:"endDate",label:"Ngày nghỉ việc",kind:"date"},
+  {value:"updatedAt",label:"Ngày sửa hồ sơ",kind:"date"},
+  {value:"jobLevel",label:"Cấp bậc",kind:"catalog"},
+  {value:"workMode",label:"Hình thức làm việc",kind:"catalog"},
+  {value:"accountId",label:"ID người dùng",kind:"text"},
+  {value:"createdAt",label:"Ngày tạo",kind:"date"},
+  {value:"employeeType",label:"Loại lao động",kind:"catalog"},
+  {value:"manager",label:"Người quản lý trực tiếp",kind:"catalog"},
+  {value:"departmentType",label:"Loại phòng ban",kind:"catalog"},
+  {value:"contractType",label:"Loại hợp đồng đang áp dụng",kind:"catalog"},
+  {value:"workplace",label:"Nơi làm việc",kind:"catalog"},
 ] as const;
 export type TemplateFilterField=typeof TEMPLATE_FILTER_FIELDS[number]["value"];
 export const FILTER_STATUS_LABELS:Record<string,string>={active:"Đang làm việc",onboarding:"Đang tiếp nhận",offboarding:"Đang nghỉ việc",resigned:"Đã nghỉ việc"};
 export const filterDefinition=(field:string)=>TEMPLATE_FILTER_FIELDS.find(v=>v.value===field);
-export const filterOperators=(field:TemplateFilterField)=>filterDefinition(field)?.kind==="date"?DATE_OPERATORS.filter(o=>o.value!=="any"):filterDefinition(field)?.kind==="text"?[{value:"contains",label:"chứa cụm từ"},{value:"notContains",label:"không chứa cụm từ"},{value:"eq",label:"bằng"},{value:"neq",label:"không bằng"}]:[{value:"in",label:"thuộc"},{value:"notIn",label:"không thuộc"}];
-export const filterNeedsValue=(op:string)=>["in","notIn","contains","notContains","eq","neq","before","after","between"].includes(op);
+export const filterOperators=(field:TemplateFilterField)=>filterDefinition(field)?.kind==="number"?[{value:"eq",label:"bằng"},{value:"gt",label:"lớn hơn"},{value:"gte",label:"lớn hơn hoặc bằng"},{value:"lt",label:"nhỏ hơn"},{value:"lte",label:"nhỏ hơn hoặc bằng"},{value:"between",label:"thuộc khoảng"},{value:"empty",label:"để trống"},{value:"notEmpty",label:"không trống"},{value:"neq",label:"khác"}]:[...(filterDefinition(field)?.kind==="date"?DATE_OPERATORS.filter(o=>o.value!=="any"):filterDefinition(field)?.kind==="text"?[{value:"contains",label:"chứa cụm từ"},{value:"notContains",label:"không chứa cụm từ"},{value:"eq",label:"bằng"},{value:"neq",label:"không bằng"}]:[{value:"in",label:"thuộc"},{value:"notIn",label:"không thuộc"}]),{value:"empty",label:"để trống"},{value:"notEmpty",label:"không trống"}];
+export const filterNeedsValue=(op:string)=>["in","notIn","contains","notContains","eq","neq","before","after","between","gt","gte","lt","lte"].includes(op);
+export const filterNumberValid=(s:string)=>/^-?(?:\d+(?:\.\d*)?|\.\d+)$/.test(s.trim())&&Number.isFinite(Number(s));
+export function filterNumberMatches(value:string|null,c:TemplateCondition){
+ if(value==null||!filterNumberValid(value)||c.ids.length!==(c.operator==="between"?2:1)||!c.ids.every(filterNumberValid))return false;
+ const n=Number(value),first=Number(c.ids[0]),last=Number(c.ids[1]);
+ switch(c.operator){case "eq":return n===first;case "neq":return n!==first;case "gt":return n>first;case "gte":return n>=first;case "lt":return n<first;case "lte":return n<=first;case "between":return first<=last&&n>=first&&n<=last;default:return false;}
+}
 export const filterValue=(person:TemplatePerson,field:TemplateFilterField)=>field==="department"||field==="position"||field==="jobTitle"?person[field]?.id??null:field==="id"||field==="code"||field==="fullName"?person[field]:person.filterValues?.[field]??null;
-export const filterValueLabel=(person:TemplatePerson,field:TemplateFilterField,value:string)=>field==="department"||field==="position"||field==="jobTitle"?person[field]?.name??value:field==="status"?FILTER_STATUS_LABELS[value]??value:person.filterLabels?.[field]??value;
+export const filterValueLabel=(person:TemplatePerson,field:TemplateFilterField,value:string)=>{
+ if(field==="department"||field==="position"||field==="jobTitle")return person[field]?.name??value;
+ if(field==="status")return FILTER_STATUS_LABELS[value]??value;
+ const label=person.filterLabels?.[field];return typeof label==="string"?label:label?.[value]??value;
+};
 const iso=(d:Date)=>d.toISOString().slice(0,10);
 const add=(day:string,n:number)=>iso(new Date(Date.parse(day)+n*86400000));
 const validDate=(s:string)=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&s>="1900-01-01"&&s<="2199-12-31"&&Number.isFinite(Date.parse(s))&&iso(new Date(s))===s;
 export const templateFilterToday=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Ho_Chi_Minh",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 export function matchTemplateFilter(person:TemplatePerson,c:TemplateCondition,today=templateFilterToday()):boolean {
-  const kind=filterDefinition(c.field)?.kind,value=filterValue(person,c.field),operator=c.operator;
+  const kind=filterDefinition(c.field)?.kind,raw=filterValue(person,c.field),value=typeof raw==="string"?raw:null,operator=c.operator;
   if(!kind||!filterOperators(c.field).some(op=>op.value===operator))return false;
-  if(kind==="catalog")return c.ids.includes(value??"")===(operator==="in");
+  if(operator==="empty"||operator==="notEmpty"){const empty=raw==null||raw===""||Array.isArray(raw)&&raw.length===0;return operator==="empty"?empty:!empty;}
+  if(kind==="catalog")return (Array.isArray(raw)?raw.some(value=>c.ids.includes(value)):c.ids.includes(value??""))===(operator==="in");
+  if(kind==="number")return filterNumberMatches(value,c);
   if(kind==="text"){
     const term=(c.ids[0]??"").trim().toLocaleLowerCase("vi"),text=(value??"").toLocaleLowerCase("vi");
     if(!term)return false;

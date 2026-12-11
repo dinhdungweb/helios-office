@@ -1,3 +1,4 @@
+import {payrollAttendanceSourceNotice} from "@/lib/payroll-cycle";
 import Link from "next/link";
 import { ErrorState } from "@/components/ui/primitives";
 import { formatPayrollAmount, payrollCycleDetailUrl, payrollCycleStatusLabels, payrollDetailTabs, type PayrollCycleListUrl, type PayrollCycleSummary } from "@/lib/payroll-cycle";
@@ -54,7 +55,7 @@ export async function PayrollCycleDetail({ cycle, canManage, baseUrl, tab, mode,
 
   return (
     <PayrollCycleWorkspace key={cycle.id} id={cycle.id} active={active} baseUrl={baseUrl} mode={mode} canExport={canManage}
-      name={cycle.name} source={cycle.source} status={cycle.status} currentTab={group?.tab ?? active} hasTemplate={Boolean(cycle.pinnedTemplate)} hasPiecework={hasPiecework} showPayslip={cycle.showPayslip !== false} approval={approval}>
+      name={cycle.name} source={cycle.source} attendanceTemplate={cycle.attendanceTemplate} status={cycle.status} currentTab={group?.tab ?? active} hasTemplate={Boolean(cycle.pinnedTemplate)} hasPiecework={hasPiecework} showPayslip={cycle.showPayslip !== false} approval={approval}>
         {mode !== "full" && <div className={styles.cycleHeading}><h2>{cycle.name}</h2><span>{payrollCycleStatusLabels[cycle.status]}</span></div>}
         {failure?.ok === false ? (
           failure.verification ? <PayrollTemplateAccess status={failure.verification} /> : <ErrorState title={failure.error} />
@@ -83,7 +84,7 @@ export async function PayrollCycleDetail({ cycle, canManage, baseUrl, tab, mode,
                 <div><dt>Danh sách nhân sự lấy từ</dt><dd>{cycle.importedKind ? "Import Excel" : cycle.source === "attendance" ? "Lấy từ bảng chấm công" : "Cập nhật thủ công"}</dd></div>
                 <div><dt>Phòng ban áp dụng</dt><dd>{cycle.applicationDepartments || "—"}</dd></div>
                 <div><dt>Vị trí áp dụng</dt><dd>{cycle.applicationPositions || "—"}</dd></div>
-                <div><dt>Nhân sự lấy từ bảng chấm công</dt><dd>{cycle.source === "attendance" ? cycle.periodStart.slice(0, 7).split("-").reverse().join("/") : "—"}</dd></div>
+                <div><dt>Nhân sự lấy từ bảng chấm công</dt><dd>{cycle.source === "attendance" ? cycle.attendanceTemplate?.name??"Bảng công toàn bộ công ty" : "—"}</dd></div>
                 <div><dt>Người quản lý</dt><dd>{people(configuration?.managerIds) || "—"}</dd></div>
                 <div><dt>Người theo dõi</dt><dd>{people(configuration?.followerIds) || "—"}</dd></div>
                 <div><dt>Hiển thị phiếu lương</dt><dd>{cycle.showPayslip === false ? "Không" : "Có"}</dd></div>
@@ -108,7 +109,7 @@ export async function PayrollCycleDetail({ cycle, canManage, baseUrl, tab, mode,
           <PayrollCycleAttachments id={cycle.id} files={attachmentResult.data} canManage={canManage} />
         ) : group ? (
           <PayrollCycleSummaryTable group={group.name} rows={rows ?? []}
-            notice={cycle.source === "attendance" ? "Để cập nhật dữ liệu mới nhất của nhân sự ở bảng lương, hãy tính toán lại chấm công của nhân sự ở tháng tương ứng." : undefined}
+            notice={cycle.source === "attendance" ? payrollAttendanceSourceNotice(cycle.attendanceTemplate) : undefined}
             columns={[
               ...(data?.templateColumns ?? []).filter(({ inputType, showInSummary }) => inputType !== "text" && showInSummary !== false)
                 .map(({ key, label }) => ({ key: `calc_${key}`, label })),

@@ -1,0 +1,120 @@
+import {cleanTemplateNote} from "./attendance-template-note";
+import {loadTemplateSubjects} from "./attendance-template-filter-facts";
+import {BadRequestException,ConflictException,ForbiddenException,Injectable} from "@nestjs/common";
+import {Prisma,type AttendanceTemplatePeriod} from "@prisma/client";
+import {PrismaService} from "../../common/prisma/prisma.service";
+import {DataScopeService} from "../../common/data-scope/data-scope.service";
+import {AuditService} from "../../common/audit/audit.service";
+import {MAX_PAGE_SIZE,pageArgs,paginated} from "../../common/pagination/list-query";
+import type {AuthenticatedUser} from "../auth/auth.types";
+import {AttendanceTemplateService} from "./attendance-template.service";
+import type {AttendanceTemplatePeriodDto,AttendanceTemplateReportDto} from "./attendance-template.dto";
+import {ATTENDANCE_READ_PERMISSIONS} from "./automatic-attendance.permissions";
+import {attendanceTemplateBounds} from "./attendance-template-rules";
+import {attendanceTemplateViewerWhere} from "./attendance-template-access";
+import {attendanceTabFilterWhere,parseAttendanceTabFilter} from "./attendance-tab-filter";
+import {compileTemplateFormulas} from "./attendance-template-formulas";
+
+type Report=Awaited<ReturnType<AttendanceTemplateService["report"]>>;
+export const TEMPLATE_LOCK_PERMISSION="permission.attendance-period.lock";
+export function templatePeriodState(row:AttendanceTemplatePeriod|null){
+  return {lockedAt:row?.lockedAt?.toISOString()??null,requestsLockedAt:row?.requestsLockedAt?.toISOString()??null};
+}
+
+@Injectable()
+export class AttendanceTemplatePeriodService{
+  constructor(private readonly prisma:PrismaService,private readonly templates:AttendanceTemplateService,private readonly scopes:DataScopeService,private readonly audit:AuditService){}
+
+  async report(user:AuthenticatedUser,id:string,query:AttendanceTemplateReportDto){
+    const template=await this.templates.detail(user,id);
+    const period=await this.prisma.attendanceTemplatePeriod.findUnique({where:{templateId_month:{templateId:id,month:query.month}}});
+    if(!period?.lockedAt||!period.snapshot)return {...await this.templates.report(user,id,query),period:templatePeriodState(period)};
+    const snapshot=period.snapshot as unknown as Report;
+    const [scope,departments]=await Promise.all([this.scopes.resolve(user,ATTENDANCE_READ_PERMISSIONS),this.prisma.department.findMany({select:{id:true,name:true,parentId:true,permissionStructure:true}})]);
+    const viewerWhere=await attendanceTemplateViewerWhere(this.prisma,user,template,departments);
+    // Recheck today's access, but keep membership/labels/figures as they were at closing.
+    const people=await this.prisma.employee.findMany({where:{AND:[{id:{in:period.employeeIds}},this.scopes.employeeWhere(scope),viewerWhere,query.q?{OR:[{code:{contains:query.q,mode:"insensitive"}},{fullName:{contains:query.q,mode:"insensitive"}}]}:{},attendanceTabFilterWhere(parseAttendanceTabFilter(query.filter),departments)]},select:{id:true}});
+    const visible=new Set(people.map(person=>person.id));
+    const ids=period.employeeIds.filter(employeeId=>visible.has(employeeId));
+    const {skip,take}=pageArgs(query),pageIds=new Set(ids.slice(skip,skip+take));
+    const columns=compileTemplateFormulas(snapshot.template.formulaRows).filter(row=>row.company);
+    const columnKeys=new Set(columns.map(column=>column.scope+"!"+column.key));
+    const items=snapshot.items.filter(row=>pageIds.has(row.employee.id)).map(row=>({...row,
+      formulaTotals:Object.fromEntries(Object.entries(row.formulaTotals??{}).filter(([key])=>columnKeys.has(key))),
+      formulaValues:Object.fromEntries(Object.entries(row.formulaValues??{}).filter(([key])=>columnKeys.has("MONTH!"+key))),
+      cells:row.cells.map(cell=>({...cell,formulaValues:cell.formulaValues?Object.fromEntries(Object.entries(cell.formulaValues).filter(([key])=>key==="CAL_WORKDAY"||columnKeys.has(key))):null}))
+    }));
+    return {...snapshot,template:{...snapshot.template,description:cleanTemplateNote(snapshot.template.description),reportNote:cleanTemplateNote(snapshot.template.reportNote)},...paginated(items,ids.length,query),formulaColumns:snapshot.formulaColumns.filter(column=>columnKeys.has(column.scope+"!"+column.key)),period:templatePeriodState(period)};
+  }
+
+  async change(user:AuthenticatedUser,id:string,input:AttendanceTemplatePeriodDto){
+    const template=await this.templates.detail(user,id);
+    if(user.account?.adminRole!=="system_admin"&&(!user.account?.effectivePermissionKeys.includes(TEMPLATE_LOCK_PERMISSION)||template.createdById!==user.account.id))throw new ForbiddenException("Cần quyền chốt kỳ và quyền quản lý mẫu bảng công.");
+    const {from,to}=attendanceTemplateBounds(input.month,template);
+    const key={templateId_month:{templateId:id,month:input.month}};
+    const before=await this.prisma.attendanceTemplatePeriod.findUnique({where:key});
+    const closing=input.action==="lock"||input.action==="requests_lock";
+    if(closing&&!template.active)throw new BadRequestException("Mẫu bảng công đã ngừng sử dụng.");
+    if(input.action==="unlock"&&!input.reason?.trim())throw new BadRequestException("Nhập lý do mở chốt bảng công.");
+    const current=input.action.startsWith("requests_")?before?.requestsLockedAt:before?.lockedAt;
+    if(Boolean(current)===closing)return templatePeriodState(before);
+    const scope=await this.scopes.resolve(user,[TEMPLATE_LOCK_PERMISSION]);
+    const readScope=await this.scopes.resolve(user,ATTENDANCE_READ_PERMISSIONS);
+    const members=closing?await this.prisma.employee.findMany({where:{AND:[await loadTemplateSubjects(this.prisma,template,from,to),{startDate:{lte:new Date(to)}},{OR:[{endDate:null},{endDate:{gte:new Date(from)}}]}]},select:{id:true}}):before?.employeeIds.map(employeeId=>({id:employeeId}))??[];
+    const ids=members.map(person=>person.id);
+    const allowed=await this.prisma.employee.count({where:{AND:[{id:{in:ids}},this.scopes.employeeWhere(scope),this.scopes.employeeWhere(readScope)]}});
+    if(allowed!==ids.length)throw new ForbiddenException("Mẫu có nhân sự ngoài phạm vi chốt kỳ. Không thể chốt một phần bảng công.");
+    if(closing&&!ids.length)throw new BadRequestException("Không có nhân sự trong kỳ để chốt.");
+    // A requests-only close must not replace membership of an existing frozen report.
+    if(before?.lockedAt&&closing&&ids.some(employeeId=>!before.employeeIds.includes(employeeId)))throw new ConflictException("Đối tượng của kỳ đã thay đổi. Mở chốt công trước khi chốt đơn.");
+    let snapshot:Prisma.InputJsonValue|undefined;
+    let frozenRevision:string|undefined;
+    if(input.action==="lock"){
+      await this.assertNoPending(ids,from,to);
+      frozenRevision=await this.revision(ids,from,to);
+      const first=await this.templates.report(user,id,{month:input.month,page:1,limit:MAX_PAGE_SIZE},true);
+      if(first.progress<100)throw new ConflictException("Bảng công chưa tính đủ dữ liệu trong kỳ. Tính toán xong trước khi chốt.");
+      const rows=[...first.items];
+      for(let page=2;page<=first.pageCount;page++)rows.push(...(await this.templates.report(user,id,{month:input.month,page,limit:MAX_PAGE_SIZE},true)).items);
+      const returned=new Set(rows.map(row=>row.employee.id));
+      if(ids.some(employeeId=>!returned.has(employeeId)))throw new ForbiddenException("Chưa đọc được đầy đủ nhân sự của bảng công để chốt.");
+      if(rows.some(row=>row.formulaIssues.length))throw new ConflictException("Bảng công còn lỗi công thức hoặc thiếu nguồn dữ liệu. Sửa lỗi trước khi chốt.");
+      await this.assertNoPending(ids,from,to);
+      if(frozenRevision!==await this.revision(ids,from,to))throw new ConflictException("Dữ liệu vừa thay đổi. Đối chiếu bảng công rồi chốt lại.");
+      snapshot=JSON.parse(JSON.stringify({...first,items:rows,page:1,limit:ids.length,total:ids.length,pageCount:1,progress:100})) as Prisma.InputJsonValue;
+    }
+    const after=await this.prisma.$transaction(async tx=>{
+      const held=await tx.attendanceTemplate.updateMany({where:{id,updatedAt:template.updatedAt},data:{updatedAt:template.updatedAt}});
+      if(held.count!==1)throw new ConflictException("Cấu hình vừa thay đổi. Tải lại bảng công.");
+      if(input.action==="lock"){
+        if(await tx.importJob.count({where:{status:"committing",AND:[{options:{path:["attendanceTemplate","templateId"],equals:id}},{options:{path:["attendanceTemplate","month"],equals:input.month}}]}}))throw new ConflictException("Còn tác vụ đang import vào bảng công này. Chờ hoàn tất trước khi chốt.");
+        if(frozenRevision!==await this.revision(ids,from,to,tx))throw new ConflictException("Dữ liệu vừa thay đổi. Đối chiếu bảng công rồi chốt lại.");
+      }
+      const latest=await tx.attendanceTemplate.findUnique({where:{id},select:{updatedAt:true}});
+      if(!latest||latest.updatedAt.getTime()!==template.updatedAt.getTime())throw new ConflictException("Cấu hình vừa thay đổi. Tải lại bảng công.");
+      const currentPeriod=await tx.attendanceTemplatePeriod.findUnique({where:key});
+      if(currentPeriod?.updatedAt.getTime()!==before?.updatedAt.getTime())throw new ConflictException("Trạng thái kỳ vừa thay đổi. Tải lại bảng công.");
+      const lock=input.action==="lock"||input.action==="unlock";
+      const data={...(lock?{lockedAt:closing?new Date():null,lockedById:closing?user.account?.id:null,snapshot:closing?snapshot:Prisma.DbNull}:{requestsLockedAt:closing?new Date():null,requestsLockedById:closing?user.account?.id:null}),...(closing&&!before?.lockedAt?{employeeIds:ids}:{})};
+      const row=await tx.attendanceTemplatePeriod.upsert({where:key,create:{templateId:id,month:input.month,from:new Date(from),to:new Date(to),employeeIds:ids,...data},update:data});
+      await tx.auditLog.create({data:{...this.audit.contextFields(),actorId:user.account?.employeeId??null,action:"attendance_template."+input.action,entityType:"AttendanceTemplate",entityId:id,afterValue:{month:input.month,from,to,count:ids.length,reason:input.reason?.trim()??null}}});
+      return row;
+    },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable}).catch((error:unknown)=>{
+      if(error instanceof Prisma.PrismaClientKnownRequestError&&error.code==="P2034")throw new ConflictException("Dữ liệu hoặc trạng thái kỳ vừa thay đổi. Tải lại bảng công rồi thử lại.");
+      throw error;
+    });
+    return templatePeriodState(after);
+  }
+
+  private async assertNoPending(ids:string[],from:string,to:string){
+    const jobs=await this.prisma.attendanceRecalcJob.findMany({where:{status:{in:["queued","running"]},from:{lte:new Date(to)},to:{gte:new Date(from)}},select:{employeeIds:true}});
+    const members=new Set(ids);
+    // Null is an organisation-wide calculation. A damaged legacy selector also
+    // fails closed; a valid job for unrelated staff must not block this template.
+    if(jobs.some(job=>!Array.isArray(job.employeeIds)||job.employeeIds.some(id=>typeof id!=="string"||members.has(id))))throw new ConflictException("Còn tác vụ đang tính công trong kỳ. Chờ tính xong trước khi chốt.");
+  }
+  private async revision(ids:string[],from:string,to:string,client:Pick<Prisma.TransactionClient,"attendanceDay">=this.prisma){
+    const days=await client.attendanceDay.aggregate({where:{employeeId:{in:ids},workDate:{gte:new Date(from),lte:new Date(to)}},_count:true,_max:{updatedAt:true}});
+    return JSON.stringify(days);
+  }
+}

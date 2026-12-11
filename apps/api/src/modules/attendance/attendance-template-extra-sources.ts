@@ -1,6 +1,8 @@
 import type {PrismaService} from "../../common/prisma/prisma.service";
 import {addDays,localDate,zonedInstant} from "./engine/zoned-time";
 import type {ExtraTemplateScope,TemplateExtraRows} from "./attendance-template-formulas";
+import {templateAbsenceHours, type TemplateRequestWindows} from "./attendance-template-request-hours";
+import {templateMissionBookedHours, type TemplateMissionCredits} from "./attendance-template-mission-hours";
 
 type Values=Record<string,number|string|null>;
 const object=(value:unknown):Record<string,unknown>=>value&&typeof value==="object"&&!Array.isArray(value)?value as Record<string,unknown>:{};
@@ -9,7 +11,7 @@ const num=(value:unknown)=>typeof value==="number"&&Number.isFinite(value)?value
 
 // Only scoped, approved record dates or actual punch times. No free-text reason, money, GPS, IP,
 // photo or biometric data is returned. One row per approved absence range/trip working day/punch.
-export async function loadTemplateExtraSources(prisma:PrismaService,ids:string[],from:string,to:string,today:string,timezone:string,scopes:Set<string>){
+export async function loadTemplateExtraSources(prisma:PrismaService,ids:string[],from:string,to:string,today:string,timezone:string,scopes:Set<string>,windows?:TemplateRequestWindows,missionCredits?:TemplateMissionCredits){
   const end=to<today?to:today;
   const result=new Map<string,Map<string,TemplateExtraRows>>();
   if(!ids.length||from>end||!scopes.size)return result;
@@ -21,21 +23,29 @@ export async function loadTemplateExtraSources(prisma:PrismaService,ids:string[]
     byDate.set(date,existing);result.set(employeeId,byDate);
   };
   const requestsTypes=[...(scopes.has("MEETINGS")?["absence"]:[]),...(scopes.has("MISSIONS")?["business_trip"]:[]),...(scopes.has("CHECKINOUTS")?["checkin_out"]:[])];
+  const missionIds=scopes.has("MISSIONS")?[...new Set([...(missionCredits?.values()??[])].flatMap(credits=>credits?[...credits.keys()]:[]))]:[];
   const [requests,logs]=await Promise.all([
-    requestsTypes.length?prisma.request.findMany({where:{requesterId:{in:ids},type:{in:requestsTypes},status:"approved",fromDate:{lte:new Date(end)},toDate:{gte:new Date(scopes.has("CHECKINOUTS")?addDays(from,-1):from)}},select:{requesterId:true,type:true,code:true,payload:true}}):[],
+    requestsTypes.length?prisma.request.findMany({where:{requesterId:{in:ids},type:{in:requestsTypes},status:"approved",OR:[{fromDate:{lte:new Date(end)},toDate:{gte:new Date(scopes.has("CHECKINOUTS")?addDays(from,-1):from)}},...(missionIds.length?[{type:"business_trip",id:{in:missionIds}}]:[])]},select:{id:true,requesterId:true,type:true,code:true,payload:true}}):[],
     scopes.has("CHECKINOUTS")?prisma.attendanceRawLog.findMany({where:{employeeId:{in:ids},punchTime:{gte:new Date(zonedInstant(from,0,timezone)),lt:new Date(zonedInstant(addDays(end,1),0,timezone))}},select:{employeeId:true,punchTime:true,deviceId:true,source:true,direction:true},orderBy:{punchTime:"asc"}}):[]
   ]);
   for(const request of requests){
     const p=object(request.payload);
     if(request.type==="absence"&&Array.isArray(p.ranges))for(const raw of p.ranges){
       const r=object(raw),date=str(r.date),minutes=num(r.minutes);
-      if(date)add(request.requesterId,date,"MEETINGS",{START:str(r.fromTime),END:str(r.toTime),APPROVED_MINUTE:minutes,APPROVED_HOUR:minutes===null?null:minutes/60,HAS_SALARY:p.kind==="company"?1:p.kind==="personal"?0:null});
+      if(date){
+        const start=str(r.fromTime),end=str(r.toTime);
+        add(request.requesterId,date,"MEETINGS",{START:start,END:end,TIME_START:start?date+" "+start+":00":null,TIME_END:end?date+" "+end+":00":null,APPROVED_MINUTE:minutes,APPROVED_HOUR:minutes===null?null:minutes/60,OFF_HOUR:templateAbsenceHours(windows,request.requesterId,date,start,end,timezone),HAS_SALARY:p.kind==="company"?1:p.kind==="personal"?0:null});
+      }
     }
-    if(request.type==="business_trip"&&Array.isArray(p.days))for(const raw of p.days){
-      const day=object(raw),date=str(day.date);
-      if(!date)continue;
+    if(request.type==="business_trip"&&Array.isArray(p.days)){
+     const bookedDays=new Map(p.days.map(object).flatMap(day=>typeof day.date==="string"?[[day.date,day] as const]:[]));
+     const creditedDates=[...(missionCredits??[])].flatMap(([key,credits])=>key.startsWith(request.requesterId+":")&&credits?.has(request.id)?[key.slice(request.requesterId.length+1)]:[]);
+     for(const date of new Set([...bookedDays.keys(),...creditedDates])){
+      const day=bookedDays.get(date);
       const range=Array.isArray(p.ranges)?p.ranges.map(object).find(r=>typeof r.fromDate==="string"&&typeof r.toDate==="string"&&r.fromDate<=date&&r.toDate>=date):undefined;
-      add(request.requesterId,date,"MISSIONS",{MISSION_ID:request.code,TIME_START:str(day.fromTime),TIME_END:str(day.toTime),DATE_START:str(range?.fromDate),DATE_END:str(range?.toDate)});
+      const credits=missionCredits?.get(request.requesterId+":"+date);
+      add(request.requesterId,date,"MISSIONS",{MISSION_ID:request.id,TIME_START:str(day?.fromTime),TIME_END:str(day?.toTime),DATE_START:str(range?.fromDate),DATE_END:str(range?.toDate),HOUR:day?templateMissionBookedHours(windows,request.requesterId,date,str(day.fromTime),str(day.toTime),timezone):0,REAL_HOUR:credits==null?null:credits.get(request.id)??0});
+     }
     }
     if(request.type==="checkin_out"){
       const date=str(p.date);if(!date)continue;

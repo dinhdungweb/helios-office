@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url);require('ts-node').register({transpileOnly:true,skipProject:true,compilerOptions:{module:'CommonJS',moduleResolution:'node'}});
+const {keywordDocumentation,orderedTemplateKeywords}=require('./attendance-template-keyword-docs.ts');
+test('dictionary examples and documented defaults stay separate from runtime formulas',()=>{
+ const source={key:'IS_AUTO',label:'Tự động',scopes:['SHIFTS']};
+ assert.deepEqual(keywordDocumentation(source,'SHIFTS'),{defaultValue:'0',example:'0|1',description:'Trả lại 1 nếu ca là ca tự động phân, 0 nếu ngược lại'});assert(!source.defaults);
+ assert.equal(keywordDocumentation({...source,defaults:{SHIFTS:'IF(WORKHOUR>0,1,0)'}},'SHIFTS').defaultValue,'=IF(WORKHOUR>0,1,0)');
+});
+test('Trial ordering is scoped and leaves source catalog untouched',()=>{
+ const rows=['DATE','CAL_WORKDAY','NAME','WEEKDAY','START'].map(key=>({key,label:key,scopes:['SHIFTS']}));
+ assert.deepEqual(orderedTemplateKeywords(rows,'SHIFTS').map(row=>row.key),['WEEKDAY','NAME','DATE','START','CAL_WORKDAY']);assert.equal(rows[0].key,'DATE');assert.deepEqual(orderedTemplateKeywords(rows,'MONTH'),[]);
+});

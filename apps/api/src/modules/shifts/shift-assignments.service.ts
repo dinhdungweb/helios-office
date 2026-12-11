@@ -1,6 +1,6 @@
+import {loadTemplateSubjects} from "../attendance/attendance-template-filter-facts";
 import { ScheduleSummaryService } from "./schedule-summary.service";
 import { attendanceTemplateViewerWhere, visibleAttendanceTemplates } from "../attendance/attendance-template-access";
-import { attendanceTemplateSubjectsForPeriod } from "../attendance/attendance-template-rules";
 import { effectivePlanDay, planScopeContains } from "./assignment-plan";
 import { loadAssignmentPlans } from "./assignment-plan-loader";
 import { planPersonSelect } from "./assignment-plan";
@@ -60,7 +60,7 @@ export class ShiftAssignmentsService {
     }) : null;
     if (query.templateId && !template) throw new NotFoundException("Mẫu bảng công không tồn tại hoặc bạn không có quyền xem.");
     const templateWhere: Prisma.EmployeeWhereInput[] = template ? [
-      attendanceTemplateSubjectsForPeriod(template, query.from, query.to),
+      await loadTemplateSubjects(this.prisma,template, query.from, query.to),
       await attendanceTemplateViewerWhere(this.prisma, user, template,
         await this.prisma.department.findMany({ select: { id: true, name: true, code: true, parentId: true, permissionStructure: true } }))
     ] : [];

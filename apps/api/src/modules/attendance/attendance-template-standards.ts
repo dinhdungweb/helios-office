@@ -2,9 +2,10 @@ import {BadRequestException} from "@nestjs/common";
 import {Prisma} from "@prisma/client";
 import {compilePayrollExpression,payrollNumeric} from "../payroll/payroll-expression";
 import {datesBetween} from "../shifts/shift-resolver";
+import {templateCalendarTotals} from "./attendance-template-calendar";
 export const TEMPLATE_STANDARD_MODES=["cycle_sunday","cycle_weekend","cycle_half_saturday","cycle_sunday_adjustment","scheduled_shifts","cycle_rest_days","start_sunday","start_weekend","end_sunday","end_weekend","custom"] as const;
 export type TemplateStandardRule={mode:typeof TEMPLATE_STANDARD_MODES[number];expression:string;departmentIds:string[];positionIds:string[]};
-const keys=["TOTAL_DAY","TOTAL_SUNDAY","TOTAL_SATURDAY","TOTAL_REST_DAY","TOTAL_SHIFT"];
+const keys=["TOTAL_DAY","TOTAL_SUNDAY","TOTAL_MONDAY","TOTAL_TUESDAY","TOTAL_WEDNESDAY","TOTAL_THURSDAY","TOTAL_FRIDAY","TOTAL_SATURDAY","TOTAL_FULL_WEEK","TOTAL_REST_DAY","TOTAL_SHIFT"];
 export function validateTemplateStandards(input:unknown):TemplateStandardRule[]{
  if(input==null)return [];
  if(!Array.isArray(input)||input.length>100)throw new BadRequestException("Tối đa 100 nhóm công chuẩn.");
@@ -39,7 +40,7 @@ export function templateStandardFor(rules:TemplateStandardRule[],person:{departm
  else if(rule.mode==="cycle_half_saturday")units=period.length-sunday-saturday/2;
  else if(rule.mode==="cycle_sunday_adjustment")units=period.length-sunday-Number(rule.expression);
  else if(rule.mode==="custom"){
-  try{const values={TOTAL_DAY:period.length,TOTAL_SUNDAY:sunday,TOTAL_SATURDAY:saturday,TOTAL_REST_DAY:restDays,TOTAL_SHIFT:scheduledShifts};units=payrollNumeric(compilePayrollExpression(rule.expression).evaluate(new Map(Object.entries(values).map(([key,value])=>[key,new Prisma.Decimal(value)])))).toNumber();}catch{return {units:null,issue:"Công thức công chuẩn lỗi tại kỳ này."};}
+  try{const values={...templateCalendarTotals(period),TOTAL_REST_DAY:restDays,TOTAL_SHIFT:scheduledShifts};units=payrollNumeric(compilePayrollExpression(rule.expression).evaluate(new Map(Object.entries(values).map(([key,value])=>[key,new Prisma.Decimal(value)])))).toNumber();}catch{return {units:null,issue:"Công thức công chuẩn lỗi tại kỳ này."};}
  }else units=period.length-sunday-(rule.mode.endsWith("weekend")?saturday:0);
  return Number.isFinite(units)&&units>=0&&units<=10000?{units:Math.round(units*10000)/10000,issue:null}:{units:null,issue:"Công chuẩn ngoài giới hạn cho phép."};
 }

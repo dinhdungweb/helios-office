@@ -1,0 +1,71 @@
+import type {SplitChange} from "./attendance-timesheet.service";
+
+export const TEMPLATE_SPLIT_MODES=["standard","organization","position_salary","allowance","contract","job_standard","work_form","level"] as const;
+export type TemplateSplitMode=typeof TEMPLATE_SPLIT_MODES[number];
+type Ref={id:string;name:string}|null;
+export type TemplateEmploymentState={department:{id:string;name:string};position:Ref;jobTitle:Ref};
+export type TemplateSplitFacts={standard:string;salary:string;allowance:string;contract:string;workForm:string;level:string};
+export type TemplateSegment=TemplateEmploymentState&{from:string;to:string};
+
+export function templateSplitModes(value:{splitModes?:unknown;splitMode?:string}):TemplateSplitMode[]{
+  const values=Array.isArray(value.splitModes)&&value.splitModes.length?value.splitModes:[value.splitMode];
+  return [...new Set(values.filter((mode):mode is TemplateSplitMode=>(TEMPLATE_SPLIT_MODES as readonly unknown[]).includes(mode)))];
+}
+
+// Rewind future changes as well as changes within the requested cycle. Current
+// employee labels must not be projected back into an older reporting period.
+export function templateEmploymentDays(dates:string[],current:TemplateEmploymentState,changes:SplitChange[]){
+  const ordered=[...changes].sort((a,b)=>a.date.localeCompare(b.date));
+  const state={...current};
+  const apply=(terms:SplitChange["before"])=>{
+    if(!terms)return;
+    if(terms.department&&typeof terms.department==="object")state.department=terms.department as NonNullable<Ref>;
+    if("position" in terms)state.position=(terms.position as Ref)??null;
+    if("jobTitle" in terms)state.jobTitle=(terms.jobTitle as Ref)??null;
+  };
+  for(const change of [...ordered].reverse())if(change.date>dates[0])apply(change.before);
+  const result=new Map<string,TemplateEmploymentState>();
+  for(const date of dates){
+    for(const change of ordered)if(change.date===date&&date>dates[0])apply(change.after);
+    result.set(date,{...state});
+  }
+  return result;
+}
+
+export function templateSegments(dates:string[],states:Map<string,TemplateEmploymentState>,modes:TemplateSplitMode[],facts:(date:string,state:TemplateEmploymentState)=>TemplateSplitFacts):TemplateSegment[]{
+  if(!modes.length||!dates.length)return [];
+  const result:TemplateSegment[]=[];
+  let signature:string|undefined;
+  for(const date of dates){
+    const state=states.get(date)!;
+    const value=facts(date,state);
+    const next=JSON.stringify(modes.map(mode=>mode==="organization"?[state.department.id,state.position?.id??null]:mode==="job_standard"?[state.jobTitle?.id??null,value.standard]:mode==="position_salary"?value.salary:mode==="work_form"?value.workForm:value[mode]));
+    if(next!==signature){result.push({...state,from:date,to:date});signature=next;}
+    else result[result.length-1].to=date;
+  }
+  return result.length>1?result:[];
+}
+
+export type TemplateSalaryPeriod={effectiveFrom:Date;effectiveTo:Date|null;lines:{amount:string;component:{id:string;kind:string}}[]};
+// Plain amounts exist only while comparing periods, never in report DTOs or logs.
+export function templateSalaryFacts(rows:TemplateSalaryPeriod[],decrypt:(value:string)=>string){
+  const periods=rows.map(row=>({from:row.effectiveFrom.toISOString().slice(0,10),to:row.effectiveTo?.toISOString().slice(0,10)??null,
+    salary:JSON.stringify(row.lines.filter(line=>line.component.kind==="salary").map(line=>[line.component.id,decrypt(line.amount)]).sort()),
+    allowance:JSON.stringify(row.lines.filter(line=>line.component.kind==="allowance").map(line=>[line.component.id,decrypt(line.amount)]).sort())
+  })).filter(row=>!row.to||row.to>=row.from).sort((a,b)=>b.from.localeCompare(a.from));
+  return (date:string)=>periods.find(row=>row.from<=date&&(!row.to||date<=row.to))??{salary:"[]",allowance:"[]"};
+}
+
+export type TemplateContractPeriod={id:string;type?:string;contractTypeId?:string|null;startDate:Date;endDate:Date|null;terminatedAt:Date|null;workMode:string|null;appendices:{effectiveFrom:Date;effectiveTo:Date|null;changes:unknown}[]};
+export function templateContractFacts(rows:TemplateContractPeriod[],date:string){
+  const day=(value:Date)=>value.toISOString().slice(0,10);
+  const row=rows.filter(row=>day(row.startDate)<=date&&(!row.endDate||day(row.endDate)>=date)&&(!row.terminatedAt||day(row.terminatedAt)>=date)).sort((a,b)=>day(b.startDate).localeCompare(day(a.startDate)))[0];
+  if(!row)return {contract:"",workForm:""};
+  let workForm=row.workMode??"";
+  for(const appendix of [...row.appendices].sort((a,b)=>day(a.effectiveFrom).localeCompare(day(b.effectiveFrom)))){
+    if(day(appendix.effectiveFrom)>date||appendix.effectiveTo&&day(appendix.effectiveTo)<date)continue;
+    const changes=appendix.changes as {workMode?:string|null}|null;
+    if(changes&&"workMode" in changes)workForm=changes.workMode??"";
+  }
+  return {contract:row.contractTypeId??row.type??row.id,workForm};
+}

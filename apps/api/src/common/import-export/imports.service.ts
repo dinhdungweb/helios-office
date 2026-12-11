@@ -47,8 +47,9 @@ export class ImportsService {
     const handler = this.registry.importHandler(input.type);
     this.registry.assertAllowed(user, handler);
     const accountId = user.account!.id;
-    const options = handler.mappingFields ? this.mappingOptions(input.options, handler.mappingFields) : null;
-    if (!handler.mappingFields && input.options) throw new BadRequestException("This import type takes no options");
+    const mapping = handler.mappingFields ? this.mappingOptions(input.options, handler.mappingFields) : null;
+    const options = handler.prepareOptions ? await handler.prepareOptions(input.options,user,mapping) : mapping;
+    if (!handler.prepareOptions && !handler.mappingFields && input.options) throw new BadRequestException("This import type takes no options");
 
     const file = await this.prisma.storedFile.findUnique({ where: { id: input.fileId } });
     if (!file || file.status !== "ready" || file.purpose !== "import_file" || file.ownerId !== accountId) {
@@ -191,7 +192,7 @@ export class ImportsService {
   }
 
   private context(job: ImportJob): TransferContext {
-    return { accountId: job.createdById, employeeId: null, scope: job.scope as unknown as ResolvedScope };
+    return { accountId: job.createdById, employeeId: null, scope: job.scope as unknown as ResolvedScope,jobId:job.id,...(job.options&&typeof job.options==="object"&&!Array.isArray(job.options)?{options:job.options as Record<string,unknown>}:{}) };
   }
 
   private async enqueue(job: ImportJob, step: "validate" | "commit", statusOnFailure: ImportJob["status"]) {

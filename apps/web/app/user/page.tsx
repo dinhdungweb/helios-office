@@ -8,9 +8,7 @@ import {
   Heart,
   ThumbsUp
 } from "@/lib/icons";
-import { AttendanceConfirmationBanner } from "@/components/attendance/attendance-confirmation-banner";
-import { AttendanceModuleTabs } from "@/components/attendance/attendance-module-tabs";
-import { AttendanceBoard } from "@/components/user/attendance-board";
+import {AttendancePersonalPage} from "@/components/attendance/attendance-personal-page";
 import { EmployeeTerminationPanel } from "@/components/user/employee-termination-panel";
 import { notFound, redirect } from "next/navigation";
 import { MyProfile } from "@/components/user/my-profile";
@@ -39,8 +37,7 @@ import { getEmployeeDisciplines } from "@/lib/employee-disciplines-api";
 import { getEmployeeWelfare } from "@/lib/employee-welfare-api";
 import { getSalaryComponents, getSalaryHistory } from "@/lib/salary-profiles-api";
 import { getWorkHistory } from "@/lib/work-history-api";
-import { getMyAttendanceData, getMyMonthConfirmation, getMyShiftSchedule, resolveAttendanceMonth } from "@/lib/attendance-api";
-import { getAttendanceModuleTabs } from "@/lib/attendance-module";
+import { getMyAttendanceData, getMyMonthConfirmation, getMyShiftSchedule } from "@/lib/attendance-api";
 
 type UserPageProps = {
   searchParams?: Promise<RequestParams & {
@@ -296,27 +293,7 @@ async function UserHome({ dashboardDate, dashboardPage, dashboardQueue }: {
 }
 
 async function UserAttendance({ month }: { month?: string }) {
-  const attendanceMonth = resolveAttendanceMonth(month);
-  const [data, schedule, tabs, confirmation] = await Promise.all([
-    getMyAttendanceData(attendanceMonth),
-    getMyShiftSchedule(attendanceMonth),
-    getAttendanceModuleTabs("personal"),
-    getMyMonthConfirmation(attendanceMonth)
-  ]);
-
-  return (
-    <UserFrame activeModule="attendance">
-      <AttendanceBoard
-        advance={confirmation?.advanceWorkdays}
-        timeFormat={confirmation?.timeFormat}
-        banner={<AttendanceConfirmationBanner data={confirmation} />}
-        data={data}
-        key={schedule.month}
-        moduleTabs={<AttendanceModuleTabs tabs={tabs} />}
-        schedule={schedule}
-      />
-    </UserFrame>
-  );
+  return <AttendancePersonalPage month={month}/>;
 }
 
 function UserPayroll() {

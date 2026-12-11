@@ -1,3 +1,4 @@
+import {loadTemplateSubjects} from "./attendance-template-filter-facts";
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
@@ -14,7 +15,6 @@ import {
   overtimeRequestReport, overtimeTotalReport, punctualityReport, summaryReport, workTimeReport,
   type AttendanceReportKey, type DaySource, type OvertimeSource, type ReportPerson, type ReportRow
 } from "./attendance-reports";
-import { attendanceTemplateSubjectsForPeriod } from "./attendance-template-rules";
 import { addDays, localDate, zonedInstant } from "./engine/zoned-time";
 
 const MAX_RANGE_DAYS = 366;
@@ -97,7 +97,7 @@ export class AttendanceReportsService {
         where: { AND: [{ id: query.templateId, active: true }, user.account?.adminRole === "system_admin" ? {} : { OR: [{ createdById: user.account?.id ?? "" }, { viewerIds: { has: user.account?.employeeId ?? "" } }] }] }
       });
       if (!template) throw new NotFoundException("Không tìm thấy bảng chấm công.");
-      templateWhere = attendanceTemplateSubjectsForPeriod(template, from, to);
+      templateWhere = await loadTemplateSubjects(this.prisma,template, from, to);
     }
     const where: Prisma.EmployeeWhereInput = { AND: [
       this.scopes.employeeWhere(scope),

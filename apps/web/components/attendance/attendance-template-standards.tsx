@@ -2,7 +2,7 @@
 import {Button} from "@/components/ui/primitives";
 import {FormSelect} from "@/components/ui/form-controls";
 import {AssignmentMultiSelect} from "@/components/hcns/assignment-multi-select";
-import type {TemplatePerson,TemplateStandardRule} from "@/lib/attendance-template-types";
+import type {TemplatePerson,TemplateStandardRule,TemplateCatalogs} from "@/lib/attendance-template-types";
 import css from "./attendance-template.module.css";
 const modes=[
  {value:"cycle_sunday",label:"Số ngày trong bảng chấm công trừ chủ nhật"},
@@ -17,9 +17,9 @@ const modes=[
  {value:"end_weekend",label:"Số ngày trong tháng kết thúc trừ T7, CN"},
  {value:"custom",label:"Tùy chỉnh"}
 ];
-export function AttendanceTemplateStandards({value,onChange,people}:{value:TemplateStandardRule[];onChange:(rows:TemplateStandardRule[])=>void;people:TemplatePerson[]}){
- const departments=[...new Map(people.map(person=>[person.department.id,person.department])).values()].map(item=>({value:item.id,label:item.name}));
- const positions=[...new Map(people.flatMap(person=>person.position?[[person.position.id,person.position] as const]:[])).values()].map(item=>({value:item.id,label:item.name}));
+export function AttendanceTemplateStandards({value,onChange,people,catalogs}:{value:TemplateStandardRule[];onChange:(rows:TemplateStandardRule[])=>void;people:TemplatePerson[];catalogs?:TemplateCatalogs}){
+ const departments=(catalogs?.departments??[...new Map(people.map(person=>[person.department.id,person.department])).values()]).map(item=>({value:item.id,label:item.name}));
+ const positions=(catalogs?.positions??[...new Map(people.flatMap(person=>person.position?[[person.position.id,person.position] as const]:[])).values()]).map(item=>({value:item.id,label:item.name}));
  const change=(index:number,patch:Partial<TemplateStandardRule>)=>onChange(value.map((row,i)=>i===index?{...row,...patch}:row));
  return <details open className={css.formulaSection}><summary className={css.formulaHeading}><h3>Công chuẩn</h3></summary><p className={css.standardHint}>Đối với lựa chọn tùy chỉnh, giá trị có thể cài đặt như công thức chấm công.<br/>Ví dụ: =TOTAL_DAY - TOTAL_SUNDAY</p><div className={css.formulaWrap}><table className={css.standardRows}><thead><tr><th>Cách tính</th><th>Giá trị</th><th>Phòng ban</th><th>Vị trí</th><th/></tr></thead><tbody>{!value.length&&<tr><td><FormSelect floating ariaLabel="Cách tính công chuẩn nhóm 1" menuLabel="Cách tính" placeholder="Chọn cách tính công chuẩn" value="" options={modes} onValueChange={mode=>onChange([{mode:mode as TemplateStandardRule["mode"],expression:mode==="cycle_sunday_adjustment"?"0":"",departmentIds:[],positionIds:[]}])}/></td><td><input disabled aria-label="Giá trị công chuẩn nhóm 1" value="Tự động tính"/></td><td><AssignmentMultiSelect label="Tất cả phòng ban" options={departments} value={[]} onChange={()=>{}} disabled/></td><td><AssignmentMultiSelect label="Tất cả vị trí" options={positions} value={[]} onChange={()=>{}} disabled/></td><td/></tr>}{value.map((row,i)=><tr key={i}>
   <td><FormSelect floating ariaLabel={`Cách tính công chuẩn nhóm ${i+1}`} menuLabel="Cách tính" placeholder="Cách tính" value={row.mode} options={modes} onValueChange={mode=>change(i,{mode:mode as TemplateStandardRule["mode"],expression:mode==="cycle_sunday_adjustment"?"0":""})}/></td>

@@ -1,3 +1,4 @@
+import {AttendanceTemplateImports} from "./attendance-template-imports";
 import { DeviceTransferHandler } from "./device-transfer.handler";
 import { Module } from "@nestjs/common";
 import { AttendanceCalculationModule } from "./attendance-calculation.module";
@@ -13,7 +14,7 @@ import { AttendancePunchGridImportHandler, AttendancePunchLogImportHandler } fro
 // process can build exports too; AttendanceModule and the worker both import it.
 @Module({
   imports: [AttendanceCalculationModule],
-  providers: [DeviceTransferHandler, AttendanceTimesheetService, AttendanceConfirmationService, TimesheetExportHandler, AttendanceWorkdayImportHandler, AttendancePunchGridImportHandler, AttendancePunchLogImportHandler, AttendanceOvertimeImportHandler, AttendanceDayFieldsImportHandler],
+  providers: [AttendanceTemplateImports, DeviceTransferHandler, AttendanceTimesheetService, AttendanceConfirmationService, TimesheetExportHandler, AttendanceWorkdayImportHandler, AttendancePunchGridImportHandler, AttendancePunchLogImportHandler, AttendanceOvertimeImportHandler, AttendanceDayFieldsImportHandler],
   exports: [AttendanceTimesheetService, AttendanceConfirmationService]
 })
 export class AttendanceTransferModule {}

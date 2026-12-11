@@ -1,0 +1,58 @@
+import {loadTemplateFilterFacts,loadTemplateSubjects,templateFactMatches} from "./attendance-template-filter-facts";
+import type {TemplateFilterCondition} from "./attendance-template-filters";
+const person={id:"e",startDate:new Date("2026-10-20"),userAccount:{id:"u",createdAt:new Date("2026-12-10T17:00:00Z")},payrollSecondaryAssignments:[{department:{id:"d1",name:"Ban A"}},{department:{id:"d2",name:"Ban B"}}],roleSalaries:[{position:{id:"p1",name:"Vị trí A"}}],contracts:[{type:"fixed",contractTypeId:"ct",contractType:{name:"Có thời hạn"},workMode:"onsite",workplaceId:"w1",appendices:[{changes:{workMode:"remote",workplaceId:"w2"}}]}]};
+function fixture(){
+ return {employee:{findMany:jest.fn().mockResolvedValue([person])},workplace:{findMany:jest.fn().mockResolvedValue([{id:"w2",name:"Chi nhánh"}])}};
+}
+describe("AT-26 backed filter facts",()=>{
+ it("uses active effective contract/appendix and all current concurrent roles, reading no amounts or secrets",async()=>{
+  const prisma=fixture(),facts=(await loadTemplateFilterFacts(prisma as never,["e"],"2026-12-11")).get("e")!;
+  expect(facts.values).toMatchObject({contractType:"ct",workMode:"remote",workplace:"w2",secondaryDepartment:["d1","d2"],secondaryPosition:["p1"],accountId:"u",accountCreatedAt:"2026-12-11"});
+  expect(facts.labels).toMatchObject({secondaryDepartment:{d1:"Ban A",d2:"Ban B"},contractType:"Có thời hạn",workplace:"Chi nhánh"});
+  const query=prisma.employee.findMany.mock.calls[0][0];expect(query.where).toEqual({id:{in:["e"]}});
+  expect(query.select.contracts.where).toMatchObject({status:"active",startDate:{lte:new Date("2026-12-11")}});
+  expect(query.select.contracts.select.appendices.where).toMatchObject({effectiveFrom:{lte:new Date("2026-12-11")}});
+  expect(query.select.roleSalaries.select).toEqual({position:{select:{id:true,name:true}}});
+  expect(query.select.userAccount.select).toEqual({id:true,createdAt:true});
+ });
+ it("does not interpret an excluded secondary department as 'has any other department'",async()=>{
+  const facts=(await loadTemplateFilterFacts(fixture() as never,["e"],"2026-12-11")).get("e")!;
+  const condition=(operator:TemplateFilterCondition["operator"],ids:string[])=>({field:"secondaryDepartment",operator,ids}) as TemplateFilterCondition;
+  expect(templateFactMatches(facts,condition("in",["d2"]))).toBe(true);
+  expect(templateFactMatches(facts,condition("notIn",["d1"]))).toBe(false);
+  expect(templateFactMatches(facts,condition("notIn",["other"]))).toBe(true);
+  expect(templateFactMatches(facts,condition("empty",[]))).toBe(false);
+  expect(templateFactMatches({values:{secondaryDepartment:[]},labels:{}},condition("empty",[]))).toBe(true);
+ });
+ it("compiles derived AND/OR membership and leaves standard fields in the DB predicate",async()=>{
+  const prisma=fixture();
+  const where=await loadTemplateSubjects(prisma as never,{subjectMode:"criteria",matchMode:"and",employeeIds:[],departmentIds:[],positionIds:[],jobTitleIds:[],criteriaGroups:[{conditions:[{field:"workMode",operator:"in",ids:["remote"]},{field:"code",operator:"contains",ids:["HL-"]}]},{conditions:[{field:"secondaryDepartment",operator:"notIn",ids:["d1"]}]}]},"2026-12-01","2026-12-31");
+  expect(where).toEqual({OR:[{AND:[{id:{in:["e"]}},{code:{contains:"HL-",mode:"insensitive"}}]},{AND:[{id:{in:[]}}]}]});
+ });
+ it("does not read contract/account sources for ordinary fixed membership",async()=>{
+  const prisma=fixture();expect(await loadTemplateSubjects(prisma as never,{subjectMode:"list",employeeIds:["e"],matchMode:"and",departmentIds:[],positionIds:[],jobTitleIds:[]},"2026-12-01","2026-12-31")).toEqual({id:{in:["e"]}});
+  expect(prisma.employee.findMany).not.toHaveBeenCalled();
+ });
+});
+
+
+describe("AT-26 fractional tenure from HR joining date",()=>{
+ it("matches the two observed Trial examples and treats zero as a value",async()=>{
+  const prisma=fixture();
+  prisma.employee.findMany.mockResolvedValueOnce([person,{...person,id:"e2",startDate:new Date("2026-09-14")},{...person,id:"e3",startDate:new Date("2026-12-11")}]);
+  const facts=await loadTemplateFilterFacts(prisma as never,undefined,"2026-12-11");
+  expect(facts.get("e")?.values.tenureYears).toBe("0.1");
+  expect(facts.get("e2")?.values.tenureYears).toBe("0.2");
+  const condition=(operator:TemplateFilterCondition["operator"],ids:string[])=>({field:"tenureYears",operator,ids}) as TemplateFilterCondition;
+  expect(templateFactMatches(facts.get("e3")!,condition("eq",["0"]))).toBe(true);
+  expect(templateFactMatches(facts.get("e3")!,condition("empty",[]))).toBe(false);
+  expect(templateFactMatches(facts.get("e")!,condition("between",["0","0.2"]))).toBe(true);
+  expect(templateFactMatches(facts.get("e")!,condition("gt",["0.1"]))).toBe(false);
+  expect(templateFactMatches(facts.get("e2")!,condition("lte",["0.1"]))).toBe(false);
+ });
+ it("uses numeric AND/OR membership through the same facts as options",async()=>{
+  const prisma=fixture();
+  const where=await loadTemplateSubjects(prisma as never,{subjectMode:"criteria",matchMode:"and",employeeIds:[],departmentIds:[],positionIds:[],jobTitleIds:[],criteriaGroups:[{conditions:[{field:"tenureYears",operator:"gte",ids:["0"]},{field:"code",operator:"contains",ids:["HL-"]}]}]},"2026-12-01","2026-12-31");
+  expect(where).toEqual({OR:[{AND:[{id:{in:["e"]}},{code:{contains:"HL-",mode:"insensitive"}}]}]});
+ });
+});

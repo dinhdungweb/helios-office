@@ -76,6 +76,16 @@ function setup(options: { existing?: unknown[]; startDate?: string; lockedMonths
 }
 
 describe("AttendanceCalculationService (AT-11)", () => {
+  it.each([true,false])("reads the approved trip's punch requirement before calculating: %s",async requires=>{
+    const {service,prisma}=setup();
+    prisma.attendanceRawLog.findMany.mockResolvedValue([]);
+    prisma.attendanceAdjustment.findMany.mockResolvedValue([{employeeId:"e1",type:"business_trip",workDate:day("2026-10-21"),checkIn:null,checkOut:null,paid:true,sourceRequestId:"trip-qa",createdAt:new Date()}] as never);
+    const requests={findMany:jest.fn().mockResolvedValue([{id:"trip-qa",payload:{attendanceCloseRequested:requires}}])};
+    Object.assign(prisma,{request:requests});
+    await service.recalculate({from:"2026-10-21",to:"2026-10-21",employeeIds:["e1"],source:"manual"});
+    expect(requests.findMany).toHaveBeenCalledWith({where:{id:{in:["trip-qa"]}},select:{id:true,payload:true}});
+    expect(prisma.attendanceDay.upsert.mock.calls[0][0].create).toMatchObject({workedMinutes:requires?0:480});
+  });
   it("stores the engine result with the change source", async () => {
     const { service, prisma } = setup();
 

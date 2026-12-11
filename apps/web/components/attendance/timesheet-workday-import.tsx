@@ -5,13 +5,14 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { commitImportAction, downloadImportTemplateAction, getImportAction, startImportAction, type ImportJobView, type MappingField } from "@/lib/import-export-actions";
+import {startAttendanceTemplateImport} from "@/lib/attendance-template-actions";
 import { TIMESHEET_IMPORTS, type TimesheetImportType } from "./timesheet-imports";
 import css from "./timesheet-workday-import.module.css";
 
 // Spreadsheet columns the user may point a field at, as 1Office lists them.
 const COLUMN_LETTERS = Array.from({ length: 52 }, (_, index) => (index < 26 ? String.fromCharCode(65 + index) : `A${String.fromCharCode(39 + index)}`));
 
-export function TimesheetWorkdayImport({ month, type, fields = [] }: { month: string; type: TimesheetImportType; fields?: MappingField[] }) {
+export function TimesheetWorkdayImport({ month, type, fields = [],template:templateContext }: { month: string; type: TimesheetImportType; fields?: MappingField[];template?:{id:string;name:string;from:string;to:string} }) {
   const kind = TIMESHEET_IMPORTS[type];
   const required = fields.filter((field) => field.required);
   const [pairs, setPairs] = useState(() => (required.length ? required.map((field) => ({ field: field.key, column: "" })) : [{ field: "", column: "" }]));
@@ -24,7 +25,7 @@ export function TimesheetWorkdayImport({ month, type, fields = [] }: { month: st
   const [done, setDone] = useState<Record<string, number> | null>(null);
   const active = useRef(true);
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
-  const back = `/user/attendance/timesheet?month=${month}` as const;
+  const back = templateContext?`/user/attendance/timesheet/boards?template=${templateContext.id}&month=${month}` as const:`/user/attendance/timesheet?month=${month}` as const;
 
   const poll = async (id: string, status: ImportJobView["status"]) => {
     for (let i = 0; i < 180 && active.current; i += 1) {
@@ -54,7 +55,7 @@ export function TimesheetWorkdayImport({ month, type, fields = [] }: { month: st
       const options = kind.mapping
         ? { fromRow: Number(fromRow) || 0, toRow: toRow.trim() === "" ? null : Number(toRow), mapping: pairs.filter((pair) => pair.field && pair.column) }
         : undefined;
-      const started = await startImportAction(type, new FormData(event.currentTarget), options);
+      const started = templateContext?await startAttendanceTemplateImport(type,new FormData(event.currentTarget),templateContext.id,month,options):await startImportAction(type, new FormData(event.currentTarget), options);
       if (!started.ok) throw new Error(started.error);
       const checked = started.data.status === "validating" ? await poll(started.data.id, "validating") : started.data;
       if (checked.status !== "validated") {
@@ -76,6 +77,7 @@ export function TimesheetWorkdayImport({ month, type, fields = [] }: { month: st
 
   return <form className={css.page} onSubmit={submit}>
     <div className={css.body}>
+      {templateContext&&<p className={css.lead}>{templateContext.name}: {templateContext.from.split("-").reverse().join("/")} – {templateContext.to.split("-").reverse().join("/")}</p>}
       {kind.mapping ? <>
         <p className={css.lead}>Chú ý: Chọn các trường dữ liệu tương ứng từ file excel bạn có để thực hiện import hàng loạt</p>
         <div className={css.rows}>

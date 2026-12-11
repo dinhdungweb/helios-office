@@ -38,6 +38,38 @@ const day = (overrides: Partial<DayInput> & { times?: string[] } = {}) => {
   return calculateDay({ workDate: DAY, shift: OFFICE, holiday: null, punches: times.map((time) => at(DAY, time)), policy: POLICY, ...rest })!;
 };
 
+describe("AT-27 mission attribution", () => {
+  const mission = (from="08:00",to="17:00",requiresPunches=false) => ({start:at(DAY,from),end:at(DAY,to),counted:true,sourceKind:"mission" as const,sourceRequestId:"trip",requiresPunches});
+  it.each(["scheduled","half"] as const)("requires an actual pair even when the policy's missing punch mode is %s",missingPunchMode=>{
+    const result=day({policy:{...POLICY,missingPunchMode},times:["08:00"],absences:[mission("08:00","17:00",true)]});
+    expect(result).toMatchObject({workedMinutes:0,workUnits:0,status:"missing_checkout",missionCredits:[{minutes:0,units:0}]});
+  });
+  it("attributes automatic credit without adding it to the raw total a second time", () => {
+    const result=day({absences:[mission()]});
+    expect(result).toMatchObject({workedMinutes:480,workUnits:1,missionCredits:[{requestId:"trip",bookedMinutes:480,minutes:480,nightMinutes:0,units:1}]});
+  });
+  it("attributes only actual punches when required, including rounded units without a residual shift credit", () => {
+    const result=day({times:["08:30","17:00"],absences:[mission("08:00","17:00",true)]});
+    expect(result).toMatchObject({workedMinutes:450,workUnits:0.94,missionCredits:[{minutes:450,units:0.94}]});
+    expect(day({times:["08:00"],absences:[mission("08:00","17:00",true)]}).missionCredits).toEqual([expect.objectContaining({minutes:0,units:0})]);
+  });
+  it("keeps physical morning and a booked afternoon disjoint, and deduplicates overlapping requests", () => {
+    const result=day({times:["08:00","12:00"],absences:[mission("13:00"),{...mission("14:00"),sourceRequestId:"other"}]});
+    expect(result.workedMinutes).toBe(480);
+    expect(result.missionCredits).toEqual([expect.objectContaining({minutes:240,units:0.5}),expect.objectContaining({minutes:0,units:0})]);
+  });
+  it("attributes night credit using actual dated windows and preserves unequal segment units", () => {
+    const night=calculateDay({workDate:DAY,shift:NIGHT,holiday:null,punches:[],policy:POLICY,absences:[{...mission(),start:at(DAY,"22:00"),end:at(addDays(DAY,1),"06:00")}]})!;
+    expect(night.missionCredits).toEqual([expect.objectContaining({minutes:480,nightMinutes:480,units:1})]);
+    const result=day({shift:{...OFFICE,parts:[{start:0,end:240,workUnits:0.25},{start:300,end:540,workUnits:0.75}]},times:["08:00","12:00"],absences:[mission("13:00")]});
+    expect(result.workUnits).toBe(1);
+    expect(result.missionCredits).toEqual([expect.objectContaining({minutes:240,units:0.75})]);
+  });
+  it("does not invent provenance when HR replaces the total", () => {
+    expect(day({absences:[mission()],manual:{workedMinutes:300}}).missionCredits).toBeNull();
+  });
+});
+
 describe("zoned time", () => {
   it("converts Vietnam wall clock to instants and back, regardless of the server zone", () => {
     expect(new Date(zonedInstant(DAY, 480, TZ)).toISOString()).toBe("2026-10-21T01:00:00.000Z");
@@ -354,6 +386,7 @@ describe("calculateDay — fixed overtime windows of the shift (AT-30 Ca làm th
     const result = day({ shift: WITH_OT, times: ["08:00", "20:30"] });
     expect(result).toMatchObject({ workedMinutes: 480, overtimeMinutes: 150, outsideShiftMinutes: 60, workUnits: 1, status: "on_time" });
     expect(result.flags).toContain("shift_overtime");
+    expect(result.overtimeSpans).toEqual([{start:at(DAY,"18:00").toISOString(),end:at(DAY,"20:30").toISOString()}]);
   });
 
   it("adds it to approved overtime and counts nothing without presence in the window", () => {
@@ -383,6 +416,7 @@ describe("Phân loại giờ làm thêm (AT-59)", () => {
     const result = calculateDay({ workDate: "2026-12-01", shift, holiday: null, punches, policy, overtimeMinutes: 180, overtimeWindows: windows })!;
     expect(result.overtimeMinutes).toBe(180);
     expect(result.overtimeByKind).toEqual({ normalDay: 120, normalNight: 60, restDay: 0, restNight: 0, holidayDay: 0, holidayNight: 0 });
+    expect(result.overtimeSpans).toEqual(windows.map(window=>({start:window.start.toISOString(),end:window.end.toISOString()})));
   });
 
   it("counts a day with no shift as a rest day and a holiday as a holiday", () => {
@@ -396,5 +430,6 @@ describe("Phân loại giờ làm thêm (AT-59)", () => {
     const result = calculateDay({ workDate: "2026-12-01", shift, holiday: null, punches, policy, manual: { overtimeMinutes: 90 } })!;
     expect(result.overtimeMinutes).toBe(90);
     expect(result.overtimeByKind).toMatchObject({ normalDay: 90, normalNight: 0 });
+    expect(result.overtimeSpans).toBeNull();
   });
 });

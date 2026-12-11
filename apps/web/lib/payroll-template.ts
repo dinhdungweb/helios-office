@@ -58,7 +58,7 @@ export type PayrollColumn = {
 };
 
 export type PayrollTemplateDefaults = {
-  keyword: string; source: "manual" | "attendance"; departmentIds: string[]; positionIds: string[];
+  keyword: string; source: "manual" | "attendance"; attendanceTemplateId?:string|null; departmentIds: string[]; positionIds: string[];
   managerIds: string[]; followerIds: string[]; showPayslip: boolean; description: string;
   payrollMethod?: "day_work" | "piecework";
   linkSummary?: boolean;
@@ -68,6 +68,7 @@ export type PayrollTemplateDefaults = {
 export type PayrollViewerSubject = { type: "employee" | "department" | "position" | "jobTitle" | "permissionGroup"; id: string };
 export type PayrollViewerRule = { subjects: PayrollViewerSubject[]; scope: "all" | "company" | "branch" | "department" };
 export type PayrollTemplateOptions = {
+  attendanceTemplates?:{id:string;name:string}[];
   departments: { id: string; name: string }[]; positions: { id: string; name: string }[];
   people: { id: string; code: string; fullName: string }[];
   jobTitles?: { id: string; name: string }[]; permissionGroups?: { id: string; name: string }[];
@@ -99,6 +100,7 @@ export type PayrollTemplateDetail = PayrollTemplateSummary & {
   snapshot: { number: number; name: string; columns: PayrollColumn[]; configuration?: PayrollTemplateDefaults | null };
   people?: PayrollTemplateOptions["people"];
   departments?: PayrollTemplateOptions["departments"];
+  attendanceTemplates?:PayrollTemplateOptions["attendanceTemplates"];
   positions?: PayrollTemplateOptions["positions"];
   jobTitles?: PayrollTemplateOptions["jobTitles"]; permissionGroups?: PayrollTemplateOptions["permissionGroups"];
 };

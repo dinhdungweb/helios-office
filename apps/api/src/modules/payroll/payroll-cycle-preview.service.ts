@@ -1,3 +1,4 @@
+import {payrollTemplateSource,payrollTemplateSourceDays,payrollTemplateSourceValues,payrollTemplateSourceSegments} from "./payroll-attendance-template-source";
 import { payrollAttendanceValues } from "./payroll-attendance-values";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
@@ -100,10 +101,11 @@ export class PayrollCyclePreviewService {
       });
       if (!employee) throw new NotFoundException("Không tìm thấy nhân sự trong phạm vi được phép.");
 
-      const start = toDay(cycle.periodStart);
-      const end = toDay(cycle.periodEnd);
-      if (lockSource) await tx.$queryRaw`SELECT "month" FROM "AttendancePeriod" WHERE "month" IN (${Prisma.join(monthChunks(start, end).map(chunk => chunk.from.slice(0, 7)))}) FOR SHARE`;
-      const sources = await this.lockedMonths(tx, start, end);
+      const selectedSource=payrollTemplateSource(cycle.application);
+      const start = selectedSource?.from??toDay(cycle.periodStart);
+      const end = selectedSource?.to??toDay(cycle.periodEnd);
+      if (lockSource&&!selectedSource) await tx.$queryRaw`SELECT "month" FROM "AttendancePeriod" WHERE "month" IN (${Prisma.join(monthChunks(start, end).map(chunk => chunk.from.slice(0, 7)))}) FOR SHARE`;
+      const sources = selectedSource?[{month:selectedSource.month,lockedAt:selectedSource.lockedAt,templateId:selectedSource.templateId,from:start,to:end}]:await this.lockedMonths(tx, start, end);
       const policy = await tx.attendancePolicy.findUnique({ where: { id: "default" }, select: { timezone: true, mobileSalaryFromMain: true, concurrentSalaryByDepartment: true, timesheetSplit: true } });
       if (!policy) throw new ConflictException("Chưa có chính sách chấm công.");
       const hired = localDate(employee.startDate.getTime(), policy.timezone);
@@ -112,7 +114,7 @@ export class PayrollCyclePreviewService {
       const to = left < end ? left : end;
       if (from > to) throw new ConflictException("Nhân sự không có thời gian làm việc trong kỳ lương.");
 
-      const days = await tx.attendanceDay.findMany({
+      const days = selectedSource?payrollTemplateSourceDays(selectedSource,employee.id,from,to).map(day=>({...day,workDate:dbDate(day.date),workUnits:new Prisma.Decimal(day.workUnits),paidLeaveUnits:new Prisma.Decimal(day.paidLeaveUnits)})):await tx.attendanceDay.findMany({
         where: { employeeId: employee.id, workDate: { gte: dbDate(from), lte: dbDate(to) } },
         orderBy: { workDate: "asc" },
         select: { workDate: true, workUnits: true, paidLeaveUnits: true, overtimeMinutes: true, workedMinutes: true, status: true, holidayType: true }
@@ -122,7 +124,7 @@ export class PayrollCyclePreviewService {
         throw new ConflictException(`Bảng công đã chốt còn thiếu ${expected - days.length} ngày của nhân sự trong khoảng ${from} đến ${to}.`);
       }
       const columns = cycle.pinnedTemplate.columns as unknown as PayrollPreviewColumnDto[];
-      const attendance = attendanceTotals(days);
+      const attendance = selectedSource?payrollTemplateSourceValues(selectedSource,employee.id,from,to,new Set(["CAL_WORKDAY","PAID_LEAVE_UNITS","OVERTIME_MINUTES"])):attendanceTotals(days);
       const manual = input.basicSalary != null || input.insuranceSalary != null;
       const needsBasic = columns.some(({ source, value }) => source === "system" && value === "SALARY_TYPE_CB");
       const needsInsurance = columns.some(({ source, value }) => source === "system" && value === "INSURANCE_SALARY");
@@ -130,7 +132,7 @@ export class PayrollCyclePreviewService {
       const needsMobile = columns.some(({ source, value }) => source === "system" && value === MOBILE_SALARY);
       const loadBasic = needsBasic || (needsMobile && policy.mobileSalaryFromMain);
       const useProfiles = !manual && (loadBasic || needsInsurance);
-      const segments = useProfiles
+      const baseSegments = useProfiles
         ? await this.profileSegments(tx, user, employee.id, from, to, days, loadBasic, needsInsurance)
         : [{
           from, to, profileId: null, systemValues: {
@@ -139,6 +141,7 @@ export class PayrollCyclePreviewService {
             ...(input.insuranceSalary != null && { INSURANCE_SALARY: input.insuranceSalary })
           }
         }];
+      const segments=selectedSource?payrollTemplateSourceSegments(selectedSource,employee.id,baseSegments).map(segment=>({...segment,systemValues:{...segment.systemValues}})):baseSegments;
       // AT-49: a cycle filtered to a department the employee only holds concurrently pays its concurrent salary.
       const cycleDepartments = (cycle.application as { departmentIds?: string[] } | null)?.departmentIds ?? [];
       if (needsBasic && useProfiles && policy.concurrentSalaryByDepartment && policy.timesheetSplit.includes("department_position") &&
@@ -165,11 +168,11 @@ export class PayrollCyclePreviewService {
       }
       const piecework = usesPiecework(columns) ? await pieceworkTotals(tx, id, employee.id, segments) : null;
       const imports = importedInputs(input, segments, columns.some(({ source }) => source === "import"));
-      const standardWorkdays = input.standardWorkdays ?? (columns.some(column => column.source === "system" && column.value === "NUMBER_WORKDAY") ? await payrollStandardUnits(tx, employee.id, start, end) : undefined);
+      const standardWorkdays = input.standardWorkdays ?? (!selectedSource&&columns.some(column => column.source === "system" && column.value === "NUMBER_WORKDAY") ? await payrollStandardUnits(tx, employee.id, start, end) : undefined);
       const requested = new Set(columns.filter(column => column.source === "system").map(column => column.value ?? ""));
       const inputs = segments.map(({ from, to, systemValues }, index) => ({
         from, to,
-        systemValues: { ...systemValues, ...payrollAttendanceValues(days.filter(day => toDay(day.workDate) >= from && toDay(day.workDate) <= to), requested), ...(piecework && { [PIECEWORK_AMOUNT]: piecework[index] }), ...(standardWorkdays != null && { NUMBER_WORKDAY: standardWorkdays }) },
+        systemValues: { ...systemValues, ...payrollAttendanceValues(days.filter(day => toDay(day.workDate) >= from && toDay(day.workDate) <= to), requested), ...(selectedSource?payrollTemplateSourceValues(selectedSource,employee.id,from,to,requested):{}), ...(piecework && { [PIECEWORK_AMOUNT]: piecework[index] }), ...(standardWorkdays != null && { NUMBER_WORKDAY: standardWorkdays }) },
         importedValues: imports[index]
       }));
       const result = this.evaluate(columns, inputs);

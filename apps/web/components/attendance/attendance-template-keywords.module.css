@@ -1,0 +1,17 @@
+.dialog{width:min(1300px,calc(100vw - 32px));max-width:none;max-height:calc(100dvh - 20px);padding:0;border-radius:var(--radius-sm);color:var(--color-text-primary);background:var(--color-surface-muted)}
+.dialog>:global(.account-dialog-header){min-height:50px;padding:var(--space-7) var(--space-8);box-sizing:border-box}
+.dialog>:global(.account-dialog-header) h2{font-size:14px;line-height:20px;font-weight:500}
+.dialog>:global(.account-dialog-header) button{color:var(--color-accent-primary);border:0;background:none;box-shadow:none}
+.content{display:flex;flex-direction:column;min-height:0;max-height:calc(100dvh - 70px)}
+.tabs{display:flex;flex:none;overflow-x:auto;gap:var(--space-8);margin:0 var(--space-8);padding:0 var(--space-7);border-bottom:1px solid var(--color-border-subtle)}
+.tabs button{flex:none;min-height:64px;border:0;border-bottom:2px solid transparent;padding:var(--space-7) 0;background:none;color:var(--color-text-secondary);font:inherit;font-weight:500;cursor:pointer}
+.tabs button[aria-selected=true]{border-bottom-color:var(--color-accent-primary);color:var(--color-accent-primary)}
+.tabs button:hover{background:var(--color-surface-strong)}
+.tabs button:focus-visible,.tableWrap:focus-visible{outline:2px solid var(--color-accent-primary);outline-offset:-2px}
+.tableWrap{min-height:0;overflow:auto;padding:var(--space-8);overscroll-behavior:contain}
+.tableWrap table{width:100%;border-collapse:collapse;font-size:14px;line-height:21px}
+.tableWrap th,.tableWrap td{padding:var(--space-5) var(--space-8);border:1px solid var(--color-border-subtle);text-align:left;vertical-align:top}
+.tableWrap th{position:sticky;top:0;background:var(--color-surface-muted);font-size:12px;font-weight:400;color:var(--color-text-secondary);z-index:1}
+.tableWrap td:first-child{min-width:200px}.tableWrap td:nth-child(2){min-width:180px}.tableWrap td:nth-child(3){min-width:110px}.tableWrap td:nth-child(4){min-width:100px}.tableWrap td:nth-child(5){min-width:200px}
+.tableWrap code{font-family:inherit;overflow-wrap:anywhere}
+@media(max-width:640px){.dialog{width:calc(100vw - 16px);max-height:calc(100dvh - 16px)}.content{max-height:calc(100dvh - 66px)}.tabs{padding:0}.tabs button{min-height:48px}}

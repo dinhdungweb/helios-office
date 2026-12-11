@@ -1,0 +1,16 @@
+.dialog{composes:actionDialog from "../attendance/attendance-machines.module.css"}
+.sections{composes:actionSections from "../attendance/attendance-machines.module.css";margin:0;border:0;min-width:0}
+.section{composes:actionSection from "../attendance/attendance-machines.module.css";background:var(--color-border-subtle)}
+.section>header{border-bottom:1px solid var(--color-border-strong)}
+.section>div{gap:23px}
+.row{composes:actionRow from "../attendance/attendance-machines.module.css";position:relative;outline-offset:5px}
+.handle{composes:dragHandle from "../attendance/attendance-machines.module.css"}
+.add{composes:addSection from "../attendance/attendance-machines.module.css"}
+.footer{composes:editorFooter from "../attendance/attendance-machines.module.css";padding:8px}
+.footer>button:last-child{min-height:28px;padding:4px 8px;font-size:12px}
+.reset{composes:defaultAction from "../attendance/attendance-machines.module.css"}
+.available{composes:availableActions from "../attendance/attendance-machines.module.css"}
+.error{color:var(--color-danger)}
+.remove{position:absolute;right:-8px;display:grid;place-items:center;border:0;background:transparent;color:var(--color-text-secondary);opacity:0;padding:3px;cursor:pointer}
+.row:hover .remove,.row:focus-within .remove{opacity:1}
+@media(pointer:coarse){.remove{opacity:1}}

@@ -17,6 +17,7 @@ export type FormSelectOption = {
   label: string;
   description?: string;
   value?: string;
+  disabled?: boolean;
 };
 
 type FormSelectProps = {
@@ -281,6 +282,8 @@ export function FormSelect({
               type="button"
               role="option"
               aria-selected={selectedValue === getOptionValue(option)}
+              disabled={option.disabled}
+              aria-disabled={option.disabled || undefined}
               key={getOptionValue(option)}
               onClick={() => {
                 const nextValue = getOptionValue(option);

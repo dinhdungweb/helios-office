@@ -92,7 +92,8 @@ export type DayLeave = { paidUnits: number; unpaidUnits: number; windows: Array<
 
 // Approved time out during the shift (LV-17): late / early minutes inside it are forgiven; time
 // out on company business counts as worked, personal time out is taken off the hours worked.
-export type DayAbsence = { start: Date; end: Date; counted: boolean };
+export type DayAbsence = { start: Date; end: Date; counted: boolean; requiresPunches?: boolean; sourceKind?: "mission"; sourceRequestId?: string };
+export type MissionCredit = {requestId: string | null; bookedMinutes: number; minutes: number; nightMinutes: number; units: number};
 export type WorkRegimeAllowance = { late: number; early: number; total: number; flexible: boolean };
 
 export type DayInput = {
@@ -148,6 +149,10 @@ export type DayResult = {
   // AT-30: shift overtime past midnight that belongs to the next date; employee-days moves it there.
   carryOvertimeMinutes?: number;
   carryCompensatoryMinutes?: number;
+  // Internal provenance for template formulas; never added a second time to raw attendance.
+  missionCredits?: MissionCredit[] | null;
+  overtimeSpans?: Array<{start:string;end:string}> | null;
+  carryOvertimeSpans?: Array<{start:string;end:string}> | null;
 };
 
 // AT-59 "Làm thêm" of 1Office's Chi tiết bảng chấm công: day type × day or night hours.
@@ -266,7 +271,10 @@ function roundPunch(time: number, roundingMinutes: number, direction: "up" | "do
 }
 
 export function calculateDay(input: DayInput): DayResult | null {
-  const { policy, shift, holiday, workDate } = input;
+  const { shift, holiday, workDate } = input;
+  // An approved requirement for actual punches cannot be satisfied by filling
+  // a missing punch from the schedule or granting the policy's half-day fallback.
+  const policy=input.absences?.some(item=>item.requiresPunches)?{...input.policy,missingPunchMode:"pending" as const}:input.policy;
   const employment = input.employment ?? {};
 
   // 1. Not employed on this date: nothing to record.
@@ -280,11 +288,16 @@ export function calculateDay(input: DayInput): DayResult | null {
   let breakInterval: Interval | null = null;
   const overtimeMinutes = Math.max(0, Math.round(input.overtimeMinutes ?? 0));
   const absences: Array<Interval & { counted: boolean }> = (input.absences ?? [])
+    .filter(item => !item.counted || !item.requiresPunches)
     .map((item) => ({ start: item.start.getTime(), end: item.end.getTime(), counted: item.counted }))
     .filter((item) => item.end > item.start);
   // Time present, for the shift's fixed overtime windows.
   let presence: Interval[] = [];
   const finish = (result: DayResult, extraOvertime = 0) => {
+    if (input.absences?.some(item => item.requiresPunches)) {
+      if (!result.flags.includes("absence")) result.flags.push("absence");
+      result.flags.push("absence_requires_punches");
+    }
     const shiftOvertime = shift && shiftStartDate ? fixedOvertime(shift, shiftStartDate, presence, policy) : null;
     result.overtimeMinutes = overtimeMinutes + extraOvertime + (shiftOvertime?.work ?? 0);
     if (overtimeMinutes > 0) result.flags.push("overtime");
@@ -302,9 +315,49 @@ export function calculateDay(input: DayInput): DayResult | null {
     if (input.workRegime && shift?.type === "fixed" && result.checkIn && result.checkOut) {
       applyWorkRegime(result, input.workRegime);
     }
-    const windows = [...(shiftOvertime?.spans ?? []), ...(input.overtimeWindows ?? []).map((window) => ({ start: window.start.getTime(), end: window.end.getTime() }))];
+    const gaps=extraOvertime>0&&shift?.parts&&result.scheduledStart?shift.parts.slice(1).flatMap((part,index)=>{
+      const gap={start:result.scheduledStart!.getTime()+shift.parts![index].end*MINUTE,end:result.scheduledStart!.getTime()+part.start*MINUTE};
+      return presence.map(span=>intersect(span,gap)).filter(span=>span.end>span.start);
+    }):[];
+    const windows = [...(shiftOvertime?.spans ?? []), ...gaps, ...(input.overtimeWindows ?? []).map((window) => ({ start: window.start.getTime(), end: window.end.getTime() }))];
+    const beforeManual = {minutes: result.workedMinutes, units: result.workUnits};
     applyManual(result, manual);
+    const missions = input.absences?.filter(item => item.sourceKind === "mission") ?? [];
+    if (missions.length) {
+      if (!shift || shift.type !== "fixed" || !result.scheduledStart || !result.scheduledEnd || result.workedMinutes !== beforeManual.minutes || result.workUnits !== beforeManual.units) result.missionCredits = null;
+      else {
+        const origin = result.scheduledStart.getTime();
+        const spans = shift.parts?.length ? shift.parts.map(part => ({start: origin + part.start * MINUTE, end: origin + part.end * MINUTE, units: part.workUnits}))
+          : subtractIntervals([{start: origin, end: result.scheduledEnd.getTime()}], breakInterval ? [breakInterval] : []).map(span => ({...span, units: shift.requiredMinutes > 0 ? shift.workUnits * minutes(span.end - span.start) / shift.requiredMinutes : 0}));
+        let remainingMinutes = result.workedMinutes, remainingUnits = result.workUnits, remainingNight = result.nightMinutes;
+        const nights = nightIntervals(shiftStartDate!, policy.timezone);
+        const claimed: Interval[] = [];
+        result.missionCredits = missions.map(mission => {
+          const window = {start: mission.start.getTime(), end: mission.end.getTime()};
+          let bookedMinutes = 0, creditedMinutes = 0, creditedUnits = 0, creditedNight = 0;
+          for (const span of spans) {
+            const booked = intersect(window, span);
+            if (booked.end <= booked.start) continue;
+            bookedMinutes += minutes(booked.end - booked.start);
+            const available = subtractIntervals(unionIntervals(presence.map(interval => intersect(interval, booked)).filter(interval => interval.end > interval.start)), claimed);
+            const duration = available.reduce((total, interval) => total + minutes(interval.end - interval.start), 0);
+            creditedMinutes += duration;
+            creditedNight += available.reduce((total, interval) => total + nights.reduce((sum, night) => sum + minutes(overlap(interval, night)), 0), 0);
+            creditedUnits += span.end > span.start ? duration / minutes(span.end - span.start) * span.units : 0;
+            claimed.push(...available);
+          }
+          const amount = Math.min(remainingMinutes, creditedMinutes);
+          const nightMinutes = Math.min(remainingNight, creditedMinutes > 0 ? creditedNight * amount / creditedMinutes : 0);
+          const units = amount > 0 && amount >= remainingMinutes ? remainingUnits : Math.min(remainingUnits, creditedMinutes > 0 ? creditedUnits * amount / creditedMinutes : 0);
+          remainingMinutes -= amount; remainingUnits -= units; remainingNight -= nightMinutes;
+          return {requestId: mission.sourceRequestId ?? null, bookedMinutes, minutes: amount, nightMinutes, units: Math.round(units * 1e6) / 1e6};
+        });
+      }
+    }
     splitOvertime(result, windows, { holiday: Boolean(holiday), rest: !shift }, policy.timezone);
+    const spans=unionIntervals(windows);
+    result.overtimeSpans=result.overtimeMinutes===0?[]:spans.reduce((sum,span)=>sum+minutes(span.end-span.start),0)===result.overtimeMinutes?spans.map(span=>({start:new Date(span.start).toISOString(),end:new Date(span.end).toISOString()})):null;
+    if(result.carryOvertimeMinutes)result.carryOvertimeSpans=(shiftOvertime?.carrySpans??[]).map(span=>({start:new Date(span.start).toISOString(),end:new Date(span.end).toISOString()}));
     return result;
   };
   const punches = [...input.punches].map((punch) => punch.getTime()).sort((a, b) => a - b);
@@ -629,7 +682,7 @@ function calculateParts(
 function fixedOvertime(shift: EngineShift, startDate: string, presence: Interval[], policy: Pick<EnginePolicy, "timezone">) {
   if (!shift.overtime?.length || presence.length === 0) return null;
   const midnight = zonedInstant(addDays(startDate, 1), 0, policy.timezone);
-  const totals = { work: 0, leave: 0, carryWork: 0, carryLeave: 0, total: 0, spans: [] as Interval[] };
+  const totals = { work: 0, leave: 0, carryWork: 0, carryLeave: 0, total: 0, spans: [] as Interval[],carrySpans:[] as Interval[] };
   const present = unionIntervals(presence);
   for (const span of shift.overtime) {
     const window = { start: zonedInstant(startDate, span.start, policy.timezone), end: zonedInstant(startDate, span.end, policy.timezone) };
@@ -646,6 +699,7 @@ function fixedOvertime(shift: EngineShift, startDate: string, presence: Interval
         totals.work += sameDay;
         totals.carryWork += nextDay;
         if (sameDay > 0) totals.spans.push({ start: inside.start, end: Math.min(inside.end, shift.overtimeOnShiftDate ? inside.end : midnight) });
+        if (nextDay > 0) totals.carrySpans.push({start:Math.max(inside.start,midnight),end:inside.end});
       }
       totals.total += sameDay + nextDay;
     }
