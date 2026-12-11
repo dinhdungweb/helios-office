@@ -459,4 +459,9 @@ export class UpdateAttendancePolicyDto {
   @IsOptional()
   @IsBoolean()
   overtimeRequestPunches?: boolean;
+
+  @ApiPropertyOptional({ description: "Payroll mobile salary equals the main salary; off = the profile's mobile salary, 0 when none" })
+  @IsOptional()
+  @IsBoolean()
+  mobileSalaryFromMain?: boolean;
 }

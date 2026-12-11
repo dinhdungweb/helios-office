@@ -85,6 +85,8 @@ export type AttendancePolicy = {
   overtimeOvernightToStartDay?: boolean;
   // AT-53 Lấy thời gian đơn làm thêm (không yêu cầu chốt) để tính giờ chấm công cho ca chính.
   overtimeRequestPunches?: boolean;
+  // AT-54 Tự động lấy lương lưu động bằng lương chính của nhân sự.
+  mobileSalaryFromMain?: boolean;
   timesheetDisplay: "total_units" | "total_hours" | "total_minutes" | "shift_units" | "shift_hours" | "shift_minutes";
   requestsLockMode: "manual" | "auto";
   requestsLockAfterDays: number;

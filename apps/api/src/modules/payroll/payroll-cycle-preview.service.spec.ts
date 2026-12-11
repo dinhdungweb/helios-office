@@ -5,6 +5,7 @@ import type { PiiCipherService } from "../../common/pii/pii-cipher.service";
 import type { PrismaService } from "../../common/prisma/prisma.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import type { SalaryProfilesService } from "../salary-profiles/salary-profiles.service";
+import type { RoleSalariesService } from "../salary-profiles/role-salaries.service";
 import { PayrollCyclePreviewService } from "./payroll-cycle-preview.service";
 import type { PayrollPreviewColumnDto } from "./payroll-template-preview.dto";
 
@@ -44,7 +45,7 @@ function setup(periods = lockedPeriods, days = [day("0.10", "0.30", 45), day("0.
     employee: { findFirst: jest.fn().mockResolvedValue({
       id: "employee", startDate: new Date("2026-01-30T17:00:00Z"), endDate: new Date("2026-01-31T17:00:00Z")
     }) },
-    attendancePolicy: { findUnique: jest.fn().mockResolvedValue({ timezone: "Asia/Ho_Chi_Minh" }) },
+    attendancePolicy: { findUnique: jest.fn().mockResolvedValue({ timezone: "Asia/Ho_Chi_Minh", mobileSalaryFromMain: true }) },
     attendancePeriod: { findMany: jest.fn().mockResolvedValue(periods) },
     attendanceDay: { findMany: jest.fn().mockResolvedValue(days.map((row, index) => ({
       ...row, workDate: new Date(index === 0 ? "2026-01-31" : "2026-02-01")
@@ -61,11 +62,13 @@ function setup(periods = lockedPeriods, days = [day("0.10", "0.30", 45), day("0.
   const scopes = { resolve: jest.fn(), employeeWhere: jest.fn().mockReturnValue({ departmentId: "department" }) };
   const salaryAccess = { access: jest.fn().mockResolvedValue({ canView: true }) };
   const pii = { decryptAmount: jest.fn((value: string) => Number(value)) };
+  const roles = { mobileSalaryAt: jest.fn().mockResolvedValue(BigInt(0)) };
   return {
-    tx, cycle, salaryAccess, pii,
+    tx, cycle, salaryAccess, pii, roles,
     service: new PayrollCyclePreviewService(
       prisma as unknown as PrismaService, audit as AuditService, scopes as unknown as DataScopeService,
-      salaryAccess as unknown as SalaryProfilesService, pii as unknown as PiiCipherService
+      salaryAccess as unknown as SalaryProfilesService, pii as unknown as PiiCipherService,
+      roles as unknown as RoleSalariesService
     )
   };
 }
@@ -138,4 +141,32 @@ it("uses the pinned formula, reads only days of employment, and excludes amounts
       from: "2026-01-31", to: "2026-02-01"
     }
   } });
+});
+
+describe("AT-54 Lương lưu động (SALARY_TYPE_LD)", () => {
+  const mobileColumns: PayrollPreviewColumnDto[] = [
+    { source: "system", key: "LD", label: "Lương lưu động", value: "SALARY_TYPE_LD", aggregate: "last" },
+    { source: "system", key: "CONG", label: "Công", value: "CAL_WORKDAY", aggregate: "sum" },
+    { source: "formula", key: "KET_QUA", label: "Kết quả thử", value: "LD * CONG", aggregate: "sum" }
+  ];
+  it("equals the basic salary of each profile segment when the policy takes it from the main salary", async () => {
+    const { service, cycle, roles } = setup();
+    cycle.pinnedTemplate.columns = mobileColumns;
+    const preview = await service.preview(user, "cycle", input);
+    expect(preview.result.segments.map(({ LD }) => LD)).toEqual(["100", "200"]);
+    expect(roles.mobileSalaryAt).not.toHaveBeenCalled();
+  });
+  it("reads the profile's mobile salary at each segment end when off, 0 when none is set", async () => {
+    const { service, cycle, roles, tx } = setup();
+    cycle.pinnedTemplate.columns = mobileColumns;
+    tx.attendancePolicy.findUnique.mockResolvedValue({ timezone: "Asia/Ho_Chi_Minh", mobileSalaryFromMain: false });
+    roles.mobileSalaryAt.mockResolvedValue(BigInt(0));
+    const none = await service.preview(user, "cycle", input);
+    expect(none.result.totals.KET_QUA).toBe("0");
+    expect(tx.salaryProfile.findMany).not.toHaveBeenCalled();
+    roles.mobileSalaryAt.mockResolvedValue(BigInt(300));
+    const set = await service.preview(user, "cycle", input);
+    expect(set.result.totals.KET_QUA).toBe("90");
+    expect(roles.mobileSalaryAt).toHaveBeenCalledWith(tx, "employee", "2026-02-01");
+  });
 });

@@ -1096,8 +1096,9 @@ modules:
         title: Tự động lấy lương lưu động bằng lương chính của nhân sự
         phase: 9
         ui: /user/attendance/settings/timekeeping
-        status: todo
-        note: "Trial Cài đặt → Chấm công (đối chiếu 10/12, làm sau bước 5). Trial: khi tắt phải cấu hình lương lưu động trong hồ sơ nhân sự, không cấu hình thì bằng 0. Cần khảo sát lương lưu động trên Trial (hồ sơ, bảng lương) trước khi làm."
+        api: ["GET /employees/:id/role-salaries/:kind", "PUT /employees/:id/role-salaries/:kind"]
+        status: done
+        note: "Trial Cài đặt → Chấm công (mặc định BẬT) + Hồ sơ nhân sự → $ Lương → Lương lưu động (đối chiếu 11/12: dòng Phòng ban + Vị trí, giai đoạn Từ/Đến ngày + Ghi chú, khoản Lương/Phụ cấp + hình thức + số tiền; Thêm điều chỉnh lương / Thêm lương lưu động). Đã làm: EmployeeRoleSalary(kind mobile) mã hoá số tiền, API GET/PUT theo quyền lương + audit không ghi số tiền, nút Lương ở đầu hồ sơ thành menu như Trial (Lương chính → tab Lịch sử lương, Lương kiêm nhiệm chờ AT-49, Lương lưu động → hộp thoại), cài đặt mobileSalaryFromMain, từ khoá bảng lương SALARY_TYPE_LD (bật = lương cơ bản từng giai đoạn; tắt = khoản lương của giai đoạn lưu động hiệu lực cuối giai đoạn lương, không có = 0). Chưa tách theo phòng ban hỗ trợ của từng ca lưu động. QA 11/12: lưu Kho vận · Operations Coordinator từ 01/12/2026, Lương cơ bản 7.000.000 (DB mã hoá, audit không số tiền), mở lại đúng, xoá dòng → 0 bản ghi; dòng cài đặt mặc định bật."
         depends: [AT-41]
       - id: AT-55
         title: Ưu tiên tính theo đơn xin nghỉ khi trùng ngày với đơn công tác

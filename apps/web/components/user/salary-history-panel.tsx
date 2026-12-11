@@ -8,6 +8,7 @@ import { formatDay } from "@/lib/employee-records";
 import { addSalaryProfileAction } from "@/lib/salary-profile-actions";
 import { SALARY_SOURCE_LABEL, formatMoney, type SalaryComponent, type SalaryHistory, type SalaryProfile } from "@/lib/salary-profiles";
 import { SalaryGroupEditor, emptySalaryGroup, salaryGroupsPayload, type SalaryGroupDraft } from "./salary-group-editor";
+import { OPEN_SALARY_HISTORY_EVENT } from "./role-salary-dialog";
 
 // Phase 4 task 4 (PY-07): the right-hand panel of "Công việc & hợp đồng", like 1Office: "Quá trình làm
 // việc" and "Lịch sử lương" tabs. The salary tab shows each salary from its date, newest first,
@@ -111,13 +112,23 @@ export function WorkSalaryTabsPanel({
   workTimeline: ReactNode;
 }) {
   const [tab, setTab] = useState<"work" | "salary">("work");
+  const panelRef = useRef<HTMLElement | null>(null);
+  // AT-54: the header menu's "Lương chính" opens this tab.
+  useEffect(() => {
+    const open = () => {
+      setTab("salary");
+      panelRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    };
+    window.addEventListener(OPEN_SALARY_HISTORY_EVENT, open);
+    return () => window.removeEventListener(OPEN_SALARY_HISTORY_EVENT, open);
+  }, []);
   const [adding, setAdding] = useState(false);
   const showSalary = Boolean(salary || salaryError);
   const visible = salary?.history.filter((profile) => !profile.replaced) ?? [];
   const replaced = salary?.history.filter((profile) => profile.replaced) ?? [];
 
   return (
-    <section className="employee-profile-panel" aria-labelledby="profile-work-timeline-title">
+    <section className="employee-profile-panel" aria-labelledby="profile-work-timeline-title" ref={panelRef}>
       <header className="employee-profile-panel-header profile-work-history-header">
         <div className="profile-work-history-tabs" role="tablist" aria-label="Lịch sử công việc và lương">
           <button className={tab === "work" ? "is-active" : ""} id="profile-work-timeline-title" type="button" role="tab" aria-selected={tab === "work"} onClick={() => setTab("work")}>

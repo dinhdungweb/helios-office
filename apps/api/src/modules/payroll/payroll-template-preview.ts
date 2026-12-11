@@ -3,7 +3,7 @@ import { PIECEWORK_AMOUNT } from "./payroll-piecework";
 import type { PayrollPreviewColumnDto, PayrollTemplatePreviewDto } from "./payroll-template-preview.dto";
 
 const systemKeys = new Set([
-  "SALARY_TYPE_CB", "SALARY_TYPE_HQ", "NUMBER_WORKDAY", "CAL_WORKDAY", "WORKDAY_ON", "OVERTIME_MINUTES",
+  "SALARY_TYPE_CB", "SALARY_TYPE_HQ", "SALARY_TYPE_LD", "NUMBER_WORKDAY", "CAL_WORKDAY", "WORKDAY_ON", "OVERTIME_MINUTES",
   "PAID_LEAVE_UNITS", "INSURANCE_SALARY", "CAL_HOUR_OVERTIME_SHIFTDAY", "CAL_HOUR_OVERTIME_LEAVEDAY",
   "CAL_HOUR_OVERTIME_HOLIDAY", "CONG_PCXANG", PIECEWORK_AMOUNT
 ]);

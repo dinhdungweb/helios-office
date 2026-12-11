@@ -11,6 +11,7 @@ import { localDate } from "../attendance/engine/zoned-time";
 import { PIECEWORK_AMOUNT, pieceworkTotals, usesPiecework } from "./payroll-piecework";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { SALARY_PII, SalaryProfilesService } from "../salary-profiles/salary-profiles.service";
+import { RoleSalariesService } from "../salary-profiles/role-salaries.service";
 import { rowAt } from "../salary-profiles/salary-timeline";
 import type { PayrollCyclePreviewDto } from "./payroll-cycle-preview.dto";
 import { PayrollDecimal, PayrollFormulaError } from "./payroll-expression";
@@ -57,11 +58,14 @@ function importedInputs(input: PayrollCyclePreviewDto, segments: Segment[], need
   return segments.map(({ from }) => Object.hasOwn(bySegment, from) ? bySegment[from] : {});
 }
 
+const MOBILE_SALARY = "SALARY_TYPE_LD";
+
 @Injectable()
 export class PayrollCyclePreviewService {
   constructor(
     private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly scopes: DataScopeService,
-    private readonly salaries: SalaryProfilesService, private readonly pii: PiiCipherService
+    private readonly salaries: SalaryProfilesService, private readonly pii: PiiCipherService,
+    private readonly roles: RoleSalariesService
   ) {}
 
   async preview(user: AuthenticatedUser, id: string, input: PayrollCyclePreviewDto) {
@@ -100,7 +104,7 @@ export class PayrollCyclePreviewService {
       const end = toDay(cycle.periodEnd);
       if (lockSource) await tx.$queryRaw`SELECT "month" FROM "AttendancePeriod" WHERE "month" IN (${Prisma.join(monthChunks(start, end).map(chunk => chunk.from.slice(0, 7)))}) FOR SHARE`;
       const sources = await this.lockedMonths(tx, start, end);
-      const policy = await tx.attendancePolicy.findUnique({ where: { id: "default" }, select: { timezone: true } });
+      const policy = await tx.attendancePolicy.findUnique({ where: { id: "default" }, select: { timezone: true, mobileSalaryFromMain: true } });
       if (!policy) throw new ConflictException("Chưa có chính sách chấm công.");
       const hired = localDate(employee.startDate.getTime(), policy.timezone);
       const left = employee.endDate ? localDate(employee.endDate.getTime(), policy.timezone) : end;
@@ -122,9 +126,12 @@ export class PayrollCyclePreviewService {
       const manual = input.basicSalary != null || input.insuranceSalary != null;
       const needsBasic = columns.some(({ source, value }) => source === "system" && value === "SALARY_TYPE_CB");
       const needsInsurance = columns.some(({ source, value }) => source === "system" && value === "INSURANCE_SALARY");
-      const useProfiles = !manual && (needsBasic || needsInsurance);
+      // AT-54: SALARY_TYPE_LD = the basic salary when the policy says so, else the profile's mobile salary (0 when none).
+      const needsMobile = columns.some(({ source, value }) => source === "system" && value === MOBILE_SALARY);
+      const loadBasic = needsBasic || (needsMobile && policy.mobileSalaryFromMain);
+      const useProfiles = !manual && (loadBasic || needsInsurance);
       const segments = useProfiles
-        ? await this.profileSegments(tx, user, employee.id, from, to, days, needsBasic, needsInsurance)
+        ? await this.profileSegments(tx, user, employee.id, from, to, days, loadBasic, needsInsurance)
         : [{
           from, to, profileId: null, systemValues: {
             ...attendance,
@@ -132,6 +139,16 @@ export class PayrollCyclePreviewService {
             ...(input.insuranceSalary != null && { INSURANCE_SALARY: input.insuranceSalary })
           }
         }];
+      if (needsMobile) {
+        if (!policy.mobileSalaryFromMain && !(await this.salaries.access(user, employee.id)).canView) {
+          throw new ForbiddenException("Tài khoản cần quyền xem hồ sơ lương của nhân sự này để lấy lương lưu động.");
+        }
+        for (const segment of segments) {
+          segment.systemValues[MOBILE_SALARY] = policy.mobileSalaryFromMain
+            ? String(segment.systemValues.SALARY_TYPE_CB ?? "0")
+            : (await this.roles.mobileSalaryAt(tx, employee.id, segment.to)).toString();
+        }
+      }
       const piecework = usesPiecework(columns) ? await pieceworkTotals(tx, id, employee.id, segments) : null;
       const imports = importedInputs(input, segments, columns.some(({ source }) => source === "import"));
       const standardWorkdays = input.standardWorkdays ?? (columns.some(column => column.source === "system" && column.value === "NUMBER_WORKDAY") ? await payrollStandardUnits(tx, employee.id, start, end) : undefined);

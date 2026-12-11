@@ -60,3 +60,30 @@ export function parseMoney(value: string) {
   const digits = value.replace(/[\s.,_]/g, "").replace(/(đ|vnd|vnđ)$/i, "");
   return /^\d{1,12}$/.test(digits) ? Number(digits) : null;
 }
+
+// AT-54: "Lương lưu động" (later AT-49 "Lương kiêm nhiệm") of an employee.
+export type RoleSalaryKind = "mobile" | "concurrent";
+export type RoleSalaryItem = {
+  id: string;
+  departmentId: string;
+  departmentName: string;
+  positionId: string | null;
+  positionName: string | null;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  note: string | null;
+  lines: { componentId: string; name: string; kind: SalaryComponentKind; amount: number }[];
+};
+export type RoleSalaryData = {
+  permissions: { isSelf: boolean; canView: boolean; canManage: boolean };
+  options: { departments: { id: string; name: string }[]; positions: { id: string; name: string }[]; components: { id: string; name: string; kind: SalaryComponentKind }[] };
+  items: RoleSalaryItem[];
+};
+export type RoleSalaryInput = {
+  departmentId: string;
+  positionId: string | null;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  note: string | null;
+  lines: { componentId: string; amount: number }[];
+};

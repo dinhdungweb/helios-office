@@ -3,13 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
-import type { SalaryComponentKind, SalaryGroupInput } from "@/lib/salary-profiles";
+import type { RoleSalaryData, RoleSalaryInput, RoleSalaryKind, SalaryComponentKind, SalaryGroupInput } from "@/lib/salary-profiles";
 
 // Phase 4 task 4: salary changes (PY-07) and the salary item catalog (PY-05 minimal).
 
 type Result = { ok: true } | { ok: false; error: string };
 
-async function send(path: string, method: "POST" | "PATCH" | "DELETE", body?: unknown, forbidden = "Tài khoản hiện tại không có quyền quản lý lương."): Promise<Result> {
+async function send(path: string, method: "POST" | "PATCH" | "PUT" | "DELETE", body?: unknown, forbidden = "Tài khoản hiện tại không có quyền quản lý lương."): Promise<Result> {
   const accessToken = await getSessionAccessToken();
   if (!accessToken) return { ok: false, error: "Phiên đăng nhập đã hết hạn. Đăng nhập lại để tiếp tục." };
   try {
@@ -54,4 +54,24 @@ export async function deleteSalaryComponentsAction(ids: string[]): Promise<Resul
   }
   revalidatePath("/admin/settings/salary-components");
   return { ok: true };
+}
+
+// AT-54: the "Lương lưu động" dialog loads and saves the whole set.
+export async function loadRoleSalariesAction(employeeId: string, kind: RoleSalaryKind): Promise<{ ok: true; data: RoleSalaryData } | { ok: false; error: string }> {
+  if (!/^[\w-]+$/.test(employeeId)) return { ok: false, error: "Yêu cầu không hợp lệ." };
+  const accessToken = await getSessionAccessToken();
+  if (!accessToken) return { ok: false, error: "Phiên đăng nhập đã hết hạn. Đăng nhập lại để tiếp tục." };
+  try {
+    const response = await fetch(`${getApiBaseUrl()}/employees/${employeeId}/role-salaries/${kind}`, { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
+    if (response.status === 403) return { ok: false, error: "Không có quyền xem lương của nhân sự này." };
+    if (!response.ok) return { ok: false, error: `Không tải được lương (${response.status}).` };
+    return { ok: true, data: (await response.json()) as RoleSalaryData };
+  } catch {
+    return { ok: false, error: "Không kết nối được máy chủ. Vui lòng thử lại sau." };
+  }
+}
+
+export async function saveRoleSalariesAction(employeeId: string, kind: RoleSalaryKind, items: RoleSalaryInput[]): Promise<Result> {
+  if (!/^[\w-]+$/.test(employeeId)) return { ok: false, error: "Yêu cầu không hợp lệ." };
+  return send(`/employees/${employeeId}/role-salaries/${kind}`, "PUT", { items });
 }

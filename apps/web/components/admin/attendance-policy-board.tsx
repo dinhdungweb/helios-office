@@ -600,6 +600,14 @@ export function AttendancePolicyBoard({ data, reminderRuns = [], checkIn = null 
               onChange={(event) => set("overtimeRequestPunches", event.target.checked)}
             />
           </Row>
+          <Row label="Tự động lấy lương lưu động bằng lương chính của nhân sự" hint="Khi tắt cài đặt này, bạn cần cấu hình giá trị lương lưu động trong hồ sơ nhân sự. Nếu không cấu hình, hệ thống sẽ mặc định lương lưu động = 0">
+            <FormSwitch
+              checked={policy.mobileSalaryFromMain ?? true}
+              className="system-settings-switch"
+              label={<span className="sr-only">Tự động lấy lương lưu động bằng lương chính của nhân sự</span>}
+              onChange={(event) => set("mobileSalaryFromMain", event.target.checked)}
+            />
+          </Row>
           <Row label="Tính đi muộn / về sớm theo giây" hint="Khi bật, đi muộn, về sớm được tính theo giây. Khi tắt, tính theo phút (bỏ qua giây: vào 08:00:59 vẫn đúng giờ).">
             <FormSwitch
               checked={policy.lateEarlyUnit === "second"}

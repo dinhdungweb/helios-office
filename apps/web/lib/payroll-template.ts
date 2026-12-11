@@ -14,6 +14,7 @@ export const pieceworkAmountKey = "PIECEWORK_AMOUNT";
 export const payrollSystems = [
   { value: "SALARY_TYPE_CB", label: "Lương cơ bản" },
   { value: "SALARY_TYPE_HQ", label: "Mức lương hiệu quả công việc" },
+  { value: "SALARY_TYPE_LD", label: "Lương lưu động" },
   { value: "NUMBER_WORKDAY", label: "Công chuẩn" },
   { value: "CAL_WORKDAY", label: "Công làm việc" },
   { value: "WORKDAY_ON", label: "Số ngày đi làm" },

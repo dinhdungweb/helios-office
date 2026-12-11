@@ -11,7 +11,8 @@ const POLICY_ID = "default";
 // AT-44/46/47/48/50: how codes are matched at sync, who may view or create, and how times show do not move a figure.
 const NON_FIGURE_FIELDS = new Set([
   "missingPunchReminder", "missingPunchReminderTime", "shiftEditWindowDays", "shiftCreateAheadDays",
-  "attendanceCodeSource", "personalTimesheetMonths", "advanceWorkdays", "holidayCreateScopes", "timeFormat"
+  "attendanceCodeSource", "personalTimesheetMonths", "advanceWorkdays", "holidayCreateScopes", "timeFormat",
+  "mobileSalaryFromMain"
 ]);
 
 const SHIFT_USAGE = {

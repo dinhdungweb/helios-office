@@ -47,6 +47,7 @@ import type { EmployeeDisciplinesResult } from "@/lib/employee-disciplines";
 import type { EmployeeWelfareResult } from "@/lib/employee-welfare";
 import type { SalaryComponent, SalaryHistory } from "@/lib/salary-profiles";
 import { WorkSalaryTabsPanel } from "./salary-history-panel";
+import { ProfileSalaryMenu } from "./role-salary-dialog";
 import { WorkHistoryTimeline } from "./work-history-timeline";
 import type { WorkHistory } from "@/lib/work-history";
 
@@ -947,10 +948,12 @@ function ProfileTabs({
             <UserStatus size={15} weight="duotone" aria-hidden="true" />
             Trạng thái
           </button>
-          <button type="button">
-            <CurrencyDollar size={15} weight="duotone" aria-hidden="true" />
-            Lương
-          </button>
+          {employee?.id ? <ProfileSalaryMenu employeeId={employee.id} /> : (
+            <button type="button">
+              <CurrencyDollar size={15} weight="duotone" aria-hidden="true" />
+              Lương
+            </button>
+          )}
           <button type="button">
             <Certificate size={15} weight="duotone" aria-hidden="true" />
             Ký số

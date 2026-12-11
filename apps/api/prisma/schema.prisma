@@ -386,6 +386,7 @@ model Employee {
   payrollItems              PayrollItem[]
   payrollCycleMemberships   PayrollCycleMember[]
   payrollSecondaryAssignments PayrollSecondaryAssignment[]
+  roleSalaries                EmployeeRoleSalary[]
   payrollPiecework          PayrollPiecework[]
   assetAssignments          AssetAssignment[]
   deviceAuthRequests        DeviceAuthRequest[]
@@ -496,6 +497,7 @@ model Department {
   children            Department[]     @relation("DepartmentTree")
   employees           Employee[]
   payrollSecondaryAssignments PayrollSecondaryAssignment[]
+  roleSalaries                EmployeeRoleSalary[]
   workplaces          Workplace[]
   // Shift for the department's working days when nobody scheduled one (AT-07, design §5.3).
   defaultShiftId      String?
@@ -742,6 +744,9 @@ model AttendancePolicy {
   // AT-53 "Cho phép lấy thời gian của đơn làm thêm (không yêu cầu chốt) để tính giờ chấm công cho ca chính":
   // an approved overtime window whose request does not ask for attendance close counts its start / end as punches.
   overtimeRequestPunches       Boolean              @default(false)
+  // AT-54 "Tự động lấy lương lưu động bằng lương chính của nhân sự": off = the mobile salary set in the
+  // employee profile (EmployeeRoleSalary kind mobile), 0 when none.
+  mobileSalaryFromMain         Boolean              @default(true)
   updatedAt                    DateTime             @updatedAt
 }
 
@@ -867,6 +872,7 @@ model JobPosition {
   archivedAt      DateTime?
   employees       Employee[]
   welfarePackages WelfarePackage[]
+  roleSalaries    EmployeeRoleSalary[]
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
 }
@@ -2226,6 +2232,7 @@ model SalaryComponent {
   archivedAt  DateTime?
   createdById String?
   lines       SalaryProfileLine[]
+  roleLines   EmployeeRoleSalaryLine[]
   createdAt   DateTime            @default(now())
   updatedAt   DateTime            @updatedAt
 
@@ -2434,4 +2441,41 @@ model AttendanceTemplate {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
   @@index([active, effectiveFrom])
+}
+
+// AT-54 (and AT-49 later, kind "concurrent"): salary for work in another department / position, entered
+// in the employee profile like 1Office "Lương lưu động": department + position, a period, and salary /
+// allowance items. Amounts encrypted like SalaryProfileLine.
+model EmployeeRoleSalary {
+  id            String                   @id @default(uuid())
+  employeeId    String
+  employee      Employee                 @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  // mobile | concurrent
+  kind          String
+  departmentId  String
+  department    Department               @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  positionId    String?
+  position      JobPosition?             @relation(fields: [positionId], references: [id], onDelete: Restrict)
+  effectiveFrom DateTime                 @db.Date
+  effectiveTo   DateTime?                @db.Date
+  note          String?
+  createdById   String?
+  lines         EmployeeRoleSalaryLine[]
+  createdAt     DateTime                 @default(now())
+
+  @@index([employeeId, kind, effectiveFrom])
+  @@index([departmentId])
+}
+
+model EmployeeRoleSalaryLine {
+  id           String             @id @default(uuid())
+  roleSalaryId String
+  roleSalary   EmployeeRoleSalary @relation(fields: [roleSalaryId], references: [id], onDelete: Cascade)
+  componentId  String
+  component    SalaryComponent    @relation(fields: [componentId], references: [id])
+  // Encrypted, whole VND.
+  amount       String
+
+  @@index([roleSalaryId])
+  @@index([componentId])
 }
