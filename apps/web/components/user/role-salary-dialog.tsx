@@ -7,10 +7,13 @@ import { FormDatePicker, FormSelect } from "@/components/ui/form-controls";
 import { formatDay } from "@/lib/employee-records";
 import { CaretDown, CurrencyDollar, Plus, X } from "@/lib/icons";
 import { loadRoleSalariesAction, saveRoleSalariesAction } from "@/lib/salary-profile-actions";
-import { SALARY_KIND_LABEL, formatMoney, parseMoney, type RoleSalaryData, type RoleSalaryInput, type SalaryComponentKind } from "@/lib/salary-profiles";
+import { SALARY_KIND_LABEL, formatMoney, parseMoney, type RoleSalaryData, type RoleSalaryInput, type RoleSalaryKind, type SalaryComponentKind } from "@/lib/salary-profiles";
 
 // AT-54: 1Office "Cập nhật lương và phụ cấp lưu động": each row is a department + position, holding
 // periods (from / to / note) with salary and allowance items. The whole set is saved at once.
+// AT-49: the same editor for "Lương kiêm nhiệm", limited to the departments the employee holds concurrently.
+
+const KIND_TEXT: Record<RoleSalaryKind, string> = { mobile: "lưu động", concurrent: "kiêm nhiệm" };
 
 type LineDraft = { key: number; kind: SalaryComponentKind; componentId: string; amount: string };
 type PeriodDraft = { key: number; effectiveFrom: string; effectiveTo: string; note: string; lines: LineDraft[] };
@@ -42,10 +45,10 @@ function draftsOf(data: RoleSalaryData): GroupDraft[] {
 }
 
 // Drafts → API items. A row left completely empty is dropped; anything half filled is an error.
-function payloadOf(groups: GroupDraft[]): { ok: true; items: RoleSalaryInput[] } | { ok: false; error: string } {
+function payloadOf(groups: GroupDraft[], kindText: string): { ok: true; items: RoleSalaryInput[] } | { ok: false; error: string } {
   const items: RoleSalaryInput[] = [];
   for (const [index, group] of groups.entries()) {
-    const label = `Dòng lương lưu động ${index + 1}`;
+    const label = `Dòng lương ${kindText} ${index + 1}`;
     const periods = group.periods.filter((period) => period.effectiveFrom || period.effectiveTo || period.note.trim() || period.lines.some((line) => line.componentId || line.amount.trim()));
     if (!group.departmentId && !group.positionId && !periods.length) continue;
     if (!group.departmentId) return { ok: false, error: `${label}: chọn phòng ban.` };
@@ -67,7 +70,8 @@ function payloadOf(groups: GroupDraft[]): { ok: true; items: RoleSalaryInput[] }
   return { ok: true, items };
 }
 
-export function RoleSalaryDialog({ employeeId, onClose }: { employeeId: string; onClose: () => void }) {
+export function RoleSalaryDialog({ employeeId, kind, onClose }: { employeeId: string; kind: RoleSalaryKind; onClose: () => void }) {
+  const kindText = KIND_TEXT[kind];
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const [data, setData] = useState<RoleSalaryData | null>(null);
   const [groups, setGroups] = useState<GroupDraft[]>([]);
@@ -78,7 +82,7 @@ export function RoleSalaryDialog({ employeeId, onClose }: { employeeId: string; 
     const dialog = dialogRef.current;
     dialog?.showModal();
     let live = true;
-    void loadRoleSalariesAction(employeeId, "mobile").then((result) => {
+    void loadRoleSalariesAction(employeeId, kind).then((result) => {
       if (!live) return;
       if (!result.ok) return setError(result.error);
       setData(result.data);
@@ -88,9 +92,10 @@ export function RoleSalaryDialog({ employeeId, onClose }: { employeeId: string; 
       live = false;
       if (dialog?.open) dialog.close();
     };
-  }, [employeeId]);
+  }, [employeeId, kind]);
 
-  const canManage = data?.permissions.canManage ?? false;
+  const noRole = kind === "concurrent" && data?.hasConcurrentRole === false;
+  const canManage = (data?.permissions.canManage ?? false) && !noRole;
   const componentOptions = (kind: SalaryComponentKind) => (data?.options.components ?? [])
     .filter((component) => component.kind === kind)
     .map((component) => ({ value: component.id, label: component.name }));
@@ -104,21 +109,22 @@ export function RoleSalaryDialog({ employeeId, onClose }: { employeeId: string; 
     updatePeriod(groupKey, periodKey, (period) => ({ ...period, lines: period.lines.map((line) => (line.key === lineKey ? { ...line, ...change } : line)) }));
 
   const save = () => {
-    const payload = payloadOf(groups);
+    const payload = payloadOf(groups, kindText);
     if (!payload.ok) return setError(payload.error);
     setError(null);
     startSaving(async () => {
-      const result = await saveRoleSalariesAction(employeeId, "mobile", payload.items);
+      const result = await saveRoleSalariesAction(employeeId, kind, payload.items);
       if (!result.ok) return setError(result.error);
       onClose();
     });
   };
 
   return (
-    <ModalDialog className="salary-dialog role-salary-dialog" ref={dialogRef} title={canManage ? "Cập nhật lương và phụ cấp lưu động" : "Lương và phụ cấp lưu động"} onCloseRequest={onClose}>
+    <ModalDialog className="salary-dialog role-salary-dialog" ref={dialogRef} title={canManage ? `Cập nhật lương và phụ cấp ${kindText}` : `Lương và phụ cấp ${kindText}`} onCancel={onClose} onCloseRequest={onClose}>
       <div className="account-dialog-form salary-dialog-form">
         {!data && !error ? <p className="salary-dialog-hint">Đang tải...</p> : null}
-        {data && !canManage ? (
+        {noRole ? <p className="salary-dialog-hint">Nhân sự không có kiêm nhiệm</p> : null}
+        {data && !canManage && !noRole ? (
           data.items.length ? (
             <ul className="role-salary-list">
               {data.items.map((item) => (
@@ -130,25 +136,25 @@ export function RoleSalaryDialog({ employeeId, onClose }: { employeeId: string; 
                 </li>
               ))}
             </ul>
-          ) : <p className="salary-dialog-hint">Chưa cấu hình lương lưu động.</p>
+          ) : <p className="salary-dialog-hint">Chưa cấu hình lương {kindText}.</p>
         ) : null}
         {data && canManage ? (
           <>
             <div className="role-salary-notice" role="note">
               <strong>Lưu ý khi xóa dòng Lương &amp; Phụ cấp</strong>
               <ul>
-                <li>Xóa một giai đoạn thì bảng lương không còn lấy giai đoạn đó; ngày không thuộc giai đoạn nào có lương lưu động = 0 (khi cài đặt chấm công tắt “Tự động lấy lương lưu động bằng lương chính”).</li>
+                {kind === "mobile" ? <li>Xóa một giai đoạn thì bảng lương không còn lấy giai đoạn đó; ngày không thuộc giai đoạn nào có lương lưu động = 0 (khi cài đặt chấm công tắt “Tự động lấy lương lưu động bằng lương chính”).</li> : <li>Xóa một giai đoạn thì bảng lương lọc theo phòng ban kiêm nhiệm không còn lấy giai đoạn đó (ngày không thuộc giai đoạn nào có lương = 0, khi bật cài đặt “Lương theo phòng ban kiêm nhiệm”).</li>}
                 <li>Muốn ngừng áp dụng từ một ngày, nhập Đến ngày cho giai đoạn thay vì xóa, để giữ lịch sử.</li>
               </ul>
             </div>
             <div className="salary-editor role-salary-editor">
               {groups.map((group, groupIndex) => (
                 <fieldset className="role-salary-group" key={group.key}>
-                  <legend className="sr-only">Lương lưu động {groupIndex + 1}</legend>
+                  <legend className="sr-only">Lương {kindText} {groupIndex + 1}</legend>
                   <div className="role-salary-target">
                     <FormSelect ariaLabel="Chọn phòng ban" defaultValue={group.departmentId || undefined} menuLabel="Phòng ban" options={departmentOptions} placeholder="Chọn phòng ban" onValueChange={(value) => updateGroup(group.key, (item) => ({ ...item, departmentId: value }))} />
                     <FormSelect ariaLabel="Chọn vị trí" defaultValue={group.positionId || undefined} menuLabel="Vị trí" options={positionOptions} placeholder="Chọn vị trí" onValueChange={(value) => updateGroup(group.key, (item) => ({ ...item, positionId: value }))} />
-                    <button className="salary-editor-remove" type="button" aria-label={`Xóa lương lưu động ${groupIndex + 1}`} title="Xóa dòng lương lưu động" onClick={() => setGroups((list) => list.filter((item) => item.key !== group.key))}>
+                    <button className="salary-editor-remove" type="button" aria-label={`Xóa lương ${kindText} ${groupIndex + 1}`} title={`Xóa dòng lương ${kindText}`} onClick={() => setGroups((list) => list.filter((item) => item.key !== group.key))}>
                       <X size={18} weight="duotone" aria-hidden="true" />
                     </button>
                   </div>
@@ -204,7 +210,7 @@ export function RoleSalaryDialog({ employeeId, onClose }: { employeeId: string; 
               ))}
               <button className="role-salary-add" type="button" onClick={() => setGroups((list) => [...list, emptyGroup()])}>
                 <Plus size={14} weight="duotone" aria-hidden="true" />
-                Thêm lương lưu động
+                Thêm lương {kindText}
               </button>
             </div>
           </>
@@ -222,10 +228,10 @@ export function RoleSalaryDialog({ employeeId, onClose }: { employeeId: string; 
 export const OPEN_SALARY_HISTORY_EVENT = "helios:open-salary-history";
 
 // AT-54: the profile header's "Lương" button, a menu like 1Office: Lương chính (the salary history tab),
-// Lương kiêm nhiệm (AT-49, not yet) and Lương lưu động.
+// Lương kiêm nhiệm (AT-49) and Lương lưu động.
 export function ProfileSalaryMenu({ employeeId }: { employeeId: string }) {
   const [open, setOpen] = useState(false);
-  const [mobile, setMobile] = useState(false);
+  const [dialog, setDialog] = useState<RoleSalaryKind | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!open) return;
@@ -249,11 +255,11 @@ export function ProfileSalaryMenu({ employeeId }: { employeeId: string }) {
       {open ? (
         <div className="profile-salary-menu-list" role="menu">
           <Link role="menuitem" href={`/user?customMenu=employee-profile&employeeId=${encodeURIComponent(employeeId)}&tab=work`} onClick={() => { setOpen(false); window.setTimeout(() => window.dispatchEvent(new Event(OPEN_SALARY_HISTORY_EVENT)), 300); }}>Lương chính</Link>
-          <button role="menuitem" type="button" disabled>Lương kiêm nhiệm</button>
-          <button role="menuitem" type="button" onClick={() => { setOpen(false); setMobile(true); }}>Lương lưu động</button>
+          <button role="menuitem" type="button" onClick={() => { setOpen(false); setDialog("concurrent"); }}>Lương kiêm nhiệm</button>
+          <button role="menuitem" type="button" onClick={() => { setOpen(false); setDialog("mobile"); }}>Lương lưu động</button>
         </div>
       ) : null}
-      {mobile ? <RoleSalaryDialog employeeId={employeeId} onClose={() => setMobile(false)} /> : null}
+      {dialog ? <RoleSalaryDialog key={dialog} employeeId={employeeId} kind={dialog} onClose={() => setDialog(null)} /> : null}
     </div>
   );
 }

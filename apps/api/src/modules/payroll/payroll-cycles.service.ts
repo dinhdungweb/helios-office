@@ -37,7 +37,8 @@ const employeeExportColumns = [
 const payrollManage = "permission.payroll.manage";
 const payrollView = "permission.payroll.view";
 
-type Application = { departments: string[]; positions: string[]; restricted: boolean; source?: "attendance" };
+// departmentIds / positionIds (AT-49) are kept on new cycles only.
+type Application = { departments: string[]; positions: string[]; restricted: boolean; source?: "attendance"; departmentIds?: string[]; positionIds?: string[] };
 
 function applicationLabel(names: string[] | undefined, restricted: boolean | undefined) {
   if (!names) return null;
@@ -397,6 +398,8 @@ export class PayrollCyclesService {
             departments: departments.map(({ name }) => name),
             positions: positions.map(({ name }) => name),
             restricted: scope.level !== "company",
+            // AT-49: which departments the cycle is filtered to (concurrent salary).
+            departmentIds, positionIds,
             ...(fromAttendance && { source: "attendance" as const })
           };
           const { includeSecondaryEmployees } = await readPayrollSettings(tx);

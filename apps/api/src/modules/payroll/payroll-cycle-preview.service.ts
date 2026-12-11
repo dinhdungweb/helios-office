@@ -87,7 +87,7 @@ export class PayrollCyclePreviewService {
     const scope = await this.scopes.resolve(user, [payrollManage]);
       const cycle = await tx.payrollCycle.findUnique({
         where: { id, deletedAt: null },
-        select: { status: true, periodStart: true, periodEnd: true, pinnedTemplate: true }
+        select: { status: true, periodStart: true, periodEnd: true, pinnedTemplate: true, application: true }
       });
       if (!cycle) throw new NotFoundException("Không tìm thấy kỳ lương.");
       if (cycle.status !== "draft" || !cycle.pinnedTemplate) {
@@ -96,7 +96,7 @@ export class PayrollCyclePreviewService {
 
       const employee = await tx.employee.findFirst({
         where: { AND: [{ id: input.employeeId.trim() }, this.scopes.employeeWhere(scope)] },
-        select: { id: true, startDate: true, endDate: true }
+        select: { id: true, startDate: true, endDate: true, departmentId: true }
       });
       if (!employee) throw new NotFoundException("Không tìm thấy nhân sự trong phạm vi được phép.");
 
@@ -104,7 +104,7 @@ export class PayrollCyclePreviewService {
       const end = toDay(cycle.periodEnd);
       if (lockSource) await tx.$queryRaw`SELECT "month" FROM "AttendancePeriod" WHERE "month" IN (${Prisma.join(monthChunks(start, end).map(chunk => chunk.from.slice(0, 7)))}) FOR SHARE`;
       const sources = await this.lockedMonths(tx, start, end);
-      const policy = await tx.attendancePolicy.findUnique({ where: { id: "default" }, select: { timezone: true, mobileSalaryFromMain: true } });
+      const policy = await tx.attendancePolicy.findUnique({ where: { id: "default" }, select: { timezone: true, mobileSalaryFromMain: true, concurrentSalaryByDepartment: true, timesheetSplit: true } });
       if (!policy) throw new ConflictException("Chưa có chính sách chấm công.");
       const hired = localDate(employee.startDate.getTime(), policy.timezone);
       const left = employee.endDate ? localDate(employee.endDate.getTime(), policy.timezone) : end;
@@ -139,6 +139,20 @@ export class PayrollCyclePreviewService {
             ...(input.insuranceSalary != null && { INSURANCE_SALARY: input.insuranceSalary })
           }
         }];
+      // AT-49: a cycle filtered to a department the employee only holds concurrently pays its concurrent salary.
+      const cycleDepartments = (cycle.application as { departmentIds?: string[] } | null)?.departmentIds ?? [];
+      if (needsBasic && useProfiles && policy.concurrentSalaryByDepartment && policy.timesheetSplit.includes("department_position") &&
+        cycleDepartments.length && !cycleDepartments.includes(employee.departmentId)) {
+        const held = await tx.payrollSecondaryAssignment.findMany({
+          where: { employeeId: employee.id, departmentId: { in: cycleDepartments }, startsOn: { lte: dbDate(to) }, OR: [{ endsOn: null }, { endsOn: { gte: dbDate(from) } }] },
+          select: { departmentId: true }
+        });
+        if (held.length) {
+          for (const segment of segments) {
+            segment.systemValues.SALARY_TYPE_CB = (await this.roles.concurrentSalaryAt(tx, employee.id, held.map((row) => row.departmentId), segment.to)).toString();
+          }
+        }
+      }
       if (needsMobile) {
         if (!policy.mobileSalaryFromMain && !(await this.salaries.access(user, employee.id)).canView) {
           throw new ForbiddenException("Tài khoản cần quyền xem hồ sơ lương của nhân sự này để lấy lương lưu động.");

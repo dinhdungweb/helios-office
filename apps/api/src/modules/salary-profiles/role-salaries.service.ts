@@ -39,8 +39,12 @@ export class RoleSalariesService {
     if (!access.isSelf) await this.writeAudit(user, `role_salary.view`, employeeId, { kind });
     // Choices for the edit dialog (names only).
     const used = [...new Set(rows.flatMap((row) => row.lines.map((line) => line.componentId)))];
+    // AT-49: concurrent salaries only for the departments the employee holds a concurrent role in.
+    const concurrent = kind === "concurrent" ? await this.concurrentDepartmentIds(employeeId) : null;
     const [departments, positions, components] = access.canManage ? await Promise.all([
-      this.prisma.department.findMany({ where: { status: "active" }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+      this.prisma.department.findMany({
+        where: concurrent ? { id: { in: concurrent } } : { status: "active" }, select: { id: true, name: true }, orderBy: { name: "asc" }
+      }),
       this.prisma.jobPosition.findMany({ where: { status: JobCatalogStatus.active }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
       // Active items, and archived ones still on the employee's rows.
       this.prisma.salaryComponent.findMany({
@@ -50,6 +54,8 @@ export class RoleSalariesService {
     ]) : [[], [], []];
     return {
       permissions: access,
+      // 1Office: "Nhân sự không có kiêm nhiệm" when there is no concurrent role.
+      ...(concurrent && { hasConcurrentRole: concurrent.length > 0 }),
       options: { departments, positions, components },
       items: rows.map((row) => ({
         id: row.id,
@@ -78,6 +84,10 @@ export class RoleSalariesService {
     for (const item of items) {
       if (item.effectiveTo !== null && item.effectiveTo < item.effectiveFrom) throw new BadRequestException("Đến ngày phải sau hoặc bằng Từ ngày.");
       for (const line of item.lines) if (!Number.isSafeInteger(line.amount) || line.amount < 0) throw new BadRequestException("Số tiền phải là số nguyên không âm.");
+    }
+    if (kind === "concurrent") {
+      const allowed = new Set(await this.concurrentDepartmentIds(employeeId));
+      if (items.some((item) => !allowed.has(item.departmentId))) throw new BadRequestException("Chỉ nhập lương kiêm nhiệm cho phòng ban nhân sự đang kiêm nhiệm.");
     }
     const clash = overlappingPeriod(items);
     if (clash) throw new BadRequestException(`Các giai đoạn lương ${KIND_LABEL[kind]} cùng phòng ban, vị trí bị trùng (từ ${clash[1].effectiveFrom}).`);
@@ -123,6 +133,22 @@ export class RoleSalariesService {
   async mobileSalaryAt(tx: Prisma.TransactionClient, employeeId: string, onDay: string) {
     const rows = await tx.employeeRoleSalary.findMany({
       where: { employeeId, kind: "mobile", effectiveFrom: { lte: day(onDay) } },
+      select: { effectiveFrom: true, effectiveTo: true, lines: { where: { component: { kind: "salary" } }, select: { amount: true } } }
+    });
+    const row = roleSalaryAt(rows.map((item) => ({ ...item, effectiveFrom: iso(item.effectiveFrom)!, effectiveTo: iso(item.effectiveTo) })), onDay);
+    return row ? row.lines.reduce((total, line) => total + BigInt(this.pii.decryptAmount(line.amount, LINE_AMOUNT)), BigInt(0)) : BigInt(0);
+  }
+
+  // Departments of the employee's concurrent roles (PayrollSecondaryAssignment), any period.
+  private async concurrentDepartmentIds(employeeId: string) {
+    const rows = await this.prisma.payrollSecondaryAssignment.findMany({ where: { employeeId }, select: { departmentId: true } });
+    return [...new Set(rows.map((row) => row.departmentId))];
+  }
+
+  // Payroll (AT-49): the concurrent salary for a department in force on a day, or 0 when none is set.
+  async concurrentSalaryAt(tx: Prisma.TransactionClient, employeeId: string, departmentIds: string[], onDay: string) {
+    const rows = await tx.employeeRoleSalary.findMany({
+      where: { employeeId, kind: "concurrent", departmentId: { in: departmentIds }, effectiveFrom: { lte: day(onDay) } },
       select: { effectiveFrom: true, effectiveTo: true, lines: { where: { component: { kind: "salary" } }, select: { amount: true } } }
     });
     const row = roleSalaryAt(rows.map((item) => ({ ...item, effectiveFrom: iso(item.effectiveFrom)!, effectiveTo: iso(item.effectiveTo) })), onDay);

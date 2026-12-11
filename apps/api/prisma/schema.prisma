@@ -753,6 +753,9 @@ model AttendancePolicy {
   // AT-56 "Đơn xin nghỉ Không lương vào ngày lễ thì sẽ không ghi nhận công lễ": unpaid leave covering
   // the whole shift on a holiday replaces the holiday credit (part-shift or paid leave keeps it).
   unpaidLeaveCancelsHoliday    Boolean              @default(false)
+  // AT-49 "Lương theo phòng ban kiêm nhiệm": on a payroll cycle filtered to a concurrent department
+  // (and with "Tách dòng" by department / position), the basic salary is the concurrent salary.
+  concurrentSalaryByDepartment Boolean              @default(false)
   updatedAt                    DateTime             @updatedAt
 }
 

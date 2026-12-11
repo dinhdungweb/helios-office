@@ -532,6 +532,14 @@ export function AttendancePolicyBoard({ data, reminderRuns = [], checkIn = null 
           <Row label="Quyền được tạo mới Quản lý ngày nghỉ" hint="Chỉ những người có quyền quản lý chấm công tương ứng mới được tạo mới Quản lý ngày nghỉ. Bỏ trống thì ai có quyền Tạo mới đều tạo được.">
             <MultiChoice emptyLabel="Chọn quyền tạo" label="Quyền được tạo mới Quản lý ngày nghỉ" options={HOLIDAY_CREATE_OPTIONS} value={policy.holidayCreateScopes ?? []} onChange={(value) => set("holidayCreateScopes", value)} />
           </Row>
+          <Row label="Lương theo phòng ban kiêm nhiệm" hint="Khi bật cài đặt này, nhân sự kiêm nhiệm sẽ được tính lương và phụ cấp của chính phòng ban/vị trí kiêm nhiệm trên bảng công lọc theo phòng ban đó, thay vì lấy lương phòng ban chính. Cài đặt chỉ có hiệu lực khi bật “Tách dòng chấm công theo vị trí, phòng ban”.">
+            <FormSwitch
+              checked={policy.concurrentSalaryByDepartment ?? false}
+              className="system-settings-switch"
+              label={<span className="sr-only">Lương theo phòng ban kiêm nhiệm</span>}
+              onChange={(event) => set("concurrentSalaryByDepartment", event.target.checked)}
+            />
+          </Row>
           <div className="system-settings-row policy-row-with-sub">
             <div>
               <span className="system-settings-label">Chốt đơn từ</span>

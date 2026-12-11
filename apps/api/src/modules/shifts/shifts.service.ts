@@ -12,7 +12,7 @@ const POLICY_ID = "default";
 const NON_FIGURE_FIELDS = new Set([
   "missingPunchReminder", "missingPunchReminderTime", "shiftEditWindowDays", "shiftCreateAheadDays",
   "attendanceCodeSource", "personalTimesheetMonths", "advanceWorkdays", "holidayCreateScopes", "timeFormat",
-  "mobileSalaryFromMain"
+  "mobileSalaryFromMain", "concurrentSalaryByDepartment"
 ]);
 
 const SHIFT_USAGE = {

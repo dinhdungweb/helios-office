@@ -55,6 +55,7 @@ function setup(periods = lockedPeriods, days = [day("0.10", "0.30", 45), day("0.
       { id: "replaced", effectiveFrom: new Date("2026-02-01"), effectiveTo: new Date("2026-01-31"), lines: [{ amount: "999" }] },
       { id: "previous", effectiveFrom: new Date("2026-01-01"), effectiveTo: new Date("2026-01-31"), lines: [{ amount: "100" }] }
     ]) },
+    payrollSecondaryAssignment: { findMany: jest.fn().mockResolvedValue([]) },
     auditLog: { create: jest.fn() }
   };
   const prisma = { $transaction: jest.fn(async (work: (transaction: typeof tx) => unknown) => work(tx)) };
@@ -62,7 +63,7 @@ function setup(periods = lockedPeriods, days = [day("0.10", "0.30", 45), day("0.
   const scopes = { resolve: jest.fn(), employeeWhere: jest.fn().mockReturnValue({ departmentId: "department" }) };
   const salaryAccess = { access: jest.fn().mockResolvedValue({ canView: true }) };
   const pii = { decryptAmount: jest.fn((value: string) => Number(value)) };
-  const roles = { mobileSalaryAt: jest.fn().mockResolvedValue(BigInt(0)) };
+  const roles = { mobileSalaryAt: jest.fn().mockResolvedValue(BigInt(0)), concurrentSalaryAt: jest.fn().mockResolvedValue(BigInt(0)) };
   return {
     tx, cycle, salaryAccess, pii, roles,
     service: new PayrollCyclePreviewService(
@@ -168,5 +169,33 @@ describe("AT-54 Lương lưu động (SALARY_TYPE_LD)", () => {
     const set = await service.preview(user, "cycle", input);
     expect(set.result.totals.KET_QUA).toBe("90");
     expect(roles.mobileSalaryAt).toHaveBeenCalledWith(tx, "employee", "2026-02-01");
+  });
+});
+
+describe("AT-49 Lương theo phòng ban kiêm nhiệm", () => {
+  const on = { timezone: "Asia/Ho_Chi_Minh", mobileSalaryFromMain: true, concurrentSalaryByDepartment: true, timesheetSplit: ["department_position"] };
+  function concurrentSetup() {
+    const context = setup();
+    context.cycle.pinnedTemplate.columns = profileColumns;
+    Object.assign(context.cycle, { application: { departments: ["Kho"], positions: [], restricted: false, departmentIds: ["kho"] } });
+    context.tx.employee.findFirst.mockResolvedValue({ id: "employee", startDate: new Date("2026-01-30T17:00:00Z"), endDate: new Date("2026-01-31T17:00:00Z"), departmentId: "main" });
+    context.tx.payrollSecondaryAssignment.findMany.mockResolvedValue([{ departmentId: "kho" }]);
+    context.roles.concurrentSalaryAt.mockResolvedValue(BigInt(500));
+    return context;
+  }
+  it("pays the concurrent salary on a cycle filtered to the concurrent department", async () => {
+    const { service, tx, roles } = concurrentSetup();
+    tx.attendancePolicy.findUnique.mockResolvedValue(on);
+    const preview = await service.preview(user, "cycle", input);
+    expect(preview.result.segments.map(({ BASIC }) => BASIC)).toEqual(["500", "500"]);
+    expect(roles.concurrentSalaryAt).toHaveBeenCalledWith(tx, "employee", ["kho"], "2026-02-01");
+  });
+  it("keeps the main salary when off or without the department split", async () => {
+    const { service, tx, roles } = concurrentSetup();
+    tx.attendancePolicy.findUnique.mockResolvedValue({ ...on, concurrentSalaryByDepartment: false });
+    expect((await service.preview(user, "cycle", input)).result.segments.map(({ BASIC }) => BASIC)).toEqual(["100", "200"]);
+    tx.attendancePolicy.findUnique.mockResolvedValue({ ...on, timesheetSplit: [] });
+    expect((await service.preview(user, "cycle", input)).result.segments.map(({ BASIC }) => BASIC)).toEqual(["100", "200"]);
+    expect(roles.concurrentSalaryAt).not.toHaveBeenCalled();
   });
 });

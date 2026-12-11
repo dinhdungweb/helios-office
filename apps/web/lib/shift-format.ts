@@ -91,6 +91,8 @@ export type AttendancePolicy = {
   leaveOverridesBusinessTrip?: boolean;
   // AT-56 Đơn xin nghỉ Không lương vào ngày lễ thì sẽ không ghi nhận công lễ.
   unpaidLeaveCancelsHoliday?: boolean;
+  // AT-49 Lương theo phòng ban kiêm nhiệm.
+  concurrentSalaryByDepartment?: boolean;
   timesheetDisplay: "total_units" | "total_hours" | "total_minutes" | "shift_units" | "shift_hours" | "shift_minutes";
   requestsLockMode: "manual" | "auto";
   requestsLockAfterDays: number;

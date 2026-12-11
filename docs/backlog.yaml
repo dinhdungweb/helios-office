@@ -1061,9 +1061,9 @@ modules:
         title: Lương theo phòng ban kiêm nhiệm
         phase: 9
         ui: /user/attendance/settings/timekeeping
-        status: todo
-        note: "Chờ 10/12: Helios chưa có lương/phụ cấp riêng cho bản ghi kiêm nhiệm (PayrollSecondaryAssignment chỉ có phòng ban + ngày), Trial chưa tìm thấy nơi nhập lương kiêm nhiệm (Quyết định, hồ sơ Công việc / Lương & Phụ cấp không có); chờ người dùng chỉ chỗ trên Trial. Trial Cài đặt → Chấm công (đối chiếu 10/12, làm sau bước 5). Trial: khi bật, nhân sự kiêm nhiệm được tính lương và phụ cấp của phòng ban/vị trí kiêm nhiệm trên bảng công lọc theo phòng ban đó thay vì lương phòng ban chính; chỉ hiệu lực khi bật Tách dòng theo vị trí, phòng ban."
-        depends: [AT-41]
+        status: done
+        note: "Trial Cài đặt → Chấm công (đối chiếu 11/12; mặc định TẮT) + Hồ sơ nhân sự → $ Lương → Lương kiêm nhiệm (nhân sự không kiêm nhiệm: 'Nhân sự không có kiêm nhiệm'). Đã làm: AttendancePolicy.concurrentSalaryByDepartment; EmployeeRoleSalary kind concurrent dùng chung API role-salaries (AT-54), chỉ chọn/lưu được phòng ban đang kiêm nhiệm (PayrollSecondaryAssignment); kỳ lương mới lưu departmentIds/positionIds trong application; khi bật + Tách dòng theo vị trí, phòng ban + kỳ lọc theo phòng ban không chứa phòng ban chính mà nhân sự kiêm nhiệm ở đó trong kỳ thì SALARY_TYPE_CB từng giai đoạn = lương kiêm nhiệm hiệu lực cuối giai đoạn (không có = 0). QA 11/12: không kiêm nhiệm → thông báo như Trial; thêm kiêm nhiệm Kho vận tạm → chỉ hiện Kho vận, lưu Lương cơ bản 6.000.000 từ 01/12/2026 (DB mã hoá, audit không số tiền), mở lại đúng, xoá → 0 bản ghi; bật/tắt cài đặt lưu đúng. Đã dọn dữ liệu QA."
+        depends: [AT-41, AT-54]
       - id: AT-50
         title: Định dạng thời gian hiển thị trên bảng chấm công (12/24 giờ)
         phase: 9
@@ -1098,7 +1098,7 @@ modules:
         ui: /user/attendance/settings/timekeeping
         api: ["GET /employees/:id/role-salaries/:kind", "PUT /employees/:id/role-salaries/:kind"]
         status: done
-        note: "Trial Cài đặt → Chấm công (mặc định BẬT) + Hồ sơ nhân sự → $ Lương → Lương lưu động (đối chiếu 11/12: dòng Phòng ban + Vị trí, giai đoạn Từ/Đến ngày + Ghi chú, khoản Lương/Phụ cấp + hình thức + số tiền; Thêm điều chỉnh lương / Thêm lương lưu động). Đã làm: EmployeeRoleSalary(kind mobile) mã hoá số tiền, API GET/PUT theo quyền lương + audit không ghi số tiền, nút Lương ở đầu hồ sơ thành menu như Trial (Lương chính → tab Lịch sử lương, Lương kiêm nhiệm chờ AT-49, Lương lưu động → hộp thoại), cài đặt mobileSalaryFromMain, từ khoá bảng lương SALARY_TYPE_LD (bật = lương cơ bản từng giai đoạn; tắt = khoản lương của giai đoạn lưu động hiệu lực cuối giai đoạn lương, không có = 0). Chưa tách theo phòng ban hỗ trợ của từng ca lưu động. QA 11/12: lưu Kho vận · Operations Coordinator từ 01/12/2026, Lương cơ bản 7.000.000 (DB mã hoá, audit không số tiền), mở lại đúng, xoá dòng → 0 bản ghi; dòng cài đặt mặc định bật."
+        note: "Trial Cài đặt → Chấm công (mặc định BẬT) + Hồ sơ nhân sự → $ Lương → Lương lưu động (đối chiếu 11/12: dòng Phòng ban + Vị trí, giai đoạn Từ/Đến ngày + Ghi chú, khoản Lương/Phụ cấp + hình thức + số tiền; Thêm điều chỉnh lương / Thêm lương lưu động). Đã làm: EmployeeRoleSalary(kind mobile) mã hoá số tiền, API GET/PUT theo quyền lương + audit không ghi số tiền, nút Lương ở đầu hồ sơ thành menu như Trial (Lương chính → tab Lịch sử lương, Lương kiêm nhiệm → AT-49, Lương lưu động → hộp thoại), cài đặt mobileSalaryFromMain, từ khoá bảng lương SALARY_TYPE_LD (bật = lương cơ bản từng giai đoạn; tắt = khoản lương của giai đoạn lưu động hiệu lực cuối giai đoạn lương, không có = 0). Chưa tách theo phòng ban hỗ trợ của từng ca lưu động. QA 11/12: lưu Kho vận · Operations Coordinator từ 01/12/2026, Lương cơ bản 7.000.000 (DB mã hoá, audit không số tiền), mở lại đúng, xoá dòng → 0 bản ghi; dòng cài đặt mặc định bật."
         depends: [AT-41]
       - id: AT-55
         title: Ưu tiên tính theo đơn xin nghỉ khi trùng ngày với đơn công tác

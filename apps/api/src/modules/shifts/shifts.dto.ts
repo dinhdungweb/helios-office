@@ -474,4 +474,9 @@ export class UpdateAttendancePolicyDto {
   @IsOptional()
   @IsBoolean()
   unpaidLeaveCancelsHoliday?: boolean;
+
+  @ApiPropertyOptional({ description: "Payroll of a concurrent department uses the concurrent salary" })
+  @IsOptional()
+  @IsBoolean()
+  concurrentSalaryByDepartment?: boolean;
 }

@@ -78,6 +78,8 @@ export type RoleSalaryData = {
   permissions: { isSelf: boolean; canView: boolean; canManage: boolean };
   options: { departments: { id: string; name: string }[]; positions: { id: string; name: string }[]; components: { id: string; name: string; kind: SalaryComponentKind }[] };
   items: RoleSalaryItem[];
+  /** AT-49: concurrent kind only — false when the employee holds no concurrent department. */
+  hasConcurrentRole?: boolean;
 };
 export type RoleSalaryInput = {
   departmentId: string;
