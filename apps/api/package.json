@@ -17,6 +17,7 @@
     "attendance:recalculate": "ts-node scripts/recalculate-attendance.ts",
     "migrate:profile-data": "ts-node scripts/migrate-profile-data.ts",
     "pii:rotate": "ts-node scripts/rotate-pii.ts",
+    "pii:protect-attendance-filters": "ts-node scripts/protect-attendance-filters.ts",
     "test:e2e": "jest --config test/jest-e2e.json --runInBand"
   },
   "dependencies": {

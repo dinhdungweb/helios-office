@@ -9,7 +9,7 @@ import type { PiiCipherService, PiiField } from "./pii-cipher.service";
 
 type JsonPath = readonly string[];
 type JsonTarget = { path: JsonPath; field: PiiField };
-type Target = PiiField & { json?: JsonTarget[]; requestType?: string };
+type Target = PiiField & { json?: JsonTarget[]; requestType?: string; envelope?:boolean };
 
 const targets: Target[] = [
   ...Object.values(RECORD_PII_FIELDS),
@@ -32,7 +32,8 @@ const targets: Target[] = [
     { path: ["items", "*", "salary", "lines", "*", "amount"], field: DECISION_AMOUNT },
     { path: ["items", "*", "salary", "insuranceSalary"], field: DECISION_AMOUNT }
   ] },
-  { table: "EmployeeField", column: "definition" }
+  { table: "EmployeeField", column: "definition" },
+  {table:"AttendanceTemplate",column:"criteriaGroups",envelope:true,json:[{path:["sealed"],field:{table:"AttendanceTemplate",column:"criteriaGroups"}}]}
 ];
 
 function mapAt(value: Prisma.JsonValue, path: JsonPath, transform: (value: Prisma.JsonValue) => Prisma.JsonValue): Prisma.JsonValue {
@@ -60,7 +61,7 @@ export async function rotatePii(prisma: Pick<PrismaClient, "$queryRaw" | "$execu
     // The identifiers are exclusively the fixed field names above. Cursor, type and values are bound parameters.
     const table = Prisma.raw(`"${target.table}"`);
     const column = Prisma.raw(`"${target.column}"`);
-    const restrict = target.requestType ? Prisma.sql`AND "type" = ${target.requestType}` : Prisma.empty;
+    const restrict = target.requestType ? Prisma.sql`AND "type" = ${target.requestType}` : target.envelope?Prisma.sql`AND jsonb_typeof(${column}) = 'object' AND ${column} ? 'sealed'`:Prisma.empty;
     let cursor: string | null = null;
     for (;;) {
       const after = cursor === null ? Prisma.empty : Prisma.sql`AND "id" > ${cursor}`;

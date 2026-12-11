@@ -12,6 +12,7 @@ const REF=new RegExp(`^${UUID}(?:/${UUID})?$`,"i");
 export const isEmployeeFieldRef=(value:unknown):value is string=>typeof value==="string"&&(REF.test(value)||isEmployeeBuiltinFilterRef(value));
 export const customConditionRef=(condition:Condition)=>condition.field==="customField"?condition.ids?.[0]:condition.field==="currentDate"&&condition.ids?.[0]?.startsWith("custom:")?condition.ids[0].slice(7):null;
 export function usesEmployeeFieldFilters(groups:unknown):boolean{
+ if(groups&&typeof groups==="object"&&!Array.isArray(groups)&&"sealed" in groups)return true;
  return Array.isArray(groups)&&groups.some(group=>Array.isArray(group?.conditions)&&group.conditions.some((condition:Condition)=>condition?.field==="customField"||condition?.field==="currentDate"&&condition.ids?.[0]?.startsWith("custom:")));
 }
 function kindOf(field:EmployeeFieldDefinition):EmployeeFieldFilterKind{

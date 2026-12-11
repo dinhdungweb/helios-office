@@ -9,6 +9,7 @@ import { BadRequestException,ConflictException, ForbiddenException, Injectable, 
 import { Prisma } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
+import {readEmployeeFilterCriteria,sealEmployeeFilterCriteria,redactEmployeeFilterCriteria} from "../employee-fields/employee-filter-criteria";
 import type {ResolvedScope} from "../../common/data-scope/data-scope.types";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { pageArgs, paginated, sortArgs } from "../../common/pagination/list-query";
@@ -62,7 +63,7 @@ export class AttendanceTemplateService {
       this.prisma.attendanceTemplate.count({where:{AND:[base,{active:true}]}}),this.prisma.attendanceTemplate.count({where:{AND:[base,{active:false}]}})
     ]);
     const accounts = await this.prisma.userAccount.findMany({where:{id:{in:[...new Set(items.map(x=>x.createdById))]}},select:{id:true,employee:{select:{fullName:true}}}});
-    return {...paginated(items.map(x=>({...x,creatorName:accounts.find(a=>a.id===x.createdById)?.employee?.fullName ?? "—"})),total,query),counts:{active,inactive,all:active+inactive}};
+    return {...paginated(items.map(x=>({...x,criteriaGroups:readEmployeeFilterCriteria(x.criteriaGroups,this.pii) as Prisma.JsonValue,creatorName:accounts.find(a=>a.id===x.createdById)?.employee?.fullName ?? "—"})),total,query),counts:{active,inactive,all:active+inactive}};
   }
   async options(user: AuthenticatedUser) {
     const scope = await this.scopes.resolve(user,[ATTENDANCE_SETUP_PERMISSION]);
@@ -98,7 +99,7 @@ export class AttendanceTemplateService {
     const row=await this.prisma.attendanceTemplate.findFirst({where:{AND:[{id},visibleAttendanceTemplates(user,hrAccess,await canReadEmployeeCustomFields(this.scopes,user))]}});
     if (!row||!hrAccess&&(row.hrFilters||usesTemplateHrFilters(row.criteriaGroups))) throw new NotFoundException("Không tìm thấy mẫu bảng công.");
     if (write && user.account?.adminRole!=="system_admin" && row.createdById!==user.account?.id) throw new ForbiddenException("Chỉ người tạo hoặc quản trị hệ thống được sửa mẫu.");
-    return {...row,description:cleanTemplateNote(row.description),reportNote:cleanTemplateNote(row.reportNote)};
+    return {...row,criteriaGroups:readEmployeeFilterCriteria(row.criteriaGroups,this.pii) as Prisma.JsonValue,description:cleanTemplateNote(row.description),reportNote:cleanTemplateNote(row.reportNote)};
   }
   private async validate(user:AuthenticatedUser,input:AttendanceTemplateDto) {
     const name=input.name.trim(),effectiveFrom=parseAutomaticDate(input.effectiveFrom),effectiveTo=parseAutomaticDate(input.effectiveTo);
@@ -140,7 +141,7 @@ export class AttendanceTemplateService {
     return {...input,customFilters:input.subjectMode==="criteria"&&usesEmployeeFieldFilters(criteriaGroups),hrFilters:input.subjectMode==="criteria"&&usesTemplateHrFilters(criteriaGroups),description:cleanTemplateNote(input.description),reportNote:cleanTemplateNote(input.reportNote),name,effectiveFrom,effectiveTo,splitMode:splitModes[0]??"none",splitModes,criteriaGroups:(input.subjectMode==="criteria"?criteriaGroups:[]) as Prisma.InputJsonValue,employeeIds:input.subjectMode==="list"?[...new Set(input.employeeIds)]:[],departmentIds:input.subjectMode==="criteria"?[...new Set(input.departmentIds)]:[],positionIds:input.subjectMode==="criteria"?[...new Set(input.positionIds)]:[],jobTitleIds:input.subjectMode==="criteria"?[...new Set(input.jobTitleIds)]:[],viewerIds,viewerRules:viewerRules as Prisma.InputJsonValue,displayColumns:[...new Set(input.displayColumns??[])],includeSecondary:input.includeSecondary??false,calculationFrom:input.calculationFrom??null,formulaRows:(input.formulaRows??[]).map(row=>({...row})) as Prisma.InputJsonValue,standardRules:standardRules.map(rule=>({...rule})) as Prisma.InputJsonValue};
   }
   private auditData(user:AuthenticatedUser,action:string,id:string,before:unknown,after:unknown) {
-    const json=(value:unknown)=>value==null?Prisma.DbNull:JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
+    const json=(value:unknown)=>value==null?Prisma.DbNull:JSON.parse(JSON.stringify(redactEmployeeFilterCriteria(value))) as Prisma.InputJsonValue;
     return {...this.audit.contextFields(),actorId:user.account?.employeeId??null,action,entityType:"AttendanceTemplate",entityId:id,beforeValue:json(before),afterValue:json(after)};
   }
   async create(user:AuthenticatedUser,input:AttendanceTemplateDto) {
@@ -148,12 +149,12 @@ export class AttendanceTemplateService {
     if(!user.account)throw new ForbiddenException();
     const saved=await this.prisma.$transaction(async tx=>{
       await this.customFields?.lockFilters(tx,input.criteriaGroups?.flatMap(group=>group.conditions)??[]);
-      const row=await tx.attendanceTemplate.create({data:{...data,createdById:user.account!.id}});
+      const row=await tx.attendanceTemplate.create({data:{...data,criteriaGroups:sealEmployeeFilterCriteria(data.criteriaGroups,this.pii),createdById:user.account!.id}});
       await tx.auditLog.create({data:this.auditData(user,"attendance_template.create",row.id,null,row)});
       return row;
     });
     await this.queueTemplateRecalc(user,saved);
-    return saved;
+    return {...saved,criteriaGroups:readEmployeeFilterCriteria(saved.criteriaGroups,this.pii) as Prisma.JsonValue};
   }
   async update(user:AuthenticatedUser,id:string,input:AttendanceTemplateDto) {
     const before=await this.existing(user,id,true);
@@ -161,12 +162,12 @@ export class AttendanceTemplateService {
     const saved=await this.prisma.$transaction(async tx=>{
       await this.assertConfigurationOpen(id,tx);
       await this.customFields?.lockFilters(tx,(data.criteriaGroups as unknown as {conditions:import("./attendance-template-filters").TemplateFilterCondition[]}[]).flatMap(group=>group.conditions));
-      const row=await tx.attendanceTemplate.update({where:{id,updatedAt:before.updatedAt},data});
+      const row=await tx.attendanceTemplate.update({where:{id,updatedAt:before.updatedAt},data:{...data,criteriaGroups:sealEmployeeFilterCriteria(data.criteriaGroups,this.pii)}});
       await tx.auditLog.create({data:this.auditData(user,"attendance_template.update",id,before,row)});
       return row;
     },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
     await this.queueTemplateRecalc(user,saved);
-    return saved;
+    return {...saved,criteriaGroups:readEmployeeFilterCriteria(saved.criteriaGroups,this.pii) as Prisma.JsonValue};
   }
   private async queueTemplateRecalc(user:AuthenticatedUser,template:Prisma.AttendanceTemplateGetPayload<Record<string,never>>){
     try{
@@ -421,6 +422,6 @@ export class AttendanceTemplateService {
     const expected=last<from?0:people.reduce((sum,employee)=>{const start=[from,localDate(employee.startDate.getTime(),timezone)].sort()[1],end=employee.endDate?[last,localDate(employee.endDate.getTime(),timezone)].sort()[0]:last;return sum+(end>=start?datesBetween(start,end).length:0);},0);
     const pending=await this.prisma.attendanceRecalcJob.count({where:{status:{in:["queued","running"]},from:{lte:new Date(to)},to:{gte:new Date(from)}}});
     const progress=calculationProgress(expected,results.filter(row=>row.workDate.toISOString().slice(0,10)<=last).length,pending>0);
-    return {...paginated(rows,total,query),template,display,personalDisplay,formulaColumns,from,to,today,dates,progress};
+    return {...paginated(rows,total,query),template:{...template,criteriaGroups:[]},display,personalDisplay,formulaColumns,from,to,today,dates,progress};
   }
 }

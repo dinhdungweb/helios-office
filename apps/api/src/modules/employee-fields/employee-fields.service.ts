@@ -1,4 +1,5 @@
 import {normalizePiiNumber} from "../../common/pii/pii-cipher.service";
+import {readEmployeeFilterCriteria} from "./employee-filter-criteria";
 import {EMPLOYEE_BUILTIN_FILTERS,employeeBuiltinCatalog,employeeBuiltinFilterKey,employeeBuiltinFilterDefinitions,employeeBuiltinOptionValue,employeeBuiltinPiiNumber,type EmployeeBuiltinFilterKey} from "./employee-builtin-filters";
 import {loadEmployeeBuiltinValues,employeeBuiltinCatalogValues} from "./employee-builtin-filter-values";
 import {BadRequestException,ConflictException,ForbiddenException,Injectable,NotFoundException} from "@nestjs/common";
@@ -31,6 +32,7 @@ export class EmployeeFieldsService {
  private async reader(user:AuthenticatedUser){
   if(!await canReadEmployeeCustomFields(this.scopes,user))throw new ForbiddenException("Cần quyền đọc nhân sự và hồ sơ nhạy cảm trên toàn công ty.");
  }
+ readCriteria(raw:unknown){return readEmployeeFilterCriteria(raw,this.pii);}
  decode(row:EmployeeField):EmployeeFieldView{
   const definition=normalizeEmployeeField(JSON.parse(this.pii.decrypt(row.definition,definitionKey)));
   return {...definition,id:row.id,active:row.active,version:row.version,createdAt:row.createdAt.toISOString(),updatedAt:row.updatedAt.toISOString()};
@@ -121,14 +123,14 @@ export class EmployeeFieldsService {
    if(JSON.stringify(employeeFieldStorageShape(old))!==JSON.stringify(employeeFieldStorageShape(definition))){
     const usedValues=await tx.employeeCustomFieldValue.count({where:{fieldId:id}});
     const templates=await tx.attendanceTemplate.findMany({where:{customFilters:true},select:{criteriaGroups:true}});
-    const usedFilter=templates.some(template=>Array.isArray(template.criteriaGroups)&&template.criteriaGroups.some(group=>{
+    const usedFilter=templates.some(template=>{const criteria=this.readCriteria(template.criteriaGroups);return Array.isArray(criteria)&&criteria.some(group=>{
      if(!group||typeof group!=="object"||Array.isArray(group)||!Array.isArray(group.conditions))return false;
-     return group.conditions.some(condition=>{
+     return group.conditions.some((condition:Prisma.JsonValue)=>{
       if(!condition||typeof condition!=="object"||Array.isArray(condition)||!Array.isArray(condition.ids))return false;
       const ref=condition.field==="customField"?condition.ids[0]:condition.field==="currentDate"&&typeof condition.ids[0]==="string"&&condition.ids[0].startsWith("custom:")?condition.ids[0].slice(7):null;
       return typeof ref==="string"&&(ref===id||ref.startsWith(id+"/"));
      });
-    }));
+    });});
     if(usedValues||usedFilter)throw new ConflictException("Trường đang có dữ liệu hoặc được dùng trong mẫu bảng công; không đổi kiểu, lựa chọn thực hoặc cấu trúc. Có thể sửa nhãn và thứ tự.");
    }
    const row=await tx.employeeField.update({where:{id},data:{name:definition.name,type:definition.type,sortOrder:definition.sortOrder,definition:this.pii.encrypt(JSON.stringify(definition),definitionKey),active:dto.active,version:{increment:1},updatedById:user.account!.id}});

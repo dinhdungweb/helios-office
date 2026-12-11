@@ -8,6 +8,17 @@ const old = "test first key";
 const current = "test new key";
 const taxField = { table: "Employee", column: "taxCode" };
 
+it("rotates protected attendance conditions in their JSON envelope while retaining CAS and query structure",async()=>{
+ const {first,next,prisma,query,execute}=setup(),field={table:"AttendanceTemplate",column:"criteriaGroups"};
+ const plain='[{"conditions":[{"field":"customField","operator":"eq","ids":["builtin:nationalId","PRIVATE_QA"]}]}]';
+ const value={sealed:first.encrypt(plain,field)};
+ query.mockImplementation(async(sql:Prisma.Sql)=>sql.sql.includes('FROM "AttendanceTemplate"')&&!sql.sql.includes('"id" >')?[{id:"t",value}] as never:[]);
+ expect(await rotatePii(prisma,next,true)).toEqual({checked:1,changed:1,concurrent:0});
+ const sql=execute.mock.calls[0][0],replacement=JSON.parse(String(sql.values[0]));
+ expect(next.decrypt(replacement.sealed,field)).toBe(plain);expect(next.needsRotation(replacement.sealed)).toBe(false);
+ expect(sql.values.slice(1)).toEqual(["t",JSON.stringify(value)]);expect(sql.sql).toContain("jsonb_typeof");expect(sql.sql).not.toContain('"updatedAt"');
+});
+
 function setup() {
   const first = new PiiCipherService(new ConfigService({ PII_ENCRYPTION_KEY: old, PII_INDEX_KEY: "index" }));
   const next = new PiiCipherService(new ConfigService({ PII_ENCRYPTION_KEY: current, PII_ENCRYPTION_KEYS_OLD: old, PII_INDEX_KEY: "index" }));

@@ -47,7 +47,7 @@ export class AttendanceTemplatePeriodService{
       formulaValues:Object.fromEntries(Object.entries(row.formulaValues??{}).filter(([key])=>columnKeys.has("MONTH!"+key))),
       cells:row.cells.map(cell=>({...cell,formulaValues:cell.formulaValues?Object.fromEntries(Object.entries(cell.formulaValues).filter(([key])=>key==="CAL_WORKDAY"||columnKeys.has(key))):null}))
     }));
-    return {...snapshot,template:{...snapshot.template,description:cleanTemplateNote(snapshot.template.description),reportNote:cleanTemplateNote(snapshot.template.reportNote)},...paginated(items,ids.length,query),formulaColumns:snapshot.formulaColumns.filter(column=>columnKeys.has(column.scope+"!"+column.key)),period:templatePeriodState(period)};
+    return {...snapshot,template:{...snapshot.template,criteriaGroups:[],description:cleanTemplateNote(snapshot.template.description),reportNote:cleanTemplateNote(snapshot.template.reportNote)},...paginated(items,ids.length,query),formulaColumns:snapshot.formulaColumns.filter(column=>columnKeys.has(column.scope+"!"+column.key)),period:templatePeriodState(period)};
   }
 
   async change(user:AuthenticatedUser,id:string,input:AttendanceTemplatePeriodDto){

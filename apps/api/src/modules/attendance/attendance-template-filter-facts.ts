@@ -65,6 +65,10 @@ export function templateFactMatches(facts:TemplateFilterFacts,condition:Template
  return condition.operator==="in"?match:!match;
 }
 export async function loadTemplateSubjects(prisma:PrismaService,subject:TemplateSubjects&{includeSecondary?:boolean},from:string,to:string,candidateIds?:string[],customFields?:EmployeeFieldsService):Promise<Prisma.EmployeeWhereInput>{
+ if(subject.criteriaGroups&&typeof subject.criteriaGroups==="object"&&!Array.isArray(subject.criteriaGroups)){
+  if(!customFields)throw new BadRequestException("Chưa có nguồn giải mã điều kiện bảng công.");
+  subject={...subject,criteriaGroups:customFields.readCriteria(subject.criteriaGroups)};
+ }
  const groups=subject.criteriaGroups as {conditions:TemplateFilterCondition[]}[]|undefined;
  if(subject.subjectMode!=="criteria"||!Array.isArray(groups)||!groups.some(group=>Array.isArray(group?.conditions)&&group.conditions.some(condition=>condition&&(isFact(condition.field)||customConditionRef(condition)))))return attendanceTemplateSubjectsForPeriod(subject,from,to);
  if(groups.some(group=>!Array.isArray(group?.conditions)||!group.conditions.length||group.conditions.some(condition=>!validTemplateFilter(condition))))return {id:{in:[]}};
