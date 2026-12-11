@@ -17,6 +17,7 @@ import { AttendancePeriodService } from "./attendance-period.service";
 import { StandardWorkdayService } from "./standard-workdays.service";
 import type { TimesheetQueryDto } from "./attendance-query.dto";
 import { addDays, isoWeekday, localDate, zonedInstant } from "./engine/zoned-time";
+import { attendanceTabFilterWhere, parseAttendanceTabFilter } from "./attendance-tab-filter";
 
 // Monthly timesheet (AT-16), like 1Office's Bảng chấm công: one row per person in scope, one cell
 // per day from the engine's results (future days show the scheduled shift), and month totals.
@@ -108,11 +109,17 @@ export class AttendanceTimesheetService {
     const from = `${month}-01`;
     const to = addDays(`${addDays(from, 31).slice(0, 7)}-01`, -1);
     const dates = datesBetween(from, to);
+    // AT-57: a custom tab's filter (Phòng ban thuộc includes sub-departments).
+    const tabFilter = parseAttendanceTabFilter(query.filter);
+    const tabWhere = tabFilter.length
+      ? attendanceTabFilterWhere(tabFilter, await this.prisma.department.findMany({ select: { id: true, parentId: true } }))
+      : {};
 
     const where: Prisma.EmployeeWhereInput = {
       AND: [
         this.dataScope.employeeWhere(scope),
         query.departmentId ? { departmentId: query.departmentId } : {},
+        tabWhere,
         query.q ? { OR: [{ fullName: { contains: query.q, mode: "insensitive" } }, { code: { contains: query.q, mode: "insensitive" } }] } : {},
         // Everyone employed at some point in the month, people who left during it included.
         { startDate: { lt: new Date(zonedInstant(addDays(to, 1), 0, timeZone)) } },

@@ -16,7 +16,7 @@ async function request<T>(path:string,method="GET",body?:unknown):Promise<{ok:tr
 export async function listAttendanceTemplates(status:string,q:string,page:number,filters?:{sort?:string;order?:"asc"|"desc";subjectMode?:string}){const params=new URLSearchParams({status,q,page:String(page),limit:"50"});if(filters?.sort)params.set("sort",filters.sort);if(filters?.order)params.set("order",filters.order);if(filters?.subjectMode)params.set("subjectMode",filters.subjectMode);return request<TemplateList>("?"+params);}
 export async function attendanceTemplateOptions(){return request<TemplateOptions>("/options");}
 export async function saveAttendanceTemplate(input:AttendanceTemplateInput,id?:string){return request(id?"/"+encodeURIComponent(id):"",id?"PATCH":"POST",input);}
-export async function getAttendanceTemplateReport(id:string,month:string,page:number,q:string){return request<TemplateReport>("/"+encodeURIComponent(id)+"/report?"+new URLSearchParams({month,page:String(page),limit:"50",q}));}
+export async function getAttendanceTemplateReport(id:string,month:string,page:number,q:string,filter=""){return request<TemplateReport>("/"+encodeURIComponent(id)+"/report?"+new URLSearchParams({month,page:String(page),limit:"50",q,...(filter?{filter}:{})}));}
 
 export async function getAttendanceTemplate(id:string){return request<AttendanceTemplate>("/"+encodeURIComponent(id));}
 export async function setAttendanceTemplateStatus(ids:string[],active:boolean){return request("/status","POST",{ids,active});}

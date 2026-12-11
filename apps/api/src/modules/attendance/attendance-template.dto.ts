@@ -10,6 +10,8 @@ export class AttendanceTemplateQueryDto extends ListQueryDto {
 }
 export class AttendanceTemplateReportDto extends ListQueryDto {
   @Matches(/^\d{4}-(0[1-9]|1[0-2])$/) month!: string;
+  // AT-57: custom tab filter (see attendance-tab-filter.ts).
+  @IsOptional() @IsString() @MaxLength(20000) filter?: string;
 }
 export class AttendanceTemplateViewerDto {
   @IsString() @MinLength(1) employeeId!:string;

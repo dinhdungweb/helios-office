@@ -51,7 +51,7 @@ Worktree riêng `../helios-office-at26-form`, nhánh `feat/AT-26-form-completion
 
 **Bước 5 xong (AT-57):** Tiến trình tính công, bỏ menu Khác (xác nhận công vào hộp Chốt, Công chuẩn vào Chi tiết), ≡ Tùy chỉnh tabs (Công ăn, Tự động), Chọn kiểu xem + sắp xếp + "Trang: 01 / 01" trang Tự động. Còn THÊM TAB.
 
-**Tiếp theo:** AT-44…AT-56 xong hết (11/12; AT-49 lương kiêm nhiệm dùng EmployeeRoleSalary kind "concurrent" + menu $ Lương). Còn mở: câu hỏi AT-57 THÊM TAB. Mở Trial trước mỗi mục mới. Cài đặt mới chỉ cần cột AttendancePolicy + migration + DTO (shifts.dto.ts) + kiểu web (lib/shift-format.ts) + dòng trong attendance-policy-board.tsx.
+**Tiếp theo:** AT-44…AT-56 xong hết (11/12; AT-49 lương kiêm nhiệm dùng EmployeeRoleSalary kind "concurrent" + menu $ Lương). AT-57 THÊM TAB xong cho Công ăn (11/12; chưa có điều kiện Ngày hiện tại, chưa bật ở trang Tự động). Mở Trial trước mỗi mục mới. Cài đặt mới chỉ cần cột AttendancePolicy + migration + DTO (shifts.dto.ts) + kiểu web (lib/shift-format.ts) + dòng trong attendance-policy-board.tsx.
 
 ## 10/12 — Bước 2 đối chiếu: Cài đặt chấm công còn thiếu (AT-41)
 

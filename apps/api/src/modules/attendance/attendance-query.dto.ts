@@ -58,6 +58,12 @@ export class TimesheetQueryDto extends ListQueryDto {
   @IsOptional()
   @IsString()
   departmentId?: string;
+
+  @ApiPropertyOptional({ description: "AT-57 custom tab filter: JSON array of {departmentIds, positionIds, jobTitleIds} groups joined with OR" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20000)
+  filter?: string;
 }
 
 export class LockPeriodDto {

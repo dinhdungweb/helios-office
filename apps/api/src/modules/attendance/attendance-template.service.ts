@@ -26,6 +26,7 @@ import {loadTimesheetLeave} from "./timesheet-leave";
 import {readOvertimePolicy} from "../attendance-requests/overtime-compensation.service";
 import {requiredMinutesFor} from "../shifts/shift-rules";
 import {templateDisplay,templateDisplayCell,templateRound,dailyOvertimeLimit} from "./attendance-template-report-settings";
+import {attendanceTabFilterWhere,parseAttendanceTabFilter} from "./attendance-tab-filter";
 const person = { id:true, code:true, fullName:true, department:{select:{id:true,name:true}}, position:{select:{id:true,name:true}}, jobTitle:{select:{id:true,name:true}} } satisfies Prisma.EmployeeSelect;
 @Injectable()
 export class AttendanceTemplateService {
@@ -164,7 +165,8 @@ export class AttendanceTemplateService {
     const where:Prisma.EmployeeWhereInput={AND:[this.scopes.employeeWhere(scope),viewerWhere,subjectWhere,
       {startDate:{lt:new Date(zonedInstant(addDays(to,1),0,timezone))}},
       {OR:[{endDate:null},{endDate:{gte:new Date(zonedInstant(from,0,timezone))}}]},
-      query.q?{OR:[{code:{contains:query.q,mode:"insensitive"}},{fullName:{contains:query.q,mode:"insensitive"}}]}:{}]};
+      query.q?{OR:[{code:{contains:query.q,mode:"insensitive"}},{fullName:{contains:query.q,mode:"insensitive"}}]}:{},
+      attendanceTabFilterWhere(parseAttendanceTabFilter(query.filter),departments)]};
     const {skip,take}=pageArgs(query);
     const [people,total]=await Promise.all([this.prisma.employee.findMany({where,select:{...planPersonSelect,...person,department:{select:{id:true,name:true,defaultShiftId:true}}},skip,take,orderBy:[{code:"asc"},{id:"asc"}]}),this.prisma.employee.count({where})]);
     const results=await this.prisma.attendanceDay.findMany({where:{employeeId:{in:people.map(x=>x.id)},workDate:{gte:new Date(from),lte:new Date(to)}},select:{employeeId:true,workDate:true,shiftId:true,policySnapshot:true,flags:true,workUnits:true,paidLeaveUnits:true,workedMinutes:true,overtimeMinutes:true,status:true,lateMinutes:true,earlyMinutes:true}});

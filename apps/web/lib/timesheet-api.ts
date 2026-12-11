@@ -130,9 +130,10 @@ async function requestJson<T>(path: string) {
   return response.json() as Promise<T>;
 }
 
-export async function getTimesheetData(input: { month: string; departmentId?: string; q?: string; page?: number }): Promise<TimesheetData> {
+export async function getTimesheetData(input: { month: string; departmentId?: string; q?: string; page?: number; filter?: string }): Promise<TimesheetData> {
   const params = new URLSearchParams({ month: input.month, limit: "30", page: String(input.page ?? 1) });
   if (input.departmentId) params.set("departmentId", input.departmentId);
+  if (input.filter) params.set("filter", input.filter);
   if (input.q) params.set("q", input.q);
   try {
     const [sheet, departments] = await Promise.all([

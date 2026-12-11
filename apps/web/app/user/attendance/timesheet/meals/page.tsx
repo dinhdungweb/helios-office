@@ -13,6 +13,7 @@ import {AttendancePageSearch} from "@/components/attendance/attendance-page-sear
 import {GearSix} from "@/lib/icons";
 import {MealReportExport} from "@/components/attendance/meal-report-export";
 import type {TemplateReport} from "@/lib/attendance-template-types";
+import {getOrgFilterOptions} from "@/lib/contract-form-options";
 
 type Mode="shift"|"overtime"|"total";
 // AT-43: 1Office shows each day as "a|b" — a = shifts worked (overtime sessions on that tab), b = công ăn;
@@ -22,13 +23,15 @@ type MealRow={id:string;code:string;name:string;department:string;position:strin
 const round=(n:number)=>Math.round(n*100)/100;
 const pair=(count:number,value:number|null)=>`${count}|${value===null?"—":value}`;
 const weekDay=(date:string)=>["CN","T2","T3","T4","T5","T6","T7"][new Date(date+"T00:00:00Z").getUTCDay()];
-export default async function MealAttendancePage({searchParams}:{searchParams:Promise<{month?:string;template?:string;mode?:string;page?:string;q?:string;templateSearch?:string}>}){
+export default async function MealAttendancePage({searchParams}:{searchParams:Promise<{month?:string;template?:string;mode?:string;page?:string;q?:string;templateSearch?:string;ctab?:string;filter?:string}>}){
   const params=await searchParams,month=resolveAttendanceMonth(params.month),page=Math.max(1,Math.floor(Number(params.page)||1)),q=params.q??"";
   const mode:Mode=params.mode==="overtime"||params.mode==="total"?params.mode:"shift";
-  const templates=await listAttendanceTemplates("active",params.templateSearch??"",1);
+  // AT-57: a custom tab (THÊM TAB) adds ctab + filter to the link; the filter goes to the API as is.
+  const ctab=params.ctab??"",filter=ctab?params.filter??"":"";
+  const [templates,filterOptions]=await Promise.all([listAttendanceTemplates("active",params.templateSearch??"",1),getOrgFilterOptions()]);
   const selected=params.template??"";
-  const templateResult=selected?await getAttendanceTemplateReport(selected,month,page,q):null;
-  const company=!selected?await getTimesheetData({month,page,q}):null;
+  const templateResult=selected?await getAttendanceTemplateReport(selected,month,page,q,filter):null;
+  const company=!selected?await getTimesheetData({month,page,q,filter}):null;
   let dates:string[]=[],rows:MealRow[]=[],pageCount=1,total=0,from="",to="",today="",error="",template:TemplateReport["template"]|undefined;
   if(templateResult?.ok){
     const data=templateResult.data;template=data.template;dates=data.dates;today=data.today;pageCount=data.pageCount;total=data.total;from=data.from;to=data.to;
@@ -56,13 +59,13 @@ export default async function MealAttendancePage({searchParams}:{searchParams:Pr
     });
   }else if(company)error=company.error;
   const progress=(templateResult?.ok?templateResult.data.progress:company?.source==="api"?company.sheet.progress:null)??100;
-  const url=(p:number,m:Mode=mode)=>`/user/attendance/timesheet/meals?month=${month}&template=${encodeURIComponent(selected)}&mode=${m}&q=${encodeURIComponent(q)}&page=${p}` as const;
+  const url=(p:number,m:Mode=mode,keepTab=true)=>`/user/attendance/timesheet/meals?month=${month}&template=${encodeURIComponent(selected)}&mode=${m}&q=${encodeURIComponent(q)}&page=${p}${keepTab&&ctab?`&ctab=${encodeURIComponent(ctab)}&filter=${encodeURIComponent(filter)}`:""}` as const;
   const limit=templateResult?.ok?templateResult.data.limit:company?.source==="api"?company.sheet.limit:50;
   const headers=["STT","Mã NV","Họ và tên","Phòng ban","Vị trí",...dates,"Tổng","Công chuẩn"];
   const exported=rows.map((row,index)=>[(page-1)*limit+index+1,row.code,row.name,row.department,row.position,...row.cells.map(cell=>!cell.shown?"":pair(cell.count,cell.value)),pair(row.count,row.total),row.standardUnits]);
-  return <UserFrame activeModule="attendance" sidebarItem="timesheet" title={<span className={heading.heading}>{`Bảng chấm công ăn ${from ? `từ ${from.split("-").reverse().join("/")} đến ${to.split("-").reverse().join("/")}` : ""}`}{!error?<small>Tiến trình tính công: {progress}%</small>:null}</span>} search={<AttendancePageSearch q={q} hidden={{month,template:selected,mode}}/>}><main className={styles.page}>
-    <div className={`${styles.tabBar} ${styles.mealTabs}`}><AttendanceTabBar storageKey="meals" title="Bảng chấm công ăn" active={mode} tabs={([["shift","Công ăn theo ca"],["overtime","Công ăn làm thêm"],["total","Công ăn tổng hợp"]] as const).map(([id,label])=>({key:id,label,href:url(1,id) as Route}))}/>
-    <div className={styles.reportTools}><MealReportControls month={month} mode={mode} selected={selected} q={q} templateSearch={params.templateSearch??""} options={[...(templates.ok?templates.data.items:[]),...(template&&(!templates.ok||!templates.data.items.some(t=>t.id===template!.id))?[template]:[])]}/>{!error&&<MealReportExport compact rows={exported} headers={headers} fileName={`cong-an-${month}-${mode}.xlsx`}/>}<Link href="/user/attendance/settings/timekeeping" className={styles.toolButton}><GearSix size={16} aria-hidden="true"/>Cài đặt</Link></div></div>
+  return <UserFrame activeModule="attendance" sidebarItem="timesheet" title={<span className={heading.heading}>{`Bảng chấm công ăn ${from ? `từ ${from.split("-").reverse().join("/")} đến ${to.split("-").reverse().join("/")}` : ""}`}{!error?<small>Tiến trình tính công: {progress}%</small>:null}</span>} search={<AttendancePageSearch q={q} hidden={{month,template:selected,mode,...(ctab?{ctab,filter}:{})}}/>}><main className={styles.page}>
+    <div className={`${styles.tabBar} ${styles.mealTabs}`}><AttendanceTabBar storageKey="meals" title="Bảng chấm công ăn" active={ctab||mode} filterOptions={filterOptions} tabs={([["shift","Công ăn theo ca"],["overtime","Công ăn làm thêm"],["total","Công ăn tổng hợp"]] as const).map(([id,label])=>({key:id,label,href:url(1,id,false) as Route}))}/>
+    <div className={styles.reportTools}><MealReportControls ctab={ctab} filter={filter} month={month} mode={mode} selected={selected} q={q} templateSearch={params.templateSearch??""} options={[...(templates.ok?templates.data.items:[]),...(template&&(!templates.ok||!templates.data.items.some(t=>t.id===template!.id))?[template]:[])]}/>{!error&&<MealReportExport compact rows={exported} headers={headers} fileName={`cong-an-${month}-${mode}.xlsx`}/>}<Link href="/user/attendance/settings/timekeeping" className={styles.toolButton}><GearSix size={16} aria-hidden="true"/>Cài đặt</Link></div></div>
     <div className={styles.pagination}><span>Hiển thị {rows.length?((page-1)*(templateResult?.ok?templateResult.data.limit:company?.source==="api"?company.sheet.limit:50)+1):0} – {rows.length?((page-1)*(templateResult?.ok?templateResult.data.limit:company?.source==="api"?company.sheet.limit:50)+rows.length):0} / {total} bản ghi</span>{pageCount>1&&<>{page>1&&<Link href={url(page-1)}>‹</Link>}<span>Trang {page}/{pageCount}</span>{page<pageCount&&<Link href={url(page+1)}>›</Link>}</>}</div>
     {error?<StateBlock tone="error" title={error}/>:<><div className={`${styles.tableWrap} ${styles.mealTableWrap}`}><table className={`${styles.table} ${styles.mealTable}`}><thead><tr><th rowSpan={2}>STT</th><th rowSpan={2}>Mã NV</th><th rowSpan={2}>Họ và tên</th><th rowSpan={2}>Phòng ban</th><th rowSpan={2}>Vị trí</th>{dates.map(date=><th className={`${styles.numeric} ${[0,6].includes(new Date(date).getUTCDay())?styles.weekend:""}`} key={date}>{weekDay(date)}</th>)}<th rowSpan={2}>Tổng</th><th rowSpan={2}>Công chuẩn</th></tr><tr>{dates.map(date=><th className={`${styles.numeric} ${[0,6].includes(new Date(date).getUTCDay())?styles.weekend:""}`} key={date}>{date.slice(8)}</th>)}</tr></thead><tbody>
     <tr><td></td><td></td><td></td><td></td><th title="Tổng các nhân sự trên trang hiện tại">Tổng công ăn theo ngày{pageCount>1?" (trang này)":""}</th>{dates.map((date,i)=>{const values=rows.map(r=>r.cells[i]).filter(c=>c?.shown);const past=date<=today;return <td key={date} className={styles.numeric}>{past?<MealPair count={values.reduce((s,c)=>s+c.count,0)} value={values.some(c=>c.issue&&c.value===null)?null:round(values.reduce((s,c)=>s+(c.value??0),0))}/>:""}</td>;})}<td className={styles.numeric}><MealPair count={rows.reduce((s,r)=>s+r.count,0)} value={rows.some(r=>r.total===null)?null:round(rows.reduce((s,r)=>s+(r.total??0),0))}/></td><td/></tr>
