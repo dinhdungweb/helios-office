@@ -4,12 +4,19 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { commitImportAction, downloadImportTemplateAction, getImportAction, startImportAction, type ImportJobView } from "@/lib/import-export-actions";
+import { commitImportAction, downloadImportTemplateAction, getImportAction, startImportAction, type ImportJobView, type MappingField } from "@/lib/import-export-actions";
 import { TIMESHEET_IMPORTS, type TimesheetImportType } from "./timesheet-imports";
 import css from "./timesheet-workday-import.module.css";
 
-export function TimesheetWorkdayImport({ month, type }: { month: string; type: TimesheetImportType }) {
+// Spreadsheet columns the user may point a field at, as 1Office lists them.
+const COLUMN_LETTERS = Array.from({ length: 52 }, (_, index) => (index < 26 ? String.fromCharCode(65 + index) : `A${String.fromCharCode(39 + index)}`));
+
+export function TimesheetWorkdayImport({ month, type, fields = [] }: { month: string; type: TimesheetImportType; fields?: MappingField[] }) {
   const kind = TIMESHEET_IMPORTS[type];
+  const required = fields.filter((field) => field.required);
+  const [pairs, setPairs] = useState(() => (required.length ? required.map((field) => ({ field: field.key, column: "" })) : [{ field: "", column: "" }]));
+  const [fromRow, setFromRow] = useState("2");
+  const [toRow, setToRow] = useState("");
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -44,7 +51,10 @@ export function TimesheetWorkdayImport({ month, type }: { month: string; type: T
     event.preventDefault();
     setBusy(true); setError(""); setIssues([]); setDone(null);
     try {
-      const started = await startImportAction(type, new FormData(event.currentTarget));
+      const options = kind.mapping
+        ? { fromRow: Number(fromRow) || 0, toRow: toRow.trim() === "" ? null : Number(toRow), mapping: pairs.filter((pair) => pair.field && pair.column) }
+        : undefined;
+      const started = await startImportAction(type, new FormData(event.currentTarget), options);
       if (!started.ok) throw new Error(started.error);
       const checked = started.data.status === "validating" ? await poll(started.data.id, "validating") : started.data;
       if (checked.status !== "validated") {
@@ -66,9 +76,36 @@ export function TimesheetWorkdayImport({ month, type }: { month: string; type: T
 
   return <form className={css.page} onSubmit={submit}>
     <div className={css.body}>
-      <p className={css.lead}>Hệ thống sẽ bắt đầu import từ dòng thứ 3. Các cột import của file excel bao gồm:</p>
-      {kind.columns.map((column) => <p key={column}>{column}</p>)}
-      <p>Bạn có thể tải file mẫu <button type="button" className={css.link} onClick={template}>tại đây</button></p>
+      {kind.mapping ? <>
+        <p className={css.lead}>Chú ý: Chọn các trường dữ liệu tương ứng từ file excel bạn có để thực hiện import hàng loạt</p>
+        <div className={css.rows}>
+          <label className={css.field}><span>Từ hàng</span><input type="number" min={1} value={fromRow} disabled={busy} onChange={(event) => setFromRow(event.target.value)} /></label>
+          <label className={css.field}><span>Đến hàng</span><input type="number" min={1} value={toRow} disabled={busy} placeholder="Đến hết file" onChange={(event) => setToRow(event.target.value)} /></label>
+        </div>
+        {pairs.map((pair, index) => {
+          const chosen = fields.find((field) => field.key === pair.field);
+          return <div className={css.rows} key={index}>
+            <label className={css.field}><span>Trường{chosen?.required ? " *" : ""}</span>
+              <select value={pair.field} disabled={busy || chosen?.required} onChange={(event) => setPairs(pairs.map((item, at) => at === index ? { ...item, field: event.target.value } : item))}>
+                <option value="">Trường dữ liệu</option>
+                {fields.filter((field) => field.key === pair.field || !pairs.some((item) => item.field === field.key)).map((field) => <option key={field.key} value={field.key}>{field.label}{field.required ? " *" : ""}</option>)}
+              </select>
+            </label>
+            <label className={css.field}><span>Cột{chosen?.required ? " *" : ""}</span>
+              <select value={pair.column} disabled={busy} onChange={(event) => setPairs(pairs.map((item, at) => at === index ? { ...item, column: event.target.value } : item))}>
+                <option value="">Cột</option>
+                {COLUMN_LETTERS.map((letter) => <option key={letter} value={letter}>{letter}</option>)}
+              </select>
+            </label>
+            {chosen?.required ? null : <button type="button" className={css.remove} title="Bỏ trường này" disabled={busy} onClick={() => setPairs(pairs.filter((_, at) => at !== index))}>✕</button>}
+          </div>;
+        })}
+        <p><button type="button" className={css.add} disabled={busy || pairs.length >= fields.length} onClick={() => setPairs([...pairs, { field: "", column: "" }])}>+ Thêm trường</button></p>
+      </> : <>
+        <p className={css.lead}>Hệ thống sẽ bắt đầu import từ dòng thứ 3. Các cột import của file excel bao gồm:</p>
+        {kind.columns.map((column) => <p key={column}>{column}</p>)}
+        <p>Bạn có thể tải file mẫu <button type="button" className={css.link} onClick={template}>tại đây</button></p>
+      </>}
       <p className={css.lead}>Những lưu ý khi import:</p>
       {kind.notes.map((note, index) => <p key={index}>{index + 1}. {note}</p>)}
       <label className={css.file}><span>Đính kèm file excel .xlsx</span><input type="file" name="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required disabled={busy} /></label>

@@ -5,6 +5,13 @@
 .lead { color: var(--color-danger); font-weight: 500; }
 .link { border: 0; background: transparent; padding: 0; color: var(--color-accent-primary); cursor: pointer; font: inherit; }
 .file { display: grid; gap: 8px; max-width: 460px; padding: 12px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-xs); color: var(--color-text-secondary); font-size: 13px; }
+.rows { display: flex; align-items: flex-end; gap: 12px; margin-bottom: 12px; }
+.field { display: grid; gap: 4px; font-size: 13px; color: var(--color-text-secondary); }
+.field input, .field select { height: 34px; min-width: 180px; padding: 0 8px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-xs); background: var(--color-surface); color: var(--color-text-primary); font: inherit; }
+.field select { min-width: 220px; }
+.remove { height: 34px; width: 34px; border: 0; background: transparent; color: var(--color-text-secondary); cursor: pointer; font-size: 15px; }
+.add { border: 1px solid var(--color-accent-primary); border-radius: var(--radius-xs); background: transparent; color: var(--color-accent-primary); padding: 6px 12px; cursor: pointer; font: inherit; }
+.add:disabled { opacity: .5; cursor: not-allowed; }
 .error { color: var(--color-danger) !important; }
 .done { color: var(--color-success) !important; }
 .issues { margin: 0; padding-left: 18px; color: var(--color-danger); font-size: 13px; max-height: 240px; overflow: auto; }

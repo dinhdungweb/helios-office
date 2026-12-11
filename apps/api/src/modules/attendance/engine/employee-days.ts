@@ -276,7 +276,7 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
       punches,
       policy: day.enginePolicy,
       employment: input.employment,
-      manual: day.multiple && input.manual.has(day.date) ? { ...input.manual.get(day.date), workUnits: undefined, status: undefined, overtimeMinutes: undefined } : input.manual.get(day.date) ?? null,
+      manual: day.multiple && input.manual.has(day.date) ? { ...input.manual.get(day.date), workUnits: undefined, status: undefined, overtimeMinutes: undefined, workedMinutes: undefined, lateMinutes: undefined, earlyMinutes: undefined } : input.manual.get(day.date) ?? null,
       leave: input.leave?.get(day.date) ? { ...input.leave.get(day.date)!, paidUnits: input.leave.get(day.date)!.paidUnits * day.fraction, unpaidUnits: input.leave.get(day.date)!.unpaidUnits * day.fraction } : null,
       absences: [...(input.absences?.get(day.date) ?? []), ...tripWindows],
       workRegime: input.workRegimes?.get(day.date),
@@ -321,6 +321,9 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
       if (manual.workUnits != null) result.workUnits = manual.workUnits;
       if (manual.status != null) result.status = manual.status;
       if (manual.overtimeMinutes != null) result.overtimeMinutes = manual.overtimeMinutes;
+      if (manual.workedMinutes != null) result.workedMinutes = manual.workedMinutes;
+      if (manual.lateMinutes != null) result.lateMinutes = manual.lateMinutes;
+      if (manual.earlyMinutes != null) result.earlyMinutes = manual.earlyMinutes;
       if (!result.flags.includes("manual")) result.flags.push("manual");
     }
     return { workDate: date, result, shiftCode: parts.map(part => part.shift?.code).filter(Boolean).join(" + ") || null, holidayType: first.holiday?.type ?? null, punchCount: new Set(parts.flatMap(part => [...part.actualPunchCount])).size, policy: result ? first.enginePolicy : null, shiftParts: parts.flatMap(part => part.shift && part.result ? [{shiftId:part.shift.id,workedMinutes:part.result.workedMinutes,workUnits:part.result.workUnits,paidLeaveUnits:part.result.paidLeaveUnits,lateMinutes:part.result.lateMinutes,earlyMinutes:part.result.earlyMinutes,status:part.result.status,outsideMinutes:part.outsideMinutes}] : []) };

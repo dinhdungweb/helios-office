@@ -34,7 +34,9 @@ export class ImportExportRegistry {
     const describe = (handler: ImportHandler | ExportHandler) => ({
       type: handler.type,
       title: handler.title,
-      columns: handler.columns.map(({ key, header, required }) => ({ key, header, required: Boolean(required) }))
+      columns: handler.columns.map(({ key, header, required }) => ({ key, header, required: Boolean(required) })),
+      // AT-40: a mapping import has no fixed columns; the UI offers these fields to map instead.
+      ...("mappingFields" in handler && handler.mappingFields ? { mappingFields: handler.mappingFields.map(({ key, label, required }) => ({ key, label, required: Boolean(required) })) } : {})
     });
     return {
       imports: [...this.imports.values()].filter((handler) => holdsAny(user, handler.permissionKeys)).map(describe),

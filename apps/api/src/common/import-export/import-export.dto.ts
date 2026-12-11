@@ -13,6 +13,11 @@ export class CreateImportDto {
   @MinLength(1)
   @MaxLength(100)
   fileId!: string;
+
+  @ApiPropertyOptional({ example: { fromRow: 2, toRow: 100, mapping: [{ field: "code", column: "A" }] }, description: "Mapping imports only: which rows to read and the column of each field." })
+  @IsOptional()
+  @IsObject()
+  options?: Record<string, unknown>;
 }
 
 export class CommitImportDto {

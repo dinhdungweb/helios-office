@@ -857,6 +857,8 @@ model ImportJob {
   createdBy   UserAccount     @relation(fields: [createdById], references: [id], onDelete: Cascade)
   // Data scope of the creator when the job was created, reused by the worker.
   scope       Json
+  // AT-40 mapping imports ("Import thông số công theo ngày"): { fromRow, toRow, mapping: [{ field, column }] }.
+  options     Json?
   totalRows   Int             @default(0)
   validRows   Int             @default(0)
   // [{ row, column?, message }]
@@ -1398,8 +1400,12 @@ model AttendanceAdjustment {
   punchesSet      Boolean                  @default(false)
   workUnits       Decimal?                 @db.Decimal(5, 2)
   status          AttendanceDayStatus?
-  // AT-40 "Import số giờ làm thêm thực tế trong ngày": manual changes set the day's overtime minutes.
+  // AT-40: manual changes may set the day's figures outright ("Import số giờ làm thêm thực tế trong
+  // ngày", "Import thông số công theo ngày"), leaving the rest to the engine.
   overtimeMinutes Int?
+  workedMinutes   Int?
+  lateMinutes     Int?
+  earlyMinutes    Int?
   reason          String
   before          Json?
   // Employee id of who made / revoked it, or the account id when the account has no employee profile.

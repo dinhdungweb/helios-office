@@ -13,6 +13,10 @@ const MAX_IMPORT_BYTES = 25 * 1024 * 1024;
 
 export type ImportIssue = { row: number; column?: string; message: string };
 
+// AT-40 mapping imports: the fields the user may map, and what they chose.
+export type MappingField = { key: string; label: string; required: boolean };
+export type ImportOptions = { fromRow: number; toRow: number | null; mapping: Array<{ field: string; column: string }> };
+
 export type ImportJobView = {
   id: string;
   type: string;
@@ -81,7 +85,13 @@ export async function downloadImportTemplateAction(type: string): Promise<Transf
 
 // Uploads the workbook to storage (purpose import_file, owned by the current account) and starts
 // validation. Returns the job to poll with getImportAction.
-export async function startImportAction(type: string, formData: FormData): Promise<TransferResult<ImportJobView>> {
+export async function getImportFieldsAction(type: string): Promise<TransferResult<MappingField[]>> {
+  const types = await call<Array<{ type: string; mappingFields?: MappingField[] }>>("GET", "/imports/types", undefined, "Không đọc được danh sách trường import.");
+  if (!types.ok) return types;
+  return { ok: true, data: types.data.find((item) => item.type === type)?.mappingFields ?? [] };
+}
+
+export async function startImportAction(type: string, formData: FormData, options?: ImportOptions): Promise<TransferResult<ImportJobView>> {
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Hãy chọn file Excel (.xlsx)." };
   if (!file.name.toLowerCase().endsWith(".xlsx")) return { ok: false, error: "Chỉ nhận file Excel .xlsx — hãy dùng file mẫu." };
@@ -108,7 +118,7 @@ export async function startImportAction(type: string, formData: FormData): Promi
   const completed = await call("POST", `/files/${presign.data.file.id}/complete`, undefined, "File tải lên không hợp lệ (chỉ nhận .xlsx).");
   if (!completed.ok) return completed;
 
-  return call<ImportJobView>("POST", "/imports", { type, fileId: presign.data.file.id }, "Không bắt đầu được việc kiểm tra file.");
+  return call<ImportJobView>("POST", "/imports", { type, fileId: presign.data.file.id, ...(options ? { options } : {}) }, "Không bắt đầu được việc kiểm tra file.");
 }
 
 export async function getImportAction(id: string) {

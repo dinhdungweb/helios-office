@@ -19,7 +19,7 @@ import { useAttendanceToolsMenu } from "./attendance-tools-menu";
 import styles from "./timesheet.module.css";
 import { TIMESHEET_IMPORTS, type TimesheetImportType } from "./timesheet-imports";
 
-const TIMESHEET_IMPORT_MENU: TimesheetImportType[] = ["attendance-punches", "attendance-workdays", "attendance-punch-logs", "attendance-overtime-hours"];
+const TIMESHEET_IMPORT_MENU: TimesheetImportType[] = ["attendance-punches", "attendance-workdays", "attendance-punch-logs", "attendance-overtime-hours", "attendance-day-fields"];
 
 const WEEKDAY_LABELS = ["", "T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 const VIOLATIONS = new Set(["late", "early_leave", "late_and_early", "missing_checkin", "missing_checkout"]);

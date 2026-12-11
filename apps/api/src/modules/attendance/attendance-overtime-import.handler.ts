@@ -124,6 +124,9 @@ export class AttendanceOvertimeImportHandler implements ImportHandler<ImportRow>
               workUnits: kept?.workUnits ?? null,
               status: kept?.status ?? null,
               overtimeMinutes: day.minutes,
+              workedMinutes: kept?.workedMinutes ?? null,
+              lateMinutes: kept?.lateMinutes ?? null,
+              earlyMinutes: kept?.earlyMinutes ?? null,
               reason: OVERTIME_IMPORT_REASON,
               before: current ? (JSON.parse(JSON.stringify(current)) as Prisma.InputJsonValue) : Prisma.JsonNull,
               createdById: actor

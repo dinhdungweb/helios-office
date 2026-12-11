@@ -2,9 +2,18 @@
 // the import page title and its instructions.
 import type { ReactNode } from "react";
 
-export type TimesheetImportType = "attendance-punches" | "attendance-workdays" | "attendance-punch-logs" | "attendance-overtime-hours";
+export type TimesheetImportType = "attendance-punches" | "attendance-workdays" | "attendance-punch-logs" | "attendance-overtime-hours" | "attendance-day-fields";
 
-type Kind = { title: string; file: string; failed: string; columns: string[]; notes: ReactNode[]; done: (result: Record<string, number>) => string };
+type Kind = {
+  title: string;
+  file: string;
+  failed: string;
+  columns: string[];
+  notes: ReactNode[];
+  done: (result: Record<string, number>) => string;
+  // AT-40: the file has no fixed headers; the user maps each field to a column of their own file.
+  mapping?: boolean;
+};
 
 const DAY_COLUMNS = ["Cột A: Số thứ tự", "Cột B: Mã chấm công hoặc mã nhân sự", "Cột C: Họ và tên nhân sự", "Cột D: Phòng ban nhân sự", "Cột E: Tháng (MM/YYYY)"];
 const CODE_NOTE = "Mã chấm công/mã nhân sự là cột bắt buộc nhập, và phải tồn tại trong hệ thống, trong phạm vi bạn được sửa chấm công. Hệ thống sẽ ưu tiên mã chấm công trước.";
@@ -63,5 +72,20 @@ export const TIMESHEET_IMPORTS: Record<TimesheetImportType, Kind> = {
       "Số giờ import được ghi như HR sửa tay; công và giờ chấm của ngày giữ nguyên. Tháng đã chốt không import được."
     ],
     done: (result) => `Đã import số giờ làm thêm ${result.days ?? 0} ngày của ${result.people ?? 0} nhân sự; bảng chấm công đang được tính lại.`
+  },
+  "attendance-day-fields": {
+    title: "Import thông số công theo ngày",
+    file: "",
+    failed: "Không import được thông số công.",
+    mapping: true,
+    columns: [],
+    notes: [
+      "Mỗi dòng là thông số công của một nhân sự trong một ngày. Mã nhân sự và Ngày là hai trường bắt buộc.",
+      "Mã nhân sự/mã chấm công phải tồn tại trong hệ thống, trong phạm vi bạn được sửa chấm công. Hệ thống sẽ ưu tiên mã chấm công trước.",
+      "Ngày nhập dạng Ngày/tháng/năm, ví dụ 20/01/2026.",
+      "Giờ và phút của cùng một thông số (làm việc thực tính, làm thêm trong ngày) chỉ điền một trong hai.",
+      "Thông số import được ghi như HR sửa tay; thông số không có trong file giữ nguyên. Tháng đã chốt không import được."
+    ],
+    done: (result) => `Đã import thông số công ${result.days ?? 0} ngày của ${result.people ?? 0} nhân sự; bảng chấm công đang được tính lại.`
   }
 };

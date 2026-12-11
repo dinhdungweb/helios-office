@@ -370,12 +370,18 @@ function toManualOverride(adjustment: {
   workUnits: Prisma.Decimal | null;
   status: ManualOverride["status"];
   overtimeMinutes?: number | null;
+  workedMinutes?: number | null;
+  lateMinutes?: number | null;
+  earlyMinutes?: number | null;
 }): ManualOverride {
   return {
     ...(adjustment.punchesSet ? { checkIn: adjustment.checkIn, checkOut: adjustment.checkOut } : {}),
     workUnits: adjustment.workUnits === null ? null : Number(adjustment.workUnits),
     status: adjustment.status,
-    overtimeMinutes: adjustment.overtimeMinutes ?? null
+    overtimeMinutes: adjustment.overtimeMinutes ?? null,
+    workedMinutes: adjustment.workedMinutes ?? null,
+    lateMinutes: adjustment.lateMinutes ?? null,
+    earlyMinutes: adjustment.earlyMinutes ?? null
   };
 }
 

@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
-import type { ImportJob, Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import type { ImportJob } from "@prisma/client";
 import type { AuthenticatedUser } from "../../modules/auth/auth.types";
 import { AuditService } from "../audit/audit.service";
 import { DataScopeService } from "../data-scope/data-scope.service";
@@ -9,8 +10,8 @@ import { PrismaService } from "../prisma/prisma.service";
 import { IMPORTS_QUEUE } from "../queue/queue.constants";
 import { QueueService } from "../queue/queue.service";
 import { ImportExportRegistry } from "./import-export.registry";
-import type { RowIssue, TransferContext } from "./import-export.types";
-import { readSheet, writeSheet } from "./spreadsheet";
+import type { MappingOptions, RowIssue, TransferContext } from "./import-export.types";
+import { readMappedSheet, readSheet, validateMapping, writeSheet } from "./spreadsheet";
 
 export const MAX_IMPORT_ROWS = 5_000;
 const PREVIEW_ROWS = 20;
@@ -38,13 +39,16 @@ export class ImportsService {
   async template(user: AuthenticatedUser, type: string) {
     const handler = this.registry.importHandler(type);
     this.registry.assertAllowed(user, handler);
+    if (handler.mappingFields) throw new BadRequestException("This import reads the columns you map, so it has no template");
     return { fileName: `mau-import-${handler.type}.xlsx`, body: await writeSheet(handler.title, handler.columns, [], { withExamples: true }) };
   }
 
-  async create(user: AuthenticatedUser, input: { type: string; fileId: string }) {
+  async create(user: AuthenticatedUser, input: { type: string; fileId: string; options?: Record<string, unknown> }) {
     const handler = this.registry.importHandler(input.type);
     this.registry.assertAllowed(user, handler);
     const accountId = user.account!.id;
+    const options = handler.mappingFields ? this.mappingOptions(input.options, handler.mappingFields) : null;
+    if (!handler.mappingFields && input.options) throw new BadRequestException("This import type takes no options");
 
     const file = await this.prisma.storedFile.findUnique({ where: { id: input.fileId } });
     if (!file || file.status !== "ready" || file.purpose !== "import_file" || file.ownerId !== accountId) {
@@ -54,7 +58,7 @@ export class ImportsService {
     const scope = await this.dataScope.resolve(user, handler.permissionKeys);
     const job = await this.prisma.$transaction(async (tx) => {
       const created = await tx.importJob.create({
-        data: { type: handler.type, fileId: file.id, createdById: accountId, scope: asJson(scope) }
+        data: { type: handler.type, fileId: file.id, createdById: accountId, scope: asJson(scope), options: options ? asJson(options) : Prisma.JsonNull }
       });
       await tx.auditLog.create({
         data: {
@@ -107,7 +111,10 @@ export class ImportsService {
 
     try {
       const handler = this.registry.importHandler(job.type);
-      const sheet = await readSheet(await this.storage.get(job.file.objectKey), handler.columns);
+      const body = await this.storage.get(job.file.objectKey);
+      const sheet = handler.mappingFields
+        ? { rows: await readMappedSheet(body, job.options as unknown as MappingOptions), missingColumns: [] }
+        : await readSheet(body, handler.columns);
 
       const fileErrors: RowIssue[] = sheet.missingColumns.map((column) => ({ row: 1, column: column.key, message: `Thiếu cột "${column.header}"` }));
       if (sheet.rows.length === 0 && fileErrors.length === 0) fileErrors.push({ row: 1, message: "File không có dòng dữ liệu nào" });
@@ -166,6 +173,21 @@ export class ImportsService {
     } catch (error) {
       return this.fail(job.id, error);
     }
+  }
+
+  // "Từ hàng", "Đến hàng" and the field → column pairs the user chose on a mapping import.
+  private mappingOptions(raw: unknown, fields: readonly { key: string; label: string; required?: boolean }[]): MappingOptions {
+    const input = (raw ?? {}) as { fromRow?: unknown; toRow?: unknown; mapping?: unknown };
+    const options: MappingOptions = {
+      fromRow: Number(input.fromRow ?? 2),
+      toRow: input.toRow === null || input.toRow === undefined || input.toRow === "" ? null : Number(input.toRow),
+      mapping: Array.isArray(input.mapping)
+        ? input.mapping.map((pair) => ({ field: String((pair as { field?: unknown }).field ?? ""), column: String((pair as { column?: unknown }).column ?? "") }))
+        : []
+    };
+    const errors = validateMapping(options, fields);
+    if (errors.length) throw new BadRequestException(errors[0]);
+    return options;
   }
 
   private context(job: ImportJob): TransferContext {

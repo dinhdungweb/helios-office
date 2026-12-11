@@ -78,8 +78,12 @@ export type ManualOverride = {
   checkOut?: Date | null;
   workUnits?: number | null;
   status?: AttendanceDayStatus | null;
-  // AT-40: the day's actual overtime minutes, replacing what was approved / computed.
+  // AT-40: figures HR set outright (imports "số giờ làm thêm", "thông số công theo ngày"),
+  // replacing what was approved / computed. What is not set is left to the engine.
   overtimeMinutes?: number | null;
+  workedMinutes?: number | null;
+  lateMinutes?: number | null;
+  earlyMinutes?: number | null;
 };
 
 // Approved leave on the date (AT-22, docs/design/approval-engine.md §8): units of the shift taken
@@ -701,5 +705,8 @@ function applyManual(result: DayResult, manual: ManualOverride | null): DayResul
   if (manual.workUnits !== undefined && manual.workUnits !== null) result.workUnits = roundTo(manual.workUnits, 1);
   if (manual.status) result.status = manual.status;
   if (manual.overtimeMinutes !== undefined && manual.overtimeMinutes !== null) result.overtimeMinutes = Math.max(0, Math.round(manual.overtimeMinutes));
+  if (manual.workedMinutes !== undefined && manual.workedMinutes !== null) result.workedMinutes = Math.max(0, Math.round(manual.workedMinutes));
+  if (manual.lateMinutes !== undefined && manual.lateMinutes !== null) result.lateMinutes = Math.max(0, Math.round(manual.lateMinutes));
+  if (manual.earlyMinutes !== undefined && manual.earlyMinutes !== null) result.earlyMinutes = Math.max(0, Math.round(manual.earlyMinutes));
   return result;
 }

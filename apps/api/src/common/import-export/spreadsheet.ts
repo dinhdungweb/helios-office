@@ -1,5 +1,5 @@
 import * as ExcelJS from "exceljs";
-import type { CellValue, ExportSheet, SheetColumn, SheetRow } from "./import-export.types";
+import type { CellValue, ExportSheet, MappingField, MappingOptions, SheetColumn, SheetRow } from "./import-export.types";
 
 export const XLSX_MIME_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
@@ -33,6 +33,56 @@ function cellValue(value: ExcelJS.CellValue): CellValue {
 }
 
 export type ParsedSheet = { rows: SheetRow[]; missingColumns: SheetColumn[] };
+
+// "A" → 1, "AB" → 28, as Excel numbers its columns.
+export function columnNumber(letters: string) {
+  const text = letters.trim().toUpperCase();
+  if (!/^[A-Z]{1,3}$/.test(text)) return null;
+  return [...text].reduce((total, letter) => total * 26 + (letter.charCodeAt(0) - 64), 0);
+}
+
+// Checks what the user chose on a mapping import, so the worker reads a file it can trust.
+export function validateMapping(options: MappingOptions, fields: readonly MappingField[]) {
+  const errors: string[] = [];
+  if (!Number.isInteger(options.fromRow) || options.fromRow < 1) errors.push("Từ hàng phải là số hàng từ 1 trở lên.");
+  if (options.toRow !== null && (!Number.isInteger(options.toRow) || options.toRow < options.fromRow)) errors.push("Đến hàng phải là số hàng không nhỏ hơn Từ hàng.");
+  const byField = new Map<string, string>();
+  const usedColumns = new Map<string, string>();
+  for (const pair of options.mapping) {
+    const field = fields.find((item) => item.key === pair.field);
+    if (!field) { errors.push(`Trường "${pair.field}" không có trong danh sách.`); continue; }
+    if (byField.has(pair.field)) { errors.push(`Trường "${field.label}" được chọn hai lần.`); continue; }
+    if (!columnNumber(pair.column)) { errors.push(`Cột "${pair.column}" không hợp lệ.`); continue; }
+    const taken = usedColumns.get(pair.column.toUpperCase());
+    if (taken) { errors.push(`Cột ${pair.column.toUpperCase()} được chọn cho cả "${taken}" và "${field.label}".`); continue; }
+    usedColumns.set(pair.column.toUpperCase(), field.label);
+    byField.set(pair.field, pair.column);
+  }
+  for (const field of fields) {
+    if (field.required && !byField.has(field.key)) errors.push(`Chưa chọn cột cho trường "${field.label}".`);
+  }
+  return errors;
+}
+
+// Reads the rows the user asked for, each value keyed by the field mapped to that column.
+export async function readMappedSheet(buffer: Buffer, options: MappingOptions): Promise<SheetRow[]> {
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(buffer as unknown as ArrayBuffer);
+  const sheet = workbook.worksheets[0];
+  if (!sheet) return [];
+
+  const columns = options.mapping.map((pair) => ({ field: pair.field, index: columnNumber(pair.column)! }));
+  const last = Math.min(options.toRow ?? sheet.rowCount, sheet.rowCount);
+  const rows: SheetRow[] = [];
+  for (let number = options.fromRow; number <= last; number += 1) {
+    const excelRow = sheet.getRow(number);
+    const values: Record<string, CellValue> = {};
+    for (const column of columns) values[column.field] = cellValue(excelRow.getCell(column.index).value);
+    if (Object.values(values).every((value) => value === null)) continue;
+    rows.push({ row: number, values });
+  }
+  return rows;
+}
 
 // Reads the first worksheet: row 1 holds headers, data starts at row 2. Blank rows are skipped,
 // and so is the template's guidance row (every cell equal to the column's example).

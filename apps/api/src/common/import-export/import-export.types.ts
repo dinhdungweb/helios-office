@@ -14,6 +14,11 @@ export type SheetColumn = {
   example?: string;
 };
 
+// AT-40 "Import thông số công theo ngày" (1Office): instead of fixed headers, the user says which
+// rows to read and which spreadsheet column holds each field.
+export type MappingField = { key: string; label: string; required?: boolean };
+export type MappingOptions = { fromRow: number; toRow: number | null; mapping: Array<{ field: string; column: string }> };
+
 // One data row of an uploaded sheet: `row` is the 1-based Excel row number shown to users.
 export type SheetRow = { row: number; values: Record<string, CellValue> };
 
@@ -32,6 +37,9 @@ export interface ImportHandler<T = unknown> {
   // The caller needs at least one; the data scope is the widest among those held.
   readonly permissionKeys: readonly string[];
   readonly columns: readonly SheetColumn[];
+  // Set instead of `columns` to read the file by the user's own field → column mapping. Such a type
+  // has no template; `columns` stays empty and row values are keyed by field.
+  readonly mappingFields?: readonly MappingField[];
   validate(rows: SheetRow[], context: TransferContext): Promise<RowValidation<T>[]>;
   commit(rows: Array<{ row: number; data: T }>, context: TransferContext): Promise<Record<string, number>>;
 }
