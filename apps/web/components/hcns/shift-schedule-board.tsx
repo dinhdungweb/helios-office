@@ -36,7 +36,7 @@ function ShiftBadge({ cell, shift }: { cell: ScheduleCell; shift: ScheduleShift 
 type BoardProps = { data: ScheduleData; departmentId: string; patterns: ShiftPatternData; view: "week" | "month"; q: string; canManage: boolean };
 
 // AT-07/31: the grid is a read view like Trial; assignment starts at the topbar + menu.
-export function ShiftScheduleBoard({ data, departmentId, view, q }: BoardProps) {
+export function ShiftScheduleBoard({ data, departmentId, view, q, canManage }: BoardProps) {
   const router = useRouter();
   const [opened, setOpened] = useState<{ employeeId: string; date: string; x: number; y: number } | null>(null);
 
@@ -80,15 +80,16 @@ export function ShiftScheduleBoard({ data, departmentId, view, q }: BoardProps) 
   return (
     <section className={`${ui.board} ${styles.board}`} aria-labelledby="shift-schedule-title">
       <div className={ui.toolbar}>
-        <div className={styles.title}><h1 id="shift-schedule-title">Bảng phân công lao động từ {dateText(grid.from)} đến {dateText(grid.to)}</h1><small>{currentDepartment?.name ?? "Toàn công ty"}</small></div>
+        <div className={styles.title}><h1 id="shift-schedule-title">Bảng phân ca từ {dateText(grid.from)} đến {dateText(grid.to)}</h1><small>{currentDepartment?.name ?? "Toàn công ty"}</small></div>
         <div className={ui.actions} role="group" aria-label="Thao tác phân ca">
           <details className={`${ui.viewMenu} ${styles.viewPicker}`}><summary><Eye size={15} />Xem theo</summary><div>
             <Link href={(`?${new URLSearchParams({ from: grid.from, view: "month", ...(q ? { q } : {}) })}`) as Route}>Bảng công toàn bộ công ty</Link>
+            <Link href={href(grid.from, view === "week" ? "month" : "week") as Route}>{view === "week" ? "Xem theo tháng" : "Xem theo tuần"}</Link>
             {departments.map((department) => <Link key={department.id} href={(`?${new URLSearchParams({ from: grid.from, view: "month", department: department.id, ...(q ? { q } : {}) })}`) as Route} aria-current={departmentId === department.id ? "page" : undefined}>Bảng công {department.name}</Link>)}
           </div></details>
           <div className={styles.timeControl}><TimesheetMonthControl key={grid.from} month={grid.from.slice(0, 7)} disabled={false} onChange={(month) => router.push(href(`${month}-01`, "month") as Route)} /></div>
           <button className={ui.action} type="button" onClick={doExport}><Export size={15} />Export</button>
-          <Link className={ui.action} href="/user/attendance/settings/shifts"><GearSix size={15} />Cài đặt</Link>
+          {canManage && <Link className={ui.action} href="/user/attendance/settings/shifts"><GearSix size={15} />Cài đặt</Link>}
         </div>
         <div className={ui.mobileSearch}><ScheduleSearch from={grid.from} view={view} department={departmentId} q={q} departments={departments} /></div>
       </div>

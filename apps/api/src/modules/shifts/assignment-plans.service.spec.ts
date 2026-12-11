@@ -2,12 +2,13 @@ jest.mock("jose", () => ({}));
 import { AssignmentPlansService } from "./assignment-plans.service";
 const config = {kind:"individual",category:"regular",mode:"fixed",from:"2026-12-07",to:"2026-12-07",cycle:3,conditions:[],rows:[{employeeIds:["qa"],date:"2026-12-07",slots:{fixed:["a"]}}],fileIds:[]};
 function setup() {
- const saved={id:"p",title:"QA",config,scope:{level:"company"},from:new Date("2026-12-07"),to:new Date("2026-12-07"),createdById:"admin",createdAt:new Date(),updatedAt:new Date("2026-12-05")};
- const prisma={employee:{findMany:jest.fn().mockResolvedValue([{id:"qa"}])},department:{findMany:jest.fn().mockResolvedValue([{id:"dep"}])},jobPosition:{findMany:jest.fn().mockResolvedValue([{id:"pos"}])},jobTitle:{findMany:jest.fn().mockResolvedValue([])},shift:{findMany:jest.fn().mockResolvedValue([{id:"a",startMinute:480,endMinute:720}])},storedFile:{count:jest.fn().mockResolvedValue(0),findMany:jest.fn().mockResolvedValue([])},attendancePolicy:{findUnique:jest.fn().mockResolvedValue({timezone:"Asia/Ho_Chi_Minh",shiftCreateAheadDays:null,shiftEditWindowDays:null})},attendancePeriod:{findFirst:jest.fn().mockResolvedValue(null)},shiftAssignmentPlan:{findUnique:jest.fn().mockResolvedValue(saved),create:jest.fn().mockResolvedValue(saved),updateMany:jest.fn().mockResolvedValue({count:1}),findUniqueOrThrow:jest.fn().mockResolvedValue(saved)},auditLog:{create:jest.fn().mockResolvedValue({})},$transaction:jest.fn()};
+ const saved={id:"p",active:true,title:"QA",config,scope:{level:"company"},from:new Date("2026-12-07"),to:new Date("2026-12-07"),createdById:"admin",createdAt:new Date(),updatedAt:new Date("2026-12-05")};
+ const prisma={employee:{findMany:jest.fn().mockResolvedValue([{id:"qa"}])},department:{findMany:jest.fn().mockResolvedValue([{id:"dep"}])},jobPosition:{findMany:jest.fn().mockResolvedValue([{id:"pos"}])},jobTitle:{findMany:jest.fn().mockResolvedValue([])},shift:{findMany:jest.fn().mockResolvedValue([{id:"a",startMinute:480,endMinute:720}])},storedFile:{count:jest.fn().mockResolvedValue(0),findMany:jest.fn().mockResolvedValue([])},attendancePolicy:{findUnique:jest.fn().mockResolvedValue({timezone:"Asia/Ho_Chi_Minh",shiftCreateAheadDays:null,shiftEditWindowDays:null})},attendancePeriod:{findFirst:jest.fn().mockResolvedValue(null)},shiftAssignmentPlan:{findFirst:jest.fn().mockResolvedValue(null),findUnique:jest.fn().mockResolvedValue(saved),create:jest.fn().mockResolvedValue(saved),updateMany:jest.fn().mockResolvedValue({count:1}),findUniqueOrThrow:jest.fn().mockResolvedValue(saved)},auditLog:{create:jest.fn().mockResolvedValue({})},$transaction:jest.fn()};
  prisma.$transaction.mockImplementation(async fn=>fn(prisma));
  const scopes={resolve:jest.fn().mockResolvedValue({level:"company"}),employeeWhere:()=>({})};const recalc={request:jest.fn().mockResolvedValue(null)};const periods={assertOpen:jest.fn().mockResolvedValue(undefined)};
- const service=new AssignmentPlansService(prisma as never,scopes as never,{contextFields:()=>({})} as never,recalc as never,periods as never);
- return {prisma,scopes,recalc,service};
+ const approvals={requiresApproval:jest.fn().mockResolvedValue(false),start:jest.fn().mockResolvedValue([]),dispatch:jest.fn().mockResolvedValue(undefined)};
+ const service=new AssignmentPlansService(prisma as never,scopes as never,{contextFields:()=>({})} as never,recalc as never,periods as never,approvals as never);
+ return {prisma,scopes,recalc,approvals,service};
 }
 const user={account:{id:"admin",employeeId:null}} as never;
 describe("AT-31 plans persistence",()=>{
@@ -22,4 +23,14 @@ describe("AT-31 plans persistence",()=>{
 it("AT-31 refuses an individual fixed date before employment",async()=>{
  const {service,prisma}=setup();prisma.employee.findMany.mockResolvedValue([{id:"qa",startDate:new Date("2027-01-01"),endDate:null}] as never);
  await expect(service.save(user,"QA",config)).rejects.toThrow("thời gian làm việc");expect(prisma.$transaction).not.toHaveBeenCalled();
+});
+
+it("holds a new plan outside the schedule until its configured workflow applies it", async () => {
+  const { service, prisma, approvals, recalc } = setup();
+  approvals.requiresApproval.mockResolvedValue(true);
+  await expect(service.save(user, "QA", config)).resolves.toMatchObject({ id: "p", recalc: null });
+  expect(prisma.shiftAssignmentPlan.create).toHaveBeenCalledWith({ data: expect.objectContaining({ active: false }) });
+  expect(approvals.start).toHaveBeenCalled();
+  expect(approvals.dispatch).toHaveBeenCalled();
+  expect(recalc.request).not.toHaveBeenCalled();
 });

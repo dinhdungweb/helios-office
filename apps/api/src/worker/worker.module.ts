@@ -1,3 +1,4 @@
+import { ShiftPlanApprovalsModule } from "../modules/shifts/shift-plan-approvals.module";
 import { PayrollCalculationModule } from "../modules/payroll/payroll-calculation.module";
 import { PayrollCalculationProcessor } from "./payroll-calculation.processor";
 import { AssignmentAutoAttendanceScheduler } from "./assignment-auto-attendance.scheduler";
@@ -77,6 +78,7 @@ import { EmployeeTerminationScheduler } from "./employee-termination.scheduler";
     // system runs the same follow-up (leave balance, timesheet) as one approved by a person.
     ApprovalsModule,
     PayrollApprovalsModule,
+    ShiftPlanApprovalsModule,
     PayrollCalculationModule,
     PayrollModule,
     NotificationsModule,

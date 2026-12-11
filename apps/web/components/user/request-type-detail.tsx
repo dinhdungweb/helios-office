@@ -174,6 +174,10 @@ function table(request: RequestDetail): Table | null {
 }
 
 export function RequestTypeDetailTable({ request }: { request: RequestDetail }) {
+  if (request.type === "shift_assignment_plan") {
+    const { shiftPlanId } = request.payload as { shiftPlanId?: string };
+    return shiftPlanId ? <Link className="secondary-button" href={`/user/attendance/shift-schedule/plans/${encodeURIComponent(shiftPlanId)}`}>Mở phiếu phân ca</Link> : null;
+  }
   if (request.type === "payroll_cycle") {
     const { cycleId } = request.payload as { cycleId?: string };
     return cycleId ? <Link className="secondary-button" href={`/apps/payroll/cycles?cycle=${encodeURIComponent(cycleId)}`}>Mở bảng lương</Link> : null;

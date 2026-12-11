@@ -1,5 +1,9 @@
 # Bàn giao phiên làm việc
 
+## 11/12 — AT-58 · Ba mục Phân ca
+
+Worktree helios-office-at58, nhánh feat/AT-58-shift-workspace từ main 4985bf3. Đã đối chiếu trực tiếp ba trang Trial, chi tiết, hai kiểu Excel và đối tượng duyệt. Helios dùng dữ liệu phiếu, đơn và danh mục ca thật. Migration thêm approvalRequestId/supersedesId; phiên bản chờ chỉ xuất hiện ở quản lý phiếu, bản cũ tiếp tục được tính cho tới khi quyết định duyệt. QA localhost:3180/4180 dùng clone helios_at58_qa_20261211; Chrome và Safari đã kiểm các thao tác trong progress-changelog. Chưa triển khai production. Giữ AT-58 partial cho các chức năng Trial còn lại đã ghi trong backlog.
+
 ## 10/12 chiều — AT-26/36: đối chiếu lại luồng danh sách tự nạp
 
 Trial Safari mới chọn List có 2 điều kiện mặc định, 1 dòng trống, không CTA thêm. Chọn phòng HR tự đổ 7 dòng, count7; xóa 1 còn6 giữ count7; xóa chip cuối về dòng trống. Helios sửa tự thay roster nháp theo điều kiện thực, không auto-all khi rỗng, preserve manual tới đổi lọc, +/xóa/tìm người; form row editor max1290px thay grid full-width, picker tìm/chip, operator compact. Safari QA3160 HCNS1, bỏ/đổi HL-003 thủ công, +, clear, chọn 2 phòng4, zoom125%, lưu sau bỏ1; report và edit đúng3. Không ghi prod/đổi API/DB. UI39, typecheck, audit, lint/build; GitNexus impact 4 LOW. Xem docs/test-reports/2026-12-10-attendance-template-roster-flow.md. Phạm vi đặc biệt cây phòng ban chưa triển khai, không giả dữ liệu. Chờ push/deploy.

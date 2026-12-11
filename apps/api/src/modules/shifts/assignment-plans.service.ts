@@ -8,19 +8,20 @@ import { AttendancePeriodService } from "../attendance/attendance-period.service
 import { localDate, addDays } from "../attendance/engine/zoned-time";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { ATTENDANCE_SETUP_PERMISSION } from "./shifts.controller";
+import { planApprovalSelect, ShiftPlanApprovalService } from "./shift-plan-approval.service";
 import { validatePlan, planPersonSelect, planScopeContains, type PlanConfig } from "./assignment-plan";
 
 
 const db = (date: string) => new Date(`${date}T00:00:00Z`);
 @Injectable()
 export class AssignmentPlansService {
-  constructor(private readonly prisma: PrismaService, private readonly scopes: DataScopeService, private readonly audit: AuditService, private readonly recalc: AttendanceRecalcService, private readonly periods: AttendancePeriodService) {}
+  constructor(private readonly prisma: PrismaService, private readonly scopes: DataScopeService, private readonly audit: AuditService, private readonly recalc: AttendanceRecalcService, private readonly periods: AttendancePeriodService, private readonly approvals: ShiftPlanApprovalService) {}
 
   async options(user: AuthenticatedUser) {
     const scope = await this.scopes.resolve(user, [ATTENDANCE_SETUP_PERMISSION]);
     const [employees, departments, positions, jobTitles] = await Promise.all([
       this.prisma.employee.findMany({ where: { AND: [this.scopes.employeeWhere(scope), { status: { not: "resigned" } }] }, select: { ...planPersonSelect, department: { select: { id: true, name: true } }, position: { select: { id: true, name: true } } }, orderBy: { code: "asc" } }),
-      this.prisma.department.findMany({ where: scope.level === "company" ? {} : { id: { in: scope.departmentIds } }, select: { id: true, name: true } }),
+      this.prisma.department.findMany({ where: scope.level === "company" ? {} : { id: { in: scope.departmentIds } }, select: { id: true, code: true, name: true } }),
       this.prisma.jobPosition.findMany({ where: { status: "active" }, select: { id: true, name: true } }),
       this.prisma.jobTitle.findMany({ where: { status: "active" }, select: { id: true, name: true } })
     ]);
@@ -32,7 +33,7 @@ export class AssignmentPlansService {
   }
 
   async find(user: AuthenticatedUser, id: string) {
-    const plan = await this.prisma.shiftAssignmentPlan.findUnique({ where: { id } });
+    const plan = await this.prisma.shiftAssignmentPlan.findUnique({ where: { id }, include: { approvalRequest: { select: planApprovalSelect } } });
     if (!plan) throw new NotFoundException("Không tìm thấy phân ca.");
     const scope = await this.scopes.resolve(user, [ATTENDANCE_SETUP_PERMISSION]);
     const previous = plan.scope as { level: string; departmentIds?: string[]; employeeIds?: string[] };
@@ -48,6 +49,7 @@ export class AssignmentPlansService {
       const dates = config.rows.map(row => row.date).sort(); config.from = dates[0]; config.to = dates[dates.length - 1];
     }
     const old = id ? await this.find(user, id) : null;
+    if (old && !old.active) throw new ConflictException("Chỉ sửa được phiếu đang áp dụng.");
     if (old && expectedUpdatedAt !== old.updatedAt.toISOString()) throw new ConflictException("Phân ca đã được thay đổi. Tải lại trang trước khi lưu.");
     const scope = await this.scopes.resolve(user, [ATTENDANCE_SETUP_PERMISSION]);
     const options = await this.options(user);
@@ -102,21 +104,45 @@ export class AssignmentPlansService {
     if (old && policy?.shiftEditWindowDays != null && today > addDays(localDate(old.createdAt.getTime(), policy.timezone), policy.shiftEditWindowDays)) throw new BadRequestException("Đã hết thời hạn sửa phân ca.");
     await this.periods.assertOpen([from, until ?? today].filter(date => date >= from));
     // Plan and audit are atomic; version protects a form opened before another update.
-    const saved = await this.prisma.$transaction(async tx => {
+    const outcome = await this.prisma.$transaction(async tx => {
       const locked = await tx.attendancePeriod.findFirst({ where: { status: "locked", month: { gte: from.slice(0, 7), ...(until ? { lte: until.slice(0, 7) } : {}) } } });
       if (locked) throw new BadRequestException(`Kỳ công ${locked.month} đã chốt.`);
-      const data = { title: title.trim(), config: config as unknown as Prisma.InputJsonValue, scope: scope as unknown as Prisma.InputJsonValue, from: db(config.from), to: config.to ? db(config.to) : null };
+      const needsApproval = await this.approvals.requiresApproval(tx);
       if (old) {
-        const changed = await tx.shiftAssignmentPlan.updateMany({ where: { id: old.id, updatedAt: old.updatedAt }, data });
+        const parallel = await tx.shiftAssignmentPlan.findFirst({
+          where: { supersedesId: old.id, approvalRequest: { status: { in: ["pending", "draft", "returned"] } } }, select: { id: true }
+        });
+        if (parallel) throw new ConflictException("Phiếu này đã có bản sửa đang trình duyệt. Xử lý bản đó trước.");
+      }
+
+      const data = { title: title.trim(), config: config as unknown as Prisma.InputJsonValue, scope: scope as unknown as Prisma.InputJsonValue, from: db(config.from), to: config.to ? db(config.to) : null };
+      const makeRevision = needsApproval || Boolean(old?.approvalRequestId);
+      if (old) {
+        const changed = await tx.shiftAssignmentPlan.updateMany({
+          where: { id: old.id, active: true, updatedAt: old.updatedAt },
+          data: needsApproval ? { updatedAt: old.updatedAt } : makeRevision ? { active: false } : data
+        });
         if (changed.count !== 1) throw new ConflictException("Phân ca đã được thay đổi. Tải lại trang trước khi lưu.");
       }
-      const saved = old ? await tx.shiftAssignmentPlan.findUniqueOrThrow({ where: { id: old.id } }) : await tx.shiftAssignmentPlan.create({ data: { ...data, createdById: user.account!.id } });
-      await tx.auditLog.create({ data: { ...this.audit.contextFields(), actorId: user.account?.employeeId ?? null, action: old ? "shift_plan.update" : "shift_plan.create", entityType: "ShiftAssignmentPlan", entityId: saved.id, beforeValue: old ? { title: old.title, config: old.config } : Prisma.DbNull, afterValue: { title: saved.title, config: saved.config } } });
-      return saved;
+      const saved = old && !makeRevision
+        ? await tx.shiftAssignmentPlan.findUniqueOrThrow({ where: { id: old.id } })
+        : await tx.shiftAssignmentPlan.create({ data: { ...data, active: !needsApproval, supersedesId: old?.id, createdById: user.account!.id } });
+      await tx.auditLog.create({ data: {
+        ...this.audit.contextFields(), actorId: user.account?.employeeId ?? null, action: old ? "shift_plan.update" : "shift_plan.create", entityType: "ShiftAssignmentPlan", entityId: saved.id,
+        beforeValue: old ? { title: old.title, config: old.config } : Prisma.DbNull,
+        afterValue: { title: saved.title, config: saved.config, pendingApproval: needsApproval }
+      } });
+      const notices = needsApproval ? await this.approvals.start(tx, saved, user, old?.updatedAt) : [];
+      return { id: saved.id, needsApproval, notices };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    if (outcome.needsApproval) {
+      await this.approvals.dispatch(outcome.notices, user);
+      return { id: outcome.id, from: config.from, recalc: null };
+    }
     const ids = config.kind === "groups" ? options.employees.map(e => e.id) : employeeIds;
     if (old) { const prior = old.config as unknown as PlanConfig; ids.push(...(prior.kind === "groups" ? options.employees.map(e => e.id) : prior.rows.flatMap(r => r.employeeIds))); }
-    const job = await this.recalc.request({ from, to: until ?? today, employeeIds: [...new Set(ids)], reason: "schedule", requestedById: user.account?.employeeId ?? undefined });
-    return { id: saved.id, from: config.from, recalc: job };
+    const end = until ?? today;
+    const job = from <= end && ids.length ? await this.recalc.request({ from, to: end, employeeIds: [...new Set(ids)], reason: "schedule", requestedById: user.account?.employeeId ?? undefined }) : null;
+    return { id: outcome.id, from: config.from, recalc: job };
   }
 }

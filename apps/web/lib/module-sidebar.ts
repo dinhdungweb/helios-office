@@ -40,7 +40,11 @@ export function getModuleSidebar(group: SidebarGroup, account: CurrentSessionUse
             { label: "Bảng chấm công ăn", href: "/user/attendance/timesheet/meals" },
             { label: "Tự động chấm công", href: "/user/attendance/timesheet/automatic" }
           ] },
-          { key: "schedule", label: "Phân ca", icon: "calendar", href: "/user/attendance/shift-schedule" }
+          { key: "schedule", label: "Phân ca", icon: "calendar", href: "/user/attendance/shift-schedule", children: [
+            { label: "Bảng phân ca", href: "/user/attendance/shift-schedule" },
+            ...(has(["permission.attendance-timesheets.manage"]) ? [{ label: "Phân ca làm việc", href: "/user/attendance/shift-schedule/plans" }] as const : []),
+            { label: "Bảng đăng ký ca", href: "/user/attendance/shift-schedule/registrations" }
+          ] }
         ] as const : []),
         ...(has(DEVICE_TAB) ? [{ key: "devices", label: "Máy chấm", icon: "device", href: "/user/attendance/devices" }] as const : []),
         ...(requests.canViewBalances ? [{ key: "leave", label: "Ngày nghỉ", icon: "leave", href: "/user/attendance/leave-balances" }] as const : []),

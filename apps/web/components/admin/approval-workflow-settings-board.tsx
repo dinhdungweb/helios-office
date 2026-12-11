@@ -26,7 +26,8 @@ const objectLabels: Record<string, string> = {
   labor_contract: "Hợp đồng lao động",
   leave_request: "Đơn nghỉ phép",
   proposal: "Đề xuất",
-  payroll_cycle: "Bảng lương"
+  payroll_cycle: "Bảng lương",
+  shift_assignment_plan: "Phân ca làm việc"
 };
 
 // Leave types seeded by migration 20261126010000_approval_engine; other codes show as stored.

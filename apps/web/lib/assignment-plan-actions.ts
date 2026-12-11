@@ -15,7 +15,7 @@ export async function assignmentOptionsAction() { return call<AssignmentOptions>
 export async function assignmentFindAction(id: string) { return call<AssignmentSaved>(`/shift-assignment-plans/${encodeURIComponent(id)}`); }
 export async function assignmentFilesAction() { try { return { ok: true as const, files: await call<AssignmentFile[]>("/shift-assignment-plans/files") }; } catch (e) { return { ok: false as const, error: e instanceof Error ? e.message : "Không tải được thư viện." }; } }
 export async function saveAssignmentPlanAction(title: string, config: AssignmentConfig, id?: string, updatedAt?: string) {
-  try { const result = await call<{ id: string; from: string }>("/shift-assignment-plans", { title, config, ...(id ? { id, updatedAt } : {}) }); revalidatePath("/user/attendance/shift-schedule"); revalidatePath("/user/attendance/timesheet"); return { ok: true as const, data: result }; }
+  try { const result = await call<{ id: string; from: string }>("/shift-assignment-plans", { title, config, ...(id ? { id, updatedAt } : {}) }); revalidatePath("/user/attendance/shift-schedule"); revalidatePath("/user/attendance/shift-schedule/plans"); revalidatePath("/user/attendance/timesheet"); return { ok: true as const, data: result }; }
   catch (e) { return { ok: false as const, error: e instanceof Error ? e.message : "Không lưu được phân ca." }; }
 }
 export async function uploadAssignmentFileAction(data: FormData) {

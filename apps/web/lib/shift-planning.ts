@@ -1,0 +1,64 @@
+import type { AssignmentConfig } from "./assignment-plan";
+import { REQUEST_STATUS_LABEL, REQUEST_STATUS_TONE, type RequestStatus } from "./request-format";
+
+export const SHIFT_PLANS_PATH = "/user/attendance/shift-schedule/plans";
+export const SHIFT_REGISTRATIONS_PATH = "/user/attendance/shift-schedule/registrations";
+export const SHIFT_SETUP_PERMISSION = "permission.attendance-timesheets.manage";
+
+export const PLAN_KINDS = {
+  groups: "Phân ca cho phòng ban, vị trí",
+  individual: "Phân ca cho cá nhân",
+  mobile: "Phân ca lưu động cho cá nhân"
+} satisfies Record<AssignmentConfig["kind"], string>;
+
+export const PLAN_CATEGORIES = { regular: "Hành chính", rotating: "Ca kíp" };
+export const PLAN_MODES = { weekly: "Lặp theo tuần", fixed: "Theo ngày cố định", cycle: "Lặp theo chu kỳ ngày", range: "Theo khoảng ngày" };
+
+export type PlanningPage<T> = { items: T[]; total: number; page: number; pageCount: number; limit: number };
+export type PlanApproval = {
+  id: string; code: string; status: RequestStatus; round: number; needsAttention: boolean;
+  steps: { name: string; status: string; round: number }[];
+};
+
+export type PlanRow = Pick<AssignmentConfig, "kind" | "category" | "mode"> & {
+  id: string; title: string; active: boolean; from: string; to: string | null; createdAt: string; departments: string[]; approvalRequest: PlanApproval | null;
+};
+export type PlanList = PlanningPage<PlanRow> & { counts: Record<keyof typeof PLAN_KINDS | "all" | "pending", number> };
+
+export type Registration = {
+  date: string; shiftId: string; code: string; name: string; status: RequestStatus; requestId: string; requestCode: string;
+};
+export type RegistrationRow = {
+  employee: { id: string; code: string; fullName: string; department: { name: string }; position: { name: string } | null };
+  entries: Registration[];
+};
+
+export function planningMonth(value: string | undefined) {
+  if (value && /^(?:19|20)\d{2}-(?:0[1-9]|1[0-2])$/.test(value)) return value;
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit" }).format(new Date());
+}
+
+export function registrationsByDate(entries: Registration[]) {
+  const result = new Map<string, Registration[]>();
+  for (const item of entries) {
+    const existing = result.get(item.date);
+    if (existing) existing.push(item);
+    else result.set(item.date, [item]);
+  }
+  return result;
+}
+
+export function shiftPlanStatus({ active, approvalRequest }: Pick<PlanRow, "active" | "approvalRequest">) {
+  if (active) return { label: approvalRequest ? "Đã duyệt · Đang áp dụng" : "Đang áp dụng", tone: "success" };
+  if (approvalRequest?.status === "approved") return { label: "Đã thay thế", tone: "neutral" };
+  if (approvalRequest?.needsAttention) return { label: "Cần xử lý quy trình", tone: "warning" };
+  if (approvalRequest) return { label: REQUEST_STATUS_LABEL[approvalRequest.status], tone: REQUEST_STATUS_TONE[approvalRequest.status] };
+  return { label: "Ngừng áp dụng", tone: "neutral" };
+}
+
+export function shiftPlanSteps(approval: PlanApproval | null) {
+  if (!approval) return "";
+  const steps = approval.steps.filter(({ round }) => round === approval.round);
+  const active = steps.filter(({ status }) => status === "active");
+  return (active.length ? active : steps.slice(-1)).map(({ name }) => name).join(", ");
+}

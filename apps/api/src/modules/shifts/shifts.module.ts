@@ -1,3 +1,6 @@
+import { ShiftPlanApprovalsModule } from "./shift-plan-approvals.module";
+import { ShiftPlanningController } from "./shift-planning.controller";
+import { ShiftPlanningService } from "./shift-planning.service";
 import { AssignmentPlansController } from "./assignment-plans.controller";
 import { AssignmentPlansService } from "./assignment-plans.service";
 import { AssignmentPlanFilesPolicy } from "./assignment-plan-files.policy";
@@ -17,9 +20,9 @@ import { ShiftsController } from "./shifts.controller";
 import { ShiftsService } from "./shifts.service";
 
 @Module({
-  imports: [AuthModule, AttendanceCalculationModule],
-  controllers: [AssignmentPlansController, MyShiftsController, ShiftsController, AttendancePolicyController, HolidaysController, ShiftAssignmentsController, ShiftPatternsController, DepartmentShiftController],
-  providers: [AssignmentPlansService, AssignmentPlanFilesPolicy, ShiftsService, HolidaysService, ShiftAssignmentsService, ShiftPatternsService],
+  imports: [AuthModule, AttendanceCalculationModule, ShiftPlanApprovalsModule],
+  controllers: [ShiftPlanningController, AssignmentPlansController, MyShiftsController, ShiftsController, AttendancePolicyController, HolidaysController, ShiftAssignmentsController, ShiftPatternsController, DepartmentShiftController],
+  providers: [ShiftPlanningService, AssignmentPlansService, AssignmentPlanFilesPolicy, ShiftsService, HolidaysService, ShiftAssignmentsService, ShiftPatternsService],
   exports: [ShiftsService, HolidaysService, ShiftAssignmentsService]
 })
 export class ShiftsModule {}

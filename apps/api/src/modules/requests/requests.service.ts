@@ -561,7 +561,7 @@ export class RequestsService {
         canForward: Boolean(myStep) && node?.approvalConfig?.allowForward !== false,
         canManageFollowers: isRequester,
         canAttach: isRequester && editable,
-        canEdit: isRequester && editable && request.type !== "profile_change",
+        canEdit: isRequester && editable && request.type !== "profile_change" && request.type !== "shift_assignment_plan",
         canSubmit: isRequester && editable,
         canSubmitOnBehalf,
         canRecall: isRequester && request.status === "pending" && !request.steps.some((step) => step.status === "active" && step.assignees.some((item) => item.status !== "pending")),

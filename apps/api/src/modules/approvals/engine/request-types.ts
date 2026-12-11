@@ -5,12 +5,12 @@ import type { AuthenticatedUser } from "../../auth/auth.types";
 // What each request type adds to the engine (docs/design/approval-engine.md §6). A type's module
 // registers its handler on init; the engine and the requests API look handlers up by type.
 
-export const REQUEST_TYPES = ["leave", "absence", "overtime", "checkin_out", "shift_change", "shift_extension", "shift_registration", "work_regime", "resignation", "business_trip", "proposal", "personnel_decision", "profile_change", "payroll_cycle"] as const;
+export const REQUEST_TYPES = ["leave", "absence", "overtime", "checkin_out", "shift_change", "shift_extension", "shift_registration", "work_regime", "resignation", "business_trip", "proposal", "personnel_decision", "profile_change", "payroll_cycle", "shift_assignment_plan"] as const;
 export type RequestType = (typeof REQUEST_TYPES)[number];
 
 export const REQUEST_WORKFLOW_OBJECT = "requests";
 export const REQUEST_WORKFLOW_TYPES = REQUEST_TYPES.filter((type) =>
-  type !== "personnel_decision" && type !== "profile_change" && type !== "payroll_cycle"
+  type !== "personnel_decision" && type !== "profile_change" && type !== "payroll_cycle" && type !== "shift_assignment_plan"
 );
 
 export function isRequestWorkflowType(value: string) {
@@ -32,7 +32,8 @@ export const REQUEST_CODE_PREFIX: Record<RequestType, string> = {
   proposal: "DX",
   personnel_decision: "QD",
   profile_change: "HS",
-  payroll_cycle: "BL"
+  payroll_cycle: "BL",
+  shift_assignment_plan: "PCA"
 };
 
 export const REQUEST_TYPE_LABEL: Record<RequestType, string> = {
@@ -49,7 +50,8 @@ export const REQUEST_TYPE_LABEL: Record<RequestType, string> = {
   proposal: "Đề xuất",
   personnel_decision: "Quyết định nhân sự",
   profile_change: "Đề nghị cập nhật hồ sơ",
-  payroll_cycle: "Bảng lương"
+  payroll_cycle: "Bảng lương",
+  shift_assignment_plan: "Phân ca làm việc"
 };
 
 export function isRequestType(value: unknown): value is RequestType {
