@@ -5,6 +5,7 @@ import {AttendanceListLayout,useAttendanceListLayout,type ListColumn} from "./at
 import {useAttendanceToolsMenu} from "./attendance-tools-menu";
 import {CaretLeft,CaretRight,Columns,Export,FileImport,GearSix,X} from "@/lib/icons";
 import {AttendanceTabBar} from "./attendance-tab-bar";
+import type {TabFilterConfig} from "./attendance-tab-form";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button, ModalDialog } from "@/components/ui/primitives";
 import { FormDatePicker, FormSelect } from "@/components/ui/form-controls";
@@ -18,7 +19,7 @@ const LIST_COLUMNS:readonly ListColumn[]=[{key:"code",label:"Mã NV",width:244,r
 type Draft = { key: number; employeeId: string; startDate: string; endDate: string };
 const empty = (key: number): Draft => ({ key, employeeId: "", startDate: "", endDate: "" });
 const date = (value?: string | null) => value ? value.slice(0, 10).split("-").reverse().join("/") : "—";
-export function AutomaticAttendanceBoard({ data, people, canManage, query }: { data: AutomaticList; people: AutomaticPerson[]; canManage: boolean; query: AutomaticQuery }) {
+export function AutomaticAttendanceBoard({ data, people, canManage, query, filterConfig }: { data: AutomaticList; people: AutomaticPerson[]; canManage: boolean; query: AutomaticQuery; filterConfig?: TabFilterConfig }) {
   const router = useRouter();
   const view=useAttendanceListLayout(LIST_COLUMNS);
   // AT-57: 1Office "Chọn kiểu xem" — Mặc định (row opens the form), Trượt qua (detail slides over the list),
@@ -112,7 +113,7 @@ export function AutomaticAttendanceBoard({ data, people, canManage, query }: { d
   const head=(key:string)=>{const column=LIST_COLUMNS.find(c=>c.key===key)!;const on=column.sort===activeSort;return <th hidden={view.isHidden(key)} aria-sort={on?(activeOrder==="asc"?"ascending":"descending"):undefined}>{column.sort?<button type="button" className={`${styles.sortHead}${on?` ${styles.sortActive}`:""}`} onClick={()=>router.push(`/user/attendance/timesheet/automatic?${view.query({sort:column.sort!,order:on&&activeOrder==="asc"?"desc":"asc",page:"1"})}`)}>{column.label}{on?<span aria-hidden="true">{activeOrder==="asc"?"↑":"↓"}</span>:null}</button>:column.label}</th>;};
   const pickRow=(row:AutomaticRule)=>{if(viewMode==="default"){if(canManage)open(row);return;}setDetail(row);};
   return <main className={sub.page}>
-    <div className={styles.workspaceBar}><AttendanceTabBar storageKey="automatic" title="Tự động chấm công" barless tabs={[{key:"all",label:"Danh sách nhân sự được tự động chấm công",href:"/user/attendance/timesheet/automatic"}]} active="all"/></div>
+    <div className={styles.workspaceBar}><AttendanceTabBar storageKey="automatic" title="Tự động chấm công" barless tabs={[{key:"all",label:"Danh sách nhân sự được tự động chấm công",href:"/user/attendance/timesheet/automatic"}]} active={query.ctab||"all"} filterConfig={filterConfig}/></div>
     <div className={styles.toolbar}>
       <div className={styles.toolbarLeft}>
         <AttendanceListLayout columns={LIST_COLUMNS} path="/user/attendance/timesheet/automatic" fallbackSort="department" fallbackOrder="asc"/>

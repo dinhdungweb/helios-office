@@ -2,28 +2,27 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ModalDialog } from "@/components/ui/primitives";
-import { FormCheckbox, FormSelect } from "@/components/ui/form-controls";
+import { FormCheckbox, FormDatePicker, FormSelect } from "@/components/ui/form-controls";
 import { CaretDown, Plus, WarningCircle, X } from "@/lib/icons";
 import styles from "./attendance-tab-bar.module.css";
 
 // AT-57: 1Office "Thêm mới tab …": a name, the tab it starts from, and filter conditions. Conditions in a
 // group must all hold; groups are joined with "Hoặc". Phòng ban "thuộc" includes sub-departments (API side).
-export type TabFilterField = "departmentIds" | "positionIds" | "jobTitleIds";
-export type TabFilterGroup = Partial<Record<TabFilterField, string[]>>;
+// Each page passes its own fields and default rows, as Trial does (Công ăn: Phòng ban, Vị trí; Tự động: Bắt đầu, Chức danh).
+export type TabFilterGroup = Record<string, string[] | string>;
 export type CustomAttendanceTab = { key: string; label: string; base: string; filter: TabFilterGroup[] };
-export type TabFilterOptions = Record<"departments" | "positions" | "jobTitles", Array<{ id: string; name: string }>>;
+export type TabFilterFieldDef =
+  | { field: string; label: string; kind: "set"; options: Array<{ id: string; name: string }>; placeholder?: string }
+  | { field: string; label: string; kind: "text" | "date" };
+export type TabFilterConfig = { fields: TabFilterFieldDef[]; defaults: string[] };
 
-const FIELDS: Array<{ field: TabFilterField; label: string; options: keyof TabFilterOptions; placeholder: string }> = [
-  { field: "departmentIds", label: "Phòng ban", options: "departments", placeholder: "Chọn phòng ban" },
-  { field: "positionIds", label: "Vị trí", options: "positions", placeholder: "Chọn nhiều" },
-  { field: "jobTitleIds", label: "Chức vụ", options: "jobTitles", placeholder: "Chọn nhiều" }
-];
-type Condition = { key: number; field: TabFilterField; ids: string[] };
+const OPERATOR = { set: "thuộc", text: "chứa cụm từ", date: "bằng" } as const;
+type Condition = { key: number; field: string; ids: string[]; text: string };
 type GroupDraft = { key: number; conditions: Condition[] };
 
 let counter = 1;
 const nextKey = () => counter++;
-const condition = (field: TabFilterField): Condition => ({ key: nextKey(), field, ids: [] });
+const condition = (field: string): Condition => ({ key: nextKey(), field, ids: [], text: "" });
 const fold = (value: string) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
 function MultiPick({ label, placeholder, options, value, onChange }: { label: string; placeholder: string; options: Array<{ id: string; name: string }>; value: string[]; onChange: (ids: string[]) => void }) {
@@ -52,12 +51,13 @@ function MultiPick({ label, placeholder, options, value, onChange }: { label: st
   </div>;
 }
 
-export function AttendanceTabForm({ title, tabs, options, onSave, onClose }: { title: string; tabs: ReadonlyArray<{ key: string; label: string }>; options: TabFilterOptions; onSave: (tab: CustomAttendanceTab) => Promise<string | null>; onClose: () => void }) {
+export function AttendanceTabForm({ title, tabs, config, onSave, onClose }: { title: string; tabs: ReadonlyArray<{ key: string; label: string }>; config: TabFilterConfig; onSave: (tab: CustomAttendanceTab) => Promise<string | null>; onClose: () => void }) {
+  const FIELDS = config.fields;
   const dialog = useRef<HTMLDialogElement>(null);
   const [label, setLabel] = useState("");
   const [base, setBase] = useState(tabs[0]?.key ?? "");
   const [filterOpen, setFilterOpen] = useState(true);
-  const [groups, setGroups] = useState<GroupDraft[]>(() => [{ key: nextKey(), conditions: [condition("departmentIds"), condition("positionIds")] }]);
+  const [groups, setGroups] = useState<GroupDraft[]>(() => [{ key: nextKey(), conditions: config.defaults.filter((field) => FIELDS.some((entry) => entry.field === field)).map(condition) }]);
   const [adding, setAdding] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -68,7 +68,11 @@ export function AttendanceTabForm({ title, tabs, options, onSave, onClose }: { t
     const name = label.trim();
     if (!name) return setError("Nhập tên tab.");
     const filter = groups
-      .map((group) => group.conditions.reduce<TabFilterGroup>((result, item) => (item.ids.length ? { ...result, [item.field]: [...new Set([...(result[item.field] ?? []), ...item.ids])] } : result), {}))
+      .map((group) => group.conditions.reduce<TabFilterGroup>((result, item) => {
+        const kind = FIELDS.find((entry) => entry.field === item.field)?.kind;
+        if (kind === "set") return item.ids.length ? { ...result, [item.field]: [...new Set([...((result[item.field] as string[] | undefined) ?? []), ...item.ids])] } : result;
+        return item.text.trim() ? { ...result, [item.field]: item.text.trim() } : result;
+      }, {}))
       .filter((group) => Object.keys(group).length);
     setBusy(true);
     setError("");
@@ -92,13 +96,17 @@ export function AttendanceTabForm({ title, tabs, options, onSave, onClose }: { t
         </div>
         {groups.map((group, groupIndex) => <div className={styles.filterGroup} key={group.key} role="group" aria-label={`Nhóm điều kiện ${groupIndex + 1}`}>
           {group.conditions.map((item) => {
-            const meta = FIELDS.find((entry) => entry.field === item.field)!;
+            const meta = FIELDS.find((entry) => entry.field === item.field);
+            if (!meta) return null;
+            const change = (patch: Partial<Condition>) => updateGroup(group.key, (current) => ({ ...current, conditions: current.conditions.map((entry) => (entry.key === item.key ? { ...entry, ...patch } : entry)) }));
             return <div className={styles.condition} key={item.key}>
               <div className={styles.conditionHead}>
-                <span>{meta.label} <small>thuộc</small></span>
+                <span>{meta.label} <small>{OPERATOR[meta.kind]}</small></span>
                 <button type="button" className={styles.iconButton} aria-label={`Xóa điều kiện ${meta.label}`} onClick={() => updateGroup(group.key, (current) => ({ ...current, conditions: current.conditions.filter((entry) => entry.key !== item.key) }))}><X size={15} aria-hidden="true" /></button>
               </div>
-              <MultiPick label={meta.label} placeholder={meta.placeholder} options={options[meta.options]} value={item.ids} onChange={(ids) => updateGroup(group.key, (current) => ({ ...current, conditions: current.conditions.map((entry) => (entry.key === item.key ? { ...entry, ids } : entry)) }))} />
+              {meta.kind === "set" ? <MultiPick label={meta.label} placeholder={meta.placeholder ?? "Chọn nhiều"} options={meta.options} value={item.ids} onChange={(ids) => change({ ids })} />
+                : meta.kind === "date" ? <FormDatePicker ariaLabel={meta.label} defaultValue={item.text} placeholder="dd/mm/yyyy" onValueChange={(text) => change({ text })} />
+                : <input className={styles.textInput} aria-label={meta.label} placeholder="Từ khóa" maxLength={200} value={item.text} onChange={(event) => change({ text: event.target.value })} />}
             </div>;
           })}
           <div className={styles.groupActions}>

@@ -6,14 +6,14 @@ import type { Route } from "next";
 import { ModalDialog } from "@/components/ui/primitives";
 import { FormSwitch } from "@/components/ui/form-controls";
 import { DotsThreeVertical, List, Lock, MagicWand, Trash } from "@/lib/icons";
-import { AttendanceTabForm, type CustomAttendanceTab, type TabFilterOptions } from "./attendance-tab-form";
+import { AttendanceTabForm, type CustomAttendanceTab, type TabFilterConfig } from "./attendance-tab-form";
 import { useAttendanceToolsMenu } from "./attendance-tools-menu";
 import styles from "./attendance-tab-bar.module.css";
 
 // AT-57: 1Office's list pages open with a ≡ button: the page's tabs, then "Tùy chỉnh" — a "Tùy chỉnh tabs …"
 // dialog to reorder tabs (drag handle) and switch each one on or off the tab bar, with MẶC ĐỊNH / CẬP NHẬT.
 // The choice is a per-browser view preference (localStorage), like the list column choices.
-// "THÊM TAB" (given filterOptions) adds a tab with its own filter; those tabs are kept per account
+// "THÊM TAB" (given filterConfig) adds a tab with its own filter; those tabs are kept per account
 // (user preference attendance.tabs.<key>) and open the base tab's link with ?ctab=<key>&filter=<json>.
 export type AttendanceTab = { key: string; label: string; href: Route };
 type Layout = { order: string[]; hidden: string[] };
@@ -63,19 +63,19 @@ function parse(raw: string | null, tabs: readonly AttendanceTab[]): Layout {
 }
 
 // barless: a page without tabs (1Office "Tự động chấm công") shows only the ≡ button.
-export function AttendanceTabBar({ storageKey, title, tabs: pageTabs, active, barless = false, filterOptions }: { storageKey: string; title: string; tabs: readonly AttendanceTab[]; active?: string; barless?: boolean; filterOptions?: TabFilterOptions }) {
+export function AttendanceTabBar({ storageKey, title, tabs: pageTabs, active, barless = false, filterConfig }: { storageKey: string; title: string; tabs: readonly AttendanceTab[]; active?: string; barless?: boolean; filterConfig?: TabFilterConfig }) {
   const key = `helios.attendance.tabs.${storageKey}`;
   const raw = useSyncExternalStore(layoutStore.subscribe, () => layoutStore.read(key), () => null);
   const [custom, setCustom] = useState<CustomAttendanceTab[]>([]);
   const [adding, setAdding] = useState(false);
   useEffect(() => {
-    if (!filterOptions) return;
+    if (!filterConfig) return;
     let live = true;
     void fetch(prefUrl(storageKey)).then((response) => (response.ok ? response.json() : null)).then((data: { value?: unknown } | null) => {
       if (live && Array.isArray(data?.value)) setCustom(data.value.filter(isCustomTab));
     }).catch(() => {});
     return () => { live = false; };
-  }, [storageKey, filterOptions]);
+  }, [storageKey, filterConfig]);
   const tabs: AttendanceTab[] = [...pageTabs, ...custom.map((tab) => ({ key: tab.key, label: tab.label, href: customHref(tab, pageTabs) }))];
   const saveCustom = async (next: CustomAttendanceTab[]) => {
     const response = await fetch(prefUrl(storageKey), { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ value: next }) }).catch(() => null);
@@ -120,7 +120,7 @@ export function AttendanceTabBar({ storageKey, title, tabs: pageTabs, active, ba
         <button type="button" role="menuitem" onClick={openDialog}><MagicWand size={16} aria-hidden="true" />Tùy chỉnh</button>
       </div>
     </details>
-    {shown.length && !barless ? <nav className={styles.tabs} aria-label={title}>
+    {shown.length && (!barless || custom.length) ? <nav className={styles.tabs} aria-label={title}>
       {shown.map((tab) => <Link key={tab.key} href={tab.href} aria-current={tab.key === active ? "page" : undefined}>{tab.label}</Link>)}
     </nav> : null}
     <ModalDialog ref={dialog} className={styles.dialog} title={`Tùy chỉnh tabs ${title}`} onCloseRequest={() => dialog.current?.close()}>
@@ -144,12 +144,12 @@ export function AttendanceTabBar({ storageKey, title, tabs: pageTabs, active, ba
       <div className={styles.footer}>
         <button type="button" className={styles.reset} onClick={() => { layoutStore.write(key, null); dialog.current?.close(); }}>MẶC ĐỊNH</button>
         <span className={styles.footerActions}>
-          {filterOptions ? <button type="button" className="secondary-button" onClick={() => setAdding(true)}>THÊM TAB</button> : null}
+          {filterConfig ? <button type="button" className="secondary-button" onClick={() => setAdding(true)}>THÊM TAB</button> : null}
           <button type="button" className="primary-button" onClick={() => void update()}>CẬP NHẬT</button>
         </span>
       </div>
     </ModalDialog>
-    {adding && filterOptions ? <AttendanceTabForm title={title} tabs={pageTabs} options={filterOptions} onClose={() => setAdding(false)} onSave={async (tab) => {
+    {adding && filterConfig ? <AttendanceTabForm title={title} tabs={pageTabs} config={filterConfig} onClose={() => setAdding(false)} onSave={async (tab) => {
       const failure = await saveCustom([...custom, tab]);
       if (!failure) setDraft((current) => ({ ...current, order: [...current.order, tab.key] }));
       return failure;

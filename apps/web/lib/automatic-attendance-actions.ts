@@ -25,6 +25,7 @@ export async function listAutomaticAttendance(query: AutomaticQuery) {
   if(query.departmentId)p.set("departmentId",query.departmentId);
   if(query.jobTitleId)p.set("jobTitleId",query.jobTitleId);
   if(query.match)p.set("match",query.match);
+  if(query.filter)p.set("filter",query.filter);
   if (query.from) p.set("from", query.from);
   if (query.to) p.set("to", query.to);
   return request<AutomaticList>(`?${p}`);

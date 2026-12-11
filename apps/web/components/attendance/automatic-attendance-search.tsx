@@ -11,7 +11,7 @@ export function AutomaticAttendanceSearch({query,people,canManage,hide}:{query:A
   const departments=Array.from(new Map(people.map(p=>[p.department.id,p.department])).values());
   const jobTitles=Array.from(new Map(people.flatMap(p=>p.jobTitle?[[p.jobTitle.id,p.jobTitle] as const]:[])).values());
   const filtered=Boolean(query.from||query.to||query.departmentId||query.jobTitleId);
-  const preserved={...(query.sort?{sort:query.sort,order:query.order??"asc"}:{}),...(hide?{hide}:{})};
+  const preserved={...(query.sort?{sort:query.sort,order:query.order??"asc"}:{}),...(hide?{hide}:{}),...(query.ctab?{ctab:query.ctab,filter:query.filter??""}:{})};
   return <form className="user-top-search" action="/user/attendance/timesheet/automatic" role="search" aria-label="Tìm nhân sự tự động chấm công">
     <MagnifyingGlass size={17} aria-hidden="true"/><input type="search" name="q" defaultValue={query.q??""} aria-label="Tìm nhân sự tự động chấm công" placeholder="Tìm kiếm"/>
     {Object.entries(preserved).map(([name,value])=><input key={name} type="hidden" name={name} value={value}/>)}

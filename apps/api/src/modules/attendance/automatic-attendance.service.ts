@@ -10,6 +10,7 @@ import { AttendancePeriodService } from "./attendance-period.service";
 import { AttendanceRecalcService } from "./attendance-recalc.service";
 import { AttendanceCalculationService } from "./attendance-calculation.service";
 import { localDate } from "./engine/zoned-time";
+import { AUTOMATIC_TAB_FIELDS, automaticTabFilterWhere, parseAttendanceTabFilter } from "./attendance-tab-filter";
 import type { AutomaticAttendanceDatesDto, AutomaticAttendanceQueryDto, AutomaticAttendanceRowDto } from "./automatic-attendance.dto";
 
 const person = { id: true, code: true, fullName: true, startDate: true, endDate: true,
@@ -50,7 +51,9 @@ export class AutomaticAttendanceService {
     if(from)interval.push({OR:[{endDate:null},{endDate:{gte:from}}]});
     if(to)interval.push({OR:[{startDate:null},{startDate:{lte:to}}]});
     if(interval.length)filters.push({AND:interval});
-    const where:Prisma.AutomaticAttendanceRuleWhereInput={AND:[{employee:this.scopes.employeeWhere(scope)},...(filters.length?[{[query.match==="or"?"OR":"AND"]:filters}]:[])]};
+    const tabFilter=parseAttendanceTabFilter(query.filter,AUTOMATIC_TAB_FIELDS);
+    const tabWhere=tabFilter.length?[automaticTabFilterWhere(tabFilter,await this.prisma.department.findMany({select:{id:true,parentId:true}}))]:[];
+    const where:Prisma.AutomaticAttendanceRuleWhereInput={AND:[{employee:this.scopes.employeeWhere(scope)},...tabWhere,...(filters.length?[{[query.match==="or"?"OR":"AND"]:filters}]:[])]};
     const { skip, take } = pageArgs(query);
     const direction = query.order ?? "asc";
     const sorts: Record<string,Prisma.AutomaticAttendanceRuleOrderByWithRelationInput> = {
