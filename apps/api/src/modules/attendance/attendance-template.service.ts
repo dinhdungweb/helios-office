@@ -79,7 +79,6 @@ export class AttendanceTemplateService {
   }
   async previewPeople(user:AuthenticatedUser,input:import("./attendance-template.dto").AttendanceTemplatePeoplePreviewDto){
     const scope=await this.scopes.resolve(user,[ATTENDANCE_SETUP_PERMISSION]);
-    if(scope.level!=="company")throw new ForbiddenException("Bộ lọc đối tượng động cần quyền quản lý toàn công ty.");
     if(input.criteriaGroups.some(group=>group.conditions.some(condition=>!validTemplateFilter(condition))))throw new BadRequestException("Điều kiện chưa đầy đủ hoặc không hợp lệ.");
     if(usesTemplateHrFilters(input.criteriaGroups)&&!await canReadTemplateHrFilters(this.scopes,user))throw new ForbiddenException("Cần quyền đọc hồ sơ nhân sự toàn công ty.");
     if(usesEmployeeFieldFilters(input.criteriaGroups)&&(!this.customFields||!await canReadEmployeeCustomFields(this.scopes,user)))throw new ForbiddenException("Cần quyền đọc nhân sự và hồ sơ nhạy cảm toàn công ty.");

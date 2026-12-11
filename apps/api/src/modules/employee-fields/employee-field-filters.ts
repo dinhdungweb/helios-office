@@ -1,3 +1,4 @@
+import {isEmployeeBuiltinFilterRef} from "./employee-builtin-filters";
 import {parsePayrollNumber} from "../payroll/payroll-expression";
 import {templateFilterDateRange,templateRelativeDateMatches,validTemplateFilter,type TemplateFilterCondition} from "../attendance/attendance-template-filters";
 import {employeeFieldCatalog,employeeFieldMany,employeeFieldReference,type EmployeeFieldDefinition} from "./employee-field-values";
@@ -8,7 +9,7 @@ export type EmployeeFieldFilterSpec={ref:string;fieldId:string;childId?:string;l
 type Condition={field:string;operator:string;ids:string[]};
 const UUID="[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}";
 const REF=new RegExp(`^${UUID}(?:/${UUID})?$`,"i");
-export const isEmployeeFieldRef=(value:unknown):value is string=>typeof value==="string"&&REF.test(value);
+export const isEmployeeFieldRef=(value:unknown):value is string=>typeof value==="string"&&(REF.test(value)||isEmployeeBuiltinFilterRef(value));
 export const customConditionRef=(condition:Condition)=>condition.field==="customField"?condition.ids?.[0]:condition.field==="currentDate"&&condition.ids?.[0]?.startsWith("custom:")?condition.ids[0].slice(7):null;
 export function usesEmployeeFieldFilters(groups:unknown):boolean{
  return Array.isArray(groups)&&groups.some(group=>Array.isArray(group?.conditions)&&group.conditions.some((condition:Condition)=>condition?.field==="customField"||condition?.field==="currentDate"&&condition.ids?.[0]?.startsWith("custom:")));
@@ -24,7 +25,7 @@ export function employeeFieldFilterSpecs(fields:EmployeeFieldView[]):EmployeeFie
 }
 export function employeeFieldFilterMetadata(spec:EmployeeFieldFilterSpec){
  const field=spec.definition;
- return {ref:spec.ref,label:spec.label,kind:spec.kind,type:field.type,multiple:employeeFieldMany(field),active:spec.active,options:field.options,referenceType:field.type==="user"||field.type==="users"?"user":field.type==="department"?"department":field.type==="objects"?field.objectType:null};
+ return {ref:spec.ref,label:spec.label,kind:spec.kind,type:field.type,multiple:employeeFieldMany(field),active:spec.active,options:field.options,placeholder:field.placeholder,builtin:isEmployeeBuiltinFilterRef(spec.ref),referenceType:field.type==="user"||field.type==="users"?"user":field.type==="department"?"department":field.type==="objects"?field.objectType:null};
 }
 const proxy=(kind:EmployeeFieldFilterKind,operator:string,ids:string[]):TemplateFilterCondition=>({field:kind==="number"?"tenureYears":kind==="date"?"startDate":kind==="catalog"?"department":"code",operator:operator as TemplateFilterCondition["operator"],ids});
 const validClock=(value:string)=>/^([01]\d|2[0-3]):[0-5]\d$/.test(value);
@@ -41,7 +42,7 @@ export function validEmployeeFieldFilter(condition:Condition,spec:EmployeeFieldF
  }
  if(!validTemplateFilter(proxy(spec.kind,operator,ids)))return false;
  if(spec.kind==="number"&&operator==="between")return parsePayrollNumber(ids[0]).lte(parsePayrollNumber(ids[1]));
- if(spec.kind==="catalog"&&!["empty","notEmpty"].includes(operator)&&employeeFieldCatalog(spec.definition.type))return ids.every(id=>spec.definition.options.some(option=>option.value===id));
+ if(spec.kind==="catalog"&&!isEmployeeBuiltinFilterRef(spec.ref)&&!["empty","notEmpty"].includes(operator)&&employeeFieldCatalog(spec.definition.type))return ids.every(id=>spec.definition.options.some(option=>option.value===id));
  return true;
 }
 

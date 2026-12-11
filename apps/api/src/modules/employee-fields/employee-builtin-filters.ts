@@ -1,0 +1,37 @@
+import {createHash} from "node:crypto";
+import type {EmployeeFieldDefinition} from "./employee-field-values";
+import type {EmployeeFieldView} from "./employee-fields.service";
+
+// Backed by typed HR records. This namespace is immutable and is never looked
+// up as an arbitrary profileData property or editable EmployeeField row.
+export const EMPLOYEE_BUILTIN_FILTERS={
+ nationalId:{name:"Số CMT/CC/CCCD",type:"char"},
+ nationalIdIssuedOn:{name:"Ngày cấp CCCD",type:"date"},
+ nationalIdIssuedPlace:{name:"Nơi cấp CCCD",type:"country"},
+ passportIssuedOn:{name:"Ngày cấp hộ chiếu",type:"date"},
+ passportExpiresOn:{name:"Ngày hết hạn",type:"date"},
+ passportIssuedPlace:{name:"Nơi cấp hộ chiếu",type:"options"},
+ passportType:{name:"Loại hộ chiếu",type:"options"},
+ passportNumber:{name:"Số hộ chiếu",type:"char"},
+ taxCode:{name:"Mã số thuế cá nhân",type:"char"},
+ bankNumber:{name:"Số tài khoản",type:"char"},
+ bankAccountName:{name:"Tên tài khoản",type:"char"},
+ bankName:{name:"Ngân hàng",type:"options"},
+ educationInstitution:{name:"Nơi đào tạo",type:"char"},
+ linkedAccount:{name:"Tài khoản 1Office",type:"users"},
+ attachmentCount:{name:"Số lượng file đính kèm",type:"integer"}
+} as const;
+export type EmployeeBuiltinFilterKey=keyof typeof EMPLOYEE_BUILTIN_FILTERS;
+export const employeeBuiltinFilterKey=(ref:string):EmployeeBuiltinFilterKey|null=>ref.startsWith("builtin:")&&Object.hasOwn(EMPLOYEE_BUILTIN_FILTERS,ref.slice(8))?ref.slice(8) as EmployeeBuiltinFilterKey:null;
+export const isEmployeeBuiltinFilterRef=(ref:unknown):ref is string=>typeof ref==="string"&&employeeBuiltinFilterKey(ref)!==null;
+export const employeeBuiltinCatalog=(key:EmployeeBuiltinFilterKey)=>["options","country"].includes(EMPLOYEE_BUILTIN_FILTERS[key].type);
+export const employeeBuiltinPiiNumber=(key:EmployeeBuiltinFilterKey)=>["nationalId","passportNumber","taxCode","bankNumber"].includes(key);
+export function employeeBuiltinOptionValue(key:EmployeeBuiltinFilterKey,value:string){
+ return "b:"+createHash("sha256").update(key+"\0"+value).digest("hex");
+}
+export function employeeBuiltinFilterDefinitions(catalogs:Partial<Record<EmployeeBuiltinFilterKey,string[]>>={}):EmployeeFieldView[]{
+ return (Object.entries(EMPLOYEE_BUILTIN_FILTERS) as [EmployeeBuiltinFilterKey,typeof EMPLOYEE_BUILTIN_FILTERS[EmployeeBuiltinFilterKey]][]).map(([key,definition],index)=>{
+  const field:EmployeeFieldDefinition={...definition,required:false,multiple:false,sortOrder:index,hint:"",placeholder:definition.type==="country"?"tìm kiếm":definition.type==="options"?"Chọn nhiều":"",options:(catalogs[key]??[]).map(value=>({value:employeeBuiltinOptionValue(key,value),label:value,description:""})),objectType:null,children:[]};
+  return {...field,id:"builtin:"+key,active:true,version:1,createdAt:"1970-01-01T00:00:00Z",updatedAt:"1970-01-01T00:00:00Z"};
+ });
+}

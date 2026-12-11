@@ -1,3 +1,6 @@
+import {normalizePiiNumber} from "../../common/pii/pii-cipher.service";
+import {EMPLOYEE_BUILTIN_FILTERS,employeeBuiltinCatalog,employeeBuiltinFilterKey,employeeBuiltinFilterDefinitions,employeeBuiltinOptionValue,employeeBuiltinPiiNumber,type EmployeeBuiltinFilterKey} from "./employee-builtin-filters";
+import {loadEmployeeBuiltinValues,employeeBuiltinCatalogValues} from "./employee-builtin-filter-values";
 import {BadRequestException,ConflictException,ForbiddenException,Injectable,NotFoundException} from "@nestjs/common";
 import {Prisma,type EmployeeField} from "@prisma/client";
 import {randomUUID} from "node:crypto";
@@ -37,10 +40,15 @@ export class EmployeeFieldsService {
  }
  async filterMetadata(user:AuthenticatedUser){
   await this.reader(user);
-  return employeeFieldFilterSpecs(await this.definitions()).map(employeeFieldFilterMetadata);
+  const catalogKeys=(Object.keys(EMPLOYEE_BUILTIN_FILTERS) as EmployeeBuiltinFilterKey[]).filter(employeeBuiltinCatalog);
+  const catalogs=employeeBuiltinCatalogValues(await loadEmployeeBuiltinValues(this.prisma,this.pii,catalogKeys),catalogKeys);
+  const fields=[...employeeBuiltinFilterDefinitions(catalogs),...await this.definitions()];
+  // Trial exposes the table itself as non-searchable, rather than inventing
+  // child-field controls. Child paths remain internal typed query support.
+  return fields.map(field=>field.type==="tableplus"?{ref:field.id,label:field.name,kind:"unsupported" as const,type:field.type,multiple:false,active:field.active,options:[],referenceType:null}:employeeFieldFilterMetadata(employeeFieldFilterSpecs([field])[0]));
  }
  async validateFilters(conditions:TemplateFilterCondition[]){
-  const specs=employeeFieldFilterSpecs(await this.definitions());
+  const specs=employeeFieldFilterSpecs([...employeeBuiltinFilterDefinitions(),...await this.definitions()]);
   for(const condition of conditions){
    const ref=customConditionRef(condition);
    if(ref&&!validEmployeeFieldFilter(condition,specs.find(spec=>spec.ref===ref)))throw new BadRequestException("Điều kiện trường tùy chỉnh không còn hợp lệ. Kiểm tra cấu hình trường và giá trị lọc.");
@@ -50,8 +58,8 @@ export class EmployeeFieldsService {
  async lockFilters(tx:Prisma.TransactionClient,conditions:TemplateFilterCondition[]){
   const selected=conditions.filter(condition=>customConditionRef(condition));
   if(!selected.length)return;
-  const ids=[...new Set(selected.map(condition=>customConditionRef(condition)!.split("/")[0]))].sort();
-  await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "EmployeeField" WHERE "id" IN (${Prisma.join(ids)}) ORDER BY "id" FOR SHARE`);
+  const ids=[...new Set(selected.filter(condition=>!employeeBuiltinFilterKey(customConditionRef(condition)!)).map(condition=>customConditionRef(condition)!.split("/")[0]))].sort();
+  if(ids.length)await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "EmployeeField" WHERE "id" IN (${Prisma.join(ids)}) ORDER BY "id" FOR SHARE`);
   // Revalidate under the definition locks, after any concurrent type update.
   await this.validateFilters(selected);
  }
@@ -60,15 +68,22 @@ export class EmployeeFieldsService {
  // decrypted values to attendance options or roster preview responses.
  async filterMatches(conditions:TemplateFilterCondition[],candidateIds:string[]|undefined,today:string){
   const selected=conditions.filter(condition=>customConditionRef(condition)),specs=await this.validateFilters(selected);
-  const fieldIds=[...new Set(selected.map(condition=>specs.find(spec=>spec.ref===customConditionRef(condition))!.fieldId))];
-  const [people,rows]=await Promise.all([
+  const fieldIds=[...new Set(selected.filter(condition=>!employeeBuiltinFilterKey(customConditionRef(condition)!)).map(condition=>specs.find(spec=>spec.ref===customConditionRef(condition))!.fieldId))];
+  const builtinKeys=[...new Set(selected.flatMap(condition=>{const key=employeeBuiltinFilterKey(customConditionRef(condition)!);return key?[key]:[];}))];
+  const [people,rows,builtinValues]=await Promise.all([
    this.prisma.employee.findMany({where:candidateIds?{id:{in:candidateIds}}:{},select:{id:true}}),
-   this.prisma.employeeCustomFieldValue.findMany({where:{fieldId:{in:fieldIds},...(candidateIds?{employeeId:{in:candidateIds}}:{})}})
+   fieldIds.length?this.prisma.employeeCustomFieldValue.findMany({where:{fieldId:{in:fieldIds},...(candidateIds?{employeeId:{in:candidateIds}}:{})}}):[],
+   builtinKeys.length?loadEmployeeBuiltinValues(this.prisma,this.pii,builtinKeys,candidateIds):null
   ]);
   const stored=new Map(rows.map(row=>[row.employeeId+"/"+row.fieldId,JSON.parse(this.pii.decrypt(row.value,employeeCustomValueKey(row.employeeId,row.fieldId))) as unknown]));
   return new Map(selected.map(condition=>{
-   const spec=specs.find(spec=>spec.ref===customConditionRef(condition))!;
+   const spec=specs.find(spec=>spec.ref===customConditionRef(condition))!,builtin=employeeBuiltinFilterKey(spec.ref);
+   const compared=builtin&&employeeBuiltinPiiNumber(builtin)?{...condition,ids:[condition.ids[0],...condition.ids.slice(1).map(normalizePiiNumber)]}:condition;
    return [JSON.stringify(condition),people.filter(person=>{
+    if(builtin){
+     const raw=builtinValues?.get(person.id)?.[builtin]??[],values=employeeBuiltinCatalog(builtin)?raw.map(value=>employeeBuiltinOptionValue(builtin,value)):raw;
+     return matchEmployeeFieldFilter(compared,spec,values,today);
+    }
     const key=person.id+"/"+spec.fieldId,value=stored.has(key)?stored.get(key):spec.root.defaultValue??null;
     return matchEmployeeFieldFilter(condition,spec,employeeFieldFilterValues(spec,value),today);
    }).map(person=>person.id)] as const;

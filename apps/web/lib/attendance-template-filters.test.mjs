@@ -112,3 +112,11 @@ test("registered custom fields are never matched against attendance option profi
  assert.deepEqual(activeRosterConditions([{conditions:[{field:"customField",operator:"eq",ids:[ref]}]}]),[]);
  assert.equal(activeRosterConditions([{conditions:[{field:"customField",operator:"empty",ids:[ref]}]}]).length,1);
 });
+
+test("Trial table fields display an unsupported control without changing the roster filter",()=>{
+ const {activeRosterConditions}=require("./attendance-template-roster.ts");
+ const table={field:"customField",operator:"unsupported",ids:["11111111-1111-4111-8111-111111111111"]};
+ assert.deepEqual(activeRosterConditions([{conditions:[table]}]),[]);
+ const existing={field:"code",operator:"eq",ids:["HL-002"]};
+ assert.deepEqual(activeRosterConditions([{conditions:[existing,table]}]),[{conditions:[existing]}]);
+});

@@ -3,7 +3,7 @@ import {DATE_OPERATORS} from "./assignment-plan";
 import {TEMPLATE_HR_FILTER_FIELDS,TRIAL_TEMPLATE_FILTER_ORDER} from "./attendance-template-hr-fields";
 
 const definitions=[
-  {value:"id",label:"ID hồ sơ nhân sự",kind:"text"},
+  {value:"id",label:"ID Hồ sơ nhân sự",kind:"text"},
   {value:"code",label:"Mã NS",kind:"text"},
   {value:"attendanceCode",label:"Mã chấm công",kind:"text"},
   {value:"fullName",label:"Họ và tên",kind:"text"},
@@ -16,7 +16,7 @@ const definitions=[
   {value:"startDate",label:"Ngày vào",kind:"date"},
   {value:"tenureYears",label:"Thâm niên",kind:"number"},
   {value:"officialStartDate",label:"Ngày ký HĐLĐ chính thức",kind:"date"},
-  {value:"accountCreatedAt",label:"Ngày tạo tài khoản",kind:"date"},
+  {value:"accountCreatedAt",label:"Ngày tạo TK 1Office",kind:"date"},
   {value:"status",label:"Trạng thái",kind:"catalog"},
   {value:"endDate",label:"Ngày nghỉ việc",kind:"date"},
   {value:"updatedAt",label:"Ngày sửa hồ sơ",kind:"date"},

@@ -1,0 +1,68 @@
+import type {PrismaService} from "../../common/prisma/prisma.service";
+import type {PiiCipherService} from "../../common/pii/pii-cipher.service";
+import {RECORD_PII_FIELDS} from "../employee-records/employee-records.service";
+import {employeeBuiltinCatalog,type EmployeeBuiltinFilterKey} from "./employee-builtin-filters";
+
+export type EmployeeBuiltinValues=Map<string,Partial<Record<EmployeeBuiltinFilterKey,string[]>>>;
+const date=(value:Date|null)=>value?.toISOString().slice(0,10)??null;
+
+// This is an internal facts reader. Attendance visibility checks are mandatory
+// at its callers; a personal projection always supplies its single employee ID.
+// Select encrypted numbers only when that particular predicate requests them.
+export async function loadEmployeeBuiltinValues(prisma:PrismaService,pii:PiiCipherService,requested:EmployeeBuiltinFilterKey[],candidateIds?:string[]):Promise<EmployeeBuiltinValues>{
+ const keys=new Set(requested),has=(key:EmployeeBuiltinFilterKey)=>keys.has(key);
+ const people=await prisma.employee.findMany({where:candidateIds?{id:{in:candidateIds}}:{},select:{id:true,taxCode:has("taxCode"),userAccountId:has("linkedAccount")}});
+ const ids=people.map(person=>person.id),result:EmployeeBuiltinValues=new Map(ids.map(id=>[id,{}]));
+ const add=(id:string,key:EmployeeBuiltinFilterKey,value:string|null|undefined)=>{
+  if(!has(key)||value==null||!value.trim()||!result.has(id))return;
+  const entry=result.get(id)!,values=entry[key]??[];if(!values.includes(value))values.push(value);entry[key]=values;
+ };
+ for(const person of people){
+  if(has("taxCode")&&person.taxCode)add(person.id,"taxCode",pii.decrypt(person.taxCode,RECORD_PII_FIELDS.taxCode));
+  if(has("linkedAccount"))add(person.id,"linkedAccount",person.userAccountId);
+ }
+ if(!ids.length)return result;
+ const national=["nationalId","nationalIdIssuedOn","nationalIdIssuedPlace"].some(key=>keys.has(key as EmployeeBuiltinFilterKey));
+ const passport=["passportNumber","passportIssuedOn","passportExpiresOn","passportIssuedPlace","passportType"].some(key=>keys.has(key as EmployeeBuiltinFilterKey));
+ const bank=["bankNumber","bankAccountName","bankName"].some(key=>keys.has(key as EmployeeBuiltinFilterKey));
+ const [documents,banks,education,attachments]=await Promise.all([
+  national||passport?prisma.employeeIdentityDocument.findMany({where:{employeeId:{in:ids},kind:{in:[...(national?["national_id"]:[]),...(passport?["passport"]:[])]}},select:{employeeId:true,kind:true,number:has("nationalId")||has("passportNumber"),issuedDate:has("nationalIdIssuedOn")||has("passportIssuedOn"),issuedPlace:has("nationalIdIssuedPlace")||has("passportIssuedPlace"),expiryDate:has("passportExpiresOn"),subType:has("passportType")},orderBy:[{createdAt:"asc"},{id:"asc"}]}):[],
+  bank?prisma.employeeBankAccount.findMany({where:{employeeId:{in:ids}},select:{employeeId:true,accountNumber:has("bankNumber"),accountName:has("bankAccountName"),bankName:has("bankName")},orderBy:[{isPrimary:"desc"},{createdAt:"asc"},{id:"asc"}]}):[],
+  has("educationInstitution")?prisma.employeeQualification.findMany({where:{employeeId:{in:ids},kind:"education"},select:{employeeId:true,institution:true}}):[],
+  has("attachmentCount")?prisma.employeeDocument.groupBy({by:["employeeId"],where:{employeeId:{in:ids}},_count:{_all:true}}):[]
+ ]);
+ // Identity forms list every stored document of each kind; the corresponding
+ // scalar filter matches any document, with negative operators excluding all.
+ for(const row of documents){
+  if(row.kind==="national_id"){
+   if(has("nationalId"))add(row.employeeId,"nationalId",pii.decrypt(row.number,RECORD_PII_FIELDS.document));
+   if(has("nationalIdIssuedOn"))add(row.employeeId,"nationalIdIssuedOn",date(row.issuedDate));
+   if(has("nationalIdIssuedPlace"))add(row.employeeId,"nationalIdIssuedPlace",row.issuedPlace);
+  }else{
+   if(has("passportNumber"))add(row.employeeId,"passportNumber",pii.decrypt(row.number,RECORD_PII_FIELDS.document));
+   if(has("passportIssuedOn"))add(row.employeeId,"passportIssuedOn",date(row.issuedDate));
+   if(has("passportExpiresOn"))add(row.employeeId,"passportExpiresOn",date(row.expiryDate));
+   if(has("passportIssuedPlace"))add(row.employeeId,"passportIssuedPlace",row.issuedPlace);
+   if(has("passportType"))add(row.employeeId,"passportType",row.subType);
+  }
+ }
+ // The primary account (or first account if none is marked primary) is the
+ // account displayed by the profile's scalar bank fields.
+ const bankSeen=new Set<string>();
+ for(const row of banks){
+  if(bankSeen.has(row.employeeId))continue;bankSeen.add(row.employeeId);
+  if(has("bankNumber"))add(row.employeeId,"bankNumber",pii.decrypt(row.accountNumber,RECORD_PII_FIELDS.bank));
+  if(has("bankAccountName"))add(row.employeeId,"bankAccountName",row.accountName);
+  if(has("bankName"))add(row.employeeId,"bankName",row.bankName);
+ }
+ for(const row of education)add(row.employeeId,"educationInstitution",row.institution);
+ if(has("attachmentCount")){
+  const counts=new Map(attachments.map(row=>[row.employeeId,row._count._all]));
+  for(const id of ids)add(id,"attachmentCount",String(counts.get(id)??0));
+ }
+ return result;
+}
+
+export function employeeBuiltinCatalogValues(facts:EmployeeBuiltinValues,keys:EmployeeBuiltinFilterKey[]){
+ return Object.fromEntries(keys.filter(employeeBuiltinCatalog).map(key=>[key,[...new Set([...facts.values()].flatMap(values=>values[key]??[]))].sort((a,b)=>a.localeCompare(b,"vi"))])) as Partial<Record<EmployeeBuiltinFilterKey,string[]>>;
+}

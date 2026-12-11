@@ -1,3 +1,4 @@
+import {isEmployeeBuiltinFilterRef} from "../employee-fields/employee-builtin-filters";
 import type { Prisma } from "@prisma/client";
 import { companyDay } from "../approvals/engine/company-day";
 import {TEMPLATE_HR_FILTERS,isTemplateHrField,type TemplateHrField} from "./attendance-template-hr-filters";
@@ -34,7 +35,7 @@ export function validTemplateFilter(raw:unknown):raw is TemplateFilterCondition 
   const c=raw as TemplateFilterCondition;
   if(!Object.hasOwn(TEMPLATE_FILTER_FIELDS,c.field)||!Array.isArray(c.ids)||c.ids.length>500||c.ids.some(v=>typeof v!=="string"||!v.trim()||v.length>200))return false;
   const kind=TEMPLATE_FILTER_FIELDS[c.field];
-  const customRef=(value:string)=>/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}(?:\/[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})?$/i.test(value);
+  const customRef=(value:string)=>isEmployeeBuiltinFilterRef(value)||/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}(?:\/[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})?$/i.test(value);
   // Syntactic validation only. Registered type/options are checked by the
   // employee-field service before saving or evaluating membership.
   if(kind==="custom")return customRef(c.ids[0]??"")&&([...EMPTY_OPS,...DATE_RELATIVE_OPS].includes(c.operator as typeof DATE_RELATIVE_OPS[number])?c.ids.length===1:TEMPLATE_FILTER_OPERATORS.includes(c.operator)&&c.ids.length>1);

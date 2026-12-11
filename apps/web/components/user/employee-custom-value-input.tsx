@@ -35,7 +35,7 @@ function ReferenceInput({field,value,onChange,disabled}:{field:EmployeeFieldDefi
  return <TemplatePicker label={field.name} placeholder={field.placeholder||"Chọn..."} value={selected} options={options} multiple={many} onChange={ids=>onChange(many?ids:ids[0]??null)} onSearchChange={setQuery} loading={loading} error={error} disabled={disabled}/>;
 }
 
-export function EmployeeCustomValueInput({field,value,onChange,disabled=false}:{field:EmployeeFieldDefinition;value:unknown;onChange:(value:unknown)=>void;disabled?:boolean}){
+export function EmployeeCustomValueInput({field,value,onChange,disabled=false,searchIcon=false}:{field:EmployeeFieldDefinition;value:unknown;onChange:(value:unknown)=>void;disabled?:boolean;searchIcon?:boolean}){
  const inputId=useId();
  const scalar=typeof value==="string"||typeof value==="number"?String(value):"";
  if(employeeFieldReference(field.type))return <ReferenceInput field={field} value={value} onChange={onChange} disabled={disabled}/>;
@@ -48,7 +48,7 @@ export function EmployeeCustomValueInput({field,value,onChange,disabled=false}:{
   const options=field.options.map(option=>({value:option.value,label:option.label,description:option.description}));
   if(field.type==="checkbox")return <div className={css.checklist}>{options.map(option=><FormCheckbox key={option.value} disabled={disabled} label={option.label} checked={Array.isArray(value)&&value.includes(option.value)} onChange={event=>onChange(event.target.checked?[...(Array.isArray(value)?value:[]),option.value]:(Array.isArray(value)?value:[]).filter(id=>id!==option.value))}/>)}</div>;
   if(field.type==="radio")return <div className={css.checklist}>{options.map(option=><label key={option.value}><input type="radio" disabled={disabled} name={`custom-${inputId}`} value={option.value} checked={scalar===option.value} onChange={()=>onChange(option.value)}/>{option.label}</label>)}</div>;
-  return <TemplatePicker label={field.name} value={(Array.isArray(value)?value:value?[value]:[]).map(String)} options={options} multiple={employeeFieldMany(field)} disabled={disabled} placeholder={field.placeholder||"Chọn một"} onChange={ids=>onChange(employeeFieldMany(field)?ids:ids[0]??null)}/>;
+  return <TemplatePicker label={field.name} value={(Array.isArray(value)?value:value?[value]:[]).map(String)} options={options} multiple={employeeFieldMany(field)} searchIcon={searchIcon} disabled={disabled} placeholder={field.placeholder||"Chọn một"} onChange={ids=>onChange(employeeFieldMany(field)?ids:ids[0]??null)}/>;
  }
  if(field.type==="date")return <FormDatePicker ariaLabel={field.name} placeholder={field.placeholder||"dd/mm/yyyy"} value={scalar} onValueChange={onChange} disabled={disabled} required={field.required} yearRange={{from:1900,to:2199}}/>;
  if(field.type==="time")return disabled?<FormInput aria-label={field.name} value={scalar} disabled/>:<FormTimePicker ariaLabel={field.name} value={scalar} onValueChange={onChange} required={field.required}/>;

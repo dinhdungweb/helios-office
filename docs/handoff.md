@@ -1,5 +1,14 @@
 # Bàn giao phiên làm việc
 
+## Hiện tại 12/12 — 15 builtin filters + tableplus Safari đã đạt, tiếp tục AT26/27/36
+
+HEAD9c18036. WIP15typedbuiltinfilters +tableunsupportedUI +order/icon đã fullQA và chưacommit/push/deploy. QA15actualAPI /tmp/at262736-builtin-filters-qa.* PASS; template fixture /tmp/at262736-builtin-filters-fixture.json, tên QA AT26 typed sensitive filters; nguồn chỉsyntheticQA-AT27-CELLS. Custom12regression và freeze/self đã PASS; recalc helper đến12/12 (13days). SafariownwindowD949tab4QA3184 đãsavecustomchar+countryplace rồireopen đúng2conditions; tableplusunsupportedkhôngpersist. Registryfixturee155... hiện2conditions char+country (reruncustomQA sẽresetcharonly). NativeSafariđóngform/list, userdrafttab3untouched. Ownprod3183session58992 mới buildWIP, proxy66292vẫnsống. 1327unit160/115e2e18/55UI/types/lint0errors85warn/auditstrict/isolatedAPI+webpackbuildPASS. Logs /tmp/at262736-builtin-*.
+
+Newsourceconfirmedothers: age/agefraction numeric; birthday-currentyear/join-anniversary dates; contractName catalog; certificateType catalog; resignationfrom/to dates; experience numeric; manageddepartment catalog; positionsalary/minimumwage numeric; salarychange date; legalentity text; IDfrontimage catalog values1Đãcó/0Chưacó; expectedresignation/return/workstart dates. No mappings guessed. DraftTrial551allcanceled, activeQA551 remains forHAS_PENALTYtesting. BrowserkernelresetthenreselectedstableDũng3, bindings browser/parityDraft/safari; sourcePeople/fieldsQa not rebound. Activityclosed “Đã nghiệm thu bộ lọc Safari”. No pendinguserinput/takeover.
+
+NEXT: commitreviewedcheckpoint afterdetect, then protect sensitiveconditionvalues at rest/audit (currentcriteriaGroups stores typed input plaintext and auditData wholetemplate! MUST address beforeproduction), remainingderived/typed/salary filters andHAS_PENALTYactualcase1. Do NOT declare3done or deploypartial. No subagents.
+
+
 ## Mới nhất — 12/12: custom filters end-to-end đạt, còn phần hệ thống và HAS_PENALTY
 
 Hậu kiểm cuối: Safari QA qua loopback3184 đã đăng nhập lại bằng public seed README, nút Điều kiện giữ1dòng, xchỉhiệnkhiinputfocus, Hủyđóngform đúng. 3183cookieSecure trênHTTP gâySafari redirectloop; KHÔNGsửamãauth/production, dùngproxy riêng /tmp/at262736-safari-proxy.cjs bind127.0.0.1:3184 chỉbỏSecureởSet-CookieHTTPQA. Buildgốcgiữnguyên; backend3183cũngbind127.0.0.1. Ownsessionsprodweb7431/proxy66292 đangchạy, khôngđụng3182draft. Safariownwindowtab4 hiện3184boardslist, khôngdraft. 3182CSS/JSdevcachekhôngdùngnghiệmthu cuối. BảnwebpackQAảnhnút vàfocusđãđạt. 1321unit159suites/115e2e18/54UI/types/lint0errors85warnings/auditstrict0errors/buildAPI+web đạt. Chuẩn bịcommitcheckpoint, chưapush.

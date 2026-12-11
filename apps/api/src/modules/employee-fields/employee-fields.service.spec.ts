@@ -11,6 +11,7 @@ function setup(){
  const row={id,name:definition.name,type:definition.type,active:true,version:1,sortOrder:0,definition:pii.encrypt(JSON.stringify(definition),{table:"EmployeeField",column:"definition"}),createdAt:new Date(),updatedAt:new Date(),createdById:"admin",updatedById:"admin"};
  const prisma={employeeField:{findMany:jest.fn().mockResolvedValue([row]),findUnique:jest.fn().mockResolvedValue(row)},employee:{findMany:jest.fn().mockResolvedValue([{id:"self"}])},employeeCustomFieldValue:{findMany:jest.fn().mockResolvedValue([{employeeId:"self",fieldId:id,value:pii.encrypt(JSON.stringify("9007199254740993.5"),employeeCustomValueKey("self",id))}]),count:jest.fn().mockResolvedValue(0)},attendanceTemplate:{findMany:jest.fn().mockResolvedValue([])},$queryRaw:jest.fn().mockResolvedValue([]),$transaction:jest.fn()};
  prisma.$transaction.mockImplementation(callback=>callback(prisma));
+ Object.assign(prisma,{employeeIdentityDocument:{findMany:jest.fn().mockResolvedValue([])},employeeBankAccount:{findMany:jest.fn().mockResolvedValue([])},employeeQualification:{findMany:jest.fn().mockResolvedValue([])},employeeDocument:{groupBy:jest.fn().mockResolvedValue([])}});
  const scopes={grantsFor:jest.fn().mockResolvedValue([])};
  const service=new EmployeeFieldsService(prisma as never,scopes as never,{} as never,pii,{} as never);
  return {prisma,pii,scopes,service,row,definition};
@@ -34,8 +35,9 @@ it("does not expose encrypted defaults in filter metadata and refuses unauthoriz
  await expect(service.filterMetadata({account:{id:"reader",adminRole:"user"}} as never)).rejects.toThrow("hồ sơ nhạy cảm");
  expect(prisma.employeeField.findMany).not.toHaveBeenCalled();
  const metadata=await service.filterMetadata(actor as never);
- expect(metadata[0]).toMatchObject({ref:id,label:"Private label",kind:"number"});
- expect(metadata[0]).not.toHaveProperty("defaultValue");expect(metadata[0]).not.toHaveProperty("root");
+ const custom=metadata.find(field=>field.ref===id);
+ expect(custom).toMatchObject({ref:id,label:"Private label",kind:"number"});
+ expect(custom).not.toHaveProperty("defaultValue");expect(custom).not.toHaveProperty("root");
 });
 it("protects definitions already referenced by templates even before any profile value exists",async()=>{
  const {service,prisma}=setup();

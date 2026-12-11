@@ -2047,3 +2047,13 @@ Bổ sung nghiệm thu20:55: isolatedwebbuild chứa sửaformcuối đã exit0 
 ### AT-26/27/36 — hằng số Excel và lịch thực tế Trial
 
 Đã đối chiếu mẫu QA551 được phép lưu trên Trial: hằng số cần`=`, hai kỳOctober2026/July2027 trả233/chuẩn2, cùngkếtquảQAHelios. Chuyển đổi cấu hìnhcũ giữ kếtquả/snapshot; 1291unit/115e2e/53UI/types/lint/audit/build đạt. Khảo sát29trườngtenant trongCustomizer vàformreason vắngmặt; HAS_PENALTY mới chứng minh0của2đơncụthể, chưa suyđoán. Các bước mới kiểmChrome+API, Safariwindowlạikhôngtìmthấy; chưanghiệmthuSafari/cuốicùng/production. Xem testreport2026-12-11-attendance-template-completion.
+
+## 12/12 — AT-26, AT-36: thêm điều kiện hệ thống và nghiệm thu Safari
+
+Đối chiếu Trial bằng Chrome profile Dũng (extension1951...), form QA551. Đã quan sát Số CMT/CC/CCCD dạng từ khóa; nơi cấp CCCD dạng tra cứu; ngày giấy tờ dạng lịch; ngân hàng/loại hộ chiếu danh sách nhiều; nơi đào tạo dạng từ khóa. Trường tableplus hiển thị chính trường gốc với ô khóa “Không hỗ trợ tìm kiếm”, không phải bộ chọn các cột con. Tất cả bản nháp khảo sát được Hủy, không thay dữ liệu nhân sự Trial.
+
+Bổ sung 15 điều kiện nguồn typed HR: số/ngày/nơi cấp CCCD, số/ngày cấp/ngày hết hạn/nơi cấp/loại hộ chiếu, mã số thuế, số/tên tài khoản/ngân hàng chính, nơi đào tạo, tài khoản liên kết và số tệp đính kèm. Whitelist builtin độc lập với tenantfields; danh sách lựa chọn dùng mã ổn định và không gửi số định danh/ngân hàng vào options. Đọc dưới quyền HR company + Sensitive company thật; preview giao với phạm vi chấm công. Định danh mã hóa ở nguồn được giải mã nội bộ đúng ngữ cảnh, không đọc JSON tùy ý.
+
+Safari native QA3184 (proxy loopback tới production-webpack3183) đã chọn nơi cấp CCCD của synthetic employee, thêm tableplus, xác nhận một ô disabled/không toán tử, lưu→mở lại còn đúng hai điều kiện có hiệu lực. Hủy đóng về danh mục, giữ draft người dùng tab3. Registry19fields không tăng số lượng để giả danh trường hệ thống. Bộ chọn điều kiện sắp thứ tự theo nhãn thực tế Trial.
+
+QA API15 điều kiện/save-reopen/membership/report/primary-bank/department-bound/revoke/encrypted-source đạt; custom12ca và freeze/self regression đạt sau tính lại đến12/12. 1327unit/160suites,115e2e/18,55UI,API+webtypes, lint0errors85baselinewarnings, strictfeatureaudit, isolatedAPI+webwebpackbuild đạt. Chưa phát hành/đóng AT26/27/36. Còn nhóm suy ra/nguồn cấu hình chưa đủ (tuổi/ngày kỷ niệm/hợp đồng/lương/chữ ký số...), HAS_PENALTY case1 và bảo vệ giá trị điều kiện nhạy cảm trong cấu hình/audit cần xử lý trước production.
