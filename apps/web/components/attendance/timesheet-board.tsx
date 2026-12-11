@@ -17,6 +17,9 @@ import {FormMonthPicker} from "@/components/ui/form-month-picker";
 import { TimesheetDetails, TimesheetSearch } from "./timesheet-controls";
 import { useAttendanceToolsMenu } from "./attendance-tools-menu";
 import styles from "./timesheet.module.css";
+import { TIMESHEET_IMPORTS, type TimesheetImportType } from "./timesheet-imports";
+
+const TIMESHEET_IMPORT_MENU: TimesheetImportType[] = ["attendance-punches", "attendance-workdays", "attendance-punch-logs", "attendance-overtime-hours"];
 
 const WEEKDAY_LABELS = ["", "T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 const VIOLATIONS = new Set(["late", "early_leave", "late_and_early", "missing_checkin", "missing_checkout"]);
@@ -378,7 +381,7 @@ export function TimesheetBoard({ data, canConfirm, canEdit: canEditPermission, c
           {canLock ? <button className={styles.action} type="button" title={requestsLocked ? `Đã chốt đơn${sheet.period.requestsLockedBy ? ` bởi ${sheet.period.requestsLockedBy}` : ""}` : "Không cho tạo đơn từ cho ngày trong tháng này nữa"} onClick={() => setRequestsDialog({ busy: false, error: "" })}><Lock size={15} aria-hidden="true" />{requestsLocked ? "Mở chốt đơn" : "Chốt đơn"}</button> : null}
           {canEdit ? <details className={styles.viewMenu} ref={importMenuRef} onClick={importMenuAction}>
             <summary><FileImport size={15} aria-hidden="true" />Import</summary>
-            <div><Link href={`/user/attendance/timesheet/import?month=${sheet.month}`}>Import công ngày</Link></div>
+            <div>{TIMESHEET_IMPORT_MENU.map((type) => <Link key={type} href={`/user/attendance/timesheet/import?type=${type}&month=${sheet.month}`}>{TIMESHEET_IMPORTS[type].title}</Link>)}</div>
           </details> : null}
           <button className={styles.action} disabled={serverExport.running} type="button" onClick={() => serverExport.run("attendance-timesheet", { month: sheet.month, ...(departmentId ? { departmentId } : {}) })}>
             <Export size={15} aria-hidden="true" />{serverExport.running ? "Đang xuất..." : "Export"}

@@ -5,12 +5,14 @@ import { AttendanceConfirmationService } from "./attendance-confirmation.service
 import { AttendanceTimesheetService } from "./attendance-timesheet.service";
 import { TimesheetExportHandler } from "./timesheet-export.handler";
 import { AttendanceWorkdayImportHandler } from "./attendance-workday-import.handler";
+import { AttendanceOvertimeImportHandler } from "./attendance-overtime-import.handler";
+import { AttendancePunchGridImportHandler, AttendancePunchLogImportHandler } from "./attendance-punch-import.handler";
 
 // Timesheet reading and its Excel export (AT-16, AT-18, AT-24) without HTTP routes, so the worker
 // process can build exports too; AttendanceModule and the worker both import it.
 @Module({
   imports: [AttendanceCalculationModule],
-  providers: [DeviceTransferHandler, AttendanceTimesheetService, AttendanceConfirmationService, TimesheetExportHandler, AttendanceWorkdayImportHandler],
+  providers: [DeviceTransferHandler, AttendanceTimesheetService, AttendanceConfirmationService, TimesheetExportHandler, AttendanceWorkdayImportHandler, AttendancePunchGridImportHandler, AttendancePunchLogImportHandler, AttendanceOvertimeImportHandler],
   exports: [AttendanceTimesheetService, AttendanceConfirmationService]
 })
 export class AttendanceTransferModule {}

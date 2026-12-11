@@ -137,7 +137,7 @@ function addSheet(
 
 // Cell helpers for handlers' validate().
 export function textCell(value: CellValue) {
-  if (value === null) return null;
+  if (value === null || value === undefined) return null;
   if (value instanceof Date) return value.toISOString().slice(0, 10);
   return String(value).trim() || null;
 }

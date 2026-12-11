@@ -1398,6 +1398,8 @@ model AttendanceAdjustment {
   punchesSet      Boolean                  @default(false)
   workUnits       Decimal?                 @db.Decimal(5, 2)
   status          AttendanceDayStatus?
+  // AT-40 "Import số giờ làm thêm thực tế trong ngày": manual changes set the day's overtime minutes.
+  overtimeMinutes Int?
   reason          String
   before          Json?
   // Employee id of who made / revoked it, or the account id when the account has no employee profile.

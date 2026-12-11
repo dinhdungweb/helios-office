@@ -78,6 +78,8 @@ export type ManualOverride = {
   checkOut?: Date | null;
   workUnits?: number | null;
   status?: AttendanceDayStatus | null;
+  // AT-40: the day's actual overtime minutes, replacing what was approved / computed.
+  overtimeMinutes?: number | null;
 };
 
 // Approved leave on the date (AT-22, docs/design/approval-engine.md §8): units of the shift taken
@@ -698,5 +700,6 @@ function applyManual(result: DayResult, manual: ManualOverride | null): DayResul
   // HR may set any figure to the hundredth, whatever the policy's rounding step.
   if (manual.workUnits !== undefined && manual.workUnits !== null) result.workUnits = roundTo(manual.workUnits, 1);
   if (manual.status) result.status = manual.status;
+  if (manual.overtimeMinutes !== undefined && manual.overtimeMinutes !== null) result.overtimeMinutes = Math.max(0, Math.round(manual.overtimeMinutes));
   return result;
 }

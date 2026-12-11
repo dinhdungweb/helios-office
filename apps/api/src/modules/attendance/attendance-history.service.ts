@@ -32,6 +32,9 @@ const LABELS: Record<string, { label: string; tone: HistoryEntry["tone"] }> = {
   "attendance_period.requests_unlock": { label: "đã mở chốt đơn", tone: "warning" },
   "attendance_period.requests_auto_lock": { label: "đã tự động chốt đơn", tone: "danger" },
   "attendance.import_workdays": { label: "đã import công ngày", tone: "info" },
+  "attendance.import_punches": { label: "đã import chốt vân tay", tone: "info" },
+  "attendance.import_punch_logs": { label: "đã import log vân tay", tone: "info" },
+  "attendance.import_overtime": { label: "đã import số giờ làm thêm", tone: "info" },
   "attendance.adjust": { label: "đã sửa công", tone: "info" },
   "attendance.adjust_revoke": { label: "đã bỏ sửa tay", tone: "warning" },
   "attendance_confirmation.confirm": { label: "đã xác nhận công", tone: "info" },
@@ -103,6 +106,8 @@ export class AttendanceHistoryService {
       if (day) detail = `Nhân sự: ${who(day.employeeId)} · ngày ${viDate(day.workDate.toISOString().slice(0, 10))}${typeof after.reason === "string" ? ` · ${after.reason}` : ""}`;
       else if (log.entityType === "AttendanceConfirmation") detail = `Nhân sự: ${who(log.entityId.split(":")[0])}${typeof after.feedback === "string" && after.feedback ? ` · ${after.feedback}` : ""}`;
       else if (log.action === "attendance.import_workdays") detail = `${Number(after.people ?? 0)} nhân sự, ${Number(after.days ?? 0)} ngày công`;
+      else if (log.action === "attendance.import_punches" || log.action === "attendance.import_overtime") detail = `${Number(after.people ?? 0)} nhân sự, ${Number(after.days ?? 0)} ngày`;
+      else if (log.action === "attendance.import_punch_logs") detail = `${Number(after.created ?? 0)} lượt chấm mới, ${Number(after.duplicated ?? 0)} lượt trùng bỏ qua`;
       else if (log.action === "attendance_period.unlock" && typeof after.reason === "string") detail = `Lý do: ${after.reason}`;
       else if (log.action === "attendance_period.lock" && typeof after.note === "string" && after.note) detail = `Ghi chú: ${after.note}`;
       return {

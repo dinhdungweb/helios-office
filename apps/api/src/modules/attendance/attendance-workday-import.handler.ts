@@ -147,6 +147,7 @@ export class AttendanceWorkdayImportHandler implements ImportHandler<ImportRow>,
               checkOut: kept?.punchesSet ? kept.checkOut : null,
               workUnits: new Prisma.Decimal(day.units),
               status: importedStatus(day, kept?.status ?? null),
+              overtimeMinutes: kept?.overtimeMinutes ?? null,
               reason: WORKDAY_IMPORT_REASON,
               before: current ? (JSON.parse(JSON.stringify(current)) as Prisma.InputJsonValue) : Prisma.JsonNull,
               createdById: actor

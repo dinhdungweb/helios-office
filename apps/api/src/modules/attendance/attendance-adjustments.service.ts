@@ -115,6 +115,8 @@ export class AttendanceAdjustmentsService {
           checkOut: punchesSet ? checkOut : null,
           workUnits: dto.workUnits !== undefined ? (dto.workUnits === null ? null : new Prisma.Decimal(dto.workUnits)) : active?.workUnits ?? null,
           status: dto.status !== undefined ? dto.status : active?.status ?? null,
+          // AT-40: imported overtime stays until HR undoes the manual change.
+          overtimeMinutes: active?.overtimeMinutes ?? null,
           reason: dto.reason.trim(),
           before,
           createdById: changedBy
