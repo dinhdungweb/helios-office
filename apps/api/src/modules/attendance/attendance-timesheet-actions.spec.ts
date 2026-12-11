@@ -177,8 +177,8 @@ describe("Tách dòng chấm công (AT-41)", () => {
   it("splits on a department/position change with where the person was on each stretch", () => {
     const segments = splitSegments("2026-12-01", "2026-12-31", [move], ["department_position"], current);
     expect(segments).toEqual([
-      { from: "2026-12-01", to: "2026-12-14", department: hr, position: { id: "p1", name: "Nhân viên" } },
-      { from: "2026-12-15", to: "2026-12-31", department: it_, position: { id: "p2", name: "Trưởng nhóm" } }
+      { from: "2026-12-01", to: "2026-12-14", department: hr, position: { id: "p1", name: "Nhân viên" }, level: null },
+      { from: "2026-12-15", to: "2026-12-31", department: it_, position: { id: "p2", name: "Trưởng nhóm" }, level: null }
     ]);
   });
 
@@ -188,6 +188,23 @@ describe("Tách dòng chấm công (AT-41)", () => {
     expect(splitSegments("2026-12-01", "2026-12-31", [{ ...move, date: "2026-12-01" }], ["department_position"], current)).toEqual([]);
     const both = splitSegments("2026-12-01", "2026-12-31", [move, contract], ["department_position", "contract"], current);
     expect(both.map((segment) => [segment.from, segment.to, segment.department?.name])).toEqual([["2026-12-01", "2026-12-14", "HCNS"], ["2026-12-15", "2026-12-19", "IT"], ["2026-12-20", "2026-12-31", "IT"]]);
+  });
+
+  // AT-41 "Theo cấp bậc": the level comes from the job title of each stretch.
+  const levels = { t1: { id: "l1", name: "Bậc 1" }, t2: { id: "l2", name: "Bậc 2" }, t3: { id: "l2", name: "Bậc 2" } } as Record<string, { id: string; name: string }>;
+  const levelOf = (jobTitleId: string | null) => (jobTitleId ? levels[jobTitleId] ?? null : null);
+  const promotion = { date: "2026-12-10", kind: "promotion", before: { jobTitle: { id: "t1", name: "Nhân viên" } }, after: { jobTitle: { id: "t2", name: "Chuyên viên" } } };
+
+  it("splits when the job title moves the person to another level", () => {
+    const segments = splitSegments("2026-12-01", "2026-12-31", [promotion], ["level"], { ...current, jobTitleId: "t2" }, levelOf);
+    expect(segments.map((segment) => [segment.from, segment.to, segment.level?.name])).toEqual([
+      ["2026-12-01", "2026-12-09", "Bậc 1"], ["2026-12-10", "2026-12-31", "Bậc 2"]
+    ]);
+  });
+
+  it("keeps one row when the title changes inside the same level", () => {
+    const sideways = { ...promotion, after: { jobTitle: { id: "t3", name: "Chuyên viên khác" } }, before: { jobTitle: { id: "t2", name: "Chuyên viên" } } };
+    expect(splitSegments("2026-12-01", "2026-12-31", [sideways], ["level"], { ...current, jobTitleId: "t3" }, levelOf)).toEqual([]);
   });
 });
 

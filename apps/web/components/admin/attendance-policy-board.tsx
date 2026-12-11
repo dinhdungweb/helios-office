@@ -124,6 +124,7 @@ function OptionalDays({ label, max, onChange, value }: { label: string; max: num
 // 1Office "Tách dòng chấm công của nhân sự": a tag box; the list opens below it.
 const SPLIT_OPTIONS: Array<{ value: AttendancePolicy["timesheetSplit"][number]; label: string }> = [
   { value: "department_position", label: "Theo vị trí, phòng ban" },
+  { value: "level", label: "Theo cấp bậc" },
   { value: "salary", label: "Lương phụ cấp" },
   { value: "contract", label: "Theo hợp đồng lao động" }
 ];

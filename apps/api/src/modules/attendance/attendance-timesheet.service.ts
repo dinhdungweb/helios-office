@@ -167,6 +167,12 @@ export class AttendanceTimesheetService {
       this.standards.resolverFor(month)
     ]);
     const splitModes = policy.timesheetSplit ?? [];
+    // AT-41 "Theo cấp bậc": a job title belongs to a level, so a title change may change the level.
+    const jobTitles = splitModes.includes("level")
+      ? await this.prisma.jobTitle.findMany({ select: { id: true, level: { select: { id: true, name: true } } } })
+      : [];
+    const levelByTitle = new Map(jobTitles.map(({ id, level }) => [id, level]));
+    const levelOf = (jobTitleId: string | null) => (jobTitleId ? levelByTitle.get(jobTitleId) ?? null : null);
     const [plans, leaveData, historyRows] = await Promise.all([
       loadAssignmentPlans(this.prisma, from, to),
       loadTimesheetLeave(this.prisma, ids, from, to, timeZone),
@@ -273,7 +279,7 @@ export class AttendanceTimesheetService {
       const standard = standardOf({ departmentId: department.id, positionId: position?.id ?? null }, segment ? segmentStandard : { units: standardUnits, minutes: standardMinutes });
       const nightMinutes = nightByDate.filter(([date]) => inSegment(date)).reduce((totalValue, [, minutes]) => totalValue + minutes, 0);
       return {
-        employee: { id: employee.id, code: employee.code, fullName: employee.fullName, position, department },
+        employee: { id: employee.id, code: employee.code, fullName: employee.fullName, position, department, level: segment ? segment.level : levelOf(employee.jobTitleId ?? null) },
         // AT-41 Tách dòng: the days this row covers; null = the whole month.
         segment: segment ? { from: segment.from, to: segment.to } : null,
         confirmation: answers.get(employee.id) ?? null,
@@ -314,7 +320,8 @@ export class AttendanceTimesheetService {
         }
       };
       };
-      const segments = splitSegments(from, to, history.get(employee.id) ?? [], splitModes, { department: { id: employee.department.id, name: employee.department.name }, position: employee.position ?? null });
+      const segments = splitSegments(from, to, history.get(employee.id) ?? [], splitModes,
+        { department: { id: employee.department.id, name: employee.department.name }, position: employee.position ?? null, jobTitleId: employee.jobTitleId ?? null }, levelOf);
       return segments.length > 1 ? segments.map(rowFor) : [rowFor(null)];
     });
 
@@ -360,9 +367,11 @@ export function overtimeUnits(minutes: number, dayUnits: number, dayMinutes: num
 
 // AT-41 "Tách dòng chấm công của nhân sự" (1Office): one row per stretch of the month between changes.
 type Ref = { id: string; name: string } | null;
-type SplitTerms = { department?: Ref; position?: Ref; contract?: unknown } & Record<string, unknown>;
+type SplitTerms = { department?: Ref; position?: Ref; jobTitle?: Ref; contract?: unknown } & Record<string, unknown>;
 export type SplitChange = { date: string; kind: string; before: SplitTerms | null; after: SplitTerms | null };
-export type TimesheetSegment = { from: string; to: string; department: { id: string; name: string } | null; position: Ref };
+export type TimesheetSegment = { from: string; to: string; department: { id: string; name: string } | null; position: Ref; level: Ref };
+// AT-41 "Theo cấp bậc": the level a job title belongs to (JobTitle.level), for rows split by level.
+export type LevelLookup = (jobTitleId: string | null) => Ref;
 
 const refId = (value: unknown) => (value && typeof value === "object" && "id" in value ? String((value as { id: unknown }).id) : null);
 
@@ -371,31 +380,43 @@ function movesDepartmentOrPosition(change: SplitChange) {
   return (["department", "position"] as const).some((key) => key in change.after! && refId(change.after![key]) !== refId(change.before![key]));
 }
 
-export function splitSegments(from: string, to: string, changes: SplitChange[], modes: string[], current: { department: { id: string; name: string }; position: Ref }): TimesheetSegment[] {
+function movesLevel(change: SplitChange, levelOf: LevelLookup) {
+  if (!change.before || !change.after || !("jobTitle" in change.after)) return false;
+  return refId(levelOf(refId(change.after.jobTitle))) !== refId(levelOf(refId(change.before.jobTitle ?? null)));
+}
+
+export function splitSegments(from: string, to: string, changes: SplitChange[], modes: string[],
+  current: { department: { id: string; name: string }; position: Ref; jobTitleId?: string | null },
+  levelOf: LevelLookup = () => null): TimesheetSegment[] {
   const relevant = changes.filter((change) =>
     change.date > from && change.date <= to && (
       (modes.includes("department_position") && movesDepartmentOrPosition(change)) ||
+      (modes.includes("level") && movesLevel(change, levelOf)) ||
       (modes.includes("contract") && change.kind === "contract") ||
       (modes.includes("salary") && change.kind === "salary_change")
     ));
   if (relevant.length === 0) return [];
   const moves = relevant.filter(movesDepartmentOrPosition);
+  const levelMoves = relevant.filter((change) => movesLevel(change, levelOf));
   // Where the person was on the 1st: before the first move of the month, else where they are now.
   const first = moves[0]?.before;
   let department = (first && "department" in first ? (first.department as Ref) : null) ?? current.department;
   let position = first && "position" in first ? (first.position as Ref) : current.position;
+  const firstLevel = levelMoves[0]?.before;
+  let level = firstLevel && "jobTitle" in firstLevel ? levelOf(refId(firstLevel.jobTitle)) : levelOf(current.jobTitleId ?? null);
   const starts = [...new Set(relevant.map((change) => change.date))].sort();
   const segments: TimesheetSegment[] = [];
   let start = from;
   for (const date of starts) {
-    segments.push({ from: start, to: addDays(date, -1), department, position });
+    segments.push({ from: start, to: addDays(date, -1), department, position, level });
     for (const move of moves.filter((change) => change.date === date)) {
       if ("department" in move.after! && move.after!.department) department = move.after!.department as { id: string; name: string };
       if ("position" in move.after!) position = (move.after!.position as Ref) ?? null;
     }
+    for (const move of levelMoves.filter((change) => change.date === date)) level = levelOf(refId(move.after!.jobTitle));
     start = date;
   }
-  segments.push({ from: start, to, department, position });
+  segments.push({ from: start, to, department, position, level });
   return segments;
 }
 

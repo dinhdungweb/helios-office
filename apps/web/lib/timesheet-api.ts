@@ -65,7 +65,7 @@ export type TimesheetConfirmation = {
 };
 
 export type TimesheetRow = {
-  employee: { id: string; code: string; fullName: string; position?: { id: string; name: string } | null; department: { id: string; name: string } };
+  employee: { id: string; code: string; fullName: string; position?: { id: string; name: string } | null; department: { id: string; name: string }; level?: { id: string; name: string } | null };
   confirmation: TimesheetConfirmation | null;
   leavePeriod?: { opening: number; granted: number; used: number; expired: number; closing: number };
   leaveTotals?: Record<string, number>;
@@ -103,7 +103,7 @@ export type Timesheet = {
   timeFormat?: "24h" | "12h";
   // AT-41: whether this viewer may edit days (permission, or an allowed department head).
   access?: { edit: boolean };
-  split?: Array<"department_position" | "contract" | "salary">;
+  split?: Array<"department_position" | "level" | "contract" | "salary">;
   // AT-57: "Tiến trình tính công: x%".
   progress?: number | null;
   period: AttendancePeriod;

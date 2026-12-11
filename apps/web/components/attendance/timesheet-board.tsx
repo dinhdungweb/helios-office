@@ -529,6 +529,7 @@ export function TimesheetBoard({ data, canConfirm, canEdit: canEditPermission, c
                 <th className="timesheet-sticky timesheet-col-name" scope="row">
                   {row.employee.fullName}
                   {row.segment ? <small className={styles.segmentRange} title="Tách dòng chấm công">{`${row.segment.from.slice(8)}/${row.segment.from.slice(5, 7)}–${row.segment.to.slice(8)}/${row.segment.to.slice(5, 7)}`}</small> : null}
+                  {row.segment && sheet.split?.includes("level") && row.employee.level ? <small className={styles.segmentRange} title="Cấp bậc của dòng">{row.employee.level.name}</small> : null}
                 </th>
                 <td className="timesheet-sticky timesheet-col-department">{row.employee.department.name}</td>
                 <td className="timesheet-col-position">{row.employee.position?.name ?? "—"}</td>
