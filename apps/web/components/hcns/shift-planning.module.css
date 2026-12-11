@@ -233,9 +233,97 @@
 }
 
 .planTable :is(th, td) {
-  height: 44px;
-  padding-block: var(--space-4);
+  height: 45px;
+  padding: var(--space-5) var(--space-8);
 }
+
+.planTable :is(.from, .to, .active, .createdAt, .approvedAt) {
+  text-align: center;
+}
+
+.planTable :is(.active, .step) {
+  overflow: hidden;
+}
+
+.planTable .status {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.selectionBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-4) var(--space-8);
+  background: var(--color-surface-muted);
+  border-block-end: 1px solid var(--color-border-subtle);
+}
+
+.planTable .selectionColumn {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 2;
+  width: 50px;
+  text-align: center;
+  background: var(--color-surface-muted);
+}
+
+.planTable thead .selectionColumn { z-index: 3; }
+
+.rowCheckbox {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--color-accent-primary);
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.rowCheckbox:focus-visible {
+  outline: 2px solid var(--color-text-primary);
+  outline-offset: 2px;
+}
+
+.workflowStep {
+  display: block;
+  overflow: hidden;
+  padding: var(--space-1) var(--space-5);
+  border-radius: var(--radius-xs);
+  background: var(--color-surface-strong);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workflowStep[data-tone="success"] { background: var(--color-success-soft); }
+.workflowStep[data-tone="warning"] { background: var(--color-warning-soft); }
+.workflowStep[data-tone="danger"] { background: var(--color-danger-soft); }
+.workflowStep:hover { text-decoration: underline; }
+
+.rowEdit {
+  position: absolute;
+  inset-inline-end: var(--space-4);
+  top: 50%;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  transform: translateY(-50%);
+  border-radius: var(--radius-xs);
+  background: var(--color-surface-muted);
+  visibility: hidden;
+}
+
+.planTable tbody tr:hover .rowEdit,
+.planTable tbody tr:focus-within .rowEdit { visibility: visible; }
+.planTable .planTitle { padding-inline-end: 36px; }
+
 
 .planTable thead th,
 .periodTable thead th {
@@ -248,7 +336,7 @@
 
 .planTable .planTitle {
   position: sticky;
-  inset-inline-start: 0;
+  inset-inline-start: 50px;
   z-index: 2;
 }
 
@@ -275,12 +363,12 @@
 }
 
 .periodTable {
-  --row-number-width: 46px;
-  --employee-code-width: 105px;
-  --employee-name-width: 178px;
-  --calendar-header-height: 34px;
+  --row-number-width: 54px;
+  --employee-code-width: 90px;
+  --employee-name-width: 145px;
+  --calendar-header-height: 35px;
   width: max-content;
-  min-width: 100%;
+  table-layout: fixed;
 }
 
 .periodTable :is(th, td) {
@@ -324,13 +412,22 @@
   max-width: var(--employee-name-width);
 }
 
-.periodTable .personMeta {
-  min-width: 120px;
-  max-width: 240px;
+.periodTable .registrationDepartment {
+  width: 185px;
+  min-width: 185px;
+  max-width: 185px;
+}
+
+.periodTable .registrationPosition {
+  width: 145px;
+  min-width: 145px;
+  max-width: 145px;
 }
 
 .periodTable .day {
-  min-width: 52px;
+  width: 48px;
+  min-width: 48px;
+  max-width: 48px;
   padding: 0 var(--space-2);
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -355,6 +452,8 @@
 .periodTable .weekend {
   background: var(--color-surface-strong);
 }
+
+.periodTable tbody th { font-weight: var(--font-weight-normal, 400); }
 
 .periodTable tbody :is(th, td) {
   height: 38px;
@@ -674,6 +773,7 @@
   .toolbar h1, .dialog h2 { font-size: var(--font-size-md); }
   .periodTable :is(.name, .rowNumber), .planTable .planActions { position: static; }
   .periodTable .code { inset-inline-start: 0; }
+  .planTable .planTitle { position: static; }
   .detail dl { grid-template-columns: 1fr; }
   .cellDialog { margin: auto; inset: 0; }
   .importForm { min-height: 0; }

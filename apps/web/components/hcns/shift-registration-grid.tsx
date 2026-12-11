@@ -37,6 +37,14 @@ export function RegistrationRows({ rows, dates, offset, header }: {
   return <>
     <div className={styles.tableWrap} tabIndex={0} aria-label="Bảng đăng ký ca, có thể cuộn ngang">
       <table className={`${styles.table} ${styles.periodTable}`}>
+        <colgroup>
+          <col className={styles.rowNumber} />
+          <col className={styles.code} />
+          <col className={styles.name} />
+          <col className={styles.registrationDepartment} />
+          <col className={styles.registrationPosition} />
+          {dates.map((date) => <col key={date} className={styles.day} />)}
+        </colgroup>
         {header}
         <tbody>
           {rows.map(({ employee, entries }, index) => {
@@ -45,8 +53,8 @@ export function RegistrationRows({ rows, dates, offset, header }: {
               <td className={styles.rowNumber}>{offset + index + 1}</td>
               <td className={styles.code} title={employee.code}><span className={styles.cellText}>{employee.code}</span></td>
               <th scope="row" className={styles.name} title={employee.fullName}><span className={styles.cellText}>{employee.fullName}</span></th>
-              <td className={styles.personMeta} title={employee.department.name}><span className={styles.cellText}>{employee.department.name}</span></td>
-              <td className={styles.personMeta} title={employee.position?.name}><span className={styles.cellText}>{employee.position?.name ?? "—"}</span></td>
+              <td className={styles.registrationDepartment} title={employee.department.name}><span className={styles.cellText}>{employee.department.name}</span></td>
+              <td className={styles.registrationPosition} title={employee.position?.name}><span className={styles.cellText}>{employee.position?.name ?? "—"}</span></td>
               {dates.map((date) => {
                 const records = byDay.get(date);
                 const weekend = [0, 6].includes(new Date(date).getUTCDay());

@@ -64,8 +64,8 @@ export default async function ShiftRegistrationsPage({ searchParams }: { searchP
               <th scope="col" rowSpan={2} className={styles.rowNumber}>STT</th>
               <PlanningSort path={SHIFT_REGISTRATIONS_PATH} query={query} field="employee" defaultSort="employee" rowSpan={2} className={styles.code}>Mã NV</PlanningSort>
               <th scope="col" rowSpan={2} className={styles.name}>Họ và tên</th>
-              <PlanningSort path={SHIFT_REGISTRATIONS_PATH} query={query} field="department" defaultSort="employee" rowSpan={2} className={styles.personMeta}>Phòng ban</PlanningSort>
-              <PlanningSort path={SHIFT_REGISTRATIONS_PATH} query={query} field="position" defaultSort="employee" rowSpan={2} className={styles.personMeta}>Vị trí</PlanningSort>
+              <PlanningSort path={SHIFT_REGISTRATIONS_PATH} query={query} field="department" defaultSort="employee" rowSpan={2} className={styles.registrationDepartment}>Phòng ban</PlanningSort>
+              <PlanningSort path={SHIFT_REGISTRATIONS_PATH} query={query} field="position" defaultSort="employee" rowSpan={2} className={styles.registrationPosition}>Vị trí</PlanningSort>
               {dates.map((date) => {
                 const weekday = new Date(date).getUTCDay();
                 return <th key={date} className={`${styles.day} ${[0, 6].includes(weekday) ? styles.weekend : ""}`} aria-hidden="true">{weekdays[weekday]}</th>;

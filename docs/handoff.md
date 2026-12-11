@@ -2,7 +2,7 @@
 
 ## 11/12 — AT-58 · Chỉnh bố cục Phân ca theo Trial
 
-Worktree helios-office-at58, nhánh feat/AT-58-shift-workspace. QA Chrome 3181 kiểm năm màn Phân ca đã sửa cạnh Trial và tải tệp mẫu. Phiên Safari QA cần đăng nhập lại. Cần kiểm lại thao tác chọn tệp Excel trên trình duyệt có quyền đọc tệp cục bộ nếu nghiệm thu lại luồng nhập. Production vẫn ở bản AT-58 trước lần chỉnh giao diện. Xem progress-changelog để biết phạm vi và khác biệt.
+Worktree helios-office-at58, nhánh feat/AT-58-shift-workspace. QA Chrome 3181 kiểm năm màn Phân ca đã sửa cạnh Trial và tải tệp mẫu. Lượt tiếp theo sửa lại cột, chọn nhiều phiếu và xuất CSV trên trang; xem mục mới nhất của progress-changelog. Phiên Safari QA cần đăng nhập lại. Cần kiểm lại thao tác chọn tệp Excel trên trình duyệt có quyền đọc tệp cục bộ nếu nghiệm thu lại luồng nhập. Production vẫn ở bản AT-58 trước lần chỉnh giao diện. Xem progress-changelog để biết phạm vi và khác biệt.
 
 ## 11/12 — AT-58 · Hoàn thiện và chuẩn bị production
 

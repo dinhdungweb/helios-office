@@ -1,3 +1,4 @@
+import { ShiftPlanSelection, ShiftPlanCheckbox } from "@/components/hcns/shift-plan-selection";
 import type { Route } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -83,27 +84,31 @@ export default async function ShiftPlansPage({ searchParams }: { searchParams: P
             </PlanningMenu>
             <PlanningSettingsLink />
           </div>} />
+        <ShiftPlanSelection key={query.toString()} headers={columns.map(({ label }) => label)}
+          rows={data.items.map((row) => ({ id: row.id, cells: columns.map(({ value }) => value(row)) }))}>
         <div className={styles.tableArea}>
           <div className={styles.tableWrap} tabIndex={0} aria-label="Danh sách phiếu phân ca, có thể cuộn ngang">
-            <table className={`${styles.table} ${styles.planTable}`} style={{ minWidth: columns.reduce((width, column) => width + column.width, 85) }}>
-              <colgroup>{columns.map(({ key, width }) => <col key={key} style={{ width }} />)}<col style={{ width: 85 }} /></colgroup>
+            <table className={`${styles.table} ${styles.planTable}`} style={{ width: columns.reduce((width, column) => width + column.width, 50), minWidth: columns.reduce((width, column) => width + column.width, 50) }}>
+              <colgroup><col style={{ width: 50 }} />{columns.map(({ key, width }) => <col key={key} style={{ width }} />)}</colgroup>
               <thead><tr>
+                <th scope="col" className={styles.selectionColumn}><ShiftPlanCheckbox /></th>
                 {columns.map(({ key, label, sort }) => sort
-                  ? <PlanningSort key={key} path={SHIFT_PLANS_PATH} query={query} field={sort} defaultSort="createdAt" defaultDirection="desc" directionKey="order" className={key === "title" ? styles.planTitle : undefined}>{label}</PlanningSort>
-                  : <th key={key} scope="col">{label}</th>)}
-                <th scope="col" className={styles.planActions}>Thao tác</th>
+                  ? <PlanningSort key={key} path={SHIFT_PLANS_PATH} query={query} field={sort} defaultSort="createdAt" defaultDirection="desc" directionKey="order" className={key === "title" ? styles.planTitle : styles[key]}>{label}</PlanningSort>
+                  : <th key={key} scope="col" className={styles[key]}>{label}</th>)}
               </tr></thead>
               <tbody>{data.items.map((row) => {
                 const status = shiftPlanStatus(row);
-                return <tr key={row.id}>{columns.map(({ key, value }) => {
+                return <tr key={row.id}><td className={styles.selectionColumn}><ShiftPlanCheckbox id={row.id} title={row.title} /></td>{columns.map(({ key, value }) => {
                   const display = value(row);
-                  if (key === "title") return <th key={key} scope="row" className={styles.planTitle}><Link href={`${SHIFT_PLANS_PATH}/${row.id}` as Route} title={row.title}><span className={styles.cellText}>{row.title}</span></Link></th>;
-                  return <td key={key}>{key === "active" ? <span className={styles.status} data-tone={status.tone}>{status.label}</span>
-                    : <span className={styles.cellText} title={String(display)}>{display}</span>}</td>;
+                  if (key === "title") return <th key={key} scope="row" className={styles.planTitle}><Link href={`${SHIFT_PLANS_PATH}/${row.id}` as Route} title={row.title}><span className={styles.cellText}>{row.title}</span></Link>
+                    {canEditShiftPlan(row) && <Link className={styles.rowEdit} href={`/user/attendance/shift-schedule/new?id=${row.id}`} aria-label={`Sửa phiếu ${row.title}`}><PencilSimple size={15} aria-hidden="true" /></Link>}
+                  </th>;
+                  return <td key={key} className={styles[key]}>{key === "active"
+                    ? <span className={styles.status} data-tone={status.tone} title={status.label}>{row.active && row.approvalRequest?.status === "approved" ? "Đã duyệt" : status.label}</span>
+                    : key === "step" && row.approvalRequest
+                      ? <Link className={styles.workflowStep} data-tone={status.tone} title={String(display)} href={`/user/requests/detail?id=${row.approvalRequest.id}&tab=workflow`}>{display}</Link>
+                      : <span className={styles.cellText} title={String(display)}>{display}</span>}</td>;
                 })}
-                  <td className={styles.planActions}>{canEditShiftPlan(row)
-                    ? <Link className={ui.action} href={`/user/attendance/shift-schedule/new?id=${row.id}`} aria-label={`Sửa phiếu ${row.title}`}><PencilSimple size={15} aria-hidden="true" />Sửa</Link>
-                    : <span className={styles.muted}>—</span>}</td>
                 </tr>;
               })}
                 {!data.items.length && <tr><td className={styles.emptyCell} colSpan={columns.length + 1}>Không tìm thấy phiếu phân ca.</td></tr>}
@@ -111,6 +116,7 @@ export default async function ShiftPlansPage({ searchParams }: { searchParams: P
             </table>
           </div>
         </div>
+        </ShiftPlanSelection>
       </> : <div className={styles.tableArea}><StateBlock tone="error" title="Chưa mở được Phân ca làm việc">{result.error}</StateBlock></div>}
     </main>
   </UserFrame>;

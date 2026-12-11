@@ -1,5 +1,12 @@
 # Progress Changelog
 
+## 11/12 — AT-58 · Rà lại style và cột Phân ca
+
+- Đo trực tiếp bảng Trial và QA trên cùng Chrome. Danh sách phiếu có ô chọn đầu dòng, tiêu đề, kiểu phân ca, loại ca, từ ngày, đến ngày, trạng thái, bước duyệt, ngày tạo và phòng ban. Helios đã cố định độ rộng thay vì tự giãn phần trăm, căn giữa ngày và trạng thái, mở rộng phòng ban, giữ nhãn trạng thái một dòng và liên kết bước duyệt. Chuyển sửa phiếu vào ô tiêu đề, hiện khi hover hoặc focus.
+- Thêm chọn một/nhiều/tất cả phiếu của trang và xuất CSV các phiếu đã chọn qua bộ xuất có chống công thức bảng tính. Khi đổi bộ lọc/tùy chọn thì bỏ lựa chọn cũ. Đây là luồng chọn và xuất trên trang, hoàn duyệt vẫn theo từng phiếu.
+- Bảng phân ca sửa cột tổ chức, cỡ chữ tiêu đề và hai hàng thứ/ngày. Bảng đăng ký có colgroup riêng để phòng ban và vị trí giữ độ rộng, tên nhân viên dùng chữ thường, ngày không tự giãn khi mã ca dài.
+- Typecheck, lint phạm vi sửa, build web, 39 bài UI policy và audit strict đạt. GitNexus staged báo CRITICAL với 24 luồng. QA Chrome xác nhận hàng phiếu cao đồng đều, chọn một/tất cả và trạng thái chọn một phần, kích hoạt tải CSV, bộ chọn ngày, mở chi tiết phiếu và ô đăng ký. Safari cần đăng nhập lại như ghi nhận trước. Các nhóm số dư nghỉ phép/nghỉ bù/công chuẩn ở cuối lịch Trial còn cần nguồn dữ liệu tương ứng trong Helios. Lần chỉnh cột này ở QA, chưa production.
+
 ## 11/12 — AT-58 · Đối chiếu lại giao diện Phân ca
 
 - **Điểm vào Trial.** Mở trực tiếp Bảng phân ca, Phân ca làm việc, Bảng đăng ký ca, chi tiết phiếu và nhập lưu động. Đối chiếu dải ngày và nút Thời gian ở bên phải, hàng đếm bản ghi, thứ/ngày theo hai tầng, cột cuối tuần, thanh lọc và Excel, thông tin chung hai cột, lịch sử hoạt động bên phải, hướng dẫn và tệp đính kèm ở trang nhập.

@@ -4,11 +4,11 @@
   --index-width: 48px;
   --code-width: 132px;
   --name-width: 180px;
-  --department-width: 264px;
-  --position-width: 240px;
+  --department-width: 278px;
+  --position-width: 252px;
   --date-width: 48px;
   --total-width: 90px;
-  --header-height: 34px;
+  --header-height: 35px;
   width: calc(var(--index-width) + var(--code-width) + var(--name-width) + var(--department-width) + var(--position-width) + var(--date-width) * var(--schedule-days) + var(--total-width) * 2);
   table-layout: fixed;
 }
@@ -23,6 +23,8 @@
 
 .board .table thead th {
   height: var(--header-height);
+  font-size: var(--table-header-font-size);
+  color: var(--color-text-tertiary);
   background: var(--color-surface-muted);
 }
 
@@ -30,6 +32,8 @@
 .board .table thead :global(th.is-weekend) { background: var(--color-surface-strong); }
 .board .table :global(.timesheet-col-code) { left: var(--index-width); }
 .board .table :global(.timesheet-col-name) { left: calc(var(--index-width) + var(--code-width)); }
+
+.board .table tbody :is(th, td) { font-size: var(--table-cell-font-size); font-weight: var(--font-weight-normal, 400); }
 
 .board .table tbody :is(:global(.timesheet-col-code), :global(.timesheet-col-name), :global(.timesheet-col-department), :global(.timesheet-col-position)) {
   padding-inline: var(--space-7);
