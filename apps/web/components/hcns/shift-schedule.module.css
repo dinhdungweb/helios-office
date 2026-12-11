@@ -32,6 +32,7 @@
 .board .table thead :global(th.is-weekend) { background: var(--color-surface-strong); }
 .board .table :global(.timesheet-col-code) { left: var(--index-width); }
 .board .table :global(.timesheet-col-name) { left: calc(var(--index-width) + var(--code-width)); }
+.board .table :global(.timesheet-col-department) { left: calc(var(--index-width) + var(--code-width) + var(--name-width)); }
 
 .board .table tbody :is(th, td) { font-size: var(--table-cell-font-size); font-weight: var(--font-weight-normal, 400); }
 
@@ -45,6 +46,14 @@
 .board .table :global(.timesheet-empty) {
   padding: var(--space-7);
   text-align: start;
+}
+
+.board .table :global(.timesheet-cell) { overflow: hidden; }
+.board .table :global(.timesheet-cell) .code {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  align-content: center;
 }
 .personButton { display: block; width: 100%; border: 0; padding: 0; background: transparent; font: inherit; text-align: left; color: inherit; cursor: pointer; overflow: hidden; text-overflow: ellipsis; }
 .code { color: var(--shift-color); }
@@ -82,5 +91,15 @@
 
   .board .table :global(.timesheet-col-code) {
     inset-inline-start: 0;
+  }
+
+  /* Only the employee code stays pinned on narrow screens. Unpinned cells
+     must leave the sticky layer so they scroll behind that column. */
+  .board .table tbody :is(:global(.timesheet-col-index), :global(.timesheet-col-name), :global(.timesheet-col-department)) {
+    position: static;
+  }
+
+  .board .table thead :is(:global(.timesheet-col-index), :global(.timesheet-col-name), :global(.timesheet-col-department)) {
+    z-index: 2;
   }
 }

@@ -1,5 +1,13 @@
 # Progress Changelog
 
+## 11/12 — AT-58 · Cột Phòng ban che Mã NV/Họ và tên khi cuộn ngang
+
+- Đúng trang `/user/attendance/shift-schedule` (Bảng phân ca). Tái hiện bản trước trên QA3181: cột Phòng ban có lớp sticky nhưng `left:auto`, chạy vào vùng Mã NV/Họ và tên và che nội dung khi cuộn khoảng300px. Không nhầm sang danh sách Phân ca làm việc.
+- Đối chiếu trực tiếp Safari Trial `/apps/timekeep-attendance-month`: ghim TT/Mã NV/Họ và tên/Phòng ban; Vị trí, ngày và cột tổng hợp cuộn phía sau. Kéo thanh ngang đến cuối và cuộn dọc trên Trial; không ghi dữ liệu.
+- CSS cục bộ Bảng phân ca đặt left Phòng ban bằng tổng ba cột trước (360px). Màn <=700px chỉ ghim mã, bỏ position sticky thân các cột còn lại và hạ lớp header cuộn để không đè header mã. Cắt mã ca dài trong ô, hiển thị ellipsis; title và nhãn nút giữ nguyên để đọc đủ và mở chi tiết.
+- Safari QA3183: đầu/giữa/cuối, 100/150%, ca dài không tràn. Chrome QA3183: cuộn giữa261px và cuối1462px, bốn cột ghim giữ x87/135/267/447px và hit-test tên/phòng ban đúng; lịch tuần7ngày cuộn310px;600px chỉ mã ghim x9px, cuộn2696px tới cuối không chồng lớp. Reset viewport/zoom sau kiểm. QA đọc API4181, DBclone có sẵn; không tạo/sửa nghiệp vụ.
+- GitNexus upstream ShiftScheduleBoard LOW,1caller/1process. Typecheck,39UIpolicy,feature audit strict và build Webpack cuối đều đạt. Chưa push/deploy tại thời điểm ghi nhận; AT-58 giữ partial. Các phần AT-26/27/36 ở worktree riêng được giữ nguyên.
+
 ## 11/12 — AT-58 · Cột tổng hợp và luồng UX trước production
 
 - Trial xác nhận Nghỉ phép gồm Đầu kỳ, Đã dùng, Cuối kỳ; Nghỉ bù gồm Đầu kỳ, Đã dùng, Số giờ thêm, Cuối kỳ; Công tổng gồm Số công, Tổng giờ; Công chuẩn đứng riêng. Các cột cuối là số đọc, menu Xem theo chọn mẫu và kỳ nằm phía trên.

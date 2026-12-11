@@ -1,5 +1,11 @@
 # Bàn giao phiên làm việc
 
+## 11/12 — AT-58: sửa chồng cột Bảng phân ca khi cuộn ngang
+
+Worktree `/Users/dinhdung/.codex/worktrees/at58-sticky-columns/helios-office`, nhánh `codex/AT-58-schedule-sticky-columns`, nền b29bb0c. User xác nhận lỗi ở Bảng phân ca, không phải danh sách Phân ca làm việc. Chrome QA3181 tái hiện: Phòng ban có sticky nhưng thiếu left, khi cuộn khoảng300px che Mã NV/Họ và tên. CSS riêng bổ sung offset 48+132+180=360px; màn <=700px giải phóng lớp sticky thân các cột không ghim, chỉ giữ Mã NV; mã ca dài cắt trong ô và hiện ellipsis, giữ title/nhãn đầy đủ.
+
+Safari Trial `/apps/timekeep-attendance-month`: kéo ngang tới cuối, cuộn dọc, xác nhận ghim TT/Mã NV/Họ và tên/Phòng ban, Vị trí và ngày trượt phía sau. Safari QA3183 kiểm đầu/giữa/cuối, 100/150%; Chrome đo offset thân/header khớp, lịch tuần7ngày, responsive600px chỉ ghim mã; reset zoom/viewport. Không ghi nghiệp vụ, dùng APIQA4181 và DBclone AT58 có sẵn. GitNexus upstream ShiftScheduleBoard LOW:1caller/1process. Chỉ sửa CSS/docs, không thay function/API/DB/công thức. Xem progress-changelog để biết phát hành. Không coi toàn bộ AT-58 hoặc AT-26/27/36 hoàn tất.
+
 ## 11/12 — AT-58 · Cột tổng hợp và phát hành
 
 Đã nối cột phép, bù, công dự kiến, công chuẩn vào lịch và CSV. Kiểm QA Chrome/Safari, tạo/duyệt/hoàn duyệt bằng hai vai trò, lưu nhập Excel. Source và số liệu chi tiết trong docs/test-reports/2026-12-11-shift-planning-ux.md. Mục tiêu tiếp theo gộp với main, qua các cổng build/test rồi push và đợi timer production, hậu kiểm từng trang và dữ liệu tổng hợp. Không tạo nghiệp vụ production.
