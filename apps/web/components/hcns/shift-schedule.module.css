@@ -9,7 +9,7 @@
   --date-width: 48px;
   --total-width: 90px;
   --header-height: 35px;
-  width: calc(var(--index-width) + var(--code-width) + var(--name-width) + var(--department-width) + var(--position-width) + var(--date-width) * var(--schedule-days) + var(--total-width) * 2);
+  width: calc(var(--index-width) + var(--code-width) + var(--name-width) + var(--department-width) + var(--position-width) + var(--date-width) * var(--schedule-days) + var(--total-width) * 10);
   table-layout: fixed;
 }
 

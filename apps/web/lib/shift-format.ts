@@ -186,12 +186,21 @@ export type ScheduleShift = {
   status: "active" | "archived";
 };
 
+export type ScheduleSummary = {
+  annual: { opening: number; used: number; closing: number };
+  compensatory: { opening: number; used: number; addedHours?: number; closing: number } | null;
+  workUnits: number;
+  totalHours: number;
+  standardUnits: number | null;
+  standardIssue: string | null;
+};
+
 export type ScheduleGrid = {
   from: string;
   to: string;
   shifts: ScheduleShift[];
   holidays: Array<{ date: string; name: string; type: HolidayType }>;
-  employees: Array<{ id: string; code: string; fullName: string; position?: { id: string; name: string } | null; startDate?: string | null; endDate?: string | null; department: { id: string; name: string }; days: ScheduleCell[] }>;
+  employees: Array<{ id: string; code: string; fullName: string; position?: { id: string; name: string } | null; startDate?: string | null; endDate?: string | null; department: { id: string; name: string }; summary?: ScheduleSummary; days: ScheduleCell[] }>;
 };
 
 export type ScheduleData = { source: "api"; grid: ScheduleGrid } | { source: "unavailable"; from: string; to: string; error: string };

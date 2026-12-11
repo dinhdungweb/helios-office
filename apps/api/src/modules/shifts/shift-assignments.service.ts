@@ -1,9 +1,10 @@
+import { ScheduleSummaryService } from "./schedule-summary.service";
 import { attendanceTemplateViewerWhere, visibleAttendanceTemplates } from "../attendance/attendance-template-access";
 import { attendanceTemplateSubjectsForPeriod } from "../attendance/attendance-template-rules";
 import { effectivePlanDay, planScopeContains } from "./assignment-plan";
 import { loadAssignmentPlans } from "./assignment-plan-loader";
 import { planPersonSelect } from "./assignment-plan";
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import { EmployeeStatus, JobCatalogStatus, Prisma } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
@@ -42,7 +43,8 @@ export class ShiftAssignmentsService {
     private readonly dataScope: DataScopeService,
     private readonly audit: AuditService,
     private readonly recalc: AttendanceRecalcService,
-    private readonly periods: AttendancePeriodService
+    private readonly periods: AttendancePeriodService,
+    @Optional() private readonly summaries?: ScheduleSummaryService
   ) {}
 
   async schedule(user: AuthenticatedUser, query: ScheduleQueryDto) {
@@ -93,7 +95,7 @@ export class ShiftAssignmentsService {
     const assignmentByCell = new Map(assignments.map((assignment) => [`${assignment.employeeId}:${dateKey(assignment.date)}`, assignment]));
     const holidayByDate = new Map(holidays.map((holiday) => [dateKey(holiday.date), holiday]));
 
-    return {
+    const grid = {
       from: query.from,
       to: query.to,
       shifts: shifts.map((shift) => ({
@@ -131,6 +133,9 @@ export class ShiftAssignmentsService {
         })
       }))
     };
+    if (!this.summaries) return grid;
+    const summaries = await this.summaries.load(query.from, query.to, grid.employees, grid.shifts, policy?.workWeekdays ?? [1, 2, 3, 4, 5], template?.standardRules);
+    return { ...grid, employees: grid.employees.map((employee) => ({ ...employee, summary: summaries.get(employee.id) })) };
   }
 
   async assign(user: AuthenticatedUser, dto: AssignShiftsDto) {

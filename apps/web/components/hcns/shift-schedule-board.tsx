@@ -72,10 +72,23 @@ export function ShiftScheduleBoard({ data, departmentId, view, q, canManage, tem
   const openEmployee = opened ? grid.employees.find((employee) => employee.id === opened.employeeId) : undefined;
   const openCell = openEmployee?.days.find((cell) => cell.date === opened?.date);
   const dateText = (date: string) => date.split("-").reverse().join("/");
+  const summaryColumns = [
+    { key: "annualOpening", group: "Nghỉ phép", label: "Đầu kỳ", value: (employee: typeof employees[number]) => employee.summary?.annual.opening },
+    { key: "annualUsed", group: "Nghỉ phép", label: "Đã dùng", value: (employee: typeof employees[number]) => employee.summary?.annual.used },
+    { key: "annualClosing", group: "Nghỉ phép", label: "Cuối kỳ", value: (employee: typeof employees[number]) => employee.summary?.annual.closing },
+    { key: "compOpening", group: "Nghỉ bù", label: "Đầu kỳ", value: (employee: typeof employees[number]) => employee.summary?.compensatory?.opening },
+    { key: "compUsed", group: "Nghỉ bù", label: "Đã dùng", value: (employee: typeof employees[number]) => employee.summary?.compensatory?.used },
+    { key: "compHours", group: "Nghỉ bù", label: "Số giờ thêm", value: (employee: typeof employees[number]) => employee.summary?.compensatory?.addedHours },
+    { key: "compClosing", group: "Nghỉ bù", label: "Cuối kỳ", value: (employee: typeof employees[number]) => employee.summary?.compensatory?.closing },
+    { key: "workUnits", group: "Công tổng", label: "Số công", value: (employee: typeof employees[number]) => employee.summary?.workUnits },
+    { key: "totalHours", group: "Công tổng", label: "Tổng giờ", value: (employee: typeof employees[number]) => employee.summary?.totalHours }
+  ];
   const doExport = () => exportCsv({ filename: `phan-ca-${grid.from}-${grid.to}.csv`, rows: employees, columns: [
     { header: "Mã NV", value: (employee) => employee.code }, { header: "Họ và tên", value: (employee) => employee.fullName },
     { header: "Phòng ban", value: (employee) => employee.department.name }, { header: "Vị trí", value: (employee) => employee.position?.name },
-    ...dates.map((date) => ({ header: dateText(date), value: (employee: typeof employees[number]) => { const cell = employee.days.find((day) => day.date === date); return !cell || !employed(employee, date) ? "" : cell.plan?.kind === "auto" ? "TĐ" : cell.shiftId ? cellShift(cell)?.code ?? "" : cell.plan?.kind === "cancel" ? "NTh" : "N"; } }))
+    ...dates.map((date) => ({ header: dateText(date), value: (employee: typeof employees[number]) => { const cell = employee.days.find((day) => day.date === date); return !cell || !employed(employee, date) ? "" : cell.plan?.kind === "auto" ? "TĐ" : cell.shiftId ? cellShift(cell)?.code ?? "" : cell.plan?.kind === "cancel" ? "NTh" : "N"; } })),
+    ...summaryColumns.map(({ group, label, value }) => ({ header: `${group} · ${label}`, value })),
+    { header: "Công chuẩn", value: (employee) => employee.summary?.standardUnits }
   ] });
 
   return (
@@ -109,15 +122,21 @@ export function ShiftScheduleBoard({ data, departmentId, view, q, canManage, tem
               <col className={styles.departmentColumn} />
               <col className={styles.positionColumn} />
               {dates.map((date) => <col key={date} className={styles.dateColumn} />)}
-              <col className={styles.totalColumn} />
+              {summaryColumns.map(({ key }) => <col key={key} className={styles.totalColumn} />)}
               <col className={styles.totalColumn} />
             </colgroup>
             <thead>
             <tr>
               <th className="timesheet-sticky timesheet-col-index" rowSpan={2} scope="col">TT</th><th className="timesheet-sticky timesheet-col-code" rowSpan={2} scope="col">Mã NV</th><th className="timesheet-sticky timesheet-col-name" rowSpan={2} scope="col">Họ và tên</th><th className="timesheet-sticky timesheet-col-department" rowSpan={2} scope="col">Phòng ban</th><th className="timesheet-col-position" rowSpan={2} scope="col">Vị trí</th>
               {dates.map((date) => <th key={date} className={`timesheet-day-head${["T7", "CN"].includes(dayLabel(date).weekday) ? " is-weekend" : ""}`} aria-hidden="true">{dayLabel(date).weekday}</th>)}
-              <th colSpan={2} scope="colgroup" title="Công dự kiến theo lịch ca, không phải công chấm thực tế">Công tổng</th>
-            </tr><tr>{dates.map((date) => <th key={date} className={`timesheet-day-head${["T7", "CN"].includes(dayLabel(date).weekday) ? " is-weekend" : ""}`} scope="col" aria-label={dateText(date)} title={holidays.get(date)?.name}>{date.slice(8)}</th>)}<th scope="col">Số công</th><th scope="col">Tổng giờ</th></tr>
+              <th colSpan={3} scope="colgroup" title="Đơn vị ngày phép, chỉ tính giao dịch đã ghi nhận">Nghỉ phép</th>
+              <th colSpan={4} scope="colgroup" title="Đơn vị ngày bù, cột Số giờ thêm tính bằng giờ">Nghỉ bù</th>
+              <th colSpan={2} scope="colgroup" title="Công và giờ dự kiến theo lịch ca">Công tổng</th>
+              <th rowSpan={2} scope="col" title="Công chuẩn theo kỳ và đối tượng áp dụng">Công chuẩn</th>
+            </tr><tr>
+              {dates.map((date) => <th key={date} className={`timesheet-day-head${["T7", "CN"].includes(dayLabel(date).weekday) ? " is-weekend" : ""}`} scope="col" aria-label={dateText(date)} title={holidays.get(date)?.name}>{date.slice(8)}</th>)}
+              {summaryColumns.map(({ key, group, label }) => <th key={key} scope="col" aria-label={`${group} · ${label}`}>{label}</th>)}
+            </tr>
           </thead><tbody>{employees.map((employee, index) => <tr key={employee.id}>
             <td className="timesheet-sticky timesheet-col-index">{index + 1}</td><td className="timesheet-sticky timesheet-col-code" title={employee.code}>{employee.code}</td>
             <th className="timesheet-sticky timesheet-col-name" scope="row" title={employee.fullName}>{employee.fullName}</th>
@@ -127,9 +146,10 @@ export function ShiftScheduleBoard({ data, departmentId, view, q, canManage, tem
                 const rect = event.currentTarget.getBoundingClientRect(); setOpened({ employeeId: employee.id, date: cell.date, x: rect.left, y: rect.bottom + 4 });
               }}><ShiftBadge cell={cell} shift={shift} /></button> : <span />}
             </td>; })}
-            <td className="timesheet-total" title="Số công dự kiến theo lịch ca">{employee.days.every((cell) => !employed(employee, cell.date) || !cell.shiftId || cellShift(cell)?.workUnits !== undefined) ? Number(employee.days.reduce((sum, cell) => sum + (employed(employee, cell.date) && cell.shiftId ? cellShift(cell)?.workUnits ?? 0 : 0), 0).toFixed(2)) : "—"}</td>
-            <td className="timesheet-total" title="Số giờ dự kiến theo lịch ca, đã trừ nghỉ giữa ca">{employee.days.every((cell) => !employed(employee, cell.date) || !cell.shiftId || cellShift(cell)?.requiredMinutes !== undefined) ? Number((employee.days.reduce((sum, cell) => sum + (employed(employee, cell.date) && cell.shiftId ? cellShift(cell)?.requiredMinutes ?? 0 : 0), 0) / 60).toFixed(2)) : "—"}</td>
-          </tr>)}{!employees.length ? <tr><td className="timesheet-empty" colSpan={dates.length + 7}>Không có nhân sự phù hợp.</td></tr> : null}</tbody></table>
+            {summaryColumns.map(({ key, group, label, value }) => <td key={key} className="timesheet-total"
+              title={group === "Nghỉ bù" && !employee.summary?.compensatory ? "Chưa cấu hình loại nghỉ bù" : `${group} · ${label}`}>{value(employee) ?? "—"}</td>)}
+            <td className="timesheet-total" title={employee.summary?.standardIssue ?? "Công chuẩn theo kỳ và đối tượng áp dụng"}>{employee.summary?.standardUnits ?? "—"}</td>
+          </tr>)}{!employees.length ? <tr><td className="timesheet-empty" colSpan={dates.length + 15}>Không có nhân sự phù hợp.</td></tr> : null}</tbody></table>
         </div>
       </div>
       {opened && openEmployee && openCell ? <ScheduleDayPopover anchor={opened} employee={openEmployee} cell={openCell} shift={cellShift(openCell)} shifts={shiftsForCell(openCell)} canManage={false} onClose={() => setOpened(null)} onEdit={() => {}} /> : null}

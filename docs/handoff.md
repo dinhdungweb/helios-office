@@ -1,5 +1,9 @@
 # Bàn giao phiên làm việc
 
+## 11/12 — AT-58 · Cột tổng hợp và phát hành
+
+Đã nối cột phép, bù, công dự kiến, công chuẩn vào lịch và CSV. Kiểm QA Chrome/Safari, tạo/duyệt/hoàn duyệt bằng hai vai trò, lưu nhập Excel. Source và số liệu chi tiết trong docs/test-reports/2026-12-11-shift-planning-ux.md. Mục tiêu tiếp theo gộp với main, qua các cổng build/test rồi push và đợi timer production, hậu kiểm từng trang và dữ liệu tổng hợp. Không tạo nghiệp vụ production.
+
 ## 11/12 — AT-58 · Chỉnh bố cục Phân ca theo Trial
 
 Worktree helios-office-at58, nhánh feat/AT-58-shift-workspace. QA Chrome 3181 kiểm năm màn Phân ca đã sửa cạnh Trial và tải tệp mẫu. Lượt tiếp theo sửa lại cột, chọn nhiều phiếu và xuất CSV trên trang; xem mục mới nhất của progress-changelog. Phiên Safari QA cần đăng nhập lại. Cần kiểm lại thao tác chọn tệp Excel trên trình duyệt có quyền đọc tệp cục bộ nếu nghiệm thu lại luồng nhập. Production vẫn ở bản AT-58 trước lần chỉnh giao diện. Xem progress-changelog để biết phạm vi và khác biệt.

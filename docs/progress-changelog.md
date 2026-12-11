@@ -1,5 +1,13 @@
 # Progress Changelog
 
+## 11/12 — AT-58 · Cột tổng hợp và luồng UX trước production
+
+- Trial xác nhận Nghỉ phép gồm Đầu kỳ, Đã dùng, Cuối kỳ; Nghỉ bù gồm Đầu kỳ, Đã dùng, Số giờ thêm, Cuối kỳ; Công tổng gồm Số công, Tổng giờ; Công chuẩn đứng riêng. Các cột cuối là số đọc, menu Xem theo chọn mẫu và kỳ nằm phía trên.
+- Helios dùng sổ giao dịch phép và loại nghỉ bù trong cấu hình làm thêm. Chỉ truy vấn nhân sự trong roster đã qua quyền/mẫu. Phân bổ giao dịch dùng/hoàn theo ngày đơn, cộng phép và hết hạn theo ngày hiệu lực; hỗ trợ số dư cũ thiếu sổ giao dịch và kỳ qua năm. Chưa cấu hình nghỉ bù hiển thị dấu gạch kèm giải thích. Công dự kiến theo ca, có trừ nghỉ giữa ca và giới hạn ngày làm việc của nhân viên; công chuẩn ưu tiên mẫu, sau đó quy tắc chung. CSV có đủ cột tổng hợp.
+- QA Chrome tạo phiếu cá nhân cố định, chọn ca, lưu chờ; phiên người duyệt riêng duyệt thành đang áp dụng, hoàn duyệt có lý do thành đã hoàn duyệt và ghi lịch sử. Mở nhân bản giữ lịch/đối tượng. Lọc phiếu chờ, mở bảng chọn cột, chọn nhiều và xuất đã thử ở các lượt trước. API thử bản sửa chờ giữ lịch cũ, chặn bản sửa chờ thứ hai, duyệt đổi lịch, từ chối nhân viên không có quyền quản lý, bảng đăng ký lọc tháng và mã nhân sự.
+- Safari đã đăng nhập lại. Nhập tệp lưu động, xem trước và lưu thành phiếu chờ. Đọc bảng lịch với các cột mới, danh sách phiếu và bảng đăng ký; mở ô đăng ký, đóng Escape. Hủy form quay về danh sách phiếu.
+- Chi tiết các điểm vào, thao tác, quyền và trạng thái được ghi trong docs/test-reports/2026-12-11-shift-planning-ux.md. Bản đã gộp main cce0bf5 qua 1.136 unit, 108 e2e, 39 UI policy, typecheck, lint 0 lỗi/83 cảnh báo, build API/web, audit strict và 25 test triển khai. Chờ hậu kiểm release trước khi xác nhận production.
+
 ## 11/12 — AT-58 · Rà lại style và cột Phân ca
 
 - Đo trực tiếp bảng Trial và QA trên cùng Chrome. Danh sách phiếu có ô chọn đầu dòng, tiêu đề, kiểu phân ca, loại ca, từ ngày, đến ngày, trạng thái, bước duyệt, ngày tạo và phòng ban. Helios đã cố định độ rộng thay vì tự giãn phần trăm, căn giữa ngày và trạng thái, mở rộng phòng ban, giữ nhãn trạng thái một dòng và liên kết bước duyệt. Chuyển sửa phiếu vào ô tiêu đề, hiện khi hover hoặc focus.

@@ -70,6 +70,6 @@ export function ShiftAssignmentForm({ grid, today, options, initial }: { grid: S
     </details>
     <AssignmentAttachments files={files} onChange={setFiles} disabled={pending} onBusy={setUploading} />
     {error ? <p ref={errorRef} role="alert" className={styles.error}>{error}</p> : null}
-    <footer className={styles.footer}><button className="primary-button" type="submit" disabled={disabled}>{pending ? "ĐANG XỬ LÝ..." : "CẬP NHẬT"}</button><Link className="secondary-button" href="/user/attendance/shift-schedule">HỦY BỎ</Link></footer>
+    <footer className={styles.footer}><button className="primary-button" type="submit" disabled={disabled}>{pending ? "ĐANG XỬ LÝ..." : "CẬP NHẬT"}</button><Link className="secondary-button" href="/user/attendance/shift-schedule/plans">HỦY BỎ</Link></footer>
   </form></main>;
 }
