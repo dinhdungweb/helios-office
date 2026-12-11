@@ -1,3 +1,9 @@
+## AT-26/AT-36 — Đặt bộ lọc vào đúng chế độ như Trial
+
+Đối chiếu trực tiếp mẫu Trial551: chế độ Đối tượng chỉ có Phòng ban, Vị trí và Chức vụ trong menu thêm điều kiện; bộ lọc đầy đủ nằm ở Danh sách nhân sự. Helios đã giới hạn đúng menu khi chọn Đối tượng. Các điều kiện nâng cao của mẫu đã lưu vẫn hiển thị, sửa và lưu được, không bị tự loại bỏ.
+
+Chrome QA3184 đã kiểm tra cả form mới, chuyển giữa hai chế độ, tìm trường, Escape, Hủy và mở/lưu lại mẫu cũ có điều kiện Ngày dự kiến nghỉ việc; nhân sự A được giữ nguyên. Typecheck web, ESLint hai file, 58 kiểm tra UI, audit strict và webpack build đạt. Safari đang chạy nhưng công cụ chưa thấy cửa sổ; chưa xác nhận nghiệm thu Safari hoặc phát hành.
+
 ## AT-26/AT-36 — Ngày dự kiến nghỉ việc từ lịch nghỉ thật
 
 Đã đối chiếu Trial bằng hồ sơ QA13149 và QA13150: chỉ lịch nghỉ tương lai có giá trị; ngày nghỉ hiện tại hoặc quá khứ không khớp. Lý do nghỉ có thể chọn trước ngày nghỉ. Helios đọc lịch nghỉ chưa hủy, chưa hoàn tất và quy đổi ngày làm việc cuối sang ngày đầu nghỉ. Không suy giá trị từ ngày kết thúc hồ sơ.

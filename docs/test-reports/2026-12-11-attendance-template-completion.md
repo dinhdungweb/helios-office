@@ -1,3 +1,9 @@
+## Bổ sung UX: menu điều kiện theo loại đối tượng
+
+Trial551 đã đối chiếu ở hai chế độ bằng cùng vai trò: OBJECT có đúng 3 mục Phòng ban/Vị trí/Chức vụ; LIST có toàn bộ trường trong phần Danh sách nhân sự. Đã hủy bản nháp sau khảo sát.
+
+Helios mới giới hạn menu thêm điều kiện ở chế độ criteria, giữ nguyên metadata và điều kiện đã lưu để tránh mất dữ liệu. Danh sách nhân sự dùng toàn bộ trường được phép đọc. Chrome3184 kiểm tra form mới, chuyển chế độ, menu đúng ba mục/full, Escape và Hủy; mẫu đã lưu bộ lọc nâng cao vẫn giữ ngày 20/12 và nhân sự A sau lưu. Không sửa API, DB hoặc CSS. Typecheck web, ESLint hai file, 58 UI checks, audit strict và webpack build đạt. GitNexus staged 6 files/5 symbols/17 flows CRITICAL; so với origin/main là 237 files/2.520 symbols/322 flows CRITICAL, đã thông báo. Safari chưa nghiệm thu.
+
 ## Bổ sung AT-26/36: Ngày dự kiến nghỉ việc
 
 - Trial QA13149 có lịch nghỉ tương lai 20/12, lý do danh mục 7: ngày 20 khớp 1, ngày 21 khớp 0. QA13150 nghỉ ngày 10, quay lại ngày 11 rồi nghỉ ngày 12: tải mới xác nhận lịch sử, ngày dự kiến 10 hoặc 12 đều khớp 0 trong khi chỉ lọc mã nhân sự khớp 1. Đã hủy mọi bản nháp của mẫu 551.
