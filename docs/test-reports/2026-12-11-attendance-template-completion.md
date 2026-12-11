@@ -1,3 +1,9 @@
+## 12/12 — AT-27: YEAR_JOIN theo ngày cuối kỳ đã đối chiếu Trial
+
+Trial mẫu QA551, hồ sơ giả13147 ngày vào01/01/2026: công thức `=YEAR_JOIN`, tính toán100% trả0.9 tại12/2026 và1.4 tại06/2027. Giá trị là tháng lịch đã đủ tại ngày cuối kỳ chia12, làm tròn1chữ số; không dùng ngày hiện tại hoặc năm trung bình365.2425ngày. Đã khôi phục công thứcencodedHAS_PENALTY của mẫuQA551 sau thử nghiệm, không đổi mẫu thật.
+
+Sửa nguồn MONTH.YEAR_JOIN dùng cùng phép đếm tháng lịch đã kiểm chứng. QA API thật trênclone riêng, templatefa882847-766e-485a-87d9-e8fd3784aa29 chỉQA-AT27-YEAR-JOIN: hai kỳ trả0.9/1.4 và không có lỗi công thức; chốt12/2026, đổi ngày vào riêngQA thành01/02/2026 vẫn0.9; mởchốt trả0.8. Finally đã mởchốt và khôi phục ngày vào01/01/2026. Logs `/tmp/at262736-year-join-{qa,recalculate}.log`. Test nguồn/côngthức thêm2ca; GitNexus HIGH1nơigọi/3luồng đã thông báo trước sửa. Chưa phát hành hoặc đóng3item.
+
 # AT-26, AT-27, AT-36 — Nghiệm thu trọn luồng
 
 ## Phạm vi và bằng chứng Trial

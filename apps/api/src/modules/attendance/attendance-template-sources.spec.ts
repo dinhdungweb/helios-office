@@ -1,9 +1,24 @@
 import type {Shift} from "@prisma/client";
 import {compileTemplateFormulas,evaluateTemplateFormulas} from "./attendance-template-formulas";
-import {templateCalendarValues,templateSourceDay} from "./attendance-template-sources";
+import {templateCalendarValues,templateSourceDay,templateMonthValues} from "./attendance-template-sources";
 const shift={id:"s",code:"HC",name:"Hành chính",type:"fixed",startMinute:480,endMinute:1020,breakStartMinute:720,breakEndMinute:780,workUnits:1,segments:null,midShiftPunchRequired:false} as unknown as Shift;
 const base={shiftId:"s",workedMinutes:480,workUnits:1,paidLeaveUnits:0,lateMinutes:0,earlyMinutes:0,status:"on_time",overtimeMinutes:0,flags:[],policySnapshot:null,nightMinutes:0,checkIn:new Date("2026-12-01T01:00:00Z"),checkOut:new Date("2026-12-01T10:00:00Z")};
 const calendar=templateCalendarValues("2026-12-01",undefined,[1,2,3,4,5]);
+describe("AT-27 MONTH YEAR_JOIN parity with controlled Trial periods",()=>{
+ const employee={id:"qa",code:"QA",fullName:"QA",department:{id:"d",name:"QA"},position:null,jobTitle:null,startDate:new Date("2026-01-01"),endDate:null};
+ it("uses completed months at the period end for current and future periods",()=>{
+  expect(templateMonthValues(employee,"2026-12-01","2026-12-31").YEAR_JOIN).toBe(0.9);
+  expect(templateMonthValues(employee,"2027-06-01","2027-06-30").YEAR_JOIN).toBe(1.4);
+  expect(templateMonthValues(employee,"2027-01-01","2027-01-31").YEAR_JOIN).toBe(1);
+  expect(templateMonthValues({...employee,startDate:new Date("2026-12-20")},"2026-12-01","2026-12-31").YEAR_JOIN).toBe(0);
+ });
+ it("exposes the same source value to expressions without a second rounding or browser clock",()=>{
+  const row={scope:"MONTH" as const,key:"QA_TENURE",kind:"constant" as const,label:"QA",expression:"=YEAR_JOIN*100",result:"number" as const,company:true,personal:true,description:""};
+  const month=templateMonthValues(employee,"2027-06-01","2027-06-30");
+  const result=evaluateTemplateFormulas(compileTemplateFormulas([row]),[],[],undefined,month);
+  expect(result.month.QA_TENURE).toBe(140);expect(result.issues).toEqual([]);
+ });
+});
 describe("AT-27 actual calculation source values",()=>{
  it("keeps carried mission credit on a day without a shift out of holiday/bonus totals",()=>{
   const source=templateSourceDay({...base,shiftId:null,workedMinutes:360,workUnits:0.75,policySnapshot:{templateSourceVersion:1,shiftParts:[],missionCredits:[{requestId:"r",bookedMinutes:360,minutes:360,nightMinutes:360,units:0.75}]}},"2026-12-01",new Map([["s",shift]]),[],calendar,"Asia/Ho_Chi_Minh");

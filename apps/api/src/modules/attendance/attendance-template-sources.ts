@@ -6,6 +6,7 @@ import type { TimesheetLeaveDay } from "./timesheet-leave";
 import {localDate} from "./engine/zoned-time";
 import type {MissionCredit} from "./engine/attendance-engine";
 import {templateOvertimeSpans,type TemplateOvertimeSpans} from "./attendance-template-overtime-spans";
+import {completedProfileMonths} from "./attendance-profile-calendar";
 
 type Source = MealSource & { overtimeMinutes: number; flags: string[]; policySnapshot: unknown; nightMinutes?: number; holidayType?: string | null; checkIn?: Date | null; checkOut?: Date | null; scheduledStart?: Date | null; scheduledEnd?: Date | null; otNormalDayMinutes?: number; otNormalNightMinutes?: number; otRestDayMinutes?: number; otRestNightMinutes?: number; otHolidayDayMinutes?: number; otHolidayNightMinutes?: number };
 type ShiftPart = MealSource & Partial<Omit<Source, "policySnapshot"|"checkIn"|"checkOut"|"scheduledStart"|"scheduledEnd">> & { missionCredits?:MissionCredit[]|null;outsideMinutes?: number;checkIn?:Date|string|null;checkOut?:Date|string|null;scheduledStart?:Date|string|null;scheduledEnd?:Date|string|null };
@@ -76,5 +77,9 @@ export function templateSourceDay(day: Source, date: string, shifts: ReadonlyMap
 
 export function templateMonthValues(employee: { id: string; code: string; fullName: string; attendanceCode?: string | null; department: { id: string; name: string }; position: { id: string; name: string } | null; jobTitle: { id: string; name: string } | null; startDate: Date; officialStartDate?: Date | null; endDate: Date | null; status?: string }, from: string, to: string): TemplateValues {
   const start = employee.startDate.toISOString().slice(0, 10), iso = (value: Date | null | undefined) => value?.toISOString().slice(0, 10) ?? "";
-  return { PERSONNEL_ID: employee.id, PERSONNEL_CODE: employee.code, PERSONNEL_NAME: employee.fullName, ATTENDANCE_CODE: employee.attendanceCode ?? "", DEPARTMENT_ID: employee.department.id, DEPARTMENT_NAME: employee.department.name, POSITION_ID: employee.position?.id ?? "", POSITION_TITLE: employee.position?.name ?? "", JOB_TITLE_ID: employee.jobTitle?.id ?? "", JOB_TITLE: employee.jobTitle?.name ?? "", DATE_JOIN: start, DATE_REAL: iso(employee.officialStartDate), JOB_DATE_OUT: iso(employee.endDate), YEAR_JOIN: Math.max(0, (Date.parse(to) - Date.parse(start)) / 86400000 / 365.2425), MONTH_SET: Number(to.slice(5, 7)), YEAR_SET: Number(to.slice(0, 4)), DATE_START: from, DATE_END: to, JOB_STATUS: employee.status === "resigned" ? "STOP_WORKING" : "WORKING" };
+  const months=completedProfileMonths(start,to);
+  // Trial uses completed calendar months at the period end, not today's HR
+  // filter value or elapsed days / an average year (December 0.9, next June 1.4).
+  const tenure=months===null?(start>to?0:null):Math.round(months/12*10)/10;
+  return { PERSONNEL_ID: employee.id, PERSONNEL_CODE: employee.code, PERSONNEL_NAME: employee.fullName, ATTENDANCE_CODE: employee.attendanceCode ?? "", DEPARTMENT_ID: employee.department.id, DEPARTMENT_NAME: employee.department.name, POSITION_ID: employee.position?.id ?? "", POSITION_TITLE: employee.position?.name ?? "", JOB_TITLE_ID: employee.jobTitle?.id ?? "", JOB_TITLE: employee.jobTitle?.name ?? "", DATE_JOIN: start, DATE_REAL: iso(employee.officialStartDate), JOB_DATE_OUT: iso(employee.endDate), YEAR_JOIN: tenure, MONTH_SET: Number(to.slice(5, 7)), YEAR_SET: Number(to.slice(0, 4)), DATE_START: from, DATE_END: to, JOB_STATUS: employee.status === "resigned" ? "STOP_WORKING" : "WORKING" };
 }

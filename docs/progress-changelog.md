@@ -1,3 +1,9 @@
+## 12/12 — AT-27: YEAR_JOIN theo ngày cuối kỳ đã đối chiếu Trial
+
+Trial mẫu QA551, hồ sơ giả13147 ngày vào01/01/2026: công thức `=YEAR_JOIN`, tính toán100% trả0.9 tại12/2026 và1.4 tại06/2027. Giá trị là tháng lịch đã đủ tại ngày cuối kỳ chia12, làm tròn1chữ số; không dùng ngày hiện tại hoặc năm trung bình365.2425ngày. Đã khôi phục công thứcencodedHAS_PENALTY của mẫuQA551 sau thử nghiệm, không đổi mẫu thật.
+
+Sửa nguồn MONTH.YEAR_JOIN dùng cùng phép đếm tháng lịch đã kiểm chứng. QA API thật trênclone riêng, templatefa882847-766e-485a-87d9-e8fd3784aa29 chỉQA-AT27-YEAR-JOIN: hai kỳ trả0.9/1.4 và không có lỗi công thức; chốt12/2026, đổi ngày vào riêngQA thành01/02/2026 vẫn0.9; mởchốt trả0.8. Finally đã mởchốt và khôi phục ngày vào01/01/2026. Logs `/tmp/at262736-year-join-{qa,recalculate}.log`. Test nguồn/côngthức thêm2ca; GitNexus HIGH1nơigọi/3luồng đã thông báo trước sửa. Chưa phát hành hoặc đóng3item.
+
 ## 12/12 — AT-26 / AT-36: tuổi, ngày kỷ niệm và nhập ngày theo Trial
 
 Đối chiếu trên Trial bằng hồ sơ giả riêng `QA_AT27_CTRL_1212` (13147), không sửa hồ sơ nhân sự thật. Các phép thử VÀ theo mã QA xác nhận tuổi nguyên đã qua sinh nhật, tuổi lẻ theo tháng đã đủ chia 12 rồi làm tròn một chữ số. Sinh 29/02/1992: ngày sinh nhật hiện tại bằng 28/02/2026 khớp 1, 01/03/2026 khớp 0. Ngày kỷ niệm dùng năm hiện tại kể cả khi ngày đó đã qua. Đổi tạm ngày vào của QA sang 20/11/2026: ngày 12/12 thâm niên bằng 0 khớp 1, bằng0.1 khớp0; đã khôi phục01/01/2026. Lịch sử kinh nghiệm QA 01/2024–01/2025 được lưu nhưng trường kinh nghiệm trước đây vẫn trống, hiện tại vẫn0 khi thâm niên0; chưa dùng lịch sử này làm công thức giả cho trường kinh nghiệm hiện tại.
