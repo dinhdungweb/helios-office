@@ -1,12 +1,17 @@
 import type {DataScopeService} from "../../common/data-scope/data-scope.service";
 import type {AuthenticatedUser} from "../auth/auth.types";
 import {EMPLOYEE_DIRECTORY_KEYS} from "../employees/employee-permissions";
+import {completedProfileMonths,profileAnnualDate} from "./attendance-profile-calendar";
 
 // Existing profile fields only. Identity numbers, bank details, salary, arbitrary
 // tenant JSON and encrypted values are deliberately not members of this registry.
 export const TEMPLATE_HR_FILTERS={
  hrProfileCode:{key:"profileCode",kind:"text"},
  hrBirthDate:{key:"birthDate",kind:"date"},
+ hrAgeYears:{key:"birthDate",kind:"number",derive:true},
+ hrAgeFractionYears:{key:"birthDate",kind:"number",derive:true},
+ hrCurrentBirthday:{key:"birthDate",kind:"date",derive:true},
+ hrJoiningAnniversary:{key:"startDate",kind:"date",derive:true},
  hrGender:{key:"gender",kind:"catalog"},
  hrBirthPlace:{key:"birthPlace",kind:"catalog"},
  hrHometown:{key:"hometown",kind:"catalog"},
@@ -55,10 +60,11 @@ const labels:Record<string,Record<string,string>>={
  hrHighestEducation:{"high-school":"Phổ thông",college:"Cao đẳng",university:"Đại học",master:"Thạc sĩ"},
  hrEthnicity:{kinh:"Kinh"},hrMinimumWageRegion:{"region-1":"Vùng I","region-2":"Vùng II","region-3":"Vùng III","region-4":"Vùng IV"}
 };
-export function templateHrFilterValues(profile:unknown){
+export function templateHrFilterValues(profile:unknown,context?:{today:string;startDate:string|null}){
  const data=profile&&typeof profile==="object"&&!Array.isArray(profile)?profile as Record<string,unknown>:{};
  const values:Partial<Record<TemplateHrField,string|string[]|null>>={},fieldLabels:Partial<Record<TemplateHrField,Record<string,string>>>={};
  for(const [field,definition] of Object.entries(TEMPLATE_HR_FILTERS) as [TemplateHrField,typeof TEMPLATE_HR_FILTERS[TemplateHrField]][]){
+  if("derive" in definition){values[field]=null;continue;}
   const raw=data[definition.key];
   const parts=(Array.isArray(raw)?raw:[raw]).flatMap(value=>typeof value==="string"?[value.trim()]:typeof value==="number"&&Number.isFinite(value)?[String(value)]:[]).filter(value=>value&&value!=="none"&&!value.startsWith("pii:"));
   const unique=[...new Set(parts)];let value=unique.length===1?unique[0]:null;
@@ -69,6 +75,14 @@ export function templateHrFilterValues(profile:unknown){
   if(definition.kind==="number"&&value&&!/^-?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value))value=null;
   values[field]=definition.kind==="catalog"?unique:value;
   if(labels[field])fieldLabels[field]=labels[field];
+ }
+ if(context){
+  const birthDate=typeof values.hrBirthDate==="string"?values.hrBirthDate:null;
+  const ageMonths=birthDate?completedProfileMonths(birthDate,context.today):null;
+  values.hrAgeYears=ageMonths===null?null:String(Math.floor(ageMonths/12));
+  values.hrAgeFractionYears=ageMonths===null?null:String(Math.round(ageMonths/12*10)/10);
+  values.hrCurrentBirthday=birthDate?profileAnnualDate(birthDate,context.today):null;
+  values.hrJoiningAnniversary=context.startDate?profileAnnualDate(context.startDate,context.today):null;
  }
  return {values,labels:fieldLabels};
 }

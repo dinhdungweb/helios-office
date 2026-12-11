@@ -1,6 +1,7 @@
 "use client";
 import {Button} from "@/components/ui/primitives";
-import {FormDatePicker,FormSelect} from "@/components/ui/form-controls";
+import {FormSelect} from "@/components/ui/form-controls";
+import {TemplateFilterDate} from "./template-filter-date";
 import {EmployeeCustomValueInput} from "@/components/user/employee-custom-value-input";
 import {emptyEmployeeField} from "@/lib/employee-fields";
 import {filterNeedsValue,filterOperators} from "@/lib/attendance-template-filters";
@@ -23,7 +24,7 @@ export function TemplateCustomCondition({condition,field,index,group,onChange,on
   {!field&&<p role="alert" className={css.error}>Kiểm tra cấu hình trường hoặc bỏ điều kiện này.</p>}
   {field&&field.kind!=="unsupported"&&filterNeedsValue(condition.operator)&&<>
    {field.kind==="catalog"?<EmployeeCustomValueInput searchIcon={field.type==="country"} field={{...emptyEmployeeField(field.referenceType?field.referenceType==="user"?"users":field.referenceType==="department"?"department":"objects":"options"),name:label,placeholder:field.placeholder??"",multiple:true,objectType:field.referenceType??null,options:field.options}} value={ids} onChange={value=>set(Array.isArray(value)?value.map(String):value?[String(value)]:[])}/>:
-   <div className={css.conditionDates}>{Array.from({length:condition.operator==="between"?2:1},(_,i)=>field.kind==="date"?<FormDatePicker key={i} floating ariaLabel={`${aria} ${i?"đến ngày":"từ ngày"}`} placeholder="dd/mm/yyyy" value={ids[i]??""} min={i?ids[0]||undefined:undefined} yearRange={{from:1900,to:2199}} onValueChange={value=>set(condition.operator==="between"?[i===0?value:ids[0]??"",i===1?value:ids[1]??""]:[value])}/>:<input key={i} className="form-control" aria-label={`${aria}${i?" đến":""}`} type={field.kind==="time"?"time":field.kind==="monthyear"?"month":"text"} inputMode={field.kind==="number"?"decimal":"text"} maxLength={200} placeholder={field.kind==="number"?"Giá trị":"Từ khóa"} value={ids[i]??""} onChange={event=>set(condition.operator==="between"?[i===0?event.target.value:ids[0]??"",i===1?event.target.value:ids[1]??""]:[event.target.value])}/>)}</div>}
+   <div className={css.conditionDates}>{Array.from({length:condition.operator==="between"?2:1},(_,i)=>field.kind==="date"?<TemplateFilterDate key={i} ariaLabel={`${aria} ${i?"đến ngày":"từ ngày"}`} value={ids[i]??""} min={i?ids[0]||undefined:undefined} onValueChange={value=>set(condition.operator==="between"?[i===0?value:ids[0]??"",i===1?value:ids[1]??""]:[value])}/>:<input key={i} className="form-control" aria-label={`${aria}${i?" đến":""}`} type={field.kind==="time"?"time":field.kind==="monthyear"?"month":"text"} inputMode={field.kind==="number"?"decimal":"text"} maxLength={200} placeholder={field.kind==="number"?"Giá trị":"Từ khóa"} value={ids[i]??""} onChange={event=>set(condition.operator==="between"?[i===0?event.target.value:ids[0]??"",i===1?event.target.value:ids[1]??""]:[event.target.value])}/>)}</div>}
   </>}
  </div>;
 }

@@ -1,3 +1,17 @@
+## 12/12 — AT-26 / AT-36: tuổi, ngày kỷ niệm và nhập ngày theo Trial
+
+Đối chiếu trên Trial bằng hồ sơ giả riêng `QA_AT27_CTRL_1212` (13147), không sửa hồ sơ nhân sự thật. Các phép thử VÀ theo mã QA xác nhận tuổi nguyên đã qua sinh nhật, tuổi lẻ theo tháng đã đủ chia 12 rồi làm tròn một chữ số. Sinh 29/02/1992: ngày sinh nhật hiện tại bằng 28/02/2026 khớp 1, 01/03/2026 khớp 0. Ngày kỷ niệm dùng năm hiện tại kể cả khi ngày đó đã qua. Đổi tạm ngày vào của QA sang 20/11/2026: ngày 12/12 thâm niên bằng 0 khớp 1, bằng0.1 khớp0; đã khôi phục01/01/2026. Lịch sử kinh nghiệm QA 01/2024–01/2025 được lưu nhưng trường kinh nghiệm trước đây vẫn trống, hiện tại vẫn0 khi thâm niên0; chưa dùng lịch sử này làm công thức giả cho trường kinh nghiệm hiện tại.
+
+Thêm 4 điều kiện có nguồn thật: Số tuổi / Số tuổi (lẻ tháng) / Ngày sinh nhật hiện tại / Ngày vào công ty hàng năm. Các trường nằm trong whitelist HR, lấy ngày công ty và ngày vào của Employee (startDate); không tin giá trị suy ra tự ghi trong profileData. Giữ phân quyền HR company và truy vấn giới hạn candidateIds. Sửa thâm niên theo tháng tròn, tránh tính22ngày thành0.1năm bằng số ngày trung bình/năm.
+
+QA clone qua API thật:6ca preview → lưu → mở lại → people → report; tuổi số/khoảng, ngày sinh nhật/ngày vào hàng năm và Ngày hiện tại tham chiếu ngày sinh nhật. Thiếu grantHR không có các trường trong options, detail404, preview403. Fixture `7c38b26b-9632-4892-9717-06074a261709`; Chrome3184 lưu4điều kiện cộng mã, mở lại giữ36/36.2/11-10-2026/trong năm hiện tại, kết quả chỉQA Calendar A.
+
+UX mới cho điều kiện ngày hệ thống và tùy chỉnh: gõdd/mm/yyyy hoặc chọn từ lịch chung; ArrowDown/Enter mở lịch, Escape đóng; bản nháp sai không chuyển thành ngày khác hoặc giữ ngầm ngày cũ. Chrome3184 thử31/02/2026: aria-invalid và server từ chối lưu; sửa11/10/2026, lưu/mở lại đúng, nhân sự vẫn1. Toán tử không cần giá trị giữ1ô disabled như Trial. Hậu kiểm cuối Chrome3184: popup neo sát trái ô ngày (x103 so với inputx102), nằm trong viewport; trường ngày tùy chỉnh nhập29/02/2028, Enter mở lịch, chọn28 cập nhật textbox28/02/2028, Hủy giữ4điều kiện đã lưu và1nhân sự. Safari getApp vẫn cgWindowNotFound, yêu cầu mở lại cửa sổ đã gửi trước; không báo Safari mới đạt.
+
+1350unit/163suites,115e2e/18suites,57UIpolicy,23targetUI, typesAPI/web, isolated API+webpack web build đạt. Lint0lỗi/85cảnh báo nền, strictaudit0lỗi và buildwebpackcuối đạt. GitNexus trước sửa: HRfacts CRITICAL1–2 nơi gọi/6–8luồng; UI conditions LOW2/2, custom/date control HIGH1–2/3 đã thông báo. Chưa push/deploy, cả3AT vẫnpartial.
+
+AT-27 tiếp tục kiểm chứng HAS_PENALTY: tạo riêng phân ca1086 JGA 08–17, nghỉ12–13, ngày10/12 choQA13147; đãduyệt. ĐơnQA334 ngày10/12 09–10 lý doRa ngoài không lương (Không/Không), QA335 10–11 Lý do cá nhân (Có/Có), đã qua2bướcduyệt. MẫuQA551 đổi thành đúngQA13147, tháng12, công thứcencoded nhưbàn giao; 100% trả100 rồi200, SUMcờphạt0/COUNT1rồi2. Đây chưa chứng minhcase1 hoặc phép ánh xạflag, không gán personal=phạt hay thiếu nguồn=0. Cài đặt chung và caJGA đã xem khôngcócheckboxphạtvắng; formcaHủy, khônglưu. Các fixture Trial phải vôhiệu/thu hồi sau khi xong; không xóa vĩnhviễn.
+
 ## 11/12 khoảng 20:00 — Kiểu dòng Tháng, lưu về tab nguồn và rà soát cuối
 
 ## 12/12 — AT-26 / HR-35: trường tùy chỉnh nối bộ lọc thật, chưa phát hành

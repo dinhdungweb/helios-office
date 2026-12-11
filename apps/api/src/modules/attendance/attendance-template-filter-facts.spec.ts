@@ -1,5 +1,17 @@
 import {loadTemplateFilterFacts,loadTemplateSubjects,templateFactMatches} from "./attendance-template-filter-facts";
 import type {TemplateFilterCondition} from "./attendance-template-filters";
+
+it("derives age and current-year anniversaries from the candidate's own profile and primary join date",async()=>{
+ const prisma=fixture();
+ prisma.employee.findMany.mockResolvedValue([{...person,startDate:new Date("2026-01-01"),profileData:{birthDate:"11/10/1990",startDate:"1980-01-02",hrAgeYears:"999"}}] as never);
+ const facts=(await loadTemplateFilterFacts(prisma as never,["e"],"2026-12-12",true)).get("e")!;
+ expect(facts.values).toMatchObject({hrAgeYears:"36",hrAgeFractionYears:"36.2",hrCurrentBirthday:"2026-10-11",hrJoiningAnniversary:"2026-01-01"});
+ expect(templateFactMatches(facts,{field:"hrJoiningAnniversary",operator:"eq",ids:["2026-01-01"]})).toBe(true);
+ expect(prisma.employee.findMany).toHaveBeenCalledWith(expect.objectContaining({where:{id:{in:["e"]}}}));
+ const publicFacts=(await loadTemplateFilterFacts(prisma as never,["e"],"2026-12-12",false)).get("e")!;
+ expect(publicFacts.values.hrAgeYears).toBeUndefined();
+ expect(prisma.employee.findMany).toHaveBeenLastCalledWith(expect.objectContaining({select:expect.objectContaining({profileData:false})}));
+});
 const person={id:"e",startDate:new Date("2026-10-20"),userAccount:{id:"u",createdAt:new Date("2026-12-10T17:00:00Z")},payrollSecondaryAssignments:[{department:{id:"d1",name:"Ban A"}},{department:{id:"d2",name:"Ban B"}}],roleSalaries:[{position:{id:"p1",name:"Vị trí A"}}],contracts:[{type:"fixed",contractTypeId:"ct",contractType:{name:"Có thời hạn"},workMode:"onsite",workplaceId:"w1",appendices:[{changes:{workMode:"remote",workplaceId:"w2"}}]}]};
 function fixture(){
  return {employee:{findMany:jest.fn().mockResolvedValue([person])},workplace:{findMany:jest.fn().mockResolvedValue([{id:"w2",name:"Chi nhánh"}])}};
@@ -44,6 +56,13 @@ describe("AT-26 backed filter facts",()=>{
 
 
 describe("AT-26 fractional tenure from HR joining date",()=>{
+ it("matches the controlled Trial case: 22 days is zero completed months rather than 0.1 elapsed years",async()=>{
+  const prisma=fixture();prisma.employee.findMany.mockResolvedValueOnce([{...person,startDate:new Date("2026-11-20")}]);
+  const facts=(await loadTemplateFilterFacts(prisma as never,["e"],"2026-12-12")).get("e")!;
+  expect(facts.values.tenureYears).toBe("0");
+  expect(templateFactMatches(facts,{field:"tenureYears",operator:"eq",ids:["0"]})).toBe(true);
+  expect(templateFactMatches(facts,{field:"tenureYears",operator:"eq",ids:["0.1"]})).toBe(false);
+ });
  it("matches the two observed Trial examples and treats zero as a value",async()=>{
   const prisma=fixture();
   prisma.employee.findMany.mockResolvedValueOnce([person,{...person,id:"e2",startDate:new Date("2026-09-14")},{...person,id:"e3",startDate:new Date("2026-12-11")}]);

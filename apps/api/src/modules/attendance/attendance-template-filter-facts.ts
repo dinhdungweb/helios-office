@@ -8,6 +8,7 @@ import {localDate} from "./engine/zoned-time";
 import {attendanceTemplateSubjectsForPeriod,type TemplateSubjects} from "./attendance-template-rules";
 import {templateFilterWhere,validTemplateFilter,templateFilterDateRange,templateFilterNumberMatches,templateRelativeDateMatches,TEMPLATE_FILTER_FIELDS,type TemplateFilterCondition,type TemplateFilterField} from "./attendance-template-filters";
 import {isTemplateHrField,templateHrFilterValues,usesTemplateHrFilters} from "./attendance-template-hr-filters";
+import {completedProfileMonths} from "./attendance-profile-calendar";
 
 export const TEMPLATE_FACT_FIELDS=["secondaryDepartment","secondaryPosition","contractType","contractName","workMode","workplace","accountId","accountCreatedAt","tenureYears","currentDate"] as const;
 export type TemplateFilterFacts={values:Partial<Record<TemplateFilterField,string|string[]|null>>;labels:Partial<Record<TemplateFilterField,string|Record<string,string>>>};
@@ -35,9 +36,10 @@ export async function loadTemplateFilterFacts(prisma:PrismaService,ids?:string[]
  return new Map(current.map(({person,contract,workplace,workMode})=>{
   const departments=[...new Map((person.payrollSecondaryAssignments??[]).map(row=>[row.department.id,row.department])).values()];
   const positions=[...new Map((person.roleSalaries??[]).flatMap(row=>row.position?[[row.position.id,row.position] as const]:[])).values()];
-  // Trial exposes fractional years to one decimal, rather than completed anniversaries.
-  const tenureYears=person.startDate?String(Math.max(0,Math.round((at.getTime()-person.startDate.getTime())/86400000/365.2425*10)/10)):null;
-  const hr=includeHr?templateHrFilterValues(person.profileData):{values:{},labels:{}};
+  // Trial counts completed calendar months, then rounds years to one decimal.
+  const tenureMonths=person.startDate?completedProfileMonths(person.startDate.toISOString().slice(0,10),today):null;
+  const tenureYears=person.startDate?String(Math.round(Math.max(0,tenureMonths??0)/12*10)/10):null;
+  const hr=includeHr?templateHrFilterValues(person.profileData,{today,startDate:person.startDate?.toISOString().slice(0,10)??null}):{values:{},labels:{}};
   const calendar=(date:Date|null|undefined)=>date?.toISOString().slice(0,10)??null;
   const timestamp=(date:Date|undefined)=>date?localDate(date.getTime(),"Asia/Ho_Chi_Minh"):null;
   const facts:TemplateFilterFacts={values:{...hr.values,currentDate:today,startDate:calendar(person.startDate),officialStartDate:calendar(person.officialStartDate),endDate:calendar(person.endDate),createdAt:timestamp(person.createdAt),updatedAt:timestamp(person.updatedAt),tenureYears,secondaryDepartment:departments.map(row=>row.id),secondaryPosition:positions.map(row=>row.id),contractType:contract?.contractTypeId??contract?.type??null,contractName:contract?.contractTypeId??contract?.type??null,workMode,workplace,accountId:person.userAccount?.id??null,accountCreatedAt:person.userAccount?localDate(person.userAccount.createdAt.getTime(),"Asia/Ho_Chi_Minh"):null},labels:{...hr.labels,secondaryDepartment:Object.fromEntries(departments.map(row=>[row.id,row.name])),secondaryPosition:Object.fromEntries(positions.map(row=>[row.id,row.name])),contractType:contract?.contractType?.name??contract?.type??"",contractName:contract?.contractType?.name??contract?.type??"",workplace:workplace?workplaces.get(workplace)??workplace:""}};

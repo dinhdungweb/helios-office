@@ -132,6 +132,13 @@
 .conditionHeading>div{width:208px;flex:0 1 208px}
 .conditionDates :global(.form-control){height:48px;min-height:48px}
 .conditionDates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px}
+.filterDate{position:relative;min-width:0}
+.filterDate>input{width:100%;padding-right:40px}
+.filterDate>input[aria-invalid=true]{border-color:var(--color-danger)}
+.filterDate>:global(.form-date-picker){position:absolute;left:1px;right:1px;top:1px;width:auto;pointer-events:none}
+.filterDate :global(.form-date-button){width:36px;min-width:36px;height:46px;min-height:46px;margin-left:auto;border:0;background:transparent;box-shadow:none;padding:0;display:flex;justify-content:center;pointer-events:auto}
+.filterDate :global(.form-date-menu){pointer-events:auto}
+.filterDate :global(.form-date-button)>span,.filterDate :global(.form-date-button)>svg:last-child{display:none}
 .conditionRelativeDate{display:grid;grid-template-columns:minmax(0,3fr) minmax(48px,1fr) minmax(80px,2fr);gap:8px;align-items:start}
 .conditionDayOffset{position:relative;min-width:0}
 .conditionDayOffset input{width:100%;padding-right:40px}
