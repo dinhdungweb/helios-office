@@ -5,7 +5,7 @@ const source = { shiftId: "s", workedMinutes: 480, workUnits: 1, paidLeaveUnits:
 describe("AT-26/27 observed Trial formula chains", () => {
   it("evaluates Trial ID550's cross-table holiday matching and month totals regardless of declaration order", () => {
     const rows = compileTemplateFormulas([
-      row("MONTH", "CONGLAM_LE", "SUM(SHIFTS!CONGLAMLE)", "constant"),
+      row("MONTH", "CONGLAM_LE", "=SUM(SHIFTS!CONGLAMLE)", "constant"),
       row("SHIFTS", "CONGLAMLE", "IF(CATRONGLE=1,CAL_WORKDAY,0)"),
       row("SHIFTS", "CATRONGLE", "SUMIFS(DATES!HOLIDAY,DATES!DATE,DATE)"),
       row("MONTH", "GIOLE", "SUM(SHIFTS!GIOLAMLE)"),

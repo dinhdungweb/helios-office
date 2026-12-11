@@ -36,7 +36,7 @@ export class AttendanceTemplateFormulaDto {
   @IsIn(["formula","column","constant"]) kind!:"formula"|"column"|"constant";
   @Matches(/^[A-Z][A-Z0-9_]{0,39}$/) key!:string;
   @IsString() @MinLength(1) @MaxLength(200) label!:string;
-  @IsString() @MinLength(1) @MaxLength(500) expression!:string;
+  @IsString() @MinLength(1) @MaxLength(501) expression!:string;
   @IsIn(["number","text"]) result!:"number"|"text";
   @IsBoolean() personal!:boolean;
   @IsBoolean() company!:boolean;
@@ -45,7 +45,7 @@ export class AttendanceTemplateFormulaDto {
 }
 export class AttendanceTemplateStandardDto {
   @IsIn(TEMPLATE_STANDARD_MODES) mode!:(typeof TEMPLATE_STANDARD_MODES)[number];
-  @IsString() @MaxLength(500) expression!:string;
+  @IsString() @MaxLength(501) expression!:string;
   @IsArray() @ArrayMaxSize(500) @IsString({each:true}) departmentIds!:string[];
   @IsArray() @ArrayMaxSize(500) @IsString({each:true}) positionIds!:string[];
 }

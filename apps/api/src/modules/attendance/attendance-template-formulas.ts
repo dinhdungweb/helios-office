@@ -6,6 +6,7 @@ import type { MealSource } from "./attendance-meal-formula";
 import { compileAttendanceExpression } from "./attendance-template-expression";
 import { ATTENDANCE_FORMULA_TABLES, ATTENDANCE_KEYWORDS, ATTENDANCE_FORMULA_TARGETS } from "./attendance-template-keywords";
 import {templateCalendarTotals} from "./attendance-template-calendar";
+import {compileTemplateConstant,templateConstantIsLiteral} from "./attendance-template-constant";
 
 export const TEMPLATE_FORMULA_SCOPES = ATTENDANCE_FORMULA_TABLES;
 export type TemplateFormulaScope = typeof TEMPLATE_FORMULA_SCOPES[number];
@@ -29,7 +30,7 @@ export function compileTemplateFormulas(input: unknown): Compiled[] {
   if (!Array.isArray(input) || input.length > 100) throw new BadRequestException("Tối đa 100 dòng công thức.");
   const rows = input as TemplateFormulaRow[], ids = new Set<string>();
   for (const row of rows) {
-    if (!row || !TEMPLATE_FORMULA_SCOPES.includes(row.scope) || !["formula", "column", "constant"].includes(row.kind) || !/^[A-Z][A-Z0-9_]{0,39}$/.test(row.key) || typeof row.label !== "string" || !row.label.trim() || row.label.length > 200 || typeof row.expression !== "string" || row.expression.length > 500 || !["number", "text"].includes(row.result) || typeof row.personal !== "boolean" || typeof row.company !== "boolean" || typeof row.description !== "string" || row.description.length > 1000) throw new BadRequestException("Dòng công thức không hợp lệ.");
+    if (!row || !TEMPLATE_FORMULA_SCOPES.includes(row.scope) || !["formula", "column", "constant"].includes(row.kind) || !/^[A-Z][A-Z0-9_]{0,39}$/.test(row.key) || typeof row.label !== "string" || !row.label.trim() || row.label.length > 200 || typeof row.expression !== "string" || row.expression.length > (row.expression.trimStart().startsWith("=")?501:500) || !["number", "text"].includes(row.result) || typeof row.personal !== "boolean" || typeof row.company !== "boolean" || typeof row.description !== "string" || row.description.length > 1000) throw new BadRequestException("Dòng công thức không hợp lệ.");
     const id = row.scope + "!" + row.key;
     if (row.displayLabel !== undefined && (typeof row.displayLabel !== "string" || row.displayLabel.length > 200)) throw new BadRequestException("Tên hiển thị tối đa 200 ký tự.");
     if (ids.has(id)) throw new BadRequestException(`Trùng từ khóa ${id}.`);
@@ -39,7 +40,7 @@ export function compileTemplateFormulas(input: unknown): Compiled[] {
   }
   const compiled = rows.map(row => {
     try {
-      const parsed = compileAttendanceExpression(row.expression);
+      const parsed = row.kind==="constant"?compileTemplateConstant(row.expression):compileAttendanceExpression(row.expression);
       const known = (scope: TemplateFormulaScope, key: string) => sourceKeys(scope).includes(key) || ids.has(scope + "!" + key) || dynamicKey(scope, key);
       for (const key of parsed.references) if (!known(row.scope, key)) throw new Error(`Từ khóa ${key} không thuộc ${row.scope}.`);
       for (const ref of parsed.tableReferences) if (!TEMPLATE_FORMULA_SCOPES.includes(ref.scope as TemplateFormulaScope) || !known(ref.scope as TemplateFormulaScope, ref.key)) throw new Error(`Không có từ khóa ${ref.scope}!${ref.key}.`);
@@ -154,7 +155,7 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
         result = typeof value === "number" ? new Prisma.Decimal(value) : value;
       }
       const value = custom?.result === "text" ? result.toString() : typeof result === "string" ? result : payrollNumeric(result).toNumber();
-      if (custom?.result === "number" && typeof value !== "number") throw new Error("Kết quả cần là kiểu số.");
+      if (custom?.result === "number" && typeof value !== "number" && !(custom.kind==="constant"&&templateConstantIsLiteral(custom.expression))) throw new Error("Kết quả cần là kiểu số.");
       if (typeof value === "number" && (!Number.isFinite(value) || Math.abs(value) > 1e12 || key === "CAL_MEALDAY" && (value < 0 || value > 1000))) throw new Error("Kết quả ngoài giới hạn.");
       memo.set(id, value); return typeof value === "number" ? new Prisma.Decimal(value) : value;
     } catch (error) {

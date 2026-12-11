@@ -3,16 +3,18 @@ import {Prisma} from "@prisma/client";
 import {compilePayrollExpression,payrollNumeric} from "../payroll/payroll-expression";
 import {datesBetween} from "../shifts/shift-resolver";
 import {templateCalendarTotals} from "./attendance-template-calendar";
+import {templateConstantIsLiteral,templateConstantIsNumber} from "./attendance-template-constant";
 export const TEMPLATE_STANDARD_MODES=["cycle_sunday","cycle_weekend","cycle_half_saturday","cycle_sunday_adjustment","scheduled_shifts","cycle_rest_days","start_sunday","start_weekend","end_sunday","end_weekend","custom"] as const;
 export type TemplateStandardRule={mode:typeof TEMPLATE_STANDARD_MODES[number];expression:string;departmentIds:string[];positionIds:string[]};
-const keys=["TOTAL_DAY","TOTAL_SUNDAY","TOTAL_MONDAY","TOTAL_TUESDAY","TOTAL_WEDNESDAY","TOTAL_THURSDAY","TOTAL_FRIDAY","TOTAL_SATURDAY","TOTAL_FULL_WEEK","TOTAL_REST_DAY","TOTAL_SHIFT"];
+const keys=["TOTAL_DAY","TOTAL_SUNDAY","TOTAL_MONDAY","TOTAL_TUESDAY","TOTAL_WEDNESDAY","TOTAL_THURSDAY","TOTAL_FRIDAY","TOTAL_SATURDAY","TOTAL_SATURDAY_ODD","TOTAL_SATURDAY_EVEN","TOTAL_FULL_WEEK","TOTAL_REST_DAY","TOTAL_SHIFT"];
 export function validateTemplateStandards(input:unknown):TemplateStandardRule[]{
  if(input==null)return [];
  if(!Array.isArray(input)||input.length>100)throw new BadRequestException("Tối đa 100 nhóm công chuẩn.");
  const rows=input as TemplateStandardRule[];
  for(const row of rows){
-  if(!row||!TEMPLATE_STANDARD_MODES.includes(row.mode)||typeof row.expression!=="string"||row.expression.length>500||!Array.isArray(row.departmentIds)||!Array.isArray(row.positionIds)||[...row.departmentIds,...row.positionIds].some(id=>typeof id!=="string"))throw new BadRequestException("Nhóm công chuẩn không hợp lệ.");
+  if(!row||!TEMPLATE_STANDARD_MODES.includes(row.mode)||typeof row.expression!=="string"||row.expression.length>(row.expression.trimStart().startsWith("=")?501:500)||!Array.isArray(row.departmentIds)||!Array.isArray(row.positionIds)||[...row.departmentIds,...row.positionIds].some(id=>typeof id!=="string"))throw new BadRequestException("Nhóm công chuẩn không hợp lệ.");
   if(row.mode==="custom"){
+   if(templateConstantIsLiteral(row.expression)&&!templateConstantIsNumber(row.expression))throw new BadRequestException("Công chuẩn phải là số hoặc biểu thức bắt đầu bằng dấu =.");
    try{const formula=compilePayrollExpression(row.expression);for(const key of formula.references)if(!keys.includes(key))throw new Error(`Từ khóa ${key} không thuộc công chuẩn.`);}catch(error){throw new BadRequestException(error instanceof Error?error.message:"Công thức công chuẩn không hợp lệ.");}
   }
   if(row.mode==="cycle_sunday_adjustment"&&(!/^\d+(\.\d+)?$/.test(row.expression)||Number(row.expression)>62))throw new BadRequestException("Số ngày trừ thêm phải từ 0 đến 62.");
@@ -40,6 +42,7 @@ export function templateStandardFor(rules:TemplateStandardRule[],person:{departm
  else if(rule.mode==="cycle_half_saturday")units=period.length-sunday-saturday/2;
  else if(rule.mode==="cycle_sunday_adjustment")units=period.length-sunday-Number(rule.expression);
  else if(rule.mode==="custom"){
+  if(templateConstantIsLiteral(rule.expression)&&!templateConstantIsNumber(rule.expression))return {units:null,issue:"Công chuẩn phải là số hoặc biểu thức bắt đầu bằng dấu =."};
   try{const values={...templateCalendarTotals(period),TOTAL_REST_DAY:restDays,TOTAL_SHIFT:scheduledShifts};units=payrollNumeric(compilePayrollExpression(rule.expression).evaluate(new Map(Object.entries(values).map(([key,value])=>[key,new Prisma.Decimal(value)])))).toNumber();}catch{return {units:null,issue:"Công thức công chuẩn lỗi tại kỳ này."};}
  }else units=period.length-sunday-(rule.mode.endsWith("weekend")?saturday:0);
  return Number.isFinite(units)&&units>=0&&units<=10000?{units:Math.round(units*10000)/10000,issue:null}:{units:null,issue:"Công chuẩn ngoài giới hạn cho phép."};

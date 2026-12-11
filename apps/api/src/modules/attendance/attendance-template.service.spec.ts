@@ -280,7 +280,7 @@ describe("personal reports always calculate exactly the authenticated employee",
 describe("AT-26 full-cycle standard on split attendance rows",()=>{
  it.each(["cycle_sunday_adjustment","start_sunday","end_sunday","custom"])("keeps %s as a cycle denominator without inventing prorating",async mode=>{
   const {service,prisma}=setup();
-  prisma.attendanceTemplate.findFirst.mockResolvedValueOnce({...fixture,splitMode:"organization",standardRules:[{mode,expression:mode==="custom"?"TOTAL_DAY-TOTAL_SUNDAY":mode==="cycle_sunday_adjustment"?"1":"",departmentIds:[],positionIds:[]}]});
+  prisma.attendanceTemplate.findFirst.mockResolvedValueOnce({...fixture,splitMode:"organization",standardRules:[{mode,expression:mode==="custom"?"=TOTAL_DAY-TOTAL_SUNDAY":mode==="cycle_sunday_adjustment"?"1":"",departmentIds:[],positionIds:[]}]});
   Object.assign(prisma,{employeeWorkHistory:{findMany:jest.fn().mockResolvedValue([{employeeId:"e",kind:"transfer",effectiveDate:new Date("2026-12-05"),before:{department:{id:"old",name:"Old"}},after:{department:{id:"d",name:"QA"}}}])}});
   const result=await service.report(user,"t",{month:"2026-12"});
   expect(result.items).toHaveLength(2);

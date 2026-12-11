@@ -2023,3 +2023,8 @@ Chrome3182 tạo mới→Đối tượng đủ3→Danh sách đúng2→Hủy đ�
 GitNexus staged28files146symbols68flows CRITICAL, comparemain157files1761symbols239flows CRITICAL; đã thông báo68flows. Có thêmUIunstaged sau detect nên phải stage/reindex/detect lại trước commit. Strictaudit0errors/0unguardedroutes. Chưa push/deploy,3itempartial, sourcecalendarQAapproval vàSafariwindow vẫn chờ.
 
 Bổ sung nghiệm thu20:55: isolatedwebbuild chứa sửaformcuối đã exit0 (`/tmp/at262736-late-form-web-build.log`), own3183 restart session94667. Chrome3183 create→criteria đủ3điều kiện→Hủy vềcatalog, ngày trống/filled và tháng tính lại đúng, chu kỳThángkếtiếp khôngellipsized (spanclientWidth=scrollWidth=84), consoleerror[]. CUAcomplete,parityDraftđãmarkHandoff. NguồnTrial550 đãHủyvềview, khônglưu. GatesAPI1285/115/UI53 vẫnđúng; lastUIonlytypes+targetlint+build+browserđạt.
+
+
+### AT-26/27/36 — hằng số Excel và lịch thực tế Trial
+
+Đã đối chiếu mẫu QA551 được phép lưu trên Trial: hằng số cần`=`, hai kỳOctober2026/July2027 trả233/chuẩn2, cùngkếtquảQAHelios. Chuyển đổi cấu hìnhcũ giữ kếtquả/snapshot; 1291unit/115e2e/53UI/types/lint/audit/build đạt. Khảo sát29trườngtenant trongCustomizer vàformreason vắngmặt; HAS_PENALTY mới chứng minh0của2đơncụthể, chưa suyđoán. Các bước mới kiểmChrome+API, Safariwindowlạikhôngtìmthấy; chưanghiệmthuSafari/cuốicùng/production. Xem testreport2026-12-11-attendance-template-completion.

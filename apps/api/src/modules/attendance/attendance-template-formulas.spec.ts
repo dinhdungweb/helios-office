@@ -86,3 +86,21 @@ it("keeps optional payroll OT classifications null for old ambiguous data, repor
  const explicit=evaluateTemplateFormulas(compileTemplateFormulas([row({scope:"MONTH",key:"MY_OT",expression:"CAL_HOUR_OVERTIME_SHIFTDAY"})]),[{date:dates[0],source}],dates);
  expect(explicit.issues.join(" ")).toContain("Thiếu dữ liệu");expect(explicit.month.MY_OT).toBeNull();
 });
+
+describe("Trial MONTH constant cells",()=>{
+ it("keeps unprefixed expressions literal even with a numeric display type, and evaluates explicit '='",()=>{
+  const constant=(key:string,expression:string)=>row({scope:"MONTH",kind:"constant",key,expression});
+  const result=evaluateTemplateFormulas(compileTemplateFormulas([
+   constant("LITERAL","TOTAL_DAY*100+TOTAL_SATURDAY"),constant("TEXT","SUM(DATES!NOT_A_KEY)"),
+   constant("VALUE","42"),constant("CALCULATED","=TOTAL_DAY*100+TOTAL_SATURDAY"),
+   {...constant("QUOTED",'"Hello"'),result:"text"},constant("ZERO","0"),
+  ]),[],dates);
+  expect(result.month).toMatchObject({LITERAL:"TOTAL_DAY*100+TOTAL_SATURDAY",TEXT:"SUM(DATES!NOT_A_KEY)",VALUE:42,CALCULATED:300,QUOTED:'"Hello"',ZERO:0});
+  expect(result.issues).toEqual([]);
+ });
+ it("retains dependency and runtime validation for expressions which start with '='",()=>{
+  expect(()=>compileTemplateFormulas([row({scope:"MONTH",kind:"constant",expression:"=UNKNOWN"})])).toThrow("UNKNOWN");
+  const result=evaluateTemplateFormulas(compileTemplateFormulas([row({scope:"MONTH",kind:"constant",expression:"=1/0"})]),[],dates);
+  expect(result.month.ALLOWANCE).toBeNull();expect(result.issues.join(" ")).toContain("chia cho 0");
+ });
+});
