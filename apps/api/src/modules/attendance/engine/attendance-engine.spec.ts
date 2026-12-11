@@ -344,3 +344,29 @@ describe("engineShiftFor — parts (AT-30)", () => {
     expect(shift.requiredMinutes).toBe(450);
   });
 });
+
+describe("calculateDay — fixed overtime windows of the shift (AT-30 Ca làm thêm)", () => {
+  // Office shift plus 18:00–21:00 Tính công, or 22:00–01:00 Nghỉ bù (past midnight).
+  const WITH_OT: EngineShift = { ...OFFICE, overtime: [{ start: 1080, end: 1260, mode: "work" }] };
+  const LATE_OT: EngineShift = { ...OFFICE, overtime: [{ start: 1320, end: 1500, mode: "leave" }] };
+
+  it("counts the time present in a Tính công window as overtime, not as time outside the shift", () => {
+    const result = day({ shift: WITH_OT, times: ["08:00", "20:30"] });
+    expect(result).toMatchObject({ workedMinutes: 480, overtimeMinutes: 150, outsideShiftMinutes: 60, workUnits: 1, status: "on_time" });
+    expect(result.flags).toContain("shift_overtime");
+  });
+
+  it("adds it to approved overtime and counts nothing without presence in the window", () => {
+    expect(day({ shift: WITH_OT, times: ["08:00", "20:30"], overtimeMinutes: 30 })).toMatchObject({ overtimeMinutes: 180 });
+    expect(day({ shift: WITH_OT, times: ["08:00", "17:00"] })).toMatchObject({ overtimeMinutes: 0, outsideShiftMinutes: 0 });
+  });
+
+  it("keeps Nghỉ bù minutes apart and hands those past midnight to the next date unless set to the shift's date", () => {
+    const punches = [at(DAY, "08:00"), at(addDays(DAY, 1), "01:00")];
+    const split = calculateDay({ workDate: DAY, shift: LATE_OT, holiday: null, punches, policy: POLICY })!;
+    expect(split).toMatchObject({ overtimeMinutes: 0, compensatoryMinutes: 120, carryCompensatoryMinutes: 60 });
+    const whole = calculateDay({ workDate: DAY, shift: { ...LATE_OT, overtimeOnShiftDate: true }, holiday: null, punches, policy: POLICY })!;
+    expect(whole).toMatchObject({ compensatoryMinutes: 180 });
+    expect(whole.carryCompensatoryMinutes).toBeUndefined();
+  });
+});

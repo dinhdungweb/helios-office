@@ -8,6 +8,7 @@ import type { DayAbsence, DayLeave, ManualOverride, WorkRegimeAllowance } from "
 import { datesBetween } from "../shifts/shift-resolver";
 import { calculateEmployeeDays, type CalcShift, type EmployeeDay, dependencyReach } from "./engine/employee-days";
 import { addDays, localDate, zonedInstant } from "./engine/zoned-time";
+import { readOvertimePolicy, type OvertimeCompensationPolicy } from "../attendance-requests/overtime-compensation.service";
 
 // Stores the engine's results in AttendanceDay (AT-11, design §6.5). Reads every input for a batch
 // of employees at once; the engine itself never touches the database.
@@ -97,6 +98,8 @@ export class AttendanceCalculationService {
     const lockedRows = await this.prisma.attendancePeriod.findMany({ where: { month: { in: months }, status: "locked" }, select: { month: true } });
     const locked = new Set(lockedRows.map((row) => row.month));
 
+    // AT-30: Nghỉ bù overtime windows of shifts credit the compensatory leave type of LV-18.
+    const compensation = await readOvertimePolicy(this.prisma);
     const totals = { days: 0, changed: 0, removed: 0, skipped: 0 };
     for (let index = 0; index < employees.length; index += BATCH_SIZE) {
       const batch = employees.slice(index, index + BATCH_SIZE);
@@ -147,6 +150,7 @@ export class AttendanceCalculationService {
       const hourlyRequests = new Set(leaveRequests.filter((request) => hourlyCodes.has((request.payload as { leaveTypeCode?: string } | null)?.leaveTypeCode ?? "")).map((request) => request.id));
 
       const writes: Prisma.PrismaPromise<unknown>[] = [];
+      const compensatory = new Map<string, number>();
       for (const employee of batch) {
         const own = adjustments.filter((adjustment) => adjustment.employeeId === employee.id);
         const requestInputs = toRequestInputs(own, { overnightToStartDay: policy.overtimeOvernightToStartDay, timeZone, overtimePunchRequests });
@@ -197,6 +201,8 @@ export class AttendanceCalculationService {
             continue;
           }
           const current = stored.get(day.workDate);
+          compensatory.set(`${employee.id}|${day.workDate}`, day.result?.compensatoryMinutes ?? 0);
+          if (day.result?.compensatoryMinutes && !compensation) day.result.flags.push("compensatory_unconfigured");
           if (!day.result) {
             if (current) {
               writes.push(this.prisma.attendanceDay.delete({ where: { id: current.id } }));
@@ -229,9 +235,59 @@ export class AttendanceCalculationService {
       for (let start = 0; start < writes.length; start += WRITE_CHUNK) {
         await this.prisma.$transaction(writes.slice(start, start + WRITE_CHUNK));
       }
+      await this.syncCompensatoryLeave(ids, compensatory, compensation);
     }
 
     return totals;
+  }
+
+  // AT-30: keeps the compensatory leave credited for shift overtime (Nghỉ bù) equal to the minutes
+  // of each recalculated date: each change is one more ledger row (shift-ot:<date>:<n>), so reruns
+  // with the same figures post nothing and a lower figure posts the difference back.
+  private async syncCompensatoryLeave(employeeIds: string[], minutesByDay: Map<string, number>, policy: OvertimeCompensationPolicy | null) {
+    const rows = await this.prisma.leaveBalanceTransaction.findMany({
+      where: { sourceKey: { startsWith: "shift-ot:" }, balance: { employeeId: { in: employeeIds } } },
+      select: { amount: true, sourceKey: true, balance: { select: { employeeId: true, leaveTypeId: true } } }
+    });
+    const credited = new Map<string, { units: number; count: number }>();
+    for (const row of rows) {
+      const date = row.sourceKey!.split(":")[1];
+      const key = `${row.balance.employeeId}|${date}|${row.balance.leaveTypeId}`;
+      const entry = credited.get(key) ?? { units: 0, count: 0 };
+      credited.set(key, { units: Math.round((entry.units + Number(row.amount)) * 100) / 100, count: entry.count + 1 });
+    }
+    const targets = new Map<string, number>();
+    for (const [day, minutes] of minutesByDay) {
+      if (policy && minutes > 0) targets.set(`${day}|${policy.leaveTypeId}`, Math.floor((minutes * 100) / policy.minutesPerDay) / 100);
+    }
+    // Dates recalculated now whose credit is gone (or moved to another leave type) go back to zero.
+    for (const key of credited.keys()) {
+      const [employeeId, date] = key.split("|");
+      if (minutesByDay.has(`${employeeId}|${date}`) && !targets.has(key)) targets.set(key, 0);
+    }
+    for (const [key, units] of targets) {
+      const [employeeId, date, leaveTypeId] = key.split("|");
+      const before = credited.get(key) ?? { units: 0, count: 0 };
+      const amount = Math.round((units - before.units) * 100) / 100;
+      if (amount === 0) continue;
+      const year = Number(date.slice(0, 4));
+      const label = `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`;
+      await this.prisma.$transaction(async (tx) => {
+        const balance = await tx.leaveBalance.upsert({
+          where: { employeeId_leaveTypeId_year: { employeeId, leaveTypeId, year } },
+          create: { employeeId, leaveTypeId, year },
+          update: {}
+        });
+        await tx.leaveBalanceTransaction.create({
+          data: {
+            balanceId: balance.id, kind: "adjust", field: "adjusted", amount,
+            reason: amount > 0 ? `Cộng nghỉ bù ca làm thêm ngày ${label}` : `Điều chỉnh nghỉ bù ca làm thêm ngày ${label}`,
+            sourceKey: `shift-ot:${date}:${before.count + 1}`
+          }
+        });
+        await tx.leaveBalance.update({ where: { id: balance.id }, data: { adjusted: { increment: amount } } });
+      });
+    }
   }
 }
 

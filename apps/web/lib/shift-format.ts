@@ -7,6 +7,8 @@ export type MissingPunchMode = "pending" | "half" | "scheduled";
 
 export type ShiftSegment = { startMinute: number; endMinute: number; workUnits: number };
 export type MidShiftOvertimeMode = "reject" | "auto" | "request";
+// AT-30 "Ca làm thêm": nextDay = Từ giờ is the day after the main shift's start (Hôm sau); mode work = Tính công, leave = Nghỉ bù.
+export type ShiftOvertimeSegment = { startMinute: number; endMinute: number; nextDay: boolean; mode: "work" | "leave"; workUnits: number | null };
 
 export type ShiftRecord = {
   id: string;
@@ -41,6 +43,8 @@ export type ShiftRecord = {
   midShiftLateEarly?: boolean;
   midShiftCheckoutWindowMinutes?: number | null;
   midShiftCheckinWindowMinutes?: number | null;
+  overtimeSegments?: ShiftOvertimeSegment[];
+  overtimeOnShiftDate?: boolean;
   status: "active" | "archived";
   usage: { departmentDefaults: number; companyDefault: boolean; assignments: number };
 };

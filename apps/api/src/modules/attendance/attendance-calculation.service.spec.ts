@@ -68,6 +68,8 @@ function setup(options: { existing?: unknown[]; startDate?: string; lockedMonths
       update: jest.fn((args) => ({ update: args })),
       delete: jest.fn((args) => ({ delete: args }))
     },
+    adminSetting: { findUnique: jest.fn().mockResolvedValue(null) },
+    leaveBalanceTransaction: { findMany: jest.fn().mockResolvedValue([]) },
     $transaction: jest.fn(async (operations: unknown[]) => operations)
   };
   return { service: new AttendanceCalculationService(prisma as never), prisma };
@@ -149,5 +151,46 @@ describe("AttendanceCalculationService (AT-11)", () => {
     ]);
 
     expect(recalculate).toHaveBeenCalledWith({ from: "2026-10-19", to: "2026-10-22", employeeIds: ["e1", "e2"], source: "punch_sync" });
+  });
+});
+
+describe("AttendanceCalculationService — compensatory leave from shift overtime (AT-30)", () => {
+  function ledger(rows: Array<{ amount: number; sourceKey: string; leaveTypeId?: string }>) {
+    const created: Array<{ amount: number; sourceKey: string; balanceId: string }> = [];
+    const tx = {
+      leaveBalance: { upsert: jest.fn().mockResolvedValue({ id: "b1" }), update: jest.fn() },
+      leaveBalanceTransaction: { create: jest.fn(({ data }) => created.push(data)) }
+    };
+    const prisma = {
+      leaveBalanceTransaction: { findMany: jest.fn().mockResolvedValue(rows.map((row) => ({ amount: row.amount, sourceKey: row.sourceKey, balance: { employeeId: "e1", leaveTypeId: row.leaveTypeId ?? "nb" } }))) },
+      $transaction: jest.fn(async (run: (client: typeof tx) => Promise<unknown>) => run(tx))
+    };
+    const service = new AttendanceCalculationService(prisma as never) as unknown as { syncCompensatoryLeave: (ids: string[], minutes: Map<string, number>, policy: unknown) => Promise<void> };
+    return { service, created, tx };
+  }
+  const policy = { leaveTypeId: "nb", minutesPerDay: 480 };
+
+  it("credits the minutes once, posts only the difference later and takes it back when gone", async () => {
+    const first = ledger([]);
+    await first.service.syncCompensatoryLeave(["e1"], new Map([["e1|2026-12-08", 240]]), policy);
+    expect(first.created).toEqual([expect.objectContaining({ amount: 0.5, sourceKey: "shift-ot:2026-12-08:1" })]);
+
+    const same = ledger([{ amount: 0.5, sourceKey: "shift-ot:2026-12-08:1" }]);
+    await same.service.syncCompensatoryLeave(["e1"], new Map([["e1|2026-12-08", 240]]), policy);
+    expect(same.created).toEqual([]);
+
+    const more = ledger([{ amount: 0.5, sourceKey: "shift-ot:2026-12-08:1" }]);
+    await more.service.syncCompensatoryLeave(["e1"], new Map([["e1|2026-12-08", 360]]), policy);
+    expect(more.created).toEqual([expect.objectContaining({ amount: 0.25, sourceKey: "shift-ot:2026-12-08:2" })]);
+
+    const gone = ledger([{ amount: 0.5, sourceKey: "shift-ot:2026-12-08:1" }, { amount: 0.25, sourceKey: "shift-ot:2026-12-08:2" }]);
+    await gone.service.syncCompensatoryLeave(["e1"], new Map([["e1|2026-12-08", 0]]), policy);
+    expect(gone.created).toEqual([expect.objectContaining({ amount: -0.75, sourceKey: "shift-ot:2026-12-08:3" })]);
+  });
+
+  it("leaves dates outside the recalculation alone", async () => {
+    const other = ledger([{ amount: 0.5, sourceKey: "shift-ot:2026-12-01:1" }]);
+    await other.service.syncCompensatoryLeave(["e1"], new Map([["e1|2026-12-08", 0]]), policy);
+    expect(other.created).toEqual([]);
   });
 });

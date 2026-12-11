@@ -82,6 +82,24 @@ function readSegments(raw: string) {
   });
 }
 
+// AT-30 "Ca làm thêm" rows; a row left completely empty is skipped, as on 1Office.
+function readOvertimeSegments(raw: string) {
+  let rows: Array<{ start: string; end: string; nextDay: boolean; mode: string; units: string }>;
+  try {
+    rows = JSON.parse(raw || "[]");
+  } catch {
+    throw new Error("Danh sách ca làm thêm không hợp lệ.");
+  }
+  if (!Array.isArray(rows)) return [];
+  return rows.filter((row) => row.start || row.end).map((row, index) => {
+    const startMinute = timeToMinute(String(row.start ?? ""));
+    const endMinute = timeToMinute(String(row.end ?? ""));
+    if (startMinute === null || endMinute === null) throw new Error(`Ca làm thêm ${index + 1}: nhập Từ giờ và Đến giờ.`);
+    const units = String(row.units ?? "").trim();
+    return { startMinute, endMinute, nextDay: row.nextDay === true, mode: row.mode === "leave" ? "leave" as const : "work" as const, workUnits: units === "" ? null : Number(units) };
+  });
+}
+
 // One form posts both create and edit; an empty shiftId means create.
 export async function saveShiftAction(_state: ShiftActionResult | null, formData: FormData): Promise<ShiftActionResult> {
   try {
@@ -110,6 +128,8 @@ export async function saveShiftAction(_state: ShiftActionResult | null, formData
       midShiftLateEarly: formData.get("midShiftLateEarly") === "on",
       midShiftCheckoutWindowMinutes: optionalInt(formData, "midShiftCheckoutWindowMinutes"),
       midShiftCheckinWindowMinutes: optionalInt(formData, "midShiftCheckinWindowMinutes"),
+      overtimeSegments: type === "fixed" ? readOvertimeSegments(text(formData, "overtimeSegments")) : [],
+      overtimeOnShiftDate: formData.get("overtimeOnShiftDate") === "on",
       lateGraceMinutes: optionalInt(formData, "lateGraceMinutes"),
       earlyGraceMinutes: optionalInt(formData, "earlyGraceMinutes"),
       lateCountMode: optionalChoice(formData, "lateCountMode"),

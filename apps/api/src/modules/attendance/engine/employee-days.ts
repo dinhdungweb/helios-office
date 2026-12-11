@@ -1,6 +1,6 @@
 import type { PlanDay } from "../../shifts/assignment-plan";
 import type { AttendancePolicy, HolidayType, Shift } from "@prisma/client";
-import { readSegments, requiredMinutesFor, resolveShiftRules, segmentSpans } from "../../shifts/shift-rules";
+import { overtimeSpans, readOvertimeSegments, readSegments, requiredMinutesFor, resolveShiftRules, segmentSpans } from "../../shifts/shift-rules";
 import { datesBetween, resolveDayShift } from "../../shifts/shift-resolver";
 import { assignPunches, calculateDay, scheduleFor, type DayAbsence, type DayLeave, type DayResult, type EnginePolicy, type EngineShift, type ManualOverride, type WorkRegimeAllowance } from "./attendance-engine";
 import { addDays, localDate, zonedInstant } from "./zoned-time";
@@ -64,6 +64,8 @@ export type CalcShift = Pick<
   midShiftLateEarly?: boolean;
   midShiftCheckoutWindowMinutes?: number | null;
   midShiftCheckinWindowMinutes?: number | null;
+  overtimeSegments?: unknown;
+  overtimeOnShiftDate?: boolean;
 };
 
 export type EmployeeDaysInput = {
@@ -135,8 +137,19 @@ export function engineShiftFor(shift: CalcShift): EngineShift {
     breakEndMinute: shift.breakEndMinute,
     requiredMinutes: requiredMinutesFor(shift),
     workUnits: shift.workUnits,
-    ...shiftParts(shift)
+    ...shiftParts(shift),
+    ...(shift.type === "fixed" && readOvertimeSegments(shift.overtimeSegments).length
+      ? { overtime: overtimeSpans(readOvertimeSegments(shift.overtimeSegments)), overtimeOnShiftDate: shift.overtimeOnShiftDate === true }
+      : {})
   };
+}
+
+// AT-30: the day's punch collection reaches the shift's fixed overtime windows too.
+function collectionSpan(date: string, shift: EngineShift, policy: EnginePolicy) {
+  const schedule = scheduleFor(date, shift, policy);
+  if (!shift.overtime?.length) return { start: schedule.start, end: schedule.end };
+  const instants = shift.overtime.flatMap((span) => [zonedInstant(schedule.startDate, span.start, policy.timezone), zonedInstant(schedule.startDate, span.end, policy.timezone)]);
+  return { start: Math.min(schedule.start, ...instants), end: Math.max(schedule.end, ...instants) };
 }
 
 // AT-30: the parts of a multi-segment shift; a break shift is cut in two at its break (units by
@@ -212,7 +225,7 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
   const scheduled = plan
     .filter((day) => day.shift)
     .map((day) => {
-      const schedule = scheduleFor(day.date, engineShiftFor(day.shift!), day.enginePolicy);
+      const schedule = collectionSpan(day.date, engineShiftFor(day.shift!), day.enginePolicy);
       return {
         workDate: day.key,
         start: schedule.start,
@@ -280,6 +293,20 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
       : 0;
     return { ...day, input: input_, punches, actualPunchCount, result, outsideMinutes };
   });
+
+  // AT-30: shift overtime past midnight counts on the next date (first shift of that date).
+  for (const day of days) {
+    const result = day.result;
+    if (!result || !(result.carryOvertimeMinutes || result.carryCompensatoryMinutes)) continue;
+    const next = days.find((other) => other.date === addDays(day.date, 1) && other.result);
+    if (next?.result) {
+      next.result.overtimeMinutes += result.carryOvertimeMinutes ?? 0;
+      if (result.carryCompensatoryMinutes) next.result.compensatoryMinutes = (next.result.compensatoryMinutes ?? 0) + result.carryCompensatoryMinutes;
+      for (const flag of ["shift_overtime", "shift_overtime_leave"]) if (result.flags.includes(flag) && !next.result.flags.includes(flag)) next.result.flags.push(flag);
+    }
+    delete result.carryOvertimeMinutes;
+    delete result.carryCompensatoryMinutes;
+  }
 
   if (policy.continuousShiftMaxDays >= 2) joinContinuousShifts(days, policy.continuousShiftMaxDays);
   if ((policy.shiftGapExemptMinutes ?? 0) > 0) joinShiftGaps(days, policy.shiftGapExemptMinutes);
@@ -421,6 +448,8 @@ export function combineShiftResults(parts: Array<DayResult | null>): DayResult |
   if (results.length === 1) return results[0];
   const result = { ...results[0], flags: [...new Set(results.flatMap(part => part.flags).concat("multiple_shifts"))] };
   for (const key of ["workedMinutes", "lateMinutes", "earlyMinutes", "outsideShiftMinutes", "nightMinutes", "workUnits", "paidLeaveUnits", "overtimeMinutes"] as const) result[key] = Math.round(results.reduce((sum, part) => sum + part[key], 0) * 100) / 100;
+  const compensatory = results.reduce((sum, part) => sum + (part.compensatoryMinutes ?? 0), 0);
+  if (compensatory > 0) result.compensatoryMinutes = compensatory;
   for (const key of ["scheduledStart", "checkIn"] as const) { const dates = results.flatMap(p => p[key] ? [p[key]!] : []); result[key] = dates.length ? new Date(Math.min(...dates.map(d => d.getTime()))) : null; }
   for (const key of ["scheduledEnd", "checkOut"] as const) { const dates = results.flatMap(p => p[key] ? [p[key]!] : []); result[key] = dates.length ? new Date(Math.max(...dates.map(d => d.getTime()))) : null; }
   const priority: DayResult["status"][] = ["missing_checkin", "missing_checkout", "absent", "late_and_early", "late", "early_leave", "leave", "holiday", "on_time", "day_off"];

@@ -66,6 +66,50 @@ export function validateSegments(segments: ShiftSegment[]) {
   return errors;
 }
 
+// AT-30 1Office "Ca làm thêm": Từ giờ on the main shift's start date (Hôm nay) or the next (Hôm sau),
+// Đến giờ (past midnight when earlier), Kiểu Tính công (work) / Nghỉ bù (leave), Số công.
+export const OVERTIME_SEGMENT_MODES = ["work", "leave"] as const;
+export type OvertimeSegmentMode = (typeof OVERTIME_SEGMENT_MODES)[number];
+export type OvertimeSegment = { startMinute: number; endMinute: number; nextDay: boolean; mode: OvertimeSegmentMode; workUnits: number | null };
+// Minutes from midnight of the main shift's start date.
+export type OvertimeSpan = { start: number; end: number; mode: OvertimeSegmentMode };
+
+export function readOvertimeSegments(value: unknown): OvertimeSegment[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is OvertimeSegment => !!item && typeof item === "object" && isMinute((item as OvertimeSegment).startMinute) && isMinute((item as OvertimeSegment).endMinute) && (item as OvertimeSegment).startMinute !== (item as OvertimeSegment).endMinute)
+    .map((item) => ({ startMinute: item.startMinute, endMinute: item.endMinute, nextDay: item.nextDay === true, mode: item.mode === "leave" ? "leave" : "work", workUnits: typeof item.workUnits === "number" ? item.workUnits : null }));
+}
+
+export function overtimeSpans(segments: OvertimeSegment[]): OvertimeSpan[] {
+  return segments.map((item) => {
+    const start = item.startMinute + (item.nextDay ? MINUTES_PER_DAY : 0);
+    return { start, end: start + ((item.endMinute - item.startMinute + MINUTES_PER_DAY) % MINUTES_PER_DAY), mode: item.mode };
+  });
+}
+
+// The main shift on the same time line: its start date's midnight is 0.
+function mainSpan(shift: ShiftTimes) {
+  return { start: shift.startMinute, end: shift.startMinute + shiftLengthMinutes(shift.startMinute, shift.endMinute) };
+}
+
+export function validateOvertimeSegments(shift: ShiftTimes, segments: OvertimeSegment[]) {
+  const errors: string[] = [];
+  if (segments.length > 6) errors.push("Ca chỉ có tối đa 6 khoảng làm thêm.");
+  for (const [index, item] of segments.entries()) {
+    if (!isMinute(item.startMinute) || !isMinute(item.endMinute)) return [`Ca làm thêm ${index + 1}: giờ phải nằm trong 00:00–23:59.`];
+    if (item.startMinute === item.endMinute) errors.push(`Ca làm thêm ${index + 1}: Từ giờ và Đến giờ không được trùng nhau.`);
+    if (item.workUnits !== null && !(item.workUnits >= 0 && item.workUnits <= 3)) errors.push(`Ca làm thêm ${index + 1}: số công từ 0 đến 3.`);
+  }
+  if (errors.length) return errors;
+  const main = mainSpan(shift);
+  const spans = overtimeSpans(segments);
+  spans.forEach((span, index) => {
+    if (span.start < main.end && span.end > main.start) errors.push(`Ca làm thêm ${index + 1} trùng giờ ca chính.`);
+    if (spans.some((other, at) => at < index && other.start < span.end && other.end > span.start)) errors.push(`Ca làm thêm ${index + 1} trùng với khoảng làm thêm khác.`);
+  });
+  return errors;
+}
+
 export function isOvernight(startMinute: number, endMinute: number) {
   return endMinute <= startMinute;
 }

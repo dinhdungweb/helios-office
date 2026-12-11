@@ -440,3 +440,24 @@ describe("calculateEmployeeDays with unpaid leave on a holiday (AT-56)", () => {
     expect(day(run({ policy: on, holidays, leave: paid }))).toMatchObject({ status: "holiday" });
   });
 });
+
+describe("calculateEmployeeDays — fixed overtime windows (AT-30)", () => {
+  const withOvertime = (overtimeOnShiftDate: boolean) => new Map([
+    ...shifts,
+    ["ot", shift("ot", 8 * 60, 17 * 60, { overtimeSegments: [{ startMinute: 22 * 60, endMinute: 2 * 60, nextDay: false, mode: "work", workUnits: null }], overtimeOnShiftDate })]
+  ]);
+  const punches = [vn("2026-10-21", "08:00"), vn("2026-10-22", "01:30")];
+
+  it("collects punches up to the end of the window and moves the minutes past midnight to the next date", () => {
+    const days = byDate(run({ shifts: withOvertime(false), assignments: new Map([["2026-10-21", "ot"]]), punches }));
+    expect(days.get("2026-10-21")!.result).toMatchObject({ workedMinutes: 540, overtimeMinutes: 120 });
+    expect(days.get("2026-10-22")!.result).toMatchObject({ overtimeMinutes: 90 });
+    expect(days.get("2026-10-21")!.result!.carryOvertimeMinutes).toBeUndefined();
+  });
+
+  it("keeps them on the shift's date when Tính giờ ca làm thêm theo ngày của ca chính is ticked", () => {
+    const days = byDate(run({ shifts: withOvertime(true), assignments: new Map([["2026-10-21", "ot"]]), punches }));
+    expect(days.get("2026-10-21")!.result).toMatchObject({ overtimeMinutes: 210 });
+    expect(days.get("2026-10-22")!.result).toMatchObject({ overtimeMinutes: 0 });
+  });
+});

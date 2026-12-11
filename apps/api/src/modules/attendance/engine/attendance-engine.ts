@@ -28,6 +28,10 @@ export type EngineShift = {
   // with mid-shift settings on; the gaps between parts are not work time.
   parts?: Array<{ start: number; end: number; workUnits: number }> | null;
   midShift?: MidShiftSettings | null;
+  // AT-30 "Ca làm thêm": fixed overtime windows, minutes from midnight of the shift's start date.
+  overtime?: Array<{ start: number; end: number; mode: "work" | "leave" }> | null;
+  // Off: overtime minutes after midnight count on the next date (handed over in carry*).
+  overtimeOnShiftDate?: boolean;
 };
 
 // AT-30 1Office "Cài đặt giữa ca".
@@ -129,6 +133,11 @@ export type DayResult = {
   overtimeMinutes: number;
   status: AttendanceDayStatus;
   flags: string[];
+  // AT-30: minutes worked in the shift's Nghỉ bù overtime windows (credited as compensatory leave).
+  compensatoryMinutes?: number;
+  // AT-30: shift overtime past midnight that belongs to the next date; employee-days moves it there.
+  carryOvertimeMinutes?: number;
+  carryCompensatoryMinutes?: number;
 };
 
 type Interval = { start: number; end: number };
@@ -254,10 +263,22 @@ export function calculateDay(input: DayInput): DayResult | null {
   const absences: Array<Interval & { counted: boolean }> = (input.absences ?? [])
     .map((item) => ({ start: item.start.getTime(), end: item.end.getTime(), counted: item.counted }))
     .filter((item) => item.end > item.start);
+  // Time present, for the shift's fixed overtime windows.
+  let presence: Interval[] = [];
   const finish = (result: DayResult, extraOvertime = 0) => {
-    result.overtimeMinutes = overtimeMinutes + extraOvertime;
+    const shiftOvertime = shift && shiftStartDate ? fixedOvertime(shift, shiftStartDate, presence, policy) : null;
+    result.overtimeMinutes = overtimeMinutes + extraOvertime + (shiftOvertime?.work ?? 0);
     if (overtimeMinutes > 0) result.flags.push("overtime");
     if (extraOvertime > 0) result.flags.push("mid_shift_overtime");
+    if (shiftOvertime) {
+      if (shiftOvertime.work + shiftOvertime.carryWork > 0) result.flags.push("shift_overtime");
+      if (shiftOvertime.leave + shiftOvertime.carryLeave > 0) result.flags.push("shift_overtime_leave");
+      if (shiftOvertime.leave > 0) result.compensatoryMinutes = shiftOvertime.leave;
+      if (shiftOvertime.carryWork > 0) result.carryOvertimeMinutes = shiftOvertime.carryWork;
+      if (shiftOvertime.carryLeave > 0) result.carryCompensatoryMinutes = shiftOvertime.carryLeave;
+      // Time in the windows is overtime, no longer time outside the shift.
+      result.outsideShiftMinutes = Math.max(0, result.outsideShiftMinutes - shiftOvertime.total);
+    }
     applyLeave(result, input.leave ?? null, shift, policy, breakInterval);
     if (input.workRegime && shift?.type === "fixed" && result.checkIn && result.checkOut) {
       applyWorkRegime(result, input.workRegime);
@@ -265,6 +286,7 @@ export function calculateDay(input: DayInput): DayResult | null {
     return applyManual(result, manual);
   };
   const punches = [...input.punches].map((punch) => punch.getTime()).sort((a, b) => a - b);
+  let shiftStartDate: string | null = null;
   const base: DayResult = {
     workDate,
     shiftId: shift?.id ?? null,
@@ -298,6 +320,7 @@ export function calculateDay(input: DayInput): DayResult | null {
 
   // 2. The scheduled shift.
   const schedule = scheduleFor(workDate, shift, policy);
+  shiftStartDate = schedule.startDate;
   const shiftInterval: Interval = { start: schedule.start, end: schedule.end };
   breakInterval = schedule.breakInterval ?? null;
   base.scheduledStart = new Date(schedule.start);
@@ -326,6 +349,7 @@ export function calculateDay(input: DayInput): DayResult | null {
     }
     if (isHoliday) flags.push("worked_on_holiday");
     const outcome = calculateParts(base, parts, punches, absences, counted, schedule.startDate, policy, mid);
+    presence = outcome.intervals;
     return finish(base, outcome.extraOvertime);
   }
 
@@ -405,6 +429,7 @@ export function calculateDay(input: DayInput): DayResult | null {
       absences.filter((item) => !item.counted)
     );
   }
+  presence = workIntervals;
 
   // 5. Late arrival and early departure (fixed shifts only).
   if (shift.type === "fixed") {
@@ -572,7 +597,36 @@ function calculateParts(
   base.status = missing ?? (base.lateMinutes > 0 && base.earlyMinutes > 0 ? "late_and_early" : base.lateMinutes > 0 ? "late" : base.earlyMinutes > 0 ? "early_leave" : "on_time");
   // Punches that fall in no part's window: nothing worked.
   if (!missing && intervals.length === 0) base.status = "absent";
-  return { extraOvertime: autoOvertime ? gapWorked : 0 };
+  return { extraOvertime: autoOvertime ? gapWorked : 0, intervals };
+}
+
+// AT-30 "Ca làm thêm": minutes present in the shift's fixed overtime windows, as Tính công (work)
+// or Nghỉ bù (leave). Unless the shift counts them on its own date, minutes past the next midnight
+// are handed to the next date.
+function fixedOvertime(shift: EngineShift, startDate: string, presence: Interval[], policy: Pick<EnginePolicy, "timezone">) {
+  if (!shift.overtime?.length || presence.length === 0) return null;
+  const midnight = zonedInstant(addDays(startDate, 1), 0, policy.timezone);
+  const totals = { work: 0, leave: 0, carryWork: 0, carryLeave: 0, total: 0 };
+  const present = unionIntervals(presence);
+  for (const span of shift.overtime) {
+    const window = { start: zonedInstant(startDate, span.start, policy.timezone), end: zonedInstant(startDate, span.end, policy.timezone) };
+    for (const interval of present) {
+      const inside = intersect(interval, window);
+      if (inside.end <= inside.start) continue;
+      const later = shift.overtimeOnShiftDate ? 0 : overlap(inside, { start: midnight, end: Number.POSITIVE_INFINITY });
+      const sameDay = minutes(inside.end - inside.start - later);
+      const nextDay = minutes(later);
+      if (span.mode === "leave") {
+        totals.leave += sameDay;
+        totals.carryLeave += nextDay;
+      } else {
+        totals.work += sameDay;
+        totals.carryWork += nextDay;
+      }
+      totals.total += sameDay + nextDay;
+    }
+  }
+  return totals.total > 0 ? totals : null;
 }
 
 function applyWorkRegime(result: DayResult, allowance: WorkRegimeAllowance) {

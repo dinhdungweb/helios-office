@@ -28820,6 +28820,21 @@ small {
 }
 
 /* AT-30: Nhiều khoảng làm việc, Cài đặt giữa ca. */
+.shift-overtime-block {
+  display: grid;
+  gap: 8px;
+}
+
+.shift-overtime-title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.shift-segments select {
+  width: 100%;
+  min-width: 0;
+}
+
 .shift-dialog-wide {
   grid-column: 1 / -1;
 }

@@ -3,7 +3,7 @@ import { JobCatalogStatus, Prisma, type Shift } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { AttendanceRecalcService } from "../attendance/attendance-recalc.service";
-import { readSegments, requiredMinutesFor, validateSegments, validateShiftTimes, type MidShiftOvertimeMode } from "./shift-rules";
+import { readOvertimeSegments, readSegments, requiredMinutesFor, validateOvertimeSegments, validateSegments, validateShiftTimes, type MidShiftOvertimeMode } from "./shift-rules";
 import type { CreateShiftDto, UpdateAttendancePolicyDto, UpdateShiftDto } from "./shifts.dto";
 
 const POLICY_ID = "default";
@@ -202,7 +202,8 @@ export class ShiftsService {
       requiredMinutes: type === "flexible" ? dto.requiredMinutes ?? null : null,
       segments
     };
-    const errors = segments ? [] : validateShiftTimes(times);
+    const overtimeSegments = (dto.overtimeSegments ?? []).map(({ startMinute, endMinute, nextDay, mode, workUnits }) => ({ startMinute, endMinute, nextDay: nextDay === true, mode, workUnits: workUnits ?? null }));
+    const errors = [...(segments ? [] : validateShiftTimes(times)), ...(type === "fixed" ? validateOvertimeSegments(times, overtimeSegments) : overtimeSegments.length ? ["Ca linh hoạt không có ca làm thêm cố định."] : [])];
 
     if (errors.length > 0) {
       throw new BadRequestException(errors.join(" "));
@@ -222,6 +223,8 @@ export class ShiftsService {
       midShiftLateEarly: dto.midShiftLateEarly ?? false,
       midShiftCheckoutWindowMinutes: dto.midShiftCheckoutWindowMinutes ?? null,
       midShiftCheckinWindowMinutes: dto.midShiftCheckinWindowMinutes ?? null,
+      overtimeSegments: overtimeSegments.length ? overtimeSegments : Prisma.DbNull,
+      overtimeOnShiftDate: dto.overtimeOnShiftDate ?? false,
       lateGraceMinutes: dto.lateGraceMinutes ?? null,
       earlyGraceMinutes: dto.earlyGraceMinutes ?? null,
       lateCountMode: dto.lateCountMode ?? null,
@@ -277,7 +280,9 @@ export class ShiftsService {
       midShiftOvertimeMode: shift.midShiftOvertimeMode as MidShiftOvertimeMode,
       midShiftLateEarly: shift.midShiftLateEarly,
       midShiftCheckoutWindowMinutes: shift.midShiftCheckoutWindowMinutes,
-      midShiftCheckinWindowMinutes: shift.midShiftCheckinWindowMinutes
+      midShiftCheckinWindowMinutes: shift.midShiftCheckinWindowMinutes,
+      overtimeSegments: readOvertimeSegments(shift.overtimeSegments),
+      overtimeOnShiftDate: shift.overtimeOnShiftDate
     };
   }
 

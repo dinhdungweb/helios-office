@@ -29,7 +29,7 @@ import {
   ValidateIf,
   ValidateNested
 } from "class-validator";
-import { MID_SHIFT_OVERTIME_MODES, type MidShiftOvertimeMode } from "./shift-rules";
+import { MID_SHIFT_OVERTIME_MODES, OVERTIME_SEGMENT_MODES, type MidShiftOvertimeMode, type OvertimeSegmentMode } from "./shift-rules";
 import { HOLIDAY_CREATE_SCOPES, type HolidayCreateScope } from "./holiday-create-access";
 
 export const TIMESHEET_SPLITS = ["department_position", "contract", "salary"] as const;
@@ -42,6 +42,15 @@ export class ShiftSegmentDto {
   @ApiProperty({ example: 480 }) @IsInt() @Min(0) @Max(1439) startMinute!: number;
   @ApiProperty({ example: 720 }) @IsInt() @Min(0) @Max(1439) endMinute!: number;
   @ApiProperty({ example: 0.5 }) @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.01) @Max(3) workUnits!: number;
+}
+
+// AT-30: one fixed overtime window ("Ca làm thêm").
+export class ShiftOvertimeSegmentDto {
+  @ApiProperty({ example: 1080 }) @IsInt() @Min(0) @Max(1439) startMinute!: number;
+  @ApiProperty({ example: 1260 }) @IsInt() @Min(0) @Max(1439) endMinute!: number;
+  @ApiProperty({ description: "Từ giờ là ngày hôm sau ngày bắt đầu ca chính" }) @IsBoolean() nextDay!: boolean;
+  @ApiProperty({ enum: OVERTIME_SEGMENT_MODES }) @IsIn(OVERTIME_SEGMENT_MODES) mode!: OvertimeSegmentMode;
+  @ApiPropertyOptional({ nullable: true }) @IsOptional() @ValidateIf((_, value) => value !== null) @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(3) workUnits?: number | null;
 }
 
 export class CreateShiftDto {
@@ -212,6 +221,17 @@ export class CreateShiftDto {
   @ApiPropertyOptional() @IsOptional() @IsBoolean() midShiftLateEarly?: boolean;
   @ApiPropertyOptional({ nullable: true }) @IsOptional() @ValidateIf((_, value) => value !== null) @IsInt() @Min(0) @Max(720) midShiftCheckoutWindowMinutes?: number | null;
   @ApiPropertyOptional({ nullable: true }) @IsOptional() @ValidateIf((_, value) => value !== null) @IsInt() @Min(0) @Max(720) midShiftCheckinWindowMinutes?: number | null;
+
+  // AT-30 "Ca làm thêm" and "Tính giờ ca làm thêm theo ngày của ca chính".
+  @ApiPropertyOptional({ type: [ShiftOvertimeSegmentDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(6)
+  @ValidateNested({ each: true })
+  @Type(() => ShiftOvertimeSegmentDto)
+  overtimeSegments?: ShiftOvertimeSegmentDto[];
+
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() overtimeOnShiftDate?: boolean;
 }
 
 export class UpdateShiftDto extends PartialType(CreateShiftDto) {}

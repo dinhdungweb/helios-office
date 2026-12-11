@@ -29,6 +29,80 @@ function rowSpan(row: SegmentRow) {
   return { minutes: (end - start + 1440) % 1440, overnight: end < start };
 }
 
+type OvertimeRow = { start: string; nextDay: boolean; end: string; mode: "work" | "leave"; units: string };
+
+function initialOvertime(shift: ShiftRecord | null): OvertimeRow[] {
+  return (shift?.overtimeSegments ?? []).map((item) => ({ start: minuteToTime(item.startMinute), nextDay: item.nextDay, end: minuteToTime(item.endMinute), mode: item.mode, units: item.workUnits === null ? "" : String(item.workUnits) }));
+}
+
+// AT-30 1Office "Ca làm thêm": Từ giờ (Hôm nay / Hôm sau), Đến giờ, Qua ngày, Kiểu, Số giờ, Số công.
+function OvertimeTable({ rows, onChange }: { rows: OvertimeRow[]; onChange: (rows: OvertimeRow[]) => void }) {
+  const set = (index: number, patch: Partial<OvertimeRow>) => onChange(rows.map((row, at) => (at === index ? { ...row, ...patch } : row)));
+  const hours = rows.reduce((sum, row) => sum + (rowSpan({ start: row.start, end: row.end, units: "" })?.minutes ?? 0), 0) / 60;
+  const units = rows.reduce((sum, row) => sum + (Number(row.units) || 0), 0);
+  return (
+    <div className="shift-segments">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Từ giờ *</th>
+            <th scope="col"><span className="sr-only">Ngày</span></th>
+            <th scope="col">Đến giờ *</th>
+            <th scope="col">Qua ngày</th>
+            <th scope="col">Kiểu</th>
+            <th scope="col">Số giờ</th>
+            <th scope="col">Số công</th>
+            <th scope="col"><span className="sr-only">Xoá</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, index) => {
+            const span = rowSpan({ start: row.start, end: row.end, units: "" });
+            return (
+              <tr key={index}>
+                <td><input aria-label={`Từ giờ làm thêm ${index + 1}`} required type="time" value={row.start} onChange={(event) => set(index, { start: event.target.value })} /></td>
+                <td>
+                  <select aria-label={`Ngày của làm thêm ${index + 1}`} title={row.nextDay ? "Ngày kế tiếp sau ngày bắt đầu ca chính" : "Ngày bắt đầu của ca chính"} value={row.nextDay ? "next" : "same"} onChange={(event) => set(index, { nextDay: event.target.value === "next" })}>
+                    <option value="same">Hôm nay</option>
+                    <option value="next">Hôm sau</option>
+                  </select>
+                </td>
+                <td><input aria-label={`Đến giờ làm thêm ${index + 1}`} required type="time" value={row.end} onChange={(event) => set(index, { end: event.target.value })} /></td>
+                <td>{span?.overnight ? "Có" : "Không"}</td>
+                <td>
+                  <select aria-label={`Kiểu làm thêm ${index + 1}`} value={row.mode} onChange={(event) => set(index, { mode: event.target.value === "leave" ? "leave" : "work" })}>
+                    <option value="work">Tính công</option>
+                    <option value="leave">Nghỉ bù</option>
+                  </select>
+                </td>
+                <td>{span ? Math.round((span.minutes / 60) * 100) / 100 : ""}</td>
+                <td><input aria-label={`Số công làm thêm ${index + 1}`} max="3" min="0" step="0.01" type="number" value={row.units} onChange={(event) => set(index, { units: event.target.value })} /></td>
+                <td>
+                  <button aria-label={`Xoá làm thêm ${index + 1}`} className="shift-segment-remove" type="button" onClick={() => onChange(rows.filter((_, at) => at !== index))}>
+                    <X aria-hidden="true" size={14} />
+                  </button>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colSpan={5}>
+              <button className="shift-segment-add" disabled={rows.length >= 6} type="button" onClick={() => onChange([...rows, { start: "", nextDay: false, end: "", mode: "work", units: "" }])}>
+                <Plus aria-hidden="true" size={14} /> Thêm ca làm thêm
+              </button>
+            </td>
+            <td><strong>Tổng: {Math.round(hours * 100) / 100}</strong></td>
+            <td><strong>{Math.round(units * 100) / 100}</strong></td>
+            <td />
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  );
+}
+
 // AT-30 1Office "Nhiều khoảng làm việc": Từ giờ, Đến giờ, Qua ngày, Số giờ, Số công per row.
 function SegmentTable({ rows, onChange }: { rows: SegmentRow[]; onChange: (rows: SegmentRow[]) => void }) {
   const set = (index: number, patch: Partial<SegmentRow>) => onChange(rows.map((row, at) => (at === index ? { ...row, ...patch } : row)));
@@ -124,6 +198,7 @@ function ShiftDialog({
   const [type, setType] = useState(shift?.type ?? "fixed");
   const [multi, setMulti] = useState(Boolean(shift?.segments?.length));
   const [segments, setSegments] = useState<SegmentRow[]>(() => initialSegments(shift));
+  const [overtime, setOvertime] = useState<OvertimeRow[]>(() => initialOvertime(shift));
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -201,6 +276,22 @@ function ShiftDialog({
             <input defaultValue={shift?.workUnits ?? 1} max="3" min="0.25" name="workUnits" step="0.25" type="number" />
           </label>
           </>)}
+          {type === "fixed" ? (
+            <div className="shift-dialog-wide shift-overtime-block">
+              <p className="shift-overtime-title" title="Ca làm thêm được tính công theo cùng công thức với đơn làm thêm">Ca làm thêm</p>
+              <input name="overtimeSegments" type="hidden" value={JSON.stringify(overtime)} />
+              {overtime.length ? <OvertimeTable rows={overtime} onChange={setOvertime} /> : (
+                <button className="shift-segment-add" type="button" onClick={() => setOvertime([{ start: "", nextDay: false, end: "", mode: "work", units: "" }])}>
+                  <Plus aria-hidden="true" size={14} /> Thêm ca làm thêm
+                </button>
+              )}
+              <p className="shift-dialog-note">Giờ có mặt trong ca làm thêm được tính như đơn làm thêm đã duyệt: Tính công cộng vào giờ làm thêm, Nghỉ bù cộng vào quỹ nghỉ bù theo quy đổi của đơn làm thêm.</p>
+              <label className="shift-auto-toggle">
+                <input defaultChecked={shift?.overtimeOnShiftDate ?? false} name="overtimeOnShiftDate" type="checkbox" />
+                <span><strong>Tính giờ ca làm thêm theo ngày của ca chính</strong><small>Khi ca làm thêm sang ngày hôm sau: bật = tính vào ngày bắt đầu ca chính; tắt = tính theo ngày thực tế (phần sau 00:00 vào ngày hôm sau).</small></span>
+              </label>
+            </div>
+          ) : null}
         </div>
 
         <details className="shift-dialog-overrides" open={Boolean(shift && (shift.midShiftPunchRequired || shift.midShiftLateEarly || (shift.midShiftOvertimeMode ?? "reject") !== "reject"))}>
@@ -386,6 +477,7 @@ export function ShiftSettingsBoard({ data }: { data: ShiftSettingsData }) {
                     {shift.usage.companyDefault ? <small className={styles.tag}>Mặc định công ty</small> : null}
                     {shift.usage.departmentDefaults > 0 ? <small className={styles.tag}>Mặc định {shift.usage.departmentDefaults} phòng ban</small> : null}
                     {shift.type === "flexible" ? <small className={styles.tag}>Linh hoạt</small> : null}
+                    {shift.overtimeSegments?.length ? <small className={styles.tag} title={shift.overtimeSegments.map((item) => `${minuteToTime(item.startMinute)}–${minuteToTime(item.endMinute)}${item.nextDay ? " (hôm sau)" : ""} · ${item.mode === "leave" ? "Nghỉ bù" : "Tính công"}`).join(", ")}>Làm thêm {shift.overtimeSegments.length}</small> : null}
                     {shift.segments?.length ? <small className={styles.tag} title={shift.segments.map((item) => `${minuteToTime(item.startMinute)}–${minuteToTime(item.endMinute)} (${item.workUnits} công)`).join(", ")}>{shift.segments.length} khoảng</small> : null}
                     {shift.endMinute <= shift.startMinute ? <small className={styles.tag}>Qua đêm</small> : null}
                     {shift.status === "archived" ? <small className={styles.tag}>Đã lưu trữ</small> : null}
