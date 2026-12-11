@@ -29,11 +29,12 @@ export default async function ShiftSchedulePage({ searchParams }: ShiftScheduleP
     fetchPlanning<{ id: string; name: string }[]>("templates", new URLSearchParams())
   ]);
   const templates = options.data ?? [];
+  const selectedTemplate = templates.find(({ id }) => id === templateId);
   const canManage = user?.account?.adminRole === "system_admin" || Boolean(user?.account?.effectivePermissionKeys?.includes("permission.attendance-timesheets.manage"));
   const departments = data.source === "api" ? [...new Map(data.grid.employees.map((employee) => [employee.department.id, employee.department])).values()] : [];
 
   return (
-    <UserFrame activeModule="attendance" sidebarItem="schedule" moduleQuickCreateKeys={canManage ? ["attendance-shift-assignment"] : []} title="Bảng phân ca" search={<ScheduleSearch key={`${range.from}-${params?.department ?? ""}-${params?.q ?? ""}`} from={range.from} view={view} templateId={templateId} department={params?.department ?? ""} q={params?.q ?? ""} departments={departments} />}>
+    <UserFrame activeModule="attendance" sidebarItem="schedule" moduleQuickCreateKeys={canManage ? ["attendance-shift-assignment"] : []} title={selectedTemplate ? `Bảng phân ca · ${selectedTemplate.name}` : "Bảng phân ca"} search={<ScheduleSearch key={`${range.from}-${params?.department ?? ""}-${params?.q ?? ""}`} from={range.from} view={view} templateId={templateId} department={params?.department ?? ""} q={params?.q ?? ""} departments={departments} />}>
       <main className={styles.page} aria-label="Phân ca">
         <ShiftScheduleBoard key={`${range.from}-${view}-${params?.department ?? ""}-${params?.q ?? ""}`} data={data} departmentId={params?.department ?? ""} patterns={patterns} view={view} templateId={templateId} templates={templates} q={params?.q ?? ""} canManage={canManage} />
       </main>

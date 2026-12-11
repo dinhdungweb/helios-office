@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { PlanningPagination, PlanningSearch, PlanningSettingsLink, PlanningSort, planningHref } from "@/components/hcns/shift-planning-controls";
 import styles from "@/components/hcns/shift-planning.module.css";
 import { AttendanceListLayout } from "@/components/attendance/attendance-list-layout";
+import { PlanningMenu } from "@/components/hcns/shift-planning-menu";
+import { FileImport, PencilSimple, Plus } from "@/lib/icons";
 import { PlanningExport } from "@/components/hcns/shift-planning-export";
 import ui from "@/components/attendance/timesheet.module.css";
 import { UserFrame } from "@/components/user/user-frame";
@@ -32,6 +34,7 @@ export default async function ShiftPlansPage({ searchParams }: { searchParams: P
       if (keys.length) query.set(parameter, keys.join(","));
     }
   }
+  if (typeof params.page === "string" && /^[1-9]\d{0,5}$/.test(params.page)) query.set("page", params.page);
   if (params.layout === "default") query.set("layout", "default");
   if (allowed && !["hide", "columns", "sort", "order", "layout"].some((key) => query.has(key))) {
     const preference = await readShiftPlanPreference();
@@ -49,7 +52,6 @@ export default async function ShiftPlansPage({ searchParams }: { searchParams: P
   apiQuery.delete("layout");
   if (order === "asc" || order === "desc") apiQuery.set("direction", order);
   apiQuery.delete("order");
-  if (typeof params.page === "string" && /^[1-9]\d{0,5}$/.test(params.page)) query.set("page", params.page);
   const result = allowed ? await fetchPlanning<PlanList>("plans", apiQuery) : { error: "Bạn không có quyền quản lý phân ca." };
   const data = result.data;
   const tabs = [["all", "Tất cả"], ...Object.entries(PLAN_KINDS), ["pending", "Chờ duyệt"]] as [keyof PlanList["counts"], string][];
@@ -58,51 +60,58 @@ export default async function ShiftPlansPage({ searchParams }: { searchParams: P
   return <UserFrame activeModule="attendance" sidebarItem="schedule" title="Phân ca làm việc"
     moduleQuickCreateKeys={allowed ? ["attendance-shift-assignment"] : []}
     search={allowed ? <PlanningSearch action={SHIFT_PLANS_PATH} query={query} label="Tìm phiếu phân ca" /> : undefined}>
-    <main className={styles.page} aria-label="Phân ca làm việc">
-      {data ? <section className={styles.panel} aria-labelledby="plan-list-heading">
-        <div className={styles.toolbar}>
-          <h1 id="plan-list-heading">Phiếu phân ca</h1>
+    <main className={styles.workspace} aria-label="Phân ca làm việc">
+      {data ? <>
+        <div className={styles.viewBar}>
+          <nav className={styles.tabs} aria-label="Kiểu phân ca">
+            {tabs.map(([key, label]) => <Link key={key} className={styles.tab} aria-current={selectedTab === key ? "page" : undefined}
+              href={planningHref(SHIFT_PLANS_PATH, query, { kind: key === "all" || key === "pending" ? undefined : key, status: key === "pending" ? key : undefined, page: undefined })}>
+              {label}<span className={styles.tabCount}>({data.counts[key]})</span>
+            </Link>)}
+          </nav>
           <div className={styles.actions}>
-            <AttendanceListLayout reorder savePreference={saveShiftPlanPreference} columns={PLAN_COLUMNS.map(({ key, label, width, required, sort, defaultHidden }) => ({ key, label, width, required, sort, defaultHidden }))} path={SHIFT_PLANS_PATH} fallbackSort="createdAt" />
-            <PlanningExport kind="plans" query={apiQuery.toString()} columnKeys={columns.map(({ key }) => key)} />
-            <details className={ui.viewMenu}>
-              <summary>Nhập Excel</summary>
-              <div>
-                <Link href="/user/attendance/shift-schedule/plans/import?kind=individual">Nhập phân ca cá nhân theo ngày</Link>
-                <Link href="/user/attendance/shift-schedule/plans/import?kind=mobile">Nhập phân ca lưu động theo ngày</Link>
-              </div>
-            </details>
-            <PlanningSettingsLink />
-            <Link className="primary-button" href="/user/attendance/shift-schedule/new">Tạo phiếu phân ca</Link>
+            <Link className={ui.action} href="/user/attendance/shift-schedule/new"><Plus size={16} aria-hidden="true" />Tạo phiếu</Link>
           </div>
         </div>
-        <nav className={styles.tabs} aria-label="Kiểu phân ca">
-          {tabs.map(([key, label]) => <Link key={key} className={styles.tab} aria-current={selectedTab === key ? "page" : undefined} href={planningHref(SHIFT_PLANS_PATH, query, { kind: key === "all" || key === "pending" ? undefined : key, status: key === "pending" ? key : undefined, page: undefined })}>
-            {label} ({data.counts[key]})
-          </Link>)}
-        </nav>
-        <PlanningPagination data={data} path={SHIFT_PLANS_PATH} query={query} />
-        <div className={styles.tableWrap} tabIndex={0} aria-label="Danh sách phiếu phân ca">
-          <table className={styles.table}>
-            <thead><tr>
-              {columns.map(({ key, label, sort }) => sort
-                ? <PlanningSort key={key} path={SHIFT_PLANS_PATH} query={query} field={sort} defaultSort="createdAt" defaultDirection="desc" directionKey="order">{label}</PlanningSort>
-                : <th key={key} scope="col">{label}</th>)}
-              <th scope="col">Thao tác</th>
-            </tr></thead>
-            <tbody>{data.items.map((row) => {
-              const status = shiftPlanStatus(row);
-              return <tr key={row.id}>{columns.map(({ key, value }) => key === "title"
-                ? <th key={key} scope="row"><Link href={`${SHIFT_PLANS_PATH}/${row.id}` as Route}>{row.title}</Link></th>
-                : <td key={key}>{key === "active" ? <span className={styles.status} data-tone={status.tone}>{status.label}</span> : value(row)}</td>)}
-                <td>{canEditShiftPlan(row) ? <Link className={ui.action} href={`/user/attendance/shift-schedule/new?id=${row.id}`}>Sửa</Link> : "—"}</td>
-              </tr>;
-            })}
-              {!data.items.length && <tr><td colSpan={columns.length + 1}>Không tìm thấy phiếu phân ca.</td></tr>}
-            </tbody>
-          </table>
+        <PlanningPagination data={data} path={SHIFT_PLANS_PATH} query={query}
+          leading={<AttendanceListLayout reorder savePreference={saveShiftPlanPreference} columns={PLAN_COLUMNS.map(({ key, label, width, required, sort, defaultHidden }) => ({ key, label, width, required, sort, defaultHidden }))} path={SHIFT_PLANS_PATH} fallbackSort="createdAt" />}
+          trailing={<div className={styles.actions} aria-label="Công cụ phiếu phân ca" role="group">
+            <PlanningExport kind="plans" query={apiQuery.toString()} columnKeys={columns.map(({ key }) => key)} />
+            <PlanningMenu label="Nhập Excel" icon={<FileImport size={16} aria-hidden="true" />}>
+              <Link href="/user/attendance/shift-schedule/plans/import?kind=individual">Nhập phân ca cá nhân theo ngày</Link>
+              <Link href="/user/attendance/shift-schedule/plans/import?kind=mobile">Nhập phân ca lưu động theo ngày</Link>
+            </PlanningMenu>
+            <PlanningSettingsLink />
+          </div>} />
+        <div className={styles.tableArea}>
+          <div className={styles.tableWrap} tabIndex={0} aria-label="Danh sách phiếu phân ca, có thể cuộn ngang">
+            <table className={`${styles.table} ${styles.planTable}`} style={{ minWidth: columns.reduce((width, column) => width + column.width, 85) }}>
+              <colgroup>{columns.map(({ key, width }) => <col key={key} style={{ width }} />)}<col style={{ width: 85 }} /></colgroup>
+              <thead><tr>
+                {columns.map(({ key, label, sort }) => sort
+                  ? <PlanningSort key={key} path={SHIFT_PLANS_PATH} query={query} field={sort} defaultSort="createdAt" defaultDirection="desc" directionKey="order" className={key === "title" ? styles.planTitle : undefined}>{label}</PlanningSort>
+                  : <th key={key} scope="col">{label}</th>)}
+                <th scope="col" className={styles.planActions}>Thao tác</th>
+              </tr></thead>
+              <tbody>{data.items.map((row) => {
+                const status = shiftPlanStatus(row);
+                return <tr key={row.id}>{columns.map(({ key, value }) => {
+                  const display = value(row);
+                  if (key === "title") return <th key={key} scope="row" className={styles.planTitle}><Link href={`${SHIFT_PLANS_PATH}/${row.id}` as Route} title={row.title}><span className={styles.cellText}>{row.title}</span></Link></th>;
+                  return <td key={key}>{key === "active" ? <span className={styles.status} data-tone={status.tone}>{status.label}</span>
+                    : <span className={styles.cellText} title={String(display)}>{display}</span>}</td>;
+                })}
+                  <td className={styles.planActions}>{canEditShiftPlan(row)
+                    ? <Link className={ui.action} href={`/user/attendance/shift-schedule/new?id=${row.id}`} aria-label={`Sửa phiếu ${row.title}`}><PencilSimple size={15} aria-hidden="true" />Sửa</Link>
+                    : <span className={styles.muted}>—</span>}</td>
+                </tr>;
+              })}
+                {!data.items.length && <tr><td className={styles.emptyCell} colSpan={columns.length + 1}>Không tìm thấy phiếu phân ca.</td></tr>}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </section> : <StateBlock tone="error" title="Chưa mở được Phân ca làm việc">{result.error}</StateBlock>}
+      </> : <div className={styles.tableArea}><StateBlock tone="error" title="Chưa mở được Phân ca làm việc">{result.error}</StateBlock></div>}
     </main>
   </UserFrame>;
 }

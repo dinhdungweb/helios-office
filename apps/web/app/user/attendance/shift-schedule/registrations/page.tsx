@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { PlanningMenu } from "@/components/hcns/shift-planning-menu";
+import { FunnelSimple, Plus } from "@/lib/icons";
+import ui from "@/components/attendance/timesheet.module.css";
 import { PlanningExport } from "@/components/hcns/shift-planning-export";
 import { PlanningPagination, PlanningSearch, PlanningSettingsLink, PlanningSort, planningHref } from "@/components/hcns/shift-planning-controls";
 import styles from "@/components/hcns/shift-planning.module.css";
@@ -37,41 +40,44 @@ export default async function ShiftRegistrationsPage({ searchParams }: { searchP
 
   return <UserFrame activeModule="attendance" sidebarItem="schedule" title="Bảng đăng ký ca"
     search={allowed ? <PlanningSearch action={SHIFT_REGISTRATIONS_PATH} query={query} label="Tìm nhân sự đăng ký ca" /> : undefined}>
-    <main className={styles.page} aria-label="Bảng đăng ký ca">
-      {data ? <section className={styles.panel} aria-labelledby="registration-grid-heading">
+    <main className={styles.workspace} aria-label="Bảng đăng ký ca">
+      {data ? <>
         <div className={styles.toolbar}>
-          <h1 id="registration-grid-heading">Đăng ký ca · {month.slice(5)}/{month.slice(0, 4)}</h1>
-          <div className={styles.actions}>
+          <div className={styles.toolbarTitle}>
+            <h2 className={styles.periodTitle}>Bảng đăng ký ca từ {formatDate(from)} đến {formatDate(to)}</h2>
+          </div>
+          <div className={styles.actions} aria-label="Công cụ bảng đăng ký" role="group">
             <RegistrationMonth key={month} month={month} query={query.toString()} />
             <PlanningExport kind="registrations" query={query.toString()} />
             {(admin || keys.has(SHIFT_SETUP_PERMISSION)) && <PlanningSettingsLink />}
-            {user?.account?.employeeId && <Link className="primary-button" href="/user/requests/new?type=shift-registration">Tạo đơn đăng ký ca</Link>}
+            {user?.account?.employeeId && <Link className={ui.action} href="/user/requests/new?type=shift-registration"><Plus size={16} aria-hidden="true" />Tạo đơn đăng ký ca</Link>}
           </div>
         </div>
-        <nav className={styles.tabs} aria-label="Trạng thái đăng ký">
-          {tabs.map(({ key, label }) => <Link key={key} className={styles.tab} aria-current={(query.get("status") ?? "") === key ? "page" : undefined}
-            href={planningHref(SHIFT_REGISTRATIONS_PATH, query, { status: key, page: undefined })}>{label}</Link>)}
-        </nav>
-        <PlanningPagination data={data} path={SHIFT_REGISTRATIONS_PATH} query={query} />
-        <div className={styles.tableWrap} tabIndex={0} aria-label="Bảng đăng ký ca có thể cuộn ngang">
-          <table className={styles.table}>
-            <thead><tr>
-              <th scope="col">STT</th>
-              <PlanningSort path={SHIFT_REGISTRATIONS_PATH} query={query} field="employee" defaultSort="employee" className={styles.code}>Mã NV</PlanningSort>
-              <th scope="col" className={styles.name}>Họ và tên</th>
-              <PlanningSort path={SHIFT_REGISTRATIONS_PATH} query={query} field="department" defaultSort="employee">Phòng ban</PlanningSort>
-              <PlanningSort path={SHIFT_REGISTRATIONS_PATH} query={query} field="position" defaultSort="employee">Vị trí</PlanningSort>
+        <PlanningPagination data={data} path={SHIFT_REGISTRATIONS_PATH} query={query}
+          trailing={<PlanningMenu label={`Trạng thái · ${tabs.find(({ key }) => key === (query.get("status") ?? ""))?.label ?? "Tất cả"}`} icon={<FunnelSimple size={16} aria-hidden="true" />}>
+            {tabs.map(({ key, label }) => <Link key={key} aria-current={(query.get("status") ?? "") === key ? "page" : undefined}
+              href={planningHref(SHIFT_REGISTRATIONS_PATH, query, { status: key, page: undefined })}>{label}</Link>)}
+          </PlanningMenu>} />
+        <div className={styles.tableArea}>
+          <RegistrationRows rows={data.items} dates={dates} offset={(data.page - 1) * data.limit} header={<thead>
+            <tr>
+              <th scope="col" rowSpan={2} className={styles.rowNumber}>STT</th>
+              <PlanningSort path={SHIFT_REGISTRATIONS_PATH} query={query} field="employee" defaultSort="employee" rowSpan={2} className={styles.code}>Mã NV</PlanningSort>
+              <th scope="col" rowSpan={2} className={styles.name}>Họ và tên</th>
+              <PlanningSort path={SHIFT_REGISTRATIONS_PATH} query={query} field="department" defaultSort="employee" rowSpan={2} className={styles.personMeta}>Phòng ban</PlanningSort>
+              <PlanningSort path={SHIFT_REGISTRATIONS_PATH} query={query} field="position" defaultSort="employee" rowSpan={2} className={styles.personMeta}>Vị trí</PlanningSort>
               {dates.map((date) => {
                 const weekday = new Date(date).getUTCDay();
-                return <th key={date} scope="col" className={`${styles.day} ${weekday === 0 || weekday === 6 ? styles.weekend : ""}`} title={formatDate(date)}>
-                  {date.slice(8)}<small>{weekdays[weekday]}</small>
-                </th>;
+                return <th key={date} className={`${styles.day} ${[0, 6].includes(weekday) ? styles.weekend : ""}`} aria-hidden="true">{weekdays[weekday]}</th>;
               })}
-            </tr></thead>
-            <RegistrationRows rows={data.items} dates={dates} offset={(data.page - 1) * data.limit} />
-          </table>
+            </tr>
+            <tr>
+              {dates.map((date) => <th key={date} className={`${styles.day} ${[0, 6].includes(new Date(date).getUTCDay()) ? styles.weekend : ""}`}
+                scope="col" aria-label={formatDate(date)} title={formatDate(date)}>{date.slice(8)}</th>)}
+            </tr>
+          </thead>} />
         </div>
-      </section> : <StateBlock tone="error" title="Chưa mở được Bảng đăng ký ca">{result.error}</StateBlock>}
+      </> : <div className={styles.tableArea}><StateBlock tone="error" title="Chưa mở được Bảng đăng ký ca">{result.error}</StateBlock></div>}
     </main>
   </UserFrame>;
 }

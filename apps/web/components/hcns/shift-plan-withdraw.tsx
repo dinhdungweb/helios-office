@@ -2,6 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import ui from "@/components/attendance/timesheet.module.css";
 import { Button } from "@/components/ui/primitives";
 import { assignmentWithdrawAction } from "@/lib/assignment-plan-actions";
 import styles from "./shift-planning.module.css";
@@ -14,7 +15,7 @@ export function ShiftPlanWithdraw({ id, title, updatedAt }: { id: string; title:
   const [pending, startTransition] = useTransition();
 
   return <>
-    <Button type="button" onClick={() => { setReason(""); setError(""); dialog.current?.showModal(); }}>Hoàn duyệt</Button>
+    <button type="button" className={ui.action} onClick={() => { setReason(""); setError(""); dialog.current?.showModal(); }}>Hoàn duyệt</button>
     <dialog ref={dialog} className={styles.dialog} aria-labelledby="withdraw-plan-title"
       onCancel={(event) => { if (pending) event.preventDefault(); }}>
       <form className={styles.detail} onSubmit={(event) => {

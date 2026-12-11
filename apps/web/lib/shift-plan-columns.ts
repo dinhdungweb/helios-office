@@ -9,13 +9,13 @@ const approvers = (row: PlanRow) => row.approvalRequest?.steps.filter((step) => 
   .flatMap(({ assignees }) => assignees) ?? [];
 
 export const PLAN_COLUMNS: PlanColumn[] = [
-  { key: "title", label: "Tiêu đề", width: 220, required: true, sort: "title", value: (row) => row.title },
-  { key: "kind", label: "Kiểu phân ca", width: 175, sort: "kind", value: (row) => PLAN_KINDS[row.kind] },
+  { key: "title", label: "Tiêu đề", width: 340, required: true, sort: "title", value: (row) => row.title },
+  { key: "kind", label: "Kiểu phân ca", width: 210, sort: "kind", value: (row) => PLAN_KINDS[row.kind] },
   { key: "category", label: "Loại ca", width: 105, sort: "category", value: (row) => PLAN_CATEGORIES[row.category] },
   { key: "from", label: "Từ ngày", width: 105, sort: "from", value: (row) => formatDate(row.from) },
   { key: "to", label: "Đến ngày", width: 105, sort: "to", value: (row) => formatDate(row.to) },
   { key: "active", label: "Trạng thái", width: 140, sort: "active", value: (row) => shiftPlanStatus(row).label },
-  { key: "step", label: "Bước duyệt", width: 120, value: (row) => shiftPlanSteps(row.approvalRequest) || "—" },
+  { key: "step", label: "Bước duyệt", width: 165, value: (row) => shiftPlanSteps(row.approvalRequest) || "—" },
   { key: "createdAt", label: "Ngày tạo", width: 105, sort: "createdAt", value: (row) => formatDate(row.createdAt) },
   { key: "departments", label: "Phòng ban", width: 145, value: (row) => join(row.departments) },
   { key: "id", label: "ID phân ca", width: 150, defaultHidden: true, value: (row) => row.id },

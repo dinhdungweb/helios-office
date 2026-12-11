@@ -3,13 +3,15 @@
 import { useMemo, useState, type CSSProperties } from "react";
 import type { Route } from "next";
 import Link from "next/link";
-import { TimesheetMonthControl } from "@/components/attendance/timesheet-controls";
+import { PlanningPeriod } from "./shift-planning-period";
 import { ScheduleSearch } from "./shift-schedule-controls";
+import { PlanningMenu } from "./shift-planning-menu";
 import { ScheduleDayPopover } from "./shift-schedule-day-popover";
 import { Eye, Export, GearSix } from "@/lib/icons";
 import { exportCsv } from "@/lib/csv-export";
 import ui from "@/components/attendance/timesheet.module.css";
 import styles from "./shift-schedule.module.css";
+import planning from "./shift-planning.module.css";
 import { useRouter } from "next/navigation";
 import { StateBlock } from "@/components/ui/primitives";
 import { addCalendarDays, type ScheduleCell, type ScheduleData, type ScheduleShift, type ShiftPatternData } from "@/lib/shift-format";
@@ -66,7 +68,6 @@ export function ShiftScheduleBoard({ data, departmentId, view, q, canManage, tem
   const employed = (employee: typeof employees[number], date: string) => (!employee.startDate || date >= employee.startDate) && (!employee.endDate || date <= employee.endDate);
   const href = (from: string, target: "week" | "month" = view, template = templateId, department = departmentId) =>
     `?${new URLSearchParams({ from, view: target, ...(template ? { template } : {}), ...(department ? { department } : {}), ...(q ? { q } : {}) })}`;
-  const currentDepartment = departments.find((department) => department.id === departmentId);
 
   const openEmployee = opened ? grid.employees.find((employee) => employee.id === opened.employeeId) : undefined;
   const openCell = openEmployee?.days.find((cell) => cell.date === opened?.date);
@@ -78,42 +79,58 @@ export function ShiftScheduleBoard({ data, departmentId, view, q, canManage, tem
   ] });
 
   return (
-    <section className={`${ui.board} ${styles.board}`} aria-labelledby="shift-schedule-title">
-      <div className={ui.toolbar}>
-        <div className={styles.title}><h1 id="shift-schedule-title">Bảng phân ca từ {dateText(grid.from)} đến {dateText(grid.to)}</h1><small>{[templates.find((template) => template.id === templateId)?.name, currentDepartment?.name].filter(Boolean).join(" · ") || "Toàn công ty"}</small></div>
-        <div className={ui.actions} role="group" aria-label="Thao tác phân ca">
-          <details className={`${ui.viewMenu} ${styles.viewPicker}`}><summary><Eye size={15} />Xem theo</summary><div>
-            <Link href={href(grid.from, view, "", "") as Route} aria-current={!templateId && !departmentId ? "page" : undefined}>Bảng công toàn bộ công ty</Link>
+    <section className={`${planning.workspace} ${styles.board}`} aria-labelledby="shift-schedule-title">
+      <div className={planning.toolbar}>
+        <div className={planning.toolbarTitle}>
+          <h2 className={planning.periodTitle} id="shift-schedule-title">Lịch phân ca từ {dateText(grid.from)} đến {dateText(grid.to)}</h2>
+          {departmentId && <p>{departments.find((department) => department.id === departmentId)?.name}</p>}
+        </div>
+        <div className={planning.actions} role="group" aria-label="Thao tác phân ca">
+          <PlanningMenu className={styles.viewPicker} label="Xem theo" icon={<Eye size={15} aria-hidden="true" />}>
+            <Link href={href(grid.from, view, "", "") as Route} aria-current={!templateId && !departmentId ? "page" : undefined}>Toàn công ty</Link>
             {templates.map(({ id, name }) => <Link key={id} href={href(grid.from, view, id, "") as Route} aria-current={templateId === id && !departmentId ? "page" : undefined}>{name}</Link>)}
             <Link href={href(grid.from, view === "week" ? "month" : "week") as Route}>{view === "week" ? "Xem theo tháng" : "Xem theo tuần"}</Link>
-            {departments.map((department) => <Link key={department.id} href={href(grid.from, view, templateId, department.id) as Route} aria-current={departmentId === department.id ? "page" : undefined}>Bảng công {department.name}</Link>)}
-          </div></details>
-          <div className={styles.timeControl}><TimesheetMonthControl key={grid.from} month={grid.from.slice(0, 7)} disabled={false} onChange={(month) => router.push(href(`${month}-01`, "month") as Route)} /></div>
-          <button className={ui.action} type="button" onClick={doExport}><Export size={15} />Export</button>
+            {departments.map((department) => <Link key={department.id} href={href(grid.from, view, templateId, department.id) as Route} aria-current={departmentId === department.id ? "page" : undefined}>{department.name}</Link>)}
+          </PlanningMenu>
+          <PlanningPeriod key={grid.from} month={grid.from.slice(0, 7)} onChange={(month) => router.push(href(`${month}-01`, "month") as Route)} />
+          <button className={ui.action} type="button" onClick={doExport}><Export size={15} />Xuất dữ liệu</button>
           {canManage && <Link className={ui.action} href="/user/attendance/settings/shifts"><GearSix size={15} />Cài đặt</Link>}
         </div>
         <div className={ui.mobileSearch}><ScheduleSearch from={grid.from} view={view} templateId={templateId} department={departmentId} q={q} departments={departments} /></div>
       </div>
-      <div className={ui.pagination}><span>Hiển thị {employees.length ? `1 - ${employees.length}` : "0"} / {employees.length} bản ghi</span></div>
-      <div className="timesheet-table-shell" tabIndex={0} aria-label="Lịch phân ca có thể cuộn ngang">
-        <table className={`timesheet-table ${styles.table}`}><thead>
-          <tr>
-            <th className="timesheet-sticky timesheet-col-index" rowSpan={2} scope="col">TT</th><th className="timesheet-sticky timesheet-col-code" rowSpan={2} scope="col">Mã NV</th><th className="timesheet-sticky timesheet-col-name" rowSpan={2} scope="col">Họ và tên</th><th className="timesheet-sticky timesheet-col-department" rowSpan={2} scope="col">Phòng ban</th><th className="timesheet-col-position" rowSpan={2} scope="col">Vị trí</th>
-            {dates.map((date) => <th key={date} className={`timesheet-day-head${["T7", "CN"].includes(dayLabel(date).weekday) ? " is-weekend" : ""}`} scope="col"><button className={styles.dayHeading} disabled type="button" title={holidays.get(date)?.name}>{dayLabel(date).weekday}</button></th>)}
-            <th colSpan={2} scope="colgroup" title="Công dự kiến theo lịch ca, không phải công chấm thực tế">Công tổng</th>
-          </tr><tr>{dates.map((date) => <th key={date} className={`timesheet-day-head${["T7", "CN"].includes(dayLabel(date).weekday) ? " is-weekend" : ""}`} scope="col" title={holidays.get(date)?.name}>{date.slice(8)}</th>)}<th scope="col">Số công</th><th scope="col">Tổng giờ</th></tr>
-        </thead><tbody>{employees.map((employee, index) => <tr key={employee.id}>
-          <td className="timesheet-sticky timesheet-col-index">{index + 1}</td><td className="timesheet-sticky timesheet-col-code" title={employee.code}>{employee.code}</td>
-          <th className="timesheet-sticky timesheet-col-name" scope="row" title={employee.fullName}>{employee.fullName}</th>
-          <td className="timesheet-sticky timesheet-col-department" title={employee.department.name}>{employee.department.name}</td><td className="timesheet-col-position" title={employee.position?.name}>{employee.position?.name ?? "—"}</td>
-          {employee.days.map((cell) => { const shift = cellShift(cell); const active = employed(employee, cell.date); return <td key={cell.date} className={`timesheet-cell${["T7", "CN"].includes(dayLabel(cell.date).weekday) ? " is-weekend" : ""}${holidays.get(cell.date) && holidays.get(cell.date)?.type !== "compensatory_workday" ? " is-holiday" : ""}`}>
-            {active ? <button type="button" aria-label={`${employee.fullName}, ngày ${dateText(cell.date)}: ${cell.plan?.kind === "auto" ? "Tự động lấy ca" : shift?.code ?? (cell.plan?.kind === "cancel" ? "Nghỉ thường/Hủy ca" : "Nghỉ")}`} title={`${cell.plan?.kind === "auto" ? "Tự động lấy ca" : shift?.name ?? (cell.plan?.kind === "cancel" ? "Nghỉ thường/Hủy ca" : "Ngày nghỉ")} · ${SOURCE_LABELS[cell.source]}`} onClick={(event) => {
-              const rect = event.currentTarget.getBoundingClientRect(); setOpened({ employeeId: employee.id, date: cell.date, x: rect.left, y: rect.bottom + 4 });
-            }}><ShiftBadge cell={cell} shift={shift} /></button> : <span />}
-          </td>; })}
-          <td className="timesheet-total" title="Số công dự kiến theo lịch ca">{employee.days.every((cell) => !employed(employee, cell.date) || !cell.shiftId || cellShift(cell)?.workUnits !== undefined) ? Number(employee.days.reduce((sum, cell) => sum + (employed(employee, cell.date) && cell.shiftId ? cellShift(cell)?.workUnits ?? 0 : 0), 0).toFixed(2)) : "—"}</td>
-          <td className="timesheet-total" title="Số giờ dự kiến theo lịch ca, đã trừ nghỉ giữa ca">{employee.days.every((cell) => !employed(employee, cell.date) || !cell.shiftId || cellShift(cell)?.requiredMinutes !== undefined) ? Number((employee.days.reduce((sum, cell) => sum + (employed(employee, cell.date) && cell.shiftId ? cellShift(cell)?.requiredMinutes ?? 0 : 0), 0) / 60).toFixed(2)) : "—"}</td>
-        </tr>)}{!employees.length ? <tr><td className="timesheet-empty" colSpan={dates.length + 7}>Không có nhân sự phù hợp.</td></tr> : null}</tbody></table>
+      <div className={`${planning.pageNav} ${planning.recordTools}`}><span>Hiển thị {employees.length ? `1 - ${employees.length}` : "0"} / {employees.length} bản ghi</span></div>
+      <div className={planning.tableArea}>
+        <div className={`timesheet-table-shell ${planning.tableWrap}`} tabIndex={0} aria-label="Lịch phân ca có thể cuộn ngang">
+          <table className={`timesheet-table ${styles.table}`} style={{ "--schedule-days": dates.length } as CSSProperties}>
+            <colgroup>
+              <col className={styles.indexColumn} />
+              <col className={styles.codeColumn} />
+              <col className={styles.nameColumn} />
+              <col className={styles.departmentColumn} />
+              <col className={styles.positionColumn} />
+              {dates.map((date) => <col key={date} className={styles.dateColumn} />)}
+              <col className={styles.totalColumn} />
+              <col className={styles.totalColumn} />
+            </colgroup>
+            <thead>
+            <tr>
+              <th className="timesheet-sticky timesheet-col-index" rowSpan={2} scope="col">TT</th><th className="timesheet-sticky timesheet-col-code" rowSpan={2} scope="col">Mã NV</th><th className="timesheet-sticky timesheet-col-name" rowSpan={2} scope="col">Họ và tên</th><th className="timesheet-sticky timesheet-col-department" rowSpan={2} scope="col">Phòng ban</th><th className="timesheet-col-position" rowSpan={2} scope="col">Vị trí</th>
+              {dates.map((date) => <th key={date} className={`timesheet-day-head${["T7", "CN"].includes(dayLabel(date).weekday) ? " is-weekend" : ""}`} aria-hidden="true">{dayLabel(date).weekday}</th>)}
+              <th colSpan={2} scope="colgroup" title="Công dự kiến theo lịch ca, không phải công chấm thực tế">Công tổng</th>
+            </tr><tr>{dates.map((date) => <th key={date} className={`timesheet-day-head${["T7", "CN"].includes(dayLabel(date).weekday) ? " is-weekend" : ""}`} scope="col" aria-label={dateText(date)} title={holidays.get(date)?.name}>{date.slice(8)}</th>)}<th scope="col">Số công</th><th scope="col">Tổng giờ</th></tr>
+          </thead><tbody>{employees.map((employee, index) => <tr key={employee.id}>
+            <td className="timesheet-sticky timesheet-col-index">{index + 1}</td><td className="timesheet-sticky timesheet-col-code" title={employee.code}>{employee.code}</td>
+            <th className="timesheet-sticky timesheet-col-name" scope="row" title={employee.fullName}>{employee.fullName}</th>
+            <td className="timesheet-sticky timesheet-col-department" title={employee.department.name}>{employee.department.name}</td><td className="timesheet-col-position" title={employee.position?.name}>{employee.position?.name ?? "—"}</td>
+            {employee.days.map((cell) => { const shift = cellShift(cell); const active = employed(employee, cell.date); return <td key={cell.date} className={`timesheet-cell${["T7", "CN"].includes(dayLabel(cell.date).weekday) ? " is-weekend" : ""}${holidays.get(cell.date) && holidays.get(cell.date)?.type !== "compensatory_workday" ? " is-holiday" : ""}`}>
+              {active ? <button type="button" aria-label={`${employee.fullName}, ngày ${dateText(cell.date)}: ${cell.plan?.kind === "auto" ? "Tự động lấy ca" : shift?.code ?? (cell.plan?.kind === "cancel" ? "Nghỉ thường/Hủy ca" : "Nghỉ")}`} title={`${cell.plan?.kind === "auto" ? "Tự động lấy ca" : shift?.name ?? (cell.plan?.kind === "cancel" ? "Nghỉ thường/Hủy ca" : "Ngày nghỉ")} · ${SOURCE_LABELS[cell.source]}`} onClick={(event) => {
+                const rect = event.currentTarget.getBoundingClientRect(); setOpened({ employeeId: employee.id, date: cell.date, x: rect.left, y: rect.bottom + 4 });
+              }}><ShiftBadge cell={cell} shift={shift} /></button> : <span />}
+            </td>; })}
+            <td className="timesheet-total" title="Số công dự kiến theo lịch ca">{employee.days.every((cell) => !employed(employee, cell.date) || !cell.shiftId || cellShift(cell)?.workUnits !== undefined) ? Number(employee.days.reduce((sum, cell) => sum + (employed(employee, cell.date) && cell.shiftId ? cellShift(cell)?.workUnits ?? 0 : 0), 0).toFixed(2)) : "—"}</td>
+            <td className="timesheet-total" title="Số giờ dự kiến theo lịch ca, đã trừ nghỉ giữa ca">{employee.days.every((cell) => !employed(employee, cell.date) || !cell.shiftId || cellShift(cell)?.requiredMinutes !== undefined) ? Number((employee.days.reduce((sum, cell) => sum + (employed(employee, cell.date) && cell.shiftId ? cellShift(cell)?.requiredMinutes ?? 0 : 0), 0) / 60).toFixed(2)) : "—"}</td>
+          </tr>)}{!employees.length ? <tr><td className="timesheet-empty" colSpan={dates.length + 7}>Không có nhân sự phù hợp.</td></tr> : null}</tbody></table>
+        </div>
       </div>
       {opened && openEmployee && openCell ? <ScheduleDayPopover anchor={opened} employee={openEmployee} cell={openCell} shift={cellShift(openCell)} shifts={shiftsForCell(openCell)} canManage={false} onClose={() => setOpened(null)} onEdit={() => {}} /> : null}
     </section>

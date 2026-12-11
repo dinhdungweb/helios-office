@@ -1,5 +1,9 @@
 # Bàn giao phiên làm việc
 
+## 11/12 — AT-58 · Chỉnh bố cục Phân ca theo Trial
+
+Worktree helios-office-at58, nhánh feat/AT-58-shift-workspace. QA Chrome 3181 kiểm năm màn Phân ca đã sửa cạnh Trial và tải tệp mẫu. Phiên Safari QA cần đăng nhập lại. Cần kiểm lại thao tác chọn tệp Excel trên trình duyệt có quyền đọc tệp cục bộ nếu nghiệm thu lại luồng nhập. Production vẫn ở bản AT-58 trước lần chỉnh giao diện. Xem progress-changelog để biết phạm vi và khác biệt.
+
 ## 11/12 — AT-58 · Hoàn thiện và chuẩn bị production
 
 Nhánh feat/AT-58-shift-workspace bao gồm ba trang và bốn phần còn lại đã đối chiếu trên Trial. QA3181/API4181 dùng DB clone helios_at58_release_20261211, tạo lại từ trước migration để thử bản mở rộng phù hợp infra/deploy. Kiểm browser Chrome/Safari, API vòng duyệt mới/hoàn duyệt/khóa kỳ, ca lưu động sinh từ tệp, roster mẫu theo quyền, cột/lịch sử/xuất Excel. Xem progress-changelog. Main triển khai qua timer VPS160, hậu kiểm endpoint mới, health và từng trang production.

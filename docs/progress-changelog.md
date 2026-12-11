@@ -1,5 +1,13 @@
 # Progress Changelog
 
+## 11/12 — AT-58 · Đối chiếu lại giao diện Phân ca
+
+- **Điểm vào Trial.** Mở trực tiếp Bảng phân ca, Phân ca làm việc, Bảng đăng ký ca, chi tiết phiếu và nhập lưu động. Đối chiếu dải ngày và nút Thời gian ở bên phải, hàng đếm bản ghi, thứ/ngày theo hai tầng, cột cuối tuần, thanh lọc và Excel, thông tin chung hai cột, lịch sử hoạt động bên phải, hướng dẫn và tệp đính kèm ở trang nhập.
+- **Helios.** Dùng các điều khiển của design-system cho bộ chọn tháng, menu, bảng và hộp thoại. Sắp lại thanh công cụ, độ rộng cột và mật độ dòng. Chi tiết hiển thị phòng ban, vị trí và người duyệt từ phiếu, nhân sự và quy trình. Hai lối nhập Excel giữ chọn tháng, kiểm tra tệp và xem trước. Số trang được giữ khi chuyển tùy chọn và gửi đúng đến API.
+- **QA.** Chrome trên dữ liệu clone kiểm từng trang, nhóm phiếu chờ duyệt, menu tùy chọn và Excel, kỳ tháng/tuần, mở ô đăng ký và hoàn duyệt rồi hủy. Safari đã mở môi trường QA, phiên đăng nhập không dùng được ở lượt đối chiếu này. Chrome chưa bật quyền truy cập tệp cục bộ cho tiện ích, nên lần này kiểm giao diện nhập, tải tệp mẫu thành công và trạng thái nút trước khi có tệp. Luồng đọc và lưu tệp đã được nghiệm thu ở bản AT-58 trước đó.
+- **Kiểm tra kỹ thuật.** Typecheck, lint phạm vi sửa, build web, 39 bài UI policy và audit strict đạt. GitNexus staged CRITICAL với 56 luồng đi qua các điểm vào và điều khiển Phân ca. Diff chỉ sửa web và tài liệu.
+- **Khác biệt còn mở.** Trial có chọn nhiều phiếu và thao tác hàng loạt, thảo luận và 1AI Monitor. Helios dùng thao tác từng phiếu và lịch sử thật. Không thêm điều khiển chưa có luồng xử lý. Chưa phát hành lần chỉnh UI này lên production.
+
 ## 11/12 — AT-58 · Hoàn thiện chức năng và nghiệm thu phát hành
 
 - **Đối chiếu Trial.** Chrome mở Bảng phân ca, chuyển sang mẫu F&B trong Xem theo. Trên Phân ca làm việc mở Trường hiển thị và mở rồi hủy xác nhận Hoàn duyệt. Form nhập lưu động chấp nhận khoảng giờ gõ trực tiếp. Bảng đăng ký có ô theo ngày và chi tiết trạng thái. [Hướng dẫn chính thức của 1Office](https://1office.vn/support_feature/phan-ca-lam-viec)
@@ -7,6 +15,7 @@
 - **Phân ca làm việc.** QA bật cột Người tạo; thêm thứ tự cột, ẩn/hiện, lưu tùy chọn tài khoản, lịch sử phiếu và hoàn duyệt có lý do. API thử bản sửa được áp dụng, hoàn duyệt khôi phục bản trước, sửa lại sang vòng duyệt 2, trạng thái cũ và lỗi quyền ngoài phạm vi; kỳ chấm công tháng 12 đã chốt từ chối hoàn duyệt. Safari nhập Excel giờ 08:57–11:11 chưa có mã, xem trước rồi lưu phiếu chờ duyệt. Danh mục tạo ca mã riêng, mặc định quy đổi thời lượng trên 480 phút một công.
 - **Bảng đăng ký ca.** Chrome và Safari mở tháng 12 có đơn QA, xem ngày/ca/trạng thái. Chrome kích hoạt xuất toàn bộ theo bộ lọc. Danh sách phiếu và bảng đăng ký đều dùng truy vấn có guard khi xuất; mẫu Excel giữ cột nhìn thấy trên danh sách phiếu.
 - **Phát hành.** Migration AT-58 chưa từng chạy ở production được chỉnh thành bảng quan hệ mới và cột tùy chọn. Đã thử sạch trên DB clone từ bản trước AT-58 và qua kiểm tra SQL mở rộng của bộ triển khai. GitNexus đánh giá CRITICAL do thanh điều hướng, bộ chọn cột và giao diện hook của quy trình duyệt dùng chung; kiểm phần đã sửa qua API và hai trình duyệt. 1.109 unit, 108 e2e, 39 UI policy; typecheck, lint 0 lỗi, audit strict và kiểm tra bộ triển khai đạt. Các thao tác tạo, duyệt, hoàn duyệt đã thử chỉ trên QA.
+- **Xác nhận production 11:25–11:26.** Main `cd94aa4`. Web đã đổi fingerprint tài nguyên đăng nhập; API mẫu bảng công, phiếu, đăng ký và lịch sử đã chuyển từ 404 sang điểm vào có xác thực. Cả ba URL web bảo toàn đường dẫn quay lại ở màn đăng nhập; health báo DB, Redis, worker đều up. Phiên browser chưa đăng nhập production nên thao tác có dữ liệu được nghiệm thu ở QA. GitHub Actions không khởi chạy do lỗi thanh toán; VPS phát hành từ main bằng pipeline riêng.
 
 ## 11/12 — AT-58 · Phân ca
 
