@@ -18,6 +18,8 @@ export class ScheduleQueryDto {
   @IsOptional()
   @IsString()
   departmentId?: string;
+
+  @IsOptional() @IsString() @MaxLength(100) templateId?: string;
 }
 
 export class MyScheduleQueryDto {

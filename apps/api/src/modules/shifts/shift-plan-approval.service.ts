@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, OnModuleInit } from "@nestjs/common";
-import type { Prisma, Request, ShiftAssignmentPlan } from "@prisma/client";
+import { Prisma, type Request, type ShiftAssignmentPlan } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import type { ResolvedScope } from "../../common/data-scope/data-scope.types";
@@ -17,8 +17,8 @@ const dateText = (date: Date) => date.toISOString().slice(0, 10);
 type ApprovalPayload = { previousUpdatedAt?: string; kind: string; category: string };
 
 export const planApprovalSelect = {
-  id: true, code: true, status: true, round: true, needsAttention: true,
-  steps: { select: { name: true, status: true, round: true }, orderBy: { openedAt: "asc" as const } }
+  id: true, code: true, status: true, round: true, needsAttention: true, decidedAt: true,
+  steps: { select: { name: true, status: true, round: true, assignees: { select: { status: true, employee: { select: { id: true, fullName: true } } } } }, orderBy: { openedAt: "asc" as const } }
 } satisfies Prisma.RequestSelect;
 
 @Injectable()
@@ -67,7 +67,7 @@ export class ShiftPlanApprovalService implements OnModuleInit, RequestTypeHandle
         payload: { kind: config.kind, category: config.category, ...(previousUpdatedAt ? { previousUpdatedAt: previousUpdatedAt.toISOString() } : {}) }
       }
     });
-    await tx.shiftAssignmentPlan.update({ where: { id: plan.id }, data: { approvalRequestId: request.id } });
+    await tx.shiftPlanApprovalLink.create({ data: { planId: plan.id, requestId: request.id } });
     await tx.approvalAction.create({ data: { requestId: request.id, actorId: actor.employeeId, action: "create" } });
     return this.engine.submit(tx, request, actor);
   }
@@ -84,7 +84,7 @@ export class ShiftPlanApprovalService implements OnModuleInit, RequestTypeHandle
     const account = user.account;
     if (!account || (account.adminRole !== "system_admin" && !account.effectivePermissionKeys.includes(ATTENDANCE_SETUP_PERMISSION))) return null;
     const [plan, scope] = await Promise.all([
-      this.prisma.shiftAssignmentPlan.findUnique({ where: { approvalRequestId: requestId } }),
+      this.prisma.shiftPlanApprovalLink.findUnique({ where: { requestId }, include: { plan: true } }).then((link) => link?.plan),
       this.scopes.resolve(user, permission)
     ]);
     return plan && planScopeContains(scope, plan.scope as unknown as ResolvedScope) ? plan : null;
@@ -103,24 +103,20 @@ export class ShiftPlanApprovalService implements OnModuleInit, RequestTypeHandle
 
   async onSubmitted(request: Request, { tx }: HandlerContext) {
     if (request.usedDefaultWorkflow) throw new ConflictException("Quy trình duyệt phân ca đã tạm dừng. Kiểm tra cấu hình trước khi gửi lại.");
-    const plan = await tx.shiftAssignmentPlan.findUnique({ where: { approvalRequestId: request.id }, select: { active: true } });
+    const link = await tx.shiftPlanApprovalLink.findUnique({ where: { requestId: request.id }, select: { plan: { select: { active: true } } } });
+    const plan = link?.plan;
     if (!plan || plan.active) throw new ConflictException("Phiếu phân ca đã được áp dụng hoặc không còn tồn tại.");
   }
 
   async onApproved(request: Request, context: HandlerContext) {
     const { tx } = context;
-    const plan = await tx.shiftAssignmentPlan.findUniqueOrThrow({ where: { approvalRequestId: request.id } });
+    const { plan } = await tx.shiftPlanApprovalLink.findUniqueOrThrow({ where: { requestId: request.id }, include: { plan: true } });
     const previous = plan.supersedesId ? await tx.shiftAssignmentPlan.findUnique({ where: { id: plan.supersedesId } }) : null;
     const payload = request.payload as ApprovalPayload;
     if (plan.supersedesId && (!previous?.active || previous.updatedAt.toISOString() !== payload.previousUpdatedAt)) {
       throw new ConflictException("Lịch hiện hành đã thay đổi. Hãy kiểm tra và trình duyệt phiếu mới.");
     }
-    const from = previous && previous.from < plan.from ? previous.from : plan.from;
-    const to = previous && (!previous.to || !plan.to) ? null : previous?.to && plan.to && previous.to > plan.to ? previous.to : plan.to;
-    const locked = await tx.attendancePeriod.findFirst({
-      where: { status: "locked", month: { gte: dateText(from).slice(0, 7), ...(to ? { lte: dateText(to).slice(0, 7) } : {}) } }
-    });
-    if (locked) throw new BadRequestException(`Kỳ công ${locked.month} đã chốt. Không thể áp dụng phiếu.`);
+    await this.assertOpen(tx, plan, previous);
 
     const config = plan.config as unknown as PlanConfig;
     const shiftIds = [...new Set(config.rows.flatMap(({ slots }) => Object.values(slots).flat()).filter((id) => !["off", "cancel", "auto"].includes(id)))];
@@ -128,28 +124,113 @@ export class ShiftPlanApprovalService implements OnModuleInit, RequestTypeHandle
       throw new BadRequestException("Phiếu có ca đã ngừng hoạt động. Kiểm tra và trình duyệt phiếu mới.");
     }
     if (previous) {
-      const changed = await tx.shiftAssignmentPlan.updateMany({ where: { id: previous.id, active: true, updatedAt: previous.updatedAt }, data: { active: false } });
+      const changed = await tx.shiftAssignmentPlan.updateMany({ where: { id: previous.id, active: true, updatedAt: previous.updatedAt }, data: { active: false, updatedAt: previous.updatedAt } });
       if (!changed.count) throw new ConflictException("Lịch hiện hành vừa thay đổi. Tải lại phiếu.");
     }
-    await tx.shiftAssignmentPlan.update({ where: { id: plan.id }, data: { active: true } });
+    await tx.shiftAssignmentPlan.update({ where: { id: plan.id }, data: { active: true, withdrawnAt: null } });
     await tx.auditLog.create({ data: {
       ...this.audit.contextFields(), actorId: context.actorId ?? null, action: "shift_plan.approve", entityType: "ShiftAssignmentPlan", entityId: plan.id,
       afterValue: { approvalRequestId: request.id, previousPlanId: previous?.id ?? null }
     } });
-    context.defer?.("shift_plan.recalculate", async () => {
-      const policy = await this.prisma.attendancePolicy.findUnique({ where: { id: "default" }, select: { timezone: true } });
-      const today = localDate(Date.now(), policy?.timezone ?? "Asia/Ho_Chi_Minh");
-      const start = dateText(from);
-      const end = to ? dateText(to) : today;
-      if (end < start) return;
-      const scopes = [plan, ...(previous ? [previous] : [])].map((item) => {
-        const planConfig = item.config as unknown as PlanConfig;
-        const scope = this.scopes.employeeWhere(item.scope as unknown as ResolvedScope);
-        return planConfig.kind === "groups" ? scope : { id: { in: planConfig.rows.flatMap(({ employeeIds }) => employeeIds) } };
+    context.defer?.("shift_plan.recalculate", () => this.recalculate(plan, previous, context.actorId));
+  }
+
+  async withdraw(user: AuthenticatedUser, id: string, updatedAt: Date, reason: string) {
+    const scope = await this.scopes.resolve(user, permission);
+    const actor = this.actor(user);
+    const result = await this.prisma.$transaction(async (tx) => {
+      const plan = await tx.shiftAssignmentPlan.findUnique({ where: { id }, include: { approvalLink: { include: { request: true } } } });
+      if (!plan || !planScopeContains(scope, plan.scope as unknown as ResolvedScope)) throw new ForbiddenException("Bạn không có quyền hoàn duyệt phiếu này.");
+      if (!plan.active || plan.updatedAt.getTime() !== updatedAt.getTime()) throw new ConflictException("Phiếu đã thay đổi. Hãy tải lại trang.");
+      const request = plan.approvalLink?.request;
+      if (request && request.status !== "approved") throw new ConflictException("Chỉ hoàn duyệt được phiếu đã duyệt.");
+      if (request && user.account?.adminRole !== "system_admin") {
+        const decision = await tx.approvalAssignee.findFirst({
+          where: { employeeId: actor.employeeId, status: "approved", step: { requestId: request.id, round: request.round } }
+        });
+        if (!decision) throw new ForbiddenException("Chỉ quản trị hệ thống hoặc người đã duyệt phiếu trong vòng hiện tại được hoàn duyệt.");
+      }
+      const pending = await tx.shiftAssignmentPlan.findFirst({
+        where: { supersedesId: plan.id, approvalLink: { request: { status: { in: ["draft", "pending", "returned"] } } } },
+        select: { id: true }
       });
-      const people = await this.prisma.employee.findMany({ where: { OR: scopes }, select: { id: true } });
-      if (people.length) await this.recalc.request({ from: start, to: end, employeeIds: people.map(({ id }) => id), reason: "schedule", requestedById: context.actorId });
+      if (pending) throw new ConflictException("Hãy xử lý bản sửa đang trình duyệt trước khi hoàn duyệt.");
+
+      const previous = plan.supersedesId ? await tx.shiftAssignmentPlan.findUnique({ where: { id: plan.supersedesId } }) : null;
+      if (previous && (previous.active || !planScopeContains(scope, previous.scope as unknown as ResolvedScope))) {
+        throw new ConflictException("Không thể khôi phục phiên bản lịch trước trong phạm vi hiện tại.");
+      }
+      await this.assertOpen(tx, plan, previous);
+      const changed = await tx.shiftAssignmentPlan.updateMany({
+        where: { id, active: true, updatedAt },
+        data: { active: false, withdrawnAt: new Date() }
+      });
+      if (!changed.count) throw new ConflictException("Phiếu đã thay đổi. Hãy tải lại trang.");
+      if (previous) {
+        await tx.shiftAssignmentPlan.update({ where: { id: previous.id }, data: { active: true, updatedAt: previous.updatedAt } });
+        await tx.auditLog.create({ data: {
+          ...this.audit.contextFields(), actorId: actor.employeeId || null, action: "shift_plan.restore", entityType: "ShiftAssignmentPlan", entityId: previous.id,
+          afterValue: { withdrawnPlanId: plan.id, reason }
+        } });
+      }
+      if (request) {
+        const transition = await tx.request.updateMany({
+          where: { id: request.id, version: request.version, status: "approved" },
+          data: { status: "returned", decidedAt: null, version: { increment: 1 } }
+        });
+        if (!transition.count) throw new ConflictException("Quy trình duyệt đã thay đổi. Hãy tải lại.");
+        await tx.approvalAction.create({ data: { requestId: request.id, actorId: actor.employeeId || null, action: "return", reason, data: { reopenedApproval: true } } });
+      }
+      await tx.auditLog.create({ data: {
+        ...this.audit.contextFields(), actorId: actor.employeeId || null, action: "shift_plan.withdraw", entityType: "ShiftAssignmentPlan", entityId: id,
+        afterValue: { approvalRequestId: request?.id ?? null, restoredPlanId: previous?.id ?? null, reason }
+      } });
+      return { plan, previous };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    await this.recalculate(result.plan, result.previous, actor.employeeId || undefined);
+    return { id, active: false };
+  }
+
+  async resubmit(tx: Prisma.TransactionClient, plan: ShiftAssignmentPlan, requestId: string, user: AuthenticatedUser, previousUpdatedAt?: Date) {
+    const actor = this.actor(user);
+    if (!actor.employeeId) throw new ForbiddenException("Gắn tài khoản với hồ sơ nhân sự trước khi trình duyệt.");
+    const config = plan.config as unknown as PlanConfig;
+    const request = await tx.request.update({
+      where: { id: requestId, status: { in: ["draft", "returned"] } },
+      data: { title: plan.title, fromDate: plan.from, toDate: plan.to, payload: {
+        kind: config.kind, category: config.category, ...(previousUpdatedAt ? { previousUpdatedAt: previousUpdatedAt.toISOString() } : {})
+      } }
     });
+    return this.engine.submit(tx, request, actor);
+  }
+
+  private affectedRange(plan: ShiftAssignmentPlan, previous: ShiftAssignmentPlan | null) {
+    const from = previous && previous.from < plan.from ? previous.from : plan.from;
+    const to = previous && (!previous.to || !plan.to) ? null : previous?.to && plan.to && previous.to > plan.to ? previous.to : plan.to;
+    return { from, to };
+  }
+
+  private async assertOpen(tx: Prisma.TransactionClient, plan: ShiftAssignmentPlan, previous: ShiftAssignmentPlan | null) {
+    const { from, to } = this.affectedRange(plan, previous);
+    const locked = await tx.attendancePeriod.findFirst({
+      where: { status: "locked", month: { gte: dateText(from).slice(0, 7), ...(to ? { lte: dateText(to).slice(0, 7) } : {}) } }
+    });
+    if (locked) throw new BadRequestException(`Kỳ công ${locked.month} đã chốt. Không thể thay đổi lịch của phiếu.`);
+  }
+
+  private async recalculate(plan: ShiftAssignmentPlan, previous: ShiftAssignmentPlan | null, actorId?: string) {
+    const { from, to } = this.affectedRange(plan, previous);
+    const policy = await this.prisma.attendancePolicy.findUnique({ where: { id: "default" }, select: { timezone: true } });
+    const start = dateText(from);
+    const end = to ? dateText(to) : localDate(Date.now(), policy?.timezone ?? "Asia/Ho_Chi_Minh");
+    if (end < start) return;
+    const scopes = (previous ? [plan, previous] : [plan]).map((item) => {
+      const config = item.config as unknown as PlanConfig;
+      const scope = this.scopes.employeeWhere(item.scope as unknown as ResolvedScope);
+      return config.kind === "groups" ? scope : { AND: [scope, { id: { in: config.rows.flatMap(({ employeeIds }) => employeeIds) } }] };
+    });
+    const people = await this.prisma.employee.findMany({ where: { OR: scopes }, select: { id: true } });
+    if (people.length) await this.recalc.request({ from: start, to: end, employeeIds: people.map(({ id }) => id), reason: "schedule", requestedById: actorId });
   }
 
   async onCancelledAfterApproval(): Promise<never> {

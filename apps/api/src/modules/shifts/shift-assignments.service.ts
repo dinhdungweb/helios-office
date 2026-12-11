@@ -1,3 +1,5 @@
+import { attendanceTemplateViewerWhere, visibleAttendanceTemplates } from "../attendance/attendance-template-access";
+import { attendanceTemplateSubjectsForPeriod } from "../attendance/attendance-template-rules";
 import { effectivePlanDay, planScopeContains } from "./assignment-plan";
 import { loadAssignmentPlans } from "./assignment-plan-loader";
 import { planPersonSelect } from "./assignment-plan";
@@ -51,11 +53,22 @@ export class ShiftAssignmentsService {
     const from = parseCalendarDate(query.from);
     const to = parseCalendarDate(query.to);
 
+    const template = query.templateId ? await this.prisma.attendanceTemplate.findFirst({
+      where: { AND: [{ id: query.templateId, active: true }, visibleAttendanceTemplates(user)] }
+    }) : null;
+    if (query.templateId && !template) throw new NotFoundException("Mẫu bảng công không tồn tại hoặc bạn không có quyền xem.");
+    const templateWhere: Prisma.EmployeeWhereInput[] = template ? [
+      attendanceTemplateSubjectsForPeriod(template, query.from, query.to),
+      await attendanceTemplateViewerWhere(this.prisma, user, template,
+        await this.prisma.department.findMany({ select: { id: true, name: true, code: true, parentId: true, permissionStructure: true } }))
+    ] : [];
+
     const [employees, assignments, holidays, policy, shifts] = await Promise.all([
       this.prisma.employee.findMany({
         where: {
           AND: [
             this.dataScope.employeeWhere(scope),
+            ...templateWhere,
             query.departmentId ? { departmentId: query.departmentId } : {},
             // People still employed at some point in the range.
             { startDate: { lte: to } },

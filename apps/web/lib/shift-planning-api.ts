@@ -2,7 +2,7 @@ import "server-only";
 import { getApiBaseUrl } from "./api-base";
 import { getSessionAccessToken } from "./auth-session";
 
-export async function fetchPlanning<T>(path: "plans" | "registrations", params: URLSearchParams): Promise<{ data: T; error?: never } | { error: string; data?: never }> {
+export async function fetchPlanning<T>(path: "plans" | "registrations" | "templates", params: URLSearchParams): Promise<{ data: T; error?: never } | { error: string; data?: never }> {
   try {
     const token = await getSessionAccessToken();
     if (!token) return { error: "Phiên đăng nhập đã hết hạn." };

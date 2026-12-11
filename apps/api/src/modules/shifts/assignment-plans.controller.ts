@@ -7,6 +7,10 @@ import { RequirePermissions } from "../auth/permissions.decorator";
 import { ATTENDANCE_SETUP_PERMISSION } from "./shifts.controller";
 import { AssignmentPlansService } from "./assignment-plans.service";
 import { IsObject, IsOptional, IsString, MaxLength } from "class-validator";
+class WithdrawAssignmentPlanDto {
+  @IsString() @MaxLength(40) updatedAt!: string;
+  @IsString() @MaxLength(500) reason!: string;
+}
 class SaveAssignmentPlanDto {
   @IsString() @MaxLength(180) title!: string;
   @IsObject() config!: Record<string, unknown>;
@@ -20,6 +24,12 @@ export class AssignmentPlansController {
   constructor(private readonly plans: AssignmentPlansService) {}
   @Get("options") options(@CurrentUser() user: AuthenticatedUser) { return this.plans.options(user); }
   @Get("files") files(@CurrentUser() user: AuthenticatedUser) { return this.plans.files(user); }
+  @Get(":id/history") history(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) { return this.plans.history(user, id); }
+
+  @Post(":id/withdraw") withdraw(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() body: WithdrawAssignmentPlanDto) {
+    return this.plans.withdraw(user, id, body.updatedAt, body.reason);
+  }
+
   @Get(":id") find(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) { return this.plans.find(user, id); }
   @Post() save(@CurrentUser() user: AuthenticatedUser, @Body() body: SaveAssignmentPlanDto) {
     if (!user.account) throw new BadRequestException("Tài khoản chưa sẵn sàng.");

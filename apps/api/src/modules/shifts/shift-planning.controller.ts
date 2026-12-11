@@ -13,6 +13,7 @@ const toNumber = ({ value }: { value: unknown }) => typeof value === "string" &&
 
 class PlanningQuery {
   @IsOptional() @IsString() @MaxLength(160) q?: string;
+  @IsOptional() @IsIn(["all"]) export?: "all";
   @IsOptional() @Transform(toNumber) @IsInt() @Min(1) @Max(1000000) page?: number;
   @IsOptional() @IsIn(["asc", "desc"]) direction?: "asc" | "desc";
 }
@@ -20,7 +21,7 @@ class PlanningQuery {
 class PlanListQuery extends PlanningQuery {
   @IsOptional() @IsIn(["groups", "individual", "mobile"]) kind?: "groups" | "individual" | "mobile";
   @IsOptional() @IsIn(["pending"]) status?: "pending";
-  @IsOptional() @IsIn(["title", "kind", "category", "from", "to", "active", "createdAt"]) sort?: "title" | "kind" | "category" | "from" | "to" | "active" | "createdAt";
+  @IsOptional() @IsIn(["title", "kind", "category", "from", "to", "active", "createdAt", "mode"]) sort?: "title" | "kind" | "category" | "from" | "to" | "active" | "createdAt" | "mode";
 }
 
 class RegistrationListQuery extends PlanningQuery {
@@ -38,6 +39,12 @@ export class ShiftPlanningController {
   @RequirePermissions(ATTENDANCE_SETUP_PERMISSION)
   plans(@CurrentUser() user: AuthenticatedUser, @Query() query: PlanListQuery) {
     return this.planning.plans(user, query);
+  }
+
+  @Get("templates")
+  @RequireAnyPermission(...ATTENDANCE_READ_PERMISSIONS)
+  templates(@CurrentUser() user: AuthenticatedUser) {
+    return this.planning.templates(user);
   }
 
   @Get("registrations")

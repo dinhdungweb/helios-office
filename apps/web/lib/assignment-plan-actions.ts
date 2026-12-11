@@ -31,3 +31,21 @@ export async function uploadAssignmentFileAction(data: FormData) {
     return { ok: true as const, file: completed };
   } catch(e) { return { ok: false as const, error: e instanceof Error ? e.message : "Không tải lên được tệp." }; }
 }
+
+
+export async function assignmentWithdrawAction(id: string, updatedAt: string, reason: string) {
+  try {
+    await call(`/shift-assignment-plans/${encodeURIComponent(id)}/withdraw`, { updatedAt, reason });
+    revalidatePath("/user/attendance/shift-schedule");
+    revalidatePath("/user/attendance/shift-schedule/plans");
+    revalidatePath(`/user/attendance/shift-schedule/plans/${id}`);
+    revalidatePath("/user/attendance/timesheet");
+    return { ok: true as const };
+  } catch (error) {
+    return { ok: false as const, error: error instanceof Error ? error.message : "Chưa hoàn duyệt được phiếu." };
+  }
+}
+
+export async function assignmentHistoryAction(id: string) {
+  return call<import("./shift-planning").PlanHistoryEntry[]>(`/shift-assignment-plans/${encodeURIComponent(id)}/history`);
+}

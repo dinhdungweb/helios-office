@@ -1,20 +1,18 @@
 import type { Route } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { PlanningPagination, PlanningSearch, PlanningSettingsLink, PlanningSort, planningHref } from "@/components/hcns/shift-planning-controls";
 import styles from "@/components/hcns/shift-planning.module.css";
-import { MealReportExport } from "@/components/attendance/meal-report-export";
+import { AttendanceListLayout } from "@/components/attendance/attendance-list-layout";
+import { PlanningExport } from "@/components/hcns/shift-planning-export";
 import ui from "@/components/attendance/timesheet.module.css";
 import { UserFrame } from "@/components/user/user-frame";
 import { StateBlock } from "@/components/ui/primitives";
 import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
-import { formatDate } from "@/lib/request-format";
-import { PLAN_CATEGORIES, PLAN_KINDS, SHIFT_PLANS_PATH, SHIFT_SETUP_PERMISSION, shiftPlanStatus, shiftPlanSteps, type PlanList } from "@/lib/shift-planning";
+import { readShiftPlanPreference, saveShiftPlanPreference } from "@/lib/shift-plan-preferences";
+import { PLAN_COLUMNS } from "@/lib/shift-plan-columns";
+import { PLAN_KINDS, SHIFT_PLANS_PATH, SHIFT_SETUP_PERMISSION, canEditShiftPlan, shiftPlanStatus, type PlanList } from "@/lib/shift-planning";
 import { fetchPlanning } from "@/lib/shift-planning-api";
-
-const columns = [
-  ["title", "Tiêu đề"], ["kind", "Kiểu phân ca"], ["category", "Loại ca"], ["from", "Từ ngày"],
-  ["to", "Đến ngày"], ["active", "Trạng thái"], ["createdAt", "Ngày tạo"]
-] as const;
 
 export default async function ShiftPlansPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, getCurrentSessionUserOrSignOut()]);
@@ -23,10 +21,36 @@ export default async function ShiftPlansPage({ searchParams }: { searchParams: P
   if (typeof params.q === "string" && params.q.trim()) query.set("q", params.q.trim().slice(0, 160));
   if (typeof params.kind === "string" && Object.hasOwn(PLAN_KINDS, params.kind)) query.set("kind", params.kind);
   if (params.status === "pending") query.set("status", "pending");
-  if (typeof params.sort === "string" && columns.some(([key]) => key === params.sort)) query.set("sort", params.sort);
-  if (params.direction === "asc" || params.direction === "desc") query.set("direction", params.direction);
+  if (typeof params.sort === "string" && PLAN_COLUMNS.some(({ sort }) => sort === params.sort)) query.set("sort", params.sort);
+  const order = params.order ?? params.direction;
+  if (order === "asc" || order === "desc") query.set("order", order);
+  const visibleKeys = PLAN_COLUMNS.map(({ key }) => key);
+  for (const parameter of ["hide", "columns"] as const) {
+    const value = params[parameter];
+    if (typeof value === "string") {
+      const keys = [...new Set(value.split(",").filter((key) => visibleKeys.includes(key) || (parameter === "hide" && key === "none")))];
+      if (keys.length) query.set(parameter, keys.join(","));
+    }
+  }
+  if (params.layout === "default") query.set("layout", "default");
+  if (allowed && !["hide", "columns", "sort", "order", "layout"].some((key) => query.has(key))) {
+    const preference = await readShiftPlanPreference();
+    if (preference) redirect(planningHref(SHIFT_PLANS_PATH, query, Object.fromEntries(new URLSearchParams(preference))));
+  }
+  const hidden = new Set(query.has("hide") ? query.get("hide")!.split(",") : PLAN_COLUMNS.filter(({ defaultHidden }) => defaultHidden).map(({ key }) => key));
+  const preferred = (query.get("columns") ?? "").split(",");
+  const columns = PLAN_COLUMNS.filter(({ key, required }) => required || !hidden.has(key)).sort((left, right) => {
+    const rank = (key: string) => preferred.includes(key) ? preferred.indexOf(key) : preferred.length + visibleKeys.indexOf(key);
+    return rank(left.key) - rank(right.key);
+  });
+  const apiQuery = new URLSearchParams(query);
+  apiQuery.delete("hide");
+  apiQuery.delete("columns");
+  apiQuery.delete("layout");
+  if (order === "asc" || order === "desc") apiQuery.set("direction", order);
+  apiQuery.delete("order");
   if (typeof params.page === "string" && /^[1-9]\d{0,5}$/.test(params.page)) query.set("page", params.page);
-  const result = allowed ? await fetchPlanning<PlanList>("plans", query) : { error: "Bạn không có quyền quản lý phân ca." };
+  const result = allowed ? await fetchPlanning<PlanList>("plans", apiQuery) : { error: "Bạn không có quyền quản lý phân ca." };
   const data = result.data;
   const tabs = [["all", "Tất cả"], ...Object.entries(PLAN_KINDS), ["pending", "Chờ duyệt"]] as [keyof PlanList["counts"], string][];
   const selectedTab = query.get("status") ?? query.get("kind") ?? "all";
@@ -39,8 +63,8 @@ export default async function ShiftPlansPage({ searchParams }: { searchParams: P
         <div className={styles.toolbar}>
           <h1 id="plan-list-heading">Phiếu phân ca</h1>
           <div className={styles.actions}>
-            <MealReportExport compact label="Xuất trang" sheetName="Phân ca làm việc" fileName="phan-ca-lam-viec.xlsx" headers={[...columns.map(([, label]) => label), "Bước duyệt", "Phòng ban"]} rows={data.items.map((row) =>
-              [row.title, PLAN_KINDS[row.kind], PLAN_CATEGORIES[row.category], formatDate(row.from), formatDate(row.to), shiftPlanStatus(row).label, formatDate(row.createdAt), shiftPlanSteps(row.approvalRequest), row.departments.join(", ")])} />
+            <AttendanceListLayout reorder savePreference={saveShiftPlanPreference} columns={PLAN_COLUMNS.map(({ key, label, width, required, sort, defaultHidden }) => ({ key, label, width, required, sort, defaultHidden }))} path={SHIFT_PLANS_PATH} fallbackSort="createdAt" />
+            <PlanningExport kind="plans" query={apiQuery.toString()} columnKeys={columns.map(({ key }) => key)} />
             <details className={ui.viewMenu}>
               <summary>Nhập Excel</summary>
               <div>
@@ -60,16 +84,21 @@ export default async function ShiftPlansPage({ searchParams }: { searchParams: P
         <PlanningPagination data={data} path={SHIFT_PLANS_PATH} query={query} />
         <div className={styles.tableWrap} tabIndex={0} aria-label="Danh sách phiếu phân ca">
           <table className={styles.table}>
-            <thead><tr>{columns.map(([field, label]) => <PlanningSort key={field} path={SHIFT_PLANS_PATH} query={query} field={field} defaultSort="createdAt" defaultDirection="desc">{label}</PlanningSort>)}<th scope="col">Bước duyệt</th><th scope="col">Phòng ban</th><th scope="col">Thao tác</th></tr></thead>
-            <tbody>{data.items.map((row) => <tr key={row.id}>
-              <th scope="row"><Link href={`${SHIFT_PLANS_PATH}/${row.id}` as Route}>{row.title}</Link></th>
-              <td>{PLAN_KINDS[row.kind]}</td><td>{PLAN_CATEGORIES[row.category]}</td>
-              <td>{formatDate(row.from)}</td><td>{formatDate(row.to)}</td>
-              <td><span className={styles.status} data-tone={shiftPlanStatus(row).tone}>{shiftPlanStatus(row).label}</span></td>
-              <td>{formatDate(row.createdAt)}</td><td>{shiftPlanSteps(row.approvalRequest) || "—"}</td><td>{row.departments.join(", ") || "—"}</td>
-              <td>{row.active ? <Link className={ui.action} href={`/user/attendance/shift-schedule/new?id=${row.id}`}>Sửa</Link> : "—"}</td>
-            </tr>)}
-              {!data.items.length && <tr><td colSpan={columns.length + 3}>Không tìm thấy phiếu phân ca.</td></tr>}
+            <thead><tr>
+              {columns.map(({ key, label, sort }) => sort
+                ? <PlanningSort key={key} path={SHIFT_PLANS_PATH} query={query} field={sort} defaultSort="createdAt" defaultDirection="desc" directionKey="order">{label}</PlanningSort>
+                : <th key={key} scope="col">{label}</th>)}
+              <th scope="col">Thao tác</th>
+            </tr></thead>
+            <tbody>{data.items.map((row) => {
+              const status = shiftPlanStatus(row);
+              return <tr key={row.id}>{columns.map(({ key, value }) => key === "title"
+                ? <th key={key} scope="row"><Link href={`${SHIFT_PLANS_PATH}/${row.id}` as Route}>{row.title}</Link></th>
+                : <td key={key}>{key === "active" ? <span className={styles.status} data-tone={status.tone}>{status.label}</span> : value(row)}</td>)}
+                <td>{canEditShiftPlan(row) ? <Link className={ui.action} href={`/user/attendance/shift-schedule/new?id=${row.id}`}>Sửa</Link> : "—"}</td>
+              </tr>;
+            })}
+              {!data.items.length && <tr><td colSpan={columns.length + 1}>Không tìm thấy phiếu phân ca.</td></tr>}
             </tbody>
           </table>
         </div>

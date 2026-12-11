@@ -16,12 +16,12 @@ export const PLAN_MODES = { weekly: "Lặp theo tuần", fixed: "Theo ngày cố
 
 export type PlanningPage<T> = { items: T[]; total: number; page: number; pageCount: number; limit: number };
 export type PlanApproval = {
-  id: string; code: string; status: RequestStatus; round: number; needsAttention: boolean;
-  steps: { name: string; status: string; round: number }[];
+  id: string; code: string; status: RequestStatus; round: number; needsAttention: boolean; decidedAt: string | null;
+  steps: { name: string; status: string; round: number; assignees: { status: string; employee: { id: string; fullName: string } }[] }[];
 };
 
 export type PlanRow = Pick<AssignmentConfig, "kind" | "category" | "mode"> & {
-  id: string; title: string; active: boolean; from: string; to: string | null; createdAt: string; departments: string[]; approvalRequest: PlanApproval | null;
+  id: string; title: string; active: boolean; from: string; to: string | null; createdAt: string; departments: string[]; positions: string[]; jobTitles: string[]; people: string[]; creator: string | null; fileCount: number; autoAttendance: boolean | null; withdrawnAt: string | null; approvalRequest: PlanApproval | null;
 };
 export type PlanList = PlanningPage<PlanRow> & { counts: Record<keyof typeof PLAN_KINDS | "all" | "pending", number> };
 
@@ -48,8 +48,9 @@ export function registrationsByDate(entries: Registration[]) {
   return result;
 }
 
-export function shiftPlanStatus({ active, approvalRequest }: Pick<PlanRow, "active" | "approvalRequest">) {
+export function shiftPlanStatus({ active, approvalRequest, withdrawnAt }: Pick<PlanRow, "active" | "approvalRequest" | "withdrawnAt">) {
   if (active) return { label: approvalRequest ? "Đã duyệt · Đang áp dụng" : "Đang áp dụng", tone: "success" };
+  if (withdrawnAt) return { label: "Đã hoàn duyệt", tone: "warning" };
   if (approvalRequest?.status === "approved") return { label: "Đã thay thế", tone: "neutral" };
   if (approvalRequest?.needsAttention) return { label: "Cần xử lý quy trình", tone: "warning" };
   if (approvalRequest) return { label: REQUEST_STATUS_LABEL[approvalRequest.status], tone: REQUEST_STATUS_TONE[approvalRequest.status] };
@@ -61,4 +62,11 @@ export function shiftPlanSteps(approval: PlanApproval | null) {
   const steps = approval.steps.filter(({ round }) => round === approval.round);
   const active = steps.filter(({ status }) => status === "active");
   return (active.length ? active : steps.slice(-1)).map(({ name }) => name).join(", ");
+}
+
+
+export type PlanHistoryEntry = { id: string; action: string; createdAt: string; actor: string | null; reason: string | null };
+
+export function canEditShiftPlan(plan: Pick<PlanRow, "active" | "approvalRequest" | "withdrawnAt">) {
+  return plan.active || Boolean(plan.approvalRequest && ["draft", "returned"].includes(plan.approvalRequest.status)) || Boolean(plan.withdrawnAt && !plan.approvalRequest);
 }

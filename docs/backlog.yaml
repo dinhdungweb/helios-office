@@ -1026,10 +1026,10 @@ modules:
       - id: AT-58
         title: Điều hướng, quản lý phiếu phân ca và bảng đăng ký ca
         phase: 9
-        api: ["GET /shift-planning/plans", "GET /shift-planning/registrations"]
+        api: ["GET /shift-planning/plans", "GET /shift-planning/templates", "GET /shift-planning/registrations", "GET /shift-assignment-plans/:id/history", "POST /shift-assignment-plans/:id/withdraw"]
         ui: ["/user/attendance/shift-schedule", "/user/attendance/shift-schedule/plans", "/user/attendance/shift-schedule/plans/:id", "/user/attendance/shift-schedule/plans/import", "/user/attendance/shift-schedule/registrations"]
         status: partial
-        note: "11/12 đối chiếu 1Office Trial. Menu Phân ca có ba mục. Lịch tổng hợp tháng/tuần và ca đã áp dụng. Danh sách phiếu theo kiểu/trạng thái, tìm/sắp xếp/phân trang, chi tiết/nhân bản/xuất trang, nhập Excel cá nhân/lưu động. Quy trình duyệt Chấm công → Phân ca làm việc là đối tượng riêng, có cấu hình hoạt động mới trình duyệt; bản sửa chờ giữ lịch cũ, duyệt cuối cùng mới thay lịch và yêu cầu tính lại. Bảng đăng ký ca là báo cáo Đơn đăng ký ca theo tháng và trạng thái, phạm vi nhân sự theo quyền, mở từng ô và xuất trang. Còn xem lịch theo mẫu bảng công, cấu hình danh sách riêng, hoàn duyệt phiếu đã áp dụng và tạo ca lưu động mới trực tiếp từ giờ nhập. Xem progress-changelog 11/12."
+        note: "11/12 đối chiếu ba trang 1Office Trial. Lịch tháng/tuần có Xem theo mẫu bảng chấm công với đúng quyền người xem và đối tượng của mẫu. Phân ca làm việc có lọc/sắp xếp/phân trang, cột hiện/ẩn và đổi vị trí, lưu tùy chọn theo tài khoản, chi tiết lịch sử/nhân bản/đính kèm, hai luồng nhập Excel. Ca lưu động từ giờ mới được ghi danh mục và phiếu cùng giao dịch; thời lượng 480 phút tương đương một công. Có quy trình hoạt động mới trình duyệt; bản sửa chờ giữ lịch cũ. Hoàn duyệt yêu cầu quyền và lý do, từ chối kỳ đã chốt hoặc bản sửa đang chờ, phục hồi phiên bản trước nếu có, ghi audit và tính lại. Bảng đăng ký đọc Đơn đăng ký ca theo tháng/trạng thái, mở từng ô. Danh sách phiếu và đăng ký xuất trang hoặc toàn bộ lọc. Giữ partial cho các tác vụ Trial ngoài bốn khoảng trống đã nêu, gồm xóa độc lập và cấu hình thảo luận."
         depends: [AT-07, AT-28, AT-30, AT-31]
       - id: AT-44
         title: Mã chấm công lấy theo mã nhân sự hoặc mã độc lập

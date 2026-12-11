@@ -219,3 +219,9 @@
   .toolbar, .tabs, .pageNav { padding: 10px; }
   .table .name { position: static; }
 }
+
+.reasonLabel {
+  display: grid;
+  gap: 6px;
+  margin-block: 12px;
+}

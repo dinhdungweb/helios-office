@@ -627,12 +627,19 @@ model ShiftAssignmentPlan {
   createdById       String
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
-  approvalRequestId String?  @unique
-  approvalRequest   Request? @relation(fields: [approvalRequestId], references: [id], onDelete: Restrict)
+  approvalLink      ShiftPlanApprovalLink?
   supersedesId      String?
+  withdrawnAt       DateTime?
 
   @@index([active, from])
   @@index([supersedesId])
+}
+
+model ShiftPlanApprovalLink {
+  planId     String              @id
+  requestId  String              @unique
+  plan       ShiftAssignmentPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  request    Request             @relation(fields: [requestId], references: [id], onDelete: Restrict)
 }
 
 // A person's shift on one date (AT-07), overriding the department and company defaults. A row
@@ -1596,7 +1603,7 @@ model Request {
   followers           RequestFollower[]
   comments            RequestComment[]
   payrollCycle        PayrollCycle?
-  shiftAssignmentPlan ShiftAssignmentPlan?
+  shiftPlanApprovalLink ShiftPlanApprovalLink?
 
   @@index([requesterId, status])
   @@index([type, status])

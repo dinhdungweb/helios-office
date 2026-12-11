@@ -1,5 +1,13 @@
 # Progress Changelog
 
+## 11/12 — AT-58 · Hoàn thiện chức năng và nghiệm thu phát hành
+
+- **Đối chiếu Trial.** Chrome mở Bảng phân ca, chuyển sang mẫu F&B trong Xem theo. Trên Phân ca làm việc mở Trường hiển thị và mở rồi hủy xác nhận Hoàn duyệt. Form nhập lưu động chấp nhận khoảng giờ gõ trực tiếp. Bảng đăng ký có ô theo ngày và chi tiết trạng thái. [Hướng dẫn chính thức của 1Office](https://1office.vn/support_feature/phan-ca-lam-viec)
+- **Bảng phân ca.** Lọc roster theo mẫu còn hoạt động, kết hợp quyền xem mẫu, giới hạn phòng ban của người xem và phạm vi Chấm công. Giữ tháng, tuần và tìm kiếm khi đổi chế độ. QA Chrome và Safari cùng xác nhận mẫu hiện đúng 1 trong 8 nhân sự; API từ chối mã mẫu không có quyền hoặc không tồn tại.
+- **Phân ca làm việc.** QA bật cột Người tạo; thêm thứ tự cột, ẩn/hiện, lưu tùy chọn tài khoản, lịch sử phiếu và hoàn duyệt có lý do. API thử bản sửa được áp dụng, hoàn duyệt khôi phục bản trước, sửa lại sang vòng duyệt 2, trạng thái cũ và lỗi quyền ngoài phạm vi; kỳ chấm công tháng 12 đã chốt từ chối hoàn duyệt. Safari nhập Excel giờ 08:57–11:11 chưa có mã, xem trước rồi lưu phiếu chờ duyệt. Danh mục tạo ca mã riêng, mặc định quy đổi thời lượng trên 480 phút một công.
+- **Bảng đăng ký ca.** Chrome và Safari mở tháng 12 có đơn QA, xem ngày/ca/trạng thái. Chrome kích hoạt xuất toàn bộ theo bộ lọc. Danh sách phiếu và bảng đăng ký đều dùng truy vấn có guard khi xuất; mẫu Excel giữ cột nhìn thấy trên danh sách phiếu.
+- **Phát hành.** Migration AT-58 chưa từng chạy ở production được chỉnh thành bảng quan hệ mới và cột tùy chọn. Đã thử sạch trên DB clone từ bản trước AT-58 và qua kiểm tra SQL mở rộng của bộ triển khai. GitNexus đánh giá CRITICAL do thanh điều hướng, bộ chọn cột và giao diện hook của quy trình duyệt dùng chung; kiểm phần đã sửa qua API và hai trình duyệt. 1.109 unit, 108 e2e, 39 UI policy; typecheck, lint 0 lỗi, audit strict và kiểm tra bộ triển khai đạt. Các thao tác tạo, duyệt, hoàn duyệt đã thử chỉ trên QA.
+
 ## 11/12 — AT-58 · Phân ca
 
 - **Trial trên Chrome.** Kiểm tra menu khi rê chuột từ Chấm công, bảng lịch tháng, danh sách phiếu và chi tiết phiếu đã duyệt. Danh sách có ba kiểu phân ca, trạng thái, bước duyệt, ngày tạo và phòng ban. Hai luồng Excel nhận dữ liệu theo ngày; luồng lưu động thêm phòng ban, vị trí và chấm công tự động. Bảng đăng ký mở từng ô để xem ngày đăng ký, tên ca và trạng thái. Cài đặt dùng chung danh mục ca làm việc và có đối tượng duyệt riêng cho phiếu phân ca.

@@ -1,16 +1,17 @@
 import Link from "next/link";
 import ui from "@/components/attendance/timesheet.module.css";
+import { ShiftPlanWithdraw } from "@/components/hcns/shift-plan-withdraw";
 import { PlanningSettingsLink } from "@/components/hcns/shift-planning-controls";
 import styles from "@/components/hcns/shift-planning.module.css";
 import { StateBlock } from "@/components/ui/primitives";
 import { UserFrame } from "@/components/user/user-frame";
 import { ASSIGNMENT_FIELDS, DATE_OPERATORS, type AssignmentSaved } from "@/lib/assignment-plan";
-import { assignmentFindAction, assignmentOptionsAction } from "@/lib/assignment-plan-actions";
+import { assignmentFindAction, assignmentHistoryAction, assignmentOptionsAction } from "@/lib/assignment-plan-actions";
 import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
-import { formatDate } from "@/lib/request-format";
+import { formatDate, formatDateTime } from "@/lib/request-format";
 import { getShiftSettingsData } from "@/lib/shift-api";
 import { planColumns } from "@/lib/shift-plan";
-import { PLAN_CATEGORIES, PLAN_KINDS, PLAN_MODES, SHIFT_PLANS_PATH, SHIFT_SETUP_PERMISSION, shiftPlanStatus, shiftPlanSteps, type PlanApproval } from "@/lib/shift-planning";
+import { PLAN_CATEGORIES, PLAN_KINDS, PLAN_MODES, SHIFT_PLANS_PATH, SHIFT_SETUP_PERMISSION, canEditShiftPlan, shiftPlanStatus, shiftPlanSteps, type PlanApproval } from "@/lib/shift-planning";
 
 const otherOperators: Record<string, string> = {
   in: "thuộc", not_in: "không thuộc", eq: "bằng", neq: "khác", contains: "chứa",
@@ -20,8 +21,8 @@ const otherOperators: Record<string, string> = {
 export default async function ShiftPlanDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const [{ id }, user] = await Promise.all([params, getCurrentSessionUserOrSignOut()]);
   const allowed = user?.account?.adminRole === "system_admin" || user?.account?.effectivePermissionKeys?.includes(SHIFT_SETUP_PERMISSION);
-  const result = allowed ? await Promise.all([assignmentFindAction(id), assignmentOptionsAction(), getShiftSettingsData()])
-    .then(([saved, options, catalogue]) => ({ ok: true as const, plan: saved as AssignmentSaved & { active: boolean; createdAt: string; approvalRequest: PlanApproval | null }, options, catalogue }))
+  const result = allowed ? await Promise.all([assignmentFindAction(id), assignmentOptionsAction(), getShiftSettingsData(), assignmentHistoryAction(id)])
+    .then(([saved, options, catalogue, history]) => ({ ok: true as const, plan: saved as AssignmentSaved & { active: boolean; createdAt: string; withdrawnAt: string | null; approvalRequest: PlanApproval | null }, options, catalogue, history }))
     .catch((error: unknown) => ({ ok: false as const, error: error instanceof Error ? error.message : "Chưa tải được phiếu phân ca." }))
     : { ok: false as const, error: "Bạn không có quyền quản lý phân ca." };
 
@@ -31,6 +32,15 @@ export default async function ShiftPlanDetailPage({ params }: { params: Promise<
 
   const { plan } = result;
   const config = plan.config;
+  const approval = plan.approvalRequest;
+  const canWithdraw = plan.active && (!approval || (approval.status === "approved" && (
+    user?.account?.adminRole === "system_admin" || approval.steps.some((step) => step.round === approval.round &&
+      step.assignees.some(({ status, employee }) => status === "approved" && employee.id === user?.account?.employeeId))
+  )));
+  const historyLabels: Record<string, string> = {
+    "shift_plan.create": "Tạo phiếu", "shift_plan.update": "Cập nhật phiếu", "shift_plan.approve": "Duyệt phiếu",
+    "shift_plan.withdraw": "Hoàn duyệt", "shift_plan.restore": "Khôi phục lịch sau khi hoàn duyệt bản sửa"
+  };
   const columns = planColumns(config.mode, config.from, config.to ?? "", config.cycle);
   const options = result.options;
   const people = new Map(options.employees.map((employee) => [employee.id, employee]));
@@ -57,7 +67,8 @@ export default async function ShiftPlanDetailPage({ params }: { params: Promise<
             <PlanningSettingsLink />
             {plan.approvalRequest && <Link className={ui.action} href={`/user/requests/detail?id=${plan.approvalRequest.id}&tab=workflow`}>Quy trình duyệt</Link>}
             <Link className={ui.action} href={`/user/attendance/shift-schedule/new?copy=${plan.id}`}>Nhân bản</Link>
-            {plan.active && <Link className="primary-button" href={`/user/attendance/shift-schedule/new?id=${plan.id}`}>Sửa phiếu</Link>}
+            {canWithdraw && <ShiftPlanWithdraw id={plan.id} title={plan.title} updatedAt={plan.updatedAt} />}
+            {canEditShiftPlan(plan) && <Link className="primary-button" href={`/user/attendance/shift-schedule/new?id=${plan.id}`}>Sửa phiếu</Link>}
           </div>
         </div>
         <div className={styles.detail}><h2>Thông tin chung</h2><dl>
@@ -107,6 +118,13 @@ export default async function ShiftPlanDetailPage({ params }: { params: Promise<
         <h2>Đính kèm</h2>
         {plan.files.length ? <ul>{plan.files.map((file) => <li key={file.id}><a href={`/api/files/${encodeURIComponent(file.id)}?download=1`}>{file.fileName}</a></li>)}</ul>
           : <p className={styles.muted}>Chưa có tệp đính kèm.</p>}
+      </section>
+      <section className={`${styles.panel} ${styles.detail}`} aria-label="Lịch sử phân ca">
+        <h2>Lịch sử phân ca</h2>
+        {result.history.length ? <ul>{result.history.map((entry) => <li key={entry.id}>
+          <strong>{historyLabels[entry.action] ?? entry.action}</strong> · {formatDateTime(entry.createdAt)}
+          {entry.actor ? ` · ${entry.actor}` : ""}{entry.reason ? ` · ${entry.reason}` : ""}
+        </li>)}</ul> : <p className={styles.muted}>Chưa có lịch sử phân ca.</p>}
       </section>
     </main>
   </UserFrame>;

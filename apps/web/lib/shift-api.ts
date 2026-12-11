@@ -67,18 +67,19 @@ export async function getHolidayData(year: number): Promise<HolidayData> {
   }
 }
 
-export async function getScheduleData(from: string, to: string): Promise<ScheduleData> {
+export async function getScheduleData(from: string, to: string, templateId?: string): Promise<ScheduleData> {
   try {
-    return { source: "api", grid: await requestJson<ScheduleGrid>(`/shift-assignments?from=${from}&to=${to}`) };
+    return { source: "api", grid: await requestJson<ScheduleGrid>(`/shift-assignments?${new URLSearchParams({ from, to, ...(templateId ? { templateId } : {}) })}`) };
   } catch (error) {
     const forbidden = error instanceof Error && error.message.endsWith("returned 403");
+    const missingTemplate = templateId && error instanceof Error && error.message.endsWith("returned 404");
     return {
       source: "unavailable",
       from,
       to,
       error: forbidden
         ? "Tài khoản của bạn chưa có quyền xem lịch ca. Liên hệ HR hoặc quản trị viên nếu bạn cần xếp ca cho phòng ban."
-        : "Không tải được lịch ca. Thử tải lại trang hoặc liên hệ quản trị viên."
+        : missingTemplate ? "Mẫu bảng công đã ngừng hoạt động hoặc bạn không có quyền xem." : "Không tải được lịch ca. Thử tải lại trang hoặc liên hệ quản trị viên."
     };
   }
 }

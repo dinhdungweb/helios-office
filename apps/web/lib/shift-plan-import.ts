@@ -1,6 +1,6 @@
 import type { Workbook } from "exceljs";
 import type { AssignmentConfig, AssignmentOptions, AssignmentRow } from "./assignment-plan";
-import { addCalendarDays, minuteToTime, monthRange, type ShiftRecord } from "./shift-format";
+import { addCalendarDays, minuteToTime, monthRange, timeToMinute, type ShiftRecord } from "./shift-format";
 
 export type ImportKind = "individual" | "mobile";
 export const PLAN_IMPORT_LABEL = {
@@ -50,6 +50,7 @@ export function parseShiftPlanImport(workbook: Workbook, kind: ImportKind, month
   }
   const usedDates = new Set<string>();
   const rows: AssignmentRow[] = [];
+  const newHours = new Set<string>();
   const lookupShift = new Map(shifts.map((shift) => [normalize(shift.code), shift.id]));
   const categoryValue = mobile ? "" : normalize(sheet.getCell("E1").text);
   if (categoryValue && !["hành chính", "ca kíp"].includes(categoryValue)) throw new Error("Ô E1 phải là Hành chính hoặc Ca kíp.");
@@ -70,7 +71,12 @@ export function parseShiftPlanImport(workbook: Workbook, kind: ImportKind, month
           const range = code.split(/[-–]/).map((value) => value.trim().padStart(5, "0"));
           const matches = shifts.filter((shift) => minuteToTime(shift.startMinute) === range[0] && minuteToTime(shift.endMinute) === range[1]);
           if (matches.length === 1) return matches[0].id;
-          throw new Error(`Ô ${cell.address}: giờ làm phải khớp một ca đang hoạt động. Dùng mã ca nếu nhiều ca trùng giờ.`);
+          if (matches.length > 1) throw new Error(`Ô ${cell.address}: nhiều ca trùng giờ, hãy nhập mã ca.`);
+          const [start, end] = range.map(timeToMinute);
+          if (start === null || end === null || start === end) throw new Error(`Ô ${cell.address}: giờ ca không hợp lệ.`);
+          const token = `@mobile:${start}-${end}`;
+          newHours.add(token);
+          return token;
         }
         throw new Error(`Ô ${cell.address}: không tìm thấy ca ${code}.`);
       });
@@ -104,7 +110,7 @@ export function parseShiftPlanImport(workbook: Workbook, kind: ImportKind, month
   const title = sheet.getCell("A1").text.trim() || `Phân ca nhập ${month}`;
   if (title.length > 180) throw new Error("Tiêu đề phiếu tại ô A1 dài quá 180 ký tự.");
   const config: AssignmentConfig = { kind, category, mode: "range", from: used[0], to: used.at(-1)!, cycle: 1, conditions: [], rows, fileIds: [] };
-  return { title, config, dayCount: used.length };
+  return { title, config, dayCount: used.length, newHours: newHours.size };
 }
 
 export function shiftPlanImportTemplate(workbook: Workbook, kind: ImportKind, month: string) {

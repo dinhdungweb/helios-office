@@ -1,3 +1,4 @@
+import { visibleAttendanceTemplates } from "../attendance/attendance-template-access";
 import { Injectable } from "@nestjs/common";
 import type { Prisma, RequestStatus } from "@prisma/client";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
@@ -17,7 +18,7 @@ const person = {
 } satisfies Prisma.EmployeeSelect;
 
 function paginate<T>(rows: T[], query: PlanningQuery) {
-  const limit = 50;
+  const limit = query.export === "all" ? Math.max(1, rows.length) : 50;
   const total = rows.length;
   const pageCount = Math.max(1, Math.ceil(total / limit));
   const page = Math.min(query.page ?? 1, pageCount);
@@ -46,16 +47,24 @@ function registeredEntries(request: { id: string; code: string; status: RequestS
 export class ShiftPlanningService {
   constructor(private readonly prisma: PrismaService, private readonly scopes: DataScopeService) {}
 
+  templates(user: AuthenticatedUser) {
+    return this.prisma.attendanceTemplate.findMany({
+      where: { AND: [{ active: true }, visibleAttendanceTemplates(user)] },
+      select: { id: true, name: true },
+      orderBy: [{ name: "asc" }, { id: "asc" }]
+    });
+  }
+
   async plans(user: AuthenticatedUser, query: PlanListQuery) {
     const scope = await this.scopes.resolve(user, [ATTENDANCE_SETUP_PERMISSION]);
     const rows = await this.prisma.shiftAssignmentPlan.findMany({
       where: query.q?.trim() ? { title: { contains: query.q.trim(), mode: "insensitive" } } : {},
-      select: { id: true, title: true, active: true, from: true, to: true, createdAt: true, config: true, scope: true, approvalRequest: { select: planApprovalSelect } }
+      select: { id: true, title: true, active: true, from: true, to: true, createdAt: true, createdById: true, config: true, scope: true, withdrawnAt: true, approvalLink: { select: { request: { select: planApprovalSelect } } } }
     });
-    const visible = rows.flatMap(({ config: value, scope: savedScope, ...row }) => {
+    const visible = rows.flatMap(({ config: value, scope: savedScope, approvalLink, ...row }) => {
       if (!savedScope || !planScopeContains(scope, savedScope as unknown as typeof scope)) return [];
       const config = value as unknown as PlanConfig;
-      return [{ ...row, kind: config.kind, category: config.category, mode: config.mode, config }];
+      return [{ ...row, approvalRequest: approvalLink?.request ?? null, kind: config.kind, category: config.category, mode: config.mode, config }];
     });
     const counts = {
       all: visible.length,
@@ -77,24 +86,56 @@ export class ShiftPlanningService {
       });
     const page = paginate(sorted, query);
     const employeeIds = [...new Set(page.items.flatMap(({ config }) => config.rows.flatMap((row) => row.employeeIds)))];
-    const departmentIds = [...new Set(page.items.flatMap(({ config }) =>
-      config.conditions.flat().filter((condition) => condition.field === "departmentId" && condition.operator === "in").flatMap(({ values }) => values)))];
-    const [employees, departments] = await Promise.all([
-      this.prisma.employee.findMany({ where: { AND: [{ id: { in: employeeIds } }, this.scopes.employeeWhere(scope)] }, select: { id: true, department: { select: { name: true } } } }),
-      this.prisma.department.findMany({ where: { id: { in: scope.level === "company" ? departmentIds : departmentIds.filter((id) => scope.departmentIds.includes(id)) } }, select: { id: true, name: true } })
+    const conditionIds = (config: PlanConfig, kind: string) => config.conditions.flat()
+      .filter(({ field, operator }) => field === kind && operator === "in").flatMap(({ values }) => values);
+    const departmentIds = [...new Set(page.items.flatMap(({ config }) => [
+      ...conditionIds(config, "departmentId"), ...config.rows.flatMap(({ departmentId }) => departmentId ? [departmentId] : [])
+    ]))];
+    const positionIds = [...new Set(page.items.flatMap(({ config }) => [
+      ...conditionIds(config, "positionId"), ...config.rows.flatMap(({ positionId }) => positionId ? [positionId] : [])
+    ]))];
+    const titleIds = [...new Set(page.items.flatMap(({ config }) => conditionIds(config, "jobTitleId")))];
+    const creators = [...new Set(page.items.map(({ createdById }) => createdById))];
+    const [employees, departments, positions, jobTitles, accounts] = await Promise.all([
+      this.prisma.employee.findMany({ where: { AND: [{ id: { in: employeeIds } }, this.scopes.employeeWhere(scope)] }, select: { id: true, fullName: true, code: true, department: { select: { name: true } }, position: { select: { name: true } }, jobTitle: { select: { name: true } } } }),
+      this.prisma.department.findMany({ where: { id: { in: scope.level === "company" ? departmentIds : departmentIds.filter((id) => scope.departmentIds.includes(id)) } }, select: { id: true, name: true } }),
+      this.prisma.jobPosition.findMany({ where: { id: { in: positionIds } }, select: { id: true, name: true } }),
+      this.prisma.jobTitle.findMany({ where: { id: { in: titleIds } }, select: { id: true, name: true } }),
+      this.prisma.userAccount.findMany({ where: { id: { in: creators } }, select: { id: true, displayName: true } })
     ]);
-    const names = new Map(departments.map(({ id, name }) => [id, name]));
-    const personDepartments = new Map(employees.map(({ id, department }) => [id, department.name]));
+    const names = (items: { id: string; name: string }[]) => new Map(items.map(({ id, name }) => [id, name]));
+    const departmentNames = names(departments);
+    const positionNames = names(positions);
+    const titleNames = names(jobTitles);
+    const creatorsById = new Map(accounts.map(({ id, displayName }) => [id, displayName]));
+    const roster = new Map(employees.map((employee) => [employee.id, employee]));
+    const distinct = (values: (string | null | undefined)[]) =>
+      [...new Set(values.filter((value): value is string => Boolean(value)))].sort(collator.compare);
+
     return {
       ...page,
       counts,
-      items: page.items.map(({ config, ...row }) => ({
-        ...row,
-        departments: [...new Set([
-          ...config.conditions.flat().filter(({ field, operator }) => field === "departmentId" && operator === "in").flatMap(({ values }) => values.map((id) => names.get(id))),
-          ...config.rows.flatMap(({ employeeIds }) => employeeIds.map((id) => personDepartments.get(id)))
-        ].filter((value): value is string => Boolean(value)))].sort(collator.compare)
-      }))
+      items: page.items.map(({ config, createdById, ...row }) => {
+        const assigned = config.rows.flatMap(({ employeeIds }) => employeeIds.map((id) => roster.get(id)));
+        return {
+          ...row,
+          creator: creatorsById.get(createdById) ?? null,
+          fileCount: config.fileIds?.length ?? 0,
+          autoAttendance: config.kind === "mobile" ? config.rows.some(({ autoAttendance }) => autoAttendance) : null,
+          people: distinct(assigned.map((person) => person && `${person.code} · ${person.fullName}`)),
+          departments: distinct([
+            ...conditionIds(config, "departmentId").map((id) => departmentNames.get(id)),
+            ...config.rows.map(({ departmentId, departmentName }) => departmentId ? departmentNames.get(departmentId) ?? departmentName : null),
+            ...assigned.map((person) => person?.department.name)
+          ]),
+          positions: distinct([
+            ...conditionIds(config, "positionId").map((id) => positionNames.get(id)),
+            ...config.rows.map(({ positionId, positionName }) => positionId ? positionNames.get(positionId) ?? positionName : null),
+            ...assigned.map((person) => person?.position?.name)
+          ]),
+          jobTitles: distinct([...conditionIds(config, "jobTitleId").map((id) => titleNames.get(id)), ...assigned.map((person) => person?.jobTitle?.name)])
+        };
+      })
     };
   }
 

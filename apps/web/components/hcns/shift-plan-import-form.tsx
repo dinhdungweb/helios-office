@@ -72,7 +72,7 @@ export function ShiftPlanImportForm({ kind, month: initialMonth, options, shifts
   return <section className={`${styles.panel} ${styles.detail}`}>
     <h2>Chuẩn bị tệp Excel</h2>
     <p>Nhập mã nhân sự và mã ca từ dòng 4. Nếu một ngày có nhiều ca, ngăn cách các mã bằng dấu phẩy. Ô trống giữ lịch hiện có.</p>
-    {mobile && <p>Điền phòng ban, vị trí hỗ trợ và Chấm công tự động (Có hoặc Không). Có thể nhập giờ nếu khớp duy nhất với một ca đang hoạt động.</p>}
+    {mobile && <p>Điền phòng ban, vị trí hỗ trợ và Chấm công tự động (Có hoặc Không). Có thể nhập giờ, ví dụ 08:00–10:00. Nếu chưa có ca cùng khung giờ, Helios tạo ca mới và tính số công theo thời lượng chia cho 8 giờ.</p>}
     <div className={styles.actions}>
       <label>Tháng áp dụng <input className="form-input" type="month" min="1900-01" max="2099-12" value={month} disabled={pending} onChange={(event) => {
         if (!event.target.value) return;
@@ -86,7 +86,7 @@ export function ShiftPlanImportForm({ kind, month: initialMonth, options, shifts
       event.target.value = "";
     }} /></label></p>
     {error && <StateBlock tone="error" title="Chưa nhập được phân ca">{error}</StateBlock>}
-    {review && <p role="status"><strong>{review.title}</strong> · {review.config.rows.length} dòng có ca trong {review.dayCount} ngày</p>}
+    {review && <p role="status"><strong>{review.title}</strong> · {review.config.rows.length} dòng có ca trong {review.dayCount} ngày{review.newHours > 0 && ` · ${review.newHours} khung giờ lưu động mới`}</p>}
     <div className={styles.actions}>
       <Button variant="primary" type="button" disabled={pending || !review} onClick={save}>Tạo phiếu từ tệp</Button>
       <Link href={SHIFT_PLANS_PATH} className="secondary-button">Về danh sách</Link>

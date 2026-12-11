@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MealReportExport } from "@/components/attendance/meal-report-export";
+import { PlanningExport } from "@/components/hcns/shift-planning-export";
 import { PlanningPagination, PlanningSearch, PlanningSettingsLink, PlanningSort, planningHref } from "@/components/hcns/shift-planning-controls";
 import styles from "@/components/hcns/shift-planning.module.css";
 import { RegistrationMonth, RegistrationRows } from "@/components/hcns/shift-registration-grid";
@@ -8,7 +8,7 @@ import { UserFrame } from "@/components/user/user-frame";
 import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
 import { ATTENDANCE_READ } from "@/lib/attendance-module";
 import { formatDate, REQUEST_STATUS_LABEL } from "@/lib/request-format";
-import { registrationsByDate, SHIFT_REGISTRATIONS_PATH, SHIFT_SETUP_PERMISSION, planningMonth, type PlanningPage, type RegistrationRow } from "@/lib/shift-planning";
+import { SHIFT_REGISTRATIONS_PATH, SHIFT_SETUP_PERMISSION, planningMonth, type PlanningPage, type RegistrationRow } from "@/lib/shift-planning";
 import { addCalendarDays, monthRange } from "@/lib/shift-format";
 import { fetchPlanning } from "@/lib/shift-planning-api";
 
@@ -43,12 +43,7 @@ export default async function ShiftRegistrationsPage({ searchParams }: { searchP
           <h1 id="registration-grid-heading">Đăng ký ca · {month.slice(5)}/{month.slice(0, 4)}</h1>
           <div className={styles.actions}>
             <RegistrationMonth key={month} month={month} query={query.toString()} />
-            <MealReportExport sheetName="Đăng ký ca" label="Xuất trang" fileName={`dang-ky-ca-${month}.xlsx`} headers={["Mã NV", "Họ và tên", "Phòng ban", "Vị trí", ...dates.map(formatDate)]}
-              rows={data.items.map(({ employee, entries }) => {
-                const byDay = registrationsByDate(entries);
-                return [employee.code, employee.fullName, employee.department.name, employee.position?.name ?? "",
-                  ...dates.map((date) => byDay.get(date)?.map((entry) => `${entry.code} (${REQUEST_STATUS_LABEL[entry.status]})`).join("; ") ?? "")];
-              })} />
+            <PlanningExport kind="registrations" query={query.toString()} />
             {(admin || keys.has(SHIFT_SETUP_PERMISSION)) && <PlanningSettingsLink />}
             {user?.account?.employeeId && <Link className="primary-button" href="/user/requests/new?type=shift-registration">Tạo đơn đăng ký ca</Link>}
           </div>

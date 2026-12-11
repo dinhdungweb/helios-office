@@ -8,6 +8,7 @@ import { AttendancePeriodService } from "../attendance/attendance-period.service
 import { localDate, addDays } from "../attendance/engine/zoned-time";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { ATTENDANCE_SETUP_PERMISSION } from "./shifts.controller";
+import { mobilePlanHours, saveMobilePlanHours } from "./mobile-plan-hours";
 import { planApprovalSelect, ShiftPlanApprovalService } from "./shift-plan-approval.service";
 import { validatePlan, planPersonSelect, planScopeContains, type PlanConfig } from "./assignment-plan";
 
@@ -33,13 +34,33 @@ export class AssignmentPlansService {
   }
 
   async find(user: AuthenticatedUser, id: string) {
-    const plan = await this.prisma.shiftAssignmentPlan.findUnique({ where: { id }, include: { approvalRequest: { select: planApprovalSelect } } });
+    const plan = await this.prisma.shiftAssignmentPlan.findUnique({ where: { id }, include: { approvalLink: { include: { request: { select: planApprovalSelect } } } } });
     if (!plan) throw new NotFoundException("Không tìm thấy phân ca.");
     const scope = await this.scopes.resolve(user, [ATTENDANCE_SETUP_PERMISSION]);
     const previous = plan.scope as { level: string; departmentIds?: string[]; employeeIds?: string[] };
     if (!planScopeContains(scope, previous)) throw new NotFoundException("Phân ca không còn trong phạm vi của bạn.");
     const files = await this.prisma.storedFile.findMany({ where: { id: { in: (plan.config as unknown as PlanConfig).fileIds }, status: "ready" }, select: { id: true, fileName: true, size: true } });
-    return { ...plan, files };
+    const { approvalLink, ...data } = plan;
+    return { ...data, approvalRequest: approvalLink?.request ?? null, approvalRequestId: approvalLink?.requestId ?? null, files };
+  }
+
+  async history(user: AuthenticatedUser, id: string) {
+    await this.find(user, id);
+    const history = await this.prisma.auditLog.findMany({
+      where: { entityType: "ShiftAssignmentPlan", entityId: id, source: "domain" },
+      select: { id: true, action: true, createdAt: true, employee: { select: { fullName: true } }, actorAccount: { select: { displayName: true } }, afterValue: true },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: 100
+    });
+    return history.map(({ id: entryId, action, createdAt, employee, actorAccount, afterValue }) => {
+      const reason = (afterValue as { reason?: unknown } | null)?.reason;
+      return { id: entryId, action, createdAt, actor: employee?.fullName ?? actorAccount?.displayName ?? null, reason: typeof reason === "string" ? reason : null };
+    });
+  }
+
+  withdraw(user: AuthenticatedUser, id: string, updatedAt: string, reason: string) {
+    if (!reason.trim() || !Number.isFinite(Date.parse(updatedAt))) throw new BadRequestException("Hãy nhập lý do và tải lại phiếu trước khi hoàn duyệt.");
+    return this.approvals.withdraw(user, id, new Date(updatedAt), reason.trim());
   }
 
   async save(user: AuthenticatedUser, title: string, value: unknown, id?: string, expectedUpdatedAt?: string) {
@@ -49,7 +70,10 @@ export class AssignmentPlansService {
       const dates = config.rows.map(row => row.date).sort(); config.from = dates[0]; config.to = dates[dates.length - 1];
     }
     const old = id ? await this.find(user, id) : null;
-    if (old && !old.active) throw new ConflictException("Chỉ sửa được phiếu đang áp dụng.");
+    const returned = !!old && !old.active && Boolean(old.approvalRequest && ["draft", "returned"].includes(old.approvalRequest.status));
+    const withdrawn = !!old && !old.active && !old.approvalRequestId && Boolean(old.withdrawnAt);
+    const reopen = returned || withdrawn;
+    if (old && !old.active && !reopen) throw new ConflictException("Phiếu đang chờ duyệt hoặc đã được thay thế.");
     if (old && expectedUpdatedAt !== old.updatedAt.toISOString()) throw new ConflictException("Phân ca đã được thay đổi. Tải lại trang trước khi lưu.");
     const scope = await this.scopes.resolve(user, [ATTENDANCE_SETUP_PERMISSION]);
     const options = await this.options(user);
@@ -66,11 +90,15 @@ export class AssignmentPlansService {
       else { delete row.departmentId; delete row.positionId; delete row.departmentName; delete row.positionName; row.autoAttendance = false; }
     }
     const shiftIds = [...new Set(config.rows.flatMap(r => Object.values(r.slots).flat()).filter(v => !["off", "cancel", "auto"].includes(v)))];
-    const shifts = await this.prisma.shift.findMany({ where: { id: { in: shiftIds }, status: "active" } });
-    if (shifts.length !== shiftIds.length) throw new BadRequestException("Chỉ phân được ca đang hoạt động.");
+    const mobileHours = mobilePlanHours(shiftIds, config.kind);
+    const configuredIds = shiftIds.filter((id) => !mobileHours.has(id));
+    const configuredShifts = await this.prisma.shift.findMany({ where: { id: { in: configuredIds }, status: "active" } });
+    if (configuredShifts.length !== configuredIds.length) throw new BadRequestException("Chỉ phân được ca đang hoạt động.");
+    const shifts = new Map(configuredShifts.map((shift) => [shift.id, { startMinute: shift.startMinute, endMinute: shift.endMinute }]));
+    for (const [token, shift] of mobileHours) shifts.set(token, shift);
     // Multiple actual shifts may meet at an endpoint, but may not overlap (including night shifts).
     for (const row of config.rows) for (const values of Object.values(row.slots)) {
-      const intervals = values.flatMap(id => { const s = shifts.find(v => v.id === id); return s ? [{ start: s.startMinute, end: s.endMinute <= s.startMinute ? s.endMinute + 1440 : s.endMinute }] : []; }).sort((a, b) => a.start - b.start);
+      const intervals = values.flatMap(id => { const s = shifts.get(id); return s ? [{ start: s.startMinute, end: s.endMinute <= s.startMinute ? s.endMinute + 1440 : s.endMinute }] : []; }).sort((a, b) => a.start - b.start);
       if (intervals.some((v, i) => i > 0 && v.start < intervals[i - 1].end)) throw new BadRequestException("Các ca trong cùng ngày bị trùng giờ làm việc.");
     }
     if (config.kind !== "groups") {
@@ -107,20 +135,40 @@ export class AssignmentPlansService {
     const outcome = await this.prisma.$transaction(async tx => {
       const locked = await tx.attendancePeriod.findFirst({ where: { status: "locked", month: { gte: from.slice(0, 7), ...(until ? { lte: until.slice(0, 7) } : {}) } } });
       if (locked) throw new BadRequestException(`Kỳ công ${locked.month} đã chốt.`);
-      const needsApproval = await this.approvals.requiresApproval(tx);
+      const needsApproval = returned || await this.approvals.requiresApproval(tx);
       if (old) {
         const parallel = await tx.shiftAssignmentPlan.findFirst({
-          where: { supersedesId: old.id, approvalRequest: { status: { in: ["pending", "draft", "returned"] } } }, select: { id: true }
+          where: { supersedesId: old.id, approvalLink: { request: { status: { in: ["pending", "draft", "returned"] } } } }, select: { id: true }
         });
         if (parallel) throw new ConflictException("Phiếu này đã có bản sửa đang trình duyệt. Xử lý bản đó trước.");
       }
 
+      const previous = reopen && old?.supersedesId ? await tx.shiftAssignmentPlan.findUnique({ where: { id: old.supersedesId } }) : null;
+      if (reopen && old?.supersedesId && (!previous?.active || !planScopeContains(scope, previous.scope as unknown as typeof scope))) {
+        throw new ConflictException("Phiếu đang áp dụng đã thay đổi hoặc ngoài phạm vi của bạn.");
+      }
+      if (previous && !needsApproval) {
+        const previousFrom = previous.from.toISOString().slice(0, 7);
+        const previousTo = previous.to?.toISOString().slice(0, 7);
+        const lockedPrevious = await tx.attendancePeriod.findFirst({
+          where: { status: "locked", month: { gte: previousFrom, ...(previousTo ? { lte: previousTo } : {}) } }
+        });
+        if (lockedPrevious) throw new BadRequestException(`Kỳ công ${lockedPrevious.month} của phiếu cũ đã chốt.`);
+      }
+      await saveMobilePlanHours(tx, config, mobileHours, {
+        ...this.audit.contextFields(), actorId: user.account?.employeeId ?? null, action: "shift.create_from_mobile_plan", entityType: "Shift", entityId: ""
+      });
       const data = { title: title.trim(), config: config as unknown as Prisma.InputJsonValue, scope: scope as unknown as Prisma.InputJsonValue, from: db(config.from), to: config.to ? db(config.to) : null };
-      const makeRevision = needsApproval || Boolean(old?.approvalRequestId);
+      const makeRevision = !reopen && (needsApproval || Boolean(old?.approvalRequestId));
+      if (reopen && previous && !needsApproval) {
+        const replaced = await tx.shiftAssignmentPlan.updateMany({ where: { id: previous.id, active: true, updatedAt: previous.updatedAt }, data: { active: false, updatedAt: previous.updatedAt } });
+        if (!replaced.count) throw new ConflictException("Phiếu đang áp dụng đã thay đổi.");
+      }
       if (old) {
         const changed = await tx.shiftAssignmentPlan.updateMany({
-          where: { id: old.id, active: true, updatedAt: old.updatedAt },
-          data: needsApproval ? { updatedAt: old.updatedAt } : makeRevision ? { active: false } : data
+          where: { id: old.id, active: old.active, updatedAt: old.updatedAt },
+          data: reopen ? { ...data, active: !needsApproval, withdrawnAt: null } :
+            needsApproval ? { updatedAt: old.updatedAt } : makeRevision ? { active: false, updatedAt: old.updatedAt } : data
         });
         if (changed.count !== 1) throw new ConflictException("Phân ca đã được thay đổi. Tải lại trang trước khi lưu.");
       }
@@ -132,8 +180,10 @@ export class AssignmentPlansService {
         beforeValue: old ? { title: old.title, config: old.config } : Prisma.DbNull,
         afterValue: { title: saved.title, config: saved.config, pendingApproval: needsApproval }
       } });
-      const notices = needsApproval ? await this.approvals.start(tx, saved, user, old?.updatedAt) : [];
-      return { id: saved.id, needsApproval, notices };
+      const notices = !needsApproval ? [] : returned && old?.approvalRequestId
+        ? await this.approvals.resubmit(tx, saved, old.approvalRequestId, user, previous?.updatedAt)
+        : await this.approvals.start(tx, saved, user, reopen ? previous?.updatedAt : old?.updatedAt);
+      return { id: saved.id, needsApproval, notices, previous };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     if (outcome.needsApproval) {
       await this.approvals.dispatch(outcome.notices, user);
@@ -141,8 +191,14 @@ export class AssignmentPlansService {
     }
     const ids = config.kind === "groups" ? options.employees.map(e => e.id) : employeeIds;
     if (old) { const prior = old.config as unknown as PlanConfig; ids.push(...(prior.kind === "groups" ? options.employees.map(e => e.id) : prior.rows.flatMap(r => r.employeeIds))); }
-    const end = until ?? today;
-    const job = from <= end && ids.length ? await this.recalc.request({ from, to: end, employeeIds: [...new Set(ids)], reason: "schedule", requestedById: user.account?.employeeId ?? undefined }) : null;
+    if (outcome.previous) {
+      const prior = outcome.previous.config as unknown as PlanConfig;
+      ids.push(...(prior.kind === "groups" ? options.employees.map(e => e.id) : prior.rows.flatMap(r => r.employeeIds)));
+    }
+    const affectedFrom = outcome.previous && outcome.previous.from < db(from) ? outcome.previous.from.toISOString().slice(0, 10) : from;
+    const previousEnd = outcome.previous?.to?.toISOString().slice(0, 10);
+    const end = !until || (outcome.previous && !previousEnd) ? today : previousEnd && previousEnd > until ? previousEnd : until;
+    const job = affectedFrom <= end && ids.length ? await this.recalc.request({ from: affectedFrom, to: end, employeeIds: [...new Set(ids)], reason: "schedule", requestedById: user.account?.employeeId ?? undefined }) : null;
     return { id: outcome.id, from: config.from, recalc: job };
   }
 }

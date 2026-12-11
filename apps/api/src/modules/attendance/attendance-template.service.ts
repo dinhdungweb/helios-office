@@ -1,3 +1,4 @@
+import { attendanceTemplateViewerWhere, visibleAttendanceTemplates } from "./attendance-template-access";
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
@@ -11,7 +12,7 @@ import { compileMealFormula,mealAttendanceCount,mealForAttendanceDay } from "./a
 import { calculationProgress,splitSegments,type SplitChange } from "./attendance-timesheet.service";
 import { attendanceTemplateBounds, attendanceTemplateSubjectsForPeriod } from "./attendance-template-rules";
 import {TEMPLATE_FILTER_FIELDS,validTemplateFilter} from "./attendance-template-filters";
-import {ATTENDANCE_TEMPLATE_COLUMNS,parseTemplateViewerRules,templateDepartmentPath,templateViewerDepartmentIds} from "./attendance-template-columns";
+import {ATTENDANCE_TEMPLATE_COLUMNS,parseTemplateViewerRules,templateDepartmentPath} from "./attendance-template-columns";
 import type { AttendanceTemplateDto, AttendanceTemplateQueryDto, AttendanceTemplateReportDto } from "./attendance-template.dto";
 import {AttendanceRecalcService} from "./attendance-recalc.service";
 import { AttendanceCalculationService } from "./attendance-calculation.service";
@@ -32,12 +33,8 @@ const person = { id:true, code:true, fullName:true, department:{select:{id:true,
 export class AttendanceTemplateService {
   private readonly logger=new Logger(AttendanceTemplateService.name);
   constructor(private readonly prisma: PrismaService, private readonly scopes: DataScopeService, private readonly audit: AuditService, private readonly calculation: AttendanceCalculationService,private readonly recalc:AttendanceRecalcService) {}
-  private visible(user: AuthenticatedUser): Prisma.AttendanceTemplateWhereInput {
-    if (user.account?.adminRole === "system_admin") return {};
-    return { OR: [{createdById:user.account?.id ?? ""},{viewerIds:{has:user.account?.employeeId ?? ""}}] };
-  }
   async list(user: AuthenticatedUser, query: AttendanceTemplateQueryDto) {
-    const base: Prisma.AttendanceTemplateWhereInput = { AND: [this.visible(user), query.q ? {name:{contains:query.q,mode:"insensitive"}} : {}, query.subjectMode ? {subjectMode:query.subjectMode} : {}] };
+    const base: Prisma.AttendanceTemplateWhereInput = { AND: [visibleAttendanceTemplates(user), query.q ? {name:{contains:query.q,mode:"insensitive"}} : {}, query.subjectMode ? {subjectMode:query.subjectMode} : {}] };
     const where: Prisma.AttendanceTemplateWhereInput = { AND:[base,query.status && query.status !== "all" ? {active:query.status==="active"} : {}] };
     const {skip,take}=pageArgs(query);
     const [items,total,active,inactive] = await Promise.all([
@@ -59,7 +56,7 @@ export class AttendanceTemplateService {
     return {columns:ATTENDANCE_TEMPLATE_COLUMNS,formulaKeywords:TEMPLATE_SOURCE_KEYWORDS,scope:scope.level,people};
   }
   private async existing(user: AuthenticatedUser,id:string,write=false) {
-    const row=await this.prisma.attendanceTemplate.findFirst({where:{AND:[{id},this.visible(user)]}});
+    const row=await this.prisma.attendanceTemplate.findFirst({where:{AND:[{id},visibleAttendanceTemplates(user)]}});
     if (!row) throw new NotFoundException("Không tìm thấy mẫu bảng công.");
     if (write && user.account?.adminRole!=="system_admin" && row.createdById!==user.account?.id) throw new ForbiddenException("Chỉ người tạo hoặc quản trị hệ thống được sửa mẫu.");
     return row;
@@ -153,14 +150,7 @@ export class AttendanceTemplateService {
     const today=localDate(Date.now(),timezone), dates=datesBetween(from,to);
     const scope=await this.scopes.resolve(user,ATTENDANCE_READ_PERMISSIONS);
     const departments=await this.prisma.department.findMany({select:{id:true,name:true,code:true,parentId:true,permissionStructure:true,defaultShiftId:true}});
-    let viewerWhere:Prisma.EmployeeWhereInput={};
-    if(user.account?.adminRole!=="system_admin"&&template.createdById!==user.account?.id){
-      const rule=parseTemplateViewerRules(template.viewerRules).find(rule=>rule.employeeId===user.account?.employeeId);
-      if(rule&&rule.mode!=="all"){
-        const self=await this.prisma.employee.findUnique({where:{id:rule.employeeId},select:{departmentId:true}});
-        viewerWhere={departmentId:{in:self?templateViewerDepartmentIds(self.departmentId,rule.mode,departments)??[]:[]}};
-      }
-    }
+    const viewerWhere = await attendanceTemplateViewerWhere(this.prisma, user, template, departments);
     const subjectWhere=attendanceTemplateSubjectsForPeriod(template,from,to);
     const where:Prisma.EmployeeWhereInput={AND:[this.scopes.employeeWhere(scope),viewerWhere,subjectWhere,
       {startDate:{lt:new Date(zonedInstant(addDays(to,1),0,timezone))}},

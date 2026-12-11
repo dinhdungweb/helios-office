@@ -33,10 +33,10 @@ function ShiftBadge({ cell, shift }: { cell: ScheduleCell; shift: ScheduleShift 
   return <span className={styles.code} style={{ "--shift-color": shift.color ?? "var(--color-text-primary)" } as CSSProperties}>{shift.code}</span>;
 }
 
-type BoardProps = { data: ScheduleData; departmentId: string; patterns: ShiftPatternData; view: "week" | "month"; q: string; canManage: boolean };
+type BoardProps = { data: ScheduleData; departmentId: string; patterns: ShiftPatternData; view: "week" | "month"; q: string; canManage: boolean; templateId?: string; templates: { id: string; name: string }[] };
 
 // AT-07/31: the grid is a read view like Trial; assignment starts at the topbar + menu.
-export function ShiftScheduleBoard({ data, departmentId, view, q, canManage }: BoardProps) {
+export function ShiftScheduleBoard({ data, departmentId, view, q, canManage, templateId, templates }: BoardProps) {
   const router = useRouter();
   const [opened, setOpened] = useState<{ employeeId: string; date: string; x: number; y: number } | null>(null);
 
@@ -50,7 +50,7 @@ export function ShiftScheduleBoard({ data, departmentId, view, q, canManage }: B
   if (data.source === "unavailable" || !grid) {
     return (
       <StateBlock tone="error" title="Chưa tải được lịch ca">
-        {data.source === "unavailable" ? data.error : ""}
+        {data.source === "unavailable" ? data.error : ""}{templateId && <div><Link href="/user/attendance/shift-schedule">Về bảng phân ca toàn công ty</Link></div>}
       </StateBlock>
     );
   }
@@ -64,8 +64,8 @@ export function ShiftScheduleBoard({ data, departmentId, view, q, canManage }: B
   const employees = grid.employees.filter((employee) => (!departmentId || employee.department.id === departmentId) && `${employee.fullName} ${employee.code}`.toLocaleLowerCase("vi").includes(q.trim().toLocaleLowerCase("vi")));
   const dates = Array.from({ length: Math.round((Date.parse(grid.to) - Date.parse(grid.from)) / 86400000) + 1 }, (_, index) => addCalendarDays(grid.from, index));
   const employed = (employee: typeof employees[number], date: string) => (!employee.startDate || date >= employee.startDate) && (!employee.endDate || date <= employee.endDate);
-  const href = (from: string, target: "week" | "month" = view) =>
-    `?${new URLSearchParams({ from, view: target, ...(departmentId ? { department: departmentId } : {}), ...(q ? { q } : {}) })}`;
+  const href = (from: string, target: "week" | "month" = view, template = templateId, department = departmentId) =>
+    `?${new URLSearchParams({ from, view: target, ...(template ? { template } : {}), ...(department ? { department } : {}), ...(q ? { q } : {}) })}`;
   const currentDepartment = departments.find((department) => department.id === departmentId);
 
   const openEmployee = opened ? grid.employees.find((employee) => employee.id === opened.employeeId) : undefined;
@@ -80,18 +80,19 @@ export function ShiftScheduleBoard({ data, departmentId, view, q, canManage }: B
   return (
     <section className={`${ui.board} ${styles.board}`} aria-labelledby="shift-schedule-title">
       <div className={ui.toolbar}>
-        <div className={styles.title}><h1 id="shift-schedule-title">Bảng phân ca từ {dateText(grid.from)} đến {dateText(grid.to)}</h1><small>{currentDepartment?.name ?? "Toàn công ty"}</small></div>
+        <div className={styles.title}><h1 id="shift-schedule-title">Bảng phân ca từ {dateText(grid.from)} đến {dateText(grid.to)}</h1><small>{[templates.find((template) => template.id === templateId)?.name, currentDepartment?.name].filter(Boolean).join(" · ") || "Toàn công ty"}</small></div>
         <div className={ui.actions} role="group" aria-label="Thao tác phân ca">
           <details className={`${ui.viewMenu} ${styles.viewPicker}`}><summary><Eye size={15} />Xem theo</summary><div>
-            <Link href={(`?${new URLSearchParams({ from: grid.from, view: "month", ...(q ? { q } : {}) })}`) as Route}>Bảng công toàn bộ công ty</Link>
+            <Link href={href(grid.from, view, "", "") as Route} aria-current={!templateId && !departmentId ? "page" : undefined}>Bảng công toàn bộ công ty</Link>
+            {templates.map(({ id, name }) => <Link key={id} href={href(grid.from, view, id, "") as Route} aria-current={templateId === id && !departmentId ? "page" : undefined}>{name}</Link>)}
             <Link href={href(grid.from, view === "week" ? "month" : "week") as Route}>{view === "week" ? "Xem theo tháng" : "Xem theo tuần"}</Link>
-            {departments.map((department) => <Link key={department.id} href={(`?${new URLSearchParams({ from: grid.from, view: "month", department: department.id, ...(q ? { q } : {}) })}`) as Route} aria-current={departmentId === department.id ? "page" : undefined}>Bảng công {department.name}</Link>)}
+            {departments.map((department) => <Link key={department.id} href={href(grid.from, view, templateId, department.id) as Route} aria-current={departmentId === department.id ? "page" : undefined}>Bảng công {department.name}</Link>)}
           </div></details>
           <div className={styles.timeControl}><TimesheetMonthControl key={grid.from} month={grid.from.slice(0, 7)} disabled={false} onChange={(month) => router.push(href(`${month}-01`, "month") as Route)} /></div>
           <button className={ui.action} type="button" onClick={doExport}><Export size={15} />Export</button>
           {canManage && <Link className={ui.action} href="/user/attendance/settings/shifts"><GearSix size={15} />Cài đặt</Link>}
         </div>
-        <div className={ui.mobileSearch}><ScheduleSearch from={grid.from} view={view} department={departmentId} q={q} departments={departments} /></div>
+        <div className={ui.mobileSearch}><ScheduleSearch from={grid.from} view={view} templateId={templateId} department={departmentId} q={q} departments={departments} /></div>
       </div>
       <div className={ui.pagination}><span>Hiển thị {employees.length ? `1 - ${employees.length}` : "0"} / {employees.length} bản ghi</span></div>
       <div className="timesheet-table-shell" tabIndex={0} aria-label="Lịch phân ca có thể cuộn ngang">

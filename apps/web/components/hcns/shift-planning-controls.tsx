@@ -38,14 +38,14 @@ export function PlanningPagination({ path, query, data }: { path: string; query:
   </div>;
 }
 
-export function PlanningSort({ path, query, field, children, defaultSort, defaultDirection = "asc", className }: {
-  path: string; query: URLSearchParams; field: string; children: ReactNode; defaultSort: string; defaultDirection?: "asc" | "desc"; className?: string;
+export function PlanningSort({ path, query, field, children, defaultSort, defaultDirection = "asc", className, directionKey = "direction" }: {
+  path: string; query: URLSearchParams; field: string; children: ReactNode; defaultSort: string; defaultDirection?: "asc" | "desc"; className?: string; directionKey?: "order" | "direction";
 }) {
   const currentSort = query.get("sort") ?? defaultSort;
-  const direction = query.get("direction") ?? (query.has("sort") ? "asc" : defaultDirection);
+  const direction = query.get(directionKey) ?? (query.has("sort") ? "asc" : defaultDirection);
   const selected = currentSort === field;
   return <th scope="col" className={className} aria-sort={selected ? direction === "desc" ? "descending" : "ascending" : undefined}>
-    <Link href={planningHref(path, query, { sort: field, direction: selected && direction === "asc" ? "desc" : "asc", page: undefined })}>
+    <Link href={planningHref(path, query, { sort: field, [directionKey]: selected && direction === "asc" ? "desc" : "asc", page: undefined })}>
       {children}{selected ? direction === "asc" ? " ↑" : " ↓" : ""}
     </Link>
   </th>;
