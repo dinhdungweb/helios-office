@@ -14,3 +14,16 @@ export function profileAnnualDate(value:string,today:string):string|null{
  // A February 29 birthday is February 28 in a non-leap current year.
  return `${year}-${month}-${String(Math.min(Number(value.slice(8,10)),lastDay)).padStart(2,"0")}`;
 }
+
+export function profileCurrentExperience(previous:unknown,startDate:string|null,today:string):string|null{
+ if(!startDate||!profileCalendarDate(startDate)||!profileCalendarDate(today))return null;
+ const raw=previous==null?"":typeof previous==="number"?String(previous):typeof previous==="string"?previous.trim():null;
+ if(raw===null||raw!==""&&!/^-?(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw))return null;
+ const prior=raw===""?0:Number(raw);
+ const months=completedProfileMonths(startDate,today);
+ const tenure=Math.round(Math.max(0,months??0)/12*10)/10;
+ const total=prior+tenure;
+ // Controlled Trial: tenure 0.9 + prior 1.25/1.26/1.35 => 2.1/2.2/2.3.
+ // It adds the already rounded tenure and formats the sum to one decimal.
+ return Number.isFinite(total)?String(Number(total.toFixed(1))):null;
+}

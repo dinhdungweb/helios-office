@@ -5,6 +5,7 @@ export const TEMPLATE_HR_FILTER_FIELDS=[
  {value:"hrAgeFractionYears",label:"Số tuổi (lẻ tháng)",kind:"number",hr:true},
  {value:"hrCurrentBirthday",label:"Ngày sinh nhật hiện tại",kind:"date",hr:true},
  {value:"hrJoiningAnniversary",label:"Ngày vào công ty hàng năm",kind:"date",hr:true},
+ {value:"hrCurrentExperienceYears",label:"Số năm kinh nghiệm hiện tại",kind:"number",hr:true},
  {value:"hrGender",label:"Giới tính",kind:"catalog",hr:true},
  {value:"hrBirthPlace",label:"Nơi sinh",kind:"catalog",hr:true},
  {value:"hrHometown",label:"Nguyên quán",kind:"catalog",hr:true},

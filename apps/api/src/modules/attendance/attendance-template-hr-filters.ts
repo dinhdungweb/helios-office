@@ -1,7 +1,7 @@
 import type {DataScopeService} from "../../common/data-scope/data-scope.service";
 import type {AuthenticatedUser} from "../auth/auth.types";
 import {EMPLOYEE_DIRECTORY_KEYS} from "../employees/employee-permissions";
-import {completedProfileMonths,profileAnnualDate} from "./attendance-profile-calendar";
+import {completedProfileMonths,profileAnnualDate,profileCurrentExperience} from "./attendance-profile-calendar";
 
 // Existing profile fields only. Identity numbers, bank details, salary, arbitrary
 // tenant JSON and encrypted values are deliberately not members of this registry.
@@ -12,6 +12,7 @@ export const TEMPLATE_HR_FILTERS={
  hrAgeFractionYears:{key:"birthDate",kind:"number",derive:true},
  hrCurrentBirthday:{key:"birthDate",kind:"date",derive:true},
  hrJoiningAnniversary:{key:"startDate",kind:"date",derive:true},
+ hrCurrentExperienceYears:{key:"previousExperienceYears",kind:"number",derive:true},
  hrGender:{key:"gender",kind:"catalog"},
  hrBirthPlace:{key:"birthPlace",kind:"catalog"},
  hrHometown:{key:"hometown",kind:"catalog"},
@@ -83,6 +84,7 @@ export function templateHrFilterValues(profile:unknown,context?:{today:string;st
   values.hrAgeFractionYears=ageMonths===null?null:String(Math.round(ageMonths/12*10)/10);
   values.hrCurrentBirthday=birthDate?profileAnnualDate(birthDate,context.today):null;
   values.hrJoiningAnniversary=context.startDate?profileAnnualDate(context.startDate,context.today):null;
+  values.hrCurrentExperienceYears=profileCurrentExperience(data.previousExperienceYears,context.startDate,context.today);
  }
  return {values,labels:fieldLabels};
 }

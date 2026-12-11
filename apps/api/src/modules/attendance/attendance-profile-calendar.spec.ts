@@ -1,4 +1,4 @@
-import {completedProfileMonths,profileAnnualDate} from "./attendance-profile-calendar";
+import {completedProfileMonths,profileAnnualDate,profileCurrentExperience} from "./attendance-profile-calendar";
 import {templateHrFilterValues,usesTemplateHrFilters} from "./attendance-template-hr-filters";
 import {templateFactMatches} from "./attendance-template-filter-facts";
 
@@ -38,5 +38,26 @@ describe("AT-26 derived profile calendar facts observed in Trial",()=>{
  it("requires HR permission also when an anniversary is referenced by the current-day condition",()=>{
   expect(usesTemplateHrFilters([{conditions:[{field:"hrAgeYears",operator:"gte",ids:["18"]}]}])).toBe(true);
   expect(usesTemplateHrFilters([{conditions:[{field:"currentDate",operator:"eq",ids:["hrJoiningAnniversary","+","0"]}]}])).toBe(true);
+ });
+});
+
+describe("AT-26 current experience from the controlled Trial profile",()=>{
+ it.each([[undefined,"0.9"],["","0.9"],["1.25","2.1"],[1.26,"2.2"],["1.35","2.3"]])("matches Trial for prior experience %s",(previous,expected)=>{
+  expect(profileCurrentExperience(previous,"2026-01-01","2026-12-12")).toBe(expected);
+  const facts=templateHrFilterValues({previousExperienceYears:previous,hrCurrentExperienceYears:999},{today:"2026-12-12",startDate:"2026-01-01"});
+  expect(facts.values.hrCurrentExperienceYears).toBe(expected);
+  expect(templateFactMatches(facts,{field:"hrCurrentExperienceYears",operator:"eq",ids:[expected]})).toBe(true);
+ });
+ it("uses the primary joining date, does not count a partial month and requires HR access",()=>{
+  expect(profileCurrentExperience(undefined,"2026-11-20","2026-12-12")).toBe("0");
+  expect(profileCurrentExperience("1.26","2027-01-01","2026-12-12")).toBe("1.3");
+  expect(usesTemplateHrFilters([{conditions:[{field:"hrCurrentExperienceYears",operator:"gte",ids:["2"]}]}])).toBe(true);
+  expect(templateHrFilterValues({previousExperienceYears:1.26}).values.hrCurrentExperienceYears).toBeNull();
+ });
+ it("does not substitute zero for malformed stored experience or missing/invalid dates",()=>{
+  for(const value of ["Infinity",Infinity,"pii:cipher","one",{},[],true])expect(profileCurrentExperience(value,"2026-01-01","2026-12-12")).toBeNull();
+  expect(profileCurrentExperience(1,null,"2026-12-12")).toBeNull();
+  expect(profileCurrentExperience(1,"2026-02-31","2026-12-12")).toBeNull();
+  expect(profileCurrentExperience(1,"2026-01-01","invalid")).toBeNull();
  });
 });
