@@ -191,6 +191,13 @@ export class ShiftPlanApprovalService implements OnModuleInit, RequestTypeHandle
     return { id, active: false };
   }
 
+  // AT-58: xóa phiếu chưa duyệt thì đóng luôn quy trình đang mở của phiếu đó.
+  async cancelForDelete(user: AuthenticatedUser, requestId: string, title: string) {
+    const actor = this.actor(user);
+    if (!actor.employeeId) throw new ForbiddenException("Gắn tài khoản với hồ sơ nhân sự trước khi xóa phiếu.");
+    await this.engine.cancel(requestId, actor, `Xóa phiếu phân ca "${title}"`, true);
+  }
+
   async resubmit(tx: Prisma.TransactionClient, plan: ShiftAssignmentPlan, requestId: string, user: AuthenticatedUser, previousUpdatedAt?: Date) {
     const actor = this.actor(user);
     if (!actor.employeeId) throw new ForbiddenException("Gắn tài khoản với hồ sơ nhân sự trước khi trình duyệt.");

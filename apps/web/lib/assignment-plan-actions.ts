@@ -4,10 +4,10 @@ import { getSessionAccessToken } from "./auth-session";
 import { getApiBaseUrl } from "./api-base";
 import { getCurrentSessionUserOrSignOut } from "./auth-user";
 import type { AssignmentConfig, AssignmentFile, AssignmentOptions, AssignmentSaved } from "./assignment-plan";
-async function call<T>(path: string, body?: unknown): Promise<T> {
+async function call<T>(path: string, body?: unknown, method?: "POST" | "DELETE"): Promise<T> {
   const token = await getSessionAccessToken();
   if (!token) throw new Error("Phiên đăng nhập đã hết hạn.");
-  const response = await fetch(`${getApiBaseUrl()}${path}`, { method: body ? "POST" : "GET", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}), cache: "no-store" });
+  const response = await fetch(`${getApiBaseUrl()}${path}`, { method: method ?? (body ? "POST" : "GET"), headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}), cache: "no-store" });
   if (!response.ok) { const data = await response.json().catch(() => null); throw new Error(response.status === 403 ? "Bạn không có quyền phân ca." : (Array.isArray(data?.message) ? data.message.join(". ") : data?.message) || "Không xử lý được phân ca."); }
   return response.json();
 }
@@ -43,6 +43,18 @@ export async function assignmentWithdrawAction(id: string, updatedAt: string, re
     return { ok: true as const };
   } catch (error) {
     return { ok: false as const, error: error instanceof Error ? error.message : "Chưa hoàn duyệt được phiếu." };
+  }
+}
+
+export async function assignmentDeleteAction(id: string, updatedAt: string) {
+  try {
+    await call(`/shift-assignment-plans/${encodeURIComponent(id)}`, { updatedAt }, "DELETE");
+    revalidatePath("/user/attendance/shift-schedule");
+    revalidatePath("/user/attendance/shift-schedule/plans");
+    revalidatePath(`/user/attendance/shift-schedule/plans/${id}`);
+    return { ok: true as const };
+  } catch (error) {
+    return { ok: false as const, error: error instanceof Error ? error.message : "Chưa xóa được phiếu." };
   }
 }
 

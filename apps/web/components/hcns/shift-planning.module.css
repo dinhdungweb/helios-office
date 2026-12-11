@@ -320,9 +320,25 @@
   visibility: hidden;
 }
 
+.rowDelete {
+  position: absolute;
+  inset-inline-end: calc(var(--space-4) + 32px);
+  top: 50%;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  transform: translateY(-50%);
+  border-radius: var(--radius-xs);
+  background: var(--color-surface-muted);
+  visibility: hidden;
+}
+
 .planTable tbody tr:hover .rowEdit,
-.planTable tbody tr:focus-within .rowEdit { visibility: visible; }
-.planTable .planTitle { padding-inline-end: 36px; }
+.planTable tbody tr:focus-within .rowEdit,
+.planTable tbody tr:hover .rowDelete,
+.planTable tbody tr:focus-within .rowDelete { visibility: visible; }
+.planTable .planTitle { padding-inline-end: 68px; }
 
 
 .planTable thead th,

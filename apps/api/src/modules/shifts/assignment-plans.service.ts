@@ -58,6 +58,30 @@ export class AssignmentPlansService {
     });
   }
 
+  // AT-58 theo Trial: chỉ xóa được phiếu chưa duyệt. Phiếu đang áp dụng phải hoàn duyệt trước.
+  async remove(user: AuthenticatedUser, id: string, expectedUpdatedAt: string) {
+    if (!Number.isFinite(Date.parse(expectedUpdatedAt))) throw new BadRequestException("Tải lại phiếu trước khi xóa.");
+    const plan = await this.find(user, id);
+    if (plan.updatedAt.toISOString() !== expectedUpdatedAt) throw new ConflictException("Phiếu đã được thay đổi. Tải lại trang trước khi xóa.");
+    if (plan.active) throw new ConflictException("Phiếu đang áp dụng. Hãy hoàn duyệt phiếu trước khi xóa.");
+    const request = plan.approvalRequest;
+    if (request && request.status === "approved") throw new ConflictException("Phiếu đã duyệt không xóa được. Hãy hoàn duyệt phiếu trước.");
+    const successor = await this.prisma.shiftAssignmentPlan.findFirst({ where: { supersedesId: id }, select: { id: true } });
+    if (successor) throw new ConflictException("Phiếu này là bản gốc của một phiếu sửa. Xóa phiếu sửa trước.");
+    if (request && ["draft", "pending", "returned"].includes(request.status)) await this.approvals.cancelForDelete(user, request.id, plan.title);
+    await this.prisma.$transaction(async (tx) => {
+      if (plan.approvalRequestId) await tx.shiftPlanApprovalLink.deleteMany({ where: { planId: id } });
+      const removed = await tx.shiftAssignmentPlan.deleteMany({ where: { id, active: false, updatedAt: plan.updatedAt } });
+      if (!removed.count) throw new ConflictException("Phiếu đã được thay đổi. Tải lại trang trước khi xóa.");
+      await tx.auditLog.create({ data: {
+        ...this.audit.contextFields(), actorId: user.account?.employeeId ?? null, action: "shift_plan.delete", entityType: "ShiftAssignmentPlan", entityId: id,
+        beforeValue: { title: plan.title, config: plan.config as Prisma.InputJsonValue },
+        afterValue: { approvalRequestId: plan.approvalRequestId ?? null }
+      } });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    return { id, deleted: true };
+  }
+
   withdraw(user: AuthenticatedUser, id: string, updatedAt: string, reason: string) {
     if (!reason.trim() || !Number.isFinite(Date.parse(updatedAt))) throw new BadRequestException("Hãy nhập lý do và tải lại phiếu trước khi hoàn duyệt.");
     return this.approvals.withdraw(user, id, new Date(updatedAt), reason.trim());

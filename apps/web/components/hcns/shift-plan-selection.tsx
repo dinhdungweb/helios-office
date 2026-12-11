@@ -4,13 +4,14 @@ import { createContext, useContext, useRef, useEffect, useState, type ReactNode 
 import { exportCsv } from "@/lib/csv-export";
 import { Export } from "@/lib/icons";
 import ui from "@/components/attendance/timesheet.module.css";
+import { ShiftPlanBulkActions, type BulkPlan } from "./shift-plan-bulk";
 import styles from "./shift-planning.module.css";
 
 type Selection = { ids: string[]; selected: Set<string>; change: (ids: string[]) => void };
 const PlanSelection = createContext<Selection | null>(null);
 
 export function ShiftPlanSelection({ rows, headers, children }: {
-  rows: { id: string; cells: (string | number)[] }[];
+  rows: (BulkPlan & { cells: (string | number)[] })[];
   headers: string[];
   children: ReactNode;
 }) {
@@ -21,11 +22,12 @@ export function ShiftPlanSelection({ rows, headers, children }: {
   return <PlanSelection.Provider value={{ ids, selected: new Set(selected), change: setSelected }}>
     {selectedRows.length > 0 && <div className={styles.selectionBar}>
       <span role="status">Đã chọn {selectedRows.length} phiếu</span>
-      <button type="button" className={ui.action} onClick={() => exportCsv<{ id: string; cells: (string | number)[] }>({
+      <button type="button" className={ui.action} onClick={() => exportCsv<BulkPlan & { cells: (string | number)[] }>({
         filename: "phan-ca-da-chon.csv",
         rows: selectedRows,
         columns: headers.map((header, index) => ({ header, value: (row) => row.cells[index] }))
       })}><Export size={15} aria-hidden="true" />Xuất phiếu đã chọn</button>
+      <ShiftPlanBulkActions plans={selectedRows} />
       <button type="button" className={ui.action} onClick={() => setSelected([])}>Bỏ chọn</button>
     </div>}
     {children}

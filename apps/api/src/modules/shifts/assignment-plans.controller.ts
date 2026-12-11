@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Param, Post, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, Get, Param, Post, UseGuards } from "@nestjs/common";
 import { CurrentUser } from "../auth/current-user.decorator";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
@@ -10,6 +10,9 @@ import { IsObject, IsOptional, IsString, MaxLength } from "class-validator";
 class WithdrawAssignmentPlanDto {
   @IsString() @MaxLength(40) updatedAt!: string;
   @IsString() @MaxLength(500) reason!: string;
+}
+class DeleteAssignmentPlanDto {
+  @IsString() @MaxLength(40) updatedAt!: string;
 }
 class SaveAssignmentPlanDto {
   @IsString() @MaxLength(180) title!: string;
@@ -28,6 +31,10 @@ export class AssignmentPlansController {
 
   @Post(":id/withdraw") withdraw(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() body: WithdrawAssignmentPlanDto) {
     return this.plans.withdraw(user, id, body.updatedAt, body.reason);
+  }
+
+  @Delete(":id") remove(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() body: DeleteAssignmentPlanDto) {
+    return this.plans.remove(user, id, body.updatedAt);
   }
 
   @Get(":id") find(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) { return this.plans.find(user, id); }

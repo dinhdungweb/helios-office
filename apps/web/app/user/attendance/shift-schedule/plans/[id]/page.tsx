@@ -1,5 +1,6 @@
 import Link from "next/link";
 import ui from "@/components/attendance/timesheet.module.css";
+import { ShiftPlanDelete } from "@/components/hcns/shift-plan-delete";
 import { ShiftPlanWithdraw } from "@/components/hcns/shift-plan-withdraw";
 import styles from "@/components/hcns/shift-planning.module.css";
 import { StateBlock } from "@/components/ui/primitives";
@@ -11,7 +12,7 @@ import { CaretLeft, Copy, PencilSimple } from "@/lib/icons";
 import { formatDate, formatDateTime } from "@/lib/request-format";
 import { getShiftSettingsData } from "@/lib/shift-api";
 import { planColumns } from "@/lib/shift-plan";
-import { PLAN_CATEGORIES, PLAN_KINDS, PLAN_MODES, SHIFT_PLANS_PATH, SHIFT_SETUP_PERMISSION, canEditShiftPlan, shiftPlanStatus, shiftPlanSteps, type PlanApproval } from "@/lib/shift-planning";
+import { PLAN_CATEGORIES, PLAN_KINDS, PLAN_MODES, SHIFT_PLANS_PATH, SHIFT_SETUP_PERMISSION, canDeleteShiftPlan, canEditShiftPlan, shiftPlanStatus, shiftPlanSteps, type PlanApproval } from "@/lib/shift-planning";
 
 const otherOperators: Record<string, string> = {
   in: "thuộc", not_in: "không thuộc", eq: "bằng", neq: "khác", contains: "chứa",
@@ -39,7 +40,7 @@ export default async function ShiftPlanDetailPage({ params }: { params: Promise<
   )));
   const historyLabels: Record<string, string> = {
     "shift_plan.create": "Tạo phiếu", "shift_plan.update": "Cập nhật phiếu", "shift_plan.approve": "Duyệt phiếu",
-    "shift_plan.withdraw": "Hoàn duyệt", "shift_plan.restore": "Khôi phục lịch sau khi hoàn duyệt bản sửa"
+    "shift_plan.withdraw": "Hoàn duyệt", "shift_plan.delete": "Xóa phiếu", "shift_plan.restore": "Khôi phục lịch sau khi hoàn duyệt bản sửa"
   };
   const columns = planColumns(config.mode, config.from, config.to ?? "", config.cycle);
   const options = result.options;
@@ -86,6 +87,7 @@ export default async function ShiftPlanDetailPage({ params }: { params: Promise<
         </nav>
         <div className={styles.actions} role="group" aria-label="Thao tác phiếu phân ca">
           {canWithdraw && <ShiftPlanWithdraw id={plan.id} title={plan.title} updatedAt={plan.updatedAt} />}
+          {canDeleteShiftPlan(plan) && <ShiftPlanDelete id={plan.id} title={plan.title} updatedAt={plan.updatedAt} redirectToList />}
           {canEditShiftPlan(plan) && <Link className={ui.action} href={`/user/attendance/shift-schedule/new?id=${plan.id}`}><PencilSimple size={15} />Sửa phiếu</Link>}
           <Link className={ui.action} href={`/user/attendance/shift-schedule/new?copy=${plan.id}`}><Copy size={15} />Nhân bản</Link>
           <Link className={ui.action} href={SHIFT_PLANS_PATH}><CaretLeft size={15} />Danh sách</Link>

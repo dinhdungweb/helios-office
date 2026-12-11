@@ -21,7 +21,7 @@ export type PlanApproval = {
 };
 
 export type PlanRow = Pick<AssignmentConfig, "kind" | "category" | "mode"> & {
-  id: string; title: string; active: boolean; from: string; to: string | null; createdAt: string; departments: string[]; positions: string[]; jobTitles: string[]; people: string[]; creator: string | null; fileCount: number; autoAttendance: boolean | null; withdrawnAt: string | null; approvalRequest: PlanApproval | null;
+  id: string; title: string; active: boolean; from: string; to: string | null; createdAt: string; updatedAt: string; departments: string[]; positions: string[]; jobTitles: string[]; people: string[]; creator: string | null; fileCount: number; autoAttendance: boolean | null; withdrawnAt: string | null; approvalRequest: PlanApproval | null;
 };
 export type PlanList = PlanningPage<PlanRow> & { counts: Record<keyof typeof PLAN_KINDS | "all" | "pending", number> };
 
@@ -66,6 +66,11 @@ export function shiftPlanSteps(approval: PlanApproval | null) {
 
 
 export type PlanHistoryEntry = { id: string; action: string; createdAt: string; actor: string | null; reason: string | null };
+
+// AT-58 theo Trial: Xóa chỉ hiện với phiếu chưa duyệt; phiếu đang áp dụng phải hoàn duyệt trước.
+export function canDeleteShiftPlan(plan: Pick<PlanRow, "active" | "approvalRequest">) {
+  return !plan.active && plan.approvalRequest?.status !== "approved";
+}
 
 export function canEditShiftPlan(plan: Pick<PlanRow, "active" | "approvalRequest" | "withdrawnAt">) {
   return plan.active || Boolean(plan.approvalRequest && ["draft", "returned"].includes(plan.approvalRequest.status)) || Boolean(plan.withdrawnAt && !plan.approvalRequest);

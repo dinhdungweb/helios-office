@@ -8,13 +8,14 @@ import { AttendanceListLayout } from "@/components/attendance/attendance-list-la
 import { PlanningMenu } from "@/components/hcns/shift-planning-menu";
 import { FileImport, PencilSimple, Plus } from "@/lib/icons";
 import { PlanningExport } from "@/components/hcns/shift-planning-export";
+import { ShiftPlanDelete } from "@/components/hcns/shift-plan-delete";
 import ui from "@/components/attendance/timesheet.module.css";
 import { UserFrame } from "@/components/user/user-frame";
 import { StateBlock } from "@/components/ui/primitives";
 import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
 import { readShiftPlanPreference, saveShiftPlanPreference } from "@/lib/shift-plan-preferences";
 import { PLAN_COLUMNS } from "@/lib/shift-plan-columns";
-import { PLAN_KINDS, SHIFT_PLANS_PATH, SHIFT_SETUP_PERMISSION, canEditShiftPlan, shiftPlanStatus, type PlanList } from "@/lib/shift-planning";
+import { PLAN_KINDS, SHIFT_PLANS_PATH, SHIFT_SETUP_PERMISSION, canDeleteShiftPlan, canEditShiftPlan, shiftPlanStatus, type PlanList } from "@/lib/shift-planning";
 import { fetchPlanning } from "@/lib/shift-planning-api";
 
 export default async function ShiftPlansPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -85,7 +86,7 @@ export default async function ShiftPlansPage({ searchParams }: { searchParams: P
             <PlanningSettingsLink />
           </div>} />
         <ShiftPlanSelection key={query.toString()} headers={columns.map(({ label }) => label)}
-          rows={data.items.map((row) => ({ id: row.id, cells: columns.map(({ value }) => value(row)) }))}>
+          rows={data.items.map((row) => ({ id: row.id, title: row.title, updatedAt: row.updatedAt, active: row.active, deletable: canDeleteShiftPlan(row), cells: columns.map(({ value }) => value(row)) }))}>
         <div className={styles.tableArea}>
           <div className={styles.tableWrap} tabIndex={0} aria-label="Danh sách phiếu phân ca, có thể cuộn ngang">
             <table className={`${styles.table} ${styles.planTable}`} style={{ width: columns.reduce((width, column) => width + column.width, 50), minWidth: columns.reduce((width, column) => width + column.width, 50) }}>
@@ -102,6 +103,7 @@ export default async function ShiftPlansPage({ searchParams }: { searchParams: P
                   const display = value(row);
                   if (key === "title") return <th key={key} scope="row" className={styles.planTitle}><Link href={`${SHIFT_PLANS_PATH}/${row.id}` as Route} title={row.title}><span className={styles.cellText}>{row.title}</span></Link>
                     {canEditShiftPlan(row) && <Link className={styles.rowEdit} href={`/user/attendance/shift-schedule/new?id=${row.id}`} aria-label={`Sửa phiếu ${row.title}`}><PencilSimple size={15} aria-hidden="true" /></Link>}
+                    {canDeleteShiftPlan(row) && <ShiftPlanDelete id={row.id} title={row.title} updatedAt={row.updatedAt} icon />}
                   </th>;
                   return <td key={key} className={styles[key]}>{key === "active"
                     ? <span className={styles.status} data-tone={status.tone} title={status.label}>{row.active && row.approvalRequest?.status === "approved" ? "Đã duyệt" : status.label}</span>

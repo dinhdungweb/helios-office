@@ -3,10 +3,10 @@ import { AssignmentPlansService } from "./assignment-plans.service";
 const config = {kind:"individual",category:"regular",mode:"fixed",from:"2026-12-07",to:"2026-12-07",cycle:3,conditions:[],rows:[{employeeIds:["qa"],date:"2026-12-07",slots:{fixed:["a"]}}],fileIds:[]};
 function setup() {
  const saved={id:"p",active:true,title:"QA",config,scope:{level:"company"},from:new Date("2026-12-07"),to:new Date("2026-12-07"),createdById:"admin",createdAt:new Date(),updatedAt:new Date("2026-12-05")};
- const prisma={employee:{findMany:jest.fn().mockResolvedValue([{id:"qa"}])},department:{findMany:jest.fn().mockResolvedValue([{id:"dep"}])},jobPosition:{findMany:jest.fn().mockResolvedValue([{id:"pos"}])},jobTitle:{findMany:jest.fn().mockResolvedValue([])},shift:{findMany:jest.fn().mockResolvedValue([{id:"a",startMinute:480,endMinute:720}])},storedFile:{count:jest.fn().mockResolvedValue(0),findMany:jest.fn().mockResolvedValue([])},attendancePolicy:{findUnique:jest.fn().mockResolvedValue({timezone:"Asia/Ho_Chi_Minh",shiftCreateAheadDays:null,shiftEditWindowDays:null})},attendancePeriod:{findFirst:jest.fn().mockResolvedValue(null)},shiftAssignmentPlan:{findFirst:jest.fn().mockResolvedValue(null),findUnique:jest.fn().mockResolvedValue(saved),create:jest.fn().mockResolvedValue(saved),updateMany:jest.fn().mockResolvedValue({count:1}),findUniqueOrThrow:jest.fn().mockResolvedValue(saved)},auditLog:{create:jest.fn().mockResolvedValue({})},$transaction:jest.fn()};
+ const prisma={employee:{findMany:jest.fn().mockResolvedValue([{id:"qa"}])},department:{findMany:jest.fn().mockResolvedValue([{id:"dep"}])},jobPosition:{findMany:jest.fn().mockResolvedValue([{id:"pos"}])},jobTitle:{findMany:jest.fn().mockResolvedValue([])},shift:{findMany:jest.fn().mockResolvedValue([{id:"a",startMinute:480,endMinute:720}])},storedFile:{count:jest.fn().mockResolvedValue(0),findMany:jest.fn().mockResolvedValue([])},attendancePolicy:{findUnique:jest.fn().mockResolvedValue({timezone:"Asia/Ho_Chi_Minh",shiftCreateAheadDays:null,shiftEditWindowDays:null})},attendancePeriod:{findFirst:jest.fn().mockResolvedValue(null)},shiftAssignmentPlan:{findFirst:jest.fn().mockResolvedValue(null),findUnique:jest.fn().mockResolvedValue(saved),create:jest.fn().mockResolvedValue(saved),updateMany:jest.fn().mockResolvedValue({count:1}),deleteMany:jest.fn().mockResolvedValue({count:1}),findUniqueOrThrow:jest.fn().mockResolvedValue(saved)},shiftPlanApprovalLink:{deleteMany:jest.fn().mockResolvedValue({count:1})},auditLog:{create:jest.fn().mockResolvedValue({})},$transaction:jest.fn()};
  prisma.$transaction.mockImplementation(async fn=>fn(prisma));
  const scopes={resolve:jest.fn().mockResolvedValue({level:"company"}),employeeWhere:()=>({})};const recalc={request:jest.fn().mockResolvedValue(null)};const periods={assertOpen:jest.fn().mockResolvedValue(undefined)};
- const approvals={requiresApproval:jest.fn().mockResolvedValue(false),start:jest.fn().mockResolvedValue([]),dispatch:jest.fn().mockResolvedValue(undefined)};
+ const approvals={requiresApproval:jest.fn().mockResolvedValue(false),start:jest.fn().mockResolvedValue([]),dispatch:jest.fn().mockResolvedValue(undefined),cancelForDelete:jest.fn().mockResolvedValue(undefined)};
  const service=new AssignmentPlansService(prisma as never,scopes as never,{contextFields:()=>({})} as never,recalc as never,periods as never,approvals as never);
  return {prisma,scopes,recalc,approvals,service};
 }
@@ -33,4 +33,49 @@ it("holds a new plan outside the schedule until its configured workflow applies 
   expect(approvals.start).toHaveBeenCalled();
   expect(approvals.dispatch).toHaveBeenCalled();
   expect(recalc.request).not.toHaveBeenCalled();
+});
+
+describe("AT-58 xóa phiếu phân ca", () => {
+  const stale = { id: "p", active: false, title: "QA", config, scope: { level: "company" }, from: new Date("2026-12-07"), to: new Date("2026-12-07"), createdById: "admin", createdAt: new Date(), updatedAt: new Date("2026-12-05"), supersedesId: null, withdrawnAt: new Date("2026-12-06"), approvalLink: null };
+
+  function deletable() {
+    const parts = setup();
+    parts.prisma.shiftAssignmentPlan.findUnique.mockResolvedValue(stale as never);
+    parts.prisma.shiftAssignmentPlan.findFirst.mockResolvedValue(null);
+    return parts;
+  }
+
+  it("xóa phiếu chưa duyệt và ghi audit", async () => {
+    const { service, prisma } = deletable();
+    await expect(service.remove(user, "p", "2026-12-05T00:00:00.000Z")).resolves.toEqual({ id: "p", deleted: true });
+    expect(prisma.shiftAssignmentPlan.deleteMany).toHaveBeenCalledWith({ where: { id: "p", active: false, updatedAt: stale.updatedAt } });
+    expect(prisma.auditLog.create).toHaveBeenCalledWith({ data: expect.objectContaining({ action: "shift_plan.delete", entityId: "p" }) });
+  });
+
+  it("từ chối phiếu đang áp dụng và phiếu đã có bản sửa", async () => {
+    const a = deletable();
+    a.prisma.shiftAssignmentPlan.findUnique.mockResolvedValue({ ...stale, active: true } as never);
+    await expect(a.service.remove(user, "p", "2026-12-05T00:00:00.000Z")).rejects.toThrow("hoàn duyệt");
+    const b = deletable();
+    b.prisma.shiftAssignmentPlan.findFirst.mockResolvedValue({ id: "newer" } as never);
+    await expect(b.service.remove(user, "p", "2026-12-05T00:00:00.000Z")).rejects.toThrow("bản gốc");
+    expect(b.prisma.shiftAssignmentPlan.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("từ chối phiên bản cũ và hủy quy trình đang mở trước khi xóa", async () => {
+    const a = deletable();
+    a.prisma.shiftAssignmentPlan.findUnique.mockResolvedValue({ ...stale, approvalLink: { requestId: "r", request: { id: "r", status: "approved" } } } as never);
+    await expect(a.service.remove(user, "p", "2026-12-05T00:00:00.000Z")).rejects.toThrow("đã duyệt");
+    const b = deletable();
+    b.prisma.shiftAssignmentPlan.findUnique.mockResolvedValue({ ...stale, approvalLink: { requestId: "r", request: { id: "r", status: "pending" } } } as never);
+    await expect(b.service.remove(user, "p", "2026-12-05T00:00:00.000Z")).resolves.toEqual({ id: "p", deleted: true });
+    expect(b.approvals.cancelForDelete).toHaveBeenCalledWith(user, "r", "QA");
+    expect(b.prisma.shiftPlanApprovalLink.deleteMany).toHaveBeenCalledWith({ where: { planId: "p" } });
+  });
+
+  it("từ chối khi phiên bản trên màn hình đã cũ", async () => {
+    const { service, prisma } = deletable();
+    await expect(service.remove(user, "p", "2026-12-04T00:00:00.000Z")).rejects.toThrow("Tải lại");
+    expect(prisma.shiftAssignmentPlan.deleteMany).not.toHaveBeenCalled();
+  });
 });

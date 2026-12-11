@@ -59,7 +59,7 @@ export class ShiftPlanningService {
     const scope = await this.scopes.resolve(user, [ATTENDANCE_SETUP_PERMISSION]);
     const rows = await this.prisma.shiftAssignmentPlan.findMany({
       where: query.q?.trim() ? { title: { contains: query.q.trim(), mode: "insensitive" } } : {},
-      select: { id: true, title: true, active: true, from: true, to: true, createdAt: true, createdById: true, config: true, scope: true, withdrawnAt: true, approvalLink: { select: { request: { select: planApprovalSelect } } } }
+      select: { id: true, title: true, active: true, from: true, to: true, createdAt: true, updatedAt: true, createdById: true, config: true, scope: true, withdrawnAt: true, approvalLink: { select: { request: { select: planApprovalSelect } } } }
     });
     const visible = rows.flatMap(({ config: value, scope: savedScope, approvalLink, ...row }) => {
       if (!savedScope || !planScopeContains(scope, savedScope as unknown as typeof scope)) return [];
