@@ -2496,7 +2496,17 @@ model AttendanceTemplate {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
   periods         AttendanceTemplatePeriod[]
+  accessRestrictions AttendanceTemplateAccessRestriction[]
   @@index([active, effectiveFrom])
+}
+
+// AT-26: membership derived from salary requires a current company salary grant.
+// A relation keeps the existing template scalar schema and encrypted criteria intact.
+model AttendanceTemplateAccessRestriction {
+  templateId String
+  template AttendanceTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  kind String
+  @@id([templateId, kind])
 }
 
 // AT-26/27: a template cycle can span calendar months. Closing one template

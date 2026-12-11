@@ -1,0 +1,11 @@
+import type {PrismaService} from "../../common/prisma/prisma.service";
+
+// Trial's salary-change predicate uses the effective date of the current
+// profile, not the last edit timestamp or a future salary already entered.
+export async function employeeSalaryEffectiveDates(prisma:PrismaService,employeeIds:string[],today:string){
+ if(!employeeIds.length)return [];
+ const day=new Date(today+"T00:00:00.000Z");
+ const rows=await prisma.salaryProfile.findMany({where:{employeeId:{in:employeeIds},effectiveFrom:{lte:day},OR:[{effectiveTo:null},{effectiveTo:{gte:day}}]},select:{employeeId:true,effectiveFrom:true},orderBy:[{effectiveFrom:"desc"},{createdAt:"desc"},{id:"desc"}]});
+ const seen=new Set<string>();
+ return rows.filter(row=>{if(seen.has(row.employeeId))return false;seen.add(row.employeeId);return true;});
+}

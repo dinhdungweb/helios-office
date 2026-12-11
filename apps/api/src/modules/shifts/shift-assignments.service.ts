@@ -1,3 +1,4 @@
+import {canReadSalaryFieldFilters} from "../employee-fields/employee-salary-filter-access";
 import {canReadEmployeeCustomFields} from "../employee-fields/employee-field-access";
 import {Inject} from "@nestjs/common";
 import {EmployeeFieldsService} from "../employee-fields/employee-fields.service";
@@ -61,7 +62,7 @@ export class ShiftAssignmentsService {
     const to = parseCalendarDate(query.to);
 
     const template = query.templateId ? await this.prisma.attendanceTemplate.findFirst({
-      where: { AND: [{ id: query.templateId, active: true }, visibleAttendanceTemplates(user,await canReadTemplateHrFilters(this.dataScope,user),await canReadEmployeeCustomFields(this.dataScope,user))] }
+      where: { AND: [{ id: query.templateId, active: true }, visibleAttendanceTemplates(user,await canReadTemplateHrFilters(this.dataScope,user),await canReadEmployeeCustomFields(this.dataScope,user),await canReadSalaryFieldFilters(this.dataScope,user))] }
     }) : null;
     if (query.templateId && !template) throw new NotFoundException("Mẫu bảng công không tồn tại hoặc bạn không có quyền xem.");
     const templateWhere: Prisma.EmployeeWhereInput[] = template ? [

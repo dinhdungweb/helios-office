@@ -1,3 +1,7 @@
+import {visibleAttendanceTemplates} from "./attendance-template-access";
+import {canReadTemplateHrFilters} from "./attendance-template-hr-filters";
+import {canReadEmployeeCustomFields} from "../employee-fields/employee-field-access";
+import {canReadSalaryFieldFilters} from "../employee-fields/employee-salary-filter-access";
 import {Inject,Optional} from "@nestjs/common";
 import {EmployeeFieldsService} from "../employee-fields/employee-fields.service";
 import {loadTemplateSubjects} from "./attendance-template-filter-facts";
@@ -97,7 +101,7 @@ export class AttendanceReportsService {
     let templateWhere: Prisma.EmployeeWhereInput = {};
     if (definition.board && query.templateId) {
       const template = await this.prisma.attendanceTemplate.findFirst({
-        where: { AND: [{ id: query.templateId, active: true }, user.account?.adminRole === "system_admin" ? {} : { OR: [{ createdById: user.account?.id ?? "" }, { viewerIds: { has: user.account?.employeeId ?? "" } }] }] }
+        where: { AND: [{ id: query.templateId, active: true }, visibleAttendanceTemplates(user,await canReadTemplateHrFilters(this.scopes,user),await canReadEmployeeCustomFields(this.scopes,user),await canReadSalaryFieldFilters(this.scopes,user))] }
       });
       if (!template) throw new NotFoundException("Không tìm thấy bảng chấm công.");
       templateWhere = await loadTemplateSubjects(this.prisma,template, from, to,undefined,this.customFields);

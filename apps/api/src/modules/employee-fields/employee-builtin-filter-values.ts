@@ -2,6 +2,8 @@ import type {PrismaService} from "../../common/prisma/prisma.service";
 import type {PiiCipherService} from "../../common/pii/pii-cipher.service";
 import {RECORD_PII_FIELDS} from "../employee-records/employee-records.service";
 import {employeeBuiltinCatalog,type EmployeeBuiltinFilterKey} from "./employee-builtin-filters";
+import {employeeSalaryEffectiveDates} from "./employee-salary-effective-dates";
+import {companyDay} from "../approvals/engine/company-day";
 import {employeeProfileAuthors} from "./employee-profile-authors";
 
 export type EmployeeBuiltinValues=Map<string,Partial<Record<EmployeeBuiltinFilterKey,string[]>>>;
@@ -10,7 +12,7 @@ const date=(value:Date|null)=>value?.toISOString().slice(0,10)??null;
 // This is an internal facts reader. Attendance visibility checks are mandatory
 // at its callers; a personal projection always supplies its single employee ID.
 // Select encrypted numbers only when that particular predicate requests them.
-export async function loadEmployeeBuiltinValues(prisma:PrismaService,pii:PiiCipherService,requested:EmployeeBuiltinFilterKey[],candidateIds?:string[]):Promise<EmployeeBuiltinValues>{
+export async function loadEmployeeBuiltinValues(prisma:PrismaService,pii:PiiCipherService,requested:EmployeeBuiltinFilterKey[],candidateIds?:string[],today=companyDay().toISOString().slice(0,10)):Promise<EmployeeBuiltinValues>{
  const keys=new Set(requested),has=(key:EmployeeBuiltinFilterKey)=>keys.has(key);
  const people=await prisma.employee.findMany({where:candidateIds?{id:{in:candidateIds}}:{},select:{id:true,taxCode:has("taxCode"),userAccountId:has("linkedAccount")}});
  const ids=people.map(person=>person.id),result:EmployeeBuiltinValues=new Map(ids.map(id=>[id,{}]));
@@ -27,13 +29,14 @@ export async function loadEmployeeBuiltinValues(prisma:PrismaService,pii:PiiCiph
  const passport=["passportNumber","passportIssuedOn","passportExpiresOn","passportIssuedPlace","passportType"].some(key=>keys.has(key as EmployeeBuiltinFilterKey));
  const bank=["bankNumber","bankAccountName","bankName"].some(key=>keys.has(key as EmployeeBuiltinFilterKey));
  const imageFields=[...(has("nationalIdFrontImage")?["identityFrontImage"]:[]),...(has("nationalIdBackImage")?["identityBackImage"]:[])];
- const [documents,banks,education,attachments,images,authors]=await Promise.all([
+ const [documents,banks,education,attachments,images,authors,salaries]=await Promise.all([
   national||passport?prisma.employeeIdentityDocument.findMany({where:{employeeId:{in:ids},kind:{in:[...(national?["national_id"]:[]),...(passport?["passport"]:[])]}},select:{employeeId:true,kind:true,number:has("nationalId")||has("passportNumber"),issuedDate:has("nationalIdIssuedOn")||has("passportIssuedOn"),issuedPlace:has("nationalIdIssuedPlace")||has("passportIssuedPlace"),expiryDate:has("passportExpiresOn"),subType:has("passportType"),frontFileId:has("nationalIdFrontImage"),backFileId:has("nationalIdBackImage")},orderBy:[{createdAt:"asc"},{id:"asc"}]}):[],
   bank?prisma.employeeBankAccount.findMany({where:{employeeId:{in:ids}},select:{employeeId:true,accountNumber:has("bankNumber"),accountName:has("bankAccountName"),bankName:has("bankName")},orderBy:[{isPrimary:"desc"},{createdAt:"asc"},{id:"asc"}]}):[],
   has("educationInstitution")?prisma.employeeQualification.findMany({where:{employeeId:{in:ids},kind:"education"},select:{employeeId:true,institution:true}}):[],
   has("attachmentCount")?prisma.employeeDocument.groupBy({by:["employeeId"],where:{employeeId:{in:ids}},_count:{_all:true}}):[],
   imageFields.length?prisma.employeeDocument.findMany({where:{employeeId:{in:ids},fieldName:{in:imageFields}},select:{employeeId:true,fieldName:true}}):[],
-  employeeProfileAuthors(prisma,ids,has("profileCreatedBy"),has("profileUpdatedBy"))
+  employeeProfileAuthors(prisma,ids,has("profileCreatedBy"),has("profileUpdatedBy")),
+  has("salaryEffectiveDate")?employeeSalaryEffectiveDates(prisma,ids,today):[]
  ]);
  // Identity forms list every stored document of each kind; the corresponding
  // scalar filter matches any document, with negative operators excluding all.
@@ -59,6 +62,7 @@ export async function loadEmployeeBuiltinValues(prisma:PrismaService,pii:PiiCiph
   if(has("bankAccountName"))add(row.employeeId,"bankAccountName",row.accountName);
   if(has("bankName"))add(row.employeeId,"bankName",row.bankName);
  }
+ for(const row of salaries)add(row.employeeId,"salaryEffectiveDate",date(row.effectiveFrom));
  for(const row of education)add(row.employeeId,"educationInstitution",row.institution);
  for(const row of authors.creators)add(row.entityId,"profileCreatedBy",row.actorAccountId);
  for(const row of authors.updaters)add(row.entityId,"profileUpdatedBy",row.actorAccountId);

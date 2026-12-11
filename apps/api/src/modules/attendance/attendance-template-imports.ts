@@ -1,3 +1,4 @@
+import {canReadSalaryFieldFilters} from "../employee-fields/employee-salary-filter-access";
 import {canReadEmployeeCustomFields} from "../employee-fields/employee-field-access";
 import {Inject,Optional} from "@nestjs/common";
 import {EmployeeFieldsService} from "../employee-fields/employee-fields.service";
@@ -80,7 +81,7 @@ export class AttendanceTemplateImports implements OnApplicationBootstrap{
   const grants=await this.scopes.grantsFor(accountId,WORKDAY_IMPORT_PERMISSIONS);
   if(!account||account.accountStatus!=="active"||!grants.length)throw new ForbiddenException("Tài khoản không còn quyền import công.");
   const actor={sub:account.id,roles:[],claims:{},account:{...account,employeeId:account.employee?.id??null,email:"",displayName:"",effectivePermissionKeys:grants.map(grant=>grant.key)}} satisfies AuthenticatedUser;
-  const template=await this.prisma.attendanceTemplate.findFirst({where:{AND:[{id,active:true},visibleAttendanceTemplates(actor,await canReadTemplateHrFilters(this.scopes,actor),await canReadEmployeeCustomFields(this.scopes,actor))]}});
+  const template=await this.prisma.attendanceTemplate.findFirst({where:{AND:[{id,active:true},visibleAttendanceTemplates(actor,await canReadTemplateHrFilters(this.scopes,actor),await canReadEmployeeCustomFields(this.scopes,actor),await canReadSalaryFieldFilters(this.scopes,actor))]}});
   if(!template||account.adminRole!=="system_admin"&&template.createdById!==account.id)throw new ForbiddenException("Không có quyền import vào mẫu bảng công này.");
   if(original&&template.updatedAt.toISOString()!==original.version)throw new ConflictException("Cấu hình mẫu vừa thay đổi. Kiểm tra lại file trước khi import.");
   const {from,to}=attendanceTemplateBounds(month,template);

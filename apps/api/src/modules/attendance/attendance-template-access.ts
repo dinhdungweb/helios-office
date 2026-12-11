@@ -3,10 +3,10 @@ import type { PrismaService } from "../../common/prisma/prisma.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { parseTemplateViewerRules, templateViewerDepartmentIds } from "./attendance-template-columns";
 
-export function visibleAttendanceTemplates(user: AuthenticatedUser,hrAccess=false,customAccess=false): Prisma.AttendanceTemplateWhereInput {
+export function visibleAttendanceTemplates(user: AuthenticatedUser,hrAccess=false,customAccess=false,salaryAccess=false): Prisma.AttendanceTemplateWhereInput {
   if (user.account?.adminRole === "system_admin") return {};
   const visible={ OR: [{ createdById: user.account?.id ?? "" }, { viewerIds: { has: user.account?.employeeId ?? "" } }] };
-  return {AND:[visible,...(hrAccess?[]:[{hrFilters:false}]),...(customAccess?[]:[{customFilters:false}])]};
+  return {AND:[visible,...(hrAccess?[]:[{hrFilters:false}]),...(customAccess?[]:[{customFilters:false}]),...(!salaryAccess&&customAccess?[{accessRestrictions:{none:{kind:"salary"}}}]:[])]};
 }
 
 export async function attendanceTemplateViewerWhere(
