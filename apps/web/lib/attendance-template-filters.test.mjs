@@ -9,7 +9,8 @@ const person={id:"sample",code:"HL-002",fullName:"QA Nhân sự",department:{id:
 const match=(field,operator,ids)=>matchTemplateFilter(person,{field,operator,ids},"2026-12-10");
 test("attendance filter menu includes safe HR metadata and the appropriate operators",()=>{
  assert.equal(TEMPLATE_FILTER_FIELDS.length,57);
- assert.deepEqual(Object.fromEntries(TEMPLATE_FILTER_FIELDS.map(f=>[f.value,f.kind])),API_FIELDS);
+ const {customField,...builtins}=API_FIELDS;assert.equal(customField,"custom");
+ assert.deepEqual(Object.fromEntries(TEMPLATE_FILTER_FIELDS.map(f=>[f.value,f.kind])),builtins);
  for(const field of TEMPLATE_FILTER_FIELDS) for(const operator of filterOperators(field.value)){
    const ids=["empty","notEmpty"].includes(operator.value)?[]:field.kind==="catalog"?[field.value==="status"?"active":"sample"]:field.kind==="text"?["sample"]:field.kind==="relativeDate"?["startDate","-","0"]:field.kind==="number"?(operator.value==="between"?["2","10"]:["0.1"]):operator.value==="between"?["2026-12-01","2026-12-02"]:["eq","before","after"].includes(operator.value)?["2026-12-01"]:[];
    assert.equal(validTemplateFilter({field:field.value,operator:operator.value,ids}),true,`${field.value}/${operator.value}`);
@@ -100,4 +101,14 @@ test("current day reference/offset matches the API, including HR references and 
  const blank=rosterFilterResult([person],[{conditions:[{field:"currentDate",operator:"gte",ids:["","-","0"]}]}]);assert.equal(blank.active,false);
  const incomplete=rosterFilterResult([person],[{conditions:[{field:"currentDate",operator:"gte",ids:["startDate","-",""]}]}]);assert.equal(incomplete.ready,false);
  const sourceTypes=Object.fromEntries(TEMPLATE_FILTER_FIELDS.map(f=>[f.value,f.kind]));assert.equal(sourceTypes.hrHeight,"text");assert.equal(sourceTypes.hrHeartRate,"text");assert.equal(sourceTypes.hrSkillCoefficient,"number");
+});
+
+test("registered custom fields are never matched against attendance option profile values",()=>{
+ const ref="11111111-1111-4111-8111-111111111111";
+ assert.equal(TEMPLATE_FILTER_FIELDS.some(field=>field.value==="customField"),false);
+ assert.equal(validTemplateFilter({field:"customField",operator:"eq",ids:["profileData.bankAccountNumber","123"]}),false);
+ assert.deepEqual(rosterFilterResult([person],[{conditions:[{field:"customField",operator:"eq",ids:[ref]}]}]).ids,[]);
+ const {activeRosterConditions}=require("./attendance-template-roster.ts");
+ assert.deepEqual(activeRosterConditions([{conditions:[{field:"customField",operator:"eq",ids:[ref]}]}]),[]);
+ assert.equal(activeRosterConditions([{conditions:[{field:"customField",operator:"empty",ids:[ref]}]}]).length,1);
 });

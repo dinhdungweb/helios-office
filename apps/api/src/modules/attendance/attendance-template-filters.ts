@@ -6,7 +6,7 @@ const HR_FILTER_KINDS=Object.fromEntries(Object.entries(TEMPLATE_HR_FILTERS).map
 
 // Only attendance-relevant, non-secret fields with an actual HR data source.
 export const TEMPLATE_FILTER_FIELDS = {
-  ...HR_FILTER_KINDS,currentDate:"relativeDate",
+  ...HR_FILTER_KINDS,customField:"custom",currentDate:"relativeDate",
   id:"text",code:"text",attendanceCode:"text",fullName:"text",department:"catalog",businessUnit:"catalog",departmentType:"catalog",position:"catalog",jobTitle:"catalog",jobLevel:"catalog",manager:"catalog",status:"catalog",employeeType:"catalog",startDate:"date",tenureYears:"number",officialStartDate:"date",endDate:"date",createdAt:"date",updatedAt:"date",secondaryDepartment:"catalog",secondaryPosition:"catalog",contractType:"catalog",workMode:"catalog",workplace:"catalog",accountId:"text",accountCreatedAt:"date"
 } as const;
 export type TemplateFilterField=keyof typeof TEMPLATE_FILTER_FIELDS;
@@ -34,7 +34,11 @@ export function validTemplateFilter(raw:unknown):raw is TemplateFilterCondition 
   const c=raw as TemplateFilterCondition;
   if(!Object.hasOwn(TEMPLATE_FILTER_FIELDS,c.field)||!Array.isArray(c.ids)||c.ids.length>500||c.ids.some(v=>typeof v!=="string"||!v.trim()||v.length>200))return false;
   const kind=TEMPLATE_FILTER_FIELDS[c.field];
-  if(kind==="relativeDate")return ["gte","lte","gt","lt","eq"].includes(c.operator)&&c.ids.length===3&&Object.hasOwn(TEMPLATE_FILTER_FIELDS,c.ids[0])&&TEMPLATE_FILTER_FIELDS[c.ids[0] as TemplateFilterField]==="date"&&["+","-"].includes(c.ids[1])&&/^\d+$/.test(c.ids[2])&&Number(c.ids[2])<=36500;
+  const customRef=(value:string)=>/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}(?:\/[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})?$/i.test(value);
+  // Syntactic validation only. Registered type/options are checked by the
+  // employee-field service before saving or evaluating membership.
+  if(kind==="custom")return customRef(c.ids[0]??"")&&([...EMPTY_OPS,...DATE_RELATIVE_OPS].includes(c.operator as typeof DATE_RELATIVE_OPS[number])?c.ids.length===1:TEMPLATE_FILTER_OPERATORS.includes(c.operator)&&c.ids.length>1);
+  if(kind==="relativeDate")return ["gte","lte","gt","lt","eq"].includes(c.operator)&&c.ids.length===3&&(Object.hasOwn(TEMPLATE_FILTER_FIELDS,c.ids[0])&&TEMPLATE_FILTER_FIELDS[c.ids[0] as TemplateFilterField]==="date"||c.ids[0].startsWith("custom:")&&customRef(c.ids[0].slice(7)))&&["+","-"].includes(c.ids[1])&&/^\d+$/.test(c.ids[2])&&Number(c.ids[2])<=36500;
   if((EMPTY_OPS as readonly string[]).includes(c.operator))return c.ids.length===0;
   if(kind==="catalog")return (CATALOG_OPS as readonly string[]).includes(c.operator)&&c.ids.length>0&&(c.field!=="status"||c.ids.every(id=>(TEMPLATE_FILTER_STATUSES as readonly string[]).includes(id)));
   if(kind==="text")return (TEXT_OPS as readonly string[]).includes(c.operator)&&c.ids.length===1;
@@ -65,7 +69,7 @@ export function templateFilterDateRange(condition:TemplateFilterCondition,today=
 export function templateFilterWhere(c:TemplateFilterCondition,period?:{from:string;to:string}):Prisma.EmployeeWhereInput {
   const field=c.field,kind=TEMPLATE_FILTER_FIELDS[field];
   // These need effective contract/role/account facts. A caller without that context fails closed.
-  if(isTemplateHrField(field)||field==="currentDate"||["secondaryDepartment","secondaryPosition","contractType","workMode","workplace","accountId","accountCreatedAt","tenureYears"].includes(field))return {id:{in:[]}};
+  if(isTemplateHrField(field)||field==="currentDate"||field==="customField"||["secondaryDepartment","secondaryPosition","contractType","workMode","workplace","accountId","accountCreatedAt","tenureYears"].includes(field))return {id:{in:[]}};
   if(c.operator==="empty"||c.operator==="notEmpty"){const empty=templateFilterEmptyWhere(field);return c.operator==="empty"?empty:{NOT:empty};}
   if(kind==="date"){
     const {from,to}=templateFilterDateRange(c);

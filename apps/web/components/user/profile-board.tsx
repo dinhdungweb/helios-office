@@ -38,6 +38,7 @@ import { EmployeeDocumentsPanel } from "@/components/user/employee-documents-pan
 import { EmployeeAuditHistory } from "@/components/user/employee-audit-history";
 import type { EmployeeAuditResult } from "@/lib/employee-audit-api";
 import { EmployeeRecordsPanels } from "@/components/user/employee-records-panels";
+import { EmployeeCustomFieldsPanel } from "@/components/user/employee-custom-fields-panel";
 import { EmployeeRewardsPanel } from "@/components/user/employee-rewards-panel";
 import { EmployeeDisciplinesPanel } from "@/components/user/employee-disciplines-panel";
 import { EmployeeWelfarePanel } from "@/components/user/employee-welfare-panel";
@@ -1690,6 +1691,7 @@ function ProfileOverviewContent({ employee, rewards, disciplines }: {
         <FinancePanel employee={employee} />
         {employee && rewards ? <EmployeeRewardsPanel key={employee.id} employeeId={employee.id} employeeName={employee.fullName} result={rewards} /> : <DisciplinePanel employee={employee} />}
         {employee && disciplines ? <EmployeeDisciplinesPanel key={`discipline-${employee.id}`} employeeId={employee.id} employeeName={employee.fullName} result={disciplines} /> : null}
+        {employee ? <EmployeeCustomFieldsPanel key={`custom-${employee.id}`} employeeId={employee.id} /> : null}
         <AssetPanel employee={employee} />
       </div>
     </section>

@@ -1,3 +1,5 @@
+import {Inject,Optional} from "@nestjs/common";
+import {EmployeeFieldsService} from "../employee-fields/employee-fields.service";
 import {loadTemplateSubjects} from "./attendance-template-filter-facts";
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
@@ -24,6 +26,7 @@ const PAGED_BY_PERSON = new Set<AttendanceReportKey>(["work-time", "overtime-tot
 
 @Injectable()
 export class AttendanceReportsService {
+ @Optional() @Inject(EmployeeFieldsService) private readonly customFields?:EmployeeFieldsService;
   constructor(
     private readonly prisma: PrismaService,
     private readonly scopes: DataScopeService,
@@ -97,7 +100,7 @@ export class AttendanceReportsService {
         where: { AND: [{ id: query.templateId, active: true }, user.account?.adminRole === "system_admin" ? {} : { OR: [{ createdById: user.account?.id ?? "" }, { viewerIds: { has: user.account?.employeeId ?? "" } }] }] }
       });
       if (!template) throw new NotFoundException("Không tìm thấy bảng chấm công.");
-      templateWhere = await loadTemplateSubjects(this.prisma,template, from, to);
+      templateWhere = await loadTemplateSubjects(this.prisma,template, from, to,undefined,this.customFields);
     }
     const where: Prisma.EmployeeWhereInput = { AND: [
       this.scopes.employeeWhere(scope),

@@ -1,3 +1,5 @@
+import {Inject,Optional} from "@nestjs/common";
+import {EmployeeFieldsService} from "../employee-fields/employee-fields.service";
 import {cleanTemplateNote} from "./attendance-template-note";
 import {loadTemplateSubjects} from "./attendance-template-filter-facts";
 import {BadRequestException,ConflictException,ForbiddenException,Injectable} from "@nestjs/common";
@@ -23,6 +25,7 @@ export function templatePeriodState(row:AttendanceTemplatePeriod|null){
 
 @Injectable()
 export class AttendanceTemplatePeriodService{
+ @Optional() @Inject(EmployeeFieldsService) private readonly customFields?:EmployeeFieldsService;
   constructor(private readonly prisma:PrismaService,private readonly templates:AttendanceTemplateService,private readonly scopes:DataScopeService,private readonly audit:AuditService){}
 
   async report(user:AuthenticatedUser,id:string,query:AttendanceTemplateReportDto){
@@ -60,7 +63,7 @@ export class AttendanceTemplatePeriodService{
     if(Boolean(current)===closing)return templatePeriodState(before);
     const scope=await this.scopes.resolve(user,[TEMPLATE_LOCK_PERMISSION]);
     const readScope=await this.scopes.resolve(user,ATTENDANCE_READ_PERMISSIONS);
-    const members=closing?await this.prisma.employee.findMany({where:{AND:[await loadTemplateSubjects(this.prisma,template,from,to),{startDate:{lte:new Date(to)}},{OR:[{endDate:null},{endDate:{gte:new Date(from)}}]}]},select:{id:true}}):before?.employeeIds.map(employeeId=>({id:employeeId}))??[];
+    const members=closing?await this.prisma.employee.findMany({where:{AND:[await loadTemplateSubjects(this.prisma,template,from,to,undefined,this.customFields),{startDate:{lte:new Date(to)}},{OR:[{endDate:null},{endDate:{gte:new Date(from)}}]}]},select:{id:true}}):before?.employeeIds.map(employeeId=>({id:employeeId}))??[];
     const ids=members.map(person=>person.id);
     const allowed=await this.prisma.employee.count({where:{AND:[{id:{in:ids}},this.scopes.employeeWhere(scope),this.scopes.employeeWhere(readScope)]}});
     if(allowed!==ids.length)throw new ForbiddenException("Mẫu có nhân sự ngoài phạm vi chốt kỳ. Không thể chốt một phần bảng công.");
@@ -78,6 +81,7 @@ export class AttendanceTemplatePeriodService{
       for(let page=2;page<=first.pageCount;page++)rows.push(...(await this.templates.report(user,id,{month:input.month,page,limit:MAX_PAGE_SIZE},true)).items);
       const returned=new Set(rows.map(row=>row.employee.id));
       if(ids.some(employeeId=>!returned.has(employeeId)))throw new ForbiddenException("Chưa đọc được đầy đủ nhân sự của bảng công để chốt.");
+      if(returned.size!==ids.length||[...returned].some(employeeId=>!ids.includes(employeeId)))throw new ConflictException("Đối tượng bảng công vừa thay đổi. Kiểm tra lại danh sách trước khi chốt.");
       if(rows.some(row=>row.formulaIssues.length))throw new ConflictException("Bảng công còn lỗi công thức hoặc thiếu nguồn dữ liệu. Sửa lỗi trước khi chốt.");
       await this.assertNoPending(ids,from,to);
       if(frozenRevision!==await this.revision(ids,from,to))throw new ConflictException("Dữ liệu vừa thay đổi. Đối chiếu bảng công rồi chốt lại.");

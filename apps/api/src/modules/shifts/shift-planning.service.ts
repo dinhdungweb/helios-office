@@ -1,3 +1,4 @@
+import {canReadEmployeeCustomFields} from "../employee-fields/employee-field-access";
 import {canReadTemplateHrFilters} from "../attendance/attendance-template-hr-filters";
 import { visibleAttendanceTemplates } from "../attendance/attendance-template-access";
 import { Injectable } from "@nestjs/common";
@@ -50,7 +51,7 @@ export class ShiftPlanningService {
 
   async templates(user: AuthenticatedUser) {
     return this.prisma.attendanceTemplate.findMany({
-      where: { AND: [{ active: true }, visibleAttendanceTemplates(user,await canReadTemplateHrFilters(this.scopes,user))] },
+      where: { AND: [{ active: true }, visibleAttendanceTemplates(user,await canReadTemplateHrFilters(this.scopes,user),await canReadEmployeeCustomFields(this.scopes,user))] },
       select: { id: true, name: true },
       orderBy: [{ name: "asc" }, { id: "asc" }]
     });

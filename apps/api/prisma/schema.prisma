@@ -360,6 +360,7 @@ model Employee {
   directReports             Employee[]                   @relation("EmployeeManager")
   contracts                 Contract[]
   documents                 EmployeeDocument[]
+  customFieldValues         EmployeeCustomFieldValue[]
   identityDocuments         EmployeeIdentityDocument[]
   bankAccounts              EmployeeBankAccount[]
   relatives                 EmployeeRelative[]
@@ -2479,6 +2480,7 @@ model AttendanceTemplate {
   formulaRows Json @default("[]")
   standardRules Json @default("[]")
   criteriaGroups Json @default("[]")
+  customFilters Boolean @default(false)
   hrFilters Boolean @default(false)
   splitMode String @default("none")
   splitModes String[] @default([])
@@ -2554,4 +2556,35 @@ model EmployeeRoleSalaryLine {
 
   @@index([roleSalaryId])
   @@index([componentId])
+}
+
+// HR-35: definitions and values are encrypted independently; IDs are stable through rename/archive.
+model EmployeeField {
+  id           String   @id @default(uuid())
+  name         String
+  type         String
+  active       Boolean  @default(true)
+  sortOrder    Int      @default(0)
+  version      Int      @default(1)
+  definition   String
+  createdById  String
+  updatedById  String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  values       EmployeeCustomFieldValue[]
+
+  @@index([active, sortOrder])
+}
+
+model EmployeeCustomFieldValue {
+  employeeId String
+  fieldId    String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  field      EmployeeField @relation(fields: [fieldId], references: [id], onDelete: Restrict)
+  value      String
+  version    Int @default(1)
+  updatedAt  DateTime @updatedAt
+
+  @@id([employeeId, fieldId])
+  @@index([fieldId])
 }

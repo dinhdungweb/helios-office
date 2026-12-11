@@ -15,19 +15,39 @@ import {AssignmentMultiSelect} from "@/components/hcns/assignment-multi-select";
 import {FormMonthPicker} from "@/components/ui/form-month-picker";
 import {FormDatePicker,FormSelect,FormSwitch} from "@/components/ui/form-controls";
 import {completeTemplateFormulaRows,type AttendanceTemplateDraft} from "@/lib/attendance-template-draft";
-import {saveAttendanceTemplate} from "@/lib/attendance-template-actions";
+import {previewAttendanceTemplatePeople,saveAttendanceTemplate} from "@/lib/attendance-template-actions";
 import type {AttendanceTemplate,TemplateList,TemplateOptions,TemplatePerson,TemplateFormulaRow,TemplateConditionGroup,TemplateCatalogs} from "@/lib/attendance-template-types";
 import styles from "./attendance-subreport.module.css";
 import editorStyles from "./attendance-template.module.css";
 const legacyFormulaRows=(shift="0",overtime="0"):TemplateFormulaRow[]=>[{scope:"SHIFTS",kind:"formula",key:"CAL_MEALDAY",label:"Công ăn",expression:shift,result:"number",personal:false,company:false,description:""},{scope:"OVERTIMES",kind:"formula",key:"CAL_MEALDAY",label:"Công ăn",expression:overtime,result:"number",personal:false,company:false,description:""}];
 const blank=():AttendanceTemplateDraft=>({criteriaGroups:[{conditions:[emptyCondition("department"),emptyCondition("position"),emptyCondition("jobTitle")]}],splitModes:[],displayMode:"default",overtimeAnnualLimit:null,reportNote:"",standardRules:[],formulaRows:[],name:"",active:true,fromDay:"",toDay:"",endNextMonth:true,effectiveFrom:"",effectiveTo:null,subjectMode:"",matchMode:"and",employeeIds:[],departmentIds:[],positionIds:[],jobTitleIds:[],viewerIds:[],viewerRules:[],displayColumns:[],includeSecondary:false,calculationFrom:null,mealShiftFormula:"0",mealOvertimeFormula:"0",description:""});
-function TemplateRoster({people,value,change,catalogs,fields}:{people:TemplatePerson[];value:string[];change:(v:string[])=>void;catalogs?:TemplateCatalogs;fields?:TemplateOptions["filterFields"]}){
+function TemplateRoster({people,value,change,catalogs,fields,customFields,onBusyChange}:{people:TemplatePerson[];value:string[];change:(v:string[])=>void;catalogs?:TemplateCatalogs;fields?:TemplateOptions["filterFields"];customFields?:TemplateOptions["customFields"];onBusyChange:(busy:boolean)=>void}){
   const [groups,setGroups]=useState<TemplateConditionGroup[]>([{conditions:[emptyCondition("department"),emptyCondition("position")]}]);
   const [blankRows,setBlankRows]=useState(0);
   const appliedSignature=useRef("[]");
+  const previewSequence=useRef(0),previewTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+  const [remote,setRemote]=useState<{pending:boolean;count?:number;error?:string}>({pending:false});
+  useEffect(()=>{onBusyChange(remote.pending||Boolean(remote.error));return()=>onBusyChange(false);},[remote.pending,remote.error,onBusyChange]);
+  useEffect(()=>()=>{previewSequence.current++;if(previewTimer.current)clearTimeout(previewTimer.current);},[]);
   const result=rosterFilterResult(people,groups);
   const updateGroups=(next:TemplateConditionGroup[])=>{
     setGroups(next);
+    const sequence=++previewSequence.current;if(previewTimer.current)clearTimeout(previewTimer.current);
+    const custom=next.some(group=>group.conditions.some(condition=>condition.field==="customField"||condition.field==="currentDate"&&condition.ids[0]?.startsWith("custom:")));
+    if(custom){
+      const active=compactConditionGroups(next),signature=JSON.stringify(active);
+      if(next.some(group=>group.conditions.some(condition=>condition.field==="customField"&&!["empty","notEmpty","past","today","future","previous_week","current_week","next_week","previous_month","current_month","next_month","previous_year","current_year","next_year"].includes(condition.operator)&&!condition.ids.slice(1).some(value=>value.trim())))){setRemote({pending:false,error:"Nhập đầy đủ giá trị lọc nhân sự."});return;}
+      setRemote({pending:true});
+      previewTimer.current=setTimeout(async()=>{
+        const response=await previewAttendanceTemplatePeople(active);
+        if(sequence!==previewSequence.current)return;
+        if(!response.ok){setRemote({pending:false,error:response.error});return;}
+        setRemote({pending:false,count:response.data.ids.length});
+        if(appliedSignature.current!==signature){appliedSignature.current=signature;change(response.data.ids);setBlankRows(0);}
+      },250);
+      return;
+    }
+    setRemote({pending:false});
     const nextResult=rosterFilterResult(people,next);
     const replacement=replaceRosterOnFilter(appliedSignature.current,nextResult);
     if(replacement!==null){appliedSignature.current=nextResult.signature;change(replacement);setBlankRows(0);}
@@ -35,7 +55,7 @@ function TemplateRoster({people,value,change,catalogs,fields}:{people:TemplatePe
   const byId=new Map(people.map(p=>[p.id,p]));
   const blankCount=Math.max(blankRows,value.length?0:1);
   const personOptions=(current?:string)=>people.filter(p=>p.id===current||!value.includes(p.id)).map(p=>({value:p.id,label:p.fullName,description:`${p.code} · ${p.department.name}`}));
-  return <><div className={editorStyles.rosterFilter}><TemplateConditions fields={fields} catalogs={catalogs} people={people} value={groups} onChange={updateGroups} label="Chọn bộ lọc lấy ra danh sách nhân sự"/>{result.active&&<p className={editorStyles.rosterCount} role="status">{result.ready?`Tìm thấy ${result.ids.length} nhân sự`:"Nhập đầy đủ giá trị và khoảng lọc nhân sự."}</p>}</div>
+  return <><div className={editorStyles.rosterFilter}><TemplateConditions customFields={customFields} fields={fields} catalogs={catalogs} people={people} value={groups} onChange={updateGroups} label="Chọn bộ lọc lấy ra danh sách nhân sự"/>{(result.active||remote.pending||remote.error)&&<p className={editorStyles.rosterCount} role="status">{remote.pending?"Đang lọc nhân sự…":remote.error?remote.error:remote.count!==undefined?`Tìm thấy ${remote.count} nhân sự`:result.ready?`Tìm thấy ${result.ids.length} nhân sự`:"Nhập đầy đủ giá trị và khoảng lọc nhân sự."}</p>}</div>
   <div className={editorStyles.rosterWrap}><table className={editorStyles.rosterTable}><colgroup><col className={editorStyles.rosterCode}/><col className={editorStyles.rosterPerson}/><col className={editorStyles.rosterDepartment}/><col className={editorStyles.rosterPosition}/><col className={editorStyles.rosterTitle}/><col className={editorStyles.rosterDelete}/></colgroup><thead><tr><th>Mã NV</th><th>Nhân sự</th><th>Phòng ban</th><th>Vị trí</th><th>Chức vụ</th><th aria-label="Thao tác"/></tr></thead><tbody>
     {value.map((id)=>{const p=byId.get(id);return <tr key={id}><td><input disabled aria-label={`Mã NV ${p?.code??id}`} value={p?.code??""} placeholder="Mã NV"/></td><td><TemplatePicker label={`Nhân sự ${p?.code??id}`} placeholder="Chọn nhân sự" value={[id]} options={personOptions(id)} onChange={ids=>{if(ids.length)change(value.map(current=>current===id?ids[0]:current));else{change(value.filter(current=>current!==id));setBlankRows(n=>n+1);}}}/></td><td><input disabled aria-label={`Phòng ban ${p?.code??id}`} value={p?.department.name??""} placeholder="Phòng ban"/></td><td><input disabled aria-label={`Vị trí ${p?.code??id}`} value={p?.position?.name??""} placeholder="Vị trí"/></td><td><input disabled aria-label={`Chức vụ ${p?.code??id}`} value={p?.jobTitle?.name??""} placeholder="Chức vụ"/></td><td><Button variant="text" aria-label={`Bỏ ${p?.code??"nhân sự"}`} onClick={()=>change(value.filter(x=>x!==id))}>×</Button></td></tr>;})}
     {Array.from({length:blankCount},(_,i)=><tr key={`blank-${i}`}><td><input disabled aria-label={`Mã NV dòng trống ${i+1}`} placeholder="Mã NV"/></td><td><TemplatePicker label={`Chọn nhân sự dòng trống ${i+1}`} placeholder="Chọn nhân sự" value={[]} options={personOptions()} onChange={ids=>{if(ids.length){change([...value,ids[0]]);setBlankRows(n=>Math.max(0,n-1));}}}/></td><td><input disabled aria-label={`Phòng ban dòng trống ${i+1}`} placeholder="Phòng ban"/></td><td><input disabled aria-label={`Vị trí dòng trống ${i+1}`} placeholder="Vị trí"/></td><td><input disabled aria-label={`Chức vụ dòng trống ${i+1}`} placeholder="Chức vụ"/></td><td><Button variant="text" aria-label={`Bỏ dòng trống ${i+1}`} onClick={()=>setBlankRows(n=>Math.max(0,n-1))}>×</Button></td></tr>)}
@@ -46,12 +66,14 @@ export function AttendanceTemplateBoard({data,options,status,q,today,accountId,s
   const currentParams=useSearchParams();
   const initialRow=initialTemplate??data.items.find(row=>row.id===initialEdit);
   const [editorOpen,setEditorOpen]=useState(Boolean(options&&(initialCreate||initialRow)));const router=useRouter();const [draft,setDraft]=useState<AttendanceTemplateDraft>(()=>initialRow?{...templateDraft(initialRow),...(copyMode?{name:initialRow.name+" (Bản sao)"}:{} )}:blank());const [editing]=useState(copyMode?undefined:initialRow?.id);const [message,setMessage]=useState("");const [pending,startTransition]=useTransition();
+  const [rosterBusy,setRosterBusy]=useState(false);
   const errorRef=useRef<HTMLParagraphElement>(null);
   useEffect(()=>{if(message){errorRef.current?.scrollIntoView({block:"center",behavior:"smooth"});errorRef.current?.focus({preventScroll:true});}},[message]);
   const [tab,setTab]=useState<"general"|"formula">("general");
   const set=<K extends keyof AttendanceTemplateDraft>(key:K,value:AttendanceTemplateDraft[K])=>setDraft(d=>({...d,[key]:value}));
   const save=()=>{setMessage("");startTransition(async()=>{
     const {subjectMode,fromDay,toDay}=draft;
+    if(subjectMode==="list"&&rosterBusy){setMessage("Chờ bộ lọc nhân sự hoàn tất hoặc sửa điều kiện chưa hợp lệ trước khi lưu.");return;}
     if(!subjectMode||!fromDay||!toDay||!draft.effectiveFrom){setTab("general");setMessage("Chọn chu kỳ công, ngày áp dụng từ và loại đối tượng.");return;}
     if((draft.reportNote?.length??0)>4000){setTab("formula");setMessage("Ghi chú tối đa 4000 ký tự, bao gồm định dạng.");return;}
     const formulas=completeTemplateFormulaRows(draft.formulaRows);
@@ -73,15 +95,15 @@ export function AttendanceTemplateBoard({data,options,status,q,today,accountId,s
       <fieldset className={editorStyles.cycle}><legend>Chu kỳ công</legend><div className={editorStyles.field}><span>Từ ngày <b>*</b></span><FormSelect floating ariaLabel="Từ ngày" menuLabel="Từ ngày" placeholder="Từ ngày" value={String(draft.fromDay)} options={Array.from({length:31},(_,i)=>({value:String(i+1),label:String(i+1)}))} onValueChange={v=>set("fromDay",Number(v))}/></div><span className={editorStyles.fixedField}>Hàng tháng</span><div className={editorStyles.field}><span>Đến ngày <b>*</b></span><FormSelect floating ariaLabel="Đến ngày" menuLabel="Đến ngày" placeholder="Đến ngày" value={String(draft.toDay)} options={Array.from({length:31},(_,i)=>({value:String(i+1),label:i===30?"Cuối tháng":String(i+1)}))} onValueChange={v=>set("toDay",Number(v))}/></div><FormSelect floating ariaLabel="Kỳ kết thúc" menuLabel="Kỳ kết thúc" placeholder="Kỳ kết thúc" value={String(draft.endNextMonth)} options={[{value:"false",label:"Hàng tháng"},{value:"true",label:"Tháng kế tiếp"}]} onValueChange={v=>set("endNextMonth",v==="true")}/></fieldset>
       <div className={editorStyles.dates}>
       <div className={`${editorStyles.field} ${!draft.effectiveFrom?editorStyles.emptyDate:""}`}><span>Ngày áp dụng từ <b>*</b></span><FormDatePicker floating required ariaLabel="Ngày áp dụng từ" value={draft.effectiveFrom} onValueChange={v=>set("effectiveFrom",v)} placeholder=""/></div>
-      <div className={`${editorStyles.field} ${!draft.effectiveTo?editorStyles.emptyDate:""}`}><span>Ngày áp dụng đến</span><FormDatePicker floating ariaLabel="Ngày áp dụng đến" value={draft.effectiveTo??""} min={draft.effectiveFrom} onValueChange={v=>set("effectiveTo",v)} placeholder=""/>{draft.effectiveTo&&<Button variant="text" onClick={()=>set("effectiveTo",null)}>Bỏ ngày</Button>}</div>
+      <div className={`${editorStyles.field} ${!draft.effectiveTo?editorStyles.emptyDate:""}`}><span>Ngày áp dụng đến</span><FormDatePicker floating ariaLabel="Ngày áp dụng đến" value={draft.effectiveTo??""} min={draft.effectiveFrom} onValueChange={v=>set("effectiveTo",v||null)} placeholder=""/></div>
       </div><div className={editorStyles.recalculationField} title="Chọn tháng bắt đầu tính lại dữ liệu công khi lưu mẫu."><FormMonthPicker label="Tính toán lại tự động bảng công từ" required={false} currentYear={Number(today.slice(0,4))} value={draft.calculationFrom&&/^\d{4}-\d{2}$/.test(draft.calculationFrom)?draft.calculationFrom.slice(5)+"/"+draft.calculationFrom.slice(0,4):draft.calculationFrom??""} onChange={value=>set("calculationFrom",/^(0[1-9]|1[0-2])\/20\d{2}$/.test(value)?value.slice(3)+"-"+value.slice(0,2):value||null)}/></div><FormSwitch label="Hoạt động" checked={draft.active} onChange={e=>set("active",e.target.checked)}/><div className={editorStyles.field}><span>Cột hiển thị</span><AssignmentMultiSelect label="Chọn cột hiển thị" options={(options?.columns??[]).map(column=>({value:column.key,label:column.label}))} value={draft.displayColumns??[]} onChange={columns=>set("displayColumns",columns)}/></div></div>
       <div className={editorStyles.generalFields}><div className={editorStyles.field}><span>Loại đối tượng <b>*</b></span><FormSelect floating ariaLabel="Loại đối tượng" menuLabel="Loại đối tượng" placeholder="Chọn loại" value={draft.subjectMode} options={[{value:"list",label:"Danh sách"},...(options?.scope==="company"?[{value:"criteria",label:"Đối tượng"}]:[])]} onValueChange={v=>set("subjectMode",v as "list"|"criteria")}/></div>
-      {draft.subjectMode==="criteria"&&<TemplateConditions fields={options?.filterFields} catalogs={options?.catalogs} required people={options?.people??[]} value={draft.criteriaGroups??[]} onChange={groups=>set("criteriaGroups",groups)}/>}
+      {draft.subjectMode==="criteria"&&<TemplateConditions customFields={options?.customFields} fields={options?.filterFields} catalogs={options?.catalogs} required people={options?.people??[]} value={draft.criteriaGroups??[]} onChange={groups=>set("criteriaGroups",groups)}/>}
       <AttendanceTemplateViewers people={options?.people??[]} value={draft.viewerRules??[]} onChange={rows=>set("viewerRules",rows)}/>
       {draft.subjectMode==="criteria"&&<label className={editorStyles.choice} title="Xét thêm phòng ban kiêm nhiệm còn hiệu lực trong kỳ công"><input type="checkbox" checked={draft.includeSecondary??false} onChange={e=>set("includeSecondary",e.target.checked)}/>Nhân sự kiêm nhiệm</label>}
       <RichNoteField label="Mô tả" value={draft.description} onChange={value=>set("description",value)}/></div></details>
-      {draft.subjectMode==="list"&&<details open className={editorStyles.section}><summary>Danh sách nhân sự</summary><TemplateRoster fields={options?.filterFields} catalogs={options?.catalogs} people={options?.people??[]} value={draft.employeeIds} change={v=>set("employeeIds",v)}/></details>}
+      {draft.subjectMode==="list"&&<details open className={editorStyles.section}><summary>Danh sách nhân sự</summary><TemplateRoster onBusyChange={setRosterBusy} customFields={options?.customFields} fields={options?.filterFields} catalogs={options?.catalogs} people={options?.people??[]} value={draft.employeeIds} change={v=>set("employeeIds",v)}/></details>}
 
-      </>:<><AttendanceTemplateFormulas value={draft.formulaRows??[]} onChange={rows=>set("formulaRows",rows)} keywords={options?.formulaKeywords}/><AttendanceTemplateStandards catalogs={options?.catalogs} value={draft.standardRules??[]} onChange={rows=>set("standardRules",rows)} people={options?.people??[]}/><TemplateSettings disabled={pending} value={draft} onChange={patch=>setDraft(d=>({...d,...patch}))}/></>}{message&&<p ref={errorRef} tabIndex={-1} role="alert" className={editorStyles.error}>{message}</p>}</fieldset><footer className={editorStyles.footer}><Button disabled={pending} onClick={cancel}>HỦY BỎ</Button><Button variant="primary" type="submit" isLoading={pending}>CẬP NHẬT</Button></footer></form>}
+      </>:<><AttendanceTemplateFormulas value={draft.formulaRows??[]} onChange={rows=>set("formulaRows",rows)} keywords={options?.formulaKeywords}/><AttendanceTemplateStandards catalogs={options?.catalogs} value={draft.standardRules??[]} onChange={rows=>set("standardRules",rows)} people={options?.people??[]}/><TemplateSettings disabled={pending} value={draft} onChange={patch=>setDraft(d=>({...d,...patch}))}/></>}{message&&<p ref={errorRef} tabIndex={-1} role="alert" className={editorStyles.error}>{message}</p>}</fieldset><footer className={editorStyles.footer}><Button disabled={pending} onClick={cancel}>HỦY BỎ</Button><Button disabled={draft.subjectMode==="list"&&rosterBusy} variant="primary" type="submit" isLoading={pending}>CẬP NHẬT</Button></footer></form>}
   </main>;
 }

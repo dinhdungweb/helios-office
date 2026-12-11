@@ -41,7 +41,7 @@ const settingsTiles: SettingsCenterTile[] = [
     key: "customize",
     title: "Tùy biến",
     description: "Tùy biến dữ liệu các module",
-    href: "/admin/settings/accounts/permissions",
+    href: "/admin/settings/customizer",
     icon: MagicWand,
     tone: "red"
   },

@@ -52,3 +52,24 @@ it("reports concurrent writes and refuses to handle a value that cannot be authe
   query.mockResolvedValueOnce([{ id: "emp", value: "fake unencrypted number" }]);
   await expect(rotatePii(prisma, next, false)).rejects.toThrow("Không xác thực được EmployeeIdentityDocument.number");
 });
+
+it("rotates custom definitions and composite-key values with their original authenticated context",async()=>{
+ const {first,next,prisma,query,execute}=setup();
+ const field={table:"EmployeeCustomFieldValue",column:"employee/field"};
+ const value=first.encrypt(JSON.stringify("private value"),field),definition=first.encrypt('{"name":"Private default"}',{table:"EmployeeField",column:"definition"});
+ query.mockImplementation(async(sql:Prisma.Sql)=>{
+  if(sql.sql.includes('"id" >')||sql.sql.includes('("employeeId", "fieldId") >'))return [];
+  if(sql.sql.includes('FROM "EmployeeField"'))return [{id:"field",value:definition}];
+  if(sql.sql.includes('FROM "EmployeeCustomFieldValue"'))return [{employeeId:"employee",fieldId:"field",value}] as never;
+  return [];
+ });
+ expect(await rotatePii(prisma,next,false)).toEqual({checked:2,changed:2,concurrent:0});
+ expect(execute).not.toHaveBeenCalled();
+ expect(await rotatePii(prisma,next,true)).toEqual({checked:2,changed:2,concurrent:0});
+ const sql=execute.mock.calls[1][0];
+ expect(sql.values.slice(1)).toEqual(["employee","field",value]);
+ expect(next.decrypt(String(sql.values[0]),field)).toBe(JSON.stringify("private value"));
+ expect(sql.sql).not.toContain('"version"');expect(sql.sql).not.toContain('"updatedAt"');
+ execute.mockClear();execute.mockResolvedValue(0);
+ expect(await rotatePii(prisma,next,true)).toEqual({checked:2,changed:0,concurrent:2});
+});

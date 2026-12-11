@@ -51,3 +51,13 @@ export async function startAttendanceTemplateImport(type:string,formData:FormDat
 }
 
 export async function getAttendanceTemplatePeople(id:string,month:string,page=1,q="",sort="code",order="asc"){return request<import("./attendance-template-types").TemplatePeople>("/"+encodeURIComponent(id)+"/people?"+new URLSearchParams({month,page:String(page),limit:"50",q,sort,order}));}
+
+export async function previewAttendanceTemplatePeople(criteriaGroups:import("./attendance-template-types").TemplateConditionGroup[]){
+ const token=await getSessionAccessToken();if(!token)return {ok:false as const,error:"Phiên đăng nhập đã hết hạn."};
+ try{
+  const response=await fetch(getApiBaseUrl()+"/attendance-templates/people-preview",{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({criteriaGroups}),cache:"no-store"});
+  const data=await response.json();
+  if(!response.ok)return {ok:false as const,error:Array.isArray(data.message)?data.message.join(". "):data.message??"Không lấy được nhân sự theo bộ lọc."};
+  return {ok:true as const,data:data as {ids:string[]}};
+ }catch{return {ok:false as const,error:"Không kết nối được máy chủ."};}
+}

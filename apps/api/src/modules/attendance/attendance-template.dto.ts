@@ -57,6 +57,10 @@ export class AttendanceTemplateConditionDto {
 export class AttendanceTemplateConditionGroupDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(30) @ValidateNested({each:true}) @Type(()=>AttendanceTemplateConditionDto) conditions!:AttendanceTemplateConditionDto[];
 }
+export class AttendanceTemplatePeoplePreviewDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(20) @ValidateNested({each:true}) @Type(()=>AttendanceTemplateConditionGroupDto) criteriaGroups!:AttendanceTemplateConditionGroupDto[];
+  @IsOptional() @IsBoolean() includeSecondary?:boolean;
+}
 export class AttendanceTemplateDto {
   @IsString() @MinLength(1) @MaxLength(200) name!: string;
   @IsBoolean() active!: boolean;

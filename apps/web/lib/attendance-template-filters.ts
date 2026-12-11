@@ -35,7 +35,7 @@ const definitions=[
 export const TEMPLATE_FILTER_FIELDS=[...definitions].sort((a,b)=>{
  const rank=(label:string)=>{const index=TRIAL_TEMPLATE_FILTER_ORDER.indexOf(label);return index<0?TRIAL_TEMPLATE_FILTER_ORDER.length:index;};return rank(a.label)-rank(b.label);
 });
-export type TemplateFilterField=typeof TEMPLATE_FILTER_FIELDS[number]["value"];
+export type TemplateFilterField=typeof TEMPLATE_FILTER_FIELDS[number]["value"]|"customField";
 export const FILTER_STATUS_LABELS:Record<string,string>={active:"Đang làm việc",onboarding:"Đang tiếp nhận",offboarding:"Đang nghỉ việc",resigned:"Đã nghỉ việc"};
 export const filterDefinition=(field:string)=>TEMPLATE_FILTER_FIELDS.find(v=>v.value===field);
 export const filterOperators=(field:TemplateFilterField)=>filterDefinition(field)?.kind==="relativeDate"?[{value:"gte",label:"lớn hơn hoặc bằng"},{value:"lte",label:"nhỏ hơn hoặc bằng"},{value:"gt",label:"lớn hơn"},{value:"lt",label:"nhỏ hơn"},{value:"eq",label:"bằng"}]:filterDefinition(field)?.kind==="number"?[{value:"eq",label:"bằng"},{value:"gt",label:"lớn hơn"},{value:"gte",label:"lớn hơn hoặc bằng"},{value:"lt",label:"nhỏ hơn"},{value:"lte",label:"nhỏ hơn hoặc bằng"},{value:"between",label:"thuộc khoảng"},{value:"empty",label:"để trống"},{value:"notEmpty",label:"không trống"},{value:"neq",label:"khác"}]:[...(filterDefinition(field)?.kind==="date"?DATE_OPERATORS.filter(o=>o.value!=="any"):filterDefinition(field)?.kind==="text"?[{value:"contains",label:"chứa cụm từ"},{value:"notContains",label:"không chứa cụm từ"},{value:"eq",label:"bằng"},{value:"neq",label:"không bằng"}]:[{value:"in",label:"thuộc"},{value:"notIn",label:"không thuộc"}]),{value:"empty",label:"để trống"},{value:"notEmpty",label:"không trống"}];

@@ -31,7 +31,8 @@ const targets: Target[] = [
   { table: "Request", column: "payload", requestType: "personnel_decision", json: [
     { path: ["items", "*", "salary", "lines", "*", "amount"], field: DECISION_AMOUNT },
     { path: ["items", "*", "salary", "insuranceSalary"], field: DECISION_AMOUNT }
-  ] }
+  ] },
+  { table: "EmployeeField", column: "definition" }
 ];
 
 function mapAt(value: Prisma.JsonValue, path: JsonPath, transform: (value: Prisma.JsonValue) => Prisma.JsonValue): Prisma.JsonValue {
@@ -100,6 +101,44 @@ export async function rotatePii(prisma: Pick<PrismaClient, "$queryRaw" | "$execu
       }
       cursor = entries[entries.length - 1].id;
     }
+  }
+  const custom = await rotateEmployeeCustomFields(prisma, pii, apply);
+  report.checked += custom.checked;
+  report.changed += custom.changed;
+  report.concurrent += custom.concurrent;
+  return report;
+}
+
+// This table uses a composite key and row-specific authenticated data. Do not
+// rotate it as a scalar with a fixed column key or a fictitious surrogate ID.
+async function rotateEmployeeCustomFields(prisma: Pick<PrismaClient, "$queryRaw" | "$executeRaw">, pii: PiiCipherService, apply: boolean) {
+  const report = { checked: 0, changed: 0, concurrent: 0 };
+  let cursor: {employeeId:string;fieldId:string}|null = null;
+  for (;;) {
+    const after = cursor ? Prisma.sql`WHERE ("employeeId", "fieldId") > (${cursor.employeeId}, ${cursor.fieldId})` : Prisma.empty;
+    const entries: {employeeId:string;fieldId:string;value:string}[] = await prisma.$queryRaw(Prisma.sql`
+      SELECT "employeeId", "fieldId", "value" FROM "EmployeeCustomFieldValue"
+      ${after} ORDER BY "employeeId", "fieldId" LIMIT 250
+    `);
+    if (!entries.length) break;
+    for (const row of entries) {
+      const field={table:"EmployeeCustomFieldValue",column:row.employeeId+"/"+row.fieldId};
+      let plain:string;
+      try {
+        if(!pii.isEncrypted(row.value))throw new Error();
+        plain=pii.decrypt(row.value,field);
+      } catch { throw new Error("Không xác thực được EmployeeCustomFieldValue.value. Kiểm tra khóa cũ và định dạng trước khi chạy lại."); }
+      report.checked++;
+      if(!pii.needsRotation(row.value))continue;
+      if(!apply){report.changed++;continue;}
+      const next=pii.encrypt(plain,field);
+      const count=await prisma.$executeRaw(Prisma.sql`
+        UPDATE "EmployeeCustomFieldValue" SET "value"=${next}
+        WHERE "employeeId"=${row.employeeId} AND "fieldId"=${row.fieldId} AND "value"=${row.value}
+      `);
+      report.changed+=count;report.concurrent+=Number(count===0);
+    }
+    cursor=entries[entries.length-1];
   }
   return report;
 }

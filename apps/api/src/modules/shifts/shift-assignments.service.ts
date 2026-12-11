@@ -1,3 +1,6 @@
+import {canReadEmployeeCustomFields} from "../employee-fields/employee-field-access";
+import {Inject} from "@nestjs/common";
+import {EmployeeFieldsService} from "../employee-fields/employee-fields.service";
 import {canReadTemplateHrFilters} from "../attendance/attendance-template-hr-filters";
 import {loadTemplateSubjects} from "../attendance/attendance-template-filter-facts";
 import { ScheduleSummaryService } from "./schedule-summary.service";
@@ -39,6 +42,7 @@ function chunk<T>(items: T[], size: number) {
 // reported as missing.
 @Injectable()
 export class ShiftAssignmentsService {
+ @Optional() @Inject(EmployeeFieldsService) private readonly customFields?:EmployeeFieldsService;
   constructor(
     private readonly prisma: PrismaService,
     private readonly dataScope: DataScopeService,
@@ -57,11 +61,11 @@ export class ShiftAssignmentsService {
     const to = parseCalendarDate(query.to);
 
     const template = query.templateId ? await this.prisma.attendanceTemplate.findFirst({
-      where: { AND: [{ id: query.templateId, active: true }, visibleAttendanceTemplates(user,await canReadTemplateHrFilters(this.dataScope,user))] }
+      where: { AND: [{ id: query.templateId, active: true }, visibleAttendanceTemplates(user,await canReadTemplateHrFilters(this.dataScope,user),await canReadEmployeeCustomFields(this.dataScope,user))] }
     }) : null;
     if (query.templateId && !template) throw new NotFoundException("Mẫu bảng công không tồn tại hoặc bạn không có quyền xem.");
     const templateWhere: Prisma.EmployeeWhereInput[] = template ? [
-      await loadTemplateSubjects(this.prisma,template, query.from, query.to),
+      await loadTemplateSubjects(this.prisma,template, query.from, query.to,undefined,this.customFields),
       await attendanceTemplateViewerWhere(this.prisma, user, template,
         await this.prisma.department.findMany({ select: { id: true, name: true, code: true, parentId: true, permissionStructure: true } }))
     ] : [];

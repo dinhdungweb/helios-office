@@ -1,3 +1,4 @@
+import {canReadEmployeeCustomFields} from "../employee-fields/employee-field-access";
 import {canReadTemplateHrFilters} from "../attendance/attendance-template-hr-filters";
 import {BadRequestException,ConflictException,ForbiddenException,NotFoundException} from "@nestjs/common";
 import {Prisma} from "@prisma/client";
@@ -20,11 +21,11 @@ async function requireAttendanceRead(scopes:DataScopeService,user:AuthenticatedU
 }
 export async function payrollAttendanceTemplateOptions(prisma:PrismaService,scopes:DataScopeService,user:AuthenticatedUser){
   try{await requireAttendanceRead(scopes,user);}catch(error){if(error instanceof ForbiddenException)return [];throw error;}
-  return prisma.attendanceTemplate.findMany({where:{AND:[{active:true},visibleAttendanceTemplates(user,await canReadTemplateHrFilters(scopes,user))]},select:{id:true,name:true},orderBy:[{name:"asc"},{id:"asc"}]});
+  return prisma.attendanceTemplate.findMany({where:{AND:[{active:true},visibleAttendanceTemplates(user,await canReadTemplateHrFilters(scopes,user),await canReadEmployeeCustomFields(scopes,user))]},select:{id:true,name:true},orderBy:[{name:"asc"},{id:"asc"}]});
 }
 export async function assertPayrollAttendanceTemplate(tx:Prisma.TransactionClient,scopes:DataScopeService,user:AuthenticatedUser,id:string){
   await requireAttendanceRead(scopes,user);
-  const template=await tx.attendanceTemplate.findFirst({where:{AND:[{id,active:true},visibleAttendanceTemplates(user,await canReadTemplateHrFilters(scopes,user))]},select:{id:true,name:true,createdById:true,viewerRules:true}});
+  const template=await tx.attendanceTemplate.findFirst({where:{AND:[{id,active:true},visibleAttendanceTemplates(user,await canReadTemplateHrFilters(scopes,user),await canReadEmployeeCustomFields(scopes,user))]},select:{id:true,name:true,createdById:true,viewerRules:true}});
   if(!template)throw new NotFoundException("Không tìm thấy mẫu bảng công trong phạm vi được phép.");
   return template;
 }

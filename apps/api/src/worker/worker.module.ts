@@ -1,3 +1,4 @@
+import {EmployeeFieldsModule} from "../modules/employee-fields/employee-fields.module";
 import { ShiftPlanApprovalsModule } from "../modules/shifts/shift-plan-approvals.module";
 import { PayrollCalculationModule } from "../modules/payroll/payroll-calculation.module";
 import { PayrollCalculationProcessor } from "./payroll-calculation.processor";
@@ -67,6 +68,7 @@ import { EmployeeTerminationScheduler } from "./employee-termination.scheduler";
     // Imports/exports: the jobs, their handlers and the object storage they read and write.
     FilesModule,
     PiiModule,
+    EmployeeFieldsModule,
     ImportExportModule,
     EmployeeTransferModule,
     EmployeeLifecycleModule,

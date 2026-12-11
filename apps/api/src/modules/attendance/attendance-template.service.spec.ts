@@ -26,7 +26,7 @@ describe("attendance template scope and report",()=>{
  it("filters visible templates by subject before pagination and sorts the full result",async()=>{
   const {service,prisma}=setup();
   await service.list(user,{subjectMode:"criteria",sort:"name",order:"asc",page:2,limit:10,status:"active"});
-  const base={AND:[{AND:[{OR:[{createdById:"u"},{viewerIds:{has:"e"}}]},{hrFilters:false}]},{},{subjectMode:"criteria"}]};
+  const base={AND:[{AND:[{OR:[{createdById:"u"},{viewerIds:{has:"e"}}]},{hrFilters:false},{customFilters:false}]},{},{subjectMode:"criteria"}]};
   expect(prisma.attendanceTemplate.findMany).toHaveBeenCalledWith({where:{AND:[base,{active:true}]},skip:10,take:10,orderBy:[{name:"asc"},{id:"asc"}]});
   expect(prisma.attendanceTemplate.count).toHaveBeenCalledWith({where:{AND:[base,{active:true}]}});
  });

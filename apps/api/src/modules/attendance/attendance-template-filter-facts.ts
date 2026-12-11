@@ -1,3 +1,6 @@
+import {BadRequestException} from "@nestjs/common";
+import type {EmployeeFieldsService} from "../employee-fields/employee-fields.service";
+import {customConditionRef,usesEmployeeFieldFilters} from "../employee-fields/employee-field-filters";
 import type {Prisma} from "@prisma/client";
 import type {PrismaService} from "../../common/prisma/prisma.service";
 import {companyDay} from "../approvals/engine/company-day";
@@ -61,10 +64,13 @@ export function templateFactMatches(facts:TemplateFilterFacts,condition:Template
  const match=values.some(value=>condition.ids.includes(value));
  return condition.operator==="in"?match:!match;
 }
-export async function loadTemplateSubjects(prisma:PrismaService,subject:TemplateSubjects&{includeSecondary?:boolean},from:string,to:string,candidateIds?:string[]):Promise<Prisma.EmployeeWhereInput>{
+export async function loadTemplateSubjects(prisma:PrismaService,subject:TemplateSubjects&{includeSecondary?:boolean},from:string,to:string,candidateIds?:string[],customFields?:EmployeeFieldsService):Promise<Prisma.EmployeeWhereInput>{
  const groups=subject.criteriaGroups as {conditions:TemplateFilterCondition[]}[]|undefined;
- if(subject.subjectMode!=="criteria"||!Array.isArray(groups)||!groups.some(group=>Array.isArray(group?.conditions)&&group.conditions.some(condition=>condition&&isFact(condition.field))))return attendanceTemplateSubjectsForPeriod(subject,from,to);
+ if(subject.subjectMode!=="criteria"||!Array.isArray(groups)||!groups.some(group=>Array.isArray(group?.conditions)&&group.conditions.some(condition=>condition&&(isFact(condition.field)||customConditionRef(condition)))))return attendanceTemplateSubjectsForPeriod(subject,from,to);
  if(groups.some(group=>!Array.isArray(group?.conditions)||!group.conditions.length||group.conditions.some(condition=>!validTemplateFilter(condition))))return {id:{in:[]}};
- const facts=await loadTemplateFilterFacts(prisma,candidateIds,undefined,usesTemplateHrFilters(groups));
- return {OR:groups.map(group=>({AND:group.conditions.map(condition=>isFact(condition.field)?{id:{in:[...facts].filter(([,values])=>templateFactMatches(values,condition)).map(([id])=>id)}}:templateFilterWhere(condition,subject.includeSecondary?{from,to}:undefined))}))};
+ const custom=usesEmployeeFieldFilters(groups);
+ if(custom&&!customFields)throw new BadRequestException("Chưa có nguồn trường tùy chỉnh để tính đối tượng bảng công.");
+ const customMatches=custom?await customFields!.filterMatches(groups.flatMap(group=>group.conditions),candidateIds,companyDay().toISOString().slice(0,10)):null;
+ const facts=groups.some(group=>group.conditions.some(condition=>isFact(condition.field)&&!customConditionRef(condition)))?await loadTemplateFilterFacts(prisma,candidateIds,undefined,usesTemplateHrFilters(groups)):new Map<string,TemplateFilterFacts>();
+ return {OR:groups.map(group=>({AND:group.conditions.map(condition=>customConditionRef(condition)?{id:{in:customMatches?.get(JSON.stringify(condition))??[]}}:isFact(condition.field)?{id:{in:[...facts].filter(([,values])=>templateFactMatches(values,condition)).map(([id])=>id)}}:templateFilterWhere(condition,subject.includeSecondary?{from,to}:undefined))}))};
 }

@@ -1,3 +1,5 @@
+import {Inject,Optional} from "@nestjs/common";
+import {EmployeeFieldsService} from "../employee-fields/employee-fields.service";
 import {BadRequestException,ForbiddenException,Injectable,NotFoundException} from "@nestjs/common";
 import {PrismaService} from "../../common/prisma/prisma.service";
 import type {AuthenticatedUser} from "../auth/auth.types";
@@ -21,6 +23,7 @@ export function projectPersonalTemplate(report:Report,employeeId:string,lockedAt
 
 @Injectable()
 export class AttendanceTemplatePersonalService{
+ @Optional() @Inject(EmployeeFieldsService) private readonly customFields?:EmployeeFieldsService;
  constructor(private readonly prisma:PrismaService,private readonly templates:AttendanceTemplateService,private readonly calculation:AttendanceCalculationService){}
  private async context(month:string){
   if(!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month))throw new BadRequestException("Tháng không hợp lệ.");
@@ -37,7 +40,7 @@ export class AttendanceTemplatePersonalService{
    let bounds:{from:string;to:string};try{bounds=attendanceTemplateBounds(month,template);}catch{continue;}
    const period=periods.find(row=>row.templateId===template.id);
    if(!personalMonthViewable(month,context.currentMonth,context.limit,Boolean(period?.lockedAt)))continue;
-   const member=period?.lockedAt?period.employeeIds.includes(employeeId):Boolean(await this.prisma.employee.count({where:{AND:[{id:employeeId},await loadTemplateSubjects(this.prisma,template,bounds.from,bounds.to,[employeeId])]}}));
+   const member=period?.lockedAt?period.employeeIds.includes(employeeId):Boolean(await this.prisma.employee.count({where:{AND:[{id:employeeId},await loadTemplateSubjects(this.prisma,template,bounds.from,bounds.to,[employeeId],this.customFields)]}}));
    if(member)items.push({id:template.id,name:template.name,...bounds});
   }
   return {items};
@@ -50,7 +53,7 @@ export class AttendanceTemplatePersonalService{
   if(!template)throw new NotFoundException("Không tìm thấy bảng công cá nhân.");
   const {from,to}=attendanceTemplateBounds(month,template);
   const period=await this.prisma.attendanceTemplatePeriod.findUnique({where:{templateId_month:{templateId:id,month}}});
-  const member=period?.lockedAt?period.employeeIds.includes(employeeId):Boolean(await this.prisma.employee.count({where:{AND:[{id:employeeId},await loadTemplateSubjects(this.prisma,template,from,to,[employeeId])]}}));
+  const member=period?.lockedAt?period.employeeIds.includes(employeeId):Boolean(await this.prisma.employee.count({where:{AND:[{id:employeeId},await loadTemplateSubjects(this.prisma,template,from,to,[employeeId],this.customFields)]}}));
   if(!member)throw new NotFoundException("Không tìm thấy bảng công cá nhân.");
   if(!personalMonthViewable(month,context.currentMonth,context.limit,Boolean(period?.lockedAt)))throw new ForbiddenException(`Bạn chỉ được xem bảng chấm công cá nhân đã chốt của ${context.limit} tháng gần nhất trước tháng hiện tại.`);
   if(period?.lockedAt){

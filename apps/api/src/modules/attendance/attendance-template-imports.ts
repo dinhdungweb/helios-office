@@ -1,3 +1,6 @@
+import {canReadEmployeeCustomFields} from "../employee-fields/employee-field-access";
+import {Inject,Optional} from "@nestjs/common";
+import {EmployeeFieldsService} from "../employee-fields/employee-fields.service";
 import {canReadTemplateHrFilters} from "./attendance-template-hr-filters";
 import {loadTemplateSubjects} from "./attendance-template-filter-facts";
 import {BadRequestException,ConflictException,ForbiddenException,Injectable,OnApplicationBootstrap} from "@nestjs/common";
@@ -28,6 +31,7 @@ export function templateImportDates(value:unknown):string[]{
 // through validation and worker commit, rather than trusting a browser filter.
 @Injectable()
 export class AttendanceTemplateImports implements OnApplicationBootstrap{
+ @Optional() @Inject(EmployeeFieldsService) private readonly customFields?:EmployeeFieldsService;
  constructor(private readonly prisma:PrismaService,private readonly scopes:DataScopeService,private readonly registry:ImportExportRegistry,
   private readonly workdays:AttendanceWorkdayImportHandler,private readonly overtime:AttendanceOvertimeImportHandler,private readonly fields:AttendanceDayFieldsImportHandler,
   private readonly punches:AttendancePunchGridImportHandler,private readonly logs:AttendancePunchLogImportHandler){}
@@ -76,14 +80,14 @@ export class AttendanceTemplateImports implements OnApplicationBootstrap{
   const grants=await this.scopes.grantsFor(accountId,WORKDAY_IMPORT_PERMISSIONS);
   if(!account||account.accountStatus!=="active"||!grants.length)throw new ForbiddenException("Tài khoản không còn quyền import công.");
   const actor={sub:account.id,roles:[],claims:{},account:{...account,employeeId:account.employee?.id??null,email:"",displayName:"",effectivePermissionKeys:grants.map(grant=>grant.key)}} satisfies AuthenticatedUser;
-  const template=await this.prisma.attendanceTemplate.findFirst({where:{AND:[{id,active:true},visibleAttendanceTemplates(actor,await canReadTemplateHrFilters(this.scopes,actor))]}});
+  const template=await this.prisma.attendanceTemplate.findFirst({where:{AND:[{id,active:true},visibleAttendanceTemplates(actor,await canReadTemplateHrFilters(this.scopes,actor),await canReadEmployeeCustomFields(this.scopes,actor))]}});
   if(!template||account.adminRole!=="system_admin"&&template.createdById!==account.id)throw new ForbiddenException("Không có quyền import vào mẫu bảng công này.");
   if(original&&template.updatedAt.toISOString()!==original.version)throw new ConflictException("Cấu hình mẫu vừa thay đổi. Kiểm tra lại file trước khi import.");
   const {from,to}=attendanceTemplateBounds(month,template);
   if(await this.prisma.attendanceTemplatePeriod.findFirst({where:{templateId:id,month,lockedAt:{not:null}},select:{month:true}}))throw new ConflictException("Bảng công đã chốt, không import được.");
   const [scope,readScope,departments]=await Promise.all([this.scopes.resolve(actor,WORKDAY_IMPORT_PERMISSIONS),this.scopes.resolve(actor,ATTENDANCE_READ_PERMISSIONS),this.prisma.department.findMany({select:{id:true,name:true,parentId:true,permissionStructure:true}})]);
   const viewer=await attendanceTemplateViewerWhere(this.prisma,actor,template,departments);
-  const people=await this.prisma.employee.findMany({where:{AND:[await loadTemplateSubjects(this.prisma,template,from,to),this.scopes.employeeWhere(scope),this.scopes.employeeWhere(readScope),viewer,...(original?[{id:{in:original.employeeIds}}]:[])]},select:{id:true}});
+  const people=await this.prisma.employee.findMany({where:{AND:[await loadTemplateSubjects(this.prisma,template,from,to,undefined,this.customFields),this.scopes.employeeWhere(scope),this.scopes.employeeWhere(readScope),viewer,...(original?[{id:{in:original.employeeIds}}]:[])]},select:{id:true}});
   return {template,actor,from,to,ids:people.map(person=>person.id)};
  }
  private context(context:TransferContext,checked:Awaited<ReturnType<AttendanceTemplateImports["check"]>>):TransferContext{

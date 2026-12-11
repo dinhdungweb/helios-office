@@ -111,3 +111,10 @@ it("ignores pending calculations for other staff and blocks global or corrupt se
   await expect(service.change(actor,"t",{month:"2026-11",action:"lock"})).rejects.toThrow("đang tính");expect(prisma.attendanceTemplatePeriod.upsert).not.toHaveBeenCalled();
  }
 });
+
+it("rejects a member added by a dynamic filter between the closing member query and report",async()=>{
+ const {service,prisma,templates}=fixture();
+ templates.report.mockResolvedValue({...result,items:[...result.items,{...result.items[0],employee:{id:"newly-matching"}}],total:2} as never);
+ await expect(service.change(actor,"t",{month:"2026-11",action:"lock"})).rejects.toThrow("Đối tượng bảng công vừa thay đổi");
+ expect(prisma.attendanceTemplatePeriod.upsert).not.toHaveBeenCalled();expect(prisma.auditLog.create).not.toHaveBeenCalled();
+});

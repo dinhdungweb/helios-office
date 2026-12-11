@@ -1,3 +1,7 @@
+import {usesEmployeeFieldFilters} from "../employee-fields/employee-field-filters";
+import {canReadEmployeeCustomFields} from "../employee-fields/employee-field-access";
+import {Inject,Optional} from "@nestjs/common";
+import {EmployeeFieldsService} from "../employee-fields/employee-fields.service";
 import {cleanTemplateNote} from "./attendance-template-note";
 import {templateCalculatedCore} from "./attendance-template-calculated-core";
 import { attendanceTemplateViewerWhere, visibleAttendanceTemplates } from "./attendance-template-access";
@@ -45,11 +49,12 @@ import {attendanceTabFilterWhere,parseAttendanceTabFilter} from "./attendance-ta
 const person = { id:true, code:true, fullName:true, department:{select:{id:true,name:true}}, position:{select:{id:true,name:true}}, jobTitle:{select:{id:true,name:true}} } satisfies Prisma.EmployeeSelect;
 @Injectable()
 export class AttendanceTemplateService {
+ @Optional() @Inject(EmployeeFieldsService) private readonly customFields?:EmployeeFieldsService;
   private readonly logger=new Logger(AttendanceTemplateService.name);
   constructor(private readonly prisma: PrismaService, private readonly scopes: DataScopeService, private readonly audit: AuditService, private readonly calculation: AttendanceCalculationService,private readonly recalc:AttendanceRecalcService,private readonly standards:StandardWorkdayService,private readonly pii:PiiCipherService) {}
   async list(user: AuthenticatedUser, query: AttendanceTemplateQueryDto) {
     const hrAccess=await canReadTemplateHrFilters(this.scopes,user);
-    const base: Prisma.AttendanceTemplateWhereInput = { AND: [visibleAttendanceTemplates(user,hrAccess), query.q ? {name:{contains:query.q,mode:"insensitive"}} : {}, query.subjectMode ? {subjectMode:query.subjectMode} : {}] };
+    const base: Prisma.AttendanceTemplateWhereInput = { AND: [visibleAttendanceTemplates(user,hrAccess,await canReadEmployeeCustomFields(this.scopes,user)), query.q ? {name:{contains:query.q,mode:"insensitive"}} : {}, query.subjectMode ? {subjectMode:query.subjectMode} : {}] };
     const where: Prisma.AttendanceTemplateWhereInput = { AND:[base,query.status && query.status !== "all" ? {active:query.status==="active"} : {}] };
     const {skip,take}=pageArgs(query);
     const [items,total,active,inactive] = await Promise.all([
@@ -70,7 +75,20 @@ export class AttendanceTemplateService {
     const people=rows.map(row=>({id:row.id,code:row.code,fullName:row.fullName,department:{id:row.department.id,name:row.department.name},position:row.position,jobTitle:row.jobTitle?{id:row.jobTitle.id,name:row.jobTitle.name}:null,
       filterValues:{...extraFacts.get(row.id)?.values,attendanceCode:row.attendanceCode??null,status:row.status??null,employeeType:row.employeeType??null,manager:row.managerId&&scopedPeople.has(row.managerId)?row.managerId:null,businessUnit:row.department.businessUnit??null,departmentType:row.department.departmentType??null,jobLevel:row.jobTitle?.level?.id??null,startDate:calendar(row.startDate),officialStartDate:calendar(row.officialStartDate),endDate:calendar(row.endDate),createdAt:timestamp(row.createdAt),updatedAt:timestamp(row.updatedAt)},
       filterLabels:{...extraFacts.get(row.id)?.labels,jobLevel:row.jobTitle?.level?.name??null,manager:row.managerId?scopedPeople.get(row.managerId)?.fullName??null:null}}));
-    return {columns:ATTENDANCE_TEMPLATE_COLUMNS,...await this.keywords(),scope:scope.level,people,catalogs,filterFields:Object.keys(TEMPLATE_FILTER_FIELDS).filter(field=>hrAccess||!isTemplateHrField(field))};
+    return {columns:ATTENDANCE_TEMPLATE_COLUMNS,...await this.keywords(),scope:scope.level,people,catalogs,customFields:this.customFields&&await canReadEmployeeCustomFields(this.scopes,user)?await this.customFields.filterMetadata(user):[],filterFields:Object.keys(TEMPLATE_FILTER_FIELDS).filter(field=>field!=="customField"&&(hrAccess||!isTemplateHrField(field)))};
+  }
+  async previewPeople(user:AuthenticatedUser,input:import("./attendance-template.dto").AttendanceTemplatePeoplePreviewDto){
+    const scope=await this.scopes.resolve(user,[ATTENDANCE_SETUP_PERMISSION]);
+    if(scope.level!=="company")throw new ForbiddenException("Bộ lọc đối tượng động cần quyền quản lý toàn công ty.");
+    if(input.criteriaGroups.some(group=>group.conditions.some(condition=>!validTemplateFilter(condition))))throw new BadRequestException("Điều kiện chưa đầy đủ hoặc không hợp lệ.");
+    if(usesTemplateHrFilters(input.criteriaGroups)&&!await canReadTemplateHrFilters(this.scopes,user))throw new ForbiddenException("Cần quyền đọc hồ sơ nhân sự toàn công ty.");
+    if(usesEmployeeFieldFilters(input.criteriaGroups)&&(!this.customFields||!await canReadEmployeeCustomFields(this.scopes,user)))throw new ForbiddenException("Cần quyền đọc nhân sự và hồ sơ nhạy cảm toàn công ty.");
+    const today=localDate(Date.now(),await this.calculation.timezone());
+    const candidates=await this.prisma.employee.findMany({where:this.scopes.employeeWhere(scope),select:{id:true}});
+    const subject={subjectMode:"criteria",matchMode:"and",employeeIds:[],departmentIds:[],positionIds:[],jobTitleIds:[],criteriaGroups:input.criteriaGroups,includeSecondary:input.includeSecondary??false};
+    const where=await loadTemplateSubjects(this.prisma,subject,today,today,candidates.map(person=>person.id),this.customFields);
+    const people=await this.prisma.employee.findMany({where:{AND:[this.scopes.employeeWhere(scope),where]},select:{id:true},orderBy:[{code:"asc"},{id:"asc"}]});
+    return {ids:people.map(person=>person.id)};
   }
   async keywords(){
     const types=await this.prisma.leaveType.findMany({select:{code:true,name:true},orderBy:{name:"asc"}});
@@ -78,7 +96,7 @@ export class AttendanceTemplateService {
   }
   private async existing(user: AuthenticatedUser,id:string,write=false) {
     const hrAccess=await canReadTemplateHrFilters(this.scopes,user);
-    const row=await this.prisma.attendanceTemplate.findFirst({where:{AND:[{id},visibleAttendanceTemplates(user,hrAccess)]}});
+    const row=await this.prisma.attendanceTemplate.findFirst({where:{AND:[{id},visibleAttendanceTemplates(user,hrAccess,await canReadEmployeeCustomFields(this.scopes,user))]}});
     if (!row||!hrAccess&&(row.hrFilters||usesTemplateHrFilters(row.criteriaGroups))) throw new NotFoundException("Không tìm thấy mẫu bảng công.");
     if (write && user.account?.adminRole!=="system_admin" && row.createdById!==user.account?.id) throw new ForbiddenException("Chỉ người tạo hoặc quản trị hệ thống được sửa mẫu.");
     return {...row,description:cleanTemplateNote(row.description),reportNote:cleanTemplateNote(row.reportNote)};
@@ -106,6 +124,10 @@ export class AttendanceTemplateService {
     if (!allowed("department",input.departmentIds)||!allowed("position",input.positionIds)||!allowed("jobTitle",input.jobTitleIds)) throw new BadRequestException("Điều kiện không hợp lệ.");
     if(input.subjectMode==="criteria"&&input.criteriaGroups&&input.criteriaGroups.length===0&&!input.departmentIds.length&&!input.positionIds.length&&!input.jobTitleIds.length)throw new BadRequestException("Chọn ít nhất một điều kiện đối tượng áp dụng.");
     const criteriaGroups=(input.criteriaGroups??[]).map(group=>({conditions:group.conditions.map(condition=>({...condition,ids:TEMPLATE_FILTER_FIELDS[condition.field]==="catalog"?[...new Set(condition.ids)]:condition.ids.map(value=>value.trim())}))}));
+    if(usesEmployeeFieldFilters(criteriaGroups)){
+      if(!this.customFields||!await canReadEmployeeCustomFields(this.scopes,user))throw new ForbiddenException("Điều kiện tùy chỉnh cần quyền đọc nhân sự và hồ sơ nhạy cảm toàn công ty.");
+      await this.customFields.validateFilters(criteriaGroups.flatMap(group=>group.conditions));
+    }
     if(usesTemplateHrFilters(criteriaGroups)&&!filterFields.some(isTemplateHrField))throw new ForbiddenException("Điều kiện hồ sơ cần quyền đọc nhân sự trên toàn công ty.");
     if(criteriaGroups.some(group=>!group.conditions.length||group.conditions.some(condition=>{
       if(!validTemplateFilter(condition))return true;
@@ -116,7 +138,7 @@ export class AttendanceTemplateService {
       return !condition.ids.every(id=>people.some(person=>{const value=person.filterValues[field];return Array.isArray(value)?value.includes(id):value===id;}));
     })))throw new BadRequestException("Nhóm điều kiện không hợp lệ.");
     if(standardRules.some(rule=>!allowed("department",rule.departmentIds)||!allowed("position",rule.positionIds)))throw new BadRequestException("Đối tượng công chuẩn không hợp lệ.");
-    return {...input,hrFilters:input.subjectMode==="criteria"&&usesTemplateHrFilters(criteriaGroups),description:cleanTemplateNote(input.description),reportNote:cleanTemplateNote(input.reportNote),name,effectiveFrom,effectiveTo,splitMode:splitModes[0]??"none",splitModes,criteriaGroups:(input.subjectMode==="criteria"?criteriaGroups:[]) as Prisma.InputJsonValue,employeeIds:input.subjectMode==="list"?[...new Set(input.employeeIds)]:[],departmentIds:input.subjectMode==="criteria"?[...new Set(input.departmentIds)]:[],positionIds:input.subjectMode==="criteria"?[...new Set(input.positionIds)]:[],jobTitleIds:input.subjectMode==="criteria"?[...new Set(input.jobTitleIds)]:[],viewerIds,viewerRules:viewerRules as Prisma.InputJsonValue,displayColumns:[...new Set(input.displayColumns??[])],includeSecondary:input.includeSecondary??false,calculationFrom:input.calculationFrom??null,formulaRows:(input.formulaRows??[]).map(row=>({...row})) as Prisma.InputJsonValue,standardRules:standardRules.map(rule=>({...rule})) as Prisma.InputJsonValue};
+    return {...input,customFilters:input.subjectMode==="criteria"&&usesEmployeeFieldFilters(criteriaGroups),hrFilters:input.subjectMode==="criteria"&&usesTemplateHrFilters(criteriaGroups),description:cleanTemplateNote(input.description),reportNote:cleanTemplateNote(input.reportNote),name,effectiveFrom,effectiveTo,splitMode:splitModes[0]??"none",splitModes,criteriaGroups:(input.subjectMode==="criteria"?criteriaGroups:[]) as Prisma.InputJsonValue,employeeIds:input.subjectMode==="list"?[...new Set(input.employeeIds)]:[],departmentIds:input.subjectMode==="criteria"?[...new Set(input.departmentIds)]:[],positionIds:input.subjectMode==="criteria"?[...new Set(input.positionIds)]:[],jobTitleIds:input.subjectMode==="criteria"?[...new Set(input.jobTitleIds)]:[],viewerIds,viewerRules:viewerRules as Prisma.InputJsonValue,displayColumns:[...new Set(input.displayColumns??[])],includeSecondary:input.includeSecondary??false,calculationFrom:input.calculationFrom??null,formulaRows:(input.formulaRows??[]).map(row=>({...row})) as Prisma.InputJsonValue,standardRules:standardRules.map(rule=>({...rule})) as Prisma.InputJsonValue};
   }
   private auditData(user:AuthenticatedUser,action:string,id:string,before:unknown,after:unknown) {
     const json=(value:unknown)=>value==null?Prisma.DbNull:JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
@@ -126,6 +148,7 @@ export class AttendanceTemplateService {
     const data=await this.validate(user,input);
     if(!user.account)throw new ForbiddenException();
     const saved=await this.prisma.$transaction(async tx=>{
+      await this.customFields?.lockFilters(tx,input.criteriaGroups?.flatMap(group=>group.conditions)??[]);
       const row=await tx.attendanceTemplate.create({data:{...data,createdById:user.account!.id}});
       await tx.auditLog.create({data:this.auditData(user,"attendance_template.create",row.id,null,row)});
       return row;
@@ -138,6 +161,7 @@ export class AttendanceTemplateService {
     const data=await this.validate(user,{...input,splitModes:input.splitModes??(input.splitMode===undefined?templateSplitModes(before):undefined),displayColumns:input.displayColumns??before.displayColumns,includeSecondary:input.includeSecondary??before.includeSecondary,calculationFrom:input.calculationFrom===undefined?before.calculationFrom:input.calculationFrom,formulaRows:input.formulaRows??before.formulaRows as unknown as AttendanceTemplateDto["formulaRows"],standardRules:input.standardRules??before.standardRules as unknown as AttendanceTemplateDto["standardRules"],criteriaGroups:input.criteriaGroups??(Array.isArray(before.criteriaGroups)&&before.criteriaGroups.length?before.criteriaGroups as unknown as AttendanceTemplateDto["criteriaGroups"]:undefined),viewerRules:input.viewerRules??input.viewerIds.map(employeeId=>parseTemplateViewerRules(before.viewerRules).find(rule=>rule.employeeId===employeeId)??{employeeId,mode:"all"})});
     const saved=await this.prisma.$transaction(async tx=>{
       await this.assertConfigurationOpen(id,tx);
+      await this.customFields?.lockFilters(tx,(data.criteriaGroups as unknown as {conditions:import("./attendance-template-filters").TemplateFilterCondition[]}[]).flatMap(group=>group.conditions));
       const row=await tx.attendanceTemplate.update({where:{id,updatedAt:before.updatedAt},data});
       await tx.auditLog.create({data:this.auditData(user,"attendance_template.update",id,before,row)});
       return row;
@@ -153,7 +177,7 @@ export class AttendanceTemplateService {
     const to=[today,template.effectiveTo?.toISOString().slice(0,10)??today].sort()[0];
     if(from>to)return;
     const scope=await this.scopes.resolve(user,[ATTENDANCE_SETUP_PERMISSION]);
-    const people=await this.prisma.employee.findMany({where:{AND:[this.scopes.employeeWhere(scope),await loadTemplateSubjects(this.prisma,template,from,to)]},select:{id:true}});
+    const people=await this.prisma.employee.findMany({where:{AND:[this.scopes.employeeWhere(scope),await loadTemplateSubjects(this.prisma,template,from,to,undefined,this.customFields)]},select:{id:true}});
     if(people.length)await this.recalc.request({from,to,employeeIds:people.map(p=>p.id),reason:"policy",requestedById:user.account?.id});
     }catch(error){this.logger.warn(`Template ${template.id} saved; recalculation could not start: ${error instanceof Error?error.message:error}`);}
   }
@@ -184,7 +208,7 @@ export class AttendanceTemplateService {
     ]);
     if(locked.length)throw new ConflictException(`Kỳ có tháng đã chốt: ${locked.map(row=>row.month).join(", ")}. Mở chốt trước khi tính lại.`);
     const viewerWhere=await attendanceTemplateViewerWhere(this.prisma,user,template,departments);
-    const people=await this.prisma.employee.findMany({where:{AND:[this.scopes.employeeWhere(scope),this.scopes.employeeWhere(readScope),viewerWhere,await loadTemplateSubjects(this.prisma,template,from,to),{startDate:{lte:new Date(to)}},{OR:[{endDate:null},{endDate:{gte:new Date(from)}}]}]},select:{id:true}});
+    const people=await this.prisma.employee.findMany({where:{AND:[this.scopes.employeeWhere(scope),this.scopes.employeeWhere(readScope),viewerWhere,await loadTemplateSubjects(this.prisma,template,from,to,undefined,this.customFields),{startDate:{lte:new Date(to)}},{OR:[{endDate:null},{endDate:{gte:new Date(from)}}]}]},select:{id:true}});
     let ids=people.map(person=>person.id);
     if(mode==="missing"&&ids.length){
       const present=await this.prisma.attendanceDay.findMany({where:{employeeId:{in:ids},workDate:{gte:new Date(from),lte:new Date(to)}},select:{employeeId:true},distinct:["employeeId"]});
@@ -201,7 +225,7 @@ export class AttendanceTemplateService {
     const departments=await this.prisma.department.findMany({select:{id:true,name:true,parentId:true,permissionStructure:true}});
     const viewerWhere=await attendanceTemplateViewerWhere(this.prisma,user,template,departments);
     const readable=this.scopes.employeeWhere(scope);
-    const where:Prisma.EmployeeWhereInput={AND:[readable,viewerWhere,await loadTemplateSubjects(this.prisma,template,from,to),query.q?{OR:[{code:{contains:query.q,mode:"insensitive"}},{fullName:{contains:query.q,mode:"insensitive"}}]}:{}]};
+    const where:Prisma.EmployeeWhereInput={AND:[readable,viewerWhere,await loadTemplateSubjects(this.prisma,template,from,to,undefined,this.customFields),query.q?{OR:[{code:{contains:query.q,mode:"insensitive"}},{fullName:{contains:query.q,mode:"insensitive"}}]}:{}]};
     const {skip,take}=pageArgs(query);
     // Configuration membership does not depend on generated attendance days, employment dates, or active status.
     const [items,total,viewers,referencePeople]=await Promise.all([
@@ -234,7 +258,7 @@ export class AttendanceTemplateService {
     const scope:ResolvedScope=personal?{level:"self",departmentIds:[],employeeIds:[user.account!.employeeId!]}:await this.scopes.resolve(user,ATTENDANCE_READ_PERMISSIONS);
     const departments=await this.prisma.department.findMany({select:{id:true,name:true,code:true,businessUnit:true,parentId:true,permissionStructure:true,defaultShiftId:true}});
     const viewerWhere = personal?{}:await attendanceTemplateViewerWhere(this.prisma, user, template, departments);
-    const subjectWhere=await loadTemplateSubjects(this.prisma,template,from,to,personal?[user.account!.employeeId!]:undefined);
+    const subjectWhere=await loadTemplateSubjects(this.prisma,template,from,to,personal?[user.account!.employeeId!]:undefined,this.customFields);
     const where:Prisma.EmployeeWhereInput={AND:[this.scopes.employeeWhere(scope),viewerWhere,subjectWhere,
       {startDate:{lt:new Date(zonedInstant(addDays(to,1),0,timezone))}},
       {OR:[{endDate:null},{endDate:{gte:new Date(zonedInstant(from,0,timezone))}}]},

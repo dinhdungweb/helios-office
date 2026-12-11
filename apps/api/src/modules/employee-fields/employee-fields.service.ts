@@ -1,0 +1,228 @@
+import {BadRequestException,ConflictException,ForbiddenException,Injectable,NotFoundException} from "@nestjs/common";
+import {Prisma,type EmployeeField} from "@prisma/client";
+import {randomUUID} from "node:crypto";
+import {AuditService} from "../../common/audit/audit.service";
+import {DataScopeService} from "../../common/data-scope/data-scope.service";
+import {PiiCipherService} from "../../common/pii/pii-cipher.service";
+import {PrismaService} from "../../common/prisma/prisma.service";
+import type {AuthenticatedUser} from "../auth/auth.types";
+import {EmployeeRecordsService,SENSITIVE_VIEW_PERMISSIONS} from "../employee-records/employee-records.service";
+import {EMPLOYEE_DIRECTORY_KEYS} from "../employees/employee-permissions";
+import {canReadEmployeeCustomFields} from "./employee-field-access";
+import {employeeFieldReference,employeeFieldStorageShape,normalizeEmployeeField,normalizeEmployeeFieldValue,type EmployeeFieldDefinition} from "./employee-field-values";
+import type {EmployeeCustomValuesDto,EmployeeFieldReferenceQueryDto,EmployeeFieldWriteDto} from "./employee-fields.dto";
+import {customConditionRef,employeeFieldFilterMetadata,employeeFieldFilterSpecs,employeeFieldFilterValues,matchEmployeeFieldFilter,validEmployeeFieldFilter} from "./employee-field-filters";
+import type {TemplateFilterCondition} from "../attendance/attendance-template-filters";
+
+const definitionKey={table:"EmployeeField",column:"definition"};
+export const employeeCustomValueKey=(employeeId:string,fieldId:string)=>({table:"EmployeeCustomFieldValue",column:employeeId+"/"+fieldId});
+export type EmployeeFieldView=EmployeeFieldDefinition&{id:string;active:boolean;version:number;createdAt:string;updatedAt:string};
+
+@Injectable()
+export class EmployeeFieldsService {
+ constructor(private readonly prisma:PrismaService,private readonly scopes:DataScopeService,private readonly records:EmployeeRecordsService,private readonly pii:PiiCipherService,private readonly audit:AuditService){}
+
+ private administrator(user:AuthenticatedUser){
+  if(user.account?.adminRole!=="system_admin")throw new ForbiddenException("Chỉ quản trị hệ thống được cấu hình trường hồ sơ.");
+ }
+ private async reader(user:AuthenticatedUser){
+  if(!await canReadEmployeeCustomFields(this.scopes,user))throw new ForbiddenException("Cần quyền đọc nhân sự và hồ sơ nhạy cảm trên toàn công ty.");
+ }
+ decode(row:EmployeeField):EmployeeFieldView{
+  const definition=normalizeEmployeeField(JSON.parse(this.pii.decrypt(row.definition,definitionKey)));
+  return {...definition,id:row.id,active:row.active,version:row.version,createdAt:row.createdAt.toISOString(),updatedAt:row.updatedAt.toISOString()};
+ }
+ async definitions(){
+  return (await this.prisma.employeeField.findMany({orderBy:[{sortOrder:"asc"},{createdAt:"asc"},{id:"asc"}]})).map(row=>this.decode(row));
+ }
+ async filterMetadata(user:AuthenticatedUser){
+  await this.reader(user);
+  return employeeFieldFilterSpecs(await this.definitions()).map(employeeFieldFilterMetadata);
+ }
+ async validateFilters(conditions:TemplateFilterCondition[]){
+  const specs=employeeFieldFilterSpecs(await this.definitions());
+  for(const condition of conditions){
+   const ref=customConditionRef(condition);
+   if(ref&&!validEmployeeFieldFilter(condition,specs.find(spec=>spec.ref===ref)))throw new BadRequestException("Điều kiện trường tùy chỉnh không còn hợp lệ. Kiểm tra cấu hình trường và giá trị lọc.");
+  }
+  return specs;
+ }
+ async lockFilters(tx:Prisma.TransactionClient,conditions:TemplateFilterCondition[]){
+  const selected=conditions.filter(condition=>customConditionRef(condition));
+  if(!selected.length)return;
+  const ids=[...new Set(selected.map(condition=>customConditionRef(condition)!.split("/")[0]))].sort();
+  await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "EmployeeField" WHERE "id" IN (${Prisma.join(ids)}) ORDER BY "id" FOR SHARE`);
+  // Revalidate under the definition locks, after any concurrent type update.
+  await this.validateFilters(selected);
+ }
+ // Internal membership only: callers must enforce template visibility; the
+ // personal projection supplies exactly its own employee ID. Never send these
+ // decrypted values to attendance options or roster preview responses.
+ async filterMatches(conditions:TemplateFilterCondition[],candidateIds:string[]|undefined,today:string){
+  const selected=conditions.filter(condition=>customConditionRef(condition)),specs=await this.validateFilters(selected);
+  const fieldIds=[...new Set(selected.map(condition=>specs.find(spec=>spec.ref===customConditionRef(condition))!.fieldId))];
+  const [people,rows]=await Promise.all([
+   this.prisma.employee.findMany({where:candidateIds?{id:{in:candidateIds}}:{},select:{id:true}}),
+   this.prisma.employeeCustomFieldValue.findMany({where:{fieldId:{in:fieldIds},...(candidateIds?{employeeId:{in:candidateIds}}:{})}})
+  ]);
+  const stored=new Map(rows.map(row=>[row.employeeId+"/"+row.fieldId,JSON.parse(this.pii.decrypt(row.value,employeeCustomValueKey(row.employeeId,row.fieldId))) as unknown]));
+  return new Map(selected.map(condition=>{
+   const spec=specs.find(spec=>spec.ref===customConditionRef(condition))!;
+   return [JSON.stringify(condition),people.filter(person=>{
+    const key=person.id+"/"+spec.fieldId,value=stored.has(key)?stored.get(key):spec.root.defaultValue??null;
+    return matchEmployeeFieldFilter(condition,spec,employeeFieldFilterValues(spec,value),today);
+   }).map(person=>person.id)] as const;
+  }));
+ }
+ async list(user:AuthenticatedUser){
+  await this.reader(user);
+  const rows=await this.prisma.employeeField.findMany({orderBy:[{sortOrder:"asc"},{createdAt:"asc"},{id:"asc"}]});
+  const accounts=await this.prisma.userAccount.findMany({where:{id:{in:[...new Set(rows.flatMap(row=>[row.createdById,row.updatedById]))]}},select:{id:true,displayName:true}});
+  const names=new Map(accounts.map(account=>[account.id,account.displayName]));
+  return {items:rows.map(row=>({...this.decode(row),creatorName:names.get(row.createdById)??null,updaterName:names.get(row.updatedById)??null})),canManage:user.account?.adminRole==="system_admin"};
+ }
+
+ async create(user:AuthenticatedUser,dto:EmployeeFieldWriteDto){
+  this.administrator(user);
+  const definition=normalizeEmployeeField(dto.definition);await this.validateReferences(user,[{definition,value:definition.defaultValue}]);
+  return this.prisma.$transaction(async tx=>{
+   // Serialize definitions to enforce the limit even for simultaneous creates.
+   await tx.$queryRaw`SELECT pg_advisory_xact_lock(35352026)::text`;
+   if(await tx.employeeField.count()>=200)throw new BadRequestException("Tối đa 200 trường hồ sơ.");
+   const row=await tx.employeeField.create({data:{id:randomUUID(),name:definition.name,type:definition.type,sortOrder:definition.sortOrder,definition:this.pii.encrypt(JSON.stringify(definition),definitionKey),active:dto.active,createdById:user.account!.id,updatedById:user.account!.id}});
+   await this.writeAudit(tx,user,"employee_field.create",row.id,{name:row.name,type:row.type,active:row.active});
+   return this.decode(row);
+  });
+ }
+ async update(user:AuthenticatedUser,id:string,dto:EmployeeFieldWriteDto){
+  this.administrator(user);if(!dto.version)throw new BadRequestException("Thiếu phiên bản cấu hình.");
+  const definition=normalizeEmployeeField(dto.definition);await this.validateReferences(user,[{definition,value:definition.defaultValue}]);
+  return this.prisma.$transaction(async tx=>{
+   await tx.$queryRaw`SELECT "id" FROM "EmployeeField" WHERE "id"=${id} FOR UPDATE`;
+   const before=await tx.employeeField.findUnique({where:{id}});
+   if(!before)throw new NotFoundException("Không tìm thấy trường hồ sơ.");
+   if(before.version!==dto.version)throw new ConflictException("Cấu hình đã thay đổi. Tải lại trước khi sửa.");
+   const old=this.decode(before);
+   if(JSON.stringify(employeeFieldStorageShape(old))!==JSON.stringify(employeeFieldStorageShape(definition))){
+    const usedValues=await tx.employeeCustomFieldValue.count({where:{fieldId:id}});
+    const templates=await tx.attendanceTemplate.findMany({where:{customFilters:true},select:{criteriaGroups:true}});
+    const usedFilter=templates.some(template=>Array.isArray(template.criteriaGroups)&&template.criteriaGroups.some(group=>{
+     if(!group||typeof group!=="object"||Array.isArray(group)||!Array.isArray(group.conditions))return false;
+     return group.conditions.some(condition=>{
+      if(!condition||typeof condition!=="object"||Array.isArray(condition)||!Array.isArray(condition.ids))return false;
+      const ref=condition.field==="customField"?condition.ids[0]:condition.field==="currentDate"&&typeof condition.ids[0]==="string"&&condition.ids[0].startsWith("custom:")?condition.ids[0].slice(7):null;
+      return typeof ref==="string"&&(ref===id||ref.startsWith(id+"/"));
+     });
+    }));
+    if(usedValues||usedFilter)throw new ConflictException("Trường đang có dữ liệu hoặc được dùng trong mẫu bảng công; không đổi kiểu, lựa chọn thực hoặc cấu trúc. Có thể sửa nhãn và thứ tự.");
+   }
+   const row=await tx.employeeField.update({where:{id},data:{name:definition.name,type:definition.type,sortOrder:definition.sortOrder,definition:this.pii.encrypt(JSON.stringify(definition),definitionKey),active:dto.active,version:{increment:1},updatedById:user.account!.id}});
+   await this.writeAudit(tx,user,"employee_field.update",id,{name:row.name,type:row.type,active:row.active,version:row.version});return this.decode(row);
+  });
+ }
+ async archive(user:AuthenticatedUser,id:string,version:number){
+  this.administrator(user);
+  return this.prisma.$transaction(async tx=>{
+   const changed=await tx.employeeField.updateMany({where:{id,version},data:{active:false,version:{increment:1},updatedById:user.account!.id}});
+   if(!changed.count)throw new ConflictException("Trường không tồn tại hoặc đã thay đổi. Tải lại danh sách.");
+   await this.writeAudit(tx,user,"employee_field.archive",id,{active:false,version:version+1});return {id,active:false,version:version+1};
+  });
+ }
+ async values(user:AuthenticatedUser,employeeId:string){
+  const access=await this.records.access(user,employeeId);
+  if(!access.canViewSensitive)throw new NotFoundException("Không tìm thấy hồ sơ nhân sự.");
+  const [fields,rows]=await Promise.all([this.definitions(),this.prisma.employeeCustomFieldValue.findMany({where:{employeeId}})]);
+  const stored=new Map(rows.map(row=>[row.fieldId,row]));
+  const visible=fields.filter(field=>field.active),values=visible.map(field=>{
+   const row=stored.get(field.id);return {fieldId:field.id,fieldVersion:field.version,version:row?.version??0,value:row?JSON.parse(this.pii.decrypt(row.value,employeeCustomValueKey(employeeId,field.id))):field.defaultValue??null};
+  });
+  return {fields:visible,values,referenceLabels:await this.referenceLabels(visible,values),canManage:access.canManageSensitive};
+ }
+ private async referenceLabels(fields:EmployeeFieldView[],values:{fieldId:string;value:unknown}[]){
+  const references=new Map<string,Set<string>>();
+  const collect=(field:EmployeeFieldDefinition,value:unknown)=>{
+   if(value==null)return;
+   if(field.type==="tableplus"){if(Array.isArray(value))for(const row of value)for(const child of field.children)collect(child,(row as Record<string,unknown>)[child.id!]);return;}
+   if(!employeeFieldReference(field.type))return;
+   const type=field.type==="user"||field.type==="users"?"user":field.type==="department"?"department":field.objectType!;
+   const ids=references.get(type)??new Set<string>();for(const id of Array.isArray(value)?value:[value])ids.add(String(id));references.set(type,ids);
+  };
+  for(const field of fields)collect(field,values.find(row=>row.fieldId===field.id)?.value);
+  const labels:Record<string,string>={};
+  for(const [type,keys] of references){
+   const where={id:{in:[...keys]}};
+   // Only IDs already stored on this authorised profile. No caller-supplied ID
+   // lookup; only professional labels, never contract terms or file content.
+   const rows=type==="user"?(await this.prisma.userAccount.findMany({where,select:{id:true,displayName:true}})).map(row=>({id:row.id,name:row.displayName})):type==="employee"?(await this.prisma.employee.findMany({where,select:{id:true,fullName:true}})).map(row=>({id:row.id,name:row.fullName})):type==="department"?await this.prisma.department.findMany({where,select:{id:true,name:true}}):type==="contract"?(await this.prisma.contract.findMany({where,select:{id:true,code:true}})).map(row=>({id:row.id,name:row.code??"--"})):(await this.prisma.storedFile.findMany({where:{...where,status:"ready",deletedAt:null},select:{id:true,fileName:true}})).map(row=>({id:row.id,name:row.fileName}));
+   for(const row of rows)labels[type+":"+row.id]=row.name;
+  }
+  return labels;
+ }
+ async saveValues(user:AuthenticatedUser,employeeId:string,dto:EmployeeCustomValuesDto){
+  if(!(await this.records.access(user,employeeId)).canManageSensitive)throw new ForbiddenException("Cần quyền sửa hồ sơ nhạy cảm trong phạm vi.");
+  if(new Set(dto.values.map(value=>value.fieldId)).size!==dto.values.length)throw new BadRequestException("Trường hồ sơ bị lặp.");
+  try{return await this.prisma.$transaction(async tx=>{
+   await tx.$queryRaw`SELECT "id" FROM "EmployeeField" ORDER BY "id" FOR SHARE`;
+   const fields=(await tx.employeeField.findMany({where:{active:true},orderBy:{id:"asc"}})).map(row=>this.decode(row));
+   if(fields.length!==dto.values.length||dto.values.some(value=>!fields.some(field=>field.id===value.fieldId)))throw new ConflictException("Danh sách trường đã thay đổi. Tải lại hồ sơ.");
+   const prepared=fields.map(definition=>{
+    const input=dto.values.find(value=>value.fieldId===definition.id)!;
+    if(input.fieldVersion!==definition.version)throw new ConflictException("Cấu hình trường đã thay đổi. Tải lại hồ sơ.");
+    return {definition,input,value:normalizeEmployeeFieldValue(definition,input.value)};
+   });
+   await this.validateReferences(user,prepared);
+   for(const {definition,input,value} of prepared){
+    const encrypted=this.pii.encrypt(JSON.stringify(value),employeeCustomValueKey(employeeId,definition.id));
+    if(input.version===0)await tx.employeeCustomFieldValue.create({data:{employeeId,fieldId:definition.id,value:encrypted}});
+    else if(!(await tx.employeeCustomFieldValue.updateMany({where:{employeeId,fieldId:definition.id,version:input.version},data:{value:encrypted,version:{increment:1}}})).count)throw new ConflictException("Dữ liệu đã được người khác sửa. Tải lại hồ sơ.");
+   }
+   await this.writeAudit(tx,user,"employee_custom_fields.update",employeeId,{fieldIds:prepared.map(row=>row.definition.id)});
+   return {employeeId,updated:prepared.length};
+  });}catch(error){if(error instanceof Prisma.PrismaClientKnownRequestError&&error.code==="P2002")throw new ConflictException("Dữ liệu đã được người khác sửa. Tải lại hồ sơ.");throw error;}
+ }
+ async references(user:AuthenticatedUser,query:EmployeeFieldReferenceQueryDto){
+  const scope=await this.referenceScope(user),q=query.q?.trim()??"",ids=query.ids?[...new Set(query.ids.split(","))]:[];
+  if(ids.length>500)throw new BadRequestException("Tối đa 500 đối tượng liên kết.");
+  const selected=ids.length?{id:{in:ids}}:{},take=ids.length||100;
+  if(query.type==="department"){
+   const departments=scope.company?null:(await this.prisma.employee.findMany({where:scope.where,select:{departmentId:true},distinct:["departmentId"]})).map(row=>row.departmentId);
+   return this.prisma.department.findMany({where:{AND:[selected,...(departments?[{id:{in:departments}}]:[]),...(q?[{name:{contains:q,mode:"insensitive" as const}}]:[])]},select:{id:true,name:true},orderBy:{name:"asc"},take});
+  }
+  if(query.type==="user")return (await this.prisma.userAccount.findMany({where:{...selected,...(scope.company?{}:{employee:{is:scope.where}}),...(q?{displayName:{contains:q,mode:"insensitive"}}:{})},select:{id:true,displayName:true},orderBy:{displayName:"asc"},take})).map(row=>({id:row.id,name:row.displayName}));
+  if(query.type==="contract")return (await this.prisma.contract.findMany({where:{...selected,employee:scope.where,...(q?{code:{contains:q,mode:"insensitive"}}:{})},select:{id:true,code:true},orderBy:{id:"asc"},take})).map(row=>({id:row.id,name:row.code??row.id}));
+  if(query.type==="file")return (await this.prisma.storedFile.findMany({where:{...selected,uploadedById:user.account!.id,deletedAt:null,status:"ready",...(q?{fileName:{contains:q,mode:"insensitive"}}:{})},select:{id:true,fileName:true},orderBy:{createdAt:"desc"},take})).map(row=>({id:row.id,name:row.fileName}));
+  return (await this.prisma.employee.findMany({where:{AND:[selected,scope.where,...(q?[{OR:[{fullName:{contains:q,mode:"insensitive" as const}},{code:{contains:q,mode:"insensitive" as const}}]}]:[])]},select:{id:true,fullName:true,code:true},orderBy:{code:"asc"},take})).map(row=>({id:row.id,name:row.code+" · "+row.fullName}));
+ }
+ private async referenceScope(user:AuthenticatedUser){
+  if(user.account?.adminRole==="system_admin")return {company:true,where:{} as Prisma.EmployeeWhereInput};
+  if(!user.account?.id)throw new ForbiddenException("Cần quyền đọc hồ sơ để chọn đối tượng liên kết.");
+  const [directory,sensitive]=await Promise.all([this.scopes.grantsFor(user.account.id,EMPLOYEE_DIRECTORY_KEYS),this.scopes.grantsFor(user.account.id,SENSITIVE_VIEW_PERMISSIONS)]);
+  if(!directory.length||!sensitive.length)throw new ForbiddenException("Cần quyền đọc nhân sự và hồ sơ nhạy cảm trong phạm vi.");
+  const [left,right]=await Promise.all([this.scopes.resolve(user,EMPLOYEE_DIRECTORY_KEYS),this.scopes.resolve(user,SENSITIVE_VIEW_PERMISSIONS)]);
+  return {company:left.level==="company"&&right.level==="company",where:{AND:[this.scopes.employeeWhere(left),this.scopes.employeeWhere(right)]} as Prisma.EmployeeWhereInput};
+ }
+ private async validateReferences(user:AuthenticatedUser,rows:{definition:EmployeeFieldDefinition;value:unknown}[]){
+  const references=new Map<string,Set<string>>();
+  const collect=(definition:EmployeeFieldDefinition,value:unknown)=>{
+   for(const child of definition.children)collect(child,child.defaultValue);
+   if(value==null)return;
+   if(definition.type==="tableplus"){if(Array.isArray(value))for(const row of value)for(const child of definition.children)collect(child,(row as Record<string,unknown>)[child.id!]);return;}
+   if(!employeeFieldReference(definition.type))return;
+   const type=definition.type==="users"||definition.type==="user"?"user":definition.type==="department"?"department":definition.objectType!;
+   const ids=references.get(type)??new Set<string>();for(const id of Array.isArray(value)?value:[value])ids.add(String(id));references.set(type,ids);
+  };
+  for(const row of rows)collect(row.definition,row.value);
+  if(!references.size)return;
+  const [directory,sensitive]=await Promise.all([this.scopes.resolve(user,EMPLOYEE_DIRECTORY_KEYS),this.scopes.resolve(user,SENSITIVE_VIEW_PERMISSIONS)]);
+  const employeeWhere:Prisma.EmployeeWhereInput={AND:[this.scopes.employeeWhere(directory),this.scopes.employeeWhere(sensitive)]};
+  for(const [type,keys] of references){
+   const ids=[...keys],where={id:{in:ids}};
+   const allowedDepartments=type==="department"&&!(directory.level==="company"&&sensitive.level==="company")?(await this.prisma.employee.findMany({where:employeeWhere,select:{departmentId:true},distinct:["departmentId"]})).map(row=>row.departmentId):null;
+   const count=type==="user"?await this.prisma.userAccount.count({where:{...where,...(directory.level==="company"&&sensitive.level==="company"?{}:{employee:employeeWhere})}}):type==="employee"?await this.prisma.employee.count({where:{AND:[where,employeeWhere]}}):type==="department"?await this.prisma.department.count({where:{AND:[where,...(allowedDepartments?[{id:{in:allowedDepartments}}]:[])]}}):type==="contract"?await this.prisma.contract.count({where:{...where,employee:employeeWhere}}):await this.prisma.storedFile.count({where:{...where,uploadedById:user.account?.id??"",deletedAt:null,status:"ready"}});
+   if(count!==ids.length)throw new BadRequestException("Đối tượng liên kết không tồn tại hoặc không được phép sử dụng.");
+  }
+ }
+ private writeAudit(tx:Prisma.TransactionClient,user:AuthenticatedUser,action:string,entityId:string,afterValue:Prisma.InputJsonObject){
+  return tx.auditLog.create({data:{...this.audit.contextFields(),actorId:user.account?.employeeId??undefined,action,entityType:action.startsWith("employee_field.")?"EmployeeField":"Employee",entityId,afterValue}});
+ }
+}
