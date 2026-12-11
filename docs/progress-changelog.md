@@ -1,3 +1,17 @@
+## AT-26/AT-36 — Ngày dự kiến nghỉ việc từ lịch nghỉ thật
+
+Đã đối chiếu Trial bằng hồ sơ QA13149 và QA13150: chỉ lịch nghỉ tương lai có giá trị; ngày nghỉ hiện tại hoặc quá khứ không khớp. Lý do nghỉ có thể chọn trước ngày nghỉ. Helios đọc lịch nghỉ chưa hủy, chưa hoàn tất và quy đổi ngày làm việc cuối sang ngày đầu nghỉ. Không suy giá trị từ ngày kết thúc hồ sơ.
+
+Kiểm tra API đạt 6 trường hợp qua xem trước, lưu, mở lại, danh sách và báo cáo; quyền truy cập cũng đạt. Chrome QA3184 lưu ngày 13/12 lấy nhân sự B, mở lại giữ ngày 13, đổi về 20/12 lấy nhân sự A. Bản chốt giữ nhân sự và báo cáo cá nhân khi nguồn đổi; mở chốt tính lại và trả 404 cho cá nhân đã ra khỏi mẫu. Dữ liệu nguồn và liên kết tài khoản thử nghiệm đã được khôi phục.
+
+Đạt 1.381 unit test, 115 E2E, 58 kiểm tra UI, typecheck API/web, lint không lỗi (85 cảnh báo có sẵn), audit strict và build API. Chưa nghiệm thu Safari hoặc phát hành. Cả ba AT vẫn partial.
+
+## 12/12 — AT-26/27/36, kiểm chứng quy tắc Trial bổ sung
+
+- ReasonQA69 tối đa1lần/tuần: duyệtQA337 thành công, đơn thứ2 bị chặn tạo do vượt số lần. Chưa chứng minh được HAS_PENALTY=1; không suy quota thành cờ phạt. MẫuQA551 vẫn0%/không dòng sau tính lại mặc dù form cấu hình vẫn cóQA13147; chưa dùng kết quả này làm bằng chứng.
+- QA13149 thêm lịchNghỉ việc20/12 với lý do danh mụcThay đổi công ty. Bộ lọcNgày dự kiến nghỉ việc20/12+Lý do nghỉ chọn7 khớp1,21/12 khớp0; đãHủy bản nháp551. Ghi nhận chính xác ngày bắt đầu nghỉ khác ngày làm việc cuối của domainHelios hiện có.
+- Safari chưa truy cập được cửa sổ dù người dùng xác nhận đăng nhập; chưa xác nhận nghiệm thu hoặc phát hành. HEAD803930d local, ba AT partial.
+
 
 ## 12/12 — đính chính bộ lọc ngân hàng sau phép thử dữ liệu thật
 

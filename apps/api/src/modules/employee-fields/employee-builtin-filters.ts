@@ -23,6 +23,7 @@ export const EMPLOYEE_BUILTIN_FILTERS={
  educationInstitution:{name:"Nơi đào tạo",type:"char"},
  linkedAccount:{name:"Tài khoản 1Office",type:"users"},
  probationExpiresOn:{name:"Ngày hết hạn thử việc",type:"date"},
+ plannedDepartureOn:{name:"Ngày dự kiến nghỉ việc",type:"date"},
  salaryEffectiveDate:{name:"Ngày điều chỉnh lương",type:"date"},
  profileCreatedBy:{name:"Người tạo",type:"users"},
  profileUpdatedBy:{name:"Người sửa.",type:"users"},

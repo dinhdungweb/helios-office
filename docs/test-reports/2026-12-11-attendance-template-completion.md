@@ -1,3 +1,11 @@
+## Bổ sung AT-26/36: Ngày dự kiến nghỉ việc
+
+- Trial QA13149 có lịch nghỉ tương lai 20/12, lý do danh mục 7: ngày 20 khớp 1, ngày 21 khớp 0. QA13150 nghỉ ngày 10, quay lại ngày 11 rồi nghỉ ngày 12: tải mới xác nhận lịch sử, ngày dự kiến 10 hoặc 12 đều khớp 0 trong khi chỉ lọc mã nhân sự khớp 1. Đã hủy mọi bản nháp của mẫu 551.
+- Nguồn Helios là EmployeeTermination chưa hủy, chưa hoàn tất, có lastWorkingDate từ hôm nay trở đi. Giá trị là ngày kế tiếp. Truy vấn chỉ chọn employeeId và lastWorkingDate trong phạm vi ứng viên; không đọc lý do, tài khoản, hợp đồng, lương hoặc suy từ Employee.endDate.
+- API đạt 6 trường hợp: bằng ngày 20 [A], bằng ngày 13 [B], trống [quá khứ/đã hủy/chỉ có endDate], có giá trị [A,B], quá khứ [], tương lai [A,B]. Mỗi trường hợp kiểm tra xem trước, lưu, mở lại, danh sách và báo cáo. Thu hồi quyền Sensitive company làm ẩn metadata, preview trả 403 và chi tiết trả 404; không cần quyền lương.
+- Chrome3184 lưu ngày 13 lấy B, mở lại giữ ngày 13, trả về 20 lấy A. Khi chốt 100%, đổi nguồn lastWorkingDate từ 19 sang 18 không đổi nhân sự hoặc báo cáo cá nhân và không lộ điều kiện. Mở chốt trả 0, báo cáo cá nhân trả 404. Cuối phép thử đã khôi phục nguồn và tài khoản.
+- Không sửa frontend hoặc migration. Đạt 1.381 unit test (171 suites), 115 E2E (18 suites), 58 UI checks, typecheck API/web, lint 0 lỗi/85 cảnh báo, audit strict và build API riêng. Safari chưa truy cập được cửa sổ nên chưa coi đạt. Hiện hỗ trợ 87/100 nhãn hệ thống; 13 nhãn, trạng thái nhân sự và trường hợp HAS_PENALTY=1 còn phải hoàn tất. Chưa production.
+- GitNexus: staged 8 files/10 symbols/9 flows HIGH; so với origin/main là 237 files/2.517 symbols/322 flows CRITICAL. Đã thông báo trước khi tiếp tục.
 
 ## 12/12 — đính chính bộ lọc ngân hàng sau phép thử dữ liệu thật
 
