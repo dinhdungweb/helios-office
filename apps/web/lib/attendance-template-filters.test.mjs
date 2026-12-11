@@ -120,3 +120,9 @@ test("Trial table fields display an unsupported control without changing the ros
  const existing={field:"code",operator:"eq",ids:["HL-002"]};
  assert.deepEqual(activeRosterConditions([{conditions:[existing,table]}]),[{conditions:[existing]}]);
 });
+
+test("keeps the original work-start date distinct from a subsequent return-to-work date",()=>{
+ const person={id:"qa",code:"QA",fullName:"QA",filterValues:{workStartDate:"2026-01-01",returnDate:"2026-12-07"}};
+ assert.equal(matchTemplateFilter(person,{field:"workStartDate",operator:"eq",ids:["2026-01-01"]}),true);
+ assert.equal(matchTemplateFilter(person,{field:"workStartDate",operator:"eq",ids:["2026-12-07"]}),false);
+});

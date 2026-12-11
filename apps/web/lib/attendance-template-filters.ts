@@ -14,6 +14,7 @@ const definitions=[
   {value:"position",label:"Vị trí",kind:"catalog"},
   {value:"jobTitle",label:"Chức vụ",kind:"catalog"},
   {value:"startDate",label:"Ngày vào",kind:"date"},
+  {value:"workStartDate",label:"Ngày bắt đầu làm việc",kind:"date"},
   {value:"tenureYears",label:"Thâm niên",kind:"number"},
   {value:"officialStartDate",label:"Ngày ký HĐLĐ chính thức",kind:"date"},
   {value:"accountCreatedAt",label:"Ngày tạo TK 1Office",kind:"date"},

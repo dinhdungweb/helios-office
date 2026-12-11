@@ -67,3 +67,11 @@ describe("AT-26 numeric personnel predicates",()=>{
   expect(templateFilterWhere(condition("gte",["2"]))).toEqual({id:{in:[]}});
  });
 });
+
+it("uses the original employment date for Trial's work-start alias, including empty predicates and relative comparisons",()=>{
+ const condition:TemplateFilterCondition={field:"workStartDate",operator:"eq",ids:["2026-01-01"]};
+ expect(validTemplateFilter(condition)).toBe(true);
+ expect(templateFilterWhere(condition)).toEqual({startDate:{gte:new Date("2026-01-01"),lt:new Date("2026-01-02")}});
+ expect(templateFilterWhere({...condition,operator:"empty",ids:[]})).toEqual({id:{in:[]}});
+ expect(validTemplateFilter({field:"currentDate",operator:"eq",ids:["workStartDate","+","11"]})).toBe(true);
+});
