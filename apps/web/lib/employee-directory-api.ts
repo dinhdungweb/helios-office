@@ -6,6 +6,7 @@ import { personnelListParams, type PersonnelListQuery } from "@/lib/personnel-li
 export type EmployeeDirectoryStatus = "active" | "onboarding" | "offboarding" | "resigned";
 
 export type EmployeeDirectoryRecord = {
+  labels?: Array<{id:string;name:string;color:string;active:boolean}>;
   id: string;
   code: string;
   name: string;

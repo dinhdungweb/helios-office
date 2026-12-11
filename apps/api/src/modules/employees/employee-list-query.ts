@@ -1,6 +1,6 @@
 import { ApiPropertyOptional } from "@nestjs/swagger";
 import type { Prisma } from "@prisma/client";
-import { IsIn, IsOptional, IsString, Max, MaxLength, MinLength } from "class-validator";
+import { IsIn, IsOptional, IsString, Max, MaxLength, Matches, MinLength } from "class-validator";
 import { ListQueryDto } from "../../common/pagination/list-query";
 import { companyDay } from "../approvals/engine/company-day";
 
@@ -43,6 +43,13 @@ export class EmployeeListQueryDto extends ListQueryDto {
   @MaxLength(128)
   jobTitleId?: string;
 
+  @IsOptional() @IsString() @MaxLength(4000)
+  @Matches(/^[a-f0-9-]{36}(?:,[a-f0-9-]{36}){0,99}$/i)
+  labelIds?: string;
+
+  @IsOptional() @IsIn(["any","all"])
+  labelMode?: "any" | "all";
+
   @ApiPropertyOptional({
     enum: ["legacy", "managers"],
     description: "Legacy consumers may request the original array. managers returns compact active manager options. Omit for pagination."
@@ -52,7 +59,7 @@ export class EmployeeListQueryDto extends ListQueryDto {
   view?: "legacy" | "managers";
 }
 
-export type EmployeeListFilters = Pick<EmployeeListQueryDto, "q" | "departmentId" | "positionId" | "jobTitleId">;
+export type EmployeeListFilters = Pick<EmployeeListQueryDto, "q" | "departmentId" | "positionId" | "jobTitleId" | "labelIds" | "labelMode">;
 
 export function employeeListWhere(scope: Prisma.EmployeeWhereInput, filters: EmployeeListFilters): Prisma.EmployeeWhereInput {
   const term = filters.q?.trim();
@@ -60,6 +67,11 @@ export function employeeListWhere(scope: Prisma.EmployeeWhereInput, filters: Emp
   const criteria: Prisma.EmployeeWhereInput = {};
   for (const field of EMPLOYEE_LIST_FILTER_FIELDS) {
     if (filters[field]) criteria[field] = filters[field];
+  }
+  if(filters.labelIds){
+    const ids=[...new Set(filters.labelIds.split(","))];
+    if(filters.labelMode==="all")criteria.AND=ids.map(labelId=>({labelAssignments:{some:{labelId}}}));
+    else criteria.labelAssignments={some:{labelId:{in:ids}}};
   }
   if (contains) criteria.OR = [
     { code: contains }, { attendanceCode: contains }, { fullName: contains }, { title: contains },

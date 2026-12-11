@@ -1,3 +1,15 @@
+## 12/12/2026 — HR-38 / AT-26 / AT-36 nhãn nhân sự đang nghiệm thu
+
+- Trial: danh mục nhãn, popup tạo/sửa/bảng màu, gán hai nhãn riêng22/23 cho QA13148; toán tử `và` đủ22+23→1, thêmnhãn5khôngcó→0. Không đổi mẫu551 đã lưu. ToolbarNhãn là lọc; menu hồ sơNhãn là gán.
+- Bổ sung typed catalog/assignment/version,6APIcóJWT/quyền phạm vi/audit, nguồn lọcIDs+AND;UIcấu hình/gán/chips/lọc dùngAPIthật. APIpreview/save/reopen/people/report+thu hồi quyền/phiên bản/nhãn giả/màu giả/freeze/self đạt. Chrome3184 tạo/sửa/lưu/gán/URLAND1vsOR2/templateAND1vsin2 đạt. Bắt và sửa lỗi tokenrỗng khiến URL lọc bị bỏ qua, thêm2testhồi quy. Đã chỉnh vàChromeQA stylepopup/cardtheoảnhTrial:582×254/header14/backdrop20%/palette tròn/footer Hủy trái-Cập nhật phải;đóngpopupkhôngtạodữliệu đạt. Safari chưa có cửa sổ truy cập được (cgWindowNotFound), khôngghiPASS.
+- Lưu ý vận hành: CLI migration đầu trỏ nhầm sang databasekiểm thửcũhelios_at58_release_20261211, đã thêm9migrationcủanhánh (bảng/cột và chuẩn hóa biểu thức có=). Đã thông báo user, khôngxóa dữliệu/khôngproduction; khôngrollbackDB cóthểcódraftuser. Lệnhsaukhóa đúngclonehelios_at262736_qa_20261211 vàđãapplylabel. Chưa push/deploy;HR38vàbaATcònchưađóng.
+
+## AT-27 — Bổ sung phép thử có chốt giờ thật trên Trial
+
+Đã tạo ca QA961 00:00–04:00 và phân ca QA1087 cho duy nhất hồ sơ thử QA13148 ngày 12/12; phân ca đã duyệt. Đơn vắng QA338 từ 01:00–02:00 dùng lý do QA yêu cầu chốt, không tính công, đã duyệt đủ hai bước. Bốn chốt thủ công 00:00 vào, 01:00 ra, 02:30 vào, 04:00 ra đã lưu và mở lại xác nhận đủ dữ liệu.
+
+Mẫu thử551 được chuyển riêng sang QA13148. Sau tính lại đạt100%, ngày12 có0,75V,3giờ, công thức mã hóa trả100: chưa có bằng chứng HAS_PENALTY=1. Cấu hình OUTSIDE_MINUTE đang tắt, mô tả chỉ chi phối từ khóa thời gian ra ngoài; chưa thay đổi cấu hình chung. Đây là kết quả khảo sát, chưa bổ sung cờ phạt suy đoán vào Helios.
+
 ## AT-26/AT-36 — Đặt bộ lọc vào đúng chế độ như Trial
 
 Đối chiếu trực tiếp mẫu Trial551: chế độ Đối tượng chỉ có Phòng ban, Vị trí và Chức vụ trong menu thêm điều kiện; bộ lọc đầy đủ nằm ở Danh sách nhân sự. Helios đã giới hạn đúng menu khi chọn Đối tượng. Các điều kiện nâng cao của mẫu đã lưu vẫn hiển thị, sửa và lưu được, không bị tự loại bỏ.

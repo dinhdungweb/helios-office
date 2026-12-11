@@ -13,6 +13,8 @@ export type PersonnelListQuery = {
   positionId: string;
   jobTitleId: string;
   page: number;
+  labelIds?: string;
+  labelMode?: "any" | "all";
 };
 
 export function readPersonnelListQuery(params?: Record<string, string | string[] | undefined>): PersonnelListQuery {
@@ -25,6 +27,8 @@ export function readPersonnelListQuery(params?: Record<string, string | string[]
   return {
     filter: filter === "active" || filter === "new" || filter === "resigned" ? filter : "all",
     q: text("q", 200),
+    labelIds: /^[a-f0-9-]{36}(?:,[a-f0-9-]{36}){0,99}$/i.test(text("labelIds",4000))?text("labelIds",4000):"",
+    labelMode: params?.labelMode==="all"?"all":"any",
     departmentId: text("departmentId", 128),
     positionId: text("positionId", 128),
     jobTitleId: text("jobTitleId", 128),
@@ -36,6 +40,7 @@ export function personnelListParams(query: PersonnelListQuery) {
   const params = new URLSearchParams();
   if (query.filter !== "all") params.set("filter", query.filter);
   if (query.q) params.set("q", query.q);
+  if(query.labelIds){params.set("labelIds",query.labelIds);if(query.labelMode==="all")params.set("labelMode","all");}
   for (const { key } of personnelListFilters) {
     if (query[key]) params.set(key, query[key]);
   }
@@ -47,3 +52,6 @@ export function personnelListHref(query: PersonnelListQuery) {
   const params = personnelListParams(query);
   return params.size ? `/apps/personnel-profile-profile?${params}` as const : "/apps/personnel-profile-profile";
 }
+
+// Empty URLs must not create an empty selection token before the first real label.
+export function personnelLabelIds(value?:string){return [...new Set((value??"").split(",").map(id=>id.trim()).filter(Boolean))];}

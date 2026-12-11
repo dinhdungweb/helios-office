@@ -1,3 +1,5 @@
+import {EmployeeLabelsController,EmployeeLabelSelectionController} from "./employee-labels.controller";
+import {EmployeeLabelsService} from "./employee-labels.service";
 import {CertificateTypesController} from "./certificate-types.controller";
 import {CertificateTypesService} from "./certificate-types.service";
 import { Module } from "@nestjs/common";
@@ -11,8 +13,8 @@ import { ProfileDataImportService } from "./profile-data-import.service";
 // experience of an employee, with personal numbers encrypted (CORE-21).
 @Module({
   imports: [AuthModule, SalaryProfilesModule],
-  controllers: [EmployeeRecordsController,CertificateTypesController],
-  providers: [EmployeeRecordsService, ProfileDataImportService,CertificateTypesService],
+  controllers: [EmployeeRecordsController,CertificateTypesController,EmployeeLabelsController,EmployeeLabelSelectionController],
+  providers: [EmployeeRecordsService, ProfileDataImportService,CertificateTypesService,EmployeeLabelsService],
   exports: [EmployeeRecordsService, ProfileDataImportService]
 })
 export class EmployeeRecordsModule {}

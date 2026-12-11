@@ -364,6 +364,8 @@ model Employee {
   identityDocuments         EmployeeIdentityDocument[]
   bankAccounts              EmployeeBankAccount[]
   relatives                 EmployeeRelative[]
+  labelAssignments          EmployeeLabelAssignment[]
+  labelSelection            EmployeeLabelSelection?
   qualifications            EmployeeQualification[]
   experiences               EmployeeExperience[]
   salaryProfiles            SalaryProfile[]
@@ -2619,4 +2621,36 @@ model EmployeeCustomFieldValue {
 
   @@id([employeeId, fieldId])
   @@index([fieldId])
+}
+
+// HR-38: catalog identity survives rename; selection version prevents lost updates.
+model EmployeeLabel {
+  id          String @id @default(uuid())
+  name        String @unique
+  color       String
+  active      Boolean @default(true)
+  version     Int @default(1)
+  sortOrder   Int @default(0)
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  assignments EmployeeLabelAssignment[]
+}
+
+model EmployeeLabelAssignment {
+  employeeId String
+  labelId    String
+  createdById String
+  createdAt DateTime @default(now())
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  label EmployeeLabel @relation(fields: [labelId], references: [id], onDelete: Restrict)
+  @@id([employeeId, labelId])
+  @@index([labelId])
+}
+
+model EmployeeLabelSelection {
+  employeeId String @id
+  version Int @default(1)
+  updatedAt DateTime @updatedAt
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
 }

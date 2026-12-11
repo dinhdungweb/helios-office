@@ -41,10 +41,11 @@ export function validEmployeeFieldFilter(condition:Condition,spec:EmployeeFieldF
   const valid=spec.kind==="time"?validClock:validMonth;
   return ["eq","before","after","between"].includes(operator)&&ids.length===(operator==="between"?2:1)&&ids.every(valid)&&(operator!=="between"||ids[0]<=ids[1]);
  }
- if(!validTemplateFilter(proxy(spec.kind,operator,ids)))return false;
+ if(operator==="all"&&(spec.kind!=="catalog"||!employeeFieldMany(spec.definition)))return false;
+ if(!validTemplateFilter(proxy(spec.kind,operator==="all"?"in":operator,ids)))return false;
  if(spec.kind==="number"&&operator==="between")return parsePayrollNumber(ids[0]).lte(parsePayrollNumber(ids[1]));
  const builtin=employeeBuiltinFilterKey(spec.ref);
- if(spec.kind==="catalog"&&(!builtin||builtin==="certificateType"||employeeBuiltinFixedOptions(builtin))&&!["empty","notEmpty"].includes(operator)&&employeeFieldCatalog(spec.definition.type))return ids.every(id=>spec.definition.options.some(option=>option.value===id));
+ if(spec.kind==="catalog"&&(!builtin||builtin==="certificateType"||builtin==="labels"||employeeBuiltinFixedOptions(builtin))&&!["empty","notEmpty"].includes(operator)&&employeeFieldCatalog(spec.definition.type))return ids.every(id=>spec.definition.options.some(option=>option.value===id));
  return true;
 }
 
@@ -71,6 +72,7 @@ export function matchEmployeeFieldFilter(condition:Condition,spec:EmployeeFieldF
   return values.some(value=>templateRelativeDateMatches(value,today,relative));
  }
  if(operator==="empty"||operator==="notEmpty")return !values.length===(operator==="empty");
+ if(spec.kind==="catalog"&&operator==="all")return ids.every(id=>values.includes(id));
  if(spec.kind==="catalog")return values.some(value=>ids.includes(value))===(operator==="in");
  if(spec.kind==="number"){
   const valid=values.filter(value=>/^-?\d+(?:\.\d+)?$/.test(value));

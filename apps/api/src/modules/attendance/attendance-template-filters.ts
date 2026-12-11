@@ -18,7 +18,7 @@ const NUMBER_OPS=["eq","gt","gte","lt","lte","between","neq"] as const;
 const DATE_VALUE_OPS=["eq","before","after","between"] as const;
 const DATE_RELATIVE_OPS=["past","today","future","previous_week","current_week","next_week","previous_month","current_month","next_month","previous_year","current_year","next_year"] as const;
 export const TEMPLATE_FILTER_STATUSES=["active","onboarding","offboarding","resigned"] as const;
-export const TEMPLATE_FILTER_OPERATORS=[...new Set([...CATALOG_OPS,...TEXT_OPS,...NUMBER_OPS,...DATE_VALUE_OPS,...DATE_RELATIVE_OPS,...EMPTY_OPS])];
+export const TEMPLATE_FILTER_OPERATORS=[...new Set(["all" as const,...CATALOG_OPS,...TEXT_OPS,...NUMBER_OPS,...DATE_VALUE_OPS,...DATE_RELATIVE_OPS,...EMPTY_OPS])];
 export type TemplateFilterOperator=typeof TEMPLATE_FILTER_OPERATORS[number];
 export type TemplateFilterCondition={field:TemplateFilterField;operator:TemplateFilterOperator;ids:string[]};
 const dateIso=(d:Date)=>d.toISOString().slice(0,10);

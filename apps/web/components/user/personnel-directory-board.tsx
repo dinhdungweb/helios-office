@@ -1,5 +1,8 @@
 "use client";
 
+import {EmployeeLabelFilter} from "./employee-label-filter";
+import {EmployeeLabelAssignment,EmployeeLabelChip} from "./employee-labels";
+import labelCss from "./employee-labels.module.css";
 import { AccountActivationModal } from "@/components/admin/account-provision-dialog";
 import type { getAccountProvisionOptions, AccountProvisionEmployee } from "@/lib/account-access-api";
 import { PayrollRowMenu, usePayrollRowMenu } from "@/components/payroll/payroll-row-menu";
@@ -116,6 +119,7 @@ function PersonnelFilterMenu({ data, query }: { data: PersonnelListData; query: 
         <form action="/apps/personnel-profile-profile" id={panelId} className="personnel-list-filter-panel" aria-label="Bộ lọc hồ sơ">
           <input name="filter" type="hidden" value={query.filter} />
           <input name="q" type="hidden" value={query.q} />
+          {query.labelIds&&<><input type="hidden" name="labelIds" value={query.labelIds}/><input type="hidden" name="labelMode" value={query.labelMode??"any"}/></>}
           {personnelListFilters.map(({ key, label, options }) => {
             const choices = data[options].map(({ id, name }) => ({ value: id, label: name }));
             if (query[key] && !choices.some(({ value }) => value === query[key])) {
@@ -157,6 +161,7 @@ export function PersonnelDirectoryBoard({ canEdit, data, importType, query, prov
   query: PersonnelListQuery;
 }) {
   const rowMenu = usePayrollRowMenu<EmployeeDirectoryRecord>();
+  const [labelEmployee,setLabelEmployee]=useState<EmployeeDirectoryRecord|null>(null);
   const [provisionNotice, setProvisionNotice] = useState("");
   const [activating, setActivating] = useState<AccountProvisionEmployee | null>(null);
   const router = useRouter();
@@ -406,14 +411,10 @@ export function PersonnelDirectoryBoard({ canEdit, data, importType, query, prov
         </div>
 
         {hasSelectedRows ? null : (
+          <div className={labelCss.toolbarActions}><EmployeeLabelFilter query={query}/>
           <ResponsiveToolbarActionMenu
             ariaLabel="Mở menu thao tác nhân sự"
             actions={[
-              {
-                key: "tag",
-                icon: <Tag size={16} weight="duotone" aria-hidden="true" />,
-                label: "Nhãn"
-              },
               {
                 key: "export",
                 icon: <Export size={16} weight="duotone" aria-hidden="true" />,
@@ -451,7 +452,7 @@ export function PersonnelDirectoryBoard({ canEdit, data, importType, query, prov
                 label: "Cài đặt"
               }
             ]}
-          />
+          /></div>
         )}
       </section>
 
@@ -505,6 +506,7 @@ export function PersonnelDirectoryBoard({ canEdit, data, importType, query, prov
                   <a className="personnel-directory-name-link" href={employeeProfileHref(employee)}>
                     {employee.fullName}
                   </a>
+                  {employee.labels?.length?<div className={labelCss.chips}>{employee.labels.map(label=><EmployeeLabelChip key={label.id} label={label}/>)}</div>:null}
                 </td>
                 <td>{employee.department}</td>
                 <td>{positionLabel(employee)}</td>
@@ -543,7 +545,9 @@ export function PersonnelDirectoryBoard({ canEdit, data, importType, query, prov
         </table>
       </div>
 
+      {labelEmployee&&<EmployeeLabelAssignment employee={labelEmployee} onClose={()=>setLabelEmployee(null)} onSaved={()=>{setLabelEmployee(null);router.refresh();}}/>}
       <PayrollRowMenu controller={rowMenu} label="Thao tác hồ sơ nhân sự">
+        {rowMenu.menu && canEdit ? <button type="button" onClick={()=>{setLabelEmployee(rowMenu.menu!.row);rowMenu.close();}}><Tag size={16} aria-hidden="true"/>Nhãn</button>:null}
         {rowMenu.menu && canEdit ? <button type="button" onClick={() => { const employee = rowMenu.menu!.row; rowMenu.close(); openEditor(employee); }}><PencilSimple size={16} aria-hidden="true" />Sửa</button> : null}
         {rowMenu.menu && provisionOptions && !rowMenu.menu.row.accountId ? <button type="button" onClick={() => {
           const employee = provisionOptions.employees.find(({ id }) => id === rowMenu.menu!.row.id);

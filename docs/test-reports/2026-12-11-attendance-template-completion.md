@@ -405,3 +405,17 @@ Chrome3184 metadataAPItrực tiếp trênbảnwebhiệncó: sửa mẫu c40d5f25
 Lưu ý trạng tháiTrialQA13147 mới: tạoHĐ7307 đãđưaĐanglàmviệc từ12/12 vàthay sựkiệnreturn16/12 tươnglai trongtimeline; nghỉ10/12 vẫntronghistory. Vì vậy proofleavefrom10/to15/return7 bên trên thuộc thờiđiểmTRƯỚC tạoHĐ7307, không dùngcho current sauhợpđồng. QA13147vẫngiữngàygốc01/01,birth29/02,bankFIRST/SECOND,certificateIELTS và2kỳ lương cũ.13149+7307–7311cũngcầnthu hồi recoverable cuốitask.
 
 GitNexus trước commit hạnthửviệc: staged8files/15symbols/9flowsHIGH; compareorigin/main235files/2509symbols/322flowsCRITICAL. Cảnh báo đãthôngbáo, phạmviđúng2builtinfiles/helper/spec/docs.
+
+## HR-38 — nhãn hồ sơ và toán tử và (12/12, đang hoàn thiện)
+
+Đối chiếu Trial tại `/settings/personnel-profile-settings-tag`: nhãn màu có chấm tròn, tên10px, popup tạo/sửa582×254, tiêu đề14px, bảng màu tròn và nút Hủy bỏ bên trái/Cập nhật bên phải. Thêm nhãn riêng22 (`QA AT26 Label 1212`,6200ea),23 (`QA AT26 Label B 1212`); gán riêng QA13148 qua menu hồ sơNhãn, reload hiện cả hai dưới tên. ToolbarNhãn dùng lọc, có checkbox điều kiệnvà. Draft551: Nhãn `và`22+23 khớp1; thêmnhãn5màQAkhôngcókhớp0. Cácdraft đãdiscard, khôngđổi551đãlưu. Chưa thao tác xóa; đangchờ xácnhậnchoxóanhãnQA23đểkiểmchứng trườnghợp cóthểkhôngkhôiphục.
+
+Helios dùng bảng EmployeeLabel / EmployeeLabelAssignment / EmployeeLabelSelection, migration20261212070000,6APIJWT+DTO/phạm viHR/version409/audit trongtransaction. Catalogcó IDbấtbiến/name/color/version, chuẩn hóaHEX; assignment kiểmtraIDthật vàkhôngnhậnnhãnngừngsửdụngmới. `builtin:labels` nhiều giá trị đọc đúng ID đãgán, chỉcho candidateIDs cầnthiết;metadata lấy danh mục cấu hình, khôngsuytênđãdùng. Toán tửallđượcvalidatechỉtrườngcatalognhiềugiátrị, đòiđủtừngnhãn; khôngmởallchocộtdepartmenttĩnh. Giữ gateHR+Sensitive toàncôngty của mẫu.
+
+API thật4182/QAclone:5ca thuộc/all2/all1/khôngthuộc/khôngtrống qua preview→lưu→mởlại→people→report đạt;nhãn/màugiả,versioncũ,trùngtên,scopevàthu hồiSensitive bịchặn. DirectoryAND/OR cùngscope với export (cótestparse+where). Freeze100%:sourceassignmentđổilàm preview0 nhưngbảngchốt/selfvẫn1,unlock→0/self404;finallykhôiphụcnhãnvàliênkếttàikhoản.
+
+Chrome3184 dùngwebpackbuild: tạo/sửa/tảilạinhãnmàu,contextmenuNhãngánnhiều,chipshienthị,menuNhãnlọcURLAND1/OR2 sau reload,templateeditđổiin2→all1/save/reopen đạt. Bắt lỗi labelIdsrỗng sinh tokenrỗng vàbỏquađiềukiệntrênURL,đãsửa+2testhồiquy. Đãđốichiếuảnhpopupvàchỉnhfont/vòngmàu/footer/cardtheothôngsốđoTrial; bảnCSScuối đã ChromeQA582×254/header14/backdrop20%/Hủybỏtrái-Cậpnhậtphải vàđóngpopupkhôngtạomới đạt. Safari getAppcom.apple.Safari vẫn cgWindowNotFound; khôngghiPASS hoặc yêu cầu đăngnhập lại.
+
+Gates:1392unit/174suites;115e2e/18;60UI;API+webtypecheck;isolatedAPI+webpackbuild;lint0errors/85baselinewarnings;strictaudit0. GitNexusstaged36files202symbols12flowsHIGH,compareorigin/main259files2701symbols323flowsCRITICAL; đãthôngbáo. HR38/AT26/27/36 chưađóng,chưapush/deploy.
+
+Sự cốlocalmigration: lệnhCLIđầu dùngURLseedcũ,áp9migrationpendingcủanhánhvàolocalhelios_at58_release_20261211,gồmbảng/cộtmới+compatprefixbiểuthức='='. KhôngDROP/DELETE/TRUNCATE, khôngđụngproduction. Đãthôngbáouser;khôngrollbackhoặcrestoretoànDBvìcóthểcódraftuser. Lệnhsauđãkhóađúnglocalhelios_at262736_qa_20261211vàapplylabels. NhữngmigrationtiếptheophảiassertđúngDBtrướckhichạy.

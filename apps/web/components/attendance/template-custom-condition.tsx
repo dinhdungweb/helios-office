@@ -10,6 +10,7 @@ import css from "./attendance-template.module.css";
 
 export function customConditionOperators(field:TemplateCustomField){
  if(field.kind==="unsupported")return [];
+ if(field.kind==="catalog"&&field.multiple)return [...filterOperators("department").slice(0,2),{value:"all",label:"và"},...filterOperators("department").slice(2)];
  if(field.kind==="time"||field.kind==="monthyear")return [...filterOperators("startDate").filter(option=>["eq","before","after","between","empty","notEmpty"].includes(option.value))];
  return filterOperators(field.kind==="number"?"tenureYears":field.kind==="date"?"startDate":field.kind==="catalog"?"department":"code");
 }

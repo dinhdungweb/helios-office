@@ -63,6 +63,11 @@ export class EmployeeExportHandler implements ExportHandler<EmployeeExportParams
       if (typeof value !== "string" || !value.trim() || value.length > 128) throw new BadRequestException(`${field} must be a string of up to 128 characters`);
       result[field] = value.trim();
     }
+    if(input.labelIds!==undefined){
+      if(typeof input.labelIds!=="string"||input.labelIds.length>4000||!/^[a-f0-9-]{36}(?:,[a-f0-9-]{36}){0,99}$/i.test(input.labelIds))throw new BadRequestException("Nhãn lọc không hợp lệ.");
+      result.labelIds=input.labelIds;
+    }
+    if(input.labelMode!==undefined){if(input.labelMode!=="all"&&input.labelMode!=="any")throw new BadRequestException("Điều kiện nhãn không hợp lệ.");result.labelMode=input.labelMode;}
     if (input.q !== undefined) {
       if (typeof input.q !== "string" || input.q.length > 200) throw new BadRequestException("q must be a string of up to 200 characters");
       result.q = input.q.trim();

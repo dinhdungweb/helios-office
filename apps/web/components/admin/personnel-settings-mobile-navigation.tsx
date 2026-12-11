@@ -13,6 +13,7 @@ const generalItems = [
   { key: "salary-components", href: "/admin/settings/salary-components", label: "Thành phần lương" },
   { key: "contract-types", href: "/admin/settings/contract-types", label: "Loại hợp đồng" },
   { key: "career-path", label: "Lộ trình thăng tiến" },
+  { key: "employee-labels", href: "/admin/settings/employee-labels", label: "Cài đặt nhãn" },
   { key: "approval", href: "/admin/settings/approval-workflows", label: "Quy trình duyệt" }
 ] as const;
 
