@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ModalDialog, StateBlock } from "@/components/ui/primitives";
 import { archiveShiftAction, deleteShiftAction, restoreShiftAction, saveShiftAction, type ShiftActionResult } from "@/lib/shift-actions";
@@ -195,6 +195,13 @@ function ShiftDialog({
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const [state, formAction, isPending] = useActionState(saveShiftAction, null);
+  // Dispatched by hand: a form `action` makes React reset every field after the submit, so a
+  // rejected save would wipe what HR typed (Mã ca, Tên ca…).
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    startTransition(() => formAction(data));
+  };
   const [type, setType] = useState(shift?.type ?? "fixed");
   const [multi, setMulti] = useState(Boolean(shift?.segments?.length));
   const [segments, setSegments] = useState<SegmentRow[]>(() => initialSegments(shift));
@@ -217,7 +224,7 @@ function ShiftDialog({
 
   return (
     <ModalDialog className="shift-dialog" ref={dialogRef} title={shift ? `Sửa ca ${shift.code}` : "Tạo ca làm việc"} onCloseRequest={onClose} onCancel={onClose}>
-      <form className="account-dialog-form" action={formAction}>
+      <form className="account-dialog-form" onSubmit={submit}>
         <input name="shiftId" type="hidden" value={shift?.id ?? ""} />
         <div className="shift-dialog-grid">
           <label className="account-dialog-field">
