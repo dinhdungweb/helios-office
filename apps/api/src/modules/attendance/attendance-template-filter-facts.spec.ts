@@ -5,6 +5,13 @@ function fixture(){
  return {employee:{findMany:jest.fn().mockResolvedValue([person])},workplace:{findMany:jest.fn().mockResolvedValue([{id:"w2",name:"Chi nhánh"}])}};
 }
 describe("AT-26 backed filter facts",()=>{
+ it("provides the observed contract name and contract type selectors from the same effective contract catalog",async()=>{
+  const facts=(await loadTemplateFilterFacts(fixture() as never,["e"],"2026-12-11")).get("e")!;
+  expect(facts.values.contractName).toBe(facts.values.contractType);expect(facts.values.contractName).toBe("ct");
+  expect(facts.labels.contractName).toBe("Có thời hạn");
+  expect(templateFactMatches(facts,{field:"contractName",operator:"in",ids:["ct"]})).toBe(true);
+  expect(templateFactMatches(facts,{field:"contractName",operator:"notIn",ids:["ct"]})).toBe(false);
+ });
  it("uses active effective contract/appendix and all current concurrent roles, reading no amounts or secrets",async()=>{
   const prisma=fixture(),facts=(await loadTemplateFilterFacts(prisma as never,["e"],"2026-12-11")).get("e")!;
   expect(facts.values).toMatchObject({contractType:"ct",workMode:"remote",workplace:"w2",secondaryDepartment:["d1","d2"],secondaryPosition:["p1"],accountId:"u",accountCreatedAt:"2026-12-11"});

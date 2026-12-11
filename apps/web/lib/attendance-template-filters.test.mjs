@@ -8,7 +8,7 @@ const {TEMPLATE_FILTER_FIELDS:API_FIELDS,validTemplateFilter}=require("../../api
 const person={id:"sample",code:"HL-002",fullName:"QA Nhân sự",department:{id:"d",name:"HCNS"},position:null,jobTitle:null,filterValues:{status:"active",startDate:"2023-09-01",attendanceCode:null,createdAt:"2026-12-09"}};
 const match=(field,operator,ids)=>matchTemplateFilter(person,{field,operator,ids},"2026-12-10");
 test("attendance filter menu includes safe HR metadata and the appropriate operators",()=>{
- assert.equal(TEMPLATE_FILTER_FIELDS.length,57);
+ assert.equal(TEMPLATE_FILTER_FIELDS.find(field=>field.value==="contractName")?.label,"Tên hợp đồng đang áp dụng");
  const {customField,...builtins}=API_FIELDS;assert.equal(customField,"custom");
  assert.deepEqual(Object.fromEntries(TEMPLATE_FILTER_FIELDS.map(f=>[f.value,f.kind])),builtins);
  for(const field of TEMPLATE_FILTER_FIELDS) for(const operator of filterOperators(field.value)){

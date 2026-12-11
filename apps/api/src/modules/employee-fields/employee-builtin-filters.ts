@@ -8,6 +8,8 @@ export const EMPLOYEE_BUILTIN_FILTERS={
  nationalId:{name:"Số CMT/CC/CCCD",type:"char"},
  nationalIdIssuedOn:{name:"Ngày cấp CCCD",type:"date"},
  nationalIdIssuedPlace:{name:"Nơi cấp CCCD",type:"country"},
+ nationalIdFrontImage:{name:"Ảnh CCCD/CMND mặt trước",type:"options"},
+ nationalIdBackImage:{name:"Ảnh CCCD/CMND mặt sau",type:"options"},
  passportIssuedOn:{name:"Ngày cấp hộ chiếu",type:"date"},
  passportExpiresOn:{name:"Ngày hết hạn",type:"date"},
  passportIssuedPlace:{name:"Nơi cấp hộ chiếu",type:"options"},
@@ -26,12 +28,14 @@ export const employeeBuiltinFilterKey=(ref:string):EmployeeBuiltinFilterKey|null
 export const isEmployeeBuiltinFilterRef=(ref:unknown):ref is string=>typeof ref==="string"&&employeeBuiltinFilterKey(ref)!==null;
 export const employeeBuiltinCatalog=(key:EmployeeBuiltinFilterKey)=>["options","country"].includes(EMPLOYEE_BUILTIN_FILTERS[key].type);
 export const employeeBuiltinPiiNumber=(key:EmployeeBuiltinFilterKey)=>["nationalId","passportNumber","taxCode","bankNumber"].includes(key);
+export const employeeBuiltinFixedOptions=(key:EmployeeBuiltinFilterKey)=>["nationalIdFrontImage","nationalIdBackImage"].includes(key)?[{value:"1",label:"Đã có",description:""},{value:"0",label:"Chưa có",description:""}]:null;
 export function employeeBuiltinOptionValue(key:EmployeeBuiltinFilterKey,value:string){
+ if(employeeBuiltinFixedOptions(key))return value;
  return "b:"+createHash("sha256").update(key+"\0"+value).digest("hex");
 }
 export function employeeBuiltinFilterDefinitions(catalogs:Partial<Record<EmployeeBuiltinFilterKey,string[]>>={}):EmployeeFieldView[]{
  return (Object.entries(EMPLOYEE_BUILTIN_FILTERS) as [EmployeeBuiltinFilterKey,typeof EMPLOYEE_BUILTIN_FILTERS[EmployeeBuiltinFilterKey]][]).map(([key,definition],index)=>{
-  const field:EmployeeFieldDefinition={...definition,required:false,multiple:false,sortOrder:index,hint:"",placeholder:definition.type==="country"?"tìm kiếm":definition.type==="options"?"Chọn nhiều":"",options:(catalogs[key]??[]).map(value=>({value:employeeBuiltinOptionValue(key,value),label:value,description:""})),objectType:null,children:[]};
+  const field:EmployeeFieldDefinition={...definition,required:false,multiple:false,sortOrder:index,hint:"",placeholder:definition.type==="country"?"tìm kiếm":definition.type==="options"?"Chọn nhiều":"",options:employeeBuiltinFixedOptions(key)??(catalogs[key]??[]).map(value=>({value:employeeBuiltinOptionValue(key,value),label:value,description:""})),objectType:null,children:[]};
   return {...field,id:"builtin:"+key,active:true,version:1,createdAt:"1970-01-01T00:00:00Z",updatedAt:"1970-01-01T00:00:00Z"};
  });
 }

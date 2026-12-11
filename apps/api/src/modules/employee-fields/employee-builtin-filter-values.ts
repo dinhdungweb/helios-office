@@ -22,14 +22,16 @@ export async function loadEmployeeBuiltinValues(prisma:PrismaService,pii:PiiCiph
   if(has("linkedAccount"))add(person.id,"linkedAccount",person.userAccountId);
  }
  if(!ids.length)return result;
- const national=["nationalId","nationalIdIssuedOn","nationalIdIssuedPlace"].some(key=>keys.has(key as EmployeeBuiltinFilterKey));
+ const national=["nationalId","nationalIdIssuedOn","nationalIdIssuedPlace","nationalIdFrontImage","nationalIdBackImage"].some(key=>keys.has(key as EmployeeBuiltinFilterKey));
  const passport=["passportNumber","passportIssuedOn","passportExpiresOn","passportIssuedPlace","passportType"].some(key=>keys.has(key as EmployeeBuiltinFilterKey));
  const bank=["bankNumber","bankAccountName","bankName"].some(key=>keys.has(key as EmployeeBuiltinFilterKey));
- const [documents,banks,education,attachments]=await Promise.all([
-  national||passport?prisma.employeeIdentityDocument.findMany({where:{employeeId:{in:ids},kind:{in:[...(national?["national_id"]:[]),...(passport?["passport"]:[])]}},select:{employeeId:true,kind:true,number:has("nationalId")||has("passportNumber"),issuedDate:has("nationalIdIssuedOn")||has("passportIssuedOn"),issuedPlace:has("nationalIdIssuedPlace")||has("passportIssuedPlace"),expiryDate:has("passportExpiresOn"),subType:has("passportType")},orderBy:[{createdAt:"asc"},{id:"asc"}]}):[],
+ const imageFields=[...(has("nationalIdFrontImage")?["identityFrontImage"]:[]),...(has("nationalIdBackImage")?["identityBackImage"]:[])];
+ const [documents,banks,education,attachments,images]=await Promise.all([
+  national||passport?prisma.employeeIdentityDocument.findMany({where:{employeeId:{in:ids},kind:{in:[...(national?["national_id"]:[]),...(passport?["passport"]:[])]}},select:{employeeId:true,kind:true,number:has("nationalId")||has("passportNumber"),issuedDate:has("nationalIdIssuedOn")||has("passportIssuedOn"),issuedPlace:has("nationalIdIssuedPlace")||has("passportIssuedPlace"),expiryDate:has("passportExpiresOn"),subType:has("passportType"),frontFileId:has("nationalIdFrontImage"),backFileId:has("nationalIdBackImage")},orderBy:[{createdAt:"asc"},{id:"asc"}]}):[],
   bank?prisma.employeeBankAccount.findMany({where:{employeeId:{in:ids}},select:{employeeId:true,accountNumber:has("bankNumber"),accountName:has("bankAccountName"),bankName:has("bankName")},orderBy:[{isPrimary:"desc"},{createdAt:"asc"},{id:"asc"}]}):[],
   has("educationInstitution")?prisma.employeeQualification.findMany({where:{employeeId:{in:ids},kind:"education"},select:{employeeId:true,institution:true}}):[],
-  has("attachmentCount")?prisma.employeeDocument.groupBy({by:["employeeId"],where:{employeeId:{in:ids}},_count:{_all:true}}):[]
+  has("attachmentCount")?prisma.employeeDocument.groupBy({by:["employeeId"],where:{employeeId:{in:ids}},_count:{_all:true}}):[],
+  imageFields.length?prisma.employeeDocument.findMany({where:{employeeId:{in:ids},fieldName:{in:imageFields}},select:{employeeId:true,fieldName:true}}):[]
  ]);
  // Identity forms list every stored document of each kind; the corresponding
  // scalar filter matches any document, with negative operators excluding all.
@@ -56,6 +58,11 @@ export async function loadEmployeeBuiltinValues(prisma:PrismaService,pii:PiiCiph
   if(has("bankName"))add(row.employeeId,"bankName",row.bankName);
  }
  for(const row of education)add(row.employeeId,"educationInstitution",row.institution);
+ if(imageFields.length){
+  const front=new Set([...documents.filter(row=>row.kind==="national_id"&&row.frontFileId).map(row=>row.employeeId),...images.filter(row=>row.fieldName==="identityFrontImage").map(row=>row.employeeId)]);
+  const back=new Set([...documents.filter(row=>row.kind==="national_id"&&row.backFileId).map(row=>row.employeeId),...images.filter(row=>row.fieldName==="identityBackImage").map(row=>row.employeeId)]);
+  for(const id of ids){add(id,"nationalIdFrontImage",front.has(id)?"1":"0");add(id,"nationalIdBackImage",back.has(id)?"1":"0");}
+ }
  if(has("attachmentCount")){
   const counts=new Map(attachments.map(row=>[row.employeeId,row._count._all]));
   for(const id of ids)add(id,"attachmentCount",String(counts.get(id)??0));

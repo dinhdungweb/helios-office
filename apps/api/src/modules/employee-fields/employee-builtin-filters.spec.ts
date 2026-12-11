@@ -3,6 +3,25 @@ import {PiiCipherService} from "../../common/pii/pii-cipher.service";
 import {RECORD_PII_FIELDS} from "../employee-records/employee-records.service";
 import {loadEmployeeBuiltinValues,employeeBuiltinCatalogValues} from "./employee-builtin-filter-values";
 import {employeeBuiltinFilterDefinitions,employeeBuiltinFilterKey,employeeBuiltinOptionValue} from "./employee-builtin-filters";
+import {employeeFieldFilterSpecs,validEmployeeFieldFilter} from "./employee-field-filters";
+
+it("uses the Trial image presence choices and rejects other values rather than arbitrary catalog IDs",()=>{
+ const fields=employeeBuiltinFilterDefinitions(),spec=employeeFieldFilterSpecs(fields).find(field=>field.ref==="builtin:nationalIdFrontImage")!;
+ expect(spec.definition.options).toEqual([{value:"1",label:"Đã có",description:""},{value:"0",label:"Chưa có",description:""}]);
+ expect(validEmployeeFieldFilter({field:"customField",operator:"in",ids:[spec.ref,"1"]},spec)).toBe(true);
+ expect(validEmployeeFieldFilter({field:"customField",operator:"in",ids:[spec.ref,"unregistered"]},spec)).toBe(false);
+});
+it("checks both attached profile images and typed identity references, with a single presence value per employee",async()=>{
+ const {prisma,pii,read}=fixture(),decrypt=jest.spyOn(pii,"decrypt");
+ const imageDocuments=Object.assign(prisma.employeeDocument,{findMany:jest.fn().mockResolvedValue([{employeeId:"self",fieldName:"identityFrontImage"}])});
+ prisma.employeeIdentityDocument.findMany.mockResolvedValue([{employeeId:"self",kind:"national_id",frontFileId:null,backFileId:"existing-file"}]);
+ const values=await read(["nationalIdFrontImage","nationalIdBackImage"],["self","empty"]);
+ expect(values.get("self")).toEqual({nationalIdFrontImage:["1"],nationalIdBackImage:["1"]});
+ expect(values.get("empty")).toEqual({nationalIdFrontImage:["0"],nationalIdBackImage:["0"]});
+ expect(imageDocuments.findMany).toHaveBeenCalledWith({where:{employeeId:{in:["self","empty"]},fieldName:{in:["identityFrontImage","identityBackImage"]}},select:{employeeId:true,fieldName:true}});
+ expect(prisma.employeeIdentityDocument.findMany.mock.calls[0][0]).toMatchObject({select:{number:false,frontFileId:true,backFileId:true}});
+ expect(decrypt).not.toHaveBeenCalled();
+});
 
 function fixture(){
  const pii=new PiiCipherService(new ConfigService({PII_ENCRYPTION_KEY:"builtin filter test key",PII_INDEX_KEY:"builtin filter test index"}));

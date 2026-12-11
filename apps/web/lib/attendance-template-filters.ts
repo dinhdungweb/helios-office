@@ -28,6 +28,7 @@ const definitions=[
   {value:"manager",label:"Người quản lý trực tiếp",kind:"catalog"},
   {value:"departmentType",label:"Loại phòng ban",kind:"catalog"},
   {value:"contractType",label:"Loại hợp đồng đang áp dụng",kind:"catalog"},
+  {value:"contractName",label:"Tên hợp đồng đang áp dụng",kind:"catalog"},
   {value:"workplace",label:"Nơi làm việc",kind:"catalog"},
   ...TEMPLATE_HR_FILTER_FIELDS,
   {value:"currentDate",label:"Ngày hiện tại",kind:"relativeDate"},

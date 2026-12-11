@@ -1,6 +1,6 @@
 import {normalizePiiNumber} from "../../common/pii/pii-cipher.service";
 import {readEmployeeFilterCriteria} from "./employee-filter-criteria";
-import {EMPLOYEE_BUILTIN_FILTERS,employeeBuiltinCatalog,employeeBuiltinFilterKey,employeeBuiltinFilterDefinitions,employeeBuiltinOptionValue,employeeBuiltinPiiNumber,type EmployeeBuiltinFilterKey} from "./employee-builtin-filters";
+import {EMPLOYEE_BUILTIN_FILTERS,employeeBuiltinCatalog,employeeBuiltinFixedOptions,employeeBuiltinFilterKey,employeeBuiltinFilterDefinitions,employeeBuiltinOptionValue,employeeBuiltinPiiNumber,type EmployeeBuiltinFilterKey} from "./employee-builtin-filters";
 import {loadEmployeeBuiltinValues,employeeBuiltinCatalogValues} from "./employee-builtin-filter-values";
 import {BadRequestException,ConflictException,ForbiddenException,Injectable,NotFoundException} from "@nestjs/common";
 import {Prisma,type EmployeeField} from "@prisma/client";
@@ -42,7 +42,7 @@ export class EmployeeFieldsService {
  }
  async filterMetadata(user:AuthenticatedUser){
   await this.reader(user);
-  const catalogKeys=(Object.keys(EMPLOYEE_BUILTIN_FILTERS) as EmployeeBuiltinFilterKey[]).filter(employeeBuiltinCatalog);
+  const catalogKeys=(Object.keys(EMPLOYEE_BUILTIN_FILTERS) as EmployeeBuiltinFilterKey[]).filter(key=>employeeBuiltinCatalog(key)&&!employeeBuiltinFixedOptions(key));
   const catalogs=employeeBuiltinCatalogValues(await loadEmployeeBuiltinValues(this.prisma,this.pii,catalogKeys),catalogKeys);
   const fields=[...employeeBuiltinFilterDefinitions(catalogs),...await this.definitions()];
   // Trial exposes the table itself as non-searchable, rather than inventing

@@ -1,4 +1,4 @@
-import {isEmployeeBuiltinFilterRef} from "./employee-builtin-filters";
+import {isEmployeeBuiltinFilterRef,employeeBuiltinFilterKey,employeeBuiltinFixedOptions} from "./employee-builtin-filters";
 import {parsePayrollNumber} from "../payroll/payroll-expression";
 import {templateFilterDateRange,templateRelativeDateMatches,validTemplateFilter,type TemplateFilterCondition} from "../attendance/attendance-template-filters";
 import {employeeFieldCatalog,employeeFieldMany,employeeFieldReference,type EmployeeFieldDefinition} from "./employee-field-values";
@@ -43,7 +43,8 @@ export function validEmployeeFieldFilter(condition:Condition,spec:EmployeeFieldF
  }
  if(!validTemplateFilter(proxy(spec.kind,operator,ids)))return false;
  if(spec.kind==="number"&&operator==="between")return parsePayrollNumber(ids[0]).lte(parsePayrollNumber(ids[1]));
- if(spec.kind==="catalog"&&!isEmployeeBuiltinFilterRef(spec.ref)&&!["empty","notEmpty"].includes(operator)&&employeeFieldCatalog(spec.definition.type))return ids.every(id=>spec.definition.options.some(option=>option.value===id));
+ const builtin=employeeBuiltinFilterKey(spec.ref);
+ if(spec.kind==="catalog"&&(!builtin||employeeBuiltinFixedOptions(builtin))&&!["empty","notEmpty"].includes(operator)&&employeeFieldCatalog(spec.definition.type))return ids.every(id=>spec.definition.options.some(option=>option.value===id));
  return true;
 }
 

@@ -3,7 +3,9 @@ import {templateGroupWhere} from "./attendance-template-rules";
 
 describe("expanded attendance template filters",()=>{
   it("exposes backed personnel conditions and rejects unimplemented or mismatched fields",()=>{
-    expect(Object.keys(TEMPLATE_FILTER_FIELDS)).toHaveLength(58);
+    expect(TEMPLATE_FILTER_FIELDS.contractName).toBe("catalog");
+    expect(validTemplateFilter({field:"contractName",operator:"in",ids:["contract-type-id"]})).toBe(true);
+    expect(templateFilterWhere({field:"contractName",operator:"in",ids:["contract-type-id"]})).toEqual({id:{in:[]}});
     expect(validTemplateFilter({field:"taxCode",operator:"contains",ids:["123"]})).toBe(false);
     expect(validTemplateFilter({field:"status",operator:"contains",ids:["active"]})).toBe(false);
     expect(validTemplateFilter({field:"status",operator:"in",ids:["fake"]})).toBe(false);
