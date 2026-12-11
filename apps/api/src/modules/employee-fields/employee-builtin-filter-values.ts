@@ -2,6 +2,7 @@ import type {PrismaService} from "../../common/prisma/prisma.service";
 import type {PiiCipherService} from "../../common/pii/pii-cipher.service";
 import {RECORD_PII_FIELDS} from "../employee-records/employee-records.service";
 import {employeeBuiltinCatalog,type EmployeeBuiltinFilterKey} from "./employee-builtin-filters";
+import {employeeProfileAuthors} from "./employee-profile-authors";
 
 export type EmployeeBuiltinValues=Map<string,Partial<Record<EmployeeBuiltinFilterKey,string[]>>>;
 const date=(value:Date|null)=>value?.toISOString().slice(0,10)??null;
@@ -26,12 +27,13 @@ export async function loadEmployeeBuiltinValues(prisma:PrismaService,pii:PiiCiph
  const passport=["passportNumber","passportIssuedOn","passportExpiresOn","passportIssuedPlace","passportType"].some(key=>keys.has(key as EmployeeBuiltinFilterKey));
  const bank=["bankNumber","bankAccountName","bankName"].some(key=>keys.has(key as EmployeeBuiltinFilterKey));
  const imageFields=[...(has("nationalIdFrontImage")?["identityFrontImage"]:[]),...(has("nationalIdBackImage")?["identityBackImage"]:[])];
- const [documents,banks,education,attachments,images]=await Promise.all([
+ const [documents,banks,education,attachments,images,authors]=await Promise.all([
   national||passport?prisma.employeeIdentityDocument.findMany({where:{employeeId:{in:ids},kind:{in:[...(national?["national_id"]:[]),...(passport?["passport"]:[])]}},select:{employeeId:true,kind:true,number:has("nationalId")||has("passportNumber"),issuedDate:has("nationalIdIssuedOn")||has("passportIssuedOn"),issuedPlace:has("nationalIdIssuedPlace")||has("passportIssuedPlace"),expiryDate:has("passportExpiresOn"),subType:has("passportType"),frontFileId:has("nationalIdFrontImage"),backFileId:has("nationalIdBackImage")},orderBy:[{createdAt:"asc"},{id:"asc"}]}):[],
   bank?prisma.employeeBankAccount.findMany({where:{employeeId:{in:ids}},select:{employeeId:true,accountNumber:has("bankNumber"),accountName:has("bankAccountName"),bankName:has("bankName")},orderBy:[{isPrimary:"desc"},{createdAt:"asc"},{id:"asc"}]}):[],
   has("educationInstitution")?prisma.employeeQualification.findMany({where:{employeeId:{in:ids},kind:"education"},select:{employeeId:true,institution:true}}):[],
   has("attachmentCount")?prisma.employeeDocument.groupBy({by:["employeeId"],where:{employeeId:{in:ids}},_count:{_all:true}}):[],
-  imageFields.length?prisma.employeeDocument.findMany({where:{employeeId:{in:ids},fieldName:{in:imageFields}},select:{employeeId:true,fieldName:true}}):[]
+  imageFields.length?prisma.employeeDocument.findMany({where:{employeeId:{in:ids},fieldName:{in:imageFields}},select:{employeeId:true,fieldName:true}}):[],
+  employeeProfileAuthors(prisma,ids,has("profileCreatedBy"),has("profileUpdatedBy"))
  ]);
  // Identity forms list every stored document of each kind; the corresponding
  // scalar filter matches any document, with negative operators excluding all.
@@ -58,6 +60,8 @@ export async function loadEmployeeBuiltinValues(prisma:PrismaService,pii:PiiCiph
   if(has("bankName"))add(row.employeeId,"bankName",row.bankName);
  }
  for(const row of education)add(row.employeeId,"educationInstitution",row.institution);
+ for(const row of authors.creators)add(row.entityId,"profileCreatedBy",row.actorAccountId);
+ for(const row of authors.updaters)add(row.entityId,"profileUpdatedBy",row.actorAccountId);
  if(imageFields.length){
   const front=new Set([...documents.filter(row=>row.kind==="national_id"&&row.frontFileId).map(row=>row.employeeId),...images.filter(row=>row.fieldName==="identityFrontImage").map(row=>row.employeeId)]);
   const back=new Set([...documents.filter(row=>row.kind==="national_id"&&row.backFileId).map(row=>row.employeeId),...images.filter(row=>row.fieldName==="identityBackImage").map(row=>row.employeeId)]);

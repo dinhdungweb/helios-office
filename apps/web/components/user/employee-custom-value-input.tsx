@@ -18,7 +18,13 @@ function ReferenceInput({field,value,onChange,disabled}:{field:EmployeeFieldDefi
  const sequence=useRef(0),selectedKey=selected.join(",");
  useEffect(()=>{
   if(!selectedKey)return;
-  let alive=true;searchEmployeeFieldReferences(type,"",selectedKey.split(",")).then(result=>{if(alive&&result.ok)setKnown(current=>({...current,...Object.fromEntries(result.data.map(row=>[row.id,row.name]))}));});
+  let alive=true;const ids=selectedKey.split(",");
+  searchEmployeeFieldReferences(type,"",ids).then(result=>{
+   if(!alive)return;
+   if(!result.ok){setError(result.error);setKnown(current=>({...current,...Object.fromEntries(ids.map(id=>[type+":"+id,current[type+":"+id]??"Không tải được tên"]))}));return;}
+   const names=new Map(result.data.map(row=>[row.id,row.name]));
+   setKnown(current=>({...current,...Object.fromEntries(ids.map(id=>[type+":"+id,names.get(id)??"Không còn truy cập được"]))}));
+  }).catch(()=>{if(alive){setError("Không tải được tên đối tượng. Thử lại sau.");setKnown(current=>({...current,...Object.fromEntries(ids.map(id=>[type+":"+id,current[type+":"+id]??"Không tải được tên"]))}));}});
   return()=>{alive=false;};
  },[type,selectedKey]);
  useEffect(()=>{
@@ -27,11 +33,11 @@ function ReferenceInput({field,value,onChange,disabled}:{field:EmployeeFieldDefi
   const timer=setTimeout(()=>{setLoading(true);setError("");searchEmployeeFieldReferences(type,query).then(result=>{
    if(!alive||current!==sequence.current)return;setLoading(false);
    if(!result.ok){setError(result.error);return;}
-   const options=result.data.map(row=>({value:row.id,label:row.name}));setMatches(options);setKnown(known=>({...known,...Object.fromEntries(options.map(row=>[row.value,row.label]))}));
-  });},200);
+   const options=result.data.map(row=>({value:row.id,label:row.name}));setMatches(options);setKnown(known=>({...known,...Object.fromEntries(options.map(row=>[type+":"+row.value,row.label]))}));
+  }).catch(()=>{if(alive&&current===sequence.current){setLoading(false);setError("Không tải được danh sách. Thử lại sau.");}});},200);
   return()=>{alive=false;clearTimeout(timer);};
  },[query,type,disabled]);
- const options=[...matches,...selected.filter(id=>!matches.some(row=>row.value===id)).map(id=>({value:id,label:known[id]??id}))];
+ const options=[...matches,...selected.filter(id=>!matches.some(row=>row.value===id)).map(id=>({value:id,label:known[type+":"+id]??"Đang tải…"}))];
  return <TemplatePicker label={field.name} placeholder={field.placeholder||"Chọn..."} value={selected} options={options} multiple={many} onChange={ids=>onChange(many?ids:ids[0]??null)} onSearchChange={setQuery} loading={loading} error={error} disabled={disabled}/>;
 }
 

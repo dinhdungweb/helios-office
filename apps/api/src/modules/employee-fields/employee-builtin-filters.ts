@@ -21,6 +21,8 @@ export const EMPLOYEE_BUILTIN_FILTERS={
  bankName:{name:"Ngân hàng",type:"options"},
  educationInstitution:{name:"Nơi đào tạo",type:"char"},
  linkedAccount:{name:"Tài khoản 1Office",type:"users"},
+ profileCreatedBy:{name:"Người tạo",type:"users"},
+ profileUpdatedBy:{name:"Người sửa.",type:"users"},
  attachmentCount:{name:"Số lượng file đính kèm",type:"integer"}
 } as const;
 export type EmployeeBuiltinFilterKey=keyof typeof EMPLOYEE_BUILTIN_FILTERS;
