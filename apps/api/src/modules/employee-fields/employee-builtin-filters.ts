@@ -22,6 +22,7 @@ export const EMPLOYEE_BUILTIN_FILTERS={
  certificateType:{name:"[Chứng chỉ] Loại chứng chỉ",type:"options"},
  educationInstitution:{name:"Nơi đào tạo",type:"char"},
  linkedAccount:{name:"Tài khoản 1Office",type:"users"},
+ probationExpiresOn:{name:"Ngày hết hạn thử việc",type:"date"},
  salaryEffectiveDate:{name:"Ngày điều chỉnh lương",type:"date"},
  profileCreatedBy:{name:"Người tạo",type:"users"},
  profileUpdatedBy:{name:"Người sửa.",type:"users"},

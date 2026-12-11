@@ -1,3 +1,8 @@
+
+## 12/12 — đính chính bộ lọc ngân hàng sau phép thử dữ liệu thật
+
+Không có bằng chứng cần đổi bộ lọc sang toàn bộ tài khoản. TrialQA13147 đã lưu2hàng giả:000000000001/QA AT26 BANK FIRST và000000000002/QA AT26 BANK SECOND, cùng bankID13. CV mở lại hiện đủ2hàng, scalar chỉFIRST. Mẫu551bảnnhápMãNS+Tên tài khoản chứaSECOND→0, FIRST→1 (đọc livevalue/đợi danh sách), Hủy bảnnháp. Checkbox hiển thị tất cả tài khoản đã kiểm trước đó không chứng minh thay đổi semantics bộ lọc. ReaderHeliosprimary/first giữ nguyên, bỏ kết luận “configbankgap” cũ. Không thay đổi cấu hình Trial.2tài khoản giả còn trênQA13147 đểkiểmchứng/cleanupkhihồsơQAđượcthu hồi; không có tài khoản thực hay giao dịch. Sourcefullform Thôi việc vừa mở chỉtabtrống, không thấyfieldplanneddate; đãHủy, đừngsuy planneddate từ tabtrống.
+
 ## 12/12 — AT-26 / AT-36: người tạo, người sửa và trạng thái tải tên
 
 Đối chiếu Trial bằng hồ sơ QA13147: điều kiện Người tạo và Người sửa. chọn tài khoản131 (Lê Việt Thắng), VÀ mã QA, đều khớp1. Hai trường tham chiếu người dùng, không phải mã nhân sự708. Tạo riêng hồ sơ QA13148 (`QA_AT26_AUTHOR_1212`), chỉ mã/tên/ngày vào mặc định, không cấp tài khoản. Ngay sau tạo, Người sửa. để trống khớp0; chọn đúng tài khoản131 khớp1. Không sửa hồ sơ mới để giữ phép thử ban đầu; các bản nháp mẫu551 đều Hủy.
@@ -2142,3 +2147,18 @@ Gates1368unit/166,115e2e/18,58UIpolicy,typesAPI vàwebbuildtypecheck,lint0/85,au
 ## 12/12/2026 — AT-26/36 + HR-24: danh mục loại chứng chỉ
 
 Đã đối chiếu Trial hồ sơ/chọn loại/dấu cộng và bộ lọc ID, thực hiện danh mục có guard/audit/version và liên kết dữ liệu riêng. Form thêm và sửa chứng chỉ dùng API thật; bộ lọc dùng đúng loại, giữ loại ngừng dùng và không đoán từ dữ liệu cũ. Chrome3184 đã kiểm tra tạo loại→lưu/mở chứng chỉ→lưu/mở bộlọc→đúngnhân sự; form thêm hồ sơ mới giữ loại; Escape/Hủy/mởlại đạt. API preview/save/membership/report, freeze/self và thu hồi quyền đạt.1376unit/169,115e2e/18,58UI,types/lint0errors/audit0/API+webbuild đạt. Safari chưa có cửa sổ điều khiển, chưa ghi đạt. Migration chỉcloneQA;3AT vàHR24 giữpartial, chưapush/deploy. Chi tiết trong báo cáo nghiệm thu AT26/27/36.
+
+
+## 12/12 — AT-26/36: hạn thử việc theo lần khai báo cuối (đã nghiệm thu)
+
+Trial: QA13147 chỉ hợp đồng thử việc7307 loại67,12/12/2026–09/02/2027: filter ngày09/02 khớp1,10/02 khớp0. Phép thử sửa7307 thành quá hạn KHÔNG lưu vì kiểm tra lương/ngày ký (hồ sơ có các kỳ lương QA cũ); đã bỏ bản nháp bằng mở lại view và xác nhận kỳ gốc còn12/12–09/02. Không lấy phép thử lỗi làm bằng chứng.
+
+Tạo riêng QA13149 codeQA_AT26_PROBATION_1212/nameQA AT26 Probation1212/join01/01/2026, không cấp tài khoản/không quy trình tiếp nhận. HĐ7308 loại67,01–11/12/2026 đãHết hiệu lực: ngàyhếtthửviệc11/12khớp1. HĐ7309 loại67 tươnglai01/01–01/03/2027: filter01/03/2027khớp1,11/12/2026khớp0. HĐ7310 loại8 chínhthức02/03/2027–01/03/2028 khôngthayhạnthửviệc:01/03/2027vẫn1. Cuối cùng nhập lùi HĐ7311 loại67,01–30/11/2026 (viewĐãthanh lý):30/11khớp1,01/03/2027khớp0. Như vậy dùng lần khai báo thử việc gần nhất, không ngày có hiệu lực mới nhất/currentcontract, không cả tập ngày; giữ cả hợp đồng hết hạn/đã thanh lý. Tất cả chỉQA, bỏ nhóm lương trống trước mỗi tạo, Ký số không chọn, không gửi tài liệu/thông báo. Mẫu551 mọi bảnnhápHủy, giữformula300/thànhviên13147.
+
+Helios thêm builtin:probationExpiresOn kiểu date, nguồnContractType.isProbation; truy vấn chỉemployeeId/endDate, theocreatedAt/idgiảm, lấy1mỗiứngviên. Không lọc ngày hiện tại/trạngthái, không suy từtênloạihợpđồng haylương. Nguồn cấu hình/nhập hợp đồng sẵn có, không cần migration. Metadata/menu/ngày/tươngđối/quyền HR+Sensitive dùng chung, không thêm quyền xem lương.
+
+QA API clone4182 5ca eq/ngàytrước/empty/notEmpty: preview→save/reopen→people/report đạt;Abackdated/Bordinary/Cfuture/Dexpired; trạng thái terminated vẫn giữ hạn. Thu hồiSensitivecompany: metadataẩn/preview403/detail404; khôngSalarygrant vẫnđúng. Freeze/self: đổiendDate riênghợpđồngQA bằngDB trongphépthử→preview0,report/selfchốtgiữ1vàkhôngcriteria, mởchốt→0/self404;finallykhôi phụcendDate vàliên kếtHaianhclone. Đây là thử snapshot khi nguồn thay đổi, không khẳng định UI cho sửa hợp đồng đã thanh lý. `/tmp/at262736-probation-{qa,freeze-qa}.log`.
+
+Chrome3184 metadataAPItrực tiếp trênbảnwebhiệncó: sửa mẫu c40d5f25 ngày01/03/2027→lưuđúngQA-C, mởlạigiữngày, đổi30/11/2026→lưuđúngQA-A. KhôngsửaCSS/componentweb tại bước này; thứ tự menu/ngàytyped wrapper sẵn có.1378unit/170suites,115e2e/18,58UIpolicy,APItypes/APIbuild,lint0/85,audit0 đạt. Web đang dùng build chứngchỉ đãđạt, không cówebcodechange. Safari chưacówindow, chưađạtSafari.86nhãnhệthống/100,còn14;3ATpartial/chưa phát hành.
+
+Lưu ý trạng tháiTrialQA13147 mới: tạoHĐ7307 đãđưaĐanglàmviệc từ12/12 vàthay sựkiệnreturn16/12 tươnglai trongtimeline; nghỉ10/12 vẫntronghistory. Vì vậy proofleavefrom10/to15/return7 bên trên thuộc thờiđiểmTRƯỚC tạoHĐ7307, không dùngcho current sauhợpđồng. QA13147vẫngiữngàygốc01/01,birth29/02,bankFIRST/SECOND,certificateIELTS và2kỳ lương cũ.13149+7307–7311cũngcầnthu hồi recoverable cuốitask.
