@@ -6,7 +6,7 @@ const user={account:{id:"u",employeeId:"e",adminRole:"admin"}} as unknown as Aut
 const fixture={id:"t",name:"QA",active:true,fromDay:1,toDay:31,endNextMonth:false,effectiveFrom:new Date("2026-12-01"),effectiveTo:null,subjectMode:"list",matchMode:"and",employeeIds:["e","outside"],departmentIds:[],positionIds:[],jobTitleIds:[],viewerIds:["e"],createdById:"other",mealShiftFormula:"IF(WORKED_MINUTES >= 360,1,0)",mealOvertimeFormula:"0",description:""};
 function setup(){
  const prisma={department:{findMany:jest.fn().mockResolvedValue([])},attendanceTemplate:{findFirst:jest.fn().mockResolvedValue(fixture),findMany:jest.fn().mockResolvedValue([fixture]),count:jest.fn().mockResolvedValue(1)},employee:{findMany:jest.fn().mockResolvedValue([{id:"e",code:"E",fullName:"QA",department:{id:"d",name:"QA"},position:null,jobTitle:null,departmentId:"d",positionId:null,startDate:new Date("2026-01-01"),endDate:null}]),count:jest.fn().mockResolvedValue(1)},attendanceDay:{findMany:jest.fn().mockResolvedValue([{employeeId:"e",workDate:new Date("2026-12-01"),shiftId:"s",workedMinutes:480,workUnits:1,paidLeaveUnits:0,overtimeMinutes:0,lateMinutes:0,earlyMinutes:0,status:"on_time",flags:[],policySnapshot:null}])},attendanceRecalcJob:{count:jest.fn().mockResolvedValue(0)},userAccount:{findMany:jest.fn().mockResolvedValue([])},$transaction:jest.fn()};
- const scopes={resolve:jest.fn().mockResolvedValue({level:"self"}),employeeWhere:jest.fn().mockReturnValue({id:{in:["e"]}})},audit={contextFields:jest.fn()},calculation={getPolicy:jest.fn().mockResolvedValue({timesheetDisplay:"shift_units",workWeekdays:[1,2,3,4,5]}),timezone:jest.fn().mockResolvedValue("Asia/Ho_Chi_Minh")};
+ const scopes={grantsFor:jest.fn().mockResolvedValue([]),resolve:jest.fn().mockResolvedValue({level:"self"}),employeeWhere:jest.fn().mockReturnValue({id:{in:["e"]}})},audit={contextFields:jest.fn()},calculation={getPolicy:jest.fn().mockResolvedValue({timesheetDisplay:"shift_units",workWeekdays:[1,2,3,4,5]}),timezone:jest.fn().mockResolvedValue("Asia/Ho_Chi_Minh")};
  Object.assign(prisma,{attendanceTemplatePeriod:{findUnique:jest.fn().mockResolvedValue(null),findFirst:jest.fn().mockResolvedValue(null)},attendancePeriod:{findMany:jest.fn().mockResolvedValue([])},auditLog:{create:jest.fn().mockResolvedValue({id:"audit"}),findMany:jest.fn().mockResolvedValue([])},jobTitle:{findMany:jest.fn().mockResolvedValue([])},contract:{findMany:jest.fn().mockResolvedValue([])},shift:{findMany:jest.fn().mockResolvedValue([])},shiftAssignment:{findMany:jest.fn().mockResolvedValue([])},holiday:{findMany:jest.fn().mockResolvedValue([])},leaveType:{findMany:jest.fn().mockResolvedValue([])},attendanceAdjustment:{findMany:jest.fn().mockResolvedValue([])},leaveBalance:{findMany:jest.fn().mockResolvedValue([])}});
  const recalc={request:jest.fn()};
  const standards={resolverFor:jest.fn().mockResolvedValue((_target:unknown,schedule:{units:number})=>({units:schedule.units,mode:"schedule"}))};
@@ -26,7 +26,7 @@ describe("attendance template scope and report",()=>{
  it("filters visible templates by subject before pagination and sorts the full result",async()=>{
   const {service,prisma}=setup();
   await service.list(user,{subjectMode:"criteria",sort:"name",order:"asc",page:2,limit:10,status:"active"});
-  const base={AND:[{OR:[{createdById:"u"},{viewerIds:{has:"e"}}]},{},{subjectMode:"criteria"}]};
+  const base={AND:[{AND:[{OR:[{createdById:"u"},{viewerIds:{has:"e"}}]},{hrFilters:false}]},{},{subjectMode:"criteria"}]};
   expect(prisma.attendanceTemplate.findMany).toHaveBeenCalledWith({where:{AND:[base,{active:true}]},skip:10,take:10,orderBy:[{name:"asc"},{id:"asc"}]});
   expect(prisma.attendanceTemplate.count).toHaveBeenCalledWith({where:{AND:[base,{active:true}]}});
  });
@@ -304,4 +304,30 @@ it("cleans legacy description and note HTML at the read boundary before any clie
  prisma.attendanceTemplate.findFirst.mockResolvedValue({...fixture,description:'<p><em>Mô tả</em></p><script>alert(1)</script>',reportNote:'<p><strong>Ghi chú</strong></p><img src=x onerror=alert(1)>'} as never);
  const detail=await service.detail(user,"t");expect(detail.reportNote).toBe('<p><strong>Ghi chú</strong></p>');
  expect(detail.description).toBe('<p><em>Mô tả</em></p>');
+});
+
+
+describe("AT-26 HR filter access at options, save and detail",()=>{
+ it("does not load profile JSON or reveal HR fields to an attendance-only account",async()=>{
+  const {service,prisma}=setup();
+  const result=await service.options(user);
+  expect(result.filterFields).not.toContain("hrBirthDate");expect(result.people[0].filterValues).not.toHaveProperty("hrBirthDate");
+  expect(prisma.employee.findMany).toHaveBeenCalledWith(expect.objectContaining({select:expect.objectContaining({profileData:false})}));
+  prisma.attendanceTemplate.findFirst.mockResolvedValue({...fixture,createdById:"u",hrFilters:true,criteriaGroups:[{conditions:[{field:"hrBirthDate",operator:"empty",ids:[]}]}]} as never);
+  await expect(service.detail(user,"t")).rejects.toThrow("Không tìm thấy");
+ });
+ it("marks direct and indirect HR conditions as restricted and refuses a narrower or revoked HR grant",async()=>{
+  const {service,prisma,scopes}=setup();scopes.resolve.mockResolvedValue({level:"company"});
+  scopes.grantsFor.mockResolvedValue([{key:"employees.department.manage",scope:"company"}] as never);
+  const create=jest.fn().mockResolvedValue(fixture);prisma.$transaction.mockImplementation(async fn=>fn({...prisma,attendanceTemplate:{create},auditLog:{create:jest.fn()}}));
+  const input={name:"QA",active:true,fromDay:1,toDay:31,endNextMonth:false,effectiveFrom:"2026-12-01",subjectMode:"criteria",matchMode:"and",employeeIds:[],departmentIds:[],positionIds:[],jobTitleIds:[],viewerIds:[],mealShiftFormula:"0",mealOvertimeFormula:"0",description:""};
+  for(const condition of [{field:"hrBirthDate",operator:"empty",ids:[]},{field:"currentDate",operator:"gte",ids:["hrBirthDate","+","0"]}]){
+   await service.create(user,{...input,criteriaGroups:[{conditions:[condition]}],hrFilters:false} as never);
+   expect(create).toHaveBeenLastCalledWith(expect.objectContaining({data:expect.objectContaining({hrFilters:true})}));
+  }
+  for(const grants of [[{key:"employees.department.manage",scope:"department"}],[]]){
+   scopes.grantsFor.mockResolvedValue(grants as never);
+   await expect(service.create(user,{...input,criteriaGroups:[{conditions:[{field:"hrBirthDate",operator:"empty",ids:[]}]}]} as never)).rejects.toThrow("quyền đọc nhân sự");
+  }
+ });
 });

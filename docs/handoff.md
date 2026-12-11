@@ -1,5 +1,32 @@
 # Bàn giao phiên làm việc
 
+## 11/12 khoảng 20:50 — Sửa khác biệt mới phát hiện giữa Danh sách và Đối tượng
+
+Đối chiếu lại nguồn550 edit bằng tab riêng, đổi Loại đối tượng trong draft, KHÔNG lưu: Đối tượng có ba điều kiện mặc định Phòng ban/Vị trí/Chức vụ; Danh sách chỉ hai Phòng ban/Vị trí. Thông tin trước đây ghi cả hai có2là sai và đã sửa. Trial có nhãn Ngày áp dụng từ/đến, ngày trống nhãn nằm trong control, icon lịch bên phải; không có đoạn giải thích riêng làm tăng khoảng cách trước trường tháng tính lại. Đã sửa defaultblank/legacyconditions3 trong criteria, giữlistroster2, nhãn Chức vụ thay Chức danh ở roster, Hàng tháng thay Cùng tháng, ngày trống/filled và monthlabel bằng CSS riêng componentHelios; bỏ đoạn trợ giúp và giữ title. Source đã Hủy về view550, không lưu cấu hình. GitNexus các hàm Board/blank/legacyConditionGroups/TemplateConditions/TemplateRoster LOW1–2direct1–2flows, đã báo trước sửa.
+
+Chrome3182 tạo mới→Đối tượng đủ3→Danh sách đúng2→Hủy đạt; ảnh thấy ngày trống, tháng và spacing giống mẫu hơn. Webtypes/targetlint đạt. Isolatedwebbuild cũ3183 chưa bao gồm đổi form này; đang build lại `/tmp/at262736-late-form-web-build.log`, cần kiểm cuối trước restartown3183. API không đổi sau HR gates. API QA HR bổ sung selfservice JWThaianh khi khôngHR vẫn xem projection đúng1ownrow/khôngHRfacts/khôngngười khác; companydetailHR404. `/tmp/at262736-hr-qa.log` đạt và quyền clone đã restore finally. FixtureHRfilter799b... được script trả về2criteria nhưbancũ sauChromeextraNữđãlưu trước (không giữ tiêu chí thêm Nữ ởfixture nữa).
+
+GitNexus staged28files146symbols68flows CRITICAL, comparemain157files1761symbols239flows CRITICAL; đã thông báo68flows. Có thêmUIunstaged sau detect nên phải stage/reindex/detect lại trước commit. Strictaudit0errors/0unguardedroutes. Chưa push/deploy,3itempartial, sourcecalendarQAapproval vàSafariwindow vẫn chờ.
+
+
+## 11/12 khoảng 20:45 — 57 bộ lọc, quyền HR và bản production build đã QA
+
+Worktree `codex/AT-26-27-36-completion`, core đã commit local `1b2119b`, đã rebase lên `origin/main` `44644e3` (AT-58 ghim cột). Chưa push/deploy. Bổ sung HR dưới đây chưa commit. Cả ba item vẫn partial; không báo hoàn tất trong khi còn thiếu chứng minh nguồn.
+
+Đã khảo sát thêm bằng UI thật Trial/Hồ sơ nhân sự: nơi sinh/quê quán/quốc tịch là location/catalog; giới tính/hôn nhân/nghĩa vụ/giáo dục/vùng lương/GPS là select/catalog; huyết áp/nhịp tim/nhóm máu/chiều cao/cân nặng là text, không tự đổi thành số. Ngày hiện tại là nhóm so sánh ngày công ty với trường ngày +/- số ngày, 5 toán tử gte/lte/gt/lt/eq. Các scratch conditions nguồn không áp dụng/lưu, đã reload về s=HQ_788.
+
+Triển khai thêm 30 trường HR từ whitelist profileData hiện hữu và điều kiện ngày tương đối: tổng57 (26cũ+30HR+1ngày). Không lấy JSON tùy ý/CCCD/ngân hàng/thuế/tiền lương hoặc ciphertext. HR chỉ được chọn/đọc mẫu nếu có grant HR company thật, không tin claim hay resolve-fallback-self. Migration mở rộng `20261211202000_attendance_template_hr_filters`: cờ hrFilters do backend suy ra cả tham chiếu gián tiếp Ngày hiện tại→Ngày sinh, không nhận cờ payload. Visibility áp dụng list/detail/people/report/import/phân ca/payroll. Personal chỉ truy vấn facts của chính employeeId đăng nhập (candidateIds), không lấy hồ sơ người khác để lọc.
+
+QA thật `/tmp/at262736-hr-qa.mjs` +log đạt7 trường hợp save/reopen/options/membership/report; fixture `799b6c95-77fd-48f0-ac3f-eaf88f0ee7e4`. JWT admin và haianh thật, chỉ sửa tạm quyền tài khoản trong QA clone, finally đã restore. Không HR→deny; HR department→deny; HR company→allow; revoke→deny ngay; template thường vẫn xem được. Dữ liệu giả có tax/bank marker không lộ. Migration chỉ áp dụng clone `helios_at262736_qa_20261211`, chưa production.
+
+Chrome QA3182 đã thấy đủ57 lựa chọn, chọn Giới tính/Nữ cùng Ngày hiện tại >= Ngày sinh+0, save về đúngdetail/general, roster chỉQA-AT26-HR-A, mở lại giữ3điều kiện. Hủy không lưu thêm. Build API và web webpack với NODE_ENV=production đã đạt, logs `/tmp/at262736-hr-final-{api,web}-build.log`. Lượt Turbopack mặc định thất bại do node_modules symlink ngoài temp-root; đã dùng đúng webpack như pipeline production, không sửa code để né lỗi. Bản production build riêng web3183 chạy qua `/tmp/at262736-prod-web.cjs` trỏ API4182, không phải đã deploy thật. Chrome3183 đã mở detail/form/cancel, reportOT hiển thị tổng1.375/chuẩn24/OT3h/đêm1h/tuầnnguyên3, cá nhân26/26 và6/208 với OWN_TOTAL6, console không có error. Report header pinned STT/Mã/Họ tên z8,left0/50/180; Phòng ban top-sticky z2,leftauto, không nằm trên cột ghim.
+
+Gates HR:1285unit/155suites,115e2e/18,53UI đạt. API/webtypecheck mới saucandidateIds đạt. Lint0errors85warnings đạt. Featureaudit trước docs mới đạt, cần strict cuối. GitNexus force mới `/tmp/at262736-hr-index.log` xong; phải detect_changes staged trước commit. Các impact HR đã làm/trình bày trước sửa: visibleAttendanceTemplates,loadTemplateSubjects/loadTemplateFilterFacts/templateFactMatches/validTemplateFilter/templateFilterWhere CRITICAL7flows; existing HIGH; các consumers UI/import/payroll/shift/personal LOW. Không subagent.
+
+API QA watch từng giữ output lỗi imports cũ sau thay file; đã dừng CHỈ cây QA12695/12713/23604, chuyển dist/tsbuildinfo sang backup `/var/folders/t1/tfc42xzn021gcs64llfcr8mc0000gn/T/at262736-api-cache-n1w4ryyd`, khởi động mới session85576, child24644/4182 healthy. Không xóa dữ liệu, không dừng3182/userdraft hoặc3181/4181. Isolated build root vẫn `/var/folders/t1/tfc42xzn021gcs64llfcr8mc0000gn/T/helios-at262736-build-Xazuoq`; prod-QA3183 session75546.
+
+Còn chưa đạt: TOTAL_SATURDAY_ODD/EVEN chưa chứng minh tuần năm/tháng; draft Trial QA riêng `parityDraft`769349566 vẫn chưa lưu, đang chờ async approval cũ, đã markHandoff lại. HAS_PENALTY nguồn thực chưa chứng minh; hạ tầng trường tenant tùy biến/nhóm nhạy cảm ngoài whitelist chưa tương đương toàn126nhãn Trial. Safari retry20:35 vẫn cgWindowNotFound, async mở cửa sổ trống chưa trả lời; thay đổi cuối mới Chrome/API, không nhận Safari đạt. Không takeover pending. Giữ browser Dũng4/stable extension1951bb19-d81b-4cca-b6d4-28eeddff181a; mới own productionQA769349569, không đụng userdraft. CUA đã complete. Cần tiếp tục các phần còn, cập nhật docs/audit/index-detect/commit, rồi mới push production đủ phạm vi.
+
 ## 11/12 khoảng 20:00 — Kiểu dòng Tháng, lưu về tab nguồn và rà soát cuối
 
 Trial form550 hiện hữu xác nhận các dòng Tháng CONGLAM_LE/GIO_CALE có TYPE=CONST, các dòng Ca TYPE=COLUMN; dropdown Tháng khóa Cột mới (ảnh trực tiếp), không phải lỗi click. Đã sửa editor: Tháng khóa Cột mới, ngoài Tháng khóa Hằng số, chuyển phạm vi xóa kiểu không hợp lệ, tên cột khóa khi chưa chọn kiểu; mẫu cũ MONTH/column vẫn đọc/hiển thị được để tương thích. Chưa thay validator cũ thành cấm dữ liệu legacy. Impact Formulas LOW1direct2flows báo trước. Cần Chrome QA sau sửa này +webbuild mới, không coi build19:45 bao gồm nó.
@@ -541,3 +568,5 @@ npm run dev            # web :3000, API :4000, worker
     - Sửa tay của HR không còn đụng tới ngày nghỉ theo đơn.
   - Kiểm tra: số liệu ở mục "Đang ở đâu". CI GitHub chưa chạy được vì tài khoản bị khoá billing.
   - Chưa làm: Phase 3b.
+
+Bổ sung nghiệm thu20:55: isolatedwebbuild chứa sửaformcuối đã exit0 (`/tmp/at262736-late-form-web-build.log`), own3183 restart session94667. Chrome3183 create→criteria đủ3điều kiện→Hủy vềcatalog, ngày trống/filled và tháng tính lại đúng, chu kỳThángkếtiếp khôngellipsized (spanclientWidth=scrollWidth=84), consoleerror[]. CUAcomplete,parityDraftđãmarkHandoff. NguồnTrial550 đãHủyvềview, khônglưu. GatesAPI1285/115/UI53 vẫnđúng; lastUIonlytypes+targetlint+build+browserđạt.

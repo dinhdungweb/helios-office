@@ -1,3 +1,4 @@
+import {canReadTemplateHrFilters} from "../attendance/attendance-template-hr-filters";
 import { visibleAttendanceTemplates } from "../attendance/attendance-template-access";
 import { Injectable } from "@nestjs/common";
 import type { Prisma, RequestStatus } from "@prisma/client";
@@ -47,9 +48,9 @@ function registeredEntries(request: { id: string; code: string; status: RequestS
 export class ShiftPlanningService {
   constructor(private readonly prisma: PrismaService, private readonly scopes: DataScopeService) {}
 
-  templates(user: AuthenticatedUser) {
+  async templates(user: AuthenticatedUser) {
     return this.prisma.attendanceTemplate.findMany({
-      where: { AND: [{ active: true }, visibleAttendanceTemplates(user)] },
+      where: { AND: [{ active: true }, visibleAttendanceTemplates(user,await canReadTemplateHrFilters(this.scopes,user))] },
       select: { id: true, name: true },
       orderBy: [{ name: "asc" }, { id: "asc" }]
     });

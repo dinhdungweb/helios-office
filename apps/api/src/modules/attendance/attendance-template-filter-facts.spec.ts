@@ -56,3 +56,19 @@ describe("AT-26 fractional tenure from HR joining date",()=>{
   expect(where).toEqual({OR:[{AND:[{id:{in:["e"]}},{code:{contains:"HL-",mode:"insensitive"}}]}]});
  });
 });
+
+it("uses whitelisted HR facts and limits self-service fact queries to the candidate account",async()=>{
+ const prisma=fixture();
+ prisma.employee.findMany.mockResolvedValue([{...person,profileData:{birthDate:"01/12/2000",gender:"female",height:"170 cm",skillCoefficient:"1.5",taxCode:"SECRET"}}] as never);
+ const facts=(await loadTemplateFilterFacts(prisma as never,["e"],"2026-12-11",true)).get("e")!;
+ expect(templateFactMatches(facts,{field:"hrBirthDate",operator:"eq",ids:["2000-12-01"]})).toBe(true);
+ expect(templateFactMatches(facts,{field:"hrGender",operator:"in",ids:["female"]})).toBe(true);
+ expect(templateFactMatches(facts,{field:"hrHeight",operator:"contains",ids:["cm"]})).toBe(true);
+ expect(templateFactMatches(facts,{field:"hrSkillCoefficient",operator:"gte",ids:["1.2"]})).toBe(true);
+ expect(templateFactMatches(facts,{field:"currentDate",operator:"eq",ids:["startDate","+","52"]})).toBe(true);
+ expect(JSON.stringify(facts)).not.toContain("SECRET");
+ prisma.employee.findMany.mockClear();
+ const where=await loadTemplateSubjects(prisma as never,{subjectMode:"criteria",matchMode:"and",employeeIds:[],departmentIds:[],positionIds:[],jobTitleIds:[],criteriaGroups:[{conditions:[{field:"hrGender",operator:"in",ids:["female"]}]}]},"2026-12-01","2026-12-31",["e"]);
+ expect(where).toEqual({OR:[{AND:[{id:{in:["e"]}}]}]});
+ expect(prisma.employee.findMany).toHaveBeenCalledWith(expect.objectContaining({where:{id:{in:["e"]}},select:expect.objectContaining({profileData:true})}));
+});

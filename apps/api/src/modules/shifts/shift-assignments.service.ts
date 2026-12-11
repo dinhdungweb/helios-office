@@ -1,3 +1,4 @@
+import {canReadTemplateHrFilters} from "../attendance/attendance-template-hr-filters";
 import {loadTemplateSubjects} from "../attendance/attendance-template-filter-facts";
 import { ScheduleSummaryService } from "./schedule-summary.service";
 import { attendanceTemplateViewerWhere, visibleAttendanceTemplates } from "../attendance/attendance-template-access";
@@ -56,7 +57,7 @@ export class ShiftAssignmentsService {
     const to = parseCalendarDate(query.to);
 
     const template = query.templateId ? await this.prisma.attendanceTemplate.findFirst({
-      where: { AND: [{ id: query.templateId, active: true }, visibleAttendanceTemplates(user)] }
+      where: { AND: [{ id: query.templateId, active: true }, visibleAttendanceTemplates(user,await canReadTemplateHrFilters(this.dataScope,user))] }
     }) : null;
     if (query.templateId && !template) throw new NotFoundException("Mẫu bảng công không tồn tại hoặc bạn không có quyền xem.");
     const templateWhere: Prisma.EmployeeWhereInput[] = template ? [

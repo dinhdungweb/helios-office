@@ -8,10 +8,10 @@ const {TEMPLATE_FILTER_FIELDS:API_FIELDS,validTemplateFilter}=require("../../api
 const person={id:"sample",code:"HL-002",fullName:"QA Nhân sự",department:{id:"d",name:"HCNS"},position:null,jobTitle:null,filterValues:{status:"active",startDate:"2023-09-01",attendanceCode:null,createdAt:"2026-12-09"}};
 const match=(field,operator,ids)=>matchTemplateFilter(person,{field,operator,ids},"2026-12-10");
 test("attendance filter menu includes safe HR metadata and the appropriate operators",()=>{
- assert.equal(TEMPLATE_FILTER_FIELDS.length,26);
+ assert.equal(TEMPLATE_FILTER_FIELDS.length,57);
  assert.deepEqual(Object.fromEntries(TEMPLATE_FILTER_FIELDS.map(f=>[f.value,f.kind])),API_FIELDS);
  for(const field of TEMPLATE_FILTER_FIELDS) for(const operator of filterOperators(field.value)){
-   const ids=["empty","notEmpty"].includes(operator.value)?[]:field.kind==="catalog"?[field.value==="status"?"active":"sample"]:field.kind==="text"?["sample"]:field.kind==="number"?(operator.value==="between"?["2","10"]:["0.1"]):operator.value==="between"?["2026-12-01","2026-12-02"]:["eq","before","after"].includes(operator.value)?["2026-12-01"]:[];
+   const ids=["empty","notEmpty"].includes(operator.value)?[]:field.kind==="catalog"?[field.value==="status"?"active":"sample"]:field.kind==="text"?["sample"]:field.kind==="relativeDate"?["startDate","-","0"]:field.kind==="number"?(operator.value==="between"?["2","10"]:["0.1"]):operator.value==="between"?["2026-12-01","2026-12-02"]:["eq","before","after"].includes(operator.value)?["2026-12-01"]:[];
    assert.equal(validTemplateFilter({field:field.value,operator:operator.value,ids}),true,`${field.value}/${operator.value}`);
  }
  assert.deepEqual(filterOperators("status").map(o=>o.value),["in","notIn","empty","notEmpty"]);
@@ -88,4 +88,16 @@ test("fractional tenure uses all numeric operators identically on API and roster
  const result=rosterFilterResult([numericPerson],[{conditions:[{field:"tenureYears",operator:"between",ids:["2","10"]}]}]);
  assert.equal(result.ready,true);assert.deepEqual(result.ids,["sample"]);
  for(const ids of [["2",""],["10","2"],["NaN","10"]])assert.equal(rosterFilterResult([sample],[{conditions:[{field:"tenureYears",operator:"between",ids}]}]).ready,false);
+});
+
+
+test("current day reference/offset matches the API, including HR references and incomplete inputs",()=>{
+ const {templateRelativeDateMatches}=require("../../api/src/modules/attendance/attendance-template-filters.ts");
+ const person={...rosterPeople[0],filterValues:{startDate:"2024-02-29",hrBirthDate:"2000-12-01"}};
+ for(const [operator,ids,today,want] of [["eq",["startDate","+","1"],"2024-03-01",true],["gt",["startDate","+","1"],"2024-03-01",false],["gte",["hrBirthDate","-","7"],"2026-12-11",true],["gte",["startDate","-","-1"],"2026-12-11",false]]){
+  const c={field:"currentDate",operator,ids};assert.equal(matchTemplateFilter(person,c,today),want);assert.equal(templateRelativeDateMatches(person.filterValues[ids[0]],today,c),want);
+ }
+ const blank=rosterFilterResult([person],[{conditions:[{field:"currentDate",operator:"gte",ids:["","-","0"]}]}]);assert.equal(blank.active,false);
+ const incomplete=rosterFilterResult([person],[{conditions:[{field:"currentDate",operator:"gte",ids:["startDate","-",""]}]}]);assert.equal(incomplete.ready,false);
+ const sourceTypes=Object.fromEntries(TEMPLATE_FILTER_FIELDS.map(f=>[f.value,f.kind]));assert.equal(sourceTypes.hrHeight,"text");assert.equal(sourceTypes.hrHeartRate,"text");assert.equal(sourceTypes.hrSkillCoefficient,"number");
 });

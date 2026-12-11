@@ -3,9 +3,10 @@ import type { PrismaService } from "../../common/prisma/prisma.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { parseTemplateViewerRules, templateViewerDepartmentIds } from "./attendance-template-columns";
 
-export function visibleAttendanceTemplates(user: AuthenticatedUser): Prisma.AttendanceTemplateWhereInput {
+export function visibleAttendanceTemplates(user: AuthenticatedUser,hrAccess=false): Prisma.AttendanceTemplateWhereInput {
   if (user.account?.adminRole === "system_admin") return {};
-  return { OR: [{ createdById: user.account?.id ?? "" }, { viewerIds: { has: user.account?.employeeId ?? "" } }] };
+  const visible={ OR: [{ createdById: user.account?.id ?? "" }, { viewerIds: { has: user.account?.employeeId ?? "" } }] };
+  return hrAccess?visible:{AND:[visible,{hrFilters:false}]};
 }
 
 export async function attendanceTemplateViewerWhere(

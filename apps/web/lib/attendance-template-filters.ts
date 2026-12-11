@@ -1,7 +1,8 @@
 import type {TemplateCondition,TemplatePerson} from "./attendance-template-types";
 import {DATE_OPERATORS} from "./assignment-plan";
+import {TEMPLATE_HR_FILTER_FIELDS,TRIAL_TEMPLATE_FILTER_ORDER} from "./attendance-template-hr-fields";
 
-export const TEMPLATE_FILTER_FIELDS=[
+const definitions=[
   {value:"id",label:"ID hồ sơ nhân sự",kind:"text"},
   {value:"code",label:"Mã NS",kind:"text"},
   {value:"attendanceCode",label:"Mã chấm công",kind:"text"},
@@ -14,7 +15,7 @@ export const TEMPLATE_FILTER_FIELDS=[
   {value:"jobTitle",label:"Chức vụ",kind:"catalog"},
   {value:"startDate",label:"Ngày vào",kind:"date"},
   {value:"tenureYears",label:"Thâm niên",kind:"number"},
-  {value:"officialStartDate",label:"Ngày vào chính thức",kind:"date"},
+  {value:"officialStartDate",label:"Ngày ký HĐLĐ chính thức",kind:"date"},
   {value:"accountCreatedAt",label:"Ngày tạo tài khoản",kind:"date"},
   {value:"status",label:"Trạng thái",kind:"catalog"},
   {value:"endDate",label:"Ngày nghỉ việc",kind:"date"},
@@ -28,11 +29,16 @@ export const TEMPLATE_FILTER_FIELDS=[
   {value:"departmentType",label:"Loại phòng ban",kind:"catalog"},
   {value:"contractType",label:"Loại hợp đồng đang áp dụng",kind:"catalog"},
   {value:"workplace",label:"Nơi làm việc",kind:"catalog"},
+  ...TEMPLATE_HR_FILTER_FIELDS,
+  {value:"currentDate",label:"Ngày hiện tại",kind:"relativeDate"},
 ] as const;
+export const TEMPLATE_FILTER_FIELDS=[...definitions].sort((a,b)=>{
+ const rank=(label:string)=>{const index=TRIAL_TEMPLATE_FILTER_ORDER.indexOf(label);return index<0?TRIAL_TEMPLATE_FILTER_ORDER.length:index;};return rank(a.label)-rank(b.label);
+});
 export type TemplateFilterField=typeof TEMPLATE_FILTER_FIELDS[number]["value"];
 export const FILTER_STATUS_LABELS:Record<string,string>={active:"Đang làm việc",onboarding:"Đang tiếp nhận",offboarding:"Đang nghỉ việc",resigned:"Đã nghỉ việc"};
 export const filterDefinition=(field:string)=>TEMPLATE_FILTER_FIELDS.find(v=>v.value===field);
-export const filterOperators=(field:TemplateFilterField)=>filterDefinition(field)?.kind==="number"?[{value:"eq",label:"bằng"},{value:"gt",label:"lớn hơn"},{value:"gte",label:"lớn hơn hoặc bằng"},{value:"lt",label:"nhỏ hơn"},{value:"lte",label:"nhỏ hơn hoặc bằng"},{value:"between",label:"thuộc khoảng"},{value:"empty",label:"để trống"},{value:"notEmpty",label:"không trống"},{value:"neq",label:"khác"}]:[...(filterDefinition(field)?.kind==="date"?DATE_OPERATORS.filter(o=>o.value!=="any"):filterDefinition(field)?.kind==="text"?[{value:"contains",label:"chứa cụm từ"},{value:"notContains",label:"không chứa cụm từ"},{value:"eq",label:"bằng"},{value:"neq",label:"không bằng"}]:[{value:"in",label:"thuộc"},{value:"notIn",label:"không thuộc"}]),{value:"empty",label:"để trống"},{value:"notEmpty",label:"không trống"}];
+export const filterOperators=(field:TemplateFilterField)=>filterDefinition(field)?.kind==="relativeDate"?[{value:"gte",label:"lớn hơn hoặc bằng"},{value:"lte",label:"nhỏ hơn hoặc bằng"},{value:"gt",label:"lớn hơn"},{value:"lt",label:"nhỏ hơn"},{value:"eq",label:"bằng"}]:filterDefinition(field)?.kind==="number"?[{value:"eq",label:"bằng"},{value:"gt",label:"lớn hơn"},{value:"gte",label:"lớn hơn hoặc bằng"},{value:"lt",label:"nhỏ hơn"},{value:"lte",label:"nhỏ hơn hoặc bằng"},{value:"between",label:"thuộc khoảng"},{value:"empty",label:"để trống"},{value:"notEmpty",label:"không trống"},{value:"neq",label:"khác"}]:[...(filterDefinition(field)?.kind==="date"?DATE_OPERATORS.filter(o=>o.value!=="any"):filterDefinition(field)?.kind==="text"?[{value:"contains",label:"chứa cụm từ"},{value:"notContains",label:"không chứa cụm từ"},{value:"eq",label:"bằng"},{value:"neq",label:"không bằng"}]:[{value:"in",label:"thuộc"},{value:"notIn",label:"không thuộc"}]),{value:"empty",label:"để trống"},{value:"notEmpty",label:"không trống"}];
 export const filterNeedsValue=(op:string)=>["in","notIn","contains","notContains","eq","neq","before","after","between","gt","gte","lt","lte"].includes(op);
 export const filterNumberValid=(s:string)=>/^-?(?:\d+(?:\.\d*)?|\.\d+)$/.test(s.trim())&&Number.isFinite(Number(s));
 export function filterNumberMatches(value:string|null,c:TemplateCondition){
@@ -49,10 +55,18 @@ export const filterValueLabel=(person:TemplatePerson,field:TemplateFilterField,v
 const iso=(d:Date)=>d.toISOString().slice(0,10);
 const add=(day:string,n:number)=>iso(new Date(Date.parse(day)+n*86400000));
 const validDate=(s:string)=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&s>="1900-01-01"&&s<="2199-12-31"&&Number.isFinite(Date.parse(s))&&iso(new Date(s))===s;
+export const filterRelativeDateValid=(c:TemplateCondition)=>c.ids.length===3&&filterDefinition(c.ids[0])?.kind==="date"&&["+","-"].includes(c.ids[1])&&/^\d+$/.test(c.ids[2])&&Number(c.ids[2])<=36500;
+export function filterRelativeDateMatches(person:TemplatePerson,c:TemplateCondition,today:string){
+ if(!filterRelativeDateValid(c)||!validDate(today))return false;
+ const reference=filterValue(person,c.ids[0] as TemplateFilterField);if(typeof reference!=="string"||!validDate(reference))return false;
+ const target=add(reference,Number(c.ids[2])*(c.ids[1]==="-"?-1:1));
+ return c.operator==="gte"?today>=target:c.operator==="lte"?today<=target:c.operator==="gt"?today>target:c.operator==="lt"?today<target:c.operator==="eq"?today===target:false;
+}
 export const templateFilterToday=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Ho_Chi_Minh",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 export function matchTemplateFilter(person:TemplatePerson,c:TemplateCondition,today=templateFilterToday()):boolean {
   const kind=filterDefinition(c.field)?.kind,raw=filterValue(person,c.field),value=typeof raw==="string"?raw:null,operator=c.operator;
   if(!kind||!filterOperators(c.field).some(op=>op.value===operator))return false;
+  if(kind==="relativeDate")return filterRelativeDateMatches(person,c,today);
   if(operator==="empty"||operator==="notEmpty"){const empty=raw==null||raw===""||Array.isArray(raw)&&raw.length===0;return operator==="empty"?empty:!empty;}
   if(kind==="catalog")return (Array.isArray(raw)?raw.some(value=>c.ids.includes(value)):c.ids.includes(value??""))===(operator==="in");
   if(kind==="number")return filterNumberMatches(value,c);

@@ -2479,6 +2479,7 @@ model AttendanceTemplate {
   formulaRows Json @default("[]")
   standardRules Json @default("[]")
   criteriaGroups Json @default("[]")
+  hrFilters Boolean @default(false)
   splitMode String @default("none")
   splitModes String[] @default([])
   roundingStep Float @default(0)
