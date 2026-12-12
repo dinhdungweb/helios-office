@@ -1,3 +1,7 @@
+## 12/12/2026 — AT-27/36: giờ nghỉ bù từ ca làm thêm cố định
+
+TrialcaQA962/plan1090/QA13152/chốt22–06: SHIFTS NB0, OVERTIMES NB7, ca chính1. Đã hoàn duyệt đúngplan1090, khôi phục6formulasQA552 và tính100% về8/1.999722/zeros. Nguồn mới giữ riêng phút/khoảng nghỉbù theo ngày, không cộng vào giờ làm thêm tính công; sửa engine dựngbảngOT bỏqua ngày cópaidOT0. API thật lưu/mở/chốt7→chốtra05giữ7/mởchốt6/khôiphục7/legacy-null đạt. 1513unit187/115E2E18/65UI/typesAPIweb/buildAPI+webpack/lint0 đạt; Safari report6cột1/0/0/7/7/0+scrollcốđịnh và từđiểnCa/Làmthêmnhãn0.5/2.5/mặcđịnh/Escapefocusđúng đạt. Còn đơn làm thêm đổi bù/quỹ bù và các gaps full3; chưaproduction. [Báo cáo](test-reports/2026-12-12-attendance-compensatory-keywords.md).
+
 ## 12/12/2026 — AT-27/36: OVER theo đúng ngày nguồn Trial, Safari bản mới
 
 TrialQA552 ba chế độ cho OVER0/6/6; phép đo ngày trảSHIFTS600/DATES6, chứng minh hai bảng ghi vào ngày khác nhau. Đã khôi phụcglobal0/côngthức6cột/kếtquả100%banđầu. Bổ sung hai nguồn có provenance theo ngày, giữ chốt, legacy-null; API thật đạt đủmatrix/chốt-mởchốt/break/carry/cleanup. Safari bảng từkhóaCa+Ngày có vídụ23/môtả đúngmẫu, Escape vềfocus; báo cáo12cột chế độfull8/7.999722/2/0/6/0/6/0/6/0/600/6 vàca nghỉ4đêm2ngày đúng, kéo ngang không đè cột. Policy clone đã trảnone. 1509unit187/115E2E18/65UI/APIwebtypes/buildAPI+webpack/lint0 đạt. Chưaproduction/full3vẫnpartial. [Báo cáo](test-reports/2026-12-12-attendance-overnight-keywords.md).

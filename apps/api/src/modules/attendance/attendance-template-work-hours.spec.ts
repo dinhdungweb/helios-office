@@ -115,4 +115,24 @@ describe("AT-27 physical calendar hours",()=>{
   const legacy=templateSourceDay({...days[1].result!,policySnapshot:{}},"2026-12-02",shifts,[],templateCalendarValues("2026-12-02",undefined,policy.workWeekdays),timezone);
   expect(legacy.templateValues.WORKHOUR_OVER_NIGHT).toBeNull();expect(legacy.templateValues.WORKHOUR_OVER_LIGHT).toBeNull();
  });
+ it.each([
+  {name:"Trial fixed leave window on its shift date",on:true,pairing:"first_last",times:[[date,"22:00"],["2026-12-02","06:00"]],hours:[7,0]},
+  {name:"leave window shared at midnight",on:false,pairing:"first_last",times:[[date,"22:00"],["2026-12-02","06:00"]],hours:[1,6]},
+  {name:"paired presence with an unpaid two-hour gap",on:true,pairing:"pairs",times:[[date,"22:00"],["2026-12-02","00:00"],["2026-12-02","02:00"],["2026-12-02","06:00"]],hours:[5,0]}
+ ])("keeps compensatory hours out of paid overtime: $name",config=>{
+  const nbShift={...shift,startMinute:1320,endMinute:1380,breakStartMinute:null,breakEndMinute:null,overtimeSegments:[{startMinute:1380,endMinute:360,nextDay:false,mode:"leave",workUnits:null}],overtimeOnShiftDate:config.on},catalog=new Map([[nbShift.id,nbShift]]);
+  const days=calculateEmployeeDays({from:date,to:"2026-12-02",policy:{...policy,punchPairing:config.pairing as "pairs"|"first_last"},shifts:catalog,holidays:new Map(),assignments:new Map([[date,nbShift.id],["2026-12-02",null]]),departmentDefaultShiftId:null,employment:{startDate:null,endDate:null},punches:config.times.map(([d,t])=>at(d,t)),manual:new Map()});
+  expect(days.map(day=>(day.result!.compensatoryMinutes??0)/60)).toEqual(config.hours);
+  const cells=days.map(day=>({date:day.workDate,source:templateSourceDay({...day.result!,policySnapshot:{shiftParts:JSON.parse(JSON.stringify(day.shiftParts)),compensatoryMinutes:day.result!.compensatoryMinutes??0,compensatorySpans:day.result!.compensatorySpans,overtimeSpans:day.result!.overtimeSpans}},day.workDate,catalog,[],templateCalendarValues(day.workDate,undefined,policy.workWeekdays),timezone)}));
+  const result=evaluateTemplateFormulas(compileTemplateFormulas([formula("SHIFT_NB","SUM(SHIFTS!WORKHOUR_NB)"),formula("OT_NB","SUM(OVERTIMES!WORKHOUR_NB)"),formula("CAL_NB","SUM(OVERTIMES!CAL_WORKHOUR_NB)"),formula("PAID_OT","SUM(OVERTIMES!WORKHOUR)")]),cells,cells.map(cell=>cell.date));
+  const total=config.hours.reduce((a,b)=>a+b,0);expect(result.month).toMatchObject({SHIFT_NB:0,OT_NB:total,CAL_NB:total,PAID_OT:0,CAL_WORKHOUR:1});expect(result.issues).toEqual([]);
+ });
+ it("keeps mixed paid and compensatory windows distinct",()=>{
+  const nbShift={...shift,startMinute:1320,endMinute:1380,breakStartMinute:null,breakEndMinute:null,overtimeSegments:[{startMinute:1380,endMinute:60,nextDay:false,mode:"work",workUnits:null},{startMinute:60,endMinute:360,nextDay:true,mode:"leave",workUnits:null}],overtimeOnShiftDate:true},catalog=new Map([[nbShift.id,nbShift]]);
+  const [day]=calculateEmployeeDays({from:date,to:date,policy,shifts:catalog,holidays:new Map(),assignments:new Map([[date,nbShift.id]]),departmentDefaultShiftId:null,employment:{startDate:null,endDate:null},punches:[at(date,"22:00"),at("2026-12-02","06:00")],manual:new Map()});
+  const source=templateSourceDay({...day.result!,policySnapshot:{shiftParts:JSON.parse(JSON.stringify(day.shiftParts)),compensatoryMinutes:day.result!.compensatoryMinutes,compensatorySpans:day.result!.compensatorySpans,overtimeSpans:day.result!.overtimeSpans}},date,catalog,[],templateCalendarValues(date,undefined,policy.workWeekdays),timezone);
+  const result=evaluateTemplateFormulas(compileTemplateFormulas([formula("NB","SUM(OVERTIMES!WORKHOUR_NB)"),formula("PAID","SUM(OVERTIMES!WORKHOUR)")]),[{date,source}],[date]);expect(result.month).toMatchObject({NB:5,PAID:2,CAL_WORKHOUR:3});expect(result.issues).toEqual([]);
+  const legacy=templateSourceDay({...day.result!,policySnapshot:{shiftParts:JSON.parse(JSON.stringify(day.shiftParts)),overtimeSpans:day.result!.overtimeSpans}},date,catalog,[],templateCalendarValues(date,undefined,policy.workWeekdays),timezone);
+  const unavailable=evaluateTemplateFormulas(compileTemplateFormulas([formula("NB","SUM(OVERTIMES!WORKHOUR_NB)")]),[{date,source:legacy}],[date]);expect(unavailable.month.NB).toBeNull();expect(unavailable.issues.join(" ")).toContain("WORKHOUR_NB");
+ });
 });

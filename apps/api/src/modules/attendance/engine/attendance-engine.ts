@@ -146,6 +146,8 @@ export type DayResult = {
   overtimeByKind: OvertimeByKind;
   // AT-30: minutes worked in the shift's Nghỉ bù overtime windows (credited as compensatory leave).
   compensatoryMinutes?: number;
+  compensatorySpans?: Array<{start:string;end:string}>|null;
+  carryCompensatorySpans?: Array<{start:string;end:string}>|null;
   // AT-30: shift overtime past midnight that belongs to the next date; employee-days moves it there.
   carryOvertimeMinutes?: number;
   carryCompensatoryMinutes?: number;
@@ -306,6 +308,8 @@ export function calculateDay(input: DayInput): DayResult | null {
       result.flags.push("absence_requires_punches");
     }
     const shiftOvertime = shift && shiftStartDate ? fixedOvertime(shift, shiftStartDate, presence, policy) : null;
+    result.compensatorySpans=(shiftOvertime?.leaveSpans??[]).map(span=>({start:new Date(span.start).toISOString(),end:new Date(span.end).toISOString()}));
+    if(shiftOvertime?.carryLeave)result.carryCompensatorySpans=shiftOvertime.carryLeaveSpans.map(span=>({start:new Date(span.start).toISOString(),end:new Date(span.end).toISOString()}));
     result.overtimeMinutes = overtimeMinutes + extraOvertime + (shiftOvertime?.work ?? 0);
     if (overtimeMinutes > 0) result.flags.push("overtime");
     if (extraOvertime > 0) result.flags.push("mid_shift_overtime");
@@ -700,7 +704,7 @@ function calculateParts(
 function fixedOvertime(shift: EngineShift, startDate: string, presence: Interval[], policy: Pick<EnginePolicy, "timezone">) {
   if (!shift.overtime?.length || presence.length === 0) return null;
   const midnight = zonedInstant(addDays(startDate, 1), 0, policy.timezone);
-  const totals = { work: 0, leave: 0, carryWork: 0, carryLeave: 0, total: 0, spans: [] as Interval[],carrySpans:[] as Interval[] };
+  const totals = { work: 0, leave: 0, carryWork: 0, carryLeave: 0, total: 0, spans: [] as Interval[],carrySpans:[] as Interval[],leaveSpans:[] as Interval[],carryLeaveSpans:[] as Interval[] };
   const present = unionIntervals(presence);
   for (const span of shift.overtime) {
     const window = { start: zonedInstant(startDate, span.start, policy.timezone), end: zonedInstant(startDate, span.end, policy.timezone) };
@@ -713,6 +717,8 @@ function fixedOvertime(shift: EngineShift, startDate: string, presence: Interval
       if (span.mode === "leave") {
         totals.leave += sameDay;
         totals.carryLeave += nextDay;
+        if(sameDay>0)totals.leaveSpans.push({start:inside.start,end:Math.min(inside.end,shift.overtimeOnShiftDate?inside.end:midnight)});
+        if(nextDay>0)totals.carryLeaveSpans.push({start:Math.max(inside.start,midnight),end:inside.end});
       } else {
         totals.work += sameDay;
         totals.carryWork += nextDay;

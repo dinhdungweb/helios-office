@@ -11,6 +11,8 @@ const pair = (key: string, label: string, source = key) => sums(key, label, sdm,
 // Keep tenant finance/payroll identifiers out of the attendance-only source catalog.
 const observedAttendanceKeywords:AttendanceKeyword[]=[
  sums("LEAVE_SIGN","Ký hiệu nghỉ",["SHIFTS","DATES"]),
+ sums("WORKHOUR_NB","Số giờ tính nghỉ bù",["SHIFTS","OVERTIMES"]),
+ sums("CAL_WORKHOUR_NB","Giờ làm bù thực tính",["SHIFTS","OVERTIMES"],{SHIFTS:"WORKHOUR_NB",OVERTIMES:"WORKHOUR_NB"}),
  sums("ASSIGN_ID","ID phân ca",["SHIFTS"]),
  sums("NO_CHECKINOUT_NUMBER","Số lần quên chốt",["SHIFTS"],{SHIFTS:"NO_CHECKINOUT"}),
  sums("WORKHOUR_DAY","Giờ làm trong ca của ngày thực tế",sd,{DATES:"SUMIFS(SHIFTS!WORKHOUR_DAY,SHIFTS!DATE,DATE)"}),

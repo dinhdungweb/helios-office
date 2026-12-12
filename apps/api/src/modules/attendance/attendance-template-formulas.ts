@@ -109,7 +109,7 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
         values.CAL_MEALDAY = meal("shift", values);
         tables.SHIFTS.push({ values, date: cell.date, source: true });
       }
-      if (day.overtimeMinutes > 0) {
+      if (day.overtimeMinutes > 0 || day.overtimeParts?.length) {
         const parts = day.overtimeParts?.length ? day.overtimeParts : [{ WORKHOUR: day.overtimeMinutes / 60, WORKMINUTE: day.overtimeMinutes, WORKDAY: 0, NIGHT: 0 }];
         for (const part of parts) {
           const values: Values = { ...context, OVERTIME_MINUTES: day.overtimeMinutes, ...part };

@@ -6,10 +6,10 @@ type Buckets = {overtimeMinutes:number;otNormalDayMinutes?:number;otNormalNightM
 
 // Preserve each disjoint clock window. Only publish timestamps if their sum
 // and day/night shape agree with the stored calculation, including HR changes.
-export function templateOvertimeSpans(spans:TemplateOvertimeSpans|null|undefined,day:Buckets,hoursPerUnit:number|null,calendar:TemplateValues,timezone:string):TemplateValues[]|null {
+export function templateOvertimeSpans(spans:TemplateOvertimeSpans|null|undefined,day:Buckets,hoursPerUnit:number|null,calendar:TemplateValues,timezone:string,compensatory=false):TemplateValues[]|null {
   if(!spans)return null;
   const keys=["otNormalDayMinutes","otNormalNightMinutes","otRestDayMinutes","otRestNightMinutes","otHolidayDayMinutes","otHolidayNightMinutes"] as const;
-  const kinds=[0,1,2].filter(kind=>(day[keys[kind*2]]??0)+(day[keys[kind*2+1]]??0)>0);
+  const kinds=compensatory?[calendar.HOLIDAY===1?2:calendar.LEAVEDAY===1?1:0]:[0,1,2].filter(kind=>(day[keys[kind*2]]??0)+(day[keys[kind*2+1]]??0)>0);
   if(kinds.length!==1)return day.overtimeMinutes===0?[]:null;
   const kind=kinds[0],windows=spans.map(span=>({start:Date.parse(span.start),end:Date.parse(span.end)})).sort((a,b)=>a.start-b.start);
   if(windows.some((span,index)=>!Number.isFinite(span.start)||!Number.isFinite(span.end)||span.end<=span.start||span.end-span.start>48*3600000||index>0&&span.start<windows[index-1].end))return null;
@@ -29,9 +29,9 @@ export function templateOvertimeSpans(spans:TemplateOvertimeSpans|null|undefined
       if(!minutes)continue;
       const hour=Number(clock.format(new Date(start)).slice(0,2)),night=Number(hour>=22||hour<6);
       totals[night]+=minutes;
-      rows.push({...calendar,START:clock.format(new Date(start)),END:clock.format(new Date(end)),TIME_START:timestamp(start),TIME_END:timestamp(end),WORKMINUTE:minutes,WORKHOUR:minutes/60,WORKDAY:hoursPerUnit?minutes/60/hoursPerUnit:null,OVERTIME_MINUTES:minutes,NIGHT:night,HOLIDAY:Number(kind===2),LEAVEDAY:Number(kind===1)});
+      rows.push({...calendar,START:clock.format(new Date(start)),END:clock.format(new Date(end)),TIME_START:timestamp(start),TIME_END:timestamp(end),WORKMINUTE:compensatory?0:minutes,WORKHOUR:compensatory?0:minutes/60,WORKDAY:compensatory?0:hoursPerUnit?minutes/60/hoursPerUnit:null,WORKHOUR_NB:compensatory?minutes/60:0,OVERTIME_MINUTES:compensatory?0:minutes,NIGHT:night,HOLIDAY:Number(kind===2),LEAVEDAY:Number(kind===1)});
     }
   }
-  if(totals[0]+totals[1]!==day.overtimeMinutes||totals[0]!==day[keys[kind*2]]||totals[1]!==day[keys[kind*2+1]])return null;
+  if(totals[0]+totals[1]!==day.overtimeMinutes||!compensatory&&(totals[0]!==day[keys[kind*2]]||totals[1]!==day[keys[kind*2+1]]))return null;
   return rows;
 }

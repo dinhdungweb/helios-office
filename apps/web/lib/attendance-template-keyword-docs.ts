@@ -1,5 +1,5 @@
 import type {TemplateKeyword} from "./attendance-template-types";
-type Documentation={defaultValue?:string;example?:string;description?:string};
+type Documentation={label?:string;defaultValue?:string;example?:string;description?:string};
 // Presentation metadata observed in Trial's dictionary; it never supplies values to the calculator.
 const sourceDocs:Record<string,Documentation>={
  WEEKDAY:{defaultValue:"2,3,4,5,6,7,8",description:"Thứ của ngày đang tính toán"},
@@ -15,10 +15,14 @@ const sourceDocs:Record<string,Documentation>={
  SHIFT_ID:{example:"1",description:"ID của ca"},CODE:{example:"HC1",description:"Mã ca"},NAME:{example:"Hành chính 1",description:"Tên ca"},
  WORKHOUR_OVER_NIGHT:{example:"23",description:"Giờ làm việc ban đêm của ca liền ngày hôm trước"},
  WORKHOUR_OVER_LIGHT:{example:"23",description:"Giờ làm việc ban ngày của ca liền ngày hôm trước"},
- WORKHOUR_TODAY_NIGHT:{example:"23",description:"Trả về số giờ làm việc ban đêm (hôm nay)"},
- WORKHOUR_TODAY_LIGHT:{example:"23",description:"Trả về số giờ làm việc ban ngày (hôm nay)"},
- WORKHOUR_NEXTDAY_NIGHT:{example:"23",description:"Trả về số giờ làm việc ban đêm (hôm sau)"},
- WORKHOUR_NEXTDAY_LIGHT:{example:"23",description:"Trả về số giờ làm việc ban ngày (hôm sau)"},
+ WORKHOUR_TODAY_NIGHT:{label:"Số giờ làm việc ban đêm (hôm nay)",example:"23",description:"Trả về số giờ làm việc ban đêm (hôm nay)"},
+ WORKHOUR_TODAY_LIGHT:{label:"Số giờ làm việc ban ngày (hôm nay)",example:"23",description:"Trả về số giờ làm việc ban ngày (hôm nay)"},
+ WORKHOUR_NEXTDAY_NIGHT:{label:"Số giờ làm việc ban đêm (hôm sau)",example:"23",description:"Trả về số giờ làm việc ban đêm (hôm sau)"},
+ WORKHOUR_NEXTDAY_LIGHT:{label:"Số giờ làm việc ban ngày (hôm sau)",example:"23",description:"Trả về số giờ làm việc ban ngày (hôm sau)"},
+ "SHIFTS!WORKHOUR_NB":{label:"Số giờ tính nghỉ bù trong ca",defaultValue:"0",example:"0.5",description:"Số giờ tính nghỉ bù trong ca"},
+ "OVERTIMES!WORKHOUR_NB":{label:"Số giờ làm thêm quy ra nghỉ bù",example:"2.5",description:"Số giờ làm thêm quy ra nghỉ bù"},
+ "SHIFTS!CAL_WORKHOUR_NB":{description:"Giờ làm bù thực tính"},
+ "OVERTIMES!CAL_WORKHOUR_NB":{description:"Giờ làm bù thực tính"},
  "MEETINGS!DATE":{defaultValue:"Y-m-d"},
  "MEETINGS!OFF_HOUR":{defaultValue:"0",description:"Đã trừ đi giờ nghỉ, khoảng nghỉ bất thường"},
  "MEETINGS!HAS_PENALTY":{defaultValue:"0|1",description:"Lý do vắng có bị phạt hay không"},
