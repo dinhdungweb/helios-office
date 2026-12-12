@@ -8,7 +8,10 @@ import {KeycloakAdminService} from "../auth/keycloak-admin.service";
 import {companyDay} from "../approvals/engine/company-day";
 import {EMPLOYEE_DIRECTORY_KEYS,EMPLOYEE_MANAGE_KEYS} from "./employee-permissions";
 import {EMPLOYMENT_STATUS_LABELS,TEMPORARY_EMPLOYMENT_STATUSES,employmentDate,legacyEmploymentStatus,resolveEmploymentTimeline} from "./employee-employment-timeline";
+import {employmentReasonHistoryWhere,employmentReasonChangedFields,type ReasonHistoryQuery} from "./employment-reason-history";
+import {cleanTemplateNote} from "../attendance/attendance-template-note";
 export type EmploymentWrite={version:number;status:EmployeeEmploymentStatus;startsOn:string;endsOn?:string|null;reasonId?:string|null;handoverStatus?:string|null;blockAccount?:boolean};
+export type EmploymentReasonWrite={id?:string;version?:number;name:string;active?:boolean;description?:string;departmentIds?:string[];positionIds?:string[];accountIds?:string[]};
 const isoDay=(value:string)=>new Date(value+"T00:00:00.000Z");
 const validDay=(value:string)=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&value>="1900-01-01"&&value<="2199-12-31"&&Number.isFinite(isoDay(value).getTime())&&employmentDate(isoDay(value))===value;
 const timelineInclude={employmentEvents:{orderBy:[{startsOn:"desc"},{createdAt:"desc"},{id:"desc"}],include:{reason:{select:{id:true,name:true,active:true}}}},employmentState:true,terminations:{where:{cancelledAt:null},select:{id:true,lastWorkingDate:true,createdAt:true,cancelledAt:true,completedAt:true}},userAccount:{select:{id:true,keycloakUserId:true,adminRole:true,accountStatus:true,sessionsRevokedAt:true}}} satisfies Prisma.EmployeeInclude;
@@ -92,7 +95,37 @@ export class EmployeeEmploymentService{
  }
  private async catalogWriter(user:AuthenticatedUser){if(user.account?.adminRole!=="system_admin"&&(!user.account||!(await this.scopes.grantsFor(user.account.id,EMPLOYEE_MANAGE_KEYS)).some(g=>g.scope==="company")))throw new ForbiddenException("Cần quyền quản lý nhân sự toàn công ty để cấu hình lý do nghỉ.");}
  async reasons(user:AuthenticatedUser){return {items:await this.prisma.employeeEmploymentReason.findMany({orderBy:[{name:"asc"},{id:"asc"}],select:{id:true,name:true,active:true,version:true}}),canManage:user.account?.adminRole==="system_admin"||Boolean(user.account&&(await this.scopes.grantsFor(user.account.id,EMPLOYEE_MANAGE_KEYS)).some(g=>g.scope==="company"))};}
- async saveReason(user:AuthenticatedUser,dto:{id?:string;version?:number;name:string;active?:boolean}){
+ async reasonCatalog(user:AuthenticatedUser){
+  await this.catalogWriter(user);
+  const [items,departments,positions,accounts]=await Promise.all([
+   this.prisma.employeeEmploymentReason.findMany({orderBy:[{createdAt:"asc"},{id:"asc"}]}),
+   this.prisma.department.findMany({select:{id:true,name:true},orderBy:[{name:"asc"},{id:"asc"}]}),
+   this.prisma.jobPosition.findMany({select:{id:true,name:true},orderBy:[{name:"asc"},{id:"asc"}]}),
+   this.prisma.userAccount.findMany({select:{id:true,displayName:true},orderBy:[{displayName:"asc"},{id:"asc"}]})
+  ]);
+  return {items:items.map(row=>({...row,description:cleanTemplateNote(row.description),creatorName:accounts.find(account=>account.id===row.createdById)?.displayName??null,updaterName:accounts.find(account=>account.id===row.updatedById)?.displayName??null})),catalogs:{departments,positions,accounts:accounts.map(account=>({id:account.id,name:account.displayName}))},canManage:true};
+ }
+ async reasonHistory(user:AuthenticatedUser,id:string,query:ReasonHistoryQuery){
+  await this.catalogWriter(user);
+  if(!await this.prisma.employeeEmploymentReason.findUnique({where:{id},select:{id:true}}))throw new NotFoundException("Không tìm thấy lý do nghỉ.");
+  const where=employmentReasonHistoryWhere(id,query),page=query.page??1;
+  const rows=await this.prisma.auditLog.findMany({where,orderBy:[{createdAt:"desc"},{id:"desc"}],skip:(page-1)*50,take:51,select:{id:true,action:true,createdAt:true,afterValue:true,actorAccount:{select:{displayName:true}},employee:{select:{fullName:true}}}});
+  return {entries:rows.slice(0,50).map(row=>({id:row.id,action:row.action.slice("employee_employment.reason_".length),createdAt:row.createdAt,actor:row.actorAccount?.displayName??row.employee?.fullName??null,changedFields:employmentReasonChangedFields(row.afterValue)})),nextPage:rows.length>50?page+1:null};
+ }
+ async removeReason(user:AuthenticatedUser,id:string,version:number){
+  await this.catalogWriter(user);
+  return this.prisma.$transaction(async tx=>{
+   await tx.$queryRaw`SELECT pg_advisory_xact_lock(39392026)::text`;
+   await tx.$queryRaw`SELECT "id" FROM "EmployeeEmploymentReason" WHERE "id"=${id} FOR UPDATE`;
+   const before=await tx.employeeEmploymentReason.findUnique({where:{id}});
+   if(!before)throw new NotFoundException("Không tìm thấy lý do nghỉ.");
+   if(before.version!==version)throw new ConflictException("Lý do nghỉ đã thay đổi. Tải lại trước khi xóa.");
+   if(await tx.employeeEmploymentEvent.count({where:{reasonId:id}}))throw new ConflictException("Lý do đang có trong lịch trạng thái nhân sự, không thể xóa. Chuyển sang Không hoạt động để ngừng sử dụng.");
+   await tx.employeeEmploymentReason.delete({where:{id,version}});
+   await this.log(tx,user,"reason_delete",id,{name:before.name,active:before.active,version:before.version});return {id};
+  });
+ }
+ async saveReason(user:AuthenticatedUser,dto:EmploymentReasonWrite){
   await this.catalogWriter(user);const name=dto.name.trim();if(!name||name.length>200)throw new BadRequestException("Nhập lý do nghỉ từ 1 đến 200 ký tự.");
   return this.prisma.$transaction(async tx=>{
    await tx.$queryRaw`SELECT pg_advisory_xact_lock(39392026)::text`;
@@ -100,8 +133,14 @@ export class EmployeeEmploymentService{
    if(dto.id&&!before)throw new NotFoundException("Không tìm thấy lý do nghỉ.");
    if(before&&before.version!==dto.version)throw new ConflictException("Lý do nghỉ đã thay đổi. Tải lại trước khi sửa.");
    if(await tx.employeeEmploymentReason.findFirst({where:{name,...(dto.id?{id:{not:dto.id}}:{})}}))throw new ConflictException("Lý do nghỉ đã có.");
-   const row=before?await tx.employeeEmploymentReason.update({where:{id:before.id,version:dto.version},data:{name,active:dto.active,version:{increment:1}}}):await tx.employeeEmploymentReason.create({data:{name,createdById:user.account!.id}});
-   await this.log(tx,user,before?"reason_update":"reason_create",row.id,{name,active:row.active,version:row.version});return {id:row.id,name:row.name,active:row.active,version:row.version};
+   const configuration={description:cleanTemplateNote(dto.description??before?.description),departmentIds:[...new Set(dto.departmentIds??before?.departmentIds??[])],positionIds:[...new Set(dto.positionIds??before?.positionIds??[])],accountIds:[...new Set(dto.accountIds??before?.accountIds??[])]};
+   for(const [table,ids] of [["Department",configuration.departmentIds],["JobPosition",configuration.positionIds],["UserAccount",configuration.accountIds]] as const){
+    if(!ids.length)continue;
+    const references=await tx.$queryRaw<{id:string}[]>(Prisma.sql`SELECT "id" FROM ${Prisma.raw('"'+table+'"')} WHERE "id" IN (${Prisma.join([...ids].sort())}) ORDER BY "id" FOR SHARE`);
+    if(references.length!==ids.length)throw new BadRequestException("Phòng ban, vị trí hoặc người áp dụng không còn tồn tại. Tải lại danh mục trước khi lưu.");
+   }
+   const row=before?await tx.employeeEmploymentReason.update({where:{id:before.id,version:dto.version},data:{name,...configuration,active:dto.active,updatedById:user.account!.id,version:{increment:1}}}):await tx.employeeEmploymentReason.create({data:{name,...configuration,active:dto.active??true,createdById:user.account!.id,updatedById:user.account!.id}});
+   await this.log(tx,user,before?"reason_update":"reason_create",row.id,{name,active:row.active,version:row.version,departmentIds:row.departmentIds,positionIds:row.positionIds,accountIds:row.accountIds,changedFields:before?([["name","Lý do thôi việc"],["active","Trạng thái"],["description","Mô tả"],["departmentIds","Phòng ban áp dụng"],["positionIds","Vị trí áp dụng"],["accountIds","Người áp dụng"]] as const).filter(([key])=>JSON.stringify(before[key])!==JSON.stringify(row[key])).map(([,label])=>label):[],descriptionChanged:before?.description!==row.description});return {id:row.id,name:row.name,active:row.active,version:row.version,...configuration};
   });
  }
  private async log(tx:Prisma.TransactionClient,user:AuthenticatedUser|undefined,action:string,id:string,after:Prisma.InputJsonValue){await tx.auditLog.create({data:{...this.audit.contextFields(),actorId:user?.account?.employeeId??null,action:"employee_employment."+action,entityType:action.startsWith("reason_")?"EmployeeEmploymentReason":"Employee",entityId:id,afterValue:after}});}

@@ -1,0 +1,6 @@
+ALTER TABLE "EmployeeEmploymentReason"
+  ADD COLUMN "description" TEXT NOT NULL DEFAULT '',
+  ADD COLUMN "departmentIds" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+  ADD COLUMN "positionIds" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+  ADD COLUMN "accountIds" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+  ADD COLUMN "updatedById" TEXT;

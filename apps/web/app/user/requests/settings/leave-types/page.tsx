@@ -1,3 +1,4 @@
+import {getEmploymentReasonsAction} from "@/lib/employment-reason-actions";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LeaveTypesSettingsBoard } from "@/components/user/leave-types-settings-board";
@@ -9,7 +10,8 @@ import { getLeaveTypes, getRequestAccess } from "@/lib/request-api";
 export default async function LeaveTypesSettingsPage() {
   const access = await getRequestAccess();
   if (!access.canManageLeave) redirect("/user/requests");
-  const leaveTypes = await getLeaveTypes(true);
+  const [leaveTypes,reasons] = await Promise.all([getLeaveTypes(true),getEmploymentReasonsAction()]);
+  const canManageReasons=reasons.ok&&reasons.data.canManage;
 
   return (
     <UserFrame activeModule="requests" showSearch title="Cài đặt đơn từ">
@@ -18,10 +20,11 @@ export default async function LeaveTypesSettingsPage() {
         leaveTypes={leaveTypes.ok ? leaveTypes.data : []}
         moduleTabs={<>
           <RequestModuleTabs active="settings" />
-          {access.canManageWorkflows ? (
+          {access.canManageWorkflows||canManageReasons ? (
             <nav className="attendance-board-tabs" aria-label="Cài đặt đơn từ">
               <Link className="is-active" aria-current="page" href="/user/requests/settings/leave-types">Loại nghỉ</Link>
-              <Link href={REQUEST_WORKFLOW_LIST}>Quy trình duyệt</Link>
+              {canManageReasons&&<Link href="/user/requests/settings/employment-reasons">Lý do đơn thôi việc</Link>}
+              {access.canManageWorkflows&&<Link href={REQUEST_WORKFLOW_LIST}>Quy trình duyệt</Link>}
             </nav>
           ) : null}
         </>}

@@ -2680,8 +2680,13 @@ model EmployeeEmploymentReason {
   id String @id @default(uuid())
   name String @unique
   active Boolean @default(true)
+  description String @default("")
+  departmentIds String[] @default([])
+  positionIds String[] @default([])
+  accountIds String[] @default([])
   version Int @default(1)
   createdById String
+  updatedById String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   events EmployeeEmploymentEvent[]

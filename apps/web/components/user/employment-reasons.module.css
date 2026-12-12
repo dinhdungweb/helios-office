@@ -1,0 +1,70 @@
+.shell{grid-template-columns:230px minmax(0,1fr)}
+.shell :global(.personnel-settings-sidebar){width:230px;grid-template-rows:60px minmax(0,1fr)}
+.shell :global(.personnel-settings-back),.shell :global(.personnel-settings-topbar){min-height:60px}
+.shell :global(.personnel-settings-topbar h1){margin-left:max(0px,calc((100vw - 1230px)/2 - 16px))}
+.panel{width:min(1000px,100%);margin:0 auto;background:var(--color-surface-muted);border-radius:var(--radius-xs);min-height:calc(100dvh - 92px);display:flex;flex-direction:column}
+.toolbar{display:flex;align-items:center;justify-content:space-between;min-height:50px;padding:0 16px;border-bottom:1px solid var(--color-border-subtle);gap:16px}
+.toolbar nav{display:flex;gap:20px;overflow:auto;align-items:center;min-height:50px;font-size:14px;color:var(--color-text-secondary)}
+.toolbar nav a{padding:16px 0 13px;white-space:nowrap}.toolbar nav .current{color:var(--color-accent-primary);border-bottom:2px solid var(--color-accent-primary)}
+.toolbar>button{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:12px;color:var(--color-text-secondary)}
+.tableWrap{overflow:auto;flex:1;min-height:200px}.table{border-collapse:collapse;min-width:1600px;width:100%;font-size:14px;text-align:left}
+.table th{font-size:12px;font-weight:400;color:var(--color-text-secondary);height:44px;white-space:nowrap}.table td{height:55px}
+.table th,.table td{padding:8px 16px;border-bottom:1px solid var(--color-border-subtle)}.table input{width:18px;height:18px;accent-color:var(--color-accent-primary)}
+.table th:first-child{width:56px}.table th:nth-child(2){width:130px}.table th:nth-child(3){width:260px}.table th:nth-child(4){width:180px}.table th:nth-child(n+5){min-width:120px}
+.active,.inactive{display:inline-block;padding:2px 8px;border-radius:var(--radius-xs);font-size:10px;line-height:16px;white-space:nowrap}
+.active{color:var(--color-success);background:color-mix(in srgb,var(--color-success) 12%,transparent)}.inactive{color:var(--color-danger);background:color-mix(in srgb,var(--color-danger) 12%,transparent)}
+.creator{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;font-size:11px;background:var(--color-surface-raised);color:var(--color-text-secondary)}
+.description{max-height:42px;overflow:hidden;max-width:180px}.description :global(p){margin:0}
+.count{font-size:14px;color:var(--color-text-secondary);padding:12px 16px;border-top:1px solid var(--color-border-subtle)}
+.error{color:var(--color-danger);font-size:14px;margin:12px 16px}
+.dialog{width:min(620px,calc(100vw - 32px));max-height:calc(100dvh - 32px);border:0;border-radius:var(--radius-md);overflow:visible}
+.dialog::backdrop{background:rgb(0 0 0 / 20%)}
+.dialog :global(.account-dialog-header){min-height:49px;padding:12px 16px}.dialog :global(.account-dialog-header h2){font-size:14px;line-height:21px;font-weight:500}
+.dialog :global(.account-dialog-header .icon-button){width:24px;height:24px;min-height:24px;color:var(--color-accent-primary)}
+.fields{display:grid;gap:20px;padding:20px 16px 16px;max-height:calc(100dvh - 160px);overflow-y:auto}
+.topRow{display:grid;grid-template-columns:2fr 1fr;gap:8px}.scopeRow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.field,.pickerField,.notes{position:relative;min-width:0;display:block;margin:0}
+.field>span,.notes>span,.selected>span{position:absolute;left:10px;top:-9px;z-index:2;font-size:12px;line-height:18px;background:var(--color-surface-muted);padding:0 3px;color:var(--color-text-secondary);pointer-events:none}
+.field b{color:var(--color-danger)}.field :global(input){height:48px;font-size:14px;font-weight:400}.field :global(.leave-control){height:48px;border-radius:var(--radius-xs);border-color:var(--color-border-strong)}
+.field:has(input:placeholder-shown):not(:focus-within)>span{top:50%;transform:translateY(-50%);font-size:14px;background:transparent}.field:has(input:placeholder-shown):not(:focus-within) input::placeholder{color:transparent}
+.pickerField>span{display:none}.pickerField.selected>span{display:block}.pickerField>div>div:first-child{border-color:var(--color-border-strong);border-radius:var(--radius-xs)}
+.notes>div>span{display:none}
+.dialog :global(.account-dialog-actions){padding:8px;display:flex;justify-content:flex-end;gap:12px;border-top:1px solid var(--color-border-subtle)}
+.dialog :global(.account-dialog-actions button){height:36px;min-height:36px;font-size:11px}
+.mobileNavigation{display:none}
+@media(max-width:900px){.shell{grid-template-columns:minmax(0,1fr)}.shell :global(.personnel-settings-sidebar){display:none}.mobileNavigation{display:block;position:relative}.mobileNavigation>nav{position:absolute;z-index:150;top:35px;left:0;width:230px;background:var(--color-surface-muted);box-shadow:var(--shadow-card)}.mobileNavigation summary{list-style:none;cursor:pointer;padding:8px}.shell :global(.personnel-settings-topbar h1){margin-left:0}.panel{min-height:calc(100dvh - 92px)}}
+@media(max-width:560px){.topRow,.scopeRow{grid-template-columns:1fr}.toolbar{padding-inline:12px}.toolbar nav{gap:12px}.fields{padding:20px 12px 16px}}
+
+.deleteDialog{width:min(274px,calc(100vw - 32px));border:0;border-radius:var(--radius-md)}
+.deleteDialog::backdrop{background:rgb(0 0 0 / 20%)}
+.deleteDialog :global(.account-dialog-header){min-height:46px;padding:12px 16px}
+.deleteDialog :global(.account-dialog-header h2){font-size:14px;line-height:21px;font-weight:500}
+.deleteDialog :global(.account-dialog-header .icon-button){color:var(--color-accent-primary);width:21px;height:21px;min-height:21px}
+.deleteDialog form{padding:12px;font-size:14px;line-height:21px}
+.deleteDialog p{margin:0}.deleteDialog form>div{display:flex;gap:10px;padding-top:15px}
+.deleteDialog form button{height:28px;min-height:28px;padding:4px 8px;font-size:12px;line-height:18px;font-weight:400}
+.historyDialog{width:min(450px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:visible;border-radius:var(--radius-xs)}
+.historyDialog[open]{inset:0;margin:0 auto auto}
+.historyDialog::backdrop{background:rgb(0 0 0 / 20%)}
+.historyDialog :global(.account-dialog-header){padding:8px 12px 8px 16px;min-height:49px}
+.historyDialog :global(.account-dialog-header h2){font-size:14px;line-height:21px;font-weight:500;padding-right:40px}
+.historyDialog :global(.account-dialog-header .icon-button){color:var(--color-accent-primary);width:32px;height:32px;min-height:32px}
+.historyFilterTrigger{position:absolute;right:48px;top:8px;width:32px;height:32px}
+.historyBody{max-height:calc(100dvh - 100px);overflow:auto;padding:16px}
+.historyBody>p{color:var(--color-text-secondary);font-size:14px;text-align:center}
+.historyBody ol{list-style:none;margin:0;padding:0;display:grid;gap:16px}
+.historyBody li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:16px;position:relative}
+.historyBody li::before{content:"";position:absolute;left:12px;top:28px;bottom:0;width:1px;background:var(--color-border-subtle)}
+.historyBody li>span{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:var(--color-surface-muted)}
+.historyCreate{background:var(--color-success,#10b981)}.historyUpdate{background:var(--color-warning,#f59e0b)}
+.historyBody li>div{padding:10px 12px;background:var(--color-surface-strong);border-radius:var(--radius-xs);font-size:14px}
+.historyBody p{margin:0;line-height:21px}.historyBody strong{font-weight:500}.historyBody time{display:flex;align-items:center;gap:4px;color:var(--color-text-secondary);font-size:12px;line-height:18px;margin-top:4px}
+.historyBody .changedFields{margin-top:8px;color:var(--color-text-secondary);font-size:12px}
+.historyFilters{position:absolute;z-index:2;right:54px;top:36px;display:grid;gap:20px;width:min(350px,calc(100vw - 48px));padding:16px;background:var(--color-surface-muted);box-shadow:var(--shadow-card);border-radius:var(--radius-md)}
+.historyFilters>div:first-child{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.historyFilters>div:first-child>div,.historyFilters>div:first-child input{height:48px;min-height:48px}
+.historyFilters> :global(.form-select)> :global(.leave-control){height:48px;min-height:48px}
+.historyFilters>button{justify-self:end;font-size:12px;min-height:28px;height:28px;margin-top:-8px}
+
+.notes:has(button>span+span)>div>button>span:first-child{display:none}
+.historyDialog{border:0}

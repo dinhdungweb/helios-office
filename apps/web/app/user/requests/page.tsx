@@ -1,3 +1,4 @@
+import {getEmploymentReasonsAction} from "@/lib/employment-reason-actions";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { RequestListSearch } from "@/components/user/request-list-search";
@@ -13,7 +14,7 @@ import { cleanRequestFilters, requestTypes, requestUrl, requestView, type Reques
 type UserRequestsPageProps = { searchParams?: Promise<RequestParams> };
 
 export default async function UserRequestsPage({ searchParams }: UserRequestsPageProps) {
-  const [raw, access] = await Promise.all([searchParams, getRequestAccess()]);
+  const [raw, access, reasonAccess] = await Promise.all([searchParams, getRequestAccess(), getEmploymentReasonsAction()]);
   const inputs = raw ?? {};
   const personal = inputs.context === "personal";
   const filters = cleanRequestFilters(inputs);
@@ -59,7 +60,7 @@ export default async function UserRequestsPage({ searchParams }: UserRequestsPag
   const tabs: RequestWorkspaceTab[] = personal || type ? [{ key: active, box, status: filters.status, group: filters.statusGroup, label: "Tất cả" }] : scopedTabs;
   const closeUrl = requestUrl(params, { request: undefined, tab: undefined });
   const settingsHref = access.canManageLeave ? "/user/requests/settings/leave-types"
-    : access.canManageWorkflows ? REQUEST_WORKFLOW_LIST : undefined;
+    : reasonAccess.ok&&reasonAccess.data.canManage ? "/user/requests/settings/employment-reasons" : access.canManageWorkflows ? REQUEST_WORKFLOW_LIST : undefined;
   const title = type ? <><Link href={requestUrl(params, { type: undefined, box: defaultBox, status: undefined, group: undefined,
     page: undefined, request: undefined, tab: undefined })}>Danh sách đơn từ</Link> / {type.label} năm {filters.year}</>
     : `Danh sách đơn từ năm ${filters.year}`;
