@@ -57,6 +57,6 @@ This project is indexed by GitNexus as **helios-office** (6300 symbols, 16923 re
 
 ## Đối chiếu giao diện với 1Office
 
-- Trước khi thêm hoặc sửa UI, mở đúng màn hình 1Office Trial trên trình duyệt với vai trò tương ứng. Kiểm tra cả điểm vào, vị trí nút, thứ tự thao tác, trường nhập, hộp thoại, menu nổi, trạng thái và quyền.
+- Trước khi thêm hoặc sửa UI, mở đúng màn hình 1Office Trial trên Google Chrome với vai trò tương ứng. Kiểm tra cả điểm vào, vị trí nút, thứ tự thao tác, trường nhập, hộp thoại, menu nổi, trạng thái và quyền.
 - Với luồng đã có trong Trial, bám theo bố cục và hành vi quan sát được. Dùng component chung của Helios để thực hiện luồng đó. Nếu còn khác biệt cần quyết định hoặc chưa xem được bản mẫu, ghi cụ thể điểm đó trong bàn giao.
-- Mở lại Helios trên Safari, thao tác cùng luồng và đối chiếu từng điểm vừa sửa. Ghi rõ phạm vi đã kiểm tra vào `docs/progress-changelog.md`.
+- Mở Helios trên Google Chrome trong cùng hồ sơ đã dùng để xem Trial, thao tác cùng luồng và đối chiếu từng điểm vừa sửa. Không cần mở Safari. Ghi rõ phạm vi đã kiểm tra vào `docs/progress-changelog.md`.
