@@ -1,3 +1,14 @@
+
+## 12/12/2026 — AT-26: phòng ban gồm đơn vị con
+
+Đã sửa nguồn đối tượng trước khi chạy điều kiện: mở rộng ID phòng ban sang các đơn vị con, giữ nguyên ID gốc đã lưu. Áp dụng cả nhóm điều kiện và cấu hình departmentIds cũ; giữ AND/OR, quyền xem, ngày hiệu lực kiêm nhiệm và snapshot kỳ chốt. Trên form Danh sách, bộ lọc dùng chuỗi đơn vị chính đã có trong options; không tự cộng kiêm nhiệm vào preview mặc định.
+
+Bằng chứng Trial: Phòng ban223 AND Phòng ban quản lý223 lấy69 người, gồm nhân sự ở đơn vị con. API clone QA đã thử7toán tử (preview/save/reopen/people/report), ID giả, scope, kỳ kiêm nhiệm15–20/12 được nhận; kết thúc30/11 hoặc bắt đầu01/01 bị loại; bật/tắt includeSecondary và cấu hình cũ AND/OR đạt. Khóa kỳ100% → đổi phòng ban nhân sự → preview0 nhưng báo cáo và self giữ1; mở khóa →0/self404; đã khôi phục đơn vị và liên kết tài khoản.
+
+Chrome bản webpack mới: sửa mẫu QA chọn cha → chi tiết2 người (A ở con, B ở cha); chuyển Danh sách, chọn cha → Tìm thấy2nhân sự, xác nhận hai dòng; Hủy draft. Đã trả mẫu về điều kiện con qua API. Safari thử lại vẫn cgWindowNotFound dù người dùng đã đăng nhập, chưa ghi đạt Safari.
+
+Gates:1421unit/178suites,115E2E/18suites,63UI; API+web typecheck, lint các file sửa, build API+webpack, auditstrict0lỗi. Không thêm route/schema. Chưa push/deploy, AT26/27/36 vẫn partial; còn7nhãn nguồn hệ thống, HAS_PENALTY positive và các luồng HR35/38/39/Safari.
+
 ## 12/12/2026 — AT-26 / AT-36: Phòng ban quản lý
 
 - Trial551: chọn đơn vị223 lấy69 người gồm các đơn vị con; đơn vị con635 lấy2 người thuộc chính đơn vị đó. Đơn vị QA7596 ban đầu không có ai→0; gán duy nhất QA13150 vào7596 qua form hồ sơ, giữ ngày vào01/01 và không tạo tài khoản, chọn quản lý7596→1. Do đó không suy từ trưởng phòng/quyền tài khoản. Không đổi cờ quản lý, giám sát hoặc quyền đơn vị. Đã Hủy mọi bản nháp551, roster đã lưu vẫn13148. QA13150 hiệnWORKING12, thuộc7596; cần khôi phục lúc dọn dữ liệu QA.

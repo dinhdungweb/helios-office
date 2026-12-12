@@ -1,4 +1,5 @@
 import {loadTemplateManagedDepartments} from "./attendance-template-managed-departments";
+import {withTemplateDepartmentDescendants} from "./attendance-template-department-descendants";
 import {EMPLOYMENT_FACT_RELATIONS,employmentFilterValues} from "../employees/employee-employment-facts";
 import {BadRequestException} from "@nestjs/common";
 import type {EmployeeFieldsService} from "../employee-fields/employee-fields.service";
@@ -74,6 +75,7 @@ export async function loadTemplateSubjects(prisma:PrismaService,subject:Template
   if(!customFields)throw new BadRequestException("Chưa có nguồn giải mã điều kiện bảng công.");
   subject={...subject,criteriaGroups:customFields.readCriteria(subject.criteriaGroups)};
  }
+ subject=await withTemplateDepartmentDescendants(prisma,subject);
  const groups=subject.criteriaGroups as {conditions:TemplateFilterCondition[]}[]|undefined;
  if(subject.subjectMode!=="criteria"||!Array.isArray(groups)||!groups.some(group=>Array.isArray(group?.conditions)&&group.conditions.some(condition=>condition&&(isFact(condition.field)||customConditionRef(condition)))))return attendanceTemplateSubjectsForPeriod(subject,from,to);
  if(groups.some(group=>!Array.isArray(group?.conditions)||!group.conditions.length||group.conditions.some(condition=>!validTemplateFilter(condition))))return {id:{in:[]}};

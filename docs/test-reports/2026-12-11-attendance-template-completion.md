@@ -1,3 +1,16 @@
+
+GitNexus trướccommit: staged9files/41symbols/101flows CRITICAL (queryChildren testdouble bịcrosslink rộng); compareorigin/main279files/2992symbols/494flows CRITICAL. Đã báo người dùng, rà diff9files, full1421unit/115E2E/63UI đạt.
+
+## 12/12/2026 — AT-26: phòng ban gồm đơn vị con
+
+Đã sửa nguồn đối tượng trước khi chạy điều kiện: mở rộng ID phòng ban sang các đơn vị con, giữ nguyên ID gốc đã lưu. Áp dụng cả nhóm điều kiện và cấu hình departmentIds cũ; giữ AND/OR, quyền xem, ngày hiệu lực kiêm nhiệm và snapshot kỳ chốt. Trên form Danh sách, bộ lọc dùng chuỗi đơn vị chính đã có trong options; không tự cộng kiêm nhiệm vào preview mặc định.
+
+Bằng chứng Trial: Phòng ban223 AND Phòng ban quản lý223 lấy69 người, gồm nhân sự ở đơn vị con. API clone QA đã thử7toán tử (preview/save/reopen/people/report), ID giả, scope, kỳ kiêm nhiệm15–20/12 được nhận; kết thúc30/11 hoặc bắt đầu01/01 bị loại; bật/tắt includeSecondary và cấu hình cũ AND/OR đạt. Khóa kỳ100% → đổi phòng ban nhân sự → preview0 nhưng báo cáo và self giữ1; mở khóa →0/self404; đã khôi phục đơn vị và liên kết tài khoản.
+
+Chrome bản webpack mới: sửa mẫu QA chọn cha → chi tiết2 người (A ở con, B ở cha); chuyển Danh sách, chọn cha → Tìm thấy2nhân sự, xác nhận hai dòng; Hủy draft. Đã trả mẫu về điều kiện con qua API. Safari thử lại vẫn cgWindowNotFound dù người dùng đã đăng nhập, chưa ghi đạt Safari.
+
+Gates:1421unit/178suites,115E2E/18suites,63UI; API+web typecheck, lint các file sửa, build API+webpack, auditstrict0lỗi. Không thêm route/schema. Chưa push/deploy, AT26/27/36 vẫn partial; còn7nhãn nguồn hệ thống, HAS_PENALTY positive và các luồng HR35/38/39/Safari.
+
 ## 12/12/2026 — AT-26 / AT-36: Phòng ban quản lý
 
 GitNexus staged12files/52symbols/101flows CRITICAL; compareoriginmain277files/2959symbols/396flows CRITICAL. Đã cảnh báo; các luồng có liên kết qua test double findMany, danh sách diff12file đúng phạm vi, không suy absence-of-edge là không ảnh hưởng.

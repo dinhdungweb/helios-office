@@ -49,9 +49,10 @@ export function filterNumberMatches(value:string|null,c:TemplateCondition){
  const n=Number(value),first=Number(c.ids[0]),last=Number(c.ids[1]);
  switch(c.operator){case "eq":return n===first;case "neq":return n!==first;case "gt":return n>first;case "gte":return n>=first;case "lt":return n<first;case "lte":return n<=first;case "between":return first<=last&&n>=first&&n<=last;default:return false;}
 }
-export const filterValue=(person:TemplatePerson,field:TemplateFilterField)=>field==="department"||field==="position"||field==="jobTitle"?person[field]?.id??null:field==="id"||field==="code"||field==="fullName"?person[field]:person.filterValues?.[field]??null;
+export const filterValue=(person:TemplatePerson,field:TemplateFilterField)=>field==="department"?person.filterValues?.managedDepartment??person.department?.id??null:field==="position"||field==="jobTitle"?person[field]?.id??null:field==="id"||field==="code"||field==="fullName"?person[field]:person.filterValues?.[field]??null;
 export const filterValueLabel=(person:TemplatePerson,field:TemplateFilterField,value:string)=>{
- if(field==="department"||field==="position"||field==="jobTitle")return person[field]?.name??value;
+ if(field==="department"){const labels=person.filterLabels?.managedDepartment;return labels&&typeof labels==="object"?labels[value]??value:person.department?.id===value?person.department.name:value;}
+ if(field==="position"||field==="jobTitle")return person[field]?.name??value;
  if(field==="status")return FILTER_STATUS_LABELS[value]??({WORKING:"Đang làm việc",WAITTING:"Chờ nhận việc",STOP_WORKING:"Nghỉ việc",offboarding:"Đang nghỉ việc"} as Record<string,string>)[value]??value;
  const label=person.filterLabels?.[field];return typeof label==="string"?label:label?.[value]??value;
 };

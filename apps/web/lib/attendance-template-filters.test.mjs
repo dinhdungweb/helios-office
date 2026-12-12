@@ -144,3 +144,16 @@ test("Trial status choices contain eight real states and exclude the temporary-l
  assert.equal(matchTemplateFilter(leave,{field:"status",operator:"in",ids:["active"]},"2026-12-12"),false);
  assert.equal(matchTemplateFilter(leave,{field:"status",operator:"in",ids:["LEAVE_UNPAID"]},"2026-12-12"),true);
 });
+
+
+test("ordinary department filters use primary ancestry and show catalog labels, with legacy options fallback",()=>{
+ const {filterValueLabel}=require("./attendance-template-filters.ts");
+ const person={id:"qa",code:"QA",fullName:"QA",department:{id:"child",name:"Kế toán"},filterValues:{managedDepartment:["child","root"],secondaryDepartment:["other"]},filterLabels:{managedDepartment:{child:"Kế toán",root:"Công ty"}}};
+ for(const [operator,ids,want] of [["in",["root"],true],["in",["child"],true],["in",["other"],false],["notIn",["root"],false],["notIn",["other"],true],["empty",[],false],["notEmpty",[],true]])assert.equal(matchTemplateFilter(person,{field:"department",operator,ids}),want);
+ assert.equal(filterValueLabel(person,"department","root"),"Công ty");
+ assert.equal(filterValueLabel(person,"department","child"),"Kế toán");
+ assert.equal(filterValueLabel(person,"department","unknown"),"unknown");
+ const legacy={id:"old",code:"OLD",fullName:"Old",department:{id:"child",name:"Kế toán"}};
+ assert.equal(matchTemplateFilter(legacy,{field:"department",operator:"in",ids:["child"]}),true);
+ assert.equal(filterValueLabel(legacy,"department","child"),"Kế toán");
+});
