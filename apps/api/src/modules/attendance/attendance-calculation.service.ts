@@ -424,7 +424,7 @@ function toRow(day: EmployeeDay) {
     flags: result.flags,
     holidayType: day.holidayType,
     punchCount: day.punchCount,
-    policySnapshot: { shiftCode: day.shiftCode, ...day.policy, templateSourceVersion: 1, templateShiftCarry:result.templateShiftCarry??null, overtimeSpans:result.overtimeSpans===undefined?null:result.overtimeSpans, missionCredits:result.missionCredits===undefined?[]:result.missionCredits, shiftParts: day.shiftParts ?? [] } as Prisma.InputJsonValue
+    policySnapshot: { shiftCode: day.shiftCode, ...day.policy, templateSourceVersion: 1, templateShiftCarry:result.templateShiftCarry??null, templateOverHours:result.templateOverHours??null, overtimeSpans:result.overtimeSpans===undefined?null:result.overtimeSpans, missionCredits:result.missionCredits===undefined?[]:result.missionCredits, shiftParts: day.shiftParts ?? [] } as Prisma.InputJsonValue
   };
 }
 

@@ -34,4 +34,16 @@ Gates cuối:1.502unit/187suite,115E2E/18suite,APItypecheck,buildAPI đều đ�
 
 ## Phạm vi còn mở
 
-AT26/27/36 vẫn partial. Ca qua đêm22–06 đã đối chiếu3chếđộ; chưa có phép thử Trial đủ các tổ hợp khoảng nghỉ/nhiều cặp chốt/công tác và chia ngày, chưa nối nhóm OVER từ ca hôm trước. Nhóm nghỉ bù/GPS/liên phân hệ/HAS_PENALTY dương và5nguồn bộ lọc hệ thống vẫn cần hoàn thiện. Các khoảng trống HR35 trong báo cáo import vẫn còn. Chưa push hoặc production.
+AT26/27/36 vẫn partial. Ca qua đêm22–06 đã đối chiếu3chếđộ; chưa có phép thử Trial đủ các tổ hợp khoảng nghỉ/nhiều cặp chốt/công tác và chia ngày, nhóm OVER đã nối theo phép đo bên dưới, còn các tổ hợp chưa thử. Nhóm nghỉ bù/GPS/liên phân hệ/HAS_PENALTY dương và5nguồn bộ lọc hệ thống vẫn cần hoàn thiện. Các khoảng trống HR35 trong báo cáo import vẫn còn. Chưa push hoặc production.
+
+## Bổ sung: OVER khác ngày giữa SHIFTS và DATES
+
+Đo trên đúng QA552, thay tạm bốn hằng số cuối bằng SUM(SHIFTS/DATES!WORKHOUR_OVER_NIGHT/LIGHT). Không tách: hai bảng đều0/0; split và split_full: hai bảng đều6/0. Phép đo SUMIFS theo WEEKDAY5 (thứ Năm10/12) nhân100 cộng WEEKDAY6 (thứ Sáu11/12) phân biệt ngày: **SHIFTS=600, DATES=6** trong split_full. Vì vậy SHIFTS OVER ở ca bắt đầu ngày10, DATES OVER ở ngày11. Không suy ngược từ nhãn “ca liền ngày hôm trước”. Sau đo đã khôi phục cấu hình chung0, khôi phục đủ6tên/biểu thức ban đầu củaQA552, tính lại100% và đọc lại8/1.999722/0/0/0/0. Mẫu551 và người thật không thay đổi.
+
+Thêm hai keyword OVER ở đúng hai bảng, không gắn mặc định SUMIFS theo cùng ngày. SHIFTS lấy phần vật lý hôm sau trong cả hai chế độ tách; DATES đọc templateOverHours đã lưu riêng trên ngày nhận, không suy từ tỷ lệ chia công/giờ hoặc cấu hình hiện tại. Dữ liệu cũ thiếu trường này trả null+issue khi dùng từ khóa; kỳ mở tính lại mới phục hồi. Có kiểm tra tháng liền kề, nhiều ca đêm liên tiếp và nguồn không đủ trace. Không thêm migration/route.
+
+API thật `/tmp/at262736-over-api.log`: ba mode và phép đo600/6 đúngTrial, ca nghỉ giữa giờ4đêm/2ngày, kỳ chốt giữ6 sau sửa chốt06→05, mởchốt nhận5; thiếu trace SHIFTS/thiếu templateOverHours DATES trảnull+issue. Đã trả chốt06, dọn đúng phân ca/chốt tạm của chain, policy clone vềnone. Fixture85563b67-735b-47d9-ac3b-4a43290ecd8b hiện12hằng số (6nguồn gốc +6OVER/kiểm tra ngày), vẫn chỉ hai nhân sự QA không tài khoản.
+
+Safari trên webpack mới `/tmp/helios-at262736-over-zne0a59b`: chi tiết→Từ khóa→bảngCa vàbảngNgày đều có hai OVER, ví dụ23/mô tả đúngTrial; TODAY/NEXT có ví dụ23/mô tả vừa bổ sung. Cuộn phần cuối từ điển, Escape trảfocusTừkhóa/tabcôngthức. Đi tới→báo cáo12cột→kéo ngang tới cuối: cột MãNV/Họvàtên cố định không bị đè, ca22–06 hiện8/7.999722/2/0/6/0/6/0/6/0/600/6; ca20–08nghỉ01–03 hiện10/9.999722/2/2/4/2/4/2/4/2/400/4. Đây là nghiệm thu đọc kết quả chế độsplit_full; chế độ được đặt bằng harness chỉ tính riêng haiQA, chưa coi là nghiệm thu thao tác lưu chính sách quaform Safari. Sau nghiệm thu trảclone vềnone.
+
+Gates cuối OVER:1509unit/187suite,115E2E/18suite,65UI, typecheckAPI+web, buildAPI+webpack, lint0lỗi/1cảnhbáo importthừa đã có từ trước. Impact calculateEmployeeDays/toRowHIGH1direct4flows, templateSourceDayHIGH1direct3flows đã báo trước sửa; helperLOW1direct1flow, DayResultMED8direct2flows. sourceDocsUNKNOWN, kiểm tra mã xác nhận đọc bởi keywordDocumentation. Các gaps nhóm nghỉbù/GPS/liênphânhệ/5nguồnlọc/HR35vẫn mở, full3không đóng và chưaproduction.

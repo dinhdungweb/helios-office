@@ -1,7 +1,7 @@
 import {addDays,zonedInstant} from "./engine/zoned-time";
 
 export type TemplateWorkSpan={start:string;end:string};
-const keys=["WORKHOUR_DAY","WORKHOUR_TODAY_NIGHT","WORKHOUR_TODAY_LIGHT","WORKHOUR_NEXTDAY_NIGHT","WORKHOUR_NEXTDAY_LIGHT"] as const;
+const keys=["WORKHOUR_DAY","WORKHOUR_TODAY_NIGHT","WORKHOUR_TODAY_LIGHT","WORKHOUR_NEXTDAY_NIGHT","WORKHOUR_NEXTDAY_LIGHT","WORKHOUR_OVER_NIGHT","WORKHOUR_OVER_LIGHT"] as const;
 
 // Physical intervals captured by the engine, after breaks and attributed trips.
 // Never reconstruct a night shift from its first/last punch: paired punches,
@@ -30,5 +30,7 @@ export function templateWorkedCalendarHours(spans:unknown,date:string,timezone:s
  // "tính đủ giờ ca" mode. They use the full midnight boundary instead.
  const sameDay=hours(zonedInstant(date,0,timezone),zonedInstant(addDays(date,1),0,timezone)-1000);
  const full=mode==="split_full";
- return {WORKHOUR_DAY:sameDay+(full?next.total:0),WORKHOUR_TODAY_NIGHT:full?today.night:0,WORKHOUR_TODAY_LIGHT:full?today.light:0,WORKHOUR_NEXTDAY_NIGHT:full?next.night:0,WORKHOUR_NEXTDAY_LIGHT:full?next.light:0};
+ // Trial SHIFTS keeps OVER on the originating shift date; DATES receives
+ // these hours on the next date. Both split modes populate OVER.
+ return {WORKHOUR_DAY:sameDay+(full?next.total:0),WORKHOUR_TODAY_NIGHT:full?today.night:0,WORKHOUR_TODAY_LIGHT:full?today.light:0,WORKHOUR_NEXTDAY_NIGHT:full?next.night:0,WORKHOUR_NEXTDAY_LIGHT:full?next.light:0,WORKHOUR_OVER_NIGHT:mode==="none"?0:next.night,WORKHOUR_OVER_LIGHT:mode==="none"?0:next.light};
 }

@@ -15,6 +15,7 @@ const observedAttendanceKeywords:AttendanceKeyword[]=[
  sums("NO_CHECKINOUT_NUMBER","Số lần quên chốt",["SHIFTS"],{SHIFTS:"NO_CHECKINOUT"}),
  sums("WORKHOUR_DAY","Giờ làm trong ca của ngày thực tế",sd,{DATES:"SUMIFS(SHIFTS!WORKHOUR_DAY,SHIFTS!DATE,DATE)"}),
  ...["TODAY_NIGHT","TODAY_LIGHT","NEXTDAY_NIGHT","NEXTDAY_LIGHT"].map((suffix,index)=>sums("WORKHOUR_"+suffix,["Giờ làm ban đêm (hôm nay)","Giờ làm ban ngày (hôm nay)","Giờ làm ban đêm (hôm sau)","Giờ làm ban ngày (hôm sau)"][index],["SHIFTS"])),
+ ...["NIGHT","LIGHT"].map((suffix,index)=>sums("WORKHOUR_OVER_"+suffix,["Giờ làm việc ban đêm của ca liền ngày hôm trước","Giờ làm việc ban ngày của ca liền ngày hôm trước"][index],sd)),
  sums("WORKOFF","Ngày không làm việc",["DATES"],{DATES:"IF(LEAVEDAY+HOLIDAY+TOTAL_SHIFT>0,0,1)"}),
  sums("WORKDAY_ON","Số ngày đi làm",["DATES","MONTH"],{DATES:'IF(CAL_WORKHOUR_SHIFT>0,1,0)',MONTH:"SUM(DATES!WORKDAY_ON)"}),
  sums("TOTAL_CAL_WORKHOUR","Tổng giờ làm việc thực tính",["DATES","MONTH"],{DATES:"CAL_WORKHOUR",MONTH:"SUM(DATES!TOTAL_CAL_WORKHOUR)"}),

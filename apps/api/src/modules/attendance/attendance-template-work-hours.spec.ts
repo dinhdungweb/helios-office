@@ -16,7 +16,7 @@ describe("AT-27 physical calendar hours",()=>{
   const [day]=calculateEmployeeDays({from:date,to:date,policy,shifts,holidays:new Map(),assignments:new Map([[date,shift.id]]),departmentDefaultShiftId:null,employment:{startDate:null,endDate:null},punches:[at(date,"20:00"),at("2026-12-02","08:00")],manual:new Map()});
   expect(day.result).toMatchObject({workedMinutes:600,nightMinutes:360,workUnits:1});
   const source=templateSourceDay({...day.result!,flags:day.result!.flags,policySnapshot:{shiftParts:JSON.parse(JSON.stringify(day.shiftParts))}},date,shifts,[],templateCalendarValues(date,undefined,policy.workWeekdays),timezone);
-  expect(source.policySnapshot.shiftParts[0].templateValues).toMatchObject({WORKHOUR_TODAY_NIGHT:0,WORKHOUR_TODAY_LIGHT:0,WORKHOUR_NEXTDAY_NIGHT:0,WORKHOUR_NEXTDAY_LIGHT:0});
+  expect(source.policySnapshot.shiftParts[0].templateValues).toMatchObject({WORKHOUR_TODAY_NIGHT:0,WORKHOUR_TODAY_LIGHT:0,WORKHOUR_NEXTDAY_NIGHT:0,WORKHOUR_NEXTDAY_LIGHT:0,WORKHOUR_OVER_NIGHT:0,WORKHOUR_OVER_LIGHT:0});
   expect(source.policySnapshot.shiftParts[0].templateValues.WORKHOUR_DAY).toBeCloseTo(4-1/3600,10);
   const report=evaluateTemplateFormulas(compileTemplateFormulas([formula("TODAY","SUM(SHIFTS!WORKHOUR_DAY)"),formula("NEXT","SUM(SHIFTS!WORKHOUR_NEXTDAY_NIGHT)+SUM(SHIFTS!WORKHOUR_NEXTDAY_LIGHT)"),formula("DAILY","SUM(DATES!WORKHOUR_DAY)")]),[{date,source}],[date]);
   expect(report.month.TODAY).toBeCloseTo(4-1/3600,6);expect(report.month.DAILY).toBeCloseTo(4-1/3600,6);expect(report.month.NEXT).toBe(0);expect(report.issues).toEqual([]);
@@ -49,13 +49,13 @@ describe("AT-27 physical calendar hours",()=>{
   expect(source.policySnapshot.shiftParts[0].templateValues.WORKHOUR_DAY).toBeNull();
  });
  it("uses timezone boundaries across the repeated DST hour",()=>{
-  expect(templateWorkedCalendarHours([{start:"2026-11-01T04:00:00.000Z",end:"2026-11-01T09:00:00.000Z"}],"2026-11-01","America/New_York","split_full")).toEqual({WORKHOUR_DAY:5,WORKHOUR_TODAY_NIGHT:5,WORKHOUR_TODAY_LIGHT:0,WORKHOUR_NEXTDAY_NIGHT:0,WORKHOUR_NEXTDAY_LIGHT:0});
+  expect(templateWorkedCalendarHours([{start:"2026-11-01T04:00:00.000Z",end:"2026-11-01T09:00:00.000Z"}],"2026-11-01","America/New_York","split_full")).toEqual({WORKHOUR_DAY:5,WORKHOUR_TODAY_NIGHT:5,WORKHOUR_TODAY_LIGHT:0,WORKHOUR_NEXTDAY_NIGHT:0,WORKHOUR_NEXTDAY_LIGHT:0,WORKHOUR_OVER_NIGHT:0,WORKHOUR_OVER_LIGHT:0});
  });
  it.each([undefined,null,[{start:"bad",end:"also bad"}],[{start:"2026-12-01T13:00:00Z",end:"2026-12-01T12:00:00Z"}],[{start:"2026-12-01T13:00:00Z",end:"2026-12-01T15:00:00Z"},{start:"2026-12-01T14:00:00Z",end:"2026-12-01T16:00:00Z"}]])("rejects missing or inconsistent interval provenance %#",value=>{
   expect(templateWorkedCalendarHours(value,date,timezone,"none").WORKHOUR_DAY).toBeNull();
  });
  it("distinguishes an observed zero from missing provenance",()=>{
-  expect(templateWorkedCalendarHours([],date,timezone,"none")).toEqual({WORKHOUR_DAY:0,WORKHOUR_TODAY_NIGHT:0,WORKHOUR_TODAY_LIGHT:0,WORKHOUR_NEXTDAY_NIGHT:0,WORKHOUR_NEXTDAY_LIGHT:0});
+  expect(templateWorkedCalendarHours([],date,timezone,"none")).toEqual({WORKHOUR_DAY:0,WORKHOUR_TODAY_NIGHT:0,WORKHOUR_TODAY_LIGHT:0,WORKHOUR_NEXTDAY_NIGHT:0,WORKHOUR_NEXTDAY_LIGHT:0,WORKHOUR_OVER_NIGHT:0,WORKHOUR_OVER_LIGHT:0});
  });
  it.each(["none","split","split_full"] as const)("matches controlled Trial 552 in %s mode, without turning carried shift time into holiday pay",mode=>{
   const night={...shift,startMinute:1320,endMinute:360,breakStartMinute:null,breakEndMinute:null},catalog=new Map([[night.id,night]]);
@@ -85,5 +85,34 @@ describe("AT-27 physical calendar hours",()=>{
   const cells=days.map(day=>({date:day.workDate,source:templateSourceDay({...day.result!,policySnapshot:{shiftParts:JSON.parse(JSON.stringify(day.shiftParts)),templateShiftCarry:day.result!.templateShiftCarry}},day.workDate,catalog,[],templateCalendarValues(day.workDate,undefined,policy.workWeekdays),timezone)}));
   const report=evaluateTemplateFormulas(compileTemplateFormulas([formula("TOTAL","SUM(SHIFTS!WORKHOUR)")]),cells,cells.map(cell=>cell.date));
   expect(report.month.TOTAL).toBe(mode==="split"?4:16);expect(report.month.CAL_WORKHOUR).toBe(mode==="split"?4:16);expect(report.issues).toEqual([]);
+ });
+ it.each(["none","split","split_full"] as const)("places OVER on the originating SHIFTS date and receiving DATES date in %s mode",mode=>{
+  const night={...shift,startMinute:1320,endMinute:360,breakStartMinute:null,breakEndMinute:null},catalog=new Map([[night.id,night]]);
+  const days=calculateEmployeeDays({from:date,to:"2026-12-02",policy:{...policy,overnightSplit:mode},shifts:catalog,holidays:new Map(),assignments:new Map([[date,night.id],["2026-12-02",null]]),departmentDefaultShiftId:null,employment:{startDate:null,endDate:null},punches:[at(date,"22:00"),at("2026-12-02","06:00")],manual:new Map()});
+  const cells=days.map(day=>({date:day.workDate,source:templateSourceDay({...day.result!,policySnapshot:{shiftParts:JSON.parse(JSON.stringify(day.shiftParts)),templateOverHours:day.result!.templateOverHours,templateShiftCarry:day.result!.templateShiftCarry}},day.workDate,catalog,[],templateCalendarValues(day.workDate,undefined,policy.workWeekdays),timezone)}));
+  const hours=mode==="none"?0:6;
+  expect(cells[0].source.policySnapshot.shiftParts[0].templateValues.WORKHOUR_OVER_NIGHT).toBe(hours);
+  expect(cells.map(cell=>cell.source.templateValues.WORKHOUR_OVER_NIGHT)).toEqual([0,hours]);
+  const result=evaluateTemplateFormulas(compileTemplateFormulas([formula("SHIFT_OVER","SUM(SHIFTS!WORKHOUR_OVER_NIGHT)"),formula("DATE_OVER","SUM(DATES!WORKHOUR_OVER_NIGHT)")]),cells,cells.map(cell=>cell.date));
+  expect(result.month.SHIFT_OVER).toBe(hours);expect(result.month.DATE_OVER).toBe(hours);expect(result.issues).toEqual([]);
+ });
+ it("keeps a previous calculation range's physical carry in a receiving date snapshot, including daylight after breaks",()=>{
+  const days=calculateEmployeeDays({from:"2026-12-02",to:"2026-12-02",policy:{...policy,overnightSplit:"split_full"},shifts,holidays:new Map(),assignments:new Map([[date,shift.id],["2026-12-02",null]]),departmentDefaultShiftId:null,employment:{startDate:null,endDate:null},punches:[at(date,"20:00"),at("2026-12-02","08:00")],manual:new Map()});
+  expect(days).toHaveLength(1);expect(days[0].result!.templateOverHours).toEqual({night:4,light:2});
+ });
+ it("carries hours across a month boundary using the loaded previous-day context",()=>{
+  const days=calculateEmployeeDays({from:"2026-12-01",to:"2026-12-01",policy:{...policy,overnightSplit:"split_full"},shifts,holidays:new Map(),assignments:new Map([["2026-11-30",shift.id],["2026-12-01",null]]),departmentDefaultShiftId:null,employment:{startDate:null,endDate:null},punches:[at("2026-11-30","20:00"),at("2026-12-01","08:00")],manual:new Map()});
+  expect(days[0].result!.templateOverHours).toEqual({night:4,light:2});
+ });
+ it("does not duplicate OVER across consecutive overnight shifts",()=>{
+  const night={...shift,startMinute:1320,endMinute:360,breakStartMinute:null,breakEndMinute:null},catalog=new Map([[night.id,night]]);
+  const days=calculateEmployeeDays({from:date,to:"2026-12-03",policy:{...policy,overnightSplit:"split_full"},shifts:catalog,holidays:new Map(),assignments:new Map([[date,night.id],["2026-12-02",night.id],["2026-12-03",null]]),departmentDefaultShiftId:null,employment:{startDate:null,endDate:null},punches:[at(date,"22:00"),at("2026-12-02","06:00"),at("2026-12-02","22:00"),at("2026-12-03","06:00")],manual:new Map()});
+  expect(days.map(day=>day.result!.templateOverHours)).toEqual([{night:0,light:0},{night:6,light:0},{night:6,light:0}]);
+ });
+ it("keeps OVER unavailable when the previous shift has no physical provenance",()=>{
+  const days=calculateEmployeeDays({from:date,to:"2026-12-02",policy:{...policy,overnightSplit:"split"},shifts,holidays:new Map(),assignments:new Map([[date,shift.id],["2026-12-02",null]]),departmentDefaultShiftId:null,employment:{startDate:null,endDate:null},punches:[at(date,"20:00"),at("2026-12-02","08:00")],manual:new Map([[date,{workedMinutes:500}]])});
+  expect(days[1].result!.templateOverHours).toBeNull();
+  const legacy=templateSourceDay({...days[1].result!,policySnapshot:{}},"2026-12-02",shifts,[],templateCalendarValues("2026-12-02",undefined,policy.workWeekdays),timezone);
+  expect(legacy.templateValues.WORKHOUR_OVER_NIGHT).toBeNull();expect(legacy.templateValues.WORKHOUR_OVER_LIGHT).toBeNull();
  });
 });

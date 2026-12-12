@@ -4,6 +4,7 @@ import { overtimeSpans, readOvertimeSegments, readSegments, requiredMinutesFor, 
 import { datesBetween, resolveDayShift } from "../../shifts/shift-resolver";
 import { assignPunches, calculateDay, emptyOvertimeByKind, OVERTIME_KINDS, scheduleFor, splitOvertime, type DayAbsence, type DayLeave, type DayResult, type EnginePolicy, type EngineShift, type ManualOverride, type WorkRegimeAllowance } from "./attendance-engine";
 import { addDays, localDate, zonedInstant } from "./zoned-time";
+import {templateWorkedCalendarHours} from "../attendance-template-work-hours";
 
 // One employee over a range of work dates: resolves each date's shift, splits the punches between
 // neighbouring shifts (a night shift's checkout belongs to the day before), then runs the engine.
@@ -331,6 +332,13 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
     const parts = days.filter(day => day.date === date);
     const first = parts[0];
     const result = combineShiftResults(parts.map(part => part.result));
+    if(result){
+      // Read original physical intervals, not the already allocated result of
+      // the preceding calendar date (which may itself contain incoming hours).
+      const previous=days.filter(day=>day.date===addDays(date,-1)&&day.shift&&day.result);
+      const sources=previous.map(day=>templateWorkedCalendarHours(day.result!.templateWorkSpans,day.date,policy.timezone,policy.overnightSplit));
+      result.templateOverHours=policy.overnightSplit==="none"?{night:0,light:0}:sources.some(source=>source.WORKHOUR_OVER_NIGHT==null||source.WORKHOUR_OVER_LIGHT==null)?null:sources.reduce((sum,source)=>({night:sum.night+source.WORKHOUR_OVER_NIGHT!,light:sum.light+source.WORKHOUR_OVER_LIGHT!}),{night:0,light:0});
+    }
     const manual = input.manual.get(date);
     if (result && parts.length > 1 && manual) {
       if (manual.workUnits != null) result.workUnits = manual.workUnits;

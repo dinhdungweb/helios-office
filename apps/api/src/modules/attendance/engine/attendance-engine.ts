@@ -157,6 +157,9 @@ export type DayResult = {
   // proportions, first/last punch estimates, or the hours granted manually.
   templateWorkSpans?: Array<{start:string;end:string}> | null;
   templateShiftCarry?: {minutes:number;nightMinutes:number;units:number}|null;
+  // Template OVER sources on this calendar date, from the previous date's
+  // physical shifts. Separate from proportional attendance carry figures.
+  templateOverHours?: {night:number;light:number}|null;
 };
 
 // AT-59 "Làm thêm" of 1Office's Chi tiết bảng chấm công: day type × day or night hours.
