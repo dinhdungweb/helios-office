@@ -103,7 +103,8 @@ export type EmployeeDaysInput = {
   businessTrips?: Map<string, Array<{ start: Date | null; end: Date | null; requiresPunches?: boolean; sourceRequestId?: string }>>;
 };
 
-export type EmployeeDay = { workDate: string; result: DayResult | null; shiftCode: string | null; holidayType: HolidayType | null; punchCount: number; policy: EnginePolicy | null; shiftParts?: Array<{shiftId:string;workedMinutes:number;workUnits:number;paidLeaveUnits:number;lateMinutes:number;earlyMinutes:number;status:string;outsideMinutes?:number;nightMinutes?:number;checkIn?:string|null;checkOut?:string|null;scheduledStart?:string|null;scheduledEnd?:string|null;flags?:string[];missionCredits?:import("./attendance-engine").MissionCredit[]|null}> };
+export type TemplateShiftSource={mode:CalcPolicy["overnightSplit"];original:Pick<DayResult,"workedMinutes"|"workUnits"|"nightMinutes"|"missionCredits">};
+export type EmployeeDay = { workDate: string; result: DayResult | null; shiftCode: string | null; holidayType: HolidayType | null; punchCount: number; policy: EnginePolicy | null; shiftParts?: Array<{shiftId:string;workedMinutes:number;workUnits:number;paidLeaveUnits:number;lateMinutes:number;earlyMinutes:number;status:string;outsideMinutes?:number;nightMinutes?:number;checkIn?:string|null;checkOut?:string|null;scheduledStart?:string|null;scheduledEnd?:string|null;flags?:string[];templateWorkSpans?:DayResult["templateWorkSpans"];templateShiftSource?:TemplateShiftSource|null;templateShiftCarry?:DayResult["templateShiftCarry"];missionCredits?:import("./attendance-engine").MissionCredit[]|null}> };
 
 export function enginePolicyFor(policy: CalcPolicy, shift: CalcShift | null): EnginePolicy {
   return {
@@ -323,7 +324,8 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
 
   if (policy.continuousShiftMaxDays >= 2) joinContinuousShifts(days, policy.continuousShiftMaxDays);
   if ((policy.shiftGapExemptMinutes ?? 0) > 0) joinShiftGaps(days, policy.shiftGapExemptMinutes);
-  if (policy.overnightSplit === "split" || policy.overnightSplit === "split_full") splitOvernight(days, policy.overnightSplit, policy.timezone);
+  const templateShiftSources=new Map(days.map(day=>[day.key,day.result?{mode:policy.overnightSplit,original:{workedMinutes:day.result.workedMinutes,workUnits:day.result.workUnits,nightMinutes:day.result.nightMinutes,missionCredits:day.result.missionCredits===undefined?[]:day.result.missionCredits}} satisfies TemplateShiftSource:null]));
+  if (policy.overnightSplit === "split" || policy.overnightSplit === "split_full") splitOvernight(days, policy.overnightSplit, policy.timezone,templateShiftSources);
 
   return dates.filter(date => date >= input.from && date <= input.to).map(date => {
     const parts = days.filter(day => day.date === date);
@@ -352,7 +354,7 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
       if (manual.earlyMinutes != null) result.earlyMinutes = manual.earlyMinutes;
       if (!result.flags.includes("manual")) result.flags.push("manual");
     }
-    return { workDate: date, result, shiftCode: parts.map(part => part.shift?.code).filter(Boolean).join(" + ") || null, holidayType: first.holiday?.type ?? null, punchCount: new Set(parts.flatMap(part => [...part.actualPunchCount])).size, policy: result ? first.enginePolicy : null, shiftParts: parts.flatMap(part => part.shift && part.result ? [{shiftId:part.shift.id,workedMinutes:part.result.workedMinutes,workUnits:part.result.workUnits,paidLeaveUnits:part.result.paidLeaveUnits,lateMinutes:part.result.lateMinutes,earlyMinutes:part.result.earlyMinutes,status:part.result.status,outsideMinutes:part.outsideMinutes,nightMinutes:part.result.nightMinutes,checkIn:part.result.checkIn?.toISOString()??null,checkOut:part.result.checkOut?.toISOString()??null,scheduledStart:part.result.scheduledStart?.toISOString()??null,scheduledEnd:part.result.scheduledEnd?.toISOString()??null,flags:[...part.result.flags],missionCredits:part.result.missionCredits===undefined?[]:part.result.missionCredits}] : []) };
+    return { workDate: date, result, shiftCode: parts.map(part => part.shift?.code).filter(Boolean).join(" + ") || null, holidayType: first.holiday?.type ?? null, punchCount: new Set(parts.flatMap(part => [...part.actualPunchCount])).size, policy: result ? first.enginePolicy : null, shiftParts: parts.flatMap(part => part.shift && part.result ? [{shiftId:part.shift.id,workedMinutes:part.result.workedMinutes,workUnits:part.result.workUnits,paidLeaveUnits:part.result.paidLeaveUnits,lateMinutes:part.result.lateMinutes,earlyMinutes:part.result.earlyMinutes,status:part.result.status,outsideMinutes:part.outsideMinutes,nightMinutes:part.result.nightMinutes,checkIn:part.result.checkIn?.toISOString()??null,checkOut:part.result.checkOut?.toISOString()??null,scheduledStart:part.result.scheduledStart?.toISOString()??null,scheduledEnd:part.result.scheduledEnd?.toISOString()??null,flags:[...part.result.flags],templateWorkSpans:part.result.templateWorkSpans??null,templateShiftSource:templateShiftSources.get(part.key)??null,templateShiftCarry:part.result.templateShiftCarry??null,missionCredits:part.result.missionCredits===undefined?[]:part.result.missionCredits}] : []) };
   });
 }
 
@@ -434,13 +436,16 @@ function joinShiftGaps(days: PlannedDay[], gapMinutes: number) {
 // AT-28, "Tách giờ làm việc qua ngày": hours of a shift that crosses midnight are shared with the
 // next calendar day. "split" shares what was actually worked after midnight; "split_full" shares
 // by the shift's own hours before/after midnight. Late, early and holiday pay stay on the shift's day.
-function splitOvernight(days: PlannedDay[], mode: "split" | "split_full", timeZone: string) {
+function splitOvernight(days: (PlannedDay & {key:string})[], mode: "split" | "split_full", timeZone: string,sources:ReadonlyMap<string,TemplateShiftSource|null>) {
   for (let index = 0; index + 1 < days.length; index += 1) {
     const day = days[index];
     const next = days[index + 1];
     const result = day.result;
     if (!day.shift || !result || !next.result || addDays(day.date, 1) !== next.date) continue;
     if (day.shift.endMinute > day.shift.startMinute || result.workedMinutes <= 0 || !result.scheduledStart || !result.scheduledEnd) continue;
+    const own=sources.get(day.key)?.original??result;
+    if(own.workedMinutes<=0)continue;
+    const incoming={minutes:Math.max(0,result.workedMinutes-own.workedMinutes),nightMinutes:Math.max(0,result.nightMinutes-own.nightMinutes),units:Math.max(0,result.workUnits-own.workUnits)};
 
     const start = result.scheduledStart.getTime();
     const end = result.scheduledEnd.getTime();
@@ -457,16 +462,21 @@ function splitOvernight(days: PlannedDay[], mode: "split" | "split_full", timeZo
     if (before >= 1) continue;
 
     const share = (value: number, step = 1) => Math.round((value * before) / step) * step;
-    const keptMinutes = share(result.workedMinutes);
-    const keptNight = share(result.nightMinutes);
-    const keptUnits = Math.round(result.workUnits * before * 100) / 100;
+    // A previous shift's carry already belongs to this calendar date. Split
+    // only the current shift, otherwise consecutive night shifts split it twice.
+    const keptOwnMinutes=share(own.workedMinutes),keptOwnNight=share(own.nightMinutes),keptOwnUnits=Math.round(own.workUnits*before*100)/100;
+    const keptMinutes = incoming.minutes+keptOwnMinutes;
+    const keptNight = incoming.nightMinutes+keptOwnNight;
+    const keptUnits = incoming.units+keptOwnUnits;
+    const originalMissions=result.missionCredits?.reduce((sum,item)=>({minutes:sum.minutes+item.minutes,nightMinutes:sum.nightMinutes+item.nightMinutes,units:sum.units+item.units}),{minutes:0,nightMinutes:0,units:0});
     // Preserve the same configured allocation as the attendance totals. In
     // split_full (or a trip without clocks) this is deliberately by schedule.
     if(result.missionCredits===null){next.result.missionCredits=null;}
     else if(result.missionCredits?.length){
-      const budgets={minutes:[keptMinutes,result.workedMinutes-keptMinutes],nightMinutes:[keptNight,result.nightMinutes-keptNight],units:[keptUnits,result.workUnits-keptUnits]};
+      const ownCredits=own.missionCredits??[],incomingCredits=result.missionCredits.filter(credit=>!ownCredits.includes(credit));
+      const budgets={minutes:[keptOwnMinutes,own.workedMinutes-keptOwnMinutes],nightMinutes:[keptOwnNight,own.nightMinutes-keptOwnNight],units:[keptOwnUnits,own.workUnits-keptOwnUnits]};
       const carried:NonNullable<DayResult["missionCredits"]>=[];
-      result.missionCredits=result.missionCredits.map(credit=>{
+      const keptCredits=ownCredits.map(credit=>{
         const kept={...credit,bookedMinutes:Math.round(credit.bookedMinutes*before)},carry={...credit,bookedMinutes:credit.bookedMinutes-Math.round(credit.bookedMinutes*before)};
         for(const key of ["minutes","nightMinutes","units"] as const){
           const factor=key==="units"?1e6:1;
@@ -477,7 +487,14 @@ function splitOvernight(days: PlannedDay[], mode: "split" | "split_full", timeZo
         }
         carried.push(carry);return kept;
       });
+      result.missionCredits=[...incomingCredits,...keptCredits];
       if(next.result.missionCredits!==null)next.result.missionCredits=[...(next.result.missionCredits??[]),...carried];
+    }
+    if(result.missionCredits===null||next.result.templateShiftCarry===null)next.result.templateShiftCarry=null;
+    else{
+      const keptMissions=result.missionCredits?.reduce((sum,item)=>({minutes:sum.minutes+item.minutes,nightMinutes:sum.nightMinutes+item.nightMinutes,units:sum.units+item.units}),{minutes:0,nightMinutes:0,units:0});
+      const carry=next.result.templateShiftCarry??{minutes:0,nightMinutes:0,units:0};
+      next.result.templateShiftCarry={minutes:carry.minutes+Math.max(0,result.workedMinutes-keptMinutes-(originalMissions?.minutes??0)+(keptMissions?.minutes??0)),nightMinutes:carry.nightMinutes+Math.max(0,result.nightMinutes-keptNight-(originalMissions?.nightMinutes??0)+(keptMissions?.nightMinutes??0)),units:carry.units+Math.max(0,result.workUnits-keptUnits-(originalMissions?.units??0)+(keptMissions?.units??0))};
     }
     next.result.workedMinutes += result.workedMinutes - keptMinutes;
     next.result.nightMinutes += result.nightMinutes - keptNight;
@@ -498,6 +515,7 @@ export function combineShiftResults(parts: Array<DayResult | null>): DayResult |
   const result = { ...results[0], flags: [...new Set(results.flatMap(part => part.flags).concat("multiple_shifts"))] };
   result.missionCredits=results.some(part=>part.missionCredits===null)?null:results.flatMap(part=>part.missionCredits??[]);
   result.overtimeSpans=results.some(part=>part.overtimeSpans===null)?null:results.flatMap(part=>part.overtimeSpans??[]);
+  result.templateShiftCarry=results.some(part=>part.templateShiftCarry===null)?null:results.reduce((sum,part)=>({minutes:sum.minutes+(part.templateShiftCarry?.minutes??0),nightMinutes:sum.nightMinutes+(part.templateShiftCarry?.nightMinutes??0),units:sum.units+(part.templateShiftCarry?.units??0)}),{minutes:0,nightMinutes:0,units:0});
   for (const key of ["workedMinutes", "lateMinutes", "earlyMinutes", "outsideShiftMinutes", "nightMinutes", "workUnits", "paidLeaveUnits", "overtimeMinutes"] as const) result[key] = Math.round(results.reduce((sum, part) => sum + part[key], 0) * 100) / 100;
   result.overtimeByKind = { ...emptyOvertimeByKind() };
   for (const part of results) for (const kind of OVERTIME_KINDS) result.overtimeByKind[kind] += part.overtimeByKind[kind];

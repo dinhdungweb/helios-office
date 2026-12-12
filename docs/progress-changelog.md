@@ -1,3 +1,7 @@
+## 12/12/2026 — AT-27: đo ba chế độ qua ngày trên Trial, sửa nguồn công thức
+
+Trial552,QA13152,plan1089,22:00–06:00: không tách8/1.999722/0/0; tách2/1.999722/0/0; tính đủ ca8/7.999722/2/6 (WORKHOUR/DAY/TODAY_NIGHT/NEXTDAY_NIGHT). Cấu hình chung đã khôi phục0, tải lại và mẫuQA100%trở kết quả gốc; quyền thử hai chế độ đã dùng xong. Bỏ alias sai DAY=WORKHOUR; giữ trace khoảng làm thật và số liệu ca trước chia ngày, tách giờ chuyển tới khỏi ca ngày sau/công lễ. API thật3chếđộ/lưu/chốt/mởchốt/sửa giờ/legacy-null đạt. Hai ca đêm liên tiếp không chia lại giờ đã chuyển từ ca trước; API xác nhận [120,480,360] phút và công thức4/16 giờ ở split/split_full, fixture tạm đã dọn. Safari bản cuối none và cuộn ngang6cột đạt; chế độ1/2 UI cuối chưa nghiệm thu. 1502unit187/115E2E18/APItypes-build/lint0/auditstrict0 đạt; Safari từđiển DAY+4nguồn mới/Escape về đúng focus/tab đạt. Chưa push/production, ba item vẫn partial. [Bằng chứng và giới hạn](test-reports/2026-12-12-attendance-overnight-keywords.md).
+
 ## 12/12/2026 — HR-35 / AT-26/36: import ánh xạ và trường tùy chỉnh
 
 Trial đã chạy đủ ba tệp được người dùng cho phép: 3985 tạo 2/2, 3986 ghi đè giữ nguyên ô trống trên hồ sơ, 3987 cảnh báo hai giá trị cũ/mới và chỉ ghi sau xác nhận. Không còn chờ quyền file URL. Thêm mapped import riêng, staging mã hóa theo job/account/row, giới hạn quyền ban đầu và hiện tại, định nghĩa/phiên bản/khóa transaction, audit ID, lịch sử công việc; giữ bộ import bảy cột cũ. Tổng cảnh báo tính toàn file trước khi giới hạn xem trước 20 dòng.

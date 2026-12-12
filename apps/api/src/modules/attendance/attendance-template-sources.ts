@@ -4,12 +4,14 @@ import type { MealSource } from "./attendance-meal-formula";
 import type { TemplateValues } from "./attendance-template-formulas";
 import type { TimesheetLeaveDay } from "./timesheet-leave";
 import {localDate} from "./engine/zoned-time";
-import type {MissionCredit} from "./engine/attendance-engine";
+import type {DayResult,MissionCredit} from "./engine/attendance-engine";
 import {templateOvertimeSpans,type TemplateOvertimeSpans} from "./attendance-template-overtime-spans";
 import {completedProfileMonths} from "./attendance-profile-calendar";
+import {templateWorkedCalendarHours,type TemplateWorkSpan} from "./attendance-template-work-hours";
+import type {TemplateShiftSource} from "./engine/employee-days";
 
 type Source = MealSource & { overtimeMinutes: number; flags: string[]; policySnapshot: unknown; nightMinutes?: number; holidayType?: string | null; checkIn?: Date | null; checkOut?: Date | null; scheduledStart?: Date | null; scheduledEnd?: Date | null; otNormalDayMinutes?: number; otNormalNightMinutes?: number; otRestDayMinutes?: number; otRestNightMinutes?: number; otHolidayDayMinutes?: number; otHolidayNightMinutes?: number };
-type ShiftPart = MealSource & Partial<Omit<Source, "policySnapshot"|"checkIn"|"checkOut"|"scheduledStart"|"scheduledEnd">> & { missionCredits?:MissionCredit[]|null;outsideMinutes?: number;checkIn?:Date|string|null;checkOut?:Date|string|null;scheduledStart?:Date|string|null;scheduledEnd?:Date|string|null };
+type ShiftPart = MealSource & Partial<Omit<Source, "policySnapshot"|"checkIn"|"checkOut"|"scheduledStart"|"scheduledEnd">> & { templateWorkSpans?:TemplateWorkSpan[]|null;templateShiftSource?:TemplateShiftSource|null;templateShiftCarry?:DayResult["templateShiftCarry"];missionCredits?:MissionCredit[]|null;outsideMinutes?: number;checkIn?:Date|string|null;checkOut?:Date|string|null;scheduledStart?:Date|string|null;scheduledEnd?:Date|string|null };
 const clock = (value: Date | null | undefined, timezone: string) => value ? new Intl.DateTimeFormat("en-GB", { timeZone: timezone, hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(value) : "";
 const hm = (minutes: number | null | undefined) => minutes == null ? "" : `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}:00`;
 const asDate=(value:Date|string|null|undefined)=>value?value instanceof Date?value:new Date(value):null;
@@ -23,8 +25,8 @@ export function templateCalendarValues(date: string, holiday: { type: string; pa
 // A new snapshot can provide per-part clock/night data; an old ambiguous snapshot
 // stays null rather than dividing a daily amount arbitrarily between shifts.
 export function templateSourceDay(day: Source, date: string, shifts: ReadonlyMap<string, Shift>, leave: TimesheetLeaveDay[], calendar: TemplateValues, timezone: string, leaveCodes: string[] = []) {
-  const snapshot = day.policySnapshot as { shiftParts?: ShiftPart[]; templateSourceVersion?:number;missionCredits?:MissionCredit[]|null;overtimeSpans?:TemplateOvertimeSpans|null } | null;
-  const parts = snapshot?.shiftParts?.length ? snapshot.shiftParts : day.shiftId ? [day] : [];
+  const snapshot = day.policySnapshot as { shiftParts?: ShiftPart[]; templateSourceVersion?:number;templateShiftCarry?:{minutes:number;units:number}|null;missionCredits?:MissionCredit[]|null;overtimeSpans?:TemplateOvertimeSpans|null } | null;
+  const parts:ShiftPart[] = snapshot?.shiftParts?.length ? snapshot.shiftParts : day.shiftId ? [day] : [];
   const missionsKnown = snapshot?.missionCredits!==null&&!parts.some(part=>(part as ShiftPart).missionCredits===null)&&(Array.isArray(snapshot?.missionCredits)||parts.every(part => Array.isArray((part as ShiftPart).missionCredits)) || !day.flags.includes("business_trip"));
   const missionCredits = snapshot?.missionCredits ?? parts.flatMap(part => (part as ShiftPart).missionCredits ?? []);
   const missionTotal = (key:"minutes"|"units") => missionsKnown ? missionCredits.reduce((sum, item) => sum + item[key], 0) : null;
@@ -47,7 +49,7 @@ export function templateSourceDay(day: Source, date: string, shifts: ReadonlyMap
     const first = asDate(part.checkIn ?? (single ? day.checkIn : null)), last = asDate(part.checkOut ?? (single ? day.checkOut : null));
     const missingIn = part.status === "missing_checkin", missingOut = part.status === "missing_checkout";
     const values: TemplateValues = {
-      ...calendar, ...partitioned, LEAVE_SIGN:[...new Set(leave.map(row=>row.symbol))].join(","), ASSIGN_ID:calendar.ASSIGN_ID??"", SHIFT_ID: part.shiftId, CODE: shift?.code ?? null, NAME: shift?.name ?? null,
+      ...calendar, ...partitioned, ...templateWorkedCalendarHours(part.templateWorkSpans,date,timezone,part.templateShiftSource?.mode), LEAVE_SIGN:[...new Set(leave.map(row=>row.symbol))].join(","), ASSIGN_ID:calendar.ASSIGN_ID??"", SHIFT_ID: part.shiftId, CODE: shift?.code ?? null, NAME: shift?.name ?? null,
       TOTAL_WORKDAY: totalUnits, TOTAL_HOUR: totalMinutes == null ? null : totalMinutes / 60,
       IS_AUTO: (part.flags??day.flags).includes("auto_shift") ? 1 : 0, IS_OVERDAY: shift ? Number(shift.endMinute <= shift.startMinute) : null,
       IS_CHECKINOUT_AUTO: (part.flags??day.flags).includes("scheduled_auto_attendance") ? 1 : 0, IS_CHECKOUT_AUTO: (part.flags??day.flags).includes("auto_checkout") ? 1 : 0,
@@ -67,12 +69,19 @@ export function templateSourceDay(day: Source, date: string, shifts: ReadonlyMap
     values.WORKHOUR_LIGHT = values.WORKHOUR_NIGHT == null ? null : workedMinutes / 60 - Number(values.WORKHOUR_NIGHT);
     return { ...part, workedMinutes, workUnits, templateValues: values };
   };
-  const shiftParts = parts.map(part => enrich(part, parts.length === 1));
+  const shiftParts = parts.map(part => {
+    const full=part.templateShiftSource?.mode==="split_full",carry=part.templateShiftCarry;
+    const projected=full?{...part,...part.templateShiftSource!.original}:carry?{...part,workedMinutes:Math.max(0,part.workedMinutes-carry.minutes),workUnits:Math.max(0,Number(part.workUnits)-carry.units),nightMinutes:part.nightMinutes==null?undefined:Math.max(0,part.nightMinutes-carry.nightMinutes)}:part;
+    const source=enrich(projected,parts.length===1);
+    if(!full&&(part.flags??day.flags).includes("split_from_previous")&&carry==null)for(const key of ["WORKHOUR","WORKMINUTE","WORKDAY","REAL_WORKHOUR","REAL_WORKMINUTE","WORKHOUR_NIGHT","WORKHOUR_LIGHT"])source.templateValues[key]=null;
+    return source;
+  });
   const buckets = ["otNormalDayMinutes", "otNormalNightMinutes", "otRestDayMinutes", "otRestNightMinutes", "otHolidayDayMinutes", "otHolidayNightMinutes"] as const;
   const hasSplit = buckets.reduce((sum, key) => sum + (day[key] ?? 0), 0) === day.overtimeMinutes;
   const overtimeParts = templateOvertimeSpans(snapshot?.overtimeSpans,day,hoursPerUnit,calendar,timezone)??(hasSplit ? buckets.flatMap((key, index) => (day[key] ?? 0) > 0 ? [{ ...calendar, WORKMINUTE: day[key]!, WORKHOUR: day[key]! / 60, WORKDAY: hoursPerUnit ? day[key]! / 60 / hoursPerUnit : null, OVERTIME_MINUTES: day[key]!, NIGHT: index % 2, HOLIDAY: index >= 4 ? 1 : 0, LEAVEDAY: index === 2 || index === 3 ? 1 : 0 }] : []) : day.overtimeMinutes>0?[{...calendar,WORKMINUTE:day.overtimeMinutes,WORKHOUR:day.overtimeMinutes/60,WORKDAY:hoursPerUnit?day.overtimeMinutes/60/hoursPerUnit:null,OVERTIME_MINUTES:day.overtimeMinutes,NIGHT:null}]:[]);
   const missionMinutes = missionTotal("minutes");
-  return { ...day, policySnapshot: { ...snapshot, shiftParts }, overtimeParts, templateValues: { ...calendar, ...leaveValues, CAL_WORKMINUTE_MISSION:missionMinutes, CAL_WORKHOUR_MISSION:missionMinutes == null ? null : missionMinutes / 60, CAL_WORKDAY_MISSION:missionTotal("units"),LEAVE_SIGN:[...new Set(leave.map(row=>row.symbol))].join(","),CHECKIN:localTimestamp(day.checkIn,timezone),CHECKOUT:localTimestamp(day.checkOut,timezone), WORKDAY_BONUS: day.shiftId ? 0 : missionsKnown ? Math.max(0,Number(day.workUnits)-(missionTotal("units")??0))+Number(day.paidLeaveUnits) : null, WORKHOUR_BONUS: day.shiftId ? 0 : missionMinutes==null ? null : Math.max(0,day.workedMinutes-missionMinutes)/60, WORKMINUTE_BONUS: day.shiftId ? 0 : missionMinutes==null ? null : Math.max(0,day.workedMinutes-missionMinutes) } };
+  const carryKnown=!day.flags.includes("split_from_previous")||snapshot?.templateShiftCarry!=null,carry=snapshot?.templateShiftCarry;
+  return { ...day, policySnapshot: { ...snapshot, shiftParts }, overtimeParts, templateValues: { ...calendar, ...leaveValues, CAL_WORKMINUTE_MISSION:missionMinutes, CAL_WORKHOUR_MISSION:missionMinutes == null ? null : missionMinutes / 60, CAL_WORKDAY_MISSION:missionTotal("units"),LEAVE_SIGN:[...new Set(leave.map(row=>row.symbol))].join(","),CHECKIN:localTimestamp(day.checkIn,timezone),CHECKOUT:localTimestamp(day.checkOut,timezone), WORKDAY_BONUS: day.shiftId ? 0 : missionsKnown&&carryKnown ? Math.max(0,Number(day.workUnits)-(missionTotal("units")??0)-(carry?.units??0))+Number(day.paidLeaveUnits) : null, WORKHOUR_BONUS: day.shiftId ? 0 : missionMinutes==null||!carryKnown ? null : Math.max(0,day.workedMinutes-missionMinutes-(carry?.minutes??0))/60, WORKMINUTE_BONUS: day.shiftId ? 0 : missionMinutes==null||!carryKnown ? null : Math.max(0,day.workedMinutes-missionMinutes-(carry?.minutes??0)) } };
 }
 
 export function templateMonthValues(employee: { id: string; code: string; fullName: string; attendanceCode?: string | null; department: { id: string; name: string }; position: { id: string; name: string } | null; jobTitle: { id: string; name: string } | null; startDate: Date; officialStartDate?: Date | null; endDate: Date | null; status?: string }, from: string, to: string): TemplateValues {

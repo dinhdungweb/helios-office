@@ -153,6 +153,10 @@ export type DayResult = {
   missionCredits?: MissionCredit[] | null;
   overtimeSpans?: Array<{start:string;end:string}> | null;
   carryOvertimeSpans?: Array<{start:string;end:string}> | null;
+  // Physical worked time for calendar-day template keywords; not allocated
+  // proportions, first/last punch estimates, or the hours granted manually.
+  templateWorkSpans?: Array<{start:string;end:string}> | null;
+  templateShiftCarry?: {minutes:number;nightMinutes:number;units:number}|null;
 };
 
 // AT-59 "Làm thêm" of 1Office's Chi tiết bảng chấm công: day type × day or night hours.
@@ -358,6 +362,17 @@ export function calculateDay(input: DayInput): DayResult | null {
     const spans=unionIntervals(windows);
     result.overtimeSpans=result.overtimeMinutes===0?[]:spans.reduce((sum,span)=>sum+minutes(span.end-span.start),0)===result.overtimeMinutes?spans.map(span=>({start:new Date(span.start).toISOString(),end:new Date(span.end).toISOString()})):null;
     if(result.carryOvertimeMinutes)result.carryOvertimeSpans=(shiftOvertime?.carrySpans??[]).map(span=>({start:new Date(span.start).toISOString(),end:new Date(span.end).toISOString()}));
+    result.templateWorkSpans = null;
+    if (shift?.type === "fixed" && result.scheduledStart && result.scheduledEnd && result.missionCredits !== null) {
+      const origin = result.scheduledStart.getTime();
+      const scheduled = shift.parts?.length ? shift.parts.map(part => ({start:origin+part.start*MINUTE,end:origin+part.end*MINUTE}))
+        : subtractIntervals([{start:origin,end:result.scheduledEnd.getTime()}],breakInterval?[breakInterval]:[]);
+      const worked = subtractIntervals(unionIntervals(presence.flatMap(span=>scheduled.map(window=>intersect(span,window))).filter(span=>span.end>span.start)),missions.map(mission=>({start:mission.start.getTime(),end:mission.end.getTime()})));
+      const expected = Math.max(0,result.workedMinutes-(result.missionCredits??[]).reduce((sum,credit)=>sum+credit.minutes,0));
+      const actual = worked.reduce((sum,span)=>sum+(span.end-span.start)/MINUTE,0);
+      // An HR figure or unknown attribution has no recoverable time interval.
+      if (Math.abs(actual-expected)<0.000001) result.templateWorkSpans=worked.map(span=>({start:new Date(span.start).toISOString(),end:new Date(span.end).toISOString()}));
+    }
     return result;
   };
   const punches = [...input.punches].map((punch) => punch.getTime()).sort((a, b) => a - b);
