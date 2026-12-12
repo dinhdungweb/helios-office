@@ -65,6 +65,27 @@ it("validates registered types and rejects corrupted ciphertext rather than trea
  prisma.employeeCustomFieldValue.findMany.mockResolvedValue([{employeeId:"self",fieldId:id,value:"pii:v1:corrupt"}]);
  await expect(service.filterMatches([{...condition,ids:[...condition.ids]}],["self"],"2026-12-11")).rejects.toThrow();
 });
+
+it("writes imported values with their expected versions and encrypted employee-bound keys in the caller transaction",async()=>{
+ const {prisma,pii,scopes}=setup(),updateMany=jest.fn().mockResolvedValue({count:1}),audit=jest.fn(),access=jest.fn().mockResolvedValue({canManageSensitive:true});
+ Object.assign(prisma.employeeCustomFieldValue,{updateMany});Object.assign(prisma,{auditLog:{create:audit}});
+ const service=new EmployeeFieldsService(prisma as never,scopes as never,{access} as never,pii,{contextFields:()=>({})} as never);
+ await service.applyImportedValues(prisma as never,actor as never,"self","d",{values:[{fieldId:id,fieldVersion:1,version:4,value:"9007199254740993.25"}]},false);
+ expect(prisma.$transaction).not.toHaveBeenCalled();
+ const call=updateMany.mock.calls[0][0];expect(call.where).toEqual({employeeId:"self",fieldId:id,version:4});
+ expect(JSON.parse(pii.decrypt(call.data.value,employeeCustomValueKey("self",id)))).toBe("9007199254740993.25");
+ expect(JSON.stringify(audit.mock.calls)).not.toContain("9007199254740993.25");
+ updateMany.mockResolvedValue({count:0});
+ await expect(service.applyImportedValues(prisma as never,actor as never,"self","d",{values:[{fieldId:id,fieldVersion:1,version:4,value:"13"}]},false)).rejects.toThrow("người khác sửa");
+ expect(audit).toHaveBeenCalledTimes(1);
+});
+
+it("rechecks sensitive management of the existing employee before an imported overwrite",async()=>{
+ const {prisma,pii,scopes}=setup();
+ const service=new EmployeeFieldsService(prisma as never,scopes as never,{access:async()=>({canManageSensitive:false})} as never,pii,{} as never);
+ await expect(service.applyImportedValues(prisma as never,actor as never,"self","d",{values:[]},false)).rejects.toThrow("hồ sơ nhạy cảm");
+ expect(prisma.employeeField.findMany).not.toHaveBeenCalled();
+});
 it("does not expose encrypted defaults in filter metadata and refuses unauthorized metadata reads",async()=>{
  const {service,prisma}=setup();
  await expect(service.filterMetadata({account:{id:"reader",adminRole:"user"}} as never)).rejects.toThrow("hồ sơ nhạy cảm");

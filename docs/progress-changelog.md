@@ -1,3 +1,11 @@
+## 12/12/2026 — HR-35 / AT-26/36: import ánh xạ và trường tùy chỉnh
+
+Trial đã chạy đủ ba tệp được người dùng cho phép: 3985 tạo 2/2, 3986 ghi đè giữ nguyên ô trống trên hồ sơ, 3987 cảnh báo hai giá trị cũ/mới và chỉ ghi sau xác nhận. Không còn chờ quyền file URL. Thêm mapped import riêng, staging mã hóa theo job/account/row, giới hạn quyền ban đầu và hiện tại, định nghĩa/phiên bản/khóa transaction, audit ID, lịch sử công việc; giữ bộ import bảy cột cũ. Tổng cảnh báo tính toàn file trước khi giới hạn xem trước 20 dòng.
+
+API thật clone: tạo2/ghiđè/cảnhbáo/mởbáocáo đạt; xung đột dòng B rollback cả A/B; không account/lương/HĐ. Safari đã chọn tệp qua macOS, ánh xạ8cột, hàng2–2, preview1dòng/2thayđổi, Escape/Hủy/Đồngý/tảilạivàđọclạigiátrịDB đạt. Sửa đúng các lỗi nhìn thấy: thanh tiêu đề riêng/khoảng nền, mode48px, floatingmenu lệch, ngàydd/mm/yyyy, hai cột Kết quả/Ghi đè. Bản cuối search/menu280/focusHủy→Escapevềnútxácnhận và báocáo→Importformtrống/Hủy→danhsách→Import đạt. Bảo toàn chức danh tự nhập/danh mục cũ ngừng hoạt động có2test mới. 1481unit186/115E2E18/65UI, types/lint/buildAPI+webpack/auditstrict0 đạt. Chi tiết và giới hạn còn thiếu: [báo cáo mapped import](test-reports/2026-12-12-employee-mapped-import.md).
+
+Chưa đủ trường nhập Trial (123lựa chọn), danh sách/liên kết/bảng con/tự tạo danh mục/chính sách hồ sơ thiếu phòng ban-ngày vào và hủy job chưa hoàn thiện. Giữ HR35/AT26/27/36 partial; chưa push/production.
+
 ## 12/12/2026 — AT-27/36: hậu kiểm từng bảng và sửa kiểu kết quả/loại chốt
 
 Trial551 đọc lại Thông tin chung/roster/activity → Công thức: 10 cột và Công chuẩn4cột. Safari danh mục → search QA AT-26/27/36 → tên mở chi tiết → formula → Sửa → Hủy trở đúng tab formula, giữ5công thức/công chuẩn26. Phát hiện cột Kết quả hardcode --, sửa đọc result number/text, đồng thời hai header Bảng công/Tên hiển thị ở bảng công theo Trial. ImpactHIGH2direct3flows đã báo trước. Bản mới Safari xác nhận5dòngKiểusố; fixture43dbba0a... có cảKiểusố/Kiểuchữ hiển thị đúng.

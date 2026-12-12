@@ -443,7 +443,7 @@ export function PersonnelDirectoryBoard({ canEdit, data, importType, query, prov
                 key: "import",
                 icon: <UploadSimple size={16} weight="duotone" aria-hidden="true" />,
                 label: "Import",
-                onClick: () => setIsImportOpen(true)
+                ...(importType.type === "employee_mapped" ? { href: "/apps/personnel-profile-profile/import" } : { onClick: () => setIsImportOpen(true) })
               }] : []),
               {
                 key: "settings",

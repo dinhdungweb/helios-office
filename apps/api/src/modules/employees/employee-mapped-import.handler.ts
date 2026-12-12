@@ -1,0 +1,213 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, OnModuleInit } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
+import type { AuthenticatedUser } from "../auth/auth.types";
+import { DataScopeService } from "../../common/data-scope/data-scope.service";
+import type { ResolvedScope } from "../../common/data-scope/data-scope.types";
+import { ImportExportRegistry } from "../../common/import-export/import-export.registry";
+import type { CellValue, ImportHandler, MappingField, MappingOptions, RowValidation, SheetRow, TransferContext } from "../../common/import-export/import-export.types";
+import { dateCell, textCell, writeSheet } from "../../common/import-export/spreadsheet";
+import { PiiCipherService } from "../../common/pii/pii-cipher.service";
+import { PrismaService } from "../../common/prisma/prisma.service";
+import { EmployeeFieldsService, type EmployeeFieldView } from "../employee-fields/employee-fields.service";
+import type { EmployeeCustomValuesDto } from "../employee-fields/employee-fields.dto";
+import { normalizeEmployeeFieldValue } from "../employee-fields/employee-field-values";
+import { SENSITIVE_MANAGE_PERMISSIONS } from "../employee-records/employee-records.service";
+import { EMPLOYEE_MANAGE_KEYS } from "./employee-permissions";
+import { companyDay } from "../approvals/engine/company-day";
+import { recordTermsChange, termsOf, writeWorkHistory } from "../work-history/work-history";
+
+export const EMPLOYEE_MAPPED_IMPORT_TYPE = "employee_mapped";
+const baseFields: MappingField[] = [
+  { key: "code", label: "Mã NS", required: true }, { key: "fullName", label: "Họ và tên", required: true },
+  { key: "department", label: "Phòng ban" }, { key: "jobTitle", label: "Chức vụ" },
+  { key: "position", label: "Vị trí" }, { key: "startDate", label: "Ngày vào" },
+  { key: "attendanceCode", label: "Mã chấm công" }
+];
+const scalarTypes = new Set(["char", "text", "editor", "integer", "real", "money", "date", "time", "monthyear", "month"]);
+const importable = (field: EmployeeFieldView) => field.active && !field.multiple && scalarTypes.has(field.type);
+const aad = (context: TransferContext, row: number) => ({ table: "ImportJob", column: `${context.jobId}/${context.accountId}/${row}/employee_mapped` });
+type SealedRow = { sealed: string };
+type CatalogEntry = { id: string; code: string; name: string; status?: string };
+type Payload = {
+  employeeId: string | null; employeeUpdatedAt: string | null;
+  profile: { code: string; fullName: string; departmentId: string; positionId: string | null; jobTitleId: string | null; startDate: string; attendanceCode: string | null; title: string };
+  custom: EmployeeCustomValuesDto;
+  preview: Record<string, unknown>; before: Record<string, unknown>; changed: string[];
+};
+
+// A separate mapped type preserves the older seven-header import contract.
+// The whole staged row is encrypted, including old/new custom values. AAD binds
+// it to its job, account and Excel row; the generic preview never returns it.
+@Injectable()
+export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, OnModuleInit {
+  readonly type = EMPLOYEE_MAPPED_IMPORT_TYPE;
+  readonly title = "Hồ sơ nhân sự";
+  readonly permissionKeys = EMPLOYEE_MANAGE_KEYS;
+  readonly columns = [];
+  readonly mappingFields = baseFields;
+  readonly retainRowsOnCommit = true;
+  constructor(private readonly prisma: PrismaService, private readonly registry: ImportExportRegistry, private readonly scopes: DataScopeService, private readonly fields: EmployeeFieldsService, private readonly pii: PiiCipherService) {}
+  onModuleInit() { this.registry.registerImport(this); }
+
+  async mappingFieldsFor(user: AuthenticatedUser) {
+    const catalog = await this.fields.list(user);
+    if (!catalog.canWriteValues) throw new ForbiddenException("Cần quyền sửa hồ sơ nhạy cảm để import trường tùy chỉnh.");
+    return [...baseFields, ...catalog.items.filter(importable).map(field => ({ key: `custom:${field.id}`, label: field.name }))];
+  }
+  async templateFile(user: AuthenticatedUser) {
+    await this.mappingFieldsFor(user);
+    return { fileName: "mau-ho-so-nhan-su.xlsx", body: await writeSheet(this.title, baseFields.slice(0, 6).map(field => ({ key: field.key, header: field.label })), []) };
+  }
+  async prepareOptions(raw: unknown, user: AuthenticatedUser, mapping: MappingOptions | null) {
+    const input = raw as { mode?: unknown; autoCreate?: unknown };
+    if (!mapping || typeof input?.mode !== "string" || !["overwrite", "warning"].includes(input.mode)) throw new BadRequestException("Chọn chế độ import.");
+    if (input.autoCreate !== undefined && (!Array.isArray(input.autoCreate) || input.autoCreate.length)) throw new BadRequestException("Danh mục cần tồn tại trước khi import.");
+    const [catalog, sensitiveScope] = await Promise.all([this.fields.list(user), this.scopes.resolve(user, SENSITIVE_MANAGE_PERMISSIONS)]);
+    if (!catalog.canWriteValues) throw new ForbiddenException("Cần quyền sửa hồ sơ nhạy cảm.");
+    return { ...mapping, mode: input.mode, sensitiveScope, fieldVersions: catalog.items.filter(field => field.active).map(field => ({ id: field.id, version: field.version })) };
+  }
+
+  async validate(rows: SheetRow[], context: TransferContext): Promise<RowValidation<SealedRow>[]> {
+    if (!context.jobId) throw new BadRequestException("Thiếu phiên import.");
+    const access = await this.access(context);
+    const definitions = (await this.fields.list(access.user)).items.filter(field => field.active);
+    this.checkDefinitions(context, definitions);
+    const catalogs = await this.catalogs(this.prisma);
+    const codes = rows.map(row => textCell(row.values.code ?? null) ?? "");
+    const existing = await this.prisma.employee.findMany({ where: { code: { in: codes, mode: "insensitive" } }, select: this.profileSelect() });
+    const byCode = new Map(existing.map(profile => [profile.code.toLowerCase(), profile]));
+    const seen = new Set<string>();
+    const results: RowValidation<SealedRow>[] = [];
+    for (const row of rows) {
+      try {
+        const code = textCell(row.values.code ?? null) ?? "";
+        if (code.length < 2 || code.length > 100) throw new BadRequestException("Mã NS phải có từ 2 đến 100 ký tự.");
+        if (seen.has(code.toLowerCase())) throw new BadRequestException("Mã NS bị lặp trong file.");
+        seen.add(code.toLowerCase());
+        const current = byCode.get(code.toLowerCase()) ?? null;
+        if (current) this.assertScope(context, access.scope, current.departmentId);
+        const fullName = textCell(row.values.fullName ?? null) ?? current?.fullName ?? "";
+        if (fullName.length < 2 || fullName.length > 200) throw new BadRequestException("Họ và tên phải có từ 2 đến 200 ký tự.");
+        const department = this.lookup(catalogs.departments, row.values.department, current?.departmentId, "Phòng ban");
+        if (!department) throw new BadRequestException("Chọn phòng ban cho hồ sơ tạo mới.");
+        this.assertScope(context, access.scope, department.id);
+        const position = this.lookup(catalogs.positions, row.values.position, current?.positionId, "Vị trí");
+        const jobTitle = this.lookup(catalogs.titles, row.values.jobTitle, current?.jobTitleId, "Chức vụ");
+        const start = row.values.startDate == null ? current?.startDate : dateCell(row.values.startDate);
+        if (!(start instanceof Date)) throw new BadRequestException("Nhập Ngày vào theo định dạng dd/mm/yyyy cho hồ sơ tạo mới.");
+        const attendanceCode = textCell(row.values.attendanceCode ?? null) ?? current?.attendanceCode ?? null;
+        if (attendanceCode && await this.prisma.employee.count({ where: { attendanceCode: { equals: attendanceCode, mode: "insensitive" }, ...(current ? { id: { not: current.id } } : {}) } })) throw new ConflictException("Mã chấm công đã được sử dụng.");
+        const oldValues = current ? (await this.fields.values(access.user, current.id)).values : [];
+        const custom: EmployeeCustomValuesDto = { values: definitions.map(field => {
+          const old = oldValues.find(value => value.fieldId === field.id);
+          const cell = row.values[`custom:${field.id}`];
+          // Trial 3986: a mapped blank cell keeps QA-A, rather than clearing it.
+          const value = cell == null ? old?.value ?? field.defaultValue ?? null : this.customCell(field, cell);
+          return { fieldId: field.id, fieldVersion: field.version, version: old?.version ?? 0, value: normalizeEmployeeFieldValue(field, value) };
+        }) };
+        await this.fields.prepareCreation(access.user, department.id, { values: custom.values.map(value => ({ ...value, version: 0 })) });
+        const jobChanged = !current || current.positionId !== (position?.id ?? null) || current.jobTitleId !== (jobTitle?.id ?? null);
+        const profile: Payload["profile"] = { code: current?.code ?? code, fullName, departmentId: department.id, positionId: position?.id ?? null, jobTitleId: jobTitle?.id ?? null, startDate: start.toISOString(), attendanceCode, title: jobChanged ? [position?.name, jobTitle?.name].filter(Boolean).join(" - ") : current.title };
+        const preview: Record<string, unknown> = { code: profile.code, fullName, department: department.name, position: position?.name ?? null, jobTitle: jobTitle?.name ?? null, startDate: profile.startDate.slice(0, 10), attendanceCode };
+        const before: Record<string, unknown> = current ? { code: current.code, fullName: current.fullName, department: catalogs.departments.find(item => item.id === current.departmentId)?.name ?? null, position: catalogs.positions.find(item => item.id === current.positionId)?.name ?? null, jobTitle: catalogs.titles.find(item => item.id === current.jobTitleId)?.name ?? null, startDate: current.startDate.toISOString().slice(0, 10), attendanceCode: current.attendanceCode } : {};
+        for (const field of definitions) { const key = `custom:${field.id}`; preview[key] = custom.values.find(value => value.fieldId === field.id)!.value; before[key] = oldValues.find(value => value.fieldId === field.id)?.value ?? field.defaultValue ?? null; }
+        const mapped = (context.options!.mapping as MappingOptions["mapping"]).map(pair => pair.field);
+        const changed = current ? mapped.filter(key => JSON.stringify(preview[key] ?? null) !== JSON.stringify(before[key] ?? null)) : [];
+        const payload: Payload = { employeeId: current?.id ?? null, employeeUpdatedAt: current?.updatedAt.toISOString() ?? null, profile, custom, preview: Object.fromEntries(mapped.map(key => [key, preview[key]])), before: Object.fromEntries(changed.map(key => [key, before[key]])), changed };
+        results.push({ row: row.row, data: { sealed: this.pii.encrypt(JSON.stringify(payload), aad(context, row.row)) } });
+      } catch (error) {
+        if (!(error instanceof BadRequestException || error instanceof ConflictException || error instanceof ForbiddenException)) throw error;
+        results.push({ row: row.row, errors: [{ message: error.message }] });
+      }
+    }
+    return results;
+  }
+
+  async previewRows(rows: Array<{ row: number; data: SealedRow }>, context: TransferContext) {
+    const access = await this.access(context);
+    // Recheck view rights on every poll and after permission revocation. No
+    // ciphertext, unmapped custom values or other employees are returned.
+    await this.fields.list(access.user);
+    const payloads = rows.map(row => ({ row: row.row, payload: this.open(row, context) }));
+    const ids = payloads.flatMap(({ payload }) => payload.employeeId ? [payload.employeeId] : []);
+    const current = ids.length ? await this.prisma.employee.findMany({ where: { id: { in: ids } }, select: { id: true, departmentId: true } }) : [];
+    const summary = { rows: payloads.filter(({ payload }) => payload.changed.length).length, fields: payloads.reduce((sum, { payload }) => sum + payload.changed.length, 0) };
+    return payloads.map(({ row, payload }, index) => {
+      this.assertScope(context, access.scope, payload.profile.departmentId);
+      if (payload.employeeId) { const person = current.find(person => person.id === payload.employeeId); if (!person) throw new ForbiddenException("Hồ sơ không còn khả dụng."); this.assertScope(context, access.scope, person.departmentId); }
+      return { row, data: { ...payload.preview, _before: payload.before, _changed: payload.changed, _action: payload.employeeId ? "updated" : "created", ...(index === 0 ? { _summary: summary, _mode: context.options?.mode, _performer: access.user.account!.displayName } : {}) } };
+    });
+  }
+
+  async commit(rows: Array<{ row: number; data: SealedRow }>, context: TransferContext) {
+    const access = await this.access(context);
+    const payloads = rows.map(row => ({ row: row.row, payload: this.open(row, context) }));
+    try {
+      return await this.prisma.$transaction(async tx => {
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock_shared(35352026)::text`;
+        await tx.$queryRaw`SELECT "id" FROM "EmployeeField" ORDER BY "id" FOR SHARE`;
+        this.checkDefinitions(context, (await tx.employeeField.findMany({ where: { active: true } })).map(field => this.fields.decode(field)));
+        const ids = payloads.flatMap(({ payload }) => payload.employeeId ? [payload.employeeId] : []).sort();
+        if (ids.length) await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Employee" WHERE "id" IN (${Prisma.join(ids)}) ORDER BY "id" FOR UPDATE`);
+        const catalogs = await this.catalogs(tx);
+        let created = 0, updated = 0;
+        for (const { row, payload } of payloads) {
+          const current = payload.employeeId ? await tx.employee.findUnique({ where: { id: payload.employeeId }, select: this.profileSelect() }) : null;
+          if (payload.employeeId && (!current || current.updatedAt.toISOString() !== payload.employeeUpdatedAt)) throw new ConflictException(`Dòng ${row}: hồ sơ đã thay đổi. Kiểm tra lại file.`);
+          if (!payload.employeeId && await tx.employee.count({ where: { code: { equals: payload.profile.code, mode: "insensitive" } } })) throw new ConflictException(`Dòng ${row}: mã NS vừa được sử dụng. Kiểm tra lại file.`);
+          if (current) this.assertScope(context, access.scope, current.departmentId);
+          this.assertScope(context, access.scope, payload.profile.departmentId);
+          for (const [id, oldId, entries] of [[payload.profile.departmentId, current?.departmentId, catalogs.departments], [payload.profile.positionId, current?.positionId, catalogs.positions], [payload.profile.jobTitleId, current?.jobTitleId, catalogs.titles]] as const) if (id && !entries.some(entry => entry.id === id && (id === oldId || entry.status === "active"))) throw new ConflictException(`Dòng ${row}: danh mục đã thay đổi.`);
+          const data = { ...payload.profile, startDate: new Date(payload.profile.startDate) };
+          const employee = current ? await tx.employee.update({ where: { id: current.id }, data }) : await tx.employee.create({ data });
+          await this.fields.applyImportedValues(tx, access.user, employee.id, employee.departmentId, payload.custom, !current);
+          const historyContext = { sourceType: "profile" as const, sourceId: employee.id, createdById: access.user.account!.employeeId };
+          if (current) await recordTermsChange(tx, employee.id, current, employee, { ...historyContext, effectiveDate: companyDay().toISOString().slice(0, 10) });
+          else await writeWorkHistory(tx, { ...historyContext, employeeId: employee.id, kind: "hire", title: "Tiếp nhận nhân sự", effectiveDate: employee.startDate.toISOString().slice(0, 10), after: { ...await termsOf(tx, employee) } });
+          await tx.auditLog.create({ data: { actorId: access.user.account!.employeeId, actorAccountId: context.accountId, action: current ? "employee.update" : "employee.create", entityType: "Employee", entityId: employee.id, afterValue: { source: "import", jobId: context.jobId!, fieldIds: payload.custom.values.map(value => value.fieldId) } } });
+          if (current) updated++; else created++;
+        }
+        return { created, updated };
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 60_000 });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && ["P2002", "P2034"].includes(error.code)) throw new ConflictException("Dữ liệu vừa thay đổi. Kiểm tra lại file trước khi import.");
+      throw error;
+    }
+  }
+
+  private async access(context: TransferContext) {
+    const account = await this.prisma.userAccount.findUnique({ where: { id: context.accountId }, select: { id: true, email: true, displayName: true, adminRole: true, accountStatus: true, employee: { select: { id: true } } } });
+    if (!account || account.accountStatus !== "active") throw new ForbiddenException("Tài khoản không còn hoạt động.");
+    const grants = await this.scopes.grantsFor(account.id, this.permissionKeys);
+    if (account.adminRole !== "system_admin" && !grants.length) throw new ForbiddenException("Tài khoản không còn quyền import nhân sự.");
+    const user: AuthenticatedUser = { sub: account.id, claims: {}, roles: [], account: { ...account, employeeId: account.employee?.id ?? null, effectivePermissionKeys: grants.map(grant => grant.key) } };
+    return { user, scope: await this.scopes.resolve(user, this.permissionKeys) };
+  }
+  private assertScope(context: TransferContext, scope: ResolvedScope, departmentId: string) {
+    const sensitive = context.options?.sensitiveScope as ResolvedScope | undefined;
+    if (!this.scopes.departmentInScope(context.scope, departmentId) || !this.scopes.departmentInScope(scope, departmentId) || !sensitive || !this.scopes.departmentInScope(sensitive, departmentId)) throw new ForbiddenException("Phòng ban không khả dụng trong phạm vi import.");
+  }
+  private checkDefinitions(context: TransferContext, fields: EmployeeFieldView[]) {
+    const expected = context.options?.fieldVersions as Array<{ id: string; version: number }> | undefined;
+    if (!expected || expected.length !== fields.length || fields.some(field => !expected.some(item => item.id === field.id && item.version === field.version))) throw new ConflictException("Cấu hình trường đã thay đổi. Kiểm tra lại file.");
+  }
+  private open(row: { row: number; data: SealedRow }, context: TransferContext): Payload { return JSON.parse(this.pii.decrypt(row.data.sealed, aad(context, row.row))) as Payload; }
+  private customCell(field: EmployeeFieldView, value: CellValue) {
+    if (!importable(field)) throw new BadRequestException("Trường không hỗ trợ import bằng một ô dữ liệu.");
+    if (field.type === "date") { const parsed = dateCell(value); if (!(parsed instanceof Date)) throw new BadRequestException(`${field.name}: ngày không hợp lệ.`); return parsed.toISOString().slice(0, 10); }
+    return value instanceof Date ? value.toISOString() : value;
+  }
+  private lookup(entries: CatalogEntry[], raw: CellValue | undefined, fallback: string | null | undefined, label: string) {
+    const value = textCell(raw ?? null);
+    if (!value) return fallback ? entries.find(entry => entry.id === fallback) ?? (() => { throw new ConflictException(`${label} không còn hoạt động.`); })() : null;
+    const matches = entries.filter(entry => (entry.id === fallback || entry.status === undefined || entry.status === "active") && (entry.code.toLowerCase() === value.toLowerCase() || entry.name.toLowerCase() === value.toLowerCase()));
+    if (matches.length !== 1) throw new BadRequestException(`${label}: không tìm thấy danh mục duy nhất. Dùng mã danh mục.`);
+    return matches[0];
+  }
+  private async catalogs(db: Prisma.TransactionClient) {
+    const select = { id: true, code: true, name: true, status: true };
+    const [departments, positions, titles] = await Promise.all([db.department.findMany({ select }), db.jobPosition.findMany({ select }), db.jobTitle.findMany({ select })]);
+    return { departments, positions, titles };
+  }
+  private profileSelect() { return { id: true, code: true, fullName: true, title: true, departmentId: true, positionId: true, jobTitleId: true, managerId: true, startDate: true, attendanceCode: true, updatedAt: true } as const; }
+}

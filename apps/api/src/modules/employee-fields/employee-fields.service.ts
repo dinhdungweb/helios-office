@@ -142,6 +142,20 @@ export class EmployeeFieldsService {
   return {updated:prepared.length};
  }
 
+ // HR-35 mapped imports hold the employee and field-definition locks in the
+ // caller's transaction. Keep profile changes and encrypted values atomic.
+ async applyImportedValues(tx:Prisma.TransactionClient,user:AuthenticatedUser,employeeId:string,departmentId:string,dto:EmployeeCustomValuesDto,creating:boolean){
+  if(!creating&&!(await this.records.access(user,employeeId)).canManageSensitive)throw new ForbiddenException("Cần quyền sửa hồ sơ nhạy cảm trong phạm vi.");
+  const prepared=await this.prepareCreation(user,departmentId,{values:dto.values.map(value=>({...value,version:0}))},tx);
+  for(const {definition,value} of prepared){
+   const input=dto.values.find(value=>value.fieldId===definition.id)!;
+   const encrypted=this.pii.encrypt(JSON.stringify(value),employeeCustomValueKey(employeeId,definition.id));
+   if(input.version===0)await tx.employeeCustomFieldValue.create({data:{employeeId,fieldId:definition.id,value:encrypted}});
+   else if(!(await tx.employeeCustomFieldValue.updateMany({where:{employeeId,fieldId:definition.id,version:input.version},data:{value:encrypted,version:{increment:1}}})).count)throw new ConflictException("Dữ liệu đã được người khác sửa. Kiểm tra lại file import.");
+  }
+  if(prepared.length)await this.writeAudit(tx,user,creating?"employee_custom_fields.create":"employee_custom_fields.update",employeeId,{fieldIds:prepared.map(row=>row.definition.id),source:"import"});
+ }
+
  async create(user:AuthenticatedUser,dto:EmployeeFieldWriteDto){
   this.administrator(user);
   const definition=normalizeEmployeeField(dto.definition);await this.validateReferences(user,[{definition,value:definition.defaultValue}]);

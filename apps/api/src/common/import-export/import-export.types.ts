@@ -41,6 +41,12 @@ export interface ImportHandler<T = unknown> {
   // Set instead of `columns` to read the file by the user's own field → column mapping. Such a type
   // has no template; `columns` stays empty and row values are keyed by field.
   readonly mappingFields?: readonly MappingField[];
+  // Some catalogs (HR-35 custom fields) belong to the tenant and depend on current rights.
+  mappingFieldsFor?(user: AuthenticatedUser): Promise<readonly MappingField[]>;
+  // Sensitive domain rows may be sealed at rest. Never expose their envelope as the preview.
+  previewRows?(rows: Array<{ row: number; data: T }>, context: TransferContext): Promise<Array<{ row: number; data: unknown }>>;
+  readonly retainRowsOnCommit?: boolean;
+  templateFile?(user: AuthenticatedUser): Promise<{ fileName: string; body: Buffer }>;
   // Optional domain context, normalised/authorised before it is persisted on the job.
   prepareOptions?(raw:unknown,user:AuthenticatedUser,mapping:MappingOptions|null):Promise<Record<string,unknown>|null>;
   validate(rows: SheetRow[], context: TransferContext): Promise<RowValidation<T>[]>;

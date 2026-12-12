@@ -39,6 +39,7 @@ export class ImportsService {
   async template(user: AuthenticatedUser, type: string) {
     const handler = this.registry.importHandler(type);
     this.registry.assertAllowed(user, handler);
+    if (handler.templateFile) return handler.templateFile(user);
     if (handler.mappingFields) throw new BadRequestException("This import reads the columns you map, so it has no template");
     return { fileName: `mau-import-${handler.type}.xlsx`, body: await writeSheet(handler.title, handler.columns, [], { withExamples: true }) };
   }
@@ -47,7 +48,8 @@ export class ImportsService {
     const handler = this.registry.importHandler(input.type);
     this.registry.assertAllowed(user, handler);
     const accountId = user.account!.id;
-    const mapping = handler.mappingFields ? this.mappingOptions(input.options, handler.mappingFields) : null;
+    const fields = handler.mappingFieldsFor ? await handler.mappingFieldsFor(user) : handler.mappingFields;
+    const mapping = fields ? this.mappingOptions(input.options, fields) : null;
     const options = handler.prepareOptions ? await handler.prepareOptions(input.options,user,mapping) : mapping;
     if (!handler.prepareOptions && !handler.mappingFields && input.options) throw new BadRequestException("This import type takes no options");
 
@@ -159,7 +161,7 @@ export class ImportsService {
       const result = await handler.commit((job.rows as Array<{ row: number; data: unknown }>) ?? [], this.context(job));
 
       await this.prisma.$transaction([
-        this.prisma.importJob.update({ where: { id: job.id }, data: { status: "committed", result: asJson(result), committedAt: new Date(), rows: asJson([]) } }),
+        this.prisma.importJob.update({ where: { id: job.id }, data: { status: "committed", result: asJson(result), committedAt: new Date(), ...(!handler.retainRowsOnCommit ? { rows: asJson([]) } : {}) } }),
         this.prisma.auditLog.create({
           data: {
             actorAccountId: job.createdById,
@@ -220,9 +222,13 @@ export class ImportsService {
     return job;
   }
 
-  private view(job: ImportJob) {
+  private async view(job: ImportJob) {
     const errors = (job.errors as RowIssue[] | null) ?? [];
     const rows = (job.rows as Array<{ row: number; data: unknown }> | null) ?? [];
+    const handler = this.registry.importHandler(job.type);
+    // Domain hooks can authorize every sealed row and compute whole-file
+    // conflict counts before the response is limited to twenty preview rows.
+    const preview = handler.previewRows ? (await handler.previewRows(rows, this.context(job))).slice(0, PREVIEW_ROWS) : rows.slice(0, PREVIEW_ROWS);
     return {
       id: job.id,
       type: job.type,
@@ -232,7 +238,7 @@ export class ImportsService {
       invalidRows: new Set(errors.filter((issue) => issue.row > 1).map((issue) => issue.row)).size,
       errorCount: errors.length,
       errors: errors.slice(0, ERRORS_SHOWN),
-      preview: rows.slice(0, PREVIEW_ROWS),
+      preview,
       result: job.result,
       error: job.error,
       createdAt: job.createdAt,

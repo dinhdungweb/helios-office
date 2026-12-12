@@ -283,5 +283,9 @@ export type EmployeeImportType = { type: string; columns: Array<{ key: string; h
 
 export async function getEmployeeImportType(): Promise<EmployeeImportType | null> {
   const types = await requestJson<EmployeeImportType[]>("/imports/types").catch(() => []);
+  if (types.some(({ type }) => type === "employee_mapped")) {
+    const options = await requestJson<{ type: string }>("/employees/import/options").catch(() => null);
+    if (options) return { type: options.type, columns: [] };
+  }
   return types.find(({ type }) => type === "employees") ?? null;
 }

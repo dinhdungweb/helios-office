@@ -1,0 +1,123 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { FormSelect } from "@/components/ui/form-controls";
+import { Button, ModalDialog } from "@/components/ui/primitives";
+import { Check, Plus, UploadSimple, X } from "@/lib/icons";
+import { commitImportAction, downloadImportTemplateAction, getImportAction, startImportAction, type ImportJobView, type MappingField } from "@/lib/import-export-actions";
+import css from "./personnel-import.module.css";
+
+export type PersonnelImportOptions = { type: string; fields: MappingField[] };
+const directory = "/apps/personnel-profile-profile";
+const defaultFields = ["code", "fullName", "department", "jobTitle", "position", "startDate"];
+const columns = Array.from({ length: 121 }, (_, i) => { let n = i + 1, label = ""; while (n) { label = String.fromCharCode(65 + (n - 1) % 26) + label; n = Math.floor((n - 1) / 26); } return { value: label, label }; });
+const cellText = (value: unknown): string => value == null || value === "" ? "--" : Array.isArray(value) ? value.map(cellText).join(", ") : String(value);
+const displayCell = (key: string, value: unknown) => key === "startDate" && typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value.split("-").reverse().join("/") : cellText(value);
+
+export function PersonnelImportForm({ options, initialJob }: { options: PersonnelImportOptions; initialJob?: string }) {
+  const router = useRouter();
+  const alive = useRef(true), activeJob = useRef<string | null>(null), confirmationTrigger = useRef<HTMLButtonElement | null>(null), fileInput = useRef<HTMLInputElement>(null), confirmDialog = useRef<HTMLDialogElement>(null);
+  const [mode, setMode] = useState("overwrite");
+  const [pairs, setPairs] = useState(defaultFields.map((field, i) => ({ id: i + 1, field, column: columns[i].value })));
+  const nextId = useRef(7);
+  const [fromRow, setFromRow] = useState("2"), [toRow, setToRow] = useState("51");
+  const [fileName, setFileName] = useState(""), [error, setError] = useState("");
+  const [busy, setBusy] = useState(false), [job, setJob] = useState<ImportJobView | null>(null), [confirm, setConfirm] = useState(false);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  useEffect(() => { if (!initialJob) { if (activeJob.current) { activeJob.current = null; setJob(null); setBusy(false); } return; } if (activeJob.current === initialJob) return; activeJob.current = initialJob; let cancelled = false; void (async () => { for (let attempt = 0; attempt < 120 && !cancelled; attempt++) { const result = await getImportAction(initialJob); if (cancelled || activeJob.current !== initialJob) return; if (!result.ok) { setError(result.error); return; } setJob(result.data); if (!["validating", "committing"].includes(result.data.status)) return; await new Promise(resolve => setTimeout(resolve, 1000)); } })(); return () => { cancelled = true; }; }, [initialJob]);
+  useEffect(() => { if (!confirm) return; const dialog = confirmDialog.current, trigger = confirmationTrigger.current; dialog?.showModal(); dialog?.querySelector<HTMLButtonElement>("button[data-import-cancel]")?.focus(); return () => { dialog?.close(); if (trigger?.isConnected) trigger.focus(); }; }, [confirm]);
+  const changedCount = (value: ImportJobView) => Number((value.preview[0]?.data._summary as { fields?: number } | undefined)?.fields ?? 0);
+  const changedRows = (value: ImportJobView) => Number((value.preview[0]?.data._summary as { rows?: number } | undefined)?.rows ?? 0);
+
+  async function poll(id: string, pending: string[]) {
+    for (let attempt = 0; attempt < 120 && alive.current; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      const result = await getImportAction(id);
+      if (!alive.current || activeJob.current !== id) return null;
+      if (!result.ok) throw new Error(result.error);
+      setJob(result.data);
+      if (!pending.includes(result.data.status)) return result.data;
+    }
+    throw new Error("Chưa xử lý xong. Mở lại trang này để xem kết quả.");
+  }
+  async function write(value: ImportJobView) {
+    const result = await commitImportAction(value.id, false);
+    if (!alive.current || activeJob.current !== value.id) return;
+    if (!result.ok) throw new Error(result.error);
+    setJob(result.data);
+    const finished = await poll(value.id, ["committing"]);
+    if (finished?.status === "failed") throw new Error(finished.error || "Không ghi được dữ liệu. Kiểm tra lại file.");
+  }
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setError(""); setBusy(true);
+    let jobId: string | null = null;
+    try {
+      const form = new FormData(event.currentTarget);
+      const started = await startImportAction(options.type, form, { fromRow: Number(fromRow), toRow: toRow ? Number(toRow) : null, mapping: pairs.map(({ field, column }) => ({ field, column })), ...{ mode, autoCreate: [] } });
+      if (!started.ok) throw new Error(started.error);
+      jobId = started.data.id; activeJob.current = jobId; setJob(started.data); router.replace(`${directory}/import?job=${encodeURIComponent(jobId)}`);
+      const validated = await poll(started.data.id, ["validating"]);
+      if (!validated) return;
+      if (validated.status === "failed") throw new Error(validated.error || "Không kiểm tra được file.");
+      if (validated.status === "validated" && (mode === "overwrite" || changedCount(validated) === 0)) await write(validated);
+    } catch (reason) { if (alive.current && (!jobId || activeJob.current === jobId)) setError(reason instanceof Error ? reason.message : "Không import được hồ sơ."); }
+    finally { if (alive.current && (!jobId || activeJob.current === jobId)) setBusy(false); }
+  }
+  async function commit() {
+    if (!job) return; setConfirm(false); setBusy(true); setError("");
+    try { await write(job); } catch (reason) { if (alive.current) setError(reason instanceof Error ? reason.message : "Không ghi được hồ sơ."); }
+    finally { if (alive.current && activeJob.current === job.id) setBusy(false); }
+  }
+  async function download() {
+    setError("");
+    const result = await downloadImportTemplateAction(options.type);
+    if (!result.ok) { setError(result.error); return; }
+    const bytes = Uint8Array.from(atob(result.data.base64), char => char.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+    const link = document.createElement("a"); link.href = url; link.download = result.data.fileName; link.click(); setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+  const previewKeys = job?.preview.length ? Object.keys(job.preview[0].data).filter(key => !key.startsWith("_")) : [];
+  const label = (key: string) => options.fields.find(field => field.key === key)?.label ?? "Trường không còn hoạt động";
+  const waiting = job?.status === "validated" && !busy;
+  const showChanges = job?.preview[0]?.data._mode === "warning";
+  const report = job as (ImportJobView & { createdAt?: string; committedAt?: string }) | null;
+  const dateTime = (value?: string) => value ? new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "medium", timeZone: "Asia/Ho_Chi_Minh" }).format(new Date(value)) : "--";
+  return <section className={css.page} aria-label="Import hồ sơ nhân sự">
+    <header className={css.resultBar}><h2>{job ? "Chi tiết import Hồ sơ nhân sự" : "Import hồ sơ nhân sự"}</h2><div>{waiting && <Button variant="text" icon={<Check size={16} />} onClick={event => { confirmationTrigger.current = event.currentTarget; setConfirm(true); }}>Xác nhận ghi đè</Button>}{job && <><Link href={`${directory}/import`} onClick={() => { activeJob.current = null; setJob(null); setBusy(false); setError(""); }}>Import</Link><Link href={directory}>Hủy</Link></>}</div></header>
+    {job ? <>
+      {error && <p className={css.error} role="alert">{error}</p>}
+      {(job.status === "validating" || job.status === "committing") && <p role="status">Đang tiến hành import dữ liệu lên, bạn có thể chờ ở trang này hoặc quay lại để xem kết quả.</p>}
+      {!!job.errorCount && <div className={css.errors} role="alert"><strong>File có {job.errorCount} lỗi. Sửa file rồi import lại.</strong><ul>{job.errors.map((issue, i) => <li key={i}>Dòng {issue.row}: {issue.message}</li>)}</ul></div>}
+      <div className={css.resultTable} tabIndex={0} aria-label="Kết quả import, cuộn ngang để xem đủ cột"><table><thead><tr><th>STT</th>{job.status === "committed" && <th>Kết quả</th>}{showChanges && <th>Ghi đè</th>}{previewKeys.map(key => <th key={key}>{label(key)}</th>)}</tr></thead><tbody>{job.preview.map((row, index) => <tr key={row.row}><td>{index + 1}</td>{job.status === "committed" && <td><span className={css.badge}>{row.data._action === "created" ? "TẠO MỚI" : "thay đổi"}</span></td>}{showChanges && <td><span className={css.badge}>{Array.isArray(row.data._changed) ? row.data._changed.length : 0} cột</span></td>}{previewKeys.map(key => {
+        const changed = Array.isArray(row.data._changed) && row.data._changed.includes(key);
+        const before = row.data._before as Record<string, unknown> | undefined;
+        return <td key={key}><div className={showChanges && changed ? css.changed : undefined}>{displayCell(key, row.data[key])}{showChanges && changed && <small>Cũ: <s>{displayCell(key, before?.[key])}</s></small>}</div></td>;
+      })}</tr>)}</tbody></table></div>
+      <p className={css.resultCount}>{job.status === "committed" ? <>Người thực hiện: {cellText(job.preview[0]?.data._performer)} | Bắt đầu: {dateTime(report?.createdAt)} | Kết thúc: {dateTime(report?.committedAt)} | Thành công: {job.validRows}/{job.totalRows} bản ghi{showChanges && ` | Đã ghi đè: ${changedRows(job)} dòng, ${changedCount(job)} trường dữ liệu cũ`}</> : waiting ? `Sẽ ghi đè: ${changedRows(job)} dòng, ${changedCount(job)} trường dữ liệu cũ. Kiểm tra rồi bấm Xác nhận ghi đè.` : `${job.validRows}/${job.totalRows} dòng hợp lệ`}{job.validRows > job.preview.length ? ` · Hiển thị ${job.preview.length} dòng đầu` : ""}</p>
+      {job.status === "failed" && <p className={css.error} role="alert">{job.error || "Không import được dữ liệu."}</p>}
+    </> : <form onSubmit={submit} className={css.form}>
+      <div className={css.body}><p>Chú ý: Chọn các trường dữ liệu tương ứng từ file excel bạn có để thực hiện import hàng loạt</p>
+        <div className={css.controls}>
+          <label className={css.upload}><span>Đính kèm file excel .xlsx</span><UploadSimple size={18} /><input ref={fileInput} name="file" type="file" accept=".xlsx" required aria-label="Đính kèm file excel .xlsx" disabled={busy} onChange={event => setFileName(event.target.files?.[0]?.name ?? "")} /></label>
+          {fileName && <div className={css.fileName}>{fileName}<button type="button" aria-label="Bỏ tệp đã chọn" disabled={busy} onClick={() => { if (fileInput.current) fileInput.current.value = ""; setFileName(""); }}><X size={16} /></button></div>}
+          <p>Bạn có thể tải file mẫu <button className={css.link} type="button" disabled={busy} onClick={download}>Tại đây</button></p>
+          <label className={css.field}><span>Chế độ import <b>*</b></span><FormSelect ariaLabel="Chế độ import" menuLabel="Chế độ import" value={mode} onValueChange={setMode} required placeholder="Chế độ import" options={[{ value: "overwrite", label: "Ghi đè trực tiếp" }, { value: "warning", label: "Import và cảnh báo" }]} disabled={busy} /></label>
+          <details open className={css.section}><summary>Thông tin hàng, cột</summary>
+            <div className={css.range}><label className={css.field}><span>Từ hàng</span><input type="number" min={1} required value={fromRow} disabled={busy} onChange={event => setFromRow(event.target.value)} aria-label="Từ hàng" /></label><label className={css.field}><span>Đến hàng</span><input type="number" min={Number(fromRow) || 1} value={toRow} disabled={busy} onChange={event => setToRow(event.target.value)} aria-label="Đến hàng" /></label></div>
+            <div className={css.columnLabels}><span>Trường dữ liệu <b>*</b></span><span>Cột <b>*</b></span></div>
+            {pairs.map((pair, index) => <div key={pair.id} className={`${css.mapping} ${options.fields.find(field => field.key === pair.field)?.required ? css.mappingRequired : ""}`}>
+              <FormSelect ariaLabel={`Trường dữ liệu dòng ${index + 1}`} menuLabel="Trường dữ liệu" value={pair.field} required disabled={busy} creatable registeredOnly placeholder="Trường dữ liệu" options={options.fields.filter(field => field.key === pair.field || !pairs.some(item => item.field === field.key)).map(field => ({ value: field.key, label: `${field.label}${field.required ? " *" : ""}` }))} onValueChange={value => setPairs(current => current.map(item => item.id === pair.id ? { ...item, field: value } : item))} />
+              <FormSelect ariaLabel={`Cột dòng ${index + 1}`} menuLabel="Cột" value={pair.column} required disabled={busy} creatable registeredOnly placeholder="Cột" options={columns} onValueChange={value => setPairs(current => current.map(item => item.id === pair.id ? { ...item, column: value } : item))} />
+              <button type="button" className={css.remove} aria-label={`Bỏ dòng ${index + 1}`} disabled={busy || options.fields.find(field => field.key === pair.field)?.required} onClick={() => setPairs(current => current.filter(item => item.id !== pair.id))}><X size={18} /></button>
+            </div>)}
+            <Button variant="text" className={css.add} icon={<Plus size={18} />} aria-label="Thêm trường dữ liệu" disabled={busy || pairs.length >= options.fields.length} onClick={() => setPairs(current => [...current, { id: nextId.current++, field: options.fields.find(field => !current.some(item => item.field === field.key))?.key ?? "", column: columns[current.length]?.value ?? "A" }])} />
+          </details>
+          <details className={css.section}><summary>Lựa chọn nâng cao</summary><p>Phòng ban, chức vụ và vị trí cần có trong danh mục trước khi import. Ô trống giữ nguyên dữ liệu hiện có.</p></details>
+        </div>{error && <p className={css.error} role="alert">{error}</p>}
+      </div><footer className={css.footer}><Button variant="primary" type="submit" disabled={busy}>{busy ? "Đang xử lý…" : "CẬP NHẬT"}</Button><Link className="secondary-button" href={directory}>HỦY BỎ</Link></footer>
+    </form>}
+    {confirm && <ModalDialog ref={confirmDialog} title="Xác nhận" className={css.confirm} onCloseRequest={() => setConfirm(false)} onCancel={event => { event.preventDefault(); setConfirm(false); }}><p>Xác nhận ghi đè dữ liệu cũ?</p><div><Button variant="primary" onClick={commit}>Đồng ý</Button><Button data-import-cancel onClick={() => setConfirm(false)}>Hủy bỏ</Button></div></ModalDialog>}
+  </section>;
+}
