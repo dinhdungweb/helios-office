@@ -19,6 +19,10 @@ export const EMPLOYEE_BUILTIN_FILTERS={
  bankNumber:{name:"Số tài khoản",type:"char"},
  bankAccountName:{name:"Tên tài khoản",type:"char"},
  bankName:{name:"Ngân hàng",type:"options"},
+ employmentLeaveReason:{name:"Lý do nghỉ",type:"options"},
+ temporaryLeaveFrom:{name:"Nghỉ việc từ ngày",type:"date"},
+ temporaryLeaveTo:{name:"Nghỉ việc đến ngày",type:"date"},
+ returnedToWorkOn:{name:"Ngày quay trở lại làm việc",type:"date"},
  labels:{name:"Nhãn",type:"options"},
  certificateType:{name:"[Chứng chỉ] Loại chứng chỉ",type:"options"},
  educationInstitution:{name:"Nơi đào tạo",type:"char"},
@@ -37,7 +41,7 @@ export const employeeBuiltinCatalog=(key:EmployeeBuiltinFilterKey)=>["options","
 export const employeeBuiltinPiiNumber=(key:EmployeeBuiltinFilterKey)=>["nationalId","passportNumber","taxCode","bankNumber"].includes(key);
 export const employeeBuiltinFixedOptions=(key:EmployeeBuiltinFilterKey)=>["nationalIdFrontImage","nationalIdBackImage"].includes(key)?[{value:"1",label:"Đã có",description:""},{value:"0",label:"Chưa có",description:""}]:null;
 export function employeeBuiltinOptionValue(key:EmployeeBuiltinFilterKey,value:string){
- if(key==="certificateType"||key==="labels"||employeeBuiltinFixedOptions(key))return value;
+ if(key==="certificateType"||key==="labels"||key==="employmentLeaveReason"||employeeBuiltinFixedOptions(key))return value;
  return "b:"+createHash("sha256").update(key+"\0"+value).digest("hex");
 }
 export function employeeBuiltinFilterDefinitions(catalogs:Partial<Record<EmployeeBuiltinFilterKey,string[]>>={},references:Partial<Record<EmployeeBuiltinFilterKey,{value:string;label:string;description?:string}[]>>={}):EmployeeFieldView[]{

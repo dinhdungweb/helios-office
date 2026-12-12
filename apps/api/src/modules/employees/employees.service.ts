@@ -1,3 +1,4 @@
+import {EMPLOYMENT_FACT_RELATIONS,employmentSnapshot} from "./employee-employment-facts";
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { AccountLifecycleStatus, DepartmentStatus, JobCatalogStatus, Prisma } from "@prisma/client";
@@ -41,6 +42,7 @@ import type {
 } from "./employees.dto";
 
 const employeeInclude = {
+  ...EMPLOYMENT_FACT_RELATIONS,
   labelAssignments: {select:{label:{select:{id:true,name:true,color:true,active:true}}},orderBy:{label:{sortOrder:"asc"}}},
   department: true,
   position: true,
@@ -70,6 +72,7 @@ type EmployeeWithDepartment = Prisma.EmployeeGetPayload<{
 }>;
 
 const employeeListSelect = {
+  ...EMPLOYMENT_FACT_RELATIONS,
   labelAssignments: {select:{label:{select:{id:true,name:true,color:true,active:true}}},orderBy:{label:{sortOrder:"asc"}}},
   id: true, code: true, fullName: true, title: true, status: true, startDate: true, officialStartDate: true,
   endDate: true, employeeType: true, avatarUrl: true, workEmail: true, workPhone: true, attendanceCode: true,
@@ -151,9 +154,10 @@ export class EmployeesService {
     const all = totals.reduce((total, row) => total + row._count._all, 0);
     const resigned = totals.find(({ status }) => status === "resigned")?._count._all ?? 0;
     const counts = { all, active: all - resigned, new: newCount, resigned };
-    const items = rows.map(({ department, position, jobTitle, manager, userAccount, labelAssignments, ...row }) => ({
+    const items = rows.map(({ department, position, jobTitle, manager, userAccount, labelAssignments, employmentEvents, employmentState, terminations, ...row }) => ({
       ...row,
       name: row.fullName,
+      employmentStatus:employmentSnapshot({...row,employmentEvents,employmentState,terminations},companyDay().toISOString().slice(0,10)),
       labels: (labelAssignments??[]).map(assignment=>assignment.label),
       department: department.name,
       positionName: position?.name ?? null,
@@ -2010,6 +2014,8 @@ export class EmployeesService {
     return {
       ...redactDeep(employee),
       name: employee.fullName,
+      employmentStatus:employmentSnapshot(employee,companyDay().toISOString().slice(0,10)),
+      employmentEvents:undefined,employmentState:undefined,terminations:undefined,
       labels: (employee.labelAssignments??[]).map(assignment=>assignment.label),
       labelAssignments: undefined,
       department: employee.department.name,

@@ -630,6 +630,14 @@ modules:
         status: done
         note: "EmployeeIdentityDocument (CCCD, hộ chiếu, visa, giấy phép lao động) + Employee.taxCode / socialInsuranceNumber, mã hoá, chặn trùng số giữa hai hồ sơ bằng blind index. Phase 4 task 3: bảng riêng, API + DTO, xem khi là chính mình hoặc HR trong phạm vi, audit log không chứa số; khung trên tab Sơ yếu lý lịch thay phần đọc profileData. Xem đầy đủ số của người khác ghi audit employee_sensitive.view"
         depends: [CORE-21]
+      - id: HR-39
+        title: Lịch trạng thái làm việc, nghỉ tạm thời và quay lại làm việc
+        phase: 9
+        status: doing
+        api: ["GET /employees/:id/employment-statuses", "POST /employees/:id/employment-statuses", "POST /employees/:id/employment-statuses/:eventId/cancel", "GET /employee-employment-reasons", "POST /employee-employment-reasons", "PATCH /employee-employment-reasons/:id"]
+        ui: [/user]
+        depends: [HR-03, HR-04, HR-37]
+        note: "12/12 đã có typed lịch trạng thái/lý do/phiên bản/hủy,6API JWT/phạm vi/audit,worker ngày công ty,UI popup theo Trial. API11ca+quyền/freeze/self và Chrome lưu/tải lại/8trạng thái/3ngày/lýdo đạt; sửa thứ tự lý do theo phép thử Trial lùi ngày và xóa khi quay lại. Đã sửa và ChromeQA dòng lọc rỗng/giá trị sai; còn UI cấu hình lý do/hủy lịch và Safari. Migration QA cô lập; chưa production, chưa đóngitem."
       - id: HR-38
         title: Nhãn hồ sơ nhân sự (danh mục màu, gán nhãn, lọc)
         phase: 9

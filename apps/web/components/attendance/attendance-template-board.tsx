@@ -8,7 +8,7 @@ import {AttendanceTemplateStandards} from "./attendance-template-standards";
 import {AttendanceTemplateFormulas} from "./attendance-template-formulas";
 import {TemplateConditions,legacyConditionGroups,compactConditionGroups,emptyCondition} from "./template-conditions";
 import {TemplatePicker} from "./template-picker";
-import {rosterFilterResult,replaceRosterOnFilter} from "@/lib/attendance-template-roster";
+import {activeRosterConditions,rosterFilterResult,replaceRosterOnFilter} from "@/lib/attendance-template-roster";
 import {TemplateSettings} from "./template-report-settings";
 import {AttendanceTemplateViewers} from "./attendance-template-viewers";
 import {AssignmentMultiSelect} from "@/components/hcns/assignment-multi-select";
@@ -33,10 +33,10 @@ function TemplateRoster({people,value,change,catalogs,fields,customFields,onBusy
   const updateGroups=(next:TemplateConditionGroup[])=>{
     setGroups(next);
     const sequence=++previewSequence.current;if(previewTimer.current)clearTimeout(previewTimer.current);
-    const custom=next.some(group=>group.conditions.some(condition=>condition.operator!=="unsupported"&&(condition.field==="customField"||condition.field==="currentDate"&&condition.ids[0]?.startsWith("custom:"))));
+    const active=activeRosterConditions(next);
+    const custom=active.some(group=>group.conditions.some(condition=>condition.field==="customField"||condition.field==="currentDate"&&condition.ids[0]?.startsWith("custom:")));
     if(custom){
-      const active=compactConditionGroups(next),signature=JSON.stringify(active);
-      if(next.some(group=>group.conditions.some(condition=>condition.field==="customField"&&condition.operator!=="unsupported"&&!["empty","notEmpty","past","today","future","previous_week","current_week","next_week","previous_month","current_month","next_month","previous_year","current_year","next_year"].includes(condition.operator)&&!condition.ids.slice(1).some(value=>value.trim())))){setRemote({pending:false,error:"Nhập đầy đủ giá trị lọc nhân sự."});return;}
+      const signature=JSON.stringify(active);
       setRemote({pending:true});
       previewTimer.current=setTimeout(async()=>{
         const response=await previewAttendanceTemplatePeople(active);

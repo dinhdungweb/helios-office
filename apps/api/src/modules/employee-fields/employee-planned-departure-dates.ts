@@ -7,14 +7,16 @@ import type {PrismaService} from "../../common/prisma/prisma.service";
 export async function employeePlannedDepartureDates(prisma:PrismaService,employeeIds:string[],today:string){
  if(!employeeIds.length)return [];
  const day=new Date(today+"T00:00:00.000Z");
- const rows=await prisma.employeeTermination.findMany({
+ const [rows,events]=await Promise.all([prisma.employeeTermination.findMany({
   where:{employeeId:{in:employeeIds},cancelledAt:null,completedAt:null,lastWorkingDate:{gte:day}},
   select:{employeeId:true,lastWorkingDate:true},
   orderBy:[{lastWorkingDate:"asc"},{createdAt:"desc"},{id:"desc"}]
- });
- const seen=new Set<string>();
- return rows.filter(row=>{if(seen.has(row.employeeId))return false;seen.add(row.employeeId);return true;}).map(row=>{
+ }),prisma.employeeEmploymentEvent.findMany({where:{employeeId:{in:employeeIds},cancelledAt:null,status:"STOP_WORKING",startsOn:{gt:day}},select:{employeeId:true,startsOn:true},orderBy:[{startsOn:"asc"},{createdAt:"desc"},{id:"desc"}]})]);
+ const result=new Map<string,Date>();
+ for(const row of rows){
   const date=new Date(row.lastWorkingDate);date.setUTCDate(date.getUTCDate()+1);
-  return {employeeId:row.employeeId,date};
- });
+  const previous=result.get(row.employeeId);if(!previous||date<previous)result.set(row.employeeId,date);
+ }
+ for(const row of events){const previous=result.get(row.employeeId);if(!previous||row.startsOn<previous)result.set(row.employeeId,row.startsOn);}
+ return [...result].map(([employeeId,date])=>({employeeId,date}));
 }

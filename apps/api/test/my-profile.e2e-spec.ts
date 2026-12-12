@@ -9,6 +9,8 @@ import { AuthService } from "../src/modules/auth/auth.service";
 const employees = ["staff", "manager", "hr"].map((id) => ({
   id,
   fullName: id,
+  status: "active",
+  startDate: new Date("2026-01-01T00:00:00Z"),
   departmentId: "department",
   department: { id: "department", name: "Department" },
   managerId: id === "staff" ? "manager" : null,

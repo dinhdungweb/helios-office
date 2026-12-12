@@ -1,4 +1,5 @@
-import {EmployeeLabelsController,EmployeeLabelSelectionController} from "./employee-labels.controller";
+import {EmployeeLabelsController} from "./employee-labels.controller";
+import {EmployeeLabelSelectionController} from "./employee-label-selection.controller";
 import {EmployeeLabelsService} from "./employee-labels.service";
 import {CertificateTypesController} from "./certificate-types.controller";
 import {CertificateTypesService} from "./certificate-types.service";

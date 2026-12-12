@@ -38,7 +38,7 @@ export const TEMPLATE_FILTER_FIELDS=[...definitions].sort((a,b)=>{
  const rank=(label:string)=>{const index=TRIAL_TEMPLATE_FILTER_ORDER.indexOf(label);return index<0?TRIAL_TEMPLATE_FILTER_ORDER.length:index;};return rank(a.label)-rank(b.label);
 });
 export type TemplateFilterField=typeof TEMPLATE_FILTER_FIELDS[number]["value"]|"customField";
-export const FILTER_STATUS_LABELS:Record<string,string>={active:"Đang làm việc",onboarding:"Đang tiếp nhận",offboarding:"Đang nghỉ việc",resigned:"Đã nghỉ việc"};
+export const FILTER_STATUS_LABELS:Record<string,string>={onboarding:"Chờ nhận việc",active:"Đang làm việc",LEAVING:"Nghỉ thai sản",LEAVE_UNPAID:"Nghỉ không lương dài hạn",LEAVE_ARMY:"Nghỉ đi nghĩa vụ quân sự",LEAVE_STUDY:"Nghỉ đi học",LEAVE_SICK:"Nghỉ ốm đau",resigned:"Nghỉ việc"};
 export const filterDefinition=(field:string)=>TEMPLATE_FILTER_FIELDS.find(v=>v.value===field);
 export const filterOperators=(field:TemplateFilterField)=>filterDefinition(field)?.kind==="relativeDate"?[{value:"gte",label:"lớn hơn hoặc bằng"},{value:"lte",label:"nhỏ hơn hoặc bằng"},{value:"gt",label:"lớn hơn"},{value:"lt",label:"nhỏ hơn"},{value:"eq",label:"bằng"}]:filterDefinition(field)?.kind==="number"?[{value:"eq",label:"bằng"},{value:"gt",label:"lớn hơn"},{value:"gte",label:"lớn hơn hoặc bằng"},{value:"lt",label:"nhỏ hơn"},{value:"lte",label:"nhỏ hơn hoặc bằng"},{value:"between",label:"thuộc khoảng"},{value:"empty",label:"để trống"},{value:"notEmpty",label:"không trống"},{value:"neq",label:"khác"}]:[...(filterDefinition(field)?.kind==="date"?DATE_OPERATORS.filter(o=>o.value!=="any"):filterDefinition(field)?.kind==="text"?[{value:"contains",label:"chứa cụm từ"},{value:"notContains",label:"không chứa cụm từ"},{value:"eq",label:"bằng"},{value:"neq",label:"không bằng"}]:[{value:"in",label:"thuộc"},{value:"notIn",label:"không thuộc"}]),{value:"empty",label:"để trống"},{value:"notEmpty",label:"không trống"}];
 export const filterNeedsValue=(op:string)=>["in","notIn","all","contains","notContains","eq","neq","before","after","between","gt","gte","lt","lte"].includes(op);
@@ -51,7 +51,7 @@ export function filterNumberMatches(value:string|null,c:TemplateCondition){
 export const filterValue=(person:TemplatePerson,field:TemplateFilterField)=>field==="department"||field==="position"||field==="jobTitle"?person[field]?.id??null:field==="id"||field==="code"||field==="fullName"?person[field]:person.filterValues?.[field]??null;
 export const filterValueLabel=(person:TemplatePerson,field:TemplateFilterField,value:string)=>{
  if(field==="department"||field==="position"||field==="jobTitle")return person[field]?.name??value;
- if(field==="status")return FILTER_STATUS_LABELS[value]??value;
+ if(field==="status")return FILTER_STATUS_LABELS[value]??({WORKING:"Đang làm việc",WAITTING:"Chờ nhận việc",STOP_WORKING:"Nghỉ việc",offboarding:"Đang nghỉ việc"} as Record<string,string>)[value]??value;
  const label=person.filterLabels?.[field];return typeof label==="string"?label:label?.[value]??value;
 };
 const iso=(d:Date)=>d.toISOString().slice(0,10);

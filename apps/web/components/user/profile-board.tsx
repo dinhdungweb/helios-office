@@ -1,3 +1,4 @@
+import {EmployeeEmploymentStatusButton} from "./employee-employment-status";
 import {
   ArrowSquareOut,
   BookOpenText,
@@ -25,7 +26,6 @@ import {
   ThumbsDown,
   UploadSimple,
   UserCircle,
-  UserStatus,
   Wallet
 } from "@/lib/icons";
 import type { Icon } from "@/lib/icons";
@@ -132,7 +132,8 @@ function formatProfileDate(value?: string | null) {
 const genderLabels: Record<string, string> = { female: "Nữ", male: "Nam", other: "Khác" };
 const maritalLabels: Record<string, string> = { single: "Độc thân", married: "Đã kết hôn" };
 
-function profileStatusLabel(status?: EmployeeDirectoryRecord["status"]) {
+function profileStatusLabel(status?: EmployeeDirectoryRecord["status"],employment?:EmployeeDirectoryRecord["employmentStatus"]) {
+  if(employment?.label)return employment.label;
   if (status === "resigned") {
     return "Nghỉ việc";
   }
@@ -550,7 +551,7 @@ function InfoCard({ employee }: { employee?: EmployeeDirectoryRecord }) {
   const position = employee?.positionName ?? employee?.title ?? "Web";
   const department = employee?.department ?? "Phòng MKT";
   const employeeCode = employee?.code ?? "SRG-035/VP.23";
-  const status = profileStatusLabel(employee?.status);
+  const status = profileStatusLabel(employee?.status,employee?.employmentStatus);
 
   return (
     <section className="employee-profile-panel employee-profile-info-panel" aria-labelledby="employee-profile-info">
@@ -615,7 +616,7 @@ function WorkHistoryPanel({ employee }: { employee?: EmployeeDirectoryRecord }) 
           <div className="profile-work-content">
             <header>
               <h3>{employee?.positionName ?? employee?.title ?? "--"}</h3>
-              <ProfileStatusBadge>{profileStatusLabel(employee?.status)}</ProfileStatusBadge>
+              <ProfileStatusBadge>{profileStatusLabel(employee?.status,employee?.employmentStatus)}</ProfileStatusBadge>
             </header>
 
             <article className="profile-work-card">
@@ -945,10 +946,7 @@ function ProfileTabs({
 
       {activeTab === "audit" ? null : isAdminView ? (
         <div className="employee-profile-actions employee-profile-actions--admin">
-          <button type="button">
-            <UserStatus size={15} weight="duotone" aria-hidden="true" />
-            Trạng thái
-          </button>
+          {employee?.id?<EmployeeEmploymentStatusButton employeeId={employee.id}/>:null}
           {employee?.id ? <ProfileSalaryMenu employeeId={employee.id} /> : (
             <button type="button">
               <CurrencyDollar size={15} weight="duotone" aria-hidden="true" />
@@ -1086,7 +1084,7 @@ function BankPanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
 function WorkInfoPanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
   const contract = employee?.contracts?.[0];
   const fields = employee ? [
-    { label: "Trạng thái", value: profileStatusLabel(employee.status), variant: "status" as const },
+    { label: "Trạng thái", value: profileStatusLabel(employee.status,employee.employmentStatus), variant: "status" as const },
     { label: "Phòng ban", value: employee.department },
     { label: "Vị trí", value: employee.positionName ?? "--" },
     { label: "Chức danh", value: employee.jobTitleName ?? employee.title ?? "--" },
@@ -1238,7 +1236,7 @@ function WorkTimelineTabsPanel({ employee, salary, workHistory }: { employee?: E
           <div className="profile-work-content">
             <header>
               <h3>{employee?.positionName ?? employee?.title ?? "--"}</h3>
-              <ProfileStatusBadge>{profileStatusLabel(employee?.status)}</ProfileStatusBadge>
+              <ProfileStatusBadge>{profileStatusLabel(employee?.status,employee?.employmentStatus)}</ProfileStatusBadge>
             </header>
 
             <article className="profile-work-card">

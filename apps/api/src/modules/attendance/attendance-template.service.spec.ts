@@ -231,7 +231,7 @@ describe("expanded employee filter scope and persistence",()=>{
     const {service,prisma}=setup();
     prisma.employee.findMany.mockResolvedValueOnce([{id:"e",code:"E",fullName:"QA",department:{id:"d",name:"QA",businessUnit:"Office",departmentType:"group"},position:null,jobTitle:null,managerId:"outside",status:"active",attendanceCode:"001",startDate:new Date("2026-01-01"),createdAt:new Date("2026-11-30T18:00:00Z")}]);
     const result=await service.options(user);
-    expect(result.people[0]).toMatchObject({id:"e",filterValues:{manager:null,status:"active",attendanceCode:"001",businessUnit:"Office",startDate:"2026-01-01",createdAt:"2026-12-01"}});
+    expect(result.people[0]).toMatchObject({id:"e",filterValues:{manager:null,status:["WORKING","active"],attendanceCode:"001",businessUnit:"Office",startDate:"2026-01-01",createdAt:"2026-12-01"}});
     expect(result.people[0].filterLabels.manager).toBeNull();
     expect(prisma.employee.findMany).toHaveBeenCalledWith(expect.objectContaining({where:{id:{in:["e"]}}}));
   });

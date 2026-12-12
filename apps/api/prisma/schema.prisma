@@ -364,6 +364,8 @@ model Employee {
   identityDocuments         EmployeeIdentityDocument[]
   bankAccounts              EmployeeBankAccount[]
   relatives                 EmployeeRelative[]
+  employmentEvents          EmployeeEmploymentEvent[]
+  employmentState           EmployeeEmploymentState?
   labelAssignments          EmployeeLabelAssignment[]
   labelSelection            EmployeeLabelSelection?
   qualifications            EmployeeQualification[]
@@ -2653,4 +2655,58 @@ model EmployeeLabelSelection {
   version Int @default(1)
   updatedAt DateTime @updatedAt
   employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+}
+
+// HR-39: effective-date history, separate from formal termination of contracts.
+enum EmployeeEmploymentStatus {
+  WAITTING
+  WORKING
+  LEAVING
+  LEAVE_UNPAID
+  LEAVE_ARMY
+  LEAVE_STUDY
+  LEAVE_SICK
+  STOP_WORKING
+}
+
+model EmployeeEmploymentReason {
+  id String @id @default(uuid())
+  name String @unique
+  active Boolean @default(true)
+  version Int @default(1)
+  createdById String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  events EmployeeEmploymentEvent[]
+}
+
+model EmployeeEmploymentState {
+  employeeId String @id
+  baseStatus EmployeeStatus
+  version Int @default(1)
+  updatedAt DateTime @updatedAt
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+}
+
+model EmployeeEmploymentEvent {
+  id String @id @default(uuid())
+  employeeId String
+  status EmployeeEmploymentStatus
+  startsOn DateTime @db.Date
+  endsOn DateTime? @db.Date
+  reasonId String?
+  handoverStatus String?
+  blockAccount Boolean @default(false)
+  createdById String
+  createdAt DateTime @default(now())
+  cancelledAt DateTime?
+  cancelledById String?
+  cancellationReason String?
+  lockedAccountId String?
+  accountLockedAt DateTime?
+  keycloakSyncedAt DateTime?
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  reason EmployeeEmploymentReason? @relation(fields: [reasonId], references: [id], onDelete: Restrict)
+  @@index([employeeId, startsOn, createdAt])
+  @@index([lockedAccountId, keycloakSyncedAt])
 }

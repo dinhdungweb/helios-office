@@ -126,3 +126,13 @@ test("keeps the original work-start date distinct from a subsequent return-to-wo
  assert.equal(matchTemplateFilter(person,{field:"workStartDate",operator:"eq",ids:["2026-01-01"]}),true);
  assert.equal(matchTemplateFilter(person,{field:"workStartDate",operator:"eq",ids:["2026-12-07"]}),false);
 });
+
+test("Trial status choices contain eight real states and exclude the temporary-leave group header",()=>{
+ const {FILTER_STATUS_LABELS}=require("./attendance-template-filters.ts");
+ assert.equal(Object.keys(FILTER_STATUS_LABELS).length,8);
+ assert.deepEqual(Object.values(FILTER_STATUS_LABELS),["Chờ nhận việc","Đang làm việc","Nghỉ thai sản","Nghỉ không lương dài hạn","Nghỉ đi nghĩa vụ quân sự","Nghỉ đi học","Nghỉ ốm đau","Nghỉ việc"]);
+ assert.equal(validTemplateFilter({field:"status",operator:"in",ids:["0"]}),false);
+ const leave={...person,filterValues:{...person.filterValues,status:["LEAVE_UNPAID"]}};
+ assert.equal(matchTemplateFilter(leave,{field:"status",operator:"in",ids:["active"]},"2026-12-12"),false);
+ assert.equal(matchTemplateFilter(leave,{field:"status",operator:"in",ids:["LEAVE_UNPAID"]},"2026-12-12"),true);
+});

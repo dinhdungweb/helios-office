@@ -45,7 +45,7 @@ export function validEmployeeFieldFilter(condition:Condition,spec:EmployeeFieldF
  if(!validTemplateFilter(proxy(spec.kind,operator==="all"?"in":operator,ids)))return false;
  if(spec.kind==="number"&&operator==="between")return parsePayrollNumber(ids[0]).lte(parsePayrollNumber(ids[1]));
  const builtin=employeeBuiltinFilterKey(spec.ref);
- if(spec.kind==="catalog"&&(!builtin||builtin==="certificateType"||builtin==="labels"||employeeBuiltinFixedOptions(builtin))&&!["empty","notEmpty"].includes(operator)&&employeeFieldCatalog(spec.definition.type))return ids.every(id=>spec.definition.options.some(option=>option.value===id));
+ if(spec.kind==="catalog"&&(!builtin||builtin==="certificateType"||builtin==="labels"||builtin==="employmentLeaveReason"||employeeBuiltinFixedOptions(builtin))&&!["empty","notEmpty"].includes(operator)&&employeeFieldCatalog(spec.definition.type))return ids.every(id=>spec.definition.options.some(option=>option.value===id));
  return true;
 }
 

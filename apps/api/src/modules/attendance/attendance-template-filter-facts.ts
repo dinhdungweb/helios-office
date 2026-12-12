@@ -1,3 +1,4 @@
+import {EMPLOYMENT_FACT_RELATIONS,employmentFilterValues} from "../employees/employee-employment-facts";
 import {BadRequestException} from "@nestjs/common";
 import type {EmployeeFieldsService} from "../employee-fields/employee-fields.service";
 import {customConditionRef,usesEmployeeFieldFilters} from "../employee-fields/employee-field-filters";
@@ -10,7 +11,7 @@ import {templateFilterWhere,validTemplateFilter,templateFilterDateRange,template
 import {isTemplateHrField,templateHrFilterValues,usesTemplateHrFilters} from "./attendance-template-hr-filters";
 import {completedProfileMonths} from "./attendance-profile-calendar";
 
-export const TEMPLATE_FACT_FIELDS=["secondaryDepartment","secondaryPosition","contractType","contractName","workMode","workplace","accountId","accountCreatedAt","tenureYears","currentDate"] as const;
+export const TEMPLATE_FACT_FIELDS=["status","secondaryDepartment","secondaryPosition","contractType","contractName","workMode","workplace","accountId","accountCreatedAt","tenureYears","currentDate"] as const;
 export type TemplateFilterFacts={values:Partial<Record<TemplateFilterField,string|string[]|null>>;labels:Partial<Record<TemplateFilterField,string|Record<string,string>>>};
 const isFact=(field:string)=>(TEMPLATE_FACT_FIELDS as readonly string[]).includes(field)||isTemplateHrField(field);
 
@@ -20,7 +21,7 @@ const isFact=(field:string)=>(TEMPLATE_FACT_FIELDS as readonly string[]).include
 // intersected with the report/calculation's existing data scope.
 export async function loadTemplateFilterFacts(prisma:PrismaService,ids?:string[],today=companyDay().toISOString().slice(0,10),includeHr=false){
  const at=new Date(today),active={startsOn:{lte:at},OR:[{endsOn:null},{endsOn:{gte:at}}]};
- const people=await prisma.employee.findMany({where:ids?{id:{in:ids}}:{},select:{id:true,startDate:true,officialStartDate:true,endDate:true,createdAt:true,updatedAt:true,profileData:includeHr,
+ const people=await prisma.employee.findMany({where:ids?{id:{in:ids}}:{},select:{id:true,status:true,...EMPLOYMENT_FACT_RELATIONS,startDate:true,officialStartDate:true,endDate:true,createdAt:true,updatedAt:true,profileData:includeHr,
   userAccount:{select:{id:true,createdAt:true}},
   payrollSecondaryAssignments:{where:active,select:{department:{select:{id:true,name:true}}}},
   roleSalaries:{where:{kind:"concurrent",effectiveFrom:{lte:at},OR:[{effectiveTo:null},{effectiveTo:{gte:at}}]},select:{position:{select:{id:true,name:true}}}},
@@ -42,7 +43,7 @@ export async function loadTemplateFilterFacts(prisma:PrismaService,ids?:string[]
   const hr=includeHr?templateHrFilterValues(person.profileData,{today,startDate:person.startDate?.toISOString().slice(0,10)??null}):{values:{},labels:{}};
   const calendar=(date:Date|null|undefined)=>date?.toISOString().slice(0,10)??null;
   const timestamp=(date:Date|undefined)=>date?localDate(date.getTime(),"Asia/Ho_Chi_Minh"):null;
-  const facts:TemplateFilterFacts={values:{...hr.values,currentDate:today,startDate:calendar(person.startDate),workStartDate:calendar(person.startDate),officialStartDate:calendar(person.officialStartDate),endDate:calendar(person.endDate),createdAt:timestamp(person.createdAt),updatedAt:timestamp(person.updatedAt),tenureYears,secondaryDepartment:departments.map(row=>row.id),secondaryPosition:positions.map(row=>row.id),contractType:contract?.contractTypeId??contract?.type??null,contractName:contract?.contractTypeId??contract?.type??null,workMode,workplace,accountId:person.userAccount?.id??null,accountCreatedAt:person.userAccount?localDate(person.userAccount.createdAt.getTime(),"Asia/Ho_Chi_Minh"):null},labels:{...hr.labels,secondaryDepartment:Object.fromEntries(departments.map(row=>[row.id,row.name])),secondaryPosition:Object.fromEntries(positions.map(row=>[row.id,row.name])),contractType:contract?.contractType?.name??contract?.type??"",contractName:contract?.contractType?.name??contract?.type??"",workplace:workplace?workplaces.get(workplace)??workplace:""}};
+  const facts:TemplateFilterFacts={values:{...hr.values,status:employmentFilterValues({...person,status:person.status??"active"},today),currentDate:today,startDate:calendar(person.startDate),workStartDate:calendar(person.startDate),officialStartDate:calendar(person.officialStartDate),endDate:calendar(person.endDate),createdAt:timestamp(person.createdAt),updatedAt:timestamp(person.updatedAt),tenureYears,secondaryDepartment:departments.map(row=>row.id),secondaryPosition:positions.map(row=>row.id),contractType:contract?.contractTypeId??contract?.type??null,contractName:contract?.contractTypeId??contract?.type??null,workMode,workplace,accountId:person.userAccount?.id??null,accountCreatedAt:person.userAccount?localDate(person.userAccount.createdAt.getTime(),"Asia/Ho_Chi_Minh"):null},labels:{...hr.labels,secondaryDepartment:Object.fromEntries(departments.map(row=>[row.id,row.name])),secondaryPosition:Object.fromEntries(positions.map(row=>[row.id,row.name])),contractType:contract?.contractType?.name??contract?.type??"",contractName:contract?.contractType?.name??contract?.type??"",workplace:workplace?workplaces.get(workplace)??workplace:""}};
   return [person.id,facts] as const;
  }));
 }

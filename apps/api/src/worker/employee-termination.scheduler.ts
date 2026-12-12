@@ -1,3 +1,4 @@
+import {EmployeeEmploymentService} from "../modules/employees/employee-employment.service";
 import { Injectable, Logger, OnApplicationShutdown, OnModuleInit } from "@nestjs/common";
 import { EmployeeLifecycleService } from "../modules/employees/employee-lifecycle.service";
 
@@ -11,7 +12,7 @@ export class EmployeeTerminationScheduler implements OnModuleInit, OnApplication
   private timer: NodeJS.Timeout | undefined;
   private stopped = false;
 
-  constructor(private readonly lifecycle: EmployeeLifecycleService) {}
+  constructor(private readonly lifecycle: EmployeeLifecycleService,private readonly employment:EmployeeEmploymentService) {}
 
   onModuleInit() {
     this.timer = setTimeout(() => void this.run(), 0);
@@ -25,6 +26,7 @@ export class EmployeeTerminationScheduler implements OnModuleInit, OnApplication
   private async run() {
     try {
       await this.lifecycle.processDue();
+      await this.employment.processDue();
     } catch (error) {
       this.logger.warn(error instanceof Error ? error.message : String(error));
     } finally {

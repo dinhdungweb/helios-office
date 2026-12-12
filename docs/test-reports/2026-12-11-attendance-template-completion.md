@@ -1,3 +1,14 @@
+## 12/12/2026 — HR-39 / AT-26 / AT-36: lịch trạng thái và bộ lọc
+
+GitNexus trước commit: 40 file/257 symbol/9 luồng HIGH; so với origin/main 275 file/2.918 symbol/323 luồng CRITICAL. Đã thông báo; kết quả giới hạn danh sách không đồng nghĩa các đường gọi khác không tồn tại.
+
+- Đối chiếu trực tiếp Trial quickjob: 8 trạng thái, nhóm Nghỉ tạm thời không chọn được, ngày kết thúc chỉ bật cho 5 trạng thái nghỉ tạm thời, Nghỉ việc có lý do/bàn giao, đóng tài khoản là lựa chọn riêng. Popup Helios dùng component chung, rộng 582px, tiêu đề 14px, bố cục 2:1:1 và footer theo mẫu. Chrome kiểm tra lưu nghỉ tạm thời/quay lại/nghỉ việc, tải lại đúng ngày/lý do/bàn giao; sửa nhãn chồng giá trị, Escape đóng nhầm popup cha và ô ngày tràn cột. Đo lại: hai ô ngày đều 133px, không tràn.
+- DB trạng thái/lý do/lịch sử có phiên bản và hủy, API có JWT, HR theo phạm vi, audit và khóa chống ghi đè. Worker dùng ngày công ty, kiểm tra quyền quản trị tài khoản tại lúc ghi, hủy hoặc quay lại không tự mở tài khoản đã đóng. Chỉ migrate database QA cô lập; không chạy worker gửi thông báo.
+- Bổ sung 4 bộ lọc thật: Lý do nghỉ, Nghỉ việc từ ngày, Nghỉ việc đến ngày, Ngày quay trở lại làm việc. Trạng thái có đủ 8 mã, nghỉ tạm thời không bị coi là active. Ngày dự kiến nghỉ việc hợp nhất lịch mới và thủ tục nghỉ việc cũ. API 11 ca xem trước/lưu/mở lại/nhân sự/báo cáo, quyền/phiên bản/dữ liệu giả/audit đạt; kỳ chốt và báo cáo cá nhân giữ kết quả, mở chốt tính lại đúng. Chrome lưu ngày nghỉ 09→0, 10→A1, mở lại đúng10; chế độ Danh sách nhập 3 ngày cùng lấy A1, danh mục lý do tải API thật.
+- Phép thử Trial bổ sung QA13150: lý do7 ngày12, khai báo lùi ngày09 với lý do5 → filter5 lấy1, filter7 lấy0; chuyển WORKING ngày12 → filter5 lấy0, bỏ lý do chỉ lọc mã lấy1. Đã sửa helper để khai báo không phải nghỉ việc xóa lý do; giữ thứ tự khai báo cho lịch nghỉ tương lai/lùi ngày. Mẫu551 đã Hủy, roster đã lưu vẫn13148.
+- Kiểm tra: 1.408 unit/176 suites; 115 E2E/18 suites trước tách controller; 61 UI checks; typecheck API/web, lint file sửa, build API và webpack production đạt. Tách controller lý do/gán nhãn thành file riêng để audit đọc đúng; API11ca chạy lại đạt, audit strict 0 lỗi/0 route ngoài backlog.
+- Chưa nghiệm thu Safari (cgWindowNotFound), chưa có UI quản lý danh mục lý do/hủy lịch theo điểm vào Trial. Đã sửa UX dòng lọc rỗng theo Trial: mã A + lý do chưa chọn vẫn A1; ngày31/02 chặn lưu; xóa mọi giá trị không chọn toàn bộ nhân sự. Chưa đóng HR39 hoặc AT26/27/36, chưa push/deploy. 92/100 nhãn hệ thống; còn quản lý phòng ban, lương vị trí, 4 trường ký số, số tiền lương tối thiểu vùng, pháp nhân; HAS_PENALTY=1 chưa chứng minh.
+
 ## Bổ sung UX: menu điều kiện theo loại đối tượng
 
 Trial551 đã đối chiếu ở hai chế độ bằng cùng vai trò: OBJECT có đúng 3 mục Phòng ban/Vị trí/Chức vụ; LIST có toàn bộ trường trong phần Danh sách nhân sự. Đã hủy bản nháp sau khảo sát.
