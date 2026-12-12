@@ -1,3 +1,11 @@
+## 12/12 hậu kiểm AT-27/36: kiểu kết quả và enum chốt
+
+Chi tiết công thức đã sửa cộtKếtquả hardcode-- thành Kiểusố/Kiểuchữtheorow.result, headerBảngcông/Tênhiểnthịởbảngcông đúngTrial. ActualSafari2bf...5dòngnumber; fixture43db...number/text đềuhiệnđúng. Sửa→Hủy quayvềtabformula, roster/côngthứccũgiữnguyên. Đãswitchđủ7tabdictionarySafari vàEscape trảdetail.
+
+ActualTrialdictionaryCHECKINOUTS TYPE=MACHINE|APP|GPS, mô tả APP=chốtghi nhận từđơnđãduyệt/GPS=từđiệnthoại. Đãsửa nguồn machine→MACHINE, approvedcheckin_out→APP,app→GPS,unknown/web=>nullkhôngbịa. RealAPI `/tmp/at262736-punch-type-api.log` PASS formulaCOUNTIF111, textliteral/savereopen, privatepayloadkhôngrareport, thửweb→null+issueTYPE/rútprobe→111. Fixture43dbba0a-edfd-4268-aa25-af6b552716e7, syntheticpersonc726070d-3c62-4d62-b9f0-b052455bdd47 giữđểSafari. ActualSafariđitớiReportcuộnngang thấy111/text vàcộtghimđúng; TYPElabel/example/descriptiondictionaryđạt. Target37/full1464unit184/115E2E18/65UI/APIwebtypes/lint/API+webpackbuild/audit0PASS. Khôngmởworkerfull/production.
+
+InventoryTrial mới cả7bảng: SHIFTS109,DATES191(inclGPS),OT32,MISSIONS11,MEETINGS9,MONTH401(incltenantlương/phụcấp/CRM),CHECKINOUTS6. Chưađủcorekeyword/nghỉbù/quangày/địađiểm/liênphânhệ; khôngcópươngánthêmkeywordgiả0. HAS_PENALTYchưacase1; reason69formthựcchỉmax/unit/required_finger/has_attendance/active+3scope/desc;GeneralĐơntừkhôngcóflagphạt, mớiđọckhôngsửaconfig. REASON/ADDRESSnguồnvẫngiớihạnprivacy/chưatươngđương. Full3partial/no production.
+
 ## 12/12 bổ sung HR39 danh mục cấu hình theo Trial
 
 Nguồn thực tế: /settings/approval-settings-category?name=personnel_jobleave_reasons, form620×390/table11cột/copyTạomớitrốngACTIVE/history450top/delete274×134. Có đủ description/departmentIds/positionIds/accountIds/updater typed, tham chiếu sharedlock, phiên bản, HTMLsanitize, quyềnHRcompany, auditkhôngHTML. Migration20261212120000 chỉQAclone. APIcatalog/history/delete đã thêmbacklog.

@@ -1,3 +1,13 @@
+## 12/12/2026 — AT-27/36: hậu kiểm từng bảng và sửa kiểu kết quả/loại chốt
+
+Trial551 đọc lại Thông tin chung/roster/activity → Công thức: 10 cột và Công chuẩn4cột. Safari danh mục → search QA AT-26/27/36 → tên mở chi tiết → formula → Sửa → Hủy trở đúng tab formula, giữ5công thức/công chuẩn26. Phát hiện cột Kết quả hardcode --, sửa đọc result number/text, đồng thời hai header Bảng công/Tên hiển thị ở bảng công theo Trial. ImpactHIGH2direct3flows đã báo trước. Bản mới Safari xác nhận5dòngKiểusố; fixture43dbba0a... có cảKiểusố/Kiểuchữ hiển thị đúng.
+
+Đã mở lần lượt cả7tab từ khóa Safari, nội dung đổi và Escape trả vềdetail. Đối chiếu Trial CHECKINOUTS: TYPE thực tế MACHINE|APP|GPS, REASON mã NO_FINGER|FAIL_MACHINE|MISSION, ADDRESS là địa chỉ, MACHINE_CODE mã máy. Phát hiện code trảmachine/explanation khácenum, sửa chỉ machine→MACHINE, approvedcheckin_out→APP, app→GPS; nguồnweb/unknown không suy thànhđiệnthoại, null dẫn formulaIssue nếu được tham chiếu. Metadata Loạichốt/vídụ/môtả đúngsource. ImpactloadTemplateExtraSourcesHIGH1direct3flowsAttendance/Payroll đã báo trước.
+
+37targetunitPASS; API thật fixture43dbba0a-edfd-4268-aa25-af6b552716e7: mộtmáy/mộtđơn/mộtmobile cho encodedCOUNTIF=111, textliteral giữ nguyên, save/reopen đạt, thêmweb→null+issueTYPE rồi bỏlogweb hồi111; reasonprivate khôngrareport. Initialtextfixture dùng literal códấungoặckép nênexpectedsai; sửainputliteral khôngquotes theoquyướctừtrước, khôngsửaengine. Safari bảnwebpackmới actualdetailnumber/text, Đitới→report→cuộnngang nhìn111 vàMACHINE|APP|GPS; cột cốđịnh khôngđè. TừđiểnLoạichốt/example/desc actualPASS. Khôngsaveeditmẫucũ, toànfixtureclone.
+
+Khảo sát inventoryTrial7table mới: SHIFTS109keys; DATES191(inclGPS tenant); OVERTIMES32; MISSIONS11; MEETINGS9; MONTH401(inclsalary/allowance/CRMtenant); CHECKINOUTS6. Đây là nguồn khảo sát, không phải số tínhnăngđãhỗtrợ! Core metadata còn nhóm nghỉbù/chuyểnngày/địađiểm và dữliệuliênphânhệ cần nối nguồn/quyền thật. Khôngthêmkeywordrỗngđểgiảđủ. REASON/ADDRESSnguồnvẫnbịgiớihạnprivacy, chưa tuyênbốđãtươngđương. Full3vẫnpartial/chưaprod.
+
 ## 12/12/2026 — HR39 hậu kiểm cuối và hồi quy
 
 Safari xác nhận CSS mô tả hết nhãn lặp; form620px và 11 cột cuộn ngang tới người tạo/cập nhật không bị đè. Đường vào cấu hình dùng canManage từ API thật thay phụ thuộc quyền workflow; sau cảnh báo GitNexus HIGH thanh tab chung, đã mở thực tế Lịch nghỉ → Ủy quyền → Cài đặt phép → Lý do đơn thôi việc thành công. Hồi quy 1463unit/184suite,115E2E/18suite,65UI, typesAPIweb/lint/APIbuild+webpack/audit0 đạt. Chưa phát hành và chưa đóng ba ATitem. Dòng P1 thử trên Trial13151 đã khôi phục0, mở lại xác nhận; gross789123 QA ban đầu giữ nguyên. Không thay lương thật.

@@ -17,6 +17,7 @@ const sourceDocs:Record<string,Documentation>={
  "MEETINGS!OFF_HOUR":{defaultValue:"0",description:"Đã trừ đi giờ nghỉ, khoảng nghỉ bất thường"},
  "MEETINGS!HAS_PENALTY":{defaultValue:"0|1",description:"Lý do vắng có bị phạt hay không"},
  "MEETINGS!HAS_SALARY":{defaultValue:"0",description:"Trả lại 0 hoặc 1"},
+ "CHECKINOUTS!TYPE":{example:"MACHINE | APP | GPS",description:"MACHINE: chốt từ máy chấm công, APP: chốt ghi nhận từ đơn được duyệt, GPS: chốt ghi nhận từ điện thoại"},
  "MISSIONS!MISSION_ID":{defaultValue:"1"}
 };
 const order:Record<string,string[]>={

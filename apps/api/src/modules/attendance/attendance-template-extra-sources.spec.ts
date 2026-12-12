@@ -1,3 +1,4 @@
+import {compileTemplateFormulas,evaluateTemplateFormulas} from "./attendance-template-formulas";
 import {loadTemplateExtraSources} from "./attendance-template-extra-sources";
 describe("template extra source rows",()=>{
  it("keeps a trip's actual credit carried into this cycle, without inventing a new booked window",async()=>{
@@ -16,11 +17,22 @@ describe("template extra source rows",()=>{
   const data=await loadTemplateExtraSources({request,attendanceRawLog} as never,["e"],"2026-12-01","2026-12-31","2026-12-05","Asia/Ho_Chi_Minh",new Set(["MEETINGS","MISSIONS","CHECKINOUTS"]));
   const day=data.get("e");
   expect(day?.get("2026-12-01")?.MEETINGS).toEqual([{DATE:"2026-12-01",ROW_COUNT:1,START:"08:30",END:"09:00",TIME_START:"2026-12-01 08:30:00",TIME_END:"2026-12-01 09:00:00",APPROVED_MINUTE:30,APPROVED_HOUR:0.5,OFF_HOUR:null,HAS_SALARY:1}]);
-  expect(day?.get("2026-12-01")?.CHECKINOUTS?.[0]).toMatchObject({TIME:"08:00:00",TYPE:"machine",MACHINE_CODE:"M1"});
+  expect(day?.get("2026-12-01")?.CHECKINOUTS?.[0]).toMatchObject({TIME:"08:00:00",TYPE:"MACHINE",MACHINE_CODE:"M1"});
   expect(day?.get("2026-12-02")?.MISSIONS?.[0]).toMatchObject({MISSION_ID:"trip",DATE_START:"2026-12-02",HOUR:null,REAL_HOUR:null});
   expect(day?.get("2026-12-02")?.CHECKINOUTS).toHaveLength(2);
   expect(JSON.stringify([...day!.entries()])).not.toContain("PRIVATE");
   expect(request.findMany).toHaveBeenCalledWith(expect.objectContaining({where:expect.objectContaining({requesterId:{in:["e"]},status:"approved"})}));
   expect(attendanceRawLog.findMany).toHaveBeenCalledWith(expect.objectContaining({where:expect.objectContaining({employeeId:{in:["e"]}})}));
  });
+});
+
+it("uses the Trial MACHINE/APP/GPS enum without guessing that browser or unknown punches are mobile GPS",async()=>{
+ const request={findMany:jest.fn().mockResolvedValue([{requesterId:"e",type:"checkin_out",payload:{date:"2026-12-02",checkIn:"08:30",checkOut:"18:00"}}])};
+ const attendanceRawLog={findMany:jest.fn().mockResolvedValue(["machine","app","web","unknown"].map((source,index)=>({employeeId:"e",punchTime:new Date(`2026-12-02T0${index}:00:00Z`),source,deviceId:source==="machine"?"M1":null,direction:null})))};
+ const data=await loadTemplateExtraSources({request,attendanceRawLog} as never,["e"],"2026-12-01","2026-12-31","2026-12-05","Asia/Ho_Chi_Minh",new Set(["CHECKINOUTS"]));
+ const rows=data.get("e")?.get("2026-12-02")?.CHECKINOUTS??[];
+ expect(rows.map(row=>row.TYPE)).toEqual(["APP","APP","MACHINE","GPS",null,null]);expect(rows[2].MACHINE_CODE).toBe("M1");
+ const formulas=compileTemplateFormulas([{scope:"MONTH",kind:"constant",key:"TYPE_COUNTS",label:"Loại chốt",expression:'=COUNTIF(CHECKINOUTS!TYPE,"MACHINE")*100+COUNTIF(CHECKINOUTS!TYPE,"APP")*10+COUNTIF(CHECKINOUTS!TYPE,"GPS")',result:"number",personal:false,company:true,description:""}]);
+ const result=evaluateTemplateFormulas(formulas,[{date:"2026-12-02",source:null}],["2026-12-02"],undefined,{},new Map([["2026-12-02",{CHECKINOUTS:rows.slice(0,4)}]]));expect(result.month.TYPE_COUNTS).toBe(121);expect(result.issues).toEqual([]);
+ const uncertain=evaluateTemplateFormulas(formulas,[{date:"2026-12-02",source:null}],["2026-12-02"],undefined,{},data.get("e"));expect(uncertain.month.TYPE_COUNTS).toBeNull();expect(uncertain.issues.join(" ")).toContain("TYPE");
 });

@@ -50,11 +50,11 @@ export async function loadTemplateExtraSources(prisma:PrismaService,ids:string[]
     if(request.type==="checkin_out"){
       const date=str(p.date);if(!date)continue;
       for(const [key,direction] of [["checkIn","in"],["checkOut","out"]] as const){
-        const time=str(p[key]);if(time)add(request.requesterId,key==="checkOut"&&p.checkOutNextDay===true?addDays(date,1):date,"CHECKINOUTS",{TIME:time,TYPE:"explanation",DIRECTION:direction,MACHINE_CODE:null});
+        const time=str(p[key]);if(time)add(request.requesterId,key==="checkOut"&&p.checkOutNextDay===true?addDays(date,1):date,"CHECKINOUTS",{TIME:time,TYPE:"APP",DIRECTION:direction,MACHINE_CODE:null});
       }
     }
   }
   const formatter=new Intl.DateTimeFormat("en-GB",{timeZone:timezone,hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
-  for(const log of logs)add(log.employeeId,localDate(log.punchTime.getTime(),timezone),"CHECKINOUTS",{TIME:formatter.format(log.punchTime),TYPE:log.source,DIRECTION:log.direction,MACHINE_CODE:log.deviceId});
+  for(const log of logs)add(log.employeeId,localDate(log.punchTime.getTime(),timezone),"CHECKINOUTS",{TIME:formatter.format(log.punchTime),TYPE:log.source==="machine"?"MACHINE":log.source==="app"?"GPS":null,DIRECTION:log.direction,MACHINE_CODE:log.deviceId});
   return result;
 }
