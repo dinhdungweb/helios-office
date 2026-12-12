@@ -30,3 +30,28 @@ it("rejects a new assignment of an archived label while retaining an existing on
  const tx={$queryRaw:jest.fn(),employeeLabelSelection:{findUnique:jest.fn().mockResolvedValue(null),upsert:jest.fn().mockResolvedValue({version:1})},employeeLabelAssignment:{findMany:jest.fn().mockResolvedValue([]),deleteMany:jest.fn(),createMany:jest.fn()},employeeLabel:{findMany:jest.fn().mockResolvedValue([{id:"l",active:false}])},auditLog:{create:jest.fn()}},prisma={employee:{findUnique:jest.fn().mockResolvedValue({id:"e",departmentId:"d"})},$transaction:jest.fn(fn=>fn(tx))},scopes={resolve:jest.fn().mockResolvedValue({level:"company"})},audit={contextFields:()=>({})},service=new EmployeeLabelsService(prisma as never,scopes as never,audit as never);
  await expect(service.assign(admin,"e",{version:0,labelIds:["l"]})).rejects.toThrow("ngừng sử dụng");expect(tx.employeeLabelAssignment.deleteMany).not.toHaveBeenCalled();tx.employeeLabelAssignment.findMany.mockResolvedValue([{labelId:"l"}] as never);await expect(service.assign(admin,"e",{version:0,labelIds:["l"]})).resolves.toEqual({version:1,labelIds:["l"]});expect(tx.auditLog.create).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({action:"employee_label.assign",entityId:"e"})}));
 });
+
+function deletionSetup(row:unknown={id:"label",name:"QA",color:"#ffffff",version:2},links=[{employeeId:"a"},{employeeId:"b"}]){
+ const tx={$queryRaw:jest.fn(),employeeLabel:{findFirst:jest.fn().mockResolvedValue(row),update:jest.fn()},employeeLabelAssignment:{findMany:jest.fn().mockResolvedValue(links),deleteMany:jest.fn()},employeeLabelSelection:{upsert:jest.fn()},auditLog:{create:jest.fn()}};
+ const service=new EmployeeLabelsService({$transaction:jest.fn(fn=>fn(tx))} as never,{} as never,{contextFields:()=>({})} as never);return {service,tx};
+}
+it("deleting an assigned label removes only its links and invalidates each affected selection",async()=>{
+ const {service,tx}=deletionSetup();
+ await expect(service.remove(admin,"label",2)).resolves.toEqual({id:"label",deleted:true,affectedEmployees:2});
+ expect(tx.employeeLabelAssignment.deleteMany).toHaveBeenCalledWith({where:{labelId:"label"}});
+ expect(tx.employeeLabelSelection.upsert).toHaveBeenCalledTimes(2);
+ for(const employeeId of ["a","b"])expect(tx.employeeLabelSelection.upsert).toHaveBeenCalledWith({where:{employeeId},create:{employeeId,version:1},update:{version:{increment:1}}});
+ expect(tx.employeeLabel.update).toHaveBeenCalledWith({where:{id:"label",version:2},data:{active:false,deletedAt:expect.any(Date),version:{increment:1}}});
+ expect(tx.auditLog.create).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({action:"employee_label.delete",entityType:"EmployeeLabel",entityId:"label",afterValue:{deleted:true,affectedEmployees:2}})}));
+});
+it("stale and already deleted labels cannot change assignments or versions",async()=>{
+ for(const row of [{id:"label",version:2},null]){
+  const {service,tx}=deletionSetup(row);
+  await expect(service.remove(admin,"label",1)).rejects.toThrow();
+  expect(tx.employeeLabelAssignment.deleteMany).not.toHaveBeenCalled();expect(tx.employeeLabel.update).not.toHaveBeenCalled();expect(tx.employeeLabelSelection.upsert).not.toHaveBeenCalled();
+ }
+});
+it("a department manager cannot delete the company label catalog",async()=>{
+ const prisma={$transaction:jest.fn()},service=new EmployeeLabelsService(prisma as never,{grantsFor:jest.fn().mockResolvedValue([{scope:"department"}])} as never,{} as never);
+ await expect(service.remove({account:{id:"manager"}} as never,"label",1)).rejects.toThrow("toàn công ty");expect(prisma.$transaction).not.toHaveBeenCalled();
+});

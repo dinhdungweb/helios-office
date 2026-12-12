@@ -15,5 +15,6 @@ export async function saveEmployeeLabelAction(dto:{name:string;color:string;id?:
  const {id,...body}=dto;return request<EmployeeLabel>(id?"/employee-labels/"+encodeURIComponent(id):"/employee-labels",id?"PATCH":"POST",body);
 }
 export async function orderEmployeeLabelsAction(items:{id:string;version:number}[]){return request<{updated:boolean}>("/employee-labels/order","POST",{items});}
+export async function deleteEmployeeLabelAction(id:string,version:number){return request<{id:string;deleted:boolean;affectedEmployees:number}>("/employee-labels/"+encodeURIComponent(id),"DELETE",{version});}
 export async function getEmployeeLabelSelectionAction(id:string){return request<{items:EmployeeLabel[];version:number}>(`/employees/${encodeURIComponent(id)}/labels`);}
 export async function assignEmployeeLabelsAction(id:string,version:number,labelIds:string[]){return request<{version:number;labelIds:string[]}>(`/employees/${encodeURIComponent(id)}/labels`,"PUT",{version,labelIds});}

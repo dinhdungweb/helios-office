@@ -630,6 +630,14 @@ modules:
         status: done
         note: "EmployeeIdentityDocument (CCCD, hộ chiếu, visa, giấy phép lao động) + Employee.taxCode / socialInsuranceNumber, mã hoá, chặn trùng số giữa hai hồ sơ bằng blind index. Phase 4 task 3: bảng riêng, API + DTO, xem khi là chính mình hoặc HR trong phạm vi, audit log không chứa số; khung trên tab Sơ yếu lý lịch thay phần đọc profileData. Xem đầy đủ số của người khác ghi audit employee_sensitive.view"
         depends: [CORE-21]
+      - id: HR-40
+        title: Danh mục lương tối thiểu vùng và nguồn vùng lương trong hồ sơ, bảng công
+        phase: 9
+        status: doing
+        api: ["GET /employee-minimum-wage-regions", "GET /employee-minimum-wage-regions/:id/history", "POST /employee-minimum-wage-regions", "PATCH /employee-minimum-wage-regions/:id"]
+        ui: [/admin/settings/minimum-wage-regions, /apps/personnel-profile-profile/add, /apps/personnel-profile-profile]
+        depends: [HR-03, HR-04]
+        note: "12/12 nguồn Trial đã kiểm chứng: bật tạm trường salary_area_id đang Không hoạt động, gán duy nhất QA13148 vùng11; bộlọc Lương tối thiểu vùng bằng3700000 lấy1, bằngID11 lấy0. Đã khôi phục hồsơ/vịtrí rỗng và cấu hình trường Không hoạt động. Danh mục tên/số tiền/trạng thái, form nhiều dòng700px đã quan sát; không hardcode mức lương thành mặc định pháp luật. Đã có DB/API/DTO/quyền/audit, chọn vùng trong hồ sơ và bộ lọc số tiền Decimal chính xác; QA API8toán tử/save/reopen/report/quyền/freeze/self đạt. Chưa nghiệm thu Safari UI mới; còn submenu trạng thái/nhân bản/lịch sử/xóa theo mẫu, không đóngitem."
       - id: HR-39
         title: Lịch trạng thái làm việc, nghỉ tạm thời và quay lại làm việc
         phase: 9
@@ -642,17 +650,17 @@ modules:
         title: Nhãn hồ sơ nhân sự (danh mục màu, gán nhãn, lọc)
         phase: 9
         status: doing
-        api: ["GET /employee-labels", "POST /employee-labels", "PATCH /employee-labels/:id", "POST /employee-labels/order", "GET /employees/:id/labels", "PUT /employees/:id/labels"]
+        api: ["GET /employee-labels", "POST /employee-labels", "PATCH /employee-labels/:id", "POST /employee-labels/order", "DELETE /employee-labels/:id", "GET /employees/:id/labels", "PUT /employees/:id/labels"]
         ui: [/admin/settings/employee-labels, /apps/personnel-profile-profile]
         depends: [HR-03, HR-04, CORE-13]
-        note: "12/12 mở phạm vi phụ thuộc AT-26/AT-36 theo Trial. Đã khảo sát danh mục nhãn/màu, thêm nhãn riêng22 màu6200ea, gán QA13148 qua menu hồ sơ; lọc bảng công thuộc22→1/khôngthuộc22→0. Đang triển khai nguồn dữ liệu thật, phiên bản, quyền, audit và UI. Chưa nghiệm thu xóa/khôi phục hoặc phát hành."
+        note: "12/12 mở phạm vi phụ thuộc AT-26/AT-36 theo Trial. Đã khảo sát danh mục nhãn/màu, thêm nhãn riêng22 màu6200ea, gán QA13148 qua menu hồ sơ; lọc bảng công thuộc22→1/khôngthuộc22→0. Đã có nguồn thật/phiên bản/quyền/audit/UI; Trial23 đã xóa theo phép riêng và xác minh. API xóa/loại nhãn khỏi bộ chọn/điều kiện cũ/quyền/version/freeze/self đạt. Safari tạo nhãn/menu đạt, thao tác xóa nhãn HeliosQA riêng còn chờ xác nhận; chưa phát hành. Trial menu dòng không gán hàng loạt dù đang chọn hai người, không suy đây là thiếu nghiệp vụ."
       - id: HR-35
         title: Trường tuỳ chỉnh cho hồ sơ
         api: ["GET /employee-fields", "GET /employee-fields/references", "POST /employee-fields", "PATCH /employee-fields/:id", "DELETE /employee-fields/:id", "GET /employees/:id/custom-fields", "PUT /employees/:id/custom-fields"]
-        ui: [/admin/settings/employee-fields, /admin/settings/customizer]
+        ui: [/admin/settings/employee-fields, /admin/settings/customizer, /apps/personnel-profile-profile/add]
         phase: 9
         status: partial
-        note: "Bắt đầu11/12 theo yêu cầu hoàn tất AT26: đã đối chiếu Trial Cài đặt hệ thống→Tùy biến→Hồ sơ nhân sự,29trườngtenant/19kiểu và form cấu hình danh sách. Đang bổ sung registry có định nghĩa/giá trị thật, mã hóa và quyền hồ sơ nhạy cảm, UI cấu hình/nhập/lọc. Chưa phát hành hoặc đóngitem; không hardcode29tên tenant thành bộ lọc rỗng."
+        note: "Bắt đầu11/12 theo yêu cầu hoàn tất AT26: đã đối chiếu Trial Cài đặt hệ thống→Tùy biến→Hồ sơ nhân sự,29trườngtenant/19kiểu và form cấu hình danh sách. Đang bổ sung registry có định nghĩa/giá trị thật, mã hóa và quyền hồ sơ nhạy cảm, UI cấu hình/nhập/lọc. 12/12 Trial đặt Trường tùy biến sauGhi chú/cuốiSơ yếu lý lịch,control550px. Đã nối create typedvalues chung transaction/phiênbản/khóacatalog/mãhóa/auditIDonly, preflighttrướcprovisionaccount; API20trường/19kiểu/defaults→filter/report, raceđổidefinition409khônghồsơdởdang, quyềnnhạycảmtheophòngbanđạt. Safari tạoQA084079.../reload giữtext+moneyexact/Ký sốtrue19giátrịmãhóa khôngaccount/HĐ/lương; sửaThángnămnhãnlặp/date-month48 vànghiệmthulạingày-thángđạt. Importchưahoànthiện. Chưa phát hành hoặc đóngitem; không hardcode29tên tenant thành bộ lọc rỗng."
         depends: [HR-03, HR-04, CORE-21]
 
   # ---------------------------------------------------------------------------
@@ -913,7 +921,7 @@ modules:
         phase: 5
         api: ["GET /attendance-templates", "GET /attendance-templates/options", "POST /attendance-templates/people-preview", "GET /attendance-templates/keywords", "GET /attendance-templates/:id", "GET /attendance-templates/:id/people", "GET /attendance-template-personal", "GET /attendance-template-personal/:id", "POST /attendance-templates", "POST /attendance-templates/status", "PATCH /attendance-templates/:id", "GET /attendance-templates/:id/report", "POST /attendance-templates/:id/recalculate", "GET /attendance-templates/:id/history", "POST /attendance-templates/:id/period"]
         status: partial
-        note: "12/12 đã đối chiếu/làm nguồn thật cho93/100nhãn hệ thống và19kiểu trường tùy chỉnh. HR38nhãn AND/OR,HR39đủ8trạng thái/ngàynghỉ/quaylại/lýdo, ngày dựkiếnnghỉ, thửviệc,chứngchỉ,ngàylương,ngườitạo/sửa,ngàygốc, tuổi/kinhnghiệmđã có API/save/reopen/Chrome/quyền/freeze/self. Phòngbanquảnlý theo chuỗiđơnvị:Trial7596khôngtài khoản→1,root223→69/child635→2;API7ca+Chrome2→1/reopen/freezeđạt. Bộlọc rỗng bỏqua nhưng giátrịsai chặn lưu. Còn7nhãn (lương vịtrí,4kýsố,lươngtốithiểuvùng,phápnhân), HR35form/import,UI cấu hình/hủy HR39 và bulk/xóa HR38,Safari. Phòngbanthôngthường gồmđơnvịcon: API7ca/legacyANDOR/kiêmnhiệmđúngkỳ/freeze/self,Chromecha2/Danhsách2đạt;1421unit/115E2E/63UI/buildAPI+web/audit0đạt; chưađóngitem/chưaproduction."
+        note: "12/12 đã đối chiếu/làm nguồn thật cho93/100nhãn hệ thống và19kiểu trường tùy chỉnh. HR38nhãn AND/OR,HR39đủ8trạng thái/ngàynghỉ/quaylại/lýdo, ngày dựkiếnnghỉ, thửviệc,chứngchỉ,ngàylương,ngườitạo/sửa,ngàygốc, tuổi/kinhnghiệmđã có API/save/reopen/Chrome/quyền/freeze/self. Phòngbanquảnlý theo chuỗiđơnvị:Trial7596khôngtài khoản→1,root223→69/child635→2;API7ca+Chrome2→1/reopen/freezeđạt. Bộlọc rỗng bỏqua nhưng giátrịsai chặn lưu. Đã thêm nguồntyped lươngtốithiểuvùng/API8ca chínhxác; đã nối Ký số typedboolean theoTrial13151, API7ca/quyền/chốt/self và1441unit/115E2E/65UIđạt; còn5nhãn (lương vịtrí,3chữkýsố,phápnhân), HR35form/import,UI cấu hình/hủy HR39, HR38xóaSafariđạt; HR40trạngthái/nhânbản/lịchsửSafariđạt bảntrước, cònxóa/Safaribảncuối. Khôngcóbằngchứnggánnhãnhàngloạtbịthiếu. Phòngbanthôngthường gồmđơnvịcon: API7ca/legacyANDOR/kiêmnhiệmđúngkỳ/freeze/self,Chromecha2/Danhsách2đạt;1421unit/115E2E/63UI/buildAPI+web/audit0đạt; chưađóngitem/chưaproduction."
         depends: [AT-16]
       - id: AT-27
         title: Công thức chấm công tuỳ biến (cấp ca / ngày / tháng, từ khoá của engine)

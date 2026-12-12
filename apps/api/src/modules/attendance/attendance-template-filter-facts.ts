@@ -23,7 +23,7 @@ const isFact=(field:string)=>(TEMPLATE_FACT_FIELDS as readonly string[]).include
 // intersected with the report/calculation's existing data scope.
 export async function loadTemplateFilterFacts(prisma:PrismaService,ids?:string[],today=companyDay().toISOString().slice(0,10),includeHr=false){
  const at=new Date(today),active={startsOn:{lte:at},OR:[{endsOn:null},{endsOn:{gte:at}}]};
- const people=await prisma.employee.findMany({where:ids?{id:{in:ids}}:{},select:{id:true,departmentId:true,status:true,...EMPLOYMENT_FACT_RELATIONS,startDate:true,officialStartDate:true,endDate:true,createdAt:true,updatedAt:true,profileData:includeHr,
+ const people=await prisma.employee.findMany({where:ids?{id:{in:ids}}:{},select:{id:true,departmentId:true,status:true,...EMPLOYMENT_FACT_RELATIONS,startDate:true,officialStartDate:true,endDate:true,createdAt:true,updatedAt:true,profileData:includeHr,isDigitalContract:includeHr,minimumWageRegion:includeHr?{select:{id:true,name:true,amount:true}}:false,
   userAccount:{select:{id:true,createdAt:true}},
   payrollSecondaryAssignments:{where:active,select:{department:{select:{id:true,name:true}}}},
   roleSalaries:{where:{kind:"concurrent",effectiveFrom:{lte:at},OR:[{effectiveTo:null},{effectiveTo:{gte:at}}]},select:{position:{select:{id:true,name:true}}}},
@@ -44,6 +44,9 @@ export async function loadTemplateFilterFacts(prisma:PrismaService,ids?:string[]
   const tenureMonths=person.startDate?completedProfileMonths(person.startDate.toISOString().slice(0,10),today):null;
   const tenureYears=person.startDate?String(Math.round(Math.max(0,tenureMonths??0)/12*10)/10):null;
   const hr=includeHr?templateHrFilterValues(person.profileData,{today,startDate:person.startDate?.toISOString().slice(0,10)??null}):{values:{},labels:{}};
+  const region=person.minimumWageRegion;
+  if(includeHr&&region){hr.values.hrMinimumWageRegion=[region.id];hr.values.hrMinimumWageAmount=region.amount.toString();hr.labels.hrMinimumWageRegion={[region.id]:region.name};}
+  if(includeHr){hr.values.hrDigitalContract=person.isDigitalContract?"1":"0";hr.labels.hrDigitalContract={"0":"Không","1":"Có"};}
   const calendar=(date:Date|null|undefined)=>date?.toISOString().slice(0,10)??null;
   const timestamp=(date:Date|undefined)=>date?localDate(date.getTime(),"Asia/Ho_Chi_Minh"):null;
   const facts:TemplateFilterFacts={values:{...hr.values,managedDepartment:managedDepartments.get(person.departmentId)?.ids??[],status:employmentFilterValues({...person,status:person.status??"active"},today),currentDate:today,startDate:calendar(person.startDate),workStartDate:calendar(person.startDate),officialStartDate:calendar(person.officialStartDate),endDate:calendar(person.endDate),createdAt:timestamp(person.createdAt),updatedAt:timestamp(person.updatedAt),tenureYears,secondaryDepartment:departments.map(row=>row.id),secondaryPosition:positions.map(row=>row.id),contractType:contract?.contractTypeId??contract?.type??null,contractName:contract?.contractTypeId??contract?.type??null,workMode,workplace,accountId:person.userAccount?.id??null,accountCreatedAt:person.userAccount?localDate(person.userAccount.createdAt.getTime(),"Asia/Ho_Chi_Minh"):null},labels:{...hr.labels,managedDepartment:managedDepartments.get(person.departmentId)?.labels??{},secondaryDepartment:Object.fromEntries(departments.map(row=>[row.id,row.name])),secondaryPosition:Object.fromEntries(positions.map(row=>[row.id,row.name])),contractType:contract?.contractType?.name??contract?.type??"",contractName:contract?.contractType?.name??contract?.type??"",workplace:workplace?workplaces.get(workplace)??workplace:""}};

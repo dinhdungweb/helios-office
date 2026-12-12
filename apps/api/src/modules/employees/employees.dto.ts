@@ -14,15 +14,18 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   MaxLength,
   Min,
   MinLength,
-  ValidateNested
+  ValidateNested,
+  ValidateIf
 } from "class-validator";
 import { Type } from "class-transformer";
 import { CreateEmployeeRecordsDto } from "../employee-records/employee-records.dto";
 import { CreateSalaryProfileDto } from "../salary-profiles/salary-profiles.dto";
+import {EmployeeCustomValuesDto} from "../employee-fields/employee-fields.dto";
 
 export class CreateEmployeeAccountDto {
   @ApiPropertyOptional({ example: "dung.dd" })
@@ -189,10 +192,26 @@ export class CreateEmployeeDto {
   @IsNumber()
   standardWorkdays?: number;
 
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsUUID("4")
+  minimumWageRegionId?: string | null;
+
+  @ApiPropertyOptional({ description: "Cờ Ký số của hồ sơ; không tạo chứng thư hay ký hợp đồng." })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsBoolean()
+  isDigitalContract?: boolean;
+
   @ApiPropertyOptional({ type: "object", additionalProperties: true })
   @IsOptional()
   @IsObject()
   profileData?: Record<string, unknown>;
+
+  @ApiPropertyOptional({ type: EmployeeCustomValuesDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => EmployeeCustomValuesDto)
+  customFields?: EmployeeCustomValuesDto;
 
   // Identity documents, bank accounts, relatives… stored encrypted with the new profile (Phase 4 task 6).
   @ApiPropertyOptional({ type: CreateEmployeeRecordsDto })
@@ -329,6 +348,16 @@ export class UpdateEmployeeDto {
   @IsOptional()
   @IsNumber()
   standardWorkdays?: number | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsUUID("4")
+  minimumWageRegionId?: string | null;
+
+  @ApiPropertyOptional({ description: "Cờ Ký số của hồ sơ." })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsBoolean()
+  isDigitalContract?: boolean;
 
   @ApiPropertyOptional({ type: "object", additionalProperties: true })
   @IsOptional()

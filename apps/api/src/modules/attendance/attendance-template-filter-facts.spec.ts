@@ -13,6 +13,21 @@ it("derives age and current-year anniversaries from the candidate's own profile 
  expect(prisma.employee.findMany).toHaveBeenLastCalledWith(expect.objectContaining({select:expect.objectContaining({profileData:false})}));
 });
 const person={id:"e",startDate:new Date("2026-10-20"),userAccount:{id:"u",createdAt:new Date("2026-12-10T17:00:00Z")},payrollSecondaryAssignments:[{department:{id:"d1",name:"Ban A"}},{department:{id:"d2",name:"Ban B"}}],roleSalaries:[{position:{id:"p1",name:"Vị trí A"}}],contracts:[{type:"fixed",contractTypeId:"ct",contractType:{name:"Có thời hạn"},workMode:"onsite",workplaceId:"w1",appendices:[{changes:{workMode:"remote",workplaceId:"w2"}}]}]};
+it("uses the profile flag independently of accounts/contracts or forged JSON and omits it without HR access",async()=>{
+ const prisma=fixture();prisma.employee.findMany.mockResolvedValue([
+  {...person,id:"yes",isDigitalContract:true,userAccount:null,contracts:[],profileData:{isDigitalContract:false}},
+  {...person,id:"no",isDigitalContract:false,profileData:{isDigitalContract:true}}
+ ] as never);
+ const facts=await loadTemplateFilterFacts(prisma as never,["yes","no"],"2026-12-12",true);
+ expect(facts.get("yes")?.values.hrDigitalContract).toBe("1");expect(facts.get("no")?.values.hrDigitalContract).toBe("0");
+ expect(facts.get("no")?.labels.hrDigitalContract).toEqual({"0":"Không","1":"Có"});
+ expect(templateFactMatches(facts.get("yes")!,{field:"hrDigitalContract",operator:"in",ids:["1"]})).toBe(true);
+ expect(templateFactMatches(facts.get("no")!,{field:"hrDigitalContract",operator:"in",ids:["0"]})).toBe(true);
+ expect(templateFactMatches(facts.get("no")!,{field:"hrDigitalContract",operator:"empty",ids:[]})).toBe(false);
+ const hidden=await loadTemplateFilterFacts(prisma as never,["yes"],"2026-12-12",false);
+ expect(hidden.get("yes")?.values.hrDigitalContract).toBeUndefined();
+ expect(prisma.employee.findMany).toHaveBeenLastCalledWith(expect.objectContaining({select:expect.objectContaining({isDigitalContract:false,profileData:false})}));
+});
 function fixture(){
  return {employee:{findMany:jest.fn().mockResolvedValue([person])},workplace:{findMany:jest.fn().mockResolvedValue([{id:"w2",name:"Chi nhánh"}])}};
 }
@@ -97,4 +112,14 @@ it("uses whitelisted HR facts and limits self-service fact queries to the candid
  const where=await loadTemplateSubjects(prisma as never,{subjectMode:"criteria",matchMode:"and",employeeIds:[],departmentIds:[],positionIds:[],jobTitleIds:[],criteriaGroups:[{conditions:[{field:"hrGender",operator:"in",ids:["female"]}]}]},"2026-12-01","2026-12-31",["e"]);
  expect(where).toEqual({OR:[{AND:[{id:{in:["e"]}}]}]});
  expect(prisma.employee.findMany).toHaveBeenCalledWith(expect.objectContaining({where:{id:{in:["e"]}},select:expect.objectContaining({profileData:true})}));
+});
+
+it("resolves the configured minimum amount from the typed region rather than an ID or legacy JSON",async()=>{
+ const prisma=fixture();prisma.employee.findMany.mockResolvedValue([{...person,minimumWageRegion:{id:"region-id",name:"QA Region",amount:{toString:()=>"9007199254740993.25"}},profileData:{minimumWageRegion:"forged-id",minimumWageAmount:"1"}}] as never);
+ const facts=(await loadTemplateFilterFacts(prisma as never,["e"],"2026-12-12",true)).get("e")!;
+ expect(facts.values.hrMinimumWageRegion).toEqual(["region-id"]);expect(facts.values.hrMinimumWageAmount).toBe("9007199254740993.25");expect(facts.labels.hrMinimumWageRegion).toEqual({"region-id":"QA Region"});
+ prisma.employee.findMany.mockResolvedValue([{...person,minimumWageRegion:null,profileData:{minimumWageRegion:"region-4",minimumWageAmount:"3700000"}}] as never);
+ expect((await loadTemplateFilterFacts(prisma as never,["e"],"2026-12-12",true)).get("e")!.values.hrMinimumWageAmount).toBeNull();
+ expect((await loadTemplateFilterFacts(prisma as never,["e"],"2026-12-12",false)).get("e")!.values.hrMinimumWageAmount).toBeUndefined();
+ expect(prisma.employee.findMany).toHaveBeenLastCalledWith(expect.objectContaining({select:expect.objectContaining({minimumWageRegion:false})}));
 });

@@ -35,6 +35,8 @@ export const TEMPLATE_HR_FILTERS={
  hrSyncCode:{key:"syncCode",kind:"text"},
  hrSkillCoefficient:{key:"skillCoefficient",kind:"number"},
  hrMinimumWageRegion:{key:"minimumWageRegion",kind:"catalog"},
+ hrMinimumWageAmount:{key:"minimumWageRegion",kind:"number",derive:true},
+ hrDigitalContract:{key:"isDigitalContract",kind:"catalog",derive:true},
  hrGpsLocation:{key:"gpsAttendanceLocation",kind:"catalog"},
  hrBloodPressure:{key:"bloodPressure",kind:"text"},
  hrHeartRate:{key:"heartRate",kind:"text"},

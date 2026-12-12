@@ -52,7 +52,7 @@ export class EmployeesController {
     if (body.salaryProfiles?.length && !(await this.salaryProfiles.canManageDepartment(user, body.departmentId))) {
       throw new ForbiddenException("Cần quyền quản lý lương trong phạm vi để nhập lương khi tạo hồ sơ.");
     }
-    return this.employeesService.create(body, user.account?.employeeId ?? undefined, scope);
+    return this.employeesService.create(body, user.account?.employeeId ?? undefined, scope, user);
   }
 
   @Get("me")

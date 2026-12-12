@@ -1,3 +1,4 @@
+import {formatMinimumWageAmount} from "@/lib/minimum-wage-format";
 import {EmployeeEmploymentStatusButton} from "./employee-employment-status";
 import {
   ArrowSquareOut,
@@ -1013,7 +1014,7 @@ function ResumeInfoPanel({ employee, records }: { employee?: EmployeeDirectoryRe
     // Encrypted since Phase 4 (task 6): read from the records API, masked by permission.
     { label: "Mã số thuế cá nhân", value: records ? shown(records.identity.taxCode).replace("—", "--") : "--" },
     { label: "Loại lao động", value: profileValue(employee, "laborType") },
-    { label: "Vùng lương tối thiểu", value: profileValue(employee, "minimumWageRegion") },
+    { label: "Vùng lương tối thiểu", value: employee.minimumWageRegion?`${employee.minimumWageRegion.name} - ${formatMinimumWageAmount(employee.minimumWageRegion.amount)}`:profileValue(employee, "minimumWageRegion") },
     { label: "Trình độ phổ thông", value: profileValue(employee, "generalEducation") },
     { label: "Kinh nghiệm trước đây", value: profileValue(employee, "previousExperienceYears") },
     { label: "Chuyên ngành", value: profileValue(employee, "major") },

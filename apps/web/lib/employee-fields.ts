@@ -11,7 +11,7 @@ export type EmployeeFieldDefinition={id?:string;name:string;type:EmployeeFieldTy
 export type EmployeeField=EmployeeFieldDefinition&{id:string;active:boolean;version:number;createdAt:string;updatedAt:string;creatorName?:string|null;updaterName?:string|null};
 export type EmployeeFieldValue={fieldId:string;fieldVersion:number;version:number;value:unknown};
 export type EmployeeCustomValues={fields:EmployeeField[];values:EmployeeFieldValue[];referenceLabels:Record<string,string>;canManage:boolean};
-export type EmployeeFieldCatalog={items:EmployeeField[];canManage:boolean};
+export type EmployeeFieldCatalog={items:EmployeeField[];canManage:boolean;canWriteValues?:boolean};
 export const employeeFieldCatalog=(type:EmployeeFieldType)=>["checkbox","radio","options","country"].includes(type);
 export const employeeFieldReference=(type:EmployeeFieldType)=>["user","users","department","objects"].includes(type);
 export const employeeFieldMany=(field:EmployeeFieldDefinition)=>field.multiple||field.type==="checkbox"||field.type==="users";

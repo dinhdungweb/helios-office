@@ -1,4 +1,4 @@
-import {Body,Controller,Get,Param,Patch,Post,UseGuards} from "@nestjs/common";
+import {Body,Controller,Delete,Get,Param,Patch,Post,UseGuards} from "@nestjs/common";
 import {Type} from "class-transformer";
 import {ArrayMaxSize,IsArray,IsBoolean,IsInt,IsOptional,IsString,IsUUID,Matches,MaxLength,Min,MinLength,ValidateNested} from "class-validator";
 import {JwtAuthGuard} from "../auth/jwt-auth.guard";
@@ -17,6 +17,7 @@ class LabelUpdateDto{
 }
 class LabelOrderItemDto{@IsUUID("4") id!:string;@IsInt() @Min(1) version!:number;}
 class LabelOrderDto{@IsArray() @ArrayMaxSize(1000) @ValidateNested({each:true}) @Type(()=>LabelOrderItemDto) items!:LabelOrderItemDto[];}
+class LabelDeleteDto{@IsInt() @Min(1) version!:number;}
 @Controller("employee-labels") @UseGuards(JwtAuthGuard)
 export class EmployeeLabelsController{
  constructor(private readonly labels:EmployeeLabelsService){}
@@ -24,4 +25,5 @@ export class EmployeeLabelsController{
  @Post() create(@CurrentUser() user:AuthenticatedUser,@Body() dto:LabelCreateDto){return this.labels.create(user,dto);}
  @Patch(":id") update(@CurrentUser() user:AuthenticatedUser,@Param("id") id:string,@Body() dto:LabelUpdateDto){return this.labels.update(user,id,dto);}
  @Post("order") order(@CurrentUser() user:AuthenticatedUser,@Body() dto:LabelOrderDto){return this.labels.order(user,dto.items);}
+ @Delete(":id") remove(@CurrentUser() user:AuthenticatedUser,@Param("id") id:string,@Body() dto:LabelDeleteDto){return this.labels.remove(user,id,dto.version);}
 }

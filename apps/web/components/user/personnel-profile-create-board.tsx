@@ -1,5 +1,7 @@
 "use client";
+import {MinimumWageRegionSelect} from "./minimum-wage-region-select";
 import {CertificateTypeSelect} from "./certificate-type-select";
+import {EmployeeCustomCreateFields} from "./employee-custom-create-fields";
 
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -445,6 +447,7 @@ export function PersonnelProfileCreateBoard({ data, salaryComponents = [], contr
   const [state, formAction, isPending] = useActionState(createEmployeeProfileAction, initialState);
   const [salaryGroups, setSalaryGroups] = useState<SalaryGroupDraft[]>(() => [emptySalaryGroup(1, 2)]);
   const [salaryError, setSalaryError] = useState<string | null>(null);
+  const [customFieldsReady,setCustomFieldsReady]=useState(false);
   const salaryPayload = canSetSalary ? salaryGroupsPayload(salaryGroups) : ({ ok: true, groups: [] } as const);
   const salaryErrorRef = useScrollToError(salaryError);
   const stateErrorRef = useScrollToError(state.error);
@@ -486,6 +489,7 @@ export function PersonnelProfileCreateBoard({ data, salaryComponents = [], contr
         className="personnel-create-form"
         action={formAction}
         onSubmit={(event) => {
+          if(!customFieldsReady){event.preventDefault();setActiveTab("resume");return;}
           // The salary block is checked here: its state is not made of form fields.
           if (!salaryPayload.ok) {
             event.preventDefault();
@@ -526,7 +530,7 @@ export function PersonnelProfileCreateBoard({ data, salaryComponents = [], contr
             <SelectField name="highestEducation" options={simpleOptions.education} placeholder="Trình độ học vấn cao nhất" />
             <SelectField name="managerId" options={managerOptions} placeholder="Người quản lý trực tiếp" />
             <SelectField name="laborType" options={simpleOptions.labor} placeholder="Loại lao động" />
-            <SelectField className="is-wide" name="minimumWageRegion" options={[{ value: "region-1", label: "Vùng áp dụng lương tối thiểu" }]} placeholder="Vùng áp dụng lương tối thiểu" />
+            <div className="is-wide"><MinimumWageRegionSelect name="minimumWageRegionId"/></div>
             <SelectField className="is-wide" name="gpsAttendanceLocation" options={[{ value: "none", label: "Địa điểm chấm công GPS" }]} placeholder="Địa điểm chấm công GPS" />
           </div>
         </Section>
@@ -698,6 +702,7 @@ export function PersonnelProfileCreateBoard({ data, salaryComponents = [], contr
           <span>Ghi chú</span>
           <textarea name="note" placeholder="Nhập ghi chú" />
         </label>
+        <EmployeeCustomCreateFields disabled={isPending} onReady={setCustomFieldsReady} onInvalid={()=>setActiveTab("resume")}/>
         </fieldset>
 
         <fieldset className="personnel-create-tab-panel" hidden={activeTab !== "contract"}>
@@ -745,7 +750,7 @@ export function PersonnelProfileCreateBoard({ data, salaryComponents = [], contr
         {salaryError ? <p className="employee-create-error personnel-create-message" ref={salaryErrorRef} role="alert">{salaryError}</p> : null}
 
         <footer className="personnel-create-actionbar">
-          <button className="primary-button" disabled={isPending || data.source === "unavailable"} type="submit">
+          <button className="primary-button" disabled={isPending || !customFieldsReady || data.source === "unavailable"} type="submit">
             <CheckCircle size={16} weight="duotone" aria-hidden="true" />
             {isPending ? "ĐANG LƯU" : "CẬP NHẬT"}
           </button>

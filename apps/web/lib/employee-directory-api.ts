@@ -25,6 +25,8 @@ export type EmployeeDirectoryRecord = {
   attendanceMode?: string | null;
   payrollTemplate?: string | null;
   standardWorkdays?: number | null;
+  minimumWageRegionId?:string|null;
+  minimumWageRegion?:{id:string;name:string;amount:string;active:boolean}|null;
   departmentId: string;
   department: string;
   departmentCode?: string | null;

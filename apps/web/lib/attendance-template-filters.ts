@@ -44,10 +44,18 @@ export const filterDefinition=(field:string)=>TEMPLATE_FILTER_FIELDS.find(v=>v.v
 export const filterOperators=(field:TemplateFilterField)=>filterDefinition(field)?.kind==="relativeDate"?[{value:"gte",label:"lớn hơn hoặc bằng"},{value:"lte",label:"nhỏ hơn hoặc bằng"},{value:"gt",label:"lớn hơn"},{value:"lt",label:"nhỏ hơn"},{value:"eq",label:"bằng"}]:filterDefinition(field)?.kind==="number"?[{value:"eq",label:"bằng"},{value:"gt",label:"lớn hơn"},{value:"gte",label:"lớn hơn hoặc bằng"},{value:"lt",label:"nhỏ hơn"},{value:"lte",label:"nhỏ hơn hoặc bằng"},{value:"between",label:"thuộc khoảng"},{value:"empty",label:"để trống"},{value:"notEmpty",label:"không trống"},{value:"neq",label:"khác"}]:[...(filterDefinition(field)?.kind==="date"?DATE_OPERATORS.filter(o=>o.value!=="any"):filterDefinition(field)?.kind==="text"?[{value:"contains",label:"chứa cụm từ"},{value:"notContains",label:"không chứa cụm từ"},{value:"eq",label:"bằng"},{value:"neq",label:"không bằng"}]:[{value:"in",label:"thuộc"},{value:"notIn",label:"không thuộc"}]),{value:"empty",label:"để trống"},{value:"notEmpty",label:"không trống"}];
 export const filterNeedsValue=(op:string)=>["in","notIn","all","contains","notContains","eq","neq","before","after","between","gt","gte","lt","lte"].includes(op);
 export const filterNumberValid=(s:string)=>/^-?(?:\d+(?:\.\d*)?|\.\d+)$/.test(s.trim())&&Number.isFinite(Number(s));
+// Compare validated plain decimal strings without rounding through Number.
+export function compareTemplateFilterNumbers(left:string,right:string):number{
+ const parts=(value:string)=>{const raw=value.trim(),negative=raw.startsWith("-"),[integer,fraction=""]=raw.replace(/^-/,"").split("."),whole=integer.replace(/^0+/,"")||"0",decimal=fraction.replace(/0+$/,"");return {negative:negative&&(whole!=="0"||Boolean(decimal)),whole,decimal};};
+ const a=parts(left),b=parts(right);if(a.negative!==b.negative)return a.negative?-1:1;
+ const scale=Math.max(a.decimal.length,b.decimal.length),af=a.decimal.padEnd(scale,"0"),bf=b.decimal.padEnd(scale,"0");
+ const order=a.whole.length!==b.whole.length?(a.whole.length<b.whole.length?-1:1):a.whole!==b.whole?(a.whole<b.whole?-1:1):af===bf?0:af<bf?-1:1;
+ return a.negative?-order:order;
+}
 export function filterNumberMatches(value:string|null,c:TemplateCondition){
  if(value==null||!filterNumberValid(value)||c.ids.length!==(c.operator==="between"?2:1)||!c.ids.every(filterNumberValid))return false;
- const n=Number(value),first=Number(c.ids[0]),last=Number(c.ids[1]);
- switch(c.operator){case "eq":return n===first;case "neq":return n!==first;case "gt":return n>first;case "gte":return n>=first;case "lt":return n<first;case "lte":return n<=first;case "between":return first<=last&&n>=first&&n<=last;default:return false;}
+ const first=compareTemplateFilterNumbers(value,c.ids[0]);
+ switch(c.operator){case "eq":return first===0;case "neq":return first!==0;case "gt":return first>0;case "gte":return first>=0;case "lt":return first<0;case "lte":return first<=0;case "between":return compareTemplateFilterNumbers(c.ids[0],c.ids[1])<=0&&first>=0&&compareTemplateFilterNumbers(value,c.ids[1])<=0;default:return false;}
 }
 export const filterValue=(person:TemplatePerson,field:TemplateFilterField)=>field==="department"?person.filterValues?.managedDepartment??person.department?.id??null:field==="position"||field==="jobTitle"?person[field]?.id??null:field==="id"||field==="code"||field==="fullName"?person[field]:person.filterValues?.[field]??null;
 export const filterValueLabel=(person:TemplatePerson,field:TemplateFilterField,value:string)=>{

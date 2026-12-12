@@ -28,6 +28,8 @@ export const TEMPLATE_HR_FILTER_FIELDS=[
  {value:"hrSyncCode",label:"Mã đồng bộ",kind:"text",hr:true},
  {value:"hrSkillCoefficient",label:"Hệ số tay nghề",kind:"number",hr:true},
  {value:"hrMinimumWageRegion",label:"Vùng áp dụng lương tối thiểu",kind:"catalog",hr:true},
+ {value:"hrMinimumWageAmount",label:"Lương tối thiểu vùng",kind:"number",hr:true},
+ {value:"hrDigitalContract",label:"Ký số",kind:"catalog",hr:true},
  {value:"hrGpsLocation",label:"Địa điểm chấm công GPS",kind:"catalog",hr:true},
  {value:"hrBloodPressure",label:"Huyết áp",kind:"text",hr:true},
  {value:"hrHeartRate",label:"Nhịp tim",kind:"text",hr:true},

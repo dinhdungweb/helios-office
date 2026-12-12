@@ -16,9 +16,9 @@ export type EmployeeCreateFormState = {
 const employeeCoreFields = new Set([
   "code", "fullName", "title", "positionId", "jobTitleId", "departmentId", "managerId",
   "startDate", "status", "employeeType", "officialStartDate", "avatarUrl", "attendanceCode",
-  "attendanceMode", "payrollTemplate", "standardWorkdays", "workEmail", "workPhone", "createAccount", "username",
+  "isDigitalContract", "minimumWageRegionId", "attendanceMode", "payrollTemplate", "standardWorkdays", "workEmail", "workPhone", "createAccount", "username",
   "initialPassword", "requirePasswordChange", "adminRole", "accountStatus",
-  "permissionGroupId", "sendInviteEmail"
+  "permissionGroupId", "sendInviteEmail", "customFieldsJson"
 ]);
 
 // PY-07: the salary groups, checked by the form and by the API (CreateSalaryProfileDto).
@@ -38,7 +38,7 @@ function readProfileData(formData: FormData, rows: (group: string) => Row[]) {
   const profileData: Record<string, unknown> = {};
 
   for (const [key, rawValue] of formData.entries()) {
-    if (key.startsWith("$ACTION_") || key === "salaryProfilesJson" || employeeCoreFields.has(key) || RECORD_FIELDS.has(key) || ROW_FIELD.test(key) || typeof rawValue !== "string") continue;
+    if (key.startsWith("$ACTION_") || key.startsWith("custom-") || key === "salaryProfilesJson" || employeeCoreFields.has(key) || RECORD_FIELDS.has(key) || ROW_FIELD.test(key) || typeof rawValue !== "string") continue;
     const value = rawValue.trim();
     if (!value || value === "none") continue;
 
@@ -57,7 +57,6 @@ function readProfileData(formData: FormData, rows: (group: string) => Row[]) {
     profileData[key] = formData.has(key);
   }
 
-  profileData.isDigitalContract = formData.has("isDigitalContract");
   // Not personal numbers: kept with the profile as they are.
   const party = rows("party");
   if (party.length) profileData.partyHistory = party;
@@ -191,6 +190,11 @@ export async function createEmployeeProfileAction(
     const accessToken = await getSessionAccessToken();
     documents = readDocuments(formData);
     const rows = readRows(formData);
+    const customFieldsJson=formData.get("customFieldsJson");
+    let customFields:unknown;
+    if(typeof customFieldsJson==="string"&&customFieldsJson){
+      try{customFields=JSON.parse(customFieldsJson);}catch{throw new Error("Dữ liệu trường tùy biến không hợp lệ.");}
+    }
     headers = new Headers({
       "Content-Type": "application/json"
     });
@@ -218,7 +222,10 @@ export async function createEmployeeProfileAction(
       attendanceMode: readOptionalString(formData, "attendanceMode"),
       payrollTemplate: readOptionalString(formData, "payrollTemplate"),
       standardWorkdays: readNumber(formData, "standardWorkdays"),
+      minimumWageRegionId:readOptionalString(formData,"minimumWageRegionId"),
+      isDigitalContract:formData.has("isDigitalContract"),
       profileData: readProfileData(formData, rows),
+      customFields,
       records: readRecords(formData, rows, readRequiredString(formData, "fullName")),
       salaryProfiles: readSalaryProfiles(formData),
       contract: readOptionalString(formData, "contractType") && readOptionalString(formData, "contractStartDate")

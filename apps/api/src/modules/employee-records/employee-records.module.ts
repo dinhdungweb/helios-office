@@ -1,3 +1,5 @@
+import {MinimumWageRegionsController} from "./minimum-wage-regions.controller";
+import {MinimumWageRegionsService} from "./minimum-wage-regions.service";
 import {EmployeeLabelsController} from "./employee-labels.controller";
 import {EmployeeLabelSelectionController} from "./employee-label-selection.controller";
 import {EmployeeLabelsService} from "./employee-labels.service";
@@ -14,8 +16,8 @@ import { ProfileDataImportService } from "./profile-data-import.service";
 // experience of an employee, with personal numbers encrypted (CORE-21).
 @Module({
   imports: [AuthModule, SalaryProfilesModule],
-  controllers: [EmployeeRecordsController,CertificateTypesController,EmployeeLabelsController,EmployeeLabelSelectionController],
-  providers: [EmployeeRecordsService, ProfileDataImportService,CertificateTypesService,EmployeeLabelsService],
+  controllers: [MinimumWageRegionsController,EmployeeRecordsController,CertificateTypesController,EmployeeLabelsController,EmployeeLabelSelectionController],
+  providers: [MinimumWageRegionsService,EmployeeRecordsService, ProfileDataImportService,CertificateTypesService,EmployeeLabelsService],
   exports: [EmployeeRecordsService, ProfileDataImportService]
 })
 export class EmployeeRecordsModule {}

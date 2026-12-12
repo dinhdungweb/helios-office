@@ -1,5 +1,6 @@
 "use client";
 
+import {MinimumWageRegionSelect} from "@/components/user/minimum-wage-region-select";
 import { useActionState, useEffect, useRef } from "react";
 import { FormDatePicker, FormSelect, type FormSelectOption } from "@/components/ui/form-controls";
 import { Button, FormField, FormInput, ModalDialog } from "@/components/ui/primitives";
@@ -195,6 +196,7 @@ export function EmployeeEditorDialog({
               placeholder="Chọn phân loại"
             />
           </FormField>
+          <FormField label="Vùng áp dụng lương tối thiểu"><MinimumWageRegionSelect name="minimumWageRegionId" defaultValue={employee.minimumWageRegionId??""} selectedName={employee.minimumWageRegion?.name}/></FormField>
           <FormField label="Ngày vào làm">
             <FormDatePicker name="startDate" placeholder="Chọn ngày vào làm" required defaultValue={toDateInputValue(employee.startDate)} />
           </FormField>

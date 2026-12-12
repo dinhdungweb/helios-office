@@ -38,7 +38,8 @@ export function TemplateConditions({people,value,onChange,label="Đối tượng
   const groups=value.length?value:[{conditions:[emptyCondition("department"),emptyCondition("position"),...(required?[emptyCondition("jobTitle")]:[])]}];
   const update=(i:number,conditions:TemplateCondition[])=>onChange(groups.map((group,index)=>index===i?{conditions}:group));
   const options=(field:TemplateCondition["field"])=>{
-    const catalog=field==="department"||field==="managedDepartment"?catalogs?.departments:field==="position"?catalogs?.positions:field==="jobTitle"?catalogs?.jobTitles:undefined;
+    if(field==="hrDigitalContract")return [{value:"0",label:"Không"},{value:"1",label:"Có"}];
+    const catalog=field==="department"||field==="managedDepartment"?catalogs?.departments:field==="position"?catalogs?.positions:field==="jobTitle"?catalogs?.jobTitles:field==="hrMinimumWageRegion"?catalogs?.minimumWageRegions:undefined;
     return catalog?catalog.map(reference=>({value:reference.id,label:reference.name})):field==="status"?Object.entries(FILTER_STATUS_LABELS).map(([value,label])=>({value,label})):Array.from(new Map(people.flatMap(p=>{const v=filterValue(p,field),values=Array.isArray(v)?v:v?[v]:[];return values.map(value=>[value,{value,label:filterValueLabel(p,field,value)}] as const);})).values()).sort((a,b)=>a.label.localeCompare(b.label,"vi"));
   };
   return <div className={css.conditionBuilder}><strong>{label}{required?" *":""}</strong><p className="sr-only">VÀ trong cùng nhóm · HOẶC giữa các nhóm.</p>

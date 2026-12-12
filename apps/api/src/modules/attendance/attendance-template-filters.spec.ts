@@ -1,4 +1,4 @@
-import {templateFilterWhere,validTemplateFilter,templateFilterDateRange,TEMPLATE_FILTER_FIELDS,type TemplateFilterCondition} from "./attendance-template-filters";
+import {templateFilterWhere,validTemplateFilter,templateFilterDateRange,templateFilterNumberMatches,TEMPLATE_FILTER_FIELDS,type TemplateFilterCondition} from "./attendance-template-filters";
 import {templateGroupWhere} from "./attendance-template-rules";
 
 describe("expanded attendance template filters",()=>{
@@ -56,6 +56,13 @@ describe("AT-26 Trial empty predicates",()=>{
 
 
 describe("AT-26 numeric personnel predicates",()=>{
+ it("does not throw when a valid empty or relative-date predicate reaches the number matcher",()=>{
+  expect(templateFilterNumberMatches("8",{field:"tenureYears",operator:"empty",ids:[]})).toBe(false);
+  expect(templateFilterNumberMatches("8",{field:"tenureYears",operator:"notEmpty",ids:[]})).toBe(false);
+  expect(templateFilterNumberMatches("8",{field:"startDate",operator:"current_month",ids:[]})).toBe(false);
+  expect(templateFilterNumberMatches("9007199254740993.25",{field:"tenureYears",operator:"eq",ids:["9007199254740993.24"]})).toBe(false);
+  expect(templateFilterNumberMatches(".1",{field:"tenureYears",operator:"eq",ids:["0.10"]})).toBe(true);
+ });
  it("compares numeric ranges and rejects incomplete, nonfinite and reversed values",()=>{
   const condition=(operator:TemplateFilterCondition["operator"],ids:string[])=>({field:"tenureYears",operator,ids}) as TemplateFilterCondition;
   expect(validTemplateFilter(condition("between",["2","10"]))).toBe(true);

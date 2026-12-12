@@ -20,7 +20,7 @@ test("attendance filter menu includes safe HR metadata and the appropriate opera
  const {customField,...builtins}=API_FIELDS;assert.equal(customField,"custom");
  assert.deepEqual(Object.fromEntries(TEMPLATE_FILTER_FIELDS.map(f=>[f.value,f.kind])),builtins);
  for(const field of TEMPLATE_FILTER_FIELDS) for(const operator of filterOperators(field.value)){
-   const ids=["empty","notEmpty"].includes(operator.value)?[]:field.kind==="catalog"?[field.value==="status"?"active":"sample"]:field.kind==="text"?["sample"]:field.kind==="relativeDate"?["startDate","-","0"]:field.kind==="number"?(operator.value==="between"?["2","10"]:["0.1"]):operator.value==="between"?["2026-12-01","2026-12-02"]:["eq","before","after"].includes(operator.value)?["2026-12-01"]:[];
+   const ids=["empty","notEmpty"].includes(operator.value)?[]:field.kind==="catalog"?[field.value==="status"?"active":field.value==="hrDigitalContract"?"0":"sample"]:field.kind==="text"?["sample"]:field.kind==="relativeDate"?["startDate","-","0"]:field.kind==="number"?(operator.value==="between"?["2","10"]:["0.1"]):operator.value==="between"?["2026-12-01","2026-12-02"]:["eq","before","after"].includes(operator.value)?["2026-12-01"]:[];
    assert.equal(validTemplateFilter({field:field.value,operator:operator.value,ids}),true,`${field.value}/${operator.value}`);
  }
  assert.deepEqual(filterOperators("status").map(o=>o.value),["in","notIn","empty","notEmpty"]);
@@ -156,4 +156,27 @@ test("ordinary department filters use primary ancestry and show catalog labels, 
  const legacy={id:"old",code:"OLD",fullName:"Old",department:{id:"child",name:"Kế toán"}};
  assert.equal(matchTemplateFilter(legacy,{field:"department",operator:"in",ids:["child"]}),true);
  assert.equal(filterValueLabel(legacy,"department","child"),"Kế toán");
+});
+
+test("numeric roster filters and API distinguish adjacent large catalog amounts without rounding",()=>{
+ const {templateFilterNumberMatches}=require("../../api/src/modules/attendance/attendance-template-filters.ts");
+ const {formatMinimumWageAmount}=require("./minimum-wage-format.ts");
+ const amount="9007199254740993.25",person={id:"money",code:"QA",fullName:"QA",filterValues:{hrMinimumWageAmount:amount}};
+ for(const [operator,ids,want] of [["eq",["9007199254740993.25"],true],["eq",["9007199254740993.24"],false],["gt",["9007199254740993.24"],true],["lt",["9007199254740993.26"],true],["between",["9007199254740993.24","9007199254740993.26"],true],["between",["9007199254740993.26","9007199254740993.24"],false]]){
+  const c={field:"hrMinimumWageAmount",operator,ids};assert.equal(matchTemplateFilter(person,c),want);assert.equal(templateFilterNumberMatches(amount,c),want);
+ }
+ assert.equal(rosterFilterResult([person],[{conditions:[{field:"hrMinimumWageAmount",operator:"between",ids:["9007199254740993.26","9007199254740993.24"]}]}]).ready,false);
+ for(const [left,right,want] of [["-0.00","0",true],["-.1","-0.10",true],["-9007199254740993.25","-9007199254740993.24",false],["0002.50","2.5",true]])assert.equal(matchTemplateFilter({...person,filterValues:{hrMinimumWageAmount:left}},{field:"hrMinimumWageAmount",operator:"eq",ids:[right]}),want);
+ assert.equal(formatMinimumWageAmount(amount),"₫9,007,199,254,740,993.25");
+});
+
+test("Ký số uses the two profile flag values and never treats Không as an empty value",()=>{
+ assert.equal(TEMPLATE_FILTER_FIELDS.find(field=>field.value==="hrDigitalContract")?.label,"Ký số");
+ for(const value of ["0","1"]){
+  const person={id:"qa",code:"QA",fullName:"QA",filterValues:{hrDigitalContract:value}};
+  for(const [operator,ids,want] of [["in",[value],true],["in",[value==="0"?"1":"0"],false],["notIn",[value],false],["in",["0","1"],true],["empty",[],false],["notEmpty",[],true]]){
+   const condition={field:"hrDigitalContract",operator,ids};assert.equal(validTemplateFilter(condition),true);assert.equal(matchTemplateFilter(person,condition),want);
+  }
+ }
+ for(const ids of [["true"],["false"],["2"],["0","forged"]])assert.equal(validTemplateFilter({field:"hrDigitalContract",operator:"in",ids}),false);
 });

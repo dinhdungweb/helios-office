@@ -1,0 +1,8 @@
+.fields { gap: var(--space-8); }
+.field { position: relative; display: grid; gap: var(--space-3); width: 550px; max-width: 100%; min-width: 0; margin-top: var(--space-2); }
+.field > label, .field[data-type="monthyear"] :global(.form-month-picker) > label { position: absolute; top: -8px; left: var(--space-6); z-index: 1; padding: 0 var(--space-2); background: var(--color-surface-muted); font-size: var(--font-size-sm); line-height: 16px; color: var(--color-text-secondary); }
+.field :global(.form-control), .field :global(.leave-control) { min-height: 48px; height: 48px; }
+.field[data-type="monthyear"] :global(.form-month-picker) { position: relative; gap: 0; }
+.field[data-type="monthyear"][data-required="true"] :global(.form-month-picker) > label::after { content: " *"; color: var(--color-danger); }
+.field:is([data-type="checkbox"],[data-type="radio"],[data-type="tableplus"],[data-type="editor"]) > label { position: static; padding: 0; background: transparent; }
+.field small { color: var(--color-text-secondary); }

@@ -2925,7 +2925,9 @@
 }
 
 .personnel-settings-nav section > div > a,
-.personnel-settings-nav section > div > span {
+.personnel-settings-nav section > div > span,
+.personnel-settings-nav section > div > details > summary,
+.personnel-settings-nav section > div > details > a {
   position: relative;
   display: flex;
   align-items: center;
@@ -2940,7 +2942,8 @@
 }
 
 .personnel-settings-nav section > div > a::before,
-.personnel-settings-nav section > div > span::before {
+.personnel-settings-nav section > div > span::before,
+.personnel-settings-nav section > div > details > summary::before {
   position: absolute;
   top: 0;
   left: -12px;
@@ -2954,6 +2957,8 @@
 
 .personnel-settings-nav a:hover,
 .personnel-settings-nav a:focus-visible,
+.personnel-settings-nav summary:hover,
+.personnel-settings-nav summary:focus-visible,
 .personnel-settings-nav a.is-current {
   background: var(--color-surface-strong);
 }
@@ -2961,6 +2966,23 @@
 .personnel-settings-nav a.is-current {
   color: var(--color-accent-primary);
   border-radius: 4px;
+}
+
+.personnel-settings-nav summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.personnel-settings-nav summary::-webkit-details-marker {
+  display: none;
+}
+
+.personnel-settings-nav details[open] > summary > svg {
+  transform: rotate(90deg);
+}
+
+.personnel-settings-nav section > div > details > a {
+  padding-left: var(--space-8);
 }
 
 .personnel-settings-nav h2 > .personnel-settings-group-link {

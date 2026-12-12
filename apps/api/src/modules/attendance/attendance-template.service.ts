@@ -134,8 +134,9 @@ export class AttendanceTemplateService {
     if(usesTemplateHrFilters(criteriaGroups)&&!filterFields.some(isTemplateHrField))throw new ForbiddenException("Điều kiện hồ sơ cần quyền đọc nhân sự trên toàn công ty.");
     if(criteriaGroups.some(group=>!group.conditions.length||group.conditions.some(condition=>{
       if(!validTemplateFilter(condition))return true;
-      if(TEMPLATE_FILTER_FIELDS[condition.field]!=="catalog"||condition.field==="status")return false;
+      if(TEMPLATE_FILTER_FIELDS[condition.field]!=="catalog"||condition.field==="status"||condition.field==="hrDigitalContract")return false;
       if(condition.field==="managedDepartment")return !allowed("department",condition.ids);
+      if(condition.field==="hrMinimumWageRegion")return !condition.ids.every(id=>catalogs?.minimumWageRegions.some(region=>region.id===id)||people.some(person=>{const values=person.filterValues.hrMinimumWageRegion;return Array.isArray(values)?values.includes(id):values===id;}));
       if(condition.field==="department"||condition.field==="position"||condition.field==="jobTitle")return !allowed(condition.field,condition.ids);
       // Catalog IDs must exist in the scoped options; text/date values are validated by their own operators.
       const field=condition.field as keyof (typeof people)[number]["filterValues"];

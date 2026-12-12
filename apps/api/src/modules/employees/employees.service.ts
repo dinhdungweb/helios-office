@@ -1,5 +1,8 @@
+import {validateEmployeeMinimumWageRegion,lockEmployeeMinimumWageRegion} from "./employee-minimum-wage-region";
 import {EMPLOYMENT_FACT_RELATIONS,employmentSnapshot} from "./employee-employment-facts";
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from "@nestjs/common";
+import {EmployeeFieldsService} from "../employee-fields/employee-fields.service";
+import type {AuthenticatedUser} from "../auth/auth.types";
 import { ConfigService } from "@nestjs/config";
 import { AccountLifecycleStatus, DepartmentStatus, JobCatalogStatus, Prisma } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
@@ -44,6 +47,7 @@ import type {
 const employeeInclude = {
   ...EMPLOYMENT_FACT_RELATIONS,
   labelAssignments: {select:{label:{select:{id:true,name:true,color:true,active:true}}},orderBy:{label:{sortOrder:"asc"}}},
+  minimumWageRegion:{select:{id:true,name:true,amount:true,active:true}},
   department: true,
   position: true,
   jobTitle: true,
@@ -77,7 +81,8 @@ const employeeListSelect = {
   id: true, code: true, fullName: true, title: true, status: true, startDate: true, officialStartDate: true,
   endDate: true, employeeType: true, avatarUrl: true, workEmail: true, workPhone: true, attendanceCode: true,
   attendanceMode: true, payrollTemplate: true, standardWorkdays: true, departmentId: true, positionId: true,
-  jobTitleId: true, managerId: true, createdAt: true,
+  jobTitleId: true, managerId: true, createdAt: true, minimumWageRegionId:true,
+  minimumWageRegion:{select:{id:true,name:true,amount:true,active:true}},
   department: { select: { name: true } },
   position: { select: { name: true } },
   jobTitle: { select: { name: true } },
@@ -121,7 +126,8 @@ export class EmployeesService {
     private readonly audit: AuditService,
     private readonly storage: ObjectStorageService,
     private readonly profileImport: ProfileDataImportService,
-    private readonly salaryProfiles: SalaryProfilesService
+    private readonly salaryProfiles: SalaryProfilesService,
+    @Optional() private readonly customFields?: EmployeeFieldsService
   ) {}
 
   async findAll(scope: ResolvedScope = COMPANY_SCOPE) {
@@ -284,13 +290,19 @@ export class EmployeesService {
     return this.storage.presignDownload(file.objectKey, file.fileName, file.mimeType, disposition);
   }
 
-  async create(dto: CreateEmployeeDto, actorId?: string, scope: ResolvedScope = COMPANY_SCOPE) {
+  async create(dto: CreateEmployeeDto, actorId?: string, scope: ResolvedScope = COMPANY_SCOPE, user?: AuthenticatedUser) {
     this.assertDepartmentInScope(scope, dto.departmentId);
 
     try {
+      await validateEmployeeMinimumWageRegion(this.prisma,dto.minimumWageRegionId);
       await this.assertEmployeeDepartment(dto.departmentId);
       await this.assertEmployeeManager(dto.managerId, undefined);
       const jobCatalog = await this.resolveEmployeeJobCatalog(dto);
+      if(dto.customFields){
+        if(!user||!this.customFields)throw new ForbiddenException("Không được phép nhập trường tùy biến khi tạo hồ sơ.");
+        // Validate before optional account provisioning and again under locks.
+        await this.customFields.prepareCreation(user,dto.departmentId,dto.customFields);
+      }
       // Personal numbers in profileData go to the encrypted record tables (Phase 4 task 6).
       const profileSplit = dto.profileData || dto.records ? splitFromRecords(dto.records, this.profileImport.split(dto.profileData ?? {})) : null;
       const provisionedAccount = dto.createAccount
@@ -298,6 +310,7 @@ export class EmployeesService {
         : null;
 
       const created = await this.prisma.$transaction(async (tx) => {
+        await lockEmployeeMinimumWageRegion(tx,dto.minimumWageRegionId);
         let userAccountId: string | undefined;
 
         if (dto.createAccount) {
@@ -356,12 +369,16 @@ export class EmployeesService {
             attendanceMode: dto.attendanceMode ?? null,
             payrollTemplate: dto.payrollTemplate ?? null,
             standardWorkdays: dto.standardWorkdays ?? null,
+            minimumWageRegionId:dto.minimumWageRegionId,
+            isDigitalContract:dto.isDigitalContract ?? (dto.profileData?.isDigitalContract === true),
             departmentId: dto.departmentId,
             managerId: dto.managerId,
             userAccountId
           },
           include: employeeInclude
         });
+
+        if(dto.customFields)await this.customFields!.createValues(tx,user!,employee.id,dto.departmentId,dto.customFields);
 
         const imported = profileSplit ? await this.profileImport.apply(tx, employee, profileSplit) : null;
         if (imported) {
@@ -501,11 +518,13 @@ export class EmployeesService {
       throw new BadRequestException("profileData không được chứa số giấy tờ, ngân hàng, người thân, học vấn, kinh nghiệm hay lương; dùng API hồ sơ /employees/:id/records.");
     }
 
+    await validateEmployeeMinimumWageRegion(this.prisma,dto.minimumWageRegionId,before.minimumWageRegionId);
     const jobCatalog = await this.resolveEmployeeJobCatalogForUpdate(before, dto);
 
     try {
       // HR-18: a change of department, position, title or manager is written to the work history.
       const employee = await this.prisma.$transaction(async (tx) => {
+        await lockEmployeeMinimumWageRegion(tx,dto.minimumWageRegionId,before.minimumWageRegionId,id);
         const updated = await tx.employee.update({
         where: { id },
         data: {
@@ -526,6 +545,8 @@ export class EmployeesService {
           attendanceMode: dto.attendanceMode,
           payrollTemplate: dto.payrollTemplate,
           standardWorkdays: dto.standardWorkdays,
+          minimumWageRegionId:dto.minimumWageRegionId,
+          isDigitalContract:dto.isDigitalContract,
           profileData: dto.profileData as Prisma.InputJsonValue | undefined,
           departmentId: dto.departmentId,
           managerId: dto.managerId

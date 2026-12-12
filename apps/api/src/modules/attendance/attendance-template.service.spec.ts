@@ -321,7 +321,7 @@ describe("AT-26 HR filter access at options, save and detail",()=>{
   scopes.grantsFor.mockResolvedValue([{key:"employees.department.manage",scope:"company"}] as never);
   const create=jest.fn().mockResolvedValue(fixture);prisma.$transaction.mockImplementation(async fn=>fn({...prisma,attendanceTemplate:{create},auditLog:{create:jest.fn()}}));
   const input={name:"QA",active:true,fromDay:1,toDay:31,endNextMonth:false,effectiveFrom:"2026-12-01",subjectMode:"criteria",matchMode:"and",employeeIds:[],departmentIds:[],positionIds:[],jobTitleIds:[],viewerIds:[],mealShiftFormula:"0",mealOvertimeFormula:"0",description:""};
-  for(const condition of [{field:"hrBirthDate",operator:"empty",ids:[]},{field:"currentDate",operator:"gte",ids:["hrBirthDate","+","0"]}]){
+  for(const condition of [{field:"hrBirthDate",operator:"empty",ids:[]},{field:"currentDate",operator:"gte",ids:["hrBirthDate","+","0"]},{field:"hrDigitalContract",operator:"in",ids:["0"]},{field:"hrDigitalContract",operator:"in",ids:["1"]}]){
    await service.create(user,{...input,criteriaGroups:[{conditions:[condition]}],hrFilters:false} as never);
    expect(create).toHaveBeenLastCalledWith(expect.objectContaining({data:expect.objectContaining({hrFilters:true})}));
   }

@@ -120,7 +120,8 @@ export async function updateEmployeeDirectoryAction(
       attendanceCode: readNullableString(formData, "attendanceCode"),
       attendanceMode: readNullableString(formData, "attendanceMode"),
       payrollTemplate: readNullableString(formData, "payrollTemplate"),
-      standardWorkdays: readNullableNumber(formData, "standardWorkdays")
+      standardWorkdays: readNullableNumber(formData, "standardWorkdays"),
+      minimumWageRegionId:formData.has("minimumWageRegionId")?readNullableString(formData,"minimumWageRegionId"):undefined
     };
 
     await mutationJson(`/employees/${employeeId}`, payload);

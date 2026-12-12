@@ -19,7 +19,7 @@ export class EmployeeLabelsService{
  constructor(private readonly prisma:PrismaService,private readonly scopes:DataScopeService,private readonly audit:AuditService){}
  private async canManage(user:AuthenticatedUser){return user.account?.adminRole==="system_admin"||Boolean(user.account?.id&&(await this.scopes.grantsFor(user.account.id,EMPLOYEE_MANAGE_KEYS)).some(grant=>grant.scope==="company"));}
  private async catalogWriter(user:AuthenticatedUser){if(!user.account||!await this.canManage(user))throw new ForbiddenException("Cần quyền quản lý hồ sơ toàn công ty để cấu hình nhãn.");}
- async list(user:AuthenticatedUser){return {items:await this.prisma.employeeLabel.findMany({select:labelSelect,orderBy:[{sortOrder:"asc"},{createdAt:"asc"},{id:"asc"}]}),canManage:await this.canManage(user)};}
+ async list(user:AuthenticatedUser){return {items:await this.prisma.employeeLabel.findMany({where:{deletedAt:null},select:labelSelect,orderBy:[{sortOrder:"asc"},{createdAt:"asc"},{id:"asc"}]}),canManage:await this.canManage(user)};}
  async create(user:AuthenticatedUser,dto:{name:string;color:string}){
   await this.catalogWriter(user);const data=normalizeEmployeeLabel(dto.name,dto.color);
   return this.prisma.$transaction(async tx=>{
@@ -34,7 +34,7 @@ export class EmployeeLabelsService{
   await this.catalogWriter(user);
   return this.prisma.$transaction(async tx=>{
    await tx.$queryRaw`SELECT pg_advisory_xact_lock(38382026)::text`;
-   const before=await tx.employeeLabel.findUnique({where:{id},select:labelSelect});if(!before)throw new NotFoundException("Không tìm thấy nhãn.");
+   const before=await tx.employeeLabel.findUnique({where:{id},select:{...labelSelect,deletedAt:true}});if(!before||before.deletedAt)throw new NotFoundException("Không tìm thấy nhãn.");
    if(before.version!==dto.version)throw new ConflictException("Nhãn đã thay đổi. Tải lại trước khi sửa.");
    const data=normalizeEmployeeLabel(dto.name??before.name,dto.color??before.color);
    if(await tx.employeeLabel.findFirst({where:{name:data.name,id:{not:id}}}))throw new ConflictException("Tên nhãn đã có.");
@@ -46,10 +46,29 @@ export class EmployeeLabelsService{
   await this.catalogWriter(user);
   return this.prisma.$transaction(async tx=>{
    await tx.$queryRaw`SELECT pg_advisory_xact_lock(38382026)::text`;
-   const rows=await tx.employeeLabel.findMany({select:{id:true,version:true}}),versions=new Map(rows.map(r=>[r.id,r.version]));
+   const rows=await tx.employeeLabel.findMany({where:{deletedAt:null},select:{id:true,version:true}}),versions=new Map(rows.map(r=>[r.id,r.version]));
    if(items.length!==rows.length||new Set(items.map(i=>i.id)).size!==items.length||items.some(i=>versions.get(i.id)!==i.version))throw new ConflictException("Danh mục đã thay đổi. Tải lại trước khi sắp xếp.");
    for(const [index,item] of items.entries())await tx.employeeLabel.update({where:{id:item.id,version:item.version},data:{sortOrder:index,version:{increment:1}}});
    await this.log(tx,user,"order","catalog",null,{ids:items.map(i=>i.id)});return {updated:true};
+  });
+ }
+ async remove(user:AuthenticatedUser,id:string,version:number){
+  await this.catalogWriter(user);
+  return this.prisma.$transaction(async tx=>{
+   // Same lock order as assign: catalog first, then employees. Deletion must
+   // invalidate editors that loaded the old selection, including empty sets.
+   await tx.$queryRaw`SELECT pg_advisory_xact_lock(38382026)::text`;
+   const before=await tx.employeeLabel.findFirst({where:{id,deletedAt:null},select:labelSelect});
+   if(!before)throw new NotFoundException("Không tìm thấy nhãn.");
+   if(before.version!==version)throw new ConflictException("Nhãn đã thay đổi. Tải lại trước khi xóa.");
+   const links=await tx.employeeLabelAssignment.findMany({where:{labelId:id},select:{employeeId:true},orderBy:{employeeId:"asc"}});
+   const employees=[...new Set(links.map(link=>link.employeeId))];
+   if(employees.length)await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Employee" WHERE "id" IN (${Prisma.join(employees)}) ORDER BY "id" FOR UPDATE`);
+   await tx.employeeLabelAssignment.deleteMany({where:{labelId:id}});
+   for(const employeeId of employees)await tx.employeeLabelSelection.upsert({where:{employeeId},create:{employeeId,version:1},update:{version:{increment:1}}});
+   await tx.employeeLabel.update({where:{id,version},data:{active:false,deletedAt:new Date(),version:{increment:1}}});
+   await this.log(tx,user,"delete",id,before,{deleted:true,affectedEmployees:employees.length});
+   return {id,deleted:true,affectedEmployees:employees.length};
   });
  }
  private async access(user:AuthenticatedUser,id:string,write=false){
@@ -68,11 +87,12 @@ export class EmployeeLabelsService{
  async assign(user:AuthenticatedUser,id:string,dto:{version:number;labelIds:string[]}){
   await this.access(user,id,true);
   return this.prisma.$transaction(async tx=>{
+   await tx.$queryRaw`SELECT pg_advisory_xact_lock(38382026)::text`;
    await tx.$queryRaw`SELECT "id" FROM "Employee" WHERE "id"=${id} FOR UPDATE`;
    const state=await tx.employeeLabelSelection.findUnique({where:{employeeId:id}});
    if((state?.version??0)!==dto.version)throw new ConflictException("Nhãn nhân sự đã thay đổi. Tải lại trước khi lưu.");
    const before=await tx.employeeLabelAssignment.findMany({where:{employeeId:id},select:{labelId:true}}),old=new Set(before.map(r=>r.labelId));
-   const ids=[...new Set(dto.labelIds)],labels=await tx.employeeLabel.findMany({where:{id:{in:ids}},select:{id:true,active:true}});
+   const ids=[...new Set(dto.labelIds)],labels=await tx.employeeLabel.findMany({where:{id:{in:ids},deletedAt:null},select:{id:true,active:true}});
    if(labels.length!==ids.length||labels.some(row=>!row.active&&!old.has(row.id)))throw new BadRequestException("Nhãn không tồn tại hoặc đã ngừng sử dụng.");
    await tx.employeeLabelAssignment.deleteMany({where:{employeeId:id,labelId:{notIn:ids}}});
    await tx.employeeLabelAssignment.createMany({data:ids.filter(labelId=>!old.has(labelId)).map(labelId=>({employeeId:id,labelId,createdById:user.account!.id})),skipDuplicates:true});

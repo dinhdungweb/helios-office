@@ -1,0 +1,5 @@
+.field{position:relative;min-width:0}
+.field:has(.clear) :global(.leave-control){padding-right:64px}
+.clear{position:absolute;right:30px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:24px;height:24px;padding:0;border:0;background:transparent;color:var(--color-text-secondary);cursor:pointer;border-radius:var(--radius-xs)}
+.clear:hover{background:var(--color-surface-strong)}
+.clear:focus-visible{outline:2px solid var(--color-accent-primary);outline-offset:2px}

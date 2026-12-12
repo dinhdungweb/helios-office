@@ -1,5 +1,5 @@
 import {isEmployeeBuiltinFilterRef} from "../employee-fields/employee-builtin-filters";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { companyDay } from "../approvals/engine/company-day";
 import {TEMPLATE_HR_FILTERS,isTemplateHrField,type TemplateHrField} from "./attendance-template-hr-filters";
 
@@ -26,9 +26,9 @@ const dayAdd=(s:string,n:number)=>dateIso(new Date(Date.parse(`${s}T00:00:00Z`)+
 const dateValid=(s:string)=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&s>="1900-01-01"&&s<="2199-12-31"&&Number.isFinite(Date.parse(s))&&dateIso(new Date(s))===s;
 export const templateFilterNumberValid=(s:string)=>/^-?(?:\d+(?:\.\d*)?|\.\d+)$/.test(s.trim())&&Number.isFinite(Number(s));
 export function templateFilterNumberMatches(raw:string|null|undefined,c:TemplateFilterCondition){
-  if(raw==null||!templateFilterNumberValid(raw)||!validTemplateFilter(c))return false;
-  const n=Number(raw),first=Number(c.ids[0]),last=Number(c.ids[1]);
-  switch(c.operator){case "eq":return n===first;case "neq":return n!==first;case "gt":return n>first;case "gte":return n>=first;case "lt":return n<first;case "lte":return n<=first;case "between":return n>=first&&n<=last;default:return false;}
+  if(raw==null||!templateFilterNumberValid(raw)||!validTemplateFilter(c)||!(NUMBER_OPS as readonly string[]).includes(c.operator))return false;
+  const n=new Prisma.Decimal(raw.trim()),first=new Prisma.Decimal(c.ids[0].trim());
+  switch(c.operator){case "eq":return n.eq(first);case "neq":return !n.eq(first);case "gt":return n.gt(first);case "gte":return n.gte(first);case "lt":return n.lt(first);case "lte":return n.lte(first);case "between":return n.gte(first)&&n.lte(new Prisma.Decimal(c.ids[1].trim()));default:return false;}
 }
 export function validTemplateFilter(raw:unknown):raw is TemplateFilterCondition {
   if(!raw||typeof raw!=="object")return false;
@@ -41,9 +41,9 @@ export function validTemplateFilter(raw:unknown):raw is TemplateFilterCondition 
   if(kind==="custom")return customRef(c.ids[0]??"")&&([...EMPTY_OPS,...DATE_RELATIVE_OPS].includes(c.operator as typeof DATE_RELATIVE_OPS[number])?c.ids.length===1:TEMPLATE_FILTER_OPERATORS.includes(c.operator)&&c.ids.length>1);
   if(kind==="relativeDate")return ["gte","lte","gt","lt","eq"].includes(c.operator)&&c.ids.length===3&&(Object.hasOwn(TEMPLATE_FILTER_FIELDS,c.ids[0])&&TEMPLATE_FILTER_FIELDS[c.ids[0] as TemplateFilterField]==="date"||c.ids[0].startsWith("custom:")&&customRef(c.ids[0].slice(7)))&&["+","-"].includes(c.ids[1])&&/^\d+$/.test(c.ids[2])&&Number(c.ids[2])<=36500;
   if((EMPTY_OPS as readonly string[]).includes(c.operator))return c.ids.length===0;
-  if(kind==="catalog")return (CATALOG_OPS as readonly string[]).includes(c.operator)&&c.ids.length>0&&(c.field!=="status"||c.ids.every(id=>(TEMPLATE_FILTER_STATUSES as readonly string[]).includes(id)));
+  if(kind==="catalog")return (CATALOG_OPS as readonly string[]).includes(c.operator)&&c.ids.length>0&&(c.field!=="status"||c.ids.every(id=>(TEMPLATE_FILTER_STATUSES as readonly string[]).includes(id)))&&(c.field!=="hrDigitalContract"||c.ids.every(id=>id==="0"||id==="1"));
   if(kind==="text")return (TEXT_OPS as readonly string[]).includes(c.operator)&&c.ids.length===1;
-  if(kind==="number")return (NUMBER_OPS as readonly string[]).includes(c.operator)&&c.ids.length===(c.operator==="between"?2:1)&&c.ids.every(templateFilterNumberValid)&&(c.operator!=="between"||Number(c.ids[0])<=Number(c.ids[1]));
+  if(kind==="number")return (NUMBER_OPS as readonly string[]).includes(c.operator)&&c.ids.length===(c.operator==="between"?2:1)&&c.ids.every(templateFilterNumberValid)&&(c.operator!=="between"||new Prisma.Decimal(c.ids[0].trim()).lte(new Prisma.Decimal(c.ids[1].trim())));
   if((DATE_RELATIVE_OPS as readonly string[]).includes(c.operator))return c.ids.length===0;
   return (DATE_VALUE_OPS as readonly string[]).includes(c.operator)&&c.ids.length===(c.operator==="between"?2:1)&&c.ids.every(dateValid)&&(c.operator!=="between"||c.ids[0]<=c.ids[1]);
 }

@@ -18,7 +18,7 @@ const generalItems = [
 ] as const;
 
 const objectItems = [
-  { key: "profile", label: "Hồ sơ nhân sự" },
+  { key: "profile", label: "Hồ sơ nhân sự",children:[{key:"minimum-wage-regions",label:"Lương tối thiểu vùng",href:"/admin/settings/minimum-wage-regions"}] },
   { key: "contract-templates", label: "Hợp đồng lao động", href: "/apps/personnel-contract-contract/templates" },
   { key: "decision", label: "Quyết định" }
 ] as const;
@@ -137,7 +137,7 @@ export function PersonnelSettingsMobileNavigation({ activeItem, backHref }: { ac
                   <CaretDown size={16} weight="duotone" aria-hidden="true" />
                 </h2>
                 <div>
-                  {objectItems.map((item) => "href" in item ? (
+                  {objectItems.map((item) => "children" in item ? (<details key={item.key} open={activeItem==="minimum-wage-regions"}><summary className="has-caret">{item.label}<CaretRight size={15} weight="duotone" aria-hidden="true"/></summary>{item.children.map(child=><a key={child.key} href={child.href} className={activeItem===child.key?"is-current":undefined} aria-current={activeItem===child.key?"page":undefined}>{child.label}</a>)}</details>) : "href" in item ? (
                     <a className={activeItem === item.key ? "is-current" : undefined} key={item.key} href={item.href}
                       aria-current={activeItem === item.key ? "page" : undefined}>{item.label}</a>
                   ) : (
