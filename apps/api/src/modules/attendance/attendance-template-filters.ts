@@ -8,7 +8,7 @@ const HR_FILTER_KINDS=Object.fromEntries(Object.entries(TEMPLATE_HR_FILTERS).map
 // Only attendance-relevant, non-secret fields with an actual HR data source.
 export const TEMPLATE_FILTER_FIELDS = {
   ...HR_FILTER_KINDS,customField:"custom",currentDate:"relativeDate",
-  id:"text",code:"text",attendanceCode:"text",fullName:"text",department:"catalog",businessUnit:"catalog",departmentType:"catalog",position:"catalog",jobTitle:"catalog",jobLevel:"catalog",manager:"catalog",status:"catalog",employeeType:"catalog",startDate:"date",workStartDate:"date",tenureYears:"number",officialStartDate:"date",endDate:"date",createdAt:"date",updatedAt:"date",secondaryDepartment:"catalog",secondaryPosition:"catalog",contractType:"catalog",contractName:"catalog",workMode:"catalog",workplace:"catalog",accountId:"text",accountCreatedAt:"date"
+  id:"text",code:"text",attendanceCode:"text",fullName:"text",department:"catalog",managedDepartment:"catalog",businessUnit:"catalog",departmentType:"catalog",position:"catalog",jobTitle:"catalog",jobLevel:"catalog",manager:"catalog",status:"catalog",employeeType:"catalog",startDate:"date",workStartDate:"date",tenureYears:"number",officialStartDate:"date",endDate:"date",createdAt:"date",updatedAt:"date",secondaryDepartment:"catalog",secondaryPosition:"catalog",contractType:"catalog",contractName:"catalog",workMode:"catalog",workplace:"catalog",accountId:"text",accountCreatedAt:"date"
 } as const;
 export type TemplateFilterField=keyof typeof TEMPLATE_FILTER_FIELDS;
 const EMPTY_OPS=["empty","notEmpty"] as const;
@@ -70,7 +70,7 @@ export function templateFilterDateRange(condition:TemplateFilterCondition,today=
 export function templateFilterWhere(c:TemplateFilterCondition,period?:{from:string;to:string}):Prisma.EmployeeWhereInput {
   const field=c.field==="workStartDate"?"startDate":c.field,kind=TEMPLATE_FILTER_FIELDS[field];
   // These need effective contract/role/account facts. A caller without that context fails closed.
-  if(isTemplateHrField(field)||field==="currentDate"||field==="customField"||["secondaryDepartment","secondaryPosition","contractType","contractName","workMode","workplace","accountId","accountCreatedAt","tenureYears"].includes(field))return {id:{in:[]}};
+  if(isTemplateHrField(field)||field==="currentDate"||field==="customField"||["managedDepartment","secondaryDepartment","secondaryPosition","contractType","contractName","workMode","workplace","accountId","accountCreatedAt","tenureYears"].includes(field))return {id:{in:[]}};
   if(c.operator==="empty"||c.operator==="notEmpty"){const empty=templateFilterEmptyWhere(field);return c.operator==="empty"?empty:{NOT:empty};}
   if(kind==="date"){
     const {from,to}=templateFilterDateRange(c);

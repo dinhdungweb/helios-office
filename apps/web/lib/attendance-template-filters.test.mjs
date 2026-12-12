@@ -5,6 +5,14 @@ const require=createRequire(import.meta.url);
 require("ts-node").register({transpileOnly:true,skipProject:true,compilerOptions:{module:"CommonJS",moduleResolution:"node"}});
 const {TEMPLATE_FILTER_FIELDS,matchTemplateFilter,filterOperators}=require("./attendance-template-filters.ts");
 const {TEMPLATE_FILTER_FIELDS:API_FIELDS,validTemplateFilter}=require("../../api/src/modules/attendance/attendance-template-filters.ts");
+test("managed departments use organizational membership without account or manager requirements",()=>{
+ const person={id:"qa",code:"QA",fullName:"QA",department:{id:"child",name:"Kế toán"},filterValues:{managedDepartment:["child","root"]}};
+ assert.equal(TEMPLATE_FILTER_FIELDS.find(field=>field.value==="managedDepartment")?.label,"Phòng ban quản lý");
+ assert.equal(API_FIELDS.managedDepartment,"catalog");
+ for(const [operator,ids,want] of [["in",["root"],true],["in",["child"],true],["in",["other"],false],["notIn",["root"],false],["notIn",["other"],true],["empty",[],false],["notEmpty",[],true]]){
+  const condition={field:"managedDepartment",operator,ids};assert.equal(validTemplateFilter(condition),true);assert.equal(matchTemplateFilter(person,condition),want);
+ }
+});
 const person={id:"sample",code:"HL-002",fullName:"QA Nhân sự",department:{id:"d",name:"HCNS"},position:null,jobTitle:null,filterValues:{status:"active",startDate:"2023-09-01",attendanceCode:null,createdAt:"2026-12-09"}};
 const match=(field,operator,ids)=>matchTemplateFilter(person,{field,operator,ids},"2026-12-10");
 test("attendance filter menu includes safe HR metadata and the appropriate operators",()=>{

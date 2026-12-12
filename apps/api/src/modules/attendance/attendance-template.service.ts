@@ -135,6 +135,7 @@ export class AttendanceTemplateService {
     if(criteriaGroups.some(group=>!group.conditions.length||group.conditions.some(condition=>{
       if(!validTemplateFilter(condition))return true;
       if(TEMPLATE_FILTER_FIELDS[condition.field]!=="catalog"||condition.field==="status")return false;
+      if(condition.field==="managedDepartment")return !allowed("department",condition.ids);
       if(condition.field==="department"||condition.field==="position"||condition.field==="jobTitle")return !allowed(condition.field,condition.ids);
       // Catalog IDs must exist in the scoped options; text/date values are validated by their own operators.
       const field=condition.field as keyof (typeof people)[number]["filterValues"];

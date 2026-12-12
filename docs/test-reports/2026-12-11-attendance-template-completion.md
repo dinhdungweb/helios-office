@@ -1,3 +1,13 @@
+## 12/12/2026 — AT-26 / AT-36: Phòng ban quản lý
+
+GitNexus staged12files/52symbols/101flows CRITICAL; compareoriginmain277files/2959symbols/396flows CRITICAL. Đã cảnh báo; các luồng có liên kết qua test double findMany, danh sách diff12file đúng phạm vi, không suy absence-of-edge là không ảnh hưởng.
+
+- Trial551: chọn đơn vị223 lấy69 người gồm các đơn vị con; đơn vị con635 lấy2 người thuộc chính đơn vị đó. Đơn vị QA7596 ban đầu không có ai→0; gán duy nhất QA13150 vào7596 qua form hồ sơ, giữ ngày vào01/01 và không tạo tài khoản, chọn quản lý7596→1. Do đó không suy từ trưởng phòng/quyền tài khoản. Không đổi cờ quản lý, giám sát hoặc quyền đơn vị. Đã Hủy mọi bản nháp551, roster đã lưu vẫn13148. QA13150 hiệnWORKING12, thuộc7596; cần khôi phục lúc dọn dữ liệu QA.
+- Helios thêm catalog theo đúng vị trí menu, dùng mô hình Department có sẵn; chỉ đọc chuỗi tổ tiên của các phòng ban ứng viên, chặn chu trình và không đọc đơn vị không liên quan. Lọc từ membership hiện tại, không yêu cầu tài khoản hoặc headId. Không migration/API route mới. ID không tồn tại bị chặn lúc lưu, danh mục có cả đơn vị chưa có nhân sự; quyền truy cập vẫn giao với phạm vi ứng viên.
+- API7ca preview/save/reopen/people/report đạt; kiểm tra quyền phòng ban và không cần quyền lương/Sensitive. Tính lại chỉ syntheticA13ngày; chốt100 rồi chuyển phòng ban bằng API thật: preview0, bảng công/báo cáo cá nhân đã chốt vẫn1; mở chốt0/self404, cuối phép thử khôi phục phòng ban và liên kết tài khoản. Chrome chọnroot→A+B2, chọnchild→A1, mở lại giữchild; Hủy giữ cấu hình cuối.
+- 1.414 unit/177 suites,62UI,types API/web,lint file sửa,APIbuild/webpackproduction đạt. 115E2E/18suites và audit strict0lỗi/0route ngoài backlog đạt. Chưa Safari/production, ba mục vẫnpartial. Hiện93/100nhãn; còn lương vị trí,4trường ký số,số tiền lương tối thiểu vùng,pháp nhân.
+- Điểm cần rà tiếp: Trial điều kiện Phòng ban thông thường chọn223 đồng thời với quản lý223 vẫn lấy69 gồm đơn vị con; Helios đường SQL phòng ban hiện lọc ID trực tiếp. Chưa thay hành vi này trong commit quản lý, cần xử lý đầy đủ cây đơn vị và kiêm nhiệm trước đóng AT26.
+
 ## 12/12/2026 — HR-39 / AT-26 / AT-36: lịch trạng thái và bộ lọc
 
 GitNexus trước commit: 40 file/257 symbol/9 luồng HIGH; so với origin/main 275 file/2.918 symbol/323 luồng CRITICAL. Đã thông báo; kết quả giới hạn danh sách không đồng nghĩa các đường gọi khác không tồn tại.

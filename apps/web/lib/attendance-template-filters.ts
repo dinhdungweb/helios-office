@@ -11,6 +11,7 @@ const definitions=[
   {value:"businessUnit",label:"Khối nghiệp vụ",kind:"catalog"},
   {value:"secondaryDepartment",label:"Phòng ban kiêm nhiệm",kind:"catalog"},
   {value:"secondaryPosition",label:"Vị trí kiêm nhiệm",kind:"catalog"},
+  {value:"managedDepartment",label:"Phòng ban quản lý",kind:"catalog"},
   {value:"position",label:"Vị trí",kind:"catalog"},
   {value:"jobTitle",label:"Chức vụ",kind:"catalog"},
   {value:"startDate",label:"Ngày vào",kind:"date"},
