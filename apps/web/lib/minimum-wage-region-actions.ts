@@ -16,6 +16,7 @@ async function request<T>(path:string,method="GET",body?:unknown):Promise<Result
 export async function getMinimumWageRegionsAction(){return request<{items:MinimumWageRegion[];canManage:boolean}>("/employee-minimum-wage-regions");}
 export async function createMinimumWageRegionsAction(items:{name:string;amount:string}[]){return request<{items:MinimumWageRegion[]}>("/employee-minimum-wage-regions","POST",{items});}
 export async function updateMinimumWageRegionAction(id:string,dto:{version:number;name?:string;amount?:string;active?:boolean}){return request<MinimumWageRegion>("/employee-minimum-wage-regions/"+encodeURIComponent(id),"PATCH",dto);}
+export async function deleteMinimumWageRegionAction(id:string,version:number){return request<{id:string}>("/employee-minimum-wage-regions/"+encodeURIComponent(id),"DELETE",{version});}
 export async function getMinimumWageRegionHistoryAction(id:string,query:MinimumWageRegionHistoryQuery){
  const params=new URLSearchParams(Object.entries(query).filter(([,value])=>value!==undefined).map(([key,value])=>[key,String(value)]));
  return request<MinimumWageRegionHistory>("/employee-minimum-wage-regions/"+encodeURIComponent(id)+"/history?"+params);

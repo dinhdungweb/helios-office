@@ -1,4 +1,4 @@
-import {Body,Controller,Get,Param,Patch,Post,Query,UseGuards} from "@nestjs/common";
+import {Body,Controller,Delete,Get,Param,Patch,Post,Query,UseGuards} from "@nestjs/common";
 import {Type} from "class-transformer";
 import {ArrayMaxSize,ArrayMinSize,IsArray,IsBoolean,IsIn,IsInt,IsOptional,IsString,Matches,Max,MaxLength,Min,MinLength,ValidateNested} from "class-validator";
 import {JwtAuthGuard} from "../auth/jwt-auth.guard";
@@ -17,6 +17,7 @@ class RegionInputDto{
  @IsString() @Matches(/^\d{1,18}(?:\.\d{1,2})?$/) amount!:string;
 }
 class RegionsCreateDto{@IsArray() @ArrayMinSize(1) @ArrayMaxSize(100) @ValidateNested({each:true}) @Type(()=>RegionInputDto) items!:RegionInputDto[];}
+class RegionDeleteDto{@IsInt() @Min(1) version!:number;}
 class RegionUpdateDto{
  @IsInt() @Min(1) version!:number;
  @IsOptional() @IsString() @MinLength(1) @MaxLength(200) name?:string;
@@ -30,4 +31,5 @@ export class MinimumWageRegionsController{
  @Get(":id/history") history(@CurrentUser() user:AuthenticatedUser,@Param("id") id:string,@Query() query:RegionHistoryDto){return this.regions.history(user,id,query);}
  @Post() create(@CurrentUser() user:AuthenticatedUser,@Body() dto:RegionsCreateDto){return this.regions.create(user,dto.items);}
  @Patch(":id") update(@CurrentUser() user:AuthenticatedUser,@Param("id") id:string,@Body() dto:RegionUpdateDto){return this.regions.update(user,id,dto);}
+ @Delete(":id") remove(@CurrentUser() user:AuthenticatedUser,@Param("id") id:string,@Body() dto:RegionDeleteDto){return this.regions.remove(user,id,dto.version);}
 }

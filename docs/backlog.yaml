@@ -634,7 +634,7 @@ modules:
         title: Danh mục lương tối thiểu vùng và nguồn vùng lương trong hồ sơ, bảng công
         phase: 9
         status: doing
-        api: ["GET /employee-minimum-wage-regions", "GET /employee-minimum-wage-regions/:id/history", "POST /employee-minimum-wage-regions", "PATCH /employee-minimum-wage-regions/:id"]
+        api: ["GET /employee-minimum-wage-regions", "GET /employee-minimum-wage-regions/:id/history", "POST /employee-minimum-wage-regions", "PATCH /employee-minimum-wage-regions/:id", "DELETE /employee-minimum-wage-regions/:id"]
         ui: [/admin/settings/minimum-wage-regions, /apps/personnel-profile-profile/add, /apps/personnel-profile-profile]
         depends: [HR-03, HR-04]
         note: "12/12 nguồn Trial đã kiểm chứng: bật tạm trường salary_area_id đang Không hoạt động, gán duy nhất QA13148 vùng11; bộlọc Lương tối thiểu vùng bằng3700000 lấy1, bằngID11 lấy0. Đã khôi phục hồsơ/vịtrí rỗng và cấu hình trường Không hoạt động. Danh mục tên/số tiền/trạng thái, form nhiều dòng700px đã quan sát; không hardcode mức lương thành mặc định pháp luật. Đã có DB/API/DTO/quyền/audit, chọn vùng trong hồ sơ và bộ lọc số tiền Decimal chính xác; QA API8toán tử/save/reopen/report/quyền/freeze/self đạt. Chưa nghiệm thu Safari UI mới; còn submenu trạng thái/nhân bản/lịch sử/xóa theo mẫu, không đóngitem."

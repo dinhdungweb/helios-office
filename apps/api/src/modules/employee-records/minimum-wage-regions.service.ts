@@ -60,4 +60,20 @@ export class MinimumWageRegionsService{
    await tx.auditLog.create({data:{...this.audit.contextFields(),actorId:user.account!.employeeId??null,action:"minimum_wage_region."+action,entityType:"EmployeeMinimumWageRegion",entityId:id,beforeValue:safe(before),afterValue:safe(row)}});return {...row,amount:row.amount.toString()};
   });
  }
+ async remove(user:AuthenticatedUser,id:string,version:number){
+  await this.writer(user);
+  return this.prisma.$transaction(async tx=>{
+   await tx.$queryRaw`SELECT pg_advisory_xact_lock(40402026)::text`;
+   // Assignment takes FOR SHARE on this row before validating its existence.
+   // Hold the exclusive lock until deletion/audit commit, including the usage check.
+   await tx.$queryRaw`SELECT "id" FROM "EmployeeMinimumWageRegion" WHERE "id"=${id} FOR UPDATE`;
+   const before=await tx.employeeMinimumWageRegion.findUnique({where:{id}});
+   if(!before)throw new NotFoundException("Không tìm thấy vùng lương.");
+   if(before.version!==version)throw new ConflictException("Vùng lương đã thay đổi. Tải lại trước khi xóa.");
+   if(await tx.employee.count({where:{minimumWageRegionId:id}}))throw new ConflictException("Vùng lương đang gắn với hồ sơ nhân sự. Bỏ chọn vùng trong các hồ sơ trước khi xóa.");
+   await tx.employeeMinimumWageRegion.delete({where:{id,version}});
+   await tx.auditLog.create({data:{...this.audit.contextFields(),actorId:user.account!.employeeId??null,action:"minimum_wage_region.delete",entityType:"EmployeeMinimumWageRegion",entityId:id,beforeValue:{name:before.name,amount:before.amount.toString(),active:before.active,version:before.version}}});
+   return {id};
+  });
+ }
 }

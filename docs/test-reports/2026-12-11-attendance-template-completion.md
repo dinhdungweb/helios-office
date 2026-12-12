@@ -1,3 +1,15 @@
+## FINAL QA HR-40 delete CSS PASS
+
+Ownweb3183 now **session82272** on originalbuildrootXazuoq again, finalwebpackPASS /tmp/at262736-wage-delete-final-build.log. Built separately while previousQAserving, minimalrestart/no upstreamerror observed. Safarireload finalpopup274×134/header46 matchesTrial, Escapeclosed andQA SafariwageA retained; copyalreadydeletedapproved/reloadgone. No furthercodependingUIQA. GitNexusfresh34832nodes92826edges1664flows. Newdeletechangesnotcommittedyet; e61a7a2HEAD/no push/prod. SourcePeople currently `/customizer/catalogs` empty/noform, parityDrafttemplatecatalog/noform, bothmarkedhandoff. NativeSafariown4catalog/noform,5source13148untouched. Noapproval/login/takeoverpending. Sourcecustomizeractualpath `/app/settings`→`/customizer`→`/customizer/object/fields?obj=app-model-personnel-profile-profile`, currently26custom+68system rendered; noLýdonghỉ/Lươngvịtrí/Phápnhân/cert3editable row, onlyKýsố. TùychỉnhbottomleftopensNAVcustomization notfieldsettings; closedXnoSave. Full3active continue, notcheckpointfinal.
+
+## 2026-12-12 — AT-26 / HR-40: xóa vùng lương và kiểm chứng thêm nguồn lương
+
+- Trial: popup xác nhận xóa274×134, header46, Đồngý/Hủybỏ28px. Mở chỉđọc trênVùngIV rồiHủy; không xóa dữliệugốc. Nguồn xóa vùngQA13 đã được phép và kiểm chứng ở bước trước.
+- Helios: DELETE có DTO version/JWT/companyHR, catalog advisory + row lock, chặn vùnggắn Employee, audit transaction giữ Decimalexact. API thực401/403/400/404/409/used409/race xóa trướcgánkhôngorphan đạt; fixture A vàquyềnHaianh đãkhôiphục. Unit9,typesAPI+web,lint0,auditstrict0,webpack đạt. HànhviTrialvùngđangdùng chưađượckiểmchứng;409làgiớihạnbảovệdữliệu,cònkhácbiệtcầnđốichiếu.
+- Safari: menuđúngthứtựSửa/Trạngthái/Xóa/Nhânbản/Lịchsử; Hủy/Escapekhôngxóa. Usercho phépxóa“QA Safari wage copy1212”; Đồngýbáothànhcông,reloadkhôngcòncopynày,vùngkhácgiữnguyên. Khôngcònyêucầuxácnhậnnàychờ. CSScuối134heightđangbuildlại, nghiệmthuđầutiên139height.
+- ĐínhchínhnguồnTrial: gross789123 đãlưu,nằmtrongkỳlươngthugọn; mởrộngmớithấy. ThêmP1=321987chỉQA13151. LIST551 codeQA13151lấy1; Lươngvịtríeqgross789123vàeqP1321987đềulấy0. HỦYbảnnháp551,khôngsửaroaster/côngthức. Chưa cóbằngchứngnốilươngvịtrívớigross/P1,min/maxvịtrí; khôngsuydiễnmapping.
+- HEAD e61a7a2 chỉcommitnộibộphầnđãkiểmchứng,trạngtháicácitemvẫnpartial/doing;chưapush/chưaproduction,còncácnguồnchưachứngminhvàluồngcấuhình/import.
+
 ## 12/12/2026 — nghiệm thu Safari bản CSS cuối và khôi phục truy cập QA
 
 - Safari bản style mới: ô tùy biến Tháng năm chỉ một nhãn, chọn12/2026 từ lịch được; ô ngày/tháng48px, rộng550px. Hủy nháp, không tạo thêm hồ sơ.

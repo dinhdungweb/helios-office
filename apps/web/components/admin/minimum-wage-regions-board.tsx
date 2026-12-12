@@ -4,8 +4,8 @@ import {createPortal} from "react-dom";
 import {FormField,FormInput,ModalDialog} from "@/components/ui/primitives";
 import {PayrollRowMenu,usePayrollRowMenu} from "@/components/payroll/payroll-row-menu";
 import {TemplateActionSubmenu} from "@/components/attendance/template-action-submenu";
-import {Check,Clock,Copy,PencilSimple,Plus,X} from "@/lib/icons";
-import {createMinimumWageRegionsAction,getMinimumWageRegionsAction,updateMinimumWageRegionAction,type MinimumWageRegion} from "@/lib/minimum-wage-region-actions";
+import {Check,Clock,Copy,PencilSimple,Plus,Trash,X} from "@/lib/icons";
+import {createMinimumWageRegionsAction,deleteMinimumWageRegionAction,getMinimumWageRegionsAction,updateMinimumWageRegionAction,type MinimumWageRegion} from "@/lib/minimum-wage-region-actions";
 import {formatMinimumWageAmount} from "@/lib/minimum-wage-format";
 import {MinimumWageRegionHistoryDialog} from "./minimum-wage-region-history";
 import css from "./minimum-wage-regions.module.css";
@@ -41,10 +41,12 @@ function RegionEditor({item,copyFrom,onClose,onSaved}:EditorProps){
 
 export function MinimumWageRegionsBoard(){
  const [data,setData]=useState<{items:MinimumWageRegion[];canManage:boolean}|null>(null);
+ const [deleting,setDeleting]=useState<MinimumWageRegion|null>(null),deleteDialog=useRef<HTMLDialogElement>(null);
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[editing,setEditing]=useState<Pick<EditorProps,"item"|"copyFrom">>(),[history,setHistory]=useState<MinimumWageRegion|null>(null),[selected,setSelected]=useState<Set<string>>(new Set()),[saving,startSaving]=useTransition();
  const menu=usePayrollRowMenu<MinimumWageRegion>();
  const load=async()=>{const result=await getMinimumWageRegionsAction();if(result.ok){setData(result.data);setError("");}else setError(result.error);};
  useEffect(()=>{let active=true;void getMinimumWageRegionsAction().then(result=>{if(!active)return;if(result.ok)setData(result.data);else setError(result.error);});return()=>{active=false;};},[]);
+ useEffect(()=>{const element=deleteDialog.current;if(deleting)element?.showModal();return()=>element?.close();},[deleting]);
  const setStatus=(row:MinimumWageRegion,active:boolean)=>{
   menu.close();startSaving(async()=>{
    const result=await updateMinimumWageRegionAction(row.id,{version:row.version,active});
@@ -67,10 +69,22 @@ export function MinimumWageRegionsBoard(){
   <PayrollRowMenu controller={menu} label="Thao tác vùng lương">{menu.menu&&<>
    <button type="button" onClick={()=>{setEditing({item:menu.menu!.row});menu.close();}}><PencilSimple size={16}/>Sửa</button>
    <TemplateActionSubmenu label="Trạng thái" Icon={Check}>{[true,false].map(active=><button type="button" key={String(active)} disabled={saving||menu.menu!.row.active===active} onClick={()=>setStatus(menu.menu!.row,active)}>{active?"Hoạt động":"Không hoạt động"}{menu.menu!.row.active===active&&<span><Check size={14}/></span>}</button>)}</TemplateActionSubmenu>
+   <button type="button" onClick={()=>{setDeleting(menu.menu!.row);menu.close();}}><Trash size={16}/>Xóa</button>
    <button type="button" onClick={()=>{setEditing({copyFrom:menu.menu!.row});menu.close();}}><Copy size={16}/>Nhân bản</button>
    <button type="button" onClick={()=>{setHistory(menu.menu!.row);menu.close();}}><Clock size={16}/>Lịch sử hoạt động</button>
   </>}</PayrollRowMenu>
   {editing!==undefined&&<RegionEditor {...editing} onClose={()=>setEditing(undefined)} onSaved={()=>{setEditing(undefined);setNotice("Cập nhật thành công.");void load();}}/>}
   {history&&<MinimumWageRegionHistoryDialog item={history} onClose={()=>setHistory(null)}/>}
+  {deleting&&createPortal(<ModalDialog ref={deleteDialog} title="Xác nhận" className={css.deleteDialog} aria-describedby="minimum-wage-delete-message" onCloseRequest={()=>{if(!saving)setDeleting(null);}} onCancel={event=>{event.preventDefault();if(!saving)setDeleting(null);}}>
+   <form onSubmit={event=>{event.preventDefault();startSaving(async()=>{
+    const result=await deleteMinimumWageRegionAction(deleting.id,deleting.version);
+    setDeleting(null);await load();
+    if(!result.ok){setError(result.error);return;}
+    setSelected(previous=>{const next=new Set(previous);next.delete(deleting.id);return next;});setNotice("Xóa thành công.");
+   });}}>
+    <p id="minimum-wage-delete-message">Bạn có chắc muốn xóa bản ghi này</p>
+    <div><button className="primary-button" disabled={saving}>{saving?"Đang xóa…":"Đồng ý"}</button><button type="button" className="secondary-button" autoFocus disabled={saving} onClick={()=>setDeleting(null)}>Hủy bỏ</button></div>
+   </form>
+  </ModalDialog>,document.body)}
  </section>;
 }
