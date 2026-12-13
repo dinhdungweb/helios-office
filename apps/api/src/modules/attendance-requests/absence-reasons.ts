@@ -36,7 +36,7 @@ export async function validateAbsenceReasons(tx:Tx,employeeId:string,rows:Row[],
   if(!rows.some(row=>row.reasonId))return [];
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${"absence-limit:"+employeeId},0))`;
   const choices=await absenceChoices(tx,employeeId);
-  const checked=new Set<string>();
+  const usage = new Map<string, number>();
   for(const row of rows){
     if(!row.reasonId)continue;
     const choice=choices.find(item=>item.id===row.reasonId);
@@ -45,16 +45,30 @@ export async function validateAbsenceReasons(tx:Tx,employeeId:string,rows:Row[],
     if(!choice.maximum)continue;
     const [from,until]=absencePeriod(row.date,choice.period);
     const key=choice.id+":"+from;
-    if(checked.has(key))continue;
-    checked.add(key);
-    const existing=await tx.request.findMany({where:{
-      requesterId:employeeId,type:"absence",status:{in:["pending","approved"]},
-      ...(ignore?{id:{not:ignore}}:{}),fromDate:{lt:dbDate(until)},toDate:{gte:dbDate(from)}
-    },select:{payload:true}});
-    // Trial labels this limit "Số lượng đơn tối đa". One request counts once per period.
-    const count=existing.filter(item=>(item.payload as {ranges?:Row[]})?.ranges?.some(
-      range=>range.reasonId===choice.id&&range.date>=from&&range.date<until)).length;
-    if(count>=choice.maximum)throw new BadRequestException("Đã vượt số lượng đơn tối đa cho lý do “"+choice.name+"”.");
+    // Trial 339 counts each interval, even on the same day in a single request.
+    let count = usage.get(key);
+    if (count === undefined) {
+      const existing = await tx.request.findMany({
+        where: {
+          requesterId: employeeId, type: "absence", status: { in: ["pending", "approved"] },
+          ...(ignore ? { id: { not: ignore } } : {}),
+          fromDate: { lt: dbDate(until) }, toDate: { gte: dbDate(from) }
+        },
+        select: { payload: true }
+      });
+      count = 0;
+      for (const item of existing) {
+        const ranges = (item.payload as { ranges?: Row[] })?.ranges ?? [];
+        for (const range of ranges) {
+          if (range.reasonId === choice.id && range.date >= from && range.date < until) count++;
+        }
+      }
+    }
+    if (count >= choice.maximum) {
+      const unit = choice.period === "week" ? "tuần" : choice.period === "year" ? "năm" : "tháng";
+      throw new BadRequestException(`Vượt quá số lần vắng mặt (${choice.maximum} lần/${unit}) — ${choice.name}`);
+    }
+    usage.set(key, count + 1);
   }
   return choices;
 }

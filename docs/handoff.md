@@ -1,6 +1,10 @@
+## 13/12/2026 — AT-26, AT-27 và LV-17 sau đăng nhập production
+
+Chrome kiểm tra bản 9b58c45. Thứ tự 100 trường chung, 8 toán tử Lương vị trí, chế độ Đối tượng, 13 cột lý do và 110 ô từ khóa trùng mẫu. Không ghi production. [Đơn thử Trial 339 và kết quả QA](test-reports/2026-12-13-at26-at27-month.md) xác nhận giới hạn theo từng khoảng cùng lý do trong kỳ. Đã sửa và kiểm tra sau khi tái hiện lỗi. Giữ partial cho đối chứng dương bộ lọc lương, pháp nhân, chứng thư, cờ phạt và chuyển quỹ liên năm.
+
 ## 13/12/2026 — AT-26, AT-27 và LV-17
 
-Chrome cùng hồ sơ đã so sánh mẫu 554, từ khóa tháng, báo cáo sau chốt, danh mục và đơn vắng nhiều dòng. Đã thử nội dung 65 ô, thứ tự 127 mã chung, tính lại 100%, 6 kết quả khớp, lưu mã hóa, kiểm tra phiên bản và lịch sử. Chi tiết và giới hạn còn lại trong [báo cáo](test-reports/2026-12-13-at26-at27-month.md). Giữ partial cho AT-26 và AT-27. Cần đối chứng dương bộ lọc lương, pháp nhân và chữ ký, phạt vắng, quỹ liên năm và hạn mức nhiều dòng trên Trial. Không yêu cầu Safari.
+Chrome cùng hồ sơ đã so sánh mẫu 554, từ khóa tháng, báo cáo sau chốt, danh mục và đơn vắng nhiều dòng. Đã thử nội dung 65 ô, thứ tự 127 mã chung, tính lại 100%, 6 kết quả khớp, lưu mã hóa, kiểm tra phiên bản và lịch sử. Chi tiết và giới hạn còn lại trong [báo cáo](test-reports/2026-12-13-at26-at27-month.md). Giữ partial cho AT-26 và AT-27. Cần đối chứng dương bộ lọc lương, pháp nhân và chữ ký, phạt vắng và quỹ liên năm trên Trial. Không yêu cầu Safari.
 
 ## 13/12/2026 — AT-27, AT-26 và AT-36 sau bản 0e87902
 
