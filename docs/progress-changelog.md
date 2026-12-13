@@ -1,3 +1,9 @@
+## 13/12/2026 — AT-26, ngày ký hợp đồng chính thức trong Danh sách
+
+Trial 7312 và Chrome QA cùng hồ sơ khớp 1, 0, 1 khi lọc ngày 01/10, 02/10 rồi 01/10 trên hồ sơ có hợp đồng chính thức để trống ngày ký. Hai kiểm thử tái hiện lỗi đã qua sau sửa. Kiểm tra cả API options, điều kiện PostgreSQL, chốt và mở chốt. Giữ ngày hồ sơ nếu đã có. Xem [biên bản 560](test-reports/2026-12-13-at26-at27-trial560.md). Còn thiếu đối chứng dương pháp nhân, lương vị trí, chữ ký trên hồ sơ thử và tài khoản Trial thứ hai.
+
+Production sau a0c96e4 hiển thị F297GS3sKAtERHqCpRKDb. Ghi nhận 502 trang đăng nhập và worker tạm ngừng lúc 22:38:21. Ba lần kiểm tra từ 22:38:46 đến 22:39:12 đều đạt, 4 API ẩn danh bị chặn. GitHub Actions báo khóa thanh toán. Đã chạy lại chuỗi kiểm tra CI bằng bản sao sạch trên Node 22, cấu hình mẫu, npm ci, Prisma, kiểm tra kiểu, lint 84 cảnh báo 0 lỗi, test, audit strict và build. Tổng 1.835 ca trước sửa lọc ngày, 1.837 ca sau sửa đều đạt.
+
 ## 13/12/2026 — AT-26 và AT-27, đối chiếu quỹ phép, phụ cấp và hợp đồng
 
 Bản b1f92f3 chuyển sang KUMmmg-y5UkdzWaksMYhc. Trang đăng nhập trả 502 và worker tạm ngừng tại lần đo 22:15:58. Từ 22:16:23 đến 22:16:49 ba lần kiểm tra đều đạt, DB, Redis và worker hoạt động, bốn API từ chối truy cập ẩn danh.

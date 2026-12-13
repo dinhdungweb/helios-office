@@ -130,3 +130,33 @@ it("respects legacy boolean contract flags only for rows without an explicit ove
  const facts=await loadTemplateFilterFacts(prisma as never,undefined,"2026-12-13",true);
  expect([...facts.values()].map(row=>row.values.hrDigitalContract)).toEqual(["1","0","0","0"]);
 });
+
+describe("AT-26 Trial 560 — official contract date",()=>{
+ const active={...person.contracts[0],startDate:new Date("2026-10-01"),signedDate:null,contractType:{name:"Chính thức",isProbation:false}};
+ const rows=[
+  {...person,id:"effective",contracts:[active]},
+  {...person,id:"signed",contracts:[{...active,signedDate:new Date("2026-09-28")}]},
+  {...person,id:"profile",officialStartDate:new Date("2025-03-04"),contracts:[active]},
+  {...person,id:"probation",contracts:[{...active,contractType:{name:"Thử việc",isProbation:true}}]},
+  {...person,id:"none",contracts:[]}
+ ];
+ it("uses the effective day only for an unsigned official contract without a profile date",async()=>{
+  const prisma=fixture();
+  prisma.employee.findMany.mockResolvedValue(rows as never);
+  const facts=await loadTemplateFilterFacts(prisma as never,rows.map(row=>row.id),"2026-12-13");
+  expect([...facts.values()].map(row=>row.values.officialStartDate)).toEqual(["2026-10-01","2026-09-28","2025-03-04",null,null]);
+  expect(prisma.employee.findMany.mock.calls[0][0].select.contracts.select).toMatchObject({
+   startDate:true,signedDate:true,contractType:{select:{isProbation:true}}
+  });
+ });
+ it("keeps the viewer's candidate scope when matching the same dates as the picker",async()=>{
+  const prisma=fixture();
+  prisma.employee.findMany.mockResolvedValue(rows.slice(0,1) as never);
+  for(const [date,ids] of [["2026-10-01",["effective"]],["2026-10-02",[]],["2026-10-01",["effective"]]] as const){
+   const where=await loadTemplateSubjects(prisma as never,{subjectMode:"criteria",matchMode:"and",employeeIds:[],departmentIds:[],positionIds:[],jobTitleIds:[],
+    criteriaGroups:[{conditions:[{field:"officialStartDate",operator:"eq",ids:[date]}]}]},"2026-12-01","2026-12-31",["effective"]);
+   expect(where).toEqual({OR:[{AND:[{id:{in:ids}}]}]});
+   expect(prisma.employee.findMany).toHaveBeenLastCalledWith(expect.objectContaining({where:{id:{in:["effective"]}}}));
+  }
+ });
+});

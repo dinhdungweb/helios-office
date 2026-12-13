@@ -13,7 +13,7 @@ import {templateFilterWhere,validTemplateFilter,templateFilterDateRange,template
 import {isTemplateHrField,templateHrFilterValues,usesTemplateHrFilters} from "./attendance-template-hr-filters";
 import {completedProfileMonths} from "./attendance-profile-calendar";
 
-export const TEMPLATE_FACT_FIELDS=["status","managedDepartment","secondaryDepartment","secondaryPosition","contractType","contractName","workMode","workplace","accountId","accountCreatedAt","tenureYears","currentDate"] as const;
+export const TEMPLATE_FACT_FIELDS=["status","officialStartDate","managedDepartment","secondaryDepartment","secondaryPosition","contractType","contractName","workMode","workplace","accountId","accountCreatedAt","tenureYears","currentDate"] as const;
 export type TemplateFilterFacts={values:Partial<Record<TemplateFilterField,string|string[]|null>>;labels:Partial<Record<TemplateFilterField,string|Record<string,string>>>};
 const isFact=(field:string)=>(TEMPLATE_FACT_FIELDS as readonly string[]).includes(field)||isTemplateHrField(field);
 
@@ -28,7 +28,7 @@ export async function loadTemplateFilterFacts(prisma:PrismaService,ids?:string[]
   userAccount:{select:{id:true,createdAt:true}},
   payrollSecondaryAssignments:{where:active,select:{department:{select:{id:true,name:true}}}},
   roleSalaries:{where:{kind:"concurrent",effectiveFrom:{lte:at},OR:[{effectiveTo:null},{effectiveTo:{gte:at}}]},select:{position:{select:{id:true,name:true}}}},
-  contracts:{where:{status:"active",startDate:{lte:at},AND:[{OR:[{endDate:null},{endDate:{gte:at}}]},{OR:[{terminatedAt:null},{terminatedAt:{gte:at}}]}]},orderBy:[{startDate:"desc"},{createdAt:"desc"},{id:"asc"}],take:1,select:{type:true,contractTypeId:true,contractType:{select:{name:true}},workMode:true,workplaceId:true,appendices:{where:{effectiveFrom:{lte:at},OR:[{effectiveTo:null},{effectiveTo:{gte:at}}]},orderBy:{effectiveFrom:"asc"},select:{changes:true}}}}
+  contracts:{where:{status:"active",startDate:{lte:at},AND:[{OR:[{endDate:null},{endDate:{gte:at}}]},{OR:[{terminatedAt:null},{terminatedAt:{gte:at}}]}]},orderBy:[{startDate:"desc"},{createdAt:"desc"},{id:"asc"}],take:1,select:{type:true,startDate:true,signedDate:true,contractTypeId:true,contractType:{select:{name:true,isProbation:true}},workMode:true,workplaceId:true,appendices:{where:{effectiveFrom:{lte:at},OR:[{effectiveTo:null},{effectiveTo:{gte:at}}]},orderBy:{effectiveFrom:"asc"},select:{changes:true}}}}
  } satisfies Prisma.EmployeeSelect;
  const people=includeHr
   ?await prisma.employee.findMany({where,select:{...select,wageAssignment:{select:{region:{select:{id:true,name:true,amount:true}}}}}})
@@ -53,7 +53,11 @@ export async function loadTemplateFilterFacts(prisma:PrismaService,ids?:string[]
   if(includeHr){hr.values.hrDigitalContract=(person.isDigitalContract??(person.profileData as {isDigitalContract?:unknown}|null)?.isDigitalContract===true)?"1":"0";hr.labels.hrDigitalContract={"0":"Không","1":"Có"};}
   const calendar=(date:Date|null|undefined)=>date?.toISOString().slice(0,10)??null;
   const timestamp=(date:Date|undefined)=>date?localDate(date.getTime(),"Asia/Ho_Chi_Minh"):null;
-  const facts:TemplateFilterFacts={values:{...hr.values,managedDepartment:managedDepartments.get(person.departmentId)?.ids??[],status:employmentFilterValues({...person,status:person.status??"active"},today),currentDate:today,startDate:calendar(person.startDate),workStartDate:calendar(person.startDate),officialStartDate:calendar(person.officialStartDate),endDate:calendar(person.endDate),createdAt:timestamp(person.createdAt),updatedAt:timestamp(person.updatedAt),tenureYears,secondaryDepartment:departments.map(row=>row.id),secondaryPosition:positions.map(row=>row.id),contractType:contract?.contractTypeId??contract?.type??null,contractName:contract?.contractTypeId??contract?.type??null,workMode,workplace,accountId:person.userAccount?.id??null,accountCreatedAt:person.userAccount?localDate(person.userAccount.createdAt.getTime(),"Asia/Ho_Chi_Minh"):null},labels:{...hr.labels,managedDepartment:managedDepartments.get(person.departmentId)?.labels??{},secondaryDepartment:Object.fromEntries(departments.map(row=>[row.id,row.name])),secondaryPosition:Object.fromEntries(positions.map(row=>[row.id,row.name])),contractType:contract?.contractType?.name??contract?.type??"",contractName:contract?.contractType?.name??contract?.type??"",workplace:workplace?workplaces.get(workplace)??workplace:""}};
+  // Trial 560: an unsigned official contract still matches its effective date.
+  // Preserve an explicit profile date across renewals and exclude probation.
+  const officialDate=person.officialStartDate??(contract?.contractType?.isProbation===false
+    ?contract.signedDate??contract.startDate:null);
+  const facts:TemplateFilterFacts={values:{...hr.values,managedDepartment:managedDepartments.get(person.departmentId)?.ids??[],status:employmentFilterValues({...person,status:person.status??"active"},today),currentDate:today,startDate:calendar(person.startDate),workStartDate:calendar(person.startDate),officialStartDate:calendar(officialDate),endDate:calendar(person.endDate),createdAt:timestamp(person.createdAt),updatedAt:timestamp(person.updatedAt),tenureYears,secondaryDepartment:departments.map(row=>row.id),secondaryPosition:positions.map(row=>row.id),contractType:contract?.contractTypeId??contract?.type??null,contractName:contract?.contractTypeId??contract?.type??null,workMode,workplace,accountId:person.userAccount?.id??null,accountCreatedAt:person.userAccount?localDate(person.userAccount.createdAt.getTime(),"Asia/Ho_Chi_Minh"):null},labels:{...hr.labels,managedDepartment:managedDepartments.get(person.departmentId)?.labels??{},secondaryDepartment:Object.fromEntries(departments.map(row=>[row.id,row.name])),secondaryPosition:Object.fromEntries(positions.map(row=>[row.id,row.name])),contractType:contract?.contractType?.name??contract?.type??"",contractName:contract?.contractType?.name??contract?.type??"",workplace:workplace?workplaces.get(workplace)??workplace:""}};
   return [person.id,facts] as const;
  }));
 }
