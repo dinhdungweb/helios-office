@@ -11,7 +11,7 @@ export type TemplateViewerRule={employeeId:string;mode:"all"|"company"|"branch"|
 export function parseTemplateViewerRules(value:unknown):TemplateViewerRule[]{
   return Array.isArray(value)?value.filter((x):x is TemplateViewerRule=>Boolean(x&&typeof x==="object"&&typeof x.employeeId==="string"&&["all","company","branch","department"].includes(x.mode))):[];
 }
-export type TemplateDepartment={id:string;name:string;parentId:string|null;permissionStructure:string};
+export type TemplateDepartment={id:string;name:string;parentId:string|null;permissionStructure:string;isManagementUnit?:boolean};
 export function templateDepartmentPath(id:string,departments:TemplateDepartment[]){
   const map=new Map(departments.map(d=>[d.id,d])),path:TemplateDepartment[]=[],seen=new Set<string>();
   let current=map.get(id);

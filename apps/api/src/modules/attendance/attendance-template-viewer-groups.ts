@@ -1,3 +1,4 @@
+import {resolveRelativeViewer} from "./attendance-template-viewer-labels";
 import type { PrismaService } from "../../common/prisma/prisma.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
 
@@ -28,7 +29,8 @@ export function viewerGroupCatalog(catalogs: Catalogs, roles: Named[]) {
 // the Cartesian product or trusting a client-supplied group name.
 export function positionAtDepartment(id:string, groups:ReturnType<typeof viewerGroupCatalog>){
   const parts=id.split(":");
-  if(parts.length!==3 || parts[0]!=="@positionAt")return null;
+  if(parts[0]!=="@positionAt")return resolveRelativeViewer(id,groups);
+  if(parts.length!==3)return null;
   const position=groups.find(group=>group.id==="@position:"+parts[1]);
   const department=groups.find(group=>group.id==="@department:"+parts[2]);
   if(!position || !department)return null;

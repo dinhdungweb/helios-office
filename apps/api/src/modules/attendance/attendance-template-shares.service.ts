@@ -11,7 +11,7 @@ import { visibleAttendanceTemplates } from "./attendance-template-access";
 import { validTemplateFilter } from "./attendance-template-filters";
 import { canReadTemplateHrFilters, usesTemplateHrFilters } from "./attendance-template-hr-filters";
 import { attendanceTemplateBounds } from "./attendance-template-rules";
-import { membershipKeys, viewerMembershipSelect } from "./attendance-template-viewer-groups";
+import {sharedMembership} from "./attendance-template-relative-viewers";
 import { localDate } from "./engine/zoned-time";
 import { personalMonthViewable } from "./personal-timesheet-access";
 
@@ -43,10 +43,7 @@ export class AttendanceTemplateSharesService {
   async list(user: AuthenticatedUser, month: string) {
     const account = user.account;
     if (!account?.employeeId || account.accountStatus !== "active") return { items: [] };
-    const person = await this.prisma.employee.findUnique({
-      where: { id: account.employeeId }, select: viewerMembershipSelect
-    });
-    const groups = membershipKeys(person, account.id);
+    const groups=(await sharedMembership(this.prisma,user))?.keys??[];
     if (!groups.length) return { items: [] };
     const [hr, custom, salary, policy] = await Promise.all([
       canReadTemplateHrFilters(this.scopes, user), canReadEmployeeCustomFields(this.scopes, user),

@@ -1,3 +1,5 @@
+import {decisionFacts,decisionKeys} from "./attendance-template-decisions";
+import {monthReferences} from "./attendance-template-finance";
 import { sharedBoardScope } from "./attendance-template-share-scope";
 import {createHash} from "node:crypto";
 import {PiiCipherService} from "../../common/pii/pii-cipher.service";
@@ -34,11 +36,11 @@ export class AttendanceTemplatePeriodService{
   constructor(private readonly prisma:PrismaService,private readonly templates:AttendanceTemplateService,private readonly scopes:DataScopeService,private readonly audit:AuditService){}
 
   async report(user:AuthenticatedUser,id:string,query:AttendanceTemplateReportDto){
-    const template=await this.templates.detail(user,id);
+    const template=await this.templates.detail(user,id,query.shared==="1");
     const period=await this.prisma.attendanceTemplatePeriod.findUnique({where:{templateId_month:{templateId:id,month:query.month}}});
     if(!period?.lockedAt||!period.snapshot)return {...await this.templates.report(user,id,query),period:templatePeriodState(period)};
     const snapshot=openAttendanceReport<Report>(period.snapshot,this.pii,id,query.month);
-    const [scope,departments]=await Promise.all([this.scopes.resolve(user,ATTENDANCE_READ_PERMISSIONS),this.prisma.department.findMany({select:{id:true,name:true,parentId:true,permissionStructure:true}})]);
+    const [scope,departments]=await Promise.all([this.scopes.resolve(user,ATTENDANCE_READ_PERMISSIONS),this.prisma.department.findMany({select:{id:true,name:true,parentId:true,permissionStructure:true,isManagementUnit:true}})]);
     const viewerWhere = query.shared === "1"
       ? await sharedBoardScope(this.prisma, user, template, departments)
       : await attendanceTemplateViewerWhere(this.prisma, user, template, departments);
@@ -80,7 +82,8 @@ export class AttendanceTemplatePeriodService{
     let snapshot:Prisma.InputJsonValue|undefined;
     let frozenRevision:string|undefined;
     const inputs=compileTemplateFormulas(template.formulaRows);
-    const sources={salary:readsMonthKeys(inputs,salaryKeys),compensation:readsMonthKeys(inputs,compensationKeys)};
+    const keys=monthReferences(inputs);
+    const sources={decisions:decisionKeys.filter(key=>keys.has(key)),salary:readsMonthKeys(inputs,salaryKeys),compensation:readsMonthKeys(inputs,compensationKeys)};
     if(input.action==="lock"){
       await this.assertNoPending(ids,from,to);
       frozenRevision=await this.revision(ids,from,to,sources);
@@ -128,11 +131,12 @@ export class AttendanceTemplatePeriodService{
     // fails closed; a valid job for unrelated staff must not block this template.
     if(jobs.some(job=>!Array.isArray(job.employeeIds)||job.employeeIds.some(id=>typeof id!=="string"||members.has(id))))throw new ConflictException("Còn tác vụ đang tính công trong kỳ. Chờ tính xong trước khi chốt.");
   }
-  private async revision(ids:string[],from:string,to:string,sources:{salary:boolean;compensation:boolean},client:Prisma.TransactionClient=this.prisma){
+  private async revision(ids:string[],from:string,to:string,sources:{salary:boolean;compensation:boolean;decisions?:string[]},client:Prisma.TransactionClient=this.prisma){
     const days=await client.attendanceDay.aggregate({where:{employeeId:{in:ids},workDate:{gte:new Date(from),lte:new Date(to)}},_count:true,_max:{updatedAt:true}});
     // Check the same financial inputs before reading, after pagination and in the
     // serializable commit. Keep ciphertext in memory only, never in the audit log.
     const hash=createHash("sha256").update(JSON.stringify(days));
+    if(sources.decisions?.length)hash.update(JSON.stringify(await decisionFacts(client,ids,from,to,new Set(sources.decisions))));
     if(sources.salary){
       const pay=await client.salaryProfile.findMany({
         where:{employeeId:{in:ids},effectiveFrom:{lte:new Date(to)},OR:[{effectiveTo:null},{effectiveTo:{gte:new Date(from)}}]},

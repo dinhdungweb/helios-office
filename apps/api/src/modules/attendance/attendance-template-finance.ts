@@ -4,7 +4,8 @@ import { isGrossSalary } from "../employee-fields/position-salary";
 import type { TemplateSalaryPeriod } from "./attendance-template-segments";
 import type { compileTemplateFormulas } from "./attendance-template-formulas";
 
-export const salaryKeys = ["SALARY_REAL","SALARY_PREMIUM","SALARY_ALLOW","SALARY_ALLOW_TAX","SALARY_ALLOW_NO_TAX","DATE_CHANGE_SALARY","SALARY_TYPE_CB","SALARY_TYPE_P1","SALARY_TYPE_NET"];
+import {decisionKeys} from "./attendance-template-decisions";
+export const salaryKeys = [...decisionKeys,"SALARY_REAL","SALARY_PREMIUM","SALARY_ALLOW","SALARY_ALLOW_TAX","SALARY_ALLOW_NO_TAX","DATE_CHANGE_SALARY","SALARY_TYPE_CB","SALARY_TYPE_P1","SALARY_TYPE_NET"];
 
 type ComponentCode = {kind:string;code:string};
 export function salaryComponentKey(component:ComponentCode){

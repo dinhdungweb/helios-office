@@ -1,0 +1,54 @@
+import type { AuthenticatedUser } from "../auth/auth.types";
+import { sharedBoardScope } from "./attendance-template-share-scope";
+import { currentViewerGroups,positionAtDepartment,viewerGroupCatalog } from "./attendance-template-viewer-groups";
+
+const user={account:{id:"a",accountStatus:"active",employeeId:"e",adminRole:"user"}} as AuthenticatedUser;
+const units=[
+  {id:"c",name:"C",permissionStructure:"company",parentId:null},
+  {id:"b",name:"B",permissionStructure:"branch",parentId:"c"},
+  {id:"d",name:"D",permissionStructure:"department",parentId:"b",isManagementUnit:true},
+  {id:"team",name:"T",permissionStructure:"department",parentId:"d"},
+  {id:"other",name:"O",permissionStructure:"branch",parentId:"c"},
+  {id:"outside",name:"X",permissionStructure:"company",parentId:null}
+];
+const person={id:"e",departmentId:"d",positionId:"p",jobTitleId:"j",status:"active",
+  department:{status:"active",archivedAt:null,isManagementUnit:true},position:{status:"active"},jobTitle:{status:"active"},
+  userAccount:{id:"a",accountStatus:"active",permissionGroup:null}};
+function fixture(){
+  const findMany=jest.fn().mockResolvedValue([{id:"team"}]);
+  const findUnique=jest.fn().mockResolvedValue(person);
+  const db={employee:{findUnique},department:{findMany}} as never;
+  const read=(id:string,mode="all")=>sharedBoardScope(db,user,{active:true,viewerIds:[id],viewerRules:[{employeeId:id,mode}]},units);
+  return {db,read,findMany,findUnique};
+}
+it("Trial 560 resolves relative names against authorized catalogs and rejects forged references",()=>{
+  const catalog=viewerGroupCatalog({departments:units,positions:[{id:"p",name:"P"}],jobTitles:[{id:"j",name:"J"}]},[]);
+  expect(positionAtDepartment("@departmentPosition:d:p",catalog)?.name).toBe("D - P");
+  expect(positionAtDepartment("@supervisor:team",catalog)?.name).toBe("Giám sát T");
+  expect(positionAtDepartment("@jobTitleRelative:j:management",catalog)?.name).toBe("J của đơn vị quản lý");
+  expect(positionAtDepartment("@positionRelative:p:branch",catalog)?.name).toBe("P cùng chi nhánh");
+  for(const id of ["@supervisor:bad","@supervisor:team:extra","@positionRelative:p:all","@positionRelative:p:constructor","@jobTitleRelative:p:branch","@departmentPosition:d:bad"])
+    expect(positionAtDepartment(id,catalog)).toBeNull();
+});
+it.each(["positionRelative:p","jobTitleRelative:j"])("intersects %s with scope and never grants management access",async key=>{
+  const {read,findUnique,db}=fixture();
+  const id="@"+key+":";
+  for(const [scope,allowed] of [["department",["d"]],["branch",["b","d","team"]],["company",["c","b","d","team","other"]],["management",["d","team"]]] as const)
+    expect(await read(id+scope)).toEqual({departmentId:{in:allowed}});
+  expect(await read(id+"company","department")).toEqual({departmentId:{in:["d"]}});
+  expect(await currentViewerGroups(db,user)).not.toContain(id+"branch");
+  findUnique.mockResolvedValueOnce({...person,departmentId:"outside"});
+  expect(await read(id+"branch")).toEqual({departmentId:{in:[]}});
+  findUnique.mockResolvedValueOnce({...person,position:null,jobTitle:null});
+  expect(await read(id+"department")).toEqual({id:{in:[]}});
+});
+it("rechecks active supervisors and department-position pairs on each read",async()=>{
+  const {read,findMany,findUnique}=fixture();
+  expect(await read("@supervisor:team")).toEqual({});
+  expect(findMany).toHaveBeenCalledWith({where:{headId:"e",archivedAt:null,status:"active"},select:{id:true}});
+  findMany.mockResolvedValueOnce([]);
+  expect(await read("@supervisor:team")).toEqual({id:{in:[]}});
+  expect(await read("@departmentPosition:d:p","department")).toEqual({departmentId:{in:["d"]}});
+  findUnique.mockResolvedValueOnce({...person,departmentId:"other"});
+  expect(await read("@departmentPosition:d:p")).toEqual({id:{in:[]}});
+});

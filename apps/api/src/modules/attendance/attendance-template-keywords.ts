@@ -43,6 +43,18 @@ const observedAttendanceKeywords:AttendanceKeyword[]=[
 // Core attendance keywords follow the observed Trial table contracts. Tenant codes
 // (leave types, locations, salary types) are supplied separately from scoped data.
 export const ATTENDANCE_KEYWORDS: AttendanceKeyword[] = [
+  sums("BONUS_MONEY","Tiền khen thưởng",["MONTH"]),
+  sums("PENALTY_MONEY","Tiền vi phạm",["MONTH"]),
+  sums("PENALTY_DESC","Lý do vi phạm",["MONTH"]),
+  sums("WELFARE_MONEY","Tiền phúc lợi",["MONTH"]),
+  sums("DEPARTMENT_MAIN","Tên phòng ban cha",["MONTH"]),
+  sums("DATE_END_PROBATION","Ngày kết thúc thử việc",["MONTH"]),
+  sums("CONTRACT_TITLE","Tên hợp đồng",["MONTH"]),
+  sums("CONTRACT_DURATION","Thời hạn hợp đồng",["MONTH"]),
+  sums("CONTRACT_HOUR","Giờ làm việc trên hợp đồng",["MONTH"]),
+  sums("RELDATE_JOIN","Ngày ký hợp đồng lao động chính thức",["MONTH"]),
+  sums("TOTAL_WORKHOUR","Tổng số giờ làm việc",["MONTH"],{MONTH:"SUM(DATES!WORKHOUR)"}),
+  sums("TOTAL_WORKHOUR_SHIFT","Tổng giờ làm việc theo ca",["MONTH"],{MONTH:"SUM(SHIFTS!WORKHOUR)"}),
   sums("SALARY_REAL","Lương vị trí",["MONTH"]),
   sums("SALARY_PREMIUM","Lương đóng bảo hiểm",["MONTH"]),
   sums("SALARY_ALLOW","Lương phụ cấp",["MONTH"]),

@@ -171,7 +171,7 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
     // still surface missing dependencies instead of silently substituting 0.
     if(scope==="MONTH"){
       const row=rowMap.get("MONTH!"+key);
-      const source=row?.expression.trim().toUpperCase().match(/^=?\s*(?:MONTH!)?(SALARY_[A-Z0-9_]+|DATE_CHANGE_SALARY|COMPENSATORY_(?:BEGIN|ADD|USE|REST))$/)?.[1];
+      const source=row?.expression.trim().toUpperCase().match(/^=?\s*(?:MONTH!)?(SALARY_[A-Z0-9_]+|DATE_CHANGE_SALARY|BONUS_MONEY|PENALTY_MONEY|WELFARE_MONEY|COMPENSATORY_(?:BEGIN|ADD|USE|REST))$/)?.[1];
       if(source&&monthInputs[source]===null&&!(row?.kind==="constant"&&templateConstantIsLiteral(row.expression)))return null;
     }
     try { const result = resolve(scope, index, key); return typeof result === "string" ? result : Math.round(result.toNumber() * 1e6) / 1e6; }

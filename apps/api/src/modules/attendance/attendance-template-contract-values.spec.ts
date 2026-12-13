@@ -6,11 +6,21 @@ describe("AT-27 effective contract formula values",()=>{
   expect(templateContractValues([contract],"2026-12-09",places)).toMatchObject({CONTRACT_CODE:"HĐ2026",CONTRACT_TYPE_ID:"type",CONTRACT_TYPE:"Có thời hạn",CONTRACT_WORK_TYPE:"full_time",WORK_PLACE:"Trụ sở"});
   for(const day of ["2026-12-10","2026-12-20"])expect(templateContractValues([contract],day,places)).toMatchObject({CONTRACT_WORK_TYPE:"remote",WORK_PLACE:"Chi nhánh"});
   expect(templateContractValues([contract],"2026-12-21",places).CONTRACT_WORK_TYPE).toBe("full_time");
-  expect(Object.keys(templateContractValues([contract],"2026-12-21",places))).toHaveLength(7);
+  expect(Object.keys(templateContractValues([contract],"2026-12-21",places))).toHaveLength(11);
  });
  it("selects the latest effective contract and does not extend one past termination",()=>{
   const successor={...contract,code:"HĐ2027",startDate:new Date("2027-01-01"),endDate:null,terminatedAt:new Date("2027-02-15")};
   expect(templateContractValues([contract,successor],"2027-01-01",new Map()).CONTRACT_CODE).toBe("HĐ2027");
   expect(templateContractValues([contract,successor],"2027-02-16",new Map()).CONTRACT_CODE).toBe("");
  });
+});
+
+it("AT-27 uses the signed permanent contract, effective working hours and duration",()=>{
+ const row={...contract,signedDate:new Date("2025-12-29"),contractType:{name:"QA 12",durationMonths:12,isProbation:false},
+   workingHours:"8",appendices:[{...contract.appendices[0],changes:{workingHours:"7.5"}}]};
+ expect(templateContractValues([row],"2026-12-12",new Map())).toMatchObject({
+   CONTRACT_TITLE:"QA 12",CONTRACT_DURATION:"1 năm",CONTRACT_HOUR:"7.5",RELDATE_JOIN:"2025-12-29"
+ });
+ expect(templateContractValues([{...row,contractType:{...row.contractType,isProbation:true,durationMonths:2}}],"2026-12-25",new Map()))
+   .toMatchObject({CONTRACT_DURATION:"2 tháng",CONTRACT_HOUR:"8",RELDATE_JOIN:""});
 });
