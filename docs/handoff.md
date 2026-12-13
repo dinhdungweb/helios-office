@@ -1,3 +1,7 @@
+## 13/12/2026 — Hậu kiểm AT-26, AT-27 và LV-17 trên production
+
+Đã phát hành c9f86d7. Ba lần kiểm tra liên tiếp đạt sau chuyển bản. Đã mở lại ba trang trên Chrome HELIOSOFFICIAL, thử hai dòng không lưu. Đơn 339 trên Trial đang chờ duyệt vẫn chiếm cả hạn mức tháng và tuần, đã thử bằng giờ không trùng. HTTP tạo hộ trên QA trả 400 khi vượt hạn mức, không thêm đơn. Xem [kết quả và phạm vi chưa xác minh](test-reports/2026-12-13-at26-at27-month.md). Không phát hành lại chỉ để cập nhật ghi chú hậu kiểm.
+
 ## 13/12/2026 — AT-26, AT-27 và LV-17 sau đăng nhập production
 
 Chrome kiểm tra bản 9b58c45. Thứ tự 100 trường chung, 8 toán tử Lương vị trí, chế độ Đối tượng, 13 cột lý do và 110 ô từ khóa trùng mẫu. Không ghi production. [Đơn thử Trial 339 và kết quả QA](test-reports/2026-12-13-at26-at27-month.md) xác nhận giới hạn theo từng khoảng cùng lý do trong kỳ. Đã sửa và kiểm tra sau khi tái hiện lỗi. Giữ partial cho đối chứng dương bộ lọc lương, pháp nhân, chứng thư, cờ phạt và chuyển quỹ liên năm.
