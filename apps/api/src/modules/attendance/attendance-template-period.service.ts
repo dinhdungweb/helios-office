@@ -1,3 +1,4 @@
+import { sharedBoardScope } from "./attendance-template-share-scope";
 import {createHash} from "node:crypto";
 import {PiiCipherService} from "../../common/pii/pii-cipher.service";
 import {compensationKeys,readsMonthKeys,salaryKeys,sealSalaryReport,openAttendanceReport} from "./attendance-template-finance";
@@ -38,7 +39,9 @@ export class AttendanceTemplatePeriodService{
     if(!period?.lockedAt||!period.snapshot)return {...await this.templates.report(user,id,query),period:templatePeriodState(period)};
     const snapshot=openAttendanceReport<Report>(period.snapshot,this.pii,id,query.month);
     const [scope,departments]=await Promise.all([this.scopes.resolve(user,ATTENDANCE_READ_PERMISSIONS),this.prisma.department.findMany({select:{id:true,name:true,parentId:true,permissionStructure:true}})]);
-    const viewerWhere=await attendanceTemplateViewerWhere(this.prisma,user,template,departments);
+    const viewerWhere = query.shared === "1"
+      ? await sharedBoardScope(this.prisma, user, template, departments)
+      : await attendanceTemplateViewerWhere(this.prisma, user, template, departments);
     // Recheck today's access, but keep membership/labels/figures as they were at closing.
     const people=await this.prisma.employee.findMany({where:{AND:[{id:{in:period.employeeIds}},this.scopes.employeeWhere(scope),viewerWhere,query.q?{OR:[{code:{contains:query.q,mode:"insensitive"}},{fullName:{contains:query.q,mode:"insensitive"}}]}:{},attendanceTabFilterWhere(parseAttendanceTabFilter(query.filter),departments)]},select:{id:true}});
     const visible=new Set(people.map(person=>person.id));

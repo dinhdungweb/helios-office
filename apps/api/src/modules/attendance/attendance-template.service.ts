@@ -1,3 +1,4 @@
+import { sharedBoardScope } from "./attendance-template-share-scope";
 import { templateSummary } from "./attendance-template-summary";
 import {currentViewerGroups,positionAtDepartment,viewerGroupCatalog,viewerRoles} from "./attendance-template-viewer-groups";
 import {isSalaryKey,salaryComponentKey,previousAllowanceKey,monthReferences,compensationKeys,readsMonthKeys,salaryKeys,salaryMonth} from "./attendance-template-finance";
@@ -307,7 +308,9 @@ export class AttendanceTemplateService {
     const today=localDate(Date.now(),timezone), dates=datesBetween(from,to);
     const scope:ResolvedScope=personal?{level:"self",departmentIds:[],employeeIds:[user.account!.employeeId!]}:await this.scopes.resolve(user,ATTENDANCE_READ_PERMISSIONS);
     const departments=await this.prisma.department.findMany({select:{id:true,name:true,code:true,businessUnit:true,parentId:true,permissionStructure:true,defaultShiftId:true}});
-    const viewerWhere = personal?{}:await attendanceTemplateViewerWhere(this.prisma, user, template, departments);
+    const viewerWhere = personal ? {} : query.shared === "1"
+      ? await sharedBoardScope(this.prisma, user, template, departments)
+      : await attendanceTemplateViewerWhere(this.prisma, user, template, departments);
     const subjectWhere=await loadTemplateSubjects(this.prisma,template,from,to,personal?[user.account!.employeeId!]:undefined,this.customFields);
     const where:Prisma.EmployeeWhereInput={AND:[this.scopes.employeeWhere(scope),viewerWhere,subjectWhere,
       {startDate:{lt:new Date(zonedInstant(addDays(to,1),0,timezone))}},

@@ -20,15 +20,15 @@ export async function attendanceTemplateKeywords(){return request<Pick<TemplateO
 export async function recalculateAttendanceTemplate(id:string,month:string,mode:"all"|"missing"){return request<{count:number;job:{id:string;status:string}|null}>("/"+encodeURIComponent(id)+"/recalculate","POST",{month,mode});}
 export async function attendanceTemplateHistory(id:string,month:string){return request<{items:TimesheetHistoryEntry[]}>("/"+encodeURIComponent(id)+"/history?"+new URLSearchParams({month}));}
 export async function saveAttendanceTemplate(input:AttendanceTemplateInput,id?:string){return request(id?"/"+encodeURIComponent(id):"",id?"PATCH":"POST",input);}
-export async function getAttendanceTemplateReport(id:string,month:string,page:number,q:string,filter=""){return request<TemplateReport>("/"+encodeURIComponent(id)+"/report?"+new URLSearchParams({month,page:String(page),limit:"50",q,...(filter?{filter}:{})}));}
+export async function getAttendanceTemplateReport(id:string,month:string,page:number,q:string,filter="",shared=false){return request<TemplateReport>("/"+encodeURIComponent(id)+"/report?"+new URLSearchParams({month,page:String(page),limit:"50",q,...(shared?{shared:"1"}:{}),...(filter?{filter}:{})}));}
 
 export async function getAttendanceTemplate(id:string){return request<AttendanceTemplate>("/"+encodeURIComponent(id));}
 export async function setAttendanceTemplateStatus(ids:string[],active:boolean){return request("/status","POST",{ids,active});}
 
 export async function changeAttendanceTemplatePeriod(id:string,month:string,action:"lock"|"unlock"|"requests_lock"|"requests_unlock",reason=""){return request<TemplatePeriod>("/"+encodeURIComponent(id)+"/period","POST",{month,action,reason});}
 
-export async function getAttendanceTemplateExport(id:string,month:string,q:string,filter=""){
- const params=new URLSearchParams({month,q,filter,limit:"200",page:"1"});
+export async function getAttendanceTemplateExport(id:string,month:string,q:string,filter="",shared=false){
+ const params=new URLSearchParams({month,q,filter,limit:"200",page:"1",...(shared?{shared:"1"}:{})});
  const path="/"+encodeURIComponent(id)+"/report?";
  const first=await request<TemplateReport>(path+params);
  if(!first.ok)return first;

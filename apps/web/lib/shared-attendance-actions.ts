@@ -29,8 +29,8 @@ export async function readSharedBoard(id: string, month: string, page: number, e
     return { ok: false as const, error: shares.error ?? "Bạn không còn quyền xem bảng chấm công này trong tháng đã chọn." };
   }
   const response = exporting
-    ? await getAttendanceTemplateExport(id, month, "")
-    : await getAttendanceTemplateReport(id, month, page, "");
+    ? await getAttendanceTemplateExport(id, month, "", "", true)
+    : await getAttendanceTemplateReport(id, month, page, "", "", true);
   if (!response.ok) return response;
   return { ok: true as const, data: projectSharedBoard(response.data, exporting) };
 }

@@ -11,6 +11,7 @@ export class AttendanceTemplateQueryDto extends ListQueryDto {
   @IsOptional() @IsIn(["list","criteria"]) subjectMode?: "list"|"criteria";
 }
 export class AttendanceTemplateReportDto extends ListQueryDto {
+  @IsOptional() @IsIn(["1"]) shared?: "1";
   @Matches(/^\d{4}-(0[1-9]|1[0-2])$/) month!: string;
   // AT-57: custom tab filter (see attendance-tab-filter.ts).
   @IsOptional() @IsString() @MaxLength(20000) filter?: string;

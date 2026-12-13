@@ -1,3 +1,7 @@
+## 13/12/2026 — AT-26 và AT-27, phạm vi người xem trên Trial 559
+
+Chrome trên cùng hồ sơ Trial và QA. Nhân bản 558 chỉ có hai nhân sự QA thành 559. Chia sẻ trực tiếp cho chính tài khoản thử. Tất cả trả 2 dòng và 12 ô khớp bảng quản trị. Phòng ban, Chi nhánh, Công ty đều hiện bảng nhưng trả 0 dòng ngoài phạm vi. Đã chuyển mẫu 559 về Không hoạt động và kiểm tra mất khỏi danh sách. Helios đã áp phạm vi này riêng khi mở từ Công → Danh sách, kể cả chủ mẫu hoặc quản trị, khi chốt và xuất mọi trang. Không ảnh hưởng quyền quản lý bảng. [Chi tiết hậu kiểm](test-reports/2026-12-13-at26-at27-trial555.md).
+
 ## 13/12/2026 — AT-26 và AT-27, danh sách cá nhân và nhóm kết quả
 
 Đối chiếu trên Chrome với [danh sách Trial](https://trial.1office.vn/user-board-attendance?month=12&year=2026&view-list=1&customMenu=user%3FcustomMenu%3Duser-board-attendance) và bảng QA 558. Helios đã có Công → Danh sách, đọc theo tháng, phân trang, xuất Excel, kiểm tra lại quyền. Mở cả hai bảng Helios bằng component thực với dữ liệu từ API QA. Nhóm động theo mã nghỉ, giờ bù tách khỏi ngày phép năm. Không thay đổi bộ đánh giá công thức hoặc ghi lại các kỳ đã chốt. [Bằng chứng và giới hạn](test-reports/2026-12-13-at26-at27-trial555.md). Còn đối chứng dương Pháp nhân, Lương vị trí, HAS_PENALTY, nguồn ngoài và quyền tương đối, giám sát. Giữ partial cho cả hai.
