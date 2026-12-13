@@ -59,7 +59,9 @@ export function compensationPeriod(entries:Movement[],from:string,to:string,toda
     else added+=minutes;
   }
   if(!found||from.slice(0,7)>today.slice(0,7))return {COMPENSATORY_BEGIN:null,COMPENSATORY_ADD:null,COMPENSATORY_USE:null,COMPENSATORY_REST:null};
-  return {COMPENSATORY_BEGIN:hours(opening),COMPENSATORY_ADD:hours(added),COMPENSATORY_USE:hours(used),COMPENSATORY_REST:hours(opening+added-used)};
+  // Trial 556 publishes debits as negative hours. The ledger stores them as
+  // positive usage, so subtract exactly once and avoid exposing negative zero.
+  return {COMPENSATORY_BEGIN:hours(opening),COMPENSATORY_ADD:hours(added),COMPENSATORY_USE:used?hours(-used):0,COMPENSATORY_REST:hours(opening+added-used)};
 }
 
 export async function loadCompensation(prisma:PrismaService,ids:string[],policy:OvertimeCompensationPolicy,from:string,to:string,zone:string) {

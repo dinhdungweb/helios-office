@@ -49,7 +49,7 @@ it("uses exact approved minutes, counts an adjustment once and omits reversed an
 });
 it("splits opening and usage by period and does not invent future balances",()=>{
   const moves=[credit,{field:"used",date:"2026-12-18",minutes:45}];
-  expect(compensationPeriod(moves,"2026-12-16",end,today)).toEqual({COMPENSATORY_BEGIN:3.5,COMPENSATORY_ADD:0,COMPENSATORY_USE:0.75,COMPENSATORY_REST:2.75});
+  expect(compensationPeriod(moves,"2026-12-16",end,today)).toEqual({COMPENSATORY_BEGIN:3.5,COMPENSATORY_ADD:0,COMPENSATORY_USE:-0.75,COMPENSATORY_REST:2.75});
   expect(Object.values(compensationPeriod(moves,"2027-01-01","2027-01-31",today))).toEqual([null,null,null,null]);
   expect(compensationPeriod([...moves,{field:"carriedOver",date:"2027-01-01",minutes:120}],"2027-01-01","2027-01-31","2027-01-05").COMPENSATORY_BEGIN).toBe(2);
 });
@@ -77,7 +77,7 @@ it("allocates use to the approved leave date and credits to each overtime date a
     ["ot",{type:"overtime",status:"approved",overtimeCreditSource:null,payload:{ranges:[{date:"2026-11-30",minutes:30},{date:"2026-12-12",minutes:180}]}}],
     ["leave",{type:"leave",status:"approved",overtimeCreditSource:null,payload:{days:[{date:"2026-12-13",minutes:60}]}}]
   ]),480,"Asia/Ho_Chi_Minh");
-  expect(compensationPeriod(moves,dec,end,today)).toEqual({COMPENSATORY_BEGIN:0.5,COMPENSATORY_ADD:3,COMPENSATORY_USE:1,COMPENSATORY_REST:2.5});
+  expect(compensationPeriod(moves,dec,end,today)).toEqual({COMPENSATORY_BEGIN:0.5,COMPENSATORY_ADD:3,COMPENSATORY_USE:-1,COMPENSATORY_REST:2.5});
 });
 
 it("replays the six MONTH columns for both employees of Trial 555",()=>{
@@ -98,4 +98,24 @@ it("replays the six MONTH columns for both employees of Trial 555",()=>{
   expect(zero).toEqual({SALARY_ALLOW_TAX:0});
   expect(evaluateTemplateFormulas(compile(["SALARY_ALLOW_TAX+1"]),[],[],undefined,zero).month.CHECK_0).toBe(1);
   expect(salaryMonth(withPay,dec,pii,taxOnly)).toEqual({SALARY_ALLOW_TAX:null});
+});
+
+it("matches Trial 556 across November and December with a signed debit and unrounded hours",()=>{
+  const movements=[
+    {date:"2026-11-30",field:"adjusted",minutes:150},
+    {date:"2026-12-13",field:"adjusted",minutes:75},
+    {date:"2026-12-10",field:"used",minutes:45}
+  ];
+  const november=compensationPeriod(movements,"2026-11-01","2026-11-30",today);
+  const december=compensationPeriod(movements,dec,end,today);
+  expect(november).toEqual({COMPENSATORY_BEGIN:0,COMPENSATORY_ADD:2.5,COMPENSATORY_USE:0,COMPENSATORY_REST:2.5});
+  expect(december).toEqual({COMPENSATORY_BEGIN:2.5,COMPENSATORY_ADD:1.25,COMPENSATORY_USE:-0.75,COMPENSATORY_REST:3});
+  const balance=compile(["COMPENSATORY_BEGIN+COMPENSATORY_ADD+COMPENSATORY_USE","COMPENSATORY_REST"]);
+  for(const values of [november,december]){
+    const result=evaluateTemplateFormulas(balance,[],[],undefined,values);
+    expect(result.issues).toEqual([]);
+    expect(result.month.CHECK_0).toBe(values.COMPENSATORY_REST);
+    expect(result.month.CHECK_1).toBe(values.COMPENSATORY_REST);
+  }
+  expect(compensationPeriod(movements,"2026-12-11",end,today)).toEqual({COMPENSATORY_BEGIN:1.75,COMPENSATORY_ADD:1.25,COMPENSATORY_USE:0,COMPENSATORY_REST:3});
 });
