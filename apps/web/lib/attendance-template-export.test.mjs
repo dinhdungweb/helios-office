@@ -12,3 +12,33 @@ test('template workbook includes all supplied people, segment numbering, symbols
  assert.equal(exported.rows.length,3);assert.deepEqual(exported.rows.map(row=>row[0]),[1,1,2]);
  assert.deepEqual(exported.rows[0].slice(5),['8P','x',2,6]);
 });
+
+const {projectSharedBoard}=require('./shared-attendance.ts');
+test('shared attendance only sends visible board columns and offsets split rows by person',()=>{
+ const report={page:2,limit:50,pageCount:2,total:51,template:{displayColumns:['dates'],viewerIds:['private'],formulaRows:[{expression:'private'}]},
+  today:'2026-12-11',dates:['2026-12-01','2026-12-02'],formulaColumns:[{scope:'MONTH',key:'TOTAL',label:'Tổng'}],
+  items:[{...row,segment:{from:'2026-12-01',to:'2026-12-02'}},{...row,segment:{from:'2026-12-03',to:'2026-12-31'}}]};
+ const page=projectSharedBoard(report);
+ assert.deepEqual(page.rows.map(r=>r[0]),[51,51]);
+ assert.deepEqual(page.rows[0].slice(-3),['8P','x',6]);
+ assert.equal(page.days[0]['2026-12-02'].tone,'danger');
+ assert.equal(JSON.stringify(page).includes("private"),false);
+ const exported=projectSharedBoard(report,true);
+ assert.deepEqual(exported.days,[]);
+ assert.deepEqual(exported.rows,page.rows);
+ const hidden=projectSharedBoard({...report,template:{displayColumns:['position']}});
+ assert.deepEqual(hidden.days,[]);
+ assert.equal(JSON.stringify(hidden).includes('8P'),false);
+});
+
+test('group headers and values align on shared board and in Excel across leave catalogs',()=>{
+ const sample={...row,summary:{daysOff:[{label:'P',value:0.5}],compensatoryUnits:[{label:'Đầu kỳ',value:2.5},{label:'Đã dùng',value:-0.75}]}};
+ const report={page:1,limit:50,pageCount:1,total:2,template:{displayColumns:['daysOff','compensatoryUnits']},
+  today:'2026-12-11',dates:[],items:[sample,{...sample,summary:{...sample.summary,daysOff:[{label:'KL',value:1}]}}]};
+ const page=projectSharedBoard(report);
+ assert.deepEqual(page.headers.slice(3),['Nghỉ · P','Nghỉ · KL','Nghỉ bù · Đầu kỳ','Nghỉ bù · Đã dùng']);
+ assert.equal(page.subheaders[5].span,2);
+ assert.equal(page.subheaders[6].span,0);
+ assert.deepEqual(page.rows.map(r=>r.slice(3)),[[0.5,null,2.5,-0.75],[null,1,2.5,-0.75]]);
+ assert.deepEqual(page.rows,attendanceTemplateExport(report).rows);
+});

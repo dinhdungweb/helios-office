@@ -14,7 +14,7 @@ const object = (value: unknown): Record<string, unknown> => value && typeof valu
 
 // Read only: use the exact people already admitted by the timesheet's scope and pagination.
 // Active approval adjustments drive the breakdown; drafts/pending/revoked requests never do.
-export async function loadTimesheetLeave(prisma: PrismaService, ids: string[], from: string, to: string, timezone: string) {
+export async function loadTimesheetLeave(prisma: PrismaService, ids: string[], from: string, to: string, timezone: string, annualOnly = false) {
   const year = Number(from.slice(0, 4));
   const [types, adjustments, balances] = await Promise.all([
     prisma.leaveType.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
@@ -23,7 +23,7 @@ export async function loadTimesheetLeave(prisma: PrismaService, ids: string[], f
       select: { employeeId: true, workDate: true, workUnits: true, paid: true, sourceRequestId: true }
     }),
     prisma.leaveBalance.findMany({
-      where: { employeeId: { in: ids }, year, leaveType: { deductsBalance: true } },
+      where: { employeeId: { in: ids }, year: annualOnly ? { gte: year, lte: Number(to.slice(0, 4)) } : year, leaveType: { deductsBalance: true, ...(annualOnly ? { code: "annual" } : {}) } },
       include: { transactions: true }
     })
   ]);
@@ -54,37 +54,49 @@ export async function loadTimesheetLeave(prisma: PrismaService, ids: string[], f
   }
   const movementsByEmployee = new Map<string, Movement[]>();
   for (const balance of balances) {
-    const movements = movementsByEmployee.get(balance.employeeId) ?? [];
+    const balanceYear = balance.year ?? year;
+    const balanceKey = balance.employeeId + ":" + balanceYear;
+    const movements = movementsByEmployee.get(balanceKey) ?? [];
     const sums: Record<string, number> = {};
     for (const transaction of balance.transactions) {
       const amount = Number(transaction.amount);
       sums[transaction.field] = (sums[transaction.field] ?? 0) + amount;
       const request = transaction.requestId ? requestsById.get(transaction.requestId) : null;
       const payload = object(request?.requesterId === balance.employeeId ? request.payload : null);
-      const days = Array.isArray(payload.days) ? payload.days.map(object).filter(d => typeof d.date === "string" && d.date.startsWith(`${year}-`) && typeof d.units === "number" && Number.isFinite(d.units) && d.units > 0) : [];
+      const days = Array.isArray(payload.days) ? payload.days.map(object).filter(d => typeof d.date === "string" && d.date.startsWith(`${balanceYear}-`) && typeof d.units === "number" && Number.isFinite(d.units) && d.units > 0) : [];
       if (transaction.field === "used" && days.length) {
         const total = days.reduce((sum, d) => sum + (d.units as number), 0);
         for (const day of days) movements.push({ field: transaction.field, amount: amount * (day.units as number) / total, date: day.date as string, category: transaction.category });
         continue;
       }
       const accrual = /^accrual:(\d{4}-\d{2})/.exec(transaction.sourceKey ?? "")?.[1];
-      const date = transaction.effectiveDate ? iso(transaction.effectiveDate) : accrual ? `${accrual}-01` : transaction.kind === "carry_over" ? `${year}-01-01` : transaction.kind === "expire" && balance.carryOverExpiresAt ? iso(new Date(balance.carryOverExpiresAt.getTime() + 86400000)) : localDate(transaction.createdAt.getTime(), timezone);
+      const date = transaction.effectiveDate ? iso(transaction.effectiveDate) : accrual ? `${accrual}-01` : transaction.kind === "carry_over" ? `${balanceYear}-01-01` : transaction.kind === "expire" && balance.carryOverExpiresAt ? iso(new Date(balance.carryOverExpiresAt.getTime() + 86400000)) : localDate(transaction.createdAt.getTime(), timezone);
       movements.push({ field: transaction.field, amount, date, category: transaction.category });
     }
     // Preserve genuine opening balances imported before ledger tracking was introduced.
     for (const field of ["entitled", "carriedOver", "adjusted", "used", "pending", "expired"] as const) {
       const difference = Number(balance[field]) - (sums[field] ?? 0);
-      if (Math.abs(difference) > 0.001) movements.push({ field, amount: difference, date: `${year}-01-01` });
+      if (Math.abs(difference) > 0.001) movements.push({ field, amount: difference, date: `${balanceYear}-01-01` });
     }
-    movementsByEmployee.set(balance.employeeId, movements);
+    movementsByEmployee.set(balanceKey, movements);
   }
   const periods = new Map<string, TimesheetLeavePeriod>();
-  const before = iso(new Date(new Date(from).getTime() - 86400000));
-  for (const id of ids) {
-    const movements = movementsByEmployee.get(id) ?? [];
-    const opening = leaveSnapshot(movements, before, undefined, year).total;
-    const closing = leaveSnapshot(movements, to, undefined, year).total;
-    periods.set(id, { opening: opening.closing, granted: round(closing.total - opening.total), used: round(closing.used - opening.used), expired: round(closing.expired - opening.expired), closing: closing.closing });
+  function periodFor(id: string, start: string, end: string): TimesheetLeavePeriod {
+    const first = Number(start.slice(0, 4)), last = annualOnly ? Number(end.slice(0, 4)) : first;
+    const period = { opening: 0, granted: 0, used: 0, expired: 0, closing: 0 };
+    for (let y = first; y <= last; y++) {
+      const movements = movementsByEmployee.get(id + ":" + y) ?? [];
+      const before = y === first ? iso(new Date(Date.parse(start) - 86400000)) : (y - 1) + "-12-31";
+      const opening = leaveSnapshot(movements, before, undefined, y).total;
+      const closing = leaveSnapshot(movements, y === last ? end : y + "-12-31", undefined, y).total;
+      if (y === first) period.opening = opening.closing;
+      period.granted = round(period.granted + closing.total - opening.total);
+      period.used = round(period.used + closing.used - opening.used);
+      period.expired = round(period.expired + closing.expired - opening.expired);
+      period.closing = closing.closing;
+    }
+    return period;
   }
-  return { reasons: [...reasons.values()], byDay, periods };
+  for (const id of ids) periods.set(id, periodFor(id, from, to));
+  return { reasons: [...reasons.values()], byDay, periods, periodFor };
 }

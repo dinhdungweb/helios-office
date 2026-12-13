@@ -53,3 +53,18 @@ describe("AT-16 timesheet leave breakdown", () => {
     expect((await load()).periods.get("e1")).toEqual({ opening: 3, granted: 0, used: 0, expired: 0, closing: 3 });
   });
 });
+
+it("AT-26 keeps annual leave separate across December/January and applies each split once", async () => {
+  const { prisma } = setup();
+  const base = { employeeId: "e1", adjusted: 0, used: 0, pending: 0, expired: 0, transactions: [] };
+  prisma.leaveBalance.findMany.mockResolvedValue([
+    { ...base, year: 2026, entitled: 12, carriedOver: 0, used: 1,
+      transactions: [{ field: "used", amount: 1, effectiveDate: date("2026-12-12"), createdAt: date("2026-12-12") }] },
+    { ...base, year: 2027, entitled: 1, carriedOver: 3 }
+  ]);
+  const leave = await loadTimesheetLeave(prisma as never, ["e1"], "2026-12-01", "2027-01-25", "Asia/Ho_Chi_Minh", true);
+  expect(prisma.leaveBalance.findMany.mock.calls[0][0].where).toMatchObject({ year: { gte: 2026, lte: 2027 }, leaveType: { code: "annual" } });
+  expect(leave.periods.get("e1")).toMatchObject({opening:12,used:1,closing:4});
+  expect(leave.periodFor("e1","2026-12-01","2026-12-11")).toMatchObject({opening:12,used:0,closing:12});
+  expect(leave.periodFor("e1","2026-12-12","2026-12-31")).toMatchObject({opening:12,used:1,closing:11});
+});

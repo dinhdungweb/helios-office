@@ -1,5 +1,18 @@
+import type { Route } from "next";
 import Link from "next/link";
-import type {PersonalTemplateChoice} from "@/lib/personal-attendance-templates";
-export function PersonalTemplateTabs({items,selected,month}:{items:PersonalTemplateChoice[];selected?:string;month:string}){
- return <nav className="attendance-board-tabs" aria-label="Bảng công cá nhân"><Link className={!selected?"is-active":undefined} aria-current={!selected?"page":undefined} href={`/user/attendance?month=${month}`}>Bảng công toàn bộ công ty</Link>{items.map(item=><Link key={item.id} className={selected===item.id?"is-active":undefined} aria-current={selected===item.id?"page":undefined} href={`/user/attendance?month=${month}&template=${item.id}`}>{item.name}</Link>)}</nav>;
+import type { PersonalTemplateChoice } from "@/lib/personal-attendance-templates";
+
+type Props = { items: PersonalTemplateChoice[]; selected?: string; month: string; shared?: boolean };
+
+export function PersonalTemplateTabs({ items, selected, month, shared }: Props) {
+  const base = "/user/attendance?month=" + month;
+  const links = [
+    { href: base, label: "Bảng công toàn bộ công ty", active: !selected && !shared },
+    ...items.map(item => ({ href: base + "&template=" + item.id, label: item.name, active: selected === item.id && !shared })),
+    { href: base + "&view-list=1", label: "Danh sách", active: shared }
+  ];
+  return <nav className="attendance-board-tabs" aria-label="Bảng công cá nhân">
+    {links.map(({ href, label, active }) => <Link key={href} className={active ? "is-active" : undefined}
+      aria-current={active ? "page" : undefined} href={href as Route}>{label}</Link>)}
+  </nav>;
 }

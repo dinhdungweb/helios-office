@@ -1,3 +1,4 @@
+import { templateSummary } from "./attendance-template-summary";
 import {currentViewerGroups,positionAtDepartment,viewerGroupCatalog,viewerRoles} from "./attendance-template-viewer-groups";
 import {isSalaryKey,salaryComponentKey,previousAllowanceKey,monthReferences,compensationKeys,readsMonthKeys,salaryKeys,salaryMonth} from "./attendance-template-finance";
 import {compensationPeriod,loadCompensation} from "./attendance-template-compensation";
@@ -332,13 +333,13 @@ export class AttendanceTemplateService {
     const split=templateSplitModes(template);
     const ids=people.map(p=>p.id);
     const columns=template.displayColumns??[];
-    const needsLeave=columns.includes("dates")||columns.includes("annualLeaveUnits")||columns.includes("compensatoryUnits")||formulas.length>0;
+    const needsLeave=columns.includes("daysOff")||columns.includes("dates")||columns.includes("annualLeaveUnits")||columns.includes("compensatoryUnits")||formulas.length>0;
     const [leave,compPolicy,contracts]=await Promise.all([
-      needsLeave&&ids.length?loadTimesheetLeave(this.prisma,ids,from,to,timezone):null,
+      needsLeave&&ids.length?loadTimesheetLeave(this.prisma,ids,from,to,timezone,true):null,
       columns.includes("compensatoryUnits")||compensationNeeded?readOvertimePolicy(this.prisma):null,
       (columns.includes("workplace")||formulas.length>0)&&ids.length?this.prisma.contract.findMany({where:{employeeId:{in:ids},status:{in:["active","superseded","terminated"]},startDate:{lte:new Date(to)},AND:[{OR:[{endDate:null},{endDate:{gte:new Date(from)}}]},{OR:[{terminatedAt:null},{terminatedAt:{gte:new Date(from)}}]}]},select:{id:true,code:true,type:true,contractTypeId:true,contractType:{select:{name:true}},workMode:true,employeeId:true,startDate:true,endDate:true,terminatedAt:true,workplaceId:true,appendices:{where:{effectiveFrom:{lte:new Date(to)}},select:{effectiveFrom:true,effectiveTo:true,changes:true},orderBy:{effectiveFrom:"desc"}}},orderBy:{startDate:"desc"}}):[]
     ]);
-    const movements=compensationNeeded&&compPolicy&&ids.length?await loadCompensation(this.prisma,ids,compPolicy,from,to,timezone):null;
+    const movements=(compensationNeeded||columns.includes("compensatoryUnits"))&&compPolicy&&ids.length?await loadCompensation(this.prisma,ids,compPolicy,from,to,timezone):null;
     const compType=compPolicy?await this.prisma.leaveType.findUnique({where:{id:compPolicy.leaveTypeId},select:{code:true}}):null;
     const workplaceIds=[...new Set(contracts.flatMap(c=>[c.workplaceId,...c.appendices.map(a=>{const v=(a.changes as {workplaceId?:unknown}|null)?.workplaceId;return typeof v==="string"?v:null;})].filter((id):id is string=>Boolean(id))))];
     const workplaceNames=new Map((workplaceIds.length?await this.prisma.workplace.findMany({where:{id:{in:workplaceIds}},select:{id:true,name:true}}):[]).map(w=>[w.id,w.name]));
@@ -411,6 +412,7 @@ export class AttendanceTemplateService {
       const branch=[...rowPath].reverse().find(department=>department.permissionStructure==="branch");
       const company=rowPath.find(department=>department.permissionStructure==="company");
       const orgValues={POSITION_ROOT_ID:employee.position?.id??"",POSITION_ROOT_TITLE:employee.position?.name??"",DEPARTMENT_ROOT_ID:employee.department.id,DEPARTMENT_ROOT_NAME:employee.department.name,DEPARTMENT_FULLNAME:rowPath.map(department=>department.name).join(" / "),BRANCH_ID:branch?.id??"",BRANCH_NAME:branch?.name??"",COMPANY_ID:company?.id??"",COMPANY_CODE:departments.find(department=>department.id===company?.id)?.code??"",COMPANY_NAME:company?.name??"",DEPART_BUSINESS:departments.find(department=>department.id===rowDepartment.id)?.businessUnit??"",...Object.fromEntries(Array.from({length:7},(_,index)=>["DEPARTMENT_DEEP"+index,rowPath[index]?.name??""]))};
+      const comp = movements ? compensationPeriod(movements.get(employee.id) ?? [], segment?.from ?? from, segment?.to ?? to, today) : null;
       const calculated=evaluateTemplateFormulas(formulas,rowDates.map(date=>{
         const raw=date<=today?byDay.get(employee.id+":"+date):null;
         const values={...templateCalendarValues(date,byHoliday.get(date),policy?.workWeekdays??[]),NOTES:byAssignment.get(employee.id+":"+date)?.note??"",ASSIGN_ID:byAssignment.get(employee.id+":"+date)?.id??"",...templateContractValues(contracts.filter(contract=>contract.employeeId===employee.id),date,workplaceNames),JOB_STATUS:date<localDate(employee.startDate.getTime(),timezone)||employee.endDate&&date>localDate(employee.endDate.getTime(),timezone)?"STOP_WORKING":"WORKING"};
@@ -418,7 +420,7 @@ export class AttendanceTemplateService {
         return {date,values,source:source&&formulas.length?templateSourceDay(source,date,shifts,leave?.byDay.get(employee.id+":"+date)??[],values,timezone,leave?.reasons.map(reason=>reason.code)):source};
       }),dates,{shift:shiftFormula,overtime:overtimeFormula},{...orgValues,
         ...(salaryNeeded?salaryMonth(employeePay,segment?.to??to,this.pii,monthKeys,segment?.from??from):{}),
-        ...(compensationNeeded?compensationPeriod(movements?.get(employee.id)??[],segment?.from??from,segment?.to??to,today):{}),
+        ...(compensationNeeded ? comp ?? compensationPeriod([], from, to, today) : {}),
         ...templateMonthValues({...employee,department:rowDepartment,position:rowPosition,jobTitle:rowJobTitle},segment?.from??from,segment?.to??to),...templateContractValues(contracts.filter(contract=>contract.employeeId===employee.id),segment?.to??to,workplaceNames),PERSONNEL_LEVEL:jobTitles.find(title=>title.id===rowJobTitle?.id)?.level?.name??"",STANDARD_WORKDAY:standard?.units??null,DEPARTMENT_CODE:departments.find(department=>department.id===rowDepartment.id)?.code??"",UNIT_BLOCK:template.roundingStep||1},extraRows.get(employee.id));
       if(standard?.issue)calculated.issues.push(standard.issue);
       const overtimeIssues:string[]=[];
@@ -471,7 +473,12 @@ export class AttendanceTemplateService {
         if(minutes>template.overtimeAnnualLimit*60)overtimeIssues.push(year+": "+Number((minutes/60).toFixed(2))+" giờ tăng ca đã tính đến kỳ, vượt ngưỡng "+template.overtimeAnnualLimit+" giờ.");
       }
       const totalUnits=formulas.length?calculated.month.CAL_WORKDAY as number|null:Math.round(cells.reduce((sum,x)=>sum+(x.result?x.result.workUnits+x.result.paidLeaveUnits:0),0)*100)/100;
-      return {segment,calculatedCore:{...templateCalculatedCore(calculated.month),CAL_WORKDAY:totalUnits===null?null:templateRound(totalUnits,template.roundingStep)},employee:{id:employee.id,code:employee.code,fullName:employee.fullName,department:{id:rowDepartment.id,name:rowDepartment.name},position:rowPosition,jobTitle:rowJobTitle},departmentDetail:[departments.find(d=>d.id===rowDepartment.id)?.code,rowDepartment.name].filter(Boolean).join(" · "),company:path.find(d=>d.permissionStructure==="company")?.name??null,branch:[...path].reverse().find(d=>d.permissionStructure==="branch")?.name??null,workplace:workplaceId?workplaceNames.get(workplaceId)??null:null,departmentParent:path.length>1?path[path.length-2].name:"",departmentFull:path.map(department=>department.name).join(" / "),cells:displayedCells,aggregates,mealTotals,formulaValues,formulaTotals,formulaIssues:calculated.issues,overtimeIssues,totalUnits:totalUnits===null?null:templateRound(totalUnits,template.roundingStep)};
+      const summary = templateSummary(columns, displayedCells.map(cell => cell.result),
+        { ...aggregates, totalUnits: totalUnits === null ? null : templateRound(totalUnits, template.roundingStep) },
+        calculated.month, calculated.columnTotals, comp,
+        segment ? leave?.periodFor(employee.id, segment.from, segment.to) : leave?.periods.get(employee.id),
+        columns.includes("daysOff") ? (leave?.reasons ?? []).map(reason => ({ label: reason.symbol, value: leaveUnits(reason.code) })) : []);
+      return {segment,summary,calculatedCore:{...templateCalculatedCore(calculated.month),CAL_WORKDAY:totalUnits===null?null:templateRound(totalUnits,template.roundingStep)},employee:{id:employee.id,code:employee.code,fullName:employee.fullName,department:{id:rowDepartment.id,name:rowDepartment.name},position:rowPosition,jobTitle:rowJobTitle},departmentDetail:[departments.find(d=>d.id===rowDepartment.id)?.code,rowDepartment.name].filter(Boolean).join(" · "),company:path.find(d=>d.permissionStructure==="company")?.name??null,branch:[...path].reverse().find(d=>d.permissionStructure==="branch")?.name??null,workplace:workplaceId?workplaceNames.get(workplaceId)??null:null,departmentParent:path.length>1?path[path.length-2].name:"",departmentFull:path.map(department=>department.name).join(" / "),cells:displayedCells,aggregates,mealTotals,formulaValues,formulaTotals,formulaIssues:calculated.issues,overtimeIssues,totalUnits:totalUnits===null?null:templateRound(totalUnits,template.roundingStep)};
       });
     });
     // AT-57: "Tiến trình tính công" for the people on this page, as on the company board.

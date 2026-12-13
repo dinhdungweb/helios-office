@@ -1,3 +1,5 @@
+import { AttendanceTemplateSharesController } from "./attendance-template-shares.controller";
+import { AttendanceTemplateSharesService } from "./attendance-template-shares.service";
 import {AttendanceTemplatePersonalService} from "./attendance-template-personal.service";
 import {AttendanceTemplatePersonalController} from "./attendance-template-personal.controller";
 import { AttendanceTemplateController } from "./attendance-template.controller";
@@ -31,7 +33,7 @@ import { AuthModule } from "../auth/auth.module";
 
 @Module({
   imports: [AuthModule, AttendanceCalculationModule, AttendanceTransferModule, AttendanceReminderModule],
-  controllers: [AttendanceTemplatePersonalController,AttendanceReportsController, AttendanceTemplateController, AutomaticAttendanceController, AttendanceController, AttendanceCheckInController, AttendanceDevicesController, AttendanceLocationsController, StandardWorkdayController],
-  providers: [AttendanceTemplatePersonalService,AttendanceEditAccess, AttendanceEditGuard, AttendanceHistoryService, AttendanceBoardService, AttendanceReportsService, AttendanceTemplateService, AttendanceTemplatePeriodService, AutomaticAttendanceService, DeviceConnectorService, AttendanceService, AttendanceAdjustmentsService, AttendanceDevicesService, AttendanceCheckInService, AttendanceLocationsService, AttendanceLogsService, AttendanceSyncGuard, CheckinPhotoFilePolicy]
+  controllers: [AttendanceTemplateSharesController, AttendanceTemplatePersonalController,AttendanceReportsController, AttendanceTemplateController, AutomaticAttendanceController, AttendanceController, AttendanceCheckInController, AttendanceDevicesController, AttendanceLocationsController, StandardWorkdayController],
+  providers: [AttendanceTemplateSharesService, AttendanceTemplatePersonalService,AttendanceEditAccess, AttendanceEditGuard, AttendanceHistoryService, AttendanceBoardService, AttendanceReportsService, AttendanceTemplateService, AttendanceTemplatePeriodService, AutomaticAttendanceService, DeviceConnectorService, AttendanceService, AttendanceAdjustmentsService, AttendanceDevicesService, AttendanceCheckInService, AttendanceLocationsService, AttendanceLogsService, AttendanceSyncGuard, CheckinPhotoFilePolicy]
 })
 export class AttendanceModule {}

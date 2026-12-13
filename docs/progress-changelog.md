@@ -1,3 +1,15 @@
+## 13/12/2026 — AT-26 và AT-27, danh sách cá nhân và nhóm kết quả
+
+Đối chiếu trên Chrome với [danh sách Trial](https://trial.1office.vn/user-board-attendance?month=12&year=2026&view-list=1&customMenu=user%3FcustomMenu%3Duser-board-attendance) và bảng QA 558. Helios đã có Công → Danh sách, đọc theo tháng, phân trang, xuất Excel, kiểm tra lại quyền. Mở cả hai bảng Helios bằng component thực với dữ liệu từ API QA. Nhóm động theo mã nghỉ, giờ bù tách khỏi ngày phép năm. Không thay đổi bộ đánh giá công thức hoặc ghi lại các kỳ đã chốt. [Bằng chứng và giới hạn](test-reports/2026-12-13-at26-at27-trial555.md). Còn đối chứng dương Pháp nhân, Lương vị trí, HAS_PENALTY, nguồn ngoài và quyền tương đối, giám sát. Giữ partial cho cả hai.
+
+## 13/12/2026 — Hậu kiểm có đăng nhập trên production sau be03ce7
+
+Chrome trên tab người dùng đã xác thực, danh sách → Tạo nhanh → Bảng chấm công. Hai ô chọn rộng 324 và 218 px, cao 48 px, ngang cách 8 px, dòng cách 12 px. Gõ “an” có 9 kết quả Vị trí tại phòng ban. Chọn một cặp ở tab Vị trí, Xem theo chưa chọn, có đủ Tất cả, Công ty, Chi nhánh, Phòng ban. Chọn Chi nhánh, dòng 2 còn 8 cặp và không có cặp vừa chọn. Escape, bỏ dòng 2, chuyển sang Công thức chấm công và quay lại vẫn giữ cặp và phạm vi. Có từ khóa SALARY_REAL, SALARY_TYPE_CB, SALARY_TYPE_P1, DATE_CHANGE_SALARY, SALARY_ALLOW_TAX, COMPENSATORY_USE, HAS_PENALTY. Hủy bỏ bản nháp, danh sách Tất cả vẫn 0. Không cấp quyền, lưu mẫu hay chạy tính công thật. Health lúc 19:59 OK. Kết quả số và quyền sau khi chuyển phòng đã kiểm tra riêng trên QA.
+
+## 13/12/2026 — Hậu kiểm be03ce7 lúc 19:43
+
+Nhánh main từ xa ở be03ce7. Đăng nhập trả 502 và worker down lúc 19:42:32. Bản web SXXx8rUsMZsEZYNdvhD4L thay 1HIfTSKRSvtCh8Vf5MXx-. Lúc 19:42:57, 19:43:10 và 19:43:22 trang đăng nhập và health đều 200, database, Redis, worker up, heartbeat tăng. Ba API yêu cầu đăng nhập trả 401. Chưa đọc trực tiếp SHA trong container. Chrome cùng hồ sơ mở lại [Bảng chấm công](https://office.sunrockgroup.vn/user/attendance/timesheet/boards?status=all&page=1) thì chuyển tới đăng nhập, Ghi nhớ đăng nhập đã bật. Trước phát hành đã kiểm tra UI production c857e15, sau phát hành còn phải mở lại form, thử Vị trí tại phòng ban trong bản nháp rồi hủy. Không lưu mẫu hoặc cấp quyền production.
+
 ## 13/12/2026 — AT-26 và AT-27, Chrome production và Trial 558
 
 Đã xác nhận form production c857e15 sau đăng nhập trên Chrome HELIOSOFFICIAL. Đã hủy bản nháp, 0 mẫu trước và sau. Trial 558 xác nhận CB và P1 theo đầu kỳ khác gross cuối kỳ. Đã sửa tính theo đoạn và bổ sung tổ hợp Vị trí tại phòng ban. Đã thử component trên Chrome và kiểm tra API QA kể cả thu hồi quyền do chuyển phòng, chốt mã hóa và mở chốt. [Bằng chứng, cách thử và phần còn thiếu](test-reports/2026-12-13-at26-at27-trial555.md). Cần hậu kiểm sau khi đưa thay đổi này lên main.

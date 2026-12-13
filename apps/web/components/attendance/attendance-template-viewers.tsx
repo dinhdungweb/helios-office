@@ -60,7 +60,7 @@ export function AttendanceTemplateViewers({people,groups=[],value,onChange}:{peo
   const options:ViewerOption[]=[...people.map(person=>({id:person.id,name:person.fullName,code:person.code,category:"Nhân sự"})),...groups];
   const chosen=new Set(rows.map(r=>r.employeeId));
   return <div className={css.viewerRows}>
-    <div className={css.viewerLabels}><span>Quyền xem bảng chấm công</span><span>Xem theo</span></div>
+    <div className={css.viewerLabels}><span>Quyền xem bảng chấm công <span tabIndex={0} className={css.viewerHint} aria-label="Nhân sự chỉ có quyền xem danh sách bảng chấm công tại trang cá nhân" role="img">?<span aria-hidden="true">Nhân sự chỉ có quyền xem danh sách bảng chấm công tại trang cá nhân</span></span></span><span>Xem theo</span></div>
     {rows.map((row,index)=><div className={css.viewerRow} key={index}>
       <ViewerInput label={`Người xem dòng ${index+1}`} selected={row.employeeId} options={options} chosen={chosen} choose={employeeId=>edit(index,{employeeId})}/>
       <FormSelect floating ariaLabel={`Xem theo dòng ${index+1}`} menuLabel="Xem theo" placeholder="Chọn..." value={row.mode} options={modes} onValueChange={mode=>edit(index,{mode:mode as TemplateViewerDraft["mode"]})}/>
