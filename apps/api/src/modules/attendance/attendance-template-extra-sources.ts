@@ -1,3 +1,4 @@
+import {ABSENCE_KIND_LABEL} from "../attendance-requests/absence-kinds";
 import type {PrismaService} from "../../common/prisma/prisma.service";
 import {addDays,localDate,zonedInstant} from "./engine/zoned-time";
 import type {ExtraTemplateScope,TemplateExtraRows} from "./attendance-template-formulas";
@@ -43,7 +44,9 @@ export async function loadTemplateExtraSources(prisma:PrismaService,ids:string[]
       const r=object(raw),date=str(r.date),minutes=num(r.minutes);
       if(date){
         const start=str(r.fromTime),end=str(r.toTime);
-        add(request.requesterId,date,"MEETINGS",{START:start,END:end,TIME_START:start?date+" "+start+":00":null,TIME_END:end?date+" "+end+":00":null,APPROVED_MINUTE:minutes,APPROVED_HOUR:minutes===null?null:minutes/60,OFF_HOUR:templateAbsenceHours(windows,request.requesterId,date,start,end,timezone),HAS_PENALTY:templateAbsencePenalty(p),HAS_SALARY:p.kind==="company"?1:p.kind==="personal"?0:null});
+        // REASON is the public catalog label. Ignore submitted kindLabel and private reason text.
+        const reason = p.kind === "company" || p.kind === "personal" ? ABSENCE_KIND_LABEL[p.kind] : null;
+        add(request.requesterId,date,"MEETINGS",{REASON:reason,START:start,END:end,TIME_START:start?date+" "+start+":00":null,TIME_END:end?date+" "+end+":00":null,APPROVED_MINUTE:minutes,APPROVED_HOUR:minutes===null?null:minutes/60,OFF_HOUR:templateAbsenceHours(windows,request.requesterId,date,start,end,timezone),HAS_PENALTY:templateAbsencePenalty(p),HAS_SALARY:p.kind==="company"?1:p.kind==="personal"?0:null});
       }
     }
     if(request.type==="business_trip"&&Array.isArray(p.days)){

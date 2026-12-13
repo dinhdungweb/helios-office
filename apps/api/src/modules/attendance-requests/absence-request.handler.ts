@@ -18,8 +18,8 @@ import {
   timeZoneOf
 } from "./request-day";
 
-export type AbsenceKind = "company" | "personal";
-export const ABSENCE_KIND_LABEL: Record<AbsenceKind, string> = { company: "Việc công ty", personal: "Việc riêng" };
+import { ABSENCE_KIND_LABEL, type AbsenceKind } from "./absence-kinds";
+export { ABSENCE_KIND_LABEL, type AbsenceKind } from "./absence-kinds";
 
 export type AbsenceRange = { date: string; fromTime: string; toTime: string; minutes: number };
 export type AbsencePayload = { kind: AbsenceKind; kindLabel: string; ranges: AbsenceRange[]; reason: string | null; attendanceCloseRequested?: boolean };

@@ -91,6 +91,7 @@ export const ATTENDANCE_KEYWORDS: AttendanceKeyword[] = [
   ...["NORMAL", "DAYOFF", "HOLIDAY"].flatMap((type, i) => ["LIGHT", "NIGHT"].map((time, j) => sums(`OVERTIME_${type}_${time}`, `Giờ làm thêm ${["ngày thường", "ngày nghỉ tuần", "ngày lễ"][i]} ${j ? "ban đêm" : "ban ngày"}`, ["DATES", "MONTH"], { DATES: `SUMIFS(OVERTIMES!CAL_WORKHOUR,OVERTIMES!DATE,DATE,OVERTIMES!NIGHT,${j},OVERTIMES!HOLIDAY,${i === 2 ? 1 : 0}${i === 2 ? "" : `,OVERTIMES!LEAVEDAY,${i}`})`, MONTH: `SUM(DATES!OVERTIME_${type}_${time})` }))),
   sums("ROW_COUNT", "Một bản ghi nguồn", ["MEETINGS", "MISSIONS", "CHECKINOUTS"]),
   sums("APPROVED_MINUTE", "Phút vắng mặt đăng ký đã duyệt", ["MEETINGS"]), sums("APPROVED_HOUR", "Giờ vắng mặt đăng ký đã duyệt", ["MEETINGS"]),
+  sums("REASON", "Lý do vắng mặt", ["MEETINGS"]),
   sums("OFF_HOUR", "Giờ vắng mặt, đã trừ nghỉ giữa ca", ["MEETINGS"]), sums("HAS_SALARY", "Vắng mặt được tính lương (1/0)", ["MEETINGS"]), sums("HAS_PENALTY", "Vắng mặt bị phạt (1/0)", ["MEETINGS"]),
   sums("MISSION_ID", "ID đơn công tác", ["MISSIONS"]), sums("DATE_START", "Ngày bắt đầu", ["MISSIONS", "MONTH"]), sums("DATE_END", "Ngày kết thúc", ["MISSIONS", "MONTH"]),
   sums("HOUR", "Giờ công tác", ["MISSIONS"]), sums("REAL_HOUR", "Giờ công tác thực tế", ["MISSIONS"]),

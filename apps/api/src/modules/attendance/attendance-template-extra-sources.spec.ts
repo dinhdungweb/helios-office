@@ -16,7 +16,7 @@ describe("template extra source rows",()=>{
   const attendanceRawLog={findMany:jest.fn().mockResolvedValue([{employeeId:"e",punchTime:new Date("2026-12-01T01:00:00Z"),deviceId:"M1",source:"machine",direction:null}])};
   const data=await loadTemplateExtraSources({request,attendanceRawLog} as never,["e"],"2026-12-01","2026-12-31","2026-12-05","Asia/Ho_Chi_Minh",new Set(["MEETINGS","MISSIONS","CHECKINOUTS"]));
   const day=data.get("e");
-  expect(day?.get("2026-12-01")?.MEETINGS).toEqual([{DATE:"2026-12-01",ROW_COUNT:1,START:"08:30",END:"09:00",TIME_START:"2026-12-01 08:30:00",TIME_END:"2026-12-01 09:00:00",APPROVED_MINUTE:30,APPROVED_HOUR:0.5,OFF_HOUR:null,HAS_PENALTY:0,HAS_SALARY:1}]);
+  expect(day?.get("2026-12-01")?.MEETINGS).toEqual([{DATE:"2026-12-01",ROW_COUNT:1,START:"08:30",END:"09:00",TIME_START:"2026-12-01 08:30:00",TIME_END:"2026-12-01 09:00:00",APPROVED_MINUTE:30,APPROVED_HOUR:0.5,OFF_HOUR:null,HAS_PENALTY:0,REASON:"Việc công ty",HAS_SALARY:1}]);
   expect(day?.get("2026-12-01")?.CHECKINOUTS?.[0]).toMatchObject({TIME:"08:00:00",TYPE:"MACHINE",MACHINE_CODE:"M1"});
   expect(day?.get("2026-12-02")?.MISSIONS?.[0]).toMatchObject({MISSION_ID:"trip",DATE_START:"2026-12-02",HOUR:null,REAL_HOUR:null});
   expect(day?.get("2026-12-02")?.CHECKINOUTS).toHaveLength(2);
@@ -46,4 +46,22 @@ it("counts approved non-penalty ranges as zero and sums recorded flags independe
  const report=evaluateTemplateFormulas(rows,[{date,source:null}],[date],undefined,{},data.get("e"));
  expect(report.issues).toEqual([]);
  expect(report.month.TEST_FLAGS).toEqual(10400);
+});
+
+it("matches MEETINGS!REASON by approved category, never by a private note or supplied label",async()=>{
+ const date="2026-12-01";
+ const requests=["company","personal","company","personal","unknown"].map(kind=>({
+   requesterId:"e", type:"absence",
+   payload:{kind,kindLabel:"PRIVATE LABEL",reason:"PRIVATE NOTE",ranges:[{date,minutes:30}]}
+ }));
+ const request={findMany:jest.fn().mockResolvedValue(requests)};
+ const data=await loadTemplateExtraSources({request} as never,["e"],date,date,date,"Asia/Ho_Chi_Minh",new Set(["MEETINGS"]));
+ const records=data.get("e")?.get(date)?.MEETINGS;
+ expect(records?.map(row=>row.REASON)).toEqual(["Việc công ty","Việc riêng","Việc công ty","Việc riêng",null]);
+ expect(JSON.stringify(records)).not.toContain("PRIVATE");
+ const expression='COUNT(MEETINGS!HAS_PENALTY)*10000+SUM(MEETINGS!HAS_PENALTY)*1000+COUNTIF(MEETINGS!REASON,"Việc công ty")*100+COUNTIF(MEETINGS!REASON,"Việc riêng")';
+ const rows=compileTemplateFormulas([{scope:"MONTH",kind:"column",key:"QA_REASONS",label:"QA",expression,result:"number",personal:false,company:true,description:""}]);
+ const report=evaluateTemplateFormulas(rows,[{date,source:null}],[date],undefined,{},new Map([[date,{MEETINGS:records!.slice(0,4)}]]));
+ expect(report.issues).toEqual([]);
+ expect(report.month.QA_REASONS).toEqual(40202);
 });

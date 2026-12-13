@@ -1,3 +1,7 @@
+## 13/12/2026 — AT-27, AT-26 và AT-36 sau bản 0e87902
+
+Bản 0e87902 đã chạy trên production, hai API mới trả 401 và ba lần health đạt. Đã tạo mẫu Trial 553 tách khỏi 551, đo được COUNTIF theo tên lý do. Bổ sung MEETINGS!REASON từ hai tên danh mục chuẩn, loại bỏ ghi chú riêng. Chrome QA 3184 đối chiếu đủ 45 ô từ khóa vắng mặt, phím Escape và kiểm tra tràn ngang. Kiểm thử 1579 đơn vị, 115 tích hợp, 66 UI, typecheck, build API/web và lint đạt. Chi tiết [kiểm tra phát hành](test-reports/2026-12-13-attendance-release.md). AT-36 đã đóng theo phạm vi danh mục, AT-26 và AT-27 còn các giới hạn nêu trong báo cáo.
+
 ## 13/12/2026 — AT-26, AT-27, AT-36, kiểm tra trước phát hành
 
 Đã kiểm tra trên Chrome cùng hồ sơ Trial và Helios QA. Mẫu nhân sự có đủ 100 lựa chọn trên dữ liệu thử, lọc kết hợp 3 → 2 → 1 → 0, kiểm tra cả phân quyền lương, mã hóa và công thức. AT-36 đạt phạm vi danh mục. AT-26 và AT-27 còn các giới hạn đối chứng ghi trong [báo cáo](test-reports/2026-12-13-attendance-release.md). Đã kiểm tra nâng cấp từ 44644e3 trên DB sạch, 17 migration, diff rỗng. QA hiện dùng web 3184 qua 3183 và API 4192 với DB helios_at262736_expand_1312, không dùng lại API 4182 với schema thử cũ. Quy trình phát hành qua main và bộ kiểm tra trên VPS160.

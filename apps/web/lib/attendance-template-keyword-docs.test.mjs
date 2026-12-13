@@ -12,3 +12,12 @@ test('Trial ordering is scoped and leaves source catalog untouched',()=>{
  const rows=['DATE','CAL_WORKDAY','NAME','WEEKDAY','START'].map(key=>({key,label:key,scopes:['SHIFTS']}));
  assert.deepEqual(orderedTemplateKeywords(rows,'SHIFTS').map(row=>row.key),['WEEKDAY','NAME','DATE','START','CAL_WORKDAY']);assert.equal(rows[0].key,'DATE');assert.deepEqual(orderedTemplateKeywords(rows,'MONTH'),[]);
 });
+test('absence dictionary follows the nine Trial columns and keeps other scopes independent',()=>{
+ const keys=['START','END','TIME_START','TIME_END','OFF_HOUR','DATE','HAS_PENALTY','REASON','HAS_SALARY'];
+ const rows=keys.map(key=>({key,label:key==='REASON'?'Lý do vắng mặt':key,scopes:['MEETINGS']})).reverse();
+ const ordered=orderedTemplateKeywords(rows,'MEETINGS');
+ assert.deepEqual(ordered.map(row=>row.key),keys);
+ assert.deepEqual(ordered.map(row=>keywordDocumentation(row,'MEETINGS').label??row.label),
+  ['Từ giờ','Đến giờ','Từ giờ','Đến giờ','Số giờ vắng mặt','Ngày vắng mặt','Lý do bị phạt','Lý do vắng mặt','Được tính lương']);
+ assert.notEqual(keywordDocumentation(ordered[5],'SHIFTS').label,'Ngày vắng mặt');
+});

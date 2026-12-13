@@ -18,3 +18,19 @@
 - Chỉ thay bốn migration thử nghiệm chưa lên main. Phiên bản ô công thức đọc được biểu thức cũ, cờ hợp đồng số ưu tiên giá trị rõ ràng rồi mới đọc boolean cũ, bảng liên kết vùng lương có khóa ngoại, trạng thái nhân sự có CHECK và DTO giới hạn tám giá trị. Giữ nguyên trình triển khai và các migration đã phát hành.
 - Bản sao QA cũ có sai lệch migration 20261211060000 của AT-58. Chạy kiểm tra độc lập trên DB sạch từ đúng 122 migration của main 44644e3 rồi áp 17 migration mới. Chính sách additive_sql chấp nhận 17 và Prisma diff rỗng. Không dùng lịch sử migration của DB thử cũ để nâng cấp production.
 - 1578 bài đơn vị, 115 tích hợp, 65 kiểm tra UI, 25 kiểm tra triển khai đạt. Typecheck, API build, webpack web đạt. Lint 0 lỗi, 84 cảnh báo.
+
+## Đối chứng bổ sung trên Chrome và DB QA
+
+- Trên Trial đã chốt và hoàn chốt riêng 13154 trong tháng 12. Kiểm tra lại thấy Chưa chốt, 3,5 giờ giữ nguyên. Kỳ 01/2027 không có kết quả cả khi chốt. Hộp thêm lịch sử chỉ nhận nhân sự và số giờ. Cấu hình đang bật, tỷ lệ 1, chốt thủ công, hết hạn tháng 3 năm sau, không ứng trước. Không chỉnh cấu hình chung.
+- Bản ghi lương chính P1 ngày 13/12/2026 đã lưu 1.213.000 đồng, xác nhận ở Lịch sử lương thỏa thuận và khi mở dòng điều chỉnh. 13154 chưa có vị trí. Lọc mã kèm Lương vị trí bằng 1213000 hoặc lớn hơn 0 đều ra 0, bỏ giá trị lương ra 1. Danh sách 19 thành phần không có tên Lương vị trí. Không dùng phép thử này để kết luận bộ lọc tính bằng P1.
+- Tạo [bản sao 553](https://trial.1office.vn/apps/timekeep-attendance-template/view?ID=553) từ mẫu 551. Chỉ có QA_AT27_CTRL_1212. Tháng 12 tính 100%, cột QA số lý do trả **40111**. Công thức dưới đây đo bốn đơn, tổng cờ phạt bằng 0 và mỗi tên danh mục khớp một lần. Giữ mẫu QA riêng trên Trial để tái kiểm, không đổi 551/552.
+
+```text
+=COUNT(MEETINGS!HAS_PENALTY)*10000+SUM(MEETINGS!HAS_PENALTY)*1000+COUNTIF(MEETINGS!REASON,"Ra ngoài không lương")*100+COUNTIF(MEETINGS!REASON,"Lý do cá nhân")*10+COUNTIF(MEETINGS!REASON,"Nghỉ về sớm")
+```
+
+- Helios lấy REASON từ hai loại vắng mặt chuẩn Việc công ty và Việc riêng. Bỏ qua reason và kindLabel từ payload. Loại lạ trả null. Chưa có toàn bộ danh mục lý do tùy biến của Trial. Kiểm thử COUNTIF theo hai tên chuẩn với 2 đơn mỗi loại ra 40202. Đó là dữ liệu khác phép đo 40111. Tab từ khóa giữ ba trường Helios bổ sung phía sau chín dòng của Trial.
+- Trên DB QA, đơn công ty, cá nhân, công ty có cờ phạt mô phỏng và một đơn nháp ra 10312 với trọng số 10000 cho tổng cờ, 100 cho số đơn, 10 cho Việc riêng và 1 cho Việc công ty. Không lộ chuỗi riêng tư, không tính đơn nháp. Đơn nghỉ bù thử 30 phút ngày 30/11, 180 phút ngày 31/12, 60 phút ngày 01/01. Theo định mức 480 phút, Helios làm tròn xuống theo năm, ra 0,43 và 0,12 ngày. Cấp hai lần vẫn chỉ có hai bút toán. Hoàn hai lần giữ số dư gốc. Giao dịch kiểm thử đã rollback. Phép thử này chưa xác nhận được chuyển tồn và hạn dùng bên Trial.
+- Production main 0e87902 có một lần quan sát thấy 502 khi đổi bản lúc 11:04:12. Từ 11:04:37 đến 11:04:58 có ba lần liên tiếp login 200, health 200, DB/Redis/worker up và hai API mới yêu cầu xác thực (401). Đã mở lại Chrome production, phiên dừng ở đăng nhập. Không tạo hồ sơ thử trên production.
+
+- Bản bổ sung REASON đã so sánh từng ô trên Chrome. Chín dòng đầu × năm cột trùng toàn bộ nội dung. Khung rộng 1.298 px, nội dung 1.298 px. Escape đóng hộp thoại và đưa tiêu điểm về Từ khóa. 1.579 kiểm thử đơn vị, 115 tích hợp, 66 UI, typecheck, build API và webpack đạt. Lint 0 lỗi, 84 cảnh báo.

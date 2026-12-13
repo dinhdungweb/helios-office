@@ -23,10 +23,14 @@ const sourceDocs:Record<string,Documentation>={
  "OVERTIMES!WORKHOUR_NB":{label:"Số giờ làm thêm quy ra nghỉ bù",example:"2.5",description:"Số giờ làm thêm quy ra nghỉ bù"},
  "SHIFTS!CAL_WORKHOUR_NB":{description:"Giờ làm bù thực tính"},
  "OVERTIMES!CAL_WORKHOUR_NB":{description:"Giờ làm bù thực tính"},
- "MEETINGS!DATE":{defaultValue:"Y-m-d"},
- "MEETINGS!OFF_HOUR":{defaultValue:"0",description:"Đã trừ đi giờ nghỉ, khoảng nghỉ bất thường"},
- "MEETINGS!HAS_PENALTY":{defaultValue:"0|1",description:"Lý do vắng có bị phạt hay không"},
- "MEETINGS!HAS_SALARY":{defaultValue:"0",description:"Trả lại 0 hoặc 1"},
+ "MEETINGS!START":{label:"Từ giờ"},
+ "MEETINGS!END":{label:"Đến giờ"},
+ "MEETINGS!TIME_START":{label:"Từ giờ"},
+ "MEETINGS!TIME_END":{label:"Đến giờ"},
+ "MEETINGS!DATE":{label:"Ngày vắng mặt",defaultValue:"Y-m-d"},
+ "MEETINGS!OFF_HOUR":{label:"Số giờ vắng mặt",defaultValue:"0",description:"Đã trừ đi giờ nghỉ, khoảng nghỉ bất thường"},
+ "MEETINGS!HAS_PENALTY":{label:"Lý do bị phạt",defaultValue:"0|1",description:"Lý do vắng có bị phạt hay không"},
+ "MEETINGS!HAS_SALARY":{label:"Được tính lương",defaultValue:"0",description:"Trả lại 0 hoặc 1"},
  "CHECKINOUTS!TYPE":{example:"MACHINE | APP | GPS",description:"MACHINE: chốt từ máy chấm công, APP: chốt ghi nhận từ đơn được duyệt, GPS: chốt ghi nhận từ điện thoại"},
  "MISSIONS!MISSION_ID":{defaultValue:"1"}
 };
