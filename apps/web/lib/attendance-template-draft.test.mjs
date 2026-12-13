@@ -30,3 +30,18 @@ test("empty viewer rows grant nothing and selecting a group requires an explicit
  assert.match(completeTemplateViewers([empty,{...group,mode:""}]).error,/dòng 2/);
  assert.equal(completeTemplateViewers([{employeeId:"",mode:"all"}]).ok,false);
 });
+
+test("Trial position at department requires both search hits and survives reopening",()=>{
+ const {selectedViewer,viewerMatches}=require('./attendance-template-viewer-options.ts');
+ const pos={id:"@position:p",name:"QA P",category:"Vị trí"};
+ const dept={id:"@department:d",name:"QA D",category:"Phòng ban"};
+ const items=[pos,dept],id="@positionAt:p:d";
+ const pair={id,name:"QA P - QA D",category:"Vị trí",code:"Vị trí tại phòng ban"};
+ assert.deepEqual(viewerMatches(items,"","",new Set(),""),items);
+ assert.deepEqual(viewerMatches([pos],"qa p","",new Set(),""),[pos]);
+ assert.deepEqual(viewerMatches(items,"qa","Vị trí",new Set(),""),[pos,pair]);
+ assert.deepEqual(viewerMatches(items,"qa","Phòng ban",new Set(),""),[dept]);
+ assert.deepEqual(viewerMatches(items,"qa","",new Set([id]),""),items);
+ assert.deepEqual(selectedViewer(items,id),pair);
+ assert.equal(selectedViewer([dept],id),undefined);
+});

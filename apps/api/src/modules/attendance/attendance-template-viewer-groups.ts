@@ -24,6 +24,17 @@ export function viewerGroupCatalog(catalogs: Catalogs, roles: Named[]) {
     items.map(item => ({ id: "@" + kind + ":" + item.id, category, name: item.name })));
 }
 
+// Resolve a saved pair against the caller's catalog instead of precomputing
+// the Cartesian product or trusting a client-supplied group name.
+export function positionAtDepartment(id:string, groups:ReturnType<typeof viewerGroupCatalog>){
+  const parts=id.split(":");
+  if(parts.length!==3 || parts[0]!=="@positionAt")return null;
+  const position=groups.find(group=>group.id==="@position:"+parts[1]);
+  const department=groups.find(group=>group.id==="@department:"+parts[2]);
+  if(!position || !department)return null;
+  return {id,category:"Vị trí tại phòng ban",name:position.name+" - "+department.name};
+}
+
 export async function viewerRoles(prisma: PrismaService, user: AuthenticatedUser) {
   if (user.account?.adminRole !== "system_admin") return [];
   return prisma.permissionGroup.findMany({ where: { status: "active", archivedAt: null },
@@ -41,6 +52,7 @@ export function membershipKeys(person: Viewer | null, accountId: string) {
   return [
     "@department:" + person.departmentId,
     ...(person.positionId ? ["@position:" + person.positionId] : []),
+    ...(person.positionId && person.departmentId ? ["@positionAt:"+person.positionId+":"+person.departmentId] : []),
     ...(person.jobTitleId ? ["@jobTitle:" + person.jobTitleId] : []),
     ...(account.permissionGroup?.status === "active" ? ["@permission:" + account.permissionGroup.id] : [])
   ];

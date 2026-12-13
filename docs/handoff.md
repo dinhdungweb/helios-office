@@ -1,3 +1,11 @@
+## 13/12/2026 — AT-26 và AT-27, Chrome production và Trial 558
+
+Đã xác nhận form production c857e15 sau đăng nhập trên Chrome HELIOSOFFICIAL. Đã hủy bản nháp, 0 mẫu trước và sau. Trial 558 xác nhận CB và P1 theo đầu kỳ khác gross cuối kỳ. Đã sửa tính theo đoạn và bổ sung tổ hợp Vị trí tại phòng ban. Đã thử component trên Chrome và kiểm tra API QA kể cả thu hồi quyền do chuyển phòng, chốt mã hóa và mở chốt. [Bằng chứng, cách thử và phần còn thiếu](test-reports/2026-12-13-at26-at27-trial555.md). Cần hậu kiểm sau khi đưa thay đổi này lên main.
+
+## 13/12/2026 — Đã phát hành c857e15 và kiểm tra lúc 19:08
+
+Đã đưa c857e15 lên main. Web chuyển sang 1HIfTSKRSvtCh8Vf5MXx- sau một lần HTTP 502 lúc 19:06:50. Ba lần đo tiếp theo đều đạt. Tải lại Chrome HELIOSOFFICIAL trên đúng tab production đã quay về đăng nhập. Chưa xác nhận UI sau đổi bản. [Hậu kiểm AT-26 và AT-27](test-reports/2026-12-13-at26-at27-trial555.md). Còn đối chứng các nguồn Trial ghi trong phiếu, chưa đóng hai mục.
+
 ## 13/12/2026 — AT-26 và AT-27, kiểm tra lại production và Trial
 
 Chrome HELIOSOFFICIAL đã kiểm tra production sau đăng nhập, tái hiện mất bộ lọc và chồng chữ ngày. Đã sửa giao diện, kiểm tra nhóm quyền động, các tổng phụ cấp và cờ phạt từng dòng. [Kết quả và giới hạn kiểm chứng](test-reports/2026-12-13-at26-at27-trial555.md). Cần đối chiếu tiếp nguồn lương vị trí, pháp nhân, các tổ hợp quyền đặc thù, P1 nhiều mốc và phạt dương. QA toàn trang chưa có phiên, đã kiểm tra component và API riêng.

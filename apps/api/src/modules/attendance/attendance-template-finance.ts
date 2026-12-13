@@ -40,7 +40,7 @@ export function readsMonthKeys(rows: ReturnType<typeof compileTemplateFormulas>,
   return Array.from(monthReferences(rows)).some(key=>keys===salaryKeys?isSalaryKey(key):keys.includes(key));
 }
 
-export function salaryMonth(rows: TemplateSalaryPeriod[],day:string,pii:PiiCipherService,requested=new Set(["SALARY_REAL","SALARY_TYPE_CB","SALARY_TYPE_NET","SALARY_TYPE_P1"])) {
+export function salaryMonth(rows: TemplateSalaryPeriod[],day:string,pii:PiiCipherService,requested=new Set(["SALARY_REAL","SALARY_TYPE_CB","SALARY_TYPE_NET","SALARY_TYPE_P1"]),periodStart=day) {
   const profile = rows.find(row => row.effectiveFrom.toISOString().slice(0,10) <= day &&
     (!row.effectiveTo || row.effectiveTo.toISOString().slice(0,10) >= day));
   const values:Record<string,number|string|null>={};
@@ -57,11 +57,22 @@ export function salaryMonth(rows: TemplateSalaryPeriod[],day:string,pii:PiiCiphe
   if(requested.has("DATE_CHANGE_SALARY"))values.DATE_CHANGE_SALARY=profile.effectiveFrom.toISOString().slice(0,10);
   if(requested.has("SALARY_PREMIUM")&&profile.insuranceSalary)
     values.SALARY_PREMIUM=pii.decryptAmount(profile.insuranceSalary,{table:"SalaryProfile",column:"insuranceSalary"});
-  for(const {component,amount} of profile.lines){
+  // Trial 558: SALARY_TYPE_* uses the first effective snapshot in this
+  // segment. Gross and the change date still follow the closing snapshot.
+  // Never merge missing components from another revision of a salary.
+  const start = new Date(periodStart);
+  const opening = rows.find(row=>row.effectiveFrom<=start && (!row.effectiveTo || row.effectiveTo>=start))
+    ?? rows.reduce((first,row)=>row.effectiveFrom>start && row.effectiveFrom<first.effectiveFrom &&
+      (!row.effectiveTo || row.effectiveTo>=row.effectiveFrom) ? row : first,profile);
+  const sources=opening===profile?[profile]:[opening,profile];
+  for(const source of sources)for(const {component,amount} of source.lines){
     if(!component.code||!["salary","allowance"].includes(component.kind))continue;
-    const keys=new Set([salaryComponentKey({...component,code:component.code})]);
-    if(isGrossSalary(component))keys.add("SALARY_REAL");
-    if(component.kind==="allowance"){
+    const keys=new Set<string>();
+    if(component.kind==="salary"){
+      if(source===opening)keys.add(salaryComponentKey({...component,code:component.code}));
+      if(source===profile && isGrossSalary(component))keys.add("SALARY_REAL");
+    }else if(source===profile){
+      keys.add(salaryComponentKey({...component,code:component.code}));
       const previous=previousAllowanceKey({...component,code:component.code});
       if(previous)keys.add(previous);
       keys.add("SALARY_ALLOW");

@@ -6,14 +6,15 @@ import {bindAssignmentPickerDismissal} from "@/components/hcns/assignment-picker
 import {MagnifyingGlass, Plus, X} from "@/lib/icons";
 import type {TemplateOptions,TemplatePerson} from "@/lib/attendance-template-types";
 import type {TemplateViewerDraft} from "@/lib/attendance-template-draft";
+import {selectedViewer,viewerMatches,type ViewerOption} from "@/lib/attendance-template-viewer-options";
 import css from "./attendance-template.module.css";
 
 const modes=[{value:"all",label:"Tất cả"},{value:"company",label:"Công ty"},{value:"branch",label:"Chi nhánh"},{value:"department",label:"Phòng ban"}];
 const empty:TemplateViewerDraft={employeeId:"",mode:""};
 const normalize=(s:string)=>s.normalize("NFD").replace(/\p{Diacritic}/gu,"").replace(/[đĐ]/g,"d").toLocaleLowerCase("vi").trim();
-type Option={id:string;name:string;category:string;code?:string};
 
-function ViewerInput({label,options,selected,choose}:{label:string;options:Option[];selected:string;choose:(id:string)=>void}){
+
+function ViewerInput({label,options,chosen,selected,choose}:{label:string;options:ViewerOption[];chosen:Set<string>;selected:string;choose:(id:string)=>void}){
   const [open,setOpen]=useState(false), [query,setQuery]=useState(""), [category,setCategory]=useState("");
   const anchor=useRef<HTMLDivElement>(null),menu=useRef<HTMLDivElement>(null),input=useRef<HTMLInputElement>(null);
   const id=useId();
@@ -22,9 +23,10 @@ function ViewerInput({label,options,selected,choose}:{label:string;options:Optio
     if(open&&anchor.current)return bindAssignmentPickerDismissal(document,anchor.current,()=>setOpen(false),()=>input.current?.focus());
   },[open]);
   const categories=["Nhân sự","Phòng ban","Vị trí","Chức vụ","Quyền"].filter(name=>options.some(o=>o.category===name));
-  const current=options.find(o=>o.id===selected);
+  const current=selectedViewer(options,selected);
   const text=normalize(query);
-  const matches=options.filter(o=>(!category||o.category===category)&&(!text||normalize(o.name+" "+(o.code??"")).includes(text)));
+  const filtered=text?options.filter(o=>normalize(o.name+" "+(o.code??"")).includes(text)):options;
+  const matches=open?viewerMatches(filtered,text,category,chosen,selected):[];
   const show=()=>{if(!open){setQuery("");setCategory("");setOpen(true);}};
   const select=(key:string)=>{choose(key);setQuery("");input.current?.focus();setOpen(false);};
   return <div className={css.templatePicker} ref={anchor}>
@@ -55,12 +57,12 @@ function ViewerInput({label,options,selected,choose}:{label:string;options:Optio
 export function AttendanceTemplateViewers({people,groups=[],value,onChange}:{people:TemplatePerson[];groups?:TemplateOptions["viewerGroups"];value:TemplateViewerDraft[];onChange:(rows:TemplateViewerDraft[])=>void}){
   const rows=value.length?value:[empty];
   const edit=(index:number,change:Partial<TemplateViewerDraft>)=>onChange(rows.map((row,i)=>i===index?{...row,...change}:row));
-  const options:Option[]=[...people.map(person=>({id:person.id,name:person.fullName,code:person.code,category:"Nhân sự"})),...groups];
+  const options:ViewerOption[]=[...people.map(person=>({id:person.id,name:person.fullName,code:person.code,category:"Nhân sự"})),...groups];
   const chosen=new Set(rows.map(r=>r.employeeId));
   return <div className={css.viewerRows}>
     <div className={css.viewerLabels}><span>Quyền xem bảng chấm công</span><span>Xem theo</span></div>
     {rows.map((row,index)=><div className={css.viewerRow} key={index}>
-      <ViewerInput label={`Người xem dòng ${index+1}`} selected={row.employeeId} options={options.filter(o=>o.id===row.employeeId||!chosen.has(o.id))} choose={employeeId=>edit(index,{employeeId})}/>
+      <ViewerInput label={`Người xem dòng ${index+1}`} selected={row.employeeId} options={options} chosen={chosen} choose={employeeId=>edit(index,{employeeId})}/>
       <FormSelect floating ariaLabel={`Xem theo dòng ${index+1}`} menuLabel="Xem theo" placeholder="Chọn..." value={row.mode} options={modes} onValueChange={mode=>edit(index,{mode:mode as TemplateViewerDraft["mode"]})}/>
       <Button variant="text" aria-label={`Bỏ người xem dòng ${index+1}`} onClick={()=>onChange(rows.filter((_,i)=>i!==index))}><X size={16}/></Button>
     </div>)}

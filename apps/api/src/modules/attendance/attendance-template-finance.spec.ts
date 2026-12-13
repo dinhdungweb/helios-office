@@ -151,3 +151,33 @@ it("never confuses a component name with the payroll tax totals",()=>{
   const pay=salaryMonth([{...profile,lines:[line("TAX",123,"allowance"),taxable]}],end,pii,new Set(["SALARY_ALLOW_TAX","SALARY_ALLOW_NO_TAX","SALARY_ALLOW","SALARY_ALLOW_CODE_TAX","SALARY_ALLOW_CODE_NO_TAX"]));
   expect(pay).toEqual({SALARY_ALLOW:468,SALARY_ALLOW_TAX:345,SALARY_ALLOW_NO_TAX:123,SALARY_ALLOW_CODE_TAX:123,SALARY_ALLOW_CODE_NO_TAX:345});
 });
+
+it("matches the separate opening salary types and closing gross of Trial 558",()=>{
+  const first={effectiveFrom:new Date(dec),effectiveTo:new Date("2026-12-11"),lines:[line("basic",3121312)]};
+  const middle={effectiveFrom:new Date("2026-12-12"),effectiveTo:new Date("2026-12-12"),lines:[line("basic",3121312),line("P1",1312555)]};
+  const last={...profile,lines:[line("basic",4141313),line("P1",1312555)]};
+  const keys=new Set(["SALARY_REAL","SALARY_TYPE_P1","SALARY_TYPE_CB","DATE_CHANGE_SALARY"]);
+  const rows=[last,middle,first];
+  expect(salaryMonth([{...middle,effectiveTo:null},first],end,pii,keys,dec)).toEqual({
+    SALARY_REAL:3121312,SALARY_TYPE_P1:0,SALARY_TYPE_CB:3121312,DATE_CHANGE_SALARY:"2026-12-12"
+  });
+  expect(salaryMonth(rows,end,pii,keys,dec)).toEqual({
+    SALARY_REAL:4141313,SALARY_TYPE_P1:0,SALARY_TYPE_CB:3121312,DATE_CHANGE_SALARY:today
+  });
+  for(const start of [today,"2027-01-01"]){
+    expect(salaryMonth(rows,"2027-01-31",pii,keys,start)).toEqual({
+      SALARY_REAL:4141313,SALARY_TYPE_P1:1312555,SALARY_TYPE_CB:4141313,DATE_CHANGE_SALARY:today
+    });
+  }
+  expect(salaryMonth(rows,end,pii,keys,"2026-12-12")).toMatchObject({SALARY_TYPE_P1:1312555,SALARY_TYPE_CB:3121312});
+  expect(salaryMonth([last],end,pii,keys,dec)).toMatchObject({SALARY_TYPE_P1:1312555,SALARY_TYPE_CB:4141313});
+});
+
+it("does not read unrelated closing components for a salary type or revive expired amounts",()=>{
+  const old={...profile,effectiveFrom:new Date(dec),effectiveTo:new Date("2026-12-12"),lines:[line("basic",310)]};
+  const current={...profile,lines:[{...line("basic",410),amount:"unreadable"}]};
+  const keys=new Set(["SALARY_TYPE_CB"]);
+  expect(salaryMonth([current,old],end,pii,keys,dec)).toEqual({SALARY_TYPE_CB:310});
+  expect(salaryMonth([old],end,pii,keys,today)).toEqual({SALARY_TYPE_CB:0});
+  expect(salaryMonth([profile,old],end,pii,keys,today)).toEqual({SALARY_TYPE_CB:0});
+});

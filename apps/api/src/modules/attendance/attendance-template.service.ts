@@ -1,4 +1,4 @@
-import {currentViewerGroups,viewerGroupCatalog,viewerRoles} from "./attendance-template-viewer-groups";
+import {currentViewerGroups,positionAtDepartment,viewerGroupCatalog,viewerRoles} from "./attendance-template-viewer-groups";
 import {isSalaryKey,salaryComponentKey,previousAllowanceKey,monthReferences,compensationKeys,readsMonthKeys,salaryKeys,salaryMonth} from "./attendance-template-finance";
 import {compensationPeriod,loadCompensation} from "./attendance-template-compensation";
 import { templateTabWhere } from "./attendance-template-tab";
@@ -155,7 +155,7 @@ export class AttendanceTemplateService {
     if(viewerRules.length!==new Set(viewerRules.map(rule=>rule.employeeId)).size)throw new BadRequestException("Mỗi người xem chỉ được khai báo một lần.");
     const groupIds=new Set(viewerGroups.map(group=>group.id));
     if (input.viewerRules && input.viewerRules.length!==viewerRules.length) throw new BadRequestException("Phạm vi xem không hợp lệ.");
-    if (input.employeeIds.some(id=>!ids.has(id))||viewerIds.some(id=>!ids.has(id)&&(!input.viewerRules||!groupIds.has(id)))) throw new ForbiddenException("Nhân sự không thuộc phạm vi được phép.");
+    if (input.employeeIds.some(id=>!ids.has(id))||viewerIds.some(id=>!ids.has(id)&&(!input.viewerRules||(!groupIds.has(id)&&!positionAtDepartment(id,viewerGroups))))) throw new ForbiddenException("Nhân sự không thuộc phạm vi được phép.");
     if (input.subjectMode==="list" && !input.employeeIds.length) throw new BadRequestException("Chọn ít nhất một nhân sự.");
     if (input.subjectMode==="criteria" && scope!=="company") throw new ForbiddenException("Cấu hình đối tượng động cần quyền quản lý toàn công ty.");
     const catalogKey={department:"departments",position:"positions",jobTitle:"jobTitles"} as const;
@@ -277,9 +277,12 @@ export class AttendanceTemplateService {
       this.prisma.employee.findMany({where:readable,select:{department:{select:{id:true,name:true}},position:{select:{id:true,name:true}}},distinct:["departmentId","positionId"]})
     ]);
     const catalogs=await loadTemplateCatalogs(this.prisma,scope.level==="company",referencePeople.map(row=>({...row,jobTitle:null})));
-    const selectedGroups=scope.level==="company"&&template.viewerIds.some(key=>key.startsWith("@"))
-      ? viewerGroupCatalog(catalogs,await viewerRoles(this.prisma,user)).filter(group=>template.viewerIds.includes(group.id))
-        .map(group=>({id:group.id,fullName:group.name+" ("+group.category+")"})) : [];
+    const groups=scope.level==="company"&&template.viewerIds.some(key=>key.startsWith("@"))
+      ? viewerGroupCatalog(catalogs,await viewerRoles(this.prisma,user)) : [];
+    const selectedGroups=template.viewerIds.flatMap(key=>{
+      const group=groups.find(entry=>entry.id===key)??positionAtDepartment(key,groups);
+      return group?[{id:key,fullName:group.name+" ("+group.category+")"}]:[];
+    });
     return {...paginated(items,total,query),viewers:[...viewers,...selectedGroups],references:{departments:catalogs.departments,positions:catalogs.positions}};
   }
   async history(user:AuthenticatedUser,id:string,month:string){
@@ -414,7 +417,7 @@ export class AttendanceTemplateService {
         const source=raw?{...raw,workUnits:Number(raw.workUnits),paidLeaveUnits:Number(raw.paidLeaveUnits)}:null;
         return {date,values,source:source&&formulas.length?templateSourceDay(source,date,shifts,leave?.byDay.get(employee.id+":"+date)??[],values,timezone,leave?.reasons.map(reason=>reason.code)):source};
       }),dates,{shift:shiftFormula,overtime:overtimeFormula},{...orgValues,
-        ...(salaryNeeded?salaryMonth(employeePay,segment?.to??to,this.pii,monthKeys):{}),
+        ...(salaryNeeded?salaryMonth(employeePay,segment?.to??to,this.pii,monthKeys,segment?.from??from):{}),
         ...(compensationNeeded?compensationPeriod(movements?.get(employee.id)??[],segment?.from??from,segment?.to??to,today):{}),
         ...templateMonthValues({...employee,department:rowDepartment,position:rowPosition,jobTitle:rowJobTitle},segment?.from??from,segment?.to??to),...templateContractValues(contracts.filter(contract=>contract.employeeId===employee.id),segment?.to??to,workplaceNames),PERSONNEL_LEVEL:jobTitles.find(title=>title.id===rowJobTitle?.id)?.level?.name??"",STANDARD_WORKDAY:standard?.units??null,DEPARTMENT_CODE:departments.find(department=>department.id===rowDepartment.id)?.code??"",UNIT_BLOCK:template.roundingStep||1},extraRows.get(employee.id));
       if(standard?.issue)calculated.issues.push(standard.issue);
