@@ -1,5 +1,7 @@
 ## 13/12/2026 — AT-36, AT-57, AT-27, AT-26 và HR-35
 
+Bản mã 2d009d5 trên nhánh codex/AT-26-27-36-completion đã kiểm tra trên Chrome và DB QA. Đã chạy lại ba chế độ qua đêm, nghỉ giữa giờ, hai ca liên tiếp và chốt/mở chốt. Đã khôi phục cấu hình QA. Đối chiếu chỉ đọc 789 bản ghi cấu hình, lịch sử và kỳ chốt không cần chuyển đổi thêm. Chưa triển khai 16 migration lên production.
+
 Đã vào được Chrome HELIOSOFFICIAL tại QA 3184. Không cần đăng nhập lại để tiếp tục phiên đang mở. Hướng dẫn cũ về Safari đã được thay thế. Chi tiết phép đo và các giới hạn ở [báo cáo Chrome](test-reports/2026-12-13-attendance-chrome.md).
 
 - Bảng chấm công có menu trạng thái, tùy chỉnh tab, nhóm điều kiện lọc theo tài khoản và ba kiểu xem. Đã kiểm tra tab QA AT36 1312 cho kết quả 1/49 sau tải lại, đóng khung bằng chuột, cột riêng, tab công thức, công chuẩn, từ khóa, điều hướng báo cáo. Bảng phân ca cuộn 850 px không đè cột.

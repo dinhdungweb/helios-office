@@ -28,3 +28,9 @@ Chrome HELIOSOFFICIAL, độ rộng 1.920 px, Trial và Helios QA 3184. Chỉ th
 - Hai nhân sự QA-CALENDAR có 24/26 ngày tính đến 13/12. Chạy lại qua AttendanceCalculationService cho đúng hai mã, thêm 2 dòng. Lặp lại thay đổi 0 dòng. Chrome xác nhận 100%, 12 cột, ca 22–06 có TOTAL 8, TODAY 1.999722 và ca có nghỉ TOTAL 10, TODAY 3.999722. Các cột còn lại 0 theo cấu hình không tách. Chưa kiểm chứng toàn bộ tổ hợp công tác, chốt nhiều cặp và phân bổ liên kỳ trên Trial.
 - Bộ chọn danh mục Import đã chuyển sang danh sách có tìm kiếm và nhấn chọn nhiều, hướng dẫn phân cấp nằm trong dấu hỏi. Kiểm tra lại trên Chrome, cả hai lựa chọn cùng được đánh dấu, bộ chọn GPS của đơn vẫn dùng checkbox.
 - 1.572 kiểm thử đơn vị, 115 tích hợp, 65 quy tắc UI đạt. Typecheck API và web, build API và webpack đạt. Lint toàn dự án 0 lỗi, 84 cảnh báo.
+
+## Kiểm chứng sau khi lưu 2d009d5
+
+- Kiểm tra lại ba chế độ trên API và DB QA riêng với mẫu 85563b67. Ca 22–06 trả TOTAL lần lượt 8, 2, 8. Hai cột OVER_NIGHT theo ca và ngày trả 0, 6, 6. Khi tính đủ ca, TODAY_NIGHT 2 và NEXT_NIGHT 6. Đã kiểm tra ca có giờ nghỉ, hai ca đêm liên tiếp, giữ số liệu khi chốt kỳ, tính lại sau mở chốt, thiếu nguồn lịch sử và khôi phục cấu hình. Đã dọn chốt và phân ca tạm của lần kiểm tra.
+- QA có 138 migration đã áp dụng. So với origin/main 44644e3, nhánh có 16 migration mới. GitNexus trước khi lưu báo CRITICAL, 78 tệp và 238 luồng trong phần thay đổi đã chọn, 384 tệp và 672 luồng khi so sánh toàn nhánh. Audit chức năng strict không có lỗi, không thiếu guard hay route chưa khai báo.
+- Lệnh pii:protect-attendance-filters --dry-run yêu cầu cấu hình khóa riêng. QA dùng khóa phát triển của ứng dụng nên không chạy lệnh này. Đã gọi dịch vụ protectAttendanceFilterStorage ở chế độ chỉ đọc trên bản QA, kiểm tra 789 bản ghi, 0 cần thay đổi, 0 xung đột. Chưa kiểm tra khóa hoặc dữ liệu production.
