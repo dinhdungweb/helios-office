@@ -54,7 +54,7 @@
 .viewerLabels{font-size:12px;color:var(--color-text-secondary);margin-bottom:7px}.viewerRow{margin-bottom:10px;align-items:center}.conditions{display:grid;gap:20px}.conditions>div:last-child{max-width:100px}
 .workspace .body .conditions label{display:grid;gap:7px}.workspace .body .viewerRows{margin-top:0}
 .listHeading,.listTools{display:flex;justify-content:space-between;align-items:center;gap:16px;background:var(--color-surface-muted);padding:0 18px;border-bottom:1px solid var(--color-border-subtle);flex-wrap:wrap}
-.listHeading{min-height:50px;padding-left:62px}
+.listHeading{min-height:50px;padding-left:11px}.listHeading>div{max-width:100%;gap:19px}.listHeading nav{overflow-x:auto;white-space:nowrap;gap:20px}.listHeading [role=menu]{min-width:240px}.listHeading dialog:first-of-type{width:min(500px,calc(100vw - 32px))}
 .tabs{display:flex;gap:20px;flex-wrap:wrap}.tabs a{padding:15px 0;color:var(--color-text-secondary);border-bottom:2px solid transparent;text-decoration:none;font-size:14px;font-weight:500;line-height:18px}
 .tabs .active{color:var(--color-accent-primary);border-color:var(--color-accent-primary)}
 .selectionActions,.listToolActions,.paging{display:flex;gap:16px;align-items:center}
@@ -63,13 +63,19 @@
 .paging :global(.form-control){min-height:28px;height:28px;border:0;background:transparent;box-shadow:none;padding:4px 0;font-size:13px}
 .listToolActions>a{display:flex;gap:6px;align-items:center;color:var(--color-text-secondary);text-decoration:none}
 .listTableWrap{border:0!important;border-radius:0!important;margin:16px 0 0 16px!important;max-height:calc(100dvh - 180px)!important}
-.listTable{table-layout:fixed;min-width:1826px;font-size:14px!important}
-.listTable th{height:46px;box-sizing:border-box;font-size:12px;line-height:18px}
+.listTable{table-layout:fixed;min-width:1639px;font-size:14px!important}
+.listTable th{height:45px;box-sizing:border-box;font-size:12px;line-height:18px}
 .listTable td{height:54px;box-sizing:border-box;font-size:14px;line-height:21px}
 .listTable th,.listTable td{padding:10px 14px!important;overflow:hidden;text-overflow:ellipsis}
 .listTable th:first-child,.listTable td:first-child{width:50px;text-align:center;padding:10px!important}
-.listTable th:nth-child(2),.listTable td:nth-child(2){width:130px;text-align:center}
-.listTable th:nth-child(3){width:440px}.listTable th:nth-child(4){width:180px}.listTable th:nth-child(5),.listTable th:nth-child(6){width:366px}.listTable th:nth-child(7){width:160px}.listTable th:nth-child(8){width:134px}
+.listTable th:nth-child(2),.listTable td:nth-child(2){width:7%;text-align:center}
+.listTable th:nth-child(3){width:24.04%}.listTable th:nth-child(4){width:10.02%}.listTable th:nth-child(5){width:20.04%}.listTable th:nth-child(6){width:18.03%}.listTable th:nth-child(7){width:9.02%}
+.listTable th:nth-child(7),.listTable td:nth-child(7),.listTable th:nth-child(8),.listTable td:nth-child(8){text-align:center}
+.listTable tbody tr[data-preview] td{background:var(--color-surface-raised)}
+.paging>details:nth-child(2)>div{min-width:240px;padding:12px 0}
+.paging>details:nth-child(2)>div a{padding:10px 20px}
+.paging>div :global(.form-control){color:var(--color-text-secondary);font-size:14px}
+.listTools .paging{font-size:14px;gap:16px}.listTools{min-height:45px}.listHeading>div{min-height:49px}.listHeading nav>a{padding:14px 0}.listHeading{min-height:50px}
 .listTable th:last-child,.listTable td:last-child{width:0;padding:0!important}
 .listTable td:last-child button{position:relative;left:-36px;width:32px;min-width:32px;padding:4px;border:0;box-shadow:none;background:transparent;opacity:0}
 .listTable tr:hover td:last-child button,.listTable tr:focus-within td:last-child button{opacity:1}

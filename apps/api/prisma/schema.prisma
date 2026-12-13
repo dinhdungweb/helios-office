@@ -1598,6 +1598,30 @@ enum ApprovalAssigneeStatus {
 
 // One request of any type (leave, overtime, shift change...). Type-specific data is in `payload`,
 // validated by the type's handler; fromDate / toDate / quantity summarise it for lists and calendars.
+// Exact NB minutes by original work date, separate from the rounded annual leave ledger.
+model RequestOvertimeCreditSource {
+  requestId String @id
+  request Request @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  minutesByDate Json
+  updatedAt DateTime @updatedAt
+}
+
+model OvertimeReason {
+  id String @id @default(uuid())
+  name String @unique
+  active Boolean @default(true)
+  maximum Int?
+  period String
+  requiredPunches Boolean
+  departmentIds String[]
+  positionIds String[]
+  accountIds String[]
+  description String @default("")
+  breaks Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 model Request {
   id                  String                   @id @default(uuid())
   code                String                   @unique
@@ -1634,6 +1658,7 @@ model Request {
   comments            RequestComment[]
   payrollCycle        PayrollCycle?
   shiftPlanApprovalLink ShiftPlanApprovalLink?
+  overtimeCreditSource RequestOvertimeCreditSource?
 
   @@index([requesterId, status])
   @@index([type, status])

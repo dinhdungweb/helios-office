@@ -1,7 +1,9 @@
 "use client";
 
+import { AssignmentMultiSelect } from "@/components/hcns/assignment-multi-select";
 import { RequestDateField, RequestTimeField } from "./request-date-time-fields";
-import { RequestSelectField, RequestTextArea } from "./request-fields";
+import { RequestTextArea } from "./request-fields";
+import { OvertimeReasonField } from "./overtime-reason-field";
 import { RequestOvertimeTerms } from "./request-overtime-terms";
 import { RequestOvertimeAllowance } from "./request-overtime-allowance";
 
@@ -10,20 +12,31 @@ import { RequestFormFooter, RequestFormHeading, today, useDayOptions, useRequest
 import { Plus, X } from "@/lib/icons";
 import { formatHours, shiftLabel, type OvertimePayload, type RequestDetail } from "@/lib/request-format";
 
-function spanMinutes(fromTime: string, toTime: string) {
+function spanMinutes(fromTime: string, toTime: string, breaks: { fromTime: string; toTime: string }[] = []) {
   if (!fromTime || !toTime) return 0;
   const [fh, fm] = fromTime.split(":").map(Number);
   const [th, tm] = toTime.split(":").map(Number);
   const start = fh * 60 + fm;
   let end = th * 60 + tm;
   if (end <= start) end += 1440;
-  return end - start;
+  const minutes = (text: string) => Number(text.slice(0, 2)) * 60 + Number(text.slice(3));
+  const cuts = breaks.flatMap(row => {
+    const from = minutes(row.fromTime), to = minutes(row.toTime);
+    return [-1440, 0, 1440].map(day => [day + from, day + to + (to < from ? 1440 : 0)]);
+  }).sort(([a], [b]) => a - b);
+  let cursor = start, total = end - start;
+  for (const [from, to] of cuts) {
+    total -= Math.max(0, Math.min(end, to) - Math.max(cursor, from));
+    cursor = Math.max(cursor, to);
+  }
+  return total;
 }
 
-type OvertimeRow = { key: number; date: string; fromTime: string; toTime: string; rowReason?: string; attendanceLocation?: string; attendancePosition?: string; note?: string };
+type OvertimeRow = Terms & { reasonId?: string; breaks?: { fromTime: string; toTime: string }[]; gpsLocationIds?: string[]; wifiLocationIds?: string[]; key: number; date: string; fromTime: string; toTime: string; rowReason?: string; attendanceLocation?: string; attendancePosition?: string; note?: string };
 type Terms = { compensationMode: "work" | "leave"; attendanceCloseRequested: boolean };
 
-function OvertimeRangeFields({ row, index, remove, update, terms, onTermsChange }: {
+function OvertimeRangeFields({ row, index, remove, update, terms, onTermsChange, revision, refresh }: {
+  revision: number; refresh: () => void;
   terms: Terms;
   onTermsChange: (value: Terms) => void;
   row: OvertimeRow;
@@ -31,11 +44,30 @@ function OvertimeRangeFields({ row, index, remove, update, terms, onTermsChange 
   remove?: () => void;
   update: (patch: Partial<OvertimeRow>) => void;
 }) {
-  const { options, error } = useDayOptions(row.date);
+  const { options, error } = useDayOptions(row.date, false, revision);
+  const reason = options?.overtimeReasons?.find(item => item.id === row.reasonId);
+  const locationField = (kind: "gps" | "wifi", label: string) => {
+    const gps = kind === "gps";
+    const value = (gps ? row.gpsLocationIds : row.wifiLocationIds) ?? [];
+    const previous = gps ? row.attendanceLocation : row.attendancePosition;
+    const choices = (options?.locations ?? []).filter(place => place.type === kind)
+      .map(place => ({ value: place.id, label: place.name }));
+    for (const id of value) {
+      if (!choices.some(place => place.value === id)) {
+        choices.push({ value: id, label: options ? "Không còn áp dụng" : "Đang tải…" });
+      }
+    }
+    return <div className="leave-field request-outline-field">
+      <span>{label}</span>
+      <AssignmentMultiSelect label={previous && !value.length ? previous : "Tìm kiếm " + label.toLocaleLowerCase("vi")}
+        options={choices} value={value} disabled={!options}
+        onChange={ids => update(gps ? { gpsLocationIds: ids, attendanceLocation: undefined } : { wifiLocationIds: ids, attendancePosition: undefined })} />
+    </div>;
+  };
 
   return (
     <>
-      <div className="request-overtime-table"><div className="leave-create-grid leave-create-grid--overtime-details">
+      <div className="leave-create-grid leave-create-grid--overtime-details">
         <RequestDateField label="Ngày làm thêm" value={row.date} onValueChange={(value) => update({ date: value })} ariaLabel={`Ngày làm thêm, khoảng ${index + 1}`} required />
         <RequestTimeField label="Từ giờ" value={row.fromTime} onValueChange={(value) => update({ fromTime: value })} ariaLabel={`Từ giờ, khoảng ${index + 1}`} required />
         <RequestTimeField label="Đến giờ" value={row.toTime} onValueChange={(value) => update({ toTime: value })} ariaLabel={`Đến giờ, khoảng ${index + 1}`} required />
@@ -44,15 +76,18 @@ function OvertimeRangeFields({ row, index, remove, update, terms, onTermsChange 
           <span>Ca làm việc</span>
           <input value={options?.shift ? shiftLabel(options.shift) : options ? "Không có ca" : ""} readOnly />
         </label>
-        <RequestSelectField label="Lý do" options={[]} placeholder="Chọn lý do" creatable value={row.rowReason ?? ""} onValueChange={(rowReason) => update({rowReason})} />
-        <RequestOvertimeTerms value={terms} onChange={onTermsChange} inline />
-        <RequestSelectField label="Địa điểm chấm công" options={[]} placeholder="Chọn địa điểm" creatable maxLength={300} value={row.attendanceLocation ?? ""} onValueChange={(attendanceLocation) => update({attendanceLocation})} />
-        <RequestSelectField label="Vị trí chấm công" options={[]} placeholder="Chọn vị trí" creatable maxLength={300} value={row.attendancePosition ?? ""} onValueChange={(attendancePosition) => update({attendancePosition})} />
+        <OvertimeReasonField value={row.reasonId} previous={row.rowReason} choices={options?.overtimeReasons ?? []}
+          refresh={refresh} allowCreate={options?.canCreateOvertimeReason}
+          change={item => update({ reasonId: item?.id, rowReason: item?.name, breaks: item?.breaks,
+            attendanceCloseRequested: item?.requiredPunches ?? false })} />
+        <RequestOvertimeTerms value={terms} onChange={onTermsChange} inline requirePunches={reason?.requiredPunches} />
+        {locationField("gps", "Địa điểm chấm công")}
+        {locationField("wifi", "Vị trí chấm công")}
         <label className="leave-field"><span>Ghi chú</span><input value={row.note ?? ""} maxLength={1000} onChange={(event) => update({note: event.target.value})} /></label>
         <button className="icon-button leave-row-remove" type="button" aria-label={`Xóa khoảng làm thêm ${index + 1}`} disabled={!remove} onClick={remove}>
           <X size={18} weight="duotone" aria-hidden="true" />
         </button>
-      </div></div>
+      </div>
       {error && <p className="leave-preview-error" role="alert">{error}</p>}
     </>
   );
@@ -63,18 +98,25 @@ function OvertimeRangeFields({ row, index, remove, update, terms, onTermsChange 
 export function OvertimeRequestCreateBoard({ request, loadError }: { request?: RequestDetail | null; loadError?: string }) {
   const initial = request?.payload as Partial<OvertimePayload> | undefined;
   const [rows, setRows] = useState<OvertimeRow[]>(() => initial?.ranges?.length
-    ? initial.ranges.map((range, key) => ({ key, ...range }))
-    : [{ key: 0, date: initial?.date ?? today(), fromTime: initial?.fromTime ?? "", toTime: initial?.toTime ?? "" }]);
+    ? initial.ranges.map((range, key) => ({ key, ...range,compensationMode:range.compensationMode??(initial.compensatory?"leave":"work"),attendanceCloseRequested:range.attendanceCloseRequested??initial.attendanceCloseRequested??false }))
+    : [{ key: 0, gpsLocationIds: initial?.gpsLocationIds, wifiLocationIds: initial?.wifiLocationIds,
+        attendanceLocation: initial?.attendanceLocation, attendancePosition: initial?.attendancePosition,
+        reasonId: initial?.reasonId, breaks: initial?.breaks, rowReason: initial?.rowReason, note: initial?.note, date: initial?.date ?? today(), fromTime: initial?.fromTime ?? "", toTime: initial?.toTime ?? "",compensationMode:initial?.compensatory?"leave":"work",attendanceCloseRequested:initial?.attendanceCloseRequested??false }]);
   const [reason, setReason] = useState(initial?.reason ?? "");
-  const [terms, setTerms] = useState<{ compensationMode: "work" | "leave"; attendanceCloseRequested: boolean }>(() => ({
-    compensationMode: initial?.compensatory ? "leave" : "work", attendanceCloseRequested: Boolean(initial?.attendanceCloseRequested)
-  }));
+  const [revision, setRevision] = useState(0);
   const { save, saving, error, setError, attachments } = useRequestSave("overtime", request, loadError);
-  const minutes = rows.reduce((total, row) => total + spanMinutes(row.fromTime, row.toTime), 0);
+  const minutes = rows.reduce((total, row) => total + spanMinutes(row.fromTime, row.toTime, row.breaks), 0);
 
   const send = (submit: boolean) => {
     if (rows.some((row) => !row.date || !row.fromTime || !row.toTime)) return setError("Hãy nhập đủ ngày, giờ bắt đầu và giờ kết thúc của từng khoảng làm thêm.");
-    save({ ranges: rows.map(({ key: _key, ...range }) => range), reason: reason.trim() || undefined, ...terms }, submit);
+    save({ ranges: rows.map(range => ({
+      date: range.date, fromTime: range.fromTime, toTime: range.toTime,
+      compensationMode: range.compensationMode, attendanceCloseRequested: range.attendanceCloseRequested,
+      reasonId: range.reasonId, rowReason: range.rowReason, note: range.note,
+      gpsLocationIds: range.gpsLocationIds, wifiLocationIds: range.wifiLocationIds,
+      attendanceLocation: range.gpsLocationIds ? undefined : range.attendanceLocation,
+      attendancePosition: range.wifiLocationIds ? undefined : range.attendancePosition
+    })), reason: reason.trim() || undefined }, submit);
   };
 
   return (
@@ -89,15 +131,17 @@ export function OvertimeRequestCreateBoard({ request, loadError }: { request?: R
         <section className="leave-create-section leave-create-section--full" aria-labelledby="overtime-general-title">
           <RequestFormHeading id="overtime-general-title" request={request} />
 
+          <div className="request-overtime-table">
           {rows.map((row, index) => (
             <OvertimeRangeFields
-              key={row.key}
+              key={row.key} revision={revision} refresh={() => setRevision(value => value + 1)}
               row={row}
-              index={index} terms={terms} onTermsChange={setTerms}
+              index={index} terms={row} onTermsChange={terms=>setRows(current=>current.map(item=>item.key === row.key?{...item,...terms}:item))}
               update={(patch) => setRows((current) => current.map((item) => item.key === row.key ? { ...item, ...patch } : item))}
               remove={rows.length > 1 ? () => setRows((current) => current.filter((item) => item.key !== row.key)) : undefined}
             />
           ))}
+          </div>
           <button
             className="leave-add-time"
             type="button"
@@ -105,7 +149,7 @@ export function OvertimeRequestCreateBoard({ request, loadError }: { request?: R
             disabled={rows.length >= 10}
             onClick={() => setRows((current) => {
               const last = current[current.length - 1];
-              return [...current, { key: Math.max(...current.map((item) => item.key)) + 1, date: last.date, fromTime: "", toTime: "" }];
+              return [...current, { key: Math.max(...current.map((item) => item.key)) + 1, date: last.date, fromTime: "", toTime: "",compensationMode:"work",attendanceCloseRequested:false }];
             })}
           >
             <Plus size={18} weight="duotone" aria-hidden="true" />

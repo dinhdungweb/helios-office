@@ -1,3 +1,33 @@
+## 13/12/2026 — AT-36, AT-57, AT-27, AT-26 và HR-35
+
+Đã vào được Chrome HELIOSOFFICIAL tại QA 3184. Không cần đăng nhập lại để tiếp tục phiên đang mở. Hướng dẫn cũ về Safari đã được thay thế. Chi tiết phép đo và các giới hạn ở [báo cáo Chrome](test-reports/2026-12-13-attendance-chrome.md).
+
+- Bảng chấm công có menu trạng thái, tùy chỉnh tab, nhóm điều kiện lọc theo tài khoản và ba kiểu xem. Đã kiểm tra tab QA AT36 1312 cho kết quả 1/49 sau tải lại, đóng khung bằng chuột, cột riêng, tab công thức, công chuẩn, từ khóa, điều hướng báo cáo. Bảng phân ca cuộn 850 px không đè cột.
+- Bổ sung tự tạo ba danh mục Import có phân cấp, mặc định rỗng, chỉ cấp quyền toàn công ty. Thử ghi hai người cùng danh mục, kiểm lại, thử xung đột và hoàn tác toàn bộ trên DB QA.
+- Nghiệm thu đơn làm thêm ở hai bước duyệt, tạo nhanh lý do, thêm giờ nghỉ, GPS, hai dòng chốt khác nhau trên Chrome. Báo cáo ca qua đêm đạt 100% sau tính bổ sung ngày 13/12, chạy lại không thay đổi.
+- Còn năm nguồn lọc chưa có bằng chứng dương, trường hợp phạt vắng, quỹ bù liên kỳ, tổ hợp nhiều cặp chốt và dữ liệu nhập liên kết, bảng con. Chưa đóng ba AT hoặc phát hành production.
+
+## 12/12/2026 — AT-26, AT-27, AT-36 và LV-18, LV-34 trên Chrome
+
+Theo yêu cầu của chủ dự án, AGENTS.md dùng Google Chrome cho cả Trial và Helios. Đã cập nhật cùng nội dung ở checkout gốc và nhánh `codex/AT-26-27-36-completion` (9d0ba27). Các ghi chú trước đây về yêu cầu mở Safari đã hết hiệu lực.
+
+- Đối chiếu Chrome HELIOSOFFICIAL trên Trial, đơn 542 và Tạo mới đơn làm thêm cho người khác. Chi tiết gồm 9 cột. Lý do có tìm kiếm, Tạo nhanh, popup 620 px với tên và trạng thái, tối đa theo tuần/tháng, yêu cầu chốt, phòng ban, vị trí, người dùng, mô tả và nhiều cặp Nghỉ từ/Nghỉ đến. Đã mở thêm một dòng nghỉ trên bản nháp, không lưu Trial. GPS và Wifi là hai trường tìm kiếm chọn nhiều. Chưa chứng minh được trường hợp chọn địa điểm có kết quả trên Trial.
+- Helios thêm danh mục lý do, kiểm tra quyền cấu hình và phạm vi, giới hạn số lần, ngoại lệ theo người dùng, chốt bắt buộc, loại trừ nghỉ giữa giờ. Trường GPS/Wifi đọc danh mục hoạt động theo cấu hình, chỉ trả mã định danh, tên và loại, xác thực lại khi lưu. Bộ chọn nhiều dùng component chung. Toàn bộ các dòng dùng chung thanh cuộn ngang. Hai migration mới đã áp dụng trên DB QA riêng.
+- Tách cặp chốt trước khi gộp đầu/cuối, tránh ghép hai ca ban ngày không nhãn thành tăng ca đêm. Lưu số phút nghỉ bù theo ngày gốc trong giao dịch cấp quỹ và tính lại. Bảng phân ca loại dòng tính công khỏi quỹ bù, đọc số giờ từ phút thay vì đổi ngược ngày đã làm tròn. Dữ liệu lịch sử thiếu nguồn phút dùng phân bổ sổ cũ. Số dư ngày vẫn giữ độ chính xác 0,01 ngày.
+- Trên API và DB QA, một giờ thực cho 1 giờ hiển thị và 0,12 ngày. Sửa chốt lần lượt thành 0,5 và 1,5 giờ rồi hủy về 0. Kiểm tra đơn khác 18–20 giờ, nghỉ 18:45–19:00 còn 105 phút, chốt 18:30–19:30 cho NB và CAL_NB cùng 0,75 giờ, hai dòng tính công cộng 2 giờ, quỹ 0,09 ngày. Đã hủy và kiểm tra tổng ghi sổ bằng 0. Lý do thử đã tắt, cấu hình QA được khôi phục.
+- 1.558 unit, 115 tích hợp và 65 kiểm thử quy tắc UI đạt. Typecheck, build API và webpack web đạt. Lint 0 lỗi, 84 cảnh báo. Audit chức năng 0 lỗi. GitNexus so với origin/main báo mức rất cao trên 584 luồng trước khi thêm các tệp mới vào staging.
+- Chưa nghiệm thu giao diện mới sau đăng nhập trên Helios Chrome. Chưa đối chiếu đủ năm nguồn lọc hệ thống, nhập dữ liệu liên kết, HAS_PENALTY có giá trị 1, điều kiện phát sinh quỹ bù trên Trial, ca qua đêm phức tạp và luồng tự tạo đơn theo phạm vi. Ba AT vẫn partial, chưa phát hành.
+
+## 12/12/2026 — AT-27/36, LV-34: Chốt theo thời gian chấm thật
+
+Trial542 đăng ký18–20, chốt18:30–19:30 trảNB1/CAL1 hoặcpaid1; thiếu chốt không có giờ NB. Đã khôi phục đơn/mẫu552100%gốc. Nguồn API lấy giao của cửa sổ duyệt với chốt thật/đơn bổ sung được duyệt; không lấy autoattendance hoặc chốt mượn từ OT khác để hoàn tất dòng yêu cầu Chốt. Giữ yêu cầu cũ và độc lập từng dòng. Quỹ dùng định mức đã lưu trên đơn, nguồn snapshot mỗi ngày, khóa đồng bộ với hủy/duyệt, delta sổ cái và audit. API thật đã kiểm hai lần tính đồng thời, sửa/mất giờ ra, cắt giờ ở biên, chốt/mởchốt mẫu, đua hủy không cộng lại; fixture được dọn/settingQA khôi phục. 1546unit189/115E2E18/types-buildAPI đạt, lint toàn repo0lỗi/85cảnh báo có sẵn;65UI và audit strict đạt.
+
+Phép thử quỹ riêng543/QA13147 sau ngày đang làm việc vẫn0 dù đã tính bảng công/quỹ; đây là điểm chưa xác định của nguồn, không suy thành quy tắc. Đơn543 đã hoàn duyệt và mẫu551 trả lại13148, đã xác nhận551100%/roster gốc/kết quả100 và quỹ0. Đo trực tiếp nhãn bước duyệt Trialh20/font11/r4, pending#ffb014/#ffefcf và approved#13ce74/#c5f1dc; code đã sửa có điều kiện, build/hậu kiểm cuối đang thực hiện. Safari native vẫn không thấy cửa sổ; chưa tuyên bố UI đạt. Còn phân bổ quỹ qua tháng, giờ không phân loại qua ngày và toàn bộ gaps HR35/HR39/bộ lọc/nguồn liên phân hệ đã bàn giao. Ba AT/LV34 vẫnpartial, chưa production. [Bằng chứng](test-reports/2026-12-12-overtime-request-compensatory-recording.md).
+
+## 12/12/2026 — AT-27/36, LV-34: duyệt và tính giờ nghỉ bù từ đơn
+
+Trial542 đã đo lựa chọn cuối từng dòng NB2 hoặc paid2, hoàn duyệt và khôi phục mẫu552100%baseline. Bổ sung DTO/quyền/phiên bản/giao dịch/audit, chỉ quyết định hoàn tất duyệt được đổi từng dòng. Form Kiểu/Chốt độc lập mỗi dòng; giữ API cũ. Nguồn NB từ đơn tách khỏi ledger ca nên tính lại không cộng quỹ lần nữa. API thật xác nhận mixedNB2/paid2, concurrency201/409, stale/duplicate rollback, tín dụng0,25 một lần, hủy thu hồi0, chốt giữ2/mởchốt0. Safari đã thử lỗi thiếu cấu hình, lưu quỹ QA/480phút và duyệt NB/work thành công; DB+tính lại đúng. Đã hủy fixture đã áp dụng và khôi phục policy QA=null. 1527unit187/115E2E18/65UI/types/buildAPI-webpack/lint0 đạt. Còn hậu kiểm màu/spacing bản UI cuối, audit/detect/commit; Chốt=Có cần đối chiếu nghiệp vụ thật nên LV-34partial. Chưa production/full3 vẫn partial. [Chi tiết phạm vi và bằng chứng](test-reports/2026-12-12-overtime-request-compensatory-recording.md).
+
 ## 12/12/2026 — AT-27/36: giờ nghỉ bù từ ca làm thêm cố định
 
 TrialcaQA962/plan1090/QA13152/chốt22–06: SHIFTS NB0, OVERTIMES NB7, ca chính1. Đã hoàn duyệt đúngplan1090, khôi phục6formulasQA552 và tính100% về8/1.999722/zeros. Nguồn mới giữ riêng phút/khoảng nghỉbù theo ngày, không cộng vào giờ làm thêm tính công; sửa engine dựngbảngOT bỏqua ngày cópaidOT0. API thật lưu/mở/chốt7→chốtra05giữ7/mởchốt6/khôiphục7/legacy-null đạt. 1513unit187/115E2E18/65UI/typesAPIweb/buildAPI+webpack/lint0 đạt; Safari report6cột1/0/0/7/7/0+scrollcốđịnh và từđiểnCa/Làmthêmnhãn0.5/2.5/mặcđịnh/Escapefocusđúng đạt. Còn đơn làm thêm đổi bù/quỹ bù và các gaps full3; chưaproduction. [Báo cáo](test-reports/2026-12-12-attendance-compensatory-keywords.md).

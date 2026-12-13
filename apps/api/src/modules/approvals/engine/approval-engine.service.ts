@@ -125,7 +125,7 @@ export class ApprovalEngineService {
     return [...deferred, ...(await this.advance(tx, submitted, flowOf(version, submitted), "start", actor, null))];
   }
 
-  async finalDecision(requestId: string, actor: EngineActor, decision: "approve" | "reject", expectedVersion: number, reason?: string) {
+  async finalDecision(requestId: string, actor: EngineActor, decision: "approve" | "reject", expectedVersion: number, reason?: string, approvalInput?: unknown) {
     const result = await this.prisma.$transaction(async (tx) => {
       const request = await this.requestOf(tx, requestId);
       if (!request.supremeApproverIds?.includes(actor.employeeId) || request.requesterId === actor.employeeId ||
@@ -137,11 +137,14 @@ export class ApprovalEngineService {
       await handler?.authorizeDecision?.(request, this.context(tx, request, actor, notices));
       const note = reason?.trim() || null;
       const approved = decision === "approve";
+      if (!approved && approvalInput !== undefined) throw new BadRequestException("Chỉ chọn kiểu ghi nhận khi duyệt đơn.");
       if (!approved && !note) throw new BadRequestException("Hãy nhập lý do từ chối.");
       if (approved) await this.assertPeriodsOpen(tx, handler?.affectedDates?.(request) ?? []);
 
       const openSteps = await tx.approvalStep.findMany({ where: { requestId, status: "active" }, select: { id: true } });
+      const payload = approved ? await this.reviewedPayload(tx, request, actor, approvalInput) : request.payload;
       const current = await this.transition(tx, request, {
+        ...(approvalInput !== undefined ? { payload: json(payload) } : {}),
         status: approved ? "approved" : "rejected",
         decidedAt: new Date(),
         needsAttention: false
@@ -172,7 +175,7 @@ export class ApprovalEngineService {
 
 
   // §5.7: approve / reject / return by an assignee of an open step.
-  async decide(stepId: string, actor: EngineActor, decision: Decision, reason?: string, expectedVersion?: number) {
+  async decide(stepId: string, actor: EngineActor, decision: Decision, reason?: string, expectedVersion?: number, approvalInput?: unknown) {
     let requestId = "";
     const notices = await this.prisma.$transaction(async (tx) => {
       const step = await tx.approvalStep.findUnique({
@@ -188,6 +191,7 @@ export class ApprovalEngineService {
       if (request.status !== "pending" || step.status !== "active") throw this.staleError();
 
       if (assignee.status !== "pending") throw this.staleError();
+      if (approvalInput !== undefined && (decision !== "approve" || expectedVersion === undefined)) throw new BadRequestException("Kiểu ghi nhận cần quyết định duyệt và phiên bản đơn đã xem.");
       await this.registry.get(request.type)?.authorizeDecision?.(request, this.context(tx, request, actor, []));
       const note = reason?.trim() || null;
       if (decision !== "approve" && !note) throw new BadRequestException(decision === "reject" ? "Hãy nhập lý do từ chối." : "Hãy nhập lý do trả lại.");
@@ -226,9 +230,12 @@ export class ApprovalEngineService {
         if (stand.length > 0) await tx.approvalAssignee.updateMany({ where: { id: { in: stand.map((item) => item.id) }, status: "pending" }, data: { status: "superseded", actedAt: now } });
         const covered = new Set(stand.map((item) => item.id));
         const others = step.assignees.filter((item) => item.id !== assignee.id && item.status === "pending" && !covered.has(item.id));
-        if (step.mode === "all" && others.length > 0) return [];
+        if (step.mode === "all" && others.length > 0) {
+          if (approvalInput !== undefined) throw new BadRequestException("Chỉ người hoàn tất duyệt đơn được đổi kiểu ghi nhận.");
+          return [];
+        }
         await this.closeStep(tx, stepId, "approved", "superseded");
-        return this.advance(tx, current, flow, step.nodeId, actor, { approverId: actor.employeeId, at: now });
+        return this.advance(tx, current, flow, step.nodeId, actor, { approverId: actor.employeeId, at: now }, approvalInput);
       }
 
       await this.closeStep(tx, stepId, decision === "reject" ? "rejected" : "returned", "superseded");
@@ -459,13 +466,12 @@ export class ApprovalEngineService {
   }
 
   // Walks the diagram after `fromNodeId` and records what it reaches (§5.3).
-  private async advance(tx: Tx, request: Request, flow: FlowDefinition, fromNodeId: string, actor: EngineActor, last: LastApproval): Promise<Notice[]> {
+  private async walkAfter(tx: Tx, request: Request, flow: FlowDefinition, fromNodeId: string, last: LastApproval) {
     const [org, delegations, fallbackAdminIds] = await Promise.all([
       this.org.orgChart(tx),
       this.org.delegations(tx, new Date()),
       this.org.fallbackAdminIds(tx)
     ]);
-    const handler = this.registry.get(request.type);
     const colleague = shiftConsentEmployee(request);
     const record = this.conditionRecord(request, org, last);
     const result = runFrom(sanitizeFlow(flow), fromNodeId, {
@@ -487,6 +493,35 @@ export class ApprovalEngineService {
         });
       }
     });
+    return { org, result };
+  }
+
+  // Uses the same walk, conditional branches and self/delegate resolution as advance.
+  // This is only a UI hint: decide verifies the actual outcome again in its transaction.
+  async canCompleteStep(stepId: string, actor: EngineActor) {
+    const step = await this.prisma.approvalStep.findUnique({where:{id:stepId},include:{assignees:true,request:{include:{workflowVersion:true}}}});
+    if (!step || step.status !== "active" || step.request.status !== "pending") return false;
+    const assignee = step.assignees.find(item => item.employeeId === actor.employeeId && item.status === "pending");
+    if (!assignee) return false;
+    const principal = assignee.onBehalfOfId ?? assignee.employeeId;
+    if (step.mode === "all" && step.assignees.some(item => item.id !== assignee.id && item.status === "pending" && item.employeeId !== principal && item.onBehalfOfId !== principal)) return false;
+    const {result} = await this.walkAfter(this.prisma, step.request, flowOf(step.request.workflowVersion, step.request), step.nodeId, {approverId:actor.employeeId,at:new Date()});
+    return result.outcome.kind === "approved";
+  }
+
+  private async reviewedPayload(tx: Tx, request: Request, actor: EngineActor, input: unknown) {
+    if (input === undefined) return request.payload;
+    const handler = this.registry.get(request.type);
+    if (!handler?.prepareApproval) throw new BadRequestException("Loại đơn này không cho đổi dữ liệu khi duyệt.");
+    const payload = await handler.prepareApproval(request, input, this.context(tx, request, actor, []));
+    await this.writeAudit(tx, "request.approval_recording", request, actor, { input });
+    return payload;
+  }
+
+  private async advance(tx: Tx, request: Request, flow: FlowDefinition, fromNodeId: string, actor: EngineActor, last: LastApproval, approvalInput?: unknown): Promise<Notice[]> {
+    const {org, result} = await this.walkAfter(tx, request, flow, fromNodeId, last);
+    const handler = this.registry.get(request.type);
+    if (approvalInput !== undefined && result.outcome.kind !== "approved") throw new BadRequestException("Chỉ người hoàn tất duyệt đơn được đổi kiểu ghi nhận.");
 
     const notices: Notice[] = [];
     const now = new Date();
@@ -554,7 +589,8 @@ export class ApprovalEngineService {
       }
       case "approved": {
         await this.assertPeriodsOpen(tx, handler?.affectedDates?.(request) ?? []);
-        const approved = await this.transition(tx, request, { status: "approved", decidedAt: now, needsAttention: false });
+        const payload = await this.reviewedPayload(tx, request, actor, approvalInput);
+        const approved = await this.transition(tx, request, { ...(approvalInput !== undefined ? {payload:json(payload)} : {}), status: "approved", decidedAt: now, needsAttention: false });
         await handler?.onApproved?.(approved, this.context(tx, approved, actor, notices));
         await tx.approvalAction.create({ data: { requestId: request.id, actorType: "system", action: "complete", data: { outcome: "approved" } } });
         return [...notices, this.requesterNotice(approved, "request.approved", "đã được duyệt"), ...(await this.followerNotices(tx, approved, "request.approved", "đã được duyệt"))];

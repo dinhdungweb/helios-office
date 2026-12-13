@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
 import { getRequestParticipants } from "@/lib/request-api";
-import type { OvertimeCompensationPolicy, OvertimeLimits, RequestCloudFile, RequestFormField, RequestList, RequestRelatedItem, ShiftExchangeOptions } from "@/lib/request-format";
+import type { OvertimeReasonTargets, ReasonDraft, OvertimeCompensationPolicy, OvertimeLimits, RequestCloudFile, RequestFormField, RequestList, RequestRelatedItem, ShiftExchangeOptions } from "@/lib/request-format";
 import type { Delegation, DelegationPerson, LeavePreview, LeaveRange, LeaveType, RequestCreationResult, RequestCreationTarget, RequestDetail, RequestOptions, WorkRegimeReason } from "@/lib/request-format";
 
 // Server actions of the "Đơn từ" module. Every result carries the API's own reason when it refuses.
@@ -161,17 +161,17 @@ export async function cancelRequestAction(id: string, reason?: string) {
   return result;
 }
 
-export async function decideRequestAction(input: { stepId: string; action: "approve" | "reject" | "return"; reason?: string; version?: number; requestId: string }) {
+export async function decideRequestAction(input: { stepId: string; action: "approve" | "reject" | "return"; reason?: string; version?: number; requestId: string; approvalInput?: {overtime:Array<{date:string;fromTime:string;toTime:string;compensationMode:"work"|"leave"}>} }) {
   const result =
     input.action === "return"
       ? await call<RequestDetail>(`/approvals/${input.stepId}/return`, "POST", { reason: input.reason ?? "", version: input.version })
-      : await call<RequestDetail>(`/approvals/${input.stepId}/decision`, "POST", { action: input.action, reason: input.reason, version: input.version });
+      : await call<RequestDetail>(`/approvals/${input.stepId}/decision`, "POST", { action: input.action, reason: input.reason, version: input.version, approvalInput:input.approvalInput });
   refresh(input.requestId);
   return result;
 }
 
-export async function finalRequestDecisionAction(id: string, action: "approve" | "reject", version: number, reason?: string) {
-  const result = await call<RequestDetail>(`/requests/${id}/final-decision`, "POST", { action, version, reason });
+export async function finalRequestDecisionAction(id: string, action: "approve" | "reject", version: number, reason?: string, approvalInput?: {overtime:Array<{date:string;fromTime:string;toTime:string;compensationMode:"work"|"leave"}>}) {
+  const result = await call<RequestDetail>(`/requests/${id}/final-decision`, "POST", { action, version, reason, approvalInput });
   refresh(id);
   return result;
 }
@@ -249,4 +249,12 @@ export async function bulkApprovalAction(action: "approve" | "reject", items: { 
   );
   refresh("detail");
   return result;
+}
+
+export async function overtimeReasonTargetsAction() {
+  return call<OvertimeReasonTargets>("/attendance-requests/overtime-reasons/targets", "GET");
+}
+
+export async function createOvertimeReasonAction(dto: ReasonDraft) {
+  return call<{ id: string; name: string; active: boolean; requiredPunches: boolean }>("/attendance-requests/overtime-reasons", "POST", dto);
 }

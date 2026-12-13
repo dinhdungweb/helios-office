@@ -6,6 +6,7 @@ import {TEMPLATE_FILTER_FIELDS,TEMPLATE_FILTER_OPERATORS,type TemplateFilterFiel
 import {TEMPLATE_STANDARD_MODES} from "./attendance-template-standards";
 import {TEMPLATE_SPLIT_MODES,type TemplateSplitMode} from "./attendance-template-segments";
 export class AttendanceTemplateQueryDto extends ListQueryDto {
+  @IsOptional() @IsString() @MaxLength(20000) filter?: string;
   @IsOptional() @IsIn(["active","inactive","all"]) status?: "active"|"inactive"|"all";
   @IsOptional() @IsIn(["list","criteria"]) subjectMode?: "list"|"criteria";
 }

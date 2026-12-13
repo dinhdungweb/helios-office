@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from "class-validator";
+import { ArrayUnique, ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from "class-validator";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^\d{2}:\d{2}$/;
@@ -34,6 +34,11 @@ export class AbsencePayloadDto {
 
 // LV-18: overtime. An end time not after the start time ends the next day.
 class OvertimeRangeDto {
+  @IsOptional() @IsIn(["work", "leave"]) compensationMode?: "work" | "leave";
+  @IsOptional() @IsBoolean() attendanceCloseRequested?: boolean;
+  @IsOptional() @IsArray() @ArrayUnique() @ArrayMaxSize(100) @IsString({ each: true }) @MaxLength(100, { each: true }) gpsLocationIds?: string[];
+  @IsOptional() @IsArray() @ArrayUnique() @ArrayMaxSize(100) @IsString({ each: true }) @MaxLength(100, { each: true }) wifiLocationIds?: string[];
+  @IsOptional() @IsString() @MaxLength(100) reasonId?: string;
   @IsOptional() @IsString() @MaxLength(1000) rowReason?: string;
   @IsOptional() @IsString() @MaxLength(300) attendanceLocation?: string;
   @IsOptional() @IsString() @MaxLength(300) attendancePosition?: string;
@@ -45,8 +50,6 @@ class OvertimeRangeDto {
 
 export class OvertimePayloadDto extends OvertimeRangeDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(5000) reason?: string;
-  @IsOptional() @IsIn(["work", "leave"]) compensationMode?: "work" | "leave";
-  @IsOptional() @IsBoolean() attendanceCloseRequested?: boolean;
 }
 
 export class OvertimeRangesDto {

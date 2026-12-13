@@ -1,3 +1,4 @@
+import {TemplateDetailContent} from "@/components/attendance/template-detail-content";
 import {TemplateListSearch} from "@/components/attendance/template-list-search";
 import {AttendancePageSearch} from "@/components/attendance/attendance-page-search";
 import heading from "@/components/attendance/timesheet.module.css";
@@ -10,7 +11,7 @@ import {listAttendanceTemplates,attendanceTemplateOptions,getAttendanceTemplateR
 import {getCurrentSessionUserOrSignOut} from "@/lib/auth-user";
 import {resolveAttendanceMonth} from "@/lib/attendance-api";
 
-export default async function AttendanceBoardsPage({searchParams}:{searchParams:Promise<{month?:string;status?:string;q?:string;page?:string;template?:string;new?:string;edit?:string;copy?:string;tab?:string;sort?:string;order?:string;hide?:string;subjectMode?:string;templateSearch?:string}>}){
+export default async function AttendanceBoardsPage({searchParams}:{searchParams:Promise<{month?:string;status?:string;q?:string;page?:string;template?:string;new?:string;edit?:string;copy?:string;tab?:string;sort?:string;order?:string;hide?:string;subjectMode?:string;templateSearch?:string;ctab?:string;filter?:string;view?:string;preview?:string;detail_tab?:string;detail_page?:string;detail_sort?:string;detail_order?:string}>}){
   const params=await searchParams,month=resolveAttendanceMonth(params.month),page=Math.max(1,Math.floor(Number(params.page)||1)),q=params.q??"";
   if(params.template){
     const [report,templates,user]=await Promise.all([getAttendanceTemplateReport(params.template,month,page,q),listAttendanceTemplates("active",params.templateSearch??"",1),getCurrentSessionUserOrSignOut()]);
@@ -28,10 +29,14 @@ export default async function AttendanceBoardsPage({searchParams}:{searchParams:
   const sort=["name","subjectMode","fromDay","effectiveFrom","active","createdAt"].includes(params.sort??"")?params.sort:undefined;
   const order=params.order==="asc"?"asc" as const:"desc" as const;
   const subjectMode=["list","criteria"].includes(params.subjectMode??"")?params.subjectMode:undefined;
-  const filters={sort,order,subjectMode};
-  const [data,options,source]=await Promise.all([listAttendanceTemplates(status,q,page,filters),canManage?attendanceTemplateOptions():Promise.resolve(null),sourceId?getAttendanceTemplate(sourceId):Promise.resolve(null)]);
+  const filters={sort,order,subjectMode,filter:params.filter};
+  const previewId = !sourceId && !params.new && (params.view==="split" || params.view==="slide") ? params.preview : undefined;
+  const [data,options,source,preview]=await Promise.all([listAttendanceTemplates(status,q,page,filters),canManage?attendanceTemplateOptions():Promise.resolve(null),sourceId?getAttendanceTemplate(sourceId):Promise.resolve(null),previewId?getAttendanceTemplate(previewId):Promise.resolve(null)]);
+  const panel = preview?.ok ? <TemplateDetailContent key={preview.data.id} template={preview} user={user} embedded
+    query={{tab:params.detail_tab,page:params.detail_page,sort:params.detail_sort,order:params.detail_order}}/>
+    : preview ? <StateBlock tone="error" title={preview.error}/> : null;
   const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Ho_Chi_Minh",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
   const title=params.new==="1"||params.copy?"Thêm mới bảng chấm công":params.edit?"Sửa bảng chấm công":"Danh sách bảng chấm công";
   const error=!data.ok?data.error:options&&!options.ok?options.error:source&&!source.ok?source.error:params.edit&&(!canManage||(source?.ok&&!systemAdmin&&source.data.createdById!==user?.account?.id))?"Bạn không có quyền sửa mẫu bảng chấm công này.":null;
-  return <UserFrame activeModule="attendance" sidebarItem="timesheet" title={title} search={sourceId||params.new==="1"?<AttendancePageSearch q={q} hidden={{status}}/>:<TemplateListSearch key={JSON.stringify({q,status,subjectMode,sort,order,hide:params.hide})} q={q} hidden={{status,...(sort?{sort,order}:{}),...(params.hide?{hide:params.hide}:{})}} subjectMode={subjectMode??""}/>}>{!error&&data.ok?<AttendanceTemplateBoard key={JSON.stringify({status,q,page,sort,order,subjectMode,new:params.new,edit:params.edit,copy:params.copy})} initialTemplate={source?.ok?source.data:undefined} copyMode={Boolean(params.copy)} initialEdit={params.edit} initialCreate={params.new==="1"} data={data.data} options={options?.ok?options.data:null} accountId={user?.account?.id??""} systemAdmin={systemAdmin} status={status} q={q} today={today}/>:<main className={styles.page}><StateBlock tone="error" title={error??"Không tải được dữ liệu"}/></main>}</UserFrame>;
+  return <UserFrame activeModule="attendance" sidebarItem="timesheet" title={title} search={sourceId||params.new==="1"?<AttendancePageSearch q={q} hidden={{status}}/>:<TemplateListSearch key={JSON.stringify({q,status,subjectMode,sort,order,hide:params.hide,view:params.view,ctab:params.ctab,filter:params.filter})} q={q} hidden={{status,...(params.ctab?{ctab:params.ctab}:{}),...(params.filter?{filter:params.filter}:{}),...(params.view?{view:params.view}:{}),...(sort?{sort,order}:{}),...(params.hide?{hide:params.hide}:{})}} subjectMode={subjectMode??""}/>}>{!error&&data.ok?<AttendanceTemplateBoard panel={panel} key={JSON.stringify({status,q,page,ctab:params.ctab,filter:params.filter,sort,order,subjectMode,new:params.new,edit:params.edit,copy:params.copy})} initialTemplate={source?.ok?source.data:undefined} copyMode={Boolean(params.copy)} initialEdit={params.edit} initialCreate={params.new==="1"} data={data.data} options={options?.ok?options.data:null} accountId={user?.account?.id??""} systemAdmin={systemAdmin} status={status} q={q} today={today}/>:<main className={styles.page}><StateBlock tone="error" title={error??"Không tải được dữ liệu"}/></main>}</UserFrame>;
 }

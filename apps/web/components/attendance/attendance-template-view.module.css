@@ -11,3 +11,12 @@
 @media(max-width:700px){.body{padding:10px;gap:10px}.details{margin:0}.details>dl{grid-template-columns:minmax(0,1fr)}.bar nav{gap:16px}.bar nav>a{font-size:13px}.paging{flex-wrap:wrap;padding:8px 12px;gap:10px}}
 
 .details dl>div:first-child dd>span{color:var(--color-text-primary)}.formula .details>h2:nth-of-type(2){border-top:16px solid var(--color-app-background);min-height:72px}
+.page[data-embedded] .bar{padding-right:48px;gap:12px}
+.page[data-embedded] .actions{gap:14px}
+.page[data-embedded] .body{grid-template-columns:minmax(0,1fr)}
+@container(max-width:870px){
+ .page[data-embedded] .bar{flex-wrap:wrap;gap:0}
+ .page[data-embedded] .actions{width:100%;margin:0;gap:12px}
+ .page[data-embedded] .paging{flex-wrap:wrap;padding:8px 12px;gap:10px}
+ .page[data-embedded] .bar nav{flex-shrink:1;flex-wrap:wrap;gap:10px}
+}

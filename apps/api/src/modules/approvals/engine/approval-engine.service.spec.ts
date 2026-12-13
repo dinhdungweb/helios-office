@@ -504,6 +504,35 @@ describe("Chuyển tiếp bước duyệt", () => {
 });
 
 describe("Thông báo cho người theo dõi", () => {
+  it("applies final recording in the approved payload, with the same completion hint as the workflow",async()=>{
+    const {engine,submit,handler,openStep,request,db}=setup();
+    const prepareApproval=jest.fn(async()=>({recording:"reviewed"}));Object.assign(handler,{prepareApproval});
+    await submit();expect(await engine.canCompleteStep(openStep().id,{employeeId:"head"})).toBe(false);
+    expect(await engine.canCompleteStep(openStep().id,{employeeId:"peer"})).toBe(false);
+    await engine.decide(openStep().id,{employeeId:"head"},"approve");
+    expect(prepareApproval).not.toHaveBeenCalled();
+    expect(await engine.canCompleteStep(openStep().id,{employeeId:"hr"})).toBe(true);
+    await engine.decide(openStep().id,{employeeId:"hr"},"approve",undefined,request().version,{overtime:[]});
+    expect(request()).toMatchObject({status:"approved",payload:{recording:"reviewed"}});
+    expect(handler.onApproved).toHaveBeenCalledWith(expect.objectContaining({payload:{recording:"reviewed"}}),expect.anything());
+    expect(db.audits.some(row=>row.action === "request.approval_recording")).toBe(true);
+  });
+
+  it.each(["early","unversioned","reject"])("rejects recording overrides on %s decisions",async kind=>{
+    const {engine,submit,handler,openStep,request}=setup();
+    const prepareApproval=jest.fn();Object.assign(handler,{prepareApproval});await submit();
+    await expect(engine.decide(openStep().id,{employeeId:"head"},kind === "reject"?"reject":"approve","note",kind === "unversioned"?undefined:request().version,{overtime:[]})).rejects.toThrow(BadRequestException);
+    expect(prepareApproval).not.toHaveBeenCalled();expect(handler.onApproved).not.toHaveBeenCalled();
+  });
+
+  it("shows recording only to the last outstanding approver of an all step",async()=>{
+    const flow:FlowDefinition={nodes:[{id:"start",type:"start"},{id:"board",type:"approval",approvalConfig:{name:"Board",approverId:"ceo, hr",approvalMode:"all"}},{id:"ok",type:"approved"}],edges:[{source:"start",target:"board"},{source:"board",target:"ok"}]};
+    const {engine,submit,openStep}=setup(flow);await submit();const id=openStep().id;
+    expect(await engine.canCompleteStep(id,{employeeId:"ceo"})).toBe(false);
+    await engine.decide(id,{employeeId:"ceo"},"approve");
+    expect(await engine.canCompleteStep(id,{employeeId:"hr"})).toBe(true);
+  });
+
   it("gửi thông báo khi gửi, rút và hủy đơn", async () => {
     const { engine, db, submit, notifications } = setup();
     db.followers.push({ requestId: "req-1", employeeId: "peer", source: "requester_choice" });

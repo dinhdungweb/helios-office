@@ -1,5 +1,6 @@
 "use client";
 
+import { AssignmentMultiSelect } from "@/components/hcns/assignment-multi-select";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -9,16 +10,18 @@ import { Check, Plus, UploadSimple, X } from "@/lib/icons";
 import { commitImportAction, downloadImportTemplateAction, getImportAction, startImportAction, type ImportJobView, type MappingField } from "@/lib/import-export-actions";
 import css from "./personnel-import.module.css";
 
-export type PersonnelImportOptions = { type: string; fields: MappingField[] };
+export type PersonnelImportOptions = { type: string; fields: MappingField[]; canAutoCreate: boolean };
 const directory = "/apps/personnel-profile-profile";
 const defaultFields = ["code", "fullName", "department", "jobTitle", "position", "startDate"];
-const columns = Array.from({ length: 121 }, (_, i) => { let n = i + 1, label = ""; while (n) { label = String.fromCharCode(65 + (n - 1) % 26) + label; n = Math.floor((n - 1) / 26); } return { value: label, label }; });
+const columns = Array.from({ length: 120 }, (_, i) => { let n = i + 1, label = ""; while (n) { label = String.fromCharCode(65 + (n - 1) % 26) + label; n = Math.floor((n - 1) / 26); } return { value: label, label }; });
 const cellText = (value: unknown): string => value == null || value === "" ? "--" : Array.isArray(value) ? value.map(cellText).join(", ") : String(value);
 const displayCell = (key: string, value: unknown) => key === "startDate" && typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value.split("-").reverse().join("/") : cellText(value);
 
 export function PersonnelImportForm({ options, initialJob }: { options: PersonnelImportOptions; initialJob?: string }) {
   const router = useRouter();
   const alive = useRef(true), activeJob = useRef<string | null>(null), confirmationTrigger = useRef<HTMLButtonElement | null>(null), fileInput = useRef<HTMLInputElement>(null), confirmDialog = useRef<HTMLDialogElement>(null);
+  const [showGuide, setShowGuide] = useState(false);
+  const [autoCreate, setAutoCreate] = useState<string[]>([]);
   const [mode, setMode] = useState("overwrite");
   const [pairs, setPairs] = useState(defaultFields.map((field, i) => ({ id: i + 1, field, column: columns[i].value })));
   const nextId = useRef(7);
@@ -55,7 +58,7 @@ export function PersonnelImportForm({ options, initialJob }: { options: Personne
     let jobId: string | null = null;
     try {
       const form = new FormData(event.currentTarget);
-      const started = await startImportAction(options.type, form, { fromRow: Number(fromRow), toRow: toRow ? Number(toRow) : null, mapping: pairs.map(({ field, column }) => ({ field, column })), ...{ mode, autoCreate: [] } });
+      const started = await startImportAction(options.type, form, { fromRow: Number(fromRow), toRow: toRow ? Number(toRow) : null, mapping: pairs.map(({ field, column }) => ({ field, column })), ...{ mode, autoCreate } });
       if (!started.ok) throw new Error(started.error);
       jobId = started.data.id; activeJob.current = jobId; setJob(started.data); router.replace(`${directory}/import?job=${encodeURIComponent(jobId)}`);
       const validated = await poll(started.data.id, ["validating"]);
@@ -114,7 +117,20 @@ export function PersonnelImportForm({ options, initialJob }: { options: Personne
             </div>)}
             <Button variant="text" className={css.add} icon={<Plus size={18} />} aria-label="Thêm trường dữ liệu" disabled={busy || pairs.length >= options.fields.length} onClick={() => setPairs(current => [...current, { id: nextId.current++, field: options.fields.find(field => !current.some(item => item.field === field.key))?.key ?? "", column: columns[current.length]?.value ?? "A" }])} />
           </details>
-          <details className={css.section}><summary>Lựa chọn nâng cao</summary><p>Phòng ban, chức vụ và vị trí cần có trong danh mục trước khi import. Ô trống giữ nguyên dữ liệu hiện có.</p></details>
+          <details open className={css.section}>
+            <summary>Lựa chọn nâng cao</summary>
+            <div className={css.field}>
+              <span>Các trường tự động tạo mới <button type="button" className={css.hint} aria-label="Hướng dẫn phân cấp phòng ban"
+                aria-expanded={showGuide} aria-controls="department-guide" onClick={()=>setShowGuide(!showGuide)}
+                onKeyDown={event=>{if(event.key==="Escape")setShowGuide(false);}} onBlur={()=>setShowGuide(false)}>?</button>
+                <span id="department-guide" role="tooltip" className={css.guide} data-show={showGuide}>Sử dụng dấu || để phân cấp phòng ban. Ví dụ: Công ty ABC||Chi nhánh Hà Nội||Phòng hành chính</span>
+              </span>
+              <AssignmentMultiSelect plainList label="Chọn trường tự động" disabled={busy || !options.canAutoCreate}
+                value={autoCreate} onChange={setAutoCreate}
+                options={["department", "position", "jobTitle"].map(value => ({ value, label: label(value) }))} />
+            </div>
+            {!options.canAutoCreate && <p>Cần quyền quản lý hồ sơ toàn công ty để tự tạo danh mục.</p>}
+          </details>
         </div>{error && <p className={css.error} role="alert">{error}</p>}
       </div><footer className={css.footer}><Button variant="primary" type="submit" disabled={busy}>{busy ? "Đang xử lý…" : "CẬP NHẬT"}</Button><Link className="secondary-button" href={directory}>HỦY BỎ</Link></footer>
     </form>}

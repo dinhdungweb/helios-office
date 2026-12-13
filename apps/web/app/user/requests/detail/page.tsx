@@ -29,7 +29,7 @@ export default async function UserRequestDetailPage({ searchParams }: UserReques
   }
 
   return (
-    <UserFrame activeModule="requests" requestBackHref={back} showSearch title={`${detail.data.title} ${detail.data.code}`}>
+    <UserFrame activeModule="requests" requestBackHref={back} showSearch title={detail.data.type === "overtime" ? "Đơn làm thêm" : `${detail.data.title} ${detail.data.code}`}>
       <RequestDetailBoard key={`${detail.data.id}:${tab}`} request={detail.data} timeline={timeline?.ok ? timeline.data : []} initialTab={tab} closeUrl={back} />
     </UserFrame>
   );

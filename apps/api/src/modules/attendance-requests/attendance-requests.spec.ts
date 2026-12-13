@@ -33,6 +33,7 @@ function fakeDb() {
     periods: [] as Row[],
     requests: [] as Row[],
     adjustments: [] as Row[],
+    rawLogs: [] as Row[],
     days: [] as Row[],
     employees: [{ id: "staff", departmentId: "team", startDate: new Date("2023-01-02T00:00:00Z"), endDate: null as Date | null, department: { defaultShiftId: null } }] as Row[],
     approvalAssignees: [] as Row[]
@@ -40,6 +41,10 @@ function fakeDb() {
   const pick = (row: Row | undefined, select?: Row) => (row && select ? Object.fromEntries(Object.keys(select).map((key) => [key, row[key]])) : row ?? null);
   const findAssignment = (where: Row) => db.assignments.find((row) => row.employeeId === where.employeeId_date.employeeId && iso(row.date) === iso(where.employeeId_date.date));
   const client: Row = {
+    $executeRaw: async () => 0,
+    requestOvertimeCreditSource: { findUnique: jest.fn(), upsert: jest.fn() },
+    auditLog: { create: jest.fn() },
+    attendanceRawLog:{findMany:async({where}:Row)=>db.rawLogs.filter(row=>row.employeeId === where.employeeId && row.punchTime>=where.punchTime.gte && row.punchTime<=where.punchTime.lte)},
     attendancePolicy: { findUnique: async () => ({ timezone: "Asia/Ho_Chi_Minh", workWeekdays: [1, 2, 3, 4, 5], defaultShiftId: "hc" }) },
     employee: {
       findUnique: async ({ where }: Row) => db.employees.find((row) => row.id === where.id) ?? null,
@@ -172,6 +177,7 @@ describe("Shift exchanges and compensatory overtime", () => {
 
   it("records compensatory overtime as leave credit and reverses it through the ledger", async () => {
     const { handlers, context, db, asRequest, ledger } = setup();
+    db.rawLogs.push({employeeId:"staff",punchTime:new Date(`${SAT}T08:00:00+07:00`),direction:"in"},{employeeId:"staff",punchTime:new Date(`${SAT}T12:00:00+07:00`),direction:"out"});
     const { payload } = await handlers.overtime.prepare({
       date: SAT, fromTime: "08:00", toTime: "12:00", compensationMode: "leave", attendanceCloseRequested: true
     }, context);
@@ -186,6 +192,40 @@ describe("Shift exchanges and compensatory overtime", () => {
     await handlers.overtime.onCancelledAfterApproval(request, context);
     expect(ledger.post).toHaveBeenCalledWith(context.tx, expect.objectContaining({ amount: -0.5, leaveTypeId: "bank", sourceKey: `overtime-refund:${request.id}` }));
   });
+});
+
+describe("LV-34 final overtime recording",()=>{
+ it("saves initial mode and punch requirements independently for each row",async()=>{
+  const {handlers,context,db,asRequest,ledger}=setup();
+  db.rawLogs.push({employeeId:"staff",punchTime:new Date(`${SAT}T08:00:00+07:00`),direction:"in"},{employeeId:"staff",punchTime:new Date(`${SAT}T10:00:00+07:00`),direction:"out"});
+  const {payload}=await handlers.overtime.prepare({ranges:[{date:SAT,fromTime:"08:00",toTime:"10:00",compensationMode:"leave",attendanceCloseRequested:true},{date:SAT,fromTime:"10:00",toTime:"12:00",compensationMode:"work",attendanceCloseRequested:false}]},context);
+  expect(payload.ranges?.map(row=>[row.compensationMode,row.attendanceCloseRequested])).toEqual([["leave",true],["work",false]]);
+  await handlers.overtime.onApproved(asRequest("overtime",payload),context);
+  expect(db.adjustments.map(row=>[row.paid,row.before.attendanceCloseRequested])).toEqual([[false,true],[true,false]]);
+  expect(ledger.post).toHaveBeenCalledWith(context.tx,expect.objectContaining({amount:0.25}));
+ });
+ it("allows mixed rows and credits only those finally selected as compensatory",async()=>{
+  const {handlers,context,db,asRequest,ledger}=setup();
+  const {payload}=await handlers.overtime.prepare({ranges:[{date:SAT,fromTime:"08:00",toTime:"10:00"},{date:SAT,fromTime:"10:00",toTime:"12:00"}],compensationMode:"work"},context);
+  const request=asRequest("overtime",payload);
+  const reviewed=await handlers.overtime.prepareApproval(request,{overtime:[{date:SAT,fromTime:"10:00",toTime:"12:00",compensationMode:"leave"},{date:SAT,fromTime:"08:00",toTime:"10:00",compensationMode:"work"}]},context);
+  expect(reviewed.compensatory?.credits).toEqual([{year:2026,units:0.25}]);
+  const approved=asRequest("overtime",reviewed);await handlers.overtime.onApproved(approved,context);
+  expect(db.adjustments.map(row=>row.paid)).toEqual([true,false]);
+  expect(ledger.post).toHaveBeenCalledTimes(1);expect(ledger.post).toHaveBeenCalledWith(context.tx,expect.objectContaining({amount:0.25}));
+  expect(handlers.overtime.conditionRecord(approved).compensation_mode).toBe("mixed");
+ });
+ it("removes a proposed leave credit when the final approver selects work",async()=>{
+  const {handlers,context,db,asRequest,ledger}=setup();
+  const {payload}=await handlers.overtime.prepare({date:SAT,fromTime:"08:00",toTime:"10:00",compensationMode:"leave"},context);
+  const reviewed=await handlers.overtime.prepareApproval(asRequest("overtime",payload),{overtime:[{date:SAT,fromTime:"08:00",toTime:"10:00",compensationMode:"work"}]},context);
+  expect(reviewed.compensatory).toBeUndefined();await handlers.overtime.onApproved(asRequest("overtime",reviewed),context);
+  expect(db.adjustments[0].paid).toBe(true);expect(ledger.post).not.toHaveBeenCalled();
+ });
+ it.each([[],[{date:SAT,fromTime:"08:00",toTime:"11:00",compensationMode:"leave"}],[{date:SAT,fromTime:"08:00",toTime:"10:00",compensationMode:"leave"},{date:SAT,fromTime:"08:00",toTime:"10:00",compensationMode:"work"}],[{date:SAT,fromTime:"08:00",toTime:"10:00",compensationMode:"invalid"}]].map(overtime=>({overtime})))("rejects missing, altered, duplicate or invalid windows %#",async ({overtime})=>{
+  const {handlers,context,asRequest}=setup();const {payload}=await handlers.overtime.prepare({date:SAT,fromTime:"08:00",toTime:"10:00"},context);
+  await expect(handlers.overtime.prepareApproval(asRequest("overtime",payload),{overtime},context)).rejects.toThrow();
+ });
 });
 
 describe("New shift request types (LV-28)", () => {

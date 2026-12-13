@@ -56,3 +56,14 @@
 .pickEmpty { margin: 4px; font-size: 13px; color: var(--color-text-secondary); }
 .formFooter { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
 .textInput { height: 38px; padding: 0 10px; border: 1px solid var(--color-border-subtle); border-radius: 6px; font: inherit; font-size: 14px; color: var(--color-text-primary); background: transparent; }
+.templateDialog{width:min(582px,calc(100vw - 32px))}
+.templateDialog .form{gap:20px;max-height:calc(100dvh - 112px)}
+.templateDialog .formField{min-width:0;position:relative}
+.templateDialog .formField>span{position:absolute;top:-8px;left:10px;z-index:1;background:var(--color-surface-muted);padding:0 3px;font-size:12px}
+.sourceFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.templateDialog .formField>input,.templateDialog .textInput,.templateDialog .pickTrigger,.sourceFields :global(.form-control){height:48px;border-radius:var(--radius-xs)}
+.templateDialog .filterGroup{border-top:0;gap:16px;padding-top:4px}
+.templateDialog .conditionHead,.templateDialog .conditionHead small,.templateDialog .filterToggle{font-size:14px}
+.templateDialog .conditionHead small{margin-left:8px}
+.templateDialog .formField :global(.form-select){width:100%;min-width:0}
+@media(max-width:490px){.sourceFields{grid-template-columns:1fr;gap:18px}}

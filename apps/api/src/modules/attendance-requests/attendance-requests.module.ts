@@ -1,3 +1,4 @@
+import { OvertimeReasonsController } from "./overtime-reasons.controller";
 import { Module } from "@nestjs/common";
 import { ApprovalsModule } from "../approvals/approvals.module";
 import { AttendanceCalculationModule } from "../attendance/attendance-calculation.module";
@@ -23,7 +24,7 @@ import { WorkRegimeRequestHandler } from "./work-regime-request.handler";
 // itself with the approval engine's RequestTypeRegistry on init, like LeaveRequestHandler.
 @Module({
   imports: [AuthModule, ApprovalsModule, AttendanceCalculationModule, EmployeeLifecycleModule, LeaveModule],
-  controllers: [AttendanceRequestOptionsController, ShiftExchangeOptionsController, OvertimePolicyController, OvertimeAllowanceController, WorkRegimeReasonsController],
+  controllers: [OvertimeReasonsController, AttendanceRequestOptionsController, ShiftExchangeOptionsController, OvertimePolicyController, OvertimeAllowanceController, WorkRegimeReasonsController],
   providers: [AbsenceRequestHandler, OvertimeRequestHandler, OvertimeCompensationService, CheckinOutRequestHandler, ShiftChangeRequestHandler, ResignationRequestHandler, BusinessTripRequestHandler, ShiftExtensionRequestHandler, ShiftRegistrationRequestHandler, WorkRegimeRequestHandler]
 })
 export class AttendanceRequestsModule {}

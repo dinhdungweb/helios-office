@@ -111,6 +111,7 @@ export type DayInput = {
   overtimeMinutes?: number;
   // AT-59: the windows those minutes were worked in, so they can be split by day / night.
   overtimeWindows?: Array<{ start: Date; end: Date }>;
+  requestCompensatoryWindows?: Array<{ start: Date; end: Date }>;
 };
 
 export type AttendanceDayStatus =
@@ -147,6 +148,8 @@ export type DayResult = {
   // AT-30: minutes worked in the shift's Nghỉ bù overtime windows (credited as compensatory leave).
   compensatoryMinutes?: number;
   compensatorySpans?: Array<{start:string;end:string}>|null;
+  // Credited by the request approval, independently of the shift OT ledger.
+  requestCompensatorySpans?: Array<{start:string;end:string}>;
   carryCompensatorySpans?: Array<{start:string;end:string}>|null;
   // AT-30: shift overtime past midnight that belongs to the next date; employee-days moves it there.
   carryOvertimeMinutes?: number;
@@ -308,6 +311,7 @@ export function calculateDay(input: DayInput): DayResult | null {
       result.flags.push("absence_requires_punches");
     }
     const shiftOvertime = shift && shiftStartDate ? fixedOvertime(shift, shiftStartDate, presence, policy) : null;
+    result.requestCompensatorySpans = (input.requestCompensatoryWindows ?? []).map(span => ({start: span.start.toISOString(), end: span.end.toISOString()}));
     result.compensatorySpans=(shiftOvertime?.leaveSpans??[]).map(span=>({start:new Date(span.start).toISOString(),end:new Date(span.end).toISOString()}));
     if(shiftOvertime?.carryLeave)result.carryCompensatorySpans=shiftOvertime.carryLeaveSpans.map(span=>({start:new Date(span.start).toISOString(),end:new Date(span.end).toISOString()}));
     result.overtimeMinutes = overtimeMinutes + extraOvertime + (shiftOvertime?.work ?? 0);

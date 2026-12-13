@@ -1,0 +1,14 @@
+.plain,.list,.split{min-width:0}
+.split{display:grid;align-items:start}
+.separator{cursor:col-resize;touch-action:none;height:calc(100dvh - 62px);background:var(--color-app-background)}
+.separator:hover,.separator:focus-visible{background:var(--color-accent-primary)}
+.side,.slide{min-width:0;position:relative;overflow:auto;overscroll-behavior:contain;background:var(--color-app-background);height:calc(100dvh - 62px);container-type:inline-size}
+.slide{position:fixed;right:0;top:0;bottom:0;width:max(50vw,min(760px,100vw));height:100dvh;z-index:150;box-shadow:0 0 16px rgb(0 0 0 / 12%)}
+.close{position:absolute;right:8px;top:10px;width:30px;height:30px;display:grid;place-items:center;border:1px solid var(--color-border-subtle);border-radius:50%;color:var(--color-text-secondary);z-index:3}
+.close:hover{color:var(--color-accent-primary)}
+@media(max-width:960px){
+ .split{display:block}.separator{display:none}
+ .side{position:fixed;inset:0;z-index:150;height:100dvh}
+}
+@media(prefers-reduced-motion:no-preference){.slide{animation:enter .18s ease-out}}
+@keyframes enter{from{transform:translateX(100%)}to{transform:translateX(0)}}

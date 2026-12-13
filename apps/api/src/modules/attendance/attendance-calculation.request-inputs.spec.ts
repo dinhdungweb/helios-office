@@ -32,6 +32,15 @@ describe("AT-52 Cho phép giờ làm thêm qua ngày tính vào ngày hôm trư�
   });
 });
 
+it("preserves request compensatory windows separately, including midnight attribution, without paid OT",()=>{
+ const window={type:"overtime",paid:false,workDate:new Date("2026-12-10"),checkIn:new Date("2026-12-10T22:00:00+07:00"),checkOut:new Date("2026-12-11T02:00:00+07:00")};
+ const whole=toRequestInputs([window]);expect(whole.overtime.size).toBe(0);expect(whole.overtimeWindows.size).toBe(0);
+ expect(whole.requestCompensatoryWindows.get("2026-12-10")).toEqual([{start:window.checkIn,end:window.checkOut}]);
+ const split=toRequestInputs([window],{overnightToStartDay:false,timeZone:"Asia/Ho_Chi_Minh"});
+ expect(split.requestCompensatoryWindows.get("2026-12-10")).toEqual([{start:window.checkIn,end:new Date("2026-12-11T00:00:00+07:00")}]);
+ expect(split.requestCompensatoryWindows.get("2026-12-11")).toEqual([{start:new Date("2026-12-11T00:00:00+07:00"),end:window.checkOut}]);
+});
+
 describe("AT-53 Lấy thời gian đơn làm thêm (không yêu cầu chốt) để tính giờ chấm công cho ca chính", () => {
   // 17:00 – 20:00 Vietnam time after an 08:00 – 17:00 shift.
   const evening = { type: "overtime", paid: true, workDate: new Date("2025-01-01"), checkIn: new Date("2025-01-01T10:00:00Z"), checkOut: new Date("2025-01-01T13:00:00Z"), sourceRequestId: "ot-1" };
@@ -49,6 +58,10 @@ describe("AT-53 Lấy thời gian đơn làm thêm (không yêu cầu chốt) đ
     expect(input.explanations.get("2025-01-01")).toHaveLength(2);
     expect(input.overtime.size).toBe(0);
   });
+  it("does not lend punches for a required row even when another row of the same request does not require them",()=>{
+    const input=toRequestInputs([{...evening,before:{attendanceCloseRequested:true}},{...evening,checkIn:new Date("2025-01-01T13:00:00Z"),checkOut:new Date("2025-01-01T14:00:00Z"),before:{attendanceCloseRequested:false}}],{overtimePunchRequests:new Set(["ot-1"])});
+    expect(input.explanations.get("2025-01-01")).toEqual([new Date("2025-01-01T13:00:00Z"),new Date("2025-01-01T14:00:00Z")]);
+  });
 });
 
 describe("AT-55 Ưu tiên tính theo đơn xin nghỉ khi trùng ngày với đơn công tác", () => {
@@ -65,5 +78,38 @@ describe("AT-55 Ưu tiên tính theo đơn xin nghỉ khi trùng ngày với đ�
       { type: "absence", workDate: new Date("2025-01-02"), sourceRequestId: "x" }
     ], new Set(["hour-leave"]));
     expect(map.size).toBe(2);
+  });
+});
+
+describe("AT-27 overtime Chốt=Có",()=>{
+  const time=(value:string)=>new Date(`2026-12-${value}:00+07:00`);
+  const row={type:"overtime",paid:true,workDate:new Date("2026-12-11"),checkIn:time("11T18:00"),checkOut:time("11T20:00"),sourceRequestId:"required",before:{attendanceCloseRequested:true}};
+  const recordedPunches=[{time:time("11T06:00"),direction:"out" as const},{time:time("11T18:30"),direction:"in" as const},{time:time("11T19:30"),direction:"out" as const}];
+  it.each([false,true])("clips required paid/NB windows to the same actual hour, paid=%s",paid=>{
+    const result=toRequestInputs([{...row,paid}],{recordedPunches,timeZone:"Asia/Ho_Chi_Minh"});
+    expect((paid?result.overtimeWindows:result.requestCompensatoryWindows).get("2026-12-11")).toEqual([{start:time("11T18:30"),end:time("11T19:30")}]);
+    expect(result.overtime.get("2026-12-11")).toBe(paid?60:undefined);
+  });
+  it("requires actual records even when another unrequired row lends punches",()=>{
+    const result=toRequestInputs([row,{...row,before:{attendanceCloseRequested:false},checkIn:time("11T20:00"),checkOut:time("11T22:00")}],{overtimePunchRequests:new Set(["required"]),timeZone:"Asia/Ho_Chi_Minh"});
+    expect(result.overtime.get("2026-12-11")).toBe(120);
+    expect(result.overtimeWindows.get("2026-12-11")).toEqual([{start:time("11T20:00"),end:time("11T22:00")}]);
+    expect(result.explanations.get("2026-12-11")).toEqual([time("11T20:00"),time("11T22:00")]);
+  });
+  it("uses the original request requirement for legacy adjustments but allows a saved row override",()=>{
+    const required=toRequestInputs([{...row,before:undefined}],{overtimeRequiredRequests:new Set(["required"])});
+    expect(required.overtime.size).toBe(0);
+    const overridden=toRequestInputs([{...row,before:{attendanceCloseRequested:false}}],{overtimeRequiredRequests:new Set(["required"])});
+    expect(overridden.overtime.get("2026-12-11")).toBe(120);
+  });
+  it("accepts approved check-in/out corrections independently of synthetic overtime",()=>{
+    const correction={type:"explanation",paid:null,workDate:row.workDate,checkIn:time("11T18:30"),checkOut:time("11T19:30")};
+    expect(toRequestInputs([row,correction],{timeZone:"Asia/Ho_Chi_Minh"}).overtime.get("2026-12-11")).toBe(60);
+  });
+  it("pairs before splitting at midnight",()=>{
+    const overnight={...row,paid:false,workDate:new Date("2026-12-10"),checkIn:time("10T22:00"),checkOut:time("11T02:00")};
+    const result=toRequestInputs([overnight],{timeZone:"Asia/Ho_Chi_Minh",overnightToStartDay:false,recordedPunches:[{time:time("10T23:30"),direction:"in"},{time:time("11T01:30"),direction:"out"}]});
+    expect(result.requestCompensatoryWindows.get("2026-12-10")).toEqual([{start:time("10T23:30"),end:time("11T00:00")}]);
+    expect(result.requestCompensatoryWindows.get("2026-12-11")).toEqual([{start:time("11T00:00"),end:time("11T01:30")}]);
   });
 });

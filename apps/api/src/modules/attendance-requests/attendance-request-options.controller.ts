@@ -1,3 +1,6 @@
+import { overtimeReasonChoices } from "./overtime-reasons";
+import { ATTENDANCE_SETUP_PERMISSION } from "../shifts/shifts.controller";
+import { overtimeLocations } from "./overtime-locations";
 import { Controller, Get, Query, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import { PrismaService } from "../../common/prisma/prisma.service";
@@ -37,9 +40,16 @@ export class AttendanceRequestOptionsController {
       })
     ]);
 
+    const [locations, reasons] = await Promise.all([
+      overtimeLocations(this.prisma, employeeId, day),
+      overtimeReasonChoices(this.prisma, employeeId)
+    ]);
     return {
       date: query.date,
       employed: day.employed,
+      locations,
+      overtimeReasons: reasons.map(({ id, name, requiredPunches, breaks }) => ({ id, name, requiredPunches, breaks })),
+      canCreateOvertimeReason: user.account?.adminRole === "system_admin" || user.account?.effectivePermissionKeys.includes(ATTENDANCE_SETUP_PERMISSION),
       shift: day.shift ? { id: day.shift.id, code: day.shift.code, name: day.shift.name, startMinute: day.shift.startMinute, endMinute: day.shift.endMinute } : null,
       holiday: day.holiday,
       recorded: recorded ? { checkIn: recorded.checkIn, checkOut: recorded.checkOut, status: recorded.status, workUnits: Number(recorded.workUnits) } : null,

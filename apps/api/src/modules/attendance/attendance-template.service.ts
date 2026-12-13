@@ -1,3 +1,4 @@
+import { templateTabWhere } from "./attendance-template-tab";
 import {canReadSalaryFieldFilters,usesSalaryFieldFilters} from "../employee-fields/employee-salary-filter-access";
 import {usesEmployeeFieldFilters} from "../employee-fields/employee-field-filters";
 import {canReadEmployeeCustomFields} from "../employee-fields/employee-field-access";
@@ -56,7 +57,7 @@ export class AttendanceTemplateService {
   constructor(private readonly prisma: PrismaService, private readonly scopes: DataScopeService, private readonly audit: AuditService, private readonly calculation: AttendanceCalculationService,private readonly recalc:AttendanceRecalcService,private readonly standards:StandardWorkdayService,private readonly pii:PiiCipherService) {}
   async list(user: AuthenticatedUser, query: AttendanceTemplateQueryDto) {
     const hrAccess=await canReadTemplateHrFilters(this.scopes,user);
-    const base: Prisma.AttendanceTemplateWhereInput = { AND: [visibleAttendanceTemplates(user,hrAccess,await canReadEmployeeCustomFields(this.scopes,user),await canReadSalaryFieldFilters(this.scopes,user)), query.q ? {name:{contains:query.q,mode:"insensitive"}} : {}, query.subjectMode ? {subjectMode:query.subjectMode} : {}] };
+    const base: Prisma.AttendanceTemplateWhereInput = { AND: [visibleAttendanceTemplates(user,hrAccess,await canReadEmployeeCustomFields(this.scopes,user),await canReadSalaryFieldFilters(this.scopes,user)), query.q ? {name:{contains:query.q,mode:"insensitive"}} : {}, query.subjectMode ? {subjectMode:query.subjectMode} : {}, ...(query.filter ? [templateTabWhere(query.filter)] : [])] };
     const where: Prisma.AttendanceTemplateWhereInput = { AND:[base,query.status && query.status !== "all" ? {active:query.status==="active"} : {}] };
     const {skip,take}=pageArgs(query);
     const [items,total,active,inactive] = await Promise.all([

@@ -8,7 +8,7 @@ import { RequestSelectField } from "./request-fields";
 
 type Terms = { compensationMode: "work" | "leave"; attendanceCloseRequested: boolean };
 
-export function RequestOvertimeTerms({ value, onChange, inline = false, closeLabel = "Chốt" }: { value: Terms; onChange: (value: Terms) => void; inline?: boolean; closeLabel?: string }) {
+export function RequestOvertimeTerms({ value, onChange, requirePunches = false, inline = false, closeLabel = "Chốt" }: { value: Terms; onChange: (value: Terms) => void; inline?: boolean; requirePunches?: boolean; closeLabel?: string }) {
   const [settings, setSettings] = useState<{ policy: OvertimeCompensationPolicy | null; canManage: boolean }>();
   const [error, setError] = useState("");
   useEffect(() => {
@@ -26,10 +26,10 @@ export function RequestOvertimeTerms({ value, onChange, inline = false, closeLab
   return (
     <div className={inline ? "request-overtime-terms-inline" : "leave-create-section leave-create-section--compact"}>
       <div className={inline ? "request-overtime-terms-fields" : "leave-create-grid leave-create-grid--pair"}>
-        <RequestSelectField label="Kiểu" value={value.compensationMode} options={modes} placeholder="Chọn cách tính" outlined onValueChange={(mode) =>
+        <RequestSelectField label="Kiểu" required={inline} value={value.compensationMode} options={modes} placeholder="Chọn cách tính" outlined onValueChange={(mode) =>
           onChange({ ...value, compensationMode: mode === "leave" ? "leave" : "work" })
         } />
-        <RequestSelectField label={closeLabel} value={value.attendanceCloseRequested ? "yes" : "no"} placeholder="Chọn yêu cầu chốt" outlined
+        <RequestSelectField label={closeLabel} disabled={requirePunches} value={value.attendanceCloseRequested ? "yes" : "no"} placeholder="Chọn yêu cầu chốt" outlined
           options={[{ value: "no", label: "Không" }, { value: "yes", label: "Có" }]}
           onValueChange={(next) => onChange({ ...value, attendanceCloseRequested: next === "yes" })}
         />

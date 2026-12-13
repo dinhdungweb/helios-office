@@ -3,6 +3,7 @@ import { Prisma, type Request } from "@prisma/client";
 import { requestCreationScope, REQUEST_MANAGE_PERMISSIONS } from "./request-creation-scope";
 import { RequestAttachmentPolicy } from "./request-attachment.policy";
 import { prepareRequestFormExtras } from "./request-form-fields";
+import { overtimeReviewUsage } from "../attendance-requests/overtime-limits";
 import { AuditService } from "../../common/audit/audit.service";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import type { ResolvedScope } from "../../common/data-scope/data-scope.types";
@@ -302,8 +303,8 @@ export class RequestsService {
     return this.detail(user, id);
   }
 
-  async decide(user: AuthenticatedUser, stepId: string, action: "approve" | "reject" | "return", reason?: string, version?: number) {
-    const request = await this.engine.decide(stepId, { ...this.actor(user), session: user }, action, reason, version);
+  async decide(user: AuthenticatedUser, stepId: string, action: "approve" | "reject" | "return", reason?: string, version?: number, approvalInput?: unknown) {
+    const request = await this.engine.decide(stepId, { ...this.actor(user), session: user }, action, reason, version, approvalInput);
     return this.detail(user, request.id);
   }
 
@@ -515,10 +516,16 @@ export class RequestsService {
         where: { requestId: request.id, actorId: me, action: "create" }
       })
     );
+    const finalDecisionAllowed = consentConfirmed && presentation?.canDecide !== false && canMakeFinalDecision(request, me);
+    const overtimeReview = request.type === "overtime" && (myStep || finalDecisionAllowed) ? {
+      ...await overtimeReviewUsage(this.prisma, request),
+      canRecordRows: myStep ? await this.engine.canCompleteStep(myStep.id, this.actor(user)) : false
+    } : null;
 
     return {
       ...this.summary(request),
       payload: presentation?.payload ?? request.payload,
+      overtimeReview,
       requester: request.requester,
       workflow: request.workflowVersion
         ? { id: request.workflowVersion.workflow.id, name: request.workflowVersion.workflow.name, version: request.workflowVersion.version }
@@ -559,7 +566,7 @@ export class RequestsService {
       followers: followers.map((person) => ({ ...person, source: request.followers.find((follower) => follower.employeeId === person.id)?.source })),
       attachments,
       permissions: {
-        canMakeFinalDecision: consentConfirmed && presentation?.canDecide !== false && canMakeFinalDecision(request, me),
+        canMakeFinalDecision: finalDecisionAllowed,
         canForward: Boolean(myStep) && node?.approvalConfig?.allowForward !== false,
         canManageFollowers: isRequester,
         canAttach: isRequester && editable,
@@ -579,7 +586,7 @@ export class RequestsService {
   }
 
   async finalDecision(user: AuthenticatedUser, id: string, dto: FinalRequestDecisionDto) {
-    await this.engine.finalDecision(id, { ...this.actor(user), session: user }, dto.action, dto.version, dto.reason);
+    await this.engine.finalDecision(id, { ...this.actor(user), session: user }, dto.action, dto.version, dto.reason, dto.approvalInput);
     return this.detail(user, id);
   }
 

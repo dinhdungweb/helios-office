@@ -126,7 +126,34 @@ export class ReasonDto {
   reason?: string;
 }
 
+export class OvertimeRecordingRowDto {
+  @IsDateString({ strict: true })
+  date!: string;
+
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
+  fromTime!: string;
+
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
+  toTime!: string;
+
+  @IsIn(["work", "leave"])
+  compensationMode!: "work" | "leave";
+}
+
+export class RequestApprovalInputDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => OvertimeRecordingRowDto)
+  overtime!: OvertimeRecordingRowDto[];
+}
+
 export class DecisionDto extends ReasonDto {
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => RequestApprovalInputDto)
+  approvalInput?: RequestApprovalInputDto;
   @ApiProperty({ enum: ["approve", "reject"] })
   @IsIn(["approve", "reject"])
   action!: "approve" | "reject";
@@ -163,6 +190,10 @@ export class CommentDto {
 }
 
 export class FinalRequestDecisionDto {
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => RequestApprovalInputDto)
+  approvalInput?: RequestApprovalInputDto;
   @IsIn(["approve", "reject"])
   action!: "approve" | "reject";
 

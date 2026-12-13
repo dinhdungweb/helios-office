@@ -9,6 +9,8 @@ import { datesBetween } from "../shifts/shift-resolver";
 import { calculateEmployeeDays, type CalcShift, type EmployeeDay, dependencyReach } from "./engine/employee-days";
 import { addDays, localDate, zonedInstant } from "./engine/zoned-time";
 import { readOvertimePolicy, type OvertimeCompensationPolicy } from "../attendance-requests/overtime-compensation.service";
+import { recordedOvertimeSpans, type RecordedPunch } from "./engine/request-overtime";
+import { hasRequiredOvertimePunches, syncRequestOvertimeCredits } from "../attendance-requests/request-overtime-credit";
 
 // Stores the engine's results in AttendanceDay (AT-11, design §6.5). Reads every input for a batch
 // of employees at once; the engine itself never touches the database.
@@ -129,13 +131,16 @@ export class AttendanceCalculationService {
       ]);
 
       // AT-53: approved overtime whose request does not ask for attendance close lends its window as punches.
-      const overtimeSources = policy.overtimeRequestPunches
-        ? [...new Set(adjustments.flatMap((adjustment) => adjustment.type === "overtime" && adjustment.sourceRequestId ? [adjustment.sourceRequestId] : []))]
-        : [];
-      const overtimePunchRequests = new Set(overtimeSources.length === 0 ? [] : (await this.prisma.request.findMany({
+      const overtimeSources = [...new Set(adjustments.flatMap((adjustment) => adjustment.type === "overtime" && adjustment.sourceRequestId ? [adjustment.sourceRequestId] : []))];
+      const overtimeRequests = overtimeSources.length === 0 ? [] : await this.prisma.request.findMany({
         where: { id: { in: overtimeSources } },
         select: { id: true, payload: true }
-      })).filter((request) => (request.payload as { attendanceCloseRequested?: boolean } | null)?.attendanceCloseRequested !== true).map((request) => request.id));
+      });
+      const overtimeRequiredRequests = new Set(overtimeRequests.filter(request => (request.payload as {attendanceCloseRequested?:boolean}|null)?.attendanceCloseRequested === true).map(request => request.id));
+      const overtimePunchRequests = new Set(!policy.overtimeRequestPunches ? [] : overtimeRequests.filter((request) => {
+        const payload=request.payload as {attendanceCloseRequested?:boolean;ranges?:Array<{attendanceCloseRequested?:boolean}>}|null;
+        return payload?.attendanceCloseRequested !== true || payload.ranges?.some(range=>range.attendanceCloseRequested === false);
+      }).map((request) => request.id));
 
       // AT-27: paid absence/trip reasons may require actual check-in/out. Such
       // requests label the day, but never lend the shift synthetic working time.
@@ -158,7 +163,11 @@ export class AttendanceCalculationService {
       const compensatory = new Map<string, number>();
       for (const employee of batch) {
         const own = adjustments.filter((adjustment) => adjustment.employeeId === employee.id);
-        const requestInputs = toRequestInputs(own, { overnightToStartDay: policy.overtimeOvernightToStartDay, timeZone, overtimePunchRequests, punchRequiredRequests });
+        const requestInputs = toRequestInputs(own, {
+          overnightToStartDay: policy.overtimeOvernightToStartDay, timeZone, overtimePunchRequests, overtimeRequiredRequests, punchRequiredRequests,
+          recordedPunches: logs.filter(log => log.employeeId === employee.id).map(log => ({time:log.punchTime,direction:log.direction === "in" || log.direction === "out" ? log.direction : null})),
+          punchPairing: policy.punchPairing
+        });
         if (policy.leaveOverridesBusinessTrip) dropTripsUnderLeave(requestInputs.businessTrips, own, hourlyRequests);
         const days = calculateEmployeeDays({
           now: Date.now(),
@@ -218,6 +227,7 @@ export class AttendanceCalculationService {
 
           totals.days += 1;
           const data = toRow(day);
+          data.policySnapshot = {...data.policySnapshot as Prisma.InputJsonObject,requestCompensatoryCredits:requestInputs.requestCompensatoryCredits.get(day.workDate)??[]};
           if (current && sameFigures(current, data)) {
             // Same figures under different rules (e.g. a grace period nobody reached): keep the
             // snapshot current without counting a change or touching the change source.
@@ -241,6 +251,10 @@ export class AttendanceCalculationService {
         await this.prisma.$transaction(writes.slice(start, start + WRITE_CHUNK));
       }
       await this.syncCompensatoryLeave(ids, compensatory, compensation);
+      for (const request of overtimeRequests) {
+        if (!(request.payload as { compensatory?: unknown } | null)?.compensatory || !hasRequiredOvertimePunches(request.payload)) continue;
+        await this.prisma.$transaction(tx=>syncRequestOvertimeCredits(tx,request.id));
+      }
     }
 
     return totals;
@@ -332,23 +346,30 @@ type WindowAdjustment = { type: string; workDate: Date; paid: boolean | null; ch
 // = the check-in / check-out times to count as punches, business_trip = a day (or part) away on
 // company business. AT-53: overtime from a request in overtimePunchRequests also counts its start / end
 // as punches of its work date, like an explanation.
-export function toRequestInputs(adjustments: WindowAdjustment[], options: { overnightToStartDay?: boolean; timeZone?: string; overtimePunchRequests?: ReadonlySet<string>; punchRequiredRequests?: ReadonlySet<string> } = {}) {
+export function toRequestInputs(adjustments: WindowAdjustment[], options: { overnightToStartDay?: boolean; timeZone?: string; overtimePunchRequests?: ReadonlySet<string>; overtimeRequiredRequests?: ReadonlySet<string>; punchRequiredRequests?: ReadonlySet<string>; recordedPunches?: RecordedPunch[]; punchPairing?: Prisma.AttendancePolicyGetPayload<object>["punchPairing"] } = {}) {
   const absences = new Map<string, DayAbsence[]>();
   const overtime = new Map<string, number>();
   // AT-59: the approved windows themselves, so the engine can tell night overtime from day overtime.
   const overtimeWindows = new Map<string, Array<{ start: Date; end: Date }>>();
+  const requestCompensatoryWindows = new Map<string, Array<{ start: Date; end: Date }>>();
+  const requestCompensatoryCredits = new Map<string,Array<{requestId:string;minutes:number}>>();
   const explanations = new Map<string, Date[]>();
   const businessTrips = new Map<string, Array<{ start: Date | null; end: Date | null; requiresPunches?: boolean; sourceRequestId?: string }>>();
   const workRegimes = new Map<string, WorkRegimeAllowance>();
+  const correctedPunches: RecordedPunch[] = adjustments.filter(adjustment => adjustment.type === "explanation").flatMap(adjustment => [
+    ...(adjustment.checkIn ? [{time:adjustment.checkIn,direction:"in" as const}] : []),
+    ...(adjustment.checkOut ? [{time:adjustment.checkOut,direction:"out" as const}] : [])
+  ]);
   for (const adjustment of adjustments) {
     const date = isoDate(adjustment.workDate);
     const requirement = adjustment.sourceRequestId && options.punchRequiredRequests?.has(adjustment.sourceRequestId) ? {requiresPunches: true} : {};
-    if (adjustment.type === "overtime" && adjustment.checkIn && adjustment.checkOut && adjustment.sourceRequestId && options.overtimePunchRequests?.has(adjustment.sourceRequestId)) {
+    const requiresOvertimePunches = (adjustment.before as {attendanceCloseRequested?:boolean}|null)?.attendanceCloseRequested ?? Boolean(adjustment.sourceRequestId && options.overtimeRequiredRequests?.has(adjustment.sourceRequestId));
+    if (adjustment.type === "overtime" && adjustment.checkIn && adjustment.checkOut && adjustment.sourceRequestId && options.overtimePunchRequests?.has(adjustment.sourceRequestId) && !requiresOvertimePunches) {
       explanations.set(date, [...(explanations.get(date) ?? []), adjustment.checkIn, adjustment.checkOut]);
     }
     if (adjustment.type === "absence" && adjustment.checkIn && adjustment.checkOut) {
       absences.set(date, [...(absences.get(date) ?? []), { start: adjustment.checkIn, end: adjustment.checkOut, counted: adjustment.paid === true, ...requirement }]);
-    } else if (adjustment.type === "overtime" && adjustment.paid !== false && adjustment.checkIn && adjustment.checkOut) {
+    } else if (adjustment.type === "overtime" && adjustment.checkIn && adjustment.checkOut) {
       const minutes = (from: number, to: number) => Math.max(0, Math.round((to - from) / 60_000));
       const start = adjustment.checkIn.getTime();
       const end = adjustment.checkOut.getTime();
@@ -356,11 +377,28 @@ export function toRequestInputs(adjustments: WindowAdjustment[], options: { over
       const midnight = options.overnightToStartDay === false && options.timeZone ? zonedInstant(addDays(date, 1), 0, options.timeZone) : Number.POSITIVE_INFINITY;
       const add = (on: string, from: number, to: number) => {
         if (to <= from) return;
-        overtime.set(on, (overtime.get(on) ?? 0) + minutes(from, to));
-        overtimeWindows.set(on, [...(overtimeWindows.get(on) ?? []), { start: new Date(from), end: new Date(to) }]);
+        const windows = adjustment.paid === false ? requestCompensatoryWindows : overtimeWindows;
+        if (adjustment.paid !== false) overtime.set(on, (overtime.get(on) ?? 0) + minutes(from, to));
+        windows.set(on, [...(windows.get(on) ?? []), { start: new Date(from), end: new Date(to) }]);
       };
-      add(date, start, Math.min(end, midnight));
-      if (end > midnight) add(addDays(date, 1), Math.max(start, midnight), end);
+      // Pair actual records before attributing the approved window to dates. In particular,
+      // an overnight pair is not lost by splitting it into two single-punch dates first.
+      const first = options.timeZone ? zonedInstant(date, 0, options.timeZone) : -Infinity;
+      const until = options.timeZone ? zonedInstant(addDays(localDate(end, options.timeZone), 1), 0, options.timeZone) : Infinity;
+      const recorded = requiresOvertimePunches ? [...(options.recordedPunches ?? []), ...correctedPunches]
+        .filter(punch => punch.time.getTime() >= first && punch.time.getTime() < until) : [];
+      const spans = requiresOvertimePunches ? recordedOvertimeSpans({start,end}, recorded, options.punchPairing) : [{start,end}];
+      if (adjustment.paid === false && adjustment.sourceRequestId) {
+        const credits=requestCompensatoryCredits.get(date)??[];
+        const credit=credits.find(credit=>credit.requestId === adjustment.sourceRequestId)??{requestId:adjustment.sourceRequestId,minutes:0};
+        if (!credits.includes(credit)) credits.push(credit);
+        credit.minutes+=spans.reduce((sum,span)=>sum+minutes(span.start,span.end),0);
+        requestCompensatoryCredits.set(date,credits);
+      }
+      for (const span of spans) {
+        add(date, span.start, Math.min(span.end, midnight));
+        if (span.end > midnight) add(addDays(date, 1), Math.max(span.start, midnight), span.end);
+      }
     } else if (adjustment.type === "business_trip") {
       businessTrips.set(date, [...(businessTrips.get(date) ?? []), { start: adjustment.checkIn, end: adjustment.checkOut, ...(adjustment.sourceRequestId ? {sourceRequestId:adjustment.sourceRequestId} : {}), ...requirement }]);
     } else if (adjustment.type === "explanation") {
@@ -373,7 +411,7 @@ export function toRequestInputs(adjustments: WindowAdjustment[], options: { over
       }
     }
   }
-  return { absences, overtime, overtimeWindows, explanations, businessTrips, workRegimes };
+  return { absences, overtime, overtimeWindows, requestCompensatoryWindows, requestCompensatoryCredits, explanations, businessTrips, workRegimes };
 }
 
 function toManualOverride(adjustment: {
@@ -400,6 +438,11 @@ function toManualOverride(adjustment: {
 
 function toRow(day: EmployeeDay) {
   const result = day.result!;
+  // The request handler already credits these minutes. They belong in template
+  // sources, but must never be posted again by syncCompensatoryLeave (shift OT).
+  const requestNb = result.requestCompensatorySpans ?? [];
+  const compensatoryMinutes = (result.compensatoryMinutes ?? 0) + requestNb.reduce((sum, span) => sum + Math.round((Date.parse(span.end) - Date.parse(span.start)) / 60_000), 0);
+  const compensatorySpans = result.compensatorySpans === null ? null : [...(result.compensatorySpans ?? []), ...requestNb];
   return {
     shiftId: result.shiftId,
     scheduledStart: result.scheduledStart,
@@ -424,7 +467,7 @@ function toRow(day: EmployeeDay) {
     flags: result.flags,
     holidayType: day.holidayType,
     punchCount: day.punchCount,
-    policySnapshot: { shiftCode: day.shiftCode, ...day.policy, templateSourceVersion: 1, templateShiftCarry:result.templateShiftCarry??null, templateOverHours:result.templateOverHours??null, compensatoryMinutes:result.compensatoryMinutes??0,compensatorySpans:result.compensatorySpans??null,overtimeSpans:result.overtimeSpans===undefined?null:result.overtimeSpans, missionCredits:result.missionCredits===undefined?[]:result.missionCredits, shiftParts: day.shiftParts ?? [] } as Prisma.InputJsonValue
+    policySnapshot: { shiftCode: day.shiftCode, ...day.policy, templateSourceVersion: 1, templateShiftCarry:result.templateShiftCarry??null, templateOverHours:result.templateOverHours??null, compensatoryMinutes,compensatorySpans,overtimeSpans:result.overtimeSpans===undefined?null:result.overtimeSpans, missionCredits:result.missionCredits===undefined?[]:result.missionCredits, shiftParts: day.shiftParts ?? [] } as Prisma.InputJsonValue
   };
 }
 

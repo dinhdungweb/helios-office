@@ -195,7 +195,7 @@ export function RequestAttachments({ files, setFiles, saving, setError, required
 }
 
 // The signed-in person's shift, holiday and recorded punches on a date (GET /attendance-requests/options).
-export function useDayOptions(date: string, includeShiftList = false) {
+export function useDayOptions(date: string, includeShiftList = false, revision = 0) {
   const targets = useRequestTargets();
   const employeeId = targets?.selected.length === 1 ? targets.selected[0].id : undefined;
   const canLoad = !targets || Boolean(employeeId) || includeShiftList;
@@ -214,7 +214,7 @@ export function useDayOptions(date: string, includeShiftList = false) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [date, employeeId, key]);
+  }, [date, employeeId, key, revision]);
 
   if (!state || state.key !== key) return { options: null, error: null };
   if (targets && !employeeId && state.options) {

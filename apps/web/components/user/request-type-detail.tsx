@@ -1,4 +1,5 @@
 import Link from "next/link";
+import styles from "./request-type-detail.module.css";
 import {
   formatDate,
   formatMoney,
@@ -72,12 +73,16 @@ function table(request: RequestDetail): Table | null {
         { key: "early", cells: ["", "Về sớm", hours(Number(payload.early ?? 0))] }
       ] };
     }
-    case "shift_extension":
     case "overtime": {
       const item = payload as Partial<OvertimePayload>;
       const ranges = item.ranges?.length ? item.ranges : [item];
+      return {label:"Chi tiết",headers:["Ngày","Thời gian","Tổng số giờ","Kiểu","Chốt","Lý do","Địa điểm chấm công định vị","Địa chỉ chấm công Wifi","Ghi chú"],rows:ranges.map((range,index)=>({key:String(index),cells:[formatDate(range.date),`${range.fromTime} - ${range.toTime}${range.overnight?" (hôm sau)":""}`,Number((range.minutes??0)/60).toLocaleString("vi-VN",{maximumFractionDigits:2}),(range.compensationMode??(item.compensatory?"leave":"work")) === "leave"?"Nghỉ bù":"Tính công",(range.attendanceCloseRequested??item.attendanceCloseRequested)?"Có":"Không",range.rowReason||"",range.attendanceLocation||"",range.attendancePosition||"",range.note||""]}))};
+    }
+    case "shift_extension": {
+      const item = payload as Partial<OvertimePayload>;
+      const ranges = item.ranges?.length ? item.ranges : [item];
       return {
-        label: request.type === "shift_extension" ? "Chi tiết tăng ca" : "Giờ làm thêm",
+        label: "Chi tiết tăng ca",
         headers: ["Ngày", "Thời gian / Ca", "Số giờ / Thông tin bổ sung"],
         rows: ranges.map((range, index) => ({ key: String(index), cells: [formatDate(range.date), `${range.fromTime} – ${range.toTime}${range.overnight ? " (hôm sau)" : ""}${range.shiftCode ? ` · ${range.shiftCode}` : ""}`, [hours(range.minutes ?? 0), range.rowReason, range.attendanceLocation, range.attendancePosition, range.note].filter(Boolean).join(" · ")] }))
       };
@@ -185,7 +190,7 @@ export function RequestTypeDetailTable({ request }: { request: RequestDetail }) 
   const data = table(request);
   if (!data) return null;
   return (
-    <div className="request-detail-table" role="table" aria-label={data.label}>
+    <div className={`request-detail-table${request.type === "overtime" ? ` ${styles.overtime}` : ""}`} role="table" aria-label={data.label}>
       <div role="rowgroup">
         <div role="row">
           {data.headers.map((header, index) => (

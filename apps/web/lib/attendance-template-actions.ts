@@ -14,7 +14,7 @@ async function request<T>(path:string,method="GET",body?:unknown):Promise<{ok:tr
     return {ok:true,data:await response.json() as T};
   }catch{return {ok:false,error:"Không kết nối được máy chủ."};}
 }
-export async function listAttendanceTemplates(status:string,q:string,page:number,filters?:{sort?:string;order?:"asc"|"desc";subjectMode?:string}){const params=new URLSearchParams({status,q,page:String(page),limit:"50"});if(filters?.sort)params.set("sort",filters.sort);if(filters?.order)params.set("order",filters.order);if(filters?.subjectMode)params.set("subjectMode",filters.subjectMode);return request<TemplateList>("?"+params);}
+export async function listAttendanceTemplates(status:string,q:string,page:number,filters?:{sort?:string;order?:"asc"|"desc";subjectMode?:string;filter?:string}){const params=new URLSearchParams({status,q,page:String(page),limit:"50"});if(filters?.filter)params.set("filter",filters.filter);if(filters?.sort)params.set("sort",filters.sort);if(filters?.order)params.set("order",filters.order);if(filters?.subjectMode)params.set("subjectMode",filters.subjectMode);return request<TemplateList>("?"+params);}
 export async function attendanceTemplateOptions(){return request<TemplateOptions>("/options");}
 export async function attendanceTemplateKeywords(){return request<Pick<TemplateOptions,"formulaKeywords">>("/keywords");}
 export async function recalculateAttendanceTemplate(id:string,month:string,mode:"all"|"missing"){return request<{count:number;job:{id:string;status:string}|null}>("/"+encodeURIComponent(id)+"/recalculate","POST",{month,mode});}

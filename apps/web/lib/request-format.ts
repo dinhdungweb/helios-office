@@ -90,6 +90,7 @@ export type WorkflowDiagram = {
 };
 
 export type RequestDetail = RequestSummary & {
+  overtimeReview?: {month?:string;monthHours?:number;yearHours?:number;canRecordRows:boolean} | null;
   payload: Partial<LeavePayload> & { formExtras?: StoredRequestExtras; compensatory?: CompensatoryCredit } & Record<string, unknown>;
   requester: Person;
   workflow: { id: string; name: string; version: number } | null;
@@ -263,6 +264,10 @@ export function requestTypeOfSlug(slug: string | undefined) {
 
 export type AbsencePayload = { attendanceCloseRequested?: boolean; kind: "company" | "personal"; kindLabel: string; ranges: Array<{ date: string; fromTime: string; toTime: string; minutes: number }>; reason: string | null };
 export type OvertimeRange = {
+  reasonId?: string; breaks?: { fromTime: string; toTime: string }[]; workWindows?: { start: number; end: number }[];
+  compensationMode?: "work" | "leave";
+  attendanceCloseRequested?: boolean;
+  gpsLocationIds?: string[]; wifiLocationIds?: string[];
   rowReason?: string; attendanceLocation?: string; attendancePosition?: string; note?: string; date: string; fromTime: string; toTime: string; overnight: boolean; minutes: number; kind: "weekday" | "day_off" | "holiday"; kindLabel: string; shiftCode: string | null };
 export type OvertimeCompensationPolicy = { leaveTypeId: string; minutesPerDay: number };
 export type OvertimeLimits = Partial<Record<"day" | "week" | "month" | "year", number>>;
@@ -290,6 +295,8 @@ export type ShiftChangePayload = ShiftChangeEntry & { entries?: ShiftChangeEntry
 export type ResignationPayload = { lastWorkingDate: string; noticeDays: number; reason: string; handover: string | null };
 
 export type RequestOptions = {
+  overtimeReasons?: OvertimeReasonChoice[]; canCreateOvertimeReason?: boolean;
+  locations?: Array<{ id: string; name: string; type: "gps" | "wifi" }>;
   date: string;
   employed: boolean;
   shift: (ShiftRef & { startMinute: number; endMinute: number }) | null;
@@ -430,3 +437,12 @@ export type LeaveCalendar = {
 
 // Request types a delegation can be limited to (empty = all).
 export const DELEGABLE_REQUEST_TYPES = REQUEST_TYPE_OPTIONS;
+
+export type OvertimeReasonChoice = {
+  id: string; name: string; requiredPunches: boolean; breaks: { fromTime: string; toTime: string }[];
+};
+export type OvertimeReasonTargets = Record<"departments" | "positions" | "accounts", { id: string; name: string }[]>;
+export type ReasonDraft = Omit<OvertimeReasonChoice, "id"> & {
+  active: boolean; maximum?: number; period: "week" | "month";
+  departmentIds: string[]; positionIds: string[]; accountIds: string[]; description: string;
+};

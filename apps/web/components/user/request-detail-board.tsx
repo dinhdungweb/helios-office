@@ -4,6 +4,8 @@ import { RequestWorkflowDiagram } from "./request-workflow-diagram";
 import { RequestPeopleSelect } from "./request-people-select";
 import { RequestDescriptionText } from "./request-description";
 import { RequestExtrasDetail } from "./request-extras";
+import { RequestOvertimeApproval } from "./request-overtime-approval";
+import { RequestOvertimeSummary } from "./request-overtime-summary";
 import { uploadRequestAttachment } from "@/lib/request-attachment-client";
 import type { Route } from "next";
 import Link from "next/link";
@@ -182,6 +184,7 @@ export function RequestDetailBoard({ request, timeline, initialTab = "detail", e
   const [tab, setTab] = useState(initialTab);
   const [showForward, setShowForward] = useState(false);
   const [pending, setPending] = useState<PendingAction>(null);
+  const [overtimeDecision,setOvertimeDecision]=useState<"step"|"final"|null>(null);
   const [reason, setReason] = useState("");
   const [comment, setComment] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -241,7 +244,7 @@ export function RequestDetailBoard({ request, timeline, initialTab = "detail", e
                   className="request-action-approve"
                   type="button"
                   disabled={working}
-                  onClick={() => run(() => decideRequestAction({ stepId: permissions.myStepId!, action: "approve", version: request.version, requestId: request.id }))}
+                  onClick={event => {if(request.type === "overtime"){event.currentTarget.focus();setOvertimeDecision("step");}else run(() => decideRequestAction({ stepId: permissions.myStepId!, action: "approve", version: request.version, requestId: request.id }));}}
                 >
                   <CheckCircle size={15} weight="duotone" aria-hidden="true" />
                   Duyệt
@@ -262,7 +265,7 @@ export function RequestDetailBoard({ request, timeline, initialTab = "detail", e
               onClick={() => setShowForward((value) => !value)}><FlowArrow size={15} aria-hidden="true" /> Chuyển tiếp</button>}
             {permissions.canMakeFinalDecision ? (
               <>
-                <button type="button" disabled={working} onClick={() => setPending("final_approve")}>Duyệt toàn đơn</button>
+                <button type="button" disabled={working} onClick={event => {if(request.type === "overtime"){event.currentTarget.focus();setOvertimeDecision("final");}else setPending("final_approve");}}>Duyệt toàn đơn</button>
                 <button type="button" disabled={working} onClick={() => setPending("final_reject")}>Từ chối toàn đơn</button>
               </>
             ) : null}
@@ -299,6 +302,7 @@ export function RequestDetailBoard({ request, timeline, initialTab = "detail", e
         ) : null}
       </header>
 
+      {overtimeDecision&&<RequestOvertimeApproval request={request} final={overtimeDecision === "final"} onClose={()=>setOvertimeDecision(null)} onDone={()=>{setOvertimeDecision(null);router.refresh();}}/>}
       {pending ? (
         <div className="request-reason-box" role="group" aria-label="Nhập lý do">
           {pending === "final_approve" || pending === "final_reject" ? (
@@ -349,7 +353,7 @@ export function RequestDetailBoard({ request, timeline, initialTab = "detail", e
         <div className="request-detail-layout">
           <div className="request-detail-main">
             <Panel title="Thông tin chung">
-              <dl className="request-general-grid">
+              {request.type === "overtime" ? <RequestOvertimeSummary request={request} onWorkflow={()=>setTab("workflow")}/> : <dl className="request-general-grid">
                 <div className="request-field-column">
                   <div className="request-field">
                     <dt>Họ và tên</dt>
@@ -454,10 +458,15 @@ export function RequestDetailBoard({ request, timeline, initialTab = "detail", e
                     <dd>{request.cancelReason}</dd>
                   </div>
                 ) : null}
-              </dl>
+              </dl>}
             </Panel>
 
-            <Panel title="Người theo dõi">
+            {request.type === "overtime"&&<>
+              <Panel title="Chi tiết"><RequestTypeDetailTable request={request}/></Panel>
+              {payload.formExtras&&<Panel title="Trường tùy chỉnh"><dl className="request-general-grid"><RequestExtrasDetail details={payload.formExtras}/></dl></Panel>}
+            </>}
+
+            {(request.type !== "overtime"||request.followers.length>0||permissions.canManageFollowers)&&<Panel title="Người theo dõi">
               {request.followers.length ? <ul>{request.followers.map((person) => <li key={person.id}>{person.fullName}</li>)}</ul> : <p className="request-detail-panel-empty">Chưa có người theo dõi.</p>}
               {permissions.canManageFollowers && (editingFollowers ? (
                 <>
@@ -481,12 +490,12 @@ export function RequestDetailBoard({ request, timeline, initialTab = "detail", e
                   setEditingFollowers(true);
                 }}>Sửa người theo dõi</button>
               ))}
-            </Panel>
+            </Panel>}
 
-            <Panel title="File đính kèm">
+            <Panel title={request.type === "overtime"?"Đính kèm":"File đính kèm"}>
               {request.attachments.length ? <ul>{request.attachments.map((file) => (
                 <li key={file.id}><a href={`/api/files/${encodeURIComponent(file.id)}?download=1`}>{file.fileName}</a></li>
-              ))}</ul> : <p className="request-detail-panel-empty">Chưa có file đính kèm.</p>}
+              ))}</ul> : <p className="request-detail-panel-empty">{request.type === "overtime"?"Bạn không có file đính kèm nào":"Chưa có file đính kèm."}</p>}
               {permissions.canAttach ? (
                 <form onSubmit={(event) => {
                   event.preventDefault();
@@ -509,9 +518,9 @@ export function RequestDetailBoard({ request, timeline, initialTab = "detail", e
               ) : null}
             </Panel>
 
-            <Panel title="Chi tiết">
+            {request.type !== "overtime"&&<Panel title="Chi tiết">
               <RequestTypeDetailTable request={request} />
-            </Panel>
+            </Panel>}
           </div>
 
           <aside className="request-detail-side" aria-label="Lịch sử và thảo luận">

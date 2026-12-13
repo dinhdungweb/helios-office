@@ -14,7 +14,7 @@ export type CustomAttendanceTab = { key: string; label: string; base: string; fi
 export type TabFilterFieldDef =
   | { field: string; label: string; kind: "set"; options: Array<{ id: string; name: string }>; placeholder?: string }
   | { field: string; label: string; kind: "text" | "date" };
-export type TabFilterConfig = { fields: TabFilterFieldDef[]; defaults: string[] };
+export type TabFilterConfig = { menuDefault?: boolean; fields: TabFilterFieldDef[]; defaults: string[] };
 
 const OPERATOR = { set: "thuộc", text: "chứa cụm từ", date: "bằng" } as const;
 type Condition = { key: number; field: string; ids: string[]; text: string };
@@ -55,7 +55,8 @@ export function AttendanceTabForm({ title, tabs, config, onSave, onClose }: { ti
   const FIELDS = config.fields;
   const dialog = useRef<HTMLDialogElement>(null);
   const [label, setLabel] = useState("");
-  const [base, setBase] = useState(tabs[0]?.key ?? "");
+  const [menu, setMenu] = useState("");
+  const [base, setBase] = useState(config.menuDefault ? "" : tabs[0]?.key ?? "");
   const [filterOpen, setFilterOpen] = useState(true);
   const [groups, setGroups] = useState<GroupDraft[]>(() => [{ key: nextKey(), conditions: config.defaults.filter((field) => FIELDS.some((entry) => entry.field === field)).map(condition) }]);
   const [adding, setAdding] = useState<number | null>(null);
@@ -76,13 +77,13 @@ export function AttendanceTabForm({ title, tabs, config, onSave, onClose }: { ti
       .filter((group) => Object.keys(group).length);
     setBusy(true);
     setError("");
-    const failure = await onSave({ key: `custom-${Date.now().toString(36)}`, label: name, base, filter });
+    const failure = await onSave({ key: `custom-${Date.now().toString(36)}`, label: name, base: base || tabs.find(tab => tab.key === "all")?.key || tabs[0]?.key || "", filter });
     setBusy(false);
     if (failure) setError(failure);
     else onClose();
   };
 
-  return <ModalDialog ref={dialog} className={styles.formDialog} title={`Thêm mới tab ${title}`} onCancel={onClose} onCloseRequest={onClose}>
+  return <ModalDialog ref={dialog} className={config.menuDefault ? styles.templateDialog : styles.formDialog} title={`Thêm mới tab ${title}`} onCancel={onClose} onCloseRequest={onClose}>
     <form className={styles.form} onSubmit={(event) => { event.preventDefault(); void save(); }}>
       <label className={styles.formField}>
         <span>Tên tab <b>*</b> <WarningCircle size={13} aria-label="Tên hiển thị trên thanh tab" /></span>
@@ -90,9 +91,18 @@ export function AttendanceTabForm({ title, tabs, config, onSave, onClose }: { ti
       </label>
       <button type="button" className={styles.filterToggle} aria-expanded={filterOpen} onClick={() => setFilterOpen(!filterOpen)}><CaretDown size={13} aria-hidden="true" />Bộ lọc</button>
       {filterOpen ? <div className={styles.filterBody}>
-        <div className={styles.formField}>
-          <span>Tab mặc định</span>
-          <FormSelect ariaLabel="Tab mặc định" defaultValue={base || undefined} menuLabel="Tab mặc định" options={tabs.map((tab) => ({ value: tab.key, label: tab.label }))} placeholder="Chọn tab" onValueChange={setBase} />
+        <div className={config.menuDefault ? styles.sourceFields : undefined}>
+          {config.menuDefault && <div className={styles.formField}>
+            <span>Menu mặc định</span>
+            <FormSelect ariaLabel="Menu mặc định" menuLabel="Menu mặc định" placeholder="Chọn menu"
+              options={[{value:"all",label:"Tất cả"}]} value={menu} onValueChange={value=>{setMenu(value);setBase("");}} />
+          </div>}
+          <div className={styles.formField}>
+            <span>Tab mặc định</span>
+            <FormSelect ariaLabel="Tab mặc định" value={base} disabled={config.menuDefault && !menu}
+              menuLabel="Tab mặc định" options={tabs.map((tab) => ({ value: tab.key, label: config.menuDefault ? tab.label.replace(/ \(\d+\)$/, "") : tab.label }))}
+              placeholder="Chọn tab" onValueChange={setBase} />
+          </div>
         </div>
         {groups.map((group, groupIndex) => <div className={styles.filterGroup} key={group.key} role="group" aria-label={`Nhóm điều kiện ${groupIndex + 1}`}>
           {group.conditions.map((item) => {

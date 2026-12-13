@@ -31541,8 +31541,37 @@ small {
   padding-bottom: var(--space-5);
 }
 .request-overtime-table .leave-create-grid--overtime-details {
-  min-width: 2210px;
-  grid-template-columns: 150px 110px 110px 360px 220px 160px 240px 180px 180px 180px 34px;
+  width: max-content;
+  grid-template-columns: repeat(3, 178px) 392px 261px 261px 262px 178px 178px 322px 34px;
+  gap: var(--space-5);
+  padding-top: var(--space-6);
+  padding-bottom: var(--space-5);
+  align-items: start;
+}
+.request-overtime-table .leave-field {
+  position: relative;
+  margin-top: 0;
+}
+.request-overtime-table .leave-field > span:first-child {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: var(--space-5);
+  padding-inline: var(--space-2);
+  transform: translateY(-50%);
+  background: var(--color-surface-muted);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.request-overtime-table .leave-field > input {
+  min-height: 48px;
+}
+.request-overtime-table .request-overtime-terms-fields {
+  grid-template-columns: 154px 100px;
+  gap: var(--space-5);
+}
+.request-overtime-table .request-overtime-limits-inline {
+  gap: var(--space-5);
 }
 .request-overtime-limits-inline {
   display: grid;
@@ -31551,7 +31580,8 @@ small {
 }
 @media (max-width: 640px) {
   .request-overtime-table { overflow: visible; }
-  .request-overtime-table .leave-create-grid--overtime-details { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  .request-overtime-table .leave-create-grid--overtime-details { width: 100%; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
+  .request-overtime-table .request-overtime-terms-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .request-overtime-limits-inline { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .leave-create-grid--shift-plan.is-extension {

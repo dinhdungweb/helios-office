@@ -1,11 +1,16 @@
+import { assertReasonLimits, overtimeReasonChoices, reasonWindows, type ReasonBreak } from "./overtime-reasons";
+import { overtimeLocations, selectedOvertimeLocations } from "./overtime-locations";
 import { BadRequestException, Injectable, OnModuleInit } from "@nestjs/common";
 import type { Request } from "@prisma/client";
 import { RequestTypeRegistry, type ConditionFieldDef, type HandlerContext, type RequestSummary, type RequestTypeHandler } from "../approvals/engine/request-types";
 import { AttendanceRecalcService } from "../attendance/attendance-recalc.service";
-import { addDays, zonedInstant } from "../attendance/engine/zoned-time";
+import { addDays, localDate, zonedInstant } from "../attendance/engine/zoned-time";
 import { OvertimePayloadDto, OvertimeRangesDto } from "./attendance-requests.dto";
 import { OvertimeCompensationService, type CompensatoryCredit } from "./overtime-compensation.service";
 import { assertOvertimeLimits, checkSubmittedOvertime } from "./overtime-limits";
+import { RequestApprovalInputDto } from "../requests/requests.dto";
+import { toRequestInputs } from "../attendance/attendance-calculation.service";
+import { hasRequiredOvertimePunches, lockOvertimeCredit, overtimeCreditWindows, saveOvertimeMinutes } from "./request-overtime-credit";
 import {
   assertPeriodsOpen,
   dbDate,
@@ -24,6 +29,10 @@ export type OvertimeKind = "weekday" | "day_off" | "holiday";
 export const OVERTIME_KIND_LABEL: Record<OvertimeKind | "mixed", string> = { weekday: "Ngày thường", day_off: "Ngày nghỉ", holiday: "Ngày lễ", mixed: "Nhiều loại ngày" };
 
 type OvertimeRange = {
+  compensationMode?: "work" | "leave";
+  attendanceCloseRequested?: boolean;
+  reasonId?: string; breaks?: ReasonBreak[]; workWindows?: { start: number; end: number }[];
+  gpsLocationIds?: string[]; wifiLocationIds?: string[];
   rowReason?: string; attendanceLocation?: string; attendancePosition?: string; note?: string;
   date: string;
   fromTime: string;
@@ -57,6 +66,10 @@ export function overtimePayloadOf(request: Pick<Request, "payload">): OvertimePa
     kindLabel: OVERTIME_KIND_LABEL[kind],
     shiftCode: payload.shiftCode ?? null,
     reason: payload.reason ?? null,
+    ...(payload.compensatory ? {compensatory:payload.compensatory} : {}),
+    ...(payload.compensationMode ? {compensationMode:payload.compensationMode} : {}),
+    ...(payload.attendanceCloseRequested !== undefined ? {attendanceCloseRequested:payload.attendanceCloseRequested} : {}),
+    ...(payload.reasonId && { reasonId: payload.reasonId, workWindows: payload.workWindows }),
     ranges: payload.ranges
   };
 }
@@ -109,9 +122,16 @@ export class OvertimeRequestHandler implements RequestTypeHandler<OvertimePayloa
     const { tx, requesterId } = context;
     const dates = [...new Set(ranges.map((range) => range.date))];
     const days = new Map(await Promise.all(dates.map(async (date) => [date, await resolveDay(tx, requesterId, date)] as const)));
+    const locationDates = dates.filter(date => ranges.some(row => row.date === date && (row.gpsLocationIds?.length || row.wifiLocationIds?.length)));
+    const places = new Map(await Promise.all(locationDates.map(async date =>
+      [date, await overtimeLocations(tx, requesterId, days.get(date)!)] as const)));
+    const reasons = ranges.some(row => row.reasonId) ? await overtimeReasonChoices(tx, requesterId) : [];
+    await assertReasonLimits(tx, requesterId, ranges, reasons, context.requestId);
     const normalized = ranges.map((range, index): OvertimeRange => {
       const span = spanOf(range);
-      const minutes = span.end - span.start;
+      const reason = reasons.find(item => item.id === range.reasonId);
+      const workWindows = reasonWindows(span, (reason?.breaks ?? []) as ReasonBreak[]);
+      const minutes = workWindows.reduce((total, part) => total + part.end - part.start, 0);
       if (minutes < 15) throw new BadRequestException("Thời gian làm thêm tối thiểu 15 phút.");
       if (index > 0 && overlaps(absoluteSpan(range), absoluteSpan(ranges[index - 1]))) {
         throw new BadRequestException(`Các khoảng làm thêm bị trùng vào ngày ${range.date}.`);
@@ -126,7 +146,18 @@ export class OvertimeRequestHandler implements RequestTypeHandler<OvertimePayloa
           throw new BadRequestException(`Giờ làm thêm trùng với ca ${assignedShift.code} (${minuteLabel(start)} – ${minuteLabel(end)}). Hãy chọn giờ ngoài ca.`);
         }
       }
-      return { ...(range.rowReason?.trim() ? { rowReason: range.rowReason.trim() } : {}), ...(range.attendanceLocation?.trim() ? { attendanceLocation: range.attendanceLocation.trim() } : {}), ...(range.attendancePosition?.trim() ? { attendancePosition: range.attendancePosition.trim() } : {}), ...(range.note?.trim() ? { note: range.note.trim() } : {}), date: range.date, fromTime: range.fromTime, toTime: range.toTime, overnight: span.end > 1440, minutes, kind, kindLabel: OVERTIME_KIND_LABEL[kind], shiftCode: day.shift?.code ?? null };
+      return {
+        compensationMode: range.compensationMode ?? dto.compensationMode ?? "work",
+        attendanceCloseRequested: reason?.requiredPunches || (range.attendanceCloseRequested ?? dto.attendanceCloseRequested ?? false),
+        ...(reason ? { reasonId: reason.id, rowReason: reason.name, breaks: reason.breaks as ReasonBreak[], workWindows } : range.rowReason?.trim() ? { rowReason: range.rowReason.trim() } : {}),
+        // Keep legacy text for old clients. New selections always resolve names on the server.
+        ...(range.gpsLocationIds === undefined && range.attendanceLocation?.trim() ? { attendanceLocation: range.attendanceLocation.trim() } : {}),
+        ...(range.wifiLocationIds === undefined && range.attendancePosition?.trim() ? { attendancePosition: range.attendancePosition.trim() } : {}),
+        ...selectedOvertimeLocations(range, places.get(range.date) ?? []),
+        ...(range.note?.trim() ? { note: range.note.trim() } : {}),
+        date: range.date, fromTime: range.fromTime, toTime: range.toTime, overnight: span.end > 1440,
+        minutes, kind, kindLabel: OVERTIME_KIND_LABEL[kind], shiftCode: day.shift?.code ?? null
+      };
     });
     const minutes = normalized.reduce((sum, range) => sum + range.minutes, 0);
     if (minutes > MAX_MINUTES) throw new BadRequestException("Thời gian làm thêm tối đa 16 giờ mỗi đơn.");
@@ -151,8 +182,8 @@ export class OvertimeRequestHandler implements RequestTypeHandler<OvertimePayloa
       kind,
       kindLabel: OVERTIME_KIND_LABEL[kind],
       ...("ranges" in dto ? { ranges: normalized } : {}),
-      ...(dto.compensationMode === "leave" ? { compensatory: await this.compensation.prepare(tx, normalized) } : {}),
-      ...(dto.attendanceCloseRequested ? { attendanceCloseRequested: true } : {}),
+      ...(normalized.some(range=>range.compensationMode === "leave") ? { compensatory: await this.compensation.prepare(tx, normalized.filter(range=>range.compensationMode === "leave")) } : {}),
+      attendanceCloseRequested:normalized.every(range=>range.attendanceCloseRequested === true),
       reason: dto.reason?.trim() || null
     };
     return {
@@ -181,7 +212,7 @@ export class OvertimeRequestHandler implements RequestTypeHandler<OvertimePayloa
     const payload = overtimePayloadOf(request);
     const saved = request.payload as Partial<OvertimePayload>;
     return { hours: Math.round((payload.minutes / 60) * 100) / 100, overtime_kind: payload.kind,
-      compensation_mode: saved.compensatory ? "leave" : "work", attendance_close_requested: saved.attendanceCloseRequested ? "yes" : "no"
+      compensation_mode: saved.compensatory ? (saved.ranges?.some(range=>range.compensationMode === "work") ? "mixed" : "leave") : "work", attendance_close_requested: saved.attendanceCloseRequested ? "yes" : "no"
     };
   }
 
@@ -191,11 +222,58 @@ export class OvertimeRequestHandler implements RequestTypeHandler<OvertimePayloa
 
   async creditCompensatoryLeave(request: Request, context: HandlerContext) {
     const credit = (request.payload as Partial<OvertimePayload>).compensatory;
-    if (credit) await this.compensation.grant(request, context, credit);
+    if (!credit) return;
+    if (!hasRequiredOvertimePunches(request.payload)) {
+      await this.compensation.grant(request, context, credit);
+      return;
+    }
+    await lockOvertimeCredit(context.tx,request.id);
+    const policy=await context.tx.attendancePolicy.findUnique({where:{id:"default"}});
+    const timeZone=policy?.timezone??"Asia/Ho_Chi_Minh";
+    const windows=overtimeCreditWindows(request,timeZone);
+    if (!windows.length) return;
+    const from=new Date(Math.min(...windows.map(window=>window.checkIn.getTime()))-86400000);
+    const to=new Date(Math.max(...windows.map(window=>window.checkOut.getTime()))+86400000);
+    const [raw,corrections]=await Promise.all([
+      context.tx.attendanceRawLog.findMany({where:{employeeId:request.requesterId,punchTime:{gte:from,lte:to}},select:{punchTime:true,direction:true}}),
+      context.tx.attendanceAdjustment.findMany({where:{employeeId:request.requesterId,type:"explanation",revokedAt:null,workDate:{gte:dbDate(localDate(from.getTime(), timeZone)),lte:dbDate(localDate(to.getTime(), timeZone))}}})
+    ]);
+    const result=toRequestInputs([...windows,...corrections],{timeZone,punchPairing:policy?.punchPairing,recordedPunches:raw.map(punch=>({time:punch.punchTime,direction:punch.direction === "in"||punch.direction === "out"?punch.direction:null}))});
+    const minutes=new Map<number,number>();
+    const minutesByDate: Record<string, number> = {};
+    for (const [date,credits] of result.requestCompensatoryCredits) {
+      const year=Number(date.slice(0,4));
+      minutesByDate[date] = credits.reduce((sum, source) => sum + source.minutes, 0);
+      minutes.set(year, (minutes.get(year) ?? 0) + minutesByDate[date]);
+    }
+    await saveOvertimeMinutes(context.tx, request.id, minutesByDate);
+    await this.compensation.grant(request,context,{...credit,credits:[...minutes].map(([year,total])=>({year,units:Math.floor(total*100/credit.minutesPerDay)/100}))});
   }
 
   async onSubmitted(request: Request, context: HandlerContext) {
     await checkSubmittedOvertime(context.tx, request);
+    const rows = rangesOf(overtimePayloadOf(request));
+    if (rows.some(row => row.reasonId)) {
+      await context.tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${"overtime-reason-limit:" + request.requesterId}, 0))`;
+      const reasons = await overtimeReasonChoices(context.tx, request.requesterId);
+      await assertReasonLimits(context.tx, request.requesterId, rows, reasons, request.id);
+    }
+  }
+
+  async prepareApproval(request: Request, raw: unknown, context: HandlerContext): Promise<OvertimePayload> {
+    const dto = await parsePayload(RequestApprovalInputDto, raw, "Hãy chọn Tính công hoặc Nghỉ bù cho từng dòng làm thêm.");
+    const ranges = rangesOf(overtimePayloadOf(request));
+    const key = (range: {date:string;fromTime:string;toTime:string}) => `${range.date}|${range.fromTime}|${range.toTime}`;
+    const modes = new Map(dto.overtime.map(row=>[key(row),row.compensationMode]));
+    if (modes.size !== dto.overtime.length || modes.size !== ranges.length || ranges.some(range=>!modes.has(key(range)))) {
+      throw new BadRequestException("Các dòng làm thêm đã thay đổi. Hãy tải lại đơn và chọn lại kiểu ghi nhận.");
+    }
+    const reviewed = ranges.map(range=>({...range,compensationMode:modes.get(key(range))!}));
+    const leave = reviewed.filter(range=>range.compensationMode === "leave");
+    const payload = {...request.payload as unknown as OvertimePayload,compensationMode:reviewed[0].compensationMode,ranges:reviewed};
+    delete payload.compensatory;
+    if (leave.length) payload.compensatory = await this.compensation.prepare(context.tx, leave);
+    return payload;
   }
 
   affectedDates(request: Request) {
@@ -208,21 +286,19 @@ export class OvertimeRequestHandler implements RequestTypeHandler<OvertimePayloa
     const compensatory = Boolean((request.payload as Partial<OvertimePayload>).compensatory);
     await this.creditCompensatoryLeave(request, context);
     await context.tx.attendanceAdjustment.createMany({
-      data: rangesOf(overtimePayloadOf(request)).map((range) => {
-        const span = spanOf(range);
-        return {
+      data: rangesOf(overtimePayloadOf(request)).flatMap(range => (range.workWindows ?? [spanOf(range)]).map(span => ({
         employeeId: request.requesterId,
         workDate: dbDate(range.date),
-        type: "overtime",
-        ...(compensatory ? { paid: false } : {}),
+        type: "overtime" as const,
+        ...((range.compensationMode ?? (compensatory ? "leave" : "work")) === "leave" ? { paid: false } : {paid:true}),
+        before:{attendanceCloseRequested:range.attendanceCloseRequested??(request.payload as Partial<OvertimePayload>).attendanceCloseRequested??false},
         punchesSet: false,
         checkIn: new Date(zonedInstant(range.date, span.start, timeZone)),
         checkOut: new Date(zonedInstant(range.date, span.end, timeZone)),
         reason: `${request.code} · Làm thêm ${range.kindLabel.toLocaleLowerCase("vi")}`,
         sourceRequestId: request.id,
         createdById: context.actorId ?? null
-        };
-      })
+      })))
     });
     recalculateLater(this.recalc, request, context, this.affectedDates(request));
   }

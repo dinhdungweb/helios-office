@@ -24,7 +24,7 @@ export class ApprovalsInboxController {
   @Post(":id/decision")
   @ApiOkResponse({ description: "Approve or reject the step :id (AP-15)." })
   decide(@CurrentUser() user: AuthenticatedUser, @Param("id") stepId: string, @Body() dto: DecisionDto) {
-    return this.requests.decide(user, stepId, dto.action, dto.reason, dto.version);
+    return this.requests.decide(user, stepId, dto.action, dto.reason, dto.version, dto.approvalInput);
   }
 
   @Post(":id/return")

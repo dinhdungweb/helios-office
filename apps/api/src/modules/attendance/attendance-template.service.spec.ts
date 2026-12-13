@@ -30,6 +30,14 @@ describe("attendance template scope and report",()=>{
   expect(prisma.attendanceTemplate.findMany).toHaveBeenCalledWith({where:{AND:[base,{active:true}]},skip:10,take:10,orderBy:[{name:"asc"},{id:"asc"}]});
   expect(prisma.attendanceTemplate.count).toHaveBeenCalledWith({where:{AND:[base,{active:true}]}});
  });
+ it("intersects saved tab groups with viewer scope before counting, paging and ordering", async () => {
+  const {service,prisma}=setup();
+  await service.list(user,{filter:JSON.stringify([{name:"QA",active:["active"]},{subjectMode:["list"]}]),page:2,limit:10,status:"all"});
+  const base={AND:[{AND:[{OR:[{createdById:"u"},{viewerIds:{has:"e"}}]},{hrFilters:false},{customFilters:false}]},{},{},
+    {OR:[{name:{contains:"QA",mode:"insensitive"},active:true},{subjectMode:{in:["list"]}}]}]};
+  expect(prisma.attendanceTemplate.findMany).toHaveBeenCalledWith(expect.objectContaining({where:{AND:[base,{}]},skip:10,take:10}));
+  expect(prisma.attendanceTemplate.count).toHaveBeenCalledWith({where:{AND:[base,{active:false}]}});
+ });
  it("allows viewer to read but not edit another account's template",async()=>{
   const {service,prisma}=setup();
   await expect(service.update(user,"t",{} as never)).rejects.toThrow("Chỉ người tạo");

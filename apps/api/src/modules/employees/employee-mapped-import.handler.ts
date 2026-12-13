@@ -1,3 +1,4 @@
+import { applyCatalogPlan, autoCatalogFields, resolveImportCatalog, type CatalogEntry, type CatalogStep } from "./employee-import-catalog";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, OnModuleInit } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import type { AuthenticatedUser } from "../auth/auth.types";
@@ -27,10 +28,10 @@ const scalarTypes = new Set(["char", "text", "editor", "integer", "real", "money
 const importable = (field: EmployeeFieldView) => field.active && !field.multiple && scalarTypes.has(field.type);
 const aad = (context: TransferContext, row: number) => ({ table: "ImportJob", column: `${context.jobId}/${context.accountId}/${row}/employee_mapped` });
 type SealedRow = { sealed: string };
-type CatalogEntry = { id: string; code: string; name: string; status?: string };
 type Payload = {
   employeeId: string | null; employeeUpdatedAt: string | null;
   profile: { code: string; fullName: string; departmentId: string; positionId: string | null; jobTitleId: string | null; startDate: string; attendanceCode: string | null; title: string };
+  plan?: CatalogStep[];
   custom: EmployeeCustomValuesDto;
   preview: Record<string, unknown>; before: Record<string, unknown>; changed: string[];
 };
@@ -58,13 +59,17 @@ export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, On
     await this.mappingFieldsFor(user);
     return { fileName: "mau-ho-so-nhan-su.xlsx", body: await writeSheet(this.title, baseFields.slice(0, 6).map(field => ({ key: field.key, header: field.label })), []) };
   }
+  async canAutoCreate(user: AuthenticatedUser) {
+    const scope = await this.scopes.resolve(user, this.permissionKeys);
+    return scope.level === "company" && (await this.scopes.resolve(user, SENSITIVE_MANAGE_PERMISSIONS)).level === "company";
+  }
   async prepareOptions(raw: unknown, user: AuthenticatedUser, mapping: MappingOptions | null) {
     const input = raw as { mode?: unknown; autoCreate?: unknown };
     if (!mapping || typeof input?.mode !== "string" || !["overwrite", "warning"].includes(input.mode)) throw new BadRequestException("Chọn chế độ import.");
-    if (input.autoCreate !== undefined && (!Array.isArray(input.autoCreate) || input.autoCreate.length)) throw new BadRequestException("Danh mục cần tồn tại trước khi import.");
+    const autoCreate = autoCatalogFields(input.autoCreate, await this.canAutoCreate(user));
     const [catalog, sensitiveScope] = await Promise.all([this.fields.list(user), this.scopes.resolve(user, SENSITIVE_MANAGE_PERMISSIONS)]);
     if (!catalog.canWriteValues) throw new ForbiddenException("Cần quyền sửa hồ sơ nhạy cảm.");
-    return { ...mapping, mode: input.mode, sensitiveScope, fieldVersions: catalog.items.filter(field => field.active).map(field => ({ id: field.id, version: field.version })) };
+    return { ...mapping, autoCreate, mode: input.mode, sensitiveScope, fieldVersions: catalog.items.filter(field => field.active).map(field => ({ id: field.id, version: field.version })) };
   }
 
   async validate(rows: SheetRow[], context: TransferContext): Promise<RowValidation<SealedRow>[]> {
@@ -77,6 +82,7 @@ export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, On
     const existing = await this.prisma.employee.findMany({ where: { code: { in: codes, mode: "insensitive" } }, select: this.profileSelect() });
     const byCode = new Map(existing.map(profile => [profile.code.toLowerCase(), profile]));
     const seen = new Set<string>();
+    const staged = new Map<string, CatalogEntry>();
     const results: RowValidation<SealedRow>[] = [];
     for (const row of rows) {
       try {
@@ -88,11 +94,12 @@ export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, On
         if (current) this.assertScope(context, access.scope, current.departmentId);
         const fullName = textCell(row.values.fullName ?? null) ?? current?.fullName ?? "";
         if (fullName.length < 2 || fullName.length > 200) throw new BadRequestException("Họ và tên phải có từ 2 đến 200 ký tự.");
-        const department = this.lookup(catalogs.departments, row.values.department, current?.departmentId, "Phòng ban");
+        const plan: CatalogStep[] = [];
+        const department = resolveImportCatalog(catalogs.departments, "department", textCell(row.values.department ?? null), current?.departmentId, access.auto, staged, plan);
         if (!department) throw new BadRequestException("Chọn phòng ban cho hồ sơ tạo mới.");
         this.assertScope(context, access.scope, department.id);
-        const position = this.lookup(catalogs.positions, row.values.position, current?.positionId, "Vị trí");
-        const jobTitle = this.lookup(catalogs.titles, row.values.jobTitle, current?.jobTitleId, "Chức vụ");
+        const position = resolveImportCatalog(catalogs.positions, "position", textCell(row.values.position ?? null), current?.positionId, access.auto, staged, plan);
+        const jobTitle = resolveImportCatalog(catalogs.titles, "jobTitle", textCell(row.values.jobTitle ?? null), current?.jobTitleId, access.auto, staged, plan);
         const start = row.values.startDate == null ? current?.startDate : dateCell(row.values.startDate);
         if (!(start instanceof Date)) throw new BadRequestException("Nhập Ngày vào theo định dạng dd/mm/yyyy cho hồ sơ tạo mới.");
         const attendanceCode = textCell(row.values.attendanceCode ?? null) ?? current?.attendanceCode ?? null;
@@ -112,8 +119,15 @@ export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, On
         const before: Record<string, unknown> = current ? { code: current.code, fullName: current.fullName, department: catalogs.departments.find(item => item.id === current.departmentId)?.name ?? null, position: catalogs.positions.find(item => item.id === current.positionId)?.name ?? null, jobTitle: catalogs.titles.find(item => item.id === current.jobTitleId)?.name ?? null, startDate: current.startDate.toISOString().slice(0, 10), attendanceCode: current.attendanceCode } : {};
         for (const field of definitions) { const key = `custom:${field.id}`; preview[key] = custom.values.find(value => value.fieldId === field.id)!.value; before[key] = oldValues.find(value => value.fieldId === field.id)?.value ?? field.defaultValue ?? null; }
         const mapped = (context.options!.mapping as MappingOptions["mapping"]).map(pair => pair.field);
-        const changed = current ? mapped.filter(key => JSON.stringify(preview[key] ?? null) !== JSON.stringify(before[key] ?? null)) : [];
-        const payload: Payload = { employeeId: current?.id ?? null, employeeUpdatedAt: current?.updatedAt.toISOString() ?? null, profile, custom, preview: Object.fromEntries(mapped.map(key => [key, preview[key]])), before: Object.fromEntries(changed.map(key => [key, before[key]])), changed };
+        const changed = current ? mapped.filter(key => {
+          if (key === "department") return current.departmentId !== department.id;
+          if (key === "position") return current.positionId !== profile.positionId;
+          if (key === "jobTitle") return current.jobTitleId !== profile.jobTitleId;
+          return JSON.stringify(preview[key] ?? null) !== JSON.stringify(before[key] ?? null);
+        }) : [];
+        const path = plan.filter(step => step.field === "department");
+        if (path.length > 1) preview.department = path.map(step => step.name).join("||");
+        const payload: Payload = { plan, employeeId: current?.id ?? null, employeeUpdatedAt: current?.updatedAt.toISOString() ?? null, profile, custom, preview: Object.fromEntries(mapped.map(key => [key, preview[key]])), before: Object.fromEntries(changed.map(key => [key, before[key]])), changed };
         results.push({ row: row.row, data: { sealed: this.pii.encrypt(JSON.stringify(payload), aad(context, row.row)) } });
       } catch (error) {
         if (!(error instanceof BadRequestException || error instanceof ConflictException || error instanceof ForbiddenException)) throw error;
@@ -150,6 +164,8 @@ export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, On
         const ids = payloads.flatMap(({ payload }) => payload.employeeId ? [payload.employeeId] : []).sort();
         if (ids.length) await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Employee" WHERE "id" IN (${Prisma.join(ids)}) ORDER BY "id" FOR UPDATE`);
         const catalogs = await this.catalogs(tx);
+        await applyCatalogPlan(tx, context, access.user.account!.employeeId, catalogs,
+          payloads.flatMap(({ payload }) => payload.plan ?? []), access.auto);
         let created = 0, updated = 0;
         for (const { row, payload } of payloads) {
           const current = payload.employeeId ? await tx.employee.findUnique({ where: { id: payload.employeeId }, select: this.profileSelect() }) : null;
@@ -181,7 +197,11 @@ export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, On
     const grants = await this.scopes.grantsFor(account.id, this.permissionKeys);
     if (account.adminRole !== "system_admin" && !grants.length) throw new ForbiddenException("Tài khoản không còn quyền import nhân sự.");
     const user: AuthenticatedUser = { sub: account.id, claims: {}, roles: [], account: { ...account, employeeId: account.employee?.id ?? null, effectivePermissionKeys: grants.map(grant => grant.key) } };
-    return { user, scope: await this.scopes.resolve(user, this.permissionKeys) };
+    const scope = await this.scopes.resolve(user, this.permissionKeys);
+    const sensitive = context.options?.sensitiveScope as ResolvedScope | undefined;
+    const allowed = context.scope.level === "company" && scope.level === "company" && sensitive?.level === "company"
+      && (await this.scopes.resolve(user, SENSITIVE_MANAGE_PERMISSIONS)).level === "company";
+    return { user, scope, auto: autoCatalogFields(context.options?.autoCreate, allowed) };
   }
   private assertScope(context: TransferContext, scope: ResolvedScope, departmentId: string) {
     const sensitive = context.options?.sensitiveScope as ResolvedScope | undefined;
@@ -197,16 +217,9 @@ export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, On
     if (field.type === "date") { const parsed = dateCell(value); if (!(parsed instanceof Date)) throw new BadRequestException(`${field.name}: ngày không hợp lệ.`); return parsed.toISOString().slice(0, 10); }
     return value instanceof Date ? value.toISOString() : value;
   }
-  private lookup(entries: CatalogEntry[], raw: CellValue | undefined, fallback: string | null | undefined, label: string) {
-    const value = textCell(raw ?? null);
-    if (!value) return fallback ? entries.find(entry => entry.id === fallback) ?? (() => { throw new ConflictException(`${label} không còn hoạt động.`); })() : null;
-    const matches = entries.filter(entry => (entry.id === fallback || entry.status === undefined || entry.status === "active") && (entry.code.toLowerCase() === value.toLowerCase() || entry.name.toLowerCase() === value.toLowerCase()));
-    if (matches.length !== 1) throw new BadRequestException(`${label}: không tìm thấy danh mục duy nhất. Dùng mã danh mục.`);
-    return matches[0];
-  }
   private async catalogs(db: Prisma.TransactionClient) {
     const select = { id: true, code: true, name: true, status: true };
-    const [departments, positions, titles] = await Promise.all([db.department.findMany({ select }), db.jobPosition.findMany({ select }), db.jobTitle.findMany({ select })]);
+    const [departments, positions, titles] = await Promise.all([db.department.findMany({ select: { ...select, parentId: true } }), db.jobPosition.findMany({ select }), db.jobTitle.findMany({ select })]);
     return { departments, positions, titles };
   }
   private profileSelect() { return { id: true, code: true, fullName: true, title: true, departmentId: true, positionId: true, jobTitleId: true, managerId: true, startDate: true, attendanceCode: true, updatedAt: true } as const; }

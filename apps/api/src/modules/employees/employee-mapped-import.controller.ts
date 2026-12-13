@@ -13,6 +13,6 @@ export class EmployeeMappedImportController {
   @Get("options")
   async options(@CurrentUser() user: AuthenticatedUser) {
     this.registry.assertAllowed(user, this.handler);
-    return { type: this.handler.type, fields: await this.handler.mappingFieldsFor(user) };
+    return { type: this.handler.type, fields: await this.handler.mappingFieldsFor(user), canAutoCreate: await this.handler.canAutoCreate(user) };
   }
 }

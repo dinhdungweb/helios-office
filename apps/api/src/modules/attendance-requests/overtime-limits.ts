@@ -76,6 +76,16 @@ export async function remainingOvertime(tx: Prisma.TransactionClient, employeeId
   return Object.fromEntries(windows.map((window) => [window.period, Math.max(0, window.limit - sumWithin(used, window))]));
 }
 
+// Display the same pending/approved population used by quota checks, excluding
+// the request being reviewed. No configured limit is needed to show actual use.
+export async function overtimeReviewUsage(tx: Prisma.TransactionClient, request: Pick<Request,"id"|"requesterId"|"fromDate">) {
+  const date = request.fromDate?.toISOString().slice(0,10);
+  if (!date) return null;
+  const windows = windowsFor([date],{month:1,year:1});
+  const used = await currentUsage(tx,request.requesterId,windows,request.id);
+  return {month:date.slice(0,7),monthHours:sumWithin(used,windows.find(window=>window.period === "month")!)/60,yearHours:sumWithin(used,windows.find(window=>window.period === "year")!)/60};
+}
+
 export async function assertOvertimeLimits(tx: Prisma.TransactionClient, employeeId: string, proposed: OvertimeMinutes[], requestId?: string, serialize = false) {
   const limits = await readOvertimeLimits(tx);
   if (!Object.keys(limits).length) return;

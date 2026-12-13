@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from "@nestjs/common";
 import type { Prisma, Request } from "@prisma/client";
 import type { HandlerContext } from "../approvals/engine/request-types";
 import { LeaveBalancesService } from "../leave/leave-balances.service";
+import { hasRequiredOvertimePunches, lockOvertimeCredit } from "./request-overtime-credit";
 
 export const overtimePolicyKey = "requests.overtime_compensation";
 export type OvertimeCompensationPolicy = { leaveTypeId: string; minutesPerDay: number };
@@ -46,6 +47,7 @@ export class OvertimeCompensationService {
   }
 
   async refund(request: Request, context: HandlerContext) {
+    if (hasRequiredOvertimePunches(request.payload)) await lockOvertimeCredit(context.tx,request.id);
     const credits = await this.balances.heldBy(context.tx, request.id, "adjusted");
     for (const credit of credits) {
       if (credit.amount <= 0) continue;

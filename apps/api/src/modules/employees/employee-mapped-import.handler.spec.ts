@@ -16,7 +16,7 @@ describe("HR-35 mapped employee import", () => {
   const db = {
     userAccount: { findUnique: jest.fn() }, employee: { findMany: jest.fn(), findUnique: jest.fn(), count: jest.fn(), update: jest.fn(), create: jest.fn() },
     employeeField: { findMany: jest.fn() }, auditLog: { create: jest.fn() },
-    department: { findMany: jest.fn().mockResolvedValue([{ id: "qa-dept", code: "QA", name: "QA department", status: "active" }]) }, jobPosition: { findMany: jest.fn().mockResolvedValue([]) }, jobTitle: { findMany: jest.fn().mockResolvedValue([]) },
+    department: { create: jest.fn(), findMany: jest.fn().mockResolvedValue([{ id: "qa-dept", code: "QA", name: "QA department", status: "active" }]) }, jobPosition: { create: jest.fn(), findMany: jest.fn().mockResolvedValue([]) }, jobTitle: { create: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
     $queryRaw: jest.fn(), $transaction: jest.fn()
   };
   const fields = { list: jest.fn(), values: jest.fn(), prepareCreation: jest.fn(), applyImportedValues: jest.fn(), decode: jest.fn(value => value) };
@@ -32,7 +32,9 @@ describe("HR-35 mapped employee import", () => {
     db.userAccount.findUnique.mockResolvedValue({ id: "qa-hr", adminRole: "user", accountStatus: "active", employee: null });
     grant.mockResolvedValue([{ key: "employees.department.manage", scope: "company", scopable: true, sources: [] }]);
     db.employee.findMany.mockResolvedValue([]); db.employee.count.mockResolvedValue(0); db.employee.findUnique.mockResolvedValue(existing);
-    db.employee.update.mockResolvedValue(existing); db.jobPosition.findMany.mockResolvedValue([]);
+    db.employee.update.mockResolvedValue(existing); db.jobPosition.findMany.mockImplementation(async () => []);
+    db.department.findMany.mockImplementation(async () => [{ id: "qa-dept", code: "QA", name: "QA department", status: "active" }]);
+    db.jobTitle.findMany.mockImplementation(async () => []);
     db.employeeField.findMany.mockResolvedValue([definition, stringField]);
     fields.list.mockResolvedValue({ items: [definition, stringField], canWriteValues: true });
     fields.values.mockResolvedValue({ values: [{ fieldId: definition.id, fieldVersion: 1, version: 1, value: "QA private old" }, { fieldId: stringField.id, fieldVersion: 1, version: 1, value: "QA-A" }] });
@@ -120,5 +122,52 @@ describe("HR-35 mapped employee import", () => {
     expect((await handler.validate([row()], context))[0].data).toBeDefined();
     db.employee.findMany.mockResolvedValue([]);
     expect((await handler.validate([row({ position: "OLD" })], context))[0].errors![0].message).toContain("Vị trí");
+  });
+  const autoContext = { ...context, options: { ...context.options, autoCreate: ["department", "position", "jobTitle"],
+    mapping: [{ field: "department", column: "C" }, { field: "position", column: "D" }, { field: "jobTitle", column: "E" }] } };
+  it("stages a shared hierarchy, creates each catalog once and audits the commit", async () => {
+    const cells = { department: "QA || Branch || Office", position: "QA position", jobTitle: "QA job title" };
+    const validated = await handler.validate([row(cells), { ...row({ ...cells, code: "QA_B", position: "qa POSITION" }), row: 3 }], autoContext);
+    const rows = validated.map(value => ({ row: value.row, data: value.data! }));
+    expect(JSON.stringify(rows)).not.toContain("Branch");
+    expect((await handler.previewRows(rows, autoContext))[0].data).toHaveProperty("department", "QA department||Branch||Office");
+    expect(db.department.create).not.toHaveBeenCalled();
+    db.employee.create.mockImplementation(({ data }) => ({ ...data, id: data.code }));
+    // Abort the transaction at the first profile to inspect the staged catalog writes.
+    db.employee.create.mockRejectedValueOnce(new ConflictException("rollback"));
+    await expect(handler.commit(rows, autoContext)).rejects.toThrow("rollback");
+    expect(db.department.create).toHaveBeenCalledTimes(2);
+    const [branch, office] = db.department.create.mock.calls.map(([arg]) => arg.data);
+    expect(branch).toMatchObject({ code: "DEP-001", parentId: "qa-dept" });
+    expect(office).toMatchObject({ code: "DEP-002", parentId: branch.id });
+    expect(db.employee.create.mock.calls[0][0].data.departmentId).toBe(office.id);
+    expect(db.jobPosition.create).toHaveBeenCalledTimes(1);
+    expect(db.jobTitle.create).toHaveBeenCalledTimes(1);
+    expect(db.auditLog.create).toHaveBeenCalledTimes(4);
+  });
+  it("separates same-named children under two existing parents without auto creation", async () => {
+    db.department.findMany.mockResolvedValueOnce([
+      { id: "root", code: "QA", name: "QA department", parentId: null, status: "active" },
+      { id: "a", code: "A1", name: "Office", parentId: "root", status: "active" },
+      { id: "b", code: "B1", name: "Office", parentId: "other", status: "active" }
+    ]);
+    const results = await handler.validate([row({ department: "QA||Office" }), { ...row({ code: "QA_B", department: "Office" }), row: 3 }], context);
+    expect(results[0].data).toBeDefined();
+    expect(results[1].errors![0].message).toContain("trùng");
+  });
+  it("blocks implicit creation, malformed paths, unknown fields and restricted scope", async () => {
+    expect((await handler.validate([row({ department: "New" })], context))[0].errors).toBeDefined();
+    expect((await handler.validate([row({ department: "QA||||Child" })], autoContext))[0].errors).toBeDefined();
+    await expect(handler.validate([row()], { ...context, options: { ...context.options, autoCreate: ["salary"] } })).rejects.toThrow("không hợp lệ");
+    await expect(handler.validate([row()], { ...autoContext, scope: { level: "department", departmentIds: ["qa-dept"], employeeIds: [] } })).rejects.toBeInstanceOf(ForbiddenException);
+  });
+  it("rejects a revoked scope or a newly matching catalog between preview and write", async () => {
+    const [value] = await handler.validate([row({ position: "QA revocation" })], autoContext);
+    const rows = [{ row: 2, data: value.data! }];
+    jest.spyOn(scopes, "resolve").mockResolvedValueOnce({ level: "department", departmentIds: ["qa-dept"], employeeIds: [] });
+    await expect(handler.commit(rows, autoContext)).rejects.toBeInstanceOf(ForbiddenException);
+    db.jobPosition.findMany.mockResolvedValueOnce([{ id: "other", name: "QA revocation", code: "POS-120", status: "active" }]);
+    await expect(handler.commit(rows, autoContext)).rejects.toThrow("Danh mục đã thay đổi");
+    expect(db.jobPosition.create).not.toHaveBeenCalled();
   });
 });

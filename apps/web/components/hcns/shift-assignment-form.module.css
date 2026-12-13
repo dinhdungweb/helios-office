@@ -89,3 +89,10 @@
 .groupTable { width: 100%; table-layout: fixed; }
 .groupTable .multiSelect { min-width: 0; }
 .conditionActions :global(.form-select-menu), .conditionHeading :global(.form-select-menu) { max-height: 320px; overflow-y: auto; }
+.plainList{position:relative;min-width:0}
+.plainList .chipControl:focus-within{border-color:var(--color-accent-primary)}
+.plainList .chipControl>button svg{margin-left:auto}
+.plainList .multiMenu{gap:0;border-radius:var(--radius-md);padding:10px 14px}
+.plainList .multiMenu>button{min-height:40px;padding:8px;text-align:left;font:inherit;background:transparent;border:0;color:var(--color-text-primary);border-radius:var(--radius-xs);cursor:pointer}
+.plainList .multiMenu>button:hover,.plainList .multiMenu>button:focus-visible{background:var(--color-surface-strong)}
+.plainList .multiMenu>button[aria-pressed=true]{color:var(--color-accent-primary)}

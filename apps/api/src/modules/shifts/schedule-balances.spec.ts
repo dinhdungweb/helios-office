@@ -74,3 +74,38 @@ it("reports configured compensatory opening, usage, credit hours and closing fro
   expect(result.get("e1")?.compensatory).toEqual({ opening: 2, used: 0.5, addedHours: 8, closing: 2.5 });
   expect(result.get("e1")?.annual).toEqual({ opening: 0, used: 0, closing: 0 });
 });
+
+describe("AT-27 exact compensatory hour attribution", () => {
+  const credit = (amount: number) => transaction({ field: "adjusted", amount, sourceKey: "overtime-credit:r1" });
+  const payload = {
+    compensatory: { minutesPerDay: 480 },
+    ranges: [
+      { date: "2026-11-29", minutes: 180, compensationMode: "work" },
+      { date: "2026-11-30", minutes: 120, compensationMode: "leave" },
+      { date: "2026-12-01", minutes: 120, compensationMode: "leave" }
+    ]
+  };
+  it("excludes paid rows and tracks the saved hour, not the rounded day equivalent", () => {
+    const requests = new Map([["r1", { ...payload, attendanceCloseRequested: true,
+      recordedMinutes: { "2026-11-30": 0, "2026-12-01": 60 } }]]);
+    const movements = scheduleMovements([credit(0.5), credit(-0.38)], requests, 2026, null);
+    expect(movements.filter(m => m.field === "addedHours")).toEqual([{ field: "addedHours", amount: 1, date: "2026-12-01" }]);
+    expect(leaveSnapshot(movements, "2026-11-30").total.closing).toBe(0);
+    expect(leaveSnapshot(movements, "2026-12-01").total.closing).toBe(0.12);
+    expect(scheduleMovements([credit(0.5), credit(-0.38), credit(-0.12)], requests, 2026, null)).toEqual([]);
+  });
+  it("attributes rounding remainders to the later month without reducing hours", () => {
+    const requests = new Map([["r1", { ...payload, recordedMinutes: { "2026-12-01": 60, "2026-11-30": 60 } }]]);
+    const movements = scheduleMovements([credit(0.25)], requests, 2026, null);
+    expect(leaveSnapshot(movements, "2026-11-30").total.closing).toBe(0.12);
+    expect(leaveSnapshot(movements, "2026-12-01").total.closing).toBe(0.25);
+    expect(movements.filter(m => m.field === "addedHours").map(m => m.amount)).toEqual([1, 1]);
+  });
+  it("uses only leave rows without mandatory punches and excludes extension breaks", () => {
+    const movements = scheduleMovements([credit(0.5)], new Map([["r1", payload]]), 2026, null);
+    expect(movements.filter(m => m.field === "addedHours").map(m => m.amount)).toEqual([2, 2]);
+    const extension = { ...payload, windows: [{ date: "2026-12-04", start: 480, end: 720 }, { date: "2026-12-04", start: 780, end: 840 }] };
+    const parts = scheduleMovements([credit(0.62)], new Map([["r1", extension]]), 2026, null);
+    expect(parts.filter(m => m.field === "addedHours").map(m => m.amount)).toEqual([4, 1]);
+  });
+});

@@ -97,6 +97,7 @@ export type EmployeeDaysInput = {
   overtime?: Map<string, number>;
   // AT-59: the approved overtime windows of each date, for the day / night split.
   overtimeWindows?: Map<string, Array<{ start: Date; end: Date }>>;
+  requestCompensatoryWindows?: Map<string, Array<{ start: Date; end: Date }>>;
   workRegimes?: Map<string, WorkRegimeAllowance>;
   explanations?: Map<string, Date[]>;
   // LV-22: approved business trip days. A null start / end means from the shift's start / to its
@@ -287,7 +288,8 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
       absences: [...(input.absences?.get(day.date) ?? []), ...tripWindows],
       workRegime: input.workRegimes?.get(day.date),
       overtimeMinutes: day.first ? input.overtime?.get(day.date) ?? 0 : 0,
-      overtimeWindows: day.first ? input.overtimeWindows?.get(day.date) ?? [] : []
+      overtimeWindows: day.first ? input.overtimeWindows?.get(day.date) ?? [] : [],
+      requestCompensatoryWindows: day.first ? input.requestCompensatoryWindows?.get(day.date) ?? [] : []
     };
     const result = calculateDay(input_);
     if (result && automaticAttendance && day.shift && scheduleFor(day.date, engineShiftFor(day.shift), day.enginePolicy).end <= (input.now ?? Number.POSITIVE_INFINITY)) result.flags.push("scheduled_auto_attendance");
@@ -528,6 +530,7 @@ export function combineShiftResults(parts: Array<DayResult | null>): DayResult |
   result.missionCredits=results.some(part=>part.missionCredits===null)?null:results.flatMap(part=>part.missionCredits??[]);
   result.overtimeSpans=results.some(part=>part.overtimeSpans===null)?null:results.flatMap(part=>part.overtimeSpans??[]);
   result.compensatorySpans=results.some(part=>part.compensatorySpans===null)?null:results.flatMap(part=>part.compensatorySpans??[]);
+  result.requestCompensatorySpans=results.flatMap(part=>part.requestCompensatorySpans??[]);
   result.templateShiftCarry=results.some(part=>part.templateShiftCarry===null)?null:results.reduce((sum,part)=>({minutes:sum.minutes+(part.templateShiftCarry?.minutes??0),nightMinutes:sum.nightMinutes+(part.templateShiftCarry?.nightMinutes??0),units:sum.units+(part.templateShiftCarry?.units??0)}),{minutes:0,nightMinutes:0,units:0});
   for (const key of ["workedMinutes", "lateMinutes", "earlyMinutes", "outsideShiftMinutes", "nightMinutes", "workUnits", "paidLeaveUnits", "overtimeMinutes"] as const) result[key] = Math.round(results.reduce((sum, part) => sum + part[key], 0) * 100) / 100;
   result.overtimeByKind = { ...emptyOvertimeByKind() };
