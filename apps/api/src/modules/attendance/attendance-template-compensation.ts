@@ -1,6 +1,6 @@
 import type { PrismaService } from "../../common/prisma/prisma.service";
 import type { OvertimeCompensationPolicy } from "../attendance-requests/overtime-compensation.service";
-import { localDate } from "./engine/zoned-time";
+import { addDays, localDate } from "./engine/zoned-time";
 
 type Movement = {date:string; field:string; minutes:number};
 type Entry = {amount:unknown; field:string; effectiveDate:Date|null; createdAt:Date; requestId:string|null};
@@ -8,7 +8,7 @@ type Source = {type:string; status:string; payload:unknown; overtimeCreditSource
 
 // Reduce each request once, after cancellations and recalculations. A ledger
 // entry is in hundredths of a day. Its approved request retains exact minutes.
-export function compensationMovements(year:number, entries:Entry[], sources:Map<string,Source>, minutesPerDay:number, zone:string) {
+export function compensationMovements(year:number, entries:Entry[], sources:Map<string,Source>, minutesPerDay:number, zone:string, carryOverExpiresAt?:Date|null) {
   const movements:Movement[]=[];
   const grouped=new Map<string,Entry[]>();
   for(const entry of entries){
@@ -20,7 +20,13 @@ export function compensationMovements(year:number, entries:Entry[], sources:Map<
       grouped.set(key,rows);
       continue;
     }
-    const date=entry.effectiveDate?.toISOString().slice(0,10)??localDate(entry.createdAt.getTime(),zone);
+    // The final usable day is inclusive. A delayed expiry job must not move
+    // an April debit into the month when the job happened to run.
+    const date=entry.effectiveDate?.toISOString().slice(0,10)??(
+      entry.field==="expired"&&carryOverExpiresAt
+        ? addDays(carryOverExpiresAt.toISOString().slice(0,10),1)
+        : localDate(entry.createdAt.getTime(),zone)
+    );
     movements.push({date:entry.field==="carriedOver"?year+"-01-01":date,field:entry.field,minutes:Number(entry.amount)*minutesPerDay});
   }
   for(const rows of grouped.values()){
@@ -45,7 +51,7 @@ export function compensationMovements(year:number, entries:Entry[], sources:Map<
 }
 
 export function compensationPeriod(entries:Movement[],from:string,to:string,today:string) {
-  let opening=0,added=0,used=0,found=false;
+  let opening=0,added=0,used=0,expired=0,found=false;
   const hours=(n:number)=>Math.round(n/60*1e6)/1e6;
   for(const {date,field,minutes} of entries){
     if(date>to||date.slice(0,4)<from.slice(0,4))continue;
@@ -55,19 +61,21 @@ export function compensationPeriod(entries:Movement[],from:string,to:string,toda
     found=true;
     const debit=field==="used"||field==="expired";
     if(date<from||date===from&&field==="carriedOver")opening+=debit?-minutes:minutes;
-    else if(debit)used+=minutes;
+    // Trial 557: expired credit reduces REST, not USE.
+    else if(field==="expired")expired+=minutes;
+    else if(field==="used")used+=minutes;
     else added+=minutes;
   }
   if(!found||from.slice(0,7)>today.slice(0,7))return {COMPENSATORY_BEGIN:null,COMPENSATORY_ADD:null,COMPENSATORY_USE:null,COMPENSATORY_REST:null};
   // Trial 556 publishes debits as negative hours. The ledger stores them as
   // positive usage, so subtract exactly once and avoid exposing negative zero.
-  return {COMPENSATORY_BEGIN:hours(opening),COMPENSATORY_ADD:hours(added),COMPENSATORY_USE:used?hours(-used):0,COMPENSATORY_REST:hours(opening+added-used)};
+  return {COMPENSATORY_BEGIN:hours(opening),COMPENSATORY_ADD:hours(added),COMPENSATORY_USE:used?hours(-used):0,COMPENSATORY_REST:hours(opening+added-used-expired)};
 }
 
 export async function loadCompensation(prisma:PrismaService,ids:string[],policy:OvertimeCompensationPolicy,from:string,to:string,zone:string) {
   const balances=await prisma.leaveBalance.findMany({
     where:{employeeId:{in:ids},leaveTypeId:policy.leaveTypeId,year:{gte:Number(from.slice(0,4)),lte:Number(to.slice(0,4))}},
-    select:{employeeId:true,year:true,transactions:{select:{field:true,amount:true,createdAt:true,requestId:true,effectiveDate:true},orderBy:{createdAt:"asc"}}}
+    select:{employeeId:true,year:true,carryOverExpiresAt:true,transactions:{select:{field:true,amount:true,createdAt:true,requestId:true,effectiveDate:true},orderBy:{createdAt:"asc"}}}
   });
   const requestIds=[...new Set(balances.flatMap(row=>row.transactions.flatMap(item=>item.requestId?[item.requestId]:[])))];
   const requests=requestIds.length?await prisma.request.findMany({
@@ -84,7 +92,7 @@ export async function loadCompensation(prisma:PrismaService,ids:string[],policy:
   for(const balance of balances){
     const sources=byPerson.get(balance.employeeId)??new Map<string,Source>();
     const list=result.get(balance.employeeId)??[];
-    list.push(...compensationMovements(balance.year,balance.transactions,sources,policy.minutesPerDay,zone));
+    list.push(...compensationMovements(balance.year,balance.transactions,sources,policy.minutesPerDay,zone,balance.carryOverExpiresAt));
     result.set(balance.employeeId,list);
   }
   return result;

@@ -119,3 +119,21 @@ it("matches Trial 556 across November and December with a signed debit and unrou
   }
   expect(compensationPeriod(movements,"2026-12-11",end,today)).toEqual({COMPENSATORY_BEGIN:1.75,COMPENSATORY_ADD:1.25,COMPENSATORY_USE:0,COMPENSATORY_REST:3});
 });
+
+it("replays the 2h carry in Trial 557 without counting expired hours as usage",()=>{
+  const row={requestId:null,effectiveDate:null,createdAt:new Date("2026-06-02"),amount:0.25};
+  const entries=[{...row,field:"carriedOver"},{...row,field:"expired"}];
+  const toMoves=(items:typeof entries)=>compensationMovements(2026,items,new Map(),480,"Asia/Ho_Chi_Minh",new Date("2026-03-31"));
+  const moves=toMoves(entries);
+  expect(moves.map(m=>m.date)).toEqual(["2026-01-01","2026-04-01"]);
+  for(const [from,to,opening,rest] of [
+    ["2026-01-01","2026-01-31",2,2],["2026-03-01","2026-03-31",2,2],
+    ["2026-04-01","2026-04-30",2,0],["2026-05-01","2026-05-31",0,0]
+  ] as const){
+    expect(compensationPeriod(moves,from,to,today)).toEqual({COMPENSATORY_BEGIN:opening,COMPENSATORY_ADD:0,COMPENSATORY_USE:0,COMPENSATORY_REST:rest});
+  }
+  const explicit=compensationMovements(2026,[{...entries[1],effectiveDate:new Date("2026-05-02")}],new Map(),480,"Asia/Ho_Chi_Minh",new Date("2026-03-31"));
+  expect(explicit[0].date).toBe("2026-05-02");
+  expect(compensationPeriod([...moves,{date:"2026-04-05",field:"adjusted",minutes:90},{date:"2026-04-07",field:"used",minutes:30}],"2026-04-01","2026-04-30",today))
+    .toEqual({COMPENSATORY_BEGIN:2,COMPENSATORY_ADD:1.5,COMPENSATORY_USE:-0.5,COMPENSATORY_REST:1});
+});

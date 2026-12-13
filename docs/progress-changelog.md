@@ -1,3 +1,7 @@
+## 13/12/2026 — AT-27, chuyển năm và hết hạn
+
+[Trial 557 và Helios QA](test-reports/2026-12-13-at26-at27-trial555.md) khớp tháng 1, 3, 4 và 5. Chrome HELIOSOFFICIAL dùng Thêm người và Tính toán từng kỳ trên mẫu riêng. Tồn 2 giờ tới hết tháng 3, tháng 4 hết hạn không ghi sử dụng. API QA đúng sau chốt, mở chốt. Giữ partial cho tới khi xác nhận được nguồn phạt dương, các điều kiện lương vị trí, pháp nhân và chứng thư đã cấp. Cần kiểm tra lại toàn trang sau đăng nhập production.
+
 ## 13/12/2026 — AT-27, xác nhận chuyển quỹ trên Trial 556
 
 Chrome HELIOSOFFICIAL đã tạo quỹ QA 13155, tăng 2,5 giờ tháng 11, cộng 1,25 và sử dụng 0,75 giờ tháng 12. Trial tính 100% cho USE −0,75 và REST 3. API QA đúng cả hai tháng và sau chốt, mở chốt. [Bằng chứng 555 và 556](test-reports/2026-12-13-at26-at27-trial555.md). Giữ nguyên kỳ chốt cũ. Còn kiểm chứng chuyển năm, nguồn phạt dương, bộ lọc pháp nhân, lương vị trí và chữ ký đã cấp.
