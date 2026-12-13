@@ -47,7 +47,7 @@ import type {
 const employeeInclude = {
   ...EMPLOYMENT_FACT_RELATIONS,
   labelAssignments: {select:{label:{select:{id:true,name:true,color:true,active:true}}},orderBy:{label:{sortOrder:"asc"}}},
-  minimumWageRegion:{select:{id:true,name:true,amount:true,active:true}},
+  wageAssignment:{select:{region:{select:{id:true,name:true,amount:true,active:true}}}},
   department: true,
   position: true,
   jobTitle: true,
@@ -81,8 +81,8 @@ const employeeListSelect = {
   id: true, code: true, fullName: true, title: true, status: true, startDate: true, officialStartDate: true,
   endDate: true, employeeType: true, avatarUrl: true, workEmail: true, workPhone: true, attendanceCode: true,
   attendanceMode: true, payrollTemplate: true, standardWorkdays: true, departmentId: true, positionId: true,
-  jobTitleId: true, managerId: true, createdAt: true, minimumWageRegionId:true,
-  minimumWageRegion:{select:{id:true,name:true,amount:true,active:true}},
+  jobTitleId: true, managerId: true, createdAt: true,
+  wageAssignment:{select:{region:{select:{id:true,name:true,amount:true,active:true}}}},
   department: { select: { name: true } },
   position: { select: { name: true } },
   jobTitle: { select: { name: true } },
@@ -113,6 +113,17 @@ type DepartmentWithCounts = Prisma.DepartmentGetPayload<{
 function archiveFields(status: "active" | "archived" | undefined) {
   if (!status) return {};
   return { status: status as JobCatalogStatus, archivedAt: status === "archived" ? new Date() : null };
+}
+
+function employeeSignatureColumns(dto: CreateEmployeeDto | UpdateEmployeeDto) {
+  const metadata = dto.signatureMetadata;
+  return {
+    legalEntity: dto.legalEntity === undefined ? undefined : dto.legalEntity?.trim() || null,
+    ...(metadata === undefined ? {} : {
+      signatureState: metadata?.state ?? null,
+      signatureIssuedOn: metadata?.issuedOn ? new Date(metadata.issuedOn) : null
+    })
+  };
 }
 
 @Injectable()
@@ -160,8 +171,10 @@ export class EmployeesService {
     const all = totals.reduce((total, row) => total + row._count._all, 0);
     const resigned = totals.find(({ status }) => status === "resigned")?._count._all ?? 0;
     const counts = { all, active: all - resigned, new: newCount, resigned };
-    const items = rows.map(({ department, position, jobTitle, manager, userAccount, labelAssignments, employmentEvents, employmentState, terminations, ...row }) => ({
+    const items = rows.map(({ department, position, jobTitle, manager, userAccount, wageAssignment, labelAssignments, employmentEvents, employmentState, terminations, ...row }) => ({
       ...row,
+      minimumWageRegionId:wageAssignment?.region.id??null,
+      minimumWageRegion:wageAssignment?.region??null,
       name: row.fullName,
       employmentStatus:employmentSnapshot({...row,employmentEvents,employmentState,terminations},companyDay().toISOString().slice(0,10)),
       labels: (labelAssignments??[]).map(assignment=>assignment.label),
@@ -369,7 +382,8 @@ export class EmployeesService {
             attendanceMode: dto.attendanceMode ?? null,
             payrollTemplate: dto.payrollTemplate ?? null,
             standardWorkdays: dto.standardWorkdays ?? null,
-            minimumWageRegionId:dto.minimumWageRegionId,
+            wageAssignment:dto.minimumWageRegionId?{create:{regionId:dto.minimumWageRegionId}}:undefined,
+            ...employeeSignatureColumns(dto),
             isDigitalContract:dto.isDigitalContract ?? (dto.profileData?.isDigitalContract === true),
             departmentId: dto.departmentId,
             managerId: dto.managerId,
@@ -518,13 +532,14 @@ export class EmployeesService {
       throw new BadRequestException("profileData không được chứa số giấy tờ, ngân hàng, người thân, học vấn, kinh nghiệm hay lương; dùng API hồ sơ /employees/:id/records.");
     }
 
-    await validateEmployeeMinimumWageRegion(this.prisma,dto.minimumWageRegionId,before.minimumWageRegionId);
+    await validateEmployeeMinimumWageRegion(this.prisma,dto.minimumWageRegionId,before.wageAssignment?.region.id);
     const jobCatalog = await this.resolveEmployeeJobCatalogForUpdate(before, dto);
 
     try {
       // HR-18: a change of department, position, title or manager is written to the work history.
       const employee = await this.prisma.$transaction(async (tx) => {
-        await lockEmployeeMinimumWageRegion(tx,dto.minimumWageRegionId,before.minimumWageRegionId,id);
+        await lockEmployeeMinimumWageRegion(tx,dto.minimumWageRegionId,before.wageAssignment?.region.id,id);
+        if(dto.minimumWageRegionId===null)await tx.employeeWageAssignment.deleteMany({where:{employeeId:id}});
         const updated = await tx.employee.update({
         where: { id },
         data: {
@@ -545,7 +560,9 @@ export class EmployeesService {
           attendanceMode: dto.attendanceMode,
           payrollTemplate: dto.payrollTemplate,
           standardWorkdays: dto.standardWorkdays,
-          minimumWageRegionId:dto.minimumWageRegionId,
+          wageAssignment:dto.minimumWageRegionId==null?undefined
+            : {upsert:{create:{regionId:dto.minimumWageRegionId},update:{regionId:dto.minimumWageRegionId}}},
+          ...employeeSignatureColumns(dto),
           isDigitalContract:dto.isDigitalContract,
           profileData: dto.profileData as Prisma.InputJsonValue | undefined,
           departmentId: dto.departmentId,
@@ -2034,6 +2051,10 @@ export class EmployeesService {
   private resolveEmployee(employee: EmployeeWithDepartment) {
     return {
       ...redactDeep(employee),
+      isDigitalContract: employee.isDigitalContract??(employee.profileData as {isDigitalContract?:unknown}|null)?.isDigitalContract===true,
+      wageAssignment:undefined,
+      minimumWageRegionId:employee.wageAssignment?.region.id??null,
+      minimumWageRegion:employee.wageAssignment?.region??null,
       name: employee.fullName,
       employmentStatus:employmentSnapshot(employee,companyDay().toISOString().slice(0,10)),
       employmentEvents:undefined,employmentState:undefined,terminations:undefined,

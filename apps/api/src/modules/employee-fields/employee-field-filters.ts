@@ -36,6 +36,8 @@ export function validEmployeeFieldFilter(condition:Condition,spec:EmployeeFieldF
  if(!spec||customConditionRef(condition)!==spec.ref)return false;
  if(condition.field==="currentDate")return spec.kind==="date"&&condition.ids.length===3&&["gte","lte","gt","lt","eq"].includes(condition.operator)&&["+","-"].includes(condition.ids[1])&&/^\d+$/.test(condition.ids[2])&&Number(condition.ids[2])<=36500;
  const ids=condition.ids.slice(1),operator=condition.operator;
+ if(spec.ref==="builtin:legalEntity"&&!["contains","notContains"].includes(operator))return false;
+ if(spec.ref==="builtin:positionSalary"&&operator==="notEmpty")return false;
  if(spec.kind==="time"||spec.kind==="monthyear"){
   if(["empty","notEmpty"].includes(operator))return ids.length===0;
   const valid=spec.kind==="time"?validClock:validMonth;

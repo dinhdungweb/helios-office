@@ -19,3 +19,9 @@ it("excludes restricted templates before pagination while retaining non-salary c
  expect(visibleAttendanceTemplates(user as never,true,true,false)).toEqual({AND:[{OR:[{createdById:"u"},{viewerIds:{has:"e"}}]},{accessRestrictions:{none:{kind:"salary"}}}]});
  expect(visibleAttendanceTemplates(user as never,true,true,true)).toEqual({AND:[{OR:[{createdById:"u"},{viewerIds:{has:"e"}}]}]});
 });
+
+it("requires salary access even for an empty or negated position salary filter",()=>{
+ for(const operator of ["empty","neq","eq","between"]){
+  expect(usesSalaryFieldFilters([{conditions:[{field:"customField",operator,ids:["builtin:positionSalary"]}]}])).toBe(true);
+ }
+});

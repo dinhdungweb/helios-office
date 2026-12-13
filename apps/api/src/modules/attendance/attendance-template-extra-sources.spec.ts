@@ -16,7 +16,7 @@ describe("template extra source rows",()=>{
   const attendanceRawLog={findMany:jest.fn().mockResolvedValue([{employeeId:"e",punchTime:new Date("2026-12-01T01:00:00Z"),deviceId:"M1",source:"machine",direction:null}])};
   const data=await loadTemplateExtraSources({request,attendanceRawLog} as never,["e"],"2026-12-01","2026-12-31","2026-12-05","Asia/Ho_Chi_Minh",new Set(["MEETINGS","MISSIONS","CHECKINOUTS"]));
   const day=data.get("e");
-  expect(day?.get("2026-12-01")?.MEETINGS).toEqual([{DATE:"2026-12-01",ROW_COUNT:1,START:"08:30",END:"09:00",TIME_START:"2026-12-01 08:30:00",TIME_END:"2026-12-01 09:00:00",APPROVED_MINUTE:30,APPROVED_HOUR:0.5,OFF_HOUR:null,HAS_SALARY:1}]);
+  expect(day?.get("2026-12-01")?.MEETINGS).toEqual([{DATE:"2026-12-01",ROW_COUNT:1,START:"08:30",END:"09:00",TIME_START:"2026-12-01 08:30:00",TIME_END:"2026-12-01 09:00:00",APPROVED_MINUTE:30,APPROVED_HOUR:0.5,OFF_HOUR:null,HAS_PENALTY:0,HAS_SALARY:1}]);
   expect(day?.get("2026-12-01")?.CHECKINOUTS?.[0]).toMatchObject({TIME:"08:00:00",TYPE:"MACHINE",MACHINE_CODE:"M1"});
   expect(day?.get("2026-12-02")?.MISSIONS?.[0]).toMatchObject({MISSION_ID:"trip",DATE_START:"2026-12-02",HOUR:null,REAL_HOUR:null});
   expect(day?.get("2026-12-02")?.CHECKINOUTS).toHaveLength(2);
@@ -35,4 +35,15 @@ it("uses the Trial MACHINE/APP/GPS enum without guessing that browser or unknown
  const formulas=compileTemplateFormulas([{scope:"MONTH",kind:"constant",key:"TYPE_COUNTS",label:"Loại chốt",expression:'=COUNTIF(CHECKINOUTS!TYPE,"MACHINE")*100+COUNTIF(CHECKINOUTS!TYPE,"APP")*10+COUNTIF(CHECKINOUTS!TYPE,"GPS")',result:"number",personal:false,company:true,description:""}]);
  const result=evaluateTemplateFormulas(formulas,[{date:"2026-12-02",source:null}],["2026-12-02"],undefined,{},new Map([["2026-12-02",{CHECKINOUTS:rows.slice(0,4)}]]));expect(result.month.TYPE_COUNTS).toBe(121);expect(result.issues).toEqual([]);
  const uncertain=evaluateTemplateFormulas(formulas,[{date:"2026-12-02",source:null}],["2026-12-02"],undefined,{},data.get("e"));expect(uncertain.month.TYPE_COUNTS).toBeNull();expect(uncertain.issues.join(" ")).toContain("TYPE");
+});
+
+it("counts approved non-penalty ranges as zero and sums recorded flags independently of pay",async()=>{
+ const date="2026-12-01";
+ const payloads=[{kind:"personal"},{kind:"company"},{kind:"company",hasPenalty:true},{kind:"personal",hasPenalty:false}];
+ const request={findMany:jest.fn().mockResolvedValue(payloads.map(payload=>({requesterId:"e",type:"absence",payload:{...payload,ranges:[{date,minutes:30}]}})))};
+ const data=await loadTemplateExtraSources({request} as never,["e"],date,date,date,"Asia/Ho_Chi_Minh",new Set(["MEETINGS"]));
+ const rows=compileTemplateFormulas([{scope:"MONTH",kind:"column",key:"TEST_FLAGS",label:"QA",expression:"SUM(MEETINGS!HAS_PENALTY)*10000+COUNT(MEETINGS!HAS_PENALTY)*100",result:"number",personal:false,company:true,description:""}]);
+ const report=evaluateTemplateFormulas(rows,[{date,source:null}],[date],undefined,{},data.get("e"));
+ expect(report.issues).toEqual([]);
+ expect(report.month.TEST_FLAGS).toEqual(10400);
 });

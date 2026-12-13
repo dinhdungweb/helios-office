@@ -1,4 +1,4 @@
-import {AttendanceTemplateService} from "./attendance-template.service";
+import {AttendanceTemplateService,readTemplateCells} from "./attendance-template.service";
 import type {AuthenticatedUser} from "../auth/auth.types";
 import type {AttendanceTemplateDto} from "./attendance-template.dto";
 jest.mock("./attendance-template-catalogs",()=>({loadTemplateCatalogs:jest.fn().mockResolvedValue({departments:[{id:"d",name:"QA"}],positions:[],jobTitles:[]})}));
@@ -338,4 +338,15 @@ describe("AT-26 HR filter access at options, save and detail",()=>{
    await expect(service.create(user,{...input,criteriaGroups:[{conditions:[{field:"hrBirthDate",operator:"empty",ids:[]}]}]} as never)).rejects.toThrow("quyền đọc nhân sự");
   }
  });
+});
+
+it("reads legacy constants and standards without rewriting storage or changing literal-mode templates",()=>{
+ const original={literalCells:false,formulaRows:[{kind:"constant",expression:"2+3"},{kind:"constant",expression:"=4"},{kind:"column",expression:"1+1"}],standardRules:[{mode:"custom",expression:"20+2"}]};
+ const normalized=readTemplateCells(original);
+ expect(normalized.formulaRows.map(row=>row.expression)).toEqual(["=2+3","=4","1+1"]);
+ expect(normalized.standardRules[0].expression).toBe("=20+2");
+ expect(original.formulaRows[0].expression).toBe("2+3");
+ expect(readTemplateCells(normalized)).toEqual(normalized);
+ const literal={...original,literalCells:true};
+ expect(readTemplateCells(literal)).toBe(literal);
 });

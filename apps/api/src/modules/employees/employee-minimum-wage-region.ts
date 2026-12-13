@@ -13,7 +13,8 @@ export async function lockEmployeeMinimumWageRegion(tx:Prisma.TransactionClient,
  // An editor's earlier read may be stale. Retaining an inactive region is allowed
  // only when it is still assigned to this employee at the time of the write.
  if(employeeId){
-  const rows=await tx.$queryRaw<{minimumWageRegionId:string|null}[]>`SELECT "minimumWageRegionId" FROM "Employee" WHERE "id"=${employeeId} FOR UPDATE`;
+  await tx.$queryRaw`SELECT "id" FROM "Employee" WHERE "id"=${employeeId} FOR UPDATE`;
+  const rows=await tx.$queryRaw<{minimumWageRegionId:string}[]>`SELECT "regionId" AS "minimumWageRegionId" FROM "EmployeeWageAssignment" WHERE "employeeId"=${employeeId}`;
   previous=rows[0]?.minimumWageRegionId;
  }
  await tx.$queryRaw`SELECT "id" FROM "EmployeeMinimumWageRegion" WHERE "id"=${id} FOR SHARE`;

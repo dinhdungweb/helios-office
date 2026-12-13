@@ -17,13 +17,20 @@ const date=(value:Date|null)=>value?.toISOString().slice(0,10)??null;
 // Select encrypted numbers only when that particular predicate requests them.
 export async function loadEmployeeBuiltinValues(prisma:PrismaService,pii:PiiCipherService,requested:EmployeeBuiltinFilterKey[],candidateIds?:string[],today=companyDay().toISOString().slice(0,10)):Promise<EmployeeBuiltinValues>{
  const keys=new Set(requested),has=(key:EmployeeBuiltinFilterKey)=>keys.has(key);
- const people=await prisma.employee.findMany({where:candidateIds?{id:{in:candidateIds}}:{},select:{id:true,taxCode:has("taxCode"),userAccountId:has("linkedAccount")}});
+ const people=await prisma.employee.findMany({where:candidateIds?{id:{in:candidateIds}}:{},select:{id:true,taxCode:has("taxCode"),userAccountId:has("linkedAccount"),
+  ...(has("legalEntity")?{legalEntity:true}:{}),
+  ...(has("signatureActive")||has("signatureCreated")||has("signatureIssuedOn")?{signatureState:true,signatureIssuedOn:has("signatureIssuedOn")}:{})}});
  const ids=people.map(person=>person.id),result:EmployeeBuiltinValues=new Map(ids.map(id=>[id,{}]));
  const add=(id:string,key:EmployeeBuiltinFilterKey,value:string|null|undefined)=>{
   if(!has(key)||value==null||!value.trim()||!result.has(id))return;
   const entry=result.get(id)!,values=entry[key]??[];if(!values.includes(value))values.push(value);entry[key]=values;
  };
  for(const person of people){
+  if(has("legalEntity"))add(person.id,"legalEntity",person.legalEntity?.trim());
+  const created=person.signatureState==="created"||person.signatureState==="active";
+  add(person.id,"signatureCreated",created?"1":"0");
+  add(person.id,"signatureActive",person.signatureState==="active"?"1":"0");
+  if(has("signatureIssuedOn")&&created)add(person.id,"signatureIssuedOn",date(person.signatureIssuedOn));
   if(has("taxCode")&&person.taxCode)add(person.id,"taxCode",pii.decrypt(person.taxCode,RECORD_PII_FIELDS.taxCode));
   if(has("linkedAccount"))add(person.id,"linkedAccount",person.userAccountId);
  }
@@ -39,7 +46,7 @@ export async function loadEmployeeBuiltinValues(prisma:PrismaService,pii:PiiCiph
   has("attachmentCount")?prisma.employeeDocument.groupBy({by:["employeeId"],where:{employeeId:{in:ids}},_count:{_all:true}}):[],
   imageFields.length?prisma.employeeDocument.findMany({where:{employeeId:{in:ids},fieldName:{in:imageFields}},select:{employeeId:true,fieldName:true}}):[],
   employeeProfileAuthors(prisma,ids,has("profileCreatedBy"),has("profileUpdatedBy")),
-  has("salaryEffectiveDate")?employeeSalaryEffectiveDates(prisma,ids,today):[],
+  has("salaryEffectiveDate")||has("positionSalary")?employeeSalaryEffectiveDates(prisma,ids,today,has("positionSalary")):[],
   has("certificateType")?prisma.employeeQualificationCertificateType.findMany({where:{qualification:{employeeId:{in:ids},kind:"certificate"}},select:{typeId:true,qualification:{select:{employeeId:true}}}}):[],
   has("probationExpiresOn")?employeeProbationExpiries(prisma,ids):[],
   has("plannedDepartureOn")?employeePlannedDepartureDates(prisma,ids,today):[],
@@ -75,7 +82,15 @@ export async function loadEmployeeBuiltinValues(prisma:PrismaService,pii:PiiCiph
  for(const row of certificates)add(row.qualification.employeeId,"certificateType",row.typeId);
  for(const row of departures)add(row.employeeId,"plannedDepartureOn",date(row.date));
  for(const row of probations)add(row.employeeId,"probationExpiresOn",date(row.endDate));
- for(const row of salaries)add(row.employeeId,"salaryEffectiveDate",date(row.effectiveFrom));
+ for(const row of salaries){
+  add(row.employeeId,"salaryEffectiveDate",date(row.effectiveFrom));
+  // Use the same effective salary components as the position-salary split.
+  // An absent salary is distinct from an explicit zero. Never include allowances.
+  if(has("positionSalary")&&row.lines?.length){
+   const total=row.lines.reduce((sum,line)=>sum+BigInt(pii.decryptAmount(line.amount,{table:"SalaryProfileLine",column:"amount"})),0n);
+   add(row.employeeId,"positionSalary",String(total));
+  }
+ }
  for(const row of education)add(row.employeeId,"educationInstitution",row.institution);
  for(const row of authors.creators)add(row.entityId,"profileCreatedBy",row.actorAccountId);
  for(const row of authors.updaters)add(row.entityId,"profileUpdatedBy",row.actorAccountId);

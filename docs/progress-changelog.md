@@ -1,3 +1,7 @@
+## 13/12/2026 — AT-26, AT-27, AT-36, kiểm tra trước phát hành
+
+Đã kiểm tra trên Chrome cùng hồ sơ Trial và Helios QA. Mẫu nhân sự có đủ 100 lựa chọn trên dữ liệu thử, lọc kết hợp 3 → 2 → 1 → 0, kiểm tra cả phân quyền lương, mã hóa và công thức. AT-36 đạt phạm vi danh mục. AT-26 và AT-27 còn các giới hạn đối chứng ghi trong [báo cáo](test-reports/2026-12-13-attendance-release.md). Đã kiểm tra nâng cấp từ 44644e3 trên DB sạch, 17 migration, diff rỗng. QA hiện dùng web 3184 qua 3183 và API 4192 với DB helios_at262736_expand_1312, không dùng lại API 4182 với schema thử cũ. Quy trình phát hành qua main và bộ kiểm tra trên VPS160.
+
 ## 13/12/2026 — AT-36, AT-57, AT-27, AT-26 và HR-35
 
 Bản mã 2d009d5 trên nhánh codex/AT-26-27-36-completion đã kiểm tra trên Chrome và DB QA. Đã chạy lại ba chế độ qua đêm, nghỉ giữa giờ, hai ca liên tiếp và chốt/mở chốt. Đã khôi phục cấu hình QA. Đối chiếu chỉ đọc 789 bản ghi cấu hình, lịch sử và kỳ chốt không cần chuyển đổi thêm. Chưa triển khai 16 migration lên production.

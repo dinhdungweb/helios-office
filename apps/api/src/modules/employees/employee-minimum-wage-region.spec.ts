@@ -14,13 +14,13 @@ it("checks the catalog under a shared row lock so an in-flight archive cannot ra
  await lockEmployeeMinimumWageRegion(tx as never,"r");expect(tx.$queryRaw).toHaveBeenCalledTimes(1);expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(tx.employeeMinimumWageRegion.findUnique.mock.invocationCallOrder[0]);
 });
 it("rejects reassigning an inactive region when another editor has already moved the employee away",async()=>{
- const tx={$queryRaw:jest.fn().mockResolvedValueOnce([{minimumWageRegionId:"new-region"}]).mockResolvedValue([]),employeeMinimumWageRegion:{findUnique:jest.fn().mockResolvedValue({id:"old-region",active:false})}};
+ const tx={$queryRaw:jest.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([{minimumWageRegionId:"new-region"}]).mockResolvedValue([]),employeeMinimumWageRegion:{findUnique:jest.fn().mockResolvedValue({id:"old-region",active:false})}};
  await expect(lockEmployeeMinimumWageRegion(tx as never,"old-region","old-region","employee")).rejects.toThrow("không còn hoạt động");
- expect(tx.$queryRaw).toHaveBeenCalledTimes(2);
+ expect(tx.$queryRaw).toHaveBeenCalledTimes(3);
  expect(tx.$queryRaw.mock.calls[0][0].join("?")).toContain('FROM "Employee" WHERE "id"=? FOR UPDATE');
 });
 it("allows retaining an inactive region only when the locked employee row still references it",async()=>{
- const tx={$queryRaw:jest.fn().mockResolvedValueOnce([{minimumWageRegionId:"r"}]).mockResolvedValue([]),employeeMinimumWageRegion:{findUnique:jest.fn().mockResolvedValue({id:"r",active:false})}};
+ const tx={$queryRaw:jest.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([{minimumWageRegionId:"r"}]).mockResolvedValue([]),employeeMinimumWageRegion:{findUnique:jest.fn().mockResolvedValue({id:"r",active:false})}};
  await expect(lockEmployeeMinimumWageRegion(tx as never,"r","stale-previous","employee")).resolves.toBeUndefined();
- expect(tx.$queryRaw).toHaveBeenCalledTimes(2);
+ expect(tx.$queryRaw).toHaveBeenCalledTimes(3);
 });

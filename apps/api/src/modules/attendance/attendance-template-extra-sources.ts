@@ -9,6 +9,15 @@ const object=(value:unknown):Record<string,unknown>=>value&&typeof value==="obje
 const str=(value:unknown)=>typeof value==="string"?value:null;
 const num=(value:unknown)=>typeof value==="number"&&Number.isFinite(value)?value:null;
 
+// Both built-in approved reasons on Trial have a counted zero, independently
+// of payment. A recorded penalty flag takes precedence, never the reason text.
+function templateAbsencePenalty(payload:Record<string,unknown>){
+ const value=payload.hasPenalty;
+ if(value===true||value===1)return 1;
+ if(value===false||value===0)return 0;
+ return value===undefined&&(payload.kind==="personal"||payload.kind==="company")?0:null;
+}
+
 // Only scoped, approved record dates or actual punch times. No free-text reason, money, GPS, IP,
 // photo or biometric data is returned. One row per approved absence range/trip working day/punch.
 export async function loadTemplateExtraSources(prisma:PrismaService,ids:string[],from:string,to:string,today:string,timezone:string,scopes:Set<string>,windows?:TemplateRequestWindows,missionCredits?:TemplateMissionCredits){
@@ -34,7 +43,7 @@ export async function loadTemplateExtraSources(prisma:PrismaService,ids:string[]
       const r=object(raw),date=str(r.date),minutes=num(r.minutes);
       if(date){
         const start=str(r.fromTime),end=str(r.toTime);
-        add(request.requesterId,date,"MEETINGS",{START:start,END:end,TIME_START:start?date+" "+start+":00":null,TIME_END:end?date+" "+end+":00":null,APPROVED_MINUTE:minutes,APPROVED_HOUR:minutes===null?null:minutes/60,OFF_HOUR:templateAbsenceHours(windows,request.requesterId,date,start,end,timezone),HAS_SALARY:p.kind==="company"?1:p.kind==="personal"?0:null});
+        add(request.requesterId,date,"MEETINGS",{START:start,END:end,TIME_START:start?date+" "+start+":00":null,TIME_END:end?date+" "+end+":00":null,APPROVED_MINUTE:minutes,APPROVED_HOUR:minutes===null?null:minutes/60,OFF_HOUR:templateAbsenceHours(windows,request.requesterId,date,start,end,timezone),HAS_PENALTY:templateAbsencePenalty(p),HAS_SALARY:p.kind==="company"?1:p.kind==="personal"?0:null});
       }
     }
     if(request.type==="business_trip"&&Array.isArray(p.days)){

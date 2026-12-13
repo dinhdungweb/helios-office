@@ -1,5 +1,5 @@
 import {BadRequestException,ConflictException,ForbiddenException,Injectable,Logger,NotFoundException} from "@nestjs/common";
-import {Prisma,type EmployeeEmploymentStatus} from "@prisma/client";
+import {Prisma} from "@prisma/client";
 import {AuditService} from "../../common/audit/audit.service";
 import {DataScopeService} from "../../common/data-scope/data-scope.service";
 import {PrismaService} from "../../common/prisma/prisma.service";
@@ -7,7 +7,7 @@ import type {AuthenticatedUser} from "../auth/auth.types";
 import {KeycloakAdminService} from "../auth/keycloak-admin.service";
 import {companyDay} from "../approvals/engine/company-day";
 import {EMPLOYEE_DIRECTORY_KEYS,EMPLOYEE_MANAGE_KEYS} from "./employee-permissions";
-import {EMPLOYMENT_STATUS_LABELS,TEMPORARY_EMPLOYMENT_STATUSES,employmentDate,legacyEmploymentStatus,resolveEmploymentTimeline} from "./employee-employment-timeline";
+import {type EmployeeEmploymentStatus,employmentStatusFromDb,EMPLOYMENT_STATUS_LABELS,TEMPORARY_EMPLOYMENT_STATUSES,employmentDate,legacyEmploymentStatus,resolveEmploymentTimeline} from "./employee-employment-timeline";
 import {employmentReasonHistoryWhere,employmentReasonChangedFields,type ReasonHistoryQuery} from "./employment-reason-history";
 import {cleanTemplateNote} from "../attendance/attendance-template-note";
 export type EmploymentWrite={version:number;status:EmployeeEmploymentStatus;startsOn:string;endsOn?:string|null;reasonId?:string|null;handoverStatus?:string|null;blockAccount?:boolean};
@@ -30,7 +30,7 @@ export class EmployeeEmploymentService{
  async read(user:AuthenticatedUser,id:string){
   await this.access(user,id);const person=await this.prisma.employee.findUniqueOrThrow({where:{id},include:timelineInclude});
   const current=resolveEmploymentTimeline({...person,baseStatus:person.employmentState?.baseStatus,events:person.employmentEvents},employmentDate(companyDay()));
-  return {version:person.employmentState?.version??0,current,canManage:await this.manageable(user,id),accountClosed:person.userAccount?.accountStatus==="closed",statuses:Object.entries(EMPLOYMENT_STATUS_LABELS).map(([value,label])=>({value,label,temporary:TEMPORARY_EMPLOYMENT_STATUSES.has(value as EmployeeEmploymentStatus)})),reasons:(await this.reasons(user)).items,events:person.employmentEvents.map(row=>({id:row.id,status:row.status,label:EMPLOYMENT_STATUS_LABELS[row.status],startsOn:employmentDate(row.startsOn),endsOn:row.endsOn?employmentDate(row.endsOn):null,reasonId:row.reasonId,reasonName:row.reason?.name??null,handoverStatus:row.handoverStatus,blockAccount:row.blockAccount,createdAt:row.createdAt,cancelledAt:row.cancelledAt}))};
+  return {version:person.employmentState?.version??0,current,canManage:await this.manageable(user,id),accountClosed:person.userAccount?.accountStatus==="closed",statuses:Object.entries(EMPLOYMENT_STATUS_LABELS).map(([value,label])=>({value,label,temporary:TEMPORARY_EMPLOYMENT_STATUSES.has(value as EmployeeEmploymentStatus)})),reasons:(await this.reasons(user)).items,events:person.employmentEvents.map(row=>({id:row.id,status:row.status,label:EMPLOYMENT_STATUS_LABELS[employmentStatusFromDb(row.status)],startsOn:employmentDate(row.startsOn),endsOn:row.endsOn?employmentDate(row.endsOn):null,reasonId:row.reasonId,reasonName:row.reason?.name??null,handoverStatus:row.handoverStatus,blockAccount:row.blockAccount,createdAt:row.createdAt,cancelledAt:row.cancelledAt}))};
  }
  async create(user:AuthenticatedUser,id:string,dto:EmploymentWrite){
   await this.access(user,id,true);
@@ -47,7 +47,7 @@ export class EmployeeEmploymentService{
    if(dto.reasonId&&!await tx.employeeEmploymentReason.findFirst({where:{id:dto.reasonId,active:true}}))throw new BadRequestException("Lý do nghỉ không tồn tại hoặc đã ngừng sử dụng.");
    const row=await tx.employeeEmploymentEvent.create({data:{employeeId:id,status:dto.status,startsOn:isoDay(dto.startsOn),endsOn:dto.endsOn?isoDay(dto.endsOn):null,reasonId:dto.reasonId??null,handoverStatus:dto.handoverStatus??null,blockAccount:dto.blockAccount??false,createdById:user.account!.id}});
    const state=await tx.employeeEmploymentState.upsert({where:{employeeId:id},create:{employeeId:id,baseStatus:person.status},update:{version:{increment:1}}});
-   await tx.employeeWorkHistory.create({data:{employeeId:id,kind:"manual",effectiveDate:row.startsOn,title:EMPLOYMENT_STATUS_LABELS[row.status],sourceType:"profile",sourceId:row.id,createdById:user.account!.id,after:{employmentEventId:row.id,status:row.status,startsOn:dto.startsOn,endsOn:dto.endsOn??null,reasonId:row.reasonId,handoverStatus:row.handoverStatus}}});
+   await tx.employeeWorkHistory.create({data:{employeeId:id,kind:"manual",effectiveDate:row.startsOn,title:EMPLOYMENT_STATUS_LABELS[employmentStatusFromDb(row.status)],sourceType:"profile",sourceId:row.id,createdById:user.account!.id,after:{employmentEventId:row.id,status:row.status,startsOn:dto.startsOn,endsOn:dto.endsOn??null,reasonId:row.reasonId,handoverStatus:row.handoverStatus}}});
    await this.log(tx,user,"create",id,{eventId:row.id,status:row.status,startsOn:dto.startsOn,endsOn:dto.endsOn??null,reasonId:row.reasonId,blockAccount:row.blockAccount,version:state.version});
    await this.applyLocked(tx,id);return {id:row.id,version:state.version};
   });

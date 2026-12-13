@@ -70,7 +70,7 @@ export class MinimumWageRegionsService{
    const before=await tx.employeeMinimumWageRegion.findUnique({where:{id}});
    if(!before)throw new NotFoundException("Không tìm thấy vùng lương.");
    if(before.version!==version)throw new ConflictException("Vùng lương đã thay đổi. Tải lại trước khi xóa.");
-   if(await tx.employee.count({where:{minimumWageRegionId:id}}))throw new ConflictException("Vùng lương đang gắn với hồ sơ nhân sự. Bỏ chọn vùng trong các hồ sơ trước khi xóa.");
+   if(await tx.employee.count({where:{wageAssignment:{regionId:id}}}))throw new ConflictException("Vùng lương đang gắn với hồ sơ nhân sự. Bỏ chọn vùng trong các hồ sơ trước khi xóa.");
    await tx.employeeMinimumWageRegion.delete({where:{id,version}});
    await tx.auditLog.create({data:{...this.audit.contextFields(),actorId:user.account!.employeeId??null,action:"minimum_wage_region.delete",entityType:"EmployeeMinimumWageRegion",entityId:id,beforeValue:{name:before.name,amount:before.amount.toString(),active:before.active,version:before.version}}});
    return {id};

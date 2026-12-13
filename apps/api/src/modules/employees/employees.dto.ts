@@ -100,6 +100,18 @@ export class AttachEmployeeDocumentDto {
   fieldName!: string;
 }
 
+export class EmployeeSignatureMetadataDto {
+  @ApiProperty({ enum: ["created", "active"] })
+  @IsIn(["created", "active"])
+  state!: "created" | "active";
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsDateString({ strict: true })
+  issuedOn?: string | null;
+}
+
 export class CreateEmployeeDto {
   @ApiProperty({ example: "HL-006" })
   @IsString()
@@ -201,6 +213,19 @@ export class CreateEmployeeDto {
   @ValidateIf((_object, value) => value !== undefined)
   @IsBoolean()
   isDigitalContract?: boolean;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  legalEntity?: string | null;
+
+  @ApiPropertyOptional({ type: EmployeeSignatureMetadataDto, nullable: true, description: "Thông tin chữ ký số phục vụ lọc hồ sơ. Gửi null để xóa thông tin." })
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => EmployeeSignatureMetadataDto)
+  signatureMetadata?: EmployeeSignatureMetadataDto | null;
 
   @ApiPropertyOptional({ type: "object", additionalProperties: true })
   @IsOptional()
@@ -358,6 +383,19 @@ export class UpdateEmployeeDto {
   @ValidateIf((_object, value) => value !== undefined)
   @IsBoolean()
   isDigitalContract?: boolean;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  legalEntity?: string | null;
+
+  @ApiPropertyOptional({ type: EmployeeSignatureMetadataDto, nullable: true, description: "Thông tin chữ ký số phục vụ lọc hồ sơ. Gửi null để xóa thông tin." })
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => EmployeeSignatureMetadataDto)
+  signatureMetadata?: EmployeeSignatureMetadataDto | null;
 
   @ApiPropertyOptional({ type: "object", additionalProperties: true })
   @IsOptional()

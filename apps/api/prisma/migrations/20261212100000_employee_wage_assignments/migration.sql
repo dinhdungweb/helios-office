@@ -11,6 +11,8 @@ CREATE TABLE "EmployeeMinimumWageRegion" (
   CONSTRAINT "EmployeeMinimumWageRegion_amount_check" CHECK ("amount" >= 0)
 );
 CREATE UNIQUE INDEX "EmployeeMinimumWageRegion_name_key" ON "EmployeeMinimumWageRegion"("name");
-ALTER TABLE "Employee" ADD COLUMN "minimumWageRegionId" TEXT;
-CREATE INDEX "Employee_minimumWageRegionId_idx" ON "Employee"("minimumWageRegionId");
-ALTER TABLE "Employee" ADD CONSTRAINT "Employee_minimumWageRegionId_fkey" FOREIGN KEY ("minimumWageRegionId") REFERENCES "EmployeeMinimumWageRegion"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+CREATE TABLE "EmployeeWageAssignment" (
+  "employeeId" TEXT PRIMARY KEY REFERENCES "Employee"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  "regionId" TEXT NOT NULL REFERENCES "EmployeeMinimumWageRegion"("id") ON DELETE RESTRICT ON UPDATE CASCADE
+);
+CREATE INDEX "EmployeeWageAssignment_regionId_idx" ON "EmployeeWageAssignment"("regionId");

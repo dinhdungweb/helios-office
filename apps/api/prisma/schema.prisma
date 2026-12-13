@@ -348,10 +348,13 @@ model Employee {
   socialInsuranceNumber     String?
   socialInsuranceLast4      String?
   socialInsuranceIndex      String?                      @unique
-  minimumWageRegionId       String?
+  wageAssignment            EmployeeWageAssignment?
   // Trial is_econtract: profile flag, not a signing credential or certificate.
-  isDigitalContract         Boolean                     @default(false)
-  minimumWageRegion         EmployeeMinimumWageRegion? @relation(fields: [minimumWageRegionId], references: [id], onDelete: Restrict)
+  isDigitalContract         Boolean?
+  legalEntity               String?
+  // HR metadata only. No keys, credentials or authority to sign.
+  signatureState            String?
+  signatureIssuedOn         DateTime?                   @db.Date
   profileData               Json?
   userAccountId             String?                      @unique
   departmentId              String
@@ -411,7 +414,6 @@ model Employee {
 
   @@index([positionId])
   @@index([jobTitleId])
-  @@index([minimumWageRegionId])
 }
 
 enum EmployeeRewardForm {
@@ -2533,6 +2535,7 @@ model AttendanceTemplate {
   viewerRules Json @default("[]")
   includeSecondary Boolean @default(false)
   calculationFrom String?
+  literalCells Boolean @default(false)
   formulaRows Json @default("[]")
   standardRules Json @default("[]")
   criteriaGroups Json @default("[]")
@@ -2690,17 +2693,6 @@ model EmployeeLabelSelection {
 }
 
 // HR-39: effective-date history, separate from formal termination of contracts.
-enum EmployeeEmploymentStatus {
-  WAITTING
-  WORKING
-  LEAVING
-  LEAVE_UNPAID
-  LEAVE_ARMY
-  LEAVE_STUDY
-  LEAVE_SICK
-  STOP_WORKING
-}
-
 model EmployeeEmploymentReason {
   id String @id @default(uuid())
   name String @unique
@@ -2728,7 +2720,7 @@ model EmployeeEmploymentState {
 model EmployeeEmploymentEvent {
   id String @id @default(uuid())
   employeeId String
-  status EmployeeEmploymentStatus
+  status String
   startsOn DateTime @db.Date
   endsOn DateTime? @db.Date
   reasonId String?
@@ -2758,5 +2750,14 @@ model EmployeeMinimumWageRegion {
   createdById String
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
-  employees   Employee[]
+  assignments EmployeeWageAssignment[]
+}
+
+model EmployeeWageAssignment {
+  employeeId String @id
+  regionId   String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  region     EmployeeMinimumWageRegion @relation(fields: [regionId], references: [id], onDelete: Restrict)
+
+  @@index([regionId])
 }

@@ -1,4 +1,3 @@
-CREATE TYPE "EmployeeEmploymentStatus" AS ENUM ('WAITTING','WORKING','LEAVING','LEAVE_UNPAID','LEAVE_ARMY','LEAVE_STUDY','LEAVE_SICK','STOP_WORKING');
 CREATE TABLE "EmployeeEmploymentReason" (
  "id" TEXT NOT NULL, "name" TEXT NOT NULL, "active" BOOLEAN NOT NULL DEFAULT true,
  "version" INTEGER NOT NULL DEFAULT 1, "createdById" TEXT NOT NULL,
@@ -13,7 +12,7 @@ CREATE TABLE "EmployeeEmploymentState" (
  CONSTRAINT "EmployeeEmploymentState_employeeId_fkey" FOREIGN KEY ("employeeId") REFERENCES "Employee"("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 CREATE TABLE "EmployeeEmploymentEvent" (
- "id" TEXT NOT NULL, "employeeId" TEXT NOT NULL, "status" "EmployeeEmploymentStatus" NOT NULL,
+ "id" TEXT NOT NULL, "employeeId" TEXT NOT NULL, "status" TEXT NOT NULL CHECK ("status" IN ('WAITTING','WORKING','LEAVING','LEAVE_UNPAID','LEAVE_ARMY','LEAVE_STUDY','LEAVE_SICK','STOP_WORKING')),
  "startsOn" DATE NOT NULL, "endsOn" DATE, "reasonId" TEXT, "handoverStatus" TEXT,
  "blockAccount" BOOLEAN NOT NULL DEFAULT false, "createdById" TEXT NOT NULL,
  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "cancelledAt" TIMESTAMP(3),

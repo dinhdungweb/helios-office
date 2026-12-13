@@ -23,12 +23,16 @@ const isFact=(field:string)=>(TEMPLATE_FACT_FIELDS as readonly string[]).include
 // intersected with the report/calculation's existing data scope.
 export async function loadTemplateFilterFacts(prisma:PrismaService,ids?:string[],today=companyDay().toISOString().slice(0,10),includeHr=false){
  const at=new Date(today),active={startsOn:{lte:at},OR:[{endsOn:null},{endsOn:{gte:at}}]};
- const people=await prisma.employee.findMany({where:ids?{id:{in:ids}}:{},select:{id:true,departmentId:true,status:true,...EMPLOYMENT_FACT_RELATIONS,startDate:true,officialStartDate:true,endDate:true,createdAt:true,updatedAt:true,profileData:includeHr,isDigitalContract:includeHr,minimumWageRegion:includeHr?{select:{id:true,name:true,amount:true}}:false,
+ const where=ids?{id:{in:ids}}:{};
+ const select={id:true,departmentId:true,status:true,...EMPLOYMENT_FACT_RELATIONS,startDate:true,officialStartDate:true,endDate:true,createdAt:true,updatedAt:true,profileData:includeHr,isDigitalContract:includeHr,
   userAccount:{select:{id:true,createdAt:true}},
   payrollSecondaryAssignments:{where:active,select:{department:{select:{id:true,name:true}}}},
   roleSalaries:{where:{kind:"concurrent",effectiveFrom:{lte:at},OR:[{effectiveTo:null},{effectiveTo:{gte:at}}]},select:{position:{select:{id:true,name:true}}}},
   contracts:{where:{status:"active",startDate:{lte:at},AND:[{OR:[{endDate:null},{endDate:{gte:at}}]},{OR:[{terminatedAt:null},{terminatedAt:{gte:at}}]}]},orderBy:[{startDate:"desc"},{createdAt:"desc"},{id:"asc"}],take:1,select:{type:true,contractTypeId:true,contractType:{select:{name:true}},workMode:true,workplaceId:true,appendices:{where:{effectiveFrom:{lte:at},OR:[{effectiveTo:null},{effectiveTo:{gte:at}}]},orderBy:{effectiveFrom:"asc"},select:{changes:true}}}}
- }});
+ } satisfies Prisma.EmployeeSelect;
+ const people=includeHr
+  ?await prisma.employee.findMany({where,select:{...select,wageAssignment:{select:{region:{select:{id:true,name:true,amount:true}}}}}})
+  :(await prisma.employee.findMany({where,select})).map(person=>({...person,wageAssignment:null}));
  const managedDepartments=await loadTemplateManagedDepartments(prisma,people.map(person=>person.departmentId));
  const current=people.map(person=>{
   const contract=person.contracts?.[0];let workplace=contract?.workplaceId??null,workMode=contract?.workMode??null;
@@ -44,9 +48,9 @@ export async function loadTemplateFilterFacts(prisma:PrismaService,ids?:string[]
   const tenureMonths=person.startDate?completedProfileMonths(person.startDate.toISOString().slice(0,10),today):null;
   const tenureYears=person.startDate?String(Math.round(Math.max(0,tenureMonths??0)/12*10)/10):null;
   const hr=includeHr?templateHrFilterValues(person.profileData,{today,startDate:person.startDate?.toISOString().slice(0,10)??null}):{values:{},labels:{}};
-  const region=person.minimumWageRegion;
+  const region=person.wageAssignment?.region;
   if(includeHr&&region){hr.values.hrMinimumWageRegion=[region.id];hr.values.hrMinimumWageAmount=region.amount.toString();hr.labels.hrMinimumWageRegion={[region.id]:region.name};}
-  if(includeHr){hr.values.hrDigitalContract=person.isDigitalContract?"1":"0";hr.labels.hrDigitalContract={"0":"Không","1":"Có"};}
+  if(includeHr){hr.values.hrDigitalContract=(person.isDigitalContract??(person.profileData as {isDigitalContract?:unknown}|null)?.isDigitalContract===true)?"1":"0";hr.labels.hrDigitalContract={"0":"Không","1":"Có"};}
   const calendar=(date:Date|null|undefined)=>date?.toISOString().slice(0,10)??null;
   const timestamp=(date:Date|undefined)=>date?localDate(date.getTime(),"Asia/Ho_Chi_Minh"):null;
   const facts:TemplateFilterFacts={values:{...hr.values,managedDepartment:managedDepartments.get(person.departmentId)?.ids??[],status:employmentFilterValues({...person,status:person.status??"active"},today),currentDate:today,startDate:calendar(person.startDate),workStartDate:calendar(person.startDate),officialStartDate:calendar(person.officialStartDate),endDate:calendar(person.endDate),createdAt:timestamp(person.createdAt),updatedAt:timestamp(person.updatedAt),tenureYears,secondaryDepartment:departments.map(row=>row.id),secondaryPosition:positions.map(row=>row.id),contractType:contract?.contractTypeId??contract?.type??null,contractName:contract?.contractTypeId??contract?.type??null,workMode,workplace,accountId:person.userAccount?.id??null,accountCreatedAt:person.userAccount?localDate(person.userAccount.createdAt.getTime(),"Asia/Ho_Chi_Minh"):null},labels:{...hr.labels,managedDepartment:managedDepartments.get(person.departmentId)?.labels??{},secondaryDepartment:Object.fromEntries(departments.map(row=>[row.id,row.name])),secondaryPosition:Object.fromEntries(positions.map(row=>[row.id,row.name])),contractType:contract?.contractType?.name??contract?.type??"",contractName:contract?.contractType?.name??contract?.type??"",workplace:workplace?workplaces.get(workplace)??workplace:""}};

@@ -29,6 +29,11 @@ export const EMPLOYEE_BUILTIN_FILTERS={
  linkedAccount:{name:"Tài khoản 1Office",type:"users"},
  probationExpiresOn:{name:"Ngày hết hạn thử việc",type:"date"},
  plannedDepartureOn:{name:"Ngày dự kiến nghỉ việc",type:"date"},
+ positionSalary:{name:"Lương vị trí",type:"money"},
+ legalEntity:{name:"Pháp nhân",type:"char"},
+ signatureActive:{name:"Trạng thái chữ ký số",type:"options"},
+ signatureIssuedOn:{name:"Ngày cấp chữ ký số",type:"date"},
+ signatureCreated:{name:"Chữ ký số",type:"options"},
  salaryEffectiveDate:{name:"Ngày điều chỉnh lương",type:"date"},
  profileCreatedBy:{name:"Người tạo",type:"users"},
  profileUpdatedBy:{name:"Người sửa.",type:"users"},
@@ -39,7 +44,10 @@ export const employeeBuiltinFilterKey=(ref:string):EmployeeBuiltinFilterKey|null
 export const isEmployeeBuiltinFilterRef=(ref:unknown):ref is string=>typeof ref==="string"&&employeeBuiltinFilterKey(ref)!==null;
 export const employeeBuiltinCatalog=(key:EmployeeBuiltinFilterKey)=>["options","country"].includes(EMPLOYEE_BUILTIN_FILTERS[key].type);
 export const employeeBuiltinPiiNumber=(key:EmployeeBuiltinFilterKey)=>["nationalId","passportNumber","taxCode","bankNumber"].includes(key);
-export const employeeBuiltinFixedOptions=(key:EmployeeBuiltinFilterKey)=>["nationalIdFrontImage","nationalIdBackImage"].includes(key)?[{value:"1",label:"Đã có",description:""},{value:"0",label:"Chưa có",description:""}]:null;
+export const employeeBuiltinFixedOptions=(key:EmployeeBuiltinFilterKey)=>
+ key==="signatureActive"?[{value:"0",label:"Chưa kích hoạt",description:""},{value:"1",label:"Kích hoạt",description:""}]:
+ key==="signatureCreated"?[{value:"0",label:"Chưa tạo",description:""},{value:"1",label:"Đã tạo",description:""}]:
+ ["nationalIdFrontImage","nationalIdBackImage"].includes(key)?[{value:"1",label:"Đã có",description:""},{value:"0",label:"Chưa có",description:""}]:null;
 export function employeeBuiltinOptionValue(key:EmployeeBuiltinFilterKey,value:string){
  if(key==="certificateType"||key==="labels"||key==="employmentLeaveReason"||employeeBuiltinFixedOptions(key))return value;
  return "b:"+createHash("sha256").update(key+"\0"+value).digest("hex");

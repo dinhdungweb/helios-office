@@ -1,12 +1,12 @@
 import type {Prisma,EmployeeStatus} from "@prisma/client";
 import type {PrismaService} from "../../common/prisma/prisma.service";
-import {resolveEmploymentTimeline,type EmploymentTimelineEvent,type EmploymentTimelinePerson} from "./employee-employment-timeline";
+import {resolveEmploymentTimeline,type EmploymentTimelinePerson} from "./employee-employment-timeline";
 export const EMPLOYMENT_FACT_RELATIONS={
  employmentState:{select:{baseStatus:true}},
  employmentEvents:{where:{cancelledAt:null},select:{id:true,status:true,startsOn:true,endsOn:true,reasonId:true,createdAt:true}},
  terminations:{where:{cancelledAt:null},select:{id:true,lastWorkingDate:true,createdAt:true}}
 } satisfies Prisma.EmployeeSelect;
-type EmploymentFactSource={startDate:Date;status:EmployeeStatus;employmentState?:{baseStatus:EmployeeStatus}|null;employmentEvents?:EmploymentTimelineEvent[];terminations?:EmploymentTimelinePerson["terminations"]};
+type EmploymentFactSource={startDate:Date;status:EmployeeStatus;employmentState?:{baseStatus:EmployeeStatus}|null;employmentEvents?:EmploymentTimelinePerson["events"];terminations?:EmploymentTimelinePerson["terminations"]};
 export function employmentSnapshot(person:EmploymentFactSource,today:string){return resolveEmploymentTimeline({...person,events:person.employmentEvents??[],baseStatus:person.employmentState?.baseStatus},today);}
 export function employmentFilterValues(person:EmploymentFactSource,today:string){
  const status=employmentSnapshot(person,today).status,legacy=status==="WORKING"?"active":status==="WAITTING"?"onboarding":status==="STOP_WORKING"?"resigned":null;

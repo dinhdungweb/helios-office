@@ -37,7 +37,7 @@ describe("region deletion",()=>{
  });
  it("locks the region and atomically audits exact money before deletion completes",async()=>{
   const {service,tx}=fixture();await expect(service.remove(admin,"r",2)).resolves.toEqual({id:"r"});
-  expect(tx.$queryRaw.mock.calls[1][0].join("")).toContain("FOR UPDATE");expect(tx.employee.count).toHaveBeenCalledWith({where:{minimumWageRegionId:"r"}});
+  expect(tx.$queryRaw.mock.calls[1][0].join("")).toContain("FOR UPDATE");expect(tx.employee.count).toHaveBeenCalledWith({where:{wageAssignment:{regionId:"r"}}});
   expect(tx.employeeMinimumWageRegion.delete).toHaveBeenCalledWith({where:{id:"r",version:2}});
   expect(tx.auditLog.create).toHaveBeenCalledWith({data:expect.objectContaining({action:"minimum_wage_region.delete",entityId:"r",beforeValue:{name:"QA",amount:"9007199254740993.25",active:true,version:2}})});
  });

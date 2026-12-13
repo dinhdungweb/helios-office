@@ -78,3 +78,40 @@ it("fails closed on corrupted requested ciphertext instead of reporting an empty
  const {prisma,read}=fixture();prisma.employee.findMany.mockResolvedValue([{id:"self",taxCode:"pii:v1:corrupt"}]);
  await expect(read(["taxCode"],["self"])).rejects.toThrow();
 });
+
+it("distinguishes absent, inactive and active signature records regardless of the contract flag",async()=>{
+ const {read,prisma}=fixture();
+ prisma.employee.findMany.mockResolvedValue([
+  {id:"missing",isDigitalContract:true,signatureState:null},
+  {id:"pending",signatureState:"created",signatureIssuedOn:null,legalEntity:" QA Legal "},
+  {id:"issued",signatureState:"active",signatureIssuedOn:new Date("2026-12-13"),isDigitalContract:false}
+ ]);
+ const facts=await read(["signatureCreated","signatureActive","signatureIssuedOn","legalEntity"]);
+ expect(facts.get("missing")).toEqual({signatureCreated:["0"],signatureActive:["0"]});
+ expect(facts.get("pending")).toEqual({signatureCreated:["1"],signatureActive:["0"],legalEntity:["QA Legal"]});
+ expect(facts.get("issued")).toEqual({signatureCreated:["1"],signatureActive:["1"],signatureIssuedOn:["2026-12-13"]});
+ const specs=employeeFieldFilterSpecs(employeeBuiltinFilterDefinitions());
+ for(const ref of ["builtin:signatureCreated","builtin:signatureActive"]){
+  const spec=specs.find(item=>item.ref===ref);
+  expect(spec?.definition.options.map(o=>o.value)).toEqual(["0","1"]);
+  expect(validEmployeeFieldFilter({field:"customField",operator:"in",ids:[ref,"2"]},spec)).toBe(false);
+ }
+});
+
+it("uses only salary components from the current period and distinguishes zero from no salary",async()=>{
+ const {prisma,pii,read}=fixture();
+ const encrypt=(v:string)=>({amount:pii.encrypt(v,{table:"SalaryProfileLine",column:"amount"})});
+ const findMany=jest.fn().mockResolvedValue([
+  {employeeId:"self",effectiveFrom:new Date("2026-12-01"),lines:[encrypt("125000"),encrypt("25000")]},
+  {employeeId:"self",effectiveFrom:new Date("2026-11-01"),lines:[encrypt("100000")]},
+  {employeeId:"zero",effectiveFrom:new Date("2026-11-01"),lines:[encrypt("0")]},
+  {employeeId:"empty",effectiveFrom:new Date("2026-11-01"),lines:[]}
+ ]);
+ prisma.employee.findMany.mockResolvedValue([{id:"self"},{id:"zero"},{id:"empty"}]);
+ Object.assign(prisma,{salaryProfile:{findMany}});
+ const facts=await read(["positionSalary"]);
+ expect(facts.get("self")).toEqual({positionSalary:["150000"]});
+ expect(facts.get("zero")).toEqual({positionSalary:["0"]});
+ expect(facts.get("empty")).toEqual({});
+ expect(findMany.mock.calls[0][0].select.lines).toEqual({where:{component:{kind:"salary"}},select:{amount:true}});
+});

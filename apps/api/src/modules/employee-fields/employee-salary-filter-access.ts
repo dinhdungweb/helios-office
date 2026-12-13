@@ -3,7 +3,7 @@ import type {AuthenticatedUser} from "../auth/auth.types";
 import {SALARY_VIEW_PERMISSIONS} from "../salary-profiles/salary-profiles.service";
 import {customConditionRef} from "./employee-field-filters";
 
-export const salaryBuiltinFilter=(ref:string)=>ref==="builtin:salaryEffectiveDate";
+export const salaryBuiltinFilter=(ref:string)=>ref==="builtin:salaryEffectiveDate"||ref==="builtin:positionSalary";
 export function usesSalaryFieldFilters(groups:unknown):boolean{
  return Array.isArray(groups)&&groups.some(group=>Array.isArray(group?.conditions)&&group.conditions.some((condition:{field:string;operator:string;ids:string[]})=>salaryBuiltinFilter(customConditionRef(condition)??"")));
 }

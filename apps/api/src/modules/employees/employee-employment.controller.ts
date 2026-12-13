@@ -1,13 +1,13 @@
 import {Body,Controller,Get,Param,Post,UseGuards} from "@nestjs/common";
-import {IsBoolean,IsEnum,IsIn,IsInt,IsOptional,IsString,IsUUID,Matches,MaxLength,Min,MinLength} from "class-validator";
-import {EmployeeEmploymentStatus} from "@prisma/client";
+import {IsBoolean,IsIn,IsInt,IsOptional,IsString,IsUUID,Matches,MaxLength,Min,MinLength} from "class-validator";
+import {EMPLOYMENT_STATUS_LABELS,type EmployeeEmploymentStatus} from "./employee-employment-timeline";
 import {CurrentUser} from "../auth/current-user.decorator";
 import type {AuthenticatedUser} from "../auth/auth.types";
 import {JwtAuthGuard} from "../auth/jwt-auth.guard";
 import {EmployeeEmploymentService} from "./employee-employment.service";
 class EmploymentWriteDto{
  @IsInt() @Min(0) version!:number;
- @IsEnum(EmployeeEmploymentStatus) status!:EmployeeEmploymentStatus;
+ @IsIn(Object.keys(EMPLOYMENT_STATUS_LABELS)) status!:EmployeeEmploymentStatus;
  @IsString() @Matches(/^\d{4}-\d{2}-\d{2}$/) startsOn!:string;
  @IsOptional() @IsString() @Matches(/^\d{4}-\d{2}-\d{2}$/) endsOn?:string|null;
  @IsOptional() @IsUUID("4") reasonId?:string|null;

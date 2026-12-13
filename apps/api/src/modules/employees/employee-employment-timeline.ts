@@ -1,10 +1,15 @@
-import type {EmployeeEmploymentStatus,EmployeeStatus} from "@prisma/client";
+import type {EmployeeStatus} from "@prisma/client";
 export const EMPLOYMENT_STATUS_LABELS={
  WAITTING:"Chờ nhận việc",WORKING:"Đang làm việc",LEAVING:"Nghỉ thai sản",LEAVE_UNPAID:"Nghỉ không lương dài hạn",LEAVE_ARMY:"Nghỉ đi nghĩa vụ quân sự",LEAVE_STUDY:"Nghỉ đi học",LEAVE_SICK:"Nghỉ ốm đau",STOP_WORKING:"Nghỉ việc"
-} satisfies Record<EmployeeEmploymentStatus,string>;
+} as const;
+export type EmployeeEmploymentStatus=keyof typeof EMPLOYMENT_STATUS_LABELS;
+export function employmentStatusFromDb(status:string):EmployeeEmploymentStatus{
+ if(!Object.hasOwn(EMPLOYMENT_STATUS_LABELS,status))throw new Error("Invalid employment status");
+ return status as EmployeeEmploymentStatus;
+}
 export const TEMPORARY_EMPLOYMENT_STATUSES=new Set<EmployeeEmploymentStatus>(["LEAVING","LEAVE_UNPAID","LEAVE_ARMY","LEAVE_STUDY","LEAVE_SICK"]);
 export type EmploymentTimelineEvent={id:string;status:EmployeeEmploymentStatus;startsOn:Date|string;endsOn?:Date|string|null;reasonId?:string|null;createdAt:Date|string;cancelledAt?:Date|string|null;virtual?:boolean};
-export type EmploymentTimelinePerson={startDate:Date|string;status:EmployeeStatus;baseStatus?:EmployeeStatus;events:EmploymentTimelineEvent[];terminations?:{id:string;lastWorkingDate:Date|string;createdAt:Date|string;cancelledAt?:Date|string|null}[]};
+export type EmploymentTimelinePerson={startDate:Date|string;status:EmployeeStatus;baseStatus?:EmployeeStatus;events:(Omit<EmploymentTimelineEvent,"status">&{status:string})[];terminations?:{id:string;lastWorkingDate:Date|string;createdAt:Date|string;cancelledAt?:Date|string|null}[]};
 export const employmentDate=(value:Date|string)=>value instanceof Date?value.toISOString().slice(0,10):value.slice(0,10);
 const nextDay=(date:string)=>new Date(Date.parse(date+"T00:00:00Z")+86400000).toISOString().slice(0,10);
 export function legacyEmploymentStatus(status:EmployeeEmploymentStatus):EmployeeStatus{return status==="STOP_WORKING"?"resigned":status==="WAITTING"?"onboarding":"active";}
@@ -13,7 +18,7 @@ export function legacyEmploymentStatus(status:EmployeeEmploymentStatus):Employee
 // does not count as a past return, and a later explicit change supersedes a
 // previously scheduled automatic return. Account reopening is never inferred.
 export function resolveEmploymentTimeline(person:EmploymentTimelinePerson,today:string){
- const events:EmploymentTimelineEvent[]=person.events.filter(row=>!row.cancelledAt).map(row=>({...row,startsOn:employmentDate(row.startsOn),endsOn:row.endsOn?employmentDate(row.endsOn):null,virtual:false}));
+ const events:EmploymentTimelineEvent[]=person.events.filter(row=>!row.cancelledAt).map(row=>({...row,status:employmentStatusFromDb(row.status),startsOn:employmentDate(row.startsOn),endsOn:row.endsOn?employmentDate(row.endsOn):null,virtual:false}));
  for(const row of person.terminations??[])if(!row.cancelledAt)events.push({id:"termination:"+row.id,status:"STOP_WORKING",startsOn:nextDay(employmentDate(row.lastWorkingDate)),createdAt:row.createdAt,virtual:false});
  const explicit=[...events];
  for(const row of explicit){

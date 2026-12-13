@@ -115,11 +115,18 @@ it("uses whitelisted HR facts and limits self-service fact queries to the candid
 });
 
 it("resolves the configured minimum amount from the typed region rather than an ID or legacy JSON",async()=>{
- const prisma=fixture();prisma.employee.findMany.mockResolvedValue([{...person,minimumWageRegion:{id:"region-id",name:"QA Region",amount:{toString:()=>"9007199254740993.25"}},profileData:{minimumWageRegion:"forged-id",minimumWageAmount:"1"}}] as never);
+ const prisma=fixture();prisma.employee.findMany.mockResolvedValue([{...person,wageAssignment:{region:{id:"region-id",name:"QA Region",amount:{toString:()=>"9007199254740993.25"}}},profileData:{minimumWageRegion:"forged-id",minimumWageAmount:"1"}}] as never);
  const facts=(await loadTemplateFilterFacts(prisma as never,["e"],"2026-12-12",true)).get("e")!;
  expect(facts.values.hrMinimumWageRegion).toEqual(["region-id"]);expect(facts.values.hrMinimumWageAmount).toBe("9007199254740993.25");expect(facts.labels.hrMinimumWageRegion).toEqual({"region-id":"QA Region"});
- prisma.employee.findMany.mockResolvedValue([{...person,minimumWageRegion:null,profileData:{minimumWageRegion:"region-4",minimumWageAmount:"3700000"}}] as never);
+ prisma.employee.findMany.mockResolvedValue([{...person,wageAssignment:null,profileData:{minimumWageRegion:"region-4",minimumWageAmount:"3700000"}}] as never);
  expect((await loadTemplateFilterFacts(prisma as never,["e"],"2026-12-12",true)).get("e")!.values.hrMinimumWageAmount).toBeNull();
  expect((await loadTemplateFilterFacts(prisma as never,["e"],"2026-12-12",false)).get("e")!.values.hrMinimumWageAmount).toBeUndefined();
- expect(prisma.employee.findMany).toHaveBeenLastCalledWith(expect.objectContaining({select:expect.objectContaining({minimumWageRegion:false})}));
+ expect(prisma.employee.findMany.mock.calls.at(-1)?.[0].select).not.toHaveProperty("wageAssignment");
+});
+
+it("respects legacy boolean contract flags only for rows without an explicit override",async()=>{
+ const prisma=fixture();
+ prisma.employee.findMany.mockResolvedValue([true,"true",1,false].map((flag,i)=>({...person,id:String(i),isDigitalContract:null,profileData:{isDigitalContract:flag}})) as never);
+ const facts=await loadTemplateFilterFacts(prisma as never,undefined,"2026-12-13",true);
+ expect([...facts.values()].map(row=>row.values.hrDigitalContract)).toEqual(["1","0","0","0"]);
 });
