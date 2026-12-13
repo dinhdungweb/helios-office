@@ -28,3 +28,12 @@ test('monthly source order and salary examples are scoped to the Trial month dic
  assert.equal(keywordDocumentation(ordered.at(-1),'MONTH').description,'Trả lại số tiền của lương p2');
  assert.equal(keywordDocumentation(ordered[0],'MONTH').defaultValue,undefined);
 });
+test('Trial 560 displays zero for month totals without overwriting engine formulas',()=>{
+ for(const [key,source] of [['TOTAL_WORKHOUR','DATES'],['TOTAL_WORKHOUR_SHIFT','SHIFTS']]){
+  const value='SUM('+source+'!WORKHOUR)';
+  const item={key,scopes:['MONTH'],defaults:{MONTH:value}};
+  assert.equal(keywordDocumentation(item,'MONTH').defaultValue,'0');
+  assert.equal(item.defaults.MONTH,value);
+ }
+ assert.equal(keywordDocumentation({key:'CONTRACT_HOUR'},'MONTH').example,'Y-m-d');
+});

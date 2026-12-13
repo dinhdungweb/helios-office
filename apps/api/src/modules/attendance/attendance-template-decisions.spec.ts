@@ -24,8 +24,8 @@ it("protects direct and qualified financial references, distinguishes zero from 
  const values=decisionValues(data,pii as never,new Set(decisionKeys));
  for(const key of decisionKeys)for(const prefix of ["","MONTH!"])
    expect(readsMonthKeys(compileTemplateFormulas([{...formula(key),expression:"="+prefix+key}]),salaryKeys)).toBe(true);
- expect(values(employeeId,date,"2026-12-31")).toEqual({BONUS_MONEY:600,PENALTY_MONEY:50,WELFARE_MONEY:10,PENALTY_DESC:"1. Ngày 01/12/2026, phạt 50, lý do QA"});
- expect(values(employeeId,"2026-12-02","2026-12-31")).toEqual({BONUS_MONEY:300,PENALTY_MONEY:0,WELFARE_MONEY:0,PENALTY_DESC:""});
+ expect(values(employeeId,date,"2026-12-31")).toEqual({BONUS_MONEY:600,PENALTY_MONEY:50,PENALTY_MONEY_DEPART:50,WELFARE_MONEY:10,PENALTY_DESC:"1. Ngày 01/12/2026, phạt 50, lý do QA"});
+ expect(values(employeeId,"2026-12-02","2026-12-31")).toEqual({BONUS_MONEY:300,PENALTY_MONEY:0,PENALTY_MONEY_DEPART:0,WELFARE_MONEY:0,PENALTY_DESC:""});
  const rows=compileTemplateFormulas(decisionKeys.map(formula));
  const result=evaluateTemplateFormulas(rows,[{date,source:null}],[date],undefined,values("other",date,date));
  expect(result.month).toMatchObject({QA_BONUS_MONEY:0,QA_PENALTY_MONEY:0,QA_WELFARE_MONEY:0});
@@ -48,6 +48,23 @@ it("Trial 560: a settled penalty does not carry over to payroll, and a payroll p
  const values=decisionValues({bonus:[],welfare:[],penalty:[settled,payroll]},cipher as never,new Set(decisionKeys));
  expect(values("qa",date,"2026-12-11")).toMatchObject({PENALTY_MONEY:null,PENALTY_DESC:""});
  expect(values("qa",date,"2026-12-12")).toMatchObject({PENALTY_MONEY:0,PENALTY_DESC:""});
- expect(values("qa",date,"2026-12-13")).toEqual({PENALTY_MONEY:23789,PENALTY_DESC:"1. Ngày 13/12/2026, phạt 23,789, lý do Đi muộn 2 phút",WELFARE_MONEY:0,BONUS_MONEY:0});
+ expect(values("qa",date,"2026-12-13")).toEqual({PENALTY_MONEY:23789,PENALTY_MONEY_DEPART:23789,PENALTY_DESC:"1. Ngày 13/12/2026, phạt 23,789, lý do Đi muộn 2 phút",WELFARE_MONEY:0,BONUS_MONEY:0});
  expect(cipher.decryptAmount).toHaveBeenCalledTimes(1);
+});
+
+it("Trial 560 keeps department penalties per employee, returns zero for a peer and respects segment boundaries",async()=>{
+ const key="PENALTY_MONEY_DEPART";
+ const requested=new Set([key]);
+ const findMany=jest.fn().mockResolvedValue([{...row,effectiveDate:new Date("2026-12-13"),compensation:"23789"}]);
+ const db={employeeDiscipline:{findMany},employeeReward:{findMany:async()=>[]},employeeWelfareGrant:{findMany:async()=>[]}} as never;
+ const facts=await decisionFacts(db,[employeeId,"peer"],date,"2026-12-31",requested);
+ expect(findMany.mock.calls[0][0].select).toMatchObject({compensation:true,penaltyName:false});
+ const values=decisionValues(facts,{decryptAmount:Number} as never,requested);
+ expect(values("peer",date,"2026-12-31")).toEqual({[key]:0});
+ expect(values(employeeId,date,"2026-12-12")).toEqual({[key]:0});
+ const inputs=values(employeeId,"2026-12-13","2026-12-31");
+ expect(inputs).toEqual({[key]:23789});
+ const formulas=compileTemplateFormulas([formula(key)]);
+ expect(readsMonthKeys(formulas,salaryKeys)).toBe(true);
+ expect(evaluateTemplateFormulas(formulas,[{date,source:null}],[date],undefined,inputs).month["QA_"+key]).toBe(23789);
 });

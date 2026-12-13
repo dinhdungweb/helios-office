@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import type { PiiCipherService } from "../../common/pii/pii-cipher.service";
 
-export const decisionKeys=["BONUS_MONEY","PENALTY_MONEY","WELFARE_MONEY","PENALTY_DESC"] as const;
+export const decisionKeys=["BONUS_MONEY","PENALTY_MONEY","WELFARE_MONEY","PENALTY_DESC","PENALTY_MONEY_DEPART"] as const;
 type DecisionKey=typeof decisionKeys[number];
 type Source=Pick<Prisma.TransactionClient,"employeeReward"|"employeeDiscipline"|"employeeWelfareGrant">;
 
@@ -15,7 +15,7 @@ export async function decisionFacts(client:Source,ids:string[],from:string,to:st
   const [bonus,penalty,welfare]=await Promise.all([
     client.employeeReward.findMany({where,orderBy:[...orderBy],select:{...select,payment:true,amount:keys.has("BONUS_MONEY")}}),
     client.employeeDiscipline.findMany({where,orderBy:[...orderBy],select:{...select,execution:true,
-      compensation:keys.has("PENALTY_MONEY")||keys.has("PENALTY_DESC"),penaltyName:keys.has("PENALTY_DESC")}}),
+      compensation:keys.has("PENALTY_MONEY")||keys.has("PENALTY_MONEY_DEPART")||keys.has("PENALTY_DESC"),penaltyName:keys.has("PENALTY_DESC")}}),
     client.employeeWelfareGrant.findMany({where,orderBy:[...orderBy],select:{...select,paymentMethod:true,amount:keys.has("WELFARE_MONEY")}})
   ]);
   return {bonus,penalty,welfare};
@@ -43,7 +43,11 @@ export function decisionValues(facts:Awaited<ReturnType<typeof decisionFacts>>,p
           (index+1)+". Ngày "+entry.date.split("-").reverse().join("/")+", phạt "+entry.amount!.toLocaleString("en-US")+", lý do "+entry.label
         ).join("\n");
       }else{
-        result[key]=entries.length?entries.reduce((sum,row)=>sum+(row.key===key?(row.amount??0):0),0):null;
+        // Trial 560: two peers in one department get 23,789 and 0.
+        // The segment dates apply to this person's penalties only.
+        const byUnit=key==="PENALTY_MONEY_DEPART";
+        const source=byUnit?"PENALTY_MONEY":key;
+        result[key]=entries.length||byUnit?entries.reduce((sum,row)=>sum+(row.key===source?(row.amount??0):0),0):null;
       }
     }
     return result;

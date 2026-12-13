@@ -1,3 +1,9 @@
+## 13/12/2026 — AT-27, đối chứng thêm trên Trial 560
+
+Sau khi đẩy 177152f, đăng nhập production có một lần 502 lúc 21:58:34. Bản web gM9pwOqTAcbPFBRFFlHb4 ổn định lúc 21:59:00, 21:59:13 và 21:59:25. DB, Redis và worker hoạt động, bốn API có xác thực trả 401 cho yêu cầu ẩn danh.
+
+Đã tạo thêm nhân sự thử 13156 và sáu khoảng tự động giới hạn tháng 12 cho ba hồ sơ QA. Thêm PENALTY_MONEY_DEPART theo từng người và FULL_CHECKINOUT khi các khoảng liền nhau phủ toàn kỳ. Đã ngừng mẫu 560. Kiểm tra Helios qua API QA gồm quyền lương, chốt, mở chốt và thay đổi quy tắc. Chrome cùng hồ sơ khớp 70 ô từ điển của 14 từ khóa, dùng dữ liệu API QA. Xem [biên bản 560](test-reports/2026-12-13-at26-at27-trial560.md) cho các phần còn thiếu.
+
 ## 13/12/2026 — AT-26 và AT-27, Trial 560
 
 Đối chiếu Chrome trên 560, đã ngừng mẫu sau thử nghiệm. Thêm lựa chọn quyền xem tương đối, giám sát và cặp phòng ban với vị trí ở Công → Danh sách. Thêm 12 từ khóa tháng. Hai quyết định thử trên 13155 phân biệt khoản đã nộp và trừ lương. Kết quả tiền phạt trống → 0 → 23.789 cùng lý do khớp API QA. Kiểm tra chốt, mở chốt, gỡ vị trí và giám sát. Chưa có người xem thứ hai cùng phòng trên Trial, dữ liệu lọc dương cho pháp nhân, lương vị trí, chữ ký, cờ phạt đơn vắng và nguồn tổng hợp liên phòng. Xem [biên bản 560](test-reports/2026-12-13-at26-at27-trial560.md).

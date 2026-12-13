@@ -1,3 +1,4 @@
+import {fullyAutomaticPeople,templateAutomaticRules} from "./attendance-template-automatic";
 import {decisionFacts,decisionValues} from "./attendance-template-decisions";
 import {employeeProbationExpiries} from "../employee-fields/employee-probation-expiry";
 import {sharedMembership} from "./attendance-template-relative-viewers";
@@ -346,10 +347,12 @@ export class AttendanceTemplateService {
       columns.includes("compensatoryUnits")||compensationNeeded?readOvertimePolicy(this.prisma):null,
       (columns.includes("workplace")||formulas.length>0)&&ids.length?this.prisma.contract.findMany({where:{employeeId:{in:ids},status:{in:["active","superseded","terminated"]},startDate:{lte:new Date(to)},AND:[{OR:[{endDate:null},{endDate:{gte:new Date(from)}}]},{OR:[{terminatedAt:null},{terminatedAt:{gte:new Date(from)}}]}]},select:{id:true,code:true,type:true,contractTypeId:true,contractType:{select:{name:true,durationMonths:true,isProbation:true}},workingHours:true,signedDate:true,workMode:true,employeeId:true,startDate:true,endDate:true,terminatedAt:true,workplaceId:true,appendices:{where:{effectiveFrom:{lte:new Date(to)}},select:{effectiveFrom:true,effectiveTo:true,changes:true},orderBy:{effectiveFrom:"desc"}}},orderBy:{startDate:"desc"}}):[]
     ]);
-    const [decisionRows,probationRows]=await Promise.all([
+    const [autoRules,decisionRows,probationRows]=await Promise.all([
+      monthKeys.has("FULL_CHECKINOUT")?templateAutomaticRules(this.prisma,ids,from,to):[],
       decisionFacts(this.prisma,ids,from,to,monthKeys),
       monthKeys.has("DATE_END_PROBATION")?employeeProbationExpiries(this.prisma,ids):[]
     ]);
+    const autoPeople=fullyAutomaticPeople(autoRules,from,to);
     const decisions=decisionValues(decisionRows,this.pii,monthKeys);
     const probationEnds=new Map(probationRows.map(row=>[row.employeeId,row.endDate?.toISOString().slice(0,10)??""]));
     const movements=(compensationNeeded||columns.includes("compensatoryUnits"))&&compPolicy&&ids.length?await loadCompensation(this.prisma,ids,compPolicy,from,to,timezone):null;
@@ -424,7 +427,7 @@ export class AttendanceTemplateService {
       const rowPath=templateDepartmentPath(rowDepartment.id,departments);
       const branch=[...rowPath].reverse().find(department=>department.permissionStructure==="branch");
       const company=rowPath.find(department=>department.permissionStructure==="company");
-      const orgValues={DEPARTMENT_MAIN:rowPath.at(-2)?.name??"",DATE_END_PROBATION:probationEnds.get(employee.id)??"",POSITION_ROOT_ID:employee.position?.id??"",POSITION_ROOT_TITLE:employee.position?.name??"",DEPARTMENT_ROOT_ID:employee.department.id,DEPARTMENT_ROOT_NAME:employee.department.name,DEPARTMENT_FULLNAME:rowPath.map(department=>department.name).join(" / "),BRANCH_ID:branch?.id??"",BRANCH_NAME:branch?.name??"",COMPANY_ID:company?.id??"",COMPANY_CODE:departments.find(department=>department.id===company?.id)?.code??"",COMPANY_NAME:company?.name??"",DEPART_BUSINESS:departments.find(department=>department.id===rowDepartment.id)?.businessUnit??"",...Object.fromEntries(Array.from({length:7},(_,index)=>["DEPARTMENT_DEEP"+index,rowPath[index]?.name??""]))};
+      const orgValues={FULL_CHECKINOUT:autoPeople.has(employee.id)?1:0,DEPARTMENT_MAIN:rowPath.at(-2)?.name??"",DATE_END_PROBATION:probationEnds.get(employee.id)??"",POSITION_ROOT_ID:employee.position?.id??"",POSITION_ROOT_TITLE:employee.position?.name??"",DEPARTMENT_ROOT_ID:employee.department.id,DEPARTMENT_ROOT_NAME:employee.department.name,DEPARTMENT_FULLNAME:rowPath.map(department=>department.name).join(" / "),BRANCH_ID:branch?.id??"",BRANCH_NAME:branch?.name??"",COMPANY_ID:company?.id??"",COMPANY_CODE:departments.find(department=>department.id===company?.id)?.code??"",COMPANY_NAME:company?.name??"",DEPART_BUSINESS:departments.find(department=>department.id===rowDepartment.id)?.businessUnit??"",...Object.fromEntries(Array.from({length:7},(_,index)=>["DEPARTMENT_DEEP"+index,rowPath[index]?.name??""]))};
       const comp = movements ? compensationPeriod(movements.get(employee.id) ?? [], segment?.from ?? from, segment?.to ?? to, today) : null;
       const calculated=evaluateTemplateFormulas(formulas,rowDates.map(date=>{
         const raw=date<=today?byDay.get(employee.id+":"+date):null;
