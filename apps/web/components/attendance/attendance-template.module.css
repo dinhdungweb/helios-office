@@ -51,7 +51,7 @@
 .standardHint{color:var(--color-text-secondary);font-size:13px;line-height:21px;margin:14px 0 20px}
 .formulaHeading~h3{margin-top:28px}
 .viewerRows{width:582px;max-width:calc(100vw - 134px)}.viewerLabels,.viewerRow{display:grid;grid-template-columns:minmax(0,1.486fr) minmax(0,1fr) 24px;gap:8px}
-.viewerLabels{font-size:12px;color:var(--color-text-secondary);margin-bottom:7px}.viewerRow{margin-bottom:10px;align-items:center}.conditions{display:grid;gap:20px}.conditions>div:last-child{max-width:100px}
+.viewerLabels{font-size:12px;color:var(--color-text-secondary);margin-bottom:7px}.viewerRow{margin-bottom:12px;align-items:center}.conditions{display:grid;gap:20px}.conditions>div:last-child{max-width:100px}
 .workspace .body .conditions label{display:grid;gap:7px}.workspace .body .viewerRows{margin-top:0}
 .listHeading,.listTools{display:flex;justify-content:space-between;align-items:center;gap:16px;background:var(--color-surface-muted);padding:0 18px;border-bottom:1px solid var(--color-border-subtle);flex-wrap:wrap}
 .listHeading{min-height:50px;padding-left:11px}.listHeading>div{max-width:100%;gap:19px}.listHeading nav{overflow-x:auto;white-space:nowrap;gap:20px}.listHeading [role=menu]{min-width:240px}.listHeading dialog:first-of-type{width:min(500px,calc(100vw - 32px))}
@@ -112,14 +112,13 @@
 .listTable th[hidden],.listTable td[hidden]{display:none!important}
 .paging>details{flex:0 0 auto}
 
-.viewerSearch{max-width:324px;margin-bottom:10px}.viewerSearch span{font-size:12px;color:var(--color-text-secondary)}.body .viewerSearch input{min-height:36px}
 
 .conditionBuilder{display:grid;width:100%;max-width:550px;min-width:0;grid-template-columns:minmax(0,1fr);gap:8px}
 .conditionBuilder>strong{color:var(--color-accent-primary);font-weight:600}
 .conditionGroup{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:16px;padding:0 0 8px}
 .conditionGroup+.conditionGroup{padding-top:12px;border-top:1px solid var(--color-border-subtle)}
 .conditionLine{display:grid;gap:6px;min-width:0}
-.conditionHeading{display:flex;align-items:center;gap:8px;min-width:0}
+.conditionHeading{display:flex;align-items:center;gap:2px;min-width:0}
 .conditionHeading>span{flex:0 0 auto;white-space:nowrap}
 .conditionHeading>div{width:134px;min-width:0;max-width:100%}
 .conditionHeading>button{margin-left:auto;min-width:32px;min-height:32px;padding:4px 8px}
@@ -147,7 +146,11 @@
 .filterDate :global(.form-date-button)>span,.filterDate :global(.form-date-button)>svg:last-child{display:none}
 .conditionRelativeDate{display:grid;grid-template-columns:minmax(0,3fr) minmax(48px,1fr) minmax(80px,2fr);gap:8px;align-items:start}
 .conditionDayOffset{position:relative;min-width:0}
-.conditionDayOffset input{width:100%;padding-right:40px}
+.body .conditionDayOffset input[type=number]{width:100%;padding-right:58px;appearance:textfield}
+.conditionDayOffset input::-webkit-inner-spin-button,.conditionDayOffset input::-webkit-outer-spin-button{appearance:none;margin:0}
+.dateOffsetCaption{position:relative;min-width:0}
+.dateOffsetCaption svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--color-text-secondary);pointer-events:none}
+.body .dateOffsetCaption input:disabled{padding-left:34px;color:var(--color-text-secondary);opacity:1}
 .conditionDayOffset span{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--color-text-secondary);pointer-events:none}
 .conditionLine>input{width:100%;min-height:48px}
 .conditionFieldPicker{position:relative}
@@ -167,11 +170,14 @@
 .rosterTable input:disabled{width:100%;height:48px;padding:0 10px;text-overflow:ellipsis;white-space:nowrap;color:var(--color-text-secondary);background:var(--color-surface-raised);opacity:1;border:1px solid var(--color-border-subtle);border-radius:var(--radius-sm)}
 .rosterTable td:last-child button{border:0;background:none;box-shadow:none;padding:0;min-width:30px;width:30px;font-size:20px;color:var(--color-text-secondary)}
 .rosterWrap>button{margin:0 0 4px 0}
-.conditionBuilder{gap:3px}
+.conditionBuilder{gap:0}
 .conditionGroup{gap:20px;padding-bottom:2px}
 .conditionLine{gap:10px}
 .conditionHeading>div{width:185px;flex:0 1 185px}
 .conditionHeading :global(.form-control){min-height:21px;height:21px;padding:0 7px;background:transparent;border-color:transparent;border-radius:4px;color:var(--color-text-secondary)}
+.conditionHeading :global(.form-control) svg{opacity:0}
+.conditionHeading :global(.form-control):is(:hover,:focus-visible,[aria-expanded=true]) svg{opacity:1}
+@media(hover:none){.conditionHeading :global(.form-control) svg{opacity:1}}
 .conditionHeading :global(.form-control):hover,.conditionHeading :global(.form-control):focus-visible{border-color:var(--color-border-subtle)}
 .conditionHeading>button{min-height:28px}
 .conditionActions{gap:5px;margin-top:3px}
@@ -211,3 +217,18 @@
 .conditionLine>textarea{width:100%;min-height:56px;height:56px;resize:vertical}
 @media(max-width:450px){.conditionOffsetPair{grid-template-columns:1fr}}
 .conditionHeading :global(.form-select-section){padding:8px 12px 4px;font-weight:600;color:var(--color-text-secondary);font-size:12px}
+.generalPanel{min-width:0;border:0;padding:0;margin:0}
+.viewerInput{position:relative}
+.body .viewerInput input{padding-right:38px;text-overflow:ellipsis}
+.viewerInput>svg,.viewerInput>button{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--color-text-secondary)}
+.viewerInput>svg{pointer-events:none}
+.viewerInput>button,.viewerQuery button,.viewerCategories button{font:inherit;background:none;border:0;cursor:pointer;padding:4px}
+.viewerInput>button{display:grid;place-items:center}
+.viewerRow>button{min-width:24px;padding:0}
+.viewerCategories,.viewerQuery{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--color-surface-muted);padding:6px 10px;font-size:12px;color:var(--color-text-secondary)}
+.viewerCategories{position:sticky;top:-6px}
+.viewerCategories button{border:1px solid var(--color-border-subtle);border-radius:var(--radius-lg,14px);padding:4px 12px;color:var(--color-text-tertiary)}
+.viewerCategories button[aria-pressed=true],.viewerCategories button:hover,.viewerQuery button{color:var(--color-accent-primary);border-color:currentColor}
+.viewerQuery{justify-content:space-between;overflow-wrap:anywhere}
+.viewerRows :focus-visible{outline:2px solid var(--color-accent-primary);outline-offset:1px}
+@media(max-width:700px){.viewerRows{width:100%;max-width:100%}}

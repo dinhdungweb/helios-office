@@ -16,7 +16,7 @@ export function AttendanceTemplateFormulas({value,onChange,keywords}:{value:Temp
   const targetsFor=(scope?:string)=>availableTargets.filter(target=>scope&&target.scopes.includes(scope));
   const rows=value.length?value:[{}];
   const change=(index:number,patch:TemplateFormulaDraft)=>onChange(rows.map((row,i)=>i===index?{...row,...patch}:row));
-  return <><details open className={css.formulaSection}><summary className={css.formulaHeading}><h3>Công thức chấm công</h3><Button variant="text" onClick={event=>{event.preventDefault();dictionaryOrigin.current=event.currentTarget;dictionary.current?.showModal();}}><ListBullets size={16} aria-hidden="true"/>Từ khóa</Button></summary><p className={css.fieldHelp}>Công thức tính theo từng ca, ngày hoặc tháng. Dùng Từ khóa để xem dữ liệu nguồn và công thức mặc định của từng bảng.</p>
+  return <><details open className={css.formulaSection}><summary className={css.formulaHeading}><h3>Công thức chấm công</h3><Button variant="text" onClick={event=>{event.preventDefault();dictionaryOrigin.current=event.currentTarget;dictionary.current?.showModal();}}><ListBullets size={16} aria-hidden="true"/>Từ khóa</Button></summary>
     <div className={css.formulaWrap}><table className={css.formulaRows}><thead><tr><th>Bảng</th><th>Thay đổi</th><th>Tên cột/ô</th><th>Từ khóa</th><th>Công thức/giá trị</th><th>Kết quả</th><th>Bảng công cá nhân</th><th>Bảng công</th><th>Tên hiển thị bảng công</th><th>Mô tả</th><th/></tr></thead><tbody>{rows.map((row,i)=>{
       const monthly=row.scope==="MONTH",rowTargets=targetsFor(row.scope);
       return <tr key={i}>

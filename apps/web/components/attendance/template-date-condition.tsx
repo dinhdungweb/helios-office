@@ -1,4 +1,5 @@
 "use client";
+import {CalendarBlank} from "@/lib/icons";
 import {dateConditionOptions,offsetCaptions} from "@/lib/attendance-condition-options";
 import {filterNeedsValue} from "@/lib/attendance-template-filters";
 import {TemplateFilterDate} from "./template-filter-date";
@@ -10,7 +11,7 @@ export function TemplateDateCondition({operator,label,values,set}:Props){
   const [start="",end=""]=values;
   if(Object.hasOwn(offsetCaptions,operator)){
     return <div className={css.conditionOffsetPair}>
-      <input className="form-control" aria-label={label} disabled value={offsetCaptions[operator]}/>
+      <div className={css.dateOffsetCaption}><CalendarBlank size={14} aria-hidden="true"/><input className="form-control" aria-label={label} disabled value={offsetCaptions[operator]}/></div>
       <label className={css.conditionDayOffset}>
         <input className="form-control" aria-label={label+" số ngày"} type="number" min={-36500} max={36500} step={1} value={start} onChange={e=>set([e.target.value])}/>
         <span aria-hidden="true">ngày</span>

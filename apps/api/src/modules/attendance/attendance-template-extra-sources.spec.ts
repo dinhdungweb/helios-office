@@ -65,3 +65,22 @@ it("matches MEETINGS!REASON by approved category, never by a private note or sup
  expect(report.issues).toEqual([]);
  expect(report.month.QA_REASONS).toEqual(40202);
 });
+
+it("uses the approved penalty on each range, then the legacy request flag, independently of pay",async()=>{
+ const date="2026-12-13";
+ const request={findMany:jest.fn().mockResolvedValue([
+   {requesterId:"e",type:"absence",payload:{hasPenalty:true,ranges:[
+     {date,kind:"personal",hasPenalty:false},{date,kind:"company",hasPenalty:1},{date,kind:"company"}]}},
+   {requesterId:"e",type:"absence",payload:{ranges:[{date,kind:"personal"},{date,kind:"company",hasPenalty:"yes"}]}}
+ ])};
+ const data=await loadTemplateExtraSources({request} as never,["e"],date,date,date,"Asia/Ho_Chi_Minh",new Set(["MEETINGS"]));
+ expect(data.get("e")?.get(date)?.MEETINGS?.map(r=>[r.HAS_PENALTY,r.HAS_SALARY])).toEqual([[0,0],[1,1],[1,1],[0,0],[null,1]]);
+ const rows=compileTemplateFormulas([{scope:"MONTH",kind:"constant",key:"QA",label:"QA",expression:"=SUM(MEETINGS!HAS_PENALTY)*10+COUNT(MEETINGS!HAS_PENALTY)",result:"number",personal:false,company:true,description:""}]);
+ const invalid=evaluateTemplateFormulas(rows,[{date,source:null}],[date],undefined,{},data.get("e"));
+ expect(invalid.month.QA).toBeNull();
+ expect(invalid.issues.join()).toContain("HAS_PENALTY");
+ const valid=new Map([[date,{MEETINGS:data.get("e")!.get(date)!.MEETINGS!.slice(0,4)}]]);
+ const result=evaluateTemplateFormulas(rows,[{date,source:null}],[date],undefined,{},valid);
+ expect(result.issues).toEqual([]);
+ expect(result.month.QA).toBe(24);
+});

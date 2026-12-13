@@ -1,7 +1,19 @@
-import type {AttendanceTemplateInput,TemplateFormulaRow} from "./attendance-template-types";
+import type {AttendanceTemplateInput,TemplateFormulaRow,TemplateViewerRule} from "./attendance-template-types";
 
 export type TemplateFormulaDraft=Partial<TemplateFormulaRow>;
-export type AttendanceTemplateDraft=Omit<AttendanceTemplateInput,"subjectMode"|"fromDay"|"toDay"|"formulaRows"> & {
+export type TemplateViewerDraft={employeeId:string;mode:TemplateViewerRule["mode"]|""};
+export function completeTemplateViewers(rows:TemplateViewerDraft[]) {
+  const rules:TemplateViewerRule[]=[];
+  for(const [index,row] of rows.entries()){
+    if(!row.employeeId&&!row.mode)continue;
+    if(!row.employeeId||!row.mode)return {ok:false as const,error:"Chọn người xem và phạm vi Xem theo ở dòng "+(index+1)+"."};
+    if(rules.some(item=>item.employeeId===row.employeeId))return {ok:false as const,error:"Đối tượng xem đã được chọn ở dòng khác."};
+    rules.push({employeeId:row.employeeId,mode:row.mode});
+  }
+  return {ok:true as const,rules};
+}
+export type AttendanceTemplateDraft=Omit<AttendanceTemplateInput,"subjectMode"|"fromDay"|"toDay"|"formulaRows"|"viewerRules"> & {
+  viewerRules?:TemplateViewerDraft[];
   subjectMode:AttendanceTemplateInput["subjectMode"]|"";
   fromDay:number|"";
   toDay:number|"";

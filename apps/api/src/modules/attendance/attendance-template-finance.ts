@@ -6,10 +6,22 @@ import type { compileTemplateFormulas } from "./attendance-template-formulas";
 
 export const salaryKeys = ["SALARY_REAL","SALARY_PREMIUM","SALARY_ALLOW","SALARY_ALLOW_TAX","SALARY_ALLOW_NO_TAX","DATE_CHANGE_SALARY","SALARY_TYPE_CB","SALARY_TYPE_P1","SALARY_TYPE_NET"];
 
-export function salaryComponentKey(component:{kind:string;code:string}){
+type ComponentCode = {kind:string;code:string};
+export function salaryComponentKey(component:ComponentCode){
   if(isGrossSalary(component))return "SALARY_TYPE_CB";
   const code=component.code.toUpperCase().replace(/^SALARY_TYPE_/,"").replace(/[^A-Z0-9_]/g,"_");
-  return (component.kind==="allowance"?"SALARY_ALLOW_":"SALARY_TYPE_")+code;
+  if(component.kind!=="allowance")return "SALARY_TYPE_"+code;
+  const suffix=code.replace(/^SALARY_ALLOW_(?=.)/,"");
+  // The two bucket totals are reserved, even if a tenant names a component TAX.
+  if(suffix==="TAX"||suffix==="NO_TAX")return "SALARY_ALLOW_CODE_"+code;
+  return "SALARY_ALLOW_"+suffix;
+}
+
+// Before normalisation imported allowances had a doubled prefix. Old formulas
+// can still address that amount without adding a second row to the dictionary.
+export function previousAllowanceKey(component:ComponentCode){
+  const code=component.code.toUpperCase().replace(/^SALARY_TYPE_/,"").replace(/[^A-Z0-9_]/g,"_");
+  return component.kind==="allowance"&&code.startsWith("SALARY_ALLOW_")?"SALARY_ALLOW_"+code:null;
 }
 
 export function isSalaryKey(key:string){
@@ -50,6 +62,8 @@ export function salaryMonth(rows: TemplateSalaryPeriod[],day:string,pii:PiiCiphe
     const keys=new Set([salaryComponentKey({...component,code:component.code})]);
     if(isGrossSalary(component))keys.add("SALARY_REAL");
     if(component.kind==="allowance"){
+      const previous=previousAllowanceKey({...component,code:component.code});
+      if(previous)keys.add(previous);
       keys.add("SALARY_ALLOW");
       keys.add(component.taxable?"SALARY_ALLOW_TAX":"SALARY_ALLOW_NO_TAX");
     }

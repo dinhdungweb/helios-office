@@ -1,3 +1,11 @@
+## 13/12/2026 — AT-26 và AT-27, kiểm tra lại production và Trial
+
+Chrome HELIOSOFFICIAL đã kiểm tra production sau đăng nhập, tái hiện mất bộ lọc và chồng chữ ngày. Đã sửa giao diện, kiểm tra nhóm quyền động, các tổng phụ cấp và cờ phạt từng dòng. [Kết quả và giới hạn kiểm chứng](test-reports/2026-12-13-at26-at27-trial555.md). Cần đối chiếu tiếp nguồn lương vị trí, pháp nhân, các tổ hợp quyền đặc thù, P1 nhiều mốc và phạt dương. QA toàn trang chưa có phiên, đã kiểm tra component và API riêng.
+
+## 13/12/2026 — Hậu kiểm AT-26 và AT-27 lúc 18:16
+
+main aed4175. Web production đã đổi bản dựng, API 502 một lần khi chuyển rồi 3 lần kiểm tra đạt. Còn hậu kiểm toàn trang sau đăng nhập Chrome HELIOSOFFICIAL. [Phiếu đối chứng 555, 556, 557 và số đếm chữ ký](test-reports/2026-12-13-at26-at27-trial555.md). Không tạo tài khoản tính phí. Hai item vẫn partial do nguồn phạt dương, lương vị trí và pháp nhân chưa đối chứng đầy đủ.
+
 ## 13/12/2026 — AT-27, chuyển năm và hết hạn
 
 [Trial 557 và Helios QA](test-reports/2026-12-13-at26-at27-trial555.md) khớp tháng 1, 3, 4 và 5. Chrome HELIOSOFFICIAL dùng Thêm người và Tính toán từng kỳ trên mẫu riêng. Tồn 2 giờ tới hết tháng 3, tháng 4 hết hạn không ghi sử dụng. API QA đúng sau chốt, mở chốt. Giữ partial cho tới khi xác nhận được nguồn phạt dương, các điều kiện lương vị trí, pháp nhân và chứng thư đã cấp. Cần kiểm tra lại toàn trang sau đăng nhập production.

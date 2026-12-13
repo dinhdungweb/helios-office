@@ -1,4 +1,5 @@
-import {visibleAttendanceTemplates} from "./attendance-template-access";
+import {currentViewerGroups} from "./attendance-template-viewer-groups";
+import {attendanceTemplateViewerWhere,visibleAttendanceTemplates} from "./attendance-template-access";
 import {canReadTemplateHrFilters} from "./attendance-template-hr-filters";
 import {canReadEmployeeCustomFields} from "../employee-fields/employee-field-access";
 import {canReadSalaryFieldFilters} from "../employee-fields/employee-salary-filter-access";
@@ -101,10 +102,12 @@ export class AttendanceReportsService {
     let templateWhere: Prisma.EmployeeWhereInput = {};
     if (definition.board && query.templateId) {
       const template = await this.prisma.attendanceTemplate.findFirst({
-        where: { AND: [{ id: query.templateId, active: true }, visibleAttendanceTemplates(user,await canReadTemplateHrFilters(this.scopes,user),await canReadEmployeeCustomFields(this.scopes,user),await canReadSalaryFieldFilters(this.scopes,user))] }
+        where: { AND: [{ id: query.templateId, active: true }, visibleAttendanceTemplates(user,await canReadTemplateHrFilters(this.scopes,user),await canReadEmployeeCustomFields(this.scopes,user),await canReadSalaryFieldFilters(this.scopes,user),await currentViewerGroups(this.prisma,user))] }
       });
       if (!template) throw new NotFoundException("Không tìm thấy bảng chấm công.");
-      templateWhere = await loadTemplateSubjects(this.prisma,template, from, to,undefined,this.customFields);
+      const subjects = await loadTemplateSubjects(this.prisma,template, from, to,undefined,this.customFields);
+      const departments = await this.prisma.department.findMany({select:{id:true,name:true,parentId:true,permissionStructure:true}});
+      templateWhere = { AND:[subjects,await attendanceTemplateViewerWhere(this.prisma,user,template,departments)] };
     }
     const where: Prisma.EmployeeWhereInput = { AND: [
       this.scopes.employeeWhere(scope),

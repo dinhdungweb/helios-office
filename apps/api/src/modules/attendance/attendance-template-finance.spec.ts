@@ -137,3 +137,17 @@ it("replays the 2h carry in Trial 557 without counting expired hours as usage",(
   expect(compensationPeriod([...moves,{date:"2026-04-05",field:"adjusted",minutes:90},{date:"2026-04-07",field:"used",minutes:30}],"2026-04-01","2026-04-30",today))
     .toEqual({COMPENSATORY_BEGIN:2,COMPENSATORY_ADD:1.5,COMPENSATORY_USE:-0.5,COMPENSATORY_REST:1});
 });
+
+it("resolves Trial allowance IDs once and keeps earlier prefixed expressions readable",()=>{
+  const pay=salaryMonth([{...profile,lines:[
+    line("SALARY_ALLOW_93",131200,"allowance"),line("87",232300,"allowance"),
+  ]}],end,pii,new Set(["SALARY_ALLOW_93","SALARY_ALLOW_SALARY_ALLOW_93","SALARY_ALLOW_87","SALARY_ALLOW","SALARY_ALLOW_NO_TAX","SALARY_ALLOW_TAX"]));
+  expect(pay).toEqual({SALARY_ALLOW_93:131200,SALARY_ALLOW_SALARY_ALLOW_93:131200,SALARY_ALLOW_87:232300,SALARY_ALLOW:363500,SALARY_ALLOW_NO_TAX:363500,SALARY_ALLOW_TAX:0});
+  const result=evaluateTemplateFormulas(compile(["SALARY_ALLOW_93+SALARY_ALLOW_87","SALARY_ALLOW_SALARY_ALLOW_93"]),[],[],undefined,pay);
+  expect(result.month).toMatchObject({CHECK_0:363500,CHECK_1:131200});
+});
+it("never confuses a component name with the payroll tax totals",()=>{
+  const taxable={...line("NO_TAX",345,"allowance"),component:{id:"a",kind:"allowance",code:"NO_TAX",taxable:true}};
+  const pay=salaryMonth([{...profile,lines:[line("TAX",123,"allowance"),taxable]}],end,pii,new Set(["SALARY_ALLOW_TAX","SALARY_ALLOW_NO_TAX","SALARY_ALLOW","SALARY_ALLOW_CODE_TAX","SALARY_ALLOW_CODE_NO_TAX"]));
+  expect(pay).toEqual({SALARY_ALLOW:468,SALARY_ALLOW_TAX:345,SALARY_ALLOW_NO_TAX:123,SALARY_ALLOW_CODE_TAX:123,SALARY_ALLOW_CODE_NO_TAX:345});
+});

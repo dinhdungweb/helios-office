@@ -12,11 +12,12 @@ const num=(value:unknown)=>typeof value==="number"&&Number.isFinite(value)?value
 
 // Both built-in approved reasons on Trial have a counted zero, independently
 // of payment. A recorded penalty flag takes precedence, never the reason text.
-function templateAbsencePenalty(payload:Record<string,unknown>){
- const value=payload.hasPenalty;
+function templateAbsencePenalty(payload:Record<string,unknown>,range:Record<string,unknown>){
+ const value=range.hasPenalty===undefined?payload.hasPenalty:range.hasPenalty;
+ const kind=range.kind??payload.kind;
  if(value===true||value===1)return 1;
  if(value===false||value===0)return 0;
- return value===undefined&&(payload.kind==="personal"||payload.kind==="company")?0:null;
+ return value===undefined&&(kind==="personal"||kind==="company")?0:null;
 }
 
 // Only scoped, approved record dates or actual punch times. No free-text reason, money, GPS, IP,
@@ -49,7 +50,7 @@ export async function loadTemplateExtraSources(prisma:PrismaService,ids:string[]
         // The handler snapshots the validated public reason when saving, even if later archived.
         const reason = r.reasonId && typeof r.reasonName==="string" ? r.reasonName :
           kind === "company" || kind === "personal" ? ABSENCE_KIND_LABEL[kind] : null;
-        add(request.requesterId,date,"MEETINGS",{REASON:reason,START:start,END:end,TIME_START:start?date+" "+start+":00":null,TIME_END:end?date+" "+end+":00":null,APPROVED_MINUTE:minutes,APPROVED_HOUR:minutes===null?null:minutes/60,OFF_HOUR:templateAbsenceHours(windows,request.requesterId,date,start,end,timezone),HAS_PENALTY:templateAbsencePenalty(p),HAS_SALARY:kind==="company"?1:kind==="personal"?0:null});
+        add(request.requesterId,date,"MEETINGS",{REASON:reason,START:start,END:end,TIME_START:start?date+" "+start+":00":null,TIME_END:end?date+" "+end+":00":null,APPROVED_MINUTE:minutes,APPROVED_HOUR:minutes===null?null:minutes/60,OFF_HOUR:templateAbsenceHours(windows,request.requesterId,date,start,end,timezone),HAS_PENALTY:templateAbsencePenalty(p,r),HAS_SALARY:kind==="company"?1:kind==="personal"?0:null});
       }
     }
     if(request.type==="business_trip"&&Array.isArray(p.days)){

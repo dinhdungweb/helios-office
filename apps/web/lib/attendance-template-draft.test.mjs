@@ -22,3 +22,11 @@ test('constants remain restricted to monthly scope',()=>{
  assert.equal(completeTemplateFormulaRows([{...complete,scope:'SHIFTS',kind:'constant'}]).ok,false);
  assert.equal(completeTemplateFormulaRows([{...complete,kind:'constant'}]).ok,true);
 });
+test("empty viewer rows grant nothing and selecting a group requires an explicit scope",()=>{
+ const {completeTemplateViewers}=require('./attendance-template-draft.ts');
+ const empty={employeeId:"",mode:""}, group={employeeId:"@position:qa",mode:"department"};
+ assert.deepEqual(completeTemplateViewers([empty,group]),{ok:true,rules:[group]});
+ assert.equal(completeTemplateViewers([group,group]).ok,false);
+ assert.match(completeTemplateViewers([empty,{...group,mode:""}]).error,/dòng 2/);
+ assert.equal(completeTemplateViewers([{employeeId:"",mode:"all"}]).ok,false);
+});
