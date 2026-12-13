@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Fragment,
   useEffect,
   useId,
   useLayoutEffect,
@@ -14,6 +15,8 @@ import {
 import { CalendarBlank, CaretDown, Check, Plus } from "@/lib/icons";
 
 export type FormSelectOption = {
+  triggerLabel?: string;
+  sectionLabel?: string;
   label: string;
   description?: string;
   value?: string;
@@ -280,7 +283,7 @@ export function FormSelect({
         disabled={disabled}
         onClick={toggleMenu}
       >
-        <span>{selectedOption?.label ?? (creatable && !registeredOnly && selectedValue ? selectedValue : placeholder)}</span>
+        <span>{selectedOption?.triggerLabel ?? selectedOption?.label ?? (creatable && !registeredOnly && selectedValue ? selectedValue : placeholder)}</span>
         <CaretDown size={16} weight="duotone" aria-hidden="true" />
       </button>
 
@@ -289,6 +292,8 @@ export function FormSelect({
           {onCreateOption?<div className="form-select-create-tools">{searchInput}<button type="button" className="icon-button" aria-label={createOptionLabel} title={createOptionLabel} onClick={()=>{setIsOpen(false);onCreateOption(search);}}><Plus size={16} aria-hidden="true"/></button></div>:searchInput}
           <div role={creatable ? "listbox" : undefined} aria-label={creatable ? menuLabel : undefined}>
           {choices.map((option) => (
+            <Fragment key={getOptionValue(option)}>
+            {option.sectionLabel&&<div className="form-select-section" role="presentation">{option.sectionLabel}</div>}
             <button
               className="form-select-option leave-reason-option"
               type="button"
@@ -296,7 +301,6 @@ export function FormSelect({
               aria-selected={selectedValue === getOptionValue(option)}
               disabled={option.disabled}
               aria-disabled={option.disabled || undefined}
-              key={getOptionValue(option)}
               onClick={() => {
                 const nextValue = getOptionValue(option);
                 if (value === undefined) setInternalValue(nextValue);
@@ -308,6 +312,7 @@ export function FormSelect({
               <span>{option.label}</span>
               {option.description ? <small>{option.description}</small> : null}
             </button>
+            </Fragment>
           ))}
           {creatable && !registeredOnly && !onCreateOption && search.trim() && !options.some((option) => getOptionValue(option) === search.trim()) && <button className="form-select-option leave-reason-option" type="button" role="option" aria-selected={false} onClick={selectCustom}>Chọn “{search.trim()}”</button>}
           </div>

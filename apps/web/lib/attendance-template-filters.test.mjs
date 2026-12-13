@@ -180,3 +180,48 @@ test("Ký số uses the two profile flag values and never treats Không as an em
  }
  for(const ids of [["true"],["false"],["2"],["0","forged"]])assert.equal(validTemplateFilter({field:"hrDigitalContract",operator:"in",ids}),false);
 });
+
+test("Trial 13155 date choices preserve signed offsets, ignore an inactive row and keep older saved operators",()=>{
+ const {dateConditionOptions,conditionOptions}=require("./attendance-condition-options.ts");
+ const {activeRosterConditions,rosterFilterResult}=require("./attendance-template-roster.ts");
+ const {templateRelativeDateMatches}=require("../../api/src/modules/attendance/attendance-template-filters.ts");
+ assert.deepEqual(dateConditionOptions.map(o=>o.label),["bằng","trước ngày","sau ngày","trong khoảng","trước hiện tại","là hôm nay","sau ngày hiện tại","bằng hôm nay","trong tuần trước","trong tuần hiện tại","trong tuần sau","trong tháng trước","trong tháng hiện tại","trong tháng sau","trong năm trước","trong năm hiện tại","trong năm sau","không áp dụng"]);
+ assert.deepEqual(conditionOptions("code","contains").map(o=>o.value),["contains","notContains"]);
+ assert.ok(conditionOptions("startDate","empty").some(o=>o.value==="empty"));
+ assert.ok(conditionOptions("code","eq").some(o=>o.value==="eq"));
+ const employee={...person,filterValues:{startDate:"2025-01-01"}};
+ const groups=(...conditions)=>[{conditions}];
+ const offset=n=>({field:"startDate",operator:"todayOffset",ids:[n]});
+ const today="2026-12-13";
+ for(const [n,day,want] of [["-711",today,true],["-712",today,false],["+1","2024-12-31",true],["0","2025-01-01",true]]){
+   const group=groups(offset(n));
+   const c=activeRosterConditions(group)[0].conditions[0];
+   assert.ok(validTemplateFilter(c));
+   assert.equal(templateRelativeDateMatches("2025-01-01",day,c),want);
+   assert.deepEqual(rosterFilterResult([employee],group,day).ids,want?[person.id]:[]);
+ }
+ for(const n of ["1.1","36501","--1"])assert.equal(rosterFilterResult([employee],groups(offset(n)),today).ready,false);
+ const ref="a39fbc21-23d0-4a80-96ed-49b1803bb5b9";
+ for(const n of ["-710","-709"]){
+   const c=activeRosterConditions(groups({field:"customField",operator:"todayOffset",ids:[ref,n]}))[0].conditions[0];
+   assert.deepEqual(c.ids,["custom:"+ref,"+",n.slice(1)]);
+   assert.equal(templateRelativeDateMatches("2025-01-02",today,c),n==="-710");
+ }
+ const disabled={field:"customField",operator:"any",ids:[ref]};
+ assert.deepEqual(activeRosterConditions(groups(disabled)),[]);
+ assert.deepEqual(rosterFilterResult([employee],groups(disabled,offset("-711")),today).ids,[person.id]);
+});
+
+test("Trial 13155 strictly compares dates on either side of a signed offset",()=>{
+ const {activeRosterConditions,rosterFilterResult}=require("./attendance-template-roster.ts");
+ const {templateRelativeDateMatches}=require("../../api/src/modules/attendance/attendance-template-filters.ts");
+ const {dateConditionOptions}=require("./attendance-condition-options.ts");
+ assert.deepEqual(dateConditionOptions.map(o=>o.sectionLabel).filter(Boolean),["Ngày cụ thể","So với hôm nay","Tuần","Tháng","Năm"]);
+ const employee={...person,filterValues:{startDate:"2025-01-02"}},today="2026-12-13";
+ for(const [operator,n,want] of [["past","",true],["past","711",false],["past","710",false],["past","709",true],["past","-711",true],["future","",false],["future","-711",true],["future","-710",false],["future","-709",false]]){
+   const group=[{conditions:[{field:"startDate",operator,ids:[n]}]}];
+   const c=activeRosterConditions(group)[0].conditions[0];
+   assert.equal(templateRelativeDateMatches("2025-01-02",today,c),want);
+   assert.deepEqual(rosterFilterResult([employee],group,today).ids,want?[person.id]:[]);
+ }
+});

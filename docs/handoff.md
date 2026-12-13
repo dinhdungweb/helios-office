@@ -1,3 +1,7 @@
+## 13/12/2026 — AT-26 và AT-27, đối chứng Trial 555
+
+[Phiếu kiểm tra](test-reports/2026-12-13-at26-at27-trial555.md) ghi số liệu 13154 và 13155. Chrome đã đo menu ngày và văn bản, bộ lọc chữ ký chưa tạo và component Helios độc lập. API QA khớp 12/12 ô tháng trước chốt, sau chốt và sau mở chốt. Cả hai item còn partial. Chrome QA và production đang hiển thị đăng nhập, cần xác minh toàn trang sau phát hành.
+
 ## 13/12/2026 — Hậu kiểm AT-26, AT-27 và LV-17 trên production
 
 Đã phát hành c9f86d7. Ba lần kiểm tra liên tiếp đạt sau chuyển bản. Đã mở lại ba trang trên Chrome HELIOSOFFICIAL, thử hai dòng không lưu. Đơn 339 trên Trial đang chờ duyệt vẫn chiếm cả hạn mức tháng và tuần, đã thử bằng giờ không trùng. HTTP tạo hộ trên QA trả 400 khi vượt hạn mức, không thêm đơn. Xem [kết quả và phạm vi chưa xác minh](test-reports/2026-12-13-at26-at27-month.md). Không phát hành lại chỉ để cập nhật ghi chú hậu kiểm.

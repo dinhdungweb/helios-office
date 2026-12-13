@@ -168,10 +168,10 @@
 .rosterTable td:last-child button{border:0;background:none;box-shadow:none;padding:0;min-width:30px;width:30px;font-size:20px;color:var(--color-text-secondary)}
 .rosterWrap>button{margin:0 0 4px 0}
 .conditionBuilder{gap:3px}
-.conditionGroup{gap:12px;padding-bottom:2px}
-.conditionLine{gap:5px}
+.conditionGroup{gap:20px;padding-bottom:2px}
+.conditionLine{gap:10px}
 .conditionHeading>div{width:185px;flex:0 1 185px}
-.conditionHeading :global(.form-control){min-height:28px;height:28px;padding:2px 7px;background:transparent;border-color:transparent;border-radius:4px;color:var(--color-text-secondary)}
+.conditionHeading :global(.form-control){min-height:21px;height:21px;padding:0 7px;background:transparent;border-color:transparent;border-radius:4px;color:var(--color-text-secondary)}
 .conditionHeading :global(.form-control):hover,.conditionHeading :global(.form-control):focus-visible{border-color:var(--color-border-subtle)}
 .conditionHeading>button{min-height:28px}
 .conditionActions{gap:5px;margin-top:3px}
@@ -196,7 +196,7 @@
 
 /* Trial form comparison: 11/12, list roster filters and inline controls. */
 .rosterTable th{font-size:14px}
-.conditionHeading>button{opacity:0;min-width:20px;width:20px;min-height:24px;height:24px;padding:0;border:0;box-shadow:none;background:none}
+.conditionHeading>button{opacity:0;min-width:20px;width:20px;min-height:21px;height:21px;padding:0;border:0;box-shadow:none;background:none}
 .conditionLine:hover .conditionHeading>button,.conditionLine:focus-within .conditionHeading>button{opacity:1}
 .conditionActions{gap:4px}
 .conditionActions>div{width:86px}
@@ -205,3 +205,9 @@
 
 .conditionActions>div{width:max-content}
 .conditionFieldPicker>button{white-space:nowrap}
+.conditionOffsetPair{display:grid;grid-template-columns:minmax(0,2.045fr) minmax(100px,1fr);gap:8px}
+.conditionOffsetPair :global(.form-control){height:48px;width:100%;min-width:0;text-overflow:ellipsis}
+.conditionOffsetPair input[type=number]{text-align:right}
+.conditionLine>textarea{width:100%;min-height:56px;height:56px;resize:vertical}
+@media(max-width:450px){.conditionOffsetPair{grid-template-columns:1fr}}
+.conditionHeading :global(.form-select-section){padding:8px 12px 4px;font-weight:600;color:var(--color-text-secondary);font-size:12px}

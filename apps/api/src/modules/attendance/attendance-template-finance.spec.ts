@@ -79,3 +79,23 @@ it("allocates use to the approved leave date and credits to each overtime date a
   ]),480,"Asia/Ho_Chi_Minh");
   expect(compensationPeriod(moves,dec,end,today)).toEqual({COMPENSATORY_BEGIN:0.5,COMPENSATORY_ADD:3,COMPENSATORY_USE:1,COMPENSATORY_REST:2.5});
 });
+
+it("replays the six MONTH columns for both employees of Trial 555",()=>{
+  const keys=["SALARY_ALLOW","SALARY_ALLOW_TAX","SALARY_ALLOW_NO_TAX","SALARY_ALLOW_93","SALARY_ALLOW_87","SALARY_TYPE_CB"];
+  const formula=compile(keys);
+  const lines=[line("basic",2726000),line("P1",1213000),line("93",131200,"allowance"),line("87",232300,"allowance")];
+  const withPay=[{...profile,lines}];
+  for(const [employees,expected] of [[withPay,[363500,0,363500,131200,232300,2726000]],[[],[0,null,null,0,0,0]]] as const){
+    const pay=salaryMonth([...employees],end,pii,new Set(keys));
+    const result=evaluateTemplateFormulas(formula,[{date:dec,source:null}],[dec],undefined,pay);
+    expect(keys.map((_,i)=>result.month["CHECK_"+i])).toEqual(expected);
+    expect(Object.keys(pay)).toEqual(keys);
+  }
+  const taxOnly=new Set(["SALARY_ALLOW_TAX"]);
+  const taxed={...line("93",131200,"allowance"),component:{id:"93",code:"93",kind:"allowance",taxable:true}};
+  expect(salaryMonth([{...profile,lines:[taxed]}],end,pii,new Set(keys))).toMatchObject({SALARY_ALLOW_TAX:131200,SALARY_ALLOW_NO_TAX:0});
+  const zero=salaryMonth(withPay,end,pii,taxOnly);
+  expect(zero).toEqual({SALARY_ALLOW_TAX:0});
+  expect(evaluateTemplateFormulas(compile(["SALARY_ALLOW_TAX+1"]),[],[],undefined,zero).month.CHECK_0).toBe(1);
+  expect(salaryMonth(withPay,dec,pii,taxOnly)).toEqual({SALARY_ALLOW_TAX:null});
+});

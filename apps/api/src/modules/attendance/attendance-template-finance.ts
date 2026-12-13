@@ -32,7 +32,15 @@ export function salaryMonth(rows: TemplateSalaryPeriod[],day:string,pii:PiiCiphe
   const profile = rows.find(row => row.effectiveFrom.toISOString().slice(0,10) <= day &&
     (!row.effectiveTo || row.effectiveTo.toISOString().slice(0,10) >= day));
   const values:Record<string,number|string|null>={};
-  for(const key of requested)if(isSalaryKey(key))values[key]=key.startsWith("SALARY_TYPE_")?0:null;
+  // Trial 555: named amounts and the total default to zero. A tax split is
+  // unknown until there is an allowance, then the unused bucket is zero.
+  const hasAllowance=profile?.lines.some(({component})=>component.kind==="allowance"&&component.code);
+  for(const key of requested){
+    if(!isSalaryKey(key))continue;
+    const taxBucket=key==="SALARY_ALLOW_TAX"||key==="SALARY_ALLOW_NO_TAX";
+    const zero=taxBucket?hasAllowance:key==="SALARY_ALLOW"||key.startsWith("SALARY_ALLOW_")||key.startsWith("SALARY_TYPE_");
+    values[key]=zero?0:null;
+  }
   if(!profile)return values;
   if(requested.has("DATE_CHANGE_SALARY"))values.DATE_CHANGE_SALARY=profile.effectiveFrom.toISOString().slice(0,10);
   if(requested.has("SALARY_PREMIUM")&&profile.insuranceSalary)

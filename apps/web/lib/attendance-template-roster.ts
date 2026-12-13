@@ -1,8 +1,9 @@
+import {normalizedDateOffset} from "./attendance-condition-options";
 import type {TemplateConditionGroup,TemplatePerson} from "./attendance-template-types";
 import {filterNeedsValue,matchTemplateFilter,templateFilterToday,filterDefinition,filterNumberValid,filterRelativeDateValid,compareTemplateFilterNumbers} from "./attendance-template-filters";
 
 export function activeRosterConditions(groups:TemplateConditionGroup[]):TemplateConditionGroup[]{
-  return groups.map(group=>({conditions:group.conditions.filter(c=>c.operator!=="unsupported").filter(c=>c.field==="customField"?!filterNeedsValue(c.operator)||c.ids.slice(1).some(v=>v.trim()):filterDefinition(c.field)?.kind==="relativeDate"?Boolean(c.ids[0]?.trim()):!filterNeedsValue(c.operator)||c.ids.some(v=>v.trim()))})).filter(group=>group.conditions.length);
+  return groups.map(group=>({conditions:group.conditions.filter(c=>c.operator!=="unsupported"&&c.operator!=="any").map(normalizedDateOffset).filter(c=>c.field==="customField"?!filterNeedsValue(c.operator)||c.ids.slice(1).some(v=>v.trim()):filterDefinition(c.field)?.kind==="relativeDate"?Boolean(c.ids[0]?.trim()):!filterNeedsValue(c.operator)||c.ids.some(v=>v.trim()))})).filter(group=>group.conditions.length);
 }
 
 // A blank filter never selects everyone. Each complete change replaces the draft roster;

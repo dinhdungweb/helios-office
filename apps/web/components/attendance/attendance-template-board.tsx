@@ -47,8 +47,8 @@ function TemplateRoster({people,value,change,catalogs,fields,customFields,onBusy
       },250);
       return;
     }
-    setRemote({pending:false});
     const nextResult=rosterFilterResult(people,next);
+    setRemote({pending:false,error:nextResult.ready?undefined:"Nhập đầy đủ giá trị và khoảng lọc nhân sự."});
     const replacement=replaceRosterOnFilter(appliedSignature.current,nextResult);
     if(replacement!==null){appliedSignature.current=nextResult.signature;change(replacement);setBlankRows(0);}
   };
