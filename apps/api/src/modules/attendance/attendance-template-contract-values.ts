@@ -12,8 +12,9 @@ export function templateContractValues(rows:ContractSource[],date:string,workpla
   if(changes&&"workMode" in changes)workMode=changes.workMode??null;
   if(changes&&"workplaceId" in changes)workplace=changes.workplaceId??null;
  }
+ const modes=new Map([["fulltime","Toàn thời gian"],["parttime","Bán thời gian"],["remote","Làm việc từ xa"],["hybrid","Kết hợp"]]);
  const months=row.contractType?.durationMonths;
  const duration=months===undefined?"":months===null?"Vô thời hạn":months%12===0?months/12+" năm":months+" tháng";
  return {CONTRACT_TITLE:row.contractType?.name??"",CONTRACT_DURATION:duration,CONTRACT_HOUR:hours??"",
-   RELDATE_JOIN:row.signedDate&&row.contractType?.isProbation===false?iso(row.signedDate):"",CONTRACT_CODE:row.code??"",CONTRACT_TYPE_ID:row.contractTypeId??row.type,CONTRACT_TYPE:row.contractType?.name??row.type,CONTRACT_DATE_START:iso(row.startDate),CONTRACT_DATE_FINISH:row.endDate?iso(row.endDate):"",CONTRACT_WORK_TYPE:workMode??"",WORK_PLACE:workplace?workplaces.get(workplace)??"":""};
+   RELDATE_JOIN:row.contractType?.isProbation===false?iso(row.signedDate??row.startDate):"",CONTRACT_CODE:row.code??"",CONTRACT_TYPE_ID:row.contractTypeId??row.type,CONTRACT_TYPE:row.contractType?.name??row.type,CONTRACT_DATE_START:iso(row.startDate),CONTRACT_DATE_FINISH:row.endDate?iso(row.endDate):"",CONTRACT_WORK_TYPE:modes.get(workMode??"")??workMode??"",WORK_PLACE:workplace?workplaces.get(workplace)??"":""};
 }

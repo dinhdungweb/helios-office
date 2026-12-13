@@ -25,8 +25,12 @@ export function previousAllowanceKey(component:ComponentCode){
   return component.kind==="allowance"&&code.startsWith("SALARY_ALLOW_")?"SALARY_ALLOW_"+code:null;
 }
 
+export function allowanceDateKey(amountKey:string){
+  return "ALLOW_CHANGE_"+amountKey.slice("SALARY_ALLOW_".length);
+}
+
 export function isSalaryKey(key:string){
-  return salaryKeys.includes(key)||/^SALARY_(TYPE|ALLOW)_[A-Z0-9_]+$/.test(key);
+  return salaryKeys.includes(key)||/^(?:SALARY_(?:TYPE|ALLOW)|ALLOW_CHANGE)_[A-Z0-9_]+$/.test(key);
 }
 
 export function monthReferences(rows:ReturnType<typeof compileTemplateFormulas>){
@@ -73,7 +77,10 @@ export function salaryMonth(rows: TemplateSalaryPeriod[],day:string,pii:PiiCiphe
       if(source===opening)keys.add(salaryComponentKey({...component,code:component.code}));
       if(source===profile && isGrossSalary(component))keys.add("SALARY_REAL");
     }else if(source===profile){
-      keys.add(salaryComponentKey({...component,code:component.code}));
+      const amountKey=salaryComponentKey({...component,code:component.code});
+      keys.add(amountKey);
+      const dateKey=allowanceDateKey(amountKey);
+      if(requested.has(dateKey))values[dateKey]=source.effectiveFrom.toISOString().slice(0,10);
       const previous=previousAllowanceKey({...component,code:component.code});
       if(previous)keys.add(previous);
       keys.add("SALARY_ALLOW");

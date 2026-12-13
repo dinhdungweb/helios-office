@@ -4,7 +4,7 @@ describe("AT-27 effective contract formula values",()=>{
  it("uses contract terms and inclusive appendix dates without exposing compensation fields",()=>{
   const places=new Map([["hq","Trụ sở"],["branch","Chi nhánh"]]);
   expect(templateContractValues([contract],"2026-12-09",places)).toMatchObject({CONTRACT_CODE:"HĐ2026",CONTRACT_TYPE_ID:"type",CONTRACT_TYPE:"Có thời hạn",CONTRACT_WORK_TYPE:"full_time",WORK_PLACE:"Trụ sở"});
-  for(const day of ["2026-12-10","2026-12-20"])expect(templateContractValues([contract],day,places)).toMatchObject({CONTRACT_WORK_TYPE:"remote",WORK_PLACE:"Chi nhánh"});
+  for(const day of ["2026-12-10","2026-12-20"])expect(templateContractValues([contract],day,places)).toMatchObject({CONTRACT_WORK_TYPE:"Làm việc từ xa",WORK_PLACE:"Chi nhánh"});
   expect(templateContractValues([contract],"2026-12-21",places).CONTRACT_WORK_TYPE).toBe("full_time");
   expect(Object.keys(templateContractValues([contract],"2026-12-21",places))).toHaveLength(11);
  });
@@ -23,4 +23,12 @@ it("AT-27 uses the signed permanent contract, effective working hours and durati
  });
  expect(templateContractValues([{...row,contractType:{...row.contractType,isProbation:true,durationMonths:2}}],"2026-12-25",new Map()))
    .toMatchObject({CONTRACT_DURATION:"2 tháng",CONTRACT_HOUR:"8",RELDATE_JOIN:""});
+});
+it("Trial 7312 returns the effective date without a signing date and the display name of the work mode",()=>{
+ const row={...contract,signedDate:null,workMode:"fulltime",startDate:new Date("2026-10-01"),endDate:null,
+   contractType:{name:"Không xác định thời hạn",durationMonths:null,isProbation:false},workingHours:"40",appendices:[]};
+ expect(templateContractValues([row],"2026-12-31",new Map())).toMatchObject({
+   CONTRACT_TITLE:"Không xác định thời hạn",CONTRACT_DURATION:"Vô thời hạn",CONTRACT_HOUR:"40",
+   RELDATE_JOIN:"2026-10-01",CONTRACT_DATE_START:"2026-10-01",CONTRACT_WORK_TYPE:"Toàn thời gian"
+ });
 });

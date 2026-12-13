@@ -14,7 +14,7 @@ const object = (value: unknown): Record<string, unknown> => value && typeof valu
 
 // Read only: use the exact people already admitted by the timesheet's scope and pagination.
 // Active approval adjustments drive the breakdown; drafts/pending/revoked requests never do.
-export async function loadTimesheetLeave(prisma: PrismaService, ids: string[], from: string, to: string, timezone: string, annualOnly = false) {
+export async function loadTimesheetLeave(prisma: PrismaService, ids: string[], from: string, to: string, timezone: string, annualOnly = false, includePreviousYear = false) {
   const year = Number(from.slice(0, 4));
   const [types, adjustments, balances] = await Promise.all([
     prisma.leaveType.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
@@ -23,7 +23,7 @@ export async function loadTimesheetLeave(prisma: PrismaService, ids: string[], f
       select: { employeeId: true, workDate: true, workUnits: true, paid: true, sourceRequestId: true }
     }),
     prisma.leaveBalance.findMany({
-      where: { employeeId: { in: ids }, year: annualOnly ? { gte: year, lte: Number(to.slice(0, 4)) } : year, leaveType: { deductsBalance: true, ...(annualOnly ? { code: "annual" } : {}) } },
+      where: { employeeId: { in: ids }, year: annualOnly ? { gte: includePreviousYear ? year - 1 : year, lte: Number(to.slice(0, 4)) } : year, leaveType: { deductsBalance: true, ...(annualOnly ? { code: "annual" } : {}) } },
       include: { transactions: true }
     })
   ]);
@@ -98,5 +98,6 @@ export async function loadTimesheetLeave(prisma: PrismaService, ids: string[], f
     return period;
   }
   for (const id of ids) periods.set(id, periodFor(id, from, to));
-  return { reasons: [...reasons.values()], byDay, periods, periodFor };
+  const hasPeriodBalance = (id: string, end: string) => movementsByEmployee.has(id + ":" + Number(end.slice(0, 4)));
+  return { reasons: [...reasons.values()], byDay, periods, periodFor, hasPeriodBalance };
 }

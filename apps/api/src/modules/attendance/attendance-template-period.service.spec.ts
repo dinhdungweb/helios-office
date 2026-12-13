@@ -129,3 +129,13 @@ it.each(["SALARY_REAL","COMPENSATORY_ADD","FULL_CHECKINOUT"])("blocks closing wh
  await expect(service.change(actor,"t",{month:"2026-11",action:"lock"})).rejects.toThrow("Dữ liệu vừa thay đổi");
  expect(prisma.attendanceTemplatePeriod.upsert).not.toHaveBeenCalled();
 });
+
+it("blocks closing if the annual leave policy changes after the report was read",async()=>{
+ const {service,templates,prisma}=fixture();
+ Object.assign(prisma,{leavePolicySettings:{findUnique:jest.fn().mockResolvedValueOnce({revision:1}).mockResolvedValue({revision:2})},
+   leaveBalance:{findMany:async()=>[]}});
+ const formulaRows=[{scope:"MONTH",kind:"constant",key:"REMAIN",label:"Phép",expression:"=FURLOUGH_CLOSED",result:"number",personal:false,company:true,description:""}];
+ templates.detail.mockResolvedValue({...template,formulaRows} as never);
+ await expect(service.change(actor,"t",{month:"2026-11",action:"lock"})).rejects.toThrow("Dữ liệu vừa thay đổi");
+ expect(prisma.attendanceTemplatePeriod.upsert).not.toHaveBeenCalled();
+});

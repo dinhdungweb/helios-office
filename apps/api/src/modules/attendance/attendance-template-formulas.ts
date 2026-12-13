@@ -171,7 +171,11 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
     // still surface missing dependencies instead of silently substituting 0.
     if(scope==="MONTH"){
       const row=rowMap.get("MONTH!"+key);
-      const source=row?.expression.trim().toUpperCase().match(/^=?\s*(?:MONTH!)?(SALARY_[A-Z0-9_]+|DATE_CHANGE_SALARY|BONUS_MONEY|PENALTY_MONEY|WELFARE_MONEY|COMPENSATORY_(?:BEGIN|ADD|USE|REST))$/)?.[1];
+      // Trial 560 preserves an ISO allowance date in either display type.
+      // Only direct references qualify. Expressions still use typed evaluation.
+      const dateKey=row?.expression.trim().toUpperCase().match(/^=?\s*(?:MONTH!)?(ALLOW_CHANGE_[A-Z0-9_]+|CONTRACT_(?:TITLE|DURATION|HOUR|DATE_START|DATE_FINISH|WORK_TYPE)|RELDATE_JOIN|DATE_END_PROBATION|DEPARTMENT_MAIN)$/)?.[1];
+      if(dateKey&&Object.hasOwn(monthInputs,dateKey)&&!(row?.kind==="constant"&&templateConstantIsLiteral(row.expression)))return monthInputs[dateKey];
+      const source=row?.expression.trim().toUpperCase().match(/^=?\s*(?:MONTH!)?(SALARY_[A-Z0-9_]+|FURLOUGH_(?:YEAR_)?(?:OPEN|USED|CLOSED)|DATE_CHANGE_SALARY|BONUS_MONEY|PENALTY_MONEY|WELFARE_MONEY|COMPENSATORY_(?:BEGIN|ADD|USE|REST))$/)?.[1];
       if(source&&monthInputs[source]===null&&!(row?.kind==="constant"&&templateConstantIsLiteral(row.expression)))return null;
     }
     try { const result = resolve(scope, index, key); return typeof result === "string" ? result : Math.round(result.toNumber() * 1e6) / 1e6; }

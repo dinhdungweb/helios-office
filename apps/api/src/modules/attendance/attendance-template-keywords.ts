@@ -43,6 +43,12 @@ const observedAttendanceKeywords:AttendanceKeyword[]=[
 // Core attendance keywords follow the observed Trial table contracts. Tenant codes
 // (leave types, locations, salary types) are supplied separately from scoped data.
 export const ATTENDANCE_KEYWORDS: AttendanceKeyword[] = [
+  sums("FURLOUGH_OPEN","Số phép đầu kì",["MONTH"]),
+  sums("FURLOUGH_USED","Số phép đã dùng",["MONTH"]),
+  sums("FURLOUGH_CLOSED","Số phép cuối kỳ",["MONTH"]),
+  sums("FURLOUGH_YEAR_OPEN","Tổng phép năm",["MONTH"]),
+  sums("FURLOUGH_YEAR_USED","Số phép năm đã dùng",["MONTH"]),
+  sums("FURLOUGH_YEAR_CLOSED","Số phép năm cuối kỳ",["MONTH"]),
   sums("BONUS_MONEY","Tiền khen thưởng",["MONTH"]),
   sums("PENALTY_MONEY","Tiền vi phạm",["MONTH"]),
   sums("PENALTY_DESC","Lý do vi phạm",["MONTH"]),

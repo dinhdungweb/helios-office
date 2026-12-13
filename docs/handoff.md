@@ -1,3 +1,9 @@
+## 13/12/2026 — AT-26 và AT-27, đối chiếu quỹ phép, phụ cấp và hợp đồng
+
+Bản b1f92f3 chuyển sang KUMmmg-y5UkdzWaksMYhc. Trang đăng nhập trả 502 và worker tạm ngừng tại lần đo 22:15:58. Từ 22:16:23 đến 22:16:49 ba lần kiểm tra đều đạt, DB, Redis và worker hoạt động, bốn API từ chối truy cập ẩn danh.
+
+Trial 560 đã ngừng hoạt động sau khi thử. Đã bổ sung sáu từ khóa quỹ phép, ngày theo thành phần phụ cấp, ngày hiệu lực thay cho ngày ký trống của hợp đồng chính thức và tên hình thức làm việc. Kiểm tra API QA qua chốt và mở chốt. Chrome cùng hồ sơ, 20 dòng mới khớp 100 ô. Toàn bộ 151 mã tháng chung còn khác 29 ô. Xem [kịch bản và giới hạn](test-reports/2026-12-13-at26-at27-trial560.md). Hai item vẫn partial. Ưu tiên đối chứng bằng người xem thứ hai của Trial và nguồn giờ làm, dữ liệu phạt đơn vắng, tăng ca vượt mức, CRM và tạm ứng.
+
 ## 13/12/2026 — AT-27, đối chứng thêm trên Trial 560
 
 Sau khi đẩy 177152f, đăng nhập production có một lần 502 lúc 21:58:34. Bản web gM9pwOqTAcbPFBRFFlHb4 ổn định lúc 21:59:00, 21:59:13 và 21:59:25. DB, Redis và worker hoạt động, bốn API có xác thực trả 401 cho yêu cầu ẩn danh.

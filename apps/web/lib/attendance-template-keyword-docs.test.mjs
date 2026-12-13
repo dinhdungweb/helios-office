@@ -37,3 +37,26 @@ test('Trial 560 displays zero for month totals without overwriting engine formul
  }
  assert.equal(keywordDocumentation({key:'CONTRACT_HOUR'},'MONTH').example,'Y-m-d');
 });
+test('active allowance amounts and dates remain adjacent in the month dictionary',()=>{
+ const keys=['SALARY_ALLOW_93','ALLOW_CHANGE_93','SALARY_ALLOW_87','ALLOW_CHANGE_87'];
+ const input=keys.map(key=>({key,label:key.startsWith('ALLOW_CHANGE_')?'Ngày tính phụ cấp QA':'QA',scopes:['MONTH']}));
+ const ordered=orderedTemplateKeywords(input,'MONTH');
+ assert.deepEqual(ordered.map(x=>x.key),keys);
+ assert.equal(keywordDocumentation(ordered[1],'MONTH').description,'Trả lại ngày được tính phụ cấp QA');
+ assert.equal(keywordDocumentation(ordered[0],'MONTH').example,'500000');
+});
+test('month examples and labels never override the configured formula or another scope',()=>{
+ const row={key:'LEAVE_P',defaults:{MONTH:'SUM(DATES!LEAVE_P)'}};
+ const monthly=keywordDocumentation(row,'MONTH');
+ assert.equal(monthly.label,'Số công nghỉ phép');
+ assert.equal(monthly.defaultValue,'=SUM(DATES!LEAVE_P)');
+ assert.notEqual(keywordDocumentation(row,'SHIFTS').description,monthly.description);
+ assert.equal(keywordDocumentation({key:'CONTRACT_WORK_TYPE'},'MONTH').example,'Toàn thời gian');
+ assert.equal(keywordDocumentation({key:'CONTRACT_DATE_START'},'MONTH').example,'Y-m-d');
+ assert.equal(keywordDocumentation({key:'TOTAL_SATURDAY_EVEN'},'MONTH').label,'Tổng số ngày thứ bảy tuần chẵn');
+});
+test('Trial 560 positions worked days and probation around the leave ledger',()=>{
+ const keys=['WELFARE_MONEY','WORKDAY_ON','FURLOUGH_OPEN','FURLOUGH_YEAR_CLOSED','COMPENSATORY_REST','DATE_END_PROBATION','OVERTIME_NORMAL_LIGHT'];
+ const rows=keys.map(key=>({key,scopes:['MONTH']})).reverse();
+ assert.deepEqual(orderedTemplateKeywords(rows,'MONTH').map(row=>row.key),keys);
+});

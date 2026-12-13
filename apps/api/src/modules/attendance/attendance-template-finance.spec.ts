@@ -181,3 +181,23 @@ it("does not read unrelated closing components for a salary type or revive expir
   expect(salaryMonth([old],end,pii,keys,today)).toEqual({SALARY_TYPE_CB:0});
   expect(salaryMonth([profile,old],end,pii,keys,today)).toEqual({SALARY_TYPE_CB:0});
 });
+
+it("Trial 560 pairs allowance dates and amounts, preserving empty dates and numeric display columns",()=>{
+  const keys=["SALARY_ALLOW_93","SALARY_ALLOW_87","ALLOW_CHANGE_87","MONTH!ALLOW_CHANGE_93"];
+  const rows=compile(keys);
+  const requested=new Set([...keys.slice(0,3),"ALLOW_CHANGE_93"]);
+  expect(readsMonthKeys(compile(["MONTH!ALLOW_CHANGE_93"]),salaryKeys)).toBe(true);
+  const lines=[line("SALARY_ALLOW_93",131200,"allowance"),line("87",232300,"allowance")];
+  const profiles=[{...profile,lines}];
+  for(const [people,expected] of [[profiles,[131200,232300,today,today]],[[],[0,0,null,null]]] as const){
+    const values=salaryMonth([...people],end,pii,requested,dec);
+    const result=evaluateTemplateFormulas(rows,[],[],undefined,values);
+    expect(result.issues).toEqual([]);
+    expect(keys.map((_,i)=>result.month["CHECK_"+i])).toEqual(expected);
+  }
+  const noAmounts={decryptAmount:jest.fn()};
+  const dateOnly=salaryMonth(profiles,end,noAmounts as never,new Set(["ALLOW_CHANGE_87"]),dec);
+  expect(dateOnly).toEqual({ALLOW_CHANGE_87:today});
+  expect(noAmounts.decryptAmount).not.toHaveBeenCalled();
+  expect(salaryMonth(profiles,dec,pii,new Set(["ALLOW_CHANGE_87"]),dec)).toEqual({ALLOW_CHANGE_87:null});
+});

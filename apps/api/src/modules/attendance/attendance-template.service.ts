@@ -1,3 +1,4 @@
+import {furloughKeys,furloughSettings,furloughValues} from "./attendance-template-furlough";
 import {fullyAutomaticPeople,templateAutomaticRules} from "./attendance-template-automatic";
 import {decisionFacts,decisionValues} from "./attendance-template-decisions";
 import {employeeProbationExpiries} from "../employee-fields/employee-probation-expiry";
@@ -5,7 +6,7 @@ import {sharedMembership} from "./attendance-template-relative-viewers";
 import { sharedBoardScope } from "./attendance-template-share-scope";
 import { templateSummary } from "./attendance-template-summary";
 import {currentViewerGroups,positionAtDepartment,viewerGroupCatalog,viewerRoles} from "./attendance-template-viewer-groups";
-import {isSalaryKey,salaryComponentKey,previousAllowanceKey,monthReferences,compensationKeys,readsMonthKeys,salaryKeys,salaryMonth} from "./attendance-template-finance";
+import {allowanceDateKey,isSalaryKey,salaryComponentKey,previousAllowanceKey,monthReferences,compensationKeys,readsMonthKeys,salaryKeys,salaryMonth} from "./attendance-template-finance";
 import {compensationPeriod,loadCompensation} from "./attendance-template-compensation";
 import { templateTabWhere } from "./attendance-template-tab";
 import {canReadSalaryFieldFilters,usesSalaryFieldFilters} from "../employee-fields/employee-salary-filter-access";
@@ -122,7 +123,11 @@ export class AttendanceTemplateService {
       const key=salaryComponentKey(component);
       if(known.has(key))return [];
       known.add(key);
-      return [{key,label:component.name,scopes:["MONTH"] as const,calculated:false}];
+      const item={key,label:component.name,scopes:["MONTH"] as const,calculated:false};
+      if(component.kind!=="allowance")return [item];
+      const dateKey=allowanceDateKey(key);
+      known.add(dateKey);
+      return [item,{...item,key:dateKey,label:"Ngày tính phụ cấp "+component.name}];
     });
     return {formulaKeywords:[...componentKeywords,...TEMPLATE_SOURCE_KEYWORDS.map(keyword=>({...keyword,calculated:ATTENDANCE_FORMULA_TARGETS.some(target=>target.key===keyword.key)})),...types.map(type=>({key:"LEAVE_TYPE_"+type.code.toUpperCase().replace(/[^A-Z0-9_]/g,"_"),label:type.name,scopes:["SHIFTS","DATES","MONTH"] as const,defaults:{DATES:`SUMIFS(SHIFTS!LEAVE_TYPE_${type.code.toUpperCase().replace(/[^A-Z0-9_]/g,"_")},SHIFTS!DATE,DATE)`,MONTH:`SUM(DATES!LEAVE_TYPE_${type.code.toUpperCase().replace(/[^A-Z0-9_]/g,"_")})`},calculated:false}))]};
   }
@@ -342,8 +347,10 @@ export class AttendanceTemplateService {
     const ids=people.map(p=>p.id);
     const columns=template.displayColumns??[];
     const needsLeave=columns.includes("daysOff")||columns.includes("dates")||columns.includes("annualLeaveUnits")||columns.includes("compensatoryUnits")||formulas.length>0;
-    const [leave,compPolicy,contracts]=await Promise.all([
-      needsLeave&&ids.length?loadTimesheetLeave(this.prisma,ids,from,to,timezone,true):null,
+    const annualNeeded=furloughKeys.some(key=>monthKeys.has(key));
+    const [annualConfig,leave,compPolicy,contracts]=await Promise.all([
+      annualNeeded&&ids.length?furloughSettings(this.prisma):null,
+      needsLeave&&ids.length?loadTimesheetLeave(this.prisma,ids,from,to,timezone,true,annualNeeded):null,
       columns.includes("compensatoryUnits")||compensationNeeded?readOvertimePolicy(this.prisma):null,
       (columns.includes("workplace")||formulas.length>0)&&ids.length?this.prisma.contract.findMany({where:{employeeId:{in:ids},status:{in:["active","superseded","terminated"]},startDate:{lte:new Date(to)},AND:[{OR:[{endDate:null},{endDate:{gte:new Date(from)}}]},{OR:[{terminatedAt:null},{terminatedAt:{gte:new Date(from)}}]}]},select:{id:true,code:true,type:true,contractTypeId:true,contractType:{select:{name:true,durationMonths:true,isProbation:true}},workingHours:true,signedDate:true,workMode:true,employeeId:true,startDate:true,endDate:true,terminatedAt:true,workplaceId:true,appendices:{where:{effectiveFrom:{lte:new Date(to)}},select:{effectiveFrom:true,effectiveTo:true,changes:true},orderBy:{effectiveFrom:"desc"}}},orderBy:{startDate:"desc"}}):[]
     ]);
@@ -437,6 +444,10 @@ export class AttendanceTemplateService {
       }),dates,{shift:shiftFormula,overtime:overtimeFormula},{...orgValues,
         ...(salaryNeeded?salaryMonth(employeePay,segment?.to??to,this.pii,monthKeys,segment?.from??from):{}),
         ...decisions(employee.id,segment?.from??from,segment?.to??to),
+        ...(annualConfig&&leave?furloughValues(leave,annualConfig,{
+          id:employee.id,departmentIds:rowPath.map(d=>d.id),positionId:rowPosition?.id??null,
+          titleId:rowJobTitle?.id??null,levelId:jobTitles.find(title=>title.id===rowJobTitle?.id)?.levelId??null
+        },segment?.from??from,segment?.to??to):{}),
         ...(compensationNeeded ? comp ?? compensationPeriod([], from, to, today) : {}),
         ...templateMonthValues({...employee,department:rowDepartment,position:rowPosition,jobTitle:rowJobTitle},segment?.from??from,segment?.to??to),...templateContractValues(contracts.filter(contract=>contract.employeeId===employee.id),segment?.to??to,workplaceNames),PERSONNEL_LEVEL:jobTitles.find(title=>title.id===rowJobTitle?.id)?.level?.name??"",STANDARD_WORKDAY:standard?.units??null,DEPARTMENT_CODE:departments.find(department=>department.id===rowDepartment.id)?.code??"",UNIT_BLOCK:template.roundingStep||1},extraRows.get(employee.id));
       if(standard?.issue)calculated.issues.push(standard.issue);

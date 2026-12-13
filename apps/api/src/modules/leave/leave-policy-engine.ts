@@ -28,7 +28,7 @@ const addMonths = (date: string, n: number) => {
 };
 export function policyFor(
   config: LeavePolicyConfiguration,
-  person: PolicyPerson,
+  person: Pick<PolicyPerson, "id" | "departmentIds" | "positionId" | "titleId" | "levelId">,
   month: string,
 ) {
   return (
@@ -145,7 +145,7 @@ function windowOf(config: LeavePolicyConfiguration, month: string) {
       .slice(0, 10),
   };
 }
-function cycleStart(
+export function cycleStart(
   p: LeavePolicyRule,
   date: string,
   config: LeavePolicyConfiguration,
