@@ -68,3 +68,5 @@
 
 .notes:has(button>span+span)>div>button>span:first-child{display:none}
 .historyDialog{border:0}
+
+.fieldsName{display:grid;gap:20px;min-width:0}

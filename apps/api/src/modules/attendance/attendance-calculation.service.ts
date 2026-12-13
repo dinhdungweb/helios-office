@@ -362,7 +362,8 @@ export function toRequestInputs(adjustments: WindowAdjustment[], options: { over
   ]);
   for (const adjustment of adjustments) {
     const date = isoDate(adjustment.workDate);
-    const requirement = adjustment.sourceRequestId && options.punchRequiredRequests?.has(adjustment.sourceRequestId) ? {requiresPunches: true} : {};
+    const rowRequirement=adjustment.type==="absence"?(adjustment.before as {attendanceCloseRequested?:boolean}|null)?.attendanceCloseRequested:undefined;
+    const requirement = (rowRequirement??(adjustment.sourceRequestId && options.punchRequiredRequests?.has(adjustment.sourceRequestId))) ? {requiresPunches: true} : {};
     const requiresOvertimePunches = (adjustment.before as {attendanceCloseRequested?:boolean}|null)?.attendanceCloseRequested ?? Boolean(adjustment.sourceRequestId && options.overtimeRequiredRequests?.has(adjustment.sourceRequestId));
     if (adjustment.type === "overtime" && adjustment.checkIn && adjustment.checkOut && adjustment.sourceRequestId && options.overtimePunchRequests?.has(adjustment.sourceRequestId) && !requiresOvertimePunches) {
       explanations.set(date, [...(explanations.get(date) ?? []), adjustment.checkIn, adjustment.checkOut]);

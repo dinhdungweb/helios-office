@@ -18,16 +18,18 @@ import {
   timeZoneOf
 } from "./request-day";
 
+import { validateAbsenceReasons } from "./absence-reasons";
 import { ABSENCE_KIND_LABEL, type AbsenceKind } from "./absence-kinds";
 export { ABSENCE_KIND_LABEL, type AbsenceKind } from "./absence-kinds";
 
-export type AbsenceRange = { date: string; fromTime: string; toTime: string; minutes: number };
+export type AbsenceRange = { reasonId?:string; reasonName?:string; reasonVersion?:number; kind?:AbsenceKind; attendanceCloseRequested?:boolean; date: string; fromTime: string; toTime: string; minutes: number };
 export type AbsencePayload = { kind: AbsenceKind; kindLabel: string; ranges: AbsenceRange[]; reason: string | null; attendanceCloseRequested?: boolean };
 
 export function absencePayloadOf(request: Pick<Request, "payload">): AbsencePayload {
   const payload = (request.payload ?? {}) as Partial<AbsencePayload>;
   const kind = payload.kind === "company" ? "company" : "personal";
-  return { kind, kindLabel: ABSENCE_KIND_LABEL[kind], ranges: payload.ranges ?? [], reason: payload.reason ?? null };
+  const names = payload.ranges?.map(range=>range.reasonId && range.reasonName || ABSENCE_KIND_LABEL[range.kind??kind]);
+  return { kind, kindLabel: names?.length?[...new Set(names)].join(", "):ABSENCE_KIND_LABEL[kind], ranges: payload.ranges ?? [], reason: payload.reason ?? null };
 }
 
 const windowOf = (range: Pick<AbsenceRange, "fromTime" | "toTime">) => ({ start: parseMinute(range.fromTime), end: parseMinute(range.toTime) });
@@ -52,11 +54,16 @@ export class AbsenceRequestHandler implements RequestTypeHandler<AbsencePayload>
     const dto = await parsePayload(AbsencePayloadDto, raw, "Thông tin đơn vắng mặt chưa hợp lệ: cần loại vắng mặt và ít nhất một khoảng (ngày YYYY-MM-DD, giờ HH:mm).");
     const { tx, requesterId } = context;
 
-    const ranges = dto.ranges
+    const choices=await validateAbsenceReasons(tx,requesterId,dto.ranges,context.requestId);
+    const ranges:AbsenceRange[] = dto.ranges
       .map((range) => {
         const window = windowOf(range);
         if (window.end <= window.start) throw new BadRequestException(`Ngày ${range.date}: giờ kết thúc phải sau giờ bắt đầu (${range.fromTime} – ${range.toTime}).`);
-        return { date: range.date, fromTime: range.fromTime, toTime: range.toTime, minutes: window.end - window.start };
+        const choice=choices.find(item=>item.id===range.reasonId);
+        const source=choice?{reasonId:choice.id,reasonName:choice.name,reasonVersion:choice.version,
+          kind:choice.paid?"company" as const:"personal" as const,attendanceCloseRequested:choice.requiredPunches}:
+          range.kind?{kind:range.kind,attendanceCloseRequested:false}:{};
+        return { ...source,date: range.date, fromTime: range.fromTime, toTime: range.toTime, minutes: window.end - window.start };
       })
       .sort((a, b) => (a.date === b.date ? a.fromTime.localeCompare(b.fromTime) : a.date.localeCompare(b.date)));
 
@@ -82,12 +89,14 @@ export class AbsenceRequestHandler implements RequestTypeHandler<AbsencePayload>
     await assertPeriodsOpen(tx, ranges.map((range) => range.date), "đơn vắng mặt");
 
     const minutes = ranges.reduce((sum, range) => sum + range.minutes, 0);
-    const payload: AbsencePayload = { attendanceCloseRequested: dto.attendanceCloseRequested === true, kind: dto.kind, kindLabel: ABSENCE_KIND_LABEL[dto.kind], ranges, reason: dto.reason?.trim() || null };
+    const kind=ranges.every(row=>(row.kind??dto.kind)==="company")?"company":"personal";
+    const kindLabel=[...new Set(ranges.map(row=>row.reasonName??ABSENCE_KIND_LABEL[row.kind??dto.kind]))].join(", ");
+    const payload: AbsencePayload = { attendanceCloseRequested: ranges.some(row=>row.attendanceCloseRequested??dto.attendanceCloseRequested), kind, kindLabel, ranges, reason: dto.reason?.trim() || null };
     return {
       payload,
       summary: {
-        title: `Vắng mặt · ${ABSENCE_KIND_LABEL[dto.kind].toLocaleLowerCase("vi")} (${formatMinutes(minutes)})`,
-        subType: dto.kind,
+        title: `Vắng mặt · ${kindLabel.slice(0,140).toLocaleLowerCase("vi")} (${formatMinutes(minutes)})`,
+        subType: kind,
         fromDate: dbDate(from),
         toDate: dbDate(to),
         quantity: Math.round((minutes / 60) * 100) / 100,
@@ -112,6 +121,10 @@ export class AbsenceRequestHandler implements RequestTypeHandler<AbsencePayload>
     return [...new Set(absencePayloadOf(request).ranges.map((range) => range.date))];
   }
 
+  async onSubmitted(request:Request, context:HandlerContext) {
+    await validateAbsenceReasons(context.tx,request.requesterId,absencePayloadOf(request).ranges,request.id);
+  }
+
   async onApproved(request: Request, context: HandlerContext) {
     const payload = absencePayloadOf(request);
     const timeZone = await timeZoneOf(context.tx);
@@ -120,11 +133,12 @@ export class AbsenceRequestHandler implements RequestTypeHandler<AbsencePayload>
         employeeId: request.requesterId,
         workDate: dbDate(range.date),
         type: "absence" as const,
-        paid: payload.kind === "company",
+        paid: (range.kind??payload.kind) === "company",
+        ...(range.attendanceCloseRequested===undefined?{}:{before:{attendanceCloseRequested:range.attendanceCloseRequested}}),
         punchesSet: false,
         checkIn: new Date(zonedInstant(range.date, parseMinute(range.fromTime), timeZone)),
         checkOut: new Date(zonedInstant(range.date, parseMinute(range.toTime), timeZone)),
-        reason: `${request.code} · Vắng mặt ${payload.kindLabel.toLocaleLowerCase("vi")}`,
+        reason: `${request.code} · Vắng mặt ${(range.reasonName??ABSENCE_KIND_LABEL[range.kind??payload.kind]).toLocaleLowerCase("vi")}`,
         sourceRequestId: request.id,
         createdById: context.actorId ?? null
       }))

@@ -45,8 +45,11 @@ export async function loadTemplateExtraSources(prisma:PrismaService,ids:string[]
       if(date){
         const start=str(r.fromTime),end=str(r.toTime);
         // REASON is the public catalog label. Ignore submitted kindLabel and private reason text.
-        const reason = p.kind === "company" || p.kind === "personal" ? ABSENCE_KIND_LABEL[p.kind] : null;
-        add(request.requesterId,date,"MEETINGS",{REASON:reason,START:start,END:end,TIME_START:start?date+" "+start+":00":null,TIME_END:end?date+" "+end+":00":null,APPROVED_MINUTE:minutes,APPROVED_HOUR:minutes===null?null:minutes/60,OFF_HOUR:templateAbsenceHours(windows,request.requesterId,date,start,end,timezone),HAS_PENALTY:templateAbsencePenalty(p),HAS_SALARY:p.kind==="company"?1:p.kind==="personal"?0:null});
+        const kind=r.kind??p.kind;
+        // The handler snapshots the validated public reason when saving, even if later archived.
+        const reason = r.reasonId && typeof r.reasonName==="string" ? r.reasonName :
+          kind === "company" || kind === "personal" ? ABSENCE_KIND_LABEL[kind] : null;
+        add(request.requesterId,date,"MEETINGS",{REASON:reason,START:start,END:end,TIME_START:start?date+" "+start+":00":null,TIME_END:end?date+" "+end+":00":null,APPROVED_MINUTE:minutes,APPROVED_HOUR:minutes===null?null:minutes/60,OFF_HOUR:templateAbsenceHours(windows,request.requesterId,date,start,end,timezone),HAS_PENALTY:templateAbsencePenalty(p),HAS_SALARY:kind==="company"?1:kind==="personal"?0:null});
       }
     }
     if(request.type==="business_trip"&&Array.isArray(p.days)){

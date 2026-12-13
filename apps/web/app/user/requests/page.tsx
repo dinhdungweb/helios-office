@@ -1,3 +1,4 @@
+import {canManageAbsenceReasons} from "@/lib/absence-access";
 import {getEmploymentReasonsAction} from "@/lib/employment-reason-actions";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -60,7 +61,7 @@ export default async function UserRequestsPage({ searchParams }: UserRequestsPag
   const tabs: RequestWorkspaceTab[] = personal || type ? [{ key: active, box, status: filters.status, group: filters.statusGroup, label: "Tất cả" }] : scopedTabs;
   const closeUrl = requestUrl(params, { request: undefined, tab: undefined });
   const settingsHref = access.canManageLeave ? "/user/requests/settings/leave-types"
-    : reasonAccess.ok&&reasonAccess.data.canManage ? "/user/requests/settings/employment-reasons" : access.canManageWorkflows ? REQUEST_WORKFLOW_LIST : undefined;
+    : await canManageAbsenceReasons()?"/user/requests/settings/absence-reasons": reasonAccess.ok&&reasonAccess.data.canManage ? "/user/requests/settings/employment-reasons" : access.canManageWorkflows ? REQUEST_WORKFLOW_LIST : undefined;
   const title = type ? <><Link href={requestUrl(params, { type: undefined, box: defaultBox, status: undefined, group: undefined,
     page: undefined, request: undefined, tab: undefined })}>Danh sách đơn từ</Link> / {type.label} năm {filters.year}</>
     : `Danh sách đơn từ năm ${filters.year}`;

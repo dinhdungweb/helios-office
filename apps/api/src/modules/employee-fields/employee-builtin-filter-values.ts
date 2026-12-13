@@ -84,7 +84,7 @@ export async function loadEmployeeBuiltinValues(prisma:PrismaService,pii:PiiCiph
  for(const row of probations)add(row.employeeId,"probationExpiresOn",date(row.endDate));
  for(const row of salaries){
   add(row.employeeId,"salaryEffectiveDate",date(row.effectiveFrom));
-  // Use the same effective salary components as the position-salary split.
+  // Position salary on Trial follows gross, independently of P1 and allowances.
   // An absent salary is distinct from an explicit zero. Never include allowances.
   if(has("positionSalary")&&row.lines?.length){
    const total=row.lines.reduce((sum,line)=>sum+BigInt(pii.decryptAmount(line.amount,{table:"SalaryProfileLine",column:"amount"})),0n);

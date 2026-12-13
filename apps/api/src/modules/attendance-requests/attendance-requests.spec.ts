@@ -278,6 +278,24 @@ describe("Work regime (LV-29)", () => {
 });
 
 describe("AbsenceRequestHandler (LV-17)", () => {
+  it("derives pay and punch flags from approved catalog rules on each line, including resubmission", async()=>{
+    const {context,handlers,db,asRequest}=setup();
+    const choice={id:"custom",name:"Ra ngoài không lương",requiredPunches:true,paid:false,version:1,departmentIds:["team"],accountIds:[],positionIds:[]};
+    Object.assign(context.tx as object,{absenceReason:{findMany:async()=>[choice]}});
+    const {payload}=await handlers.absence.prepare({kind:"company",hasPenalty:true,ranges:[
+      {date:TUE,fromTime:"09:00",toTime:"09:30",reasonId:"custom",reasonName:"PRIVATE",kind:"company",attendanceCloseRequested:false},
+      {date:TUE,fromTime:"10:00",toTime:"11:00",kind:"company"}
+    ]},context);
+    expect(payload.ranges[0]).toMatchObject({kind:"personal",reasonName:choice.name,attendanceCloseRequested:true});
+    expect(payload).not.toHaveProperty("hasPenalty");
+    const request=asRequest("absence",payload);
+    await handlers.absence.onSubmitted(request,context);
+    await handlers.absence.onApproved(request,context);
+    expect(db.adjustments).toMatchObject([{paid:false,before:{attendanceCloseRequested:true}},{paid:true,before:{attendanceCloseRequested:false}}]);
+    choice.version++;
+    await expect(handlers.absence.onSubmitted(request,context)).rejects.toThrow("thay đổi");
+  });
+
   it("summarises the hours out and the kind", async () => {
     const { handlers, context } = setup();
     const { payload, summary } = await handlers.absence.prepare({ kind: "company", ranges: [{ date: TUE, fromTime: "14:00", toTime: "16:30" }], reason: "Gặp khách" }, context);

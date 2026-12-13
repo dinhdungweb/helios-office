@@ -1,3 +1,4 @@
+import { absenceChoices } from "./absence-reasons";
 import { overtimeReasonChoices } from "./overtime-reasons";
 import { ATTENDANCE_SETUP_PERMISSION } from "../shifts/shifts.controller";
 import { overtimeLocations } from "./overtime-locations";
@@ -40,14 +41,14 @@ export class AttendanceRequestOptionsController {
       })
     ]);
 
-    const [locations, reasons] = await Promise.all([
+    const [locations, reasons, absenceReasons] = await Promise.all([
       overtimeLocations(this.prisma, employeeId, day),
-      overtimeReasonChoices(this.prisma, employeeId)
+      overtimeReasonChoices(this.prisma, employeeId), absenceChoices(this.prisma,employeeId)
     ]);
     return {
       date: query.date,
       employed: day.employed,
-      locations,
+      locations, absenceReasons,
       overtimeReasons: reasons.map(({ id, name, requiredPunches, breaks }) => ({ id, name, requiredPunches, breaks })),
       canCreateOvertimeReason: user.account?.adminRole === "system_admin" || user.account?.effectivePermissionKeys.includes(ATTENDANCE_SETUP_PERMISSION),
       shift: day.shift ? { id: day.shift.id, code: day.shift.code, name: day.shift.name, startMinute: day.shift.startMinute, endMinute: day.shift.endMinute } : null,

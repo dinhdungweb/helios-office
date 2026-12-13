@@ -98,7 +98,7 @@ it("distinguishes absent, inactive and active signature records regardless of th
  }
 });
 
-it("uses only salary components from the current period and distinguishes zero from no salary",async()=>{
+it("queries only gross salary codes from the current period and distinguishes zero from no salary",async()=>{
  const {prisma,pii,read}=fixture();
  const encrypt=(v:string)=>({amount:pii.encrypt(v,{table:"SalaryProfileLine",column:"amount"})});
  const findMany=jest.fn().mockResolvedValue([
@@ -113,5 +113,5 @@ it("uses only salary components from the current period and distinguishes zero f
  expect(facts.get("self")).toEqual({positionSalary:["150000"]});
  expect(facts.get("zero")).toEqual({positionSalary:["0"]});
  expect(facts.get("empty")).toEqual({});
- expect(findMany.mock.calls[0][0].select.lines).toEqual({where:{component:{kind:"salary"}},select:{amount:true}});
+ expect(findMany.mock.calls[0][0].select.lines).toEqual({where:{component:{kind:"salary",code:{in:["basic","cb","salary_type_cb"],mode:"insensitive"}}},select:{amount:true}});
 });

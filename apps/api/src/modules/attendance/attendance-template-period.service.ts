@@ -1,3 +1,6 @@
+import {createHash} from "node:crypto";
+import {PiiCipherService} from "../../common/pii/pii-cipher.service";
+import {compensationKeys,readsMonthKeys,salaryKeys,sealSalaryReport,openAttendanceReport} from "./attendance-template-finance";
 import {Inject,Optional} from "@nestjs/common";
 import {EmployeeFieldsService} from "../employee-fields/employee-fields.service";
 import {cleanTemplateNote} from "./attendance-template-note";
@@ -25,6 +28,7 @@ export function templatePeriodState(row:AttendanceTemplatePeriod|null){
 
 @Injectable()
 export class AttendanceTemplatePeriodService{
+ @Inject(PiiCipherService) private readonly pii!:PiiCipherService;
  @Optional() @Inject(EmployeeFieldsService) private readonly customFields?:EmployeeFieldsService;
   constructor(private readonly prisma:PrismaService,private readonly templates:AttendanceTemplateService,private readonly scopes:DataScopeService,private readonly audit:AuditService){}
 
@@ -32,7 +36,7 @@ export class AttendanceTemplatePeriodService{
     const template=await this.templates.detail(user,id);
     const period=await this.prisma.attendanceTemplatePeriod.findUnique({where:{templateId_month:{templateId:id,month:query.month}}});
     if(!period?.lockedAt||!period.snapshot)return {...await this.templates.report(user,id,query),period:templatePeriodState(period)};
-    const snapshot=period.snapshot as unknown as Report;
+    const snapshot=openAttendanceReport<Report>(period.snapshot,this.pii,id,query.month);
     const [scope,departments]=await Promise.all([this.scopes.resolve(user,ATTENDANCE_READ_PERMISSIONS),this.prisma.department.findMany({select:{id:true,name:true,parentId:true,permissionStructure:true}})]);
     const viewerWhere=await attendanceTemplateViewerWhere(this.prisma,user,template,departments);
     // Recheck today's access, but keep membership/labels/figures as they were at closing.
@@ -72,9 +76,11 @@ export class AttendanceTemplatePeriodService{
     if(before?.lockedAt&&closing&&ids.some(employeeId=>!before.employeeIds.includes(employeeId)))throw new ConflictException("Đối tượng của kỳ đã thay đổi. Mở chốt công trước khi chốt đơn.");
     let snapshot:Prisma.InputJsonValue|undefined;
     let frozenRevision:string|undefined;
+    const inputs=compileTemplateFormulas(template.formulaRows);
+    const sources={salary:readsMonthKeys(inputs,salaryKeys),compensation:readsMonthKeys(inputs,compensationKeys)};
     if(input.action==="lock"){
       await this.assertNoPending(ids,from,to);
-      frozenRevision=await this.revision(ids,from,to);
+      frozenRevision=await this.revision(ids,from,to,sources);
       const first=await this.templates.report(user,id,{month:input.month,page:1,limit:MAX_PAGE_SIZE},true);
       if(first.progress<100)throw new ConflictException("Bảng công chưa tính đủ dữ liệu trong kỳ. Tính toán xong trước khi chốt.");
       const rows=[...first.items];
@@ -84,15 +90,17 @@ export class AttendanceTemplatePeriodService{
       if(returned.size!==ids.length||[...returned].some(employeeId=>!ids.includes(employeeId)))throw new ConflictException("Đối tượng bảng công vừa thay đổi. Kiểm tra lại danh sách trước khi chốt.");
       if(rows.some(row=>row.formulaIssues.length))throw new ConflictException("Bảng công còn lỗi công thức hoặc thiếu nguồn dữ liệu. Sửa lỗi trước khi chốt.");
       await this.assertNoPending(ids,from,to);
-      if(frozenRevision!==await this.revision(ids,from,to))throw new ConflictException("Dữ liệu vừa thay đổi. Đối chiếu bảng công rồi chốt lại.");
+      if(frozenRevision!==await this.revision(ids,from,to,sources))throw new ConflictException("Dữ liệu vừa thay đổi. Đối chiếu bảng công rồi chốt lại.");
       snapshot=JSON.parse(JSON.stringify({...first,items:rows,page:1,limit:ids.length,total:ids.length,pageCount:1,progress:100})) as Prisma.InputJsonValue;
+      if(sources.salary)
+        snapshot=sealSalaryReport(this.pii,id,input.month,snapshot);
     }
     const after=await this.prisma.$transaction(async tx=>{
       const held=await tx.attendanceTemplate.updateMany({where:{id,updatedAt:template.updatedAt},data:{updatedAt:template.updatedAt}});
       if(held.count!==1)throw new ConflictException("Cấu hình vừa thay đổi. Tải lại bảng công.");
       if(input.action==="lock"){
         if(await tx.importJob.count({where:{status:"committing",AND:[{options:{path:["attendanceTemplate","templateId"],equals:id}},{options:{path:["attendanceTemplate","month"],equals:input.month}}]}}))throw new ConflictException("Còn tác vụ đang import vào bảng công này. Chờ hoàn tất trước khi chốt.");
-        if(frozenRevision!==await this.revision(ids,from,to,tx))throw new ConflictException("Dữ liệu vừa thay đổi. Đối chiếu bảng công rồi chốt lại.");
+        if(frozenRevision!==await this.revision(ids,from,to,sources,tx))throw new ConflictException("Dữ liệu vừa thay đổi. Đối chiếu bảng công rồi chốt lại.");
       }
       const latest=await tx.attendanceTemplate.findUnique({where:{id},select:{updatedAt:true}});
       if(!latest||latest.updatedAt.getTime()!==template.updatedAt.getTime())throw new ConflictException("Cấu hình vừa thay đổi. Tải lại bảng công.");
@@ -117,8 +125,35 @@ export class AttendanceTemplatePeriodService{
     // fails closed; a valid job for unrelated staff must not block this template.
     if(jobs.some(job=>!Array.isArray(job.employeeIds)||job.employeeIds.some(id=>typeof id!=="string"||members.has(id))))throw new ConflictException("Còn tác vụ đang tính công trong kỳ. Chờ tính xong trước khi chốt.");
   }
-  private async revision(ids:string[],from:string,to:string,client:Pick<Prisma.TransactionClient,"attendanceDay">=this.prisma){
+  private async revision(ids:string[],from:string,to:string,sources:{salary:boolean;compensation:boolean},client:Prisma.TransactionClient=this.prisma){
     const days=await client.attendanceDay.aggregate({where:{employeeId:{in:ids},workDate:{gte:new Date(from),lte:new Date(to)}},_count:true,_max:{updatedAt:true}});
-    return JSON.stringify(days);
+    // Check the same financial inputs before reading, after pagination and in the
+    // serializable commit. Keep ciphertext in memory only, never in the audit log.
+    const hash=createHash("sha256").update(JSON.stringify(days));
+    if(sources.salary){
+      const pay=await client.salaryProfile.findMany({
+        where:{employeeId:{in:ids},effectiveFrom:{lte:new Date(to)},OR:[{effectiveTo:null},{effectiveTo:{gte:new Date(from)}}]},
+        select:{id:true,employeeId:true,effectiveFrom:true,effectiveTo:true,insuranceSalary:true,
+          lines:{select:{amount:true,component:{select:{id:true,kind:true,code:true,taxable:true}}},orderBy:{id:"asc"}}},orderBy:{id:"asc"}
+      });
+      hash.update(JSON.stringify(pay));
+    }
+    if(sources.compensation){
+      const policy=await client.adminSetting.findUnique({where:{key:"requests.overtime_compensation"},select:{payload:true}});
+      hash.update(JSON.stringify(policy));
+      const type=(policy?.payload as {leaveTypeId?:string}|null)?.leaveTypeId;
+      if(type){
+        const balances=await client.leaveBalance.findMany({
+          where:{employeeId:{in:ids},leaveTypeId:type,year:{gte:Number(from.slice(0,4)),lte:Number(to.slice(0,4))}},
+          select:{id:true,updatedAt:true,transactions:{select:{id:true,requestId:true,amount:true,field:true,effectiveDate:true},orderBy:{id:"asc"}}},orderBy:{id:"asc"}
+        });
+        hash.update(JSON.stringify(balances));
+        const requestIds=balances.flatMap(row=>row.transactions.flatMap(entry=>entry.requestId?[entry.requestId]:[]));
+        if(requestIds.length)hash.update(JSON.stringify(await client.request.findMany({
+          where:{id:{in:requestIds},requesterId:{in:ids}},select:{id:true,status:true,updatedAt:true,overtimeCreditSource:{select:{updatedAt:true}}},orderBy:{id:"asc"}
+        })));
+      }
+    }
+    return hash.digest("hex");
   }
 }

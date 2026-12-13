@@ -1,3 +1,4 @@
+import {canManageAbsenceReasons} from "@/lib/absence-access";
 import {redirect} from "next/navigation";
 import {RequestReasonSettingsShell} from "@/components/user/request-reason-settings-shell";
 import {EmploymentReasonsBoard} from "@/components/user/employment-reasons-board";
@@ -6,5 +7,5 @@ export default async function EmploymentReasonsPage({searchParams}:{searchParams
  const result=await getEmploymentReasonCatalogAction();
  if(!result.ok&&(result.status===401||result.status===403))redirect("/user/requests");
  const search=(await searchParams).q?.slice(0,200)??"";
- return <RequestReasonSettingsShell search={search}><EmploymentReasonsBoard initial={result.ok?result.data:null} initialError={result.ok?"":result.error} search={search}/></RequestReasonSettingsShell>;
+ return <RequestReasonSettingsShell search={search}><EmploymentReasonsBoard canManageAbsence={await canManageAbsenceReasons()} initial={result.ok?result.data:null} initialError={result.ok?"":result.error} search={search}/></RequestReasonSettingsShell>;
 }

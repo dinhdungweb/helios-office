@@ -155,9 +155,9 @@ export class AttendanceReportsService {
       case "absence": {
         const requests = await this.approved("absence", ids, from, to);
         const kinds = Object.entries(ABSENCE_KIND_LABEL).map(([kind, label]) => ({ key: kind, label }));
-        return absenceReport(people, requests.map((request) => {
+        return absenceReport(people, requests.flatMap((request) => {
           const payload = absencePayloadOf(request);
-          return { employeeId: request.requesterId, kind: payload.kind, ranges: payload.ranges };
+          return payload.ranges.map(range=>({ employeeId: request.requesterId, kind: range.kind??payload.kind, ranges:[range] }));
         }), kinds, from, to);
       }
       case "overtime":

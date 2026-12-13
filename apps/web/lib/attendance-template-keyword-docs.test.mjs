@@ -21,3 +21,10 @@ test('absence dictionary follows the nine Trial columns and keeps other scopes i
   ['Từ giờ','Đến giờ','Từ giờ','Đến giờ','Số giờ vắng mặt','Ngày vắng mặt','Lý do bị phạt','Lý do vắng mặt','Được tính lương']);
  assert.notEqual(keywordDocumentation(ordered[5],'SHIFTS').label,'Ngày vắng mặt');
 });
+test('monthly source order and salary examples are scoped to the Trial month dictionary',()=>{
+ const keys=['SALARY_TYPE_P1','SALARY_REAL','COMPENSATORY_REST','COMPENSATORY_BEGIN','SALARY_TYPE_CB','SALARY_TYPE_NET','SALARY_TYPE_P2'];
+ const ordered=orderedTemplateKeywords(keys.map(key=>({key,label:key==='SALARY_TYPE_P2'?'Lương P2':key,scopes:['MONTH']})),'MONTH');
+ assert.deepEqual(ordered.map(row=>row.key),['SALARY_REAL','COMPENSATORY_BEGIN','COMPENSATORY_REST','SALARY_TYPE_NET','SALARY_TYPE_CB','SALARY_TYPE_P1','SALARY_TYPE_P2']);
+ assert.equal(keywordDocumentation(ordered.at(-1),'MONTH').description,'Trả lại số tiền của lương p2');
+ assert.equal(keywordDocumentation(ordered[0],'MONTH').defaultValue,undefined);
+});

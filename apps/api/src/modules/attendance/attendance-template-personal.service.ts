@@ -1,3 +1,5 @@
+import {PiiCipherService} from "../../common/pii/pii-cipher.service";
+import {openAttendanceReport} from "./attendance-template-finance";
 import {Inject,Optional} from "@nestjs/common";
 import {EmployeeFieldsService} from "../employee-fields/employee-fields.service";
 import {BadRequestException,ForbiddenException,Injectable,NotFoundException} from "@nestjs/common";
@@ -23,6 +25,7 @@ export function projectPersonalTemplate(report:Report,employeeId:string,lockedAt
 
 @Injectable()
 export class AttendanceTemplatePersonalService{
+ @Inject(PiiCipherService) private readonly pii!:PiiCipherService;
  @Optional() @Inject(EmployeeFieldsService) private readonly customFields?:EmployeeFieldsService;
  constructor(private readonly prisma:PrismaService,private readonly templates:AttendanceTemplateService,private readonly calculation:AttendanceCalculationService){}
  private async context(month:string){
@@ -58,7 +61,7 @@ export class AttendanceTemplatePersonalService{
   if(!personalMonthViewable(month,context.currentMonth,context.limit,Boolean(period?.lockedAt)))throw new ForbiddenException(`Bạn chỉ được xem bảng chấm công cá nhân đã chốt của ${context.limit} tháng gần nhất trước tháng hiện tại.`);
   if(period?.lockedAt){
    if(!period.snapshot)throw new BadRequestException("Kỳ đã chốt chưa có kết quả lưu. Liên hệ người quản lý bảng công.");
-   return projectPersonalTemplate(period.snapshot as unknown as Report,employeeId,period.lockedAt);
+   return projectPersonalTemplate(openAttendanceReport<Report>(period.snapshot,this.pii,id,month),employeeId,period.lockedAt);
   }
   const report=await this.templates.report(user,id,{month,limit:1,page:1},false,true);
   return projectPersonalTemplate(report,employeeId,null);

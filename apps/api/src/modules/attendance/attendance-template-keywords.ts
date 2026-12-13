@@ -43,6 +43,19 @@ const observedAttendanceKeywords:AttendanceKeyword[]=[
 // Core attendance keywords follow the observed Trial table contracts. Tenant codes
 // (leave types, locations, salary types) are supplied separately from scoped data.
 export const ATTENDANCE_KEYWORDS: AttendanceKeyword[] = [
+  sums("SALARY_REAL","Lương vị trí",["MONTH"]),
+  sums("SALARY_PREMIUM","Lương đóng bảo hiểm",["MONTH"]),
+  sums("SALARY_ALLOW","Lương phụ cấp",["MONTH"]),
+  sums("SALARY_ALLOW_TAX","Lương phụ cấp tính thuế",["MONTH"]),
+  sums("SALARY_ALLOW_NO_TAX","Lương phụ cấp không tính thuế",["MONTH"]),
+  sums("DATE_CHANGE_SALARY","Ngày tăng lương",["MONTH"]),
+  sums("SALARY_TYPE_CB","Lương cơ bản gross",["MONTH"]),
+  sums("SALARY_TYPE_NET","Lương cơ bản net",["MONTH"]),
+  sums("SALARY_TYPE_P1","Lương P1",["MONTH"]),
+  sums("COMPENSATORY_BEGIN","Số nghỉ bù đầu kì",["MONTH"]),
+  sums("COMPENSATORY_USE","Số nghỉ bù đã dùng",["MONTH"]),
+  sums("COMPENSATORY_ADD","Số nghỉ bù giờ thêm",["MONTH"]),
+  sums("COMPENSATORY_REST","Số nghỉ bù cuối kỳ",["MONTH"]),
   sums("DATE", "Ngày", all), sums("WEEKDAY", "Thứ trong tuần (2–8)", sdo),
   sums("HOLIDAY", "Ngày nghỉ lễ (1/0)", sdo), sums("IS_HOLIDAY", "Ngày nghỉ lễ, kể cả khi không phân ca", ["DATES"]),
   sums("LEAVEDAY", "Ngày nghỉ tuần (1/0)", sdo), sums("DAY_OFF", "Ngày nghỉ bù, sự kiện", ["DATES"]),

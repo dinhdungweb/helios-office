@@ -6,7 +6,7 @@ import { parseTemplateViewerRules, templateViewerDepartmentIds } from "./attenda
 export function visibleAttendanceTemplates(user: AuthenticatedUser,hrAccess=false,customAccess=false,salaryAccess=false): Prisma.AttendanceTemplateWhereInput {
   if (user.account?.adminRole === "system_admin") return {};
   const visible={ OR: [{ createdById: user.account?.id ?? "" }, { viewerIds: { has: user.account?.employeeId ?? "" } }] };
-  return {AND:[visible,...(hrAccess?[]:[{hrFilters:false}]),...(customAccess?[]:[{customFilters:false}]),...(!salaryAccess&&customAccess?[{accessRestrictions:{none:{kind:"salary"}}}]:[])]};
+  return {AND:[visible,...(hrAccess?[]:[{hrFilters:false}]),...(customAccess?[]:[{customFilters:false}]),...(!salaryAccess?[{accessRestrictions:{none:{kind:"salary"}}}]:[])]};
 }
 
 export async function attendanceTemplateViewerWhere(

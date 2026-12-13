@@ -1,3 +1,4 @@
+import {isSalaryKey} from "./attendance-template-finance";
 import {TEMPLATE_OT_KINDS} from "./attendance-template-calculated-core";
 import { BadRequestException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
@@ -41,7 +42,7 @@ export function compileTemplateFormulas(input: unknown): Compiled[] {
   const compiled = rows.map(row => {
     try {
       const parsed = row.kind==="constant"?compileTemplateConstant(row.expression):compileAttendanceExpression(row.expression);
-      const known = (scope: TemplateFormulaScope, key: string) => sourceKeys(scope).includes(key) || ids.has(scope + "!" + key) || dynamicKey(scope, key);
+      const known = (scope: TemplateFormulaScope, key: string) => sourceKeys(scope).includes(key) || scope==="MONTH" && isSalaryKey(key) || ids.has(scope + "!" + key) || dynamicKey(scope, key);
       for (const key of parsed.references) if (!known(row.scope, key)) throw new Error(`Từ khóa ${key} không thuộc ${row.scope}.`);
       for (const ref of parsed.tableReferences) if (!TEMPLATE_FORMULA_SCOPES.includes(ref.scope as TemplateFormulaScope) || !known(ref.scope as TemplateFormulaScope, ref.key)) throw new Error(`Không có từ khóa ${ref.scope}!${ref.key}.`);
       return { ...row, compiled: parsed, ranges: parsed.tableReferences.map(ref => ({ scope: ref.scope as TemplateFormulaScope, key: ref.key })) };
@@ -166,6 +167,13 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
     } finally { running.delete(id); }
   }
   const read = (scope: TemplateFormulaScope, index: number, key: string) => {
+    // An empty monthly cell is valid for a direct display. Arithmetic must
+    // still surface missing dependencies instead of silently substituting 0.
+    if(scope==="MONTH"){
+      const row=rowMap.get("MONTH!"+key);
+      const source=row?.expression.trim().toUpperCase().match(/^=?\s*(?:MONTH!)?(SALARY_[A-Z0-9_]+|DATE_CHANGE_SALARY|COMPENSATORY_(?:BEGIN|ADD|USE|REST))$/)?.[1];
+      if(source&&monthInputs[source]===null&&!(row?.kind==="constant"&&templateConstantIsLiteral(row.expression)))return null;
+    }
     try { const result = resolve(scope, index, key); return typeof result === "string" ? result : Math.round(result.toNumber() * 1e6) / 1e6; }
     catch (error) { issues.push(error instanceof Error ? error.message : "Lỗi tính công thức."); return null; }
   };

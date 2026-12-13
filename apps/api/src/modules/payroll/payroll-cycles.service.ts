@@ -383,7 +383,7 @@ export class PayrollCyclesService {
         let employeeIds: string[] = [];
         let lockedAttendanceAt: Date | undefined;
         const attendanceTemplateId=fromAttendance?(input.attendanceTemplateId===undefined?defaults?.attendanceTemplateId:input.attendanceTemplateId):null;
-        const attendanceTemplate=attendanceTemplateId?await capturePayrollTemplateSource(tx,this.scopes,user,attendanceTemplateId,input.month):undefined;
+        const attendanceTemplate=attendanceTemplateId?await capturePayrollTemplateSource(tx,this.scopes,user,attendanceTemplateId,input.month,this.pii):undefined;
         const sourceFrom=attendanceTemplate?new Date(attendanceTemplate.from):periodStart,sourceTo=attendanceTemplate?new Date(attendanceTemplate.to):periodEnd;
         if(attendanceTemplate)lockedAttendanceAt=new Date(attendanceTemplate.lockedAt);
         if (fromAttendance&&!attendanceTemplate) {

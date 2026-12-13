@@ -262,7 +262,8 @@ export function requestTypeOfSlug(slug: string | undefined) {
   return entry?.[0] ?? null;
 }
 
-export type AbsencePayload = { attendanceCloseRequested?: boolean; kind: "company" | "personal"; kindLabel: string; ranges: Array<{ date: string; fromTime: string; toTime: string; minutes: number }>; reason: string | null };
+export type AbsenceChoice = {id:string;name:string;paid:boolean;requiredPunches:boolean;maximum:number|null;period:"week"|"month"|"year"};
+export type AbsencePayload = { attendanceCloseRequested?: boolean; kind: "company" | "personal"; kindLabel: string; ranges: Array<{ reasonId?:string; reasonName?:string; attendanceCloseRequested?:boolean; kind?:"company"|"personal"; date: string; fromTime: string; toTime: string; minutes: number }>; reason: string | null };
 export type OvertimeRange = {
   reasonId?: string; breaks?: { fromTime: string; toTime: string }[]; workWindows?: { start: number; end: number }[];
   compensationMode?: "work" | "leave";
@@ -295,6 +296,7 @@ export type ShiftChangePayload = ShiftChangeEntry & { entries?: ShiftChangeEntry
 export type ResignationPayload = { lastWorkingDate: string; noticeDays: number; reason: string; handover: string | null };
 
 export type RequestOptions = {
+  absenceReasons?:AbsenceChoice[];
   overtimeReasons?: OvertimeReasonChoice[]; canCreateOvertimeReason?: boolean;
   locations?: Array<{ id: string; name: string; type: "gps" | "wifi" }>;
   date: string;

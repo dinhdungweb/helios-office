@@ -9,6 +9,8 @@ const TIME = /^\d{2}:\d{2}$/;
 // They arrive inside POST /requests { type, payload } and are checked by each type's handler.
 
 export class AbsenceRangeDto {
+  @IsOptional() @IsString() @MaxLength(100) reasonId?: string;
+  @IsOptional() @IsIn(["company","personal"]) kind?: "company"|"personal";
   @ApiProperty({ example: "2026-12-01" }) @Matches(DATE) date!: string;
   @ApiProperty({ example: "14:00" }) @Matches(TIME) fromTime!: string;
   @ApiProperty({ example: "16:00" }) @Matches(TIME) toTime!: string;

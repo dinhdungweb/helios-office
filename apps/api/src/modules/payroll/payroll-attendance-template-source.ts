@@ -1,3 +1,5 @@
+import type {PiiCipherService} from "../../common/pii/pii-cipher.service";
+import {openAttendanceReport} from "../attendance/attendance-template-finance";
 import {canReadSalaryFieldFilters} from "../employee-fields/employee-salary-filter-access";
 import {canReadEmployeeCustomFields} from "../employee-fields/employee-field-access";
 import {canReadTemplateHrFilters} from "../attendance/attendance-template-hr-filters";
@@ -30,13 +32,13 @@ export async function assertPayrollAttendanceTemplate(tx:Prisma.TransactionClien
   if(!template)throw new NotFoundException("Không tìm thấy mẫu bảng công trong phạm vi được phép.");
   return template;
 }
-export async function capturePayrollTemplateSource(tx:Prisma.TransactionClient,scopes:DataScopeService,user:AuthenticatedUser,id:string,month:string):Promise<PayrollTemplateSource>{
+export async function capturePayrollTemplateSource(tx:Prisma.TransactionClient,scopes:DataScopeService,user:AuthenticatedUser,id:string,month:string,pii?:PiiCipherService):Promise<PayrollTemplateSource>{
   const template=await assertPayrollAttendanceTemplate(tx,scopes,user,id);
   // The closed report remains stable until the cycle and its copied source commit.
   await tx.$queryRaw`SELECT "templateId" FROM "AttendanceTemplatePeriod" WHERE "templateId" = ${id} AND "month" = ${month} FOR SHARE`;
   const period=await tx.attendanceTemplatePeriod.findUnique({where:{templateId_month:{templateId:id,month}}});
   if(!period?.lockedAt||!period.snapshot)throw new ConflictException("Cần chốt đúng kỳ của mẫu bảng công đã chọn trước khi lấy sang lương.");
-  const snapshot=period.snapshot as unknown as TemplateReport;
+  const snapshot=openAttendanceReport<TemplateReport>(period.snapshot,pii,id,month);
   if(!Array.isArray(snapshot.items)||snapshot.from!==period.from.toISOString().slice(0,10)||snapshot.to!==period.to.toISOString().slice(0,10))throw new ConflictException("Nguồn mẫu bảng công đã chốt không hợp lệ.");
   const scope=await scopes.resolve(user,ATTENDANCE_READ_PERMISSIONS);
   const departments=await tx.department.findMany({select:{id:true,name:true,parentId:true,permissionStructure:true}});

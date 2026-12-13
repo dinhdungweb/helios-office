@@ -118,3 +118,14 @@ it("rejects a member added by a dynamic filter between the closing member query 
  await expect(service.change(actor,"t",{month:"2026-11",action:"lock"})).rejects.toThrow("Đối tượng bảng công vừa thay đổi");
  expect(prisma.attendanceTemplatePeriod.upsert).not.toHaveBeenCalled();expect(prisma.auditLog.create).not.toHaveBeenCalled();
 });
+
+it.each(["SALARY_REAL","COMPENSATORY_ADD"])("blocks closing when %s changes during paging",async key=>{
+ const {service,templates,prisma}=fixture();
+ const source=jest.fn().mockResolvedValueOnce([{id:"v1",transactions:[]}]).mockResolvedValueOnce([{id:"v2",transactions:[]}]);
+ Object.assign(prisma,{salaryProfile:{findMany:source},leaveBalance:{findMany:source},
+   adminSetting:{findUnique:async()=>({payload:{leaveTypeId:"nb",minutesPerDay:480}})}});
+ const formulaRows=[{scope:"MONTH",kind:"constant",key:"CHECK_VALUE",label:"Value",expression:"="+key,result:"number",personal:false,company:true,description:""}];
+ templates.detail.mockResolvedValue({...template,formulaRows} as never);
+ await expect(service.change(actor,"t",{month:"2026-11",action:"lock"})).rejects.toThrow("Dữ liệu vừa thay đổi");
+ expect(prisma.attendanceTemplatePeriod.upsert).not.toHaveBeenCalled();
+});

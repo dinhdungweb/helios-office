@@ -16,8 +16,8 @@ describe("AT-26 HR conditions respect the existing profile permission",()=>{
  });
  it("restricts the entire HR-filtered template, including configuration and membership, at the visibility predicate",()=>{
   const user={account:{id:"u",employeeId:"e",adminRole:"user"}};
-  expect(visibleAttendanceTemplates(user as never)).toEqual({AND:[{OR:[{createdById:"u"},{viewerIds:{has:"e"}}]},{hrFilters:false},{customFilters:false}]});
-  expect(visibleAttendanceTemplates(user as never,true)).toEqual({AND:[{OR:[{createdById:"u"},{viewerIds:{has:"e"}}]},{customFilters:false}]});
+  expect(visibleAttendanceTemplates(user as never)).toEqual({AND:[{OR:[{createdById:"u"},{viewerIds:{has:"e"}}]},{hrFilters:false},{customFilters:false},{accessRestrictions:{none:{kind:"salary"}}}]});
+  expect(visibleAttendanceTemplates(user as never,true)).toEqual({AND:[{OR:[{createdById:"u"},{viewerIds:{has:"e"}}]},{customFilters:false},{accessRestrictions:{none:{kind:"salary"}}}]});
   expect(visibleAttendanceTemplates(user as never,true,true)).toEqual({AND:[{OR:[{createdById:"u"},{viewerIds:{has:"e"}}]},{accessRestrictions:{none:{kind:"salary"}}}]});
   expect(visibleAttendanceTemplates({account:{adminRole:"system_admin"}} as never)).toEqual({});
  });

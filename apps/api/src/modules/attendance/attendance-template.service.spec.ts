@@ -7,7 +7,7 @@ const fixture={id:"t",name:"QA",active:true,fromDay:1,toDay:31,endNextMonth:fals
 function setup(){
  const prisma={department:{findMany:jest.fn().mockResolvedValue([])},attendanceTemplate:{findFirst:jest.fn().mockResolvedValue(fixture),findMany:jest.fn().mockResolvedValue([fixture]),count:jest.fn().mockResolvedValue(1)},employee:{findMany:jest.fn().mockResolvedValue([{id:"e",code:"E",fullName:"QA",department:{id:"d",name:"QA"},position:null,jobTitle:null,departmentId:"d",positionId:null,startDate:new Date("2026-01-01"),endDate:null}]),count:jest.fn().mockResolvedValue(1)},attendanceDay:{findMany:jest.fn().mockResolvedValue([{employeeId:"e",workDate:new Date("2026-12-01"),shiftId:"s",workedMinutes:480,workUnits:1,paidLeaveUnits:0,overtimeMinutes:0,lateMinutes:0,earlyMinutes:0,status:"on_time",flags:[],policySnapshot:null}])},attendanceRecalcJob:{count:jest.fn().mockResolvedValue(0)},userAccount:{findMany:jest.fn().mockResolvedValue([])},$transaction:jest.fn()};
  const scopes={grantsFor:jest.fn().mockResolvedValue([]),resolve:jest.fn().mockResolvedValue({level:"self"}),employeeWhere:jest.fn().mockReturnValue({id:{in:["e"]}})},audit={contextFields:jest.fn()},calculation={getPolicy:jest.fn().mockResolvedValue({timesheetDisplay:"shift_units",workWeekdays:[1,2,3,4,5]}),timezone:jest.fn().mockResolvedValue("Asia/Ho_Chi_Minh")};
- Object.assign(prisma,{attendanceTemplatePeriod:{findUnique:jest.fn().mockResolvedValue(null),findFirst:jest.fn().mockResolvedValue(null)},attendancePeriod:{findMany:jest.fn().mockResolvedValue([])},auditLog:{create:jest.fn().mockResolvedValue({id:"audit"}),findMany:jest.fn().mockResolvedValue([])},jobTitle:{findMany:jest.fn().mockResolvedValue([])},contract:{findMany:jest.fn().mockResolvedValue([])},shift:{findMany:jest.fn().mockResolvedValue([])},shiftAssignment:{findMany:jest.fn().mockResolvedValue([])},holiday:{findMany:jest.fn().mockResolvedValue([])},leaveType:{findMany:jest.fn().mockResolvedValue([])},attendanceAdjustment:{findMany:jest.fn().mockResolvedValue([])},leaveBalance:{findMany:jest.fn().mockResolvedValue([])}});
+ Object.assign(prisma,{salaryComponent:{findMany:jest.fn().mockResolvedValue([])},attendanceTemplatePeriod:{findUnique:jest.fn().mockResolvedValue(null),findFirst:jest.fn().mockResolvedValue(null)},attendancePeriod:{findMany:jest.fn().mockResolvedValue([])},auditLog:{create:jest.fn().mockResolvedValue({id:"audit"}),findMany:jest.fn().mockResolvedValue([])},jobTitle:{findMany:jest.fn().mockResolvedValue([])},contract:{findMany:jest.fn().mockResolvedValue([])},shift:{findMany:jest.fn().mockResolvedValue([])},shiftAssignment:{findMany:jest.fn().mockResolvedValue([])},holiday:{findMany:jest.fn().mockResolvedValue([])},leaveType:{findMany:jest.fn().mockResolvedValue([])},attendanceAdjustment:{findMany:jest.fn().mockResolvedValue([])},leaveBalance:{findMany:jest.fn().mockResolvedValue([])}});
  const recalc={request:jest.fn()};
  const standards={resolverFor:jest.fn().mockResolvedValue((_target:unknown,schedule:{units:number})=>({units:schedule.units,mode:"schedule"}))};
  return {prisma,scopes,recalc,calculation,standards,service:new AttendanceTemplateService(prisma as never,scopes as never,audit as never,calculation as never,recalc as never,standards as never,{decryptAmount:jest.fn(value=>Number(value))} as never)};
@@ -26,14 +26,14 @@ describe("attendance template scope and report",()=>{
  it("filters visible templates by subject before pagination and sorts the full result",async()=>{
   const {service,prisma}=setup();
   await service.list(user,{subjectMode:"criteria",sort:"name",order:"asc",page:2,limit:10,status:"active"});
-  const base={AND:[{AND:[{OR:[{createdById:"u"},{viewerIds:{has:"e"}}]},{hrFilters:false},{customFilters:false}]},{},{subjectMode:"criteria"}]};
+  const base={AND:[{AND:[{OR:[{createdById:"u"},{viewerIds:{has:"e"}}]},{hrFilters:false},{customFilters:false},{accessRestrictions:{none:{kind:"salary"}}}]},{},{subjectMode:"criteria"}]};
   expect(prisma.attendanceTemplate.findMany).toHaveBeenCalledWith({where:{AND:[base,{active:true}]},skip:10,take:10,orderBy:[{name:"asc"},{id:"asc"}]});
   expect(prisma.attendanceTemplate.count).toHaveBeenCalledWith({where:{AND:[base,{active:true}]}});
  });
  it("intersects saved tab groups with viewer scope before counting, paging and ordering", async () => {
   const {service,prisma}=setup();
   await service.list(user,{filter:JSON.stringify([{name:"QA",active:["active"]},{subjectMode:["list"]}]),page:2,limit:10,status:"all"});
-  const base={AND:[{AND:[{OR:[{createdById:"u"},{viewerIds:{has:"e"}}]},{hrFilters:false},{customFilters:false}]},{},{},
+  const base={AND:[{AND:[{OR:[{createdById:"u"},{viewerIds:{has:"e"}}]},{hrFilters:false},{customFilters:false},{accessRestrictions:{none:{kind:"salary"}}}]},{},{},
     {OR:[{name:{contains:"QA",mode:"insensitive"},active:true},{subjectMode:{in:["list"]}}]}]};
   expect(prisma.attendanceTemplate.findMany).toHaveBeenCalledWith(expect.objectContaining({where:{AND:[base,{}]},skip:10,take:10}));
   expect(prisma.attendanceTemplate.count).toHaveBeenCalledWith({where:{AND:[base,{active:false}]}});

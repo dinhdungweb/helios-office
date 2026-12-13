@@ -1,0 +1,81 @@
+import {ConfigService} from "@nestjs/config";
+import {PiiCipherService} from "../../common/pii/pii-cipher.service";
+import {compileTemplateFormulas,evaluateTemplateFormulas} from "./attendance-template-formulas";
+import {salaryKeys,compensationKeys,readsMonthKeys,openAttendanceReport,sealSalaryReport,salaryMonth} from "./attendance-template-finance";
+import {compensationMovements,compensationPeriod} from "./attendance-template-compensation";
+import {visibleAttendanceTemplates} from "./attendance-template-access";
+
+const pii=new PiiCipherService(new ConfigService({PII_ENCRYPTION_KEY:"snapshot test key",PII_INDEX_KEY:"snapshot test index"}));
+const line=(code:string,amount:number,kind="salary")=>({component:{id:code,code,kind},amount:pii.encryptAmount(amount,{table:"SalaryProfileLine",column:"amount"})});
+const dec="2026-12-01",end="2026-12-31",today="2026-12-13",profile={effectiveFrom:new Date(today),effectiveTo:null,lines:[line("P1",1213000),line("bonus",200,"allowance")]};
+const compile=(keys:string[])=>compileTemplateFormulas(keys.map((key,i)=>({scope:"MONTH",kind:"constant",key:"CHECK_"+i,label:key,expression:"="+key,result:"number",personal:false,company:true,description:""})));
+const trial=compile(["SALARY_REAL","SALARY_TYPE_P1","COMPENSATORY_BEGIN","COMPENSATORY_ADD","COMPENSATORY_USE","COMPENSATORY_REST"]);
+const credit={date:today,field:"adjusted",minutes:210};
+const period=compensationPeriod([credit],dec,end,today);
+it("replays Trial 554 before and after adding gross without adding P1 or allowances to it",()=>{
+  expect(readsMonthKeys(trial,salaryKeys)).toBe(true);
+  expect(readsMonthKeys(trial,compensationKeys)).toBe(true);
+  expect(readsMonthKeys(compile(["COMPENSATORY_USE"]),salaryKeys)).toBe(false);
+  for(const gross of [null,0,2726000]){
+    const pay=salaryMonth([{...profile,lines:[...profile.lines,...(gross===null?[]:[line("basic",gross)])]}],end,pii);
+    const result=evaluateTemplateFormulas(trial,[{date:dec,source:null}],[dec],undefined,{...pay,...period});
+    expect(result.issues).toEqual([]);
+    expect(result.month).toMatchObject({CHECK_0:gross,CHECK_1:1213000,CHECK_2:0,CHECK_3:3.5,CHECK_4:0,CHECK_5:3.5});
+    expect(result.columnTotals["MONTH!CHECK_0"]).toBe(gross);
+  }
+});
+it("keeps net and gross separate on the segment end date",()=>{
+  const rows=[profile,{effectiveFrom:new Date(dec),effectiveTo:new Date("2026-12-12"),lines:[line("cb",100),line("NET",81)]}];
+  expect(salaryMonth(rows,dec,pii)).toEqual({SALARY_REAL:100,SALARY_TYPE_CB:100,SALARY_TYPE_NET:81,SALARY_TYPE_P1:0});
+  expect(salaryMonth(rows,today,pii).SALARY_REAL).toBeNull();
+  expect(evaluateTemplateFormulas(compile(["SALARY_REAL/2"]),[],[],undefined,{SALARY_REAL:null}).issues.join()).toContain("Thiếu dữ liệu");
+});
+it("keeps salary reports out of ordinary viewer scopes even when no HR filters exist",()=>{
+  expect(JSON.stringify(visibleAttendanceTemplates({account:{id:"a"}} as never))).toContain("salary");
+});
+it("encrypts the whole snapshot, authenticates the template and period and accepts legacy JSON",()=>{
+  const value={items:[{pay:2726000}]},sealed=sealSalaryReport(pii,"a","2026-12",value);
+  expect(JSON.stringify(sealed)).not.toContain("2726000");
+  expect(openAttendanceReport(sealed,pii,"a","2026-12")).toEqual(value);
+  expect(()=>openAttendanceReport(sealed,pii,"a","2027-01")).toThrow();
+  expect(()=>openAttendanceReport(sealed,pii,"b","2026-12")).toThrow();
+  expect(openAttendanceReport(value,undefined,"b","2026-12")).toEqual(value);
+});
+it("uses exact approved minutes, counts an adjustment once and omits reversed and pending credits",()=>{
+  const item={field:"adjusted",amount:0.43,effectiveDate:null,createdAt:new Date(dec),requestId:"r"};
+  const sources=new Map([["r",{status:"approved",type:"overtime",payload:{},overtimeCreditSource:{minutesByDate:{[today]:210,"2027-01-01":90}}}]]);
+  expect(compensationMovements(2026,[item,{...item,field:"pending"}],sources,480,"Asia/Ho_Chi_Minh")).toEqual([credit]);
+  expect(compensationMovements(2026,[item,{...item,amount:-0.43}],sources,480,"Asia/Ho_Chi_Minh")).toEqual([]);
+});
+it("splits opening and usage by period and does not invent future balances",()=>{
+  const moves=[credit,{field:"used",date:"2026-12-18",minutes:45}];
+  expect(compensationPeriod(moves,"2026-12-16",end,today)).toEqual({COMPENSATORY_BEGIN:3.5,COMPENSATORY_ADD:0,COMPENSATORY_USE:0.75,COMPENSATORY_REST:2.75});
+  expect(Object.values(compensationPeriod(moves,"2027-01-01","2027-01-31",today))).toEqual([null,null,null,null]);
+  expect(compensationPeriod([...moves,{field:"carriedOver",date:"2027-01-01",minutes:120}],"2027-01-01","2027-01-31","2027-01-05").COMPENSATORY_BEGIN).toBe(2);
+});
+it("protects configured component codes and separates taxes, insurance and allowances",()=>{
+  const lines=[line("P3",1213),line("meal",220,"allowance"),{...line("fuel",50,"allowance"),component:{id:"fuel",kind:"allowance",code:"fuel",taxable:true}}];
+  const keys=["SALARY_TYPE_P3","SALARY_ALLOW","SALARY_ALLOW_TAX","SALARY_ALLOW_NO_TAX","SALARY_ALLOW_MEAL","SALARY_PREMIUM"];
+  const rows=compile(keys);
+  expect(readsMonthKeys(compile(["SALARY_TYPE_P3"]),salaryKeys)).toBe(true);
+  const insuranceSalary=pii.encryptAmount(3456,{table:"SalaryProfile",column:"insuranceSalary"});
+  const pay=salaryMonth([{...profile,lines,insuranceSalary}],end,pii,new Set(keys));
+  const report=evaluateTemplateFormulas(rows,[{date:dec,source:null}],[dec],undefined,pay);
+  expect(report.issues).toEqual([]);
+  expect(keys.map((_,i)=>report.month["CHECK_"+i])).toEqual([1213,270,50,220,220,3456]);
+});
+it("does not re-credit December hours carried to January in the same cycle",()=>{
+  const carry={field:"carriedOver",minutes:210,date:"2027-01-01"};
+  const use={field:"used",minutes:60,date:"2027-01-03"};
+  expect(compensationPeriod([credit,carry,use],"2026-12-10","2027-01-09","2027-01-09")).toMatchObject({COMPENSATORY_ADD:3.5,COMPENSATORY_REST:2.5});
+});
+
+it("allocates use to the approved leave date and credits to each overtime date across periods",()=>{
+  const rows=[{field:"adjusted",amount:0.43,effectiveDate:null,createdAt:new Date(dec),requestId:"ot"},
+    {field:"used",amount:0.13,effectiveDate:null,createdAt:new Date(dec),requestId:"leave"}];
+  const moves=compensationMovements(2026,rows,new Map([
+    ["ot",{type:"overtime",status:"approved",overtimeCreditSource:null,payload:{ranges:[{date:"2026-11-30",minutes:30},{date:"2026-12-12",minutes:180}]}}],
+    ["leave",{type:"leave",status:"approved",overtimeCreditSource:null,payload:{days:[{date:"2026-12-13",minutes:60}]}}]
+  ]),480,"Asia/Ho_Chi_Minh");
+  expect(compensationPeriod(moves,dec,end,today)).toEqual({COMPENSATORY_BEGIN:0.5,COMPENSATORY_ADD:3,COMPENSATORY_USE:1,COMPENSATORY_REST:2.5});
+});

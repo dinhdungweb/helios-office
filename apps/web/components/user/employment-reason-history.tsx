@@ -7,20 +7,21 @@ import {TemplateFilterDate} from "@/components/attendance/template-filter-date";
 import {templateDateInputIso} from "@/lib/attendance-template-date-input";
 import {Clock,FunnelSimple,PencilSimple,Plus,Trash} from "@/lib/icons";
 import {getEmploymentReasonHistoryAction,type EmploymentReason,type EmploymentReasonHistory,type EmploymentReasonHistoryQuery} from "@/lib/employment-reason-actions";
+import {getAbsenceHistoryAction} from "@/lib/request-actions";
 import css from "./employment-reasons.module.css";
 
 const actions=[{value:"create",label:"Tạo mới"},{value:"update",label:"Sửa"},{value:"delete",label:"Xóa"}];
 const verbs:Record<string,string>={create:"đã tạo mới",update:"đã sửa",delete:"đã xóa"};
 const timestamp=new Intl.DateTimeFormat("vi-VN",{timeZone:"Asia/Ho_Chi_Minh",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
 
-export function EmploymentReasonHistoryDialog({item,onClose}:{item:EmploymentReason;onClose:()=>void}){
+export function EmploymentReasonHistoryDialog({item,onClose,absence=false}:{absence?:boolean;item:EmploymentReason;onClose:()=>void}){
  const dialog=useRef<HTMLDialogElement>(null),[filtersOpen,setFiltersOpen]=useState(false),[draft,setDraft]=useState({from:"",to:"",action:""}),[query,setQuery]=useState<EmploymentReasonHistoryQuery>({page:1}),[data,setData]=useState<EmploymentReasonHistory>({entries:[],nextPage:null}),[loading,setLoading]=useState(true),[error,setError]=useState("");
  useEffect(()=>{const element=dialog.current;element?.showModal();return()=>element?.close();},[]);
- useEffect(()=>{let active=true;void getEmploymentReasonHistoryAction(item.id,query).then(result=>{
+ useEffect(()=>{let active=true;void (absence?getAbsenceHistoryAction:getEmploymentReasonHistoryAction)(item.id,query).then(result=>{
   if(!active)return;setLoading(false);
   if(!result.ok){setError(result.error);return;}
   setError("");setData(previous=>query.page&&query.page>1?{entries:[...previous.entries,...result.data.entries],nextPage:result.data.nextPage}:result.data);
- });return()=>{active=false;};},[item.id,query]);
+ });return()=>{active=false;};},[item.id,query,absence]);
  const close=()=>onClose();
  return createPortal(<ModalDialog ref={dialog} title={item.name} className={css.historyDialog} onCloseRequest={close} onCancel={event=>{event.preventDefault();if(filtersOpen)setFiltersOpen(false);else close();}}>
   <button type="button" className={`icon-button ${css.historyFilterTrigger}`} aria-label="Lọc lịch sử hoạt động" aria-expanded={filtersOpen} onClick={()=>setFiltersOpen(value=>!value)}><FunnelSimple size={18}/></button>

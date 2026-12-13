@@ -258,3 +258,21 @@ export async function overtimeReasonTargetsAction() {
 export async function createOvertimeReasonAction(dto: ReasonDraft) {
   return call<{ id: string; name: string; active: boolean; requiredPunches: boolean }>("/attendance-requests/overtime-reasons", "POST", dto);
 }
+
+type CatalogBase=import("./employment-reason-actions").EmploymentReasonCatalog;
+export type AbsenceReasonInput=import("./employment-reason-actions").EmploymentReasonInput & {
+  maximum:number|null;period:"week"|"month"|"year";paid:boolean;requiredPunches:boolean;
+};
+export type AbsenceReasonCatalog=Omit<CatalogBase,"items">&{items:Array<CatalogBase["items"][number]&AbsenceReasonInput>};
+const absencePath="/attendance-requests/absence-reasons";
+export async function getAbsenceCatalogAction(){return call<AbsenceReasonCatalog>(absencePath,"GET");}
+export async function saveAbsenceReasonAction(input:AbsenceReasonInput,id?:string,version?:number){
+  return call<{id:string;version:number}>(absencePath+(id?"/"+encodeURIComponent(id):""),id?"PATCH":"POST",{...input,version});
+}
+export async function deleteAbsenceReasonAction(id:string,version:number){
+  return call<{id:string}>(absencePath+"/"+encodeURIComponent(id),"DELETE",{version});
+}
+export async function getAbsenceHistoryAction(id:string,query:import("./employment-reason-actions").EmploymentReasonHistoryQuery){
+  const params=new URLSearchParams(Object.entries(query).filter(([,value])=>value!==undefined).map(([key,value])=>[key,String(value)]));
+  return call<import("./employment-reason-actions").EmploymentReasonHistory>(absencePath+"/"+encodeURIComponent(id)+"/history?"+params,"GET");
+}

@@ -1,3 +1,7 @@
+## 13/12/2026 — AT-26, AT-27 và LV-17
+
+Chrome cùng hồ sơ đã so sánh mẫu 554, từ khóa tháng, báo cáo sau chốt, danh mục và đơn vắng nhiều dòng. Đã thử nội dung 65 ô, thứ tự 127 mã chung, tính lại 100%, 6 kết quả khớp, lưu mã hóa, kiểm tra phiên bản và lịch sử. Chi tiết và giới hạn còn lại trong [báo cáo](test-reports/2026-12-13-at26-at27-month.md). Giữ partial cho AT-26 và AT-27. Cần đối chứng dương bộ lọc lương, pháp nhân và chữ ký, phạt vắng, quỹ liên năm và hạn mức nhiều dòng trên Trial. Không yêu cầu Safari.
+
 ## 13/12/2026 — AT-27, AT-26 và AT-36 sau bản 0e87902
 
 Bản 0e87902 đã chạy trên production, hai API mới trả 401 và ba lần health đạt. Đã tạo mẫu Trial 553 tách khỏi 551, đo được COUNTIF theo tên lý do. Bổ sung MEETINGS!REASON từ hai tên danh mục chuẩn, loại bỏ ghi chú riêng. Chrome QA 3184 đối chiếu đủ 45 ô từ khóa vắng mặt, phím Escape và kiểm tra tràn ngang. Kiểm thử 1579 đơn vị, 115 tích hợp, 66 UI, typecheck, build API/web và lint đạt. Chi tiết [kiểm tra phát hành](test-reports/2026-12-13-attendance-release.md). AT-36 đã đóng theo phạm vi danh mục, AT-26 và AT-27 còn các giới hạn nêu trong báo cáo.
