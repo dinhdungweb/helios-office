@@ -1,3 +1,7 @@
+## 14/12/2026 — AT-26 và AT-27, tổng công công tác
+
+QA giám sát trống, phòng ban, tất cả qua chốt đạt 0/2/3 với quyền đọc đủ. Trial 561 và QA tháng 12 khớp 50 giờ và 6.25 công khi gộp công tác với làm thêm. Đã thử chặn chốt khi đơn thay đổi. Chrome đã đối chiếu 405 dòng từ khóa chung trước sửa, cập nhật 150 dòng. Cần hậu kiểm Sửa phòng ban và từ khóa sau phát hành. Cả hai item còn partial, xem [kết quả và giới hạn](test-reports/2026-12-14-at26-at27-trial562.md).
+
 ## 14/12/2026 — AT-26, AT-27 và HR-09
 
 Production 54f96fb đã kiểm tra bộ chọn tạo phòng ban, giám sát bảng công và 65 ô từ điển trên Chrome. QA khớp đơn 129 và ngưỡng năm độc lập trên sáu kỳ sau đơn 547. Đã khôi phục mẫu thử, giữ tài khoản BASIC ở trạng thái khóa. Bổ sung Sửa trong menu chuột phải của danh sách phòng ban sau khi phát hiện thiếu đường vào trên bản này. Xem [chi tiết](test-reports/2026-12-14-at26-at27-trial562.md). Cần kiểm tra lại menu sửa sau khi triển khai, không lưu dữ liệu thử trên production.

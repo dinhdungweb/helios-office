@@ -5,7 +5,7 @@ const require=createRequire(import.meta.url);require('ts-node').register({transp
 const {keywordDocumentation,orderedTemplateKeywords}=require('./attendance-template-keyword-docs.ts');
 test('dictionary examples and documented defaults stay separate from runtime formulas',()=>{
  const source={key:'IS_AUTO',label:'Tự động',scopes:['SHIFTS']};
- assert.deepEqual(keywordDocumentation(source,'SHIFTS'),{defaultValue:'0',example:'0|1',description:'Trả lại 1 nếu ca là ca tự động phân, 0 nếu ngược lại'});assert(!source.defaults);
+ assert.deepEqual(keywordDocumentation(source,'SHIFTS'),{label:'Ca phần mềm tự động nhận hay không',defaultValue:'0',example:'0|1',description:'Trả lại 1 nếu ca là ca tự động phân, 0 nếu ngược lại'});assert(!source.defaults);
  assert.equal(keywordDocumentation({...source,defaults:{SHIFTS:'IF(WORKHOUR>0,1,0)'}},'SHIFTS').defaultValue,'=IF(WORKHOUR>0,1,0)');
 });
 test('Trial ordering is scoped and leaves source catalog untouched',()=>{
@@ -73,4 +73,14 @@ test('Trial 561 keeps prior-day metadata in overtime rows and the flag in days',
  const rows=keys.map(key=>({key,scopes:['OVERTIMES']})).reverse();
  assert.deepEqual(orderedTemplateKeywords(rows,'OVERTIMES').map(row=>row.key),keys);
  for(const scope of ['OVERTIMES','DATES'])assert.equal(keywordDocumentation({key:'OVERTIME_YESTERDAY'},scope).example,'0|1');
+});
+test('Trial 562 keeps shift, day and punch metadata independent',()=>{
+ const clock={key:'CHECKIN',scopes:['DATES','SHIFTS']};
+ const shift=keywordDocumentation(clock,'SHIFTS');
+ assert.equal(shift.label,'Thời gian check in trong ca');
+ assert.match(shift.example,/^\d{4}-\d{2}-\d{2} 07:30:00$/);
+ assert.equal(keywordDocumentation(clock,'DATES').label,'Giờ check in');
+ assert.equal(keywordDocumentation({key:'TIME'},'CHECKINOUTS').label,'Thời gian chốt');
+ assert.equal(keywordDocumentation({key:'CAL_WORKHOUR_MISSION'},'DATES').label,'Giờ làm việc của ngày công tác');
+ assert.equal(keywordDocumentation({key:'WORKDAY',defaults:{DATES:'CAL_WORKDAY-1'}},'DATES').defaultValue,'=CAL_WORKDAY-1');
 });

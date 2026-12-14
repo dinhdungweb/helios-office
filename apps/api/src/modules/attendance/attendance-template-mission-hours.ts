@@ -38,12 +38,10 @@ export function templateMissionBookedHours(windows: TemplateRequestWindows | und
   return Math.round(spans.reduce((sum, span) => sum + Math.max(0, Math.min(end, span.end) - Math.max(start, span.start)), 0) / 3600000 * 1e6) / 1e6;
 }
 
-const missionSources = new Set(["MISSIONDAY","MISSION_HOUR","MISSION_MINUTE","MISSION_ATTENDANCE"]);
-
+// Every formula-enabled board includes the built-in daily/monthly work totals.
+// A change to an approved trip must also invalidate an in-flight period lock.
 export function readsMissionSources(rows:ReturnType<typeof compileTemplateFormulas>) {
-  return rows.some(row => row.scope === "MISSIONS" ||
-    row.ranges.some(ref => ref.scope === "MISSIONS" || missionSources.has(ref.key)) ||
-    Array.from(row.compiled.references).some(key => missionSources.has(key)));
+  return rows.length > 0;
 }
 
 // Only use an explicit time range on a known shift-free day. Missing schedule
@@ -68,8 +66,9 @@ export function missionDayValues(rows:TemplateValues[] = []):TemplateValues {
   const total = Math.min(8, hours.reduce<number>((n,h) => n + Number(h),0));
   // Trial 562: 2.5 hours -> half a day; a 9-hour interval -> one day.
   // Without mandatory punches Trial reports 8 in this raw field for both.
-  // CAL_WORKMINUTE_MISSION continues to use actual credited minutes.
+
   return {
+    MISSION_SHIFT_FREE: Number(!close && booked.every(row => row.TIMED_WITHOUT_SHIFT === 1)),
     MISSIONDAY: Math.ceil(total / 4) / 2, MISSION_HOUR:total,
     MISSION_MINUTE: close ? Math.round(total * 60) : 8,
     MISSION_ATTENDANCE:Number(close)

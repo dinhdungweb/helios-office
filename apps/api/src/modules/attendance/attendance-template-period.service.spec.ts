@@ -5,7 +5,7 @@ const template={id:"t",createdById:"owner",updatedAt:new Date("2026-12-01"),acti
 const result={template,items:[{employee:{id:"e"},formulaValues:{},cells:[],formulaIssues:[],totalUnits:2}],formulaColumns:[],total:1,page:1,limit:200,pageCount:1,from:"2026-11-26",to:"2026-12-25"};
 function fixture(){
  const periods={findUnique:jest.fn().mockResolvedValue(null),upsert:jest.fn(async({create,update})=>({...create,...update,updatedAt:new Date()}))};
- const prisma={attendanceTemplatePeriod:periods,employee:{findMany:jest.fn().mockResolvedValue([{id:"e"}]),count:jest.fn().mockResolvedValue(1)},attendanceTemplate:{findUnique:jest.fn().mockResolvedValue(template),updateMany:jest.fn().mockResolvedValue({count:1})},importJob:{count:jest.fn().mockResolvedValue(0)},department:{findMany:jest.fn().mockResolvedValue([])},attendanceRecalcJob:{findMany:jest.fn().mockResolvedValue([])},attendanceDay:{aggregate:jest.fn().mockResolvedValue({_count:2,_max:{updatedAt:new Date("2026-12-01")}})},auditLog:{create:jest.fn()},$transaction:jest.fn()};
+ const prisma={request:{findMany:jest.fn().mockResolvedValue([])},attendanceTemplatePeriod:periods,employee:{findMany:jest.fn().mockResolvedValue([{id:"e"}]),count:jest.fn().mockResolvedValue(1)},attendanceTemplate:{findUnique:jest.fn().mockResolvedValue(template),updateMany:jest.fn().mockResolvedValue({count:1})},importJob:{count:jest.fn().mockResolvedValue(0)},department:{findMany:jest.fn().mockResolvedValue([])},attendanceRecalcJob:{findMany:jest.fn().mockResolvedValue([])},attendanceDay:{aggregate:jest.fn().mockResolvedValue({_count:2,_max:{updatedAt:new Date("2026-12-01")}})},auditLog:{create:jest.fn()},$transaction:jest.fn()};
  prisma.$transaction.mockImplementation(fn=>fn(prisma));
  const templates={detail:jest.fn().mockResolvedValue(template),report:jest.fn().mockResolvedValue(result)};
  const scopes={resolve:jest.fn().mockResolvedValue({level:"company"}),employeeWhere:jest.fn().mockReturnValue({id:{in:["e"]}})};
@@ -148,5 +148,14 @@ it("blocks a close when a paid day before the cycle changes while reading yearly
  templates.detail.mockResolvedValue({...template,formulaRows} as never);
  await expect(service.change(actor,"t",{month:"2026-11",action:"lock"})).rejects.toThrow("Dữ liệu vừa thay đổi");
  expect(findMany).toHaveBeenCalledWith(expect.objectContaining({where:{employeeId:{in:["e"]},overtimeMinutes:{gt:0},workDate:{gte:new Date("2026-01-01"),lt:new Date("2026-11-26")}}}));
+ expect(prisma.attendanceTemplatePeriod.upsert).not.toHaveBeenCalled();
+});
+
+it("blocks a lock when an approved trip changes during calculation of an indirect total",async()=>{
+ const {service,templates,prisma}=fixture();
+ prisma.request.findMany.mockResolvedValueOnce([{id:"trip",version:1}]).mockResolvedValue([{id:"trip",version:2}]);
+ const formulaRows=[{scope:"MONTH",kind:"constant",key:"CHECK_TOTAL",label:"Tổng",expression:"=SUM(DATES!CAL_WORKHOUR)",result:"number",personal:false,company:true,description:""}];
+ templates.detail.mockResolvedValue({...template,formulaRows} as never);
+ await expect(service.change(actor,"t",{month:"2026-11",action:"lock"})).rejects.toThrow("Dữ liệu vừa thay đổi");
  expect(prisma.attendanceTemplatePeriod.upsert).not.toHaveBeenCalled();
 });

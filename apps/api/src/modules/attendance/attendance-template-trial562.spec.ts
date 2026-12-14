@@ -1,3 +1,4 @@
+import {templateSourceDay} from "./attendance-template-sources";
 import {compileTemplateFormulas,evaluateTemplateFormulas} from "./attendance-template-formulas";
 import {loadTemplateExtraSources} from "./attendance-template-extra-sources";
 import {missionDayValues,readsMissionSources} from "./attendance-template-mission-hours";
@@ -46,4 +47,40 @@ it("Trial 128 and 129 accumulate two distinct trip days without treating raw min
   const result=evaluateTemplateFormulas(formulas,cells,cells.map(c=>c.date),undefined,{},extras);
   expect(result.issues).toEqual([]);
   expect(keys.map((_,i)=>result.month["QA_"+i])).toEqual([1.5,7.5,16,0,0,7.5]);
+});
+
+it("includes trip revisions even when only a derived total is selected",()=>{
+  const total=compileTemplateFormulas([{scope:"MONTH",kind:"constant",key:"QA_TOTAL",label:"Tổng",
+    expression:"=SUM(DATES!CAL_WORKHOUR)",result:"number",personal:false,company:true,description:""}]);
+  expect(readsMissionSources(total)).toBe(true);
+  expect(readsMissionSources([])).toBe(false);
+});
+
+it.each([
+  ["10:30",false,[],0.5,4],
+  ["13:00",false,[],1,8],
+  ["17:00",false,[],1,8],
+  ["10:30",true,[],0,0],
+  ["10:30",false,null,0,0],
+  ["",false,[],0,0]
+] as const)("checks credited mission totals for %s, punches %s, schedule %j",async(toTime,attendanceCloseRequested,schedule,units,hours)=>{
+  const request={findMany:jest.fn().mockResolvedValue([{
+    id:"trip",requesterId:"e",type:"business_trip",payload:{
+      days:[{date,fromTime:toTime?"08:00":null,toTime:toTime||null}],attendanceCloseRequested
+    }
+  }])};
+  const extras=await loadTemplateExtraSources({request} as never,["e"],date,date,date,"Asia/Ho_Chi_Minh",new Set(["MISSIONS"]),new Map([["e:"+date,schedule]]));
+  const rows=extras.get("e"), values=missionDayValues(rows?.get(date)?.MISSIONS);
+  const day={shiftId:null,workedMinutes:0,workUnits:0,paidLeaveUnits:0,lateMinutes:0,earlyMinutes:0,status:"on_time",overtimeMinutes:0,flags:[],policySnapshot:{},nightMinutes:0,checkIn:null,checkOut:null};
+  const source=templateSourceDay(day,date,new Map(),[],values,"Asia/Ho_Chi_Minh");
+  const result=evaluateTemplateFormulas([], [{date,source,values}], [date],undefined,{},rows);
+  expect(result.issues).toEqual([]);
+  for(const totals of [result.days[0].values,result.month])expect(totals).toMatchObject({
+    CAL_WORKDAY_MISSION:units,CAL_WORKHOUR_MISSION:hours,CAL_WORKMINUTE_MISSION:hours*60,
+    CAL_WORKDAY:units,CAL_WORKHOUR:hours,CAL_WORKMINUTE:hours*60
+  });
+  const existing=templateSourceDay({...day,workedMinutes:360,workUnits:0.75,policySnapshot:{
+    missionCredits:[{requestId:"trip",minutes:360,units:0.75}]
+  }},date,new Map(),[],values,"Asia/Ho_Chi_Minh");
+  expect(existing.templateValues).toMatchObject({CAL_WORKDAY_MISSION:0.75,CAL_WORKHOUR_MISSION:6,CAL_WORKMINUTE_MISSION:360});
 });

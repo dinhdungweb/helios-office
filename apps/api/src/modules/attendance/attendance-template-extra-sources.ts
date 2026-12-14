@@ -34,7 +34,18 @@ export async function loadTemplateExtraSources(prisma:PrismaService,ids:string[]
     byDate.set(date,existing);result.set(employeeId,byDate);
   };
   const requestsTypes=[...(scopes.has("MEETINGS")?["absence"]:[]),...(scopes.has("MISSIONS")?["business_trip"]:[]),...(scopes.has("CHECKINOUTS")?["checkin_out"]:[])];
-  const missionIds=scopes.has("MISSIONS")?[...new Set([...(missionCredits?.values()??[])].flatMap(credits=>credits?[...credits.keys()]:[]))]:[];
+  // Group carry dates once per report. Scanning every employee-day for each
+  // approved trip is expensive when only the built-in total needs the data.
+  const datesByTrip = new Map<string,string[]>();
+  if (scopes.has("MISSIONS")) for (const [key,credits] of missionCredits??[]) {
+    if (!credits) continue;
+    for (const id of credits.keys()) {
+      const dates=datesByTrip.get(id)??[];
+      dates.push(key);
+      datesByTrip.set(id,dates);
+    }
+  }
+  const missionIds=[...datesByTrip.keys()];
   const [requests,logs]=await Promise.all([
     requestsTypes.length?prisma.request.findMany({where:{requesterId:{in:ids},type:{in:requestsTypes},status:"approved",OR:[{fromDate:{lte:new Date(end)},toDate:{gte:new Date(scopes.has("CHECKINOUTS")?addDays(from,-1):from)}},...(missionIds.length?[{type:"business_trip",id:{in:missionIds}}]:[])]},select:{id:true,requesterId:true,type:true,code:true,payload:true}}):[],
     scopes.has("CHECKINOUTS")?prisma.attendanceRawLog.findMany({where:{employeeId:{in:ids},punchTime:{gte:new Date(zonedInstant(from,0,timezone)),lt:new Date(zonedInstant(addDays(end,1),0,timezone))}},select:{employeeId:true,punchTime:true,deviceId:true,source:true,direction:true},orderBy:{punchTime:"asc"}}):[]
@@ -55,7 +66,7 @@ export async function loadTemplateExtraSources(prisma:PrismaService,ids:string[]
     }
     if(request.type==="business_trip"&&Array.isArray(p.days)){
      const bookedDays=new Map(p.days.map(object).flatMap(day=>typeof day.date==="string"?[[day.date,day] as const]:[]));
-     const creditedDates=[...(missionCredits??[])].flatMap(([key,credits])=>key.startsWith(request.requesterId+":")&&credits?.has(request.id)?[key.slice(request.requesterId.length+1)]:[]);
+     const creditedDates=(datesByTrip.get(request.id)??[]).flatMap(key=>key.startsWith(request.requesterId+":")?[key.slice(request.requesterId.length+1)]:[]);
      for(const date of new Set([...bookedDays.keys(),...creditedDates])){
       const day=bookedDays.get(date);
       const range=Array.isArray(p.ranges)?p.ranges.map(object).find(r=>typeof r.fromDate==="string"&&typeof r.toDate==="string"&&r.fromDate<=date&&r.toDate>=date):undefined;
@@ -70,6 +81,7 @@ export async function loadTemplateExtraSources(prisma:PrismaService,ids:string[]
         DATE_START:str(range?.fromDate),DATE_END:str(range?.toDate),
         HOUR:hours,REAL_HOUR:credits==null?null:credits.get(request.id)??0,
         IS_WORK_ABROAD:Number(p.travelType==="international"),
+        TIMED_WITHOUT_SHIFT:Number(schedule?.length===0 && !!start && !!finish && hours!=null && hours>0),
         BOOKED_TRIP:Number(Boolean(day)),MISSION_ATTENDANCE:Number(p.attendanceCloseRequested===true)
       });
      }
