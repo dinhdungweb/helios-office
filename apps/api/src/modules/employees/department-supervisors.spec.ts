@@ -44,3 +44,12 @@ it("requires account management to select a permission group as department super
   expect(()=>controller.update("d",{supervisorIds:["@permission:role"]},{account:{adminRole:"user",effectivePermissionKeys:["employees.department.manage"]}} as never)).toThrow(ForbiddenException);
   expect(update).not.toHaveBeenCalled();
 });
+
+it("validates the underlying position once across multiple supervisor scopes",async()=>{
+ const {service}=departmentFixture();
+ const supervisorIds=["@position:job",...["department","branch","company","management"].map(s=>"@positionRelative:job:"+s)];
+ expect((await service.updateDepartment("d",{supervisorIds})).supervisorIds).toEqual(supervisorIds);
+ for(const value of ["@positionRelative:job:all","@positionRelative::department","@positionRelative:job:company:other","@jobTitleRelative:job:branch"]){
+   await expect(service.updateDepartment("d",{supervisorIds:[value]})).rejects.toThrow(BadRequestException);
+ }
+});

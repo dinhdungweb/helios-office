@@ -8,7 +8,7 @@ import { assertPeriodsOpen, dbDate, parseMinute, parsePayload, recalculateLater,
 
 export type TripRange = { fromDate: string; toDate: string; fromTime: string | null; toTime: string | null };
 // One working day of the trip: whole day, or from / to a time on the first / last day.
-export type TripDay = { date: string; fromTime: string | null; toTime: string | null; shiftCode: string };
+export type TripDay = { date: string; fromTime: string | null; toTime: string | null; shiftCode: string; templateOnly?: true };
 
 export type BusinessTripPayload = {
   address?: string;
@@ -78,12 +78,25 @@ export class BusinessTripRequestHandler implements RequestTypeHandler<BusinessTr
     const days: TripDay[] = [];
     let calendarDays = 0;
     for (const range of ranges) {
+      // Trial 562/563 accepts explicitly timed missions without a shift.
+      // A mixed range retains LV-22's existing working-day semantics.
+      const unassigned: TripDay[] = [];
+      const countBefore = days.length;
       for (let date = range.fromDate; date <= range.toDate; date = addDays(date, 1)) {
         calendarDays += 1;
         if (calendarDays > MAX_DAYS) throw new BadRequestException(`Một đơn công tác tối đa ${MAX_DAYS} ngày.`);
         const day = await resolveDay(tx, requesterId, date);
-        if (!day.shift) continue;
-        days.push({ date, fromTime: date === range.fromDate ? range.fromTime : null, toTime: date === range.toDate ? range.toTime : null, shiftCode: day.shift.code });
+        const interval = { date, fromTime: date === range.fromDate ? range.fromTime : null, toTime: date === range.toDate ? range.toTime : null };
+        if (day.shift) days.push({ ...interval, shiftCode: day.shift.code });
+        else if (day.employed && !day.holiday && !day.assignment?.shiftId && !day.shifts?.length) {
+          unassigned.push({ ...interval, shiftCode: "", templateOnly: true });
+        }
+      }
+      if (days.length === countBefore && !dto.attendanceCloseRequested && range.fromTime && range.toTime) {
+        const sameDay = range.fromDate === range.toDate;
+        const overnight = addDays(range.fromDate, 1) === range.toDate &&
+          parseMinute(range.toTime) > 0 && 1440 - parseMinute(range.fromTime) + parseMinute(range.toTime) <= 480;
+        if ((sameDay && unassigned.length === 1) || (overnight && unassigned.length === 2)) days.push(...unassigned);
       }
     }
     if (days.length === 0) throw new BadRequestException("Khoảng công tác không có ngày làm việc nào (theo lịch ca).");
@@ -136,9 +149,16 @@ export class BusinessTripRequestHandler implements RequestTypeHandler<BusinessTr
 
   async onApproved(request: Request, context: HandlerContext) {
     const payload = businessTripPayloadOf(request);
+    // Template-only days use the approved request and the recalculated day.
+    // Never manufacture a paid adjustment that could attach to a later shift.
+    const workingDays = payload.days.filter(day => !day.templateOnly);
+    if (!workingDays.length) {
+      recalculateLater(this.recalc, request, context, this.affectedDates(request));
+      return;
+    }
     const timeZone = await timeZoneOf(context.tx);
     await context.tx.attendanceAdjustment.createMany({
-      data: payload.days.map((day) => ({
+      data: workingDays.map((day) => ({
         employeeId: request.requesterId,
         workDate: dbDate(day.date),
         type: "business_trip" as const,

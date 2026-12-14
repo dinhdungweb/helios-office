@@ -1,3 +1,7 @@
+## 14/12/2026 — AT-26, AT-27, LV-22, mẫu 563
+
+Chrome cùng hồ sơ Trial và Helios QA đã kiểm tra năm lựa chọn giám sát theo vị trí và bảy tab từ khóa. QA khớp 2.007/2.025 ô chung. Thử ba đơn qua đêm trên Trial, ngừng mẫu 562 và 563. QA chạy sáu đơn qua dịch vụ, kiểm tra quyền theo đơn vị, tính lại, chốt và mở lại. Khớp 36 giờ, 4.5 công và 25 giờ thực. Chưa đóng hai mục, xem [phạm vi và giới hạn](test-reports/2026-12-14-at26-at27-trial563.md).
+
 ## 14/12/2026 — AT-26, AT-27, hậu kiểm ee4ce4e
 
 Production đã đổi bản lúc 10h28. Sau một lần 502 đã qua ba lượt kiểm tra. Chrome cùng hồ sơ Trial đã kiểm tra Sửa phòng ban, bộ chọn giám sát, phạm vi trống và bảy bảng từ khóa. Hủy các bản nháp, không ghi dữ liệu thật. Trong 405 mã chung còn 52 ô khác, trước đó 342. BASIC 13155 đã khóa, mẫu 561 và 562 ngừng áp dụng. Không kích hoạt lại hoặc cấp thêm quyền để thử khi chưa xác định phạm vi và phí. Còn đối chứng nhóm, vị trí tương đối của giám sát, pháp nhân, lương vị trí, ký số, chốt công tác, nhiều ca, qua đêm, tách kỳ và nguồn ngoài chấm công. Xem [chi tiết đối chiếu](test-reports/2026-12-14-at26-at27-trial562.md).

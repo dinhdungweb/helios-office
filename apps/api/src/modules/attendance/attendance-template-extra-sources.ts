@@ -3,7 +3,7 @@ import type {PrismaService} from "../../common/prisma/prisma.service";
 import {addDays,localDate,zonedInstant} from "./engine/zoned-time";
 import type {ExtraTemplateScope,TemplateExtraRows} from "./attendance-template-formulas";
 import {templateAbsenceHours, type TemplateRequestWindows} from "./attendance-template-request-hours";
-import {templateMissionBookedHours, unscheduledTripHours, type TemplateMissionCredits} from "./attendance-template-mission-hours";
+import {overnightMissionPart, templateMissionBookedHours, unscheduledTripHours, type TemplateMissionCredits} from "./attendance-template-mission-hours";
 
 type Values=Record<string,number|string|null>;
 const object=(value:unknown):Record<string,unknown>=>value&&typeof value==="object"&&!Array.isArray(value)?value as Record<string,unknown>:{};
@@ -76,12 +76,17 @@ export async function loadTemplateExtraSources(prisma:PrismaService,ids:string[]
       const hours=!day ? 0 : schedule?.length===0
         ? unscheduledTripHours(start,finish)
         : templateMissionBookedHours(windows,request.requesterId,date,start,finish,timezone);
+      const timed=day && schedule?.length===0 && start && finish && hours!=null && hours>0;
+      const overnight=day && p.attendanceCloseRequested===false && !credits?.has(request.id)
+        ? overnightMissionPart(date,range,bookedDays,request.requesterId,windows) : null;
       add(request.requesterId,date,"MISSIONS",{
         MISSION_ID:request.id,TIME_START:start,TIME_END:finish,
         DATE_START:str(range?.fromDate),DATE_END:str(range?.toDate),
-        HOUR:hours,REAL_HOUR:credits==null?null:credits.get(request.id)??0,
+        HOUR:hours,REAL_HOUR:credits?.get(request.id) ??
+          (timed && p.attendanceCloseRequested===false ? hours : credits==null ? null : 0),
         IS_WORK_ABROAD:Number(p.travelType==="international"),
-        TIMED_WITHOUT_SHIFT:Number(schedule?.length===0 && !!start && !!finish && hours!=null && hours>0),
+        TIMED_WITHOUT_SHIFT:Number(Boolean(timed)),
+        ...overnight,
         BOOKED_TRIP:Number(Boolean(day)),MISSION_ATTENDANCE:Number(p.attendanceCloseRequested===true)
       });
      }

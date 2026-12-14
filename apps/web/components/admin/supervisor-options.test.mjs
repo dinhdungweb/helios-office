@@ -24,3 +24,12 @@ test("AT-26 search chips can be combined and do not narrow the group tab",()=>{
   assert.deepEqual(match([]),options.slice(1,4));
   assert.deepEqual(supervisorOptions(options,"13155",["Vị trí"]).groups,[options[4]]);
 });
+test("relative positions never appear as people or department members",async()=>{
+  const {variants}=await import("../../lib/attendance-template-viewer-options.ts");
+  const roles=variants({id:"@position:p",name:"QA",category:"Vị trí"}).map(r=>({value:r.id,label:r.name,description:r.code}));
+  const input=[...options,...roles];
+  assert.equal(supervisorOptions(input,"QA",["Vị trí"]).users.length,5);
+  assert.deepEqual(supervisorOptions(input,"QA",["Nhân sự"]).users,options.slice(1,3));
+  assert.equal(supervisorOptions(input,"cung chi nhanh",[]).users[0].value,"@positionRelative:p:branch");
+  assert.equal(supervisorOptions(input,"",[]).departments.size,1);
+});

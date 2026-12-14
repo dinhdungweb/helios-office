@@ -6,7 +6,11 @@ const sd = ["SHIFTS", "DATES"] as const, sdo = ["SHIFTS", "DATES", "OVERTIMES"] 
 const sdm = ["SHIFTS", "DATES", "MONTH"] as const;
 const all = ATTENDANCE_FORMULA_TABLES;
 const sums = (key: string, label: string, scopes: readonly AttendanceFormulaTable[], defaults?: AttendanceKeyword["defaults"]): AttendanceKeyword => ({ key, label, scopes, defaults });
-const pair = (key: string, label: string, source = key) => sums(key, label, sdm, { DATES: `SUMIFS(SHIFTS!${source},SHIFTS!DATE,DATE)`, MONTH: `SUM(DATES!${key})` });
+const mainShiftLeave = new Set(["LEAVE","LEAVE_P","LEAVE_NOREASON","LEAVE_WORKHOUR","LEAVE_WORKDAY","LEAVE_NOWORKHOUR","LEAVE_NOWORKDAY"]);
+const pair = (key: string, label: string, source = key) => sums(key, label, sdm, {
+  DATES: `SUMIFS(SHIFTS!${source},SHIFTS!DATE,DATE${mainShiftLeave.has(key) ? ",SHIFTS!IS_MAIN,1" : ""})`,
+  MONTH: key === "LEAVE_P" || key === "LEAVE_NOREASON" ? `SUM(SHIFTS!${source})` : `SUM(DATES!${key})`
+});
 
 // Additional names/defaults observed in the live Trial dictionary on 11/12.
 // Keep tenant finance/payroll identifiers out of the attendance-only source catalog.
@@ -19,7 +23,7 @@ const observedAttendanceKeywords:AttendanceKeyword[]=[
  sums("WORKHOUR_DAY","Giờ làm trong ca của ngày thực tế",sd,{DATES:"SUMIFS(SHIFTS!WORKHOUR_DAY,SHIFTS!DATE,DATE)"}),
  ...["TODAY_NIGHT","TODAY_LIGHT","NEXTDAY_NIGHT","NEXTDAY_LIGHT"].map((suffix,index)=>sums("WORKHOUR_"+suffix,["Giờ làm ban đêm (hôm nay)","Giờ làm ban ngày (hôm nay)","Giờ làm ban đêm (hôm sau)","Giờ làm ban ngày (hôm sau)"][index],["SHIFTS"])),
  ...["NIGHT","LIGHT"].map((suffix,index)=>sums("WORKHOUR_OVER_"+suffix,["Giờ làm việc ban đêm của ca liền ngày hôm trước","Giờ làm việc ban ngày của ca liền ngày hôm trước"][index],sd)),
- sums("WORKOFF","Ngày không làm việc",["DATES"],{DATES:"IF(LEAVEDAY+HOLIDAY+TOTAL_SHIFT>0,0,1)"}),
+ sums("WORKOFF","Ngày không làm việc",["DATES"],{DATES:"IF( LEAVEDAY + HOLIDAY + TOTAL_SHIFT > 0, 0, 1)"}),
  sums("WORKDAY_ON","Số ngày đi làm",["DATES","MONTH"],{DATES:'IF(CAL_WORKHOUR_SHIFT>0,1,0)',MONTH:"SUM(DATES!WORKDAY_ON)"}),
  sums("TOTAL_CAL_WORKHOUR","Tổng giờ làm việc thực tính",["DATES","MONTH"],{DATES:"CAL_WORKHOUR",MONTH:"SUM(DATES!TOTAL_CAL_WORKHOUR)"}),
  sums("TOTAL_CAL_WORKDAY","Tổng công làm việc thực tính",["DATES","MONTH"],{DATES:"CAL_WORKDAY",MONTH:"SUM(DATES!TOTAL_CAL_WORKDAY)"}),
@@ -91,8 +95,8 @@ export const ATTENDANCE_KEYWORDS: AttendanceKeyword[] = [
   sums("START_LEAVE", "Giờ bắt đầu nghỉ", ["SHIFTS"]), sums("END_LEAVE", "Giờ kết thúc nghỉ", ["SHIFTS"]),
   sums("BREAK_START", "Giờ nghỉ giữa ca", ["SHIFTS"]), sums("BREAK_END", "Giờ kết thúc nghỉ giữa ca", ["SHIFTS"]),
   sums("TOTAL_HOUR", "Tổng giờ làm của ca", ["SHIFTS"]), pair("TOTAL_WORKDAY", "Tổng số công của ca"),
-  sums("WORKDAY", "Số công làm việc", ["SHIFTS", "DATES", "OVERTIMES", "MONTH"], { DATES: "CAL_WORKDAY-CAL_WORKDAY_LATE-CAL_WORKDAY_SOON-CAL_WORKDAY_NO_CHECKINOUT-CAL_WORKDAY_LEAVE_NOREASON", MONTH: "SUM(DATES!WORKDAY)" }),
-  sums("WORKHOUR", "Số giờ làm việc", ["SHIFTS", "DATES", "OVERTIMES", "MONTH"], { DATES: "SUMIFS(SHIFTS!WORKHOUR,SHIFTS!DATE,DATE)+SUMIFS(OVERTIMES!WORKHOUR,OVERTIMES!DATE,DATE)", MONTH: "SUM(DATES!WORKHOUR)" }),
+  sums("WORKDAY", "Số công làm việc", ["SHIFTS", "DATES", "OVERTIMES", "MONTH"], { DATES: "CAL_WORKDAY - CAL_WORKDAY_LATE - CAL_WORKDAY_SOON - CAL_WORKDAY_NO_CHECKINOUT - CAL_WORKDAY_LEAVE_NOREASON", MONTH: "SUM(DATES!WORKDAY)" }),
+  sums("WORKHOUR", "Số giờ làm việc", ["SHIFTS", "DATES", "OVERTIMES", "MONTH"], { DATES: "SUMIFS(SHIFTS!WORKHOUR,SHIFTS!DATE,DATE) + SUMIFS(OVERTIMES!WORKHOUR,OVERTIMES!DATE,DATE)", MONTH: "SUM(DATES!WORKHOUR)" }),
   sums("WORKMINUTE", "Số phút làm việc", ["SHIFTS", "DATES", "OVERTIMES"]),
   pair("REAL_WORKHOUR", "Giờ làm việc thực tế"), pair("REAL_WORKMINUTE", "Phút làm việc thực tế"),
   pair("WORKHOUR_NIGHT", "Giờ làm việc ban đêm"), pair("WORKHOUR_LIGHT", "Giờ làm việc ban ngày"),
@@ -108,9 +112,9 @@ export const ATTENDANCE_KEYWORDS: AttendanceKeyword[] = [
   sums("TIMECHECKIN", "Giờ chốt đến", ["SHIFTS"]), sums("TIMECHECKOUT", "Giờ chốt về", ["SHIFTS"]),
   sums("NOTES", "Ghi chú ca", ["SHIFTS"]), sums("DESC", "Ghi chú ngày/làm thêm", ["DATES", "OVERTIMES"]),
   sums("WORKDAY_BONUS", "Công được hưởng ngày nghỉ lễ", ["DATES"]), sums("WORKHOUR_BONUS", "Giờ được hưởng ngày nghỉ lễ", ["DATES"]), sums("WORKMINUTE_BONUS", "Phút được hưởng ngày nghỉ lễ", ["DATES"]),
-  sums("CAL_WORKDAY", "Công làm việc thực tính", ["SHIFTS", "DATES", "OVERTIMES", "MONTH"], { SHIFTS: "WORKDAY", OVERTIMES: "WORKDAY", DATES: "CAL_WORKDAY_SHIFT+CAL_WORKDAY_HOLIDAY+CAL_WORKDAY_MISSION+CAL_WORKDAY_OVERTIME", MONTH: "SUM(DATES!WORKDAY)" }),
-  sums("CAL_WORKHOUR", "Giờ làm việc thực tính", ["SHIFTS", "DATES", "OVERTIMES", "MONTH"], { SHIFTS: "WORKHOUR", OVERTIMES: "WORKHOUR", DATES: "CAL_WORKHOUR_SHIFT+CAL_WORKHOUR_HOLIDAY+CAL_WORKHOUR_MISSION+CAL_WORKHOUR_OVERTIME", MONTH: "SUM(DATES!CAL_WORKHOUR)" }),
-  sums("CAL_WORKMINUTE", "Phút làm việc thực tính", ["SHIFTS", "DATES", "OVERTIMES", "MONTH"], { SHIFTS: "WORKMINUTE", OVERTIMES: "WORKMINUTE", DATES: "CAL_WORKMINUTE_SHIFT+CAL_WORKMINUTE_HOLIDAY+CAL_WORKMINUTE_MISSION+CAL_WORKMINUTE_OVERTIME", MONTH: "SUM(DATES!CAL_WORKMINUTE)" }),
+  sums("CAL_WORKDAY", "Công làm việc thực tính", ["SHIFTS", "DATES", "OVERTIMES", "MONTH"], { SHIFTS: "WORKDAY", OVERTIMES: "WORKDAY", DATES: "CAL_WORKDAY_SHIFT + CAL_WORKDAY_HOLIDAY + CAL_WORKDAY_MISSION + CAL_WORKDAY_OVERTIME", MONTH: "SUM(DATES!WORKDAY)" }),
+  sums("CAL_WORKHOUR", "Giờ làm việc thực tính", ["SHIFTS", "DATES", "OVERTIMES", "MONTH"], { SHIFTS: "WORKHOUR", OVERTIMES: "WORKHOUR", DATES: "CAL_WORKHOUR_SHIFT + CAL_WORKHOUR_OVERTIME + CAL_WORKHOUR_HOLIDAY + CAL_WORKHOUR_MISSION", MONTH: "SUM(DATES!CAL_WORKHOUR)" }),
+  sums("CAL_WORKMINUTE", "Phút làm việc thực tính", ["SHIFTS", "DATES", "OVERTIMES", "MONTH"], { SHIFTS: "WORKMINUTE", OVERTIMES: "WORKMINUTE", DATES: "CAL_WORKMINUTE_SHIFT + CAL_WORKMINUTE_OVERTIME + CAL_WORKMINUTE_HOLIDAY + CAL_WORKMINUTE_MISSION", MONTH: "SUM(DATES!CAL_WORKMINUTE)" }),
   sums("CAL_MEALDAY", "Công ăn", ["SHIFTS", "DATES", "OVERTIMES", "MONTH"], { DATES: "SUMIFS(SHIFTS!CAL_MEALDAY,SHIFTS!DATE,DATE)+CAL_MEALDAY_OVERTIME", MONTH: "SUM(DATES!CAL_MEALDAY)" }),
   ...["WORKDAY", "WORKHOUR", "WORKMINUTE"].flatMap((unit, i) => [
     sums(`CAL_${unit}_SHIFT`, ["Công theo ca", "Giờ theo ca", "Phút theo ca"][i], ["DATES", "MONTH"], { DATES: `SUMIFS(SHIFTS!CAL_${unit},SHIFTS!DATE,DATE)`, MONTH: `SUM(DATES!CAL_${unit}_SHIFT)` }),
@@ -121,9 +125,9 @@ export const ATTENDANCE_KEYWORDS: AttendanceKeyword[] = [
   sums("CAL_MEALDAY_SHIFT", "Công ăn theo ca", ["MONTH"], { MONTH: "SUM(SHIFTS!CAL_MEALDAY)" }),
   sums("CAL_MEALDAY_OVERTIME", "Công ăn làm thêm", ["DATES", "MONTH"], { DATES: "SUMIFS(OVERTIMES!CAL_MEALDAY,OVERTIMES!DATE,DATE)", MONTH: "SUM(DATES!CAL_MEALDAY_OVERTIME)" }),
   ...["FINE", "WORKDAY"].flatMap(type => ["LATE", "SOON", "LEAVE_NOREASON", "NO_CHECKINOUT"].map((suffix, i) => pair(`CAL_${type}_${suffix}`, `${type === "FINE" ? "Tiền" : "Công"} phạt ${["đi muộn", "về sớm", "nghỉ không lý do", "quên chốt"][i]}`))),
-  sums("CAL_FINE", "Tổng tiền phạt chấm công", ["MONTH"], { MONTH: "CAL_FINE_LATE+CAL_FINE_SOON+CAL_FINE_LEAVE_NOREASON+CAL_FINE_NO_CHECKINOUT" }),
+  sums("CAL_FINE", "Tổng tiền phạt chấm công", ["MONTH"], { MONTH: "CAL_FINE_LATE + CAL_FINE_SOON + CAL_FINE_LEAVE_NOREASON + CAL_FINE_NO_CHECKINOUT" }),
   sums("OVERTIME_MINUTES", "Phút làm thêm đã duyệt", ["OVERTIMES", "DATES"]), sums("NIGHT", "Làm thêm ban đêm (1/0)", ["OVERTIMES"]),
-  ...["NORMAL", "DAYOFF", "HOLIDAY"].flatMap((type, i) => ["LIGHT", "NIGHT"].map((time, j) => sums(`OVERTIME_${type}_${time}`, `Giờ làm thêm ${["ngày thường", "ngày nghỉ tuần", "ngày lễ"][i]} ${j ? "ban đêm" : "ban ngày"}`, ["DATES", "MONTH"], { DATES: `SUMIFS(OVERTIMES!CAL_WORKHOUR,OVERTIMES!DATE,DATE,OVERTIMES!NIGHT,${j},OVERTIMES!HOLIDAY,${i === 2 ? 1 : 0}${i === 2 ? "" : `,OVERTIMES!LEAVEDAY,${i}`})`, MONTH: `SUM(DATES!OVERTIME_${type}_${time})` }))),
+  ...["NORMAL", "DAYOFF", "HOLIDAY"].flatMap((type, i) => ["LIGHT", "NIGHT"].map((time, j) => sums(`OVERTIME_${type}_${time}`, `Giờ làm thêm ${["ngày thường", "ngày nghỉ tuần", "ngày lễ"][i]} ${j ? "ban đêm" : "ban ngày"}`, ["DATES", "MONTH"], { DATES: `SUMIFS(OVERTIMES!CAL_WORKHOUR,OVERTIMES!DATE,DATE,OVERTIMES!NIGHT,${j}${i === 2 ? "" : `,OVERTIMES!LEAVEDAY,${i}`},OVERTIMES!HOLIDAY,${i === 2 ? 1 : 0})`, MONTH: `SUM(DATES!OVERTIME_${type}_${time})` }))),
   sums("ROW_COUNT", "Một bản ghi nguồn", ["MEETINGS", "MISSIONS", "CHECKINOUTS"]),
   sums("APPROVED_MINUTE", "Phút vắng mặt đăng ký đã duyệt", ["MEETINGS"]), sums("APPROVED_HOUR", "Giờ vắng mặt đăng ký đã duyệt", ["MEETINGS"]),
   sums("REASON", "Lý do vắng mặt", ["MEETINGS"]),

@@ -29,14 +29,38 @@ export async function sharedMembership(prisma:Reader,user:AuthenticatedUser) {
   if(person.id){
     const principals = [person.id, ...keys.filter(key => key.startsWith("@permission:"))];
     if (person.positionId && person.position?.status === "active") principals.push("@position:" + person.positionId);
+    // A relative position authorizes supervision of matching units only.
+    // Its boundary is independent of the board's later "Xem theo" restriction.
+    const relative=keys.filter(key=>key.startsWith("@positionRelative:"));
     const supervised=await prisma.department.findMany({where:{
       status:"active",archivedAt:null,
       OR:[
         {supervisorsConfigured:false,headId:person.id},
-        {supervisorsConfigured:true,supervisorIds:{hasSome:principals}}
+        {supervisorsConfigured:true,supervisorIds:{hasSome:[...principals,...relative]}}
       ]
-    },select:{id:true}});
-    for(const row of supervised)keys.push("@supervisor:"+row.id);
+    },select:{id:true,supervisorsConfigured:true,supervisorIds:true}});
+    const candidates=supervised.filter(row=>row.supervisorsConfigured);
+    const needsTree=relative.some(key=>candidates.some(row=>row.supervisorIds.includes(key)));
+    const matched=new Set<string>();
+    if(needsTree){
+      const active=await prisma.department.findMany({where:{status:"active",archivedAt:null},
+        select:{id:true,parentId:true,permissionStructure:true,isManagementUnit:true}});
+      const units=new Map(active.map(unit=>[unit.id,unit]));
+      for(const row of candidates){
+        for(const key of relative){
+          if(!row.supervisorIds.includes(key))continue;
+          const scope=key.split(":")[2];
+          if(matchesSupervisorUnit(person.departmentId,row.id,scope,units)){
+            matched.add(row.id);
+            break;
+          }
+        }
+      }
+    }
+    for(const row of supervised){
+      if(!row.supervisorsConfigured || matched.has(row.id) || row.supervisorIds.some(id=>principals.includes(id)))
+        keys.push("@supervisor:"+row.id);
+    }
   }
   return {keys,departmentId:person.departmentId};
 }
@@ -60,4 +84,26 @@ export function sharedRuleUnits(own:string,rule:TemplateViewerRule,units:Templat
   if(!root)return [];
   return units.filter(unit=>(!allowed||allowed.has(unit.id))&&
     templateDepartmentPath(unit.id,units).reverse().find(d=>d.permissionStructure===relative)?.id===root.id).map(unit=>unit.id);
+}
+
+type SupervisorUnit = Pick<TemplateDepartment,"id"|"parentId"|"permissionStructure"|"isManagementUnit">;
+
+function matchesSupervisorUnit(own:string,target:string,scope:string,units:ReadonlyMap<string,SupervisorUnit>){
+  if(!units.has(own)||!units.has(target))return false;
+  if(scope==="department")return own===target;
+  if(!["management","branch","company"].includes(scope))return false;
+  const boundary=(id:string)=>{
+    const seen=new Set<string>();
+    let unit=units.get(id);
+    while(unit&&!seen.has(unit.id)){
+      seen.add(unit.id);
+      if(scope==="management"?unit.isManagementUnit:unit.permissionStructure===scope)return unit.id;
+      // A branch or management boundary cannot be inherited across companies.
+      if(unit.permissionStructure==="company"||!unit.parentId)break;
+      unit=units.get(unit.parentId);
+    }
+    return null;
+  };
+  const root=scope==="management"?own:boundary(own);
+  return Boolean(root&&root===boundary(target));
 }

@@ -45,7 +45,7 @@ it.each(["positionRelative:p","jobTitleRelative:j"])("intersects %s with scope a
 it("rechecks active supervisors and department-position pairs on each read",async()=>{
   const {read,findMany,findUnique}=fixture();
   expect(await read("@supervisor:team")).toEqual({});
-  expect(findMany).toHaveBeenCalledWith({where:{archivedAt:null,status:"active",OR:[{supervisorsConfigured:false,headId:"e"},{supervisorsConfigured:true,supervisorIds:{hasSome:["e","@position:p"]}}]},select:{id:true}});
+  expect(findMany).toHaveBeenCalledWith({where:{archivedAt:null,status:"active",OR:[{supervisorsConfigured:false,headId:"e"},{supervisorsConfigured:true,supervisorIds:{hasSome:["e","@position:p","@positionRelative:p:department","@positionRelative:p:branch","@positionRelative:p:company","@positionRelative:p:management"]}}]},select:{id:true,supervisorsConfigured:true,supervisorIds:true}});
   findMany.mockResolvedValueOnce([]);
   expect(await read("@supervisor:team")).toEqual({id:{in:[]}});
   expect(await read("@departmentPosition:d:p","department")).toEqual({departmentId:{in:["d"]}});
@@ -70,4 +70,29 @@ it("matches only active job positions and permission groups when resolving super
   findUnique.mockResolvedValueOnce({...person,position:null,userAccount:{...person.userAccount,permissionGroup:{id:"g",status:"archived"}}});
   await read("@supervisor:team");
   expect(findMany.mock.calls[1][0].where.OR[1].supervisorIds.hasSome).toEqual(["e"]);
+});
+
+it.each([
+  ["department","d",true],["department","team",false],
+  ["branch","team",true],["branch","other",false],
+  ["company","other",true],["company","outside",false],
+  ["management","team",true],["management","other",false]
+] as const)("Trial 563 supervisor position %s is scoped to %s",async(scope,target,ok)=>{
+  const {read,findMany}=fixture();
+  const supervisorIds=["@positionRelative:p:"+scope];
+  findMany.mockResolvedValueOnce([{id:target,supervisorsConfigured:true,supervisorIds}]).mockResolvedValueOnce(units);
+  expect(await read("@supervisor:"+target)).toEqual(ok?{}:{id:{in:[]}});
+});
+it("does not infer supervision from missing boundaries, cyclic parents or a nested management unit",async()=>{
+  for(const [scope,parents] of [
+    ["company",units.filter(u=>u.id!=="c")],
+    ["branch",units.map(u=>u.id==="d"?{...u,parentId:"team"}:u)],
+    ["management",units.map(u=>u.id==="team"?{...u,isManagementUnit:true}:u)],
+    ["branch",units.map(u=>u.id==="team"?{...u,permissionStructure:"company"}:u)]
+  ] as const){
+    const {read,findMany}=fixture();
+    findMany.mockResolvedValueOnce([{id:"team",supervisorsConfigured:true,supervisorIds:["@positionRelative:p:"+scope]}])
+      .mockResolvedValueOnce(parents);
+    expect(await read("@supervisor:team")).toEqual({id:{in:[]}});
+  }
 });

@@ -5,7 +5,7 @@ const relativeScopes=[
   ["company","cùng công ty"],["management","của đơn vị quản lý"]
 ] as const;
 
-function variants(item:ViewerOption):ViewerOption[]{
+export function variants(item:ViewerOption):ViewerOption[]{
   const [kind,key]=item.id.split(":");
   if(kind==="@department")return [{id:"@supervisor:"+key,name:"Giám sát "+item.name,category:item.category,code:"Giám sát tại phòng ban"}];
   if(kind!=="@position"&&kind!=="@jobTitle")return [];

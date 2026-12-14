@@ -523,6 +523,39 @@ describe("BusinessTripRequestHandler (LV-22)", () => {
     await rejects(handler.prepare(trip(), context), "CT-2026-000003");
   });
 
+  it("accepts timed shift-free trips for templates and creates no paid shift adjustment", async () => {
+    const { handler, context, db, asRequest } = make();
+    const range = { fromDate: "2026-12-05", toDate: "2026-12-06", fromTime: "22:00", toTime: "02:00" };
+    const { payload } = await handler.prepare(trip({ ranges: [range] }), context);
+    expect(payload.days).toEqual([
+      {date: range.fromDate, fromTime:"22:00", toTime:null, shiftCode:"", templateOnly:true},
+      {date: range.toDate, fromTime:null, toTime:"02:00", shiftCode:"", templateOnly:true}
+    ]);
+    const request = asRequest("business_trip", payload);
+    expect(handler.affectedDates(request)).toEqual([range.fromDate, range.toDate]);
+    await handler.onApproved(request, context);
+    expect(db.adjustments).toEqual([]);
+    await handler.onCancelledAfterApproval(request, context);
+    const same = trip({ranges:[{...range,toDate:range.fromDate,fromTime:"08:00",toTime:"17:00"}]});
+    expect((await handler.prepare(same,context)).payload.days[0].templateOnly).toBe(true);
+    db.requests.push({...request, status:"approved", code:"QA-563"});
+    await rejects(handler.prepare(same, context), "QA-563");
+    db.requests.length=0;
+    db.periods.push({month:"2026-12", status:"locked"});
+    await rejects(handler.prepare(same, context), "đã chốt");
+  });
+
+  it("does not grant a template day for mandatory punches, missing endpoints, long trips or outside employment", async () => {
+    const {handler,context,db}=make();
+    const range={fromDate:"2026-12-05",toDate:"2026-12-06",fromTime:"21:00",toTime:"03:00"};
+    for(const opts of [{ranges:[range],attendanceCloseRequested:true},{ranges:[{...range,toTime:undefined}]},
+      {ranges:[{...range,toTime:"07:00"}]}]){
+      await rejects(handler.prepare(trip(opts),context),"không có ngày làm việc");
+    }
+    db.employees[0].endDate=new Date("2026-12-05");
+    await rejects(handler.prepare(trip({ranges:[range]}),context),"không có ngày làm việc");
+  });
+
   it("calculates the estimated cost from all expense rows instead of trusting the submitted total", async () => {
     const { handler, context } = make();
     const { payload } = await handler.prepare(trip({ charges: [{ name: " Xe ", amount: 300_000 }, { name: "Ăn trưa", amount: 120_000 }], estimatedCost: 1 }), context);

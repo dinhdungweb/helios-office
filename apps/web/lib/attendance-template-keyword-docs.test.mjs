@@ -84,3 +84,14 @@ test('Trial 562 keeps shift, day and punch metadata independent',()=>{
  assert.equal(keywordDocumentation({key:'CAL_WORKHOUR_MISSION'},'DATES').label,'Giờ làm việc của ngày công tác');
  assert.equal(keywordDocumentation({key:'WORKDAY',defaults:{DATES:'CAL_WORKDAY-1'}},'DATES').defaultValue,'=CAL_WORKDAY-1');
 });
+
+test('Trial 563 displays daily trip formulas separately from raw values and real overrides',()=>{
+ const show=key=>keywordDocumentation({key},'DATES');
+ assert.equal(show('JOB_STATUS').example,'WORKING');
+ assert.equal(show('CAL_WORKDAY_MISSION').defaultValue,'=IF(MISSIONDAY>0,MISSIONDAY,0)');
+ assert.equal(show('CAL_WORKHOUR_MISSION').defaultValue,'=IF(MISSION_ATTENDANCE=1,MISSION_HOUR,IF(MISSIONDAY>0,MISSIONDAY*8,0))');
+ assert.equal(show('CAL_WORKMINUTE_MISSION').defaultValue,'=IF(MISSION_ATTENDANCE=1,MISSION_MINUTE,IF(MISSIONDAY>0,MISSIONDAY*8*60,0))');
+ assert.equal(keywordDocumentation({key:'CAL_WORKDAY_MISSION',defaults:{DATES:'2'}},'DATES').defaultValue,'=2');
+ assert.equal(keywordDocumentation({key:'REAL_WORKHOUR'},'SHIFTS').defaultValue,'=WORKHOUR');
+ assert.equal(show('WORKDAY_BONUS').defaultValue,'=0');
+});

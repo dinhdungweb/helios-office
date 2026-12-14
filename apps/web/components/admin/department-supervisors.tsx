@@ -1,6 +1,7 @@
 "use client";
 
 import {loadSupervisorGroups} from "@/lib/org-chart-actions";
+import {variants} from "@/lib/attendance-template-viewer-options";
 import {useEffect, useId, useMemo, useRef, useState} from "react";
 import {useFloatingMenu} from "@/components/ui/form-controls";
 import {bindAssignmentPickerDismissal} from "@/components/hcns/assignment-picker-dismissal";
@@ -28,7 +29,11 @@ export function DepartmentSupervisors({department, options}: {department?: Depar
   const [query,setQuery]=useState(""), [filters,setFilters]=useState<SupervisorKind[]>([]);
   const anchor=useRef<HTMLDivElement>(null), menu=useRef<HTMLDivElement>(null), input=useRef<HTMLInputElement>(null);
   const id=useId();
-  const all=useMemo(()=>[...options,...catalog],[options,catalog]);
+  const all=useMemo(()=>[...options,...catalog.flatMap(item=>{
+    if(!item.value.startsWith("@position:"))return [item];
+    const choices=variants({id:item.value,name:item.label,category:"Vị trí"});
+    return [item,...choices.map(choice=>({value:choice.id,label:choice.name,description:choice.code}))];
+  })],[options,catalog]);
   const {departments,users,groups}=useMemo(()=>supervisorOptions(all,query,filters),[all,query,filters]);
   const searching=Boolean(query.trim());
   const height=showGroups ? Math.min(455,62+42*Math.max(groups.length,1)) : 455;

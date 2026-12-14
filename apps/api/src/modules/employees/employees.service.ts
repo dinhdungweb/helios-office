@@ -653,14 +653,23 @@ export class EmployeesService {
     }
     const employees = ids.filter(id => !id.startsWith("@"));
     const extract = (prefix: string) => ids.filter(id => id.startsWith(prefix)).map(id => id.slice(prefix.length));
-    const positions = extract("@position:");
+    const positions = new Set(extract("@position:"));
+    const relative = extract("@positionRelative:");
+    for (const token of relative) {
+      const match = /^([^:]+):(department|branch|company|management)$/.exec(token);
+      if (!match) throw new BadRequestException("Phạm vi vị trí giám sát không hợp lệ.");
+      positions.add(match[1]);
+    }
+    const directCount = extract("@position:").length;
+    if (employees.length + directCount + relative.length + extract("@permission:").length !== ids.length)
+      throw new BadRequestException("Loại giám sát không hợp lệ.");
     const groups = extract("@permission:");
     const counts = await Promise.all([
       employees.length ? this.prisma.employee.count({where:{id:{in:employees},status:"active"}}) : 0,
-      positions.length ? this.prisma.jobPosition.count({where:{id:{in:positions},status:"active",archivedAt:null}}) : 0,
+      positions.size ? this.prisma.jobPosition.count({where:{id:{in:[...positions]},status:"active",archivedAt:null}}) : 0,
       groups.length ? this.prisma.permissionGroup.count({where:{id:{in:groups},status:"active",archivedAt:null}}) : 0
     ]);
-    if (counts.reduce((a,b) => a+b,0) !== ids.length) {
+    if (counts[0] !== employees.length || counts[1] !== positions.size || counts[2] !== groups.length) {
       throw new BadRequestException("Chỉ chọn nhân sự, vị trí hoặc nhóm người dùng đang hoạt động.");
     }
     return { supervisorIds: ids, supervisorsConfigured: true };

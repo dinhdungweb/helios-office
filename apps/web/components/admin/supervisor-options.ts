@@ -9,7 +9,7 @@ export function supervisorOptions(options: SupervisorOption[], query: string, ki
   for (const option of options) {
     if (option.value === "none") continue;
     if (option.value.startsWith("@permission:")) { groups.push(option); continue; }
-    const position = option.value.startsWith("@position:");
+    const position = /^@position(?:Relative)?:/.test(option.value);
     if (search) {
       if (kinds.length && !kinds.includes(position ? "Vị trí" : "Nhân sự")) continue;
       if (clean(option.label+" "+(option.description??"")).includes(search)) users.push(option);
