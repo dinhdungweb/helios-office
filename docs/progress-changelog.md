@@ -1,6 +1,6 @@
 ## 14/12/2026 — AT-26 và AT-27, Trial 575
 
-Chrome cùng hồ sơ, tạo rồi ngừng mẫu 575. Kiểm tra bốn khoảng Lương vị trí, hai lượt tính và mười ô hợp lệ trên API QA trước và sau chốt. Bổ sung API nhận phát sinh đã đối soát, thử chia theo ngày và hủy khi đã chốt. Điều kiện Lương vị trí chuyển từ gross sang POSITION_SALARY. Chưa có đối chứng dương cho nguồn này và CRM, tài chính trên Trial. Không bật bảng nhập liệu trên production. [Chi tiết, cấu hình và phần còn thiếu](test-reports/2026-12-14-at26-at27-trial575.md).
+Chrome cùng hồ sơ, tạo rồi ngừng mẫu 575. Bản nháp 11 người cho 2 hồ sơ import khớp trống, 9 hồ sơ nhỏ hơn hoặc khác 0. Đã thử lại trên API QA. Kiểm tra bốn khoảng Lương vị trí, hai lượt tính và mười ô hợp lệ trên API QA trước và sau chốt. Bổ sung API nhận phát sinh đã đối soát, thử chia theo ngày và hủy khi đã chốt. Điều kiện Lương vị trí chuyển từ gross sang POSITION_SALARY. Chưa có đối chứng dương cho nguồn này và CRM, tài chính trên Trial. Không bật bảng nhập liệu trên production. [Chi tiết, cấu hình và phần còn thiếu](test-reports/2026-12-14-at26-at27-trial575.md).
 
 ## 14/12/2026 — AT-26 và AT-27, production 7fa02e7
 

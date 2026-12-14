@@ -108,11 +108,16 @@ it("queries only the position salary component from the current period and disti
   {employeeId:"empty",effectiveFrom:new Date("2026-11-01"),lines:[]}
  ]);
  prisma.employee.findMany.mockResolvedValue([{id:"self"},{id:"zero"},{id:"empty"}]);
- Object.assign(prisma,{salaryProfile:{findMany}});
+ const origins=jest.fn().mockResolvedValue([]);
+ Object.assign(prisma,{salaryProfile:{findMany},auditLog:{findMany:origins}});
  const facts=await read(["positionSalary"]);
  expect(facts.get("self")).toEqual({positionSalary:["150000"]});
  expect(facts.get("zero")).toEqual({positionSalary:["0"]});
  expect(facts.get("empty")).toEqual({});
+ expect(origins).toHaveBeenCalledWith({where:{entityType:"Employee",action:"employee.create",source:"domain",
+  entityId:{in:["empty"]},afterValue:{path:["source"],equals:"import"}},select:{entityId:true},distinct:["entityId"]});
+ origins.mockResolvedValue([{entityId:"empty"}]);
+ expect((await read(["positionSalary"])).get("empty")).toEqual({positionSalary:[""]});
  expect(findMany.mock.calls[0][0].select.lines).toEqual({where:{component:{kind:"salary",code:{equals:"POSITION_SALARY",mode:"insensitive"}}},select:{amount:true}});
 });
 
@@ -123,6 +128,8 @@ it("matches the Trial 575 boundary matrix without assigning a negative salary",(
  for(const op of ["lt","lte","neq"])expect(matches(op,["0"])).toBe(true);
  for(const op of ["eq","gt","gte"])expect(matches(op,["0"])).toBe(false);
  expect(matches("empty",[])).toBe(false);
+ expect(matches("empty",[],[""])).toBe(true);
+ for(const op of ["lt","lte","eq","neq","gt","gte"])expect(matches(op,["0"],[""])).toBe(false);
  expect(matches("lt",["-1"])).toBe(false);
  expect(matches("gt",["-0.000001"])).toBe(true);
  expect(matches("between",["-1","0"])).toBe(true);

@@ -78,6 +78,9 @@ export function matchEmployeeFieldFilter(condition:Condition,spec:EmployeeFieldF
   const relative={...condition,field:"currentDate",ids:["startDate",...condition.ids.slice(1)]} as TemplateFilterCondition;
   return values.some(value=>templateRelativeDateMatches(value,today,relative));
  }
+ // A blank on import matches only the empty operator, including when
+ // filtering with "different from 0". Explicit zero is handled as numeric.
+ if(spec.ref==="builtin:positionSalary"&&values.length===1&&values[0]==="")return operator==="empty";
  // Trial 555, 573 and 575 order an unavailable position amount after
  // negative thresholds and before zero. It equals neither 0 nor an empty
  // criterion. Compare the bounds directly, never invent a salary amount.

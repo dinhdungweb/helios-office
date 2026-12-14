@@ -96,6 +96,23 @@ export async function loadEmployeeBuiltinValues(prisma:PrismaService,pii:PiiCiph
    add(row.employeeId,"positionSalary",String(total));
   }
  }
+ // The Trial 575 preview treats uninitialised imported rows as SQL
+ // blanks. Read only creation provenance, never the payload or import file.
+ // A later import update does not change the origin of a manual profile.
+ if(has("positionSalary")){
+  const missing=ids.filter(id=>!result.get(id)?.positionSalary);
+  if(missing.length){
+   const imported=await prisma.auditLog.findMany({
+    where:{entityType:"Employee",source:"domain",action:"employee.create",entityId:{in:missing},
+      afterValue:{path:["source"],equals:"import"}},
+    select:{entityId:true},distinct:["entityId"]
+   });
+   for(const {entityId} of imported){
+    const facts=entityId&&result.get(entityId);
+    if(facts&&!facts.positionSalary)facts.positionSalary=[""];
+   }
+  }
+ }
  for(const row of education)add(row.employeeId,"educationInstitution",row.institution);
  for(const row of authors.creators)add(row.entityId,"profileCreatedBy",row.actorAccountId);
  for(const row of authors.updaters)add(row.entityId,"profileUpdatedBy",row.actorAccountId);
