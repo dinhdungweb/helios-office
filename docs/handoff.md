@@ -1,3 +1,7 @@
+## 14/12/2026 — AT-26, điều kiện Giới tính
+
+Trên Chrome, Trial hiển thị Chọn nhiều với Nữ, Nam, Khác. Helios production trước sửa chỉ hiện Nữ. Đã sửa danh mục và kiểm tra API khi lưu bộ lọc. Trong Helios QA, chọn Nam, Khác, Nữ rồi Escape giữ cả ba thẻ và hiển thị đủ ba hồ sơ Nữ. Xem [báo cáo 569 và 570](test-reports/2026-12-14-at26-at27-trial569.md).
+
 ## 14/12/2026 — AT-26 và AT-27, mẫu 570
 
 Trial đã tính xong hai lượt và ngừng mẫu. Bổ sung tám từ khóa hồ sơ, bảo vệ truy cập và bản chốt. Đã thử API QA và đối chiếu 189 mã tháng chung trên Chrome. Còn 35 mã tháng và bốn mã ca ngoài cấu hình riêng, chưa đối chứng đủ điều kiện lương, pháp nhân, chữ ký và quyền nhóm. Xem [báo cáo](test-reports/2026-12-14-at26-at27-trial569.md).

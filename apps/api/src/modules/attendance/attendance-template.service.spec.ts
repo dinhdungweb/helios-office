@@ -379,3 +379,15 @@ it("reads the winning mobile plan and its assigned category in the day and shift
   expect(await get()).toMatchObject({QA_0:0,QA_1:0});
  }finally{jest.useRealTimers()}
 });
+
+it("AT-26 accepts all three gender options before a matching profile exists and rejects unknown IDs",async()=>{
+  const {service,prisma,scopes}=setup();scopes.resolve.mockResolvedValue({level:"company"});
+  scopes.grantsFor.mockResolvedValue([{key:"employees.department.manage",scope:"company"}] as never);
+  const create=jest.fn().mockResolvedValue(fixture);prisma.$transaction.mockImplementation(async fn=>fn({...prisma,attendanceTemplate:{create},auditLog:{create:jest.fn()}}));
+  const input={name:"QA",active:true,fromDay:1,toDay:31,endNextMonth:false,effectiveFrom:"2026-12-01",subjectMode:"criteria",matchMode:"and",employeeIds:[],departmentIds:[],positionIds:[],jobTitleIds:[],viewerIds:[],mealShiftFormula:"0",mealOvertimeFormula:"0",description:""};
+  const save=(ids:string[])=>service.create(user,{...input,criteriaGroups:[{conditions:[{field:"hrGender",operator:"in",ids}]}]} as never);
+  await save(["female","male","other"]);
+  expect(create).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({hrFilters:true})}));
+  await expect(save(["male","unknown"])).rejects.toThrow("Nhóm điều kiện không hợp lệ");
+  expect(create).toHaveBeenCalledTimes(1);
+});

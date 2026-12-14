@@ -200,6 +200,7 @@ export class AttendanceTemplateService {
     if(criteriaGroups.some(group=>!group.conditions.length||group.conditions.some(condition=>{
       if(!validTemplateFilter(condition))return true;
       if(TEMPLATE_FILTER_FIELDS[condition.field]!=="catalog"||condition.field==="status"||condition.field==="hrDigitalContract")return false;
+      if(condition.field==="hrGender")return !condition.ids.every(id=>["female","male","other"].includes(id));
       if(condition.field==="managedDepartment")return !allowed("department",condition.ids);
       if(condition.field==="hrMinimumWageRegion")return !condition.ids.every(id=>catalogs?.minimumWageRegions.some(region=>region.id===id)||people.some(person=>{const values=person.filterValues.hrMinimumWageRegion;return Array.isArray(values)?values.includes(id):values===id;}));
       if(condition.field==="department"||condition.field==="position"||condition.field==="jobTitle")return !allowed(condition.field,condition.ids);
