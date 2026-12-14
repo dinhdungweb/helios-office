@@ -46,15 +46,13 @@ describe("AT-27 Trial 572",()=>{
     expect(findMany.mock.calls[0][0].where).toEqual({requesterId:{in:["a"]},status:"approved",type:"shift_extension",
       fromDate:{lte:new Date(dates[3])},toDate:{gte:new Date(dates[0])}});
   });
-  it("marks timed leave only on a flexible shift",()=>{
+  it("reads the configured flag even without leave and independently of shift type",()=>{
     const rows=compileTemplateFormulas([row("SUM(SHIFTS!IS_TIMECHANGE_LEAVE)",0)]);
-    expect(detailSources(rows).leave).toBe(true);
-    for(const type of ["fixed","flexible"]){
-      const shift={id:"s",type,startMinute:480,endMinute:960,breakStartMinute:null,breakEndMinute:null,workUnits:1,requiredMinutes:480} as unknown as Shift;
-      const leave={name:"annual",code:"annual",paid:true,symbol:"P",units:0.125,
-        windows:[{start:"2026-09-01T01:00:00Z",end:"2026-09-01T02:00:00Z"}]};
-      const day=templateSourceDay(source,dates[0],new Map([["s",shift]]),[leave],{},"Asia/Ho_Chi_Minh");
-      expect(evaluateTemplateFormulas(rows,[{date:dates[0],source:day}],[dates[0]]).month.QA_0).toBe(Number(type==="flexible"));
+    expect(detailSources(rows).leave).toBe(false);
+    for(const type of ["fixed","flexible"])for(const timeChangeLeave of [true,false]){
+      const shift={id:"s",type,timeChangeLeave,startMinute:480,endMinute:960,breakStartMinute:null,breakEndMinute:null,workUnits:1,requiredMinutes:480} as unknown as Shift;
+      const day=templateSourceDay(source,dates[0],new Map([["s",shift]]),[],{},"Asia/Ho_Chi_Minh");
+      expect(evaluateTemplateFormulas(rows,[{date:dates[0],source:day}],[dates[0]]).month.QA_0).toBe(Number(timeChangeLeave));
     }
   });
 });

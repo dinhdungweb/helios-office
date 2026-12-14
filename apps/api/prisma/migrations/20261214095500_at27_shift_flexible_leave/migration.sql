@@ -1,0 +1,1 @@
+ALTER TABLE "Shift" ADD COLUMN "timeChangeLeave" BOOLEAN NOT NULL DEFAULT false;

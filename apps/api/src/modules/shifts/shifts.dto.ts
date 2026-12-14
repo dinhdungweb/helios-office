@@ -216,6 +216,7 @@ export class CreateShiftDto {
   segments?: ShiftSegmentDto[] | null;
 
   // AT-30 "Cài đặt giữa ca".
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() timeChangeLeave?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() midShiftPunchRequired?: boolean;
   @ApiPropertyOptional({ enum: MID_SHIFT_OVERTIME_MODES }) @IsOptional() @IsIn(MID_SHIFT_OVERTIME_MODES) midShiftOvertimeMode?: MidShiftOvertimeMode;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() midShiftLateEarly?: boolean;

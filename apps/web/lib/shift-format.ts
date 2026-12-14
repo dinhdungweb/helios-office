@@ -38,6 +38,7 @@ export type ShiftRecord = {
   locationIds: string[];
   // AT-30: 1Office "Nhiều khoảng làm việc" (null = one span) and "Cài đặt giữa ca".
   segments?: ShiftSegment[] | null;
+  timeChangeLeave?: boolean;
   midShiftPunchRequired?: boolean;
   midShiftOvertimeMode?: MidShiftOvertimeMode;
   midShiftLateEarly?: boolean;

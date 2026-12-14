@@ -175,7 +175,7 @@ export class AttendanceTemplatePeriodService{
       })));
     }
     if(detail?.refs.has("SHIFTS!IS_TIMECHANGE_LEAVE"))hash.update(JSON.stringify(await client.shift.findMany({
-      select:{id:true,type:true},orderBy:{id:"asc"}
+      select:{id:true,timeChangeLeave:true},orderBy:{id:"asc"}
     })));
     if(detail?.dependents)hash.update(JSON.stringify(await client.employeeRelative.findMany({
       where:{employeeId:{in:ids},isDependent:true},select:{id:true,employeeId:true,dependentFrom:true,dependentTo:true},orderBy:{id:"asc"}

@@ -182,3 +182,11 @@ describe("shift automatic attendance setup",()=>{
     expect(recalc.rulesChanged).toHaveBeenCalledWith("shift",undefined);
   });
 });
+
+it("AT-27 persists the time-change leave flag, including PATCH without a checkbox change",async()=>{
+  const {service,prisma}=setup(storedShift({timeChangeLeave:true}));
+  expect((await service.create({code:"QA",name:"QA",startMinute:480,endMinute:960})).timeChangeLeave).toBe(false);
+  expect((await service.update("shift-1",{name:"QA Updated"})).timeChangeLeave).toBe(true);
+  expect((await service.update("shift-1",{timeChangeLeave:false})).timeChangeLeave).toBe(false);
+  expect(prisma.auditLog.create).toHaveBeenCalledTimes(3);
+});

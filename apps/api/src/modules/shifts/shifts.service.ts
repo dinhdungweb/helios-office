@@ -218,6 +218,7 @@ export class ShiftsService {
       // Fixed shifts store the derived figure too, so reports need not recompute it.
       requiredMinutes: requiredMinutesFor(times),
       workUnits: segments ? Math.round(segments.reduce((sum, item) => sum + item.workUnits, 0) * 100) / 100 : dto.workUnits ?? 1,
+      timeChangeLeave: dto.timeChangeLeave ?? false,
       midShiftPunchRequired: dto.midShiftPunchRequired ?? false,
       midShiftOvertimeMode: dto.midShiftOvertimeMode ?? "reject",
       midShiftLateEarly: dto.midShiftLateEarly ?? false,
@@ -276,6 +277,7 @@ export class ShiftsService {
       locationIds: shift.locationIds,
       description: shift.description,
       segments: readSegments(shift.segments),
+      timeChangeLeave: shift.timeChangeLeave,
       midShiftPunchRequired: shift.midShiftPunchRequired,
       midShiftOvertimeMode: shift.midShiftOvertimeMode as MidShiftOvertimeMode,
       midShiftLateEarly: shift.midShiftLateEarly,

@@ -364,6 +364,14 @@ function ShiftDialog({
           </div>
         </details>
 
+        <details className="shift-dialog-overrides" open>
+          <summary>Linh hoạt ca</summary>
+          <label className="shift-auto-toggle">
+            <input type="checkbox" name="timeChangeLeave" defaultChecked={shift?.timeChangeLeave ?? false} />
+            <span>Tính toán lại phép dựa theo giờ linh hoạt</span>
+          </label>
+        </details>
+
         <details className="shift-dialog-overrides" open={Boolean(shift?.autoAttendance)}>
           <summary>Chấm công tự động</summary>
           <label className="shift-auto-toggle">
@@ -469,6 +477,7 @@ export function ShiftSettingsBoard({ data }: { data: ShiftSettingsData }) {
               <th scope="col" className={styles.center}>Kết thúc nghỉ</th>
               <th scope="col" className={styles.center}>Check in trước</th>
               <th scope="col" className={styles.center}>Check out sau</th>
+              <th scope="col" className={styles.center}>Tính toán lại phép dựa theo giờ linh hoạt</th>
               <th scope="col" className={styles.actionsHead}><span className="sr-only">Thao tác</span></th>
             </tr>
           </thead>
@@ -496,6 +505,7 @@ export function ShiftSettingsBoard({ data }: { data: ShiftSettingsData }) {
                   <td className={styles.center}>{clock(shift.breakEndMinute)}</td>
                   <td className={styles.center}>{punchWindow(shift.punchWindowBeforeMinutes, data.policy.punchWindowBeforeMinutes)}</td>
                   <td className={styles.center}>{punchWindow(shift.punchWindowAfterMinutes, data.policy.punchWindowAfterMinutes)}</td>
+                  <td className={styles.center}>{shift.timeChangeLeave ? "Có" : "Không"}</td>
                   <td className={styles.actions}><div className={styles.actionBar}>
                     {shift.status === "active" ? (
                       <>

@@ -123,6 +123,7 @@ export async function saveShiftAction(_state: ShiftActionResult | null, formData
       requiredMinutes: type === "flexible" && requiredHours ? Math.round(Number(requiredHours) * 60) : null,
       workUnits: segments ? Math.round(segments.reduce((sum, item) => sum + item.workUnits, 0) * 100) / 100 : Number(text(formData, "workUnits") || "1"),
       segments,
+      timeChangeLeave: formData.get("timeChangeLeave") === "on",
       midShiftPunchRequired: formData.get("midShiftPunchRequired") === "on",
       midShiftOvertimeMode: optionalChoice<MidShiftOvertimeMode>(formData, "midShiftOvertimeMode") ?? "reject",
       midShiftLateEarly: formData.get("midShiftLateEarly") === "on",

@@ -1,3 +1,7 @@
+## 14/12/2026 — AT-27, nguồn IS_TIMECHANGE_LEAVE
+
+Trial có cờ riêng trên Ca làm việc, chọn được ngay cả khi không áp dụng giờ linh hoạt. Sửa nguồn đọc từ cấu hình ca. Chrome QA, API, lưu và kiểm tra bản chốt đã đạt. Đã đẩy e1028d4 và tiếp tục kiểm tra bản bổ sung. Xem [đối chiếu](test-reports/2026-12-14-at26-at27-trial571.md).
+
 ## 14/12/2026 — AT-26 và AT-27, Trial 571 và 572
 
 Đã ngừng hai mẫu sau khi đối chiếu Chrome. Thêm bốn danh mục lọc, 13 mã tháng và bốn mã ca. QA đã thử 13 nguồn trước và sau chốt, khớp sáu công thức đơn tăng ca, kiểm tra lại khi hủy đơn. Còn 22 mã tháng ngoài cấu hình riêng, đối chứng lương vị trí, chữ ký số, pháp nhân và quyền nhóm. Xem [kết quả và giới hạn](test-reports/2026-12-14-at26-at27-trial571.md).
