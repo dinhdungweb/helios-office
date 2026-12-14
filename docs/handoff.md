@@ -1,3 +1,7 @@
+## 14/12/2026 — AT-26 và AT-27, hậu kiểm 5b1e4a4
+
+Production chuyển bản lúc 11h36. Đã kiểm tra web, API, worker, database, Redis và quyền chưa đăng nhập. Chrome cùng hồ sơ Trial đã kiểm tra bộ chọn vị trí giám sát, chọn nhiều điều kiện tách, bảy nhóm từ khóa và Hủy bỏ. 18 ô khác trên 405 mã chung. Không ghi dữ liệu thử lên production. Hai mục giữ partial theo [báo cáo 563 và 564](test-reports/2026-12-14-at26-at27-trial563.md).
+
 ## 14/12/2026 — AT-26, AT-27, đối chứng tách lương 564
 
 Đã ngừng mẫu 564 trên Trial sau khi nạp đúng ba người QA và đối chiếu bảng tháng 12 trên Chrome. QA trước sửa mất mốc P1. Sau sửa, ba dòng khớp 18/18 ô khi mở, chốt, mở lại. Giờ công là 28, 4 và 4. Thời lượng đơn qua biên kỳ xuất hiện đủ mỗi bên. Kiểm tra lại mẫu không tách và bốn quyền giám sát tương đối đều đạt. [Chi tiết](test-reports/2026-12-14-at26-at27-trial563.md).
