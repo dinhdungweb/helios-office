@@ -2,7 +2,7 @@ import type { AuthenticatedUser } from "../auth/auth.types";
 import { AttendanceTemplateSharesService } from "./attendance-template-shares.service";
 
 const user = { account: { id: "a", employeeId: "e", accountStatus: "active" } } as AuthenticatedUser;
-const person = { status: "active", departmentId: "d", positionId: "p", userAccount: {
+const person = {department:{status:"active"},position:{status:"active"},jobTitle:{status:"active"}, status: "active", departmentId: "d", positionId: "p", userAccount: {
   accountStatus: "active", id: "a", permissionGroup: { id: "g", status: "active" }
 } };
 const row = {
@@ -31,7 +31,7 @@ describe("AT-26 shared month list", () => {
       { id: "t", name: "Board", from: "2026-11-28", to: "2026-12-20", locked: true, departments: ["QA"], positions: [] }
     ] });
     const query = prisma.attendanceTemplate.findMany.mock.calls[0][0];
-    expect(query.where.AND[0]).toEqual({active:true, viewerIds:{hasSome:["e","@department:d","@position:p","@positionAt:p:d","@permission:g"]}});
+    expect(query.where.AND[0]).toEqual({active:true, viewerIds:{hasSome:["e","@department:d","@position:p","@positionAt:p:d","@permission:g","@departmentPosition:d:p","@positionRelative:p:department","@positionRelative:p:branch","@positionRelative:p:company"]}});
     expect(query.where.AND[1].AND).toEqual(expect.arrayContaining([
       { hrFilters: false }, { customFilters: false }, { accessRestrictions: { none: { kind: "salary" } } }
     ]));

@@ -23,8 +23,21 @@ export function templateViewerDepartmentIds(own:string,mode:TemplateViewerRule["
   if(mode==="")return [];
   if(mode==="all")return null;
   if(mode==="department")return [own];
+  // A subsidiary can sit below a branch. Never cross its company boundary,
+  // even if the ancestor also matches the viewer’s scope.
   const path=templateDepartmentPath(own,departments);
   const boundary=[...path].reverse().find(d=>mode==="company"?d.permissionStructure==="company":["company","branch"].includes(d.permissionStructure));
   const root=boundary?.id??path[0]?.id??own;
-  return departments.filter(d=>templateDepartmentPath(d.id,departments).some(a=>a.id===root)).map(d=>d.id);
+  const byId=new Map(departments.map(unit=>[unit.id,unit]));
+  return departments.filter(unit=>{
+    const seen=new Set<string>();
+    let current:TemplateDepartment|undefined=unit;
+    while(current&&!seen.has(current.id)){
+      if(current.id===root)return true;
+      if(current.permissionStructure==="company"||!current.parentId)return false;
+      seen.add(current.id);
+      current=byId.get(current.parentId);
+    }
+    return false;
+  }).map(d=>d.id);
 }

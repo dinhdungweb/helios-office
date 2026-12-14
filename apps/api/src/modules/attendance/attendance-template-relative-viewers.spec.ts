@@ -96,3 +96,24 @@ it("does not infer supervision from missing boundaries, cyclic parents or a nest
     expect(await read("@supervisor:team")).toEqual({id:{in:[]}});
   }
 });
+
+it("does not carry relative or explicit scope into a subsidiary under the same branch",async()=>{
+  const nested=units.map(u=>u.id==="team"?{...u,permissionStructure:"company"}:u);
+  const {db}=fixture();
+  for(const [id,mode] of [["@positionRelative:p:branch","all"],["@jobTitleRelative:j:management","all"],
+    ["@position:p","company"],["@position:p","branch"]]){
+    const where=await sharedBoardScope(db,user,{active:true,viewerIds:[id],viewerRules:[{employeeId:id,mode}]},nested);
+    expect(where).toMatchObject({departmentId:{in:expect.arrayContaining(["d"])}});
+    expect(where).not.toMatchObject({departmentId:{in:expect.arrayContaining(["team"])}});
+  }
+});
+
+it("revokes group and relative grants immediately when a catalog entry is archived",async()=>{
+  const {read,findUnique}=fixture();
+  findUnique.mockResolvedValue({...person,position:{status:"active",archivedAt:new Date()},jobTitle:{status:"archived"},
+    userAccount:{...person.userAccount,permissionGroup:{id:"g",status:"active",archivedAt:new Date()}}});
+  for(const id of ["@permission:g","@position:p","@jobTitle:j","@positionAt:p:d","@departmentPosition:d:p",
+    "@positionRelative:p:department","@jobTitleRelative:j:branch"])
+    expect(await read(id)).toEqual({id:{in:[]}});
+  expect(await read("@department:d")).toEqual({});
+});

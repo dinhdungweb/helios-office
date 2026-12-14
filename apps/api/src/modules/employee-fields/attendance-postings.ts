@@ -52,6 +52,10 @@ export function postingTable(definition:unknown){
 export async function readPostings(db:Db,ids:string[],keys:ReadonlySet<string>,pii:PiiCipherService){
   const byEmployee=new Map<string,Posting[]>();
   const metrics=new Set([...keys].map(key=>prior.get(key)??key).filter(key=>postingKeys.includes(key)));
+  if(metrics.has("ADVANCE_PERIOD_MONEY")){
+    metrics.add("FINANCE_ADVANCE_MONEY");
+    metrics.add("ADVANCE_CLEAR_MONEY");
+  }
   if(!metrics.size||!ids.length)return byEmployee;
   const tables=await db.employeeField.findMany({
     where:{active:true,name:postingsName,type:"tableplus"},take:2,
@@ -67,6 +71,26 @@ export async function readPostings(db:Db,ids:string[],keys:ReadonlySet<string>,p
   return byEmployee;
 }
 
+// Only roll forward a reconciled opening balance. A partial advance feed
+// without an anchor must not overwrite the manual balance. A new opening
+// supersedes all earlier openings and movements before its effective date.
+function advanceOpening(entries:Posting[],from:string){
+  const balances=entries.filter(p=>p.metric==="ADVANCE_PERIOD_MONEY"&&p.sourceId.startsWith("doc:opening:")
+    && p.status==="posted"&&p.date<=from).sort((a,b)=>b.date.localeCompare(a.date));
+  const anchor=balances[0];
+  if(!anchor)return undefined;
+  if(anchor.date===balances[1]?.date)
+    throw new BadRequestException("Trùng số dư tạm ứng đầu ngày.");
+  let total=anchor.amount;
+  for(const p of entries){
+    if(p.status!=="posted"||p.date<anchor.date||p.date>=from)continue;
+    if(p.metric==="FINANCE_ADVANCE_MONEY")total+=p.amount;
+    if(p.metric==="ADVANCE_CLEAR_MONEY")total-=p.amount;
+  }
+  if(Math.abs(total)>1e12)throw new BadRequestException("Số dư tạm ứng vượt giới hạn.");
+  return total;
+}
+
 // A dated feed replaces the corresponding manual total only when it covers
 // this employee, metric and period. Voiding the last entry explicitly yields
 // zero. A missing feed leaves the existing monthly input untouched.
@@ -80,9 +104,17 @@ export function postingTotals(entries:Posting[]|undefined,keys:ReadonlySet<strin
   for(const key of keys){
     const base=prior.get(key);
     if(!base&&!postingKeys.includes(key))continue;
+    if(key==="ADVANCE_PERIOD_MONEY"){
+      const opening=advanceOpening(entries,from);
+      if(opening!==undefined){
+        result[key]=opening;
+        continue;
+      }
+    }
     let total=0,found=false;
     for(const entry of entries){
       if(entry.metric!==(base??key))continue;
+      if(key==="ADVANCE_PERIOD_MONEY"&&entry.sourceId.startsWith("doc:opening:"))continue;
       if(base?!entry.date.startsWith(last+"-"):entry.date<from||entry.date>to)continue;
       found=true;
       // LAST is a reference to the previous calendar month on each row.

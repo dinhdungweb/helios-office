@@ -6,7 +6,15 @@ import type {PrismaService} from "../../common/prisma/prisma.service";
 export async function employeeSalaryEffectiveDates(prisma:PrismaService,employeeIds:string[],today:string,withSalary=false){
  if(!employeeIds.length)return [];
  const day=new Date(today+"T00:00:00.000Z");
- const rows=await prisma.salaryProfile.findMany({where:{employeeId:{in:employeeIds},effectiveFrom:{lte:day},OR:[{effectiveTo:null},{effectiveTo:{gte:day}}]},select:{employeeId:true,effectiveFrom:true,...(withSalary?{lines:{where:{component:rosterSalaryWhere},select:{amount:true}}}:{})},orderBy:[{effectiveFrom:"desc"},{createdAt:"desc"},{id:"desc"}]});
+ const query={
+  where:{employeeId:{in:employeeIds},effectiveFrom:{lte:day},OR:[{effectiveTo:null},{effectiveTo:{gte:day}}]},
+  orderBy:[{effectiveFrom:"desc" as const},{createdAt:"desc" as const},{id:"desc" as const}]
+ };
+ const dates={employeeId:true,effectiveFrom:true} as const;
+ const rows:{employeeId:string;effectiveFrom:Date;lines?:{amount:string;component:{code:string}}[]}[]=withSalary
+   ? await prisma.salaryProfile.findMany({...query,select:{...dates,
+       lines:{where:{component:rosterSalaryWhere},select:{amount:true,component:{select:{code:true}}}}}})
+   : await prisma.salaryProfile.findMany({...query,select:dates});
  const seen=new Set<string>();
  return rows.filter(row=>{if(seen.has(row.employeeId))return false;seen.add(row.employeeId);return true;});
 }

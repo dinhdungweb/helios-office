@@ -1,3 +1,7 @@
+## 15/12/2026 — AT-26 và AT-27, Trial 578
+
+Chrome kiểm tra lưu và khôi phục bốn lựa chọn giám sát, hai cột lương, tạo doanh số DS1423 và đo 12 ô trước, sau trên Trial và Helios QA. API QA kiểm tra 11 chỉ tiêu, chốt, mở chốt, chống ghi lặp. Còn kiểm chứng quyền nhóm thực, lọc lương dương và chứng từ cần duyệt trên Trial. [Kết quả, giới hạn và cấu hình](test-reports/2026-12-15-at26-at27-trial578.md).
+
 ## 15/12/2026 — AT-26 và AT-27, production 4b5fa8c
 
 Chrome đã đăng nhập sau phát hành. 81 lựa chọn trong bộ lọc khớp Trial, form hồ sơ có thêm 2 ngân hàng cũ. Có 274 từ khóa tháng và 274 ví dụ, 7 tab. Hủy bản nháp, không tạo bảng thật. Đối chiếu thêm 16 trường hợp lương theo vị trí trên Trial 13159 và API QA. Giữ hồ sơ và vị trí QA_AT26_FIXED_1512 làm đối chứng, không có tài khoản đăng nhập. Vẫn thiếu nguồn dương cho Lương vị trí, nhóm giám sát tương đối và chứng từ CRM, tài chính của QA. Tài khoản BASIC đã khóa. [Chi tiết hậu kiểm](test-reports/2026-12-15-at26-at27-trial577.md).

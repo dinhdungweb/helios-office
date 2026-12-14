@@ -2,7 +2,7 @@ import {attendanceTemplateViewerWhere, visibleAttendanceTemplates} from "./atten
 import {currentViewerGroups,membershipKeys,positionAtDepartment,viewerGroupCatalog} from "./attendance-template-viewer-groups";
 import type {AuthenticatedUser} from "../auth/auth.types";
 
-const member={departmentId:"d",jobTitleId:"j",positionId:"p",status:"active",userAccount:{id:"a",accountStatus:"active",permissionGroup:{id:"r",status:"active"}}};
+const member={department:{status:"active"},position:{status:"active"},jobTitle:{status:"active"},departmentId:"d",jobTitleId:"j",positionId:"p",status:"active",userAccount:{id:"a",accountStatus:"active",permissionGroup:{id:"r",status:"active"}}};
 const user={account:{id:"a",adminRole:"user",accountStatus:"active",employeeId:"e"}} as AuthenticatedUser;
 const departments=[{id:"d",name:"D",parentId:null,permissionStructure:"company"},{id:"d2",name:"D2",parentId:"d",permissionStructure:"department"}];
 const shared={createdById:"owner",viewerRules:[{employeeId:"@position:p",mode:"department"}]};

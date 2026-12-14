@@ -1,6 +1,6 @@
 import type { PrismaService } from "../../common/prisma/prisma.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
-import { templateDepartmentPath, templateViewerDepartmentIds, type TemplateDepartment, type TemplateViewerRule } from "./attendance-template-columns";
+import { templateViewerDepartmentIds, type TemplateDepartment, type TemplateViewerRule } from "./attendance-template-columns";
 import { membershipKeys, viewerMembershipSelect } from "./attendance-template-viewer-groups";
 
 type Reader = Pick<PrismaService,"employee"|"department">;
@@ -12,14 +12,13 @@ export async function sharedMembership(prisma:Reader,user:AuthenticatedUser) {
   const account=user.account;
   if(!account?.employeeId||account.accountStatus!=="active")return null;
   const person=await prisma.employee.findUnique({where:{id:account.employeeId},select:{
-    ...viewerMembershipSelect,id:true,department:{select:{status:true,archivedAt:true,isManagementUnit:true}},
-    position:{select:{status:true}},jobTitle:{select:{status:true}}
+    ...viewerMembershipSelect,id:true,department:{select:{status:true,archivedAt:true,isManagementUnit:true}}
   }});
   const keys=membershipKeys(person,account.id);
   if(!person||!keys.length)return null;
   if(person.department?.status==="active"&&!person.department.archivedAt){
-    for(const [kind,id,status] of [["position",person.positionId,person.position?.status],["jobTitle",person.jobTitleId,person.jobTitle?.status]] as const){
-      if(!id||status!=="active")continue;
+    for(const [kind,id] of [["position",person.positionId],["jobTitle",person.jobTitleId]] as const){
+      if(!id||!keys.includes("@"+kind+":"+id))continue;
       if(kind==="position")keys.push("@departmentPosition:"+person.departmentId+":"+id);
       for(const scope of Object.keys(suffixes)){
         if(scope!=="management"||person.department.isManagementUnit)keys.push("@"+kind+"Relative:"+id+":"+scope);
@@ -28,7 +27,7 @@ export async function sharedMembership(prisma:Reader,user:AuthenticatedUser) {
   }
   if(person.id){
     const principals = [person.id, ...keys.filter(key => key.startsWith("@permission:"))];
-    if (person.positionId && person.position?.status === "active") principals.push("@position:" + person.positionId);
+    if (person.positionId && keys.includes("@position:"+person.positionId)) principals.push("@position:" + person.positionId);
     // A relative position authorizes supervision of matching units only.
     // Its boundary is independent of the board's later "Xem theo" restriction.
     const relative=keys.filter(key=>key.startsWith("@positionRelative:"));
@@ -72,18 +71,9 @@ export function sharedRuleUnits(own:string,rule:TemplateViewerRule,units:Templat
   if(!/^@(position|jobTitle)Relative:/.test(rule.employeeId))return explicit;
   const relative=rule.employeeId.split(":")[2];
   const allowed=explicit && new Set(explicit);
-  const path=templateDepartmentPath(own,units);
-  if(!path.length)return [];
-  if(relative==="department")return !allowed||allowed.has(own)?[own]:[];
-  if(relative==="management"){
-    return units.filter(unit=>(!allowed||allowed.has(unit.id))&&
-      templateDepartmentPath(unit.id,units).reverse().find(d=>d.isManagementUnit)?.id===own).map(unit=>unit.id);
-  }
-  if(relative!=="branch"&&relative!=="company")return [];
-  const root=path.reverse().find(d=>d.permissionStructure===relative);
-  if(!root)return [];
-  return units.filter(unit=>(!allowed||allowed.has(unit.id))&&
-    templateDepartmentPath(unit.id,units).reverse().find(d=>d.permissionStructure===relative)?.id===root.id).map(unit=>unit.id);
+  const byId=new Map(units.map(unit=>[unit.id,unit]));
+  return units.filter(unit=>(!allowed||allowed.has(unit.id)) &&
+    matchesSupervisorUnit(own,unit.id,relative,byId)).map(unit=>unit.id);
 }
 
 type SupervisorUnit = Pick<TemplateDepartment,"id"|"parentId"|"permissionStructure"|"isManagementUnit">;

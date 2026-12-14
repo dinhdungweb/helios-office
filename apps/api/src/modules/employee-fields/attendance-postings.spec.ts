@@ -1,3 +1,4 @@
+import {documentPostings,type AttendanceSourceDocument} from "./attendance-source-documents";
 import {readFileSync} from "node:fs";
 import {join} from "node:path";
 import {ConfigService} from "@nestjs/config";
@@ -65,4 +66,45 @@ it("enforces scope, idempotency and optimistic locking and excludes event conten
   expect(await controller.write(user,"e",batch)).toEqual({version:1,updated:false});
   await expect(controller.write(user,"e",{...batch,entries:[{...event,amount:300}]})).rejects.toThrow("thay đổi");
   expect(log).toHaveBeenCalledTimes(1);
+});
+
+describe("AT-27 reconciled CRM and finance documents",()=>{
+  const doc=(kind:AttendanceSourceDocument["kind"],date:string,amount:number,sourceId="Q")=>
+    ({kind,date,amount,sourceId,status:"posted" as const});
+  const docs=[
+    doc("opening","2026-12-01",100),doc("advance","2026-12-23",45),doc("clearance","2026-12-25",20),
+    doc("advance","2026-12-26",50,"next"),doc("clearance","2027-01-25",12,"next"),
+    doc("contract","2026-12-27",300),doc("order","2027-01-02",180),
+    {...doc("receipt","2027-01-03",110),beforeVat:100},{...doc("receipt","2026-12-31",55,"old"),beforeVat:50},
+    doc("commission","2027-01-25",9),{...doc("order","2027-01-24",600,"cancelled"),status:"void" as const}
+  ];
+  const sum=(events:Posting[])=>postingTotals(events,keys,"2027-01","2026-12-26","2027-01-25");
+  it("separates revenue and receipts and rolls forward only reconciled balances",()=>{
+    const batch=documentPostings(docs);
+    const entries=table.decode(table.encode(batch));
+    expect(sum(entries)).toEqual({CRM_CONTRACT:1,CRM_PURCHASE:1,CRM_MONEY:480,CRM_COMMISSION:9,
+      CRM_MONEY_LAST:300,INCOME_MONEY:165,INCOME_MONEY_LAST:55,INCOME_BEFORE_VAT_MONEY:150,
+      ADVANCE_PERIOD_MONEY:125,FINANCE_ADVANCE_MONEY:50,ADVANCE_CLEAR_MONEY:12});
+    expect(sum(entries.slice(1))).not.toHaveProperty("ADVANCE_PERIOD_MONEY");
+    expect(sum([...entries,...documentPostings([doc("opening","2026-12-26",0,"new")])]).ADVANCE_PERIOD_MONEY).toBe(0);
+    expect(sum(documentPostings(docs.map(d=>({...d,status:"void"}))))).toMatchObject({CRM_CONTRACT:0,CRM_MONEY:0,INCOME_MONEY:0});
+    expect(()=>documentPostings([doc("receipt","2027-01-05",1)])).toThrow("trước thuế");
+    expect(()=>documentPostings([{...docs[0],beforeVat:1}])).toThrow("phiếu thu");
+  });
+  it("reads prior advances and clearances even when only opening debt was requested",async()=>{
+    const field={id:"f",definition:pii.encrypt(JSON.stringify(def),definitionKey),
+      values:[{employeeId:"e",value:pii.encrypt(JSON.stringify(table.encode(documentPostings(docs))),employeeCustomValueKey("e","f"))}]};
+    const request=new Set(["ADVANCE_PERIOD_MONEY"]);
+    const entries=await readPostings({employeeField:{findMany:async()=>[field]}} as never,["e"],request,pii);
+    expect(postingTotals(entries.get("e"),request,"2027-01","2026-12-26","2027-01-25")).toEqual({ADVANCE_PERIOD_MONEY:125});
+  });
+});
+
+it("replays DS1423 on Trial 578 without implying a contract, order, or earned commission",()=>{
+  const revenue:AttendanceSourceDocument={kind:"revenue",sourceId:"DS1423",date:"2026-12-15",amount:151227,status:"posted"};
+  const actual=table.decode(table.encode(documentPostings([revenue])));
+  expect(postingTotals(actual,keys,"2026-12","2026-12-01","2026-12-31")).toEqual({
+    INCOME_MONEY:151227,INCOME_BEFORE_VAT_MONEY:151227
+  });
+  expect(postingTotals(actual,keys,"2027-01","2027-01-01","2027-01-31")).toEqual({INCOME_MONEY_LAST:151227});
 });

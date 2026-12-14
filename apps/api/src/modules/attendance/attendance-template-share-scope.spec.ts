@@ -3,7 +3,7 @@ import { sharedBoardScope } from "./attendance-template-share-scope";
 import { attendanceTemplateViewerWhere } from "./attendance-template-access";
 
 const actor = {account:{id:"a",employeeId:"e",adminRole:"system_admin",accountStatus:"active"}} as AuthenticatedUser;
-const person = {departmentId:"d",positionId:"p",status:"active",userAccount:{id:"a",accountStatus:"active",permissionGroup:null}};
+const person = {department:{status:"active"},position:{status:"active"},jobTitle:{status:"active"},departmentId:"d",positionId:"p",status:"active",userAccount:{id:"a",accountStatus:"active",permissionGroup:null}};
 const departments = [
   {id:"c",name:"C",parentId:null,permissionStructure:"company"},
   {id:"b",name:"B",parentId:"c",permissionStructure:"branch"},

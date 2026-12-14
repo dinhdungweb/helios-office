@@ -4,12 +4,16 @@ import type { AuthenticatedUser } from "../auth/auth.types";
 
 type Named = { id: string; name: string };
 type Catalogs = { departments: Named[]; positions: Named[]; jobTitles: Named[] };
+type MembershipSource = {status:string;archivedAt?:Date|null};
 type Viewer = {
+  department: MembershipSource | null;
+  position: MembershipSource | null;
+  jobTitle: MembershipSource | null;
   departmentId: string;
   positionId: string | null;
   jobTitleId: string | null;
   status: string;
-  userAccount: { id: string; accountStatus: string; permissionGroup: { id:string; status:string } | null } | null;
+  userAccount: { id: string; accountStatus: string; permissionGroup: (MembershipSource & {id:string}) | null } | null;
 };
 
 // Store the selected group, never an enumeration of employees at save time.
@@ -43,20 +47,25 @@ export async function viewerRoles(prisma: PrismaService, user: AuthenticatedUser
     select: { id: true, name: true }, orderBy: { name: "asc" } });
 }
 
+const state = {select:{status:true,archivedAt:true}} as const;
 export const viewerMembershipSelect = {
+  department:state,position:state,jobTitle:state,
   departmentId: true, positionId: true, jobTitleId: true, status: true,
-  userAccount: { select: { id: true, accountStatus: true, permissionGroup: { select: { id: true, status: true } } } }
+  userAccount: { select: { id: true, accountStatus: true, permissionGroup: { select: { id: true, status: true, archivedAt:true } } } }
 } as const;
 
 export function membershipKeys(person: Viewer | null, accountId: string) {
   const account = person?.userAccount;
   if (!person || person.status === "resigned" || !account || account.id !== accountId || account.accountStatus !== "active") return [];
+  const active=(source:MembershipSource|null)=>source?.status==="active"&&!source.archivedAt;
+  const department=active(person.department);
+  const position=person.positionId && active(person.position);
   return [
-    "@department:" + person.departmentId,
-    ...(person.positionId ? ["@position:" + person.positionId] : []),
-    ...(person.positionId && person.departmentId ? ["@positionAt:"+person.positionId+":"+person.departmentId] : []),
-    ...(person.jobTitleId ? ["@jobTitle:" + person.jobTitleId] : []),
-    ...(account.permissionGroup?.status === "active" ? ["@permission:" + account.permissionGroup.id] : [])
+    ...(department ? ["@department:" + person.departmentId] : []),
+    ...(position ? ["@position:" + person.positionId] : []),
+    ...(position && department ? ["@positionAt:"+person.positionId+":"+person.departmentId] : []),
+    ...(person.jobTitleId && active(person.jobTitle) ? ["@jobTitle:" + person.jobTitleId] : []),
+    ...(account.permissionGroup && active(account.permissionGroup) ? ["@permission:" + account.permissionGroup.id] : [])
   ];
 }
 

@@ -1,4 +1,4 @@
-import {Body,ConflictException,Controller,ForbiddenException,Param,Put,UseGuards} from "@nestjs/common";
+import {BadRequestException,Body,ConflictException,Controller,ForbiddenException,Param,Put,UseGuards} from "@nestjs/common";
 import {ApiBearerAuth,ApiTags} from "@nestjs/swagger";
 import {Prisma} from "@prisma/client";
 import {Type} from "class-transformer";
@@ -11,6 +11,7 @@ import {CurrentUser} from "../auth/current-user.decorator";
 import {JwtAuthGuard} from "../auth/jwt-auth.guard";
 import {EmployeeRecordsService} from "../employee-records/employee-records.service";
 import {definitionKey,employeeCustomValueKey} from "./employee-field-keys";
+import {AttendanceDocumentBatch,documentPostings} from "./attendance-source-documents";
 import {postingKeys,postingsName,postingTable,type Posting} from "./attendance-postings";
 
 class PostingDto implements Posting {
@@ -35,6 +36,12 @@ export class AttendancePostingsController {
   constructor(private readonly prisma:PrismaService,private readonly records:EmployeeRecordsService,
     private readonly pii:PiiCipherService,private readonly audit:AuditService){}
 
+  @Put("documents")
+  writeDocuments(@CurrentUser() user:AuthenticatedUser,@Param("id") employeeId:string,@Body() dto:AttendanceDocumentBatch){
+    const {documents,...version}=dto;
+    return this.write(user,employeeId,{...version,entries:documentPostings(documents)});
+  }
+
   @Put()
   async write(@CurrentUser() user:AuthenticatedUser,@Param("id") employeeId:string,@Body() dto:PostingsDto){
     if(user.account?.adminRole!=="system_admin"||!(await this.records.access(user,employeeId)).canManageSensitive)
@@ -57,6 +64,12 @@ export class AttendancePostingsController {
         const after=[...merged.values()];
         if(JSON.stringify(before)===JSON.stringify(after))return {version:row?.version??0,updated:false};
         if((row?.version??0)!==version)throw conflict();
+        const openings=new Set<string>();
+        for(const p of after){
+          if(p.status!=="posted"||p.metric!=="ADVANCE_PERIOD_MONEY"||!p.sourceId.startsWith("doc:opening:"))continue;
+          if(openings.has(p.date))throw new BadRequestException("Trùng số dư tạm ứng đầu ngày.");
+          openings.add(p.date);
+        }
         const value=this.pii.encrypt(JSON.stringify(table.encode(after)),key);
         if(!row)await tx.employeeCustomFieldValue.create({data:{employeeId,fieldId,value}});
         else if(!(await tx.employeeCustomFieldValue.updateMany({where:{employeeId,fieldId,version},data:{value,version:{increment:1}}})).count)throw conflict();

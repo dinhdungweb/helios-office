@@ -1,3 +1,4 @@
+import {rosterSalaryLines} from "./position-salary";
 import {Prisma} from "@prisma/client";
 import {attendanceBank} from "./attendance-banks";
 import {employeeEmploymentFacts} from "../employees/employee-employment-facts";
@@ -93,7 +94,7 @@ export async function loadEmployeeBuiltinValues(prisma:PrismaService,pii:PiiCiph
   // Only the explicit position component of this revision is selected.
   // Preserve the distinction between a missing value and an explicit zero.
   if(has("positionSalary")&&row.lines?.length){
-   const total=row.lines.reduce((sum,line)=>sum+BigInt(pii.decryptAmount(line.amount,{table:"SalaryProfileLine",column:"amount"})),0n);
+   const total=rosterSalaryLines(row.lines).reduce((sum,line)=>sum+BigInt(pii.decryptAmount(line.amount,{table:"SalaryProfileLine",column:"amount"})),0n);
    add(row.employeeId,"positionSalary",String(total));
   }
  }

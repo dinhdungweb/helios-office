@@ -100,11 +100,11 @@ it("distinguishes absent, inactive and active signature records regardless of th
 
 it("queries only the position salary component from the current period and distinguishes zero from no salary",async()=>{
  const {prisma,pii,read}=fixture();
- const encrypt=(v:string)=>({amount:pii.encrypt(v,{table:"SalaryProfileLine",column:"amount"})});
+ const encrypt=(v:string,code="POSITION_SALARY")=>({component:{code},amount:pii.encrypt(v,{table:"SalaryProfileLine",column:"amount"})});
  const findMany=jest.fn().mockResolvedValue([
   {employeeId:"self",effectiveFrom:new Date("2026-12-01"),lines:[encrypt("125000"),encrypt("25000")]},
   {employeeId:"self",effectiveFrom:new Date("2026-11-01"),lines:[encrypt("100000")]},
-  {employeeId:"zero",effectiveFrom:new Date("2026-11-01"),lines:[encrypt("0")]},
+  {employeeId:"zero",effectiveFrom:new Date("2026-11-01"),lines:[encrypt("0"),encrypt("1512003","salary_real")]},
   {employeeId:"empty",effectiveFrom:new Date("2026-11-01"),lines:[]}
  ]);
  prisma.employee.findMany.mockResolvedValue([{id:"self"},{id:"zero"},{id:"empty"}]);
@@ -119,7 +119,7 @@ it("queries only the position salary component from the current period and disti
  expect(origins.mock.calls[0][0].sql).toContain("IS DISTINCT FROM 'import'");
  origins.mockResolvedValue([{entityId:"empty"}]);
  expect((await read(["positionSalary"])).get("empty")).toEqual({positionSalary:[""]});
- expect(findMany.mock.calls[0][0].select.lines).toEqual({where:{component:{kind:"salary",code:{equals:"POSITION_SALARY",mode:"insensitive"}}},select:{amount:true}});
+ expect(findMany.mock.calls[0][0].select.lines).toEqual({where:{component:{kind:"salary",code:{in:["POSITION_SALARY","SALARY_REAL"],mode:"insensitive"}}},select:{amount:true,component:{select:{code:true}}}});
 });
 
 it("matches the Trial 575 boundary matrix without assigning a negative salary",()=>{
@@ -142,4 +142,22 @@ it("matches the Trial 575 boundary matrix without assigning a negative salary",(
  expect(matches("lt",["0"],["0"])).toBe(false);
  expect(matches("gt",["0"],["120"])).toBe(true);
  expect(matches("lt",["1".repeat(50)])).toBe(false);
+});
+
+it("imports the numeric salary_real alias, preserving the canonical zero and the 8 Trial comparisons",async()=>{
+ const {prisma,pii,read}=fixture();
+ const line=(code:string,value:string)=>({component:{code},amount:pii.encrypt(value,{table:"SalaryProfileLine",column:"amount"})});
+ const row={employeeId:"self",effectiveFrom:new Date("2026-12-15"),lines:[line("salary_real","1820163")]};
+ prisma.employee.findMany.mockResolvedValue([{id:"self"}]);
+ const findMany=jest.fn().mockResolvedValue([row]);
+ Object.assign(prisma,{salaryProfile:{findMany}});
+ const values=(await read(["positionSalary"])).get("self")!.positionSalary!;
+ expect(values).toEqual(["1820163"]);
+ const spec=employeeFieldFilterSpecs(employeeBuiltinFilterDefinitions()).find(f=>f.ref==="builtin:positionSalary")!;
+ for(const [operator,ids,expected] of [
+   ["eq",["1820163"],true],["neq",["1820163"],false],["gt",["1820163"],false],["gte",["1820163"],true],
+   ["lt",["1820164"],true],["lte",["1820162"],false],["between",["1820000","1820163"],true],["empty",[],false]
+ ] as const)expect(matchEmployeeFieldFilter({field:"customField",operator,ids:[spec.ref,...ids]},spec,values,"2026-12-15")).toBe(expected);
+ row.lines.push(line("POSITION_SALARY","0"));
+ expect((await read(["positionSalary"])).get("self")?.positionSalary).toEqual(["0"]);
 });
