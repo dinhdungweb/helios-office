@@ -53,3 +53,11 @@ test("Trial position at department requires both search hits and survives reopen
  assert.deepEqual(selectedViewer(items,id),pair);
  assert.equal(selectedViewer([dept],id),undefined);
 });
+
+test('Trial 562 keeps a blank supervisor scope without granting it to other principals',()=>{
+ const {completeTemplateViewers}=require('./attendance-template-draft.ts');
+ const rule={employeeId:"@supervisor:qa",mode:""};
+ assert.deepEqual(completeTemplateViewers([rule]),{ok:true,rules:[rule]});
+ for(const employeeId of ["e","@department:qa","@supervisor:","@supervisor:qa:x"])
+   assert.equal(completeTemplateViewers([{...rule,employeeId}]).ok,false);
+});

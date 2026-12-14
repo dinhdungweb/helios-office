@@ -50,7 +50,7 @@ import {effectivePlanDay,planPersonSelect} from "../shifts/assignment-plan";
 import {loadAssignmentPlans} from "../shifts/assignment-plan-loader";
 import {loadTemplateExtraSources} from "./attendance-template-extra-sources";
 import {templateRequestWindows} from "./attendance-template-request-hours";
-import {templateMissionCredits} from "./attendance-template-mission-hours";
+import {templateMissionCredits,missionDayValues,readsMissionSources} from "./attendance-template-mission-hours";
 import {loadTemplateCatalogs} from "./attendance-template-catalogs";
 import {templateCalendarValues,templateSourceDay,templateMonthValues} from "./attendance-template-sources";
 import {ATTENDANCE_FORMULA_TARGETS} from "./attendance-template-keywords";
@@ -338,6 +338,7 @@ export class AttendanceTemplateService {
     const salaryNeeded=readsMonthKeys(formulas,salaryKeys), compensationNeeded=readsMonthKeys(formulas,compensationKeys);
     if(salaryNeeded&&!personal&&!await canReadSalaryFieldFilters(this.scopes,user))throw new ForbiddenException("Không có quyền xem lương.");
     const extraScopes=new Set(formulas.flatMap(row=>[row.scope,...row.ranges.map(range=>range.scope)]).filter(scope=>(EXTRA_TEMPLATE_SCOPES as readonly string[]).includes(scope)));
+    if (readsMissionSources(formulas)) extraScopes.add("MISSIONS");
     const formulaColumns=formulas.filter(row=>allFormulaColumns||(personal?row.personal:row.company)).map(({scope,kind,key,label,result,description,displayLabel})=>({scope,kind,key,label:displayLabel?.trim()||label,result,description}));
     const standardRules=validateTemplateStandards(template.standardRules);
     const policy=await this.calculation.getPolicy();
@@ -455,7 +456,8 @@ export class AttendanceTemplateService {
       const comp = movements ? compensationPeriod(movements.get(employee.id) ?? [], segment?.from ?? from, segment?.to ?? to, today) : null;
       const calculated=evaluateTemplateFormulas(formulas,rowDates.map(date=>{
         const raw=date<=today?byDay.get(employee.id+":"+date):null;
-        const values={...ledger?.yesterday(date),...templateCalendarValues(date,byHoliday.get(date),policy?.workWeekdays??[]),NOTES:byAssignment.get(employee.id+":"+date)?.note??"",ASSIGN_ID:byAssignment.get(employee.id+":"+date)?.id??"",...templateContractValues(contracts.filter(contract=>contract.employeeId===employee.id),date,workplaceNames),JOB_STATUS:date<localDate(employee.startDate.getTime(),timezone)||employee.endDate&&date>localDate(employee.endDate.getTime(),timezone)?"STOP_WORKING":"WORKING"};
+        const mission = extraScopes.has("MISSIONS") ? missionDayValues(extraRows.get(employee.id)?.get(date)?.MISSIONS) : {};
+        const values={...mission,...ledger?.yesterday(date),...templateCalendarValues(date,byHoliday.get(date),policy?.workWeekdays??[]),NOTES:byAssignment.get(employee.id+":"+date)?.note??"",ASSIGN_ID:byAssignment.get(employee.id+":"+date)?.id??"",...templateContractValues(contracts.filter(contract=>contract.employeeId===employee.id),date,workplaceNames),JOB_STATUS:date<localDate(employee.startDate.getTime(),timezone)||employee.endDate&&date>localDate(employee.endDate.getTime(),timezone)?"STOP_WORKING":"WORKING"};
         const source=raw?{...raw,workUnits:Number(raw.workUnits),paidLeaveUnits:Number(raw.paidLeaveUnits)}:null;
         return {date,values,source:source&&formulas.length?templateSourceDay(source,date,shifts,leave?.byDay.get(employee.id+":"+date)??[],values,timezone,leave?.reasons.map(reason=>reason.code),ledger):source};
       }),dates,{shift:shiftFormula,overtime:overtimeFormula},{...orgValues,

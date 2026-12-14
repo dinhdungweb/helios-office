@@ -3,7 +3,7 @@ import type {PrismaService} from "../../common/prisma/prisma.service";
 import {addDays,localDate,zonedInstant} from "./engine/zoned-time";
 import type {ExtraTemplateScope,TemplateExtraRows} from "./attendance-template-formulas";
 import {templateAbsenceHours, type TemplateRequestWindows} from "./attendance-template-request-hours";
-import {templateMissionBookedHours, type TemplateMissionCredits} from "./attendance-template-mission-hours";
+import {templateMissionBookedHours, unscheduledTripHours, type TemplateMissionCredits} from "./attendance-template-mission-hours";
 
 type Values=Record<string,number|string|null>;
 const object=(value:unknown):Record<string,unknown>=>value&&typeof value==="object"&&!Array.isArray(value)?value as Record<string,unknown>:{};
@@ -60,7 +60,18 @@ export async function loadTemplateExtraSources(prisma:PrismaService,ids:string[]
       const day=bookedDays.get(date);
       const range=Array.isArray(p.ranges)?p.ranges.map(object).find(r=>typeof r.fromDate==="string"&&typeof r.toDate==="string"&&r.fromDate<=date&&r.toDate>=date):undefined;
       const credits=missionCredits?.get(request.requesterId+":"+date);
-      add(request.requesterId,date,"MISSIONS",{MISSION_ID:request.id,TIME_START:str(day?.fromTime),TIME_END:str(day?.toTime),DATE_START:str(range?.fromDate),DATE_END:str(range?.toDate),HOUR:day?templateMissionBookedHours(windows,request.requesterId,date,str(day.fromTime),str(day.toTime),timezone):0,REAL_HOUR:credits==null?null:credits.get(request.id)??0});
+      const start=str(day?.fromTime), finish=str(day?.toTime);
+      const schedule=windows?.get(request.requesterId+":"+date);
+      const hours=!day ? 0 : schedule?.length===0
+        ? unscheduledTripHours(start,finish)
+        : templateMissionBookedHours(windows,request.requesterId,date,start,finish,timezone);
+      add(request.requesterId,date,"MISSIONS",{
+        MISSION_ID:request.id,TIME_START:start,TIME_END:finish,
+        DATE_START:str(range?.fromDate),DATE_END:str(range?.toDate),
+        HOUR:hours,REAL_HOUR:credits==null?null:credits.get(request.id)??0,
+        IS_WORK_ABROAD:Number(p.travelType==="international"),
+        BOOKED_TRIP:Number(Boolean(day)),MISSION_ATTENDANCE:Number(p.attendanceCloseRequested===true)
+      });
      }
     }
     if(request.type==="checkin_out"){

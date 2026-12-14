@@ -646,9 +646,30 @@ export class EmployeesService {
     return Promise.all(departments.map((department) => this.resolveDepartment(department)));
   }
 
+  private async departmentSupervisors(ids?: string[]) {
+    if (ids === undefined) return {};
+    if (!Array.isArray(ids) || new Set(ids).size !== ids.length) {
+      throw new BadRequestException("Danh sách giám sát không hợp lệ.");
+    }
+    const employees = ids.filter(id => !id.startsWith("@"));
+    const extract = (prefix: string) => ids.filter(id => id.startsWith(prefix)).map(id => id.slice(prefix.length));
+    const positions = extract("@position:");
+    const groups = extract("@permission:");
+    const counts = await Promise.all([
+      employees.length ? this.prisma.employee.count({where:{id:{in:employees},status:"active"}}) : 0,
+      positions.length ? this.prisma.jobPosition.count({where:{id:{in:positions},status:"active",archivedAt:null}}) : 0,
+      groups.length ? this.prisma.permissionGroup.count({where:{id:{in:groups},status:"active",archivedAt:null}}) : 0
+    ]);
+    if (counts.reduce((a,b) => a+b,0) !== ids.length) {
+      throw new BadRequestException("Chỉ chọn nhân sự, vị trí hoặc nhóm người dùng đang hoạt động.");
+    }
+    return { supervisorIds: ids, supervisorsConfigured: true };
+  }
+
   async createDepartment(dto: CreateDepartmentDto, actorId?: string) {
     await this.assertDepartmentParent(dto.parentId);
     await this.assertDepartmentHead(dto.headId);
+    const supervision = await this.departmentSupervisors(dto.supervisorIds);
 
     for (let attempt = 0; attempt < 5; attempt += 1) {
       const code = await this.generateDepartmentCode();
@@ -660,6 +681,7 @@ export class EmployeesService {
             name: dto.name,
             parentId: dto.parentId ?? null,
             headId: dto.headId ?? null,
+            ...supervision,
             permissionStructure: dto.permissionStructure ?? "department",
             departmentType: dto.departmentType ?? null,
             businessUnit: dto.businessUnit ?? null,
@@ -717,6 +739,7 @@ export class EmployeesService {
           name: dto.name,
           parentId: dto.parentId,
           headId: dto.headId,
+          ...await this.departmentSupervisors(dto.supervisorIds),
           permissionStructure: dto.permissionStructure,
           departmentType: dto.departmentType,
           businessUnit: dto.businessUnit,

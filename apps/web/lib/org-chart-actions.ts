@@ -123,6 +123,9 @@ export async function createDepartmentAction(
     return mutateDepartment("/departments", "POST", {
       name: readRequiredString(formData, "name"),
       parentId: readOptionalString(formData, "parentId"),
+      ...(formData.has("supervisorsConfigured")
+        ? {supervisorIds: formData.getAll("supervisorIds").map(String)}
+        : {}),
       headId: readOptionalString(formData, "headId"),
       permissionStructure: readOptionalString(formData, "permissionStructure") ?? "department",
       departmentType: readOptionalString(formData, "departmentType"),
@@ -148,6 +151,9 @@ export async function updateDepartmentAction(
     return mutateDepartment(`/departments/${encodeURIComponent(id)}`, "PATCH", {
       name: readRequiredString(formData, "name"),
       parentId: readOptionalString(formData, "parentId"),
+      ...(formData.has("supervisorsConfigured")
+        ? {supervisorIds: formData.getAll("supervisorIds").map(String)}
+        : {}),
       headId: readOptionalString(formData, "headId")
     });
   } catch (error) {
@@ -182,4 +188,9 @@ export async function bulkDeleteDepartmentsAction(
 ): Promise<DepartmentFormState> {
   const ids = formData.getAll("departmentIds").filter((value): value is string => typeof value === "string");
   return ids.length > 0 ? mutateDepartments(ids, "delete") : { ok: false, error: "Chưa chọn phòng ban cần xóa." };
+}
+
+export async function loadSupervisorGroups() {
+  const {getDepartmentSupervisorGroups} = await import("./org-chart-api");
+  return getDepartmentSupervisorGroups();
 }

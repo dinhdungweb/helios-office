@@ -426,6 +426,10 @@ export class CreateDepartmentDto {
   @IsString()
   headId?: string | null;
 
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional() @IsArray() @ArrayMaxSize(500) @IsString({each:true}) @MinLength(1,{each:true})
+  supervisorIds?: string[];
+
   @ApiPropertyOptional({ enum: ["company", "branch", "department"], default: "department" })
   @IsOptional()
   @IsIn(["company", "branch", "department"])
@@ -468,6 +472,10 @@ export class UpdateDepartmentDto {
   @IsOptional()
   @IsString()
   headId?: string | null;
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional() @IsArray() @ArrayMaxSize(500) @IsString({each:true}) @MinLength(1,{each:true})
+  supervisorIds?: string[];
 
   @ApiPropertyOptional({ enum: ["company", "branch", "department"] })
   @IsOptional()

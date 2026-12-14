@@ -63,7 +63,10 @@ export function AttendanceTemplateViewers({people,groups=[],value,onChange}:{peo
     <div className={css.viewerLabels}><span>Quyền xem bảng chấm công <span tabIndex={0} className={css.viewerHint} aria-label="Nhân sự chỉ có quyền xem danh sách bảng chấm công tại trang cá nhân" role="img">?<span aria-hidden="true">Nhân sự chỉ có quyền xem danh sách bảng chấm công tại trang cá nhân</span></span></span><span>Xem theo</span></div>
     {rows.map((row,index)=><div className={css.viewerRow} key={index}>
       <ViewerInput label={`Người xem dòng ${index+1}`} selected={row.employeeId} options={options} chosen={chosen} choose={employeeId=>edit(index,{employeeId})}/>
+      <div className={css.viewerScope}>
       <FormSelect floating ariaLabel={`Xem theo dòng ${index+1}`} menuLabel="Xem theo" placeholder="Chọn..." value={row.mode} options={modes} onValueChange={mode=>edit(index,{mode:mode as TemplateViewerDraft["mode"]})}/>
+      {row.mode&&<button type="button" className={css.clearScope} aria-label={`Xóa phạm vi dòng ${index+1}`} onClick={()=>edit(index,{mode:""})}><X size={15}/></button>}
+      </div>
       <Button variant="text" aria-label={`Bỏ người xem dòng ${index+1}`} onClick={()=>onChange(rows.filter((_,i)=>i!==index))}><X size={16}/></Button>
     </div>)}
     <Button variant="text" disabled={rows.length>=500} aria-label="Thêm người xem" onClick={()=>onChange([...rows,empty])}><Plus size={14}/></Button>

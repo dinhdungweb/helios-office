@@ -27,7 +27,7 @@ export class AttendanceTemplatePeriodDto {
 }
 export class AttendanceTemplateViewerDto {
   @IsString() @MinLength(1) employeeId!:string;
-  @IsIn(["all","company","branch","department"]) mode!:"all"|"company"|"branch"|"department";
+  @IsIn(["all","company","branch","department",""]) mode!:"all"|"company"|"branch"|"department"|"";
 }
 export class AttendanceTemplateStatusDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100) @IsUUID("4",{each:true}) ids!:string[];

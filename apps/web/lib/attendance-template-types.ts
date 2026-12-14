@@ -2,7 +2,7 @@ import type {TemplateFilterField} from "./attendance-template-filters";
 export type TemplateCondition={field:TemplateFilterField|"customField";operator:string;ids:string[]};
 export type TemplateConditionGroup={conditions:TemplateCondition[]};
 export type TemplateReportSettings={splitMode?:string;splitModes?:string[];roundingStep?:number;displayMode?:string;overtimeDailyLimit?:string;overtimeAnnualLimit?:number|null;reportNote?:string};
-export type TemplateViewerRule={employeeId:string;mode:"all"|"company"|"branch"|"department"};
+export type TemplateViewerRule={employeeId:string;mode:"all"|"company"|"branch"|"department"|""};
 export type TemplateFormulaRow={scope:"SHIFTS"|"DATES"|"OVERTIMES"|"MEETINGS"|"MISSIONS"|"CHECKINOUTS"|"MONTH";kind:"formula"|"column"|"constant";key:string;label:string;expression:string;result:"number"|"text";personal:boolean;company:boolean;description:string;displayLabel?:string};
 export type TemplateStandardRule={mode:"cycle_sunday"|"cycle_weekend"|"cycle_half_saturday"|"cycle_sunday_adjustment"|"scheduled_shifts"|"cycle_rest_days"|"start_sunday"|"start_weekend"|"end_sunday"|"end_weekend"|"custom";expression:string;departmentIds:string[];positionIds:string[]};
 export type AttendanceTemplateInput = TemplateReportSettings & {

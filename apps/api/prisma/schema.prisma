@@ -498,6 +498,9 @@ model Department {
   name                String
   parentId            String?
   headId              String?
+  // An explicit empty list revokes supervision. Older departments follow headId until configured.
+  supervisorIds       String[]         @default([])
+  supervisorsConfigured Boolean        @default(false)
   permissionStructure String           @default("department")
   departmentType      String?
   businessUnit        String?

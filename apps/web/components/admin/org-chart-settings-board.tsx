@@ -1,5 +1,7 @@
 "use client";
 
+import { DepartmentSupervisors } from "@/components/admin/department-supervisors";
+
 import { useActionState, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { FormCheckbox, FormSelect } from "@/components/ui/form-controls";
 import { Button, FormField, FormInput, FormTextarea, ModalDialog, StateBlock } from "@/components/ui/primitives";
@@ -13,7 +15,6 @@ import {
   Clock,
   FileClock,
   Key,
-  MagnifyingGlass,
   Network,
   Package,
   PencilSimple,
@@ -75,7 +76,7 @@ function buildHeadOptions(employees: OrgEmployeeOption[]) {
     { label: "Chưa gán trưởng phòng", value: "none" },
     ...employees.map((employee) => ({
       label: employee.name,
-      description: `${employee.title} · ${employee.department}`,
+      description: `${employee.code} · ${employee.title} · ${employee.department}`,
       value: employee.id
     }))
   ];
@@ -223,16 +224,7 @@ export function DepartmentDialog({
               <FormInput name="name" required minLength={2} placeholder="Tên phòng ban" autoComplete="off" />
             </FormField>
             <FormCheckbox className="org-department-manager-check" name="isManagementUnit" label="Là đơn vị cấp quản lý" />
-            <FormField className="org-floating-field org-department-search-field" label="Giám sát công việc" wide>
-              <FormSelect
-                ariaLabel="Chọn giám sát công việc"
-                menuLabel="Danh sách nhân sự"
-                name="headId"
-                options={buildHeadOptions(employees)}
-                placeholder="Giám sát công việc"
-              />
-              <MagnifyingGlass size={18} weight="duotone" aria-hidden="true" />
-            </FormField>
+            <DepartmentSupervisors options={buildHeadOptions(employees)} />
             <FormField label="Thuộc phòng ban" wide>
               <FormSelect
                 ariaLabel="Chọn phòng ban cấp cha"
@@ -309,6 +301,7 @@ export function DepartmentDialog({
           <FormField label="Tên phòng ban" wide>
             <FormInput name="name" required minLength={2} defaultValue={department?.name ?? ""} />
           </FormField>
+          <DepartmentSupervisors department={department} options={buildHeadOptions(employees)} />
           <FormField label="Cấp cha">
             <FormSelect
               ariaLabel="Chọn cấp cha"

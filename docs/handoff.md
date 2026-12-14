@@ -1,3 +1,7 @@
+## 14/12/2026 — AT-26 và AT-27, Trial 562
+
+Đã gỡ giám sát thử, khóa BASIC và ngừng mẫu. Chrome Trial và component QA đã kiểm tra chọn, xóa và để trống phạm vi. Kiểm tra API QA với 3 người, thu hồi khi chốt và 18 ô công tác. Xem [biên bản và giới hạn](test-reports/2026-12-14-at26-at27-trial562.md). Cả hai mục còn partial. Hậu kiểm sau phát hành cần kiểm tra lại trang Phòng ban, mẫu và từ khóa bằng tài khoản đăng nhập.
+
 ## 14/12/2026 — AT-26 và AT-27, hậu kiểm production df16a55
 
 Đã xác nhận trên Chrome sau đăng nhập. Năm bộ chọn đúng 9, 5, 4, 3, 2 lựa chọn, giữ kích thước sau khi xóa. So lại 45 dòng từ khóa mới trên production với Trial 561, khớp 225/225 ô. Đã hủy bản nháp, danh sách vẫn trống. Bản web qspHwO8rWAbuYrMG6snY- hoạt động ổn định sau lúc chuyển bản. CI cục bộ trên bản sao sạch đạt 1.851 kiểm thử, GitHub Actions bị chặn thanh toán. Đã tạo và duyệt đơn 545 trên Trial. Tổng hai đơn 42 giờ, khớp 8/8 giá trị tại cả ba trạng thái chốt trên QA. Đơn 546 thêm 160 giờ. Khớp 40/40 giá trị tháng 8–12, số dư năm 160, 120, 80, 40, 0. Tháng 10 QA sử dụng dữ liệu ngày mẫu do khóa kỳ. Mẫu 561 đã tắt lại. Chưa có tài khoản Trial thứ hai. Đối chiếu thêm 16 lượt đọc có và không có quyền trên tài khoản QA không quản trị. Cả hai mã vẫn partial. Xem [phạm vi kiểm tra và phần còn thiếu](test-reports/2026-12-14-at26-at27-trial561.md).

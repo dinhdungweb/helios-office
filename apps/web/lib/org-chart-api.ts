@@ -17,6 +17,8 @@ export type DepartmentRecord = {
   parentId: string | null;
   parentName: string | null;
   headId: string | null;
+  supervisorIds?: string[];
+  supervisorsConfigured?: boolean;
   head: DepartmentHead | null;
   permissionStructure: "company" | "branch" | "department";
   departmentType: string | null;
@@ -51,6 +53,8 @@ type ApiDepartment = {
   parentId?: string | null;
   parentName?: string | null;
   headId?: string | null;
+  supervisorIds?: string[];
+  supervisorsConfigured?: boolean;
   head?: DepartmentHead | null;
   permissionStructure?: "company" | "branch" | "department";
   departmentType?: string | null;
@@ -100,6 +104,8 @@ function normalizeDepartment(department: ApiDepartment): DepartmentRecord {
     parentId: department.parentId ?? null,
     parentName: department.parentName ?? null,
     headId: department.headId ?? null,
+    supervisorIds: department.supervisorIds ?? [],
+    supervisorsConfigured: department.supervisorsConfigured ?? false,
     head: department.head ?? null,
     permissionStructure: department.permissionStructure ?? "department",
     departmentType: department.departmentType ?? null,
@@ -143,4 +149,19 @@ export async function getOrgChartData(): Promise<OrgChartData> {
       error: error instanceof Error ? error.message : "Cannot reach org chart API"
     };
   }
+}
+
+// Read the two authorized catalogs only when a department dialog opens.
+// Do not send the permission keys or account details to the client.
+export async function getDepartmentSupervisorGroups() {
+  type Item = {id:string; name:string; code?:string; status:string; archivedAt?:string|null};
+  const catalog = async (path:string, prefix:string, description:string) => {
+    const rows = await requestJson<Item[]>(path).catch(() => []);
+    return rows.filter(row => row.status === "active" && !row.archivedAt)
+      .map(row => ({value: prefix + row.id, label: row.name, description: [description,row.code].filter(Boolean).join(" · ")}));
+  };
+  return (await Promise.all([
+    catalog("/job-positions", "@position:", "Vị trí"),
+    catalog("/account-access/groups", "@permission:", "Nhóm người dùng")
+  ])).flat();
 }

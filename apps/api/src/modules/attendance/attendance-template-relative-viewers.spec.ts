@@ -45,10 +45,29 @@ it.each(["positionRelative:p","jobTitleRelative:j"])("intersects %s with scope a
 it("rechecks active supervisors and department-position pairs on each read",async()=>{
   const {read,findMany,findUnique}=fixture();
   expect(await read("@supervisor:team")).toEqual({});
-  expect(findMany).toHaveBeenCalledWith({where:{headId:"e",archivedAt:null,status:"active"},select:{id:true}});
+  expect(findMany).toHaveBeenCalledWith({where:{archivedAt:null,status:"active",OR:[{supervisorsConfigured:false,headId:"e"},{supervisorsConfigured:true,supervisorIds:{hasSome:["e","@position:p"]}}]},select:{id:true}});
   findMany.mockResolvedValueOnce([]);
   expect(await read("@supervisor:team")).toEqual({id:{in:[]}});
   expect(await read("@departmentPosition:d:p","department")).toEqual({departmentId:{in:["d"]}});
   findUnique.mockResolvedValueOnce({...person,departmentId:"other"});
   expect(await read("@departmentPosition:d:p")).toEqual({id:{in:[]}});
+});
+
+it("replays Trial 562: supervisor without a scope has no records until a scope is selected", async () => {
+  const {read} = fixture();
+  const key = "@supervisor:team";
+  expect(await read(key, "")).toEqual({departmentId:{in:[]}});
+  expect(await read(key, "all")).toEqual({});
+  expect(await read(key, "department")).toEqual({departmentId:{in:["d"]}});
+  expect(await read(key, "invalid")).toEqual({id:{in:[]}});
+});
+
+it("matches only active job positions and permission groups when resolving supervisors",async()=>{
+  const {findUnique,findMany,read}=fixture();
+  findUnique.mockResolvedValueOnce({...person,position:{status:"archived"},userAccount:{...person.userAccount,permissionGroup:{id:"g",status:"active"}}});
+  await read("@supervisor:team");
+  expect(findMany.mock.calls[0][0].where.OR[1].supervisorIds.hasSome).toEqual(["e","@permission:g"]);
+  findUnique.mockResolvedValueOnce({...person,position:null,userAccount:{...person.userAccount,permissionGroup:{id:"g",status:"archived"}}});
+  await read("@supervisor:team");
+  expect(findMany.mock.calls[1][0].where.OR[1].supervisorIds.hasSome).toEqual(["e"]);
 });

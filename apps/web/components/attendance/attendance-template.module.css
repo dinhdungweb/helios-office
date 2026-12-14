@@ -243,3 +243,8 @@
 .setting :global(.form-control.has-value)>span{padding-right:24px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .clearSetting{display:grid;place-items:center;position:absolute;right:33px;top:12px;width:24px;height:24px;border:0;background:transparent;color:var(--color-text-secondary);cursor:pointer}
 .clearSetting:hover{color:var(--color-text-primary)}
+
+.viewerScope{position:relative;min-width:0}
+.viewerScope>div{width:100%}
+.viewerScope .clearScope{position:absolute;right:4px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;background:var(--color-surface-muted);color:var(--color-text-secondary);cursor:pointer}
+.viewerScope .clearScope:hover,.viewerScope .clearScope:focus-visible{color:var(--color-text-primary)}

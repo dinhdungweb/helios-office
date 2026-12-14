@@ -51,6 +51,9 @@ export function templateSourceDay(day: Source, date: string, shifts: ReadonlyMap
     const missingIn = part.status === "missing_checkin", missingOut = part.status === "missing_checkout";
     const values: TemplateValues = {
       ...calendar, ...partitioned, ...templateWorkedCalendarHours(part.templateWorkSpans,date,timezone,part.templateShiftSource?.mode), LEAVE_SIGN:[...new Set(leave.map(row=>row.symbol))].join(","), ASSIGN_ID:calendar.ASSIGN_ID??"", SHIFT_ID: part.shiftId, CODE: shift?.code ?? null, NAME: shift?.name ?? null,
+      // SHIFTS asks for presence. Never repeat a fractional DATES value on each shift.
+      MISSIONDAY: credits.length ? 1 : single && calendar.MISSIONDAY != null ? Number(Number(calendar.MISSIONDAY) > 0) :
+        calendar.MISSIONDAY === 0 || Array.isArray(part.missionCredits) ? 0 : null,
       WORKHOUR_NB:0,TOTAL_WORKDAY: totalUnits, TOTAL_HOUR: totalMinutes == null ? null : totalMinutes / 60,
       IS_AUTO: (part.flags??day.flags).includes("auto_shift") ? 1 : 0, IS_OVERDAY: shift ? Number(shift.endMinute <= shift.startMinute) : null,
       IS_CHECKINOUT_AUTO: (part.flags??day.flags).includes("scheduled_auto_attendance") ? 1 : 0, IS_CHECKOUT_AUTO: (part.flags??day.flags).includes("auto_checkout") ? 1 : 0,

@@ -7,9 +7,9 @@ export const ATTENDANCE_TEMPLATE_COLUMNS = [
   {key:"standardUnits",label:"Công chuẩn"},{key:"actualUnits",label:"Công thực tế"},{key:"workedHours",label:"Giờ thực tế"},{key:"scheduledShiftCount",label:"Phân ca (số ca)"}
 ] as const;
 export const DEFAULT_ATTENDANCE_TEMPLATE_COLUMNS = ["department","position","dates","totalUnits"];
-export type TemplateViewerRule={employeeId:string;mode:"all"|"company"|"branch"|"department"};
+export type TemplateViewerRule={employeeId:string;mode:"all"|"company"|"branch"|"department"|""};
 export function parseTemplateViewerRules(value:unknown):TemplateViewerRule[]{
-  return Array.isArray(value)?value.filter((x):x is TemplateViewerRule=>Boolean(x&&typeof x==="object"&&typeof x.employeeId==="string"&&["all","company","branch","department"].includes(x.mode))):[];
+  return Array.isArray(value)?value.filter((x):x is TemplateViewerRule=>Boolean(x&&typeof x==="object"&&typeof x.employeeId==="string"&&(["all","company","branch","department"].includes(x.mode)||(x.mode===""&&/^@supervisor:[^:]+$/.test(x.employeeId))))):[];
 }
 export type TemplateDepartment={id:string;name:string;parentId:string|null;permissionStructure:string;isManagementUnit?:boolean};
 export function templateDepartmentPath(id:string,departments:TemplateDepartment[]){
@@ -19,6 +19,8 @@ export function templateDepartmentPath(id:string,departments:TemplateDepartment[
   return path;
 }
 export function templateViewerDepartmentIds(own:string,mode:TemplateViewerRule["mode"],departments:TemplateDepartment[]){
+  // Trial 562 lists a scope-less supervisor share but exposes no rows.
+  if(mode==="")return [];
   if(mode==="all")return null;
   if(mode==="department")return [own];
   const path=templateDepartmentPath(own,departments);

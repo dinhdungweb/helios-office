@@ -1,5 +1,7 @@
 "use client";
 
+import { DepartmentSupervisors } from "@/components/admin/department-supervisors";
+
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FormCheckbox, FormSelect } from "@/components/ui/form-controls";
@@ -10,7 +12,7 @@ import { payrollTemplatePath } from "@/lib/payroll-template";
 import { requestCreationTargetsAction } from "@/lib/request-actions";
 import { useRequestNavigation } from "./request-navigation";
 import { REQUEST_FORM_SLUG } from "@/lib/request-format";
-import { CalendarBlank, CaretRight, CheckCircle, Clock, FileText, MagnifyingGlass, Plus, User } from "@/lib/icons";
+import { CalendarBlank, CaretRight, CheckCircle, Clock, FileText, Plus, User } from "@/lib/icons";
 
 type UserQuickCreateMode = "default" | "admin";
 type DynamicQuickCreateKind = "requests";
@@ -154,7 +156,7 @@ function buildHeadOptions(data?: OrgChartData) {
     { label: "Chưa gán trưởng phòng", value: "none" },
     ...employees.map((employee) => ({
       label: employee.name,
-      description: `${employee.title} · ${employee.department}`,
+      description: `${employee.code} · ${employee.title} · ${employee.department}`,
       value: employee.id
     }))
   ];
@@ -239,16 +241,7 @@ function DepartmentQuickCreateDialog({
             <FormInput name="name" required minLength={2} placeholder="Tên phòng ban" autoComplete="off" />
           </FormField>
           <FormCheckbox className="org-department-manager-check" name="isManagementUnit" label="Là đơn vị cấp quản lý" />
-          <FormField className="org-floating-field org-department-search-field" label="Giám sát công việc" wide>
-            <FormSelect
-              ariaLabel="Chọn giám sát công việc"
-              menuLabel="Danh sách nhân sự"
-              name="headId"
-              options={buildHeadOptions(data)}
-              placeholder="Giám sát công việc"
-            />
-            <MagnifyingGlass size={18} weight="duotone" aria-hidden="true" />
-          </FormField>
+          <DepartmentSupervisors options={buildHeadOptions(data)} />
           <FormField label="Thuộc phòng ban" wide>
             <FormSelect
               ariaLabel="Chọn phòng ban cấp cha"

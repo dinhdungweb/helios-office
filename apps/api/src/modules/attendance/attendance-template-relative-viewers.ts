@@ -27,7 +27,15 @@ export async function sharedMembership(prisma:Reader,user:AuthenticatedUser) {
     }
   }
   if(person.id){
-    const supervised=await prisma.department.findMany({where:{headId:person.id,status:"active",archivedAt:null},select:{id:true}});
+    const principals = [person.id, ...keys.filter(key => key.startsWith("@permission:"))];
+    if (person.positionId && person.position?.status === "active") principals.push("@position:" + person.positionId);
+    const supervised=await prisma.department.findMany({where:{
+      status:"active",archivedAt:null,
+      OR:[
+        {supervisorsConfigured:false,headId:person.id},
+        {supervisorsConfigured:true,supervisorIds:{hasSome:principals}}
+      ]
+    },select:{id:true}});
     for(const row of supervised)keys.push("@supervisor:"+row.id);
   }
   return {keys,departmentId:person.departmentId};

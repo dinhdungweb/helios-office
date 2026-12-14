@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
+import { ForbiddenException, Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import { CurrentUser } from "../auth/current-user.decorator";
 import type { AuthenticatedUser } from "../auth/auth.types";
@@ -7,6 +7,14 @@ import { PermissionGuard } from "../auth/permission.guard";
 import { RequireAnyPermission } from "../auth/permissions.decorator";
 import { CreateDepartmentDto, UpdateDepartmentDto } from "./employees.dto";
 import { EmployeesService } from "./employees.service";
+
+function checkSupervisorGroups(body: CreateDepartmentDto | UpdateDepartmentDto, user: AuthenticatedUser) {
+  if (body.supervisorIds?.some(id => id.startsWith("@permission:")) &&
+      user.account?.adminRole !== "system_admin" &&
+      !user.account?.effectivePermissionKeys.includes("system.accounts.manage")) {
+    throw new ForbiddenException("Không có quyền gán nhóm người dùng.");
+  }
+}
 
 @ApiTags("departments")
 @UseGuards(JwtAuthGuard, PermissionGuard)
@@ -25,12 +33,14 @@ export class DepartmentsController {
   @Post()
   @ApiOkResponse({ description: "Create a department." })
   create(@Body() body: CreateDepartmentDto, @CurrentUser() user: AuthenticatedUser) {
+    checkSupervisorGroups(body, user);
     return this.employeesService.createDepartment(body, user.account?.employeeId ?? undefined);
   }
 
   @Patch(":id")
   @ApiOkResponse({ description: "Update department name, parent, or head." })
   update(@Param("id") id: string, @Body() body: UpdateDepartmentDto, @CurrentUser() user: AuthenticatedUser) {
+    checkSupervisorGroups(body, user);
     return this.employeesService.updateDepartment(id, body, user.account?.employeeId ?? undefined);
   }
 
