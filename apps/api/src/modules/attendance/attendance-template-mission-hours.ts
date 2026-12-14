@@ -1,4 +1,4 @@
-import type {compileTemplateFormulas,TemplateValues} from "./attendance-template-formulas";
+import type {compileTemplateFormulas,TemplateExtraRows,TemplateValues} from "./attendance-template-formulas";
 import type {MissionCredit} from "./engine/attendance-engine";
 import {addDays,zonedInstant} from "./engine/zoned-time";
 import type {RequestHoursDay, TemplateRequestWindows} from "./attendance-template-request-hours";
@@ -109,4 +109,31 @@ export function missionDayValues(rows:TemplateValues[] = []):TemplateValues {
     MISSION_MINUTE: close ? Math.round(total * 60) : split && !total ? 0 : 8,
     MISSION_ATTENDANCE:Number(close)
   };
+}
+
+// Trial 564: a trip straddling a salary change is visible at its full duration
+// on each side. Its daily credits stay local. Never combine unrelated requests,
+// copy another segment's rows, or alter the original full-period map.
+export function segmentMissionRows(
+  records: Map<string,TemplateExtraRows> | undefined, dates: string[]
+) {
+  if (!records?.size) return records;
+  const selected=new Set(dates);
+  const result=new Map<string,TemplateExtraRows>();
+  for(const date of dates){
+    const row=records.get(date);
+    if(!row)continue;
+    if(!row.MISSIONS?.length){result.set(date,row);continue;}
+    const missions=row.MISSIONS.map(trip=>{
+      if(typeof trip.TRIP_RAW_HOURS!=="number" || typeof trip.REAL_HOUR!=="number" || !trip.MISSION_ID)return trip;
+      const otherDate=trip.DATE_START===date?trip.DATE_END:trip.DATE_START;
+      if(typeof otherDate!=="string" || selected.has(otherDate))return trip;
+      const other=records.get(otherDate)?.MISSIONS?.find(item=>item.MISSION_ID===trip.MISSION_ID &&
+        typeof item.TRIP_RAW_HOURS==="number" && item.DATE_START===trip.DATE_START && item.DATE_END===trip.DATE_END);
+      if(typeof other?.REAL_HOUR!=="number")return trip;
+      return {...trip,REAL_HOUR:Math.round((trip.REAL_HOUR+other.REAL_HOUR)*60)/60};
+    });
+    result.set(date,{...row,MISSIONS:missions});
+  }
+  return result;
 }

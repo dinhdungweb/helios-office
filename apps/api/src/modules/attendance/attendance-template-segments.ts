@@ -1,4 +1,3 @@
-import {isGrossSalary} from "../employee-fields/position-salary";
 import type {SplitChange} from "./attendance-timesheet.service";
 
 export const TEMPLATE_SPLIT_MODES=["standard","organization","position_salary","allowance","contract","job_standard","work_form","level"] as const;
@@ -51,7 +50,9 @@ export type TemplateSalaryPeriod={insuranceSalary?:string|null;effectiveFrom:Dat
 // Plain amounts exist only while comparing periods, never in report DTOs or logs.
 export function templateSalaryFacts(rows:TemplateSalaryPeriod[],decrypt:(value:string)=>string){
   const periods=rows.map(row=>({from:row.effectiveFrom.toISOString().slice(0,10),to:row.effectiveTo?.toISOString().slice(0,10)??null,
-    salary:JSON.stringify(row.lines.filter(line=>isGrossSalary(line.component)).map(line=>[line.component.id,decrypt(line.amount)]).sort()),
+    // Trial 564 starts a new segment when P1 changes even at equal gross.
+    // Compare salary components by identity and amount, independently of allowances.
+    salary:JSON.stringify(row.lines.filter(line=>line.component.kind==="salary").map(line=>[line.component.id,decrypt(line.amount)]).sort()),
     allowance:JSON.stringify(row.lines.filter(line=>line.component.kind==="allowance").map(line=>[line.component.id,decrypt(line.amount)]).sort())
   })).filter(row=>!row.to||row.to>=row.from).sort((a,b)=>b.from.localeCompare(a.from));
   return (date:string)=>periods.find(row=>row.from<=date&&(!row.to||date<=row.to))??{salary:"[]",allowance:"[]"};

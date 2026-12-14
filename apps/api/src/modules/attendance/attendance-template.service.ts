@@ -50,7 +50,7 @@ import {effectivePlanDay,planPersonSelect} from "../shifts/assignment-plan";
 import {loadAssignmentPlans} from "../shifts/assignment-plan-loader";
 import {loadTemplateExtraSources} from "./attendance-template-extra-sources";
 import {templateRequestWindows} from "./attendance-template-request-hours";
-import {templateMissionCredits,missionDayValues,readsMissionSources} from "./attendance-template-mission-hours";
+import {templateMissionCredits,missionDayValues,readsMissionSources,segmentMissionRows} from "./attendance-template-mission-hours";
 import {loadTemplateCatalogs} from "./attendance-template-catalogs";
 import {templateCalendarValues,templateSourceDay,templateMonthValues} from "./attendance-template-sources";
 import {ATTENDANCE_FORMULA_TARGETS} from "./attendance-template-keywords";
@@ -454,9 +454,11 @@ export class AttendanceTemplateService {
       const rowAliases=Array.from({length:7},(_,index)=>["DEPARTMENT_DEEP","DEPART_DEEP"].map(prefix=>[prefix+index,rowPath[index]?.name??""])).flat();
       const orgValues={FULL_CHECKINOUT:autoPeople.has(employee.id)?1:0,DEPARTMENT_MAIN:rowPath.at(-2)?.name??"",DATE_END_PROBATION:probationEnds.get(employee.id)??"",POSITION_ROOT_ID:employee.position?.id??"",POSITION_ROOT_TITLE:employee.position?.name??"",DEPARTMENT_ROOT_ID:employee.department.id,DEPARTMENT_ROOT_NAME:employee.department.name,DEPARTMENT_FULLNAME:rowPath.map(department=>department.name).join(" / "),BRANCH_ID:branch?.id??"",BRANCH_NAME:branch?.name??"",COMPANY_ID:company?.id??"",COMPANY_CODE:departments.find(department=>department.id===company?.id)?.code??"",COMPANY_NAME:company?.name??"",DEPART_BUSINESS:departments.find(department=>department.id===rowDepartment.id)?.businessUnit??"",...Object.fromEntries(rowAliases)};
       const comp = movements ? compensationPeriod(movements.get(employee.id) ?? [], segment?.from ?? from, segment?.to ?? to, today) : null;
+      const employeeExtras=extraRows.get(employee.id);
+      const rowExtras=segment && extraScopes.has("MISSIONS") ? segmentMissionRows(employeeExtras,rowDates) : employeeExtras;
       const calculated=evaluateTemplateFormulas(formulas,rowDates.map(date=>{
         const raw=date<=today?byDay.get(employee.id+":"+date):null;
-        const mission = extraScopes.has("MISSIONS") ? missionDayValues(extraRows.get(employee.id)?.get(date)?.MISSIONS) : {};
+        const mission = extraScopes.has("MISSIONS") ? missionDayValues(employeeExtras?.get(date)?.MISSIONS) : {};
         const values={...mission,...ledger?.yesterday(date),...templateCalendarValues(date,byHoliday.get(date),policy?.workWeekdays??[]),NOTES:byAssignment.get(employee.id+":"+date)?.note??"",ASSIGN_ID:byAssignment.get(employee.id+":"+date)?.id??"",...templateContractValues(contracts.filter(contract=>contract.employeeId===employee.id),date,workplaceNames),JOB_STATUS:date<localDate(employee.startDate.getTime(),timezone)||employee.endDate&&date>localDate(employee.endDate.getTime(),timezone)?"STOP_WORKING":"WORKING"};
         const source=raw?{...raw,workUnits:Number(raw.workUnits),paidLeaveUnits:Number(raw.paidLeaveUnits)}:null;
         return {date,values,source:source&&formulas.length?templateSourceDay(source,date,shifts,leave?.byDay.get(employee.id+":"+date)??[],values,timezone,leave?.reasons.map(reason=>reason.code),ledger):source};
@@ -470,7 +472,9 @@ export class AttendanceTemplateService {
           titleId:rowJobTitle?.id??null,levelId:jobTitles.find(title=>title.id===rowJobTitle?.id)?.levelId??null
         },segment?.from??from,segment?.to??to):{}),
         ...(compensationNeeded ? comp ?? compensationPeriod([], from, to, today) : {}),
-        ...templateMonthValues({...employee,department:rowDepartment,position:rowPosition,jobTitle:rowJobTitle},segment?.from??from,segment?.to??to),...templateContractValues(contracts.filter(contract=>contract.employeeId===employee.id),segment?.to??to,workplaceNames),PERSONNEL_LEVEL:jobTitles.find(title=>title.id===rowJobTitle?.id)?.level?.name??"",STANDARD_WORKDAY:standard?.units??null,DEPARTMENT_CODE:departments.find(department=>department.id===rowDepartment.id)?.code??"",UNIT_BLOCK:template.roundingStep||1},extraRows.get(employee.id));
+        ...templateMonthValues({...employee,department:rowDepartment,position:rowPosition,jobTitle:rowJobTitle},segment?.from??from,segment?.to??to),...templateContractValues(contracts.filter(contract=>contract.employeeId===employee.id),segment?.to??to,workplaceNames),
+        // Trial 564 keeps calendar boundaries and TOTAL_DAY at full cycle.
+        DATE_START:from,DATE_END:to,PERSONNEL_LEVEL:jobTitles.find(title=>title.id===rowJobTitle?.id)?.level?.name??"",STANDARD_WORKDAY:standard?.units??null,DEPARTMENT_CODE:departments.find(department=>department.id===rowDepartment.id)?.code??"",UNIT_BLOCK:template.roundingStep||1},rowExtras);
       if(standard?.issue)calculated.issues.push(standard.issue);
       const overtimeIssues:string[]=[];
       const displayedCells=cells.map(cell=>{

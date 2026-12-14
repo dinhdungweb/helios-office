@@ -1,3 +1,7 @@
+## 14/12/2026 — AT-26, AT-27, đối chứng tách lương 564
+
+Đã ngừng mẫu 564 trên Trial sau khi nạp đúng ba người QA và đối chiếu bảng tháng 12 trên Chrome. QA trước sửa mất mốc P1. Sau sửa, ba dòng khớp 18/18 ô khi mở, chốt, mở lại. Giờ công là 28, 4 và 4. Thời lượng đơn qua biên kỳ xuất hiện đủ mỗi bên. Kiểm tra lại mẫu không tách và bốn quyền giám sát tương đối đều đạt. [Chi tiết](test-reports/2026-12-14-at26-at27-trial563.md).
+
 ## 14/12/2026 — AT-26, AT-27, LV-22, mẫu 563
 
 Chrome cùng hồ sơ Trial và Helios QA đã kiểm tra năm lựa chọn giám sát theo vị trí và bảy tab từ khóa. QA khớp 2.007/2.025 ô chung. Thử ba đơn qua đêm trên Trial, ngừng mẫu 562 và 563. QA chạy sáu đơn qua dịch vụ, kiểm tra quyền theo đơn vị, tính lại, chốt và mở lại. Khớp 36 giờ, 4.5 công và 25 giờ thực. Chưa đóng hai mục, xem [phạm vi và giới hạn](test-reports/2026-12-14-at26-at27-trial563.md).
