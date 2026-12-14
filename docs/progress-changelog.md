@@ -1,6 +1,6 @@
 ## 14/12/2026 — AT-26 và AT-27, hậu kiểm 1e15e6a
 
-Production chuyển lúc 13h44, CSS khớp bản build. Web, API, worker, Redis và database ổn định sau một lần 502. GitHub Actions bị chặn thanh toán nên đã chạy lại toàn bộ CI trên bản sạch, đạt. Chrome cùng hồ sơ bị chuyển đến đăng nhập, tự điền bị từ chối. Chờ đăng nhập để kiểm tra cài đặt tách dòng và bảy tab trên production. Không thử lại thông tin sai. Hai mã tiếp tục partial theo [báo cáo 567 và 568](test-reports/2026-12-14-at26-at27-trial567.md).
+Production chuyển lúc 13h44, CSS khớp bản build. Web, API, worker, Redis và database ổn định sau một lần 502. GitHub Actions bị chặn thanh toán nên đã chạy lại toàn bộ CI trên bản sạch, đạt. Sau khi người dùng đăng nhập, đã kiểm tra trực tiếp production cùng hồ sơ Chrome với Trial lúc 14h06. Đúng thứ tự 10 mục chính sách chung, 9 mục trên mẫu và 412 mã chung của bảy tab. Còn 9 ô khác, 347 dòng riêng Trial và 80 dòng riêng production. Đã hủy bản nháp và tải lại chính sách, không thay đổi dữ liệu. Danh sách trống nên chỉ kiểm tra số công bằng dữ liệu Trial và QA. Hai mã tiếp tục partial theo [báo cáo 567 và 568](test-reports/2026-12-14-at26-at27-trial567.md).
 
 ## 14/12/2026 — AT-26 và AT-27, mẫu 567 và 568
 
