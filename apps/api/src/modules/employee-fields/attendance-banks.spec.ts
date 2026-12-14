@@ -19,4 +19,15 @@ describe("AT-26/27 Trial 574 bank directory",()=>{
     expect(attendanceBank("Kasikorn Bank")?.id).toBe("88");
     expect(attendanceBank("QA Bank")).toBeUndefined();
   });
+  it.each([
+    ["VDB", "13", "Vietnam Development Bank"],
+    ["Techcombank", "26", "Vietnam Technological and Commercial Joint Stock Bank"],
+    ["Vietcombank", "46", "Joint Stock Commercial Bank for Foreign Trade of Vietnam"],
+    ["VietinBank", "47", "Vietnam Joint Stock Commercial Bank of Industry and Trade"],
+    ["BIDV", "48", "Joint Stock Commercial Bank for Investment and Development of Vietnam"],
+  ])("maps %s and its display name to the Trial 576 result",(name,id,international)=>{
+    const bank=attendanceBank(name);
+    expect(bank).toMatchObject({id,international});
+    expect(attendanceBank(bank?.label)).toBe(bank);
+  });
 });

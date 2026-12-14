@@ -15,3 +15,12 @@ export function templateCellDisplay(cell:Cell|undefined,today:string){
  if(missing||!cell.mission&&absent&&Boolean(value&&value>0))symbols.push("V");
  return {text,tone:absent&&!cell.mission||violation?"danger":result.status==="leave"||result.status==="holiday"?"success":"normal",symbols:[...new Set(symbols)]};
 }
+
+// A failed numeric operation and a valid blank are different cells in Trial.
+// Match the owning column exactly, including errors propagated by a dependency.
+export function templateMonthDisplay(row:Pick<TemplateReport["items"][number],"formulaValues"|"formulaIssues">,key:string){
+ const value=row.formulaValues?.[key];
+ if(value!=null)return value;
+ const error=row.formulaIssues?.some(issue=>issue.startsWith("MONTH!"+key+": ")&&issue.endsWith("Phép tính cần giá trị dạng số."));
+ return error?"#VALUE!":"—";
+}

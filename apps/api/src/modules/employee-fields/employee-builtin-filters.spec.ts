@@ -109,13 +109,14 @@ it("queries only the position salary component from the current period and disti
  ]);
  prisma.employee.findMany.mockResolvedValue([{id:"self"},{id:"zero"},{id:"empty"}]);
  const origins=jest.fn().mockResolvedValue([]);
- Object.assign(prisma,{salaryProfile:{findMany},auditLog:{findMany:origins}});
+ Object.assign(prisma,{salaryProfile:{findMany},$queryRaw:origins});
  const facts=await read(["positionSalary"]);
  expect(facts.get("self")).toEqual({positionSalary:["150000"]});
  expect(facts.get("zero")).toEqual({positionSalary:["0"]});
  expect(facts.get("empty")).toEqual({});
- expect(origins).toHaveBeenCalledWith({where:{entityType:"Employee",action:"employee.create",source:"domain",
-  entityId:{in:["empty"]},afterValue:{path:["source"],equals:"import"}},select:{entityId:true},distinct:["entityId"]});
+ expect(origins.mock.calls[0][0].values).toEqual(["empty"]);
+ expect(origins.mock.calls[0][0].sql).toContain("employee_bank.replace");
+ expect(origins.mock.calls[0][0].sql).toContain("IS DISTINCT FROM 'import'");
  origins.mockResolvedValue([{entityId:"empty"}]);
  expect((await read(["positionSalary"])).get("empty")).toEqual({positionSalary:[""]});
  expect(findMany.mock.calls[0][0].select.lines).toEqual({where:{component:{kind:"salary",code:{equals:"POSITION_SALARY",mode:"insensitive"}}},select:{amount:true}});

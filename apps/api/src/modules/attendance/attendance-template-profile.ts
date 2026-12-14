@@ -1,4 +1,4 @@
-import {attendanceBank} from "../employee-fields/attendance-banks";
+import {attendanceBank,attendanceBankById} from "../employee-fields/attendance-banks";
 import {advanceInputs,monthInputLabels,monthInputReader} from "./attendance-template-month-inputs";
 import type {PiiCipherService} from "../../common/pii/pii-cipher.service";
 import type {Prisma} from "@prisma/client";
@@ -42,6 +42,9 @@ export async function loadProfileInputs(db:Db,ids:string[],keys:ReadonlySet<stri
   const map=new Map<string,TemplateValues>();
   if(!ids.length||!keys.size)return map;
   const bank=[...keys].some(key=>key.startsWith("BANK_")&&key!=="BANK_CODE");
+  // An HR-35 monthly bank ID takes precedence over today's profile, even
+  // when the formula only asks for a name. Never return an unrequested ID.
+  const monthKeys=keys.has("BANK_INTERNATIONAL_NAME")||keys.has("BANK_NAME")?new Set([...keys,"BANK_ID"]):keys;
   const linked=[...keys].some(key=>advanceInputs.has(key));
   const monthly=[...keys].some(key=>Object.hasOwn(monthInputLabels,key));
   if(monthly&&!period)throw new Error("Thiếu kỳ đọc dữ liệu bảng công.");
@@ -65,7 +68,7 @@ export async function loadProfileInputs(db:Db,ids:string[],keys:ReadonlySet<stri
       where:{...where,kind:{in:["national_id","passport"]}},select:{employeeId:true,numberLast4:true},
       orderBy:[{kind:"asc"},{issuedDate:{sort:"desc",nulls:"last"}},{createdAt:"desc"},{id:"asc"}]
     }):[],
-    monthly&&period?monthInputReader(db,ids,keys,period.month,period.pii):null
+    (monthly||keys.has("BANK_NAME"))&&period?monthInputReader(db,ids,monthKeys,period.month,period.pii):null
   ]);
   const byId=new Map(employees.map(row=>[row.id,row]));
   const reasons=new Map(exits.map(row=>[row.employeeId,row.reason]));
@@ -76,14 +79,16 @@ export async function loadProfileInputs(db:Db,ids:string[],keys:ReadonlySet<stri
     const employee=byId.get(id),account=accounts.get(id);
     const values=profileValues(keys,employee?.profileData,reasons.get(id));
     if(keys.has("BANK_ACCOUNT_NAME"))values.BANK_ACCOUNT_NAME=account?.accountName?.trim()||accountHolder(employee?.fullName??"");
-    const directory=attendanceBank(account?.bankName);
-    if(keys.has("BANK_NAME"))values.BANK_NAME=directory?.label??account?.bankName??"";
+    if(readMonth) Object.assign(values,readMonth(id,Boolean(employee?.userAccountId)));
+    const override=values.BANK_ID;
+    const directory=override?attendanceBankById(String(override)):attendanceBank(account?.bankName);
+    if(!keys.has("BANK_ID"))delete values.BANK_ID;
+    if(keys.has("BANK_NAME"))values.BANK_NAME=directory?.label??(override?"":account?.bankName??"");
     if(keys.has("BANK_BRANCH"))values.BANK_BRANCH=account?.bankBranch??"";
     if(keys.has("BANK_ACCOUNT"))values.BANK_ACCOUNT=mask(account?.accountNumberLast4);
     if(keys.has("JOB_TAX"))values.JOB_TAX=mask(employee?.taxCodeLast4);
     if(keys.has("PREMIUM_NUMBER"))values.PREMIUM_NUMBER=mask(employee?.socialInsuranceLast4);
     if(keys.has("PRIVATE_CODE"))values.PRIVATE_CODE=mask(documentsById.get(id));
-    if(readMonth) Object.assign(values,readMonth(id,Boolean(employee?.userAccountId)));
     if(keys.has("BANK_ID")&&!values.BANK_ID)values.BANK_ID=directory?.id??"";
     if(keys.has("BANK_INTERNATIONAL_NAME")&&!values.BANK_INTERNATIONAL_NAME)values.BANK_INTERNATIONAL_NAME=directory?.international??"";
     map.set(id,values);

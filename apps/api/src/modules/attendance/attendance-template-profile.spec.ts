@@ -1,3 +1,8 @@
+import {monthlyFieldName} from "./attendance-template-month-inputs";
+import {normalizeEmployeeField,normalizeEmployeeFieldValue} from "../employee-fields/employee-field-values";
+import {definitionKey,employeeCustomValueKey} from "../employee-fields/employee-field-keys";
+import {PiiCipherService} from "../../common/pii/pii-cipher.service";
+import {ConfigService} from "@nestjs/config";
 import {compileTemplateFormulas,evaluateTemplateFormulas} from "./attendance-template-formulas";
 import {loadProfileInputs,profileReferences,profileValues} from "./attendance-template-profile";
 import {requiresProtectedReport} from "./attendance-template-protected";
@@ -43,5 +48,30 @@ describe("AT-26/27 profile sources, Trial 570",()=>{
       lastWorkingDate:{gte:new Date("2026-12-01"),lte:new Date("2026-12-31")}
     });
     expect(rows.get("b")).toEqual({JOB_OUT_REASON:"QA"});
+  });
+});
+
+describe("AT-27 Trial 576 bank values",()=>{
+  it.each([
+    ["46","","Ngân hàng Ngoại thương Việt Nam","Joint Stock Commercial Bank for Foreign Trade of Vietnam"],
+    ["007","","",""],
+    ["007","QA international","","QA international"],
+    ["","","Ngân hàng Á Châu","Asia Commercial Joint Stock Bank"]
+  ])("resolves a monthly ID %s before the current profile and limits output to requested keys",async(id,custom,label,international)=>{
+    const pii=new PiiCipherService(new ConfigService({PII_ENCRYPTION_KEY:Buffer.alloc(32,17).toString("base64")}));
+    const def=normalizeEmployeeField({type:"tableplus",name:monthlyFieldName,children:[
+      {name:"MONTH",type:"monthyear"},{name:"BANK_ID",type:"char"},{name:"BANK_INTERNATIONAL_NAME",type:"char"}
+    ]});
+    const cells=["2026-12",id,custom];
+    const stored=normalizeEmployeeFieldValue(def,[Object.fromEntries(def.children.map((c,i)=>[c.id!,cells[i]]))]);
+    const field={id:"field",definition:pii.encrypt(JSON.stringify(def),definitionKey),
+      values:[{employeeId:"b",value:pii.encrypt(JSON.stringify(stored),employeeCustomValueKey("b","field"))}]};
+    const db={employeeField:{findMany:async()=>[field]},employeeBankAccount:{findMany:async()=>[{employeeId:"b",bankName:"ACB"}]}} as unknown as Parameters<typeof loadProfileInputs>[0];
+    const read=async(...requested:string[])=>(await loadProfileInputs(db,["b"],new Set(requested),"2026-12-01","2026-12-31",{month:"2026-12",pii})).get("b");
+    expect(await read("BANK_INTERNATIONAL_NAME")).toEqual({BANK_INTERNATIONAL_NAME:international});
+    expect(await read("BANK_NAME")).toEqual({BANK_NAME:label});
+    expect(await read("BANK_NAME","BANK_ID","BANK_INTERNATIONAL_NAME")).toEqual({
+      BANK_ID:id||"18",BANK_NAME:label,BANK_INTERNATIONAL_NAME:international
+    });
   });
 });

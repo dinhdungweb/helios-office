@@ -1,3 +1,4 @@
+import {Prisma} from "@prisma/client";
 import {attendanceBank} from "./attendance-banks";
 import {employeeEmploymentFacts} from "../employees/employee-employment-facts";
 import type {PrismaService} from "../../common/prisma/prisma.service";
@@ -96,17 +97,21 @@ export async function loadEmployeeBuiltinValues(prisma:PrismaService,pii:PiiCiph
    add(row.employeeId,"positionSalary",String(total));
   }
  }
- // The Trial 575 preview treats uninitialised imported rows as SQL
- // blanks. Read only creation provenance, never the payload or import file.
- // A later import update does not change the origin of a manual profile.
+ // Trial 575/576: an import stays blank through import overwrites, until
+ // a manual save. Aggregate in the DB so no profile payload leaves it.
  if(has("positionSalary")){
   const missing=ids.filter(id=>!result.get(id)?.positionSalary);
   if(missing.length){
-   const imported=await prisma.auditLog.findMany({
-    where:{entityType:"Employee",source:"domain",action:"employee.create",entityId:{in:missing},
-      afterValue:{path:["source"],equals:"import"}},
-    select:{entityId:true},distinct:["entityId"]
-   });
+   const imported=await prisma.$queryRaw<{entityId:string}[]>(Prisma.sql`
+    SELECT "entityId" FROM "AuditLog"
+    WHERE "source" = 'domain' AND "entityType" = 'Employee'
+      AND "entityId" IN (${Prisma.join(missing)})
+      AND "action" IN ('employee.create','employee.update','employee_bank.replace')
+    GROUP BY "entityId"
+    HAVING bool_or("action" = 'employee.create' AND "afterValue"->>'source' = 'import')
+       AND NOT bool_or("action" = 'employee_bank.replace'
+         OR ("action" = 'employee.update' AND ("afterValue"->>'source') IS DISTINCT FROM 'import'))
+   `);
    for(const {entityId} of imported){
     const facts=entityId&&result.get(entityId);
     if(facts&&!facts.positionSalary)facts.positionSalary=[""];

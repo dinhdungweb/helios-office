@@ -30,3 +30,15 @@ test('Trial 565 displays 0CT and 1CT on approved shift-free travel days, with no
  }
  assert.equal(templateCellDisplay(cell('day_off',0),'2026-12-14').text,'N');
 });
+
+test('Trial 576 monthly numeric errors apply only to the failing column',()=>{
+ const {templateMonthDisplay}=require('./attendance-template-cell-display.ts');
+ const row={formulaValues:{BANK:'',NEXT:null,SAFE:42,ZERO:0},formulaIssues:[
+   'MONTH!NEXT: Phép tính cần giá trị dạng số.',
+   'MONTH!NESTED: MONTH!NEXT: Phép tính cần giá trị dạng số.',
+   'MONTH!OTHER: Thiếu dữ liệu MONTH!OTHER.',
+   'DATES!DAILY: Phép tính cần giá trị dạng số.'
+ ]};
+ assert.deepEqual(['BANK','NEXT','SAFE','ZERO','NESTED','NE','OTHER','DAILY'].map(key=>templateMonthDisplay(row,key)),
+   ['','#VALUE!',42,0,'#VALUE!','—','—','—']);
+});

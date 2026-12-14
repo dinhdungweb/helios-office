@@ -2,7 +2,7 @@
 // These are reference IDs for attendance, never routing or payment codes.
 // Keep Helios's existing bankName identifiers for saved roster conditions.
 const entries:[id:string,short:string,label:string,stored?:string,international?:string][]=[
-  ["13","VDBank","Ngân hàng Phát triển Việt Nam","VDB"],
+  ["13","VDBank","Ngân hàng Phát triển Việt Nam","VDB","Vietnam Development Bank"],
   ["14","CBBank","Ngân hàng Xây dựng"],
   ["15","Oceanbank","Ngân hàng Đại Dương"],
   ["16","GPBank","Ngân hàng Dầu Khí Toàn Cầu"],
@@ -15,7 +15,7 @@ const entries:[id:string,short:string,label:string,stored?:string,international?
   ["23","BacABank","Ngân hàng Bắc Á","Bac A Bank"],
   ["24","VietCapitalBank","Ngân hàng Bản Việt","Viet Capital Bank"],
   ["25","MSB","Ngân hàng TMCP Hàng Hải Việt Nam"],
-  ["26","Techcombank","Kỹ Thương Việt Nam"],
+  ["26","Techcombank","Kỹ Thương Việt Nam","Techcombank","Vietnam Technological and Commercial Joint Stock Bank"],
   ["27","KienLongBank","Ngân hàng TMCP Kiên Long"],
   ["28","Nam A Bank","Ngân hàng Thương mại cổ phần Nam Á"],
   ["29","National Citizen Bank","Ngân hàng Thương mại Cổ phần Quốc Dân","NCB"],
@@ -35,9 +35,9 @@ const entries:[id:string,short:string,label:string,stored?:string,international?
   ["43","PG Bank","Ngân hàng Xăng dầu Petrolimex","PGBank"],
   ["44","Eximbank","Ngân hàng TMCP Xuất Nhập Khẩu Việt Nam"],
   ["45","LienVietPostBank","Ngân hàng Bưu điện Liên Việt"],
-  ["46","Vietcombank","Ngân hàng Ngoại thương Việt Nam"],
-  ["47","Vietinbank","Ngân hàng TMCP Công Thương Việt Nam","VietinBank"],
-  ["48","BIDV","Ngân hàng Đầu tư và Phát triển Việt Nam"],
+  ["46","Vietcombank","Ngân hàng Ngoại thương Việt Nam","Vietcombank","Joint Stock Commercial Bank for Foreign Trade of Vietnam"],
+  ["47","Vietinbank","Ngân hàng TMCP Công Thương Việt Nam","VietinBank","Vietnam Joint Stock Commercial Bank of Industry and Trade"],
+  ["48","BIDV","Ngân hàng Đầu tư và Phát triển Việt Nam","BIDV","Joint Stock Commercial Bank for Investment and Development of Vietnam"],
   ["49","ANZ","Ngân hàng TNHH một thành viên ANZ (Việt Nam)"],
   ["50","Deutsche","Ngân hàng Deutsche Bank Việt Nam"],
   ["51","Citibank","Ngân hàng Citibank Việt Nam"],
@@ -89,6 +89,10 @@ const banks=entries.map(([id,short,label,stored=short,international=""])=>({
   id,label,short,stored,international
 }));
 const byName=new Map(banks.flatMap(bank=>[bank.short,bank.label,bank.stored].map(name=>[normalized(name),bank] as const)));
+const byId=new Map(banks.map(bank=>[bank.id,bank]));
+export function attendanceBankById(id:string){
+  return byId.get(id);
+}
 export function attendanceBank(name?:string|null){
   return name?byName.get(normalized(name)):undefined;
 }
