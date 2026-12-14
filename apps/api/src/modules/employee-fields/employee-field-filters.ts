@@ -85,6 +85,8 @@ export function matchEmployeeFieldFilter(condition:Condition,spec:EmployeeFieldF
   });
  }
  if(spec.kind==="text"){
+  // A missing legal entity matches neither predicate in the Trial roster.
+  if(spec.ref==="builtin:legalEntity"&&!values.some(value=>value.trim()))return false;
   const term=ids[0].trim().toLocaleLowerCase("vi"),matches=(value:string)=>operator==="eq"||operator==="neq"?value.toLocaleLowerCase("vi")===term:value.toLocaleLowerCase("vi").includes(term);
   return operator==="neq"||operator==="notContains"?!values.some(matches):values.some(matches);
  }

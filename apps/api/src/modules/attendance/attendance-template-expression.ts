@@ -25,6 +25,10 @@ const list = (value: Value) => Array.isArray(value) ? value : [value];
 const text = (value: Value) => scalar(value).toString();
 const truth = (value: Value) => typeof value === "string" ? value.length > 0 : !decimal(value).isZero();
 function compare(left: PayrollScalar, right: PayrollScalar) {
+  // Trial 571 orders a blank monthly cell before a number. It is still
+  // text for arithmetic, so IFERROR can catch a missing amount.
+  if (left === "" && typeof right !== "string") return -1;
+  if (right === "" && typeof left !== "string") return 1;
   if (typeof left === "string" || typeof right === "string") {
     if (typeof left !== "string" || typeof right !== "string") throw new PayrollFormulaError("So sánh cần hai giá trị cùng kiểu.");
     return left.toLocaleUpperCase("vi").localeCompare(right.toLocaleUpperCase("vi"), "vi");

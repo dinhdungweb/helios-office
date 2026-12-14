@@ -1,0 +1,158 @@
+{
+  "active": true,
+  "definition": {
+    "name": "Dữ liệu chấm công theo tháng",
+    "type": "tableplus",
+    "hint": "Mỗi tháng nhập một dòng. Chỉ ghi số thực tế đã đối soát. Thẻ BHYT chỉ cần bốn ký tự cuối.",
+    "children": [
+      {
+        "name": "Tháng",
+        "english": {
+          "name": "MONTH"
+        },
+        "type": "monthyear",
+        "required": true
+      },
+      {
+        "name": "Nhóm lao động",
+        "english": {
+          "name": "LABOR_GROUP"
+        },
+        "type": "char"
+      },
+      {
+        "name": "Ngạch bậc lương",
+        "english": {
+          "name": "QUANTUM_TITLE"
+        },
+        "type": "char"
+      },
+      {
+        "name": "Số thẻ BHYT",
+        "english": {
+          "name": "PREMIUM_CARD"
+        },
+        "type": "char"
+      },
+      {
+        "name": "Địa chỉ Chi nhánh",
+        "english": {
+          "name": "BRANCH_ADDRESS"
+        },
+        "type": "char"
+      },
+      {
+        "name": "Địa chỉ công ty",
+        "english": {
+          "name": "COMPANY_ADDRESS"
+        },
+        "type": "char"
+      },
+      {
+        "name": "Tên quốc tế của ngân hàng",
+        "english": {
+          "name": "BANK_INTERNATIONAL_NAME"
+        },
+        "type": "char"
+      },
+      {
+        "name": "ID ngân hàng",
+        "english": {
+          "name": "BANK_ID"
+        },
+        "type": "char"
+      },
+      {
+        "name": "Mã ngân hàng",
+        "english": {
+          "name": "BANK_CODE"
+        },
+        "type": "char"
+      },
+      {
+        "name": "Hệ số lương (ngạch bậc)",
+        "english": {
+          "name": "SALARY_COEFFICIENT"
+        },
+        "type": "real"
+      },
+      {
+        "name": "Giờ làm việc/ngày theo vị trí",
+        "english": {
+          "name": "WORK_HOUR_DAY"
+        },
+        "type": "real"
+      },
+      {
+        "name": "Giờ làm việc/tuần theo vị trí",
+        "english": {
+          "name": "WORK_HOUR_WEEK"
+        },
+        "type": "real"
+      },
+      {
+        "name": "Doanh số kinh doanh",
+        "english": {
+          "name": "CRM_MONEY"
+        },
+        "type": "money"
+      },
+      {
+        "name": "Doanh số thực tế kinh doanh",
+        "english": {
+          "name": "INCOME_MONEY"
+        },
+        "type": "money"
+      },
+      {
+        "name": "Doanh số trước thuế thực tế kinh doanh",
+        "english": {
+          "name": "INCOME_BEFORE_VAT_MONEY"
+        },
+        "type": "money"
+      },
+      {
+        "name": "Hoa hồng kinh doanh",
+        "english": {
+          "name": "CRM_COMMISSION"
+        },
+        "type": "money"
+      },
+      {
+        "name": "Số hợp đồng kinh doanh",
+        "english": {
+          "name": "CRM_CONTRACT"
+        },
+        "type": "integer"
+      },
+      {
+        "name": "Số đơn hàng kinh doanh",
+        "english": {
+          "name": "CRM_PURCHASE"
+        },
+        "type": "integer"
+      },
+      {
+        "name": "Công nợ tài chính trong kỳ",
+        "english": {
+          "name": "ADVANCE_PERIOD_MONEY"
+        },
+        "type": "money"
+      },
+      {
+        "name": "Số tiền tạm ứng trong kỳ",
+        "english": {
+          "name": "FINANCE_ADVANCE_MONEY"
+        },
+        "type": "money"
+      },
+      {
+        "name": "Số tiền hoàn ứng trong kỳ",
+        "english": {
+          "name": "ADVANCE_CLEAR_MONEY"
+        },
+        "type": "money"
+      }
+    ]
+  }
+}

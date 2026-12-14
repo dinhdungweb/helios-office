@@ -384,7 +384,7 @@ export class AttendanceTemplateService {
       readsShiftMore(details.refs)?shiftMoreInputs(this.prisma,ids,from,to).then(rows=>shiftMoreRows(rows,from,to)):null,
       needsWorkplaces?this.prisma.employee.findMany({where:{AND:membership},select:{id:true}})
         .then(all=>workplaceInputs(this.prisma,all.map(e=>e.id),from,to)).then(workplaceHeadcounts):null,
-      loadProfileInputs(this.prisma,ids,profileKeys,from,to),
+      loadProfileInputs(this.prisma,ids,profileKeys,from,to,{month:query.month,pii:this.pii}),
       annualNeeded&&ids.length?furloughSettings(this.prisma):null,
       needsLeave&&ids.length?loadTimesheetLeave(this.prisma,ids,from,to,timezone,true,annualNeeded,details.leave):null,
       columns.includes("compensatoryUnits")||compensationNeeded?readOvertimePolicy(this.prisma):null,

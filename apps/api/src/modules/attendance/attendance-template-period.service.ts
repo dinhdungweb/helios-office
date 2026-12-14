@@ -96,7 +96,7 @@ export class AttendanceTemplatePeriodService{
     const planKeys=new Set(["SHIFT_TYPE","IS_SHIFT_TRANSFER"]);
     const usesPlan=inputs.some(row=>row.ranges.some(range=>planKeys.has(range.key)) ||
       Array.from(row.compiled.references).some(key=>planKeys.has(key)));
-    const sources={division:["STATE_ID","STATE_CODE","STATE_NAME"].some(k=>keys.has(k)),workplaces:keys.has("WORK_PLACE_ALL"),profileKeys:profileReferences(inputs),details:detailSources(inputs),usesPlan,inheritSplit:template.splitMode==="default",overtimeFrom:readsOvertimeLimits(inputs)?overtimeHistoryFrom(from,template):undefined,annual:furloughKeys.some(key=>keys.has(key)),automatic:keys.has("FULL_CHECKINOUT"),decisions:decisionKeys.filter(key=>keys.has(key)),salary:readsMonthKeys(inputs,salaryKeys)||templateSplitModes(template).some(mode=>mode==="allowance"||mode==="position_salary"),compensation:readsMonthKeys(inputs,compensationKeys)};
+    const sources={month:input.month,division:["STATE_ID","STATE_CODE","STATE_NAME"].some(k=>keys.has(k)),workplaces:keys.has("WORK_PLACE_ALL"),profileKeys:profileReferences(inputs),details:detailSources(inputs),usesPlan,inheritSplit:template.splitMode==="default",overtimeFrom:readsOvertimeLimits(inputs)?overtimeHistoryFrom(from,template):undefined,annual:furloughKeys.some(key=>keys.has(key)),automatic:keys.has("FULL_CHECKINOUT"),decisions:decisionKeys.filter(key=>keys.has(key)),salary:readsMonthKeys(inputs,salaryKeys)||templateSplitModes(template).some(mode=>mode==="allowance"||mode==="position_salary"),compensation:readsMonthKeys(inputs,compensationKeys)};
     if(input.action==="lock"){
       await this.assertNoPending(ids,from,to);
       frozenRevision=await this.revision(ids,from,to,sources);
@@ -144,7 +144,7 @@ export class AttendanceTemplatePeriodService{
     // fails closed; a valid job for unrelated staff must not block this template.
     if(jobs.some(job=>!Array.isArray(job.employeeIds)||job.employeeIds.some(id=>typeof id!=="string"||members.has(id))))throw new ConflictException("Còn tác vụ đang tính công trong kỳ. Chờ tính xong trước khi chốt.");
   }
-  private async revision(ids:string[],from:string,to:string,sources:{division?:boolean;workplaces?:boolean;profileKeys?:Set<string>;details?:ReturnType<typeof detailSources>;usesPlan?:boolean;inheritSplit?:boolean;salary:boolean;compensation:boolean;decisions?:string[];automatic?:boolean;annual?:boolean;overtimeFrom?:string},client:Prisma.TransactionClient=this.prisma){
+  private async revision(ids:string[],from:string,to:string,sources:{month:string;division?:boolean;workplaces?:boolean;profileKeys?:Set<string>;details?:ReturnType<typeof detailSources>;usesPlan?:boolean;inheritSplit?:boolean;salary:boolean;compensation:boolean;decisions?:string[];automatic?:boolean;annual?:boolean;overtimeFrom?:string},client:Prisma.TransactionClient=this.prisma){
     const days=await client.attendanceDay.aggregate({where:{employeeId:{in:ids},workDate:{gte:new Date(from),lte:new Date(to)}},_count:true,_max:{updatedAt:true}});
     // Check the same financial inputs before reading, after pagination and in the
     // serializable commit. Keep ciphertext in memory only, never in the audit log.
@@ -164,7 +164,7 @@ export class AttendanceTemplatePeriodService{
       })));
     }
     if(sources.profileKeys?.size){
-      const inputs=await loadProfileInputs(client,ids,sources.profileKeys,from,to);
+      const inputs=await loadProfileInputs(client,ids,sources.profileKeys,from,to,{month:sources.month,pii:this.pii});
       hash.update(JSON.stringify([...inputs]));
     }
     const detail=sources.details;

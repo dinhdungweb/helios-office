@@ -23,8 +23,8 @@ import type {EmployeeCustomValuesDto,EmployeeFieldReferenceQueryDto,EmployeeFiel
 import {customConditionRef,employeeFieldFilterMetadata,employeeFieldFilterSpecs,employeeFieldFilterValues,matchEmployeeFieldFilter,validEmployeeFieldFilter} from "./employee-field-filters";
 import type {TemplateFilterCondition} from "../attendance/attendance-template-filters";
 
-const definitionKey={table:"EmployeeField",column:"definition"};
-export const employeeCustomValueKey=(employeeId:string,fieldId:string)=>({table:"EmployeeCustomFieldValue",column:employeeId+"/"+fieldId});
+import {definitionKey,employeeCustomValueKey} from "./employee-field-keys";
+export {employeeCustomValueKey} from "./employee-field-keys";
 export type EmployeeFieldView=EmployeeFieldDefinition&{id:string;active:boolean;version:number;createdAt:string;updatedAt:string};
 
 @Injectable()

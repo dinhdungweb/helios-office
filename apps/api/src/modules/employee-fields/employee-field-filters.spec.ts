@@ -68,3 +68,13 @@ describe("registered custom field attendance filters",()=>{
   expect(validEmployeeFieldFilter(condition("contains",["2026"]),spec)).toBe(false);
  });
 });
+
+it("AT-26 excludes missing legal entities on both contains and notContains",()=>{
+ const ref="builtin:legalEntity";
+ const spec=employeeFieldFilterSpecs([{...view("char"),id:ref}])[0];
+ const match=(operator:string,values:string[])=>matchEmployeeFieldFilter({field:"customField",operator,ids:[ref,"qa"]},spec,values,"2026-12-14");
+ for(const op of ["contains","notContains"])expect(match(op,[])).toBe(false);
+ expect(match("contains",["QA Company"])).toBe(true);
+ expect(match("notContains",["QA Company"])).toBe(false);
+ expect(match("notContains",["Acme"])).toBe(true);
+});

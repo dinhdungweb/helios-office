@@ -1,9 +1,12 @@
+import {advanceInputs,monthInputLabels,monthInputReader} from "./attendance-template-month-inputs";
+import type {PiiCipherService} from "../../common/pii/pii-cipher.service";
 import type {Prisma} from "@prisma/client";
 import {monthReferences} from "./attendance-template-finance";
 import type {compileTemplateFormulas, TemplateValues} from "./attendance-template-formulas";
 import {templateHrFilterValues} from "./attendance-template-hr-filters";
 
 export const profileLabels = {
+  ...monthInputLabels,
   BANK_ACCOUNT_NAME:"Tên tài khoản ngân hàng", BANK_NAME:"Tên ngân hàng", BANK_BRANCH:"Chi nhánh ngân hàng",
   BANK_ACCOUNT:"Số tài khoản ngân hàng", JOB_TAX:"Mã số thuế cá nhân", PRIVATE_CODE:"CMT/Căn cước/Hộ chiếu", PREMIUM_NUMBER:"Số sổ BH",
   JOB_OUT_REASON:"Lý do nghỉ việc", GENDER:"Giới tính", EMAIL:"Email", BIRTHDAY:"Ngày sinh",
@@ -30,19 +33,22 @@ export function profileValues(keys:ReadonlySet<string>, data:unknown, reason?:st
   return Object.fromEntries(Object.entries(fields).filter(([key])=>keys.has(key)));
 }
 
-type Db=Pick<Prisma.TransactionClient,"employee"|"employeeTermination"|"employeeBankAccount"|"employeeIdentityDocument">;
+type Db=Pick<Prisma.TransactionClient,"employeeField"|"employee"|"employeeTermination"|"employeeBankAccount"|"employeeIdentityDocument">;
 const mask=(suffix?:string|null)=>suffix && !suffix.startsWith("pii:")?"•••• "+suffix.slice(-4):"";
 const accountHolder=(name:string)=>name.trim().normalize("NFD").replace(/\p{M}/gu,"").replace(/[đĐ]/g,"D").replace(/\s+/g," ").toUpperCase();
 
-export async function loadProfileInputs(db:Db,ids:string[],keys:ReadonlySet<string>,from:string,to:string) {
+export async function loadProfileInputs(db:Db,ids:string[],keys:ReadonlySet<string>,from:string,to:string, period?:{month:string;pii:PiiCipherService}) {
   const map=new Map<string,TemplateValues>();
   if(!ids.length||!keys.size)return map;
-  const bank=[...keys].some(key=>key.startsWith("BANK_"));
+  const bank=[...keys].some(key=>key.startsWith("BANK_")&&!Object.hasOwn(monthInputLabels,key));
+  const linked=[...keys].some(key=>advanceInputs.has(key));
+  const monthly=[...keys].some(key=>Object.hasOwn(monthInputLabels,key));
+  if(monthly&&!period)throw new Error("Thiếu kỳ đọc dữ liệu bảng công.");
   const profile=["GENDER","EMAIL","BIRTHDAY","MOBILE","NATIONALITY","COEFFICIENT","COST_CENTER"].some(key=>keys.has(key));
   const where={employeeId:{in:ids}};
-  const [employees,exits,banks,documents]=await Promise.all([
-    profile||keys.has("BANK_ACCOUNT_NAME")||keys.has("JOB_TAX")||keys.has("PREMIUM_NUMBER")?db.employee.findMany({
-      where:{id:{in:ids}},select:{id:true,profileData:profile,fullName:keys.has("BANK_ACCOUNT_NAME"),
+  const [employees,exits,banks,documents,readMonth]=await Promise.all([
+    linked||profile||keys.has("BANK_ACCOUNT_NAME")||keys.has("JOB_TAX")||keys.has("PREMIUM_NUMBER")?db.employee.findMany({
+      where:{id:{in:ids}},select:{id:true,...(linked?{userAccountId:true}:{}),profileData:profile,fullName:keys.has("BANK_ACCOUNT_NAME"),
         taxCodeLast4:keys.has("JOB_TAX"),socialInsuranceLast4:keys.has("PREMIUM_NUMBER")}
     }):[],
     keys.has("JOB_OUT_REASON")?db.employeeTermination.findMany({
@@ -57,7 +63,8 @@ export async function loadProfileInputs(db:Db,ids:string[],keys:ReadonlySet<stri
     keys.has("PRIVATE_CODE")?db.employeeIdentityDocument.findMany({
       where:{...where,kind:{in:["national_id","passport"]}},select:{employeeId:true,numberLast4:true},
       orderBy:[{kind:"asc"},{issuedDate:{sort:"desc",nulls:"last"}},{createdAt:"desc"},{id:"asc"}]
-    }):[]
+    }):[],
+    monthly&&period?monthInputReader(db,ids,keys,period.month,period.pii):null
   ]);
   const byId=new Map(employees.map(row=>[row.id,row]));
   const reasons=new Map(exits.map(row=>[row.employeeId,row.reason]));
@@ -74,6 +81,7 @@ export async function loadProfileInputs(db:Db,ids:string[],keys:ReadonlySet<stri
     if(keys.has("JOB_TAX"))values.JOB_TAX=mask(employee?.taxCodeLast4);
     if(keys.has("PREMIUM_NUMBER"))values.PREMIUM_NUMBER=mask(employee?.socialInsuranceLast4);
     if(keys.has("PRIVATE_CODE"))values.PRIVATE_CODE=mask(documentsById.get(id));
+    if(readMonth) Object.assign(values,readMonth(id,Boolean(employee?.userAccountId)));
     map.set(id,values);
   }
   return map;

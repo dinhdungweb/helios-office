@@ -1,3 +1,11 @@
+## 14/12/2026 — AT-26 và AT-27, đối chiếu 571 và 573
+
+Chrome Trial đã ngừng cả hai mẫu. Sửa Pháp nhân không chứa khi thiếu giá trị, 22 mã tháng có nguồn nhập từ bảng HR-35 và xét đúng kỳ trước. Kiểm tra API thật, điều kiện quyền, bản chốt và tab Tháng trên Chrome QA. Còn đối chứng dương, nguồn lương vị trí, quyền nhóm và đồng bộ tự động. Không bật cấu hình dữ liệu thật. Xem [báo cáo](test-reports/2026-12-14-at26-at27-trial573.md).
+
+## 14/12/2026 — AT-26 và AT-27, production dacc407
+
+Đã chuyển bản và kiểm tra lại trên Chrome lúc 17h23–17h24. Thử cờ tính phép ở Ca làm việc, bốn danh mục, 100 điều kiện và bảy tab từ khóa. 464 mã chung đúng thứ tự, 2.303/2.320 ô khớp. Đối chứng chữ ký số 83 = 74 + 9, đã dọn 84 hồ sơ giả trên QA. Không lưu bản thử production. Còn 22 mã tháng thiếu nguồn ngoài cấu hình riêng, chưa xác nhận dương trên Trial cho một số nguồn, bộ lọc lương vị trí, pháp nhân và quyền qua nhóm. Xem [kết quả chi tiết](test-reports/2026-12-14-at26-at27-trial571.md).
+
 ## 14/12/2026 — AT-27, nguồn IS_TIMECHANGE_LEAVE
 
 Trial có cờ riêng trên Ca làm việc, chọn được ngay cả khi không áp dụng giờ linh hoạt. Sửa nguồn đọc từ cấu hình ca. Chrome QA, API, lưu và kiểm tra bản chốt đã đạt. Đã đẩy e1028d4 và tiếp tục kiểm tra bản bổ sung. Xem [đối chiếu](test-reports/2026-12-14-at26-at27-trial571.md).
