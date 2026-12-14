@@ -1,3 +1,7 @@
+## 15/12/2026 — AT-26 và AT-27, production 13e2cf9
+
+Đã chuyển bản, một lần 502, sau đó 3 lượt ổn định tới 03:23. API chứng từ 404 → 401 khi chưa đăng nhập. Chrome production yêu cầu đăng nhập lại. Chrome QA cổng 3288 kiểm tra 6 ô DS1423 và 22 ô trước/sau mở chốt. Trial đã ngừng 578, gỡ quyền. Đối chứng một dòng với giám sát trực tiếp và không thấy bảng với bốn phạm vi không khớp. Chưa kiểm chứng trường hợp dương qua nhóm cô lập, salary_real > 0 trên Trial trả 0 hồ sơ, hai phiếu thử chưa gửi duyệt. Không mở lại BASIC. [Bằng chứng và giới hạn](test-reports/2026-12-15-at26-at27-trial578.md).
+
 ## 15/12/2026 — AT-26 và AT-27, Trial 578
 
 Chrome kiểm tra lưu và khôi phục bốn lựa chọn giám sát, hai cột lương, tạo doanh số DS1423 và đo 12 ô trước, sau trên Trial và Helios QA. API QA kiểm tra 11 chỉ tiêu, chốt, mở chốt, chống ghi lặp. Còn kiểm chứng quyền nhóm thực, lọc lương dương và chứng từ cần duyệt trên Trial. [Kết quả, giới hạn và cấu hình](test-reports/2026-12-15-at26-at27-trial578.md).
