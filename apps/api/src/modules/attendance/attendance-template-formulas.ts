@@ -1,3 +1,4 @@
+import {profileLabels} from "./attendance-template-profile";
 import {isGpsKey} from "./attendance-template-detail";
 import {isSalaryKey} from "./attendance-template-finance";
 import {TEMPLATE_OT_KINDS} from "./attendance-template-calculated-core";
@@ -38,7 +39,7 @@ export function compileTemplateFormulas(input: unknown): Compiled[] {
     if (ids.has(id)) throw new BadRequestException(`Trùng từ khóa ${id}.`);
     ids.add(id);
     if (row.kind === "formula" && (!ATTENDANCE_FORMULA_TARGETS.some(target => target.key === row.key && target.scopes.includes(row.scope)) || row.result !== "number")) throw new BadRequestException("Chọn đại lượng tính công dạng số có sẵn.");
-    if (row.key.startsWith("RANGE_") || row.kind !== "formula" && (sourceKeys(row.scope).includes(row.key) || outputs.includes(row.key) || dynamicKey(row.scope, row.key))) throw new BadRequestException(`Từ khóa ${row.key} đã được hệ thống sử dụng.`);
+    if (row.key.startsWith("RANGE_") || row.kind !== "formula" && ((sourceKeys(row.scope).includes(row.key) && !(row.scope==="MONTH"&&Object.hasOwn(profileLabels,row.key))) || outputs.includes(row.key) || dynamicKey(row.scope, row.key))) throw new BadRequestException(`Từ khóa ${row.key} đã được hệ thống sử dụng.`);
   }
   const compiled = rows.map(row => {
     try {
@@ -175,6 +176,10 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
     // still surface missing dependencies instead of silently substituting 0.
     if(scope==="MONTH"){
       const row=rowMap.get("MONTH!"+key);
+      // Trial 570 displays direct profile fields even in a numeric column.
+      const direct=row?.expression.trim().toUpperCase().match(/^=?\s*(?:MONTH!)?([A-Z_]+)$/)?.[1];
+      if(direct&&direct!=="COEFFICIENT"&&Object.hasOwn(profileLabels,direct)&&!rowMap.has("MONTH!"+direct)
+        &&Object.hasOwn(monthInputs,direct)&&!(row?.kind==="constant"&&templateConstantIsLiteral(row.expression)))return monthInputs[direct];
       // Trial 560 preserves an ISO allowance date in either display type.
       // Only direct references qualify. Expressions still use typed evaluation.
       const dateKey=row?.expression.trim().toUpperCase().match(/^=?\s*(?:MONTH!)?(ALLOW_CHANGE_[A-Z0-9_]+|CONTRACT_(?:TITLE|DURATION|HOUR|DATE_START|DATE_FINISH|WORK_TYPE)|DATE_JOIN|DATE_REAL|JOB_DATE_OUT|RELDATE_JOIN|DATE_END_PROBATION|DEPARTMENT_MAIN)$/)?.[1];

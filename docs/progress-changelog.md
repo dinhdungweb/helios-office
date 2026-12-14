@@ -1,3 +1,11 @@
+## 14/12/2026 — AT-26 và AT-27, mẫu 570
+
+Trial đã tính xong hai lượt và ngừng mẫu. Bổ sung tám từ khóa hồ sơ, bảo vệ truy cập và bản chốt. Đã thử API QA và đối chiếu 189 mã tháng chung trên Chrome. Còn 35 mã tháng và bốn mã ca ngoài cấu hình riêng, chưa đối chứng đủ điều kiện lương, pháp nhân, chữ ký và quyền nhóm. Xem [báo cáo](test-reports/2026-12-14-at26-at27-trial569.md).
+
+## 14/12/2026 — AT-26 và AT-27, production 8f8cde7
+
+Đã phát hành và kiểm tra dịch vụ lúc 14h54. Một lần 502, sau đó ba lượt ổn định, hai tệp CSS trùng khớp. CI bản sạch đạt, GitHub Actions bị khóa thanh toán. Đã đăng nhập và đối chiếu 439 mã chung trên bảy tab Từ khóa, tám toán tử và hai đầu khoảng Lương vị trí. Hủy bỏ, danh sách production vẫn trống. Mẫu Trial 569 đã ngừng. Phạm vi chưa khớp ghi trong [báo cáo 569](test-reports/2026-12-14-at26-at27-trial569.md).
+
 ## 14/12/2026 — AT-26 và AT-27, mẫu 569
 
 Đã ngừng mẫu QA trên Trial. Cùng hồ sơ Chrome kiểm tra bộ lọc lương, bảy tab từ khóa, khớp thứ tự 439 mã chung. Đối chiếu API QA khi mở, chốt và mở lại. 42 giờ làm thêm có 12 bản ghi trên 11 ngày. Còn khác kết quả lọc lương, quyền cần đối chứng và nguồn ca, tháng. Giữ partial theo [báo cáo 569](test-reports/2026-12-14-at26-at27-trial569.md).

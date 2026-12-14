@@ -1,3 +1,4 @@
+import {loadProfileInputs,profileReferences} from "./attendance-template-profile";
 import {beforeHire,carriedOvertime,clockDetails,detailSources,gpsKey,loadDetails,netPunchGaps,overtimeDetails} from "./attendance-template-detail";
 import {overtimeHistoryFrom,overtimeLedger,paidParts,readsOvertimeLimits} from "./attendance-template-overtime-limits";
 import {furloughKeys,furloughSettings,furloughValues} from "./attendance-template-furlough";
@@ -156,6 +157,9 @@ export class AttendanceTemplateService {
     const formulaRows=compileTemplateFormulas(input.formulaRows);
     if(requiresProtectedReport(formulaRows)&&!await canReadSalaryFieldFilters(this.scopes,user))
       throw new ForbiddenException("Công thức có dữ liệu hạn chế cần quyền xem lương toàn công ty.");
+    const readsProfile=profileReferences(formulaRows).size>0;
+    if(readsProfile&&!await canReadEmployeeCustomFields(this.scopes,user))
+      throw new ForbiddenException("Công thức hồ sơ cần quyền xem nhân sự và dữ liệu nhạy cảm toàn công ty.");
     const standardRules=validateTemplateStandards(input.standardRules);
     const splitModes=templateSplitModes(input);
     const {scope,people,formulaKeywords,catalogs,filterFields,viewerGroups}=await this.options(user);
@@ -204,7 +208,7 @@ export class AttendanceTemplateService {
       return !condition.ids.every(id=>people.some(person=>{const value=person.filterValues[field];return Array.isArray(value)?value.includes(id):value===id;}));
     })))throw new BadRequestException("Nhóm điều kiện không hợp lệ.");
     if(standardRules.some(rule=>!allowed("department",rule.departmentIds)||!allowed("position",rule.positionIds)))throw new BadRequestException("Đối tượng công chuẩn không hợp lệ.");
-    return {...input,literalCells:true,customFilters:input.subjectMode==="criteria"&&usesEmployeeFieldFilters(criteriaGroups),hrFilters:input.subjectMode==="criteria"&&usesTemplateHrFilters(criteriaGroups),description:cleanTemplateNote(input.description),reportNote:cleanTemplateNote(input.reportNote),name,effectiveFrom,effectiveTo,splitMode:splitModes[0]??(input.splitMode==="default"?"default":"none"),splitModes,criteriaGroups:(input.subjectMode==="criteria"?criteriaGroups:[]) as Prisma.InputJsonValue,employeeIds:input.subjectMode==="list"?[...new Set(input.employeeIds)]:[],departmentIds:input.subjectMode==="criteria"?[...new Set(input.departmentIds)]:[],positionIds:input.subjectMode==="criteria"?[...new Set(input.positionIds)]:[],jobTitleIds:input.subjectMode==="criteria"?[...new Set(input.jobTitleIds)]:[],viewerIds,viewerRules:viewerRules as Prisma.InputJsonValue,displayColumns:[...new Set(input.displayColumns??[])],includeSecondary:input.includeSecondary??false,calculationFrom:input.calculationFrom??null,formulaRows:(input.formulaRows??[]).map(row=>({...row})) as Prisma.InputJsonValue,standardRules:standardRules.map(rule=>({...rule})) as Prisma.InputJsonValue};
+    return {...input,literalCells:true,customFilters:readsProfile||input.subjectMode==="criteria"&&usesEmployeeFieldFilters(criteriaGroups),hrFilters:input.subjectMode==="criteria"&&usesTemplateHrFilters(criteriaGroups),description:cleanTemplateNote(input.description),reportNote:cleanTemplateNote(input.reportNote),name,effectiveFrom,effectiveTo,splitMode:splitModes[0]??(input.splitMode==="default"?"default":"none"),splitModes,criteriaGroups:(input.subjectMode==="criteria"?criteriaGroups:[]) as Prisma.InputJsonValue,employeeIds:input.subjectMode==="list"?[...new Set(input.employeeIds)]:[],departmentIds:input.subjectMode==="criteria"?[...new Set(input.departmentIds)]:[],positionIds:input.subjectMode==="criteria"?[...new Set(input.positionIds)]:[],jobTitleIds:input.subjectMode==="criteria"?[...new Set(input.jobTitleIds)]:[],viewerIds,viewerRules:viewerRules as Prisma.InputJsonValue,displayColumns:[...new Set(input.displayColumns??[])],includeSecondary:input.includeSecondary??false,calculationFrom:input.calculationFrom??null,formulaRows:(input.formulaRows??[]).map(row=>({...row})) as Prisma.InputJsonValue,standardRules:standardRules.map(rule=>({...rule})) as Prisma.InputJsonValue};
   }
   private auditData(user:AuthenticatedUser,action:string,id:string,before:unknown,after:unknown) {
     const json=(value:unknown)=>value==null?Prisma.DbNull:JSON.parse(JSON.stringify(redactEmployeeFilterCriteria(value))) as Prisma.InputJsonValue;
@@ -349,7 +353,10 @@ export class AttendanceTemplateService {
     const fields=missionFields(formulas);
     const details=detailSources(formulas);
     const salaryNeeded=readsMonthKeys(formulas,salaryKeys), compensationNeeded=readsMonthKeys(formulas,compensationKeys);
-    if((salaryNeeded||fields.size>0)&&!personal&&!await canReadSalaryFieldFilters(this.scopes,user))throw new ForbiddenException("Không có quyền xem lương.");
+    const profileKeys=profileReferences(formulas);
+    if(profileKeys.size&&!personal&&!await canReadEmployeeCustomFields(this.scopes,user))
+      throw new ForbiddenException("Không có quyền đọc dữ liệu hồ sơ nhân sự.");
+    if((salaryNeeded||fields.size>0||profileKeys.size>0)&&!personal&&!await canReadSalaryFieldFilters(this.scopes,user))throw new ForbiddenException("Không có quyền xem lương.");
     const extraScopes=new Set(formulas.flatMap(row=>[row.scope,...row.ranges.map(range=>range.scope)]).filter(scope=>(EXTRA_TEMPLATE_SCOPES as readonly string[]).includes(scope)));
     // Even an empty formula grid shows approved trips and includes their
     // built-in credits. No financial fields are requested by default.
@@ -367,7 +374,8 @@ export class AttendanceTemplateService {
     const hasOvertime=results.some(row=>row.overtimeMinutes>0);
     const needsLeave=hasOvertime||columns.includes("daysOff")||columns.includes("dates")||columns.includes("annualLeaveUnits")||columns.includes("compensatoryUnits")||formulas.length>0;
     const annualNeeded=furloughKeys.some(key=>monthKeys.has(key));
-    const [annualConfig,leave,compPolicy,contracts]=await Promise.all([
+    const [profiles,annualConfig,leave,compPolicy,contracts]=await Promise.all([
+      loadProfileInputs(this.prisma,ids,profileKeys,from,to),
       annualNeeded&&ids.length?furloughSettings(this.prisma):null,
       needsLeave&&ids.length?loadTimesheetLeave(this.prisma,ids,from,to,timezone,true,annualNeeded,details.leave):null,
       columns.includes("compensatoryUnits")||compensationNeeded?readOvertimePolicy(this.prisma):null,
@@ -508,7 +516,7 @@ export class AttendanceTemplateService {
           gapsEnabled?netPunchGaps(detail.gaps.get(employee.id)??[],detail.excluded.get(employee.id)??[],
             source.scheduledEnd?.getTime(),shifts.get(source.shiftId??"")?.punchWindowAfterMinutes??policy?.punchWindowAfterMinutes):null);
         return {date,values,source:enriched};
-      }),dates,{shift:shiftFormula,overtime:overtimeFormula},{...orgValues,
+      }),dates,{shift:shiftFormula,overtime:overtimeFormula},{...orgValues, ...profiles.get(employee.id),
         ...ledger?.period(segment?.from??from,segment?.to??to),
         SHIFT_CODE:[...new Set(scheduled.map(id=>shifts.get(id)?.code).filter(Boolean))].join(", "),
         ...(salaryNeeded?salaryMonth(employeePay,segment?.to??to,this.pii,monthKeys,segment?.from??from):{}),

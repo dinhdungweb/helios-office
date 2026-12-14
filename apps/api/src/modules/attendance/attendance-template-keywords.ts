@@ -1,3 +1,4 @@
+import {profileLabels} from "./attendance-template-profile";
 import {limitKeywords} from "./attendance-template-limit-keywords";
 export const ATTENDANCE_FORMULA_TABLES = ["SHIFTS", "DATES", "OVERTIMES", "MEETINGS", "MISSIONS", "CHECKINOUTS", "MONTH"] as const;
 export type AttendanceFormulaTable = typeof ATTENDANCE_FORMULA_TABLES[number];
@@ -98,6 +99,7 @@ export const ATTENDANCE_KEYWORDS: AttendanceKeyword[] = [
   sums("SALARY_ALLOW","Lương phụ cấp",["MONTH"]),
   sums("SALARY_ALLOW_TAX","Lương phụ cấp tính thuế",["MONTH"]),
   sums("SALARY_ALLOW_NO_TAX","Lương phụ cấp không tính thuế",["MONTH"]),
+  ...Object.entries(profileLabels).map(([key,label])=>sums(key,label,["MONTH"])),
   sums("DATE_CHANGE_SALARY","Ngày tăng lương",["MONTH"]),
   sums("SALARY_TYPE_CB","Lương cơ bản gross",["MONTH"]),
   sums("SALARY_TYPE_NET","Lương cơ bản net",["MONTH"]),
