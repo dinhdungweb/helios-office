@@ -1,10 +1,14 @@
+## 14/12/2026 — AT-26, AT-27, hậu kiểm ee4ce4e
+
+Production đã đổi bản lúc 10h28. Sau một lần 502 đã qua ba lượt kiểm tra. Chrome cùng hồ sơ Trial đã kiểm tra Sửa phòng ban, bộ chọn giám sát, phạm vi trống và bảy bảng từ khóa. Hủy các bản nháp, không ghi dữ liệu thật. Trong 405 mã chung còn 52 ô khác, trước đó 342. BASIC 13155 đã khóa, mẫu 561 và 562 ngừng áp dụng. Không kích hoạt lại hoặc cấp thêm quyền để thử khi chưa xác định phạm vi và phí. Còn đối chứng nhóm, vị trí tương đối của giám sát, pháp nhân, lương vị trí, ký số, chốt công tác, nhiều ca, qua đêm, tách kỳ và nguồn ngoài chấm công. Xem [chi tiết đối chiếu](test-reports/2026-12-14-at26-at27-trial562.md).
+
 ## 14/12/2026 — AT-26, bộ chọn người giám sát
 
 Đã so Chrome Trial với Helios QA, thêm duyệt theo phòng, tab nhóm, bộ lọc nhân sự và vị trí. Đã thử tách quyền tìm kiếm và xóa hết, dữ liệu biểu mẫu, chuyển tab và kích thước. Còn đối chứng vị trí tương đối của giám sát và quyền từng nhóm. [Báo cáo](test-reports/2026-12-14-at26-at27-trial562.md).
 
 ## 14/12/2026 — AT-26 và AT-27, tổng công công tác
 
-QA giám sát trống, phòng ban, tất cả qua chốt đạt 0/2/3 với quyền đọc đủ. Trial 561 và QA tháng 12 khớp 50 giờ và 6.25 công khi gộp công tác với làm thêm. Đã thử chặn chốt khi đơn thay đổi. Chrome đã đối chiếu 405 dòng từ khóa chung trước sửa, cập nhật 150 dòng. Cần hậu kiểm Sửa phòng ban và từ khóa sau phát hành. Cả hai item còn partial, xem [kết quả và giới hạn](test-reports/2026-12-14-at26-at27-trial562.md).
+QA giám sát trống, phòng ban, tất cả qua chốt đạt 0/2/3 với quyền đọc đủ. Trial 561 và QA tháng 12 khớp 50 giờ và 6.25 công khi gộp công tác với làm thêm. Đã thử chặn chốt khi đơn thay đổi. Chrome đã đối chiếu 405 dòng từ khóa chung trước sửa, cập nhật 150 dòng. Cả hai item còn partial, xem [kết quả và giới hạn](test-reports/2026-12-14-at26-at27-trial562.md).
 
 ## 14/12/2026 — AT-26, AT-27 và HR-09
 
