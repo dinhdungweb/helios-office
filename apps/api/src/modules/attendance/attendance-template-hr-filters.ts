@@ -56,11 +56,19 @@ export async function canReadTemplateHrFilters(scopes:DataScopeService,user:Auth
  if(!user.account?.id)return false;
  return (await scopes.grantsFor(user.account.id,EMPLOYEE_DIRECTORY_KEYS)).some(grant=>grant.scope==="company");
 }
+export const fixedHrOptions:Record<string,Record<string,string>>={
+ hrGender:{female:"Nữ",male:"Nam",other:"Khác"},
+ hrMaritalStatus:{single:"Độc thân",married:"Kết hôn",divorced:"Ly hôn"},
+ hrMilitaryStatus:{completed:"Đã đi",pending:"Chưa đi",exempted:"Không phải đi"},
+ hrGeneralEducation:Object.fromEntries(Array.from({length:12},(_,i)=>[`${i+1}/12`,`${i+1}/12`])),
+ hrHighestEducation:{college:"Cao đẳng",intermediate:"Trung cấp",elementary:"Sơ cấp",other:"Khác",university:"Đại học",
+  "vocational-intermediate":"Trung cấp nghề","vocational-college":"Cao đẳng nghề","high-school":"Trung học phổ thông",
+  professional:"Trung cấp chuyên nghiệp","vocational-elementary":"Sơ cấp nghề","secondary":"Trung học cơ sở",
+  certificate:"Chứng chỉ hành nghề",specialist1:"Chuyên Khoa 1",specialist2:"Chuyên khoa 2",master:"Thạc sĩ"}
+};
 const labels:Record<string,Record<string,string>>={
- hrGender:{female:"Nữ",male:"Nam",other:"Khác"},hrMilitaryStatus:{completed:"Đã hoàn thành",exempted:"Miễn nghĩa vụ"},
- hrMaritalStatus:{single:"Độc thân",married:"Kết hôn"},
- hrGeneralEducation:{"high-school":"Phổ thông",college:"Cao đẳng",university:"Đại học",master:"Thạc sĩ"},
- hrHighestEducation:{"high-school":"Phổ thông",college:"Cao đẳng",university:"Đại học",master:"Thạc sĩ"},
+ ...fixedHrOptions,
+ hrGeneralEducation:{...fixedHrOptions.hrGeneralEducation,"high-school":"Phổ thông",college:"Cao đẳng",university:"Đại học",master:"Thạc sĩ"},
  hrEthnicity:{kinh:"Kinh"},hrMinimumWageRegion:{"region-1":"Vùng I","region-2":"Vùng II","region-3":"Vùng III","region-4":"Vùng IV"}
 };
 export function templateHrFilterValues(profile:unknown,context?:{today:string;startDate:string|null}){

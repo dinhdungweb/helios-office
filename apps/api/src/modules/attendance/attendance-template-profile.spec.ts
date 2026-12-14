@@ -1,8 +1,8 @@
 import {compileTemplateFormulas,evaluateTemplateFormulas} from "./attendance-template-formulas";
-import {loadProfileInputs,profileLabels,profileReferences,profileValues} from "./attendance-template-profile";
+import {loadProfileInputs,profileReferences,profileValues} from "./attendance-template-profile";
 import {requiresProtectedReport} from "./attendance-template-protected";
 
-const keys=new Set(Object.keys(profileLabels));
+const keys=new Set(["JOB_OUT_REASON","GENDER","EMAIL","BIRTHDAY","MOBILE","NATIONALITY","COEFFICIENT","COST_CENTER"]);
 const row=(expression:string,key="TEST",scope="MONTH")=>({
   scope,key,label:key,expression,result:"number",kind:"column",personal:false,company:true,description:""
 });

@@ -4,6 +4,8 @@ import type {compileTemplateFormulas, TemplateValues} from "./attendance-templat
 import {templateHrFilterValues} from "./attendance-template-hr-filters";
 
 export const profileLabels = {
+  BANK_ACCOUNT_NAME:"Tên tài khoản ngân hàng", BANK_NAME:"Tên ngân hàng", BANK_BRANCH:"Chi nhánh ngân hàng",
+  BANK_ACCOUNT:"Số tài khoản ngân hàng", JOB_TAX:"Mã số thuế cá nhân", PRIVATE_CODE:"CMT/Căn cước/Hộ chiếu", PREMIUM_NUMBER:"Số sổ BH",
   JOB_OUT_REASON:"Lý do nghỉ việc", GENDER:"Giới tính", EMAIL:"Email", BIRTHDAY:"Ngày sinh",
   MOBILE:"Số điện thoại", NATIONALITY:"Quốc tịch", COEFFICIENT:"Hệ số tay nghề", COST_CENTER:"Mã đồng bộ"
 };
@@ -28,21 +30,51 @@ export function profileValues(keys:ReadonlySet<string>, data:unknown, reason?:st
   return Object.fromEntries(Object.entries(fields).filter(([key])=>keys.has(key)));
 }
 
-type Db=Pick<Prisma.TransactionClient,"employee"|"employeeTermination">;
+type Db=Pick<Prisma.TransactionClient,"employee"|"employeeTermination"|"employeeBankAccount"|"employeeIdentityDocument">;
+const mask=(suffix?:string|null)=>suffix && !suffix.startsWith("pii:")?"•••• "+suffix.slice(-4):"";
+const accountHolder=(name:string)=>name.trim().normalize("NFD").replace(/\p{M}/gu,"").replace(/[đĐ]/g,"D").replace(/\s+/g," ").toUpperCase();
+
 export async function loadProfileInputs(db:Db,ids:string[],keys:ReadonlySet<string>,from:string,to:string) {
   const map=new Map<string,TemplateValues>();
   if(!ids.length||!keys.size)return map;
-  const [employees,exits]=await Promise.all([
-    [...keys].some(key=>key!=="JOB_OUT_REASON")?db.employee.findMany({
-      where:{id:{in:ids}},select:{id:true,profileData:true}
+  const bank=[...keys].some(key=>key.startsWith("BANK_"));
+  const profile=["GENDER","EMAIL","BIRTHDAY","MOBILE","NATIONALITY","COEFFICIENT","COST_CENTER"].some(key=>keys.has(key));
+  const where={employeeId:{in:ids}};
+  const [employees,exits,banks,documents]=await Promise.all([
+    profile||keys.has("BANK_ACCOUNT_NAME")||keys.has("JOB_TAX")||keys.has("PREMIUM_NUMBER")?db.employee.findMany({
+      where:{id:{in:ids}},select:{id:true,profileData:profile,fullName:keys.has("BANK_ACCOUNT_NAME"),
+        taxCodeLast4:keys.has("JOB_TAX"),socialInsuranceLast4:keys.has("PREMIUM_NUMBER")}
     }):[],
     keys.has("JOB_OUT_REASON")?db.employeeTermination.findMany({
-      where:{employeeId:{in:ids},cancelledAt:null,completedAt:{not:null},lastWorkingDate:{gte:new Date(from),lte:new Date(to)}},
+      where:{...where,cancelledAt:null,completedAt:{not:null},lastWorkingDate:{gte:new Date(from),lte:new Date(to)}},
       select:{employeeId:true,reason:true},orderBy:[{lastWorkingDate:"asc"},{id:"asc"}]
+    }):[],
+    bank?db.employeeBankAccount.findMany({
+      where,select:{employeeId:true,accountName:keys.has("BANK_ACCOUNT_NAME"),bankName:keys.has("BANK_NAME"),
+        bankBranch:keys.has("BANK_BRANCH"),accountNumberLast4:keys.has("BANK_ACCOUNT")},
+      orderBy:[{isPrimary:"desc"},{createdAt:"asc"},{id:"asc"}]
+    }):[],
+    keys.has("PRIVATE_CODE")?db.employeeIdentityDocument.findMany({
+      where:{...where,kind:{in:["national_id","passport"]}},select:{employeeId:true,numberLast4:true},
+      orderBy:[{kind:"asc"},{issuedDate:{sort:"desc",nulls:"last"}},{createdAt:"desc"},{id:"asc"}]
     }):[]
   ]);
-  const byId=new Map(employees.map(row=>[row.id,row.profileData]));
+  const byId=new Map(employees.map(row=>[row.id,row]));
   const reasons=new Map(exits.map(row=>[row.employeeId,row.reason]));
-  for(const id of [...ids].sort())map.set(id,profileValues(keys,byId.get(id),reasons.get(id)));
+  // Prefer the primary account and the latest national ID over a passport.
+  const accounts=new Map([...banks].reverse().map(row=>[row.employeeId,row]));
+  const documentsById=new Map([...documents].reverse().map(row=>[row.employeeId,row.numberLast4]));
+  for(const id of [...ids].sort()){
+    const employee=byId.get(id),account=accounts.get(id);
+    const values=profileValues(keys,employee?.profileData,reasons.get(id));
+    if(keys.has("BANK_ACCOUNT_NAME"))values.BANK_ACCOUNT_NAME=account?.accountName?.trim()||accountHolder(employee?.fullName??"");
+    if(keys.has("BANK_NAME"))values.BANK_NAME=account?.bankName??"";
+    if(keys.has("BANK_BRANCH"))values.BANK_BRANCH=account?.bankBranch??"";
+    if(keys.has("BANK_ACCOUNT"))values.BANK_ACCOUNT=mask(account?.accountNumberLast4);
+    if(keys.has("JOB_TAX"))values.JOB_TAX=mask(employee?.taxCodeLast4);
+    if(keys.has("PREMIUM_NUMBER"))values.PREMIUM_NUMBER=mask(employee?.socialInsuranceLast4);
+    if(keys.has("PRIVATE_CODE"))values.PRIVATE_CODE=mask(documentsById.get(id));
+    map.set(id,values);
+  }
   return map;
 }

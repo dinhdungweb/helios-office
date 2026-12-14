@@ -391,3 +391,16 @@ it("AT-26 accepts all three gender options before a matching profile exists and 
   await expect(save(["male","unknown"])).rejects.toThrow("Nhóm điều kiện không hợp lệ");
   expect(create).toHaveBeenCalledTimes(1);
 });
+it.each([
+ ["hrMaritalStatus",["single","married","divorced"]],["hrMilitaryStatus",["completed","pending","exempted"]],
+ ["hrGeneralEducation",["1/12","12/12"]],["hrHighestEducation",["university","master","vocational-college"]]
+] as const)("AT-26 validates %s without requiring an existing employee",async(field,values)=>{
+  const {service,prisma,scopes}=setup();scopes.resolve.mockResolvedValue({level:"company"});
+  scopes.grantsFor.mockResolvedValue([{key:"employees.department.manage",scope:"company"}] as never);
+  const create=jest.fn().mockResolvedValue(fixture);prisma.$transaction.mockImplementation(async fn=>fn({...prisma,attendanceTemplate:{create},auditLog:{create:jest.fn()}}));
+  const input={name:"QA",active:true,fromDay:1,toDay:31,endNextMonth:false,effectiveFrom:"2026-12-01",subjectMode:"criteria",matchMode:"and",employeeIds:[],departmentIds:[],positionIds:[],jobTitleIds:[],viewerIds:[],mealShiftFormula:"0",mealOvertimeFormula:"0",description:""};
+  const save=(ids:readonly string[])=>service.create(user,{...input,criteriaGroups:[{conditions:[{field,operator:"in",ids}]}]} as never);
+  await save(values);
+  await expect(save([...values,"unknown"])).rejects.toThrow("Nhóm điều kiện không hợp lệ");
+  expect(create).toHaveBeenCalledTimes(1);
+});

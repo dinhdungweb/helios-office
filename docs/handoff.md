@@ -1,3 +1,11 @@
+## 14/12/2026 — AT-26 và AT-27, Trial 571 và 572
+
+Đã ngừng hai mẫu sau khi đối chiếu Chrome. Thêm bốn danh mục lọc, 13 mã tháng và bốn mã ca. QA đã thử 13 nguồn trước và sau chốt, khớp sáu công thức đơn tăng ca, kiểm tra lại khi hủy đơn. Còn 22 mã tháng ngoài cấu hình riêng, đối chứng lương vị trí, chữ ký số, pháp nhân và quyền nhóm. Xem [kết quả và giới hạn](test-reports/2026-12-14-at26-at27-trial571.md).
+
+## 14/12/2026 — AT-26 và AT-27, production d0a0a2f
+
+Đã phát hành cả hai thay đổi và kiểm tra trên cùng hồ sơ Chrome lúc 15h49. Danh sách → Giới tính chọn được cả ba giá trị. Bảy tab có 447 mã chung đúng thứ tự, khớp 2.227/2.235 ô với Trial 570. Đã hủy bản nháp, danh sách vẫn trống. Chưa đóng hai mục. Còn nguồn Lương vị trí, quyền nhóm, chữ ký số, pháp nhân, bốn mã ca và 35 mã tháng ngoài cấu hình riêng. Xem [báo cáo](test-reports/2026-12-14-at26-at27-trial569.md).
+
 ## 14/12/2026 — AT-26, điều kiện Giới tính
 
 Trên Chrome, Trial hiển thị Chọn nhiều với Nữ, Nam, Khác. Helios production trước sửa chỉ hiện Nữ. Đã sửa danh mục và kiểm tra API khi lưu bộ lọc. Trong Helios QA, chọn Nam, Khác, Nữ rồi Escape giữ cả ba thẻ và hiển thị đủ ba hồ sơ Nữ. Xem [báo cáo 569 và 570](test-reports/2026-12-14-at26-at27-trial569.md).

@@ -23,7 +23,7 @@ export function detailSources(rows:Rows){
     carry:refs.has("DATES!HOUR_OVERTIME_NIGHT")||refs.has("DATES!HOUR_OVERTIME_LIGHT"),
     overtime:["REASON","NOTE","GPS_LOCATION"].some(key=>refs.has("OVERTIMES!"+key)),
     dependents:refs.has("MONTH!NUMBER_DEPENDENT"),
-    leave:[...refs].some(key=>/^(DATES!(CHECK_LEAVE_|LEAVE_TIME)|SHIFTS!LEAVE_(DATA|WORKHOUR_NIGHT))/.test(key))
+    leave:[...refs].some(key=>/^(DATES!(CHECK_LEAVE_|LEAVE_TIME)|SHIFTS!(IS_TIMECHANGE_LEAVE|LEAVE_(DATA|WORKHOUR_NIGHT)))/.test(key))
   };
 }
 type Sources=ReturnType<typeof detailSources>;

@@ -1,3 +1,5 @@
+import {shiftMoreLabels} from "./attendance-template-shiftmore";
+import {monthSourceLabels} from "./attendance-template-month-sources";
 import {profileLabels} from "./attendance-template-profile";
 import {limitKeywords} from "./attendance-template-limit-keywords";
 export const ATTENDANCE_FORMULA_TABLES = ["SHIFTS", "DATES", "OVERTIMES", "MEETINGS", "MISSIONS", "CHECKINOUTS", "MONTH"] as const;
@@ -20,6 +22,7 @@ const observedAttendanceKeywords:AttendanceKeyword[]=[
  sums("WORKHOUR_NB","Số giờ tính nghỉ bù",["SHIFTS","OVERTIMES"]),
  sums("CAL_WORKHOUR_NB","Giờ làm bù thực tính",["SHIFTS","OVERTIMES"],{SHIFTS:"WORKHOUR_NB",OVERTIMES:"WORKHOUR_NB"}),
  sums("ASSIGN_ID","ID phân ca",["SHIFTS"]),
+ ...Object.entries(shiftMoreLabels).map(([key,label])=>sums(key,label,["SHIFTS"])),
  sums("SHIFT_TYPE","Loại ca được phân (Hành chính - Ca kíp)",["SHIFTS"]),
  sums("IS_SHIFT_TRANSFER","Ngày đi làm lưu động",["DATES"]),
  sums("NO_CHECKINOUT_NUMBER","Số lần quên chốt",["SHIFTS"],{SHIFTS:"NO_CHECKINOUT"}),
@@ -99,7 +102,7 @@ export const ATTENDANCE_KEYWORDS: AttendanceKeyword[] = [
   sums("SALARY_ALLOW","Lương phụ cấp",["MONTH"]),
   sums("SALARY_ALLOW_TAX","Lương phụ cấp tính thuế",["MONTH"]),
   sums("SALARY_ALLOW_NO_TAX","Lương phụ cấp không tính thuế",["MONTH"]),
-  ...Object.entries(profileLabels).map(([key,label])=>sums(key,label,["MONTH"])),
+  ...Object.entries({...monthSourceLabels,...profileLabels}).map(([key,label])=>sums(key,label,["MONTH"])),
   sums("DATE_CHANGE_SALARY","Ngày tăng lương",["MONTH"]),
   sums("SALARY_TYPE_CB","Lương cơ bản gross",["MONTH"]),
   sums("SALARY_TYPE_NET","Lương cơ bản net",["MONTH"]),

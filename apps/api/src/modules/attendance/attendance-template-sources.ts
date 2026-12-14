@@ -74,6 +74,7 @@ export function templateSourceDay(day: Source, date: string, shifts: ReadonlyMap
       // SHIFTS asks for presence. Never repeat a fractional DATES value on each shift.
       MISSIONDAY: credits.length ? 1 : single && calendar.MISSIONDAY != null ? Number(Number(calendar.MISSIONDAY) > 0) :
         calendar.MISSIONDAY === 0 || Array.isArray(part.missionCredits) ? 0 : null,
+      IS_TIMECHANGE_LEAVE:Number(shift?.type==="flexible"&&leave.some(row=>row.windows?.length)),
       WORKHOUR_NB:0,TOTAL_WORKDAY: totalUnits, TOTAL_HOUR: totalMinutes == null ? null : totalMinutes / 60,
       IS_AUTO: (part.flags??day.flags).includes("auto_shift") ? 1 : 0, IS_OVERDAY: shift ? Number(shift.endMinute <= shift.startMinute) : null,
       IS_CHECKINOUT_AUTO: (part.flags??day.flags).includes("scheduled_auto_attendance") ? 1 : 0, IS_CHECKOUT_AUTO: (part.flags??day.flags).includes("auto_checkout") ? 1 : 0,

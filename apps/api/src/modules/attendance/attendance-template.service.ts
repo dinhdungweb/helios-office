@@ -1,3 +1,5 @@
+import {readsShiftMore,shiftMoreInputs,shiftMoreRows} from "./attendance-template-shiftmore";
+import {monthlyTaxRelief,workplaceHeadcounts,workplaceInputs,workplaceOn} from "./attendance-template-month-sources";
 import {loadProfileInputs,profileReferences} from "./attendance-template-profile";
 import {beforeHire,carriedOvertime,clockDetails,detailSources,gpsKey,loadDetails,netPunchGaps,overtimeDetails} from "./attendance-template-detail";
 import {overtimeHistoryFrom,overtimeLedger,paidParts,readsOvertimeLimits} from "./attendance-template-overtime-limits";
@@ -39,7 +41,7 @@ import {PiiCipherService} from "../../common/pii/pii-cipher.service";
 import { attendanceTemplateBounds } from "./attendance-template-rules";
 import {loadTemplateFilterFacts,loadTemplateSubjects} from "./attendance-template-filter-facts";
 import {TEMPLATE_FILTER_FIELDS,validTemplateFilter} from "./attendance-template-filters";
-import {canReadTemplateHrFilters,isTemplateHrField,usesTemplateHrFilters} from "./attendance-template-hr-filters";
+import {fixedHrOptions,canReadTemplateHrFilters,isTemplateHrField,usesTemplateHrFilters} from "./attendance-template-hr-filters";
 import {ATTENDANCE_TEMPLATE_COLUMNS,parseTemplateViewerRules,templateDepartmentPath} from "./attendance-template-columns";
 import type { AttendanceTemplateDto, AttendanceTemplateQueryDto, AttendanceTemplateReportDto } from "./attendance-template.dto";
 import {AttendanceRecalcService} from "./attendance-recalc.service";
@@ -206,7 +208,7 @@ export class AttendanceTemplateService {
       if(condition.field==="department"||condition.field==="position"||condition.field==="jobTitle")return !allowed(condition.field,condition.ids);
       // Catalog IDs must exist in the scoped options; text/date values are validated by their own operators.
       const field=condition.field as keyof (typeof people)[number]["filterValues"];
-      return !condition.ids.every(id=>people.some(person=>{const value=person.filterValues[field];return Array.isArray(value)?value.includes(id):value===id;}));
+      return !condition.ids.every(id=>Object.hasOwn(fixedHrOptions[field]??{},id)||people.some(person=>{const value=person.filterValues[field];return Array.isArray(value)?value.includes(id):value===id;}));
     })))throw new BadRequestException("Nhóm điều kiện không hợp lệ.");
     if(standardRules.some(rule=>!allowed("department",rule.departmentIds)||!allowed("position",rule.positionIds)))throw new BadRequestException("Đối tượng công chuẩn không hợp lệ.");
     return {...input,literalCells:true,customFilters:readsProfile||input.subjectMode==="criteria"&&usesEmployeeFieldFilters(criteriaGroups),hrFilters:input.subjectMode==="criteria"&&usesTemplateHrFilters(criteriaGroups),description:cleanTemplateNote(input.description),reportNote:cleanTemplateNote(input.reportNote),name,effectiveFrom,effectiveTo,splitMode:splitModes[0]??(input.splitMode==="default"?"default":"none"),splitModes,criteriaGroups:(input.subjectMode==="criteria"?criteriaGroups:[]) as Prisma.InputJsonValue,employeeIds:input.subjectMode==="list"?[...new Set(input.employeeIds)]:[],departmentIds:input.subjectMode==="criteria"?[...new Set(input.departmentIds)]:[],positionIds:input.subjectMode==="criteria"?[...new Set(input.positionIds)]:[],jobTitleIds:input.subjectMode==="criteria"?[...new Set(input.jobTitleIds)]:[],viewerIds,viewerRules:viewerRules as Prisma.InputJsonValue,displayColumns:[...new Set(input.displayColumns??[])],includeSecondary:input.includeSecondary??false,calculationFrom:input.calculationFrom??null,formulaRows:(input.formulaRows??[]).map(row=>({...row})) as Prisma.InputJsonValue,standardRules:standardRules.map(rule=>({...rule})) as Prisma.InputJsonValue};
@@ -334,14 +336,16 @@ export class AttendanceTemplateService {
     const timezone=await this.calculation.timezone();
     const today=localDate(Date.now(),timezone), dates=datesBetween(from,to);
     const scope:ResolvedScope=personal?{level:"self",departmentIds:[],employeeIds:[user.account!.employeeId!]}:await this.scopes.resolve(user,ATTENDANCE_READ_PERMISSIONS);
-    const departments=await this.prisma.department.findMany({select:{id:true,name:true,code:true,businessUnit:true,parentId:true,permissionStructure:true,isManagementUnit:true,defaultShiftId:true}});
+    const departments=await this.prisma.department.findMany({select:{id:true,name:true,code:true,businessUnit:true,departmentType:true,parentId:true,permissionStructure:true,isManagementUnit:true,defaultShiftId:true}});
     const viewerWhere = personal ? {} : query.shared === "1"
       ? await sharedBoardScope(this.prisma, user, template, departments)
       : await attendanceTemplateViewerWhere(this.prisma, user, template, departments);
     const subjectWhere=await loadTemplateSubjects(this.prisma,template,from,to,personal?[user.account!.employeeId!]:undefined,this.customFields);
-    const where:Prisma.EmployeeWhereInput={AND:[this.scopes.employeeWhere(scope),viewerWhere,subjectWhere,
+    const membership:Prisma.EmployeeWhereInput[]=[this.scopes.employeeWhere(scope),viewerWhere,subjectWhere,
       {startDate:{lt:new Date(zonedInstant(addDays(to,1),0,timezone))}},
       {OR:[{endDate:null},{endDate:{gte:new Date(zonedInstant(from,0,timezone))}}]},
+    ];
+    const where:Prisma.EmployeeWhereInput={AND:[...membership,
       query.q?{OR:[{code:{contains:query.q,mode:"insensitive"}},{fullName:{contains:query.q,mode:"insensitive"}}]}:{},
       attendanceTabFilterWhere(parseAttendanceTabFilter(query.filter),departments)]};
     const {skip,take}=pageArgs(query);
@@ -375,12 +379,16 @@ export class AttendanceTemplateService {
     const hasOvertime=results.some(row=>row.overtimeMinutes>0);
     const needsLeave=hasOvertime||columns.includes("daysOff")||columns.includes("dates")||columns.includes("annualLeaveUnits")||columns.includes("compensatoryUnits")||formulas.length>0;
     const annualNeeded=furloughKeys.some(key=>monthKeys.has(key));
-    const [profiles,annualConfig,leave,compPolicy,contracts]=await Promise.all([
+    const needsWorkplaces=ids.length&&monthKeys.has("WORK_PLACE_ALL")&&!formulas.some(f=>f.scope==="MONTH"&&f.key==="WORK_PLACE_ALL");
+    const [extraShifts,counts,profiles,annualConfig,leave,compPolicy,contracts]=await Promise.all([
+      readsShiftMore(details.refs)?shiftMoreInputs(this.prisma,ids,from,to).then(rows=>shiftMoreRows(rows,from,to)):null,
+      needsWorkplaces?this.prisma.employee.findMany({where:{AND:membership},select:{id:true}})
+        .then(all=>workplaceInputs(this.prisma,all.map(e=>e.id),from,to)).then(workplaceHeadcounts):null,
       loadProfileInputs(this.prisma,ids,profileKeys,from,to),
       annualNeeded&&ids.length?furloughSettings(this.prisma):null,
       needsLeave&&ids.length?loadTimesheetLeave(this.prisma,ids,from,to,timezone,true,annualNeeded,details.leave):null,
       columns.includes("compensatoryUnits")||compensationNeeded?readOvertimePolicy(this.prisma):null,
-      (columns.includes("workplace")||formulas.length>0)&&ids.length?this.prisma.contract.findMany({where:{employeeId:{in:ids},status:{in:["active","superseded","terminated"]},startDate:{lte:new Date(to)},AND:[{OR:[{endDate:null},{endDate:{gte:new Date(from)}}]},{OR:[{terminatedAt:null},{terminatedAt:{gte:new Date(from)}}]}]},select:{id:true,code:true,type:true,contractTypeId:true,contractType:{select:{name:true,durationMonths:true,isProbation:true}},workingHours:true,signedDate:true,workMode:true,employeeId:true,startDate:true,endDate:true,terminatedAt:true,workplaceId:true,appendices:{where:{effectiveFrom:{lte:new Date(to)}},select:{effectiveFrom:true,effectiveTo:true,changes:true},orderBy:{effectiveFrom:"desc"}}},orderBy:{startDate:"desc"}}):[]
+      (columns.includes("workplace")||formulas.length>0)&&ids.length?this.prisma.contract.findMany({where:{employeeId:{in:ids},status:{in:["active","superseded","terminated"]},startDate:{lte:new Date(to)},AND:[{OR:[{endDate:null},{endDate:{gte:new Date(from)}}]},{OR:[{terminatedAt:null},{terminatedAt:{gte:new Date(from)}}]}]},select:{id:true,code:true,type:true,contractTypeId:true,contractType:{select:{name:true,durationMonths:true,isProbation:true}},workingHours:true,signedDate:true,workMode:true,employeeId:true,startDate:true,endDate:true,terminatedAt:true,workplaceId:true,appendices:{where:{effectiveFrom:{lte:new Date(to)}},select:{effectiveFrom:true,effectiveTo:true,changes:true},orderBy:[{effectiveFrom:"desc"},{id:"asc"}]}},orderBy:[{startDate:"desc"},{id:"asc"}]}):[]
     ]);
     const [autoRules,decisionRows,probationRows]=await Promise.all([
       monthKeys.has("FULL_CHECKINOUT")?templateAutomaticRules(this.prisma,ids,from,to):[],
@@ -494,6 +502,7 @@ export class AttendanceTemplateService {
       const rowPath=templateDepartmentPath(rowDepartment.id,departments);
       const branch=[...rowPath].reverse().find(department=>department.permissionStructure==="branch");
       const company=rowPath.find(department=>department.permissionStructure==="company");
+      const division=[...rowPath].reverse().map(unit=>departments.find(d=>d.id===unit.id)).find(d=>d?.departmentType==="division");
       const rowAliases=Array.from({length:7},(_,index)=>["DEPARTMENT_DEEP","DEPART_DEEP"].map(prefix=>[prefix+index,rowPath[index]?.name??""])).flat();
       const orgValues={FULL_CHECKINOUT:autoPeople.has(employee.id)?1:0,DEPARTMENT_MAIN:rowPath.at(-2)?.name??"",DATE_END_PROBATION:probationEnds.get(employee.id)??"",POSITION_ROOT_ID:employee.position?.id??"",POSITION_ROOT_TITLE:employee.position?.name??"",DEPARTMENT_ROOT_ID:employee.department.id,DEPARTMENT_ROOT_NAME:employee.department.name,DEPARTMENT_FULLNAME:rowPath.map(department=>department.name).join(" / "),BRANCH_ID:branch?.id??"",BRANCH_NAME:branch?.name??"",COMPANY_ID:company?.id??"",COMPANY_CODE:departments.find(department=>department.id===company?.id)?.code??"",COMPANY_NAME:company?.name??"",DEPART_BUSINESS:departments.find(department=>department.id===rowDepartment.id)?.businessUnit??"",...Object.fromEntries(rowAliases)};
       const comp = movements ? compensationPeriod(movements.get(employee.id) ?? [], segment?.from ?? from, segment?.to ?? to, today) : null;
@@ -511,13 +520,16 @@ export class AttendanceTemplateService {
           ...(details.punches?clockDetails(employeeExtras?.get(date)?.CHECKINOUTS??[],date,details.gps):{}),
           ...(details.carry&&date<=today?carriedOvertime(previous.get(date)??[],date,timezone):{}),...(planValues.get(date)??factsForPlan(undefined,false)),...ledger?.yesterday(date),...templateCalendarValues(date,byHoliday.get(date),policy?.workWeekdays??[]),NOTES:byAssignment.get(employee.id+":"+date)?.note??"",ASSIGN_ID:byAssignment.get(employee.id+":"+date)?.id??"",...templateContractValues(contracts.filter(contract=>contract.employeeId===employee.id),date,workplaceNames),JOB_STATUS:templateDayJobStatus(date,active,leave?.byDay.get(employee.id+":"+date))};
         const source=raw?{...raw,workUnits:Number(raw.workUnits),paidLeaveUnits:Number(raw.paidLeaveUnits)}:null;
-        if(!source||!useCalculated)return {date,values,source};
+        const extensions=date<=today?extraShifts?.get(employee.id+":"+date):undefined;
+        if(!source||!useCalculated)return {date,values,source,extensions};
         const enriched=templateSourceDay(source,date,shifts,leave?.byDay.get(employee.id+":"+date)??[],values,timezone,leave?.reasons.map(reason=>reason.code),ledger);
         enriched.overtimeParts=overtimeDetails(enriched.overtimeParts,date,timezone,detail.ranges.get(employee.id+":"+date)??[],
           gapsEnabled?netPunchGaps(detail.gaps.get(employee.id)??[],detail.excluded.get(employee.id)??[],
             source.scheduledEnd?.getTime(),shifts.get(source.shiftId??"")?.punchWindowAfterMinutes??policy?.punchWindowAfterMinutes):null);
-        return {date,values,source:enriched};
+        return {date,values,source:enriched,extensions};
       }),dates,{shift:shiftFormula,overtime:overtimeFormula},{...orgValues, ...profiles.get(employee.id),
+        ...monthlyTaxRelief(query.month),STATE_ID:division?.id??"",STATE_NAME:division?.name??"",STATE_CODE:division?.code??"",
+        WORK_PLACE_ALL:counts?.(employee.id,segment?.to??to)??0,
         ...ledger?.period(segment?.from??from,segment?.to??to),
         SHIFT_CODE:[...new Set(scheduled.map(id=>shifts.get(id)?.code).filter(Boolean))].join(", "),
         ...(salaryNeeded?salaryMonth(employeePay,segment?.to??to,this.pii,monthKeys,segment?.from??from):{}),
@@ -563,8 +575,7 @@ export class AttendanceTemplateService {
       const path=templateDepartmentPath(rowDepartment.id,departments);
       const workplaceDate=segment?.to??to;
       const contract=contracts.find(c=>c.employeeId===employee.id&&c.startDate.toISOString().slice(0,10)<=workplaceDate&&(!c.endDate||c.endDate.toISOString().slice(0,10)>=workplaceDate)&&(!c.terminatedAt||c.terminatedAt.toISOString().slice(0,10)>=workplaceDate));
-      const appendix=contract?.appendices.find(a=>a.effectiveFrom.toISOString().slice(0,10)<=workplaceDate&&(!a.effectiveTo||a.effectiveTo.toISOString().slice(0,10)>=workplaceDate)&&a.changes&&typeof a.changes==="object"&&"workplaceId" in a.changes);
-      const workplaceId=appendix?(appendix.changes as {workplaceId?:string|null}).workplaceId:contract?.workplaceId;
+      const workplaceId=contract?workplaceOn(contract,workplaceDate):null;
       const leaveUnits=(code:string)=>Number(rowDates.reduce((sum,date)=>sum+(leave?.byDay.get(employee.id+":"+date)??[]).filter(item=>item.code===code).reduce((s,item)=>s+item.units,0),0).toFixed(2));
       const aggregates={scheduledShiftCount:columns.includes("scheduledShiftCount")?shiftCount:null,annualLeaveUnits:leave?leaveUnits("annual"):null,compensatoryUnits:leave&&compType?leaveUnits(compType.code):null,overtimeUnits:displayedCells.some(cell=>cell.result&&cell.overtimeUnits===null)?null:sum(cell=>cell.overtimeUnits??0),standardUnits:standard?.units??null,standardHours:rowStandard.hours,lateDays:sum(cell=>cell.result?.lateMinutes?1:0),earlyDays:sum(cell=>cell.result?.earlyMinutes?1:0),missingDays:sum(cell=>["missing_checkin","missing_checkout"].includes(cell.result?.status??"")?1:0),absentDays:sum(cell=>cell.result?.status==="absent"?1:0),daysOff:sum(cell=>cell.result?.status==="day_off"?1:0),workUnits:sum(cell=>cell.result?.workUnits??0),actualUnits:sum(cell=>cell.result?.workUnits??0),workedHours:sum(cell=>(cell.result?.workedMinutes??0)/60),overtimeHours:sum(cell=>(cell.result?.overtimeMinutes??0)/60),mealUnits:displayedCells.some(cell=>cell.meal&&cell.meal.total===null)?null:sum(cell=>cell.meal?.total??0)};
       if(useCalculated){

@@ -1,3 +1,5 @@
+import {shiftMoreLabels} from "./attendance-template-shiftmore";
+import {monthSourceLabels} from "./attendance-template-month-sources";
 import {profileLabels} from "./attendance-template-profile";
 import {isGpsKey} from "./attendance-template-detail";
 import {isSalaryKey} from "./attendance-template-finance";
@@ -39,7 +41,9 @@ export function compileTemplateFormulas(input: unknown): Compiled[] {
     if (ids.has(id)) throw new BadRequestException(`Trùng từ khóa ${id}.`);
     ids.add(id);
     if (row.kind === "formula" && (!ATTENDANCE_FORMULA_TARGETS.some(target => target.key === row.key && target.scopes.includes(row.scope)) || row.result !== "number")) throw new BadRequestException("Chọn đại lượng tính công dạng số có sẵn.");
-    if (row.key.startsWith("RANGE_") || row.kind !== "formula" && ((sourceKeys(row.scope).includes(row.key) && !(row.scope==="MONTH"&&Object.hasOwn(profileLabels,row.key))) || outputs.includes(row.key) || dynamicKey(row.scope, row.key))) throw new BadRequestException(`Từ khóa ${row.key} đã được hệ thống sử dụng.`);
+    const localAlias=row.scope==="MONTH"&&(Object.hasOwn(profileLabels,row.key)||Object.hasOwn(monthSourceLabels,row.key))
+      ||row.scope==="SHIFTS"&&Object.hasOwn(shiftMoreLabels,row.key);
+    if (row.key.startsWith("RANGE_") || row.kind !== "formula" && ((sourceKeys(row.scope).includes(row.key) && !localAlias) || outputs.includes(row.key) || dynamicKey(row.scope, row.key))) throw new BadRequestException(`Từ khóa ${row.key} đã được hệ thống sử dụng.`);
   }
   const compiled = rows.map(row => {
     try {
@@ -80,6 +84,7 @@ function sourceValues(day: MealSource & Partial<SourceDay>, date: string): Value
     OUTSIDE_MINUTE: day.outsideMinutes ?? 0, WORKHOUR_NIGHT: day.nightMinutes == null ? null : day.nightMinutes / 60,
     WORKHOUR_LIGHT: day.nightMinutes == null ? null : (minutes - day.nightMinutes) / 60,
     STATUS: day.status, WORKED_MINUTES: minutes, WORK_UNITS: units, LATE_MINUTES: day.lateMinutes, EARLY_MINUTES: day.earlyMinutes,
+    SHIFTMORE_ID:0, SHIFTMORE_DETAIL_ID:0, TYPE_NB:0, IS_TIMECHANGE_LEAVE:0,
     IS_MAIN: 1, IS_MANUAL: day.flags?.includes("manual") ? 1 : 0, IS_MANUAL_DATE: day.flags?.includes("manual") ? 1 : 0,
     SHIFT_ID: day.shiftId, CHECKIN: check(day.checkIn), CHECKOUT: check(day.checkOut),
     WORKDAY_BONUS: !day.shiftId ? units + paid : 0, WORKHOUR_BONUS: 0, WORKMINUTE_BONUS: 0,
@@ -90,10 +95,28 @@ function sourceValues(day: MealSource & Partial<SourceDay>, date: string): Value
   };
 }
 
-type RecordContext = { values: Values; date: string; source: boolean };
-export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string; source: SourceDay | null; values?: Values }[], dates: string[], legacy?: { shift: (input: Record<string, number | string>) => number; overtime: (input: Record<string, number | string>) => number }, monthInputs: Values = {}, extras: ReadonlyMap<string, TemplateExtraRows> = new Map()) {
+type RecordContext = { values: Values; date: string; source: boolean; extension?:boolean };
+export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string; source: SourceDay | null; values?: Values; extensions?:Values[] }[], dates: string[], legacy?: { shift: (input: Record<string, number | string>) => number; overtime: (input: Record<string, number | string>) => number }, monthInputs: Values = {}, extras: ReadonlyMap<string, TemplateExtraRows> = new Map()) {
   const issues: string[] = [], tables = Object.fromEntries(TEMPLATE_FORMULA_SCOPES.map(scope => [scope, []])) as unknown as Record<TemplateFormulaScope, RecordContext[]>;
   const rowMap = new Map(rows.map(row => [row.scope + "!" + row.key, row]));
+  // A new extension column must not change the range of unrelated formulas.
+  // Follow references to derived shift columns as well as direct cross-table references.
+  const extensionKeys=new Set(["SHIFTMORE_ID","SHIFTMORE_DETAIL_ID","TYPE_NB","IS_MAIN"].filter(k=>!rowMap.has("SHIFTS!"+k)));
+  const extensionRows=new Set<Compiled>();
+  if(cells.some(cell=>cell.extensions?.length)){
+    let changed=true;
+    while(changed){
+      changed=false;
+      for(const row of rows){
+        if(extensionRows.has(row))continue;
+        if(row.ranges.some(r=>r.scope==="SHIFTS"&&extensionKeys.has(r.key))||
+          row.scope==="SHIFTS"&&Array.from(row.compiled.references).some(key=>extensionKeys.has(key))){
+          extensionRows.add(row);
+          if(row.scope==="SHIFTS"){extensionKeys.add(row.key);changed=true;}
+        }
+      }
+    }
+  }
   const memo = new Map<string, number | string | null>(), running = new Set<string>();
   const meal = (scope: "shift" | "overtime", values: Values) => { try { return legacy?.[scope](values as Record<string, number | string>) ?? 0; } catch { return null; } };
   for (const cell of cells) {
@@ -124,6 +147,14 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
         }
       }
     }
+    // Trial 572 excludes holiday extensions. Their payable minutes already
+    // flow through OVERTIMES, so do not duplicate them in the shift totals.
+    if(context.HOLIDAY!==1&&day?.holidayType!=="holiday")for(const extra of cell.extensions??[]){
+      tables.SHIFTS.push({date:cell.date,source:true,extension:true,values:{
+        ...context, ...extra, WORKDAY:0,WORKHOUR:0,WORKMINUTE:0,REAL_WORKHOUR:0,REAL_WORKMINUTE:0,
+        TOTAL_WORKDAY:0,CAL_WORKDAY:0,CAL_WORKHOUR:0,CAL_WORKMINUTE:0,CAL_MEALDAY:0
+      }});
+    }
     const values: Values = day ? { ...context, ...sourceValues(day, cell.date), OVERTIME_MINUTES: day.overtimeMinutes } : { ...context, OVERTIME_MINUTES: 0 };
     // Derived daily fields must read actual shift rows, including formula changes.
     for (const keyword of ATTENDANCE_KEYWORDS) if (keyword.defaults?.DATES) delete values[keyword.key];
@@ -145,12 +176,14 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
       const dynamic = !isGpsKey(key) && dynamicKey(scope,key) && !Object.hasOwn(record.values,key) && scope!=="SHIFTS" ? compileAttendanceExpression(scope==="MONTH"?`SUM(DATES!${key})`:`SUMIFS(SHIFTS!${key},SHIFTS!DATE,DATE)`) : undefined;
       const expression = custom?.compiled ?? (Object.hasOwn(record.values, key) ? undefined : builtins.get(scope + "!" + key) ?? dynamic);
       let result: PayrollScalar;
-      if (scope === "DATES" && !record.source && custom && !EXTRA_TEMPLATE_SCOPES.some(scope => (extras.get(record.date)?.[scope]?.length ?? 0) > 0)) result = new Prisma.Decimal(0);
+      if (scope === "DATES" && !record.source && custom && !cells[index]?.extensions?.length && !EXTRA_TEMPLATE_SCOPES.some(scope => (extras.get(record.date)?.[scope]?.length ?? 0) > 0)) result = new Prisma.Decimal(0);
       else if (expression) result = expression.evaluate(ref => {
         if (!ref.scope) return resolve(scope, index, ref.key);
         const target = ref.scope as TemplateFormulaScope;
         if (target === "MONTH") return resolve("MONTH", 0, ref.key);
-        return tables[target].map((_, i) => resolve(target, i, ref.key));
+        // Built-in attendance and meal totals already include approved
+        // overtime. Keep those ranges unchanged when a user adds an ID column.
+        return tables[target].flatMap((item,i)=>item.extension&&(!custom||!extensionRows.has(custom))?[]:[resolve(target,i,ref.key)]);
       });
       else {
         let value = record.values[key];
@@ -178,7 +211,7 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
       const row=rowMap.get("MONTH!"+key);
       // Trial 570 displays direct profile fields even in a numeric column.
       const direct=row?.expression.trim().toUpperCase().match(/^=?\s*(?:MONTH!)?([A-Z_]+)$/)?.[1];
-      if(direct&&direct!=="COEFFICIENT"&&Object.hasOwn(profileLabels,direct)&&!rowMap.has("MONTH!"+direct)
+      if(direct&&direct!=="COEFFICIENT"&&(Object.hasOwn(profileLabels,direct)||Object.hasOwn(monthSourceLabels,direct))&&!rowMap.has("MONTH!"+direct)
         &&Object.hasOwn(monthInputs,direct)&&!(row?.kind==="constant"&&templateConstantIsLiteral(row.expression)))return monthInputs[direct];
       // Trial 560 preserves an ISO allowance date in either display type.
       // Only direct references qualify. Expressions still use typed evaluation.
@@ -198,7 +231,7 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
   const dayResults = cells.map((cell, index) => {
     const columns: Values = {};
     for (const row of rows.filter(row => row.scope !== "MONTH")) {
-      const values = tables[row.scope].flatMap((record, i) => record.date === cell.date ? [read(row.scope, i, row.key)] : []);
+      const values = tables[row.scope].flatMap((record, i) => record.date === cell.date && (!record.extension||extensionRows.has(row)) ? [read(row.scope, i, row.key)] : []);
       columns[row.scope + "!" + row.key] = values.some(value => value == null) ? null : values.length === 1 ? values[0] : values.join(" | ");
     }
     if (!cell.source) return { date: cell.date, values: null, columns };
@@ -208,7 +241,7 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
     values.OUTSIDE_MINUTE = read("DATES", index, "OUTSIDE_MINUTE");
     for(const kind of TEMPLATE_OT_KINDS)values["HOUR_OVERTIME_"+kind]=supplemental("DATES",index,"HOUR_OVERTIME_"+kind);
     const sumMeal = (scope: "SHIFTS" | "OVERTIMES") => {
-      const values = tables[scope].flatMap((record, i) => record.date === cell.date ? [read(scope, i, "CAL_MEALDAY")] : []);
+      const values = tables[scope].flatMap((record, i) => record.date === cell.date && !record.extension ? [read(scope, i, "CAL_MEALDAY")] : []);
       return values.some(value => value == null) ? null : values.reduce<number>((sum, value) => sum + Number(value), 0);
     };
     return { date: cell.date, values, columns, meal: { shift: sumMeal("SHIFTS"), overtime: sumMeal("OVERTIMES"), total: values.CAL_MEALDAY as number | null } };
@@ -218,7 +251,7 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
   for(const kind of TEMPLATE_OT_KINDS)month["CAL_HOUR_OVERTIME_"+kind]=supplemental("MONTH",0,"CAL_HOUR_OVERTIME_"+kind);
   const columnTotals:Values={};
   for(const row of rows){
-    const values=tables[row.scope].map((_,index)=>read(row.scope,index,row.key));
+    const values=tables[row.scope].flatMap((record,index)=>record.extension&&!extensionRows.has(row)?[]:[read(row.scope,index,row.key)]);
     columnTotals[row.scope+"!"+row.key]=values.some(value=>value===null)?null:row.result==="text"?values.map(value=>String(value)).join(" | "):values.every(value=>typeof value==="number")?values.reduce<number>((sum,value)=>sum+Number(value),0):null;
   }
   return { days: dayResults, month, columnTotals, issues: [...new Set(issues)] };
