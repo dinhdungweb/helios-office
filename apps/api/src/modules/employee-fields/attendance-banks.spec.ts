@@ -31,3 +31,22 @@ describe("AT-26/27 Trial 574 bank directory",()=>{
     expect(attendanceBank(bank?.label)).toBe(bank);
   });
 });
+
+describe("AT-26/27 Trial 577",()=>{
+  it("keeps the selector label even when the two formula names are blank",()=>{
+    expect(attendanceBank("Habubank")).toMatchObject({
+      id:"76",label:"Ngân hàng TMCP Nhà Hà Nội",formulaName:"",international:""
+    });
+  });
+  it("keeps all reference IDs distinct even when Trial reports the same international name",()=>{
+    const rows=attendanceBankOptions([],name=>name).map(o=>attendanceBank(o.value)!);
+    expect(rows.map(row=>+row.id)).toEqual([
+      ...Array.from({length:63},(_,i)=>i+13),77,78,76,...Array.from({length:15},(_,i)=>i+81)
+    ]);
+    expect(rows.filter(r=>!r.international || !r.formulaName).map(r=>r.id)).toEqual(["76"]);
+    expect(rows.filter(r=>r.international==="Orient Commercial Joint Stock Bank").map(r=>r.id))
+      .toEqual(["32","34","35","36","37","44"]);
+    expect(rows.filter(r=>r.international==="Kasikornbank Public Company Limited").map(r=>r.id))
+      .toEqual(["75","88"]);
+  });
+});

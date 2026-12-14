@@ -1,3 +1,11 @@
+## 15/12/2026 — AT-26 và AT-27, Trial 577
+
+Đã hậu kiểm aa718cc khi đăng nhập trên Chrome. Thử ba điều kiện, chuyển tab, xem từ khóa và quyền rồi hủy. Form hồ sơ cũ có 45 ngân hàng. Đã đối chiếu 81 tên và viết tắt trên Chrome QA, kiểm tra 81 bộ lọc và 486 ô công thức qua API. Đã khôi phục hai hồ sơ và ngừng mẫu. Còn đối chứng lương vị trí dương, phạm vi nhóm và nguồn CRM, tài chính. [Chi tiết](test-reports/2026-12-15-at26-at27-trial577.md).
+
+## 14/12/2026 — AT-26 và AT-27 trên production, main aa718cc
+
+Đối chiếu dương Pháp nhân với 6 phép lọc. Trial chưa có cá nhân QA có thể gán cho đơn hàng, chưa tìm thấy lý do tạm ứng. Web đã chuyển bản, một lần 502, ba lượt kiểm tra tiếp theo qua lúc 23h19. Cần kiểm tra Bảng chấm công trong phiên đã đăng nhập Chrome. [Chi tiết](test-reports/2026-12-14-at26-at27-trial576.md).
+
 ## 14/12/2026 — AT-26 và AT-27, Trial 576
 
 Đã ngừng mẫu. Kiểm tra thay đổi bộ lọc sau khi lưu hồ sơ import, 36 ô ngân hàng trên API QA và 12 ô công thức trong Chrome cùng hồ sơ. Mở cảnh báo đúng ô #VALUE!, thử chốt và mở lại. Còn quyền nhóm, dữ liệu dương và nguồn ngoài. [Kết quả và giới hạn](test-reports/2026-12-14-at26-at27-trial576.md).

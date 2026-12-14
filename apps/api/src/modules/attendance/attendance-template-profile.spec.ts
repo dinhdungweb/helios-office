@@ -54,6 +54,8 @@ describe("AT-26/27 profile sources, Trial 570",()=>{
 describe("AT-27 Trial 576 bank values",()=>{
   it.each([
     ["46","","Ngân hàng Ngoại thương Việt Nam","Joint Stock Commercial Bank for Foreign Trade of Vietnam"],
+    ["76","","",""],
+    ["87","","Ngân hàng Bangkok","Bangkok Bank Public Company Limited"],
     ["007","","",""],
     ["007","QA international","","QA international"],
     ["","","Ngân hàng Á Châu","Asia Commercial Joint Stock Bank"]

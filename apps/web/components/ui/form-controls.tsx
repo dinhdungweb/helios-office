@@ -15,6 +15,7 @@ import {
 import { CalendarBlank, CaretDown, Check, Plus } from "@/lib/icons";
 
 export type FormSelectOption = {
+  searchTerms?: readonly string[];
   triggerLabel?: string;
   sectionLabel?: string;
   label: string;
@@ -204,7 +205,11 @@ export function FormSelect({
   const [search, setSearch] = useState("");
   const customInput = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const choices = creatable ? options.filter((option) => option.label.toLocaleLowerCase("vi").includes(search.trim().toLocaleLowerCase("vi"))) : options;
+  const query = search.trim().toLocaleLowerCase("vi");
+  const choices = creatable ? options.filter(option =>
+    option.label.toLocaleLowerCase("vi").includes(query) ||
+    option.searchTerms?.some(term => term.toLocaleLowerCase("vi").includes(query))
+  ) : options;
   function selectCustom() {
     const next = search.trim();
     if (!next) return;
@@ -264,7 +269,8 @@ export function FormSelect({
     if(event.key==="Enter"){
       event.preventDefault();
       if(!onCreateOption&&!registeredOnly){selectCustom();return;}
-      const match=choices.find(option=>option.label.toLocaleLowerCase("vi")===search.trim().toLocaleLowerCase("vi")&&!option.disabled);
+      const match=choices.find(option=>!option.disabled && (option.label.toLocaleLowerCase("vi")===query ||
+        option.searchTerms?.some(term=>term.toLocaleLowerCase("vi")===query)));
       if(match){const next=getOptionValue(match);if(value===undefined)setInternalValue(next);onValueChange?.(next);setIsOpen(false);trigger.current?.focus();}
     }
     if(event.key==="Escape")trigger.current?.focus();

@@ -561,7 +561,11 @@ export function PersonnelProfileCreateBoard({ data, salaryComponents = [], contr
               <>
                 <TextField label="Số tài khoản" name={name("accountNumber")} placeholder="9704723923523" />
                 <TextField label="Tên tài khoản" name={name("accountName")} placeholder="NGUYEN VAN A" />
-                <SelectField label="Ngân hàng" name={name("bankName")} options={VN_BANK_OPTIONS} placeholder="Chọn ngân hàng" />
+                <div className="personnel-create-field">
+                  <span>Ngân hàng</span>
+                  <FormSelect ariaLabel="Chọn Ngân hàng" menuLabel="Ngân hàng" name={name("bankName")}
+                    options={VN_BANK_OPTIONS} floating creatable registeredOnly placeholder="Chọn ngân hàng" />
+                </div>
                 <TextField label="Chi nhánh" name={name("bankBranch")} placeholder="Thanh Xuân" />
               </>
             )}

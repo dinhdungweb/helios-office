@@ -83,7 +83,7 @@ export async function loadProfileInputs(db:Db,ids:string[],keys:ReadonlySet<stri
     const override=values.BANK_ID;
     const directory=override?attendanceBankById(String(override)):attendanceBank(account?.bankName);
     if(!keys.has("BANK_ID"))delete values.BANK_ID;
-    if(keys.has("BANK_NAME"))values.BANK_NAME=directory?.label??(override?"":account?.bankName??"");
+    if(keys.has("BANK_NAME"))values.BANK_NAME=directory?.formulaName??(override?"":account?.bankName??"");
     if(keys.has("BANK_BRANCH"))values.BANK_BRANCH=account?.bankBranch??"";
     if(keys.has("BANK_ACCOUNT"))values.BANK_ACCOUNT=mask(account?.accountNumberLast4);
     if(keys.has("JOB_TAX"))values.JOB_TAX=mask(employee?.taxCodeLast4);

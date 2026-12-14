@@ -225,3 +225,22 @@ test("Trial 13155 strictly compares dates on either side of a signed offset",()=
    assert.deepEqual(rosterFilterResult([employee],group,today).ids,want?[person.id]:[]);
  }
 });
+
+test("AT-26 profile options preserve the Trial order, roster values and existing local identifiers",()=>{
+ const {VN_BANK_OPTIONS:options}=require("./vn-banks.ts");
+ const {attendanceBank,attendanceBankOptions}=require("../../api/src/modules/employee-fields/attendance-banks.ts");
+ const roster=attendanceBankOptions([],v=>v);
+ assert.equal(roster.length,81);
+ assert.equal(new Set(options.map(o=>o.value)).size,83);
+ assert.deepEqual(options.slice(81).map(o=>o.value),["VBSP","CIMB"]);
+ options.slice(0,81).forEach(({value,label,description,searchTerms},i)=>{
+   assert.equal(roster[i].label,label);
+   assert.ok(searchTerms.includes(description));
+   assert.equal(attendanceBank(value)?.label,label);
+   assert.equal(attendanceBank(value),attendanceBank(roster[i].value));
+   assert.equal(attendanceBank(value),attendanceBank(description));
+ });
+ for(const value of ["VDB","MB","SHB","Kienlongbank","OceanBank","VietinBank","Cake by VPBank"]){
+   assert.ok(options.some(o=>o.value===value),value);
+ }
+});
