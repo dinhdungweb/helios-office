@@ -1,0 +1,22 @@
+import {attendanceBank,attendanceBankOptions} from "./attendance-banks";
+import {employeeBuiltinOptionValue} from "./employee-builtin-filters";
+
+describe("AT-26/27 Trial 574 bank directory",()=>{
+  const encode=(name:string)=>employeeBuiltinOptionValue("bankName",name);
+  it("lists the Trial choices before additional local banks without duplicating saved names",()=>{
+    const choices=attendanceBankOptions(["ACB","Ngân hàng Á Châu","VietinBank","QA Bank"],encode);
+    expect(choices).toHaveLength(82);
+    expect(new Set(choices.map(choice=>choice.value)).size).toBe(82);
+    expect(choices[5]).toEqual({label:"Ngân hàng Á Châu",value:encode("ACB")});
+    expect(choices[81]).toEqual({label:"QA Bank",value:encode("QA Bank")});
+    expect(choices[34].value).toBe(encode("VietinBank"));
+  });
+  it("distinguishes separate catalog entries and supports the short names saved in personnel profiles",()=>{
+    expect(attendanceBank(" acb ")).toMatchObject({label:"Ngân hàng Á Châu",id:"18",international:"Asia Commercial Joint Stock Bank"});
+    expect(attendanceBank("Ngân hàng Á Châu")).toEqual(attendanceBank("ACB"));
+    expect(attendanceBank("MB")).toEqual(attendanceBank("MBBank"));
+    expect(attendanceBank("KasikornBank")?.id).toBe("75");
+    expect(attendanceBank("Kasikorn Bank")?.id).toBe("88");
+    expect(attendanceBank("QA Bank")).toBeUndefined();
+  });
+});

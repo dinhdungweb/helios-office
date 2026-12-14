@@ -1,3 +1,7 @@
+## 14/12/2026 — AT-26 và AT-27, mẫu 574
+
+Đã kiểm tra lại 573 và tạo 574 chỉ với QA 13158, ngừng cả hai mẫu. Đối chiếu 81 lựa chọn ngân hàng. 6/6 ô khớp trên QA mở và đã chốt. Còn các trường hợp dương và tích hợp bên ngoài. Xem [báo cáo](test-reports/2026-12-14-at26-at27-trial573.md).
+
 ## 14/12/2026 — AT-26 và AT-27, đối chiếu 571 và 573
 
 Chrome Trial đã ngừng cả hai mẫu. Sửa Pháp nhân không chứa khi thiếu giá trị, 22 mã tháng có nguồn nhập từ bảng HR-35 và xét đúng kỳ trước. Kiểm tra API thật, điều kiện quyền, bản chốt và tab Tháng trên Chrome QA. Còn đối chứng dương, nguồn lương vị trí, quyền nhóm và đồng bộ tự động. Không bật cấu hình dữ liệu thật. Xem [báo cáo](test-reports/2026-12-14-at26-at27-trial573.md).

@@ -1,3 +1,4 @@
+import {attendanceBank} from "../employee-fields/attendance-banks";
 import {advanceInputs,monthInputLabels,monthInputReader} from "./attendance-template-month-inputs";
 import type {PiiCipherService} from "../../common/pii/pii-cipher.service";
 import type {Prisma} from "@prisma/client";
@@ -40,7 +41,7 @@ const accountHolder=(name:string)=>name.trim().normalize("NFD").replace(/\p{M}/g
 export async function loadProfileInputs(db:Db,ids:string[],keys:ReadonlySet<string>,from:string,to:string, period?:{month:string;pii:PiiCipherService}) {
   const map=new Map<string,TemplateValues>();
   if(!ids.length||!keys.size)return map;
-  const bank=[...keys].some(key=>key.startsWith("BANK_")&&!Object.hasOwn(monthInputLabels,key));
+  const bank=[...keys].some(key=>key.startsWith("BANK_")&&key!=="BANK_CODE");
   const linked=[...keys].some(key=>advanceInputs.has(key));
   const monthly=[...keys].some(key=>Object.hasOwn(monthInputLabels,key));
   if(monthly&&!period)throw new Error("Thiếu kỳ đọc dữ liệu bảng công.");
@@ -56,7 +57,7 @@ export async function loadProfileInputs(db:Db,ids:string[],keys:ReadonlySet<stri
       select:{employeeId:true,reason:true},orderBy:[{lastWorkingDate:"asc"},{id:"asc"}]
     }):[],
     bank?db.employeeBankAccount.findMany({
-      where,select:{employeeId:true,accountName:keys.has("BANK_ACCOUNT_NAME"),bankName:keys.has("BANK_NAME"),
+      where,select:{employeeId:true,accountName:keys.has("BANK_ACCOUNT_NAME"),bankName:keys.has("BANK_NAME")||keys.has("BANK_ID")||keys.has("BANK_INTERNATIONAL_NAME"),
         bankBranch:keys.has("BANK_BRANCH"),accountNumberLast4:keys.has("BANK_ACCOUNT")},
       orderBy:[{isPrimary:"desc"},{createdAt:"asc"},{id:"asc"}]
     }):[],
@@ -75,13 +76,16 @@ export async function loadProfileInputs(db:Db,ids:string[],keys:ReadonlySet<stri
     const employee=byId.get(id),account=accounts.get(id);
     const values=profileValues(keys,employee?.profileData,reasons.get(id));
     if(keys.has("BANK_ACCOUNT_NAME"))values.BANK_ACCOUNT_NAME=account?.accountName?.trim()||accountHolder(employee?.fullName??"");
-    if(keys.has("BANK_NAME"))values.BANK_NAME=account?.bankName??"";
+    const directory=attendanceBank(account?.bankName);
+    if(keys.has("BANK_NAME"))values.BANK_NAME=directory?.label??account?.bankName??"";
     if(keys.has("BANK_BRANCH"))values.BANK_BRANCH=account?.bankBranch??"";
     if(keys.has("BANK_ACCOUNT"))values.BANK_ACCOUNT=mask(account?.accountNumberLast4);
     if(keys.has("JOB_TAX"))values.JOB_TAX=mask(employee?.taxCodeLast4);
     if(keys.has("PREMIUM_NUMBER"))values.PREMIUM_NUMBER=mask(employee?.socialInsuranceLast4);
     if(keys.has("PRIVATE_CODE"))values.PRIVATE_CODE=mask(documentsById.get(id));
     if(readMonth) Object.assign(values,readMonth(id,Boolean(employee?.userAccountId)));
+    if(keys.has("BANK_ID")&&!values.BANK_ID)values.BANK_ID=directory?.id??"";
+    if(keys.has("BANK_INTERNATIONAL_NAME")&&!values.BANK_INTERNATIONAL_NAME)values.BANK_INTERNATIONAL_NAME=directory?.international??"";
     map.set(id,values);
   }
   return map;

@@ -1,3 +1,4 @@
+import {attendanceBankOptions} from "./attendance-banks";
 import {employeeEmploymentReasonOptions} from "./employee-employment-reason-options";
 import {employeeLabelFilterOptions} from "./employee-label-filter-options";
 import {employeeCertificateFilterOptions} from "./employee-certificate-filter-options";
@@ -50,7 +51,7 @@ export class EmployeeFieldsService {
   const catalogKeys=(Object.keys(EMPLOYEE_BUILTIN_FILTERS) as EmployeeBuiltinFilterKey[]).filter(key=>key!=="certificateType"&&key!=="labels"&&key!=="employmentLeaveReason"&&employeeBuiltinCatalog(key)&&!employeeBuiltinFixedOptions(key));
   const catalogs=employeeBuiltinCatalogValues(await loadEmployeeBuiltinValues(this.prisma,this.pii,catalogKeys),catalogKeys);
   const salaryAccess=await canReadSalaryFieldFilters(this.scopes,user);
-  const fields=[...employeeBuiltinFilterDefinitions(catalogs,{certificateType:await employeeCertificateFilterOptions(this.prisma),labels:await employeeLabelFilterOptions(this.prisma),employmentLeaveReason:await employeeEmploymentReasonOptions(this.prisma)}).filter(field=>salaryAccess||!salaryBuiltinFilter(field.id)),...await this.definitions()];
+  const fields=[...employeeBuiltinFilterDefinitions(catalogs,{bankName:attendanceBankOptions(catalogs.bankName??[],name=>employeeBuiltinOptionValue("bankName",name)),certificateType:await employeeCertificateFilterOptions(this.prisma),labels:await employeeLabelFilterOptions(this.prisma),employmentLeaveReason:await employeeEmploymentReasonOptions(this.prisma)}).filter(field=>salaryAccess||!salaryBuiltinFilter(field.id)),...await this.definitions()];
   // Trial exposes the table itself as non-searchable, rather than inventing
   // child-field controls. Child paths remain internal typed query support.
   return fields.map(field=>field.type==="tableplus"?{ref:field.id,label:field.name,kind:"unsupported" as const,type:field.type,multiple:false,active:field.active,options:[],referenceType:null}:employeeFieldFilterMetadata(employeeFieldFilterSpecs([field])[0]));

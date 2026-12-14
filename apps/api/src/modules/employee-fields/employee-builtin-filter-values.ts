@@ -1,3 +1,4 @@
+import {attendanceBank} from "./attendance-banks";
 import {employeeEmploymentFacts} from "../employees/employee-employment-facts";
 import type {PrismaService} from "../../common/prisma/prisma.service";
 import type {PiiCipherService} from "../../common/pii/pii-cipher.service";
@@ -75,7 +76,11 @@ export async function loadEmployeeBuiltinValues(prisma:PrismaService,pii:PiiCiph
   if(bankSeen.has(row.employeeId))continue;bankSeen.add(row.employeeId);
   if(has("bankNumber"))add(row.employeeId,"bankNumber",pii.decrypt(row.accountNumber,RECORD_PII_FIELDS.bank));
   if(has("bankAccountName"))add(row.employeeId,"bankAccountName",row.accountName);
-  if(has("bankName"))add(row.employeeId,"bankName",row.bankName);
+  if(has("bankName")){
+   // Keep legacy condition hashes valid alongside the directory option.
+   add(row.employeeId,"bankName",row.bankName);
+   add(row.employeeId,"bankName",attendanceBank(row.bankName)?.stored);
+  }
  }
  for(const [id,row] of employment){add(id,"temporaryLeaveFrom",row.leaveFrom);add(id,"temporaryLeaveTo",row.leaveTo);add(id,"returnedToWorkOn",row.returnedOn);add(id,"employmentLeaveReason",row.reasonId);}
  for(const row of labels)add(row.employeeId,"labels",row.labelId);
