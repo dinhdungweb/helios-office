@@ -60,3 +60,17 @@ test('Trial 560 positions worked days and probation around the leave ledger',()=
  const rows=keys.map(key=>({key,scopes:['MONTH']})).reverse();
  assert.deepEqual(orderedTemplateKeywords(rows,'MONTH').map(row=>row.key),keys);
 });
+test('Trial 561 shows the hours and limits after holiday overtime and before salary',()=>{
+ const keys=['SHIFT_CODE','OVERTIME_NORMAL_LIGHT','OVERTIME_HOLIDAY_NIGHT','OVERTIME_BEYOND_NORMAL_LIGHT','OVERTIME_BEYOND_HOLIDAY_NIGHT','OVERTIME_HOUR_TOTAL','OVERTIME_YEAR_HOUR_BEFORE','OVERTIME_MAX_MONTH','OVERTIME_YEAR_BEYOND_DAYOFF_NIGHT','OVERTIME_YEAR_EXEMPT_HOLIDAY_LIGHT','OVERTIME_MAX_YEAR','SALARY_TYPE_SP'];
+ const rows=keys.map(key=>({key,scopes:['MONTH']})).reverse();
+ assert.deepEqual(orderedTemplateKeywords(rows,'MONTH').map(row=>row.key),keys);
+ assert.equal(keywordDocumentation({key:'OVERTIME_MAX_MONTH'},'MONTH').example,'40');
+ assert.equal(keywordDocumentation({key:'OVERTIME_YEAR_BEYOND_DAYOFF_NIGHT'},'MONTH').defaultValue,'0');
+ assert.equal(keywordDocumentation({key:'DEPARTMENT_DEEP2'},'MONTH').defaultValue,'=DEPART_DEEP2');
+});
+test('Trial 561 keeps prior-day metadata in overtime rows and the flag in days',()=>{
+ const keys=['CAL_WORKMINUTE','CAL_WORKHOUR_EXEMPT','CAL_WORKHOUR_BEYOND','CAL_MEALDAY','OVERTIME_YESTERDAY','OVERTIME_YESTERDAY_TYPE','OVERTIME_YESTERDAY_TIME_START','OVERTIME_YESTERDAY_TIME_END','CAL_WORKHOUR_NB'];
+ const rows=keys.map(key=>({key,scopes:['OVERTIMES']})).reverse();
+ assert.deepEqual(orderedTemplateKeywords(rows,'OVERTIMES').map(row=>row.key),keys);
+ for(const scope of ['OVERTIMES','DATES'])assert.equal(keywordDocumentation({key:'OVERTIME_YESTERDAY'},scope).example,'0|1');
+});

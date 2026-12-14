@@ -1,4 +1,5 @@
 "use client";
+import {useState} from "react";
 import dynamic from "next/dynamic";
 const NoteEditor=dynamic(()=>import("@/components/ui/rich-note-editor").then(module=>module.RichNoteEditor),{ssr:false});
 import {FormSelect} from "@/components/ui/form-controls";
@@ -6,16 +7,40 @@ import {TemplatePicker} from "./template-picker";
 import type {TemplateReportSettings} from "@/lib/attendance-template-types";
 import css from "./attendance-template.module.css";
 
-import {splitOptions} from "@/lib/attendance-template-settings";
-export const displayOptions=[{value:"default",label:"Theo cài đặt chung"},{value:"work_total",label:"Công theo ca + làm thêm"},{value:"work_shift",label:"Công theo ca"},{value:"hours_total",label:"Giờ theo ca + làm thêm"},{value:"hours_shift",label:"Giờ theo ca"}];
-export const dailyLimitOptions=[{value:"default",label:"Không đặt riêng"},{value:"standard",label:"Theo ngày tiêu chuẩn (50%)"},{value:"weekly",label:"Theo tuần / ca vắt (tổng tối đa 12 giờ)"},{value:"hazardous",label:"Ca nặng nhọc (3 giờ tăng ca, tổng 9 giờ)"}];
+import {annualLimitOptions,dailyLimitOptions,displayOptions,splitOptions} from "@/lib/attendance-template-settings";
+import {X} from "@/lib/icons";
+
+type Choice={value:string;label:string};
+function Setting({label,options,value,disabled,change}:{label:string;options:Choice[];value:string;disabled:boolean;change:(value:string)=>void}){
+  const selected=options.some(option=>option.value===value);
+  return <div className={css.field+" "+css.setting} data-empty={!selected}>
+    <span>{label}</span>
+    <FormSelect floating disabled={disabled} ariaLabel={label} menuLabel={label} placeholder="Chọn"
+      value={selected?value:""} options={options} onValueChange={change}/>
+    {selected&&<button type="button" className={css.clearSetting} disabled={disabled}
+      aria-label={"Bỏ lựa chọn "+label.toLocaleLowerCase("vi")} onClick={()=>change("")}><X size={14}/></button>}
+  </div>;
+}
+const roundingOptions=[0,0.125,0.25,0.5,1].map(n=>({value:String(n),label:String(n)}));
 export function TemplateSettings({value,onChange,disabled=false}:{value:TemplateReportSettings;onChange:(patch:Partial<TemplateReportSettings>)=>void;disabled?:boolean}){
+  const [roundingCleared,setRoundingCleared]=useState(false);
+  const modes=value.splitModes?.length?value.splitModes:value.splitMode?[value.splitMode]:[];
   return <details open className={css.section}><summary>Cài đặt khác</summary><div className={css.generalFields}>
-    <div className={css.field}><span>Tách dòng chấm công của nhân sự</span><TemplatePicker multiple label="Tách dòng chấm công của nhân sự" placeholder="Chọn" value={value.splitModes?.length?value.splitModes:value.splitMode?[value.splitMode]:[]} options={splitOptions} onChange={selected=>{const previous=value.splitModes?.length?value.splitModes:value.splitMode?[value.splitMode]:[];const modes=selected.includes("none")&&!previous.includes("none")?[]:selected.filter(mode=>mode!=="none");onChange({splitModes:modes,splitMode:modes[0]??"none"});}}/><p className={css.fieldHelp}>Trong một kỳ, mỗi lần thay đổi điều kiện đã chọn được thể hiện trên một dòng theo ngày hiệu lực.</p></div>
-    <div className={css.field}><span>Hệ số làm tròn</span><FormSelect floating ariaLabel="Hệ số làm tròn" menuLabel="Hệ số làm tròn" placeholder="Chọn" value={value.roundingStep===undefined?"":String(value.roundingStep)} options={[0,0.125,0.25,0.5,1].map(n=>({value:String(n),label:n===0?"0 — Không làm tròn":String(n)}))} onValueChange={v=>onChange({roundingStep:Number(v)})}/><p className={css.fieldHelp}>Làm tròn giá trị công hiển thị theo bội số gần nhất, không sửa công gốc.</p></div>
-    <div className={css.field}><span>Hiển thị trên bảng chấm công</span><FormSelect floating ariaLabel="Hiển thị trên bảng chấm công" menuLabel="Hiển thị" placeholder="Chọn" value={value.displayMode??"default"} options={displayOptions} onValueChange={v=>onChange({displayMode:v})}/></div>
-    <div className={css.field}><span>Cấu hình hạn mức tăng ca theo ngày</span><FormSelect floating ariaLabel="Cấu hình hạn mức tăng ca theo ngày" menuLabel="Hạn mức tăng ca" placeholder="Chọn" value={value.overtimeDailyLimit??""} options={dailyLimitOptions} onValueChange={v=>onChange({overtimeDailyLimit:v})}/><p className={css.fieldHelp}>Cảnh báo đối chiếu trên báo cáo; không tự cắt giờ đã duyệt.</p></div>
-    <div className={css.field}><span>Ngưỡng giờ làm thêm</span><FormSelect floating ariaLabel="Ngưỡng giờ làm thêm" menuLabel="Ngưỡng năm" placeholder="Chọn" value={String(value.overtimeAnnualLimit??"")} options={[{value:"",label:"Không đặt riêng"},{value:"200",label:"200 giờ/năm"},{value:"300",label:"300 giờ/năm"}]} onValueChange={v=>onChange({overtimeAnnualLimit:v?Number(v):null})}/></div>
+    <div className={css.field+" "+css.setting} data-empty={!modes.length}><span>Tách dòng chấm công của nhân sự</span>
+      <TemplatePicker multiple disabled={disabled} label="Tách dòng chấm công của nhân sự" placeholder="Chọn" value={modes} options={splitOptions}
+        onChange={selected=>{
+          const next=selected.includes("none")&&!modes.includes("none")?["none"]:selected.filter(mode=>mode!=="none");
+          onChange({splitModes:next.filter(mode=>mode!=="none"),splitMode:next[0]});
+        }}/>
+    </div>
+    <Setting disabled={disabled} label="Hệ số làm tròn" value={roundingCleared&&value.roundingStep===0?"":String(value.roundingStep??"")} options={roundingOptions}
+      change={v=>{setRoundingCleared(!v);onChange({roundingStep:Number(v)});}}/>
+    <Setting disabled={disabled} label="Hiển thị trên bảng chấm công" value={value.displayMode??""} options={displayOptions}
+      change={v=>onChange({displayMode:v||"default"})}/>
+    <Setting disabled={disabled} label="Cấu hình hạn mức tăng ca theo ngày" value={value.overtimeDailyLimit??""} options={dailyLimitOptions}
+      change={v=>onChange({overtimeDailyLimit:v||"default"})}/>
+    <Setting disabled={disabled} label="Ngưỡng giờ làm thêm" value={String(value.overtimeAnnualLimit??"")} options={annualLimitOptions}
+      change={v=>onChange({overtimeAnnualLimit:v?Number(v):null})}/>
     <div className={css.field}><span>Ghi chú</span><NoteEditor label="Ghi chú" disabled={disabled} value={value.reportNote??""} onChange={reportNote=>onChange({reportNote})}/></div>
   </div></details>;
 }

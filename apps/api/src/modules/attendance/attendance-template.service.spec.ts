@@ -350,3 +350,12 @@ it("reads legacy constants and standards without rewriting storage or changing l
  const literal={...original,literalCells:true};
  expect(readTemplateCells(literal)).toBe(literal);
 });
+
+it("returns the same department for Trial DEPART_DEEP0 and the full name",async()=>{
+ const {service,prisma}=setup();
+ prisma.department.findMany.mockResolvedValue([{id:"d",name:"QA",parentId:null}]);
+ const formulaRows=["DEPART_DEEP0","DEPARTMENT_DEEP0"].map((label,index)=>({scope:"MONTH",kind:"constant",key:"QA_"+index,label,expression:"="+label,result:"text",personal:true,company:true,description:""}));
+ prisma.attendanceTemplate.findFirst.mockResolvedValue({...fixture,literalCells:true,formulaRows});
+ const report=await service.report(user,"t",{month:"2026-12"});
+ expect(report.items[0].formulaValues).toMatchObject({QA_0:"QA",QA_1:"QA"});
+});

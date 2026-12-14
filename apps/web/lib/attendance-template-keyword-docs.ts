@@ -2,6 +2,52 @@ import type {TemplateKeyword} from "./attendance-template-types";
 type Documentation={label?:string;defaultValue?:string;example?:string;description?:string};
 // Presentation metadata observed in Trial's dictionary; it never supplies values to the calculator.
 const sourceDocs:Record<string,Documentation>={
+ "MONTH!SHIFT_CODE":{example:"HC, CAKIP",description:"HC, CAKIP1, CAKIP2"},
+ "MONTH!OVERTIME_BEYOND_NORMAL_LIGHT":{description:"Giờ làm thêm vượt ngưỡng - ngày thường - ca ngày"},
+ "MONTH!OVERTIME_BEYOND_NORMAL_NIGHT":{description:"Công thức tính làm thêm ngày thường ca đêm"},
+ "MONTH!OVERTIME_BEYOND_DAYOFF_LIGHT":{description:"Công thức tính làm thêm ngày nghỉ ca ngày"},
+ "MONTH!OVERTIME_BEYOND_DAYOFF_NIGHT":{description:"Công thức tính làm thêm ngày nghỉ ca đêm"},
+ "MONTH!OVERTIME_BEYOND_HOLIDAY_LIGHT":{description:"Công thức tính làm thêm ngày lễ ca ngày"},
+ "MONTH!OVERTIME_BEYOND_HOLIDAY_NIGHT":{description:"Công thức tính làm thêm ngày lễ ca đêm"},
+ "MONTH!OVERTIME_HOUR_TOTAL":{description:"Tổng số giờ làm thêm thuần trong tháng (không gồm làm thêm quy ra nghỉ bù)"},
+ "MONTH!OVERTIME_HOUR_EXEMPT":{description:"Số giờ làm thêm trong tháng nằm trong CẢ 3 ngưỡng - được miễn thuế TNCN"},
+ "MONTH!OVERTIME_HOUR_BEYOND":{description:"Số giờ làm thêm trong tháng vượt ít nhất 1 trong 3 ngưỡng - tính vào thu nhập chịu thuế"},
+ "MONTH!OVERTIME_YEAR_HOUR_BEFORE":{defaultValue:"0",description:"Tổng giờ làm thêm đã dùng của các tháng trước trong cùng năm (cùng bảng công) - dùng để xét trần năm"},
+ "MONTH!OVERTIME_YEAR_HOUR_TOTAL":{defaultValue:"0",description:"Lũy kế các tháng trước + tháng này"},
+ "MONTH!OVERTIME_YEAR_HOUR_EXEMPT":{defaultValue:"0",description:"Tổng giờ làm thêm được miễn thuế tính từ đầu năm tới hết tháng này"},
+ "MONTH!OVERTIME_YEAR_HOUR_BEYOND":{defaultValue:"0",description:"Tổng giờ làm thêm vượt ngưỡng tính từ đầu năm tới hết tháng này"},
+ "MONTH!OVERTIME_YEAR_HOUR_REMAIN":{defaultValue:"0",description:"Số giờ còn lại tới trần năm (max_year - lũy kế cả năm), tối thiểu 0"},
+ "MONTH!OVERTIME_OVER_DAY":{defaultValue:"0",example:"0|1"},
+ "MONTH!OVERTIME_OVER_MONTH":{defaultValue:"0",example:"0|1"},
+ "MONTH!OVERTIME_OVER_YEAR":{defaultValue:"0",example:"0|1"},
+ "MONTH!OVERTIME_MAX_MONTH":{defaultValue:"0",example:"40"},
+ "MONTH!OVERTIME_MAX_YEAR":{defaultValue:"0",example:"200"},
+ "OVERTIMES!CAL_WORKHOUR_EXEMPT":{defaultValue:"0",description:"Số giờ làm thêm (thuần) nằm trong cả 3 ngưỡng quy định - được miễn thuế TNCN"},
+ "OVERTIMES!CAL_WORKHOUR_BEYOND":{defaultValue:"0",description:"Số giờ làm thêm (thuần) vượt ít nhất 1 trong 3 ngưỡng quy định - tính vào thu nhập chịu thuế"},
+ "OVERTIMES!OVERTIME_YESTERDAY":{defaultValue:"0",example:"0|1",description:"0: Trả về ngày hôm trước không làm thêm, 1 là ngày hôm trước có làm thêm"},
+ "DATES!OVERTIME_YESTERDAY":{defaultValue:"0",example:"0|1",description:"0: Trả về ngày hôm trước không làm thêm, 1 là ngày hôm trước có làm thêm"},
+ "OVERTIMES!OVERTIME_YESTERDAY_TYPE":{defaultValue:"0",example:"NORMAL|HOLIDAY|DAYOFF",description:"NORMAL là ngày đi làm, DAYOFF là ngày nghỉ, HOLIDAY là ngày lễ"},
+ "OVERTIMES!OVERTIME_YESTERDAY_TIME_START":{example:"17:30"},
+ "OVERTIMES!OVERTIME_YESTERDAY_TIME_END":{example:"19:30"},
+ "OVERTIMES!HOLIDAY":{label:"Ngày nghỉ lễ",example:"0|1",description:"Trả lại 1 nếu rơi vào ngày nghỉ lễ, 0 nếu ngược lại"},
+ "OVERTIMES!LEAVEDAY":{label:"Ngày nghỉ tuần",example:"0|1",description:"Trả lại 1 nếu rơi vào ngày nghỉ tuần, 0 nếu ngược lại"},
+ "OVERTIMES!WORKDAY":{label:"Số công làm thêm thực tế",example:"0.5",description:"Số giờ làm thêm thực tế"},
+ "OVERTIMES!WORKHOUR":{label:"Số giờ làm thêm thực tế",example:"2.5",description:"Số giờ làm thêm thực tế"},
+ "OVERTIMES!WORKMINUTE":{label:"Số phút làm thêm thực tế",example:"150",description:"Số phút làm thêm thực tế"},
+ "OVERTIMES!START":{label:"Thời gian bắt đầu ca làm việc"},
+ "OVERTIMES!END":{label:"Thời gian kết thúc ca làm việc"},
+ "OVERTIMES!TIME_START":{label:"Giờ bắt đầu ca làm việc"},
+ "OVERTIMES!TIME_END":{label:"Giờ kết thúc ca làm việc"},
+ "OVERTIMES!CHECKIN":{label:"Giờ checkin"},
+ "OVERTIMES!CHECKOUT":{label:"Giờ checkout"},
+ "OVERTIMES!NIGHT":{label:"Làm đêm",defaultValue:"0",example:"0|1"},
+ "OVERTIMES!DATE":{description:"Ngày đang đang tính toán"},
+ "OVERTIMES!WEEKDAY":{label:"Thứ trong tuần",example:"2,3,4,5,6,7,8",description:"Thứ của ngày đang tính toán"},
+ "OVERTIMES!DESC":{label:"Ghi chú"},
+ "OVERTIMES!CAL_WORKDAY":{label:"Tính công"},
+ "OVERTIMES!CAL_WORKHOUR":{description:"Giờ làm thêm thực tính"},
+ "OVERTIMES!CAL_WORKMINUTE":{description:"Phút làm thêm thực tính"},
+ "OVERTIMES!CAL_MEALDAY":{defaultValue:"0",description:"Công thức tính công ăn của ca làm thêm"},
  "MONTH!PERSONNEL_ID":{label:"ID",example:"99",description:"Trả lại ID hệ thống của nhân sự"},
  "MONTH!PERSONNEL_CODE":{example:"01234",description:"Trả lại mã hồ sơ của nhân sự"},
  "MONTH!PERSONNEL_NAME":{example:"Nguyễn Văn A",description:"Trả lại tên của nhân sự"},
@@ -34,7 +80,7 @@ const sourceDocs:Record<string,Documentation>={
  "MONTH!YEAR_JOIN":{label:"Thâm niên",description:"Thâm niên"},
  "MONTH!DATE_REAL":{label:"Ngày vào chính thức công ty",description:"Trả lại ngày vào chính thức công ty"},
  "MONTH!CONTRACT_TYPE_ID":{example:"1"},
- "MONTH!CONTRACT_TYPE":{description:"Loại hợp đồng của nhân sự"},
+ "MONTH!CONTRACT_TYPE":{example:"THOIHAN",description:"Loại hợp đồng của nhân sự. Bao gồm: 0,1"},
  "MONTH!CONTRACT_DATE_START":{example:"Y-m-d"},
  "MONTH!CONTRACT_DATE_FINISH":{example:"Y-m-d"},
  "MONTH!CONTRACT_WORK_TYPE":{example:"Toàn thời gian"},
@@ -85,13 +131,13 @@ const sourceDocs:Record<string,Documentation>={
  "MONTH!CAL_WORKDAY_NO_CHECKINOUT":{label:"Công phạt quên check in/out"},
  "MONTH!WORKDAY_ON":{label:"Số ngày đi làm",example:"25",description:"Số ngày đi làm thực tế, không tính nghỉ tuần, đơn nghỉ"},
  "MONTH!PERSONNEL_LEVEL":{label:"Cấp bậc nhân sự",description:"Trả lại cấp bậc của nhân sự"},
- "MONTH!DEPARTMENT_DEEP0":{description:"Công ty của nhân sự"},
- "MONTH!DEPARTMENT_DEEP1":{description:"Phòng ban cấp 1 của nhân sự"},
- "MONTH!DEPARTMENT_DEEP2":{description:"Phòng ban cấp 2 của nhân sự"},
- "MONTH!DEPARTMENT_DEEP3":{description:"Phòng ban cấp 3 của nhân sự"},
- "MONTH!DEPARTMENT_DEEP4":{description:"Phòng ban cấp 4 của nhân sự"},
- "MONTH!DEPARTMENT_DEEP5":{description:"Phòng ban cấp 5 của nhân sự"},
- "MONTH!DEPARTMENT_DEEP6":{description:"Phòng ban cấp 6 của nhân sự"},
+ "MONTH!DEPARTMENT_DEEP0":{defaultValue:"=DEPART_DEEP0",description:"Công ty của nhân sự"},
+ "MONTH!DEPARTMENT_DEEP1":{defaultValue:"=DEPART_DEEP1",description:"Phòng ban cấp 1 của nhân sự"},
+ "MONTH!DEPARTMENT_DEEP2":{defaultValue:"=DEPART_DEEP2",description:"Phòng ban cấp 2 của nhân sự"},
+ "MONTH!DEPARTMENT_DEEP3":{defaultValue:"=DEPART_DEEP3",description:"Phòng ban cấp 3 của nhân sự"},
+ "MONTH!DEPARTMENT_DEEP4":{defaultValue:"=DEPART_DEEP4",description:"Phòng ban cấp 4 của nhân sự"},
+ "MONTH!DEPARTMENT_DEEP5":{defaultValue:"=DEPART_DEEP5",description:"Phòng ban cấp 5 của nhân sự"},
+ "MONTH!DEPARTMENT_DEEP6":{defaultValue:"=DEPART_DEEP6",description:"Phòng ban cấp 6 của nhân sự"},
  "MONTH!TOTAL_SUNDAY":{label:"Tổng số ngày chủ nhật",example:"3",description:"Tổng số ngày chủ nhật trong tháng"},
  "MONTH!TOTAL_MONDAY":{label:"Tổng số ngày thứ hai",example:"3",description:"Tổng số ngày thứ 2 trong tháng"},
  "MONTH!TOTAL_TUESDAY":{label:"Tổng số ngày thứ ba",example:"3",description:"Tổng số ngày thứ ba trong tháng"},
@@ -171,14 +217,27 @@ const sourceDocs:Record<string,Documentation>={
  "CHECKINOUTS!TYPE":{example:"MACHINE | APP | GPS",description:"MACHINE: chốt từ máy chấm công, APP: chốt ghi nhận từ đơn được duyệt, GPS: chốt ghi nhận từ điện thoại"},
  "MISSIONS!MISSION_ID":{defaultValue:"1"}
 };
+const bands=["NORMAL_LIGHT","NORMAL_NIGHT","DAYOFF_LIGHT","DAYOFF_NIGHT","HOLIDAY_LIGHT","HOLIDAY_NIGHT"];
 const order:Record<string,string[]>={
+ OVERTIMES:"HOLIDAY LEAVEDAY WORKDAY WORKHOUR WORKMINUTE WORKHOUR_NB OUTSIDE_MINUTE START END TIME_START TIME_END CHECKIN CHECKOUT NIGHT DATE WEEKDAY REASON NOTE DESC CAL_WORKDAY CAL_WORKHOUR CAL_WORKMINUTE CAL_WORKHOUR_EXEMPT CAL_WORKHOUR_BEYOND CAL_MEALDAY OVERTIME_YESTERDAY OVERTIME_YESTERDAY_TYPE OVERTIME_YESTERDAY_TIME_START OVERTIME_YESTERDAY_TIME_END CAL_WORKHOUR_NB OVERTIME_DETAIL_ID GPS_LOCATION".split(" "),
+ DATES:[
+  ..."DATE JOB_STATUS WEEKDAY IS_MANUAL LATE SOON LATE_MINUTE LATE_SECOND SOON_MINUTE SOON_SECOND HOLIDAY IS_HOLIDAY DAY_OFF LEAVEDAY LEAVE_SIGN CHECKIN CHECKOUT NO_CHECKINOUT TOTAL_SHIFT TOTAL_WORKDAY WORKHOUR REAL_WORKHOUR WORKHOUR_NIGHT WORKHOUR_LIGHT WORKHOUR_DAY WORKDAY WORKDAY_BONUS WORKHOUR_BONUS WORKMINUTE_BONUS WORKOFF".split(" "),
+  ..."LEAVE LEAVE_P LEAVE_NOREASON LEAVE_WORKHOUR LEAVE_WORKDAY LEAVE_NOWORKHOUR LEAVE_NOWORKDAY OFF_TIME ADVANCE_WORKDAY CONTRACT_TYPE_ID CONTRACT_TYPE CAL_WORKDAY CAL_WORKHOUR CAL_WORKMINUTE CAL_WORKDAY_SHIFT CAL_WORKHOUR_SHIFT CAL_WORKMINUTE_SHIFT CAL_WORKDAY_HOLIDAY CAL_WORKHOUR_HOLIDAY CAL_WORKMINUTE_HOLIDAY".split(" "),
+  ..."CAL_MEALDAY_OVERTIME CAL_WORKDAY_OVERTIME WORKDAY_OVERTIME CAL_WORKHOUR_OVERTIME CAL_WORKMINUTE_OVERTIME WORKHOUR_OVERTIME CAL_WORKDAY_OVERTIME_NIGHT WORKDAY_OVERTIME_NIGHT CAL_WORKHOUR_OVERTIME_NIGHT WORKHOUR_OVERTIME_NIGHT HOUR_OVERTIME_HOLIDAY HOUR_OVERTIME_LEAVEDAY HOUR_OVERTIME_SHIFTDAY".split(" "),
+  ..."CAL_WORKDAY_MISSION CAL_WORKHOUR_MISSION CAL_WORKMINUTE_MISSION CAL_MEALDAY CAL_FINE_LATE CAL_FINE_SOON CAL_FINE_LEAVE_NOREASON CAL_FINE_NO_CHECKINOUT CAL_WORKDAY_NO_CHECKINOUT CAL_WORKDAY_LATE CAL_WORKDAY_SOON CAL_WORKDAY_LEAVE_NOREASON DESC OVERTIME_YESTERDAY WORKDAY_ON".split(" "),
+  ...bands.map(b=>"OVERTIME_"+b),...bands.map(b=>"OVERTIME_BEYOND_"+b),"TOTAL_CAL_WORKHOUR","TOTAL_CAL_WORKDAY","WORKHOUR_OVER_NIGHT","WORKHOUR_OVER_LIGHT"
+ ],
  MONTH:[
   "PERSONNEL_ID","PERSONNEL_CODE","PERSONNEL_NAME","CONTRACT_CODE","ATTENDANCE_CODE","POSITION_TITLE","POSITION_ROOT_TITLE","POSITION_ROOT_ID","POSITION_ID","JOB_TITLE","JOB_STATUS","JOB_TITLE_ID",
   "DEPARTMENT_CODE",...Array.from({length:7},(_,i)=>"DEPARTMENT_DEEP"+i),"DEPARTMENT_ROOT_NAME","DEPARTMENT_ROOT_ID","DEPARTMENT_NAME","DEPARTMENT_FULLNAME","DEPARTMENT_MAIN","DEPARTMENT_ID","BRANCH_ID","BRANCH_NAME","COMPANY_ID","COMPANY_NAME","COMPANY_CODE","DEPART_BUSINESS","JOB_DATE_OUT","WORK_PLACE","FULL_CHECKINOUT","IS_MANUAL","NUMBER_WORKDAY_AUTO","NUMBER_WORKDAY",
   "SALARY_REAL","SALARY_PREMIUM","SALARY_ALLOW","SALARY_ALLOW_TAX","SALARY_ALLOW_NO_TAX","DATE_JOIN","YEAR_JOIN","DATE_REAL","RELDATE_JOIN","CONTRACT_TYPE_ID","CONTRACT_TYPE","CONTRACT_TITLE","CONTRACT_DURATION","CONTRACT_DATE_START","CONTRACT_DATE_FINISH","CONTRACT_HOUR","CONTRACT_WORK_TYPE","UNIT_BLOCK","MONTH_SET","YEAR_SET","DATE_START","DATE_END","DATE_CHANGE_SALARY",
   "TOTAL_DAY","TOTAL_SUNDAY","TOTAL_MONDAY","TOTAL_TUESDAY","TOTAL_WEDNESDAY","TOTAL_THURSDAY","TOTAL_FRIDAY","TOTAL_SATURDAY_ODD","TOTAL_SATURDAY_EVEN","TOTAL_FULL_WEEK","WORKHOUR","TOTAL_WORKHOUR","WORKHOUR_SHIFT","TOTAL_WORKHOUR_SHIFT","WORKDAY_SHIFT","WORKDAY_HOLIDAY","WORKDAY_MISSION","ADVANCE_WORKDAY","LATE","SOON","LATE_MINUTE","SOON_MINUTE","LEAVE_P","LEAVE_NOREASON","LEAVE_WORKHOUR","LEAVE_WORKDAY","LEAVE_NOWORKHOUR","LEAVE_NOWORKDAY","NO_CHECKINOUT","OFF_TIME",
   "CAL_WORKDAY","CAL_WORKHOUR","TOTAL_CAL_WORKHOUR","TOTAL_CAL_WORKDAY","CAL_WORKHOUR_NIGHT","CAL_WORKHOUR_LIGHT","CAL_WORKDAY_OVERTIME","WORKDAY_OVERTIME","CAL_WORKHOUR_OVERTIME","WORKHOUR_OVERTIME","CAL_WORKDAY_OVERTIME_NIGHT","WORKDAY_OVERTIME_NIGHT","CAL_WORKHOUR_OVERTIME_NIGHT","WORKHOUR_OVERTIME_NIGHT","CAL_HOUR_OVERTIME_HOLIDAY","CAL_HOUR_OVERTIME_LEAVEDAY","CAL_HOUR_OVERTIME_SHIFTDAY","CAL_MEALDAY_OVERTIME","CAL_MEALDAY_SHIFT","CAL_MEALDAY","CAL_FINE_LATE","CAL_FINE_SOON","CAL_FINE_LEAVE_NOREASON","CAL_FINE_NO_CHECKINOUT","CAL_FINE","CAL_WORKDAY_LATE","CAL_WORKDAY_SOON","CAL_WORKDAY_LEAVE_NOREASON","CAL_WORKDAY_NO_CHECKINOUT",
-  "BONUS_MONEY","PENALTY_MONEY","PENALTY_DESC","PENALTY_MONEY_DEPART","WELFARE_MONEY","WORKDAY_ON","FURLOUGH_OPEN","FURLOUGH_USED","FURLOUGH_CLOSED","FURLOUGH_YEAR_OPEN","FURLOUGH_YEAR_USED","FURLOUGH_YEAR_CLOSED","COMPENSATORY_BEGIN","COMPENSATORY_USE","COMPENSATORY_ADD","COMPENSATORY_REST","DATE_END_PROBATION","OVERTIME_NORMAL_LIGHT","OVERTIME_NORMAL_NIGHT","OVERTIME_DAYOFF_LIGHT","OVERTIME_DAYOFF_NIGHT","OVERTIME_HOLIDAY_LIGHT","OVERTIME_HOLIDAY_NIGHT",
+  "BONUS_MONEY","PENALTY_MONEY","PENALTY_DESC","PENALTY_MONEY_DEPART","WELFARE_MONEY","WORKDAY_ON","FURLOUGH_OPEN","FURLOUGH_USED","FURLOUGH_CLOSED","FURLOUGH_YEAR_OPEN","FURLOUGH_YEAR_USED","FURLOUGH_YEAR_CLOSED","COMPENSATORY_BEGIN","COMPENSATORY_USE","COMPENSATORY_ADD","COMPENSATORY_REST","DATE_END_PROBATION","SHIFT_CODE","OVERTIME_NORMAL_LIGHT","OVERTIME_NORMAL_NIGHT","OVERTIME_DAYOFF_LIGHT","OVERTIME_DAYOFF_NIGHT","OVERTIME_HOLIDAY_LIGHT","OVERTIME_HOLIDAY_NIGHT",
+  ...bands.map(b=>"OVERTIME_BEYOND_"+b),"OVERTIME_HOUR_TOTAL","OVERTIME_HOUR_EXEMPT","OVERTIME_HOUR_BEYOND",
+  "OVERTIME_YEAR_HOUR_BEFORE","OVERTIME_YEAR_HOUR_TOTAL","OVERTIME_YEAR_HOUR_EXEMPT","OVERTIME_YEAR_HOUR_BEYOND","OVERTIME_YEAR_HOUR_REMAIN",
+  "OVERTIME_OVER_DAY","OVERTIME_OVER_MONTH","OVERTIME_OVER_YEAR","OVERTIME_MAX_MONTH",
+  ...bands.map(b=>"OVERTIME_YEAR_BEYOND_"+b),...bands.map(b=>"OVERTIME_YEAR_EXEMPT_"+b),"OVERTIME_MAX_YEAR",
   ...["SP","KD","NC","CTV","NET","CB","TG","P1","P2","P3","BYSHIFT","PIECEWORK","JOBWORK"].map(code=>"SALARY_TYPE_"+code)
  ],
  SHIFTS:["WEEKDAY","HOLIDAY","LEAVEDAY","IS_MAIN","IS_AUTO","IS_MANUAL_DATE","IS_OVERDAY","IS_CHECKINOUT_AUTO","IS_CHECKOUT_AUTO","REQUIRED_CHECK_BREAK","SHIFT_ID","CODE","NAME","DATE","START","END","TIME_START","TIME_END"],
@@ -186,6 +245,7 @@ const order:Record<string,string[]>={
  MISSIONS:["MISSION_ID","TIME_START","DATE_START","TIME_END","DATE_END","ADDRESS","MONEY","HOUR","REAL_HOUR","IS_WORK_ABROAD","REASONS_FOR_WORK"]
 };
 export function keywordDocumentation(keyword:TemplateKeyword,scope:string):Documentation{
+ if(scope==="MONTH"&&/^OVERTIME_YEAR_(BEYOND|EXEMPT)_/.test(keyword.key))return {defaultValue:"0"};
  if(scope==="MONTH"&&keyword.key.startsWith("ALLOW_CHANGE_")){
    const name=keyword.label.replace(/^Ngày tính phụ cấp /i,"").replace(/^Phụ cấp /i,"");
    return {label:"Ngày tính phụ cấp "+name.toLocaleLowerCase("vi"),defaultValue:"0",example:new Date().toISOString().slice(0,7)+"-01",description:"Trả lại ngày được tính phụ cấp "+name};
@@ -196,7 +256,7 @@ export function keywordDocumentation(keyword:TemplateKeyword,scope:string):Docum
    return {defaultValue:"0",example:"500000",description:"Trả lại số tiền của "+keyword.label.toLocaleLowerCase("vi")};
  const doc=sourceDocs[scope+"!"+keyword.key]??(["SHIFTS","DATES"].includes(scope)?sourceDocs[keyword.key]:undefined)??{};
  // Trial displays zero for these totals while the engine derives their values.
- if(scope==="MONTH"&&(keyword.key==="TOTAL_WORKHOUR"||keyword.key==="TOTAL_WORKHOUR_SHIFT"))return doc;
+ if(scope==="MONTH"&&(keyword.key==="TOTAL_WORKHOUR"||keyword.key==="TOTAL_WORKHOUR_SHIFT"||keyword.key==="NUMBER_WORKDAY_AUTO"))return doc;
  const formula=keyword.defaults?.[scope];
  return {...doc,...(formula?{defaultValue:formula.startsWith("=")?formula:"="+formula}:{}),description:doc.description??(keyword.key.startsWith("LEAVE_TYPE_")?"Loại nghỉ trong cấu hình công ty":undefined)};
 }

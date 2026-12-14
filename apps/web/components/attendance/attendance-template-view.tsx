@@ -12,7 +12,7 @@ import {AttendanceListLayout,useAttendanceListLayout,type ListColumn} from "./at
 import {useAttendanceToolsMenu} from "./attendance-tools-menu";
 import {FormSelect} from "@/components/ui/form-controls";
 import css from "./attendance-template-view.module.css";
-const columns:readonly ListColumn[]=[{key:"code",label:"Mã NV",width:140,required:true,sort:"code"},{key:"name",label:"Họ và tên",width:240,required:true,sort:"fullName"},{key:"department",label:"Phòng ban",width:250},{key:"position",label:"Vị trí",width:240},{key:"jobTitle",label:"Chức vụ",width:180}];
+const columns:readonly ListColumn[]=[{key:"code",label:"Mã nhân sự",width:140,required:true,sort:"code"},{key:"name",label:"Tên nhân sự",width:240,required:true,sort:"fullName"},{key:"department",label:"Phòng ban",width:250},{key:"position",label:"Vị trí",width:240},{key:"jobTitle",label:"Chức vụ",width:180}];
 const formatAt=(value:string)=>new Intl.DateTimeFormat("vi-VN",{timeZone:"Asia/Ho_Chi_Minh",dateStyle:"short",timeStyle:"short"}).format(new Date(value));
 export function AttendanceTemplateView({embedded=false,template,people,tab,month,history,historyError,canEdit,canManage}:{embedded?:boolean;template:AttendanceTemplate;people:TemplatePeople;tab:"general"|"formula";month:string;history:TimesheetHistoryEntry[];historyError?:string;canEdit:boolean;canManage:boolean}){
  const router=useRouter(),view=useAttendanceListLayout(columns,embedded?"detail_":"");

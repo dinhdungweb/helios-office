@@ -139,3 +139,14 @@ it("blocks closing if the annual leave policy changes after the report was read"
  await expect(service.change(actor,"t",{month:"2026-11",action:"lock"})).rejects.toThrow("Dữ liệu vừa thay đổi");
  expect(prisma.attendanceTemplatePeriod.upsert).not.toHaveBeenCalled();
 });
+
+it("blocks a close when a paid day before the cycle changes while reading yearly overtime",async()=>{
+ const {service,templates,prisma}=fixture();
+ const findMany=jest.fn().mockResolvedValueOnce([{id:"old",updatedAt:new Date("2026-10-01")}]).mockResolvedValue([]);
+ Object.assign(prisma.attendanceDay,{findMany});
+ const formulaRows=[{scope:"MONTH",kind:"constant",key:"REMAIN",label:"Còn lại",expression:"=OVERTIME_YEAR_HOUR_REMAIN",result:"number",personal:false,company:true,description:""}];
+ templates.detail.mockResolvedValue({...template,formulaRows} as never);
+ await expect(service.change(actor,"t",{month:"2026-11",action:"lock"})).rejects.toThrow("Dữ liệu vừa thay đổi");
+ expect(findMany).toHaveBeenCalledWith(expect.objectContaining({where:{employeeId:{in:["e"]},overtimeMinutes:{gt:0},workDate:{gte:new Date("2026-01-01"),lt:new Date("2026-11-26")}}}));
+ expect(prisma.attendanceTemplatePeriod.upsert).not.toHaveBeenCalled();
+});

@@ -1,3 +1,4 @@
+import {overtimeHistoryFrom,readsOvertimeLimits} from "./attendance-template-overtime-limits";
 import {furloughKeys,furloughRevision} from "./attendance-template-furlough";
 import {templateAutomaticRules} from "./attendance-template-automatic";
 import {decisionFacts,decisionKeys} from "./attendance-template-decisions";
@@ -85,7 +86,7 @@ export class AttendanceTemplatePeriodService{
     let frozenRevision:string|undefined;
     const inputs=compileTemplateFormulas(template.formulaRows);
     const keys=monthReferences(inputs);
-    const sources={annual:furloughKeys.some(key=>keys.has(key)),automatic:keys.has("FULL_CHECKINOUT"),decisions:decisionKeys.filter(key=>keys.has(key)),salary:readsMonthKeys(inputs,salaryKeys),compensation:readsMonthKeys(inputs,compensationKeys)};
+    const sources={overtimeFrom:readsOvertimeLimits(inputs)?overtimeHistoryFrom(from,template):undefined,annual:furloughKeys.some(key=>keys.has(key)),automatic:keys.has("FULL_CHECKINOUT"),decisions:decisionKeys.filter(key=>keys.has(key)),salary:readsMonthKeys(inputs,salaryKeys),compensation:readsMonthKeys(inputs,compensationKeys)};
     if(input.action==="lock"){
       await this.assertNoPending(ids,from,to);
       frozenRevision=await this.revision(ids,from,to,sources);
@@ -133,11 +134,18 @@ export class AttendanceTemplatePeriodService{
     // fails closed; a valid job for unrelated staff must not block this template.
     if(jobs.some(job=>!Array.isArray(job.employeeIds)||job.employeeIds.some(id=>typeof id!=="string"||members.has(id))))throw new ConflictException("Còn tác vụ đang tính công trong kỳ. Chờ tính xong trước khi chốt.");
   }
-  private async revision(ids:string[],from:string,to:string,sources:{salary:boolean;compensation:boolean;decisions?:string[];automatic?:boolean;annual?:boolean},client:Prisma.TransactionClient=this.prisma){
+  private async revision(ids:string[],from:string,to:string,sources:{salary:boolean;compensation:boolean;decisions?:string[];automatic?:boolean;annual?:boolean;overtimeFrom?:string},client:Prisma.TransactionClient=this.prisma){
     const days=await client.attendanceDay.aggregate({where:{employeeId:{in:ids},workDate:{gte:new Date(from),lte:new Date(to)}},_count:true,_max:{updatedAt:true}});
     // Check the same financial inputs before reading, after pagination and in the
     // serializable commit. Keep ciphertext in memory only, never in the audit log.
     const hash=createHash("sha256").update(JSON.stringify(days));
+    if(sources.overtimeFrom&&sources.overtimeFrom<from){
+      const history=await client.attendanceDay.findMany({
+        where:{employeeId:{in:ids},workDate:{gte:new Date(sources.overtimeFrom),lt:new Date(from)},overtimeMinutes:{gt:0}},
+        select:{id:true,updatedAt:true},orderBy:{id:"asc"}
+      });
+      hash.update(JSON.stringify(history));
+    }
     if(sources.annual)hash.update(JSON.stringify(await furloughRevision(client,ids,from,to)));
     if(sources.automatic)hash.update(JSON.stringify(await templateAutomaticRules(client,ids,from,to)));
     if(sources.decisions?.length)hash.update(JSON.stringify(await decisionFacts(client,ids,from,to,new Set(sources.decisions))));

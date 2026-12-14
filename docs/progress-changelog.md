@@ -1,3 +1,7 @@
+## 14/12/2026 — AT-26 và AT-27, hạn mức làm thêm và mẫu 561
+
+Chrome cùng hồ sơ đã kiểm tra bản 3d7dba1 trên production, 100 trường chung, bảy tab từ khóa và hủy bản nháp. Mẫu Trial 561 đã ngừng. Đơn thử 544 được duyệt trên 13156, 5 giờ tính 0,625 công dù không có ca. QA khớp Trial khi đặt ngày tiêu chuẩn, ca nặng nhọc và khi bỏ cả hai ngưỡng. Đối chiếu 225 ô mới, vị trí cấu hình và thông tin chung. Chốt giữ nguyên số dư khi thay đổi dữ liệu tháng trước. Xem [kết quả và giới hạn đối chiếu](test-reports/2026-12-14-at26-at27-trial561.md).
+
 ## 13/12/2026 — AT-26, ngày ký hợp đồng chính thức trong Danh sách
 
 Trial 7312 và Chrome QA cùng hồ sơ khớp 1, 0, 1 khi lọc ngày 01/10, 02/10 rồi 01/10 trên hồ sơ có hợp đồng chính thức để trống ngày ký. Hai kiểm thử tái hiện lỗi đã qua sau sửa. Kiểm tra cả API options, điều kiện PostgreSQL, chốt và mở chốt. Giữ ngày hồ sơ nếu đã có. Xem [biên bản 560](test-reports/2026-12-13-at26-at27-trial560.md). Còn thiếu đối chứng dương pháp nhân, lương vị trí, chữ ký trên hồ sơ thử và tài khoản Trial thứ hai.

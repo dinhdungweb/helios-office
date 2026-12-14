@@ -1,3 +1,4 @@
+import {limitKeywords} from "./attendance-template-limit-keywords";
 export const ATTENDANCE_FORMULA_TABLES = ["SHIFTS", "DATES", "OVERTIMES", "MEETINGS", "MISSIONS", "CHECKINOUTS", "MONTH"] as const;
 export type AttendanceFormulaTable = typeof ATTENDANCE_FORMULA_TABLES[number];
 export type AttendanceKeyword = { key: string; label: string; scopes: readonly AttendanceFormulaTable[]; defaults?: Partial<Record<AttendanceFormulaTable, string>> };
@@ -43,6 +44,7 @@ const observedAttendanceKeywords:AttendanceKeyword[]=[
 // Core attendance keywords follow the observed Trial table contracts. Tenant codes
 // (leave types, locations, salary types) are supplied separately from scoped data.
 export const ATTENDANCE_KEYWORDS: AttendanceKeyword[] = [
+  ...limitKeywords,
   sums("FURLOUGH_OPEN","Số phép đầu kì",["MONTH"]),
   sums("FURLOUGH_USED","Số phép đã dùng",["MONTH"]),
   sums("FURLOUGH_CLOSED","Số phép cuối kỳ",["MONTH"]),

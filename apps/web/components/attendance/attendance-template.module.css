@@ -236,3 +236,10 @@
 .viewerHint{position:relative;display:inline-grid;place-items:center;vertical-align:middle;width:15px;height:15px;border-radius:50%;border:1px solid currentColor;font-size:11px;line-height:1;cursor:help;color:var(--color-text-secondary)}
 .viewerHint>span{display:none;position:absolute;bottom:calc(100% + 6px);right:-65px;width:min(285px,80vw);z-index:3;padding:8px 12px;border-radius:4px;line-height:18px;font-size:12px;font-weight:400;white-space:normal;background:var(--color-text-primary);color:var(--color-text-inverse)}
 .viewerHint:hover>span,.viewerHint:focus>span{display:block}
+.setting[data-empty=true]:not(:focus-within):not(:has([aria-expanded=true]))>span{top:16px;font-size:14px;max-width:calc(100% - 42px);white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.setting[data-empty=true]:not(:focus-within):not(:has([aria-expanded=true])) :global(.form-control)>span,
+.setting[data-empty=true]:not(:focus-within) .pickerPlaceholder{visibility:hidden}
+.setting:has([aria-expanded=true])>span{color:var(--color-accent-primary)}
+.setting :global(.form-control.has-value)>span{padding-right:24px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.clearSetting{display:grid;place-items:center;position:absolute;right:33px;top:12px;width:24px;height:24px;border:0;background:transparent;color:var(--color-text-secondary);cursor:pointer}
+.clearSetting:hover{color:var(--color-text-primary)}
