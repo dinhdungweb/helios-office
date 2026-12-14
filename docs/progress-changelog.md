@@ -1,3 +1,7 @@
+## 14/12/2026 — AT-26 và AT-27, hậu kiểm 3d87338
+
+Production chuyển bản lúc 12h31. Web, API, worker, Redis và database ổn định sau một lần 502. Chrome kiểm tra tách dòng từ trống đến hai điều kiện, bỏ chọn, Escape và Hủy bỏ, không lưu dữ liệu thật. Khớp 11 mã công tác, còn 12 ô khác trong 410 mã chung. Tài khoản BASIC thử vẫn khóa. Còn khác bộ lọc lương vị trí. Tiếp tục đối chứng quyền giám sát nhóm, pháp nhân, chữ ký số, công tác nhiều ca và các nguồn ngoài chấm công theo [báo cáo 565 và 566](test-reports/2026-12-14-at26-at27-trial565.md).
+
 ## 14/12/2026 — AT-26 và AT-27, mẫu 565 và 566
 
 Đã ngừng hai mẫu Trial sau khi đo bốn đơn công tác và thay đổi phụ cấp giữa kỳ. Mẫu trống kế thừa chính sách chung, chọn Không tách dòng để ghi đè. QA đã xác nhận 2, 1 rồi 2 dòng, ký hiệu 0CT và 1CT, phụ phí 22222, số đơn qua đêm không đếm trùng và tổng giờ sau khi chốt. Chrome cùng hồ sơ kiểm tra bảy tab, còn 12 ô khác trên 410 mã chung. Giữ partial theo [báo cáo kiểm thử](test-reports/2026-12-14-at26-at27-trial565.md).
