@@ -1,3 +1,7 @@
+## 14/12/2026 — AT-26 và AT-27, mẫu 565 và 566
+
+Đã ngừng hai mẫu Trial sau khi đo bốn đơn công tác và thay đổi phụ cấp giữa kỳ. Mẫu trống kế thừa chính sách chung, chọn Không tách dòng để ghi đè. QA đã xác nhận 2, 1 rồi 2 dòng, ký hiệu 0CT và 1CT, phụ phí 22222, số đơn qua đêm không đếm trùng và tổng giờ sau khi chốt. Chrome cùng hồ sơ kiểm tra bảy tab, còn 12 ô khác trên 410 mã chung. Giữ partial theo [báo cáo kiểm thử](test-reports/2026-12-14-at26-at27-trial565.md).
+
 ## 14/12/2026 — AT-26 và AT-27, hậu kiểm 5b1e4a4
 
 Production chuyển bản lúc 11h36. Đã kiểm tra web, API, worker, database, Redis và quyền chưa đăng nhập. Chrome cùng hồ sơ Trial đã kiểm tra bộ chọn vị trí giám sát, chọn nhiều điều kiện tách, bảy nhóm từ khóa và Hủy bỏ. 18 ô khác trên 405 mã chung. Không ghi dữ liệu thử lên production. Hai mục giữ partial theo [báo cáo 563 và 564](test-reports/2026-12-14-at26-at27-trial563.md).

@@ -23,7 +23,7 @@ export function AttendanceTemplateDetails({data,canEdit=false,view="all",classNa
       {template.overtimeDailyLimit&&template.overtimeDailyLimit!=="default"&&<div><dt>Cấu hình hạn mức tăng ca theo ngày</dt><dd>{dailyLimitOptions.find(o=>o.value===template.overtimeDailyLimit)?.label??"--"}</dd></div>}
       {template.overtimeAnnualLimit!=null&&<div><dt>Ngưỡng giờ làm thêm</dt><dd>{annualLimitOptions.find(o=>o.value===String(template.overtimeAnnualLimit))?.label??"--"}</dd></div>}
       {view==="all"&&<>
-      <div className={styles.detailWide}><dt>Tách dòng chấm công của nhân sự</dt><dd>{(template.splitModes?.length?template.splitModes:[template.splitMode??"none"]).map(mode=>splitOptions.find(option=>option.value===mode)?.label??mode).join(", ")}</dd></div>
+      {template.splitMode!=="default"&&<div className={styles.detailWide}><dt>Tách dòng chấm công của nhân sự</dt><dd>{(template.splitModes?.length?template.splitModes:[template.splitMode??"none"]).map(mode=>splitOptions.find(option=>option.value===mode)?.label??mode).join(", ")}</dd></div>}
       <div><dt>Hệ số làm tròn</dt><dd>{template.roundingStep??0}</dd></div>
       <div><dt>Hiển thị trên bảng chấm công</dt><dd>{displayOptions.find(o=>o.value===template.displayMode)?.label??"--"}</dd></div>
       <div className={styles.detailWide}><dt>Ghi chú</dt><dd style={{whiteSpace:"pre-wrap"}}>{template.reportNote?<div dangerouslySetInnerHTML={{__html:template.reportNote}}/>:"—"}</dd></div>

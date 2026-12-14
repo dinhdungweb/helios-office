@@ -92,9 +92,11 @@ export class BusinessTripRequestHandler implements RequestTypeHandler<BusinessTr
           unassigned.push({ ...interval, shiftCode: "", templateOnly: true });
         }
       }
-      if (days.length === countBefore && !dto.attendanceCloseRequested && range.fromTime && range.toTime) {
+      if (days.length === countBefore && range.fromTime && range.toTime) {
         const sameDay = range.fromDate === range.toDate;
-        const overnight = addDays(range.fromDate, 1) === range.toDate &&
+        // Trial 135 accepts an explicit same-day interval even when a punch
+        // is required. It is a marker only until there is verified attendance.
+        const overnight = !dto.attendanceCloseRequested && addDays(range.fromDate, 1) === range.toDate &&
           parseMinute(range.toTime) > 0 && 1440 - parseMinute(range.fromTime) + parseMinute(range.toTime) <= 480;
         if ((sameDay && unassigned.length === 1) || (overnight && unassigned.length === 2)) days.push(...unassigned);
       }

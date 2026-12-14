@@ -60,3 +60,11 @@ describe("template period rows",()=>{
     expect(templateContractFacts([row],"2025-12-31")).toEqual({contract:"",workForm:""});
   });
 });
+
+it("Trial 566 inherits company options only when cleared and keeps explicit none and legacy modes",()=>{
+  const policy=["department_position","salary","contract","level"];
+  expect(templateSplitModes({splitMode:"default",splitModes:[]},policy)).toEqual(["organization","allowance","contract","level"]);
+  expect(templateSplitModes({splitMode:"none",splitModes:[]},policy)).toEqual([]);
+  expect(templateSplitModes({splitMode:"position_salary"},policy)).toEqual(["position_salary"]);
+  expect(templateSplitModes({splitMode:"default",splitModes:["standard"]},policy)).toEqual(["standard"]);
+});

@@ -7,8 +7,11 @@ export type TemplateEmploymentState={department:{id:string;name:string};position
 export type TemplateSplitFacts={standard:string;salary:string;allowance:string;contract:string;workForm:string;level:string};
 export type TemplateSegment=TemplateEmploymentState&{from:string;to:string};
 
-export function templateSplitModes(value:{splitModes?:unknown;splitMode?:string}):TemplateSplitMode[]{
-  const values=Array.isArray(value.splitModes)&&value.splitModes.length?value.splitModes:[value.splitMode];
+// Trial 566: an empty selector inherits the company policy. An explicit
+// "none" disables it. The policy calls the allowance option "salary".
+export function templateSplitModes(value:{splitModes?:unknown;splitMode?:string},policy:readonly string[]=[]):TemplateSplitMode[]{
+  const values=Array.isArray(value.splitModes)&&value.splitModes.length?value.splitModes:
+    value.splitMode==="default"?policy.map(item=>item==="department_position"?"organization":item==="salary"?"allowance":item):[value.splitMode];
   return [...new Set(values.filter((mode):mode is TemplateSplitMode=>(TEMPLATE_SPLIT_MODES as readonly unknown[]).includes(mode)))];
 }
 

@@ -38,12 +38,6 @@ export function templateMissionBookedHours(windows: TemplateRequestWindows | und
   return Math.round(spans.reduce((sum, span) => sum + Math.max(0, Math.min(end, span.end) - Math.max(start, span.start)), 0) / 3600000 * 1e6) / 1e6;
 }
 
-// Every formula-enabled board includes the built-in daily/monthly work totals.
-// A change to an approved trip must also invalidate an in-flight period lock.
-export function readsMissionSources(rows:ReturnType<typeof compileTemplateFormulas>) {
-  return rows.length > 0;
-}
-
 // Only use an explicit time range on a known shift-free day. Missing schedule
 // data must not be interpreted as a shift-free day.
 export function unscheduledTripHours(start:string|null, end:string|null) {
@@ -85,14 +79,36 @@ export function overnightMissionPart(
   };
 }
 
+// Only explicitly referenced request fields are materialised. Formulas can
+// read them locally or through a range, including a SUMIFS criterion.
+const restrictedFields = new Set([
+  "MISSIONS!ADDRESS", "MISSIONS!MONEY", "MISSIONS!REASONS_FOR_WORK",
+  "DATES!MISSION_MONEY", "DATES!MISSION_REASON"
+]);
+export function missionFields(rows:ReturnType<typeof compileTemplateFormulas>) {
+  const fields=new Set<string>();
+  for (const row of rows) {
+    const refs=[...row.ranges,...Array.from(row.compiled.references,key=>({scope:row.scope,key}))];
+    for (const ref of refs) {
+      const id=ref.scope+"!"+ref.key;
+      if(restrictedFields.has(id)) fields.add(id);
+    }
+  }
+  return fields;
+}
+
 export function missionDayValues(rows:TemplateValues[] = []):TemplateValues {
   // A carry from yesterday contributes REAL_HOUR, not another booked trip.
   const booked = rows.filter(row => row.BOOKED_TRIP === 1);
-  if (!booked.length) return {MISSIONDAY:0,MISSION_HOUR:0,MISSION_MINUTE:0,MISSION_ATTENDANCE:0};
+  const details={
+    MISSION_MONEY:booked.reduce((sum,row)=>sum+Number(row.MONEY??0),0),
+    MISSION_REASON:[...new Set(booked.map(row=>row.REASONS_FOR_WORK).filter(Boolean))].join(", ")
+  };
+  if (!booked.length) return {...details,MISSIONDAY:0,MISSION_HOUR:0,MISSION_MINUTE:0,MISSION_ATTENDANCE:0};
   const close = booked.some(row => row.MISSION_ATTENDANCE === 1);
   const hours = booked.map(row => row.MISSION_ATTENDANCE === 1 ? row.REAL_HOUR : row.TRIP_RAW_HOURS ?? row.HOUR);
   if (hours.some(h => typeof h !== "number")) {
-    return {MISSIONDAY:null,MISSION_HOUR:null,MISSION_MINUTE:null,MISSION_ATTENDANCE:Number(close)};
+    return {...details,MISSIONDAY:null,MISSION_HOUR:null,MISSION_MINUTE:null,MISSION_ATTENDANCE:Number(close)};
   }
   const total = Math.min(8, hours.reduce<number>((n,h) => n + Number(h),0));
   // Both sides of a short overnight trip carry half a unit independently
@@ -104,6 +120,7 @@ export function missionDayValues(rows:TemplateValues[] = []):TemplateValues {
   // Without mandatory punches Trial reports 8 in this raw field for both.
 
   return {
+    ...details,
     MISSION_SHIFT_FREE: Number(!close && booked.every(row => row.TIMED_WITHOUT_SHIFT === 1)),
     MISSIONDAY: Math.ceil(units * 2) / 2, MISSION_HOUR:total,
     MISSION_MINUTE: close ? Math.round(total * 60) : split && !total ? 0 : 8,
@@ -134,6 +151,33 @@ export function segmentMissionRows(
       return {...trip,REAL_HOUR:Math.round((trip.REAL_HOUR+other.REAL_HOUR)*60)/60};
     });
     result.set(date,{...row,MISSIONS:missions});
+  }
+  return result;
+}
+
+// DATES needs both daily entries. MISSIONS is a request table: Trial 565
+// counts five requests, not eight dates, for two day trips and three nights.
+// Collapse only a verified pair within this segment. Keep split credits and
+// partial/missing snapshots as-is rather than inferring the other endpoint.
+export function missionRequestRows(records:Map<string,TemplateExtraRows>|undefined) {
+  if(!records?.size)return records;
+  const result=new Map(records);
+  for(const [date,day] of records){
+    for(const start of day.MISSIONS??[]){
+      const endDate=start.DATE_END;
+      if(start.DATE_START!==date || typeof endDate!=="string" || endDate<=date ||
+         !start.MISSION_ID || typeof start.TRIP_RAW_HOURS!=="number" ||
+         typeof start.REAL_HOUR!=="number" || typeof start.HOUR!=="number")continue;
+      const endDay=result.get(endDate);
+      const end=endDay?.MISSIONS?.find(row=>row.MISSION_ID===start.MISSION_ID &&
+        row.DATE_START===date && row.DATE_END===endDate && typeof row.TRIP_RAW_HOURS==="number");
+      if(!end || typeof end.REAL_HOUR!=="number" || typeof end.HOUR!=="number")continue;
+      const combined={...start,TIME_END:end.TIME_END,HOUR:Math.round((start.HOUR+end.HOUR)*100)/100,
+        REAL_HOUR:Math.round((start.REAL_HOUR+end.REAL_HOUR)*60)/60};
+      const first=result.get(date)!;
+      result.set(date,{...first,MISSIONS:first.MISSIONS?.map(row=>row===start?combined:row)});
+      result.set(endDate,{...endDay,MISSIONS:endDay?.MISSIONS?.filter(row=>row!==end)});
+    }
   }
   return result;
 }

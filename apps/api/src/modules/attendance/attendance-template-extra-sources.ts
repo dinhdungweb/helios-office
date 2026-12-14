@@ -20,9 +20,13 @@ function templateAbsencePenalty(payload:Record<string,unknown>,range:Record<stri
  return value===undefined&&(kind==="personal"||kind==="company")?0:null;
 }
 
-// Only scoped, approved record dates or actual punch times. No free-text reason, money, GPS, IP,
-// photo or biometric data is returned. One row per approved absence range/trip working day/punch.
-export async function loadTemplateExtraSources(prisma:PrismaService,ids:string[],from:string,to:string,today:string,timezone:string,scopes:Set<string>,windows?:TemplateRequestWindows,missionCredits?:TemplateMissionCredits){
+// Only scoped, approved requests. No purpose, notes, GPS, IP or photos.
+export type MissionOptions = {
+  fields: ReadonlySet<string>;
+  employment: ReadonlyMap<string,{start:string;end:string|null}>;
+  markers: Set<string>;
+};
+export async function loadTemplateExtraSources(prisma:PrismaService,ids:string[],from:string,to:string,today:string,timezone:string,scopes:Set<string>,windows?:TemplateRequestWindows,missionCredits?:TemplateMissionCredits,missions?:MissionOptions){
   const end=to<today?to:today;
   const result=new Map<string,Map<string,TemplateExtraRows>>();
   if(!ids.length||from>end||!scopes.size)return result;
@@ -67,7 +71,12 @@ export async function loadTemplateExtraSources(prisma:PrismaService,ids:string[]
     if(request.type==="business_trip"&&Array.isArray(p.days)){
      const bookedDays=new Map(p.days.map(object).flatMap(day=>typeof day.date==="string"?[[day.date,day] as const]:[]));
      const creditedDates=(datesByTrip.get(request.id)??[]).flatMap(key=>key.startsWith(request.requesterId+":")?[key.slice(request.requesterId.length+1)]:[]);
+     const employment=missions?.employment.get(request.requesterId);
+     const fields=missions?.fields;
+     // A request has one fee, even when several days or segments are shown.
+     const firstDate=[...bookedDays.keys()].sort()[0];
      for(const date of new Set([...bookedDays.keys(),...creditedDates])){
+      if(employment && (date<employment.start || (employment.end && date>employment.end)))continue;
       const day=bookedDays.get(date);
       const range=Array.isArray(p.ranges)?p.ranges.map(object).find(r=>typeof r.fromDate==="string"&&typeof r.toDate==="string"&&r.fromDate<=date&&r.toDate>=date):undefined;
       const credits=missionCredits?.get(request.requesterId+":"+date);
@@ -77,9 +86,19 @@ export async function loadTemplateExtraSources(prisma:PrismaService,ids:string[]
         ? unscheduledTripHours(start,finish)
         : templateMissionBookedHours(windows,request.requesterId,date,start,finish,timezone);
       const timed=day && schedule?.length===0 && start && finish && hours!=null && hours>0;
+      if(day && date>=from && date<=end)missions?.markers.add(request.requesterId+":"+date);
+      // Trial 565 shows 0CT but excludes this request from COUNT, HOURS,
+      // the close flag and both fee sources. Never infer paid hours from it.
+      if(timed && p.attendanceCloseRequested===true && day?.templateOnly===true &&
+         credits && !credits.get(request.id))continue;
       const overnight=day && p.attendanceCloseRequested===false && !credits?.has(request.id)
         ? overnightMissionPart(date,range,bookedDays,request.requesterId,windows) : null;
       add(request.requesterId,date,"MISSIONS",{
+        ...(fields?.has("MISSIONS!ADDRESS")?{ADDRESS:str(p.destination)??""}:{}),
+        ...(fields?.has("MISSIONS!MONEY")||fields?.has("DATES!MISSION_MONEY")
+          ?{MONEY:date===firstDate?(num(p.estimatedCost)??0):0}:{}),
+        ...(fields?.has("MISSIONS!REASONS_FOR_WORK")||fields?.has("DATES!MISSION_REASON")
+          ?{REASONS_FOR_WORK:str(p.tripReason)??""}:{}),
         MISSION_ID:request.id,TIME_START:start,TIME_END:finish,
         DATE_START:str(range?.fromDate),DATE_END:str(range?.toDate),
         HOUR:hours,REAL_HOUR:credits?.get(request.id) ??

@@ -85,7 +85,7 @@ export class AttendanceTemplateDto {
   @IsOptional() @IsArray() @ArrayMaxSize(100) @ValidateNested({each:true}) @Type(()=>AttendanceTemplateFormulaDto) formulaRows?:AttendanceTemplateFormulaDto[];
   @IsOptional() @IsArray() @ArrayMaxSize(100) @ValidateNested({each:true}) @Type(()=>AttendanceTemplateStandardDto) standardRules?:AttendanceTemplateStandardDto[];
   @IsOptional() @IsArray() @ArrayMaxSize(20) @ValidateNested({each:true}) @Type(()=>AttendanceTemplateConditionGroupDto) criteriaGroups?:AttendanceTemplateConditionGroupDto[];
-  @IsOptional() @IsIn(["none",...TEMPLATE_SPLIT_MODES]) splitMode?:string;
+  @IsOptional() @IsIn(["default","none",...TEMPLATE_SPLIT_MODES]) splitMode?:string;
   @IsOptional() @IsArray() @ArrayMaxSize(8) @IsIn(TEMPLATE_SPLIT_MODES,{each:true}) splitModes?:TemplateSplitMode[];
   @IsOptional() @IsIn([0,0.125,0.25,0.5,1]) roundingStep?:number;
   @IsOptional() @IsIn(["default","work_total","work_shift","hours_total","hours_shift"]) displayMode?:string;

@@ -1,7 +1,7 @@
 import {templateSourceDay} from "./attendance-template-sources";
 import {compileTemplateFormulas,evaluateTemplateFormulas} from "./attendance-template-formulas";
 import {loadTemplateExtraSources} from "./attendance-template-extra-sources";
-import {missionDayValues,readsMissionSources} from "./attendance-template-mission-hours";
+import {missionDayValues} from "./attendance-template-mission-hours";
 
 const keys=["DATES!MISSIONDAY","DATES!MISSION_HOUR","DATES!MISSION_MINUTE","DATES!MISSION_ATTENDANCE","MISSIONS!IS_WORK_ABROAD","MISSIONS!HOUR"];
 const formulas=compileTemplateFormulas(keys.map((key,index)=>({
@@ -28,7 +28,6 @@ it.each([
   expect(result.issues).toEqual([]);
   expect(keys.map((_,index)=>result.month["QA_"+index])).toEqual(expected);
   expect(JSON.stringify(rows?.get(date)??{})).not.toMatch(/PRIVATE|50000/);
-  expect(readsMissionSources(formulas.slice(0,1))).toBe(true);
 });
 
 it("does not book carry hours a second time or replace missing punch attribution with booked time",()=>{
@@ -49,12 +48,6 @@ it("Trial 128 and 129 accumulate two distinct trip days without treating raw min
   expect(keys.map((_,i)=>result.month["QA_"+i])).toEqual([1.5,7.5,16,0,0,7.5]);
 });
 
-it("includes trip revisions even when only a derived total is selected",()=>{
-  const total=compileTemplateFormulas([{scope:"MONTH",kind:"constant",key:"QA_TOTAL",label:"Tổng",
-    expression:"=SUM(DATES!CAL_WORKHOUR)",result:"number",personal:false,company:true,description:""}]);
-  expect(readsMissionSources(total)).toBe(true);
-  expect(readsMissionSources([])).toBe(false);
-});
 
 it.each([
   ["10:30",false,[],0.5,4],

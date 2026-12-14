@@ -159,3 +159,19 @@ it("blocks a lock when an approved trip changes during calculation of an indirec
  await expect(service.change(actor,"t",{month:"2026-11",action:"lock"})).rejects.toThrow("Dữ liệu vừa thay đổi");
  expect(prisma.attendanceTemplatePeriod.upsert).not.toHaveBeenCalled();
 });
+
+it("Trial 566 refuses a lock if the approved trips change, even with no custom formula",async()=>{
+ const {service,prisma}=fixture();
+ prisma.request.findMany.mockResolvedValueOnce([{id:"trip",version:1}]).mockResolvedValue([{id:"trip",version:2}]);
+ await expect(service.change(actor,"t",{month:"2026-11",action:"lock"})).rejects.toThrow("Dữ liệu vừa thay đổi");
+ expect(prisma.attendanceTemplatePeriod.upsert).not.toHaveBeenCalled();
+});
+
+it("rejects a company split policy change during closing on inherited templates",async()=>{
+ const {service,prisma,templates}=fixture();
+ templates.detail.mockResolvedValue({...template,splitMode:"default",splitModes:[]} as never);
+ const findUnique=jest.fn().mockResolvedValueOnce({timesheetSplit:[]}).mockResolvedValue({timesheetSplit:["salary"]});
+ Object.assign(prisma,{attendancePolicy:{findUnique},salaryProfile:{findMany:jest.fn().mockResolvedValue([])}});
+ await expect(service.change(actor,"t",{month:"2026-11",action:"lock"})).rejects.toThrow("Dữ liệu vừa thay đổi");
+ expect(prisma.attendanceTemplatePeriod.upsert).not.toHaveBeenCalled();
+});

@@ -6,10 +6,11 @@ export function templateCellDisplay(cell:Cell|undefined,today:string){
  const value=cell.displayValue;
  const absent=result.status==="absent",missing=["missing_checkin","missing_checkout"].includes(result.status);
  const violation=missing||["late","early_leave","late_and_early"].includes(result.status);
- const off=result.status==="day_off"&&!(value&&value>0);
- const text=off?"N":absent&&value===0?"x":value==null?"—":String(Number(value.toFixed(4)));
+ const off=!cell.mission&&result.status==="day_off"&&!(value&&value>0);
+ const text=off?"N":absent&&!cell.mission&&value===0?"x":value==null?"—":String(Number(value.toFixed(4)));
  const symbols=(cell.leave??[]).map(leave=>["online","onl","work_online","remote_work"].includes(leave.code.toLowerCase())||["xin làm online","làm online","làm việc online"].includes(leave.name.trim().toLocaleLowerCase("vi"))?"ONL":!leave.paid?"KL":leave.symbol);
  if(result.holidayType==="holiday"||result.status==="holiday")symbols.unshift("L");
- if(missing||absent&&Boolean(value&&value>0))symbols.push("V");
- return {text,tone:absent||violation?"danger":result.status==="leave"||result.status==="holiday"?"success":"normal",symbols:[...new Set(symbols)]};
+ if(cell.mission)symbols.push("CT");
+ if(missing||!cell.mission&&absent&&Boolean(value&&value>0))symbols.push("V");
+ return {text,tone:absent&&!cell.mission||violation?"danger":result.status==="leave"||result.status==="holiday"?"success":"normal",symbols:[...new Set(symbols)]};
 }

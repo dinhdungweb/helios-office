@@ -1,4 +1,5 @@
-import {readsMissionSources} from "./attendance-template-mission-hours";
+import {templateSplitModes} from "./attendance-template-segments";
+import {requiresProtectedReport} from "./attendance-template-protected";
 import {overtimeHistoryFrom,readsOvertimeLimits} from "./attendance-template-overtime-limits";
 import {furloughKeys,furloughRevision} from "./attendance-template-furlough";
 import {templateAutomaticRules} from "./attendance-template-automatic";
@@ -87,7 +88,7 @@ export class AttendanceTemplatePeriodService{
     let frozenRevision:string|undefined;
     const inputs=compileTemplateFormulas(template.formulaRows);
     const keys=monthReferences(inputs);
-    const sources={missions:readsMissionSources(inputs),overtimeFrom:readsOvertimeLimits(inputs)?overtimeHistoryFrom(from,template):undefined,annual:furloughKeys.some(key=>keys.has(key)),automatic:keys.has("FULL_CHECKINOUT"),decisions:decisionKeys.filter(key=>keys.has(key)),salary:readsMonthKeys(inputs,salaryKeys),compensation:readsMonthKeys(inputs,compensationKeys)};
+    const sources={inheritSplit:template.splitMode==="default",overtimeFrom:readsOvertimeLimits(inputs)?overtimeHistoryFrom(from,template):undefined,annual:furloughKeys.some(key=>keys.has(key)),automatic:keys.has("FULL_CHECKINOUT"),decisions:decisionKeys.filter(key=>keys.has(key)),salary:readsMonthKeys(inputs,salaryKeys)||templateSplitModes(template).some(mode=>mode==="allowance"||mode==="position_salary"),compensation:readsMonthKeys(inputs,compensationKeys)};
     if(input.action==="lock"){
       await this.assertNoPending(ids,from,to);
       frozenRevision=await this.revision(ids,from,to,sources);
@@ -102,7 +103,7 @@ export class AttendanceTemplatePeriodService{
       await this.assertNoPending(ids,from,to);
       if(frozenRevision!==await this.revision(ids,from,to,sources))throw new ConflictException("Dữ liệu vừa thay đổi. Đối chiếu bảng công rồi chốt lại.");
       snapshot=JSON.parse(JSON.stringify({...first,items:rows,page:1,limit:ids.length,total:ids.length,pageCount:1,progress:100})) as Prisma.InputJsonValue;
-      if(sources.salary)
+      if(sources.salary||requiresProtectedReport(inputs))
         snapshot=sealSalaryReport(this.pii,id,input.month,snapshot);
     }
     const after=await this.prisma.$transaction(async tx=>{
@@ -135,12 +136,20 @@ export class AttendanceTemplatePeriodService{
     // fails closed; a valid job for unrelated staff must not block this template.
     if(jobs.some(job=>!Array.isArray(job.employeeIds)||job.employeeIds.some(id=>typeof id!=="string"||members.has(id))))throw new ConflictException("Còn tác vụ đang tính công trong kỳ. Chờ tính xong trước khi chốt.");
   }
-  private async revision(ids:string[],from:string,to:string,sources:{missions?:boolean;salary:boolean;compensation:boolean;decisions?:string[];automatic?:boolean;annual?:boolean;overtimeFrom?:string},client:Prisma.TransactionClient=this.prisma){
+  private async revision(ids:string[],from:string,to:string,sources:{inheritSplit?:boolean;salary:boolean;compensation:boolean;decisions?:string[];automatic?:boolean;annual?:boolean;overtimeFrom?:string},client:Prisma.TransactionClient=this.prisma){
     const days=await client.attendanceDay.aggregate({where:{employeeId:{in:ids},workDate:{gte:new Date(from),lte:new Date(to)}},_count:true,_max:{updatedAt:true}});
     // Check the same financial inputs before reading, after pagination and in the
     // serializable commit. Keep ciphertext in memory only, never in the audit log.
     const hash=createHash("sha256").update(JSON.stringify(days));
-    if (sources.missions) {
+    // Default boards also depend on approved trips and the company split
+    // settings. Recheck both inside the transaction before freezing results.
+    let salary=sources.salary;
+    if(sources.inheritSplit){
+      const policy=await client.attendancePolicy.findUnique({where:{id:"default"},select:{timesheetSplit:true}});
+      hash.update(JSON.stringify(policy));
+      salary ||= !!policy?.timesheetSplit.includes("salary");
+    }
+    {
       const trips = await client.request.findMany({
         where:{requesterId:{in:ids},type:"business_trip",status:"approved",fromDate:{lte:new Date(to)},toDate:{gte:new Date(from)}},
         select:{id:true,updatedAt:true,version:true},orderBy:{id:"asc"}
@@ -157,7 +166,7 @@ export class AttendanceTemplatePeriodService{
     if(sources.annual)hash.update(JSON.stringify(await furloughRevision(client,ids,from,to)));
     if(sources.automatic)hash.update(JSON.stringify(await templateAutomaticRules(client,ids,from,to)));
     if(sources.decisions?.length)hash.update(JSON.stringify(await decisionFacts(client,ids,from,to,new Set(sources.decisions))));
-    if(sources.salary){
+    if(salary){
       const pay=await client.salaryProfile.findMany({
         where:{employeeId:{in:ids},effectiveFrom:{lte:new Date(to)},OR:[{effectiveTo:null},{effectiveTo:{gte:new Date(from)}}]},
         select:{id:true,employeeId:true,effectiveFrom:true,effectiveTo:true,insuranceSalary:true,

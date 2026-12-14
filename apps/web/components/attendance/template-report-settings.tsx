@@ -24,13 +24,13 @@ function Setting({label,options,value,disabled,change}:{label:string;options:Cho
 const roundingOptions=[0,0.125,0.25,0.5,1].map(n=>({value:String(n),label:String(n)}));
 export function TemplateSettings({value,onChange,disabled=false}:{value:TemplateReportSettings;onChange:(patch:Partial<TemplateReportSettings>)=>void;disabled?:boolean}){
   const [roundingCleared,setRoundingCleared]=useState(false);
-  const modes=value.splitModes?.length?value.splitModes:value.splitMode?[value.splitMode]:[];
+  const modes=value.splitModes?.length?value.splitModes:value.splitMode&&value.splitMode!=="default"?[value.splitMode]:[];
   return <details open className={css.section}><summary>Cài đặt khác</summary><div className={css.generalFields}>
     <div className={css.field+" "+css.setting} data-empty={!modes.length}><span>Tách dòng chấm công của nhân sự</span>
       <TemplatePicker multiple disabled={disabled} label="Tách dòng chấm công của nhân sự" placeholder="Chọn" value={modes} options={splitOptions}
         onChange={selected=>{
           const next=selected.includes("none")&&!modes.includes("none")?["none"]:selected.filter(mode=>mode!=="none");
-          onChange({splitModes:next.filter(mode=>mode!=="none"),splitMode:next[0]});
+          onChange({splitModes:next.filter(mode=>mode!=="none"),splitMode:next[0]??"default"});
         }}/>
     </div>
     <Setting disabled={disabled} label="Hệ số làm tròn" value={roundingCleared&&value.roundingStep===0?"":String(value.roundingStep??"")} options={roundingOptions}

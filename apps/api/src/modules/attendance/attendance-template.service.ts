@@ -50,7 +50,8 @@ import {effectivePlanDay,planPersonSelect} from "../shifts/assignment-plan";
 import {loadAssignmentPlans} from "../shifts/assignment-plan-loader";
 import {loadTemplateExtraSources} from "./attendance-template-extra-sources";
 import {templateRequestWindows} from "./attendance-template-request-hours";
-import {templateMissionCredits,missionDayValues,readsMissionSources,segmentMissionRows} from "./attendance-template-mission-hours";
+import {requiresProtectedReport} from "./attendance-template-protected";
+import {missionRequestRows,missionFields,templateMissionCredits,missionDayValues,segmentMissionRows} from "./attendance-template-mission-hours";
 import {loadTemplateCatalogs} from "./attendance-template-catalogs";
 import {templateCalendarValues,templateSourceDay,templateMonthValues} from "./attendance-template-sources";
 import {ATTENDANCE_FORMULA_TARGETS} from "./attendance-template-keywords";
@@ -146,8 +147,8 @@ export class AttendanceTemplateService {
     compileMealFormula(input.mealShiftFormula,"shift");
     compileMealFormula(input.mealOvertimeFormula,"overtime");
     const formulaRows=compileTemplateFormulas(input.formulaRows);
-    if(readsMonthKeys(formulaRows,salaryKeys)&&!await canReadSalaryFieldFilters(this.scopes,user))
-      throw new ForbiddenException("Công thức lương cần quyền xem lương toàn công ty.");
+    if(requiresProtectedReport(formulaRows)&&!await canReadSalaryFieldFilters(this.scopes,user))
+      throw new ForbiddenException("Công thức lương hoặc chi tiết công tác cần quyền xem lương toàn công ty.");
     const standardRules=validateTemplateStandards(input.standardRules);
     const splitModes=templateSplitModes(input);
     const {scope,people,formulaKeywords,catalogs,filterFields,viewerGroups}=await this.options(user);
@@ -193,7 +194,7 @@ export class AttendanceTemplateService {
       return !condition.ids.every(id=>people.some(person=>{const value=person.filterValues[field];return Array.isArray(value)?value.includes(id):value===id;}));
     })))throw new BadRequestException("Nhóm điều kiện không hợp lệ.");
     if(standardRules.some(rule=>!allowed("department",rule.departmentIds)||!allowed("position",rule.positionIds)))throw new BadRequestException("Đối tượng công chuẩn không hợp lệ.");
-    return {...input,literalCells:true,customFilters:input.subjectMode==="criteria"&&usesEmployeeFieldFilters(criteriaGroups),hrFilters:input.subjectMode==="criteria"&&usesTemplateHrFilters(criteriaGroups),description:cleanTemplateNote(input.description),reportNote:cleanTemplateNote(input.reportNote),name,effectiveFrom,effectiveTo,splitMode:splitModes[0]??"none",splitModes,criteriaGroups:(input.subjectMode==="criteria"?criteriaGroups:[]) as Prisma.InputJsonValue,employeeIds:input.subjectMode==="list"?[...new Set(input.employeeIds)]:[],departmentIds:input.subjectMode==="criteria"?[...new Set(input.departmentIds)]:[],positionIds:input.subjectMode==="criteria"?[...new Set(input.positionIds)]:[],jobTitleIds:input.subjectMode==="criteria"?[...new Set(input.jobTitleIds)]:[],viewerIds,viewerRules:viewerRules as Prisma.InputJsonValue,displayColumns:[...new Set(input.displayColumns??[])],includeSecondary:input.includeSecondary??false,calculationFrom:input.calculationFrom??null,formulaRows:(input.formulaRows??[]).map(row=>({...row})) as Prisma.InputJsonValue,standardRules:standardRules.map(rule=>({...rule})) as Prisma.InputJsonValue};
+    return {...input,literalCells:true,customFilters:input.subjectMode==="criteria"&&usesEmployeeFieldFilters(criteriaGroups),hrFilters:input.subjectMode==="criteria"&&usesTemplateHrFilters(criteriaGroups),description:cleanTemplateNote(input.description),reportNote:cleanTemplateNote(input.reportNote),name,effectiveFrom,effectiveTo,splitMode:splitModes[0]??(input.splitMode==="default"?"default":"none"),splitModes,criteriaGroups:(input.subjectMode==="criteria"?criteriaGroups:[]) as Prisma.InputJsonValue,employeeIds:input.subjectMode==="list"?[...new Set(input.employeeIds)]:[],departmentIds:input.subjectMode==="criteria"?[...new Set(input.departmentIds)]:[],positionIds:input.subjectMode==="criteria"?[...new Set(input.positionIds)]:[],jobTitleIds:input.subjectMode==="criteria"?[...new Set(input.jobTitleIds)]:[],viewerIds,viewerRules:viewerRules as Prisma.InputJsonValue,displayColumns:[...new Set(input.displayColumns??[])],includeSecondary:input.includeSecondary??false,calculationFrom:input.calculationFrom??null,formulaRows:(input.formulaRows??[]).map(row=>({...row})) as Prisma.InputJsonValue,standardRules:standardRules.map(rule=>({...rule})) as Prisma.InputJsonValue};
   }
   private auditData(user:AuthenticatedUser,action:string,id:string,before:unknown,after:unknown) {
     const json=(value:unknown)=>value==null?Prisma.DbNull:JSON.parse(JSON.stringify(redactEmployeeFilterCriteria(value))) as Prisma.InputJsonValue;
@@ -204,7 +205,7 @@ export class AttendanceTemplateService {
     if(!user.account)throw new ForbiddenException();
     const saved=await this.prisma.$transaction(async tx=>{
       await this.customFields?.lockFilters(tx,input.criteriaGroups?.flatMap(group=>group.conditions)??[]);
-      const row=await tx.attendanceTemplate.create({data:{...data,criteriaGroups:sealEmployeeFilterCriteria(data.criteriaGroups,this.pii),accessRestrictions:{create:usesSalaryFieldFilters(data.criteriaGroups)||readsMonthKeys(compileTemplateFormulas(data.formulaRows),salaryKeys)?[{kind:"salary"}]:[]},createdById:user.account!.id}});
+      const row=await tx.attendanceTemplate.create({data:{...data,criteriaGroups:sealEmployeeFilterCriteria(data.criteriaGroups,this.pii),accessRestrictions:{create:usesSalaryFieldFilters(data.criteriaGroups)||requiresProtectedReport(compileTemplateFormulas(data.formulaRows))?[{kind:"salary"}]:[]},createdById:user.account!.id}});
       await tx.auditLog.create({data:this.auditData(user,"attendance_template.create",row.id,null,row)});
       return row;
     });
@@ -213,11 +214,11 @@ export class AttendanceTemplateService {
   }
   async update(user:AuthenticatedUser,id:string,input:AttendanceTemplateDto) {
     const before=await this.existing(user,id,true);
-    const data=await this.validate(user,{...input,splitModes:input.splitModes??(input.splitMode===undefined?templateSplitModes(before):undefined),displayColumns:input.displayColumns??before.displayColumns,includeSecondary:input.includeSecondary??before.includeSecondary,calculationFrom:input.calculationFrom===undefined?before.calculationFrom:input.calculationFrom,formulaRows:input.formulaRows??before.formulaRows as unknown as AttendanceTemplateDto["formulaRows"],standardRules:input.standardRules??before.standardRules as unknown as AttendanceTemplateDto["standardRules"],criteriaGroups:input.criteriaGroups??(Array.isArray(before.criteriaGroups)&&before.criteriaGroups.length?before.criteriaGroups as unknown as AttendanceTemplateDto["criteriaGroups"]:undefined),viewerRules:input.viewerRules??input.viewerIds.map(employeeId=>parseTemplateViewerRules(before.viewerRules).find(rule=>rule.employeeId===employeeId)??{employeeId,mode:"all"})});
+    const data=await this.validate(user,{...input,splitMode:input.splitMode??(input.splitModes===undefined?before.splitMode:undefined),splitModes:input.splitModes??(input.splitMode===undefined?templateSplitModes(before):undefined),displayColumns:input.displayColumns??before.displayColumns,includeSecondary:input.includeSecondary??before.includeSecondary,calculationFrom:input.calculationFrom===undefined?before.calculationFrom:input.calculationFrom,formulaRows:input.formulaRows??before.formulaRows as unknown as AttendanceTemplateDto["formulaRows"],standardRules:input.standardRules??before.standardRules as unknown as AttendanceTemplateDto["standardRules"],criteriaGroups:input.criteriaGroups??(Array.isArray(before.criteriaGroups)&&before.criteriaGroups.length?before.criteriaGroups as unknown as AttendanceTemplateDto["criteriaGroups"]:undefined),viewerRules:input.viewerRules??input.viewerIds.map(employeeId=>parseTemplateViewerRules(before.viewerRules).find(rule=>rule.employeeId===employeeId)??{employeeId,mode:"all"})});
     const saved=await this.prisma.$transaction(async tx=>{
       await this.assertConfigurationOpen(id,tx);
       await this.customFields?.lockFilters(tx,(data.criteriaGroups as unknown as {conditions:import("./attendance-template-filters").TemplateFilterCondition[]}[]).flatMap(group=>group.conditions));
-      const row=await tx.attendanceTemplate.update({where:{id,updatedAt:before.updatedAt},data:{...data,criteriaGroups:sealEmployeeFilterCriteria(data.criteriaGroups,this.pii),accessRestrictions:{deleteMany:{kind:"salary"},create:usesSalaryFieldFilters(data.criteriaGroups)||readsMonthKeys(compileTemplateFormulas(data.formulaRows),salaryKeys)?[{kind:"salary"}]:[]}}});
+      const row=await tx.attendanceTemplate.update({where:{id,updatedAt:before.updatedAt},data:{...data,criteriaGroups:sealEmployeeFilterCriteria(data.criteriaGroups,this.pii),accessRestrictions:{deleteMany:{kind:"salary"},create:usesSalaryFieldFilters(data.criteriaGroups)||requiresProtectedReport(compileTemplateFormulas(data.formulaRows))?[{kind:"salary"}]:[]}}});
       await tx.auditLog.create({data:this.auditData(user,"attendance_template.update",id,before,row)});
       return row;
     },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
@@ -335,17 +336,20 @@ export class AttendanceTemplateService {
     const shiftFormula=compileMealFormula(template.mealShiftFormula,"shift"),overtimeFormula=compileMealFormula(template.mealOvertimeFormula,"overtime");
     const formulas=compileTemplateFormulas(template.formulaRows);
     const monthKeys=monthReferences(formulas);
+    const fields=missionFields(formulas);
     const salaryNeeded=readsMonthKeys(formulas,salaryKeys), compensationNeeded=readsMonthKeys(formulas,compensationKeys);
-    if(salaryNeeded&&!personal&&!await canReadSalaryFieldFilters(this.scopes,user))throw new ForbiddenException("Không có quyền xem lương.");
+    if((salaryNeeded||fields.size>0)&&!personal&&!await canReadSalaryFieldFilters(this.scopes,user))throw new ForbiddenException("Không có quyền xem lương.");
     const extraScopes=new Set(formulas.flatMap(row=>[row.scope,...row.ranges.map(range=>range.scope)]).filter(scope=>(EXTRA_TEMPLATE_SCOPES as readonly string[]).includes(scope)));
-    if (readsMissionSources(formulas)) extraScopes.add("MISSIONS");
+    // Even an empty formula grid shows approved trips and includes their
+    // built-in credits. No financial fields are requested by default.
+    extraScopes.add("MISSIONS");
     const formulaColumns=formulas.filter(row=>allFormulaColumns||(personal?row.personal:row.company)).map(({scope,kind,key,label,result,description,displayLabel})=>({scope,kind,key,label:displayLabel?.trim()||label,result,description}));
     const standardRules=validateTemplateStandards(template.standardRules);
     const policy=await this.calculation.getPolicy();
     const standardOf=await this.standards.resolverFor(query.month);
     const display=templateDisplay(template.displayMode,policy?.timesheetDisplay);
     const personalDisplay=templateDisplay(!template.displayMode||template.displayMode==="default"?"hours_shift":template.displayMode,policy?.timesheetDisplay);
-    const split=templateSplitModes(template);
+    const split=templateSplitModes(template,policy?.timesheetSplit);
     const ids=people.map(p=>p.id);
     const columns=template.displayColumns??[];
     const needsLeave=columns.includes("daysOff")||columns.includes("dates")||columns.includes("annualLeaveUnits")||columns.includes("compensatoryUnits")||formulas.length>0;
@@ -385,7 +389,13 @@ export class AttendanceTemplateService {
     const history=new Map<string,SplitChange[]>();
     for(const row of historyRows)history.set(row.employeeId,[...(history.get(row.employeeId)??[]),{date:row.effectiveDate.toISOString().slice(0,10),kind:row.kind,before:row.before as SplitChange["before"],after:row.after as SplitChange["after"]}]);
     const shifts=new Map(shiftRows.map(shift=>[shift.id,shift]));
-    const extraRows=await loadTemplateExtraSources(this.prisma,people.map(p=>p.id),from,to,today,timezone,extraScopes,extraScopes.has("MEETINGS")||extraScopes.has("MISSIONS")?templateRequestWindows(results,shifts):undefined,extraScopes.has("MISSIONS")?templateMissionCredits(results):undefined);
+    const employment=new Map(people.map(person=>[person.id,{
+      start:localDate(person.startDate.getTime(),timezone),
+      end:person.endDate?localDate(person.endDate.getTime(),timezone):null
+    }]));
+    const markers=new Set<string>();
+    const extraRows=await loadTemplateExtraSources(this.prisma,ids,from,to,today,timezone,extraScopes,
+      templateRequestWindows(results,shifts),templateMissionCredits(results),{fields,employment,markers});
     const annual=new Map<string,number>();
     for(const row of annualRows){const key=row.employeeId+":"+row.workDate.getUTCFullYear();annual.set(key,(annual.get(key)??0)+row.overtimeMinutes);}
     const dayShiftInfo=(row:Pick<(typeof results)[number],"policySnapshot"|"shiftId">)=>{
@@ -430,10 +440,14 @@ export class AttendanceTemplateService {
         const value=templateStandardFor(standardRules,target,dates,policy?.workWeekdays??[],fullScheduled.length)??(common.mode==="schedule"&&fullScheduled.some(id=>!shifts.has(id))?{units:null,issue:"Thiếu thông tin ca để tính công chuẩn."}:{units:common.units,issue:null});
         return {value,hours:value.units!=null&&common.units>0&&Number.isFinite(common.hours)?Math.round(value.units*common.hours/common.units*10000)/10000:null};
       };
-      const segments=templateSegments(dates,states,split,(date,state)=>({standard:String(standardAt(state).value.units),salary:salaryAt(date).salary,allowance:salaryAt(date).allowance,...templateContractFacts(splitContracts.filter(row=>row.employeeId===employee.id),date),level:jobTitles.find(title=>title.id===state.jobTitle?.id)?.levelId??""}));
+      // Trial 565: the first effective allowance on the hire date is
+      // opening data, not a separate empty row before employment.
+      const active=employment.get(employee.id)!;
+      const activeDates=dates.filter(date=>date>=active.start && (!active.end||date<=active.end));
+      const segments=templateSegments(activeDates,states,split,(date,state)=>({standard:String(standardAt(state).value.units),salary:salaryAt(date).salary,allowance:salaryAt(date).allowance,...templateContractFacts(splitContracts.filter(row=>row.employeeId===employee.id),date),level:jobTitles.find(title=>title.id===state.jobTitle?.id)?.levelId??""}));
       return (segments.length>1?segments:[null]).map(segment=>{
       const rowDates=segment?dates.filter(date=>date>=segment.from&&date<=segment.to):dates;
-      const initialState=split.length?states.get(from)!:employee;
+      const initialState=split.length?states.get(activeDates[0]??from)!:employee;
       const rowDepartment=segment?.department??initialState.department,rowPosition=segment?segment.position:initialState.position,rowJobTitle=segment?segment.jobTitle:initialState.jobTitle;
       const cells=rowDates.map(date=>{
         const row=byDay.get(employee.id+":"+date);
@@ -455,13 +469,17 @@ export class AttendanceTemplateService {
       const orgValues={FULL_CHECKINOUT:autoPeople.has(employee.id)?1:0,DEPARTMENT_MAIN:rowPath.at(-2)?.name??"",DATE_END_PROBATION:probationEnds.get(employee.id)??"",POSITION_ROOT_ID:employee.position?.id??"",POSITION_ROOT_TITLE:employee.position?.name??"",DEPARTMENT_ROOT_ID:employee.department.id,DEPARTMENT_ROOT_NAME:employee.department.name,DEPARTMENT_FULLNAME:rowPath.map(department=>department.name).join(" / "),BRANCH_ID:branch?.id??"",BRANCH_NAME:branch?.name??"",COMPANY_ID:company?.id??"",COMPANY_CODE:departments.find(department=>department.id===company?.id)?.code??"",COMPANY_NAME:company?.name??"",DEPART_BUSINESS:departments.find(department=>department.id===rowDepartment.id)?.businessUnit??"",...Object.fromEntries(rowAliases)};
       const comp = movements ? compensationPeriod(movements.get(employee.id) ?? [], segment?.from ?? from, segment?.to ?? to, today) : null;
       const employeeExtras=extraRows.get(employee.id);
-      const rowExtras=segment && extraScopes.has("MISSIONS") ? segmentMissionRows(employeeExtras,rowDates) : employeeExtras;
+      const rowExtras=missionRequestRows(segment ? segmentMissionRows(employeeExtras,rowDates) : employeeExtras);
+      // Keep legacy totals on unrelated rows. Template-only days have no
+      // AttendanceAdjustment, so a default board also needs built-in formulas.
+      const useCalculated=formulas.length>0 || rowDates.some(date=>
+        employeeExtras?.get(date)?.MISSIONS?.some(trip=>trip.TIMED_WITHOUT_SHIFT===1));
       const calculated=evaluateTemplateFormulas(formulas,rowDates.map(date=>{
         const raw=date<=today?byDay.get(employee.id+":"+date):null;
-        const mission = extraScopes.has("MISSIONS") ? missionDayValues(employeeExtras?.get(date)?.MISSIONS) : {};
+        const mission = missionDayValues(employeeExtras?.get(date)?.MISSIONS);
         const values={...mission,...ledger?.yesterday(date),...templateCalendarValues(date,byHoliday.get(date),policy?.workWeekdays??[]),NOTES:byAssignment.get(employee.id+":"+date)?.note??"",ASSIGN_ID:byAssignment.get(employee.id+":"+date)?.id??"",...templateContractValues(contracts.filter(contract=>contract.employeeId===employee.id),date,workplaceNames),JOB_STATUS:date<localDate(employee.startDate.getTime(),timezone)||employee.endDate&&date>localDate(employee.endDate.getTime(),timezone)?"STOP_WORKING":"WORKING"};
         const source=raw?{...raw,workUnits:Number(raw.workUnits),paidLeaveUnits:Number(raw.paidLeaveUnits)}:null;
-        return {date,values,source:source&&formulas.length?templateSourceDay(source,date,shifts,leave?.byDay.get(employee.id+":"+date)??[],values,timezone,leave?.reasons.map(reason=>reason.code),ledger):source};
+        return {date,values,source:source&&useCalculated?templateSourceDay(source,date,shifts,leave?.byDay.get(employee.id+":"+date)??[],values,timezone,leave?.reasons.map(reason=>reason.code),ledger):source};
       }),dates,{shift:shiftFormula,overtime:overtimeFormula},{...orgValues,
         ...ledger?.period(segment?.from??from,segment?.to??to),
         SHIFT_CODE:[...new Set(scheduled.map(id=>shifts.get(id)?.code).filter(Boolean))].join(", "),
@@ -484,7 +502,7 @@ export class AttendanceTemplateService {
         const info=source&&cell.result?dayShiftInfo(source):null;
         const approved=cell.result?.overtimeMinutes??0;
         const rounding=template.roundingStep??0;
-        const customWork=formulas.length>0;
+        const customWork=useCalculated;
         const computed=(key:string)=>typeof output?.values?.[key]==="number"?output.values[key] as number:null;
         const computedOvertime=computed("CAL_WORKDAY_OVERTIME");
         const computedWork=computed("CAL_WORKDAY");
@@ -504,7 +522,7 @@ export class AttendanceTemplateService {
         const overtimeMinutes=customWork?calculatedOvertime===null?null:calculatedOvertime*scale:approved;
         const displayValue=cell.result&&(!customWork||display.startsWith("work")||minutes!==null&&overtimeMinutes!==null)?templateDisplayCell(display,units,minutes??0,overtimeMinutes??0,overtimeUnits,rounding):null;
         const personalDisplayValue=cell.result?templateDisplayCell(personalDisplay,units,minutes??0,overtimeMinutes??0,overtimeUnits,rounding):null;
-        return {...cell,calculatedCore:{...templateCalculatedCore(output?.values),CAL_WORKDAY:customWork?computedWork:cell.result?cell.result.workUnits+cell.result.paidLeaveUnits:null},displayValue,personalDisplayValue,overtimeUnits,formulaValues:output?.values?{...visibleValues,...(customWork?{CAL_WORKDAY:output.values.CAL_WORKDAY}:{} )}:null,...(customWork&&output?.meal?{meal:{...output.meal,issue:output.meal.total===null?"Thiếu dữ liệu hoặc lỗi công thức công ăn.":null}}:{})};
+        return {...cell,...(markers.has(employee.id+":"+cell.date)?{mission:true}:{}),calculatedCore:{...templateCalculatedCore(output?.values),CAL_WORKDAY:customWork?computedWork:cell.result?cell.result.workUnits+cell.result.paidLeaveUnits:null},displayValue,personalDisplayValue,overtimeUnits,formulaValues:output?.values?{...visibleValues,...(customWork?{CAL_WORKDAY:output.values.CAL_WORKDAY}:{} )}:null,...(customWork&&output?.meal?{meal:{...output.meal,issue:output.meal.total===null?"Thiếu dữ liệu hoặc lỗi công thức công ăn.":null}}:{})};
       });
       const sum=(get:(cell:typeof displayedCells[number])=>number)=>Math.round(displayedCells.reduce((value,cell)=>value+get(cell),0)*100)/100;
       const path=templateDepartmentPath(rowDepartment.id,departments);
@@ -514,18 +532,18 @@ export class AttendanceTemplateService {
       const workplaceId=appendix?(appendix.changes as {workplaceId?:string|null}).workplaceId:contract?.workplaceId;
       const leaveUnits=(code:string)=>Number(rowDates.reduce((sum,date)=>sum+(leave?.byDay.get(employee.id+":"+date)??[]).filter(item=>item.code===code).reduce((s,item)=>s+item.units,0),0).toFixed(2));
       const aggregates={scheduledShiftCount:columns.includes("scheduledShiftCount")?shiftCount:null,annualLeaveUnits:leave?leaveUnits("annual"):null,compensatoryUnits:leave&&compType?leaveUnits(compType.code):null,overtimeUnits:displayedCells.some(cell=>cell.result&&cell.overtimeUnits===null)?null:sum(cell=>cell.overtimeUnits??0),standardUnits:standard?.units??null,standardHours:rowStandard.hours,lateDays:sum(cell=>cell.result?.lateMinutes?1:0),earlyDays:sum(cell=>cell.result?.earlyMinutes?1:0),missingDays:sum(cell=>["missing_checkin","missing_checkout"].includes(cell.result?.status??"")?1:0),absentDays:sum(cell=>cell.result?.status==="absent"?1:0),daysOff:sum(cell=>cell.result?.status==="day_off"?1:0),workUnits:sum(cell=>cell.result?.workUnits??0),actualUnits:sum(cell=>cell.result?.workUnits??0),workedHours:sum(cell=>(cell.result?.workedMinutes??0)/60),overtimeHours:sum(cell=>(cell.result?.overtimeMinutes??0)/60),mealUnits:displayedCells.some(cell=>cell.meal&&cell.meal.total===null)?null:sum(cell=>cell.meal?.total??0)};
-      if(formulas.length){
+      if(useCalculated){
         const monthNumber=(key:string)=>typeof calculated.month[key]==="number"?calculated.month[key] as number:null;
         Object.assign(aggregates,{workUnits:monthNumber("CAL_WORKDAY_SHIFT"),workedHours:monthNumber("CAL_WORKHOUR"),overtimeHours:monthNumber("CAL_WORKHOUR_OVERTIME"),overtimeUnits:monthNumber("CAL_WORKDAY_OVERTIME"),mealUnits:monthNumber("CAL_MEALDAY")});
       }
       const mealTotals={shift:displayedCells.some(cell=>cell.meal&&cell.meal.shift===null)?null:sum(cell=>cell.meal?.shift??0),overtime:displayedCells.some(cell=>cell.meal&&cell.meal.overtime===null)?null:sum(cell=>cell.meal?.overtime??0),total:aggregates.mealUnits};
       const formulaValues=Object.fromEntries(formulaColumns.filter(column=>column.scope==="MONTH").map(column=>[column.key,calculated.month[column.key]??null]));
       const formulaTotals=Object.fromEntries(formulaColumns.map(column=>[column.scope+"!"+column.key,calculated.columnTotals[column.scope+"!"+column.key]??null]));
-      if(template.overtimeAnnualLimit&&(!segment||segment.from===from))for(const year of new Set(dates.map(date=>date.slice(0,4)))){
+      if(template.overtimeAnnualLimit&&(!segment||segment===segments[0]))for(const year of new Set(dates.map(date=>date.slice(0,4)))){
         const minutes=annual.get(employee.id+":"+year)??0;
         if(minutes>template.overtimeAnnualLimit*60)overtimeIssues.push(year+": "+Number((minutes/60).toFixed(2))+" giờ tăng ca đã tính đến kỳ, vượt ngưỡng "+template.overtimeAnnualLimit+" giờ.");
       }
-      const totalUnits=formulas.length?calculated.month.CAL_WORKDAY as number|null:Math.round(cells.reduce((sum,x)=>sum+(x.result?x.result.workUnits+x.result.paidLeaveUnits:0),0)*100)/100;
+      const totalUnits=useCalculated?calculated.month.CAL_WORKDAY as number|null:Math.round(cells.reduce((sum,x)=>sum+(x.result?x.result.workUnits+x.result.paidLeaveUnits:0),0)*100)/100;
       const summary = templateSummary(columns, displayedCells.map(cell => cell.result),
         { ...aggregates, totalUnits: totalUnits === null ? null : templateRound(totalUnits, template.roundingStep) },
         calculated.month, calculated.columnTotals, comp,

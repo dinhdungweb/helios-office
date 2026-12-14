@@ -22,3 +22,11 @@ test('template approved leave markers distinguish paid leave, unpaid leave, onli
  assert.equal(templateCellDisplay(cell('late',8),'2026-12-11').tone,'danger');
  assert.deepEqual(templateCellDisplay(cell('missing_checkout',6.5),'2026-12-11').symbols,['V']);
 });
+test('Trial 565 displays 0CT and 1CT on approved shift-free travel days, with no marker on other days',()=>{
+ for(const value of [0,1]){
+  const trip={...cell('day_off',value),mission:true};
+  assert.deepEqual(templateCellDisplay(trip,'2026-12-14'),{text:String(value),tone:'normal',symbols:['CT']});
+  assert.deepEqual(templateCellDisplay(trip,'2026-11-30').symbols,[]);
+ }
+ assert.equal(templateCellDisplay(cell('day_off',0),'2026-12-14').text,'N');
+});
