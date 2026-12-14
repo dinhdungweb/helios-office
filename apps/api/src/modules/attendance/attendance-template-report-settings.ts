@@ -10,13 +10,15 @@ export function templateDisplay(requested:string|undefined,common:string|undefin
     default:return "work_shift";
   }
 }
-export function templateRound(value:number,step:number|undefined){
-  return Number((step&&[0.125,0.25,0.5,1].includes(step)?Math.round(value/step)*step:value).toFixed(3));
+// Match the expression evaluator precision. UNIT_BLOCK is applied in the OT
+// formula, never a second time to an ordinary shift, a day or the month.
+export function templateRound(value:number){
+  return Math.round(value * 1e6) / 1e6;
 }
-export function templateDisplayCell(mode:ReportDisplay,workUnits:number|null,minutes:number,overtimeMinutes:number,overtimeUnits:number|null,step:number|undefined):number|null{
+export function templateDisplayCell(mode:ReportDisplay,workUnits:number|null,minutes:number,overtimeMinutes:number,overtimeUnits:number|null):number|null{
   if(mode.startsWith("work")){
     if(workUnits===null||mode==="work_total"&&overtimeUnits===null)return null;
-    return templateRound(workUnits+(mode==="work_total"?(overtimeUnits??0):0),step);
+    return templateRound(workUnits+(mode==="work_total"?(overtimeUnits??0):0));
   }
   const total=minutes+(mode.endsWith("_total")?overtimeMinutes:0);
   return Number((mode.startsWith("hours")?total/60:total).toFixed(2));

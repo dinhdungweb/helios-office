@@ -29,7 +29,7 @@ const result = (date: string, overrides: Record<string, unknown>) => ({
   ...overrides
 });
 
-function setup() {
+function setup(timesheetSplit:string[] = []) {
   const prisma = {
     employee: {
       count: jest.fn().mockResolvedValue(2),
@@ -53,6 +53,7 @@ function setup() {
     attendanceAdjustment: { findMany: jest.fn().mockResolvedValue([]) },
     leaveBalance: { findMany: jest.fn().mockResolvedValue([]) },
     request: { findMany: jest.fn().mockResolvedValue([]) },
+    employeeWorkHistory: { findMany: jest.fn().mockResolvedValue([]) },
     shiftAssignment: { findMany: jest.fn().mockResolvedValue([]) },
     holiday: { findMany: jest.fn().mockResolvedValue([{ date: day("2026-10-30"), name: "Nghỉ công ty", type: "company_off", paid: true }]) },
     shift: { findMany: jest.fn().mockResolvedValue([{ id: "hc", code: "HC", color: "#2563eb", type: "fixed", startMinute: 480, endMinute: 1020, breakStartMinute: 720, breakEndMinute: 780, requiredMinutes: null, workUnits: new Prisma.Decimal(1) }]) }
@@ -61,7 +62,7 @@ function setup() {
     resolve: jest.fn().mockResolvedValue({ level: "department", departmentIds: ["d1"], employeeIds: [] }),
     employeeWhere: jest.fn().mockReturnValue({ departmentId: { in: ["d1"] } })
   };
-  const calculation = { getPolicy: jest.fn().mockResolvedValue({ timezone: "Asia/Ho_Chi_Minh", defaultShiftId: "hc", workWeekdays: [1, 2, 3, 4, 5] }) };
+  const calculation = { getPolicy: jest.fn().mockResolvedValue({ timesheetSplit, timezone: "Asia/Ho_Chi_Minh", defaultShiftId: "hc", workWeekdays: [1, 2, 3, 4, 5] }) };
   const confirmations = {
     byEmployee: jest.fn().mockResolvedValue(new Map([["e1", { status: "confirmed" }]])),
     counts: jest.fn().mockResolvedValue({ people: 2, confirmed: 1, feedback: 0, pending: 1 })
@@ -161,4 +162,40 @@ describe("AttendanceTimesheetService (AT-16)", () => {
   it("rejects a malformed month", async () => {
     await expect(setup().service.monthly(user, { month: "2026-13" })).rejects.toThrow("Tháng phải có dạng");
   });
+});
+
+it("splits the monthly sheet and export on a change of shift type, without splitting for weekends",async()=>{
+  const {service,prisma}=setup(["shift_type"]);
+  const fixed=(await prisma.shift.findMany())[0];
+  prisma.shift.findMany.mockResolvedValue([fixed,{...fixed,id:"flex",code:"FL",type:"flexible"}]);
+  // The same shift may be part of either category. On the 19th a newer
+  // rotating plan wins, the flexible assignment on the 21st is still regular.
+  prisma.shiftAssignment.findMany.mockResolvedValue([{employeeId:"e1",date:day("2026-10-21"),shiftId:"flex",updatedAt:new Date()}]);
+  Object.assign(prisma,{shiftAssignmentPlan:{findMany:jest.fn().mockResolvedValue([{
+    id:"plan",title:"QA",scope:{level:"company"},updatedAt:new Date(),config:{
+      from:"2026-10-01",kind:"individual",category:"rotating",mode:"fixed",conditions:[],
+      rows:[{employeeIds:["e1"],date:"2026-10-19",slots:{fixed:["hc"]}}]
+    }
+  }])}});
+  const monthly=await service.monthly(user,{month:"2026-10",page:1,limit:50});
+  const full=await service.fullMonth({level:"department",departmentIds:["d1"],employeeIds:[]},{month:"2026-10"});
+  for(const result of [monthly,full]){
+    const rows=result.items.filter(r=>r.employee.id==="e1");
+    expect(rows.map(row=>row.segment?.from)).toEqual(["2026-10-01","2026-10-19","2026-10-20"]);
+    expect(rows.reduce((sum,row)=>sum+row.totals.absentDays,0)).toBe(1);
+    expect(result.items.filter(row=>row.employee.id==="e2")).toHaveLength(1);
+  }
+});
+
+it("splits allowance rows on effective component changes only, without exporting salary",async()=>{
+  const {service,prisma}=setup(["salary"]);
+  Object.assign(service,{pii:{decryptAmount:(value:string)=>Number(value)}});
+  Object.assign(prisma,{salaryProfile:{findMany:jest.fn().mockResolvedValue(["123456","123456","654321"].map((amount,i)=>({
+    employeeId:"e1",effectiveFrom:day(["2026-10-01","2026-10-16","2026-10-20"][i]),effectiveTo:null,
+    lines:[{amount,component:{id:"phone",kind:"allowance"}}]
+  })))}});
+  prisma.employeeWorkHistory.findMany.mockResolvedValue([{employeeId:"e1",kind:"salary_change",effectiveDate:day("2026-10-16")}]);
+  const sheet=await service.monthly(user,{month:"2026-10"});
+  expect(sheet.items.filter(r=>r.employee.id==="e1").map(r=>r.segment?.from)).toEqual(["2026-10-01","2026-10-20"]);
+  expect(JSON.stringify(sheet)).not.toMatch(/123456|654321/);
 });

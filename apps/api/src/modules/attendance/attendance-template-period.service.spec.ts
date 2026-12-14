@@ -175,3 +175,25 @@ it("rejects a company split policy change during closing on inherited templates"
  await expect(service.change(actor,"t",{month:"2026-11",action:"lock"})).rejects.toThrow("Dữ liệu vừa thay đổi");
  expect(prisma.attendanceTemplatePeriod.upsert).not.toHaveBeenCalled();
 });
+
+it("blocks an inherited position salary split if the salary changes during closing",async()=>{
+ const {service,prisma,templates}=fixture();
+ templates.detail.mockResolvedValue({...template,splitMode:"default",splitModes:[]} as never);
+ const findUnique=jest.fn().mockResolvedValue({timesheetSplit:["position_salary"]});
+ const findMany=jest.fn().mockResolvedValueOnce([{id:"v1"}]).mockResolvedValue([{id:"v2"}]);
+ Object.assign(prisma,{attendancePolicy:{findUnique},salaryProfile:{findMany}});
+ await expect(service.change(actor,"t",{month:"2026-11",action:"lock"})).rejects.toThrow("Dữ liệu vừa thay đổi");
+ expect(prisma.attendanceTemplatePeriod.upsert).not.toHaveBeenCalled();
+});
+
+it.each(["shiftAssignment","shiftAssignmentPlan"])("does not seal stale shift categories if %s changes",async source=>{
+ const {service,prisma,templates}=fixture();
+ templates.detail.mockResolvedValue({...template,splitMode:"default",splitModes:[]} as never);
+ Object.assign(prisma,{
+   attendancePolicy:{findUnique:jest.fn().mockResolvedValue({timesheetSplit:["shift_type"]})},
+   shiftAssignment:{findMany:jest.fn().mockResolvedValue([])},shiftAssignmentPlan:{findMany:jest.fn().mockResolvedValue([])},
+   [source]:{findMany:jest.fn().mockResolvedValueOnce([{id:"before"}]).mockResolvedValue([{id:"after"}])}
+ });
+ await expect(service.change(actor,"t",{month:"2026-11",action:"lock"})).rejects.toThrow("Dữ liệu vừa thay đổi");
+ expect(prisma.attendanceTemplatePeriod.upsert).not.toHaveBeenCalled();
+});

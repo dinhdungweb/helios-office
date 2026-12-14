@@ -1,9 +1,11 @@
 "use client";
 
 import { FormTimePicker } from "@/components/ui/form-time-picker";
-import { useState, useTransition, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { FormSwitch } from "@/components/ui/form-controls";
+import { bindAssignmentPickerDismissal } from "@/components/hcns/assignment-picker-dismissal";
+import { X } from "@/lib/icons";
+import { FormSwitch, useFloatingMenu } from "@/components/ui/form-controls";
 import { useAttendanceToolsMenu } from "@/components/attendance/attendance-tools-menu";
 import { StateBlock } from "@/components/ui/primitives";
 import { updateCheckInPolicyAction } from "@/lib/device-auth-actions";
@@ -123,11 +125,49 @@ function OptionalDays({ label, max, onChange, value }: { label: string; max: num
 
 // 1Office "Tách dòng chấm công của nhân sự": a tag box; the list opens below it.
 const SPLIT_OPTIONS: Array<{ value: AttendancePolicy["timesheetSplit"][number]; label: string }> = [
+  { value: "none", label: "Không tách dòng" },
+  { value: "standard", label: "Theo công chuẩn" },
   { value: "department_position", label: "Theo vị trí, phòng ban" },
-  { value: "level", label: "Theo cấp bậc" },
+  { value: "position_salary", label: "Theo lương vị trí" },
   { value: "salary", label: "Lương phụ cấp" },
-  { value: "contract", label: "Theo hợp đồng lao động" }
+  { value: "contract", label: "Theo hợp đồng lao động" },
+  { value: "job_standard", label: "Thay đổi chức vụ và công chuẩn" },
+  { value: "level", label: "Theo cấp bậc" },
+  { value: "work_form", label: "Theo hình thức làm việc" },
+  { value: "shift_type", label: "Theo loại ca" }
 ];
+
+type PolicySplits = AttendancePolicy["timesheetSplit"];
+function PolicySplitPicker({value,onChange}:{value:PolicySplits;onChange:(next:PolicySplits)=>void}){
+  const label="Tách dòng chấm công của nhân sự";
+  const [open,setOpen]=useState(false);
+  const anchor=useRef<HTMLDivElement>(null),menu=useRef<HTMLDivElement>(null),trigger=useRef<HTMLButtonElement>(null);
+  useFloatingMenu(open,anchor,menu,280,430);
+  useEffect(()=>{
+    if(open&&anchor.current)return bindAssignmentPickerDismissal(document,anchor.current,()=>setOpen(false),()=>trigger.current?.focus());
+  },[open]);
+  const toggle=(key:PolicySplits[number])=>{
+    const keys=new Set(value);
+    if(keys.has(key))keys.delete(key);else keys.add(key);
+    onChange(SPLIT_OPTIONS.map(option=>option.value).filter(v=>keys.has(v)));
+  };
+  return <div className="policy-split" ref={anchor}>
+    <div className="policy-split-field">
+      <button type="button" ref={trigger} aria-label={label} aria-expanded={open} className="policy-split-open"
+        onClick={()=>setOpen(!open)}>{value.length===0?"Không tách dòng":null}</button>
+      {SPLIT_OPTIONS.filter(o=>value.includes(o.value)).map(o=>
+        <span className="policy-split-tag" key={o.value}>{o.label}
+          <button type="button" aria-label={"Bỏ "+o.label} onClick={()=>{toggle(o.value);trigger.current?.focus();}}><X size={12}/></button>
+        </span>)}
+      {value.length>0&&<button className="policy-split-clear" type="button" aria-label="Xóa hết"
+        onClick={()=>{onChange([]);trigger.current?.focus();}}><X size={14}/></button>}
+    </div>
+    {open&&<div ref={menu} className="policy-split-menu" role="group" aria-label={label}>
+      {SPLIT_OPTIONS.map(option=><button key={option.value} type="button" aria-pressed={value.includes(option.value)}
+        onClick={()=>toggle(option.value)}>{option.label}</button>)}
+    </div>}
+  </div>;
+}
 
 function MultiChoice<T extends string>({ emptyLabel, label, onChange, options, value }: {
   emptyLabel: string;
@@ -499,8 +539,8 @@ export function AttendancePolicyBoard({ data, reminderRuns = [], checkIn = null 
 
         <section className="system-settings-card policy-1office-card" aria-labelledby="policy-other-1office">
           <header><h2 id="policy-other-1office">Cài đặt khác</h2></header>
-          <Row label="Tách dòng chấm công của nhân sự" hint="Trong 1 tháng, nhân sự có thể ở phòng ban, vị trí hoặc mức lương, hợp đồng khác nhau. Mỗi giai đoạn hiện trên 1 dòng của bảng chấm công để quản lý dễ theo dõi.">
-            <MultiChoice emptyLabel="Không tách dòng" label="Tách dòng chấm công của nhân sự" options={SPLIT_OPTIONS} value={policy.timesheetSplit ?? []} onChange={(value) => set("timesheetSplit", value)} />
+          <Row label="Tách dòng chấm công của nhân sự" hint="Trong 1 tháng, nhân sự có thể ở phòng ban, vị trí hoặc mức lương khác nhau. Mỗi giá trị như vậy cần thể hiện trên 1 dòng. Vì vậy việc tách dòng là cần thiết để quản lý có cái nhìn trực quan.">
+            <PolicySplitPicker value={policy.timesheetSplit ?? []} onChange={(value) => set("timesheetSplit", value)} />
           </Row>
           <Row label="Hệ số làm tròn phép, nghỉ bù" hint="Ví dụ: chọn 1 chữ số thập phân thì đơn nghỉ theo giờ ra 0,375 ngày được làm tròn thành 0,4. Áp dụng cho đơn nghỉ theo giờ.">
             <Choice

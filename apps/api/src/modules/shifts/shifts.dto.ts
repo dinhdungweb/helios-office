@@ -32,7 +32,7 @@ import {
 import { MID_SHIFT_OVERTIME_MODES, OVERTIME_SEGMENT_MODES, type MidShiftOvertimeMode, type OvertimeSegmentMode } from "./shift-rules";
 import { HOLIDAY_CREATE_SCOPES, type HolidayCreateScope } from "./holiday-create-access";
 
-export const TIMESHEET_SPLITS = ["department_position", "level", "contract", "salary"] as const;
+export const TIMESHEET_SPLITS = ["none", "standard", "department_position", "position_salary", "salary", "contract", "job_standard", "level", "work_form", "shift_type"] as const;
 export const TIMESHEET_DISPLAYS = ["total_units", "total_hours", "total_minutes", "shift_units", "shift_hours", "shift_minutes"] as const;
 
 // Times are minutes after midnight (0–1439) in the company time zone; the web converts HH:MM.

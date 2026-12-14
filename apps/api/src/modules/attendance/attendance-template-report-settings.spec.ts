@@ -1,11 +1,11 @@
 import {templateDisplay,templateDisplayCell,templateRound,dailyOvertimeLimit} from "./attendance-template-report-settings";
 describe("template report settings",()=>{
- it("rounds work display to configured step only",()=>{
-  expect(templateRound(0.82,0.125)).toBe(0.875);
-  expect(templateRound(0.82,0)).toBe(0.82);
-  expect(templateDisplayCell("hours_total",0.82,450,90,0.2,0.125)).toBe(9);
-  expect(templateDisplayCell("work_total",0.82,450,90,0.2,0.125)).toBe(1);
-  expect(templateDisplayCell("work_total",0.82,450,90,null,0.125)).toBeNull();
+ it("preserves scaled overtime and never rounds ordinary work to a block",()=>{
+  expect(templateRound(0.015625)).toBe(0.015625);
+  expect(templateRound(0.82)).toBe(0.82);
+  expect(templateDisplayCell("hours_total",0.82,450,90,0.2)).toBe(9);
+  expect(templateDisplayCell("work_total",0.82,450,90,0.2)).toBe(1.02);
+  expect(templateDisplayCell("work_total",0.82,450,90,null)).toBeNull();
  });
  it("inherits global display choices",()=>{
   expect(templateDisplay("default","total_minutes")).toBe("minutes_total");

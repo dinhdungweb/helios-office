@@ -189,7 +189,7 @@ describe("template report settings",()=>{
   prisma.attendanceDay.findMany.mockResolvedValueOnce([{employeeId:"e",workDate:new Date("2026-12-01"),shiftId:"s",workedMinutes:480,workUnits:0.9,paidLeaveUnits:0,overtimeMinutes:90,lateMinutes:0,earlyMinutes:0,status:"on_time",flags:[],policySnapshot:null}]);
   const report=await service.report(user,"t",{month:"2026-12"});
   expect(report.items[0].cells[0]).toMatchObject({displayValue:9.5,result:{workUnits:0.9,overtimeMinutes:90}});
-  expect(report.items[0].totalUnits).toBe(1);
+  expect(report.items[0].totalUnits).toBe(0.946875);
  });
  it("splits organization history into disjoint date ranges",async()=>{
   const {service,prisma}=setup();
@@ -358,4 +358,24 @@ it("returns the same department for Trial DEPART_DEEP0 and the full name",async(
  prisma.attendanceTemplate.findFirst.mockResolvedValue({...fixture,literalCells:true,formulaRows});
  const report=await service.report(user,"t",{month:"2026-12"});
  expect(report.items[0].formulaValues).toMatchObject({QA_0:"QA",QA_1:"QA"});
+});
+
+it("reads the winning mobile plan and its assigned category in the day and shift formulas",async()=>{
+ const {service,prisma}=setup();
+ const date="2026-12-01";
+ jest.useFakeTimers().setSystemTime(new Date("2026-12-09T10:00:00+07:00"));
+ try{
+  const formulaRows=['SUM(DATES!IS_SHIFT_TRANSFER)','SUMIFS(SHIFTS!WORKDAY,SHIFTS!SHIFT_TYPE,"Ca kíp")'].map((expression,i)=>({
+   scope:"MONTH",kind:"column",key:"QA_"+i,label:"QA",result:"number",expression,company:true,personal:true,description:""
+  }));
+  prisma.attendanceTemplate.findFirst.mockResolvedValue({...fixture,formulaRows} as never);
+  Object.assign(prisma,{shiftAssignmentPlan:{findMany:jest.fn().mockResolvedValue([{
+    id:"p",title:"QA",updatedAt:new Date("2026-12-01"),scope:{level:"company"},config:{from:date,kind:"mobile",mode:"fixed",category:"rotating",
+      conditions:[],rows:[{date,employeeIds:["e"],slots:{fixed:["s"]}}]}
+  }])}});
+  const get=async()=>(await service.report(user,"t",{month:"2026-12"})).items[0].formulaValues;
+  expect(await get()).toMatchObject({QA_0:1,QA_1:1});
+  Object.assign(prisma,{shiftAssignment:{findMany:jest.fn().mockResolvedValue([{employeeId:"e",date:new Date(date),shiftId:"s",updatedAt:new Date("2026-12-02")}])}});
+  expect(await get()).toMatchObject({QA_0:0,QA_1:0});
+ }finally{jest.useRealTimers()}
 });

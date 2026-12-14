@@ -1,18 +1,22 @@
+import type {StoredPlan,PlanConfig} from "../shifts/assignment-plan";
 import type {SplitChange} from "./attendance-timesheet.service";
 
 export const TEMPLATE_SPLIT_MODES=["standard","organization","position_salary","allowance","contract","job_standard","work_form","level"] as const;
-export type TemplateSplitMode=typeof TEMPLATE_SPLIT_MODES[number];
+// shift_type is available only in the company policy, not the template picker.
+export type TemplateSplitMode=typeof TEMPLATE_SPLIT_MODES[number] | "shift_type";
 type Ref={id:string;name:string}|null;
 export type TemplateEmploymentState={department:{id:string;name:string};position:Ref;jobTitle:Ref};
-export type TemplateSplitFacts={standard:string;salary:string;allowance:string;contract:string;workForm:string;level:string};
+export type TemplateSplitFacts={standard:string;salary:string;allowance:string;contract:string;workForm:string;level:string;shift_type?:string};
 export type TemplateSegment=TemplateEmploymentState&{from:string;to:string};
 
 // Trial 566: an empty selector inherits the company policy. An explicit
 // "none" disables it. The policy calls the allowance option "salary".
 export function templateSplitModes(value:{splitModes?:unknown;splitMode?:string},policy:readonly string[]=[]):TemplateSplitMode[]{
-  const values=Array.isArray(value.splitModes)&&value.splitModes.length?value.splitModes:
+  const explicit=Array.isArray(value.splitModes)&&value.splitModes.length>0;
+  const inherited=!explicit&&value.splitMode==="default";
+  const values=explicit?value.splitModes as unknown[]:
     value.splitMode==="default"?policy.map(item=>item==="department_position"?"organization":item==="salary"?"allowance":item):[value.splitMode];
-  return [...new Set(values.filter((mode):mode is TemplateSplitMode=>(TEMPLATE_SPLIT_MODES as readonly unknown[]).includes(mode)))];
+  return [...new Set(values.filter((mode):mode is TemplateSplitMode=>(inherited&&mode==="shift_type")||(TEMPLATE_SPLIT_MODES as readonly unknown[]).includes(mode)))];
 }
 
 // Rewind future changes as well as changes within the requested cycle. Current
@@ -33,6 +37,25 @@ export function templateEmploymentDays(dates:string[],current:TemplateEmployment
     result.set(date,{...state});
   }
   return result;
+}
+
+// Keep days without an assigned shift in the surrounding segment. A
+// weekend, a repeated shift type or a different order of identical types
+// must not create an extra row.
+export function shiftTypeTimeline(dates:string[],typesFor:(date:string)=>readonly string[]){
+  const types=new Map<string,string>();
+  let previous="";
+  for(const date of dates){
+    const current=[...new Set(typesFor(date))].sort().join("+");
+    if(current)previous=current;
+    types.set(date,previous);
+  }
+  const first=dates.find(date=>types.get(date));
+  if(first)for(const date of dates){
+    if(types.get(date))break;
+    types.set(date,types.get(first)!);
+  }
+  return types;
 }
 
 export function templateSegments(dates:string[],states:Map<string,TemplateEmploymentState>,modes:TemplateSplitMode[],facts:(date:string,state:TemplateEmploymentState)=>TemplateSplitFacts):TemplateSegment[]{
@@ -73,4 +96,15 @@ export function templateContractFacts(rows:TemplateContractPeriod[],date:string)
     if(changes&&"workMode" in changes)workForm=changes.workMode??"";
   }
   return {contract:row.contractTypeId??row.type??row.id,workForm};
+}
+
+// The assigned category belongs to the winning plan, not the clock rules
+// (fixed/flexible) of each underlying shift. An unplanned default is regular.
+export function assignmentFacts(plans:StoredPlan[]){
+  const configs=new Map(plans.map(p=>[p.id,p.config as PlanConfig]));
+  return (planId:string|undefined,scheduled:boolean)=>{
+    const config=planId?configs.get(planId):undefined;
+    const category=scheduled?(config?.category==="rotating"?"Ca kíp":"Hành chính"):"";
+    return {SHIFT_TYPE:category,IS_SHIFT_TRANSFER:Number(scheduled&&config?.kind==="mobile")};
+  };
 }

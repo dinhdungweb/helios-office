@@ -114,6 +114,9 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
         const parts = day.overtimeParts?.length ? day.overtimeParts : [{ WORKHOUR: day.overtimeMinutes / 60, WORKMINUTE: day.overtimeMinutes, WORKDAY: 0, NIGHT: 0 }];
         for (const part of parts) {
           const values: Values = { ...context, OVERTIME_MINUTES: day.overtimeMinutes, ...part };
+          // Trial 568 computes actual units separately from calculated units.
+          // A shift ratio in the source must not shadow the OVERTIMES default.
+          delete values.WORKDAY;
           values.CAL_MEALDAY = meal("overtime", values);
           tables.OVERTIMES.push({ values, date: cell.date, source: true });
         }
@@ -125,7 +128,7 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
     tables.DATES.push({ values, date: cell.date, source: Boolean(day) });
   }
   const month: Values = {
-    ...templateCalendarTotals(dates), DATE_START: dates[0] ?? "", DATE_END: dates[dates.length - 1] ?? "",
+    ...templateCalendarTotals(dates), UNIT_BLOCK: 0, DATE_START: dates[0] ?? "", DATE_END: dates[dates.length - 1] ?? "",
     ...monthInputs,
   };
   tables.MONTH.push({ values: month, date: "", source: true });

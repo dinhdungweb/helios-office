@@ -28720,7 +28720,72 @@ small {
   width: 140px;
 }
 
-/* AT-41 Tách dòng: 1Office tag box with the option list under it. */
+/* AT-26 company policy. The menu follows the shared viewport placement. */
+.policy-split { justify-self: end; width: min(280px, 100%); }
+.policy-split-field {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  min-height: 48px;
+  padding: 6px 32px 6px 12px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+}
+.policy-split-field:focus-within, .policy-split-field:has([aria-expanded="true"]) { border-color: var(--color-accent-primary); }
+.policy-split button { border: 0; cursor: pointer; color: inherit; background: transparent; font: inherit; }
+.policy-split .policy-split-open {
+  position: absolute;
+  inset: 0;
+  text-align: left;
+  padding: 0 12px;
+  color: var(--color-text-secondary);
+}
+.policy-split .policy-split-clear, .policy-split-tag button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--color-text-secondary);
+}
+.policy-split .policy-split-clear { position: absolute; right: 10px; top: calc(50% - 9px); height: 18px; }
+.policy-split-tag {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  min-height: 28px;
+  border-radius: 16px;
+  background: #f6f7f7;
+  font-size: 13px;
+  line-height: 16px;
+  pointer-events: none;
+}
+.policy-split-tag button { pointer-events: auto; }
+.policy-split-menu {
+  position: fixed;
+  z-index: 120;
+  overflow-y: auto;
+  padding: 16px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 12%);
+}
+.policy-split-menu button {
+  display: block;
+  width: 100%;
+  padding: 10px 12px 10px 8px;
+  border-radius: 8px;
+  text-align: left;
+  font-size: 14px;
+  line-height: 18px;
+}
+.policy-split-menu button + button { margin-top: 2px; }
+.policy-split-menu button:hover, .policy-split-menu button:focus-visible { background: #f6f7f7; }
+.policy-split-menu button[aria-pressed="true"] { background: rgb(0 0 0 / 8%); }
+
 .policy-multi {
   position: relative;
   justify-self: stretch;

@@ -73,7 +73,7 @@ export async function loadTemplateExtraSources(prisma:PrismaService,ids:string[]
      const creditedDates=(datesByTrip.get(request.id)??[]).flatMap(key=>key.startsWith(request.requesterId+":")?[key.slice(request.requesterId.length+1)]:[]);
      const employment=missions?.employment.get(request.requesterId);
      const fields=missions?.fields;
-     // A request has one fee, even when several days or segments are shown.
+     // One fee per request. Daily fees on verified overnight endpoints are separate.
      const firstDate=[...bookedDays.keys()].sort()[0];
      for(const date of new Set([...bookedDays.keys(),...creditedDates])){
       if(employment && (date<employment.start || (employment.end && date>employment.end)))continue;
@@ -89,14 +89,20 @@ export async function loadTemplateExtraSources(prisma:PrismaService,ids:string[]
       if(day && date>=from && date<=end)missions?.markers.add(request.requesterId+":"+date);
       // Trial 565 shows 0CT but excludes this request from COUNT, HOURS,
       // the close flag and both fee sources. Never infer paid hours from it.
-      if(timed && p.attendanceCloseRequested===true && day?.templateOnly===true &&
-         credits && !credits.get(request.id))continue;
+      // Trial 137: both template-only endpoints are markers, even though
+      // each has just one clock value. Missing snapshots cannot prove a punch.
+      if(p.attendanceCloseRequested===true && day?.templateOnly===true &&
+         !credits?.get(request.id))continue;
       const overnight=day && p.attendanceCloseRequested===false && !credits?.has(request.id)
         ? overnightMissionPart(date,range,bookedDays,request.requesterId,windows) : null;
       add(request.requesterId,date,"MISSIONS",{
         ...(fields?.has("MISSIONS!ADDRESS")?{ADDRESS:str(p.destination)??""}:{}),
         ...(fields?.has("MISSIONS!MONEY")||fields?.has("DATES!MISSION_MONEY")
           ?{MONEY:date===firstDate?(num(p.estimatedCost)??0):0}:{}),
+        // Trial 138 counts the full fee on each day but only once in
+        // MISSIONS. Do not duplicate MONEY across salary or month cuts.
+        ...(overnight && fields?.has("DATES!MISSION_MONEY")
+          ?{TRIP_DAILY_FEE:num(p.estimatedCost)??0}:{}),
         ...(fields?.has("MISSIONS!REASONS_FOR_WORK")||fields?.has("DATES!MISSION_REASON")
           ?{REASONS_FOR_WORK:str(p.tripReason)??""}:{}),
         MISSION_ID:request.id,TIME_START:start,TIME_END:finish,

@@ -103,7 +103,7 @@ export type Timesheet = {
   timeFormat?: "24h" | "12h";
   // AT-41: whether this viewer may edit days (permission, or an allowed department head).
   access?: { edit: boolean };
-  split?: Array<"department_position" | "level" | "contract" | "salary">;
+  split?: import("./shift-format").AttendancePolicy["timesheetSplit"];
   // AT-57: "Tiến trình tính công: x%".
   progress?: number | null;
   period: AttendancePeriod;

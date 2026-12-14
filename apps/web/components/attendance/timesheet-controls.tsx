@@ -57,7 +57,18 @@ const formulaRows: FormulaRow[] = [
   { table: "Tháng (MONTH)", name: "Công làm việc", keyword: "CAL_WORKDAY", formula: "=SUM(DATES!CAL_WORKDAY)+SUM(DATES!PAID_LEAVE_UNITS)", personal: false, board: true, display: "Công tổng", description: "Công đi làm cộng công nghỉ hưởng lương" }
 ];
 
-const SPLIT_LABELS: Record<string, string> = { department_position: "Theo vị trí, phòng ban", salary: "Lương phụ cấp", contract: "Theo hợp đồng lao động" };
+const SPLIT_LABELS: Record<string, string> = {
+  none: "Không tách dòng",
+  standard: "Theo công chuẩn",
+  department_position: "Theo vị trí, phòng ban",
+  position_salary: "Theo lương vị trí",
+  salary: "Lương phụ cấp",
+  contract: "Theo hợp đồng lao động",
+  job_standard: "Thay đổi chức vụ và công chuẩn",
+  level: "Theo cấp bậc",
+  work_form: "Theo hình thức làm việc",
+  shift_type: "Theo loại ca"
+};
 
 // 1Office "Chi tiết bảng chấm công": the same facts in the same places (two columns, then wide rows).
 export function TimesheetDetails({ sheet, departmentName, canManageStandard = false }: { sheet: Timesheet; departmentName: string; canManageStandard?: boolean }) {

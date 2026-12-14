@@ -101,7 +101,7 @@ export function missionDayValues(rows:TemplateValues[] = []):TemplateValues {
   // A carry from yesterday contributes REAL_HOUR, not another booked trip.
   const booked = rows.filter(row => row.BOOKED_TRIP === 1);
   const details={
-    MISSION_MONEY:booked.reduce((sum,row)=>sum+Number(row.MONEY??0),0),
+    MISSION_MONEY:booked.reduce((sum,row)=>sum+Number(row.TRIP_DAILY_FEE??row.MONEY??0),0),
     MISSION_REASON:[...new Set(booked.map(row=>row.REASONS_FOR_WORK).filter(Boolean))].join(", ")
   };
   if (!booked.length) return {...details,MISSIONDAY:0,MISSION_HOUR:0,MISSION_MINUTE:0,MISSION_ATTENDANCE:0};

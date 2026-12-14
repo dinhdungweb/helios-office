@@ -42,3 +42,10 @@ test('group headers and values align on shared board and in Excel across leave c
  assert.deepEqual(page.rows.map(r=>r.slice(3)),[[0.5,null,2.5,-0.75],[null,1,2.5,-0.75]]);
  assert.deepEqual(page.rows,attendanceTemplateExport(report).rows);
 });
+
+test('Trial 568 preserves six decimals and the overtime marker in shared and exported rows',()=>{
+ const data={page:1,limit:50,total:1,pageCount:1,template:{displayColumns:['dates']},today:'2026-12-14',dates:['2026-12-11'],
+  items:[{...row,cells:[{date:'2026-12-11',displayValue:0.015625,result:{status:'on_time',overtimeMinutes:60}}]}]};
+ assert.equal(attendanceTemplateExport(data).rows[0].at(-1),'0.015625+');
+ assert.equal(projectSharedBoard(data).rows[0].at(-1),'0.015625+');
+});

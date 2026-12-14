@@ -156,3 +156,22 @@ it("Trial 547 uses up the annual allowance four hours before the monthly limit",
     OVERTIME_YEAR_BEYOND_NORMAL_LIGHT:5,OVERTIME_YEAR_BEYOND_NORMAL_NIGHT:1
   });
 });
+
+it.each([[0,5.25,0.125],[0.5,2.625,0.0625],[0.125,0.65625,0.015625]])(
+  "Trial 568 uses block %s once, preserving minutes, hours and ordinary credit",
+  (block,expected,oneHour)=>{
+    const expressions=["UNIT_BLOCK",...["WORKDAY","CAL_WORKDAY","WORKMINUTE","WORKHOUR","CAL_WORKHOUR"].map(k=>"SUM(OVERTIMES!"+k+")")];
+    const cells=[...Array<number>(9).fill(240),300,60,0].map((overtimeMinutes,i)=>{
+      const date="2026-12-"+String(i+1).padStart(2,"0");
+      const day={...raw,shiftId:null,workedMinutes:0,workUnits:0,policySnapshot:null,
+        otNormalDayMinutes:overtimeMinutes,otNormalNightMinutes:0,overtimeMinutes};
+      const credits:Record<string,number>=overtimeMinutes?{}:{CAL_WORKDAY_MISSION:1,CAL_WORKHOUR_MISSION:8,CAL_WORKMINUTE_MISSION:480};
+      return {date,source:{...day,templateValues:credits}};
+    });
+    const data=evaluateTemplateFormulas(compileTemplateFormulas(expressions.map(formula)),cells,cells.map(c=>c.date),undefined,{UNIT_BLOCK:block});
+    expect(data.issues).toEqual([]);
+    expect(expressions.map((_,i)=>data.month["QA_"+i])).toEqual([block,5.25,expected,2520,42,42]);
+    expect(data.days[10].values?.CAL_WORKDAY).toBe(oneHour);
+    expect(data.month).toMatchObject({CAL_WORKDAY:1+expected,CAL_WORKHOUR:50});
+  }
+);

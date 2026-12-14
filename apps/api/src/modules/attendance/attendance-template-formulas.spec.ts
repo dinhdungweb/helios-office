@@ -36,7 +36,8 @@ describe("template formula evaluation",()=>{
  });
  it("overrides computed work/meal only in template results, leaves raw sources untouched",()=>{
   const result=evaluateTemplateFormulas(compileTemplateFormulas([row({kind:"formula",key:"CAL_WORKDAY",expression:"WORKDAY/2"}),row({kind:"formula",key:"CAL_MEALDAY",expression:"IF(WORKHOUR >= 6,1,0)"})]),[{date:dates[0],source}],dates);
-  expect(result.month.CAL_WORKDAY).toBe(0.5);expect(result.days[0].meal).toEqual({shift:1,overtime:0,total:1});expect(source.workUnits).toBe(1);
+  expect(result.days[0].values).toMatchObject({CAL_WORKDAY_SHIFT:0.5,CAL_WORKDAY_OVERTIME:0.25});
+  expect(result.month.CAL_WORKDAY).toBe(0.75);expect(result.days[0].meal).toEqual({shift:1,overtime:0,total:1});expect(source.workUnits).toBe(1);
  });
  it("supports an explicit month meal override independently from the default sum",()=>{
   const result=evaluateTemplateFormulas(compileTemplateFormulas([row({scope:"MONTH",kind:"formula",key:"CAL_MEALDAY",expression:"7"})]),[{date:dates[0],source}],dates);

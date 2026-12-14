@@ -1,3 +1,7 @@
+## 14/12/2026 — AT-26 và AT-27, mẫu 567 và 568
+
+Cả hai mẫu thử đã ngừng. Chrome cùng hồ sơ kiểm tra bộ chọn 10 mục, số công 6 chữ số thập phân kèm + hoặc CT và thứ tự 412 mã chung. API QA so 10 chỉ tiêu công tác, 3 hệ số làm thêm khi mở, chốt và mở lại. Giữ partial do bộ lọc lương, quyền và các nguồn còn thiếu. Xem [báo cáo 567 và 568](test-reports/2026-12-14-at26-at27-trial567.md).
+
 ## 14/12/2026 — AT-26 và AT-27, hậu kiểm 3d87338
 
 Production chuyển bản lúc 12h31. Web, API, worker, Redis và database ổn định sau một lần 502. Chrome kiểm tra tách dòng từ trống đến hai điều kiện, bỏ chọn, Escape và Hủy bỏ, không lưu dữ liệu thật. Khớp 11 mã công tác, còn 12 ô khác trong 410 mã chung. Tài khoản BASIC thử vẫn khóa. Còn khác bộ lọc lương vị trí. Tiếp tục đối chứng quyền giám sát nhóm, pháp nhân, chữ ký số, công tác nhiều ca và các nguồn ngoài chấm công theo [báo cáo 565 và 566](test-reports/2026-12-14-at26-at27-trial565.md).

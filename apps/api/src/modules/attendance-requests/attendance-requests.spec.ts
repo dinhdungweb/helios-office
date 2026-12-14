@@ -540,15 +540,22 @@ describe("BusinessTripRequestHandler (LV-22)", () => {
     expect((await handler.prepare(same,context)).payload.days[0].templateOnly).toBe(true);
     db.requests.push({...request, status:"approved", code:"QA-563"});
     await rejects(handler.prepare(same, context), "QA-563");
+    // Trial 137 and 129 share the arrival date, but not the clock interval.
+    const arrivalDay = (fromTime:string) => trip({ranges:[{...range,fromDate:range.toDate,fromTime,toTime:"13:00"}]});
+    expect((await handler.prepare(arrivalDay("08:00"),context)).payload.days).toHaveLength(1);
+    await rejects(handler.prepare(arrivalDay("01:30"),context),"QA-563");
     db.requests.length=0;
     db.periods.push({month:"2026-12", status:"locked"});
     await rejects(handler.prepare(same, context), "đã chốt");
   });
 
-  it("does not grant a template day for mandatory punches, missing endpoints, long trips or outside employment", async () => {
+  it("records mandatory overnight dates without paid adjustments and rejects invalid or out-of-employment ranges", async () => {
     const {handler,context,db}=make();
     const range={fromDate:"2026-12-05",toDate:"2026-12-06",fromTime:"21:00",toTime:"03:00"};
-    for(const opts of [{ranges:[range],attendanceCloseRequested:true},{ranges:[{...range,toTime:undefined}]},
+    const required=await handler.prepare(trip({ranges:[range],attendanceCloseRequested:true}),context);
+    expect(required.payload.attendanceCloseRequested).toBe(true);
+    expect(required.payload.days.map(day=>day.templateOnly)).toEqual([true,true]);
+    for(const opts of [{ranges:[{...range,toTime:undefined}]},
       {ranges:[{...range,toTime:"07:00"}]}]){
       await rejects(handler.prepare(trip(opts),context),"không có ngày làm việc");
     }

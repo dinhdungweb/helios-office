@@ -96,7 +96,9 @@ export class BusinessTripRequestHandler implements RequestTypeHandler<BusinessTr
         const sameDay = range.fromDate === range.toDate;
         // Trial 135 accepts an explicit same-day interval even when a punch
         // is required. It is a marker only until there is verified attendance.
-        const overnight = !dto.attendanceCloseRequested && addDays(range.fromDate, 1) === range.toDate &&
+        // Trial 137 accepts the same short overnight range with mandatory punches.
+        // The template loader withholds credit until attendance is verified.
+        const overnight = addDays(range.fromDate, 1) === range.toDate &&
           parseMinute(range.toTime) > 0 && 1440 - parseMinute(range.fromTime) + parseMinute(range.toTime) <= 480;
         if ((sameDay && unassigned.length === 1) || (overnight && unassigned.length === 2)) days.push(...unassigned);
       }
@@ -106,8 +108,18 @@ export class BusinessTripRequestHandler implements RequestTypeHandler<BusinessTr
     const from = ranges[0].fromDate;
     const to = ranges.at(-1)!.toDate;
     for (const other of await sameTypeRequests(tx, this.type, requesterId, from, to, context.requestId)) {
-      const taken = new Set(businessTripPayloadOf(other).days.map((day) => day.date));
-      const clash = days.find((day) => taken.has(day.date));
+      // Trial 137 ends at 03:00 on a date with a separate 08:00 trip.
+      // Only relax the day guard for disjoint template-only endpoints.
+      // Assigned shifts still share an adjustment and keep the old guard.
+      const taken = businessTripPayloadOf(other).days;
+      const clash = days.find(day => taken.some(prev => {
+        if (day.date !== prev.date) return false;
+        if (!day.templateOnly || !prev.templateOnly) return true;
+        const disjoint = (a: TripDay, b: TripDay) =>
+          a.fromTime == null && a.toTime != null && b.fromTime != null && b.toTime != null &&
+          parseMinute(a.toTime) <= parseMinute(b.fromTime);
+        return !(disjoint(prev, day) || disjoint(day, prev));
+      }));
       if (clash) throw new BadRequestException(`Ngày ${clash.date} đã có đơn công tác ${other.code}.`);
     }
     await assertPeriodsOpen(tx, days.map((day) => day.date), "đơn công tác");

@@ -2,7 +2,9 @@ import { loadTimesheetLeave, type TimesheetLeaveDay } from "./timesheet-leave";
 import { effectivePlanDay } from "../shifts/assignment-plan";
 import { loadAssignmentPlans } from "../shifts/assignment-plan-loader";
 import { planPersonSelect } from "../shifts/assignment-plan";
-import { BadRequestException, Injectable } from "@nestjs/common";
+import { assignmentFacts, shiftTypeTimeline, templateContractFacts, templateEmploymentDays, templateSalaryFacts, templateSegments, templateSplitModes } from "./attendance-template-segments";
+import { PiiCipherService } from "../../common/pii/pii-cipher.service";
+import { BadRequestException, Inject, Injectable } from "@nestjs/common";
 import type { AttendanceDayStatus, Prisma } from "@prisma/client";
 import { emptyOvertimeByKind, type OvertimeByKind } from "./engine/attendance-engine";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
@@ -67,6 +69,7 @@ export type TimesheetCell = {
 
 @Injectable()
 export class AttendanceTimesheetService {
+  @Inject(PiiCipherService) private readonly pii!: PiiCipherService;
   constructor(
     private readonly prisma: PrismaService,
     private readonly dataScope: DataScopeService,
@@ -166,7 +169,25 @@ export class AttendanceTimesheetService {
       this.confirmations.counts(month, this.dataScope.employeeWhere(scope)),
       this.standards.resolverFor(month)
     ]);
-    const splitModes = policy.timesheetSplit ?? [];
+    const splitModes = (policy.timesheetSplit ?? []).filter(mode => mode !== "none");
+    // Additional company options must also affect exports that use build().
+    const extraModes = templateSplitModes({splitMode:"default"}, splitModes)
+      .filter(mode=>["standard","position_salary","allowance","contract","job_standard","work_form","shift_type"].includes(mode));
+    const kinds = [...(extraModes.includes("position_salary") ? ["salary" as const] : []),
+      ...(extraModes.includes("allowance") ? ["allowance" as const] : [])];
+    const [pay,contracts] = await Promise.all([
+      ids.length && kinds.length ? this.prisma.salaryProfile.findMany({
+        where:{employeeId:{in:ids},effectiveFrom:{lte:dbDate(to)},OR:[{effectiveTo:null},{effectiveTo:{gte:dbDate(from)}}]},
+        select:{employeeId:true,effectiveFrom:true,effectiveTo:true,lines:{
+          where:{component:{kind:{in:kinds}}},select:{amount:true,component:{select:{id:true,kind:true}}}
+        }},orderBy:[{effectiveFrom:"desc"},{createdAt:"desc"},{id:"desc"}]
+      }) : [],
+      ids.length && (extraModes.includes("work_form")||extraModes.includes("contract")) ? this.prisma.contract.findMany({
+        where:{employeeId:{in:ids},startDate:{lte:dbDate(to)},status:{in:["active","superseded","terminated"]}},
+        select:{id:true,employeeId:true,startDate:true,endDate:true,terminatedAt:true,workMode:true,
+          appendices:{select:{effectiveFrom:true,effectiveTo:true,changes:true}}}
+      }) : []
+    ]);
     // AT-41 "Theo cấp bậc": a job title belongs to a level, so a title change may change the level.
     const jobTitles = splitModes.includes("level")
       ? await this.prisma.jobTitle.findMany({ select: { id: true, level: { select: { id: true, name: true } } } })
@@ -181,6 +202,7 @@ export class AttendanceTimesheetService {
         ? this.prisma.employeeWorkHistory.findMany({ where: { employeeId: { in: ids }, effectiveDate: { gt: dbDate(from), lte: dbDate(to) } }, orderBy: { effectiveDate: "asc" }, select: { employeeId: true, kind: true, effectiveDate: true, before: true, after: true } })
         : Promise.resolve([])
     ]);
+    const factsForPlan=assignmentFacts(plans);
     const history = new Map<string, SplitChange[]>();
     for (const row of historyRows) history.set(row.employeeId, [...(history.get(row.employeeId) ?? []), { date: isoDate(row.effectiveDate), kind: row.kind, before: row.before as SplitTerms | null, after: row.after as SplitTerms | null }]);
     const resultByCell = new Map(results.map((result) => [`${result.employeeId}:${isoDate(result.workDate)}`, result]));
@@ -199,6 +221,7 @@ export class AttendanceTimesheetService {
       // AT-41: per-day schedule standard, so a split row gets the standard of its own days.
       const dayStandard = new Map<string, { units: number; minutes: number }>();
 
+      const typesByDate = new Map<string,string[]>();
       const cells: TimesheetCell[] = dates.map((date) => {
         const key = `${employee.id}:${date}`;
         const holiday = holidayByDate.get(date);
@@ -217,6 +240,7 @@ export class AttendanceTimesheetService {
           : { shiftId: null, source: "none" as const };
         const shift = resolved.shiftId ? shiftsById.get(resolved.shiftId) : undefined;
         const dayShifts = shift ? (plan?.shiftIds ?? [shift.id]).flatMap(id => { const item = shiftsById.get(id); return item ? [item] : []; }) : [];
+        if(extraModes.includes("shift_type")&&shift)typesByDate.set(date,[factsForPlan(plan?.planId,true).SHIFT_TYPE]);
         const dayUnits = dayShifts.reduce((total, item) => total + Number(item.workUnits), 0);
         const dayMinutes = dayShifts.reduce((total, item) => total + requiredMinutesFor(item), 0);
         if (shift && !(holiday && holiday.type !== "compensatory_workday")) {
@@ -320,8 +344,31 @@ export class AttendanceTimesheetService {
         }
       };
       };
-      const segments = splitSegments(from, to, history.get(employee.id) ?? [], splitModes,
-        { department: { id: employee.department.id, name: employee.department.name }, position: employee.position ?? null, jobTitleId: employee.jobTitleId ?? null }, levelOf);
+      const changes = history.get(employee.id) ?? [];
+      const boundaries: string[] = [];
+      const profiles=pay.filter(row=>row.employeeId===employee.id);
+      const terms=contracts.filter(row=>row.employeeId===employee.id);
+      if(extraModes.length){
+        const days = dates.filter(date=>date>=startDate&&(!endDate||date<=endDate));
+        const states = templateEmploymentDays(days,{
+          department:employee.department,position:employee.position??null,
+          jobTitle:employee.jobTitleId?{id:employee.jobTitleId,name:""}:null
+        },changes);
+        const types = shiftTypeTimeline(days,date=>typesByDate.get(date)??[]);
+        const salaryAt = templateSalaryFacts(profiles,
+          v=>String(this.pii.decryptAmount(v,{table:"SalaryProfileLine",column:"amount"})));
+        const more = templateSegments(days,states,extraModes,(date,state)=>({
+          ...templateContractFacts(terms,date),level:"",allowance:salaryAt(date).allowance,salary:salaryAt(date).salary,shift_type:types.get(date),
+          standard:String(standardOf({departmentId:state.department.id,positionId:state.position?.id??null},
+            {units:standardUnits,minutes:standardMinutes}).units)
+        }));
+        boundaries.push(...more.slice(1).map(row=>row.from));
+      }
+      // Only fall back to legacy history events when there is no effective
+      // profile. An unrelated salary update is not an allowance change.
+      const eventModes=splitModes.filter(mode=>!(mode==="salary"&&profiles.length || mode==="contract"&&terms.length));
+      const segments = splitSegments(from, to, changes, eventModes,
+        { department: { id: employee.department.id, name: employee.department.name }, position: employee.position ?? null, jobTitleId: employee.jobTitleId ?? null }, levelOf, boundaries);
       return segments.length > 1 ? segments.map(rowFor) : [rowFor(null)];
     });
 
@@ -387,7 +434,7 @@ function movesLevel(change: SplitChange, levelOf: LevelLookup) {
 
 export function splitSegments(from: string, to: string, changes: SplitChange[], modes: string[],
   current: { department: { id: string; name: string }; position: Ref; jobTitleId?: string | null },
-  levelOf: LevelLookup = () => null): TimesheetSegment[] {
+  levelOf: LevelLookup = () => null, boundaries: string[] = []): TimesheetSegment[] {
   const relevant = changes.filter((change) =>
     change.date > from && change.date <= to && (
       (modes.includes("department_position") && movesDepartmentOrPosition(change)) ||
@@ -395,7 +442,7 @@ export function splitSegments(from: string, to: string, changes: SplitChange[], 
       (modes.includes("contract") && change.kind === "contract") ||
       (modes.includes("salary") && change.kind === "salary_change")
     ));
-  if (relevant.length === 0) return [];
+  if (relevant.length === 0 && !boundaries.length) return [];
   const moves = relevant.filter(movesDepartmentOrPosition);
   const levelMoves = relevant.filter((change) => movesLevel(change, levelOf));
   // Where the person was on the 1st: before the first move of the month, else where they are now.
@@ -404,7 +451,7 @@ export function splitSegments(from: string, to: string, changes: SplitChange[], 
   let position = first && "position" in first ? (first.position as Ref) : current.position;
   const firstLevel = levelMoves[0]?.before;
   let level = firstLevel && "jobTitle" in firstLevel ? levelOf(refId(firstLevel.jobTitle)) : levelOf(current.jobTitleId ?? null);
-  const starts = [...new Set(relevant.map((change) => change.date))].sort();
+  const starts = [...new Set([...relevant.map((change) => change.date), ...boundaries])].sort();
   const segments: TimesheetSegment[] = [];
   let start = from;
   for (const date of starts) {
