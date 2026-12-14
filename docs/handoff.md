@@ -1,3 +1,7 @@
+## 15/12/2026 — AT-26 và AT-27, production 4b5fa8c
+
+Chrome đã đăng nhập sau phát hành. 81 lựa chọn trong bộ lọc khớp Trial, form hồ sơ có thêm 2 ngân hàng cũ. Có 274 từ khóa tháng và 274 ví dụ, 7 tab. Hủy bản nháp, không tạo bảng thật. Đối chiếu thêm 16 trường hợp lương theo vị trí trên Trial 13159 và API QA. Giữ hồ sơ và vị trí QA_AT26_FIXED_1512 làm đối chứng, không có tài khoản đăng nhập. Vẫn thiếu nguồn dương cho Lương vị trí, nhóm giám sát tương đối và chứng từ CRM, tài chính của QA. Tài khoản BASIC đã khóa. [Chi tiết hậu kiểm](test-reports/2026-12-15-at26-at27-trial577.md).
+
 ## 15/12/2026 — AT-26 và AT-27, Trial 577
 
 Đã hậu kiểm aa718cc khi đăng nhập trên Chrome. Thử ba điều kiện, chuyển tab, xem từ khóa và quyền rồi hủy. Form hồ sơ cũ có 45 ngân hàng. Đã đối chiếu 81 tên và viết tắt trên Chrome QA, kiểm tra 81 bộ lọc và 486 ô công thức qua API. Đã khôi phục hai hồ sơ và ngừng mẫu. Còn đối chứng lương vị trí dương, phạm vi nhóm và nguồn CRM, tài chính. [Chi tiết](test-reports/2026-12-15-at26-at27-trial577.md).
