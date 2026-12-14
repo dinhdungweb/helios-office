@@ -1,4 +1,6 @@
 "use client";
+import {useState} from "react";
+import {salaryFilterInput,salaryFilterDisplay} from "@/lib/attendance-template-money";
 import {Button} from "@/components/ui/primitives";
 import {FormSelect} from "@/components/ui/form-controls";
 import {TemplateDateCondition} from "./template-date-condition";
@@ -19,6 +21,8 @@ export function customConditionOperators(field:TemplateCustomField){
  return filterOperators(field.kind==="number"?"tenureYears":field.kind==="catalog"?"department":"code");
 }
 export function TemplateCustomCondition({condition,field,index,group,onChange,onRemove}:{condition:TemplateCondition;field?:TemplateCustomField;index:number;group:number;onChange:(condition:TemplateCondition)=>void;onRemove:()=>void}){
+ const [editing,setEditing]=useState<number|null>(null);
+ const salary=field?.ref==="builtin:positionSalary";
  const ids=condition.ids.slice(1),ref=condition.ids[0],label=field?.label??"Trường tùy chỉnh không còn tồn tại";
  const set=(values:string[])=>onChange({...condition,ids:[ref,...values]});
  const aria=`${label} (nhóm ${group+1}, dòng ${index+1})`;
@@ -31,7 +35,13 @@ export function TemplateCustomCondition({condition,field,index,group,onChange,on
   {field&&field.kind!=="date"&&field.kind!=="unsupported"&&filterNeedsValue(condition.operator)&&<>
    {field.kind==="catalog"?<EmployeeCustomValueInput searchIcon={field.type==="country"} field={{...emptyEmployeeField(field.referenceType?field.referenceType==="user"?"users":field.referenceType==="department"?"department":"objects":"options"),name:label,placeholder:field.placeholder??"",multiple:true,objectType:field.referenceType??null,options:field.options}} value={ids} onChange={value=>set(Array.isArray(value)?value.map(String):value?[String(value)]:[])}/>:
    field.kind==="text"&&field.type==="text"?<textarea className="form-control" aria-label={aria} maxLength={200} placeholder="Từ khóa" value={ids[0]??""} onChange={e=>set([e.target.value])}/>:
-   <div className={css.conditionDates}>{Array.from({length:condition.operator==="between"?2:1},(_,i)=><input key={i} className="form-control" aria-label={`${aria}${i?" đến":""}`} type={field.kind==="time"?"time":field.kind==="monthyear"?"month":"text"} inputMode={field.kind==="number"?"decimal":"text"} maxLength={200} placeholder={field.kind==="number"?"Giá trị":"Từ khóa"} value={ids[i]??""} onChange={event=>set(condition.operator==="between"?[i===0?event.target.value:ids[0]??"",i===1?event.target.value:ids[1]??""]:[event.target.value])}/>)}</div>}
+   <div className={css.conditionDates}>{Array.from({length:condition.operator==="between"?2:1},(_,i)=><input key={i} className="form-control" aria-label={`${aria}${i?" đến":""}`} type={field.kind==="time"?"time":field.kind==="monthyear"?"month":"text"} inputMode={field.kind==="number"?"decimal":"text"} maxLength={200} placeholder={salary?"":field.kind==="number"?"Giá trị":"Từ khóa"}
+     value={salary&&editing!==i?salaryFilterDisplay(ids[i]??""):ids[i]??""}
+     onFocus={()=>setEditing(i)} onBlur={()=>setEditing(null)}
+     onChange={event=>{
+       const raw=salary?salaryFilterInput(event.target.value):event.target.value;
+       set(condition.operator==="between"?[i===0?raw:ids[0]??"",i===1?raw:ids[1]??""]:[raw]);
+     }}/>)}</div>}
   </>}
  </div>;
 }

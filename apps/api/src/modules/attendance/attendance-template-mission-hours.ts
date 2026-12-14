@@ -1,3 +1,4 @@
+import {isGpsKey} from "./attendance-template-detail";
 import type {compileTemplateFormulas,TemplateExtraRows,TemplateValues} from "./attendance-template-formulas";
 import type {MissionCredit} from "./engine/attendance-engine";
 import {addDays,zonedInstant} from "./engine/zoned-time";
@@ -83,7 +84,9 @@ export function overnightMissionPart(
 // read them locally or through a range, including a SUMIFS criterion.
 const restrictedFields = new Set([
   "MISSIONS!ADDRESS", "MISSIONS!MONEY", "MISSIONS!REASONS_FOR_WORK",
-  "DATES!MISSION_MONEY", "DATES!MISSION_REASON"
+  "DATES!MISSION_MONEY", "DATES!MISSION_REASON",
+  "CHECKINOUTS!ADDRESS","OVERTIMES!NOTE","OVERTIMES!REASON","OVERTIMES!GPS_LOCATION",
+  "MONTH!NUMBER_DEPENDENT"
 ]);
 export function missionFields(rows:ReturnType<typeof compileTemplateFormulas>) {
   const fields=new Set<string>();
@@ -91,7 +94,7 @@ export function missionFields(rows:ReturnType<typeof compileTemplateFormulas>) {
     const refs=[...row.ranges,...Array.from(row.compiled.references,key=>({scope:row.scope,key}))];
     for (const ref of refs) {
       const id=ref.scope+"!"+ref.key;
-      if(restrictedFields.has(id)) fields.add(id);
+      if(restrictedFields.has(id)||ref.scope==="DATES"&&isGpsKey(ref.key)) fields.add(id);
     }
   }
   return fields;

@@ -1,3 +1,4 @@
+import {isGpsKey} from "./attendance-template-detail";
 import {isSalaryKey} from "./attendance-template-finance";
 import {TEMPLATE_OT_KINDS} from "./attendance-template-calculated-core";
 import { BadRequestException } from "@nestjs/common";
@@ -24,7 +25,7 @@ const outputs = ["CAL_WORKDAY", "CAL_WORKHOUR", "CAL_WORKMINUTE", "CAL_MEALDAY"]
 const sourceKeys = (scope: TemplateFormulaScope) => [...TEMPLATE_SOURCE_KEYWORDS.filter(x => x.scopes.includes(scope)).map(x => x.key), ...(scope === "SHIFTS" || scope === "DATES" ? aliases : [])];
 type Compiled = TemplateFormulaRow & { compiled: ReturnType<typeof compileAttendanceExpression>; ranges: { scope: TemplateFormulaScope; key: string }[] };
 const builtins = new Map(ATTENDANCE_KEYWORDS.flatMap(item => Object.entries(item.defaults ?? {}).map(([scope, expression]) => [scope + "!" + item.key, compileAttendanceExpression(expression!)] as const)));
-const dynamicKey = (scope: TemplateFormulaScope, key: string) => ["SHIFTS", "DATES", "MONTH"].includes(scope) && /^LEAVE_TYPE_[A-Z0-9_]+$/.test(key);
+const dynamicKey = (scope: TemplateFormulaScope, key: string) => scope==="DATES"&&isGpsKey(key) || ["SHIFTS", "DATES", "MONTH"].includes(scope) && /^LEAVE_TYPE_[A-Z0-9_]+$/.test(key);
 
 export function compileTemplateFormulas(input: unknown): Compiled[] {
   if (input == null) return [];
@@ -140,7 +141,7 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
     running.add(id);
     try {
       const custom = rowMap.get(scope + "!" + key);
-      const dynamic = dynamicKey(scope,key) && !Object.hasOwn(record.values,key) && scope!=="SHIFTS" ? compileAttendanceExpression(scope==="MONTH"?`SUM(DATES!${key})`:`SUMIFS(SHIFTS!${key},SHIFTS!DATE,DATE)`) : undefined;
+      const dynamic = !isGpsKey(key) && dynamicKey(scope,key) && !Object.hasOwn(record.values,key) && scope!=="SHIFTS" ? compileAttendanceExpression(scope==="MONTH"?`SUM(DATES!${key})`:`SUMIFS(SHIFTS!${key},SHIFTS!DATE,DATE)`) : undefined;
       const expression = custom?.compiled ?? (Object.hasOwn(record.values, key) ? undefined : builtins.get(scope + "!" + key) ?? dynamic);
       let result: PayrollScalar;
       if (scope === "DATES" && !record.source && custom && !EXTRA_TEMPLATE_SCOPES.some(scope => (extras.get(record.date)?.[scope]?.length ?? 0) > 0)) result = new Prisma.Decimal(0);
@@ -176,9 +177,9 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
       const row=rowMap.get("MONTH!"+key);
       // Trial 560 preserves an ISO allowance date in either display type.
       // Only direct references qualify. Expressions still use typed evaluation.
-      const dateKey=row?.expression.trim().toUpperCase().match(/^=?\s*(?:MONTH!)?(ALLOW_CHANGE_[A-Z0-9_]+|CONTRACT_(?:TITLE|DURATION|HOUR|DATE_START|DATE_FINISH|WORK_TYPE)|RELDATE_JOIN|DATE_END_PROBATION|DEPARTMENT_MAIN)$/)?.[1];
+      const dateKey=row?.expression.trim().toUpperCase().match(/^=?\s*(?:MONTH!)?(ALLOW_CHANGE_[A-Z0-9_]+|CONTRACT_(?:TITLE|DURATION|HOUR|DATE_START|DATE_FINISH|WORK_TYPE)|DATE_JOIN|DATE_REAL|JOB_DATE_OUT|RELDATE_JOIN|DATE_END_PROBATION|DEPARTMENT_MAIN)$/)?.[1];
       if(dateKey&&Object.hasOwn(monthInputs,dateKey)&&!(row?.kind==="constant"&&templateConstantIsLiteral(row.expression)))return monthInputs[dateKey];
-      const source=row?.expression.trim().toUpperCase().match(/^=?\s*(?:MONTH!)?(SALARY_[A-Z0-9_]+|FURLOUGH_(?:YEAR_)?(?:OPEN|USED|CLOSED)|DATE_CHANGE_SALARY|BONUS_MONEY|PENALTY_MONEY|WELFARE_MONEY|COMPENSATORY_(?:BEGIN|ADD|USE|REST))$/)?.[1];
+      const source=row?.expression.trim().toUpperCase().match(/^=?\s*(?:MONTH!)?(NUMBER_DEPENDENT|SALARY_[A-Z0-9_]+|FURLOUGH_(?:YEAR_)?(?:OPEN|USED|CLOSED)|DATE_CHANGE_SALARY|BONUS_MONEY|PENALTY_MONEY|WELFARE_MONEY|COMPENSATORY_(?:BEGIN|ADD|USE|REST))$/)?.[1];
       if(source&&monthInputs[source]===null&&!(row?.kind==="constant"&&templateConstantIsLiteral(row.expression)))return null;
     }
     try { const result = resolve(scope, index, key); return typeof result === "string" ? result : Math.round(result.toNumber() * 1e6) / 1e6; }

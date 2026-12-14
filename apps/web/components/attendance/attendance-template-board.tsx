@@ -34,12 +34,24 @@ function TemplateRoster({people,value,change,catalogs,fields,customFields,onBusy
     setGroups(next);
     const sequence=++previewSequence.current;if(previewTimer.current)clearTimeout(previewTimer.current);
     const active=activeRosterConditions(next);
+    // Trial replaces a copied roster as soon as a new salary condition is added.
+    const salaryCount=(rows:TemplateConditionGroup[])=>rows.flatMap(row=>row.conditions)
+      .filter(c=>c.field==="customField"&&c.ids[0]==="builtin:positionSalary").length;
+    if(!active.length&&salaryCount(next)>salaryCount(groups)){
+      setRemote({pending:false});
+      appliedSignature.current="[]";
+      setBlankRows(0);
+      change([]);
+      return;
+    }
     const custom=active.some(group=>group.conditions.some(condition=>condition.field==="customField"||condition.field==="currentDate"&&condition.ids[0]?.startsWith("custom:")));
     if(custom){
       const signature=JSON.stringify(active);
       setRemote({pending:true});
       previewTimer.current=setTimeout(async()=>{
-        const response=await previewAttendanceTemplatePeople(active);
+        const response=await previewAttendanceTemplatePeople(active).catch(()=>({
+          ok:false as const,error:"Không tải được danh sách nhân sự. Vui lòng thử lại."
+        }));
         if(sequence!==previewSequence.current)return;
         if(!response.ok){setRemote({pending:false,error:response.error});return;}
         setRemote({pending:false,count:response.data.ids.length});
@@ -55,8 +67,9 @@ function TemplateRoster({people,value,change,catalogs,fields,customFields,onBusy
   const byId=new Map(people.map(p=>[p.id,p]));
   const blankCount=Math.max(blankRows,value.length?0:1);
   const personOptions=(current?:string)=>people.filter(p=>p.id===current||!value.includes(p.id)).map(p=>({value:p.id,label:p.fullName,description:`${p.code} · ${p.department.name}`}));
-  return <><div className={editorStyles.rosterFilter}><TemplateConditions customFields={customFields} fields={fields} catalogs={catalogs} people={people} value={groups} onChange={updateGroups} label="Chọn bộ lọc lấy ra danh sách nhân sự"/>{(result.active||remote.pending||remote.error)&&<p className={editorStyles.rosterCount} role="status">{remote.pending?"Đang lọc nhân sự…":remote.error?remote.error:remote.count!==undefined?`Tìm thấy ${remote.count} nhân sự`:result.ready?`Tìm thấy ${result.ids.length} nhân sự`:"Nhập đầy đủ giá trị và khoảng lọc nhân sự."}</p>}</div>
-  <div className={editorStyles.rosterWrap}><table className={editorStyles.rosterTable}><colgroup><col className={editorStyles.rosterCode}/><col className={editorStyles.rosterPerson}/><col className={editorStyles.rosterDepartment}/><col className={editorStyles.rosterPosition}/><col className={editorStyles.rosterTitle}/><col className={editorStyles.rosterDelete}/></colgroup><thead><tr><th>Mã NV</th><th>Nhân sự</th><th>Phòng ban</th><th>Vị trí</th><th>Chức vụ</th><th aria-label="Thao tác"/></tr></thead><tbody>
+  const count=remote.count??(result.active?result.ids.length:value.length);
+  return <><div className={editorStyles.rosterFilter}><TemplateConditions customFields={customFields} fields={fields} catalogs={catalogs} people={people} value={groups} onChange={updateGroups} label="Chọn bộ lọc lấy ra danh sách nhân sự"/>{(count>0||remote.pending||remote.error)&&<p className={editorStyles.rosterCount} role="status">{remote.pending?"Đang tải danh sách":remote.error??`Tìm thấy ${count} nhân sự`}</p>}</div>
+  <div hidden={remote.pending} className={editorStyles.rosterWrap}><table className={editorStyles.rosterTable}><colgroup><col className={editorStyles.rosterCode}/><col className={editorStyles.rosterPerson}/><col className={editorStyles.rosterDepartment}/><col className={editorStyles.rosterPosition}/><col className={editorStyles.rosterTitle}/><col className={editorStyles.rosterDelete}/></colgroup><thead><tr><th>Mã NV</th><th>Nhân sự</th><th>Phòng ban</th><th>Vị trí</th><th>Chức vụ</th><th aria-label="Thao tác"/></tr></thead><tbody>
     {value.map((id)=>{const p=byId.get(id);return <tr key={id}><td><input disabled aria-label={`Mã NV ${p?.code??id}`} value={p?.code??""} placeholder="Mã NV"/></td><td><TemplatePicker label={`Nhân sự ${p?.code??id}`} placeholder="Chọn nhân sự" value={[id]} options={personOptions(id)} onChange={ids=>{if(ids.length)change(value.map(current=>current===id?ids[0]:current));else{change(value.filter(current=>current!==id));setBlankRows(n=>n+1);}}}/></td><td><input disabled aria-label={`Phòng ban ${p?.code??id}`} value={p?.department.name??""} placeholder="Phòng ban"/></td><td><input disabled aria-label={`Vị trí ${p?.code??id}`} value={p?.position?.name??""} placeholder="Vị trí"/></td><td><input disabled aria-label={`Chức vụ ${p?.code??id}`} value={p?.jobTitle?.name??""} placeholder="Chức vụ"/></td><td><Button variant="text" aria-label={`Bỏ ${p?.code??"nhân sự"}`} onClick={()=>change(value.filter(x=>x!==id))}>×</Button></td></tr>;})}
     {Array.from({length:blankCount},(_,i)=><tr key={`blank-${i}`}><td><input disabled aria-label={`Mã NV dòng trống ${i+1}`} placeholder="Mã NV"/></td><td><TemplatePicker label={`Chọn nhân sự dòng trống ${i+1}`} placeholder="Chọn nhân sự" value={[]} options={personOptions()} onChange={ids=>{if(ids.length){change([...value,ids[0]]);setBlankRows(n=>Math.max(0,n-1));}}}/></td><td><input disabled aria-label={`Phòng ban dòng trống ${i+1}`} placeholder="Phòng ban"/></td><td><input disabled aria-label={`Vị trí dòng trống ${i+1}`} placeholder="Vị trí"/></td><td><input disabled aria-label={`Chức vụ dòng trống ${i+1}`} placeholder="Chức vụ"/></td><td><Button variant="text" aria-label={`Bỏ dòng trống ${i+1}`} onClick={()=>setBlankRows(n=>Math.max(0,n-1))}>×</Button></td></tr>)}
   </tbody></table><Button className={editorStyles.addRow} variant="secondary" aria-label="Thêm dòng nhân sự" onClick={()=>setBlankRows(n=>Math.max(n,value.length?0:1)+1)}>+</Button></div></>;

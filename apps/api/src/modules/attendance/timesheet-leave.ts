@@ -3,7 +3,7 @@ import { leaveSnapshot, type Movement } from "../leave/leave-report-math";
 import { localDate } from "./engine/zoned-time";
 
 export type TimesheetLeaveReason = { code: string; name: string; paid: boolean; symbol: string };
-export type TimesheetLeaveDay = TimesheetLeaveReason & { units: number };
+export type TimesheetLeaveDay = TimesheetLeaveReason & { units: number; windows?: {start:string;end:string}[] };
 export type TimesheetLeavePeriod = { opening: number; granted: number; used: number; expired: number; closing: number };
 const round = (value: number) => Math.round(value * 100) / 100;
 // Display aliases observed in Trial; the stable database/request codes are preserved.
@@ -14,13 +14,13 @@ const object = (value: unknown): Record<string, unknown> => value && typeof valu
 
 // Read only: use the exact people already admitted by the timesheet's scope and pagination.
 // Active approval adjustments drive the breakdown; drafts/pending/revoked requests never do.
-export async function loadTimesheetLeave(prisma: PrismaService, ids: string[], from: string, to: string, timezone: string, annualOnly = false, includePreviousYear = false) {
+export async function loadTimesheetLeave(prisma: PrismaService, ids: string[], from: string, to: string, timezone: string, annualOnly = false, includePreviousYear = false, withWindows = false) {
   const year = Number(from.slice(0, 4));
   const [types, adjustments, balances] = await Promise.all([
     prisma.leaveType.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
     prisma.attendanceAdjustment.findMany({
       where: { employeeId: { in: ids }, workDate: { gte: new Date(from), lte: new Date(to) }, type: "leave", revokedAt: null },
-      select: { employeeId: true, workDate: true, workUnits: true, paid: true, sourceRequestId: true }
+      select: { employeeId: true, workDate: true, workUnits: true, paid: true, sourceRequestId: true, ...(withWindows ? {checkIn:true,checkOut:true} : {}) }
     }),
     prisma.leaveBalance.findMany({
       where: { employeeId: { in: ids }, year: annualOnly ? { gte: includePreviousYear ? year - 1 : year, lte: Number(to.slice(0, 4)) } : year, leaveType: { deductsBalance: true, ...(annualOnly ? { code: "annual" } : {}) } },
@@ -50,6 +50,10 @@ export async function loadTimesheetLeave(prisma: PrismaService, ids: string[], f
     const existing = day.find(d => d.code === code && d.paid === (adjustment.paid === true));
     if (existing) existing.units = round(existing.units + units);
     else day.push({ code, name, units, paid: adjustment.paid === true, symbol: symbolOf(code) });
+    if(withWindows && adjustment.checkIn && adjustment.checkOut && adjustment.checkIn<adjustment.checkOut){
+      const value=existing??day[day.length-1];
+      (value.windows??=[]).push({start:adjustment.checkIn.toISOString(),end:adjustment.checkOut.toISOString()});
+    }
     byDay.set(key, day);
   }
   const movementsByEmployee = new Map<string, Movement[]>();

@@ -1,3 +1,4 @@
+import {gpsKey} from "./attendance-template-detail";
 import {ABSENCE_KIND_LABEL} from "../attendance-requests/absence-kinds";
 import type {PrismaService} from "../../common/prisma/prisma.service";
 import {addDays,localDate,zonedInstant} from "./engine/zoned-time";
@@ -20,8 +21,9 @@ function templateAbsencePenalty(payload:Record<string,unknown>,range:Record<stri
  return value===undefined&&(kind==="personal"||kind==="company")?0:null;
 }
 
-// Only scoped, approved requests. No purpose, notes, GPS, IP or photos.
+// Location names are opt-in. Never select coordinates, raw payloads, IP or photos.
 export type MissionOptions = {
+  gps?: readonly string[];
   fields: ReadonlySet<string>;
   employment: ReadonlyMap<string,{start:string;end:string|null}>;
   markers: Set<string>;
@@ -52,7 +54,7 @@ export async function loadTemplateExtraSources(prisma:PrismaService,ids:string[]
   const missionIds=[...datesByTrip.keys()];
   const [requests,logs]=await Promise.all([
     requestsTypes.length?prisma.request.findMany({where:{requesterId:{in:ids},type:{in:requestsTypes},status:"approved",OR:[{fromDate:{lte:new Date(end)},toDate:{gte:new Date(scopes.has("CHECKINOUTS")?addDays(from,-1):from)}},...(missionIds.length?[{type:"business_trip",id:{in:missionIds}}]:[])]},select:{id:true,requesterId:true,type:true,code:true,payload:true}}):[],
-    scopes.has("CHECKINOUTS")?prisma.attendanceRawLog.findMany({where:{employeeId:{in:ids},punchTime:{gte:new Date(zonedInstant(from,0,timezone)),lt:new Date(zonedInstant(addDays(end,1),0,timezone))}},select:{employeeId:true,punchTime:true,deviceId:true,source:true,direction:true},orderBy:{punchTime:"asc"}}):[]
+    scopes.has("CHECKINOUTS")?prisma.attendanceRawLog.findMany({where:{employeeId:{in:ids},punchTime:{gte:new Date(zonedInstant(from,0,timezone)),lt:new Date(zonedInstant(addDays(end,1),0,timezone))}},select:{employeeId:true,punchTime:true,deviceId:true,source:true,direction:true,...(missions?.gps?.length?{locationId:true}:{}),...(missions?.fields.has("CHECKINOUTS!ADDRESS")?{locationName:true}:{})},orderBy:{punchTime:"asc"}}):[]
   ]);
   for(const request of requests){
     const p=object(request.payload);
@@ -119,11 +121,13 @@ export async function loadTemplateExtraSources(prisma:PrismaService,ids:string[]
     if(request.type==="checkin_out"){
       const date=str(p.date);if(!date)continue;
       for(const [key,direction] of [["checkIn","in"],["checkOut","out"]] as const){
-        const time=str(p[key]);if(time)add(request.requesterId,key==="checkOut"&&p.checkOutNextDay===true?addDays(date,1):date,"CHECKINOUTS",{TIME:time,TYPE:"APP",DIRECTION:direction,MACHINE_CODE:null});
+        const time=str(p[key]);if(time)add(request.requesterId,key==="checkOut"&&p.checkOutNextDay===true?addDays(date,1):date,"CHECKINOUTS",{TIME:time,TYPE:"APP",DIRECTION:direction,MACHINE_CODE:null,REASON:["NO_FINGER","FAIL_MACHINE","MISSION"].includes(str(p.reason)??"")?str(p.reason):"",ADDRESS:""});
       }
     }
   }
   const formatter=new Intl.DateTimeFormat("en-GB",{timeZone:timezone,hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
-  for(const log of logs)add(log.employeeId,localDate(log.punchTime.getTime(),timezone),"CHECKINOUTS",{TIME:formatter.format(log.punchTime),TYPE:log.source==="machine"?"MACHINE":log.source==="app"?"GPS":null,DIRECTION:log.direction,MACHINE_CODE:log.deviceId});
+  for(const log of logs)add(log.employeeId,localDate(log.punchTime.getTime(),timezone),"CHECKINOUTS",{TIME:formatter.format(log.punchTime),TYPE:log.source==="machine"?"MACHINE":log.source==="app"?"GPS":null,DIRECTION:log.direction,MACHINE_CODE:log.deviceId,REASON:"",
+    ADDRESS:missions?.fields.has("CHECKINOUTS!ADDRESS")&&log.source==="app"?log.locationName??"":"",
+    ...(log.source==="app"&&log.locationId&&missions?.gps?.includes(gpsKey(log.locationId))?{LOCATION_KEY:gpsKey(log.locationId)}:{})});
   return result;
 }

@@ -82,3 +82,17 @@ describe("observed Trial calculation aliases",()=>{
   expect(source.policySnapshot.shiftParts[0].templateValues).toMatchObject({LEAVE_SIGN:"P",ASSIGN_ID:"assignment",NOTES:"Ca đã xếp",CONTRACT_TYPE_ID:"ct",CONTRACT_TYPE:"Có thời hạn"});
  });
 });
+
+describe("AT-27 paid night leave",()=>{
+  it("intersects the approved time with the night schedule and excludes the break",()=>{
+    const night={...shift,startMinute:1320,endMinute:360,breakStartMinute:60,breakEndMinute:90};
+    const day={...base,workedMinutes:0,workUnits:0,paidLeaveUnits:0.5,
+      scheduledStart:new Date("2026-12-01T15:00:00Z"),scheduledEnd:new Date("2026-12-01T23:00:00Z")};
+    const leave={code:"annual",name:"Phép",symbol:"P",paid:true,units:0.5,
+      windows:[{start:"2026-12-01T15:00:00Z",end:"2026-12-01T19:00:00Z"}]};
+    const value=(paid:boolean)=>templateSourceDay(day,"2026-12-01",new Map([["s",night]]),[{...leave,paid}],calendar,
+      "Asia/Ho_Chi_Minh").policySnapshot.shiftParts[0].templateValues.LEAVE_WORKHOUR_NIGHT;
+    expect(value(true)).toBe(3.5);
+    expect(value(false)).toBe(0);
+  });
+});

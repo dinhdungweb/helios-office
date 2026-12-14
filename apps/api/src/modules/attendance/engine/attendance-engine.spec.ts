@@ -433,3 +433,16 @@ describe("Phân loại giờ làm thêm (AT-59)", () => {
     expect(result.overtimeSpans).toBeNull();
   });
 });
+
+describe("AT-27 credited breaks and work regime",()=>{
+  it("does not count lunch as paid work from two ordinary punches",()=>{
+    expect(day({times:["08:00","17:00"]})).toMatchObject({workedMinutes:480,breakWorkedMinutes:0});
+    expect(day({times:["08:00","17:00"],overtimeMinutes:30,
+      overtimeWindows:[{start:at(DAY,"12:15"),end:at(DAY,"12:45")}]
+    })).toMatchObject({workedMinutes:480,breakWorkedMinutes:30,overtimeMinutes:30});
+  });
+  it("captures only the allowance actually granted",()=>{
+    expect(day({times:["08:20","17:00"],workRegime:{flexible:true,total:60,late:0,early:0}}))
+      .toMatchObject({regimeMinutes:20,lateMinutes:0,workedMinutes:460});
+  });
+});

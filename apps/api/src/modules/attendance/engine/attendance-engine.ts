@@ -160,6 +160,8 @@ export type DayResult = {
   carryOvertimeSpans?: Array<{start:string;end:string}> | null;
   // Physical worked time for calendar-day template keywords; not allocated
   // proportions, first/last punch estimates, or the hours granted manually.
+  regimeMinutes?: number;
+  breakWorkedMinutes?: number;
   templateWorkSpans?: Array<{start:string;end:string}> | null;
   templateShiftCarry?: {minutes:number;nightMinutes:number;units:number}|null;
   // Template OVER sources on this calendar date, from the previous date's
@@ -335,6 +337,15 @@ export function calculateDay(input: DayInput): DayResult | null {
       return presence.map(span=>intersect(span,gap)).filter(span=>span.end>span.start);
     }):[];
     const windows = [...(shiftOvertime?.spans ?? []), ...gaps, ...(input.overtimeWindows ?? []).map((window) => ({ start: window.start.getTime(), end: window.end.getTime() }))];
+    // Only credit work in the gap when it was actually accepted (automatic
+    // mid-shift overtime, fixed overtime or approved overtime). Two ordinary
+    // start/end punches alone do not prove the employee worked through lunch.
+    const breaks=shift?.parts?.length&&result.scheduledStart?shift.parts.slice(1).map((part,index)=>({
+      start:result.scheduledStart!.getTime()+shift.parts![index].end*MINUTE,
+      end:result.scheduledStart!.getTime()+part.start*MINUTE
+    })):breakInterval?[breakInterval]:[];
+    if(breaks.length)result.breakWorkedMinutes=minutes(unionIntervals(windows.filter(span=>span.end>span.start))
+      .reduce((sum,window)=>sum+breaks.reduce((total,pause)=>total+overlap(window,pause),0),0));
     const beforeManual = {minutes: result.workedMinutes, units: result.workUnits};
     applyManual(result, manual);
     const missions = input.absences?.filter(item => item.sourceKind === "mission") ?? [];
@@ -764,6 +775,7 @@ function applyWorkRegime(result: DayResult, allowance: WorkRegimeAllowance) {
   if (late + early === 0) return;
   result.lateMinutes -= late;
   result.earlyMinutes -= early;
+  result.regimeMinutes=late+early;
   result.flags.push("work_regime");
   result.status = result.lateMinutes > 0 && result.earlyMinutes > 0 ? "late_and_early"
     : result.lateMinutes > 0 ? "late" : result.earlyMinutes > 0 ? "early_leave" : "on_time";

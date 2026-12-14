@@ -1,3 +1,4 @@
+import {leaveDetails,paidLeaveNight} from "./attendance-template-detail";
 import {paidParts,type overtimeLedger} from "./attendance-template-overtime-limits";
 import type { Shift } from "@prisma/client";
 import { requiredMinutesFor } from "../shifts/shift-rules";
@@ -12,7 +13,7 @@ import {templateWorkedCalendarHours,type TemplateWorkSpan} from "./attendance-te
 import type {TemplateShiftSource} from "./engine/employee-days";
 
 type Source = MealSource & { overtimeMinutes: number; flags: string[]; policySnapshot: unknown; nightMinutes?: number; holidayType?: string | null; checkIn?: Date | null; checkOut?: Date | null; scheduledStart?: Date | null; scheduledEnd?: Date | null; otNormalDayMinutes?: number; otNormalNightMinutes?: number; otRestDayMinutes?: number; otRestNightMinutes?: number; otHolidayDayMinutes?: number; otHolidayNightMinutes?: number };
-type ShiftPart = MealSource & Partial<Omit<Source, "policySnapshot"|"checkIn"|"checkOut"|"scheduledStart"|"scheduledEnd">> & { templateWorkSpans?:TemplateWorkSpan[]|null;templateShiftSource?:TemplateShiftSource|null;templateShiftCarry?:DayResult["templateShiftCarry"];missionCredits?:MissionCredit[]|null;outsideMinutes?: number;checkIn?:Date|string|null;checkOut?:Date|string|null;scheduledStart?:Date|string|null;scheduledEnd?:Date|string|null };
+type ShiftPart = MealSource & Partial<Omit<Source, "policySnapshot"|"checkIn"|"checkOut"|"scheduledStart"|"scheduledEnd">> & { templateWorkSpans?:TemplateWorkSpan[]|null;templateShiftSource?:TemplateShiftSource|null;templateShiftCarry?:DayResult["templateShiftCarry"];missionCredits?:MissionCredit[]|null;regimeMinutes?:number;breakWorkedMinutes?:number;outsideMinutes?: number;checkIn?:Date|string|null;checkOut?:Date|string|null;scheduledStart?:Date|string|null;scheduledEnd?:Date|string|null };
 const clock = (value: Date | null | undefined, timezone: string) => value ? new Intl.DateTimeFormat("en-GB", { timeZone: timezone, hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(value) : "";
 const hm = (minutes: number | null | undefined) => minutes == null ? "" : `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}:00`;
 const asDate=(value:Date|string|null|undefined)=>value?value instanceof Date?value:new Date(value):null;
@@ -49,7 +50,26 @@ export function templateSourceDay(day: Source, date: string, shifts: ReadonlyMap
     const partitioned = Object.fromEntries(Object.entries(leaveValues).map(([key, value]) => [key, value == null || fraction == null ? null : Number(value) * fraction]));
     const first = asDate(part.checkIn ?? (single ? day.checkIn : null)), last = asDate(part.checkOut ?? (single ? day.checkOut : null));
     const missingIn = part.status === "missing_checkin", missingOut = part.status === "missing_checkout";
+    let inBreak:number|null=(part.breakWorkedMinutes??0)/60;
+    if(part.breakWorkedMinutes==null&&shift&&shift.breakStartMinute!=null&&shift.breakEndMinute!=null&&day.overtimeMinutes>0){
+      const begin=asDate(part.scheduledStart??(single?day.scheduledStart:null));
+      const point=(m:number)=>begin!.getTime()+((m-shift.startMinute+1440)%1440)*60000;
+      const start=begin?point(shift.breakStartMinute):0,end=begin?point(shift.breakEndMinute):0;
+      inBreak=begin&&snapshot?.overtimeSpans?snapshot.overtimeSpans.reduce((sum,span)=>
+        sum+Math.max(0,Math.min(end,Date.parse(span.end))-Math.max(start,Date.parse(span.start))),0)/3600000:null;
+    }
+    const leaveData=new Map<string,number>();
+    for(const row of leave)leaveData.set(row.symbol,(leaveData.get(row.symbol)??0)+row.units);
+    const scheduledStart=asDate(part.scheduledStart??(single?day.scheduledStart:null));
+    const scheduledEnd=asDate(part.scheduledEnd??(single?day.scheduledEnd:null));
+    const breakAt=(minute:number|null|undefined)=>shift&&minute!=null&&scheduledStart
+      ? scheduledStart.getTime()+((minute-shift.startMinute+1440)%1440)*60000:null;
     const values: TemplateValues = {
+      LEAVE_WORKHOUR_NIGHT:paidLeaveNight(leave,date,timezone,scheduledStart,scheduledEnd,
+        breakAt(shift?.breakStartMinute),breakAt(shift?.breakEndMinute),units),
+      WORKHOUR_PASS:part.regimeMinutes!=null?part.regimeMinutes/60:(part.flags??day.flags).includes("work_regime")?null:0,
+      BREAKTIME_WORKHOUR:inBreak,LEAVE_DATA:leaveData.size?"{"+[...leaveData].map(([symbol,value])=>symbol+":"+value).join(",")+"}":"",
+      DIFFTIME_PREV:0,DIFFTIME_NEXT:0,
       ...calendar, ...partitioned, ...templateWorkedCalendarHours(part.templateWorkSpans,date,timezone,part.templateShiftSource?.mode), LEAVE_SIGN:[...new Set(leave.map(row=>row.symbol))].join(","), ASSIGN_ID:calendar.ASSIGN_ID??"", SHIFT_ID: part.shiftId, CODE: shift?.code ?? null, NAME: shift?.name ?? null,
       // SHIFTS asks for presence. Never repeat a fractional DATES value on each shift.
       MISSIONDAY: credits.length ? 1 : single && calendar.MISSIONDAY != null ? Number(Number(calendar.MISSIONDAY) > 0) :
@@ -80,6 +100,15 @@ export function templateSourceDay(day: Source, date: string, shifts: ReadonlyMap
     if(!full&&(part.flags??day.flags).includes("split_from_previous")&&carry==null)for(const key of ["WORKHOUR","WORKMINUTE","WORKDAY","REAL_WORKHOUR","REAL_WORKMINUTE","WORKHOUR_NIGHT","WORKHOUR_LIGHT"])source.templateValues[key]=null;
     return source;
   });
+  const ordered=shiftParts.map(part=>part.templateValues).filter(v=>v.TIME_START&&v.TIME_END)
+    .sort((a,b)=>String(a.TIME_START).localeCompare(String(b.TIME_START)));
+  for(let i=1;i<ordered.length;i++){
+    const stamp=(value:TemplateValues[string])=>Date.parse(String(value).replace(" ","T")+"Z");
+    const gap=Math.max(0,stamp(ordered[i].TIME_START)-stamp(ordered[i-1].TIME_END))/3600000;
+    ordered[i-1].DIFFTIME_NEXT=ordered[i].DIFFTIME_PREV=gap;
+  }
+  const leaveTimes=leaveDetails(leave,localTimestamp(day.scheduledStart,timezone),localTimestamp(day.scheduledEnd,timezone),hoursPerUnit,timezone);
+  const actual=!day.shiftId||!day.workedMinutes?0:!missionsKnown?null:Math.max(0,Number(day.workUnits)-(missionTotal("units")??0));
   // Trial 561: an approved five-hour request without any assigned shift
   // still earns 0.625 units. A missing referenced shift remains an error.
   const paidOvertimeParts = paidParts(day,parts.length?hoursPerUnit:8,calendar,timezone);
@@ -99,7 +128,7 @@ export function templateSourceDay(day: Source, date: string, shifts: ReadonlyMap
   const missionMinutes = bookedUnits ? bookedUnits * 480 : missionTotal("minutes");
   const carryKnown=!day.flags.includes("split_from_previous")||snapshot?.templateShiftCarry!=null,carry=snapshot?.templateShiftCarry;
   const overtimeParts:TemplateValues[]=ledger?intervals.map((part,index)=>({...part,...ledger.partValues(date,index)})):intervals;
-  return { ...day, policySnapshot: { ...snapshot, shiftParts }, overtimeParts, templateValues: { ...calendar, ...leaveValues, WORKHOUR_OVER_NIGHT:snapshot?.templateOverHours?.night??null,WORKHOUR_OVER_LIGHT:snapshot?.templateOverHours?.light??null,CAL_WORKMINUTE_MISSION:missionMinutes, CAL_WORKHOUR_MISSION:missionMinutes == null ? null : missionMinutes / 60, CAL_WORKDAY_MISSION:bookedUnits || missionTotal("units"),LEAVE_SIGN:[...new Set(leave.map(row=>row.symbol))].join(","),CHECKIN:localTimestamp(day.checkIn,timezone),CHECKOUT:localTimestamp(day.checkOut,timezone), WORKDAY_BONUS: day.shiftId ? 0 : missionsKnown&&carryKnown ? Math.max(0,Number(day.workUnits)-(missionTotal("units")??0)-(carry?.units??0))+Number(day.paidLeaveUnits) : null, WORKHOUR_BONUS: day.shiftId ? 0 : missionMinutes==null||!carryKnown ? null : Math.max(0,day.workedMinutes-missionMinutes-(carry?.minutes??0))/60, WORKMINUTE_BONUS: day.shiftId ? 0 : missionMinutes==null||!carryKnown ? null : Math.max(0,day.workedMinutes-missionMinutes-(carry?.minutes??0)) } };
+  return { ...day, policySnapshot: { ...snapshot, shiftParts }, overtimeParts, templateValues: { ...calendar, ...leaveValues,...leaveTimes,WORKDAY_ON_REAL:actual, WORKHOUR_OVER_NIGHT:snapshot?.templateOverHours?.night??null,WORKHOUR_OVER_LIGHT:snapshot?.templateOverHours?.light??null,CAL_WORKMINUTE_MISSION:missionMinutes, CAL_WORKHOUR_MISSION:missionMinutes == null ? null : missionMinutes / 60, CAL_WORKDAY_MISSION:bookedUnits || missionTotal("units"),LEAVE_SIGN:[...new Set(leave.map(row=>row.symbol))].join(","),CHECKIN:localTimestamp(day.checkIn,timezone),CHECKOUT:localTimestamp(day.checkOut,timezone), WORKDAY_BONUS: day.shiftId ? 0 : missionsKnown&&carryKnown ? Math.max(0,Number(day.workUnits)-(missionTotal("units")??0)-(carry?.units??0))+Number(day.paidLeaveUnits) : null, WORKHOUR_BONUS: day.shiftId ? 0 : missionMinutes==null||!carryKnown ? null : Math.max(0,day.workedMinutes-missionMinutes-(carry?.minutes??0))/60, WORKMINUTE_BONUS: day.shiftId ? 0 : missionMinutes==null||!carryKnown ? null : Math.max(0,day.workedMinutes-missionMinutes-(carry?.minutes??0)) } };
 }
 
 export function templateMonthValues(employee: { id: string; code: string; fullName: string; attendanceCode?: string | null; department: { id: string; name: string }; position: { id: string; name: string } | null; jobTitle: { id: string; name: string } | null; startDate: Date; officialStartDate?: Date | null; endDate: Date | null; status?: string }, from: string, to: string): TemplateValues {
