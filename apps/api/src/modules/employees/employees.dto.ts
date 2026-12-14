@@ -411,6 +411,10 @@ export class LinkEmployeeAccountDto {
 }
 
 export class CreateDepartmentDto {
+  @ApiPropertyOptional()
+  @IsOptional() @IsString() @MinLength(1) @MaxLength(100)
+  code?: string;
+
   @ApiProperty({ example: "People Operations" })
   @IsString()
   @MinLength(2)
@@ -457,6 +461,10 @@ export class CreateDepartmentDto {
 }
 
 export class UpdateDepartmentDto {
+  @ApiPropertyOptional()
+  @IsOptional() @IsString() @MinLength(1) @MaxLength(100)
+  code?: string;
+
   @ApiPropertyOptional({ example: "People Operations" })
   @IsOptional()
   @IsString()

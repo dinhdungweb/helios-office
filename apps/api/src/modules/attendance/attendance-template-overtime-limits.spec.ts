@@ -137,3 +137,22 @@ it("carries the four 40-hour months of Trial 546 into December without charging 
     OVERTIME_YEAR_HOUR_BEYOND: 2, OVERTIME_YEAR_BEYOND_NORMAL_LIGHT: 1, OVERTIME_YEAR_BEYOND_NORMAL_NIGHT: 1
   });
 });
+
+it("Trial 547 uses up the annual allowance four hours before the monthly limit",()=>{
+  const ordinary = (date:string,hours=4) => ({
+    date, planned:0, parts:[{WORKMINUTE:60*hours,NIGHT:0,HOLIDAY:0,LEAVEDAY:0}]
+  });
+  const days = [ordinary("2026-07-15")];
+  for (const month of ["08","09","10","11","12"]) {
+    for (let d=1;d<=(month==="12"?9:10);d++) days.push(ordinary("2026-"+month+"-"+String(d).padStart(2,"0")));
+  }
+  const ledger=overtimeLedger([...days,input,ordinary("2026-12-11",1)],"default",null,"2026-12-01");
+  expect(["07","08","09","10","11","12"].map(m=>
+    ledger.period("2026-"+m+"-01","2026-"+m+"-28").OVERTIME_YEAR_HOUR_REMAIN
+  )).toEqual([196,156,116,76,36,0]);
+  expect(ledger.period("2026-12-01","2026-12-31")).toMatchObject({
+    OVERTIME_YEAR_HOUR_TOTAL:206,OVERTIME_YEAR_HOUR_BEFORE:164,
+    OVERTIME_YEAR_HOUR_EXEMPT:200,OVERTIME_YEAR_HOUR_BEYOND:6,
+    OVERTIME_YEAR_BEYOND_NORMAL_LIGHT:5,OVERTIME_YEAR_BEYOND_NORMAL_NIGHT:1
+  });
+});

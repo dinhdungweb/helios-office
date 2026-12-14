@@ -163,13 +163,19 @@ function OrgSummary({ departments }: { departments: DepartmentRecord[] }) {
   );
 }
 
+function retainingOption(value: string | null | undefined, options: {label:string;value:string}[]) {
+  return value && !options.some(o => o.value === value) ? [...options,{value,label:value}] : options;
+}
+
 export function DepartmentDialog({
+  directory = false,
   department,
   departments,
   employees,
   mode,
   onClose
 }: {
+  directory?: boolean;
   department?: DepartmentRecord;
   departments: DepartmentRecord[];
   employees: OrgEmployeeOption[];
@@ -192,20 +198,21 @@ export function DepartmentDialog({
     }
   }, [onClose, state.ok]);
 
-  if (mode === "create") {
+  if (mode === "create" || directory) {
     return (
       <ModalDialog
-        className="org-department-dialog org-department-dialog--quick"
+        className={department ? "org-department-dialog org-department-dialog--quick org-department-editor" : "org-department-dialog org-department-dialog--quick"}
         onCloseRequest={onClose}
         ref={dialogRef}
-        title="Tạo mới phòng ban, chi nhánh"
+        title={department ? "Sửa phòng ban" : "Tạo mới phòng ban, chi nhánh"}
       >
         <form className="account-dialog-form org-department-form" action={formAction} autoComplete="off">
+          {department && <input type="hidden" name="id" value={department.id} />}
           <div className="account-dialog-grid org-department-form-grid">
             <FormField className="org-floating-field" label={<>Cấu trúc quyền <b aria-hidden="true">*</b></>}>
               <FormSelect
                 ariaLabel="Chọn cấu trúc quyền"
-                defaultValue="department"
+                defaultValue={department?.permissionStructure ?? "department"}
                 menuLabel="Danh sách cấu trúc quyền"
                 name="permissionStructure"
                 options={[
@@ -218,19 +225,20 @@ export function DepartmentDialog({
               />
             </FormField>
             <FormField label="Mã">
-              <FormInput name="code" placeholder="Mã" autoComplete="off" />
+              <FormInput name="code" defaultValue={department?.code ?? ""} maxLength={100} required={!!department} placeholder="Nhập mã phòng ban" autoComplete="off" />
             </FormField>
             <FormField label={<>Tên phòng ban <b aria-hidden="true">*</b></>} wide>
-              <FormInput name="name" required minLength={2} placeholder="Tên phòng ban" autoComplete="off" />
+              <FormInput name="name" defaultValue={department?.name ?? ""} required minLength={2} placeholder="Nhập tên phòng ban" autoComplete="off" />
             </FormField>
-            <FormCheckbox className="org-department-manager-check" name="isManagementUnit" label="Là đơn vị cấp quản lý" />
-            <DepartmentSupervisors options={buildHeadOptions(employees)} />
+            <FormCheckbox className="org-department-manager-check" name="isManagementUnit" defaultChecked={department?.isManagementUnit} label="Là đơn vị cấp quản lý" />
+            <DepartmentSupervisors department={department} options={buildHeadOptions(employees)} />
             <FormField label="Thuộc phòng ban" wide>
               <FormSelect
                 ariaLabel="Chọn phòng ban cấp cha"
                 menuLabel="Danh sách phòng ban cấp cha"
                 name="parentId"
-                options={buildDepartmentOptions(departments)}
+                defaultValue={department?.parentId ?? ""}
+                options={buildDepartmentOptions(departments,department?.id)}
                 placeholder="Chọn phòng ban"
               />
             </FormField>
@@ -243,12 +251,13 @@ export function DepartmentDialog({
                 ariaLabel="Chọn khối nghiệp vụ"
                 menuLabel="Danh sách khối nghiệp vụ"
                 name="businessUnit"
-                options={[
+                defaultValue={department?.businessUnit ?? ""}
+                options={retainingOption(department?.businessUnit,[
                   { label: "Khối kinh doanh", value: "business" },
                   { label: "Khối vận hành", value: "operations" },
                   { label: "Khối kế toán", value: "accounting" },
                   { label: "Khối nhân sự", value: "people" }
-                ]}
+                ])}
                 placeholder="Khối nghiệp vụ"
               />
             </FormField>
@@ -261,17 +270,18 @@ export function DepartmentDialog({
                 ariaLabel="Chọn loại phòng ban"
                 menuLabel="Danh sách loại phòng ban"
                 name="departmentType"
-                options={[
+                defaultValue={department?.departmentType ?? ""}
+                options={retainingOption(department?.departmentType,[
                   { label: "Phòng ban", value: "department" },
                   { label: "Chi nhánh", value: "branch" },
                   { label: "Nhóm", value: "team" },
                   { label: "Khối", value: "division" }
-                ]}
+                ])}
                 placeholder="Loại phòng ban"
               />
             </FormField>
             <FormField className="org-floating-field" label="Mô tả" wide>
-              <FormTextarea name="description" rows={2} placeholder="Mô tả" autoComplete="off" />
+              <FormTextarea name="description" defaultValue={department?.description ?? ""} rows={2} placeholder="Mô tả" autoComplete="off" />
             </FormField>
           </div>
           {state.error ? <p className="account-dialog-error">{state.error}</p> : null}

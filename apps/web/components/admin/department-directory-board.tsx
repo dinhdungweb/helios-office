@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { Route } from "next";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { PayrollRowMenu, usePayrollRowMenu } from "@/components/payroll/payroll-row-menu";
 import { DepartmentDialog } from "@/components/admin/org-chart-settings-board";
 import { DepartmentBulkConfirmDialog } from "@/components/admin/department-bulk-confirm-dialog";
 import { ResponsiveToolbarActionMenu } from "@/components/admin/responsive-toolbar-action-menu";
@@ -252,6 +253,8 @@ export function DepartmentDirectoryBoard({ data }: { data: OrgChartData }) {
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
+  const context = usePayrollRowMenu<DepartmentDirectoryRow>();
+  const [editing, setEditing] = useState<DepartmentDirectoryRow | null>(null);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [selectedRowIds, setSelectedRowIds] = useState<Set<string>>(() => new Set());
   const [isFilterOpen, setIsFilterOpen] = useState(false);
@@ -719,7 +722,12 @@ export function DepartmentDirectoryBoard({ data }: { data: OrgChartData }) {
           </thead>
           <tbody>
             {visibleRows.map((department) => (
-              <tr key={department.id}>
+              <tr key={department.id}
+                onContextMenu={activeTab === "departments" ? event => context.open(event,department,true) : undefined}
+                onDoubleClick={activeTab === "departments" ? event => {
+                  if (!(event.target as HTMLElement).closest("label, input, button")) setEditing(department);
+                } : undefined}
+              >
                 <td>
                   <FormCheckbox
                     checked={selectedRowIds.has(department.id)}
@@ -732,7 +740,15 @@ export function DepartmentDirectoryBoard({ data }: { data: OrgChartData }) {
                 {visibleColumns.map((column) => {
                   if (column.key === "title") {
                     return (
-                      <th scope="row" key={column.key}>
+                      <th scope="row" key={column.key}
+                        tabIndex={activeTab === "departments" ? 0 : undefined}
+                        onKeyDown={event => {
+                          if (event.key === "Enter" && activeTab === "departments") {
+                            event.preventDefault();
+                            setEditing(department);
+                          }
+                        }}
+                      >
                         <span
                           className={department.isCompanyRoot ? "department-directory-title is-company-root" : "department-directory-title"}
                           style={{ "--department-depth": department.depth } as CSSProperties}
@@ -759,6 +775,21 @@ export function DepartmentDirectoryBoard({ data }: { data: OrgChartData }) {
         </table>
       </div>
 
+      <PayrollRowMenu controller={context} label="Thao tác phòng ban">
+        {context.menu && <button className="org-directory-edit" type="button" onClick={() => {
+          setEditing(context.menu?.row ?? null);
+          context.close();
+        }}><PencilSimple size={16} aria-hidden="true" />Sửa</button>}
+      </PayrollRowMenu>
+      {editing && <DepartmentDialog
+        key={editing.id}
+        department={editing}
+        departments={data.departments}
+        employees={data.employees}
+        mode="edit"
+        directory
+        onClose={() => {setEditing(null);router.refresh();}}
+      />}
       {isCreateDialogOpen ? (
         <DepartmentDialog
           departments={data.departments}

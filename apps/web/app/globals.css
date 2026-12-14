@@ -31883,3 +31883,50 @@ small {
 .certificate-type-create-dialog .form-input {
   min-height: 48px;
 }
+
+/* AT-26 / HR-09: department supervisor editor. */
+.payroll-template-row-menu:has(.org-directory-edit) {
+  width: min(240px, calc(100vw - 16px));
+  padding: 10px 0;
+  font-size: var(--font-size-md);
+}
+.payroll-template-row-menu button.org-directory-edit {
+  min-height: 38px;
+  padding-inline: 20px;
+  gap: 14px;
+}
+.org-directory-edit svg { color: var(--color-text-secondary); }
+.org-department-form .org-supervisor-picker > svg {
+  position: absolute;
+  top: 15px;
+  right: 14px;
+  color: var(--color-text-secondary);
+  pointer-events: none;
+  z-index: 1;
+}
+.org-supervisor-picker button[aria-expanded] > svg { visibility: hidden; }
+.org-supervisor-picker:has(button[aria-expanded="true"]) { z-index: 150; }
+.org-department-form .form-field:has(.form-textarea:not(:placeholder-shown)) > span:first-child {
+  top: -7px;
+  background: var(--color-surface-muted);
+  font-size: var(--font-size-sm);
+  line-height: 16px;
+}
+.org-department-form .org-supervisor-picker > span.org-supervisor-label {
+  top: -7px;
+  font-size: var(--font-size-sm);
+  line-height: 16px;
+  background: var(--color-surface-muted);
+}
+.org-department-editor .org-department-form { padding-top: 20px; gap: 6px; }
+.org-department-editor .org-department-form-grid { gap: 10px 8px; }
+.org-department-editor .org-department-form :is(.leave-control, .form-input, .form-textarea) {
+  min-height: 48px;
+}
+.org-department-editor .org-department-form .form-textarea { height: 48px; }
+.org-department-editor .form-field:has(input[name="name"]) { margin-block: 10px 0; }
+.org-department-editor .org-department-manager-check { margin-block: 7px; }
+.org-department-editor .form-field:has(.form-field-help) { margin-bottom: 16px; }
+.org-department-editor .form-field:has(+ .form-field textarea) { margin-bottom: 11px; }
+.org-department-editor .account-dialog-header .icon-button { color: var(--color-accent-primary); }
+.org-department-editor.org-department-dialog--quick { border: 0; }

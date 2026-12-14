@@ -36,3 +36,14 @@ it("does not book carry hours a second time or replace missing punch attribution
   expect(missionDayValues([{...trip,REAL_HOUR:null}]).MISSION_HOUR).toBeNull();
   expect(missionDayValues([{...trip,REAL_HOUR:0}])).toMatchObject({MISSION_ATTENDANCE:1,MISSIONDAY:0,MISSION_HOUR:0,MISSION_MINUTE:0});
 });
+
+it("Trial 128 and 129 accumulate two distinct trip days without treating raw minutes as credited time",()=>{
+  const entries=[["2026-12-10",5],["2026-12-11",2.5]] as const;
+  const extras=new Map(entries.map(([day,hours])=>[day,{MISSIONS:[
+    {BOOKED_TRIP:1,MISSION_ATTENDANCE:0,IS_WORK_ABROAD:0,HOUR:hours,REAL_HOUR:0}
+  ]}]));
+  const cells=entries.map(([date])=>({date,source:null,values:missionDayValues(extras.get(date)?.MISSIONS)}));
+  const result=evaluateTemplateFormulas(formulas,cells,cells.map(c=>c.date),undefined,{},extras);
+  expect(result.issues).toEqual([]);
+  expect(keys.map((_,i)=>result.month["QA_"+i])).toEqual([1.5,7.5,16,0,0,7.5]);
+});

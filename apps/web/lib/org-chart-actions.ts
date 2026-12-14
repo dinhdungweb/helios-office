@@ -45,7 +45,7 @@ function friendlyDepartmentError(status: number) {
   }
 
   if (status === 409) {
-    return "Không thể lưu phòng ban: tên đã tồn tại, cấp cha không hợp lệ hoặc phòng ban còn dữ liệu liên kết.";
+    return "Không thể lưu phòng ban. Hãy kiểm tra mã hoặc tên trùng, cấp cha và dữ liệu liên kết.";
   }
 
   return "Không lưu được phòng ban. Hãy kiểm tra dữ liệu và thử lại.";
@@ -121,6 +121,7 @@ export async function createDepartmentAction(
 ): Promise<DepartmentFormState> {
   try {
     return mutateDepartment("/departments", "POST", {
+      code: readOptionalString(formData, "code"),
       name: readRequiredString(formData, "name"),
       parentId: readOptionalString(formData, "parentId"),
       ...(formData.has("supervisorsConfigured")
@@ -150,11 +151,19 @@ export async function updateDepartmentAction(
 
     return mutateDepartment(`/departments/${encodeURIComponent(id)}`, "PATCH", {
       name: readRequiredString(formData, "name"),
-      parentId: readOptionalString(formData, "parentId"),
+      parentId: readOptionalString(formData, "parentId") ?? null,
+      ...(formData.has("permissionStructure") ? {
+        code: readRequiredString(formData, "code"),
+        permissionStructure: readRequiredString(formData, "permissionStructure"),
+        businessUnit: readOptionalString(formData, "businessUnit") ?? null,
+        departmentType: readOptionalString(formData, "departmentType") ?? null,
+        description: readOptionalString(formData, "description") ?? null,
+        isManagementUnit: formData.has("isManagementUnit")
+      } : {}),
       ...(formData.has("supervisorsConfigured")
         ? {supervisorIds: formData.getAll("supervisorIds").map(String)}
         : {}),
-      headId: readOptionalString(formData, "headId")
+      ...(formData.has("headId") ? {headId: readOptionalString(formData, "headId") ?? null} : {})
     });
   } catch (error) {
     return {

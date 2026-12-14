@@ -672,7 +672,7 @@ export class EmployeesService {
     const supervision = await this.departmentSupervisors(dto.supervisorIds);
 
     for (let attempt = 0; attempt < 5; attempt += 1) {
-      const code = await this.generateDepartmentCode();
+      const code = dto.code?.trim() || await this.generateDepartmentCode();
 
       try {
         const department = await this.prisma.department.create({
@@ -696,6 +696,7 @@ export class EmployeesService {
         return this.resolveDepartment(department);
       } catch (error) {
         if (this.isUniqueConstraintError(error, "code")) {
+          if (dto.code?.trim()) throw new ConflictException("Mã phòng ban đã tồn tại.");
           continue;
         }
 
@@ -724,6 +725,7 @@ export class EmployeesService {
       throw new ConflictException("Archived departments cannot be updated");
     }
 
+    if (dto.code !== undefined && !dto.code?.trim()) throw new BadRequestException("Mã phòng ban không hợp lệ.");
     if (dto.parentId !== undefined) {
       await this.assertDepartmentParent(dto.parentId, id);
     }
@@ -736,6 +738,7 @@ export class EmployeesService {
       const department = await this.prisma.department.update({
         where: { id },
         data: {
+          code: dto.code?.trim(),
           name: dto.name,
           parentId: dto.parentId,
           headId: dto.headId,
@@ -753,6 +756,7 @@ export class EmployeesService {
 
       return this.resolveDepartment(department);
     } catch (error) {
+      if (this.isUniqueConstraintError(error, "code")) throw new ConflictException("Mã phòng ban đã tồn tại.");
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
         throw new ConflictException(`Department "${dto.name}" already exists`);
       }
