@@ -127,7 +127,8 @@ export function useFloatingMenu(
   open: boolean,
   anchorRef: RefObject<HTMLDivElement | null>,
   menuRef: RefObject<HTMLDivElement | null>,
-  maxWidth?: number
+  maxWidth?: number,
+  preferredHeight?: number
 ) {
   useLayoutEffect(() => {
     const anchor = anchorRef.current;
@@ -150,7 +151,7 @@ export function useFloatingMenu(
 
       const below = Math.max(0, bottomEdge - rect.bottom - gap);
       const above = Math.max(0, rect.top - topEdge - gap);
-      const naturalHeight = Math.min(320, menu.scrollHeight + 2);
+      const naturalHeight = preferredHeight ?? Math.min(320, menu.scrollHeight + 2);
       const openAbove = naturalHeight > below && above > below;
       const height = Math.min(naturalHeight, openAbove ? above : below);
       menu.style.maxHeight = `${height}px`;
@@ -169,7 +170,7 @@ export function useFloatingMenu(
       viewport?.removeEventListener("resize", position);
       viewport?.removeEventListener("scroll", position);
     };
-  }, [anchorRef, maxWidth, menuRef, open]);
+  }, [anchorRef, preferredHeight, maxWidth, menuRef, open]);
 }
 
 export function FormSelect({

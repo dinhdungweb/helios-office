@@ -31904,8 +31904,6 @@ small {
   pointer-events: none;
   z-index: 1;
 }
-.org-supervisor-picker button[aria-expanded] > svg { visibility: hidden; }
-.org-supervisor-picker:has(button[aria-expanded="true"]) { z-index: 150; }
 .org-department-form .form-field:has(.form-textarea:not(:placeholder-shown)) > span:first-child {
   top: -7px;
   background: var(--color-surface-muted);

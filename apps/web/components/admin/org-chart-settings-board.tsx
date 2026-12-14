@@ -76,6 +76,7 @@ function buildHeadOptions(employees: OrgEmployeeOption[]) {
     { label: "Chưa gán trưởng phòng", value: "none" },
     ...employees.map((employee) => ({
       label: employee.name,
+      department: employee.department,
       description: `${employee.code} · ${employee.title} · ${employee.department}`,
       value: employee.id
     }))
