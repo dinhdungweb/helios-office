@@ -1,3 +1,7 @@
+## 14/12/2026 — AT-26 và AT-27, hậu kiểm production df16a55
+
+Đã xác nhận trên Chrome sau đăng nhập. Năm bộ chọn đúng 9, 5, 4, 3, 2 lựa chọn, giữ kích thước sau khi xóa. So lại 45 dòng từ khóa mới trên production với Trial 561, khớp 225/225 ô. Đã hủy bản nháp, danh sách vẫn trống. Bản web qspHwO8rWAbuYrMG6snY- hoạt động ổn định sau lúc chuyển bản. CI cục bộ trên bản sao sạch đạt 1.851 kiểm thử, GitHub Actions bị chặn thanh toán. Đã tạo và duyệt đơn 545 trên Trial. Tổng hai đơn 42 giờ, khớp 8/8 giá trị tại cả ba trạng thái chốt trên QA. Đơn 546 thêm 160 giờ. Khớp 40/40 giá trị tháng 8–12, số dư năm 160, 120, 80, 40, 0. Tháng 10 QA sử dụng dữ liệu ngày mẫu do khóa kỳ. Mẫu 561 đã tắt lại. Chưa có tài khoản Trial thứ hai. Đối chiếu thêm 16 lượt đọc có và không có quyền trên tài khoản QA không quản trị. Cả hai mã vẫn partial. Xem [phạm vi kiểm tra và phần còn thiếu](test-reports/2026-12-14-at26-at27-trial561.md).
+
 ## 14/12/2026 — AT-26 và AT-27, hạn mức làm thêm và mẫu 561
 
 Chrome cùng hồ sơ đã kiểm tra bản 3d7dba1 trên production, 100 trường chung, bảy tab từ khóa và hủy bản nháp. Mẫu Trial 561 đã ngừng. Đơn thử 544 được duyệt trên 13156, 5 giờ tính 0,625 công dù không có ca. QA khớp Trial khi đặt ngày tiêu chuẩn, ca nặng nhọc và khi bỏ cả hai ngưỡng. Đối chiếu 225 ô mới, vị trí cấu hình và thông tin chung. Chốt giữ nguyên số dư khi thay đổi dữ liệu tháng trước. Xem [kết quả và giới hạn đối chiếu](test-reports/2026-12-14-at26-at27-trial561.md).

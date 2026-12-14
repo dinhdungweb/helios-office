@@ -82,3 +82,58 @@ it.each([
   expect(keys.map((_,i)=>result.month["QA_"+i])).toEqual([allowed,excess,balance,annual??200,dayExcess,1]);
   expect(result.issues).toEqual([]);
 });
+
+it("matches the 42 hours on Trial 561 with both 544 and 545 approved and no assigned shift", () => {
+  // Nine 4-hour evenings, the 5-hour evening of the 10th, then a final hour on the 11th.
+  // The first excess is at night (daily limit), the second in daylight (monthly limit).
+  const days = Array.from({ length: 11 }, (_, index) => {
+    const workDate = "2026-12-" + String(index + 1).padStart(2, "0");
+    const hours = index === 9 ? 5 : index === 10 ? 1 : 4;
+    const attendance = {
+      ...raw, shiftId: null, workedMinutes: 0, workUnits: 0,
+      overtimeMinutes: hours * 60,
+      otNormalDayMinutes: Math.min(hours, 4) * 60,
+      otNormalNightMinutes: hours === 5 ? 60 : 0,
+      policySnapshot: { overtimeSpans: [{
+        start: workDate + "T11:00:00Z", end: workDate + "T" + (11 + hours) + ":00:00Z"
+      }] }
+    };
+    return { date: workDate, attendance, planned: 0, parts: paidParts(attendance, 8, {}, timezone) };
+  });
+  const from = "2026-12-01";
+  const ledger = overtimeLedger([...days].reverse(), "default", null, from);
+  const sources = days.map(({ date: workDate, attendance }) => {
+    const values = ledger.yesterday(workDate);
+    const source = templateSourceDay(attendance, workDate, new Map(), [], values, timezone, [], ledger);
+    return { date: workDate, values, source };
+  });
+  const keys = [
+    "OVERTIME_HOUR_TOTAL", "SUM(OVERTIMES!WORKDAY)", "OVERTIME_HOUR_EXEMPT", "OVERTIME_HOUR_BEYOND",
+    "OVERTIME_YEAR_HOUR_REMAIN", "OVERTIME_MAX_YEAR", "OVERTIME_BEYOND_NORMAL_LIGHT", "OVERTIME_BEYOND_NORMAL_NIGHT"
+  ];
+  const result = evaluateTemplateFormulas(compileTemplateFormulas(keys.map(formula)), sources,
+    days.map(d => d.date), undefined, ledger.period(from, "2026-12-31"));
+  expect(result.issues).toEqual([]);
+  expect(keys.map((_, i) => result.month["QA_" + i])).toEqual([42, 5.25, 40, 2, 160, 200, 1, 1]);
+});
+
+it("carries the four 40-hour months of Trial 546 into December without charging either excess hour twice", () => {
+  const history = Array.from({ length: 40 }, (_, i) => ({
+    date: new Date(Date.UTC(2026, 7 + Math.floor(i / 10), i % 10 + 1)).toISOString().slice(0, 10),
+    planned: 0,
+    parts: [{ WORKMINUTE: 240, NIGHT: 0, HOLIDAY: 0, LEAVEDAY: 0 }]
+  }));
+  const december = Array.from({ length: 11 }, (_, i) => ({
+    date: new Date(Date.UTC(2026, 11, i + 1)).toISOString().slice(0, 10),
+    planned: 0,
+    parts: i === 9 ? input.parts : [{ WORKMINUTE: i === 10 ? 60 : 240, NIGHT: 0, HOLIDAY: 0, LEAVEDAY: 0 }]
+  }));
+  const ledger = overtimeLedger([...history, ...december], "default", null, "2026-12-01");
+  const remaining = ["08", "09", "10", "11", "12"].map(month =>
+    ledger.period("2026-" + month + "-01", "2026-" + month + "-11").OVERTIME_YEAR_HOUR_REMAIN);
+  expect(remaining).toEqual([160, 120, 80, 40, 0]);
+  expect(ledger.period("2026-12-01", "2026-12-31")).toMatchObject({
+    OVERTIME_YEAR_HOUR_BEFORE: 160, OVERTIME_YEAR_HOUR_TOTAL: 202, OVERTIME_YEAR_HOUR_EXEMPT: 200,
+    OVERTIME_YEAR_HOUR_BEYOND: 2, OVERTIME_YEAR_BEYOND_NORMAL_LIGHT: 1, OVERTIME_YEAR_BEYOND_NORMAL_NIGHT: 1
+  });
+});
