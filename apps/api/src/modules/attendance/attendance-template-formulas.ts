@@ -117,7 +117,7 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
       }
     }
   }
-  const memo = new Map<string, number | string | null>(), running = new Set<string>();
+  const memo = new Map<string, number | string | Error>(), running = new Set<string>();
   const meal = (scope: "shift" | "overtime", values: Values) => { try { return legacy?.[scope](values as Record<string, number | string>) ?? 0; } catch { return null; } };
   for (const cell of cells) {
     for (const scope of EXTRA_TEMPLATE_SCOPES) for (const values of extras.get(cell.date)?.[scope] ?? []) tables[scope].push({ values: { DATE: cell.date, ROW_COUNT: 1, ...values }, date: cell.date, source: true });
@@ -168,7 +168,7 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
   function resolve(scope: TemplateFormulaScope, index: number, key: string): PayrollScalar {
     const id = scope + ":" + index + "!" + key, record = tables[scope][index];
     if (!record) throw new Error(`Thiếu dữ liệu ${scope}!${key}.`);
-    if (memo.has(id)) { const value = memo.get(id); if (value == null) throw new Error(`Thiếu dữ liệu ${scope}!${key}.`); return typeof value === "number" ? new Prisma.Decimal(value) : value; }
+    if (memo.has(id)) { const value = memo.get(id)!; if (value instanceof Error) throw value; return typeof value === "number" ? new Prisma.Decimal(value) : value; }
     if (running.has(id)) throw new Error(`Công thức phụ thuộc vòng tại ${scope}!${key}.`);
     running.add(id);
     try {
@@ -190,6 +190,13 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
         // A missing AttendanceDay contributes no numeric attendance, but calendar
         // facts and approved requests remain available for cross-table matching.
         if (value === undefined && scope === "DATES" && !record.source && key !== "DATE") value = 0;
+        // Trial 575: direct bank fields retain their display text (read
+        // below), but canonical numeric codes are numbers in expressions.
+        if(scope==="MONTH" && (key==="BANK_ID"||key==="BANK_CODE") &&
+          typeof value==="string" && /^(0|[1-9]\d{0,11})$/.test(value)) value=Number(value);
+        // An explicitly missing salary compares like an empty monthly cell.
+        // An absent input (undefined) remains an error, as does arithmetic.
+        if(scope==="MONTH" && key==="SALARY_REAL" && value===null)value="";
         if (value == null) throw new Error(`Thiếu dữ liệu ${scope}!${key}.`);
         result = typeof value === "number" ? new Prisma.Decimal(value) : value;
       }
@@ -198,10 +205,13 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
       if (typeof value === "number" && (!Number.isFinite(value) || Math.abs(value) > 1e12 || key === "CAL_MEALDAY" && (value < 0 || value > 1000))) throw new Error("Kết quả ngoài giới hạn.");
       memo.set(id, value); return typeof value === "number" ? new Prisma.Decimal(value) : value;
     } catch (error) {
-      memo.set(id, null);
+      // Display and totals may both read the same failed formula. Replay
+      // the original diagnostic so it is shown once and IFERROR stays lazy.
+      const failure = new Error(`${scope}!${key}: ${error instanceof Error ? error.message : "Lỗi tính công thức."}`);
+      memo.set(id, failure);
       // Only evaluated dependencies report an error; unused unavailable keywords
       // never make a report fail and IFERROR can explicitly recover a dependency.
-      throw new Error(`${scope}!${key}: ${error instanceof Error ? error.message : "Lỗi tính công thức."}`);
+      throw failure;
     } finally { running.delete(id); }
   }
   const read = (scope: TemplateFormulaScope, index: number, key: string) => {

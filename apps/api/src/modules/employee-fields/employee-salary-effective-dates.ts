@@ -1,4 +1,4 @@
-import {grossSalaryWhere} from "./position-salary";
+import {rosterSalaryWhere} from "./position-salary";
 import type {PrismaService} from "../../common/prisma/prisma.service";
 
 // Trial's salary-change predicate uses the effective date of the current
@@ -6,7 +6,7 @@ import type {PrismaService} from "../../common/prisma/prisma.service";
 export async function employeeSalaryEffectiveDates(prisma:PrismaService,employeeIds:string[],today:string,withSalary=false){
  if(!employeeIds.length)return [];
  const day=new Date(today+"T00:00:00.000Z");
- const rows=await prisma.salaryProfile.findMany({where:{employeeId:{in:employeeIds},effectiveFrom:{lte:day},OR:[{effectiveTo:null},{effectiveTo:{gte:day}}]},select:{employeeId:true,effectiveFrom:true,...(withSalary?{lines:{where:{component:grossSalaryWhere},select:{amount:true}}}:{})},orderBy:[{effectiveFrom:"desc"},{createdAt:"desc"},{id:"desc"}]});
+ const rows=await prisma.salaryProfile.findMany({where:{employeeId:{in:employeeIds},effectiveFrom:{lte:day},OR:[{effectiveTo:null},{effectiveTo:{gte:day}}]},select:{employeeId:true,effectiveFrom:true,...(withSalary?{lines:{where:{component:rosterSalaryWhere},select:{amount:true}}}:{})},orderBy:[{effectiveFrom:"desc"},{createdAt:"desc"},{id:"desc"}]});
  const seen=new Set<string>();
  return rows.filter(row=>{if(seen.has(row.employeeId))return false;seen.add(row.employeeId);return true;});
 }

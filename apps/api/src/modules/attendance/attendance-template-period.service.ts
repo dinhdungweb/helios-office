@@ -1,5 +1,6 @@
 import {readsShiftMore,shiftMoreInputs,shiftMoreRows} from "./attendance-template-shiftmore";
 import {workplaceInputs} from "./attendance-template-month-sources";
+import {readPostings} from "../employee-fields/attendance-postings";
 import {loadProfileInputs,profileReferences} from "./attendance-template-profile";
 import {detailSources} from "./attendance-template-detail";
 import {addDays} from "./engine/zoned-time";
@@ -166,6 +167,8 @@ export class AttendanceTemplatePeriodService{
     if(sources.profileKeys?.size){
       const inputs=await loadProfileInputs(client,ids,sources.profileKeys,from,to,{month:sources.month,pii:this.pii});
       hash.update(JSON.stringify([...inputs]));
+      // Moving a posting between segments can change a row while the total stays the same.
+      hash.update(JSON.stringify([...await readPostings(client,ids,sources.profileKeys,this.pii)]));
     }
     const detail=sources.details;
     if(detail&&readsShiftMore(detail.refs)){

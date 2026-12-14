@@ -1,0 +1,98 @@
+{
+  "active": true,
+  "definition": {
+    "name": "Phát sinh chấm công theo ngày",
+    "type": "tableplus",
+    "hint": "Mỗi mã nguồn và chỉ tiêu chỉ nhập một lần. Chọn Đã hủy nếu cần đảo một phát sinh.",
+    "children": [
+      {
+        "name": "Mã nguồn",
+        "english": {
+          "name": "sourceId"
+        },
+        "required": true,
+        "type": "char"
+      },
+      {
+        "name": "Ngày ghi nhận",
+        "english": {
+          "name": "date"
+        },
+        "required": true,
+        "type": "date"
+      },
+      {
+        "name": "Chỉ tiêu",
+        "english": {
+          "name": "metric"
+        },
+        "required": true,
+        "type": "options",
+        "options": [
+          {
+            "value": "CRM_MONEY",
+            "label": "Doanh số kinh doanh"
+          },
+          {
+            "value": "INCOME_MONEY",
+            "label": "Doanh số thực tế kinh doanh"
+          },
+          {
+            "value": "INCOME_BEFORE_VAT_MONEY",
+            "label": "Doanh số trước thuế thực tế kinh doanh"
+          },
+          {
+            "value": "CRM_COMMISSION",
+            "label": "Hoa hồng kinh doanh"
+          },
+          {
+            "value": "CRM_CONTRACT",
+            "label": "Số hợp đồng kinh doanh"
+          },
+          {
+            "value": "CRM_PURCHASE",
+            "label": "Số đơn hàng kinh doanh"
+          },
+          {
+            "value": "ADVANCE_PERIOD_MONEY",
+            "label": "Công nợ tài chính trong kỳ"
+          },
+          {
+            "value": "FINANCE_ADVANCE_MONEY",
+            "label": "Số tiền tạm ứng trong kỳ"
+          },
+          {
+            "value": "ADVANCE_CLEAR_MONEY",
+            "label": "Số tiền hoàn ứng trong kỳ"
+          }
+        ]
+      },
+      {
+        "name": "Giá trị",
+        "english": {
+          "name": "amount"
+        },
+        "required": true,
+        "type": "money"
+      },
+      {
+        "name": "Tình trạng",
+        "english": {
+          "name": "status"
+        },
+        "required": true,
+        "type": "options",
+        "options": [
+          {
+            "value": "posted",
+            "label": "Đã ghi nhận"
+          },
+          {
+            "value": "void",
+            "label": "Đã hủy"
+          }
+        ]
+      }
+    ]
+  }
+}

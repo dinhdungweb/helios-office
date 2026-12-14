@@ -1,3 +1,11 @@
+## 14/12/2026 — AT-26 và AT-27, Trial 575
+
+Chrome cùng hồ sơ, tạo rồi ngừng mẫu 575. Kiểm tra bốn khoảng Lương vị trí, hai lượt tính và mười ô hợp lệ trên API QA trước và sau chốt. Bổ sung API nhận phát sinh đã đối soát, thử chia theo ngày và hủy khi đã chốt. Điều kiện Lương vị trí chuyển từ gross sang POSITION_SALARY. Chưa có đối chứng dương cho nguồn này và CRM, tài chính trên Trial. Không bật bảng nhập liệu trên production. [Chi tiết, cấu hình và phần còn thiếu](test-reports/2026-12-14-at26-at27-trial575.md).
+
+## 14/12/2026 — AT-26 và AT-27, production 7fa02e7
+
+Đã xác nhận chuyển bản 18h13, kiểm tra Chrome cùng hồ sơ với Trial. Ngân hàng từ trống lên 81/81, thử Pháp nhân không chứa và hủy nháp. 486 mã chung đúng thứ tự cả 7 tab, khớp 2.411/2.430 ô. [Hậu kiểm, cách cấu hình và giới hạn](test-reports/2026-12-14-at26-at27-trial573.md). Còn nguồn Lương vị trí, pháp nhân dương, quyền nhóm, nguồn tự động CRM và tài chính, phân bổ dữ liệu tháng theo đoạn và đối chứng dương khác. Mẫu 571, 573, 574 đã ngừng. Hồ sơ QA 13158 không tài khoản. Không ghi dữ liệu thử production.
+
 ## 14/12/2026 — AT-26 và AT-27, mẫu 574
 
 Đã kiểm tra lại 573 và tạo 574 chỉ với QA 13158, ngừng cả hai mẫu. Đối chiếu 81 lựa chọn ngân hàng. 6/6 ô khớp trên QA mở và đã chốt. Còn các trường hợp dương và tích hợp bên ngoài. Xem [báo cáo](test-reports/2026-12-14-at26-at27-trial573.md).

@@ -3,7 +3,7 @@ import {PiiCipherService} from "../../common/pii/pii-cipher.service";
 import {RECORD_PII_FIELDS} from "../employee-records/employee-records.service";
 import {loadEmployeeBuiltinValues,employeeBuiltinCatalogValues} from "./employee-builtin-filter-values";
 import {employeeBuiltinFilterDefinitions,employeeBuiltinFilterKey,employeeBuiltinOptionValue} from "./employee-builtin-filters";
-import {employeeFieldFilterSpecs,validEmployeeFieldFilter} from "./employee-field-filters";
+import {employeeFieldFilterSpecs,validEmployeeFieldFilter,matchEmployeeFieldFilter} from "./employee-field-filters";
 
 it("uses the Trial image presence choices and rejects other values rather than arbitrary catalog IDs",()=>{
  const fields=employeeBuiltinFilterDefinitions(),spec=employeeFieldFilterSpecs(fields).find(field=>field.ref==="builtin:nationalIdFrontImage")!;
@@ -98,7 +98,7 @@ it("distinguishes absent, inactive and active signature records regardless of th
  }
 });
 
-it("queries only gross salary codes from the current period and distinguishes zero from no salary",async()=>{
+it("queries only the position salary component from the current period and distinguishes zero from no salary",async()=>{
  const {prisma,pii,read}=fixture();
  const encrypt=(v:string)=>({amount:pii.encrypt(v,{table:"SalaryProfileLine",column:"amount"})});
  const findMany=jest.fn().mockResolvedValue([
@@ -113,5 +113,25 @@ it("queries only gross salary codes from the current period and distinguishes ze
  expect(facts.get("self")).toEqual({positionSalary:["150000"]});
  expect(facts.get("zero")).toEqual({positionSalary:["0"]});
  expect(facts.get("empty")).toEqual({});
- expect(findMany.mock.calls[0][0].select.lines).toEqual({where:{component:{kind:"salary",code:{in:["basic","cb","salary_type_cb"],mode:"insensitive"}}},select:{amount:true}});
+ expect(findMany.mock.calls[0][0].select.lines).toEqual({where:{component:{kind:"salary",code:{equals:"POSITION_SALARY",mode:"insensitive"}}},select:{amount:true}});
+});
+
+it("matches the Trial 575 boundary matrix without assigning a negative salary",()=>{
+ const spec=employeeFieldFilterSpecs(employeeBuiltinFilterDefinitions()).find(f=>f.ref==="builtin:positionSalary")!;
+ const matches=(operator:string,ids:string[],values:string[]=[])=>matchEmployeeFieldFilter(
+   {field:"customField",operator,ids:[spec.ref,...ids]},spec,values,"2026-12-14");
+ for(const op of ["lt","lte","neq"])expect(matches(op,["0"])).toBe(true);
+ for(const op of ["eq","gt","gte"])expect(matches(op,["0"])).toBe(false);
+ expect(matches("empty",[])).toBe(false);
+ expect(matches("lt",["-1"])).toBe(false);
+ expect(matches("gt",["-0.000001"])).toBe(true);
+ expect(matches("between",["-1","0"])).toBe(true);
+ expect(matches("between",["-1","1"])).toBe(true);
+ expect(matches("between",["0","0"])).toBe(false);
+ expect(matches("between",["0","999999999"])).toBe(false);
+ expect(matches("between",["-2","-1"])).toBe(false);
+ expect(matches("eq",["0"],["0"])).toBe(true);
+ expect(matches("lt",["0"],["0"])).toBe(false);
+ expect(matches("gt",["0"],["120"])).toBe(true);
+ expect(matches("lt",["1".repeat(50)])).toBe(false);
 });

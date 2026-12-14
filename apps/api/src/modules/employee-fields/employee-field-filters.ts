@@ -45,7 +45,12 @@ export function validEmployeeFieldFilter(condition:Condition,spec:EmployeeFieldF
  }
  if(operator==="all"&&(spec.kind!=="catalog"||!employeeFieldMany(spec.definition)))return false;
  if(!validTemplateFilter(proxy(spec.kind,operator==="all"?"in":operator,ids)))return false;
- if(spec.kind==="number"&&operator==="between")return parsePayrollNumber(ids[0]).lte(parsePayrollNumber(ids[1]));
+ if(spec.kind==="number"&&ids.length){
+  try{
+   const numbers=ids.map(parsePayrollNumber);
+   return operator!=="between"||numbers[0].lte(numbers[1]);
+  }catch{return false;}
+ }
  const builtin=employeeBuiltinFilterKey(spec.ref);
  if(spec.kind==="catalog"&&(!builtin||builtin==="certificateType"||builtin==="labels"||builtin==="employmentLeaveReason"||employeeBuiltinFixedOptions(builtin))&&!["empty","notEmpty"].includes(operator)&&employeeFieldCatalog(spec.definition.type))return ids.every(id=>spec.definition.options.some(option=>option.value===id));
  return true;
@@ -72,6 +77,17 @@ export function matchEmployeeFieldFilter(condition:Condition,spec:EmployeeFieldF
   // Reuse the calendar implementation after validating the registered date type.
   const relative={...condition,field:"currentDate",ids:["startDate",...condition.ids.slice(1)]} as TemplateFilterCondition;
   return values.some(value=>templateRelativeDateMatches(value,today,relative));
+ }
+ // Trial 555, 573 and 575 order an unavailable position amount after
+ // negative thresholds and before zero. It equals neither 0 nor an empty
+ // criterion. Compare the bounds directly, never invent a salary amount.
+ if(spec.ref==="builtin:positionSalary"&&!values.length){
+  if(operator==="empty"||operator==="eq")return false;
+  if(operator==="neq")return true;
+  const negative=parsePayrollNumber(ids[0]).lt(0);
+  if(operator==="between")return negative&&parsePayrollNumber(ids[1]).gte(0);
+  if(operator==="lt"||operator==="lte")return !negative;
+  return (operator==="gt"||operator==="gte")&&negative;
  }
  if(operator==="empty"||operator==="notEmpty")return !values.length===(operator==="empty");
  if(spec.kind==="catalog"&&operator==="all")return ids.every(id=>values.includes(id));

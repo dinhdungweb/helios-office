@@ -28,7 +28,7 @@ it("keeps net and gross separate on the segment end date",()=>{
   const rows=[profile,{effectiveFrom:new Date(dec),effectiveTo:new Date("2026-12-12"),lines:[line("cb",100),line("NET",81)]}];
   expect(salaryMonth(rows,dec,pii)).toEqual({SALARY_REAL:100,SALARY_TYPE_CB:100,SALARY_TYPE_NET:81,SALARY_TYPE_P1:0});
   expect(salaryMonth(rows,today,pii).SALARY_REAL).toBeNull();
-  expect(evaluateTemplateFormulas(compile(["SALARY_REAL/2"]),[],[],undefined,{SALARY_REAL:null}).issues.join()).toContain("Thiếu dữ liệu");
+  expect(evaluateTemplateFormulas(compile(["SALARY_REAL/2"]),[],[],undefined,{SALARY_REAL:null}).issues.join()).toContain("Phép tính cần giá trị dạng số");
 });
 it("keeps salary reports out of ordinary viewer scopes even when no HR filters exist",()=>{
   expect(JSON.stringify(visibleAttendanceTemplates({account:{id:"a"}} as never))).toContain("salary");
@@ -200,4 +200,18 @@ it("Trial 560 pairs allowance dates and amounts, preserving empty dates and nume
   expect(dateOnly).toEqual({ALLOW_CHANGE_87:today});
   expect(noAmounts.decryptAmount).not.toHaveBeenCalled();
   expect(salaryMonth(profiles,dec,pii,new Set(["ALLOW_CHANGE_87"]),dec)).toEqual({ALLOW_CHANGE_87:null});
+});
+
+it("replays Trial 575 bank arithmetic and missing salary comparisons without converting display values",()=>{
+  const inputs={BANK_ID:"18",BANK_CODE:"0",SALARY_REAL:null,SALARY_TYPE_CB:0};
+  const check=(...keys:string[])=>evaluateTemplateFormulas(compile(keys),[],[],undefined,inputs);
+  const bank=check("BANK_ID","BANK_CODE","BANK_ID+1","BANK_CODE+1","IF(BANK_ID=18,1,2)","IF(BANK_CODE=0,1,2)");
+  expect(bank.month).toMatchObject({CHECK_0:"18",CHECK_1:"0",CHECK_2:19,CHECK_3:1,CHECK_4:1,CHECK_5:1});
+  expect(bank.issues).toEqual([]);
+  const pay=check("SALARY_REAL","IF(SALARY_REAL=0,1,2)","IF(SALARY_REAL<0,1,2)","IFERROR(SALARY_REAL+1,42)","SALARY_TYPE_CB+1");
+  expect(pay.month).toMatchObject({CHECK_0:null,CHECK_1:2,CHECK_2:1,CHECK_3:42,CHECK_4:1});
+  expect(pay.issues).toEqual([]);
+  expect(check("SALARY_REAL+1").issues).toHaveLength(1);
+  inputs.BANK_CODE="003";
+  expect(check("BANK_CODE",'IF(BANK_CODE="003",1,2)').month).toMatchObject({CHECK_0:"003",CHECK_1:1});
 });

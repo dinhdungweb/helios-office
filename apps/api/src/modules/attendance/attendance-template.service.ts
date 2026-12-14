@@ -1,5 +1,6 @@
 import {readsShiftMore,shiftMoreInputs,shiftMoreRows} from "./attendance-template-shiftmore";
 import {monthlyTaxRelief,workplaceHeadcounts,workplaceInputs,workplaceOn} from "./attendance-template-month-sources";
+import {readPostings,postingTotals} from "../employee-fields/attendance-postings";
 import {loadProfileInputs,profileReferences} from "./attendance-template-profile";
 import {beforeHire,carriedOvertime,clockDetails,detailSources,gpsKey,loadDetails,netPunchGaps,overtimeDetails} from "./attendance-template-detail";
 import {overtimeHistoryFrom,overtimeLedger,paidParts,readsOvertimeLimits} from "./attendance-template-overtime-limits";
@@ -380,11 +381,12 @@ export class AttendanceTemplateService {
     const needsLeave=hasOvertime||columns.includes("daysOff")||columns.includes("dates")||columns.includes("annualLeaveUnits")||columns.includes("compensatoryUnits")||formulas.length>0;
     const annualNeeded=furloughKeys.some(key=>monthKeys.has(key));
     const needsWorkplaces=ids.length&&monthKeys.has("WORK_PLACE_ALL")&&!formulas.some(f=>f.scope==="MONTH"&&f.key==="WORK_PLACE_ALL");
-    const [extraShifts,counts,profiles,annualConfig,leave,compPolicy,contracts]=await Promise.all([
+    const [extraShifts,counts,profiles,postings,annualConfig,leave,compPolicy,contracts]=await Promise.all([
       readsShiftMore(details.refs)?shiftMoreInputs(this.prisma,ids,from,to).then(rows=>shiftMoreRows(rows,from,to)):null,
       needsWorkplaces?this.prisma.employee.findMany({where:{AND:membership},select:{id:true}})
         .then(all=>workplaceInputs(this.prisma,all.map(e=>e.id),from,to)).then(workplaceHeadcounts):null,
       loadProfileInputs(this.prisma,ids,profileKeys,from,to,{month:query.month,pii:this.pii}),
+      readPostings(this.prisma,ids,profileKeys,this.pii),
       annualNeeded&&ids.length?furloughSettings(this.prisma):null,
       needsLeave&&ids.length?loadTimesheetLeave(this.prisma,ids,from,to,timezone,true,annualNeeded,details.leave):null,
       columns.includes("compensatoryUnits")||compensationNeeded?readOvertimePolicy(this.prisma):null,
@@ -528,6 +530,7 @@ export class AttendanceTemplateService {
             source.scheduledEnd?.getTime(),shifts.get(source.shiftId??"")?.punchWindowAfterMinutes??policy?.punchWindowAfterMinutes):null);
         return {date,values,source:enriched,extensions};
       }),dates,{shift:shiftFormula,overtime:overtimeFormula},{...orgValues, ...profiles.get(employee.id),
+        ...postingTotals(postings.get(employee.id),profileKeys,query.month,from,to,segment),
         ...monthlyTaxRelief(query.month),STATE_ID:division?.id??"",STATE_NAME:division?.name??"",STATE_CODE:division?.code??"",
         WORK_PLACE_ALL:counts?.(employee.id,segment?.to??to)??0,
         ...ledger?.period(segment?.from??from,segment?.to??to),
