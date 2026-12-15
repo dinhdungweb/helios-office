@@ -256,15 +256,14 @@ export function overtimeTotalReport(people: ReportPerson[], days: DaySource[], r
     { key: "leave", label: "Số giờ làm thêm (nghỉ bù)", group, align: "center" },
     { key: "worked", label: "Tổng số giờ làm việc trong tháng", group, align: "center" },
     { key: "overtime", label: "Tổng số giờ làm thêm trong tháng", group, align: "center" }];
-  const rows: ReportRow[] = [...people]
-    .sort((a, b) => (a.department?.name ?? "").localeCompare(b.department?.name ?? "", "vi") || a.code.localeCompare(b.code))
-    .map((person) => {
-      const ot = overtime.get(person.id) ?? { weekday: 0, dayOff: 0, holiday: 0, leave: 0 };
-      const done = work.get(person.id)!;
-      return { id: person.id, group: person.department?.name ?? "Chưa có phòng ban", cells: { code: person.code, fullName: person.fullName, department: person.department?.name ?? null,
-        scheduled: hours(done.scheduled), dayOff: hours(ot.dayOff), holiday: hours(ot.holiday), weekday: hours(ot.weekday), leave: hours(ot.leave),
-        worked: hours(done.worked), overtime: hours(ot.weekday + ot.dayOff + ot.holiday + ot.leave) } };
-    });
+  // Preserve the database order, including collation and ties, across page boundaries.
+  const rows: ReportRow[] = people.map((person) => {
+    const ot = overtime.get(person.id) ?? { weekday: 0, dayOff: 0, holiday: 0, leave: 0 };
+    const done = work.get(person.id)!;
+    return { id: person.id, group: person.department?.name ?? "Chưa có phòng ban", cells: { code: person.code, fullName: person.fullName, department: person.department?.name ?? null,
+      scheduled: hours(done.scheduled), dayOff: hours(ot.dayOff), holiday: hours(ot.holiday), weekday: hours(ot.weekday), leave: hours(ot.leave),
+      worked: hours(done.worked), overtime: hours(ot.weekday + ot.dayOff + ot.holiday + ot.leave) } };
+  });
   return { columns, rows };
 }
 

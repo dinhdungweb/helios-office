@@ -121,8 +121,12 @@ export class AttendanceReportsService {
     const pagedByPerson = PAGED_BY_PERSON.has(definition.key);
     const page = Math.max(1, query.page ?? 1);
     const limit = Math.min(query.limit ?? 50, 200);
+    // Keep department groups contiguous across API pages and spreadsheet batches.
+    const orderBy: Prisma.EmployeeOrderByWithRelationInput[] = definition.key === "overtime-total"
+      ? [{ department: { name: "asc" } }, { departmentId: "asc" }, { code: "asc" }, { id: "asc" }]
+      : [{ code: "asc" }, { id: "asc" }];
     const [people, totalPeople] = await Promise.all([
-      this.prisma.employee.findMany({ where, select: person, orderBy: [{ code: "asc" }, { id: "asc" }], ...(pagedByPerson ? { skip: (page - 1) * limit, take: limit } : {}) }),
+      this.prisma.employee.findMany({ where, select: person, orderBy, ...(pagedByPerson ? { skip: (page - 1) * limit, take: limit } : {}) }),
       pagedByPerson ? this.prisma.employee.count({ where }) : Promise.resolve(0)
     ]) as [ReportPerson[], number];
 

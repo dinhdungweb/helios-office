@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mealPreview, automaticScheduleRows, mealReportValue } from "./attendance-subreports.ts";
+import { checkReportPage, reportGrid } from "./attendance-report-display.ts";
 test("meal counts only calculated employed days at or above the selected threshold", () => {
   const cell = { id: "result", date: "2026-12-08", employed: true, workedMinutes: 240, paidLeaveUnits: 1 };
   assert.equal(mealPreview(cell, "2026-12-09", 240), 1);
@@ -30,4 +31,25 @@ test("AT-37 preserves Trial overtime zero as an Excel number and never hides mis
   assert.equal(mealReportValue("overtime", 1, 0.5), "1|0.5");
   assert.equal(mealReportValue("shift", 1, 0), "1|0");
   for (const mode of ["shift", "total"]) assert.equal(mealReportValue(mode, 0, 0), "0|0");
+});
+
+test("AT-39 monthly overtime numbers employees independently of their group headings", () => {
+  const rows = Array.from({length: 28}, (_, i) => ({ id: String(i), group: "QA" + Math.max(0, i - 1), cells: { worked: i } }));
+  const grid = reportGrid("overtime-total", [{key: "worked", label: "Giờ"}], rows);
+  assert.equal(grid.columns[0].label, "STT");
+  assert.deepEqual(grid.rows.slice(0, 5).map(row => row.cells.ordinal), ["A", 1, 2, "B", 3]);
+  assert.equal(grid.rows.at(-2).cells.ordinal, "AA");
+  assert.equal(grid.rows.at(-1).cells.worked, 27);
+  assert.equal(grid.rows[1].cells.worked, 0);
+  assert.deepEqual(reportGrid("work-time", [], rows).rows, rows);
+});
+
+test("AT-39 rejects partial, overlapping, shifted or changed report batches", () => {
+  const first = { total: 3, columns: [{key: "code", label: "Mã"}] };
+  const loaded = [{id: "1"}, {id: "2"}];
+  const page = { ...first, rows: [{id: "3"}], page: 2, limit: 2 };
+  assert.doesNotThrow(() => checkReportPage(first, loaded, page));
+  for (const change of [{total: 4}, {columns: []}, {page: 3}, {rows: []}, {rows: [{id: "1"}]}]) {
+    assert.throws(() => checkReportPage(first, loaded, {...page, ...change}), /vừa thay đổi/);
+  }
 });

@@ -1,3 +1,4 @@
+import { scrollingReports } from "@/lib/attendance-report-display";
 import { notFound } from "next/navigation";
 import { UserFrame } from "@/components/user/user-frame";
 import { ErrorState } from "@/components/ui/primitives";
@@ -25,6 +26,7 @@ export default async function AttendanceReportPage({ params, searchParams }: {
     from: day(query.from), to: day(query.to),
     month: query.month && /^\d{4}-\d{2}$/.test(query.month) ? query.month : undefined,
     departmentId: recordId(query.departmentId), templateId,
+    limit: scrollingReports.has(key) && !(Number(query.page) > 1) ? 200 : undefined,
     q: query.q?.slice(0, 100), page: Math.max(1, Number(query.page) || 1)
   };
   const [report, templates] = await Promise.all([
@@ -35,7 +37,7 @@ export default async function AttendanceReportPage({ params, searchParams }: {
     <UserFrame activeModule="attendance" sidebarItem="reports" title="Báo cáo chấm công">
       {catalog.ok && item && report.ok ? (
         <AttendanceReportView
-          key={JSON.stringify(filters)}
+          key={JSON.stringify([key, filters, report.data.total, report.data.from, report.data.to])}
           data={report.data}
           item={item}
           canManage={catalog.data.canManage}

@@ -2,7 +2,7 @@
 // AT-39: attendance reports (1Office "Báo cáo chấm công") — list, report view, viewers dialog and export.
 import Link from "next/link";
 import type { Route } from "next";
-import { Fragment, useEffect, useRef, useState, useTransition, type FormEvent } from "react";
+import { useMemo, useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { CaretDown, Export, Eye, FunnelSimple, GearSix, Plus, X } from "@/lib/icons";
 import { ModalDialog } from "@/components/ui/primitives";
@@ -13,6 +13,7 @@ import {
   MONTHLY_REPORTS, REPORTS_WITH_BOARD,
   type AttendanceReportCatalog, type AttendanceReportCell, type AttendanceReportColumn, type AttendanceReportData, type AttendanceReportPerson
 } from "@/lib/attendance-report-types";
+import { checkReportPage, displayBatch, reportGrid, scrollingReports } from "@/lib/attendance-report-display";
 import css from "./attendance-reports.module.css";
 
 type CatalogItem = AttendanceReportCatalog["items"][number];
@@ -133,30 +134,61 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
     if (filterRef.current) filterRef.current.open = false;
     go({ from, to, month, departmentId, q, page: undefined });
   };
+  const scrolling = data.page === 1 && scrollingReports.has(data.key);
+  const [extra, setExtra] = useState<AttendanceReportData["rows"]>([]);
+  const [visible, setVisible] = useState(displayBatch);
+  const [loading, setLoading] = useState(false);
+  const fetching = useRef(false);
+  const loaded = useMemo(() => data.rows.concat(extra), [data.rows, extra]);
+  const grid = useMemo(() => reportGrid(data.key, data.columns, loaded, (data.page - 1) * data.limit), [data, loaded]);
+  const shown = scrolling ? grid.rows.slice(0, visible) : grid.rows;
+  const complete = loaded.length === data.total;
+  const hasMore = scrolling && (!complete || shown.length < grid.rows.length);
+  const loadMore = async () => {
+    if (fetching.current || !hasMore) return;
+    if (visible < grid.rows.length) { setVisible(n => n + displayBatch); return; }
+    fetching.current = true;
+    setLoading(true);
+    setError("");
+    try {
+      const page = 1 + loaded.length / data.limit;
+      const result = await getAttendanceReport(data.key, { ...current, ...query, limit: data.limit, page });
+      if (!result.ok) throw new Error(result.error);
+      checkReportPage(data, loaded, result.data);
+      setExtra(rows => rows.concat(result.data.rows));
+      setVisible(n => n + displayBatch);
+    } catch (e) { setError(e instanceof Error ? e.message : "Không tải được báo cáo."); }
+    finally { setLoading(false); fetching.current = false; }
+  };
   const exportExcel = async () => {
     setExporting(true); setError("");
     try {
       const filters = { from: data.from, to: data.to, month: data.month, templateId, ...query, limit: 200 };
-      const rows = [];
+      const rows: AttendanceReportData["rows"] = [];
       let pageCount = 1;
       for (let page = 1; page <= pageCount; page += 1) {
         const result = await getAttendanceReport(data.key, { ...filters, page });
         if (!result.ok) throw new Error(result.error);
+        if (scrollingReports.has(data.key)) checkReportPage(data, rows, result.data);
         rows.push(...result.data.rows);
-        pageCount = Math.min(result.data.pageCount, 100);
+        if (result.data.pageCount > 100) throw new Error("Báo cáo vượt 20.000 dòng. Vui lòng thu hẹp bộ lọc trước khi xuất.");
+        pageCount = result.data.pageCount;
       }
       const ExcelJS = await import("exceljs");
       const workbook = new ExcelJS.Workbook();
       const sheet = workbook.addWorksheet("Báo cáo");
       sheet.addRow([`${data.heading} ${period}`]);
       sheet.getRow(1).font = { bold: true, size: 13 };
-      const { grouped } = headerRows(data.columns);
-      if (grouped) sheet.addRow(data.columns.map((column) => column.group ?? ""));
-      sheet.addRow(data.columns.map((column) => column.label));
-      let group: string | undefined;
-      for (const row of rows) {
-        if (row.group && row.group !== group) { group = row.group; sheet.addRow([row.group]).font = { bold: true, color: { argb: "FFFF0000" } }; }
-        sheet.addRow(data.columns.map((column) => { const value = row.cells[column.key]; return typeof value === "number" ? value : value ? cellText(value) : ""; }));
+      const output = reportGrid(data.key, data.columns, rows);
+      const { grouped } = headerRows(output.columns);
+      if (grouped) sheet.addRow(output.columns.map((column) => column.group ?? ""));
+      sheet.addRow(output.columns.map((column) => column.label));
+      for (const row of output.rows) {
+        const line = sheet.addRow(output.columns.map((column) => {
+          const value = row.cells[column.key];
+          return typeof value === "number" ? value : value ? cellText(value) : "";
+        }));
+        if (row.group) line.font = { bold: true, color: { argb: "FFFF0000" } };
       }
       sheet.columns.forEach((column, index) => { column.width = index < 3 ? 26 : 16; });
       const buffer = await workbook.xlsx.writeBuffer();
@@ -167,7 +199,7 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
     } catch (e) { setError(e instanceof Error ? e.message : "Không xuất được báo cáo."); }
     finally { setExporting(false); }
   };
-  const header = headerRows(data.columns);
+  const header = headerRows(grid.columns);
   const boardName = templateId ? templates.find((template) => template.id === templateId)?.name : "Bảng chấm công toàn công ty";
   const start = data.total ? (data.page - 1) * data.limit + 1 : 0;
   const end = Math.min(data.total, data.page * data.limit);
@@ -199,25 +231,31 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
       </div>
     </header>
     {error ? <p className={css.error} role="alert">{error}</p> : null}
-    <div className={css.tableWrap}>
-      <table className={css.table}>
+    {scrolling && (grid.rows.length > displayBatch || !complete) ? <div className={css.progress} role="status">
+      {hasMore ? <>
+        <span>Đang hiện {shown.length}/{complete ? grid.rows.length : data.total + grid.rows.length - loaded.length} dòng, kéo xuống để tải thêm</span>
+        {complete ? <button type="button" onClick={() => setVisible(grid.rows.length)}>Hiện tất cả</button> : null}
+        {loading ? <span>Đang tải...</span> : null}
+        {error && !complete ? <button type="button" onClick={loadMore}>Thử lại</button> : null}
+      </> : <span>Đã hiện đủ {shown.length} dòng</span>}
+    </div> : null}
+    <div className={scrolling ? css.scrollingTable : css.tableWrap} onScroll={scrolling ? event => {
+      const el = event.currentTarget;
+      if (el.scrollTop > 0 && el.scrollHeight - el.scrollTop - el.clientHeight < 48) void loadMore();
+    } : undefined}>
+      {shown.length ? <table className={css.table}>
         <thead>
           <tr>{header.top.map((cell, index) => cell.column
             ? <th key={cell.column.key} rowSpan={header.grouped ? 2 : 1} className={cell.column.align ? css[cell.column.align] : undefined}>{cell.label}</th>
             : <th key={`${cell.label}-${index}`} colSpan={cell.span} className={css.center}>{cell.label}</th>)}</tr>
           {header.grouped ? <tr>{header.bottom.map((column) => <th key={column.key} className={column.align ? css[column.align] : undefined}>{column.label}</th>)}</tr> : null}
         </thead>
-        <tbody>{data.rows.map((row, index) => {
-          const groupRow = row.group && row.group !== data.rows[index - 1]?.group ? row.group : null;
-          return <Fragment key={row.id}>
-            {groupRow ? <tr className={css.groupRow}><td colSpan={data.columns.length}>{groupRow}</td></tr> : null}
-            <tr>{data.columns.map((column) => <td key={column.key} className={[column.align ? css[column.align] : "", data.key === "department-hours" && column.key === "department" ? css.departmentCell : ""].join(" ")}>{cellText(row.cells[column.key])}</td>)}</tr>
-          </Fragment>;
-        })}</tbody>
-      </table>
-      {!data.rows.length ? <p className={css.empty}>Không tìm thấy kết quả nào</p> : null}
+        <tbody>{shown.map(row => <tr key={row.id} className={row.group ? css.groupRow : undefined}>
+          {grid.columns.map((column) => <td key={column.key} className={[column.align ? css[column.align] : "", data.key === "department-hours" && column.key === "department" ? css.departmentCell : ""].join(" ")}>{cellText(row.cells[column.key])}</td>)}
+        </tr>)}</tbody>
+      </table> : <p className={css.empty}>Không tìm thấy kết quả nào</p>}
     </div>
-    {data.pageCount > 1 || data.total ? <footer className={css.pager}>
+    {!scrolling && (data.pageCount > 1 || data.total) ? <footer className={css.pager}>
       <span>Hiển thị {start}-{end}/{data.total} bản ghi</span>
       {data.pageCount > 1 ? <span className={css.pages}>
         <button type="button" disabled={data.page <= 1} onClick={() => go({ page: data.page - 1 })}>‹</button>
