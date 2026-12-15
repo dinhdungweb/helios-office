@@ -28,7 +28,10 @@ const addMonths = (date: string, n: number) => {
 };
 export function policyFor(
   config: LeavePolicyConfiguration,
-  person: Pick<PolicyPerson, "id" | "departmentIds" | "positionId" | "titleId" | "levelId">,
+  person: Pick<
+    PolicyPerson,
+    "id" | "departmentIds" | "positionId" | "titleId" | "levelId"
+  >,
   month: string,
 ) {
   return (
@@ -348,7 +351,8 @@ export function monthlyPolicyGrant(
       };
       for (let m = month; m >= origin.slice(0, 7); m = monthAdd(m, -1)) {
         if (
-          monthlyPolicyGrant(withoutBonuses, person, m, asOf, forecast).annual <= 0
+          monthlyPolicyGrant(withoutBonuses, person, m, asOf, forecast)
+            .annual <= 0
         )
           break;
         continuous++;
@@ -440,7 +444,7 @@ export function calculatePolicyYear(
   add("opening:seniority", `${year}-01-01`, "seniority", seniority);
   add("opening:carry", `${year}-01-01`, "carryover", opening.carryover);
   const events: { date: string; order: number; run: () => void }[] = [];
-  const consume = (amount: number) => {
+  const consume = (amount: number, manual = false) => {
     let rest = amount;
     for (const lot of lots.sort((a, b) =>
       (a.expires ?? "9999").localeCompare(b.expires ?? "9999"),
@@ -448,6 +452,11 @@ export function calculatePolicyYear(
       const used = Math.min(Math.max(0, lot.amount), rest);
       lot.amount -= used;
       rest -= used;
+    }
+    if (manual) {
+      const fromSenior = Math.min(Math.max(0, seniority), rest);
+      seniority -= fromSenior;
+      rest -= fromSenior;
     }
     const usedAnnual = Math.min(Math.max(0, annual), rest);
     annual -= usedAnnual;
@@ -585,8 +594,23 @@ export function calculatePolicyYear(
         });
     }
   }
-  for (const [i, e] of movements.entries())
-    if (e.date >= `${year}-01-01` && e.date <= until)
+  // A correction cancels the matching dated posting before allocation.
+  const net = new Map<string, PolicyMovement>();
+  for (const [idx, event] of movements.entries()) {
+    if (!event.ledgerCategory) {
+      net.set(String(idx), event);
+      continue;
+    }
+    const key = [event.date, event.category, event.ledgerCategory ?? ""].join(
+      ":",
+    );
+    net.set(key, {
+      ...event,
+      amount: (net.get(key)?.amount ?? 0) + event.amount,
+    });
+  }
+  for (const [i, e] of [...net.values()].entries())
+    if (e.amount !== 0 && e.date >= `${year}-01-01` && e.date <= until)
       events.push({
         date: e.date,
         order: 3,
@@ -603,10 +627,19 @@ export function calculatePolicyYear(
               expires: carryExpiry(rule, e.date, config.monthlyStartDay),
             });
           } else if (e.category === "used") {
-            if (e.amount >= 0) consume(e.amount);
+            if (e.amount >= 0) consume(e.amount, e.ledgerCategory === "used");
             else annual -= e.amount;
           } else if (e.category === "expired") {
-            consume(e.amount);
+            if (e.ledgerCategory === "annual") annual -= e.amount;
+            else if (e.ledgerCategory === "seniority") seniority -= e.amount;
+            else if (e.ledgerCategory === "carryover") {
+              let left = e.amount;
+              for (const lot of lots) {
+                const cut = Math.min(Math.max(0, lot.amount), left);
+                lot.amount -= cut;
+                left -= cut;
+              }
+            } else consume(e.amount);
           }
           void i;
         },

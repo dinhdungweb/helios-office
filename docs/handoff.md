@@ -1,3 +1,7 @@
+## 15/12/2026 — AT-34 và AT-35, số phép nhập trực tiếp
+
+[Trial và Chrome QA](test-reports/2026-12-15-at34-manual.md). 7 dòng trên hồ sơ QA_AT2627_1512_XM, đủ 5 loại phép. Khớp 36 ô hiển thị năm và tháng, kiểm tra thêm trường hợp âm 0,5 và lưu lại. Giữ trạng thái partial vì còn chính sách theo hợp đồng, ca hỗn hợp và tính lại kỳ cũ. Chưa có dữ liệu hãng AT-33 và tháng HR thật.
+
 ## 15/12/2026 — AT-32, Máy chấm công
 
 [Đối chiếu trên Chrome và kết quả kiểm thử](test-reports/2026-12-15-at32-machines.md). Máy thử Trial 19 đã tạm dừng, xuất thử 2364 chỉ chọn Mã máy. Helios QA đã đổi mã và đổi lại, giữ nguyên nhật ký, chặn trùng và tải đúng cột trong lịch sử. AT-33 và đối soát tháng thực tế chờ chủ dự án gửi thiết bị, tài liệu và dữ liệu HR. Tiếp tục AT-34 và AT-35 độc lập.

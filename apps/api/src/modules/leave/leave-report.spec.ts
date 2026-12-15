@@ -131,7 +131,10 @@ function setup() {
         .fn()
         .mockResolvedValue({ id: "annual", deductsBalance: true }),
     },
-    leaveBalanceTransaction: { updateMany: jest.fn() },
+    leaveBalanceTransaction: {
+      updateMany: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
     auditLog: { create: jest.fn() },
   };
   const prisma = {

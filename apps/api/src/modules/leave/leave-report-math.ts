@@ -52,17 +52,32 @@ export function leaveSnapshot(
     (a, b) => a.date.localeCompare(b.date) || rank(a.field) - rank(b.field),
   );
   const remaining = (g: Group) => g.total - g.used - g.expired;
-  const consume = (field: "used" | "expired", amount: number) => {
+  let overdrawn = 0;
+  const consume = (
+    field: "used" | "expired",
+    amount: number,
+    manual: boolean,
+  ) => {
     let rest = amount;
     if (amount >= 0) {
-      for (const g of [carryover, annual, seniority]) {
+      for (const g of manual
+        ? [carryover, seniority, annual]
+        : [carryover, annual, seniority]) {
         const used = Math.min(rest, Math.max(0, remaining(g)));
         g[field] += used;
         rest -= used;
       }
-      annual[field] += rest;
+      if (manual && field === "used") overdrawn += rest;
+      else annual[field] += rest;
     } else {
-      for (const g of [seniority, annual, carryover]) {
+      if (manual && field === "used") {
+        const back = Math.min(-rest, overdrawn);
+        overdrawn -= back;
+        rest += back;
+      }
+      for (const g of manual
+        ? [annual, seniority, carryover]
+        : [seniority, annual, carryover]) {
         const refund = Math.min(-rest, Math.max(0, g[field]));
         g[field] -= refund;
         rest += refund;
@@ -108,7 +123,7 @@ export function leaveSnapshot(
       else if (m.category === "advance") advance += m.amount;
       else annual.total += m.amount;
     } else if (m.field === "used" || m.field === "expired")
-      consume(m.field, m.amount);
+      consume(m.field, m.amount, m.category === "used");
   }
   for (const g of [carryover, annual, seniority]) {
     g.total = r(g.total);
@@ -119,6 +134,8 @@ export function leaveSnapshot(
   const total = empty();
   for (const k of ["total", "used", "expired", "closing"] as const)
     total[k] = r(carryover[k] + annual[k] + seniority[k]);
+  total.used = r(total.used + overdrawn);
+  total.closing = r(total.closing - overdrawn);
   return {
     total,
     carryover,

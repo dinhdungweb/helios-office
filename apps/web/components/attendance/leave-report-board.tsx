@@ -42,7 +42,7 @@ import {
 import { LeaveReportSearch } from "./leave-report-search";
 import styles from "./leave-reports.module.css";
 const number = (n: number) =>
-  new Intl.NumberFormat("en", { maximumFractionDigits: 2 }).format(n);
+  new Intl.NumberFormat("en", { maximumFractionDigits: 1 }).format(n);
 const PATH = "/user/attendance/leave-balances";
 export function LeavePeriodPicker({
   year,
@@ -304,7 +304,9 @@ function LeaveEditDialog({
                 onClick={() =>
                   setRows((prev) => [
                     ...prev,
-                    { date: "", category: "", amount: "", note: "" },
+                    prev.length
+                      ? { ...prev[prev.length - 1], id: undefined }
+                      : { date: "", category: "", amount: "", note: "" },
                   ])
                 }
               >
@@ -355,6 +357,7 @@ export function LeaveReportBoard({
       x: number;
       y: number;
     } | null>(null),
+    [confirmRow, setConfirmRow] = useState<LeaveReportRow | null>(null),
     [editing, setEditing] = useState<LeaveReportRow | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -707,21 +710,9 @@ export function LeaveReportBoard({
             role="menuitem"
             type="button"
             disabled={busy}
-            onClick={async () => {
-              const id = context.row.employee.id;
+            onClick={() => {
+              setConfirmRow(context.row);
               setContext(null);
-              setBusy(true);
-              setError("");
-              try {
-                const r = await recalculateLeaveAction(id, data.year);
-                if (!r.ok) setError(r.error);
-                else {
-                  setNotice("Đã tính toán lại phép.");
-                  router.refresh();
-                }
-              } finally {
-                setBusy(false);
-              }
             }}
           >
             <Reload size={16} />
@@ -740,6 +731,27 @@ export function LeaveReportBoard({
           </button>
         </div>
       ) : null}
+      {confirmRow ? (
+        <RecalculationPrompt
+          onCancel={() => setConfirmRow(null)}
+          onConfirm={async () => {
+            const id = confirmRow.employee.id;
+            setConfirmRow(null);
+            setBusy(true);
+            setError("");
+            try {
+              const r = await recalculateLeaveAction(id, data.year);
+              if (!r.ok) setError(r.error);
+              else {
+                setNotice("Đã tính toán lại phép.");
+                router.refresh();
+              }
+            } finally {
+              setBusy(false);
+            }
+          }}
+        />
+      ) : null}
       {editing ? (
         <LeaveEditDialog
           row={editing}
@@ -753,5 +765,41 @@ export function LeaveReportBoard({
         />
       ) : null}
     </main>
+  );
+}
+
+function RecalculationPrompt({
+  onCancel,
+  onConfirm,
+}: {
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  return (
+    <ModalDialog
+      ref={ref}
+      title="Xác nhận"
+      className={styles.recalcDialog}
+      onCancel={onCancel}
+      onCloseRequest={onCancel}
+    >
+      <div className={styles.recalcBody}>
+        Tác vụ này sẽ tính toán lại phép của nhân sự trong kỳ đã chọn.
+        <br />
+        Bạn có chắc chắn thực hiện tác vụ này?
+      </div>
+      <footer className={styles.editFooter}>
+        <button className="primary-button" type="button" onClick={onConfirm}>
+          Đồng ý
+        </button>
+        <button className="secondary-button" type="button" onClick={onCancel}>
+          Hủy bỏ
+        </button>
+      </footer>
+    </ModalDialog>
   );
 }

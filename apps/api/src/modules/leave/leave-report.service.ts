@@ -1,3 +1,4 @@
+import { manualCorrections } from "./leave-manual-reset";
 import { LeavePolicyAccrualService } from "./leave-policy-accrual.service";
 import { LeavePolicySettingsService } from "./leave-policy-settings.service";
 import {
@@ -494,6 +495,7 @@ export class LeaveReportService {
           data: { deletedAt: new Date(), appliedAmount: 0 },
         });
       }
+    await this.reconcileManual(tx, employeeId, annual.id, dto.year, actorId);
     await tx.auditLog.create({
       data: {
         ...this.audit.contextFields(),
@@ -506,6 +508,121 @@ export class LeaveReportService {
         afterValue: JSON.parse(JSON.stringify(output)),
       },
     });
+  }
+  private async reconcileManual(
+    tx: Tx,
+    employeeId: string,
+    leaveTypeId: string,
+    year: number,
+    actorId: string | null,
+  ) {
+    const rows = await tx.leaveManualEntry.findMany({
+      where: {
+        employeeId,
+        year,
+        deletedAt: null,
+        effectiveDate: { lte: new Date(today() + "T00:00:00Z") },
+      },
+      orderBy: [{ effectiveDate: "asc" }, { id: "asc" }],
+    });
+    const entries = await tx.leaveBalanceTransaction.findMany({
+      where: {
+        balance: { employeeId, leaveTypeId, year },
+        OR: [{ sourceKey: { startsWith: "manual-reset:" } }, { field: "used" }],
+      },
+      select: {
+        field: true,
+        sourceKey: true,
+        category: true,
+        amount: true,
+        effectiveDate: true,
+        createdAt: true,
+        requestId: true,
+      },
+    });
+    const previous: Movement[] = [],
+      usage: Movement[] = [];
+    const ids = [
+      ...new Set(entries.flatMap((e) => (e.requestId ? [e.requestId] : []))),
+    ];
+    const requests = ids.length
+      ? await tx.request.findMany({
+          where: { id: { in: ids } },
+          select: { id: true, payload: true },
+        })
+      : [];
+    const daysById = new Map(
+      requests.map((r) => [
+        r.id,
+        (r.payload as { days?: { date: string; units: number }[] } | null)
+          ?.days,
+      ]),
+    );
+    for (const t of entries) {
+      const amount = Number(t.amount);
+      const at = t.effectiveDate
+        ? date(t.effectiveDate)
+        : localDate(t.createdAt.getTime(), "Asia/Ho_Chi_Minh");
+      if (t.sourceKey?.startsWith("manual-reset:")) {
+        previous.push({
+          field: t.field,
+          category: t.category,
+          amount,
+          date: at,
+        });
+      } else if (!t.sourceKey?.startsWith("manual:")) {
+        const days = t.requestId
+          ? daysById
+              .get(t.requestId)
+              ?.filter(
+                (d) =>
+                  typeof d.date === "string" &&
+                  d.date.startsWith(year + "-") &&
+                  Number.isFinite(d.units) &&
+                  d.units > 0,
+              )
+          : [];
+        const units = days?.reduce((n, d) => n + d.units, 0) ?? 0;
+        if (days && units)
+          for (const d of days)
+            usage.push({
+              field: "used",
+              date: d.date,
+              amount: (amount * d.units) / units,
+            });
+        else usage.push({ field: "used", amount, date: at });
+      }
+    }
+    const corrections = manualCorrections(
+      rows.map((r) => ({
+        date: date(r.effectiveDate),
+        category: r.category,
+        amount: Number(r.amount),
+      })),
+      previous,
+      usage,
+    );
+    for (const c of corrections) {
+      const sourceKey = "manual-reset:" + randomUUID();
+      await this.balances.post(tx, {
+        employeeId,
+        leaveTypeId,
+        year,
+        field: c.field,
+        amount: c.amount,
+        kind: "adjust",
+        reason: "Đối chiếu số phép nhập trực tiếp",
+        actorId,
+        sourceKey,
+      });
+      await tx.leaveBalanceTransaction.updateMany({
+        where: { sourceKey, balance: { employeeId, leaveTypeId, year } },
+        data: {
+          effectiveDate: new Date(c.date + "T00:00:00Z"),
+          category: c.category,
+        },
+      });
+    }
   }
   private async movement(
     tx: Tx,
@@ -596,6 +713,13 @@ export class LeaveReportService {
             },
           });
         }
+        await this.reconcileManual(
+          tx,
+          item.employeeId,
+          annual.id,
+          item.year,
+          null,
+        );
       });
     return { appliedGroups: pending.length };
   }

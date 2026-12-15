@@ -767,3 +767,11 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
+.recalcDialog {
+  width: min(480px, calc(100vw - 24px));
+  padding: 0;
+}
+.recalcBody {
+  padding: 16px;
+  line-height: 1.6;
+}
