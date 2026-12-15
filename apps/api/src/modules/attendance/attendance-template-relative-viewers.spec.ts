@@ -1,4 +1,5 @@
 import type { AuthenticatedUser } from "../auth/auth.types";
+import { sharedMembership } from "./attendance-template-relative-viewers";
 import { sharedBoardScope } from "./attendance-template-share-scope";
 import { currentViewerGroups,positionAtDepartment,viewerGroupCatalog } from "./attendance-template-viewer-groups";
 
@@ -73,7 +74,7 @@ it("matches only active job positions and permission groups when resolving super
 });
 
 it.each([
-  ["department","d",true],["department","team",false],
+  ["department","d",false],["department","team",false],
   ["branch","team",true],["branch","other",false],
   ["company","other",true],["company","outside",false],
   ["management","team",true],["management","other",false]
@@ -116,4 +117,29 @@ it("revokes group and relative grants immediately when a catalog entry is archiv
     "@positionRelative:p:department","@jobTitleRelative:j:branch"])
     expect(await read(id)).toEqual({id:{in:[]}});
   expect(await read("@department:d")).toEqual({});
+});
+
+it("Trial 578 lists the same-department supervisor but checks independent grants for rows",async()=>{
+  const {db,read,findMany}=fixture();
+  const role="@supervisor:d", relative="@positionRelative:p:department";
+  const configure=(supervisorIds:string[])=>{
+    findMany.mockResolvedValueOnce([{id:"d",supervisorsConfigured:true,supervisorIds}]);
+    if(supervisorIds.includes(relative))findMany.mockResolvedValueOnce(units);
+  };
+  configure([relative]);
+  expect((await sharedMembership(db,user))?.keys).toContain(role);
+  for(const mode of ["all","department"]){
+    configure([relative]);
+    expect(await read(role,mode)).toEqual({id:{in:[]}});
+  }
+  for(const id of ["e","@position:p"]){
+    configure([relative,id]);
+    expect(await read(role)).toEqual({});
+  }
+  configure([relative]);
+  expect(await sharedBoardScope(db,user,{active:true,viewerIds:[role,"@position:p"],
+    viewerRules:[{employeeId:role,mode:"all"},{employeeId:"@position:p",mode:"department"}]},units))
+    .toEqual({departmentId:{in:["d"]}});
+  configure([]);
+  expect((await sharedMembership(db,user))?.keys).not.toContain(role);
 });

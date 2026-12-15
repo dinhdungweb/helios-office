@@ -8,7 +8,7 @@ import {suffixes} from "./attendance-template-viewer-labels";
 
 // Additional principals are read-only on Công → Danh sách. Never include these
 // in the management, import, shift assignment or payroll visibility predicate.
-export async function sharedMembership(prisma:Reader,user:AuthenticatedUser) {
+export async function sharedMembership(prisma:Reader,user:AuthenticatedUser, purpose:"list"|"rows"="list") {
   const account=user.account;
   if(!account?.employeeId||account.accountStatus!=="active")return null;
   const person=await prisma.employee.findUnique({where:{id:account.employeeId},select:{
@@ -48,6 +48,9 @@ export async function sharedMembership(prisma:Reader,user:AuthenticatedUser) {
       for(const row of candidates){
         for(const key of relative){
           if(!row.supervisorIds.includes(key))continue;
+          // Trial 578: a same-department position lists the board, but its
+          // report is empty. A separate direct grant still applies below.
+          if(purpose==="rows" && key.endsWith(":department"))continue;
           const scope=key.split(":")[2];
           if(matchesSupervisorUnit(person.departmentId,row.id,scope,units)){
             matched.add(row.id);

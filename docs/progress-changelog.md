@@ -1,3 +1,7 @@
+## 15/12/2026 — AT-26 và AT-27, đối chiếu Trial 578 sau duyệt
+
+Đã thử giám sát bằng 13155. Vị trí cùng phòng ban thấy tên bảng, không đọc được dòng. Vị trí trực tiếp và người giám sát trực tiếp đọc 2 dòng. Đã gỡ quyền, khóa 13155 và ngừng 578. Đã duyệt chi 2114 và ghi nhận hoàn ứng 2115. Số dư phiếu 0. Helios nhận liên kết hoàn đủ cùng ngày qua advanceSourceId. [Bằng chứng và giới hạn](test-reports/2026-12-15-at26-at27-trial578.md). Không cần mở lại tài khoản hoặc lập lại phiếu. Còn đối chiếu dương Lương vị trí.
+
 ## 15/12/2026 — AT-26, AT-27, đã hậu kiểm Chrome production 13e2cf9
 
 Admin đăng nhập thành công. Đã hủy cả hai bản nháp production, 0 bảng sau kiểm tra. 100 trường, 8 toán tử Lương vị trí, 4 phạm vi xem, 274 từ khóa tháng, thử nhập 6 dòng theo Trial 578 và Công chuẩn. Không xác nhận kết quả tính trên production trống. [Bằng chứng](test-reports/2026-12-15-at26-at27-trial578.md).

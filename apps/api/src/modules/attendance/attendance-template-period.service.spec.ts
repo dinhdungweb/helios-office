@@ -197,3 +197,24 @@ it.each(["shiftAssignment","shiftAssignmentPlan"])("does not seal stale shift ca
  await expect(service.change(actor,"t",{month:"2026-11",action:"lock"})).rejects.toThrow("Dữ liệu vừa thay đổi");
  expect(prisma.attendanceTemplatePeriod.upsert).not.toHaveBeenCalled();
 });
+
+it("Trial 578 checks the live supervisor grant before returning frozen figures",async()=>{
+  const {service,prisma,templates}=fixture();
+  const role="@supervisor:d";
+  templates.detail.mockResolvedValue({...template,viewerIds:[role],viewerRules:[{employeeId:role,mode:"all"}]});
+  prisma.attendanceTemplatePeriod.findUnique.mockResolvedValue({employeeIds:["e"],lockedAt:new Date(),snapshot:result});
+  const department={id:"d",name:"QA",parentId:null,permissionStructure:"department"};
+  const viewer={account:{...actor.account,accountStatus:"active"}} as AuthenticatedUser;
+  Object.assign(prisma.employee,{findUnique:async()=>({id:"e",departmentId:"d",positionId:"p",status:"active",
+    department:{status:"active"},position:{status:"active"},userAccount:{id:"owner",accountStatus:"active"}})});
+  for(const [principal,visible] of [["@positionRelative:p:department",false],["@position:p",true],["e",true]] as const){
+    prisma.department.findMany.mockResolvedValueOnce([department])
+      .mockResolvedValueOnce([{...department,supervisorsConfigured:true,supervisorIds:[principal]}]);
+    if(!visible)prisma.department.findMany.mockResolvedValueOnce([department]);
+    prisma.employee.findMany.mockResolvedValueOnce(visible?[{id:"e"}]:[]);
+    const report=await service.report(viewer,"t",{month:"2026-11",shared:"1"});
+    expect(prisma.employee.findMany.mock.calls.at(-1)?.[0].where.AND[2]).toEqual(visible?{}:{id:{in:[]}});
+    expect(report.items.map(row=>row.totalUnits)).toEqual(visible?[2]:[]);
+  }
+  expect(templates.report).not.toHaveBeenCalled();
+});

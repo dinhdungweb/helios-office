@@ -12,6 +12,7 @@ import {JwtAuthGuard} from "../auth/jwt-auth.guard";
 import {EmployeeRecordsService} from "../employee-records/employee-records.service";
 import {definitionKey,employeeCustomValueKey} from "./employee-field-keys";
 import {AttendanceDocumentBatch,documentPostings} from "./attendance-source-documents";
+import {settledAdvances} from "./attendance-settlements";
 import {postingKeys,postingsName,postingTable,type Posting} from "./attendance-postings";
 
 class PostingDto implements Posting {
@@ -64,6 +65,7 @@ export class AttendancePostingsController {
         const after=[...merged.values()];
         if(JSON.stringify(before)===JSON.stringify(after))return {version:row?.version??0,updated:false};
         if((row?.version??0)!==version)throw conflict();
+        settledAdvances(after);
         const openings=new Set<string>();
         for(const p of after){
           if(p.status!=="posted"||p.metric!=="ADVANCE_PERIOD_MONEY"||!p.sourceId.startsWith("doc:opening:"))continue;

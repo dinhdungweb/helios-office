@@ -1,6 +1,7 @@
 import {BadRequestException} from "@nestjs/common";
 import {Type} from "class-transformer";
 import {ArrayMaxSize,ArrayMinSize,IsArray,IsIn,IsInt,IsString,IsUUID,Matches,Max,Min,ValidateIf,ValidateNested} from "class-validator";
+import {settlementId} from "./attendance-settlements";
 import type {Posting} from "./attendance-postings";
 
 const types = ["contract","order","revenue","receipt","commission","advance","clearance","opening"] as const;
@@ -8,6 +9,7 @@ type DocumentKind = typeof types[number];
 
 export class AttendanceSourceDocument {
   @IsString() @Matches(/^[\w.:-]{1,75}$/) sourceId!:string;
+  @ValidateIf((_,v)=>v!==undefined) @IsString() @Matches(/^[\w.-]{1,75}$/) advanceSourceId?:string;
   @IsIn(types) kind!:DocumentKind;
   @IsString() @Matches(/^\d{4}-\d{2}-\d{2}$/) date!:string;
   @IsIn(["posted","void"]) status!:"posted"|"void";
@@ -27,12 +29,17 @@ export class AttendanceDocumentBatch {
 // amount for a count-only order. Never infer commission, VAT or payment.
 export function documentPostings(documents:AttendanceSourceDocument[]):Posting[]{
   const entries:Posting[]=[];
-  for(const {kind,sourceId,date,status,amount,beforeVat} of documents){
+  for(const {kind,sourceId,date,status,amount,beforeVat,advanceSourceId} of documents){
     const post=(metric:string,value:number)=>entries.push({
       sourceId:"doc:"+kind+":"+sourceId,date,status,metric,amount:value
     });
     if(kind!=="receipt"&&beforeVat!==undefined)
       throw new BadRequestException("Chỉ phiếu thu có số tiền trước thuế.");
+    if(advanceSourceId!==undefined){
+      if(kind!=="clearance")throw new BadRequestException("Chỉ phiếu hoàn ứng được tham chiếu phiếu chi.");
+      entries.push({sourceId:settlementId(advanceSourceId,sourceId),date,status,metric:"ADVANCE_CLEAR_MONEY",amount});
+      continue;
+    }
     switch(kind){
       case "order":
       case "contract":

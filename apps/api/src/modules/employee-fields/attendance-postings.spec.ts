@@ -108,3 +108,68 @@ it("replays DS1423 on Trial 578 without implying a contract, order, or earned co
   });
   expect(postingTotals(actual,keys,"2027-01","2027-01-01","2027-01-31")).toEqual({INCOME_MONEY_LAST:151227});
 });
+
+describe("Trial 578 – linked same-day clearance",()=>{
+  const advance={kind:"advance",sourceId:"PC_2026_873",amount:1000,date:"2026-12-15",status:"posted"} as const;
+  const receipt={...advance,kind:"clearance",sourceId:"PT__2026_659",advanceSourceId:advance.sourceId} as const;
+  const revenue={...advance,kind:"revenue",sourceId:"DS1423",amount:151227} as const;
+  const entries=table.decode(table.encode(documentPostings([advance,receipt,revenue])));
+  const total=(events:Posting[],segment?:{from:string;to:string})=>
+    postingTotals(events,keys,"2026-12","2026-12-01","2026-12-31",segment);
+  it("replays six Trial cells and counts each linked document once",()=>{
+    expect(total(entries)).toEqual({INCOME_MONEY:151227,INCOME_BEFORE_VAT_MONEY:151227,
+      FINANCE_ADVANCE_MONEY:0,ADVANCE_PERIOD_MONEY:-1000,ADVANCE_CLEAR_MONEY:1000});
+    expect(total(entries,{from:"2026-12-01",to:"2026-12-14"})).toMatchObject({
+      ADVANCE_CLEAR_MONEY:0,ADVANCE_PERIOD_MONEY:0,FINANCE_ADVANCE_MONEY:0});
+    expect(total(entries,{from:"2026-12-15",to:"2026-12-31"})).toEqual(total(entries));
+    expect(total(documentPostings([advance,{...receipt,status:"void"}]))).toEqual({
+      FINANCE_ADVANCE_MONEY:1000,ADVANCE_CLEAR_MONEY:0});
+    expect(total(documentPostings([advance,{...receipt,advanceSourceId:undefined}]))).toEqual({
+      FINANCE_ADVANCE_MONEY:1000,ADVANCE_CLEAR_MONEY:1000});
+  });
+  it("preserves opening balance and never carries a display adjustment into the next period",()=>{
+    const withOpening=[...entries,...documentPostings([{...advance,sourceId:"B",kind:"opening",date:"2026-12-01",amount:35}])];
+    expect(total(withOpening).ADVANCE_PERIOD_MONEY).toBe(35);
+    expect(postingTotals(withOpening,keys,"2027-01","2027-01-01","2027-01-31").ADVANCE_PERIOD_MONEY).toBe(35);
+  });
+  it("loads both halves for each individual keyword without exposing other totals",async()=>{
+    const field={id:"f",definition:pii.encrypt(JSON.stringify(def),definitionKey),
+      values:[{employeeId:"e",value:pii.encrypt(JSON.stringify(table.encode(entries)),employeeCustomValueKey("e","f"))}]};
+    for(const key of ["FINANCE_ADVANCE_MONEY","ADVANCE_PERIOD_MONEY","ADVANCE_CLEAR_MONEY"]){
+      const request=new Set([key]);
+      const rows=await readPostings({employeeField:{findMany:async()=>[field]}} as never,["e"],request,pii);
+      expect(postingTotals(rows.get("e"),request,"2026-12","2026-12-01","2026-12-31")).toEqual({[key]:total(entries)[key]});
+    }
+  });
+  it("rejects missing, duplicated, partial, cancelled or cross-date links",()=>{
+    for(const pair of [[receipt],[advance,{...receipt,amount:300}],[advance,{...receipt,date:"2026-12-16"}],
+      [{...advance,status:"void" as const},receipt],[advance,receipt,{...receipt,sourceId:"PT2"}],
+      [advance,receipt,{...receipt,advanceSourceId:undefined}]]){
+      expect(()=>total(documentPostings(pair))).toThrow();
+    }
+    expect(()=>documentPostings([{...advance,advanceSourceId:"wrong"}])).toThrow();
+    expect(()=>documentPostings([{...receipt,sourceId:"PT:659"}])).toThrow();
+  });
+});
+
+it("links a receipt to the same employee's saved advance and rejects a duplicate before writing",async()=>{
+  const advance={kind:"advance",sourceId:"PC_2026_873",amount:1000,date:"2026-12-15",status:"posted"} as const;
+  const receipt={...advance,kind:"clearance",sourceId:"PT__2026_659",advanceSourceId:advance.sourceId} as const;
+  const value=pii.encrypt(JSON.stringify(table.encode(documentPostings([advance]))),employeeCustomValueKey("e","f"));
+  const findUnique=jest.fn().mockResolvedValue({version:1,value});
+  const updateMany=jest.fn().mockResolvedValue({count:1});
+  const log=jest.fn();
+  const tx={$queryRaw:jest.fn(),employeeField:{findMany:async()=>[{id:"f",version:1,definition:pii.encrypt(JSON.stringify(def),definitionKey)}]},
+    employeeCustomFieldValue:{findUnique,updateMany},auditLog:{create:log}};
+  const db={$transaction:jest.fn(fn=>fn(tx))};
+  const controller=new AttendancePostingsController(db as never,{access:async()=>({canManageSensitive:true})} as never,pii,{contextFields:()=>({})} as never);
+  const user={account:{adminRole:"system_admin"}} as never;
+  const batch={version:1,fieldId:"f",fieldVersion:1,documents:[receipt]};
+  await expect(controller.writeDocuments(user,"e",{...batch,documents:[{...receipt,advanceSourceId:"other"}]})).rejects.toThrow("phiếu chi");
+  expect(await controller.writeDocuments(user,"e",batch)).toEqual({updated:true,version:2});
+  findUnique.mockResolvedValue({version:2,value:updateMany.mock.calls[0][0].data.value});
+  expect(await controller.writeDocuments(user,"e",batch)).toEqual({updated:false,version:2});
+  await expect(controller.writeDocuments(user,"e",{...batch,version:2,documents:[{...receipt,sourceId:"PT_2"}]})).rejects.toThrow("đã được hoàn");
+  expect(log).toHaveBeenCalledTimes(1);
+  expect(updateMany).toHaveBeenCalledTimes(1);
+});

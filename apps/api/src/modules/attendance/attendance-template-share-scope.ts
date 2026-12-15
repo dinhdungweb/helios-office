@@ -14,7 +14,7 @@ export async function sharedBoardScope(
   const deny = { id: { in: [] as string[] } };
   const account = user.account;
   if (!template.active || !account?.employeeId || account.accountStatus !== "active") return deny;
-  const person = await sharedMembership(prisma,user);
+  const person = await sharedMembership(prisma,user,"rows");
   if (!person) return deny;
   const groups=person.keys;
   const rules = parseTemplateViewerRules(template.viewerRules);
