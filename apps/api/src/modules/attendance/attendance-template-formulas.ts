@@ -1,3 +1,4 @@
+import type {CalculationTrace} from "./calculation-data";
 import {shiftMoreLabels} from "./attendance-template-shiftmore";
 import {monthSourceLabels} from "./attendance-template-month-sources";
 import {profileLabels} from "./attendance-template-profile";
@@ -96,7 +97,7 @@ function sourceValues(day: MealSource & Partial<SourceDay>, date: string): Value
 }
 
 type RecordContext = { values: Values; date: string; source: boolean; extension?:boolean };
-export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string; source: SourceDay | null; values?: Values; extensions?:Values[] }[], dates: string[], legacy?: { shift: (input: Record<string, number | string>) => number; overtime: (input: Record<string, number | string>) => number }, monthInputs: Values = {}, extras: ReadonlyMap<string, TemplateExtraRows> = new Map()) {
+export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string; source: SourceDay | null; values?: Values; extensions?:Values[] }[], dates: string[], legacy?: { shift: (input: Record<string, number | string>) => number; overtime: (input: Record<string, number | string>) => number }, monthInputs: Values = {}, extras: ReadonlyMap<string, TemplateExtraRows> = new Map(), capture?:(trace:CalculationTrace)=>void) {
   const issues: string[] = [], tables = Object.fromEntries(TEMPLATE_FORMULA_SCOPES.map(scope => [scope, []])) as unknown as Record<TemplateFormulaScope, RecordContext[]>;
   const rowMap = new Map(rows.map(row => [row.scope + "!" + row.key, row]));
   // A new extension column must not change the range of unrelated formulas.
@@ -264,5 +265,14 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
     const values=tables[row.scope].flatMap((record,index)=>record.extension&&!extensionRows.has(row)?[]:[read(row.scope,index,row.key)]);
     columnTotals[row.scope+"!"+row.key]=values.some(value=>value===null)?null:row.result==="text"?values.map(value=>String(value)).join(" | "):values.every(value=>typeof value==="number")?values.reduce<number>((sum,value)=>sum+Number(value),0):null;
   }
-  return { days: dayResults, month, columnTotals, issues: [...new Set(issues)] };
+  // Only the one-person XLSX path requests this transient view. Capture after
+  // evaluation so optional columns never change report values or formula issues.
+  const report = { days: dayResults, month, columnTotals, issues: [...new Set(issues)] };
+  if (capture) capture({
+    tables, rows, monthInputs, read,
+    includesExtensions:(scope,key)=>{const row=rowMap.get(scope+"!"+key);return !!row&&extensionRows.has(row);},
+    skipCustom:index=>!cells[index].source&&!cells[index].extensions?.length&&
+      !EXTRA_TEMPLATE_SCOPES.some(scope=>extras.get(cells[index].date)?.[scope]?.length)
+  });
+  return report;
 }

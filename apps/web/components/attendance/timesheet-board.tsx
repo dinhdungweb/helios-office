@@ -1,4 +1,5 @@
 "use client";
+import {CalculationRow} from "./calculation-row";
 
 import { useCallback, useEffect, useRef, useState, useTransition, type CSSProperties } from "react";
 import type { Route } from "next";
@@ -264,7 +265,6 @@ export function TimesheetBoard({ data, canConfirm, canEdit: canEditPermission, c
   const { ref: viewMenuRef, onAction: viewMenuAction } = useAttendanceToolsMenu();
   const { ref: pageMenuRef } = useAttendanceToolsMenu();
   const [openDay, setOpenDay] = useState<{ id: string; x: number; y: number; position?: string; edit?: boolean } | null>(null);
-  const [contextCell, setContextCell] = useState<{ id: string; x: number; y: number; position?: string; date: string; employeeId: string } | null>(null);
   const [periodDialog, setPeriodDialog] = useState<"lock" | "unlock" | null>(null);
   const serverExport = useServerExport();
   const [feedbackRow, setFeedbackRow] = useState<TimesheetRow | null>(null);
@@ -523,7 +523,7 @@ export function TimesheetBoard({ data, canConfirm, canEdit: canEditPermission, c
           </thead>
           <tbody>
             {sheet.items.map((row, rowIndex) => (
-              <tr key={`${row.employee.id}:${row.segment?.from ?? "month"}`}>
+              <CalculationRow month={sheet.month} employeeId={row.employee.id} employeeName={row.employee.fullName} from={row.segment?.from??sheet.from} to={row.segment?.to??sheet.to} position={row.employee.position?.name} canCalculate={canConfirm} canEdit={canEdit} locked={sheet.period.status==="locked"} key={`${row.employee.id}:${row.segment?.from ?? "month"}`}>
                 <td className="timesheet-sticky timesheet-col-index">{first + rowIndex}</td>
                 <td className="timesheet-sticky timesheet-col-code">{row.employee.code}</td>
                 <th className="timesheet-sticky timesheet-col-name" scope="row">
@@ -552,9 +552,9 @@ export function TimesheetBoard({ data, canConfirm, canEdit: canEditPermission, c
                     .filter(Boolean)
                     .join(" ");
                   return (
-                    <td key={cell.date} className={classes}>
+                    <td key={cell.date} className={classes} data-day-id={cell.id??undefined} data-work-date={cell.date}>
                       {cell.id ? (
-                        <button type="button" title={cellTitle(cell, cell.date, sheet.timeFormat)} aria-label={`${row.employee.fullName}, ${cellTitle(cell, cell.date, sheet.timeFormat)}: ${content.text || "Chưa có kết quả"}`} onClick={(event) => { const rect = event.currentTarget.getBoundingClientRect(); setOpenDay({ id: cell.id!, x: rect.left, y: rect.bottom, position: row.employee.position?.name }); }} onContextMenu={(event) => { event.preventDefault(); setContextCell({ id: cell.id!, x: event.clientX, y: event.clientY, position: row.employee.position?.name, date: cell.date, employeeId: row.employee.id }); }}>
+                        <button type="button" title={cellTitle(cell, cell.date, sheet.timeFormat)} aria-label={`${row.employee.fullName}, ${cellTitle(cell, cell.date, sheet.timeFormat)}: ${content.text || "Chưa có kết quả"}`} onClick={(event) => { const rect = event.currentTarget.getBoundingClientRect(); setOpenDay({ id: cell.id!, x: rect.left, y: rect.bottom, position: row.employee.position?.name }); }}>
                           {content.text}
                           {markers}
                           {cell.status && VIOLATIONS.has(cell.status) ? <sup className="timesheet-flag is-violation">V</sup> : null}
@@ -601,7 +601,7 @@ export function TimesheetBoard({ data, canConfirm, canEdit: canEditPermission, c
                 <td className="timesheet-total">
                   <ConfirmationBadge row={row} onOpen={() => setFeedbackRow(row)} />
                 </td>
-              </tr>
+              </CalculationRow>
             ))}
             {sheet.items.length === 0 ? (
               <tr>
@@ -638,7 +638,6 @@ export function TimesheetBoard({ data, canConfirm, canEdit: canEditPermission, c
         </div>
       </footer> : null}
 
-      {contextCell ? <div className={styles.contextLayer} onClick={() => setContextCell(null)} onKeyDown={(event) => { if (event.key === "Escape") setContextCell(null); }}><div className={styles.contextMenu} role="menu" aria-label="Thao tác ngày công" style={{ left: Math.max(8, Math.min(contextCell.x, window.innerWidth - 244)), top: Math.max(8, Math.min(contextCell.y, window.innerHeight - 155)) }}><button autoFocus role="menuitem" type="button" onClick={() => { setOpenDay(contextCell); setContextCell(null); }}>Chi tiết ngày công</button>{canEdit ? <button role="menuitem" disabled={sheet.period.status === "locked"} type="button" onClick={() => { setOpenDay({ ...contextCell, edit: true }); setContextCell(null); }}>Cập nhật chốt vân tay</button> : null}<button role="menuitem" type="button" disabled={!canConfirm || sheet.period.status === "locked"} onClick={async () => { const cell = contextCell; setContextCell(null); if (!window.confirm(`Tính lại công ngày ${cell.date.split("-").reverse().join("/")} của nhân sự đã chọn?`)) return; setCalculation({ running: true, message: null, error: false }); const result = await recalculateAttendanceAction({ from: cell.date, to: cell.date, employeeIds: [cell.employeeId] }); setCalculation({ running: false, message: result.ok ? "Đã yêu cầu tính lại ngày công đã chọn." : result.error, error: !result.ok }); if (result.ok) refresh(); }}>Tính toán lại công</button></div></div> : null}
       {openDay ? <AttendanceDayDrawer timeFormat={sheet.timeFormat} anchor={openDay} initialTab={openDay.edit ? "edit" : "summary"} positionName={openDay.position} canEdit={canEdit} dayId={openDay.id} leaveBreakdown={openCell} locked={sheet.period.status === "locked"} onChanged={refresh} onClose={closeDrawer} /> : null}
       {feedbackRow ? <FeedbackDialog month={sheet.month} row={feedbackRow} onClose={() => setFeedbackRow(null)} onDone={refresh} /> : null}
       {requestsDialog ? <ConfirmTaskDialog busy={requestsDialog.busy} error={requestsDialog.error} onConfirm={toggleRequestsLock} onClose={() => setRequestsDialog(null)} /> : null}

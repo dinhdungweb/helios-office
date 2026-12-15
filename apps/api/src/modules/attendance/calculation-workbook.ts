@@ -1,0 +1,219 @@
+import { BadRequestException } from "@nestjs/common";
+import { Workbook, type Cell } from "exceljs";
+import PizZip from "pizzip";
+import { calculationOrder } from "./calculation-layout";
+import type { CalculationTrace } from "./calculation-data";
+import { compileAttendanceExpression } from "./attendance-template-expression";
+import { templateConstantIsLiteral } from "./attendance-template-constant";
+import { ATTENDANCE_KEYWORDS, type AttendanceKeyword } from "./attendance-template-keywords";
+import type { TemplateFormulaScope, TemplateValues } from "./attendance-template-formulas";
+import { zonedInstant } from "./engine/zoned-time";
+
+type Sheet = keyof typeof calculationOrder;
+const sheets = Object.keys(calculationOrder) as Sheet[];
+const validKey = /^[A-Z][A-Z0-9_]{0,100}$/;
+const letters = (index: number): string =>
+  index > 26
+    ? letters(Math.floor((index - 1) / 26)) + String.fromCharCode(65 + ((index - 1) % 26))
+    : String.fromCharCode(64 + index);
+const refName = (key: string) =>
+  /^(?:[A-Z]{1,3}\d+|R\d*C\d*|R|C|TRUE|FALSE)$/i.test(key) ? "_AT_" + key : key;
+export function calculationFilename(code: string, name: string) {
+  const clean = (s: string) =>
+    s
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/Đ/g, "D")
+      .replace(/[^A-Za-z0-9_]+/g, "-")
+      .slice(0, 100)
+      .replace(/^-+|-+$/g, "");
+  return "[" + (clean(code) || "NV") + "]" + (clean(name) || "Cham-cong") + ".xlsx";
+}
+
+function timestamp(row: TemplateValues, timezone: string) {
+  const m = String(row.TIME).match(/^(\d\d?):(\d\d)(?::(\d\d))?$/);
+  return m && row.DATE
+    ? Math.floor(zonedInstant(String(row.DATE), Number(m[1]) * 60 + Number(m[2]), timezone) / 1000) +
+        Number(m[3] ?? 0)
+    : null;
+}
+
+// Each sheet owns its names. A local scalar must point at this physical row,
+// even in Excel versions without implicit intersection. Cross-table refs
+// stay named ranges so users can inspect them in the Name Manager.
+export function calculationWorkbook(
+  trace: CalculationTrace,
+  keywords: AttendanceKeyword[] = ATTENDANCE_KEYWORDS,
+  timezone = "Asia/Ho_Chi_Minh",
+) {
+  const wb = new Workbook();
+  wb.calcProperties.fullCalcOnLoad = true;
+  wb.views = [
+    { activeTab: 2, firstSheet: 0, visibility: "visible", x: 0, y: 0, width: 18000, height: 10000 },
+  ];
+  const columns = new Map<Sheet, Map<string, { index: number; label: string; expression?: string }>>();
+  const names: string[] = [];
+  const shifted = trace.tables.SHIFTS.map((r, i) => ({ ...r, i })).sort(
+    (a, b) => Number(!!a.extension) - Number(!!b.extension),
+  );
+  const ordinary = shifted.filter((r) => !r.extension).length;
+  const more = shifted.filter((r) => r.extension);
+  const rowsFor = (sheet: TemplateFormulaScope) =>
+    sheet === "SHIFTS" ? shifted : trace.tables[sheet].map((r, i) => ({ ...r, i }));
+  const custom = new Map(trace.rows.map((row) => [row.scope + "!" + row.key, row]));
+  const extras: Record<string, string> = { SHIFT: "Ca tăng", REASON: "Lý do", DATETIME: "Thời gian chốt" };
+  const add = (s: Sheet, key: string, label = key, expression?: string) => {
+    const fields = columns.get(s)!;
+    if (!validKey.test(key)) return;
+    const prior = fields.get(key);
+    fields.set(key, {
+      index: prior?.index ?? fields.size + 1,
+      label: label === key && prior ? prior.label : label,
+      expression: expression ?? prior?.expression,
+    });
+  };
+  for (const s of sheets) {
+    columns.set(s, new Map());
+    for (const key of calculationOrder[s].split(" ")) add(s, key, extras[key] ?? key);
+    if (s === "SHIFTMORES") continue;
+    for (const item of keywords)
+      if (item.scopes.includes(s)) add(s, item.key, item.label, item.defaults?.[s]);
+    for (const row of trace.rows) if (row.scope === s) add(s, row.key, row.label, row.expression);
+  }
+  // A saved expression may use legacy aliases or inactive catalog codes.
+  // Revalidate all expressions before emitting any live Excel formula.
+  const tokens = new Map<string, string[]>();
+  for (const [sheet, fields] of columns) {
+    for (const [key, { expression }] of fields) {
+      const row = custom.get(sheet + "!" + key);
+      if (!expression || (row?.kind === "constant" && templateConstantIsLiteral(expression))) continue;
+      // Catalog leave codes can exceed the 40-character expression limit.
+      // Validate only the generated aggregate with a short placeholder.
+      const longLeave = !row && key.startsWith("LEAVE_TYPE_") && key.length > 40;
+      const parsed = compileAttendanceExpression(
+        longLeave ? expression.replaceAll(key, "LEAVE_TYPE_CODE") : expression,
+      );
+      for (const local of parsed.references) add(sheet, local);
+      for (const ref of parsed.tableReferences) {
+        if (!columns.has(ref.scope as Sheet)) throw new BadRequestException("Bảng tính không hợp lệ.");
+        add(ref.scope as Sheet, longLeave && ref.key === "LEAVE_TYPE_CODE" ? key : ref.key);
+      }
+      tokens.set(
+        sheet + "!" + key,
+        expression
+          .trim()
+          .replace(/^=/, "")
+          .match(/"(?:[^"]|"")*"|\d+(?:\.\d+)?|[A-Z][A-Z0-9_]*|<=|>=|<>|[^\s]/gi)!
+          .map((v) => (v.startsWith('"') ? v : v.toUpperCase())),
+      );
+    }
+  }
+  const formula = (sheet: TemplateFormulaScope, key: string, line: number, parts: string[]) => {
+    const output: string[] = [];
+    for (let i = 0; i < parts.length; i++) {
+      const token = parts[i];
+      if (parts[i + 1] === "!") {
+        const target = token as Sheet,
+          field = parts[i + 2];
+        i += 2;
+        if (target === "SHIFTS" && more.length && !trace.includesExtensions(sheet, key)) {
+          const col = letters(columns.get(target)!.get(field)!.index);
+          const first = ordinary ? 2 : shifted.length + 2;
+          output.push("SHIFTS!$" + col + "$" + first + ":$" + col + "$" + (ordinary ? ordinary + 1 : first));
+        } else output.push(target + "!" + refName(field));
+      } else if (!validKey.test(token) || parts[i + 1] === "(") output.push(token === ";" ? "," : token);
+      else if (token === "TRUE" || token === "FALSE") output.push(token === "TRUE" ? "1" : "0");
+      else
+        output.push(
+          sheet === "MONTH" ? refName(token) : letters(columns.get(sheet)!.get(token)!.index) + line,
+        );
+    }
+    const result = output.join("");
+    if (result.length > 8192) throw new BadRequestException("Công thức vượt giới hạn Excel.");
+    return result;
+  };
+  const header = (cell: Cell, label: string) => {
+    cell.value = label;
+    cell.font = { bold: true, name: "Calibri", size: 11 };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE6E6E6" } };
+  };
+  for (const [sheet, fields] of columns) {
+    const ws = wb.addWorksheet(sheet);
+    const month = sheet === "MONTH";
+    const records = sheet === "SHIFTMORES" ? more : rowsFor(sheet);
+    if (records.length > 100000 || records.length * fields.size > 500000)
+      throw new BadRequestException("Quá nhiều dòng dữ liệu trong kỳ xuất.");
+    if (month) {
+      ws.getColumn(1).width = 44;
+      ws.getColumn(2).width = 32;
+    }
+    for (const [key, { index, label }] of fields) {
+      const col = letters(index);
+      const range = month ? "$B$" + index : "$" + col + "$2:$" + col + "$" + Math.max(2, records.length + 1);
+      names.push(
+        '<definedName name="' +
+          refName(key) +
+          '" localSheetId="' +
+          sheets.indexOf(sheet) +
+          "\">'" +
+          sheet +
+          "'!" +
+          range +
+          "</definedName>",
+      );
+      if (month) {
+        const caption = ws.getCell(index, 1);
+        caption.value = label;
+        if (index === 1) header(caption, label);
+      } else {
+        ws.getColumn(index).width = Math.min(45, Math.max(15, label.length + 4));
+        header(ws.getCell(1, index), label);
+      }
+      const id = sheet + "!" + key,
+        parts = tokens.get(id),
+        override = custom.get(id);
+      records.forEach(({ values, i, extension, date }, r) => {
+        const cell = month ? ws.getCell(index, 2) : ws.getCell(r + 2, index);
+        if (sheet === "SHIFTMORES") {
+          cell.value =
+            key === "DATE"
+              ? date
+              : key === "SHIFT"
+                ? (values.CODE ?? values.NAME ?? "")
+                : (values.REASON ?? "");
+          return;
+        }
+        if (sheet === "CHECKINOUTS" && key === "DATETIME") {
+          cell.value = timestamp(values, timezone);
+          return;
+        }
+        const raw = month ? trace.monthInputs : values;
+        const calculated = !!override || (!!parts && !Object.hasOwn(raw, key));
+        const value = calculated ? trace.read(sheet, i, key) : (values[key] ?? null);
+        if (
+          parts &&
+          calculated &&
+          !(override && sheet === "DATES" && trace.skipCustom(i)) &&
+          !(override && extension && !trace.includesExtensions(sheet, key))
+        ) {
+          cell.value = {
+            formula: formula(sheet, key, r + 2, parts),
+            ...(value != null ? { result: value } : {}),
+          };
+        } else cell.value = value;
+      });
+    }
+  }
+  return async () => {
+    // ExcelJS exposes global names only. Save sheet-local names directly in
+    // OOXML, including a one-cell empty range for tables without source rows.
+    const zip = new PizZip(Buffer.from(await wb.xlsx.writeBuffer()));
+    const xml = zip.file("xl/workbook.xml")!.asText();
+    zip.file(
+      "xl/workbook.xml",
+      xml.replace("</sheets>", "</sheets><definedNames>" + names.join("") + "</definedNames>"),
+    );
+    return zip.generate({ type: "nodebuffer", compression: "DEFLATE" });
+  };
+}

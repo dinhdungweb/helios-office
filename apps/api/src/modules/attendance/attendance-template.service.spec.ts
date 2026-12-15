@@ -404,3 +404,35 @@ it.each([
   await expect(save([...values,"unknown"])).rejects.toThrow("Nhóm điều kiện không hợp lệ");
   expect(create).toHaveBeenCalledTimes(1);
 });
+
+it.each([undefined,"t"])("intersects the export target with employee read scope for board %s",async templateId=>{
+  const {prisma,service}=setup();
+  prisma.employee.findMany.mockResolvedValue([]);
+  await expect(service.calculationFile(user,{employeeId:"outside",month:"2026-12",templateId}))
+    .rejects.toMatchObject({status:404});
+  expect(prisma.employee.findMany).toHaveBeenCalledWith(expect.objectContaining({
+    where:{AND:expect.arrayContaining([{id:"outside"},{id:{in:["e"]}}])},take:1
+  }));
+});
+
+it("refuses to export changed values or new members against a locked snapshot",async()=>{
+  const {prisma,service}=setup();
+  const {evaluateTemplateFormulas}=await import("./attendance-template-formulas");
+  const item={employee:{id:"e",code:"QA",fullName:"An"},cells:[],totalUnits:1,formulaTotals:{},formulaValues:{}};
+  const report={items:[item],template:{formulaRows:[]}};
+  jest.spyOn(service,"report").mockImplementation(async(_user,_id,_query,_all,_personal,file)=>{
+    evaluateTemplateFormulas([],[],[],undefined,{},new Map(),trace=>file!.capture(trace,"Asia/Ho_Chi_Minh"));
+    return report as never;
+  });
+  const period=jest.fn(),audit=jest.fn();
+  Object.assign(prisma,{attendanceTemplatePeriod:{findUnique:period},auditLog:{create:audit}});
+  const request={employeeId:"e",templateId:"t",month:"2026-12"};
+  period.mockResolvedValue({lockedAt:new Date(),employeeIds:["e"],snapshot:{...report,items:[{...item,totalUnits:2}]}});
+  await expect(service.calculationFile(user,request)).rejects.toMatchObject({status:409});
+  period.mockResolvedValue({lockedAt:new Date(),employeeIds:[],snapshot:report});
+  await expect(service.calculationFile(user,request)).rejects.toMatchObject({status:409});
+  expect(audit).not.toHaveBeenCalled();
+  period.mockResolvedValue({lockedAt:new Date(),employeeIds:["e"],snapshot:report});
+  await expect(service.calculationFile(user,request)).resolves.toMatchObject({filename:"[QA]An.xlsx"});
+  expect(audit).toHaveBeenCalledTimes(1);
+});

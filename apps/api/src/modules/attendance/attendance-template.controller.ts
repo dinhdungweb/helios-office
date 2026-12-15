@@ -1,3 +1,5 @@
+import {Header,StreamableFile} from "@nestjs/common";
+import {CalculationFileDto} from "./calculation-data";
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
@@ -22,6 +24,12 @@ export class AttendanceTemplateController {
   @Post() @RequirePermissions(MANAGE) create(@CurrentUser() user:AuthenticatedUser,@Body() body:AttendanceTemplateDto){return this.service.create(user,body);}
   @Post("people-preview") @RequirePermissions(MANAGE) previewPeople(@CurrentUser() user:AuthenticatedUser,@Body() body:AttendanceTemplatePeoplePreviewDto){return this.service.previewPeople(user,body);}
   @Post("status") @RequirePermissions(MANAGE) setStatus(@CurrentUser() user:AuthenticatedUser,@Body() body:AttendanceTemplateStatusDto){return this.service.setStatus(user,body.ids,body.active);}
+  @Get("calculation-file")
+  @Header("Cache-Control","private, no-store")
+  async calculationFile(@CurrentUser() user:AuthenticatedUser,@Query() query:CalculationFileDto){
+    const {body,filename}=await this.service.calculationFile(user,query);
+    return new StreamableFile(body,{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",disposition:'attachment; filename="'+filename+'"',length:body.length});
+  }
   @Get(":id") detail(@CurrentUser() user:AuthenticatedUser,@Param("id",ParseUUIDPipe) id:string){return this.service.detail(user,id);}
   @Get(":id/people") people(@CurrentUser() user:AuthenticatedUser,@Param("id",ParseUUIDPipe) id:string,@Query() query:AttendanceTemplateReportDto){return this.service.people(user,id,query);}
   @Patch(":id") @RequirePermissions(MANAGE) update(@CurrentUser() user:AuthenticatedUser,@Param("id",ParseUUIDPipe) id:string,@Body() body:AttendanceTemplateDto){return this.service.update(user,id,body);}

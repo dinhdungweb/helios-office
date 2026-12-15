@@ -1,0 +1,66 @@
+.menu,
+.notice {
+  position: fixed;
+  z-index: 130;
+  color: var(--color-text-primary);
+  background: var(--color-surface-muted);
+  border-radius: var(--radius-md);
+  box-shadow: 0 6px 24px #1d232e26;
+  font-size: 14px;
+  line-height: 18px;
+}
+.menu {
+  width: min(240px, calc(100vw - 16px));
+  box-sizing: border-box;
+  padding: 12px;
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+}
+.menu button,
+.notice button {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  border: 0;
+  border-radius: 8px;
+  font: inherit;
+  text-align: left;
+  background: transparent;
+  color: inherit;
+  padding: 10px 8px;
+  cursor: pointer;
+}
+.menu button svg {
+  color: var(--color-text-secondary);
+  flex: none;
+}
+.menu button:hover:not(:disabled),
+.menu button:focus-visible,
+.notice button:hover {
+  background: var(--color-surface-strong);
+}
+.menu button:focus-visible,
+.notice button:focus-visible {
+  outline: 2px solid currentColor;
+}
+.menu button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.menu button:active:not(:disabled) {
+  color: var(--color-primary);
+}
+.notice {
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  padding: 12px 16px;
+  gap: 12px;
+}
+.notice button {
+  width: auto;
+  padding: 4px;
+}

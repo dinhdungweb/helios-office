@@ -866,10 +866,10 @@ modules:
         depends: [AT-16]
       - id: AT-18
         title: Export bảng công
-        api: ["POST /exports"]
+        api: ["POST /exports", "GET /attendance-templates/calculation-file"]
         ui: /user/attendance/timesheet
         status: done
-        note: Nút Xuất Excel trên bảng chấm công, dùng khung Export chung (POST /exports, type attendance-timesheet, tham số month và departmentId), file tạo ở worker theo phạm vi dữ liệu. Sheet bảng tháng (giờ làm mỗi ngày hoặc N / L / X, cột tổng, xác nhận) và sheet chi tiết ngày. Khung export mở rộng cho nhiều sheet có cột theo dữ liệu. Thử 2026-10-23 — số liệu file khớp màn hình. 08/12 Excel tách lễ/nghỉ có lương, lý do nghỉ và quỹ tháng cùng bảng công; 3test handler đạt, chưa nghiệm thu tải Safari lượt này
+        note: Bổ sung xuất file tính công từng nhân sự theo mẫu Excel 8 sheet, giữ công thức ca, ngày, tháng và vùng tên. Nút Xuất Excel trên bảng chấm công, dùng khung Export chung (POST /exports, type attendance-timesheet, tham số month và departmentId), file tạo ở worker theo phạm vi dữ liệu. Sheet bảng tháng (giờ làm mỗi ngày hoặc N / L / X, cột tổng, xác nhận) và sheet chi tiết ngày. Khung export mở rộng cho nhiều sheet có cột theo dữ liệu. Thử 2026-10-23 — số liệu file khớp màn hình. 08/12 Excel tách lễ/nghỉ có lương, lý do nghỉ và quỹ tháng cùng bảng công; 3test handler đạt, chưa nghiệm thu tải Safari lượt này
         depends: [AT-16, CORE-19]
       - id: AT-19
         title: Quản lý máy chấm công

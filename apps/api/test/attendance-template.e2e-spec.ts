@@ -10,16 +10,32 @@ import type {AuthenticatedUser} from "../src/modules/auth/auth.types";
 describe("attendance template HTTP guards and DTO",()=>{
  let app:INestApplication,permissions:string[];
  const actor={sub:"viewer",roles:[],claims:{},account:{id:"viewer",employeeId:"e",adminRole:"user",accountStatus:"active"}} as unknown as AuthenticatedUser;
- const changePeriod=jest.fn(),report=jest.fn();
+ const changePeriod=jest.fn(),report=jest.fn(),calculationFile=jest.fn();
  const people=jest.fn(),list=jest.fn(),detail=jest.fn(),setStatus=jest.fn(),create=jest.fn(),keywords=jest.fn(),recalculate=jest.fn(),history=jest.fn();
  const id="41d8c26b-6c91-4ab8-817d-d8bd7216839e";
  const body={name:"QA",active:true,fromDay:1,toDay:31,endNextMonth:false,effectiveFrom:"2026-12-01",effectiveTo:null,subjectMode:"list",matchMode:"and",employeeIds:["e"],departmentIds:[],positionIds:[],jobTitleIds:[],viewerIds:[],mealShiftFormula:"0",mealOvertimeFormula:"0",description:"",formulaRows:[{scope:"MONTH",kind:"column",key:"TOTAL",label:"Tổng",expression:"SUM(DATES!WORKMINUTE)",result:"number",company:true,personal:false,description:""}]};
  beforeAll(async()=>{
-  const module=await Test.createTestingModule({controllers:[AttendanceTemplateController],providers:[{provide:AttendanceTemplatePeriodService,useValue:{change:changePeriod,report}},{provide:AttendanceTemplateService,useValue:{people,list,detail,setStatus,create,keywords,recalculate,history}},{provide:PrismaService,useValue:{userAccount:{findUnique:async()=>({adminRole:"user",accountStatus:"active",customPermissionsEnabled:false,permissionGroup:{status:"active",permissions}})},permissionDefinition:{findMany:async()=>["permission.attendance-timesheets.view","permission.attendance-timesheets.manage","permission.attendance-period.lock"].map(key=>({key}))}}}]}).overrideGuard(JwtAuthGuard).useValue({canActivate:(ctx:ExecutionContext)=>{ctx.switchToHttp().getRequest().user=actor;return true;}}).compile();
+  const module=await Test.createTestingModule({controllers:[AttendanceTemplateController],providers:[{provide:AttendanceTemplatePeriodService,useValue:{change:changePeriod,report}},{provide:AttendanceTemplateService,useValue:{calculationFile,people,list,detail,setStatus,create,keywords,recalculate,history}},{provide:PrismaService,useValue:{userAccount:{findUnique:async()=>({adminRole:"user",accountStatus:"active",customPermissionsEnabled:false,permissionGroup:{status:"active",permissions}})},permissionDefinition:{findMany:async()=>["permission.attendance-timesheets.view","permission.attendance-timesheets.manage","permission.attendance-period.lock"].map(key=>({key}))}}}]}).overrideGuard(JwtAuthGuard).useValue({canActivate:(ctx:ExecutionContext)=>{ctx.switchToHttp().getRequest().user=actor;return true;}}).compile();
   app=module.createNestApplication();app.useGlobalPipes(new ValidationPipe({whitelist:true,forbidNonWhitelisted:true,transform:true}));await app.init();
  });
  afterAll(async()=>{await app.close();});
  beforeEach(()=>{permissions=["permission.attendance-timesheets.view"];jest.clearAllMocks();list.mockResolvedValue({items:[]});detail.mockResolvedValue({id});setStatus.mockResolvedValue([]);create.mockResolvedValue({id});keywords.mockResolvedValue({formulaKeywords:[]});recalculate.mockResolvedValue({count:0,job:null});history.mockResolvedValue({items:[]});});
+ it("downloads only a valid one-person request and disables shared caching",async()=>{
+  const path="/attendance-templates/calculation-file";
+  const query={month:"2026-12",employeeId:id};
+  calculationFile.mockResolvedValueOnce({filename:"[E]Test.xlsx",body:Buffer.from("PK")});
+  await request(app.getHttpServer()).get(path).query(query).expect(200)
+   .expect("Cache-Control","private, no-store").expect("Content-Disposition",'attachment; filename="[E]Test.xlsx"')
+   .expect("Content-Type",/spreadsheetml.sheet/);
+  expect(calculationFile).toHaveBeenCalledWith(actor,expect.objectContaining(query));
+  calculationFile.mockClear();
+  for(const invalid of [{employeeId:"all"},{month:"2026-13"},{templateId:"bad"},{salary:"1"}]){
+   await request(app.getHttpServer()).get(path).query({...query,...invalid}).expect(400);
+  }
+  permissions=[];
+  await request(app.getHttpServer()).get(path).query(query).expect(403);
+  expect(calculationFile).not.toHaveBeenCalled();
+ });
  it("routes the dictionary before UUID routes and applies the attendance read guard",async()=>{
   await request(app.getHttpServer()).get("/attendance-templates/keywords").expect(200,{formulaKeywords:[]});
   expect(keywords).toHaveBeenCalledTimes(1);
