@@ -36,6 +36,20 @@ describe("attendance template HTTP guards and DTO",()=>{
   await request(app.getHttpServer()).get(path).query(query).expect(403);
   expect(calculationFile).not.toHaveBeenCalled();
  });
+ it("accepts an exact seeded employee ID but no wildcard, list or malformed slug",async()=>{
+  const path="/attendance-templates/calculation-file";
+  const query={month:"2026-12",employeeId:"emp-003"};
+  calculationFile.mockResolvedValueOnce({filename:"[HL-003]Test.xlsx",body:Buffer.from("PK")});
+  await request(app.getHttpServer()).get(path).query(query).expect(200);
+  expect(calculationFile).toHaveBeenCalledWith(actor,expect.objectContaining(query));
+  calculationFile.mockClear();
+  for(const employeeId of ["emp-*","emp-003/","emp-3",["emp-001","emp-002"]]){
+   await request(app.getHttpServer()).get(path).query({...query,employeeId}).expect(400);
+  }
+  permissions=[];
+  await request(app.getHttpServer()).get(path).query(query).expect(403);
+  expect(calculationFile).not.toHaveBeenCalled();
+ });
  it("routes the dictionary before UUID routes and applies the attendance read guard",async()=>{
   await request(app.getHttpServer()).get("/attendance-templates/keywords").expect(200,{formulaKeywords:[]});
   expect(keywords).toHaveBeenCalledTimes(1);

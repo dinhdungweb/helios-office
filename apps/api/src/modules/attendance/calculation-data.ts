@@ -1,5 +1,5 @@
 import type { AttendanceTemplate } from "@prisma/client";
-import { IsOptional, IsUUID, Matches } from "class-validator";
+import { IsOptional, IsUUID, Matches, ValidateIf } from "class-validator";
 import type {
   TemplateFormulaScope,
   TemplateValues,
@@ -8,7 +8,10 @@ import type {
 import type { AttendanceKeyword } from "./attendance-template-keywords";
 
 export class CalculationFileDto {
-  @IsUUID() employeeId!: string;
+  // Legacy records created by seedEmployees use emp-001, emp-002, etc.
+  @ValidateIf((_dto, id: unknown) => typeof id !== "string" || !/^emp-[0-9]{3}$/.test(id))
+  @IsUUID()
+  employeeId!: string;
   @Matches(/^20\d{2}-(0[1-9]|1[0-2])$/) month!: string;
   @IsOptional() @IsUUID() templateId?: string;
   @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) segmentFrom?: string;
