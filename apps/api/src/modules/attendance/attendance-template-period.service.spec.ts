@@ -144,6 +144,7 @@ it("blocks a close when a paid day before the cycle changes while reading yearly
  const {service,templates,prisma}=fixture();
  const findMany=jest.fn().mockResolvedValueOnce([{id:"old",updatedAt:new Date("2026-10-01")}]).mockResolvedValue([]);
  Object.assign(prisma.attendanceDay,{findMany});
+ Object.assign(prisma,{overtimeOpening:{findMany:jest.fn().mockResolvedValue([])}});
  const formulaRows=[{scope:"MONTH",kind:"constant",key:"REMAIN",label:"Còn lại",expression:"=OVERTIME_YEAR_HOUR_REMAIN",result:"number",personal:false,company:true,description:""}];
  templates.detail.mockResolvedValue({...template,formulaRows} as never);
  await expect(service.change(actor,"t",{month:"2026-11",action:"lock"})).rejects.toThrow("Dữ liệu vừa thay đổi");
@@ -217,4 +218,23 @@ it("Trial 578 checks the live supervisor grant before returning frozen figures",
     expect(report.items.map(row=>row.totalUnits)).toEqual(visible?[2]:[]);
   }
   expect(templates.report).not.toHaveBeenCalled();
+});
+
+it("AT-60 rejects replacing an opening while the period is being sealed",async()=>{
+ const {service,templates,prisma}=fixture();
+ const formulaRows=[{scope:"MONTH",kind:"constant",key:"REMAIN",label:"Còn lại",expression:"=OVERTIME_YEAR_HOUR_REMAIN",result:"number",personal:false,company:true,description:""}];
+ templates.detail.mockResolvedValue({...template,formulaRows} as never);
+ Object.assign(prisma.attendanceDay,{findMany:jest.fn().mockResolvedValue([])});
+ Object.assign(prisma,{overtimeOpening:{findMany:jest.fn().mockResolvedValueOnce([{hours:[1]}]).mockResolvedValue([{hours:[2]}])}});
+ await expect(service.change(actor,"t",{month:"2026-11",action:"lock"})).rejects.toThrow("Dữ liệu vừa thay đổi");
+ expect(prisma.attendanceTemplatePeriod.upsert).not.toHaveBeenCalled();
+});
+
+it("AT-61 rejects an effective appendix change before the period is sealed",async()=>{
+ const {service,templates,prisma}=fixture();
+ templates.detail.mockResolvedValue({...template,splitModes:["work_form"]} as never);
+ Object.assign(prisma,{employeeWorkHistory:{findMany:jest.fn().mockResolvedValue([])},
+   contract:{findMany:jest.fn().mockResolvedValueOnce([{appendices:[]}]).mockResolvedValue([{appendices:[{changes:{workMode:"remote"}}]}])}});
+ await expect(service.change(actor,"t",{month:"2026-11",action:"lock"})).rejects.toThrow("Dữ liệu vừa thay đổi");
+ expect(prisma.attendanceTemplatePeriod.upsert).not.toHaveBeenCalled();
 });

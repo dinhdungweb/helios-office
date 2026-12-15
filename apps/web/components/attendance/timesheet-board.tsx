@@ -381,7 +381,7 @@ export function TimesheetBoard({ data, canConfirm, canEdit: canEditPermission, c
           {canLock ? <button className={styles.action} type="button" title={requestsLocked ? `Đã chốt đơn${sheet.period.requestsLockedBy ? ` bởi ${sheet.period.requestsLockedBy}` : ""}` : "Không cho tạo đơn từ cho ngày trong tháng này nữa"} onClick={() => setRequestsDialog({ busy: false, error: "" })}><Lock size={15} aria-hidden="true" />{requestsLocked ? "Mở chốt đơn" : "Chốt đơn"}</button> : null}
           {canEdit ? <details className={styles.viewMenu} ref={importMenuRef} onClick={importMenuAction}>
             <summary><FileImport size={15} aria-hidden="true" />Import</summary>
-            <div>{TIMESHEET_IMPORT_MENU.map((type) => <Link key={type} href={`/user/attendance/timesheet/import?type=${type}&month=${sheet.month}`}>{TIMESHEET_IMPORTS[type].title}</Link>)}</div>
+            <div>{TIMESHEET_IMPORT_MENU.map((type) => <Link key={type} href={`/user/attendance/timesheet/import?type=${type}&month=${sheet.month}`}>{TIMESHEET_IMPORTS[type].title}</Link>)}<Link href={`/user/attendance/timesheet/import?type=overtime_opening&month=${sheet.month}`}>Import số dư giờ làm thêm lũy kế</Link></div>
           </details> : null}
           <button className={styles.action} disabled={serverExport.running} type="button" onClick={() => serverExport.run("attendance-timesheet", { month: sheet.month, ...(departmentId ? { departmentId } : {}) })}>
             <Export size={15} aria-hidden="true" />{serverExport.running ? "Đang xuất..." : "Export"}

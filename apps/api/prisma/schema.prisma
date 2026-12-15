@@ -321,7 +321,21 @@ model DeviceAuthRequest {
   @@index([status])
 }
 
+// Hours in template order (normal, rest, holiday; day then night), exempt first.
+model OvertimeOpening {
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  year       Int
+  cutoff     DateTime @db.Date
+  hours      Float[]
+  updatedAt  DateTime @updatedAt
+
+  @@id([employeeId, year])
+  @@index([year])
+}
+
 model Employee {
+  overtimeOpenings OvertimeOpening[]
   id                        String                       @id @default(uuid())
   code                      String                       @unique
   fullName                  String

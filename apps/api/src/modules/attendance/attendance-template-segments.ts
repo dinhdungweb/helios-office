@@ -5,7 +5,7 @@ export const TEMPLATE_SPLIT_MODES=["standard","organization","position_salary","
 // shift_type is available only in the company policy, not the template picker.
 export type TemplateSplitMode=typeof TEMPLATE_SPLIT_MODES[number] | "shift_type";
 type Ref={id:string;name:string}|null;
-export type TemplateEmploymentState={department:{id:string;name:string};position:Ref;jobTitle:Ref};
+export type TemplateEmploymentState={standardWorkdays?:number|null;workMode?:string;department:{id:string;name:string};position:Ref;jobTitle:Ref};
 export type TemplateSplitFacts={standard:string;salary:string;allowance:string;contract:string;workForm:string;level:string;shift_type?:string};
 export type TemplateSegment=TemplateEmploymentState&{from:string;to:string};
 
@@ -27,6 +27,8 @@ export function templateEmploymentDays(dates:string[],current:TemplateEmployment
   const apply=(terms:SplitChange["before"])=>{
     if(!terms)return;
     if(terms.department&&typeof terms.department==="object")state.department=terms.department as NonNullable<Ref>;
+    if("standardWorkdays" in terms)state.standardWorkdays=typeof terms.standardWorkdays==="number"?terms.standardWorkdays:null;
+    if("workMode" in terms)state.workMode=typeof terms.workMode==="string"?terms.workMode:"";
     if("position" in terms)state.position=(terms.position as Ref)??null;
     if("jobTitle" in terms)state.jobTitle=(terms.jobTitle as Ref)??null;
   };
@@ -50,6 +52,14 @@ export function shiftTypeTimeline(dates:string[],typesFor:(date:string)=>readonl
     if(current)previous=current;
     types.set(date,previous);
   }
+  // Trial 553: a one-day substitution between two consecutive days of the
+  // same category left a single row. Keep actual daily SHIFT_TYPE unchanged.
+  const original=new Map(types);
+  for(let i=1;i<dates.length-1;i++){
+    const before=original.get(dates[i-1]),after=original.get(dates[i+1]);
+    if(before&&before===after&&before!==original.get(dates[i])&&typesFor(dates[i-1]).length&&typesFor(dates[i+1]).length)
+      types.set(dates[i],before);
+  }
   const first=dates.find(date=>types.get(date));
   if(first)for(const date of dates){
     if(types.get(date))break;
@@ -66,7 +76,7 @@ export function templateSegments(dates:string[],states:Map<string,TemplateEmploy
     const state=states.get(date)!;
     const value=facts(date,state);
     const next=JSON.stringify(modes.map(mode=>mode==="organization"?[state.department.id,state.position?.id??null]:mode==="job_standard"?[state.jobTitle?.id??null,value.standard]:mode==="position_salary"?value.salary:mode==="work_form"?value.workForm:value[mode]));
-    if(next!==signature){result.push({...state,from:date,to:date});signature=next;}
+    if(next!==signature){result.push({department:state.department,position:state.position,jobTitle:state.jobTitle,from:date,to:date});signature=next;}
     else result[result.length-1].to=date;
   }
   return result.length>1?result:[];
@@ -85,17 +95,17 @@ export function templateSalaryFacts(rows:TemplateSalaryPeriod[],decrypt:(value:s
 }
 
 export type TemplateContractPeriod={id:string;type?:string;contractTypeId?:string|null;startDate:Date;endDate:Date|null;terminatedAt:Date|null;workMode:string|null;appendices:{effectiveFrom:Date;effectiveTo:Date|null;changes:unknown}[]};
-export function templateContractFacts(rows:TemplateContractPeriod[],date:string){
+export function templateContractFacts(rows:TemplateContractPeriod[],date:string,fallback=""){
   const day=(value:Date)=>value.toISOString().slice(0,10);
   const row=rows.filter(row=>day(row.startDate)<=date&&(!row.endDate||day(row.endDate)>=date)&&(!row.terminatedAt||day(row.terminatedAt)>=date)).sort((a,b)=>day(b.startDate).localeCompare(day(a.startDate)))[0];
-  if(!row)return {contract:"",workForm:""};
+  if(!row)return {contract:"",workForm:fallback};
   let workForm=row.workMode??"";
   for(const appendix of [...row.appendices].sort((a,b)=>day(a.effectiveFrom).localeCompare(day(b.effectiveFrom)))){
     if(day(appendix.effectiveFrom)>date||appendix.effectiveTo&&day(appendix.effectiveTo)<date)continue;
     const changes=appendix.changes as {workMode?:string|null}|null;
     if(changes&&"workMode" in changes)workForm=changes.workMode??"";
   }
-  return {contract:row.contractTypeId??row.type??row.id,workForm};
+  return {contract:row.contractTypeId??row.type??row.id,workForm:workForm||fallback};
 }
 
 // The assigned category belongs to the winning plan, not the clock rules

@@ -2,6 +2,7 @@ import { loadTimesheetLeave, type TimesheetLeaveDay } from "./timesheet-leave";
 import { effectivePlanDay } from "../shifts/assignment-plan";
 import { loadAssignmentPlans } from "../shifts/assignment-plan-loader";
 import { planPersonSelect } from "../shifts/assignment-plan";
+import {attendanceTerms} from "../employees/attendance-terms";
 import { assignmentFacts, shiftTypeTimeline, templateContractFacts, templateEmploymentDays, templateSalaryFacts, templateSegments, templateSplitModes } from "./attendance-template-segments";
 import { PiiCipherService } from "../../common/pii/pii-cipher.service";
 import { BadRequestException, Inject, Injectable } from "@nestjs/common";
@@ -137,7 +138,7 @@ export class AttendanceTimesheetService {
       this.prisma.employee.count({ where }),
       this.prisma.employee.findMany({
         where,
-        select: { ...planPersonSelect, position: { select: { id: true, name: true } }, startDate: true, endDate: true, department: { select: { id: true, name: true, defaultShiftId: true } } },
+        select: { ...planPersonSelect, standardWorkdays:policy.timesheetSplit?.some(mode=>mode==="standard"||mode==="job_standard")??false, profileData:policy.timesheetSplit?.includes("work_form")??false, position: { select: { id: true, name: true } }, startDate: true, endDate: true, department: { select: { id: true, name: true, defaultShiftId: true } } },
         orderBy: [{ department: { name: "asc" } }, { code: "asc" }],
         skip,
         take
@@ -199,7 +200,7 @@ export class AttendanceTimesheetService {
       loadTimesheetLeave(this.prisma, ids, from, to, timeZone),
       // AT-41 Tách dòng: changes that start inside the month (the 1st does not split).
       splitModes.length
-        ? this.prisma.employeeWorkHistory.findMany({ where: { employeeId: { in: ids }, effectiveDate: { gt: dbDate(from), lte: dbDate(to) } }, orderBy: { effectiveDate: "asc" }, select: { employeeId: true, kind: true, effectiveDate: true, before: true, after: true } })
+        ? this.prisma.employeeWorkHistory.findMany({ where: { employeeId: { in: ids }, effectiveDate: { gt: dbDate(from) } }, orderBy: [{ effectiveDate: "asc" },{createdAt:"asc"}], select: { employeeId: true, kind: true, effectiveDate: true, before: true, after: true } })
         : Promise.resolve([])
     ]);
     const factsForPlan=assignmentFacts(plans);
@@ -291,6 +292,19 @@ export class AttendanceTimesheetService {
       });
 
       const nightByDate = results.filter((result) => result.employeeId === employee.id).map((result) => [isoDate(result.workDate), result.nightMinutes] as const);
+      const changes = history.get(employee.id) ?? [];
+      const days=dates.filter(date=>date>=startDate&&(!endDate||date<=endDate));
+      const states=templateEmploymentDays(days,{
+        ...attendanceTerms(employee),department:employee.department,position:employee.position??null,
+        jobTitle:employee.jobTitleId?{id:employee.jobTitleId,name:""}:null
+      },changes);
+      const standardForDate=(date:string,scheduled:{units:number;minutes:number})=>{
+        const state=states.get(date);
+        const base=standardOf({departmentId:state?.department.id??employee.department.id,positionId:state?state.position?.id??null:employee.position?.id??null},scheduled);
+        const units=state?.standardWorkdays;
+        if(base.ruleId||units==null||!(extraModes.includes("standard")||extraModes.includes("job_standard")))return base;
+        return {...base,units,hours:round2(units/fallbackRatio/60),mode:"fixed" as const,ruleName:"Công chuẩn nhân sự"};
+      };
       const rowFor = (segment: TimesheetSegment | null) => {
       const inSegment = (date: string) => !segment || (date >= segment.from && date <= segment.to);
       const rowCells = segment ? cells.map((cell) => (inSegment(cell.date) ? cell : outsideSegment(cell))) : cells;
@@ -300,7 +314,7 @@ export class AttendanceTimesheetService {
       // AT-25: the group's rule decides; without one it is what the schedule gives.
       const department = segment?.department ?? { id: employee.department.id, name: employee.department.name };
       const position = segment ? segment.position : employee.position ?? null;
-      const standard = standardOf({ departmentId: department.id, positionId: position?.id ?? null }, segment ? segmentStandard : { units: standardUnits, minutes: standardMinutes });
+      const standard = standardForDate(segment&&segment.from>days[0]?segment.from:days[0], segment ? segmentStandard : { units: standardUnits, minutes: standardMinutes });
       const nightMinutes = nightByDate.filter(([date]) => inSegment(date)).reduce((totalValue, [, minutes]) => totalValue + minutes, 0);
       return {
         employee: { id: employee.id, code: employee.code, fullName: employee.fullName, position, department, level: segment ? segment.level : levelOf(employee.jobTitleId ?? null) },
@@ -344,22 +358,16 @@ export class AttendanceTimesheetService {
         }
       };
       };
-      const changes = history.get(employee.id) ?? [];
       const boundaries: string[] = [];
       const profiles=pay.filter(row=>row.employeeId===employee.id);
       const terms=contracts.filter(row=>row.employeeId===employee.id);
       if(extraModes.length){
-        const days = dates.filter(date=>date>=startDate&&(!endDate||date<=endDate));
-        const states = templateEmploymentDays(days,{
-          department:employee.department,position:employee.position??null,
-          jobTitle:employee.jobTitleId?{id:employee.jobTitleId,name:""}:null
-        },changes);
         const types = shiftTypeTimeline(days,date=>typesByDate.get(date)??[]);
         const salaryAt = templateSalaryFacts(profiles,
           v=>String(this.pii.decryptAmount(v,{table:"SalaryProfileLine",column:"amount"})));
         const more = templateSegments(days,states,extraModes,(date,state)=>({
-          ...templateContractFacts(terms,date),level:"",allowance:salaryAt(date).allowance,salary:salaryAt(date).salary,shift_type:types.get(date),
-          standard:String(standardOf({departmentId:state.department.id,positionId:state.position?.id??null},
+          ...templateContractFacts(terms,date,state.workMode),level:"",allowance:salaryAt(date).allowance,salary:salaryAt(date).salary,shift_type:types.get(date),
+          standard:String(standardForDate(date,
             {units:standardUnits,minutes:standardMinutes}).units)
         }));
         boundaries.push(...more.slice(1).map(row=>row.from));

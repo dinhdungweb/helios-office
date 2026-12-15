@@ -19,6 +19,7 @@ import { redactDeep } from "./employee-redaction";
 import { EMPLOYEE_LIST_SORTS, employeeListWhere, employeeTabWhere, type EmployeeListQueryDto } from "./employee-list-query";
 import { nextContractCode, suggestEndDate } from "../contracts/contract-rules";
 import { companyDay } from "../approvals/engine/company-day";
+import {attendanceTermsEvent} from "./attendance-terms";
 import { recordTermsChange, termsOf, writeWorkHistory } from "../work-history/work-history";
 import { SalaryProfilesService } from "../salary-profiles/salary-profiles.service";
 import type {
@@ -570,6 +571,9 @@ export class EmployeesService {
         },
         include: employeeInclude
       });
+        const attendanceEvent=attendanceTermsEvent(before,updated);
+        if(attendanceEvent)await tx.employeeWorkHistory.create({data:{...attendanceEvent,
+          employeeId:id,effectiveDate:companyDay(),sourceId:id,createdById:actorId??null}});
         await recordTermsChange(
           tx,
           id,

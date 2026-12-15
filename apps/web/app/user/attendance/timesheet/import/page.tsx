@@ -1,3 +1,4 @@
+import {OvertimeOpeningImport} from "@/components/attendance/overtime-opening-import";
 import {getAttendanceTemplateReport} from "@/lib/attendance-template-actions";
 import { notFound } from "next/navigation";
 import { UserFrame } from "@/components/user/user-frame";
@@ -21,6 +22,11 @@ export default async function TimesheetImportPage({ searchParams }: { searchPara
   const report=params.template?await getAttendanceTemplateReport(params.template,month,1,""):null;
   if(params.template&&(!report?.ok||report.data.period?.lockedAt||account?.adminRole!=="system_admin"&&report.data.template.createdById!==account?.id))notFound();
   const template=report?.ok?{id:report.data.template.id,name:report.data.template.name,from:report.data.from,to:report.data.to}:undefined;
+  if(params.type==="overtime_opening")return (
+    <UserFrame activeModule="attendance" sidebarItem="timesheet" title="Import số dư giờ làm thêm lũy kế">
+      <OvertimeOpeningImport month={month} current={currentMonth()} templateId={template?.id}/>
+    </UserFrame>
+  );
   const fields = TIMESHEET_IMPORTS[type].mapping ? await getImportFieldsAction(type) : null;
   return (
     <UserFrame activeModule="attendance" sidebarItem="timesheet" title={TIMESHEET_IMPORTS[type].title}>

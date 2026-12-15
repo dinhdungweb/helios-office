@@ -203,6 +203,7 @@ describe("template report settings",()=>{
  });
  it("counts annual overtime by employee and year without altering the source",async()=>{
   const {service,prisma}=setup();
+  Object.assign(prisma,{overtimeOpening:{findMany:jest.fn().mockResolvedValue([])}});
   prisma.attendanceTemplate.findFirst.mockResolvedValueOnce({...fixture,overtimeAnnualLimit:200});
   prisma.attendanceDay.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([{employeeId:"e",workDate:new Date("2026-05-01"),overtimeMinutes:12060}]);
   const report=await service.report(user,"t",{month:"2026-12"});

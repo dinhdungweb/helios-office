@@ -19,3 +19,17 @@
 .submit { border: 0; border-radius: var(--radius-xs); background: var(--color-accent-primary); color: #fff; padding: 8px 18px; font-weight: 500; cursor: pointer; }
 .submit:disabled { opacity: .6; cursor: not-allowed; }
 .cancel { border: 1px solid var(--color-border-subtle); border-radius: var(--radius-xs); color: var(--color-text-primary); padding: 8px 18px; font-weight: 500; text-decoration: none; }
+.opening { background:var(--color-surface); padding:16px; }
+.opening p { margin-bottom:20px; line-height:21px; }
+.openingControls { display:grid; max-width:550px; gap:20px; margin-bottom:20px; }
+.openingPair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.openingField { min-width:0; position:relative; }
+.openingField > span { position:absolute; top:-9px; left:9px; padding:0 4px; background:var(--color-surface); font-size:12px; color:var(--color-text-secondary); z-index:1; }
+.openingField > span::after { content:" *"; color:var(--color-danger); }
+.openingField :global(.form-control), .openingField > input { height:48px; width:100%; font-size:14px; border-radius:var(--radius-xs); }
+.openingField > input { text-align:right; }
+.openingFile { min-height:71px; position:relative; display:grid; align-content:center; justify-items:center; border:1px dashed var(--color-border-subtle); border-radius:var(--radius-xs); color:var(--color-text-secondary); cursor:pointer; overflow-wrap:anywhere; }
+.openingFile:focus-within { outline:2px solid var(--color-accent-primary); }
+.openingFile input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.openingFile span { color:var(--color-text-primary); }
+@media(max-width:460px){.openingPair {grid-template-columns:1fr;gap:20px;}}

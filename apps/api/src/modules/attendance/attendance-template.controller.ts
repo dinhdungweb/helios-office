@@ -1,4 +1,6 @@
-import {Header,StreamableFile} from "@nestjs/common";
+import {FileInterceptor} from "@nestjs/platform-express";
+import {OpeningQuery,OpeningInput,openingTemplate} from "./overtime-opening";
+import {UploadedFile,UseInterceptors,Header,StreamableFile} from "@nestjs/common";
 import {CalculationFileDto} from "./calculation-data";
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
@@ -29,6 +31,17 @@ export class AttendanceTemplateController {
   async calculationFile(@CurrentUser() user:AuthenticatedUser,@Query() query:CalculationFileDto){
     const {body,filename}=await this.service.calculationFile(user,query);
     return new StreamableFile(body,{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",disposition:'attachment; filename="'+filename+'"',length:body.length});
+  }
+  @Get("overtime-opening/template") @RequirePermissions("permission.attendance.manage")
+  downloadOpening(){return openingTemplate();}
+  @Get("overtime-opening") @RequirePermissions("permission.attendance.manage")
+  openingCount(@CurrentUser() user:AuthenticatedUser,@Query() query:OpeningQuery){
+    return this.service.openingCount(user,query);
+  }
+  @Post("overtime-opening") @RequirePermissions("permission.attendance.manage")
+  @UseInterceptors(FileInterceptor("file",{limits:{fileSize:5*1024*1024,files:1}}))
+  openingImport(@CurrentUser() user:AuthenticatedUser,@Body() input:OpeningInput,@UploadedFile() file?:Express.Multer.File){
+    return this.service.openingImport(user,input,file);
   }
   @Get(":id") detail(@CurrentUser() user:AuthenticatedUser,@Param("id",ParseUUIDPipe) id:string){return this.service.detail(user,id);}
   @Get(":id/people") people(@CurrentUser() user:AuthenticatedUser,@Param("id",ParseUUIDPipe) id:string,@Query() query:AttendanceTemplateReportDto){return this.service.people(user,id,query);}

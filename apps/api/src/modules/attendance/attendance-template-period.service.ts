@@ -97,7 +97,7 @@ export class AttendanceTemplatePeriodService{
     const planKeys=new Set(["SHIFT_TYPE","IS_SHIFT_TRANSFER"]);
     const usesPlan=inputs.some(row=>row.ranges.some(range=>planKeys.has(range.key)) ||
       Array.from(row.compiled.references).some(key=>planKeys.has(key)));
-    const sources={month:input.month,division:["STATE_ID","STATE_CODE","STATE_NAME"].some(k=>keys.has(k)),workplaces:keys.has("WORK_PLACE_ALL"),profileKeys:profileReferences(inputs),details:detailSources(inputs),usesPlan,inheritSplit:template.splitMode==="default",overtimeFrom:readsOvertimeLimits(inputs)?overtimeHistoryFrom(from,template):undefined,annual:furloughKeys.some(key=>keys.has(key)),automatic:keys.has("FULL_CHECKINOUT"),decisions:decisionKeys.filter(key=>keys.has(key)),salary:readsMonthKeys(inputs,salaryKeys)||templateSplitModes(template).some(mode=>mode==="allowance"||mode==="position_salary"),compensation:readsMonthKeys(inputs,compensationKeys)};
+    const sources={month:input.month,split:templateSplitModes(template),division:["STATE_ID","STATE_CODE","STATE_NAME"].some(k=>keys.has(k)),workplaces:keys.has("WORK_PLACE_ALL"),profileKeys:profileReferences(inputs),details:detailSources(inputs),usesPlan,inheritSplit:template.splitMode==="default",overtimeFrom:readsOvertimeLimits(inputs)||template.overtimeAnnualLimit?overtimeHistoryFrom(from,template):undefined,annual:furloughKeys.some(key=>keys.has(key)),automatic:keys.has("FULL_CHECKINOUT"),decisions:decisionKeys.filter(key=>keys.has(key)),salary:readsMonthKeys(inputs,salaryKeys)||templateSplitModes(template).some(mode=>mode==="allowance"||mode==="position_salary"),compensation:readsMonthKeys(inputs,compensationKeys)};
     if(input.action==="lock"){
       await this.assertNoPending(ids,from,to);
       frozenRevision=await this.revision(ids,from,to,sources);
@@ -145,7 +145,7 @@ export class AttendanceTemplatePeriodService{
     // fails closed; a valid job for unrelated staff must not block this template.
     if(jobs.some(job=>!Array.isArray(job.employeeIds)||job.employeeIds.some(id=>typeof id!=="string"||members.has(id))))throw new ConflictException("Còn tác vụ đang tính công trong kỳ. Chờ tính xong trước khi chốt.");
   }
-  private async revision(ids:string[],from:string,to:string,sources:{month:string;division?:boolean;workplaces?:boolean;profileKeys?:Set<string>;details?:ReturnType<typeof detailSources>;usesPlan?:boolean;inheritSplit?:boolean;salary:boolean;compensation:boolean;decisions?:string[];automatic?:boolean;annual?:boolean;overtimeFrom?:string},client:Prisma.TransactionClient=this.prisma){
+  private async revision(ids:string[],from:string,to:string,sources:{month:string;division?:boolean;workplaces?:boolean;profileKeys?:Set<string>;details?:ReturnType<typeof detailSources>;usesPlan?:boolean;inheritSplit?:boolean;split?:string[];salary:boolean;compensation:boolean;decisions?:string[];automatic?:boolean;annual?:boolean;overtimeFrom?:string},client:Prisma.TransactionClient=this.prisma){
     const days=await client.attendanceDay.aggregate({where:{employeeId:{in:ids},workDate:{gte:new Date(from),lte:new Date(to)}},_count:true,_max:{updatedAt:true}});
     // Check the same financial inputs before reading, after pagination and in the
     // serializable commit. Keep ciphertext in memory only, never in the audit log.
@@ -206,13 +206,26 @@ export class AttendanceTemplatePeriodService{
     })));
     let salary=sources.salary;
     let usesPlan=sources.usesPlan;
+    const split=new Set(sources.split);
     if(sources.inheritSplit){
       const policy=await client.attendancePolicy.findUnique({where:{id:"default"},select:{timesheetSplit:true}});
       hash.update(JSON.stringify(policy));
+      for(const mode of policy?.timesheetSplit??[])split.add(mode);
       usesPlan ||= policy?.timesheetSplit.includes("shift_type");
       salary ||= !!policy?.timesheetSplit.some(mode=>mode==="salary" || mode==="position_salary");
     }
-    if(usesPlan){
+    const standard=split.has("standard")||split.has("job_standard");
+    if(standard||split.has("work_form")){
+      hash.update(JSON.stringify(await client.employee.findMany({where:{id:{in:ids}},select:{id:true,updatedAt:true},orderBy:{id:"asc"}})));
+      hash.update(JSON.stringify(await client.employeeWorkHistory.findMany({where:{employeeId:{in:ids},effectiveDate:{gt:new Date(from)}},orderBy:{id:"asc"},select:{id:true,effectiveDate:true,before:true,after:true}})));
+    }
+    if(standard)hash.update(JSON.stringify(await client.standardWorkdayRule.findMany({where:{effectiveFrom:{lte:sources.month}},orderBy:{id:"asc"}})));
+    if(split.has("work_form")||split.has("contract"))hash.update(JSON.stringify(await client.contract.findMany({
+      where:{employeeId:{in:ids},startDate:{lte:new Date(to)}},orderBy:{id:"asc"},
+      select:{id:true,status:true,type:true,contractTypeId:true,workMode:true,startDate:true,endDate:true,terminatedAt:true,
+        appendices:{select:{effectiveFrom:true,effectiveTo:true,changes:true},orderBy:{id:"asc"}}}
+    })));
+    if(usesPlan||standard){
       const [plans,assignments]=await Promise.all([
         client.shiftAssignmentPlan.findMany({
           where:{active:true,from:{lte:new Date(to)},OR:[{to:null},{to:{gte:new Date(from)}}]},
@@ -232,6 +245,10 @@ export class AttendanceTemplatePeriodService{
       });
       hash.update(JSON.stringify(trips));
     }
+    if(sources.overtimeFrom)hash.update(JSON.stringify(await client.overtimeOpening.findMany({
+      where:{employeeId:{in:ids},year:Number(from.slice(0,4)),cutoff:{lt:new Date(from)}},
+      orderBy:{employeeId:"asc"}
+    })));
     if(sources.overtimeFrom&&sources.overtimeFrom<from){
       const history=await client.attendanceDay.findMany({
         where:{employeeId:{in:ids},workDate:{gte:new Date(sources.overtimeFrom),lt:new Date(from)},overtimeMinutes:{gt:0}},

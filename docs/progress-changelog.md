@@ -1,3 +1,7 @@
+## 15/12/2026 — AT-60 và AT-61, số dư làm thêm và lịch sử tách dòng
+
+[Đối chiếu và hướng dẫn kiểm tra](test-reports/2026-12-15-at60-at61.md). Cùng hồ sơ Chrome HELIOSOFFICIAL đã nhập, ghi đè, tính lại, xuất Excel và xoá số dư duy nhất trên mẫu Trial 553. Đối chiếu hai file từng người khớp 22/22 ô MONTH B199–B220. Lịch 1091 và 1092 được hoàn duyệt rồi xóa, tìm QA AT61 trả về 0. Đã khôi phục Lương phụ cấp, số dư 0, tính lại 100%. QA cục bộ dùng Nest và PostgreSQL nhúng, giả lập người quản trị, kiểm tra thêm phụ lục hồi tố, hai cách xoá và Hủy. 2.039 kiểm thử đạt, build cả hai ứng dụng, typecheck và audit strict đạt, lint 87 cảnh báo cũ. Migration chỉ thêm OvertimeOpening và index. Cần hậu kiểm phiên bản và menu trên production sau triển khai, không nhập dữ liệu thử lên production.
+
 ## 15/12/2026 17h37 — Hậu kiểm production, AT-32/34/35/37/38/39, đối chiếu AT-60/61
 
 Mã ứng dụng trên main d7e0603. 2.028 test đạt (1.816 API, 119 kiểm thử khác và 93 UI), kiểm tra kiểu, build API/web, audit strict đạt, lint 0 lỗi và 87 cảnh báo. 17h18 và 17h35 từng gặp 502 khi đổi phiên bản, sau mỗi lần có 3 mẫu liên tiếp database, worker và Redis hoạt động. Build web cuối 7qiLqWx2-ZSC-fRMGX-44. Hậu kiểm Chrome cùng hồ sơ HELIOSOFFICIAL, không lưu nghiệp vụ production. Mở đủ 10 báo cáo, 5 nút Xem theo, 9 nút Người xem, bảng tổng làm thêm ra 4 nhóm và STT 1–10. Tháng 12 bảng công ăn tổng theo ca 22|0, làm thêm 0, tổng hợp 22|0. Hộp tạo tự động production 1120 × 249, trường 84/162/128/94 px, thêm dòng trống ra 2 dòng rồi Hủy bỏ. Không tính lại kỳ production.

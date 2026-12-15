@@ -9,5 +9,5 @@ export function AttendanceTemplateImportMenu({id,month,canImport,locked}:{id:str
  const {ref,onAction}=useAttendanceToolsMenu();
  if(!canImport)return null;
  if(locked)return <button type="button" className={css.action} disabled><FileImport size={15} aria-hidden/>Import</button>;
- return <details className={css.viewMenu} ref={ref} onClick={onAction}><summary><FileImport size={15} aria-hidden/>Import</summary><div>{types.map(type=><Link key={type} href={`/user/attendance/timesheet/import?type=${type}&month=${month}&template=${id}`}>{TIMESHEET_IMPORTS[type].title}</Link>)}</div></details>;
+ return <details className={css.viewMenu} ref={ref} onClick={onAction}><summary><FileImport size={15} aria-hidden/>Import</summary><div>{types.map(type=><Link key={type} href={`/user/attendance/timesheet/import?type=${type}&month=${month}&template=${id}`}>{TIMESHEET_IMPORTS[type].title}</Link>)}<Link href={`/user/attendance/timesheet/import?type=overtime_opening&month=${month}&template=${id}`}>Import số dư giờ làm thêm lũy kế</Link></div></details>;
 }

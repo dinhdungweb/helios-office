@@ -35,12 +35,18 @@ export function paidParts(day:PaidDay,hoursPerUnit:number|null,calendar:Template
 type LimitInput={date:string;planned:number;parts:TemplateValues[]};
 type Span={within:number;beyond:number;kind:string;band:string;start:string;end:string};
 const monthCap=40*60;
-export function overtimeLedger(inputs:LimitInput[],mode:string,annualHours:number|null,from:string){
+export function overtimeLedger(inputs:LimitInput[],mode:string,annualHours:number|null,from:string,opening?:{cutoff:string;hours:number[]}){
+  const initial=opening&&opening.cutoff<from&&opening.cutoff.slice(0,4)===from.slice(0,4)?opening:undefined;
+  const balance=initial?.hours.map(hours=>hours*60)??[];
+  const exempt=balance.slice(0,6).reduce((a,b)=>a+b,0);
+  const excess=balance.slice(6).reduce((a,b)=>a+b,0);
   const yearCap=(annualHours??200)*60;
   const days=new Map<string,{parts:Span[];overDay:boolean;overMonth:boolean;overYear:boolean}>();
   let year="",month="",usedYear=0,usedMonth=0;
   for(const {date,planned,parts} of [...inputs].sort((a,b)=>a.date.localeCompare(b.date))){
-    if(year!==date.slice(0,4)){year=date.slice(0,4);usedYear=0;}
+    // Keep yesterday's actual shift metadata, but replace its year-to-date contribution.
+    if(initial&&date<=initial.cutoff&&date<addDays(from,-1))continue;
+    if(year!==date.slice(0,4)){year=date.slice(0,4);usedYear=initial&&year===from.slice(0,4)?exempt:0;}
     if(month!==date.slice(0,7)){month=date.slice(0,7);usedMonth=0;}
     const limit=dailyOvertimeLimit(mode==="default"?"standard":mode,planned||480)??240;
     let usedDay=0;
@@ -49,8 +55,7 @@ export function overtimeLedger(inputs:LimitInput[],mode:string,annualHours:numbe
       // Trial 561: the fifth hour is in the total but leaves 196 of 200.
       const within=Math.max(0,Math.min(minutes,limit-usedDay,monthCap-usedMonth,yearCap-usedYear));
       usedDay+=minutes;
-      usedMonth+=within;
-      usedYear+=within;
+      if(!initial||date>initial.cutoff){usedMonth+=within;usedYear+=within;}
       const kind=part.NIGHT==null?"":part.HOLIDAY===1?"HOLIDAY":part.LEAVEDAY===1?"DAYOFF":"NORMAL";
       return {within,beyond:minutes-within,kind,band:part.NIGHT===1?"NIGHT":"LIGHT",
         start:String(part.START??"").slice(0,5),end:String(part.END??"").slice(0,5)};
@@ -72,9 +77,16 @@ export function overtimeLedger(inputs:LimitInput[],mode:string,annualHours:numbe
     const totals:Record<string,number>={};
     for(const kind of overtimeKinds)for(const band of overtimeBands)for(const group of ["EXEMPT","BEYOND"])
       totals["OVERTIME_YEAR_"+group+"_"+kind+"_"+band]=0;
+    if(initial&&end.slice(0,4)===initial.cutoff.slice(0,4)){
+      within=exempt;beyond=excess;before=exempt+excess;
+      balance.forEach((value,index)=>{
+        const group=index<6?"EXEMPT":"BEYOND";
+        totals["OVERTIME_YEAR_"+group+"_"+overtimeKinds[Math.floor(index%6/2)]+"_"+overtimeBands[index%2]]=value;
+      });
+    }
     let unknown=false;
     for(const [date,day] of days){
-      if(date>end)continue;
+      if(date>end||initial&&date<=initial.cutoff)continue;
       if(date>=start){overDay||=day.overDay;overMonth||=day.overMonth;overYear||=day.overYear;}
       if(date.slice(0,4)!==end.slice(0,4))continue;
       for(const part of day.parts){

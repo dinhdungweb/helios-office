@@ -9,12 +9,12 @@ import {attendanceTemplateHistory} from "@/lib/attendance-template-actions";
 import { X } from "@/lib/icons";
 import css from "./timesheet-toolbar-actions.module.css";
 
-export function ConfirmTaskDialog({ busy, error, onConfirm, onClose }: { busy: boolean; error: string; onConfirm: () => void; onClose: () => void }) {
+export function ConfirmTaskDialog({ busy, error, onConfirm, onClose, message }: { message?: string; busy: boolean; error: string; onConfirm: () => void; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => { dialog.current?.showModal(); }, []);
   return <ModalDialog ref={dialog} className={css.confirm} title="Xác nhận" onCloseRequest={onClose} onCancel={onClose}>
     <div className={css.confirmBody}>
-      <p>Bạn có chắc muốn thực hiện tác vụ này?</p>
+      <p>{message ?? "Bạn có chắc muốn thực hiện tác vụ này?"}</p>
       {error ? <p className={css.error} role="alert">{error}</p> : null}
       <footer>
         <button type="button" className={css.primary} disabled={busy} onClick={onConfirm}>{busy ? "ĐANG XỬ LÝ..." : "ĐỒNG Ý"}</button>

@@ -61,3 +61,24 @@ export async function previewAttendanceTemplatePeople(criteriaGroups:import("./a
   return {ok:true as const,data:data as {ids:string[]}};
  }catch{return {ok:false as const,error:"Không kết nối được máy chủ."};}
 }
+
+export async function openingCount(month:string,year:string,templateId?:string){
+  return request<{count:number}>("/overtime-opening?"+new URLSearchParams({month,year,...(templateId?{templateId}:{})}));
+}
+export async function downloadOpening(){
+  return request<{base64:string}>("/overtime-opening/template");
+}
+export async function importOpening(body:FormData){
+  const token=await getSessionAccessToken();
+  if(!token)return {ok:false as const,error:"Phiên đăng nhập đã hết hạn."};
+  try{
+    const response=await fetch(getApiBaseUrl()+"/attendance-templates/overtime-opening",{
+      method:"POST",headers:{Authorization:"Bearer "+token},body,cache:"no-store"
+    });
+    const data=await response.json();
+    if(!response.ok)return {ok:false as const,error:response.status>=500?"Không ghi được số dư. Hãy tải lại và thử lại.":String(data?.message??"Không thể import số dư.")};
+    revalidatePath("/user/attendance/timesheet");
+    revalidatePath("/user/attendance/timesheet/boards");
+    return {ok:true as const,data:data as {changed:number;count:number}};
+  }catch{return {ok:false as const,error:"Không kết nối được máy chủ."};}
+}
