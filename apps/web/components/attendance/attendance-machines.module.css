@@ -266,3 +266,19 @@
 .table :is(th, td):is([data-col="status"], [data-col="from"], [data-col="created"]) { text-align: center; }
 .badge { min-width: 74px; padding: 4px 10px; font-size: 11.9px; font-weight: 500; text-align: center; border-color: #e3e6e7; background: #f6f7f7; color: var(--color-text-secondary); }
 .badge.active { color: #13ce74; background: #c5f1dc; border-color: #c5f1dc; }
+
+/* Trial device editor and the export picker share a 49px header. */
+.editorDialog:global(.account-dialog){border:0;border-radius:var(--radius-sm)}
+.editorDialog :global(.account-dialog-header){height:49px;min-height:49px;padding:0 12px 0 16px}
+.editorDialog :global(.account-dialog-header h2){font-size:14px;font-weight:600}
+.editorDialog :global(.account-dialog-header button){color:var(--color-accent-primary)}
+.editorDialog :global(.account-dialog-header svg){width:20px;height:20px}
+.editorDialog .editorFooter{padding:8px;gap:12px;min-height:53px;align-items:center}
+.editorDialog .editorFooter button{font-size:12px;height:36px;min-height:36px;padding:0 16px}
+.editorDialog .formFields>.placeholderField+.pair{margin-top:-10px}
+.editorDialog .locationPair{grid-template-columns:2.04fr 1fr}
+.editorDialog .placeholderField:has(>input[placeholder="192.168.0.1"]:placeholder-shown:not(:focus))>span{top:14px;font-size:14px}
+.editorDialog .placeholderField input[placeholder="192.168.0.1"]:not(:focus)::placeholder{color:transparent}
+.context{width:min(240px,calc(100vw - 8px))}
+.contextGroup button,.context .customizeAction{height:40px}
+@media(max-width:560px){.editorDialog .locationPair{grid-template-columns:1fr}}

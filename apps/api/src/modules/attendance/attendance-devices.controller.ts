@@ -18,9 +18,12 @@ export class AttendanceDevicesController {
 
   @Get()
   @ApiOkResponse({ description: "Attendance machines (AT-19) with their last sync, log and error counts." })
-  findAll(@Query("filter") filter?: string) {
-    return this.devices.findAll(filter);
+  findAll(@CurrentUser() user:AuthenticatedUser,@Query("filter") filter?: string) {
+    return this.devices.findAll(filter,user);
   }
+
+  @Get("export-history")
+  exportHistory(@CurrentUser() user:AuthenticatedUser) { return this.devices.exportHistory(user); }
 
   @Get("filter-options")
   filterOptions(@CurrentUser() user: AuthenticatedUser) { return this.devices.filterOptions(user); }
@@ -40,7 +43,7 @@ export class AttendanceDevicesController {
   @Patch(":id")
   @ApiOkResponse({ description: "Rename, move or turn a machine on/off; an inactive machine's syncs are refused." })
   update(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() body: UpdateAttendanceDeviceDto) {
-    if (body.deviceId !== undefined) throw new BadRequestException("Không đổi được mã máy; tạo máy mới nếu cần.");
+    if (body.deviceId === null) throw new BadRequestException("Nhập mã máy.");
     return this.devices.update(id, body, user.account?.employeeId ?? undefined);
   }
 

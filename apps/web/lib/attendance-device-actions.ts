@@ -78,7 +78,7 @@ export async function createDeviceAction(payload: DevicePayload) {
 }
 
 export async function updateDeviceAction(id: string, payload: DevicePayload) {
-  const result = await send<AttendanceDeviceRecord>("PATCH", `/attendance-devices/${encodeURIComponent(id)}`, devicePayload({ ...payload, deviceId: undefined }));
+  const result = await send<AttendanceDeviceRecord>("PATCH", `/attendance-devices/${encodeURIComponent(id)}`, devicePayload(payload));
   if (result.ok) revalidatePath(PAGE);
   return result;
 }

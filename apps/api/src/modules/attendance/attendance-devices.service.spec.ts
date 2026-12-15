@@ -125,3 +125,16 @@ describe("AT-32 device settings and replay", () => {
     await expect(service.reprocess(caller, "dev-1", "2025-01-01", "2026-12-05")).rejects.toThrow();
   });
 });
+
+it("audits the before/after machine code and reports duplicate codes without a second event", async()=>{
+ const {service,prisma}=setup(device());
+ const saved=await service.update("dev-1",{deviceId:"QAAT321512B"});
+ expect(saved.deviceId).toBe("QAAT321512B");
+ expect(prisma.auditLog.create).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({
+  beforeValue:expect.objectContaining({deviceId:"VP-01"}),afterValue:expect.objectContaining({deviceId:"QAAT321512B"})
+ })}));
+ prisma.attendanceDevice.update.mockRejectedValueOnce(new Prisma.PrismaClientKnownRequestError("duplicate",{code:"P2002",clientVersion:"7"}));
+ await expect(service.update("dev-1",{deviceId:"DUP"})).rejects.toBeInstanceOf(ConflictException);
+ await expect(service.update("dev-1",{deviceId:" "})).rejects.toThrow();
+ expect(prisma.auditLog.create).toHaveBeenCalledTimes(1);
+});

@@ -1,0 +1,597 @@
+"use client";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { ModalDialog } from "@/components/ui/primitives";
+import {
+  ArrowSquareOut,
+  Export,
+  FileDownload,
+  LinkSimple,
+  ListBullets,
+  MagnifyingGlass,
+  SlidersHorizontal,
+  X,
+  CaretRight,
+  CaretDown,
+} from "@/lib/icons";
+import {
+  getDeviceExportHistory,
+  getExportAction,
+  startExportAction,
+  type DeviceExportEntry,
+} from "@/lib/import-export-actions";
+import styles from "./attendance-machines.module.css";
+import css from "./machine-tools.module.css";
+
+export const machineColumns = [
+  ["machineType", "Loại máy", "modelset"],
+  ["creator", "Người tạo", "user"],
+  ["created", "Ngày tạo", "date"],
+  ["from", "Tải từ ngày", "date"],
+  ["name", "Tên máy", "char"],
+  ["code", "Mã máy", "char"],
+  ["place", "Tên địa điểm", "char"],
+  ["location", "Mã địa điểm", "char"],
+  ["address", "IP/Domain máy chấm công", "char"],
+  ["connection", "Tình trạng", "enum"],
+  ["allow", "Cho phép", "enum"],
+  ["status", "Trạng thái", "enum"],
+  ["logs", "Số log", "integer"],
+  ["people", "Số nhân sự", "integer"],
+  ["employees", "Nhân sự", "char"],
+  ["sync", "Thời gian tải cuối", "datetime"],
+].map(([key, label, type]) => ({ key, label, type }));
+const sorted = [...machineColumns].sort((a, b) => a.label.localeCompare(b.label, "vi"));
+const fold = (v: string) =>
+  v
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .trim();
+function usePopover() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [open, set] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: Event) => {
+      if (!ref.current?.contains(e.target as Node)) set(false);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        set(false);
+        ref.current?.querySelector("button")?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  return { ref, open, set };
+}
+
+function Popup({
+  title,
+  close,
+  children,
+  drawer = false,
+}: {
+  title: string;
+  close: () => void;
+  children: ReactNode;
+  drawer?: boolean;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  return (
+    <ModalDialog
+      ref={ref}
+      title={title}
+      className={drawer ? css.drawer : styles.editorDialog}
+      onCancel={close}
+      onCloseRequest={close}
+    >
+      {children}
+    </ModalDialog>
+  );
+}
+
+function ColumnPanel({
+  columns,
+  save,
+  close,
+  defaults,
+}: {
+  columns: string[];
+  save: (v: string[]) => void;
+  close: () => void;
+  defaults: string[];
+}) {
+  const [q, search] = useState("");
+  const drag = useRef<string | null>(null);
+  const display = columns.flatMap((k) => machineColumns.filter((c) => c.key === k));
+  function move(key: string, idx: number) {
+    const next = columns.filter((k) => k !== key);
+    next.splice(Math.max(0, Math.min(idx, next.length)), 0, key);
+    save(next);
+  }
+  const render = ({ key, label }: (typeof machineColumns)[number]) => {
+    const i = columns.indexOf(key),
+      shown = i >= 0;
+    return fold(label).includes(fold(q)) ? (
+      <div
+        key={key}
+        className={css.option}
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          if (drag.current && shown) move(drag.current, i);
+          drag.current = null;
+        }}
+      >
+        {shown && (
+          <button
+            className={css.handle}
+            draggable
+            type="button"
+            title="Kéo hoặc dùng phím lên, xuống để đổi vị trí"
+            aria-label={"Đổi vị trí " + label}
+            onDragStart={(e) => {
+              drag.current = key;
+              e.dataTransfer.setData("text/plain", key);
+            }}
+            onDragEnd={() => {
+              drag.current = null;
+            }}
+            onKeyDown={(e) => {
+              if (["ArrowUp", "ArrowDown"].includes(e.key)) {
+                e.preventDefault();
+                move(key, i + (e.key === "ArrowUp" ? -1 : 1));
+              }
+            }}
+          >
+            ⠿
+          </button>
+        )}
+        <button
+          type="button"
+          role="switch"
+          aria-checked={shown}
+          disabled={shown && columns.length === 1}
+          onClick={() => save(shown ? columns.filter((k) => k !== key) : [...columns, key])}
+        >
+          {label}
+          <i />
+        </button>
+      </div>
+    ) : null;
+  };
+  return (
+    <Popup drawer title="Trường hiển thị" close={close}>
+      <div className={css.drawerBody}>
+        <label>
+          <input
+            type="search"
+            placeholder="Tìm kiếm trường"
+            value={q}
+            onChange={(e) => search(e.target.value)}
+          />
+          <MagnifyingGlass size={17} />
+        </label>
+        <div className={css.stack}>
+          <div>Hiển thị</div>
+          {display.map(render)}
+          <hr />
+          <div>Đang ẩn</div>
+          {machineColumns.filter((c) => !columns.includes(c.key)).map(render)}
+        </div>
+        <button
+          className="secondary-button"
+          type="button"
+          onClick={() => {
+            save(defaults);
+            search("");
+          }}
+        >
+          Mặc định
+        </button>
+      </div>
+    </Popup>
+  );
+}
+
+export function MachinePreferences(props: {
+  columns: string[];
+  defaults: string[];
+  save: (v: string[]) => void;
+  sort: string;
+  direction: string;
+  change: (k: string) => void;
+}) {
+  const { ref, open, set } = usePopover();
+  const [show, config] = useState(false);
+  const [sorting, sort] = useState(false);
+  return (
+    <>
+      <div ref={ref} className={css.wrap}>
+        <button
+          className="icon-button"
+          type="button"
+          title="Cài đặt danh sách: trường, sắp xếp ..."
+          aria-label="Cài đặt danh sách"
+          aria-expanded={open}
+          onClick={() => {
+            sort(false);
+            set(!open);
+          }}
+        >
+          <SlidersHorizontal size={17} />
+        </button>
+        {open && (
+          <div className={css.menu}>
+            <div className={css.wrap} onMouseEnter={() => sort(true)} onMouseLeave={() => sort(false)}>
+              <button type="button" aria-expanded={sorting} onClick={() => sort(true)}>
+                <ListBullets size={16} />
+                Sắp xếp danh sách
+              </button>
+              {sorting && (
+                <div className={css.sub}>
+                  {sorted.map((c) => (
+                    <button
+                      key={c.key}
+                      type="button"
+                      onClick={() => {
+                        set(false);
+                        props.change(c.key);
+                      }}
+                    >
+                      {c.label} {props.sort === c.key ? (props.direction === "asc" ? "↑" : "↓") : ""}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                set(false);
+                config(true);
+              }}
+            >
+              <ListBullets size={16} />
+              Chọn cột hiển thị
+            </button>
+          </div>
+        )}
+      </div>
+      {show && <ColumnPanel {...props} close={() => config(false)} />}
+    </>
+  );
+}
+
+export function MachineDetails({
+  id,
+  edit,
+  notify,
+  children,
+  flip,
+  up,
+}: {
+  id: string;
+  edit: () => void;
+  notify: (s: string) => void;
+  children: ReactNode;
+  flip: boolean;
+  up: boolean;
+}) {
+  const [open, set] = useState(false);
+  const url = "/user/attendance/devices?edit=" + encodeURIComponent(id);
+  return (
+    <div
+      className={css.wrap}
+      onMouseEnter={() => set(true)}
+      onMouseLeave={() => set(false)}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowRight") set(true);
+        if (e.key === "ArrowLeft") set(false);
+      }}
+    >
+      <button
+        type="button"
+        role="menuitem"
+        aria-expanded={open}
+        aria-haspopup="menu"
+        onClick={() => set(true)}
+      >
+        {children}
+        <CaretRight className={styles.menuArrow} size={15} />
+      </button>
+      {open && (
+        <div role="menu" className={css.sub} data-flip={flip} data-up={up}>
+          <button role="menuitem" type="button" onClick={edit}>
+            <ArrowSquareOut size={16} />
+            Xem chi tiết
+          </button>
+          <button
+            role="menuitem"
+            type="button"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(new URL(url, window.location.origin).href);
+                notify("Đã sao chép đường dẫn.");
+              } catch {
+                notify("Trình duyệt không cho sao chép đường dẫn.");
+              }
+            }}
+          >
+            <LinkSimple size={16} />
+            Sao chép đường dẫn
+          </button>
+          <a role="menuitem" target="_blank" rel="noopener noreferrer" href={url}>
+            <ArrowSquareOut size={16} />
+            Mở tab mới
+          </a>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const historyUrl = "/user/attendance/devices?history=1";
+export function MachineExport({ params, selection }: { params: Record<string, string>; selection: boolean }) {
+  const { ref, open, set } = usePopover();
+  const [state, change] = useState<"pick" | "started" | null>(null);
+  const [fields, choose] = useState<string[]>([]);
+  const [q, search] = useState("");
+  const [busy, pending] = useState(false);
+  const [error, warn] = useState("");
+  const list = usePopover();
+  const options = machineColumns.filter((c) => !fields.includes(c.key) && fold(c.label).includes(fold(q)));
+  const add = (key: string) => {
+    choose((prev) => [...prev, key]);
+    search("");
+    list.set(false);
+  };
+  const start = async (custom: boolean) => {
+    if (busy) return;
+    set(false);
+    warn("");
+    pending(true);
+    try {
+      const res = await startExportAction("attendance-devices", {
+        ...params,
+        ...(custom ? { fields: JSON.stringify(fields) } : {}),
+      });
+      if (res.ok) change("started");
+      else warn(res.error);
+    } catch {
+      warn("Không thể tạo file Excel. Vui lòng thử lại.");
+    } finally {
+      pending(false);
+    }
+  };
+  const close = () => {
+    change(null);
+    warn("");
+    list.set(false);
+  };
+  return (
+    <div ref={ref} className={css.wrap}>
+      <button type="button" disabled={busy} aria-expanded={open} onClick={() => set(!open)}>
+        <Export size={15} /> Export
+      </button>
+      {open && (
+        <div className={css.menu} data-align={selection ? "left" : "right"}>
+          <button type="button" onClick={() => void start(false)}>
+            Xuất tất cả
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              set(false);
+              choose([]);
+              search("");
+              change("pick");
+            }}
+          >
+            Chọn trường để export
+          </button>
+          <Link href={historyUrl}>Lịch sử export Máy chấm công</Link>
+        </div>
+      )}
+      {state === "pick" && (
+        <Popup title="Xuất danh sách" close={close}>
+          <div className={css.picker}>
+            <div ref={list.ref} className={css.combo}>
+              <span>Chọn trường</span>
+              {fields.map((key) => (
+                <button type="button" key={key} onClick={() => choose(fields.filter((k) => k !== key))}>
+                  {machineColumns.find((c) => c.key === key)?.label}
+                  <X size={13} />
+                </button>
+              ))}
+              <input
+                aria-label="Chọn trường"
+                autoComplete="off"
+                placeholder={fields.length ? "" : "Chọn nhiều"}
+                value={q}
+                onClick={() => list.set(true)}
+                onChange={(e) => {
+                  search(e.target.value);
+                  list.set(true);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && options[0]) {
+                    e.preventDefault();
+                    add(options[0].key);
+                  }
+                }}
+              />
+              {!!fields.length && (
+                <button type="button" aria-label="Xóa hết" onClick={() => choose([])}>
+                  <X size={14} />
+                </button>
+              )}
+              <button aria-label="Mở danh sách trường" type="button" onClick={() => list.set(!list.open)}>
+                <CaretDown size={16} />
+              </button>
+              {list.open && (
+                <div className={css.choices}>
+                  {options.map((c) => (
+                    <button type="button" key={c.key} onClick={() => add(c.key)}>
+                      {c.label}
+                      <small>{c.type}</small>
+                    </button>
+                  ))}
+                  {!options.length && "Không còn trường phù hợp"}
+                </div>
+              )}
+            </div>
+            {error && <p role="alert">{error}</p>}
+          </div>
+          <footer className={styles.editorFooter}>
+            <button className="secondary-button" type="button" onClick={close}>
+              HỦY BỎ
+            </button>
+            <button
+              className="primary-button"
+              type="button"
+              disabled={busy || !fields.length}
+              onClick={() => void start(true)}
+            >
+              CẬP NHẬT
+            </button>
+          </footer>
+        </Popup>
+      )}
+      {state === "started" && (
+        <Popup title="Thông báo" close={close}>
+          <div className={css.picker}>
+            Quá trình xuất dữ liệu đang thực hiện. Bạn có thể tải file khi hoàn thành.
+          </div>
+          <footer className={styles.editorFooter}>
+            <Link href={historyUrl}>Xem tiến trình</Link>
+            <button className="secondary-button" type="button" onClick={close}>
+              Thoát
+            </button>
+          </footer>
+        </Popup>
+      )}
+      {!state && error && <span role="alert">{error}</span>}
+    </div>
+  );
+}
+
+export function MachineHistory() {
+  const [rows, update] = useState<DeviceExportEntry[] | null>(null);
+  const [error, warn] = useState("");
+  const router = useRouter();
+  useEffect(() => {
+    let gone = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const refresh = async () => {
+      try {
+        const res = await getDeviceExportHistory();
+        if (gone) return;
+        if (!res.ok) {
+          warn(res.error);
+          return;
+        }
+        update(res.data);
+        if (res.data.some((r) => r.status === "running")) timer = setTimeout(refresh, 2500);
+      } catch {
+        if (!gone) warn("Không tải được lịch sử export.");
+      }
+    };
+    void refresh();
+    return () => {
+      gone = true;
+      clearTimeout(timer);
+    };
+  }, []);
+  const download = async (id: string) => {
+    warn("");
+    try {
+      const res = await getExportAction(id);
+      if (res.ok && res.data.downloadUrl) window.location.assign(res.data.downloadUrl);
+      else warn(res.ok ? "File không còn khả dụng." : res.error);
+    } catch {
+      warn("Không tải được file.");
+    }
+  };
+  const time = (v: string) =>
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Ho_Chi_Minh",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date(v)) +
+    " " +
+    new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date(v));
+  return (
+    <section className={styles.board}>
+      <div className={styles.toolbar}>
+        <button type="button" onClick={() => router.push("/user/attendance/devices")}>
+          Máy chấm
+        </button>
+        {rows?.length ? "Hiển thị 1 - " + rows.length + " / " + rows.length + " bản ghi" : null}
+      </div>
+      {error && <p role="alert">{error}</p>}
+      {!rows ? (
+        !error && <p role="status">Đang tải…</p>
+      ) : !rows.length ? (
+        <p className={styles.empty}>Không tìm thấy kết quả nào</p>
+      ) : (
+        <div className={styles.tableArea}>
+          <div className={styles.tableShell}>
+            <table className={styles.table}>
+              <thead>
+                <tr>
+                  {["Bắt đầu", "Cập nhật", "Số bản ghi", "Trạng thái", "Tiến độ", "Người thực hiện"].map(
+                    (label) => (
+                      <th key={label}>{label}</th>
+                    ),
+                  )}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.id}>
+                    <td>{time(r.createdAt)}</td>
+                    <td>{time(r.finishedAt ?? r.createdAt)}</td>
+                    <td>{r.rowCount ?? "—"}</td>
+                    <td>
+                      {r.status === "ready" ? (
+                        <button
+                          className={styles.textLink}
+                          type="button"
+                          onClick={() => void download(r.id)}
+                          title="Tải file"
+                        >
+                          <FileDownload size={15} /> Hoàn thành
+                        </button>
+                      ) : r.status === "failed" ? (
+                        "Thất bại"
+                      ) : (
+                        "Đang xử lý"
+                      )}
+                    </td>
+                    <td>{r.status === "ready" ? "100%" : "—"}</td>
+                    <td>{r.createdBy.displayName}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

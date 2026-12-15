@@ -1,3 +1,4 @@
+import { deviceEmployeeLabels } from "./device-export";
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { DeviceConnectorService } from "./device-connector.service";
 import { deviceFilterFacts, parseDeviceFilter, matchesDeviceFilter } from "./device-filter";
@@ -41,10 +42,10 @@ export class AttendanceDevicesService {
     private readonly connectors: DeviceConnectorService
   ) {}
 
-  async findAll(filter?: string) {
+  async findAll(filter?: string,user?:AuthenticatedUser) {
     const parsed = parseDeviceFilter(filter);
     const devices = await this.prisma.attendanceDevice.findMany({ include: DEVICE_INCLUDE, orderBy: [{ status: "asc" }, { deviceId: "asc" }] });
-    return this.views(devices, parsed);
+    return this.views(devices, parsed,user);
   }
 
   async create(dto: CreateAttendanceDeviceDto, actorId?: string, creator?: { id: string; name: string }) {
@@ -71,15 +72,19 @@ export class AttendanceDevicesService {
   async update(id: string, dto: UpdateAttendanceDeviceDto, actorId?: string) {
     const before = await this.find(id);
     if (dto.workplaceId) await this.assertWorkplace(dto.workplaceId);
+    // Both machine log tables have ON UPDATE CASCADE on deviceId.
+    const code=dto.deviceId?.trim();
+    if(dto.deviceId!==undefined&&!code)throw new BadRequestException("Nhập mã máy.");
     const device = await this.prisma.attendanceDevice.update({
       where: { id },
       data: {
         ...normalizeDeviceSettings(dto),
         ...this.connectors.prepare(dto, before),
+        ...(code&&code!==before.deviceId?{deviceId:code}:{}),
         ...(dto.status !== undefined ? { status: dto.status } : {})
       },
       include: DEVICE_INCLUDE
-    });
+    }).catch(error=>{throw this.uniqueId(error)});
     await this.writeAudit(dto.status && dto.status !== before.status ? `attendance_device.${dto.status === "active" ? "enable" : "disable"}` : "attendance_device.update", id, before, device, actorId);
     return toView(device, this.connectors.view(device.connectorConfigEncrypted));
   }
@@ -98,11 +103,21 @@ export class AttendanceDevicesService {
     return (await this.views([await this.find(id)]))[0];
   }
 
-  private async views(devices: DeviceRow[], filter = parseDeviceFilter()) {
+  private async views(devices: DeviceRow[], filter = parseDeviceFilter(),user?:AuthenticatedUser) {
     const facts = await deviceFilterFacts(this.prisma, devices.map(d => d.deviceId));
+    const names=user?await deviceEmployeeLabels(this.prisma,await this.scopes.resolve(user,[DEVICE_MANAGE_PERMISSION]),facts):null;
     return devices.flatMap(device => {
-      const item = { ...toView(device, this.connectors.view(device.connectorConfigEncrypted)), employeeCount: facts.get(device.deviceId)?.people ?? 0 };
+      const item = { employeeNames:names?.get(device.deviceId)??"", ...toView(device, this.connectors.view(device.connectorConfigEncrypted)), employeeCount: facts.get(device.deviceId)?.people ?? 0 };
       return matchesDeviceFilter(item, filter, facts.get(device.deviceId)?.employees ?? []) ? [item] : [];
+    });
+  }
+
+  async exportHistory(user:AuthenticatedUser){
+    if(!user.account?.id)return [];
+    return this.prisma.exportJob.findMany({
+      where:{createdById:user.account.id,type:"attendance-devices"},
+      select:{id:true,createdAt:true,finishedAt:true,rowCount:true,status:true,createdBy:{select:{displayName:true}}},
+      orderBy:[{createdAt:"desc"},{id:"desc"}]
     });
   }
 

@@ -19,6 +19,7 @@ export type AttendanceDeviceRecord = {
   allowedPunches?: "both" | "in" | "out";
   createdByName?: string | null;
   employeeCount?: number;
+  employeeNames?: string;
   deviceId: string;
   deviceName: string | null;
   storeCode: string | null;

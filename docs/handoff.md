@@ -1,3 +1,7 @@
+## 15/12/2026 — AT-32, Máy chấm công
+
+[Đối chiếu trên Chrome và kết quả kiểm thử](test-reports/2026-12-15-at32-machines.md). Máy thử Trial 19 đã tạm dừng, xuất thử 2364 chỉ chọn Mã máy. Helios QA đã đổi mã và đổi lại, giữ nguyên nhật ký, chặn trùng và tải đúng cột trong lịch sử. AT-33 và đối soát tháng thực tế chờ chủ dự án gửi thiết bị, tài liệu và dữ liệu HR. Tiếp tục AT-34 và AT-35 độc lập.
+
 ## 15/12/2026 — AT-18, xuất file tính công từng nhân sự
 
 [Đối chiếu Trial, file mẫu và Chrome QA](test-reports/2026-12-15-at18-calculation-file.md). Bấm chuột phải trên dòng nhân sự ở bảng chấm công mặc định hoặc theo mẫu, chọn **Xuất file tính công**. File XLSX có 8 sheet, công thức liên kết ca, ngày, tháng, kiểm tra phạm vi đọc và dữ liệu đã chốt. Đã thử tính lại trong LibreOffice. Trên Chrome production 88d83c0 đã kiểm tra menu và tải file của hai hồ sơ QA. Tái hiện lỗi HL-003 và bổ sung kiểm thử mã cũ emp-003. Đã xác minh bản 18aafa0 trên Chrome production. HL-003 tải thành công, đúng mã, 8 sheet và 2.544 ô công thức. Tính lại ba file mẫu bằng LibreOffice đều không có lỗi công thức.

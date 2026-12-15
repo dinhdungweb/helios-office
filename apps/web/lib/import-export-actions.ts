@@ -136,3 +136,11 @@ export async function startExportAction(type: string, params: Record<string, str
 export async function getExportAction(id: string) {
   return call<ExportJobView>("GET", `/exports/${encodeURIComponent(id)}`, undefined, "Không đọc được trạng thái xuất file.");
 }
+
+export type DeviceExportEntry = {
+  id:string; createdAt:string; finishedAt:string|null; status:ExportJobView["status"];
+  rowCount:number|null; createdBy:{displayName:string|null}
+};
+export async function getDeviceExportHistory(){
+  return call<DeviceExportEntry[]>("GET","/attendance-devices/export-history",undefined,"Không tải được lịch sử export máy chấm công.");
+}

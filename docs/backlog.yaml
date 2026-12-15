@@ -960,10 +960,10 @@ modules:
       - id: AT-32
         title: Giao diện Máy chấm theo Trial trực tiếp và cấu hình tiếp nhận log
         phase: 9
-        api: ["GET /attendance-devices/:id", "POST /attendance-devices/:id/reprocess", "GET /attendance-devices/filter-options"]
-        ui: [/user/attendance/devices/new, /user/attendance/devices/import]
+        api: ["GET /attendance-devices/:id", "POST /attendance-devices/:id/reprocess", "GET /attendance-devices/filter-options", "GET /attendance-devices/export-history"]
+        ui: [/user/attendance/devices, /user/attendance/devices/new, /user/attendance/devices/import]
         status: partial
-        note: "05/12 hiệu chỉnh Trial trực tiếp: đủ13form/4nhánh hãng, bỏ trường/action tự thêm, tìm17trường VÀ-HOẶC, section tác vụ, cấu hình mã hóa, Import trang riêng ánh xạ cột/hàng. Safari13loại/HanetQA tạo-sửa giữ secret/AND-OR/actionconfig/ImportQA không trùng/responsive đạt; 211test attendance+4workbook, build/typecheck/lint/audit strict. Giữ3máyQA local. Partial do chưa quan sát Chi tiết/Export/sort/cột/saveShortcut và kết quả submitImport Trial; không tuyên bố giống toàn bộ. 07/12 đã push/deploy a32d9d4 lên VPS157, health và Safari smoke đạt; Xem docs/test-reports/2026-12-05-attendance-devices-trial-ui.md; adapter ở AT33."
+        note: "15/12 Chrome Trial ID19 và Helios QA đã kiểm tra sửa mã, hiển thị và sắp xếp 16 trường, xuất chọn cột và lịch sử theo tài khoản. Còn kiểm chứng lưu lối tắt và submit Import trên Trial. Xem docs/test-reports/2026-12-15-at32-machines.md. 05/12 hiệu chỉnh Trial trực tiếp: đủ13form/4nhánh hãng, bỏ trường/action tự thêm, tìm17trường VÀ-HOẶC, section tác vụ, cấu hình mã hóa, Import trang riêng ánh xạ cột/hàng. Safari13loại/HanetQA tạo-sửa giữ secret/AND-OR/actionconfig/ImportQA không trùng/responsive đạt; 211test attendance+4workbook, build/typecheck/lint/audit strict. Giữ3máyQA local. Partial do chưa quan sát Chi tiết/Export/sort/cột/saveShortcut và kết quả submitImport Trial; không tuyên bố giống toàn bộ. 07/12 đã push/deploy a32d9d4 lên VPS157, health và Safari smoke đạt; Xem docs/test-reports/2026-12-05-attendance-devices-trial-ui.md; adapter ở AT33."
         depends: [AT-19, AT-20, AT-21, CORE-18, CORE-19]
       - id: AT-33
         title: Kết nối Hanet Cloud và adapter các hãng ngoài ZK/Ronald Jack

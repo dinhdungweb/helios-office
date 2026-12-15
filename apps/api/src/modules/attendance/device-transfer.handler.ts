@@ -1,3 +1,4 @@
+import {deviceExportFields,deviceEmployeeLabels} from "./device-export";
 import { BadRequestException, Injectable, OnModuleInit } from "@nestjs/common";
 import { deviceFilterFacts, parseDeviceFilter, matchesDeviceFilter } from "./device-filter";
 import { Prisma } from "@prisma/client";
@@ -12,7 +13,7 @@ import { validate } from "class-validator";
 import { CreateAttendanceDeviceDto as DeviceDto } from "./attendance-devices.dto";
 
 const folded = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").toLowerCase().trim();
-type Params = { filter?: string; ids?: string[]; kind?: string; q?: string; status?: string };
+type Params = { fields?:string[]; filter?: string; ids?: string[]; kind?: string; q?: string; status?: string };
 type Row = CreateAttendanceDeviceDto;
 const ALLOWED = { both: "Checkin/Checkout", in: "Chỉ checkin", out: "Chỉ checkout" };
 
@@ -84,9 +85,14 @@ export class DeviceTransferHandler implements ImportHandler<Row>, ExportHandler<
     if (typeof p.ids === "string") { try { p.ids = JSON.parse(p.ids); } catch { throw new BadRequestException("Danh sách máy không hợp lệ."); } }
     if ((p.ids !== undefined && (!Array.isArray(p.ids) || p.ids.length > 500 || p.ids.some(id => typeof id !== "string"))) || (p.kind && !["all", "hanet", "other"].includes(p.kind)) || (p.status && !["active", "inactive"].includes(p.status)) || (p.q !== undefined && (typeof p.q !== "string" || p.q.length > 200))) throw new BadRequestException("Bộ lọc máy không hợp lệ.");
     if (p.filter !== undefined) { if (typeof p.filter !== "string") throw new BadRequestException("Bộ lọc không hợp lệ."); parseDeviceFilter(p.filter); }
-    return { filter: p.filter, ids: p.ids, kind: p.kind, q: p.q, status: p.status };
+    return { fields:deviceExportFields(p.fields).map(c=>c.key), filter: p.filter, ids: p.ids, kind: p.kind, q: p.q, status: p.status };
   }
-  async rows(params: Params) {
+  async sheets(params:Params,context:TransferContext){
+    const columns=deviceExportFields(params.fields);
+    const rows=await this.rows(params,context);
+    return [{title:this.title,columns,rows:rows.map(row=>Object.fromEntries(columns.map(c=>[c.key,row[c.key]??null])))}];
+  }
+  async rows(params: Params,context?:TransferContext):Promise<Record<string,string|number|null>[]> {
     const devices = await this.prisma.attendanceDevice.findMany({ where: {
       ...(params.ids ? { id: { in: params.ids } } : {}),
       ...(params.status ? { status: params.status } : {}),
@@ -94,8 +100,16 @@ export class DeviceTransferHandler implements ImportHandler<Row>, ExportHandler<
         params.q ? { OR: ["deviceId", "deviceName", "locationName", "storeCode", "ipAddress"].map(key => ({ [key]: { contains: params.q, mode: "insensitive" } })) } : {}]
     }, orderBy: { createdAt: "desc" } });
     const filter = parseDeviceFilter(params.filter);
-    const facts = filter.length ? await deviceFilterFacts(this.prisma, devices.map(d => d.deviceId)) : new Map();
-    return devices.filter(d => matchesDeviceFilter({ ...d, logCount: facts.get(d.deviceId)?.logs ?? 0, employeeCount: facts.get(d.deviceId)?.people ?? 0 }, filter, facts.get(d.deviceId)?.employees ?? [])).map(d => ({ deviceId: d.deviceId, deviceName: d.deviceName, machineType: DEVICE_TYPE_LABELS[d.machineType ?? ""] ?? "", status: d.status === "active" ? "Hoạt động" : "Tạm dừng", locationName: d.locationName, storeCode: d.storeCode, ipAddress: d.ipAddress, syncFromDate: d.syncFromDate?.toISOString().slice(0, 10) ?? null, allowedPunches: ALLOWED[d.allowedPunches as keyof typeof ALLOWED] ?? ALLOWED.both, note: d.note }));
+    const facts = await deviceFilterFacts(this.prisma, devices.map(d => d.deviceId));
+    const names = context && (!params.fields||params.fields.includes("employees")) ? await deviceEmployeeLabels(this.prisma,context.scope,facts) : new Map<string,string>();
+    const date=(v:Date|null,time=false)=>v?new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Ho_Chi_Minh",dateStyle:"short",...(time?{timeStyle:"short"}:{})}).format(v):null;
+    return devices.filter(d => matchesDeviceFilter({ ...d, logCount: facts.get(d.deviceId)?.logs ?? 0, employeeCount: facts.get(d.deviceId)?.people ?? 0 }, filter, facts.get(d.deviceId)?.employees ?? [])).map(d => ({
+      creator:d.createdByName,created:date(d.createdAt),from:date(d.syncFromDate),code:d.deviceId,
+      name:DEVICE_TYPE_LABELS[d.machineType??""]||d.deviceName||d.deviceId,place:d.locationName,
+      location:d.storeCode,address:d.ipAddress,connection:null,allow:ALLOWED[d.allowedPunches as keyof typeof ALLOWED]??ALLOWED.both,
+      logs:facts.get(d.deviceId)?.logs??0,people:facts.get(d.deviceId)?.people??0,
+      employees:names.get(d.deviceId)??null,sync:date(d.lastSyncAt,true),
+      machineType: DEVICE_TYPE_LABELS[d.machineType ?? ""] ?? "", status: d.status === "active" ? "Hoạt động" : "Tạm dừng",  }));
   }
   fileName() { return "may-cham-cong.xlsx"; }
 }
