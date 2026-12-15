@@ -496,3 +496,37 @@ describe("calculateEmployeeDays — fixed overtime windows (AT-30)", () => {
     expect(days.get("2026-10-22")!.result).toMatchObject({ overtimeMinutes: 0 });
   });
 });
+
+describe("AT-38 Trial 553, employee schedule and approved absences", () => {
+  const date = "2026-12-10";
+  const interval = (start: string, end: string, counted: boolean, requiresPunches: boolean) => ({
+    start: vn(date, start), end: vn(date, end), counted, requiresPunches
+  });
+  const fixture = {
+    from: date, to: date, now: vn(date, "17:01").getTime(),
+    absences: new Map([[date, [
+      interval("09:00", "10:00", false, false), interval("10:00", "11:00", true, true),
+      interval("11:00", "11:30", false, true), interval("14:00", "15:00", false, true)
+    ]]])
+  };
+  const automaticAttendanceDates = new Set([date]);
+  it("uses the scheduled endpoints, deducts 150 unpaid minutes and preserves the zero physical punch count", () => {
+    const day = run({ ...fixture, automaticAttendanceDates })[0];
+    expect(day.punchCount).toBe(0);
+    expect(day.result).toMatchObject({ workedMinutes: 330, checkIn: vn(date, "08:00"), checkOut: vn(date, "17:00"),
+      flags: expect.arrayContaining(["scheduled_auto_attendance"]) });
+    expect(day.result!.workedMinutes / 480).toBe(0.6875);
+  });
+  it("does not award a missing check-in without an effective rule, before shift end, on rest, or for a punch-required mission", () => {
+    for (const variant of [
+      {}, { automaticAttendanceDates: new Set(["2026-12-11"]) },
+      { automaticAttendanceDates, now: vn(date, "16:59").getTime() },
+      { automaticAttendanceDates, assignments: new Map([[date, null]]) },
+      { automaticAttendanceDates, businessTrips: new Map([[date, [{ start: null, end: null, requiresPunches: true }]]]) }
+    ]) {
+      const day = run({ ...fixture, ...variant })[0];
+      expect(day.result?.workedMinutes).toBe(0);
+      expect(day.result?.flags).not.toContain("scheduled_auto_attendance");
+    }
+  });
+});

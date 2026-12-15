@@ -252,8 +252,12 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
   }
 
   const days = plan.map((day) => {
-    const requestRequiresPunches = input.businessTrips?.get(day.date)?.some(trip => trip.requiresPunches) || input.absences?.get(day.date)?.some(absence => absence.requiresPunches);
-    const automaticAttendance = day.autoAttendance && !requestRequiresPunches;
+    // Trial 553: an employee's automatic schedule supplies the shift endpoints even
+    // with punch-required absence windows. calculateDay still subtracts unpaid time.
+    const tripRequiresPunches = input.businessTrips?.get(day.date)?.some(trip => trip.requiresPunches);
+    const absenceRequiresPunches = input.absences?.get(day.date)?.some(absence => absence.requiresPunches);
+    const automaticAttendance = day.autoAttendance && !tripRequiresPunches
+      && (!absenceRequiresPunches || input.automaticAttendanceDates?.has(day.date) === true);
     const explained = input.explanations?.get(day.date) ?? [];
     let recorded = day.shift ? assigned.get(day.key) ?? [] : free.get(day.date) ?? [];
     let rawRecorded = recorded;
