@@ -1,3 +1,7 @@
+## 15/12/2026 — AT-26 và AT-27, hậu kiểm production ddd245f
+
+Mã web đổi lúc 10h32. Đã tải lại trang trên Chrome sau đăng nhập, thử khoảng Lương vị trí, 100 điều kiện, 8 toán tử, 274 từ khóa tháng, hủy bản nháp, còn 0 bảng. QA HTTP khớp 13 tập ID và 30 ô của Trial, thử chốt, mở lại và chuyển kỳ. [Biên bản và các giới hạn](test-reports/2026-12-15-at26-at27-trial579.md). Không lập lại phiếu QA 2116–2118. Chưa xác nhận trường hợp lọc lương bằng số dương và hoàn qua tháng trên Trial.
+
 ## 15/12/2026 — AT-26 và AT-27, hoàn ứng nhiều lần
 
 Đã hậu kiểm Chrome production 9980e20 sau đăng nhập. [Đối chiếu 578 và 579](test-reports/2026-12-15-at26-at27-trial579.md) gồm 13 phép lọc trên 10 hồ sơ và 30 ô công thức. Đã đối soát xong 2116, 2117, 2118. Không tạo lại. Mẫu, ngạch QA đã ngừng và ngày công việc đã khôi phục. Không có ca lọc bằng số dương ở Trial. Qua kỳ mới thử trên Helios.
