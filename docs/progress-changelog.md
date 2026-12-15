@@ -1,6 +1,6 @@
 ## 15/12/2026 — AT-26, phát hành 8f6e80e
 
-[Đối chiếu và hậu kiểm](test-reports/2026-12-15-at26-position-salary-13161.md). Chrome QA đạt cả 8 toán tử. Production đổi bản web lúc 12h14, ghi nhận một lần 502 rồi ba lượt kiểm tra dịch vụ đạt. Cần đăng nhập lại HELIOSOFFICIAL để hậu kiểm form trên production. Chỉ tạo nháp với mã thử và Lương vị trí rồi hủy. Không cần tạo lại hồ sơ Trial hoặc đẩy lại mã.
+[Đối chiếu và hậu kiểm](test-reports/2026-12-15-at26-position-salary-13161.md). Chrome QA đạt cả 8 toán tử. Production đổi bản web lúc 12h14, ghi nhận một lần 502 rồi ba lượt kiểm tra dịch vụ đạt. Đã dùng Chrome HELIOSOFFICIAL sau đăng nhập để kiểm tra 100 điều kiện, 8 toán tử, 274 từ khóa tháng, chuyển tab giữ nguyên mã và 1.820.164 đồng. Hủy cả hai nháp, vẫn 0 bảng. Production không có kết quả cho lương lớn hơn 0 hoặc ngày điều chỉnh lương trước 16/12 trong phiên này. Ca dương đã kiểm chứng trên Helios QA. Không thêm dữ liệu thật.
 
 ## 15/12/2026 — AT-26, ngạch bậc và bộ lọc Lương vị trí
 

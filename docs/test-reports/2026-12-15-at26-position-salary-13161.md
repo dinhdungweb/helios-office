@@ -64,4 +64,10 @@ Build web thành công. 25 kiểm thử triển khai đạt, tổng cộng 2.031
 
 Đầu main là 8f6e80e791c474ddc8169cafb6863e0fbb271cd2. Ghi nhận một lần 502 tại /login lúc 12h14m08. Lúc 12h14m39 web đã chuyển từ YxUtzMqVCvICMK9020nkJ sang XzCPw6VsDVxy68O6CcJ1B. Ba lượt liên tiếp thấy cùng bản mới, database, redis và worker hoạt động, heartbeat tăng. Trang đăng nhập và health trả 200. Bốn API danh sách chia sẻ, mẫu bảng công, tùy chọn và từ khóa trả 401 khi chưa đăng nhập. Kiểm tra từ bên ngoài, chưa đọc trực tiếp SHA của các container trên VPS.
 
-Chrome HELIOSOFFICIAL chuyển về đăng nhập khi mở danh sách bảng công sau phát hành. Chưa thử lại form trong phiên production có quyền. Không ghi dữ liệu QA lên production.
+## Hậu kiểm sau đăng nhập trên production
+
+Ngày 15/12/2026, dùng lại tab Chrome HELIOSOFFICIAL đã đăng nhập. Từ danh sách 0 bảng, mở Tạo nhanh → Bảng chấm công. Có 100 điều kiện và 8 toán tử Lương vị trí. Kết hợp Mã NS chứa QA_AT26_GRADE_1512 với lớn hơn 0, thuộc khoảng 1.820.163 đến 1.820.165 và bằng 1.820.164. Trường tiền có phân nhóm hàng nghìn. Chuyển sang Công thức chấm công → Từ khóa → Từ khóa bảng đơn tháng, thấy SALARY_REAL và SALARY_TYPE_CB trong 274 dòng dữ liệu. Quay lại Thông tin chung, mã, toán tử bằng và 1,820,164 vẫn còn.
+
+Chỉ đếm kết quả trên giao diện. Mã NS chứa chữ số 1 trả 7 dòng dữ liệu ngoài tiêu đề. Khi bỏ giới hạn theo mã, lọc Lương vị trí lớn hơn 0, bằng 0 hoặc để trống đều chỉ có dòng chờ chọn nhân sự. Kiểm tra riêng Ngày điều chỉnh lương trước 16/12/2026 cũng không có dòng khớp trong phạm vi phiên này. Trường ngày lấy từ kỳ lương đang hiệu lực. Quy tắc để trống phân biệt dòng nhập trống và hồ sơ chưa khai lương theo mẫu Trial 579. Không suy ra lương của nhân sự từ kết quả trên. Đối chứng số dương thực hiện ở QA, chưa có ca dương trên production.
+
+Đã hủy cả hai bản nháp, danh sách sau khi hủy vẫn 0 bản ghi. Không tạo hồ sơ, sửa lương hoặc lưu bảng công trên production.
