@@ -1,3 +1,7 @@
+## 15/12/2026 — AT-26 và AT-27, hậu kiểm production 95e1e9d
+
+Web đã đổi bản lúc 11h15, một lần 502 rồi ổn định. Chrome HELIOSOFFICIAL kiểm tra 100 điều kiện, Lương vị trí bằng 4.151.223, chuyển tab, đủ sáu mã trong 274 từ khóa tháng, hủy nháp và còn 0 bảng. AT-27 đã đối chiếu hoàn khác tháng. AT-26 khớp 9 phép thử, chưa tìm được hồ sơ Trial khớp bộ lọc bằng một số dương. Chỉ dùng nguồn nhập riêng khi kiểm thử dương trên Helios. [Biên bản hậu kiểm và giới hạn](test-reports/2026-12-15-at26-at27-trial580.md).
+
 ## 15/12/2026 — AT-26 và AT-27, lương dương và hoàn ứng khác tháng
 
 [Đối chiếu mẫu 580–582](test-reports/2026-12-15-at26-at27-trial580.md). QA 13160, phiếu chi 2119 và hoàn 2120 đã tất toán, ba mẫu đã ngừng. Không tạo lại. Khớp 9 phép lọc và 36 ô qua hai tháng. SALARY_REAL dương cả hai tháng, nhưng bộ lọc cùng tên trên Trial không khớp số đó. Đã sửa kỳ hiển thị tạm ứng cho hồ sơ không có tài khoản và không có giá trị tháng nhập riêng. Giữ riêng số dư đối soát.
