@@ -1081,7 +1081,7 @@ modules:
         api: ["PATCH /attendance-policy"]
         ui: /user/attendance/settings/timekeeping
         status: done
-        note: "15/12 lịch sử công chuẩn và hình thức từ hồ sơ, hợp đồng và phụ lục hiệu lực, giữ ưu tiên quy tắc riêng, hỗ trợ lương vị trí và loại ca. Trial 553 A–B–A một ngày thay thế vẫn một dòng. QA có phụ lục hồi tố tách bốn đoạn. Xem docs/test-reports/2026-12-15-at60-at61.md và thử 567, 568."
+        note: "15/12 lịch sử công chuẩn và hình thức từ hồ sơ, hợp đồng và phụ lục hiệu lực, giữ ưu tiên quy tắc riêng, hỗ trợ lương vị trí và loại ca. Trial 553 A–B–A một ngày thay thế vẫn một dòng. Trial 583 và QA khớp hai đoạn 12 và 38 giờ, cùng tổng kỳ 50 giờ và 6,25 công. QA đổi thêm công chuẩn tách ba đoạn. Xem docs/test-reports/2026-12-15-at60-at61.md và thử 567, 568."
         depends: [AT-41]
       - id: AT-44
         title: Mã chấm công lấy theo mã nhân sự hoặc mã độc lập

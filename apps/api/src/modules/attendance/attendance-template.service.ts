@@ -350,9 +350,11 @@ export class AttendanceTemplateService {
         // Historical snapshots do not contain every punch or input. Refuse to
         // substitute changed values for what was actually approved.
         const snapshot=period.snapshot&&openAttendanceReport<typeof data>(period.snapshot,this.pii,templateId,month);
-        const saved=snapshot&&snapshot.items.find(r=>r.employee.id===employeeId&&r.segment?.from===segmentFrom);
-        const figures=(r:typeof row)=>JSON.parse(JSON.stringify([r.totalUnits,r.formulaValues,r.formulaTotals,r.cells.map(c=>[c.date,c.result,c.formulaValues])]));
-        if(!period.employeeIds.includes(employeeId)||!saved||!isDeepStrictEqual(figures(saved),figures(row))||!isDeepStrictEqual(snapshot.template.formulaRows,data.template.formulaRows))
+        // Each export includes cycle totals. Check sibling segments of this employee too.
+        const figures=(report:typeof data)=>JSON.parse(JSON.stringify(report.items.filter(r=>r.employee.id===employeeId)
+          .map(r=>[r.segment?.from,r.segment?.to,r.totalUnits,r.segment?r.calculatedCore:null,
+            r.formulaValues,r.formulaTotals,r.cells.map(c=>[c.date,c.result,c.formulaValues])])));
+        if(!period.employeeIds.includes(employeeId)||!snapshot||!isDeepStrictEqual(figures(snapshot),figures(data))||!isDeepStrictEqual(snapshot.template.formulaRows,data.template.formulaRows))
           throw new ConflictException("Dữ liệu hiện tại khác bảng đã chốt. Không thể xuất file tính công.");
       }
     }
@@ -469,7 +471,7 @@ export class AttendanceTemplateService {
       annualNeeded&&ids.length?furloughSettings(this.prisma):null,
       needsLeave&&ids.length?loadTimesheetLeave(this.prisma,ids,from,to,timezone,true,annualNeeded,details.leave):null,
       columns.includes("compensatoryUnits")||compensationNeeded?readOvertimePolicy(this.prisma):null,
-      (file||columns.includes("workplace")||formulas.length>0)&&ids.length?this.prisma.contract.findMany({where:{employeeId:{in:ids},status:{in:["active","superseded","terminated"]},startDate:{lte:new Date(to)},AND:[{OR:[{endDate:null},{endDate:{gte:new Date(from)}}]},{OR:[{terminatedAt:null},{terminatedAt:{gte:new Date(from)}}]}]},select:{id:true,code:true,type:true,contractTypeId:true,contractType:{select:{name:true,durationMonths:true,isProbation:true}},workingHours:true,signedDate:true,workMode:true,employeeId:true,startDate:true,endDate:true,terminatedAt:true,workplaceId:true,appendices:{where:{effectiveFrom:{lte:new Date(to)}},select:{effectiveFrom:true,effectiveTo:true,changes:true},orderBy:[{effectiveFrom:"desc"},{id:"asc"}]}},orderBy:[{startDate:"desc"},{id:"asc"}]}):[]
+      (file||columns.includes("workplace")||formulas.length>0)&&ids.length?this.prisma.contract.findMany({where:{employeeId:{in:ids},status:{in:["active","superseded","terminated"]},startDate:{lte:new Date(to)},AND:[{OR:[{endDate:null},{endDate:{gte:new Date(from)}}]},{OR:[{terminatedAt:null},{terminatedAt:{gte:new Date(from)}}]}]},select:{id:true,code:true,type:true,contractTypeId:true,contractType:{select:{name:true,durationMonths:true,isProbation:true}},workingHours:true,signedDate:true,workMode:true,employeeId:true,startDate:true,endDate:true,terminatedAt:true,workplaceId:true,appendices:{where:{effectiveFrom:{lte:new Date(to)}},select:{code:true,effectiveFrom:true,effectiveTo:true,changes:true},orderBy:[{effectiveFrom:"desc"},{id:"asc"}]}},orderBy:[{startDate:"desc"},{id:"asc"}]}):[]
     ]);
     const [autoRules,decisionRows,probationRows]=await Promise.all([
       monthKeys.has("FULL_CHECKINOUT")?templateAutomaticRules(this.prisma,ids,from,to):[],
@@ -578,8 +580,11 @@ export class AttendanceTemplateService {
       const activeDates=dates.filter(date=>date>=active.start && (!active.end||date<=active.end));
       const shiftTypes=split.includes("shift_type")?shiftTypeTimeline(activeDates,date=>
         planValues.get(date)?.SHIFT_TYPE?[planValues.get(date)!.SHIFT_TYPE]:[]):undefined;
-      const segments=templateSegments(activeDates,states,split,(date,state)=>({shift_type:shiftTypes?.get(date),standard:String(standardAt(state).value.units),salary:salaryAt(date).salary,allowance:salaryAt(date).allowance,...templateContractFacts(splitContracts.filter(row=>row.employeeId===employee.id),date,state.workMode),level:jobTitles.find(title=>title.id===state.jobTitle?.id)?.levelId??""}));
-      return (segments.length>1?segments:[null]).map(segment=>{
+      const segments=templateSegments(activeDates,states,split,(date,state)=>({shift_type:shiftTypes?.get(date),standard:String(standardAt(state).value.units),salary:salaryAt(date).salary,allowance:salaryAt(date).allowance,...templateContractFacts(splitContracts.filter(row=>row.employeeId===employee.id),date,state.workMode,from),level:jobTitles.find(title=>title.id===state.jobTitle?.id)?.levelId??""}));
+      // Trial 583 keeps CAL_* local to the segment, and supplies TOTAL_CAL_* as
+      // cycle-wide inputs in every MONTH sheet. Only gather them when requested.
+      const needsCycle=segments.length>1&&(!!file||monthKeys.has("TOTAL_CAL_WORKDAY")||monthKeys.has("TOTAL_CAL_WORKHOUR"));
+      const prepared=(segments.length>1?segments:[null]).map(segment=>{
       const rowDates=segment?dates.filter(date=>date>=segment.from&&date<=segment.to):dates;
       const initialState=split.length?states.get(activeDates[0]??from)!:employee;
       const rowDepartment=segment?.department??initialState.department,rowPosition=segment?segment.position:initialState.position,rowJobTitle=segment?segment.jobTitle:initialState.jobTitle;
@@ -610,7 +615,7 @@ export class AttendanceTemplateService {
       // AttendanceAdjustment, so a default board also needs built-in formulas.
       const useCalculated=!!file||formulas.length>0 || cells.some(cell=>(cell.result?.overtimeMinutes??0)>0) || rowDates.some(date=>
         employeeExtras?.get(date)?.MISSIONS?.some(trip=>trip.TIMED_WITHOUT_SHIFT===1));
-      const calculated=evaluateTemplateFormulas(formulas,rowDates.map(date=>{
+      const inputs=rowDates.map(date=>{
         const raw=date<=today?byDay.get(employee.id+":"+date):null;
         const mission = missionDayValues(employeeExtras?.get(date)?.MISSIONS);
         const values={...mission,
@@ -624,7 +629,8 @@ export class AttendanceTemplateService {
           gapsEnabled?netPunchGaps(detail.gaps.get(employee.id)??[],detail.excluded.get(employee.id)??[],
             source.scheduledEnd?.getTime(),shifts.get(source.shiftId??"")?.punchWindowAfterMinutes??policy?.punchWindowAfterMinutes):null);
         return {date,values,source:enriched,extensions};
-      }),dates,{shift:shiftFormula,overtime:overtimeFormula},{...orgValues, ...profiles.get(employee.id),
+      });
+      const monthInputs={...orgValues, ...profiles.get(employee.id),
         ...postingTotals(postings.get(employee.id),profileKeys,query.month,from,to,segment,{
           // monthInputReader distinguishes an unlinked, empty input from a numeric zero.
           receiptOnlyAdvances:profiles.get(employee.id)?.FINANCE_ADVANCE_MONEY===""
@@ -640,11 +646,17 @@ export class AttendanceTemplateService {
           titleId:rowJobTitle?.id??null,levelId:jobTitles.find(title=>title.id===rowJobTitle?.id)?.levelId??null
         },segment?.from??from,segment?.to??to):{}),
         ...(compensationNeeded ? comp ?? compensationPeriod([], from, to, today) : {}),
-        ...templateMonthValues({...employee,department:rowDepartment,position:rowPosition,jobTitle:rowJobTitle},segment?.from??from,segment?.to??to),...templateContractValues(contracts.filter(contract=>contract.employeeId===employee.id),segment?.to??to,workplaceNames),
+        ...templateMonthValues({...employee,department:rowDepartment,position:rowPosition,jobTitle:rowJobTitle},segment?.from??from,segment?.to??to),...templateContractValues(contracts.filter(contract=>contract.employeeId===employee.id),segment?.to??to,workplaceNames,split.includes("work_form")?from:undefined),
         // Trial 564 keeps calendar boundaries and TOTAL_DAY at full cycle.
         JOB_DATE_WORK:beforeHire(dates,employee.startDate),
         ...(details.dependents?{NUMBER_DEPENDENT:detail.dependents(employee.id,to)}:{}),
-        DATE_START:from,DATE_END:to,PERSONNEL_LEVEL:jobTitles.find(title=>title.id===rowJobTitle?.id)?.level?.name??"",STANDARD_WORKDAY:standard?.units??null,DEPARTMENT_CODE:departments.find(department=>department.id===rowDepartment.id)?.code??"",UNIT_BLOCK:template.roundingStep??0},rowExtras,file&&segment?.from===file.request.segmentFrom?trace=>file.capture(trace,timezone):undefined);
+        DATE_START:from,DATE_END:to,PERSONNEL_LEVEL:jobTitles.find(title=>title.id===rowJobTitle?.id)?.level?.name??"",STANDARD_WORKDAY:standard?.units??null,DEPARTMENT_CODE:departments.find(department=>department.id===rowDepartment.id)?.code??"",UNIT_BLOCK:template.roundingStep??0};
+      const evaluate=(cycle:Record<string,number|null>,capture:boolean)=>evaluateTemplateFormulas(
+        formulas,inputs,dates,{shift:shiftFormula,overtime:overtimeFormula},{...monthInputs,...cycle},rowExtras,
+        capture&&file&&segment?.from===file.request.segmentFrom?trace=>file.capture(trace,timezone):undefined);
+      const initial=needsCycle?evaluate({},false).month:undefined;
+      return {initial,finish:(cycle:Record<string,number|null>)=>{
+      const calculated=evaluate(cycle,true);
       if(standard?.issue)calculated.issues.push(standard.issue);
       const overtimeIssues:string[]=[];
       const displayedCells=cells.map(cell=>{
@@ -697,7 +709,15 @@ export class AttendanceTemplateService {
         segment ? leave?.periodFor(employee.id, segment.from, segment.to) : leave?.periods.get(employee.id),
         columns.includes("daysOff") ? (leave?.reasons ?? []).map(reason => ({ label: reason.symbol, value: leaveUnits(reason.code) })) : []);
       return {segment,summary,calculatedCore:{...templateCalculatedCore(calculated.month),CAL_WORKDAY:totalUnits===null?null:templateRound(totalUnits)},employee:{id:employee.id,code:employee.code,fullName:employee.fullName,department:{id:rowDepartment.id,name:rowDepartment.name},position:rowPosition,jobTitle:rowJobTitle},departmentDetail:[departments.find(d=>d.id===rowDepartment.id)?.code,rowDepartment.name].filter(Boolean).join(" · "),company:path.find(d=>d.permissionStructure==="company")?.name??null,branch:[...path].reverse().find(d=>d.permissionStructure==="branch")?.name??null,workplace:workplaceId?workplaceNames.get(workplaceId)??null:null,departmentParent:path.length>1?path[path.length-2].name:"",departmentFull:path.map(department=>department.name).join(" / "),cells:displayedCells,aggregates,mealTotals,formulaValues,formulaTotals,formulaIssues:calculated.issues,overtimeIssues,totalUnits:totalUnits===null?null:templateRound(totalUnits)};
+      }};
       });
+      const cycle:Record<string,number|null>={};
+      if(needsCycle)for(const key of ["CAL_WORKDAY","CAL_WORKHOUR"]){
+        const values=prepared.map(part=>part.initial?.[key]);
+        cycle["TOTAL_"+key]=values.every((v):v is number=>typeof v==="number")
+          ?templateRound(values.reduce((sum,v)=>sum+v,0)):null;
+      }
+      return prepared.map(part=>part.finish(cycle));
     });
     // AT-57: "Tiến trình tính công" for the people on this page, as on the company board.
     const last=to<today?to:today;

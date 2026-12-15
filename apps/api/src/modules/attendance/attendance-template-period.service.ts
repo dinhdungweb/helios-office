@@ -223,7 +223,7 @@ export class AttendanceTemplatePeriodService{
     if(split.has("work_form")||split.has("contract"))hash.update(JSON.stringify(await client.contract.findMany({
       where:{employeeId:{in:ids},startDate:{lte:new Date(to)}},orderBy:{id:"asc"},
       select:{id:true,status:true,type:true,contractTypeId:true,workMode:true,startDate:true,endDate:true,terminatedAt:true,
-        appendices:{select:{effectiveFrom:true,effectiveTo:true,changes:true},orderBy:{id:"asc"}}}
+        appendices:{select:{code:true,effectiveFrom:true,effectiveTo:true,changes:true},orderBy:{id:"asc"}}}
     })));
     if(usesPlan||standard){
       const [plans,assignments]=await Promise.all([

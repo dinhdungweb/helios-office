@@ -201,6 +201,19 @@ describe("template report settings",()=>{
   expect(report.items[1]).toMatchObject({segment:{from:"2026-12-05",to:"2026-12-31"},employee:{department:{id:"d"}},totalUnits:0});
   expect(report.items.flatMap(row=>row.cells.map(c=>c.date))).toEqual(report.dates);
  });
+ it("AT-61 exposes full-cycle totals alongside each segment's own hours and workdays",async()=>{
+  const {service,prisma}=setup();
+  const formulaRows=["TOTAL_CAL_WORKHOUR","TOTAL_CAL_WORKDAY"].map((expression,i)=>({
+   scope:"MONTH",kind:"column",key:"CYCLE_"+i,label:expression,expression,result:"number",company:true,personal:true,description:""
+  }));
+  prisma.attendanceTemplate.findFirst.mockResolvedValueOnce({...fixture,splitMode:"organization",formulaRows});
+  Object.assign(prisma,{employeeWorkHistory:{findMany:jest.fn().mockResolvedValue([{employeeId:"e",kind:"transfer",effectiveDate:new Date("2026-12-05"),before:{department:{id:"old",name:"Old"}},after:{department:{id:"d",name:"QA"}}}])},
+   shift:{findMany:jest.fn().mockResolvedValue([{id:"s",type:"fixed",workUnits:1,startMinute:480,endMinute:1020,breakStartMinute:720,breakEndMinute:780,segments:null}])}});
+  prisma.attendanceDay.findMany.mockResolvedValueOnce([480,240].map((workedMinutes,i)=>({employeeId:"e",workDate:new Date(i?"2026-12-06":"2026-12-01"),shiftId:"s",workedMinutes,workUnits:workedMinutes/480,paidLeaveUnits:0,overtimeMinutes:0,lateMinutes:0,earlyMinutes:0,status:"on_time",flags:[],policySnapshot:null})));
+  const report=await service.report(user,"t",{month:"2026-12"});
+  expect(report.items.map(r=>r.totalUnits)).toEqual([1,0.5]);
+  expect(report.items.map(r=>r.formulaValues)).toEqual(Array(2).fill({CYCLE_0:12,CYCLE_1:1.5}));
+ });
  it("counts annual overtime by employee and year without altering the source",async()=>{
   const {service,prisma}=setup();
   Object.assign(prisma,{overtimeOpening:{findMany:jest.fn().mockResolvedValue([])}});
@@ -429,6 +442,8 @@ it("refuses to export changed values or new members against a locked snapshot",a
   Object.assign(prisma,{attendanceTemplatePeriod:{findUnique:period},auditLog:{create:audit}});
   const request={employeeId:"e",templateId:"t",month:"2026-12"};
   period.mockResolvedValue({lockedAt:new Date(),employeeIds:["e"],snapshot:{...report,items:[{...item,totalUnits:2}]}});
+  await expect(service.calculationFile(user,request)).rejects.toMatchObject({status:409});
+  period.mockResolvedValue({lockedAt:new Date(),employeeIds:["e"],snapshot:{...report,items:[item,{...item,segment:{from:"2026-12-04"},totalUnits:4.75}]}});
   await expect(service.calculationFile(user,request)).rejects.toMatchObject({status:409});
   period.mockResolvedValue({lockedAt:new Date(),employeeIds:[],snapshot:report});
   await expect(service.calculationFile(user,request)).rejects.toMatchObject({status:409});

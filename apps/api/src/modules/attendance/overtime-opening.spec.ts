@@ -80,9 +80,10 @@ it("AT-61 reconstructs changed fields across a future edit and a retroactive con
     {effectiveFrom:new Date(days[2]),effectiveTo:new Date(days[2]),changes:{workMode:"office"}}]};
   expect([...states.values()].map(s=>s.standardWorkdays)).toEqual([26,24,24,24]);
   const rows=templateSegments(days,states,["work_form","standard"],(date,state)=>({
-    ...templateContractFacts([contract],date,state.workMode),standard:String(state.standardWorkdays),salary:"",allowance:"",level:""
+    ...templateContractFacts([contract],date,state.workMode,days[0]),standard:String(state.standardWorkdays),salary:"",allowance:"",level:""
   }));
-  expect(rows.map(r=>r.from)).toEqual(days);
+  expect(rows.map(r=>r.from)).toEqual(days.slice(0,3));
+  expect(rows.at(-1)?.to).toBe(days[3]);
   expect(rows[0]).not.toHaveProperty("workMode");
 });
 

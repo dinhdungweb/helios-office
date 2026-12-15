@@ -366,7 +366,7 @@ export class AttendanceTimesheetService {
         const salaryAt = templateSalaryFacts(profiles,
           v=>String(this.pii.decryptAmount(v,{table:"SalaryProfileLine",column:"amount"})));
         const more = templateSegments(days,states,extraModes,(date,state)=>({
-          ...templateContractFacts(terms,date,state.workMode),level:"",allowance:salaryAt(date).allowance,salary:salaryAt(date).salary,shift_type:types.get(date),
+          ...templateContractFacts(terms,date,state.workMode,from),level:"",allowance:salaryAt(date).allowance,salary:salaryAt(date).salary,shift_type:types.get(date),
           standard:String(standardForDate(date,
             {units:standardUnits,minutes:standardMinutes}).units)
         }));

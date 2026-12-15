@@ -32,3 +32,14 @@ it("Trial 7312 returns the effective date without a signing date and the display
    RELDATE_JOIN:"2026-10-01",CONTRACT_DATE_START:"2026-10-01",CONTRACT_WORK_TYPE:"Toàn thời gian"
  });
 });
+
+it("AT-61 Trial 583 uses the work-form appendix on the split row and preserves its actual dates",()=>{
+ const source={...contract,workMode:"fulltime",endDate:null,appendices:[{code:"QA_PL01",
+   effectiveFrom:new Date("2026-12-04"),effectiveTo:new Date("2026-12-06"),changes:{workMode:"parttime"}}]};
+ const value=(date:string,from?:string)=>templateContractValues([source],date,new Map(),from);
+ expect(value("2026-12-03","2026-12-01")).toMatchObject({CONTRACT_CODE:"HĐ2026",CONTRACT_WORK_TYPE:"Toàn thời gian"});
+ expect(value("2026-12-31","2026-12-01")).toMatchObject({CONTRACT_CODE:"QA_PL01",CONTRACT_WORK_TYPE:"Bán thời gian",
+   CONTRACT_DATE_START:"2026-12-04",CONTRACT_DATE_FINISH:"2026-12-06"});
+ expect(value("2026-12-07").CONTRACT_WORK_TYPE).toBe("Toàn thời gian");
+ expect(value("2027-01-01","2027-01-01").CONTRACT_WORK_TYPE).toBe("Toàn thời gian");
+});

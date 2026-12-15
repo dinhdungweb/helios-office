@@ -95,16 +95,22 @@ export function templateSalaryFacts(rows:TemplateSalaryPeriod[],decrypt:(value:s
 }
 
 export type TemplateContractPeriod={id:string;type?:string;contractTypeId?:string|null;startDate:Date;endDate:Date|null;terminatedAt:Date|null;workMode:string|null;appendices:{effectiveFrom:Date;effectiveTo:Date|null;changes:unknown}[]};
-export function templateContractFacts(rows:TemplateContractPeriod[],date:string,fallback=""){
+// Trial 583 splits at the start of a work-form change. The appendix's end
+// date stays visible in the export, but does not itself start another row.
+// For an ordinary as-of lookup use the requested date as the lower bound.
+export function workFormAppendix<T extends TemplateContractPeriod["appendices"][number]>(rows:T[],date:string,periodFrom=date){
+  return rows.filter(row=>row.effectiveFrom.toISOString().slice(0,10)<=date
+    &&(!row.effectiveTo||row.effectiveTo.toISOString().slice(0,10)>=periodFrom)
+    &&row.changes&&typeof row.changes==="object"&&"workMode" in row.changes)
+    .sort((a,b)=>b.effectiveFrom.getTime()-a.effectiveFrom.getTime())[0];
+}
+
+export function templateContractFacts(rows:TemplateContractPeriod[],date:string,fallback="",periodFrom=date){
   const day=(value:Date)=>value.toISOString().slice(0,10);
   const row=rows.filter(row=>day(row.startDate)<=date&&(!row.endDate||day(row.endDate)>=date)&&(!row.terminatedAt||day(row.terminatedAt)>=date)).sort((a,b)=>day(b.startDate).localeCompare(day(a.startDate)))[0];
   if(!row)return {contract:"",workForm:fallback};
-  let workForm=row.workMode??"";
-  for(const appendix of [...row.appendices].sort((a,b)=>day(a.effectiveFrom).localeCompare(day(b.effectiveFrom)))){
-    if(day(appendix.effectiveFrom)>date||appendix.effectiveTo&&day(appendix.effectiveTo)<date)continue;
-    const changes=appendix.changes as {workMode?:string|null}|null;
-    if(changes&&"workMode" in changes)workForm=changes.workMode??"";
-  }
+  const appendix=workFormAppendix(row.appendices,date,periodFrom);
+  const workForm=appendix?(appendix.changes as {workMode?:string|null}).workMode:row.workMode;
   return {contract:row.contractTypeId??row.type??row.id,workForm:workForm||fallback};
 }
 
