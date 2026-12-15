@@ -1080,8 +1080,8 @@ modules:
         phase: 9
         api: ["PATCH /attendance-policy"]
         ui: /user/attendance/settings/timekeeping
-        status: todo
-        note: "Trial Cài đặt → Chấm công → Tách dòng chấm công của nhân sự còn các lựa chọn: Theo công chuẩn, Theo lương vị trí, Thay đổi chức vụ và công chuẩn, Theo hình thức làm việc, Theo loại ca. Helios chưa tách được vì: công chuẩn (Employee.standardWorkdays), hình thức làm việc (Employee.employeeType) và lương vị trí chưa có lịch sử hiệu lực theo ngày trong EmployeeWorkHistory, nên không biết mốc đổi trong tháng; loại ca cần tách dòng theo ngày (mỗi ngày một loại ca) chứ không theo khoảng ngày như các lựa chọn hiện có. Cần: ghi work history cho các trường đó khi sửa hồ sơ/hợp đồng, rồi mở rộng splitSegments (khoảng ngày) và thêm kiểu dòng theo tập ngày cho loại ca."
+        status: partial
+        note: "15/12 AT-26/27 đã có cả 10 mục giống Trial và tách theo thời điểm hiệu lực trên bảng công. Đã thử riêng 9 tiêu chí đổi giá trị giữa tháng, không tách khi ghi đè none. Xem kiểm tra 567 và 568 ngày 14/12. Còn đối chiếu loại ca A-B-A, lịch sử công chuẩn và thay đổi hình thức làm việc hồi tố từ hồ sơ hoặc hợp đồng tới kết quả thật."
         depends: [AT-41]
       - id: AT-44
         title: Mã chấm công lấy theo mã nhân sự hoặc mã độc lập
