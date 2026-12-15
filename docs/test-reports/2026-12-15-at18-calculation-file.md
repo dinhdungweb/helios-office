@@ -19,3 +19,7 @@
 - Production ghi nhận lỗi 502 lúc 15h13, sau đó ba lần liên tiếp web bản mới và các dịch vụ hoạt động. Web và API trả 401 cho yêu cầu chưa xác thực. Đăng nhập Chrome HELIOSOFFICIAL, mở bảng tháng 12. Menu từ mã và ô ngày đúng kích thước và thứ tự Trial. Tải file từ ô ngày 04/12 và từ mã QA-CC-23, QA-APPROVER-0512. Cả ba file đúng nhân sự và đủ 8 sheet. Hai lượt QA-CC-23 có 2.550 công thức, QA-APPROVER-0512 có 2.552.
 - Cảnh báo xuất lỗi đã xuất hiện trước lần thử đầu tiên. Tái hiện riêng ở HL-003 do dữ liệu mẫu dùng emp-003. Điều chỉnh kiểm tra mã trên API xuất để chấp nhận UUID và mã cũ dạng emp- kèm ba chữ số. Giữ nguyên kiểm tra phạm vi. Thử HTTP với cơ sở dữ liệu cách ly, cả UUID và emp-003 trả 200, hồ sơ không có trả 404, ký tự đại diện trả 400. Kiểm thử lặp tham số và thiếu quyền đều đạt.
 - 1.804 kiểm thử đơn vị, 119 kiểm thử HTTP và 90 kiểm thử giao diện theo quy tắc đạt. Build API và kiểm tra kiểu dữ liệu đạt. ESLint không có lỗi, 84 cảnh báo.
+
+## Hậu kiểm bản 18aafa0
+
+Lúc 15h38 ghi nhận một phản hồi 502 khi chuyển bản, sau đó ba lượt kiểm tra liên tiếp đạt. Trên cùng tab Chrome HELIOSOFFICIAL, bấm chuột phải vào HL-003 và chọn Xuất file tính công. Chrome đã tải file và không còn báo lỗi. Giá trị MONTH!B2 đúng mã HL-003, đủ 8 sheet, 2.544 ô công thức. Xóa kết quả lưu sẵn trên các bản sao của ba hồ sơ mẫu production rồi tính lại bằng LibreOffice, không có lỗi công thức. Tổng giờ là 0 ở cả ba file. Trường hợp có giờ công dương và sửa đầu vào đã thử bằng dữ liệu cách ly.

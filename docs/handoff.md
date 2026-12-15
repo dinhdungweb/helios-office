@@ -1,6 +1,6 @@
 ## 15/12/2026 — AT-18, xuất file tính công từng nhân sự
 
-[Đối chiếu Trial, file mẫu và Chrome QA](test-reports/2026-12-15-at18-calculation-file.md). Bấm chuột phải trên dòng nhân sự ở bảng chấm công mặc định hoặc theo mẫu, chọn **Xuất file tính công**. File XLSX có 8 sheet, công thức liên kết ca, ngày, tháng, kiểm tra phạm vi đọc và dữ liệu đã chốt. Đã thử tính lại trong LibreOffice. Trên Chrome production 88d83c0 đã kiểm tra menu và tải file của hai hồ sơ QA. Tái hiện lỗi HL-003 và bổ sung kiểm thử mã cũ emp-003. Cần xác minh lại dòng này sau khi chuyển bản sửa.
+[Đối chiếu Trial, file mẫu và Chrome QA](test-reports/2026-12-15-at18-calculation-file.md). Bấm chuột phải trên dòng nhân sự ở bảng chấm công mặc định hoặc theo mẫu, chọn **Xuất file tính công**. File XLSX có 8 sheet, công thức liên kết ca, ngày, tháng, kiểm tra phạm vi đọc và dữ liệu đã chốt. Đã thử tính lại trong LibreOffice. Trên Chrome production 88d83c0 đã kiểm tra menu và tải file của hai hồ sơ QA. Tái hiện lỗi HL-003 và bổ sung kiểm thử mã cũ emp-003. Đã xác minh bản 18aafa0 trên Chrome production. HL-003 tải thành công, đúng mã, 8 sheet và 2.544 ô công thức. Tính lại ba file mẫu bằng LibreOffice đều không có lỗi công thức.
 
 ## 15/12/2026 — AT-26, phát hành 8f6e80e
 
