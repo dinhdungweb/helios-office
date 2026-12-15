@@ -215,3 +215,17 @@ it("replays Trial 575 bank arithmetic and missing salary comparisons without con
   inputs.BANK_CODE="003";
   expect(check("BANK_CODE",'IF(BANK_CODE="003",1,2)').month).toMatchObject({CHECK_0:"003",CHECK_1:1});
 });
+
+it("replays Trial 580 salary changes independently of the position filter and the P1 amount",()=>{
+  const monthly=compile(["SALARY_REAL","SALARY_TYPE_CB","SALARY_TYPE_P1"]);
+  const rows=[
+    {effectiveFrom:new Date(dec),effectiveTo:null,lines:[line("cb",4151223),line("P1",3151219)]},
+    {effectiveFrom:new Date("2026-11-01"),effectiveTo:new Date("2026-11-30"),lines:[line("basic",2151217)]}
+  ];
+  for(const [start,finish,gross,p1] of [["2026-11-01","2026-11-30",2151217,0],[dec,end,4151223,3151219]] as const){
+    const source=salaryMonth(rows,finish,pii,undefined,start);
+    const report=evaluateTemplateFormulas(monthly,[{date:start,source:null}],[start],undefined,source);
+    expect(report.issues).toEqual([]);
+    expect(report.month).toMatchObject({CHECK_0:gross,CHECK_1:gross,CHECK_2:p1});
+  }
+});

@@ -96,7 +96,7 @@ function advanceOpening(entries:Posting[],from:string){
 // this employee, metric and period. Voiding the last entry explicitly yields
 // zero. A missing feed leaves the existing monthly input untouched.
 export function postingTotals(entries:Posting[]|undefined,keys:ReadonlySet<string>,month:string,from:string,to:string,
-  segment?:{from:string;to:string}|null){
+  segment?:{from:string;to:string}|null, options?:{receiptOnlyAdvances:boolean}){
   const result:Record<string,number>={};
   if(!entries?.length)return result;
   const {linkedAdvances,linkedReceipts}=settledAdvances(entries,to);
@@ -115,6 +115,15 @@ export function postingTotals(entries:Posting[]|undefined,keys:ReadonlySet<strin
     }
     let total=0,found=false;
     for(const entry of entries){
+      // Trial 580–582: with no account or manual amount, a disbursement
+      // alone leaves this cell blank. A linked receipt activates zero in
+      // its own period, even if the advance belongs to an earlier period.
+      // Never suppress raw HR-35 metrics or change the reconciled ledger.
+      if(key==="FINANCE_ADVANCE_MONEY"&&options?.receiptOnlyAdvances){
+        if(entry.metric==="ADVANCE_CLEAR_MONEY"&&linkedReceipts.has(entry.sourceId)
+          &&entry.date>=from&&entry.date<=to) found=true;
+        if(entry.metric===key&&entry.sourceId.startsWith("doc:advance:"))continue;
+      }
       // Trial 578/579: the period cell follows posted receipts, including
       // partial ones, on their own dates. The ledger still uses both sides.
       const linkedAdvance=entry.metric==="FINANCE_ADVANCE_MONEY" && linkedAdvances.has(entry.sourceId);

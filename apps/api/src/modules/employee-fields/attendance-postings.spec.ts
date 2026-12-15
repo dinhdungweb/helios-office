@@ -220,3 +220,38 @@ describe("Trial 579 – partial and later repayments",()=>{
     expect(()=>report([advance,first,{...first,advanceSourceId:undefined}])).toThrow("Trùng phiếu");
   });
 });
+
+describe("Trial 580–582 – employee without a linked account or a manual advance",()=>{
+  const advance={kind:"advance",sourceId:"PC_2026_875",amount:1000,date:"2026-11-30",status:"posted"} as const;
+  const receipt={...advance,kind:"clearance",sourceId:"PT__2026_662",advanceSourceId:advance.sourceId,date:"2026-12-01"} as const;
+  const totals=(entries:Posting[],from:string,to:string,requested=keys)=>
+    postingTotals(entries,requested,from.slice(0,7),from,to,null,{receiptOnlyAdvances:true});
+  const november=(posts:Posting[])=>totals(posts,"2026-11-01","2026-11-30");
+  const december=(posts:Posting[])=>totals(posts,"2026-12-01","2026-12-31");
+  const posts=table.decode(table.encode(documentPostings([receipt,advance])));
+  it("keeps November blank before and after the receipt and shows an explicit December zero",()=>{
+    const pending=documentPostings([advance]);
+    expect(november(pending)).toEqual({});
+    expect(december(pending)).toEqual({});
+    expect(november(posts)).toEqual({});
+    expect(december(posts)).toEqual({FINANCE_ADVANCE_MONEY:0,ADVANCE_PERIOD_MONEY:-1000,ADVANCE_CLEAR_MONEY:1000});
+    expect(totals(posts,"2026-12-02","2027-01-01")).toEqual({});
+  });
+  it("respects custom periods, voids, explicit HR-35 amounts and reconciled balances",()=>{
+    const only=new Set(["FINANCE_ADVANCE_MONEY"]);
+    expect(totals(posts,"2026-11-15","2026-12-14",only)).toEqual({FINANCE_ADVANCE_MONEY:0});
+    expect(totals(documentPostings([advance,{...receipt,status:"void"}]),"2026-12-01","2026-12-31",only)).toEqual({});
+    expect(november([...posts,{...event,metric:"FINANCE_ADVANCE_MONEY",date:advance.date}])).toEqual({FINANCE_ADVANCE_MONEY:120});
+    const ledger=[...posts,...documentPostings([{...advance,kind:"opening",sourceId:"opening",amount:0,date:"2026-11-01"}])];
+    expect(december(ledger).ADVANCE_PERIOD_MONEY).toBe(1000);
+    expect(totals(ledger,"2027-01-01","2027-01-31").ADVANCE_PERIOD_MONEY).toBe(0);
+    expect(postingTotals(posts,only,"2026-11","2026-11-01","2026-11-30",null,{receiptOnlyAdvances:false})).toEqual({FINANCE_ADVANCE_MONEY:1000});
+  });
+  it("loads both documents when the only requested formula is the advance",async()=>{
+    const only=new Set(["FINANCE_ADVANCE_MONEY"]);
+    const field={id:"f",definition:pii.encrypt(JSON.stringify(def),definitionKey),
+      values:[{employeeId:"e",value:pii.encrypt(JSON.stringify(table.encode(posts)),employeeCustomValueKey("e","f"))}]};
+    const rows=await readPostings({employeeField:{findMany:async()=>[field]}} as never,["e"],only,pii);
+    expect(totals(rows.get("e")!,"2026-12-01","2026-12-31",only)).toEqual({FINANCE_ADVANCE_MONEY:0});
+  });
+});

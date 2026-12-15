@@ -186,3 +186,21 @@ it("replays the Trial AT-26 roster across all eight salary operators, including 
     expect(actual).toEqual(expected);
   }
 });
+
+it("replays Trial 580 for an employee with positive gross and P1 but no roster salary",async()=>{
+  const {prisma,read}=fixture();
+  const findMany=jest.fn().mockResolvedValue([{employeeId:"self",effectiveFrom:new Date("2026-12-01"),lines:[]}]);
+  Object.assign(prisma,{salaryProfile:{findMany},$queryRaw:async()=>[]});
+  const facts=await read(["positionSalary"],["self"]);
+  expect(findMany.mock.calls[0][0].select.lines.where.component).toEqual({
+    kind:"salary",code:{in:["POSITION_SALARY","SALARY_REAL"],mode:"insensitive"}
+  });
+  const spec=employeeFieldFilterSpecs(employeeBuiltinFilterDefinitions()).find(f=>f.ref==="builtin:positionSalary")!;
+  const matches=(operator:string,...ids:string[])=>matchEmployeeFieldFilter(
+    {field:"customField",operator,ids:[spec.ref,...ids]},spec,facts.get("self")?.positionSalary??[],"2026-12-15");
+  for(const value of ["2151217","2151217.00000","4151223","3151219","7302442"])expect(matches("eq",value)).toBe(false);
+  expect(matches("gt","0")).toBe(false);
+  expect(matches("lt","0")).toBe(true);
+  expect(matches("between","1","7302443")).toBe(false);
+  expect(matches("between","-1","0")).toBe(true);
+});

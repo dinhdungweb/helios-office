@@ -1,3 +1,7 @@
+## 15/12/2026 — AT-26 và AT-27, lương dương và hoàn ứng khác tháng
+
+[Đối chiếu mẫu 580–582](test-reports/2026-12-15-at26-at27-trial580.md). QA 13160, phiếu chi 2119 và hoàn 2120 đã tất toán, ba mẫu đã ngừng. Không tạo lại. Khớp 9 phép lọc và 36 ô qua hai tháng. SALARY_REAL dương cả hai tháng, nhưng bộ lọc cùng tên trên Trial không khớp số đó. Đã sửa kỳ hiển thị tạm ứng cho hồ sơ không có tài khoản và không có giá trị tháng nhập riêng. Giữ riêng số dư đối soát.
+
 ## 15/12/2026 — AT-26 và AT-27, hậu kiểm production ddd245f
 
 Mã web đổi lúc 10h32. Đã tải lại trang trên Chrome sau đăng nhập, thử khoảng Lương vị trí, 100 điều kiện, 8 toán tử, 274 từ khóa tháng, hủy bản nháp, còn 0 bảng. QA HTTP khớp 13 tập ID và 30 ô của Trial, thử chốt, mở lại và chuyển kỳ. [Biên bản và các giới hạn](test-reports/2026-12-15-at26-at27-trial579.md). Không lập lại phiếu QA 2116–2118. Chưa xác nhận trường hợp lọc lương bằng số dương và hoàn qua tháng trên Trial.

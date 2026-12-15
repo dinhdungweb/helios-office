@@ -530,7 +530,10 @@ export class AttendanceTemplateService {
             source.scheduledEnd?.getTime(),shifts.get(source.shiftId??"")?.punchWindowAfterMinutes??policy?.punchWindowAfterMinutes):null);
         return {date,values,source:enriched,extensions};
       }),dates,{shift:shiftFormula,overtime:overtimeFormula},{...orgValues, ...profiles.get(employee.id),
-        ...postingTotals(postings.get(employee.id),profileKeys,query.month,from,to,segment),
+        ...postingTotals(postings.get(employee.id),profileKeys,query.month,from,to,segment,{
+          // monthInputReader distinguishes an unlinked, empty input from a numeric zero.
+          receiptOnlyAdvances:profiles.get(employee.id)?.FINANCE_ADVANCE_MONEY===""
+        }),
         ...monthlyTaxRelief(query.month),STATE_ID:division?.id??"",STATE_NAME:division?.name??"",STATE_CODE:division?.code??"",
         WORK_PLACE_ALL:counts?.(employee.id,segment?.to??to)??0,
         ...ledger?.period(segment?.from??from,segment?.to??to),
