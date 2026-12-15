@@ -725,7 +725,6 @@ export class LeaveReportService {
   }
   async recalculate(user: AuthenticatedUser, employeeId: string, year: number) {
     await this.allowed(user, employeeId, true);
-    if (await this.policyAccrual?.recalculate(employeeId, year, { accountId: user.account!.id, employeeId: user.account?.employeeId ?? null })) return { employeeId, year };
     const day = today(),
       currentYear = Number(day.slice(0, 4));
     if (year > currentYear)
@@ -739,7 +738,22 @@ export class LeaveReportService {
       where: { code: "annual" },
     });
     if (!annual) throw new BadRequestException("Chưa có loại phép năm.");
-    const month = year === currentYear ? Number(day.slice(5, 7)) : 12;
+    const hired = Number(localDate(employee.startDate.getTime(), "Asia/Ho_Chi_Minh").slice(0, 4));
+    for (let period = Math.max(year, hired); period <= currentYear; period++) {
+      if (await this.policyAccrual?.recalculate(employeeId, period, {
+        accountId: user.account!.id,
+        employeeId: user.account?.employeeId ?? null,
+      })) continue;
+      await this.recalculateLegacyYear(user, employeeId, period, day, employee, annual);
+    }
+    return { employeeId, year };
+  }
+
+  private async recalculateLegacyYear(
+    user: AuthenticatedUser, employeeId: string, year: number, day: string,
+    employee: { startDate: Date; endDate: Date | null }, annual: { id: string },
+  ) {
+    const month = year === Number(day.slice(0, 4)) ? Number(day.slice(5, 7)) : 12;
     await this.prisma.$transaction(
       async (tx) => {
         await tx.$executeRaw(
@@ -853,7 +867,6 @@ export class LeaveReportService {
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
-    return { employeeId, year };
   }
   async histories(user: AuthenticatedUser) {
     return this.prisma.importJob.findMany({

@@ -8,13 +8,22 @@ import { RequirePermissions } from "../auth/permissions.decorator";
 import { CreateAttendanceDeviceDto, UpdateAttendanceDeviceDto, ReprocessAttendanceDeviceDto } from "./attendance-devices.dto";
 import { AttendanceDevicesService, DEVICE_MANAGE_PERMISSION } from "./attendance-devices.service";
 
+import {PrismaService} from "../../common/prisma/prisma.service";
+import {ObjectStorageService} from "../../common/files/object-storage.service";
+import {deviceImports} from "./device-import-history";
+
 @ApiTags("attendance")
 @UseGuards(JwtAuthGuard, PermissionGuard)
 @RequirePermissions(DEVICE_MANAGE_PERMISSION)
 @ApiBearerAuth()
 @Controller("attendance-devices")
 export class AttendanceDevicesController {
-  constructor(private readonly devices: AttendanceDevicesService) {}
+  constructor(private readonly devices: AttendanceDevicesService,private readonly db:PrismaService,private readonly storage:ObjectStorageService) {}
+
+  @Get("import-history")
+  importHistory(@CurrentUser() user: AuthenticatedUser,@Query("job") job?:string,@Query("errors") errors?:string) {
+    return deviceImports(this.db,this.storage,user,job,errors==="1");
+  }
 
   @Get()
   @ApiOkResponse({ description: "Attendance machines (AT-19) with their last sync, log and error counts." })

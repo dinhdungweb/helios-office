@@ -133,6 +133,7 @@ export function overtimeRequestReport(people: ReportPerson[], requests: Overtime
 }
 
 export type DaySource = {
+  convertedMinutes?:number|null; lateFine?:number|null; earlyFine?:number|null;
   employeeId: string; date: string; shift: string | null; checkIn: string | null; checkOut: string | null;
   workedMinutes: number; overtimeMinutes: number; lateMinutes: number; earlyMinutes: number; scheduledMinutes: number;
 };
@@ -143,22 +144,23 @@ export function punctualityReport(people: ReportPerson[], days: DaySource[], fie
   const label = field === "lateMinutes" ? "Thời gian đi muộn" : "Thời gian về sớm";
   const columns: ReportColumn[] = [{ key: "code", label: "Mã NV" }, ...PERSON_COLUMNS.slice(1), { key: "shift", label: "Ca làm việc" },
     { key: "date", label: "Ngày", align: "center" }, { key: "checkIn", label: "Giờ vào", align: "center" }, { key: "checkOut", label: "Giờ về", align: "center" },
-    { key: "minutes", label, align: "center" }];
+    { key: "minutes", label, align: "center" }, {key:"fine",label:field==="lateMinutes"?"Phạt đi muộn":"Phạt về sớm",align:"right"}];
   const rows: ReportRow[] = days
     .filter((day) => day[field] > 0 && byPerson.has(day.employeeId))
     .sort((a, b) => a.date.localeCompare(b.date) || byPerson.get(a.employeeId)!.code.localeCompare(byPerson.get(b.employeeId)!.code))
     .map((day) => ({
       id: `${day.employeeId}:${day.date}`,
-      cells: { ...personCells(byPerson.get(day.employeeId)!), shift: day.shift, date: day.date, checkIn: day.checkIn, checkOut: day.checkOut, minutes: `${day[field]} phút` }
+      cells: { ...personCells(byPerson.get(day.employeeId)!), shift: day.shift, date: day.date, checkIn: day.checkIn, checkOut: day.checkOut, minutes: `${day[field]} phút`, fine: (field==="lateMinutes"?day.lateFine:day.earlyFine)??null }
     }));
   return { columns, rows };
 }
 
-type TimeTotals = { worked: number; overtime: number; late: number; early: number; scheduled: number };
-const emptyTotals = (): TimeTotals => ({ worked: 0, overtime: 0, late: 0, early: 0, scheduled: 0 });
+type TimeTotals = { converted:number|null; worked: number; overtime: number; late: number; early: number; scheduled: number };
+const emptyTotals = (): TimeTotals => ({ converted:0, worked: 0, overtime: 0, late: 0, early: 0, scheduled: 0 });
 function addDay(totals: TimeTotals, day: DaySource) {
   totals.worked += day.workedMinutes;
   totals.overtime += day.overtimeMinutes;
+  if(day.overtimeMinutes>0) totals.converted=totals.converted===null||day.convertedMinutes==null?null:totals.converted+day.convertedMinutes;
   totals.late += day.lateMinutes;
   totals.early += day.earlyMinutes;
   totals.scheduled += day.scheduledMinutes;
@@ -166,6 +168,7 @@ function addDay(totals: TimeTotals, day: DaySource) {
 const TIME_COLUMNS: ReportColumn[] = [
   { key: "worked", label: "Giờ làm ca thực tế", align: "center" },
   { key: "overtime", label: "Giờ làm thêm thực tế", align: "center" },
+  { key: "converted", label: "Giờ làm thêm quy đổi", align: "center" },
   { key: "late", label: "Số phút đi muộn", align: "center" },
   { key: "early", label: "Số phút về sớm", align: "center" },
   { key: "total", label: "Tổng giờ làm thực tế", align: "center" },
@@ -175,7 +178,7 @@ const TIME_COLUMNS: ReportColumn[] = [
 function timeCells(totals: TimeTotals): Record<string, ReportCell> {
   const total = totals.worked + totals.overtime;
   return {
-    worked: hours(totals.worked), overtime: hours(totals.overtime), late: totals.late || null, early: totals.early || null,
+    worked: hours(totals.worked), overtime: hours(totals.overtime), converted:totals.converted===null?null:hours(totals.converted), late: totals.late || null, early: totals.early || null,
     total: hours(total), scheduled: hours(totals.scheduled),
     productivity: totals.scheduled && total ? `${Math.round((total / totals.scheduled) * 1000) / 10}%` : null
   };
@@ -213,20 +216,23 @@ export function departmentHoursReport(people: ReportPerson[], days: DaySource[])
 
 // Late and early counts and minutes per person; people without any are left out like 1Office.
 export function summaryReport(people: ReportPerson[], days: DaySource[]) {
-  const totals = new Map<string, { lateCount: number; late: number; earlyCount: number; early: number }>();
+  const totals = new Map<string, { lateCount: number; late: number; earlyCount: number; early: number; lateFine:number|null; earlyFine:number|null }>();
   for (const day of days) {
     if (!day.lateMinutes && !day.earlyMinutes) continue;
-    const entry = totals.get(day.employeeId) ?? { lateCount: 0, late: 0, earlyCount: 0, early: 0 };
+    const entry = totals.get(day.employeeId) ?? { lateCount: 0, late: 0, earlyCount: 0, early: 0,lateFine:0,earlyFine:0 };
+    if(day.lateMinutes)entry.lateFine=day.lateFine==null||entry.lateFine===null?null:entry.lateFine+day.lateFine;
+    if(day.earlyMinutes)entry.earlyFine=day.earlyFine==null||entry.earlyFine===null?null:entry.earlyFine+day.earlyFine;
     if (day.lateMinutes) { entry.lateCount += 1; entry.late += day.lateMinutes; }
     if (day.earlyMinutes) { entry.earlyCount += 1; entry.early += day.earlyMinutes; }
     totals.set(day.employeeId, entry);
   }
   const columns: ReportColumn[] = [{ key: "code", label: "Mã NV" }, ...PERSON_COLUMNS.slice(1),
     { key: "lateCount", label: "Số lần đi muộn", align: "center" }, { key: "late", label: "Số phút đi muộn", align: "center" },
-    { key: "earlyCount", label: "Số lần về sớm", align: "center" }, { key: "early", label: "Số phút về sớm", align: "center" }];
+    { key: "earlyCount", label: "Số lần về sớm", align: "center" }, { key: "early", label: "Số phút về sớm", align: "center" },
+    {key:"lateFine",label:"Phạt đi muộn",align:"right"},{key:"earlyFine",label:"Phạt về sớm",align:"right"}];
   const rows: ReportRow[] = people.filter((person) => totals.has(person.id)).map((person) => {
     const entry = totals.get(person.id)!;
-    return { id: person.id, cells: { ...personCells(person), lateCount: entry.lateCount || null, late: entry.late || null, earlyCount: entry.earlyCount || null, early: entry.early || null } };
+    return { id: person.id, cells: { ...personCells(person), lateCount: entry.lateCount || null, late: entry.late || null, earlyCount: entry.earlyCount || null, early: entry.early || null, lateFine:entry.lateCount?entry.lateFine:null,earlyFine:entry.earlyCount?entry.earlyFine:null } };
   });
   return { columns, rows };
 }
@@ -234,7 +240,7 @@ export function summaryReport(people: ReportPerson[], days: DaySource[]) {
 // Monthly overtime totals per person, split by the kind of day and by compensatory leave, grouped by department.
 export function overtimeTotalReport(people: ReportPerson[], days: DaySource[], requests: OvertimeSource[], month: string) {
   const work = new Map(people.map((person) => [person.id, { scheduled: 0, worked: 0 }]));
-  for (const day of days) { const entry = work.get(day.employeeId); if (entry) { entry.scheduled += day.scheduledMinutes; entry.worked += day.workedMinutes; } }
+  for (const day of days) { const entry = work.get(day.employeeId); if (entry) { entry.scheduled += day.scheduledMinutes; entry.worked += day.workedMinutes + day.overtimeMinutes; } }
   const overtime = new Map<string, { weekday: number; dayOff: number; holiday: number; leave: number }>();
   for (const request of requests) {
     for (const range of request.ranges) {
@@ -265,6 +271,27 @@ export function overtimeTotalReport(people: ReportPerson[], days: DaySource[], r
       worked: hours(done.worked), overtime: hours(ot.weekday + ot.dayOff + ot.holiday + ot.leave) } };
   });
   return { columns, rows };
+}
+
+// Use raw minutes for Tổng năm, so rounding monthly cells never changes the year.
+export function overtimePeriodReport(people:ReportPerson[], days:DaySource[], requests:OvertimeSource[], from:string, to:string){
+  const year=from.slice(0,4);
+  const first=Number(from.slice(5,7)),last=Number(to.slice(5,7));
+  if(first===last)return overtimeTotalReport(people,days,requests,from.slice(0,7));
+  const periods=Array.from({length:last-first+1},(_,i)=>year+"-"+String(first+i).padStart(2,"0"));
+  if(periods.length===12)periods.push(year);
+  const columns:ReportColumn[]=[];
+  const rows:ReportRow[]=people.map(p=>({id:p.id,group:p.department?.name??"Chưa có phòng ban",cells:{code:p.code,fullName:p.fullName,department:p.department?.name??null}}));
+  for(const period of periods){
+    const part=overtimeTotalReport(people,days.filter(d=>d.date.startsWith(period)),requests,period);
+    if(!columns.length)columns.push(...part.columns.slice(0,3));
+    for(const column of part.columns.slice(3)){
+      const key=period+":"+column.key;
+      columns.push({...column,key,group:period===year?"Tổng năm":column.group});
+      part.rows.forEach((row,i)=>{ rows[i].cells[key]=row.cells[column.key]; });
+    }
+  }
+  return {columns,rows};
 }
 
 const clock = (value: string) => { const [h, m] = value.split(":").map(Number); return h * 60 + m; };

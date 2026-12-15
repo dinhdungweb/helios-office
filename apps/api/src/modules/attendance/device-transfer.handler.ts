@@ -37,6 +37,10 @@ export class DeviceTransferHandler implements ImportHandler<Row>, ExportHandler<
   constructor(private readonly prisma: PrismaService, private readonly registry: ImportExportRegistry) {}
   onModuleInit() { this.registry.registerImport(this); this.registry.registerExport(this); }
   async validate(rows: SheetRow[]): Promise<RowValidation<Row>[]> {
+    const ids=rows.map(({values})=>String(values.deviceId??"").trim()).filter(Boolean);
+    const existing=new Set((await this.prisma.attendanceDevice.findMany({
+      where:{deviceId:{in:ids}},select:{deviceId:true}
+    })).map(device=>device.deviceId));
     const seen = new Set<string>();
     return Promise.all(rows.map(async ({ row, values }) => {
       const data: Record<string, unknown> = {};
@@ -55,7 +59,8 @@ export class DeviceTransferHandler implements ImportHandler<Row>, ExportHandler<
       const dto = plainToInstance(DeviceDto, data);
       const issues = (await validate(dto)).flatMap(issue => Object.values(issue.constraints ?? {}).map(message => ({ column: issue.property, message })));
       const code = String(data.deviceId ?? "").trim();
-      if (seen.has(code)) issues.push({ column: "deviceId", message: "Mã máy trùng trong tệp." });
+      if(existing.has(code)) issues.push({column:"deviceId",message:"Máy chấm công đã tồn tại, vui lòng kiểm tra lại cho phép, mã địa điểm hoặc mã máy"});
+      else if (seen.has(code)) issues.push({ column: "deviceId", message: "Mã máy trùng trong tệp." });
       seen.add(code);
       try { normalizeDeviceSettings(dto); } catch (e) { issues.push({ column: "syncFromDate", message: e instanceof Error ? e.message : "Cấu hình máy không hợp lệ." }); }
       return issues.length ? { row, errors: issues } : { row, data: dto };
@@ -67,17 +72,17 @@ export class DeviceTransferHandler implements ImportHandler<Row>, ExportHandler<
     if (checks.some(row => row.errors?.length)) throw new BadRequestException("Tệp không còn hợp lệ. Kiểm tra lại dữ liệu.");
     const creator = await this.prisma.userAccount.findUnique({ where: { id: context.accountId }, select: { displayName: true } });
     return this.prisma.$transaction(async tx => {
-      let created = 0; let updated = 0;
+      let created = 0;
       for (const { data } of rows) {
         const id = data.deviceId.trim();
-        const before = await tx.attendanceDevice.findUnique({ where: { deviceId: id } });
+        // Use the unique key to reject concurrent inserts instead of replacing a machine.
         const settings = { ...normalizeDeviceSettings(data), status: data.status ?? "inactive" };
-        const saved = await tx.attendanceDevice.upsert({ where: { deviceId: id }, create: { deviceId: id, ...settings, createdById: context.accountId, createdByName: creator?.displayName ?? null }, update: { ...settings, ...(before?.createdById === context.accountId && !before.createdByName ? { createdByName: creator?.displayName ?? null } : {}) } });
+        const saved = await tx.attendanceDevice.create({data:{deviceId:id,...settings,createdById:context.accountId,createdByName:creator?.displayName??null}});
         const snapshot = (value: unknown) => JSON.parse(JSON.stringify(value, (key, v) => key === "connectorConfigEncrypted" ? v ? "[configured]" : null : v));
-        await tx.auditLog.create({ data: { actorAccountId: context.accountId, action: before ? "attendance_device.update" : "attendance_device.create", entityType: "AttendanceDevice", entityId: saved.id, beforeValue: before ? snapshot(before) : Prisma.DbNull, afterValue: snapshot({ ...saved, source: "import" }) } });
-        if (before) updated++; else created++;
+        await tx.auditLog.create({ data: { actorAccountId: context.accountId, action: "attendance_device.create", entityType: "AttendanceDevice", entityId: saved.id, beforeValue: Prisma.DbNull, afterValue: snapshot({ ...saved, source: "import" }) } });
+        created++;
       }
-      return { created, updated };
+      return { created, updated:0 };
     }, { timeout: 60_000 });
   }
   parseParams(input: unknown): Params {

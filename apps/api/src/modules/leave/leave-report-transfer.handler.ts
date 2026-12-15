@@ -186,17 +186,18 @@ export class LeaveReportExportHandler
   readonly title = "Bảng tổng hợp phép";
   readonly permissionKeys = BALANCE_VIEW_PERMISSIONS;
   readonly columns: SheetColumn[] = [
-    { key: "code", header: "Mã NS" },
-    { key: "name", header: "Họ và tên" },
-    { key: "department", header: "Phòng ban" },
+    { key: "code", header: "Mã", width:24 },
+    { key: "name", header: "Họ tên", width:32 },
+    { key: "position", header: "Vị trí", width:32 },
+    { key: "department", header: "Phòng ban", width:34 },
     { key: "remaining", header: "Tổng tồn" },
-    ...GROUPS.flatMap(([g, label]) =>
-      ["total", "used", "expired", "closing"].map((key, i) => ({
+    ...GROUPS.flatMap(([g]) => [
+      ...["total", "used", "expired", "closing"].map((key, i) => ({
         key: `${g}_${key}`,
-        header: `${label} - ${["Tổng/Tồn đầu", "Sử dụng", "Hết hạn", "Tồn cuối"][i]}`,
+        header: ["Tổng", "Sử dụng", "Hết hạn", "Tồn cuối"][i],
       })),
-    ),
-    { key: "advance", header: "Phép ứng" },
+      ...(g==="total" ? [{ key:"advance",header:"Phép ứng" }] : []),
+    ]),
   ];
   constructor(
     private readonly registry: ImportExportRegistry,
@@ -234,6 +235,7 @@ export class LeaveReportExportHandler
     return (await this.reports.load(params, context.scope)).map((r) => ({
       code: r.employee.code,
       name: r.employee.fullName,
+      position: r.employee.position?.name ?? "",
       department: r.employee.department.name,
       remaining: r.remaining,
       advance: r.advance,
@@ -244,7 +246,15 @@ export class LeaveReportExportHandler
       ),
     }));
   }
+  async sheets(p: LeaveReportQueryDto, context: TransferContext) {
+    const columns = this.columns;
+    const headerGroups = GROUPS.map(([key, title]) => {
+      const first = columns.findIndex(col => col.key === key + "_total") + 1;
+      return {title,first,last:first+3};
+    });
+    return [{ title: "Sheet1",columns,headerGroups,rows: await this.rows(p,context) }];
+  }
   fileName(p: LeaveReportQueryDto) {
-    return `bang-phep-${p.year}${p.month ? `-${String(p.month).padStart(2, "0")}` : ""}.xlsx`;
+    return `Furlough-List-[${p.month ? `${String(p.month).padStart(2, "0")}-` : ""}${p.year}].xlsx`;
   }
 }

@@ -5,13 +5,13 @@ import type { Prisma } from "@prisma/client";
 // ("Hoặc"); inside a group every filled condition must hold. Each page allows its own fields, like Trial:
 // id lists ("thuộc"; Phòng ban includes sub-departments), text ("chứa cụm từ") and dates ("bằng").
 const ID_FIELDS = ["departmentIds", "positionIds", "jobTitleIds", "employeeIds"] as const;
-const TEXT_FIELDS = ["code", "fullName", "jobTitleName"] as const;
+const TEXT_FIELDS = ["code", "fullName", "jobTitleName", "positionName"] as const;
 const DATE_FIELDS = ["startDate", "endDate"] as const;
 export type AttendanceTabFilterField = (typeof ID_FIELDS)[number] | (typeof TEXT_FIELDS)[number] | (typeof DATE_FIELDS)[number];
 export type AttendanceTabFilterGroup = Partial<Record<(typeof ID_FIELDS)[number], string[]> & Record<(typeof TEXT_FIELDS)[number] | (typeof DATE_FIELDS)[number], string>>;
 
 export const EMPLOYEE_TAB_FIELDS: readonly AttendanceTabFilterField[] = ["departmentIds", "positionIds", "jobTitleIds"];
-export const AUTOMATIC_TAB_FIELDS: readonly AttendanceTabFilterField[] = ["employeeIds", "startDate", "endDate", "code", "fullName", "departmentIds", "positionIds", "jobTitleName"];
+export const AUTOMATIC_TAB_FIELDS: readonly AttendanceTabFilterField[] = ["employeeIds", "startDate", "endDate", "code", "fullName", "departmentIds", "positionIds", "jobTitleName", "positionName"];
 
 const MAX_GROUPS = 10;
 const MAX_IDS = 200;
@@ -93,6 +93,7 @@ export function automaticTabFilterWhere(groups: AttendanceTabFilterGroup[], depa
       const conditions: Prisma.AutomaticAttendanceRuleWhereInput[] = [];
       const person = employeeConditions(group, departments);
       if (person.length) conditions.push({ employee: { AND: person } });
+      if (group.positionName) conditions.push({ employee: { position: { name: contains(group.positionName) } } });
       if (group.startDate) conditions.push({ startDate: new Date(`${group.startDate}T00:00:00.000Z`) });
       if (group.endDate) conditions.push({ endDate: new Date(`${group.endDate}T00:00:00.000Z`) });
       return { AND: conditions };

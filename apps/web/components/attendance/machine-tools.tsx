@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ModalDialog } from "@/components/ui/primitives";
 import {
+  UploadSimple,
   ArrowSquareOut,
   Export,
   FileDownload,
@@ -345,6 +346,16 @@ export function MachineDetails({
   );
 }
 
+export function MachineImportMenu(){
+  const {ref,open,set}=usePopover();
+  return <div ref={ref} className={css.wrap}>
+    <button type="button" aria-expanded={open} onClick={()=>set(!open)}><UploadSimple size={15}/> Import</button>
+    {open&&<div className={css.menu} data-align="right">
+      <Link href="/user/attendance/devices/import">Import máy chấm công</Link>
+      <Link href="/user/attendance/devices/import?history=1">Xem lịch sử import máy chấm công</Link>
+    </div>}
+  </div>;
+}
 const historyUrl = "/user/attendance/devices?history=1";
 export function MachineExport({ params, selection }: { params: Record<string, string>; selection: boolean }) {
   const { ref, open, set } = usePopover();

@@ -1,6 +1,18 @@
+## 15/12/2026 — AT-32, AT-34, AT-35, AT-37, AT-38, AT-39
+
+[Biên bản kiểm tra Chrome, nghiệp vụ và Excel](test-reports/2026-12-15-at32-39.md). Đã chạy nhập máy, lối tắt, bảng phép và thâm niên, các chế độ công ăn, lịch tự động và báo cáo quý/năm. Giữ trạng thái partial theo bằng chứng. Còn kiểm tra ca hỗn hợp, ứng phép và nghỉ dài hạn, công ăn làm thêm dương, toán tử lọc và dữ liệu phạt/quy đổi dương trên Trial. Không dùng dữ liệu thử trên production. Mẫu 583 đã trả về Không hoạt động. Hai máy mới trên Trial đã dừng.
+
 ## 15/12/2026 — AT-60 và AT-61, số dư làm thêm và lịch sử tách dòng
 
-[Đối chiếu và hướng dẫn kiểm tra](test-reports/2026-12-15-at60-at61.md). Cùng hồ sơ Chrome HELIOSOFFICIAL đã nhập, ghi đè, tính lại, xuất Excel và xoá số dư duy nhất trên mẫu Trial 553. Đối chiếu hai file từng người khớp 22/22 ô MONTH B199–B220. Lịch 1091 và 1092 được hoàn duyệt rồi xóa, tìm QA AT61 trả về 0. Đã khôi phục Lương phụ cấp, số dư 0, tính lại 100%. QA cục bộ dùng Nest và PostgreSQL nhúng, giả lập người quản trị, kiểm tra thêm phụ lục hồi tố, hai cách xoá và Hủy. Mẫu Trial 583 và Helios QA tách cùng hai dòng 01–03 và 04–31 khi phụ lục đổi hình thức làm việc từ ngày 04, dù ngày hết hạn là 06/12. Hai tệp từng người cùng có 12 và 38 giờ theo dòng, tổng kỳ 50 giờ và 6,25 công. Đã ngừng mẫu 583, giữ phụ lục thử 7317 hết hiệu lực. 2.041 kiểm thử đạt, build cả hai ứng dụng, typecheck và audit strict đạt, lint 87 cảnh báo cũ. Migration chỉ thêm OvertimeOpening và index. Cần hậu kiểm phiên bản và menu trên production sau triển khai, không nhập dữ liệu thử lên production.
+[Đối chiếu và hướng dẫn kiểm tra](test-reports/2026-12-15-at60-at61.md). Cùng hồ sơ Chrome HELIOSOFFICIAL đã nhập, ghi đè, tính lại, xuất Excel và xoá số dư duy nhất trên mẫu Trial 553. Đối chiếu hai file từng người khớp 22/22 ô MONTH B199–B220. Lịch 1091 và 1092 được hoàn duyệt rồi xóa, tìm QA AT61 trả về 0. Đã khôi phục Lương phụ cấp, số dư 0, tính lại 100%. QA cục bộ dùng Nest và PostgreSQL nhúng, giả lập người quản trị, kiểm tra thêm phụ lục hồi tố, hai cách xoá và Hủy. Mẫu Trial 583 và Helios QA tách cùng hai dòng 01–03 và 04–31 khi phụ lục đổi hình thức làm việc từ ngày 04, dù ngày hết hạn là 06/12. Hai tệp từng người cùng có 12 và 38 giờ theo dòng, tổng kỳ 50 giờ và 6,25 công. Đã ngừng mẫu 583, giữ phụ lục thử 7317 hết hiệu lực. 2.041 kiểm thử đạt, build cả hai ứng dụng, typecheck và audit strict đạt, lint 87 cảnh báo cũ. Migration chỉ thêm OvertimeOpening và index. Đã đẩy d8cc7b4 lên main. Production có 502 khi chuyển bản lúc 18h37. Từ 18h37m53 có ba lần liên tiếp database, Redis và worker đều hoạt động. Kiểm tra lại lúc 20h45, build web IsP9wlEIJ4KLBHnn8rU3D giữ nguyên, API khỏe. Hai trang chuyển đến đăng nhập khi truy cập ẩn danh, hai API đọc trả 401. Chạy lại 106 kiểm thử thuộc sáu bộ liên quan đều đạt trên mã đã phát hành.
+
+### 21h38 — Nghiệm thu sau đăng nhập
+
+Đã mở production và Trial trên cùng hồ sơ Chrome HELIOSOFFICIAL.
+
+- AT-60 — Từ Bảng chấm công → Import → Import số dư giờ làm thêm lũy kế. Production và mẫu Trial 553 cùng hiển thị tháng chốt 11, năm 2026, 0 nhân sự có số dư. Khớp tên và thứ tự 3 thao tác gồm nhập / ghi đè, xoá theo nhân sự trong file và xoá toàn bộ số dư của năm. Production có ô thao tác 550 × 48 px, ô tháng và năm 271 × 48 px.
+- AT-61 — Đối chiếu trực tiếp danh sách Tách dòng chấm công của nhân sự, khớp tên và thứ tự 10/10 mục. Production đang chọn Không tách dòng. Trial đã khôi phục Lương phụ cấp. Các mục cuối nằm trong vùng cuộn của danh sách.
+- Chỉ kiểm tra màn hình và dữ liệu đọc trên production. Không tải tệp lên, xoá số dư, lưu cài đặt hoặc tính lại công. Kiểm tra sức khỏe lúc 21h38 xác nhận database, Redis và worker hoạt động.
 
 ## 15/12/2026 17h37 — Hậu kiểm production, AT-32/34/35/37/38/39, đối chiếu AT-60/61
 

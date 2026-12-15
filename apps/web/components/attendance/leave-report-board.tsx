@@ -470,7 +470,7 @@ export function LeaveReportBoard({
                 disabled={exporting.running}
                 onClick={exportRows}
               >
-                Xuất phép
+                {data.month ? 'Xuất Excel' : 'Xuất phép'}
               </button>
             </div>
           </details>
@@ -788,7 +788,7 @@ function RecalculationPrompt({
       onCloseRequest={onCancel}
     >
       <div className={styles.recalcBody}>
-        Tác vụ này sẽ tính toán lại phép của nhân sự trong kỳ đã chọn.
+        Tác vụ này sẽ tính toán lại phép từ năm cần tính đến năm hiện tại.
         <br />
         Bạn có chắc chắn thực hiện tác vụ này?
       </div>

@@ -25,7 +25,8 @@ export default async function AttendanceReportPage({ params, searchParams }: {
   const filters = {
     from: day(query.from), to: day(query.to),
     month: query.month && /^\d{4}-\d{2}$/.test(query.month) ? query.month : undefined,
-    departmentId: recordId(query.departmentId), templateId,
+    viewBy: key==="overtime-total"?(query.viewBy==="year"?"year" as const:query.viewBy==="quarter"?"quarter" as const:"month" as const):undefined,
+    departmentIds: query.departmentIds || recordId(query.departmentId), templateId,
     limit: scrollingReports.has(key) && !(Number(query.page) > 1) ? 200 : undefined,
     q: query.q?.slice(0, 100), page: Math.max(1, Number(query.page) || 1)
   };
@@ -44,7 +45,7 @@ export default async function AttendanceReportPage({ params, searchParams }: {
           people={catalog.data.people}
           templates={templates?.ok ? templates.data.items.map((template) => ({ id: template.id, name: template.name })) : []}
           templateId={templateId ?? ""}
-          query={{ departmentId: filters.departmentId ?? "", q: filters.q ?? "" }}
+          query={{ viewBy:filters.viewBy,departmentIds: filters.departmentIds ?? "", q: filters.q ?? "" }}
         />
       ) : (
         <ErrorState title="Không tải được báo cáo">{!catalog.ok ? catalog.error : !report.ok ? report.error : "Không tìm thấy báo cáo."}</ErrorState>

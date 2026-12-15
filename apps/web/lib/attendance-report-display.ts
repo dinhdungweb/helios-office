@@ -10,13 +10,28 @@ function groupLabel(index: number) {
 }
 
 // The monthly report places department labels in the name column, not in a merged cell.
-export function reportGrid(key: string, columns: AttendanceReportColumn[], rows: AttendanceReportRow[], offset = 0) {
+export function reportGrid(key: string, columns: AttendanceReportColumn[], rows: AttendanceReportRow[], offset = 0, complete = true) {
   if (key !== "overtime-total") return { columns, rows };
   let groups = 0;
   const lines: AttendanceReportRow[] = [];
   rows.forEach((row, i) => {
     if (row.group && row.group !== rows[i - 1]?.group) {
-      lines.push({ id: "group:" + row.id, group: row.group, cells: { ordinal: groupLabel(++groups), fullName: row.group } });
+      const cells: AttendanceReportRow["cells"] = { ordinal: groupLabel(++groups), fullName: row.group };
+      let end = i + 1;
+      while (end < rows.length && rows[end].group === row.group) end++;
+      // A department can span pages. Never show a partial subtotal.
+      if ((i > 0 || offset === 0) && (end < rows.length || complete)) {
+        for (const column of columns) {
+          if (!column.group) continue;
+          let minutes = 0;
+          for (let j = i; j < end; j++) {
+            const hours = rows[j].cells[column.key];
+            if (typeof hours === "number") minutes += Math.round(hours * 60);
+          }
+          cells[column.key] = Math.round(minutes * 100 / 60) / 100;
+        }
+      }
+      lines.push({ id: "group:" + row.id, group: row.group, cells });
     }
     lines.push({ id: row.id, cells: { ...row.cells, ordinal: offset + i + 1 } });
   });

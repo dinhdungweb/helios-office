@@ -6,6 +6,7 @@ import { useMemo, useEffect, useRef, useState, useTransition, type FormEvent } f
 import { usePathname, useRouter } from "next/navigation";
 import { CaretDown, Export, Eye, FunnelSimple, GearSix, Plus, X } from "@/lib/icons";
 import { ModalDialog } from "@/components/ui/primitives";
+import { MultiPick } from "./attendance-tab-form";
 import { FormDatePicker, FormSelect } from "@/components/ui/form-controls";
 import { useAttendanceToolsMenu } from "./attendance-tools-menu";
 import { getAttendanceReport, saveAttendanceReportViewers } from "@/lib/attendance-report-actions";
@@ -104,7 +105,7 @@ const cellText = (value: AttendanceReportCell) => value === null || value === un
 
 export function AttendanceReportView({ data, item, canManage, people, templates, templateId, query }: {
   data: AttendanceReportData; item: CatalogItem; canManage: boolean; people: AttendanceReportPerson[];
-  templates: Array<{ id: string; name: string }>; templateId: string; query: { departmentId: string; q: string };
+  templates: Array<{ id: string; name: string }>; templateId: string; query: { departmentIds: string; viewBy?:"month"|"quarter"|"year"; q: string };
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -117,9 +118,10 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
   const [from, setFrom] = useState(data.from);
   const [to, setTo] = useState(data.to);
   const [month, setMonth] = useState(data.month);
-  const [departmentId, setDepartmentId] = useState(query.departmentId);
+  const [viewBy,setViewBy]=useState(query.viewBy??"month");
+  const [departmentIds,setDepartmentIds]=useState(query.departmentIds.split(",").filter(Boolean));
   const [q, setQ] = useState(query.q);
-  const period = monthly ? monthLabel(data.month) : `${viDate(data.from)} - ${viDate(data.to)}`;
+  const period = monthly ? query.viewBy==="year"?data.month.slice(0,4):query.viewBy==="quarter"?Math.ceil(Number(data.month.slice(5))/3)+"/"+data.month.slice(0,4):monthLabel(data.month) : `${viDate(data.from)} - ${viDate(data.to)}`;
   const current = { from: data.from, to: data.to, month: data.month, templateId };
   const go = (next: Record<string, string | number | undefined>) => {
     const params = new URLSearchParams();
@@ -132,7 +134,7 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
     if (!monthly && from && to && from > to) { setError("Từ ngày phải trước hoặc bằng Đến ngày."); return; }
     setError("");
     if (filterRef.current) filterRef.current.open = false;
-    go({ from, to, month, departmentId, q, page: undefined });
+    go({ from,to,month,viewBy:monthly?viewBy:undefined,departmentIds:departmentIds.join(","),q,page:undefined });
   };
   const scrolling = data.page === 1 && scrollingReports.has(data.key);
   const [extra, setExtra] = useState<AttendanceReportData["rows"]>([]);
@@ -140,7 +142,7 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
   const [loading, setLoading] = useState(false);
   const fetching = useRef(false);
   const loaded = useMemo(() => data.rows.concat(extra), [data.rows, extra]);
-  const grid = useMemo(() => reportGrid(data.key, data.columns, loaded, (data.page - 1) * data.limit), [data, loaded]);
+  const grid = useMemo(() => reportGrid(data.key, data.columns, loaded, (data.page - 1) * data.limit, loaded.length === data.total), [data, loaded]);
   const shown = scrolling ? grid.rows.slice(0, visible) : grid.rows;
   const complete = loaded.length === data.total;
   const hasMore = scrolling && (!complete || shown.length < grid.rows.length);
@@ -176,21 +178,45 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
       }
       const ExcelJS = await import("exceljs");
       const workbook = new ExcelJS.Workbook();
-      const sheet = workbook.addWorksheet("Báo cáo");
-      sheet.addRow([`${data.heading} ${period}`]);
-      sheet.getRow(1).font = { bold: true, size: 13 };
+      const sheet = workbook.addWorksheet(monthly ? "Sheet1" : "Báo cáo");
+      const header = monthly ? 1 : 2;
+      if (!monthly) {
+        sheet.addRow([`${data.heading} ${period}`]);
+        sheet.getRow(1).font = { bold: true, size: 13 };
+      }
+      const labels: Record<string, string> = {
+        scheduled: "Tổng số \n giờ làm \n theo quy định \n(theo tháng)",
+        dayOff: "Số giờ làm thêm \n ngày nghỉ tuần",
+        holiday: "Số giờ làm thêm \n ngày nghỉ lễ",
+        weekday: "Số giờ làm thêm \n ngày nghỉ thường",
+        leave: "Số giờ làm thêm \n (nghỉ bù)",
+        worked: "Tổng số giờ \nlàm việc \ntrong tháng",
+        overtime: "Tổng số giờ \nlàm thêm \ntrong tháng"
+      };
       const output = reportGrid(data.key, data.columns, rows);
       const { grouped } = headerRows(output.columns);
-      if (grouped) sheet.addRow(output.columns.map((column) => column.group ?? ""));
-      sheet.addRow(output.columns.map((column) => column.label));
+      if (grouped) {
+        sheet.addRow(output.columns.map(c=>c.group??c.label));
+        const sub = sheet.addRow(output.columns.map(c => c.group ? (monthly && labels[c.key.split(":").pop()!]) || c.label : null));
+        if (monthly) {
+          sub.height = 78;
+          sub.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+        }
+        let i=1;
+        for(const h of headerRows(output.columns).top){
+          if(h.column)sheet.mergeCells(header,i,header+1,i);
+          else if(h.span>1)sheet.mergeCells(header,i,header,i+h.span-1);
+          i+=h.span;
+        }
+      } else sheet.addRow(output.columns.map(c=>c.label));
       for (const row of output.rows) {
         const line = sheet.addRow(output.columns.map((column) => {
           const value = row.cells[column.key];
-          return typeof value === "number" ? value : value ? cellText(value) : "";
+          return typeof value === "number" ? value : value ? cellText(value) : monthly && column.group ? 0 : null;
         }));
         if (row.group) line.font = { bold: true, color: { argb: "FFFF0000" } };
       }
-      sheet.columns.forEach((column, index) => { column.width = index < 3 ? 26 : 16; });
+      sheet.columns.forEach((column, index) => { column.width = monthly ? [8, 25, 32, 34][index] ?? 20 : index < 3 ? 26 : 16; });
       const buffer = await workbook.xlsx.writeBuffer();
       const url = URL.createObjectURL(new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
       const anchor = document.createElement("a");
@@ -216,14 +242,24 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
         </details> : null}
         <details className={css.menu} ref={filterRef}>
           <summary className={css.toolButton}><FunnelSimple size={14} /> Bộ lọc</summary>
-          <form className={css.filter} onSubmit={applyFilter}>
-            {monthly ? <label className={css.field}><span>Tháng</span><input type="month" value={month} onChange={(event) => setMonth(event.target.value)} required /></label> : <>
+          <form className={monthly ? `${css.filter} ${css.periodFilter}` : css.filter} onSubmit={applyFilter}>
+            {monthly ? <>
+              <div className={css.filterTitle}>Bộ lọc</div>
+              <div className={css.periodModes}><span>Xem theo</span>
+              {(["year","quarter","month"] as const).map((value,i)=><label key={value}><input type="radio" name="view_by" value={value} checked={viewBy===value} onChange={()=>setViewBy(value)}/>{["Năm","Quý","Tháng"][i]}</label>)}</div>
+              {viewBy==="month"?<label className={css.field}><span>Tháng</span><input type="month" value={month} onChange={event=>setMonth(event.target.value)} required/></label>:
+              <div className={css.periodInputs}>
+                {viewBy==="quarter"&&<div className={css.field}><span>Quý</span><FormSelect floating ariaLabel="Quý" menuLabel="Quý" placeholder="Chọn quý" value={String(Math.ceil(Number(month.slice(5))/3))} options={[1,2,3,4].map(n=>({label:"Quý "+n,value:String(n)}))} onValueChange={v=>setMonth(month.slice(0,4)+"-"+String(Number(v)*3).padStart(2,"0"))}/></div>}
+                <label className={css.field}><span>Năm</span><input type="number" min="1000" max="9999" required value={month.split("-")[0]} onChange={e=>setMonth(e.target.value+"-"+(month.split("-")[1]||data.month.slice(5)))}/></label>
+              </div>}
+            </> : <>
               <div className={css.field}><span>Từ ngày</span><FormDatePicker floating ariaLabel="Từ ngày" placeholder="Từ ngày" value={from} onValueChange={setFrom} /></div>
               <div className={css.field}><span>Đến ngày</span><FormDatePicker floating ariaLabel="Đến ngày" placeholder="Đến ngày" value={to} onValueChange={setTo} /></div>
             </>}
-            <div className={css.field}><span>Phòng ban</span><FormSelect floating ariaLabel="Phòng ban" menuLabel="Phòng ban" placeholder="Tất cả phòng ban" value={departmentId} options={[{ value: "", label: "Tất cả phòng ban" }, ...data.departments.map((department) => ({ value: department.id, label: department.name }))]} onValueChange={setDepartmentId} /></div>
+            <div className={css.field}><span>Phòng ban</span><MultiPick label="phòng ban" placeholder="Tất cả phòng ban" options={data.departments} value={departmentIds} onChange={setDepartmentIds}/></div>
             <label className={css.field}><span>Từ khóa</span><input type="search" value={q} maxLength={100} placeholder="Mã hoặc tên nhân sự" onChange={(event) => setQ(event.target.value)} /></label>
-            <button type="submit" className={css.submit}>CẬP NHẬT</button>
+            <div className={css.reportActions}><button type="submit" className={css.submit}>CẬP NHẬT</button>
+            {monthly&&<button className={css.cancel} type="button" onClick={()=>{setMonth(data.month);setViewBy(query.viewBy??"month");setDepartmentIds(query.departmentIds.split(",").filter(Boolean));setQ(query.q);if(filterRef.current)filterRef.current.open=false}}>HỦY BỎ</button>}</div>
           </form>
         </details>
         <button type="button" className={css.toolButton} disabled={exporting} onClick={exportExcel}><Export size={14} /> {exporting ? "Đang xuất..." : "Export"}</button>

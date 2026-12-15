@@ -17,6 +17,19 @@
 .filter { position: absolute; top: 100%; right: 0; z-index: 45; width: 320px; display: grid; gap: 12px; padding: 16px; background: var(--color-surface-muted); box-shadow: var(--shadow-card); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-xs); }
 .field { display: grid; gap: 6px; font-size: 13px; color: var(--color-text-secondary); }
 .field input { height: 34px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-xs); padding: 0 10px; font: inherit; color: var(--color-text-primary); background: var(--color-surface-muted); }
+.periodModes,.periodInputs,.reportActions{display:flex;gap:10px;align-items:center;font-size:13px}
+.periodModes label{display:inline-flex;align-items:center;gap:4px}
+.periodModes input{accent-color:var(--color-accent-primary)}
+.periodInputs>*{flex:1;min-width:0}
+.periodInputs input{min-width:0;width:100%;box-sizing:border-box}
+.reportActions{justify-content:flex-end}
+.filter.periodFilter{box-sizing:border-box;width:min(482px,calc(100vw - 32px));background:var(--color-surface,#fff);gap:16px}
+.filterTitle{padding-bottom:14px;border-bottom:1px solid var(--color-border-subtle);font-size:14px;font-weight:600}
+.periodModes{flex-wrap:wrap;gap:0 20px}
+.periodModes>span{width:100%}
+.periodModes label{height:36px;cursor:pointer}
+.periodFilter .reportActions{justify-content:flex-start}
+.filter .field input[type=checkbox]{height:auto}
 .field input[readonly] { background: var(--color-surface-strong); }
 .submit { justify-self: end; border: 0; border-radius: var(--radius-xs); background: var(--color-accent-primary); color: #fff; padding: 8px 18px; font-weight: 500; cursor: pointer; }
 .submit:disabled, .cancel:disabled { opacity: .6; cursor: not-allowed; }

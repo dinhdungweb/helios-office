@@ -27,6 +27,7 @@ import {canReadEmployeeCustomFields} from "../employee-fields/employee-field-acc
 import {Inject,Optional} from "@nestjs/common";
 import {EmployeeFieldsService} from "../employee-fields/employee-fields.service";
 import {cleanTemplateNote} from "./attendance-template-note";
+import {automaticReportUnits} from "./automatic-report-units";
 import {templateCalculatedCore} from "./attendance-template-calculated-core";
 import { attendanceTemplateViewerWhere, visibleAttendanceTemplates } from "./attendance-template-access";
 import { BadRequestException,ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from "@nestjs/common";
@@ -588,11 +589,15 @@ export class AttendanceTemplateService {
       const rowDates=segment?dates.filter(date=>date>=segment.from&&date<=segment.to):dates;
       const initialState=split.length?states.get(activeDates[0]??from)!:employee;
       const rowDepartment=segment?.department??initialState.department,rowPosition=segment?segment.position:initialState.position,rowJobTitle=segment?segment.jobTitle:initialState.jobTitle;
+      const reportedUnits = (row:typeof results[number]) => {
+        const shift=row.shiftId?shifts.get(row.shiftId):null;
+        return automaticReportUnits(row,shift?{requiredMinutes:requiredMinutesFor(shift),workUnits:Number(shift.workUnits)}:null);
+      };
       const cells=rowDates.map(date=>{
         const row=byDay.get(employee.id+":"+date);
         if(!row||date>today)return {date,result:null,meal:null,mealCount:null};
         const {policySnapshot,flags,...data}=row;
-        const result={...data,flags,shift:row.shiftId&&shifts.has(row.shiftId)?{requiredMinutes:requiredMinutesFor(shifts.get(row.shiftId)!),workUnits:Number(shifts.get(row.shiftId)!.workUnits)}:null,workUnits:Number(row.workUnits),paidLeaveUnits:Number(row.paidLeaveUnits)};
+        const result={...data,flags,shift:row.shiftId&&shifts.has(row.shiftId)?{requiredMinutes:requiredMinutesFor(shifts.get(row.shiftId)!),workUnits:Number(shifts.get(row.shiftId)!.workUnits)}:null,workUnits:reportedUnits(row),paidLeaveUnits:Number(row.paidLeaveUnits)};
         return {date,result,leave:leave?.byDay.get(employee.id+":"+date)??[],meal:mealForAttendanceDay({...result,policySnapshot,flags},shiftFormula,overtimeFormula),mealCount:mealAttendanceCount({...result,policySnapshot})};
       });
       const scheduled=rowDates.flatMap(date=>scheduledByDate.get(date)??[]);
@@ -621,7 +626,11 @@ export class AttendanceTemplateService {
         const values={...mission,
           ...(details.punches?clockDetails(employeeExtras?.get(date)?.CHECKINOUTS??[],date,details.gps):{}),
           ...(details.carry&&date<=today?carriedOvertime(previous.get(date)??[],date,timezone):{}),...(planValues.get(date)??factsForPlan(undefined,false)),...ledger?.yesterday(date),...templateCalendarValues(date,byHoliday.get(date),policy?.workWeekdays??[]),NOTES:byAssignment.get(employee.id+":"+date)?.note??"",ASSIGN_ID:byAssignment.get(employee.id+":"+date)?.id??"",...templateContractValues(contracts.filter(contract=>contract.employeeId===employee.id),date,workplaceNames),JOB_STATUS:templateDayJobStatus(date,active,leave?.byDay.get(employee.id+":"+date))};
-        const source=raw?{...raw,workUnits:Number(raw.workUnits),paidLeaveUnits:Number(raw.paidLeaveUnits)}:null;
+        const source=raw?{...raw,workUnits:reportedUnits(raw),paidLeaveUnits:Number(raw.paidLeaveUnits)}:null;
+        if(source && raw && source.workUnits!==Number(raw.workUnits)){
+          const snapshot=raw.policySnapshot as {shiftParts?:Record<string,Prisma.JsonValue>[]};
+          if(snapshot.shiftParts?.length===1)source.policySnapshot={...snapshot,shiftParts:[{...snapshot.shiftParts[0],workUnits:source.workUnits}]};
+        }
         const extensions=date<=today?extraShifts?.get(employee.id+":"+date):undefined;
         if(!source||!useCalculated)return {date,values,source,extensions};
         const enriched=templateSourceDay(source,date,shifts,leave?.byDay.get(employee.id+":"+date)??[],values,timezone,leave?.reasons.map(reason=>reason.code),ledger);
@@ -702,7 +711,7 @@ export class AttendanceTemplateService {
         const minutes=annual.get(employee.id+":"+year)??0;
         if(minutes>template.overtimeAnnualLimit*60)overtimeIssues.push(year+": "+Number((minutes/60).toFixed(2))+" giờ tăng ca đã tính đến kỳ, vượt ngưỡng "+template.overtimeAnnualLimit+" giờ.");
       }
-      const totalUnits=useCalculated?calculated.month.CAL_WORKDAY as number|null:Math.round(cells.reduce((sum,x)=>sum+(x.result?x.result.workUnits+x.result.paidLeaveUnits:0),0)*100)/100;
+      const totalUnits=useCalculated?calculated.month.CAL_WORKDAY as number|null:templateRound(cells.reduce((sum,x)=>sum+(x.result?x.result.workUnits+x.result.paidLeaveUnits:0),0));
       const summary = templateSummary(columns, displayedCells.map(cell => cell.result),
         { ...aggregates, totalUnits: totalUnits === null ? null : templateRound(totalUnits) },
         calculated.month, calculated.columnTotals, comp,

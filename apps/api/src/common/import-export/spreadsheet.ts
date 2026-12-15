@@ -151,7 +151,37 @@ export async function writeSheet(
 export async function writeWorkbook(sheets: ExportSheet[]) {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "Helios Office";
-  for (const sheet of sheets) addSheet(workbook, sheet.title, sheet.columns, sheet.rows);
+  for (const sheet of sheets) {
+    if (!sheet.headerGroups?.length) {
+      addSheet(workbook, sheet.title, sheet.columns, sheet.rows);
+      continue;
+    }
+    const tab = workbook.addWorksheet(sheet.title.slice(0,31), {views:[{state:"frozen",ySplit:2}]});
+    tab.columns = sheet.columns.map(c=>({key:c.key,width:c.width ?? Math.max(14,c.header.length+4)}));
+    for (let col=1; col<=sheet.columns.length; col++) {
+      const group=sheet.headerGroups.find(g=>g.first<=col && col<=g.last);
+      const header=sheet.columns[col-1].header;
+      if (group) {
+        if (group.first===col) {
+          tab.mergeCells(1,col,1,group.last);
+          tab.getCell(1,col).value=group.title;
+        }
+        tab.getCell(2,col).value=header;
+      } else {
+        tab.mergeCells(1,col,2,col);
+        tab.getCell(1,col).value=header;
+      }
+    }
+    for(const i of [1,2]) {
+      const row=tab.getRow(i);
+      row.font={bold:true};
+      row.alignment={horizontal:"center",vertical:"middle",wrapText:true};
+      row.height=24;
+    }
+    tab.addRows(sheet.rows);
+    for(const col of sheet.columns)
+      if(sheet.rows.some(r=>r[col.key] instanceof Date)) tab.getColumn(col.key).numFmt="dd/mm/yyyy";
+  }
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }
 

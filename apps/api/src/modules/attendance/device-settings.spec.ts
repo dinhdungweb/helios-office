@@ -35,7 +35,7 @@ describe("AT-32 ingestion configuration", () => {
 
 describe("AT-32 spreadsheet devices", () => {
   const setup = () => {
-    const tx = { attendanceDevice: { findUnique: jest.fn().mockResolvedValue(null), upsert: jest.fn().mockResolvedValue({ id: "device", deviceId: "QA" }) }, auditLog: { create: jest.fn() } };
+    const tx = { attendanceDevice: { create: jest.fn().mockResolvedValue({ id: "device", deviceId: "QA" }) }, auditLog: { create: jest.fn() } };
     const prisma = { userAccount: { findUnique: jest.fn().mockResolvedValue({ displayName: "QA Admin" }) }, $transaction: jest.fn(fn => fn(tx)), attendanceDevice: { findMany: jest.fn().mockResolvedValue([]) } };
     const registry = { registerImport: jest.fn(), registerExport: jest.fn() };
     return { handler: new DeviceTransferHandler(prisma as never, registry as never), prisma, tx, registry };
@@ -47,13 +47,15 @@ describe("AT-32 spreadsheet devices", () => {
     expect(result[0]).toMatchObject({row:5,data:{syncFromDate:"2026-12-05",machineType:"zk"}});
     expect(result[0].errors).toBeUndefined();
   });
-  it("redacts provider ciphertext when importing metadata for an existing device",async()=>{
-    const {handler,tx}=setup();
-    tx.attendanceDevice.findUnique.mockResolvedValue({id:"device",deviceId:"QA",connectorConfigEncrypted:"provider-cipher"} as never);
-    tx.attendanceDevice.upsert.mockResolvedValue({id:"device",deviceId:"QA",connectorConfigEncrypted:"provider-cipher"} as never);
-    await handler.commit([{row:2,data:{deviceId:"QA",status:"inactive"}}],{accountId:"qa"} as never);
-    const audit=tx.auditLog.create.mock.calls[0][0].data;
-    expect(audit.beforeValue.connectorConfigEncrypted).toBe("[configured]");expect(audit.afterValue.connectorConfigEncrypted).toBe("[configured]");expect(JSON.stringify(audit)).not.toContain("provider-cipher");
+  it("AT-32 keeps the existing device and its credentials unchanged on duplicate import",async()=>{
+    const {handler,tx,prisma}=setup();
+    prisma.attendanceDevice.findMany.mockResolvedValue([{deviceId:"QA"}] as never);
+    const checked=await handler.validate([{row:2,values:{deviceId:"NEW"}},{row:3,values:{deviceId:"QA"}}]);
+    expect(checked[0].data?.deviceId).toBe("NEW");
+    expect(checked[1].errors?.[0].message).toContain("đã tồn tại");
+    await expect(handler.commit([{row:2,data:{deviceId:"QA",status:"inactive"}}],{accountId:"qa"} as never)).rejects.toThrow();
+    expect(tx.attendanceDevice.create).not.toHaveBeenCalled();
+    expect(tx.auditLog.create).not.toHaveBeenCalled();
   });
   it("registers guarded transfer type, maps human labels and flags duplicate or invalid dates", async () => {
     const { handler, registry } = setup(); handler.onModuleInit();

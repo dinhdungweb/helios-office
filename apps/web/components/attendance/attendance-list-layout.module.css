@@ -8,6 +8,8 @@
 .reset{border:1px solid var(--color-border-subtle);background:var(--color-surface-muted);color:var(--color-text-primary);padding:8px;border-radius:var(--radius-md);cursor:pointer}
 .headerFilter{position:relative;flex-shrink:0}.headerFilter>summary{cursor:pointer;list-style:none;display:flex;align-items:center;padding:4px}.headerFilter>summary::-webkit-details-marker{display:none}
 .headerPanel{position:absolute;right:0;top:calc(100% + 12px);z-index:91;width:min(500px,calc(100vw - 80px));display:grid;gap:14px;box-sizing:border-box;padding:18px;background:var(--color-surface-muted);border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);box-shadow:var(--shadow-card);color:var(--color-text-primary)}
+.automaticConditions{display:grid;gap:14px;max-height:60dvh;overflow:auto;padding:2px 6px 8px 2px}
+.automaticConditions:has([role=menu]){padding-bottom:250px}
 .headerPanel label{display:grid;gap:6px;font-size:13px}.headerPanelFooter{display:flex;justify-content:flex-end;gap:8px}
 .filterPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.filterPair>div{display:grid;gap:6px;min-width:0}
 .headerPanel :global(.form-menu-floating){position:fixed;inset:auto;z-index:100;box-sizing:border-box;overflow:auto}

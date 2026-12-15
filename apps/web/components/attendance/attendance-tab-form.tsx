@@ -25,7 +25,7 @@ const nextKey = () => counter++;
 const condition = (field: string): Condition => ({ key: nextKey(), field, ids: [], text: "" });
 const fold = (value: string) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
-function MultiPick({ label, placeholder, options, value, onChange }: { label: string; placeholder: string; options: Array<{ id: string; name: string }>; value: string[]; onChange: (ids: string[]) => void }) {
+export function MultiPick({ label, placeholder, options, value, onChange }: { label: string; placeholder: string; options: Array<{ id: string; name: string }>; value: string[]; onChange: (ids: string[]) => void }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const root = useRef<HTMLDivElement>(null);
@@ -52,29 +52,19 @@ function MultiPick({ label, placeholder, options, value, onChange }: { label: st
 }
 
 export function AttendanceTabForm({ title, tabs, config, onSave, onClose }: { title: string; tabs: ReadonlyArray<{ key: string; label: string }>; config: TabFilterConfig; onSave: (tab: CustomAttendanceTab) => Promise<string | null>; onClose: () => void }) {
-  const FIELDS = config.fields;
   const dialog = useRef<HTMLDialogElement>(null);
   const [label, setLabel] = useState("");
   const [menu, setMenu] = useState("");
   const [base, setBase] = useState(config.menuDefault ? "" : tabs[0]?.key ?? "");
   const [filterOpen, setFilterOpen] = useState(true);
-  const [groups, setGroups] = useState<GroupDraft[]>(() => [{ key: nextKey(), conditions: config.defaults.filter((field) => FIELDS.some((entry) => entry.field === field)).map(condition) }]);
-  const [adding, setAdding] = useState<number | null>(null);
+  const {filter,editor}=useAttendanceConditions(config);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => { dialog.current?.showModal(); }, []);
 
-  const updateGroup = (key: number, change: (group: GroupDraft) => GroupDraft) => setGroups((list) => list.map((group) => (group.key === key ? change(group) : group)));
   const save = async () => {
     const name = label.trim();
     if (!name) return setError("Nhập tên tab.");
-    const filter = groups
-      .map((group) => group.conditions.reduce<TabFilterGroup>((result, item) => {
-        const kind = FIELDS.find((entry) => entry.field === item.field)?.kind;
-        if (kind === "set") return item.ids.length ? { ...result, [item.field]: [...new Set([...((result[item.field] as string[] | undefined) ?? []), ...item.ids])] } : result;
-        return item.text.trim() ? { ...result, [item.field]: item.text.trim() } : result;
-      }, {}))
-      .filter((group) => Object.keys(group).length);
     setBusy(true);
     setError("");
     const failure = await onSave({ key: `custom-${Date.now().toString(36)}`, label: name, base: base || tabs.find(tab => tab.key === "all")?.key || tabs[0]?.key || "", filter });
@@ -104,6 +94,43 @@ export function AttendanceTabForm({ title, tabs, config, onSave, onClose }: { ti
               placeholder="Chọn tab" onValueChange={setBase} />
           </div>
         </div>
+        {editor}
+      </div> : null}
+      {error ? <p className="account-dialog-error" role="alert">{error}</p> : null}
+      <div className={styles.formFooter}>
+        <button type="button" className="secondary-button" onClick={onClose} disabled={busy}>HỦY</button>
+        <button type="submit" className="primary-button" disabled={busy}>{busy ? "ĐANG LƯU..." : "LƯU"}</button>
+      </div>
+    </form>
+  </ModalDialog>;
+}
+
+
+export function useAttendanceConditions(config: TabFilterConfig, initial?:string){
+ const FIELDS=config.fields;
+ const [groups,setGroups]=useState<GroupDraft[]>(()=>{
+   if(initial)try{
+     const parsed:unknown=JSON.parse(initial);
+     if(Array.isArray(parsed)&&parsed.length>0&&parsed.length<=10){
+       return parsed.map(group=>({key:nextKey(),conditions:Object.entries(group).flatMap(([field,value])=>{
+         const def=FIELDS.find(f=>f.field===field);
+         if(!def)return [];
+         return [{...condition(field),ids:Array.isArray(value)?value.filter(v=>typeof v==="string"):[],text:typeof value==="string"?value:""}];
+       })}));
+     }
+   }catch{ /* Invalid URL filters are also rejected by the API. */ }
+   return [{key:nextKey(),conditions:config.defaults.filter(field=>FIELDS.some(f=>f.field===field)).map(condition)}];
+ });
+  const [adding, setAdding] = useState<number | null>(null);
+  const updateGroup = (key: number, change: (group: GroupDraft) => GroupDraft) => setGroups((list) => list.map((group) => (group.key === key ? change(group) : group)));
+    const filter = groups
+      .map((group) => group.conditions.reduce<TabFilterGroup>((result, item) => {
+        const kind = FIELDS.find((entry) => entry.field === item.field)?.kind;
+        if (kind === "set") return item.ids.length ? { ...result, [item.field]: [...new Set([...((result[item.field] as string[] | undefined) ?? []), ...item.ids])] } : result;
+        return item.text.trim() ? { ...result, [item.field]: item.text.trim() } : result;
+      }, {}))
+      .filter((group) => Object.keys(group).length);
+  const editor=<>
         {groups.map((group, groupIndex) => <div className={styles.filterGroup} key={group.key} role="group" aria-label={`Nhóm điều kiện ${groupIndex + 1}`}>
           {group.conditions.map((item) => {
             const meta = FIELDS.find((entry) => entry.field === item.field);
@@ -130,12 +157,6 @@ export function AttendanceTabForm({ title, tabs, config, onSave, onClose }: { ti
             {groupIndex > 0 ? <button type="button" onClick={() => setGroups((list) => list.filter((entry) => entry.key !== group.key))}>Xóa</button> : null}
           </div>
         </div>)}
-      </div> : null}
-      {error ? <p className="account-dialog-error" role="alert">{error}</p> : null}
-      <div className={styles.formFooter}>
-        <button type="button" className="secondary-button" onClick={onClose} disabled={busy}>HỦY</button>
-        <button type="submit" className="primary-button" disabled={busy}>{busy ? "ĐANG LƯU..." : "LƯU"}</button>
-      </div>
-    </form>
-  </ModalDialog>;
+</>;
+ return {editor,filter};
 }

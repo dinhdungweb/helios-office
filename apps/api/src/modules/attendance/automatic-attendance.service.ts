@@ -52,7 +52,9 @@ export class AutomaticAttendanceService {
     if(to)interval.push({OR:[{startDate:null},{startDate:{lte:to}}]});
     if(interval.length)filters.push({AND:interval});
     const tabFilter=parseAttendanceTabFilter(query.filter,AUTOMATIC_TAB_FIELDS);
-    const tabWhere=tabFilter.length?[automaticTabFilterWhere(tabFilter,await this.prisma.department.findMany({select:{id:true,parentId:true}}))]:[];
+    const criteria=parseAttendanceTabFilter(query.criteria,AUTOMATIC_TAB_FIELDS);
+    const departments=tabFilter.length||criteria.length?await this.prisma.department.findMany({select:{id:true,parentId:true}}):[];
+    const tabWhere=[tabFilter,criteria].filter(groups=>groups.length).map(groups=>automaticTabFilterWhere(groups,departments));
     const where:Prisma.AutomaticAttendanceRuleWhereInput={AND:[{employee:this.scopes.employeeWhere(scope)},...tabWhere,...(filters.length?[{[query.match==="or"?"OR":"AND"]:filters}]:[])]};
     const { skip, take } = pageArgs(query);
     const direction = query.order ?? "asc";

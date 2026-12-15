@@ -191,7 +191,7 @@ export class LeavePolicyAccrualService {
       throw new BadRequestException("Chưa thể tính phép cho năm tương lai.");
     const config = given ?? (await this.settings.configuration());
     const oldest = await this.prisma.leavePolicyState.findFirst({
-      where: { employeeId },
+      where: { employeeId, year: { lte: year } },
       select: { year: true },
       orderBy: { year: "asc" },
     });
@@ -209,7 +209,9 @@ export class LeavePolicyAccrualService {
           ),
       )
       .map((p) => Number(p.from.slice(0, 4)));
-    const first = Math.min(year, oldest?.year ?? year, ...starts);
+    // Manual reports iterate the selected range in order. Only the worker
+    // needs to reconstruct prior periods on its own.
+    const first = actor ? year : Math.min(year, oldest?.year ?? year, ...starts);
     const annual = await this.prisma.leaveType.findUnique({
       where: { code: "annual" },
     });

@@ -1,12 +1,151 @@
 "use client";
-import {Export} from "@/lib/icons";
+import { useEffect, useRef, useState } from "react";
+import { Export } from "@/lib/icons";
 import styles from "./attendance-subreport.module.css";
-import {Button} from "@/components/ui/primitives";
-export function MealReportExport({rows,headers,fileName,compact=false,sheetName="Công ăn",label}:{compact?:boolean;rows:(string|number|null)[][];headers:string[];fileName:string;sheetName?:string;label?:string}){
-  async function save(){
-    const ExcelJS=await import("exceljs");const workbook=new ExcelJS.Workbook();const sheet=workbook.addWorksheet(sheetName);
-    sheet.addRow(headers);rows.forEach(row=>sheet.addRow(row));sheet.getRow(1).font={bold:true};
-    const bytes=await workbook.xlsx.writeBuffer();const url=URL.createObjectURL(new Blob([bytes],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));const a=document.createElement("a");a.href=url;a.download=fileName;a.click();URL.revokeObjectURL(url);
+const choices = [
+  ["total", "theo ngày", "theo-ngay"],
+  ["shift", "theo ca", "theo-ca"],
+  ["overtime", "làm thêm", "lam-them"],
+] as const;
+type Mode = (typeof choices)[number][0];
+type Values = (string | number | null)[][];
+export function MealReportExport({
+  month,
+  loadAction,
+}: {
+  month: string;
+  loadAction: (
+    mode: Mode,
+    page: number,
+  ) => Promise<{
+    dates: string[];
+    rows: Values;
+    pageCount: number;
+    total: number;
+  }>;
+}) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  useEffect(() => {
+    const close = (event: PointerEvent) => {
+      if (ref.current && !ref.current.contains(event.target as Node))
+        ref.current.open = false;
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, []);
+  async function save(mode: Mode, slug: string) {
+    if (busy) return;
+    if (ref.current) ref.current.open = false;
+    setError("");
+    setBusy(true);
+    try {
+      const first = await loadAction(mode, 1);
+      const { dates, rows, total, pageCount } = first;
+      if (!dates.length || !rows.length) throw new Error("empty");
+      for (let i = 2; i <= pageCount; i++) {
+        const next = await loadAction(mode, i);
+        if (
+          next.total !== total ||
+          next.pageCount !== pageCount ||
+          next.dates.join() !== dates.join() ||
+          !next.rows.length
+        )
+          throw new Error("changed");
+        rows.push(...next.rows);
+      }
+      if (rows.length !== total) throw new Error("incomplete");
+      const ExcelJS = await import("exceljs");
+      const workbook = new ExcelJS.Workbook();
+      const sheet = workbook.addWorksheet("Sheet1", {
+        views: [{ state: "frozen", xSplit: 4, ySplit: 2 }],
+      });
+      sheet.addRow([
+        "Mã",
+        "Họ tên",
+        "Vị trí",
+        "Phòng ban",
+        "Ngày",
+        ...dates.slice(1).map(() => null),
+        "Tổng công ăn",
+        "Công chuẩn",
+      ]);
+      sheet.addRow([
+        null,
+        null,
+        null,
+        null,
+        ...dates.map((date) => date.slice(8) + "/" + date.slice(5, 7)),
+      ]);
+      if (dates.length > 1) sheet.mergeCells(1, 5, 1, 4 + dates.length);
+      for (const c of [1, 2, 3, 4, 5 + dates.length, 6 + dates.length])
+        sheet.mergeCells(1, c, 2, c);
+      for (const r of [1, 2]) {
+        sheet.getRow(r).font = { bold: true };
+        sheet.getRow(r).alignment = {
+          horizontal: "center",
+          vertical: "middle",
+        };
+      }
+      sheet.addRows(rows);
+      sheet.columns.forEach((col, i) => {
+        col.width = i < 4 ? 29 : i >= 4 + dates.length ? 18 : 11;
+      });
+      const bytes = await workbook.xlsx.writeBuffer();
+      const url = URL.createObjectURL(
+        new Blob([bytes], {
+          type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        }),
+      );
+      const a = document.createElement("a");
+      a.href = url;
+      a.download =
+        "Bang-cong-an-" +
+        slug +
+        "-[" +
+        month.split("-").reverse().join("-") +
+        "].xlsx";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      setError(
+        "Không thể xuất đủ dữ liệu công ăn. Vui lòng tải lại bảng và thử lại.",
+      );
+    } finally {
+      setBusy(false);
+    }
   }
-  return <Button variant={compact?"text":"secondary"} className={compact?styles.toolButton:undefined} onClick={()=>void save()}>{compact?<><Export size={16} aria-hidden="true"/>{label??"Export"}</>:label??"Export trang"}</Button>;
+  return (
+    <div className={styles.mealControls}>
+      <details
+        className={styles.templateMenu}
+        ref={ref}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && ref.current) {
+            ref.current.open = false;
+            ref.current.querySelector("summary")?.focus();
+          }
+        }}
+      >
+        <summary>
+          <Export size={16} aria-hidden="true" />
+          {busy ? "Đang xuất…" : "Export"}
+        </summary>
+        <div className={styles.templateOptions}>
+          {choices.map(([mode, label, slug]) => (
+            <button
+              key={mode}
+              disabled={busy}
+              type="button"
+              onClick={() => void save(mode, slug)}
+            >
+              Xuất công ăn {label}
+            </button>
+          ))}
+        </div>
+      </details>
+      {error && <span role="alert">{error}</span>}
+    </div>
+  );
 }

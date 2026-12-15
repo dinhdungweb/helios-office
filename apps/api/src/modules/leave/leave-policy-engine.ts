@@ -191,10 +191,12 @@ function suspended(p: LeavePolicyRule, person: PolicyPerson, month: string) {
       Number(l.from.slice(8)) > startCut
     )
       return false;
+    // toDate is inclusive. A return on the cutoff is not before it.
+    const returned = new Date(Date.parse(l.to) + 86400000).toISOString().slice(0, 10);
     if (
-      l.to.slice(0, 7) === month &&
+      returned.slice(0, 7) === month &&
       endCut !== null &&
-      Number(l.to.slice(8)) < endCut
+      Number(returned.slice(8)) < endCut
     )
       return false;
     return true;
@@ -266,6 +268,17 @@ export function monthlyPolicyGrant(
     return zero;
   if (suspended(p, person, month)) return zero;
   const last = asOf < end ? asOf : end;
+  // Trial's FIRST mode grants the vested seniority allowance independently
+  // of the monthly attendance threshold. Later anniversaries add only the delta.
+  let vested = 0;
+  if (p.monthlyMode === "first" && p.seniorityEnabled && eligible <= last && start <= last) {
+    const previous = new Date(Date.parse(start) - 86400000).toISOString().slice(0, 10);
+    const initial = month === firstMonth || month === p.from || Number(month.slice(5)) === p.cycleMonth;
+    const earnedThrough = person.end && person.end < last ? person.end : last;
+    vested = Math.max(0, policySeniority(person, p, earnedThrough) -
+      (initial ? 0 : policySeniority(person, p, previous)));
+  }
+  const vestedOnly = { ...zero, date: eligible > start ? eligible : start, seniority: vested };
   const unpaid = person.leaves
     .filter((l) => !l.paid && l.date >= start && l.date <= last)
     .reduce((s, l) => s + l.units, 0);
@@ -278,7 +291,7 @@ export function monthlyPolicyGrant(
     0,
   );
   if (!forecast && p.minimumWorkedDays !== null && worked < p.minimumWorkedDays)
-    return zero;
+    return vestedOnly;
   let grant =
     p.grantDay === "end"
       ? end
@@ -304,7 +317,7 @@ export function monthlyPolicyGrant(
           : Math.min(1, a.units + a.paidLeave);
       return count >= threshold;
     });
-    if (!day && !forecast) return zero;
+    if (!day && !forecast) return vestedOnly;
     grant = day?.date ?? end;
   }
   if (month === firstMonth && eligible > grant) grant = eligible;
@@ -314,7 +327,7 @@ export function monthlyPolicyGrant(
     contractAnchor.slice(0, 7) === month
   )
     grant = contractAnchor;
-  if (grant > asOf || (person.end && grant > person.end)) return zero;
+  if (grant > asOf || (person.end && grant > person.end)) return vestedOnly;
   const months = [month];
   if (month === firstMonth && p.previousMonths !== "discard")
     for (let m = accrue.slice(0, 7); m < month; m = monthAdd(m, 1)) {
@@ -328,7 +341,7 @@ export function monthlyPolicyGrant(
       ),
   );
   const annual = included.reduce((s, m) => s + monthlyDays(p, m), 0),
-    seniority = included.reduce(
+    seniority = p.monthlyMode === "first" ? vested : included.reduce(
       (sum, m) => sum + monthlyPortion(policySeniority(person, p, end), p, m),
       0,
     );
@@ -489,7 +502,9 @@ export function calculatePolicyYear(
             add(`cycle:${month}:carryDebt`, start, "carryover", carryDebt);
             add(`cycle:${month}:annualDebt`, start, "annual", -carryDebt);
           }
-          const positive = Math.max(0, annual) + Math.max(0, seniority),
+          // FIRST awards are renewed in their own group, with the unused
+          // entitlement expiring at the cycle boundary (Trial 13165).
+          const positive = Math.max(0, annual) + (p.monthlyMode === "first" ? 0 : Math.max(0, seniority)),
             room = p.carryExpiry
               ? p.carryCapEnabled
                 ? Math.max(

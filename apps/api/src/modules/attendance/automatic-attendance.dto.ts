@@ -8,6 +8,7 @@ export class AutomaticAttendanceQueryDto extends ListQueryDto {
   @IsOptional() @IsIn(["and","or"]) match?: "and"|"or";
   @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) from?: string;
   @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) to?: string;
+  @IsOptional() @IsString() @MaxLength(20000) criteria?: string;
   // AT-57: custom tab filter (see attendance-tab-filter.ts, AUTOMATIC_TAB_FIELDS).
   @IsOptional() @IsString() @MaxLength(20000) filter?: string;
 }

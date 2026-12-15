@@ -464,6 +464,25 @@ describe("AT-35 cycle transitions and ledger conservation", () => {
   });
 });
 describe("AT-35 seniority, bonus and advances", () => {
+  it("matches Trial 13165 across the January anniversary and July reset without 20 worked days", () => {
+    const {config}=setup({ from: "2023-12", monthlyMode:"first", minimumWorkedDays:20,
+      cycleMonth:7,cycleEndMonth:6,cycleEndYear:"next",carryExpiry:"cycle:1",seniorityEnabled:true,
+      senioritySteps:[{years:5,days:1},{years:8,days:2}] });
+    const staff=person({start:"2020-01-01"});
+    const jan=calculatePolicyYear(config,staff,2025,"2025-01-31",empty,[]);
+    expect(jan.closing.seniority).toBe(1);
+    const r=calculatePolicyYear(config,staff,2026,"2026-12-15",{...empty,seniority:1},[]);
+    expect(r.closing).toMatchObject({annual:0,seniority:1,carryover:0});
+    expect(r.entries["cycle:2026-07:expiredSeniority"]).toMatchObject({amount:1});
+    expect(r.entries["grant:2026-07:seniority"]).toMatchObject({amount:1});
+    expect(r.entries["grant:2026-01:seniority"]).toBeUndefined();
+  });
+  it("uses the actual return day after inclusive long unpaid leave",()=>{
+    const {config}=setup({longUnpaidExcluded:true,longUnpaidLeaveCutoff:15,longUnpaidReturnCutoff:15});
+    const grant=(to:string)=>monthlyPolicyGrant(config,person({leaves:[{from:"2026-02-01",to,date:"2026-02-01",units:1,paid:false,deductsBalance:false,maternity:false,code:"KL"}]}),"2026-03","2026-03-31");
+    expect(grant("2026-03-13").annual).toBe(1);
+    expect(grant("2026-03-14").annual).toBe(0);
+  });
   it("uses complete years, relative milestones, and conserves a yearly fractional seniority award", () => {
     const { p, config } = setup({
       seniorityEnabled: true,

@@ -12,6 +12,8 @@ export class AttendanceReportQueryDto {
   @ApiPropertyOptional({ example: "2026-12-01" }) @IsOptional() @Matches(DATE) from?: string;
   @ApiPropertyOptional({ example: "2026-12-10" }) @IsOptional() @Matches(DATE) to?: string;
   @ApiPropertyOptional({ example: "2026-12", description: "Month of the monthly overtime report." }) @IsOptional() @Matches(MONTH) month?: string;
+  @ApiPropertyOptional() @IsOptional() @Matches(/^(month|quarter|year)$/) viewBy?: "month" | "quarter" | "year";
+  @ApiPropertyOptional() @IsOptional() @Matches(/^[A-Za-z0-9_-]{1,100}(,[A-Za-z0-9_-]{1,100}){0,99}$/) departmentIds?: string;
   @ApiPropertyOptional() @IsOptional() @Matches(ID) departmentId?: string;
   @ApiPropertyOptional({ description: "Attendance template whose people the report shows (Xem theo)." }) @IsOptional() @Matches(ID) templateId?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(200) q?: string;

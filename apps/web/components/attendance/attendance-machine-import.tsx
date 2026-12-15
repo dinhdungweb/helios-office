@@ -25,15 +25,22 @@ export function AttendanceMachineImport() {
     try {
       const started=await startDeviceImportAction(new FormData(e.currentTarget),mapping,Number(from),to?Number(to):undefined);if(!started.ok)throw new Error(started.error);
       const checked=await poll(started.data.id,"validating");
-      if(checked.status!=="validated"){setIssues(checked.errors);throw new Error(checked.error??"Không nhập được file. Kiểm tra các hàng có lỗi.");}
-      const committed=await commitImportAction(checked.id,false);if(!committed.ok)throw new Error(committed.error);
-      const result=await poll(checked.id,"committing");if(result.status!=="committed")throw new Error(result.error??"Không cập nhật được máy chấm công.");
-      router.push("/user/attendance/devices");router.refresh();
+      if(checked.status==="failed")throw new Error(checked.error??"Không thể đọc tệp.");
+      if(checked.validRows>0){
+        const committed=await commitImportAction(checked.id,true);
+        if(!committed.ok)throw new Error(committed.error);
+        const result=await poll(checked.id,"committing");
+        if(result.status!=="committed")throw new Error(result.error??"Không cập nhật được máy chấm công.");
+      }else if(!checked.totalRows){
+        setIssues(checked.errors);throw new Error("Không có dòng dữ liệu hợp lệ.");
+      }
+      router.push(`/user/attendance/devices/import?job=${checked.id}`);
     } catch(e){if(active.current)setError(e instanceof Error?e.message:"Không nhập được file.");} finally{if(active.current)setBusy(false);}
   };
   return <form className={styles.importPage} onSubmit={submit}>
     <div className={styles.importContent}>
       <p className={styles.importNote}>Chú ý: Chọn các trường dữ liệu tương ứng từ file excel bạn có để thực hiện import hàng loạt</p>
+      <p>Chỉ tạo máy mới. Các dòng hợp lệ sẽ được nhập, dòng lỗi hoặc trùng mã sẽ được bỏ qua.</p>
       <div className={styles.importFields}>
         <label className={styles.importFile}><span>{file||"Đính kèm file excel .xlsx"}</span><UploadSimple size={19}/><input type="file" name="file" aria-label="Đính kèm file excel .xlsx" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required disabled={busy} onChange={e=>setFile(e.target.files?.[0]?.name??"")}/></label>
         <p className={styles.importTemplate}>Bạn có thể tải file mẫu <button type="button" onClick={template} disabled={busy}>Tại đây</button></p>

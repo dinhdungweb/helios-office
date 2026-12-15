@@ -25,7 +25,7 @@ export function LeaveReportImport() {
     { field: "date", column: "F" },
   ]);
   const [from, setFrom] = useState("2"),
-    [to, setTo] = useState("4"),
+    [to, setTo] = useState("2"),
     [file, setFile] = useState(""),
     [error, setError] = useState(""),
     [issues, setIssues] = useState<ImportJobView["errors"]>([]),

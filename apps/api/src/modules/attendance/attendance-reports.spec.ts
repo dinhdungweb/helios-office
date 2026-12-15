@@ -1,6 +1,6 @@
 import {
   absenceReport, attendanceReportOf, canOpenReport, departmentHoursReport, leaveReport, overtimeActualReport, overtimeRequestReport,
-  overtimeTotalReport, punctualityReport, summaryReport, workTimeReport, type DaySource, type ReportPerson
+  overtimePeriodReport, overtimeTotalReport, punctualityReport, summaryReport, workTimeReport, type DaySource, type ReportPerson
 } from "./attendance-reports";
 
 const sales = { id: "d-sales", name: "Kinh doanh" };
@@ -74,6 +74,28 @@ describe("attendance reports (AT-39)", () => {
     expect(row.group).toBe("Kinh doanh");
     expect(row.cells).toMatchObject({ dayOff: 4, weekday: 1, holiday: null, leave: 2, overtime: 7, scheduled: 8 });
     expect(result.rows.map((item) => item.group)).toEqual(["Kinh doanh", "Kinh doanh", "Nhân sự"]);
+  });
+
+  it("AT-39 includes overtime in worked hours and keeps annual totals separate from quarter groups", () => {
+    const monthly = [4, 40, 40, 40, 40, 42].map((hours, index) => day({
+      date: "2026-" + String(index + 7).padStart(2, "0") + "-01",
+      workedMinutes: index === 5 ? 480 : 0, overtimeMinutes: hours * 60
+    }));
+    const requests = [{ employeeId: "a", compensatory: false, ranges: monthly.map(d => ({
+      date: d.date, minutes: d.overtimeMinutes, fromTime: "17:00", toTime: "21:00", kind: "weekday" as const
+    })) }];
+    const year = overtimePeriodReport(people, monthly, requests, "2026-01-01", "2026-12-31");
+    expect(year.columns).toHaveLength(94);
+    expect(year.rows[0].cells).toMatchObject({ "2026-12:worked": 50, "2026-12:overtime": 42, "2026:worked": 214, "2026:overtime": 206 });
+    const quarter = overtimePeriodReport(people, monthly, requests, "2026-10-01", "2026-12-31");
+    expect(quarter.columns).toHaveLength(24);
+    expect(quarter.rows[0].cells).not.toHaveProperty("2026:worked");
+  });
+
+  it("AT-39 never presents incomplete fines as a total or drops a known zero", () => {
+    const both = day({ lateMinutes: 10, earlyMinutes: 3, lateFine: 20000, earlyFine: 0 });
+    expect(summaryReport(people, [both]).rows[0].cells).toMatchObject({ lateFine: 20000, earlyFine: 0 });
+    expect(summaryReport(people, [both, day({ date: "2026-12-02", lateMinutes: 5 })]).rows[0].cells).toMatchObject({ lateFine: null, earlyFine: 0 });
   });
 
   it("measures overtime actually worked inside the approved window, past midnight included", () => {

@@ -8,10 +8,10 @@ import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
 import { getOrgFilterOptions } from "@/lib/contract-form-options";
 import type { TabFilterConfig } from "@/components/attendance/attendance-tab-form";
 
-export default async function AutomaticAttendancePage({ searchParams }: { searchParams: Promise<{ q?: string; from?: string; to?: string; page?: string; new?:string; departmentId?:string; jobTitleId?:string; match?:string;sort?:string;order?:string;hide?:string;ctab?:string;filter?:string }> }) {
+export default async function AutomaticAttendancePage({ searchParams }: { searchParams: Promise<{ q?: string; criteria?:string; from?: string; to?: string; page?: string; new?:string; departmentId?:string; jobTitleId?:string; match?:string;sort?:string;order?:string;hide?:string;ctab?:string;filter?:string }> }) {
   const params = await searchParams;
   const sort=["code","fullName","startDate","endDate","department","position","jobTitle"].includes(params.sort??"")?params.sort:undefined;
-  const query = {sort,order:params.order==="desc"?"desc" as const:"asc" as const, initialCreate:params.new==="1", departmentId:params.departmentId, jobTitleId:params.jobTitleId, match:params.match==="or"?"or" as const:"and" as const, q: params.q, ctab: params.ctab||undefined, filter: params.ctab ? params.filter||undefined : undefined, from: params.from, to: params.to, page: Math.max(1, Math.floor(Number(params.page) || 1)) };
+  const query = {criteria:params.criteria,sort,order:params.order==="desc"?"desc" as const:"asc" as const, initialCreate:params.new==="1", departmentId:params.departmentId, jobTitleId:params.jobTitleId, match:params.match==="or"?"or" as const:"and" as const, q: params.q, ctab: params.ctab||undefined, filter: params.ctab ? params.filter||undefined : undefined, from: params.from, to: params.to, page: Math.max(1, Math.floor(Number(params.page) || 1)) };
   const user = await getCurrentSessionUserOrSignOut();
   const canManage = user?.account?.adminRole === "system_admin" || Boolean(user?.account?.effectivePermissionKeys?.includes("permission.attendance-timesheets.manage"));
   const [data, options, org] = await Promise.all([listAutomaticAttendance(query), canManage ? automaticAttendanceOptions() : Promise.resolve(null), getOrgFilterOptions()]);
@@ -24,7 +24,7 @@ export default async function AutomaticAttendancePage({ searchParams }: { search
     { field: "positionIds", label: "Vị trí", kind: "set", options: org.positions },
     { field: "jobTitleName", label: "Chức danh", kind: "text" }
   ] };
-  return <UserFrame activeModule="attendance" sidebarItem="timesheet" title="Danh sách nhân sự được tự động chấm công" search={<AutomaticAttendanceSearch key={JSON.stringify({query,hide:params.hide})} query={query} people={options?.ok?options.data:[]} canManage={canManage} hide={params.hide}/> }>
+  return <UserFrame activeModule="attendance" sidebarItem="timesheet" title="Danh sách nhân sự được tự động chấm công" search={<AutomaticAttendanceSearch key={JSON.stringify({query,hide:params.hide})} query={query} config={filterConfig} hide={params.hide}/> }>
     {data.ok && (!options || options.ok) ? <AutomaticAttendanceBoard key={JSON.stringify(query)} data={data.data} people={options?.ok ? options.data : []} canManage={canManage} query={query} filterConfig={filterConfig} /> :
       <main className={styles.page}><StateBlock tone="error" title={!data.ok ? data.error : options && !options.ok ? options.error : "Không tải được dữ liệu"} /></main>}
   </UserFrame>;

@@ -1,0 +1,43 @@
+.grid {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 850px;
+  background: var(--color-surface-muted);
+  font-size: 14px;
+  color: var(--color-text-primary);
+}
+.grid th,
+.grid td {
+  padding: 6px 14px;
+  text-align: left;
+  border: 1px solid var(--color-border-subtle);
+  height: 35px;
+  white-space: nowrap;
+}
+.grid th {
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  height: 40px;
+}
+.grid tfoot td {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+.grid a:hover {
+  text-decoration: underline;
+}
+.failed {
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+  color: var(--color-danger, firebrick);
+  font: inherit;
+  padding: 0;
+}
+.messages {
+  white-space: normal;
+  width: min(380px, 55vw);
+}
+.messages p {
+  margin: 6px 0;
+}

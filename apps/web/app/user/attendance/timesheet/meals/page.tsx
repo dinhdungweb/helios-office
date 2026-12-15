@@ -30,42 +30,23 @@ export default async function MealAttendancePage({searchParams}:{searchParams:Pr
   const ctab=params.ctab??"",filter=ctab?params.filter??"":"";
   const [templates,filterOptions]=await Promise.all([listAttendanceTemplates("active",params.templateSearch??"",1),getOrgFilterOptions()]);
   const selected=params.template??"";
-  const templateResult=selected?await getAttendanceTemplateReport(selected,month,page,q,filter):null;
-  const company=!selected?await getTimesheetData({month,page,q,filter}):null;
-  let dates:string[]=[],rows:MealRow[]=[],pageCount=1,total=0,from="",to="",today="",error="",template:TemplateReport["template"]|undefined;
-  if(templateResult?.ok){
-    const data=templateResult.data;template=data.template;dates=data.dates;today=data.today;pageCount=data.pageCount;total=data.total;from=data.from;to=data.to;
-    rows=data.items.map(row=>{
-      const cells=row.cells.map(cell=>{
-        const c=cell.mealCount;
-        const shown=!!c&&(mode==="shift"?c.planned>0:mode==="overtime"?c.overtime>0:c.planned>0||c.overtime>0);
-        const count=!c?0:mode==="shift"?c.shift:mode==="overtime"?c.overtime:c.shift+c.overtime;
-        return {date:cell.date,shown,count,value:cell.meal?.[mode]??null,absent:!!c?.absent,issue:cell.meal?.issue};
-      });
-      return {id:row.employee.id+(row.segment?.from??""),code:row.employee.code,name:row.employee.fullName+(row.segment?` (${row.segment.from} – ${row.segment.to})`:""),department:row.employee.department.name,position:row.employee.position?.name??"--",cells,count:cells.reduce((s,c)=>s+(c.shown?c.count:0),0),standardUnits:row.aggregates?.standardUnits??null,total:row.mealTotals?row.mealTotals[mode]:cells.some(c=>c.issue&&c.value===null)?null:round(cells.reduce((s,c)=>s+(c.value??0),0))};
-    });
-  }else if(templateResult&&!templateResult.ok)error=templateResult.error;
-  else if(company?.source==="api"){
-    const sheet=company.sheet;dates=sheet.dates.map(x=>x.date);today=sheet.today;from=sheet.from;to=sheet.to;pageCount=sheet.pageCount;total=sheet.total;
-    // Company board has no CAL_MEALDAY formula, so công ăn is 0; the worked-shift count still follows the day.
-    rows=sheet.items.map(row=>{
-      const cells=row.cells.map(cell=>{
-        const recorded=!!cell.id&&cell.date<=sheet.today,planned=recorded&&cell.shiftCode?cell.shiftCode.split(" + ").length:0,overtime=recorded&&(cell.overtimeMinutes??0)>0?1:0;
-        const shift=planned&&cell.workedMinutes>0?planned:0;
-        const shown=mode==="shift"?planned>0:mode==="overtime"?overtime>0:planned>0||overtime>0;
-        return {date:cell.date,shown,count:mode==="shift"?shift:mode==="overtime"?overtime:shift+overtime,value:shown?0:null,absent:cell.status==="absent"};
-      });
-      return {id:row.employee.id,code:row.employee.code,name:row.employee.fullName,department:row.employee.department.name,position:row.employee.position?.name??"--",standardUnits:row.totals.standardUnits,cells,count:cells.reduce((s,c)=>s+(c.shown?c.count:0),0),total:0};
-    });
-  }else if(company)error=company.error;
+  const {templateResult,company,dates,rows,pageCount,total,from,to,today,error,template}=await loadMealPage(selected,month,page,q,filter,mode);
+  async function loadAction(exportMode:Mode, exportPage:number){
+    "use server";
+    if(!["total","shift","overtime"].includes(exportMode)||!Number.isSafeInteger(exportPage)||exportPage<1) throw new Error("Invalid meal export request");
+    const data=await loadMealPage(selected,month,exportPage,q,filter,exportMode);
+    if(data.error)throw new Error(data.error);
+    return {dates:data.dates,pageCount:data.pageCount,total:data.total,rows:data.rows.map(row=>[
+      row.code,row.name,row.position==="--"?null:row.position,row.department||null,
+      ...row.cells.map(cell=>cell.shown?mealReportValue(exportMode,cell.count,cell.value):null),
+      mealReportValue(exportMode,row.count,row.total),row.standardUnits
+    ])};
+  }
   const progress=(templateResult?.ok?templateResult.data.progress:company?.source==="api"?company.sheet.progress:null)??100;
   const url=(p:number,m:Mode=mode,keepTab=true)=>`/user/attendance/timesheet/meals?month=${month}&template=${encodeURIComponent(selected)}&mode=${m}&q=${encodeURIComponent(q)}&page=${p}${keepTab&&ctab?`&ctab=${encodeURIComponent(ctab)}&filter=${encodeURIComponent(filter)}`:""}` as const;
-  const limit=templateResult?.ok?templateResult.data.limit:company?.source==="api"?company.sheet.limit:50;
-  const headers=["STT","Mã NV","Họ và tên","Phòng ban","Vị trí",...dates,"Tổng","Công chuẩn"];
-  const exported=rows.map((row,index)=>[(page-1)*limit+index+1,row.code,row.name,row.department,row.position,...row.cells.map(cell=>!cell.shown?"":mealReportValue(mode,cell.count,cell.value)),mealReportValue(mode,row.count,row.total),row.standardUnits]);
   return <UserFrame activeModule="attendance" sidebarItem="timesheet" title={<span className={heading.heading}>{`Bảng chấm công ăn ${from ? `từ ${from.split("-").reverse().join("/")} đến ${to.split("-").reverse().join("/")}` : ""}`}{!error?<small>Tiến trình tính công: {progress}%</small>:null}</span>} search={<AttendancePageSearch q={q} hidden={{month,template:selected,mode,...(ctab?{ctab,filter}:{})}}/>}><main className={styles.page}>
     <div className={`${styles.tabBar} ${styles.mealTabs}`}><AttendanceTabBar storageKey="meals" title="Bảng chấm công ăn" active={ctab||mode} filterConfig={{defaults:["departmentIds","positionIds"],fields:[{field:"departmentIds",label:"Phòng ban",kind:"set",options:filterOptions.departments,placeholder:"Chọn phòng ban"},{field:"positionIds",label:"Vị trí",kind:"set",options:filterOptions.positions},{field:"jobTitleIds",label:"Chức vụ",kind:"set",options:filterOptions.jobTitles}]}} tabs={([["shift","Công ăn theo ca"],["overtime","Công ăn làm thêm"],["total","Công ăn tổng hợp"]] as const).map(([id,label])=>({key:id,label,href:url(1,id,false) as Route}))}/>
-    <div className={styles.reportTools}><MealReportControls ctab={ctab} filter={filter} month={month} mode={mode} selected={selected} q={q} templateSearch={params.templateSearch??""} options={[...(templates.ok?templates.data.items:[]),...(template&&(!templates.ok||!templates.data.items.some(t=>t.id===template!.id))?[template]:[])]}/>{!error&&<MealReportExport compact rows={exported} headers={headers} fileName={`cong-an-${month}-${mode}.xlsx`}/>}<Link href="/user/attendance/settings/timekeeping" className={styles.toolButton}><GearSix size={16} aria-hidden="true"/>Cài đặt</Link></div></div>
+    <div className={styles.reportTools}><MealReportControls ctab={ctab} filter={filter} month={month} mode={mode} selected={selected} q={q} templateSearch={params.templateSearch??""} options={[...(templates.ok?templates.data.items:[]),...(template&&(!templates.ok||!templates.data.items.some(t=>t.id===template!.id))?[template]:[])]}/>{!error&&<MealReportExport month={month} loadAction={loadAction}/>}<Link href="/user/attendance/settings/timekeeping" className={styles.toolButton}><GearSix size={16} aria-hidden="true"/>Cài đặt</Link></div></div>
     {rows.length>0&&<div className={styles.pagination}><span>Hiển thị {rows.length?((page-1)*(templateResult?.ok?templateResult.data.limit:company?.source==="api"?company.sheet.limit:50)+1):0} – {rows.length?((page-1)*(templateResult?.ok?templateResult.data.limit:company?.source==="api"?company.sheet.limit:50)+rows.length):0} / {total} bản ghi</span>{pageCount>1&&<>{page>1&&<Link href={url(page-1)}>‹</Link>}<span>Trang {page}/{pageCount}</span>{page<pageCount&&<Link href={url(page+1)}>›</Link>}</>}</div>}
     {error?<StateBlock tone="error" title={error}/>:!rows.length?<StateBlock tone="empty" title="Không tìm thấy kết quả nào"/>:<><div className={`${styles.tableWrap} ${styles.mealTableWrap}`}><table className={`${styles.table} ${styles.mealTable}`}><thead><tr><th rowSpan={2}>STT</th><th rowSpan={2}>Mã NV</th><th rowSpan={2}>Họ và tên</th><th rowSpan={2}>Phòng ban</th><th rowSpan={2}>Vị trí</th>{dates.map(date=><th className={`${styles.numeric} ${[0,6].includes(new Date(date).getUTCDay())?styles.weekend:""}`} key={date}>{weekDay(date)}</th>)}<th rowSpan={2}>Tổng</th><th rowSpan={2}>Công chuẩn</th></tr><tr>{dates.map(date=><th className={`${styles.numeric} ${[0,6].includes(new Date(date).getUTCDay())?styles.weekend:""}`} key={date}>{date.slice(8)}</th>)}</tr></thead><tbody>
     <tr><td></td><td></td><td></td><td></td><th title="Tổng các nhân sự trên trang hiện tại">Tổng công ăn theo ngày{pageCount>1?" (trang này)":""}</th>{dates.map((date,i)=>{const values=rows.map(r=>r.cells[i]).filter(c=>c?.shown);const past=date<=today;return <td key={date} className={styles.numeric}>{past?<MealPair mode={mode} count={values.reduce((s,c)=>s+c.count,0)} value={values.some(c=>c.issue&&c.value===null)?null:round(values.reduce((s,c)=>s+(c.value??0),0))}/>:""}</td>;})}<td className={styles.numeric}><MealPair mode={mode} count={rows.reduce((s,r)=>s+r.count,0)} value={rows.some(r=>r.total===null)?null:round(rows.reduce((s,r)=>s+(r.total??0),0))}/></td><td/></tr>
@@ -78,4 +59,38 @@ export default async function MealAttendancePage({searchParams}:{searchParams:Pr
 function MealPair({mode,count,value,absent=false}:{mode:Mode;count:number;value:number|null;absent?:boolean}){
   if(mealReportValue(mode,count,value)===0)return <span className={styles.mealPair}>0</span>;
   return <span className={`${styles.mealPair}${absent?` ${styles.mealAbsent}`:""}`}>{count}<span className={styles.mealDivider}>|</span>{value===null?"—":value}</span>;
+}
+
+async function loadMealPage(selected:string,month:string,page:number,q:string,filter:string,mode:Mode){
+  const templateResult=selected?await getAttendanceTemplateReport(selected,month,page,q,filter):null;
+  const company=!selected?await getTimesheetData({month,page,q,filter}):null;
+  let dates:string[]=[],rows:MealRow[]=[],pageCount=1,total=0,from="",to="",today="",error="",template:TemplateReport["template"]|undefined;
+  if(templateResult?.ok){
+    const data=templateResult.data;template=data.template;dates=data.dates;today=data.today;pageCount=data.pageCount;total=data.total;from=data.from;to=data.to;
+    rows=data.items.map(row=>{
+      const cells=row.cells.map(cell=>{
+        const c=cell.mealCount;
+        // A scheduled day without overtime shows 0. Overtime without a shift
+        // is blank unless a meal formula produces a value or an error.
+        const shown=!!c&&(c.planned>0||(mode!=="shift"&&c.overtime>0&&cell.meal?.overtime!==0));
+        const count=!c?0:mode==="shift"?c.shift:mode==="overtime"?c.overtime:c.shift+c.overtime;
+        return {date:cell.date,shown,count,value:cell.meal?.[mode]??null,absent:!!c?.absent,issue:cell.meal?.issue};
+      });
+      return {id:row.employee.id+(row.segment?.from??""),code:row.employee.code,name:row.employee.fullName,department:row.employee.department.name,position:row.employee.position?.name??"--",cells,count:cells.reduce((s,c)=>s+(c.shown?c.count:0),0),standardUnits:row.aggregates?.standardUnits??null,total:row.mealTotals?row.mealTotals[mode]:cells.some(c=>c.issue&&c.value===null)?null:round(cells.reduce((s,c)=>s+(c.value??0),0))};
+    });
+  }else if(templateResult&&!templateResult.ok)error=templateResult.error;
+  else if(company?.source==="api"){
+    const sheet=company.sheet;dates=sheet.dates.map(x=>x.date);today=sheet.today;from=sheet.from;to=sheet.to;pageCount=sheet.pageCount;total=sheet.total;
+    // Company board has no CAL_MEALDAY formula, so công ăn is 0; the worked-shift count still follows the day.
+    rows=sheet.items.map(row=>{
+      const cells=row.cells.map(cell=>{
+        const recorded=!!cell.id&&cell.date<=sheet.today,planned=recorded&&cell.shiftCode?cell.shiftCode.split(" + ").length:0,overtime=recorded&&(cell.overtimeMinutes??0)>0?1:0;
+        const shift=planned&&cell.workedMinutes>0?planned:0;
+        const shown=planned>0;
+        return {date:cell.date,shown,count:mode==="shift"?shift:mode==="overtime"?overtime:shift+overtime,value:shown?0:null,absent:cell.status==="absent"};
+      });
+      return {id:row.employee.id,code:row.employee.code,name:row.employee.fullName,department:row.employee.department.name,position:row.employee.position?.name??"--",standardUnits:row.totals.standardUnits,cells,count:cells.reduce((s,c)=>s+(c.shown?c.count:0),0),total:0};
+    });
+  }else if(company)error=company.error;
+  return {templateResult,company,dates,rows,pageCount,total,from,to,today,error,template};
 }

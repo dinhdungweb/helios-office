@@ -1,3 +1,4 @@
+import {AttendanceTemplateService} from "./attendance-template.service";
 import {currentViewerGroups} from "./attendance-template-viewer-groups";
 import {attendanceTemplateViewerWhere,visibleAttendanceTemplates} from "./attendance-template-access";
 import {canReadTemplateHrFilters} from "./attendance-template-hr-filters";
@@ -19,11 +20,16 @@ import { AttendanceCalculationService } from "./attendance-calculation.service";
 import type { AttendanceReportQueryDto } from "./attendance-reports.dto";
 import {
   ATTENDANCE_REPORTS, absenceReport, attendanceReportOf, canOpenReport, departmentHoursReport, leaveReport, overtimeActualReport,
-  overtimeRequestReport, overtimeTotalReport, punctualityReport, summaryReport, workTimeReport,
+  overtimeRequestReport, overtimePeriodReport, punctualityReport, summaryReport, workTimeReport,
   type AttendanceReportKey, type DaySource, type OvertimeSource, type ReportPerson, type ReportRow
 } from "./attendance-reports";
 import { addDays, localDate, zonedInstant } from "./engine/zoned-time";
 
+export function convertedOvertimeMinutes(row:{overtimeMinutes:number;otNormalDayMinutes:number;otNormalNightMinutes:number;otRestDayMinutes:number;otRestNightMinutes:number;otHolidayDayMinutes:number;otHolidayNightMinutes:number},rates:{overtimeWeekdayPercent:number;overtimeRestDayPercent:number;overtimeHolidayPercent:number}){
+  const normal=row.otNormalDayMinutes+row.otNormalNightMinutes, rest=row.otRestDayMinutes+row.otRestNightMinutes, holiday=row.otHolidayDayMinutes+row.otHolidayNightMinutes;
+  if(normal+rest+holiday!==row.overtimeMinutes)return null;
+  return (normal*rates.overtimeWeekdayPercent+rest*rates.overtimeRestDayPercent+holiday*rates.overtimeHolidayPercent)/100;
+}
 const MAX_RANGE_DAYS = 366;
 const person = { id: true, code: true, fullName: true, department: { select: { id: true, name: true } }, position: { select: { name: true } } } satisfies Prisma.EmployeeSelect;
 // Reports listing people rather than events are paged by person.
@@ -31,6 +37,7 @@ const PAGED_BY_PERSON = new Set<AttendanceReportKey>(["work-time", "overtime-tot
 
 @Injectable()
 export class AttendanceReportsService {
+ @Optional() @Inject(AttendanceTemplateService) private readonly templates?:AttendanceTemplateService;
  @Optional() @Inject(EmployeeFieldsService) private readonly customFields?:EmployeeFieldsService;
   constructor(
     private readonly prisma: PrismaService,
@@ -81,6 +88,13 @@ export class AttendanceReportsService {
     const today = localDate(Date.now(), timeZone);
     if (monthly) {
       const month = query.month ?? today.slice(0, 7);
+      const year=month.slice(0,4);
+      if(query.viewBy==="year")return {from:year+"-01-01",to:year+"-12-31",month};
+      if(query.viewBy==="quarter"){
+        const first=Math.floor((Number(month.slice(5))-1)/3)*3+1;
+        const from=year+"-"+String(first).padStart(2,"0")+"-01";
+        return {from,to:new Date(Date.UTC(Number(year),first+2,0)).toISOString().slice(0,10),month};
+      }
       const from = `${month}-01`;
       return { from, to: addDays(`${addDays(from, 31).slice(0, 7)}-01`, -1), month };
     }
@@ -112,7 +126,7 @@ export class AttendanceReportsService {
     const where: Prisma.EmployeeWhereInput = { AND: [
       this.scopes.employeeWhere(scope),
       templateWhere,
-      query.departmentId ? { departmentId: query.departmentId } : {},
+      query.departmentIds?{departmentId:{in:query.departmentIds.split(",")}}:query.departmentId ? { departmentId: query.departmentId } : {},
       query.q ? { OR: [{ code: { contains: query.q, mode: "insensitive" } }, { fullName: { contains: query.q, mode: "insensitive" } }] } : {},
       { startDate: { lt: new Date(zonedInstant(addDays(to, 1), 0, timeZone)) } },
       { OR: [{ endDate: null }, { endDate: { gte: new Date(zonedInstant(from, 0, timeZone)) } }] }
@@ -131,20 +145,20 @@ export class AttendanceReportsService {
     ]) as [ReportPerson[], number];
 
     const [built, departmentPeople] = await Promise.all([
-      this.build(definition.key, people, from, to, month, timeZone),
+      this.build(definition.key, people, from, to, timeZone,user,query.templateId),
       this.prisma.employee.findMany({ where: this.scopes.employeeWhere(scope), select: { department: { select: { id: true, name: true } } }, distinct: ["departmentId"], orderBy: { department: { name: "asc" } } })
     ]);
     // Event reports are paged on their rows; people reports were paged in the query.
     const total = pagedByPerson ? totalPeople : built.rows.length;
     const rows: ReportRow[] = pagedByPerson ? built.rows : built.rows.slice((page - 1) * limit, page * limit);
     return {
-      key: definition.key, title: definition.title, heading: definition.heading, from, to, month,
+      key: definition.key, title: definition.title, heading:definition.key==="overtime-total"&&query.viewBy==="year"?"Báo cáo tổng số giờ làm thêm năm":definition.key==="overtime-total"&&query.viewBy==="quarter"?"Báo cáo tổng số giờ làm thêm quý":definition.heading, from, to, month,
       columns: built.columns, rows, total, page, limit, pageCount: Math.max(1, Math.ceil(total / limit)),
       departments: departmentPeople.flatMap((row) => (row.department ? [row.department] : []))
     };
   }
 
-  private async build(key: AttendanceReportKey, people: ReportPerson[], from: string, to: string, month: string, timeZone: string) {
+  private async build(key: AttendanceReportKey, people: ReportPerson[], from: string, to: string, timeZone: string,user:AuthenticatedUser,templateId?:string) {
     const ids = people.map((item) => item.id);
     switch (key) {
       case "leave": {
@@ -171,16 +185,16 @@ export class AttendanceReportsService {
         return overtimeRequestReport(people, await this.overtime(ids, `${to.slice(0, 4)}-01-01`, `${to.slice(0, 4)}-12-31`), from, to);
       case "late":
       case "early":
-        return punctualityReport(people, await this.days(ids, from, to, timeZone), key === "late" ? "lateMinutes" : "earlyMinutes");
+        return punctualityReport(people, await this.fineDays(ids,from,to,timeZone,user,templateId), key === "late" ? "lateMinutes" : "earlyMinutes");
       case "work-time":
         return workTimeReport(people, await this.days(ids, from, to, timeZone));
       case "department-hours":
         return departmentHoursReport(people, await this.days(ids, from, to, timeZone));
       case "summary":
-        return summaryReport(people, await this.days(ids, from, to, timeZone));
+        return summaryReport(people, await this.fineDays(ids,from,to,timeZone,user,templateId));
       case "overtime-total": {
         const [days, requests] = await Promise.all([this.days(ids, from, to, timeZone), this.overtime(ids, from, to)]);
-        return overtimeTotalReport(people, days, requests, month);
+        return overtimePeriodReport(people, days, requests, from,to);
       }
       case "overtime-actual": {
         const [requests, punches] = await Promise.all([this.overtime(ids, from, to), this.punches(ids, from, to, timeZone)]);
@@ -205,11 +219,40 @@ export class AttendanceReportsService {
     });
   }
 
+  private async fineDays(ids:string[],from:string,to:string,timeZone:string,user:AuthenticatedUser,templateId?:string){
+    const days=await this.days(ids,from,to,timeZone);
+    if(!templateId||!this.templates)return days;
+    const pending=new Map(days.filter(d=>d.lateMinutes||d.earlyMinutes).map(d=>[d.employeeId+":"+d.date,d]));
+    if(!pending.size)return days;
+    // Read only daily amounts exposed on the company board. A monthly penalty
+    // cannot be safely attributed to an individual late arrival.
+    for(const month of new Set([...pending.values()].map(d=>d.date.slice(0,7)))){
+      let page=1, pageCount=1;
+      while (page <= pageCount) {
+        const report=await this.templates.report(user,templateId,{month,page,limit:100});
+        for(const row of report.items)for(const cell of row.cells){
+          const day=pending.get(row.employee.id+":"+cell.date);
+          if(!day||!cell.result)continue;
+          const values:Record<string,unknown>=cell.formulaValues??{};
+          const late=values["DATES!CAL_FINE_LATE"];
+          const early=values["DATES!CAL_FINE_SOON"];
+          if(typeof late==="number")day.lateFine=late;
+          if(typeof early==="number")day.earlyFine=early;
+        }
+        pageCount = report.pageCount;
+        page++;
+      }
+    }
+    return days;
+  }
+
   private async days(ids: string[], from: string, to: string, timeZone: string): Promise<DaySource[]> {
     const time = new Intl.DateTimeFormat("vi-VN", { timeZone, hour: "2-digit", minute: "2-digit", hour12: false });
+    const rates=await this.calculation.getPolicy();
     const rows = await this.prisma.attendanceDay.findMany({
       where: { employeeId: { in: ids }, workDate: { gte: new Date(from), lte: new Date(to) } },
-      select: { employeeId: true, workDate: true, checkIn: true, checkOut: true, scheduledStart: true, scheduledEnd: true, workedMinutes: true, overtimeMinutes: true, lateMinutes: true, earlyMinutes: true,
+      select: { employeeId: true, workDate: true, checkIn: true, checkOut: true, scheduledStart: true, scheduledEnd: true, workedMinutes: true, overtimeMinutes: true,
+        otNormalDayMinutes:true,otNormalNightMinutes:true,otRestDayMinutes:true,otRestNightMinutes:true,otHolidayDayMinutes:true,otHolidayNightMinutes:true, lateMinutes: true, earlyMinutes: true,
         shift: { select: { code: true, name: true, requiredMinutes: true } } }
     });
     return rows.map((row) => ({
@@ -218,6 +261,7 @@ export class AttendanceReportsService {
       shift: row.shift ? `${row.shift.code} - ${row.shift.name}` : null,
       checkIn: row.checkIn ? time.format(row.checkIn) : null,
       checkOut: row.checkOut ? time.format(row.checkOut) : null,
+      convertedMinutes: convertedOvertimeMinutes(row,rates),
       workedMinutes: row.workedMinutes, overtimeMinutes: row.overtimeMinutes, lateMinutes: row.lateMinutes, earlyMinutes: row.earlyMinutes,
       scheduledMinutes: row.shift?.requiredMinutes ?? (row.scheduledStart && row.scheduledEnd ? Math.max(0, Math.round((row.scheduledEnd.getTime() - row.scheduledStart.getTime()) / 60_000)) : 0)
     }));

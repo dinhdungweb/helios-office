@@ -1,3 +1,4 @@
+import { MachineBookmarks } from "../attendance/machine-bookmarks";
 import {
   BookmarkSimple,
   ChatCircle,
@@ -145,9 +146,9 @@ function UserTopbar({
       ) : null)}
 
       <nav className="user-top-actions" aria-label="Truy cập nhanh">
-        <button className="icon-button" type="button" aria-label="Bài đã lưu">
+        {activeModule==="attendance"?<MachineBookmarks/>:<button className="icon-button" type="button" aria-label="Bài đã lưu">
           <BookmarkSimple size={18} weight="duotone" aria-hidden="true" />
-        </button>
+        </button>}
         <a
           className={activeModule === "home" ? "icon-button desktop-only-action is-active" : "icon-button desktop-only-action"}
           href="/user"

@@ -44,6 +44,16 @@ test("AT-39 monthly overtime numbers employees independently of their group head
   assert.deepEqual(reportGrid("work-time", [], rows).rows, rows);
 });
 
+test("AT-39 waits for complete departments and totals in whole minutes", () => {
+  const rows = [0.17, 0.17, 0.17, 2].map((worked,i) => ({id:String(i), group:i<3?"A":"B", cells:{worked}}));
+  const columns = [{key:"worked",label:"Giờ",group:"Tháng 12"}];
+  assert.equal(reportGrid("overtime-total",columns,rows.slice(0,2),0,false).rows[0].cells.worked,undefined);
+  const grid = reportGrid("overtime-total",columns,rows,0,false);
+  assert.equal(grid.rows[0].cells.worked,0.5);
+  assert.equal(grid.rows[4].cells.worked,undefined);
+  assert.equal(reportGrid("overtime-total",columns,rows).rows[4].cells.worked,2);
+});
+
 test("AT-39 rejects partial, overlapping, shifted or changed report batches", () => {
   const first = { total: 3, columns: [{key: "code", label: "Mã"}] };
   const loaded = [{id: "1"}, {id: "2"}];
