@@ -1,3 +1,4 @@
+import {componentCode} from "../salary-profiles/salary-profiles.service";
 import {ConfigService} from "@nestjs/config";
 import {PiiCipherService} from "../../common/pii/pii-cipher.service";
 import {RECORD_PII_FIELDS} from "../employee-records/employee-records.service";
@@ -119,7 +120,7 @@ it("queries only the position salary component from the current period and disti
  expect(origins.mock.calls[0][0].sql).toContain("IS DISTINCT FROM 'import'");
  origins.mockResolvedValue([{entityId:"empty"}]);
  expect((await read(["positionSalary"])).get("empty")).toEqual({positionSalary:[""]});
- expect(findMany.mock.calls[0][0].select.lines).toEqual({where:{component:{kind:"salary",code:{in:["POSITION_SALARY","SALARY_REAL"],mode:"insensitive"}}},select:{amount:true,component:{select:{code:true}}}});
+ expect(findMany.mock.calls[0][0].select.lines).toEqual({where:{component:{kind:"salary",code:{in:["POSITION_SALARY","SALARY_REAL","LUONG_VI_TRI"],mode:"insensitive"}}},select:{amount:true,component:{select:{code:true}}}});
 });
 
 it("matches the Trial 575 boundary matrix without assigning a negative salary",()=>{
@@ -193,7 +194,7 @@ it("replays Trial 580 for an employee with positive gross and P1 but no roster s
   Object.assign(prisma,{salaryProfile:{findMany},$queryRaw:async()=>[]});
   const facts=await read(["positionSalary"],["self"]);
   expect(findMany.mock.calls[0][0].select.lines.where.component).toEqual({
-    kind:"salary",code:{in:["POSITION_SALARY","SALARY_REAL"],mode:"insensitive"}
+    kind:"salary",code:{in:["POSITION_SALARY","SALARY_REAL","LUONG_VI_TRI"],mode:"insensitive"}
   });
   const spec=employeeFieldFilterSpecs(employeeBuiltinFilterDefinitions()).find(f=>f.ref==="builtin:positionSalary")!;
   const matches=(operator:string,...ids:string[])=>matchEmployeeFieldFilter(
@@ -203,4 +204,32 @@ it("replays Trial 580 for an employee with positive gross and P1 but no roster s
   expect(matches("lt","0")).toBe(true);
   expect(matches("between","1","7302443")).toBe(false);
   expect(matches("between","-1","0")).toBe(true);
+});
+
+it("finds the catalog-created Lương vị trí and never sums it with an existing import",async()=>{
+  const {prisma,pii,read}=fixture();
+  const code=componentCode("Lương vị trí");
+  const line=(code:string,amount:number)=>({component:{code},amount:pii.encryptAmount(amount,{table:"SalaryProfileLine",column:"amount"})});
+  const rows=[
+    [line(code,1820164)],
+    [line(code,0)],
+    [line(code,1820164),line("salary_real",1316100)],
+    [line(code,1820164),line("salary_real",1316100),line("position_salary",0)]
+  ].map((lines,i)=>({employeeId:String(i),effectiveFrom:new Date("2026-12-15"),lines}));
+  prisma.employee.findMany.mockResolvedValue(rows.map(({employeeId:id})=>({id})));
+  const findMany=jest.fn().mockResolvedValue(rows);
+  Object.assign(prisma,{salaryProfile:{findMany}});
+  const values=await read(["positionSalary"]);
+  expect(findMany.mock.calls[0][0].select.lines.where.component.code.in).toContain(code.toUpperCase());
+  expect(rows.map(r=>values.get(r.employeeId)?.positionSalary)).toEqual([["1820164"],["0"],["1316100"],["0"]]);
+  const spec=employeeFieldFilterSpecs(employeeBuiltinFilterDefinitions()).find(f=>f.ref==="builtin:positionSalary")!;
+  for(const [operator,args,expected] of [
+    ["eq",["1820164"],[0]],["gt",["0"],[0,2]],["gte",["1820164"],[0]],
+    ["lt",["0"],[]],["lte",["0"],[1,3]],["neq",["1820164"],[1,2,3]],
+    ["between",["1820163","1820165"],[0]],["empty",[],[]]
+  ] as const){
+    const matched=rows.flatMap(({employeeId},i)=>matchEmployeeFieldFilter(
+      {field:"customField",operator,ids:[spec.ref,...args]},spec,values.get(employeeId)?.positionSalary??[],"2026-12-15")?[i]:[]);
+    expect(matched).toEqual(expected);
+  }
 });
