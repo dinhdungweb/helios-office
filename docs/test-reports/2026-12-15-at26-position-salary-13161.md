@@ -49,3 +49,19 @@ Trên bản cuối, xác nhận lại 16 tập ID và chạy thêm 10 phép cho 
 | cb 1.820.164 | 1.820.164 | 1 | 1 |
 | cb 4.151.223, P1 3.151.219 và luong_vi_tri 123.123 | 4.151.223 | 1 | 1 |
 | cb 0 và position_salary 1.010.111 | 0 | 1 | 0 |
+
+## Nghiệm thu Chrome trên Helios QA
+
+Cùng hồ sơ HELIOSOFFICIAL, mở form AttendanceTemplateBoard bằng Next với server actions của web và API QA riêng. Phiên thử dùng danh tính mô phỏng. Có 100 điều kiện. Lọc bằng 1.820.164 trả về hai người từ hai nguồn cb và luong_vi_tri. Giới hạn theo Mã NS của từng hồ sơ để kiểm tra từng kết quả.
+
+- NB khớp khi bằng, lớn hơn hoặc bằng, nhỏ hơn hoặc bằng 1.820.164, lớn hơn 0 và trong khoảng 1.820.163 đến 1.820.165. Không khớp khi khác 1.820.164, nhỏ hơn 0 hoặc để trống. Đã kiểm tra cả tám toán tử.
+- QA_AT2627_1512_XM khớp 4.151.223, không khớp P1 3.151.219. Chuyển sang Công thức chấm công rồi quay lại vẫn còn bộ lọc và giá trị.
+- ZERO_GROSS chỉ khớp bằng 0 trong ba phép bằng 0, lớn hơn 0 và để trống.
+
+Build web thành công. 25 kiểm thử triển khai đạt, tổng cộng 2.031 kiểm thử tự động đạt. Đã dừng dịch vụ QA riêng sau kiểm tra.
+
+## Hậu kiểm phát hành
+
+Đầu main là 8f6e80e791c474ddc8169cafb6863e0fbb271cd2. Ghi nhận một lần 502 tại /login lúc 12h14m08. Lúc 12h14m39 web đã chuyển từ YxUtzMqVCvICMK9020nkJ sang XzCPw6VsDVxy68O6CcJ1B. Ba lượt liên tiếp thấy cùng bản mới, database, redis và worker hoạt động, heartbeat tăng. Trang đăng nhập và health trả 200. Bốn API danh sách chia sẻ, mẫu bảng công, tùy chọn và từ khóa trả 401 khi chưa đăng nhập. Kiểm tra từ bên ngoài, chưa đọc trực tiếp SHA của các container trên VPS.
+
+Chrome HELIOSOFFICIAL chuyển về đăng nhập khi mở danh sách bảng công sau phát hành. Chưa thử lại form trong phiên production có quyền. Không ghi dữ liệu QA lên production.

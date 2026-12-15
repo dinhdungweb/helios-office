@@ -1,3 +1,7 @@
+## 15/12/2026 — AT-26, phát hành 8f6e80e
+
+[Đối chiếu và hậu kiểm](test-reports/2026-12-15-at26-position-salary-13161.md). Chrome QA đạt cả 8 toán tử. Production đổi bản web lúc 12h14, ghi nhận một lần 502 rồi ba lượt kiểm tra dịch vụ đạt. Cần đăng nhập lại HELIOSOFFICIAL để hậu kiểm form trên production. Chỉ tạo nháp với mã thử và Lương vị trí rồi hủy. Không cần tạo lại hồ sơ Trial hoặc đẩy lại mã.
+
 ## 15/12/2026 — AT-26, ngạch bậc và bộ lọc Lương vị trí
 
 [Đối chứng 13161](test-reports/2026-12-15-at26-position-salary-13161.md). Đã khôi phục ngạch QA và hai cột ẩn trên Trial. Trial hiển thị 1.820.164 đồng nhưng tìm bằng số này không ra người. Theo quyết định của chủ dự án, Helios lọc theo gross đang hiệu lực như SALARY_REAL, giữ 0 và dùng các mã riêng nếu không có gross. Đã hỗ trợ mã do giao diện tạo luong_vi_tri. AT-26 done. API QA kiểm tra 16 tập ID, 30 phép đối chiếu số hiển thị, thành viên và báo cáo sau lưu, kiểm tra quyền. Không tạo hồ sơ thử trên production.
