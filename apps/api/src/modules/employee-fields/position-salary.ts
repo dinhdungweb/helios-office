@@ -6,16 +6,18 @@ export const grossSalaryCodes = ["basic", "cb", "salary_type_cb"];
 const rosterSalaryCodes = ["POSITION_SALARY", "SALARY_REAL", "LUONG_VI_TRI"];
 export const rosterSalaryWhere = {
   kind: "salary",
-  code: { in: rosterSalaryCodes, mode: "insensitive" as const }
+  code: { in: [...grossSalaryCodes, ...rosterSalaryCodes], mode: "insensitive" as const }
 };
 export function isGrossSalary(component: {kind:string; code?:string}) {
   return component.kind === "salary" && grossSalaryCodes.includes(component.code?.toLowerCase() ?? "");
 }
 
-
-// Trial 13161 displays the grade amount in salary_real but its roster
-// does not match that amount. Only use explicit position salary lines.
+// The roster query already restricts lines to kind=salary. Match the full
+// SALARY_REAL amount shown for this revision, including an explicit zero.
+// Fallback codes represent alternatives and must never be added to gross.
 export function rosterSalaryLines<T extends {component:{code:string}}>(lines:T[]){
+  const gross=lines.filter(line=>grossSalaryCodes.includes(line.component.code.toLowerCase()));
+  if(gross.length)return gross;
   for(const code of rosterSalaryCodes){
     const matches=lines.filter(line=>line.component.code.toUpperCase()===code);
     if(matches.length)return matches;

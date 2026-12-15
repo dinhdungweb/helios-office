@@ -1,3 +1,4 @@
+import {salaryMonth} from "../attendance/attendance-template-finance";
 import {componentCode} from "../salary-profiles/salary-profiles.service";
 import {ConfigService} from "@nestjs/config";
 import {PiiCipherService} from "../../common/pii/pii-cipher.service";
@@ -120,7 +121,7 @@ it("queries only the position salary component from the current period and disti
  expect(origins.mock.calls[0][0].sql).toContain("IS DISTINCT FROM 'import'");
  origins.mockResolvedValue([{entityId:"empty"}]);
  expect((await read(["positionSalary"])).get("empty")).toEqual({positionSalary:[""]});
- expect(findMany.mock.calls[0][0].select.lines).toEqual({where:{component:{kind:"salary",code:{in:["POSITION_SALARY","SALARY_REAL","LUONG_VI_TRI"],mode:"insensitive"}}},select:{amount:true,component:{select:{code:true}}}});
+ expect(findMany.mock.calls[0][0].select.lines).toEqual({where:{component:{kind:"salary",code:{in:["basic","cb","salary_type_cb","POSITION_SALARY","SALARY_REAL","LUONG_VI_TRI"],mode:"insensitive"}}},select:{amount:true,component:{select:{code:true}}}});
 });
 
 it("matches the Trial 575 boundary matrix without assigning a negative salary",()=>{
@@ -188,22 +189,34 @@ it("replays the Trial AT-26 roster across all eight salary operators, including 
   }
 });
 
-it("replays Trial 580 for an employee with positive gross and P1 but no roster salary",async()=>{
-  const {prisma,read}=fixture();
-  const findMany=jest.fn().mockResolvedValue([{employeeId:"self",effectiveFrom:new Date("2026-12-01"),lines:[]}]);
-  Object.assign(prisma,{salaryProfile:{findMany},$queryRaw:async()=>[]});
-  const facts=await read(["positionSalary"],["self"]);
-  expect(findMany.mock.calls[0][0].select.lines.where.component).toEqual({
-    kind:"salary",code:{in:["POSITION_SALARY","SALARY_REAL","LUONG_VI_TRI"],mode:"insensitive"}
+// Trial 13161 and 580 show positive gross, but their roster does not find
+// that amount. Helios deliberately matches the displayed SALARY_REAL.
+it.each([
+  ["cb",1820164,0],["basic",4151223,0],["SALARY_TYPE_CB",0,0],["CB",1800000,20164]
+] as const)("filters by the displayed salary using %s = %i plus %i, even over a different explicit line",async(code,value,additional)=>{
+  const {prisma,pii,read}=fixture();
+  const line=(code:string,amount:number,kind="salary")=>({component:{id:code,code,kind},amount:pii.encryptAmount(amount,{table:"SalaryProfileLine",column:"amount"})});
+  const lines=[line(code,value),line("position_salary",1316100),line("salary_real",1316101),
+    line("luong_vi_tri",1316102),line("P1",3151219),line("net",801234),line("meal",55000,"allowance")];
+  if(additional)lines.push(line("basic",additional));
+  const row={employeeId:"self",effectiveFrom:new Date("2026-12-15"),effectiveTo:null,lines};
+  const amount=salaryMonth([row],"2026-12-15",pii).SALARY_REAL;
+  expect(amount).toBe(value+additional);
+  const findMany=jest.fn().mockImplementation(({select})=>{
+    const {kind,code}=select.lines.where.component;
+    return [{...row,lines:lines.filter(l=>l.component.kind===kind&&code.in.some((c:string)=>c.toLowerCase()===l.component.code.toLowerCase()))}];
   });
+  prisma.employee.findMany.mockResolvedValue([{id:"self"}]);
+  Object.assign(prisma,{salaryProfile:{findMany}});
+  const values=(await read(["positionSalary"])).get("self")!.positionSalary!;
+  expect(values).toEqual([String(amount)]);
   const spec=employeeFieldFilterSpecs(employeeBuiltinFilterDefinitions()).find(f=>f.ref==="builtin:positionSalary")!;
   const matches=(operator:string,...ids:string[])=>matchEmployeeFieldFilter(
-    {field:"customField",operator,ids:[spec.ref,...ids]},spec,facts.get("self")?.positionSalary??[],"2026-12-15");
-  for(const value of ["2151217","2151217.00000","4151223","3151219","7302442"])expect(matches("eq",value)).toBe(false);
-  expect(matches("gt","0")).toBe(false);
-  expect(matches("lt","0")).toBe(true);
-  expect(matches("between","1","7302443")).toBe(false);
-  expect(matches("between","-1","0")).toBe(true);
+    {field:"customField",operator,ids:[spec.ref,...ids]},spec,values,"2026-12-15");
+  expect(matches("eq",String(amount))).toBe(true);
+  expect(matches("gt","0")).toBe(Number(amount)>0);
+  expect(matches("between",String(amount),String(amount))).toBe(true);
+  for(const other of ["1316100","1316101","1316102","3151219","801234","55000"])expect(matches("eq",other)).toBe(false);
 });
 
 it("finds the catalog-created Lương vị trí and never sums it with an existing import",async()=>{

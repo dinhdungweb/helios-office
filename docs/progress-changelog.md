@@ -1,6 +1,6 @@
 ## 15/12/2026 — AT-26, ngạch bậc và bộ lọc Lương vị trí
 
-[Đối chứng 13161](test-reports/2026-12-15-at26-position-salary-13161.md). Đã khôi phục ngạch QA và hai cột ẩn trên Trial. Lương vị trí hiển thị 1.820.164 đồng nhưng tìm bằng số này không ra người, giữ partial. Helios đọc thêm mã do giao diện tạo luong_vi_tri sau hai mã cũ. API QA kiểm tra 16 trường hợp, danh sách và báo cáo sau lưu, kiểm tra quyền. Không tạo hồ sơ thử trên production.
+[Đối chứng 13161](test-reports/2026-12-15-at26-position-salary-13161.md). Đã khôi phục ngạch QA và hai cột ẩn trên Trial. Trial hiển thị 1.820.164 đồng nhưng tìm bằng số này không ra người. Theo quyết định của chủ dự án, Helios lọc theo gross đang hiệu lực như SALARY_REAL, giữ 0 và dùng các mã riêng nếu không có gross. Đã hỗ trợ mã do giao diện tạo luong_vi_tri. AT-26 done. API QA kiểm tra 16 tập ID, 30 phép đối chiếu số hiển thị, thành viên và báo cáo sau lưu, kiểm tra quyền. Không tạo hồ sơ thử trên production.
 
 ## 15/12/2026 — AT-26 và AT-27, hậu kiểm production 95e1e9d
 
