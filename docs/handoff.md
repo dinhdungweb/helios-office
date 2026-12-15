@@ -1,3 +1,9 @@
+## 15/12/2026 — AT-26, AT-27, đã hậu kiểm Chrome production 13e2cf9
+
+Admin đăng nhập thành công. Đã hủy cả hai bản nháp production, 0 bảng sau kiểm tra. 100 trường, 8 toán tử Lương vị trí, 4 phạm vi xem, 274 từ khóa tháng, thử nhập 6 dòng theo Trial 578 và Công chuẩn. Không xác nhận kết quả tính trên production trống. [Bằng chứng](test-reports/2026-12-15-at26-at27-trial578.md).
+
+Trial đã tạo duy nhất [PC_2026_873](https://trial.1office.vn/apps/finance-external/view?ID=2114) 1.000 ₫ cho QA 13159, chờ duyệt, không thanh toán. Không tạo lại. Tìm 3 cách trong Thu hoàn ứng không thấy phiếu, mẫu 578 sau tính 100% vẫn trống tiền ứng và hoàn. Mẫu đã ngừng, không ai được chia sẻ. 13155 đã khóa lại, dự tính phí tháng vẫn 0. Chờ xác nhận riêng việc duyệt và đặt lại mật khẩu QA. Chưa tìm thấy nguồn Lương vị trí dương. Giữ cả hai partial.
+
 ## 15/12/2026 — AT-26 và AT-27, production 13e2cf9
 
 Đã chuyển bản, một lần 502, sau đó 3 lượt ổn định tới 03:23. API chứng từ 404 → 401 khi chưa đăng nhập. Chrome production yêu cầu đăng nhập lại. Chrome QA cổng 3288 kiểm tra 6 ô DS1423 và 22 ô trước/sau mở chốt. Trial đã ngừng 578, gỡ quyền. Đối chứng một dòng với giám sát trực tiếp và không thấy bảng với bốn phạm vi không khớp. Chưa kiểm chứng trường hợp dương qua nhóm cô lập, salary_real > 0 trên Trial trả 0 hồ sơ, hai phiếu thử chưa gửi duyệt. Không mở lại BASIC. [Bằng chứng và giới hạn](test-reports/2026-12-15-at26-at27-trial578.md).
