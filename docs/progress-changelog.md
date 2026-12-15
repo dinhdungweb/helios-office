@@ -1,3 +1,7 @@
+## 15/12/2026 — AT-26 và AT-27, production 9980e20
+
+Đã đẩy 9980e20 lên main. Web chuyển bản lúc 09h40, ba lần kiểm tra dịch vụ đạt. Chrome trên tab mới yêu cầu đăng nhập lại. Không làm mới tab có bản nháp của người dùng. Trên Trial, gắn một ngạch cố định cho riêng vị trí QA vẫn chưa lọc được đúng mức ngạch. Đã ngừng ngạch thử ID 3. [Kết quả đối chiếu và hậu kiểm](test-reports/2026-12-15-at26-at27-trial578.md). Còn thiếu ca lọc dương Lương vị trí và chưa có chứng từ hoàn một phần hoặc khác ngày để đối chiếu.
+
 ## 15/12/2026 — AT-26 và AT-27, đối chiếu Trial 578 sau duyệt
 
 Đã thử giám sát bằng 13155. Vị trí cùng phòng ban thấy tên bảng, không đọc được dòng. Vị trí trực tiếp và người giám sát trực tiếp đọc 2 dòng. Đã gỡ quyền, khóa 13155 và ngừng 578. Đã duyệt chi 2114 và ghi nhận hoàn ứng 2115. Số dư phiếu 0. Helios nhận liên kết hoàn đủ cùng ngày qua advanceSourceId. [Bằng chứng và giới hạn](test-reports/2026-12-15-at26-at27-trial578.md). Không cần mở lại tài khoản hoặc lập lại phiếu. Còn đối chiếu dương Lương vị trí.
