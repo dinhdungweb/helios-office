@@ -15,6 +15,7 @@ import {
   type LeavePolicyOptions,
   type PolicyOption,
 } from "@/lib/leave-policy-format";
+import { PolicyAlert, PolicyTabMenu } from "./leave-policy-tabs";
 import styles from "./leave-policy.module.css";
 
 function Row({
@@ -164,6 +165,7 @@ export function LeavePolicyBoard({
     [selected, setSelected] = useState(
       initial.policies[0]?.id ?? "new-policy-1",
     ),
+    [warning, warn] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
@@ -251,15 +253,16 @@ export function LeavePolicyBoard({
       `Ngày của ${c.label}`,
     ]),
   ]);
-  const today = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Asia/Ho_Chi_Minh",
-      year: "numeric",
-      month: "2-digit",
-    }).formatToParts(new Date()),
-    year = today.find((p) => p.type === "year")!.value,
-    month = today.find((p) => p.type === "month")!.value;
-  const add = () => {
-    const next = defaultLeavePolicy(crypto.randomUUID(), `${year}-${month}`);
+  const year = new Intl.DateTimeFormat("sv-SE", {
+    year: "numeric",
+    timeZone: "Asia/Ho_Chi_Minh",
+  }).format(new Date());
+  const add = (source?: LeavePolicyRule) => {
+    if (settings.policies.length >= 50) return;
+    const id = crypto.randomUUID();
+    const next = source
+      ? { ...structuredClone(source), id }
+      : defaultLeavePolicy(id, "");
     setSettings((s) => ({ ...s, policies: [...s.policies, next] }));
     setSelected(next.id);
   };
@@ -276,6 +279,21 @@ export function LeavePolicyBoard({
       className={styles.form}
       onSubmit={async (e) => {
         e.preventDefault();
+        const invalid = settings.policies.findIndex(
+          (r) => !r.from || (r.to !== null && r.to <= r.from),
+        );
+        if (invalid !== -1) {
+          const row = settings.policies[invalid];
+          setSelected(row.id);
+          const fmt = (m: string) => m.slice(5) + "/" + m.slice(0, 4);
+          warn(
+            `Cài đặt ${invalid + 1}: ` +
+              (!row.from
+                ? "Chọn tháng bắt đầu"
+                : `Thời gian áp dụng của tháng bắt đầu (${fmt(row.from)}) phải nhỏ hơn tháng kết thúc (${fmt(row.to!)})`),
+          );
+          return;
+        }
         setBusy(true);
         setError("");
         setNotice("");
@@ -292,6 +310,9 @@ export function LeavePolicyBoard({
         }
       }}
     >
+      {warning ? (
+        <PolicyAlert message={warning} close={() => warn("")} />
+      ) : null}
       <fieldset disabled={busy} className={styles.body}>
         <Row
           title="Ngày bắt đầu tính phép hàng tháng"
@@ -349,14 +370,7 @@ export function LeavePolicyBoard({
               </button>
             </div>
           ))}
-          <button
-            type="button"
-            aria-label="Thêm cài đặt phép"
-            disabled={settings.policies.length >= 50}
-            onClick={add}
-          >
-            <Plus size={17} />
-          </button>
+          <PolicyTabMenu items={settings.policies} add={add} />
         </div>
         {p ? (
           <div

@@ -1,3 +1,7 @@
+## 15/12/2026 — AT-35, nhân bản chính sách
+
+[Đo trên Chrome và khôi phục Trial](test-reports/2026-12-15-at34-manual.md). Đã thử riêng phòng QA tháng 11–12 rồi gỡ tab 4 theo xác nhận. Ba tab gốc giữ nguyên 157 giá trị. Helios QA lưu và tải lại bản sao độc lập, báo lỗi khi hai tháng bằng nhau. Chưa kết luận ưu tiên chính sách hoặc miễn trừ do không lương dài hạn. AT-32 dd8df78 đã đổi web production lúc 16h26, một lượt 502 sau đó ba lần health đạt. Phiên Chrome production về đăng nhập.
+
 ## 15/12/2026 — AT-34 và AT-35, số phép nhập trực tiếp
 
 [Trial và Chrome QA](test-reports/2026-12-15-at34-manual.md). 7 dòng trên hồ sơ QA_AT2627_1512_XM, đủ 5 loại phép. Khớp 36 ô hiển thị năm và tháng, kiểm tra thêm trường hợp âm 0,5 và lưu lại. Giữ trạng thái partial vì còn chính sách theo hợp đồng, ca hỗn hợp và tính lại kỳ cũ. Chưa có dữ liệu hãng AT-33 và tháng HR thật.

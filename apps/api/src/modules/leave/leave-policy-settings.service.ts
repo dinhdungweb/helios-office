@@ -115,6 +115,12 @@ export class LeavePolicySettingsService {
   async save(user: AuthenticatedUser, input: unknown) {
     await this.requireManager(user);
     const config = parseLeavePolicyConfiguration(input);
+    // Older single-month settings must remain readable by the accrual worker.
+    const invalid = config.policies.findIndex((p) => p.to === p.from);
+    if (invalid >= 0)
+      throw new BadRequestException(
+        `Cài đặt ${invalid + 1}: Tháng bắt đầu phải nhỏ hơn tháng kết thúc.`,
+      );
     const expected = (input as { revision?: unknown }).revision;
     if (
       typeof expected !== "number" ||
