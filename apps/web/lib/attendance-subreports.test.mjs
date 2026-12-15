@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mealPreview, automaticScheduleRows } from "./attendance-subreports.ts";
+import { mealPreview, automaticScheduleRows, mealReportValue } from "./attendance-subreports.ts";
 test("meal counts only calculated employed days at or above the selected threshold", () => {
   const cell = { id: "result", date: "2026-12-08", employed: true, workedMinutes: 240, paidLeaveUnits: 1 };
   assert.equal(mealPreview(cell, "2026-12-09", 240), 1);
@@ -22,4 +22,12 @@ test("automatic report includes only effective automatic shift plans and all sel
   assert.equal(rows.length, 1);
   assert.equal(rows[0].day.date, "2026-12-01");
   assert.deepEqual(rows[0].shifts.map(s => s.id), ["a", "b"]);
+});
+
+test("AT-37 preserves Trial overtime zero as an Excel number and never hides missing values", () => {
+  assert.equal(mealReportValue("overtime", 0, 0), 0);
+  assert.equal(mealReportValue("overtime", 0, null), "0|—");
+  assert.equal(mealReportValue("overtime", 1, 0.5), "1|0.5");
+  assert.equal(mealReportValue("shift", 1, 0), "1|0");
+  for (const mode of ["shift", "total"]) assert.equal(mealReportValue(mode, 0, 0), "0|0");
 });

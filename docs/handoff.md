@@ -1,3 +1,7 @@
+## 15/12/2026 — AT-37, công ăn
+
+Chrome cùng hồ sơ trên [Trial](https://trial.1office.vn/apps/timekeep-attendance-meal) và Helios QA. Mẫu 552 tháng 12, hồ sơ QA_AT26_IMPORT_1212_A. Tái tạo đầu vào của màn hình trên QA. Khớp 32 ô hàng tổng và 33 ô hàng nhân sự, bao gồm 10/12 và tổng `1|0`, công chuẩn 2. Đối chiếu cả ba thẻ, tìm kiếm rỗng và tải lại hai tệp XLSX. Ô O2/AK2/AL2 của tổng hợp lần lượt là `1|0`, `1|0`, 2. Với làm thêm, ô ngày trống, tổng là số 0, công chuẩn 2. Trên Trial thẻ làm thêm tháng 11 và 12 không có mẫu dương để kết luận. Khi đổi thẻ Helios vẫn giữ bảng đã chọn, Trial quay về bảng công ty. Chưa nghiệm thu tính từ log gốc. AT-34/35 đợt đầu đã đổi bản production lúc 16h42, một mẫu 502 rồi ba lần kiểm tra đạt.
+
 ## 15/12/2026 — AT-35, nhân bản chính sách
 
 [Đo trên Chrome và khôi phục Trial](test-reports/2026-12-15-at34-manual.md). Đã thử riêng phòng QA tháng 11–12 rồi gỡ tab 4 theo xác nhận. Ba tab gốc giữ nguyên 157 giá trị. Helios QA lưu và tải lại bản sao độc lập, báo lỗi khi hai tháng bằng nhau. Chưa kết luận ưu tiên chính sách hoặc miễn trừ do không lương dài hạn. AT-32 dd8df78 đã đổi web production lúc 16h26, một lượt 502 sau đó ba lần health đạt. Phiên Chrome production về đăng nhập.

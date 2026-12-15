@@ -15,3 +15,14 @@ export function automaticScheduleRows(grid: ScheduleGrid) {
     return [{ employee: person, day, plan, shifts: (day.shiftIds?.length ? day.shiftIds : [day.shiftId]).flatMap(id => grid.shifts.filter(shift => shift.id === id)) }];
   }));
 }
+
+// The overtime report uses a numeric zero for an empty total. Other tabs
+// retain the shift count, including the 0|0 pair on an absent day.
+export function mealReportValue(
+  mode: "shift" | "overtime" | "total",
+  count: number,
+  value: number | null,
+) {
+  if (mode === "overtime" && count === 0 && value === 0) return 0;
+  return `${count}|${value === null ? "—" : value}`;
+}
