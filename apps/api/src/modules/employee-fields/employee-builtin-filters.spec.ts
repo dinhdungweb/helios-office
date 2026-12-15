@@ -161,3 +161,28 @@ it("imports the numeric salary_real alias, preserving the canonical zero and the
  row.lines.push(line("POSITION_SALARY","0"));
  expect((await read(["positionSalary"])).get("self")?.positionSalary).toEqual(["0"]);
 });
+
+it("replays the Trial AT-26 roster across all eight salary operators, including the untouched import",async()=>{
+  const {prisma,read}=fixture();
+  const manual=["AUTHOR_1212","PROBATION_1212","STATUS_1212","ECONTRACT_1212","IMPORT_1212_B",
+    "1312_META","NB_1312B","BANK_1412","FIXED_1512"];
+  const imported="IMPORT_1212_A";
+  const ids=[...manual,imported];
+  prisma.employee.findMany.mockResolvedValue(ids.map(id=>({id})));
+  Object.assign(prisma,{
+    salaryProfile:{findMany:async()=>[{employeeId:"FIXED_1512",effectiveFrom:new Date("2026-12-15"),lines:[]}]},
+    $queryRaw:async()=>[{entityId:imported}]
+  });
+  const facts=await read(["positionSalary"],ids);
+  const spec=employeeFieldFilterSpecs(employeeBuiltinFilterDefinitions()).find(f=>f.ref==="builtin:positionSalary")!;
+  for(const [operator,values,expected] of [
+    ["empty",[],[imported]],["lt",["0"],manual],["lte",["0"],manual],["lte",["1820163"],manual],
+    ["gt",["0"],[]],["gte",["0"],[]],["gt",["-1"],manual],["neq",["0"],manual],
+    ["neq",["1820163"],manual],["eq",["0"],[]],["eq",["1820163"],[]],
+    ["between",["-1","0"],manual],["between",["0","1820164"],[]]
+  ] as const){
+    const actual=ids.filter(id=>matchEmployeeFieldFilter({field:"customField",operator,ids:[spec.ref,...values]},
+      spec,facts.get(id)?.positionSalary??[],"2026-12-15"));
+    expect(actual).toEqual(expected);
+  }
+});

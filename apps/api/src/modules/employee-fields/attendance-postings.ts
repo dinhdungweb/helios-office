@@ -99,7 +99,7 @@ export function postingTotals(entries:Posting[]|undefined,keys:ReadonlySet<strin
   segment?:{from:string;to:string}|null){
   const result:Record<string,number>={};
   if(!entries?.length)return result;
-  const settled=settledAdvances(entries);
+  const {linkedAdvances,linkedReceipts}=settledAdvances(entries,to);
   const previous=new Date(month+"-01T00:00:00Z");
   previous.setUTCMonth(previous.getUTCMonth()-1);
   const last=previous.toISOString().slice(0,7);
@@ -115,11 +115,11 @@ export function postingTotals(entries:Posting[]|undefined,keys:ReadonlySet<strin
     }
     let total=0,found=false;
     for(const entry of entries){
-      // Trial 578: a fully linked same-day repayment leaves zero advance
-      // and a negative period figure. Never change a reconciled opening or
-      // carry this display adjustment into the next period's ledger.
-      const cleared=entry.metric==="FINANCE_ADVANCE_MONEY" && settled.has(entry.sourceId);
-      const adjustment=cleared && key==="ADVANCE_PERIOD_MONEY";
+      // Trial 578/579: the period cell follows posted receipts, including
+      // partial ones, on their own dates. The ledger still uses both sides.
+      const linkedAdvance=entry.metric==="FINANCE_ADVANCE_MONEY" && linkedAdvances.has(entry.sourceId);
+      const adjustment=key==="ADVANCE_PERIOD_MONEY" && entry.metric==="ADVANCE_CLEAR_MONEY"
+        && linkedReceipts.has(entry.sourceId);
       if(!adjustment && entry.metric!==(base??key))continue;
       if(key==="ADVANCE_PERIOD_MONEY"&&entry.sourceId.startsWith("doc:opening:"))continue;
       if(base?!entry.date.startsWith(last+"-"):entry.date<from||entry.date>to)continue;
@@ -127,7 +127,7 @@ export function postingTotals(entries:Posting[]|undefined,keys:ReadonlySet<strin
       // LAST is a reference to the previous calendar month on each row.
       if(entry.status==="void"||(!base&&segment&&(entry.date<segment.from||entry.date>segment.to)))continue;
       if(adjustment)total-=entry.amount;
-      else if(!cleared)total+=entry.amount;
+      else if(!linkedAdvance)total+=entry.amount;
     }
     if(Math.abs(total)>1e12)throw new BadRequestException("Tổng phát sinh vượt giới hạn của "+key);
     if(found)result[key]=total;

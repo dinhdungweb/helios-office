@@ -141,8 +141,8 @@ describe("Trial 578 – linked same-day clearance",()=>{
       expect(postingTotals(rows.get("e"),request,"2026-12","2026-12-01","2026-12-31")).toEqual({[key]:total(entries)[key]});
     }
   });
-  it("rejects missing, duplicated, partial, cancelled or cross-date links",()=>{
-    for(const pair of [[receipt],[advance,{...receipt,amount:300}],[advance,{...receipt,date:"2026-12-16"}],
+  it("rejects missing, duplicated, excessive, cancelled or backdated links",()=>{
+    for(const pair of [[receipt],[advance,{...receipt,amount:1001}],[advance,{...receipt,date:"2026-12-14"}],
       [{...advance,status:"void" as const},receipt],[advance,receipt,{...receipt,sourceId:"PT2"}],
       [advance,receipt,{...receipt,advanceSourceId:undefined}]]){
       expect(()=>total(documentPostings(pair))).toThrow();
@@ -172,4 +172,51 @@ it("links a receipt to the same employee's saved advance and rejects a duplicate
   await expect(controller.writeDocuments(user,"e",{...batch,version:2,documents:[{...receipt,sourceId:"PT_2"}]})).rejects.toThrow("đã được hoàn");
   expect(log).toHaveBeenCalledTimes(1);
   expect(updateMany).toHaveBeenCalledTimes(1);
+});
+
+describe("Trial 579 – partial and later repayments",()=>{
+  const advance={kind:"advance",sourceId:"PC_2026_874",amount:1000,date:"2026-12-14",status:"posted"} as const;
+  const first={...advance,kind:"clearance",sourceId:"PT__2026_660",advanceSourceId:advance.sourceId,date:"2026-12-15",amount:400} as const;
+  const last={...first,sourceId:"PT__2026_661",amount:600} as const;
+  const previous:AttendanceSourceDocument[]=[
+    {...advance,sourceId:"PC_2026_873",date:first.date},
+    {...first,sourceId:"PT__2026_659",advanceSourceId:"PC_2026_873",amount:1000},
+    {...advance,kind:"revenue",sourceId:"DS1423",date:first.date,amount:151227}
+  ];
+  const entries=(docs:AttendanceSourceDocument[])=>table.decode(table.encode(documentPostings(docs)));
+  const report=(docs:AttendanceSourceDocument[],segment?:{from:string;to:string})=>
+    postingTotals(entries(docs),keys,"2026-12","2026-12-01","2026-12-31",segment);
+  it("matches both intermediate and final Trial totals for 13159 in reverse import order",()=>{
+    for(const [receipts,amount] of [[[first],1400],[[last,first],2000]] as const){
+      expect(report([...previous,...receipts,advance])).toEqual({INCOME_MONEY:151227,INCOME_BEFORE_VAT_MONEY:151227,
+        FINANCE_ADVANCE_MONEY:0,ADVANCE_PERIOD_MONEY:-amount,ADVANCE_CLEAR_MONEY:amount});
+    }
+  });
+  it("allocates each repayment by its own date, restores cancelled amounts and isolates independent advances",()=>{
+    const later={...last,date:"2026-12-16"};
+    const docs=[advance,first,later];
+    for(const [date,amount] of [["2026-12-14",0],["2026-12-15",400],["2026-12-16",600]] as const){
+      expect(report(docs,{from:date,to:date})).toEqual({FINANCE_ADVANCE_MONEY:0,
+        ADVANCE_PERIOD_MONEY:amount?-amount:0,ADVANCE_CLEAR_MONEY:amount});
+    }
+    expect(report([advance,first,{...later,status:"void"},{...advance,sourceId:"other"}])).toEqual({
+      FINANCE_ADVANCE_MONEY:1000,ADVANCE_PERIOD_MONEY:-400,ADVANCE_CLEAR_MONEY:400});
+  });
+  it("keeps the genuine outstanding balance for a reconciled opening and excludes future receipts",()=>{
+    const opening={...advance,kind:"opening",sourceId:"B",date:"2026-12-01",amount:0} as const;
+    const future={...last,date:"2027-01-02"};
+    const docs=[opening,advance,first,future];
+    expect(report(docs)).toEqual({ADVANCE_PERIOD_MONEY:0,ADVANCE_CLEAR_MONEY:400,FINANCE_ADVANCE_MONEY:0});
+    expect(postingTotals(entries(docs),keys,"2027-01","2027-01-01","2027-01-31")).toEqual({
+      ADVANCE_PERIOD_MONEY:600,ADVANCE_CLEAR_MONEY:600});
+    expect(postingTotals(entries(docs),keys,"2027-02","2027-02-01","2027-02-28")).toEqual({ADVANCE_PERIOD_MONEY:0});
+    expect(report([advance,{...first,date:future.date}])).toEqual({FINANCE_ADVANCE_MONEY:1000});
+  });
+  it("rejects overpayment, reusing a receipt, zero or negative clearance, even across cycles",()=>{
+    for(const amount of [0,-1,601]){
+      expect(()=>report([advance,first,{...last,amount,date:"2027-01-01"}])).toThrow();
+    }
+    expect(()=>report([advance,first,{...advance,sourceId:"B"},{...first,advanceSourceId:"B"}])).toThrow("Trùng phiếu");
+    expect(()=>report([advance,first,{...first,advanceSourceId:undefined}])).toThrow("Trùng phiếu");
+  });
 });

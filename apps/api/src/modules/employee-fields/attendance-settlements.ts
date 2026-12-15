@@ -12,8 +12,10 @@ export function settlementId(advanceId:string, receiptId:string) {
   return id;
 }
 
-export function settledAdvances(entries:Posting[]) {
-  const settled=new Set<string>();
+export function settledAdvances(entries:Posting[], through?:string) {
+  const totals=new Map<string,number>();
+  const linkedAdvances=new Set<string>();
+  const linkedReceipts=new Set<string>();
   const receipts=new Set<string>();
   const advances=new Map(entries.filter(p=>p.metric==="FINANCE_ADVANCE_MONEY" && p.status==="posted")
     .map(p=>[p.sourceId,p]));
@@ -27,10 +29,18 @@ export function settledAdvances(entries:Posting[]) {
     if(!match)continue;
     const source="doc:advance:"+match[1];
     const advance=advances.get(source);
-    if(!advance || advance.date!==p.date || advance.amount!==p.amount || p.amount<=0)
-      throw new BadRequestException("Liên kết cần phiếu chi đã ghi nhận và hoàn đủ trong cùng ngày.");
-    if(settled.has(source))throw new BadRequestException("Phiếu chi đã được hoàn đủ.");
-    settled.add(source);
+    if(!advance || p.date<advance.date || p.amount<=0)
+      throw new BadRequestException("Cần phiếu chi đã ghi nhận, ngày hoàn từ ngày chi và số tiền hoàn dương.");
+    const previous=totals.get(source)??0;
+    if(previous===advance.amount)throw new BadRequestException("Phiếu chi đã được hoàn đủ.");
+    const total=previous+p.amount;
+    if(total>advance.amount)throw new BadRequestException("Tổng hoàn ứng vượt số tiền đã chi.");
+    totals.set(source,total);
+    // Validate the complete ledger, but later receipts must not rewrite an earlier report.
+    if(!through||p.date<=through){
+      linkedAdvances.add(source);
+      linkedReceipts.add(p.sourceId);
+    }
   }
-  return settled;
+  return {linkedAdvances,linkedReceipts};
 }

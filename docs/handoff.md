@@ -1,3 +1,7 @@
+## 15/12/2026 — AT-26 và AT-27, hoàn ứng nhiều lần
+
+Đã hậu kiểm Chrome production 9980e20 sau đăng nhập. [Đối chiếu 578 và 579](test-reports/2026-12-15-at26-at27-trial579.md) gồm 13 phép lọc trên 10 hồ sơ và 30 ô công thức. Đã đối soát xong 2116, 2117, 2118. Không tạo lại. Mẫu, ngạch QA đã ngừng và ngày công việc đã khôi phục. Không có ca lọc bằng số dương ở Trial. Qua kỳ mới thử trên Helios.
+
 ## 15/12/2026 — AT-26 và AT-27, production 9980e20
 
 Đã đẩy 9980e20 lên main. Web chuyển bản lúc 09h40, ba lần kiểm tra dịch vụ đạt. Chrome trên tab mới yêu cầu đăng nhập lại. Không làm mới tab có bản nháp của người dùng. Trên Trial, gắn một ngạch cố định cho riêng vị trí QA vẫn chưa lọc được đúng mức ngạch. Đã ngừng ngạch thử ID 3. [Kết quả đối chiếu và hậu kiểm](test-reports/2026-12-15-at26-at27-trial578.md). Còn thiếu ca lọc dương Lương vị trí và chưa có chứng từ hoàn một phần hoặc khác ngày để đối chiếu.
