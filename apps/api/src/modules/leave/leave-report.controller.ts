@@ -20,6 +20,9 @@ import {
   BALANCE_VIEW_PERMISSIONS,
   LEAVE_MANAGE_PERMISSION,
 } from "./leave-balances.service";
+import { PrismaService } from "../../common/prisma/prisma.service";
+import { ObjectStorageService } from "../../common/files/object-storage.service";
+import { leaveImportDetail } from "./leave-import-detail";
 import { LeaveReportService } from "./leave-report.service";
 import { LeaveReportQueryDto, SaveLeaveManualDto } from "./leave-report.dto";
 @ApiTags("leave")
@@ -28,7 +31,13 @@ import { LeaveReportQueryDto, SaveLeaveManualDto } from "./leave-report.dto";
 @RequireAnyPermission(...BALANCE_VIEW_PERMISSIONS)
 @Controller("leave-reports")
 export class LeaveReportController {
-  constructor(private readonly reports: LeaveReportService) {}
+  constructor(private readonly reports: LeaveReportService,
+    private readonly db: PrismaService, private readonly storage: ObjectStorageService) {}
+  @Get("import-histories/:id")
+  @RequirePermissions(LEAVE_MANAGE_PERMISSION)
+  importDetail(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
+    return leaveImportDetail(this.db, this.storage, user, id);
+  }
   @Get() list(
     @CurrentUser() user: AuthenticatedUser,
     @Query() query: LeaveReportQueryDto,

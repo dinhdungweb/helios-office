@@ -1,8 +1,10 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { UploadSimple, Export } from "@/lib/icons";
 import {
+  hideMachineImports,
   machineImportHistory,
   machineImportDetail,
   machineImportErrors,
@@ -45,6 +47,32 @@ export function MachineImportResults({ job }: { job?: string }) {
     [list, setList] = useState<MachineImportEntry[] | null>(null),
     [err, warn] = useState(""),
     [expanded, expand] = useState<number | null>(null);
+  const router = useRouter();
+  const confirm = useRef<HTMLDialogElement>(null);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [revision, refresh] = useState(0);
+  const eligible = list?.filter((r) => !running(r)).map((r) => r.id) ?? [];
+  async function remove() {
+    if (busy || !selected.length) return;
+    setBusy(true);
+    warn("");
+    try {
+      const response = await hideMachineImports(selected);
+      if (!response.ok) {
+        warn(response.error);
+        return;
+      }
+      setList((old) => old?.filter((r) => !selected.includes(r.id)) ?? null);
+      setSelected([]);
+      refresh((n) => n + 1);
+    } catch {
+      warn("Không thể xóa lịch sử nhập máy.");
+    } finally {
+      confirm.current?.close();
+      setBusy(false);
+    }
+  }
   useEffect(() => {
     let stopped = false,
       timer: ReturnType<typeof setTimeout>;
@@ -72,7 +100,7 @@ export function MachineImportResults({ job }: { job?: string }) {
       stopped = true;
       clearTimeout(timer);
     };
-  }, [job]);
+  }, [job, revision]);
   const download = async () => {
     if (!job) return;
     try {
@@ -110,7 +138,7 @@ export function MachineImportResults({ job }: { job?: string }) {
         "Người thực hiện",
       ];
   return (
-    <section className={styles.board}>
+    <section className={`${styles.board} ${styles.historySection}`}>
       <header className={styles.importHeading}>
         <span>{job ? "Chi tiết" : "Lịch sử"} import Máy chấm công</span>
         <Link href={base}>
@@ -122,6 +150,35 @@ export function MachineImportResults({ job }: { job?: string }) {
           </button>
         )}
       </header>
+      {selected.length > 0 && (
+        <div className={styles.toolbar}>
+          <button
+            className={styles.textLink}
+            onClick={() => confirm.current?.showModal()}
+          >
+            Xóa
+          </button>
+        </div>
+      )}
+      <dialog ref={confirm} className={css.confirm} aria-label="Xác nhận">
+        <header>Xác nhận</header>
+        <p>
+          Bạn có chắc muốn xóa {selected.length > 1 ? "các bản ghi" : "bản ghi"}{" "}
+          này
+        </p>
+        <footer>
+          <button className="primary-button" disabled={busy} onClick={remove}>
+            ĐỒNG Ý
+          </button>
+          <button
+            className="secondary-button"
+            disabled={busy}
+            onClick={() => confirm.current?.close()}
+          >
+            HỦY BỎ
+          </button>
+        </footer>
+      </dialog>
       {err && (
         <p role="alert" className={styles.error}>
           {err}
@@ -137,15 +194,43 @@ export function MachineImportResults({ job }: { job?: string }) {
       ) : (
         <>
           <div className={styles.toolbar}>
-            {count
-              ? "Hiển thị 1 - " + count + " / " + count + " bản ghi"
-              : "Không tìm thấy kết quả nào"}
+            {selected.length
+              ? "Đã chọn " + selected.length + " bản ghi"
+              : count
+                ? "Hiển thị 1 - " + count + " / " + count + " bản ghi"
+                : "Không tìm thấy kết quả nào"}
           </div>
           <div className={styles.tableArea}>
             <div className={styles.tableShell}>
-              <table className={css.grid}>
+              <table
+                className={`${css.grid} ${job ? css.machineDetail : css.autoHistory + " " + css.machineHistory}`}
+              >
                 <thead>
                   <tr>
+                    {!job && (
+                      <th className={css.selectBatch}>
+                        <input
+                          type="checkbox"
+                          aria-label={
+                            eligible.length > 100
+                              ? "Chọn 100 bản ghi đầu"
+                              : "Chọn tất cả"
+                          }
+                          disabled={busy || !eligible.length}
+                          checked={
+                            !!eligible.length &&
+                            eligible
+                              .slice(0, 100)
+                              .every((id) => selected.includes(id))
+                          }
+                          onChange={(e) =>
+                            setSelected(
+                              e.target.checked ? eligible.slice(0, 100) : [],
+                            )
+                          }
+                        />
+                      </th>
+                    )}
                     {headers.map((s) => (
                       <th key={s}>{s}</th>
                     ))}
@@ -153,9 +238,37 @@ export function MachineImportResults({ job }: { job?: string }) {
                 </thead>
                 <tbody>
                   {list?.map((r) => (
-                    <tr key={r.id}>
+                    <tr
+                      key={r.id}
+                      onClick={() => router.push(`/user/attendance/devices/import?job=${r.id}`)}
+                    >
+                      <td
+                        className={css.selectBatch}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <input
+                          type="checkbox"
+                          aria-label={
+                            "Chọn lần nhập " + stamp(r.createdAt, true)
+                          }
+                          checked={selected.includes(r.id)}
+                          disabled={
+                            busy ||
+                            running(r) ||
+                            (selected.length >= 100 && !selected.includes(r.id))
+                          }
+                          onChange={(e) =>
+                            setSelected(
+                              e.target.checked
+                                ? [...selected, r.id]
+                                : selected.filter((id) => id !== r.id),
+                            )
+                          }
+                        />
+                      </td>
                       <td>
                         <Link
+                          onClick={(e) => e.stopPropagation()}
                           href={`/user/attendance/devices/import?job=${r.id}`}
                         >
                           {stamp(r.createdAt)}
@@ -176,7 +289,7 @@ export function MachineImportResults({ job }: { job?: string }) {
                         {r.issues.length ? (
                           <>
                             <button
-                              className={css.failed}
+                              className={`${css.failed} ${css.importFail}`}
                               type="button"
                               aria-expanded={expanded === i}
                               onClick={() => expand(expanded === i ? null : i)}
@@ -192,11 +305,9 @@ export function MachineImportResults({ job }: { job?: string }) {
                             )}
                           </>
                         ) : result.status === "committed" ? (
-                          result.result?.updated ? (
-                            "ĐÃ NHẬP"
-                          ) : (
-                            "TẠO MỚI"
-                          )
+                          <span className={css.importOk}>
+                            {result.result?.updated ? "ĐÃ NHẬP" : "TẠO MỚI"}
+                          </span>
                         ) : (
                           status(result)
                         )}

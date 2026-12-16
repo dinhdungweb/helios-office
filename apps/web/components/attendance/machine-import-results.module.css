@@ -66,6 +66,7 @@
 .autoHistory tr > :nth-child(n+4):nth-child(-n+7) { text-align:center; }
 .autoDetail .incomplete { text-align:center; }
 .incomplete span { padding:4px 10px; border-radius:12px; background:var(--color-danger-soft); color:var(--color-danger); font-size:12px; }
+.recognized { color:var(--color-text-secondary); font-size:12px; overflow:hidden; text-overflow:ellipsis; }
 .codeError div { color:var(--color-danger); font-size:12px; white-space:normal; }
 .importOk, .importFail {
   display: inline-block;
@@ -77,3 +78,32 @@
 }
 .importOk { color: var(--color-success); background: var(--color-success-soft); }
 .importFail { color: var(--color-danger); background: var(--color-danger-soft); }
+.autoHistory { table-layout:fixed; min-width:1030px; }
+.autoHistory th { font-size:12px; }
+.autoHistory th:is(:nth-child(2),:nth-child(3)) { width:18.25%; }
+.autoHistory.machineHistory th:nth-child(2), .autoHistory.machineHistory th:nth-child(3) { width:18.8%; }
+.autoHistory th:nth-child(4) { width:13.2%; }
+.autoHistory th:nth-child(5) { width:9.1%; }
+.autoHistory th:nth-child(6) { width:11.8%; }
+.autoHistory th:nth-child(7) { width:9.9%; }
+.autoHistory a { text-decoration:none; color:inherit; }
+.machineDetail :is(th,td), .leaveDetail :is(th,td) {
+  border:0; border-bottom:1px solid var(--color-border-subtle); height:44px;
+}
+.machineDetail:has(thead th:nth-child(7):last-child) { table-layout:fixed; min-width:1100px; }
+.machineDetail:has(thead th:nth-child(7):last-child) th:first-child { width:54px; }
+.machineDetail:has(thead th:nth-child(7):last-child) th:nth-child(2) { width:89px; }
+.machineDetail:has(thead th:nth-child(7):last-child) th:nth-child(3) { width:16.2%; }
+.machineDetail:has(thead th:nth-child(7):last-child) th:nth-child(4) { width:17.1%; }
+.machineDetail:has(thead th:nth-child(7):last-child) th:nth-child(5) { width:20.3%; }
+.machineDetail:has(thead th:nth-child(7):last-child) th:nth-child(6) { width:21.9%; }
+.machineDetail tbody td { white-space:normal; overflow-wrap:anywhere; }
+.machineDetail tbody td:nth-child(2) { padding-inline:5px; }
+.machineDetail .messages { max-width:100%; }
+.machineDetail th, .leaveDetail th { height:35px; font-size:12px; }
+.machineDetail tr > :first-child:not([colspan]), .leaveDetail tr > :first-child:not([colspan]) { width:73px; text-align:center; }
+.machineDetail tr > :nth-child(2), .leaveDetail tr > :nth-child(2) { width:128px; }
+.grid:is(.machineDetail,.leaveDetail,.autoDetail) tfoot td { height:80px; font-size:14px; white-space:normal; }
+.leaveDetail { table-layout:fixed; }
+.leaveDetail tbody td { overflow:hidden; text-overflow:ellipsis; }
+.leaveDetail tfoot td, .rowIssues { white-space:normal; overflow-wrap:anywhere; }

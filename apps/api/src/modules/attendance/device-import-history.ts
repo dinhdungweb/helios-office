@@ -33,6 +33,28 @@ const columns = [
     "status",
   ][i],
 }));
+const removal = { action: "attendance_device.import_removed", entityType: "AttendanceDeviceImport" };
+
+// Hiding an import leaves its audit trail, source file and machines intact.
+export async function hideDeviceImports(db: PrismaService, user: AuthenticatedUser, ids: string[]) {
+  const owner = user.account?.id;
+  if (!owner) throw new ForbiddenException();
+  if (!ids.length || ids.length > 100 || new Set(ids).size !== ids.length) throw new BadRequestException();
+  return db.$transaction(async tx => {
+    const available = await tx.importJob.count({
+      where: { type: "attendance-devices", createdById: owner, id: { in: ids },
+        status: { notIn: ["validating", "committing"] } },
+    });
+    const hidden = await tx.auditLog.count({
+      where: { ...removal, actorAccountId: owner, entityId: { in: ids } },
+    });
+    if (hidden || available !== ids.length) throw new NotFoundException("Không tìm thấy lần import đã hoàn tất.");
+    return tx.auditLog.createMany({ data: ids.map(entityId => ({
+      ...removal, actorAccountId: owner, actorId: user.account?.employeeId, entityId,
+    })) });
+  }, { isolationLevel: "Serializable" });
+}
+
 export async function deviceImports(
   db: PrismaService,
   storage: ObjectStorageService,
@@ -42,7 +64,13 @@ export async function deviceImports(
 ) {
   const owner = user.account?.id;
   if (!owner) throw new ForbiddenException();
-  const where = { type: "attendance-devices", createdById: owner };
+  const hidden = await db.auditLog.findMany({
+    where: { ...removal, actorAccountId: owner, ...(id ? { entityId: id } : {}) },
+    select: { entityId: true },
+  });
+  if (id && hidden.length) throw new NotFoundException();
+  const where = { type: "attendance-devices", createdById: owner,
+    ...(hidden.length ? { id: { notIn: hidden.map(h => h.entityId) } } : {}) };
   const select = {
     id: true,
     createdAt: true,
@@ -89,7 +117,9 @@ export async function deviceImports(
           key,
           v instanceof Date
             ? v.toISOString().slice(0, 10).split("-").reverse().join("/")
-            : (v ?? ""),
+            : key === "syncFromDate" && typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v)
+              ? v.split("-").reverse().join("/")
+              : (v ?? ""),
         ];
       }),
     ),

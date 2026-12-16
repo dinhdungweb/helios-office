@@ -10,7 +10,8 @@ import { AttendanceDevicesService, DEVICE_MANAGE_PERMISSION } from "./attendance
 
 import {PrismaService} from "../../common/prisma/prisma.service";
 import {ObjectStorageService} from "../../common/files/object-storage.service";
-import {deviceImports} from "./device-import-history";
+import { RemoveMachineImportsDto } from "./attendance-devices.dto";
+import {deviceImports, hideDeviceImports} from "./device-import-history";
 
 @ApiTags("attendance")
 @UseGuards(JwtAuthGuard, PermissionGuard)
@@ -19,6 +20,11 @@ import {deviceImports} from "./device-import-history";
 @Controller("attendance-devices")
 export class AttendanceDevicesController {
   constructor(private readonly devices: AttendanceDevicesService,private readonly db:PrismaService,private readonly storage:ObjectStorageService) {}
+
+  @Post("import-history/remove")
+  removeHistory(@CurrentUser() user: AuthenticatedUser, @Body() body: RemoveMachineImportsDto) {
+    return hideDeviceImports(this.db, user, body.ids);
+  }
 
   @Get("import-history")
   importHistory(@CurrentUser() user: AuthenticatedUser,@Query("job") job?:string,@Query("errors") errors?:string) {

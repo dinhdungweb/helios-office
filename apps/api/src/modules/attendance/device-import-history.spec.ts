@@ -1,4 +1,4 @@
-import { deviceImports } from "./device-import-history";
+import { deviceImports, hideDeviceImports } from "./device-import-history";
 import { writeSheet, readSheet } from "../../common/import-export/spreadsheet";
 const actor = { account: { id: "owner" } } as never;
 const file = {
@@ -14,7 +14,7 @@ describe("AT-32 device imports", () => {
         .fn()
         .mockResolvedValue({ file: { ...file, ownerId: "other" } }),
       get = jest.fn();
-    const db = { importJob: { findMany, findFirst } } as never;
+    const db = { auditLog: { findMany: async () => [] }, importJob: { findMany, findFirst } } as never;
     await deviceImports(db, { get } as never, actor);
     const where = { type: "attendance-devices", createdById: "owner" };
     expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where }));
@@ -26,6 +26,20 @@ describe("AT-32 device imports", () => {
     );
     expect(get).not.toHaveBeenCalled();
   });
+  it("hides only completed jobs of the requesting owner, without deleting data", async () => {
+    const auditLog = { count: jest.fn().mockResolvedValue(0), createMany: jest.fn(), findMany: jest.fn().mockResolvedValue([{ entityId: "j" }]) };
+    const importJob = { count: jest.fn().mockResolvedValueOnce(0).mockResolvedValue(1), findMany: jest.fn() };
+    const db = { auditLog, importJob, $transaction: (f: (client:unknown)=>unknown) => f({auditLog, importJob}) } as never;
+    await expect(hideDeviceImports(db,actor,["foreign"])).rejects.toMatchObject({status:404});
+    await expect(hideDeviceImports(db,actor,["j","j"])).rejects.toMatchObject({status:400});
+    expect(auditLog.createMany).not.toHaveBeenCalled();
+    await hideDeviceImports(db,actor,["j"]);
+    expect(importJob.count).toHaveBeenLastCalledWith({where:{type:"attendance-devices",createdById:"owner",id:{in:["j"]},status:{notIn:["validating","committing"]}}});
+    expect(auditLog.createMany).toHaveBeenCalledTimes(1);
+    await deviceImports(db,{} as never,actor);
+    expect(importJob.findMany.mock.calls[0][0].where.id).toEqual({notIn:["j"]});
+    await expect(deviceImports(db,{} as never,actor,"j")).rejects.toMatchObject({status:404});
+  });
   it("exports only rejected rows and all their issues", async () => {
     const cols = [{ header: "Mã máy", key: "deviceId" }];
     const bytes = await writeSheet("QA", cols, [
@@ -33,6 +47,7 @@ describe("AT-32 device imports", () => {
       { deviceId: "old" },
     ]);
     const db = {
+      auditLog: { findMany: async () => [] },
       importJob: {
         findFirst: async () => ({
           file,

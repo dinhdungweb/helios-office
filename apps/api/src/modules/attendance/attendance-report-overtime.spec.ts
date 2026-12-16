@@ -42,6 +42,22 @@ describe("AT-39 Trial 586, completed monthly calculations", () => {
     expect(reportOvertimeFormula([{...root,expression:"=SUM(DATES!CAL_MEALDAY)"},daily("CAL_MEALDAY","=3")])).toBe("=WORKHOUR");
   });
 
+  it("applies additional Trial 586 criteria only to the current date", () => {
+    const evaluate = (source: string) => {
+      const snapshot = reportOvertimeFormula([
+        { scope:"OVERTIMES", key:"CAL_WORKHOUR", expression:source },
+        { scope:"DATES", key:"CAL_MEALDAY", expression:"=3" },
+      ]);
+      return reportOvertimeIndex([{...job("=WORKHOUR"),overtimeReportFormula:snapshot}], new Set(["qa"]))("qa",date)
+        ?.([{start:1080,end:1380}],"weekday",300);
+    };
+    expect(evaluate('=WORKHOUR*SUMIFS(DATES!CAL_MEALDAY,DATES!DATE,DATE,DATES!CAL_MEALDAY,">0")')).toBe(900);
+    expect(evaluate("=WORKHOUR*(1+SUMIFS(DATES!CAL_MEALDAY,DATES!DATE,DATE,DATES!CAL_MEALDAY,4))")).toBe(300);
+    expect(evaluate("=WORKHOUR*SUMIFS(DATES!CAL_MEALDAY,DATES!CAL_MEALDAY,4,DATES!DATE,DATE)")).toBe(0);
+    expect(evaluate("=WORKHOUR*2*COUNTIFS(DATES!CAL_MEALDAY,3,DATES!DATE,DATE)")).toBe(600);
+    expect(evaluate("=WORKHOUR*SUMIFS(DATES!CAL_MEALDAY,DATES!CAL_MEALDAY,3)")).toBeUndefined();
+    expect(evaluate("=WORKHOUR*SUMIFS(DATES!CAL_MEALDAY,DATES!DATE,DATE,SHIFTS!WORKHOUR,3)")).toBeUndefined();
+  });
   it("resets only the recalculated period and people and ignores protected or dependent expressions", () => {
     const find = reportOvertimeIndex([job("=WORKHOUR"), job("=WORKHOUR*2"), job("=WORKHOUR*2","11")], new Set(["qa"]));
     expect(find("qa", date)).toBeUndefined();

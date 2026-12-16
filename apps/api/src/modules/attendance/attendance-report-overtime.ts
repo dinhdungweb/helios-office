@@ -38,8 +38,33 @@ function dailyLookups(rows: unknown[]) {
   return (expression: string) => {
     const parsed = compileAttendanceExpression(expression);
     if (!parsed.tableReferences.length) return expression;
-    return expression.replace(/"(?:[^"]|"")*"|\b(?:SUMIFS|AVERAGEIFS)\s*\(\s*DATES\s*!\s*([A-Z][A-Z0-9_]*)\s*[,;]\s*DATES\s*!\s*DATE\s*[,;]\s*DATE\s*\)/gi,
-      (original, key?: string) => key ? expand(key.toUpperCase()) : original);
+    // Keep the evaluator's Excel comparisons, including ">0" and numeric criteria.
+    // A DATE = DATE pair guarantees all matching ranges reduce to the same one row.
+    // Unmatched or cross-table lookups retain their references and are rejected below.
+    return expression.replace(/"(?:[^"]|"")*"|\b(SUMIFS|AVERAGEIFS|COUNTIFS)\s*\(((?:[^()"]|"(?:[^"]|"")*")*)\)/gi,
+      (original, op?: string, body?: string) => {
+        if (!op || !body) return original;
+        const args = (body.match(/(?:"(?:[^"]|"")*"|[^,;"])+/g) ?? []).map(s => s.trim());
+        const start = op.toUpperCase() === "COUNTIFS" ? 0 : 1;
+        if (args.length < start + 2 || (args.length - start) % 2) return original;
+        let sameDay = false;
+        const col = /^DATES\s*!\s*([A-Z][A-Z0-9_]*)$/i;
+        for (let i = start; i < args.length; i += 2) {
+          const ref = col.exec(args[i]);
+          if (!ref) return original;
+          if (ref[1].toUpperCase() === "DATE" && args[i+1].toUpperCase() === "DATE") sameDay = true;
+        }
+        if (!sameDay) return original;
+        const range = (arg: string) => {
+          const key = col.exec(arg)?.[1];
+          if (!key) throw new Error("Unsupported lookup range");
+          return expand(key.toUpperCase());
+        };
+        if (start && args.length === 3) return range(args[0]);
+        return op + "(" + args.map((arg, i) =>
+          i < start || (i - start) % 2 === 0 ? range(arg) : arg,
+        ).join(",") + ")";
+      });
   };
 }
 

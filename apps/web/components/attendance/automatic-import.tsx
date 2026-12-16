@@ -23,11 +23,12 @@ const fields = [
   { key: "endDate", header: "Kết thúc" },
 ];
 type Mapping = { field: string; column: string };
-const stamp = (s: string) =>
+const stamp = (s: string, seconds = false) =>
   new Intl.DateTimeFormat("en-GB", {
     timeZone: "Asia/Ho_Chi_Minh",
     hour: "2-digit",
     minute: "2-digit",
+    ...(seconds ? {second:"2-digit"} : {}),
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -57,7 +58,13 @@ async function download(batch?: AutoImportBatch) {
         ...(end ? [day(r.endDate)] : []),
         r.error === "Không nhận diện được" ? "Nhân sự chưa nhập" : r.error,
       ]);
-  formatAttendanceSheet(sheet, 1);
+  if (batch) {
+    sheet.getRow(1).eachCell(cell => {
+      cell.font = { name: "Calibri", size: 12, bold: true, color: { argb: "FF000000" } };
+    });
+  } else {
+    formatAttendanceSheet(sheet, 1);
+  }
   const url = URL.createObjectURL(
     new Blob([await book.xlsx.writeBuffer()], {
       type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -365,6 +372,7 @@ export function AutomaticImportResults({
 }) {
   const item = job ? batches[0] : undefined;
   const failed = item && item.created < item.total;
+  const unknown = item?.rows.filter(row=>row.error==="Không nhận diện được").length ?? 0;
   const start = item?.rows.some((r) => r.startDate !== undefined),
     end = item?.rows.some((r) => r.endDate !== undefined);
   const [selected, setSelected] = useState<string[]>([]);
@@ -391,7 +399,7 @@ export function AutomaticImportResults({
   const n = item ? item.total : batches.length;
   const router = useRouter();
   return (
-    <section className={styles.board}>
+    <section className={`${styles.board} ${styles.historySection}`}>
       <header className={styles.importHeading}>
         <span>{item ? "Chi tiết" : "Lịch sử"} import Tự động chấm công</span>
         <div className={css.actions}>
@@ -482,6 +490,7 @@ export function AutomaticImportResults({
                     )}
                     <td className={r.error ? css.codeError : undefined}>
                       {r.code}
+                      {r.recognizedName && <div className={css.recognized}>Ghi nhận: {r.recognizedName}</div>}
                       {r.error && <div>{r.error}</div>}
                     </td>
                     {start && <td>{day(r.startDate)}</td>}
@@ -497,8 +506,10 @@ export function AutomaticImportResults({
                     }
                   >
                     Người thực hiện: {item.name} | Bắt đầu:{" "}
-                    {stamp(item.started)} | Kết thúc: {stamp(item.ended)} |
+                    {stamp(item.started,true)} | Kết thúc: {stamp(item.ended,true)} |
+                    Thời lượng: {Number(((Date.parse(item.ended)-Date.parse(item.started))/60000).toFixed(2))} phút |
                     Thành công: {item.created}/{item.total} bản ghi
+                    {unknown > 0 && <> | Không cập nhật: {unknown} ô ở {unknown} dòng do không nhận diện được giá trị trong file</>}
                   </td>
                 </tr>
               </tfoot>
@@ -511,6 +522,7 @@ export function AutomaticImportResults({
                     <input
                       type="checkbox"
                       aria-label="Chọn tất cả"
+                      disabled={!n || busy}
                       checked={n > 0 && selected.length === n}
                       onChange={(e) =>
                         setSelected(

@@ -17,6 +17,7 @@ import {
   type ImportJobView,
 } from "@/lib/import-export-actions";
 import styles from "./leave-reports.module.css";
+import results from "./machine-import-results.module.css";
 export function LeaveReportImport() {
   const router = useRouter();
   const [mapping, setMapping] = useState<LeaveColumnMapping[]>([
@@ -245,6 +246,7 @@ export function LeaveReportImportHistories({
 }: {
   items: LeaveImportHistory[];
 }) {
+  const router = useRouter();
   return (
     <main className={styles.importShell}>
       <header className={styles.importHeading}>
@@ -272,8 +274,8 @@ export function LeaveReportImportHistories({
           </thead>
           <tbody>
             {items.map((job) => (
-              <tr key={job.id}>
-                <td>{date(job.createdAt)}</td>
+              <tr key={job.id} onClick={()=>router.push(`/user/attendance/leave-balances/import-histories?job=${job.id}`)}>
+                <td><Link onClick={e=>e.stopPropagation()} href={`/user/attendance/leave-balances/import-histories?job=${job.id}`}>{date(job.createdAt)}</Link></td>
                 <td>{date(job.updatedAt)}</td>
                 <td>
                   {job.status === "committed" ? job.validRows : 0}/
@@ -309,4 +311,39 @@ export function LeaveReportImportHistories({
       </div>
     </main>
   );
+}
+
+export type LeaveImportDetail = Omit<LeaveImportHistory,"result"> & {
+  fields:{key:string;label:string}[];
+  issues:string[];
+  rows:{row:number;cells:string[];issues:string[]}[];
+};
+const precise = (raw:string) => new Intl.DateTimeFormat("en-GB",{
+  timeZone:"Asia/Ho_Chi_Minh",hour:"2-digit",minute:"2-digit",second:"2-digit"
+}).format(new Date(raw))+" "+date(raw).split(" ")[1];
+
+export function LeaveImportDetailView({data}:{data:LeaveImportDetail}) {
+  const [open,toggle]=useState<number|null>(null);
+  const committed=data.status==="committed";
+  return <main className={styles.importShell}>
+    <header className={styles.importHeading}>
+      <span>Chi tiết import Bảng tổng hợp phép</span>
+      <Link href="/user/attendance/leave-balances/import"><UploadSimple size={15}/> Import</Link>
+    </header>
+    {data.issues.map((message,i)=><p role="alert" key={i}>{message}</p>)}
+    <div className={styles.historyShell}>
+      <table className={`${results.grid} ${results.leaveDetail}`}>
+        <thead><tr><th>STT</th><th>Kết quả</th>{data.fields.map(f=><th key={f.key}>{f.label}</th>)}</tr></thead>
+        <tbody>{data.rows.map((entry,i)=><tr key={entry.row}>
+          <td>{i+1}</td>
+          <td>{entry.issues.length ? <>
+            <button type="button" className={`${results.failed} ${results.importFail}`} aria-expanded={open===entry.row} onClick={()=>toggle(open===entry.row?null:entry.row)}>LỖI ({entry.issues.length})</button>
+            {open===entry.row && <div className={results.rowIssues}>{entry.issues.map((s,k)=><p key={k}>{s}</p>)}</div>}
+          </> : committed ? <span className={results.importOk}>THAY ĐỔI</span> : "Chưa ghi"}</td>
+          {entry.cells.map((value,j)=><td title={value} key={data.fields[j].key}>{value}</td>)}
+        </tr>)}</tbody>
+        <tfoot><tr><td colSpan={data.fields.length+2}>Người thực hiện: {data.createdBy.displayName} | Bắt đầu: {precise(data.createdAt)} | Kết thúc: {precise(data.updatedAt)} | Thời lượng: {Number(((Date.parse(data.updatedAt)-Date.parse(data.createdAt))/60000).toFixed(2))} phút | Thành công: {committed?data.validRows:0}/{data.totalRows} bản ghi</td></tr></tfoot>
+      </table>
+    </div>
+  </main>
 }

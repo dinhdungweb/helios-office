@@ -1,6 +1,11 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { IsInt, ValidateNested, IsIn, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, ValidateIf } from "class-validator";
+import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsUUID, IsInt, ValidateNested, IsIn, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, ValidateIf } from "class-validator";
+
+export class RemoveMachineImportsDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100) @ArrayUnique() @IsUUID("4", { each: true })
+  ids!: string[];
+}
 
 export class AttendanceDeviceConnectorDto {
   @IsOptional() @IsString() @MaxLength(255) clientId?: string;

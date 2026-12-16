@@ -18,7 +18,7 @@ async function request<T>(path: string, method = "GET", body?: unknown): Promise
   } catch { return { ok: false, error: "Không kết nối được máy chủ." }; }
 }
 export type AutoImportLine = { code:string; startDate?:string; endDate?:string; error?:string };
-export type AutoImportBatch = { job:string; started:string; ended:string; name:string; total:number; created:number; rows:AutoImportLine[] };
+export type AutoImportBatch = { job:string; started:string; ended:string; name:string; total:number; created:number; rows:(AutoImportLine & { recognizedName?:string })[] };
 export async function importAutomaticRows(rows:AutoImportLine[]) {
   return request<{job:string}>("/import","POST",{rows});
 }

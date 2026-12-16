@@ -140,6 +140,9 @@ export async function getExportAction(id: string) {
 export type MachineImportEntry={id:string;createdAt:string;updatedAt:string;totalRows:number;validRows:number;status:ImportJobView["status"];createdBy:{displayName:string|null};result:{created?:number;updated?:number}|null};
 export type MachineImportDetail=MachineImportEntry&{fields:{header:string;key:string}[];rows:{row:number;values:Record<string,string|number>;issues:string[]}[];issues:string[]};
 const machineHistory="/attendance-devices/import-history";
+export async function hideMachineImports(ids: string[]) {
+  return call<{count:number}>("POST",machineHistory+"/remove",{ids},"Không thể xóa lịch sử nhập máy.");
+}
 export async function machineImportHistory(){return call<MachineImportEntry[]>("GET",machineHistory,undefined,"Không tải được lịch sử import.");}
 export async function machineImportDetail(job:string){return call<MachineImportDetail>("GET",machineHistory+"?job="+encodeURIComponent(job),undefined,"Không đọc được tệp nguồn.");}
 export async function machineImportErrors(job:string){return call<{base64:string}>("GET",machineHistory+"?errors=1&job="+encodeURIComponent(job),undefined,"Không xuất được tệp lỗi.");}

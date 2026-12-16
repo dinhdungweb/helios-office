@@ -23,7 +23,7 @@ import type {
   LeaveReportQueryDto,
 } from "./leave-report.dto";
 import { parseReportFilter } from "./leave-report-filter";
-const INPUT: SheetColumn[] = [
+export const INPUT: SheetColumn[] = [
   { key: "code", header: "Mã nhân sự", required: true },
   { key: "date", header: "Ngày", required: true },
   { key: "carryover", header: "Số phép lũy kế được hưởng" },

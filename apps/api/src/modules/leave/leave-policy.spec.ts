@@ -235,6 +235,20 @@ describe("AT-35 effective and scoped leave policies", () => {
         monthlyPolicyGrant(config, staff, month, "2026-02-28").annual
       )).toEqual([expected, expected, 1]);
     });
+  it.each([
+    { paid:true, maternity:false, excluded:false, annual:1 },
+    { paid:false, maternity:false, excluded:false, annual:0 },
+    { paid:false, maternity:true, excluded:false, annual:1 },
+    { paid:true, maternity:true, excluded:true, annual:0 },
+  ])("AT-35 separates unpaid and maternity exclusions %#", ({paid,maternity,excluded,annual}) => {
+    const {config}=setup({longUnpaidExcluded:true, maternityExcluded:excluded,
+      longUnpaidLeaveCutoff:null, longUnpaidReturnCutoff:null,
+      maternityLeaveCutoff:null, maternityReturnCutoff:null});
+    const staff=person({leaves:[{from:"2026-03-01",to:"2026-03-30",date:"2026-03-01",
+      paid,maternity,deductsBalance:false,units:1,code:"QA"}]});
+    expect(["2026-02","2026-03","2026-04"].map(month =>
+      monthlyPolicyGrant(config,staff,month,"2026-04-30").annual)).toEqual([1,annual,1]);
+  });
   it("conserves fractional yearly totals and front-loads only the first cycle month", () => {
     let { config } = setup({ annualDays: 13 });
     expect(

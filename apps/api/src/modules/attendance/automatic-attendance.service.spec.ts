@@ -44,6 +44,17 @@ describe("automatic attendance rules", () => {
     expect(batch.afterValue.rows.map((r:{error?:string})=>!!r.error)).toEqual([false,true,true,true]);
     expect(recalc.request.mock.calls.length).toBeLessThanOrEqual(1);
   });
+  it("AT-38 identifies the matching employee only on in-scope successful rows", async () => {
+    const {service,prisma}=setup();
+    prisma.employee.findMany.mockResolvedValue([{...employee,fullName:"QA Test"}]);
+    Object.assign(prisma.auditLog,{findMany:jest.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([{
+      entityId:"qa",createdAt:new Date(),afterValue:{started:"2026-12-16",rows:[
+        {employeeId:"e1",code:"QA"},{employeeId:"removed",code:"old"},{code:"missing",error:"Không nhận diện được"}]}
+    }])});
+    const [entry]=await service.importHistory(user,"qa");
+    expect(entry.rows).toMatchObject([{code:"QA",recognizedName:"QA Test"},{code:"—",error:"Ngoài phạm vi"},{code:"missing",error:"Không nhận diện được"}]);
+    expect(JSON.stringify(entry)).not.toContain("removed");
+  });
   it("restricts history to the creator and masks people now outside scope", async () => {
     const { service, prisma } = setup();
     const findMany = jest.fn().mockResolvedValueOnce([]).mockResolvedValue([{entityId:"test",createdAt:new Date(),afterValue:{started:"2026-12-16",rows:[{employeeId:"removed",code:"hidden"}]}}]);

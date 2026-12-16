@@ -1,3 +1,13 @@
+## 16/12/2026 21h43 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39
+
+[Kiểm tra Chrome, lịch sử nhập và công thức](test-reports/2026-12-16-at32-39-history-and-criteria.md). Đã mở lại production 9f97845 sau đăng nhập, đối chiếu Trial và QA, gồm danh sách và 10 chi tiết báo cáo. Cải thiện lịch sử nhập máy, phép, lịch tự động, điều khiển cài đặt phép, cuối tuần công ăn và SUMIFS nhiều điều kiện. Mẫu 586 trở về 84 giờ tháng, 288 giờ năm và Không hoạt động. Không có migration. Giữ partial do chưa có dữ liệu đối soát HR, kiểm chứng thiết bị và toàn bộ phạm vi quyền. Hậu kiểm bản mới sau khi máy chủ chuyển phiên bản.
+
+## 16/12/2026 20h50 · Hậu kiểm AT-32, AT-34, AT-35, AT-37, AT-38, AT-39
+
+[9f97845](https://github.com/dinhdungweb/helios-office/commit/9f97845616fd0737fdd5e6fb80cde169eb96af56) trùng main trên GitHub, gồm 9141cf0. [Biên bản](test-reports/2026-12-16-at32-39-grants-and-reports.md). Bản cuối qua 2.184 kiểm thử cài sạch, hai build web, typecheck, lint 0 lỗi 87 cảnh báo, kiểm toán chặt 0 lỗi. [GitHub Actions](https://github.com/dinhdungweb/helios-office/actions/runs/49806289347) không chạy do tài khoản bị khóa thanh toán. VPS triển khai độc lập. Quan sát một lần 502 lúc 20h48m52, lúc 20h49m22 bản dựng thay từ YL1PQ_ETkf1k0tsEsJak2 sang gSdFhYKCYkyphkcALMZc7. Lúc 20h49m28 và 20h50m06, đăng nhập và health trả 200, DB, Redis, worker hoạt động. Không đăng nhập nhận 401 ở API nhân sự và 307 ở báo cáo. Chưa đọc SHA trực tiếp trên VPS.
+
+Chrome HELIOSOFFICIAL chuyển từ Báo cáo về đăng nhập sau phát hành. Cần hậu kiểm khi có phiên mới. Các so sánh giao diện chi tiết trong biên bản thuộc Trial và QA. Các máy chủ QA tạm đã dừng. Không thay đổi dữ liệu nghiệp vụ production.
+
 ## 16/12/2026 20h15 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39
 
 [Đối chiếu lần hai trên Chrome](test-reports/2026-12-16-at32-39-grants-and-reports.md) gồm chọn và xuất máy, lịch, ba tình huống thay thế phép trên hồ sơ 13165, bảng công ăn và công thức làm thêm theo ngày ở mẫu 586. Đã trả dữ liệu phép và mẫu 586 về trạng thái ban đầu. Bản cài sạch qua 2.184 bài kiểm thử. Còn kiểm tra phiên production sau khi chuyển bản, thiết bị thực tế, lịch chồng giờ, các tổ hợp nghỉ dài hạn và công thức phụ thuộc nhiều điều kiện. Không dùng số liệu QA để chốt tháng thật.

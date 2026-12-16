@@ -175,13 +175,14 @@ export class AutomaticAttendanceService {
     });
     if (job && !records.length) throw new NotFoundException("Không tìm thấy lần import.");
     const people = job ? await this.options(user) : [];
-    const allowed = new Set(people.map(p => p.id));
+    const allowed = new Map(people.map(p => [p.id, p.fullName]));
     return records.map(record => {
       const { started, rows } = record.afterValue as unknown as { started:string; rows:ImportLine[] };
       return { job:record.entityId, started, ended:record.createdAt, name:record.actorAccount?.displayName,
         total:rows.length, created:rows.filter(r=>!r.error).length,
         rows: job ? rows.map(r=>r.employeeId && !allowed.has(r.employeeId) ? { code:"—", error:"Ngoài phạm vi" } :
-          { code:r.code, startDate:r.startDate, endDate:r.endDate, error:r.error }) : [] };
+          { code:r.code, startDate:r.startDate, endDate:r.endDate, error:r.error,
+            recognizedName: r.employeeId && !r.error ? allowed.get(r.employeeId) : undefined }) : [] };
     });
   }
 

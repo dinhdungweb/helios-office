@@ -39,7 +39,8 @@
 .mealTable thead tr:first-child th:last-child { min-width:65px; }
 .mealTable thead tr:nth-child(2) th { top:35px; }
 .mealTable tbody th { position:static; text-align:center; color:inherit; font-weight:400; }
-.mealTable .weekend { background:var(--color-surface-raised); }
+.mealTable .weekend { background:color-mix(in srgb, var(--color-text-primary) 7.5%, var(--color-surface-muted)); }
+.mealTable .sunday { background:color-mix(in srgb, var(--color-text-primary) 10%, var(--color-surface-muted)); }
 .mealTable :is(thead tr:first-child, tbody tr) > :nth-child(-n+5) {
   padding-inline:16px; width:var(--cell-width); max-width:var(--cell-width); min-width:var(--cell-width);
   overflow:hidden; text-overflow:ellipsis;
@@ -72,7 +73,7 @@
 .templateOptions form{display:flex;gap:6px;padding:4px 0 8px}.templateOptions input{min-width:0;flex:1;height:36px;border:1px solid var(--color-border-subtle);border-radius:var(--radius-xs);padding:6px;font:inherit}.templateOptions form button{border:0;background:none;color:var(--color-accent-primary);cursor:pointer}
 .mealControls :global(.form-month-picker.is-compact){display:block;position:relative}.mealControls :global(.form-month-picker-trigger){display:flex;align-items:center;gap:6px;border:0;background:none;color:var(--color-text-secondary);font:inherit;font-size:12px;padding:0;min-height:36px;cursor:pointer}
 .mealControls :global(.form-menu-floating){position:fixed;inset:auto;z-index:90;box-sizing:border-box;overflow:auto;border:1px solid var(--color-border-subtle);border-radius:var(--radius-md)}
-.mealTableWrap{margin:13.5px 0 0 16px;border:0;max-height:calc(100dvh - 174px);border-radius:0}
+.mealTableWrap{margin:13px 0 0 16px;border:0;max-height:calc(100dvh - 174px);border-radius:0}
 
 
 @media(max-width:1100px){.mealTabs{padding-left:16px}.reportTools{gap:16px}.mealControls{gap:16px}}@media(max-width:800px){.mealTabs{padding-top:0;padding-bottom:8px}.reportTools{margin-left:0;width:100%}.mealTableWrap{max-height:calc(100dvh - 220px)}}
