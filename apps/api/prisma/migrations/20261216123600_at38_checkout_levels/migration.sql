@@ -1,0 +1,1 @@
+ALTER TABLE "Shift" ADD COLUMN "autoCheckoutLevelIds" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];

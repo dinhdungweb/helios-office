@@ -32,6 +32,7 @@ export type ShiftRecord = {
   // AT-29: detected from punches on days without an assignment, for these groups (empty = all).
   autoAttendance?: boolean;
   autoCheckoutPositionIds?: string[];
+  autoCheckoutLevelIds?: string[];
   autoDetect: boolean;
   applyDepartmentIds: string[];
   applyPositionIds: string[];
@@ -134,6 +135,7 @@ export type ShiftSettingsData =
       policy: AttendancePolicy;
       departments: Array<{ id: string; name: string }>;
       positions: Array<{ id: string; name: string }>;
+      levels?: Array<{ id: string; name: string }>;
       locations: Array<{ id: string; name: string; kind: "gps" | "wifi" }>;
     }
   | { source: "unavailable"; error: string };

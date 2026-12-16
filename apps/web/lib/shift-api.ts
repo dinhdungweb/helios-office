@@ -33,14 +33,15 @@ async function requestJson<T>(path: string) {
 
 export async function getShiftSettingsData(): Promise<ShiftSettingsData> {
   try {
-    const [shifts, policy, departments, positions, locations] = await Promise.all([
+    const [shifts, policy, departments, positions, locations, levels] = await Promise.all([
       requestJson<ShiftRecord[]>("/shifts?includeArchived=true"),
       requestJson<AttendancePolicy>("/attendance-policy"),
       // For "who a detected shift applies to" (AT-29); the page still works without them.
       requestJson<Array<{ id: string; name: string }>>("/departments").catch(() => []),
       requestJson<Array<{ id: string; name: string; status?: string }>>("/job-positions").catch(() => []),
       // The shift's check-in places; only managers of attendance settings can read them.
-      requestJson<Array<{ id: string; name: string; type: "gps" | "wifi" | "ip"; status: string }>>("/attendance-locations").catch(() => [])
+      requestJson<Array<{ id: string; name: string; type: "gps" | "wifi" | "ip"; status: string }>>("/attendance-locations").catch(() => []),
+      requestJson<Array<{ id: string; name: string; status?: string }>>("/job-levels?includeArchived=true").catch(() => [])
     ]);
     const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, "vi");
     return {
@@ -48,6 +49,7 @@ export async function getShiftSettingsData(): Promise<ShiftSettingsData> {
       shifts,
       policy,
       departments: departments.map(({ id, name }) => ({ id, name })).sort(byName),
+      levels: levels.filter(item=>item.status !== "archived").map(({id,name})=>({id,name})),
       positions: positions.filter((item) => item.status !== "archived").map(({ id, name }) => ({ id, name })).sort(byName),
       locations: locations
         .filter((item) => item.status === "active")

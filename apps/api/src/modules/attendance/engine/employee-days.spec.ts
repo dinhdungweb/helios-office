@@ -81,6 +81,15 @@ describe("AT-38 position checkout",()=>{
     from:date, to:date, positionId:"qa", punches:[arrival], now:vn(date,"17:00").getTime(),
     shifts:new Map([["hc",{...shifts.get("hc")!,autoCheckoutPositionIds:["qa"]}]]), ...changes
   })[0];
+  it("supports a level alone, requires every configured scope, and never overwrites an exit",()=>{
+    const target = (positions: string[]=[])=>new Map([["hc",{...shifts.get("hc")!,autoCheckoutPositionIds:positions,autoCheckoutLevelIds:["l2"]}]]);
+    expect(calculate({shifts:target(), positionId:null, jobLevelId:"l2"}).result).toMatchObject({workedMinutes:470,lateMinutes:10});
+    expect(calculate({shifts:target(["qa"]),jobLevelId:"l2"}).result?.flags).toContain("auto_checkout");
+    for(const input of [{shifts:target()}, {shifts:target(["qa"]),jobLevelId:"other"},
+      {shifts:target(["other"]),jobLevelId:"l2"}, {shifts:target(),jobLevelId:"l2",punches:[arrival,vn(date,"16:11")]}]) {
+      expect(calculate(input).result?.flags).not.toContain("auto_checkout");
+    }
+  });
   it("keeps real arrival, minutes late and raw count when the shift ends",()=>{
     const d=calculate();
     expect(d.punchCount).toBe(1);

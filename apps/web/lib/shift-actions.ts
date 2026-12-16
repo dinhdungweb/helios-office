@@ -138,6 +138,7 @@ export async function saveShiftAction(_state: ShiftActionResult | null, formData
       description: text(formData, "description") || null,
       // AT-29: detect from punches, for the ticked groups (none ticked = everyone).
       autoAttendance: formData.get("autoAttendance") === "on",
+      autoCheckoutLevelIds: formData.getAll("autoCheckoutLevelIds").map(String),
       autoCheckoutPositionIds: formData.getAll("autoCheckoutPositionIds").map(String),
       autoDetect: formData.get("autoDetect") === "on",
       applyDepartmentIds: formData.getAll("applyDepartmentIds").map(String),

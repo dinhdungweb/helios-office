@@ -59,6 +59,7 @@ export type CalcShift = Pick<
   workUnits: number;
   autoAttendance?: boolean;
   autoCheckoutPositionIds?: string[];
+  autoCheckoutLevelIds?: string[];
   // AT-30: multi-segment shifts and mid-shift settings (optional so older callers need not set them).
   segments?: unknown;
   midShiftPunchRequired?: boolean;
@@ -85,6 +86,7 @@ export type EmployeeDaysInput = {
   // AT-29: who the person is, for shifts detected from punches.
   departmentId?: string | null;
   positionId?: string | null;
+  jobLevelId?: string | null;
   employment: { startDate: string | null; endDate: string | null };
   punches: Date[];
   // AT-51: the Vào / Ra label of a punch (by its time), from the punch classification or the machine type.
@@ -275,7 +277,12 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
       if (automaticAttendance && own.end <= (input.now ?? Number.POSITIVE_INFINITY)) recorded = [new Date(own.start), new Date(own.end)];
       // A position rule supplies only a missing end. It never creates an
       // arrival, overrides real pairs or contributes to the raw punch count.
-      if (!automaticAttendance && input.positionId && day.shift.autoCheckoutPositionIds?.includes(input.positionId)
+      const positions = day.shift.autoCheckoutPositionIds ?? [];
+      const levels = day.shift.autoCheckoutLevelIds ?? [];
+      const checkoutApplies = (positions.length > 0 || levels.length > 0)
+        && (!positions.length || (input.positionId != null && positions.includes(input.positionId)))
+        && (!levels.length || (input.jobLevelId != null && levels.includes(input.jobLevelId)));
+      if (!automaticAttendance && checkoutApplies
         && !day.shift.midShiftPunchRequired && !tripRequiresPunches && !absenceRequiresPunches
         && !input.manual.has(day.date) && !explained.length && recorded.length === 1
         && own.end <= (input.now ?? Date.now()) && recorded[0].getTime() < own.end

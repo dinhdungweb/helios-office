@@ -45,6 +45,7 @@ function setup(shift = storedShift()) {
       update: jest.fn(async ({ data }) => ({ id: "default", ...data }))
     },
     department: { count: jest.fn(async ({ where }) => where.id.in.filter((id: string) => id.startsWith("d-")).length) },
+    jobLevel: { count: jest.fn(async ({ where }) => where.id.in.length) },
     jobPosition: { count: jest.fn(async ({ where }) => where.id.in.length) },
     attendanceLocation: { count: jest.fn(async ({ where }) => where.id.in.filter((id: string) => id.startsWith("loc-")).length) },
     auditLog: { create: jest.fn() }
@@ -153,6 +154,19 @@ describe("AT-38 checkout positions",()=>{
     expect(prisma.jobPosition.count).toHaveBeenCalledWith({where:{id:{in:["qa"]}}});
     expect(recalc.rulesChanged).toHaveBeenCalledWith("shift","admin");
     expect(prisma.auditLog.create).toHaveBeenCalled();
+  });
+  it("accepts a level alone, deduplicates, and recalculates",async()=>{
+    const {service,recalc}=setup();
+    const saved=await service.update("shift-1",{autoCheckoutLevelIds:["l2","l2"]},"admin");
+    expect(saved.autoCheckoutLevelIds).toEqual(["l2"]);
+    expect(saved.autoCheckoutPositionIds).toEqual([]);
+    expect(recalc.rulesChanged).toHaveBeenCalledWith("shift","admin");
+  });
+  it("rejects an unknown level before saving",async()=>{
+    const {service,prisma}=setup();
+    prisma.jobLevel.count.mockResolvedValueOnce(0);
+    await expect(service.update("shift-1",{autoCheckoutLevelIds:["missing"]})).rejects.toThrow("cấp bậc");
+    expect(prisma.shift.update).not.toHaveBeenCalled();
   });
   it("rejects an unknown position before saving",async()=>{
     const {service,prisma}=setup();

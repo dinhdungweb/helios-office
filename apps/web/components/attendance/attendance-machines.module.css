@@ -278,6 +278,30 @@
 @media (max-width: 900px) { .importFooter { bottom: 78px; } .importShell { padding-bottom: 78px; } }
 /* AT-32: số đo Máy chấm công Trial — header đậm 500, ô 8px 16px, cột trạng thái/ngày canh giữa, badge xanh 1Office. */
 .table th { font-weight: 500; }
+/* AT-32. Keep the measured proportions only while the Trial default columns are visible. */
+.table[data-default-columns] { table-layout: fixed; min-width: 1500px; }
+.table[data-default-columns] :is(th, td) {
+  box-sizing: border-box;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  position: relative;
+  width: auto;
+}
+.table[data-default-columns] :is(th, td):first-child { width: 50px; min-width: 50px; padding-inline: 10px; }
+.table[data-default-columns] th[data-col="creator"] { width: 6.01751%; }
+.table[data-default-columns] th[data-col="name"] { width: 16.90372%; }
+.table[data-default-columns] th[data-col="status"] { width: 7.87746%; }
+.table[data-default-columns] th[data-col="location"] { width: 18.87309%; }
+.table[data-default-columns] th[data-col="code"] { width: 9.51860%; }
+.table[data-default-columns] th[data-col="address"] { width: 12.52735%; }
+.table[data-default-columns] th[data-col="from"] { width: 7.54923%; }
+.table[data-default-columns] th[data-col="allow"] { width: 10.39387%; }
+.table[data-default-columns] th[data-col="created"] { width: 7.60394%; }
+.table[data-default-columns] thead th { position:sticky; top:0; z-index:2; background:var(--color-surface-muted); }
+.table[data-default-columns] td .name { min-width:0; }
+.table[data-default-columns] td .name > button:first-child { overflow-wrap:anywhere; min-width:0; }
+.tableShell:has(.table[data-default-columns]) { max-height:calc(100dvh - 176px); }
 .table th, .table td { padding: 8px 16px; }
 .table :is(th, td):is([data-col="status"], [data-col="from"], [data-col="created"]) { text-align: center; }
 .badge { min-width: 74px; padding: 4px 10px; font-size: 11.9px; font-weight: 500; text-align: center; border-color: #e3e6e7; background: #f6f7f7; color: var(--color-text-secondary); }

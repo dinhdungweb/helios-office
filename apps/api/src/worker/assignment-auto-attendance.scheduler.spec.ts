@@ -14,7 +14,7 @@ describe("AT-31 mobile auto-attendance scheduler",()=>{
  it("loads checkout-only shifts even without a full automatic rule",async()=>{
    const {scheduler,prisma}=setup();
    await scheduler.run();
-   expect(prisma.shift.findMany).toHaveBeenCalledWith(expect.objectContaining({where:{status:"active",OR:[{autoAttendance:true},{autoCheckoutPositionIds:{isEmpty:false}}]}}));
+   expect(prisma.shift.findMany).toHaveBeenCalledWith(expect.objectContaining({where:{status:"active",OR:[{autoAttendance:true},{autoCheckoutPositionIds:{isEmpty:false}},{autoCheckoutLevelIds:{isEmpty:false}}]}}));
  });
  it("runs configured default shift without any employee rule",async()=>{const {scheduler,prisma,calculation}=setup();prisma.shiftAssignmentPlan.findMany.mockResolvedValue([]);prisma.shift.findMany.mockResolvedValue([{id:"hc",autoDetect:false}]);calculation.getPolicy.mockResolvedValue({defaultShiftId:"hc"});await scheduler.run();expect(calculation.recalculate).toHaveBeenCalledWith(expect.objectContaining({employeeIds:["qa"]}));});
  it("does not start another calculation while its previous tick is running",async()=>{const {scheduler,calculation}=setup();let release!:()=>void;calculation.recalculate.mockImplementation(()=>new Promise(resolve=>{release=()=>resolve({});}));const first=scheduler.run();for(let i=0;i<15;i++)await Promise.resolve();await scheduler.run();expect(calculation.recalculate).toHaveBeenCalledTimes(1);release();await first;});

@@ -79,7 +79,7 @@ export class AttendanceCalculationService {
         startDate: { lt: rangeEnd },
         OR: [{ endDate: null }, { endDate: { gte: rangeStart } }]
       },
-      select: { ...planPersonSelect, department: { select: { defaultShiftId: true } }, automaticAttendanceRules: { select: { startDate: true, endDate: true } } },
+      select: { ...planPersonSelect, jobTitle: { select: { levelId: true } }, department: { select: { defaultShiftId: true } }, automaticAttendanceRules: { select: { startDate: true, endDate: true } } },
       orderBy: { id: "asc" }
     });
 
@@ -190,6 +190,7 @@ export class AttendanceCalculationService {
           departmentDefaultShiftId: employee.department.defaultShiftId,
           departmentId: employee.departmentId,
           positionId: employee.positionId,
+          jobLevelId: employee.jobTitle?.levelId,
           employment: {
             startDate: localDate(employee.startDate.getTime(), timeZone),
             endDate: employee.endDate ? localDate(employee.endDate.getTime(), timeZone) : null

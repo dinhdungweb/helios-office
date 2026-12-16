@@ -623,6 +623,7 @@ model Shift {
   // (empty lists mean everyone).
   autoAttendance           Boolean            @default(false)
   autoCheckoutPositionIds  String[]           @default([])
+  autoCheckoutLevelIds     String[]           @default([])
   autoDetect               Boolean            @default(false)
   applyDepartmentIds       String[]           @default([])
   applyPositionIds         String[]           @default([])

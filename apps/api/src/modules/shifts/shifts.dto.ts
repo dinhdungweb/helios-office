@@ -183,6 +183,12 @@ export class CreateShiftDto {
   @IsString({ each: true })
   autoCheckoutPositionIds?: string[];
 
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsString({ each: true })
+  autoCheckoutLevelIds?: string[];
+
   // AT-29: detect this shift from the punches on days without an assignment.
   @ApiPropertyOptional({ description: "Detect this shift from the punches on days without an assignment" })
   @IsOptional()

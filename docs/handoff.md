@@ -1,3 +1,13 @@
+## 16/12/2026 — Đối chiếu lại sáu mục chấm công sau đăng nhập
+
+[Biên bản 24 trang và kết quả tính](test-reports/2026-12-16-at32-39-followup.md). Đã xem production a5ec5c0 theo lần đẩy gần nhất và Trial trong Chrome HELIOSOFFICIAL. Đã kiểm tra trên QA chiều rộng Máy chấm, tổng Công ăn, bảng 32 cột, Excel và checkout theo cấp bậc. Ca Trial 964 đã được dọn. Cần triển khai migration 20261216123600_at38_checkout_levels và kiểm tra lại sau chuyển bản. Giữ sáu mục partial. Cần xác minh tổ hợp vị trí và cấp bậc, nguồn của bốn cột ca, chính sách phép chồng phạm vi, nghỉ dài hạn và chuyển hợp đồng, sửa công ăn sau chốt, chênh 206 và 288 giờ trên Excel Trial và thiết bị thật.
+
+## 16/12/2026 12h26 — Phát hành sáu mục chấm công
+
+[Đối chiếu Trial và QA](test-reports/2026-12-16-at32-39-import.md). Đã đẩy 47b87f9, 166540f và [a5ec5c0](https://github.com/dinhdungweb/helios-office/commit/a5ec5c02b53fcf6a0b39e301c231b162373e3ab6) lên main, xác nhận HEAD từ xa là a5ec5c0. [GitHub Actions](https://github.com/dinhdungweb/helios-office/actions/runs/49723598648) bị khóa thanh toán từ trước khi chạy. Đã chạy bảy bước kiểm thử trong thư mục sạch, 2.103 kiểm thử đạt. Kiểm tra thêm 25 kiểm thử triển khai và dựng web Webpack đạt. Không ghi dữ liệu nghiệp vụ trên production.
+
+Máy chủ có lịch triển khai độc lập. Theo dõi phát hiện HTTP 502 lúc 12h24m26 rồi HTTP 200 lúc 12h24m56, mã bản web đổi từ 8Lc2xFI5a3na5x6hzwxQA sang Qqxjj37LySs-ia95sCZW3. DB, Redis và worker đều hoạt động, API nhân sự trả 401 khi không có phiên. Cả 24 URL yêu cầu phiên đều trả 307 về đăng nhập. Mã bản web không xác nhận trực tiếp SHA phía máy chủ. Chrome HELIOSOFFICIAL yêu cầu đăng nhập lại sau khi chuyển bản. Cần kiểm tra menu Export và Import, lịch sử tự động, cấu hình ca, cột ghim, danh sách và 10 báo cáo sau đăng nhập. Giữ cả sáu mục partial theo biên bản.
+
 ## 16/12/2026 12h06 — AT-38 xuất lịch tự động
 
 [Đối chiếu Chrome HELIOSOFFICIAL và Excel](test-reports/2026-12-16-at32-39-import.md) sau 166540f. Đã kiểm tra Xuất tất cả và Chọn trường trên Trial, file 2366 và 2367. Tạo 172 lịch riêng trên Helios QA. Xuất đủ bốn trang và chọn cột cho kết quả 172 dòng, lọc còn 3 và chọn 2 ở trang cuối. Tiến trình chỉ hiện các lần xuất tự động của tài khoản. Máy chấm vẫn chọn 16 trường và xuất 4 máy. Kết quả kiểm thử 1.887 đơn vị, 119 tích hợp, 97 UI, lint 0 lỗi và 87 cảnh báo. Theo dõi triển khai máy chủ, chưa kết luận cả sáu mục hoàn tất. Tệp kiểm thử chỉ lưu ngoài kho mã.

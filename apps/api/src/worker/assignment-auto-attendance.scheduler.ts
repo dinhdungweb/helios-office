@@ -24,7 +24,7 @@ export class AssignmentAutoAttendanceScheduler implements OnModuleInit, OnApplic
           {OR:[{startDate:null},{startDate:{lte:end}}]},
           {OR:[{endDate:null},{endDate:{gte:start}}]}
         ]},select:{employeeId:true} }),
-        this.prisma.shift.findMany({where:{status:"active",OR:[{autoAttendance:true},{autoCheckoutPositionIds:{isEmpty:false}}]},select:{id:true,autoDetect:true}})
+        this.prisma.shift.findMany({where:{status:"active",OR:[{autoAttendance:true},{autoCheckoutPositionIds:{isEmpty:false}},{autoCheckoutLevelIds:{isEmpty:false}}]},select:{id:true,autoDetect:true}})
       ]);
       if (!plans.length && !rules.length && !autoShifts.length) return;
       const automaticIds=new Set(rules.map(rule=>rule.employeeId)), shiftIds=new Set(autoShifts.map(shift=>shift.id));
