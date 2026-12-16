@@ -94,6 +94,14 @@ describe("attendance reports (AT-39)", () => {
     expect(rows[0].cells).toMatchObject({ checkIn: "07:32:05", fine: 0 });
   });
 
+  it("AT-39 keeps dates in source order per person with a stable date tie-break", () => {
+    const rows = punctualityReport(people, [
+      day({ date: "2026-10-07", shift: "C2", recordedAt: 2, lateMinutes: 1 }),
+      day({ date: "2026-10-30", shift: "C2", recordedAt: 1, lateMinutes: 2 })
+    ], "lateMinutes").rows;
+    expect(rows.map(r => [r.cells.shift,r.cells.date])).toEqual([["C2","2026-10-30"],["C2","2026-10-07"]]);
+  });
+
   it("lists late and early days with punches and minutes", () => {
     const days = [day({ lateMinutes: 10 }), day({ employeeId: "b", earlyMinutes: 15, date: "2026-12-02" }), day({ employeeId: "c" })];
     expect(punctualityReport(people, days, "lateMinutes").rows.map((row) => [row.cells.code, row.cells.minutes, row.cells.checkIn])).toEqual([["NV01", "10p", "08:10"]]);

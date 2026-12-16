@@ -146,8 +146,16 @@ export async function machineImportErrors(job:string){return call<{base64:string
 
 export type DeviceExportEntry = {
   id:string; createdAt:string; finishedAt:string|null; status:ExportJobView["status"];
-  rowCount:number|null; createdBy:{displayName:string|null}
+  title?:string; rowCount:number|null; createdBy:{displayName:string|null}
 };
+export async function getRecentExports(page: number) {
+  return call<{ items: DeviceExportEntry[]; total: number; page: number; limit: number }>(
+    "GET", "/exports/recent?page=" + page, undefined, "Không tải được danh sách file export."
+  );
+}
+export async function removeExports(ids: string[]) {
+  return call<{ removed: number }>("POST", "/exports/remove", { ids }, "Không xóa được file export.");
+}
 export async function getDeviceExportHistory(){
   return call<DeviceExportEntry[]>("GET","/attendance-devices/export-history",undefined,"Không tải được lịch sử export máy chấm công.");
 }

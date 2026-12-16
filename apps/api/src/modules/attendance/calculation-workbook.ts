@@ -194,7 +194,7 @@ export function calculationWorkbook(
         if (
           parts &&
           calculated &&
-          !(override && sheet === "DATES" && trace.skipCustom(i)) &&
+          !(override && sheet === "DATES" && key !== "CAL_MEALDAY" && trace.skipCustom(i)) &&
           !(override && extension && !trace.includesExtensions(sheet, key))
         ) {
           cell.value = {

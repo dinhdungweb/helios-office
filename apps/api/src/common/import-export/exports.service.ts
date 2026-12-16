@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
+import { BadRequestException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import type { ExportJob, Prisma, StoredFile } from "@prisma/client";
 import type { AuthenticatedUser } from "../../modules/auth/auth.types";
 import { AuditService } from "../audit/audit.service";
@@ -68,9 +68,64 @@ export class ExportsService {
     return this.view(job, null);
   }
 
+  private recentScope(user: AuthenticatedUser) {
+    const titles = new Map(this.registry.available(user).exports.map(item => [item.type, item.title]));
+    const where: Prisma.ExportJobWhereInput = {
+      createdById: user.account?.id ?? "",
+      createdAt: { gte: new Date(Date.now() - 7 * 86400000) },
+      type: { in: [...titles.keys()] }
+    };
+    return { where, titles };
+  }
+
+  async recent(user: AuthenticatedUser, page: number) {
+    const limit = 100;
+    if (!Number.isSafeInteger(page) || page < 1 || page > 1000000) throw new BadRequestException("Trang không hợp lệ.");
+    const { where, titles } = this.recentScope(user);
+    const [total, rows] = await this.prisma.$transaction([
+      this.prisma.exportJob.count({ where }),
+      this.prisma.exportJob.findMany({
+        where, skip: (page - 1) * limit, take: limit, orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        select: { id: true, type: true, status: true, rowCount: true, createdAt: true, finishedAt: true,
+          createdBy: { select: { displayName: true } } }
+      })
+    ]);
+    return { total, page, limit, items: rows.map(row => ({ ...row, title: titles.get(row.type) })) };
+  }
+
+  async remove(user: AuthenticatedUser, ids: string[]) {
+    const scope = this.recentScope(user);
+    const where: Prisma.ExportJobWhereInput = {
+      ...scope.where, id: { in: ids }, status: { in: ["ready", "failed"] }
+    };
+    const accountId = user.account?.id ?? "";
+    return this.prisma.$transaction(async tx => {
+      const rows = await tx.exportJob.findMany({ where, select: { id: true, type: true, fileId: true } });
+      const unavailable = () => new NotFoundException("Tệp không còn khả dụng hoặc đang xử lý.");
+      if (rows.length !== ids.length || !rows.length) throw unavailable();
+      const removed = await tx.exportJob.deleteMany({ where });
+      if (removed.count !== ids.length) throw unavailable();
+      // Invalidate downloads via the file service too. Physical cleanup follows the storage lifecycle.
+      const files = rows.flatMap(row => row.fileId ? [row.fileId] : []);
+      if (files.length) {
+        const result = await tx.storedFile.updateMany({
+          where: { id: { in: files }, purpose: "export_file", ownerId: accountId },
+          data: { status: "deleted", deletedAt: new Date() }
+        });
+        if (result.count !== files.length) throw unavailable();
+      }
+      await tx.auditLog.createMany({ data: rows.map(row => ({
+        ...this.audit.contextFields(), actorAccountId: accountId, action: "export.remove",
+        entityType: "ExportJob", entityId: row.id, beforeValue: asJson(row)
+      })) });
+      return { removed: removed.count };
+    });
+  }
+
   async get(user: AuthenticatedUser, id: string) {
     const job = await this.prisma.exportJob.findFirst({ where: { id, createdById: user.account?.id ?? "" }, include: { file: true } });
     if (!job) throw new NotFoundException(`Export ${id} was not found`);
+    this.registry.assertAllowed(user, this.registry.exportHandler(job.type));
     return this.view(job, job.file);
   }
 

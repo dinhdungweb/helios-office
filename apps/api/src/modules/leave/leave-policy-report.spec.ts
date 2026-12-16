@@ -3,6 +3,7 @@ import {
   type PolicyPerson,
   type PolicyMovement,
 } from "./leave-policy.types";
+import { LeaveReportService } from "./leave-report.service";
 import { calculatePolicyYear } from "./leave-policy-engine";
 import { leaveSnapshot, type Movement } from "./leave-report-math";
 const person: PolicyPerson = {
@@ -20,6 +21,38 @@ const person: PolicyPerson = {
   employment: [],
   hasTermination: false,
 };
+describe("AT-34/35 Trial 13165, advances on the monthly and annual board", () => {
+  const employee = { id: "qa", code: "QA", fullName: "QA", startDate: new Date("2020-01-01"), endDate: null };
+  const effectiveDate = new Date("2026-12-01");
+  const transactions = [
+    { field: "adjusted", category: "seniority", amount: 1, effectiveDate },
+    { field: "adjusted", category: "advance", amount: 2, effectiveDate }
+  ];
+  const data = {
+    employee: { findMany: async () => [employee] },
+    leaveBalance: { findMany: async () => [{
+      employeeId: "qa", leaveType: { code: "annual" }, transactions,
+      entitled: 0, used: 0, pending: 0, adjusted: 3, carriedOver: 0, expired: 0
+    }] }
+  };
+  const rule = defaultLeavePolicy("common", "2026-01");
+  const load = async (month: number | undefined, policies: typeof rule[]) => {
+    const reports = new LeaveReportService(data as never, { employeeWhere: () => ({}) } as never,
+      {} as never, {} as never, undefined, {
+        configuration: async () => ({ monthlyStartDay: 1, policies }),
+        person: async () => person
+      } as never);
+    const [row] = await reports.load({year:2026,month}, {} as never);
+    return row;
+  };
+  it.each([12,undefined])("honors disabled advances before filtering while keeping a manually granted day (%s)", async month => {
+    expect(await load(month,[rule])).toMatchObject({ advance:0, remaining:1, seniority:{closing:1} });
+    expect(await load(month,[])).toMatchObject({ advance:2, remaining:3 });
+    expect(await load(month,[{...rule,advanceEnabled:true}])).toMatchObject({ advance:2, remaining:3 });
+    expect(transactions[1].amount).toBe(2);
+  });
+});
+
 describe("AT-35 policy ledger and report agree", () => {
   it("expires the old annual remainder without consuming newly transferred carryover", () => {
     const config = {

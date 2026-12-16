@@ -16,6 +16,29 @@ export function automaticScheduleRows(grid: ScheduleGrid) {
   }));
 }
 
+// Trial 585: the first half of the pair is a day marker. Explicit source
+// formulas populate their own tabs. Only a DATES formula fills the daily board.
+export function mealBoardCell(
+  cell: {
+    date: string;
+    meal: { shift: number | null; overtime: number | null; total: number | null; issue: string | null } | null;
+    mealCount?: { planned: number; shift: number; overtime: number; absent: boolean } | null;
+  },
+  mode: "shift" | "overtime" | "total",
+  today: string,
+  hasDailyMeal: boolean,
+  hasSourceMeal: boolean,
+) {
+  const { meal, mealCount: counts, date } = cell;
+  const worked = (counts?.shift ?? 0) > 0;
+  const issue = meal?.issue;
+  const daily = hasDailyMeal ? meal?.total : undefined;
+  const shown = date <= today && (!!counts?.planned || !!issue || !!daily);
+  const value = mode === "total" && !hasDailyMeal && hasSourceMeal && !issue ? 0 : meal?.[mode] ?? null;
+  return { date, shown, count: mode === "overtime" ? counts?.overtime ?? 0 : Number(worked),
+    value, absent: !!counts?.absent, issue };
+}
+
 // Trial 584 exports overtime as numeric meal units. Other tabs keep a count and value pair.
 export function mealReportValue(
   mode: "shift" | "overtime" | "total",

@@ -39,6 +39,17 @@ describe("template formula evaluation",()=>{
   expect(result.days[0].values).toMatchObject({CAL_WORKDAY_SHIFT:0.5,CAL_WORKDAY_OVERTIME:0.25});
   expect(result.month.CAL_WORKDAY).toBe(0.75);expect(result.days[0].meal).toEqual({shift:1,overtime:0,total:1});expect(source.workUnits).toBe(1);
  });
+ it("AT-37 Trial 585 evaluates 31 daily meals without making blank dates worked days",()=>{
+  const monthDates=Array.from({length:31},(_,i)=>"2026-12-"+String(i+1).padStart(2,"0"));
+  const result=evaluateTemplateFormulas(compileTemplateFormulas([
+    row({scope:"DATES",kind:"formula",key:"CAL_MEALDAY",expression:"=3"}),
+    row({scope:"DATES",kind:"formula",key:"CAL_WORKDAY",expression:"=1"})
+  ]),monthDates.map((date,i)=>({date,source:i===9?source:null})),monthDates);
+  expect(result.month.CAL_MEALDAY).toBe(93);
+  expect(result.month.CAL_WORKDAY).toBe(1);
+  expect(result.days[30]).toMatchObject({values:null,meal:{shift:0,overtime:0,total:3}});
+  expect(result.issues).toEqual([]);
+ });
  it("supports an explicit month meal override independently from the default sum",()=>{
   const result=evaluateTemplateFormulas(compileTemplateFormulas([row({scope:"MONTH",kind:"formula",key:"CAL_MEALDAY",expression:"7"})]),[{date:dates[0],source}],dates);
   expect(result.month.CAL_MEALDAY).toBe(7);

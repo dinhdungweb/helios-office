@@ -134,7 +134,7 @@ export function overtimeRequestReport(people: ReportPerson[], requests: Overtime
 
 export type DaySource = {
   reportedMinutes?:number; convertedMinutes?:number|null; lateFine?:number|null; earlyFine?:number|null;
-  employeeId: string; date: string; shift: string | null; checkIn: string | null; checkOut: string | null;
+  employeeId: string; date: string; recordedAt?: number; shift: string | null; checkIn: string | null; checkOut: string | null;
   workedMinutes: number; overtimeMinutes: number; lateMinutes: number; earlyMinutes: number; scheduledMinutes: number;
 };
 
@@ -170,7 +170,7 @@ export function punctualityReport(people: ReportPerson[], days: DaySource[], fie
     { key: "minutes", label, align: "center" }, {key:"fine",label:field==="lateMinutes"?"Phạt đi muộn":"Phạt về sớm",align:"right"}];
   const rows: ReportRow[] = days
     .filter((day) => day[field] > 0 && byPerson.has(day.employeeId))
-    .sort((a, b) => order.get(a.employeeId)! - order.get(b.employeeId)! || a.date.localeCompare(b.date))
+    .sort((a, b) => order.get(a.employeeId)! - order.get(b.employeeId)! || (a.recordedAt ?? 0) - (b.recordedAt ?? 0) || a.date.localeCompare(b.date))
     .map((day) => ({
       id: `${day.employeeId}:${day.date}`,
       cells: { ...personCells(byPerson.get(day.employeeId)!), shift: day.shift, date: day.date, checkIn: day.checkIn, checkOut: day.checkOut, minutes: punctualityDuration(day[field]), fine: (field==="lateMinutes"?day.lateFine:day.earlyFine)??null }

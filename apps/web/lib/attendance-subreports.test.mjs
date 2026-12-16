@@ -1,7 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mealPreview, automaticScheduleRows, mealReportValue } from "./attendance-subreports.ts";
+import { mealPreview, automaticScheduleRows, mealBoardCell, mealReportValue } from "./attendance-subreports.ts";
 import { checkReportPage, reportGrid } from "./attendance-report-display.ts";
+test("AT-37 Trial 585 keeps the shift, overtime and DATES values separate on a two-shift day", () => {
+  const today = "2026-12-16";
+  const cell = { date: "2026-12-10", meal: {shift:2,overtime:2,total:4,issue:null},
+    mealCount: {planned:2,shift:2,overtime:2,absent:false} };
+  const display = (input,mode,daily) => {
+    const c=mealBoardCell(input,mode,today,daily,true);
+    return c.shown ? mealReportValue(mode,c.count,c.value) : null;
+  };
+  assert.deepEqual(["shift","overtime","total"].map(m=>display(cell,m,false)),["1|2",2,"1|0"]);
+  const off = { date:today, mealCount:null, meal:{shift:0,overtime:0,total:3,issue:null} };
+  assert.equal(display(off,"total",true),"0|3");
+  assert.equal(display(off,"shift",true),"0|0");
+  assert.equal(display({...off,date:"2026-12-17"},"total",true),null);
+  assert.equal(display(off,"total",false),null);
+});
 test("meal counts only calculated employed days at or above the selected threshold", () => {
   const cell = { id: "result", date: "2026-12-08", employed: true, workedMinutes: 240, paidLeaveUnits: 1 };
   assert.equal(mealPreview(cell, "2026-12-09", 240), 1);

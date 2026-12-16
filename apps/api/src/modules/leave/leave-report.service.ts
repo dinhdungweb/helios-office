@@ -1,3 +1,4 @@
+import { policyAdvance, policyFor, policyMonth } from "./leave-policy-engine";
 import { manualCorrections } from "./leave-manual-reset";
 import { LeavePolicyAccrualService } from "./leave-policy-accrual.service";
 import { LeavePolicySettingsService } from "./leave-policy-settings.service";
@@ -252,22 +253,31 @@ export class LeaveReportService {
           year,
           ...leavePeriod(movements, year, query.month, person),
         };
-      })
-;
+      });
+    // Report projection only. Keep the original manual entry in the ledger for audit.
+    const now = today();
     if (this.policySettings) {
       const config = await this.policySettings.configuration();
-      if (config.policies.some(p => p.advanceEnabled)) for (const row of rows) {
-        const advance = await this.policySettings.advance(row.employee.id, year);
-        row.advance = Math.round((row.advance + advance) * 100) / 100;
-        row.remaining = Math.round((row.remaining + advance) * 100) / 100;
+      const asOf = end < now ? end : now;
+      const current = start <= now && now <= end;
+      const mayGrant = current && config.policies.some(p => p.advanceEnabled);
+      for (const row of rows) {
+        if (!config.policies.length || (!row.advance && !mayGrant)) continue;
+        const person = await this.policySettings.person(row.employeeId, year);
+        const rule = policyFor(config, person, policyMonth(config, asOf));
+        // Trial 13165: an explicit no-advance policy keeps the adjustment editable
+        // but the report and its export do not add it to the available balance.
+        if (rule && !rule.advanceEnabled) row.advance = 0;
+        if (mayGrant && rule?.advanceEnabled) {
+          row.advance = Math.round((row.advance + policyAdvance(config, person, asOf)) * 100) / 100;
+        }
+        row.remaining = Math.round((row.total.closing + row.advance) * 100) / 100;
       }
     }
-    const filtered = rows      .filter(
-        (r) =>
-          (!q ||
-            `${r.code} ${r.fullName}`.toLocaleLowerCase("vi").includes(q)) &&
-          matchesReport(r, filter, today()),
-      );
+    const filtered = rows.filter(
+      r => (!q || `${r.code} ${r.fullName}`.toLocaleLowerCase("vi").includes(q)) &&
+        matchesReport(r, filter, now),
+    );
     const sort = query.sort ?? "fullName";
     if (!Object.hasOwn(REPORT_FIELDS, sort) && sort !== "department")
       throw new BadRequestException("Cột sắp xếp không hợp lệ.");

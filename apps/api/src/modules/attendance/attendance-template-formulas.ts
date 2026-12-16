@@ -177,7 +177,8 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
       const dynamic = !isGpsKey(key) && dynamicKey(scope,key) && !Object.hasOwn(record.values,key) && scope!=="SHIFTS" ? compileAttendanceExpression(scope==="MONTH"?`SUM(DATES!${key})`:`SUMIFS(SHIFTS!${key},SHIFTS!DATE,DATE)`) : undefined;
       const expression = custom?.compiled ?? (Object.hasOwn(record.values, key) ? undefined : builtins.get(scope + "!" + key) ?? dynamic);
       let result: PayrollScalar;
-      if (scope === "DATES" && !record.source && custom && !cells[index]?.extensions?.length && !EXTRA_TEMPLATE_SCOPES.some(scope => (extras.get(record.date)?.[scope]?.length ?? 0) > 0)) result = new Prisma.Decimal(0);
+      // Trial 585 evaluates an explicit meal formula on every calendar day, including future dates.
+      if (scope === "DATES" && key !== "CAL_MEALDAY" && !record.source && custom && !cells[index]?.extensions?.length && !EXTRA_TEMPLATE_SCOPES.some(scope => (extras.get(record.date)?.[scope]?.length ?? 0) > 0)) result = new Prisma.Decimal(0);
       else if (expression) result = expression.evaluate(ref => {
         if (!ref.scope) return resolve(scope, index, ref.key);
         const target = ref.scope as TemplateFormulaScope;
@@ -245,7 +246,12 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
       const values = tables[row.scope].flatMap((record, i) => record.date === cell.date && (!record.extension||extensionRows.has(row)) ? [read(row.scope, i, row.key)] : []);
       columns[row.scope + "!" + row.key] = values.some(value => value == null) ? null : values.length === 1 ? values[0] : values.join(" | ");
     }
-    if (!cell.source) return { date: cell.date, values: null, columns };
+    if (!cell.source) {
+      const dailyMeal = rowMap.has("DATES!CAL_MEALDAY")
+        ? { shift: 0, overtime: 0, total: read("DATES", index, "CAL_MEALDAY") as number | null }
+        : undefined;
+      return { date: cell.date, values: null, columns, meal: dailyMeal };
+    }
     const values: Values = { ...tables.DATES[index].values };
     const breakdown=["WORKDAY","WORKHOUR","WORKMINUTE"].flatMap(unit=>["SHIFT","HOLIDAY","MISSION","OVERTIME"].map(kind=>`CAL_${unit}_${kind}`));
     for (const key of new Set([...outputs,...breakdown, ...rows.filter(row => row.scope === "DATES").map(row => row.key)])) values[key] = read("DATES", index, key);

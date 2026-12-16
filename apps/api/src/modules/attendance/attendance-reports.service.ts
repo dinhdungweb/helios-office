@@ -300,14 +300,15 @@ export class AttendanceReportsService {
     const rates=await this.calculation.getPolicy();
     const rows = await this.prisma.attendanceDay.findMany({
       where: { employeeId: { in: ids }, workDate: { gte: new Date(from), lte: new Date(to) } },
-      select: { employeeId: true, workDate: true, checkIn: true, checkOut: true, scheduledStart: true, scheduledEnd: true, workedMinutes: true, overtimeMinutes: true,
+      select: { employeeId: true, workDate: true, createdAt: true, checkIn: true, checkOut: true, scheduledStart: true, scheduledEnd: true, workedMinutes: true, overtimeMinutes: true,
         otNormalDayMinutes:true,otNormalNightMinutes:true,otRestDayMinutes:true,otRestNightMinutes:true,otHolidayDayMinutes:true,otHolidayNightMinutes:true, lateMinutes: true, earlyMinutes: true,
-        shift: { select: { code: true, name: true, requiredMinutes: true } } }
+        shift: { select: { code: true, requiredMinutes: true } } }
     });
     return rows.map((row) => ({
       employeeId: row.employeeId,
       date: row.workDate.toISOString().slice(0, 10),
-      shift: row.shift ? `${row.shift.code} - ${row.shift.name}` : null,
+      shift: row.shift?.code ?? null,
+      recordedAt: row.createdAt.getTime(),
       checkIn: row.checkIn ? time.format(row.checkIn) : null,
       checkOut: row.checkOut ? time.format(row.checkOut) : null,
       convertedMinutes: convertedOvertimeMinutes(row,rates),

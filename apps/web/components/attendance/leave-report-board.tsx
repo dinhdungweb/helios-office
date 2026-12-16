@@ -511,6 +511,7 @@ export function LeaveReportBoard({
           {Math.min(first + data.items.length, data.total)} / {data.total} bản
           ghi
         </span>
+        {data.pageCount > 1 && <>
         <label>
           Trang:{" "}
           <select
@@ -544,6 +545,7 @@ export function LeaveReportBoard({
         >
           <CaretRight size={16} />
         </button>
+        </>}
       </div>
       <ExportStatus state={exporting.state} onDismiss={exporting.dismiss} />
       {error ? (

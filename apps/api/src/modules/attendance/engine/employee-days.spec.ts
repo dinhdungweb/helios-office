@@ -510,6 +510,15 @@ describe("AT-38 Trial 553, employee schedule and approved absences", () => {
     ]]])
   };
   const automaticAttendanceDates = new Set([date]);
+  it("AT-38 Trial 585 counts two consecutive automatic shifts once each without physical punches", () => {
+    const morning = shift("first", 420, 720);
+    const afternoon = shift("second", 720, 1020);
+    const plan = { shiftIds: [morning.id, afternoon.id], kind: "shifts" as const, title: "QA", planId: "1093", autoAttendance: false };
+    const day = run({ from: date, to: date, now: vn(date,"18:00").getTime(), automaticAttendanceDates,
+      planned: new Map([[date, plan]]), shifts: new Map([[morning.id, morning], [afternoon.id, afternoon]]) })[0];
+    expect(day.punchCount).toBe(0);
+    expect(day.result).toMatchObject({ workedMinutes: 600, workUnits: 2, checkIn: vn(date,"07:00"), checkOut: vn(date,"17:00") });
+  });
   it("uses the scheduled endpoints, deducts 150 unpaid minutes and preserves the zero physical punch count", () => {
     const day = run({ ...fixture, automaticAttendanceDates })[0];
     expect(day.punchCount).toBe(0);

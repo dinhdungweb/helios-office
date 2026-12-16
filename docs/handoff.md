@@ -1,3 +1,13 @@
+## 16/12/2026 10h20 — AT-32, AT-34, AT-35, AT-37, AT-38 và AT-39
+
+[Đối chiếu Trial và Chrome QA](test-reports/2026-12-16-trial585.md). Đã hoàn duyệt lịch 1093 và đơn 1194, kiểm tra Chờ duyệt, gỡ điều chỉnh phép thử, kiểm tra 92 giờ và 6,25 công, ngừng mẫu 585. Đã kiểm tra 666 ô công ăn, 104 ô muộn/sớm, 54 ô phép. Phạm vi còn thiếu được ghi trong biên bản. Không dùng hồ sơ thật để thử ghi production.
+
+## 16/12/2026 09h34 — Hậu kiểm AT-32, AT-34, AT-35, AT-37, AT-38 và AT-39
+
+[Biên bản](test-reports/2026-12-16-at32-39.md) · [main c8999a7](https://github.com/dinhdungweb/helios-office/commit/c8999a7486b52a6fb0caa040083e52e1c37f1fff). [Actions](https://github.com/dinhdungweb/helios-office/actions/runs/49699163988) không khởi chạy do khóa thanh toán. Cả bảy bước kiểm tra trên git archive của c8999a7 thành công, 1.856 kiểm thử đơn vị, 119 tích hợp, 94 giao diện. Lint 87 cảnh báo, 0 lỗi. Production trả 502 lúc 09h32m37 và worker tạm ngừng trong lúc chuyển bản. Từ 09h32m57 phục vụ build `_I3eaIcL_Lovv-DD4_8vY`. Đã xác minh lại web 200, API 200, cơ sở dữ liệu, Redis và worker hoạt động, API nhân sự trả 401 và trang riêng chuyển hướng 307 khi chưa đăng nhập.
+
+Chrome HELIOSOFFICIAL đã tải lại trang danh sách, tạo và nhập máy, lịch sử nhập, tiến trình file và lịch sử xuất. Xác nhận 17 trường, hai toán tử Nhân sự, khung cao 500, vùng cuộn 398, chân hộp 53 px. Hai trang xuất của tài khoản không có bản ghi, đã thử thao tác theo dòng ở QA. Đã mở bảng phép tháng, năm, nhập, lịch sử, cài đặt phép, ba chế độ công ăn, cài đặt ca, lịch tự động với chín trường và danh sách mười báo cáo. Mười trang báo cáo đều có Export, không lỗi hiển thị hoặc tràn ngang cấp trang ở kích thước đã kiểm tra. Có lần chờ phần tử main quá hạn, đã mở lại và xác nhận nội dung cuối. Không thay đổi dữ liệu production. Giữ cả sáu mục ở partial theo giới hạn ghi trong biên bản.
+
 ## 16/12/2026 09h10 — AT-32, Xem tiến trình, lịch sử và thứ tự Excel
 
 [Biên bản](test-reports/2026-12-16-at32-39.md). Bản dd2fa82 đã qua bảy bước kiểm tra trong thư mục sạch, Actions bị chặn thanh toán. Đã đối chiếu hai trang đích thật với Trial 2365 và sửa lại trên Chrome QA. Khi xuất ba máy với cùng dữ liệu, tên sheet, thứ tự hàng và 12/12 ô đều khớp. Tổng cộng đã đối chiếu **506 giá trị trong 10 cặp tệp**. Chưa kiểm tra được thao tác tải qua liên kết giả lập cục bộ do Chrome chặn. Xem tiến trình giới hạn ở các tệp máy của tài khoản trong bảy ngày gần nhất.

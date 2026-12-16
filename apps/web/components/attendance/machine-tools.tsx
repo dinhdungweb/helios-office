@@ -1,12 +1,15 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { FormCheckbox } from "@/components/ui/form-controls";
 import { ModalDialog } from "@/components/ui/primitives";
 import {
   UploadSimple,
   ArrowSquareOut,
   Export,
   FileDownload,
+  PencilSimple,
+  Trash,
   LinkSimple,
   ListBullets,
   MagnifyingGlass,
@@ -17,6 +20,8 @@ import {
 } from "@/lib/icons";
 import {
   getDeviceExportHistory,
+  getRecentExports,
+  removeExports,
   getExportAction,
   startExportAction,
   type DeviceExportEntry,
@@ -502,13 +507,28 @@ export function MachineExport({ params, selection }: { params: Record<string, st
 
 export function MachineHistory({ progress = false }: { progress?: boolean }) {
   const [rows, update] = useState<DeviceExportEntry[] | null>(null);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [limit, setLimit] = useState(100);
+  const [selection, select] = useState<string[]>([]);
+  const [pending, confirmRemoval] = useState<string[]>([]);
+  const [removing, setRemoving] = useState(false);
+  const [revision, reload] = useState(0);
+  const selectable = rows?.filter(row => row.status !== "running").map(row => row.id) ?? [];
+  const selected = selectable.filter(id => selection.includes(id));
+  const changePage = (next: number) => {
+    update(null);
+    select([]);
+    setMenu(null);
+    setPage(next);
+  };
   const [error, warn] = useState("");
   const [menu, setMenu] = useState<{id: string; x: number; y: number} | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!menu) return;
     const previous = document.activeElement;
-    menuRef.current?.querySelector("button")?.focus();
+    menuRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
     const outside = (e: PointerEvent) => {
       if (!menuRef.current?.contains(e.target as Node)) setMenu(null);
     };
@@ -530,15 +550,24 @@ export function MachineHistory({ progress = false }: { progress?: boolean }) {
     let timer: ReturnType<typeof setTimeout>;
     const refresh = async () => {
       try {
-        const res = await getDeviceExportHistory();
+        const res = progress ? await getRecentExports(page) : await getDeviceExportHistory();
         if (gone) return;
         if (!res.ok) {
           warn(res.error);
           return;
         }
-        const since = Date.now() - 7 * 86400000;
-        update(progress ? res.data.filter(row => Date.parse(row.createdAt) >= since) : res.data);
-        if (res.data.some((r) => r.status === "running")) timer = setTimeout(refresh, 2500);
+        const data = res.data;
+        const items = Array.isArray(data) ? data : data.items;
+        if (!Array.isArray(data)) {
+          if (page > 1 && !items.length) {
+            setPage(Math.max(1, Math.ceil(data.total / data.limit)));
+            return;
+          }
+          setTotal(data.total);
+          setLimit(data.limit);
+        }
+        update(items);
+        if (items.some((r) => r.status === "running")) timer = setTimeout(refresh, 2500);
       } catch {
         if (!gone) warn("Không tải được lịch sử export.");
       }
@@ -548,7 +577,27 @@ export function MachineHistory({ progress = false }: { progress?: boolean }) {
       gone = true;
       clearTimeout(timer);
     };
-  }, [progress]);
+  }, [progress, page, revision]);
+  const remove = async () => {
+    if (removing || !pending.length) return;
+    setRemoving(true);
+    warn("");
+    try {
+      const result = await removeExports(pending);
+      if (!result.ok) warn(result.error);
+      else {
+        const ids = new Set(pending);
+        update(previous => previous?.filter(row => !ids.has(row.id)) ?? null);
+        select(previous => previous.filter(id => !ids.has(id)));
+      }
+    } catch {
+      warn("Không xóa được file export.");
+    } finally {
+      confirmRemoval([]);
+      setRemoving(false);
+      reload(value => value + 1);
+    }
+  };
   const download = async (id: string) => {
     setMenu(null);
     warn("");
@@ -571,7 +620,7 @@ export function MachineHistory({ progress = false }: { progress?: boolean }) {
   };
   const openMenu = (id: string, x: number, y: number) => setMenu({
     id, x: Math.max(4, Math.min(x, window.innerWidth - 244)),
-    y: Math.max(4, Math.min(y, window.innerHeight - 70)),
+    y: Math.max(4, Math.min(y, window.innerHeight - (progress ? 158 : 70))),
   });
   const action = progress ? "Tải xuống" : "Tải lại";
   const columns = progress
@@ -579,9 +628,18 @@ export function MachineHistory({ progress = false }: { progress?: boolean }) {
     : ["Bắt đầu", "Cập nhật", "Số bản ghi", "Trạng thái", "Tiến độ", "Người thực hiện"];
   return (
     <section className={styles.board}>
-      <div className={styles.toolbar}>
-        {rows?.length ? "Hiển thị 1 - " + rows.length + " / " + rows.length + " bản ghi" : null}
-      </div>
+      {(!progress || selected.length > 0 || total > limit) && <div className={styles.toolbar}>
+        {progress ? selected.length ? <>
+          <button type="button" onClick={() => select([])} aria-label="Bỏ chọn"><X size={16}/></button>
+          <span>Đã chọn {selected.length} bản ghi</span>
+          <button type="button" onClick={() => confirmRemoval(selected)}><Trash size={16}/> Xóa</button>
+        </> : total > limit ? <>
+          <span>Hiển thị {(page - 1) * limit + 1} - {Math.min(page * limit, total)} / {total} bản ghi</span>
+          <span>Trang {page} / {Math.ceil(total / limit)}</span>
+          <button type="button" disabled={page === 1} onClick={() => changePage(page - 1)}>Trang trước</button>
+          <button type="button" disabled={page * limit >= total} onClick={() => changePage(page + 1)}>Trang sau</button>
+        </> : null : rows?.length ? "Hiển thị 1 - " + rows.length + " / " + rows.length + " bản ghi" : null}
+      </div>}
       {error && <p role="alert">{error}</p>}
       {!rows ? (
         !error && <p role="status">Đang tải…</p>
@@ -595,32 +653,35 @@ export function MachineHistory({ progress = false }: { progress?: boolean }) {
                 <tr>
                   {columns.map(
                     (label) => (
-                      <th key={label}>{label}</th>
+                      <th key={label}>{label || <FormCheckbox aria-label="Chọn tất cả file trên trang"
+                        label={<span className="sr-only">Chọn tất cả</span>} disabled={!selectable.length}
+                        checked={!!selected.length && selected.length === selectable.length}
+                        onChange={e => select(e.target.checked ? selectable : [])}/>}</th>
                     ),
                   )}
                 </tr>
               </thead>
               <tbody>
                 {rows.map((r) => (
-                  <tr key={r.id} tabIndex={r.status === "ready" ? 0 : undefined}
+                  <tr key={r.id} tabIndex={r.status === "ready" || (progress && r.status === "failed") ? 0 : undefined}
                     onContextMenu={e => {
-                      if (r.status !== "ready") return;
+                      if (r.status !== "ready" && !(progress && r.status === "failed")) return;
                       e.preventDefault();
                       openMenu(r.id, e.clientX, e.clientY);
                     }}
                     onKeyDown={e => {
-                      if (r.status !== "ready" || !(e.key === "ContextMenu" || (e.shiftKey && e.key === "F10"))) return;
+                      if ((r.status !== "ready" && !(progress && r.status === "failed")) || !(e.key === "ContextMenu" || (e.shiftKey && e.key === "F10"))) return;
                       e.preventDefault();
                       const box = e.currentTarget.getBoundingClientRect();
                       openMenu(r.id, box.left + 60, box.top + 30);
                     }}>
                     {progress ? <>
-                      <td>{r.status === "ready" && (
-                        <button type="button" aria-label={action} title={action} className={styles.textLink}
-                          onClick={() => void download(r.id)}><FileDownload size={16}/></button>
-                      )}</td>
-                      <td>{r.rowCount == null ? "" : r.rowCount + " bản ghi "}Máy chấm công ngày {date.format(new Date(r.createdAt))}.</td>
-                      <td>Máy chấm công</td>
+                      <td><FormCheckbox aria-label={"Chọn file " + r.title + " " + time(r.createdAt)}
+                        label={<span className="sr-only">Chọn file</span>} disabled={r.status === "running"}
+                        checked={selected.includes(r.id)}
+                        onChange={e => select(e.target.checked ? [...selected, r.id] : selected.filter(id => id !== r.id))}/></td>
+                      <td>{r.rowCount == null ? "" : r.rowCount + " bản ghi "}{r.title} ngày {date.format(new Date(r.createdAt))}.</td>
+                      <td>{r.title}</td>
                       <td>{r.status === "ready" ? "100%" : r.status === "failed" ? "Thất bại" : "Đang xử lý"}</td>
                       <td>{time(r.finishedAt ?? r.createdAt)}</td>
                     </> : <>
@@ -654,10 +715,23 @@ export function MachineHistory({ progress = false }: { progress?: boolean }) {
         </div>
       )}
       {menu && <div className={styles.context} role="menu" ref={menuRef} style={{left: menu.x, top: menu.y}}>
-        <button type="button" role="menuitem" onClick={() => void download(menu.id)}>
+        <button type="button" role="menuitem" disabled={rows?.find(r => r.id === menu.id)?.status !== "ready"} onClick={() => void download(menu.id)}>
           <FileDownload size={16} />{action}
         </button>
+        {progress && <>
+          <button type="button" role="menuitem" disabled><PencilSimple size={16}/>Sửa</button>
+          <button type="button" role="menuitem" onClick={() => { confirmRemoval([menu.id]); setMenu(null); }}>
+            <Trash size={16}/>Xóa
+          </button>
+        </>}
       </div>}
+      {pending.length > 0 && <Popup title="Xác nhận" close={() => { if (!removing) confirmRemoval([]); }}>
+        <p className={styles.notice}>Bạn có chắc muốn xóa {pending.length === 1 ? "bản ghi này" : pending.length + " bản ghi đã chọn"}?</p>
+        <footer className={styles.editorFooter}>
+          <button type="button" className="primary-button" disabled={removing} onClick={() => void remove()}>Đồng ý</button>
+          <button type="button" className="secondary-button" disabled={removing} onClick={() => confirmRemoval([])}>Hủy bỏ</button>
+        </footer>
+      </Popup>}
     </section>
   );
 }

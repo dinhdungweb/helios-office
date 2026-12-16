@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsBoolean, IsObject, IsOptional, IsString, MaxLength, MinLength } from "class-validator";
+import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsUUID, IsBoolean, IsObject, IsOptional, IsString, MaxLength, MinLength } from "class-validator";
 
 export class CreateImportDto {
   @ApiProperty({ example: "job_positions", description: "Import type, see GET /imports/types." })
@@ -25,6 +25,16 @@ export class CommitImportDto {
   @IsOptional()
   @IsBoolean()
   skipInvalid?: boolean;
+}
+
+export class RemoveExportsDto {
+  @ApiProperty({ type: [String], minItems: 1, maxItems: 100, uniqueItems: true })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(100)
+  @ArrayUnique()
+  @IsUUID("4", { each: true })
+  ids!: string[];
 }
 
 export class CreateExportDto {
