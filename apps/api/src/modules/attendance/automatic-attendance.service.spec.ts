@@ -23,6 +23,17 @@ function setup() {
   return { service, prisma, periods, recalc, scopes, rule };
 }
 describe("automatic attendance rules", () => {
+  it("keeps the same creation order within a department on initial load and when returning from date sort",async()=>{
+    const {service,prisma}=setup();
+    const orderBy=[{employee:{department:{name:"asc"}}},{createdAt:"asc"},{id:"asc"}];
+    await service.list(user,{});
+    await service.list(user,{sort:"startDate",order:"desc"});
+    await service.list(user,{sort:"department",order:"asc"});
+    expect(prisma.automaticAttendanceRule.findMany.mock.calls.map(([args])=>args.orderBy)).toEqual([
+      orderBy,[{startDate:"desc"},{id:"asc"}],orderBy
+    ]);
+  });
+
   it("intersects a direct rule link with employee scope, even when matching any filter", async () => {
     const {service,prisma}=setup();
     const ruleId="83173b93-4dab-4a47-b42b-6b8854db0ed4";

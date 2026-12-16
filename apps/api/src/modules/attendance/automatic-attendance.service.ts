@@ -60,7 +60,12 @@ export async function automaticListArgs(prisma: PrismaService, employeeWhere: Pr
     department:{employee:{department:{name:direction}}}, position:{employee:{position:{name:direction}}}, jobTitle:{employee:{jobTitle:{name:direction}}},
   };
   const chosen = query.sort && Object.hasOwn(sorts,query.sort) ? sorts[query.sort] : undefined;
-  const orderBy: Prisma.AutomaticAttendanceRuleOrderByWithRelationInput[] = chosen ? [chosen,{id:"asc"}] : [{ employee: { department: { name: "asc" } } }, { employee: { code: "asc" } }, { startDate: "desc" }, { id: "asc" }];
+  // The default department view and explicit department sort use the same
+  // stable order for ties. A later start date does not imply a newer record.
+  const orderBy: Prisma.AutomaticAttendanceRuleOrderByWithRelationInput[] =
+    !chosen || query.sort === "department"
+      ? [chosen ?? { employee: { department: { name: "asc" } } }, { createdAt: "asc" }, { id: "asc" }]
+      : [chosen, { id: "asc" }];
   return { where, orderBy };
 }
 

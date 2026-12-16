@@ -1,3 +1,7 @@
+## 16/12/2026 22h48 · AT-38 và kiểm tra XLSX liên quan
+
+[Chi tiết kiểm tra](test-reports/2026-12-16-at32-39-personal-leave.md#kiểm-tra-bổ-sung-trong-lúc-đợi-triển-khai). Trên Chrome HELIOSOFFICIAL đã so hai lịch Trial 327 và 329 với QA. Bảng thích ứng dữ liệu, mặc định Phòng ban tăng, đổi cột đảo chiều, danh sách và tệp chung thứ tự. Còn chênh ID nội bộ, trạng thái đồng bộ máy và HTML trong Excel thiết bị. Xác minh build production sau khi VPS nhận bản bổ sung.
+
 ## 16/12/2026 22h37 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39
 
 [Biên bản Chrome, phép cá nhân và XLSX](test-reports/2026-12-16-at32-39-personal-leave.md). Từ mã hoặc tên nhân sự mở chi tiết phép theo phạm vi. Đã tính lại tháng 12 bằng dịch vụ chính sách, khớp 816 ô số liệu và kỳ, ba giao dịch thâm niên, 132 ô Excel. Máy và lịch tự động báo lỗi theo trường, công ăn đọc các trang mẫu còn lại, báo cáo giữ loại phép cũ. Trial còn máy QAAT322216 tạm dừng. Không thay dữ liệu production. Giữ partial cho các giới hạn ghi trong biên bản. Khi triển khai xong cần kiểm tra bản mới trên cùng Chrome HELIOSOFFICIAL.
