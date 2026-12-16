@@ -1,3 +1,7 @@
+## 16/12/2026 09h10 — AT-32, Xem tiến trình, lịch sử và thứ tự Excel
+
+[Biên bản](test-reports/2026-12-16-at32-39.md). Bản dd2fa82 đã qua bảy bước kiểm tra trong thư mục sạch, Actions bị chặn thanh toán. Đã đối chiếu hai trang đích thật với Trial 2365 và sửa lại trên Chrome QA. Khi xuất ba máy với cùng dữ liệu, tên sheet, thứ tự hàng và 12/12 ô đều khớp. Tổng cộng đã đối chiếu **506 giá trị trong 10 cặp tệp**. Chưa kiểm tra được thao tác tải qua liên kết giả lập cục bộ do Chrome chặn. Xem tiến trình giới hạn ở các tệp máy của tài khoản trong bảy ngày gần nhất.
+
 ## 16/12/2026 09h01 — AT-32, bộ lọc nâng cao và xuất theo phạm vi
 
 [Biên bản](test-reports/2026-12-16-at32-39.md). Đã hậu kiểm bản 302288e trên Chrome sau khi production chuyển sang build ny03rCAMdMQdRQyLUpeVi lúc 08h48, một lần 502 rồi phục hồi. Đã mở Máy chấm, tạo mới, nhập và lịch sử, bảng phép năm, tháng, nhập và lịch sử, cài đặt phép, ba chế độ công ăn và liên kết cài đặt, lịch tự động, danh sách và cả mười báo cáo. Tất cả báo cáo hiện Export, không tràn ngang trang ở 1920 × 791. Không ghi dữ liệu production. GitHub Actions bị chặn do thanh toán, đã chạy cả bảy bước trên bản sạch và VPS tự phát hành.

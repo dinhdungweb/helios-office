@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ModalDialog } from "@/components/ui/primitives";
 import {
@@ -489,7 +488,7 @@ export function MachineExport({ params, selection }: { params: Record<string, st
             Quá trình xuất dữ liệu đang thực hiện. Bạn có thể tải file khi hoàn thành.
           </div>
           <footer className={styles.editorFooter}>
-            <Link href={historyUrl}>Xem tiến trình</Link>
+            <Link href="/user/attendance/devices?history=progress">Xem tiến trình</Link>
             <button className="secondary-button" type="button" onClick={close}>
               Thoát
             </button>
@@ -501,10 +500,31 @@ export function MachineExport({ params, selection }: { params: Record<string, st
   );
 }
 
-export function MachineHistory() {
+export function MachineHistory({ progress = false }: { progress?: boolean }) {
   const [rows, update] = useState<DeviceExportEntry[] | null>(null);
   const [error, warn] = useState("");
-  const router = useRouter();
+  const [menu, setMenu] = useState<{id: string; x: number; y: number} | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const previous = document.activeElement;
+    menuRef.current?.querySelector("button")?.focus();
+    const outside = (e: PointerEvent) => {
+      if (!menuRef.current?.contains(e.target as Node)) setMenu(null);
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape" || e.key === "Tab") {
+        setMenu(null);
+        if (previous instanceof HTMLElement) previous.focus();
+      }
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", key);
+    };
+  }, [menu]);
   useEffect(() => {
     let gone = false;
     let timer: ReturnType<typeof setTimeout>;
@@ -516,7 +536,8 @@ export function MachineHistory() {
           warn(res.error);
           return;
         }
-        update(res.data);
+        const since = Date.now() - 7 * 86400000;
+        update(progress ? res.data.filter(row => Date.parse(row.createdAt) >= since) : res.data);
         if (res.data.some((r) => r.status === "running")) timer = setTimeout(refresh, 2500);
       } catch {
         if (!gone) warn("Không tải được lịch sử export.");
@@ -527,8 +548,9 @@ export function MachineHistory() {
       gone = true;
       clearTimeout(timer);
     };
-  }, []);
+  }, [progress]);
   const download = async (id: string) => {
+    setMenu(null);
     warn("");
     try {
       const res = await getExportAction(id);
@@ -538,20 +560,26 @@ export function MachineHistory() {
       warn("Không tải được file.");
     }
   };
-  const time = (v: string) =>
-    new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Asia/Ho_Chi_Minh",
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(new Date(v)) +
-    " " +
-    new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date(v));
+  const date = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Ho_Chi_Minh" });
+  const clock = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit",
+    ...(progress ? { second: "2-digit" } : {}),
+  });
+  const time = (v: string) => {
+    const d = new Date(v);
+    return progress ? date.format(d) + " " + clock.format(d) : clock.format(d) + " " + date.format(d);
+  };
+  const openMenu = (id: string, x: number, y: number) => setMenu({
+    id, x: Math.max(4, Math.min(x, window.innerWidth - 244)),
+    y: Math.max(4, Math.min(y, window.innerHeight - 70)),
+  });
+  const action = progress ? "Tải xuống" : "Tải lại";
+  const columns = progress
+    ? ["", "Tiêu đề", "Đối tượng", "Tiến trình", "Cập nhật cuối", "Người tạo"]
+    : ["Bắt đầu", "Cập nhật", "Số bản ghi", "Trạng thái", "Tiến độ", "Người thực hiện"];
   return (
     <section className={styles.board}>
       <div className={styles.toolbar}>
-        <button type="button" onClick={() => router.push("/user/attendance/devices")}>
-          Máy chấm
-        </button>
         {rows?.length ? "Hiển thị 1 - " + rows.length + " / " + rows.length + " bản ghi" : null}
       </div>
       {error && <p role="alert">{error}</p>}
@@ -562,10 +590,10 @@ export function MachineHistory() {
       ) : (
         <div className={styles.tableArea}>
           <div className={styles.tableShell}>
-            <table className={styles.table}>
+            <table className={progress ? css.exportProgress : css.exportHistory}>
               <thead>
                 <tr>
-                  {["Bắt đầu", "Cập nhật", "Số bản ghi", "Trạng thái", "Tiến độ", "Người thực hiện"].map(
+                  {columns.map(
                     (label) => (
                       <th key={label}>{label}</th>
                     ),
@@ -574,7 +602,28 @@ export function MachineHistory() {
               </thead>
               <tbody>
                 {rows.map((r) => (
-                  <tr key={r.id}>
+                  <tr key={r.id} tabIndex={r.status === "ready" ? 0 : undefined}
+                    onContextMenu={e => {
+                      if (r.status !== "ready") return;
+                      e.preventDefault();
+                      openMenu(r.id, e.clientX, e.clientY);
+                    }}
+                    onKeyDown={e => {
+                      if (r.status !== "ready" || !(e.key === "ContextMenu" || (e.shiftKey && e.key === "F10"))) return;
+                      e.preventDefault();
+                      const box = e.currentTarget.getBoundingClientRect();
+                      openMenu(r.id, box.left + 60, box.top + 30);
+                    }}>
+                    {progress ? <>
+                      <td>{r.status === "ready" && (
+                        <button type="button" aria-label={action} title={action} className={styles.textLink}
+                          onClick={() => void download(r.id)}><FileDownload size={16}/></button>
+                      )}</td>
+                      <td>{r.rowCount == null ? "" : r.rowCount + " bản ghi "}Máy chấm công ngày {date.format(new Date(r.createdAt))}.</td>
+                      <td>Máy chấm công</td>
+                      <td>{r.status === "ready" ? "100%" : r.status === "failed" ? "Thất bại" : "Đang xử lý"}</td>
+                      <td>{time(r.finishedAt ?? r.createdAt)}</td>
+                    </> : <>
                     <td>{time(r.createdAt)}</td>
                     <td>{time(r.finishedAt ?? r.createdAt)}</td>
                     <td>{r.rowCount ?? "—"}</td>
@@ -595,7 +644,8 @@ export function MachineHistory() {
                       )}
                     </td>
                     <td>{r.status === "ready" ? "100%" : "—"}</td>
-                    <td>{r.createdBy.displayName}</td>
+                    </>}
+                    <td>{r.createdBy.displayName || "—"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -603,6 +653,11 @@ export function MachineHistory() {
           </div>
         </div>
       )}
+      {menu && <div className={styles.context} role="menu" ref={menuRef} style={{left: menu.x, top: menu.y}}>
+        <button type="button" role="menuitem" onClick={() => void download(menu.id)}>
+          <FileDownload size={16} />{action}
+        </button>
+      </div>}
     </section>
   );
 }

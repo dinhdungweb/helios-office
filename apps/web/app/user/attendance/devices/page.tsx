@@ -19,7 +19,16 @@ export default async function AttendanceDevicesPage({ searchParams }: DevicesPag
   const access = await getDeviceAccess();
   if (!access.logs) redirect("/user/attendance");
 
-  if(access.devices&&params?.history==="1")return <UserFrame activeModule="attendance" sidebarItem="devices" title="Lịch sử export Máy chấm công" moduleQuickCreateKeys={[]}><main className={styles.page}><MachineHistory/></main></UserFrame>;
+  if (access.devices && (params?.history === "1" || params?.history === "progress")) {
+    const progress = params.history === "progress";
+    return (
+      <UserFrame activeModule="attendance" sidebarItem="devices"
+        title={progress ? "Danh sách file export (1 tuần gần nhất)" : "Lịch sử export Máy chấm công"}
+        moduleQuickCreateKeys={[]}>
+        <main className={styles.page}><MachineHistory key={params.history} progress={progress} /></main>
+      </UserFrame>
+    );
+  }
 
   const allowed: DeviceView[] = [...(access.devices ? ["devices" as const] : []), ...(access.errors ? ["errors" as const] : []), "logs"];
   const view = allowed.includes(params?.view as DeviceView) ? (params?.view as DeviceView) : allowed[0];

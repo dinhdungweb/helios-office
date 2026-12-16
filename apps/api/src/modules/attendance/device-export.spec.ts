@@ -52,8 +52,18 @@ it("writes requested columns in order and scopes employee names to the export cr
   expect(sheets[0].rows).toEqual([{ employees: "QA1 - Test", code: "QA", logs: 5 }]);
   const wb = new Workbook();
   await wb.xlsx.load(Uint8Array.from(await writeWorkbook(sheets)).buffer);
+  expect(wb.worksheets[0].name).toBe("Sheet1");
   expect(wb.worksheets[0].getRow(1).values).toEqual([undefined, "Nhân sự", "Mã máy", "Số log"]);
   expect(wb.worksheets[0].getCell("B2").value).toBe("QA");
+});
+it("preserves the requested order for machine rows returned in a different database order", async () => {
+  const prisma = {
+    attendanceDevice: { findMany: async () => [{id: "b", deviceId: "MIX"}, {id: "a", deviceId: "IMP"}] },
+    $queryRaw: async () => [],
+  };
+  const handler = new DeviceTransferHandler(prisma as never, {} as never);
+  const rows = await handler.rows({ ids: ["a", "b"], fields: ["code"] });
+  expect(rows.map(row => row.code)).toEqual(["IMP", "MIX"]);
 });
 it("limits history to device exports requested by this account", async () => {
   const findMany = jest.fn().mockResolvedValue([]);

@@ -95,7 +95,7 @@ export class DeviceTransferHandler implements ImportHandler<Row>, ExportHandler<
   async sheets(params:Params,context:TransferContext){
     const columns=deviceExportFields(params.fields);
     const rows=await this.rows(params,context);
-    return [{title:this.title,columns,rows:rows.map(row=>Object.fromEntries(columns.map(c=>[c.key,row[c.key]??null])))}];
+    return [{title:"Sheet1",columns,rows:rows.map(row=>Object.fromEntries(columns.map(c=>[c.key,row[c.key]??null])))}];
   }
   async rows(params: Params,context?:TransferContext):Promise<Record<string,string|number|null>[]> {
     const devices = await this.prisma.attendanceDevice.findMany({ where: {
@@ -104,6 +104,11 @@ export class DeviceTransferHandler implements ImportHandler<Row>, ExportHandler<
       AND: [params.kind === "hanet" ? { machineType: "hanet" } : params.kind === "other" ? { OR: [{ machineType: null }, { machineType: { not: "hanet" } }] } : {},
         params.q ? { OR: ["deviceId", "deviceName", "locationName", "storeCode", "ipAddress"].map(key => ({ [key]: { contains: params.q, mode: "insensitive" } })) } : {}]
     }, orderBy: { createdAt: "desc" } });
+    // The table sends IDs in display order. SQL IN does not preserve that order.
+    if (params.ids?.length) {
+      const order = new Map(params.ids.map((id, index) => [id, index]));
+      devices.sort((a, b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity));
+    }
     const filter = parseDeviceFilter(params.filter);
     const facts = await deviceFilterFacts(this.prisma, devices.map(d => d.deviceId));
     const exportNames = !params.fields || params.fields.includes("employees");
