@@ -1,3 +1,7 @@
+## 16/12/2026 13h20 — Hậu kiểm 1d92c7f và tinh chỉnh AT-32, AT-38
+
+[Biên bản Chrome và kết quả tính](test-reports/2026-12-16-at32-39-followup.md). Đã xác nhận production đổi bản và mở lại 24 URL sau đăng nhập, đối chiếu 32 nhãn ca, ba chế độ Công ăn và cuộn ngang. Bổ sung kích thước theo từng tab Máy chấm, hướng dẫn khi danh mục cấp bậc trống. Đã kiểm tra ba tab trên QA 11 máy với khung như production. Cần hậu kiểm hai màn hình sau lần đẩy tiếp theo. Các điểm chưa xác nhận về nghiệp vụ vẫn được ghi trong biên bản.
+
 ## 16/12/2026 — Đối chiếu lại sáu mục chấm công sau đăng nhập
 
 [Biên bản 24 trang và kết quả tính](test-reports/2026-12-16-at32-39-followup.md). Đã xem production a5ec5c0 theo lần đẩy gần nhất và Trial trong Chrome HELIOSOFFICIAL. Đã kiểm tra trên QA chiều rộng Máy chấm, tổng Công ăn, bảng 32 cột, Excel và checkout theo cấp bậc. Ca Trial 964 đã được dọn. Cần triển khai migration 20261216123600_at38_checkout_levels và kiểm tra lại sau chuyển bản. Giữ sáu mục partial. Cần xác minh tổ hợp vị trí và cấp bậc, nguồn của bốn cột ca, chính sách phép chồng phạm vi, nghỉ dài hạn và chuyển hợp đồng, sửa công ăn sau chốt, chênh 206 và 288 giờ trên Excel Trial và thiết bị thật.

@@ -391,9 +391,11 @@ function ShiftDialog({
           <AssignmentMultiSelect label="Vị trí" disabled={!checkoutEnabled}
             options={positions.map(p=>({value:p.id,label:p.name}))}
             value={checkoutEnabled ? checkoutIds : []} onChange={ids=>{setCheckoutIds(ids);setCheckoutError(false);}}/>
-          <AssignmentMultiSelect label="Cấp bậc" disabled={!checkoutEnabled}
+          {checkoutEnabled && !levels.length && !levelIds.length ? (
+            <small role="status">Chưa có cấp bậc để chọn. Chọn vị trí hoặc kiểm tra danh mục Cấp bậc trong cài đặt nhân sự.</small>
+          ) : <AssignmentMultiSelect label="Cấp bậc" disabled={!checkoutEnabled}
             options={levels.map(level=>({value:level.id,label:level.name}))}
-            value={checkoutEnabled ? levelIds : []} onChange={ids=>{setLevelIds(ids);setCheckoutError(false);}}/>
+            value={checkoutEnabled ? levelIds : []} onChange={ids=>{setLevelIds(ids);setCheckoutError(false);}}/>}
           {checkoutEnabled && levelIds.map(id=><input key={id} type="hidden" name="autoCheckoutLevelIds" value={id}/>)}
           {checkoutEnabled && checkoutIds.map(id=><input key={id} type="hidden" name="autoCheckoutPositionIds" value={id}/>)}
           {checkoutError && <span role="alert">Chọn ít nhất một vị trí hoặc cấp bậc để tự động chốt giờ ra.</span>}

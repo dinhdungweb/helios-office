@@ -297,11 +297,45 @@
 .table[data-default-columns] th[data-col="address"] { width: 12.52735%; }
 .table[data-default-columns] th[data-col="from"] { width: 7.54923%; }
 .table[data-default-columns] th[data-col="allow"] { width: 10.39387%; }
-.table[data-default-columns] th[data-col="created"] { width: 7.60394%; }
+/* The selection box stays at 50px. The date column fills the remainder. */
+.table[data-default-columns="other"] th[data-col="creator"] { width: 6.450386%; }
+.table[data-default-columns="other"] th[data-col="name"] { width: 18.155400%; }
+.table[data-default-columns="other"] th[data-col="status"] { width: 8.466199%; }
+.table[data-default-columns="other"] th[data-col="location"] { width: 13.115046%; }
+.table[data-default-columns="other"] th[data-col="code"] { width: 10.201202%; }
+.table[data-default-columns="other"] th[data-col="address"] { width: 13.458558%; }
+.table[data-default-columns="other"] th[data-col="from"] { width: 8.125410%; }
+.table[data-default-columns="other"] th[data-col="allow"] { width: 11.158122%; }
+.table[data-default-columns="hanet"] th[data-col="creator"] { width: 6.352781%; }
+.table[data-default-columns="hanet"] th[data-col="status"] { width: 8.337515%; }
+.table[data-default-columns="hanet"] th[data-col="logs"] { width: 4.958557%; }
+.table[data-default-columns="hanet"] th[data-col="people"] { width: 6.916035%; }
+.table[data-default-columns="hanet"] th[data-col="location"] { width: 19.933476%; }
+.table[data-default-columns="hanet"] th[data-col="code"] { width: 5.817338%; }
+.table[data-default-columns="hanet"] th[data-col="connection"] { width: 8.978734%; }
+.table[data-default-columns="hanet"] th[data-col="sync"] { width: 9.242637%; }
+.table[data-default-columns="hanet"] th[data-col="from"] { width: 8.003273%; }
+.table[data-default-columns="hanet"] th[data-col="allow"] { width: 10.989644%; }
+.table[data-default-columns="hanet"] :is(th, td):is([data-col="logs"], [data-col="people"], [data-col="connection"], [data-col="sync"]) { text-align: center; }
+@media (min-width: 1024px) {
+  .tableArea:has(.table[data-default-columns]) { margin-right: 0; margin-top: 15px; }
+  .tableShell:has(.table[data-default-columns]) {
+    height: calc(100dvh - 173px);
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+  .tableShell:has(.table[data-default-columns])::-webkit-scrollbar-thumb {
+    background: var(--color-text-secondary);
+    border-radius: 3px;
+  }
+  .tableShell:has(.table[data-default-columns])::-webkit-scrollbar { height: 6px; width: 6px; }
+}
 .table[data-default-columns] thead th { position:sticky; top:0; z-index:2; background:var(--color-surface-muted); }
 .table[data-default-columns] td .name { min-width:0; }
 .table[data-default-columns] td .name > button:first-child { overflow-wrap:anywhere; min-width:0; }
-.tableShell:has(.table[data-default-columns]) { max-height:calc(100dvh - 176px); }
+@media (max-width: 1023px) {
+  .tableShell:has(.table[data-default-columns]) { max-height: calc(100dvh - 176px); }
+}
 .table th, .table td { padding: 8px 16px; }
 .table :is(th, td):is([data-col="status"], [data-col="from"], [data-col="created"]) { text-align: center; }
 .badge { min-width: 74px; padding: 4px 10px; font-size: 11.9px; font-weight: 500; text-align: center; border-color: #e3e6e7; background: #f6f7f7; color: var(--color-text-secondary); }
