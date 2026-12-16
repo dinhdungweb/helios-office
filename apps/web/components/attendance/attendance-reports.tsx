@@ -179,9 +179,10 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
       const ExcelJS = await import("exceljs");
       const workbook = new ExcelJS.Workbook();
       const workTime = data.key === "work-time";
-      const sheet = workbook.addWorksheet(monthly || workTime ? "Sheet1" : "Báo cáo");
-      const header = monthly || workTime ? 1 : 2;
-      if (!monthly && !workTime) {
+      const firstRowHeader = monthly || workTime || data.key === "late" || data.key === "early";
+      const sheet = workbook.addWorksheet(firstRowHeader ? "Sheet1" : "Báo cáo");
+      const header = firstRowHeader ? 1 : 2;
+      if (!firstRowHeader) {
         sheet.addRow([`${data.heading} ${period}`]);
         sheet.getRow(1).font = { bold: true, size: 13 };
       }

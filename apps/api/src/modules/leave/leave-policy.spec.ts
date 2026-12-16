@@ -86,6 +86,36 @@ describe("AT-35 effective and scoped leave policies", () => {
       policyFor({ ...config, policies: [p, newer] }, person(), "2026-05"),
     ).toBe(newer);
   });
+  it.each([
+    ["2026-11", "2026-12", []],
+    ["2026-01", null, []],
+    ["2026-01", null, ["ct"]],
+  ] as const)("matches Trial 13165 with a later department rule from %s through %s and types %j", (from, to, types) => {
+    const { p, config } = setup({
+      from: "2023-12", monthlyMode: "first", minimumWorkedDays: 20,
+      cycleMonth: 7, cycleEndMonth: 6, cycleEndYear: "next",
+      carryExpiry: "cycle:1", seniorityEnabled: true,
+    });
+    const extra = {
+      ...defaultLeavePolicy("qa-department", from), to,
+      departments: ["team"], contractTypes: [...types],
+      advanceEnabled: true, advanceMode: "custom" as const,
+      advanceDays: 2, advanceMinimumMonths: 1, advanceContracts: ["ct"],
+    };
+    const employee = person({
+      start: "2020-01-01", official: "2020-01-01",
+      contracts: [{ ...person().contracts[0], start: "2020-01-01" }],
+    });
+    const combined = { ...config, policies: [p, extra] };
+    expect(policyFor(combined, employee, "2026-12")).toBe(p);
+    expect(policyAdvance(combined, employee, "2026-12-16")).toBe(0);
+    const closing = calculatePolicyYear(combined, employee, 2026, "2026-12-16", { ...empty, seniority: 1 }, []).closing;
+    expect(closing).toMatchObject({ annual: 0, seniority: 1, carryover: 0 });
+    const afterExpiry = { ...config, policies: [{ ...p, to: "2026-10" }, extra] };
+    expect(policyFor(afterExpiry, employee, "2026-12")).toBe(extra);
+    expect(policyAdvance(afterExpiry, employee, "2026-12-16")).toBe(2);
+    expect(policyFor(afterExpiry, person({ departmentIds: ["other"] }), "2026-12")).toBeNull();
+  });
   it("does not grant before contract maturity, then catches up probation months once", () => {
     const { config } = setup({
       contractTypes: ["ct"],

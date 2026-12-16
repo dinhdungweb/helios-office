@@ -6,7 +6,7 @@ export const ATTENDANCE_REPORTS = [
   { key: "absence", title: "Báo cáo đơn vắng mặt", heading: "Báo cáo đơn vắng mặt theo ngày", board: false, viewers: true },
   { key: "overtime", title: "Báo cáo đơn làm thêm", heading: "Báo cáo đơn làm thêm theo ngày", board: false, viewers: true },
   { key: "late", title: "Báo cáo đi muộn", heading: "Báo cáo đi muộn theo ngày", board: true, viewers: true },
-  { key: "early", title: "Báo cáo về sớm", heading: "Báo cáo về sớm theo ngày", board: true, viewers: true },
+  { key: "early", title: "Báo cáo về sớm", heading: "Báo cáo đơn về sớm theo ngày", board: true, viewers: true },
   { key: "work-time", title: "Báo cáo chi tiết thời gian làm việc theo tháng", heading: "Báo cáo thời gian làm việc", board: true, viewers: true },
   { key: "department-hours", title: "Báo cáo giờ làm việc theo phòng ban", heading: "Báo cáo giờ làm việc theo ngày", board: true, viewers: true },
   { key: "summary", title: "Báo cáo tổng hợp", heading: "Báo cáo đơn tổng hợp", board: true, viewers: true },
@@ -138,19 +138,26 @@ export type DaySource = {
   workedMinutes: number; overtimeMinutes: number; lateMinutes: number; earlyMinutes: number; scheduledMinutes: number;
 };
 
+function punctualityDuration(minutes: number) {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return [h && `${h}h`, m && `${m}p`].filter(Boolean).join(" ");
+}
+
 // Late or early arrivals: one row per day with minutes over the allowed threshold.
 export function punctualityReport(people: ReportPerson[], days: DaySource[], field: "lateMinutes" | "earlyMinutes") {
   const byPerson = new Map(people.map((person) => [person.id, person]));
+  const order = new Map(people.map((person, index) => [person.id, index]));
   const label = field === "lateMinutes" ? "Thời gian đi muộn" : "Thời gian về sớm";
   const columns: ReportColumn[] = [{ key: "code", label: "Mã NV" }, ...PERSON_COLUMNS.slice(1), { key: "shift", label: "Ca làm việc" },
     { key: "date", label: "Ngày", align: "center" }, { key: "checkIn", label: "Giờ vào", align: "center" }, { key: "checkOut", label: "Giờ về", align: "center" },
     { key: "minutes", label, align: "center" }, {key:"fine",label:field==="lateMinutes"?"Phạt đi muộn":"Phạt về sớm",align:"right"}];
   const rows: ReportRow[] = days
     .filter((day) => day[field] > 0 && byPerson.has(day.employeeId))
-    .sort((a, b) => a.date.localeCompare(b.date) || byPerson.get(a.employeeId)!.code.localeCompare(byPerson.get(b.employeeId)!.code))
+    .sort((a, b) => order.get(a.employeeId)! - order.get(b.employeeId)! || a.date.localeCompare(b.date))
     .map((day) => ({
       id: `${day.employeeId}:${day.date}`,
-      cells: { ...personCells(byPerson.get(day.employeeId)!), shift: day.shift, date: day.date, checkIn: day.checkIn, checkOut: day.checkOut, minutes: `${day[field]} phút`, fine: (field==="lateMinutes"?day.lateFine:day.earlyFine)??null }
+      cells: { ...personCells(byPerson.get(day.employeeId)!), shift: day.shift, date: day.date, checkIn: day.checkIn, checkOut: day.checkOut, minutes: punctualityDuration(day[field]), fine: (field==="lateMinutes"?day.lateFine:day.earlyFine)??null }
     }));
   return { columns, rows };
 }

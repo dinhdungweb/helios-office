@@ -34,24 +34,46 @@ export function policyFor(
   >,
   month: string,
 ) {
-  return (
-    config.policies
-      .filter(
-        (p) =>
-          p.from <= month &&
-          (!p.to || p.to >= month) &&
-          (!p.departments.length ||
-            p.departments.some((id) => person.departmentIds.includes(id))) &&
-          (!p.positions.length ||
-            (!!person.positionId && p.positions.includes(person.positionId))) &&
-          (!p.titles.length ||
-            (!!person.titleId && p.titles.includes(person.titleId))) &&
-          (!p.levels.length ||
-            (!!person.levelId && p.levels.includes(person.levelId))) &&
-          (!p.employees.length || p.employees.includes(person.id)),
-      )
-      .at(-1) ?? null
+  const matches = config.policies.filter(
+    (p) =>
+      p.from <= month &&
+      (!p.to || p.to >= month) &&
+      (!p.departments.length ||
+        p.departments.some((id) => person.departmentIds.includes(id))) &&
+      (!p.positions.length ||
+        (!!person.positionId && p.positions.includes(person.positionId))) &&
+      (!p.titles.length ||
+        (!!person.titleId && p.titles.includes(person.titleId))) &&
+      (!p.levels.length ||
+        (!!person.levelId && p.levels.includes(person.levelId))) &&
+      (!p.employees.length || p.employees.includes(person.id)),
   );
+  const first = matches[0];
+  if (!first) return null;
+  // Trial 13165 kept the first eligible scope even when a later department
+  // rule covered the month. Revisions of the same scope still supersede it.
+  const scopeFields = [
+    "departments",
+    "positions",
+    "titles",
+    "levels",
+    "employees",
+  ] as const;
+  for (let i = matches.length - 1; i > 0; i--) {
+    const candidate = matches[i];
+    if (
+      scopeFields.every((key) => {
+        const a = first[key],
+          b = candidate[key];
+        if (a.length !== b.length) return false;
+        if (!a.length) return true;
+        const ids = new Set(a);
+        return b.every((id) => ids.has(id));
+      })
+    )
+      return candidate;
+  }
+  return first;
 }
 export function contractMatches(
   c: PolicyPerson["contracts"][number],

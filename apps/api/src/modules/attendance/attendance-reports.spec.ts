@@ -18,6 +18,8 @@ const day = (patch: Partial<DaySource>): DaySource => ({
 describe("attendance reports (AT-39)", () => {
   it("knows the ten 1Office reports", () => {
     expect(attendanceReportOf("overtime-total")?.title).toBe("Báo cáo tổng số giờ làm thêm");
+    expect(attendanceReportOf("early")?.heading).toBe("Báo cáo đơn về sớm theo ngày");
+    expect(attendanceReportOf("summary")?.heading).toBe("Báo cáo đơn tổng hợp");
     expect(attendanceReportOf("unknown")).toBeNull();
   });
 
@@ -48,9 +50,19 @@ describe("attendance reports (AT-39)", () => {
     expect(result.rows[0].cells).toMatchObject({ date: "2026-12-01", hours: null, leaveHours: 1.5, yearHours: 2, yearLeaveHours: 1.5 });
   });
 
+  it("groups Trial rows by employee and displays elapsed hours and minutes", () => {
+    const rows = punctualityReport(people, [
+      day({ employeeId:"b", lateMinutes: 560, date: "2026-10-01" }),
+      day({ lateMinutes: 60, date: "2026-10-17" }),
+      day({ lateMinutes: 2, date: "2026-10-02", checkIn: "07:32:05", lateFine: 0 }),
+    ], "lateMinutes").rows;
+    expect(rows.map(r => r.cells.minutes)).toEqual(["2p", "1h", "9h 20p"]);
+    expect(rows[0].cells).toMatchObject({ checkIn: "07:32:05", fine: 0 });
+  });
+
   it("lists late and early days with punches and minutes", () => {
     const days = [day({ lateMinutes: 10 }), day({ employeeId: "b", earlyMinutes: 15, date: "2026-12-02" }), day({ employeeId: "c" })];
-    expect(punctualityReport(people, days, "lateMinutes").rows.map((row) => [row.cells.code, row.cells.minutes, row.cells.checkIn])).toEqual([["NV01", "10 phút", "08:10"]]);
+    expect(punctualityReport(people, days, "lateMinutes").rows.map((row) => [row.cells.code, row.cells.minutes, row.cells.checkIn])).toEqual([["NV01", "10p", "08:10"]]);
     expect(punctualityReport(people, days, "earlyMinutes").rows.map((row) => row.cells.code)).toEqual(["NV02"]);
     expect(summaryReport(people, days).rows.map((row) => [row.cells.code, row.cells.lateCount, row.cells.earlyCount])).toEqual([["NV01", 1, null], ["NV02", null, 1]]);
   });

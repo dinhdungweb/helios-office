@@ -298,7 +298,7 @@ export class AttendanceReportsService {
   }
 
   private async days(ids: string[], from: string, to: string, timeZone: string): Promise<DaySource[]> {
-    const time = new Intl.DateTimeFormat("vi-VN", { timeZone, hour: "2-digit", minute: "2-digit", hour12: false });
+    const time = new Intl.DateTimeFormat("vi-VN", { timeZone, hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
     const rates=await this.calculation.getPolicy();
     const rows = await this.prisma.attendanceDay.findMany({
       where: { employeeId: { in: ids }, workDate: { gte: new Date(from), lte: new Date(to) } },

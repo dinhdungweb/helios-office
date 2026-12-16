@@ -1,3 +1,7 @@
+## 16/12/2026 — AT-35 và AT-39, kết quả chồng phạm vi và báo cáo có dữ liệu
+
+[Biên bản](test-reports/2026-12-16-at32-39.md). Hồ sơ Trial 13165 khớp ba thử nghiệm có tab chung và tab phòng. Đã gỡ tab thử và xác minh đủ 174 giá trị gốc. Helios ưu tiên phạm vi đầu tiên có hiệu lực, cùng phạm vi giữ quy tắc phiên bản sau. Khớp 36 ô phép. Bảng 545 tháng 10 có 14 dòng, hai tệp khớp 90 ô theo bản ghi, hai dòng đi muộn khác thứ tự. 2.064 kiểm thử đạt. Chưa thấy phạt dương, chưa thử đơn dài hạn đã duyệt và chưa thấy ứng dương trên Trial.
+
 ## 16/12/2026 — AT-32, AT-34, AT-35, AT-37, AT-38, AT-39
 
 [Đối chiếu Chrome và Excel](test-reports/2026-12-16-at32-39.md). Đã mở sáu trang production và mười báo cáo cùng hồ sơ Chrome với Trial. So sánh trước/sau hiện tại, ngày đối chiếu, nhóm điều kiện và lối tắt. Mẫu QA 584 trên Trial có 12 lượt công ăn làm thêm, 42 giờ làm thêm quy đổi 42 hoặc 84, tổng 50 hoặc 92. Khớp 373/373 ô của 5 cặp tệp. Mẫu đã tắt. Giữ partial cho các tình huống còn thiếu bằng chứng, nhất là ca hỗn hợp, ứng phép, nghỉ dài hạn, chốt theo vị trí và phạt dương.
