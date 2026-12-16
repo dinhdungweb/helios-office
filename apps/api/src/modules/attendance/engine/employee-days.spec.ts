@@ -75,6 +75,33 @@ function run(overrides: Partial<EmployeeDaysInput>) {
 
 const byDate = (days: ReturnType<typeof run>) => new Map(days.map((day) => [day.workDate, day]));
 
+describe("AT-38 position checkout",()=>{
+  const date="2026-10-19", arrival=vn(date,"08:10");
+  const calculate=(changes:Partial<EmployeeDaysInput>={})=>run({
+    from:date, to:date, positionId:"qa", punches:[arrival], now:vn(date,"17:00").getTime(),
+    shifts:new Map([["hc",{...shifts.get("hc")!,autoCheckoutPositionIds:["qa"]}]]), ...changes
+  })[0];
+  it("keeps real arrival, minutes late and raw count when the shift ends",()=>{
+    const d=calculate();
+    expect(d.punchCount).toBe(1);
+    expect(d.result).toMatchObject({checkIn:arrival, checkOut:vn(date,"17:00"),workedMinutes:470,lateMinutes:10});
+    expect(d.result?.flags).toContain("auto_checkout");
+    expect(d.result?.flags).not.toContain("scheduled_auto_attendance");
+  });
+  it("keeps existing pairs, unmatched positions, missing arrivals and unfinished shifts unchanged",()=>{
+    for(const overrides of [{positionId:"other"},{positionId:null},{punches:[]},{now:vn(date,"16:59").getTime()},
+      {punchDirections:new Map([[arrival.getTime(),"out" as const]])},{punches:[arrival,vn(date,"16:42")]}]) {
+      expect(calculate(overrides).result?.flags).not.toContain("auto_checkout");
+    }
+    expect(calculate({punches:[arrival,vn(date,"16:42")]}).result?.checkOut).toEqual(vn(date,"16:42"));
+  });
+  it("waits for the next morning on an overnight shift",()=>{
+    const input={assignments:new Map([[date,"night"]]), shifts:new Map([["night",{...shifts.get("night")!,autoCheckoutPositionIds:["qa"]}]]),punches:[vn(date,"22:00")]};
+    expect(calculate({...input,now:vn(date,"23:00").getTime()}).result?.flags).not.toContain("auto_checkout");
+    expect(calculate({...input,now:vn("2026-10-20","06:01").getTime()}).result?.checkOut).toEqual(vn("2026-10-20","06:00"));
+  });
+});
+
 describe("AT-27 per-shift calculation snapshot",()=>{
  it.each(["split","split_full"] as const)("preserves mission credit when %s moves it to a day without a shift",mode=>{
   const days=run({from:"2026-10-23",to:"2026-10-24",policy:{...policy,overnightSplit:mode},assignments:new Map([["2026-10-23","night"],["2026-10-24",null]]),businessTrips:new Map([["2026-10-23",[{start:null,end:null,sourceRequestId:"trip"}]]])});

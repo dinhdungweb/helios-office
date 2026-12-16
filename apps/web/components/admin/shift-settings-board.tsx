@@ -2,6 +2,8 @@
 
 import { startTransition, useActionState, useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { FormSwitch } from "@/components/ui/form-controls";
+import { AssignmentMultiSelect } from "@/components/hcns/assignment-multi-select";
 import { ModalDialog, StateBlock } from "@/components/ui/primitives";
 import { archiveShiftAction, deleteShiftAction, restoreShiftAction, saveShiftAction, type ShiftActionResult } from "@/lib/shift-actions";
 import { minuteToTime, timeToMinute, type AttendancePolicy, type ShiftRecord, type ShiftSettingsData } from "@/lib/shift-format";
@@ -195,10 +197,17 @@ function ShiftDialog({
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const [state, formAction, isPending] = useActionState(saveShiftAction, null);
+  const [checkoutIds, setCheckoutIds] = useState(shift?.autoCheckoutPositionIds ?? []);
+  const [checkoutEnabled, setCheckoutEnabled] = useState(checkoutIds.length > 0);
+  const [checkoutError, setCheckoutError] = useState(false);
   // Dispatched by hand: a form `action` makes React reset every field after the submit, so a
   // rejected save would wipe what HR typed (Mã ca, Tên ca…).
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (checkoutEnabled && !checkoutIds.length) {
+      setCheckoutError(true);
+      return;
+    }
     const data = new FormData(event.currentTarget);
     startTransition(() => formAction(data));
   };
@@ -372,13 +381,16 @@ function ShiftDialog({
           </label>
         </details>
 
-        <details className="shift-dialog-overrides" open={Boolean(shift?.autoAttendance)}>
-          <summary>Chấm công tự động</summary>
-          <label className="shift-auto-toggle">
-            <input type="checkbox" name="autoAttendance" defaultChecked={shift?.autoAttendance ?? false} />
-            <span><strong>Tự động tính công ca này</strong><small>Sau khi ca kết thúc, tính theo thời gian ca đã phân công; không tạo log máy chấm. Kỳ đã chốt không đổi.</small></span>
-          </label>
-        </details>
+        <div className={styles.automatic}>
+          <FormSwitch name="autoAttendance" label="Chấm công tự động" defaultChecked={shift?.autoAttendance ?? false} />
+          <FormSwitch label="Checkout tự động áp dụng cho vị trí" checked={checkoutEnabled}
+            onChange={event=>{setCheckoutEnabled(event.target.checked);setCheckoutError(false);}}/>
+          <AssignmentMultiSelect label="Vị trí" disabled={!checkoutEnabled}
+            options={positions.map(p=>({value:p.id,label:p.name}))}
+            value={checkoutEnabled ? checkoutIds : []} onChange={ids=>{setCheckoutIds(ids);setCheckoutError(false);}}/>
+          {checkoutEnabled && checkoutIds.map(id=><input key={id} type="hidden" name="autoCheckoutPositionIds" value={id}/>)}
+          {checkoutError && <span role="alert">Chọn ít nhất một vị trí để tự động chốt giờ ra.</span>}
+        </div>
 
         <details className="shift-dialog-overrides" open={Boolean(shift?.autoDetect)}>
           <summary>Tự động nhận ca theo giờ chấm</summary>
@@ -478,6 +490,9 @@ export function ShiftSettingsBoard({ data }: { data: ShiftSettingsData }) {
               <th scope="col" className={styles.center}>Check in trước</th>
               <th scope="col" className={styles.center}>Check out sau</th>
               <th scope="col" className={styles.center}>Tính toán lại phép dựa theo giờ linh hoạt</th>
+              <th scope="col" className={styles.center}>Chấm công tự động</th>
+              <th scope="col" className={styles.center}>Checkout tự động áp dụng cho vị trí</th>
+              <th scope="col" className={styles.center}>Tự động nhận ca</th>
               <th scope="col" className={styles.actionsHead}><span className="sr-only">Thao tác</span></th>
             </tr>
           </thead>
@@ -506,6 +521,9 @@ export function ShiftSettingsBoard({ data }: { data: ShiftSettingsData }) {
                   <td className={styles.center}>{punchWindow(shift.punchWindowBeforeMinutes, data.policy.punchWindowBeforeMinutes)}</td>
                   <td className={styles.center}>{punchWindow(shift.punchWindowAfterMinutes, data.policy.punchWindowAfterMinutes)}</td>
                   <td className={styles.center}>{shift.timeChangeLeave ? "Có" : "Không"}</td>
+                  <td className={styles.center}>{shift.autoAttendance?"Có":"Không"}</td>
+                  <td className={styles.center} title={data.positions.filter(p=>shift.autoCheckoutPositionIds?.includes(p.id)).map(p=>p.name).join(", ")}>{shift.autoCheckoutPositionIds?.length?"Có":"Không"}</td>
+                  <td className={styles.center}>{shift.autoDetect?"Có":"Không"}</td>
                   <td className={styles.actions}><div className={styles.actionBar}>
                     {shift.status === "active" ? (
                       <>

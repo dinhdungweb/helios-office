@@ -109,7 +109,7 @@ export function AutomaticAttendanceBoard({ data, people, canManage, query, filte
             <button type="button" onClick={()=>router.push("/user/attendance/timesheet/automatic/import?history=1")}>Xem lịch sử import tự động chấm công</button>
           </div>
         </details>}
-        <Link className={sub.toolButton} href="/user/attendance/settings/timekeeping"><GearSix size={16} aria-hidden="true"/>Cài đặt</Link>
+        <Link className={sub.toolButton} href="/user/attendance/settings/shifts"><GearSix size={16} aria-hidden="true"/>Cài đặt</Link>
       </div>
     </div>
     <div className={viewMode==="split"&&detail?styles.splitLayout:undefined}>{!data.items.length ? <div role="status" className={styles.noRecords}>Không tìm thấy kết quả nào</div> : <div className={`${sub.tableWrap} ${styles.listWrap}`}><table className={`${sub.table} ${styles.listTable}`} style={{minWidth:view.minWidth}}><thead><tr><th><input type="checkbox" aria-label="Chọn tất cả bản ghi trên trang" checked={data.items.length > 0 && selected.length === data.items.length} onChange={e => setSelected(e.target.checked ? data.items.map(row => row.id) : [])} /></th>{head("code")}{head("name")}{head("start")}{head("end")}{head("department")}{head("position")}{head("title")}{canManage && <th aria-label="Thao tác"/>}</tr></thead>

@@ -58,6 +58,7 @@ export type CalcShift = Pick<
 > & {
   workUnits: number;
   autoAttendance?: boolean;
+  autoCheckoutPositionIds?: string[];
   // AT-30: multi-segment shifts and mid-shift settings (optional so older callers need not set them).
   segments?: unknown;
   midShiftPunchRequired?: boolean;
@@ -261,6 +262,7 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
     const explained = input.explanations?.get(day.date) ?? [];
     let recorded = day.shift ? assigned.get(day.key) ?? [] : free.get(day.date) ?? [];
     let rawRecorded = recorded;
+    let autoCheckout = false;
     if (day.shift) {
       const own = scheduleFor(day.date, engineShiftFor(day.shift), day.enginePolicy);
       // A shared endpoint can be the checkout of one shift and the checkin of the next.
@@ -271,6 +273,16 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
       recorded = [...new Map([...recorded, ...input.punches.filter(p => endpoints.includes(p.getTime()))].map(p => [p.getTime(), p])).values()].sort((a,b) => a.getTime() - b.getTime());
       rawRecorded = recorded;
       if (automaticAttendance && own.end <= (input.now ?? Number.POSITIVE_INFINITY)) recorded = [new Date(own.start), new Date(own.end)];
+      // A position rule supplies only a missing end. It never creates an
+      // arrival, overrides real pairs or contributes to the raw punch count.
+      if (!automaticAttendance && input.positionId && day.shift.autoCheckoutPositionIds?.includes(input.positionId)
+        && !day.shift.midShiftPunchRequired && !tripRequiresPunches && !absenceRequiresPunches
+        && !input.manual.has(day.date) && !explained.length && recorded.length === 1
+        && own.end <= (input.now ?? Date.now()) && recorded[0].getTime() < own.end
+        && input.punchDirections?.get(recorded[0].getTime()) !== "out") {
+        recorded = [recorded[0], new Date(own.end)];
+        autoCheckout = true;
+      }
     }
     const actualPunchCount = new Set([...rawRecorded, ...explained].map(p => p.getTime()));
     const punches = explained.length > 0 ? [...recorded, ...explained].sort((a, b) => a.getTime() - b.getTime()) : recorded;
@@ -297,6 +309,7 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
     };
     const result = calculateDay(input_);
     if (result && automaticAttendance && day.shift && scheduleFor(day.date, engineShiftFor(day.shift), day.enginePolicy).end <= (input.now ?? Number.POSITIVE_INFINITY)) result.flags.push("scheduled_auto_attendance");
+    if (result && autoCheckout) result.flags.push("auto_checkout");
     if (result && day.autoDetected) result.flags.push("auto_shift");
     if (result && explained.length > 0) result.flags.push("explained");
     if (result && tripWindows.length > 0) result.flags.push("business_trip");

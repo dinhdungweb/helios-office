@@ -1,3 +1,7 @@
+## 16/12/2026 11h51 — AT-38, AT-05 và AT-37
+
+[Chi tiết thử nghiệm](test-reports/2026-12-16-at32-39-import.md) tiếp nối 47b87f9. Đã đối chiếu tổng công ăn trên hai trang, tạo và gỡ ca Trial 963, kiểm tra checkout theo vị trí trên QA 0 → 470 → 0 phút. Migration 20261216114500_at38_position_checkout mặc định tắt. 2.094 kiểm thử đạt. Còn đối chiếu kết quả checkout dương trên Trial và hậu kiểm production. Giữ partial.
+
 ## 16/12/2026 11h37 — Sáu mục chấm công, nhập tự động và Excel
 
 [QA trước phát hành](test-reports/2026-12-16-at32-39-import.md). Chrome HELIOSOFFICIAL đối chiếu AT-32, 34, 35, 37, 38, 39. Máy 22 và lịch 333 của lượt thử đã gỡ. Đã kiểm tra 1.872 đơn vị, 119 tích hợp và 97 UI, lint 0 lỗi, audit strict và cả hai bản dựng. Giữ partial. Cần kiểm tra lại phiên bản production sau push, đối soát quy đổi giờ làm thêm, chính sách ứng, ca hỗn hợp, chỉnh tay và các tình huống còn ghi trong biên bản.

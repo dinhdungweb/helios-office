@@ -144,6 +144,24 @@ describe("ShiftsService (AT-05, AT-06)", () => {
   });
 });
 
+describe("AT-38 checkout positions",()=>{
+  it("keeps checkout separate from shift recognition and triggers recalculation after edits",async()=>{
+    const {service,prisma,recalc}=setup();
+    const saved=await service.update("shift-1",{autoCheckoutPositionIds:["qa","qa"]},"admin");
+    expect(saved.autoCheckoutPositionIds).toEqual(["qa"]);
+    expect(saved.applyPositionIds).toEqual([]);
+    expect(prisma.jobPosition.count).toHaveBeenCalledWith({where:{id:{in:["qa"]}}});
+    expect(recalc.rulesChanged).toHaveBeenCalledWith("shift","admin");
+    expect(prisma.auditLog.create).toHaveBeenCalled();
+  });
+  it("rejects an unknown position before saving",async()=>{
+    const {service,prisma}=setup();
+    prisma.jobPosition.count.mockResolvedValueOnce(0);
+    await expect(service.update("shift-1",{autoCheckoutPositionIds:["missing"]})).rejects.toThrow("vị trí");
+    expect(prisma.shift.update).not.toHaveBeenCalled();
+  });
+});
+
 describe("ShiftsService detected shifts (AT-29)", () => {
   it("stores who a detected shift applies to and checks those groups exist", async () => {
     const { service, prisma } = setup();

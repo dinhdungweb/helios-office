@@ -622,6 +622,7 @@ model Shift {
   // the shift that best fits the punches is taken among these, for people in the groups below
   // (empty lists mean everyone).
   autoAttendance           Boolean            @default(false)
+  autoCheckoutPositionIds  String[]           @default([])
   autoDetect               Boolean            @default(false)
   applyDepartmentIds       String[]           @default([])
   applyPositionIds         String[]           @default([])

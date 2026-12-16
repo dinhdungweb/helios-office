@@ -31,6 +31,7 @@ export type ShiftRecord = {
   description: string | null;
   // AT-29: detected from punches on days without an assignment, for these groups (empty = all).
   autoAttendance?: boolean;
+  autoCheckoutPositionIds?: string[];
   autoDetect: boolean;
   applyDepartmentIds: string[];
   applyPositionIds: string[];

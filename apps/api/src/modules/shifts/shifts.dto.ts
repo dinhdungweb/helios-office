@@ -176,6 +176,13 @@ export class CreateShiftDto {
   @IsBoolean()
   autoAttendance?: boolean;
 
+  @ApiPropertyOptional({ type: [String], description: "Auto checkout positions. Empty disables automatic checkout." })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsString({ each: true })
+  autoCheckoutPositionIds?: string[];
+
   // AT-29: detect this shift from the punches on days without an assignment.
   @ApiPropertyOptional({ description: "Detect this shift from the punches on days without an assignment" })
   @IsOptional()

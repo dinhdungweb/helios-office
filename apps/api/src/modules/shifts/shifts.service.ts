@@ -77,7 +77,8 @@ export class ShiftsService {
     try {
       const shift = await this.prisma.shift.update({ where: { id }, data, include: SHIFT_USAGE });
       await this.writeAudit("shift.update", "Shift", id, before, shift, actorId);
-      await this.recalcIfUsed(before, actorId, shift.autoDetect || Boolean(before.autoAttendance) !== Boolean(shift.autoAttendance));
+      await this.recalcIfUsed(before, actorId, shift.autoDetect || Boolean(before.autoAttendance) !== Boolean(shift.autoAttendance)
+        || JSON.stringify(before.autoCheckoutPositionIds ?? []) !== JSON.stringify(shift.autoCheckoutPositionIds ?? []));
       return toView(shift);
     } catch (error) {
       throw this.uniqueCode(error);
@@ -234,6 +235,7 @@ export class ShiftsService {
       punchWindowAfterMinutes: dto.punchWindowAfterMinutes ?? null,
       description: dto.description?.trim() || null,
       autoAttendance: dto.autoAttendance ?? false,
+      autoCheckoutPositionIds: [...new Set(dto.autoCheckoutPositionIds ?? [])],
       autoDetect: dto.autoDetect ?? false,
       applyDepartmentIds: [...new Set(dto.applyDepartmentIds ?? [])],
       applyPositionIds: [...new Set(dto.applyPositionIds ?? [])],
@@ -241,15 +243,16 @@ export class ShiftsService {
     } satisfies Prisma.ShiftCreateInput;
   }
 
-  private async assertTargets(data: { applyDepartmentIds: string[]; applyPositionIds: string[]; locationIds: string[] }) {
+  private async assertTargets(data: { applyDepartmentIds: string[]; applyPositionIds: string[]; autoCheckoutPositionIds: string[]; locationIds: string[] }) {
+    const targetPositions = [...new Set([...data.applyPositionIds, ...data.autoCheckoutPositionIds])];
     const [departments, positions, locations] = await Promise.all([
       data.applyDepartmentIds.length ? this.prisma.department.count({ where: { id: { in: data.applyDepartmentIds } } }) : 0,
-      data.applyPositionIds.length ? this.prisma.jobPosition.count({ where: { id: { in: data.applyPositionIds } } }) : 0,
+      targetPositions.length ? this.prisma.jobPosition.count({ where: { id: { in: targetPositions } } }) : 0,
       data.locationIds.length ? this.prisma.attendanceLocation.count({ where: { id: { in: data.locationIds } } }) : 0
     ]);
     if (locations !== data.locationIds.length) throw new BadRequestException("Có điểm chấm công không tồn tại.");
     if (departments !== data.applyDepartmentIds.length) throw new BadRequestException("Có phòng ban áp dụng không tồn tại.");
-    if (positions !== data.applyPositionIds.length) throw new BadRequestException("Có vị trí áp dụng không tồn tại.");
+    if (positions !== targetPositions.length) throw new BadRequestException("Có vị trí áp dụng không tồn tại.");
   }
 
   private asDto(shift: Shift): CreateShiftDto {
@@ -271,6 +274,7 @@ export class ShiftsService {
       punchWindowBeforeMinutes: shift.punchWindowBeforeMinutes,
       punchWindowAfterMinutes: shift.punchWindowAfterMinutes,
       autoAttendance: shift.autoAttendance,
+      autoCheckoutPositionIds: shift.autoCheckoutPositionIds,
       autoDetect: shift.autoDetect,
       applyDepartmentIds: shift.applyDepartmentIds,
       applyPositionIds: shift.applyPositionIds,
