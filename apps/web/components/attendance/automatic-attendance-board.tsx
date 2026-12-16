@@ -3,7 +3,8 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import {AttendanceListLayout,useAttendanceListLayout,type ListColumn} from "./attendance-list-layout";
 import {useAttendanceToolsMenu} from "./attendance-tools-menu";
-import {CaretLeft,CaretRight,Columns,Export,FileImport,GearSix,MagnifyingGlass,Plus,X} from "@/lib/icons";
+import {CaretLeft,CaretRight,Columns,FileImport,GearSix,MagnifyingGlass,Plus,X} from "@/lib/icons";
+import { MachineExport } from "./machine-tools";
 import {AttendanceTabBar} from "./attendance-tab-bar";
 import type {TabFilterConfig} from "./attendance-tab-form";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -73,17 +74,11 @@ export function AutomaticAttendanceBoard({ data, people, canManage, query, filte
       deletion.current?.close(); setSelected([]); router.refresh();
     });
   }
-  async function exportRows() {
-    const rows = data.items.filter(row => !selected.length || selected.includes(row.id));
-    const ExcelJS = await import("exceljs");
-    const workbook = new ExcelJS.Workbook();
-    const sheet = workbook.addWorksheet("Tự động chấm công");
-    sheet.addRow(["Mã NV", "Họ và tên", "Bắt đầu", "Kết thúc", "Phòng ban", "Vị trí", "Chức danh"]);
-    rows.forEach(row => sheet.addRow([row.employee.code, row.employee.fullName, date(row.startDate), date(row.endDate), row.employee.department.name, row.employee.position?.name ?? "", row.employee.jobTitle?.name ?? ""]));
-    const bytes = await workbook.xlsx.writeBuffer();
-    const url = URL.createObjectURL(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
-    const a = document.createElement("a"); a.href = url; a.download = "tu-dong-cham-cong.xlsx"; a.click(); URL.revokeObjectURL(url);
+  const exportParams: Record<string,string> = {};
+  for (const [key, value] of Object.entries(query)) {
+    if (typeof value === "string" && value && key !== "ctab") exportParams[key] = value;
   }
+  if (selected.length) exportParams.ids = JSON.stringify(selected);
   const href = (page: number) => `/user/attendance/timesheet/automatic?${view.query({new:"",page:String(page)})}` as const;
   const pad=(value:number)=>String(value).padStart(2,"0");
   // AT-57: the sorted column shows its direction (1Office "Phòng ban ↑"); a click sorts by it or flips it.
@@ -101,7 +96,7 @@ export function AutomaticAttendanceBoard({ data, people, canManage, query, filte
       </div>
       <div className={styles.actions}>
         {canManage&&selected.length>0&&<Button variant="text" onClick={()=>askDelete(selected)}>Xóa ({selected.length})</Button>}
-        <Button variant="text" className={sub.toolButton} onClick={()=>void exportRows()}><Export size={16} aria-hidden="true"/>{selected.length?"Export đã chọn":"Export"}</Button>
+        <MachineExport automatic className={sub.toolButton} params={exportParams} selection={selected.length > 0} />
         {canManage&&<details ref={importMenu} name="automatic-tools" className={styles.importMenu} onClick={importAction}>
           <summary><FileImport size={16} aria-hidden="true"/>Import</summary>
           <div>

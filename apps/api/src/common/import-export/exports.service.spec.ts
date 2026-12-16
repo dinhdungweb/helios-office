@@ -30,6 +30,15 @@ function fixture() {
 }
 
 describe("AT-32 recent exports", () => {
+  it("only narrows the current user's permitted history when a type is requested", async () => {
+    const { service, tx } = fixture();
+    await expect(service.recent(owner, 1, "automatic-attendance")).rejects.toMatchObject({ status: 400 });
+    expect(tx.exportJob.findMany).not.toHaveBeenCalled();
+    await service.recent(owner, 1, job.type);
+    expect(tx.exportJob.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ type: job.type, createdById: "qa", createdAt: expect.anything() })
+    }));
+  });
   it("pages the permitted jobs of this account only and does not select file keys or scope", async () => {
     const { service, tx } = fixture();
     const response = await service.recent(owner, 1);

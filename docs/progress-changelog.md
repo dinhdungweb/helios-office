@@ -1,3 +1,7 @@
+## 16/12/2026 12h06 — AT-38 xuất lịch tự động
+
+[Đối chiếu Chrome HELIOSOFFICIAL và Excel](test-reports/2026-12-16-at32-39-import.md) sau 166540f. Đã kiểm tra Xuất tất cả và Chọn trường trên Trial, file 2366 và 2367. Tạo 172 lịch riêng trên Helios QA. Xuất đủ bốn trang và chọn cột cho kết quả 172 dòng, lọc còn 3 và chọn 2 ở trang cuối. Tiến trình chỉ hiện các lần xuất tự động của tài khoản. Máy chấm vẫn chọn 16 trường và xuất 4 máy. Kết quả kiểm thử 1.887 đơn vị, 119 tích hợp, 97 UI, lint 0 lỗi và 87 cảnh báo. Theo dõi triển khai máy chủ, chưa kết luận cả sáu mục hoàn tất. Tệp kiểm thử chỉ lưu ngoài kho mã.
+
 ## 16/12/2026 11h51 — AT-38, AT-05 và AT-37
 
 [Chi tiết thử nghiệm](test-reports/2026-12-16-at32-39-import.md) tiếp nối 47b87f9. Đã đối chiếu tổng công ăn trên hai trang, tạo và gỡ ca Trial 963, kiểm tra checkout theo vị trí trên QA 0 → 470 → 0 phút. Migration 20261216114500_at38_position_checkout mặc định tắt. 2.094 kiểm thử đạt. Còn đối chiếu kết quả checkout dương trên Trial và hậu kiểm production. Giữ partial.

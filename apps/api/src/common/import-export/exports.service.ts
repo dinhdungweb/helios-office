@@ -78,10 +78,14 @@ export class ExportsService {
     return { where, titles };
   }
 
-  async recent(user: AuthenticatedUser, page: number) {
+  async recent(user: AuthenticatedUser, page: number, type?: string) {
     const limit = 100;
     if (!Number.isSafeInteger(page) || page < 1 || page > 1000000) throw new BadRequestException("Trang không hợp lệ.");
     const { where, titles } = this.recentScope(user);
+    if (type !== undefined) {
+      if (!titles.has(type)) throw new BadRequestException("Loại tệp không hợp lệ.");
+      where.type = type;
+    }
     const [total, rows] = await this.prisma.$transaction([
       this.prisma.exportJob.count({ where }),
       this.prisma.exportJob.findMany({

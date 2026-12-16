@@ -31,8 +31,8 @@ export class ExportsController {
 
   @Get("recent")
   @ApiOkResponse({ description: "My permitted exports from the last seven days." })
-  recent(@CurrentUser() user: AuthenticatedUser, @Query("page", new DefaultValuePipe(1), ParseIntPipe) page: number) {
-    return this.exports.recent(user, page);
+  recent(@CurrentUser() user: AuthenticatedUser, @Query("page", new DefaultValuePipe(1), ParseIntPipe) page: number, @Query("type") type?: string) {
+    return this.exports.recent(user, page, type);
   }
 
   @Post("remove")

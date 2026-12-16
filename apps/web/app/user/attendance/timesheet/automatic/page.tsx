@@ -1,3 +1,4 @@
+import { MachineHistory } from "@/components/attendance/machine-tools";
 import {AutomaticAttendanceSearch} from "@/components/attendance/automatic-attendance-search";
 import { UserFrame } from "@/components/user/user-frame";
 import { StateBlock } from "@/components/ui/primitives";
@@ -8,11 +9,16 @@ import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
 import { getOrgFilterOptions } from "@/lib/contract-form-options";
 import type { TabFilterConfig } from "@/components/attendance/attendance-tab-form";
 
-export default async function AutomaticAttendancePage({ searchParams }: { searchParams: Promise<{ q?: string; criteria?:string; from?: string; to?: string; page?: string; new?:string; departmentId?:string; jobTitleId?:string; match?:string;sort?:string;order?:string;hide?:string;ctab?:string;filter?:string }> }) {
+export default async function AutomaticAttendancePage({ searchParams }: { searchParams: Promise<{ history?: string; q?: string; criteria?:string; from?: string; to?: string; page?: string; new?:string; departmentId?:string; jobTitleId?:string; match?:string;sort?:string;order?:string;hide?:string;ctab?:string;filter?:string }> }) {
   const params = await searchParams;
   const sort=["code","fullName","startDate","endDate","department","position","jobTitle"].includes(params.sort??"")?params.sort:undefined;
   const query = {criteria:params.criteria,sort,order:params.order==="desc"?"desc" as const:"asc" as const, initialCreate:params.new==="1", departmentId:params.departmentId, jobTitleId:params.jobTitleId, match:params.match==="or"?"or" as const:"and" as const, q: params.q, ctab: params.ctab||undefined, filter: params.ctab ? params.filter||undefined : undefined, from: params.from, to: params.to, page: Math.max(1, Math.floor(Number(params.page) || 1)) };
   const user = await getCurrentSessionUserOrSignOut();
+  if (params.history === "1") {
+    return <UserFrame activeModule="attendance" sidebarItem="timesheet" title="Lịch sử export Tự động chấm công">
+      <main className={styles.page}><MachineHistory progress exportType="automatic-attendance" /></main>
+    </UserFrame>;
+  }
   const canManage = user?.account?.adminRole === "system_admin" || Boolean(user?.account?.effectivePermissionKeys?.includes("permission.attendance-timesheets.manage"));
   const [data, options, org] = await Promise.all([listAutomaticAttendance(query), canManage ? automaticAttendanceOptions() : Promise.resolve(null), getOrgFilterOptions()]);
   // AT-57: Trial "Thêm mới tab Tự động chấm công" — default rows Bắt đầu (bằng) and Chức danh (chứa cụm từ).

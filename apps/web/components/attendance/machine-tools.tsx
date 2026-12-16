@@ -370,7 +370,17 @@ export function MachineImportMenu(){
   </div>;
 }
 const historyUrl = "/user/attendance/devices?history=1";
-export function MachineExport({ params, selection }: { params: Record<string, string>; selection: boolean }) {
+const automaticFields = [
+  ["employeeId", "Nhân sự", "obj"], ["startDate", "Bắt đầu", "date"], ["endDate", "Kết thúc", "date"],
+  ["code", "Mã NV", "char"], ["fullName", "Họ và tên", "char"], ["department", "Phòng ban", "char"],
+  ["position", "Vị trí", "char"], ["jobTitle", "Chức danh", "char"],
+].map(([key, label, type]) => ({ key, label, type }));
+
+export function MachineExport({ params, selection, automatic = false, className }: {
+  params: Record<string, string>; selection: boolean; automatic?: boolean; className?: string;
+}) {
+  const columns = automatic ? automaticFields : machineColumns;
+  const history = automatic ? "/user/attendance/timesheet/automatic?history=1" : historyUrl;
   const { ref, open, set } = usePopover();
   const [state, change] = useState<"pick" | "started" | null>(null);
   const [fields, choose] = useState<string[]>([]);
@@ -378,7 +388,7 @@ export function MachineExport({ params, selection }: { params: Record<string, st
   const [busy, pending] = useState(false);
   const [error, warn] = useState("");
   const list = usePopover();
-  const options = machineColumns.filter((c) => !fields.includes(c.key) && fold(c.label).includes(fold(q)));
+  const options = columns.filter((c) => !fields.includes(c.key) && fold(c.label).includes(fold(q)));
   const add = (key: string) => {
     choose((prev) => [...prev, key]);
     search("");
@@ -390,7 +400,7 @@ export function MachineExport({ params, selection }: { params: Record<string, st
     warn("");
     pending(true);
     try {
-      const res = await startExportAction("attendance-devices", {
+      const res = await startExportAction(automatic ? "automatic-attendance" : "attendance-devices", {
         ...params,
         ...(custom ? { fields: JSON.stringify(fields) } : {}),
       });
@@ -409,8 +419,8 @@ export function MachineExport({ params, selection }: { params: Record<string, st
   };
   return (
     <div ref={ref} className={css.wrap}>
-      <button type="button" disabled={busy} aria-expanded={open} onClick={() => set(!open)}>
-        <Export size={15} /> Export
+      <button type="button" className={className} disabled={busy} aria-expanded={open} onClick={() => set(!open)}>
+        <Export size={15} /> {automatic && selection ? "Export đã chọn" : "Export"}
       </button>
       {open && (
         <div className={css.menu} data-align={selection ? "left" : "right"}>
@@ -428,7 +438,7 @@ export function MachineExport({ params, selection }: { params: Record<string, st
           >
             Chọn trường để export
           </button>
-          <Link href={historyUrl}>Lịch sử export Máy chấm công</Link>
+          <Link href={history}>Lịch sử export {automatic ? "Tự động chấm công" : "Máy chấm công"}</Link>
         </div>
       )}
       {state === "pick" && (
@@ -438,7 +448,7 @@ export function MachineExport({ params, selection }: { params: Record<string, st
               <span>Chọn trường</span>
               {fields.map((key) => (
                 <button type="button" key={key} onClick={() => choose(fields.filter((k) => k !== key))}>
-                  {machineColumns.find((c) => c.key === key)?.label}
+                  {columns.find((c) => c.key === key)?.label}
                   <X size={13} />
                 </button>
               ))}
@@ -502,7 +512,7 @@ export function MachineExport({ params, selection }: { params: Record<string, st
             Quá trình xuất dữ liệu đang thực hiện. Bạn có thể tải file khi hoàn thành.
           </div>
           <footer className={styles.editorFooter}>
-            <Link href="/user/attendance/devices?history=progress">Xem tiến trình</Link>
+            <Link href={automatic ? history : "/user/attendance/devices?history=progress"}>Xem tiến trình</Link>
             <button className="secondary-button" type="button" onClick={close}>
               Thoát
             </button>
@@ -514,7 +524,7 @@ export function MachineExport({ params, selection }: { params: Record<string, st
   );
 }
 
-export function MachineHistory({ progress = false }: { progress?: boolean }) {
+export function MachineHistory({ progress = false, exportType }: { progress?: boolean; exportType?: string }) {
   const [rows, update] = useState<DeviceExportEntry[] | null>(null);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
@@ -559,7 +569,7 @@ export function MachineHistory({ progress = false }: { progress?: boolean }) {
     let timer: ReturnType<typeof setTimeout>;
     const refresh = async () => {
       try {
-        const res = progress ? await getRecentExports(page) : await getDeviceExportHistory();
+        const res = progress ? await getRecentExports(page, exportType) : await getDeviceExportHistory();
         if (gone) return;
         if (!res.ok) {
           warn(res.error);
@@ -586,7 +596,7 @@ export function MachineHistory({ progress = false }: { progress?: boolean }) {
       gone = true;
       clearTimeout(timer);
     };
-  }, [progress, page, revision]);
+  }, [progress, page, revision, exportType]);
   const remove = async () => {
     if (removing || !pending.length) return;
     setRemoving(true);

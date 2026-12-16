@@ -35,6 +35,35 @@ export function overlappingDates(a: { startDate: Date | null; endDate: Date | nu
 }
 type Dates = ReturnType<typeof validateDates>;
 type Employment = { startDate: Date; endDate: Date | null };
+// The list and the asynchronous export use the same filters and stable sort.
+export async function automaticListArgs(prisma: PrismaService, employeeWhere: Prisma.EmployeeWhereInput, query: AutomaticAttendanceQueryDto) {
+  const from = parseAutomaticDate(query.from), to = parseAutomaticDate(query.to);
+  if (from && to && from > to) throw new BadRequestException("Khoảng ngày không hợp lệ.");
+  const term = query.q?.trim();
+  const filters:Prisma.AutomaticAttendanceRuleWhereInput[]=[];
+  if(query.departmentId)filters.push({employee:{departmentId:query.departmentId}});
+  if(query.jobTitleId)filters.push({employee:{jobTitleId:query.jobTitleId}});
+  if(term)filters.push({employee:{OR:[{code:{contains:term,mode:"insensitive"}},{fullName:{contains:term,mode:"insensitive"}}]}});
+  const interval:Prisma.AutomaticAttendanceRuleWhereInput[]=[];
+  if(from)interval.push({OR:[{endDate:null},{endDate:{gte:from}}]});
+  if(to)interval.push({OR:[{startDate:null},{startDate:{lte:to}}]});
+  if(interval.length)filters.push({AND:interval});
+  const tabFilter=parseAttendanceTabFilter(query.filter,AUTOMATIC_TAB_FIELDS);
+  const criteria=query.criteria?.trim();
+  const departments=tabFilter.length||criteria?await prisma.department.findMany({select:{id:true,parentId:true}}):[];
+  const tabWhere=tabFilter.length ? [automaticTabFilterWhere(tabFilter,departments)] : [];
+  if (criteria) tabWhere.push(automaticSearchWhere(criteria, departments));
+  const where:Prisma.AutomaticAttendanceRuleWhereInput={AND:[{employee:employeeWhere},...tabWhere,...(filters.length?[{[query.match==="or"?"OR":"AND"]:filters}]:[])]};
+  const direction = query.order ?? "asc";
+  const sorts: Record<string,Prisma.AutomaticAttendanceRuleOrderByWithRelationInput> = {
+    code:{employee:{code:direction}}, fullName:{employee:{fullName:direction}}, startDate:{startDate:direction}, endDate:{endDate:direction},
+    department:{employee:{department:{name:direction}}}, position:{employee:{position:{name:direction}}}, jobTitle:{employee:{jobTitle:{name:direction}}},
+  };
+  const chosen = query.sort && Object.hasOwn(sorts,query.sort) ? sorts[query.sort] : undefined;
+  const orderBy: Prisma.AutomaticAttendanceRuleOrderByWithRelationInput[] = chosen ? [chosen,{id:"asc"}] : [{ employee: { department: { name: "asc" } } }, { employee: { code: "asc" } }, { startDate: "desc" }, { id: "asc" }];
+  return { where, orderBy };
+}
+
 @Injectable()
 export class AutomaticAttendanceService {
   constructor(private readonly prisma: PrismaService, private readonly scopes: DataScopeService, private readonly audit: AuditService,
@@ -42,31 +71,8 @@ export class AutomaticAttendanceService {
 
   async list(user: AuthenticatedUser, query: AutomaticAttendanceQueryDto) {
     const scope = await this.scopes.resolve(user, ATTENDANCE_READ_PERMISSIONS);
-    const from = parseAutomaticDate(query.from), to = parseAutomaticDate(query.to);
-    if (from && to && from > to) throw new BadRequestException("Khoảng ngày không hợp lệ.");
-    const term = query.q?.trim();
-    const filters:Prisma.AutomaticAttendanceRuleWhereInput[]=[];
-    if(query.departmentId)filters.push({employee:{departmentId:query.departmentId}});
-    if(query.jobTitleId)filters.push({employee:{jobTitleId:query.jobTitleId}});
-    if(term)filters.push({employee:{OR:[{code:{contains:term,mode:"insensitive"}},{fullName:{contains:term,mode:"insensitive"}}]}});
-    const interval:Prisma.AutomaticAttendanceRuleWhereInput[]=[];
-    if(from)interval.push({OR:[{endDate:null},{endDate:{gte:from}}]});
-    if(to)interval.push({OR:[{startDate:null},{startDate:{lte:to}}]});
-    if(interval.length)filters.push({AND:interval});
-    const tabFilter=parseAttendanceTabFilter(query.filter,AUTOMATIC_TAB_FIELDS);
-    const criteria=query.criteria?.trim();
-    const departments=tabFilter.length||criteria?await this.prisma.department.findMany({select:{id:true,parentId:true}}):[];
-    const tabWhere=tabFilter.length ? [automaticTabFilterWhere(tabFilter,departments)] : [];
-    if (criteria) tabWhere.push(automaticSearchWhere(criteria, departments));
-    const where:Prisma.AutomaticAttendanceRuleWhereInput={AND:[{employee:this.scopes.employeeWhere(scope)},...tabWhere,...(filters.length?[{[query.match==="or"?"OR":"AND"]:filters}]:[])]};
+    const { where, orderBy } = await automaticListArgs(this.prisma, this.scopes.employeeWhere(scope), query);
     const { skip, take } = pageArgs(query);
-    const direction = query.order ?? "asc";
-    const sorts: Record<string,Prisma.AutomaticAttendanceRuleOrderByWithRelationInput> = {
-      code:{employee:{code:direction}}, fullName:{employee:{fullName:direction}}, startDate:{startDate:direction}, endDate:{endDate:direction},
-      department:{employee:{department:{name:direction}}}, position:{employee:{position:{name:direction}}}, jobTitle:{employee:{jobTitle:{name:direction}}},
-    };
-    const chosen = query.sort && Object.hasOwn(sorts,query.sort) ? sorts[query.sort] : undefined;
-    const orderBy: Prisma.AutomaticAttendanceRuleOrderByWithRelationInput[] = chosen ? [chosen,{id:"asc"}] : [{ employee: { department: { name: "asc" } } }, { employee: { code: "asc" } }, { startDate: "desc" }, { id: "asc" }];
     const [items, total] = await Promise.all([this.prisma.automaticAttendanceRule.findMany({ where, include: { employee: { select: person } },
       skip, take, orderBy }),
       this.prisma.automaticAttendanceRule.count({ where })]);
