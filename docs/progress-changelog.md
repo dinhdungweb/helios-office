@@ -1,3 +1,7 @@
+## 17/12/2026 06h40 · AT-38 và hậu kiểm sáu mục
+
+Commit 7631b24 đổi build ggvGxHbgg1oSO8Lrmv9Ss sang SRJFY6o04lwTGZyjU2mQr lúc 06h38. Một mẫu 502 khi chuyển, sau đó health và login 200, API 401 và trang riêng 307 khi chưa đăng nhập. Chrome đã mở 22 màn hình đầu trên production. Nghiệm thu lại cả 33 trang sau bản lọc ngày. [Kết quả Trial và QA](test-reports/2026-12-17-at32-39-trial.md). Phát hiện ngày bắt đầu và kết thúc là liên kết lọc chính xác. Bổ sung liên kết, thử 6 lịch về 4 lịch và xuất Excel. Cài sạch, 1.964 API, 119 tích hợp, 104 web, 25 triển khai, lint 0 lỗi, typecheck và hai build qua.
+
 ## 17/12/2026 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39
 
 [Đối chiếu Trial và Helios QA trên Google Chrome](test-reports/2026-12-17-at32-39-trial.md). Có migration thêm Shift.sourceWorkUnits cho ca đơn. Kiểm tra đủ giờ và nửa ca, form tạo, hai khoảng chấm công, nhập lại 2 ca Trial, lọc Hanet, Sửa phép và lịch sử, ba tab chính sách, công ăn 552, Hiện tất cả qua 200 dòng và Excel. Kiểm thử sạch 2.211 ca gồm kiểm thử triển khai, typecheck, Turbopack, Webpack và audit nghiêm ngặt đạt. Hai ca QA38A1712 và QA38B1712 vẫn tắt trên Trial. Chờ dữ liệu thiết bị thật và tháng đã chốt từ HR. Không đánh dấu hoàn tất cho phần chưa kiểm chứng.

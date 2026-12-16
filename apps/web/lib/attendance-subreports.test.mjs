@@ -3,9 +3,21 @@ import { isLeaveEmployeeId } from "./leave-report-format.ts";
 import ExcelJS from "exceljs";
 import { formatOvertimeTotals } from "./attendance-sheet-format.ts";
 import assert from "node:assert/strict";
-import { mealColumnWidths, mealPreview, automaticScheduleRows, mealBoardCell, mealReportValue, mealCalendarCells, addMealExportPage } from "./attendance-subreports.ts";
+import { automaticDateCriteria, mealColumnWidths, mealPreview, automaticScheduleRows, mealBoardCell, mealReportValue, mealCalendarCells, addMealExportPage } from "./attendance-subreports.ts";
 import { mainShiftHours, overtimeUnits, shiftHours } from "./shift-duration.ts";
 import { checkReportPage, reportGrid, reportPeriod, remainingReportRows } from "./attendance-report-display.ts";
+test("AT-38 automatic date links retain other conditions in each branch and use date equality", () => {
+  const day = "2026-12-31", cond = {field:"startDate",op:"eq",value:day};
+  const keep = {field:"endDate",op:"after",value:"2026-12-01"};
+  const byDate = raw => JSON.parse(automaticDateCriteria(JSON.stringify(raw), "startDate", day+"T00:00:00.000Z"));
+  assert.deepEqual(byDate([]), [[cond]]);
+  assert.deepEqual(byDate([[keep, {...cond, op:"before"}], [keep]]), [[keep,cond],[keep,cond]]);
+  assert.deepEqual(byDate([{code:"QA"}]), [{code:"QA", startDate:day}]);
+  assert.equal(byDate([Array(12).fill(keep)]), null);
+  assert.equal(automaticDateCriteria(undefined,"endDate",null), null);
+  assert.deepEqual(JSON.parse(automaticDateCriteria(undefined,"endDate",day)), [[{field:"endDate",op:"eq",value:day}]]);
+});
+
 test("AT-38 keeps Trial duration and overtime precision for fixed and overnight shifts", () => {
   assert.equal(mainShiftHours(375, 705, null, null), 5.5);
   assert.equal(mainShiftHours(1305, 310, null, null), 7.42);

@@ -1,6 +1,31 @@
 import type { TimesheetCell } from "./timesheet-api";
 import type { ScheduleGrid } from "./shift-format";
 
+// The Trial date link narrows the list, independently of the row's detail mode.
+// Apply the same equality to every OR branch, including legacy tab filters.
+export function automaticDateCriteria(raw: string | undefined, field: "startDate" | "endDate", date: string | null) {
+  if (!date) return null;
+  const value = date.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  try {
+    const groups: unknown = JSON.parse(raw || "[]");
+    if (!Array.isArray(groups) || groups.length > 10) return null;
+    if (!groups.length) return JSON.stringify([[{field, op:"eq", value}]]);
+    const next = [];
+    for (const group of groups) {
+      if (!group || typeof group !== "object") return null;
+      if (Array.isArray(group)) {
+        const others = group.filter(condition => condition.field !== field);
+        if (others.length >= 12) return null;
+        next.push([...others, {field, op:"eq", value}]);
+      } else next.push({...group, [field]:value});
+    }
+    return JSON.stringify(next);
+  } catch {
+    return null;
+  }
+}
+
 // A preview, not a payroll entitlement. Only calculated, employed days contribute.
 export function mealPreview(cell: TimesheetCell, today: string, minMinutes: number): number | null {
   if (!cell.id || cell.employed === false || cell.date > today) return null;

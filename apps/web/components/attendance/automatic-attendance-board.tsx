@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
+import { automaticDateCriteria } from "@/lib/attendance-subreports";
 import {AttendanceListLayout,useAttendanceListLayout,type ListColumn} from "./attendance-list-layout";
 import {useAttendanceToolsMenu} from "./attendance-tools-menu";
 import {SlidersHorizontal,CaretLeft,CaretRight,Columns,FileImport,GearSix,MagnifyingGlass,Plus,Trash,X} from "@/lib/icons";
@@ -100,6 +101,14 @@ export function AutomaticAttendanceBoard({ data, people, canManage, query, filte
   }
   if (selected.length) exportParams.ids = JSON.stringify(selected);
   const href = (page: number) => `/user/attendance/timesheet/automatic?${view.query({new:"",page:String(page)})}` as const;
+  const dateLink = (field: "startDate" | "endDate", value: string | null) => {
+    const criteria = automaticDateCriteria(query.criteria, field, value);
+    if (!criteria) return date(value);
+    return <Link className={styles.dateLink} prefetch={false}
+      href={`/user/attendance/timesheet/automatic?${view.query({criteria, page:"", ruleId:"", new:""})}`}>
+      {date(value)}
+    </Link>;
+  };
   const pad=(value:number)=>String(value).padStart(2,"0");
   // AT-57: the sorted column shows its direction (1Office "Phòng ban ↑"); a click sorts by it or flips it.
   const head=(key:string)=>{const column=LIST_COLUMNS.find(c=>c.key===key)!;const on=column.sort===activeSort;return <th hidden={view.isHidden(key)} aria-sort={on?(activeOrder==="asc"?"ascending":"descending"):undefined}>{column.sort?<button type="button" className={`${styles.sortHead}${on?` ${styles.sortActive}`:""}`} onClick={()=>router.push(`/user/attendance/timesheet/automatic?${view.query({sort:column.sort!,order:activeOrder==="asc"?"desc":"asc",page:"1"})}`)}>{column.label}{on?<span aria-hidden="true">{activeOrder==="asc"?"↑":"↓"}</span>:null}</button>:column.label}</th>;};
@@ -135,7 +144,7 @@ export function AutomaticAttendanceBoard({ data, people, canManage, query, filte
           const rect=event.currentTarget.getBoundingClientRect();
           showRowMenu(row,rect.left,rect.bottom);
         }}>•••</Button>}
-      </td><td hidden={view.isHidden("start")} title={date(row.startDate)}>{date(row.startDate)}</td><td hidden={view.isHidden("end")} title={date(row.endDate)}>{date(row.endDate)}</td><td hidden={view.isHidden("department")} title={row.employee.department.name}>{row.employee.department.name}</td><td hidden={view.isHidden("position")} title={row.employee.position?.name ?? "--"}>{row.employee.position?.name ?? "--"}</td><td hidden={view.isHidden("title")} title={row.employee.jobTitle?.name ?? "--"}>{row.employee.jobTitle?.name ?? "--"}</td></tr>)}</tbody></table></div>}
+      </td><td hidden={view.isHidden("start")} title={date(row.startDate)}>{dateLink("startDate",row.startDate)}</td><td hidden={view.isHidden("end")} title={date(row.endDate)}>{dateLink("endDate",row.endDate)}</td><td hidden={view.isHidden("department")} title={row.employee.department.name}>{row.employee.department.name}</td><td hidden={view.isHidden("position")} title={row.employee.position?.name ?? "--"}>{row.employee.position?.name ?? "--"}</td><td hidden={view.isHidden("title")} title={row.employee.jobTitle?.name ?? "--"}>{row.employee.jobTitle?.name ?? "--"}</td></tr>)}</tbody></table></div>}
     {detail&&viewMode!=="default"?<aside className={viewMode==="split"?styles.splitPanel:styles.slidePanel} aria-label="Chi tiết tự động chấm công">
       <header><strong>Chi tiết tự động chấm công</strong><button type="button" aria-label="Đóng chi tiết" onClick={()=>setDetail(null)}><X size={16}/></button></header>
       <dl>{([["Mã NV",detail.employee.code],["Họ và tên",detail.employee.fullName],["Bắt đầu",date(detail.startDate)],["Kết thúc",date(detail.endDate)],["Phòng ban",detail.employee.department.name],["Vị trí",detail.employee.position?.name??"--"],["Chức danh",detail.employee.jobTitle?.name??"--"]] as const).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
