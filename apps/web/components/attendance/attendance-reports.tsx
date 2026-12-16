@@ -178,9 +178,10 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
       }
       const ExcelJS = await import("exceljs");
       const workbook = new ExcelJS.Workbook();
-      const sheet = workbook.addWorksheet(monthly ? "Sheet1" : "Báo cáo");
-      const header = monthly ? 1 : 2;
-      if (!monthly) {
+      const workTime = data.key === "work-time";
+      const sheet = workbook.addWorksheet(monthly || workTime ? "Sheet1" : "Báo cáo");
+      const header = monthly || workTime ? 1 : 2;
+      if (!monthly && !workTime) {
         sheet.addRow([`${data.heading} ${period}`]);
         sheet.getRow(1).font = { bold: true, size: 13 };
       }
@@ -212,7 +213,7 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
       for (const row of output.rows) {
         const line = sheet.addRow(output.columns.map((column) => {
           const value = row.cells[column.key];
-          return typeof value === "number" ? value : value ? cellText(value) : monthly && column.group ? 0 : null;
+          return typeof value === "number" ? value : value ? cellText(value) : (monthly && column.group) || (workTime && !["fullName","department"].includes(column.key)) ? 0 : null;
         }));
         if (row.group) line.font = { bold: true, color: { argb: "FFFF0000" } };
       }

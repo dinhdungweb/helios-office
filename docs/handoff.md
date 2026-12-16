@@ -1,3 +1,13 @@
+## 16/12/2026 — AT-32, AT-34, AT-35, AT-37, AT-38, AT-39
+
+[Đối chiếu Chrome và Excel](test-reports/2026-12-16-at32-39.md). Đã mở sáu trang production và mười báo cáo cùng hồ sơ Chrome với Trial. So sánh trước/sau hiện tại, ngày đối chiếu, nhóm điều kiện và lối tắt. Mẫu QA 584 trên Trial có 12 lượt công ăn làm thêm, 42 giờ làm thêm quy đổi 42 hoặc 84, tổng 50 hoặc 92. Khớp 373/373 ô của 5 cặp tệp. Mẫu đã tắt. Giữ partial cho các tình huống còn thiếu bằng chứng, nhất là ca hỗn hợp, ứng phép, nghỉ dài hạn, chốt theo vị trí và phạt dương.
+
+## 16/12/2026 00h02 — Hậu kiểm AT-32, AT-34, AT-35, AT-37, AT-38, AT-39
+
+Main 23ebfee. [GitHub Actions](https://github.com/dinhdungweb/helios-office/actions/runs/49593483177) không khởi chạy do thanh toán. Đã chạy đủ bảy bước với Node 22 trên bản sao sạch từ git archive và .env.example. Qua 2.053 kiểm thử, audit strict, lint 0 lỗi và 87 cảnh báo, build web và API. VPS tự triển khai độc lập. Một lần HTTP 502 rồi trang đăng nhập đổi Build ID từ IsP9wlEIJ4KLBHnn8rU3D sang gHXOuRHyxOca04wejunG7. Lúc 00h01m34, 00h01m56, 00h02m19 DB, Redis và worker đều up. Đăng nhập HTTP 200, API nhân sự 401 khi chưa đăng nhập, báo cáo chuyển hướng 307. Chưa có phiên Chrome production sau đăng nhập để hậu kiểm từng trang. Không tạo dữ liệu QA trên production.
+
+Đã rà thêm chín bảng đi muộn và tám bảng thời gian làm việc của Trial trong kỳ 01–15/12. Chưa có mẫu dương cho tiền phạt và giờ quy đổi. Xem [phạm vi đối chiếu](test-reports/2026-12-15-at32-39.md). Lần tiếp theo ưu tiên kiểm tra giao diện production sau khi đăng nhập, đối chiếu ca hỗn hợp, chính sách phép, công ăn có phát sinh dương và bộ lọc còn lại.
+
 ## 15/12/2026 — AT-32, AT-34, AT-35, AT-37, AT-38, AT-39
 
 [Biên bản kiểm tra Chrome, nghiệp vụ và Excel](test-reports/2026-12-15-at32-39.md). Đã chạy nhập máy, lối tắt, bảng phép và thâm niên, các chế độ công ăn, lịch tự động và báo cáo quý/năm. Giữ trạng thái partial theo bằng chứng. Còn kiểm tra ca hỗn hợp, ứng phép và nghỉ dài hạn, công ăn làm thêm dương, toán tử lọc và dữ liệu phạt/quy đổi dương trên Trial. Không dùng dữ liệu thử trên production. Mẫu 583 đã trả về Không hoạt động. Hai máy mới trên Trial đã dừng.

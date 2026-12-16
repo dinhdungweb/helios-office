@@ -28,7 +28,9 @@ test("automatic report includes only effective automatic shift plans and all sel
 test("AT-37 preserves Trial overtime zero as an Excel number and never hides missing values", () => {
   assert.equal(mealReportValue("overtime", 0, 0), 0);
   assert.equal(mealReportValue("overtime", 0, null), "0|—");
-  assert.equal(mealReportValue("overtime", 1, 0.5), "1|0.5");
+  assert.equal(mealReportValue("overtime", 1, 0.5), 0.5);
+  assert.equal(mealReportValue("overtime", 1, 2), 2);
+  assert.equal(mealReportValue("overtime", 11, 12), 12);
   assert.equal(mealReportValue("shift", 1, 0), "1|0");
   for (const mode of ["shift", "total"]) assert.equal(mealReportValue(mode, 0, 0), "0|0");
 });

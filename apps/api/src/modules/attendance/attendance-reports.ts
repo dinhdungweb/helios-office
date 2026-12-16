@@ -9,7 +9,7 @@ export const ATTENDANCE_REPORTS = [
   { key: "early", title: "Báo cáo về sớm", heading: "Báo cáo về sớm theo ngày", board: true, viewers: true },
   { key: "work-time", title: "Báo cáo chi tiết thời gian làm việc theo tháng", heading: "Báo cáo thời gian làm việc", board: true, viewers: true },
   { key: "department-hours", title: "Báo cáo giờ làm việc theo phòng ban", heading: "Báo cáo giờ làm việc theo ngày", board: true, viewers: true },
-  { key: "summary", title: "Báo cáo tổng hợp", heading: "Báo cáo tổng hợp", board: true, viewers: true },
+  { key: "summary", title: "Báo cáo tổng hợp", heading: "Báo cáo đơn tổng hợp", board: true, viewers: true },
   { key: "overtime-total", title: "Báo cáo tổng số giờ làm thêm", heading: "Báo cáo tổng số giờ làm thêm tháng", description: "Theo dõi tổng số giờ làm thêm", board: false, viewers: false, monthly: true },
   { key: "overtime-actual", title: "Báo cáo làm thêm thực tế", heading: "Báo cáo làm thêm thực tế", description: "Theo dõi làm thêm chốt vào/ra và số giờ làm thêm thực tế", board: false, viewers: true }
 ] as const;
@@ -133,7 +133,7 @@ export function overtimeRequestReport(people: ReportPerson[], requests: Overtime
 }
 
 export type DaySource = {
-  convertedMinutes?:number|null; lateFine?:number|null; earlyFine?:number|null;
+  reportedMinutes?:number; convertedMinutes?:number|null; lateFine?:number|null; earlyFine?:number|null;
   employeeId: string; date: string; shift: string | null; checkIn: string | null; checkOut: string | null;
   workedMinutes: number; overtimeMinutes: number; lateMinutes: number; earlyMinutes: number; scheduledMinutes: number;
 };
@@ -155,9 +155,10 @@ export function punctualityReport(people: ReportPerson[], days: DaySource[], fie
   return { columns, rows };
 }
 
-type TimeTotals = { converted:number|null; worked: number; overtime: number; late: number; early: number; scheduled: number };
-const emptyTotals = (): TimeTotals => ({ converted:0, worked: 0, overtime: 0, late: 0, early: 0, scheduled: 0 });
+type TimeTotals = { reported:number; converted:number|null; worked: number; overtime: number; late: number; early: number; scheduled: number };
+const emptyTotals = (): TimeTotals => ({ reported:0, converted:0, worked: 0, overtime: 0, late: 0, early: 0, scheduled: 0 });
 function addDay(totals: TimeTotals, day: DaySource) {
+  totals.reported += day.reportedMinutes ?? day.workedMinutes + day.overtimeMinutes;
   totals.worked += day.workedMinutes;
   totals.overtime += day.overtimeMinutes;
   if(day.overtimeMinutes>0) totals.converted=totals.converted===null||day.convertedMinutes==null?null:totals.converted+day.convertedMinutes;
@@ -176,7 +177,7 @@ const TIME_COLUMNS: ReportColumn[] = [
   { key: "productivity", label: "Năng suất lao động", align: "center" }
 ];
 function timeCells(totals: TimeTotals): Record<string, ReportCell> {
-  const total = totals.worked + totals.overtime;
+  const total = totals.reported;
   return {
     worked: hours(totals.worked), overtime: hours(totals.overtime), converted:totals.converted===null?null:hours(totals.converted), late: totals.late || null, early: totals.early || null,
     total: hours(total), scheduled: hours(totals.scheduled),

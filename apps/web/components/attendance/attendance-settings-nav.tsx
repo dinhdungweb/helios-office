@@ -28,8 +28,8 @@ function GroupHeading({ id, icon, label, open, href }: { id: string; icon: React
 }
 
 export function AttendanceSettingsNav({ activeItem, idPrefix, label }: { activeItem: AttendanceSettingsItem; idPrefix: string; label: string }) {
-  const generalOpen = generalItems.some((item) => item.key === activeItem);
-  const objectOpen = !generalOpen;
+  const generalOpen = activeItem === "leave" || generalItems.some((item) => item.key === activeItem);
+  const objectOpen = activeItem === "leave" || !generalOpen;
   return (
     <nav className="personnel-settings-nav" aria-label={label}>
       <section aria-labelledby={`${idPrefix}-general`}>

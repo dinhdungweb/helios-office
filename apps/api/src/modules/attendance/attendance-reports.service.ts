@@ -187,9 +187,9 @@ export class AttendanceReportsService {
       case "early":
         return punctualityReport(people, await this.fineDays(ids,from,to,timeZone,user,templateId), key === "late" ? "lateMinutes" : "earlyMinutes");
       case "work-time":
-        return workTimeReport(people, await this.days(ids, from, to, timeZone));
+        return workTimeReport(people, await this.templateTimeDays(ids, from, to, timeZone, user, templateId));
       case "department-hours":
-        return departmentHoursReport(people, await this.days(ids, from, to, timeZone));
+        return departmentHoursReport(people, await this.templateTimeDays(ids, from, to, timeZone, user, templateId));
       case "summary":
         return summaryReport(people, await this.fineDays(ids,from,to,timeZone,user,templateId));
       case "overtime-total": {
@@ -217,6 +217,57 @@ export class AttendanceReportsService {
       const ranges = payload.ranges?.length ? payload.ranges : [{ date: payload.date, fromTime: payload.fromTime, toTime: payload.toTime, minutes: payload.minutes, kind: payload.kind }];
       return { employeeId: request.requesterId, compensatory: !!payload.compensatory, ranges: ranges.map((range) => ({ date: range.date, fromTime: range.fromTime, toTime: range.toTime, minutes: range.minutes, kind: range.kind })) };
     });
+  }
+
+  // Trial 584: actual overtime stays raw. The selected template supplies
+  // converted hours and the daily total including missions and holidays.
+  private async templateTimeDays(
+    ids: string[],
+    from: string,
+    to: string,
+    timeZone: string,
+    user: AuthenticatedUser,
+    templateId?: string,
+  ) {
+    const days = await this.days(ids, from, to, timeZone);
+    if (!templateId || !this.templates) return days;
+    const pending = new Map(days.map((d) => [d.employeeId + ":" + d.date, d]));
+    const months = new Set(days.map((d) => d.date.slice(0, 7)));
+    for (const month of months) {
+      let pageCount = 1;
+      for (let page = 1; page <= pageCount; page++) {
+        const report = await this.templates.report(user, templateId, {
+          month,
+          page,
+          limit: 100,
+        });
+        pageCount = report.pageCount;
+        for (const row of report.items)
+          for (const cell of row.cells) {
+            const key = row.employee.id + ":" + cell.date;
+            const day = pending.get(key);
+            if (!day || !cell.result) continue;
+            const core: Record<string, unknown> | undefined =
+              cell.calculatedCore;
+            const converted = core?.CAL_WORKHOUR_OVERTIME;
+            const total = core?.CAL_WORKHOUR;
+            day.convertedMinutes =
+              typeof converted === "number"
+                ? converted * 60
+                : day.overtimeMinutes
+                  ? null
+                  : 0;
+            if (typeof total === "number") {
+              day.reportedMinutes = total * 60;
+              if (!day.shift) day.workedMinutes = 0;
+            }
+            pending.delete(key);
+          }
+        if (!pending.size) break;
+      }
+      if (!pending.size) break;
+    }
+    return days;
   }
 
   private async fineDays(ids:string[],from:string,to:string,timeZone:string,user:AuthenticatedUser,templateId?:string){

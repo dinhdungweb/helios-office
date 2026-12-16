@@ -11,11 +11,17 @@ export const REPORT_FIELDS: Record<string, "text" | "set" | "number" | "date"> =
     advance: "number",
     remaining: "number",
     today: "date",
+    periodStart: "date",
+    periodEnd: "date",
+    employeeId: "set",
   };
 for (const group of ["total", "carryover", "annual", "seniority"])
   for (const metric of ["total", "used", "expired", "closing"])
     REPORT_FIELDS[`${group}.${metric}`] = "number";
 export type ReportCondition = {
+  relativeTo?: string;
+  sign?: string;
+  offset?: string;
   field: string;
   op: string;
   value?: string | string[];
@@ -77,7 +83,17 @@ export function parseReportFilter(raw?: string): ReportCondition[][] {
             !c ||
             typeof c.field !== "string" ||
             !Object.hasOwn(REPORT_FIELDS, c.field) ||
-            !OPS[REPORT_FIELDS[c.field]].includes(c.op) ||
+            (c.relativeTo !== undefined
+              ? c.field !== "today" ||
+                !["periodStart", "periodEnd"].includes(c.relativeTo) ||
+                !["gte", "lte", "gt", "lt", "eq"].includes(c.op) ||
+                !["+", "-"].includes(c.sign) ||
+                typeof c.offset !== "string" ||
+                !/^\d{1,5}$/.test(c.offset)
+              : !OPS[REPORT_FIELDS[c.field]].includes(c.op)) ||
+            (["before_today", "after_today"].includes(c.op) &&
+              c.value !== undefined &&
+              (typeof c.value !== "string" || !/^\d{0,5}$/.test(c.value))) ||
             (c.value !== undefined &&
               !(
                 (typeof c.value === "string" && c.value.length <= 400) ||
@@ -119,6 +135,23 @@ export function matchesReport(
     !nonempty.length ||
     nonempty.some((g) =>
       g.every((c) => {
+        if (c.field === "today" && c.relativeTo) {
+          const reference = reportValue(row, c.relativeTo);
+          if (typeof reference !== "string") return false;
+          const anchor = Date.parse(reference + "T00:00:00Z");
+          const threshold =
+            anchor + Number(c.offset) * (c.sign === "+" ? 1 : -1) * 86400000;
+          const now = Date.parse(today + "T00:00:00Z");
+          return c.op === "gte"
+            ? now >= threshold
+            : c.op === "lte"
+              ? now <= threshold
+              : c.op === "gt"
+                ? now > threshold
+                : c.op === "lt"
+                  ? now < threshold
+                  : now === threshold;
+        }
         const raw = c.field === "today" ? today : reportValue(row, c.field);
         if (c.op === "none") return true;
         if (c.op === "empty") return raw == null || raw === "";
@@ -163,19 +196,24 @@ export function matchesReport(
           const d = String(raw ?? "");
           const bounds = datePeriod(c.op, today);
           if (bounds) return d >= bounds[0] && d <= bounds[1];
+          if (c.op === "before_today" || c.op === "after_today") {
+            const before = c.op === "before_today";
+            const target = new Date(today + "T00:00:00Z");
+            target.setUTCDate(
+              target.getUTCDate() + (before ? -1 : 1) * Number(b),
+            );
+            const threshold = target.toISOString().slice(0, 10);
+            return !!d && (before ? d < threshold : d > threshold);
+          }
           return ["is_today", "eq_today"].includes(c.op)
             ? d === today
-            : c.op === "before_today"
-              ? d < today
-              : c.op === "after_today"
-                ? d > today
-                : c.op === "eq"
-                  ? d === b
-                  : c.op === "before"
-                    ? d < b
-                    : c.op === "after"
-                      ? d > b
-                      : d >= b && d <= (c.to || b);
+            : c.op === "eq"
+              ? d === b
+              : c.op === "before"
+                ? d < b
+                : c.op === "after"
+                  ? d > b
+                  : d >= b && d <= (c.to || b);
         }
         const a = fold(raw),
           v = fold(b);

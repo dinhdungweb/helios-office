@@ -240,6 +240,9 @@ export class LeaveReportService {
         };
         return {
           employee,
+          employeeId: employee.id,
+          periodStart: start,
+          periodEnd: end,
           code: employee.code,
           fullName: employee.fullName,
           departmentId: employee.departmentId,
@@ -290,6 +293,7 @@ export class LeaveReportService {
     const people = await this.prisma.employee.findMany({
       where: this.scopes.employeeWhere(scope),
       select: {
+        id:true, code:true, fullName:true,
         department: { select: { id: true, name: true } },
         position: { select: { id: true, name: true } },
         jobTitle: { select: { id: true, name: true } },
@@ -311,6 +315,7 @@ export class LeaveReportService {
       ).values(),
     ];
     return {
+      employeeId: people.map(p=>({value:p.id,label:`${p.code} · ${p.fullName}`})),
       departmentId: distinct("department"),
       positionId: distinct("position"),
       jobTitleId: distinct("jobTitle"),

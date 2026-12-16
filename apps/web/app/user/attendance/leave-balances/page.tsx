@@ -35,7 +35,7 @@ export default async function AttendanceLeaveBalancesPage({
       }
       search={
         <LeaveReportSearch
-          key={`${params.q}-${params.filter}`}
+          key={`${params.month}-${params.q}-${params.filter}`}
           options={options}
         />
       }

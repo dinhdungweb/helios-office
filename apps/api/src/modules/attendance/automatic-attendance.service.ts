@@ -10,6 +10,7 @@ import { AttendancePeriodService } from "./attendance-period.service";
 import { AttendanceRecalcService } from "./attendance-recalc.service";
 import { AttendanceCalculationService } from "./attendance-calculation.service";
 import { localDate } from "./engine/zoned-time";
+import { automaticSearchWhere } from "./automatic-search";
 import { AUTOMATIC_TAB_FIELDS, automaticTabFilterWhere, parseAttendanceTabFilter } from "./attendance-tab-filter";
 import type { AutomaticAttendanceDatesDto, AutomaticAttendanceQueryDto, AutomaticAttendanceRowDto } from "./automatic-attendance.dto";
 
@@ -52,9 +53,10 @@ export class AutomaticAttendanceService {
     if(to)interval.push({OR:[{startDate:null},{startDate:{lte:to}}]});
     if(interval.length)filters.push({AND:interval});
     const tabFilter=parseAttendanceTabFilter(query.filter,AUTOMATIC_TAB_FIELDS);
-    const criteria=parseAttendanceTabFilter(query.criteria,AUTOMATIC_TAB_FIELDS);
-    const departments=tabFilter.length||criteria.length?await this.prisma.department.findMany({select:{id:true,parentId:true}}):[];
-    const tabWhere=[tabFilter,criteria].filter(groups=>groups.length).map(groups=>automaticTabFilterWhere(groups,departments));
+    const criteria=query.criteria?.trim();
+    const departments=tabFilter.length||criteria?await this.prisma.department.findMany({select:{id:true,parentId:true}}):[];
+    const tabWhere=tabFilter.length ? [automaticTabFilterWhere(tabFilter,departments)] : [];
+    if (criteria) tabWhere.push(automaticSearchWhere(criteria, departments));
     const where:Prisma.AutomaticAttendanceRuleWhereInput={AND:[{employee:this.scopes.employeeWhere(scope)},...tabWhere,...(filters.length?[{[query.match==="or"?"OR":"AND"]:filters}]:[])]};
     const { skip, take } = pageArgs(query);
     const direction = query.order ?? "asc";

@@ -40,7 +40,6 @@ export function AttendanceMachineImport() {
   return <form className={styles.importPage} onSubmit={submit}>
     <div className={styles.importContent}>
       <p className={styles.importNote}>Chú ý: Chọn các trường dữ liệu tương ứng từ file excel bạn có để thực hiện import hàng loạt</p>
-      <p>Chỉ tạo máy mới. Các dòng hợp lệ sẽ được nhập, dòng lỗi hoặc trùng mã sẽ được bỏ qua.</p>
       <div className={styles.importFields}>
         <label className={styles.importFile}><span>{file||"Đính kèm file excel .xlsx"}</span><UploadSimple size={19}/><input type="file" name="file" aria-label="Đính kèm file excel .xlsx" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required disabled={busy} onChange={e=>setFile(e.target.files?.[0]?.name??"")}/></label>
         <p className={styles.importTemplate}>Bạn có thể tải file mẫu <button type="button" onClick={template} disabled={busy}>Tại đây</button></p>

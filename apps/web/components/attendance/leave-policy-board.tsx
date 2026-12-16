@@ -921,7 +921,7 @@ export function LeavePolicyBoard({
                   {toggle(
                     "blockAdvanceOnTermination",
                     "Không cho ứng phép với nhân sự đã có ngày nghỉ việc",
-                    "Khi nhân sự đã có quyết định thôi việc, đơn thôi việc được duyệt hoặc lịch sử công việc nghỉ việc (kể cả ngày nghỉ ở tương lai), hệ thống sẽ khoá quyền ứng phép. Suất phép ứng do quản trị cấp tay trước đó vẫn được giữ nguyên.",
+                    "Khi nhân sự đã có quyết định thôi việc, đơn thôi việc được duyệt hoặc lịch sử công việc nghỉ việc (kể cả ngày nghỉ ở tương lai), hệ thống sẽ khoá quyền ứng phép. Nhân sự chỉ được nghỉ tối đa bằng số phép đã tích luỹ thực tế, tránh nghỉ âm phép gây khó thu hồi quỹ phép ở kỳ lương cuối. Suất phép ứng do quản trị cấp tay trước đó vẫn được giữ nguyên.",
                   )}
                 </>
               ) : null}

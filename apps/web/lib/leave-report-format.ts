@@ -28,6 +28,7 @@ export type LeaveReport = {
   pageCount: number;
 };
 export type LeaveReportOptions = {
+  employeeId?: { value: string; label: string }[];
   departmentId: { value: string; label: string }[];
   positionId: { value: string; label: string }[];
   jobTitleId: { value: string; label: string }[];
@@ -60,6 +61,7 @@ export const LEAVE_CATEGORIES = [
 export const LEAVE_REPORT_FIELDS: string[][] = [
   ["code", "Mã nhân sự", "text"],
   ["fullName", "Tên nhân sự", "text"],
+  ["employeeId", "Nhân sự", "set"],
   ["departmentId", "Phòng ban", "set"],
   ["positionId", "Vị trí", "set"],
   ["jobTitleId", "Chức vụ", "set"],
@@ -79,6 +81,8 @@ export const LEAVE_REPORT_FIELDS: string[][] = [
     "number",
   ]),
   ["remaining", "Tổng tồn sau ứng", "number"],
+  ["periodStart","Ngày bắt đầu","date"],
+  ["periodEnd","Ngày kết thúc","date"],
   ["today", "Ngày hiện tại", "date"],
 ];
 

@@ -16,13 +16,12 @@ export function automaticScheduleRows(grid: ScheduleGrid) {
   }));
 }
 
-// The overtime report uses a numeric zero for an empty total. Other tabs
-// retain the shift count, including the 0|0 pair on an absent day.
+// Trial 584 exports overtime as numeric meal units. Other tabs keep a count and value pair.
 export function mealReportValue(
   mode: "shift" | "overtime" | "total",
   count: number,
   value: number | null,
 ) {
-  if (mode === "overtime" && count === 0 && value === 0) return 0;
+  if (mode === "overtime" && value !== null) return value;
   return `${count}|${value === null ? "—" : value}`;
 }
