@@ -42,8 +42,15 @@ export function parseLeavePolicyConfiguration(
   )
     fail("Ngày bắt đầu hoặc số cài đặt");
   const policies: LeavePolicyRule[] = [];
-  for (const raw of input.policies as unknown[]) {
-    if (!object(raw)) fail("Cài đặt");
+  for (const saved of input.policies as unknown[]) {
+    if (!object(saved)) fail("Cài đặt");
+    // Existing configurations used the eligibility field as the grant threshold.
+    const worked = saved.grantDay === "worked" || saved.grantDay === "actual_worked";
+    const raw: Record<string, unknown> = {
+      grantWorkedDays: worked ? saved.minimumWorkedDays ?? 20 : null,
+      ...saved,
+      grantDay: worked ? "actual_worked" : saved.grantDay,
+    };
     const defaults = defaultLeavePolicy("", "2026-01");
     if (
       Object.keys(raw).some((k) => !Object.hasOwn(defaults, k)) ||
@@ -122,6 +129,8 @@ export function parseLeavePolicyConfiguration(
       "longUnpaidReturnCutoff",
     ])
       if (raw[key] !== null && !number(raw[key], 1, 31, true)) fail(key);
+    if (raw.grantWorkedDays !== null && !number(raw.grantWorkedDays, 0, 31))
+      fail("Số ngày đi làm trong tháng để được tính phép");
     for (const key of ["minimumWorkedDays", "maxUnpaidDays"])
       if (raw[key] !== null && !number(raw[key], 0, 31)) fail(key);
     if (

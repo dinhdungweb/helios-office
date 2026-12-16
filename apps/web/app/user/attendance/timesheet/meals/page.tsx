@@ -19,7 +19,7 @@ import {getOrgFilterOptions} from "@/lib/contract-form-options";
 type Mode="shift"|"overtime"|"total";
 // AT-37: a worked day contributes one marker, even when it contains several shifts.
 // red on an absent day, blank when the day has nothing to count (no shift / no overtime).
-type MealCell={date:string;shown:boolean;count:number;value:number|null;absent:boolean;issue?:string|null};
+type MealCell={blankShift?:boolean;date:string;shown:boolean;count:number;value:number|null;absent:boolean;issue?:string|null};
 type MealRow={id:string;code:string;name:string;department:string;position:string;cells:MealCell[];count:number;total:number|null;standardUnits:number|null};
 const round=(n:number)=>Math.round(n*100)/100;
 const weekDay=(date:string)=>["CN","T2","T3","T4","T5","T6","T7"][new Date(date+"T00:00:00Z").getUTCDay()];
@@ -50,16 +50,16 @@ export default async function MealAttendancePage({searchParams}:{searchParams:Pr
     {rows.length>0&&<div className={styles.pagination}><span>Hiển thị {rows.length?((page-1)*(templateResult?.ok?templateResult.data.limit:company?.source==="api"?company.sheet.limit:50)+1):0} - {rows.length?((page-1)*(templateResult?.ok?templateResult.data.limit:company?.source==="api"?company.sheet.limit:50)+rows.length):0} / {total} bản ghi</span>{pageCount>1&&<><span>Trang: {String(page).padStart(2,"0")} / {String(pageCount).padStart(2,"0")}</span>{page>1?<Link aria-label="Trang trước" href={url(page-1)}>‹</Link>:<span aria-disabled>‹</span>}{page<pageCount?<Link aria-label="Trang sau" href={url(page+1)}>›</Link>:<span aria-disabled>›</span>}</>}</div>}
     {error?<StateBlock tone="error" title={error}/>:!rows.length?<StateBlock tone="empty" title="Không tìm thấy kết quả nào"/>:<><div className={`${styles.tableWrap} ${styles.mealTableWrap}`}><table className={`${styles.table} ${styles.mealTable}`}><thead><tr><th rowSpan={2}>STT</th><th rowSpan={2}>Mã NV</th><th rowSpan={2}>Họ và tên</th><th rowSpan={2}>Phòng ban</th><th rowSpan={2}>Vị trí</th>{dates.map(date=><th className={`${styles.numeric} ${[0,6].includes(new Date(date).getUTCDay())?styles.weekend:""}`} key={date}>{weekDay(date)}</th>)}<th rowSpan={2}>Tổng</th><th rowSpan={2}>Công<br/>chuẩn</th></tr><tr>{dates.map(date=><th className={`${styles.numeric} ${[0,6].includes(new Date(date).getUTCDay())?styles.weekend:""}`} key={date}>{date.slice(8)}</th>)}</tr></thead><tbody>
     <tr><td></td><td></td><td></td><td></td><th title="Tổng các nhân sự trên trang hiện tại">Tổng công ăn theo ngày</th>{dates.map((date,i)=>{const values=rows.map(r=>r.cells[i]).filter(c=>c?.shown || (c && mode==="overtime"));const past=date<=today;return <td key={date} className={styles.numeric}>{past?<MealPair mode={mode} count={values.reduce((s,c)=>s+c.count,0)} value={values.some(c=>c.issue&&c.value===null)?null:round(values.reduce((s,c)=>s+(c.value??0),0))}/>:""}</td>;})}<td className={styles.numeric}><MealPair mode={mode} count={rows.reduce((s,r)=>s+r.count,0)} value={rows.some(r=>r.cells.some(c=>c.date<=today && c.issue && c.value===null))?null:round(rows.reduce((s,r)=>s+r.cells.reduce((sum,c)=>sum+(c.date<=today && (c.shown || mode==="overtime") ? c.value??0 : 0),0),0))}/></td></tr>
-    {rows.map((row,i)=><tr key={row.id}><td>{(page-1)*(templateResult?.ok?templateResult.data.limit:company?.source==="api"?company.sheet.limit:50)+i+1}</td><td>{row.code}</td><td>{row.name}</td><td>{row.department}</td><td>{row.position}</td>{row.cells.map(cell=><td className={`${styles.numeric} ${[0,6].includes(new Date(cell.date).getUTCDay())?styles.weekend:""}`} key={cell.date} title={cell.issue??undefined}>{cell.shown?<MealPair mode={mode} count={cell.count} value={cell.value} absent={cell.absent}/>:""}</td>)}<td className={styles.numeric}><MealPair mode={mode} count={row.count} value={row.total}/></td><td className={styles.numeric}>{row.standardUnits??"—"}</td></tr>)}</tbody></table></div>
+    {rows.map((row,i)=><tr key={row.id}><td>{(page-1)*(templateResult?.ok?templateResult.data.limit:company?.source==="api"?company.sheet.limit:50)+i+1}</td><td>{row.code}</td><td>{row.name}</td><td>{row.department}</td><td>{row.position}</td>{row.cells.map(cell=><td className={`${styles.numeric} ${[0,6].includes(new Date(cell.date).getUTCDay())?styles.weekend:""}`} key={cell.date} title={cell.issue??undefined}>{cell.shown?<MealPair blankShift={cell.blankShift} mode={mode} count={cell.count} value={cell.value} absent={cell.absent}/>:""}</td>)}<td className={styles.numeric}><MealPair mode={mode} count={row.count} value={row.total}/></td><td className={styles.numeric}>{row.standardUnits??"—"}</td></tr>)}</tbody></table></div>
     {rows.some(r=>r.cells.some(c=>c.issue&&c.value===null))&&<p className={styles.notice}>Ô —: dữ liệu chưa đủ hoặc công thức lỗi. Xem chi tiết khi di chuột; không cộng thiếu vào tổng.</p>}
     </>}
   </main></UserFrame>;
 }
 
-function MealPair({mode,count,value,absent=false}:{mode:Mode;count:number;value:number|null;absent?:boolean}){
+function MealPair({mode,count,value,absent=false,blankShift=false}:{blankShift?:boolean;mode:Mode;count:number;value:number|null;absent?:boolean}){
   const display = mealReportValue(mode,count,value);
   if(typeof display==="number")return <span className={styles.mealPair}>{display}</span>;
-  return <span className={`${styles.mealPair}${absent?` ${styles.mealAbsent}`:""}`}>{count}<span className={styles.mealDivider}>|</span>{value===null?"—":value}</span>;
+  return <span className={`${styles.mealPair}${absent?` ${styles.mealAbsent}`:""}`}>{count}<span className={styles.mealDivider}>|</span>{blankShift?"":value===null?"—":value}</span>;
 }
 
 async function loadMealPage(selected:string,month:string,page:number,q:string,filter:string,mode:Mode){

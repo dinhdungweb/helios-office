@@ -79,7 +79,7 @@ function OvertimeTable({ rows, onChange }: { rows: OvertimeRow[]; onChange: (row
                   </select>
                 </td>
                 <td>{span ? Math.round((span.minutes / 60) * 100) / 100 : ""}</td>
-                <td><input aria-label={`Số công làm thêm ${index + 1}`} max="3" min="0" step="0.01" type="number" value={row.units} onChange={(event) => set(index, { units: event.target.value })} /></td>
+                <td><input aria-label={`Số công làm thêm ${index + 1}`} max="3" min="0" step="0.0001" type="number" value={row.units} onChange={(event) => set(index, { units: event.target.value })} /></td>
                 <td>
                   <button aria-label={`Xoá làm thêm ${index + 1}`} className="shift-segment-remove" type="button" onClick={() => onChange(rows.filter((_, at) => at !== index))}>
                     <X aria-hidden="true" size={14} />
@@ -186,6 +186,7 @@ function ShiftDialog({
   shift,
   departments,
   positions,
+  jobTitles,
   levels,
   scopeOptions,
   locations
@@ -195,6 +196,7 @@ function ShiftDialog({
   shift: ShiftRecord | null;
   departments: Target[];
   positions: Target[];
+  jobTitles: Target[];
   levels: Target[];
   scopeOptions: {value:string;label:string}[];
   locations: Array<Target & { kind: "gps" | "wifi" }>;
@@ -202,6 +204,15 @@ function ShiftDialog({
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const [state, formAction, isPending] = useActionState(saveShiftAction, null);
+  const [detect,setDetect] = useState(shift?.autoDetect ?? false);
+  const [detectDepartments,setDetectDepartments] = useState(shift?.applyDepartmentIds ?? []);
+  const [detectPositions,setDetectPositions] = useState(shift?.applyPositionIds ?? []);
+  const [detectTitles,setDetectTitles] = useState(shift?.applyJobTitleIds ?? []);
+  const detectionFields = [
+    { name: "applyDepartmentIds", label: "Phòng ban", items: departments, ids: detectDepartments, update: setDetectDepartments },
+    { name: "applyPositionIds", label: "Vị trí", items: positions, ids: detectPositions, update: setDetectPositions },
+    { name: "applyJobTitleIds", label: "Chức vụ", items: jobTitles, ids: detectTitles, update: setDetectTitles },
+  ];
   const [checkoutIds, setCheckoutIds] = useState(shift?.autoCheckoutPositionIds ?? []);
   const [scopeIds,setScopeIds]=useState(shift?.automationTargets ?? []);
   const [levelIds, setLevelIds] = useState(shift?.autoCheckoutLevelIds ?? []);
@@ -405,7 +416,19 @@ function ShiftDialog({
           </>}
         </details>
 
-        <div className={styles.automatic}>
+        <details className="shift-dialog-overrides" open>
+          <summary>Tự động nhận biết ca và đối tượng áp dụng</summary>
+          <div className={styles.automatic}>
+          <FormSwitch name="autoDetect" label="Tự động nhận biết theo phòng ban, vị trí"
+            checked={detect} onChange={event=>setDetect(event.target.checked)}/>
+          {detect && <div className={styles.detection}>
+            {detectionFields.map(field => <div key={field.name}>
+              <AssignmentMultiSelect plainList label={field.label}
+                options={field.items.map(item=>({value:item.id,label:item.name}))}
+                value={field.ids} onChange={field.update}/>
+              {field.ids.map(id=><input key={id} type="hidden" name={field.name} value={id}/>)}
+            </div>)}
+          </div>}
           <FormSwitch name="autoOnHoliday" label="Ca tự động áp dụng cho ngày nghỉ lễ" defaultChecked={shift?.autoOnHoliday ?? false} />
           <FormSwitch name="autoAttendance" label="Chấm công tự động" defaultChecked={shift?.autoAttendance ?? false} />
           <FormSwitch label="Checkout tự động áp dụng cho vị trí" checked={checkoutEnabled}
@@ -425,19 +448,6 @@ function ShiftDialog({
           {checkoutError && <span role="alert">Chọn ít nhất một vị trí hoặc cấp bậc để tự động chốt giờ ra.</span>}
         </div>
 
-        <details className="shift-dialog-overrides" open={Boolean(shift?.autoDetect)}>
-          <summary>Tự động nhận ca theo giờ chấm</summary>
-          <label className="shift-auto-toggle">
-            <input defaultChecked={shift?.autoDetect ?? false} name="autoDetect" type="checkbox" />
-            <span>
-              <strong>Tự động nhận biết theo phòng ban, vị trí</strong>
-              <small>Ngày chưa được xếp ca, nếu giờ chấm khớp ca này hơn ca mặc định thì người thuộc nhóm dưới đây được tính theo ca này.</small>
-            </span>
-          </label>
-          <div className="shift-dialog-grid">
-            <TargetList label="Phòng ban áp dụng" name="applyDepartmentIds" options={departments} selected={shift?.applyDepartmentIds ?? []} />
-            <TargetList label="Vị trí áp dụng" name="applyPositionIds" options={positions} selected={shift?.applyPositionIds ?? []} />
-          </div>
         </details>
 
         <details className="shift-dialog-overrides" open={(shift?.locationIds.length ?? 0) > 0}>
@@ -489,13 +499,13 @@ function shiftCells(shift: ShiftRecord, data: Catalog) {
   const names = (targets: Target[], ids: string[] = []) => targets.filter(t => ids.includes(t.id)).map(t => t.name);
   const places = (kind: "gps"|"wifi") => names(data.locations.filter(l => l.kind === kind),shift.locationIds).join(", ") || "--";
   const group = shift.automationTargets?.length ? shiftScopes(data).filter(o=>shift.automationTargets?.includes(o.value)).map(o=>o.label) : [];
-  const detected = [...names(data.departments,shift.applyDepartmentIds),...names(data.positions,shift.applyPositionIds)];
+  const detected = [...names(data.departments,shift.applyDepartmentIds),...names(data.positions,shift.applyPositionIds),...names(data.jobTitles??[],shift.applyJobTitleIds)];
   const checkout = [...names(data.positions,shift.autoCheckoutPositionIds),...names(data.levels ?? [],shift.autoCheckoutLevelIds)];
   const between = {auto:"Tự động tính",request:"Tính theo đơn làm thêm",reject:"Không chấp nhận"};
   const values = [
     shift.code,shift.name,clock(shift.startMinute),clock(shift.endMinute),clock(shift.breakStartMinute),clock(shift.breakEndMinute),
-    duration(shift.punchWindowBeforeMinutes ?? data.policy.punchWindowBeforeMinutes),
-    duration(shift.punchWindowAfterMinutes ?? data.policy.punchWindowAfterMinutes),
+    duration(shift.punchWindowBeforeMinutes),
+    duration(shift.punchWindowAfterMinutes),
     Number((shift.requiredMinutes/60).toFixed(4)),shift.workUnits,shift.status==="active"?"Hoạt động":"Không hoạt động",
     shift.flexMode==="with_break"?"Áp dụng cho giờ vào và giờ nghỉ của ca":shift.flexMode==="shift"?"Chỉ áp dụng cho giờ vào của ca":shift.type==="flexible"?"Linh hoạt":"Không áp dụng",
     duration(shift.flexAfterMinutes),duration(shift.flexBeforeMinutes),
@@ -516,17 +526,53 @@ function shiftCells(shift: ShiftRecord, data: Catalog) {
 async function exportShiftRows(data: Catalog, selected: string[]) {
   const ExcelJS = await import("exceljs");
   const book = new ExcelJS.Workbook();
-  const sheet = book.addWorksheet("Sheet1",{views:[{state:"frozen",ySplit:1}]});
-  sheet.columns = columns.map((header,i)=>({header,width: Math.ceil(widths[i]/7)}));
-  sheet.getRow(1).font={bold:true};
+  const sheet = book.addWorksheet("Sheet1");
+  const headers = [...columns.slice(0,23), "Tự động nhận biết theo phòng ban, vị trí", columns[23], "Ghi chú",
+    "Vị trí áp dụng cho checkout tự động", "Cấp bậc áp dụng cho checkout tự động",
+    ...columns.slice(24), "Các khoảng làm việc", "Các thời gian làm thêm"];
+  const sizes = [20.4,38.4,8.4,7.2,9.6,15.6,16.8,15.6,9.6,10.8,18,16.8,25.2,27.6,9.6,45.6,26.4,25.2,22.8,25.2,36,20.4,42,48,18,8.4,42,43.2,25.2,50,46.8,42,50,49.2,50,22.8,50];
+  sheet.columns = headers.map((header,i)=>({header,width:sizes[i]}));
+  const names = (targets: Target[], ids: string[] = []) => targets.filter(t=>ids.includes(t.id)).map(t=>t.name).join("; ") || null;
+  const blank = (v: string | number) => v === "--" || v === "" ? null : v;
   for(const shift of data.shifts) {
     if(selected.length && !selected.includes(shift.id)) continue;
-    sheet.addRow(shiftCells(shift,data).values);
+    const { values } = shiftCells(shift,data);
+    const cells = values.map(blank);
+    const periods = shift.segments ?? [];
+    if (periods.length) {
+      cells[2] = periods.map(p=>minuteToTime(p.startMinute)).join("|");
+      cells[3] = periods.map(p=>minuteToTime(p.endMinute)).join("|");
+      cells[9] = periods.map(p=>p.workUnits).join("|");
+    }
+    const intervals = periods.map(p=>minuteToTime(p.startMinute)+"-"+minuteToTime(p.endMinute)+" | Số công: "+p.workUnits).join("\n");
+    const overtime = (shift.overtimeSegments ?? []).map(p=>{
+      const minutes = (p.endMinute - p.startMinute + 1440) % 1440;
+      const units = p.workUnits ?? Number((minutes/480).toFixed(4));
+      return "- "+minuteToTime(p.startMinute)+"-"+minuteToTime(p.endMinute)+" ("+(p.nextDay?"Hôm sau":"Hôm nay")+
+        ") | Qua ngày: "+yesNo(p.endMinute < p.startMinute)+" | Loại: "+(p.mode==="leave"?"Nghỉ bù":"Tính công")+
+        " | Tổng giờ: "+Number((minutes/60).toFixed(4))+" | Số công: "+units;
+    }).join("\n");
+    if (overtime && shift.endMinute > shift.startMinute && !shift.overtimeOnShiftDate) {
+      cells[14] = null;
+      cells[25] = null;
+    }
+    const targets = shiftScopes(data).filter(item=>shift.automationTargets?.includes(item.value))
+      .map(item=>item.label.split(" · ")[0]).join("; ");
+    cells[28] = targets || null;
+    sheet.addRow([...cells.slice(0,23),yesNo(shift.autoDetect),cells[23],shift.description || null,
+      names(data.positions,shift.autoCheckoutPositionIds),names(data.levels??[],shift.autoCheckoutLevelIds),
+      ...cells.slice(24),intervals || null,overtime || null]);
   }
+  const edge = { style: "thin" as const };
+  sheet.eachRow((row,index)=>row.eachCell({includeEmpty:true},cell=>{
+    cell.font = { name:"Arial",size:11,bold:index===1 };
+    cell.border = { top:edge,bottom:edge,left:edge,right:edge };
+    cell.alignment = { horizontal:index===1?"center":"left",vertical:"middle",wrapText:true };
+  }));
   const url = URL.createObjectURL(new Blob([await book.xlsx.writeBuffer()],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
   const link = document.createElement("a");
   link.href=url;
-  link.download="ca-lam-viec.xlsx";
+  link.download="Danh sách ca làm việc.xlsx";
   link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
@@ -589,6 +635,7 @@ export function ShiftSettingsBoard({ data }: { data: ShiftSettingsData }) {
       </header>
       {message ? <p className="personnel-catalog-message is-error" role="alert">{message}</p> : null}
 
+      <div className={styles.count}>{selected.length ? `Đã chọn ${selected.length} bản ghi` : `Hiển thị ${data.shifts.length ? 1 : 0} - ${data.shifts.length} / ${data.shifts.length} bản ghi`}</div>
       <div className={styles.tableShell} tabIndex={0} aria-label="Bảng ca làm việc có thể cuộn ngang">
         <table className={styles.table}>
           <thead><tr>
@@ -627,7 +674,7 @@ export function ShiftSettingsBoard({ data }: { data: ShiftSettingsData }) {
           onClick={()=>setContext(null)}>{actions(context.row)}</div></div>}
       <footer className={styles.footer}>{selected.length ? "Đã chọn "+selected.length+" bản ghi" : <>Hiển thị {data.shifts.length ? `1 - ${data.shifts.length}` : "0"} / {data.shifts.length} bản ghi</>}</footer>
 
-      {editing ? <ShiftDialog scopeOptions={shiftScopes(data)} levels={data.levels ?? []} departments={data.departments} locations={data.locations} policy={data.policy} positions={data.positions} shift={editing === "new" ? null : editing} onClose={() => setEditing(null)} /> : null}
+      {editing ? <ShiftDialog jobTitles={data.jobTitles ?? []} scopeOptions={shiftScopes(data)} levels={data.levels ?? []} departments={data.departments} locations={data.locations} policy={data.policy} positions={data.positions} shift={editing === "new" ? null : editing} onClose={() => setEditing(null)} /> : null}
     </section>
   );
 }

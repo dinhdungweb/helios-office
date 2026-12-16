@@ -14,6 +14,7 @@ function fixture(overtime?: {requesterId: string; payload: Record<string, unknow
     { id: "restricted", name: "Ngoài phạm vi", departmentIds: ["private"] }
   ].map(reason => ({ ...reason, positionIds: [], accountIds: [] }));
   const prisma = {
+    attendanceRecalcJob: { findMany: async () => [] },
     attendanceReportViewer: { findMany: async () => [] },
     absenceReason: { findMany: async () => reasons },
     employee: { findMany: async () => employees },

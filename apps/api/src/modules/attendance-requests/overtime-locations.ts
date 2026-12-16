@@ -15,13 +15,14 @@ export async function overtimeLocations(tx: Tx, employeeId: string, day: Resolve
   if (policy?.gpsCheckEntities || policy?.wifiCheckEntities) {
     const shiftIds = (day.shifts ?? (day.shift ? [day.shift] : [])).map(shift => shift.id);
     const [person, shifts] = await Promise.all([
-      tx.employee.findUnique({ where: { id: employeeId }, select: { departmentId: true, positionId: true } }),
+      tx.employee.findUnique({ where: { id: employeeId }, select: { departmentId: true, positionId: true, jobTitleId: true } }),
       tx.shift.findMany({ where: { id: { in: shiftIds }, status: "active" },
-        select: { locationIds: true, applyDepartmentIds: true, applyPositionIds: true } })
+        select: { locationIds: true, applyDepartmentIds: true, applyPositionIds: true, applyJobTitleIds: true } })
     ]);
     if (!person) return [];
     for (const shift of shifts) {
       if (shift.applyDepartmentIds.length && !shift.applyDepartmentIds.includes(person.departmentId)) continue;
+      if (shift.applyJobTitleIds?.length && (!person.jobTitleId || !shift.applyJobTitleIds.includes(person.jobTitleId))) continue;
       if (shift.applyPositionIds.length && (!person.positionId || !shift.applyPositionIds.includes(person.positionId))) continue;
       for (const id of shift.locationIds) ids.add(id);
     }

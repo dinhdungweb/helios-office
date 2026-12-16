@@ -50,7 +50,7 @@ export class ShiftOvertimeSegmentDto {
   @ApiProperty({ example: 1260 }) @IsInt() @Min(0) @Max(1439) endMinute!: number;
   @ApiProperty({ description: "Từ giờ là ngày hôm sau ngày bắt đầu ca chính" }) @IsBoolean() nextDay!: boolean;
   @ApiProperty({ enum: OVERTIME_SEGMENT_MODES }) @IsIn(OVERTIME_SEGMENT_MODES) mode!: OvertimeSegmentMode;
-  @ApiPropertyOptional({ nullable: true }) @IsOptional() @ValidateIf((_, value) => value !== null) @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(3) workUnits?: number | null;
+  @ApiPropertyOptional({ nullable: true }) @IsOptional() @ValidateIf((_, value) => value !== null) @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) @Min(0) @Max(3) workUnits?: number | null;
 }
 
 export class ShiftImportLineDto {
@@ -223,6 +223,13 @@ export class CreateShiftDto {
   @ArrayMaxSize(200)
   @IsString({ each: true })
   applyPositionIds?: string[];
+
+  @ApiPropertyOptional({ type: [String], description: "Job titles for shift detection; empty = all" })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsString({ each: true })
+  applyJobTitleIds?: string[];
 
   // Like 1Office's "Vị trí định vị GPS" / "Địa chỉ chấm Wifi" on a shift: the places its check-ins
   // are accepted at when the policy checks applicable entities.

@@ -185,6 +185,7 @@ export class LeavePolicyAccrualService {
     actor?: { accountId: string; employeeId: string | null },
     now = new Date(),
     given?: LeavePolicyView,
+    fromMonth?: number,
   ) {
     const today = date(now);
     if (year > Number(today.slice(0, 4)))
@@ -232,6 +233,7 @@ export class LeavePolicyAccrualService {
             config,
             facts,
             actor,
+            y === year ? fromMonth : undefined,
           ),
         {
           timeout: 30000,
@@ -482,6 +484,7 @@ export class LeavePolicyAccrualService {
     config: LeavePolicyView,
     person: PolicyPerson,
     actor?: { accountId: string; employeeId: string | null },
+    fromMonth?: number,
   ) {
     await tx.$executeRaw(
       Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`leave-manual:${employeeId}:${year}`}))`,
@@ -537,6 +540,7 @@ export class LeavePolicyAccrualService {
       asOf,
       opening,
       this.movements(current, requests, true),
+      fromMonth && fromMonth > 1 ? { from: `${year}-${String(fromMonth).padStart(2,"0")}-01`, previous: old } : undefined,
     );
     let writes = 0;
     const post = async (entry: PolicyAutomaticEntry, amount: number) => {
@@ -627,6 +631,7 @@ export class LeavePolicyAccrualService {
           } as unknown as Prisma.InputJsonValue,
           afterValue: {
             year,
+            fromMonth: fromMonth ?? 1,
             revision: config.revision,
             entries: result.entries,
             closing: result.closing,

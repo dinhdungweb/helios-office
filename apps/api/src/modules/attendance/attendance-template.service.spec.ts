@@ -71,7 +71,7 @@ describe("AT-26 template report operations",()=>{
   recalc.request.mockResolvedValueOnce({id:"j",status:"completed"} as never);
   const result=await service.recalculate(user,"t","2026-12","all");
   expect(prisma.employee.findMany).toHaveBeenCalledWith(expect.objectContaining({where:{AND:expect.arrayContaining([{id:{in:["e"]}},{id:{in:["e","outside"]}}])}}));
-  expect(recalc.request).toHaveBeenCalledWith({from:"2026-12-01",to:"2026-12-31",employeeIds:["e"],reason:"manual",requestedById:"u"});
+  expect(recalc.request).toHaveBeenCalledWith({from:"2026-12-01",to:"2026-12-31",employeeIds:["e"],reason:"manual",overtimeReportFormula:"=WORKHOUR",requestedById:"u"});
   expect((prisma as unknown as {auditLog:{create:jest.Mock}}).auditLog.create).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({action:"attendance_template.recalculate",entityId:"t",afterValue:{month:"2026-12",from:"2026-12-01",to:"2026-12-31",employeeIds:["e"],jobId:"j"}})}));
   expect(result.count).toBe(1);
  });

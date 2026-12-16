@@ -226,7 +226,8 @@ export class AttendanceCheckInService {
     const [plans, person] = await Promise.all([loadAssignmentPlans(this.prisma, yesterday, today), this.prisma.employee.findUnique({ where: { id: employee.id }, select: planPersonSelect })]);
     const byId = new Map(shifts.map((item) => [item.id, item]));
     const destinations = new Map<string, { departmentId?: string; positionId?: string }>();
-    const applies = (item: { id: string; applyDepartmentIds: string[]; applyPositionIds: string[] }) => {
+    const applies = (item: { id: string; applyDepartmentIds: string[]; applyPositionIds: string[]; applyJobTitleIds?: string[] }) => {
+      if (item.applyJobTitleIds?.length && (!person?.jobTitleId || !item.applyJobTitleIds.includes(person.jobTitleId))) return false;
       const destination = destinations.get(item.id);
       const departmentId = destination?.departmentId ?? employee.departmentId; const positionId = destination?.positionId ?? employee.positionId;
       return (item.applyDepartmentIds.length === 0 || item.applyDepartmentIds.includes(departmentId)) && (item.applyPositionIds.length === 0 || (positionId !== null && item.applyPositionIds.includes(positionId)));

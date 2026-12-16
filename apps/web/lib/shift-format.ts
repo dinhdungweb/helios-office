@@ -36,6 +36,7 @@ export type ShiftRecord = {
   autoDetect: boolean;
   applyDepartmentIds: string[];
   applyPositionIds: string[];
+  applyJobTitleIds?: string[];
   // Check-in places of the shift, used when GPS / Wifi check applicable entities (as 1Office).
   locationIds: string[];
   // AT-30: 1Office "Nhiều khoảng làm việc" (null = one span) and "Cài đặt giữa ca".

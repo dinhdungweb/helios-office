@@ -55,7 +55,7 @@ export const LEAVE_CATEGORIES = [
   { value: "carryover", label: "Phép luỹ kế" },
   { value: "annual", label: "Phép năm" },
   { value: "seniority", label: "Phép thâm niên" },
-  { value: "used", label: "Phép đã sử dụng" },
+  { value: "used", label: "Tổng số phép đã sử dụng" },
   { value: "advance", label: "Phép ứng trong tháng" },
 ];
 export const LEAVE_REPORT_FIELDS: string[][] = [

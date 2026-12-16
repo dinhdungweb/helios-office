@@ -19,6 +19,18 @@ describe("AT-38 import and history", () => {
       autoCheckoutLevelIds:["exec"],automationTargets:["@department:qa"],applyDepartmentIds:[]
     }});
   });
+  it("accepts Trial detection titles independently from the general scope", () => {
+    const line = parseShiftLine([...fields, 23, 24], [...cells, "Có", "XDKM - TPKD"],
+      { ...refs, titles: [{ id: "title", name: "XDKM - TPKD" }] });
+    expect(line.dto).toMatchObject({ autoDetect: true, applyJobTitleIds: ["title"], automationTargets: [] });
+  });
+  it("reads the 37th Excel column without splitting its attributes into separate overtime periods", () => {
+    const line = "- 17:00-18:00 (Hôm nay) | Qua ngày: Không | Loại: Tính công | Tổng giờ: 1 | Số công: 0.125";
+    const parsed = parseShiftLine([...fields,35],[...cells,line],refs);
+    expect(parsed.dto.overtimeSegments).toMatchObject([{ startMinute:1020,endMinute:1080,mode:"work",nextDay:false,workUnits:0.125 }]);
+    expect(()=>parseShiftLine([...fields,35],[...cells,line.replace("giờ: 1","giờ: 2")],refs)).toThrow("không khớp");
+  });
+
   it("rejects ambiguous scopes and missing checkout targets", () => {
     expect(()=>parseShiftLine([...fields,32],[...cells,"Phòng QA"],{...refs,positions:[{id:"other",name:"Phòng QA"}]})).toThrow(/duy nhất/);
     expect(()=>parseShiftLine([...fields,22],[...cells,"Có"],refs)).toThrow(/cấp bậc/);

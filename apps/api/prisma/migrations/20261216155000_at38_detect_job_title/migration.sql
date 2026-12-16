@@ -1,0 +1,1 @@
+ALTER TABLE "Shift" ADD COLUMN "applyJobTitleIds" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];

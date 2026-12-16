@@ -103,15 +103,25 @@ export function absenceReport(people: ReportPerson[], requests: AbsenceSource[],
 }
 
 // Overtime requests: one row per approved overtime day, with the person's totals for the year.
+type OvertimeWindow = { start: number; end: number };
 export type OvertimeSource = {
   employeeId: string;
   compensatory: boolean;
   ranges: Array<{
     date: string; fromTime: string; toTime: string; minutes: number; kind: string;
     attendanceCloseRequested?: boolean;
-    workWindows?: Array<{ start: number; end: number }>;
+    workWindows?: OvertimeWindow[];
+    convert?: (windows: OvertimeWindow[], kind: string, fallback: number) => number;
   }>;
 };
+type ReportRange = OvertimeSource["ranges"][number];
+function approvedMinutes(range: ReportRange) {
+  if (!range.convert) return range.minutes;
+  const start = clock(range.fromTime), end = clock(range.toTime);
+  const windows = range.workWindows ?? [{ start, end: end <= start ? end + 1440 : end }];
+  return range.convert(windows, range.kind, range.minutes);
+}
+
 export function overtimeRequestReport(people: ReportPerson[], requests: OvertimeSource[], from: string, to: string) {
   const byPerson = new Map(people.map((person) => [person.id, person]));
   const year = to.slice(0, 4);
@@ -121,12 +131,13 @@ export function overtimeRequestReport(people: ReportPerson[], requests: Overtime
     const person = byPerson.get(request.employeeId);
     if (!person) continue;
     for (const range of request.ranges) {
+      const minutes = approvedMinutes(range);
       const total = yearly.get(person.id) ?? { work: 0, leave: 0 };
       if (range.date.startsWith(year)) {
-        if (request.compensatory) total.leave += range.minutes; else total.work += range.minutes;
+        if (request.compensatory) total.leave += range.minutes; else total.work += minutes;
         yearly.set(person.id, total);
       }
-      if (inRange(range.date, from, to)) lines.push({ person, date: range.date, work: request.compensatory ? 0 : range.minutes, leave: request.compensatory ? range.minutes : 0 });
+      if (inRange(range.date, from, to)) lines.push({ person, date: range.date, work: request.compensatory ? 0 : minutes, leave: request.compensatory ? range.minutes : 0 });
     }
   }
   const columns: ReportColumn[] = [...PERSON_COLUMNS, { key: "date", label: "Ngày", align: "center" },
@@ -274,18 +285,35 @@ export function summaryReport(people: ReportPerson[], days: DaySource[]) {
 // Monthly overtime totals per person, split by the kind of day and by compensatory leave, grouped by department.
 export function overtimeTotalReport(people: ReportPerson[], days: DaySource[], requests: OvertimeSource[], month: string) {
   const work = new Map(people.map((person) => [person.id, { scheduled: 0, worked: 0 }]));
-  for (const day of days) { const entry = work.get(day.employeeId); if (entry) { entry.scheduled += day.scheduledMinutes; entry.worked += day.workedMinutes + day.overtimeMinutes; } }
+  const converted = new Map<string, { raw: number; minutes: number }>();
   const overtime = new Map<string, { weekday: number; dayOff: number; holiday: number; leave: number }>();
   for (const request of requests) {
     for (const range of request.ranges) {
       if (!range.date.startsWith(month) || !work.has(request.employeeId)) continue;
       const entry = overtime.get(request.employeeId) ?? { weekday: 0, dayOff: 0, holiday: 0, leave: 0 };
+      const minutes = approvedMinutes(range);
+      if (range.convert) {
+        const key = request.employeeId + ":" + range.date;
+        const sum = converted.get(key) ?? { raw: 0, minutes: 0 };
+        sum.raw += range.minutes;
+        sum.minutes += minutes;
+        converted.set(key, sum);
+      }
       if (request.compensatory) entry.leave += range.minutes;
-      else if (range.kind === "holiday") entry.holiday += range.minutes;
-      else if (range.kind === "day_off") entry.dayOff += range.minutes;
-      else entry.weekday += range.minutes;
+      else if (range.kind === "holiday") entry.holiday += minutes;
+      else if (range.kind === "day_off") entry.dayOff += minutes;
+      else entry.weekday += minutes;
       overtime.set(request.employeeId, entry);
     }
+  }
+  for (const day of days) {
+    const entry = work.get(day.employeeId);
+    if (!entry) continue;
+    entry.scheduled += day.scheduledMinutes;
+    // Never add unworked, unapproved or partially punched time to a recorded day.
+    const sum = converted.get(day.employeeId + ":" + day.date);
+    const paid = sum && day.overtimeMinutes === sum.raw ? sum.minutes : day.overtimeMinutes;
+    entry.worked += day.workedMinutes + paid;
   }
   const group = `Tháng ${Number(month.slice(5))}`;
   const columns: ReportColumn[] = [{ key: "code", label: "Mã nhân viên" }, { key: "fullName", label: "Họ và tên" }, { key: "department", label: "Phòng ban" },
@@ -348,15 +376,18 @@ export function overtimeActualReport(people: ReportPerson[], requests: OvertimeS
       let minutes = 0;
       if (range.attendanceCloseRequested === false) {
         // The approval already deducts any configured overtime breaks.
-        minutes = range.minutes;
-        if (minutes > 0) actual = `${range.fromTime} - ${range.toTime}`;
+        minutes = approvedMinutes(range);
+        if (range.minutes > 0) actual = `${range.fromTime} - ${range.toTime}`;
       } else if (punch?.checkIn != null && punch.checkOut != null) {
         const inAt = Math.max(start, punch.checkIn);
         const outAt = Math.min(end, punch.checkOut);
         const windows = range.workWindows ?? [{ start, end }];
-        minutes = windows.reduce((sum, part) =>
-          sum + Math.max(0, Math.min(outAt, part.end) - Math.max(inAt, part.start)), 0);
-        if (minutes > 0) actual = `${label(inAt)} - ${label(outAt)}`;
+        const clipped = windows.map(part => ({
+          start: Math.max(inAt, part.start), end: Math.min(outAt, part.end),
+        })).filter(part => part.end > part.start);
+        const net = clipped.reduce((sum, part) => sum + part.end - part.start, 0);
+        minutes = range.convert?.(clipped, range.kind, net) ?? net;
+        if (net > 0) actual = `${label(inAt)} - ${label(outAt)}`;
       }
       lines.push({ person, date: range.date, window: `${range.fromTime} - ${range.toTime}`, actual, minutes });
     }

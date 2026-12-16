@@ -735,6 +735,7 @@ export function LeaveReportBoard({
       ) : null}
       {confirmRow ? (
         <RecalculationPrompt
+          monthly={!!data.month}
           onCancel={() => setConfirmRow(null)}
           onConfirm={async () => {
             const id = confirmRow.employee.id;
@@ -742,7 +743,7 @@ export function LeaveReportBoard({
             setBusy(true);
             setError("");
             try {
-              const r = await recalculateLeaveAction(id, data.year);
+              const r = await recalculateLeaveAction(id, data.year, data.month);
               if (!r.ok) setError(r.error);
               else {
                 setNotice("Đã tính toán lại phép.");
@@ -771,9 +772,11 @@ export function LeaveReportBoard({
 }
 
 function RecalculationPrompt({
+  monthly,
   onCancel,
   onConfirm,
 }: {
+  monthly: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 }) {
@@ -790,7 +793,7 @@ function RecalculationPrompt({
       onCloseRequest={onCancel}
     >
       <div className={styles.recalcBody}>
-        Tác vụ này sẽ tính toán lại phép từ năm cần tính đến năm hiện tại.
+        {monthly ? "Tác vụ này sẽ tính toán lại phép từ tháng cần tính đến tháng hiện tại" : "Tác vụ này sẽ tính toán lại phép từ năm cần tính đến năm hiện tại."}
         <br />
         Bạn có chắc chắn thực hiện tác vụ này?
       </div>

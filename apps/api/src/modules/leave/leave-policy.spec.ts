@@ -264,6 +264,46 @@ describe("AT-35 effective and scoped leave policies", () => {
       monthlyPolicyGrant(config, person(), "2026-01", "2026-01-15").annual,
     ).toBe(1);
   });
+  it("AT-34/35 separates the date earned from the monthly eligibility threshold", () => {
+    const { config } = setup({ minimumWorkedDays: 1, grantWorkedDays: 2, grantDay: "actual_worked" });
+    const staff = person({ attendance: [
+      { date: "2026-01-02", worked: 0, units: 0, paidLeave: 1 },
+      { date: "2026-01-03", worked: 480, units: 1, paidLeave: 0 },
+      { date: "2026-01-04", worked: 240, units: 0.5, paidLeave: 0.5 },
+      { date: "2026-01-05", worked: 240, units: 0.5, paidLeave: 0.5 },
+    ] });
+    const roundTrip = parseLeavePolicyConfiguration(config);
+    expect(monthlyPolicyGrant(roundTrip, staff, "2026-01", "2026-01-04").annual).toBe(0);
+    expect(monthlyPolicyGrant(roundTrip, staff, "2026-01", "2026-01-05")).toMatchObject({ date:"2026-01-05", annual:1 });
+    roundTrip.policies[0].minimumWorkedDays = 3;
+    expect(monthlyPolicyGrant(roundTrip, staff, "2026-01", "2026-01-05").annual).toBe(0);
+  });
+
+  it("loads previous configurations without a grant threshold and rejects impossible days", () => {
+    const { config } = setup({ grantDay:"worked", minimumWorkedDays:7 });
+    const legacy = JSON.parse(JSON.stringify(config));
+    delete legacy.policies[0].grantWorkedDays;
+    expect(parseLeavePolicyConfiguration(legacy).policies[0]).toMatchObject({ grantWorkedDays:7, grantDay:"actual_worked" });
+    config.policies[0].grantWorkedDays = 32;
+    expect(() => parseLeavePolicyConfiguration(config)).toThrow("Số ngày đi làm");
+  });
+
+  it("AT-34 freezes earlier grants and replays manual usage once across the monthly boundary", () => {
+    const { config } = setup({ monthlyMode: "divide", annualDays: 12 });
+    const staff = person();
+    const usage = [{date:"2026-01-28",category:"used" as const,amount:0.5}];
+    const old = calculatePolicyYear(config, staff, 2026, "2026-03-31", empty, usage);
+    config.policies[0].annualDays = 24;
+    const fromMarch = (previous: typeof old.entries) => calculatePolicyYear(config,staff,2026,"2026-03-31",
+      empty,usage,{from:"2026-03-01",previous});
+    const updated = fromMarch(old.entries);
+    expect(updated.entries["grant:2026-01:annual"]).toEqual(old.entries["grant:2026-01:annual"]);
+    expect(updated.entries["grant:2026-02:annual"].amount).toBe(1);
+    expect(updated.entries["grant:2026-03:annual"].amount).toBe(2);
+    expect(updated.closing.annual).toBe(3.5);
+    expect(fromMarch(updated.entries)).toEqual(updated);
+  });
+
   it("uses real attendance and approved unpaid days for eligibility", () => {
     const { config } = setup({
       minimumWorkedDays: 2,

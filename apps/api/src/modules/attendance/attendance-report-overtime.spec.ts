@@ -1,0 +1,47 @@
+import { reportOvertimeFormula, reportOvertimeIndex } from "./attendance-report-overtime";
+import { overtimeActualReport, overtimeRequestReport, overtimeTotalReport } from "./attendance-reports";
+
+const people = [{ id: "qa", code: "qa", fullName: "QA", department: null, position: null }];
+const date = "2026-12-10";
+const job = (expression: string, month = "12") => ({
+  from: new Date("2026-" + month + "-01"), to: new Date("2026-" + month + "-16"),
+  employeeIds: ["qa"], overtimeReportFormula: reportOvertimeFormula([
+    { scope: "OVERTIMES", key: "CAL_WORKHOUR", expression },
+  ]),
+});
+const range = { date, fromTime: "18:00", toTime: "23:00", minutes: 300, kind: "weekday", attendanceCloseRequested: false };
+const day = { employeeId: "qa", date, shift: null, checkIn: null, checkOut: null, workedMinutes: 480,
+  overtimeMinutes: 300, lateMinutes: 0, earlyMinutes: 0, scheduledMinutes: 480 };
+
+describe("AT-39 Trial 586, completed monthly calculations", () => {
+  it.each([1, 1.5, 2])("uses factor %s on all three reports without changing raw time", factor => {
+    const find = reportOvertimeIndex([job("=WORKHOUR*" + factor)], new Set(["qa"]));
+    const requests = [{ employeeId: "qa", compensatory: false, ranges: [{ ...range, convert: find("qa", date) }] }];
+    const hours = factor * 5;
+    expect(overtimeRequestReport(people, requests, date, date).rows[0].cells).toMatchObject({ hours, yearHours: hours });
+    expect(overtimeActualReport(people, requests, new Map(), date, date).rows[0].cells).toMatchObject({ hours, actual: "18:00 - 23:00" });
+    expect(overtimeTotalReport(people, [day], requests, "2026-12").rows[0].cells).toMatchObject({ worked: 8 + hours, overtime: hours });
+    expect(day.overtimeMinutes).toBe(300);
+    expect(requests[0].ranges[0].minutes).toBe(300);
+  });
+  it("resets only the recalculated period and people and ignores protected or dependent expressions", () => {
+    const find = reportOvertimeIndex([job("=WORKHOUR"), job("=WORKHOUR*2"), job("=WORKHOUR*2","11")], new Set(["qa"]));
+    expect(find("qa", date)).toBeUndefined();
+    expect(find("qa", "2026-11-11")).toBeDefined();
+    expect(find("other", "2026-11-11")).toBeUndefined();
+    expect(find("qa", "2026-11-17")).toBeUndefined();
+    for (const expression of ["=SUM(SHIFTS!WORKHOUR)", "=SALARY", "=UNKNOWN", "=1+"]) {
+      expect(job(expression).overtimeReportFormula).toBe("=WORKHOUR");
+    }
+    expect(reportOvertimeFormula([])).toBe("=WORKHOUR");
+  });
+  it("clips punches and breaks before evaluating separate night rows", () => {
+    const convert = reportOvertimeIndex([job("=IF(NIGHT,WORKHOUR*2,WORKHOUR)")], new Set(["qa"]))("qa", date);
+    const requests = [{ employeeId: "qa", compensatory: false, ranges: [{ ...range, attendanceCloseRequested: true, convert,
+      minutes: 270, workWindows: [{start:1080,end:1200},{start:1230,end:1380}] }] }];
+    const punches = new Map([["qa:" + date, { checkIn: 1140, checkOut: 1350 }]]);
+    expect(overtimeActualReport(people, requests, punches, date, date).rows[0].cells)
+      .toMatchObject({ hours: 3.5, actual: "19:00 - 22:30" });
+    expect(overtimeActualReport(people, requests, new Map(), date, date).rows[0].cells.hours).toBeNull();
+  });
+});

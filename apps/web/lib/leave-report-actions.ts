@@ -24,11 +24,11 @@ export async function saveLeaveManualAction(
   }
   return result;
 }
-export async function recalculateLeaveAction(id: string, year: number) {
+export async function recalculateLeaveAction(id: string, year: number, month?: number | null) {
   const result = await leaveReportRequest<{ employeeId: string; year: number }>(
     `/${encodeURIComponent(id)}/recalculate`,
     "POST",
-    { year },
+    { year, ...(month ? {month} : {}) },
   );
   if (result.ok) {
     revalidatePath("/user/attendance/leave-balances");

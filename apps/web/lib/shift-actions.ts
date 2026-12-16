@@ -152,6 +152,7 @@ export async function saveShiftAction(_state: ShiftActionResult | null, formData
       automationTargets: formData.getAll("automationTargets").map(String),
       autoDetect: formData.get("autoDetect") === "on",
       applyDepartmentIds: formData.getAll("applyDepartmentIds").map(String),
+      applyJobTitleIds: formData.getAll("applyJobTitleIds").map(String),
       applyPositionIds: formData.getAll("applyPositionIds").map(String),
       locationIds: formData.getAll("locationIds").map(String)
     };

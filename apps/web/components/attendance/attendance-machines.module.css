@@ -35,7 +35,7 @@
 .context { position: fixed; z-index: 170; display: grid; width: 238px; background: var(--color-surface-muted); border: 1px solid var(--color-border-subtle); box-shadow: var(--shadow-card); padding: 6px 0; border-radius: var(--radius-xs); }
 .context button { display: flex; gap: 12px; padding: 10px 16px; background: transparent; text-align: left; border: 0; color: var(--color-text-primary); cursor: pointer; }
 .context button:hover, .context button:focus-visible { background: var(--color-surface-strong); }
-.context button:disabled { opacity: .45; cursor: not-allowed; }
+.context button:disabled { opacity: .3; cursor: not-allowed; }
 .notice { margin: 8px 16px; }
 .error { color: var(--color-danger); }
 .help { font-size: 12px; color: var(--color-text-secondary); line-height: 1.5; }
@@ -354,7 +354,8 @@
 .editorDialog .placeholderField:has(>input[placeholder="192.168.0.1"]:placeholder-shown:not(:focus))>span{top:14px;font-size:14px}
 .editorDialog .placeholderField input[placeholder="192.168.0.1"]:not(:focus)::placeholder{color:transparent}
 .context{width:min(240px,calc(100vw - 8px))}
-.contextGroup button,.context .customizeAction{height:40px}
+.contextGroup button,.context .customizeAction{height:38px}
+.contextGroup button[aria-expanded]{height:40px}
 @media(max-width:560px){.editorDialog .locationPair{grid-template-columns:1fr}}
 
 .relativeDate { display:grid; grid-template-columns:minmax(0, 3fr) minmax(56px, 1fr) minmax(90px, 2fr); gap:8px; }

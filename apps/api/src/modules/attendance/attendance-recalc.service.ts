@@ -20,6 +20,7 @@ export type RecalcRequest = {
   // Omitted: everyone employed in the range.
   employeeIds?: string[];
   reason: RecalcReason;
+  overtimeReportFormula?: string;
   requestedById?: string;
 };
 
@@ -66,6 +67,7 @@ export class AttendanceRecalcService {
         to: dbDate(to),
         employeeIds: input.employeeIds ?? Prisma.DbNull,
         reason: input.reason,
+        overtimeReportFormula: input.overtimeReportFormula,
         requestedById: input.requestedById ?? null
       }
     });

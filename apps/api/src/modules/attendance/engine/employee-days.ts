@@ -57,6 +57,7 @@ export type CalcShift = Pick<
   | "applyPositionIds"
 > & {
   workUnits: number;
+  applyJobTitleIds?: string[];
   automationTargets?: string[];
   flexMode?: string;
   flexBeforeMinutes?: number;
@@ -237,6 +238,7 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
   const detectable = [...input.shifts.values()].filter(
     (shift) =>
       shift.autoDetect && inAutomationScope(shift,input) &&
+      (!shift.applyJobTitleIds?.length || (input.jobTitleId != null && shift.applyJobTitleIds.includes(input.jobTitleId))) &&
       (shift.applyDepartmentIds.length === 0 || (input.departmentId != null && shift.applyDepartmentIds.includes(input.departmentId))) &&
       (shift.applyPositionIds.length === 0 || (input.positionId != null && shift.applyPositionIds.includes(input.positionId)))
   );

@@ -633,6 +633,7 @@ model Shift {
   autoDetect               Boolean            @default(false)
   applyDepartmentIds       String[]           @default([])
   applyPositionIds         String[]           @default([])
+  applyJobTitleIds         String[]           @default([])
   // Places check-ins of this shift are accepted at when the policy checks applicable entities.
   locationIds              String[]           @default([])
   description              String?
@@ -1406,6 +1407,8 @@ model AttendanceRecalcJob {
   to            DateTime               @db.Date
   // null = everyone employed in the range.
   employeeIds   Json?
+  // Null for non-template jobs. Reports use the last completed template calculation.
+  overtimeReportFormula String?
   // manual, schedule, holiday, policy, shift, department_default
   reason        String
   status        AttendanceRecalcStatus @default(queued)

@@ -84,6 +84,7 @@ export class LeaveReportController {
             year: "numeric",
           }).format(new Date()),
         ),
+      query.month,
     );
   }
 }

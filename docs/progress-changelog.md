@@ -1,5 +1,17 @@
 ## 16/12/2026 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39
 
+Đã xác định sai lệch làm thêm theo công thức từng kỳ và kiểm chứng trên QA. Chrome HELIOSOFFICIAL đã đối chiếu máy chấm, bảng phép năm và tháng, cài đặt phép, ba tab công ăn, ca làm việc, ba báo cáo làm thêm. QA khớp 293 ô làm thêm, 111 ô công ăn và 37 ô dữ liệu ca. Mẫu 586 đã ngừng, số liệu trở về 288 giờ. Ca 966 không hoạt động. Xem [dữ liệu, phạm vi và các phần còn thiếu](test-reports/2026-12-16-at32-39-periods.md). Sáu mục vẫn partial. Bước tiếp theo kiểm tra bản phát hành và tiếp tục đối chiếu các trường hợp nêu trong biên bản.
+
+## 16/12/2026 15h20 · Hậu kiểm AT-32, AT-34, AT-35, AT-37, AT-38, AT-39
+
+Đã đẩy [6ffd579](https://github.com/dinhdungweb/helios-office/commit/6ffd579e73ffb9429714f01f8727b831edb938e8) lên main và xác nhận SHA từ xa. [GitHub Actions](https://github.com/dinhdungweb/helios-office/actions/runs/49749000050) bị khóa thanh toán. Bản sạch qua 1.917 kiểm thử đơn vị, 119 tích hợp, 97 web, 25 triển khai, hai bản dựng web, build API, kiểm tra kiểu, lint (87 cảnh báo) và kiểm toán chặt. Máy chủ trả 502 lúc 15h16m22, 200 lúc 15h16m52. Build đổi từ dnQ4fVxWhgKfSSudgygOs sang o6Q6_x83lpJNxarG4zxNP. Xác nhận bằng thay đổi giao diện, chưa đọc được SHA trực tiếp trên máy chủ. Database, Redis, worker hoạt động.
+
+Chrome HELIOSOFFICIAL đã mở 29 URL sau phát hành, không tràn ngang tài liệu, không thấy lỗi tải hoặc chuyển đăng nhập. Gồm 6 trang máy, 4 trang phép, 1 trang công ăn, 4 trang lịch tự động, 3 trang danh mục ca, danh sách và 10 chi tiết báo cáo. Mở Xem ví dụ, hai bảng rộng 610 px, Escape đóng. Kiểm tra 32 cột ca, menu nhập 36 trường, chọn Mã ca và A, thêm dòng, hủy. So với Trial, ô tệp và ô hàng lệch phải 11 px và xuống 1 px trong khung production. Ba tab Công ăn cùng có 38/31/37/38 ô trên bốn hàng đầu. Khớp thứ tự danh sách và tiêu đề 10 chi tiết báo cáo, báo cáo tổng năm có 95 cột. Cột động phép và vắng mặt khác danh mục (12/23, 6/34). Hai báo cáo đơn làm thêm và làm thêm thực tế không có dòng production ở kỳ mặc định. Không ghi dữ liệu nghiệp vụ trên production.
+
+[Biên bản và giới hạn còn lại](test-reports/2026-12-16-at32-39-shifts.md). Cả sáu mục còn partial. Lần tiếp theo cần tách yếu tố cấu hình và nguồn tính 80/84 giờ thay vì 40/42 tháng 11–12 ở Trial, đo trường hợp nghỉ 30 ngày, ca lễ, nhóm tương đối, điều chỉnh công ăn sau chốt và thiết bị thật.
+
+## 16/12/2026 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39
+
 [Đối chiếu Chrome, nghiệp vụ và Excel](test-reports/2026-12-16-at32-39-shifts.md). Bổ sung nhập ca và phạm vi tự động, tiến trình xuất theo từng tác vụ, ví dụ phép bù và cách tính từng dòng làm thêm. Cần migration 20261216141500_at38_shift_flex. Đã dọn ca thử QA38T1612. Giữ sáu mục partial, đặc biệt chưa áp hệ số nhân đôi làm thêm từ Trial khi chưa giải thích được số nguồn. Hậu kiểm production theo danh sách màn hình trong biên bản sau khi chuyển bản.
 
 ## 16/12/2026 13h37 — Hậu kiểm bản fe061e0 trên production

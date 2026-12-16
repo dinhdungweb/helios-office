@@ -35,5 +35,8 @@ describe("AT-34 recalculate through today", () => {
       service.recalculate(actor, "emp", year + 1),
     ).rejects.toMatchObject({ status: 400 });
     expect(recalculate).toHaveBeenCalledTimes(3);
+    recalculate.mockClear();
+    await service.recalculate(actor, "emp", year - 1, 11);
+    expect(recalculate.mock.calls.map(c => [c[1],c[5]])).toEqual([[year - 1,11],[year,undefined]]);
   });
 });

@@ -589,14 +589,19 @@ export function LeavePolicyBoard({
                   ...choices([
                     ["start", "Đầu tháng"],
                     ["end", "Cuối tháng"],
-                    ["worked", "Khi đủ số ngày đi làm trong tháng"],
-                    [
-                      "actual_worked",
-                      "Số ngày đi làm trong tháng (không tính ngày nghỉ, đơn từ...)",
-                    ],
+                    ["actual_worked", "Khi đủ số ngày đi làm trong tháng"],
                   ]),
                 ])}
               </Row>
+              {p.grantDay === "actual_worked" && (
+                <Row title="Số ngày đi làm trong tháng để được tính phép"
+                  help="Chỉ tính số ngày đi làm thực tế, không tính các ngày nghỉ theo đơn...">
+                  <input type="number" min={0} max={31} step="0.01" placeholder="Ngày"
+                    aria-label="Số ngày đi làm trong tháng để được tính phép"
+                    value={p.grantWorkedDays ?? ""}
+                    onChange={e=>patch({grantWorkedDays:e.target.value === "" ? null : Number(e.target.value)})}/>
+                </Row>
+              )}
               <Row
                 title="Ngày chốt để xác định tháng bắt đầu tính phép"
                 help={<>

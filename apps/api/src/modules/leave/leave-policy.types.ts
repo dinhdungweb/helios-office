@@ -17,6 +17,7 @@ export type LeavePolicyRule = {
   cycleEndMonth: number;
   cycleEndYear: "same" | "next";
   grantDay: string;
+  grantWorkedDays: number | null;
   joinCutoff: number | null;
   previousMonths: "accumulate" | "exclude_contract_month" | "discard";
   grantOnContractStart: boolean;
@@ -91,6 +92,7 @@ export function defaultLeavePolicy(id: string, from: string): LeavePolicyRule {
     cycleEndMonth: 12,
     cycleEndYear: "same",
     grantDay: "start",
+    grantWorkedDays: null,
     joinCutoff: 15,
     previousMonths: "accumulate",
     grantOnContractStart: false,

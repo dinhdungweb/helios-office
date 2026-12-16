@@ -738,12 +738,14 @@ export class LeaveReportService {
       });
     return { appliedGroups: pending.length };
   }
-  async recalculate(user: AuthenticatedUser, employeeId: string, year: number) {
+  async recalculate(user: AuthenticatedUser, employeeId: string, year: number, month?: number) {
     await this.allowed(user, employeeId, true);
     const day = today(),
       currentYear = Number(day.slice(0, 4));
     if (year > currentYear)
       throw new BadRequestException("Chưa thể tính phép cho năm tương lai.");
+    if (year === currentYear && month && month > Number(day.slice(5,7)))
+      throw new BadRequestException("Chưa thể tính phép cho tháng tương lai.");
     const employee = await this.prisma.employee.findUnique({
       where: { id: employeeId },
       select: { startDate: true, endDate: true },
@@ -755,18 +757,19 @@ export class LeaveReportService {
     if (!annual) throw new BadRequestException("Chưa có loại phép năm.");
     const hired = Number(localDate(employee.startDate.getTime(), "Asia/Ho_Chi_Minh").slice(0, 4));
     for (let period = Math.max(year, hired); period <= currentYear; period++) {
+      const fromMonth = period === year ? month : undefined;
       if (await this.policyAccrual?.recalculate(employeeId, period, {
         accountId: user.account!.id,
         employeeId: user.account?.employeeId ?? null,
-      })) continue;
-      await this.recalculateLegacyYear(user, employeeId, period, day, employee, annual);
+      }, undefined, undefined, fromMonth)) continue;
+      await this.recalculateLegacyYear(user, employeeId, period, day, employee, annual, fromMonth);
     }
-    return { employeeId, year };
+    return { employeeId, year, ...(month ? {month} : {}) };
   }
 
   private async recalculateLegacyYear(
     user: AuthenticatedUser, employeeId: string, year: number, day: string,
-    employee: { startDate: Date; endDate: Date | null }, annual: { id: string },
+    employee: { startDate: Date; endDate: Date | null }, annual: { id: string }, fromMonth = 1,
   ) {
     const month = year === Number(day.slice(0, 4)) ? Number(day.slice(5, 7)) : 12;
     await this.prisma.$transaction(
@@ -828,7 +831,7 @@ export class LeaveReportService {
         });
         const carry = carryOverOf(totalsOf(previous));
         if (
-          carry > 0 &&
+          fromMonth === 1 && carry > 0 &&
           (await this.balances.post(tx, {
             employeeId,
             leaveTypeId: annual.id,
@@ -858,7 +861,8 @@ export class LeaveReportService {
             },
           },
         });
-        if (fresh?.carryOverExpiresAt && date(fresh.carryOverExpiresAt) < day)
+        if (fresh?.carryOverExpiresAt && date(fresh.carryOverExpiresAt) < day &&
+            date(fresh.carryOverExpiresAt) >= `${year}-${String(fromMonth).padStart(2, "0")}-01`)
           await this.balances.post(tx, {
             employeeId,
             leaveTypeId: annual.id,
@@ -876,7 +880,7 @@ export class LeaveReportService {
             action: "leave_report.recalculate",
             entityType: "Employee",
             entityId: employeeId,
-            afterValue: { year, month },
+            afterValue: { year, month, fromMonth },
           },
         });
       },

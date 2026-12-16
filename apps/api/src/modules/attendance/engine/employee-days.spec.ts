@@ -362,6 +362,16 @@ describe("calculateEmployeeDays detecting shifts from punches (AT-29)", () => {
   ]);
   const shop = { shifts: detected, departmentId: "shop", positionId: null };
 
+  it("AT-38 requires a matching job title in addition to the department", () => {
+    const choices = new Map(detected);
+    choices.set("evening", { ...choices.get("evening")!, applyJobTitleIds: ["manager"] });
+    const result = (jobTitleId: string | null) => byDate(run({ ...shop, shifts: choices, jobTitleId,
+      from: "2026-10-21", to: "2026-10-21", punches: [vn("2026-10-21", "13:55"), vn("2026-10-21", "22:02")] })).get("2026-10-21")!;
+    expect(result("manager").shiftCode).toBe("EVENING");
+    expect(result("other").shiftCode).not.toBe("EVENING");
+    expect(result(null).shiftCode).not.toBe("EVENING");
+  });
+
   it("takes the shift whose hours fit the punches, instead of the default", () => {
     const days = byDate(run({ ...shop, from: "2026-10-21", to: "2026-10-22", punches: [vn("2026-10-21", "13:55"), vn("2026-10-21", "22:02"), vn("2026-10-22", "05:58"), vn("2026-10-22", "14:01")] }));
     const evening = days.get("2026-10-21")!;

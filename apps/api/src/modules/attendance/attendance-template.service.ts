@@ -1,3 +1,4 @@
+import { reportOvertimeFormula } from "./attendance-report-overtime";
 import {CalculationFileDto,systemBoard,type CalculationCapture} from "./calculation-data";
 import {calculationFilename,calculationWorkbook} from "./calculation-workbook";
 import {openAttendanceReport} from "./attendance-template-finance";
@@ -52,7 +53,7 @@ import {TEMPLATE_FILTER_FIELDS,validTemplateFilter} from "./attendance-template-
 import {fixedHrOptions,canReadTemplateHrFilters,isTemplateHrField,usesTemplateHrFilters} from "./attendance-template-hr-filters";
 import {ATTENDANCE_TEMPLATE_COLUMNS,parseTemplateViewerRules,templateDepartmentPath} from "./attendance-template-columns";
 import type { AttendanceTemplateDto, AttendanceTemplateQueryDto, AttendanceTemplateReportDto } from "./attendance-template.dto";
-import {AttendanceRecalcService} from "./attendance-recalc.service";
+import {AttendanceRecalcService, monthChunks} from "./attendance-recalc.service";
 import { AttendanceCalculationService } from "./attendance-calculation.service";
 import { localDate, zonedInstant, addDays } from "./engine/zoned-time";
 import { datesBetween,resolveDayShift } from "../shifts/shift-resolver";
@@ -259,7 +260,12 @@ export class AttendanceTemplateService {
     if(from>to)return;
     const scope=await this.scopes.resolve(user,[ATTENDANCE_SETUP_PERMISSION]);
     const people=await this.prisma.employee.findMany({where:{AND:[this.scopes.employeeWhere(scope),await loadTemplateSubjects(this.prisma,template,from,to,undefined,this.customFields)]},select:{id:true}});
-    if(people.length)await this.recalc.request({from,to,employeeIds:people.map(p=>p.id),reason:"policy",requestedById:user.account?.id});
+    if(!people.length)return;
+    const locked=await this.prisma.attendancePeriod.findMany({where:{month:{gte:from.slice(0,7),lte:to.slice(0,7)},status:"locked"},select:{month:true}});
+    const closed=new Set(locked.map(p=>p.month));
+    const periods=closed.size?monthChunks(from,to).filter(p=>!closed.has(p.from.slice(0,7))):[{from,to}];
+    const overtimeReportFormula=reportOvertimeFormula(template.formulaRows);
+    for(const period of periods)await this.recalc.request({...period,employeeIds:people.map(p=>p.id),reason:"policy",overtimeReportFormula,requestedById:user.account?.id});
     }catch(error){this.logger.warn(`Template ${template.id} saved; recalculation could not start: ${error instanceof Error?error.message:error}`);}
   }
   async detail(user:AuthenticatedUser,id:string,shared=false){return this.existing(user,id,false,shared);}
@@ -295,7 +301,7 @@ export class AttendanceTemplateService {
       const present=await this.prisma.attendanceDay.findMany({where:{employeeId:{in:ids},workDate:{gte:new Date(from),lte:new Date(to)}},select:{employeeId:true},distinct:["employeeId"]});
       const existing=new Set(present.map(day=>day.employeeId));ids=ids.filter(id=>!existing.has(id));
     }
-    const job=ids.length?await this.recalc.request({from,to,employeeIds:ids,reason:"manual",requestedById:user.account?.id}):null;
+    const job=ids.length?await this.recalc.request({from,to,employeeIds:ids,reason:"manual",overtimeReportFormula:reportOvertimeFormula(template.formulaRows),requestedById:user.account?.id}):null;
     await this.prisma.auditLog.create({data:this.auditData(user,mode==="missing"?"attendance_template.add_people":"attendance_template.recalculate",id,null,{month,from,to,employeeIds:ids,jobId:job?.id??null})});
     return {count:ids.length,job};
   }

@@ -316,11 +316,12 @@ export class ShiftsService {
       autoDetect: dto.autoDetect ?? false,
       applyDepartmentIds: [...new Set(dto.applyDepartmentIds ?? [])],
       applyPositionIds: [...new Set(dto.applyPositionIds ?? [])],
+      applyJobTitleIds: [...new Set(dto.applyJobTitleIds ?? [])],
       locationIds: [...new Set(dto.locationIds ?? [])]
     } satisfies Prisma.ShiftCreateInput;
   }
 
-  private async assertTargets(data: { automationTargets: string[]; applyDepartmentIds: string[]; applyPositionIds: string[]; autoCheckoutPositionIds: string[]; autoCheckoutLevelIds: string[]; locationIds: string[] }) {
+  private async assertTargets(data: { automationTargets: string[]; applyDepartmentIds: string[]; applyPositionIds: string[]; applyJobTitleIds: string[]; autoCheckoutPositionIds: string[]; autoCheckoutLevelIds: string[]; locationIds: string[] }) {
     if (data.automationTargets.length) {
       const take = (kind:string) => data.automationTargets.filter(id=>id.startsWith("@"+kind+":")).map(id=>id.slice(kind.length+2));
       const d=take("department"), p=take("position"), l=take("level"), j=take("jobTitle");
@@ -333,12 +334,14 @@ export class ShiftsService {
       if(counts.reduce((sum,n)=>sum+n,0)!==data.automationTargets.length) throw new BadRequestException("Đối tượng áp dụng ca không hợp lệ.");
     }
     const targetPositions = [...new Set([...data.applyPositionIds, ...data.autoCheckoutPositionIds])];
-    const [departments, positions, levels, locations] = await Promise.all([
+    const [departments, positions, levels, locations, titles] = await Promise.all([
       data.applyDepartmentIds.length ? this.prisma.department.count({ where: { id: { in: data.applyDepartmentIds } } }) : 0,
       targetPositions.length ? this.prisma.jobPosition.count({ where: { id: { in: targetPositions } } }) : 0,
       data.autoCheckoutLevelIds.length ? this.prisma.jobLevel.count({ where: { id: { in: data.autoCheckoutLevelIds } } }) : 0,
-      data.locationIds.length ? this.prisma.attendanceLocation.count({ where: { id: { in: data.locationIds } } }) : 0
+      data.locationIds.length ? this.prisma.attendanceLocation.count({ where: { id: { in: data.locationIds } } }) : 0,
+      data.applyJobTitleIds.length ? this.prisma.jobTitle.count({ where: { id: { in: data.applyJobTitleIds } } }) : 0
     ]);
+    if (titles !== data.applyJobTitleIds.length) throw new BadRequestException("Có chức vụ không tồn tại.");
     if (levels !== data.autoCheckoutLevelIds.length) throw new BadRequestException("Có cấp bậc không tồn tại.");
     if (locations !== data.locationIds.length) throw new BadRequestException("Có điểm chấm công không tồn tại.");
     if (departments !== data.applyDepartmentIds.length) throw new BadRequestException("Có phòng ban áp dụng không tồn tại.");
@@ -375,6 +378,7 @@ export class ShiftsService {
       autoDetect: shift.autoDetect,
       applyDepartmentIds: shift.applyDepartmentIds,
       applyPositionIds: shift.applyPositionIds,
+      applyJobTitleIds: shift.applyJobTitleIds,
       locationIds: shift.locationIds,
       description: shift.description,
       segments: readSegments(shift.segments),

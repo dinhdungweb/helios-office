@@ -331,14 +331,12 @@ export function monthlyPolicyGrant(
   }
   if (p.grantDay === "worked" || p.grantDay === "actual_worked") {
     let count = 0;
-    const threshold = p.minimumWorkedDays ?? 20;
+    const threshold = p.grantWorkedDays ?? p.minimumWorkedDays ?? 20;
     const day = attendance.find((a) => {
-      count +=
-        p.grantDay === "actual_worked"
-          ? a.worked > 0
-            ? Math.min(1, a.units)
-            : 0
-          : Math.min(1, a.units + a.paidLeave);
+      // Trial day_new_attendance_on counts actual work only. The separate
+      // minimumWorkedDays condition determines eligibility for the month.
+      if (a.worked <= 0) return false;
+      count += Math.min(1, a.units);
       return count >= threshold;
     });
     if (!day && !forecast) return vestedOnly;
@@ -446,9 +444,26 @@ export function calculatePolicyYear(
   asOf: string,
   opening: PolicyOpening,
   movements: PolicyMovement[],
+  replay?: { from: string; previous: Record<string, PolicyAutomaticEntry> },
 ) {
   const until = asOf < `${year}-12-31` ? asOf : `${year}-12-31`;
   const entries: Record<string, PolicyAutomaticEntry> = {};
+  const since = replay?.from ?? `${year}-01-01`;
+  // A monthly replay starts from posted transactions, including manual leave.
+  // Keep their keys so reconciliation never undoes an earlier period.
+  if (replay) {
+    movements = [...movements];
+    opening = { annual: 0, seniority: 0, carryover: 0, carryExpiry: null };
+    for (const [key, entry] of Object.entries(replay.previous)) {
+      if (entry.date >= since) continue;
+      entries[key] = entry;
+      movements.push({
+        date: entry.date, amount: entry.amount,
+        category: entry.field === "expired" ? "expired" : entry.category === "deduction" ? "used" : entry.category,
+        ledgerCategory: entry.category,
+      });
+    }
+  }
   let annual = opening.annual,
     seniority = opening.seniority;
   const lots: { amount: number; expires: string | null }[] =
@@ -463,7 +478,7 @@ export function calculatePolicyYear(
     amount: number,
     fieldOverride?: PolicyAutomaticEntry["field"],
   ) => {
-    if (!amount) return;
+    if (!amount || (entries[key] && entries[key].date < since)) return;
     const field =
       category === "carryover"
         ? "carriedOver"
@@ -513,7 +528,7 @@ export function calculatePolicyYear(
         policyFor(config, person, month) ??
         defaultLeavePolicy("legacy", `${year}-01`);
     if (start > until) break;
-    if (start >= `${year}-01-01` && Number(month.slice(5, 7)) === p.cycleMonth)
+    if (start >= since && Number(month.slice(5, 7)) === p.cycleMonth)
       events.push({
         date: start,
         order: 1,
@@ -575,7 +590,7 @@ export function calculatePolicyYear(
         },
       });
     const grant = monthlyPolicyGrant(config, person, month, until);
-    if (grant.date >= `${year}-01-01` && grant.date <= until)
+    if (grant.date >= since && grant.date <= until)
       events.push({
         date: grant.date,
         order: 2,
@@ -619,7 +634,7 @@ export function calculatePolicyYear(
           Math.floor(round(prior) / p.deductionEveryDays)) *
           p.deductionDays,
       );
-      if (amount)
+      if (amount && counted.at(-1)!.date >= since)
         events.push({
           date: counted.at(-1)!.date,
           order: 4,
@@ -695,11 +710,12 @@ export function calculatePolicyYear(
         const at = new Date(new Date(lot.expires).getTime() + 86400000)
           .toISOString()
           .slice(0, 10);
+        if (at < since) { lot.amount = amount; continue; }
         add(`expiry:${at}:${expiredSeq++}`, at, "carryover", amount, "expired");
       }
   };
   for (const event of events) {
-    expire(event.date);
+    if (event.date >= since) expire(event.date);
     event.run();
   }
   expire(until);

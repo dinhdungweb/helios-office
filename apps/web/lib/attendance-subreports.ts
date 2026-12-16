@@ -35,7 +35,10 @@ export function mealBoardCell(
   const daily = hasDailyMeal ? meal?.total : undefined;
   const shown = date <= today && (!!counts?.planned || !!issue || !!daily);
   const value = mode === "total" && !hasDailyMeal && hasSourceMeal && !issue ? 0 : meal?.[mode] ?? null;
-  return { date, shown, count: mode === "overtime" ? counts?.overtime ?? 0 : Number(worked),
+  // A DATES formula can show a day with no shift. Trial leaves the right
+  // side of the shift pair blank on screen but writes 0|0 to Excel.
+  const blankShift = mode === "shift" && !counts?.planned && !worked && value === 0 && !issue;
+  return { date, shown, blankShift, count: mode === "overtime" ? counts?.overtime ?? 0 : Number(worked),
     value, absent: !!counts?.absent, issue };
 }
 

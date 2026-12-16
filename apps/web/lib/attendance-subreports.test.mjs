@@ -22,6 +22,8 @@ test("AT-37 Trial 585 keeps the shift, overtime and DATES values separate on a t
   const off = { date:today, mealCount:null, meal:{shift:0,overtime:0,total:3,issue:null} };
   assert.equal(display(off,"total",true),"0|3");
   assert.equal(display(off,"shift",true),"0|0");
+  assert.equal(mealBoardCell(off,"shift",today,true,true).blankShift,true);
+  assert.equal(mealBoardCell(cell,"shift",today,true,true).blankShift,false);
   assert.equal(display({...off,date:"2026-12-17"},"total",true),null);
   assert.equal(display(off,"total",false),null);
 });

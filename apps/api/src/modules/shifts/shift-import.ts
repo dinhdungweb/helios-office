@@ -99,10 +99,22 @@ export function parseShiftLine(fields:number[], cells:string[], refs:ShiftImport
   const group=(kind:string,rows:Target[])=>rows.map(row=>({...row,id:"@"+kind+":"+row.id}));
   const basic=[...group("department",refs.departments),...group("position",refs.positions)];
   const automationTargets=named(32,[...basic,...group("jobTitle",refs.titles),...group("level",refs.levels)]);
-  const filters=cell(24)==="Tất cả"?[]:named(24,basic);
+  const filters=cell(24)==="Tất cả"?[]:named(24,[...basic,...group("jobTitle",refs.titles)]);
   const autoDetect=flag(23,!!cell(24));
   if(!autoDetect&&filters.length)fail(23,"chưa bật.");
-  const overtimeSegments=split(35).map(raw=>{
+  // The Trial export uses one line per interval with pipes between attributes.
+  // A compact hand-written list may still use pipes between intervals.
+  const overtimeLines = cell(35).includes("Qua ngày:") ? cell(35).split(/\r?\n/).filter(Boolean) : split(35);
+  const overtimeSegments=overtimeLines.map(raw=>{
+    const line = /^-\s*(\d\d?:\d\d)-(\d\d?:\d\d) \((Hôm nay|Hôm sau)\) \| Qua ngày: (Có|Không) \| Loại: (Tính công|Nghỉ bù) \| Tổng giờ: ([\d.,]+) \| Số công: ([\d.,]+)$/iu.exec(raw.trim());
+    if (line) {
+      const startMinute = clock(35,line[1]), endMinute = clock(35,line[2]);
+      if ((endMinute < startMinute) !== (fold(line[4]) === "có") ||
+          Math.round(number(35,line[6])*60) !== (endMinute-startMinute+1440)%1440)
+        fail(35,"không khớp tổng giờ hoặc qua ngày.");
+      return { startMinute,endMinute,nextDay:fold(line[3])==="hôm sau",
+        mode:fold(line[5])==="nghỉ bù"?"leave":"work",workUnits:number(35,line[7]) };
+    }
     const match=/^(\d\d?:\d\d)\s*[-–]\s*(\d\d?:\d\d)(?:\s+(Hôm sau))?(?:\s+(Nghỉ bù|Tính công))?$/i.exec(raw);
     if(!match)fail(35,"cần khoảng HH:MM-HH:MM.");
     return {startMinute:clock(35,match[1]),endMinute:clock(35,match[2]),nextDay:!!match[3],mode:fold(match[4]??"")==="nghỉ bù"?"leave":"work"};
@@ -117,6 +129,7 @@ export function parseShiftLine(fields:number[], cells:string[], refs:ShiftImport
     midShiftPunchRequired:flag(17),midShiftCheckinWindowMinutes:optional(18),midShiftCheckoutWindowMinutes:optional(19),
     autoOnHoliday:flag(20),autoAttendance:flag(21),autoDetect,autoCheckoutPositionIds,autoCheckoutLevelIds,
     applyDepartmentIds:filters.filter(v=>v.startsWith("@department:")).map(v=>v.split(":")[1]),
+    applyJobTitleIds:filters.filter(v=>v.startsWith("@jobTitle:")).map(v=>v.split(":")[1]),
     applyPositionIds:filters.filter(v=>v.startsWith("@position:")).map(v=>v.split(":")[1]),
     description:cell(25)||null,overtimeOnShiftDate:flag(29),locationIds:[...named(30,refs.locations.filter(l=>l.type==="gps")),...named(31,refs.locations.filter(l=>l.type==="wifi"))],
     automationTargets,timeChangeLeave:flag(33),flexAfterLeave:flag(34),...(overtimeSegments.length?{overtimeSegments}:{})

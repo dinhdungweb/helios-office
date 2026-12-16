@@ -1,3 +1,4 @@
+import { reportOvertimeIndex } from "./attendance-report-overtime";
 import {AttendanceTemplateService} from "./attendance-template.service";
 import {currentViewerGroups} from "./attendance-template-viewer-groups";
 import {attendanceTemplateViewerWhere,visibleAttendanceTemplates} from "./attendance-template-access";
@@ -239,18 +240,28 @@ export class AttendanceReportsService {
 
   private async overtime(ids: string[], from: string, to: string): Promise<OvertimeSource[]> {
     const requests = await this.approved("overtime", ids, from, to);
+    if (!requests.length) return [];
+    const jobs = await this.prisma.attendanceRecalcJob.findMany({
+      where: { status: "done", overtimeReportFormula: { not: null },
+        from: { lte: new Date(to) }, to: { gte: new Date(from) } },
+      orderBy: [{ finishedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+      select: { from: true, to: true, employeeIds: true, overtimeReportFormula: true },
+    });
+    const formulaFor = reportOvertimeIndex(jobs, new Set(requests.map(r => r.requesterId)));
     return requests.flatMap((request) => {
       const payload = overtimePayloadOf(request);
       // A single approval can mix paid and compensatory ranges and may
       // require punches for only some of them. Preserve the row settings.
       return (payload.ranges?.length ? payload.ranges : [payload]).map(range => {
         const mode = range.compensationMode ?? payload.compensationMode;
+        const compensatory = mode ? mode === "leave" : !!payload.compensatory;
+        const convert = compensatory ? undefined : formulaFor(request.requesterId, range.date);
         return {
           employeeId: request.requesterId,
-          compensatory: mode ? mode === "leave" : !!payload.compensatory,
+          compensatory,
           ranges: [{
             date: range.date, fromTime: range.fromTime, toTime: range.toTime,
-            minutes: range.minutes, kind: range.kind,
+            minutes: range.minutes, kind: range.kind, convert,
             attendanceCloseRequested: range.attendanceCloseRequested ?? payload.attendanceCloseRequested,
             workWindows: range.workWindows,
           }],
