@@ -160,7 +160,7 @@ export function policyMonth(config: LeavePolicyConfiguration, date: string) {
   );
   return Number(date.slice(8)) < day ? monthAdd(date, -1) : date.slice(0, 7);
 }
-function windowOf(config: LeavePolicyConfiguration, month: string) {
+export function windowOf(config: LeavePolicyConfiguration, month: string) {
   const start = `${month}-${String(Math.min(config.monthlyStartDay, Number(monthEnd(month).slice(8)))).padStart(2, "0")}`;
   const next = monthAdd(month, 1),
     finish = `${next}-${String(Math.min(config.monthlyStartDay, Number(monthEnd(next).slice(8)))).padStart(2, "0")}`;

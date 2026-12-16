@@ -50,6 +50,11 @@ export class LeaveReportController {
   @Get("import-histories") histories(@CurrentUser() user: AuthenticatedUser) {
     return this.reports.histories(user);
   }
+  @Get(":employeeId/detail")
+  detail(@CurrentUser() user: AuthenticatedUser, @Param("employeeId") id: string) {
+    return this.reports.detail(user, id);
+  }
+
   @Get(":employeeId/entries") entries(
     @CurrentUser() user: AuthenticatedUser,
     @Param("employeeId") id: string,

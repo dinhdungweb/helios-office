@@ -83,3 +83,4 @@
 .hiddenHint { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 .createDialog:global(.account-dialog) { border-radius:var(--radius-sm); }
 .createDialog .editTable input:disabled { background:var(--color-surface-strong); }
+.invalid{display:block;color:var(--color-danger);margin-top:4px;font-size:12px;line-height:16px}

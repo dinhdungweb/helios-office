@@ -368,3 +368,4 @@
 .relativeDate input { width:100%; min-width:0; border:0; font:inherit; background:transparent; }
 .relativeDate span { color:var(--color-text-secondary); }
 .historySection .tableArea { margin-top:14px; }
+.invalid{display:block;color:var(--color-danger);margin-top:4px;font-size:12px;line-height:16px}

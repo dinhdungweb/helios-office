@@ -1,3 +1,13 @@
+## 16/12/2026 22h37 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39
+
+[Biên bản Chrome, phép cá nhân và XLSX](test-reports/2026-12-16-at32-39-personal-leave.md). Từ mã hoặc tên nhân sự mở chi tiết phép theo phạm vi. Đã tính lại tháng 12 bằng dịch vụ chính sách, khớp 816 ô số liệu và kỳ, ba giao dịch thâm niên, 132 ô Excel. Máy và lịch tự động báo lỗi theo trường, công ăn đọc các trang mẫu còn lại, báo cáo giữ loại phép cũ. Trial còn máy QAAT322216 tạm dừng. Không thay dữ liệu production. Giữ partial cho các giới hạn ghi trong biên bản. Khi triển khai xong cần kiểm tra bản mới trên cùng Chrome HELIOSOFFICIAL.
+
+## 16/12/2026 22h05 · Hậu kiểm AT-32, AT-34, AT-35, AT-37, AT-38, AT-39
+
+[20691b6](https://github.com/dinhdungweb/helios-office/commit/20691b6022ce11ecb1f368f9d0df4e5398574cdc) trùng origin/main. [Biên bản](test-reports/2026-12-16-at32-39-history-and-criteria.md). Build sạch 2.195 kiểm thử, đã build lại cả Turbopack và Webpack sau chỉnh lề cuối. [Actions](https://github.com/dinhdungweb/helios-office/actions/runs/49824061828) bị khóa thanh toán. VPS tự chuyển bản. Login trả 502 lúc 22h03m17, 200 lúc 22h03m47 với build st5HYaKh_ofuwhshtj0dy. Lúc 22h05 health 200, database, Redis và worker hoạt động, truy cập chưa đăng nhập trả 401 cho API nhân sự và 307 cho trang báo cáo.
+
+Chrome HELIOSOFFICIAL đã mở 32/32 URL production sau phát hành. Máy 4, phép và cài đặt 5, công ăn 4, lịch tự động 5, ca 3, báo cáo 11. Không tràn trang ở 1920 px. Lịch sử nhập máy và lịch 8 cột ở y=172, khóa chọn tất cả khi rỗng. Lịch sử phép 6 cột ở y=126. Bảng phép năm, tháng và ba chế độ công ăn ở y=172. Vùng cài đặt phép 962 px. Danh sách báo cáo 50/880/904 px, đối chiếu lại từng cặp 10 chi tiết với Trial, có Export, không cắt tiêu đề cột. Hai báo cáo làm thêm trống, các cột động nghỉ và vắng theo cấu hình khác nhau. Ba lịch sử trống trong phiên production, chỉ thử chi tiết và thay đổi trên QA. Không ghi dữ liệu thử production. Mẫu Trial 586 trở lại Không hoạt động. Đã dừng dịch vụ QA tạm. Còn thiếu dữ liệu HR chốt tháng, thiết bị thật và các ca đối chiếu cùng phạm vi quyền như ghi trong biên bản.
+
 ## 16/12/2026 21h43 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39
 
 [Kiểm tra Chrome, lịch sử nhập và công thức](test-reports/2026-12-16-at32-39-history-and-criteria.md). Đã mở lại production 9f97845 sau đăng nhập, đối chiếu Trial và QA, gồm danh sách và 10 chi tiết báo cáo. Cải thiện lịch sử nhập máy, phép, lịch tự động, điều khiển cài đặt phép, cuối tuần công ăn và SUMIFS nhiều điều kiện. Mẫu 586 trở về 84 giờ tháng, 288 giờ năm và Không hoạt động. Không có migration. Giữ partial do chưa có dữ liệu đối soát HR, kiểm chứng thiết bị và toàn bộ phạm vi quyền. Hậu kiểm bản mới sau khi máy chủ chuyển phiên bản.

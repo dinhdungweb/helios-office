@@ -12,6 +12,7 @@ import { Button, ModalDialog } from "@/components/ui/primitives";
 import { FormDatePicker, FormSelect } from "@/components/ui/form-controls";
 import { saveAutomaticAttendance, removeAutomaticAttendance } from "@/lib/automatic-attendance-actions";
 import type { AutomaticInput, AutomaticList, AutomaticPerson, AutomaticQuery, AutomaticRule } from "@/lib/automatic-attendance-types";
+import { AttendanceValidation } from "./attendance-validation";
 import styles from "./automatic-attendance.module.css";
 import { MACHINE_ACTIONS, MachineActionConfiguration, useMachineActions } from "./attendance-machine-actions";
 import machine from "./attendance-machines.module.css";
@@ -70,13 +71,19 @@ export function AutomaticAttendanceBoard({ data, people, canManage, query, filte
     open(linked);
   },[linked]);
   const change = (key: number, update: Partial<Draft>) => setDraft(rows => rows.map(row => row.key === key ? { ...row, ...update } : row));
+  const [validation,setValidation]=useState<string[]>([]);
+  const [attempted,setAttempted]=useState(false);
   function save() {
     setMessage("");
-    if (draft.some(row => !row.employeeId || (row.startDate && row.endDate && row.startDate > row.endDate))) { setMessage("Chọn nhân sự và khoảng ngày hợp lệ."); return; }
+    setAttempted(true);
+    const errors=[];
+    if(draft.some(row=>!row.employeeId))errors.push("Nhân sự chưa nhập");
+    if(draft.some(row=>row.startDate&&row.endDate&&row.startDate>row.endDate))errors.push("Ngày kết thúc phải từ ngày bắt đầu trở đi.");
+    if(errors.length){setValidation(errors);return;}
     const rows: AutomaticInput[] = draft.map(row => ({ employeeId: row.employeeId, startDate: row.startDate || null, endDate: row.endDate || null }));
     startTransition(async () => {
       const result = await saveAutomaticAttendance(rows, editing?.id);
-      if (!result.ok) { setMessage(result.error); return; }
+      if (!result.ok) { setMessage(result.error); setValidation([result.error]); return; }
       editor.current?.close(); setSelected([]); router.refresh();
     });
   }
@@ -150,7 +157,8 @@ export function AutomaticAttendanceBoard({ data, people, canManage, query, filte
       <button role="menuitem" type="button" className={machine.customizeAction} onClick={()=>{setRowMenu(null);setCustomizing(true);}}><SlidersHorizontal size={16}/>Tùy chỉnh</button>
     </div>}
     {customizing&&<MachineActionConfiguration automatic groups={actions.groups} onClose={()=>setCustomizing(false)} onDone={actions.setGroups}/>}
-    <ModalDialog ref={editor} onKeyDownCapture={event=>{if(event.key!=="Escape")return;const trigger=editor.current?.querySelector<HTMLButtonElement>('button[aria-expanded="true"]');if(trigger){event.preventDefault();event.stopPropagation();trigger.click();}}} title="Cập nhật tự động chấm công" onCloseRequest={() => !pending && editor.current?.close()} onClose={()=>{setEditing(null);setDraft([empty(counter.current++)]);setMessage("");if(query.initialCreate)router.replace(href(data.page));}} className={`${styles.dialog} ${editing?styles.editDialog:styles.createDialog}`}>
+    {validation.length>0&&<AttendanceValidation messages={validation} onDismiss={()=>setValidation([])}/>}
+    <ModalDialog ref={editor} onKeyDownCapture={event=>{if(event.key!=="Escape")return;const trigger=editor.current?.querySelector<HTMLButtonElement>('button[aria-expanded="true"]');if(trigger){event.preventDefault();event.stopPropagation();trigger.click();}}} title="Cập nhật tự động chấm công" onCloseRequest={() => !pending && editor.current?.close()} onClose={()=>{setAttempted(false);setValidation([]);setEditing(null);setDraft([empty(counter.current++)]);setMessage("");if(query.initialCreate)router.replace(href(data.page));}} className={`${styles.dialog} ${editing?styles.editDialog:styles.createDialog}`}>
       <form onSubmit={e => { e.preventDefault(); save(); }}>
         {editing?<div className={`${styles.editor} ${styles.editFields}`}>
           <div className={styles.identity}><div className={styles.field}><span>Mã NV</span><input disabled aria-label="Mã NV" value={editing.employee.code}/></div><div className={styles.field}><span>Họ và tên</span><input disabled aria-label="Họ và tên" value={editing.employee.fullName}/></div></div>
@@ -158,7 +166,7 @@ export function AutomaticAttendanceBoard({ data, people, canManage, query, filte
           <div className={styles.field}><span>Ngày kết thúc</span><FormDatePicker floating ariaLabel="Ngày kết thúc" value={draft[0]?.endDate??""} min={draft[0]?.startDate||undefined} onValueChange={endDate=>change(draft[0].key,{endDate})} placeholder="dd/mm/yyyy" disabled={pending}/>{draft[0]?.endDate&&<Button className={styles.clearDate} variant="text" aria-label="Bỏ ngày kết thúc" disabled={pending} onClick={()=>change(draft[0].key,{endDate:""})}>×</Button>}</div></div>
         </div>:<div className={styles.editor}><table className={styles.editTable}><thead><tr><th>Mã NV</th><th>Nhân sự <sup>*</sup></th><th>Bắt đầu</th><th>Kết thúc</th><th>Phòng ban</th><th>Vị trí</th><th>Chức danh</th>{!editing && <th />}</tr></thead><tbody>{draft.map(row => {
           const person = people.find(person => person.id === row.employeeId);
-          return <tr key={row.key}><td><input disabled aria-label="Mã NV" value={person?.code??""} placeholder="Mã NV"/></td><td className={styles.personPicker}>{<FormSelect floating ariaLabel="Chọn nhân sự" menuLabel="Chọn nhân sự" placeholder="Chọn nhân sự" value={row.employeeId} options={people.map(p => ({ value: p.id, label: `${p.code} · ${p.fullName}` }))} onValueChange={employeeId => change(row.key, { employeeId })} disabled={pending} />}<MagnifyingGlass size={18} aria-hidden="true"/></td>
+          return <tr key={row.key}><td><input disabled aria-label="Mã NV" value={person?.code??""} placeholder="Mã NV"/></td><td><div className={styles.personPicker}>{<FormSelect floating ariaLabel="Chọn nhân sự" menuLabel="Chọn nhân sự" placeholder="Chọn nhân sự" value={row.employeeId} options={people.map(p => ({ value: p.id, label: `${p.code} · ${p.fullName}` }))} onValueChange={employeeId => change(row.key, { employeeId })} disabled={pending} />}<MagnifyingGlass size={18} aria-hidden="true"/></div>{attempted&&!person&&<small className={styles.invalid}>Nhân sự chưa nhập</small>}</td>
             <td><FormDatePicker floating ariaLabel="Bắt đầu" value={row.startDate} onValueChange={startDate => change(row.key,{ startDate })} placeholder="dd/mm/yyyy" disabled={pending} />{row.startDate && <Button variant="text" disabled={pending} onClick={() => change(row.key,{startDate:""})}>Bỏ ngày</Button>}</td>
             <td><FormDatePicker floating ariaLabel="Kết thúc" value={row.endDate} onValueChange={endDate => change(row.key,{ endDate })} min={row.startDate || undefined} placeholder="dd/mm/yyyy" disabled={pending} />{row.endDate && <Button variant="text" disabled={pending} onClick={() => change(row.key,{endDate:""})}>Bỏ ngày</Button>}</td>
             <td><input disabled aria-label="Phòng ban" value={person?.department.name??""} placeholder="Phòng ban"/></td><td><input disabled aria-label="Vị trí" value={person?.position?.name??""} placeholder="Vị trí"/></td><td><input disabled aria-label="Chức danh" value={person?.jobTitle?.name??""} placeholder="Chức danh"/></td>{!editing && <td><Button variant="text" disabled={pending || draft.length===1} onClick={() => setDraft(rows => rows.filter(r => r.key !== row.key))} aria-label="Xóa dòng"><X size={16} aria-hidden="true"/></Button></td>}</tr>;

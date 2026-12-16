@@ -103,3 +103,7 @@
 .templateDay button:hover{text-decoration:underline}
 .templateDay button:focus-visible{outline:2px solid var(--color-accent-primary);outline-offset:2px}
 .templateDay sup{font-size:10px;line-height:0;margin-left:1px}
+
+.templateOptions.mealChoices{width:439px;max-height:calc(100dvh - 138px);padding:8px;overscroll-behavior:contain}
+.mealChoices>button{min-height:38px;line-height:20px;padding:9px 12px;overflow-wrap:anywhere}
+.mealChoices>span{display:block;padding:9px 12px;font-size:14px}

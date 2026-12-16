@@ -1,3 +1,4 @@
+import { personalLeaveHistory, personalLeavePeriods, type LeaveEvent } from "./personal-leave-periods";
 import { policyAdvance, policyFor, policyMonth } from "./leave-policy-engine";
 import { manualCorrections } from "./leave-manual-reset";
 import { LeavePolicyAccrualService } from "./leave-policy-accrual.service";
@@ -136,100 +137,12 @@ export class LeaveReportService {
         "Phạm vi quá lớn. Thu hẹp dữ liệu trước khi xem báo cáo.",
       );
     const ids = employees.map((e) => e.id);
-    const balances = await this.prisma.leaveBalance.findMany({
-      where: {
-        employeeId: { in: ids },
-        year,
-        leaveType: { deductsBalance: true },
-      },
-      include: { transactions: true, leaveType: { select: { code: true } } },
-    });
-    const requestIds = [
-      ...new Set(
-        balances.flatMap((b) =>
-          b.transactions.flatMap((t) => (t.requestId ? [t.requestId] : [])),
-        ),
-      ),
-    ];
-    const requests = requestIds.length
-      ? await this.prisma.request.findMany({
-          where: { id: { in: requestIds } },
-          select: { id: true, payload: true },
-        })
-      : [];
-    const requestDays = new Map(
-      requests.map((r) => [
-        r.id,
-        (r.payload as unknown as { days?: { date: string; units: number }[] })
-          ?.days ?? [],
-      ]),
-    );
+    const movementsFor = await this.ledger(ids, year);
     const filter = parseReportFilter(query.filter);
     const q = (query.q ?? "").trim().toLocaleLowerCase("vi");
     const rows = employees
       .map((employee) => {
-        const movements: Movement[] = [];
-        for (const b of balances.filter((b) => b.employeeId === employee.id)) {
-          const totals = totalsOf(b);
-          const sums: Record<string, number> = {};
-          for (const t of b.transactions) {
-            const amount = Number(t.amount);
-            sums[t.field] = (sums[t.field] ?? 0) + amount;
-            const days =
-              t.field === "used" && t.requestId
-                ? requestDays
-                    .get(t.requestId)
-                    ?.filter(
-                      (d) =>
-                        typeof d.date === "string" &&
-                        d.date.startsWith(`${year}-`) &&
-                        Number.isFinite(d.units) &&
-                        d.units > 0,
-                    )
-                : [];
-            if (days?.length) {
-              const units = days.reduce((s, d) => s + d.units, 0);
-              for (const d of days)
-                movements.push({
-                  field: t.field,
-                  amount: (amount * d.units) / units,
-                  date: d.date,
-                  category: t.category,
-                });
-              continue;
-            }
-            const month = /^accrual:(\d{4}-\d{2})/.exec(t.sourceKey ?? "")?.[1];
-            const at = t.effectiveDate
-              ? date(t.effectiveDate)
-              : month
-                ? `${month}-01`
-                : t.kind === "carry_over"
-                  ? `${year}-01-01`
-                  : t.kind === "expire" && b.carryOverExpiresAt
-                    ? new Date(b.carryOverExpiresAt.getTime() + 86400000)
-                        .toISOString()
-                        .slice(0, 10)
-                    : localDate(t.createdAt.getTime(), "Asia/Ho_Chi_Minh");
-            movements.push({
-              field: t.field,
-              amount,
-              date: at,
-              category: t.category,
-              seniorityEligible: b.leaveType.code === "annual",
-            });
-          }
-          // Some old balances were seeded without a ledger; reconcile their real opening amounts.
-          for (const [field, value] of Object.entries(totals)) {
-            const delta = value - (sums[field] ?? 0);
-            if (Math.abs(delta) > 0.001)
-              movements.push({
-                field,
-                amount: delta,
-                date: `${year}-01-01`,
-                seniorityEligible: b.leaveType.code === "annual",
-              });
-          }
-        }
+        const movements = movementsFor(employee.id);
         const person = {
           startDate: localDate(
             employee.startDate.getTime(),
@@ -298,6 +211,149 @@ export class LeaveReportService {
       );
     });
   }
+  // A single ledger projection for the list, employee drill-down and XLSX.
+  private async ledger(ids: string[], year:number) {
+    const balances = await this.prisma.leaveBalance.findMany({
+      where: {
+        employeeId: { in: ids },
+        year,
+        leaveType: { deductsBalance: true },
+      },
+      include: { transactions: true, leaveType: { select: { code: true } } },
+    });
+    const requestIds = [
+      ...new Set(
+        balances.flatMap((b) =>
+          b.transactions.flatMap((t) => (t.requestId ? [t.requestId] : [])),
+        ),
+      ),
+    ];
+    const requests = requestIds.length
+      ? await this.prisma.request.findMany({
+          where: { id: { in: requestIds } },
+          select: { id: true, payload: true },
+        })
+      : [];
+    const requestDays = new Map(
+      requests.map((r) => [
+        r.id,
+        (r.payload as unknown as { days?: { date: string; units: number }[] })
+          ?.days ?? [],
+      ]),
+    );
+    const byEmployee = new Map<string, typeof balances>();
+    for(const b of balances) {
+      const group=byEmployee.get(b.employeeId) ?? [];
+      group.push(b);
+      byEmployee.set(b.employeeId,group);
+    }
+    return (employeeId:string,history?:LeaveEvent[])=>{
+        const movements: Movement[] = [];
+        for (const b of byEmployee.get(employeeId) ?? []) {
+          const totals = totalsOf(b);
+          const sums: Record<string, number> = {};
+          for (const t of b.transactions) {
+            const amount = Number(t.amount);
+            sums[t.field] = (sums[t.field] ?? 0) + amount;
+            const days =
+              t.field === "used" && t.requestId
+                ? requestDays
+                    .get(t.requestId)
+                    ?.filter(
+                      (d) =>
+                        typeof d.date === "string" &&
+                        d.date.startsWith(`${year}-`) &&
+                        Number.isFinite(d.units) &&
+                        d.units > 0,
+                    )
+                : [];
+            if (days?.length) {
+              const units = days.reduce((s, d) => s + d.units, 0);
+              if (history) for (const d of days) history.push({date:d.date,kind:t.kind,field:t.field,category:t.category,
+                amount:Math.round(-amount*d.units/units*100)/100,note:t.reason,expires:null});
+              for (const d of days)
+                movements.push({
+                  field: t.field,
+                  amount: (amount * d.units) / units,
+                  date: d.date,
+                  category: t.category,
+                });
+              continue;
+            }
+            const month = /^accrual:(\d{4}-\d{2})/.exec(t.sourceKey ?? "")?.[1];
+            const at = t.effectiveDate
+              ? date(t.effectiveDate)
+              : month
+                ? `${month}-01`
+                : t.kind === "carry_over"
+                  ? `${year}-01-01`
+                  : t.kind === "expire" && b.carryOverExpiresAt
+                    ? new Date(b.carryOverExpiresAt.getTime() + 86400000)
+                        .toISOString()
+                        .slice(0, 10)
+                    : localDate(t.createdAt.getTime(), "Asia/Ho_Chi_Minh");
+            if (history && t.field !== "pending" && amount !== 0) {
+              history.push({date:at,kind:t.kind,category:t.category,field:t.field,
+                amount:["expired","used"].includes(t.field)?-amount:amount,
+                note:t.reason,expires:t.field==="carriedOver" && b.carryOverExpiresAt ? date(b.carryOverExpiresAt) : null});
+            }
+            movements.push({
+              field: t.field,
+              amount,
+              date: at,
+              category: t.category,
+              seniorityEligible: b.leaveType.code === "annual",
+            });
+          }
+          // Some old balances were seeded without a ledger; reconcile their real opening amounts.
+          for (const [field, value] of Object.entries(totals)) {
+            const delta = value - (sums[field] ?? 0);
+            if (Math.abs(delta) > 0.001)
+              movements.push({
+                field,
+                amount: delta,
+                date: `${year}-01-01`,
+                seniorityEligible: b.leaveType.code === "annual",
+              });
+          }
+        }
+        return movements;
+    };
+  }
+
+  async detail(user:AuthenticatedUser, employeeId:string) {
+    await this.allowed(user,employeeId);
+    const employee=await this.prisma.employee.findUnique({where:{id:employeeId},select:SELECT});
+    if(!employee) throw new NotFoundException();
+    const now=today();
+    const year=Number(now.slice(0,4));
+    const config=await this.policySettings?.configuration();
+    const person=config?.policies.length ? await this.policySettings?.person(employeeId,year) : undefined;
+    const history:LeaveEvent[]=[];
+    const years=new Map<number,Movement[]>();
+    const opening=new Map<number,Movement[]>();
+    const states=await this.prisma.leavePolicyState.findMany({
+      where:{employeeId,year:{gte:year-3,lte:year}},select:{year:true,entries:true}
+    });
+    for(const state of states){
+      const entries=Object.entries((state.entries??{}) as unknown as Record<string,Movement>);
+      opening.set(state.year,entries.filter(([key])=>key.startsWith("opening:")).map(([,m])=>m));
+    }
+    for(let y=year;y>=year-3;y--){
+      const read=await this.ledger([employeeId],y);
+      years.set(y,read(employeeId,history));
+    }
+    return {
+      employee:{id:employee.id,code:employee.code,fullName:employee.fullName,department:employee.department,
+        position:employee.position?.name,jobTitle:employee.jobTitle?.name,status:employee.status},
+      ...personalLeavePeriods(years,now,{
+        startDate:localDate(employee.startDate.getTime(),"Asia/Ho_Chi_Minh"),
+        endDate:employee.endDate?localDate(employee.endDate.getTime(),"Asia/Ho_Chi_Minh"):null,
+      },config,person,opening),
+      history:personalLeaveHistory(history,states.map(state=>({year:state.year,entries:(state.entries??{}) as unknown as Record<string,Movement>})),now,config,person)
+    };
+  }
+
   async options(user: AuthenticatedUser) {
     const scope = await this.scopes.resolve(user, BALANCE_VIEW_PERMISSIONS);
     const people = await this.prisma.employee.findMany({

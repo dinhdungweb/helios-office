@@ -143,7 +143,7 @@ export function LeavePeriodPicker({
     </div>
   );
 }
-function LeaveEditDialog({
+export function LeaveEditDialog({
   row,
   year,
   onClose,
@@ -669,8 +669,8 @@ export function LeaveReportBoard({
                   }}
                 >
                   <td>{first + i + 1}</td>
-                  <td>{row.employee.code}</td>
-                  <td>{row.employee.fullName}</td>
+                  <td><Link prefetch={false} className={styles.personLink} href={`/user/attendance/leave-balances/${row.employee.id}`}>{row.employee.code}</Link></td>
+                  <td><Link prefetch={false} className={styles.personLink} href={`/user/attendance/leave-balances/${row.employee.id}`}>{row.employee.fullName}</Link></td>
                   <td>{row.employee.department.name}</td>
                   <td className={styles.remainingCell}>
                     {number(row.remaining)}

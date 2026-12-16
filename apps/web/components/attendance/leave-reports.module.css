@@ -824,3 +824,4 @@
 .history tr:has(a):hover { background:var(--color-surface-raised); }
 .history a { color:inherit; text-decoration:none; }
 .history a:hover { text-decoration:underline; }
+.personLink { color:inherit; text-decoration:none; } .personLink:hover { color:var(--color-accent-primary); text-decoration:underline; }

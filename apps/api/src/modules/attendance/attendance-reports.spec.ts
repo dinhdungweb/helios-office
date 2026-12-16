@@ -30,9 +30,22 @@ describe("attendance reports (AT-39)", () => {
       { employeeId: "a", leaveType: "sick", days: [{ date: "2026-12-03", units: 1 }] },
       { employeeId: "zz", leaveType: "annual", days: [{ date: "2026-12-01", units: 1 }] }
     ], [{ code: "annual", name: "Nghỉ phép năm" }, { code: "sick", name: "Nghỉ ốm" }], "2026-12-01", "2026-12-10");
-    expect(result.columns.map((column) => column.label)).toEqual(["Mã nhân viên", "Họ và tên", "Tháng", "Phòng ban", "Vị trí", "Nghỉ phép năm", "Nghỉ ốm"]);
+    expect(result.columns.map((column) => column.label)).toEqual(["Mã nhân viên", "Họ và tên", "Tháng", "Phòng ban", "Vị trí", "Nghỉ ốm", "Nghỉ phép năm"]);
     expect(result.rows).toHaveLength(1);
     expect(result.rows[0].cells).toMatchObject({ code: "NV01", month: 12, "type:annual": 1.5, "type:sick": 1 });
+  });
+
+  it("keeps retired leave categories and blank codes only for approved days in scope",()=>{
+    const days=[{date:"2026-12-03",units:0.5}];
+    const result=leaveReport(people,[
+      {employeeId:"a",leaveType:"old",leaveTypeName:"Đã ngừng",days},
+      {employeeId:"a",leaveType:"old",days},
+      {employeeId:"a",leaveType:"",days},
+      {employeeId:"zz",leaveType:"private",days},
+      {employeeId:"a",leaveType:"other",days:[{date:"2026-11-30",units:1}]}
+    ],[{code:"annual",name:"Phép năm"}],"2026-12-01","2026-12-16");
+    expect(result.columns.slice(5).map(c=>c.label)).toEqual(["","Đã ngừng","Phép năm"]);
+    expect(result.rows[0].cells).toMatchObject({"type:old":1,"type:":0.5});
   });
 
   it("reports absence hours per kind and skips people without any", () => {

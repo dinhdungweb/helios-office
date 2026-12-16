@@ -8,6 +8,7 @@ import { createDeviceAction, updateDeviceAction, type DevicePayload } from "@/li
 import type { AttendanceDeviceRecord } from "@/lib/attendance-device-api";
 import { MACHINE_TYPES, PUNCH_MODES } from "@/lib/attendance-device-format";
 import { MachineSelect } from "./attendance-machine-select";
+import { AttendanceValidation } from "./attendance-validation";
 import styles from "./attendance-machines.module.css";
 
 type EditorProps = { device?: AttendanceDeviceRecord; workplaces?: Array<{ id: string; name: string }>; modal?: boolean; onClose?: () => void; onDone?: () => void };
@@ -24,20 +25,35 @@ export function AttendanceDeviceEditor({ device, modal = false, onClose, onDone 
   const [busy, setBusy] = useState(false); const [error, setError] = useState("");
   const change = <K extends keyof DevicePayload>(key: K, value: DevicePayload[K]) => setForm(prev => ({ ...prev, [key]: value }));
   const providerFields = PROVIDER_FIELDS[form.machineType ?? ""];
+  const [attempted,setAttempted]=useState(false);
+  const [notice,setNotice]=useState<string[]>([]);
+  const requiredFields: [string,unknown][]=[
+    ["Loại máy",form.machineType],["Tải từ ngày",form.syncFromDate],["Mã máy",form.deviceId?.trim()],
+    ["Tên địa điểm",form.locationName?.trim()],["Mã địa điểm",form.storeCode.trim()],["Cho phép",form.allowedPunches],
+  ];
+  if(providerFields){
+    for(const f of providerFields){
+      const stored=device?.machineType===form.machineType && device?.connector?.configuredSecrets.includes(f.key);
+      requiredFields.push([f.label,stored||form.connector?.[f.key]?.trim()]);
+    }
+    requiredFields.push(["Thời gian quét lại",form.scanInterval],["Số lượng bản ghi",form.scanPageSize]);
+  }
+  const missing=requiredFields.filter(([,value])=>!value).map(([label])=>label);
+  const feedback=(label:string)=>attempted&&missing.includes(label)?<small className={styles.invalid}>{label} chưa nhập</small>:null;
   const submit = async (event: FormEvent) => {
     event.preventDefault(); setError("");
-    if (!form.machineType || !form.storeCode.trim() || !form.deviceId?.trim() || !form.syncFromDate || !form.allowedPunches) { setError("Nhập đầy đủ các trường bắt buộc."); return; }
-    if (providerFields && (!form.scanInterval || !form.scanPageSize)) { setError("Nhập thời gian quét lại và số lượng bản ghi."); return; }
-    if (providerFields?.some(f => !form.connector?.[f.key]?.trim() && !(device?.machineType === form.machineType && device?.connector?.configuredSecrets.includes(f.key)))) { setError("Nhập đầy đủ thông tin kết nối máy chấm công."); return; }
+    setAttempted(true);
+    if(missing.length){setNotice(missing.map(label=>label+" chưa nhập"));return;}
     setBusy(true);
     const payload = { ...form, connector: providerFields ? form.connector : undefined, scanInterval: providerFields ? form.scanInterval : undefined, scanPageSize: providerFields ? form.scanPageSize : undefined };
     const result = device ? await updateDeviceAction(device.id, payload) : await createDeviceAction(payload);
     setBusy(false);
-    if (!result.ok) { setError(result.error); return; }
+    if (!result.ok) { setError(result.error); setNotice([result.error]); return; }
     if (onDone) onDone(); else { router.push("/user/attendance/devices"); router.refresh(); }
   };
-  const input = (key: "deviceId" | "storeCode" | "locationName" | "ipAddress", title: string, required = false, maxLength = 160) => <label className={`${styles.field} ${key === "ipAddress" ? styles.placeholderField : ""}`}><span>{title}{required ? <b> *</b> : null}</span><input aria-label={title} placeholder={key === "ipAddress" ? "192.168.0.1" : title} required={required} maxLength={maxLength} value={form[key] ?? ""} disabled={busy} onChange={e => change(key, e.target.value)} /></label>;
-  return <form className={`${styles.editor} ${modal ? styles.modalEditor : styles.pageEditor}`} onSubmit={submit} autoComplete="off">
+  const input = (key: "deviceId" | "storeCode" | "locationName" | "ipAddress", title: string, required = false, maxLength = 160) => <label className={`${styles.field} ${key === "ipAddress" ? styles.placeholderField : ""}`}><span>{title}{required ? <b> *</b> : null}</span><input aria-label={title} placeholder={key === "ipAddress" ? "192.168.0.1" : title} required={required||key==="locationName"} aria-invalid={attempted&&missing.includes(title)} maxLength={maxLength} value={form[key] ?? ""} disabled={busy} onChange={e => change(key, e.target.value)} />{feedback(title)}</label>;
+  return <form className={`${styles.editor} ${modal ? styles.modalEditor : styles.pageEditor}`} noValidate onSubmit={submit} autoComplete="off">
+    {notice.length>0&&<AttendanceValidation messages={notice} onDismiss={()=>setNotice([])}/>}
     <div className={styles.formFields}>
       <div className={styles.field}><span>Loại máy <b>*</b></span><MachineSelect label="Loại máy" value={form.machineType} options={MACHINE_TYPES} required disabled={busy} onChange={value => setForm(prev => ({ ...prev, machineType:value, scanPageSize:["sunbeam","dahahi"].includes(value) ? 100 : 300, connector: value === device?.machineType ? {clientId:device?.connector?.clientId ?? "",apiUrl:device?.connector?.apiUrl ?? "",domain:device?.connector?.domain ?? "",username:device?.connector?.username ?? ""} : {} }))} /></div>
       <FormSwitch label="Hoạt động" checked={form.status === "active"} onChange={e => change("status", e.target.checked ? "active" : "inactive")} disabled={busy} />
@@ -46,9 +62,9 @@ export function AttendanceDeviceEditor({ device, modal = false, onClose, onDone 
       {providerFields ? <div className={styles.providerFields}>{providerFields.map(f => {
         const stored = device?.machineType === form.machineType && device?.connector?.configuredSecrets.includes(f.key);
         const value = form.connector?.[f.key] ?? "";
-        return <label className={`${styles.field} ${stored && !value ? styles.configuredField : ""} ${f.placeholder ? styles.placeholderField : ""}`} key={f.key}><span>{f.label}<b> *</b></span><input aria-label={f.label} type={f.password ? "password" : "text"} autoComplete={f.password ? "new-password" : "off"} placeholder={stored ? "••••••••" : f.placeholder ?? f.label} required={!stored} maxLength={f.key === "token" ? 4000 : 2000} disabled={busy} value={value} onChange={e => change("connector", {...form.connector,[f.key]:e.target.value})} /></label>;
+        return <label className={`${styles.field} ${stored && !value ? styles.configuredField : ""} ${f.placeholder ? styles.placeholderField : ""}`} key={f.key}><span>{f.label}<b> *</b></span><input aria-label={f.label} type={f.password ? "password" : "text"} autoComplete={f.password ? "new-password" : "off"} placeholder={stored ? "••••••••" : f.placeholder ?? f.label} aria-invalid={attempted&&missing.includes(f.label)} required={!stored} maxLength={f.key === "token" ? 4000 : 2000} disabled={busy} value={value} onChange={e => change("connector", {...form.connector,[f.key]:e.target.value})} />{feedback(f.label)}</label>;
       })}</div> : input("ipAddress", "IP/Domain máy chấm công", false, 255)}
-      <div className={styles.pair}>{input("deviceId", "Mã máy", true, 100)}<div className={styles.field}><span>Tải từ ngày <b>*</b></span><FormDatePicker floating ariaLabel="Tải từ ngày" placeholder="Tải từ ngày" required value={form.syncFromDate} onValueChange={value => change("syncFromDate", value)} disabled={busy} /></div></div>
+      <div className={styles.pair}>{input("deviceId", "Mã máy", true, 100)}<div className={styles.field}><span>Tải từ ngày <b>*</b></span><FormDatePicker floating ariaLabel="Tải từ ngày" placeholder="Tải từ ngày" required value={form.syncFromDate} onValueChange={value => change("syncFromDate", value)} disabled={busy} />{feedback("Tải từ ngày")}</div></div>
       {providerFields ? <div className={styles.pollPair}><div className={styles.field}><span>Thời gian quét lại (phút) <b>*</b></span><MachineSelect label="Thời gian quét lại (phút)" value={String(form.scanInterval ?? "")} options={[10,15,20].map(n=>({value:String(n),label:String(n)}))} onChange={value=>change("scanInterval",value ? Number(value) : undefined)} required disabled={busy} /></div><div className={styles.field}><span>Số lượng bản ghi quét trên 1 trang <b>*</b></span><MachineSelect label="Số lượng bản ghi quét trên 1 trang" value={String(form.scanPageSize ?? "")} options={(["sunbeam","dahahi"].includes(form.machineType ?? "") ? [20,40,60,80,100] : [300,400,500]).map(n=>({value:String(n),label:`${n} bản ghi`}))} onChange={value=>change("scanPageSize",value ? Number(value) : undefined)} required disabled={busy} /></div></div> : null}
       {error ? <p className={styles.error} role="alert">{error}</p> : null}
     </div>

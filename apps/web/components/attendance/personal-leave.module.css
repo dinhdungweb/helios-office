@@ -1,0 +1,246 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 60px);
+  min-width: 0;
+  font-size: 14px;
+  color: var(--color-text-primary);
+}
+.toolbar,
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 0 16px;
+  min-height: 50px;
+  background: var(--color-surface-muted);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+.toolbar span {
+  margin-right: auto;
+}
+.toolbar button,
+.tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  color: var(--color-text-secondary);
+  padding: 0;
+  white-space: nowrap;
+}
+.toolbar button {
+  font-size: 12px;
+}
+.tabs button {
+  height: 50px;
+  margin-bottom: -1px;
+  font-weight: 600;
+  border-bottom: 2px solid transparent;
+}
+.tabs button[aria-pressed="true"],
+.toolbar button:hover,
+.card a {
+  color: var(--color-accent-primary);
+  border-bottom-color: currentColor;
+  text-decoration: none;
+}
+.content {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.card,
+.history {
+  background: var(--color-surface-muted);
+  border-radius: var(--radius-sm);
+  flex-shrink: 0;
+}
+.card h2 {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  padding: 16px;
+  margin: 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+.card dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  row-gap: 24px;
+  padding: 16px;
+  margin: 0;
+}
+.card dt {
+  color: var(--color-text-secondary);
+  line-height: 21px;
+}
+.card dd {
+  margin: 8px 0 0;
+  line-height: 21px;
+  overflow-wrap: anywhere;
+}
+.active {
+  display: inline-block;
+  padding: 2px 12px;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+.grid,
+.monthly,
+.history {
+  overflow: auto;
+}
+.monthly {
+  margin: 16px;
+}
+.content table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: center;
+  min-width: 1450px;
+  white-space: nowrap;
+}
+.content th,
+.content td {
+  height: 38px;
+  border: 1px solid var(--color-border-subtle);
+  padding: 6px 9px;
+  font-weight: 400;
+}
+.content th {
+  font-size: 12px;
+  font-weight: 500;
+  height: 35px;
+  color: var(--color-text-secondary);
+}
+.content .card thead tr:first-child th {
+  height: 38px;
+}
+.card tbody td {
+  height: 59px;
+}
+.card small {
+  display: block;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+.history table {
+  min-width: 850px;
+  table-layout: fixed;
+}
+.history th,
+.history td {
+  border-width: 0 0 1px;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.history th:first-child,
+.history td:first-child {
+  width: 7%;
+  text-align: center;
+}
+.history th:nth-child(2),
+.history th:nth-child(5) {
+  width: 16%;
+}
+.history th:nth-child(3) {
+  width: 13%;
+}
+.credit {
+  color: var(--color-success);
+}
+.debit,
+.inputs sup,
+.inputs p {
+  color: var(--color-danger);
+}
+.calculate:global(.account-dialog) {
+  width: min(582px, calc(100vw - 24px));
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+}
+.calculate > :global(.account-dialog-header) {
+  box-sizing: border-box;
+  height: 49px;
+  padding: 0 12px 0 16px;
+}
+.calculate > :global(.account-dialog-header) h2 {
+  font-size: 14px;
+  font-weight: 600;
+}
+.calculate > :global(.account-dialog-header) button {
+  color: var(--color-accent-primary);
+}
+.inputs {
+  padding: 20px 16px 16px;
+  display: grid;
+  gap: 20px;
+}
+.inputs > label,
+.inputs > div {
+  position: relative;
+}
+.inputs > label span,
+.inputs > div > label {
+  position: absolute;
+  top: -7px;
+  left: 8px;
+  z-index: 1;
+  font-size: 12px;
+  line-height: 14px;
+  background: var(--color-surface-muted);
+  padding: 0 4px;
+  color: var(--color-text-secondary);
+}
+.inputs > div > label:after {
+  content: " *";
+  color: var(--color-danger);
+}
+.inputs input:disabled {
+  display: block;
+  width: 100%;
+  height: 48px;
+  padding: 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-xs);
+  background: var(--color-surface-strong);
+  font-size: 14px;
+  color: var(--color-text-secondary);
+}
+.calculate footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 8px;
+  border-top: 1px solid var(--color-border-subtle);
+}
+.calculate footer button {
+  font-size: 12px;
+  padding: 0 16px;
+  border-radius: var(--radius-xs);
+}
+@media (max-width: 700px) {
+  .card dl {
+    grid-template-columns: 1fr;
+  }
+  .toolbar {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-block: 8px;
+  }
+  .content {
+    padding: 10px;
+  }
+}

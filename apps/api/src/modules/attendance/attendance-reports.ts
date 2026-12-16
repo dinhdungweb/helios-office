@@ -49,10 +49,11 @@ export function amount(value: number): number | null {
 const inRange = (date: string, from: string, to: string) => date >= from && date <= to;
 
 // Leave: one row per person and month, one column per leave type, approved days inside the range.
-export type LeaveSource = { employeeId: string; leaveType: string; days: Array<{ date: string; units: number }> };
+export type LeaveSource = { employeeId: string; leaveType: string; leaveTypeName?:string; days: Array<{ date: string; units: number }> };
 export function leaveReport(people: ReportPerson[], requests: LeaveSource[], types: Array<{ code: string; name: string }>, from: string, to: string) {
   const byPerson = new Map(people.map((person) => [person.id, person]));
   const totals = new Map<string, { person: ReportPerson; month: string; values: Map<string, number> }>();
+  const names=new Map(types.map(t=>[t.code,t.name]));
   for (const request of requests) {
     const person = byPerson.get(request.employeeId);
     if (!person) continue;
@@ -61,17 +62,20 @@ export function leaveReport(people: ReportPerson[], requests: LeaveSource[], typ
       const month = day.date.slice(0, 7);
       const key = `${person.id}:${month}`;
       const entry = totals.get(key) ?? { person, month, values: new Map<string, number>() };
+      // Retired codes must survive in historical reports, only for scoped, in-period days.
+      if(!names.has(request.leaveType))names.set(request.leaveType,request.leaveTypeName||request.leaveType);
       entry.values.set(request.leaveType, (entry.values.get(request.leaveType) ?? 0) + day.units);
       totals.set(key, entry);
     }
   }
+  const categories=Array.from(names,([code,name])=>({code,name})).sort((a,b)=>a.name.localeCompare(b.name,"vi")||a.code.localeCompare(b.code));
   const columns: ReportColumn[] = [...PERSON_COLUMNS.slice(0, 2), { key: "month", label: "Tháng", align: "center" }, ...PERSON_COLUMNS.slice(2),
-    ...types.map((type) => ({ key: `type:${type.code}`, label: type.name, align: "center" as const }))];
+    ...categories.map((type) => ({ key: `type:${type.code}`, label: type.name, align: "center" as const }))];
   const rows: ReportRow[] = [...totals.values()]
     .sort((a, b) => a.person.code.localeCompare(b.person.code) || a.month.localeCompare(b.month))
     .map(({ person, month, values }) => ({
       id: `${person.id}:${month}`,
-      cells: { ...personCells(person), month: Number(month.slice(5)), ...Object.fromEntries(types.map((type) => [`type:${type.code}`, amount(values.get(type.code) ?? 0)])) }
+      cells: { ...personCells(person), month: Number(month.slice(5)), ...Object.fromEntries(categories.map((type) => [`type:${type.code}`, amount(values.get(type.code) ?? 0)])) }
     }));
   return { columns, rows };
 }

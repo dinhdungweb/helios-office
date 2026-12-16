@@ -1,3 +1,4 @@
+import { leavePayloadOf } from "../leave/leave-request.handler";
 import { reportOvertimeIndex } from "./attendance-report-overtime";
 import {AttendanceTemplateService} from "./attendance-template.service";
 import {currentViewerGroups} from "./attendance-template-viewer-groups";
@@ -171,12 +172,16 @@ export class AttendanceReportsService {
           this.approved("leave", ids, from, to),
           this.prisma.leaveType.findMany({ where: { status: "active" }, select: { code: true, name: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] })
         ]);
-        return leaveReport(people, requests.map((request) => ({
-          employeeId: request.requesterId,
-          leaveType: request.subType ?? "",
-          days: ((request.payload as { days?: Array<{ date?: string; units?: number }> } | null)?.days ?? [])
-            .filter((day): day is { date: string; units: number } => typeof day.date === "string" && typeof day.units === "number")
-        })), types, from, to);
+        const sources=requests.map(request=>{
+          const payload=leavePayloadOf(request);
+          return {
+            employeeId:request.requesterId,
+            leaveType:request.subType?.trim()||payload.leaveTypeCode.trim(),
+            leaveTypeName:payload.leaveTypeName.trim(),
+            days:payload.days.filter(day=>typeof day.date==="string"&&Number.isFinite(day.units)),
+          };
+        });
+        return leaveReport(people,sources,types,from,to);
       }
       case "absence": {
         const [requests, reasons, targets] = await Promise.all([
