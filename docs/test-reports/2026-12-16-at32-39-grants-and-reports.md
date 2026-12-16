@@ -25,9 +25,13 @@ Cấp mới làm hết hạn phần chưa dùng của lần cấp trước. Các
 
 [Mẫu thử 586](https://trial.1office.vn/apps/timekeep-attendance-template/view?ID=586) chỉ có QA_AT27_DEPT_560. Tạm kích hoạt, đổi OVERTIMES!CAL_WORKHOUR từ `=WORKHOUR*2` thành `=WORKHOUR*SUMIFS(DATES!CAL_MEALDAY,DATES!DATE,DATE)`. Cột ngày có giá trị 3, cột cùng tên ở bảng ca và làm thêm có giá trị 1. Sau tính lại, đối chiếu 11 dòng với dịch vụ QA. Tháng 12 tăng từ 84 lên 126 giờ, thực tế 126, tổng làm thêm năm từ 288 lên 330, giờ làm việc 338. Tổng công ăn theo ngày 93, theo làm thêm 12, riêng 10/12 có hai suất. Đã trả công thức về nhân hai, tính lại, xác nhận 84 và 288, trả mẫu về Không hoạt động.
 
-* Công ăn ở x = 86, y = 172,5. Năm cột đầu 54, 153, 182, 227, 198 px. Tính độ rộng theo nội dung trên trang và dùng chung cho điểm ghim. Dữ liệu bảng công ăn QA lấy từ kết quả đã tính của dịch vụ Helios. Lần này không xuất lại ba tệp công ăn đã kiểm ở lần trước.
+* Công ăn ở x = 86, y = 172,5. Năm cột đầu 54, 153, 182, 227, 198 px. Tính độ rộng theo nội dung trên trang và dùng chung cho điểm ghim. Dữ liệu bảng công ăn QA lấy từ kết quả đã tính của dịch vụ Helios. Xuất lại ba tệp QA theo đúng công thức SUMIFS của bộ Trial lúc 17h30, khớp nội dung và kiểu 333 ô cùng 111 chiều rộng. Bộ dùng hằng số 3 khác bộ SUMIFS ở 17 ô ngày, 5 ô ca, 5 ô làm thêm. Không trộn hai bộ khi so sánh. Khi cuộn hết 579 px đã sửa chữ STT bị cắt và xác nhận bốn cột ghim thẳng hàng, không có ô bị tràn trên mẫu 586.
 * [Tổng giờ làm thêm](https://trial.1office.vn/timekeep-report-report/overtimeall) có nhóm tháng rộng 772 px, tiêu đề 35 và 89 px. Số 0 của nhóm hiển thị hai dấu gạch, trong Excel vẫn là số. So sánh 380 ô của 4 hàng, 95 chiều rộng, vùng gộp, phông chữ, căn lề, xuống dòng và viền trái, dưới bằng ExcelJS. Không thấy sai khác ở các thuộc tính đã so sánh trên mẫu này.
 * Công thức lưu cho báo cáo hỗ trợ SUMIFS và AVERAGEIFS theo đúng một điều kiện ngày hiện tại trên DATES, với hằng số và biểu thức số phụ thuộc ngày. Các nguồn phức tạp hơn như dữ liệu nhiều ca hoặc nhiều điều kiện chưa được xác minh, dùng cơ chế dự phòng của báo cáo. Ảnh hưởng tới lần tính mới, không tự tính lại kỳ cũ.
+
+## Kiểm tra bổ sung trên Chrome
+
+Danh sách Trial và QA cùng vị trí 86 × 122 px tính từ góc trên bên trái, cột 50, 880 và 904 px. Mở lại cả 10 liên kết trong mỗi danh sách. Khớp thứ tự, tiêu đề trang, kỳ mặc định và nút Export, không tràn ngang tài liệu. Chiều cao hàng thay đổi theo người xem. Kỳ 01–16/12, QA thiếu dữ liệu đơn nghỉ và đơn vắng, Trial không có dòng đi muộn, về sớm và tổng hợp. Các bảng này chưa có cùng tập dữ liệu để so khớp từng dòng.
 
 ## Kiểm thử
 

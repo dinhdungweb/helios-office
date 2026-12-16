@@ -44,7 +44,7 @@
   padding-inline:16px; width:var(--cell-width); max-width:var(--cell-width); min-width:var(--cell-width);
   overflow:hidden; text-overflow:ellipsis;
 }
-.mealTable :is(thead tr:first-child, tbody tr) > :nth-child(1) { --cell-width:54px; left:0; text-align:center; }
+.mealTable :is(thead tr:first-child, tbody tr) > :nth-child(1) { --cell-width:54px; left:0; padding-inline:10px; text-align:center; }
 .mealTable :is(thead tr:first-child, tbody tr) > :nth-child(2) { --cell-width:var(--measured-code,151px); left:54px; }
 .mealTable :is(thead tr:first-child, tbody tr) > :nth-child(3) { --cell-width:var(--measured-name,185px); left:calc(54px + var(--measured-code,151px)); }
 .mealTable :is(thead tr:first-child, tbody tr) > :nth-child(4) { --cell-width:var(--measured-dept,348px); left:calc(54px + var(--measured-code,151px) + var(--measured-name,185px)); }
