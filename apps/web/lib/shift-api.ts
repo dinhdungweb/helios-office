@@ -31,9 +31,17 @@ async function requestJson<T>(path: string) {
   return response.json() as Promise<T>;
 }
 
+export type ShiftBatch = {
+  job:string;actor:string|null;started:string;finished:string;success:number;total:number;
+  fields?:number[];columns?:string[];rows?:Array<{cells:string[];error?:string;id?:string}>;
+};
+export async function getShiftBatches(job?:string) {
+  return requestJson<{labels:string[];batches:ShiftBatch[]}>("/shifts/import-history"+(job?"?job="+encodeURIComponent(job):""));
+}
+
 export async function getShiftSettingsData(): Promise<ShiftSettingsData> {
   try {
-    const [shifts, policy, departments, positions, locations, levels] = await Promise.all([
+    const [shifts, policy, departments, positions, locations, levels, jobTitles] = await Promise.all([
       requestJson<ShiftRecord[]>("/shifts?includeArchived=true"),
       requestJson<AttendancePolicy>("/attendance-policy"),
       // For "who a detected shift applies to" (AT-29); the page still works without them.
@@ -41,7 +49,8 @@ export async function getShiftSettingsData(): Promise<ShiftSettingsData> {
       requestJson<Array<{ id: string; name: string; status?: string }>>("/job-positions").catch(() => []),
       // The shift's check-in places; only managers of attendance settings can read them.
       requestJson<Array<{ id: string; name: string; type: "gps" | "wifi" | "ip"; status: string }>>("/attendance-locations").catch(() => []),
-      requestJson<Array<{ id: string; name: string; status?: string }>>("/job-levels?includeArchived=true").catch(() => [])
+      requestJson<Array<{ id: string; name: string; status?: string }>>("/job-levels?includeArchived=true").catch(() => []),
+      requestJson<Array<{ id: string; name: string; status?: string }>>("/job-titles").catch(() => [])
     ]);
     const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, "vi");
     return {
@@ -49,6 +58,7 @@ export async function getShiftSettingsData(): Promise<ShiftSettingsData> {
       shifts,
       policy,
       departments: departments.map(({ id, name }) => ({ id, name })).sort(byName),
+      jobTitles: jobTitles.filter(item=>item.status !== "archived").map(({id,name})=>({id,name})),
       levels: levels.filter(item=>item.status !== "archived").map(({id,name})=>({id,name})),
       positions: positions.filter((item) => item.status !== "archived").map(({ id, name }) => ({ id, name })).sort(byName),
       locations: locations

@@ -239,10 +239,23 @@ export class AttendanceReportsService {
 
   private async overtime(ids: string[], from: string, to: string): Promise<OvertimeSource[]> {
     const requests = await this.approved("overtime", ids, from, to);
-    return requests.map((request) => {
+    return requests.flatMap((request) => {
       const payload = overtimePayloadOf(request);
-      const ranges = payload.ranges?.length ? payload.ranges : [{ date: payload.date, fromTime: payload.fromTime, toTime: payload.toTime, minutes: payload.minutes, kind: payload.kind }];
-      return { employeeId: request.requesterId, compensatory: !!payload.compensatory, ranges: ranges.map((range) => ({ date: range.date, fromTime: range.fromTime, toTime: range.toTime, minutes: range.minutes, kind: range.kind })) };
+      // A single approval can mix paid and compensatory ranges and may
+      // require punches for only some of them. Preserve the row settings.
+      return (payload.ranges?.length ? payload.ranges : [payload]).map(range => {
+        const mode = range.compensationMode ?? payload.compensationMode;
+        return {
+          employeeId: request.requesterId,
+          compensatory: mode ? mode === "leave" : !!payload.compensatory,
+          ranges: [{
+            date: range.date, fromTime: range.fromTime, toTime: range.toTime,
+            minutes: range.minutes, kind: range.kind,
+            attendanceCloseRequested: range.attendanceCloseRequested ?? payload.attendanceCloseRequested,
+            workWindows: range.workWindows,
+          }],
+        };
+      });
     });
   }
 

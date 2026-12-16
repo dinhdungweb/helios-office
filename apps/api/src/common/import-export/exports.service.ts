@@ -78,10 +78,15 @@ export class ExportsService {
     return { where, titles };
   }
 
-  async recent(user: AuthenticatedUser, page: number, type?: string) {
+  async recent(user: AuthenticatedUser, page: number, type?: string, job?: string) {
     const limit = 100;
     if (!Number.isSafeInteger(page) || page < 1 || page > 1000000) throw new BadRequestException("Trang không hợp lệ.");
     const { where, titles } = this.recentScope(user);
+    if (job !== undefined) {
+      if (typeof job !== "string" || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(job))
+        throw new BadRequestException("Mã file export không hợp lệ.");
+      where.id = job;
+    }
     if (type !== undefined) {
       if (!titles.has(type)) throw new BadRequestException("Loại tệp không hợp lệ.");
       where.type = type;

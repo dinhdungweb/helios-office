@@ -9,7 +9,7 @@ import { getDeviceBoardData, type DeviceView } from "@/lib/attendance-device-api
 import { getDeviceAccess } from "@/lib/attendance-module";
 
 type DevicesPageProps = {
-  searchParams?: Promise<{ history?: string; edit?: string; view?: string; from?: string; to?: string; deviceId?: string; q?: string; status?: string; page?: string; kind?: string; sort?: string; order?: string; filter?: string }>;
+  searchParams?: Promise<{ history?: string; job?: string; edit?: string; view?: string; from?: string; to?: string; deviceId?: string; q?: string; status?: string; page?: string; kind?: string; sort?: string; order?: string; filter?: string }>;
 };
 
 // "Công → Máy chấm công" (AT-19/20/21): machines, sync errors and raw punches; each part shows
@@ -23,9 +23,9 @@ export default async function AttendanceDevicesPage({ searchParams }: DevicesPag
     const progress = params.history === "progress";
     return (
       <UserFrame activeModule="attendance" sidebarItem="devices"
-        title={progress ? "Danh sách file export (1 tuần gần nhất)" : "Lịch sử export Máy chấm công"}
+        title={progress ? "Danh sách file export (Chỉ giữ lại 1 tuần gần nhất)" : "Lịch sử export Máy chấm công"}
         moduleQuickCreateKeys={[]}>
-        <main className={styles.page}><MachineHistory key={params.history} progress={progress} /></main>
+        <main className={styles.page}><MachineHistory key={params.history + (params.job ?? "")} progress={progress} job={progress ? params.job : undefined} exportType={progress ? "attendance-devices" : undefined} /></main>
       </UserFrame>
     );
   }

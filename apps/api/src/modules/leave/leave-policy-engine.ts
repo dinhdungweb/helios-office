@@ -278,9 +278,11 @@ export function monthlyPolicyGrant(
   )
     firstMonth = monthAdd(firstMonth, 1);
   if (month < firstMonth) return zero;
-  let accrue = p.accrueFrom === "probation" ? person.start : eligible;
-  if (p.joinCutoff !== null && Number(accrue.slice(8)) >= p.joinCutoff)
-    accrue = `${monthAdd(accrue, 1)}-01`;
+  // The cutoff on the accrual date can remove only a backfilled month.
+  // It must never invalidate the current month's contract-start grant.
+  const accrue = p.accrueFrom === "probation"
+    ? (p.startSource === "first_contract" ? person.start : anchor)
+    : eligible;
   if (accrue > end) return zero;
   if (
     p.terminationCutoff !== null &&
@@ -342,7 +344,11 @@ export function monthlyPolicyGrant(
     if (!day && !forecast) return vestedOnly;
     grant = day?.date ?? end;
   }
-  if (month === firstMonth && eligible > grant) grant = eligible;
+  // A scheduled monthly payment can precede the contract date for an
+  // existing employee. Never anticipate a minimum service requirement.
+  if (month === firstMonth && eligible > grant &&
+      (p.minimumContractMonths > 0 || !p.contractTypes.length)) grant = eligible;
+  if (grant < person.start) grant = person.start;
   if (
     p.grantOnContractStart &&
     p.minimumContractMonths === 0 &&
@@ -350,18 +356,16 @@ export function monthlyPolicyGrant(
   )
     grant = contractAnchor;
   if (grant > asOf || (person.end && grant > person.end)) return vestedOnly;
-  const months = [month];
-  if (month === firstMonth && p.previousMonths !== "discard")
-    for (let m = accrue.slice(0, 7); m < month; m = monthAdd(m, 1)) {
-      if (m >= cycleStart(p, start, config).slice(0, 7)) months.unshift(m);
+  const included = [month];
+  if (month === firstMonth && p.previousMonths !== "discard") {
+    const first = accrue.slice(0, 7);
+    const skipFirst = p.previousMonths === "exclude_contract_month" &&
+      p.joinCutoff !== null && Number(accrue.slice(8)) >= p.joinCutoff;
+    const cycle = cycleStart(p, start, config).slice(0, 7);
+    for (let m = first < cycle ? cycle : first; m < month; m = monthAdd(m, 1)) {
+      if (m !== first || !skipFirst) included.push(m);
     }
-  const included = months.filter(
-    (m) =>
-      !(
-        p.previousMonths === "exclude_contract_month" &&
-        m === contractAnchor.slice(0, 7)
-      ),
-  );
+  }
   const annual = included.reduce((s, m) => s + monthlyDays(p, m), 0),
     seniority = p.monthlyMode === "first" ? vested : included.reduce(
       (sum, m) => sum + monthlyPortion(policySeniority(person, p, end), p, m),

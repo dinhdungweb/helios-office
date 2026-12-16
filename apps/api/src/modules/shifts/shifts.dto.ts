@@ -53,6 +53,21 @@ export class ShiftOvertimeSegmentDto {
   @ApiPropertyOptional({ nullable: true }) @IsOptional() @ValidateIf((_, value) => value !== null) @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(3) workUnits?: number | null;
 }
 
+export class ShiftImportLineDto {
+  @IsArray() @ArrayMaxSize(36) @IsString({each:true}) @MaxLength(1024,{each:true}) cells!: string[];
+}
+
+export class ShiftImportDto {
+  @IsOptional() @IsArray() @ArrayMaxSize(36) @ArrayUnique()
+  @IsString({each:true}) @Matches(/^(?:[A-Z]|[A-C][A-Z])$/,{each:true}) columns?: string[];
+
+  @IsArray() @ArrayMinSize(3) @ArrayMaxSize(36) @ArrayUnique()
+  @IsInt({each:true}) @Min(0,{each:true}) @Max(35,{each:true}) fields!: number[];
+
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100)
+  @ValidateNested({each:true}) @Type(()=>ShiftImportLineDto) rows!: ShiftImportLineDto[];
+}
+
 export class CreateShiftDto {
   @ApiProperty({ example: "HC" })
   @IsString()
@@ -229,6 +244,14 @@ export class CreateShiftDto {
   segments?: ShiftSegmentDto[] | null;
 
   // AT-30 "Cài đặt giữa ca".
+  @ApiPropertyOptional() @IsOptional() @IsArray() @ArrayMaxSize(500) @ArrayUnique()
+  @IsString({each:true}) @MaxLength(120,{each:true})
+  automationTargets?: string[];
+  @ApiPropertyOptional() @IsOptional() @IsIn(["none","shift","with_break"]) flexMode?: string;
+  @ApiPropertyOptional() @IsOptional() @IsInt() @Min(0) @Max(1439) flexBeforeMinutes?: number;
+  @ApiPropertyOptional() @IsOptional() @IsInt() @Min(0) @Max(1439) flexAfterMinutes?: number;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() flexAfterLeave?: boolean;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() autoOnHoliday?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() timeChangeLeave?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() midShiftPunchRequired?: boolean;
   @ApiPropertyOptional({ enum: MID_SHIFT_OVERTIME_MODES }) @IsOptional() @IsIn(MID_SHIFT_OVERTIME_MODES) midShiftOvertimeMode?: MidShiftOvertimeMode;

@@ -15,6 +15,9 @@ import { addDays, MINUTE, zonedInstant } from "./zoned-time";
 // the core of the unit tests.
 
 export type EngineShift = {
+  // Apply a per-day displacement after resolving the overnight date.
+  offsetMinutes?: number;
+  keepBreakClock?: boolean;
   id: string;
   type: ShiftType;
   startMinute: number;
@@ -244,7 +247,13 @@ export function scheduleFor(workDate: string, shift: EngineShift, policy: Pick<E
         }
       : null;
 
-  return { startDate, start, end: start + length * MINUTE, breakInterval };
+  const delta = (shift.offsetMinutes ?? 0) * MINUTE;
+  return {
+    startDate, start: start + delta, end: start + length * MINUTE + delta,
+    breakInterval: breakInterval && delta && !shift.keepBreakClock
+      ? { start: breakInterval.start + delta, end: breakInterval.end + delta }
+      : breakInterval
+  };
 }
 
 // Splits punches between consecutive scheduled days: each punch goes to the day whose collection

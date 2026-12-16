@@ -75,6 +75,61 @@ function run(overrides: Partial<EmployeeDaysInput>) {
 
 const byDate = (days: ReturnType<typeof run>) => new Map(days.map((day) => [day.workDate, day]));
 
+describe("AT-38 Trial sliding clocks",()=>{
+  const date="2026-10-19";
+  function check(times:string[], config:Partial<CalcShift>, extra:Partial<EmployeeDaysInput>={}) {
+    const hc={...shifts.get("hc")!,flexMode:"with_break",flexBeforeMinutes:30,flexAfterMinutes:30,...config};
+    return run({from:date,to:date,shifts:new Map([["hc",hc]]),punches:times.map(t=>vn(date,t)),...extra})[0];
+  }
+  it.each([["08:20","17:20"],["07:50","16:50"]])("moves both endpoints at %s",(start,end)=>{
+    const day=check([start,end],{});
+    expect(day.result).toMatchObject({workedMinutes:480,lateMinutes:0,earlyMinutes:0,status:"on_time"});
+    expect(day.punchCount).toBe(2);
+  });
+  it("moves the break only in the shift and break mode",()=>{
+    const pair=["08:20","12:10"];
+    expect(check(pair,{}).result?.workedMinutes).toBe(230);
+    expect(check(pair,{flexMode:"shift"}).result?.workedMinutes).toBe(220);
+  });
+  it("honours the allowed range and waits for the shifted checkout",()=>{
+    expect(check(["08:40","17:30"],{}).result?.lateMinutes).toBe(10);
+    const cfg={autoCheckoutPositionIds:["p"]};
+    const staff={positionId:"p",now:vn(date,"17:19").getTime()};
+    expect(check(["08:20"],cfg,staff).result?.flags).not.toContain("auto_checkout");
+    expect(check(["08:20"],cfg,{...staff,now:vn(date,"17:20").getTime()}).result?.workedMinutes).toBe(480);
+  });
+  it("anchors afternoon arrival at the end of the break only with the half-day option",()=>{
+    const leave=new Map([[date,{paidUnits:0.5,unpaidUnits:0,windows:[{start:vn(date,"08:00"),end:vn(date,"12:00")}]}]]);
+    expect(check(["13:20","17:20"],{flexAfterLeave:true},{leave}).result).toMatchObject({lateMinutes:0,workedMinutes:240});
+    expect(check(["13:20","17:20"],{flexAfterLeave:false},{leave}).result?.lateMinutes).toBe(20);
+  });
+  it("applies automation only to a matching audience and preserves independent assignments",()=>{
+    const hc={autoAttendance:true,automationTargets:["@department:QA","@level:executive"]};
+    expect(check([],hc,{departmentId:"other"}).result?.workedMinutes).toBe(0);
+    expect(check([],hc,{departmentId:"QA"}).result?.workedMinutes).toBe(480);
+    expect(check([],hc,{jobLevelId:"executive"}).result?.workedMinutes).toBe(480);
+    expect(check([],hc,{departmentId:"other",automaticAttendanceDates:new Set([date])}).result?.workedMinutes).toBe(480);
+    const scoped={...hc,autoAttendance:false,autoCheckoutPositionIds:["staff"]};
+    expect(check(["08:10"],scoped,{departmentId:"other",positionId:"staff"}).result?.checkOut).toBeNull();
+    expect(check(["08:10"],scoped,{departmentId:"QA",positionId:"staff"}).result?.checkOut).toEqual(vn(date,"17:10"));
+  });
+  it("keeps the overnight shift on its origin date after a sliding start",()=>{
+    const night={...shifts.get("night")!,flexMode:"with_break",flexAfterMinutes:30};
+    const day=run({from:date,to:date,shifts:new Map([["night",night]]),assignments:new Map([[date,"night"]]),
+      punches:[vn(date,"22:15"),vn("2026-10-20","06:15")]})[0];
+    expect(day.punchCount).toBe(2);
+    expect(day.result).toMatchObject({workedMinutes:480,lateMinutes:0,earlyMinutes:0});
+  });
+  it("does not generate raw holiday logs",()=>{
+    const holidays:EmployeeDaysInput["holidays"]=new Map([[date,{type:"company_off",paid:true}]]);
+    for (const state of [false,true]){
+      const day=check([],{autoAttendance:true,autoOnHoliday:state},{holidays});
+      expect(day.punchCount).toBe(0);
+      expect(day.result?.flags.includes("scheduled_auto_attendance")).toBe(state);
+    }
+  });
+});
+
 describe("AT-38 position checkout",()=>{
   const date="2026-10-19", arrival=vn(date,"08:10");
   const calculate=(changes:Partial<EmployeeDaysInput>={})=>run({

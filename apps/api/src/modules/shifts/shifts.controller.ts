@@ -5,7 +5,7 @@ import type { AuthenticatedUser } from "../auth/auth.types";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { PermissionGuard } from "../auth/permission.guard";
 import { RequireAnyPermission, RequirePermissions } from "../auth/permissions.decorator";
-import { CreateShiftDto, UpdateShiftDto } from "./shifts.dto";
+import { CreateShiftDto, ShiftImportDto, UpdateShiftDto } from "./shifts.dto";
 import { ShiftsService } from "./shifts.service";
 
 // Reading the catalogue needs any attendance permission; changing it needs timesheet management.
@@ -29,6 +29,18 @@ export class ShiftsController {
   @ApiOkResponse({ description: "Shift catalogue (AT-05); ?includeArchived=true for archived ones too." })
   findAll(@Query("includeArchived") includeArchived?: string) {
     return this.shifts.findAll(includeArchived === "true");
+  }
+
+  @Post("import")
+  @RequirePermissions(ATTENDANCE_SETUP_PERMISSION)
+  importShifts(@Body() body:ShiftImportDto, @CurrentUser() user:AuthenticatedUser) {
+    return this.shifts.importShifts(body,user);
+  }
+
+  @Get("import-history")
+  @RequirePermissions(ATTENDANCE_SETUP_PERMISSION)
+  importBatches(@Query("job") job:string|undefined, @CurrentUser() user:AuthenticatedUser) {
+    return this.shifts.importBatches(user,job);
   }
 
   @Post()

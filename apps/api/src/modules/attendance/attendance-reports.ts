@@ -103,7 +103,15 @@ export function absenceReport(people: ReportPerson[], requests: AbsenceSource[],
 }
 
 // Overtime requests: one row per approved overtime day, with the person's totals for the year.
-export type OvertimeSource = { employeeId: string; compensatory: boolean; ranges: Array<{ date: string; fromTime: string; toTime: string; minutes: number; kind: string }> };
+export type OvertimeSource = {
+  employeeId: string;
+  compensatory: boolean;
+  ranges: Array<{
+    date: string; fromTime: string; toTime: string; minutes: number; kind: string;
+    attendanceCloseRequested?: boolean;
+    workWindows?: Array<{ start: number; end: number }>;
+  }>;
+};
 export function overtimeRequestReport(people: ReportPerson[], requests: OvertimeSource[], from: string, to: string) {
   const byPerson = new Map(people.map((person) => [person.id, person]));
   const year = to.slice(0, 4);
@@ -338,10 +346,17 @@ export function overtimeActualReport(people: ReportPerson[], requests: OvertimeS
       const punch = punches.get(`${person.id}:${range.date}`);
       let actual: string | null = null;
       let minutes = 0;
-      if (punch?.checkIn != null && punch.checkOut != null) {
+      if (range.attendanceCloseRequested === false) {
+        // The approval already deducts any configured overtime breaks.
+        minutes = range.minutes;
+        if (minutes > 0) actual = `${range.fromTime} - ${range.toTime}`;
+      } else if (punch?.checkIn != null && punch.checkOut != null) {
         const inAt = Math.max(start, punch.checkIn);
         const outAt = Math.min(end, punch.checkOut);
-        if (outAt > inAt) { actual = `${label(inAt)} - ${label(outAt)}`; minutes = outAt - inAt; }
+        const windows = range.workWindows ?? [{ start, end }];
+        minutes = windows.reduce((sum, part) =>
+          sum + Math.max(0, Math.min(outAt, part.end) - Math.max(inAt, part.start)), 0);
+        if (minutes > 0) actual = `${label(inAt)} - ${label(outAt)}`;
       }
       lines.push({ person, date: range.date, window: `${range.fromTime} - ${range.toTime}`, actual, minutes });
     }

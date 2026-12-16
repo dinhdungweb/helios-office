@@ -57,6 +57,13 @@ export type CalcShift = Pick<
   | "applyPositionIds"
 > & {
   workUnits: number;
+  automationTargets?: string[];
+  flexMode?: string;
+  flexBeforeMinutes?: number;
+  flexAfterMinutes?: number;
+  flexAfterLeave?: boolean;
+  autoOnHoliday?: boolean;
+  timeChangeLeave?: boolean;
   autoAttendance?: boolean;
   autoCheckoutPositionIds?: string[];
   autoCheckoutLevelIds?: string[];
@@ -87,6 +94,7 @@ export type EmployeeDaysInput = {
   departmentId?: string | null;
   positionId?: string | null;
   jobLevelId?: string | null;
+  jobTitleId?: string | null;
   employment: { startDate: string | null; endDate: string | null };
   punches: Date[];
   // AT-51: the Vào / Ra label of a punch (by its time), from the punch classification or the machine type.
@@ -189,6 +197,36 @@ function shiftParts(shift: CalcShift): Pick<EngineShift, "parts" | "midShift"> {
   };
 }
 
+// Trial's sliding start is distinct from a flexible-hours quota. Assign punches
+// on the original schedule first, so sliding one day cannot take a neighbour's log.
+function slideSchedule(date: string, source: CalcShift, policy: EnginePolicy, first: Date | undefined, leave?: DayLeave) {
+  const base = engineShiftFor(source);
+  if (!first || source.type !== "fixed" || !["shift","with_break"].includes(source.flexMode ?? "") || readSegments(source.segments)) return base;
+  const schedule = scheduleFor(date, base, policy);
+  const gap = schedule.breakInterval;
+  const morning = leave?.windows.some(w => w.start.getTime() <= schedule.start && w.end.getTime() >= (gap?.start ?? (schedule.start + schedule.end) / 2));
+  if (morning && (!source.flexAfterLeave || !leave || leave.paidUnits + leave.unpaidUnits >= source.workUnits)) return base;
+  const anchor = morning ? gap?.end ?? (schedule.start + schedule.end) / 2 : schedule.start;
+  const offset = Math.trunc((first.getTime() - anchor) / 60000);
+  const offsetMinutes = Math.max(-(source.flexBeforeMinutes ?? 0), Math.min(source.flexAfterMinutes ?? 0, offset));
+  if (!offsetMinutes) return base;
+  const keepBreakClock = !morning && source.flexMode === "shift";
+  if (gap && keepBreakClock && (schedule.start + offsetMinutes * 60000 >= gap.start || schedule.end + offsetMinutes * 60000 <= gap.end)) return base;
+  const parts = base.parts?.map((part,index) => keepBreakClock
+    ? { ...part, ...(index === 0 ? {end:part.end-offsetMinutes} : {start:part.start-offsetMinutes}) }
+    : part);
+  return {...base, parts, offsetMinutes, keepBreakClock};
+}
+
+function inAutomationScope(shift: CalcShift, person: EmployeeDaysInput) {
+  const ids = shift.automationTargets;
+  return !ids?.length || ids.some(id =>
+    (person.departmentId && id === "@department:"+person.departmentId) ||
+    (person.positionId && id === "@position:"+person.positionId) ||
+    (person.jobTitleId && id === "@jobTitle:"+person.jobTitleId) ||
+    (person.jobLevelId && id === "@level:"+person.jobLevelId));
+}
+
 export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
   const { policy } = input;
   // Days either side are computed as context: punches near midnight, runs of shift days and
@@ -198,7 +236,7 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
 
   const detectable = [...input.shifts.values()].filter(
     (shift) =>
-      shift.autoDetect &&
+      shift.autoDetect && inAutomationScope(shift,input) &&
       (shift.applyDepartmentIds.length === 0 || (input.departmentId != null && shift.applyDepartmentIds.includes(input.departmentId))) &&
       (shift.applyPositionIds.length === 0 || (input.positionId != null && shift.applyPositionIds.includes(input.positionId)))
   );
@@ -227,7 +265,7 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
     }
     const selected = planned?.kind === "shifts" ? planned.shiftIds.flatMap(id => { const item = input.shifts.get(id); return item ? [item] : []; }) : shift ? [shift] : [];
     const totalUnits = selected.reduce((sum, item) => sum + item.workUnits, 0);
-    return (selected.length ? selected : [null]).map((item, index) => ({ date, key: `${date}:${index}`, holiday, shift: item, autoDetected, autoAttendance: Boolean(planned?.autoAttendance || (item && !offForHoliday && (item.autoAttendance || input.automaticAttendanceDates?.has(date)))), multiple: selected.length > 1, fraction: totalUnits && item ? item.workUnits / totalUnits : 1, first: index === 0, enginePolicy: enginePolicyFor(policy, item) }));
+    return (selected.length ? selected : [null]).map((item, index) => ({ date, key: `${date}:${index}`, holiday, shift: item, autoDetected, autoAttendance: Boolean(planned?.autoAttendance || (item && ((item.autoAttendance && inAutomationScope(item,input) && (!offForHoliday || item.autoOnHoliday)) || (!offForHoliday && input.automaticAttendanceDates?.has(date))))), multiple: selected.length > 1, fraction: totalUnits && item ? item.workUnits / totalUnits : 1, first: index === 0, enginePolicy: enginePolicyFor(policy, item) }));
   });
 
   const scheduled = plan
@@ -238,8 +276,8 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
         workDate: day.key,
         start: schedule.start,
         end: schedule.end,
-        windowBeforeMinutes: day.enginePolicy.punchWindowBeforeMinutes,
-        windowAfterMinutes: day.enginePolicy.punchWindowAfterMinutes
+        windowBeforeMinutes: Math.max(day.enginePolicy.punchWindowBeforeMinutes, day.shift?.flexBeforeMinutes ?? 0),
+        windowAfterMinutes: Math.max(day.enginePolicy.punchWindowAfterMinutes, day.shift?.flexAfterMinutes ?? 0)
       };
     });
   const assigned = assignPunches(scheduled, input.punches);
@@ -265,21 +303,38 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
     let recorded = day.shift ? assigned.get(day.key) ?? [] : free.get(day.date) ?? [];
     let rawRecorded = recorded;
     let autoCheckout = false;
+    let effective = day.shift ? engineShiftFor(day.shift) : null;
+    let leave = input.leave?.get(day.date);
     if (day.shift) {
-      const own = scheduleFor(day.date, engineShiftFor(day.shift), day.enginePolicy);
+      const original = scheduleFor(day.date, engineShiftFor(day.shift), day.enginePolicy);
       // A shared endpoint can be the checkout of one shift and the checkin of the next.
       const endpoints = plan.filter(other => other.date === day.date && other.key !== day.key && other.shift).flatMap(other => {
         const adjacent = scheduleFor(other.date, engineShiftFor(other.shift!), other.enginePolicy);
-        return adjacent.end === own.start ? [own.start] : adjacent.start === own.end ? [own.end] : [];
+        return adjacent.end === original.start ? [original.start] : adjacent.start === original.end ? [original.end] : [];
       });
       recorded = [...new Map([...recorded, ...input.punches.filter(p => endpoints.includes(p.getTime()))].map(p => [p.getTime(), p])).values()].sort((a,b) => a.getTime() - b.getTime());
       rawRecorded = recorded;
+      if (!automaticAttendance && !input.manual.has(day.date)) {
+        const first = [...recorded,...explained].sort((a,b)=>a.getTime()-b.getTime())[0];
+        if (first && input.punchDirections?.get(first.getTime()) !== "out") {
+          effective = slideSchedule(day.date,day.shift,day.enginePolicy,first,leave);
+          if (effective.offsetMinutes && leave && (day.shift.timeChangeLeave || day.shift.flexAfterLeave)) {
+            const delta = effective.offsetMinutes * 60000;
+            leave = {...leave,windows:leave.windows.map(w => {
+              const morning = w.start.getTime() <= original.start && w.end.getTime() >= (original.breakInterval?.start ?? (original.start + original.end) / 2);
+              return day.shift!.timeChangeLeave || (morning && day.shift!.flexAfterLeave)
+                ? {start:new Date(w.start.getTime()+delta),end:new Date(w.end.getTime()+delta)} : w;
+            })};
+          }
+        }
+      }
+      const own = scheduleFor(day.date,effective!,day.enginePolicy);
       if (automaticAttendance && own.end <= (input.now ?? Number.POSITIVE_INFINITY)) recorded = [new Date(own.start), new Date(own.end)];
       // A position rule supplies only a missing end. It never creates an
       // arrival, overrides real pairs or contributes to the raw punch count.
       const positions = day.shift.autoCheckoutPositionIds ?? [];
       const levels = day.shift.autoCheckoutLevelIds ?? [];
-      const checkoutApplies = (positions.length > 0 || levels.length > 0)
+      const checkoutApplies = inAutomationScope(day.shift,input) && (positions.length > 0 || levels.length > 0)
         && (!positions.length || (input.positionId != null && positions.includes(input.positionId)))
         && (!levels.length || (input.jobLevelId != null && levels.includes(input.jobLevelId)));
       if (!automaticAttendance && checkoutApplies
@@ -296,18 +351,18 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
     // A business trip is time out on company business covering (part of) the shift.
     const trips = day.shift ? input.businessTrips?.get(day.date) ?? [] : [];
     const tripWindows = trips.map((trip) => {
-      const schedule = scheduleFor(day.date, engineShiftFor(day.shift!), day.enginePolicy);
+      const schedule = scheduleFor(day.date, effective!, day.enginePolicy);
       return { start: trip.start ?? new Date(schedule.start), end: trip.end ?? new Date(schedule.end), counted: true, sourceKind:"mission" as const, ...(trip.sourceRequestId ? {sourceRequestId:trip.sourceRequestId} : {}), ...(trip.requiresPunches ? {requiresPunches:true} : {}) };
     });
     const input_ = {
       workDate: day.date,
-      shift: day.shift ? engineShiftFor(day.shift) : null,
+      shift: effective,
       holiday: day.holiday,
       punches,
       policy: day.enginePolicy,
       employment: input.employment,
       manual: day.multiple && input.manual.has(day.date) ? { ...input.manual.get(day.date), workUnits: undefined, status: undefined, overtimeMinutes: undefined, workedMinutes: undefined, lateMinutes: undefined, earlyMinutes: undefined } : input.manual.get(day.date) ?? null,
-      leave: input.leave?.get(day.date) ? { ...input.leave.get(day.date)!, paidUnits: input.leave.get(day.date)!.paidUnits * day.fraction, unpaidUnits: input.leave.get(day.date)!.unpaidUnits * day.fraction } : null,
+      leave: leave ? { ...leave, paidUnits: leave.paidUnits * day.fraction, unpaidUnits: leave.unpaidUnits * day.fraction } : null,
       absences: [...(input.absences?.get(day.date) ?? []), ...tripWindows],
       workRegime: input.workRegimes?.get(day.date),
       overtimeMinutes: day.first ? input.overtime?.get(day.date) ?? 0 : 0,
@@ -316,13 +371,14 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
     };
     const result = calculateDay(input_);
     if (result && automaticAttendance && day.shift && scheduleFor(day.date, engineShiftFor(day.shift), day.enginePolicy).end <= (input.now ?? Number.POSITIVE_INFINITY)) result.flags.push("scheduled_auto_attendance");
+    if (result && effective?.offsetMinutes) result.flags.push("flex_start");
     if (result && autoCheckout) result.flags.push("auto_checkout");
     if (result && day.autoDetected) result.flags.push("auto_shift");
     if (result && explained.length > 0) result.flags.push("explained");
     if (result && tripWindows.length > 0) result.flags.push("business_trip");
     // AT-51: time out inside the shift, from each Ra punch to the next Vào punch.
     const outsideMinutes = policy.outsidePunchGaps && day.shift && !automaticAttendance
-      ? outsidePunchMinutes(rawRecorded, input.punchDirections, scheduleFor(day.date, engineShiftFor(day.shift), day.enginePolicy))
+      ? outsidePunchMinutes(rawRecorded, input.punchDirections, scheduleFor(day.date, effective!, day.enginePolicy))
       : 0;
     return { ...day, input: input_, punches, actualPunchCount, result, outsideMinutes };
   });

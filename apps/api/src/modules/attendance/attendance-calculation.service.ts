@@ -191,6 +191,7 @@ export class AttendanceCalculationService {
           departmentId: employee.departmentId,
           positionId: employee.positionId,
           jobLevelId: employee.jobTitle?.levelId,
+          jobTitleId: employee.jobTitleId,
           employment: {
             startDate: localDate(employee.startDate.getTime(), timeZone),
             endDate: employee.endDate ? localDate(employee.endDate.getTime(), timeZone) : null

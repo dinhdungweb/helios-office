@@ -15,6 +15,7 @@ import {
   type LeavePolicyOptions,
   type PolicyOption,
 } from "@/lib/leave-policy-format";
+import { LeaveGrantExample } from "./leave-grant-example";
 import { PolicyAlert, PolicyTabMenu } from "./leave-policy-tabs";
 import styles from "./leave-policy.module.css";
 
@@ -598,7 +599,12 @@ export function LeavePolicyBoard({
               </Row>
               <Row
                 title="Ngày chốt để xác định tháng bắt đầu tính phép"
-                help="Hợp đồng đầu tiên thuộc loại được tính phép sẽ quyết định tháng bắt đầu có phép: Ký trước ngày chốt: được tính phép từ tháng ký hợp đồng. Ký từ ngày chốt trở đi: được tính phép từ tháng tiếp theo."
+                help={<>
+                  Hợp đồng đầu tiên thuộc loại được tính phép quyết định tháng bắt đầu có phép.<br />
+                  • Ký trước ngày chốt thì tính từ tháng ký hợp đồng.<br />
+                  • Ký từ ngày chốt trở đi thì tính từ tháng tiếp theo.<br />
+                  Các tháng từ ngày bắt đầu tính phép đến trước tháng có phép được xử lý theo lựa chọn phép bù bên cạnh. <LeaveGrantExample />
+                </>}
               >
                 {numeric(
                   "joinCutoff",

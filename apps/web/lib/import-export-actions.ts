@@ -148,9 +148,9 @@ export type DeviceExportEntry = {
   id:string; createdAt:string; finishedAt:string|null; status:ExportJobView["status"];
   title?:string; rowCount:number|null; createdBy:{displayName:string|null}
 };
-export async function getRecentExports(page: number, type?: string) {
+export async function getRecentExports(page: number, type?: string, job?: string) {
   return call<{ items: DeviceExportEntry[]; total: number; page: number; limit: number }>(
-    "GET", "/exports/recent?page=" + page + (type ? "&type=" + encodeURIComponent(type) : ""), undefined, "Không tải được danh sách file export."
+    "GET", "/exports/recent?page=" + page + (type ? "&type=" + encodeURIComponent(type) : "") + (job ? "&job=" + encodeURIComponent(job) : ""), undefined, "Không tải được danh sách file export."
   );
 }
 export async function removeExports(ids: string[]) {

@@ -461,3 +461,29 @@
 .plusRing {width:15px;height:15px;display:grid;place-items:center;border:1px solid var(--color-text-secondary);border-radius:50%;}
 .policyAlert {max-width:calc(100vw - 24px);width:582px;padding:0;}
 .policyAlert p {margin:0;padding:16px;line-height:21px;}
+.exampleLink {
+  color: var(--color-info, #3581ff);
+  font: inherit;
+  cursor: pointer;
+  border: 0;
+  padding: 0;
+  background: none;
+}
+.exampleLink:hover { text-decoration: underline; }
+dialog.exampleDialog { width: min(663px, 96vw); }
+.exampleBody {
+  max-height: calc(90dvh - 72px);
+  overflow: auto;
+  padding: 20px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.exampleBody ul { margin: 6px 0 16px; list-style: disc; padding-left: 20px; }
+.exampleBody p { margin: 14px 0; }
+.exampleBody table { width: 100%; border-collapse: collapse; }
+.exampleBody :is(th, td) {
+  border: 1px solid var(--color-border-subtle);
+  padding: 6px 8px;
+  text-align: left;
+}
+.exampleBody th { background: var(--color-surface-muted); }

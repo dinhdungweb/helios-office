@@ -152,6 +152,19 @@ describe("attendance reports (AT-39)", () => {
     expect(summaryReport(people, [both, day({ date: "2026-12-02", lateMinutes: 5 })]).rows[0].cells).toMatchObject({ lateFine: null, earlyFine: 0 });
   });
 
+  it("honors no-punch approval 544, preserves deductions, and intersects required punches with net windows", () => {
+    const date = "2026-12-10";
+    const range = {date, fromTime:"18:00", toTime:"23:00", minutes:300, kind:"weekday"};
+    const withBreak = {...range, minutes:270, workWindows:[{start:1080,end:1200},{start:1230,end:1380}]};
+    const data = overtimeActualReport(people, [
+      {employeeId:"a", compensatory:false, ranges:[{...range,attendanceCloseRequested:false}]},
+      {employeeId:"b", compensatory:true, ranges:[{...withBreak,attendanceCloseRequested:false}]},
+      {employeeId:"c", compensatory:false, ranges:[{...withBreak,attendanceCloseRequested:true}]},
+    ], new Map([["c:"+date,{checkIn:1140,checkOut:1320}]]), date, date);
+    expect(data.rows.map(r=>[r.cells.hours,r.cells.actual])).toEqual([
+      [5,"18:00 - 23:00"], [4.5,"18:00 - 23:00"], [2.5,"19:00 - 22:00"]
+    ]);
+  });
   it("measures overtime actually worked inside the approved window, past midnight included", () => {
     const punches = new Map([["a:2026-12-01", { checkIn: 17 * 60 + 50, checkOut: 19 * 60 }], ["b:2026-12-01", { checkIn: 22 * 60, checkOut: 25 * 60 }]]);
     const result = overtimeActualReport(people, [

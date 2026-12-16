@@ -40,6 +40,12 @@ export type ShiftRecord = {
   locationIds: string[];
   // AT-30: 1Office "Nhiều khoảng làm việc" (null = one span) and "Cài đặt giữa ca".
   segments?: ShiftSegment[] | null;
+  automationTargets?: string[];
+  flexMode?: "none" | "shift" | "with_break";
+  flexBeforeMinutes?: number;
+  flexAfterMinutes?: number;
+  flexAfterLeave?: boolean;
+  autoOnHoliday?: boolean;
   timeChangeLeave?: boolean;
   midShiftPunchRequired?: boolean;
   midShiftOvertimeMode?: MidShiftOvertimeMode;
@@ -135,6 +141,7 @@ export type ShiftSettingsData =
       policy: AttendancePolicy;
       departments: Array<{ id: string; name: string }>;
       positions: Array<{ id: string; name: string }>;
+      jobTitles?: Array<{ id: string; name: string }>;
       levels?: Array<{ id: string; name: string }>;
       locations: Array<{ id: string; name: string; kind: "gps" | "wifi" }>;
     }

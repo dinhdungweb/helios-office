@@ -1,3 +1,15 @@
+## 16/12/2026 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39
+
+[Đối chiếu Chrome, nghiệp vụ và Excel](test-reports/2026-12-16-at32-39-shifts.md). Bổ sung nhập ca và phạm vi tự động, tiến trình xuất theo từng tác vụ, ví dụ phép bù và cách tính từng dòng làm thêm. Cần migration 20261216141500_at38_shift_flex. Đã dọn ca thử QA38T1612. Giữ sáu mục partial, đặc biệt chưa áp hệ số nhân đôi làm thêm từ Trial khi chưa giải thích được số nguồn. Hậu kiểm production theo danh sách màn hình trong biên bản sau khi chuyển bản.
+
+## 16/12/2026 13h37 — Hậu kiểm bản fe061e0 trên production
+
+[So sánh sáu mục với Trial](test-reports/2026-12-16-at32-39-followup.md). Đã đẩy [fe061e0](https://github.com/dinhdungweb/helios-office/commit/fe061e0971231acf4fb1b1719a8b7dfc7860cf71) lên main, xác nhận HEAD từ xa. [GitHub Actions](https://github.com/dinhdungweb/helios-office/actions/runs/49734101366) bị khóa do thanh toán. Bản sạch qua 2.106 kiểm thử, 25 kiểm thử triển khai, kiểm tra kiểu, lint 87 cảnh báo, audit strict, build và Webpack. Lịch máy chủ độc lập. Lúc 13h35m56 quan sát HTTP 502, 13h36m26 HTTP 200 và mã web đổi từ 0S1GVJldtz3_EmnvhwDN6 sang dnQ4fVxWhgKfSSudgygOs. Kiểm chứng bằng giao diện, không đọc trực tiếp SHA máy chủ. Kiểm tra lại DB, Redis, worker đều hoạt động.
+
+Chrome HELIOSOFFICIAL sau chuyển bản mở đủ 24 URL đúng đường dẫn, không thấy lỗi tải, tràn tài liệu hay thay đổi bất thường số cột. Bảng máy production có 3 máy, không cuộn dọc, góc (86,173) rộng 1.834 px. Tab Loại khác và Hanet khớp toàn bộ chiều rộng Trial. Hanet không có bản ghi trên production. Xác nhận 32 nhãn ca, khung 1.000 px, bảng 4.962 px. Danh mục cấp bậc trống có hướng dẫn ngay khi bật checkout, vẫn chọn được vị trí. Đóng bằng Hủy bỏ. Kiểm tra danh sách 10 báo cáo và từng chi tiết, để lại danh sách trên Chrome. Không ghi dữ liệu nghiệp vụ production.
+
+Sáu mục còn partial. Xem các giới hạn trong biên bản, đặc biệt thiết bị thật, nghỉ không lương 30 ngày và đổi hợp đồng trên Trial, ứng phép theo phạm vi trùng, công ăn sau chốt, bốn trường chưa có dữ liệu ở danh mục ca, nhập danh mục và quy tắc đồng thời vị trí, cấp bậc. Trial có chênh lệch tổng giờ năm với báo cáo đơn theo ngày, giữ nguyên số phút Helios.
+
 ## 16/12/2026 13h20 — Hậu kiểm 1d92c7f và tinh chỉnh AT-32, AT-38
 
 [Biên bản Chrome và kết quả tính](test-reports/2026-12-16-at32-39-followup.md). Đã xác nhận production đổi bản và mở lại 24 URL sau đăng nhập, đối chiếu 32 nhãn ca, ba chế độ Công ăn và cuộn ngang. Bổ sung kích thước theo từng tab Máy chấm, hướng dẫn khi danh mục cấp bậc trống. Đã kiểm tra ba tab trên QA 11 máy với khung như production. Cần hậu kiểm hai màn hình sau lần đẩy tiếp theo. Các điểm chưa xác nhận về nghiệp vụ vẫn được ghi trong biên bản.

@@ -147,7 +147,7 @@ describe("AT-35 effective and scoped leave policies", () => {
       monthlyPolicyGrant(config, person(), "2026-01", "2026-01-31").annual,
     ).toBe(0);
   });
-  it("honors cutoff, discarded backfill and contract-start grants", () => {
+  it("honors cutoff, accumulated backfill and contract-start grants", () => {
     const staff = person({
       start: "2026-01-15",
       contracts: [
@@ -166,11 +166,11 @@ describe("AT-35 effective and scoped leave policies", () => {
     ).toBe(0);
     expect(
       monthlyPolicyGrant(config, staff, "2026-02", "2026-02-01").annual,
-    ).toBe(1);
+    ).toBe(2);
     config = setup({ grantOnContractStart: true }).config;
     expect(
       monthlyPolicyGrant(config, staff, "2026-01", "2026-01-15").annual,
-    ).toBe(0);
+    ).toBe(1);
     const official = person({
       start: "2026-01-01",
       contracts: [
@@ -195,6 +195,46 @@ describe("AT-35 effective and scoped leave policies", () => {
       monthlyPolicyGrant(config, official, "2026-03", "2026-03-15").annual,
     ).toBe(3);
   });
+  it.each([
+    ["05-21", "07-21", "accumulate", false, "08-07", 4],
+    ["05-21", "07-21", "exclude_contract_month", false, "08-07", 3],
+    ["05-15", "07-15", "exclude_contract_month", false, "08-07", 3],
+    ["05-10", "07-21", "exclude_contract_month", false, "08-07", 4],
+    ["05-21", "07-21", "discard", false, "08-07", 1],
+    ["08-10", "10-11", "exclude_contract_month", false, "10-07", 3],
+    ["08-10", "10-11", "exclude_contract_month", true, "10-11", 3],
+    ["08-17", "10-18", "exclude_contract_month", false, "10-31", 0],
+    ["08-17", "10-18", "exclude_contract_month", false, "11-07", 3],
+    ["08-17", "10-18", "exclude_contract_month", true, "10-18", 2],
+    ["08-17", "10-18", "exclude_contract_month", true, "11-07", 1],
+  ] as const)("Trial cutoff examples %s / %s %s immediate=%s at %s",
+    (start, signed, previousMonths, grantOnContractStart, day, expected) => {
+      const { config } = setup({ contractTypes: ["ct"], grantDay: "7", previousMonths, grantOnContractStart });
+      const staff = person({ start: "2026-" + start, contracts: [{ ...person().contracts[0], start: "2026-" + signed }] });
+      const date = "2026-" + day, month = date.slice(0, 7);
+      const result = monthlyPolicyGrant(config, staff, month, date);
+      expect(result.annual).toBe(expected);
+      if (expected) {
+        expect(result.date).toBe(date);
+        const before = new Date(Date.parse(date) - 86400000).toISOString().slice(0, 10);
+        expect(monthlyPolicyGrant(config, staff, month, before).annual).toBe(0);
+        const ledger = calculatePolicyYear(config, staff, 2026, date, empty, []);
+        expect(ledger.entries["grant:" + month + ":annual"]).toMatchObject({ amount: expected, date });
+      }
+    });
+  it.each([["2026-01-13", 1], ["2026-01-14", 0]] as const)(
+    "AT-34/35 counts the inclusive 30-day unpaid threshold across years through %s",
+    (to, expected) => {
+      const { config } = setup({ from: "2025-01", longUnpaidExcluded: true,
+        longUnpaidLeaveCutoff: null, longUnpaidReturnCutoff: null });
+      const staff = person({ start: "2025-01-01", leaves: [{
+        from: "2025-12-16", to, date: "2025-12-16", units: 1, code: "KL",
+        paid: false, deductsBalance: false, maternity: false,
+      }] });
+      expect(["2025-12", "2026-01", "2026-02"].map(month =>
+        monthlyPolicyGrant(config, staff, month, "2026-02-28").annual
+      )).toEqual([expected, expected, 1]);
+    });
   it("conserves fractional yearly totals and front-loads only the first cycle month", () => {
     let { config } = setup({ annualDays: 13 });
     expect(

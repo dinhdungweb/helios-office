@@ -101,6 +101,10 @@ function readOvertimeSegments(raw: string) {
 }
 
 // One form posts both create and edit; an empty shiftId means create.
+export async function importShiftBatch(fields:number[], rows:{cells:string[]}[], columns:string[]) {
+  return request<{job:string;total:number;success:number}>("/shifts/import","POST",{fields,rows,columns});
+}
+
 export async function saveShiftAction(_state: ShiftActionResult | null, formData: FormData): Promise<ShiftActionResult> {
   try {
     // AT-30: a multi-segment shift sends its segments; its start / end are the first and last times.
@@ -123,6 +127,11 @@ export async function saveShiftAction(_state: ShiftActionResult | null, formData
       requiredMinutes: type === "flexible" && requiredHours ? Math.round(Number(requiredHours) * 60) : null,
       workUnits: segments ? Math.round(segments.reduce((sum, item) => sum + item.workUnits, 0) * 100) / 100 : Number(text(formData, "workUnits") || "1"),
       segments,
+      flexMode: text(formData, "flexMode") || "none",
+      flexAfterMinutes: optionalTime(formData,"flexAfter","Linh hoạt sau giờ vào") ?? 0,
+      flexBeforeMinutes: optionalTime(formData,"flexBefore","Linh hoạt trước giờ vào") ?? 0,
+      flexAfterLeave: formData.get("flexAfterLeave") === "on",
+      autoOnHoliday: formData.get("autoOnHoliday") === "on",
       timeChangeLeave: formData.get("timeChangeLeave") === "on",
       midShiftPunchRequired: formData.get("midShiftPunchRequired") === "on",
       midShiftOvertimeMode: optionalChoice<MidShiftOvertimeMode>(formData, "midShiftOvertimeMode") ?? "reject",
@@ -140,6 +149,7 @@ export async function saveShiftAction(_state: ShiftActionResult | null, formData
       autoAttendance: formData.get("autoAttendance") === "on",
       autoCheckoutLevelIds: formData.getAll("autoCheckoutLevelIds").map(String),
       autoCheckoutPositionIds: formData.getAll("autoCheckoutPositionIds").map(String),
+      automationTargets: formData.getAll("automationTargets").map(String),
       autoDetect: formData.get("autoDetect") === "on",
       applyDepartmentIds: formData.getAll("applyDepartmentIds").map(String),
       applyPositionIds: formData.getAll("applyPositionIds").map(String),

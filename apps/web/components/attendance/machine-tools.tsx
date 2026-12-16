@@ -379,6 +379,10 @@ const automaticFields = [
 export function MachineExport({ params, selection, automatic = false, className }: {
   params: Record<string, string>; selection: boolean; automatic?: boolean; className?: string;
 }) {
+  const [job, setJob] = useState("");
+  const progressUrl = automatic
+    ? `/user/attendance/timesheet/automatic?history=1&job=${encodeURIComponent(job)}` as const
+    : `/user/attendance/devices?history=progress&job=${encodeURIComponent(job)}` as const;
   const columns = automatic ? automaticFields : machineColumns;
   const history = automatic ? "/user/attendance/timesheet/automatic?history=1" : historyUrl;
   const { ref, open, set } = usePopover();
@@ -404,7 +408,7 @@ export function MachineExport({ params, selection, automatic = false, className 
         ...params,
         ...(custom ? { fields: JSON.stringify(fields) } : {}),
       });
-      if (res.ok) change("started");
+      if (res.ok) { setJob(res.data.id); change("started"); }
       else warn(res.error);
     } catch {
       warn("Không thể tạo file Excel. Vui lòng thử lại.");
@@ -420,7 +424,7 @@ export function MachineExport({ params, selection, automatic = false, className 
   return (
     <div ref={ref} className={css.wrap}>
       <button type="button" className={className} disabled={busy} aria-expanded={open} onClick={() => set(!open)}>
-        <Export size={15} /> {automatic && selection ? "Export đã chọn" : "Export"}
+        <Export size={15} /> Export
       </button>
       {open && (
         <div className={css.menu} data-align={selection ? "left" : "right"}>
@@ -512,7 +516,7 @@ export function MachineExport({ params, selection, automatic = false, className 
             Quá trình xuất dữ liệu đang thực hiện. Bạn có thể tải file khi hoàn thành.
           </div>
           <footer className={styles.editorFooter}>
-            <Link href={automatic ? history : "/user/attendance/devices?history=progress"}>Xem tiến trình</Link>
+            <Link href={progressUrl}>Xem tiến trình</Link>
             <button className="secondary-button" type="button" onClick={close}>
               Thoát
             </button>
@@ -524,7 +528,7 @@ export function MachineExport({ params, selection, automatic = false, className 
   );
 }
 
-export function MachineHistory({ progress = false, exportType }: { progress?: boolean; exportType?: string }) {
+export function MachineHistory({ progress = false, exportType, job }: { progress?: boolean; exportType?: string; job?: string }) {
   const [rows, update] = useState<DeviceExportEntry[] | null>(null);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
@@ -569,7 +573,7 @@ export function MachineHistory({ progress = false, exportType }: { progress?: bo
     let timer: ReturnType<typeof setTimeout>;
     const refresh = async () => {
       try {
-        const res = progress ? await getRecentExports(page, exportType) : await getDeviceExportHistory();
+        const res = progress ? await getRecentExports(page, exportType, job) : await getDeviceExportHistory();
         if (gone) return;
         if (!res.ok) {
           warn(res.error);
@@ -596,7 +600,7 @@ export function MachineHistory({ progress = false, exportType }: { progress?: bo
       gone = true;
       clearTimeout(timer);
     };
-  }, [progress, page, revision, exportType]);
+  }, [progress, page, revision, exportType, job]);
   const remove = async () => {
     if (removing || !pending.length) return;
     setRemoving(true);
@@ -647,16 +651,16 @@ export function MachineHistory({ progress = false, exportType }: { progress?: bo
     : ["Bắt đầu", "Cập nhật", "Số bản ghi", "Trạng thái", "Tiến độ", "Người thực hiện"];
   return (
     <section className={styles.board}>
-      {(!progress || selected.length > 0 || total > limit) && <div className={styles.toolbar}>
+      {(!progress || selected.length > 0 || total > 0) && <div className={styles.toolbar}>
         {progress ? selected.length ? <>
           <button type="button" onClick={() => select([])} aria-label="Bỏ chọn"><X size={16}/></button>
           <span>Đã chọn {selected.length} bản ghi</span>
           <button type="button" onClick={() => confirmRemoval(selected)}><Trash size={16}/> Xóa</button>
-        </> : total > limit ? <>
+        </> : total > 0 ? <>
           <span>Hiển thị {(page - 1) * limit + 1} - {Math.min(page * limit, total)} / {total} bản ghi</span>
-          <span>Trang {page} / {Math.ceil(total / limit)}</span>
+          {total > limit && <><span>Trang {page} / {Math.ceil(total / limit)}</span>
           <button type="button" disabled={page === 1} onClick={() => changePage(page - 1)}>Trang trước</button>
-          <button type="button" disabled={page * limit >= total} onClick={() => changePage(page + 1)}>Trang sau</button>
+          <button type="button" disabled={page * limit >= total} onClick={() => changePage(page + 1)}>Trang sau</button></>}
         </> : null : rows?.length ? "Hiển thị 1 - " + rows.length + " / " + rows.length + " bản ghi" : null}
       </div>}
       {error && <p role="alert">{error}</p>}

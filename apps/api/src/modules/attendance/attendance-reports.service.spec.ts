@@ -4,7 +4,7 @@ const day = "2026-10-07";
 const period = { from: day, to: day };
 const user = { account: { adminRole: "system_admin" } } as Parameters<AttendanceReportsService["report"]>[0];
 
-function fixture() {
+function fixture(overtime?: {requesterId: string; payload: Record<string, unknown>}[]) {
   const employees = ["a", "b", "c"].map(id => ({
     id, code: id, fullName: id, departmentId: "sales", department: { id: "sales", name: "Sales" }
   }));
@@ -23,7 +23,7 @@ function fixture() {
         { date: day, reasonId: "old", reasonName: "Đã ngừng", minutes: 15 },
         { date: day, minutes: 45 }, { date: "2026-10-08", reasonId: "other", reasonName: "Khác kỳ", minutes: 60 }
       ] }}]
-      : employees.map(e => ({ requesterId: e.id, payload: { date: day, fromTime: "18:00", toTime: "19:00", minutes: 60 }}))
+      : overtime ?? employees.map(e => ({ requesterId: e.id, payload: { date: day, fromTime: "18:00", toTime: "19:00", minutes: 60 }}))
     },
     attendanceDay: { findMany: async () => [{ employeeId: "b", workDate: new Date(day),
       checkIn: new Date(day + "T10:00Z"), checkOut: new Date(day + "T11:30Z") }] }
@@ -40,6 +40,19 @@ describe("AT-39 report data used by the screen and Excel", () => {
     expect(report.rows[0].cells).toMatchObject({
       "kind:client": "30p", "kind:away": "1h", "kind:old": "15p", "kind:company": "45p", "kind:personal": null
     });
+  });
+  it("honors each approved row of an overtime request with mixed compensation and closing rules", async () => {
+    const service = fixture([{ requesterId:"a", payload:{
+      compensatory:{}, attendanceCloseRequested:false, ranges:[
+        { date:day, fromTime:"18:00", toTime:"20:00", minutes:120, kind:"weekday", compensationMode:"work" },
+        { date:day, fromTime:"20:00", toTime:"21:00", minutes:60, kind:"weekday", compensationMode:"leave", attendanceCloseRequested:true }
+      ]
+    }}]);
+    const daily = await service.report(user, "overtime", period);
+    expect(daily.rows.map(r=>[r.cells.hours, r.cells.leaveHours, r.cells.yearHours, r.cells.yearLeaveHours]))
+      .toEqual([[2,null,2,1],[null,1,2,1]]);
+    const actual = await service.report(user, "overtime-actual", period);
+    expect(actual.rows.map(r=>[r.cells.status, r.cells.hours])).toEqual([["Có",2],["Không",null]]);
   });
   it("applies actual overtime status before counting and paging", async () => {
     const service = fixture();

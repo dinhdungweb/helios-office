@@ -39,6 +39,16 @@ describe("AT-32 recent exports", () => {
       where: expect.objectContaining({ type: job.type, createdById: "qa", createdAt: expect.anything() })
     }));
   });
+  it("AT-32/38 limits a progress link to its owner, job, permitted type and retention window", async () => {
+    const { service, tx } = fixture();
+    await service.recent(owner, 1, job.type, id);
+    const where = { id, createdById: "qa", type: job.type, createdAt: { gte: expect.any(Date) } };
+    expect(tx.exportJob.findMany).toHaveBeenCalledWith(expect.objectContaining({ where }));
+    expect(tx.exportJob.count).toHaveBeenCalledWith({ where });
+    await expect(service.recent(owner, 1, job.type, "bad")).rejects.toMatchObject({ status: 400 });
+    await expect(service.recent(owner, 1, "automatic-attendance", id)).rejects.toMatchObject({ status: 400 });
+    expect(tx.exportJob.findMany).toHaveBeenCalledTimes(1);
+  });
   it("pages the permitted jobs of this account only and does not select file keys or scope", async () => {
     const { service, tx } = fixture();
     const response = await service.recent(owner, 1);

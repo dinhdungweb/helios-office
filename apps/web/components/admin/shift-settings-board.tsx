@@ -8,6 +8,7 @@ import { ModalDialog, StateBlock } from "@/components/ui/primitives";
 import { archiveShiftAction, deleteShiftAction, restoreShiftAction, saveShiftAction, type ShiftActionResult } from "@/lib/shift-actions";
 import { minuteToTime, timeToMinute, type AttendancePolicy, type ShiftRecord, type ShiftSettingsData } from "@/lib/shift-format";
 import { Export, Plus, X } from "@/lib/icons";
+import { ShiftImportMenu } from "./shift-import";
 import styles from "./shift-settings-board.module.css";
 
 const LATE_MODE_LABELS = { full: "Tính toàn bộ phút", excess: "Chỉ tính phần vượt ngưỡng" } as const;
@@ -186,6 +187,7 @@ function ShiftDialog({
   departments,
   positions,
   levels,
+  scopeOptions,
   locations
 }: {
   onClose: () => void;
@@ -194,12 +196,14 @@ function ShiftDialog({
   departments: Target[];
   positions: Target[];
   levels: Target[];
+  scopeOptions: {value:string;label:string}[];
   locations: Array<Target & { kind: "gps" | "wifi" }>;
 }) {
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const [state, formAction, isPending] = useActionState(saveShiftAction, null);
   const [checkoutIds, setCheckoutIds] = useState(shift?.autoCheckoutPositionIds ?? []);
+  const [scopeIds,setScopeIds]=useState(shift?.automationTargets ?? []);
   const [levelIds, setLevelIds] = useState(shift?.autoCheckoutLevelIds ?? []);
   const [checkoutEnabled, setCheckoutEnabled] = useState(checkoutIds.length + levelIds.length > 0);
   const [checkoutError, setCheckoutError] = useState(false);
@@ -214,6 +218,7 @@ function ShiftDialog({
     const data = new FormData(event.currentTarget);
     startTransition(() => formAction(data));
   };
+  const [flex, setFlex] = useState<string>(shift?.flexMode ?? "none");
   const [type, setType] = useState(shift?.type ?? "fixed");
   const [multi, setMulti] = useState(Boolean(shift?.segments?.length));
   const [segments, setSegments] = useState<SegmentRow[]>(() => initialSegments(shift));
@@ -378,13 +383,30 @@ function ShiftDialog({
 
         <details className="shift-dialog-overrides" open>
           <summary>Linh hoạt ca</summary>
+          {type === "fixed" && !multi && <label>
+            <span>Áp dụng giờ linh hoạt</span>
+            <select name="flexMode" value={flex} onChange={e=>setFlex(e.target.value)}>
+              <option value="none">Không áp dụng</option>
+              <option value="with_break">Áp dụng cho giờ vào và giờ nghỉ của ca</option>
+              <option value="shift">Chỉ áp dụng cho giờ vào của ca</option>
+            </select>
+          </label>}
           <label className="shift-auto-toggle">
             <input type="checkbox" name="timeChangeLeave" defaultChecked={shift?.timeChangeLeave ?? false} />
             <span>Tính toán lại phép dựa theo giờ linh hoạt</span>
           </label>
+          <label className="shift-auto-toggle">
+            <input type="checkbox" name="flexAfterLeave" defaultChecked={shift?.flexAfterLeave ?? false} />
+            <span>Linh hoạt giờ vào nửa ca còn lại khi nghỉ nửa ca đầu</span>
+          </label>
+          {type === "fixed" && !multi && flex !== "none" && <>
+            <label><span>Linh hoạt sau giờ vào</span><input type="time" name="flexAfter" defaultValue={minuteToTime(shift?.flexAfterMinutes ?? 0)}/></label>
+            <label><span>Linh hoạt trước giờ vào</span><input type="time" name="flexBefore" defaultValue={minuteToTime(shift?.flexBeforeMinutes ?? 0)}/></label>
+          </>}
         </details>
 
         <div className={styles.automatic}>
+          <FormSwitch name="autoOnHoliday" label="Ca tự động áp dụng cho ngày nghỉ lễ" defaultChecked={shift?.autoOnHoliday ?? false} />
           <FormSwitch name="autoAttendance" label="Chấm công tự động" defaultChecked={shift?.autoAttendance ?? false} />
           <FormSwitch label="Checkout tự động áp dụng cho vị trí" checked={checkoutEnabled}
             onChange={event=>{setCheckoutEnabled(event.target.checked);setCheckoutError(false);}}/>
@@ -398,6 +420,8 @@ function ShiftDialog({
             value={checkoutEnabled ? levelIds : []} onChange={ids=>{setLevelIds(ids);setCheckoutError(false);}}/>}
           {checkoutEnabled && levelIds.map(id=><input key={id} type="hidden" name="autoCheckoutLevelIds" value={id}/>)}
           {checkoutEnabled && checkoutIds.map(id=><input key={id} type="hidden" name="autoCheckoutPositionIds" value={id}/>)}
+          <AssignmentMultiSelect label="Đối tượng áp dụng" options={scopeOptions} value={scopeIds} onChange={setScopeIds}/>
+          {scopeIds.map(id=><input type="hidden" key={id} name="automationTargets" value={id}/>)}
           {checkoutError && <span role="alert">Chọn ít nhất một vị trí hoặc cấp bậc để tự động chốt giờ ra.</span>}
         </div>
 
@@ -454,12 +478,18 @@ const widths = [152,257,72,68,76,101,108,108,77,88,132,124,146,155,82,232,174,14
 const centered = new Set([2,3,4,5,6,7,10,12,13,18,19,28]);
 type Catalog = Extract<ShiftSettingsData,{source:"api"}>;
 const yesNo = (value?:boolean) => value ? "Có" : "Không";
+function shiftScopes(data:Catalog) {
+  const items=(kind:string,label:string,rows:Target[])=>rows.map(r=>({value:"@"+kind+":"+r.id,label:r.name+" · "+label}));
+  return [...items("department","Phòng ban",data.departments),...items("position","Vị trí",data.positions),
+    ...items("jobTitle","Chức vụ",data.jobTitles??[]),...items("level","Cấp bậc",data.levels??[])];
+}
 function shiftCells(shift: ShiftRecord, data: Catalog) {
   const clock = (value: number | null | undefined) => value == null ? "--" : minuteToTime(value);
   const duration = (value: number | null | undefined) => value ? clock(value) : "--";
   const names = (targets: Target[], ids: string[] = []) => targets.filter(t => ids.includes(t.id)).map(t => t.name);
   const places = (kind: "gps"|"wifi") => names(data.locations.filter(l => l.kind === kind),shift.locationIds).join(", ") || "--";
-  const group = [...names(data.departments,shift.applyDepartmentIds),...names(data.positions,shift.applyPositionIds)];
+  const group = shift.automationTargets?.length ? shiftScopes(data).filter(o=>shift.automationTargets?.includes(o.value)).map(o=>o.label) : [];
+  const detected = [...names(data.departments,shift.applyDepartmentIds),...names(data.positions,shift.applyPositionIds)];
   const checkout = [...names(data.positions,shift.autoCheckoutPositionIds),...names(data.levels ?? [],shift.autoCheckoutLevelIds)];
   const between = {auto:"Tự động tính",request:"Tính theo đơn làm thêm",reject:"Không chấp nhận"};
   const values = [
@@ -467,12 +497,13 @@ function shiftCells(shift: ShiftRecord, data: Catalog) {
     duration(shift.punchWindowBeforeMinutes ?? data.policy.punchWindowBeforeMinutes),
     duration(shift.punchWindowAfterMinutes ?? data.policy.punchWindowAfterMinutes),
     Number((shift.requiredMinutes/60).toFixed(4)),shift.workUnits,shift.status==="active"?"Hoạt động":"Không hoạt động",
-    shift.type==="flexible"?"Linh hoạt":"Không áp dụng",null,null,
+    shift.flexMode==="with_break"?"Áp dụng cho giờ vào và giờ nghỉ của ca":shift.flexMode==="shift"?"Chỉ áp dụng cho giờ vào của ca":shift.type==="flexible"?"Linh hoạt":"Không áp dụng",
+    duration(shift.flexAfterMinutes),duration(shift.flexBeforeMinutes),
     yesNo(shift.endMinute<=shift.startMinute),yesNo(shift.midShiftLateEarly),between[shift.midShiftOvertimeMode ?? "reject"],
     yesNo(shift.midShiftPunchRequired),duration(shift.midShiftCheckinWindowMinutes),duration(shift.midShiftCheckoutWindowMinutes),
-    null,yesNo(shift.autoAttendance),yesNo(Boolean(shift.autoCheckoutPositionIds?.length || shift.autoCheckoutLevelIds?.length)),
-    shift.autoDetect ? group.join(", ") || "Tất cả" : "--",yesNo(Boolean(shift.segments?.length)),yesNo(shift.overtimeOnShiftDate),
-    places("gps"),places("wifi"),group.join(", "),yesNo(shift.timeChangeLeave),null,
+    yesNo(shift.autoOnHoliday),yesNo(shift.autoAttendance),yesNo(Boolean(shift.autoCheckoutPositionIds?.length || shift.autoCheckoutLevelIds?.length)),
+    shift.autoDetect ? detected.join(", ") || "Tất cả" : "--",yesNo(Boolean(shift.segments?.length)),yesNo(shift.overtimeOnShiftDate),
+    places("gps"),places("wifi"),group.join(", "),yesNo(shift.timeChangeLeave),yesNo(shift.flexAfterLeave),
   ];
   const tips = new Map<number,string>([
     [1,[shift.usage.companyDefault && "Mặc định công ty",shift.usage.departmentDefaults && ("Mặc định "+shift.usage.departmentDefaults+" phòng ban"),
@@ -554,7 +585,7 @@ export function ShiftSettingsBoard({ data }: { data: ShiftSettingsData }) {
         </button>
         <button type="button" className={styles.tool} disabled={!data.shifts.length} onClick={()=>void exportShiftRows(data,selected).catch(()=>setMessage("Không thể xuất danh sách ca."))}>
           <Export size={15} aria-hidden="true"/>Export
-        </button></div>
+        </button><ShiftImportMenu/></div>
       </header>
       {message ? <p className="personnel-catalog-message is-error" role="alert">{message}</p> : null}
 
@@ -596,7 +627,7 @@ export function ShiftSettingsBoard({ data }: { data: ShiftSettingsData }) {
           onClick={()=>setContext(null)}>{actions(context.row)}</div></div>}
       <footer className={styles.footer}>{selected.length ? "Đã chọn "+selected.length+" bản ghi" : <>Hiển thị {data.shifts.length ? `1 - ${data.shifts.length}` : "0"} / {data.shifts.length} bản ghi</>}</footer>
 
-      {editing ? <ShiftDialog levels={data.levels ?? []} departments={data.departments} locations={data.locations} policy={data.policy} positions={data.positions} shift={editing === "new" ? null : editing} onClose={() => setEditing(null)} /> : null}
+      {editing ? <ShiftDialog scopeOptions={shiftScopes(data)} levels={data.levels ?? []} departments={data.departments} locations={data.locations} policy={data.policy} positions={data.positions} shift={editing === "new" ? null : editing} onClose={() => setEditing(null)} /> : null}
     </section>
   );
 }
