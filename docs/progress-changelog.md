@@ -1,3 +1,9 @@
+## 16/12/2026 09h01 — AT-32, bộ lọc nâng cao và xuất theo phạm vi
+
+[Biên bản](test-reports/2026-12-16-at32-39.md). Đã hậu kiểm bản 302288e trên Chrome sau khi production chuyển sang build ny03rCAMdMQdRQyLUpeVi lúc 08h48, một lần 502 rồi phục hồi. Đã mở Máy chấm, tạo mới, nhập và lịch sử, bảng phép năm, tháng, nhập và lịch sử, cài đặt phép, ba chế độ công ăn và liên kết cài đặt, lịch tự động, danh sách và cả mười báo cáo. Tất cả báo cáo hiện Export, không tràn ngang trang ở 1920 × 791. Không ghi dữ liệu production. GitHub Actions bị chặn do thanh toán, đã chạy cả bảy bước trên bản sạch và VPS tự phát hành.
+
+Lần kiểm tra bổ sung thấy khác biệt ở bộ toán tử và nhóm Máy chấm. Đã sửa cụm từ, bộ số, chiều cao, cuộn, tìm Đ hoa và lọc đúng tên trong phạm vi được xem cả khi ẩn cột Excel. Nhóm VÀ trả hai máy, thêm HOẶC trả ba trên Trial và QA. Lịch tự động trả 3/4 khi lọc Vị trí, 0/4 với Chức danh trống. Còn khác chiều rộng hộp khi có thanh cuộn.
+
 ## 16/12/2026 — AT-39, phạt theo ca và tệp chi tiết, tổng hợp
 
 [Biên bản, gồm cả sáu mục](test-reports/2026-12-16-at32-39.md). Trial 42 có một trường hợp về sớm 120 phút, phạt 5.000 đồng từ SHIFTS dù không hiển thị cột công thức. Đã kiểm tra ngưỡng 15/16 phút ở QA và so 31/31 ô của hai tệp. Tổng các vùng Excel đã so trong đợt ngày 16/12 là 494 ô theo bản ghi. Còn khác thứ tự hai dòng đi muộn và cách ghi tên ca. Đã xác minh lại ba tab cài đặt phép gốc và cả 36 ô của hồ sơ 13165 sau khi tác vụ khôi phục Trial hoàn tất.

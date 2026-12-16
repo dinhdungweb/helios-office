@@ -1,3 +1,5 @@
+import { DeviceTransferHandler } from "./device-transfer.handler";
+import { ImportExportRegistry } from "../../common/import-export/import-export.registry";
 import { ConfigService } from "@nestjs/config";
 import { PiiCipherService } from "../../common/pii/pii-cipher.service";
 import { DeviceConnectorService } from "./device-connector.service";
@@ -13,6 +15,32 @@ describe("AT-32 Trial condition groups",()=>{
  it("filters employee membership and creator with negation",()=>{
   expect(check([[{field:"employeeId",op:"in",value:["e1"]},{field:"createdById",op:"not_in",value:["other"]}]])).toBe(true);
   expect(check([[{field:"employeeId",op:"in",value:["e2"]}]])).toBe(false);
+ });
+ it("searches the visible employee column by phrase without treating a raw id as a visible name", () => {
+  const search = (op: string, value: string) => matchesDeviceFilter(
+    { employeeNames: "QA01 - Đặng Thị An" },
+    parseDeviceFilter(JSON.stringify([[{ field: "employeeNames", op, value }]])),
+    ["private-id"],
+  );
+  expect(search("contains", "dang thi")).toBe(true);
+  expect(search("contains", "qa01")).toBe(true);
+  expect(search("not_contains", "private-id")).toBe(true);
+  expect(search("not_contains", "Thị An")).toBe(false);
+ });
+ it("applies the same scoped employee phrase even when the exported columns omit names", async () => {
+  const findMany = jest.fn().mockResolvedValue([{ id: "a", code: "QA01", fullName: "Đặng Thị An" }]);
+  const prisma = {
+    attendanceDevice: { findMany: async () => [{ deviceId: "D1" }, { deviceId: "D2" }] },
+    $queryRaw: async () => ["a","b"].map((id, i) => ({deviceId: "D"+(i+1), logs: 1, people: 1, employees: [id]})),
+    employee: { findMany },
+  };
+  const handler = new DeviceTransferHandler(prisma as never, new ImportExportRegistry());
+  const context = { accountId: "user", employeeId: "a", scope: { level: "self" as const, employeeIds: ["a"], departmentIds: [] } };
+  const filter = JSON.stringify([[{ field:"employeeNames", op:"contains", value:"dang" }]]);
+  const [sheet] = await handler.sheets({ fields:["code"], filter }, context);
+  expect(sheet.rows).toEqual([{ code: "D1" }]);
+  expect(findMany.mock.calls[0][0].where.AND[0]).toEqual({ OR: [{ id: { in:["a"] } }] });
+  expect(await handler.rows({fields:["code"], filter})).toEqual([]);
  });
  it("uses type label for Tên máy and folds accents",()=>{
   expect(check([[{field:"deviceName",op:"contains",value:"ZK Device"},{field:"locationName",op:"contains",value:"van phong"}]])).toBe(true);

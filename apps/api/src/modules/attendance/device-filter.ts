@@ -5,7 +5,7 @@ import { DEVICE_TYPE_LABELS } from "./device-settings";
 import { addDays, localDate } from "./engine/zoned-time";
 export type DeviceCondition = { relativeTo?: string; sign?: string; offset?: string; field: string; op: string; value?: string | string[]; to?: string };
 export type DeviceFilter = DeviceCondition[][];
-export const DEVICE_FILTER_FIELDS: Record<string, "text" | "set" | "number" | "date"> = { machineType: "set", createdById: "set", createdAt: "date", syncFromDate: "date", deviceName: "text", deviceId: "text", locationName: "text", storeCode: "text", ipAddress: "text", connection: "set", allowedPunches: "set", status: "set", logCount: "number", employeeCount: "number", employeeId: "set", lastSyncAt: "date", today: "date" };
+export const DEVICE_FILTER_FIELDS: Record<string, "text" | "set" | "number" | "date"> = { machineType: "set", createdById: "set", createdAt: "date", syncFromDate: "date", deviceName: "text", deviceId: "text", locationName: "text", storeCode: "text", ipAddress: "text", connection: "set", allowedPunches: "set", status: "set", logCount: "number", employeeCount: "number", employeeId: "set", employeeNames: "text", lastSyncAt: "date", today: "date" };
 const OPS = { text: ["contains", "not_contains", "eq", "ne", "empty", "not_empty"], set: ["in", "not_in", "empty", "not_empty"], number: ["eq", "ne", "gt", "gte", "lt", "lte", "between", "empty", "not_empty"], date: ["eq", "before", "after", "between", "before_today", "is_today", "after_today", "eq_today", "prev_week", "this_week", "next_week", "prev_month", "this_month", "next_month", "prev_year", "this_year", "next_year", "none", "empty", "not_empty"] };
 export function parseDeviceFilter(input?: string): DeviceFilter {
   if (!input) return [];
@@ -34,7 +34,7 @@ export async function deviceFilterFacts(prisma: PrismaService, ids: string[]) {
   const rows = await prisma.$queryRaw<Array<{ deviceId: string; logs: bigint; people: bigint; employees: string[] }>>(Prisma.sql`SELECT "deviceId", COUNT(*) AS logs, COUNT(DISTINCT "employeeId") AS people, ARRAY_AGG(DISTINCT "employeeId") AS employees FROM "AttendanceRawLog" WHERE "deviceId" IN (${Prisma.join(ids)}) GROUP BY "deviceId"`);
   return new Map(rows.map(r => [r.deviceId, { logs: Number(r.logs ?? 0), people: Number(r.people), employees: r.employees ?? [] }]));
 }
-const fold = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").toLowerCase();
+const fold = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase();
 const dateOnly = (v: unknown) => v instanceof Date ? v.toISOString().slice(0, 10) : String(v ?? "").slice(0, 10);
 export function dateRange(op: string, today: string): [string, string] | null {
   const date = new Date(`${today}T00:00:00Z`);

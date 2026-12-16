@@ -106,14 +106,18 @@ export class DeviceTransferHandler implements ImportHandler<Row>, ExportHandler<
     }, orderBy: { createdAt: "desc" } });
     const filter = parseDeviceFilter(params.filter);
     const facts = await deviceFilterFacts(this.prisma, devices.map(d => d.deviceId));
-    const names = context && (!params.fields||params.fields.includes("employees")) ? await deviceEmployeeLabels(this.prisma,context.scope,facts) : new Map<string,string>();
+    const exportNames = !params.fields || params.fields.includes("employees");
+    const filterNames = filter.some(group => group.some(c => c.field === "employeeNames"));
+    const names = context && (exportNames || filterNames)
+      ? await deviceEmployeeLabels(this.prisma, context.scope, facts)
+      : new Map<string, string>();
     const date=(v:Date|null,time=false)=>v?new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Ho_Chi_Minh",dateStyle:"short",...(time?{timeStyle:"short"}:{})}).format(v):null;
-    return devices.filter(d => matchesDeviceFilter({ ...d, logCount: facts.get(d.deviceId)?.logs ?? 0, employeeCount: facts.get(d.deviceId)?.people ?? 0 }, filter, facts.get(d.deviceId)?.employees ?? [])).map(d => ({
+    return devices.filter(d => matchesDeviceFilter({ ...d, employeeNames: names.get(d.deviceId) ?? "", logCount: facts.get(d.deviceId)?.logs ?? 0, employeeCount: facts.get(d.deviceId)?.people ?? 0 }, filter, facts.get(d.deviceId)?.employees ?? [])).map(d => ({
       creator:d.createdByName,created:date(d.createdAt),from:date(d.syncFromDate),code:d.deviceId,
       name:DEVICE_TYPE_LABELS[d.machineType??""]||d.deviceName||d.deviceId,place:d.locationName,
       location:d.storeCode,address:d.ipAddress,connection:null,allow:ALLOWED[d.allowedPunches as keyof typeof ALLOWED]??ALLOWED.both,
       logs:facts.get(d.deviceId)?.logs??0,people:facts.get(d.deviceId)?.people??0,
-      employees:names.get(d.deviceId)??null,sync:date(d.lastSyncAt,true),
+      employees:exportNames ? names.get(d.deviceId) ?? null : null,sync:date(d.lastSyncAt,true),
       machineType: DEVICE_TYPE_LABELS[d.machineType ?? ""] ?? "", status: d.status === "active" ? "Hoạt động" : "Tạm dừng",  }));
   }
   fileName() { return "may-cham-cong.xlsx"; }

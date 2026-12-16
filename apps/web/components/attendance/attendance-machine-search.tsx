@@ -19,8 +19,10 @@ type Condition = { relativeTo?:string;sign?:string;offset?:string; field: string
 type Shortcut = { name: string; href: string };
 const SCOPE = "/api/user-preferences/attendance.machine.shortcuts";
 const FIELDS = [
-  ["machineType","Loại máy","set"],["createdById","Người tạo","set"],["createdAt","Ngày tạo","date"],["syncFromDate","Tải từ ngày","date"],["deviceName","Tên máy","text"],["deviceId","Mã máy","text"],["locationName","Tên địa điểm","text"],["storeCode","Mã địa điểm","text"],["ipAddress","IP/Domain máy chấm công","text"],["connection","Tình trạng","set"],["allowedPunches","Cho phép","set"],["status","Trạng thái","set"],["logCount","Số log","number"],["employeeCount","Số nhân sự","number"],["employeeId","Nhân sự","set"],["lastSyncAt","Thời gian tải cuối","date"],["today","Ngày hiện tại","relative"]
+  ["machineType","Loại máy","set"],["createdById","Người tạo","set"],["createdAt","Ngày tạo","date"],["syncFromDate","Tải từ ngày","date"],["deviceName","Tên máy","phrase"],["deviceId","Mã máy","phrase"],["locationName","Tên địa điểm","phrase"],["storeCode","Mã địa điểm","phrase"],["ipAddress","IP/Domain máy chấm công","phrase"],["connection","Tình trạng","set"],["allowedPunches","Cho phép","set"],["status","Trạng thái","set"],["logCount","Số log","number"],["employeeCount","Số nhân sự","number"],["employeeNames","Nhân sự","phrase"],["employeeId","Nhân sự","set"],["lastSyncAt","Thời gian tải cuối","date"],["today","Ngày hiện tại","relative"]
 ];
+// Keep the ID picker for saved links only. Trial uses a phrase for new searches.
+const MACHINE_SEARCH_FIELDS = FIELDS.filter(([key]) => key !== "employeeId");
 const EMPTY = [["empty","để trống"],["not_empty","không trống"]];
 const OPS: Record<string,string[][]> = {
   relative:[["gte","lớn hơn hoặc bằng"],["lte","nhỏ hơn hoặc bằng"],["gt","lớn hơn"],["lt","nhỏ hơn"],["eq","bằng"]],
@@ -28,10 +30,10 @@ const OPS: Record<string,string[][]> = {
   phrase:[["contains","chứa cụm từ"],["not_contains","không chứa cụm từ"]],
   set:[["in","thuộc"],["not_in","không thuộc"],...EMPTY],
   text:[["contains","chứa"],["not_contains","không chứa"],["eq","bằng"],["ne","khác"],...EMPTY],
-  number:[["eq","bằng"],["ne","khác"],["gt","lớn hơn"],["gte","lớn hơn hoặc bằng"],["lt","nhỏ hơn"],["lte","nhỏ hơn hoặc bằng"],["between","trong khoảng"],...EMPTY],
+  number:[["eq","bằng"],["gt","lớn hơn"],["gte","lớn hơn hoặc bằng"],["lt","nhỏ hơn"],["lte","nhỏ hơn hoặc bằng"],["between","thuộc khoảng"],...EMPTY,["ne","khác"]],
   date:[["eq","bằng","Ngày cụ thể"],["before","trước ngày"],["after","sau ngày"],["between","trong khoảng"],["before_today","trước hiện tại","So với hôm nay"],["is_today","là hôm nay"],["after_today","sau ngày hiện tại"],["eq_today","bằng hôm nay"],["prev_week","trong tuần trước","Tuần"],["this_week","trong tuần hiện tại"],["next_week","trong tuần sau"],["prev_month","trong tháng trước","Tháng"],["this_month","trong tháng hiện tại"],["next_month","trong tháng sau"],["prev_year","trong năm trước","Năm"],["this_year","trong năm hiện tại"],["next_year","trong năm sau"],["none","không áp dụng"]]
 };
-const fold = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").toLowerCase();
+const fold = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[đĐ]/g,"d").toLowerCase();
 const automaticColumns = [
  ["code","Mã NV","code"],["name","Họ và tên","fullName"],["start","Bắt đầu","startDate"],["end","Kết thúc","endDate"],["department","Phòng ban","department"],["position","Vị trí","position"],["title","Chức danh","jobTitle"]
 ];
@@ -177,7 +179,7 @@ export function AttendanceDeviceSearch({
         ),
         ["today", "Ngày hiện tại", "relative"],
       ]
-    : FIELDS;
+    : MACHINE_SEARCH_FIELDS;
   const param = automatic ? "criteria" : "filter";
   const router = useRouter();
   const params = useSearchParams();
@@ -278,12 +280,15 @@ export function AttendanceDeviceSearch({
       {groups.map((group, gi) => (
         <div className={styles.filterGroup} key={gi}>
           {group.map((c, ci) => {
-            const meta = fields.find((f) => f[0] === c.field)!;
+            const meta = (automatic ? fields : FIELDS).find((f) => f[0] === c.field)!;
             const kind =
               c.field === "today" && c.relativeTo === undefined
                 ? "date"
                 : meta[2];
-            const operators = OPS[kind];
+            const operators =
+              !automatic && kind === "phrase" && !OPS.phrase.some(([op]) => op === c.op)
+                ? OPS.text
+                : OPS[kind];
             const hasValue = !(
               [
                 "empty",
@@ -324,7 +329,7 @@ export function AttendanceDeviceSearch({
                     onSelect={(op) =>
                       change(gi, ci, {
                         op,
-                        ...(kind === "date"
+                        ...(kind === "date" || (!automatic && kind === "phrase" && op !== c.op)
                           ? { value: undefined, to: undefined }
                           : {}),
                       })
@@ -424,6 +429,7 @@ export function AttendanceDeviceSearch({
                         <input
                           className={styles.conditionInput}
                           aria-label={`Giá trị ${meta[1]}`}
+                          placeholder={kind === "phrase" ? "Từ khóa" : undefined}
                           type={meta[2] === "number" ? "number" : "text"}
                           value={typeof c.value === "string" ? c.value : ""}
                           onChange={(e) =>
@@ -544,7 +550,7 @@ export function AttendanceDeviceSearch({
       </form>
       {open ? (
         <form
-          className={styles.filters}
+          className={automatic ? styles.filters : `${styles.filters} ${styles.deviceFilters}`}
           onSubmit={(e) => {
             e.preventDefault();
             apply();

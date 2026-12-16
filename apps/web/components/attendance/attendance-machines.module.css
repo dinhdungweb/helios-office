@@ -133,16 +133,16 @@
 .configuredField input::placeholder { color: var(--color-text-secondary); }
 .createButton { display: grid; place-items: center; border: 1px solid var(--color-accent-primary); border-radius: var(--radius-xs); padding: 1px; width: 22px; height: 22px; background: transparent; color: var(--color-accent-primary); cursor: pointer; }
 .editor :global(.form-switch) { font-size: 14px; }
-.filters { padding: 0; gap: 0; top: calc(100% + 1px); border-radius: var(--radius-sm); box-shadow: 0 4px 18px var(--color-overlay-muted); }
+.filters { padding: 0; gap: 0; border: none; top: 100%; border-radius: var(--radius-sm); box-shadow: 0 4px 18px var(--color-overlay-muted); }
 .filters > header { min-height: 48px; padding: 10px 16px; border-bottom: 1px solid var(--color-border-subtle); }
 .filters > header button { color: var(--color-accent-primary); }
 .filterBody { padding: 20px 16px 16px; display: grid; gap: 20px; max-height: calc(100dvh - 270px); overflow-y: auto; }
 .filters > footer { border-top: 1px solid var(--color-border-subtle); padding: 8px; gap: 12px; }
 .filters > footer button { font-size: 12px; min-height: 36px; }
 .filterGroup { display: grid; gap: 20px; }
-.filterGroup + .filterGroup { margin-top: -8px; }
-.condition { display: grid; gap: 8px; }
-.conditionHeader { display: flex; align-items: center; gap: 8px; min-height: 20px; }
+.filterGroup + .filterGroup { margin-top: -10px; }
+.condition { display: grid; gap: 10px; }
+.conditionHeader { display: flex; align-items: center; gap: 8px; min-height: 21px; }
 .choice { position: relative; }
 .choiceTrigger { border: 0; padding: 0; background: transparent; font: inherit; text-align: left; cursor: pointer; color: inherit; }
 .conditionHeader > .choice:nth-child(2) { color: var(--color-text-secondary); }
@@ -153,7 +153,7 @@
 .choiceMenu button:hover, .choiceMenu .chosen { background: var(--color-surface-strong); }
 .choiceSearch { display: flex; align-items: center; padding: 6px 12px; color: var(--color-text-secondary); }
 .choiceSearch input { border: 0; min-width: 0; width: 100%; padding: 6px 0; outline: none; background: transparent; }
-.groupActions { display: flex; align-items: center; gap: 4px; }
+.groupActions { display: flex; align-items: center; min-height: 24px; gap: 4px; }
 .groupActions button { padding: 2px 6px; background: var(--color-surface-strong); border: 0; font-size: 12px; cursor: pointer; }
 .removeCondition { margin-left: auto; display: grid; background: transparent; border: 0; color: var(--color-text-secondary); cursor: pointer; opacity: 0; }
 .condition:hover .removeCondition, .removeCondition:focus-visible { opacity: 1; }
@@ -178,6 +178,13 @@
 }
 .filters .choiceMenu, .filters .multiMenu { position: fixed; margin: 0; overflow-y: auto; z-index: 190; }
 .filters .choiceMenu > div:last-child { max-height: none; }
+.deviceFilters { grid-template-rows: auto minmax(0, 1fr) auto; max-height: min(500px, calc(100dvh - 100px)); }
+.deviceFilters .filterBody { min-height: 0; max-height: none; overflow-y: auto; overscroll-behavior: contain; }
+.deviceFilters .filterBody::-webkit-scrollbar { width: 6px; }
+.deviceFilters .filterBody::-webkit-scrollbar-thumb { background: var(--color-text-secondary); border-radius: var(--radius-sm); }
+@media (min-width: 901px) {
+ .deviceFilters { right: 10px; }
+}
 .editor .field input, .editor .field textarea { border-color: var(--color-border-strong); }
 .editorDialog :global(.account-dialog-header h2) { font-size: 16px; }
 .editor :global(.form-switch-track) { width: 30px; height: 16px; }
@@ -192,7 +199,7 @@
 .field:has(:global(.form-date-picker)) :global(.form-control) > span { order: 1; }
 .field:has(:global(.form-date-picker .form-control:not(.has-value))) > span { top: 14px; font-size: 14px; }
 .field:has(:global(.form-date-picker .form-control:not(.has-value))) :global(.form-control) > span { visibility: hidden; }
-.filters > header { height: 48px; min-height: 48px; box-sizing: border-box; padding: 8px 16px; }
+.filters > header { height: 49px; min-height: 49px; box-sizing: border-box; padding: 8px 16px; }
 .filters > header :global(.icon-button) { height: 24px; width: 24px; min-height: 24px; }
 .filters .field:has(> input:placeholder-shown) > span { color: var(--color-text-primary); }
 .groupActions button { line-height: 16px; }
