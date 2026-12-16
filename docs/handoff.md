@@ -1,3 +1,17 @@
+## 16/12/2026 20h15 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39
+
+[Đối chiếu lần hai trên Chrome](test-reports/2026-12-16-at32-39-grants-and-reports.md) gồm chọn và xuất máy, lịch, ba tình huống thay thế phép trên hồ sơ 13165, bảng công ăn và công thức làm thêm theo ngày ở mẫu 586. Đã trả dữ liệu phép và mẫu 586 về trạng thái ban đầu. Bản cài sạch qua 2.184 bài kiểm thử. Còn kiểm tra phiên production sau khi chuyển bản, thiết bị thực tế, lịch chồng giờ, các tổ hợp nghỉ dài hạn và công thức phụ thuộc nhiều điều kiện. Không dùng số liệu QA để chốt tháng thật.
+
+## 16/12/2026 18h09 · Hậu kiểm AT-32, AT-34, AT-35, AT-37, AT-38, AT-39
+
+[Commit d80da9f](https://github.com/dinhdungweb/helios-office/commit/d80da9f66cd46f8c231b2bfdf3cc71d1e1edf09f) trùng origin/main. [GitHub Actions](https://github.com/dinhdungweb/helios-office/actions/runs/49779038768) chưa khởi chạy do thanh toán. VPS trả một lần 502 lúc 18h06m15. Lúc 18h06m45 mã bản dựng chuyển từ ONvrdzNjAnzJ0me-BC7_L sang YL1PQ_ETkf1k0tsEsJak2. Kiểm tra lại lúc 18h06m47 và 18h08m59, đăng nhập và health trả 200, database, Redis, worker hoạt động. Chưa đăng nhập nhận 401 từ API nhân sự và 307 ở trang được bảo vệ. Xác minh qua mã bản dựng và giao diện, không đọc SHA trực tiếp trên VPS.
+
+Chrome HELIOSOFFICIAL mở 30/30 URL production, gồm sáu trang máy, năm trang phép, công ăn, bốn trang lịch, ba trang ca, danh sách và mười chi tiết báo cáo. Không thấy lỗi tải hoặc tràn ngang toàn trang. Không ghi thử trên production. Tại chiều rộng 1920 px, 8 cột lịch tự động và chiều cao 45 px khớp mẫu, lề trên lệch 1 px. Menu Chi tiết và liên kết mở đúng bản ghi. Bốn ô ngày 100 × 48 px lệch trái 5 px. Tải lại không lưu xác nhận công tắc giữ nguyên.
+
+Danh sách báo cáo khớp lề trái 86 px, trên 122 px, ba cột 50, 880 và 904 px. Hàng thường 45 px, mô tả 59 px, có người xem 54 px trên QA và Trial. Hộp 620 × 312 px, đã thử thêm dòng và hủy. Khớp 10 tiêu đề chi tiết, sáu nhóm tiêu đề cột khi mở rộng kỳ Trial cho đi muộn, về sớm và tổng hợp. Cột nghỉ Trial và production 23/12, vắng 34/6 theo danh mục. Đơn làm thêm và thực tế không có dòng production trong kỳ mặc định.
+
+QA tải đủ mười tệp báo cáo, mở lại không có ô lỗi. Bổ sung dữ liệu cục bộ rồi xuất lại phép 0,5 và vắng hai lần 45 phút được 1h30p. Đi muộn 10p và về sớm 3p khớp bảng tổng hợp. [Giới hạn đối chiếu và việc còn lại](test-reports/2026-12-16-at32-39-layout.md). Không đóng sáu mục khi chưa đủ bằng chứng.
+
 ## 16/12/2026 17h49 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39
 
 Đã đối chiếu trên Chrome HELIOSOFFICIAL, khôi phục dữ liệu thử trên Trial. Menu lịch tự động và máy tách cấu hình, liên kết kiểm tra phạm vi. Điều chỉnh cài đặt phép, chọn nhiều người xem báo cáo và trình bày Excel theo dữ liệu. Đã đo lại 333 ô công ăn, 132 ô phép và tám cột lịch. [Kịch bản, kết quả và giới hạn](test-reports/2026-12-16-at32-39-layout.md). Cả sáu mục còn partial. Cần xác minh thiết bị, tháng HR đã chốt, biên chính sách, sửa sau chốt, nhiều ca và công thức khác bảng. Bước tiếp theo là kiểm tra mã bản dựng và mở lại từng trang sau khi VPS cập nhật.

@@ -24,6 +24,24 @@ describe("AT-39 Trial 586, completed monthly calculations", () => {
     expect(day.overtimeMinutes).toBe(300);
     expect(requests[0].ranges[0].minutes).toBe(300);
   });
+  it("matches Trial 586 DATES lookup, isolates dates and excludes unapproved sources", () => {
+    const daily = (key:string, expression:string) => ({ scope:"DATES", key, expression });
+    const root = { scope:"OVERTIMES", key:"CAL_WORKHOUR", expression:"=WORKHOUR*SUMIFS(DATES!CAL_MEALDAY,DATES!DATE,DATE)" };
+    const make = (expression:string) => reportOvertimeFormula([
+      root, daily("CAL_MEALDAY", expression), daily("RATE","=3"), daily("UNUSED","=SALARY"),
+    ]);
+    const jobs = (formula: string) => reportOvertimeIndex([{ ...job("=WORKHOUR"), overtimeReportFormula:formula }], new Set(["qa"]));
+    const formula = make("=RATE");
+    expect(formula).not.toContain("SALARY");
+    expect(jobs(formula)("qa", date)?.([{start:1080,end:1380}],"weekday",300)).toBe(900);
+    const lookup = jobs(make("=IF(DAY(DATE)=10,3,2)"));
+    for (const [d,expected] of [["2026-12-10",900],["2026-12-11",600]] as const)
+      expect(lookup("qa", d)?.([{start:1080,end:1380}],"weekday",300)).toBe(expected);
+    for (const expr of ["=SALARY","=CAL_MEALDAY","=SUM(SHIFTS!WORKHOUR)","=WORKHOUR"])
+      expect(make(expr)).toBe("=WORKHOUR");
+    expect(reportOvertimeFormula([{...root,expression:"=SUM(DATES!CAL_MEALDAY)"},daily("CAL_MEALDAY","=3")])).toBe("=WORKHOUR");
+  });
+
   it("resets only the recalculated period and people and ignores protected or dependent expressions", () => {
     const find = reportOvertimeIndex([job("=WORKHOUR"), job("=WORKHOUR*2"), job("=WORKHOUR*2","11")], new Set(["qa"]));
     expect(find("qa", date)).toBeUndefined();

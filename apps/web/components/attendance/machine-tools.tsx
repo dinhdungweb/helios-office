@@ -386,6 +386,9 @@ export function MachineExport({ params, selection, automatic = false, className 
     ? `/user/attendance/timesheet/automatic?history=1&job=${encodeURIComponent(job)}` as const
     : `/user/attendance/devices?history=progress&job=${encodeURIComponent(job)}` as const;
   const columns = automatic ? automaticFields : machineColumns;
+  const preference = automatic
+    ? "/api/user-preferences/attendance.automatic.export-fields"
+    : "/api/user-preferences/attendance.machine.export-fields";
   const history = automatic ? "/user/attendance/timesheet/automatic?history=1" : historyUrl;
   const { ref, open, set } = usePopover();
   const [state, change] = useState<"pick" | "started" | null>(null);
@@ -400,6 +403,23 @@ export function MachineExport({ params, selection, automatic = false, className 
     search("");
     list.set(false);
   };
+  const pickFields = async () => {
+    set(false);
+    pending(true);
+    warn("");
+    search("");
+    try {
+      const response = await fetch(preference, { cache: "no-store", signal: AbortSignal.timeout(4000) });
+      const saved: unknown = response.ok ? (await response.json()).value : null;
+      const allowed = new Set<string>(columns.map(c => c.key));
+      choose(Array.isArray(saved) ? [...new Set(saved.filter(k => allowed.has(k)))] : []);
+    } catch {
+      choose([]);
+    } finally {
+      pending(false);
+      change("pick");
+    }
+  };
   const start = async (custom: boolean) => {
     if (busy) return;
     set(false);
@@ -410,7 +430,20 @@ export function MachineExport({ params, selection, automatic = false, className 
         ...params,
         ...(custom ? { fields: JSON.stringify(fields) } : {}),
       });
-      if (res.ok) { setJob(res.data.id); change("started"); }
+      if (res.ok) {
+        setJob(res.data.id);
+        change("started");
+        // Only save column keys after the server accepts the custom export.
+        // Never persist selected record IDs or filters with the preference.
+        if (custom) {
+          void fetch(preference, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ value: fields }),
+            keepalive: true,
+          }).catch(() => {});
+        }
+      }
       else warn(res.error);
     } catch {
       warn("Không thể tạo file Excel. Vui lòng thử lại.");
@@ -433,15 +466,7 @@ export function MachineExport({ params, selection, automatic = false, className 
           <button type="button" onClick={() => void start(false)}>
             Xuất tất cả
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              set(false);
-              choose([]);
-              search("");
-              change("pick");
-            }}
-          >
+          <button type="button" onClick={() => void pickFields()}>
             Chọn trường để export
           </button>
           <Link href={history}>Lịch sử export {automatic ? "Tự động chấm công" : "Máy chấm công"}</Link>

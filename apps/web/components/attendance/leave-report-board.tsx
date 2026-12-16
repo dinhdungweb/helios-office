@@ -1,4 +1,5 @@
 "use client";
+import { StaffReportTable } from "./staff-report-table";
 import Link from "next/link";
 import type { Route } from "next";
 import { Fragment, useEffect, useRef, useState } from "react";
@@ -564,7 +565,7 @@ export function LeaveReportBoard({
           tabIndex={0}
           aria-label="Bảng phép có thể cuộn"
         >
-          <table className={styles.table} data-period={data.month ? "month" : "year"}>
+          <StaffReportTable className={styles.table} data-period={data.month ? "month" : "year"}>
             <colgroup>
               <col className={styles.ordinal} />
               <col className={styles.code} />
@@ -697,7 +698,7 @@ export function LeaveReportBoard({
                 </tr>
               ) : null}
             </tbody>
-          </table>
+          </StaffReportTable>
         </div>
       </div>
       {context ? (

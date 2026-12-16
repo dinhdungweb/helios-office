@@ -74,8 +74,11 @@
 .table :is(th, td) { border-right: 1px solid var(--line); }
 .table tr > :last-child { border-right: 0; }
 .panel tbody tr:hover, .catalog [aria-selected=true] { background: var(--color-surface-strong); }
-.panel[data-report="overtime-total"] thead tr:nth-child(2) th { white-space: normal; min-width: 140px; height: 89px; max-width: 186px; }
-.panel[data-report="overtime-total"] thead tr:first-child th:nth-child(3) { min-width: 215px; }
+.panel[data-report="overtime-total"] .table { letter-spacing: normal; }
+.panel[data-report="overtime-total"] thead tr:nth-child(2) th { white-space: pre; height: 89px; }
+.panel[data-report="overtime-total"] .table td:nth-child(n+5) { text-align: right; }
+.panel[data-report="overtime-total"] .groupRow td:not(:first-child, :nth-child(3)) { color: var(--color-text-primary); font-weight: 400; }
+.panel[data-report="overtime-total"] .groupRow td:first-child { text-align: left; }
 .table td[data-status="Có"] { color: var(--color-success); }
 .table td[data-status="Không"] { color: var(--color-danger); }
 .catalog { table-layout: fixed; min-width: 590px; }

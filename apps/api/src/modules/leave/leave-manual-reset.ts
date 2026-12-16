@@ -44,11 +44,12 @@ export function manualCorrections(
     ) {
       const cap = prior.get(category) ?? 0;
       if (cap > 0 && amount >= 0) {
-        const balance = leaveSnapshot(
-          replay.filter((e) => e.date < date),
-          date,
-        )[category];
-        const expired = Math.min(cap, Math.max(0, balance.closing));
+        const previousGrants = replay.filter(e => e.date < date);
+        // Include the replacement in the allocation window, not in the amount to expire.
+        if (category === "annual") previousGrants.push({ date, category, field: "adjusted", amount });
+        const balance = leaveSnapshot(previousGrants, date)[category];
+        const unused = balance.closing - (category === "annual" ? amount : 0);
+        const expired = round(Math.min(cap, Math.max(0, unused)));
         if (expired) {
           const entry: Correction = {
             date,

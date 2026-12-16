@@ -113,6 +113,7 @@
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;
+  letter-spacing: normal;
 }
 .ordinal {
   width: 55px;
@@ -147,7 +148,7 @@
 .table th {
   font-size: 12px;
   color: var(--color-text-secondary);
-  font-weight: 400;
+  font-weight: 500;
   line-height: 18px;
   padding: 6px 12px;
   height: 38px;
@@ -484,16 +485,17 @@
 /* The balances stay visible while scrolling through the four groups. */
 @media (min-width: 1001px) {
   .table {
-    --staff-code: 145px;
-    --staff-name: 187px;
-    --staff-dept: 348px;
+    --staff-code: var(--measured-code, 145px);
+    --staff-name: calc(var(--measured-name, 179px) + 8px);
+    --staff-dept: var(--measured-dept, 348px);
     --dept-left: calc(54px + var(--staff-code) + var(--staff-name));
     /* A definite width keeps fixed layout even with long names. Columns set the minimum. */
     width: 1px;
     min-width: 0;
   }
-  .table[data-period="month"] { --staff-code: 134px; --staff-name: 188px; --staff-dept: 338px; }
+  .table[data-period="month"] { --staff-code: var(--measured-code, 134px); --staff-name: calc(var(--measured-name, 180px) + 8px); --staff-dept: var(--measured-dept, 338px); }
   .table .ordinal { width: 54px; }
+  .table tbody td:nth-child(-n + 4) { padding-inline: 16px; }
   .table .code { width: var(--staff-code); }
   .table .name { width: var(--staff-name); }
   .table .department { width: var(--staff-dept); }
@@ -503,8 +505,8 @@
   .table .metric:nth-child(4n + 2 of .metric) { width: 77px; }
   .table .metric:nth-child(4n + 3 of .metric) { width: 74px; }
   .table .metric:nth-child(4n + 1 of .metric) { width: 75px; }
-  .table[data-period="year"] .metric:nth-child(4n + 1 of .metric) { width: 60px; }
-  .table[data-period="year"] .metric:nth-child(9 of .metric) { width: 73px; }
+  .table[data-period="year"] .metric:nth-child(4n + 1 of .metric) { width: 59px; }
+  .table[data-period="year"] .metric:nth-child(9 of .metric) { width: 72px; }
   .table tr > :nth-child(2) { left: 54px; }
   .table tr > :nth-child(3) { left: calc(54px + var(--staff-code)); }
   .table tr > :nth-child(4) { left: var(--dept-left); }

@@ -1,3 +1,4 @@
+import { renewedAnnualAllowance } from "./leave-report-math";
 import { accrualTarget } from "./leave-rules";
 import {
   defaultLeavePolicy,
@@ -500,7 +501,7 @@ export function calculatePolicyYear(
   add("opening:seniority", `${year}-01-01`, "seniority", seniority);
   add("opening:carry", `${year}-01-01`, "carryover", opening.carryover);
   const events: { date: string; order: number; run: () => void }[] = [];
-  const consume = (amount: number, manual = false) => {
+  const consume = (amount: number, manual = false, at?: string) => {
     let rest = amount;
     for (const lot of lots.sort((a, b) =>
       (a.expires ?? "9999").localeCompare(b.expires ?? "9999"),
@@ -508,6 +509,13 @@ export function calculatePolicyYear(
       const used = Math.min(Math.max(0, lot.amount), rest);
       lot.amount -= used;
       rest -= used;
+    }
+    if (at) {
+      const preferred = allowance(at, Math.min(rest, annual));
+      if (manual) {
+        annual -= preferred;
+        rest -= preferred;
+      }
     }
     if (manual) {
       const fromSenior = Math.min(Math.max(0, seniority), rest);
@@ -667,6 +675,11 @@ export function calculatePolicyYear(
       amount: (net.get(key)?.amount ?? 0) + event.amount,
     });
   }
+  const allowance = renewedAnnualAllowance(
+    [...net.values()].filter(e => e.category === "annual" && e.ledgerCategory === "annual")
+      .map(e => ({ date: e.date, amount: e.amount, category: e.ledgerCategory, field: e.field ?? "adjusted" })),
+    until,
+  );
   for (const [i, e] of [...net.values()].entries())
     if (e.amount !== 0 && e.date >= `${year}-01-01` && e.date <= until)
       events.push({
@@ -685,7 +698,7 @@ export function calculatePolicyYear(
               expires: carryExpiry(rule, e.date, config.monthlyStartDay),
             });
           } else if (e.category === "used") {
-            if (e.amount >= 0) consume(e.amount, e.ledgerCategory === "used");
+            if (e.amount >= 0) consume(e.amount, e.ledgerCategory === "used", e.date);
             else annual -= e.amount;
           } else if (e.category === "expired") {
             if (e.ledgerCategory === "annual") annual -= e.amount;

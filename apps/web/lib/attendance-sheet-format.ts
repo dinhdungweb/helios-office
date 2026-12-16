@@ -30,6 +30,16 @@ export function formatAttendanceSheet(sheet: Worksheet, headerRows: number) {
   });
 }
 
+// Trial sizes the monthly groups by the entire multi-line caption (including
+// its line breaks) and limits a single column to 50 Excel character units.
+export function formatOvertimeTotals(sheet: Worksheet, headerRows: number) {
+  formatAttendanceSheet(sheet, headerRows);
+  sheet.columns.forEach((column, index) => {
+    const caption = sheet.getCell(headerRows, index + 1).text;
+    column.width = Math.min(50, Math.max(column.width ?? 5, Array.from(caption).length * 12 / 10));
+  });
+}
+
 export function requestReportValue(
   key: string,
   value: string | number | null | undefined,

@@ -28,12 +28,35 @@ export type Movement = {
 };
 const r = (n: number) => Math.round(n * 100) / 100;
 const empty = (): Group => ({ total: 0, used: 0, expired: 0, closing: 0 });
+// Trial allocates manual use to a superseded annual grant before seniority.
+// The last grant remains subject to the ordinary seniority-first rule.
+export function renewedAnnualAllowance(postings: Movement[], through: string) {
+  const grants = new Map<string, number>();
+  for (const m of postings) {
+    if (m.date <= through && m.field === "adjusted" && m.category === "annual")
+      grants.set(m.date, r((grants.get(m.date) ?? 0) + m.amount));
+  }
+  const dates = [...grants.keys()].filter(d => grants.get(d)! > 0).sort();
+  let index = -1, available = 0;
+  return (date: string, requested: number) => {
+    while (index + 1 < dates.length && dates[index + 1] <= date) {
+      available = grants.get(dates[++index])!;
+    }
+    if (index < 0 || index + 1 === dates.length) return 0;
+    const amount = Math.min(available, Math.max(0, requested));
+    available = r(available - amount);
+    return amount;
+  };
+}
+
 export function leaveSnapshot(
   movements: Movement[],
   date: string,
   person?: { startDate: string; endDate?: string | null },
   year = Number(date.slice(0, 4)),
+  allocationThrough = date,
 ): ReportNumbers {
+  const allowance = renewedAnnualAllowance(movements, allocationThrough);
   const carryover = empty(),
     annual = empty(),
     seniority = empty();
@@ -57,12 +80,21 @@ export function leaveSnapshot(
     field: "used" | "expired",
     amount: number,
     manual: boolean,
+    at: string,
   ) => {
     let rest = amount;
     if (amount >= 0) {
-      for (const g of manual
-        ? [carryover, seniority, annual]
-        : [carryover, annual, seniority]) {
+      const carried = Math.min(rest, Math.max(0, remaining(carryover)));
+      carryover[field] += carried;
+      rest -= carried;
+      if (field === "used") {
+        const preferred = allowance(at, Math.min(rest, remaining(annual)));
+        if (manual) {
+          annual.used += preferred;
+          rest -= preferred;
+        }
+      }
+      for (const g of manual ? [seniority, annual] : [annual, seniority]) {
         const used = Math.min(rest, Math.max(0, remaining(g)));
         g[field] += used;
         rest -= used;
@@ -123,7 +155,7 @@ export function leaveSnapshot(
       else if (m.category === "advance") advance += m.amount;
       else annual.total += m.amount;
     } else if (m.field === "used" || m.field === "expired")
-      consume(m.field, m.amount, m.category === "used");
+      consume(m.field, m.amount, m.category === "used", m.date);
   }
   for (const g of [carryover, annual, seniority]) {
     g.total = r(g.total);
@@ -159,7 +191,8 @@ export function leavePeriod(
   const before = new Date(Date.UTC(year, month - 1, 0))
     .toISOString()
     .slice(0, 10);
-  const initial = leaveSnapshot(movements, before, person, year);
+  // Reclassify prior usage consistently on both sides of the monthly opening.
+  const initial = leaveSnapshot(movements, before, person, year, end);
   for (const key of ["total", "carryover", "annual", "seniority"] as const) {
     const g = result[key],
       p = initial[key];

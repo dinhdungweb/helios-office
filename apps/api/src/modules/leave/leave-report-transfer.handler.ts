@@ -232,16 +232,18 @@ export class LeaveReportExportHandler
     };
   }
   async rows(params: LeaveReportQueryDto, context: TransferContext) {
+    // Round each displayed metric independently. Keep balances and staff details at full precision.
+    const display = (n: number) => Math.sign(n) * Math.round(Math.abs(n) * 10) / 10;
     return (await this.reports.load(params, context.scope)).map((r) => ({
       code: r.employee.code,
       name: r.employee.fullName,
       position: r.employee.position?.name ?? "",
       department: r.employee.department.name,
-      remaining: r.remaining,
-      advance: r.advance,
+      remaining: display(r.remaining),
+      advance: display(r.advance),
       ...Object.fromEntries(
         GROUPS.flatMap(([g]) =>
-          Object.entries(r[g]).map(([key, value]) => [`${g}_${key}`, value]),
+          Object.entries(r[g]).map(([key, value]) => [`${g}_${key}`, display(value)]),
         ),
       ),
     }));

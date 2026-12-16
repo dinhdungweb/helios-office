@@ -4,7 +4,11 @@
 .tabs { min-height: 50px; }
 .tabs > button { align-self: stretch; border: 0; border-bottom: 2px solid transparent; background: transparent; padding: 0; color: var(--color-text-secondary); cursor: pointer; white-space: nowrap; }
 .tabs > button[aria-selected=true] { color: var(--color-accent-primary); border-bottom-color: var(--color-accent-primary); }
-.selection { min-height: 50px; }
+.selection { height: 49px; box-sizing: border-box; gap: 8px; padding-inline: 12px; }
+.selection > button, .selection > div > button { min-width: 57px; justify-content: center; padding: 8px; border-radius: var(--radius-xs); }
+.selection > button:hover, .selection > div > button:hover { background: var(--color-surface-raised); }
+.selection + .toolbar { letter-spacing: normal; font-size: 14px; }
+.selection + .toolbar strong { color: var(--color-text-primary); font-weight: 500; }
 .selection button, .toolbar button, .toolbar a, .viewMenu summary { border: 0; background: transparent; color: var(--color-text-secondary); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; padding: 6px 0; font-size: 13px; }
 .toolbar { min-height: 46px; gap: 16px; font-size: 13px; color: var(--color-text-secondary); flex-wrap: wrap; }
 .toolbar .spacer { flex: 1; }

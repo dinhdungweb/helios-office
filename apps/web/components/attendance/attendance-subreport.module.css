@@ -26,7 +26,7 @@
 
 
 /* Only the identity columns are pinned. Both day headers share the body grid. */
-.mealTable { width:max-content; font-size:14px; }
+.mealTable { width:max-content; font-size:14px; letter-spacing:normal; }
 .mealTable th, .mealTable td {
   box-sizing:border-box; height:38px; min-width:47px; padding:8px 10px;
   line-height:21px; border-right:1px solid var(--color-border-subtle);
@@ -41,14 +41,14 @@
 .mealTable tbody th { position:static; text-align:center; color:inherit; font-weight:400; }
 .mealTable .weekend { background:var(--color-surface-raised); }
 .mealTable :is(thead tr:first-child, tbody tr) > :nth-child(-n+5) {
-  width:var(--cell-width); max-width:var(--cell-width); min-width:var(--cell-width);
+  padding-inline:16px; width:var(--cell-width); max-width:var(--cell-width); min-width:var(--cell-width);
   overflow:hidden; text-overflow:ellipsis;
 }
 .mealTable :is(thead tr:first-child, tbody tr) > :nth-child(1) { --cell-width:54px; left:0; text-align:center; }
-.mealTable :is(thead tr:first-child, tbody tr) > :nth-child(2) { --cell-width:151px; left:54px; }
-.mealTable :is(thead tr:first-child, tbody tr) > :nth-child(3) { --cell-width:185px; left:205px; }
-.mealTable :is(thead tr:first-child, tbody tr) > :nth-child(4) { --cell-width:348px; left:390px; }
-.mealTable :is(thead tr:first-child, tbody tr) > :nth-child(5) { --cell-width:240px; }
+.mealTable :is(thead tr:first-child, tbody tr) > :nth-child(2) { --cell-width:var(--measured-code,151px); left:54px; }
+.mealTable :is(thead tr:first-child, tbody tr) > :nth-child(3) { --cell-width:var(--measured-name,185px); left:calc(54px + var(--measured-code,151px)); }
+.mealTable :is(thead tr:first-child, tbody tr) > :nth-child(4) { --cell-width:var(--measured-dept,348px); left:calc(54px + var(--measured-code,151px) + var(--measured-name,185px)); }
+.mealTable :is(thead tr:first-child, tbody tr) > :nth-child(5) { --cell-width:var(--measured-position,240px); }
 .mealTable tbody td:nth-child(-n+4) { position:sticky; z-index:2; }
 .mealTable thead tr:first-child th:nth-child(-n+4) { z-index:6; }
 @media(max-width:1000px) {
@@ -72,7 +72,7 @@
 .templateOptions form{display:flex;gap:6px;padding:4px 0 8px}.templateOptions input{min-width:0;flex:1;height:36px;border:1px solid var(--color-border-subtle);border-radius:var(--radius-xs);padding:6px;font:inherit}.templateOptions form button{border:0;background:none;color:var(--color-accent-primary);cursor:pointer}
 .mealControls :global(.form-month-picker.is-compact){display:block;position:relative}.mealControls :global(.form-month-picker-trigger){display:flex;align-items:center;gap:6px;border:0;background:none;color:var(--color-text-secondary);font:inherit;font-size:12px;padding:0;min-height:36px;cursor:pointer}
 .mealControls :global(.form-menu-floating){position:fixed;inset:auto;z-index:90;box-sizing:border-box;overflow:auto;border:1px solid var(--color-border-subtle);border-radius:var(--radius-md)}
-.mealTableWrap{margin:16px 0 0 16px;max-height:calc(100dvh - 174px);border-radius:0}
+.mealTableWrap{margin:13.5px 0 0 16px;border:0;max-height:calc(100dvh - 174px);border-radius:0}
 
 
 @media(max-width:1100px){.mealTabs{padding-left:16px}.reportTools{gap:16px}.mealControls{gap:16px}}@media(max-width:800px){.mealTabs{padding-top:0;padding-bottom:8px}.reportTools{margin-left:0;width:100%}.mealTableWrap{max-height:calc(100dvh - 220px)}}

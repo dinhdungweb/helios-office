@@ -2,13 +2,52 @@ import { PayrollDecimal, type PayrollScalar } from "../payroll/payroll-expressio
 import { compileAttendanceExpression } from "./attendance-template-expression";
 
 const raw = "=WORKHOUR";
-const inputs = new Set(["WORKHOUR", "WORKMINUTE", "OVERTIME_MINUTES", "NIGHT", "HOLIDAY", "LEAVEDAY", "WORKHOUR_NB"]);
+const inputs = new Set(["WORKHOUR", "WORKMINUTE", "OVERTIME_MINUTES", "NIGHT", "HOLIDAY", "LEAVEDAY", "WORKHOUR_NB", "DATE", "WEEKDAY"]);
 
-// A default calculation also supersedes a previous custom formula. Never copy
-// salary, profile or cross-table expressions into the general report pipeline.
+// A DATES table has one row for each date. Only fold lookups proven to select
+// the current date. Never copy employee data or unbounded ranges into a job.
+function dailyLookups(rows: unknown[]) {
+  const available = new Map<string, string>();
+  for (const row of rows) {
+    if (!row || typeof row !== "object" || !("scope" in row) || row.scope !== "DATES") continue;
+    if ("key" in row && typeof row.key === "string" && "expression" in row && typeof row.expression === "string" &&
+        !("result" in row && row.result === "text")) available.set(row.key, row.expression);
+  }
+  const cache = new Map<string, string>();
+  const visiting = new Set<string>();
+  const dayInputs = new Set(["DATE", "WEEKDAY"]);
+  function expand(key: string): string {
+    if (dayInputs.has(key)) return key;
+    const found = cache.get(key);
+    if (found) return found;
+    const source = available.get(key);
+    if (!source || visiting.has(key)) throw new Error("Unsupported daily dependency");
+    visiting.add(key);
+    const parsed = compileAttendanceExpression(source);
+    if (parsed.tableReferences.length) throw new Error("Dependent table");
+    const expr = source.trim().replace(/^=/, "").replace(/"(?:[^"]|"")*"|[A-Z][A-Z0-9_]*/gi, token => {
+      const name = token.toUpperCase();
+      return parsed.references.has(name) ? expand(name) : token;
+    });
+    visiting.delete(key);
+    if (expr.length > 498) throw new Error("Daily expression too long");
+    const value = "(" + expr + ")";
+    cache.set(key, value);
+    return value;
+  }
+  return (expression: string) => {
+    const parsed = compileAttendanceExpression(expression);
+    if (!parsed.tableReferences.length) return expression;
+    return expression.replace(/"(?:[^"]|"")*"|\b(?:SUMIFS|AVERAGEIFS)\s*\(\s*DATES\s*!\s*([A-Z][A-Z0-9_]*)\s*[,;]\s*DATES\s*!\s*DATE\s*[,;]\s*DATE\s*\)/gi,
+      (original, key?: string) => key ? expand(key.toUpperCase()) : original);
+  };
+}
+
+// A default calculation also supersedes a previous custom formula.
 export function reportOvertimeFormula(rows: unknown): string {
   if (!Array.isArray(rows) || rows.length > 100) return raw;
   const available = new Map(rows.filter(row => row?.scope === "OVERTIMES").map(row => [row.key, row]));
+  const foldDaily = dailyLookups(rows);
   const used = new Map<string,string>();
   const visiting = new Set<string>();
   function include(key: string): boolean {
@@ -17,10 +56,11 @@ export function reportOvertimeFormula(rows: unknown): string {
     if (!row || visiting.has(key) || typeof row.expression !== "string" ||
         row.result === "text" || !/^[A-Z][A-Z0-9_]{0,39}$/.test(key)) return false;
     visiting.add(key);
-    const parsed = compileAttendanceExpression(row.expression);
+    const expression = foldDaily(row.expression);
+    const parsed = compileAttendanceExpression(expression);
     if (parsed.tableReferences.length || ![...parsed.references].every(include)) return false;
     visiting.delete(key);
-    used.set(key, row.expression);
+    used.set(key, expression);
     return true;
   }
   try {
@@ -37,7 +77,7 @@ type Job = { from: Date; to: Date; employeeIds: unknown; overtimeReportFormula: 
 type Window = { start: number; end: number };
 type Convert = (windows: Window[], kind: string, fallback: number) => number;
 
-function converter(expression: string): Convert {
+function converter(expression: string, date: string): Convert {
   const formulas = new Map<string, ReturnType<typeof compileAttendanceExpression>>();
   try {
     const entries: unknown = expression.startsWith("[") ? JSON.parse(expression) : [["CAL_WORKHOUR", expression]];
@@ -72,6 +112,8 @@ function converter(expression: string): Convert {
           };
           const cache = new Map<string,PayrollScalar>();
           function resolve({ key }: {key: string}): PayrollScalar {
+            if (key === "DATE") return date;
+            if (key === "WEEKDAY") return new PayrollDecimal((new Date(date).getUTCDay() || 7) + 1);
             if (key === "WORKHOUR") return new PayrollDecimal(minutes).div(60);
             if (inputs.has(key)) return new PayrollDecimal(values[key]);
             if (!cache.has(key)) cache.set(key, formulas.get(key)!.evaluate(resolve));
@@ -110,7 +152,8 @@ export function reportOvertimeIndex(jobs: Job[], ids: Set<string>) {
     const day = new Date(date);
     const expression = byEmployee.get(id)?.find(j => j.from <= day && day <= j.to)?.overtimeReportFormula;
     if (!expression || expression === raw) return undefined;
-    if (!compiled.has(expression)) compiled.set(expression, converter(expression));
-    return compiled.get(expression);
+    const key = /\b(?:DATE|WEEKDAY)\b/i.test(expression) ? date + ":" + expression : expression;
+    if (!compiled.has(key)) compiled.set(key, converter(expression, date));
+    return compiled.get(key);
   };
 }

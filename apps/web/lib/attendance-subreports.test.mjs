@@ -1,7 +1,30 @@
 import test from "node:test";
+import ExcelJS from "exceljs";
+import { formatOvertimeTotals } from "./attendance-sheet-format.ts";
 import assert from "node:assert/strict";
 import { mealColumnWidths, mealPreview, automaticScheduleRows, mealBoardCell, mealReportValue, mealCalendarCells, addMealExportPage } from "./attendance-subreports.ts";
 import { checkReportPage, reportGrid, reportPeriod } from "./attendance-report-display.ts";
+test("AT-39 yearly workbook retains numeric zeros and sizes merged captions like Trial", async () => {
+  const book = new ExcelJS.Workbook();
+  const sheet = book.addWorksheet("Sheet1");
+  sheet.addRow(["STT", "Tháng 1", null]);
+  sheet.addRow([null, "Tổng số \n giờ làm \n theo quy định \n(theo tháng)", "Số giờ làm thêm \n ngày nghỉ tuần"]);
+  sheet.mergeCells("A1:A2");
+  sheet.mergeCells("B1:C1");
+  sheet.addRow(["A", 0, 126]);
+  formatOvertimeTotals(sheet, 2);
+  const file = new ExcelJS.Workbook();
+  await file.xlsx.load(await book.xlsx.writeBuffer());
+  const saved = file.worksheets[0];
+  assert.deepEqual(saved.columns.map(c => c.width), [5, 50, 38.4]);
+  assert.equal(saved.getCell("C1").master.address, "B1");
+  assert.equal(saved.getCell("B3").value, 0);
+  assert.equal(saved.getCell("C3").value, 126);
+  assert.equal(saved.getCell("C3").font.name, "Arial");
+  assert.equal(saved.getCell("C3").border.left.style, "thin");
+  assert.equal(saved.getCell("C2").alignment.wrapText, true);
+});
+
 test("AT-39 uses the same reporting period in the page title and spreadsheet", () => {
   const args = ["2026-10", "2026-10-02", "2026-10-31"];
   assert.equal(reportPeriod(...args), "02/10/2026 - 31/10/2026");

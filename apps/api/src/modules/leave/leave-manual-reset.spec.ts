@@ -52,6 +52,35 @@ describe("AT-34 Trial monthly and annual manual entries", () => {
       { field: "expired", date: b.date, category: "annual", amount: 1.5 },
     ]);
   });
+  it.each([
+    ["2026-11-30", 1.5, 0.75, 2.75, 0],
+    ["2026-11-30", 0.5, 1, 3, 0.75],
+    ["2026-12-05", 0.5, 0.5, 2.5, 1.25],
+  ] as const)("Trial 13165 allocates %s usage of %s around a replacement grant", (date, amount, senior, closing, expired) => {
+    const input: Movement[] = [
+      { date: "2026-07-01", field: "entitled", amount: 2, category: "seniority" },
+      { date: "2026-07-01", field: "expired", amount: 1, category: "seniority" },
+      ...movements([
+        { date: "2026-11-28", category: "annual", amount: 1.25 },
+        { date, category: "used", amount },
+        { date: "2026-12-03", category: "annual", amount: 2 },
+      ]),
+    ];
+    const year = leavePeriod(input, 2026);
+    const month = leavePeriod(input, 2026, 12);
+    for (const report of [year, month]) {
+      expect(report.annual.closing).toBe(2);
+      expect(report.annual.expired).toBe(expired);
+      expect(report.seniority.closing).toBe(senior);
+      expect(report.remaining).toBe(closing);
+    }
+    expect(month.total.used).toBe(date.startsWith("2026-12") ? amount : 0);
+    expect(month.annual.used).toBe(0);
+    expect(leavePeriod(input, 2026, 11).seniority.used).toBe(date.startsWith("2026-11") ? Math.min(1, amount) : 0);
+    const undo = { date: "2026-12-03", category: "annual", field: "adjusted", amount: -2 };
+    expect(leavePeriod([...input, undo], 2026).seniority.used).toBe(Math.min(1, amount));
+  });
+
   it("matches all five types without rounding the actual ledger", () => {
     const s = leavePeriod(movements(trial), 2026);
     expect(s).toEqual({
@@ -120,6 +149,11 @@ describe("AT-34 Trial monthly and annual manual entries", () => {
         events,
       ).closing;
     const baseline = calc([]);
+    const renewed = movements([
+      item(10, "seniority", 1), item(11, "annual", 1.25),
+      item(12, "used", 0.5), item(13, "annual", 2),
+    ]).map(m => ({ ...m, ledgerCategory: m.category, category: m.field === "expired" ? "expired" : m.category })) as PolicyMovement[];
+    expect(calc(renewed)).toMatchObject({ annual: baseline.annual + 2, seniority: baseline.seniority + 1 });
     expect(calc(input)).toMatchObject({
       annual: baseline.annual + 1.5,
       seniority: baseline.seniority + 1.75,

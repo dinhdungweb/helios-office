@@ -1,7 +1,7 @@
 "use client";
 // AT-39: attendance reports (1Office "Báo cáo chấm công") — list, report view, viewers dialog and export.
 import { AssignmentMultiSelect } from "@/components/hcns/assignment-multi-select";
-import { formatAttendanceSheet, requestReportValue } from "@/lib/attendance-sheet-format";
+import { formatAttendanceSheet, formatOvertimeTotals, requestReportValue } from "@/lib/attendance-sheet-format";
 import Link from "next/link";
 import type { Route } from "next";
 import { useMemo, useEffect, useRef, useState, useSyncExternalStore, useTransition, type FormEvent } from "react";
@@ -201,6 +201,16 @@ function headerRows(columns: AttendanceReportColumn[]) {
   return { grouped, top, bottom: columns.filter((column) => column.group) };
 }
 
+const overtimeCaptions: Record<string, string> = {
+  scheduled: "Tổng số \n giờ làm \n theo quy định \n(theo tháng)",
+  dayOff: "Số giờ làm thêm \n ngày nghỉ tuần",
+  holiday: "Số giờ làm thêm \n ngày nghỉ lễ",
+  weekday: "Số giờ làm thêm \n ngày nghỉ thường",
+  leave: "Số giờ làm thêm \n (nghỉ bù)",
+  worked: "Tổng số giờ \nlàm việc \ntrong tháng",
+  overtime: "Tổng số giờ \nlàm thêm \ntrong tháng"
+};
+
 const cellText = (value: AttendanceReportCell) => value === null || value === undefined || value === "" ? "--" : typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? viDate(value) : String(value);
 
 // Trial daily reports store nonzero fines as formatted text in Sheet1.
@@ -293,24 +303,11 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
       const dailyRequest = ["leave", "absence", "overtime", "overtime-actual"].includes(data.key);
       const sheet = workbook.addWorksheet("Sheet1");
       const header = 1;
-      const labels: Record<string, string> = {
-        scheduled: "Tổng số \n giờ làm \n theo quy định \n(theo tháng)",
-        dayOff: "Số giờ làm thêm \n ngày nghỉ tuần",
-        holiday: "Số giờ làm thêm \n ngày nghỉ lễ",
-        weekday: "Số giờ làm thêm \n ngày nghỉ thường",
-        leave: "Số giờ làm thêm \n (nghỉ bù)",
-        worked: "Tổng số giờ \nlàm việc \ntrong tháng",
-        overtime: "Tổng số giờ \nlàm thêm \ntrong tháng"
-      };
       const output = reportGrid(data.key, data.columns, rows);
       const { grouped } = headerRows(output.columns);
       if (grouped) {
         sheet.addRow(output.columns.map(c=>c.group??c.label));
-        const sub = sheet.addRow(output.columns.map(c => c.group ? (monthly && labels[c.key.split(":").pop()!]) || c.label : null));
-        if (monthly) {
-          sub.height = 78;
-          sub.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
-        }
+        sheet.addRow(output.columns.map(c => c.group ? (monthly && overtimeCaptions[c.key.split(":").pop()!]) || c.label : null));
         let i=1;
         for(const h of headerRows(output.columns).top){
           if(h.column)sheet.mergeCells(header,i,header+1,i);
@@ -336,7 +333,8 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
         if (row.group) line.font = { bold: true, color: { argb: "FFFF0000" } };
       }
       if (dailyRequest) formatAttendanceSheet(sheet, grouped ? 2 : 1);
-      else sheet.columns.forEach((column, index) => { column.width = monthly ? [8, 25, 32, 34][index] ?? 20 : index < 3 ? 26 : 16; });
+      else if (monthly) formatOvertimeTotals(sheet, grouped ? 2 : 1);
+      else sheet.columns.forEach((column, index) => { column.width = index < 3 ? 26 : 16; });
       const buffer = await workbook.xlsx.writeBuffer();
       const url = URL.createObjectURL(new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
       const anchor = document.createElement("a");
@@ -409,10 +407,10 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
           <tr>{header.top.map((cell, index) => cell.column
             ? <th key={cell.column.key} rowSpan={header.grouped ? 2 : 1} className={cell.column.align ? css[cell.column.align] : undefined}>{cell.label}</th>
             : <th key={`${cell.label}-${index}`} colSpan={cell.span} className={css.center}>{cell.label}</th>)}</tr>
-          {header.grouped ? <tr>{header.bottom.map((column) => <th key={column.key} className={column.align ? css[column.align] : undefined}>{column.label}</th>)}</tr> : null}
+          {header.grouped ? <tr>{header.bottom.map((column) => <th key={column.key} className={column.align ? css[column.align] : undefined}>{(monthly && overtimeCaptions[column.key.split(":").pop()!]?.replace(/ *\n */g, "\n")) || column.label}</th>)}</tr> : null}
         </thead>
         <tbody>{shown.map(row => <tr key={row.id} className={row.group ? css.groupRow : undefined}>
-          {grid.columns.map((column) => <td key={column.key} data-status={actual && column.key === "status" ? String(row.cells.status) : undefined} className={[column.align ? css[column.align] : "", data.key === "department-hours" && column.key === "department" ? css.departmentCell : ""].join(" ")}>{cellText(displayReportValue(column.key, row.cells[column.key]))}</td>)}
+          {grid.columns.map((column) => <td key={column.key} data-status={actual && column.key === "status" ? String(row.cells.status) : undefined} className={[column.align ? css[column.align] : "", data.key === "department-hours" && column.key === "department" ? css.departmentCell : ""].join(" ")}>{monthly && column.group && row.cells[column.key] === 0 ? "--" : cellText(displayReportValue(column.key, row.cells[column.key]))}</td>)}
         </tr>)}</tbody>
       </table> : <p className={css.empty}><ChartLineSquare size={28}/>Không tìm thấy kết quả nào</p>}
     </div>
