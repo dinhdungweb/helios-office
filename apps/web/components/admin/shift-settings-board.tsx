@@ -257,7 +257,7 @@ function ShiftDialog({
         <div className="shift-dialog-grid">
           <label className="account-dialog-field">
             <span>Mã ca *</span>
-            <input defaultValue={shift?.code} maxLength={12} name="code" placeholder="VD: HC, CD, C1" required />
+            <input defaultValue={shift?.code} maxLength={100} name="code" placeholder="VD: HC, CD, C1" required />
           </label>
           <label className="account-dialog-field">
             <span>Tên ca *</span>
@@ -539,12 +539,12 @@ async function exportShiftRows(data: Catalog, selected: string[]) {
     const { values } = shiftCells(shift,data);
     const cells = values.map(blank);
     const periods = shift.segments ?? [];
-    if (periods.length) {
-      cells[2] = periods.map(p=>minuteToTime(p.startMinute)).join("|");
-      cells[3] = periods.map(p=>minuteToTime(p.endMinute)).join("|");
-      cells[9] = periods.map(p=>p.workUnits).join("|");
-    }
-    const intervals = periods.map(p=>minuteToTime(p.startMinute)+"-"+minuteToTime(p.endMinute)+" | Số công: "+p.workUnits).join("\n");
+    const intervals = periods.map(p=>{
+      const hours = ((p.endMinute-p.startMinute+1440)%1440)/60;
+      return "- "+minuteToTime(p.startMinute)+"-"+minuteToTime(p.endMinute)+
+        " | Qua ngày: "+yesNo(p.endMinute<p.startMinute)+" | Tổng giờ: "+Number(hours.toFixed(4))+
+        " | Số công: "+p.workUnits;
+    }).join("\n");
     const overtime = (shift.overtimeSegments ?? []).map(p=>{
       const minutes = (p.endMinute - p.startMinute + 1440) % 1440;
       const units = p.workUnits ?? Number((minutes/480).toFixed(4));
@@ -553,7 +553,7 @@ async function exportShiftRows(data: Catalog, selected: string[]) {
         " | Tổng giờ: "+Number((minutes/60).toFixed(4))+" | Số công: "+units;
     }).join("\n");
     if (overtime && shift.endMinute > shift.startMinute && !shift.overtimeOnShiftDate) {
-      cells[14] = null;
+      if (!periods.length) cells[14] = null;
       cells[25] = null;
     }
     const targets = shiftScopes(data).filter(item=>shift.automationTargets?.includes(item.value))

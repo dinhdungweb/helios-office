@@ -54,15 +54,15 @@ export class ShiftOvertimeSegmentDto {
 }
 
 export class ShiftImportLineDto {
-  @IsArray() @ArrayMaxSize(36) @IsString({each:true}) @MaxLength(1024,{each:true}) cells!: string[];
+  @IsArray() @ArrayMaxSize(37) @IsString({each:true}) @MaxLength(1024,{each:true}) cells!: string[];
 }
 
 export class ShiftImportDto {
-  @IsOptional() @IsArray() @ArrayMaxSize(36) @ArrayUnique()
+  @IsOptional() @IsArray() @ArrayMaxSize(37) @ArrayUnique()
   @IsString({each:true}) @Matches(/^(?:[A-Z]|[A-C][A-Z])$/,{each:true}) columns?: string[];
 
-  @IsArray() @ArrayMinSize(3) @ArrayMaxSize(36) @ArrayUnique()
-  @IsInt({each:true}) @Min(0,{each:true}) @Max(35,{each:true}) fields!: number[];
+  @IsArray() @ArrayMinSize(3) @ArrayMaxSize(37) @ArrayUnique()
+  @IsInt({each:true}) @Min(0,{each:true}) @Max(36,{each:true}) fields!: number[];
 
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100)
   @ValidateNested({each:true}) @Type(()=>ShiftImportLineDto) rows!: ShiftImportLineDto[];
@@ -71,7 +71,7 @@ export class ShiftImportDto {
 export class CreateShiftDto {
   @ApiProperty({ example: "HC" })
   @IsString()
-  @Matches(/^[A-Za-z0-9À-ỹ_-]{1,12}$/, { message: "Mã ca gồm 1–12 ký tự chữ, số, gạch ngang hoặc gạch dưới." })
+  @Matches(/^[A-Za-z0-9À-ỹ_-]{1,100}$/, { message: "Mã ca gồm 1–100 ký tự chữ, số, gạch ngang hoặc gạch dưới." })
   code!: string;
 
   @ApiProperty({ example: "Hành chính" })

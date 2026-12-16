@@ -786,40 +786,47 @@ export class LeaveReportService {
             },
           },
         });
-        const target = accrualTarget(
-          {
-            startDate: localDate(
-              employee.startDate.getTime(),
-              "Asia/Ho_Chi_Minh",
-            ),
-            endDate: employee.endDate
-              ? localDate(employee.endDate.getTime(), "Asia/Ho_Chi_Minh")
-              : null,
-          },
-          year,
-          month,
-        );
-        const accrualKey = `recalculate:${year}-${String(month).padStart(2, "0")}:${randomUUID()}`;
-        await this.balances.post(tx, {
-          employeeId,
-          leaveTypeId: annual.id,
-          year,
-          field: "entitled",
-          amount:
-            Math.round((target - Number(current?.entitled ?? 0)) * 100) / 100,
-          kind: "accrual",
-          sourceKey: accrualKey,
-          actorId: user.account?.employeeId,
-          reason: "Tính toán lại phép",
-        });
-        await tx.leaveBalanceTransaction.updateMany({
-          where: { sourceKey: accrualKey, balance: { employeeId, year } },
-          data: {
-            effectiveDate: new Date(
-              `${year}-${String(month).padStart(2, "0")}-01T00:00:00Z`,
-            ),
-          },
-        });
+        // Rebuild the cumulative entitlement at each month's boundary. Existing
+        // undated opening balances stay in January, as in the report reader.
+        const history = current ? await tx.leaveBalanceTransaction.findMany({
+          where: { balanceId: current.id, field: "entitled" },
+          select: { amount: true, sourceKey: true, createdAt: true, effectiveDate: true },
+        }) : [];
+        const byMonth = Array<number>(13).fill(0);
+        let opening = Number(current?.entitled ?? 0);
+        for (const row of history) {
+          const amount = Number(row.amount);
+          const period = row.effectiveDate ? date(row.effectiveDate).slice(0, 7)
+            : /^accrual:(\d{4}-\d{2})/.exec(row.sourceKey ?? "")?.[1]
+              ?? localDate(row.createdAt.getTime(), "Asia/Ho_Chi_Minh").slice(0,7);
+          if (period.startsWith(year+"-")) {
+            byMonth[Number(period.slice(5))] += amount;
+            opening -= amount;
+          }
+        }
+        const person = {
+          startDate: localDate(employee.startDate.getTime(), "Asia/Ho_Chi_Minh"),
+          endDate: employee.endDate ? localDate(employee.endDate.getTime(), "Asia/Ho_Chi_Minh") : null,
+        };
+        let entitled = opening;
+        for (let m = 1; m <= month; m++) {
+          entitled += byMonth[m];
+          if (m < fromMonth) continue;
+          const amount = Math.round((accrualTarget(person,year,m) - entitled)*100)/100;
+          if (!amount) continue;
+          const period = year + "-" + String(m).padStart(2,"0");
+          const sourceKey = "recalculate:" + period + ":" + randomUUID();
+          await this.balances.post(tx, {
+            employeeId, leaveTypeId: annual.id, year, field: "entitled", amount,
+            kind: "accrual", sourceKey, actorId: user.account?.employeeId,
+            reason: "Tính toán lại phép",
+          });
+          await tx.leaveBalanceTransaction.updateMany({
+            where: { sourceKey, balance: { employeeId, year } },
+            data: { effectiveDate: new Date(period+"-01T00:00:00Z") },
+          });
+          entitled += amount;
+        }
         const previous = await tx.leaveBalance.findUnique({
           where: {
             employeeId_leaveTypeId_year: {

@@ -116,6 +116,14 @@ describe("AT-32 device settings and replay", () => {
     expect(recalc.request).toHaveBeenCalledWith({ from: "2026-12-04", to: "2026-12-05", employeeIds: ["e1"], reason: "manual", requestedById: "hr" });
     expect(prisma.auditLog.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ action: "attendance_device.reprocess" }) }));
   });
+  it("rejects paused machines and ranges preceding their sync date before reading logs", async () => {
+    for (const override of [{status:"inactive"},{syncFromDate:new Date("2026-12-06Z")}]) {
+      const { service, recalc, prisma } = setup(device(override));
+      await expect(service.reprocess(caller,"dev-1","2026-12-04","2026-12-05")).rejects.toThrow(/tạm dừng|đồng bộ/);
+      expect(prisma.attendanceRawLog.groupBy).not.toHaveBeenCalled();
+      expect(recalc.request).not.toHaveBeenCalled();
+    }
+  });
   it("does not calculate an unfiltered scope for an empty device and rejects invalid ranges", async () => {
     const { service, recalc } = setup();
     await expect(service.reprocess(caller, "dev-1", "2026-12-05", "2026-12-05")).resolves.toMatchObject({ logs: 0, employees: 0, job: null });

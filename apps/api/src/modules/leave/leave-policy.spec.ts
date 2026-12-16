@@ -587,6 +587,17 @@ describe("AT-35 seniority, bonus and advances", () => {
     expect(r.entries["grant:2026-07:seniority"]).toMatchObject({amount:1});
     expect(r.entries["grant:2026-01:seniority"]).toBeUndefined();
   });
+  it("uses the configured leave period for long unpaid leave across calendar months", () => {
+    const {config}=setup({longUnpaidExcluded:true,longUnpaidLeaveCutoff:10,longUnpaidReturnCutoff:10},26);
+    const grant=(from:string,to:string)=>monthlyPolicyGrant(config,person({leaves:[
+      {from,to,date:from,units:1,paid:false,deductsBalance:false,maternity:false,code:"KL"}
+    ]}),"2026-02","2026-03-25").annual;
+    expect(grant("2026-01-01","2026-02-25")).toBe(1);
+    expect(grant("2026-01-01","2026-03-08")).toBe(1);
+    expect(grant("2026-01-01","2026-03-09")).toBe(0);
+    expect(grant("2026-03-10","2026-04-15")).toBe(0);
+    expect(grant("2026-03-11","2026-04-15")).toBe(1);
+  });
   it("uses the actual return day after inclusive long unpaid leave",()=>{
     const {config}=setup({longUnpaidExcluded:true,longUnpaidLeaveCutoff:15,longUnpaidReturnCutoff:15});
     const grant=(to:string)=>monthlyPolicyGrant(config,person({leaves:[{from:"2026-02-01",to,date:"2026-02-01",units:1,paid:false,deductsBalance:false,maternity:false,code:"KL"}]}),"2026-03","2026-03-31");

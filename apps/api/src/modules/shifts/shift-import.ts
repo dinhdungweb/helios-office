@@ -38,7 +38,8 @@ export const shiftFields = [
   "Đối tượng áp dụng ca",
   "Tính toán lại phép dựa theo giờ linh hoạt",
   "Linh hoạt giờ vào nửa ca còn lại khi nghỉ nửa ca đầu",
-  "Các thời gian làm thêm"
+  "Các thời gian làm thêm",
+  "Các khoảng làm việc" // Append only. Saved import mappings store numeric IDs.
 ];
 
 type Target = {id:string; name:string; code?:string};
@@ -86,10 +87,29 @@ export function parseShiftLine(fields:number[], cells:string[], refs:ShiftImport
   if(!cell(1))fail(1,"không được trống.");
   if(!cell(9))fail(9,"không được trống.");
   const multi=flag(28), starts=split(2),ends=split(3),units=split(9);
-  if(!starts.length || starts.length!==ends.length || starts.length!==units.length || multi!==(starts.length>1))
+  const details = cell(36).split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  if (details.length) {
+    if (!multi || details.length < 2 || details.length > 6 || starts.length !== 1 || ends.length !== 1 || units.length !== 1)
+      fail(36,"cần từ 2 đến 6 khoảng với giờ vào, giờ ra và tổng công của cả ca.");
+  } else if(!starts.length || starts.length!==ends.length || starts.length!==units.length || multi!==(starts.length>1))
     fail(2,"và giờ ra, tổng công cần đủ từng khoảng, phân cách bằng dấu |.");
-  const parts=starts.map((s,n)=>({startMinute:clock(2,s),endMinute:clock(3,ends[n]),workUnits:number(9,units[n])}));
+  const parts = details.length ? details.map(raw => {
+    const match = /^-\s*(\d\d?:\d\d)-(\d\d?:\d\d) \| Qua ngày: (Có|Không) \| Tổng giờ: ([\d.,]+) \| Số công: ([\d.,]+)$/iu.exec(raw);
+    if (!match) fail(36,"không đúng định dạng.");
+    const startMinute = clock(36,match[1]), endMinute = clock(36,match[2]);
+    if (startMinute === endMinute || (endMinute < startMinute) !== (fold(match[3]) === "có") ||
+        Math.round(number(36,match[4])*60) !== (endMinute-startMinute+1440)%1440)
+      fail(36,"không khớp tổng giờ hoặc qua ngày.");
+    return { startMinute,endMinute,workUnits:number(36,match[5]) };
+  }) : starts.map((s,n)=>({startMinute:clock(2,s),endMinute:clock(3,ends[n]),workUnits:number(9,units[n])}));
   const startMinute=parts[0].startMinute,endMinute=parts[parts.length-1].endMinute;
+  if (details.length) {
+    if (startMinute !== clock(2) || endMinute !== clock(3)) fail(36,"không khớp giờ vào, giờ ra.");
+    const sum = parts.reduce((total,p)=>total+p.workUnits,0);
+    if (Math.abs(Math.round(sum*100)/100-number(9))>1e-8) fail(36,"không khớp tổng công.");
+    const minutes = parts.reduce((total,p)=>total+(p.endMinute-p.startMinute+1440)%1440,0);
+    if (cell(8) && Math.round(number(8)*60)!==minutes) fail(36,"không khớp tổng giờ của ca.");
+  }
   if(cell(14)&&flag(14)!==(endMinute<startMinute))fail(14,"không khớp giờ vào và giờ ra.");
   const flexMode=choice(11,{"Không áp dụng":"none","Áp dụng cho giờ vào và giờ nghỉ của ca":"with_break","Chỉ áp dụng cho giờ vào của ca":"shift","Linh hoạt":"quota"} as const,"none");
   if((cell(12)||cell(13))&&(flexMode==="none"||flexMode==="quota"))fail(11,"chưa bật giờ vào linh hoạt.");

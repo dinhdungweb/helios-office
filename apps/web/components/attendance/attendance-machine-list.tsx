@@ -63,7 +63,8 @@ export function AttendanceMachineList({ data, access }: { data: Extract<DeviceBo
     const today = new Intl.DateTimeFormat("en-CA", {timeZone:"Asia/Ho_Chi_Minh",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
     const minimum = new Date(Date.parse(`${today}T00:00:00Z`) - 365 * 86400000).toISOString().slice(0,10);
     const configured = device.syncFromDate?.slice(0,10) ?? minimum;
-    const from = configured < minimum ? minimum : configured > today ? today : configured;
+    if (configured > today) { setError("Chưa đến ngày đồng bộ của máy."); return; }
+    const from = configured < minimum ? minimum : configured;
     setBusy(true); const result = await reprocessDeviceAction(device.id,from,today); setBusy(false);
     if (!result.ok) setError(result.error); else done(result.data.job ? "Đã đẩy lại chấm công." : "Không có dữ liệu chấm công trong khoảng tải của máy.");
   };

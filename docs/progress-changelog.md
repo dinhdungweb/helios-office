@@ -1,5 +1,17 @@
 ## 16/12/2026 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39
 
+Chrome HELIOSOFFICIAL đã kiểm tra menu máy tạm dừng, lịch sử và tải Excel, chỉnh phép rồi hoàn nguyên, phép năm và tháng, hai mốc cắt nghỉ dài hạn, chốt và hoàn công mẫu QA, ca hai khoảng cùng làm thêm qua đêm, báo cáo theo công thức phụ thuộc cột. Khớp Excel 36 ô số phép, 37 tiêu đề và 37 ô ca, 95 ô báo cáo năm. Mẫu 586 về 288 giờ và không hoạt động. Ca 967 không hoạt động. Không thay đổi chính sách chung. [Biên bản, dữ liệu và phạm vi chưa xác nhận](test-reports/2026-12-16-at32-39-segments.md). Giữ sáu mục ở trạng thái partial cho đến khi đối chiếu đủ các tình huống còn lại.
+
+## 16/12/2026 16h27 · Hậu kiểm AT-32, AT-34, AT-35, AT-37, AT-38, AT-39
+
+[6949087](https://github.com/dinhdungweb/helios-office/commit/6949087c7f4bce870647104bb5f3ca86ff493aee) đã lên main. [Actions](https://github.com/dinhdungweb/helios-office/actions/runs/49760648315) bị khóa thanh toán trước khi chạy. VPS tự triển khai. Lúc 16h24m53 bản dựng đổi từ o6Q6_x83lpJNxarG4zxNP sang Y6Zg2HjrgWSZTGgoP2kMQ. Ba lần kiểm tra đều thấy cơ sở dữ liệu, Redis và worker hoạt động. Kiểm tra quyền khi chưa đăng nhập trả 401 ở API nhân sự và 307 ở trang có bảo vệ.
+
+Chrome HELIOSOFFICIAL mở 29 URL gồm 6 trang máy, 4 trang phép, công ăn, 4 trang lịch tự động, 3 trang ca, danh sách và 10 chi tiết báo cáo. Không bị trả về đăng nhập, không thấy lỗi tải hay tràn ngang tài liệu. Đã mở form Tạo mới ca, bật nhận ca để kiểm tra Phòng ban, Vị trí, Chức vụ. Chọn cộng phép theo ngày làm thực tế rồi tải lại không lưu, mở hộp tính tháng rồi hủy. Kiểm tra menu máy và 3 tab công ăn. Không ghi dữ liệu thử lên production.
+
+Danh sách, thời gian làm việc, giờ theo phòng ban và tổng giờ làm thêm tháng khớp cấu trúc tiêu đề trên hai hệ thống. Số cột nghỉ 23/12, vắng 34/6 do danh mục Trial và production khác nhau. Đi muộn, về sớm, tổng hợp trống trên Trial. Đơn làm thêm và thực tế trống trên production trong kỳ đang xem. Kiểm tra tính và tệp xuất trên QA riêng. [Biên bản và phần chưa xác minh](test-reports/2026-12-16-at32-39-periods.md). Cả sáu mục vẫn partial. Tiếp tục kiểm chứng thiết bị thật khi có nguồn log, các biên phép và ca, chỉnh công ăn sau chốt, công thức phụ thuộc bảng khác.
+
+## 16/12/2026 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39
+
 Đã xác định sai lệch làm thêm theo công thức từng kỳ và kiểm chứng trên QA. Chrome HELIOSOFFICIAL đã đối chiếu máy chấm, bảng phép năm và tháng, cài đặt phép, ba tab công ăn, ca làm việc, ba báo cáo làm thêm. QA khớp 293 ô làm thêm, 111 ô công ăn và 37 ô dữ liệu ca. Mẫu 586 đã ngừng, số liệu trở về 288 giờ. Ca 966 không hoạt động. Xem [dữ liệu, phạm vi và các phần còn thiếu](test-reports/2026-12-16-at32-39-periods.md). Sáu mục vẫn partial. Bước tiếp theo kiểm tra bản phát hành và tiếp tục đối chiếu các trường hợp nêu trong biên bản.
 
 ## 16/12/2026 15h20 · Hậu kiểm AT-32, AT-34, AT-35, AT-37, AT-38, AT-39

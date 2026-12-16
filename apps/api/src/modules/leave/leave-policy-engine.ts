@@ -193,7 +193,13 @@ function monthlyDays(p: LeavePolicyRule, month: string) {
       : 1
     : monthlyPortion(p.annualDays, p, month);
 }
-function suspended(p: LeavePolicyRule, person: PolicyPerson, month: string) {
+function suspended(p: LeavePolicyRule, person: PolicyPerson, start: string, end: string) {
+  // Place each cutoff inside the actual leave period, including cycles whose
+  // first and last days fall in different calendar months.
+  const cutoff = (day: number) => {
+    const month = (day < Number(start.slice(8)) ? end : start).slice(0,7);
+    return month + "-" + String(Math.min(day, Number(monthEnd(month).slice(8)))).padStart(2,"0");
+  };
   return person.leaves.some((l) => {
     const enabled = l.maternity
       ? p.maternityExcluded
@@ -201,24 +207,20 @@ function suspended(p: LeavePolicyRule, person: PolicyPerson, month: string) {
         new Date(l.to).getTime() - new Date(l.from).getTime() >=
           29 * 86400000 &&
         p.longUnpaidExcluded;
-    if (!enabled || l.from.slice(0, 7) > month || l.to.slice(0, 7) < month)
+    if (!enabled || l.from > end || l.to < start)
       return false;
     const startCut = l.maternity
         ? p.maternityLeaveCutoff
         : p.longUnpaidLeaveCutoff,
       endCut = l.maternity ? p.maternityReturnCutoff : p.longUnpaidReturnCutoff;
     if (
-      l.from.slice(0, 7) === month &&
-      startCut !== null &&
-      Number(l.from.slice(8)) > startCut
+      startCut !== null && l.from > cutoff(startCut)
     )
       return false;
     // toDate is inclusive. A return on the cutoff is not before it.
     const returned = new Date(Date.parse(l.to) + 86400000).toISOString().slice(0, 10);
     if (
-      returned.slice(0, 7) === month &&
-      endCut !== null &&
-      Number(returned.slice(8)) < endCut
+      returned <= end && endCut !== null && returned < cutoff(endCut)
     )
       return false;
     return true;
@@ -290,7 +292,7 @@ export function monthlyPolicyGrant(
     Number(person.end.slice(8)) < p.terminationCutoff
   )
     return zero;
-  if (suspended(p, person, month)) return zero;
+  if (suspended(p, person, start, end)) return zero;
   const last = asOf < end ? asOf : end;
   // Trial's FIRST mode grants the vested seniority allowance independently
   // of the monthly attendance threshold. Later anniversaries add only the delta.

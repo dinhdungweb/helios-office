@@ -18,6 +18,22 @@ export function automaticScheduleRows(grid: ScheduleGrid) {
 
 // Trial 585: the first half of the pair is a day marker. Explicit source
 // formulas populate their own tabs. Only a DATES formula fills the daily board.
+// A split template returns only the dates in each segment, not a full month.
+export function mealCalendarCells(dates: string[], cells: ReturnType<typeof mealBoardCell>[]) {
+  const byDate = new Map(cells.map(cell => [cell.date, cell]));
+  return dates.map(date => byDate.get(date) ?? {
+    date, shown:false, blankShift:false, count:0, value:null, absent:false, issue:null,
+  });
+}
+
+// Pagination counts people, even if one employee has several distinct rows.
+export function addMealExportPage(seen: Set<string>, ids: string[], rowCount: number) {
+  const page = new Set(ids);
+  if (ids.length !== rowCount || !page.size || [...page].some(id=>!id || seen.has(id)))
+    throw new Error("changed");
+  for (const id of page) seen.add(id);
+}
+
 export function mealBoardCell(
   cell: {
     date: string;

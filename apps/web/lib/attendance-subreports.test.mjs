@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mealPreview, automaticScheduleRows, mealBoardCell, mealReportValue } from "./attendance-subreports.ts";
+import { mealPreview, automaticScheduleRows, mealBoardCell, mealReportValue, mealCalendarCells, addMealExportPage } from "./attendance-subreports.ts";
 import { checkReportPage, reportGrid, reportPeriod } from "./attendance-report-display.ts";
 test("AT-39 uses the same reporting period in the page title and spreadsheet", () => {
   const args = ["2026-10", "2026-10-02", "2026-10-31"];
@@ -26,6 +26,21 @@ test("AT-37 Trial 585 keeps the shift, overtime and DATES values separate on a t
   assert.equal(mealBoardCell(cell,"shift",today,true,true).blankShift,false);
   assert.equal(display({...off,date:"2026-12-17"},"total",true),null);
   assert.equal(display(off,"total",false),null);
+});
+test("AT-37 dates stay aligned across segments and pagination counts distinct people", () => {
+  const dates=["2026-11-01","2026-11-02"];
+  const part=mealBoardCell({ date:dates[1],meal:{shift:0,overtime:1,total:3,issue:null} },
+    "total",dates[1],true,true);
+  const cells=mealCalendarCells(dates,[part]);
+  assert.equal(cells.length,2);
+  assert.equal(cells[0].shown,false);
+  assert.equal(cells[1].value,3);
+  const seen=new Set();
+  addMealExportPage(seen,["a","a","b"],3);
+  addMealExportPage(seen,["c"],1);
+  assert.equal(seen.size,3);
+  assert.throws(()=>addMealExportPage(seen,["b"],1));
+  assert.throws(()=>addMealExportPage(seen,["d"],2));
 });
 test("meal counts only calculated employed days at or above the selected threshold", () => {
   const cell = { id: "result", date: "2026-12-08", employed: true, workedMinutes: 240, paidLeaveUnits: 1 };

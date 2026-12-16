@@ -35,6 +35,19 @@ describe("AT-39 Trial 586, completed monthly calculations", () => {
     }
     expect(reportOvertimeFormula([])).toBe("=WORKHOUR");
   });
+  it("uses only reachable numeric overtime columns from the completed job, regardless of row order", () => {
+    const row = (key:string,expression:string,scope="OVERTIMES") => ({key,expression,scope});
+    const root = row("CAL_WORKHOUR","=WORKHOUR*CAL_MEALDAY*1.5");
+    const snapshot = reportOvertimeFormula([root,row("CAL_MEALDAY","=1"),row("CAL_MEALDAY","=3","DATES"),row("UNUSED","=SALARY")]);
+    expect(snapshot).not.toContain("SALARY");
+    const convert = (value:string) => reportOvertimeIndex([{...job("=WORKHOUR"),overtimeReportFormula:value}],
+      new Set(["qa"]))("qa",date)?.([{start:1080,end:1380}],"weekday",300);
+    expect(convert(snapshot)).toBe(450);
+    expect(convert("[bad")).toBe(300);
+    for (const expr of ["=CAL_WORKHOUR","=SALARY","=SUM(SHIFTS!WORKHOUR)","=UNKNOWN"]) {
+      expect(reportOvertimeFormula([root,row("CAL_MEALDAY",expr)])).toBe("=WORKHOUR");
+    }
+  });
   it("clips punches and breaks before evaluating separate night rows", () => {
     const convert = reportOvertimeIndex([job("=IF(NIGHT,WORKHOUR*2,WORKHOUR)")], new Set(["qa"]))("qa", date);
     const requests = [{ employeeId: "qa", compensatory: false, ranges: [{ ...range, attendanceCloseRequested: true, convert,

@@ -11,13 +11,32 @@ const refs = {
 const user = {account:{id:"owner", employeeId:"employee"}} as Parameters<ShiftsService["importBatches"]>[0];
 describe("AT-38 import and history", () => {
   it("reads the Trial fields in workbook order and keeps a separate automation scope", () => {
-    expect(shiftFields).toHaveLength(36);
+    expect(shiftFields).toHaveLength(37);
     const line=parseShiftLine([...fields, 11, 12, 13, 22, 27, 32, 34],
       [...cells, "Áp dụng cho giờ vào và giờ nghỉ của ca", "00:30", "0.0208333333", "Có", "Executive", "Phòng QA", "Có"], refs);
     expect(line).toMatchObject({active:false,minutes:480,dto:{
       flexMode:"with_break",flexBeforeMinutes:30,flexAfterMinutes:30,flexAfterLeave:true,
       autoCheckoutLevelIds:["exec"],automationTargets:["@department:qa"],applyDepartmentIds:[]
     }});
+  });
+  it("reads Trial 967 with a split shift and overnight overtime and rejects conflicting summaries", () => {
+    const intervals = "- 08:00-12:00 | Qua ngày: Không | Tổng giờ: 4 | Số công: 0.5\r\n"+
+      "- 14:00-18:00 | Qua ngày: Không | Tổng giờ: 4 | Số công: 0.5";
+    const ot = "- 22:00-01:00 (Hôm nay) | Qua ngày: Có | Loại: Tính công | Tổng giờ: 3 | Số công: 0.375";
+    const parse = (detail=intervals,hours="8",units="1",end="18:00") => parseShiftLine(
+      [0,1,2,3,8,9,28,36,35],["QA38MULTI1612","QA","08:00",end,hours,units,"Có",detail,ot],refs);
+    expect(parse().dto).toMatchObject({
+      segments:[{startMinute:480,endMinute:720,workUnits:0.5},{startMinute:840,endMinute:1080,workUnits:0.5}],
+      overtimeSegments:[{startMinute:1320,endMinute:60,workUnits:0.375,nextDay:false}]
+    });
+    expect(()=>parse(intervals.replace("Không","Có"))).toThrow("qua ngày");
+    expect(()=>parse(intervals.replace("giờ: 4","giờ: 3"))).toThrow("tổng giờ");
+    expect(()=>parse(intervals,"10")).toThrow("tổng giờ");
+    expect(()=>parse(intervals,"8","2")).toThrow("tổng công");
+    expect(()=>parse(intervals,"8","1","17:00")).toThrow("giờ ra");
+    expect(()=>parse(intervals+"\n?")).toThrow("định dạng");
+    expect(parseShiftLine([0,1,2,3,9,28],["X","QA","08:00|14:00","12:00|18:00","0.5|0.5","Có"],refs).dto.segments)
+      .toEqual(parse().dto.segments);
   });
   it("accepts Trial detection titles independently from the general scope", () => {
     const line = parseShiftLine([...fields, 23, 24], [...cells, "Có", "XDKM - TPKD"],

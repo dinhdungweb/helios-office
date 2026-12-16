@@ -135,6 +135,9 @@ export class AttendanceDevicesService {
     parseCalendarDate(from); parseCalendarDate(to);
     if (to < from || Date.parse(to) - Date.parse(from) > 365 * 86400000) throw new BadRequestException("Khoảng ngày từ 1 đến 366 ngày.");
     const device = await this.find(id);
+    if (device.status !== "active") throw new ConflictException("Máy chấm công đang tạm dừng.");
+    const configured = device.syncFromDate?.toISOString().slice(0,10);
+    if (configured && from < configured) throw new BadRequestException("Ngày bắt đầu trước ngày đồng bộ của máy.");
     const policy = await this.prisma.attendancePolicy.findUnique({ where: { id: "default" } });
     const zone = policy?.timezone ?? "Asia/Ho_Chi_Minh";
     const scope = await this.scopes.resolve(user, [DEVICE_MANAGE_PERMISSION]);

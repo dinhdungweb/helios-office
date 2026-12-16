@@ -56,6 +56,19 @@ it("writes requested columns in order and scopes employee names to the export cr
   expect(wb.worksheets[0].getRow(1).values).toEqual([undefined, "Nhân sự", "Mã máy", "Số log"]);
   expect(wb.worksheets[0].getCell("B2").value).toBe("QA");
 });
+it("exports the location label as displayed on the Trial machine list", async () => {
+  const prisma = {
+    attendanceDevice:{findMany:async()=>[
+      {deviceId:"QAAT321512",storeCode:"321512",locationName:"QA AT32 1512"},
+      {deviceId:"QA2",storeCode:"B",workplace:{name:"Kho"}},
+      {deviceId:"QA3",storeCode:"C"},
+    ]},
+    $queryRaw:async()=>[],
+  };
+  const handler = new DeviceTransferHandler(prisma as never, {} as never);
+  const rows=await handler.rows({fields:["location"]});
+  expect(rows.map(row=>row.location)).toEqual(["321512 - QA AT32 1512","B - Kho","C"]);
+});
 it("preserves the requested order for machine rows returned in a different database order", async () => {
   const prisma = {
     attendanceDevice: { findMany: async () => [{id: "b", deviceId: "MIX"}, {id: "a", deviceId: "IMP"}] },

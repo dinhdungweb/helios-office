@@ -103,7 +103,7 @@ export class DeviceTransferHandler implements ImportHandler<Row>, ExportHandler<
       ...(params.status ? { status: params.status } : {}),
       AND: [params.kind === "hanet" ? { machineType: "hanet" } : params.kind === "other" ? { OR: [{ machineType: null }, { machineType: { not: "hanet" } }] } : {},
         params.q ? { OR: ["deviceId", "deviceName", "locationName", "storeCode", "ipAddress"].map(key => ({ [key]: { contains: params.q, mode: "insensitive" } })) } : {}]
-    }, orderBy: { createdAt: "desc" } });
+    }, include: {workplace:{select:{name:true}}}, orderBy: { createdAt: "desc" } });
     // The table sends IDs in display order. SQL IN does not preserve that order.
     if (params.ids?.length) {
       const order = new Map(params.ids.map((id, index) => [id, index]));
@@ -119,8 +119,8 @@ export class DeviceTransferHandler implements ImportHandler<Row>, ExportHandler<
     const date=(v:Date|null,time=false)=>v?new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Ho_Chi_Minh",dateStyle:"short",...(time?{timeStyle:"short"}:{})}).format(v):null;
     return devices.filter(d => matchesDeviceFilter({ ...d, employeeNames: names.get(d.deviceId) ?? "", logCount: facts.get(d.deviceId)?.logs ?? 0, employeeCount: facts.get(d.deviceId)?.people ?? 0 }, filter, facts.get(d.deviceId)?.employees ?? [])).map(d => ({
       creator:d.createdByName,created:date(d.createdAt),from:date(d.syncFromDate),code:d.deviceId,
-      name:DEVICE_TYPE_LABELS[d.machineType??""]||d.deviceName||d.deviceId,place:d.locationName,
-      location:d.storeCode,address:d.ipAddress,connection:null,allow:ALLOWED[d.allowedPunches as keyof typeof ALLOWED]??ALLOWED.both,
+      name:DEVICE_TYPE_LABELS[d.machineType??""]||d.deviceName||d.deviceId,place:d.locationName || d.workplace?.name || null,
+      location:[d.storeCode,d.locationName || d.workplace?.name].filter(Boolean).join(" - ") || null,address:d.ipAddress,connection:null,allow:ALLOWED[d.allowedPunches as keyof typeof ALLOWED]??ALLOWED.both,
       logs:facts.get(d.deviceId)?.logs??0,people:facts.get(d.deviceId)?.people??0,
       employees:exportNames ? names.get(d.deviceId) ?? null : null,sync:date(d.lastSyncAt,true),
       machineType: DEVICE_TYPE_LABELS[d.machineType ?? ""] ?? "", status: d.status === "active" ? "Hoạt động" : "Tạm dừng",  }));

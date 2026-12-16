@@ -1,4 +1,4 @@
-import { PayrollDecimal } from "../payroll/payroll-expression";
+import { PayrollDecimal, type PayrollScalar } from "../payroll/payroll-expression";
 import { compileAttendanceExpression } from "./attendance-template-expression";
 
 const raw = "=WORKHOUR";
@@ -7,12 +7,27 @@ const inputs = new Set(["WORKHOUR", "WORKMINUTE", "OVERTIME_MINUTES", "NIGHT", "
 // A default calculation also supersedes a previous custom formula. Never copy
 // salary, profile or cross-table expressions into the general report pipeline.
 export function reportOvertimeFormula(rows: unknown): string {
-  const row = Array.isArray(rows) && rows.find(r => r?.scope === "OVERTIMES" && r.key === "CAL_WORKHOUR");
-  if (!row || typeof row.expression !== "string") return raw;
-  try {
+  if (!Array.isArray(rows) || rows.length > 100) return raw;
+  const available = new Map(rows.filter(row => row?.scope === "OVERTIMES").map(row => [row.key, row]));
+  const used = new Map<string,string>();
+  const visiting = new Set<string>();
+  function include(key: string): boolean {
+    if (inputs.has(key) || used.has(key)) return true;
+    const row = available.get(key);
+    if (!row || visiting.has(key) || typeof row.expression !== "string" ||
+        row.result === "text" || !/^[A-Z][A-Z0-9_]{0,39}$/.test(key)) return false;
+    visiting.add(key);
     const parsed = compileAttendanceExpression(row.expression);
-    if (parsed.tableReferences.length || [...parsed.references].some(key => !inputs.has(key))) return raw;
-    return row.expression;
+    if (parsed.tableReferences.length || ![...parsed.references].every(include)) return false;
+    visiting.delete(key);
+    used.set(key, row.expression);
+    return true;
+  }
+  try {
+    if (!include("CAL_WORKHOUR")) return raw;
+    // Keep simple snapshots backwards compatible. Store each dependency once,
+    // without copying unrelated columns, employee data or display labels.
+    return used.size === 1 ? used.get("CAL_WORKHOUR")! : JSON.stringify([...used]);
   } catch {
     return raw;
   }
@@ -23,7 +38,20 @@ type Window = { start: number; end: number };
 type Convert = (windows: Window[], kind: string, fallback: number) => number;
 
 function converter(expression: string): Convert {
-  const parsed = compileAttendanceExpression(expression);
+  const formulas = new Map<string, ReturnType<typeof compileAttendanceExpression>>();
+  try {
+    const entries: unknown = expression.startsWith("[") ? JSON.parse(expression) : [["CAL_WORKHOUR", expression]];
+    if (!Array.isArray(entries) || entries.length > 100) throw new Error();
+    for (const [key, source] of entries) {
+      const parsed = compileAttendanceExpression(source);
+      if (parsed.tableReferences.length || [...parsed.references].some(k => !inputs.has(k) && !formulas.has(k)) ||
+          inputs.has(key) || formulas.has(key)) throw new Error();
+      formulas.set(key, parsed);
+    }
+    if (!formulas.has("CAL_WORKHOUR")) throw new Error();
+  } catch {
+    return (_windows, _kind, fallback) => fallback;
+  }
   return (windows, kind, fallback) => {
     if (!fallback) return 0;
     let total = new PayrollDecimal(0);
@@ -42,8 +70,14 @@ function converter(expression: string): Convert {
             HOLIDAY: Number(kind === "holiday"), LEAVEDAY: Number(kind === "day_off"),
             NIGHT: Number(time < 360 || time >= 1320),
           };
-          const hours = parsed.evaluate(({ key }) => key === "WORKHOUR"
-            ? new PayrollDecimal(minutes).div(60) : new PayrollDecimal(values[key]));
+          const cache = new Map<string,PayrollScalar>();
+          function resolve({ key }: {key: string}): PayrollScalar {
+            if (key === "WORKHOUR") return new PayrollDecimal(minutes).div(60);
+            if (inputs.has(key)) return new PayrollDecimal(values[key]);
+            if (!cache.has(key)) cache.set(key, formulas.get(key)!.evaluate(resolve));
+            return cache.get(key)!;
+          }
+          const hours = resolve({key:"CAL_WORKHOUR"});
           if (typeof hours === "string" || !hours.isFinite() || hours.isNegative()) return fallback;
           total = total.plus(hours.times(60));
           covered += minutes;

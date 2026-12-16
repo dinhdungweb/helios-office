@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { addMealExportPage } from "@/lib/attendance-subreports";
 import { Export } from "@/lib/icons";
 import styles from "./attendance-subreport.module.css";
 const choices = [
@@ -19,6 +20,7 @@ export function MealReportExport({
     page: number,
   ) => Promise<{
     dates: string[];
+    employeeIds: string[];
     rows: Values;
     pageCount: number;
     total: number;
@@ -44,6 +46,8 @@ export function MealReportExport({
       const first = await loadAction(mode, 1);
       const { dates, rows, total, pageCount } = first;
       if (!dates.length || !rows.length) throw new Error("empty");
+      const people = new Set<string>();
+      addMealExportPage(people, first.employeeIds, rows.length);
       for (let i = 2; i <= pageCount; i++) {
         const next = await loadAction(mode, i);
         if (
@@ -53,9 +57,10 @@ export function MealReportExport({
           !next.rows.length
         )
           throw new Error("changed");
+        addMealExportPage(people, next.employeeIds, next.rows.length);
         rows.push(...next.rows);
       }
-      if (rows.length !== total) throw new Error("incomplete");
+      if (people.size !== total) throw new Error("incomplete");
       const ExcelJS = await import("exceljs");
       const workbook = new ExcelJS.Workbook();
       const sheet = workbook.addWorksheet("Sheet1", {
