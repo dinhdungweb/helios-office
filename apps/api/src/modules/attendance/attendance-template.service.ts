@@ -401,7 +401,7 @@ export class AttendanceTemplateService {
     },template?.updatedAt);
   }
 
-  async report(user:AuthenticatedUser,id:string,query:AttendanceTemplateReportDto,allFormulaColumns=false,personal=false,file?:CalculationCapture) {
+  async report(user:AuthenticatedUser,id:string,query:AttendanceTemplateReportDto,allFormulaColumns:boolean | "punctuality"=false,personal=false,file?:CalculationCapture) {
     if(personal&&!user.account?.employeeId)throw new ForbiddenException("Tài khoản chưa gắn với hồ sơ nhân sự.");
     const system=file&&!file.request.templateId;
     const stored=system?systemBoard(file.request.employeeId):personal?await this.prisma.attendanceTemplate.findFirst({where:{id,active:true}}):await this.existing(user,id,false,query.shared==="1");
@@ -452,7 +452,13 @@ export class AttendanceTemplateService {
     extraScopes.add("MISSIONS");
     if(file)extraScopes.add("MEETINGS");
     if(details.punches)extraScopes.add("CHECKINOUTS");
-    const formulaColumns=formulas.filter(row=>allFormulaColumns||(personal?row.personal:row.company)).map(({scope,kind,key,label,result,description,displayLabel})=>({scope,kind,key,label:displayLabel?.trim()||label,result,description}));
+    // The punctuality reports need only the fine amounts for the authorized
+    // days. A template can hide those columns on both attendance boards.
+    const formulaColumns=formulas.filter(row=>allFormulaColumns === "punctuality"
+      ? (row.scope === "DATES" || row.scope === "SHIFTS") &&
+        (row.key === "CAL_FINE_LATE" || row.key === "CAL_FINE_SOON")
+      : allFormulaColumns || (personal ? row.personal : row.company)
+    ).map(({scope,kind,key,label,result,description,displayLabel})=>({scope,kind,key,label:displayLabel?.trim()||label,result,description}));
     const standardRules=validateTemplateStandards(template.standardRules);
     const standardOf=await this.standards.resolverFor(query.month);
     const display=templateDisplay(template.displayMode,policy?.timesheetDisplay);

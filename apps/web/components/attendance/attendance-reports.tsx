@@ -103,6 +103,15 @@ function headerRows(columns: AttendanceReportColumn[]) {
 
 const cellText = (value: AttendanceReportCell) => value === null || value === undefined || value === "" ? "--" : typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? viDate(value) : String(value);
 
+// Trial daily reports store nonzero fines as formatted text in Sheet1.
+// Keep the amount numeric for calculations and format only at presentation.
+const dailyFineFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 20 });
+function displayReportValue(key: string, value: AttendanceReportCell) {
+  return ["fine", "lateFine", "earlyFine"].includes(key) && typeof value === "number" && value !== 0
+    ? dailyFineFormat.format(value)
+    : value;
+}
+
 export function AttendanceReportView({ data, item, canManage, people, templates, templateId, query }: {
   data: AttendanceReportData; item: CatalogItem; canManage: boolean; people: AttendanceReportPerson[];
   templates: Array<{ id: string; name: string }>; templateId: string; query: { departmentIds: string; viewBy?:"month"|"quarter"|"year"; q: string };
@@ -179,7 +188,7 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
       const ExcelJS = await import("exceljs");
       const workbook = new ExcelJS.Workbook();
       const workTime = data.key === "work-time";
-      const firstRowHeader = monthly || workTime || data.key === "late" || data.key === "early";
+      const firstRowHeader = monthly || workTime || data.key === "late" || data.key === "early" || data.key === "summary";
       const sheet = workbook.addWorksheet(firstRowHeader ? "Sheet1" : "Báo cáo");
       const header = firstRowHeader ? 1 : 2;
       if (!firstRowHeader) {
@@ -213,8 +222,17 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
       } else sheet.addRow(output.columns.map(c=>c.label));
       for (const row of output.rows) {
         const line = sheet.addRow(output.columns.map((column) => {
-          const value = row.cells[column.key];
-          return typeof value === "number" ? value : value ? cellText(value) : (monthly && column.group) || (workTime && !["fullName","department"].includes(column.key)) ? 0 : null;
+          const value = displayReportValue(column.key, row.cells[column.key]);
+          if (typeof value === "number") return value;
+          if (value) return cellText(value);
+          // Trial summary exports absent incidents as zeros. A recorded
+          // incident without a known fine must remain blank.
+          if (data.key === "summary") {
+            if (["late", "lateCount", "early", "earlyCount"].includes(column.key)) return 0;
+            if (column.key === "earlyFine" && !row.cells.earlyCount) return 0;
+            if (column.key === "lateFine" && !row.cells.lateCount) return 0;
+          }
+          return (monthly && column.group) || (workTime && !["fullName","department"].includes(column.key)) ? 0 : null;
         }));
         if (row.group) line.font = { bold: true, color: { argb: "FFFF0000" } };
       }
@@ -289,7 +307,7 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
           {header.grouped ? <tr>{header.bottom.map((column) => <th key={column.key} className={column.align ? css[column.align] : undefined}>{column.label}</th>)}</tr> : null}
         </thead>
         <tbody>{shown.map(row => <tr key={row.id} className={row.group ? css.groupRow : undefined}>
-          {grid.columns.map((column) => <td key={column.key} className={[column.align ? css[column.align] : "", data.key === "department-hours" && column.key === "department" ? css.departmentCell : ""].join(" ")}>{cellText(row.cells[column.key])}</td>)}
+          {grid.columns.map((column) => <td key={column.key} className={[column.align ? css[column.align] : "", data.key === "department-hours" && column.key === "department" ? css.departmentCell : ""].join(" ")}>{cellText(displayReportValue(column.key, row.cells[column.key]))}</td>)}
         </tr>)}</tbody>
       </table> : <p className={css.empty}>Không tìm thấy kết quả nào</p>}
     </div>

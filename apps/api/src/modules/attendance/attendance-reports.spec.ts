@@ -1,5 +1,6 @@
+import { compileTemplateFormulas, evaluateTemplateFormulas } from "./attendance-template-formulas";
 import {
-  absenceReport, attendanceReportOf, canOpenReport, departmentHoursReport, leaveReport, overtimeActualReport, overtimeRequestReport,
+  absenceReport, attendanceReportOf, dailyFine, canOpenReport, departmentHoursReport, leaveReport, overtimeActualReport, overtimeRequestReport,
   overtimePeriodReport, overtimeTotalReport, punctualityReport, summaryReport, workTimeReport, type DaySource, type ReportPerson
 } from "./attendance-reports";
 
@@ -48,6 +49,39 @@ describe("attendance reports (AT-39)", () => {
     ], "2026-12-01", "2026-12-10");
     expect(result.rows).toHaveLength(1);
     expect(result.rows[0].cells).toMatchObject({ date: "2026-12-01", hours: null, leaveHours: 1.5, yearHours: 2, yearLeaveHours: 1.5 });
+  });
+
+  it("calculates both hidden Trial 42 shift penalties above 15 minutes", () => {
+    const formulas = compileTemplateFormulas(["LATE", "SOON"].map(kind => ({
+      scope: "SHIFTS", kind: "formula", key: "CAL_FINE_" + kind, label: kind,
+      result: "number", expression: "=IF(" + kind + "_MINUTE>15,5000,0)",
+      personal: false, company: false, description: ""
+    })));
+    const dates = ["2026-08-21", "2026-08-22", "2026-08-23"];
+    const input = [15, 16, 120].map((minutes, i) => ({
+      date: dates[i], source: {
+        shiftId: "qa", workedMinutes: 420, workUnits: 0.8, paidLeaveUnits: 0,
+        lateMinutes: i === 2 ? 0 : minutes, earlyMinutes: minutes, status: "late_and_early",
+        overtimeMinutes: 0, flags: [], policySnapshot: null
+      }
+    }));
+    const calculated = evaluateTemplateFormulas(formulas, input, dates);
+    expect(calculated.issues).toEqual([]);
+    expect(calculated.days.map(d => dailyFine(d.columns, "CAL_FINE_LATE"))).toEqual([0, 5000, 0]);
+    expect(calculated.days.map(d => dailyFine(d.columns, "CAL_FINE_SOON"))).toEqual([0, 5000, 5000]);
+  });
+
+  it("reads Trial 42 fines once and keeps missing results distinct from zero", () => {
+    const shift = { "SHIFTS!CAL_FINE_SOON": 5000 };
+    expect(dailyFine(shift, "CAL_FINE_SOON")).toBe(5000);
+    const earlyFine = dailyFine(shift, "CAL_FINE_SOON");
+    const summary = summaryReport(people, [day({ earlyMinutes: 120, earlyFine })]);
+    expect(summary.rows[0].cells).toMatchObject({ earlyCount: 1, early: "2h", earlyFine: 5000, lateCount: null, lateFine: null });
+    expect(dailyFine({ ...shift, "DATES!CAL_FINE_SOON": 0 }, "CAL_FINE_SOON")).toBe(0);
+    expect(dailyFine({ ...shift, "DATES!CAL_FINE_SOON": null }, "CAL_FINE_SOON")).toBeNull();
+    expect(dailyFine({ "SHIFTS!CAL_FINE_LATE": "5000 | 0 | 5000" }, "CAL_FINE_LATE")).toBe(10000);
+    expect(dailyFine({ "SHIFTS!CAL_FINE_LATE": "5000 | " }, "CAL_FINE_LATE")).toBeNull();
+    expect(dailyFine({ "MONTH!CAL_FINE_LATE": 10000 }, "CAL_FINE_LATE")).toBeNull();
   });
 
   it("groups Trial rows by employee and displays elapsed hours and minutes", () => {

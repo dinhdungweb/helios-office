@@ -19,7 +19,7 @@ import { ATTENDANCE_READ_PERMISSIONS, ATTENDANCE_SETUP_PERMISSION } from "./auto
 import { AttendanceCalculationService } from "./attendance-calculation.service";
 import type { AttendanceReportQueryDto } from "./attendance-reports.dto";
 import {
-  ATTENDANCE_REPORTS, absenceReport, attendanceReportOf, canOpenReport, departmentHoursReport, leaveReport, overtimeActualReport,
+  ATTENDANCE_REPORTS, absenceReport, attendanceReportOf, dailyFine, canOpenReport, departmentHoursReport, leaveReport, overtimeActualReport,
   overtimeRequestReport, overtimePeriodReport, punctualityReport, summaryReport, workTimeReport,
   type AttendanceReportKey, type DaySource, type OvertimeSource, type ReportPerson, type ReportRow
 } from "./attendance-reports";
@@ -275,20 +275,18 @@ export class AttendanceReportsService {
     if(!templateId||!this.templates)return days;
     const pending=new Map(days.filter(d=>d.lateMinutes||d.earlyMinutes).map(d=>[d.employeeId+":"+d.date,d]));
     if(!pending.size)return days;
-    // Read only daily amounts exposed on the company board. A monthly penalty
-    // cannot be safely attributed to an individual late arrival.
+    // Trial 42 calculates fines per shift. A monthly penalty cannot be
+    // safely attributed to an individual late arrival.
     for(const month of new Set([...pending.values()].map(d=>d.date.slice(0,7)))){
       let page=1, pageCount=1;
       while (page <= pageCount) {
-        const report=await this.templates.report(user,templateId,{month,page,limit:100});
+        const report=await this.templates.report(user,templateId,{month,page,limit:100},"punctuality");
         for(const row of report.items)for(const cell of row.cells){
           const day=pending.get(row.employee.id+":"+cell.date);
           if(!day||!cell.result)continue;
           const values:Record<string,unknown>=cell.formulaValues??{};
-          const late=values["DATES!CAL_FINE_LATE"];
-          const early=values["DATES!CAL_FINE_SOON"];
-          if(typeof late==="number")day.lateFine=late;
-          if(typeof early==="number")day.earlyFine=early;
+          day.lateFine=dailyFine(values,"CAL_FINE_LATE");
+          day.earlyFine=dailyFine(values,"CAL_FINE_SOON");
         }
         pageCount = report.pageCount;
         page++;

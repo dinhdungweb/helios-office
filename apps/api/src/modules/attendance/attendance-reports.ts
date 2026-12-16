@@ -138,6 +138,22 @@ export type DaySource = {
   workedMinutes: number; overtimeMinutes: number; lateMinutes: number; earlyMinutes: number; scheduledMinutes: number;
 };
 
+export function dailyFine(values: Record<string, unknown>, key: "CAL_FINE_LATE" | "CAL_FINE_SOON"): number | null {
+  const day = "DATES!" + key;
+  // An explicit day formula can override or aggregate shift formulas.
+  // Never add both levels or mask a failed daily calculation.
+  if (Object.hasOwn(values, day)) {
+    const amount = values[day];
+    return typeof amount === "number" && Number.isFinite(amount) ? amount : null;
+  }
+  const shifts = values["SHIFTS!" + key];
+  if (typeof shifts === "number") return Number.isFinite(shifts) ? shifts : null;
+  // The board serializes multiple values for one day with a pipe separator.
+  if (typeof shifts !== "string" || !shifts.includes("|")) return null;
+  const amounts = shifts.split("|").map(part => part.trim() ? Number(part) : NaN);
+  return amounts.every(Number.isFinite) ? amounts.reduce((sum, amount) => sum + amount, 0) : null;
+}
+
 function punctualityDuration(minutes: number) {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
@@ -240,7 +256,7 @@ export function summaryReport(people: ReportPerson[], days: DaySource[]) {
     {key:"lateFine",label:"Phạt đi muộn",align:"right"},{key:"earlyFine",label:"Phạt về sớm",align:"right"}];
   const rows: ReportRow[] = people.filter((person) => totals.has(person.id)).map((person) => {
     const entry = totals.get(person.id)!;
-    return { id: person.id, cells: { ...personCells(person), lateCount: entry.lateCount || null, late: entry.late || null, earlyCount: entry.earlyCount || null, early: entry.early || null, lateFine:entry.lateCount?entry.lateFine:null,earlyFine:entry.earlyCount?entry.earlyFine:null } };
+    return { id: person.id, cells: { ...personCells(person), lateCount: entry.lateCount || null, late: entry.late ? punctualityDuration(entry.late) : null, earlyCount: entry.earlyCount || null, early: entry.early ? punctualityDuration(entry.early) : null, lateFine:entry.lateCount?entry.lateFine:null,earlyFine:entry.earlyCount?entry.earlyFine:null } };
   });
   return { columns, rows };
 }

@@ -1,3 +1,7 @@
+## 16/12/2026 — AT-39, phạt theo ca và tệp chi tiết, tổng hợp
+
+[Biên bản, gồm cả sáu mục](test-reports/2026-12-16-at32-39.md). Trial 42 có một trường hợp về sớm 120 phút, phạt 5.000 đồng từ SHIFTS dù không hiển thị cột công thức. Đã kiểm tra ngưỡng 15/16 phút ở QA và so 31/31 ô của hai tệp. Tổng các vùng Excel đã so trong đợt ngày 16/12 là 494 ô theo bản ghi. Còn khác thứ tự hai dòng đi muộn và cách ghi tên ca. Đã xác minh lại ba tab cài đặt phép gốc và cả 36 ô của hồ sơ 13165 sau khi tác vụ khôi phục Trial hoàn tất.
+
 ## 16/12/2026 — AT-35 và AT-39, kết quả chồng phạm vi và báo cáo có dữ liệu
 
 [Biên bản](test-reports/2026-12-16-at32-39.md). Hồ sơ Trial 13165 khớp ba thử nghiệm có tab chung và tab phòng. Đã gỡ tab thử và xác minh đủ 174 giá trị gốc. Helios ưu tiên phạm vi đầu tiên có hiệu lực, cùng phạm vi giữ quy tắc phiên bản sau. Khớp 36 ô phép. Bảng 545 tháng 10 có 14 dòng, hai tệp khớp 90 ô theo bản ghi, hai dòng đi muộn khác thứ tự. 2.064 kiểm thử đạt. Chưa thấy phạt dương, chưa thử đơn dài hạn đã duyệt và chưa thấy ứng dương trên Trial.
