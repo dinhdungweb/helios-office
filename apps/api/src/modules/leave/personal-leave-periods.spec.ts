@@ -117,6 +117,40 @@ describe("AT-34 AT-35 individual leave", () => {
       remaining: 0.5,
     });
   });
+  it("selects the live July cycle on either side of the cutoff, keeping manual edits in the calendar year", () => {
+    const config = {
+      policies: [{
+        ...defaultLeavePolicy("cycle", "2021-01"),
+        cycleMonth: 7,
+        cycleEndMonth: 6,
+        cycleEndYear: "next",
+        advanceEnabled: false,
+      }],
+      monthlyStartDay: 15,
+    } as LeavePolicyConfiguration;
+    const years = new Map<number, Movement[]>([
+      [2022, [{ ...movements[0], date: "2022-07-15" }]],
+      [2025, [{ ...movements[0], date: "2025-07-15" }]],
+      [2026, [{ date: "2026-04-05", field: "used", amount: 0.5 }]],
+    ]);
+    const at = (date: string) => personalLeavePeriods(
+      years, date, employment, config,
+      { id: "qa", departmentIds: [] } as unknown as PolicyPerson,
+    );
+    const before = at("2026-07-14");
+    expect(before.calendarYear).toBe(2026);
+    expect(before.annual[0]).toMatchObject({
+      start: "2025-07-15", end: "2026-07-14",
+      total: { total: 2, used: 0.5, closing: 1.5 },
+    });
+    expect(before.annual[3]).toMatchObject({ year: 2022, total: { total: 2 } });
+    expect(before.months[0].start).toBe("2026-06-15");
+    expect(at("2026-07-15").annual[0].start).toBe("2026-07-15");
+    const january = at("2026-01-10");
+    expect(january.annual[0].year).toBe(2025);
+    expect(january.months[36].start).toBe("2022-12-15");
+    expect(january.calendarYear).toBe(2026);
+  });
   it("agrees with the board with no configured policy", () => {
     const result = personalLeavePeriods(
       new Map([[2026, movements]]),

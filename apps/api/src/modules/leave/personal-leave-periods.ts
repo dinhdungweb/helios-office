@@ -84,6 +84,20 @@ export function personalLeaveHistory(
   return rows.sort((a, b) => b.date.localeCompare(a.date));
 }
 
+// Four annual rows are anchored to the active cycle. The manual adjustment
+// endpoint still accepts calendar years, even when the active cycle began last year.
+export function personalLeaveYear(
+  today: string,
+  config?: LeavePolicyConfiguration,
+  person?: PolicyPerson,
+) {
+  if (config && person) {
+    const active = policyFor(config, person, policyMonth(config, today));
+    if (active) return Number(cycleStart(active, today, config).slice(0, 4));
+  }
+  return Number(today.slice(0, 4));
+}
+
 export function personalLeavePeriods(
   years: Map<number, Movement[]>,
   today: string,
@@ -92,7 +106,7 @@ export function personalLeavePeriods(
   person?: PolicyPerson,
   opening = new Map<number, Movement[]>(),
 ) {
-  const year = Number(today.slice(0, 4));
+  const year = personalLeaveYear(today, config, person);
   const current = config?.policies.length
     ? policyMonth(config, today)
     : today.slice(0, 7);
@@ -106,7 +120,7 @@ export function personalLeavePeriods(
   const period = (y: number, month?: number) => {
     const key = month ? y + "-" + String(month).padStart(2, "0") : String(y);
     const nominal = month ? monthEnd(key) : key + "-12-31";
-    const rule = choose(nominal < today ? nominal : today);
+    const rule = !month && y === year ? active : choose(nominal < today ? nominal : today);
     const first = month
       ? key
       : y + "-" + String(rule?.cycleMonth ?? 1).padStart(2, "0");
@@ -171,6 +185,7 @@ export function personalLeavePeriods(
   };
   return {
     policyNumber,
+    calendarYear: Number(today.slice(0, 4)),
     annual: Array.from({ length: 4 }, (_, i) => period(year - i)),
     months: Array.from({ length: 37 }, (_, i) => {
       const m = monthAdd(current, -i);

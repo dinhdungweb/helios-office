@@ -1,4 +1,4 @@
-import { personalLeaveHistory, personalLeavePeriods, type LeaveEvent } from "./personal-leave-periods";
+import { personalLeaveHistory, personalLeavePeriods, personalLeaveYear, type LeaveEvent } from "./personal-leave-periods";
 import { policyAdvance, policyFor, policyMonth } from "./leave-policy-engine";
 import { manualCorrections } from "./leave-manual-reset";
 import { LeavePolicyAccrualService } from "./leave-policy-accrual.service";
@@ -329,17 +329,18 @@ export class LeaveReportService {
     const year=Number(now.slice(0,4));
     const config=await this.policySettings?.configuration();
     const person=config?.policies.length ? await this.policySettings?.person(employeeId,year) : undefined;
+    const earliest=Math.min(personalLeaveYear(now,config,person),Number(config?.policies.length ? policyMonth(config,now).slice(0,4) : year))-3;
     const history:LeaveEvent[]=[];
     const years=new Map<number,Movement[]>();
     const opening=new Map<number,Movement[]>();
     const states=await this.prisma.leavePolicyState.findMany({
-      where:{employeeId,year:{gte:year-3,lte:year}},select:{year:true,entries:true}
+      where:{employeeId,year:{gte:earliest,lte:year}},select:{year:true,entries:true}
     });
     for(const state of states){
       const entries=Object.entries((state.entries??{}) as unknown as Record<string,Movement>);
       opening.set(state.year,entries.filter(([key])=>key.startsWith("opening:")).map(([,m])=>m));
     }
-    for(let y=year;y>=year-3;y--){
+    for(let y=year;y>=earliest;y--){
       const read=await this.ledger([employeeId],y);
       years.set(y,read(employeeId,history));
     }

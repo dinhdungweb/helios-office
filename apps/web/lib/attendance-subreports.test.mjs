@@ -1,9 +1,19 @@
 import test from "node:test";
+import { isLeaveEmployeeId } from "./leave-report-format.ts";
 import ExcelJS from "exceljs";
 import { formatOvertimeTotals } from "./attendance-sheet-format.ts";
 import assert from "node:assert/strict";
 import { mealColumnWidths, mealPreview, automaticScheduleRows, mealBoardCell, mealReportValue, mealCalendarCells, addMealExportPage } from "./attendance-subreports.ts";
 import { checkReportPage, reportGrid, reportPeriod } from "./attendance-report-display.ts";
+test("AT-34 allows legacy employee keys and UUIDs without admitting invalid path segments", () => {
+  for (const id of ["emp-007", "QA_AT35_1512_TN", "226cc285-bd79-4ca3-af03-f2d14d1a221e"]) {
+    assert.equal(isLeaveEmployeeId(id), true);
+  }
+  for (const id of ["", ".", "..", "a/b", "a%2Fb", "../options", "a?x=1", "a#b", "a".repeat(161)]) {
+    assert.equal(isLeaveEmployeeId(id), false);
+  }
+});
+
 test("AT-39 yearly workbook retains numeric zeros and sizes merged captions like Trial", async () => {
   const book = new ExcelJS.Workbook();
   const sheet = book.addWorksheet("Sheet1");

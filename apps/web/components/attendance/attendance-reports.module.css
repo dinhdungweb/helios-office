@@ -32,10 +32,6 @@
 .toolButton:hover, .toolButton:focus-visible { color: var(--color-accent-primary); }
 .toolButton:disabled { opacity: .45; cursor: not-allowed; }
 .menu { position: relative; }
-.menuList { position: absolute; top: 100%; right: 0; z-index: 45; background: var(--color-surface-muted); box-shadow: var(--shadow-card); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-xs); min-width: 240px; max-height: 360px; overflow: auto; display: grid; padding: 6px 0; }
-.menuList button { border: 0; background: transparent; text-align: left; padding: 9px 16px; color: var(--color-text-primary); cursor: pointer; white-space: nowrap; font-size: 13px; }
-.menuList button:hover, .menuList button:focus-visible { background: var(--color-surface-strong); }
-.menuList button[aria-current=true] { color: var(--color-accent-primary); }
 .filter { position: absolute; top: 100%; right: 0; z-index: 45; width: 320px; display: grid; gap: 12px; padding: 16px; background: var(--color-surface-muted); box-shadow: var(--shadow-card); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-xs); }
 .field { display: grid; gap: 6px; font-size: 13px; color: var(--color-text-secondary); }
 .field input { height: 34px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-xs); padding: 0 10px; font: inherit; color: var(--color-text-primary); background: var(--color-surface-muted); }
@@ -173,7 +169,7 @@
 .dialogFooter { padding: 8px; margin: 0 -54px 0 -16px; gap: 12px; }
 .dialogFooter .submit, .dialogFooter .cancel { font-size: 11px; }
 @media(max-width: 850px) {
-  .filter.dayFilter, .filter.periodFilter, .menuList { position: fixed; top: 105px; right: 12px; max-height: calc(100dvh - 120px); max-width: calc(100vw - 24px); overflow: auto; z-index: 145; }
+  .filter.dayFilter, .filter.periodFilter { position: fixed; top: 105px; right: 12px; max-height: calc(100dvh - 120px); max-width: calc(100vw - 24px); overflow: auto; z-index: 145; }
   .toolbar { gap: 0; }
   .reportHeader, .listHeader { padding: 0 6px; }
   .toolButton { padding: 6px; gap: 4px; }

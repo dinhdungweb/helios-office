@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { UserFrame } from "@/components/user/user-frame";
 import { StateBlock } from "@/components/ui/primitives";
 import { getRequestAccess } from "@/lib/request-api";
+import { isLeaveEmployeeId } from "@/lib/leave-report-format";
 import { leaveReportRequest } from "@/lib/leave-report-api";
 import {
   PersonalLeave,
@@ -16,7 +17,7 @@ export default async function PersonalLeavePage({
   const access = await getRequestAccess();
   if (!access.canViewBalances) notFound();
   const { employeeId } = await params;
-  if (!/^[a-f0-9-]{36}$/i.test(employeeId)) notFound();
+  if (!isLeaveEmployeeId(employeeId)) notFound();
   const result = await leaveReportRequest<PersonalReport>(
     "/" + encodeURIComponent(employeeId) + "/detail",
   );

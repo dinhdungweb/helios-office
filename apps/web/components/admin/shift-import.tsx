@@ -1,13 +1,16 @@
 "use client";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
-import {useId,useState,type FormEvent} from "react";
+import {useState,type FormEvent} from "react";
 import type {CellValue} from "exceljs";
 import {UploadSimple,Export,X,Plus} from "@/lib/icons";
 import {MachineSelect} from "@/components/attendance/attendance-machine-select";
 import {excelColumn} from "@/lib/attendance-device-import-format";
 import {importShiftBatch} from "@/lib/shift-actions";
 import type {ShiftBatch} from "@/lib/shift-api";
+import { ShiftImportMenu } from "./shift-import-menu";
+import { exportShiftRows } from "./shift-settings-board";
+import type { ShiftSettingsData } from "@/lib/shift-format";
 import board from "./shift-settings-board.module.css";
 import styles from "@/components/attendance/attendance-machines.module.css";
 import css from "./shift-import.module.css";
@@ -15,23 +18,9 @@ import css from "./shift-import.module.css";
 const base="/user/attendance/settings/shifts";
 const path="/user/attendance/settings/shifts/import";
 const required=[0,1,9];
-const historyHref="/user/attendance/settings/shifts/import?history=1";
 const detail=(id:string)=>`${path}?job=${encodeURIComponent(id)}` as const;
+const withSeconds=(stamp:string)=>new Date(stamp).toLocaleString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh",hour:"2-digit",minute:"2-digit",second:"2-digit",day:"2-digit",month:"2-digit",year:"numeric"});
 const displayTime=(stamp:string)=>new Date(stamp).toLocaleString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh",hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit",year:"numeric"});
-
-export function ShiftImportMenu(){
-  const id=useId();
-  return <>
-    <button className={board.tool} type="button" popoverTarget={id} onClick={e=>{
-      const box=e.currentTarget.getBoundingClientRect(),menu=document.getElementById(id);
-      if(menu){menu.style.top=box.bottom+"px";menu.style.right=Math.max(8,innerWidth-box.right)+"px";}
-    }}><UploadSimple size={15}/>Import</button>
-    <div className={css.menu} id={id} popover="auto">
-      <Link href={path}>Import ca làm việc</Link>
-      <Link href={historyHref}>Xem lịch sử import ca làm việc</Link>
-    </div>
-  </>;
-}
 
 function textValue(value:CellValue):string{
   if(value==null)return "";
@@ -45,7 +34,7 @@ function textValue(value:CellValue):string{
   return String(value).trim();
 }
 
-export function ShiftImport({labels,batches,history,job}:{labels:string[];batches:ShiftBatch[];history:boolean;job?:string}){
+export function ShiftImport({labels,batches,history,job,loadCatalog}:{loadCatalog:()=>Promise<ShiftSettingsData>;labels:string[];batches:ShiftBatch[];history:boolean;job?:string}){
   const router=useRouter();
   const [file,setFile]=useState<File>();
   const [busy,setBusy]=useState(false);
@@ -64,18 +53,20 @@ export function ShiftImport({labels,batches,history,job}:{labels:string[];batche
   const keys=["Bắt đầu","Cập nhật","Thành công","Trạng thái","Tiến độ","Thực hiện"];
   const line=(b:ShiftBatch)=>[displayTime(b.started),displayTime(b.finished),b.success+"/"+b.total,"Kết thúc","100%",b.actor??"--"];
   const result=(r:{error?:string})=>r.error?"LỖI (1)":"TẠO MỚI";
+  const [exporting, setExporting] = useState(false);
   const exportRows=async()=>{
-    try{
-      const X=await import("exceljs"),book=new X.Workbook(),sheet=book.addWorksheet("Sheet1");
-      if(current){
-        sheet.addRow(["STT","Kết quả",...(current.fields??[]).map(i=>labels[i]),"Lỗi"]);
-        current.rows?.forEach((r,i)=>sheet.addRow([i+1,result(r),...r.cells,r.error??""]));
-      }else if(history){sheet.addRow(keys);batches.forEach(b=>sheet.addRow(line(b)));}
-      else sheet.addRow(labels);
-      sheet.getRow(1).font={bold:true};sheet.columns.forEach(c=>{c.width=24});
-      const url=URL.createObjectURL(new Blob([await book.xlsx.writeBuffer()],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
-      const link=document.createElement("a");link.href=url;link.download=(current?"ket-qua":history?"lich-su":"mau")+"-import-ca.xlsx";link.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
-    }catch{setError("Không xuất được tệp.");}
+    if (exporting) return;
+    setExporting(true);
+    setError("");
+    try {
+      const data = await loadCatalog();
+      if (data.source !== "api") { setError(data.error); return; }
+      await exportShiftRows(data);
+    } catch {
+      setError("Không xuất được danh sách ca làm việc.");
+    } finally {
+      setExporting(false);
+    }
   };
   const change=(i:number,key:"field"|"column",value:string)=>setMapping(items=>items.map((item,n)=>n===i?{...item,[key]:value}:item));
   const submit=async(e:FormEvent<HTMLFormElement>)=>{
@@ -101,19 +92,21 @@ export function ShiftImport({labels,batches,history,job}:{labels:string[];batche
     }catch(e){setError(e instanceof Error?e.message:"Không thể nhập tệp.");}finally{setBusy(false);}
   };
   const columns=Array.from({length:104},(_,i)=>excelColumn(i));
-  return <section className={css.wrap}>
-    <header className={board.header}><h2 className={board.tab}>{heading}</h2><div className={board.tools}>
-      <button className={board.tool} onClick={exportRows} type="button"><Export size={15}/>Export</button><ShiftImportMenu/>
+  return <section className={`${css.wrap} ${board.shiftPage} ${history||job ? css.history : ""}`}>
+    <header className={board.header}><h2 className={css.heading}>{heading}</h2><div className={board.tools}>
+      <button className={board.tool} onClick={exportRows} disabled={exporting} type="button"><Export size={15}/>Export</button><ShiftImportMenu/>
     </div></header>
     {error&&<p className={styles.error} role="alert">{error}</p>}
-    {history||job?<div className={css.results}>
+    {current && <div className={css.count}>Hiển thị {current.total ? 1 : 0} - {current.total} / {current.total} bản ghi</div>}
+    {history||job?<div className={current ? css.detail : css.results}>
       <table className={board.table}><thead><tr>{(current?["STT","Kết quả",...(current.fields??[]).map(i=>labels[i])]:keys).map(k=><th key={k}>{k}</th>)}</tr></thead>
-        <tbody>{current?current.rows?.map((r,i)=><tr key={i}><td>{i+1}</td><td>{r.error?<details><summary>{result(r)}</summary>{r.error}</details>:result(r)}</td>{r.cells.map((v,n)=><td key={n}>{v||"--"}</td>)}</tr>):
-          batches.map(b=><tr key={b.job}>{line(b).map((v,i)=><td key={i}><Link href={detail(b.job)}>{v}</Link></td>)}</tr>)}</tbody>
+        <tbody>{current?current.rows?.map((r,i)=><tr key={i}><td>{i+1}</td><td>{r.error?<details><summary className={css.failed}>{result(r)}</summary><div className={css.reason}>{r.error}</div></details>:<span className={css.created}>{result(r)}</span>}</td>{r.cells.map((v,n)=><td key={n}>{v||"--"}</td>)}</tr>):
+          batches.map(b=><tr key={b.job}>{line(b).map((v,i)=><td key={i}><Link href={detail(b.job)}>{i===5 && b.actor ? <span title={b.actor} aria-label={b.actor} className={css.actor}>{b.actor.trim().split(/\s+/).pop()?.charAt(0).toUpperCase()}</span> : v}</Link></td>)}</tr>)}</tbody>
       </table>
       {!batches.length&&<p>Không tìm thấy kết quả nào</p>}
-      {current&&<p>Người thực hiện {current.actor} · Bắt đầu {displayTime(current.started)} · Kết thúc {displayTime(current.finished)} · Import thành công {current.success}/{current.total} bản ghi</p>}
-      <Link href={current?historyHref:base}>{current?"Xem lịch sử import ca làm việc":"Ca làm việc"}</Link>
+      {current&&<div className={css.summary}>Người thực hiện:<br/>{current.actor ?? "--"}<br/>
+        | Bắt đầu: {withSeconds(current.started)} | Kết thúc: {withSeconds(current.finished)} | Thời lượng: {Math.max(0,Math.floor((Date.parse(current.finished)-Date.parse(current.started))/60000))} phút | Import thành công: {current.success}/{current.total} bản ghi
+      </div>}
     </div>:<form className={`${styles.importPage} ${css.form}`} onSubmit={submit}><div className={`${styles.importContent} ${css.content}`}>
       <p className={styles.importNote}><strong>Chú ý</strong> Chọn các trường dữ liệu tương ứng từ file Excel bạn có để thực hiện import hàng loạt.</p>
       <div className={styles.importFields}>

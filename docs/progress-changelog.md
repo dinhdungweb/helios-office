@@ -1,3 +1,13 @@
+## 16/12/2026 23h35 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39
+
+[Đối chiếu 33 màn hình trên Chrome HELIOSOFFICIAL](test-reports/2026-12-16-at32-39-production33.md). Bản trước 8241284 mở được 32 trang và chi tiết phép với UUID, lỗi 404 cho mã nhân sự ngắn. Đã sửa, đọc lại sổ trước ngày chuyển kỳ, căn bảng và các trang nhập ca, xuất danh sách ca đầy đủ, dùng chung Xem theo với phân trang. 2.204 kiểm thử đạt, hai trình đóng gói web và API qua. Sau khi VPS chuyển bản cần mở lại 33 trang, cả hai dạng mã và kiểm tra quyền. Không ghi dữ liệu sản xuất. Chưa có thiết bị và kỳ HR thật. Giữ partial cho các hạn chế nêu trong biên bản.
+
+## 16/12/2026 23h11 · Sau phát hành AT-32, AT-34, AT-35, AT-37, AT-38, AT-39
+
+Đã push [44209e5](https://github.com/dinhdungweb/helios-office/commit/44209e52df8aee03561411658e5f3c4033faba15) và [8241284](https://github.com/dinhdungweb/helios-office/commit/8241284ec40551836779314d3f5d4cf7089deb0e) lên main. [Bằng chứng Trial và Helios QA](test-reports/2026-12-16-at32-39-personal-leave.md). Bản cuối cài sạch 1.958 API, 119 tích hợp, 100 web và 25 triển khai, tổng 2.202 đạt. Lint 0 lỗi 87 cảnh báo, audit chặt 0 lỗi và cảnh báo, typecheck, build API, Turbopack và Webpack qua. Actions không khởi chạy do billing. VPS triển khai độc lập, bản web từ st5HYaKh_ofuwhshtj0dy sang QW2yhVeonxIz4benaKc8a lúc 23h10, hai lần kiểm tra 502 khi chuyển rồi login và health 200. Database, Redis, worker đều up, heartbeat cập nhật. API mới yêu cầu phiên (401), trang riêng chuyển đăng nhập (307). Chưa đọc SHA trực tiếp trong container.
+
+Chrome HELIOSOFFICIAL trước khi đổi bản đã mở danh sách và 10 chi tiết báo cáo production. Sau đổi bản phiên hết hạn, chưa nghiệm thu giao diện đăng nhập. Đã giữ tab quay về bảng phép, Ghi nhớ đăng nhập bật. Khi có phiên, kiểm tra lại 21 đường dẫn máy, phép, thiết lập, công ăn, tự động, ca và nhập, danh sách và 10 báo cáo, cùng chi tiết phép mới (33 trang). Xác nhận Phòng ban tăng mặc định và đổi cột, mở thông tin, lịch sử, hộp tính và hủy. Không gửi tính hay sửa dữ liệu production. QA cục bộ đã dừng. Không cần Safari. Máy thử QAAT322216 vẫn tạm dừng trên Trial.
+
 ## 16/12/2026 22h48 · AT-38 và kiểm tra XLSX liên quan
 
 [Chi tiết kiểm tra](test-reports/2026-12-16-at32-39-personal-leave.md#kiểm-tra-bổ-sung-trong-lúc-đợi-triển-khai). Trên Chrome HELIOSOFFICIAL đã so hai lịch Trial 327 và 329 với QA. Bảng thích ứng dữ liệu, mặc định Phòng ban tăng, đổi cột đảo chiều, danh sách và tệp chung thứ tự. Còn chênh ID nội bộ, trạng thái đồng bộ máy và HTML trong Excel thiết bị. Xác minh build production sau khi VPS nhận bản bổ sung.

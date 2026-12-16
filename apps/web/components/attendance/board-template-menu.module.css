@@ -1,0 +1,35 @@
+.options {
+  position: fixed;
+  z-index: 175;
+  width: max-content;
+  min-width: min(240px, calc(100vw - 16px));
+  max-width: min(439px, calc(100vw - 16px));
+  max-height: 100dvh;
+  padding: 12px 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 8px;
+  background: var(--color-surface-muted);
+  box-shadow: 0 5px 20px var(--color-overlay-muted);
+  color: var(--color-text-primary);
+  font-size: 14px;
+  line-height: 18px;
+}
+.options > button, .options > span {
+  display: block;
+  width: calc(100% - 24px);
+  margin: 0 12px;
+  padding: 10px 12px 10px 8px;
+  min-height: 38px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-xs);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.options > button { cursor: pointer; }
+.options > button:hover, .options > button:focus-visible { background: var(--color-surface-strong); }
+.options > button[aria-current=true] { color: var(--color-accent-primary); }

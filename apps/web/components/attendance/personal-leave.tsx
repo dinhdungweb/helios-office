@@ -32,6 +32,7 @@ export type PersonalReport = {
     status: string;
   };
   policyNumber: number | null;
+  calendarYear: number;
   annual: Period[];
   months: Period[];
   history: Entry[];
@@ -319,7 +320,7 @@ export function PersonalLeave({
       {canAdjust && edit && (
         <LeaveEditDialog
           row={{ ...current, employee: e }}
-          year={current.year}
+          year={data.calendarYear ?? first.year}
           onClose={() => setEdit(false)}
           onDone={() => {
             setEdit(false);
@@ -347,7 +348,7 @@ export function PersonalLeave({
             </label>
             <FormMonthPicker
               label="Tính toán lại phép cho nhân sự kể từ tháng"
-              currentYear={current.year}
+              currentYear={first.year}
               value={month}
               onChange={choose}
               disabled={busy}

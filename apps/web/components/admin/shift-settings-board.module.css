@@ -4,7 +4,9 @@
 .tab { align-self: stretch; display: flex; align-items: center; margin: 0; border-bottom: 2px solid var(--color-accent-primary); color: var(--color-accent-primary); font-size: 14px; font-weight: 500; }
 .tool { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 6px 8px; border: 0; border-radius: 4px; background: transparent; color: var(--color-text-secondary); font: inherit; font-size: 12px; cursor: pointer; }
 .tool:hover { color: var(--color-text-primary); background: var(--color-surface-strong); }
-.tableShell { overflow: auto; max-height: calc(100dvh - 203px); contain: paint; isolation: isolate; }
+.panel { display:flex; flex-direction:column; height:max(290px,calc(100dvh - 92px)); }
+.panel > .header { min-height:51px; }
+.tableShell { overflow: auto; flex:1; min-height:0; contain: paint; isolation: isolate; }
 .table thead th { position: sticky; top: 0; z-index: 2; background: var(--color-surface-muted); }
 .tools { display:flex; align-items:center; gap:4px; }
 .scrim {position:fixed;inset:0;z-index:190;}
@@ -27,9 +29,16 @@
 .actionBar button { padding: 4px 8px; border: 0; background: transparent; color: var(--color-accent-primary); font: inherit; font-size: 12px; cursor: pointer; }
 .actionBar button:disabled { color: var(--color-text-secondary); cursor: default; }
 .table tbody tr:hover .actionBar, .table tbody tr:focus-within .actionBar { display: flex; }
-.footer { padding: 12px 16px; color: var(--color-text-secondary); font-size: 12px; }
-
-.count { padding: 12px 16px; font-size: 14px; color: var(--color-text-secondary, #81858f); }
+.panel .table :is(th,td):not(.check) { padding-inline:16px 8px; }
+.panel:last-child { margin-bottom:0; }
+.panel .tool:disabled { opacity:.5; cursor:default; }
+.footer { min-height:46px; border-top:1px solid var(--color-border-subtle); padding: 12px 16px; color: var(--color-text-secondary); font-size: 14px; }
+@media(min-width:901px) {
+  :global(.personnel-settings-shell):has(.shiftPage) { grid-template-columns:230px minmax(0,1fr); }
+  :global(.personnel-settings-shell):has(.shiftPage) :global(.personnel-settings-sidebar) { width:230px; grid-template-rows:60px minmax(0,1fr); }
+  :global(.personnel-settings-shell):has(.shiftPage) :global(.personnel-settings-topbar) { min-height:60px; }
+  :global(.personnel-settings-shell):has(.shiftPage) :global(.personnel-settings-main) { min-height:calc(100dvh - 60px); }
+}
 .detection { display: grid; gap: 8px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .detection > div { min-width: 0; }
 @media (max-width: 640px) { .detection { grid-template-columns: 1fr; } }

@@ -19,6 +19,7 @@ import {
 } from "@/lib/attendance-report-types";
 import { checkReportPage, displayBatch, reportPeriod, reportGrid, scrollingReports } from "@/lib/attendance-report-display";
 import css from "./attendance-reports.module.css";
+import { BoardTemplateMenu } from "./board-template-menu";
 
 type CatalogItem = AttendanceReportCatalog["items"][number];
 
@@ -222,8 +223,9 @@ function displayReportValue(key: string, value: AttendanceReportCell) {
     : value;
 }
 
-export function AttendanceReportView({ data, item, canManage, people, templates, templateId, query }: {
+export function AttendanceReportView({ data, item, canManage, people, templates, templatePages, templateId, query }: {
   data: AttendanceReportData; item: CatalogItem; canManage: boolean; people: AttendanceReportPerson[];
+  templatePages: number | null;
   templates: Array<{ id: string; name: string }>; templateId: string; query: { from?: string; to?: string; workStatus?: "yes" | "no"; departmentIds: string; viewBy?:"month"|"quarter"|"year"; q: string };
 }) {
   const router = useRouter();
@@ -231,7 +233,6 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
   const [viewersOpen, setViewersOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState("");
-  const { ref: boardRef, onAction: boardAction } = useAttendanceToolsMenu();
   const { ref: filterRef } = useAttendanceToolsMenu();
   const monthly = MONTHLY_REPORTS.has(data.key);
   const actual = data.key === "overtime-actual";
@@ -349,13 +350,10 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
   return <section className={css.panel} data-report={data.key} aria-label={data.heading + " " + period}>
     <header className={css.reportHeader}>
       <div className={css.toolbar}>
-        {REPORTS_WITH_BOARD.has(data.key) ? <details className={css.menu} ref={boardRef} onClick={boardAction}>
-          <summary className={css.toolButton} title={templates.find(template => template.id === templateId)?.name}><ChartLineSquare size={14}/> Xem theo</summary>
-          <div className={css.menuList}>
-            <button type="button" aria-current={!templateId ? "true" : undefined} onClick={() => go({ templateId: undefined, page: undefined })}>Bảng công toàn bộ công ty</button>
-            {templates.map((template) => <button type="button" key={template.id} aria-current={template.id === templateId ? "true" : undefined} onClick={() => go({ templateId: template.id, page: undefined })}>{template.name}</button>)}
-          </div>
-        </details> : null}
+        {REPORTS_WITH_BOARD.has(data.key) ? <BoardTemplateMenu
+          className={css.menu} summaryClassName={css.toolButton} icon={<ChartLineSquare size={14}/>}
+          options={templates} pageCount={templatePages} selected={templateId}
+          onSelect={id=>go({templateId:id || undefined,page:undefined})}/> : null}
         <details className={css.menu} ref={filterRef}>
           <summary className={css.toolButton}><FunnelSimple size={14} /> Bộ lọc</summary>
           <form className={monthly ? `${css.filter} ${css.periodFilter}` : `${css.filter} ${css.dayFilter}`} onSubmit={applyFilter}>

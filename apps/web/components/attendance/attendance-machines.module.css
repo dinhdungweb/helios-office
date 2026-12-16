@@ -12,6 +12,13 @@
 .selection button, .toolbar button, .toolbar a, .viewMenu summary { border: 0; background: transparent; color: var(--color-text-secondary); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; padding: 6px 0; font-size: 13px; }
 .toolbar { min-height: 46px; gap: 16px; font-size: 13px; color: var(--color-text-secondary); flex-wrap: wrap; }
 .toolbar .spacer { flex: 1; }
+.toolbar:has(> .spacer + div) { gap:8px; }
+.toolbar > .spacer ~ div > button, .toolbar > .spacer ~ a {
+  height:32px; padding:6px 8px; font-size:12px; border-radius:var(--radius-xs);
+}
+.toolbar > .spacer ~ div > button:is(:hover,[aria-expanded=true]), .toolbar > .spacer ~ a:hover {
+  color:var(--color-text-primary); background:var(--color-surface-strong);
+}
 .toolbar button:disabled, .selection button:disabled { opacity: .45; cursor: not-allowed; }
 .viewMenu, .tools { position: relative; }
 .viewMenu summary { list-style: none; }

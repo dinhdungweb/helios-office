@@ -8,8 +8,31 @@
 .form .labels { line-height:15px; margin:10px 0 7px; }
 .filename { margin: 0; padding:12px 0; overflow-wrap:anywhere; }
 .form button[aria-expanded]:not([aria-haspopup]) { display:block; margin:28px 0 30px; }
-.results { padding:12px 16px; overflow:auto; }
+.heading { margin:0; color:var(--color-text-primary); font-size:14px; font-weight:400; }
+.history { background:transparent; }
+.history > header, .count, .results, .summary { background:var(--color-surface-muted); }
+.history > header { border-radius:8px 8px 0 0; }
+.history > header:has(+ .results) { border-radius:8px; }
+.count { padding:12px 16px; height:46px; color:var(--color-text-secondary); }
+.results, .detail { overflow:auto; margin-top:16px; max-height:max(240px,calc(100dvh - 158px)); }
+.results { border-radius:8px; }
+.detail { margin-left:16px; max-height:max(240px,calc(100dvh - 204px)); }
+.history :is(.detail,.results) table { background:var(--color-surface-muted); }
+.history :is(.detail,.results) th { height:35px; padding:6px 16px; }
+.history .results td { height:54px; padding-inline:16px; }
+.results :is(td,th):nth-child(n+3) { text-align:center; }
+.results th:first-child,.results th:nth-child(2) { width:22.4%; }
+.results th:nth-child(3) { width:15.6%; }
+.results th:nth-child(4) { width:14%; }
+.results th:nth-child(5) { width:11.7%; }
+.actor { display:grid; place-items:center; width:32px; height:32px; border-radius:50%; margin:auto; background:var(--color-surface-strong); }
+.results p,.summary { margin:0; padding:8px 16px; line-height:21px; }
+.history .detail td { height:44px; padding:8px 16px; }
+.detail :is(th,td):first-child { width:54px; text-align:center; }
+.created,.failed { display:block; width:55px; padding:5px; text-align:center; font-size:11.2px; line-height:17px; font-weight:700; }
+.created { background:#6fde78; color:#008000; }
+.failed { background:#f19191; color:#c12020; cursor:pointer; list-style:none; }
+.reason { white-space:normal; width:230px; padding-top:6px; color:var(--color-danger); }
 .results a { color:inherit; text-decoration:none; display:block; }
 .results a:hover,.results a:focus-visible,.results > a { color:var(--color-accent-primary); }
-.results summary { color:var(--color-danger);cursor:pointer; }
 .results th,.results td { white-space:nowrap; }

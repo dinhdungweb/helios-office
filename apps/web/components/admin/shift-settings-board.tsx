@@ -7,8 +7,8 @@ import { AssignmentMultiSelect } from "@/components/hcns/assignment-multi-select
 import { ModalDialog, StateBlock } from "@/components/ui/primitives";
 import { archiveShiftAction, deleteShiftAction, restoreShiftAction, saveShiftAction, type ShiftActionResult } from "@/lib/shift-actions";
 import { minuteToTime, timeToMinute, type AttendancePolicy, type ShiftRecord, type ShiftSettingsData } from "@/lib/shift-format";
-import { Export, Plus, X } from "@/lib/icons";
-import { ShiftImportMenu } from "./shift-import";
+import { Export, Plus, Trash, X } from "@/lib/icons";
+import { ShiftImportMenu } from "./shift-import-menu";
 import styles from "./shift-settings-board.module.css";
 
 const LATE_MODE_LABELS = { full: "Tính toàn bộ phút", excess: "Chỉ tính phần vượt ngưỡng" } as const;
@@ -523,7 +523,7 @@ function shiftCells(shift: ShiftRecord, data: Catalog) {
   return {values,tips,group};
 }
 
-async function exportShiftRows(data: Catalog, selected: string[]) {
+export async function exportShiftRows(data: Catalog) {
   const ExcelJS = await import("exceljs");
   const book = new ExcelJS.Workbook();
   const sheet = book.addWorksheet("Sheet1");
@@ -535,7 +535,6 @@ async function exportShiftRows(data: Catalog, selected: string[]) {
   const names = (targets: Target[], ids: string[] = []) => targets.filter(t=>ids.includes(t.id)).map(t=>t.name).join("; ") || null;
   const blank = (v: string | number) => v === "--" || v === "" ? null : v;
   for(const shift of data.shifts) {
-    if(selected.length && !selected.includes(shift.id)) continue;
     const { values } = shiftCells(shift,data);
     const cells = values.map(blank);
     const periods = shift.segments ?? [];
@@ -563,6 +562,7 @@ async function exportShiftRows(data: Catalog, selected: string[]) {
       names(data.positions,shift.autoCheckoutPositionIds),names(data.levels??[],shift.autoCheckoutLevelIds),
       ...cells.slice(24),intervals || null,overtime || null]);
   }
+  if (data.shifts.some(shift => shift.segments?.length)) sheet.getColumn(36).width = 50;
   const edge = { style: "thin" as const };
   sheet.eachRow((row,index)=>row.eachCell({includeEmpty:true},cell=>{
     cell.font = { name:"Arial",size:11,bold:index===1 };
@@ -607,6 +607,32 @@ export function ShiftSettingsBoard({ data }: { data: ShiftSettingsData }) {
   };
 
   const selected = data.shifts.filter(s=>selection.includes(s.id)).map(s=>s.id);
+  const chosen = data.shifts.filter(s=>selection.includes(s.id));
+  const blocked = chosen.some(s=>s.usage.companyDefault || s.usage.departmentDefaults > 0 || s.usage.assignments > 0);
+  const removeChosen = () => {
+    if (isPending || blocked || !chosen.length) return;
+    if (chosen.length === 1) return remove(chosen[0]);
+    if (!window.confirm(`Xóa ${chosen.length} ca đã chọn?\n${chosen.map(s=>s.code).join(", ")}`)) return;
+    startTransition(async () => {
+      setMessage(null);
+      const remaining = new Set(selected);
+      try {
+        for (const shift of chosen) {
+          const result = await deleteShiftAction(shift.id);
+          if (!result.ok) {
+            setMessage(shift.code + ": " + result.error);
+            break;
+          }
+          remaining.delete(shift.id);
+        }
+      } catch {
+        setMessage("Không thể hoàn tất thao tác. Kiểm tra lại các ca còn được chọn.");
+      } finally {
+        setSelection([...remaining]);
+        router.refresh();
+      }
+    });
+  };
   const copy = (row:ShiftRecord) => setEditing({...row,id:"",code:"",name:row.name});
   const actions = (shift:ShiftRecord) => {
     const isDefault = shift.usage.companyDefault || shift.usage.departmentDefaults > 0;
@@ -622,24 +648,26 @@ export function ShiftSettingsBoard({ data }: { data: ShiftSettingsData }) {
   };
 
   return (
-    <section className={styles.panel} aria-labelledby="shift-page-title">
+    <section className={`${styles.panel} ${styles.shiftPage}`} aria-label="Ca làm việc">
       <header className={styles.header}>
-        <h2 id="shift-page-title" className={styles.tab}>Ca làm việc</h2>
+        {selected.length ? <button type="button" className={styles.tool} disabled={isPending || blocked}
+          title={blocked ? "Ca mặc định hoặc đã phân công không thể xóa" : undefined}
+          onClick={removeChosen}><Trash size={15} aria-hidden="true"/>Xóa</button> :
+          <h2 id="shift-page-title" className={styles.tab}>Ca làm việc</h2>}
         <div className={styles.tools}><button className={styles.tool} type="button" onClick={() => setEditing("new")}>
           <Plus size={15} aria-hidden="true" />
           Tạo mới
         </button>
-        <button type="button" className={styles.tool} disabled={!data.shifts.length} onClick={()=>void exportShiftRows(data,selected).catch(()=>setMessage("Không thể xuất danh sách ca."))}>
+        <button type="button" className={styles.tool} disabled={!data.shifts.length} onClick={()=>void exportShiftRows(data).catch(()=>setMessage("Không thể xuất danh sách ca."))}>
           <Export size={15} aria-hidden="true"/>Export
         </button><ShiftImportMenu/></div>
       </header>
       {message ? <p className="personnel-catalog-message is-error" role="alert">{message}</p> : null}
 
-      <div className={styles.count}>{selected.length ? `Đã chọn ${selected.length} bản ghi` : `Hiển thị ${data.shifts.length ? 1 : 0} - ${data.shifts.length} / ${data.shifts.length} bản ghi`}</div>
       <div className={styles.tableShell} tabIndex={0} aria-label="Bảng ca làm việc có thể cuộn ngang">
         <table className={styles.table}>
           <thead><tr>
-            <th scope="col" className={styles.check}><input type="checkbox" aria-label="Chọn tất cả ca" disabled={!data.shifts.length}
+            <th scope="col" className={styles.check}><input type="checkbox" aria-label="Chọn tất cả ca" disabled={isPending || !data.shifts.length}
               checked={Boolean(selected.length && selected.length===data.shifts.length)}
               onChange={e=>setSelection(e.target.checked ? data.shifts.map(s=>s.id) : [])}/></th>
             {columns.map((label,i)=><th key={label} scope="col" style={{minWidth:widths[i]}} className={centered.has(i)?styles.center:undefined}>{label}</th>)}
@@ -655,7 +683,7 @@ export function ShiftSettingsBoard({ data }: { data: ShiftSettingsData }) {
                   if(e.key==="ContextMenu" || (e.key==="F10" && e.shiftKey)){e.preventDefault();const r=e.currentTarget.getBoundingClientRect();show(Math.max(8,r.left+40),r.bottom);}
                   if(e.key==="Enter" && shift.status==="active")setEditing(shift);
                 }}>
-                <td className={styles.check}><input type="checkbox" aria-label={"Chọn "+shift.code} checked={selected.includes(shift.id)}
+                <td className={styles.check}><input type="checkbox" aria-label={"Chọn "+shift.code} disabled={isPending} checked={selected.includes(shift.id)}
                   onChange={e=>setSelection(e.target.checked?[...selected,shift.id]:selected.filter(id=>id!==shift.id))}/></td>
                 {columns.map((key,i)=><td key={key} className={centered.has(i)?styles.center:undefined}
                   title={values[i]===null ? "Chưa có cấu hình tương ứng" : tips.get(i)||undefined}>
@@ -672,7 +700,7 @@ export function ShiftSettingsBoard({ data }: { data: ShiftSettingsData }) {
           ref={node=>{node?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();}}
           onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setContext(null);}}
           onClick={()=>setContext(null)}>{actions(context.row)}</div></div>}
-      <footer className={styles.footer}>{selected.length ? "Đã chọn "+selected.length+" bản ghi" : <>Hiển thị {data.shifts.length ? `1 - ${data.shifts.length}` : "0"} / {data.shifts.length} bản ghi</>}</footer>
+      <footer className={styles.footer} aria-live="polite">{selected.length ? "Đã chọn "+selected.length+" bản ghi" : <>Hiển thị {data.shifts.length ? `1 - ${data.shifts.length}` : "0"} / {data.shifts.length} bản ghi</>}</footer>
 
       {editing ? <ShiftDialog jobTitles={data.jobTitles ?? []} scopeOptions={shiftScopes(data)} levels={data.levels ?? []} departments={data.departments} locations={data.locations} policy={data.policy} positions={data.positions} shift={editing === "new" ? null : editing} onClose={() => setEditing(null)} /> : null}
     </section>

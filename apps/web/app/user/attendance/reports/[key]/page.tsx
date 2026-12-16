@@ -47,6 +47,7 @@ export default async function AttendanceReportPage({ params, searchParams }: {
           item={item}
           canManage={catalog.data.canManage}
           people={catalog.data.people}
+          templatePages={templates?.ok ? templates.data.pageCount : null}
           templates={templates?.ok ? templates.data.items.map((template) => ({ id: template.id, name: template.name })) : []}
           templateId={templateId ?? ""}
           query={{ workStatus:filters.workStatus, from:filters.from, to:filters.to, viewBy:filters.viewBy,departmentIds: filters.departmentIds ?? "", q: filters.q ?? "" }}

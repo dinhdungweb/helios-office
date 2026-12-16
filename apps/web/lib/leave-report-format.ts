@@ -1,3 +1,9 @@
+// Employee IDs include imported string keys as well as generated UUIDs.
+// Only one unambiguous path segment may reach the detail endpoint.
+export function isLeaveEmployeeId(value: string) {
+  return /^[A-Za-z0-9_-]{1,160}$/.test(value);
+}
+
 export type LeaveGroup = {
   total: number;
   used: number;
