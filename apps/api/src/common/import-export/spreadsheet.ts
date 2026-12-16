@@ -147,6 +147,20 @@ export async function writeSheet(
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }
 
+// Machine and automatic attendance lists size only values visible in the export.
+export function attendanceListColumns(
+  fields: readonly SheetColumn[],
+  rows: Array<Record<string, CellValue>>,
+) {
+  return fields.map(field => {
+    // Preserve the UUID in the cell but size the ID column like Trial's short numeric identifier.
+    const size = field.key === "employeeId" ? field.header.length : rows.reduce(
+      (max, row) => Math.max(max, String(row[field.key] ?? "").length), field.header.length,
+    );
+    return { ...field, width: Math.min(60, Math.max(10, (size * 12 + 20) / 10)) };
+  });
+}
+
 // Several sheets in one workbook (exports whose columns depend on the data).
 export async function writeWorkbook(sheets: ExportSheet[]) {
   const workbook = new ExcelJS.Workbook();
@@ -154,9 +168,18 @@ export async function writeWorkbook(sheets: ExportSheet[]) {
   for (const sheet of sheets) {
     if (!sheet.headerGroups?.length) {
       addSheet(workbook, sheet.title, sheet.columns, sheet.rows);
+      if (sheet.layout === "attendance-list") {
+        const tab = workbook.worksheets[workbook.worksheets.length - 1];
+        tab.columns.forEach(column => {
+          column.font = { name: "Arial", size: 11 };
+          column.alignment = { wrapText: true };
+        });
+        tab.getRow(1).font = { name: "Arial", size: 11, bold: true };
+      }
       continue;
     }
-    const tab = workbook.addWorksheet(sheet.title.slice(0,31), {views:[{state:"frozen",ySplit:2}]});
+    const leaveReport = sheet.layout === "leave-report";
+    const tab = workbook.addWorksheet(sheet.title.slice(0,31), leaveReport ? {} : {views:[{state:"frozen",ySplit:2}]});
     tab.columns = sheet.columns.map(c=>({key:c.key,width:c.width ?? Math.max(14,c.header.length+4)}));
     for (let col=1; col<=sheet.columns.length; col++) {
       const group=sheet.headerGroups.find(g=>g.first<=col && col<=g.last);
@@ -172,13 +195,22 @@ export async function writeWorkbook(sheets: ExportSheet[]) {
         tab.getCell(1,col).value=header;
       }
     }
+    tab.addRows(sheet.rows);
+    if (leaveReport) {
+      const edge = { style: "thin" } as const;
+      const border = { left: edge, right: edge, top: edge, bottom: edge };
+      tab.columns.forEach(column => {
+        column.font = { name: "Arial", size: 11 };
+        column.alignment = { horizontal: "left", vertical: "middle", wrapText: true };
+        column.border = border;
+      });
+    }
     for(const i of [1,2]) {
       const row=tab.getRow(i);
-      row.font={bold:true};
+      row.font=leaveReport ? {name:"Arial",size:11,bold:true} : {bold:true};
       row.alignment={horizontal:"center",vertical:"middle",wrapText:true};
-      row.height=24;
+      if (!leaveReport) row.height=24;
     }
-    tab.addRows(sheet.rows);
     for(const col of sheet.columns)
       if(sheet.rows.some(r=>r[col.key] instanceof Date)) tab.getColumn(col.key).numFmt="dd/mm/yyyy";
   }

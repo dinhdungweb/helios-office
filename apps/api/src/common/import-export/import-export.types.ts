@@ -54,7 +54,7 @@ export interface ImportHandler<T = unknown> {
 }
 
 // One worksheet of a multi-sheet export; columns may depend on the data (e.g. one per day).
-export type ExportSheet = { title: string; columns: SheetColumn[]; headerGroups?: { title: string; first: number; last: number }[]; rows: Array<Record<string, CellValue>> };
+export type ExportSheet = { layout?: "leave-report" | "attendance-list"; title: string; columns: SheetColumn[]; headerGroups?: { title: string; first: number; last: number }[]; rows: Array<Record<string, CellValue>> };
 
 export interface ExportHandler<P = Record<string, unknown>> {
   readonly type: string;

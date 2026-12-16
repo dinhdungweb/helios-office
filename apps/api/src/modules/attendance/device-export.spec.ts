@@ -55,6 +55,9 @@ it("writes requested columns in order and scopes employee names to the export cr
   expect(wb.worksheets[0].name).toBe("Sheet1");
   expect(wb.worksheets[0].getRow(1).values).toEqual([undefined, "Nhân sự", "Mã máy", "Số log"]);
   expect(wb.worksheets[0].getCell("B2").value).toBe("QA");
+  expect(wb.worksheets[0].columns.map(c => c.width)).toEqual([14, 10, 10]);
+  expect(wb.worksheets[0].getCell("A2").font).toMatchObject({ name: "Arial", size: 11 });
+  expect(wb.worksheets[0].getCell("A2").alignment.wrapText).toBe(true);
 });
 it("exports the location label as displayed on the Trial machine list", async () => {
   const prisma = {

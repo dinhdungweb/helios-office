@@ -247,12 +247,18 @@ export class LeaveReportExportHandler
     }));
   }
   async sheets(p: LeaveReportQueryDto, context: TransferContext) {
-    const columns = this.columns;
+    const rows: Record<string, string | number>[] = await this.rows(p, context);
+    const columns = this.columns.map(column => {
+      const group = GROUPS.find(([key]) => column.key === key + "_total");
+      const length = rows.reduce((max, row) => Math.max(max, String(row[column.key] ?? "").length),
+        Math.max(column.header.length, group?.[1].length ?? 0));
+      return { ...column, width: Math.min(255, (length * 12) / 10) };
+    });
     const headerGroups = GROUPS.map(([key, title]) => {
       const first = columns.findIndex(col => col.key === key + "_total") + 1;
       return {title,first,last:first+3};
     });
-    return [{ title: "Sheet1",columns,headerGroups,rows: await this.rows(p,context) }];
+    return [{ title: "Sheet1", layout: "leave-report" as const, columns, headerGroups, rows }];
   }
   fileName(p: LeaveReportQueryDto) {
     return `Furlough-List-[${p.month ? `${String(p.month).padStart(2, "0")}-` : ""}${p.year}].xlsx`;

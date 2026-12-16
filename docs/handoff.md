@@ -1,3 +1,15 @@
+## 16/12/2026 17h49 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39
+
+Đã đối chiếu trên Chrome HELIOSOFFICIAL, khôi phục dữ liệu thử trên Trial. Menu lịch tự động và máy tách cấu hình, liên kết kiểm tra phạm vi. Điều chỉnh cài đặt phép, chọn nhiều người xem báo cáo và trình bày Excel theo dữ liệu. Đã đo lại 333 ô công ăn, 132 ô phép và tám cột lịch. [Kịch bản, kết quả và giới hạn](test-reports/2026-12-16-at32-39-layout.md). Cả sáu mục còn partial. Cần xác minh thiết bị, tháng HR đã chốt, biên chính sách, sửa sau chốt, nhiều ca và công thức khác bảng. Bước tiếp theo là kiểm tra mã bản dựng và mở lại từng trang sau khi VPS cập nhật.
+
+## 16/12/2026 17h14 · Hậu kiểm AT-32, AT-34, AT-35, AT-37, AT-38, AT-39
+
+[8134437](https://github.com/dinhdungweb/helios-office/commit/8134437f14b5089959cec23acfcf0d03b3687de9) khớp origin/main. [GitHub Actions](https://github.com/dinhdungweb/helios-office/actions/runs/49769206694) bị khóa thanh toán trước khi chạy. VPS đổi mã bản dựng từ Y6Zg2HjrgWSZTGgoP2kMQ sang ONvrdzNjAnzJ0me-BC7_L lúc 17h11m31. Ba lần kiểm tra sau chuyển bản đều trả 200, database, Redis, worker hoạt động. Khi chưa đăng nhập, API nhân sự trả 401, báo cáo trả 307. Xác minh qua giao diện và mã bản dựng, chưa đọc SHA trực tiếp trên VPS.
+
+Chrome HELIOSOFFICIAL mở 30 đường dẫn có đăng nhập gồm 6 máy, 5 phép, công ăn, 4 lịch tự động, 3 ca, danh sách và 10 báo cáo. Không thấy lỗi tải, chuyển đăng nhập hoặc tràn ngang tài liệu. Mã ca từ 12 lên 100 ký tự. Import có 37 lựa chọn, gồm Các khoảng làm việc và Các thời gian làm thêm. Cả 38 độ rộng tháng 12 trang công ăn khớp Trial. Không ghi dữ liệu thử trên production.
+
+Danh sách báo cáo giống thứ tự, tiêu đề và mô tả. Hai cột Tiêu đề, Người xem rộng 880 và 904 px. Hàng thường cao 45 px, có mô tả 59 px, Trial có ảnh người xem 54 px. Các tiêu đề chi tiết khớp 10/10. Các bảng giờ làm việc, giờ theo phòng ban, tổng làm thêm khớp nhóm tiêu đề và chiều cao. Cột nghỉ 23/12 và vắng 34/6 vì khác danh mục. Đi muộn, về sớm, tổng hợp không có dòng Trial. Đơn làm thêm và làm thêm thực tế không có dòng production trong kỳ. [Biên bản QA và các trường hợp chưa xác nhận](test-reports/2026-12-16-at32-39-segments.md). Chưa đóng sáu mục.
+
 ## 16/12/2026 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39
 
 Chrome HELIOSOFFICIAL đã kiểm tra menu máy tạm dừng, lịch sử và tải Excel, chỉnh phép rồi hoàn nguyên, phép năm và tháng, hai mốc cắt nghỉ dài hạn, chốt và hoàn công mẫu QA, ca hai khoảng cùng làm thêm qua đêm, báo cáo theo công thức phụ thuộc cột. Khớp Excel 36 ô số phép, 37 tiêu đề và 37 ô ca, 95 ô báo cáo năm. Mẫu 586 về 288 giờ và không hoạt động. Ca 967 không hoạt động. Không thay đổi chính sách chung. [Biên bản, dữ liệu và phạm vi chưa xác nhận](test-reports/2026-12-16-at32-39-segments.md). Giữ sáu mục ở trạng thái partial cho đến khi đối chiếu đủ các tình huống còn lại.

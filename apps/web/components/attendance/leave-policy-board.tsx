@@ -56,6 +56,8 @@ function NumberField({
   min = 0,
   max = 365,
   integer = false,
+  placeholder,
+  compact = false,
 }: {
   label: string;
   value: number | null;
@@ -64,6 +66,8 @@ function NumberField({
   min?: number;
   max?: number;
   integer?: boolean;
+  placeholder?: string;
+  compact?: boolean;
 }) {
   return (
     <input
@@ -74,7 +78,8 @@ function NumberField({
       max={max}
       required={!nullable}
       value={value ?? ""}
-      placeholder={nullable ? "Tất cả" : "Số ngày"}
+      className={compact ? styles.dayLimit : undefined}
+      placeholder={placeholder ?? (nullable ? "Tất cả" : "Số ngày")}
       onChange={(e) =>
         onChange(e.target.value === "" ? null : Number(e.target.value))
       }
@@ -179,6 +184,11 @@ export function LeavePolicyBoard({
         r.id === selected ? { ...r, ...value } : r,
       ),
     }));
+  const hints: Partial<Record<keyof LeavePolicyRule, string>> = {
+    minimumContractMonths: "Tất cả", joinCutoff: "Ngày", carryCap: "Số phép",
+    advanceMinimumMonths: "Số tháng", advanceDays: "", minimumWorkedDays: "Ngày",
+    deductionEveryDays: "", deductionDays: "",
+  };
   const numeric = (
     key: keyof LeavePolicyRule,
     label: string,
@@ -190,6 +200,8 @@ export function LeavePolicyBoard({
     p ? (
       <NumberField
         label={label}
+        compact={/^(maternity|longUnpaid)(Leave|Return)Cutoff$/.test(key)}
+        placeholder={/^(maternity|longUnpaid)(Leave|Return)Cutoff$/.test(key) ? "Số ngày" : hints[key]}
         value={p[key] as number | null}
         nullable={nullable}
         min={min}
@@ -748,7 +760,7 @@ export function LeavePolicyBoard({
               </Row>
               <Row
                 title="Nhân sự nghỉ không lương quá số ngày này trong tháng thì không được hưởng phép của tháng"
-                help="Số ngày nghỉ không lương được tính từ đơn xin nghỉ, với lý do không tính công."
+                help={<>Ví dụ, nếu giới hạn là 5 ngày thì nhân sự nghỉ không lương quá 5 ngày trong tháng sẽ không được hưởng phép tháng đó.<br />Số ngày nghỉ không lương được tính từ đơn xin nghỉ, với lý do không tính công.</>}
               >
                 {numeric(
                   "maxUnpaidDays",
@@ -995,7 +1007,7 @@ export function LeavePolicyBoard({
               {toggle(
                 "deductionEnabled",
                 "Cho phép khấu trừ phép theo đơn xin nghỉ",
-                "Cài đặt cho phép hệ thống tự động trừ ngày phép khi nhân sự nghỉ đủ số ngày hoặc theo các lý do được chọn, với số ngày nghỉ được tính trong cùng một chu kỳ phép tháng",
+                <>Cài đặt cho phép hệ thống tự động trừ ngày phép khi nhân sự nghỉ đủ số ngày hoặc theo các lý do được chọn,<br />với số ngày nghỉ được tính trong cùng một chu kỳ phép tháng</>,
               )}
               {p.deductionEnabled ? (
                 <div className={styles.deduction}>

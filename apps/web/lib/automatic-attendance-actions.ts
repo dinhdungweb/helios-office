@@ -31,6 +31,7 @@ export async function getAutomaticBatches(job?:string) {
 
 export async function listAutomaticAttendance(query: AutomaticQuery) {
   const p = new URLSearchParams({ page: String(query.page ?? 1), limit: "50" });
+  if (query.ruleId) p.set("ruleId",query.ruleId);
   if (query.q) p.set("q", query.q);
   if(query.sort)p.set("sort",query.sort);
   if(query.order)p.set("order",query.order);

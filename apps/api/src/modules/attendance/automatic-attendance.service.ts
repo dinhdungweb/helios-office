@@ -53,7 +53,7 @@ export async function automaticListArgs(prisma: PrismaService, employeeWhere: Pr
   const departments=tabFilter.length||criteria?await prisma.department.findMany({select:{id:true,parentId:true}}):[];
   const tabWhere=tabFilter.length ? [automaticTabFilterWhere(tabFilter,departments)] : [];
   if (criteria) tabWhere.push(automaticSearchWhere(criteria, departments));
-  const where:Prisma.AutomaticAttendanceRuleWhereInput={AND:[{employee:employeeWhere},...tabWhere,...(filters.length?[{[query.match==="or"?"OR":"AND"]:filters}]:[])]};
+  const where:Prisma.AutomaticAttendanceRuleWhereInput={AND:[{employee:employeeWhere},...(query.ruleId?[{id:query.ruleId}]:[]),...tabWhere,...(filters.length?[{[query.match==="or"?"OR":"AND"]:filters}]:[])]};
   const direction = query.order ?? "asc";
   const sorts: Record<string,Prisma.AutomaticAttendanceRuleOrderByWithRelationInput> = {
     code:{employee:{code:direction}}, fullName:{employee:{fullName:direction}}, startDate:{startDate:direction}, endDate:{endDate:direction},

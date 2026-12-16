@@ -54,6 +54,11 @@
   text-align: right;
   appearance: textfield;
 }
+.control > input.dayLimit {
+  display: block;
+  width: 100px;
+  margin-left: auto;
+}
 .form input::-webkit-inner-spin-button {
   appearance: none;
 }
@@ -227,8 +232,9 @@
 }
 .radios input {
   accent-color: var(--color-accent-primary);
-  width: 16px;
-  height: 16px;
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
   margin: 0;
 }
 .wide:has(.radios) {
@@ -313,6 +319,21 @@
   outline-offset: 2px;
 }
 @media (min-width: 1201px) {
+  .body::-webkit-scrollbar { width: 6px; }
+  .wide:has(.radios) {
+    grid-template-columns: 260px minmax(0, 1fr);
+    padding-left: 20px;
+    gap: 0 5px;
+  }
+  .wide:has(.radios) .control, .radios { display: contents; }
+  .radios label {
+    grid-row: 1;
+    grid-column: 2;
+    min-height: 40px;
+  }
+  .radios label:first-child { justify-self: start; max-width: 48%; }
+  .radios label:nth-child(2) { justify-self: end; max-width: 51%; }
+  .radios > p { grid-column: 1 / -1; margin-top: 0; }
   .body > .row:first-child {
     grid-template-columns: minmax(0, 1fr) 170px;
     align-items: start;

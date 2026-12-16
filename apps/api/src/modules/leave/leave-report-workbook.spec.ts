@@ -36,6 +36,11 @@ it.each([undefined, 12])(
     await wb.xlsx.load(bytes as never);
     const sheet = wb.worksheets[0];
     expect(sheet.columnCount).toBe(22);
+    expect(sheet.getColumn(6).width).toBe(10.8);
+    expect(sheet.getColumn(15).width).toBe(16.8);
+    expect(sheet.getCell("O1").font).toMatchObject({ name: "Arial", size: 11, bold: true });
+    expect(sheet.getCell("F3").border.left?.style).toBe("thin");
+    expect(sheet.getCell("F3").alignment.horizontal).toBe("left");
     expect(sheet.rowCount).toBe(3);
     expect(sheet.model.merges).toHaveLength(10);
     expect(sheet.getCell("O1").value).toBe("Phép thâm niên");

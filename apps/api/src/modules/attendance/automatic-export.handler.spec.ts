@@ -30,6 +30,17 @@ describe("AT-38 automatic attendance export", () => {
     expect(findMany.mock.calls[0][0]).not.toHaveProperty("take");
     expect(findMany.mock.calls[0][0]).not.toHaveProperty("skip");
   });
+  it("fits the filtered result including headers, dates and empty fields (Trial 334)", async () => {
+    const { handler, findMany } = setup();
+    findMany.mockResolvedValueOnce([{
+      employeeId: "13147", startDate: new Date("2026-12-13"), endDate: new Date("2026-12-13"),
+      employee: { code: "QA_AT27_CTRL_1212", fullName: "QA AT27 Control 1212", department: { name: "QA" } },
+    }]);
+    const sheets = await handler.sheets(handler.parseParams({ q: "QA_AT27_CTRL_1212" }), context);
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(Uint8Array.from(await writeWorkbook(sheets)).buffer);
+    expect(book.worksheets[0].columns.map(c => c.width)).toEqual([10.4, 14, 14, 22.4, 26, 12.8, 10, 12.8]);
+  });
   it("intersects the selection with permission scope and filters, preserving field order", async () => {
     const { handler, findMany, employeeWhere } = setup();
     const params = handler.parseParams({ fields: '["code","employeeId"]', ids: '["id1"]', q: "QA", sort:"code", order:"desc" });

@@ -23,6 +23,14 @@ function setup() {
   return { service, prisma, periods, recalc, scopes, rule };
 }
 describe("automatic attendance rules", () => {
+  it("intersects a direct rule link with employee scope, even when matching any filter", async () => {
+    const {service,prisma}=setup();
+    const ruleId="83173b93-4dab-4a47-b42b-6b8854db0ed4";
+    await service.list(user,{ruleId,match:"or",q:"QA"});
+    const where={AND:[{employee:{departmentId:"d1"}},{id:ruleId},expect.objectContaining({OR:expect.any(Array)})]};
+    expect(prisma.automaticAttendanceRule.findMany).toHaveBeenCalledWith(expect.objectContaining({where}));
+    expect(prisma.automaticAttendanceRule.count).toHaveBeenCalledWith({where});
+  });
   it("imports only recognized non-overlapping codes and records the batch with the rules", async () => {
     const { service, prisma, recalc } = setup();
     prisma.employee.findMany.mockResolvedValue([{ ...employee, code:"QA" }]);

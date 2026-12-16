@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { addMealExportPage } from "@/lib/attendance-subreports";
+import { addMealExportPage, mealColumnWidths } from "@/lib/attendance-subreports";
 import { Export } from "@/lib/icons";
 import styles from "./attendance-subreport.module.css";
 const choices = [
@@ -63,10 +63,8 @@ export function MealReportExport({
       if (people.size !== total) throw new Error("incomplete");
       const ExcelJS = await import("exceljs");
       const workbook = new ExcelJS.Workbook();
-      const sheet = workbook.addWorksheet("Sheet1", {
-        views: [{ state: "frozen", xSplit: 4, ySplit: 2 }],
-      });
-      sheet.addRow([
+      const sheet = workbook.addWorksheet("Sheet1");
+      const headings = [
         "Mã",
         "Họ tên",
         "Vị trí",
@@ -75,28 +73,33 @@ export function MealReportExport({
         ...dates.slice(1).map(() => null),
         "Tổng công ăn",
         "Công chuẩn",
-      ]);
-      sheet.addRow([
+      ];
+      sheet.addRow(headings);
+      const days = [
         null,
         null,
         null,
         null,
         ...dates.map((date) => date.slice(8) + "/" + date.slice(5, 7)),
-      ]);
+      ];
+      sheet.addRow(days);
       if (dates.length > 1) sheet.mergeCells(1, 5, 1, 4 + dates.length);
       for (const c of [1, 2, 3, 4, 5 + dates.length, 6 + dates.length])
         sheet.mergeCells(1, c, 2, c);
-      for (const r of [1, 2]) {
-        sheet.getRow(r).font = { bold: true };
-        sheet.getRow(r).alignment = {
-          horizontal: "center",
-          vertical: "middle",
-        };
-      }
       sheet.addRows(rows);
+      const widths = mealColumnWidths(headings.map((name, i) => days[i] ?? name), rows);
+      const edge = { style: "thin" } as const;
+      const border = { left: edge, right: edge, top: edge, bottom: edge };
       sheet.columns.forEach((col, i) => {
-        col.width = i < 4 ? 29 : i >= 4 + dates.length ? 18 : 11;
+        col.width = widths[i];
+        col.border = border;
+        col.font = { name: "Arial", size: 11 };
+        col.alignment = { horizontal: "left", vertical: "middle", wrapText: true };
       });
+      for (const r of [1, 2]) {
+        sheet.getRow(r).font = { name: "Arial", size: 11, bold: true };
+        sheet.getRow(r).alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+      }
       const bytes = await workbook.xlsx.writeBuffer();
       const url = URL.createObjectURL(
         new Blob([bytes], {

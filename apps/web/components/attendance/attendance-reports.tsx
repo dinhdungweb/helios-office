@@ -1,5 +1,6 @@
 "use client";
 // AT-39: attendance reports (1Office "Báo cáo chấm công") — list, report view, viewers dialog and export.
+import { AssignmentMultiSelect } from "@/components/hcns/assignment-multi-select";
 import { formatAttendanceSheet, requestReportValue } from "@/lib/attendance-sheet-format";
 import Link from "next/link";
 import type { Route } from "next";
@@ -152,17 +153,18 @@ export function AttendanceReportList({ catalog, accountId }: { catalog: Attendan
 export function AttendanceReportViewersDialog({ item, people, onClose }: { item: CatalogItem; people: AttendanceReportPerson[]; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const router = useRouter();
-  const [rows, setRows] = useState<string[]>(item.viewers.length ? item.viewers.map((viewer) => viewer.id) : [""]);
+  const [rows, setRows] = useState<string[][]>([item.viewers.map(viewer=>viewer.id)]);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
   useEffect(() => { dialog.current?.showModal(); }, []);
-  // Everyone already chosen stays visible in its own row; list each person once.
+  // Trial allows multiple people in each row. The observed role is fixed to all.
+  const ids = new Set(rows.flat());
   const known = new Map([...people, ...item.viewers].map((person) => [person.id, person]));
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const ids = [...new Set(rows.filter(Boolean))];
+    if (ids.size > 200) { setError("Chọn tối đa 200 người xem báo cáo."); return; }
     start(async () => {
-      const result = await saveAttendanceReportViewers(item.key, ids);
+      const result = await saveAttendanceReportViewers(item.key, [...ids]);
       if (!result.ok) { setError(result.error); return; }
       onClose();
       router.refresh();
@@ -173,14 +175,15 @@ export function AttendanceReportViewersDialog({ item, people, onClose }: { item:
       <label className={css.field}><span>Tên báo cáo</span><input readOnly value={item.title} /></label>
       <div className={css.viewerHead}><span>Người xem báo cáo</span><span>Quyền xem</span></div>
       {rows.map((value, index) => <div className={css.viewerRow} key={index}>
-        <FormSelect floating ariaLabel={`Người xem dòng ${index + 1}`} menuLabel="Chọn người xem" placeholder="Người xem báo cáo" value={value}
-          options={[...known.values()].filter((person) => person.id === value || !rows.includes(person.id)).map((person) => ({ value: person.id, label: `${person.code} · ${person.fullName}` }))}
-          onValueChange={(id) => setRows(rows.map((row, i) => i === index ? id : row))} />
-        <input readOnly aria-label={`Quyền xem dòng ${index + 1}`} value="Tất cả" />
-        <button type="button" className={css.removeRow} aria-label={`Bỏ người xem dòng ${index + 1}`} onClick={() => setRows(rows.length > 1 ? rows.filter((_, i) => i !== index) : [""])}><X size={14} /></button>
+        <AssignmentMultiSelect label="Người xem báo cáo" value={value} disabled={pending}
+          options={[...known.values()].filter(person=>value.includes(person.id)||!ids.has(person.id))
+            .map(person=>({value:person.id,label:person.code+" - "+person.fullName}))}
+          onChange={selection=>setRows(rows.map((row,i)=>i===index?selection:row))} />
+        <input disabled aria-label={`Quyền xem dòng ${index + 1}`} value="Tất cả" />
+        <button type="button" className={css.removeRow} aria-label={`Bỏ người xem dòng ${index + 1}`} onClick={() => setRows(rows.length > 1 ? rows.filter((_, i) => i !== index) : [[]])}><X size={14} /></button>
       </div>)}
-      <button type="button" className={css.addRow} aria-label="Thêm người xem" onClick={() => setRows([...rows, ""])}><Plus size={14} /></button>
-      {item.viewers.length > 0 && !rows.some(Boolean) && <p className={css.hint}>Khi bỏ hết người xem, người có quyền xem chấm công sẽ mở được báo cáo trong phạm vi dữ liệu của họ.</p>}
+      <button type="button" className={css.addRow} aria-label="Thêm người xem" onClick={() => setRows([...rows, []])}><Plus size={14} /></button>
+      {item.viewers.length > 0 && !ids.size && <p className={css.hint}>Khi bỏ hết người xem, người có quyền xem chấm công sẽ mở được báo cáo trong phạm vi dữ liệu của họ.</p>}
       {error ? <p className={css.error} role="alert">{error}</p> : null}
       <footer className={css.dialogFooter}><button type="button" className={css.cancel} disabled={pending} onClick={onClose}>HỦY BỎ</button><button type="submit" className={css.submit} disabled={pending}>{pending ? "ĐANG LƯU..." : "CẬP NHẬT"}</button></footer>
     </form>

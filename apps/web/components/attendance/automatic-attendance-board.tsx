@@ -3,8 +3,8 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import {AttendanceListLayout,useAttendanceListLayout,type ListColumn} from "./attendance-list-layout";
 import {useAttendanceToolsMenu} from "./attendance-tools-menu";
-import {CaretLeft,CaretRight,Columns,FileImport,GearSix,MagnifyingGlass,Plus,X} from "@/lib/icons";
-import { MachineExport } from "./machine-tools";
+import {SlidersHorizontal,CaretLeft,CaretRight,Columns,FileImport,GearSix,MagnifyingGlass,Plus,X} from "@/lib/icons";
+import { MachineDetails, MachineExport } from "./machine-tools";
 import {AttendanceTabBar} from "./attendance-tab-bar";
 import type {TabFilterConfig} from "./attendance-tab-form";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -13,18 +13,23 @@ import { FormDatePicker, FormSelect } from "@/components/ui/form-controls";
 import { saveAutomaticAttendance, removeAutomaticAttendance } from "@/lib/automatic-attendance-actions";
 import type { AutomaticInput, AutomaticList, AutomaticPerson, AutomaticQuery, AutomaticRule } from "@/lib/automatic-attendance-types";
 import styles from "./automatic-attendance.module.css";
+import { MACHINE_ACTIONS, MachineActionConfiguration, useMachineActions } from "./attendance-machine-actions";
+import machine from "./attendance-machines.module.css";
 import sub from "./attendance-subreport.module.css";
 
-const LIST_COLUMNS:readonly ListColumn[]=[{key:"code",label:"Mã NV",width:244,required:true,sort:"code"},{key:"name",label:"Họ và tên",width:248,required:true,sort:"fullName"},{key:"start",label:"Bắt đầu",width:152,sort:"startDate"},{key:"end",label:"Kết thúc",width:156,sort:"endDate"},{key:"department",label:"Phòng ban",width:350,sort:"department"},{key:"position",label:"Vị trí",width:338,sort:"position"},{key:"title",label:"Chức danh",width:288,sort:"jobTitle"}];
+const LIST_COLUMNS:readonly ListColumn[]=[{key:"code",label:"Mã NV",width:243,required:true,sort:"code"},{key:"name",label:"Họ và tên",width:304,required:true,sort:"fullName"},{key:"start",label:"Bắt đầu",width:153,sort:"startDate"},{key:"end",label:"Kết thúc",width:153,sort:"endDate"},{key:"department",label:"Phòng ban",width:346,sort:"department"},{key:"position",label:"Vị trí",width:336,sort:"position"},{key:"title",label:"Chức danh",width:244,sort:"jobTitle"}];
 type Draft = { key: number; employeeId: string; startDate: string; endDate: string };
 const empty = (key: number): Draft => ({ key, employeeId: "", startDate: "", endDate: "" });
-const date = (value?: string | null) => value ? value.slice(0, 10).split("-").reverse().join("/") : "—";
+const date = (value?: string | null) => value ? value.slice(0, 10).split("-").reverse().join("/") : "--";
 export function AutomaticAttendanceBoard({ data, people, canManage, query, filterConfig }: { data: AutomaticList; people: AutomaticPerson[]; canManage: boolean; query: AutomaticQuery; filterConfig?: TabFilterConfig }) {
   const router = useRouter();
   const view=useAttendanceListLayout(LIST_COLUMNS);
   // AT-57: 1Office "Chọn kiểu xem" — Mặc định (row opens the form), Trượt qua (detail slides over the list),
   // Chia đôi (list and detail side by side).
   const viewMode=((mode)=>mode==="slide"||mode==="split"?mode:"default")(useSearchParams().get("view"));
+  const actions=useMachineActions(true);
+  const [customizing,setCustomizing]=useState(false);
+  const [notice,setNotice]=useState("");
   const [detail,setDetail]=useState<AutomaticRule|null>(null);
   const {ref:viewMenuRef,onAction:viewMenuAction}=useAttendanceToolsMenu();
   const activeSort=view.sort||"department",activeOrder=view.sort?view.order:"asc";
@@ -48,7 +53,7 @@ export function AutomaticAttendanceBoard({ data, people, canManage, query, filte
     document.addEventListener("pointerdown",dismiss);document.addEventListener("keydown",key);
     return()=>{document.removeEventListener("pointerdown",dismiss);document.removeEventListener("keydown",key);};
   },[rowMenu]);
-  const showRowMenu=(row:AutomaticRule,x:number,y:number)=>setRowMenu({row,x:Math.max(8,Math.min(x,window.innerWidth-224)),y:Math.max(8,Math.min(y,window.innerHeight-110))});
+  const showRowMenu=(row:AutomaticRule,x:number,y:number)=>setRowMenu({row,x:Math.max(8,Math.min(x,window.innerWidth-248)),y:Math.max(8,Math.min(y,window.innerHeight-226))});
   useEffect(()=>{if(!query.initialCreate)openedFromShortcut.current=false;if(query.initialCreate&&canManage&&!openedFromShortcut.current){openedFromShortcut.current=true;editor.current?.showModal();}},[query.initialCreate,canManage]);
   const open = (row?: AutomaticRule) => {
     setRowMenu(null);
@@ -56,6 +61,14 @@ export function AutomaticAttendanceBoard({ data, people, canManage, query, filte
     setDraft(row ? [{ key: 0, employeeId: row.employeeId, startDate: row.startDate?.slice(0,10) ?? "", endDate: row.endDate?.slice(0,10) ?? "" }] : [empty(counter.current++)]);
     editor.current?.showModal();
   };
+  const linked = canManage && query.ruleId ? data.items.find(row=>row.id===query.ruleId) : undefined;
+  const openedRule = useRef<string | null>(null);
+  useEffect(()=>{
+    if (!linked) {openedRule.current=null;return;}
+    if (openedRule.current===linked.id) return;
+    openedRule.current=linked.id;
+    open(linked);
+  },[linked]);
   const change = (key: number, update: Partial<Draft>) => setDraft(rows => rows.map(row => row.key === key ? { ...row, ...update } : row));
   function save() {
     setMessage("");
@@ -82,7 +95,7 @@ export function AutomaticAttendanceBoard({ data, people, canManage, query, filte
   const href = (page: number) => `/user/attendance/timesheet/automatic?${view.query({new:"",page:String(page)})}` as const;
   const pad=(value:number)=>String(value).padStart(2,"0");
   // AT-57: the sorted column shows its direction (1Office "Phòng ban ↑"); a click sorts by it or flips it.
-  const head=(key:string)=>{const column=LIST_COLUMNS.find(c=>c.key===key)!;const on=column.sort===activeSort;return <th hidden={view.isHidden(key)} aria-sort={on?(activeOrder==="asc"?"ascending":"descending"):undefined}>{column.sort?<button type="button" className={`${styles.sortHead}${on?` ${styles.sortActive}`:""}`} onClick={()=>router.push(`/user/attendance/timesheet/automatic?${view.query({sort:column.sort!,order:on&&activeOrder==="asc"?"desc":"asc",page:"1"})}`)}>{column.label}{on?<span aria-hidden="true">{activeOrder==="asc"?"↑":"↓"}</span>:null}</button>:column.label}</th>;};
+  const head=(key:string)=>{const column=LIST_COLUMNS.find(c=>c.key===key)!;const on=!!view.sort&&column.sort===activeSort;return <th hidden={view.isHidden(key)} aria-sort={on?(activeOrder==="asc"?"ascending":"descending"):undefined}>{column.sort?<button type="button" className={`${styles.sortHead}${on?` ${styles.sortActive}`:""}`} onClick={()=>router.push(`/user/attendance/timesheet/automatic?${view.query({sort:column.sort!,order:on&&activeOrder==="asc"?"desc":"asc",page:"1"})}`)}>{column.label}{on?<span aria-hidden="true">{activeOrder==="asc"?"↑":"↓"}</span>:null}</button>:column.label}</th>;};
   const pickRow=(row:AutomaticRule)=>{if(viewMode==="default"){if(canManage)open(row);return;}setDetail(row);};
   return <main className={sub.page}>
     <div className={styles.workspaceBar}><AttendanceTabBar storageKey="automatic" title="Tự động chấm công" barless tabs={[{key:"all",label:"Danh sách nhân sự được tự động chấm công",href:"/user/attendance/timesheet/automatic"}]} active={query.ctab||"all"} filterConfig={filterConfig}/></div>
@@ -107,14 +120,34 @@ export function AutomaticAttendanceBoard({ data, people, canManage, query, filte
         <Link className={sub.toolButton} href="/user/attendance/settings/shifts"><GearSix size={16} aria-hidden="true"/>Cài đặt</Link>
       </div>
     </div>
-    <div className={viewMode==="split"&&detail?styles.splitLayout:undefined}>{!data.items.length ? <div role="status" className={styles.noRecords}>Không tìm thấy kết quả nào</div> : <div className={`${sub.tableWrap} ${styles.listWrap}`}><table className={`${sub.table} ${styles.listTable}`} style={{minWidth:view.minWidth}}><thead><tr><th><input type="checkbox" aria-label="Chọn tất cả bản ghi trên trang" checked={data.items.length > 0 && selected.length === data.items.length} onChange={e => setSelected(e.target.checked ? data.items.map(row => row.id) : [])} /></th>{head("code")}{head("name")}{head("start")}{head("end")}{head("department")}{head("position")}{head("title")}{canManage && <th aria-label="Thao tác"/>}</tr></thead>
-      <tbody>{data.items.map(row => <tr key={row.id} aria-selected={detail?.id===row.id||undefined} className={styles.pickRow} onClick={event=>{if((event.target as HTMLElement).closest("input,button,a"))return;pickRow(row);}} onContextMenu={event=>{if(!canManage)return;event.preventDefault();showRowMenu(row,event.clientX,event.clientY);}}><td><input type="checkbox" aria-label={`Chọn ${row.employee.code} ${date(row.startDate)}`} checked={selected.includes(row.id)} onChange={e => setSelected(s => e.target.checked ? [...s,row.id] : s.filter(id => id !== row.id))} /></td><td hidden={view.isHidden("code")} title={row.employee.code}>{row.employee.code}</td><td hidden={view.isHidden("name")} title={row.employee.fullName}>{row.employee.fullName}</td><td hidden={view.isHidden("start")} title={date(row.startDate)}>{date(row.startDate)}</td><td hidden={view.isHidden("end")} title={date(row.endDate)}>{date(row.endDate)}</td><td hidden={view.isHidden("department")} title={row.employee.department.name}>{row.employee.department.name}</td><td hidden={view.isHidden("position")} title={row.employee.position?.name ?? "—"}>{row.employee.position?.name ?? "—"}</td><td hidden={view.isHidden("title")} title={row.employee.jobTitle?.name ?? "—"}>{row.employee.jobTitle?.name ?? "—"}</td>{canManage && <td><Button variant="text" aria-label={`Thao tác ${row.employee.code}`} aria-haspopup="menu" onClick={event=>{const rect=event.currentTarget.getBoundingClientRect();showRowMenu(row,rect.right-216,rect.bottom);}}>•••</Button></td>}</tr>)}</tbody></table></div>}
+    <div className={viewMode==="split"&&detail?styles.splitLayout:undefined}>{!data.items.length ? <div role="status" className={styles.noRecords}>Không tìm thấy kết quả nào</div> : <div className={`${sub.tableWrap} ${styles.listWrap}`}><table className={`${sub.table} ${styles.listTable}`} style={{minWidth:view.minWidth}}><thead><tr><th><input type="checkbox" aria-label="Chọn tất cả bản ghi trên trang" checked={data.items.length > 0 && selected.length === data.items.length} onChange={e => setSelected(e.target.checked ? data.items.map(row => row.id) : [])} /></th>{head("code")}{head("name")}{head("start")}{head("end")}{head("department")}{head("position")}{head("title")}</tr></thead>
+      <tbody>{data.items.map(row => <tr key={row.id} aria-selected={detail?.id===row.id||undefined} className={styles.pickRow} onClick={event=>{if((event.target as HTMLElement).closest("input,button,a"))return;pickRow(row);}} onContextMenu={event=>{if(!canManage)return;event.preventDefault();showRowMenu(row,event.clientX,event.clientY);}}><td><input type="checkbox" aria-label={`Chọn ${row.employee.code} ${date(row.startDate)}`} checked={selected.includes(row.id)} onChange={e => setSelected(s => e.target.checked ? [...s,row.id] : s.filter(id => id !== row.id))} /></td><td hidden={view.isHidden("code")} title={row.employee.code}>{row.employee.code}</td><td hidden={view.isHidden("name")} title={row.employee.fullName} className={styles.nameCell}>{row.employee.fullName}
+        {canManage && <Button variant="text" aria-label={`Thao tác ${row.employee.code}`} aria-haspopup="menu" onClick={event=>{
+          const rect=event.currentTarget.getBoundingClientRect();
+          showRowMenu(row,rect.left,rect.bottom);
+        }}>•••</Button>}
+      </td><td hidden={view.isHidden("start")} title={date(row.startDate)}>{date(row.startDate)}</td><td hidden={view.isHidden("end")} title={date(row.endDate)}>{date(row.endDate)}</td><td hidden={view.isHidden("department")} title={row.employee.department.name}>{row.employee.department.name}</td><td hidden={view.isHidden("position")} title={row.employee.position?.name ?? "--"}>{row.employee.position?.name ?? "--"}</td><td hidden={view.isHidden("title")} title={row.employee.jobTitle?.name ?? "--"}>{row.employee.jobTitle?.name ?? "--"}</td></tr>)}</tbody></table></div>}
     {detail&&viewMode!=="default"?<aside className={viewMode==="split"?styles.splitPanel:styles.slidePanel} aria-label="Chi tiết tự động chấm công">
       <header><strong>Chi tiết tự động chấm công</strong><button type="button" aria-label="Đóng chi tiết" onClick={()=>setDetail(null)}><X size={16}/></button></header>
       <dl>{([["Mã NV",detail.employee.code],["Họ và tên",detail.employee.fullName],["Bắt đầu",date(detail.startDate)],["Kết thúc",date(detail.endDate)],["Phòng ban",detail.employee.department.name],["Vị trí",detail.employee.position?.name??"--"],["Chức danh",detail.employee.jobTitle?.name??"--"]] as const).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       {canManage?<footer><Button variant="text" onClick={()=>askDelete([detail.id])}>Xóa</Button><Button variant="primary" onClick={()=>open(detail)}>Sửa</Button></footer>:null}
     </aside>:null}</div>
-    {rowMenu&&<div ref={rowMenuRef} className={styles.contextMenu} role="menu" aria-label={`Thao tác ${rowMenu.row.employee.code}`} style={{left:rowMenu.x,top:rowMenu.y}}><button role="menuitem" onClick={()=>open(rowMenu.row)}>Sửa</button><button role="menuitem" onClick={()=>askDelete([rowMenu.row.id])}>Xóa</button></div>}
+    {notice && <div role="status" className={sub.notice}>{notice}</div>}
+    {rowMenu&&<div ref={rowMenuRef} className={machine.context} role="menu" aria-label={`Thao tác ${rowMenu.row.employee.code}`} style={{left:rowMenu.x,top:rowMenu.y}}>
+      {actions.groups.map((group,index)=><div key={index} className={machine.contextGroup}>
+        {group.map(action=>{
+          const {label,Icon}=MACHINE_ACTIONS[action];
+          const row=rowMenu.row;
+          if(action==="detail")return <MachineDetails key={action} automatic id={row.id}
+            flip={rowMenu.x+480>window.innerWidth} up={rowMenu.y+310>window.innerHeight}
+            edit={()=>open(row)} notify={msg=>{setNotice(msg);setRowMenu(null);}}><Icon size={16}/>{label}</MachineDetails>;
+          if(action!=="edit"&&action!=="delete")return null;
+          return <button role="menuitem" type="button" key={action} onClick={()=>action==="edit"?open(row):askDelete([row.id])}><Icon size={16}/>{label}</button>;
+        })}
+      </div>)}
+      <button role="menuitem" type="button" className={machine.customizeAction} onClick={()=>{setRowMenu(null);setCustomizing(true);}}><SlidersHorizontal size={16}/>Tùy chỉnh</button>
+    </div>}
+    {customizing&&<MachineActionConfiguration automatic groups={actions.groups} onClose={()=>setCustomizing(false)} onDone={actions.setGroups}/>}
     <ModalDialog ref={editor} onKeyDownCapture={event=>{if(event.key!=="Escape")return;const trigger=editor.current?.querySelector<HTMLButtonElement>('button[aria-expanded="true"]');if(trigger){event.preventDefault();event.stopPropagation();trigger.click();}}} title="Cập nhật tự động chấm công" onCloseRequest={() => !pending && editor.current?.close()} onClose={()=>{setEditing(null);setDraft([empty(counter.current++)]);setMessage("");if(query.initialCreate)router.replace(href(data.page));}} className={`${styles.dialog} ${editing?styles.editDialog:styles.createDialog}`}>
       <form onSubmit={e => { e.preventDefault(); save(); }}>
         {editing?<div className={`${styles.editor} ${styles.editFields}`}>

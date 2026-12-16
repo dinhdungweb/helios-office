@@ -3,6 +3,7 @@ import { ArrayMaxSize, ArrayMinSize, IsArray, IsOptional, IsString, IsNotEmpty, 
 import { ListQueryDto } from "../../common/pagination/list-query";
 
 export class AutomaticAttendanceQueryDto extends ListQueryDto {
+  @IsOptional() @IsUUID("4") ruleId?: string;
   @IsOptional() @IsString() @IsNotEmpty() @MaxLength(160) departmentId?: string;
   @IsOptional() @IsString() @MaxLength(160) jobTitleId?:string;
   @IsOptional() @IsIn(["and","or"]) match?: "and"|"or";

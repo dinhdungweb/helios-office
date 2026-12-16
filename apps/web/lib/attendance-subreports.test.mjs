@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mealPreview, automaticScheduleRows, mealBoardCell, mealReportValue, mealCalendarCells, addMealExportPage } from "./attendance-subreports.ts";
+import { mealColumnWidths, mealPreview, automaticScheduleRows, mealBoardCell, mealReportValue, mealCalendarCells, addMealExportPage } from "./attendance-subreports.ts";
 import { checkReportPage, reportGrid, reportPeriod } from "./attendance-report-display.ts";
 test("AT-39 uses the same reporting period in the page title and spreadsheet", () => {
   const args = ["2026-10", "2026-10-02", "2026-10-31"];
@@ -8,6 +8,13 @@ test("AT-39 uses the same reporting period in the page title and spreadsheet", (
   assert.equal(reportPeriod(...args, "month"), "10/2026");
   assert.equal(reportPeriod(...args, "quarter"), "4/2026");
   assert.equal(reportPeriod(...args, "year"), "2026");
+});
+
+test("AT-37 Trial 586 sizes the workbook from dates, totals and all exported employees", () => {
+  assert.deepEqual(mealColumnWidths(["Mã","Họ tên","Vị trí","Phòng ban","10/12","Tổng công ăn","Công chuẩn"],
+    [["QA","A",null,null,0,"0|0",0],
+     ["QA_AT27_DEPT_560","QA Đối Chiếu Phòng 560","QA AT26 salary source 1212","QA AT26 parity department 1212","0|2","0|12",2]]),
+    [19.2,26.4,31.2,36,6,14.4,12]);
 });
 
 test("AT-37 Trial 585 keeps the shift, overtime and DATES values separate on a two-shift day", () => {

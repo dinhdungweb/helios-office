@@ -1,3 +1,4 @@
+import { attendanceListColumns } from "../../common/import-export/spreadsheet";
 import {deviceExportFields,deviceEmployeeLabels} from "./device-export";
 import { BadRequestException, Injectable, OnModuleInit } from "@nestjs/common";
 import { deviceFilterFacts, parseDeviceFilter, matchesDeviceFilter } from "./device-filter";
@@ -95,7 +96,10 @@ export class DeviceTransferHandler implements ImportHandler<Row>, ExportHandler<
   async sheets(params:Params,context:TransferContext){
     const columns=deviceExportFields(params.fields);
     const rows=await this.rows(params,context);
-    return [{title:"Sheet1",columns,rows:rows.map(row=>Object.fromEntries(columns.map(c=>[c.key,row[c.key]??null])))}];
+    return [{
+      title: "Sheet1", layout: "attendance-list" as const, columns: attendanceListColumns(columns, rows),
+      rows: rows.map(row => Object.fromEntries(columns.map(c => [c.key, row[c.key] ?? null]))),
+    }];
   }
   async rows(params: Params,context?:TransferContext):Promise<Record<string,string|number|null>[]> {
     const devices = await this.prisma.attendanceDevice.findMany({ where: {

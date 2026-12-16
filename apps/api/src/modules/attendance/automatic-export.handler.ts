@@ -1,3 +1,4 @@
+import { attendanceListColumns } from "../../common/import-export/spreadsheet";
 import { BadRequestException, Injectable, OnModuleInit } from "@nestjs/common";
 import { plainToInstance } from "class-transformer";
 import { validateSync } from "class-validator";
@@ -74,7 +75,9 @@ export class AutomaticExportHandler implements ExportHandler<Params>, OnModuleIn
   }
 
   async sheets(params: Params, context: TransferContext) {
-    return [{ title: "Sheet1", columns: params.fields.map(k => fields.find(f => f.key === k)!), rows: await this.rows(params, context) }];
+    const rows = await this.rows(params, context);
+    const columns = attendanceListColumns(params.fields.map(key => fields.find(f => f.key === key)!), rows);
+    return [{ title: "Sheet1", layout: "attendance-list" as const, columns, rows }];
   }
   fileName() { return "tu-dong-cham-cong.xlsx"; }
 }

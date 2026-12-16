@@ -26,6 +26,14 @@ export function mealCalendarCells(dates: string[], cells: ReturnType<typeof meal
   });
 }
 
+// Trial measures all rows of the filtered workbook, including both header levels.
+export function mealColumnWidths(headers: (string | null)[], rows: (string | number | null)[][]) {
+  return headers.map((header, i) => {
+    const length = rows.reduce((max, row) => Math.max(max, String(row[i] ?? "").length), header?.length ?? 0);
+    return Math.min(255, (length * 12) / 10);
+  });
+}
+
 // Pagination counts people, even if one employee has several distinct rows.
 export function addMealExportPage(seen: Set<string>, ids: string[], rowCount: number) {
   const page = new Set(ids);

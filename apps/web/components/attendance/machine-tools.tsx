@@ -292,6 +292,7 @@ export function MachinePreferences(props: {
 }
 
 export function MachineDetails({
+  automatic = false,
   id,
   edit,
   notify,
@@ -299,6 +300,7 @@ export function MachineDetails({
   flip,
   up,
 }: {
+  automatic?: boolean;
   id: string;
   edit: () => void;
   notify: (s: string) => void;
@@ -307,7 +309,7 @@ export function MachineDetails({
   up: boolean;
 }) {
   const [open, set] = useState(false);
-  const url = "/user/attendance/devices?edit=" + encodeURIComponent(id);
+  const url = (automatic ? "/user/attendance/timesheet/automatic?ruleId=" : "/user/attendance/devices?edit=") + encodeURIComponent(id);
   return (
     <div
       className={css.wrap}
