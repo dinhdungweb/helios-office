@@ -26,10 +26,10 @@ const SHIFT_USAGE = {
 type ShiftWithUsage = Prisma.ShiftGetPayload<{ include: typeof SHIFT_USAGE }>;
 
 function toView(shift: ShiftWithUsage) {
-  const { _count, workUnits, ...rest } = shift;
+  const { _count, sourceWorkUnits, workUnits, ...rest } = shift;
   return {
     ...rest,
-    workUnits: Number(workUnits),
+    workUnits: Number(sourceWorkUnits ?? workUnits),
     requiredMinutes: requiredMinutesFor(rest),
     usage: { departmentDefaults: _count.departmentsDefault, companyDefault: _count.policiesDefault > 0, assignments: _count.shiftAssignments }
   };
@@ -118,7 +118,10 @@ export class ShiftsService {
   }
 
   async create(dto: CreateShiftDto, actorId?: string) {
-    const data = this.shiftData(dto);
+    const data = {
+      ...this.shiftData(dto),
+      ...(dto.active === false ? { status: JobCatalogStatus.archived, archivedAt: new Date() } : {}),
+    };
     await this.assertTargets(data);
 
     try {
@@ -137,7 +140,13 @@ export class ShiftsService {
       throw new ConflictException("Ca đã lưu trữ, khôi phục trước khi sửa.");
     }
 
-    const data = this.shiftData({ ...this.asDto(before), ...dto });
+    if (dto.active === false && (before._count.policiesDefault || before._count.departmentsDefault)) {
+      throw new ConflictException("Đổi ca mặc định trước khi ngừng hoạt động.");
+    }
+    const data = {
+      ...this.shiftData({ ...this.asDto(before), ...dto }),
+      ...(dto.active === false ? { status: JobCatalogStatus.archived, archivedAt: new Date() } : {}),
+    };
     await this.assertTargets(data);
 
     try {
@@ -289,6 +298,8 @@ export class ShiftsService {
       // Fixed shifts store the derived figure too, so reports need not recompute it.
       requiredMinutes: requiredMinutesFor(times),
       workUnits: segments ? Math.round(segments.reduce((sum, item) => sum + item.workUnits, 0) * 100) / 100 : dto.workUnits ?? 1,
+      sourceWorkUnits: !segments && dto.workUnits != null && Math.round(dto.workUnits * 100) / 100 !== dto.workUnits
+        ? dto.workUnits : null,
       automationTargets: [...new Set(dto.automationTargets ?? [])],
       flexMode: dto.flexMode ?? "none",
       flexBeforeMinutes: dto.flexMode && dto.flexMode !== "none" ? dto.flexBeforeMinutes ?? 0 : 0,
@@ -359,7 +370,7 @@ export class ShiftsService {
       breakStartMinute: shift.breakStartMinute,
       breakEndMinute: shift.breakEndMinute,
       requiredMinutes: shift.requiredMinutes,
-      workUnits: Number(shift.workUnits),
+      workUnits: Number(shift.sourceWorkUnits ?? shift.workUnits),
       lateGraceMinutes: shift.lateGraceMinutes,
       earlyGraceMinutes: shift.earlyGraceMinutes,
       lateCountMode: shift.lateCountMode,

@@ -516,7 +516,7 @@ export class AttendanceTemplateService {
     ]);
     const history=new Map<string,SplitChange[]>();
     for(const row of historyRows)history.set(row.employeeId,[...(history.get(row.employeeId)??[]),{date:row.effectiveDate.toISOString().slice(0,10),kind:row.kind,before:row.before as SplitChange["before"],after:row.after as SplitChange["after"]}]);
-    const shifts=new Map(shiftRows.map(shift=>[shift.id,shift]));
+    const shifts=new Map(shiftRows.map(shift=>[shift.id,{...shift,workUnits:shift.sourceWorkUnits ?? shift.workUnits}]));
     const employment=new Map(people.map(person=>[person.id,{
       start:localDate(person.startDate.getTime(),timezone),
       end:person.endDate?localDate(person.endDate.getTime(),timezone):null

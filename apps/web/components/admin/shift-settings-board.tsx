@@ -8,6 +8,7 @@ import { ModalDialog, StateBlock } from "@/components/ui/primitives";
 import { archiveShiftAction, deleteShiftAction, restoreShiftAction, saveShiftAction, type ShiftActionResult } from "@/lib/shift-actions";
 import { minuteToTime, timeToMinute, type AttendancePolicy, type ShiftRecord, type ShiftSettingsData } from "@/lib/shift-format";
 import { Export, Plus, Trash, X } from "@/lib/icons";
+import { shiftHours, overtimeUnits, mainShiftHours } from "@/lib/shift-duration";
 import { ShiftImportMenu } from "./shift-import-menu";
 import styles from "./shift-settings-board.module.css";
 
@@ -40,11 +41,19 @@ function initialOvertime(shift: ShiftRecord | null): OvertimeRow[] {
 
 // AT-30 1Office "Ca làm thêm": Từ giờ (Hôm nay / Hôm sau), Đến giờ, Qua ngày, Kiểu, Số giờ, Số công.
 function OvertimeTable({ rows, onChange }: { rows: OvertimeRow[]; onChange: (rows: OvertimeRow[]) => void }) {
-  const set = (index: number, patch: Partial<OvertimeRow>) => onChange(rows.map((row, at) => (at === index ? { ...row, ...patch } : row)));
-  const hours = rows.reduce((sum, row) => sum + (rowSpan({ start: row.start, end: row.end, units: "" })?.minutes ?? 0), 0) / 60;
-  const units = rows.reduce((sum, row) => sum + (Number(row.units) || 0), 0);
+  const set = (index: number, patch: Partial<OvertimeRow>) => onChange(rows.map((row, at) => {
+    if (at !== index) return row;
+    const next = { ...row, ...patch };
+    if ("start" in patch || "end" in patch) {
+      const span = rowSpan(next);
+      next.units = span ? String(overtimeUnits(span.minutes)) : "";
+    }
+    return next;
+  }));
+  const hours = rows.reduce((sum, row) => sum + shiftHours(rowSpan(row)?.minutes ?? 0), 0);
+  const units = rows.reduce((sum, row) => sum + (row.units === "" ? overtimeUnits(rowSpan(row)?.minutes ?? 0) : Number(row.units)), 0);
   return (
-    <div className="shift-segments">
+    <div className={styles.overtime}>
       <table>
         <thead>
           <tr>
@@ -63,23 +72,23 @@ function OvertimeTable({ rows, onChange }: { rows: OvertimeRow[]; onChange: (row
             const span = rowSpan({ start: row.start, end: row.end, units: "" });
             return (
               <tr key={index}>
-                <td><input aria-label={`Từ giờ làm thêm ${index + 1}`} required type="time" value={row.start} onChange={(event) => set(index, { start: event.target.value })} /></td>
+                <td><input aria-label={`Từ giờ làm thêm ${index + 1}`} required={!!row.end} type="time" value={row.start} onChange={(event) => set(index, { start: event.target.value })} /></td>
                 <td>
                   <select aria-label={`Ngày của làm thêm ${index + 1}`} title={row.nextDay ? "Ngày kế tiếp sau ngày bắt đầu ca chính" : "Ngày bắt đầu của ca chính"} value={row.nextDay ? "next" : "same"} onChange={(event) => set(index, { nextDay: event.target.value === "next" })}>
                     <option value="same">Hôm nay</option>
                     <option value="next">Hôm sau</option>
                   </select>
                 </td>
-                <td><input aria-label={`Đến giờ làm thêm ${index + 1}`} required type="time" value={row.end} onChange={(event) => set(index, { end: event.target.value })} /></td>
-                <td>{span?.overnight ? "Có" : "Không"}</td>
+                <td><input aria-label={`Đến giờ làm thêm ${index + 1}`} required={!!row.start} type="time" value={row.end} onChange={(event) => set(index, { end: event.target.value })} /></td>
+                <td><input readOnly aria-label={`Qua ngày làm thêm ${index+1}`} value={span?.overnight ? "Có" : "Không"}/></td>
                 <td>
                   <select aria-label={`Kiểu làm thêm ${index + 1}`} value={row.mode} onChange={(event) => set(index, { mode: event.target.value === "leave" ? "leave" : "work" })}>
                     <option value="work">Tính công</option>
                     <option value="leave">Nghỉ bù</option>
                   </select>
                 </td>
-                <td>{span ? Math.round((span.minutes / 60) * 100) / 100 : ""}</td>
-                <td><input aria-label={`Số công làm thêm ${index + 1}`} max="3" min="0" step="0.0001" type="number" value={row.units} onChange={(event) => set(index, { units: event.target.value })} /></td>
+                <td><input aria-label={`Số giờ làm thêm ${index+1}`} placeholder="Số giờ" readOnly value={span ? shiftHours(span.minutes) : ""}/></td>
+                <td><input aria-label={`Số công làm thêm ${index + 1}`} placeholder="Số công" readOnly type="number" value={row.units || (span ? overtimeUnits(span.minutes) : "")} /></td>
                 <td>
                   <button aria-label={`Xoá làm thêm ${index + 1}`} className="shift-segment-remove" type="button" onClick={() => onChange(rows.filter((_, at) => at !== index))}>
                     <X aria-hidden="true" size={14} />
@@ -91,13 +100,14 @@ function OvertimeTable({ rows, onChange }: { rows: OvertimeRow[]; onChange: (row
         </tbody>
         <tfoot>
           <tr>
-            <td colSpan={5}>
-              <button className="shift-segment-add" disabled={rows.length >= 6} type="button" onClick={() => onChange([...rows, { start: "", nextDay: false, end: "", mode: "work", units: "" }])}>
-                <Plus aria-hidden="true" size={14} /> Thêm ca làm thêm
+            <td colSpan={4}>
+              <button aria-label="Thêm ca làm thêm" className="shift-segment-add" disabled={rows.length >= 6} type="button" onClick={() => onChange([...rows, { start: "", nextDay: false, end: "", mode: "work", units: "" }])}>
+                <Plus aria-hidden="true" size={14} />
               </button>
             </td>
-            <td><strong>Tổng: {Math.round(hours * 100) / 100}</strong></td>
-            <td><strong>{Math.round(units * 100) / 100}</strong></td>
+            <td>Tổng</td>
+            <td><input aria-label="Tổng giờ làm thêm" readOnly value={hours ? Number(hours.toFixed(2)) : ""}/></td>
+            <td><input aria-label="Tổng công làm thêm" readOnly value={Number(units.toFixed(5))}/></td>
             <td />
           </tr>
         </tfoot>
@@ -160,26 +170,6 @@ function SegmentTable({ rows, onChange }: { rows: SegmentRow[]; onChange: (rows:
   );
 }
 
-// AT-29: ticked groups the detected shift applies to; none ticked means everyone.
-function TargetList({ name, label, note = "không chọn = tất cả", options, selected }: { name: string; label: string; note?: string; options: Target[]; selected: string[] }) {
-  return (
-    <fieldset className="recalc-departments shift-targets">
-      <legend>
-        {label} <small>({note})</small>
-      </legend>
-      <div>
-        {options.map((option) => (
-          <label key={option.id}>
-            <input defaultChecked={selected.includes(option.id)} name={name} type="checkbox" value={option.id} />
-            {option.name}
-          </label>
-        ))}
-        {options.length === 0 ? <span className="shift-tag is-muted">Chưa có dữ liệu</span> : null}
-      </div>
-    </fieldset>
-  );
-}
-
 function ShiftDialog({
   onClose,
   policy,
@@ -226,14 +216,43 @@ function ShiftDialog({
       setCheckoutError(true);
       return;
     }
+    if (!multi && inconsistent) return;
     const data = new FormData(event.currentTarget);
     startTransition(() => formAction(data));
   };
   const [flex, setFlex] = useState<string>(shift?.flexMode ?? "none");
   const [type, setType] = useState(shift?.type ?? "fixed");
+  const [sites, setSites] = useState(shift?.locationIds ?? []);
+  const [midPunch, setMidPunch] = useState(shift?.midShiftPunchRequired ?? false);
+  const [crossDay, setCrossDay] = useState(shift ? String(shift.endMinute < shift.startMinute) : "");
+  const [times, setTimes] = useState({
+    start: minuteToTime(shift?.startMinute),
+    end: minuteToTime(shift?.endMinute),
+    breakStart: minuteToTime(shift?.breakStartMinute),
+    breakEnd: minuteToTime(shift?.breakEndMinute),
+    punchBefore: minuteToTime(shift?.punchWindowBeforeMinutes),
+    punchAfter: minuteToTime(shift?.punchWindowAfterMinutes),
+    midIn: minuteToTime(shift?.midShiftCheckinWindowMinutes),
+    midOut: minuteToTime(shift?.midShiftCheckoutWindowMinutes),
+  });
+  const clockField = (key: keyof typeof times) => ({
+    name: key,
+    value: times[key],
+    onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+      const next = {...times, [key]: event.target.value};
+      setTimes(next);
+      if (key === "start" || key === "end") {
+        setCrossDay(next.start && next.end ? String(next.end < next.start) : "");
+      }
+    },
+  });
+  const start = timeToMinute(times.start), end = timeToMinute(times.end);
+  const duration = mainShiftHours(start, end, timeToMinute(times.breakStart), timeToMinute(times.breakEnd));
+  const inconsistent = start !== null && end !== null && crossDay !== String(end < start);
   const [multi, setMulti] = useState(Boolean(shift?.segments?.length));
   const [segments, setSegments] = useState<SegmentRow[]>(() => initialSegments(shift));
-  const [overtime, setOvertime] = useState<OvertimeRow[]>(() => initialOvertime(shift));
+  const [overtime, setOvertime] = useState<OvertimeRow[]>(() => shift?.overtimeSegments?.length ? initialOvertime(shift) :
+    [{start:"",end:"",nextDay:false,mode:"work",units:""}]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -251,171 +270,73 @@ function ShiftDialog({
   }, [onClose, router, state]);
 
   return (
-    <ModalDialog className="shift-dialog" ref={dialogRef} title={shift?.id ? `Sửa ca ${shift.code}` : "Tạo mới ca làm việc"} onCloseRequest={onClose} onCancel={onClose}>
-      <form className="account-dialog-form" onSubmit={submit}>
+    <ModalDialog className={styles.editor} ref={dialogRef} title={shift?.id ? `Sửa ca ${shift.code}` : "Tạo mới ca làm việc"} onCloseRequest={onClose} onCancel={onClose}>
+      <form className={styles.form} onSubmit={submit} onInvalid={event=>{
+        const section = (event.target as HTMLElement).closest("details");
+        if(section) section.open=true;
+      }}>
         <input name="shiftId" type="hidden" value={shift?.id ?? ""} />
-        <div className="shift-dialog-grid">
-          <label className="account-dialog-field">
-            <span>Mã ca *</span>
-            <input defaultValue={shift?.code} maxLength={100} name="code" placeholder="VD: HC, CD, C1" required />
-          </label>
-          <label className="account-dialog-field">
-            <span>Tên ca *</span>
-            <input defaultValue={shift?.name} minLength={2} name="name" placeholder="VD: Ca đêm" required />
-          </label>
-          <label className="shift-auto-toggle shift-dialog-wide">
-            <input checked={multi} name="multiSegment" type="checkbox" onChange={(event) => { setMulti(event.target.checked); if (event.target.checked) setType("fixed"); }} />
-            <span><strong>Nhiều khoảng làm việc</strong><small>Ca gồm nhiều khoảng, mỗi khoảng có số công riêng; thời gian giữa các khoảng không tính công.</small></span>
-          </label>
-          <label className="account-dialog-field">
-            <span>Loại ca</span>
-            <select disabled={multi} name="type" value={type} onChange={(event) => setType(event.target.value as typeof type)}>
-              <option value="fixed">Cố định (giờ vào/ra cố định)</option>
-              <option value="flexible">Linh hoạt (đủ số giờ trong khung)</option>
-            </select>
-          </label>
-          <label className="account-dialog-field">
-            <span>Màu trên lịch</span>
-            <input defaultValue={shift?.color ?? "#2563eb"} name="color" type="color" />
-          </label>
+        <div className={styles.scroll}>
+        <details open>
+          <summary>Thông tin chung</summary>
+          <div className={styles.identity}>
+            <label><input defaultValue={shift?.code} maxLength={100} name="code" placeholder=" " required/><span>Mã ca <sup>*</sup></span></label>
+            <label><input defaultValue={shift?.name} minLength={2} name="name" placeholder=" " required/><span>Tên ca <sup>*</sup></span></label>
+          </div>
+          <div className={styles.toggles}>
+            <FormSwitch checked={multi} name="multiSegment" label="Nhiều khoảng làm việc" onChange={event=>{setMulti(event.target.checked); if(event.target.checked) setType("fixed");}}/>
+            <input type="hidden" name="hasActiveControl" value="1"/>
+            <FormSwitch name="active" label="Hoạt động" defaultChecked={shift?.status !== "archived"}/>
+          </div>
+          <div className={styles.caption}>Ca chính</div>
           {multi ? (
             <div className="shift-dialog-wide">
               <input name="segments" type="hidden" value={JSON.stringify(segments)} />
               <SegmentTable rows={segments} onChange={setSegments} />
             </div>
-          ) : (<>
-          <label className="account-dialog-field">
-            <span>{type === "flexible" ? "Khung từ *" : "Giờ vào *"}</span>
-            <input defaultValue={minuteToTime(shift?.startMinute ?? 480)} name="start" required type="time" />
-          </label>
-          <label className="account-dialog-field">
-            <span>{type === "flexible" ? "Khung đến *" : "Giờ ra *"} (nhỏ hơn giờ vào = qua đêm)</span>
-            <input defaultValue={minuteToTime(shift?.endMinute ?? 1020)} name="end" required type="time" />
-          </label>
-          <label className="account-dialog-field">
-            <span>Nghỉ giữa ca từ</span>
-            <input defaultValue={minuteToTime(shift?.breakStartMinute)} name="breakStart" type="time" />
-          </label>
-          <label className="account-dialog-field">
-            <span>Nghỉ giữa ca đến</span>
-            <input defaultValue={minuteToTime(shift?.breakEndMinute)} name="breakEnd" type="time" />
-          </label>
-          {type === "flexible" ? (
-            <label className="account-dialog-field">
-              <span>Số giờ cần làm *</span>
-              <input defaultValue={shift?.type === "flexible" ? shift.requiredMinutes / 60 : 8} min="0.5" name="requiredHours" step="0.5" type="number" />
-            </label>
-          ) : null}
-          <label className="account-dialog-field">
-            <span>Số công khi đủ giờ</span>
-            <input defaultValue={shift?.workUnits ?? 1} max="3" min="0.25" name="workUnits" step="0.25" type="number" />
-          </label>
-          </>)}
-          {type === "fixed" ? (
-            <div className="shift-dialog-wide shift-overtime-block">
-              <p className="shift-overtime-title" title="Ca làm thêm được tính công theo cùng công thức với đơn làm thêm">Ca làm thêm</p>
-              <input name="overtimeSegments" type="hidden" value={JSON.stringify(overtime)} />
-              {overtime.length ? <OvertimeTable rows={overtime} onChange={setOvertime} /> : (
-                <button className="shift-segment-add" type="button" onClick={() => setOvertime([{ start: "", nextDay: false, end: "", mode: "work", units: "" }])}>
-                  <Plus aria-hidden="true" size={14} /> Thêm ca làm thêm
-                </button>
-              )}
-              <p className="shift-dialog-note">Giờ có mặt trong ca làm thêm được tính như đơn làm thêm đã duyệt: Tính công cộng vào giờ làm thêm, Nghỉ bù cộng vào quỹ nghỉ bù theo quy đổi của đơn làm thêm.</p>
-              <label className="shift-auto-toggle">
-                <input defaultChecked={shift?.overtimeOnShiftDate ?? false} name="overtimeOnShiftDate" type="checkbox" />
-                <span><strong>Tính giờ ca làm thêm theo ngày của ca chính</strong><small>Khi ca làm thêm sang ngày hôm sau: bật = tính vào ngày bắt đầu ca chính; tắt = tính theo ngày thực tế (phần sau 00:00 vào ngày hôm sau).</small></span>
-              </label>
+          ) : (
+            <div className={styles.clocks}>
+              <label><input {...clockField("start")} required type="time"/><span>Giờ vào</span></label>
+              <label><input {...clockField("end")} required type="time"/><span>Giờ ra</span></label>
+              <label><select required value={crossDay} onChange={e=>setCrossDay(e.target.value)}>
+                <option value="" disabled></option><option value="false">Không</option><option value="true">Có</option>
+              </select><span>Qua ngày <sup>*</sup></span></label>
+              <label><input {...clockField("breakStart")} type="time"/><span>Giờ nghỉ</span></label>
+              <label><input {...clockField("breakEnd")} type="time"/><span>Kết thúc nghỉ</span></label>
             </div>
-          ) : null}
-        </div>
-
-        <details className="shift-dialog-overrides" open={Boolean(shift && (shift.midShiftPunchRequired || shift.midShiftLateEarly || (shift.midShiftOvertimeMode ?? "reject") !== "reject"))}>
-          <summary>Cài đặt giữa ca</summary>
-          <p className="shift-dialog-note">Áp dụng cho ca nhiều khoảng làm việc, hoặc ca có giờ nghỉ (khoảng trước và sau giờ nghỉ).</p>
-          <label className="shift-auto-toggle">
-            <input defaultChecked={shift?.midShiftPunchRequired ?? false} name="midShiftPunchRequired" type="checkbox" />
-            <span><strong>Bắt buộc chốt giữa ca</strong><small>Mỗi khoảng cần chấm vào và chấm ra riêng; thiếu chấm ở khoảng nào thì khoảng đó tính như quên chấm.</small></span>
-          </label>
-          <fieldset className="shift-mid-overtime">
-            <legend>Giờ làm thêm giữa ca</legend>
-            {(Object.keys(MID_OVERTIME_LABELS) as Array<keyof typeof MID_OVERTIME_LABELS>).map((mode) => (
-              <label key={mode}>
-                <input defaultChecked={(shift?.midShiftOvertimeMode ?? "reject") === mode} name="midShiftOvertimeMode" type="radio" value={mode} />
-                {MID_OVERTIME_LABELS[mode]}
-              </label>
-            ))}
-          </fieldset>
-          <label className="shift-auto-toggle">
-            <input defaultChecked={shift?.midShiftLateEarly ?? false} name="midShiftLateEarly" type="checkbox" />
-            <span><strong>Tính thời gian đi muộn, về sớm giữa ca</strong><small>Phút đi muộn, về sớm ở giữa ca được cộng vào thời gian đi muộn, về sớm của cả ca.</small></span>
-          </label>
-          <div className="shift-dialog-grid">
-            <label className="account-dialog-field">
-              <span>Check out cuối ca đầu (phút)</span>
-              <input defaultValue={shift?.midShiftCheckoutWindowMinutes ?? ""} max="720" min="0" name="midShiftCheckoutWindowMinutes" placeholder="Trống = theo cả ca" type="number" />
-            </label>
-            <label className="account-dialog-field">
-              <span>Check in đầu ca sau (phút)</span>
-              <input defaultValue={shift?.midShiftCheckinWindowMinutes ?? ""} max="720" min="0" name="midShiftCheckinWindowMinutes" placeholder="Trống = theo cả ca" type="number" />
-            </label>
+          )}
+          {!multi && inconsistent && <p role="alert">Qua ngày không khớp giờ vào và giờ ra.</p>}
+          <div className={styles.hours}>
+            <label><input type="time" {...clockField("punchBefore")} max="12:00"/><span>Check in trước</span></label>
+            <label><input type="time" {...clockField("punchAfter")} max="12:00"/><span>Check out sau</span></label>
+            {!multi && (type === "flexible" ?
+              <label><input defaultValue={shift?.type === "flexible" ? shift.requiredMinutes / 60 : 8} min="0.5" name="requiredHours" step="0.5" type="number"/><span>Số giờ cần làm *</span></label> :
+              <label><input readOnly value={duration ?? ""} placeholder=" "/><span>Tổng giờ</span></label>)}
+            {!multi && <label><input defaultValue={shift?.workUnits ?? 1} max="3" min="0.25" name="workUnits" step="0.00001" required type="number"/><span>Tổng công <sup>*</sup></span></label>}
           </div>
+          {type === "fixed" && <>
+            <div className={styles.caption} title="Tính công cộng vào giờ làm thêm, Nghỉ bù cộng vào quỹ nghỉ bù">Ca làm thêm</div>
+            <input name="overtimeSegments" type="hidden" value={JSON.stringify(overtime)}/>
+            <OvertimeTable rows={overtime} onChange={setOvertime}/>
+            <label className={styles.overtimeDate}><input defaultChecked={shift?.overtimeOnShiftDate ?? false} name="overtimeOnShiftDate" type="checkbox"/>Tính giờ ca làm thêm theo ngày của ca chính</label>
+          </>}
         </details>
-
-        <details className="shift-dialog-overrides" open={Boolean(shift && (shift.lateGraceMinutes !== null || shift.earlyGraceMinutes !== null || shift.lateCountMode || shift.missingPunchMode))}>
-          <summary>Quy tắc riêng của ca (để trống = theo chính sách chung)</summary>
-          <div className="shift-dialog-grid">
-            <label className="account-dialog-field">
-              <span>Cho phép đi muộn (phút) — chung: {policy.lateGraceMinutes}</span>
-              <input defaultValue={shift?.lateGraceMinutes ?? ""} max="120" min="0" name="lateGraceMinutes" type="number" />
-            </label>
-            <label className="account-dialog-field">
-              <span>Cho phép về sớm (phút) — chung: {policy.earlyGraceMinutes}</span>
-              <input defaultValue={shift?.earlyGraceMinutes ?? ""} max="120" min="0" name="earlyGraceMinutes" type="number" />
-            </label>
-            <label className="account-dialog-field">
-              <span>Muộn/sớm vượt ngưỡng</span>
-              <select defaultValue={shift?.lateCountMode ?? ""} name="lateCountMode">
-                <option value="">Theo chính sách ({LATE_MODE_LABELS[policy.lateCountMode]})</option>
-                <option value="full">{LATE_MODE_LABELS.full}</option>
-                <option value="excess">{LATE_MODE_LABELS.excess}</option>
-              </select>
-            </label>
-            <label className="account-dialog-field">
-              <span>Quên chấm vào/ra</span>
-              <select defaultValue={shift?.missingPunchMode ?? ""} name="missingPunchMode">
-                <option value="">Theo chính sách ({MISSING_LABELS[policy.missingPunchMode]})</option>
-                <option value="pending">{MISSING_LABELS.pending}</option>
-                <option value="half">{MISSING_LABELS.half}</option>
-                <option value="scheduled">{MISSING_LABELS.scheduled}</option>
-              </select>
-            </label>
-          </div>
-        </details>
-
-        <details className="shift-dialog-overrides" open>
+        <details open className={styles.flex}>
           <summary>Linh hoạt ca</summary>
-          {type === "fixed" && !multi && <label>
-            <span>Áp dụng giờ linh hoạt</span>
+          {type === "fixed" && !multi && <label className={styles.select}>
             <select name="flexMode" value={flex} onChange={e=>setFlex(e.target.value)}>
               <option value="none">Không áp dụng</option>
               <option value="with_break">Áp dụng cho giờ vào và giờ nghỉ của ca</option>
               <option value="shift">Chỉ áp dụng cho giờ vào của ca</option>
-            </select>
+            </select><span>Áp dụng giờ linh hoạt</span>
           </label>}
-          <label className="shift-auto-toggle">
-            <input type="checkbox" name="timeChangeLeave" defaultChecked={shift?.timeChangeLeave ?? false} />
-            <span>Tính toán lại phép dựa theo giờ linh hoạt</span>
-          </label>
-          <label className="shift-auto-toggle">
-            <input type="checkbox" name="flexAfterLeave" defaultChecked={shift?.flexAfterLeave ?? false} />
-            <span>Linh hoạt giờ vào nửa ca còn lại khi nghỉ nửa ca đầu</span>
-          </label>
-          {type === "fixed" && !multi && flex !== "none" && <>
-            <label><span>Linh hoạt sau giờ vào</span><input type="time" name="flexAfter" defaultValue={minuteToTime(shift?.flexAfterMinutes ?? 0)}/></label>
-            <label><span>Linh hoạt trước giờ vào</span><input type="time" name="flexBefore" defaultValue={minuteToTime(shift?.flexBeforeMinutes ?? 0)}/></label>
-          </>}
+          {type === "fixed" && !multi && flex !== "none" && <div className={styles.pair}>
+            <label><input type="time" name="flexAfter" defaultValue={minuteToTime(shift?.flexAfterMinutes ?? 0)}/><span>Linh hoạt sau giờ vào</span></label>
+            <label><input type="time" name="flexBefore" defaultValue={minuteToTime(shift?.flexBeforeMinutes ?? 0)}/><span>Linh hoạt trước giờ vào</span></label>
+          </div>}
+          <FormSwitch label="Tính toán lại phép dựa theo giờ linh hoạt" name="timeChangeLeave" defaultChecked={shift?.timeChangeLeave ?? false}/>
+          <FormSwitch label="Linh hoạt giờ vào nửa ca còn lại khi nghỉ nửa ca đầu" name="flexAfterLeave" defaultChecked={shift?.flexAfterLeave ?? false}/>
         </details>
-
         <details className="shift-dialog-overrides" open>
           <summary>Tự động nhận biết ca và đối tượng áp dụng</summary>
           <div className={styles.automatic}>
@@ -450,24 +371,83 @@ function ShiftDialog({
 
         </details>
 
-        <details className="shift-dialog-overrides" open={(shift?.locationIds.length ?? 0) > 0}>
-          <summary>Địa điểm chấm công</summary>
-          <p className="shift-dialog-note">Dùng khi Cài đặt → Chấm công bật &ldquo;Kiểm tra theo đối tượng áp dụng&rdquo;: người làm ca này chỉ chấm được ở các điểm được chọn.</p>
+        <details open className={styles.between}>
+          <summary>Cài đặt giữa ca</summary>
+          <FormSwitch checked={midPunch} onChange={e=>setMidPunch(e.target.checked)} label="Bắt buộc chốt giữa ca" name="midShiftPunchRequired"/>
+          <fieldset>
+            <legend>Giờ làm thêm giữa ca</legend>
+            {(Object.keys(MID_OVERTIME_LABELS) as Array<keyof typeof MID_OVERTIME_LABELS>).map(mode=>(
+              <label key={mode}><input defaultChecked={(shift?.midShiftOvertimeMode ?? "reject") === mode} name="midShiftOvertimeMode" type="radio" value={mode}/>{MID_OVERTIME_LABELS[mode]}</label>
+            ))}
+          </fieldset>
+          <FormSwitch disabled={!midPunch} name="midShiftLateEarly" label="Tính thời gian đi muộn, về sớm giữa ca" defaultChecked={shift?.midShiftLateEarly ?? false}/>
+          <div className={styles.pair}>
+            <label><input disabled={!midPunch} {...clockField("midOut")} type="time" max="12:00"/><span>Check out cuối ca đầu</span></label>
+            <label><input disabled={!midPunch} {...clockField("midIn")} type="time" max="12:00"/><span>Check in đầu ca sau</span></label>
+          </div>
+          <label className={styles.select}><input defaultValue={shift?.description ?? ""} maxLength={500} name="description" placeholder="Nhập ghi chú..."/><span>Ghi chú</span></label>
+        </details>
+        <details open>
+          <summary>Chấm công qua ứng dụng</summary>
+          <div className={styles.automatic}>
+            {(["gps","wifi"] as const).map(kind=>{
+              const options=locations.filter(item=>item.kind===kind).map(item=>({value:item.id,label:item.name}));
+              const ids=new Set(options.map(item=>item.value));
+              return <AssignmentMultiSelect key={kind} plainList label={kind==="gps"?"Chấm công qua GPS":"Chấm công qua wifi"}
+                options={options} value={sites.filter(id=>ids.has(id))}
+                onChange={next=>setSites(old=>[...old.filter(id=>!ids.has(id)),...next])}/>;
+            })}
+            {sites.map(id=><input type="hidden" name="locationIds" key={id} value={id}/>)}
+          </div>
+        </details>
+        <details className="shift-dialog-overrides" open={Boolean(shift && (shift.lateGraceMinutes !== null || shift.earlyGraceMinutes !== null || shift.lateCountMode || shift.missingPunchMode))}>
+          <summary>Quy tắc riêng của ca (để trống = theo chính sách chung)</summary>
           <div className="shift-dialog-grid">
-            <TargetList label="Vị trí định vị GPS" name="locationIds" note="không chọn = không nhận" options={locations.filter((item) => item.kind === "gps")} selected={shift?.locationIds ?? []} />
-            <TargetList label="Địa chỉ chấm công Wifi" name="locationIds" note="không chọn = không nhận" options={locations.filter((item) => item.kind === "wifi")} selected={shift?.locationIds ?? []} />
+          <label className="account-dialog-field">
+            <span>Loại ca</span>
+            <select disabled={multi} name="type" value={type} onChange={(event) => setType(event.target.value as typeof type)}>
+              <option value="fixed">Cố định (giờ vào/ra cố định)</option>
+              <option value="flexible">Linh hoạt (đủ số giờ trong khung)</option>
+            </select>
+          </label>
+          <label className="account-dialog-field">
+            <span>Màu trên lịch</span>
+            <input defaultValue={shift?.color ?? "#2563eb"} name="color" type="color" />
+          </label>
+
+            <label className="account-dialog-field">
+              <span>Cho phép đi muộn (phút) — chung: {policy.lateGraceMinutes}</span>
+              <input defaultValue={shift?.lateGraceMinutes ?? ""} max="120" min="0" name="lateGraceMinutes" type="number" />
+            </label>
+            <label className="account-dialog-field">
+              <span>Cho phép về sớm (phút) — chung: {policy.earlyGraceMinutes}</span>
+              <input defaultValue={shift?.earlyGraceMinutes ?? ""} max="120" min="0" name="earlyGraceMinutes" type="number" />
+            </label>
+            <label className="account-dialog-field">
+              <span>Muộn/sớm vượt ngưỡng</span>
+              <select defaultValue={shift?.lateCountMode ?? ""} name="lateCountMode">
+                <option value="">Theo chính sách ({LATE_MODE_LABELS[policy.lateCountMode]})</option>
+                <option value="full">{LATE_MODE_LABELS.full}</option>
+                <option value="excess">{LATE_MODE_LABELS.excess}</option>
+              </select>
+            </label>
+            <label className="account-dialog-field">
+              <span>Quên chấm vào/ra</span>
+              <select defaultValue={shift?.missingPunchMode ?? ""} name="missingPunchMode">
+                <option value="">Theo chính sách ({MISSING_LABELS[policy.missingPunchMode]})</option>
+                <option value="pending">{MISSING_LABELS.pending}</option>
+                <option value="half">{MISSING_LABELS.half}</option>
+                <option value="scheduled">{MISSING_LABELS.scheduled}</option>
+              </select>
+            </label>
           </div>
         </details>
 
-        <label className="account-dialog-field">
-          <span>Ghi chú</span>
-          <input defaultValue={shift?.description ?? ""} maxLength={500} name="description" />
-        </label>
-
+        </div>
         {state && !state.ok ? <p className="account-dialog-error" role="alert">{state.error}</p> : null}
         <div className="account-dialog-actions">
           <button className="secondary-button" type="button" onClick={onClose}>HỦY BỎ</button>
-          <button className="primary-button" disabled={isPending} type="submit">{isPending ? "ĐANG LƯU..." : "LƯU"}</button>
+          <button className="primary-button" disabled={isPending || (!multi && inconsistent)} type="submit">{isPending ? "ĐANG LƯU..." : "CẬP NHẬT"}</button>
         </div>
       </form>
     </ModalDialog>
@@ -506,7 +486,7 @@ function shiftCells(shift: ShiftRecord, data: Catalog) {
     shift.code,shift.name,clock(shift.startMinute),clock(shift.endMinute),clock(shift.breakStartMinute),clock(shift.breakEndMinute),
     duration(shift.punchWindowBeforeMinutes),
     duration(shift.punchWindowAfterMinutes),
-    Number((shift.requiredMinutes/60).toFixed(4)),shift.workUnits,shift.status==="active"?"Hoạt động":"Không hoạt động",
+    shiftHours(shift.requiredMinutes),Number(shift.workUnits.toFixed(2)),shift.status==="active"?"Hoạt động":"Không hoạt động",
     shift.flexMode==="with_break"?"Áp dụng cho giờ vào và giờ nghỉ của ca":shift.flexMode==="shift"?"Chỉ áp dụng cho giờ vào của ca":shift.type==="flexible"?"Linh hoạt":"Không áp dụng",
     duration(shift.flexAfterMinutes),duration(shift.flexBeforeMinutes),
     yesNo(shift.endMinute<=shift.startMinute),yesNo(shift.midShiftLateEarly),between[shift.midShiftOvertimeMode ?? "reject"],
@@ -537,6 +517,7 @@ export async function exportShiftRows(data: Catalog) {
   for(const shift of data.shifts) {
     const { values } = shiftCells(shift,data);
     const cells = values.map(blank);
+    cells[9] = shift.workUnits;
     const periods = shift.segments ?? [];
     const intervals = periods.map(p=>{
       const hours = ((p.endMinute-p.startMinute+1440)%1440)/60;
@@ -546,13 +527,12 @@ export async function exportShiftRows(data: Catalog) {
     }).join("\n");
     const overtime = (shift.overtimeSegments ?? []).map(p=>{
       const minutes = (p.endMinute - p.startMinute + 1440) % 1440;
-      const units = p.workUnits ?? Number((minutes/480).toFixed(4));
+      const units = p.workUnits ?? overtimeUnits(minutes);
       return "- "+minuteToTime(p.startMinute)+"-"+minuteToTime(p.endMinute)+" ("+(p.nextDay?"Hôm sau":"Hôm nay")+
         ") | Qua ngày: "+yesNo(p.endMinute < p.startMinute)+" | Loại: "+(p.mode==="leave"?"Nghỉ bù":"Tính công")+
-        " | Tổng giờ: "+Number((minutes/60).toFixed(4))+" | Số công: "+units;
+        " | Tổng giờ: "+shiftHours(minutes, 5)+" | Số công: "+units;
     }).join("\n");
-    if (overtime && shift.endMinute > shift.startMinute && !shift.overtimeOnShiftDate) {
-      if (!periods.length) cells[14] = null;
+    if (overtime && !shift.overtimeOnShiftDate) {
       cells[25] = null;
     }
     const targets = shiftScopes(data).filter(item=>shift.automationTargets?.includes(item.value))

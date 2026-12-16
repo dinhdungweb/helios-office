@@ -618,6 +618,7 @@ model Shift {
   // Flexible shifts: minutes to work inside the window. Fixed shifts: derived (length − break).
   requiredMinutes          Int?
   workUnits                Decimal            @default(1) @db.Decimal(4, 2)
+  sourceWorkUnits          Decimal?           @db.Decimal(7, 5)
   lateGraceMinutes         Int?
   earlyGraceMinutes        Int?
   lateCountMode            LateCountMode?

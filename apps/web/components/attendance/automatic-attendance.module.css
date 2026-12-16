@@ -38,6 +38,14 @@
 
 .listWrap:has(.listTable){margin:15px 0 0 16px;padding-right:0;border:0;border-radius:0;max-height:calc(100dvh - 174px)}.field .clearDate{border:0;background:none;box-shadow:none}.filterPopover :global(.form-control){min-height:36px}.filterPopover :global(.form-menu-floating){position:fixed;inset:auto;z-index:90;box-sizing:border-box;overflow:auto}.filterPopover :global(.form-select-menu)>div{display:grid}.filterPopover :global(.form-select-option){width:100%;box-sizing:border-box}
 
+.listWrap::-webkit-scrollbar { width:6px; height:6px; }
+.listWrap::-webkit-scrollbar-thumb { background:var(--color-text-secondary); border-radius:4px; }
+.listTable:not(:has(th[hidden])) { table-layout:fixed; min-width:1260px; }
+.listTable th:nth-child(2) {width:13%}
+.listTable th:nth-child(3) {width:16.2%}
+.listTable th:nth-child(4),.listTable th:nth-child(5) {width:8.15%}
+.listTable th:nth-child(6) {width:18.45%}
+.listTable th:nth-child(7) {width:17.95%}
 .listTable th[hidden],.listTable td[hidden]{display:none!important}
 /* AT-57: ≡ row, "Chọn kiểu xem" (Mặc định / Trượt qua / Chia đôi) and the sorted-column arrow, as on 1Office. */
 .workspaceBar{display:flex;align-items:center;padding:0 16px}

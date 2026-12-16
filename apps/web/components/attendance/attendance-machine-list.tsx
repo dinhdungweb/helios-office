@@ -86,7 +86,7 @@ export function AttendanceMachineList({ data, access }: { data: Extract<DeviceBo
       case "connection": return "--";
       case "sync": return deviceDate(d.lastSyncAt, true);
       case "people": return d.employeeCount || "--";
-      case "logs": return access.logs ? <button className={styles.textLink} type="button" onClick={() => navigate({ view: "logs", deviceId: d.deviceId, q: null, status: null })}>{d.logCount}</button> : d.logCount || "--";
+      case "logs": return !d.logCount ? "--" : access.logs ? <button className={styles.textLink} type="button" onClick={() => navigate({ view: "logs", deviceId: d.deviceId, q: null, status: null })}>{d.logCount}</button> : d.logCount || "--";
       default: return "—";
     }
   };

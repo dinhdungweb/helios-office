@@ -50,7 +50,7 @@ export class ShiftOvertimeSegmentDto {
   @ApiProperty({ example: 1260 }) @IsInt() @Min(0) @Max(1439) endMinute!: number;
   @ApiProperty({ description: "Từ giờ là ngày hôm sau ngày bắt đầu ca chính" }) @IsBoolean() nextDay!: boolean;
   @ApiProperty({ enum: OVERTIME_SEGMENT_MODES }) @IsIn(OVERTIME_SEGMENT_MODES) mode!: OvertimeSegmentMode;
-  @ApiPropertyOptional({ nullable: true }) @IsOptional() @ValidateIf((_, value) => value !== null) @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) @Min(0) @Max(3) workUnits?: number | null;
+  @ApiPropertyOptional({ nullable: true }) @IsOptional() @ValidateIf((_, value) => value !== null) @Type(() => Number) @IsNumber({ maxDecimalPlaces: 5 }) @Min(0) @Max(3) workUnits?: number | null;
 }
 
 export class ShiftImportLineDto {
@@ -69,6 +69,11 @@ export class ShiftImportDto {
 }
 
 export class CreateShiftDto {
+  @ApiPropertyOptional({ description: "Active when first created" })
+  @IsOptional()
+  @IsBoolean()
+  active?: boolean;
+
   @ApiProperty({ example: "HC" })
   @IsString()
   @Matches(/^[A-Za-z0-9À-ỹ_-]{1,100}$/, { message: "Mã ca gồm 1–100 ký tự chữ, số, gạch ngang hoặc gạch dưới." })
@@ -129,7 +134,7 @@ export class CreateShiftDto {
   @ApiPropertyOptional({ example: 1, description: "Work units for a full shift" })
   @IsOptional()
   @Type(() => Number)
-  @IsNumber({ maxDecimalPlaces: 2 })
+  @IsNumber({ maxDecimalPlaces: 5 })
   @Min(0.25)
   @Max(3)
   workUnits?: number;

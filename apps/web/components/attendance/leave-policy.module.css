@@ -27,6 +27,7 @@
   font-weight: 600;
   line-height: 21px;
 }
+.row p { white-space: pre-line; }
 .row p,
 .radios > p {
   font-size: 14px;
@@ -140,6 +141,7 @@
   margin-bottom: 30px;
 }
 .section > summary {
+  min-height: 31px;
   line-height: 21px;
   font-weight: 600;
   color: var(--color-accent-primary);

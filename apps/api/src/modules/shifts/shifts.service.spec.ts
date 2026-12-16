@@ -66,6 +66,21 @@ describe("ShiftsService (AT-05, AT-06)", () => {
     expect(prisma.auditLog.create.mock.calls[0][0].data.action).toBe("shift.create");
   });
 
+  it("AT-38 preserves imported precision across edits and clears the override on a new value", async () => {
+    const { service, prisma } = setup(storedShift({workUnits:new Prisma.Decimal("0.69"),sourceWorkUnits:new Prisma.Decimal("0.6875")}));
+    expect(await service.create({code:"QA38A1712",name:"QA",startMinute:375,endMinute:705,workUnits:0.6875,active:false}))
+      .toMatchObject({status:"archived", requiredMinutes:330,workUnits:0.6875});
+    expect(await service.update("shift-1", {name:"QA 2"})).toMatchObject({workUnits:0.6875});
+    await service.update("shift-1", {workUnits:1});
+    expect(prisma.shift.update.mock.calls.at(-1)?.[0].data.sourceWorkUnits).toBeNull();
+  });
+
+  it("AT-38 cannot deactivate a default via the edit form", async () => {
+    const {service,prisma}=setup(storedShift({_count:{policiesDefault:1,departmentsDefault:0,shiftAssignments:0}}));
+    await expect(service.update("shift-1",{active:false})).rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.shift.update).not.toHaveBeenCalled();
+  });
+
   it("refuses invalid times with the reason", async () => {
     const { service, prisma } = setup();
 

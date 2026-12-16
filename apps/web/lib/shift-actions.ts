@@ -116,6 +116,7 @@ export async function saveShiftAction(_state: ShiftActionResult | null, formData
 
     const requiredHours = text(formData, "requiredHours");
     const payload = {
+      ...(formData.has("hasActiveControl") ? {active: formData.get("active") === "on"} : {}),
       code: text(formData, "code"),
       name: text(formData, "name"),
       type,
@@ -136,8 +137,10 @@ export async function saveShiftAction(_state: ShiftActionResult | null, formData
       midShiftPunchRequired: formData.get("midShiftPunchRequired") === "on",
       midShiftOvertimeMode: optionalChoice<MidShiftOvertimeMode>(formData, "midShiftOvertimeMode") ?? "reject",
       midShiftLateEarly: formData.get("midShiftLateEarly") === "on",
-      midShiftCheckoutWindowMinutes: optionalInt(formData, "midShiftCheckoutWindowMinutes"),
-      midShiftCheckinWindowMinutes: optionalInt(formData, "midShiftCheckinWindowMinutes"),
+      midShiftCheckoutWindowMinutes: optionalTime(formData, "midOut", "Check out cuối ca đầu"),
+      midShiftCheckinWindowMinutes: optionalTime(formData, "midIn", "Check in đầu ca sau"),
+      punchWindowBeforeMinutes: optionalTime(formData, "punchBefore", "Check in trước"),
+      punchWindowAfterMinutes: optionalTime(formData, "punchAfter", "Check out sau"),
       overtimeSegments: type === "fixed" ? readOvertimeSegments(text(formData, "overtimeSegments")) : [],
       overtimeOnShiftDate: formData.get("overtimeOnShiftDate") === "on",
       lateGraceMinutes: optionalInt(formData, "lateGraceMinutes"),

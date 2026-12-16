@@ -212,7 +212,7 @@ export class AttendanceTimesheetService {
     const shiftsById = new Map(shifts.map((shift) => [shift.id, shift]));
     const defaultShift = policy.defaultShiftId ? shiftsById.get(policy.defaultShiftId) : undefined;
     const defaultMinutes = defaultShift ? requiredMinutesFor(defaultShift) : 0;
-    const fallbackRatio = defaultShift && defaultMinutes > 0 ? Number(defaultShift.workUnits) / defaultMinutes : 1 / 480;
+    const fallbackRatio = defaultShift && defaultMinutes > 0 ? Number(defaultShift.sourceWorkUnits ?? defaultShift.workUnits) / defaultMinutes : 1 / 480;
 
     const rows = employees.flatMap((employee) => {
       const startDate = localDate(employee.startDate.getTime(), timeZone);
@@ -242,7 +242,7 @@ export class AttendanceTimesheetService {
         const shift = resolved.shiftId ? shiftsById.get(resolved.shiftId) : undefined;
         const dayShifts = shift ? (plan?.shiftIds ?? [shift.id]).flatMap(id => { const item = shiftsById.get(id); return item ? [item] : []; }) : [];
         if(extraModes.includes("shift_type")&&shift)typesByDate.set(date,[factsForPlan(plan?.planId,true).SHIFT_TYPE]);
-        const dayUnits = dayShifts.reduce((total, item) => total + Number(item.workUnits), 0);
+        const dayUnits = dayShifts.reduce((total, item) => total + Number(item.sourceWorkUnits ?? item.workUnits), 0);
         const dayMinutes = dayShifts.reduce((total, item) => total + requiredMinutesFor(item), 0);
         if (shift && !(holiday && holiday.type !== "compensatory_workday")) {
           standardUnits += dayUnits;

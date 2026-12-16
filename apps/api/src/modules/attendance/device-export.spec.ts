@@ -59,6 +59,16 @@ it("writes requested columns in order and scopes employee names to the export cr
   expect(wb.worksheets[0].getCell("A2").font).toMatchObject({ name: "Arial", size: 11 });
   expect(wb.worksheets[0].getCell("A2").alignment.wrapText).toBe(true);
 });
+it("AT-32 keeps zero numeric counts in Hanet exports while the board shows empty markers", async () => {
+  const prisma = {
+    attendanceDevice:{findMany:jest.fn().mockResolvedValue([{deviceId:"QA-HANET",machineType:"hanet",status:"active",allowedPunches:"both"}])},
+    $queryRaw:async()=>[],
+  };
+  const handler = new DeviceTransferHandler(prisma as never, {} as never);
+  const rows = await handler.rows({kind:"hanet"});
+  expect(prisma.attendanceDevice.findMany.mock.calls[0][0].where.AND).toContainEqual({machineType:"hanet"});
+  expect(rows).toMatchObject([{name:"Hanet",logs:0,people:0,status:"Hoạt động",allow:"Checkin/Checkout"}]);
+});
 it("exports the location label as displayed on the Trial machine list", async () => {
   const prisma = {
     attendanceDevice:{findMany:async()=>[

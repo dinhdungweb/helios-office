@@ -34,7 +34,7 @@ function Row({
     <div className={`${styles.row} ${wide ? styles.wide : ""}`}>
       <div>
         <div className={styles.label}>{title}</div>
-        {help ? <p>{help}</p> : null}
+        {help ? <p>{typeof help === "string" ? help.replace(". Tuy nhiên", ".\nTuy nhiên") : help}</p> : null}
       </div>
       <div className={styles.control}>{children}</div>
     </div>
@@ -586,7 +586,7 @@ export function LeavePolicyBoard({
                     "cycleEndYear",
                     "Năm kết thúc chu kỳ",
                     choices([
-                      ["same", "Cùng năm"],
+                      ["same", "Trong năm"],
                       ["next", "Năm sau"],
                     ]),
                   )}

@@ -4,7 +4,30 @@ import ExcelJS from "exceljs";
 import { formatOvertimeTotals } from "./attendance-sheet-format.ts";
 import assert from "node:assert/strict";
 import { mealColumnWidths, mealPreview, automaticScheduleRows, mealBoardCell, mealReportValue, mealCalendarCells, addMealExportPage } from "./attendance-subreports.ts";
-import { checkReportPage, reportGrid, reportPeriod } from "./attendance-report-display.ts";
+import { mainShiftHours, overtimeUnits, shiftHours } from "./shift-duration.ts";
+import { checkReportPage, reportGrid, reportPeriod, remainingReportRows } from "./attendance-report-display.ts";
+test("AT-38 keeps Trial duration and overtime precision for fixed and overnight shifts", () => {
+  assert.equal(mainShiftHours(375, 705, null, null), 5.5);
+  assert.equal(mainShiftHours(1305, 310, null, null), 7.42);
+  assert.equal(mainShiftHours(1305, 310, 15, 40), 7);
+  assert.equal(mainShiftHours(480, 1020, 450, 600), null);
+  assert.equal(shiftHours(65), 1.08);
+  assert.equal(shiftHours(65, 5), 1.08333);
+  assert.equal(overtimeUnits(65), 0.135);
+  assert.equal(overtimeUnits(75), 0.15625);
+});
+
+test("AT-39 Hiện tất cả loads remaining pages without partial results on a data change", async () => {
+  const rows = Array.from({length: 405}, (_, i) => ({id: String(i), cells: {}}));
+  const first = {total: 405, limit: 200, columns: []};
+  const loaded = rows.slice(0, 200);
+  const get = async page => ({...first, page, rows: rows.slice(200 * (page - 1), 200 * page)});
+  assert.deepEqual(await remainingReportRows(first, loaded, get), rows.slice(200));
+  await assert.rejects(remainingReportRows(first, loaded, async p => p === 2 ? get(p) : {...await get(p), total: 404}), /thay đổi/);
+  await assert.rejects(remainingReportRows(first, loaded, async p => ({...await get(p), limit: 0})), /tải lại/);
+  assert.equal(loaded.length, 200);
+});
+
 test("AT-34 allows legacy employee keys and UUIDs without admitting invalid path segments", () => {
   for (const id of ["emp-007", "QA_AT35_1512_TN", "226cc285-bd79-4ca3-af03-f2d14d1a221e"]) {
     assert.equal(isLeaveEmployeeId(id), true);

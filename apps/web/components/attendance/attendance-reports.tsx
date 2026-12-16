@@ -17,7 +17,7 @@ import {
   MONTHLY_REPORTS, REPORTS_WITH_BOARD,
   type AttendanceReportCatalog, type AttendanceReportCell, type AttendanceReportColumn, type AttendanceReportData, type AttendanceReportPerson
 } from "@/lib/attendance-report-types";
-import { checkReportPage, displayBatch, reportPeriod, reportGrid, scrollingReports } from "@/lib/attendance-report-display";
+import { checkReportPage, displayBatch, remainingReportRows, reportPeriod, reportGrid, scrollingReports } from "@/lib/attendance-report-display";
 import css from "./attendance-reports.module.css";
 import { BoardTemplateMenu } from "./board-template-menu";
 
@@ -284,6 +284,23 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
     } catch (e) { setError(e instanceof Error ? e.message : "Không tải được báo cáo."); }
     finally { setLoading(false); fetching.current = false; }
   };
+  const showAll = async () => {
+    if (fetching.current || !hasMore) return;
+    if (complete) { setVisible(grid.rows.length); return; }
+    fetching.current = true;
+    setLoading(true);
+    setError("");
+    try {
+      const rest = await remainingReportRows(data, loaded, async page => {
+        const result = await getAttendanceReport(data.key, { ...query, ...current, limit: data.limit, page });
+        if (!result.ok) throw new Error(result.error);
+        return result.data;
+      });
+      setExtra(rows => rows.concat(rest));
+      setVisible(Infinity);
+    } catch (e) { setError(e instanceof Error ? e.message : "Không tải được báo cáo."); }
+    finally { setLoading(false); fetching.current = false; }
+  };
   const exportExcel = async () => {
     setExporting(true); setError("");
     try {
@@ -334,7 +351,7 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
         if (row.group) line.font = { bold: true, color: { argb: "FFFF0000" } };
       }
       if (dailyRequest) formatAttendanceSheet(sheet, grouped ? 2 : 1);
-      else if (monthly) formatOvertimeTotals(sheet, grouped ? 2 : 1);
+      else if (monthly || workTime) formatOvertimeTotals(sheet, grouped ? 2 : 1);
       else sheet.columns.forEach((column, index) => { column.width = index < 3 ? 26 : 16; });
       const buffer = await workbook.xlsx.writeBuffer();
       const url = URL.createObjectURL(new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
@@ -391,7 +408,7 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
     {scrolling && (grid.rows.length > displayBatch || !complete) ? <div className={css.progress} role="status">
       {hasMore ? <>
         <span>Đang hiện {shown.length}/{complete ? grid.rows.length : data.total + grid.rows.length - loaded.length} dòng, kéo xuống để tải thêm</span>
-        {complete ? <button type="button" onClick={() => setVisible(grid.rows.length)}>Hiện tất cả</button> : null}
+        <button type="button" disabled={loading} onClick={showAll}>Hiện tất cả</button>
         {loading ? <span>Đang tải...</span> : null}
         {error && !complete ? <button type="button" onClick={loadMore}>Thử lại</button> : null}
       </> : <span>Đã hiện đủ {shown.length} dòng</span>}

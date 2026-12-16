@@ -85,7 +85,8 @@ export class StandardWorkdayService {
     ]);
     const rules = rows.map(toRule);
     const shift = policy?.defaultShift;
-    const hoursPerUnit = shift && Number(shift.workUnits) > 0 ? requiredMinutesFor(shift) / 60 / Number(shift.workUnits) : 8;
+    const units = Number(shift?.sourceWorkUnits ?? shift?.workUnits ?? 0);
+    const hoursPerUnit = shift && units > 0 ? requiredMinutesFor(shift) / 60 / units : 8;
     return (target: StandardTarget, schedule: { units: number; minutes: number }) => standardFor(pickRule(rules, target, month), month, schedule, hoursPerUnit);
   }
 

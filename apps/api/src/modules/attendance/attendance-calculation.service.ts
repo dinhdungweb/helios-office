@@ -84,7 +84,7 @@ export class AttendanceCalculationService {
     });
 
     const shiftRows = await this.prisma.shift.findMany({ where: { status: "active" } });
-    const shifts = new Map<string, CalcShift>(shiftRows.map((shift) => [shift.id, { ...shift, workUnits: Number(shift.workUnits) }]));
+    const shifts = new Map<string, CalcShift>(shiftRows.map((shift) => [shift.id, { ...shift, workUnits: Number(shift.sourceWorkUnits ?? shift.workUnits) }]));
 
     // Neighbouring dates are loaded too: their shifts decide where punches near midnight go.
     const context = 1 + 2 * reach;

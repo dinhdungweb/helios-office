@@ -1,7 +1,24 @@
-import type { AttendanceReportColumn, AttendanceReportRow } from "./attendance-report-types";
+import type { AttendanceReportColumn, AttendanceReportRow, AttendanceReportData } from "./attendance-report-types";
 
 export const scrollingReports = new Set(["work-time", "department-hours", "overtime-total"]);
 export const displayBatch = 20;
+
+// Keep the existing page visible until every remaining page has passed validation.
+export async function remainingReportRows(
+  first: Pick<AttendanceReportData, "columns" | "total" | "limit">,
+  loaded: AttendanceReportRow[],
+  fetchPage: (page: number) => Promise<Pick<AttendanceReportData, "rows" | "columns" | "total" | "page" | "limit">>,
+) {
+  const rows = loaded.slice();
+  if (first.limit < 1 || !rows.length || rows.length % first.limit !== 0) throw new Error("Vui lòng tải lại báo cáo.");
+  for (let page = rows.length / first.limit + 1; rows.length < first.total; page++) {
+    const next = await fetchPage(page);
+    if (next.page !== page || next.limit !== first.limit) throw new Error("Vui lòng tải lại báo cáo.");
+    checkReportPage(first, rows, next);
+    rows.push(...next.rows);
+  }
+  return rows.slice(loaded.length);
+}
 
 export function reportPeriod(month: string, from: string, to: string, view?: "month" | "quarter" | "year") {
   if (view === "year") return month.slice(0, 4);

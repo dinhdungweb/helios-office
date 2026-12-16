@@ -10,6 +10,16 @@ const refs = {
 };
 const user = {account:{id:"owner", employeeId:"employee"}} as Parameters<ShiftsService["importBatches"]>[0];
 describe("AT-38 import and history", () => {
+  it.each([
+    ["A", "06:15", "11:45", "5.5", "0.6875", "Không", "12:00-13:15", "1.25", "0.15625"],
+    ["B", "21:45", "05:10", "7.42", "1", "Có", "20:15-21:20", "1.08333", "0.135"],
+  ])("keeps Trial QA38%s1712 fractional hours and units", (key,start,end,hours,units,overnight,ot,oh,ou) => {
+    const detail = "- "+ot+" (Hôm nay) | Qua ngày: Không | Loại: Tính công | Tổng giờ: "+oh+" | Số công: "+ou;
+    const row = parseShiftLine([0,1,2,3,8,9,10,14,35],["QA38"+key+"1712","QA",start,end,hours,units,"Không hoạt động",overnight,detail],refs);
+    expect(row).toMatchObject({active:false,minutes:Math.round(Number(hours)*60),dto:{
+      workUnits:Number(units),overtimeSegments:[{workUnits:Number(ou)}],
+    }});
+  });
   it("reads the Trial fields in workbook order and keeps a separate automation scope", () => {
     expect(shiftFields).toHaveLength(37);
     const line=parseShiftLine([...fields, 11, 12, 13, 22, 27, 32, 34],

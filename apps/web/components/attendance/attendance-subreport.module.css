@@ -28,11 +28,11 @@
 /* Only the identity columns are pinned. Both day headers share the body grid. */
 .mealTable { width:max-content; font-size:14px; letter-spacing:normal; }
 .mealTable th, .mealTable td {
-  box-sizing:border-box; height:38px; min-width:47px; padding:8px 10px;
+  box-sizing:border-box; height:38px; min-width:47.25px; padding:8px 10px;
   line-height:21px; border-right:1px solid var(--color-border-subtle);
 }
 .mealTable thead th { height:35px; line-height:18px; font-size:12px; text-align:center; z-index:4; }
-.mealTable thead th[data-pair="true"] { min-width:53px; }
+.mealTable thead th[data-pair="true"] { min-width:53.125px; }
 .mealTable thead th[data-weekday="CN"] { min-width:50px; }
 .mealTable thead th[data-weekday="T3"] { min-width:48px; }
 .mealTable thead tr:first-child th:nth-last-child(2) { min-width:60px; }

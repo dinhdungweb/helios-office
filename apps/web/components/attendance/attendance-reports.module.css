@@ -60,6 +60,20 @@
   flex: 1;
   max-height: calc(100dvh - 126px);
 }
+.panel[data-report="work-time"] .scrollingTable {margin-right:0;scrollbar-width:thin}
+.scrollingTable::-webkit-scrollbar { width: 6px; height: 6px; }
+.scrollingTable::-webkit-scrollbar-thumb { background: var(--color-text-secondary); border-radius: 4px; }
+.panel[data-report="work-time"] .table { min-width: 1510px; table-layout: fixed; }
+.panel[data-report="work-time"] th:nth-child(1) { width: 12.3%; }
+.panel[data-report="work-time"] th:nth-child(2) { width: 13.25%; }
+.panel[data-report="work-time"] th:nth-child(3) { width: 8.72%; }
+.panel[data-report="work-time"] th:nth-child(4) { width: 9.72%; }
+.panel[data-report="work-time"] th:nth-child(5) { width: 9.84%; }
+.panel[data-report="work-time"] th:nth-child(6) { width: 8.13%; }
+.panel[data-report="work-time"] th:nth-child(7) { width: 7.82%; }
+.panel[data-report="work-time"] th:nth-child(8) { width: 9.53%; }
+.panel[data-report="work-time"] th:nth-child(9) { width: 11.5%; }
+.panel[data-report="work-time"] .table :is(th,td) { white-space: normal; overflow-wrap: anywhere; }
 .listHeader + .tableWrap { max-height: calc(100dvh - 122px); }
 .progress + .scrollingTable { margin-top: 0; max-height: calc(100dvh - 172px); }
 .table, .catalog { width: 100%; border-collapse: separate; border-spacing: 0; text-align: left; }
