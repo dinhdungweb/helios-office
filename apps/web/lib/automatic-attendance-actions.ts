@@ -17,6 +17,18 @@ async function request<T>(path: string, method = "GET", body?: unknown): Promise
     return { ok: true, data: await response.json() as T };
   } catch { return { ok: false, error: "Không kết nối được máy chủ." }; }
 }
+export type AutoImportLine = { code:string; startDate?:string; endDate?:string; error?:string };
+export type AutoImportBatch = { job:string; started:string; ended:string; name:string; total:number; created:number; rows:AutoImportLine[] };
+export async function importAutomaticRows(rows:AutoImportLine[]) {
+  return request<{job:string}>("/import","POST",{rows});
+}
+export async function removeAutomaticBatches(ids:string[]) {
+  return request<{count:number}>("/import-history/remove","POST",{ids});
+}
+export async function getAutomaticBatches(job?:string) {
+  return request<AutoImportBatch[]>("/import-history"+(job?"?job="+encodeURIComponent(job):""));
+}
+
 export async function listAutomaticAttendance(query: AutomaticQuery) {
   const p = new URLSearchParams({ page: String(query.page ?? 1), limit: "50" });
   if (query.q) p.set("q", query.q);

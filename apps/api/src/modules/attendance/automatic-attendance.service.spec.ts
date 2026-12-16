@@ -23,6 +23,46 @@ function setup() {
   return { service, prisma, periods, recalc, scopes, rule };
 }
 describe("automatic attendance rules", () => {
+  it("imports only recognized non-overlapping codes and records the batch with the rules", async () => {
+    const { service, prisma, recalc } = setup();
+    prisma.employee.findMany.mockResolvedValue([{ ...employee, code:"QA" }]);
+    const good = { code:"QA", startDate:"2026-12-10", endDate:"2026-12-10" };
+    const { job } = await service.importRows(user,[good,{code:"unrecognized"},good,{...good,endDate:"2026-12-09"}]);
+    expect(prisma.employee.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: {AND:[{departmentId:"d1"},expect.anything()]} }));
+    expect(prisma.automaticAttendanceRule.create).toHaveBeenCalledTimes(1);
+    expect(prisma.auditLog.create).toHaveBeenCalledTimes(2);
+    const batch = prisma.auditLog.create.mock.calls[1][0].data;
+    expect(batch).toMatchObject({ entityId:job, actorAccountId:"account", action:"automatic_attendance.import" });
+    expect(batch.afterValue.rows.map((r:{error?:string})=>!!r.error)).toEqual([false,true,true,true]);
+    expect(recalc.request.mock.calls.length).toBeLessThanOrEqual(1);
+  });
+  it("restricts history to the creator and masks people now outside scope", async () => {
+    const { service, prisma } = setup();
+    const findMany = jest.fn().mockResolvedValueOnce([]).mockResolvedValue([{entityId:"test",createdAt:new Date(),afterValue:{started:"2026-12-16",rows:[{employeeId:"removed",code:"hidden"}]}}]);
+    Object.assign(prisma.auditLog,{ findMany });
+    const [entry]=await service.importHistory(user,"test");
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where:expect.objectContaining({actorAccountId:"account",entityId:"test"}) }));
+    expect(entry.rows).toEqual([{code:"—",error:"Ngoài phạm vi"}]);
+    findMany.mockResolvedValue([]);
+    await expect(service.importHistory(user,"another")).rejects.toThrow("Không tìm thấy");
+  });
+  it("removes only owned batches from history, preserving schedules and audit events",async()=>{
+    const {service,prisma} = setup();
+    const count = jest.fn().mockResolvedValueOnce(1).mockResolvedValue(0), createMany=jest.fn();
+    Object.assign(prisma.auditLog,{count,createMany});
+    await service.removeImports(user,["mine"]);
+    expect(createMany).toHaveBeenCalledWith({data:[expect.objectContaining({actorAccountId:"account",entityId:"mine",action:"automatic_attendance.import_removed"})]});
+    await expect(service.removeImports(user,["foreign"])).rejects.toThrow("Không tìm thấy");
+    expect(createMany).toHaveBeenCalledTimes(1);
+    expect(prisma.automaticAttendanceRule.delete).not.toHaveBeenCalled();
+  });
+  it("blocks imports into locked periods before persisting the batch", async () => {
+    const { service, prisma, periods } = setup();
+    prisma.employee.findMany.mockResolvedValue([{ ...employee, code:"QA" }]);
+    periods.assertRangeOpen.mockRejectedValue(new Error("locked"));
+    await expect(service.importRows(user,[{code:"QA"}])).rejects.toThrow("locked");
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
   it("accepts open boundaries and rejects invalid dates/overlap", () => {
     expect(parseAutomaticDate(null)).toBeNull();
     expect(() => parseAutomaticDate("2026-02-31")).toThrow();

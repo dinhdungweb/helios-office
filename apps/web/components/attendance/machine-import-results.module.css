@@ -41,3 +41,39 @@
 .messages p {
   margin: 6px 0;
 }
+.actions, .actions a { display:flex; align-items:center; gap:8px; text-decoration:none; color:inherit; }
+.actions { gap:24px; }
+.autoDetail { table-layout:fixed; }
+.autoDetail :is(td,th), .autoHistory :is(td,th) {
+  border:0;
+  border-bottom:1px solid var(--color-border-subtle);
+  overflow:hidden; text-overflow:ellipsis;
+}
+.autoDetail th { height:35px; font-size:12px; }
+.autoDetail tbody td { height:57px; }
+.autoDetail tr > :first-child:not([colspan]), .incomplete { text-align:center; }
+.autoHistory tbody tr { cursor:pointer; }
+.autoHistory tbody tr:hover { background:var(--color-surface-raised); }
+.autoHistory th, .autoHistory td { height:45px; }
+.autoHistory .selectBatch { width:50px; text-align:center; }
+.selectBatch input { width:18px; height:18px; accent-color:var(--color-accent-primary); }
+.confirm { width:275px; padding:0; border:none; border-radius:var(--radius-md); color:var(--color-text-primary); background:var(--color-surface-muted); font-size:14px; }
+.confirm::backdrop { background:rgb(0 0 0 / 18%); }
+.confirm header { padding:12px 16px; border-bottom:1px solid var(--color-border-subtle); font-weight:600; }
+.confirm p { margin:12px; }
+.confirm footer { display:flex; justify-content:center; gap:10px; padding:0 12px 12px; }
+.confirm footer button { min-height:28px; padding:4px 10px; font-size:12px; }
+.autoHistory tr > :nth-child(n+4):nth-child(-n+7) { text-align:center; }
+.autoDetail .incomplete { text-align:center; }
+.incomplete span { padding:4px 10px; border-radius:12px; background:var(--color-danger-soft); color:var(--color-danger); font-size:12px; }
+.codeError div { color:var(--color-danger); font-size:12px; white-space:normal; }
+.importOk, .importFail {
+  display: inline-block;
+  min-width: 78px;
+  padding: 4px 10px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+}
+.importOk { color: var(--color-success); background: var(--color-success-soft); }
+.importFail { color: var(--color-danger); background: var(--color-danger-soft); }

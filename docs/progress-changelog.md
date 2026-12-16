@@ -1,3 +1,13 @@
+## 16/12/2026 11h37 — Sáu mục chấm công, nhập tự động và Excel
+
+[QA trước phát hành](test-reports/2026-12-16-at32-39-import.md). Chrome HELIOSOFFICIAL đối chiếu AT-32, 34, 35, 37, 38, 39. Máy 22 và lịch 333 của lượt thử đã gỡ. Đã kiểm tra 1.872 đơn vị, 119 tích hợp và 97 UI, lint 0 lỗi, audit strict và cả hai bản dựng. Giữ partial. Cần kiểm tra lại phiên bản production sau push, đối soát quy đổi giờ làm thêm, chính sách ứng, ca hỗn hợp, chỉnh tay và các tình huống còn ghi trong biên bản.
+
+## 16/12/2026 11h04 — Hậu kiểm sáu mục và giao diện AT-39
+
+[Biên bản AT-39](test-reports/2026-12-16-at39-ui.md) · [Đối chiếu bảng công và phép](test-reports/2026-12-16-trial585.md). [Bản 53ee19b](https://github.com/dinhdungweb/helios-office/commit/53ee19b125aa6fa26762fdb1e85edbd1590835b9) tiếp nối ca83cb8. Cả bảy bước kiểm tra trong thư mục sạch đạt, 1.868 đơn vị, 119 tích hợp và 96 UI. Lint 0 lỗi, 87 cảnh báo. [GitHub Actions](https://github.com/dinhdungweb/helios-office/actions/runs/49712799342) không khởi chạy do khóa thanh toán. Máy chủ triển khai riêng. Quan sát 502 lúc 11h01m42, HTTP 200 với bản 8Lc2xFI5a3na5x6hzwxQA lúc 11h02m12. Đến 11h03m55 kiểm tra lại DB, Redis, worker đều hoạt động, API nhân sự yêu cầu đăng nhập.
+
+Chrome HELIOSOFFICIAL, phiên production chỉ đọc. Đã mở danh sách và cả mười báo cáo, mỗi trang có một tiêu đề và Export, không lỗi tải hoặc tràn ngang toàn trang. Bảng bắt đầu ở 122 px với cột 50/880/904, số dòng có người xem khác Trial. Hộp chuột phải Người xem 620 × 312, đóng không lưu. Có năm trường danh sách. Bộ lọc 582 × 337. Cả hai báo cáo làm thêm không có dữ liệu ở kỳ hiện tại. Đã kiểm tra truy vấn Có và Không. Kiểm tra lại Máy chấm với 16 cột tùy chỉnh, tạo, nhập, lịch sử nhập, lịch sử và tiến trình xuất. Đã mở phép tháng/năm, nhập, lịch sử, cài đặt phép, ba chế độ công ăn, cấu hình ca và lịch tự động. Không thay đổi bản ghi production. Giữ partial theo biên bản. Tệp so sánh cục bộ nằm ở /Users/dinhdung/.codex/visualizations/2026/12/09/01a258cb-7d2d-7c22-835e-ff2d0e908ce8/AT-39/doi-chieu-bao-cao.html.
+
 ## 16/12/2026 10h46 — AT-39 giao diện danh sách và chi tiết
 
 [Đối chiếu mười báo cáo](test-reports/2026-12-16-at39-ui.md). Production đã chuyển sang ca83cb8 trong khoảng 10h38. Bản này còn tiêu đề lặp và cột Người xem hẹp. Đã sửa trong đợt tiếp theo. Chrome QA và Trial cùng độ rộng 1.920 px có tiêu đề bảng ở y=122, cột 50/880/904 px, hộp Người xem 620 × 312 px. Ba tệp QA xác nhận lọc theo giờ làm thêm, một tệp xác nhận tách lý do vắng. Giữ partial cho các điểm còn lại. Đã kiểm tra 1.868 đơn vị, 119 tích hợp, 96 UI và audit strict.

@@ -11,7 +11,6 @@ import { Button, ModalDialog } from "@/components/ui/primitives";
 import { FormDatePicker, FormSelect } from "@/components/ui/form-controls";
 import { saveAutomaticAttendance, removeAutomaticAttendance } from "@/lib/automatic-attendance-actions";
 import type { AutomaticInput, AutomaticList, AutomaticPerson, AutomaticQuery, AutomaticRule } from "@/lib/automatic-attendance-types";
-import { parseAutomaticImport } from "@/lib/automatic-attendance-import";
 import styles from "./automatic-attendance.module.css";
 import sub from "./attendance-subreport.module.css";
 
@@ -29,8 +28,6 @@ export function AutomaticAttendanceBoard({ data, people, canManage, query, filte
   const {ref:viewMenuRef,onAction:viewMenuAction}=useAttendanceToolsMenu();
   const activeSort=view.sort||"department",activeOrder=view.sort?view.order:"asc";
   const editor = useRef<HTMLDialogElement>(null);
-  const importInput = useRef<HTMLInputElement>(null);
-  const [importError, setImportError] = useState("");
   const [draft, setDraft] = useState<Draft[]>([empty(0)]);
   const counter = useRef(1);
   const [editing, setEditing] = useState<AutomaticRule | null>(null);
@@ -76,36 +73,16 @@ export function AutomaticAttendanceBoard({ data, people, canManage, query, filte
       deletion.current?.close(); setSelected([]); router.refresh();
     });
   }
-  async function importWorkbook(file: File) {
-    setImportError("");
-    try {
-      if (file.size > 5 * 1024 * 1024) throw new Error("File tối đa 5 MB.");
-      const ExcelJS = await import("exceljs");
-      const workbook = new ExcelJS.Workbook();
-      await workbook.xlsx.load(await file.arrayBuffer());
-      const sheet = workbook.worksheets[0];
-      if (!sheet || sheet.rowCount > 101) throw new Error("File phải có tối đa 100 dòng dữ liệu.");
-      const values: unknown[][] = [];
-      for (let index = 1; index <= sheet.rowCount; index++) {
-        const row = sheet.getRow(index);
-        values.push(Array.from({ length: row.cellCount }, (_, column) => row.getCell(column+1).value));
-      }
-      const imported = parseAutomaticImport(values, people);
-      setEditing(null); setMessage("");
-      setDraft(imported.map(row => ({ key: counter.current++, employeeId: row.employeeId, startDate: row.startDate ?? "", endDate: row.endDate ?? "" })));
-      editor.current?.showModal();
-    } catch (error) { setImportError(error instanceof Error ? error.message : "Không đọc được file."); }
-  }
-  async function exportRows(template = false) {
+  async function exportRows() {
     const rows = data.items.filter(row => !selected.length || selected.includes(row.id));
     const ExcelJS = await import("exceljs");
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet("Tự động chấm công");
-    sheet.addRow(["Mã NV", "Nhân sự", "Bắt đầu", "Kết thúc", "Phòng ban", "Vị trí", "Chức danh"]);
-    if (!template) rows.forEach(row => sheet.addRow([row.employee.code, row.employee.fullName, date(row.startDate), date(row.endDate), row.employee.department.name, row.employee.position?.name ?? "", row.employee.jobTitle?.name ?? ""]));
+    sheet.addRow(["Mã NV", "Họ và tên", "Bắt đầu", "Kết thúc", "Phòng ban", "Vị trí", "Chức danh"]);
+    rows.forEach(row => sheet.addRow([row.employee.code, row.employee.fullName, date(row.startDate), date(row.endDate), row.employee.department.name, row.employee.position?.name ?? "", row.employee.jobTitle?.name ?? ""]));
     const bytes = await workbook.xlsx.writeBuffer();
     const url = URL.createObjectURL(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
-    const a = document.createElement("a"); a.href = url; a.download = template ? "mau-tu-dong-cham-cong.xlsx" : "tu-dong-cham-cong.xlsx"; a.click(); URL.revokeObjectURL(url);
+    const a = document.createElement("a"); a.href = url; a.download = "tu-dong-cham-cong.xlsx"; a.click(); URL.revokeObjectURL(url);
   }
   const href = (page: number) => `/user/attendance/timesheet/automatic?${view.query({new:"",page:String(page)})}` as const;
   const pad=(value:number)=>String(value).padStart(2,"0");
@@ -125,11 +102,16 @@ export function AutomaticAttendanceBoard({ data, people, canManage, query, filte
       <div className={styles.actions}>
         {canManage&&selected.length>0&&<Button variant="text" onClick={()=>askDelete(selected)}>Xóa ({selected.length})</Button>}
         <Button variant="text" className={sub.toolButton} onClick={()=>void exportRows()}><Export size={16} aria-hidden="true"/>{selected.length?"Export đã chọn":"Export"}</Button>
-        {canManage&&<><details ref={importMenu} name="automatic-tools" className={styles.importMenu} onClick={importAction}><summary><FileImport size={16} aria-hidden="true"/>Import</summary><div><button type="button" onClick={()=>importInput.current?.click()}>Chọn file Excel</button><button type="button" onClick={()=>void exportRows(true)}>Tải file mẫu</button></div></details><input ref={importInput} type="file" accept=".xlsx" hidden onChange={event=>{const file=event.target.files?.[0];event.target.value="";if(file)void importWorkbook(file);}}/></>}
+        {canManage&&<details ref={importMenu} name="automatic-tools" className={styles.importMenu} onClick={importAction}>
+          <summary><FileImport size={16} aria-hidden="true"/>Import</summary>
+          <div>
+            <button type="button" onClick={()=>router.push("/user/attendance/timesheet/automatic/import")}>Import tự động chấm công</button>
+            <button type="button" onClick={()=>router.push("/user/attendance/timesheet/automatic/import?history=1")}>Xem lịch sử import tự động chấm công</button>
+          </div>
+        </details>}
         <Link className={sub.toolButton} href="/user/attendance/settings/timekeeping"><GearSix size={16} aria-hidden="true"/>Cài đặt</Link>
       </div>
     </div>
-    {importError&&<p className={styles.error} role="alert">{importError}</p>}
     <div className={viewMode==="split"&&detail?styles.splitLayout:undefined}>{!data.items.length ? <div role="status" className={styles.noRecords}>Không tìm thấy kết quả nào</div> : <div className={`${sub.tableWrap} ${styles.listWrap}`}><table className={`${sub.table} ${styles.listTable}`} style={{minWidth:view.minWidth}}><thead><tr><th><input type="checkbox" aria-label="Chọn tất cả bản ghi trên trang" checked={data.items.length > 0 && selected.length === data.items.length} onChange={e => setSelected(e.target.checked ? data.items.map(row => row.id) : [])} /></th>{head("code")}{head("name")}{head("start")}{head("end")}{head("department")}{head("position")}{head("title")}{canManage && <th aria-label="Thao tác"/>}</tr></thead>
       <tbody>{data.items.map(row => <tr key={row.id} aria-selected={detail?.id===row.id||undefined} className={styles.pickRow} onClick={event=>{if((event.target as HTMLElement).closest("input,button,a"))return;pickRow(row);}} onContextMenu={event=>{if(!canManage)return;event.preventDefault();showRowMenu(row,event.clientX,event.clientY);}}><td><input type="checkbox" aria-label={`Chọn ${row.employee.code} ${date(row.startDate)}`} checked={selected.includes(row.id)} onChange={e => setSelected(s => e.target.checked ? [...s,row.id] : s.filter(id => id !== row.id))} /></td><td hidden={view.isHidden("code")} title={row.employee.code}>{row.employee.code}</td><td hidden={view.isHidden("name")} title={row.employee.fullName}>{row.employee.fullName}</td><td hidden={view.isHidden("start")} title={date(row.startDate)}>{date(row.startDate)}</td><td hidden={view.isHidden("end")} title={date(row.endDate)}>{date(row.endDate)}</td><td hidden={view.isHidden("department")} title={row.employee.department.name}>{row.employee.department.name}</td><td hidden={view.isHidden("position")} title={row.employee.position?.name ?? "—"}>{row.employee.position?.name ?? "—"}</td><td hidden={view.isHidden("title")} title={row.employee.jobTitle?.name ?? "—"}>{row.employee.jobTitle?.name ?? "—"}</td>{canManage && <td><Button variant="text" aria-label={`Thao tác ${row.employee.code}`} aria-haspopup="menu" onClick={event=>{const rect=event.currentTarget.getBoundingClientRect();showRowMenu(row,rect.right-216,rect.bottom);}}>•••</Button></td>}</tr>)}</tbody></table></div>}
     {detail&&viewMode!=="default"?<aside className={viewMode==="split"?styles.splitPanel:styles.slidePanel} aria-label="Chi tiết tự động chấm công">

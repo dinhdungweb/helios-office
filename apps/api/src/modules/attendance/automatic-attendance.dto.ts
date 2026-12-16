@@ -21,6 +21,16 @@ export class AutomaticAttendanceDatesDto {
 export class AutomaticAttendanceRowDto extends AutomaticAttendanceDatesDto {
   @IsString() @IsNotEmpty() @MaxLength(160) employeeId!: string;
 }
+export class AutomaticImportLineDto {
+  @IsString() @MaxLength(160) code!: string;
+  @IsOptional() @IsString() @MaxLength(32) startDate?: string;
+  @IsOptional() @IsString() @MaxLength(32) endDate?: string;
+}
+export class AutomaticImportDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100) @ValidateNested({ each: true })
+  @Type(() => AutomaticImportLineDto) rows!: AutomaticImportLineDto[];
+}
+
 export class AutomaticAttendanceCreateDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100) @ValidateNested({ each: true })
   @Type(() => AutomaticAttendanceRowDto) rows!: AutomaticAttendanceRowDto[];

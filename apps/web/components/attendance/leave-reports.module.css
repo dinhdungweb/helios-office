@@ -481,6 +481,40 @@
 .mobileSearch {
   display: none;
 }
+/* The balances stay visible while scrolling through the four groups. */
+@media (min-width: 1001px) {
+  .table {
+    --staff-code: 145px;
+    --staff-name: 187px;
+    --staff-dept: 348px;
+    --dept-left: calc(54px + var(--staff-code) + var(--staff-name));
+    /* A definite width keeps fixed layout even with long names. Columns set the minimum. */
+    width: 1px;
+    min-width: 0;
+  }
+  .table[data-period="month"] { --staff-code: 134px; --staff-name: 188px; --staff-dept: 338px; }
+  .table .ordinal { width: 54px; }
+  .table .code { width: var(--staff-code); }
+  .table .name { width: var(--staff-name); }
+  .table .department { width: var(--staff-dept); }
+  .table .remaining { width: 94px; }
+  .table .advance { width: 83px; }
+  .table .metric { width: 78px; }
+  .table .metric:nth-child(4n + 2 of .metric) { width: 77px; }
+  .table .metric:nth-child(4n + 3 of .metric) { width: 74px; }
+  .table .metric:nth-child(4n + 1 of .metric) { width: 75px; }
+  .table[data-period="year"] .metric:nth-child(4n + 1 of .metric) { width: 60px; }
+  .table[data-period="year"] .metric:nth-child(9 of .metric) { width: 73px; }
+  .table tr > :nth-child(2) { left: 54px; }
+  .table tr > :nth-child(3) { left: calc(54px + var(--staff-code)); }
+  .table tr > :nth-child(4) { left: var(--dept-left); }
+  .table thead tr:first-child th:nth-child(5), .table tbody td:nth-child(5) {
+    position: sticky;
+    left: calc(var(--dept-left) + var(--staff-dept));
+    z-index: 2;
+  }
+  .table thead tr:first-child th:nth-child(5) { z-index: 7; }
+}
 @media (max-width: 1000px) {
   .toolbar {
     flex-wrap: wrap;

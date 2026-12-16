@@ -6,7 +6,7 @@ import { CurrentUser } from "../auth/current-user.decorator";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { RequireAnyPermission, RequirePermissions } from "../auth/permissions.decorator";
 import { ATTENDANCE_READ_PERMISSIONS, ATTENDANCE_SETUP_PERMISSION } from "./automatic-attendance.permissions";
-import { AutomaticAttendanceCreateDto, AutomaticAttendanceDatesDto, AutomaticAttendanceDeleteDto, AutomaticAttendanceQueryDto } from "./automatic-attendance.dto";
+import { AutomaticImportDto, AutomaticAttendanceCreateDto, AutomaticAttendanceDatesDto, AutomaticAttendanceDeleteDto, AutomaticAttendanceQueryDto } from "./automatic-attendance.dto";
 import { AutomaticAttendanceService } from "./automatic-attendance.service";
 
 @ApiTags("attendance")
@@ -21,6 +21,21 @@ export class AutomaticAttendanceController {
   @Get("options")
   @RequirePermissions(ATTENDANCE_SETUP_PERMISSION)
   options(@CurrentUser() user: AuthenticatedUser) { return this.service.options(user); }
+  @Post("import")
+  @RequirePermissions(ATTENDANCE_SETUP_PERMISSION)
+  importRows(@CurrentUser() user: AuthenticatedUser, @Body() body: AutomaticImportDto) {
+    return this.service.importRows(user, body.rows);
+  }
+  @Post("import-history/remove")
+  @RequirePermissions(ATTENDANCE_SETUP_PERMISSION)
+  removeImports(@CurrentUser() user: AuthenticatedUser, @Body() body: AutomaticAttendanceDeleteDto) {
+    return this.service.removeImports(user, body.ids);
+  }
+  @Get("import-history")
+  @RequirePermissions(ATTENDANCE_SETUP_PERMISSION)
+  imports(@CurrentUser() user: AuthenticatedUser, @Query("job") job?: string) {
+    return this.service.importHistory(user, job);
+  }
   @Post()
   @RequirePermissions(ATTENDANCE_SETUP_PERMISSION)
   create(@CurrentUser() user: AuthenticatedUser, @Body() body: AutomaticAttendanceCreateDto) { return this.service.create(user, body.rows); }

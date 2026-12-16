@@ -28,6 +28,8 @@ describe("AT-32 mapped device imports",()=>{
   it("generates the five-column Trial template and Excel column letters",async()=>{
     const book=new ExcelJS.Workbook();await book.xlsx.load(await deviceImportTemplate() as unknown as ArrayBuffer);
     expect(book.worksheets[0].getRow(1).values).toEqual([undefined,"Loại máy","Tải từ ngày","Mã máy","Tên địa điểm","Mã địa điểm"]);
+    expect(book.worksheets[0].name).toBe("Sheet1");
+    expect(book.worksheets[0].columns.map(c=>c.width)).toEqual([9.6,13.2,7.2,14.4,13.2]);
     expect([0,25,26,51,119].map(excelColumn)).toEqual(["A","Z","AA","AZ","DP"]);
   });
 });

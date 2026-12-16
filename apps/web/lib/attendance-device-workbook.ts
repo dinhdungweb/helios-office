@@ -1,3 +1,4 @@
+import { formatAttendanceSheet } from "./attendance-sheet-format";
 import * as ExcelJS from "exceljs";
 import { DEVICE_IMPORT_FIELDS, type DeviceImportMapping } from "./attendance-device-import-format";
 
@@ -33,8 +34,8 @@ export async function mapDeviceWorkbook(bytes: ArrayBuffer, mapping: DeviceImpor
 }
 
 export async function deviceImportTemplate() {
-  const book = new ExcelJS.Workbook(); const sheet = book.addWorksheet("Máy chấm công");
-  sheet.columns = DEVICE_IMPORT_FIELDS.filter(f => "required" in f && f.required).map(f => ({ header: f.header, key: f.key, width: 25 }));
-  sheet.getRow(1).font = { bold: true }; sheet.views = [{state:"frozen", ySplit:1}];
+  const book = new ExcelJS.Workbook(); const sheet = book.addWorksheet("Sheet1");
+  sheet.columns = DEVICE_IMPORT_FIELDS.filter(f => "required" in f && f.required).map(f => ({ header: f.header, key: f.key }));
+  formatAttendanceSheet(sheet, 1);
   return Buffer.from(await book.xlsx.writeBuffer());
 }

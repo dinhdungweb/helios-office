@@ -564,7 +564,7 @@ export function LeaveReportBoard({
           tabIndex={0}
           aria-label="Bảng phép có thể cuộn"
         >
-          <table className={styles.table}>
+          <table className={styles.table} data-period={data.month ? "month" : "year"}>
             <colgroup>
               <col className={styles.ordinal} />
               <col className={styles.code} />

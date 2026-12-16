@@ -1,5 +1,6 @@
 "use client";
 // AT-39: attendance reports (1Office "Báo cáo chấm công") — list, report view, viewers dialog and export.
+import { formatAttendanceSheet, requestReportValue } from "@/lib/attendance-sheet-format";
 import Link from "next/link";
 import type { Route } from "next";
 import { useMemo, useEffect, useRef, useState, useSyncExternalStore, useTransition, type FormEvent } from "react";
@@ -286,13 +287,9 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
       const ExcelJS = await import("exceljs");
       const workbook = new ExcelJS.Workbook();
       const workTime = data.key === "work-time";
-      const firstRowHeader = monthly || workTime || data.key === "late" || data.key === "early" || data.key === "summary";
-      const sheet = workbook.addWorksheet(firstRowHeader ? "Sheet1" : "Báo cáo");
-      const header = firstRowHeader ? 1 : 2;
-      if (!firstRowHeader) {
-        sheet.addRow([`${data.heading} ${period}`]);
-        sheet.getRow(1).font = { bold: true, size: 13 };
-      }
+      const dailyRequest = ["leave", "absence", "overtime", "overtime-actual"].includes(data.key);
+      const sheet = workbook.addWorksheet("Sheet1");
+      const header = 1;
       const labels: Record<string, string> = {
         scheduled: "Tổng số \n giờ làm \n theo quy định \n(theo tháng)",
         dayOff: "Số giờ làm thêm \n ngày nghỉ tuần",
@@ -323,6 +320,7 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
           const value = displayReportValue(column.key, row.cells[column.key]);
           if (typeof value === "number") return value;
           if (value) return cellText(value);
+          if (dailyRequest) return requestReportValue(column.key, null);
           // Trial summary exports absent incidents as zeros. A recorded
           // incident without a known fine must remain blank.
           if (data.key === "summary") {
@@ -334,7 +332,8 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
         }));
         if (row.group) line.font = { bold: true, color: { argb: "FFFF0000" } };
       }
-      sheet.columns.forEach((column, index) => { column.width = monthly ? [8, 25, 32, 34][index] ?? 20 : index < 3 ? 26 : 16; });
+      if (dailyRequest) formatAttendanceSheet(sheet, grouped ? 2 : 1);
+      else sheet.columns.forEach((column, index) => { column.width = monthly ? [8, 25, 32, 34][index] ?? 20 : index < 3 ? 26 : 16; });
       const buffer = await workbook.xlsx.writeBuffer();
       const url = URL.createObjectURL(new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
       const anchor = document.createElement("a");
