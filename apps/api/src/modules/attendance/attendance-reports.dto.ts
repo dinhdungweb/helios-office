@@ -17,6 +17,7 @@ export class AttendanceReportQueryDto {
   @ApiPropertyOptional() @IsOptional() @Matches(ID) departmentId?: string;
   @ApiPropertyOptional({ description: "Attendance template whose people the report shows (Xem theo)." }) @IsOptional() @Matches(ID) templateId?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(200) q?: string;
+  @ApiPropertyOptional({ enum: ["yes","no"] }) @IsOptional() @Matches(/^(yes|no)$/) workStatus?: "yes" | "no";
   @ApiPropertyOptional({ minimum: 1 }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number;
   @ApiPropertyOptional({ minimum: 1, maximum: 200 }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(200) limit?: number;
 }

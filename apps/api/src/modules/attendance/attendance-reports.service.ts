@@ -13,6 +13,7 @@ import { AuditService } from "../../common/audit/audit.service";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
+import { appliesToAbsence } from "../attendance-requests/absence-reasons";
 import { ABSENCE_KIND_LABEL, absencePayloadOf } from "../attendance-requests/absence-request.handler";
 import { overtimePayloadOf } from "../attendance-requests/overtime-request.handler";
 import { ATTENDANCE_READ_PERMISSIONS, ATTENDANCE_SETUP_PERMISSION } from "./automatic-attendance.permissions";
@@ -149,8 +150,11 @@ export class AttendanceReportsService {
       this.prisma.employee.findMany({ where: this.scopes.employeeWhere(scope), select: { department: { select: { id: true, name: true } } }, distinct: ["departmentId"], orderBy: { department: { name: "asc" } } })
     ]);
     // Event reports are paged on their rows; people reports were paged in the query.
-    const total = pagedByPerson ? totalPeople : built.rows.length;
-    const rows: ReportRow[] = pagedByPerson ? built.rows : built.rows.slice((page - 1) * limit, page * limit);
+    const matching = definition.key === "overtime-actual" && query.workStatus
+      ? built.rows.filter(row => row.cells.status === (query.workStatus === "yes" ? "Có" : "Không"))
+      : built.rows;
+    const total = pagedByPerson ? totalPeople : matching.length;
+    const rows: ReportRow[] = pagedByPerson ? matching : matching.slice((page - 1) * limit, page * limit);
     return {
       key: definition.key, title: definition.title, heading:definition.key==="overtime-total"&&query.viewBy==="year"?"Báo cáo tổng số giờ làm thêm năm":definition.key==="overtime-total"&&query.viewBy==="quarter"?"Báo cáo tổng số giờ làm thêm quý":definition.heading, from, to, month,
       columns: built.columns, rows, total, page, limit, pageCount: Math.max(1, Math.ceil(total / limit)),
@@ -174,12 +178,35 @@ export class AttendanceReportsService {
         })), types, from, to);
       }
       case "absence": {
-        const requests = await this.approved("absence", ids, from, to);
-        const kinds = Object.entries(ABSENCE_KIND_LABEL).map(([kind, label]) => ({ key: kind, label }));
-        return absenceReport(people, requests.flatMap((request) => {
+        const [requests, reasons, targets] = await Promise.all([
+          this.approved("absence", ids, from, to),
+          this.prisma.absenceReason.findMany({
+            where: { active: true, archived: false },
+            select: { id: true, name: true, departmentIds: true, positionIds: true, accountIds: true }
+          }),
+          this.prisma.employee.findMany({
+            where: { id: { in: ids } }, select: { departmentId: true, positionId: true, userAccountId: true }
+          })
+        ]);
+        // Only expose configured reasons applicable to the scoped employees.
+        const labels = new Map<string, string>(Object.entries(ABSENCE_KIND_LABEL));
+        for (const reason of reasons) {
+          if (targets.some(target => appliesToAbsence(target, reason))) labels.set(reason.id, reason.name);
+        }
+        const ranges = requests.flatMap(request => {
           const payload = absencePayloadOf(request);
-          return payload.ranges.map(range=>({ employeeId: request.requesterId, kind: range.kind??payload.kind, ranges:[range] }));
-        }), kinds, from, to);
+          return payload.ranges.filter(range => range.date >= from && range.date <= to).map(range => {
+            // Retain the approved snapshot if an old reason has been retired.
+            if (range.reasonId && range.reasonName && !labels.has(range.reasonId)) {
+              labels.set(range.reasonId, range.reasonName);
+            }
+            const kind = range.reasonId && labels.has(range.reasonId) ? range.reasonId : range.kind ?? payload.kind;
+            return { employeeId: request.requesterId, kind, ranges: [range] };
+          });
+        });
+        const kinds = Array.from(labels, ([key, label]) => ({ key, label }))
+          .sort((a,b) => a.label.localeCompare(b.label, "vi") || a.key.localeCompare(b.key));
+        return absenceReport(people, ranges, kinds, from, to);
       }
       case "overtime":
         return overtimeRequestReport(people, await this.overtime(ids, `${to.slice(0, 4)}-01-01`, `${to.slice(0, 4)}-12-31`), from, to);

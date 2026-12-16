@@ -1,3 +1,7 @@
+## 16/12/2026 10h46 — AT-39 giao diện danh sách và chi tiết
+
+[Đối chiếu mười báo cáo](test-reports/2026-12-16-at39-ui.md). Production đã chuyển sang ca83cb8 trong khoảng 10h38. Bản này còn tiêu đề lặp và cột Người xem hẹp. Đã sửa trong đợt tiếp theo. Chrome QA và Trial cùng độ rộng 1.920 px có tiêu đề bảng ở y=122, cột 50/880/904 px, hộp Người xem 620 × 312 px. Ba tệp QA xác nhận lọc theo giờ làm thêm, một tệp xác nhận tách lý do vắng. Giữ partial cho các điểm còn lại. Đã kiểm tra 1.868 đơn vị, 119 tích hợp, 96 UI và audit strict.
+
 ## 16/12/2026 10h20 — AT-32, AT-34, AT-35, AT-37, AT-38 và AT-39
 
 [Đối chiếu Trial và Chrome QA](test-reports/2026-12-16-trial585.md). Đã hoàn duyệt lịch 1093 và đơn 1194, kiểm tra Chờ duyệt, gỡ điều chỉnh phép thử, kiểm tra 92 giờ và 6,25 công, ngừng mẫu 585. Đã kiểm tra 666 ô công ăn, 104 ô muộn/sớm, 54 ô phép. Phạm vi còn thiếu được ghi trong biên bản. Không dùng hồ sơ thật để thử ghi production.

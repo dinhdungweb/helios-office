@@ -1,7 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mealPreview, automaticScheduleRows, mealBoardCell, mealReportValue } from "./attendance-subreports.ts";
-import { checkReportPage, reportGrid } from "./attendance-report-display.ts";
+import { checkReportPage, reportGrid, reportPeriod } from "./attendance-report-display.ts";
+test("AT-39 uses the same reporting period in the page title and spreadsheet", () => {
+  const args = ["2026-10", "2026-10-02", "2026-10-31"];
+  assert.equal(reportPeriod(...args), "02/10/2026 - 31/10/2026");
+  assert.equal(reportPeriod(...args, "month"), "10/2026");
+  assert.equal(reportPeriod(...args, "quarter"), "4/2026");
+  assert.equal(reportPeriod(...args, "year"), "2026");
+});
+
 test("AT-37 Trial 585 keeps the shift, overtime and DATES values separate on a two-shift day", () => {
   const today = "2026-12-16";
   const cell = { date: "2026-12-10", meal: {shift:2,overtime:2,total:4,issue:null},

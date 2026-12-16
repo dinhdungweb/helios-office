@@ -113,16 +113,18 @@ function ColumnPanel({
   columns,
   save,
   close,
+  fields = machineColumns,
   defaults,
 }: {
   columns: string[];
   save: (v: string[]) => void;
   close: () => void;
+  fields?: typeof machineColumns;
   defaults: string[];
 }) {
   const [q, search] = useState("");
   const drag = useRef<string | null>(null);
-  const display = columns.flatMap((k) => machineColumns.filter((c) => c.key === k));
+  const display = columns.flatMap((k) => fields.filter((c) => c.key === k));
   function move(key: string, idx: number) {
     const next = columns.filter((k) => k !== key);
     next.splice(Math.max(0, Math.min(idx, next.length)), 0, key);
@@ -196,7 +198,7 @@ function ColumnPanel({
           {display.map(render)}
           <hr />
           <div>Đang ẩn</div>
-          {machineColumns.filter((c) => !columns.includes(c.key)).map(render)}
+          {fields.filter((c) => !columns.includes(c.key)).map(render)}
         </div>
         <button
           className="secondary-button"
@@ -214,6 +216,8 @@ function ColumnPanel({
 }
 
 export function MachinePreferences(props: {
+  fields?: typeof machineColumns;
+  sortFields?: typeof machineColumns;
   columns: string[];
   defaults: string[];
   save: (v: string[]) => void;
@@ -243,13 +247,13 @@ export function MachinePreferences(props: {
         {open && (
           <div className={css.menu}>
             <div className={css.wrap} onMouseEnter={() => sort(true)} onMouseLeave={() => sort(false)}>
-              <button type="button" aria-expanded={sorting} onClick={() => sort(true)}>
+              <button type="button" aria-expanded={sorting} onClick={() => sort(true)} onKeyDown={event => { if (event.key === "ArrowRight") sort(true); }}>
                 <ListBullets size={16} />
                 Sắp xếp danh sách
               </button>
               {sorting && (
                 <div className={css.sub}>
-                  {sorted.map((c) => (
+                  {(props.sortFields ?? sorted).map((c) => (
                     <button
                       key={c.key}
                       type="button"
@@ -274,6 +278,11 @@ export function MachinePreferences(props: {
               <ListBullets size={16} />
               Chọn cột hiển thị
             </button>
+            {props.fields && props.columns.join() !== props.defaults.join() && (
+              <button type="button" onClick={() => { props.save(props.defaults); set(false); }}>
+                <X size={16} /> Bỏ chọn cột hiển thị
+              </button>
+            )}
           </div>
         )}
       </div>

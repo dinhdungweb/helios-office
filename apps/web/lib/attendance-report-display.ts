@@ -3,6 +3,13 @@ import type { AttendanceReportColumn, AttendanceReportRow } from "./attendance-r
 export const scrollingReports = new Set(["work-time", "department-hours", "overtime-total"]);
 export const displayBatch = 20;
 
+export function reportPeriod(month: string, from: string, to: string, view?: "month" | "quarter" | "year") {
+  if (view === "year") return month.slice(0, 4);
+  if (view === "quarter") return Math.ceil(Number(month.slice(5)) / 3) + "/" + month.slice(0, 4);
+  if (view === "month") return month.slice(5) + "/" + month.slice(0, 4);
+  return [from, to].map(value => value.split("-").reverse().join("/")).join(" - ");
+}
+
 function groupLabel(index: number) {
   let text = "";
   for (let n = index; n; n = Math.floor((n - 1) / 26)) text = String.fromCharCode(65 + (n - 1) % 26) + text;

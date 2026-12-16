@@ -1,4 +1,4 @@
-import { scrollingReports } from "@/lib/attendance-report-display";
+import { reportPeriod, scrollingReports } from "@/lib/attendance-report-display";
 import { notFound } from "next/navigation";
 import { UserFrame } from "@/components/user/user-frame";
 import { ErrorState } from "@/components/ui/primitives";
@@ -26,6 +26,7 @@ export default async function AttendanceReportPage({ params, searchParams }: {
     from: day(query.from), to: day(query.to),
     month: query.month && /^\d{4}-\d{2}$/.test(query.month) ? query.month : undefined,
     viewBy: key==="overtime-total"?(query.viewBy==="year"?"year" as const:query.viewBy==="quarter"?"quarter" as const:"month" as const):undefined,
+    workStatus: key === "overtime-actual" ? query.workStatus === "yes" ? "yes" as const : query.workStatus === "no" ? "no" as const : undefined : undefined,
     departmentIds: query.departmentIds || recordId(query.departmentId), templateId,
     limit: scrollingReports.has(key) && !(Number(query.page) > 1) ? 200 : undefined,
     q: query.q?.slice(0, 100), page: Math.max(1, Number(query.page) || 1)
@@ -34,8 +35,11 @@ export default async function AttendanceReportPage({ params, searchParams }: {
     getAttendanceReport(key, filters),
     REPORTS_WITH_BOARD.has(key) ? listAttendanceTemplates("active", "", 1) : Promise.resolve(null)
   ]);
+  const title = report.ok
+    ? report.data.heading + " " + reportPeriod(report.data.month, report.data.from, report.data.to, filters.viewBy)
+    : item?.title ?? "Báo cáo chấm công";
   return (
-    <UserFrame activeModule="attendance" sidebarItem="reports" title="Báo cáo chấm công">
+    <UserFrame activeModule="attendance" sidebarItem="reports" quickCreateAction={false} title={title}>
       {catalog.ok && item && report.ok ? (
         <AttendanceReportView
           key={JSON.stringify([key, filters, report.data.total, report.data.from, report.data.to])}
@@ -45,7 +49,7 @@ export default async function AttendanceReportPage({ params, searchParams }: {
           people={catalog.data.people}
           templates={templates?.ok ? templates.data.items.map((template) => ({ id: template.id, name: template.name })) : []}
           templateId={templateId ?? ""}
-          query={{ viewBy:filters.viewBy,departmentIds: filters.departmentIds ?? "", q: filters.q ?? "" }}
+          query={{ workStatus:filters.workStatus, from:filters.from, to:filters.to, viewBy:filters.viewBy,departmentIds: filters.departmentIds ?? "", q: filters.q ?? "" }}
         />
       ) : (
         <ErrorState title="Không tải được báo cáo">{!catalog.ok ? catalog.error : !report.ok ? report.error : "Không tìm thấy báo cáo."}</ErrorState>

@@ -93,8 +93,10 @@ export function absenceReport(people: ReportPerson[], requests: AbsenceSource[],
   const rows: ReportRow[] = people.filter((person) => totals.has(person.id)).map((person) => ({
     id: person.id,
     cells: { ...personCells(person), ...Object.fromEntries(kinds.map((kind) => {
-      const value = hours(totals.get(person.id)?.get(kind.key) ?? 0);
-      return [`kind:${kind.key}`, value === null ? null : `${value}h`];
+      const minutes = totals.get(person.id)?.get(kind.key) ?? 0;
+      const whole = Math.floor(minutes / 60);
+      const rest = minutes % 60;
+      return [`kind:${kind.key}`, minutes ? (whole ? whole + "h" : "") + (rest ? rest + "p" : "") : null];
     })) }
   }));
   return { columns, rows };
