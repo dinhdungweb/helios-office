@@ -219,6 +219,7 @@ export function AttendanceDeviceSearch({
     if (q.trim()) next.set("q", q.trim());
     else next.delete("q");
     next.delete("new");
+    if (automatic) next.delete("propertyFilter");
     const current = groups
       .map((g) => g.filter(filledCondition))
       .filter((g) => g.length);
@@ -233,7 +234,7 @@ export function AttendanceDeviceSearch({
   const legacyParams = ["departmentId", "jobTitleId", "from", "to", "match"];
   const resetLegacy = () => {
     const next = new URLSearchParams(params.toString());
-    for (const key of [...legacyParams, "page", "q", "criteria"])
+    for (const key of [...legacyParams, "page", "q", "criteria", "propertyFilter"])
       next.delete(key);
     setQ("");
     setGroups(readAutomatic(null, fields));

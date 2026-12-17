@@ -248,3 +248,10 @@
 .viewerScope>div{width:100%}
 .viewerScope .clearScope{position:absolute;right:4px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;background:var(--color-surface-muted);color:var(--color-text-secondary);cursor:pointer}
 .viewerScope .clearScope:hover,.viewerScope .clearScope:focus-visible{color:var(--color-text-primary)}
+
+.viewerInput[data-multiple] {display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-height:48px;border:1px solid var(--color-border-strong);border-radius:var(--radius-xs);padding:6px 38px 6px 12px}
+.viewerInput[data-multiple]:focus-within {border-color:var(--color-accent-primary)}
+.viewerInput[data-multiple] input {min-width:48px;flex:1;border:0;outline:0;font:inherit;background:transparent;color:inherit}
+.reportChip {display:inline-flex;align-items:center;max-width:100%;gap:6px;padding:4px 10px;border-radius:var(--radius-lg);background:var(--color-surface-strong);font-size:12px}
+.reportChip span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reportChip button {display:grid;place-items:center;background:none;border:0;cursor:pointer;color:var(--color-text-secondary)}

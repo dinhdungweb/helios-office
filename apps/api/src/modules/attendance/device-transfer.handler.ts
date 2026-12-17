@@ -114,7 +114,7 @@ export class DeviceTransferHandler implements ImportHandler<Row>, ExportHandler<
       devices.sort((a, b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity));
     }
     const filter = parseDeviceFilter(params.filter);
-    const facts = await deviceFilterFacts(this.prisma, devices.map(d => d.deviceId));
+    const facts = await deviceFilterFacts(this.prisma, devices.map(d => d.deviceId), context?.scope);
     const exportNames = !params.fields || params.fields.includes("employees");
     const filterNames = filter.some(group => group.some(c => c.field === "employeeNames"));
     const names = context && (exportNames || filterNames)

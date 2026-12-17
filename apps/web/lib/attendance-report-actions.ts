@@ -38,7 +38,8 @@ export async function getAttendanceReport(key: string, filters: AttendanceReport
 }
 
 export async function saveAttendanceReportViewers(key: string, employeeIds: string[]) {
-  const result = await request<{ key: string; viewers: AttendanceReportPerson[] }>(`/${encodeURIComponent(key)}/viewers`, "PUT", { employeeIds });
+  const groupIds = employeeIds.filter(id => id.startsWith("@"));
+  const result = await request<{ key: string; viewers: AttendanceReportPerson[] }>(`/${encodeURIComponent(key)}/viewers`, "PUT", { employeeIds: employeeIds.filter(id => !id.startsWith("@")), groupIds });
   if (result.ok) {
     revalidatePath("/user/attendance/reports");
     revalidatePath(`/user/attendance/reports/${key}`);

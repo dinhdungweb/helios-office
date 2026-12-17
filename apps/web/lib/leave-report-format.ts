@@ -25,6 +25,8 @@ export type LeaveReportRow = {
   remaining: number;
 };
 export type LeaveReport = {
+  canConfigurePolicy?: boolean;
+  adjustableIds?: string[];
   year: number;
   month: number | null;
   items: LeaveReportRow[];

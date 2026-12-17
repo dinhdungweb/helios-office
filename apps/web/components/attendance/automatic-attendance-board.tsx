@@ -29,6 +29,7 @@ export function AutomaticAttendanceBoard({ data, people, canManage, query, filte
   // AT-57: 1Office "Chọn kiểu xem" — Mặc định (row opens the form), Trượt qua (detail slides over the list),
   // Chia đôi (list and detail side by side).
   const viewMode=((mode)=>mode==="slide"||mode==="split"?mode:"default")(useSearchParams().get("view"));
+  const previousDate = useSearchParams().get("propertyFilter");
   const actions=useMachineActions(true);
   const [customizing,setCustomizing]=useState(false);
   const [notice,setNotice]=useState("");
@@ -102,10 +103,10 @@ export function AutomaticAttendanceBoard({ data, people, canManage, query, filte
   if (selected.length) exportParams.ids = JSON.stringify(selected);
   const href = (page: number) => `/user/attendance/timesheet/automatic?${view.query({new:"",page:String(page)})}` as const;
   const dateLink = (field: "startDate" | "endDate", value: string | null) => {
-    const criteria = automaticDateCriteria(query.criteria, field, value);
+    const criteria = automaticDateCriteria(query.criteria, field, value, previousDate);
     if (!criteria) return date(value);
     return <Link className={styles.dateLink} prefetch={false}
-      href={`/user/attendance/timesheet/automatic?${view.query({criteria, page:"", ruleId:"", new:""})}`}>
+      href={`/user/attendance/timesheet/automatic?${view.query({criteria, propertyFilter:field+":"+value?.slice(0,10), page:"", ruleId:"", new:""})}`}>
       {date(value)}
     </Link>;
   };

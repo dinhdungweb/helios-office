@@ -26,4 +26,9 @@ export class AttendanceReportViewersDto {
   @ApiProperty({ type: [String], description: "Employees allowed to open the report; empty opens it to everyone with attendance read rights." })
   @IsArray() @ArrayMaxSize(200) @IsString({ each: true }) @Matches(ID, { each: true })
   employeeIds!: string[];
+
+  @ApiPropertyOptional({ type: [String], description: "Dynamic viewer group keys from the report catalog." })
+  @IsOptional() @IsArray() @ArrayMaxSize(200) @IsString({ each: true })
+  @Matches(/^@(?:(?:department|position|jobTitle|permission|supervisor):[A-Za-z0-9_-]{1,100}|(?:positionAt|departmentPosition):[A-Za-z0-9_-]{1,100}:[A-Za-z0-9_-]{1,100}|(?:position|jobTitle)Relative:[A-Za-z0-9_-]{1,100}:(?:department|branch|company|management))$/, { each: true })
+  groupIds?: string[];
 }

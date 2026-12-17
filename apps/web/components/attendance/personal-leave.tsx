@@ -26,6 +26,7 @@ type Entry = {
   category: string | null;
 };
 export type PersonalReport = {
+  canAdjust?: boolean;
   employee: LeaveReportRow["employee"] & {
     position?: string;
     jobTitle?: string;

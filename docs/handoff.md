@@ -1,3 +1,17 @@
+## 17/12/2026 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39 · Phạm vi dữ liệu
+
+[Biên bản phân quyền và đối chiếu Trial](test-reports/2026-12-17-at32-39-permissions.md). BASIC 13155 bị từ chối cả 6 mục và báo cáo về sớm, đã khóa lại, dự tính tháng 0. Xóa đúng lịch 335 sau khi xuất. Helios đã sửa phạm vi đếm log, sửa phép, cấu hình, chuyển bảng công ăn, lọc lịch theo ngày và nhóm người xem báo cáo. QA 224 người xác nhận chỉ còn 1 khi chọn cùng phòng ban. Sau khi chuyển khỏi nhóm được cấp, chi tiết trả 403. Chrome QA xác nhận lưu từ danh sách và mở lại từ chi tiết. Migration mới chỉ thêm bảng AttendanceReportViewerGroup.
+
+Cần hậu kiểm 33 đường dẫn sau khi phát hành. Cả hai hồ sơ Chrome đã chuyển về đăng nhập production trong lần kiểm tra trước phát hành. Chưa kiểm chứng các nhóm có quyền xem dương trên Trial, chưa đối soát thiết bị và tháng HR thật.
+
+## 17/12/2026 07h00 · Hậu kiểm AT-32, AT-34, AT-35, AT-37, AT-38, AT-39
+
+[5a8cd31](https://github.com/dinhdungweb/helios-office/commit/5a8cd31917f5b6453fa34ce8264ae24d0dde735c) trùng main. VPS chuyển sang d6h_CDFE7VxUzd8BI287l lúc 06h57. Lúc 07h00 health và login trả 200, DB, Redis và worker hoạt động. Khi chưa đăng nhập API nhân sự trả 401, trang báo cáo trả 307. GitHub Actions bị chặn do thanh toán. Kiểm tra qua web, chưa đọc SHA trong container.
+
+Chrome production dùng hồ sơ Dương sau khi phiên HELIOSOFFICIAL hết hạn. Mở lại 33 địa chỉ khác nhau, đúng cả tham số, không gặp lỗi hiển thị thông báo tải hoặc chuyển về đăng nhập. Gồm 4 trang máy, 5 trang phép, 1 trang chính sách, 4 trang công ăn, 5 trang tự động, 3 trang ca, danh sách và 10 chi tiết báo cáo. Tất cả báo cáo chi tiết có Export. Đơn làm thêm và làm thêm thực tế không có kết quả trong kỳ 01–17/12. Bấm 11/12 trên cột Bắt đầu đặt bộ lọc startDate, còn 1/1 bản ghi. Bảng ca có 32 cột ở (575,127). Mở form rộng 850 px, thấy Check in trước và Check out sau, Hủy bỏ đóng form. Không ghi dữ liệu nghiệp vụ production.
+
+[Đối chiếu Trial và QA, giới hạn từng luồng](test-reports/2026-12-17-at32-39-trial.md). 2.212 kiểm thử trước bản cuối. Sáu mục tiếp tục ở trạng thái partial. Chưa xác nhận thiết bị thật, tháng đã chốt của HR, tất cả vai trò hoặc xóa vĩnh viễn. Hai ca QA38A1712 và QA38B1712 trên Trial không hoạt động và chưa gán người.
+
 ## 17/12/2026 06h40 · AT-38 và hậu kiểm sáu mục
 
 Commit 7631b24 đổi build ggvGxHbgg1oSO8Lrmv9Ss sang SRJFY6o04lwTGZyjU2mQr lúc 06h38. Một mẫu 502 khi chuyển, sau đó health và login 200, API 401 và trang riêng 307 khi chưa đăng nhập. Chrome đã mở 22 màn hình đầu trên production. Nghiệm thu lại cả 33 trang sau bản lọc ngày. [Kết quả Trial và QA](test-reports/2026-12-17-at32-39-trial.md). Phát hiện ngày bắt đầu và kết thúc là liên kết lọc chính xác. Bổ sung liên kết, thử 6 lịch về 4 lịch và xuất Excel. Cài sạch, 1.964 API, 119 tích hợp, 104 web, 25 triển khai, lint 0 lỗi, typecheck và hai build qua.

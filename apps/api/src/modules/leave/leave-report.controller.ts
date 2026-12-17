@@ -47,7 +47,9 @@ export class LeaveReportController {
   @Get("options") options(@CurrentUser() user: AuthenticatedUser) {
     return this.reports.options(user);
   }
-  @Get("import-histories") histories(@CurrentUser() user: AuthenticatedUser) {
+  @Get("import-histories")
+  @RequirePermissions(LEAVE_MANAGE_PERMISSION)
+  histories(@CurrentUser() user: AuthenticatedUser) {
     return this.reports.histories(user);
   }
   @Get(":employeeId/detail")

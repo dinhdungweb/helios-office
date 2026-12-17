@@ -1,7 +1,8 @@
 import { leavePayloadOf } from "../leave/leave-request.handler";
 import { reportOvertimeIndex } from "./attendance-report-overtime";
 import {AttendanceTemplateService} from "./attendance-template.service";
-import {currentViewerGroups} from "./attendance-template-viewer-groups";
+import {sharedMembership, sharedRuleUnits} from "./attendance-template-relative-viewers";
+import {currentViewerGroups, positionAtDepartment, viewerGroupCatalog, viewerRoles} from "./attendance-template-viewer-groups";
 import {attendanceTemplateViewerWhere,visibleAttendanceTemplates} from "./attendance-template-access";
 import {canReadTemplateHrFilters} from "./attendance-template-hr-filters";
 import {canReadEmployeeCustomFields} from "../employee-fields/employee-field-access";
@@ -49,42 +50,81 @@ export class AttendanceReportsService {
     private readonly calculation: AttendanceCalculationService
   ) {}
 
-  private isManager(user: AuthenticatedUser) {
-    return user.account?.adminRole === "system_admin" || (user.account?.effectivePermissionKeys ?? []).includes(ATTENDANCE_SETUP_PERMISSION);
+  private async isManager(user: AuthenticatedUser) {
+    if (user.account?.adminRole === "system_admin") return true;
+    if (!user.account?.effectivePermissionKeys?.includes(ATTENDANCE_SETUP_PERMISSION)) return false;
+    // The viewer list controls a company-wide report, not just the rows the editor sees.
+    return (await this.scopes.resolve(user, [ATTENDANCE_SETUP_PERMISSION])).level === "company";
+  }
+
+  private async groupOptions(user: AuthenticatedUser) {
+    const query = { where: { status: "active", archivedAt: null }, select: { id: true, name: true },
+      orderBy: { name: "asc" } } as const;
+    const [departments, positions, jobTitles, roles] = await Promise.all([
+      this.prisma.department.findMany(query), this.prisma.jobPosition.findMany(query),
+      this.prisma.jobTitle.findMany(query), viewerRoles(this.prisma, user)
+    ]);
+    return viewerGroupCatalog({ departments, positions, jobTitles }, roles)
+      .map(group => ({ id: group.id, fullName: group.name, code: group.category }));
   }
 
   private async viewersByReport() {
-    const rows = await this.prisma.attendanceReportViewer.findMany({
-      select: { reportKey: true, employee: { select: { id: true, code: true, fullName: true } } },
-      orderBy: { createdAt: "asc" }
-    });
+    const [rows, groups] = await this.prisma.$transaction([
+      this.prisma.attendanceReportViewer.findMany({
+        select: { reportKey: true, employee: { select: { id: true, code: true, fullName: true } } },
+        orderBy: { createdAt: "asc" }
+      }),
+      this.prisma.attendanceReportViewerGroup.findMany({ orderBy: { createdAt: "asc" } })
+    ], { isolationLevel: "RepeatableRead" });
     const map = new Map<string, Array<{ id: string; code: string; fullName: string }>>();
     for (const row of rows) map.set(row.reportKey, [...(map.get(row.reportKey) ?? []), row.employee]);
+    for (const group of groups) {
+      const current = map.get(group.reportKey) ?? [];
+      current.push({ id: group.groupKey, code: group.category, fullName: group.label });
+      map.set(group.reportKey, current);
+    }
     return map;
   }
 
   // The report list (1Office "Danh sách báo cáo chấm công"): only reports the caller may open.
   async catalog(user: AuthenticatedUser) {
-    const manager = this.isManager(user);
+    const manager = await this.isManager(user);
+    const groups = manager ? [] : (await sharedMembership(this.prisma, user, "rows"))?.keys ?? [];
     const viewers = await this.viewersByReport();
     const items = ATTENDANCE_REPORTS
-      .filter((report) => canOpenReport((viewers.get(report.key) ?? []).map((viewer) => viewer.id), user.account?.employeeId, manager))
-      .map((report) => ({ key: report.key, title: report.title, description: "description" in report ? report.description : null, viewers: viewers.get(report.key) ?? [], configurable: report.viewers }));
+      .filter((report) => canOpenReport((viewers.get(report.key) ?? []).map((viewer) => viewer.id), user.account?.employeeId, manager, groups))
+      .map((report) => ({ key: report.key, title: report.title, description: "description" in report ? report.description : null, viewers: manager ? viewers.get(report.key) ?? [] : (viewers.get(report.key) ?? []).filter(v => v.id === user.account?.employeeId || groups.includes(v.id)), configurable: report.viewers }));
     // Candidates for the viewer picker, only for people who may change viewers.
     const people = manager ? await this.prisma.employee.findMany({
       where: { OR: [{ endDate: null }, { endDate: { gte: new Date() } }] },
       select: { id: true, code: true, fullName: true },
-      orderBy: [{ code: "asc" }, { id: "asc" }],
-      take: 2000
+      orderBy: [{ code: "asc" }, { id: "asc" }]
     }) : [];
+    if (manager) people.push(...await this.groupOptions(user));
     return { items, canManage: manager, people };
   }
 
-  private async assertCanOpen(user: AuthenticatedUser, key: AttendanceReportKey) {
-    const viewers = await this.prisma.attendanceReportViewer.findMany({ where: { reportKey: key }, select: { employeeId: true } });
-    if (!canOpenReport(viewers.map((viewer) => viewer.employeeId), user.account?.employeeId, this.isManager(user))) {
+  private async assertCanOpen(user: AuthenticatedUser, key: AttendanceReportKey): Promise<Prisma.EmployeeWhereInput> {
+    if (await this.isManager(user)) return {};
+    const [viewers, rules] = await this.prisma.$transaction([
+      this.prisma.attendanceReportViewer.findMany({ where: { reportKey: key }, select: { employeeId: true } }),
+      this.prisma.attendanceReportViewerGroup.findMany({ where: { reportKey: key }, select: { groupKey: true } })
+    ], { isolationLevel: "RepeatableRead" });
+    const member = rules.length ? await sharedMembership(this.prisma, user, "rows") : null;
+    const memberships = member?.keys ?? [];
+    if (!canOpenReport([...viewers.map(v => v.employeeId), ...rules.map(r => r.groupKey)], user.account?.employeeId, false, memberships)) {
       throw new ForbiddenException("Bạn không nằm trong danh sách người xem báo cáo này.");
     }
+    if (!member || viewers.some(v => v.employeeId === user.account?.employeeId)) return {};
+    const matched = rules.filter(r => memberships.includes(r.groupKey));
+    if (matched.some(r => !/^@(position|jobTitle)Relative:/.test(r.groupKey))) return {};
+    const units = await this.prisma.department.findMany({
+      where: {status:"active", archivedAt:null},
+      select: {id:true, name:true, parentId:true, permissionStructure:true, isManagementUnit:true}
+    });
+    // Relative grants apply only inside their own boundary, including for downloads.
+    const ids = matched.flatMap(r => sharedRuleUnits(member.departmentId, {employeeId:r.groupKey, mode:"all"}, units) ?? []);
+    return { departmentId: { in: [...new Set(ids)] } };
   }
 
   private async range(query: AttendanceReportQueryDto, monthly: boolean, timeZone: string) {
@@ -111,7 +151,7 @@ export class AttendanceReportsService {
   async report(user: AuthenticatedUser, key: string, query: AttendanceReportQueryDto) {
     const definition = attendanceReportOf(key);
     if (!definition) throw new NotFoundException("Không tìm thấy báo cáo chấm công.");
-    await this.assertCanOpen(user, definition.key);
+    const viewerWhere = await this.assertCanOpen(user, definition.key);
     const timeZone = await this.calculation.timezone();
     const { from, to, month } = await this.range(query, "monthly" in definition && definition.monthly, timeZone);
     const scope = await this.scopes.resolve(user, ATTENDANCE_READ_PERMISSIONS);
@@ -128,6 +168,7 @@ export class AttendanceReportsService {
     }
     const where: Prisma.EmployeeWhereInput = { AND: [
       this.scopes.employeeWhere(scope),
+      viewerWhere,
       templateWhere,
       query.departmentIds?{departmentId:{in:query.departmentIds.split(",")}}:query.departmentId ? { departmentId: query.departmentId } : {},
       query.q ? { OR: [{ code: { contains: query.q, mode: "insensitive" } }, { fullName: { contains: query.q, mode: "insensitive" } }] } : {},
@@ -149,7 +190,7 @@ export class AttendanceReportsService {
 
     const [built, departmentPeople] = await Promise.all([
       this.build(definition.key, people, from, to, timeZone,user,query.templateId),
-      this.prisma.employee.findMany({ where: this.scopes.employeeWhere(scope), select: { department: { select: { id: true, name: true } } }, distinct: ["departmentId"], orderBy: { department: { name: "asc" } } })
+      this.prisma.employee.findMany({ where: { AND:[this.scopes.employeeWhere(scope), viewerWhere] }, select: { department: { select: { id: true, name: true } } }, distinct: ["departmentId"], orderBy: { department: { name: "asc" } } })
     ]);
     // Event reports are paged on their rows; people reports were paged in the query.
     const matching = definition.key === "overtime-actual" && query.workStatus
@@ -390,23 +431,47 @@ export class AttendanceReportsService {
   }
 
   // 1Office "Cập nhật người xem báo cáo": replace the viewer list, with an audit entry.
-  async setViewers(user: AuthenticatedUser, key: string, employeeIds: string[]) {
+  async setViewers(user: AuthenticatedUser, key: string, employeeIds: string[], groupIds?: string[]) {
+    if (!await this.isManager(user)) throw new ForbiddenException("Cần quyền quản lý bảng công toàn công ty để sửa người xem.");
     const definition = attendanceReportOf(key);
     if (!definition || !definition.viewers) throw new NotFoundException("Không tìm thấy báo cáo chấm công.");
     const unique = [...new Set(employeeIds)];
+    const keys = [...new Set(groupIds ?? [])];
+    if (unique.length + keys.length > 200) throw new BadRequestException("Tối đa 200 người xem và nhóm.");
+    const baseGroups = keys.length ? await this.groupOptions(user) : [];
+    const choices = new Map<string, {id:string; fullName:string; code:string}>(baseGroups.map(g => [g.id, g]));
+    const catalog = baseGroups.map(g => ({id:g.id, category:g.code, name:g.fullName}));
+    for (const id of keys) {
+      if (choices.has(id)) continue;
+      const group = positionAtDepartment(id, catalog);
+      if (group) choices.set(id, {id, fullName:group.name, code:group.category});
+    }
     const found = await this.prisma.employee.count({ where: { id: { in: unique } } });
     if (found !== unique.length) throw new BadRequestException("Có người xem không tồn tại.");
     return this.prisma.$transaction(async (tx) => {
+      // Serialize replacement of both kinds of grant, including a previously empty list.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"report-viewers:" + definition.key}))`;
+      const existing = await tx.attendanceReportViewerGroup.findMany({ where: { reportKey: definition.key } });
+      if (existing.length && !Array.isArray(groupIds)) throw new BadRequestException("Hãy tải lại danh sách nhóm người xem.");
+      const groups = keys.map(groupKey => {
+        const option = choices.get(groupKey);
+        const old = existing.find(row => row.groupKey === groupKey);
+        if (!option && !old) throw new BadRequestException("Nhóm người xem không hợp lệ.");
+        return { reportKey: definition.key, groupKey, label: option?.fullName ?? old!.label,
+          category: option?.code ?? old!.category, createdById: old ? old.createdById : user.account?.id ?? null };
+      });
+      await tx.attendanceReportViewerGroup.deleteMany({ where: { reportKey: definition.key } });
+      if (groups.length) await tx.attendanceReportViewerGroup.createMany({ data: groups });
       const before = (await tx.attendanceReportViewer.findMany({ where: { reportKey: definition.key }, select: { employeeId: true } })).map((row) => row.employeeId);
       await tx.attendanceReportViewer.deleteMany({ where: { reportKey: definition.key, employeeId: { notIn: unique } } });
       await tx.attendanceReportViewer.createMany({ data: unique.map((employeeId) => ({ reportKey: definition.key, employeeId, createdById: user.account?.id ?? null })), skipDuplicates: true });
       await tx.auditLog.create({ data: {
         ...this.audit.contextFields(), actorId: user.account?.employeeId ?? null, action: "attendance_report.viewers.update",
         entityType: "AttendanceReport", entityId: definition.key,
-        beforeValue: { employeeIds: before } as Prisma.InputJsonValue, afterValue: { employeeIds: unique } as Prisma.InputJsonValue
+        beforeValue: { employeeIds: before, groupIds: existing.map(g => g.groupKey) } as Prisma.InputJsonValue, afterValue: { employeeIds: unique, groupIds: keys } as Prisma.InputJsonValue
       } });
       const viewers = await tx.attendanceReportViewer.findMany({ where: { reportKey: definition.key }, select: { employee: { select: { id: true, code: true, fullName: true } } }, orderBy: { createdAt: "asc" } });
-      return { key: definition.key, viewers: viewers.map((row) => row.employee) };
+      return { key: definition.key, viewers: [...viewers.map(row => row.employee), ...groups.map(g => ({id:g.groupKey,code:g.category,fullName:g.label}))] };
     });
   }
 }

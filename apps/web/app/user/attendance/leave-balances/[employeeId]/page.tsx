@@ -28,7 +28,7 @@ export default async function PersonalLeavePage({
       title="Bảng tổng hợp phép"
     >
       {result.ok ? (
-        <PersonalLeave data={result.data} canAdjust={access.canManageLeave} />
+        <PersonalLeave data={result.data} canAdjust={access.canManageLeave && result.data.canAdjust === true} />
       ) : (
         <StateBlock tone="error" title="Chưa tải được chi tiết nghỉ phép">
           {result.error}

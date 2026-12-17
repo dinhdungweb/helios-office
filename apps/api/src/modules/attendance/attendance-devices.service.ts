@@ -69,7 +69,7 @@ export class AttendanceDevicesService {
     }
   }
 
-  async update(id: string, dto: UpdateAttendanceDeviceDto, actorId?: string) {
+  async update(id: string, dto: UpdateAttendanceDeviceDto, actorId?: string, user?: AuthenticatedUser) {
     const before = await this.find(id);
     if (dto.workplaceId) await this.assertWorkplace(dto.workplaceId);
     // Both machine log tables have ON UPDATE CASCADE on deviceId.
@@ -86,6 +86,7 @@ export class AttendanceDevicesService {
       include: DEVICE_INCLUDE
     }).catch(error=>{throw this.uniqueId(error)});
     await this.writeAudit(dto.status && dto.status !== before.status ? `attendance_device.${dto.status === "active" ? "enable" : "disable"}` : "attendance_device.update", id, before, device, actorId);
+    if (user) return (await this.views([device], undefined, user))[0];
     return toView(device, this.connectors.view(device.connectorConfigEncrypted));
   }
 
@@ -99,15 +100,16 @@ export class AttendanceDevicesService {
     return { id, deleted: true };
   }
 
-  async findOne(id: string) {
-    return (await this.views([await this.find(id)]))[0];
+  async findOne(id: string, user?: AuthenticatedUser) {
+    return (await this.views([await this.find(id)], undefined, user))[0];
   }
 
   private async views(devices: DeviceRow[], filter = parseDeviceFilter(),user?:AuthenticatedUser) {
-    const facts = await deviceFilterFacts(this.prisma, devices.map(d => d.deviceId));
-    const names=user?await deviceEmployeeLabels(this.prisma,await this.scopes.resolve(user,[DEVICE_MANAGE_PERMISSION]),facts):null;
+    const scope = user ? await this.scopes.resolve(user, [DEVICE_MANAGE_PERMISSION]) : undefined;
+    const facts = await deviceFilterFacts(this.prisma, devices.map(d => d.deviceId), scope);
+    const names = scope ? await deviceEmployeeLabels(this.prisma, scope, facts) : null;
     return devices.flatMap(device => {
-      const item = { employeeNames:names?.get(device.deviceId)??"", ...toView(device, this.connectors.view(device.connectorConfigEncrypted)), employeeCount: facts.get(device.deviceId)?.people ?? 0 };
+      const item = { employeeNames:names?.get(device.deviceId)??"", ...toView(device, this.connectors.view(device.connectorConfigEncrypted)), ...(scope ? { logCount: facts.get(device.deviceId)?.logs ?? 0 } : {}), employeeCount: facts.get(device.deviceId)?.people ?? 0 };
       return matchesDeviceFilter(item, filter, facts.get(device.deviceId)?.employees ?? []) ? [item] : [];
     });
   }

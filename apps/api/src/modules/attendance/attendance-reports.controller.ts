@@ -32,8 +32,8 @@ export class AttendanceReportsController {
 
   @Put(":key/viewers")
   @RequirePermissions(ATTENDANCE_SETUP_PERMISSION)
-  @ApiOkResponse({ description: "Replace who may open the report; an empty list opens it to every attendance reader." })
+  @ApiOkResponse({ description: "Replace who may open the report; empty people and group lists open it to every attendance reader." })
   setViewers(@CurrentUser() user: AuthenticatedUser, @Param("key") key: string, @Body() body: AttendanceReportViewersDto) {
-    return this.service.setViewers(user, key, body.employeeIds);
+    return this.service.setViewers(user, key, body.employeeIds, body.groupIds);
   }
 }

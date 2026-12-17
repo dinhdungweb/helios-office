@@ -411,8 +411,9 @@ export function LeaveReportBoard({
   const heading = data.month
     ? `Bảng phép từ 01/${String(data.month).padStart(2, "0")}/${data.year} đến ${end}/${String(data.month).padStart(2, "0")}/${data.year}`
     : `Bảng phép năm ${data.year}`;
+  const mayEdit = (row: LeaveReportRow) => canAdjust && data.adjustableIds?.includes(row.employee.id);
   const openContext = (row: LeaveReportRow, x: number, y: number) => {
-    if (canAdjust)
+    if (mayEdit(row))
       setContext({
         row,
         x: Math.max(8, Math.min(x, window.innerWidth - 260)),
@@ -495,7 +496,7 @@ export function LeaveReportBoard({
             <List size={15} />
             {data.month ? "Xem theo năm" : "Xem theo tháng"}
           </Link>
-          {canAdjust ? (
+          {canAdjust && data.canConfigurePolicy ? (
             <Link href="/user/attendance/settings/leave">
               <GearSix size={15} />
               Cài đặt
@@ -652,12 +653,13 @@ export function LeaveReportBoard({
                   key={row.employee.id}
                   tabIndex={0}
                   onContextMenu={(e) => {
-                    if (canAdjust) {
+                    if (mayEdit(row)) {
                       e.preventDefault();
                       openContext(row, e.clientX, e.clientY);
                     }
                   }}
                   onKeyDown={(e) => {
+                    if (!mayEdit(row)) return;
                     if (
                       e.key === "ContextMenu" ||
                       (e.shiftKey && e.key === "F10")

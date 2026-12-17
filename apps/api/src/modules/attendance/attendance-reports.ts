@@ -405,6 +405,6 @@ export function overtimeActualReport(people: ReportPerson[], requests: OvertimeS
 }
 
 // Who may open a report: managers always; others only when the report has no viewer or lists them.
-export function canOpenReport(viewerIds: readonly string[], employeeId: string | null | undefined, manager: boolean) {
-  return manager || viewerIds.length === 0 || (!!employeeId && viewerIds.includes(employeeId));
+export function canOpenReport(viewerIds: readonly string[], employeeId: string | null | undefined, manager: boolean, memberships: readonly string[] = []) {
+  return manager || viewerIds.length === 0 || (!!employeeId && (viewerIds.includes(employeeId) || memberships.some(group => viewerIds.includes(group))));
 }

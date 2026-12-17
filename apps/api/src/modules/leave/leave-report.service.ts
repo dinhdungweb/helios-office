@@ -73,6 +73,20 @@ export class LeaveReportService {
     @Optional() private readonly policyAccrual?: LeavePolicyAccrualService,
     @Optional() private readonly policySettings?: LeavePolicySettingsService,
   ) {}
+  private async adjustmentRights(user: AuthenticatedUser, people: {id: string; department: {id: string} | null}[]) {
+    if (user.account?.adminRole !== "system_admin" &&
+        !user.account?.effectivePermissionKeys?.includes(LEAVE_MANAGE_PERMISSION)) {
+      return { canConfigurePolicy: false, adjustableIds: [] as string[] };
+    }
+    const scope = await this.scopes.resolve(user, [LEAVE_MANAGE_PERMISSION]);
+    if (scope.level === "company") return { canConfigurePolicy: true, adjustableIds: people.map(p => p.id) };
+    return {
+      canConfigurePolicy: false,
+      adjustableIds: people.filter(p => scope.employeeIds.includes(p.id) ||
+        (p.department && scope.departmentIds.includes(p.department.id))).map(p => p.id)
+    };
+  }
+
   async list(user: AuthenticatedUser, query: LeaveReportQueryDto) {
     const rows = await this.load(
       query,
@@ -80,10 +94,12 @@ export class LeaveReportService {
     );
     const limit = query.limit ?? 50,
       page = Math.max(1, query.page ?? 1);
+    const items = rows.slice((page - 1) * limit, page * limit);
     return {
+      ...await this.adjustmentRights(user, items.map(row => row.employee)),
       year: query.year ?? Number(today().slice(0, 4)),
       month: query.month ?? null,
-      items: rows.slice((page - 1) * limit, page * limit),
+      items,
       total: rows.length,
       page,
       limit,
@@ -345,6 +361,7 @@ export class LeaveReportService {
       years.set(y,read(employeeId,history));
     }
     return {
+      canAdjust: (await this.adjustmentRights(user, [employee])).adjustableIds.includes(employeeId),
       employee:{id:employee.id,code:employee.code,fullName:employee.fullName,department:employee.department,
         position:employee.position?.name,jobTitle:employee.jobTitle?.name,status:employee.status},
       ...personalLeavePeriods(years,now,{

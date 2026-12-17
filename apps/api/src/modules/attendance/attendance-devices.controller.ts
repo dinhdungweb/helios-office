@@ -44,7 +44,7 @@ export class AttendanceDevicesController {
   filterOptions(@CurrentUser() user: AuthenticatedUser) { return this.devices.filterOptions(user); }
 
   @Get(":id")
-  findOne(@Param("id") id: string) { return this.devices.findOne(id); }
+  findOne(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) { return this.devices.findOne(id, user); }
 
   @Post(":id/reprocess")
   reprocess(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() body: ReprocessAttendanceDeviceDto) { return this.devices.reprocess(user, id, body.from, body.to); }
@@ -59,7 +59,7 @@ export class AttendanceDevicesController {
   @ApiOkResponse({ description: "Rename, move or turn a machine on/off; an inactive machine's syncs are refused." })
   update(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() body: UpdateAttendanceDeviceDto) {
     if (body.deviceId === null) throw new BadRequestException("Nhập mã máy.");
-    return this.devices.update(id, body, user.account?.employeeId ?? undefined);
+    return this.devices.update(id, body, user.account?.employeeId ?? undefined, user);
   }
 
   @Delete(":id")

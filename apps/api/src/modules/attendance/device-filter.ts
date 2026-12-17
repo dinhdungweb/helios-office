@@ -1,4 +1,5 @@
 import { BadRequestException } from "@nestjs/common";
+import type { ResolvedScope } from "../../common/data-scope/data-scope.types";
 import { Prisma } from "@prisma/client";
 import type { PrismaService } from "../../common/prisma/prisma.service";
 import { DEVICE_TYPE_LABELS } from "./device-settings";
@@ -29,9 +30,19 @@ export function parseDeviceFilter(input?: string): DeviceFilter {
   }
   return data as DeviceFilter;
 }
-export async function deviceFilterFacts(prisma: PrismaService, ids: string[]) {
+export async function deviceFilterFacts(prisma: PrismaService, ids: string[], scope?: ResolvedScope) {
   if (!ids.length) return new Map<string, { logs: number; people: number; employees: string[] }>();
-  const rows = await prisma.$queryRaw<Array<{ deviceId: string; logs: bigint; people: bigint; employees: string[] }>>(Prisma.sql`SELECT "deviceId", COUNT(*) AS logs, COUNT(DISTINCT "employeeId") AS people, ARRAY_AGG(DISTINCT "employeeId") AS employees FROM "AttendanceRawLog" WHERE "deviceId" IN (${Prisma.join(ids)}) GROUP BY "deviceId"`);
+  // Scope the aggregation itself so counts and employee filters see exactly the same logs as the names.
+  let restriction = Prisma.empty;
+  if (scope && scope.level !== "company") {
+    const visible = [];
+    if (scope.employeeIds.length) visible.push(Prisma.sql`"employeeId" IN (${Prisma.join(scope.employeeIds)})`);
+    if (scope.departmentIds.length) visible.push(Prisma.sql`"employeeId" IN
+      (SELECT "id" FROM "Employee" WHERE "departmentId" IN (${Prisma.join(scope.departmentIds)}))`);
+    if (!visible.length) return new Map<string, { logs: number; people: number; employees: string[] }>();
+    restriction = Prisma.sql`AND (${Prisma.join(visible, " OR ")})`;
+  }
+  const rows = await prisma.$queryRaw<Array<{ deviceId: string; logs: bigint; people: bigint; employees: string[] }>>(Prisma.sql`SELECT "deviceId", COUNT(*) AS logs, COUNT(DISTINCT "employeeId") AS people, ARRAY_AGG(DISTINCT "employeeId") AS employees FROM "AttendanceRawLog" WHERE "deviceId" IN (${Prisma.join(ids)}) ${restriction} GROUP BY "deviceId"`);
   return new Map(rows.map(r => [r.deviceId, { logs: Number(r.logs ?? 0), people: Number(r.people), employees: r.employees ?? [] }]));
 }
 const fold = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase();

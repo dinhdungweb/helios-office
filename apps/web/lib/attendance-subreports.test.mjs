@@ -180,3 +180,13 @@ test("AT-39 rejects partial, overlapping, shifted or changed report batches", ()
     assert.throws(() => checkReportPage(first, loaded, {...page, ...change}), /vừa thay đổi/);
   }
 });
+
+test("AT-38 Trial 335 replaces just the prior date link in every group", () => {
+  const start = {field:"startDate",op:"eq",value:"2026-11-23"};
+  const earlier = {...start,op:"before"};
+  const code = {field:"code",op:"eq",value:"QA_AT27_CTRL_1212"};
+  const raw = JSON.stringify([[start,code],[start,earlier]]);
+  const end = {field:"endDate",op:"eq",value:"2026-11-24"};
+  assert.deepEqual(JSON.parse(automaticDateCriteria(raw,"endDate",end.value,"startDate:2026-11-23")),[[code,end],[earlier,end]]);
+  assert.deepEqual(JSON.parse(automaticDateCriteria(raw,"endDate",end.value)),[[start,code,end],[start,earlier,end]]);
+});

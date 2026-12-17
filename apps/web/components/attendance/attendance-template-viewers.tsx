@@ -14,7 +14,7 @@ const empty:TemplateViewerDraft={employeeId:"",mode:""};
 const normalize=(s:string)=>s.normalize("NFD").replace(/\p{Diacritic}/gu,"").replace(/[đĐ]/g,"d").toLocaleLowerCase("vi").trim();
 
 
-function ViewerInput({label,options,chosen,selected,choose}:{label:string;options:ViewerOption[];chosen:Set<string>;selected:string;choose:(id:string)=>void}){
+export function ViewerInput({label,options,chosen,selected,choose,multiple,disabled}:{multiple?:string[];disabled?:boolean;label:string;options:ViewerOption[];chosen:Set<string>;selected:string;choose:(id:string)=>void}){
   const [open,setOpen]=useState(false), [query,setQuery]=useState(""), [category,setCategory]=useState("");
   const anchor=useRef<HTMLDivElement>(null),menu=useRef<HTMLDivElement>(null),input=useRef<HTMLInputElement>(null);
   const id=useId();
@@ -26,22 +26,27 @@ function ViewerInput({label,options,chosen,selected,choose}:{label:string;option
   const current=selectedViewer(options,selected);
   const text=normalize(query);
   const filtered=text?options.filter(o=>normalize(o.name+" "+(o.code??"")).includes(text)):options;
-  const matches=open?viewerMatches(filtered,text,category,chosen,selected):[];
+  const matches=open ? viewerMatches(filtered,text,category,chosen,selected) : [];
   const show=()=>{if(!open){setQuery("");setCategory("");setOpen(true);}};
-  const select=(key:string)=>{choose(key);setQuery("");input.current?.focus();setOpen(false);};
+  const select=(key:string)=>{choose(key);setQuery("");input.current?.focus();setOpen(Boolean(multiple && key));};
   return <div className={css.templatePicker} ref={anchor}>
-    <div className={css.viewerInput}>
+    <div className={css.viewerInput} data-multiple={multiple?"true":undefined}>
+      {multiple?.map(key=>{
+        const name=selectedViewer(options,key)?.name??options.find(o=>o.id===key)?.name??"Không còn trong phạm vi";
+        return <span key={key} className={css.reportChip}><span>{name}</span>
+          <button type="button" disabled={disabled} aria-label={"Bỏ "+name} onClick={()=>choose(key)}><X size={12}/></button></span>;
+      })}
       <input role="combobox" aria-label={label} autoComplete="off" aria-autocomplete="list" aria-expanded={open} aria-controls={open?id:undefined}
-        ref={input} placeholder="Chọn..." value={open?query:current?.name??(selected?"Không còn trong phạm vi":"")}
+        ref={input} disabled={disabled} placeholder={multiple ? multiple.length ? "" : "Người xem báo cáo" : "Chọn..."} value={open?query:current?.name??(selected?"Không còn trong phạm vi":"")}
         onClick={show} onChange={e=>{show();setQuery(e.target.value);}}
         onKeyDown={e=>{
           if(e.key==="ArrowDown"){e.preventDefault();if(!open)show();else menu.current?.querySelector<HTMLButtonElement>('[role="option"]')?.focus();}
           if(e.key==="Enter"){e.preventDefault();if(open&&matches.length===1)select(matches[0].id);else show();}
         }}/>
-      {selected?<button type="button" aria-label={"Bỏ lựa chọn "+label} onClick={()=>select("")}><X size={16}/></button>:<MagnifyingGlass size={20} aria-hidden="true"/>}
+      {selected || multiple?.length?<button disabled={disabled} type="button" aria-label={"Bỏ lựa chọn "+label} onClick={()=>select("")}><X size={16}/></button>:<MagnifyingGlass size={20} aria-hidden="true"/>}
     </div>
     {open&&<div ref={menu} className={css.templatePickerMenu}>
-      <div className={css.viewerCategories}>{categories.map(name=><button type="button" key={name} aria-pressed={category===name}
+      <div className={css.viewerCategories}>{multiple && <button type="button" aria-pressed={!category} onClick={()=>{setCategory("");input.current?.focus();}}>Tất cả</button>}{categories.map(name=><button type="button" key={name} aria-pressed={category===name}
         onClick={()=>{setCategory(category===name?"":name);input.current?.focus();}}>{name}</button>)}</div>
       {query&&<div className={css.viewerQuery}><span>Kết quả cho “{query}”</span><button type="button" onClick={()=>{setQuery("");input.current?.focus();}}>Xóa tìm kiếm</button></div>}
       <div id={id} role="listbox" aria-label={label}>{matches.map(o=><button type="button" role="option" key={o.id}

@@ -1215,6 +1215,19 @@ model AutomaticAttendanceRule {
 
 // AT-39: people allowed to open one attendance report (1Office "Người xem báo cáo"). A report with
 // no viewer is open to everyone holding attendance read permissions; data stays within their scope.
+// AT-39. Keep a group rule even if it currently has no members.
+// Removing the last member must never turn a restricted report into a public one.
+model AttendanceReportViewerGroup {
+  reportKey   String
+  groupKey    String
+  label       String
+  category    String
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@id([reportKey, groupKey])
+}
+
 model AttendanceReportViewer {
   id          String   @id @default(uuid())
   reportKey   String

@@ -14,7 +14,7 @@ export function MealReportControls({month,mode,selected,q,options,pageCount,ctab
   };
   return <div className={styles.mealControls}>
     <BoardTemplateMenu key={JSON.stringify([options,pageCount])} className={styles.templateMenu} icon={<Eye size={16} aria-hidden="true"/>}
-      options={options} pageCount={pageCount} selected={selected} onSelect={id=>navigate(month,id)}/>
+      options={options} pageCount={pageCount} selected={selected} onSelect={id=>router.push(`/user/attendance/timesheet/meals?month=${month}&mode=shift&template=${encodeURIComponent(id)}`)}/>
     <FormMonthPicker compact label="Thời gian" currentYear={Number(month.slice(0,4))} value={`${month.slice(5)}/${month.slice(0,4)}`} onChange={value=>{if(/^(0[1-9]|1[0-2])\/(20\d{2}|2100)$/.test(value))navigate(`${value.slice(3)}-${value.slice(0,2)}`,selected);}}/>
   </div>;
 }
