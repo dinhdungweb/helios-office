@@ -90,11 +90,12 @@ const restrictedFields = new Set([
 ]);
 export function missionFields(rows:ReturnType<typeof compileTemplateFormulas>) {
   const fields=new Set<string>();
+  const own=new Set(rows.filter(row=>row.scope==="DATES").map(row=>row.key));
   for (const row of rows) {
     const refs=[...row.ranges,...Array.from(row.compiled.references,key=>({scope:row.scope,key}))];
     for (const ref of refs) {
       const id=ref.scope+"!"+ref.key;
-      if(restrictedFields.has(id)||ref.scope==="DATES"&&isGpsKey(ref.key)) fields.add(id);
+      if(restrictedFields.has(id)||ref.scope==="DATES"&&isGpsKey(ref.key)&&!own.has(ref.key)) fields.add(id);
     }
   }
   return fields;

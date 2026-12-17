@@ -196,3 +196,43 @@ it("transliterates names without allowing path or header controls", () => {
   expect(calculationFilename("QA_001", "Đỗ Ánh")).toBe("[QA_001]Do-Anh.xlsx");
   expect(calculationFilename("../", "\r\n")).toBe("[NV]Cham-cong.xlsx");
 });
+
+it("orders catalogue columns like 1Office and leaves Helios fields last", async () => {
+  const keyword = (key: string, scopes: ("SHIFTS" | "DATES" | "MONTH")[], alias?: string) => ({ key, label: key, scopes, ...(alias ? { alias } : {}) });
+  const old = "GPS_AD94F553_81B2_4F9F_93A1_AEFFBA54214D";
+  const keywords = [
+    keyword("SALARY_TYPE_HQ", ["MONTH"]), keyword("SALARY_TYPE_KD", ["MONTH"]),
+    keyword("SALARY_ALLOW_AN", ["MONTH"]), keyword("ALLOW_CHANGE_AN", ["MONTH"]),
+    keyword("STANDARD_WORKDAY", ["MONTH"]), keyword("STATUS", ["SHIFTS", "DATES"]),
+    keyword("GPS_VPHN", ["DATES"], old), keyword("LEAVE_TYPE_P", ["SHIFTS", "DATES", "MONTH"]),
+  ];
+  const formulas = compileTemplateFormulas([column("SHIFTS", "QA_CA", "1+1"), column("DATES", "QA_NGAY", old + "*2"), column("MONTH", "QA_THANG", "1+1")]);
+  const date = "2026-12-01";
+  let save!: ReturnType<typeof calculationWorkbook>;
+  const source = { shiftId: "s", workedMinutes: 480, workUnits: 1, paidLeaveUnits: 0, lateMinutes: 0, earlyMinutes: 0, status: "present", overtimeMinutes: 0, flags: [], policySnapshot: null };
+  evaluateTemplateFormulas(formulas, [{ date, source, values: { [old]: 3, GPS_VPHN: 3 } }], [date], undefined, { MONTH: 12, YEAR: 2026, WORK_PLACE_ID: "" }, new Map(), (trace) => {
+    save = calculationWorkbook(trace, keywords);
+  });
+  const bytes = await save();
+  const xml = new PizZip(bytes).file("xl/workbook.xml")!.asText();
+  const order = (sheet: number, after: string) => {
+    const keys = [...xml.matchAll(/name="([^"]+)" localSheetId="(\d)"/g)].filter((match) => Number(match[2]) === sheet).map((match) => match[1]);
+    return keys.slice(keys.indexOf(after) + 1).join(" ");
+  };
+  expect(order(0, "OVERTIME_MAX_YEAR")).toBe(
+    "SALARY_TYPE_KD SALARY_TYPE_NET SALARY_TYPE_CB SALARY_TYPE_P1 SALARY_TYPE_HQ SALARY_ALLOW_AN ALLOW_CHANGE_AN LEAVE_TYPE_P PERSONNEL_LEVEL TOTAL_SATURDAY MONTH YEAR DEPART_DEEP0 DEPART_DEEP1 DEPART_DEEP2 DEPART_DEEP3 DEPART_DEEP4 DEPART_DEEP5 DEPART_DEEP6 WORK_PLACE_ID QA_THANG STANDARD_WORKDAY",
+  );
+  expect(order(1, "HOUR_OVERTIME_LIGHT")).toBe("LEAVE_TYPE_P GPS_VPHN QA_NGAY STATUS");
+  expect(order(2, "DIFFTIME_NEXT")).toMatch(/^LEAVE_TYPE_P QA_CA STATUS/);
+  const book = new Workbook();
+  await book.xlsx.load(Uint8Array.from(bytes).buffer);
+  const days = book.getWorksheet("DATES")!;
+  const at = (key: string) => (days.getRow(1).values as string[]).indexOf(key);
+  expect(days.getCell(2, at("GPS_VPHN")).value).toBe(3);
+  expect(days.getCell(2, at("QA_NGAY")).value).toMatchObject({ formula: "DATES!GPS_VPHN*2" });
+  const month = book.getWorksheet("MONTH")!;
+  const values = new Map<string, unknown>();
+  month.eachRow((row) => values.set(String(row.getCell(1).value), row.getCell(2).value));
+  expect(values.get("MONTH")).toBe(12);
+  expect(values.get("YEAR")).toBe(2026);
+});

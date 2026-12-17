@@ -10,6 +10,7 @@ import type { AttendanceLocationType } from "@/lib/attendance-location-api";
 export type LocationActionResult = { ok: true } | { ok: false; error: string };
 
 export type LocationPayload = {
+  code: string;
   name: string;
   type: AttendanceLocationType;
   workplaceId: string | null;

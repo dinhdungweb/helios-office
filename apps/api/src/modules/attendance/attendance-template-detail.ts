@@ -10,12 +10,15 @@ export function gpsKey(id:string){
   return "GPS_"+(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)
     ?id.replaceAll("-","_"):createHash("sha256").update(id).digest("hex").slice(0,32)).toUpperCase();
 }
-export const isGpsKey=(key:string)=>/^GPS_[0-9A-F_]{32,36}$/.test(key);
+export const isGpsKey=(key:string)=>/^GPS_[A-Z0-9_]{1,36}$/.test(key);
+// Names made from an id can never be a column of the user's own.
+export const isGpsIdKey=(key:string)=>/^GPS_[0-9A-F_]{32,36}$/.test(key);
 
 export function detailSources(rows:Rows){
   const refs=new Set(rows.flatMap(row=>[...row.ranges.map(r=>r.scope+"!"+r.key),
     ...Array.from(row.compiled.references,key=>row.scope+"!"+key)]));
-  const gps=[...refs].filter(key=>key.startsWith("DATES!")&&isGpsKey(key.slice(6))).map(key=>key.slice(6));
+  const own=new Set(rows.filter(row=>row.scope==="DATES").map(row=>row.key));
+  const gps=[...refs].filter(key=>key.startsWith("DATES!")).map(key=>key.slice(6)).filter(key=>isGpsKey(key)&&!own.has(key));
   const outside=refs.has("OVERTIMES!OUTSIDE_MINUTE");
   const punches=gps.length>0||[...refs].some(key=>key.startsWith("CHECKINOUTS!")||
     ["DATES!CHECK_FIRST","DATES!CHECK_END","SHIFTS!CHECKINOUT_REASON","DATES!CHECKINOUT_REASON"].includes(key));
@@ -55,7 +58,8 @@ export function carriedOvertime(parts:TemplateValues[],date:string,zone:string){
 export function clockDetails(logs:TemplateValues[],date:string,keys:string[]){
   const clocks=logs.flatMap(log=>typeof log.TIME==="string"?[date+" "+(log.TIME.length===5?log.TIME+":00":log.TIME)]:[]).sort();
   const counts:TemplateValues=Object.fromEntries(keys.map(key=>[key,0]));
-  for(const {LOCATION_KEY:key} of logs)if(typeof key==="string"&&Object.hasOwn(counts,key))counts[key]=Number(counts[key])+1;
+  for(const {LOCATION_KEY:names} of logs)if(typeof names==="string")
+    for(const key of new Set(names.split(" ")))if(Object.hasOwn(counts,key))counts[key]=Number(counts[key])+1;
   return {...counts,CHECK_FIRST:clocks[0]??"",CHECK_END:clocks.at(-1)??"",
     CHECKINOUT_REASON:[...new Set(logs.map(row=>row.REASON).filter(Boolean))].join(",")};
 }

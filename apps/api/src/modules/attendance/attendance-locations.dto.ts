@@ -9,6 +9,13 @@ export class AttendanceLocationDto {
   @MaxLength(120)
   name!: string;
 
+  // "Mã địa điểm" names the place in attendance formulas (GPS_<mã>). Left out = keep or assign one.
+  @ApiPropertyOptional({ example: "VPHN" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(30, { message: "Mã địa điểm tối đa 30 ký tự." })
+  code?: string | null;
+
   @ApiProperty({ enum: ["gps", "wifi", "ip"] })
   @IsIn(["gps", "wifi", "ip"])
   type!: "gps" | "wifi" | "ip";

@@ -1,3 +1,4 @@
+import {locationKey} from "./attendance-location-code";
 import {beforeHire,carriedOvertime,clockDetails,detailSources,gpsKey,leaveDetails,loadDetails,netPunchGaps,overtimeDetails} from "./attendance-template-detail";
 import {compileTemplateFormulas,evaluateTemplateFormulas} from "./attendance-template-formulas";
 import {requiresProtectedReport} from "./attendance-template-protected";
@@ -57,13 +58,32 @@ describe("AT-26 and AT-27 Trial 569",()=>{
     const request={findMany:async()=>[{type:"checkin_out",requesterId:"a",payload:{date,reason:"PRIVATE",checkIn:"07:10"}},
       {type:"checkin_out",requesterId:"a",payload:{date,reason:"NO_FINGER",checkOut:"19:01"}}]};
     const attendanceRawLog={findMany:async()=>[{employeeId:"a",punchTime:new Date(at(480)),source:"app",locationId:id,locationName:"PRIVATE"}]};
-    const extra=await loadTemplateExtraSources({request,attendanceRawLog} as never,["a"],date,date,date,zone,new Set(["CHECKINOUTS"]),undefined,undefined,
+    const attendanceLocation={findMany:async()=>[{id,code:"VP Đà Nẵng",number:1}]};
+    const extra=await loadTemplateExtraSources({request,attendanceRawLog,attendanceLocation} as never,["a"],date,date,date,zone,new Set(["CHECKINOUTS"]),undefined,undefined,
       {fields:new Set(),gps:detailSources(query).gps,markers:new Set(),employment:new Map()});
     const logs=extra.get("a")!.get(date)!.CHECKINOUTS!;
     expect(JSON.stringify(logs)).not.toContain("PRIVATE");
     const values=clockDetails(logs,date,[key]);
     expect(values).toMatchObject({[key]:1,CHECK_FIRST:date+" 07:10:00",CHECK_END:date+" 19:01:00",CHECKINOUT_REASON:"NO_FINGER"});
     expect(evaluateTemplateFormulas(query,[{date,source:null,values}],[date]).month.QA_0).toBe(1);
+  });
+  it("counts a place by its code and by the id used in older formulas",async()=>{
+    const id="ad94f553-81b2-4f9f-93a1-aeffba54214d",gone="ad94f553-81b2-4f9f-93a1-aeffba54214e";
+    expect(locationKey({code:"AHN.Trụ sở",number:1})).toBe("GPS_AHN_TRU_SO");
+    expect(locationKey({code:null,number:3})).toBe("GPS_DD03");
+    const keys=["GPS_VP_DA_NANG",gpsKey(id),gpsKey(gone)];
+    const query=rows(...keys.map(key=>"SUM(DATES!"+key+")"));
+    const own=compileTemplateFormulas([{scope:"DATES",kind:"column",key:"GPS_RIENG",label:"x",expression:"1+1",result:"number",personal:true,company:true,description:""},
+      ...[{scope:"MONTH" as const,kind:"column" as const,key:"TONG",label:"x",expression:"SUM(DATES!GPS_RIENG)",result:"number" as const,personal:true,company:true,description:""}]]);
+    expect(detailSources(own).gps).toEqual([]);
+    expect(requiresProtectedReport(own)).toBe(false);
+    const gps=detailSources(query).gps;
+    expect(gps).toEqual(keys);
+    const punch=(locationId:string)=>({employeeId:"a",punchTime:new Date(at(480)),source:"app",locationId});
+    const extra=await loadTemplateExtraSources({request:{findMany:async()=>[]},attendanceRawLog:{findMany:async()=>[punch(id),punch(id),punch(gone)]},
+      attendanceLocation:{findMany:async()=>[{id,code:"VP Đà Nẵng",number:1}]}} as never,["a"],date,date,date,zone,new Set(["CHECKINOUTS"]),undefined,undefined,
+      {fields:new Set(),gps,markers:new Set(),employment:new Map()});
+    expect(clockDetails(extra.get("a")!.get(date)!.CHECKINOUTS!,date,gps)).toMatchObject({[keys[0]]:2,[keys[1]]:2,[keys[2]]:1});
   });
   it("loads no private source by default and honors approved windows and effective dates",async()=>{
     await loadDetails({} as never,["a"],date,date,zone,detailSources([]),true);

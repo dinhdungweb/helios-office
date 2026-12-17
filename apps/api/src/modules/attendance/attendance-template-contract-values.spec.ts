@@ -4,9 +4,9 @@ describe("AT-27 effective contract formula values",()=>{
  it("uses contract terms and inclusive appendix dates without exposing compensation fields",()=>{
   const places=new Map([["hq","Trụ sở"],["branch","Chi nhánh"]]);
   expect(templateContractValues([contract],"2026-12-09",places)).toMatchObject({CONTRACT_CODE:"HĐ2026",CONTRACT_TYPE_ID:"type",CONTRACT_TYPE:"Có thời hạn",CONTRACT_WORK_TYPE:"full_time",WORK_PLACE:"Trụ sở"});
-  for(const day of ["2026-12-10","2026-12-20"])expect(templateContractValues([contract],day,places)).toMatchObject({CONTRACT_WORK_TYPE:"Làm việc từ xa",WORK_PLACE:"Chi nhánh"});
+  for(const day of ["2026-12-10","2026-12-20"])expect(templateContractValues([contract],day,places)).toMatchObject({CONTRACT_WORK_TYPE:"Làm việc từ xa",WORK_PLACE:"Chi nhánh",WORK_PLACE_ID:expect.any(String)});
   expect(templateContractValues([contract],"2026-12-21",places).CONTRACT_WORK_TYPE).toBe("full_time");
-  expect(Object.keys(templateContractValues([contract],"2026-12-21",places))).toHaveLength(11);
+  expect(Object.keys(templateContractValues([contract],"2026-12-21",places))).toHaveLength(12);
  });
  it("selects the latest effective contract and does not extend one past termination",()=>{
   const successor={...contract,code:"HĐ2027",startDate:new Date("2027-01-01"),endDate:null,terminatedAt:new Date("2027-02-15")};

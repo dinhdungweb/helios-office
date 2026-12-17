@@ -8,7 +8,7 @@ import {readsShiftMore,shiftMoreInputs,shiftMoreRows} from "./attendance-templat
 import {monthlyTaxRelief,workplaceHeadcounts,workplaceInputs,workplaceOn} from "./attendance-template-month-sources";
 import {readPostings,postingTotals} from "../employee-fields/attendance-postings";
 import {loadProfileInputs,profileReferences} from "./attendance-template-profile";
-import {beforeHire,carriedOvertime,clockDetails,detailSources,gpsKey,loadDetails,netPunchGaps,overtimeDetails} from "./attendance-template-detail";
+import {beforeHire,carriedOvertime,clockDetails,detailSources,gpsKey,isGpsKey,loadDetails,netPunchGaps,overtimeDetails} from "./attendance-template-detail";
 import {attendanceTerms} from "../employees/attendance-terms";
 import {OpeningQuery,OpeningInput,openingCutoff,openingRows,saveOpening} from "./overtime-opening";
 import {overtimeHistoryFrom,overtimeLedger,paidParts,readsOvertimeLimits} from "./attendance-template-overtime-limits";
@@ -45,6 +45,7 @@ import { ATTENDANCE_READ_PERMISSIONS, ATTENDANCE_SETUP_PERMISSION } from "./auto
 import { parseAutomaticDate } from "./automatic-attendance.service";
 import { compileMealFormula,mealAttendanceCount,mealForAttendanceDay } from "./attendance-meal-formula";
 import { calculationProgress,type SplitChange } from "./attendance-timesheet.service";
+import {locationKey} from "./attendance-location-code";
 import {templateContractValues} from "./attendance-template-contract-values";
 import {assignmentFacts,shiftTypeTimeline,templateSplitModes,templateEmploymentDays,templateSegments,templateSalaryFacts,templateContractFacts} from "./attendance-template-segments";
 import {PiiCipherService} from "../../common/pii/pii-cipher.service";
@@ -138,11 +139,14 @@ export class AttendanceTemplateService {
     return {ids:people.map(person=>person.id)};
   }
   async keywords(){
-    const locations=await this.prisma.attendanceLocation?.findMany({where:{type:"gps",status:"active"},select:{id:true,name:true},orderBy:[{name:"asc"},{id:"asc"}]})??[];
+    const locations=await this.prisma.attendanceLocation?.findMany({where:{type:"gps",status:"active"},select:{id:true,name:true,code:true,number:true},orderBy:[{name:"asc"},{id:"asc"}]})??[];
     const types=await this.prisma.leaveType.findMany({select:{code:true,symbol:true,name:true},orderBy:{name:"asc"}});
-    const components=await this.prisma.salaryComponent.findMany({where:{status:"active",kind:{in:["salary","allowance"]}},select:{code:true,kind:true,name:true},orderBy:{code:"asc"}});
+    const components=await this.prisma.salaryComponent.findMany({where:{status:"active",kind:{in:["salary","allowance"]}},select:{code:true,kind:true,name:true},orderBy:[{createdAt:"asc"},{code:"asc"}]});
+    // 1Office lists pay types as they were created, then allowances by name.
+    const byName=(a:{name:string},b:{name:string})=>a.name.localeCompare(b.name,"vi");
+    types.sort(byName);
     const known=new Set(TEMPLATE_SOURCE_KEYWORDS.map(item=>item.key));
-    const componentKeywords=components.flatMap(component=>{
+    const componentKeywords=[...components.filter(item=>item.kind!=="allowance"),...components.filter(item=>item.kind==="allowance").sort(byName)].flatMap(component=>{
       const key=salaryComponentKey(component);
       if(known.has(key))return [];
       known.add(key);
@@ -159,7 +163,7 @@ export class AttendanceTemplateService {
       return [{...item,label:type.name,scopes:["SHIFTS","DATES"] as const,defaults:{DATES:`SUMIFS(SHIFTS!${key},SHIFTS!DATE,DATE,SHIFTS!IS_MAIN,1)`}},
         {...item,label:`[${leaveSymbol(type)}] ${type.name}`,scopes:["MONTH"] as const,defaults:{MONTH:`SUM(DATES!${key})`}}];
     });
-    return {formulaKeywords:[...componentKeywords,...TEMPLATE_SOURCE_KEYWORDS.map(keyword=>({...keyword,calculated:ATTENDANCE_FORMULA_TARGETS.some(target=>target.key===keyword.key)})),...leaveKeywords,...locations.map(place=>({key:gpsKey(place.id),label:place.name,scopes:["DATES"] as const,calculated:false}))]};
+    return {formulaKeywords:[...componentKeywords,...TEMPLATE_SOURCE_KEYWORDS.map(keyword=>({...keyword,calculated:ATTENDANCE_FORMULA_TARGETS.some(target=>target.key===keyword.key)})),...leaveKeywords,...locations.map(place=>({key:locationKey(place),alias:gpsKey(place.id),label:place.name,scopes:["DATES"] as const,calculated:false}))]};
   }
   private async existing(user: AuthenticatedUser,id:string,write=false,shared=false) {
     const hrAccess=await canReadTemplateHrFilters(this.scopes,user);
@@ -192,7 +196,10 @@ export class AttendanceTemplateService {
     for(const key of referenced)if(isSalaryKey(key)&&!availableSalary.has(key))
       throw new BadRequestException("Thành phần lương của từ khóa "+key+" không tồn tại.");
     for(const row of formulaRows)if(row.scope==="MONTH"&&isSalaryKey(row.key))throw new BadRequestException("Từ khóa đã được dành cho dữ liệu lương.");
-    const availableGps=new Set(formulaKeywords.map(keyword=>keyword.key));
+    const places=formulaKeywords.filter(keyword=>isGpsKey(keyword.key)&&(keyword.scopes as readonly string[]).includes("DATES"));
+    for(const row of formulaRows)if(row.scope==="DATES"&&places.some(place=>place.key===row.key))
+      throw new BadRequestException(`Từ khóa ${row.key} đã được dùng cho một địa điểm chấm công.`);
+    const availableGps=new Set(places.flatMap(place=>"alias" in place&&place.alias?[place.key,place.alias]:[place.key]));
     for(const key of detailSources(formulaRows).gps)if(!availableGps.has(key))
       throw new BadRequestException("Địa điểm chấm công của từ khóa "+key+" không tồn tại.");
     const dynamicKeys=new Set(formulaKeywords.filter(keyword=>keyword.key.startsWith("LEAVE_TYPE_")).flatMap(keyword=>"alias" in keyword&&keyword.alias?[keyword.key,keyword.alias]:[keyword.key]));
@@ -462,6 +469,8 @@ export class AttendanceTemplateService {
       Object.assign(details,{punches:true,leave:true,carry:true,outside:true,overtime:true});
       for(const key of ["FULL_CHECKINOUT","DATE_END_PROBATION",...furloughKeys])monthKeys.add(key);
       if(file.salary)for(const {key} of file.keywords)if(isSalaryKey(key))monthKeys.add(key);
+      // Place counts are protected like pay, so fill those columns only for the same readers.
+      if(file.salary)details.gps=[...new Set([...details.gps,...file.keywords.filter(k=>isGpsKey(k.key)&&k.scopes.includes("DATES")).map(k=>k.key)])];
     }
     const salaryNeeded=file?.salary||readsMonthKeys(formulas,salaryKeys), compensationNeeded=!!file||readsMonthKeys(formulas,compensationKeys);
     const profileKeys=profileReferences(formulas);

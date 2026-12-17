@@ -1301,6 +1301,9 @@ enum AttendanceLocationType {
 // (SSID/BSSID, readable by the mobile app only) or office IP ranges (for the browser).
 model AttendanceLocation {
   id           String                 @id @default(uuid())
+  // "Mã địa điểm". Names the place in attendance formulas; empty = DD<number> (AT-64).
+  code         String?
+  number       Int                    @default(autoincrement())
   name         String
   type         AttendanceLocationType
   workplaceId  String?

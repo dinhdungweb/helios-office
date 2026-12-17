@@ -15,6 +15,10 @@ const TYPES: Array<{ value: AttendanceLocationType; label: string; hint: string 
 ];
 const TYPE_LABELS: Record<AttendanceLocationType, string> = { gps: "GPS", ip: "IP", wifi: "Wifi" };
 
+// The same name the API gives the place in attendance formulas.
+const placeKeyword = (code: string) =>
+  `GPS_${code.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "D").replace(/[^A-Za-z0-9]/g, "_").toUpperCase()}`;
+
 function detail(location: AttendanceLocationRecord) {
   if (location.type === "gps") return `${location.latitude?.toFixed(6)}, ${location.longitude?.toFixed(6)} · bán kính ${location.radiusMeters} m`;
   if (location.type === "wifi") return [location.ssid ? `SSID ${location.ssid}` : null, location.bssid ? `BSSID ${location.bssid}` : null].filter(Boolean).join(" · ");
@@ -22,6 +26,7 @@ function detail(location: AttendanceLocationRecord) {
 }
 
 type Form = {
+  code: string;
   name: string;
   type: AttendanceLocationType;
   workplaceId: string;
@@ -39,6 +44,7 @@ function LocationDialog({ location, data, onClose }: { location: AttendanceLocat
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const [form, setForm] = useState<Form>({
+    code: location?.code ?? "",
     name: location?.name ?? "",
     type: location?.type ?? "gps",
     workplaceId: location?.workplaceId ?? "",
@@ -105,6 +111,7 @@ function LocationDialog({ location, data, onClose }: { location: AttendanceLocat
     startTransition(async () => {
       setError(null);
       const payload: LocationPayload = {
+        code: form.code.trim(),
         name: form.name.trim(),
         type: form.type,
         workplaceId: form.workplaceId || null,
@@ -129,10 +136,15 @@ function LocationDialog({ location, data, onClose }: { location: AttendanceLocat
   return (
     <ModalDialog className="shift-dialog location-dialog" ref={dialogRef} title={location ? `Sửa điểm chấm công — ${location.name}` : "Thêm điểm chấm công"} onCloseRequest={onClose} onCancel={onClose}>
       <div className="account-dialog-form">
-        <div className="shift-dialog-grid">
+        <div className="shift-dialog-grid location-identity">
+          <label className="account-dialog-field">
+            <span>Mã địa điểm *</span>
+            <input autoFocus maxLength={30} placeholder="VD: VPHN" value={form.code} onChange={(event) => set("code", event.target.value)} />
+            {form.type === "gps" && form.code.trim() ? <small>Từ khóa công thức: {placeKeyword(form.code)}</small> : null}
+          </label>
           <label className="account-dialog-field">
             <span>Tên điểm *</span>
-            <input autoFocus maxLength={120} placeholder="VD: Văn phòng Hà Nội" value={form.name} onChange={(event) => set("name", event.target.value)} />
+            <input maxLength={120} placeholder="VD: Văn phòng Hà Nội" value={form.name} onChange={(event) => set("name", event.target.value)} />
           </label>
           <label className="account-dialog-field">
             <span>Nơi làm việc</span>
@@ -234,7 +246,7 @@ function LocationDialog({ location, data, onClose }: { location: AttendanceLocat
           <button className="secondary-button" type="button" onClick={onClose}>
             HỦY BỎ
           </button>
-          <button className="primary-button" disabled={isPending || !form.name.trim()} type="button" onClick={save}>
+          <button className="primary-button" disabled={isPending || !form.name.trim() || !form.code.trim()} type="button" onClick={save}>
             {isPending ? "ĐANG LƯU..." : "LƯU"}
           </button>
         </div>
@@ -273,6 +285,7 @@ export function AttendanceLocationBoard({ data }: { data: AttendanceLocationData
   const toggle = (location: AttendanceLocationRecord) =>
     run(() =>
       saveLocationAction(location.id, {
+        code: location.code,
         name: location.name,
         type: location.type,
         workplaceId: location.workplaceId,
@@ -313,6 +326,7 @@ export function AttendanceLocationBoard({ data }: { data: AttendanceLocationData
         <table className="personnel-catalog-table shift-catalog-table location-table">
           <thead>
             <tr>
+              <th scope="col">Mã địa điểm</th>
               <th scope="col">Tên điểm</th>
               <th scope="col">Kiểu</th>
               <th scope="col">Chi tiết</th>
@@ -323,6 +337,7 @@ export function AttendanceLocationBoard({ data }: { data: AttendanceLocationData
           <tbody>
             {data.locations.map((location) => (
               <tr key={location.id} className={location.status === "inactive" ? "is-inactive" : undefined}>
+                <td className="location-code">{location.code}</td>
                 <td>
                   <strong>{location.name}</strong>
                   {location.workplace ? <small className="shift-tag is-muted">{location.workplace.name}</small> : null}
@@ -356,7 +371,7 @@ export function AttendanceLocationBoard({ data }: { data: AttendanceLocationData
             ))}
             {data.locations.length === 0 ? (
               <tr>
-                <td className="location-empty" colSpan={5}>
+                <td className="location-empty" colSpan={6}>
                   Chưa có điểm chấm công nào. Thêm văn phòng, cửa hàng bằng GPS hoặc mạng văn phòng (IP) để nhân viên chấm công trên web.
                 </td>
               </tr>

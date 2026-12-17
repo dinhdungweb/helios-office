@@ -1,4 +1,5 @@
 import {gpsKey} from "./attendance-template-detail";
+import {locationKeys} from "./attendance-location-code";
 import {ABSENCE_KIND_LABEL} from "../attendance-requests/absence-kinds";
 import type {PrismaService} from "../../common/prisma/prisma.service";
 import {addDays,localDate,zonedInstant} from "./engine/zoned-time";
@@ -52,10 +53,14 @@ export async function loadTemplateExtraSources(prisma:PrismaService,ids:string[]
     }
   }
   const missionIds=[...datesByTrip.keys()];
-  const [requests,logs]=await Promise.all([
+  const [requests,logs,places]=await Promise.all([
     requestsTypes.length?prisma.request.findMany({where:{requesterId:{in:ids},type:{in:requestsTypes},status:"approved",OR:[{fromDate:{lte:new Date(end)},toDate:{gte:new Date(scopes.has("CHECKINOUTS")?addDays(from,-1):from)}},...(missionIds.length?[{type:"business_trip",id:{in:missionIds}}]:[])]},select:{id:true,requesterId:true,type:true,code:true,payload:true}}):[],
-    scopes.has("CHECKINOUTS")?prisma.attendanceRawLog.findMany({where:{employeeId:{in:ids},punchTime:{gte:new Date(zonedInstant(from,0,timezone)),lt:new Date(zonedInstant(addDays(end,1),0,timezone))}},select:{employeeId:true,punchTime:true,deviceId:true,source:true,direction:true,...(missions?.gps?.length?{locationId:true}:{}),...(missions?.fields.has("CHECKINOUTS!ADDRESS")?{locationName:true}:{})},orderBy:{punchTime:"asc"}}):[]
+    scopes.has("CHECKINOUTS")?prisma.attendanceRawLog.findMany({where:{employeeId:{in:ids},punchTime:{gte:new Date(zonedInstant(from,0,timezone)),lt:new Date(zonedInstant(addDays(end,1),0,timezone))}},select:{employeeId:true,punchTime:true,deviceId:true,source:true,direction:true,...(missions?.gps?.length?{locationId:true}:{}),...(missions?.fields.has("CHECKINOUTS!ADDRESS")?{locationName:true}:{})},orderBy:{punchTime:"asc"}}):[],
+    scopes.has("CHECKINOUTS")&&missions?.gps?.length?prisma.attendanceLocation.findMany({select:{id:true,code:true,number:true}}):[]
   ]);
+  const placeNames=new Map(places.map(place=>[place.id,locationKeys(place)]));
+  // A removed place is still known by the id kept on the punch.
+  const requestedPlace=(id:string)=>(placeNames.get(id)??[gpsKey(id)]).filter(key=>missions?.gps?.includes(key)).join(" ");
   for(const request of requests){
     const p=object(request.payload);
     if(request.type==="absence"&&Array.isArray(p.ranges))for(const raw of p.ranges){
@@ -128,6 +133,6 @@ export async function loadTemplateExtraSources(prisma:PrismaService,ids:string[]
   const formatter=new Intl.DateTimeFormat("en-GB",{timeZone:timezone,hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
   for(const log of logs)add(log.employeeId,localDate(log.punchTime.getTime(),timezone),"CHECKINOUTS",{TIME:formatter.format(log.punchTime),TYPE:log.source==="machine"?"MACHINE":log.source==="app"?"GPS":null,DIRECTION:log.direction,MACHINE_CODE:log.deviceId,REASON:"",
     ADDRESS:missions?.fields.has("CHECKINOUTS!ADDRESS")&&log.source==="app"?log.locationName??"":"",
-    ...(log.source==="app"&&log.locationId&&missions?.gps?.includes(gpsKey(log.locationId))?{LOCATION_KEY:gpsKey(log.locationId)}:{})});
+    ...(log.source==="app"&&log.locationId&&requestedPlace(log.locationId)?{LOCATION_KEY:requestedPlace(log.locationId)}:{})});
   return result;
 }

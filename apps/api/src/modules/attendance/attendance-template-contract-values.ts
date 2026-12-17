@@ -4,7 +4,7 @@ type ContractSource={code:string|null;type:string;contractTypeId:string|null;con
 export function templateContractValues(rows:ContractSource[],date:string,workplaces:ReadonlyMap<string,string>,splitFrom?:string):TemplateValues{
  const iso=(value:Date)=>value.toISOString().slice(0,10);
  const row=rows.filter(row=>iso(row.startDate)<=date&&(!row.endDate||iso(row.endDate)>=date)&&(!row.terminatedAt||iso(row.terminatedAt)>=date)).sort((a,b)=>b.startDate.getTime()-a.startDate.getTime())[0];
- if(!row)return {CONTRACT_TITLE:"",CONTRACT_DURATION:"",CONTRACT_HOUR:"",RELDATE_JOIN:"",CONTRACT_CODE:"",CONTRACT_TYPE_ID:"",CONTRACT_TYPE:"",CONTRACT_DATE_START:"",CONTRACT_DATE_FINISH:"",CONTRACT_WORK_TYPE:"",WORK_PLACE:""};
+ if(!row)return {CONTRACT_TITLE:"",CONTRACT_DURATION:"",CONTRACT_HOUR:"",RELDATE_JOIN:"",CONTRACT_CODE:"",CONTRACT_TYPE_ID:"",CONTRACT_TYPE:"",CONTRACT_DATE_START:"",CONTRACT_DATE_FINISH:"",CONTRACT_WORK_TYPE:"",WORK_PLACE:"",WORK_PLACE_ID:""};
  let workplace=row.workplaceId,workMode=row.workMode,hours=row.workingHours;
  for(const appendix of [...row.appendices].sort((a,b)=>a.effectiveFrom.getTime()-b.effectiveFrom.getTime())){
   if(iso(appendix.effectiveFrom)>date||appendix.effectiveTo&&iso(appendix.effectiveTo)<date)continue;
@@ -19,5 +19,5 @@ export function templateContractValues(rows:ContractSource[],date:string,workpla
  const months=row.contractType?.durationMonths;
  const duration=months===undefined?"":months===null?"Vô thời hạn":months%12===0?months/12+" năm":months+" tháng";
  return {CONTRACT_TITLE:row.contractType?.name??"",CONTRACT_DURATION:duration,CONTRACT_HOUR:hours??"",
-   RELDATE_JOIN:row.contractType?.isProbation===false?iso(row.signedDate??row.startDate):"",CONTRACT_CODE:source?.code??row.code??"",CONTRACT_TYPE_ID:row.contractTypeId??row.type,CONTRACT_TYPE:row.contractType?.name??row.type,CONTRACT_DATE_START:iso(source?.effectiveFrom??row.startDate),CONTRACT_DATE_FINISH:source?(source.effectiveTo?iso(source.effectiveTo):""):row.endDate?iso(row.endDate):"",CONTRACT_WORK_TYPE:modes.get(workMode??"")??workMode??"",WORK_PLACE:workplace?workplaces.get(workplace)??"":""};
+   RELDATE_JOIN:row.contractType?.isProbation===false?iso(row.signedDate??row.startDate):"",CONTRACT_CODE:source?.code??row.code??"",CONTRACT_TYPE_ID:row.contractTypeId??row.type,CONTRACT_TYPE:row.contractType?.name??row.type,CONTRACT_DATE_START:iso(source?.effectiveFrom??row.startDate),CONTRACT_DATE_FINISH:source?(source.effectiveTo?iso(source.effectiveTo):""):row.endDate?iso(row.endDate):"",CONTRACT_WORK_TYPE:modes.get(workMode??"")??workMode??"",WORK_PLACE:workplace?workplaces.get(workplace)??"":"",WORK_PLACE_ID:workplace??""};
 }

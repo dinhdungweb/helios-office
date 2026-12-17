@@ -1104,8 +1104,8 @@ modules:
         phase: 9
         api: ["GET /attendance-templates/calculation-file"]
         ui: /user/attendance/timesheet
-        status: todo
-        note: "DATES và SHIFTS: cột riêng của Helios (WORKMINUTE, PAID_LEAVE_UNITS, STATUS...) đang đứng trước cột loại nghỉ, cần đưa xuống cuối. MONTH: thiếu MONTH, YEAR, WORK_PLACE_ID, và thứ tự lương, phụ cấp, loại nghỉ chưa theo 1Office. Cột địa điểm dùng tên GPS_<uuid>, cần mã ngắn ổn định và vẫn đọc được công thức cũ."
+        status: done
+        note: "17/12 Cột theo đúng thứ tự file 1Office, cột riêng của Helios xuống cuối. Thêm MONTH, YEAR, WORK_PLACE_ID. Địa điểm có Mã địa điểm như Trial, từ khóa là GPS_<mã>, công thức GPS_<uuid> cũ vẫn chạy. Không đổi mã hoặc xóa địa điểm đang dùng trong công thức. Xem docs/test-reports/2026-12-17-at64-calculation-columns.md."
         depends: [AT-18]
       - id: AT-65
         title: File tính công - nhãn cột theo chữ của 1Office

@@ -2,7 +2,7 @@ import type {CalculationTrace} from "./calculation-data";
 import {shiftMoreLabels} from "./attendance-template-shiftmore";
 import {monthSourceLabels} from "./attendance-template-month-sources";
 import {profileLabels} from "./attendance-template-profile";
-import {isGpsKey} from "./attendance-template-detail";
+import {isGpsIdKey,isGpsKey} from "./attendance-template-detail";
 import {isSalaryKey} from "./attendance-template-finance";
 import {TEMPLATE_OT_KINDS} from "./attendance-template-calculated-core";
 import { BadRequestException } from "@nestjs/common";
@@ -44,7 +44,7 @@ export function compileTemplateFormulas(input: unknown): Compiled[] {
     if (row.kind === "formula" && (!ATTENDANCE_FORMULA_TARGETS.some(target => target.key === row.key && target.scopes.includes(row.scope)) || row.result !== "number")) throw new BadRequestException("Chọn đại lượng tính công dạng số có sẵn.");
     const localAlias=row.scope==="MONTH"&&(Object.hasOwn(profileLabels,row.key)||Object.hasOwn(monthSourceLabels,row.key))
       ||row.scope==="SHIFTS"&&Object.hasOwn(shiftMoreLabels,row.key);
-    if (row.key.startsWith("RANGE_") || row.kind !== "formula" && ((sourceKeys(row.scope).includes(row.key) && !localAlias) || outputs.includes(row.key) || dynamicKey(row.scope, row.key))) throw new BadRequestException(`Từ khóa ${row.key} đã được hệ thống sử dụng.`);
+    if (row.key.startsWith("RANGE_") || row.kind !== "formula" && ((sourceKeys(row.scope).includes(row.key) && !localAlias) || outputs.includes(row.key) || dynamicKey(row.scope, row.key) && (!isGpsKey(row.key) || isGpsIdKey(row.key)))) throw new BadRequestException(`Từ khóa ${row.key} đã được hệ thống sử dụng.`);
   }
   const compiled = rows.map(row => {
     try {

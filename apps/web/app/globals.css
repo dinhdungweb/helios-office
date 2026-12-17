@@ -28161,6 +28161,21 @@ small {
   width: min(820px, calc(100vw - 32px));
 }
 
+.shift-dialog-grid.location-identity {
+  grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+}
+
+.location-identity .account-dialog-field small {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .shift-dialog-grid.location-identity {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .location-types {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -28255,11 +28270,12 @@ small {
 }
 
 .personnel-catalog-table.location-table :is(th, td) { text-align: left; vertical-align: top; }
-.personnel-catalog-table.location-table :is(th, td):nth-child(1) { width: 240px; }
-.personnel-catalog-table.location-table :is(th, td):nth-child(2) { width: 90px; }
-.personnel-catalog-table.location-table :is(th, td):nth-child(3) { width: auto; }
-.personnel-catalog-table.location-table :is(th, td):nth-child(4) { width: 160px; }
-.personnel-catalog-table.location-table :is(th, td):nth-child(5) { width: 110px; }
+.personnel-catalog-table.location-table :is(th, td):nth-child(1) { width: 130px; overflow-wrap: anywhere; }
+.personnel-catalog-table.location-table :is(th, td):nth-child(2) { width: 240px; }
+.personnel-catalog-table.location-table :is(th, td):nth-child(3) { width: 90px; }
+.personnel-catalog-table.location-table :is(th, td):nth-child(4) { width: auto; }
+.personnel-catalog-table.location-table :is(th, td):nth-child(5) { width: 160px; }
+.personnel-catalog-table.location-table :is(th, td):nth-child(6) { width: 110px; }
 
 .location-table tr.is-inactive td {
   color: var(--color-text-secondary);

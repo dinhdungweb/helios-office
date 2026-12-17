@@ -63,9 +63,21 @@ describe("check-in place matching (DV-07)", () => {
 });
 
 describe("AttendanceLocationsService (DV-07)", () => {
-  function setup() {
-    const prisma = {
-      attendanceLocation: { create: jest.fn(async ({ data }) => ({ id: "l1", ...data })), findUnique: jest.fn(), update: jest.fn(), delete: jest.fn() },
+  type Row = { scope: string; key: string; expression: string };
+  function setup(places: { id: string; name: string; code: string | null; number: number }[] = [], templates: { name: string; formulaRows: Row[] }[] = []): {
+    service: AttendanceLocationsService; prisma: any; // eslint-disable-line @typescript-eslint/no-explicit-any
+  } {
+    const prisma: any = { // eslint-disable-line @typescript-eslint/no-explicit-any
+      $transaction: jest.fn(async (run: (tx: unknown) => unknown) => run(prisma)),
+      $executeRaw: jest.fn(),
+      attendanceLocation: {
+        findMany: jest.fn(async () => places),
+        findUnique: jest.fn(async () => places[0]),
+        create: jest.fn(async ({ data }) => ({ id: "l1", number: 9, ...data })),
+        update: jest.fn(async ({ data }) => ({ ...places[0], ...data })),
+        delete: jest.fn()
+      },
+      attendanceTemplate: { findMany: jest.fn(async () => templates) },
       workplace: { findUnique: jest.fn().mockResolvedValue({ id: "wp" }) },
       auditLog: { create: jest.fn() }
     };
@@ -76,6 +88,7 @@ describe("AttendanceLocationsService (DV-07)", () => {
     const { service, prisma } = setup();
     await service.create({ name: " Cửa hàng ", type: "gps", latitude: 21, longitude: 105, radiusMeters: 150, ssid: "x", ipRanges: ["1.1.1.1"] }, "emp-hr");
     expect(prisma.attendanceLocation.create.mock.calls[0][0].data).toEqual({
+      code: "DD01",
       name: "Cửa hàng",
       type: "gps",
       workplaceId: null,
@@ -103,5 +116,27 @@ describe("AttendanceLocationsService (DV-07)", () => {
     await expect(service.create({ name: "Wifi", type: "wifi" })).rejects.toThrow("SSID");
     await expect(service.create({ name: "Wifi", type: "wifi", bssid: "abc" })).rejects.toBeInstanceOf(BadRequestException);
     await expect(service.create({ name: "IP", type: "ip", ipRanges: ["10.0.0.0/8", "999.1.1.1"] })).rejects.toThrow("999.1.1.1");
+  });
+
+  it("keeps place codes unique and stable while a formula counts them (AT-64)", async () => {
+    const gps = { type: "gps" as const, latitude: 21, longitude: 105 };
+    const old = { id: "a", name: "Kho", code: null, number: 1 };
+    const used = [{ name: "Mẫu tháng", formulaRows: [{ scope: "DATES", key: "QA", expression: "gps_dd01*2" }] }];
+    const { service, prisma } = setup([old, { id: "b", name: "Huế", code: "HUẾ", number: 2 }], used);
+    expect((await service.findAll()).map((place) => place.code)).toEqual(["DD01", "HUẾ"]);
+    await expect(service.create({ ...gps, name: "Trùng", code: "hue" })).rejects.toThrow('trùng với "Huế"');
+    await expect(service.create({ ...gps, name: "Trùng", code: "DD01" })).rejects.toThrow('trùng với "Kho"');
+    expect((await service.create({ ...gps, name: "Mới" })).code).toBe("DD03");
+    await expect(service.update("a", { ...gps, name: "Kho", code: "KHO" })).rejects.toThrow("Mẫu tháng");
+    await expect(service.remove("a")).rejects.toThrow("GPS_DD01");
+    // Other fields, and the same code, can still be saved.
+    expect((await service.update("a", { ...gps, name: "Kho 2" })).code).toBe("DD01");
+    expect((await service.update("a", { ...gps, name: "Kho 2", code: "DD01" })).code).toBe("DD01");
+    expect(prisma.attendanceLocation.delete).not.toHaveBeenCalled();
+
+    // A column of the template's own with that name is not the place; a longer name is another key.
+    const free = setup([old], [{ name: "Mẫu", formulaRows: [{ scope: "DATES", key: "QA", expression: "GPS_DD011" }] }]);
+    expect((await free.service.update("a", { ...gps, name: "Kho", code: "KHO" })).code).toBe("KHO");
+    await expect(free.service.remove("a")).resolves.toEqual({ id: "a", deleted: true });
   });
 });

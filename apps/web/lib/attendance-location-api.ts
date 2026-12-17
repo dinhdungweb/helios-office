@@ -8,6 +8,7 @@ export type AttendanceLocationType = "gps" | "wifi" | "ip";
 
 export type AttendanceLocationRecord = {
   id: string;
+  code: string;
   name: string;
   type: AttendanceLocationType;
   workplaceId: string | null;

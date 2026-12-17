@@ -1,3 +1,7 @@
+## 17/12/2026 · AT-64 · Thứ tự cột file tính công và mã địa điểm
+
+[Biên bản](test-reports/2026-12-17-at64-calculation-columns.md). Có migration `20261217190000_at64_location_code`, chỉ thêm cột. Sau khi phát hành, địa điểm chấm công cũ có mã DD01, DD02...; nên đổi sang mã của đơn vị trước khi dùng trong công thức. Còn lại: AT-65 (nhãn cột).
+
 ## 17/12/2026 · LV-37 · Quy tắc lý do xin nghỉ
 
 [Biên bản](test-reports/2026-12-17-lv37-leave-type-rules.md). Có migration `20261217170000_lv37_leave_type_rules`, chỉ thêm cột. Lưu ý khi phát hành: lý do đang đặt Đính kèm file = Bắt buộc (mặc định có ốm, kết hôn, con kết hôn, tang, thai sản) nay chặn gửi đơn khi không có file. Còn lại: AT-64, AT-65.
