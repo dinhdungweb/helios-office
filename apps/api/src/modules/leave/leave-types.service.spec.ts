@@ -19,7 +19,7 @@ function setup(formula = "") {
       update: jest.fn(({ where, data }) => Promise.resolve({ ...all.find((type) => type.id === where.id), ...data }))
     },
     attendanceTemplate: { findMany: jest.fn().mockResolvedValue([{ name: "Mẫu QA", formulaRows: [{ expression: formula }] }]) },
-    auditLog: { create: jest.fn() }
+    auditLog: { create: jest.fn(), findMany: jest.fn().mockResolvedValue([]) }
   };
   return { prisma, service: new LeaveTypesService(prisma as never, { contextFields: () => ({}) } as never) };
 }
@@ -48,6 +48,28 @@ describe("AT-66 leave type signs", () => {
     expect(prisma.leaveType.create).toHaveBeenCalledWith({ data: { code: "comp", name: "Nghỉ bù", symbol: "NB" } });
     await service.update("3", { symbol: "KH" }, "hr");
     expect(prisma.auditLog.create.mock.calls[1][0].data).toMatchObject({ beforeValue: { symbol: null }, afterValue: { symbol: "KH" } });
+  });
+
+  it("makes a free code from the sign when HR gives none", async () => {
+    const { prisma, service } = setup();
+    await service.create({ name: "Con ốm", symbol: "CÔ" });
+    expect(prisma.leaveType.create.mock.calls[0][0].data.code).toBe("leave_co");
+    prisma.leaveType.findMany.mockResolvedValueOnce([{ ...annual, code: "leave_co" }]);
+    await service.create({ name: "Con ốm", symbol: "CÔ" });
+    expect(prisma.leaveType.create.mock.calls[1][0].data.code).toBe("leave_co_2");
+  });
+
+  it("lists what changed in each edit", async () => {
+    const { prisma, service } = setup();
+    const row = { id: "a", createdAt: new Date(), employee: null, actorAccount: { displayName: "HR" } };
+    prisma.auditLog.findMany.mockResolvedValue([
+      { ...row, action: "leave_type.update", beforeValue: { symbol: "CÔ", paid: true, updatedAt: "1" }, afterValue: { symbol: "SÔ", paid: true, updatedAt: "2" } },
+      { ...row, action: "leave_type.create", beforeValue: null, afterValue: { symbol: "CÔ" } }
+    ]);
+    const result = await service.history("1", { action: "update" });
+    expect(prisma.auditLog.findMany.mock.calls[0][0].where).toMatchObject({ entityId: "1", entityType: "LeaveType", action: { in: ["leave_type.update"] } });
+    expect(result.entries.map((entry) => [entry.action, entry.actor, entry.changedFields])).toEqual([["update", "HR", ["Ký hiệu"]], ["create", "HR", []]]);
+    expect(result.nextPage).toBeNull();
   });
 
   it.each([

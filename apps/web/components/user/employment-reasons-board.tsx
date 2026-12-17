@@ -1,16 +1,16 @@
 "use client";
 import {useEffect,useRef,useState,useTransition} from "react";
 import {createPortal} from "react-dom";
-import Link from "next/link";
 import {FormField,FormInput,ModalDialog} from "@/components/ui/primitives";
 import {FormSelect} from "@/components/ui/form-controls";
 import {RichNoteField} from "@/components/ui/rich-note-field";
 import {TemplatePicker} from "@/components/attendance/template-picker";
 import {PayrollRowMenu,usePayrollRowMenu} from "@/components/payroll/payroll-row-menu";
 import {Clock,Copy,PencilSimple,Plus,Trash,X} from "@/lib/icons";
-import {deleteEmploymentReasonAction,getEmploymentReasonCatalogAction,saveEmploymentReasonAction,type EmploymentReason,type EmploymentReasonCatalog,type EmploymentReasonInput} from "@/lib/employment-reason-actions";
+import {deleteEmploymentReasonAction,getEmploymentReasonHistoryAction,getEmploymentReasonCatalogAction,saveEmploymentReasonAction,type EmploymentReason,type EmploymentReasonCatalog,type EmploymentReasonInput} from "@/lib/employment-reason-actions";
 import {EmploymentReasonHistoryDialog} from "./employment-reason-history";
-import {deleteAbsenceReasonAction,getAbsenceCatalogAction,saveAbsenceReasonAction,type AbsenceReasonInput} from "@/lib/request-actions";
+import {deleteAbsenceReasonAction,getAbsenceHistoryAction,getAbsenceCatalogAction,saveAbsenceReasonAction,type AbsenceReasonInput} from "@/lib/request-actions";
+import {RequestReasonTabs} from "./request-reason-tabs";
 import css from "./employment-reasons.module.css";
 
 type CatalogRow=EmploymentReason & Partial<AbsenceReasonInput>;
@@ -64,7 +64,7 @@ export function EmploymentReasonsBoard({initial,initialError,search,absence=fals
  const labels=(ids:string[],catalog:{id:string;name:string}[])=>ids.map(id=>catalog.find(row=>row.id===id)?.name??"--").join(", ")||"--";
  const selectedCount=rows.filter(row=>selected.has(row.id)).length;
  return <section className={css.panel} aria-label={absence?"Lý do vắng mặt":"Lý do đơn thôi việc"} aria-busy={loading}>
-  <header className={css.toolbar}><nav aria-label="Danh mục đơn từ"><Link href="/user/requests/settings/leave-types">Lý do xin nghỉ</Link>{(canManageAbsence||absence)&&<Link href="/user/requests/settings/absence-reasons" className={absence?css.current:undefined} aria-current={absence?"page":undefined}>Lý do vắng mặt</Link>}<Link href="/user/requests/settings/employment-reasons" className={absence?undefined:css.current} aria-current={absence?undefined:"page"}>Lý do đơn thôi việc</Link></nav>{data?.canManage&&<button type="button" className="text-button" onClick={()=>setEditing({})}><Plus size={16}/>Tạo mới</button>}</header>
+  <header className={css.toolbar}><RequestReasonTabs active={absence?"absence":"employment"} absence={canManageAbsence||absence}/>{data?.canManage&&<button type="button" className="text-button" onClick={()=>setEditing({})}><Plus size={16}/>Tạo mới</button>}</header>
   {error&&<p role="alert" className={css.error}>{error}<button type="button" className="text-button" disabled={loading} onClick={()=>startLoading(reload)}>Thử lại</button></p>}
   {notice&&<p className="export-status" role="status">{notice}<button type="button" aria-label="Đóng thông báo" onClick={()=>setNotice("")}><X size={14}/></button></p>}
   <div className={css.tableWrap} tabIndex={0} aria-label={absence?"Bảng lý do vắng mặt":"Bảng lý do thôi việc, cuộn ngang để xem đủ cột"}><table className={css.table}><thead><tr><th><input type="checkbox" aria-label="Chọn tất cả lý do trên trang" checked={!!rows.length&&selectedCount===rows.length} ref={element=>{if(element)element.indeterminate=selectedCount>0&&selectedCount<rows.length;}} onChange={event=>setSelected(new Set(event.target.checked?rows.map(row=>row.id):[]))}/></th>{['Trạng thái','Lý do',...(absence?['Số lượng đơn tối đa','Yêu cầu chốt','Tính công']:[]),'Mô tả','Phòng ban áp dụng','Vị trí áp dụng','Người áp dụng','Người tạo','Ngày tạo','Người cập nhật','Ngày cập nhật'].map(label=><th key={label}>{label}</th>)}</tr></thead>
@@ -76,7 +76,7 @@ export function EmploymentReasonsBoard({initial,initialError,search,absence=fals
   <footer className={css.count}>Hiển thị {rows.length?`1 - ${rows.length}`:"0"} / {rows.length} bản ghi</footer>
   <PayrollRowMenu controller={menu} label={absence?"Thao tác lý do vắng mặt":"Thao tác lý do thôi việc"}>{menu.menu&&<><button type="button" onClick={()=>{setEditing({item:menu.menu!.row});menu.close();}}><PencilSimple size={16}/>Sửa</button><button type="button" onClick={()=>{setDeleting(menu.menu!.row);menu.close();}}><Trash size={16}/>Xóa</button><button type="button" onClick={()=>{setEditing(absence?{copy:menu.menu!.row}:{});menu.close();}}><Copy size={16}/>Nhân bản</button><button type="button" onClick={()=>{setHistory(menu.menu!.row);menu.close();}}><Clock size={16}/>Lịch sử hoạt động</button></>}</PayrollRowMenu>
   {data&&editing!==undefined&&<ReasonEditor absence={absence} {...editing} catalogs={data.catalogs} onClose={()=>setEditing(undefined)} onSaved={()=>{setEditing(undefined);setNotice("Cập nhật thành công.");startLoading(reload);}}/>}
-  {history&&<EmploymentReasonHistoryDialog absence={absence} item={history} onClose={()=>setHistory(null)}/>}
+  {history&&<EmploymentReasonHistoryDialog load={absence?getAbsenceHistoryAction:getEmploymentReasonHistoryAction} item={history} onClose={()=>setHistory(null)}/>}
   {deleting&&createPortal(<ModalDialog ref={deleteDialog} title="Xác nhận" className={css.deleteDialog} aria-describedby="employment-reason-delete-message" onCloseRequest={()=>{if(!loading)setDeleting(null);}} onCancel={event=>{event.preventDefault();if(!loading)setDeleting(null);}}>
    <form onSubmit={event=>{event.preventDefault();startLoading(async()=>{
     const result=await (absence?deleteAbsenceReasonAction:deleteEmploymentReasonAction)(deleting.id,deleting.version);

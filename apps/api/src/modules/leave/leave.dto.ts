@@ -1,16 +1,18 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from "@nestjs/swagger";
 import { Transform, Type } from "class-transformer";
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from "class-validator";
+import { REASON_HISTORY_ACTIONS, type ReasonHistoryQuery } from "../employees/employment-reason-history";
 import { ListQueryDto } from "../../common/pagination/list-query";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^\d{2}:\d{2}$/;
 
 export class CreateLeaveTypeDto {
-  @ApiProperty({ example: "study" })
+  @ApiPropertyOptional({ example: "study", description: "Stable identifier. Made from the symbol when omitted." })
+  @IsOptional()
   @IsString()
   @Matches(/^[a-z][a-z0-9_]{1,39}$/, { message: "Mã chỉ gồm chữ thường, số và dấu gạch dưới." })
-  code!: string;
+  code?: string;
 
   @ApiProperty({ example: "Nghỉ đi học" })
   @IsString()
@@ -58,6 +60,13 @@ export class UpdateLeaveTypeDto extends PartialType(CreateLeaveTypeDto) {
   @IsOptional()
   @IsIn(["active", "archived"])
   status?: "active" | "archived";
+}
+
+export class LeaveTypeHistoryDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() from?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() to?: string;
+  @ApiPropertyOptional({ enum: REASON_HISTORY_ACTIONS }) @IsOptional() @IsIn(REASON_HISTORY_ACTIONS) action?: ReasonHistoryQuery["action"];
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(10000) page?: number;
 }
 
 export class LeaveRangeDto {

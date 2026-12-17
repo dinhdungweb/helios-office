@@ -188,12 +188,21 @@ export async function adjustBalanceAction(input: { employeeId: string; leaveType
   return result;
 }
 
-export type LeaveTypeInput = Partial<Omit<LeaveType, "id" | "symbol" | "maxDaysPerRequest">> & { symbol?: string; maxDaysPerRequest?: number | null };
+export type LeaveTypeInput = Partial<Omit<LeaveType, "id" | "symbol" | "maxDaysPerRequest" | "createdAt" | "updatedAt">> & { symbol?: string; maxDaysPerRequest?: number | null };
 
 export async function saveLeaveTypeAction(id: string | null, input: LeaveTypeInput) {
   const result = id ? await call<LeaveType>(`/leave-types/${id}`, "PATCH", input) : await call<LeaveType>("/leave-types", "POST", input);
   revalidatePath("/user/requests/settings/leave-types");
   return result;
+}
+
+export async function getLeaveTypesAction() {
+  return call<LeaveType[]>("/leave-types?includeArchived=true", "GET");
+}
+
+export async function getLeaveTypeHistoryAction(id: string, query: import("./employment-reason-actions").EmploymentReasonHistoryQuery) {
+  const params = new URLSearchParams(Object.entries(query).filter(([, value]) => value !== undefined).map(([key, value]) => [key, String(value)]));
+  return call<import("./employment-reason-actions").EmploymentReasonHistory>(`/leave-types/${encodeURIComponent(id)}/history?${params}`, "GET");
 }
 
 export async function deleteLeaveTypeAction(id: string) {

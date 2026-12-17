@@ -7,5 +7,5 @@ export default async function EmploymentReasonsPage({searchParams}:{searchParams
  const result=await getEmploymentReasonCatalogAction();
  if(!result.ok&&(result.status===401||result.status===403))redirect("/user/requests");
  const search=(await searchParams).q?.slice(0,200)??"";
- return <RequestReasonSettingsShell search={search}><EmploymentReasonsBoard canManageAbsence={await canManageAbsenceReasons()} initial={result.ok?result.data:null} initialError={result.ok?"":result.error} search={search}/></RequestReasonSettingsShell>;
+ return <RequestReasonSettingsShell search={search} tab="employment"><EmploymentReasonsBoard canManageAbsence={await canManageAbsenceReasons()} initial={result.ok?result.data:null} initialError={result.ok?"":result.error} search={search}/></RequestReasonSettingsShell>;
 }

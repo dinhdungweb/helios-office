@@ -142,6 +142,8 @@ export type LeaveType = {
   allowDuringProbation: boolean;
   status: "active" | "archived";
   sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
 };
 
 export type LeaveBalance = {

@@ -70,3 +70,8 @@
 .historyDialog{border:0}
 
 .fieldsName{display:grid;gap:20px;min-width:0}
+
+.nameRow,.thirds,.orderRow{display:grid;gap:8px}
+.nameRow{grid-template-columns:3fr 1fr}.thirds{grid-template-columns:repeat(3,minmax(0,1fr))}.orderRow{grid-template-columns:1fr 2fr}
+@media(max-width:560px){.nameRow,.thirds,.orderRow{grid-template-columns:1fr}}
+.table.singleLine td{white-space:nowrap;height:45px}
