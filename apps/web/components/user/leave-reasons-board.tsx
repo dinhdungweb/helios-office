@@ -2,21 +2,17 @@
 import {useEffect,useRef,useState,useTransition,type ReactNode} from "react";
 import {createPortal} from "react-dom";
 import {FormField,FormInput,ModalDialog} from "@/components/ui/primitives";
-import {FieldHint} from "@/components/ui/field-hint";
-import {FormSelect} from "@/components/ui/form-controls";
 import {RichNoteField} from "@/components/ui/rich-note-field";
-import {TemplatePicker} from "@/components/attendance/template-picker";
 import {PayrollRowMenu,usePayrollRowMenu} from "@/components/payroll/payroll-row-menu";
 import {Clock,Copy,PencilSimple,Plus,Trash,X} from "@/lib/icons";
 import {deleteLeaveTypeAction,getLeaveReasonCatalogAction,getLeaveTypeHistoryAction,saveLeaveTypeAction,type LeaveTypeInput} from "@/lib/request-actions";
 import {leaveLimitText,MIN_UNIT_LABEL,type LeaveReason,type LeaveReasonCatalog,type LeaveType} from "@/lib/request-format";
 import {EmploymentReasonHistoryDialog} from "./employment-reason-history";
+import {Choice,FieldLabel,Targets,namesOf,person,reasonDate as date,yesNo,type Option} from "./request-reason-fields";
 import {RequestReasonTabs} from "./request-reason-tabs";
 import css from "./employment-reasons.module.css";
 
-type Option={value:string;label:string};
 type Catalogs=LeaveReasonCatalog["catalogs"];
-const yesNo:Option[]=[{value:"yes",label:"Có"},{value:"no",label:"Không"}];
 const statuses:Option[]=[{value:"active",label:"Hoạt động"},{value:"archived",label:"Không hoạt động"}];
 const demands:Option[]=[{value:"no",label:"Không bắt buộc"},{value:"yes",label:"Bắt buộc"}];
 const probation:Option[]=[{value:"yes",label:"Được dùng"},{value:"no",label:"Chưa được dùng"}];
@@ -41,24 +37,11 @@ const labelOf=(options:Option[],value:string)=>options.find(option=>option.value
 const answer=(value:boolean)=>value?"yes":"no";
 const textOf=(value:string|number|null|undefined)=>value===null||value===undefined?"":String(Number(value));
 const numberOf=(value:string)=>value===""?null:Number(value);
-const date=new Intl.DateTimeFormat("vi-VN",{timeZone:"Asia/Ho_Chi_Minh",day:"2-digit",month:"2-digit",year:"numeric"});
 // A type created before signs existed shows its code until HR sets one.
 const symbolOf=(type:LeaveType)=>type.symbol??type.code.toUpperCase();
 
-function FieldLabel({text,required,hint}:{text:string;required?:boolean;hint?:string}){
- return <>{text}{required&&<> <b>*</b></>}{hint&&<FieldHint label={text} text={hint}/>}</>;
-}
-
-function Choice({label,required,hint,value,options,disabled,onChange}:{label:string;required?:boolean;hint?:string;value:string;options:Option[];disabled:boolean;onChange:(value:string)=>void}){
- return <FormField className={css.field} label={<FieldLabel text={label} required={required} hint={hint}/>}><FormSelect floating ariaLabel={label} menuLabel={label} placeholder={label} options={options} value={value} onValueChange={onChange} disabled={disabled}/></FormField>;
-}
-
 function Days({label,hint,value,min=0.01,max=366,step="any",placeholder="Ngày",disabled,onChange}:{label:string;hint?:string;value:string;min?:number;max?:number;step?:number|"any";placeholder?:string;disabled:boolean;onChange:(value:string)=>void}){
  return <FormField className={css.field} label={<FieldLabel text={label} hint={hint}/>}><FormInput type="number" min={min} max={max} step={step} aria-label={`${label} (ngày)`} placeholder={placeholder} value={value} disabled={disabled} onChange={event=>onChange(event.target.value)}/></FormField>;
-}
-
-function Targets({label,hint,placeholder,options,value,disabled,searchIcon,onChange}:{label:string;hint:string;placeholder:string;options:{id:string;name:string}[];value:string[];disabled:boolean;searchIcon?:boolean;onChange:(ids:string[])=>void}){
- return <div className={`${css.pickerField} ${value.length?css.selected:css.hinted}`}><span>{!!value.length&&label}<FieldHint label={label} text={hint}/></span><TemplatePicker label={label} placeholder={value.length?placeholder:label} searchIcon={searchIcon} multiple options={options.map(row=>({value:row.id,label:row.name}))} value={value} onChange={onChange} disabled={disabled}/></div>;
 }
 
 function LeaveReasonEditor({item,copy,catalogs,onClose,onSaved}:{item?:LeaveReason;copy?:LeaveReason;catalogs:Catalogs;onClose:()=>void;onSaved:()=>void}){
@@ -136,8 +119,6 @@ function LeaveReasonEditor({item,copy,catalogs,onClose,onSaved}:{item?:LeaveReas
  </ModalDialog>,document.body);
 }
 
-const namesOf=(ids:string[],rows:{id:string;name:string}[])=>ids.map(id=>rows.find(row=>row.id===id)?.name??"--").join(", ")||"--";
-const person=(name:string|null)=>name?<span className={css.creator} title={name}>{name.split(/\s+/).slice(-2).map(part=>part[0]).join("")}</span>:"--";
 const thresholdOf=(type:LeaveType)=>Number(type.annualUsedThreshold??0);
 const columns:[string,(type:LeaveReason,catalogs:Catalogs)=>ReactNode][]=[
  ["Trạng thái",type=><span className={type.status==="active"?css.active:css.inactive}>{labelOf(statuses,type.status)}</span>],

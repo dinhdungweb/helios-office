@@ -21,7 +21,7 @@ export async function overtimeReasonChoices(tx: Tx, employeeId: string) {
   const person = await tx.employee.findUnique({ where: { id: employeeId },
     select: { departmentId: true, positionId: true, userAccountId: true } });
   if (!person) return [];
-  const reasons = await tx.overtimeReason.findMany({ where: { active: true }, orderBy: { name: "asc" } });
+  const reasons = await tx.overtimeReason.findMany({ where: { active: true, archived: false }, orderBy: { name: "asc" } });
   return reasons.filter(reason =>
     (person.userAccountId && reason.accountIds.includes(person.userAccountId)) ||
     ((!reason.departmentIds.length || reason.departmentIds.includes(person.departmentId)) &&

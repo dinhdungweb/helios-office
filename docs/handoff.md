@@ -1,3 +1,7 @@
+## 17/12/2026 · LV-34 · Lý do làm thêm và yêu cầu chốt
+
+[Biên bản](test-reports/2026-12-17-lv34-overtime-reasons-rules.md). Có migration `20261217210000_lv34_overtime_reason_catalog`, chỉ thêm cột. Chưa cài đặt thì đơn hoạt động như trước. Chưa kiểm tra production. Việc tách ra: LV-38 (cài đặt chung còn lại của Đơn từ), LV-39 (quỹ nghỉ bù nhiều tháng, chờ dữ liệu Trial).
+
 ## 17/12/2026 · AT-68 · Ghi đè đại lượng nguồn trong công thức bảng công
 
 [Biên bản](test-reports/2026-12-17-at68-replace-source-fields.md). Không đổi schema, mẫu không ghi đè giữ nguyên số công. Chưa kiểm tra production. Năm nhãn cột từng đặt khác ở AT-65 đã đổi về y nguyên chữ 1Office theo yêu cầu người dùng.

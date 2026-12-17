@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, Put, UseGuards } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { Type } from "class-transformer";
-import { IsBoolean, IsInt, IsObject, IsOptional, IsString, Max, MaxLength, Min, ValidateNested } from "class-validator";
+import { IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, Max, MaxLength, Min, ValidateNested } from "class-validator";
 import { AuditService } from "../../common/audit/audit.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
@@ -9,6 +9,7 @@ import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { overtimePolicyKey, readOvertimePolicy } from "./overtime-compensation.service";
 import { overtimeLimitsKey, overtimePeriods, readOvertimeLimits, type OvertimeLimits } from "./overtime-limits";
+import { overtimePunchModes, overtimeRulesKey, readOvertimeRules, type OvertimePunchMode, type OvertimeRules } from "./overtime-rules";
 
 class OvertimeLimitsDto implements OvertimeLimits {
   @IsOptional() @IsInt() @Min(1) @Max(1440) day?: number;
@@ -17,11 +18,17 @@ class OvertimeLimitsDto implements OvertimeLimits {
   @IsOptional() @IsInt() @Min(1) @Max(527040) year?: number;
 }
 
+class OvertimeRulesDto implements OvertimeRules {
+  @IsIn(overtimePunchModes) punchMode!: OvertimePunchMode;
+  @IsBoolean() reasonRequired!: boolean;
+}
+
 class OvertimePolicyDto {
   @IsBoolean() enabled!: boolean;
   @IsOptional() @IsString() @MaxLength(100) leaveTypeId?: string;
   @IsOptional() @IsInt() @Min(1) @Max(1440) minutesPerDay?: number;
   @IsOptional() @IsObject() @ValidateNested() @Type(() => OvertimeLimitsDto) limits?: OvertimeLimitsDto;
+  @IsOptional() @IsObject() @ValidateNested() @Type(() => OvertimeRulesDto) rules?: OvertimeRulesDto;
 }
 
 @Controller("attendance-requests/overtime-policy")
@@ -31,8 +38,8 @@ export class OvertimePolicyController {
 
   @Get()
   async policy(@CurrentUser() user: AuthenticatedUser) {
-    const [policy, limits] = await Promise.all([readOvertimePolicy(this.prisma), readOvertimeLimits(this.prisma)]);
-    return { policy, limits, canManage: user.account?.adminRole === "system_admin" };
+    const [policy, limits, rules] = await Promise.all([readOvertimePolicy(this.prisma), readOvertimeLimits(this.prisma), readOvertimeRules(this.prisma)]);
+    return { policy, limits, rules, canManage: user.account?.adminRole === "system_admin" };
   }
 
   @Put()
@@ -69,7 +76,20 @@ export class OvertimePolicyController {
           action: "request.overtime_limits.update", entityType: "AdminSetting", entityId: overtimeLimitsKey, beforeValue: before, afterValue: limits
         } });
       }
+      if (dto.rules) {
+        const before = await readOvertimeRules(tx);
+        const rules: OvertimeRules = { punchMode: dto.rules.punchMode, reasonRequired: dto.rules.reasonRequired };
+        await tx.adminSetting.upsert({
+          where: { key: overtimeRulesKey },
+          create: { key: overtimeRulesKey, tier: "module", module: "attendance", category: "attendance", title: "Quy tắc đơn làm thêm", summary: "Yêu cầu chốt và bắt buộc chọn lý do", owner: "Quản trị hệ thống", status: "configured", controls: [], payload: rules },
+          update: { payload: rules }
+        });
+        await tx.auditLog.create({ data: {
+          ...this.audit.contextFields(), actorId: user.account?.employeeId ?? undefined, source: "manual",
+          action: "request.overtime_rules.update", entityType: "AdminSetting", entityId: overtimeRulesKey, beforeValue: before, afterValue: rules
+        } });
+      }
     });
-    return { policy, limits: await readOvertimeLimits(this.prisma), canManage: true };
+    return { policy, limits: await readOvertimeLimits(this.prisma), rules: await readOvertimeRules(this.prisma), canManage: true };
   }
 }

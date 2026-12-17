@@ -303,6 +303,9 @@ export type OvertimeRange = {
   rowReason?: string; attendanceLocation?: string; attendancePosition?: string; note?: string; date: string; fromTime: string; toTime: string; overnight: boolean; minutes: number; kind: "weekday" | "day_off" | "holiday"; kindLabel: string; shiftCode: string | null };
 export type OvertimeCompensationPolicy = { leaveTypeId: string; minutesPerDay: number };
 export type OvertimeLimits = Partial<Record<"day" | "week" | "month" | "year", number>>;
+export type OvertimePunchMode = "default_yes" | "default_no" | "always" | "never" | "by_reason";
+export type OvertimeRules = { punchMode: OvertimePunchMode; reasonRequired: boolean };
+export type OvertimeSettings = { policy: OvertimeCompensationPolicy | null; limits: OvertimeLimits; rules: OvertimeRules; canManage: boolean };
 export type CompensatoryCredit = OvertimeCompensationPolicy & { leaveTypeName: string; credits: Array<{ year: number; units: number }> };
 export type OvertimePayload = Omit<OvertimeRange, "kind"> & {
   kind: OvertimeRange["kind"] | "mixed";
@@ -328,7 +331,7 @@ export type ResignationPayload = { lastWorkingDate: string; noticeDays: number; 
 
 export type RequestOptions = {
   absenceReasons?:AbsenceChoice[];
-  overtimeReasons?: OvertimeReasonChoice[]; canCreateOvertimeReason?: boolean;
+  overtimeRules?: OvertimeRules; overtimeReasons?: OvertimeReasonChoice[]; canCreateOvertimeReason?: boolean;
   locations?: Array<{ id: string; name: string; type: "gps" | "wifi" }>;
   date: string;
   employed: boolean;
@@ -476,6 +479,9 @@ export type OvertimeReasonChoice = {
 };
 export type OvertimeReasonTargets = Record<"departments" | "positions" | "accounts", { id: string; name: string }[]>;
 export type ReasonDraft = Omit<OvertimeReasonChoice, "id"> & {
-  active: boolean; maximum?: number; period: "week" | "month";
+  active: boolean; maximum?: number | null; period: "week" | "month";
   departmentIds: string[]; positionIds: string[]; accountIds: string[]; description: string;
 };
+type ReasonOwner = { creatorName: string | null; updaterName: string | null; createdAt: string; updatedAt: string };
+export type OvertimeReason = ReasonDraft & ReasonOwner & { id: string; version: number };
+export type OvertimeReasonCatalog = { items: OvertimeReason[]; catalogs: OvertimeReasonTargets };

@@ -93,15 +93,15 @@ function ReasonDialog({ initial, close, created }: {
   </ModalDialog>, document.body);
 }
 
-export function OvertimeReasonField({ value, previous, choices, allowCreate, change, refresh }: {
-  value?: string; previous?: string; choices: OvertimeReasonChoice[]; allowCreate?: boolean;
+export function OvertimeReasonField({ value, previous, choices, allowCreate, required, change, refresh }: {
+  value?: string; previous?: string; choices: OvertimeReasonChoice[]; allowCreate?: boolean; required?: boolean;
   change: (choice?: OvertimeReasonChoice) => void; refresh: () => void;
 }) {
   const [creating, setCreating] = useState<string>();
   const options = choices.map(item => ({ value: item.id, label: item.name }));
   if (previous && !choices.some(item => item.id === value)) options.push({ value: value || "legacy", label: previous });
   return <div className="leave-field request-outline-field">
-    <span>Lý do</span>
+    <span>Lý do{required && <> <strong>*</strong></>}</span>
     <FormSelect ariaLabel="Lý do" menuLabel="Lý do" placeholder="Chọn lý do" floating creatable registeredOnly
       value={value ?? (previous ? "legacy" : "")} options={[{ value: "", label: "Chọn lý do" }, ...options]}
       onValueChange={id => { if (id !== "legacy") change(choices.find(item => item.id === id)); }}

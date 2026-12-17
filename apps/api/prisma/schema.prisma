@@ -1692,6 +1692,10 @@ model OvertimeReason {
   breaks Json
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  version Int @default(1)
+  archived Boolean @default(false)
+  createdById String?
+  updatedById String?
 }
 
 model Request {

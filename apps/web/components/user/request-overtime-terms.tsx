@@ -8,7 +8,7 @@ import { RequestSelectField } from "./request-fields";
 
 type Terms = { compensationMode: "work" | "leave"; attendanceCloseRequested: boolean };
 
-export function RequestOvertimeTerms({ value, onChange, requirePunches = false, inline = false, closeLabel = "Chốt" }: { value: Terms; onChange: (value: Terms) => void; inline?: boolean; requirePunches?: boolean; closeLabel?: string }) {
+export function RequestOvertimeTerms({ value, onChange, fixedPunches = false, inline = false, closeLabel = "Chốt" }: { value: Terms; onChange: (value: Terms) => void; inline?: boolean; fixedPunches?: boolean; closeLabel?: string }) {
   const [settings, setSettings] = useState<{ policy: OvertimeCompensationPolicy | null; canManage: boolean }>();
   const [error, setError] = useState("");
   useEffect(() => {
@@ -29,7 +29,7 @@ export function RequestOvertimeTerms({ value, onChange, requirePunches = false, 
         <RequestSelectField label="Kiểu" required={inline} value={value.compensationMode} options={modes} placeholder="Chọn cách tính" outlined onValueChange={(mode) =>
           onChange({ ...value, compensationMode: mode === "leave" ? "leave" : "work" })
         } />
-        <RequestSelectField label={closeLabel} disabled={requirePunches} value={value.attendanceCloseRequested ? "yes" : "no"} placeholder="Chọn yêu cầu chốt" outlined
+        <RequestSelectField label={closeLabel} disabled={fixedPunches} value={value.attendanceCloseRequested ? "yes" : "no"} placeholder="Chọn yêu cầu chốt" outlined
           options={[{ value: "no", label: "Không" }, { value: "yes", label: "Có" }]}
           onValueChange={(next) => onChange({ ...value, attendanceCloseRequested: next === "yes" })}
         />

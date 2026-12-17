@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
 import { getRequestParticipants } from "@/lib/request-api";
-import type { OvertimeReasonTargets, ReasonDraft, OvertimeCompensationPolicy, OvertimeLimits, RequestCloudFile, RequestFormField, RequestList, RequestRelatedItem, ShiftExchangeOptions } from "@/lib/request-format";
+import type { OvertimeReasonCatalog, OvertimeReasonTargets, OvertimeRules, OvertimeSettings, ReasonDraft, OvertimeCompensationPolicy, OvertimeLimits, RequestCloudFile, RequestFormField, RequestList, RequestRelatedItem, ShiftExchangeOptions } from "@/lib/request-format";
 import type { Delegation, DelegationPerson, LeavePreview, LeaveRange, LeaveReason, LeaveReasonCatalog, LeaveType, RequestCreationResult, RequestCreationTarget, RequestDetail, RequestOptions, WorkRegimeReason } from "@/lib/request-format";
 
 // Server actions of the "Đơn từ" module. Every result carries the API's own reason when it refuses.
@@ -128,12 +128,12 @@ export async function shiftExchangeOptionsAction(date: string, employeeId: strin
 }
 
 export async function overtimePolicyAction() {
-  return call<{ policy: OvertimeCompensationPolicy | null; limits: OvertimeLimits; canManage: boolean }>("/attendance-requests/overtime-policy", "GET");
+  return call<OvertimeSettings>("/attendance-requests/overtime-policy", "GET");
 }
 
-export async function saveOvertimePolicyAction(policy: OvertimeCompensationPolicy | null, limits: OvertimeLimits) {
-  return call<{ policy: OvertimeCompensationPolicy | null; limits: OvertimeLimits; canManage: boolean }>("/attendance-requests/overtime-policy", "PUT", {
-    enabled: Boolean(policy), ...policy, limits
+export async function saveOvertimePolicyAction(policy: OvertimeCompensationPolicy | null, limits: OvertimeLimits, rules: OvertimeRules) {
+  return call<OvertimeSettings>("/attendance-requests/overtime-policy", "PUT", {
+    enabled: Boolean(policy), ...policy, limits, rules
   });
 }
 
@@ -290,4 +290,19 @@ export async function deleteAbsenceReasonAction(id:string,version:number){
 export async function getAbsenceHistoryAction(id:string,query:import("./employment-reason-actions").EmploymentReasonHistoryQuery){
   const params=new URLSearchParams(Object.entries(query).filter(([,value])=>value!==undefined).map(([key,value])=>[key,String(value)]));
   return call<import("./employment-reason-actions").EmploymentReasonHistory>(absencePath+"/"+encodeURIComponent(id)+"/history?"+params,"GET");
+}
+
+const overtimeReasonPath = "/attendance-requests/overtime-reasons";
+export async function getOvertimeReasonCatalogAction() {
+  return call<OvertimeReasonCatalog>(overtimeReasonPath, "GET");
+}
+export async function updateOvertimeReasonAction(id: string, version: number, dto: ReasonDraft) {
+  return call<{ id: string }>(`${overtimeReasonPath}/${encodeURIComponent(id)}`, "PATCH", { ...dto, version });
+}
+export async function deleteOvertimeReasonAction(id: string, version: number) {
+  return call<{ id: string }>(`${overtimeReasonPath}/${encodeURIComponent(id)}`, "DELETE", { version });
+}
+export async function getOvertimeReasonHistoryAction(id: string, query: import("./employment-reason-actions").EmploymentReasonHistoryQuery) {
+  const params = new URLSearchParams(Object.entries(query).filter(([, value]) => value !== undefined).map(([key, value]) => [key, String(value)]));
+  return call<import("./employment-reason-actions").EmploymentReasonHistory>(`${overtimeReasonPath}/${encodeURIComponent(id)}/history?${params}`, "GET");
 }

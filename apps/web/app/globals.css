@@ -22177,6 +22177,7 @@ small {
   width: min(520px, calc(100vw - 32px));
 }
 
+.system-settings-form .form-menu-floating,
 .account-dialog .form-menu-floating,
 .personnel-create-field .form-menu-floating,
 .leave-create-form .form-menu-floating,

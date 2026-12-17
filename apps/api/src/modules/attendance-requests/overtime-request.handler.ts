@@ -1,4 +1,5 @@
 import { assertReasonLimits, overtimeReasonChoices, reasonWindows, type ReasonBreak } from "./overtime-reasons";
+import { defaultOvertimeRules, needsOvertimeReason, overtimePunchesRequired, readOvertimeRules } from "./overtime-rules";
 import { overtimeLocations, selectedOvertimeLocations } from "./overtime-locations";
 import { BadRequestException, Injectable, OnModuleInit } from "@nestjs/common";
 import type { Request } from "@prisma/client";
@@ -113,7 +114,8 @@ export class OvertimeRequestHandler implements RequestTypeHandler<OvertimePayloa
     this.registry.register(this);
   }
 
-  async prepare(raw: unknown, context: HandlerContext & { requestId?: string }, checkLimits = true): Promise<{ payload: OvertimePayload; summary: RequestSummary }> {
+  // A shift extension reuses the range checks, but the overtime limits and rules are not its own.
+  async prepare(raw: unknown, context: HandlerContext & { requestId?: string }, isOvertimeRequest = true): Promise<{ payload: OvertimePayload; summary: RequestSummary }> {
     const message = "Thông tin đơn làm thêm chưa hợp lệ: cần ngày (YYYY-MM-DD), giờ bắt đầu và kết thúc (HH:mm).";
     const dto = raw && typeof raw === "object" && "ranges" in raw && raw.ranges !== undefined
       ? await parsePayload(OvertimeRangesDto, raw, message)
@@ -125,6 +127,10 @@ export class OvertimeRequestHandler implements RequestTypeHandler<OvertimePayloa
     const locationDates = dates.filter(date => ranges.some(row => row.date === date && (row.gpsLocationIds?.length || row.wifiLocationIds?.length)));
     const places = new Map(await Promise.all(locationDates.map(async date =>
       [date, await overtimeLocations(tx, requesterId, days.get(date)!)] as const)));
+    const rules = isOvertimeRequest ? await readOvertimeRules(tx) : defaultOvertimeRules;
+    if (needsOvertimeReason(rules) && ranges.some(row => !row.reasonId)) {
+      throw new BadRequestException("Hãy chọn lý do cho từng khoảng thời gian làm thêm.");
+    }
     const reasons = ranges.some(row => row.reasonId) ? await overtimeReasonChoices(tx, requesterId) : [];
     await assertReasonLimits(tx, requesterId, ranges, reasons, context.requestId);
     const normalized = ranges.map((range, index): OvertimeRange => {
@@ -148,7 +154,7 @@ export class OvertimeRequestHandler implements RequestTypeHandler<OvertimePayloa
       }
       return {
         compensationMode: range.compensationMode ?? dto.compensationMode ?? "work",
-        attendanceCloseRequested: reason?.requiredPunches || (range.attendanceCloseRequested ?? dto.attendanceCloseRequested ?? false),
+        attendanceCloseRequested: overtimePunchesRequired(rules.punchMode, reason, range.attendanceCloseRequested ?? dto.attendanceCloseRequested),
         ...(reason ? { reasonId: reason.id, rowReason: reason.name, breaks: reason.breaks as ReasonBreak[], workWindows } : range.rowReason?.trim() ? { rowReason: range.rowReason.trim() } : {}),
         // Keep legacy text for old clients. New selections always resolve names on the server.
         ...(range.gpsLocationIds === undefined && range.attendanceLocation?.trim() ? { attendanceLocation: range.attendanceLocation.trim() } : {}),
@@ -172,7 +178,7 @@ export class OvertimeRequestHandler implements RequestTypeHandler<OvertimePayloa
       if (conflict) throw new BadRequestException(`Ngày ${conflict.date} từ ${conflict.fromTime} đến ${conflict.toTime} đã có đơn làm thêm ${other.code}.`);
     }
     await assertPeriodsOpen(tx, dates, "đơn làm thêm");
-    if (checkLimits) await assertOvertimeLimits(tx, requesterId, normalized, context.requestId);
+    if (isOvertimeRequest) await assertOvertimeLimits(tx, requesterId, normalized, context.requestId);
 
     const first = normalized[0];
     const kind = normalized.every((range) => range.kind === first.kind) ? first.kind : "mixed";

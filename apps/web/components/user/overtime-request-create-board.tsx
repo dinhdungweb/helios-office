@@ -33,7 +33,8 @@ function spanMinutes(fromTime: string, toTime: string, breaks: { fromTime: strin
 }
 
 type OvertimeRow = Terms & { reasonId?: string; breaks?: { fromTime: string; toTime: string }[]; gpsLocationIds?: string[]; wifiLocationIds?: string[]; key: number; date: string; fromTime: string; toTime: string; rowReason?: string; attendanceLocation?: string; attendancePosition?: string; note?: string };
-type Terms = { compensationMode: "work" | "leave"; attendanceCloseRequested: boolean };
+// An undefined "Chốt" was not touched: the company rule decides it.
+type Terms = { compensationMode: "work" | "leave"; attendanceCloseRequested?: boolean };
 
 function OvertimeRangeFields({ row, index, remove, update, terms, onTermsChange, revision, refresh }: {
   revision: number; refresh: () => void;
@@ -46,6 +47,9 @@ function OvertimeRangeFields({ row, index, remove, update, terms, onTermsChange,
 }) {
   const { options, error } = useDayOptions(row.date, false, revision);
   const reason = options?.overtimeReasons?.find(item => item.id === row.reasonId);
+  const punchMode = options?.overtimeRules?.punchMode ?? "default_no";
+  const fixedPunches = punchMode === "always" ? true : punchMode === "never" ? false : punchMode === "by_reason" ? reason?.requiredPunches ?? false : undefined;
+  const punches = fixedPunches ?? (reason?.requiredPunches || (terms.attendanceCloseRequested ?? punchMode === "default_yes"));
   const locationField = (kind: "gps" | "wifi", label: string) => {
     const gps = kind === "gps";
     const value = (gps ? row.gpsLocationIds : row.wifiLocationIds) ?? [];
@@ -77,10 +81,11 @@ function OvertimeRangeFields({ row, index, remove, update, terms, onTermsChange,
           <input value={options?.shift ? shiftLabel(options.shift) : options ? "Không có ca" : ""} readOnly />
         </label>
         <OvertimeReasonField value={row.reasonId} previous={row.rowReason} choices={options?.overtimeReasons ?? []}
-          refresh={refresh} allowCreate={options?.canCreateOvertimeReason}
+          required={options?.overtimeRules?.reasonRequired || punchMode === "by_reason"} refresh={refresh} allowCreate={options?.canCreateOvertimeReason}
           change={item => update({ reasonId: item?.id, rowReason: item?.name, breaks: item?.breaks,
-            attendanceCloseRequested: item?.requiredPunches ?? false })} />
-        <RequestOvertimeTerms value={terms} onChange={onTermsChange} inline requirePunches={reason?.requiredPunches} />
+            attendanceCloseRequested: item?.requiredPunches || undefined })} />
+        <RequestOvertimeTerms value={{ compensationMode: terms.compensationMode, attendanceCloseRequested: punches }} inline fixedPunches={fixedPunches !== undefined || reason?.requiredPunches}
+          onChange={next => onTermsChange({ ...next, attendanceCloseRequested: next.attendanceCloseRequested === punches ? terms.attendanceCloseRequested : next.attendanceCloseRequested })} />
         {locationField("gps", "Địa điểm chấm công")}
         {locationField("wifi", "Vị trí chấm công")}
         <label className="leave-field"><span>Ghi chú</span><input value={row.note ?? ""} maxLength={1000} onChange={(event) => update({note: event.target.value})} /></label>
@@ -101,7 +106,7 @@ export function OvertimeRequestCreateBoard({ request, loadError }: { request?: R
     ? initial.ranges.map((range, key) => ({ key, ...range,compensationMode:range.compensationMode??(initial.compensatory?"leave":"work"),attendanceCloseRequested:range.attendanceCloseRequested??initial.attendanceCloseRequested??false }))
     : [{ key: 0, gpsLocationIds: initial?.gpsLocationIds, wifiLocationIds: initial?.wifiLocationIds,
         attendanceLocation: initial?.attendanceLocation, attendancePosition: initial?.attendancePosition,
-        reasonId: initial?.reasonId, breaks: initial?.breaks, rowReason: initial?.rowReason, note: initial?.note, date: initial?.date ?? today(), fromTime: initial?.fromTime ?? "", toTime: initial?.toTime ?? "",compensationMode:initial?.compensatory?"leave":"work",attendanceCloseRequested:initial?.attendanceCloseRequested??false }]);
+        reasonId: initial?.reasonId, breaks: initial?.breaks, rowReason: initial?.rowReason, note: initial?.note, date: initial?.date ?? today(), fromTime: initial?.fromTime ?? "", toTime: initial?.toTime ?? "",compensationMode:initial?.compensatory?"leave":"work",attendanceCloseRequested:initial?.attendanceCloseRequested }]);
   const [reason, setReason] = useState(initial?.reason ?? "");
   const [revision, setRevision] = useState(0);
   const { save, saving, error, setError, attachments } = useRequestSave("overtime", request, loadError);
@@ -149,7 +154,7 @@ export function OvertimeRequestCreateBoard({ request, loadError }: { request?: R
             disabled={rows.length >= 10}
             onClick={() => setRows((current) => {
               const last = current[current.length - 1];
-              return [...current, { key: Math.max(...current.map((item) => item.key)) + 1, date: last.date, fromTime: "", toTime: "",compensationMode:"work",attendanceCloseRequested:false }];
+              return [...current, { key: Math.max(...current.map((item) => item.key)) + 1, date: last.date, fromTime: "", toTime: "",compensationMode:"work" }];
             })}
           >
             <Plus size={18} weight="duotone" aria-hidden="true" />

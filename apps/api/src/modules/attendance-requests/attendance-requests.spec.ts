@@ -36,7 +36,9 @@ function fakeDb() {
     rawLogs: [] as Row[],
     days: [] as Row[],
     employees: [{ id: "staff", departmentId: "team", startDate: new Date("2023-01-02T00:00:00Z"), endDate: null as Date | null, department: { defaultShiftId: null } }] as Row[],
-    approvalAssignees: [] as Row[]
+    approvalAssignees: [] as Row[],
+    overtimeRules: null as Row | null,
+    overtimeReasons: [] as Row[]
   };
   const pick = (row: Row | undefined, select?: Row) => (row && select ? Object.fromEntries(Object.keys(select).map((key) => [key, row[key]])) : row ?? null);
   const findAssignment = (where: Row) => db.assignments.find((row) => row.employeeId === where.employeeId_date.employeeId && iso(row.date) === iso(where.employeeId_date.date));
@@ -86,8 +88,9 @@ function fakeDb() {
       findMany: async ({ where }: Row) => db.shifts.filter((row) => where.id.in.includes(row.id) && row.status === where.status)
     },
     adminSetting: { findUnique: async ({ where }: Row) => ({ payload: where.key === "requests.overtime_compensation"
-      ? { leaveTypeId: "bank", minutesPerDay: 480 }
+      ? { leaveTypeId: "bank", minutesPerDay: 480 } : where.key === "requests.overtime_rules" ? db.overtimeRules
       : [{ code: "policy", label: "Chế độ thử", late: 15, early: 30, total: 45 }] }) },
+    overtimeReason: { findMany: async () => db.overtimeReasons },
     leaveType: { findUnique: async () => ({ name: "Nghỉ bù thử", deductsBalance: true, status: "active" }) },
     approvalAssignee: { count: async ({ where }: Row) => db.approvalAssignees.filter((row) =>
       row.employeeId === where.employeeId && row.status === where.status && row.onBehalfOfId === where.onBehalfOfId &&
@@ -195,6 +198,23 @@ describe("Shift exchanges and compensatory overtime", () => {
 });
 
 describe("LV-34 final overtime recording",()=>{
+ it("applies the company punch rule and asks for a reason on every row",async()=>{
+  const {handlers,context,db}=setup();
+  const row={date:SAT,fromTime:"08:00",toTime:"10:00"};
+  const punches=async(extra:Row={})=>(await handlers.overtime.prepare({...row,...extra},context)).payload.attendanceCloseRequested;
+  expect(await punches()).toBe(false);
+  db.overtimeRules={punchMode:"default_yes"};
+  expect([await punches(),await punches({attendanceCloseRequested:false})]).toEqual([true,false]);
+  db.overtimeRules={punchMode:"always"};
+  expect(await punches({attendanceCloseRequested:false})).toBe(true);
+  db.overtimeRules={punchMode:"by_reason"};
+  db.overtimeReasons=[{id:"why",name:"Giao hàng",active:true,requiredPunches:true,departmentIds:[],positionIds:[],accountIds:[],breaks:[]}];
+  await rejects(handlers.overtime.prepare(row,context),"chọn lý do cho từng khoảng");
+  await rejects(handlers.overtime.prepare({ranges:[{...row,reasonId:"why"},{...row,fromTime:"10:00",toTime:"11:00",rowReason:"Tự ghi"}]},context),"chọn lý do cho từng khoảng");
+  expect(await punches({reasonId:"why",attendanceCloseRequested:false})).toBe(true);
+  // A shift extension goes through the same checks but is not an overtime request.
+  expect((await handlers.shiftExtension.prepare({entries:[{date:SAT,shiftId:"hc"}],reason:"Kiểm kê"},context)).payload.attendanceCloseRequested).toBe(false);
+ });
  it("saves initial mode and punch requirements independently for each row",async()=>{
   const {handlers,context,db,asRequest,ledger}=setup();
   db.rawLogs.push({employeeId:"staff",punchTime:new Date(`${SAT}T08:00:00+07:00`),direction:"in"},{employeeId:"staff",punchTime:new Date(`${SAT}T10:00:00+07:00`),direction:"out"});

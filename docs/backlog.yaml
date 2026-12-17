@@ -1440,11 +1440,11 @@ modules:
       - id: LV-34
         title: Làm thêm tính nghỉ bù và yêu cầu chốt theo cấu hình
         phase: 9
-        status: partial
+        status: done
         depends: [LV-18, LV-28]
-        api: ["GET /attendance-requests/overtime-policy", "PUT /attendance-requests/overtime-policy", "GET /attendance-requests/overtime-allowance", "GET /attendance-requests/overtime-reasons/targets", "POST /attendance-requests/overtime-reasons"]
-        ui: /user/requests/settings/overtime-policy
-        note: "12/12 Đã thêm danh mục lý do có giới hạn, phạm vi, yêu cầu chốt, giờ nghỉ, GPS/Wifi nhiều lựa chọn. Đã thử API và DB QA, chờ nghiệm thu Chrome. 12/12 Chốt=Có đã đo Trial542: thiếu chốt NBtrống; chốt18:30–19:30 trong đơn18–20 cho NB1/CAL1 hoặc paid1 theo duyệt cuối. Đã khôi phục542/552. API QA đã sửa nguồn actual và quỹ theo định mức lưu trên đơn; concurrency tính lại/mất chốt/sửa giờ/chốt-mởchốt mẫu/hủy đua không hồi sinh đạt, audit delta. 1546unit189/115E2E18/types-buildAPI đạt. Quỹ Trial543 còn chưa có case dương dù cấu hình bật/tỷ lệ1; không đóng nghiệp vụ từ số0. Còn phân bổ quỹ đa tháng/độ chính xác và chốt không phân loại qua ngày; Safari UI cuối chưa nghiệm thu. 12/12 đối chiếu AT-27: Trial đơn QA542 cho người duyệt cuối đổi Tính công/Nghỉ bù từng dòng; thử18–20 cho NB2h/CAL2h hoặc paid2h theo lựa chọn cuối. Đã hoàn duyệt và khôi phục mẫu552100%baseline. Đang bổ sung quyết định từng dòng, nguồn NB từ đơn tách khỏi quỹ NB của ca để không cộng đôi khi tính lại. Cần kiểm chứng đầy đủ Chốt theo chấm vào/ra trước khi đóng lại. Nền hiện có: quỹ/tỷ lệ quy đổi, thu hồi qua sổ cái, giới hạn ngày/tuần/tháng/năm và kiểm tra lại khi gửi. Chốt kỳ vẫn theo phân quyền bảng công."
+        api: ["GET /attendance-requests/overtime-policy", "PUT /attendance-requests/overtime-policy", "GET /attendance-requests/overtime-allowance", "GET /attendance-requests/overtime-reasons/targets", "POST /attendance-requests/overtime-reasons", "GET /attendance-requests/overtime-reasons", "GET /attendance-requests/overtime-reasons/:id/history", "PATCH /attendance-requests/overtime-reasons/:id", "DELETE /attendance-requests/overtime-reasons/:id"]
+        ui: ["/user/requests/settings/overtime-policy", "/user/requests/settings/overtime-reasons"]
+        note: "17/12 đã có danh mục Lý do làm thêm (giới hạn, phạm vi, yêu cầu chốt, thời gian nghỉ), 5 kiểu Đơn làm thêm yêu cầu chốt, Bắt buộc chọn lý do, trang Cài đặt chung theo khung Trial. Nghỉ bù theo từng dòng, người duyệt cuối đổi được, quỹ cộng và thu hồi qua sổ cái, giờ theo lần chấm thực tế khi yêu cầu chốt. Phần chưa đo được trên Trial tách sang LV-39, cài đặt chung khác sang LV-38. Xem docs/test-reports/2026-12-17-lv34-overtime-reasons-rules.md."
       - id: LV-35
         title: Kê phụ phí công tác theo hạng mục
         phase: 9
@@ -1467,6 +1467,18 @@ modules:
         status: done
         depends: [LV-36]
         note: "17/12 đủ các trường của Trial: Được tạo trước, Tối đa theo tuần, tháng, quý, năm, Phòng ban, Vị trí, Người áp dụng, Dùng hết phép năm trước và ngưỡng bỏ qua, Mô tả, Người tạo, Người cập nhật. Quy tắc được kiểm tra khi tạo đơn và khi gửi duyệt. Bắt buộc đính kèm file nay chặn gửi đơn. Form tạo đơn chỉ hiện lý do áp dụng cho người xin nghỉ. Không xóa được lý do có sẵn. Trường Áp dụng cho (giới tính) vẫn chỉ để hiển thị. Xem docs/test-reports/2026-12-17-lv37-leave-type-rules.md."
+      - id: LV-38
+        title: Các cài đặt chung còn lại của Đơn từ như 1Office
+        phase: 9
+        status: todo
+        depends: [LV-34]
+        note: "17/12 đo trên Trial, trang Cài đặt chung của Đơn từ. Từng loại đơn có: bật tắt sử dụng đơn, số ngày tối thiểu và tối đa được làm đơn, bắt buộc mô tả, chặn tạo đơn khi nghỉ dài hạn. Riêng đơn làm thêm còn: hạn mức theo phòng ban, tách Giờ/ngày thường và Giờ/ngày nghỉ tuần, cộng dồn giờ tăng ca vào giới hạn."
+      - id: LV-39
+        title: Đối chiếu quỹ nghỉ bù nhiều tháng và chốt qua ngày với 1Office
+        phase: 9
+        status: todo
+        depends: [LV-34]
+        note: "Tách từ LV-34. Trial chưa có trường hợp quỹ nghỉ bù dương để so cách phân bổ nhiều tháng, độ làm tròn và chốt không phân loại vào ra qua ngày. Helios đang làm tròn xuống 0,01 ngày theo năm."
 
   # ---------------------------------------------------------------------------
   - code: AP
