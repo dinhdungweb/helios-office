@@ -69,14 +69,55 @@ it("exports editable shift, day and month formulas with their evaluated values a
   ]);
   const values = (sheet: string, row: number) => book.getWorksheet(sheet)!.getRow(row).values;
   expect(values("SHIFTS", 2)).toContainEqual({
-    formula: expect.stringMatching(/^IF\([A-Z]+2>=6,1,0\)$/),
+    formula: "IF(SHIFTS!WORKHOUR>=6,1,0)",
     result: 1,
   });
-  expect(values("DATES", 2)).toContainEqual({ formula: "SUMIFS(SHIFTS!QA_GIO,SHIFTS!DATE,A2)", result: 1 });
+  expect(values("DATES", 2)).toContainEqual({ formula: "SUMIFS(SHIFTS!QA_GIO,SHIFTS!DATE,DATES!DATE)", result: 1 });
   const month = book.getWorksheet("MONTH")!.getColumn(2).values;
   expect(month).toContainEqual({ formula: "SUM(DATES!QA_NGAY)", result: 1 });
   expect(month).toContain("=2+2");
   expect(values("CHECKINOUTS", 2)).toContain("08:16:02");
+});
+it("names fields of the current row and keeps one cell where a function reads ranges", async () => {
+  const cases: Record<string, [string, RegExp | string]> = {
+    QA_CONG: ["CAL_WORKDAY-CAL_WORKDAY_LATE", "DATES!CAL_WORKDAY-DATES!CAL_WORKDAY_LATE"],
+    QA_NEU: ["IF(WORKHOUR>2,WORKHOUR,0)", "IF(DATES!WORKHOUR>2,DATES!WORKHOUR,0)"],
+    QA_VA: ["IF(AND(WORKHOUR>2,WEEKDAY=3),1,0)", "IF(AND(DATES!WORKHOUR>2,DATES!WEEKDAY=3),1,0)"],
+    QA_LON: ["MAX(WORKHOUR,2)", /^MAX\([A-Z]+LINE,2\)$/],
+    QA_LONG: ["SUM(IF(WORKHOUR>2,WORKHOUR,0),1)", /^SUM\(IF\(DATES!WORKHOUR>2,[A-Z]+LINE,0\),1\)$/],
+    QA_DAU: ["MAX(+WORKHOUR,-WORKHOUR)", /^MAX\(\+[A-Z]+LINE,-DATES!WORKHOUR\)$/],
+    QA_MOT: ['COUNTIF(WORKHOUR,">2")', /^COUNTIF\([A-Z]+LINE,">2"\)$/],
+    QA_CA: ["SUMIFS(SHIFTS!WORKHOUR,SHIFTS!DATE,DATE)", "SUMIFS(SHIFTS!WORKHOUR,SHIFTS!DATE,DATES!DATE)"],
+  };
+  const formulas = compileTemplateFormulas([
+    ...Object.entries(cases).map(([key, [expression]]) => column("DATES", key, expression)),
+    column("MONTH", "QA_THANG", "SUM(DATES!QA_LON)"),
+    column("MONTH", "QA_GAP", "MAX(QA_THANG,1)"),
+  ]);
+  const days = ["2026-12-01", "2026-12-02"];
+  const entries = days.map((date, i) => ({
+    date,
+    source: {
+      shiftId: "s" + i, workedMinutes: 240 * (i + 1), workUnits: 1, paidLeaveUnits: 0, lateMinutes: 0,
+      earlyMinutes: 0, status: "ok", overtimeMinutes: 0, flags: [], policySnapshot: null,
+    },
+  }));
+  let save!: ReturnType<typeof calculationWorkbook>;
+  evaluateTemplateFormulas(formulas, entries, days, undefined, {}, undefined, (trace) => {
+    save = calculationWorkbook(trace);
+  });
+  const book = new Workbook();
+  await book.xlsx.load(Uint8Array.from(await save()).buffer);
+  const sheet = book.getWorksheet("DATES")!;
+  const headers = sheet.getRow(1).values as string[];
+  for (const [key, [, expected]] of Object.entries(cases))
+    for (const line of [2, 3]) {
+      const { formula } = sheet.getRow(line).getCell(headers.indexOf(key));
+      if (typeof expected === "string") expect(formula).toBe(expected);
+      else expect(formula).toMatch(new RegExp(expected.source.replace("LINE", String(line))));
+    }
+  const month = book.getWorksheet("MONTH")!.getColumn(2).values;
+  expect(month).toContainEqual(expect.objectContaining({ formula: "MAX(MONTH!QA_THANG,1)" }));
 });
 it("transliterates names without allowing path or header controls", () => {
   expect(calculationFilename("QA_001", "Đỗ Ánh")).toBe("[QA_001]Do-Anh.xlsx");

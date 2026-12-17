@@ -1,3 +1,7 @@
+## 17/12/2026 · AT-62 · File tính công dùng tên trong công thức
+
+[Biên bản](test-reports/2026-12-17-at62-calculation-names.md). Công thức cùng sheet ghi `SHEET!TÊN` như 1Office. Không đổi schema, API và quyền. Việc tiếp theo về file tính công: AT-63 đến AT-67.
+
 ## 17/12/2026 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39 · Nhập từng dòng và xuất báo cáo
 
 [Biên bản Chrome và Excel](test-reports/2026-12-17-at32-39-mixed-imports.md). Đã đối chiếu lô Trial 3998–4002. Phép QA 13165 đã trả về tồn 1, phép năm 0. Sửa chi tiết và file lỗi máy, nhập phép hỗn hợp, thông báo bốn form, tên 10 file và định dạng giờ theo phòng. Không thay schema. Tách biệt dữ liệu QA và kiểm tra quyền ở service. Kiểm thử trên bản sạch 2012 API, 119 e2e, 111 web, 25 deploy, lint 87 cảnh báo không lỗi, typecheck, audit strict, build và webpack đạt. Trước phát hành Chrome HELIOSOFFICIAL đọc đủ 33/33 trang. Giữ partial với phạm vi còn mở ghi trong biên bản. Xác minh SHA và kiểm tra lại 33 trang khi VPS chuyển bản.

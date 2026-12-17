@@ -1083,6 +1083,54 @@ modules:
         status: done
         note: "15/12 lịch sử công chuẩn và hình thức từ hồ sơ, hợp đồng và phụ lục hiệu lực, giữ ưu tiên quy tắc riêng, hỗ trợ lương vị trí và loại ca. Trial 553 A–B–A một ngày thay thế vẫn một dòng. Trial 583 và QA khớp hai đoạn 12 và 38 giờ, cùng tổng kỳ 50 giờ và 6,25 công. QA đổi thêm công chuẩn tách ba đoạn. Xem docs/test-reports/2026-12-15-at60-at61.md và thử 567, 568."
         depends: [AT-41]
+      - id: AT-62
+        title: File tính công - công thức tham chiếu bằng tên thay cho địa chỉ ô
+        phase: 9
+        api: ["GET /attendance-templates/calculation-file"]
+        ui: /user/attendance/timesheet
+        status: done
+        note: "17/12 công thức cùng sheet ghi SHEET!TÊN như file 1Office, ví dụ DATES!CAL_WORKDAY - DATES!CAL_WORKDAY_LATE. Chỉ giữ địa chỉ ô khi tên đứng trực tiếp trong đối số nhận vùng (SUM, MAX, vùng điều kiện của COUNTIF...), vì tên sẽ đọc cả cột và sai số. Xem docs/test-reports/2026-12-17-at62-calculation-names.md."
+        depends: [AT-18]
+      - id: AT-63
+        title: File tính công - cột 1Office có công thức, Helios đang xuất số
+        phase: 9
+        api: ["GET /attendance-templates/calculation-file"]
+        ui: /user/attendance/timesheet
+        status: todo
+        note: "DATES: CAL_WORKDAY_MISSION, CAL_WORKHOUR_MISSION, CAL_WORKMINUTE_MISSION. MONTH: DEPARTMENT_DEEP0..6 = DEPART_DEEP0..6. SHIFTS: REAL_WORKMINUTE = WORKMINUTE. Công thức DATES!LEAVE_TYPE_* của 1Office có thêm điều kiện SHIFTS!IS_MAIN,1, Helios chưa có. Các cột phạt ở SHIFTS không thuộc mục này, trên 1Office đó là công thức riêng của mẫu."
+        depends: [AT-18]
+      - id: AT-64
+        title: File tính công - thứ tự cột, cột thiếu và tên cột địa điểm
+        phase: 9
+        api: ["GET /attendance-templates/calculation-file"]
+        ui: /user/attendance/timesheet
+        status: todo
+        note: "DATES và SHIFTS: cột riêng của Helios (WORKMINUTE, PAID_LEAVE_UNITS, STATUS...) đang đứng trước cột loại nghỉ, cần đưa xuống cuối. MONTH: thiếu MONTH, YEAR, WORK_PLACE_ID, và thứ tự lương, phụ cấp, loại nghỉ chưa theo 1Office. Cột địa điểm dùng tên GPS_<uuid>, cần mã ngắn ổn định và vẫn đọc được công thức cũ."
+        depends: [AT-18]
+      - id: AT-65
+        title: File tính công - nhãn cột theo chữ của 1Office
+        phase: 9
+        api: ["GET /attendance-templates/calculation-file"]
+        ui: /user/attendance/timesheet
+        status: todo
+        note: "Nhãn DATES, SHIFTS, MONTH còn khác chữ (Số phút đi muộn / Phút đi muộn, chốt đến / check in, hậu tố 1/0). Nhãn loại nghỉ ở MONTH của 1Office là [MÃ] Tên. Cần đối chiếu từ điển trên Trial vì nhãn dùng chung với màn hình công thức. Giữ nhãn đúng ở chỗ file 1Office ghi sai, như CONTRACT_DATE_FINISH."
+        depends: [AT-18]
+      - id: AT-66
+        title: Mã loại nghỉ theo ký hiệu công ty trong công thức bảng công
+        phase: 9
+        api: ["GET /attendance-templates/calculation-file"]
+        ui: /user/attendance/timesheet
+        status: todo
+        note: "Cột LEAVE_TYPE_<mã> đã sinh từ danh mục loại nghỉ, nhưng mã hệ thống là annual, sick, unpaid... còn 1Office dùng ký hiệu công ty đặt (P, O, KL, TS...). Không đổi thẳng mã vì phần tính phép so khớp annual. Cần ký hiệu riêng cho loại nghỉ, dùng cho tên cột, LEAVE_SIGN và nhãn, và giữ tên cũ làm bí danh cho công thức đã lưu."
+        depends: [AT-18]
+      - id: AT-67
+        title: Công thức bảng công - hàm DATEVALUE và công thức dài
+        phase: 9
+        api: ["GET /attendance-templates/calculation-file"]
+        ui: /user/attendance/timesheet
+        status: todo
+        note: "Thử 182 công thức khác nhau trong file 1Office mẫu, bộ biên dịch nhận 178. Ba công thức dùng DATEVALUE chưa hỗ trợ, một công thức phạt đi muộn dài 1.161 ký tự vượt giới hạn 500. Cần hai phần này để chuyển được công thức phạt và đếm số lần đi muộn từ 1Office."
+        depends: [AT-18]
       - id: AT-44
         title: Mã chấm công lấy theo mã nhân sự hoặc mã độc lập
         phase: 9

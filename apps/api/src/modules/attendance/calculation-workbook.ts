@@ -39,9 +39,26 @@ function timestamp(row: TemplateValues, timezone: string) {
     : null;
 }
 
-// Each sheet owns its names. A local scalar must point at this physical row,
-// even in Excel versions without implicit intersection. Cross-table refs
-// stay named ranges so users can inspect them in the Name Manager.
+const AGGREGATES = new Set(["SUM", "MIN", "MAX", "COUNT", "COUNTA", "AVERAGE", "AND", "OR"]);
+const OPERATORS = new Set(["+", "-", "*", "/", "^", "&", "=", "<>", "<", ">", "<=", ">="]);
+// Whether this argument accepts a range. A full-column name there would read every row.
+function takesRange(name: string, argument: number) {
+  if (AGGREGATES.has(name)) return true;
+  if (name === "COUNTIFS") return argument % 2 === 0;
+  if (name === "SUMIFS" || name === "AVERAGEIFS") return argument === 0 || argument % 2 === 1;
+  return ["SUMIF", "COUNTIF", "AVERAGEIF"].includes(name) && argument !== 1;
+}
+// An operator always reads one value. A leading plus keeps the whole reference.
+function besideOperator(parts: string[], i: number) {
+  if (OPERATORS.has(parts[i + 1])) return true;
+  if (!OPERATORS.has(parts[i - 1])) return false;
+  const before = parts[i - 2];
+  return parts[i - 1] !== "+" || (before != null && !["(", ",", ";"].includes(before) && !OPERATORS.has(before));
+}
+
+// Each sheet owns its names. Like the 1Office file, a field of the current row is
+// written as SHEET!NAME and the spreadsheet picks the cell on that row. Where a
+// function would read the whole column instead, keep the address of the cell.
 export function calculationWorkbook(
   trace: CalculationTrace,
   keywords: AttendanceKeyword[] = ATTENDANCE_KEYWORDS,
@@ -111,8 +128,12 @@ export function calculationWorkbook(
   }
   const formula = (sheet: TemplateFormulaScope, key: string, line: number, parts: string[]) => {
     const output: string[] = [];
+    const calls: { name: string; argument: number }[] = [];
     for (let i = 0; i < parts.length; i++) {
       const token = parts[i];
+      if (token === "(") calls.push({ name: validKey.test(parts[i - 1] ?? "") ? parts[i - 1] : "", argument: 0 });
+      else if (token === ")") calls.pop();
+      else if ((token === "," || token === ";") && calls.length) calls[calls.length - 1].argument++;
       if (parts[i + 1] === "!") {
         const target = token as Sheet,
           field = parts[i + 2];
@@ -124,10 +145,15 @@ export function calculationWorkbook(
         } else output.push(target + "!" + refName(field));
       } else if (!validKey.test(token) || parts[i + 1] === "(") output.push(token === ";" ? "," : token);
       else if (token === "TRUE" || token === "FALSE") output.push(token === "TRUE" ? "1" : "0");
-      else
+      else {
+        const named =
+          sheet === "MONTH" ||
+          besideOperator(parts, i) ||
+          !calls.some((call) => takesRange(call.name, call.argument));
         output.push(
-          sheet === "MONTH" ? refName(token) : letters(columns.get(sheet)!.get(token)!.index) + line,
+          named ? sheet + "!" + refName(token) : letters(columns.get(sheet)!.get(token)!.index) + line,
         );
+      }
     }
     const result = output.join("");
     if (result.length > 8192) throw new BadRequestException("Công thức vượt giới hạn Excel.");
