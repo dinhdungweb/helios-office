@@ -1,7 +1,7 @@
 import type { calculationOrder } from "./calculation-layout";
 
-// AT-65. Headers of the calculation file in the words of 1Office, per sheet. Its file mislabels a few
-// fields (the contract end date, overtime minutes, two daily leave fields): those keep the right name.
+// AT-65. Headers of the calculation file in the words of 1Office, per sheet. A few of its names do not fit
+// the field (contract end date, overtime minutes, two daily leave fields). Keep them: the company chose its wording.
 export const calculationLabels: Record<keyof typeof calculationOrder, Record<string, string>> = {
   MONTH: {
     PERSONNEL_ID: "ID",
@@ -85,7 +85,7 @@ export const calculationLabels: Record<keyof typeof calculationOrder, Record<str
     CONTRACT_TITLE: "Tên hợp đồng",
     CONTRACT_DURATION: "Thời hạn hợp đồng",
     CONTRACT_DATE_START: "Ngày bắt đầu hợp đồng",
-    CONTRACT_DATE_FINISH: "Ngày hết hạn hợp đồng",
+    CONTRACT_DATE_FINISH: "Ngày bắt đầu hợp đồng",
     CONTRACT_HOUR: "Giờ làm việc trên hợp đồng",
     CONTRACT_WORK_TYPE: "Hình thức làm việc",
     WORK_HOUR_DAY: "Giờ làm việc/ngày theo vị trí",
@@ -225,7 +225,7 @@ export const calculationLabels: Record<keyof typeof calculationOrder, Record<str
     OVERTIME_YEAR_EXEMPT_HOLIDAY_NIGHT: "Lũy kế năm - làm thêm trong ngưỡng ngày lễ, Tết - ca đêm",
     OVERTIME_MAX_YEAR: "Ngưỡng giờ làm thêm/năm",
     PERSONNEL_LEVEL: "Cấp bậc nhân sự",
-    TOTAL_SATURDAY: "Tổng số ngày thứ bảy",
+    TOTAL_SATURDAY: "TOTAL_SATURDAY",
   },
   DATES: {
     DATE: "Ngày",
@@ -273,8 +273,8 @@ export const calculationLabels: Record<keyof typeof calculationOrder, Record<str
     WORKOFF: "Ngày không làm việc",
     LEAVE: "Số ngày nghỉ",
     LEAVE_P: "Số ngày nghỉ phép",
-    LEAVE_NOREASON: "Số ngày nghỉ không lý do",
-    LEAVE_WORKHOUR: "Số giờ được tính công của đơn xin nghỉ",
+    LEAVE_NOREASON: "Số ngày nghỉ phép",
+    LEAVE_WORKHOUR: "Số ngày nghỉ phép",
     LEAVE_WORKDAY: "Số công được tính công của đơn xin nghỉ",
     LEAVE_NOWORKHOUR: "Số giờ không được tính công của đơn xin nghỉ",
     LEAVE_NOWORKDAY: "Số công không được tính công của đơn xin nghỉ",
@@ -445,7 +445,7 @@ export const calculationLabels: Record<keyof typeof calculationOrder, Record<str
     LEAVEDAY: "Ngày nghỉ tuần",
     WORKDAY: "Số công làm thêm thực tế",
     WORKHOUR: "Số giờ làm thêm thực tế",
-    WORKMINUTE: "Số phút làm thêm thực tế",
+    WORKMINUTE: "Số giờ làm thêm thực tế",
     WORKHOUR_NB: "Số giờ làm thêm quy ra nghỉ bù",
     OUTSIDE_MINUTE: "Số phút ra ngoài trong giờ làm thêm",
     START: "Thời gian bắt đầu ca làm việc",

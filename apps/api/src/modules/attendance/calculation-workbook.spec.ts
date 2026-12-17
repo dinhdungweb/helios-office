@@ -237,7 +237,7 @@ it("orders catalogue columns like 1Office and leaves Helios fields last", async 
   expect(values.get("YEAR")).toBe(2026);
 });
 
-it("names columns like 1Office, keeps the author's name on own columns and the right name where 1Office is wrong", async () => {
+it("names columns like 1Office, keeps the author's name on own columns", async () => {
   const formulas = compileTemplateFormulas([
     { ...column("DATES", "CAL_MEALDAY", "1+1"), kind: "formula", label: "Tên cũ" },
     { ...column("DATES", "QA_NGAY", "1+1"), label: "Cột của tôi" },
@@ -251,10 +251,11 @@ it("names columns like 1Office, keeps the author's name on own columns and the r
   const headers = (sheet: string) => book.getWorksheet(sheet)!.getRow(1).values as string[];
   const months: string[] = [];
   book.getWorksheet("MONTH")!.eachRow((row) => months.push(String(row.getCell(1).value)));
-  expect(headers("DATES")).toEqual(expect.arrayContaining(["Phút đi muộn", "Công ăn", "Cột của tôi", "Số giờ được tính công của đơn xin nghỉ"]));
+  expect(headers("DATES")).toEqual(expect.arrayContaining(["Phút đi muộn", "Công ăn", "Cột của tôi", "Số ngày nghỉ phép"]));
   expect(headers("DATES")).not.toContain("Tên cũ");
   expect(headers("SHIFTS")).toEqual(expect.arrayContaining(["Ca chính hay không", "Thời gian check in trong ca"]));
   expect(headers("SHIFTMORES").slice(1)).toEqual(["Ngày", "Ca tăng", "Lý do"]);
   expect(headers("CHECKINOUTS")).toEqual(expect.arrayContaining(["Ngày chốt", "Nguồn"]));
-  expect(months).toEqual(expect.arrayContaining(["Thâm niên", "Ngày hết hạn hợp đồng", "Tổng số ngày thứ bảy"]));
+  expect(months.filter((label) => label === "Ngày bắt đầu hợp đồng")).toHaveLength(2);
+  expect(months).toEqual(expect.arrayContaining(["Thâm niên", "TOTAL_SATURDAY"]));
 });

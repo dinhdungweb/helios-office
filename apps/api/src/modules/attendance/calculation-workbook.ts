@@ -129,7 +129,11 @@ export function calculationWorkbook(
     for (const row of trace.rows) if (row.scope === s) add(s, row.key, row.label, row.expression);
     // AT-65. A column of the template keeps the name its author gave it.
     for (const [key, label] of Object.entries(calculationLabels[s]))
-      if ((custom.get(s + "!" + key)?.kind ?? "formula") === "formula") add(s, key, label);
+      if ((custom.get(s + "!" + key)?.kind ?? "formula") === "formula") {
+        add(s, key);
+        // Set it directly: 1Office shows the key itself for TOTAL_SATURDAY.
+        columns.get(s)!.get(key)!.label = label;
+      }
   }
   const trips = replacedTrips((id) => custom.has(id));
   const matched = new Map<string, ReturnType<typeof compileAttendanceExpression>>();

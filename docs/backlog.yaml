@@ -1113,7 +1113,7 @@ modules:
         api: ["GET /attendance-templates/calculation-file"]
         ui: /user/attendance/timesheet
         status: done
-        note: "17/12 File tính công dùng nhãn của file 1Office trên cả 8 sheet. Ô chọn Tên cột/ô và chi tiết mẫu dùng chữ, thứ tự của từ điển Trial. Giữ tên đúng ở 5 cột 1Office ghi sai hoặc không đặt tên. Xem docs/test-reports/2026-12-17-at65-calculation-labels.md."
+        note: "17/12 File tính công dùng nhãn của file 1Office trên cả 8 sheet. Ô chọn Tên cột/ô và chi tiết mẫu dùng chữ, thứ tự của từ điển Trial. Theo yêu cầu người dùng, 5 cột 1Office đặt tên lệch nghĩa hoặc không đặt tên cũng chép y nguyên. Xem docs/test-reports/2026-12-17-at65-calculation-labels.md."
         depends: [AT-18]
       - id: AT-66
         title: Mã loại nghỉ theo ký hiệu công ty trong công thức bảng công
