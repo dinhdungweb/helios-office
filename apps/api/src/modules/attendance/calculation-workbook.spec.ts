@@ -130,10 +130,12 @@ it("writes a leave column under the company sign, also for a formula saved under
   };
   const leave = { key: "LEAVE_TYPE_P", alias: "LEAVE_TYPE_ANNUAL" };
   let save!: ReturnType<typeof calculationWorkbook>;
-  evaluateTemplateFormulas(formulas, [{ date, source }], [date], undefined, {}, undefined, (trace) => {
+  // The second day is leave without a shift, which the shift table cannot show.
+  const free = { date: "2026-12-06", source: { ...source, shiftId: null, workedMinutes: 0, workUnits: 0 } };
+  evaluateTemplateFormulas(formulas, [{ date, source }, free], [date, free.date], undefined, {}, undefined, (trace) => {
     save = calculationWorkbook(trace, [
       ...ATTENDANCE_KEYWORDS,
-      { ...leave, label: "Phép năm", scopes: ["SHIFTS", "DATES"], defaults: { DATES: "SUMIFS(SHIFTS!LEAVE_TYPE_P,SHIFTS!DATE,DATE)" } },
+      { ...leave, label: "Phép năm", scopes: ["SHIFTS", "DATES"], defaults: { DATES: "SUMIFS(SHIFTS!LEAVE_TYPE_P,SHIFTS!DATE,DATE,SHIFTS!IS_MAIN,1)" } },
       { ...leave, label: "[P] Phép năm", scopes: ["MONTH"], defaults: { MONTH: "SUM(DATES!LEAVE_TYPE_P)" } },
     ]);
   });
@@ -142,11 +144,53 @@ it("writes a leave column under the company sign, also for a formula saved under
   const book = new Workbook();
   await book.xlsx.load(Uint8Array.from(bytes).buffer);
   const month = book.getWorksheet("MONTH")!.getColumn(2).values;
-  expect(month).toContainEqual({ formula: "SUM(DATES!LEAVE_TYPE_P)", result: 0.5 });
+  expect(month).toContainEqual({ formula: "SUM(DATES!LEAVE_TYPE_P)", result: 1 });
+  const dates = book.getWorksheet("DATES")!;
+  const at = (dates.getRow(1).values as string[]).indexOf("Phép năm");
+  expect(dates.getRow(2).getCell(at).value).toEqual({
+    formula: "SUMIFS(SHIFTS!LEAVE_TYPE_P,SHIFTS!DATE,DATES!DATE,SHIFTS!IS_MAIN,1)",
+    result: 0.5,
+  });
+  expect(dates.getRow(3).getCell(at).value).toBe(0.5);
   expect(month).toContainEqual({ formula: "IF(MONTH!LEAVE_TYPE_P>0,SUM(SHIFTS!LEAVE_TYPE_P),0)", result: 0.5 });
   const cells = book.worksheets.map((sheet) => JSON.stringify(sheet.getSheetValues()));
   expect(cells[0]).toContain("[P] Phép năm");
   expect(cells.join()).not.toContain("LEAVE_TYPE_ANNUAL");
+});
+it("writes the 1Office trip, department and minute formulas only where they give the board's number", async () => {
+  const trip = { MISSIONDAY: 1, MISSION_HOUR: 8, MISSION_MINUTE: 8, MISSION_ATTENDANCE: 0 };
+  const credit = (day: number, hour: number) =>
+    ({ CAL_WORKDAY_MISSION: day, CAL_WORKHOUR_MISSION: hour, CAL_WORKMINUTE_MISSION: hour * 60 });
+  const source = {
+    shiftId: "s", workedMinutes: 450, workUnits: 0.94, paidLeaveUnits: 0, lateMinutes: 0, earlyMinutes: 0,
+    status: "ok", overtimeMinutes: 0, flags: [], policySnapshot: null,
+  };
+  // Same as the formula, minutes counted inside the shift, unknown credit, and a trip not yet calculated.
+  const cells = [
+    { date: "2026-12-01", values: trip, source: { ...source, templateValues: { ...trip, ...credit(1, 8) } } },
+    { date: "2026-12-02", values: trip, source: { ...source, templateValues: { ...trip, ...credit(0.94, 7.5) } } },
+    { date: "2026-12-03", values: trip, source: { ...source, templateValues: { ...trip, CAL_WORKDAY_MISSION: null } } },
+    { date: "2026-12-04", values: trip, source: null },
+    { date: "2026-12-05", source: null },
+  ];
+  const inputs = { DEPARTMENT_DEEP0: "Công ty", DEPART_DEEP0: "Công ty", DEPARTMENT_DEEP1: "", DEPART_DEEP1: "" };
+  let save!: ReturnType<typeof calculationWorkbook>;
+  evaluateTemplateFormulas([], cells, cells.map((cell) => cell.date), undefined, inputs, undefined, (trace) => {
+    save = calculationWorkbook(trace);
+  });
+  const book = new Workbook();
+  await book.xlsx.load(Uint8Array.from(await save()).buffer);
+  const read = (name: string, label: string, line: number) => {
+    const sheet = book.getWorksheet(name)!;
+    return sheet.getRow(line).getCell((sheet.getRow(1).values as string[]).indexOf(label)).value;
+  };
+  const days = [2, 3, 4, 5, 6].map((line) => read("DATES", "Công công tác", line));
+  const formula = "IF(DATES!MISSIONDAY>0,DATES!MISSIONDAY,0)";
+  expect(days).toEqual([{ formula, result: 1 }, 0.94, null, 0, { formula }]);
+  expect(read("DATES", "Phút công tác", 3)).not.toEqual(expect.objectContaining({ formula: expect.anything() }));
+  expect(read("SHIFTS", "Phút làm việc thực tế", 2)).toEqual({ formula: "SHIFTS!WORKMINUTE", result: 450 });
+  const month = book.getWorksheet("MONTH")!.getColumn(2).values;
+  expect(month).toContainEqual({ formula: "MONTH!DEPART_DEEP0", result: "Công ty" });
 });
 it("transliterates names without allowing path or header controls", () => {
   expect(calculationFilename("QA_001", "Đỗ Ánh")).toBe("[QA_001]Do-Anh.xlsx");

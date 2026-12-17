@@ -1096,8 +1096,8 @@ modules:
         phase: 9
         api: ["GET /attendance-templates/calculation-file"]
         ui: /user/attendance/timesheet
-        status: todo
-        note: "DATES: CAL_WORKDAY_MISSION, CAL_WORKHOUR_MISSION, CAL_WORKMINUTE_MISSION. MONTH: DEPARTMENT_DEEP0..6 = DEPART_DEEP0..6. SHIFTS: REAL_WORKMINUTE = WORKMINUTE. Công thức DATES!LEAVE_TYPE_* của 1Office có thêm điều kiện SHIFTS!IS_MAIN,1, Helios chưa có. Các cột phạt ở SHIFTS không thuộc mục này, trên 1Office đó là công thức riêng của mẫu."
+        status: done
+        note: "17/12 đã có công thức: công, giờ, phút công tác ở DATES, DEPARTMENT_DEEP0..6 ở MONTH, REAL_WORKMINUTE ở SHIFTS, và LEAVE_TYPE_* có điều kiện ca chính. Ô chỉ ghi công thức khi cho đúng số trên bảng công, nên số công không đổi. Cột phạt ở SHIFTS là công thức riêng của mẫu, không thuộc mục này. Xem docs/test-reports/2026-12-17-at63-source-formulas.md."
         depends: [AT-18]
       - id: AT-64
         title: File tính công - thứ tự cột, cột thiếu và tên cột địa điểm
@@ -1443,6 +1443,21 @@ modules:
         status: done
         depends: [LV-22]
         note: "Nhiều dòng phụ phí. API tính tổng tiền, lưu chi tiết và dùng tổng cho điều kiện duyệt. Đơn cũ đọc được số tiền dự kiến."
+      - id: LV-36
+        title: Trang Lý do xin nghỉ theo khung danh mục 1Office
+        phase: 9
+        api: ["GET /leave-types/:id/history"]
+        ui: /user/requests/settings/leave-types
+        status: done
+        depends: [LV-09]
+        note: "17/12 chuyển trang Loại nghỉ sang khung Danh mục chung: tab, bảng, menu chuột phải, hộp thoại tạo và sửa, lịch sử, xác nhận xóa. Mã loại nghỉ tự sinh từ ký hiệu. Xem docs/test-reports/2026-12-17-lv36-leave-reasons-ui.md."
+      - id: LV-37
+        title: Quy tắc lý do xin nghỉ như 1Office
+        phase: 9
+        ui: /user/requests/settings/leave-types
+        status: todo
+        depends: [LV-36]
+        note: "Trial có: Được tạo trước (ngày), Tối đa theo tuần, tháng, quý, năm, Phòng ban, Vị trí, Người áp dụng, Dùng hết phép năm trước và ngưỡng bỏ qua, Mô tả, Người tạo, Người cập nhật. Cần lưu, kiểm tra khi tạo đơn, và hiện trên form."
 
   # ---------------------------------------------------------------------------
   - code: AP

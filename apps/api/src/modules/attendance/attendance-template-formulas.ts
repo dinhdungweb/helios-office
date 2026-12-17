@@ -174,7 +174,7 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
     running.add(id);
     try {
       const custom = rowMap.get(scope + "!" + key);
-      const dynamic = !isGpsKey(key) && dynamicKey(scope,key) && !Object.hasOwn(record.values,key) && scope!=="SHIFTS" ? compileAttendanceExpression(scope==="MONTH"?`SUM(DATES!${key})`:`SUMIFS(SHIFTS!${key},SHIFTS!DATE,DATE)`) : undefined;
+      const dynamic = !isGpsKey(key) && dynamicKey(scope,key) && !Object.hasOwn(record.values,key) && scope!=="SHIFTS" ? compileAttendanceExpression(scope==="MONTH"?`SUM(DATES!${key})`:`SUMIFS(SHIFTS!${key},SHIFTS!DATE,DATE,SHIFTS!IS_MAIN,1)`) : undefined;
       const expression = custom?.compiled ?? (Object.hasOwn(record.values, key) ? undefined : builtins.get(scope + "!" + key) ?? dynamic);
       let result: PayrollScalar;
       // Trial 585 evaluates an explicit meal formula on every calendar day, including future dates.

@@ -1,11 +1,12 @@
 import { BadRequestException } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
 import { Workbook, type Cell } from "exceljs";
 import PizZip from "pizzip";
 import { calculationOrder } from "./calculation-layout";
 import type { CalculationTrace } from "./calculation-data";
 import { compileAttendanceExpression, takesRange } from "./attendance-template-expression";
 import { templateConstantIsLiteral } from "./attendance-template-constant";
-import { ATTENDANCE_KEYWORDS, type AttendanceKeyword } from "./attendance-template-keywords";
+import { ATTENDANCE_FORMULA_TABLES, ATTENDANCE_KEYWORDS, type AttendanceKeyword } from "./attendance-template-keywords";
 import type { TemplateFormulaScope, TemplateValues } from "./attendance-template-formulas";
 import { zonedInstant } from "./engine/zoned-time";
 
@@ -31,12 +32,51 @@ export function calculationFilename(code: string, name: string) {
   return "[" + (clean(code) || "NV") + "]" + (clean(name) || "Cham-cong") + ".xlsx";
 }
 
+// AT-63. 1Office writes these as formulas, while the board takes them from its own sources. Trip credit
+// can differ: Helios counts the minutes inside the shift, the formula rounds to half days. A cell gets
+// the formula only when it gives the number on the board, so recalculating the file never changes pay.
+const tripFormula = (asked: string, perDay: string) =>
+  `IF(MISSION_ATTENDANCE=1,${asked},IF(MISSIONDAY>0,MISSIONDAY${perDay},0))`;
+const sourceFormulas: Partial<Record<TemplateFormulaScope, Record<string, string>>> = {
+  MONTH: Object.fromEntries(Array.from({ length: 7 }, (_, i) => ["DEPARTMENT_DEEP" + i, "DEPART_DEEP" + i])),
+  DATES: {
+    CAL_WORKDAY_MISSION: "IF(MISSIONDAY>0,MISSIONDAY,0)",
+    CAL_WORKHOUR_MISSION: tripFormula("MISSION_HOUR", "*8"),
+    CAL_WORKMINUTE_MISSION: tripFormula("MISSION_MINUTE", "*8*60"),
+  },
+  SHIFTS: { REAL_WORKMINUTE: "WORKMINUTE" },
+};
+
 function timestamp(row: TemplateValues, timezone: string) {
   const m = String(row.TIME).match(/^(\d\d?):(\d\d)(?::(\d\d))?$/);
   return m && row.DATE
     ? Math.floor(zonedInstant(String(row.DATE), Number(m[1]) * 60 + Number(m[2]), timezone) / 1000) +
         Number(m[3] ?? 0)
     : null;
+}
+
+function givesValue(
+  expression: ReturnType<typeof compileAttendanceExpression>,
+  fields: TemplateValues,
+  recorded: boolean,
+  expected: string | number | null,
+  column: (scope: string, key: string) => (string | number | null)[],
+) {
+  if (expected == null) return false;
+  // A day without an attendance record counts as zero, as on the board. Any other gap is unknown.
+  const field = (key: string) => fields[key] ?? (recorded ? null : 0);
+  const gaps = [
+    ...[...expression.references].map(field),
+    ...expression.tableReferences.flatMap((ref) => column(ref.scope!, ref.key)),
+  ];
+  if (gaps.includes(null)) return false;
+  const typed = (value: string | number | null) => (typeof value === "number" ? new Prisma.Decimal(value) : value!);
+  const result = expression.evaluate((ref) =>
+    ref.scope ? column(ref.scope, ref.key).map(typed) : typed(field(ref.key)),
+  );
+  return typeof result === "string"
+    ? result === expected
+    : typeof expected === "number" && Math.abs(Number(result) - expected) < 1e-6;
 }
 
 const OPERATORS = new Set(["+", "-", "*", "/", "^", "&", "=", "<>", "<", ">", "<=", ">="]);
@@ -90,6 +130,21 @@ export function calculationWorkbook(
       if (item.scopes.includes(s)) add(s, item.key, item.label, item.defaults?.[s]);
     for (const row of trace.rows) if (row.scope === s) add(s, row.key, row.label, row.expression);
   }
+  const matched = new Map<string, ReturnType<typeof compileAttendanceExpression>>();
+  for (const s of ATTENDANCE_FORMULA_TABLES)
+    for (const [key, expression] of Object.entries(sourceFormulas[s] ?? {})) {
+      if (custom.has(s + "!" + key)) continue;
+      add(s, key, key, expression);
+      matched.set(s + "!" + key, compileAttendanceExpression(expression));
+    }
+  // The board keeps each day's leave by type, so compare that formula as well.
+  for (const item of keywords) {
+    const expression = item.defaults?.DATES;
+    if (expression && item.key.startsWith("LEAVE_TYPE_") && item.key.length <= 40)
+      matched.set("DATES!" + item.key, compileAttendanceExpression(expression));
+  }
+  const column = (scope: string, key: string) =>
+    trace.tables[scope as TemplateFormulaScope].filter((row) => !row.extension).map((row) => row.values[key] ?? null);
   // A formula saved under a former name reads the current column, so the file has no duplicate.
   const renamed = new Map(keywords.flatMap((item) => (item.alias ? [[item.alias, item.key] as const] : [])));
   const current = (key: string) => renamed.get(key) ?? key;
@@ -210,6 +265,14 @@ export function calculationWorkbook(
           return;
         }
         const raw = month ? trace.monthInputs : values;
+        const compared = matched.get(id);
+        if (compared) {
+          const value = Object.hasOwn(raw, key) ? raw[key] : trace.read(sheet, i, key);
+          cell.value = givesValue(compared, raw, trace.tables[sheet][i].source, value, column)
+            ? { formula: formula(sheet, key, r + 2, parts!), result: value! }
+            : value;
+          return;
+        }
         const calculated = !!override || (!!parts && !Object.hasOwn(raw, key));
         const source = calculated ? trace.read(sheet, i, key) : (values[key] ?? null);
         // Trial 553 rounds the displayed work totals, but keeps WORKHOUR_DAY

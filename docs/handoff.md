@@ -1,3 +1,7 @@
+## 17/12/2026 · AT-63, LV-36 · Công thức file tính công và trang Lý do xin nghỉ
+
+Biên bản [AT-63](test-reports/2026-12-17-at63-source-formulas.md), [LV-36](test-reports/2026-12-17-lv36-leave-reasons-ui.md). Không đổi schema, số công không đổi. Còn lại: LV-37 (quy tắc lý do xin nghỉ), AT-64, AT-65.
+
 ## 17/12/2026 · AT-66 · Ký hiệu loại nghỉ
 
 [Biên bản](test-reports/2026-12-17-at66-leave-symbol.md). Có migration `20261217150000_at66_leave_type_symbol`. Đã kiểm tra trên QA. Việc tiếp theo về file tính công: AT-63 đến AT-65.

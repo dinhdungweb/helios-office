@@ -156,7 +156,7 @@ export class AttendanceTemplateService {
       const key=leaveTypeKey(type),previous=previousLeaveTypeKey(type);
       const item={key,calculated:false,...(previous===key?{}:{alias:previous})};
       // 1Office puts the sign before the name in the monthly table only.
-      return [{...item,label:type.name,scopes:["SHIFTS","DATES"] as const,defaults:{DATES:`SUMIFS(SHIFTS!${key},SHIFTS!DATE,DATE)`}},
+      return [{...item,label:type.name,scopes:["SHIFTS","DATES"] as const,defaults:{DATES:`SUMIFS(SHIFTS!${key},SHIFTS!DATE,DATE,SHIFTS!IS_MAIN,1)`}},
         {...item,label:`[${leaveSymbol(type)}] ${type.name}`,scopes:["MONTH"] as const,defaults:{MONTH:`SUM(DATES!${key})`}}];
     });
     return {formulaKeywords:[...componentKeywords,...TEMPLATE_SOURCE_KEYWORDS.map(keyword=>({...keyword,calculated:ATTENDANCE_FORMULA_TARGETS.some(target=>target.key===keyword.key)})),...leaveKeywords,...locations.map(place=>({key:gpsKey(place.id),label:place.name,scopes:["DATES"] as const,calculated:false}))]};
