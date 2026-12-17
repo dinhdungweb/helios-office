@@ -3,7 +3,7 @@ import { Workbook, type Cell } from "exceljs";
 import PizZip from "pizzip";
 import { calculationOrder } from "./calculation-layout";
 import type { CalculationTrace } from "./calculation-data";
-import { compileAttendanceExpression } from "./attendance-template-expression";
+import { compileAttendanceExpression, takesRange } from "./attendance-template-expression";
 import { templateConstantIsLiteral } from "./attendance-template-constant";
 import { ATTENDANCE_KEYWORDS, type AttendanceKeyword } from "./attendance-template-keywords";
 import type { TemplateFormulaScope, TemplateValues } from "./attendance-template-formulas";
@@ -39,15 +39,7 @@ function timestamp(row: TemplateValues, timezone: string) {
     : null;
 }
 
-const AGGREGATES = new Set(["SUM", "MIN", "MAX", "COUNT", "COUNTA", "AVERAGE", "AND", "OR"]);
 const OPERATORS = new Set(["+", "-", "*", "/", "^", "&", "=", "<>", "<", ">", "<=", ">="]);
-// Whether this argument accepts a range. A full-column name there would read every row.
-function takesRange(name: string, argument: number) {
-  if (AGGREGATES.has(name)) return true;
-  if (name === "COUNTIFS") return argument % 2 === 0;
-  if (name === "SUMIFS" || name === "AVERAGEIFS") return argument === 0 || argument % 2 === 1;
-  return ["SUMIF", "COUNTIF", "AVERAGEIF"].includes(name) && argument !== 1;
-}
 // An operator always reads one value. A leading plus keeps the whole reference.
 function besideOperator(parts: string[], i: number) {
   if (OPERATORS.has(parts[i + 1])) return true;

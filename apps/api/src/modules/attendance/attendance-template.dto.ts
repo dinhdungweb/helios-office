@@ -1,4 +1,5 @@
 import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateNested, IsUUID, ArrayMinSize } from "class-validator";
+import { ATTENDANCE_EXPRESSION_LIMIT } from "./attendance-template-expression";
 import {Type} from "class-transformer";
 import {ATTENDANCE_TEMPLATE_COLUMNS} from "./attendance-template-columns";
 import { ListQueryDto } from "../../common/pagination/list-query";
@@ -40,7 +41,7 @@ export class AttendanceTemplateFormulaDto {
   @IsIn(["formula","column","constant"]) kind!:"formula"|"column"|"constant";
   @Matches(/^[A-Z][A-Z0-9_]{0,39}$/) key!:string;
   @IsString() @MinLength(1) @MaxLength(200) label!:string;
-  @IsString() @MinLength(1) @MaxLength(501) expression!:string;
+  @IsString() @MinLength(1) @MaxLength(ATTENDANCE_EXPRESSION_LIMIT+1) expression!:string;
   @IsIn(["number","text"]) result!:"number"|"text";
   @IsBoolean() personal!:boolean;
   @IsBoolean() company!:boolean;

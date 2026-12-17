@@ -1128,8 +1128,8 @@ modules:
         phase: 9
         api: ["GET /attendance-templates/calculation-file"]
         ui: /user/attendance/timesheet
-        status: todo
-        note: "Thử 182 công thức khác nhau trong file 1Office mẫu, bộ biên dịch nhận 178. Ba công thức dùng DATEVALUE chưa hỗ trợ, một công thức phạt đi muộn dài 1.161 ký tự vượt giới hạn 500. Cần hai phần này để chuyển được công thức phạt và đếm số lần đi muộn từ 1Office."
+        status: done
+        note: "17/12 thêm DATEVALUE trả số sê-ri như bảng tính, nâng giới hạn công thức bảng công từ 500 lên 4.000 ký tự. Ô nhập trên Trial là một dòng và không đặt giới hạn. Trường ghi kèm tên của chính bảng đó, như SHIFTS!LATE_MINUTE=0 trong SHIFTS, được hiểu là dòng hiện tại. Đã chạy 17 công thức riêng của file 1Office mẫu, kể cả công thức phạt 1.161 ký tự, kết quả khớp khi tính lại file xuất bằng LibreOffice. Xem docs/test-reports/2026-12-17-at62-calculation-names.md."
         depends: [AT-18]
       - id: AT-44
         title: Mã chấm công lấy theo mã nhân sự hoặc mã độc lập

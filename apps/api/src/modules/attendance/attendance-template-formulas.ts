@@ -9,7 +9,7 @@ import { BadRequestException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { payrollNumeric, type PayrollScalar } from "../payroll/payroll-expression";
 import type { MealSource } from "./attendance-meal-formula";
-import { compileAttendanceExpression } from "./attendance-template-expression";
+import { ATTENDANCE_EXPRESSION_LIMIT, compileAttendanceExpression } from "./attendance-template-expression";
 import { ATTENDANCE_FORMULA_TABLES, ATTENDANCE_KEYWORDS, ATTENDANCE_FORMULA_TARGETS } from "./attendance-template-keywords";
 import {templateCalendarTotals} from "./attendance-template-calendar";
 import {compileTemplateConstant,templateConstantIsLiteral} from "./attendance-template-constant";
@@ -36,7 +36,7 @@ export function compileTemplateFormulas(input: unknown): Compiled[] {
   if (!Array.isArray(input) || input.length > 100) throw new BadRequestException("Tối đa 100 dòng công thức.");
   const rows = input as TemplateFormulaRow[], ids = new Set<string>();
   for (const row of rows) {
-    if (!row || !TEMPLATE_FORMULA_SCOPES.includes(row.scope) || !["formula", "column", "constant"].includes(row.kind) || !/^[A-Z][A-Z0-9_]{0,39}$/.test(row.key) || typeof row.label !== "string" || !row.label.trim() || row.label.length > 200 || typeof row.expression !== "string" || row.expression.length > (row.expression.trimStart().startsWith("=")?501:500) || !["number", "text"].includes(row.result) || typeof row.personal !== "boolean" || typeof row.company !== "boolean" || typeof row.description !== "string" || row.description.length > 1000) throw new BadRequestException("Dòng công thức không hợp lệ.");
+    if (!row || !TEMPLATE_FORMULA_SCOPES.includes(row.scope) || !["formula", "column", "constant"].includes(row.kind) || !/^[A-Z][A-Z0-9_]{0,39}$/.test(row.key) || typeof row.label !== "string" || !row.label.trim() || row.label.length > 200 || typeof row.expression !== "string" || row.expression.length > ATTENDANCE_EXPRESSION_LIMIT + Number(row.expression.trimStart().startsWith("=")) || !["number", "text"].includes(row.result) || typeof row.personal !== "boolean" || typeof row.company !== "boolean" || typeof row.description !== "string" || row.description.length > 1000) throw new BadRequestException("Dòng công thức không hợp lệ.");
     const id = row.scope + "!" + row.key;
     if (row.displayLabel !== undefined && (typeof row.displayLabel !== "string" || row.displayLabel.length > 200)) throw new BadRequestException("Tên hiển thị tối đa 200 ký tự.");
     if (ids.has(id)) throw new BadRequestException(`Trùng từ khóa ${id}.`);
@@ -179,8 +179,8 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
       let result: PayrollScalar;
       // Trial 585 evaluates an explicit meal formula on every calendar day, including future dates.
       if (scope === "DATES" && key !== "CAL_MEALDAY" && !record.source && custom && !cells[index]?.extensions?.length && !EXTRA_TEMPLATE_SCOPES.some(scope => (extras.get(record.date)?.[scope]?.length ?? 0) > 0)) result = new Prisma.Decimal(0);
-      else if (expression) result = expression.evaluate(ref => {
-        if (!ref.scope) return resolve(scope, index, ref.key);
+      else if (expression) result = expression.evaluate((ref, single) => {
+        if (!ref.scope || single && ref.scope === scope) return resolve(scope, index, ref.key);
         const target = ref.scope as TemplateFormulaScope;
         if (target === "MONTH") return resolve("MONTH", 0, ref.key);
         // Built-in attendance and meal totals already include approved

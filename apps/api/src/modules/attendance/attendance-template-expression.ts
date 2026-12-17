@@ -7,15 +7,25 @@ type Ref = { scope?: string; key: string };
 type Node = { kind: "literal"; value: PayrollScalar } | { kind: "ref"; ref: Ref } |
   { kind: "unary"; sign: string; child: Node } | { kind: "binary"; op: string; left: Node; right: Node } |
   { kind: "call"; name: string; args: Node[] };
+// Long enough for the nested penalty rules written in 1Office, which sets no limit.
+export const ATTENDANCE_EXPRESSION_LIMIT = 4000;
 const precedence: Record<string, number> = { "=": 0, "<>": 0, "<": 0, ">": 0, "<=": 0, ">=": 0, "&": 1, "+": 2, "-": 2, "*": 3, "/": 3, "^": 4 };
 const arity: Record<string, readonly [number, number]> = {
   IF: [3, 3], IFERROR: [2, 2], AND: [1, 30], OR: [1, 30], NOT: [1, 1],
   SUM: [1, 30], MIN: [1, 30], MAX: [1, 30], COUNT: [1, 30], COUNTA: [1, 30], AVERAGE: [1, 30],
   SUMIF: [2, 3], SUMIFS: [3, 31], COUNTIF: [2, 2], COUNTIFS: [2, 30], AVERAGEIF: [2, 3], AVERAGEIFS: [3, 31],
   ROUND: [2, 2], ROUNDUP: [2, 2], ROUNDDOWN: [2, 2], ABS: [1, 1], INT: [1, 1], MOD: [2, 2], CEILING: [2, 2], FLOOR: [2, 2],
-  DATE: [3, 3], DAY: [1, 1], MONTH: [1, 1], YEAR: [1, 1], WEEKDAY: [1, 2], HOUR: [1, 1], MINUTE: [1, 1], SECOND: [1, 1],
+  DATE: [3, 3], DATEVALUE: [1, 1], DAY: [1, 1], MONTH: [1, 1], YEAR: [1, 1], WEEKDAY: [1, 2], HOUR: [1, 1], MINUTE: [1, 1], SECOND: [1, 1],
   LEN: [1, 1], UPPER: [1, 1], LOWER: [1, 1], TRIM: [1, 1], CONCATENATE: [1, 30], LEFT: [1, 2], RIGHT: [1, 2], MID: [3, 3], VALUE: [1, 1],
 };
+const aggregates = new Set(["SUM", "MIN", "MAX", "COUNT", "COUNTA", "AVERAGE", "AND", "OR"]);
+/** Whether this argument accepts a range. Everywhere else a spreadsheet reads one value. */
+export function takesRange(name: string, argument: number) {
+  if (aggregates.has(name)) return true;
+  if (name === "COUNTIFS") return argument % 2 === 0;
+  if (name === "SUMIFS" || name === "AVERAGEIFS") return argument === 0 || argument % 2 === 1;
+  return ["SUMIF", "COUNTIF", "AVERAGEIF"].includes(name) && argument !== 1;
+}
 const scalar = (value: Value): PayrollScalar => {
   if (Array.isArray(value)) throw new PayrollFormulaError("Tham chiếu bảng cần nằm trong hàm tổng hợp hoặc điều kiện.");
   return value;
@@ -79,7 +89,7 @@ function dateParts(value: Value) {
 
 export function compileAttendanceExpression(input: string) {
   const source = input.trim().replace(/^=/, "");
-  if (!source || source.length > 500) throw new PayrollFormulaError("Công thức cần có từ 1 đến 500 ký tự.");
+  if (!source || source.length > ATTENDANCE_EXPRESSION_LIMIT) throw new PayrollFormulaError("Công thức cần có từ 1 đến 4.000 ký tự.");
   const tokens = source.match(/"(?:[^"]|"")*"|\d+(?:\.\d+)?|[A-Z][A-Z0-9_]*|<=|>=|<>|[^\s]/gi) ?? [];
   const references = new Set<string>(), tableReferences: Ref[] = [];
   let cursor = 0;
@@ -123,15 +133,17 @@ export function compileAttendanceExpression(input: string) {
   if (cursor !== tokens.length) throw new PayrollFormulaError("Công thức còn ký tự sau biểu thức.");
   return {
     references, tableReferences,
-    evaluate(resolve: (ref: Ref) => Value): PayrollScalar {
+    // `single` marks a place that reads one value. As in a spreadsheet, a formula may
+    // name its own table there (SHIFTS!LATE_MINUTE=0 inside SHIFTS) to mean this row.
+    evaluate(resolve: (ref: Ref, single: boolean) => Value): PayrollScalar {
       let steps = 0;
-      function visit(node: Node): Value {
+      function visit(node: Node, single = false): Value {
         if (++steps > 10000) throw new PayrollFormulaError("Công thức vượt giới hạn tính toán.");
         if (node.kind === "literal") return node.value;
-        if (node.kind === "ref") return resolve(node.ref);
-        if (node.kind === "unary") { const value = decimal(visit(node.child)); return node.sign === "-" ? value.negated() : value; }
+        if (node.kind === "ref") return resolve(node.ref, single);
+        if (node.kind === "unary") { const value = decimal(visit(node.child, true)); return node.sign === "-" ? value.negated() : value; }
         if (node.kind === "binary") {
-          const left = scalar(visit(node.left)), right = scalar(visit(node.right));
+          const left = scalar(visit(node.left, true)), right = scalar(visit(node.right, true));
           if (node.op === "&") return left.toString() + right.toString();
           if (node.op === "+") return payrollNumeric(left).plus(payrollNumeric(right));
           if (node.op === "-") return payrollNumeric(left).minus(payrollNumeric(right));
@@ -145,10 +157,10 @@ export function compileAttendanceExpression(input: string) {
           return new PayrollDecimal((node.op === "=" ? result === 0 : node.op === "<>" ? result !== 0 : node.op === "<" ? result < 0 : node.op === ">" ? result > 0 : node.op === "<=" ? result <= 0 : result >= 0) ? 1 : 0);
         }
         const { name } = node;
-        if (name === "IF") return visit(node.args[truth(visit(node.args[0])) ? 1 : 2]);
-        if (name === "IFERROR") { try { return visit(node.args[0]); } catch { return visit(node.args[1]); } }
+        if (name === "IF") return visit(node.args[truth(visit(node.args[0], true)) ? 1 : 2], single);
+        if (name === "IFERROR") { try { return visit(node.args[0], single); } catch { return visit(node.args[1], single); } }
         if (name === "AND" || name === "OR") return new PayrollDecimal((name === "AND" ? node.args.every(arg => truth(visit(arg))) : node.args.some(arg => truth(visit(arg)))) ? 1 : 0);
-        const args = node.args.map(visit);
+        const args = node.args.map((arg, i) => visit(arg, !takesRange(name, i)));
         if (["SUMIF", "SUMIFS", "COUNTIF", "COUNTIFS", "AVERAGEIF", "AVERAGEIFS"].includes(name)) return conditional(name, args);
         if (["SUM", "MIN", "MAX", "COUNT", "COUNTA", "AVERAGE"].includes(name)) {
           const values = args.flatMap(list), numbers = values.filter(value => typeof value !== "string").map(payrollNumeric);
@@ -173,6 +185,8 @@ export function compileAttendanceExpression(input: string) {
           if (values.some(value => !Number.isInteger(value)) || values[0] < 1900 || values[0] > 2199 || Math.abs(values[1]) > 120 || Math.abs(values[2]) > 366) throw new PayrollFormulaError("Ngày ngoài giới hạn.");
           return new Date(Date.UTC(values[0], values[1] - 1, values[2])).toISOString().slice(0, 10);
         }
+        // Same serial number as a spreadsheet: day 0 is 30/12/1899.
+        if (name === "DATEVALUE") return new PayrollDecimal(dateParts(args[0]).getTime() / 86_400_000 + 25569);
         if (["DAY", "MONTH", "YEAR", "WEEKDAY"].includes(name)) {
           const date = dateParts(args[0]);
           if (name === "WEEKDAY") { const mode = args[1] ? decimal(args[1]).toNumber() : 1; if (![1, 2, 3].includes(mode)) throw new PayrollFormulaError("WEEKDAY chỉ nhận kiểu 1, 2 hoặc 3."); return new PayrollDecimal(mode === 1 ? date.getUTCDay() + 1 : (date.getUTCDay() + 6) % 7 + (mode === 2 ? 1 : 0)); }
@@ -198,7 +212,7 @@ export function compileAttendanceExpression(input: string) {
         if (!Number.isInteger(start) || start < 1) throw new PayrollFormulaError("Vị trí bắt đầu phải là số nguyên dương.");
         return value.slice(start - 1, start - 1 + n);
       }
-      const result = scalar(visit(ast));
+      const result = scalar(visit(ast, true));
       if (typeof result === "string" ? result.length > 10000 : !result.isFinite() || result.abs().gt("1e12")) throw new PayrollFormulaError("Kết quả ngoài giới hạn.");
       return result;
     },

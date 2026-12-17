@@ -32,11 +32,22 @@ describe("AT-27 table expression interpreter", () => {
   it("supports dates and safe text without interpreting external code", () => {
     expect(calc('YEAR(DATE(2026,12,11))*100+MONTH("2026-12-11")')).toBe("202612");
     expect(calc('WEEKDAY("2026-12-13",2)')).toBe("7");
+    // Serial numbers shown by the 1Office calculation file for these dates.
+    expect(calc('DATEVALUE("2026-12-02")')).toBe("46358");
+    expect(calc('DATEVALUE("2026-12-10")')).toBe("46366");
+    expect(() => calc('DATEVALUE("")')).toThrow("YYYY-MM-DD");
     expect(calc('HOUR("2026-12-11 17:35:00")')).toBe("17");
     expect(calc('UPPER(TRIM(" hc "))&"1"')).toBe("HC1");
     expect(() => calc('FETCH("https://example.com")')).toThrow("chưa được hỗ trợ");
     expect(() => calc('SHIFTS!X+1', { "SHIFTS!X": [1, 2] })).toThrow("hàm tổng hợp");
     expect(() => calc('1/0')).toThrow("chia cho 0");
     expect(() => calc('2^9999')).toThrow("Số mũ");
+  });
+  it("accepts long nested rules up to 4,000 characters", () => {
+    const tiers = (count: number): string => count ? `IF(AND(TITLE="Chức danh ${count}",LATE>${count}),${count},${tiers(count - 1)})` : "0";
+    const rule = tiers(30);
+    expect(rule.length).toBeGreaterThan(1161);
+    expect(calc(rule, { TITLE: "Chức danh 7", LATE: 8 })).toBe("7");
+    expect(() => calc("1+" + "0".repeat(3999))).toThrow("4.000");
   });
 });

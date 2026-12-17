@@ -29,6 +29,24 @@ describe("AT-26/27 observed Trial formula chains", () => {
     expect(result.month.CAL_WORKDAY).toBeNull();
     expect(result.issues.join(" ")).toContain("LEAVE_NOWORKDAY");
   });
+  it("runs a 1Office running count of late shifts written with its own table name", () => {
+    const rows = compileTemplateFormulas([
+      row("SHIFTS", "NGAY_SO", "DATEVALUE(SHIFTS!DATE)"),
+      row("SHIFTS", "LAN_MUON", 'IF(SHIFTS!LATE_MINUTE=0,0,COUNTIFS(SHIFTS!LATE_MINUTE,">0",SHIFTS!NGAY_SO,"<="&DATEVALUE(SHIFTS!DATE)))'),
+      row("SHIFTS", "CAL_FINE_LATE", "IFERROR(IF(SHIFTS!LAN_MUON>1,SHIFTS!LATE_MINUTE*MONTH!MUC,0),0)", "formula"),
+      row("MONTH", "MUC", "2000", "constant"),
+    ]);
+    const days = ["2026-12-01", "2026-12-02", "2026-12-03"];
+    const result = evaluateTemplateFormulas(rows, days.map((date, i) => ({ date, source: { ...source, lateMinutes: [5, 0, 7][i] } })), days);
+    expect(result.days.map(day => day.columns?.["SHIFTS!LAN_MUON"])).toEqual([1, 0, 2]);
+    expect(result.days.map(day => day.columns?.["SHIFTS!CAL_FINE_LATE"])).toEqual([0, 0, 14000]);
+    expect(result.issues).toEqual([]);
+  });
+  it("still rejects a whole column of another table where one value is needed", () => {
+    const result = evaluateTemplateFormulas(compileTemplateFormulas([row("DATES", "SAI", "SHIFTS!LATE_MINUTE+1")]), [{ date: dates[0], source }], dates);
+    expect(result.days[0].columns?.["DATES!SAI"]).toBeNull();
+    expect(result.issues.join(" ")).toContain("hàm tổng hợp");
+  });
   it("rejects dependencies that loop through system defaults or another table", () => {
     expect(() => compileTemplateFormulas([row("SHIFTS", "CAL_WORKDAY", "SUM(DATES!CAL_WORKDAY)", "formula")])).toThrow("phụ thuộc vòng");
     expect(() => compileTemplateFormulas([row("MONTH", "RATE", "SUM(SHIFTS!A)"), row("SHIFTS", "A", "MONTH!RATE")])).toThrow("phụ thuộc vòng");

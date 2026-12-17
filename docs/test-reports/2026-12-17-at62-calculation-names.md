@@ -1,4 +1,4 @@
-# AT-62 · File tính công dùng tên trong công thức · 17/12/2026
+# AT-62, AT-67 · File tính công dùng tên, nhận công thức 1Office · 17/12/2026
 
 ## Đối chiếu
 
@@ -19,6 +19,14 @@ Trường cùng sheet ghi là `SHEET!TÊN`. Riêng trường đứng trực ti�
 - 2.013 kiểm thử API và kiểm tra kiểu dữ liệu đạt.
 - Chưa mở file mới bằng Microsoft Excel hoặc Google Sheets. GitNexus không chạy được vì máy thiếu openssl@3, phạm vi ảnh hưởng kiểm bằng tìm kiếm mã: chỉ có `calculationFile` gọi bộ xuất này.
 
+## AT-67 · Nhận công thức chép từ 1Office
+
+- Chrome Trial, form thêm bảng chấm công: ô Công thức/giá trị là một dòng, không đặt độ dài tối đa. Chỉ xem, không lưu. Helios giữ ô một dòng, giới hạn mới 4.000 ký tự.
+- `DATEVALUE` trả số ngày kể từ 30/12/1899. 02/12/2026 cho 46358, trùng file 1Office.
+- Công thức ghi kèm tên của chính bảng đó được hiểu là dòng hiện tại khi cần một giá trị. Cột của bảng khác ở vị trí này vẫn báo lỗi như trước.
+- Chạy 17 công thức riêng trong file 1Office mẫu trên dữ liệu giả lập một tháng, với hai chức danh để đi qua hai nhánh phạt. Không có cảnh báo. Số lần đi muộn lũy kế tăng đúng 1 đến 10. Tính lại file xuất bằng LibreOffice, hai file đều không có ô lỗi, chỉ lệch làm tròn ở chữ số thập phân thứ tư như đã nêu trên.
+- Chưa thử nhập các công thức này trên giao diện QA.
+
 ## Còn lại
 
-AT-63 đến AT-67 trong `docs/backlog.yaml`.
+AT-63 đến AT-66 trong `docs/backlog.yaml`.
