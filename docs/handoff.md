@@ -1,6 +1,10 @@
+## 17/12/2026 · AT-65 · Nhãn cột file tính công
+
+[Biên bản](test-reports/2026-12-17-at65-calculation-labels.md). Không đổi schema, số công không đổi. Nhóm file tính công AT-63 đến AT-67 đã xong trên QA, chưa kiểm tra production.
+
 ## 17/12/2026 · AT-64 · Thứ tự cột file tính công và mã địa điểm
 
-[Biên bản](test-reports/2026-12-17-at64-calculation-columns.md). Có migration `20261217190000_at64_location_code`, chỉ thêm cột. Sau khi phát hành, địa điểm chấm công cũ có mã DD01, DD02...; nên đổi sang mã của đơn vị trước khi dùng trong công thức. Còn lại: AT-65 (nhãn cột).
+[Biên bản](test-reports/2026-12-17-at64-calculation-columns.md). Có migration `20261217190000_at64_location_code`, chỉ thêm cột. Sau khi phát hành, địa điểm chấm công cũ có mã DD01, DD02...; nên đổi sang mã của đơn vị trước khi dùng trong công thức.
 
 ## 17/12/2026 · LV-37 · Quy tắc lý do xin nghỉ
 

@@ -95,3 +95,10 @@ test('Trial 563 displays daily trip formulas separately from raw values and real
  assert.equal(keywordDocumentation({key:'REAL_WORKHOUR'},'SHIFTS').defaultValue,'=WORKHOUR');
  assert.equal(show('WORKDAY_BONUS').defaultValue,'=0');
 });
+test('AT-65 a built-in field is named per table and an unknown one keeps its own label',()=>{
+ const {keywordLabel}=require('./attendance-template-keyword-docs.ts');
+ assert.equal(keywordLabel('SHIFTS','CAL_WORKDAY','Công làm việc thực tính'),'Công làm việc');
+ assert.equal(keywordLabel('DATES','CAL_WORKDAY','Công làm việc thực tính'),'Công làm việc trong ngày');
+ assert.equal(keywordLabel('DATES','LEAVE_WORKHOUR',''),'Số giờ được tính công của đơn xin nghỉ');
+ assert.equal(keywordLabel('DATES','KHONG_CO','Tên riêng'),'Tên riêng');
+});

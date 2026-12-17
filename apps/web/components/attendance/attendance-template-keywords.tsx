@@ -6,7 +6,7 @@ import {keywordDocumentation,orderedTemplateKeywords} from "@/lib/attendance-tem
 import type {TemplateKeyword} from "@/lib/attendance-template-types";
 import css from "./attendance-template-keywords.module.css";
 
-export const TEMPLATE_TABLE_LABELS=[{value:"SHIFTS",label:"Ca (SHIFTS)"},{value:"DATES",label:"Ngày (DATES)"},{value:"OVERTIMES",label:"Đơn làm thêm (OVERTIMES)"},{value:"MISSIONS",label:"Đơn công tác (MISSIONS)"},{value:"MEETINGS",label:"Đơn vắng mặt (MEETINGS)"},{value:"MONTH",label:"Tháng (MONTH)"},{value:"CHECKINOUTS",label:"Chốt vân tay (CHECKINOUTS)"}];
+export const TEMPLATE_TABLE_LABELS=[{value:"SHIFTS",label:"Ca (SHIFTS)"},{value:"DATES",label:"Ngày (DATES)"},{value:"OVERTIMES",label:"Làm thêm (OVERTIMES)"},{value:"MISSIONS",label:"Đơn công tác (MISSIONS)"},{value:"MEETINGS",label:"Đơn vắng mặt (MEETINGS)"},{value:"MONTH",label:"Tháng (MONTH)"},{value:"CHECKINOUTS",label:"Chốt vân tay (CHECKINOUTS)"}];
 const tabLabels=["TK(từ khóa) bảng ca","TK bảng ngày","TK bảng đơn làm thêm","TK bảng đơn công tác","TK bảng đơn vắng mặt","Từ khóa bảng đơn tháng","TK bảng chốt vân tay"];
 export const AttendanceTemplateKeywords=forwardRef<HTMLDialogElement,{keywords?:TemplateKeyword[];onClose:()=>void}>(function AttendanceTemplateKeywords({keywords,onClose},ref){
   const [loaded,setLoaded]=useState<TemplateKeyword[]|null>(null),[error,setError]=useState(""),[loading,setLoading]=useState(false),[scope,setScope]=useState("SHIFTS");

@@ -1112,8 +1112,8 @@ modules:
         phase: 9
         api: ["GET /attendance-templates/calculation-file"]
         ui: /user/attendance/timesheet
-        status: todo
-        note: "Nhãn DATES, SHIFTS, MONTH còn khác chữ (Số phút đi muộn / Phút đi muộn, chốt đến / check in, hậu tố 1/0). Nhãn loại nghỉ ở MONTH của 1Office là [MÃ] Tên. Cần đối chiếu từ điển trên Trial vì nhãn dùng chung với màn hình công thức. Giữ nhãn đúng ở chỗ file 1Office ghi sai, như CONTRACT_DATE_FINISH."
+        status: done
+        note: "17/12 File tính công dùng nhãn của file 1Office trên cả 8 sheet. Ô chọn Tên cột/ô và chi tiết mẫu dùng chữ, thứ tự của từ điển Trial. Giữ tên đúng ở 5 cột 1Office ghi sai hoặc không đặt tên. Xem docs/test-reports/2026-12-17-at65-calculation-labels.md."
         depends: [AT-18]
       - id: AT-66
         title: Mã loại nghỉ theo ký hiệu công ty trong công thức bảng công

@@ -120,8 +120,8 @@ const sourceDocs:Record<string,Documentation>={
  "DATES!WORKOFF":{label:"Ngày không làm việc", example:"0|1", description:"Trả lại 0 nếu là ngày làm việc ( được phân ca, nghỉ tuần hoặc lễ ), 1 nếu ngược lại"},
  "DATES!LEAVE":{label:"Số ngày nghỉ", example:"0.5", description:"Số ngày xin nghỉ trong ngày"},
  "DATES!LEAVE_P":{label:"Số ngày nghỉ phép", example:"0.5", description:"Số ngày nghỉ phép"},
- "DATES!LEAVE_NOREASON":{label:"Số ngày nghỉ phép", example:"0.5", description:"Số ngày nghỉ phép"},
- "DATES!LEAVE_WORKHOUR":{label:"Số ngày nghỉ phép", example:"3.5", description:"Số ngày nghỉ phép"},
+ "DATES!LEAVE_NOREASON":{label:"Số ngày nghỉ không lý do", example:"0.5", description:"Số ngày nghỉ làm không lý do"},
+ "DATES!LEAVE_WORKHOUR":{label:"Số giờ được tính công của đơn xin nghỉ", example:"3.5", description:"Tổng số giờ được chấm công của các đơn xin nghỉ trong ngày"},
  "DATES!LEAVE_WORKDAY":{label:"Số công được tính công của đơn xin nghỉ", example:"3.5"},
  "DATES!LEAVE_NOWORKHOUR":{label:"Số giờ không được tính công của đơn xin nghỉ", example:"4", description:"Tổng số giờ không được chấm công của các đơn xin nghỉ trong ngày làm việc"},
  "DATES!LEAVE_NOWORKDAY":{label:"Số công không được tính công của đơn xin nghỉ", example:"4"},
@@ -494,6 +494,8 @@ export function keywordDocumentation(keyword:TemplateKeyword,scope:string):Docum
  const formula=keyword.defaults?.[scope];
  return {...doc,...(formula?{defaultValue:formula.startsWith("=")?formula:"="+formula}:{}),description:doc.description??(keyword.key.startsWith("LEAVE_TYPE_")?"Loại nghỉ trong cấu hình công ty":undefined)};
 }
+// AT-65: a built-in field has one name per table, the same in the dictionary, the form and the file.
+export const keywordLabel=(scope:string,key:string,fallback:string)=>keywordDocumentation({key,label:fallback,scopes:[scope]},scope).label??fallback;
 export function orderedTemplateKeywords(keywords:TemplateKeyword[],scope:string){
  const keys=order[scope]??[],rank=(key:string)=>{const index=keys.indexOf(key);if(index>=0)return index;
    if(scope==="MONTH"){

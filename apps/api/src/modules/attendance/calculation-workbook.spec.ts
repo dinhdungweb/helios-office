@@ -184,11 +184,11 @@ it("writes the 1Office trip, department and minute formulas only where they give
     const sheet = book.getWorksheet(name)!;
     return sheet.getRow(line).getCell((sheet.getRow(1).values as string[]).indexOf(label)).value;
   };
-  const days = [2, 3, 4, 5, 6].map((line) => read("DATES", "Công công tác", line));
+  const days = [2, 3, 4, 5, 6].map((line) => read("DATES", "Công công tác trong ngày", line));
   const formula = "IF(DATES!MISSIONDAY>0,DATES!MISSIONDAY,0)";
   expect(days).toEqual([{ formula, result: 1 }, 0.94, null, 0, { formula }]);
-  expect(read("DATES", "Phút công tác", 3)).not.toEqual(expect.objectContaining({ formula: expect.anything() }));
-  expect(read("SHIFTS", "Phút làm việc thực tế", 2)).toEqual({ formula: "SHIFTS!WORKMINUTE", result: 450 });
+  expect(read("DATES", "Phút làm việc của ngày công tác", 3)).not.toEqual(expect.objectContaining({ formula: expect.anything() }));
+  expect(read("SHIFTS", "Số phút đã làm việc thực tế trong ngày", 2)).toEqual({ formula: "SHIFTS!WORKMINUTE", result: 450 });
   const month = book.getWorksheet("MONTH")!.getColumn(2).values;
   expect(month).toContainEqual({ formula: "MONTH!DEPART_DEEP0", result: "Công ty" });
 });
@@ -235,4 +235,26 @@ it("orders catalogue columns like 1Office and leaves Helios fields last", async 
   month.eachRow((row) => values.set(String(row.getCell(1).value), row.getCell(2).value));
   expect(values.get("MONTH")).toBe(12);
   expect(values.get("YEAR")).toBe(2026);
+});
+
+it("names columns like 1Office, keeps the author's name on own columns and the right name where 1Office is wrong", async () => {
+  const formulas = compileTemplateFormulas([
+    { ...column("DATES", "CAL_MEALDAY", "1+1"), kind: "formula", label: "Tên cũ" },
+    { ...column("DATES", "QA_NGAY", "1+1"), label: "Cột của tôi" },
+  ]);
+  let save!: ReturnType<typeof calculationWorkbook>;
+  evaluateTemplateFormulas(formulas, [{ date: "2026-12-01", source: null }], ["2026-12-01"], undefined, {}, new Map(), (trace) => {
+    save = calculationWorkbook(trace, [...ATTENDANCE_KEYWORDS]);
+  });
+  const book = new Workbook();
+  await book.xlsx.load(Uint8Array.from(await save()).buffer);
+  const headers = (sheet: string) => book.getWorksheet(sheet)!.getRow(1).values as string[];
+  const months: string[] = [];
+  book.getWorksheet("MONTH")!.eachRow((row) => months.push(String(row.getCell(1).value)));
+  expect(headers("DATES")).toEqual(expect.arrayContaining(["Phút đi muộn", "Công ăn", "Cột của tôi", "Số giờ được tính công của đơn xin nghỉ"]));
+  expect(headers("DATES")).not.toContain("Tên cũ");
+  expect(headers("SHIFTS")).toEqual(expect.arrayContaining(["Ca chính hay không", "Thời gian check in trong ca"]));
+  expect(headers("SHIFTMORES").slice(1)).toEqual(["Ngày", "Ca tăng", "Lý do"]);
+  expect(headers("CHECKINOUTS")).toEqual(expect.arrayContaining(["Ngày chốt", "Nguồn"]));
+  expect(months).toEqual(expect.arrayContaining(["Thâm niên", "Ngày hết hạn hợp đồng", "Tổng số ngày thứ bảy"]));
 });

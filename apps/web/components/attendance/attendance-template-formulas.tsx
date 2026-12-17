@@ -6,14 +6,17 @@ import {FormSelect} from "@/components/ui/form-controls";
 import type {TemplateFormulaRow,TemplateOptions} from "@/lib/attendance-template-types";
 import type {TemplateFormulaDraft} from "@/lib/attendance-template-draft";
 import {AttendanceTemplateKeywords,TEMPLATE_TABLE_LABELS} from "./attendance-template-keywords";
+import {keywordLabel,orderedTemplateKeywords} from "@/lib/attendance-template-keyword-docs";
 import css from "./attendance-template.module.css";
 
 const targets=[{value:"CAL_WORKDAY",label:"Công làm việc"},{value:"CAL_WORKHOUR",label:"Giờ làm việc thực tính"},{value:"CAL_WORKMINUTE",label:"Phút làm việc thực tính"},{value:"CAL_MEALDAY",label:"Công ăn"}];
 const scopeOrder=["MONTH","DATES","SHIFTS","OVERTIMES","MEETINGS","MISSIONS","CHECKINOUTS"];
 export function AttendanceTemplateFormulas({value,onChange,keywords}:{value:TemplateFormulaDraft[];onChange:(rows:TemplateFormulaDraft[])=>void;keywords:TemplateOptions["formulaKeywords"]}){
   const dictionary=useRef<HTMLDialogElement>(null),dictionaryOrigin=useRef<HTMLButtonElement|null>(null);
-  const availableTargets=keywords?.filter(keyword=>keyword.calculated).map(keyword=>({value:keyword.key,label:keyword.label,scopes:keyword.scopes}))??targets.map(target=>({...target,scopes:["SHIFTS","DATES","OVERTIMES","MONTH"]}));
-  const targetsFor=(scope?:string)=>availableTargets.filter(target=>scope&&target.scopes.includes(scope));
+  // The same names and order as the dictionary of each table, as on 1Office.
+  const targetsFor=(scope?:string)=>!scope?[]:keywords
+    ?orderedTemplateKeywords(keywords,scope).filter(keyword=>keyword.calculated).map(keyword=>({value:keyword.key,label:keywordLabel(scope,keyword.key,keyword.label)}))
+    :["SHIFTS","DATES","OVERTIMES","MONTH"].includes(scope)?targets:[];
   const rows=value.length?value:[{}];
   const change=(index:number,patch:TemplateFormulaDraft)=>onChange(rows.map((row,i)=>i===index?{...row,...patch}:row));
   return <><details open className={css.formulaSection}><summary className={css.formulaHeading}><h3>Công thức chấm công</h3><Button variant="text" onClick={event=>{event.preventDefault();dictionaryOrigin.current=event.currentTarget;dictionary.current?.showModal();}}><ListBullets size={16} aria-hidden="true"/>Từ khóa</Button></summary>
@@ -28,7 +31,7 @@ export function AttendanceTemplateFormulas({value,onChange,keywords}:{value:Temp
         const target=rowTargets[0];
         change(i,{kind:kind as TemplateFormulaRow["kind"],...(kind==="formula"&&target?{key:target.value,label:target.label,result:"number"}:row.kind==="formula"?{key:"",label:""}:{})});
       }}/></td>
-      <td>{row.kind==="formula"?<FormSelect floating ariaLabel={`Đại lượng dòng ${i+1}`} menuLabel="Tên cột/ô" placeholder="Tên cột/ô" value={row.key??""} options={rowTargets} onValueChange={key=>change(i,{key,label:availableTargets.find(target=>target.value===key)?.label??key})}/>:<input disabled={!row.kind} aria-label={`Tên cột dòng ${i+1}`} placeholder="Tên cột/ô" maxLength={200} value={row.label??""} onChange={e=>change(i,{label:e.target.value})}/>}</td>
+      <td>{row.kind==="formula"?<FormSelect floating ariaLabel={`Đại lượng dòng ${i+1}`} menuLabel="Tên cột/ô" placeholder="Tên cột/ô" value={row.key??""} options={rowTargets} onValueChange={key=>change(i,{key,label:rowTargets.find(target=>target.value===key)?.label??key})}/>:<input disabled={!row.kind} aria-label={`Tên cột dòng ${i+1}`} placeholder="Tên cột/ô" maxLength={200} value={row.label??""} onChange={e=>change(i,{label:e.target.value})}/>}</td>
       <td><input aria-label={`Từ khóa dòng ${i+1}`} placeholder="Từ khóa" readOnly={row.kind==="formula"} maxLength={40} pattern="[A-Z][A-Z0-9_]*" value={row.key??""} onChange={e=>change(i,{key:e.target.value.toUpperCase()})}/></td>
       <td><input aria-label={`Công thức dòng ${i+1}`} placeholder="Công thức/giá trị" maxLength={4001} value={row.expression??""} onChange={e=>change(i,{expression:e.target.value})}/></td>
       <td><FormSelect floating disabled={!monthly||row.kind==="formula"} ariaLabel={`Kết quả dòng ${i+1}`} menuLabel="Kết quả" placeholder="Số / chữ" value={row.result??""} options={[{value:"number",label:"Kiểu số"},{value:"text",label:"Kiểu chữ",disabled:row.kind==="formula"}]} onValueChange={result=>change(i,{result:result as "number"|"text"})}/></td>

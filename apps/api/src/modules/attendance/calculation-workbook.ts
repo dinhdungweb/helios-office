@@ -2,6 +2,7 @@ import { BadRequestException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { Workbook, type Cell } from "exceljs";
 import PizZip from "pizzip";
+import { calculationLabels } from "./calculation-labels";
 import { calculationMonthTail, calculationOrder, catalogueOrder } from "./calculation-layout";
 import type { CalculationTrace } from "./calculation-data";
 import { compileAttendanceExpression, takesRange } from "./attendance-template-expression";
@@ -111,7 +112,6 @@ export function calculationWorkbook(
   const rowsFor = (sheet: TemplateFormulaScope) =>
     sheet === "SHIFTS" ? shifted : trace.tables[sheet].map((r, i) => ({ ...r, i }));
   const custom = new Map(trace.rows.map((row) => [row.scope + "!" + row.key, row]));
-  const extras: Record<string, string> = { SHIFT: "Ca tăng", REASON: "Lý do", DATETIME: "Thời gian chốt" };
   const add = (s: Sheet, key: string, label = key, expression?: string) => {
     const fields = columns.get(s)!;
     if (!validKey.test(key)) return;
@@ -124,7 +124,7 @@ export function calculationWorkbook(
   };
   for (const s of sheets) {
     columns.set(s, new Map());
-    for (const key of calculationOrder[s].split(" ")) add(s, key, extras[key] ?? key);
+    for (const key of calculationOrder[s].split(" ")) add(s, key, calculationLabels[s][key]);
     if (s === "SHIFTMORES") continue;
     const items = keywords.filter((item) => item.scopes.includes(s));
     for (const key of catalogueOrder(s, items.map((item) => item.key))) add(s, key);
@@ -133,6 +133,9 @@ export function calculationWorkbook(
     // Fields that 1Office does not have follow the columns of the template.
     for (const item of items) add(s, item.key, item.label, item.defaults?.[s]);
     for (const row of trace.rows) if (row.scope === s) add(s, row.key, row.label, row.expression);
+    // AT-65. A column of the template keeps the name its author gave it.
+    for (const [key, label] of Object.entries(calculationLabels[s]))
+      if ((custom.get(s + "!" + key)?.kind ?? "formula") === "formula") add(s, key, label);
   }
   const matched = new Map<string, ReturnType<typeof compileAttendanceExpression>>();
   for (const s of ATTENDANCE_FORMULA_TABLES)
