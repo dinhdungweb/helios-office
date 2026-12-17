@@ -94,3 +94,7 @@
 .createDialog:global(.account-dialog) { border-radius:var(--radius-sm); }
 .createDialog .editTable input:disabled { background:var(--color-surface-strong); }
 .invalid{display:block;color:var(--color-danger);margin-top:4px;font-size:12px;line-height:16px}
+
+@media (hover:hover) and (pointer:fine) {
+  .pickRow:not(:hover):not(:focus-within) .rowActions { opacity:0; pointer-events:none; }
+}

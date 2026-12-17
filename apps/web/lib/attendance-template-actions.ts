@@ -22,8 +22,8 @@ export async function attendanceTemplateHistory(id:string,month:string){return r
 export async function saveAttendanceTemplate(input:AttendanceTemplateInput,id?:string){return request(id?"/"+encodeURIComponent(id):"",id?"PATCH":"POST",input);}
 export async function getAttendanceTemplateReport(id:string,month:string,page:number,q:string,filter="",shared=false){return request<TemplateReport>("/"+encodeURIComponent(id)+"/report?"+new URLSearchParams({month,page:String(page),limit:"50",q,...(shared?{shared:"1"}:{}),...(filter?{filter}:{})}));}
 
-export async function getMealTemplateReport(id:string,month:string,page:number,q:string,filter:string,sorting?:{sort:string;order:"asc"|"desc"}) {
-  const params = new URLSearchParams({month,page:String(page),limit:"100",q,...sorting,...(filter?{filter}:{})});
+export async function getMealTemplateReport(id:string,month:string,page:number,q:string,filter:string,sorting?:{sort:string;order:"asc"|"desc"},organization?:{departmentId?:string;positionId?:string}) {
+  const params = new URLSearchParams({month,page:String(page),limit:"100",q,...sorting,...organization,...(filter?{filter}:{})});
   return request<TemplateReport>("/"+encodeURIComponent(id)+"/report?"+params);
 }
 

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { RowActionConfiguration } from "@/components/ui/row-action-configuration";
 import { FormCheckbox } from "@/components/ui/form-controls";
 import { ModalDialog } from "@/components/ui/primitives";
 import {
@@ -555,8 +556,34 @@ export function MachineExport({ params, selection, automatic = false, className 
   );
 }
 
+const exportMenuEndpoint = "/api/user-preferences/attendance.export.row-actions";
+const exportActions = {
+  download: {label:"Tải xuống", Icon:FileDownload},
+  edit: {label:"Sửa", Icon:PencilSimple},
+  delete: {label:"Xóa", Icon:Trash},
+};
+type ExportAction = keyof typeof exportActions;
+const defaultExportGroups: ExportAction[][] = [["download"], ["edit","delete"]];
+
+function validExportGroups(value:unknown): value is ExportAction[][] {
+  return Array.isArray(value) && value.length <= 8 &&
+    value.every(group => Array.isArray(group) && group.every(key => typeof key === "string" && Object.hasOwn(exportActions,key))) &&
+    new Set(value.flat()).size === value.flat().length;
+}
+
 export function MachineHistory({ progress = false, exportType, job }: { progress?: boolean; exportType?: string; job?: string }) {
   const [rows, update] = useState<DeviceExportEntry[] | null>(null);
+  const [groups,setGroups] = useState(defaultExportGroups);
+  const [customizing,setCustomizing] = useState(false);
+  useEffect(()=>{
+    if (!progress) return;
+    const controller = new AbortController();
+    void fetch(exportMenuEndpoint,{signal:controller.signal,cache:"no-store"})
+      .then(response=>response.ok ? response.json() : null)
+      .then(data=>{if (!controller.signal.aborted && validExportGroups(data?.value)) setGroups(data.value);})
+      .catch(()=>{ /* Use the default actions when preferences are unavailable. */ });
+    return ()=>controller.abort();
+  },[progress]);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [limit, setLimit] = useState(100);
@@ -670,9 +697,8 @@ export function MachineHistory({ progress = false, exportType, job }: { progress
   };
   const openMenu = (id: string, x: number, y: number) => setMenu({
     id, x: Math.max(4, Math.min(x, window.innerWidth - 244)),
-    y: Math.max(4, Math.min(y, window.innerHeight - (progress ? 158 : 70))),
+    y: Math.max(4, Math.min(y, window.innerHeight - (progress ? 226 : 70))),
   });
-  const action = progress ? "Tải xuống" : "Tải lại";
   const columns = progress
     ? ["", "Tiêu đề", "Đối tượng", "Tiến trình", "Cập nhật cuối", "Người tạo"]
     : ["Bắt đầu", "Cập nhật", "Số bản ghi", "Trạng thái", "Tiến độ", "Người thực hiện"];
@@ -765,16 +791,28 @@ export function MachineHistory({ progress = false, exportType, job }: { progress
         </div>
       )}
       {menu && <div className={styles.context} role="menu" ref={menuRef} style={{left: menu.x, top: menu.y}}>
-        <button type="button" role="menuitem" disabled={rows?.find(r => r.id === menu.id)?.status !== "ready"} onClick={() => void download(menu.id)}>
-          <FileDownload size={16} />{action}
-        </button>
-        {progress && <>
-          <button type="button" role="menuitem" disabled><PencilSimple size={16}/>Sửa</button>
-          <button type="button" role="menuitem" onClick={() => { confirmRemoval([menu.id]); setMenu(null); }}>
-            <Trash size={16}/>Xóa
+        {progress ? <>
+          {groups.map((group,index)=>group.length>0 && <div key={index} className={styles.contextGroup}>
+            {group.map(key=>{
+              const {label,Icon}=exportActions[key];
+              const status=rows?.find(row=>row.id===menu.id)?.status;
+              const disabled=key==="edit" || (key==="download" ? status!=="ready" : !status || status==="running");
+              return <button key={key} type="button" role="menuitem" disabled={disabled} onClick={()=>{
+                if(key==="download") void download(menu.id);
+                if(key==="delete"){confirmRemoval([menu.id]);setMenu(null);}
+              }}><Icon size={16}/>{label}</button>;
+            })}
+          </div>)}
+          <button type="button" role="menuitem" className={styles.customizeAction} onClick={()=>{setMenu(null);setCustomizing(true);}}>
+            <SlidersHorizontal size={16}/>Tùy chỉnh
           </button>
-        </>}
+        </> : <button type="button" role="menuitem" disabled={rows?.find(r=>r.id===menu.id)?.status!=="ready"} onClick={()=>void download(menu.id)}>
+          <FileDownload size={16}/>Tải lại
+        </button>}
       </div>}
+      {progress && customizing && <div className={styles.exportConfig}><RowActionConfiguration title="Tùy chỉnh tác vụ chuột phải File export"
+        groups={groups} defaults={defaultExportGroups} actions={exportActions} endpoint={exportMenuEndpoint}
+        onClose={()=>setCustomizing(false)} onDone={setGroups}/></div>}
       {pending.length > 0 && <Popup title="Xác nhận" close={() => { if (!removing) confirmRemoval([]); }}>
         <p className={styles.notice}>Bạn có chắc muốn xóa {pending.length === 1 ? "bản ghi này" : pending.length + " bản ghi đã chọn"}?</p>
         <footer className={styles.editorFooter}>

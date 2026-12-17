@@ -300,33 +300,33 @@
   width: auto;
 }
 .table[data-default-columns] :is(th, td):first-child { width: 50px; min-width: 50px; padding-inline: 10px; }
-.table[data-default-columns] th[data-col="creator"] { width: 6.01751%; }
-.table[data-default-columns] th[data-col="name"] { width: 16.90372%; }
-.table[data-default-columns] th[data-col="status"] { width: 7.87746%; }
-.table[data-default-columns] th[data-col="location"] { width: 18.87309%; }
-.table[data-default-columns] th[data-col="code"] { width: 9.51860%; }
-.table[data-default-columns] th[data-col="address"] { width: 12.52735%; }
-.table[data-default-columns] th[data-col="from"] { width: 7.54923%; }
-.table[data-default-columns] th[data-col="allow"] { width: 10.39387%; }
+.table[data-default-columns] th[data-col="creator"] { width: 7.36096%; }
+.table[data-default-columns] th[data-col="name"] { width: 16.63032%; }
+.table[data-default-columns] th[data-col="status"] { width: 7.74264%; }
+.table[data-default-columns] th[data-col="location"] { width: 18.53871%; }
+.table[data-default-columns] th[data-col="code"] { width: 9.32388%; }
+.table[data-default-columns] th[data-col="address"] { width: 12.32279%; }
+.table[data-default-columns] th[data-col="from"] { width: 7.41549%; }
+.table[data-default-columns] th[data-col="allow"] { width: 10.19629%; }
 /* The selection box stays at 50px. The date column fills the remainder. */
-.table[data-default-columns="other"] th[data-col="creator"] { width: 6.450386%; }
-.table[data-default-columns="other"] th[data-col="name"] { width: 18.155400%; }
-.table[data-default-columns="other"] th[data-col="status"] { width: 8.466199%; }
-.table[data-default-columns="other"] th[data-col="location"] { width: 13.115046%; }
-.table[data-default-columns="other"] th[data-col="code"] { width: 10.201202%; }
-.table[data-default-columns="other"] th[data-col="address"] { width: 13.458558%; }
-.table[data-default-columns="other"] th[data-col="from"] { width: 8.125410%; }
-.table[data-default-columns="other"] th[data-col="allow"] { width: 11.158122%; }
-.table[data-default-columns="hanet"] th[data-col="creator"] { width: 6.352781%; }
-.table[data-default-columns="hanet"] th[data-col="status"] { width: 8.337515%; }
-.table[data-default-columns="hanet"] th[data-col="logs"] { width: 4.958557%; }
-.table[data-default-columns="hanet"] th[data-col="people"] { width: 6.916035%; }
-.table[data-default-columns="hanet"] th[data-col="location"] { width: 19.933476%; }
-.table[data-default-columns="hanet"] th[data-col="code"] { width: 5.817338%; }
-.table[data-default-columns="hanet"] th[data-col="connection"] { width: 8.978734%; }
-.table[data-default-columns="hanet"] th[data-col="sync"] { width: 9.242637%; }
-.table[data-default-columns="hanet"] th[data-col="from"] { width: 8.003273%; }
-.table[data-default-columns="hanet"] th[data-col="allow"] { width: 10.989644%; }
+.table[data-default-columns="other"] th[data-col="creator"] { width: 7.68811%; }
+.table[data-default-columns="other"] th[data-col="name"] { width: 17.28462%; }
+.table[data-default-columns="other"] th[data-col="status"] { width: 8.06979%; }
+.table[data-default-columns="other"] th[data-col="location"] { width: 15.37623%; }
+.table[data-default-columns="other"] th[data-col="code"] { width: 9.70556%; }
+.table[data-default-columns="other"] th[data-col="address"] { width: 12.81352%; }
+.table[data-default-columns="other"] th[data-col="from"] { width: 7.74264%; }
+.table[data-default-columns="other"] th[data-col="allow"] { width: 10.63250%; }
+.table[data-default-columns="hanet"] th[data-col="creator"] { width: 7.79716%; }
+.table[data-default-columns="hanet"] th[data-col="status"] { width: 8.17884%; }
+.table[data-default-columns="hanet"] th[data-col="logs"] { width: 4.85278%; }
+.table[data-default-columns="hanet"] th[data-col="people"] { width: 6.81570%; }
+.table[data-default-columns="hanet"] th[data-col="location"] { width: 19.62923%; }
+.table[data-default-columns="hanet"] th[data-col="code"] { width: 5.72519%; }
+.table[data-default-columns="hanet"] th[data-col="connection"] { width: 8.83315%; }
+.table[data-default-columns="hanet"] th[data-col="sync"] { width: 9.10578%; }
+.table[data-default-columns="hanet"] th[data-col="from"] { width: 7.85169%; }
+.table[data-default-columns="hanet"] th[data-col="allow"] { width: 10.79607%; }
 .table[data-default-columns="hanet"] :is(th, td):is([data-col="logs"], [data-col="people"], [data-col="connection"], [data-col="sync"]) { text-align: center; }
 @media (min-width: 1024px) {
   .tableArea:has(.table[data-default-columns]) { margin-right: 0; margin-top: 15px; }
@@ -380,3 +380,16 @@
 .propertyLink { display: inline-block; color: inherit; text-decoration: none; }
 .propertyLink:hover, .propertyLink:active { color: var(--color-accent-primary); }
 .propertyLink:focus-visible { outline: 2px solid var(--color-accent-primary); outline-offset: 2px; }
+
+/* File export uses a compact header and a 44px row in each section. */
+.exportConfig .actionDialog {border:0;border-radius:8px}
+.exportConfig .actionDialog :global(.account-dialog-header) {height:49px;min-height:49px;padding:0 16px}
+.exportConfig .actionDialog :global(.account-dialog-header) button {color:var(--color-accent-primary)}
+.exportConfig .actionSection {margin-inline:4px}
+.exportConfig .actionSection > header {height:45px;padding-block:0}
+.exportConfig .actionSection > div {gap:0;padding:12px 24px}
+.exportConfig .actionRow {min-height:44px}
+.exportConfig .actionRow > button {opacity:1}
+.exportConfig .addSection {padding:0;min-height:46px}
+.exportConfig .editorFooter {padding:8px}
+.exportConfig .editorFooter button {height:28px;min-height:28px;padding-block:0}

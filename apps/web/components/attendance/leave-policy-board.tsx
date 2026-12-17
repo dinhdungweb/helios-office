@@ -620,7 +620,7 @@ export function LeavePolicyBoard({
                   Hợp đồng đầu tiên thuộc loại được tính phép quyết định tháng bắt đầu có phép.<br />
                   • Ký trước ngày chốt thì tính từ tháng ký hợp đồng.<br />
                   • Ký từ ngày chốt trở đi thì tính từ tháng tiếp theo.<br />
-                  Các tháng từ ngày bắt đầu tính phép đến trước tháng có phép được xử lý theo lựa chọn phép bù bên cạnh. <LeaveGrantExample />
+                  Các tháng từ ngày bắt đầu tính phép đến trước tháng có phép (ví dụ thời gian thử việc) được xử lý theo lựa chọn phép bù bên cạnh. <LeaveGrantExample />
                 </>}
               >
                 {numeric(
@@ -649,7 +649,7 @@ export function LeavePolicyBoard({
               {toggle(
                 "grantOnContractStart",
                 "Cộng phép ngay khi bắt đầu hợp đồng được tính phép",
-                "Tháng bắt đầu hợp đồng được tính phép luôn có phép: phép của tháng đó cùng phép bù các tháng trước được cộng vào đúng ngày bắt đầu hợp đồng, trước ngày này nhân sự chưa dùng được. Không áp dụng khi có cài đặt Số tháng thực hiện hợp đồng để được tính phép.",
+                "Tháng bắt đầu hợp đồng được tính phép luôn có phép: phép của tháng đó cùng phép bù các tháng trước được cộng vào đúng ngày bắt đầu hợp đồng, trước ngày này nhân sự chưa dùng được. Ngày chốt chỉ áp dụng cho tháng bắt đầu tính phép (ví dụ tháng vào làm). Các tháng sau cộng theo “Ngày được thêm phép mới của tháng”. Không áp dụng khi có cài đặt “Số tháng thực hiện hợp đồng để được tính phép”. Xem ví dụ ở mục ngày chốt phía trên.",
               )}
               {toggle(
                 "bonusEnabled",

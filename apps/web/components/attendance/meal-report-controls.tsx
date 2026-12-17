@@ -6,10 +6,10 @@ import {FormMonthPicker} from "@/components/ui/form-month-picker";
 import styles from "./attendance-subreport.module.css";
 
 type Option={id:string;name:string};
-export function MealReportControls({month,mode,selected,q,options,pageCount,ctab="",filter="",sorting}:{sorting?:{sort:string;order:"asc"|"desc"};month:string;mode:string;selected:string;q:string;options:Option[];pageCount:number|null;ctab?:string;filter?:string}){
+export function MealReportControls({month,mode,selected,q,options,pageCount,ctab="",filter="",sorting,organization}:{organization?:{departmentId?:string;positionId?:string};sorting?:{sort:string;order:"asc"|"desc"};month:string;mode:string;selected:string;q:string;options:Option[];pageCount:number|null;ctab?:string;filter?:string}){
   const router=useRouter();
   const navigate=(nextMonth:string,nextTemplate:string)=>{
-    const params=new URLSearchParams({month:nextMonth,mode,template:nextTemplate,q,...sorting,...(ctab?{ctab,filter}:{})});
+    const params=new URLSearchParams({month:nextMonth,mode,template:nextTemplate,q,...sorting,...organization,...(ctab?{ctab,filter}:{})});
     router.push(`/user/attendance/timesheet/meals?${params}`);
   };
   return <div className={styles.mealControls}>

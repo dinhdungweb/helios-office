@@ -59,6 +59,18 @@ export class TimesheetQueryDto extends ListQueryDto {
   @IsString()
   departmentId?: string;
 
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(150)
+  positionId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(150)
+  mealDepartmentId?: string;
+
   @ApiPropertyOptional({ description: "AT-57 custom tab filter: JSON array of {departmentIds, positionIds, jobTitleIds} groups joined with OR" })
   @IsOptional()
   @IsString()

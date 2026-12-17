@@ -1,3 +1,15 @@
+## 17/12/2026 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39 · Công ăn và tùy chỉnh file export
+
+[Biên bản đối chiếu Chrome](test-reports/2026-12-17-at32-39-filters.md). Kiểm tra trên Trial và Helios QA cùng hồ sơ HELIOSOFFICIAL. Sửa ba bảng máy, hộp Sửa phép, giải thích chính sách, liên kết và lọc công ăn trước phân trang, nút lịch tự động, nhóm người xem và tùy chỉnh File export. QA 13165 đã trả lại Phép năm 0. Thử chuyển phòng trong QA, lưu và đặt lại menu theo tài khoản. Không có migration. Giữ partial vì chưa xác nhận được quyền dương trên Trial với tài khoản chỉ thuộc phòng QA và chưa kiểm đủ biến thể phát sinh. Xem chi tiết phạm vi và sai khác tại biên bản.
+
+## 17/12/2026 12h38 · Hậu kiểm AT-32, AT-34, AT-35, AT-37, AT-38, AT-39
+
+[Biên bản đối chiếu Trial và QA](test-reports/2026-12-17-at32-39-punches.md). [756049c](https://github.com/dinhdungweb/helios-office/commit/756049c941932eb1fbf14bc48b9af2fe0341ca98) gồm b55e3f4. VPS160 DEPLOY_OK lúc 12h37m05, web, API và worker cùng SHA. Build VgB162wF06rllgiRLutkL. Health 200 hai lần, DB, Redis, worker hoạt động, chưa đăng nhập API nhân sự trả 401 và báo cáo trả 307. GitHub Actions bị khóa thanh toán. Máy cục bộ và VPS đều đạt 2.006 API, 119 tích hợp, 107 web, 25 kiểm thử triển khai, audit strict, build, typecheck và lint. Cục bộ 87 cảnh báo, không lỗi.
+
+Bộ triển khai tự động từ chối DROP NOT NULL trên Shift.overtimeOnShiftDate. Chạy một lần có khóa triển khai và kiểm tra đúng SHA, đúng một migration 20261217112500_at38_optional_overtime_date với SHA256 3d69f91d69ae8bd611520f8f14e8db2ae059a0b89dcf36be9b87ed094fb83bd2. Lần thử đầu bị bước dọn container của timer dừng trước khi áp migration. Đã tạm dừng timer lúc chạy lại, xác nhận tự bật sau khi xong. Không thay đổi tập tin điều khiển VPS. Backup 715270 byte, Prisma hoàn tất, boolean nullable mặc định false, hai ca hiện có đều giữ false. Không chạy tính lại hay nhập dữ liệu nghiệp vụ production.
+
+Chrome HELIOSOFFICIAL trước và sau chuyển bản đều đạt [33/33 URL](test-reports/2026-12-17-at32-39-production33.md) theo đường dẫn cuối, nội dung, không lỗi tải hoặc tràn ngang toàn trang, không mất cột đầu bảng và nút xuất. 10/10 báo cáo có Export. Đi muộn, Về sớm, Tổng hợp thêm ba liên kết ở cột họ tên, phòng ban, vị trí. Thử cả 6 lượt lọc phòng và vị trí, đúng ID, Đi muộn và Tổng hợp 3 → 2 → 3 khi quay lại, Về sớm 6 → 6 → 6. Xác minh đích liên kết hồ sơ, không mở hồ sơ thật để kiểm thử. Chưa đủ bằng chứng đóng sáu mục, còn máy thật, tháng HR đã chốt, các biến thể quyền nhóm trực tiếp trên Trial và những giới hạn trong biên bản.
+
 ## 17/12/2026 · AT-39 · Điều hướng từ báo cáo
 
 Chrome HELIOSOFFICIAL đối chiếu Trial mẫu 545 và Helios QA. [Biên bản](test-reports/2026-12-17-at32-39-punches.md). Bổ sung liên kết ba cột đi muộn, về sớm và tổng hợp. Thử từng bộ lọc, quay lại và đọc ba file sau lọc. Không đổi quyền, cách tính hay cột xuất Excel. Giữ partial. GitHub Actions báo khóa thanh toán với b55e3f4, kiểm thử cục bộ và theo dõi VPS riêng.

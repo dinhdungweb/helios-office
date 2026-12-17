@@ -1,4 +1,4 @@
-import { mealOrderBy } from "./meal-sort";
+import { mealOrderBy, mealOrganizationScope, matchesMealFilter } from "./meal-sort";
 import { loadTimesheetLeave, type TimesheetLeaveDay } from "./timesheet-leave";
 import { effectivePlanDay } from "../shifts/assignment-plan";
 import { loadAssignmentPlans } from "../shifts/assignment-plan-loader";
@@ -123,7 +123,7 @@ export class AttendanceTimesheetService {
       ? attendanceTabFilterWhere(tabFilter, await this.prisma.department.findMany({ select: { id: true, parentId: true } }))
       : {};
 
-    const where: Prisma.EmployeeWhereInput = {
+    const baseWhere: Prisma.EmployeeWhereInput = {
       AND: [
         this.dataScope.employeeWhere(scope),
         query.departmentId ? { departmentId: query.departmentId } : {},
@@ -134,6 +134,12 @@ export class AttendanceTimesheetService {
         { OR: [{ endDate: null }, { endDate: { gte: new Date(zonedInstant(from, 0, timeZone)) } }] }
       ]
     };
+    const mealFilter = {departmentId:query.mealDepartmentId, positionId:query.positionId};
+    const where = await mealOrganizationScope(this.prisma,baseWhere,mealFilter,from,
+      policy.timesheetSplit?.includes("department_position") ? (person,changes)=>{
+        const segments = splitSegments(from,to,changes,["department_position"],person);
+        return segments.length > 1 ? segments : [person];
+      } : undefined);
     const { skip, take } = paged ? pageArgs(query) : { skip: undefined, take: undefined };
     const [total, employees, departmentPeople] = await Promise.all([
       this.prisma.employee.count({ where }),
@@ -401,7 +407,7 @@ export class AttendanceTimesheetService {
         const holiday = holidayByDate.get(date);
         return { date, weekday: isoWeekday(date), holiday: holiday ? { name: holiday.name, type: holiday.type } : null };
       }),
-      ...paginated(rows, total, query)
+      ...paginated(rows.filter(row=>matchesMealFilter(row.employee,mealFilter)), total, query)
     };
   }
 }

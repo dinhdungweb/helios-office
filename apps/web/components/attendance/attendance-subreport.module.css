@@ -107,3 +107,6 @@
 .mealSort { color: inherit; text-decoration: none; }
 .mealSort:hover, .mealSort:focus-visible, .mealSort:active { color: var(--color-accent-primary); }
 .mealSort:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+.mealTable .mealLink { color: inherit; text-decoration: none; }
+.mealTable .mealLink:hover, .mealTable .mealLink:focus-visible { color: var(--color-accent-primary); text-decoration: underline; }

@@ -1,4 +1,4 @@
-import { lockedMealOrder } from "./meal-sort";
+import { lockedMealOrder, visibleMealRows } from "./meal-sort";
 import {readsShiftMore,shiftMoreInputs,shiftMoreRows} from "./attendance-template-shiftmore";
 import {workplaceInputs} from "./attendance-template-month-sources";
 import {readPostings} from "../employee-fields/attendance-postings";
@@ -59,12 +59,14 @@ export class AttendanceTemplatePeriodService{
     // Recheck today's access, but keep membership/labels/figures as they were at closing.
     const people=await this.prisma.employee.findMany({where:{AND:[{id:{in:period.employeeIds}},this.scopes.employeeWhere(scope),viewerWhere,query.q?{OR:[{code:{contains:query.q,mode:"insensitive"}},{fullName:{contains:query.q,mode:"insensitive"}}]}:{},attendanceTabFilterWhere(parseAttendanceTabFilter(query.filter),departments)]},select:{id:true}});
     const visible=new Set(people.map(person=>person.id));
-    const visibleIds=period.employeeIds.filter(employeeId=>visible.has(employeeId));
-    const ids=lockedMealOrder(visibleIds,snapshot.items,query);
+    const matching = visibleMealRows(snapshot.items, visible, query);
+    const matchingIds = new Set(matching.map(row => row.employee.id));
+    const visibleIds=period.employeeIds.filter(employeeId=>matchingIds.has(employeeId));
+    const ids=lockedMealOrder(visibleIds,matching,query);
     const {skip,take}=pageArgs(query),pageIds=new Set(ids.slice(skip,skip+take));
     const columns=compileTemplateFormulas(snapshot.template.formulaRows).filter(row=>row.company);
     const columnKeys=new Set(columns.map(column=>column.scope+"!"+column.key));
-    const items=snapshot.items.filter(row=>pageIds.has(row.employee.id)).map(row=>({...row,
+    const items=matching.filter(row=>pageIds.has(row.employee.id)).map(row=>({...row,
       formulaTotals:Object.fromEntries(Object.entries(row.formulaTotals??{}).filter(([key])=>columnKeys.has(key))),
       formulaValues:Object.fromEntries(Object.entries(row.formulaValues??{}).filter(([key])=>columnKeys.has("MONTH!"+key))),
       cells:row.cells.map(cell=>({...cell,formulaValues:cell.formulaValues?Object.fromEntries(Object.entries(cell.formulaValues).filter(([key])=>key==="CAL_WORKDAY"||columnKeys.has(key))):null}))

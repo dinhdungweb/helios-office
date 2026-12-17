@@ -1,4 +1,4 @@
-import { mealOrderBy } from "./meal-sort";
+import { mealOrderBy, mealOrganizationScope, matchesMealFilter } from "./meal-sort";
 import { reportOvertimeFormula } from "./attendance-report-overtime";
 import {CalculationFileDto,systemBoard,type CalculationCapture} from "./calculation-data";
 import {calculationFilename,calculationWorkbook} from "./calculation-workbook";
@@ -428,12 +428,19 @@ export class AttendanceTemplateService {
       {startDate:{lt:new Date(zonedInstant(addDays(to,1),0,timezone))}},
       {OR:[{endDate:null},{endDate:{gte:new Date(zonedInstant(from,0,timezone))}}]},
     ];
-    const where:Prisma.EmployeeWhereInput={AND:[...membership,...(file?[{id:file.request.employeeId}]:[]),
+    const baseWhere:Prisma.EmployeeWhereInput={AND:[...membership,...(file?[{id:file.request.employeeId}]:[]),
       query.q?{OR:[{code:{contains:query.q,mode:"insensitive"}},{fullName:{contains:query.q,mode:"insensitive"}}]}:{},
       attendanceTabFilterWhere(parseAttendanceTabFilter(query.filter),departments)]};
     const {skip,take}=pageArgs(query);
     const policy=await this.calculation.getPolicy();
     const split=templateSplitModes(template,policy?.timesheetSplit);
+    const where = await mealOrganizationScope(this.prisma,baseWhere,query,from,split.length ? (person,changes)=>{
+      const states = templateEmploymentDays(dates,{department:person.department,position:person.position,jobTitle:null},changes);
+      const start = localDate(person.startDate.getTime(),timezone);
+      const end = person.endDate && localDate(person.endDate.getTime(),timezone);
+      const active = dates.filter(date=>date>=start && (!end || date<=end));
+      return (split.includes("organization") ? active : [active[0]??from]).map(date=>states.get(date)!);
+    } : undefined);
     const [people,total]=await Promise.all([this.prisma.employee.findMany({where,select:{...planPersonSelect,...person,standardWorkdays:split.includes("standard")||split.includes("job_standard"),profileData:split.includes("work_form"),department:{select:{id:true,name:true,defaultShiftId:true}}},skip,take,orderBy:mealOrderBy(query) ?? [{code:"asc"},{id:"asc"}]}),this.prisma.employee.count({where})]);
     const results=await this.prisma.attendanceDay.findMany({where:{employeeId:{in:people.map(x=>x.id)},workDate:{gte:new Date(from),lte:new Date(to)}},select:{id:true,employeeId:true,workDate:true,shiftId:true,policySnapshot:true,flags:true,workUnits:true,paidLeaveUnits:true,workedMinutes:true,overtimeMinutes:true,status:true,lateMinutes:true,earlyMinutes:true,nightMinutes:true,outsideShiftMinutes:true,punchCount:true,lastChangeSource:true,calculatedAt:true,holidayType:true,checkIn:true,checkOut:true,scheduledStart:true,scheduledEnd:true,otNormalDayMinutes:true,otNormalNightMinutes:true,otRestDayMinutes:true,otRestNightMinutes:true,otHolidayDayMinutes:true,otHolidayNightMinutes:true}});
     const byDay=new Map(results.map(x=>[x.employeeId+":"+x.workDate.toISOString().slice(0,10),x]));
@@ -746,6 +753,6 @@ export class AttendanceTemplateService {
     const expected=last<from?0:people.reduce((sum,employee)=>{const start=[from,localDate(employee.startDate.getTime(),timezone)].sort()[1],end=employee.endDate?[last,localDate(employee.endDate.getTime(),timezone)].sort()[0]:last;return sum+(end>=start?datesBetween(start,end).length:0);},0);
     const pending=await this.prisma.attendanceRecalcJob.count({where:{status:{in:["queued","running"]},from:{lte:new Date(to)},to:{gte:new Date(from)}}});
     const progress=calculationProgress(expected,results.filter(row=>row.workDate.toISOString().slice(0,10)<=last).length,pending>0);
-    return {...paginated(rows,total,query),template:{...template,criteriaGroups:[]},display,personalDisplay,formulaColumns,from,to,today,dates,progress};
+    return {...paginated(rows.filter(row=>matchesMealFilter(row.employee,query)),total,query),template:{...template,criteriaGroups:[]},display,personalDisplay,formulaColumns,from,to,today,dates,progress};
   }
 }

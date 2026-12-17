@@ -132,12 +132,14 @@ async function requestJson<T>(path: string) {
   return response.json() as Promise<T>;
 }
 
-export async function getTimesheetData(input: { month: string; departmentId?: string; q?: string; page?: number; filter?: string; sort?: string; order?: "asc" | "desc"; limit?: 100 }): Promise<TimesheetData> {
+export async function getTimesheetData(input: { month: string; departmentId?: string; mealDepartmentId?: string; positionId?: string; q?: string; page?: number; filter?: string; sort?: string; order?: "asc" | "desc"; limit?: 100 }): Promise<TimesheetData> {
   const params = new URLSearchParams({ month: input.month, limit: input.limit === 100 ? "100" : "30", page: String(input.page ?? 1) });
   if (input.sort) {
     params.set("sort", input.sort);
     params.set("order", input.order ?? "asc");
   }
+  if (input.mealDepartmentId) params.set("mealDepartmentId", input.mealDepartmentId);
+  if (input.positionId) params.set("positionId", input.positionId);
   if (input.departmentId) params.set("departmentId", input.departmentId);
   if (input.filter) params.set("filter", input.filter);
   if (input.q) params.set("q", input.q);

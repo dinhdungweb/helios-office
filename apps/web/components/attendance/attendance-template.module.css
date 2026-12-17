@@ -255,3 +255,15 @@
 .reportChip {display:inline-flex;align-items:center;max-width:100%;gap:6px;padding:4px 10px;border-radius:var(--radius-lg);background:var(--color-surface-strong);font-size:12px}
 .reportChip span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .reportChip button {display:grid;place-items:center;background:none;border:0;cursor:pointer;color:var(--color-text-secondary)}
+
+.templatePickerMenu[data-report] {padding:0 12px 6px; background:var(--color-surface-muted); box-shadow:var(--shadow-card)}
+.viewerTabs {display:flex; position:sticky; top:0; z-index:2; background:inherit; border-bottom:1px solid var(--color-border-subtle)}
+.viewerTabs button {flex:1; min-height:42px; background:none; border:0; border-bottom:2px solid transparent; font:inherit; cursor:pointer; color:var(--color-text-secondary)}
+.viewerTabs button[aria-pressed=true] {color:var(--color-accent-primary);border-bottom-color:currentColor}
+.templatePickerMenu[data-report] .viewerCategories {position:static; padding:12px 0 6px}
+.templatePickerMenu[data-report] .viewerQuery {padding-inline:0}
+.templatePickerMenu[data-report] .pickerOption {display:grid; grid-template-columns:24px minmax(0,1fr) 18px; column-gap:8px; min-height:60px; border-bottom:1px solid var(--color-border-subtle); align-items:center}
+.templatePickerMenu[data-report] .pickerOption svg {grid-row:1/3; grid-column:1}
+.templatePickerMenu[data-report] .pickerOption svg:last-child {grid-column:3}
+.templatePickerMenu[data-report] .pickerOption span,.templatePickerMenu[data-report] .pickerOption small {grid-column:2; overflow-wrap:anywhere}
+.templatePickerMenu[data-report] .pickerOption small {font-style:italic}

@@ -12,6 +12,8 @@ export class AttendanceTemplateQueryDto extends ListQueryDto {
 }
 export class AttendanceTemplateReportDto extends ListQueryDto {
   @IsOptional() @IsIn(["1"]) shared?: "1";
+  @IsOptional() @IsString() @MaxLength(150) departmentId?: string;
+  @IsOptional() @IsString() @MaxLength(150) positionId?: string;
   @Matches(/^\d{4}-(0[1-9]|1[0-2])$/) month!: string;
   // AT-57: custom tab filter (see attendance-tab-filter.ts).
   @IsOptional() @IsString() @MaxLength(20000) filter?: string;
