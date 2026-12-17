@@ -17,7 +17,7 @@ import {
   MONTHLY_REPORTS, REPORTS_WITH_BOARD,
   type AttendanceReportCatalog, type AttendanceReportCell, type AttendanceReportColumn, type AttendanceReportData, type AttendanceReportPerson
 } from "@/lib/attendance-report-types";
-import { checkReportPage, displayBatch, remainingReportRows, reportPeriod, reportGrid, scrollingReports } from "@/lib/attendance-report-display";
+import { canExpandReport, checkReportPage, displayBatch, remainingReportRows, reportPeriod, reportGrid, scrollingReports } from "@/lib/attendance-report-display";
 import css from "./attendance-reports.module.css";
 import { BoardTemplateMenu } from "./board-template-menu";
 
@@ -274,6 +274,7 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
   const shown = scrolling ? grid.rows.slice(0, visible) : grid.rows;
   const complete = loaded.length === data.total;
   const hasMore = scrolling && (!complete || shown.length < grid.rows.length);
+  const displayTotal = data.total + grid.rows.length - loaded.length;
   const loadMore = async () => {
     if (fetching.current || !hasMore) return;
     if (visible < grid.rows.length) { setVisible(n => n + displayBatch); return; }
@@ -413,8 +414,8 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
     {error ? <p className={css.error} role="alert">{error}</p> : null}
     {scrolling && (grid.rows.length > displayBatch || !complete) ? <div className={css.progress} role="status">
       {hasMore ? <>
-        <span>Đang hiện {shown.length}/{complete ? grid.rows.length : data.total + grid.rows.length - loaded.length} dòng, kéo xuống để tải thêm</span>
-        <button type="button" disabled={loading} onClick={showAll}>Hiện tất cả</button>
+        <span>Đang hiện {shown.length}/{displayTotal} dòng, kéo xuống để tải thêm</span>
+        {canExpandReport(displayTotal) && <button type="button" disabled={loading} onClick={showAll}>Hiện tất cả</button>}
         {loading ? <span>Đang tải...</span> : null}
         {error && !complete ? <button type="button" onClick={loadMore}>Thử lại</button> : null}
       </> : <span>Đã hiện đủ {shown.length} dòng</span>}

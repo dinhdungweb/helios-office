@@ -1,3 +1,4 @@
+import { overtimeReportPage } from "./overtime-report-page";
 import { leavePayloadOf } from "../leave/leave-request.handler";
 import { reportOvertimeIndex } from "./attendance-report-overtime";
 import {AttendanceTemplateService} from "./attendance-template.service";
@@ -179,14 +180,25 @@ export class AttendanceReportsService {
     const pagedByPerson = PAGED_BY_PERSON.has(definition.key);
     const page = Math.max(1, query.page ?? 1);
     const limit = Math.min(query.limit ?? 50, 200);
-    // Keep department groups contiguous across API pages and spreadsheet batches.
-    const orderBy: Prisma.EmployeeOrderByWithRelationInput[] = definition.key === "overtime-total"
-      ? [{ department: { name: "asc" } }, { departmentId: "asc" }, { code: "asc" }, { id: "asc" }]
-      : [{ code: "asc" }, { id: "asc" }];
-    const [people, totalPeople] = await Promise.all([
-      this.prisma.employee.findMany({ where, select: person, orderBy, ...(pagedByPerson ? { skip: (page - 1) * limit, take: limit } : {}) }),
-      pagedByPerson ? this.prisma.employee.count({ where }) : Promise.resolve(0)
-    ]) as [ReportPerson[], number];
+    let people: ReportPerson[];
+    let totalPeople: number;
+    if (definition.key === "overtime-total") {
+      const batch = await overtimeReportPage(this.prisma, where, page, limit);
+      totalPeople = batch.total;
+      const details = batch.ids.length ? await this.prisma.employee.findMany({
+        where: { AND: [where, { id: { in: batch.ids } }] }, select: person
+      }) : [];
+      const byId = new Map(details.map(row => [row.id, row]));
+      people = batch.ids.flatMap(id => byId.get(id) ?? []);
+    } else {
+      [people, totalPeople] = await Promise.all([
+        this.prisma.employee.findMany({
+          where, select: person, orderBy: [{code:"asc"}, {id:"asc"}],
+          ...(pagedByPerson ? { skip: (page - 1) * limit, take: limit } : {})
+        }),
+        pagedByPerson ? this.prisma.employee.count({ where }) : Promise.resolve(0)
+      ]);
+    }
 
     const [built, departmentPeople] = await Promise.all([
       this.build(definition.key, people, from, to, timeZone,user,query.templateId),

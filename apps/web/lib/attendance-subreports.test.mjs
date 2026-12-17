@@ -5,7 +5,7 @@ import { formatOvertimeTotals } from "./attendance-sheet-format.ts";
 import assert from "node:assert/strict";
 import { automaticDateCriteria, mealColumnWidths, mealPreview, automaticScheduleRows, mealBoardCell, mealReportValue, mealCalendarCells, addMealExportPage } from "./attendance-subreports.ts";
 import { mainShiftHours, overtimeUnits, shiftHours } from "./shift-duration.ts";
-import { checkReportPage, reportGrid, reportPeriod, remainingReportRows } from "./attendance-report-display.ts";
+import { canExpandReport, checkReportPage, reportGrid, reportPeriod, remainingReportRows } from "./attendance-report-display.ts";
 test("AT-38 automatic date links retain other conditions in each branch and use date equality", () => {
   const day = "2026-12-31", cond = {field:"startDate",op:"eq",value:day};
   const keep = {field:"endDate",op:"after",value:"2026-12-01"};
@@ -189,4 +189,9 @@ test("AT-38 Trial 335 replaces just the prior date link in every group", () => {
   const end = {field:"endDate",op:"eq",value:"2026-11-24"};
   assert.deepEqual(JSON.parse(automaticDateCriteria(raw,"endDate",end.value,"startDate:2026-11-23")),[[code,end],[earlier,end]]);
   assert.deepEqual(JSON.parse(automaticDateCriteria(raw,"endDate",end.value)),[[start,code,end],[start,earlier,end]]);
+});
+
+test("AT-39 bulk expansion is available for small reports while large lists keep scrolling", () => {
+  for (const size of [21, 91, 184, 405, 1000]) assert.equal(canExpandReport(size), true);
+  for (const size of [0, 8, 20, 1001, 1977, 3001]) assert.equal(canExpandReport(size), false);
 });

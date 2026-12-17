@@ -3,6 +3,12 @@ import type { AttendanceReportColumn, AttendanceReportRow, AttendanceReportData 
 export const scrollingReports = new Set(["work-time", "department-hours", "overtime-total"]);
 export const displayBatch = 20;
 
+// Trial offers bulk expansion on small reports but only scrolling on large
+// results. This UI budget never limits server paging or Excel downloads.
+export function canExpandReport(total: number) {
+  return total > displayBatch && total <= 1_000;
+}
+
 // Keep the existing page visible until every remaining page has passed validation.
 export async function remainingReportRows(
   first: Pick<AttendanceReportData, "columns" | "total" | "limit">,

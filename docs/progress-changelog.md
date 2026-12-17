@@ -1,3 +1,9 @@
+## 17/12/2026 08h11 · AT-39 · Đối chiếu báo cáo theo phòng
+
+[Biên bản và kết quả kiểm thử](test-reports/2026-12-17-at32-39-permissions.md). Đối chiếu đủ 10 trang chi tiết trên Trial và Helios QA. Báo cáo tổng giờ phòng 7596 khớp 110 ô Excel sau khi sửa thứ tự mã trước phân trang. Trường hợp 2.130 mã không trùng sau xuất. Ngưỡng 1.000 dòng cho nút Hiện tất cả là giả định, không giới hạn xuất Excel. Tài khoản QA chỉ đọc thấy 8/10 báo cáo, thử gọi chi tiết không được cấp quyền và sửa quyền trả 403.
+
+Đợt đầu f343b41 lên main 07h54. VPS chuyển từ d6h_CDFE7VxUzd8BI287l sang sVPOYNGk4RKLPm-F3y5ix, gián đoạn 502 ngắn lúc 08h10. Health trở lại 200, DB, Redis, worker hoạt động. Cần hậu kiểm bản tiếp theo và kiểm tra 33 địa chỉ sau đăng nhập. Không đổi nhóm quyền thật trên production.
+
 ## 17/12/2026 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39 · Phạm vi dữ liệu
 
 [Biên bản phân quyền và đối chiếu Trial](test-reports/2026-12-17-at32-39-permissions.md). BASIC 13155 bị từ chối cả 6 mục và báo cáo về sớm, đã khóa lại, dự tính tháng 0. Xóa đúng lịch 335 sau khi xuất. Helios đã sửa phạm vi đếm log, sửa phép, cấu hình, chuyển bảng công ăn, lọc lịch theo ngày và nhóm người xem báo cáo. QA 224 người xác nhận chỉ còn 1 khi chọn cùng phòng ban. Sau khi chuyển khỏi nhóm được cấp, chi tiết trả 403. Chrome QA xác nhận lưu từ danh sách và mở lại từ chi tiết. Migration mới chỉ thêm bảng AttendanceReportViewerGroup.

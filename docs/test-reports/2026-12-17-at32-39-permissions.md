@@ -24,3 +24,11 @@ PGlite và Prisma chạy bộ dữ liệu riêng. Báo cáo thời gian làm vi�
 ## Phạm vi còn mở
 
 Tài khoản BASIC không vào được phân hệ nên không đo được kết quả dương của từng nhóm tương đối trên Trial. Quy tắc biên dùng chung với bảng chấm công Helios, giao với phạm vi dữ liệu được cấp. Không thay quyền người dùng thật, không sửa cấu hình chung Trial. Chưa có thiết bị thật và bảng HR chốt để đối soát tháng. Không suy ra khớp toàn bộ dữ liệu từ so sánh tiêu đề hoặc các báo cáo trống.
+
+## AT-39 · Kiểm tra bổ sung trên Chrome sau khi phân quyền
+
+- Đối chiếu lại danh sách và 10 trang chi tiết. Cùng thứ tự 10 tên, tiêu đề kỳ và điểm xuất. Cột nghỉ phép, vắng mặt theo danh mục. Bảng không có dữ liệu không dùng làm bằng chứng khớp từng cột.
+- QA dùng Nest với PermissionGuard và DataScopeService thật, thay phần xác thực bằng tài khoản thử trong DB riêng. Người chỉ đọc thấy 8/10 mục, không được đổi người xem. Hai API bị chặn trả 403, mở URL chi tiết về sớm qua web trả 404, không có nút xuất. Excel thời gian làm việc chỉ có một người đúng phạm vi, khớp 10 tiêu đề. Hai cột tên và phòng ban tự co theo dữ liệu. Nhóm vị trí tương đối không có chi nhánh phù hợp trả 0 phòng ban.
+- Trial, phòng QA 7596 tháng 12 có 7 nhân viên và 1 dòng tổng. Mẫu 552 xác nhận 8 giờ và hai mẫu 555, 556 cùng xác nhận 44 giờ của một người. QA nhập 8 và 44 giờ ở cấp dữ liệu ngày để kiểm tra tổng hợp, chia 44 thành 5 ngày 8 giờ và 1 ngày 4 giờ. Không dùng để kết luận khớp giờ vào ra từng ngày. Nhân viên QA_AT27_DEPT_560 dùng 42 giờ làm thêm, công thức nhân đôi thành 84, cộng 8 thành 92 giờ. Tổng phòng 144 giờ làm, 84 giờ làm thêm ở cả hai bên.
+- Lần xuất đầu sáu STT khác nhau do PostgreSQL xếp chữ số trước dấu gạch dưới. Sắp mã theo tiếng Việt trong từng phòng trước khi chia trang ở API. Mở lại bộ lọc trên Chrome, so hai Excel 10 hàng × 11 cột bằng ExcelJS, khớp 110/110 ô theo vị trí, giá trị và kiểu, 11/11 độ rộng cột.
+- Trial 91 và 184 dòng có Hiện tất cả. 1.977, 1.983, 1.984 và 3.001 dòng không thấy nút. Mốc 1.000 là lựa chọn tạm của Helios, chưa xác nhận ngưỡng thực tế giữa các mẫu. QA 97 dòng mở đủ, bảng lớn từ 20 cuộn đến 260, Excel xuất 2.130 mã duy nhất và 3 dòng tổng phòng, 2 hàng tiêu đề. Không giới hạn tệp theo số dòng đang hiện.
