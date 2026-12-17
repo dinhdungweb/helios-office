@@ -136,8 +136,9 @@ export class ShiftsService {
   async update(id: string, dto: UpdateShiftDto, actorId?: string) {
     const before = await this.findShift(id);
 
-    if (before.status === JobCatalogStatus.archived) {
-      throw new ConflictException("Ca đã lưu trữ, khôi phục trước khi sửa.");
+    const inactive = before.status === JobCatalogStatus.archived;
+    if (inactive && typeof dto.active !== "boolean") {
+      throw new ConflictException("Chọn trạng thái hoạt động khi sửa ca đã lưu trữ.");
     }
 
     if (dto.active === false && (before._count.policiesDefault || before._count.departmentsDefault)) {
@@ -145,7 +146,9 @@ export class ShiftsService {
     }
     const data = {
       ...this.shiftData({ ...this.asDto(before), ...dto }),
-      ...(dto.active === false ? { status: JobCatalogStatus.archived, archivedAt: new Date() } : {}),
+      // An edit to an inactive shift must not briefly activate it or reset its archive date.
+      ...(dto.active === true && inactive ? { status: JobCatalogStatus.active, archivedAt: null } : {}),
+      ...(dto.active === false && !inactive ? { status: JobCatalogStatus.archived, archivedAt: new Date() } : {}),
     };
     await this.assertTargets(data);
 

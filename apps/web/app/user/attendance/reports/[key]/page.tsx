@@ -27,6 +27,7 @@ export default async function AttendanceReportPage({ params, searchParams }: {
     month: query.month && /^\d{4}-\d{2}$/.test(query.month) ? query.month : undefined,
     viewBy: key==="overtime-total"?(query.viewBy==="year"?"year" as const:query.viewBy==="quarter"?"quarter" as const:"month" as const):undefined,
     workStatus: key === "overtime-actual" ? query.workStatus === "yes" ? "yes" as const : query.workStatus === "no" ? "no" as const : undefined : undefined,
+    positionId: ["leave", "absence", "overtime", "overtime-actual"].includes(key) ? recordId(query.positionId) : undefined,
     departmentIds: query.departmentIds || recordId(query.departmentId), templateId,
     limit: scrollingReports.has(key) && !(Number(query.page) > 1) ? 200 : undefined,
     q: query.q?.slice(0, 100), page: Math.max(1, Number(query.page) || 1)
@@ -50,7 +51,7 @@ export default async function AttendanceReportPage({ params, searchParams }: {
           templatePages={templates?.ok ? templates.data.pageCount : null}
           templates={templates?.ok ? templates.data.items.map((template) => ({ id: template.id, name: template.name })) : []}
           templateId={templateId ?? ""}
-          query={{ workStatus:filters.workStatus, from:filters.from, to:filters.to, viewBy:filters.viewBy,departmentIds: filters.departmentIds ?? "", q: filters.q ?? "" }}
+          query={{ positionId: filters.positionId, workStatus:filters.workStatus, from:filters.from, to:filters.to, viewBy:filters.viewBy,departmentIds: filters.departmentIds ?? "", q: filters.q ?? "" }}
         />
       ) : (
         <ErrorState title="Không tải được báo cáo">{!catalog.ok ? catalog.error : !report.ok ? report.error : "Không tìm thấy báo cáo."}</ErrorState>

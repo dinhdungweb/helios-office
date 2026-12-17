@@ -1,3 +1,4 @@
+import { mealOrderBy } from "./meal-sort";
 import { loadTimesheetLeave, type TimesheetLeaveDay } from "./timesheet-leave";
 import { effectivePlanDay } from "../shifts/assignment-plan";
 import { loadAssignmentPlans } from "../shifts/assignment-plan-loader";
@@ -139,7 +140,7 @@ export class AttendanceTimesheetService {
       this.prisma.employee.findMany({
         where,
         select: { ...planPersonSelect, standardWorkdays:policy.timesheetSplit?.some(mode=>mode==="standard"||mode==="job_standard")??false, profileData:policy.timesheetSplit?.includes("work_form")??false, position: { select: { id: true, name: true } }, startDate: true, endDate: true, department: { select: { id: true, name: true, defaultShiftId: true } } },
-        orderBy: [{ department: { name: "asc" } }, { code: "asc" }],
+        orderBy: mealOrderBy(query) ?? [{ department: { name: "asc" } }, { code: "asc" }],
         skip,
         take
       }),

@@ -38,7 +38,7 @@
 .tabs button {
   height: 50px;
   margin-bottom: -1px;
-  font-weight: 600;
+  font-weight: 500;
   border-bottom: 2px solid transparent;
 }
 .tabs button[aria-pressed="true"],

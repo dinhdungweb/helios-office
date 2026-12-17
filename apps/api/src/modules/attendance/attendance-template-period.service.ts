@@ -1,3 +1,4 @@
+import { lockedMealOrder } from "./meal-sort";
 import {readsShiftMore,shiftMoreInputs,shiftMoreRows} from "./attendance-template-shiftmore";
 import {workplaceInputs} from "./attendance-template-month-sources";
 import {readPostings} from "../employee-fields/attendance-postings";
@@ -58,7 +59,8 @@ export class AttendanceTemplatePeriodService{
     // Recheck today's access, but keep membership/labels/figures as they were at closing.
     const people=await this.prisma.employee.findMany({where:{AND:[{id:{in:period.employeeIds}},this.scopes.employeeWhere(scope),viewerWhere,query.q?{OR:[{code:{contains:query.q,mode:"insensitive"}},{fullName:{contains:query.q,mode:"insensitive"}}]}:{},attendanceTabFilterWhere(parseAttendanceTabFilter(query.filter),departments)]},select:{id:true}});
     const visible=new Set(people.map(person=>person.id));
-    const ids=period.employeeIds.filter(employeeId=>visible.has(employeeId));
+    const visibleIds=period.employeeIds.filter(employeeId=>visible.has(employeeId));
+    const ids=lockedMealOrder(visibleIds,snapshot.items,query);
     const {skip,take}=pageArgs(query),pageIds=new Set(ids.slice(skip,skip+take));
     const columns=compileTemplateFormulas(snapshot.template.formulaRows).filter(row=>row.company);
     const columnKeys=new Set(columns.map(column=>column.scope+"!"+column.key));
@@ -67,6 +69,10 @@ export class AttendanceTemplatePeriodService{
       formulaValues:Object.fromEntries(Object.entries(row.formulaValues??{}).filter(([key])=>columnKeys.has("MONTH!"+key))),
       cells:row.cells.map(cell=>({...cell,formulaValues:cell.formulaValues?Object.fromEntries(Object.entries(cell.formulaValues).filter(([key])=>key==="CAL_WORKDAY"||columnKeys.has(key))):null}))
     }));
+    if (ids !== visibleIds) {
+      const rank = new Map(ids.map((employeeId, index) => [employeeId, index]));
+      items.sort((a, b) => rank.get(a.employee.id)! - rank.get(b.employee.id)!);
+    }
     return {...snapshot,template:{...snapshot.template,criteriaGroups:[],description:cleanTemplateNote(snapshot.template.description),reportNote:cleanTemplateNote(snapshot.template.reportNote)},...paginated(items,ids.length,query),formulaColumns:snapshot.formulaColumns.filter(column=>columnKeys.has(column.scope+"!"+column.key)),period:templatePeriodState(period)};
   }
 

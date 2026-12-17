@@ -198,3 +198,21 @@ describe("attendance reports (AT-39)", () => {
     expect(canOpenReport(["a"], "b", true)).toBe(true);
   });
 });
+
+describe("AT-39 links from report cells", () => {
+  it("links a monthly row by employee, department and position IDs outside the Excel cells", () => {
+    const employee = { ...people[0], position: { id: "position-a", name: "Sales" } };
+    const { rows } = leaveReport([employee], [
+      { employeeId: "a", leaveType: "annual", days: [{ date: "2026-12-01", units: 1 }] }
+    ], [], "2026-12-01", "2026-12-31");
+    expect(rows[0]).toMatchObject({ id: "a:2026-12", employeeId: "a", departmentId: sales.id, positionId: "position-a" });
+    expect(Object.keys(rows[0].cells)).toEqual(["code", "fullName", "department", "position", "month", "type:annual"]);
+  });
+
+  it("distinguishes identical labels and omits missing departments and aggregate links", () => {
+    const employees = [people[0], { ...people[1], department: { ...sales, id: "d-other" } }, { ...people[2], department: null }];
+    const rows = workTimeReport(employees, []).rows;
+    expect(rows.map(row => [row.employeeId, row.departmentId])).toEqual([["a", sales.id], ["b", "d-other"], ["c", undefined]]);
+    expect(departmentHoursReport(employees, []).rows.every(row => !row.departmentId && !row.employeeId)).toBe(true);
+  });
+});

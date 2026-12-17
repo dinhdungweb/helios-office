@@ -23,8 +23,13 @@ export function attendanceReportOf(key: string) {
 
 export type ReportColumn = { key: string; label: string; group?: string; align?: "left" | "center" | "right" };
 export type ReportCell = string | number | null;
-export type ReportRow = { id: string; group?: string; cells: Record<string, ReportCell> };
-export type ReportPerson = { id: string; code: string; fullName: string; department: { id: string; name: string } | null; position: { name: string } | null };
+export type ReportRow = { id: string; employeeId?: string; departmentId?: string; positionId?: string; group?: string; cells: Record<string, ReportCell> };
+export type ReportPerson = { id: string; code: string; fullName: string; department: { id: string; name: string } | null; position: { id?: string; name: string } | null };
+
+// Keep navigation outside cells. The workbook consumes only the displayed values.
+function reportLinks(person: ReportPerson) {
+  return { employeeId: person.id, departmentId: person.department?.id, positionId: person.position?.id };
+}
 
 export const PERSON_COLUMNS: ReportColumn[] = [
   { key: "code", label: "Mã nhân viên" },
@@ -74,7 +79,7 @@ export function leaveReport(people: ReportPerson[], requests: LeaveSource[], typ
   const rows: ReportRow[] = [...totals.values()]
     .sort((a, b) => a.person.code.localeCompare(b.person.code) || a.month.localeCompare(b.month))
     .map(({ person, month, values }) => ({
-      id: `${person.id}:${month}`,
+      id: `${person.id}:${month}`, ...reportLinks(person),
       cells: { ...personCells(person), month: Number(month.slice(5)), ...Object.fromEntries(categories.map((type) => [`type:${type.code}`, amount(values.get(type.code) ?? 0)])) }
     }));
   return { columns, rows };
@@ -95,7 +100,7 @@ export function absenceReport(people: ReportPerson[], requests: AbsenceSource[],
   }
   const columns: ReportColumn[] = [...PERSON_COLUMNS, ...kinds.map((kind) => ({ key: `kind:${kind.key}`, label: kind.label, align: "center" as const }))];
   const rows: ReportRow[] = people.filter((person) => totals.has(person.id)).map((person) => ({
-    id: person.id,
+    id: person.id, ...reportLinks(person),
     cells: { ...personCells(person), ...Object.fromEntries(kinds.map((kind) => {
       const minutes = totals.get(person.id)?.get(kind.key) ?? 0;
       const whole = Math.floor(minutes / 60);
@@ -150,7 +155,7 @@ export function overtimeRequestReport(people: ReportPerson[], requests: Overtime
   const rows: ReportRow[] = lines
     .sort((a, b) => a.person.code.localeCompare(b.person.code) || a.date.localeCompare(b.date))
     .map((line, index) => ({
-      id: `${line.person.id}:${line.date}:${index}`,
+      id: `${line.person.id}:${line.date}:${index}`, ...reportLinks(line.person),
       cells: { ...personCells(line.person), date: line.date, hours: hours(line.work), leaveHours: hours(line.leave),
         yearHours: hours(yearly.get(line.person.id)?.work ?? 0), yearLeaveHours: hours(yearly.get(line.person.id)?.leave ?? 0) }
     }));
@@ -238,7 +243,7 @@ export function workTimeReport(people: ReportPerson[], days: DaySource[]) {
   const totals = new Map(people.map((person) => [person.id, emptyTotals()]));
   for (const day of days) { const entry = totals.get(day.employeeId); if (entry) addDay(entry, day); }
   const columns: ReportColumn[] = [PERSON_COLUMNS[1], PERSON_COLUMNS[2], ...TIME_COLUMNS];
-  const rows: ReportRow[] = people.map((person) => ({ id: person.id, cells: { fullName: person.fullName, department: person.department?.name ?? null, ...timeCells(totals.get(person.id)!) } }));
+  const rows: ReportRow[] = people.map((person) => ({ id: person.id, employeeId: person.id, departmentId: person.department?.id, cells: { fullName: person.fullName, department: person.department?.name ?? null, ...timeCells(totals.get(person.id)!) } }));
   return { columns, rows };
 }
 
@@ -400,7 +405,7 @@ export function overtimeActualReport(people: ReportPerson[], requests: OvertimeS
     { key: "actual", label: "Chốt vào, ra", align: "center" }, { key: "hours", label: "Số giờ làm thêm", align: "center" }, { key: "status", label: "Trạng thái làm thêm", align: "center" }];
   const rows: ReportRow[] = lines
     .sort((a, b) => a.person.code.localeCompare(b.person.code) || a.date.localeCompare(b.date))
-    .map((line, index) => ({ id: `${line.person.id}:${line.date}:${index}`, cells: { ...personCells(line.person), date: line.date, window: line.window, actual: line.actual, hours: hours(line.minutes), status: line.minutes ? "Có" : "Không" } }));
+    .map((line, index) => ({ id: `${line.person.id}:${line.date}:${index}`, ...reportLinks(line.person), cells: { ...personCells(line.person), date: line.date, window: line.window, actual: line.actual, hours: hours(line.minutes), status: line.minutes ? "Có" : "Không" } }));
   return { columns, rows };
 }
 

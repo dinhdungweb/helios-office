@@ -232,7 +232,7 @@ function displayReportValue(key: string, value: AttendanceReportCell) {
 export function AttendanceReportView({ data, item, canManage, people, templates, templatePages, templateId, query }: {
   data: AttendanceReportData; item: CatalogItem; canManage: boolean; people: AttendanceReportPerson[];
   templatePages: number | null;
-  templates: Array<{ id: string; name: string }>; templateId: string; query: { from?: string; to?: string; workStatus?: "yes" | "no"; departmentIds: string; viewBy?:"month"|"quarter"|"year"; q: string };
+  templates: Array<{ id: string; name: string }>; templateId: string; query: { positionId?: string; from?: string; to?: string; workStatus?: "yes" | "no"; departmentIds: string; viewBy?:"month"|"quarter"|"year"; q: string };
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -251,18 +251,35 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
   const [q, setQ] = useState(query.q);
   const period = reportPeriod(data.month, data.from, data.to, query.viewBy);
   const current = { from: data.from, to: data.to, month: data.month, templateId };
-  const go = (next: Record<string, string | number | undefined>) => {
+  const reportUrl = (next: Record<string, string | number | undefined>) => {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries({ ...current, ...query, ...next })) if (value) params.set(key, String(value));
     if (monthly) { params.delete("from"); params.delete("to"); } else params.delete("month");
-    router.push(`${pathname}?${params}` as Route);
+    return (params.size ? `${pathname}?${params}` : pathname) as Route;
+  };
+  const go = (next: Record<string, string | number | undefined>) => router.push(reportUrl(next));
+  const cellContent = (row: AttendanceReportData["rows"][number], column: AttendanceReportColumn) => {
+    const value = row.cells[column.key];
+    if (monthly && column.group && value === 0) return "--";
+    const text = cellText(displayReportValue(column.key, value));
+    if (!value) return text;
+    let href: Route | undefined;
+    if (column.key === "fullName" && row.employeeId) {
+      href = `/user?customMenu=employee-profile&employeeId=${encodeURIComponent(row.employeeId)}` as Route;
+    } else if (column.key === "department" && row.departmentId) {
+      href = reportUrl({ departmentIds: row.departmentId });
+    } else if (column.key === "position" && row.positionId) {
+      href = reportUrl({ positionId: row.positionId });
+    }
+    return href ? <Link href={href} prefetch={false} className={css.reportLink}>{text}</Link> : text;
   };
   const applyFilter = (event: FormEvent) => {
     event.preventDefault();
     if (!monthly && from && to && from > to) { setError("Từ ngày phải trước hoặc bằng Đến ngày."); return; }
     setError("");
     if (filterRef.current) filterRef.current.open = false;
-    go({ from,to,month,workStatus:actual && status !== "all" ? status : undefined,viewBy:monthly?viewBy:undefined,departmentIds:departmentIds.join(","),q,page:undefined });
+    // Reapplying the form clears the position selected directly in the table.
+    go({ positionId: undefined,from,to,month,workStatus:actual && status !== "all" ? status : undefined,viewBy:monthly?viewBy:undefined,departmentIds:departmentIds.join(","),q,page:undefined });
   };
   const scrolling = data.page === 1 && scrollingReports.has(data.key);
   const [extra, setExtra] = useState<AttendanceReportData["rows"]>([]);
@@ -432,7 +449,7 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
           {header.grouped ? <tr>{header.bottom.map((column) => <th key={column.key} className={column.align ? css[column.align] : undefined}>{(monthly && overtimeCaptions[column.key.split(":").pop()!]?.replace(/ *\n */g, "\n")) || column.label}</th>)}</tr> : null}
         </thead>
         <tbody>{shown.map(row => <tr key={row.id} className={row.group ? css.groupRow : undefined}>
-          {grid.columns.map((column) => <td key={column.key} data-status={actual && column.key === "status" ? String(row.cells.status) : undefined} className={[column.align ? css[column.align] : "", data.key === "department-hours" && column.key === "department" ? css.departmentCell : ""].join(" ")}>{monthly && column.group && row.cells[column.key] === 0 ? "--" : cellText(displayReportValue(column.key, row.cells[column.key]))}</td>)}
+          {grid.columns.map((column) => <td key={column.key} data-status={actual && column.key === "status" ? String(row.cells.status) : undefined} className={[column.align ? css[column.align] : "", data.key === "department-hours" && column.key === "department" ? css.departmentCell : ""].join(" ")}>{cellContent(row, column)}</td>)}
         </tr>)}</tbody>
       </table> : <p className={css.empty}><ChartLineSquare size={28}/>Không tìm thấy kết quả nào</p>}
     </div>

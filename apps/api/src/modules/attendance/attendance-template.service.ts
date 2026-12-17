@@ -1,3 +1,4 @@
+import { mealOrderBy } from "./meal-sort";
 import { reportOvertimeFormula } from "./attendance-report-overtime";
 import {CalculationFileDto,systemBoard,type CalculationCapture} from "./calculation-data";
 import {calculationFilename,calculationWorkbook} from "./calculation-workbook";
@@ -433,7 +434,7 @@ export class AttendanceTemplateService {
     const {skip,take}=pageArgs(query);
     const policy=await this.calculation.getPolicy();
     const split=templateSplitModes(template,policy?.timesheetSplit);
-    const [people,total]=await Promise.all([this.prisma.employee.findMany({where,select:{...planPersonSelect,...person,standardWorkdays:split.includes("standard")||split.includes("job_standard"),profileData:split.includes("work_form"),department:{select:{id:true,name:true,defaultShiftId:true}}},skip,take,orderBy:[{code:"asc"},{id:"asc"}]}),this.prisma.employee.count({where})]);
+    const [people,total]=await Promise.all([this.prisma.employee.findMany({where,select:{...planPersonSelect,...person,standardWorkdays:split.includes("standard")||split.includes("job_standard"),profileData:split.includes("work_form"),department:{select:{id:true,name:true,defaultShiftId:true}}},skip,take,orderBy:mealOrderBy(query) ?? [{code:"asc"},{id:"asc"}]}),this.prisma.employee.count({where})]);
     const results=await this.prisma.attendanceDay.findMany({where:{employeeId:{in:people.map(x=>x.id)},workDate:{gte:new Date(from),lte:new Date(to)}},select:{id:true,employeeId:true,workDate:true,shiftId:true,policySnapshot:true,flags:true,workUnits:true,paidLeaveUnits:true,workedMinutes:true,overtimeMinutes:true,status:true,lateMinutes:true,earlyMinutes:true,nightMinutes:true,outsideShiftMinutes:true,punchCount:true,lastChangeSource:true,calculatedAt:true,holidayType:true,checkIn:true,checkOut:true,scheduledStart:true,scheduledEnd:true,otNormalDayMinutes:true,otNormalNightMinutes:true,otRestDayMinutes:true,otRestNightMinutes:true,otHolidayDayMinutes:true,otHolidayNightMinutes:true}});
     const byDay=new Map(results.map(x=>[x.employeeId+":"+x.workDate.toISOString().slice(0,10),x]));
     const shiftFormula=compileMealFormula(template.mealShiftFormula,"shift"),overtimeFormula=compileMealFormula(template.mealOvertimeFormula,"overtime");

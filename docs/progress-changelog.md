@@ -1,3 +1,13 @@
+## 17/12/2026 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39 · Đối chiếu 33 màn hình
+
+Chrome HELIOSOFFICIAL, cả 33 đường dẫn production ở b536e83 và các màn hình tương ứng trên Trial đã mở. Chi tiết phạm vi, khác biệt và giới hạn trong [biên bản](test-reports/2026-12-17-at32-39-production33.md). Chỉ thao tác đọc ở production. QA riêng kiểm tra bộ lọc máy, lịch sử phép, nhãn thời gian áp dụng, sắp xếp trước khi chia trang và Excel 105 người, sửa ca tắt cùng liên kết lọc báo cáo. Chưa dùng thiết bị thật, chưa đối soát tháng HR và chưa nghiệm thu mọi vai trò.
+
+## 17/12/2026 08h29 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39 · Sau triển khai
+
+Main [b536e83](https://github.com/dinhdungweb/helios-office/commit/b536e8312a6a3149b6b8ff8ea4fa50daccf3e0cc) sau [f343b41](https://github.com/dinhdungweb/helios-office/commit/f343b413e0e940a3db59b207f8960249ae602bad). Bản dựng web mới Z4Y_WjlAJK2m-QdFoFn6V sau một lần 502 lúc 08h27. Từ 08h28, health/login 200, DB, Redis, worker hoạt động, API nhân sự 401 khi không đăng nhập. 32 URL tĩnh hoặc có tham số trả 307 về đăng nhập. Chưa kiểm tra bản mới với phiên đăng nhập hoặc đọc SHA trong container. Cần mở lại 32 URL và chi tiết phép từ liên kết nhân viên, tổng 33 màn hình, trên Chrome HELIOSOFFICIAL.
+
+Bản sạch đã qua 1.982 unit API, 119 e2e, 106 web, 25 test triển khai, build mặc định và webpack, typecheck, lint 0 lỗi 87 cảnh báo, audit strict 0 lỗi 0 cảnh báo. Đã dừng các tiến trình QA dùng DB riêng. [Kết quả đối chiếu](test-reports/2026-12-17-at32-39-permissions.md). Các mục giữ partial cho tới khi có đủ bằng chứng, gồm ngưỡng Hiện tất cả, nhóm quyền dương trên Trial, thiết bị thực và tháng HR chốt.
+
 ## 17/12/2026 08h11 · AT-39 · Đối chiếu báo cáo theo phòng
 
 [Biên bản và kết quả kiểm thử](test-reports/2026-12-17-at32-39-permissions.md). Đối chiếu đủ 10 trang chi tiết trên Trial và Helios QA. Báo cáo tổng giờ phòng 7596 khớp 110 ô Excel sau khi sửa thứ tự mã trước phân trang. Trường hợp 2.130 mã không trùng sau xuất. Ngưỡng 1.000 dòng cho nút Hiện tất cả là giả định, không giới hạn xuất Excel. Tài khoản QA chỉ đọc thấy 8/10 báo cáo, thử gọi chi tiết không được cấp quyền và sửa quyền trả 403.

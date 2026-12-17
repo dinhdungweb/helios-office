@@ -270,7 +270,7 @@ function ShiftDialog({
   }, [onClose, router, state]);
 
   return (
-    <ModalDialog className={styles.editor} ref={dialogRef} title={shift?.id ? `Sửa ca ${shift.code}` : "Tạo mới ca làm việc"} onCloseRequest={onClose} onCancel={onClose}>
+    <ModalDialog className={styles.editor} ref={dialogRef} title={shift?.id ? "Sửa ca làm việc" : "Tạo mới ca làm việc"} onCloseRequest={onClose} onCancel={onClose}>
       <form className={styles.form} onSubmit={submit} onInvalid={event=>{
         const section = (event.target as HTMLElement).closest("details");
         if(section) section.open=true;
@@ -614,16 +614,16 @@ export function ShiftSettingsBoard({ data }: { data: ShiftSettingsData }) {
     });
   };
   const copy = (row:ShiftRecord) => setEditing({...row,id:"",code:"",name:row.name});
-  const actions = (shift:ShiftRecord) => {
+  const actions = (shift:ShiftRecord, inline = false) => {
     const isDefault = shift.usage.companyDefault || shift.usage.departmentDefaults > 0;
     return <>
-      {shift.status==="active" && <button type="button" onClick={()=>setEditing(shift)}>Sửa</button>}
+      <button type="button" disabled={isPending} onClick={()=>setEditing(shift)}>Sửa</button>
       <button type="button" disabled={isPending || isDefault || shift.usage.assignments>0}
         title={shift.usage.assignments ? "Ca đã được xếp cho nhân sự, hãy lưu trữ" : undefined} onClick={()=>remove(shift)}>Xóa</button>
       <button type="button" onClick={()=>copy(shift)}>Nhân bản</button>
-      {shift.status==="active" ?
+      {inline && (shift.status==="active" ?
         <button type="button" disabled={isPending || isDefault} onClick={()=>run(()=>archiveShiftAction(shift.id))}>Lưu trữ</button> :
-        <button type="button" disabled={isPending} onClick={()=>run(()=>restoreShiftAction(shift.id))}>Khôi phục</button>}
+        <button type="button" disabled={isPending} onClick={()=>run(()=>restoreShiftAction(shift.id))}>Khôi phục</button>)}
     </>;
   };
 
@@ -655,20 +655,20 @@ export function ShiftSettingsBoard({ data }: { data: ShiftSettingsData }) {
           <tbody>
             {data.shifts.map(shift=>{
               const {values,tips,group}=shiftCells(shift,data);
-              const show = (x:number,y:number)=>setContext({row:shift,x:Math.min(x,window.innerWidth-206),y:Math.max(4,Math.min(y,window.innerHeight-207))});
+              const show = (x:number,y:number)=>setContext({row:shift,x:Math.max(4,Math.min(x,window.innerWidth-244)),y:Math.max(4,Math.min(y,window.innerHeight-142))});
               return <tr key={shift.id} tabIndex={0} aria-selected={selected.includes(shift.id)}
                 className={shift.status==="archived"?styles.archived:undefined}
                 onContextMenu={e=>{e.preventDefault();show(e.clientX,e.clientY);}}
                 onKeyDown={e=>{if(e.target!==e.currentTarget)return;
                   if(e.key==="ContextMenu" || (e.key==="F10" && e.shiftKey)){e.preventDefault();const r=e.currentTarget.getBoundingClientRect();show(Math.max(8,r.left+40),r.bottom);}
-                  if(e.key==="Enter" && shift.status==="active")setEditing(shift);
+                  if(e.key==="Enter" && !isPending)setEditing(shift);
                 }}>
                 <td className={styles.check}><input type="checkbox" aria-label={"Chọn "+shift.code} disabled={isPending} checked={selected.includes(shift.id)}
                   onChange={e=>setSelection(e.target.checked?[...selected,shift.id]:selected.filter(id=>id!==shift.id))}/></td>
                 {columns.map((key,i)=><td key={key} className={centered.has(i)?styles.center:undefined}
                   title={values[i]===null ? "Chưa có cấu hình tương ứng" : tips.get(i)||undefined}>
                   {i===28 && group.length ? "+"+group.length : values[i]??"--"}
-                  {i===31 && <div className={styles.actionBar}>{actions(shift)}</div>}
+                  {i===31 && <div className={styles.actionBar}>{actions(shift,true)}</div>}
                 </td>)}
               </tr>;
             })}

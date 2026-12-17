@@ -9,7 +9,7 @@ export type AttendanceReportCatalog = {
 
 export type AttendanceReportColumn = { key: string; label: string; group?: string; align?: "left" | "center" | "right" };
 export type AttendanceReportCell = string | number | null;
-export type AttendanceReportRow = { id: string; group?: string; cells: Record<string, AttendanceReportCell> };
+export type AttendanceReportRow = { id: string; employeeId?: string; departmentId?: string; positionId?: string; group?: string; cells: Record<string, AttendanceReportCell> };
 
 export type AttendanceReportData = {
   key: string; title: string; heading: string; from: string; to: string; month: string;
@@ -18,7 +18,7 @@ export type AttendanceReportData = {
   departments: Array<{ id: string; name: string }>;
 };
 
-export type AttendanceReportFilters = { workStatus?: "yes" | "no"; viewBy?:"month"|"quarter"|"year"; departmentIds?:string; from?: string; to?: string; month?: string; departmentId?: string; templateId?: string; q?: string; page?: number; limit?: number };
+export type AttendanceReportFilters = { workStatus?: "yes" | "no"; viewBy?:"month"|"quarter"|"year"; departmentIds?:string; from?: string; to?: string; month?: string; departmentId?: string; positionId?: string; templateId?: string; q?: string; page?: number; limit?: number };
 
 // Reports that let the user switch timesheet board (1Office "Xem theo") and monthly ones.
 export const REPORTS_WITH_BOARD = new Set(["late", "early", "work-time", "department-hours", "summary"]);

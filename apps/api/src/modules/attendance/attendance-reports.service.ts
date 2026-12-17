@@ -36,7 +36,7 @@ export function convertedOvertimeMinutes(row:{overtimeMinutes:number;otNormalDay
   return (normal*rates.overtimeWeekdayPercent+rest*rates.overtimeRestDayPercent+holiday*rates.overtimeHolidayPercent)/100;
 }
 const MAX_RANGE_DAYS = 366;
-const person = { id: true, code: true, fullName: true, department: { select: { id: true, name: true } }, position: { select: { name: true } } } satisfies Prisma.EmployeeSelect;
+const person = { id: true, code: true, fullName: true, department: { select: { id: true, name: true } }, position: { select: { id: true, name: true } } } satisfies Prisma.EmployeeSelect;
 // Reports listing people rather than events are paged by person.
 const PAGED_BY_PERSON = new Set<AttendanceReportKey>(["work-time", "overtime-total"]);
 
@@ -172,6 +172,7 @@ export class AttendanceReportsService {
       viewerWhere,
       templateWhere,
       query.departmentIds?{departmentId:{in:query.departmentIds.split(",")}}:query.departmentId ? { departmentId: query.departmentId } : {},
+      query.positionId ? { positionId: query.positionId } : {},
       query.q ? { OR: [{ code: { contains: query.q, mode: "insensitive" } }, { fullName: { contains: query.q, mode: "insensitive" } }] } : {},
       { startDate: { lt: new Date(zonedInstant(addDays(to, 1), 0, timeZone)) } },
       { OR: [{ endDate: null }, { endDate: { gte: new Date(zonedInstant(from, 0, timeZone)) } }] }

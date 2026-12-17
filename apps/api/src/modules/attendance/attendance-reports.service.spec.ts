@@ -66,3 +66,21 @@ describe("AT-39 report data used by the screen and Excel", () => {
     expect(no).toMatchObject({ total: 2, pageCount: 2, rows: [{ cells: { code: "c", status: "Không" } }] });
   });
 });
+
+it("AT-39 intersects position with department and account scope before selecting report rows", async () => {
+  const findMany = jest.fn().mockResolvedValue([]);
+  const prisma = {
+    attendanceReportViewerGroup: { findMany: async () => [] },
+    attendanceReportViewer: { findMany: async () => [] },
+    employee: { findMany, count: async () => 0 },
+    request: { findMany: async () => [] }
+  };
+  const scopes = { resolve: async () => ({}), employeeWhere: () => ({ id: { in: ["a"] } }) };
+  const service = new AttendanceReportsService(prisma as never, scopes as never, {} as never,
+    { timezone: async () => "Asia/Ho_Chi_Minh" } as never);
+  const result = await service.report(user, "overtime", { ...period, departmentIds: "d1,d2", positionId: "pos1" });
+  expect(findMany.mock.calls[0][0].where.AND).toEqual(expect.arrayContaining([
+    { id: { in: ["a"] } }, { departmentId: { in: ["d1", "d2"] } }, { positionId: "pos1" }
+  ]));
+  expect(result.total).toBe(0);
+});

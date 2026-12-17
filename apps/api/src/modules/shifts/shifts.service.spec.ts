@@ -237,3 +237,29 @@ it("AT-27 persists the time-change leave flag, including PATCH without a checkbo
   expect((await service.update("shift-1",{timeChangeLeave:false})).timeChangeLeave).toBe(false);
   expect(prisma.auditLog.create).toHaveBeenCalledTimes(3);
 });
+
+describe("AT-38 inactive shift form", () => {
+  it("saves edits without reactivating or changing the archive time", async () => {
+    const archivedAt = new Date("2026-12-15Z");
+    const { service, prisma } = setup(storedShift({ status: "archived", archivedAt }));
+    await service.update("shift-1", { name: "QA 1712", active: false });
+    const data = prisma.shift.update.mock.calls[0][0].data;
+    expect(data.name).toBe("QA 1712");
+    expect(data).not.toHaveProperty("status");
+    expect(data).not.toHaveProperty("archivedAt");
+    expect(prisma.auditLog.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("reactivates with explicit switch in one update", async () => {
+    const { service, prisma } = setup(storedShift({ status: "archived", archivedAt: new Date() }));
+    await service.update("shift-1", { name: "QA 1712", active: true });
+    expect(prisma.shift.update).toHaveBeenCalledTimes(1);
+    expect(prisma.shift.update.mock.calls[0][0].data).toMatchObject({ status: "active", archivedAt: null });
+  });
+
+  it("keeps the default shift active", async () => {
+    const { service, prisma } = setup(storedShift({ _count: { departmentsDefault: 1, policiesDefault: 0, shiftAssignments: 0 } }));
+    await expect(service.update("shift-1", { active: false })).rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.shift.update).not.toHaveBeenCalled();
+  });
+});

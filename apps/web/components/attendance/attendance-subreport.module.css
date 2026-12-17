@@ -103,3 +103,7 @@
 .templateDay button:hover{text-decoration:underline}
 .templateDay button:focus-visible{outline:2px solid var(--color-accent-primary);outline-offset:2px}
 .templateDay sup{font-size:10px;line-height:0;margin-left:1px}
+
+.mealSort { color: inherit; text-decoration: none; }
+.mealSort:hover, .mealSort:focus-visible, .mealSort:active { color: var(--color-accent-primary); }
+.mealSort:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

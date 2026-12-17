@@ -10,8 +10,8 @@
 .table thead th { position: sticky; top: 0; z-index: 2; background: var(--color-surface-muted); }
 .tools { display:flex; align-items:center; gap:4px; }
 .scrim {position:fixed;inset:0;z-index:190;}
-.context {position:absolute;display:grid;width:200px;padding:12px;background:var(--color-surface-muted);box-shadow:0 5px 20px var(--color-overlay-muted);border-radius:var(--radius-md);}
-.context button {text-align:left;background:transparent;border:none;padding:10px 12px;font:inherit;color:var(--color-text-primary);cursor:pointer;}
+.context {position:absolute;display:grid;width:min(240px, calc(100vw - 8px));padding:12px;background:var(--color-surface-muted);box-shadow:0 5px 20px var(--color-overlay-muted);border-radius:var(--radius-md);}
+.context button {min-height:38px;text-align:left;background:transparent;border:none;padding:10px 12px;font:inherit;line-height:18px;color:var(--color-text-primary);cursor:pointer;}
 .context button:hover,.context button:focus-visible,.table tr[aria-selected=true] td {background:var(--color-surface-strong);}
 .context button:disabled {color:var(--color-text-secondary);cursor:default;}
 .table td:last-child {position:relative;}

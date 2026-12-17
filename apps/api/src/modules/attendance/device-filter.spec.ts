@@ -80,3 +80,15 @@ describe("AT-32 provider settings",()=>{
   expect(()=>service.prepare({machineType:"hanet_on_premise",connector:{apiUrl:"file:///tmp/test",token:"qa"}})).toThrow("API URL");
  });
 });
+
+it("AT-32 cell filters match creator, status, punch mode, VN creation day and date-only start", () => {
+  const device = { ...record, allowedPunches: "out", createdAt: new Date("2026-12-04T18:30:00Z") };
+  for (const [field, value] of [["createdById", "a1"], ["status", "inactive"], ["allowedPunches", "out"]]) {
+    expect(matchesDeviceFilter(device, parseDeviceFilter(JSON.stringify([[{ field, op: "in", value: [value] }]])))).toBe(true);
+  }
+  for (const field of ["createdAt", "syncFromDate"]) {
+    const matchDay = (value: string) => matchesDeviceFilter(device, parseDeviceFilter(JSON.stringify([[{ field, op: "eq", value }]])));
+    expect(matchDay("2026-12-05")).toBe(true);
+    expect(matchDay("2026-12-04")).toBe(false);
+  }
+});
