@@ -102,3 +102,17 @@ test('AT-65 a built-in field is named per table and an unknown one keeps its own
  assert.equal(keywordLabel('DATES','LEAVE_WORKHOUR',''),'Số giờ được tính công của đơn xin nghỉ');
  assert.equal(keywordLabel('DATES','KHONG_CO','Tên riêng'),'Tên riêng');
 });
+test('AT-68 choosing a field to replace starts from its formula and result type in that table',()=>{
+ const {formulaTargets}=require('./attendance-template-keyword-docs.ts');
+ const keywords=[
+  {key:'MISSIONDAY',label:'a',scopes:['SHIFTS','DATES'],targets:['DATES']},
+  {key:'CHECKIN',label:'b',scopes:['SHIFTS','DATES'],targets:['SHIFTS']},
+  {key:'LATE_MINUTE',label:'c',scopes:['DATES'],targets:['DATES'],defaults:{DATES:'SUMIFS(SHIFTS!LATE_MINUTE,SHIFTS!DATE,DATE)'}},
+  {key:'DEPARTMENT_DEEP1',label:'d',scopes:['MONTH'],targets:['MONTH']},
+  {key:'SALARY_REAL',label:'e',scopes:['MONTH'],targets:[]},
+ ];
+ const pick=(scope)=>Object.fromEntries(formulaTargets(keywords,scope).map(item=>[item.value,[item.expression,item.result]]));
+ assert.deepEqual(pick('DATES'),{MISSIONDAY:['0','number'],LATE_MINUTE:['=SUMIFS(SHIFTS!LATE_MINUTE,SHIFTS!DATE,DATE)','number']});
+ assert.deepEqual(pick('SHIFTS'),{CHECKIN:['','text']});
+ assert.deepEqual(pick('MONTH'),{DEPARTMENT_DEEP1:['=DEPART_DEEP1','text']});
+});

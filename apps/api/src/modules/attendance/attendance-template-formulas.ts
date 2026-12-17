@@ -10,7 +10,7 @@ import { Prisma } from "@prisma/client";
 import { payrollNumeric, type PayrollScalar } from "../payroll/payroll-expression";
 import type { MealSource } from "./attendance-meal-formula";
 import { ATTENDANCE_EXPRESSION_LIMIT, compileAttendanceExpression } from "./attendance-template-expression";
-import { ATTENDANCE_FORMULA_TABLES, ATTENDANCE_KEYWORDS, ATTENDANCE_FORMULA_TARGETS } from "./attendance-template-keywords";
+import { ATTENDANCE_FORMULA_TABLES, ATTENDANCE_KEYWORDS, CLOCK_TARGETS, isFormulaTarget } from "./attendance-template-keywords";
 import {templateCalendarTotals} from "./attendance-template-calendar";
 import {compileTemplateConstant,templateConstantIsLiteral} from "./attendance-template-constant";
 
@@ -29,6 +29,18 @@ const outputs = ["CAL_WORKDAY", "CAL_WORKHOUR", "CAL_WORKMINUTE", "CAL_MEALDAY"]
 const sourceKeys = (scope: TemplateFormulaScope) => [...TEMPLATE_SOURCE_KEYWORDS.filter(x => x.scopes.includes(scope)).map(x => x.key), ...(scope === "SHIFTS" || scope === "DATES" ? aliases : [])];
 type Compiled = TemplateFormulaRow & { compiled: ReturnType<typeof compileAttendanceExpression>; ranges: { scope: TemplateFormulaScope; key: string }[] };
 const builtins = new Map(ATTENDANCE_KEYWORDS.flatMap(item => Object.entries(item.defaults ?? {}).map(([scope, expression]) => [scope + "!" + item.key, compileAttendanceExpression(expression!)] as const)));
+// AT-68. Trip credit normally comes from the minutes inside the shift. Once a template
+// replaces a trip field, the credit of recorded days follows the 1Office formulas.
+const tripFormula = (asked: string, perDay: string) =>
+  `IF(MISSION_ATTENDANCE=1,${asked},IF(MISSIONDAY>0,MISSIONDAY${perDay},0))`;
+export const TRIP_FORMULAS: Record<string, string> = {
+  CAL_WORKDAY_MISSION: "IF(MISSIONDAY>0,MISSIONDAY,0)",
+  CAL_WORKHOUR_MISSION: tripFormula("MISSION_HOUR", "*8"),
+  CAL_WORKMINUTE_MISSION: tripFormula("MISSION_MINUTE", "*8*60"),
+};
+const tripExpressions = Object.entries(TRIP_FORMULAS).map(([key, expression]) => [key, compileAttendanceExpression(expression)] as const);
+export const replacedTrips = (has: (id: string) => boolean) => new Map(tripExpressions.filter(([key, expression]) =>
+  !has("DATES!" + key) && [...expression.references].some(ref => has("DATES!" + ref))));
 const dynamicKey = (scope: TemplateFormulaScope, key: string) => scope==="DATES"&&isGpsKey(key) || ["SHIFTS", "DATES", "MONTH"].includes(scope) && /^LEAVE_TYPE_[A-Z0-9_]+$/.test(key);
 
 export function compileTemplateFormulas(input: unknown): Compiled[] {
@@ -41,7 +53,8 @@ export function compileTemplateFormulas(input: unknown): Compiled[] {
     if (row.displayLabel !== undefined && (typeof row.displayLabel !== "string" || row.displayLabel.length > 200)) throw new BadRequestException("Tên hiển thị tối đa 200 ký tự.");
     if (ids.has(id)) throw new BadRequestException(`Trùng từ khóa ${id}.`);
     ids.add(id);
-    if (row.kind === "formula" && (!ATTENDANCE_FORMULA_TARGETS.some(target => target.key === row.key && target.scopes.includes(row.scope)) || row.result !== "number")) throw new BadRequestException("Chọn đại lượng tính công dạng số có sẵn.");
+    if (row.kind === "formula" && !isFormulaTarget(row.scope, row.key)) throw new BadRequestException("Chọn đại lượng tính công có sẵn.");
+    if (row.kind === "formula" && row.scope !== "MONTH" && row.result !== (row.scope === "SHIFTS" && CLOCK_TARGETS.has(row.key) ? "text" : "number")) throw new BadRequestException("Kiểu kết quả không hợp với đại lượng đã chọn.");
     const localAlias=row.scope==="MONTH"&&(Object.hasOwn(profileLabels,row.key)||Object.hasOwn(monthSourceLabels,row.key))
       ||row.scope==="SHIFTS"&&Object.hasOwn(shiftMoreLabels,row.key);
     if (row.key.startsWith("RANGE_") || row.kind !== "formula" && ((sourceKeys(row.scope).includes(row.key) && !localAlias) || outputs.includes(row.key) || dynamicKey(row.scope, row.key) && (!isGpsKey(row.key) || isGpsIdKey(row.key)))) throw new BadRequestException(`Từ khóa ${row.key} đã được hệ thống sử dụng.`);
@@ -58,6 +71,7 @@ export function compileTemplateFormulas(input: unknown): Compiled[] {
   // Include system defaults in the graph: a cross-table cycle can pass through a
   // default daily/monthly total even when the user only entered one expression.
   const graph = new Map(builtins);
+  replacedTrips(id => ids.has(id)).forEach((expression, key) => graph.set("DATES!" + key, expression));
   compiled.forEach(row => graph.set(row.scope + "!" + row.key, row.compiled));
   const visiting = new Set<string>(), done = new Set<string>();
   function visit(id: string) {
@@ -100,6 +114,7 @@ type RecordContext = { values: Values; date: string; source: boolean; extension?
 export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string; source: SourceDay | null; values?: Values; extensions?:Values[] }[], dates: string[], legacy?: { shift: (input: Record<string, number | string>) => number; overtime: (input: Record<string, number | string>) => number }, monthInputs: Values = {}, extras: ReadonlyMap<string, TemplateExtraRows> = new Map(), capture?:(trace:CalculationTrace)=>void) {
   const issues: string[] = [], tables = Object.fromEntries(TEMPLATE_FORMULA_SCOPES.map(scope => [scope, []])) as unknown as Record<TemplateFormulaScope, RecordContext[]>;
   const rowMap = new Map(rows.map(row => [row.scope + "!" + row.key, row]));
+  const trips = replacedTrips(id => rowMap.has(id));
   // A new extension column must not change the range of unrelated formulas.
   // Follow references to derived shift columns as well as direct cross-table references.
   const extensionKeys=new Set(["SHIFTMORE_ID","SHIFTMORE_DETAIL_ID","TYPE_NB","IS_MAIN"].filter(k=>!rowMap.has("SHIFTS!"+k)));
@@ -175,7 +190,7 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
     try {
       const custom = rowMap.get(scope + "!" + key);
       const dynamic = !isGpsKey(key) && dynamicKey(scope,key) && !Object.hasOwn(record.values,key) && scope!=="SHIFTS" ? compileAttendanceExpression(scope==="MONTH"?`SUM(DATES!${key})`:`SUMIFS(SHIFTS!${key},SHIFTS!DATE,DATE,SHIFTS!IS_MAIN,1)`) : undefined;
-      const expression = custom?.compiled ?? (Object.hasOwn(record.values, key) ? undefined : builtins.get(scope + "!" + key) ?? dynamic);
+      const expression = custom?.compiled ?? (scope === "DATES" && record.source ? trips.get(key) : undefined) ?? (Object.hasOwn(record.values, key) ? undefined : builtins.get(scope + "!" + key) ?? dynamic);
       let result: PayrollScalar;
       // Trial 585 evaluates an explicit meal formula on every calendar day, including future dates.
       if (scope === "DATES" && key !== "CAL_MEALDAY" && !record.source && custom && !cells[index]?.extensions?.length && !EXTRA_TEMPLATE_SCOPES.some(scope => (extras.get(record.date)?.[scope]?.length ?? 0) > 0)) result = new Prisma.Decimal(0);
@@ -202,7 +217,8 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
         if (value == null) throw new Error(`Thiếu dữ liệu ${scope}!${key}.`);
         result = typeof value === "number" ? new Prisma.Decimal(value) : value;
       }
-      const value = custom?.result === "text" ? result.toString() : typeof result === "string" ? result : payrollNumeric(result).toNumber();
+      // "Text" on a built-in quantity accepts either type, so its totals can still read a number.
+      const value = custom?.result === "text" && custom.kind !== "formula" ? result.toString() : typeof result === "string" ? result : payrollNumeric(result).toNumber();
       if (custom?.result === "number" && typeof value !== "number" && !(custom.kind==="constant"&&templateConstantIsLiteral(custom.expression))) throw new Error("Kết quả cần là kiểu số.");
       if (typeof value === "number" && (!Number.isFinite(value) || Math.abs(value) > 1e12 || key === "CAL_MEALDAY" && (value < 0 || value > 1000))) throw new Error("Kết quả ngoài giới hạn.");
       memo.set(id, value); return typeof value === "number" ? new Prisma.Decimal(value) : value;
@@ -230,7 +246,7 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
       const dateKey=row?.expression.trim().toUpperCase().match(/^=?\s*(?:MONTH!)?(ALLOW_CHANGE_[A-Z0-9_]+|CONTRACT_(?:TITLE|DURATION|HOUR|DATE_START|DATE_FINISH|WORK_TYPE)|DATE_JOIN|DATE_REAL|JOB_DATE_OUT|RELDATE_JOIN|DATE_END_PROBATION|DEPARTMENT_MAIN)$/)?.[1];
       if(dateKey&&Object.hasOwn(monthInputs,dateKey)&&!(row?.kind==="constant"&&templateConstantIsLiteral(row.expression)))return monthInputs[dateKey];
       const source=row?.expression.trim().toUpperCase().match(/^=?\s*(?:MONTH!)?(NUMBER_DEPENDENT|SALARY_[A-Z0-9_]+|FURLOUGH_(?:YEAR_)?(?:OPEN|USED|CLOSED)|DATE_CHANGE_SALARY|BONUS_MONEY|PENALTY_MONEY|WELFARE_MONEY|COMPENSATORY_(?:BEGIN|ADD|USE|REST))$/)?.[1];
-      if(source&&monthInputs[source]===null&&!(row?.kind==="constant"&&templateConstantIsLiteral(row.expression)))return null;
+      if(source&&!rowMap.has("MONTH!"+source)&&monthInputs[source]===null&&!(row?.kind==="constant"&&templateConstantIsLiteral(row.expression)))return null;
     }
     try { const result = resolve(scope, index, key); return typeof result === "string" ? result : Math.round(result.toNumber() * 1e6) / 1e6; }
     catch (error) { issues.push(error instanceof Error ? error.message : "Lỗi tính công thức."); return null; }

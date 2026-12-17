@@ -508,3 +508,13 @@ export function orderedTemplateKeywords(keywords:TemplateKeyword[],scope:string)
    return keys.length+4;};
  return keywords.filter(keyword=>keyword.scopes.includes(scope)).sort((a,b)=>rank(a.key)-rank(b.key));
 }
+// AT-68: like 1Office, choosing a field to replace starts from the formula it has now.
+const clockKeys=["CHECKIN","CHECKOUT","TIMECHECKIN","TIMECHECKOUT"];
+export function formulaTarget(keyword:TemplateKeyword,scope:string){
+ const text=scope==="SHIFTS"&&clockKeys.includes(keyword.key)||scope==="MONTH"&&keyword.key.startsWith("DEPARTMENT_DEEP");
+ const own=keyword.defaults?.[scope];
+ return {value:keyword.key,label:keywordLabel(scope,keyword.key,keyword.label),
+  expression:own?"="+own.replace(/^=/,""):keywordDocumentation(keyword,scope).defaultValue??"",result:text?"text" as const:"number" as const};
+}
+export const formulaTargets=(keywords:TemplateKeyword[],scope:string)=>
+ orderedTemplateKeywords(keywords,scope).filter(keyword=>keyword.targets?.includes(scope)).map(keyword=>formulaTarget(keyword,scope));

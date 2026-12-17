@@ -180,4 +180,18 @@ export const ATTENDANCE_KEYWORDS: AttendanceKeyword[] = [
   ...["DAY", "SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SATURDAY_ODD", "SATURDAY_EVEN", "FULL_WEEK"].map((key, i) => sums(`TOTAL_${key}`, ["Số ngày trong kỳ", "Số Chủ nhật", "Số thứ Hai", "Số thứ Ba", "Số thứ Tư", "Số thứ Năm", "Số thứ Sáu", "Số thứ Bảy", "Số thứ Bảy tuần lẻ", "Số thứ Bảy tuần chẵn", "Số tuần nguyên"][i], ["MONTH"])),
 ].map(keyword=>["CONTRACT_TYPE_ID","CONTRACT_TYPE","JOB_STATUS"].includes(keyword.key)?{...keyword,scopes:keyword.key==="JOB_STATUS"?["DATES","MONTH"] as const:["SHIFTS","DATES","MONTH"] as const}:keyword);
 
-export const ATTENDANCE_FORMULA_TARGETS = ATTENDANCE_KEYWORDS.filter(item => item.key.startsWith("CAL_") || item.defaults);
+// Punch times are text. 1Office has no result type outside the monthly table.
+export const CLOCK_TARGETS = new Set(["CHECKIN", "CHECKOUT", "TIMECHECKIN", "TIMECHECKOUT"]);
+// AT-68. Source fields that 1Office also lets a template replace, per table.
+const sourceTargets: Partial<Record<AttendanceFormulaTable, ReadonlySet<string>>> = {
+  MONTH: new Set([...Array.from({ length: 7 }, (_, i) => "DEPARTMENT_DEEP" + i), "SALARY_PREMIUM", "SALARY_ALLOW", "SALARY_ALLOW_TAX", "SALARY_ALLOW_NO_TAX", "DEDUCT_PRIVATE", "TAX_PERSON"]),
+  DATES: new Set(["MISSIONDAY", "MISSION_HOUR", "MISSION_MINUTE", "MISSION_MONEY"]),
+  SHIFTS: new Set(["WORKHOUR_PASS", ...CLOCK_TARGETS, "DIFFTIME_PREV", "DIFFTIME_NEXT"]),
+};
+export function formulaTargetScopes(item: Pick<AttendanceKeyword, "key" | "scopes" | "defaults">): AttendanceFormulaTable[] {
+  if (item.key.startsWith("LEAVE_TYPE_")) return item.key.length <= 40 && item.scopes.includes("MONTH") ? ["MONTH"] : [];
+  return item.scopes.filter(scope => item.key.startsWith("CAL_") || item.defaults || sourceTargets[scope]?.has(item.key));
+}
+const targetIds = new Set(ATTENDANCE_KEYWORDS.flatMap(item => formulaTargetScopes(item).map(scope => scope + "!" + item.key)));
+export const isFormulaTarget = (scope: AttendanceFormulaTable, key: string) =>
+  targetIds.has(scope + "!" + key) || scope === "MONTH" && /^LEAVE_TYPE_[A-Z0-9_]+$/.test(key);

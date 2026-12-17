@@ -36,6 +36,8 @@ export function isSalaryKey(key:string){
 export function monthReferences(rows:ReturnType<typeof compileTemplateFormulas>){
   return new Set(rows.flatMap(row=>[
     ...(row.scope==="MONTH"?Array.from(row.compiled.references):[]),
+    // A formula that replaces a salary figure shows pay, even when it reads none.
+    ...(row.scope==="MONTH"&&isSalaryKey(row.key)?[row.key]:[]),
     ...row.ranges.filter(ref=>ref.scope==="MONTH").map(ref=>ref.key)
   ]));
 }

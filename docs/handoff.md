@@ -1,3 +1,7 @@
+## 17/12/2026 · AT-68 · Ghi đè đại lượng nguồn trong công thức bảng công
+
+[Biên bản](test-reports/2026-12-17-at68-replace-source-fields.md). Không đổi schema, mẫu không ghi đè giữ nguyên số công. Chưa kiểm tra production. Chờ ý kiến về năm nhãn cột khác 1Office ở AT-65.
+
 ## 17/12/2026 · AT-65 · Nhãn cột file tính công
 
 [Biên bản](test-reports/2026-12-17-at65-calculation-labels.md). Không đổi schema, số công không đổi. Nhóm file tính công AT-63 đến AT-67 đã xong trên QA, chưa kiểm tra production.

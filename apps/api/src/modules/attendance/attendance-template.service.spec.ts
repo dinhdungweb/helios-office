@@ -20,11 +20,22 @@ describe("attendance template scope and report",()=>{
   Object.assign(prisma,{leaveType:{findMany:jest.fn().mockResolvedValue([{code:"sick",symbol:"Ô",name:"Nghỉ ốm"},{code:"online",symbol:null,name:"Làm online"}])}});
   const leave=(await service.keywords()).formulaKeywords.filter(item=>item.key.startsWith("LEAVE_TYPE_"));
   expect(leave).toEqual([
-    {key:"LEAVE_TYPE_ONLINE",calculated:false,label:"Làm online",scopes:["SHIFTS","DATES"],defaults:{DATES:"SUMIFS(SHIFTS!LEAVE_TYPE_ONLINE,SHIFTS!DATE,DATE,SHIFTS!IS_MAIN,1)"}},
-    {key:"LEAVE_TYPE_ONLINE",calculated:false,label:"[ONLINE] Làm online",scopes:["MONTH"],defaults:{MONTH:"SUM(DATES!LEAVE_TYPE_ONLINE)"}},
-    {key:"LEAVE_TYPE_O",alias:"LEAVE_TYPE_SICK",calculated:false,label:"Nghỉ ốm",scopes:["SHIFTS","DATES"],defaults:{DATES:"SUMIFS(SHIFTS!LEAVE_TYPE_O,SHIFTS!DATE,DATE,SHIFTS!IS_MAIN,1)"}},
-    {key:"LEAVE_TYPE_O",alias:"LEAVE_TYPE_SICK",calculated:false,label:"[Ô] Nghỉ ốm",scopes:["MONTH"],defaults:{MONTH:"SUM(DATES!LEAVE_TYPE_O)"}},
+    {key:"LEAVE_TYPE_ONLINE",targets:[],label:"Làm online",scopes:["SHIFTS","DATES"],defaults:{DATES:"SUMIFS(SHIFTS!LEAVE_TYPE_ONLINE,SHIFTS!DATE,DATE,SHIFTS!IS_MAIN,1)"}},
+    {key:"LEAVE_TYPE_ONLINE",targets:["MONTH"],label:"[ONLINE] Làm online",scopes:["MONTH"],defaults:{MONTH:"SUM(DATES!LEAVE_TYPE_ONLINE)"}},
+    {key:"LEAVE_TYPE_O",alias:"LEAVE_TYPE_SICK",targets:[],label:"Nghỉ ốm",scopes:["SHIFTS","DATES"],defaults:{DATES:"SUMIFS(SHIFTS!LEAVE_TYPE_O,SHIFTS!DATE,DATE,SHIFTS!IS_MAIN,1)"}},
+    {key:"LEAVE_TYPE_O",alias:"LEAVE_TYPE_SICK",targets:["MONTH"],label:"[Ô] Nghỉ ốm",scopes:["MONTH"],defaults:{MONTH:"SUM(DATES!LEAVE_TYPE_O)"}},
   ]);
+ });
+ it("replaces a leave type only by its current name and a salary figure only for salary readers",async()=>{
+  const {service,prisma,scopes}=setup();
+  Object.assign(prisma,{leaveType:{findMany:jest.fn().mockResolvedValue([{code:"sick",symbol:"Ô",name:"Nghỉ ốm"}])}});
+  const cell=(key:string,expression:string,kind="formula")=>({scope:"MONTH",kind,key,label:key,expression,result:"number",personal:true,company:true,description:""});
+  const save=(...formulaRows:unknown[])=>service.create(user,{...fixture,effectiveFrom:"2026-12-01",employeeIds:["e"],formulaRows} as unknown as AttendanceTemplateDto);
+  await expect(save(cell("LEAVE_TYPE_X","1"))).rejects.toThrow("LEAVE_TYPE_X không tồn tại");
+  await expect(save(cell("LEAVE_TYPE_O","1"),cell("A","LEAVE_TYPE_SICK","column"))).rejects.toThrow("Đổi từ khóa LEAVE_TYPE_SICK thành LEAVE_TYPE_O");
+  await expect(save(cell("SALARY_ALLOW","1"))).rejects.toThrow("cần quyền xem lương");
+  scopes.resolve.mockResolvedValue({level:"company"});
+  await expect(save(cell("SALARY_ALLOW","1","column"))).rejects.toThrow(/lương|hệ thống/);
  });
  it("uses system formula totals for a template with a custom column, even without an explicit CAL_WORKDAY override",async()=>{
   const {service,prisma}=setup();

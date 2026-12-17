@@ -8,7 +8,7 @@ import type { CalculationTrace } from "./calculation-data";
 import { compileAttendanceExpression, takesRange } from "./attendance-template-expression";
 import { templateConstantIsLiteral } from "./attendance-template-constant";
 import { ATTENDANCE_FORMULA_TABLES, ATTENDANCE_KEYWORDS, type AttendanceKeyword } from "./attendance-template-keywords";
-import type { TemplateFormulaScope, TemplateValues } from "./attendance-template-formulas";
+import { replacedTrips, TRIP_FORMULAS, type TemplateFormulaScope, type TemplateValues } from "./attendance-template-formulas";
 import { zonedInstant } from "./engine/zoned-time";
 
 type Sheet = keyof typeof calculationOrder;
@@ -36,15 +36,9 @@ export function calculationFilename(code: string, name: string) {
 // AT-63. 1Office writes these as formulas, while the board takes them from its own sources. Trip credit
 // can differ: Helios counts the minutes inside the shift, the formula rounds to half days. A cell gets
 // the formula only when it gives the number on the board, so recalculating the file never changes pay.
-const tripFormula = (asked: string, perDay: string) =>
-  `IF(MISSION_ATTENDANCE=1,${asked},IF(MISSIONDAY>0,MISSIONDAY${perDay},0))`;
 const sourceFormulas: Partial<Record<TemplateFormulaScope, Record<string, string>>> = {
   MONTH: Object.fromEntries(Array.from({ length: 7 }, (_, i) => ["DEPARTMENT_DEEP" + i, "DEPART_DEEP" + i])),
-  DATES: {
-    CAL_WORKDAY_MISSION: "IF(MISSIONDAY>0,MISSIONDAY,0)",
-    CAL_WORKHOUR_MISSION: tripFormula("MISSION_HOUR", "*8"),
-    CAL_WORKMINUTE_MISSION: tripFormula("MISSION_MINUTE", "*8*60"),
-  },
+  DATES: TRIP_FORMULAS,
   SHIFTS: { REAL_WORKMINUTE: "WORKMINUTE" },
 };
 
@@ -137,12 +131,13 @@ export function calculationWorkbook(
     for (const [key, label] of Object.entries(calculationLabels[s]))
       if ((custom.get(s + "!" + key)?.kind ?? "formula") === "formula") add(s, key, label);
   }
+  const trips = replacedTrips((id) => custom.has(id));
   const matched = new Map<string, ReturnType<typeof compileAttendanceExpression>>();
   for (const s of ATTENDANCE_FORMULA_TABLES)
     for (const [key, expression] of Object.entries(sourceFormulas[s] ?? {})) {
       if (custom.has(s + "!" + key)) continue;
       add(s, key, key, expression);
-      matched.set(s + "!" + key, compileAttendanceExpression(expression));
+      if (s !== "DATES" || !trips.has(key)) matched.set(s + "!" + key, compileAttendanceExpression(expression));
     }
   // The board keeps each day's leave by type, so compare that formula as well.
   for (const item of keywords) {
@@ -280,7 +275,8 @@ export function calculationWorkbook(
             : value;
           return;
         }
-        const calculated = !!override || (!!parts && !Object.hasOwn(raw, key));
+        const trip = sheet === "DATES" && trips.has(key);
+        const calculated = !!override || trip || (!!parts && !Object.hasOwn(raw, key));
         const source = calculated ? trace.read(sheet, i, key) : (values[key] ?? null);
         // Trial 553 rounds the displayed work totals, but keeps WORKHOUR_DAY
         // at full precision. Never round a configured formula or its inputs in the engine.
@@ -292,6 +288,7 @@ export function calculationWorkbook(
         if (
           parts &&
           calculated &&
+          !(trip && !trace.tables[sheet][i].source) &&
           !(override && sheet === "DATES" && key !== "CAL_MEALDAY" && trace.skipCustom(i)) &&
           !(override && extension && !trace.includesExtensions(sheet, key))
         ) {

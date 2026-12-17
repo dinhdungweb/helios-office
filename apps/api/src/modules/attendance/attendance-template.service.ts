@@ -70,7 +70,7 @@ import {missionRequestRows,missionFields,templateMissionCredits,missionDayValues
 import {loadTemplateCatalogs} from "./attendance-template-catalogs";
 import {templateCalendarValues,templateSourceDay,templateMonthValues} from "./attendance-template-sources";
 import {leaveSymbol,leaveTypeKey,previousLeaveTypeKey} from "../leave/leave-symbol";
-import {ATTENDANCE_FORMULA_TARGETS} from "./attendance-template-keywords";
+import {formulaTargetScopes} from "./attendance-template-keywords";
 import {StandardWorkdayService} from "./standard-workdays.service";
 import {loadTimesheetLeave} from "./timesheet-leave";
 import {readOvertimePolicy} from "../attendance-requests/overtime-compensation.service";
@@ -150,7 +150,7 @@ export class AttendanceTemplateService {
       const key=salaryComponentKey(component);
       if(known.has(key))return [];
       known.add(key);
-      const item={key,label:component.name,scopes:["MONTH"] as const,calculated:false};
+      const item={key,label:component.name,scopes:["MONTH"] as const,targets:[]};
       if(component.kind!=="allowance")return [item];
       const dateKey=allowanceDateKey(key);
       known.add(dateKey);
@@ -158,12 +158,12 @@ export class AttendanceTemplateService {
     });
     const leaveKeywords=types.flatMap(type=>{
       const key=leaveTypeKey(type),previous=previousLeaveTypeKey(type);
-      const item={key,calculated:false,...(previous===key?{}:{alias:previous})};
+      const item={key,...(previous===key?{}:{alias:previous})};
       // 1Office puts the sign before the name in the monthly table only.
-      return [{...item,label:type.name,scopes:["SHIFTS","DATES"] as const,defaults:{DATES:`SUMIFS(SHIFTS!${key},SHIFTS!DATE,DATE,SHIFTS!IS_MAIN,1)`}},
-        {...item,label:`[${leaveSymbol(type)}] ${type.name}`,scopes:["MONTH"] as const,defaults:{MONTH:`SUM(DATES!${key})`}}];
+      return [{...item,targets:[],label:type.name,scopes:["SHIFTS","DATES"] as const,defaults:{DATES:`SUMIFS(SHIFTS!${key},SHIFTS!DATE,DATE,SHIFTS!IS_MAIN,1)`}},
+        {...item,targets:formulaTargetScopes({key,scopes:["MONTH"]}),label:`[${leaveSymbol(type)}] ${type.name}`,scopes:["MONTH"] as const,defaults:{MONTH:`SUM(DATES!${key})`}}];
     });
-    return {formulaKeywords:[...componentKeywords,...TEMPLATE_SOURCE_KEYWORDS.map(keyword=>({...keyword,calculated:ATTENDANCE_FORMULA_TARGETS.some(target=>target.key===keyword.key)})),...leaveKeywords,...locations.map(place=>({key:locationKey(place),alias:gpsKey(place.id),label:place.name,scopes:["DATES"] as const,calculated:false}))]};
+    return {formulaKeywords:[...componentKeywords,...TEMPLATE_SOURCE_KEYWORDS.map(keyword=>({...keyword,targets:formulaTargetScopes(keyword)})),...leaveKeywords,...locations.map(place=>({key:locationKey(place),alias:gpsKey(place.id),label:place.name,scopes:["DATES"] as const,targets:[]}))]};
   }
   private async existing(user: AuthenticatedUser,id:string,write=false,shared=false) {
     const hrAccess=await canReadTemplateHrFilters(this.scopes,user);
@@ -195,7 +195,7 @@ export class AttendanceTemplateService {
     }
     for(const key of referenced)if(isSalaryKey(key)&&!availableSalary.has(key))
       throw new BadRequestException("Thành phần lương của từ khóa "+key+" không tồn tại.");
-    for(const row of formulaRows)if(row.scope==="MONTH"&&isSalaryKey(row.key))throw new BadRequestException("Từ khóa đã được dành cho dữ liệu lương.");
+    for(const row of formulaRows)if(row.kind!=="formula"&&row.scope==="MONTH"&&isSalaryKey(row.key))throw new BadRequestException("Từ khóa đã được dành cho dữ liệu lương.");
     const places=formulaKeywords.filter(keyword=>isGpsKey(keyword.key)&&(keyword.scopes as readonly string[]).includes("DATES"));
     for(const row of formulaRows)if(row.scope==="DATES"&&places.some(place=>place.key===row.key))
       throw new BadRequestException(`Từ khóa ${row.key} đã được dùng cho một địa điểm chấm công.`);
@@ -203,6 +203,13 @@ export class AttendanceTemplateService {
     for(const key of detailSources(formulaRows).gps)if(!availableGps.has(key))
       throw new BadRequestException("Địa điểm chấm công của từ khóa "+key+" không tồn tại.");
     const dynamicKeys=new Set(formulaKeywords.filter(keyword=>keyword.key.startsWith("LEAVE_TYPE_")).flatMap(keyword=>"alias" in keyword&&keyword.alias?[keyword.key,keyword.alias]:[keyword.key]));
+    for(const formula of formulaRows)if(formula.key.startsWith("LEAVE_TYPE_")){
+      // A former name still reads the source, so it would miss this replacement.
+      const type=formulaKeywords.find(keyword=>keyword.key===formula.key&&(keyword.scopes as readonly string[]).includes("MONTH"));
+      if(!type)throw new BadRequestException(`Loại nghỉ của từ khóa ${formula.key} không tồn tại.`);
+      const former="alias" in type?type.alias:undefined;
+      if(former&&monthReferences(formulaRows).has(former))throw new BadRequestException(`Đổi từ khóa ${former} thành ${formula.key} trong các công thức trước khi ghi đè.`);
+    }
     for(const formula of formulaRows)for(const key of [...formula.compiled.references,...formula.ranges.map(range=>range.key)])if(key.startsWith("LEAVE_TYPE_")&&!dynamicKeys.has(key))throw new BadRequestException(`Loại nghỉ của từ khóa ${key} không tồn tại.`);
     const ids=new Set(people.map(x=>x.id));
     const viewerRules=parseTemplateViewerRules(input.viewerRules);
@@ -748,7 +755,7 @@ export class AttendanceTemplateService {
         const minutes=annual.get(employee.id+":"+year)??0;
         if(minutes>template.overtimeAnnualLimit*60)overtimeIssues.push(year+": "+Number((minutes/60).toFixed(2))+" giờ tăng ca đã tính đến kỳ, vượt ngưỡng "+template.overtimeAnnualLimit+" giờ.");
       }
-      const totalUnits=useCalculated?calculated.month.CAL_WORKDAY as number|null:templateRound(cells.reduce((sum,x)=>sum+(x.result?x.result.workUnits+x.result.paidLeaveUnits:0),0));
+      const totalUnits=useCalculated?typeof calculated.month.CAL_WORKDAY==="number"?calculated.month.CAL_WORKDAY:null:templateRound(cells.reduce((sum,x)=>sum+(x.result?x.result.workUnits+x.result.paidLeaveUnits:0),0));
       const summary = templateSummary(columns, displayedCells.map(cell => cell.result),
         { ...aggregates, totalUnits: totalUnits === null ? null : templateRound(totalUnits) },
         calculated.month, calculated.columnTotals, comp,
