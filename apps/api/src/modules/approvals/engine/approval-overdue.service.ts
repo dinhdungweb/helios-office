@@ -2,6 +2,7 @@ import { Injectable, Logger } from "@nestjs/common";
 import { PrismaService } from "../../../common/prisma/prisma.service";
 import { ApprovalDelegationService } from "./approval-delegations.service";
 import { ApprovalEngineService, requestLink, type Notice } from "./approval-engine.service";
+import { readRequestRules, ruledRequestTypes, type AutoRejectRule, type RuledRequestType } from "../../attendance-requests/request-rules";
 import { defaultFlow, parseFlow, type OverdueAction } from "./flow";
 import { REQUEST_TYPE_LABEL, isRequestType } from "./request-types";
 
@@ -18,12 +19,19 @@ export function overdueActionOf(nodeAction: string | undefined, workflowAction: 
   return OVERDUE_ACTIONS.has(workflowAction as OverdueAction) ? (workflowAction as OverdueAction) : "none";
 }
 
+// LV-40: how long after "Chốt đơn" a pending request of this type lasts; null = for good.
+export function autoRejectDaysOf(rule: AutoRejectRule, type: RuledRequestType) {
+  const own = rule.overrides.find(({ types }) => types.includes(type));
+  return own ? own.days : rule.days;
+}
+
 const label = (type: string) => (isRequestType(type) ? REQUEST_TYPE_LABEL[type] : "Đơn");
 
 // AP-21 (docs/design/approval-engine.md §5.9). Run by the worker every few minutes:
 // - an hour before the deadline, one reminder to whoever still has to decide;
 // - past the deadline, the node's overdueAction (else the workflow's): auto approve / reject,
 //   add the node's substitute, or (none) remind once a day;
+// - requests still pending some days after "Chốt đơn" of their dates are rejected (LV-40);
 // - delegations whose period has started reach steps opened before it (AU-21).
 // Deadlines run on clock time (§13 question 5). Each step is claimed with a conditional update, so
 // two workers never act twice.
@@ -98,7 +106,47 @@ export class ApprovalOverdueService {
 
     // 3. Delegations that started after steps opened.
     const delegated = await this.delegations.applyActive(now);
-    return { ...result, delegatedSteps: delegated.stepsAdded };
+    return { ...result, delegatedSteps: delegated.stepsAdded, closedAfterLock: await this.rejectAfterLock(now) };
+  }
+
+  // Every day of the request must be locked; the wait counts from the last lock.
+  private async rejectAfterLock(now: Date) {
+    const { autoReject } = await readRequestRules(this.prisma);
+    const days = new Map(ruledRequestTypes.flatMap((type) => {
+      const value = autoRejectDaysOf(autoReject, type);
+      return value === null ? [] : [[type as string, value] as const];
+    }));
+    if (!days.size) return 0;
+    const [months, templates] = await Promise.all([
+      this.prisma.attendancePeriod.findMany({ where: { requestsLockedAt: { not: null } }, select: { month: true, requestsLockedAt: true } }),
+      this.prisma.attendanceTemplatePeriod.findMany({ where: { requestsLockedAt: { not: null } }, select: { employeeIds: true, from: true, to: true, requestsLockedAt: true } })
+    ]);
+    if (!months.length && !templates.length) return 0;
+    const lockOf = (employeeId: string, date: string) => {
+      const times = [
+        ...months.filter(({ month }) => month === date.slice(0, 7)),
+        ...templates.filter(({ employeeIds, from, to }) => employeeIds.includes(employeeId) && from.toISOString().slice(0, 10) <= date && to.toISOString().slice(0, 10) >= date)
+      ].map(({ requestsLockedAt }) => requestsLockedAt!.getTime());
+      return times.length ? Math.min(...times) : null;
+    };
+    const pending = await this.prisma.request.findMany({
+      where: { status: "pending", type: { in: [...days.keys()] }, steps: { some: { status: "active" } } },
+      include: { steps: { where: { status: "active" }, select: { id: true }, take: 1 } },
+      orderBy: { createdAt: "asc" }
+    });
+    let closed = 0;
+    for (const { steps, ...request } of pending) {
+      const affected = this.engine.affectedDates(request);
+      const locks = (affected.length || !request.fromDate ? affected : [request.fromDate.toISOString().slice(0, 10)]).map((date) => lockOf(request.requesterId, date));
+      const wait = days.get(request.type)!;
+      if (!locks.length || locks.some((time) => time === null) || Math.max(...locks as number[]) + wait * DAY > now.getTime()) continue;
+      try {
+        if (await this.engine.systemDecide(steps[0].id, "reject", `Đã chốt đơn từ quá ${wait} ngày: hệ thống tự động chuyển đơn chờ duyệt sang không duyệt.`, true)) closed += 1;
+      } catch (error) {
+        this.logger.warn(`Auto reject ${request.code}: ${error instanceof Error ? error.message : error}`);
+      }
+    }
+    return closed;
   }
 
   // Adds the node's substitute to the step. False when the node names nobody usable.

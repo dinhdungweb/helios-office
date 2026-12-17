@@ -10,6 +10,7 @@ import { calculateEmployeeDays, type CalcShift, type EmployeeDay, dependencyReac
 import { addDays, localDate, zonedInstant } from "./engine/zoned-time";
 import { readOvertimePolicy, type OvertimeCompensationPolicy } from "../attendance-requests/overtime-compensation.service";
 import { recordedOvertimeSpans, type RecordedPunch } from "./engine/request-overtime";
+import { readRequestRules } from "../attendance-requests/request-rules";
 import { hasRequiredOvertimePunches, syncRequestOvertimeCredits } from "../attendance-requests/request-overtime-credit";
 
 // Stores the engine's results in AttendanceDay (AT-11, design §6.5). Reads every input for a batch
@@ -102,6 +103,7 @@ export class AttendanceCalculationService {
 
     // AT-30: Nghỉ bù overtime windows of shifts credit the compensatory leave type of LV-18.
     const compensation = await readOvertimePolicy(this.prisma);
+    const { absenceActualPunches } = await readRequestRules(this.prisma);
     const totals = { days: 0, changed: 0, removed: 0, skipped: 0 };
     for (let index = 0; index < employees.length; index += BATCH_SIZE) {
       const batch = employees.slice(index, index + BATCH_SIZE);
@@ -164,7 +166,7 @@ export class AttendanceCalculationService {
       for (const employee of batch) {
         const own = adjustments.filter((adjustment) => adjustment.employeeId === employee.id);
         const requestInputs = toRequestInputs(own, {
-          overnightToStartDay: policy.overtimeOvernightToStartDay, timeZone, overtimePunchRequests, overtimeRequiredRequests, punchRequiredRequests,
+          overnightToStartDay: policy.overtimeOvernightToStartDay, timeZone, overtimePunchRequests, overtimeRequiredRequests, punchRequiredRequests, absenceActualPunches,
           recordedPunches: logs.filter(log => log.employeeId === employee.id).map(log => ({time:log.punchTime,direction:log.direction === "in" || log.direction === "out" ? log.direction : null})),
           punchPairing: policy.punchPairing
         });
@@ -315,7 +317,7 @@ export class AttendanceCalculationService {
 // Leave adjustments of one person, summed per date: units as paid / unpaid, and the windows of
 // part-day leave (stored in checkIn / checkOut).
 export function toLeaveByDate(
-  adjustments: Array<{ workDate: Date; workUnits: Prisma.Decimal | null; paid: boolean | null; checkIn: Date | null; checkOut: Date | null }>
+  adjustments: Array<{ workDate: Date; workUnits: Prisma.Decimal | null; paid: boolean | null; checkIn: Date | null; checkOut: Date | null; before?: Prisma.JsonValue }>
 ) {
   const byDate = new Map<string, DayLeave>();
   for (const adjustment of adjustments) {
@@ -325,6 +327,7 @@ export function toLeaveByDate(
     if (adjustment.paid) leave.paidUnits += units;
     else leave.unpaidUnits += units;
     if (adjustment.checkIn && adjustment.checkOut) leave.windows.push({ start: adjustment.checkIn, end: adjustment.checkOut });
+    if ((adjustment.before as { actualDay?: boolean } | null)?.actualDay) leave.actualDay = true;
     byDate.set(date, leave);
   }
   return byDate;
@@ -348,7 +351,7 @@ type WindowAdjustment = { type: string; workDate: Date; paid: boolean | null; ch
 // = the check-in / check-out times to count as punches, business_trip = a day (or part) away on
 // company business. AT-53: overtime from a request in overtimePunchRequests also counts its start / end
 // as punches of its work date, like an explanation.
-export function toRequestInputs(adjustments: WindowAdjustment[], options: { overnightToStartDay?: boolean; timeZone?: string; overtimePunchRequests?: ReadonlySet<string>; overtimeRequiredRequests?: ReadonlySet<string>; punchRequiredRequests?: ReadonlySet<string>; recordedPunches?: RecordedPunch[]; punchPairing?: Prisma.AttendancePolicyGetPayload<object>["punchPairing"] } = {}) {
+export function toRequestInputs(adjustments: WindowAdjustment[], options: { overnightToStartDay?: boolean; timeZone?: string; overtimePunchRequests?: ReadonlySet<string>; overtimeRequiredRequests?: ReadonlySet<string>; punchRequiredRequests?: ReadonlySet<string>; absenceActualPunches?: boolean; recordedPunches?: RecordedPunch[]; punchPairing?: Prisma.AttendancePolicyGetPayload<object>["punchPairing"] } = {}) {
   const absences = new Map<string, DayAbsence[]>();
   const overtime = new Map<string, number>();
   // AT-59: the approved windows themselves, so the engine can tell night overtime from day overtime.
@@ -371,7 +374,7 @@ export function toRequestInputs(adjustments: WindowAdjustment[], options: { over
       explanations.set(date, [...(explanations.get(date) ?? []), adjustment.checkIn, adjustment.checkOut]);
     }
     if (adjustment.type === "absence" && adjustment.checkIn && adjustment.checkOut) {
-      absences.set(date, [...(absences.get(date) ?? []), { start: adjustment.checkIn, end: adjustment.checkOut, counted: adjustment.paid === true, ...requirement }]);
+      absences.set(date, [...(absences.get(date) ?? []), { start: adjustment.checkIn, end: adjustment.checkOut, counted: adjustment.paid === true, ...requirement, ...(requirement.requiresPunches && options.absenceActualPunches ? { actualPunches: true } : {}) }]);
     } else if (adjustment.type === "overtime" && adjustment.checkIn && adjustment.checkOut) {
       const minutes = (from: number, to: number) => Math.max(0, Math.round((to - from) / 60_000));
       const start = adjustment.checkIn.getTime();

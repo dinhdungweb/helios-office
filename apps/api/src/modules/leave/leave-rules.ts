@@ -25,6 +25,18 @@ export type LeaveDayShift = {
   flexible: boolean;
 };
 
+export type FreeDayReason = "holiday" | "day_off" | "unassigned";
+export type LeaveShiftLookup = ((date: string) => LeaveDayShift | null) & { freeReason?: (date: string) => FreeDayReason | null };
+
+// LV-40 "Công đơn xin nghỉ tính theo ngày thực tế, không theo phân ca": every day of the leave is one day.
+const freeDay: LeaveDayShift = { startMinute: 0, endMinute: 0, breakStartMinute: null, breakEndMinute: null, requiredMinutes: 480, workUnits: 1, flexible: true };
+export function actualDayShifts(shiftOn: LeaveShiftLookup): LeaveShiftLookup {
+  return (date) => {
+    const shift = shiftOn(date);
+    return shift ? { ...shift, workUnits: 1 } : shiftOn.freeReason?.(date) ? freeDay : null;
+  };
+}
+
 export type LeaveDay = {
   date: string;
   minutes: number;

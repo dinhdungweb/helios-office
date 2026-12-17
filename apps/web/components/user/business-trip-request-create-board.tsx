@@ -3,10 +3,11 @@
 import { useRequestFormRules } from "./request-form-rules";
 import { RequestDateField, RequestTimeField } from "./request-date-time-fields";
 import { CollapseButton } from "./collapse-button";
+import { RequestCatalogField } from "./request-catalog-field";
 import { RequestSelectField, RequestTextArea } from "./request-fields";
 
 import { useState } from "react";
-import { RequestFormFooter, RequestFormHeading, today, useRequestSave } from "@/components/user/request-form-parts";
+import { RequestFormFooter, RequestFormHeading, today, useDayOptions, useRequestSave } from "@/components/user/request-form-parts";
 import { Plus, X } from "@/lib/icons";
 import { BUSINESS_TRIP_TYPES, formatMoney, type BusinessTripPayload, type RequestDetail } from "@/lib/request-format";
 
@@ -27,9 +28,14 @@ export function BusinessTripRequestCreateBoard({ request, loadError }: { request
       : [{ key: 0, fromDate: today(), toDate: today(), fromTime: "", toTime: "" }]
   );
   const [address, setAddress] = useState(initial?.address ?? "");
-  const [tripReason, setTripReason] = useState(initial?.tripReason ?? "");
+  const [tripReason, setTripReason] = useState<{ id?: string; name: string; requiredPunches?: boolean } | undefined>(initial?.tripReason
+    ? { id: initial.tripReasonId, name: initial.tripReason, requiredPunches: initial.attendanceCloseRequested } : undefined);
+  const [revision, setRevision] = useState(0);
+  const { options } = useDayOptions(rows[0].fromDate, true, revision);
+  const created = { allowCreate: options?.canCreateOvertimeReason, onCreated: () => setRevision((value) => value + 1) };
   const [attendanceLocation, setAttendanceLocation] = useState(initial?.attendanceLocation ?? "");
-  const [closeRequested, setCloseRequested] = useState(initial?.attendanceCloseRequested ?? false);
+  // The reason decides; a trip without one needs no punches. An older request keeps what it had.
+  const closeRequested = tripReason ? tripReason.requiredPunches === true : Boolean(request && !initial?.tripReason && initial?.attendanceCloseRequested);
   const [destination, setDestination] = useState(initial?.destination ?? "");
   const [travelType, setTravelType] = useState(initial?.travelType ?? (request ? "" : "domestic"));
   const [purpose, setPurpose] = useState(initial?.purpose ?? "");
@@ -63,7 +69,7 @@ export function BusinessTripRequestCreateBoard({ request, loadError }: { request
       {
         ranges: rows.map((row) => ({ fromDate: row.fromDate, toDate: row.toDate, fromTime: row.fromTime || undefined, toTime: row.toTime || undefined })),
         travelType: travelType || undefined,
-        destination: destination.trim(), address: address.trim() || undefined, tripReason: tripReason.trim() || undefined, attendanceLocation: attendanceLocation.trim() || undefined, attendanceCloseRequested: closeRequested,
+        destination: destination.trim(), address: address.trim() || undefined, tripReasonId: tripReason?.id, tripReason: tripReason?.name, attendanceLocation: attendanceLocation.trim() || undefined, attendanceCloseRequested: closeRequested,
         purpose: purpose.trim(),
         transport: transport.trim() || undefined,
         charges: items.length ? items : undefined
@@ -120,7 +126,7 @@ export function BusinessTripRequestCreateBoard({ request, loadError }: { request
           <div className="leave-create-grid leave-create-grid--pair">
             <label className="leave-field request-outline-field">
               <span>
-                Địa điểm công tác <strong>*</strong>
+                Địa điểm <strong>*</strong>
               </span>
               <input value={destination} onChange={(event) => setDestination(event.target.value)} maxLength={300} placeholder="Ví dụ: Chi nhánh Đà Nẵng" aria-label="Địa điểm công tác" required />
             </label>
@@ -130,10 +136,10 @@ export function BusinessTripRequestCreateBoard({ request, loadError }: { request
             </label>
           </div>
           <div className="leave-create-grid leave-create-grid--pair">
-            <RequestSelectField label="Lý do công tác" outlined creatable options={[]} placeholder="Chọn lý do" value={tripReason} onValueChange={setTripReason} />
-            <RequestSelectField label="Yêu cầu chốt" value={closeRequested ? "yes" : "no"} outlined placeholder="Chọn yêu cầu chốt" options={[{ value: "no", label: "Không" }, { value: "yes", label: "Có" }]} onValueChange={(value) => setCloseRequested(value === "yes")} />
+            <RequestCatalogField label="Lý do công tác" outlined limits clearable kind="trip" placeholder="Chọn lý do" choices={options?.tripReasons} current={tripReason} onChange={setTripReason} {...created} />
+            <label className="leave-field leave-field--readonly request-outline-field"><span>Yêu cầu chốt</span><input readOnly value={closeRequested ? "Có" : "Không"} title="Theo Lý do công tác đã chọn." /></label>
           </div>
-          <RequestSelectField label="Phương tiện công tác" outlined creatable maxLength={200} options={[]} placeholder="Chọn phương tiện" value={transport} onValueChange={setTransport} />
+          <RequestCatalogField label="Phương tiện công tác" outlined clearable kind="transport" placeholder="Chọn phương tiện" choices={options?.transports} current={{ name: transport }} onChange={(item) => setTransport(item?.name ?? "")} {...created} />
           <RequestSelectField label="Địa điểm chấm công" outlined creatable maxLength={300} options={[]} placeholder="Chọn địa điểm chấm công" value={attendanceLocation} onValueChange={setAttendanceLocation} />
         </section>
 
@@ -144,15 +150,10 @@ export function BusinessTripRequestCreateBoard({ request, loadError }: { request
           </header>
           {charges.map((item, index) => (
             <div className="leave-create-grid request-charge-row" key={item.key}>
+              <RequestCatalogField label="Tên phụ phí" ariaLabel={`Tên phụ phí ${index + 1}`} clearable kind="fee" placeholder="Phụ phí đi lại, phụ phí ăn trưa,…" choices={options?.fees} current={{ name: item.name }} {...created}
+                onChange={(fee) => setCharges((current) => current.map((row) => row.key === item.key ? { ...row, name: fee?.name ?? "", amount: fee?.amount != null ? String(fee.amount) : row.amount } : row))} />
               <label className="leave-field">
-                <span>Tên phụ phí</span>
-                <input value={item.name} aria-label={`Tên phụ phí ${index + 1}`} maxLength={200} placeholder="Ví dụ: Chi phí đi lại" onChange={(event) => {
-                  const name = event.currentTarget.value;
-                  setCharges((current) => current.map((row) => row.key === item.key ? { ...row, name } : row));
-                }} />
-              </label>
-              <label className="leave-field">
-                <span>Số tiền (VND)</span>
+                <span>Số tiền</span>
                 <input value={item.amount} aria-label={`Số tiền phụ phí ${index + 1}`} inputMode="numeric" maxLength={18} placeholder="0" onChange={(event) => {
                   const amount = event.currentTarget.value;
                   setCharges((current) => current.map((row) => row.key === item.key ? { ...row, amount } : row));
@@ -169,7 +170,7 @@ export function BusinessTripRequestCreateBoard({ request, loadError }: { request
             }><Plus size={18} aria-hidden="true" /></button>
             <output>Tổng phụ phí <strong>{formatMoney(chargeTotal)}</strong></output>
           </div>
-          <RequestTextArea label="Mô tả" placeholder="Nhập mô tả" value={purpose} onValueChange={setPurpose} required={descriptionRequired} />
+          <RequestTextArea label="Nội dung công việc" placeholder="Nhập nội dung công việc" value={purpose} onValueChange={setPurpose} required={descriptionRequired} />
         </section>
 
         <RequestFormFooter attachments={attachments} saving={saving} onDraft={() => send(false)} request={request} error={error} />

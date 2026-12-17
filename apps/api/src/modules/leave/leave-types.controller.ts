@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
+import { PrismaService } from "../../common/prisma/prisma.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
@@ -19,7 +20,8 @@ import { LeaveTypesService } from "./leave-types.service";
 export class LeaveTypesController {
   constructor(
     private readonly leaveTypes: LeaveTypesService,
-    private readonly dataScope: DataScopeService
+    private readonly dataScope: DataScopeService,
+    private readonly prisma: PrismaService
   ) {}
 
   @Get()
@@ -31,7 +33,7 @@ export class LeaveTypesController {
   @Get("options")
   @ApiOkResponse({ description: "Leave types I, or the person I am creating a request for, may choose (LV-37)." })
   async options(@CurrentUser() user: AuthenticatedUser, @Query("employeeId") employeeId?: string) {
-    return this.leaveTypes.optionsFor(await requestTargetForOptions(this.dataScope, user, employeeId));
+    return this.leaveTypes.optionsFor(await requestTargetForOptions(this.prisma, this.dataScope, user, employeeId));
   }
 
   @Get("catalog")

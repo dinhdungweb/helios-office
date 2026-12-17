@@ -375,15 +375,16 @@ export class ApprovalEngineService {
 
   // AP-21: the overdue action of a step, taken by the system. Returns false when the step was
   // already handled, closed or decided by someone in the meantime.
-  async systemDecide(stepId: string, decision: "approve" | "reject", reason: string): Promise<boolean> {
+  // `always`: the request itself is over (LV-40), so a step the deadline already dealt with, or one
+  // waiting for a colleague's consent, ends too.
+  async systemDecide(stepId: string, decision: "approve" | "reject", reason: string, always = false): Promise<boolean> {
     const notices = await this.prisma.$transaction(async (tx) => {
-      const claimed = await tx.approvalStep.updateMany({ where: { id: stepId, status: "active", overdueHandledAt: null }, data: { overdueHandledAt: new Date() } });
+      const claimed = await tx.approvalStep.updateMany({ where: { id: stepId, status: "active", ...(always ? {} : { overdueHandledAt: null }) }, data: { overdueHandledAt: new Date() } });
       if (claimed.count === 0) return null;
       const step = await tx.approvalStep.findUniqueOrThrow({ where: { id: stepId }, include: { request: { include: { workflowVersion: true } } } });
       const { workflowVersion, ...request } = step.request;
       if (request.status !== "pending") return null;
-      if (shiftConsentEmployee(request) && step.nodeId === shiftConsentNode(request.id)) return null;
-      if (shiftConsentEmployee(request) && step.nodeId === shiftConsentNode(request.id)) return null;
+      if (!always && shiftConsentEmployee(request) && step.nodeId === shiftConsentNode(request.id)) return null;
 
       const now = new Date();
       await tx.approvalAction.create({ data: { requestId: request.id, stepId, actorType: "system", action: decision === "approve" ? "auto_approve" : "auto_reject", reason } });
@@ -403,6 +404,10 @@ export class ApprovalEngineService {
     if (notices === null) return false;
     await this.dispatch(notices);
     return true;
+  }
+
+  affectedDates(request: Request) {
+    return this.registry.get(request.type)?.affectedDates?.(request) ?? [];
   }
 
   // Adds people to an open step (delegation taking effect AU-21 / AP-22, overdue substitute AP-21).

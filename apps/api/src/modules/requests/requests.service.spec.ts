@@ -30,7 +30,8 @@ const stored = (overrides: Record<string, unknown> = {}) => ({
   cancelReason: null,
   createdAt: new Date(),
   updatedAt: new Date(),
-  requester: { id: "staff", fullName: "Nhân viên" },
+  labelIds: [],
+  requester: { id: "staff", fullName: "Nhân viên", department: { id: "sales" } },
   steps: [],
   followers: [],
   ...overrides
@@ -49,7 +50,7 @@ function setup(options: { grants?: string[]; request?: Record<string, unknown> }
     },
     requestFollower: { createMany: jest.fn(), deleteMany: jest.fn() },
     employee: { count: jest.fn(async ({ where }) => where.id.in.length), findMany: jest.fn().mockResolvedValue([]) },
-    approvalAction: { create: jest.fn() },
+    approvalAction: { create: jest.fn(), count: jest.fn().mockResolvedValue(0) },
     auditLog: { create: jest.fn() },
     $queryRaw: jest.fn().mockResolvedValue([{ value: BigInt(42) }])
   };
@@ -122,6 +123,20 @@ describe("RequestsService", () => {
     await expect(service.create(user(null), { type: "leave", payload: {} })).rejects.toThrow(ForbiddenException);
   });
 
+  it("labels requests in the manager's scope, with labels still in use (LV-40)", async () => {
+    const { service, tx, prisma } = setup({ grants: ["permission.requests.manage"], request: { status: "pending", labelIds: ["old"] } });
+    const label = (id: string, active = true) => ({ id, name: id, color: "#112233", active });
+    tx.adminSetting.findUnique.mockResolvedValue({ payload: [label("hot"), label("old", false), label("off", false)] } as never);
+    const update = jest.fn();
+    Object.assign(tx.request, { update });
+    await service.setLabels(user("hr"), "req-1", ["hot", "old", "hot"]);
+    expect(update).toHaveBeenCalledWith({ where: { id: "req-1" }, data: { labelIds: ["hot", "old"] } });
+    await expect(service.setLabels(user("hr"), "req-1", ["off"])).rejects.toThrow("ngừng sử dụng");
+    prisma.employee.findUnique.mockResolvedValue({ departmentId: "outside" });
+    await expect(service.setLabels(user("hr"), "req-1", ["hot"])).rejects.toThrow(NotFoundException);
+    await expect(setup({ request: { status: "pending" } }).service.setLabels(user("peer"), "req-1", [])).rejects.toThrow(NotFoundException);
+  });
+
   it("rejects a batch with even one employee outside the request manager's scope", async () => {
     const { service, tx, handler } = setup({ grants: ["permission.requests.manage"] });
     tx.employee.findMany.mockResolvedValue([{ id: "staff", code: "NV001" }]);
@@ -178,16 +193,15 @@ describe("RequestsService", () => {
     // A follower may read the draft but must still hold management scope to send it.
     prisma.requestFollower.count.mockResolvedValue(1);
     prisma.employee.findUnique.mockResolvedValue({ departmentId: "outside" });
+    prisma.request.findUnique.mockResolvedValue(stored({ requester: { id: "staff", fullName: "Nhân viên", department: { id: "outside" } } }) as never);
     await expect(service.detail(user("hr"), "req-1")).resolves.toMatchObject({
       permissions: { canSubmitOnBehalf: false }
     });
-    expect(count).not.toHaveBeenCalled();
     prisma.employee.findUnique.mockResolvedValue({ departmentId: "sales" });
     prisma.request.findUnique.mockResolvedValue(stored({ status: "pending" }));
     await expect(service.detail(user("hr"), "req-1")).resolves.toMatchObject({
       permissions: { canSubmitOnBehalf: false }
     });
-    expect(count).not.toHaveBeenCalled();
   });
 
   it("preserves the requester send action and reuses the guarded on-behalf submission", async () => {

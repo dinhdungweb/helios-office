@@ -7,6 +7,7 @@ const attachment = { ownerType: "Request", ownerId: "req-1" } as StoredFile;
 
 function setup(status = "pending") {
   const prisma = {
+    adminSetting: { findUnique: jest.fn().mockResolvedValue(null) },
     request: { findUnique: jest.fn().mockResolvedValue({ id: "req-1", requesterId: "owner", status }) },
     approvalAssignee: { count: jest.fn(async ({ where }) => Number(where.employeeId === "approver")) },
     requestFollower: { count: jest.fn(async ({ where }) => Number(where.employeeId === "follower")) }

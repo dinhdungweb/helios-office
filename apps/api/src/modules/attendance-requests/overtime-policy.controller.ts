@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, Put, Query, UseGuards } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { Type } from "class-transformer";
-import { ArrayMaxSize, IsArray, IsBoolean, IsDefined, IsIn, IsInt, IsObject, IsOptional, IsString, Max, MaxLength, Min, ValidateNested } from "class-validator";
+import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsDefined, IsIn, IsInt, IsObject, IsOptional, IsString, Max, MaxLength, Min, ValidateNested } from "class-validator";
 import { AuditService } from "../../common/audit/audit.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
@@ -11,7 +11,7 @@ import { employmentReasonHistoryWhere, REASON_HISTORY_ACTIONS, type ReasonHistor
 import { overtimePolicyKey, readOvertimePolicy } from "./overtime-compensation.service";
 import { overtimeLimitColumns, overtimeLimitsKey, readOvertimeLimits, type OvertimeLimitRow, type OvertimeLimits } from "./overtime-limits";
 import { overtimePunchModes, overtimeRulesKey, readOvertimeRules, type OvertimePunchMode, type OvertimeRules } from "./overtime-rules";
-import { extensionPunchModes, readRequestRules, requestRulesKey, ruledRequests, ruledRequestTypes, type RequestRule, type RequestRules, type RuledRequestType } from "./request-rules";
+import { autoRejectDays, extensionPunchModes, normalizeLeaveRules, onBehalfModes, readRequestRules, requestRulesKey, ruledRequests, ruledRequestTypes, type AutoRejectRule, type LeaveRequestRules, type OnBehalfMode, type RequestRule, type RequestRules, type RuledRequestType } from "./request-rules";
 
 class OvertimeLimitRowDto implements OvertimeLimitRow {
   @IsOptional() @IsString() @MaxLength(100) departmentId!: string | null;
@@ -53,10 +53,33 @@ class RequestTypeRulesDto implements Record<RuledRequestType, RequestRule> {
   @IsDefined() @ValidateNested() @Type(() => RequestRuleDto) resignation!: RequestRuleDto;
 }
 
+class LeaveRequestRulesDto implements LeaveRequestRules {
+  @IsBoolean() hourly!: boolean;
+  @IsBoolean() blockUnassigned!: boolean;
+  @IsBoolean() blockDayOff!: boolean;
+  @IsBoolean() actualDays!: boolean;
+  @IsBoolean() splitDays!: boolean;
+}
+
+class AutoRejectOverrideDto {
+  @IsArray() @ArrayMinSize(1) @ArrayUnique() @IsIn(ruledRequestTypes, { each: true }) types!: RuledRequestType[];
+  @IsOptional() @IsIn(autoRejectDays) days!: number | null;
+}
+
+class AutoRejectRuleDto implements AutoRejectRule {
+  @IsOptional() @IsIn(autoRejectDays) days!: number | null;
+  @IsArray() @ArrayMaxSize(20) @ValidateNested({ each: true }) @Type(() => AutoRejectOverrideDto) overrides!: AutoRejectOverrideDto[];
+}
+
 class RequestRulesDto implements RequestRules {
   @IsDefined() @IsObject() @ValidateNested() @Type(() => RequestTypeRulesDto) types!: RequestTypeRulesDto;
   @IsBoolean() blockLateEdit!: boolean;
   @IsIn(extensionPunchModes) extensionPunchMode!: RequestRules["extensionPunchMode"];
+  @IsDefined() @IsObject() @ValidateNested() @Type(() => LeaveRequestRulesDto) leave!: LeaveRequestRulesDto;
+  @IsBoolean() absenceActualPunches!: boolean;
+  @IsBoolean() checkinNaturalMonth!: boolean;
+  @IsDefined() @IsObject() @ValidateNested() @Type(() => AutoRejectRuleDto) autoReject!: AutoRejectRuleDto;
+  @IsOptional() @IsIn(onBehalfModes) onBehalf!: OnBehalfMode | null;
 }
 
 class RequestSettingsDto {
@@ -93,6 +116,14 @@ const earlierActions: Record<string, string> = {
 };
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+const leaveLabels: Record<keyof LeaveRequestRules, string> = {
+  hourly: "Cho phép xin nghỉ theo giờ",
+  blockUnassigned: "Không cho phép tạo đơn xin nghỉ vào ngày chưa phân ca",
+  blockDayOff: "Không cho phép tạo đơn xin nghỉ vào ngày nghỉ tuần hoặc nghỉ lễ",
+  actualDays: "Công đơn xin nghỉ tính theo ngày thực tế, không theo phân ca",
+  splitDays: "Tách đơn nghỉ phép, nghỉ bù khi tạo nhiều ngày"
+};
+
 // Named as on the settings page, for "Lịch sử hoạt động".
 export function changedSettings(before: Settings, after: Settings) {
   const changed: string[] = [];
@@ -113,6 +144,12 @@ export function changedSettings(before: Settings, after: Settings) {
   check("Cho phép cộng dồn giờ tăng ca vào giới hạn làm thêm", before.limits.countExtensions, after.limits.countExtensions);
   check("Cho phép chọn nghỉ bù", before.policy && [before.policy.leaveTypeId, before.policy.minutesPerDay], after.policy && [after.policy.leaveTypeId, after.policy.minutesPerDay]);
   check("Đơn tăng ca yêu cầu chốt", before.general.extensionPunchMode, after.general.extensionPunchMode);
+  for (const key of Object.keys(leaveLabels) as (keyof LeaveRequestRules)[]) check(leaveLabels[key], before.general.leave[key], after.general.leave[key]);
+  check("Tính đi muộn, về sớm theo giờ chấm công thật với đơn vắng mặt yêu cầu chốt", before.general.absenceActualPunches, after.general.absenceActualPunches);
+  check("Cho phép giới hạn số lần tạo đơn check in/out theo chu kỳ tháng tự nhiên", before.general.checkinNaturalMonth, after.general.checkinNaturalMonth);
+  check("Thời gian để hệ thống sẽ tự động chuyển các đơn từ đang ở trạng thái chờ duyệt sang không duyệt sau khi chốt đơn từ", before.general.autoReject.days, after.general.autoReject.days);
+  check("Tùy chỉnh tự động chuyển các đơn từ đang ở trạng thái chờ duyệt sang không duyệt sau khi chốt đơn từ", before.general.autoReject.overrides, after.general.autoReject.overrides);
+  check("Người được phép tạo hộ đơn từ", before.general.onBehalf, after.general.onBehalf);
   check("Không cho phép người dùng sửa đơn khi đã quá thời gian tạo đơn", before.general.blockLateEdit, after.general.blockLateEdit);
   return changed;
 }
@@ -171,7 +208,12 @@ export class OvertimePolicyController {
       }
       const limits = dto.limits && { countExtensions: dto.limits.countExtensions, rows: await this.limitRows(tx, dto.limits.rows) };
       const rules = dto.rules && { punchMode: dto.rules.punchMode, reasonRequired: dto.rules.reasonRequired };
+      const ruled = dto.general?.autoReject.overrides.flatMap(({ types }) => types) ?? [];
+      if (new Set(ruled).size !== ruled.length) throw new BadRequestException("Mỗi loại đơn từ chỉ nằm ở một dòng tùy chỉnh.");
       const general = dto.general && {
+        leave: normalizeLeaveRules(dto.general.leave), absenceActualPunches: dto.general.absenceActualPunches, checkinNaturalMonth: dto.general.checkinNaturalMonth,
+        autoReject: { days: dto.general.autoReject.days ?? null, overrides: dto.general.autoReject.overrides.map(({ types, days }) => ({ types, days: days ?? null })) },
+        onBehalf: dto.general.onBehalf ?? null,
         blockLateEdit: dto.general.blockLateEdit, extensionPunchMode: dto.general.extensionPunchMode,
         types: Object.fromEntries(ruledRequestTypes.map((type) => {
           const { enabled, minDays, maxDays, descriptionRequired, blockLongLeave } = dto.general!.types[type];

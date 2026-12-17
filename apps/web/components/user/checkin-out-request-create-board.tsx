@@ -2,6 +2,7 @@
 
 import { useRequestFormRules } from "./request-form-rules";
 import { RequestDateField, RequestTimeField } from "./request-date-time-fields";
+import { RequestCatalogField } from "./request-catalog-field";
 import { RequestSelectField, RequestTextArea } from "./request-fields";
 
 import { Plus, X } from "@/lib/icons";
@@ -10,8 +11,8 @@ import { RequestFormFooter, RequestFormHeading, today, useDayOptions, useRequest
 import { formatTime, shiftLabel, type CheckinOutPayload, type RequestDetail } from "@/lib/request-format";
 
 const entryOptions = [
-  { value: "in", label: "Giờ vào" },
-  { value: "out", label: "Giờ ra" },
+  { value: "in", label: "Vào" },
+  { value: "out", label: "Ra" },
 ];
 
 // LV-20: explanation of a missing or wrong check-in / check-out. Approved, the times count as punches
@@ -22,16 +23,19 @@ export function CheckinOutRequestCreateBoard({ request, loadError }: { request?:
   const [checkIn, setCheckIn] = useState(initial?.checkIn ?? "");
   const [checkOut, setCheckOut] = useState(initial?.checkOut ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
-  const [reason, setReason] = useState(initial?.reason ?? "");
-  const { options, error: optionsError } = useDayOptions(date);
+  const [reason, setReason] = useState<{ id?: string; name: string; fined?: boolean } | undefined>(initial?.reason ? { id: initial.reasonId, name: initial.reason, fined: initial.fined } : undefined);
+  const [revision, setRevision] = useState(0);
+  const { options, error: optionsError } = useDayOptions(date, true, revision);
+  // As in 1Office: a fine applies until the chosen reason says otherwise.
+  const fined = reason ? reason.fined : true;
   const { save, saving, error, setError, attachments } = useRequestSave("checkin_out", request, loadError);
 
   const { descriptionRequired } = useRequestFormRules("checkin_out");
 
   const send = (submit: boolean) => {
     if (!(entry !== "out" && checkIn) && !(entry !== "in" && checkOut)) return setError("Hãy nhập giờ vào, giờ ra hoặc cả hai cần giải trình.");
-    if (!reason.trim()) return setError("Hãy nhập lý do giải trình.");
-    save({ date, checkIn: entry !== "out" ? checkIn || undefined : undefined, checkOut: entry !== "in" ? checkOut || undefined : undefined, reason: reason.trim(), description: description.trim() || undefined }, submit);
+    if (!reason) return setError("Hãy chọn lý do checkin/out.");
+    save({ date, checkIn: entry !== "out" ? checkIn || undefined : undefined, checkOut: entry !== "in" ? checkOut || undefined : undefined, reasonId: reason.id, reason: reason.name, description: description.trim() || undefined }, submit);
   };
 
   const recorded = options?.recorded;
@@ -58,8 +62,9 @@ export function CheckinOutRequestCreateBoard({ request, loadError }: { request?:
                 setEntry(next);
               }} />
               <label className="leave-field leave-field--readonly"><span>Ca</span><input value={options?.shift ? shiftLabel(options.shift) : options ? "Không có ca" : ""} readOnly /></label>
-              <RequestSelectField label="Lý do" value={reason} onValueChange={setReason} required creatable maxLength={5000} options={[]} placeholder="Chọn lý do" ariaLabel={`Lý do giải trình, dòng ${index + 1}`} />
-              <label className="leave-field leave-field--readonly"><span>Phạt tiền</span><input readOnly value="Không" title="Đơn giải trình hiện không áp dụng khoản phạt tiền tự động." /></label>
+              <RequestCatalogField label="Lý do" ariaLabel={`Lý do checkin/out, dòng ${index + 1}`} kind="checkin" placeholder="Chọn lý do" required limits choices={options?.checkinReasons} current={reason}
+                allowCreate={options?.canCreateOvertimeReason} onChange={setReason} onCreated={() => setRevision((value) => value + 1)} />
+              <label className="leave-field leave-field--readonly"><span>Phạt tiền</span><input readOnly value={fined ? "Có" : "Không"} title="Theo Lý do checkin/out đã chọn." /></label>
               <button type="button" className="icon-button leave-row-remove" aria-label={`Xóa dòng chốt ${index + 1}`} disabled={entry !== "both"} onClick={() => setEntry(kind === "in" ? "out" : "in")}><X size={18} aria-hidden="true" /></button>
             </div>
           ))}

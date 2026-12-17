@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { Type } from "class-transformer";
+import { Transform, Type } from "class-transformer";
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsObject, IsOptional, IsString, ValidateNested, Matches, Max, MaxLength, Min, MinLength } from "class-validator";
 import { ListQueryDto } from "../../common/pagination/list-query";
 import { REQUEST_TYPES, type RequestType } from "../approvals/engine/request-types";
@@ -37,6 +37,14 @@ export class CreateOnBehalfDto extends CreateRequestDto {
   @ArrayMaxSize(25)
   @IsString({ each: true })
   employeeIds!: string[];
+}
+
+export class RequestLabelsDto {
+  @ApiProperty({ type: [String] })
+  @IsArray()
+  @ArrayMaxSize(100)
+  @IsString({ each: true })
+  labelIds!: string[];
 }
 
 export class SubmitOnBehalfDto {
@@ -89,6 +97,13 @@ export class RequestListQueryDto extends ListQueryDto {
 
   @IsOptional() @Type(() => Number) @IsInt() @Min(1900) @Max(9998)
   year?: number;
+
+  // LV-40: label ids, comma separated; "all" wants every one of them.
+  @IsOptional() @Transform(({ value }) => typeof value === "string" ? value.split(",").filter(Boolean) : value) @IsArray() @ArrayMaxSize(100) @IsString({ each: true })
+  labels?: string[];
+
+  @IsOptional() @IsIn(["any", "all"])
+  labelMatch?: "any" | "all";
 
   @IsOptional() @IsIn(["not_approved"])
   statusGroup?: "not_approved";

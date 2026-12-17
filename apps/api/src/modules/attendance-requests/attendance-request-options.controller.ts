@@ -1,5 +1,6 @@
 import { absenceChoices } from "./absence-reasons";
 import { overtimeReasonChoices } from "./overtime-reasons";
+import { catalogChoices, readCatalog } from "./request-catalogs";
 import { readOvertimeRules } from "./overtime-rules";
 import { ATTENDANCE_SETUP_PERMISSION } from "../shifts/shifts.controller";
 import { overtimeLocations } from "./overtime-locations";
@@ -27,7 +28,7 @@ export class AttendanceRequestOptionsController {
   @Get("options")
   @ApiOkResponse({ description: "My shift, holiday and recorded punches on the date, plus the active shifts." })
   async options(@CurrentUser() user: AuthenticatedUser, @Query() query: RequestOptionsQueryDto) {
-    const employeeId = await requestTargetForOptions(this.dataScope, user, query.employeeId);
+    const employeeId = await requestTargetForOptions(this.prisma, this.dataScope, user, query.employeeId);
 
     const [day, recorded, shifts] = await Promise.all([
       resolveDay(this.prisma as never, employeeId, query.date),
@@ -42,15 +43,21 @@ export class AttendanceRequestOptionsController {
       })
     ]);
 
-    const [locations, reasons, absenceReasons, overtimeRules] = await Promise.all([
+    const [locations, reasons, absenceReasons, overtimeRules, checkinReasons, tripReasons, transports, fees] = await Promise.all([
       overtimeLocations(this.prisma, employeeId, day),
       overtimeReasonChoices(this.prisma, employeeId), absenceChoices(this.prisma,employeeId),
-      readOvertimeRules(this.prisma)
+      readOvertimeRules(this.prisma),
+      catalogChoices(this.prisma, "checkin", employeeId), catalogChoices(this.prisma, "trip", employeeId),
+      readCatalog(this.prisma, "transport"), readCatalog(this.prisma, "fee")
     ]);
     return {
       date: query.date,
       employed: day.employed,
       locations, absenceReasons, overtimeRules,
+      checkinReasons: checkinReasons.map(({ id, name, maximum, period, fined }) => ({ id, name, maximum, period, fined })),
+      tripReasons: tripReasons.map(({ id, name, maximum, period, requiredPunches }) => ({ id, name, maximum, period, requiredPunches })),
+      transports: transports.filter(({ active }) => active).map(({ id, name }) => ({ id, name })),
+      fees: fees.filter(({ active }) => active).map(({ id, name, amount }) => ({ id, name, amount: amount ?? null })),
       overtimeReasons: reasons.map(({ id, name, requiredPunches, breaks }) => ({ id, name, requiredPunches, breaks })),
       canCreateOvertimeReason: user.account?.adminRole === "system_admin" || user.account?.effectivePermissionKeys.includes(ATTENDANCE_SETUP_PERMISSION),
       shift: day.shift ? { id: day.shift.id, code: day.shift.code, name: day.shift.name, startMinute: day.shift.startMinute, endMinute: day.shift.endMinute } : null,

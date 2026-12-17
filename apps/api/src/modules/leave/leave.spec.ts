@@ -27,6 +27,7 @@ function fakeDb() {
     requests: [] as Row[],
     periods: [] as Row[],
     adjustments: [] as Row[],
+    rules: null as Row | null,
     employees: [{ id: "staff", startDate: new Date("2023-01-02T00:00:00Z"), endDate: null, officialStartDate: new Date("2023-03-01T00:00:00Z"), status: "active" }] as Row[]
   };
   const key = (where: Row) => where.employeeId_leaveTypeId_year;
@@ -62,6 +63,7 @@ function fakeDb() {
           .map((row) => ({ amount: row.amount, balance: db.balances.find((item) => item.id === row.balanceId) }))
     },
     request: { findMany: async () => db.requests },
+    adminSetting: { findUnique: async () => ({ payload: db.rules }) },
     attendancePolicy: { findUnique: async () => ({ timezone: "Asia/Ho_Chi_Minh" }) },
     attendanceAdjustment: {
       createMany: async ({ data }: Row) => data.forEach((row: Row) => db.adjustments.push({ revokedAt: null, ...row })),
@@ -84,7 +86,7 @@ function fakeDb() {
 function setup() {
   const { client, db } = fakeDb();
   const balances = new LeaveBalancesService(client as never, { contextFields: () => ({}) } as never, {} as never);
-  const schedule = { load: jest.fn().mockResolvedValue(weekdays) };
+  const schedule = { load: jest.fn().mockResolvedValue(Object.assign((date: string) => weekdays(date), { freeReason: (date: string) => weekdays(date) ? null : date === "2026-12-05" ? "unassigned" : "day_off" })) };
   const recalc = { request: jest.fn() };
   const handler = new LeaveRequestHandler(new RequestTypeRegistry(), balances, schedule as never, recalc as never);
   const deferred: Array<{ label: string; run: () => Promise<unknown> }> = [];
@@ -96,6 +98,47 @@ function setup() {
 }
 
 const range = (fromDate: string, toDate = fromDate, extra: Row = {}) => ({ fromDate, toDate, ...extra });
+
+describe("LV-40 leave settings", () => {
+  const weekend = range("2026-12-04", "2026-12-07");
+  const prepare = async (leave: Row, input: Row) => {
+    const { db, handler, context, give } = setup();
+    db.rules = { leave };
+    await give(10);
+    return (await handler.prepare({ leaveTypeCode: "annual", ...input }, context)).payload;
+  };
+
+  it("counts calendar days, and marks the timesheet so days without a shift count", async () => {
+    const { db, handler, context, give, asRequest } = setup();
+    db.rules = { leave: { actualDays: true } };
+    await give(10);
+    const { payload, summary } = await handler.prepare({ leaveTypeCode: "annual", ranges: [weekend] }, context);
+    expect(summary.quantity).toBe(4);
+    expect(payload.days.map(({ date, units }) => [date, units])).toEqual([["2026-12-04", 1], ["2026-12-05", 1], ["2026-12-06", 1], ["2026-12-07", 1]]);
+    await handler.onApproved(asRequest(payload), context);
+    expect(db.adjustments).toHaveLength(4);
+    expect(db.adjustments[1]).toMatchObject({ workUnits: 1, before: { actualDay: true } });
+  });
+
+  it("refuses days without a shift or days off, whichever is switched on", async () => {
+    await expect(prepare({ blockUnassigned: true }, { ranges: [weekend] })).rejects.toThrow("Ngày 05/12/2026 là ngày chưa phân ca");
+    await expect(prepare({ blockDayOff: true }, { ranges: [weekend] })).rejects.toThrow("Ngày 06/12/2026 là ngày nghỉ tuần");
+    // Either block also switches off counting calendar days.
+    expect((await prepare({ blockDayOff: true, actualDays: true }, { ranges: [range("2026-12-04", "2026-12-05")] })).days).toHaveLength(1);
+  });
+
+  it("takes hours only when the setting allows it", async () => {
+    const hours = { ranges: [range("2026-12-04", "2026-12-04", { fromTime: "08:00", toTime: "10:00" })] };
+    await expect(prepare({}, hours)).rejects.toThrow("chưa cho phép xin nghỉ theo giờ");
+    expect((await prepare({ hourly: true }, hours)).days[0]).toMatchObject({ units: 0.25, minutes: 120 });
+    await expect(prepare({ hourly: true }, { ...hours, leaveTypeCode: "marriage" })).rejects.toThrow();
+  });
+
+  it("keeps how a long leave is shown with the request", async () => {
+    expect(await prepare({}, { ranges: [weekend] })).not.toHaveProperty("wholeRanges");
+    expect(await prepare({ splitDays: false }, { ranges: [weekend] })).toMatchObject({ wholeRanges: true });
+  });
+});
 
 describe("LeaveRequestHandler", () => {
   it("prepares a request: days by shift, summary and normalised payload", async () => {
@@ -163,7 +206,7 @@ describe("LeaveRequestHandler", () => {
     db.requests.push({ code: "NP-2026-000009", payload: { days: [{ date: "2026-12-01", minutes: 240, units: 0.5 }] } });
 
     await expect(handler.prepare({ leaveTypeCode: "annual", ranges: [range("2026-12-01")] }, context)).rejects.toThrow("NP-2026-000009");
-    await expect(handler.prepare({ leaveTypeCode: "annual", ranges: [range("2026-12-01", "2026-12-01", { fromTime: "13:00", toTime: "17:00" })] }, context)).resolves.toBeTruthy();
+    await expect(handler.prepare({ leaveTypeCode: "annual", ranges: [range("2026-12-01", "2026-12-01", { fromHalf: "second", toHalf: "second" })] }, context)).resolves.toBeTruthy();
   });
 
   it("preserves the selected half and rejects a second request for the same half", async () => {
@@ -266,6 +309,7 @@ describe("LeaveRequestHandler on the timesheet (AT-22)", () => {
 
   it("writes one leave adjustment per day on approval and recalculates after commit", async () => {
     const { handler, context, give, asRequest, db, recalc, deferred } = setup();
+    db.rules = { leave: { hourly: true } };
     await give(5);
     const { payload } = await handler.prepare(
       { leaveTypeCode: "annual", ranges: [range("2026-12-01", "2026-12-02", { fromTime: "13:00" })] },

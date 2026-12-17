@@ -74,7 +74,8 @@ export class CheckinOutPayloadDto {
   @ApiProperty({ example: "2026-12-01" }) @Matches(DATE) date!: string;
   @ApiPropertyOptional({ example: "08:00" }) @IsOptional() @Matches(TIME) checkIn?: string;
   @ApiPropertyOptional({ example: "17:00" }) @IsOptional() @Matches(TIME) checkOut?: string;
-  @ApiProperty() @IsString() @MaxLength(5000) reason!: string;
+  @ApiPropertyOptional({ description: "Reason from the list \"Lý do checkin/out\" (LV-40)." }) @IsOptional() @IsString() @MaxLength(100) reasonId?: string;
+  @ApiPropertyOptional({ description: "Name of the reason, when reasonId is not sent." }) @IsOptional() @IsString() @MaxLength(5000) reason?: string;
 }
 
 // LV-19: work another shift on a date.
@@ -114,6 +115,7 @@ class BusinessTripChargeDto {
 export class BusinessTripPayloadDto {
   @IsOptional() @IsString() @MaxLength(300) address?: string;
   @IsOptional() @IsString() @MaxLength(1000) tripReason?: string;
+  @IsOptional() @IsString() @MaxLength(100) tripReasonId?: string;
   @IsOptional() @IsString() @MaxLength(300) attendanceLocation?: string;
   @IsOptional() @IsBoolean() attendanceCloseRequested?: boolean;
   @ApiProperty({ type: [TripRangeDto] })

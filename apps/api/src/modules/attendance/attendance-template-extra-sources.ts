@@ -94,6 +94,8 @@ export async function loadTemplateExtraSources(prisma:PrismaService,ids:string[]
         : templateMissionBookedHours(windows,request.requesterId,date,start,finish,timezone);
       const timed=day && schedule?.length===0 && start && finish && hours!=null && hours>0;
       if(day && date>=from && date<=end)missions?.markers.add(request.requesterId+":"+date);
+      // LV-40 "Không tính công ngày không có phân ca".
+      if(p.skipUnassigned===true && day?.templateOnly===true)continue;
       // Trial 565 shows 0CT but excludes this request from COUNT, HOURS,
       // the close flag and both fee sources. Never infer paid hours from it.
       // Trial 137: both template-only endpoints are markers, even though
@@ -126,7 +128,7 @@ export async function loadTemplateExtraSources(prisma:PrismaService,ids:string[]
     if(request.type==="checkin_out"){
       const date=str(p.date);if(!date)continue;
       for(const [key,direction] of [["checkIn","in"],["checkOut","out"]] as const){
-        const time=str(p[key]);if(time)add(request.requesterId,key==="checkOut"&&p.checkOutNextDay===true?addDays(date,1):date,"CHECKINOUTS",{TIME:time,TYPE:"APP",DIRECTION:direction,MACHINE_CODE:null,REASON:["NO_FINGER","FAIL_MACHINE","MISSION"].includes(str(p.reason)??"")?str(p.reason):"",ADDRESS:""});
+        const time=str(p[key]);if(time)add(request.requesterId,key==="checkOut"&&p.checkOutNextDay===true?addDays(date,1):date,"CHECKINOUTS",{TIME:time,TYPE:"APP",DIRECTION:direction,MACHINE_CODE:null,REASON:["NO_FINGER","FAIL_MACHINE","MISSION"].find(code=>code===(p.reasonCode??p.reason))??"",ADDRESS:""});
       }
     }
   }

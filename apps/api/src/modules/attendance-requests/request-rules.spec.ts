@@ -106,6 +106,26 @@ describe("LV-38 general settings", () => {
     expect(changedSettings(result, result)).toEqual([]);
   });
 
+  it("saves the LV-40 settings, each request type in one row only", async () => {
+    const { controller, audits } = setup();
+    const { rules, limits, general } = await controller.policy(admin);
+    expect(general).toMatchObject({ leave: { hourly: false, splitDays: true }, autoReject: { days: null, overrides: [] }, onBehalf: null, absenceActualPunches: false, checkinNaturalMonth: false });
+    const save = (patch: object) => controller.save(admin, { enabled: false, rules, limits, general: { ...structuredClone(general), ...patch } } as never);
+    const result = await save({
+      leave: { ...general.leave, blockDayOff: true, actualDays: true }, onBehalf: "everyone",
+      autoReject: { days: 5, overrides: [{ types: ["leave", "absence"], days: null }] }
+    });
+    // Blocking days off also switches counting calendar days off.
+    expect(result.general).toMatchObject({ leave: { blockDayOff: true, actualDays: false }, onBehalf: "everyone", autoReject: { days: 5, overrides: [{ types: ["leave", "absence"], days: null }] } });
+    expect(audits[0].afterValue.changedFields).toEqual([
+      "Không cho phép tạo đơn xin nghỉ vào ngày nghỉ tuần hoặc nghỉ lễ",
+      "Thời gian để hệ thống sẽ tự động chuyển các đơn từ đang ở trạng thái chờ duyệt sang không duyệt sau khi chốt đơn từ",
+      "Tùy chỉnh tự động chuyển các đơn từ đang ở trạng thái chờ duyệt sang không duyệt sau khi chốt đơn từ",
+      "Người được phép tạo hộ đơn từ"
+    ]);
+    await expect(save({ autoReject: { days: 5, overrides: [{ types: ["leave"], days: 1 }, { types: ["leave"], days: 3 }] } })).rejects.toThrow("một dòng tùy chỉnh");
+  });
+
   it("refuses two rows for a department, an unknown department and other accounts", async () => {
     const { controller } = setup();
     const { rules, general } = await controller.policy(admin);
@@ -124,5 +144,8 @@ describe("LV-38 general settings", () => {
     expect(await problems({ ...general, types: { ...general.types, leave: undefined } })).toBe(1);
     expect(await problems({ ...general, types: { ...general.types, leave: { ...general.types.leave, minDays: -1 } } })).toBe(1);
     expect(await problems({ ...general, extensionPunchMode: "by_reason" })).toBe(1);
+    expect(await problems({ ...general, autoReject: { days: 2, overrides: [] } })).toBe(1);
+    expect(await problems({ ...general, autoReject: { days: 1, overrides: [{ types: ["leave"], days: null }] }, onBehalf: "branch" })).toBe(0);
+    expect(await problems({ ...general, onBehalf: "someone" })).toBe(1);
   });
 });

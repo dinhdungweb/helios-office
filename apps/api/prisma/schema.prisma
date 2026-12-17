@@ -1716,6 +1716,8 @@ model Request {
   unit                String?
   workflowVersionId   String?
   supremeApproverIds  String[]                 @default([])
+  // LV-40: ids from the list "Cài đặt nhãn" (AdminSetting requests.catalog.label).
+  labelIds            String[]                 @default([])
   workflowVersion     ApprovalWorkflowVersion? @relation(fields: [workflowVersionId], references: [id], onDelete: SetNull)
   usedDefaultWorkflow Boolean                  @default(false)
   needsAttention      Boolean                  @default(false)

@@ -26,10 +26,23 @@ export const ruledRequestTypes = Object.keys(ruledRequests) as RuledRequestType[
 export const isRuledRequest = (type: string): type is RuledRequestType => Object.hasOwn(ruledRequests, type);
 
 export type RequestRule = { enabled: boolean; minDays: number | null; maxDays: number | null; descriptionRequired: boolean; blockLongLeave: boolean };
+// LV-40: settings that change how leave and time out are counted.
+export type LeaveRequestRules = { hourly: boolean; blockUnassigned: boolean; blockDayOff: boolean; actualDays: boolean; splitDays: boolean };
+export const autoRejectDays = [1, 3, 5, 7, 10] as const;
+// `days` null = never ("Không giới hạn").
+export type AutoRejectRule = { days: number | null; overrides: { types: RuledRequestType[]; days: number | null }[] };
+// Who may create a request for someone else. null = whoever manages requests.
+export const onBehalfModes = ["all", "company", "branch", "department", "everyone"] as const;
+export type OnBehalfMode = (typeof onBehalfModes)[number];
 export type RequestRules = {
   types: Record<RuledRequestType, RequestRule>;
   blockLateEdit: boolean;
   extensionPunchMode: Exclude<OvertimePunchMode, "by_reason">;
+  leave: LeaveRequestRules;
+  absenceActualPunches: boolean;
+  checkinNaturalMonth: boolean;
+  autoReject: AutoRejectRule;
+  onBehalf: OnBehalfMode | null;
 };
 export const extensionPunchModes = overtimePunchModes.filter((mode) => mode !== "by_reason");
 
@@ -39,7 +52,8 @@ const shown = (date: string) => date.split("-").reverse().join("/");
 
 export async function readRequestRules(db: Pick<Prisma.TransactionClient, "adminSetting">): Promise<RequestRules> {
   const saved = (await db.adminSetting.findUnique({ where: { key: requestRulesKey }, select: { payload: true } }))?.payload as
-    { types?: Partial<Record<RuledRequestType, Partial<RequestRule>>>; blockLateEdit?: boolean; extensionPunchMode?: string } | null | undefined;
+    { types?: Partial<Record<RuledRequestType, Partial<RequestRule>>>; blockLateEdit?: boolean; extensionPunchMode?: string;
+      leave?: Partial<LeaveRequestRules>; absenceActualPunches?: boolean; checkinNaturalMonth?: boolean; autoReject?: Partial<AutoRejectRule>; onBehalf?: string | null } | null | undefined;
   const types = Object.fromEntries(ruledRequestTypes.map((type) => {
     const rule = saved?.types?.[type];
     return [type, {
@@ -53,7 +67,28 @@ export async function readRequestRules(db: Pick<Prisma.TransactionClient, "admin
   return {
     types,
     blockLateEdit: saved?.blockLateEdit === true,
-    extensionPunchMode: extensionPunchModes.find((mode) => mode === saved?.extensionPunchMode) ?? "default_no"
+    extensionPunchMode: extensionPunchModes.find((mode) => mode === saved?.extensionPunchMode) ?? "default_no",
+    leave: normalizeLeaveRules(saved?.leave),
+    absenceActualPunches: saved?.absenceActualPunches === true,
+    checkinNaturalMonth: saved?.checkinNaturalMonth === true,
+    autoReject: {
+      days: rejectDays(saved?.autoReject?.days),
+      overrides: (saved?.autoReject?.overrides ?? []).map(({ types, days }) => ({ types: types.filter(isRuledRequest), days: rejectDays(days) })).filter(({ types }) => types.length)
+    },
+    onBehalf: onBehalfModes.find((mode) => mode === saved?.onBehalf) ?? null
+  };
+}
+
+const rejectDays = (value: unknown) => autoRejectDays.find((days) => days === value) ?? null;
+
+// Counting days off needs them to be allowed, so either block switches it off (as 1Office says).
+export function normalizeLeaveRules(saved?: Partial<LeaveRequestRules> | null): LeaveRequestRules {
+  const blockUnassigned = saved?.blockUnassigned === true;
+  const blockDayOff = saved?.blockDayOff === true;
+  return {
+    hourly: saved?.hourly === true, blockUnassigned, blockDayOff,
+    actualDays: saved?.actualDays === true && !blockUnassigned && !blockDayOff,
+    splitDays: saved?.splitDays !== false
   };
 }
 

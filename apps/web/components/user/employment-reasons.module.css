@@ -103,3 +103,11 @@
 .limits :global(.form-menu-floating){min-width:min(340px,calc(100vw - 48px))}
 .limits :global(.leave-control){height:48px;border-radius:var(--radius-xs)}
 @media(max-width:560px){.breaks>div{grid-template-columns:1fr 1fr 32px;width:100%}.indented{margin-left:12px}.limitTable{overflow-x:auto}.general .number,.general .choice{grid-template-columns:minmax(0,1fr)}}
+
+/* LV-40: waiting time per request type, and rows entered together. */
+.waitTable{display:grid;gap:8px}.waitHead,.waitRow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) 32px;gap:8px;align-items:start}
+.waitHead{font-size:12px;color:var(--color-text-secondary)}.waitRow :global(.leave-control){min-height:40px;border-radius:var(--radius-xs)}
+.labelHead{display:flex;align-items:center;gap:8px;padding:14px 16px 0;font-size:12px;color:var(--color-text-secondary);text-transform:uppercase}.labelHead button{width:24px;height:24px;color:var(--color-accent-primary)}
+.itemRow{display:grid;grid-template-columns:minmax(0,1fr) 170px 32px;gap:8px;align-items:center}.itemRow.priced{grid-template-columns:minmax(0,1fr) 170px 150px 32px}
+@media(max-width:560px){.waitHead,.waitRow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 32px}.itemRow,.itemRow.priced{grid-template-columns:minmax(0,1fr) 32px;row-gap:20px}}
+.table.narrow{min-width:760px}

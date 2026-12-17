@@ -62,7 +62,7 @@ export class RequestAttachmentPolicy implements FileAccessPolicy, OnModuleInit {
   }
 
   private async isScopedCreator(user: AuthenticatedUser, requestId: string) {
-    const scope = await requestCreationScope(this.dataScope, user);
+    const scope = await requestCreationScope(this.prisma, this.dataScope, user);
     if (!scope) return false;
     return Boolean(await this.prisma.request.findFirst({
       where: {

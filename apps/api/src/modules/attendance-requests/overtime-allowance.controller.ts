@@ -20,7 +20,7 @@ export class OvertimeAllowanceController {
 
   @Get()
   async allowance(@CurrentUser() user: AuthenticatedUser, @Query() query: OvertimeAllowanceDto) {
-    const id = await requestTargetForOptions(this.dataScope, user, query.employeeId);
+    const id = await requestTargetForOptions(this.prisma, this.dataScope, user, query.employeeId);
     return remainingOvertime(this.prisma, id, query.date);
   }
 }

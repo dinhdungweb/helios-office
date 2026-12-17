@@ -2,10 +2,10 @@ import { effectivePlanDay, planPersonSelect } from "../shifts/assignment-plan";
 import { loadAssignmentPlans } from "../shifts/assignment-plan-loader";
 import { Injectable } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
-import { localDate } from "../attendance/engine/zoned-time";
+import { isoWeekday, localDate } from "../attendance/engine/zoned-time";
 import { resolveDayShift } from "../shifts/shift-resolver";
 import { requiredMinutesFor } from "../shifts/shift-rules";
-import type { LeaveDayShift } from "./leave-rules";
+import type { LeaveDayShift, LeaveShiftLookup } from "./leave-rules";
 
 type Client = Prisma.TransactionClient;
 
@@ -19,7 +19,7 @@ const asDate = (value: string) => new Date(`${value}T00:00:00.000Z`);
 export class LeaveScheduleService {
   // AT-56: `holidayShifts` keeps the usual (administrative) shift on a holiday, so unpaid leave can
   // cover it when the policy says such leave replaces the holiday.
-  async load(tx: Client, employeeId: string, from: string, to: string, options: { holidayShifts?: boolean } = {}): Promise<(date: string) => LeaveDayShift | null> {
+  async load(tx: Client, employeeId: string, from: string, to: string, options: { holidayShifts?: boolean } = {}): Promise<LeaveShiftLookup> {
     const [employee, assignments, holidays, policy, shifts] = await Promise.all([
       tx.employee.findUnique({ where: { id: employeeId }, select: { ...planPersonSelect, department: { select: { defaultShiftId: true } } } }),
       tx.shiftAssignment.findMany({ where: { employeeId, date: { gte: asDate(from), lte: asDate(to) } }, select: { date: true, shiftId: true, updatedAt: true } }),
@@ -37,7 +37,20 @@ export class LeaveScheduleService {
     const holidayByDate = new Map(holidays.map((item) => [dateKey(item.date), item]));
     const shiftsById = new Map(shifts.map((shift) => [shift.id, shift]));
 
-    return (date: string) => {
+    // LV-40: why a date has no shift of its own. A holiday covered by unpaid leave is still a holiday.
+    const freeReason = (date: string) => {
+      if (date < startDate || (endDate && date > endDate)) return null;
+      const assignment = assignmentByDate.get(date);
+      const holiday = holidayByDate.get(date);
+      const plan = effectivePlanDay(plans, employee, date, localDate(Date.now(), timeZone), assignment, timeZone);
+      if (plan ? plan.shiftIds.length : assignment?.shiftId) return null;
+      if (plan || assignment) return "day_off" as const;
+      if (holiday && holiday.type !== "compensatory_workday") return "holiday" as const;
+      const workingDay = (policy?.workWeekdays ?? [1, 2, 3, 4, 5]).includes(isoWeekday(date)) || Boolean(holiday);
+      if (!workingDay) return "day_off" as const;
+      return employee.department.defaultShiftId || policy?.defaultShiftId ? null : "unassigned" as const;
+    };
+    const shiftOn = (date: string) => {
       if (date < startDate || (endDate && date > endDate)) return null;
       const assignment = assignmentByDate.get(date);
       const holiday = holidayByDate.get(date);
@@ -66,5 +79,6 @@ export class LeaveScheduleService {
         flexible: shift.type === "flexible"
       };
     };
+    return Object.assign(shiftOn, { freeReason });
   }
 }

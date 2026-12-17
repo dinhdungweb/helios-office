@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
 import { getRequestParticipants } from "@/lib/request-api";
-import type { OvertimeReasonCatalog, OvertimeReasonTargets, OvertimeRules, RequestRules, RequestSettings, ReasonDraft, OvertimeAllowance, OvertimeCompensationPolicy, OvertimeLimits, RequestCloudFile, RequestFormField, RequestList, RequestRelatedItem, ShiftExchangeOptions } from "@/lib/request-format";
+import type { RequestCatalogDraft, RequestCatalogItem, RequestCatalogKind, RequestCatalogTargets, RequestLabel, OvertimeReasonCatalog, OvertimeReasonTargets, OvertimeRules, RequestRules, RequestSettings, ReasonDraft, OvertimeAllowance, OvertimeCompensationPolicy, OvertimeLimits, RequestCloudFile, RequestFormField, RequestList, RequestRelatedItem, ShiftExchangeOptions } from "@/lib/request-format";
 import type { Delegation, DelegationPerson, LeavePreview, LeaveRange, LeaveReason, LeaveReasonCatalog, LeaveType, RequestCreationResult, RequestCreationTarget, RequestDetail, RequestOptions, WorkRegimeReason } from "@/lib/request-format";
 
 // Server actions of the "Đơn từ" module. Every result carries the API's own reason when it refuses.
@@ -313,4 +313,35 @@ export async function deleteOvertimeReasonAction(id: string, version: number) {
 export async function getOvertimeReasonHistoryAction(id: string, query: import("./employment-reason-actions").EmploymentReasonHistoryQuery) {
   const params = new URLSearchParams(Object.entries(query).filter(([, value]) => value !== undefined).map(([key, value]) => [key, String(value)]));
   return call<import("./employment-reason-actions").EmploymentReasonHistory>(`${overtimeReasonPath}/${encodeURIComponent(id)}/history?${params}`, "GET");
+}
+
+// LV-40: the other lists of Đơn từ → Cài đặt chung.
+const catalogPath = (kind: RequestCatalogKind, id?: string) => `/attendance-requests/catalogs/${encodeURIComponent(kind)}${id ? `/${encodeURIComponent(id)}` : ""}`;
+export async function getRequestCatalogAction(kind: RequestCatalogKind) {
+  return call<{ items: RequestCatalogItem[] }>(catalogPath(kind), "GET");
+}
+export async function getRequestCatalogTargetsAction() {
+  return call<RequestCatalogTargets>("/attendance-requests/catalogs/targets", "GET");
+}
+export async function createRequestCatalogAction(kind: RequestCatalogKind, items: RequestCatalogDraft[]) {
+  return call<RequestCatalogItem[]>(catalogPath(kind), "POST", { items });
+}
+export async function updateRequestCatalogAction(kind: RequestCatalogKind, id: string, version: number, dto: RequestCatalogDraft) {
+  return call<RequestCatalogItem>(catalogPath(kind, id), "PATCH", { ...dto, version });
+}
+export async function deleteRequestCatalogAction(kind: RequestCatalogKind, id: string, version: number) {
+  return call<{ id: string }>(catalogPath(kind, id), "DELETE", { version });
+}
+export async function getRequestCatalogHistoryAction(kind: RequestCatalogKind, id: string, query: import("./employment-reason-actions").EmploymentReasonHistoryQuery) {
+  const params = new URLSearchParams(Object.entries(query).filter(([, value]) => value !== undefined).map(([key, value]) => [key, String(value)]));
+  return call<import("./employment-reason-actions").EmploymentReasonHistory>(`${catalogPath(kind, id)}/history?${params}`, "GET");
+}
+
+export async function getRequestLabelsAction() {
+  return call<{ items: RequestLabel[]; canAssign: boolean }>("/requests/labels", "GET");
+}
+export async function setRequestLabelsAction(id: string, labelIds: string[]) {
+  const result = await call<{ id: string }>(`/requests/${encodeURIComponent(id)}/labels`, "PUT", { labelIds });
+  refresh();
+  return result;
 }

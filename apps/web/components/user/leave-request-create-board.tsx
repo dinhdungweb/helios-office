@@ -34,9 +34,9 @@ function limitLabel(type: LeaveType) {
 function toRanges(rows: Row[], hourly: boolean): LeaveRange[] {
   return rows
     .filter((row) => row.fromDate && row.toDate)
-    .map(({ fromDate, toDate, fromTime, toTime, fromHalf, toHalf }) => hourly || (!fromHalf && !toHalf)
+    .map(({ fromDate, toDate, fromTime, toTime, fromHalf, toHalf }) => hourly
       ? { fromDate, toDate, fromTime: fromTime || undefined, toTime: toTime || undefined }
-      : { fromDate, toDate, fromHalf, toHalf });
+      : { fromDate, toDate, fromHalf: fromHalf ?? firstHalf, toHalf: toHalf ?? secondHalf });
 }
 
 export type LeaveRequestCreateBoardProps = {
@@ -63,6 +63,7 @@ export function LeaveRequestCreateBoard({ leaveTypes: allLeaveTypes, balances, r
   const [followerIds, setFollowerIds] = useState(request?.followers.filter((person) => person.source === "requester_choice").map((person) => person.id) ?? []);
   const [reason, setReason] = useState(request?.payload.reason ?? "");
   const [formatted, setFormatted] = useState(request?.payload.descriptionFormat === "markdown");
+  const { descriptionRequired, hourlyLeave } = useRequestFormRules("leave");
   const targets = useRequestTargets();
   const employeeId = targets?.selected.length === 1 ? targets.selected[0].id : undefined;
   const canPreview = !targets || Boolean(employeeId);
@@ -72,7 +73,8 @@ export function LeaveRequestCreateBoard({ leaveTypes: allLeaveTypes, balances, r
   const [personal, setPersonal] = useState<{ employeeId: string; types: LeaveType[] } | null>(null);
   const leaveTypes = personal && personal.employeeId === employeeId ? personal.types : allLeaveTypes;
   const leaveType = leaveTypes.find((item) => item.code === leaveTypeCode);
-  const hourly = leaveType?.minUnit === "hour";
+  // LV-40 "Cho phép xin nghỉ theo giờ". Whole-day types stay whole days.
+  const hourly = leaveType?.minUnit === "hour" || (hourlyLeave && leaveType?.minUnit === "half_day");
   const ranges = useMemo(() => toRanges(rows, hourly), [hourly, rows]);
   const previewKey = canPreview && leaveTypeCode && ranges.length ? JSON.stringify({ employeeId, leaveTypeCode, ranges, saved: saved?.id }) : null;
   const preview = previewResult?.key === previewKey ? previewResult.preview : null;
@@ -118,8 +120,6 @@ export function LeaveRequestCreateBoard({ leaveTypes: allLeaveTypes, balances, r
         return next;
       })
     );
-
-  const { descriptionRequired } = useRequestFormRules("leave");
 
   const send = (submit: boolean) => {
     if (!leaveTypeCode) return setError("Hãy chọn lý do nghỉ.");
@@ -168,7 +168,7 @@ export function LeaveRequestCreateBoard({ leaveTypes: allLeaveTypes, balances, r
 
           {leaveType ? (
             <p className="leave-type-hint">
-              Nghỉ tối thiểu: {MIN_UNIT_LABEL[leaveType.minUnit].toLocaleLowerCase("vi")}
+              Nghỉ tối thiểu: {MIN_UNIT_LABEL[hourly ? "hour" : leaveType.minUnit].toLocaleLowerCase("vi")}
               {leaveLimitText(leaveType) ? ` · ${limitLabel(leaveType)}` : ""}
               {leaveType.minDaysBefore ? ` · tạo trước ít nhất ${leaveType.minDaysBefore} ngày` : ""}
               {leaveType.requireAnnualUsed ? " · chỉ dùng khi đã hết phép năm" : ""}
@@ -179,19 +179,19 @@ export function LeaveRequestCreateBoard({ leaveTypes: allLeaveTypes, balances, r
 
           {rows.map((row, index) => (
             <div className="leave-create-grid leave-create-grid--time" key={row.key}>
-              {!hourly && row.fromHalf ? (
+              {!hourly ? (
                 <div className="leave-field">
                   <span>Ca bắt đầu <strong>*</strong></span>
-                  <FormSelect ariaLabel={`Ca bắt đầu, khoảng ${index + 1}`} menuLabel="Ca bắt đầu" placeholder="Chọn ca" value={row.fromHalf} onValueChange={(value) => updateRow(row.key, { fromHalf: value as LeaveHalf })} options={halfOptions} />
+                  <FormSelect ariaLabel={`Ca bắt đầu, khoảng ${index + 1}`} menuLabel="Ca bắt đầu" placeholder="Chọn ca" value={row.fromHalf ?? firstHalf} onValueChange={(value) => updateRow(row.key, { fromHalf: value as LeaveHalf })} options={halfOptions} />
                 </div>
               ) : (
                 <RequestTimeField label="Từ giờ" value={row.fromTime ?? ""} onValueChange={(value) => updateRow(row.key, { fromTime: value })} ariaLabel={`Từ giờ, khoảng ${index + 1}`} />
               )}
               <RequestDateField label="Từ ngày" value={row.fromDate} onValueChange={(value) => updateRow(row.key, { fromDate: value })} ariaLabel={`Từ ngày, khoảng ${index + 1}`} required />
-              {!hourly && row.toHalf ? (
+              {!hourly ? (
                 <div className="leave-field">
                   <span>Ca kết thúc <strong>*</strong></span>
-                  <FormSelect ariaLabel={`Ca kết thúc, khoảng ${index + 1}`} menuLabel="Ca kết thúc" placeholder="Chọn ca" value={row.toHalf} onValueChange={(value) => updateRow(row.key, { toHalf: value as LeaveHalf })} options={halfOptions} />
+                  <FormSelect ariaLabel={`Ca kết thúc, khoảng ${index + 1}`} menuLabel="Ca kết thúc" placeholder="Chọn ca" value={row.toHalf ?? secondHalf} onValueChange={(value) => updateRow(row.key, { toHalf: value as LeaveHalf })} options={halfOptions} />
                 </div>
               ) : (
                 <RequestTimeField label="Đến giờ" value={row.toTime ?? ""} onValueChange={(value) => updateRow(row.key, { toTime: value })} ariaLabel={`Đến giờ, khoảng ${index + 1}`} />

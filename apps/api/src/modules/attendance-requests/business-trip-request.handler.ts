@@ -4,6 +4,7 @@ import { RequestTypeRegistry, type ConditionFieldDef, type HandlerContext, type 
 import { AttendanceRecalcService } from "../attendance/attendance-recalc.service";
 import { addDays, zonedInstant } from "../attendance/engine/zoned-time";
 import { BusinessTripPayloadDto } from "./attendance-requests.dto";
+import { assertCatalogLimit, catalogChoices, chosenItem } from "./request-catalogs";
 import { assertPeriodsOpen, dbDate, parseMinute, parsePayload, recalculateLater, resolveDay, revokeAdjustments, sameTypeRequests, timeZoneOf } from "./request-day";
 
 export type TripRange = { fromDate: string; toDate: string; fromTime: string | null; toTime: string | null };
@@ -13,6 +14,9 @@ export type TripDay = { date: string; fromTime: string | null; toTime: string | 
 export type BusinessTripPayload = {
   address?: string;
   tripReason?: string;
+  tripReasonId?: string;
+  // LV-40 "Không tính công ngày không có phân ca": such days stay on the request but earn nothing.
+  skipUnassigned?: true;
   attendanceLocation?: string;
   attendanceCloseRequested?: boolean;
   ranges: TripRange[];
@@ -63,6 +67,9 @@ export class BusinessTripRequestHandler implements RequestTypeHandler<BusinessTr
     const estimatedCost = charges ? charges.reduce((sum, { amount }) => sum + amount, 0) : dto.estimatedCost ?? null;
     if (charges?.some(({ name }) => !name)) throw new BadRequestException("Hãy nhập tên từng phụ phí công tác.");
     if (estimatedCost !== null && estimatedCost > 10_000_000_000) throw new BadRequestException("Tổng phụ phí tối đa 10 tỷ đồng.");
+
+    const reason = chosenItem(await catalogChoices(tx, "trip", requesterId), dto.tripReasonId, dto.tripReason);
+    if (dto.tripReasonId && !reason) throw new BadRequestException("Lý do công tác không còn áp dụng. Hãy chọn lại.");
 
     const ranges: TripRange[] = dto.ranges
       .map((range) => ({ fromDate: range.fromDate, toDate: range.toDate, fromTime: range.fromTime ?? null, toTime: range.toTime ?? null }))
@@ -123,12 +130,15 @@ export class BusinessTripRequestHandler implements RequestTypeHandler<BusinessTr
       if (clash) throw new BadRequestException(`Ngày ${clash.date} đã có đơn công tác ${other.code}.`);
     }
     await assertPeriodsOpen(tx, days.map((day) => day.date), "đơn công tác");
+    if (reason) await assertCatalogLimit(tx, "trip", requesterId, reason, from, 1, context.requestId);
 
     const payload: BusinessTripPayload = {
       ...(dto.address?.trim() ? { address: dto.address.trim() } : {}),
-      ...(dto.tripReason?.trim() ? { tripReason: dto.tripReason.trim() } : {}),
+      ...(reason ? { tripReason: reason.name, tripReasonId: reason.id, ...(reason.skipUnassigned ? { skipUnassigned: true as const } : {}) }
+        : dto.tripReason?.trim() ? { tripReason: dto.tripReason.trim() } : {}),
       ...(dto.attendanceLocation?.trim() ? { attendanceLocation: dto.attendanceLocation.trim() } : {}),
-      attendanceCloseRequested: dto.attendanceCloseRequested === true,
+      // The reason decides whether punches are required; only a trip without one says so itself.
+      attendanceCloseRequested: reason ? reason.requiredPunches === true : dto.attendanceCloseRequested === true,
       ranges,
       days,
       ...(dto.travelType ? { travelType: dto.travelType } : {}),
@@ -159,6 +169,15 @@ export class BusinessTripRequestHandler implements RequestTypeHandler<BusinessTr
 
   affectedDates(request: Request) {
     return businessTripPayloadOf(request).days.map((day) => day.date);
+  }
+
+  async onSubmitted(request: Request, { tx }: HandlerContext) {
+    const { tripReasonId } = (request.payload ?? {}) as Partial<BusinessTripPayload>;
+    const from = businessTripPayloadOf(request).ranges[0]?.fromDate;
+    if (!tripReasonId || !from) return;
+    const reason = chosenItem(await catalogChoices(tx, "trip", request.requesterId), tripReasonId, undefined);
+    if (!reason) throw new BadRequestException("Lý do công tác không còn áp dụng. Hãy sửa đơn và chọn lại.");
+    await assertCatalogLimit(tx, "trip", request.requesterId, reason, from, 1, request.id);
   }
 
   async onApproved(request: Request, context: HandlerContext) {

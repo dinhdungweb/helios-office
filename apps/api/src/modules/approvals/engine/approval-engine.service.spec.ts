@@ -158,6 +158,7 @@ function setup(flow: FlowDefinition | null = twoSteps) {
     quantity: null,
     unit: "day",
     workflowVersionId: null,
+    labelIds: [],
     supremeApproverIds: [],
     usedDefaultWorkflow: false,
     needsAttention: false,

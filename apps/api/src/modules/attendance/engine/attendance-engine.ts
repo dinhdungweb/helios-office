@@ -91,11 +91,12 @@ export type ManualOverride = {
 
 // Approved leave on the date (AT-22, docs/design/approval-engine.md §8): units of the shift taken
 // as paid / unpaid leave, and the leave's time windows when it covers part of the day only.
-export type DayLeave = { paidUnits: number; unpaidUnits: number; windows: Array<{ start: Date; end: Date }> };
+// actualDay: the leave counts calendar days (LV-40), so it stands on a day without a shift too.
+export type DayLeave = { paidUnits: number; unpaidUnits: number; windows: Array<{ start: Date; end: Date }>; actualDay?: boolean };
 
 // Approved time out during the shift (LV-17): late / early minutes inside it are forgiven; time
 // out on company business counts as worked, personal time out is taken off the hours worked.
-export type DayAbsence = { start: Date; end: Date; counted: boolean; requiresPunches?: boolean; sourceKind?: "mission"; sourceRequestId?: string };
+export type DayAbsence = { start: Date; end: Date; counted: boolean; requiresPunches?: boolean; actualPunches?: boolean; sourceKind?: "mission"; sourceRequestId?: string };
 export type MissionCredit = {requestId: string | null; bookedMinutes: number; minutes: number; nightMinutes: number; units: number};
 export type WorkRegimeAllowance = { late: number; early: number; total: number; flexible: boolean };
 
@@ -472,6 +473,10 @@ export function calculateDay(input: DayInput): DayResult | null {
     if (isHoliday) flags.push("worked_on_holiday");
     const outcome = calculateParts(base, parts, punches, absences, counted, schedule.startDate, policy, mid);
     presence = outcome.intervals;
+    if (!["missing_checkin", "missing_checkout", "absent"].includes(base.status)) {
+      addAbsenceGaps(base, input.absences, punches, shiftInterval, breakInterval);
+      base.status = lateEarlyStatus(base);
+    }
     return finish(base, outcome.extraOvertime);
   }
 
@@ -595,8 +600,8 @@ export function calculateDay(input: DayInput): DayResult | null {
   // Late / early minutes inside approved time out are not violations.
   if (absences.length > 0) forgiveInside(base, absences, schedule.breakInterval ?? null);
 
-  base.status =
-    base.lateMinutes > 0 && base.earlyMinutes > 0 ? "late_and_early" : base.lateMinutes > 0 ? "late" : base.earlyMinutes > 0 ? "early_leave" : "on_time";
+  if (shift.type === "fixed" && !absenceOnly && !manualPunches) addAbsenceGaps(base, input.absences, punches, shiftInterval, breakInterval);
+  base.status = lateEarlyStatus(base);
   if (missing) base.status = missing;
 
   return finish(base);
@@ -796,7 +801,14 @@ const WORKING_STATUSES = new Set<AttendanceDayStatus>(["on_time", "late", "early
 // "leave"; part of a day forgives the late / early minutes that fall inside the leave. Worked units
 // plus leave never exceed the shift.
 function applyLeave(result: DayResult, leave: DayLeave | null, shift: EngineShift | null, policy: EnginePolicy, breakInterval: Interval | null): DayResult {
-  if (!leave || !shift || leave.paidUnits + leave.unpaidUnits <= 0) return result;
+  if (!leave || leave.paidUnits + leave.unpaidUnits <= 0) return result;
+  if (!shift) {
+    if (!leave.actualDay) return result;
+    result.flags.push("leave");
+    result.paidLeaveUnits = roundTo(result.paidLeaveUnits + leave.paidUnits, 1);
+    result.status = "leave";
+    return result;
+  }
   const taken = leave.paidUnits + leave.unpaidUnits;
   result.flags.push("leave");
   result.paidLeaveUnits = roundTo(result.paidLeaveUnits + leave.paidUnits, 1);
@@ -821,6 +833,44 @@ function applyLeave(result: DayResult, leave: DayLeave | null, shift: EngineShif
       result.lateMinutes > 0 && result.earlyMinutes > 0 ? "late_and_early" : result.lateMinutes > 0 ? "late" : result.earlyMinutes > 0 ? "early_leave" : "on_time";
   }
   return result;
+}
+
+const lateEarlyStatus = ({ lateMinutes, earlyMinutes }: DayResult): AttendanceDayStatus =>
+  lateMinutes > 0 && earlyMinutes > 0 ? "late_and_early" : lateMinutes > 0 ? "late" : earlyMinutes > 0 ? "early_leave" : "on_time";
+
+function addAbsenceGaps(result: DayResult, absences: DayAbsence[] | undefined, punches: number[], shift: Interval, breakInterval: Interval | null) {
+  const gap = absencePunchGaps(absences ?? [], punches, shift, breakInterval);
+  result.lateMinutes += gap.late;
+  result.earlyMinutes += gap.early;
+}
+
+// LV-40 "Tính đi muộn, về sớm theo giờ chấm công thật với đơn vắng mặt yêu cầu chốt": the punch out
+// is the last one before the window ends, the punch in the first one after it starts. With one punch
+// for both, a punch nearer the start is the punch out. Windows at either end of the shift are already
+// measured by the day's own check-in and check-out; punches around lunch belong to lunch.
+export function absencePunchGaps(absences: DayAbsence[], punches: number[], shift: Interval, breakInterval: Interval | null = null) {
+  const gap = { late: 0, early: 0 };
+  const inner = [...new Set(punches)].sort((a, b) => a - b);
+  for (const absence of absences) {
+    if (!absence.actualPunches) continue;
+    const [start, end] = [absence.start.getTime(), absence.end.getTime()];
+    if (start <= shift.start || end >= shift.end) continue;
+    // The first and last punches of the day are the day's check-in and check-out.
+    const own = inner.slice(1, -1).filter((time) => !breakInterval || (end <= breakInterval.start ? time < breakInterval.start : start < breakInterval.end || time > breakInterval.end));
+    let out = own.filter((time) => time < end).at(-1);
+    let back = own.find((time) => time > start);
+    if (out !== undefined && out === back) {
+      const before = own.filter((time) => time < out!).at(-1);
+      const after = own.find((time) => time > back!);
+      if (before !== undefined && before >= shift.start) out = before;
+      else if (after !== undefined) back = after;
+      else if (out - start <= end - out) back = undefined;
+      else out = undefined;
+    }
+    if (out !== undefined && out < start) gap.early += Math.ceil((start - out) / MINUTE);
+    if (back !== undefined && back > end) gap.late += Math.floor((back - end) / MINUTE);
+  }
+  return gap;
 }
 
 // Takes off the late / early minutes that fall inside approved windows (leave, time out). The break

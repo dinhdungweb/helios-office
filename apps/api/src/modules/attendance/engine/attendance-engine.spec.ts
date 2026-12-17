@@ -273,6 +273,11 @@ describe("calculateDay — approved leave (AT-22)", () => {
   it("ignores leave on a day without a shift", () => {
     expect(day({ shift: null, leave: { paidUnits: 1, unpaidUnits: 0, windows: [] } })).toMatchObject({ status: "day_off", paidLeaveUnits: 0 });
   });
+
+  it("counts leave taken by calendar day on a day without a shift (LV-40)", () => {
+    expect(day({ shift: null, leave: { paidUnits: 1, unpaidUnits: 0, windows: [], actualDay: true } })).toMatchObject({ status: "leave", paidLeaveUnits: 1, workUnits: 0 });
+    expect(day({ shift: null, leave: { paidUnits: 0, unpaidUnits: 1, windows: [], actualDay: true } })).toMatchObject({ status: "leave", paidLeaveUnits: 0 });
+  });
 });
 
 // Phase 3b task 9 (AT-22): approved time out (LV-17) and overtime (LV-18).
@@ -299,6 +304,16 @@ describe("calculateDay — approved time out and overtime", () => {
 
   it("still counts lateness outside the approved window", () => {
     expect(day({ times: ["10:30", "17:00"], absences: [out("08:00", "10:00", false)] })).toMatchObject({ lateMinutes: 30, status: "late" });
+  });
+
+  it("measures time out by the real punches when asked to (LV-40)", () => {
+    const window = (from: string, to: string, actualPunches = true) => ({ ...out(from, to, true), requiresPunches: true, actualPunches });
+    const example = { times: ["08:00", "08:58", "09:32", "17:00"], absences: [window("09:00", "09:30")] };
+    expect(day(example)).toMatchObject({ earlyMinutes: 2, lateMinutes: 2, status: "late_and_early" });
+    expect(day({ ...example, absences: [window("09:00", "09:30", false)] })).toMatchObject({ earlyMinutes: 0, lateMinutes: 0, status: "on_time" });
+    // Inside the window nothing is late; a lunch punch is not the return.
+    expect(day({ ...example, times: ["08:00", "09:05", "09:25", "17:00"] })).toMatchObject({ earlyMinutes: 0, lateMinutes: 0 });
+    expect(day({ ...example, times: ["08:00", "09:02", "12:00", "13:00", "17:00"] })).toMatchObject({ earlyMinutes: 0, lateMinutes: 0 });
   });
 
   it("counts a whole day out on company business without any punch", () => {

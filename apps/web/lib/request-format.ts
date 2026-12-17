@@ -36,6 +36,8 @@ export type RequestListItem = RequestSummary & {
   approverOpinion?: string | null;
   approvers?: string[];
   dates?: string[];
+  labels?: RequestLabel[];
+  canLabel?: boolean;
   progress?: { completed: number; opened: number; followers: number };
 };
 
@@ -76,6 +78,8 @@ export type LeavePayload = {
   reason: string | null;
   descriptionFormat?: "markdown";
   days: LeaveDay[];
+  // LV-40: shown as entered, not one line per day.
+  wholeRanges?: true;
 };
 
 export type WorkflowDiagram = {
@@ -245,7 +249,9 @@ export const MIN_UNIT_LABEL: Record<LeaveType["minUnit"], string> = { day: "Cả
 
 export function formatDate(value: string | null | undefined) {
   if (!value) return "";
-  const [year, month, day] = value.slice(0, 10).split("-");
+  // A timestamp is shown as its day in Vietnam (UTC+7); midnight UTC, how plain dates arrive, keeps its day.
+  const date = value.length > 10 ? new Date(Date.parse(value) + 7 * 3_600_000).toISOString() : value;
+  const [year, month, day] = date.slice(0, 10).split("-");
   return `${day}/${month}/${year}`;
 }
 
@@ -310,7 +316,33 @@ export type OvertimePunchMode = "default_yes" | "default_no" | "always" | "never
 export type OvertimeRules = { punchMode: OvertimePunchMode; reasonRequired: boolean };
 export type RuledRequestType = "leave" | "absence" | "overtime" | "checkin_out" | "shift_change" | "shift_extension" | "shift_registration" | "business_trip" | "work_regime" | "resignation";
 export type RequestRule = { enabled: boolean; minDays: number | null; maxDays: number | null; descriptionRequired: boolean; blockLongLeave: boolean };
-export type RequestRules = { types: Record<RuledRequestType, RequestRule>; blockLateEdit: boolean; extensionPunchMode: Exclude<OvertimePunchMode, "by_reason"> };
+export type LeaveRequestRules = { hourly: boolean; blockUnassigned: boolean; blockDayOff: boolean; actualDays: boolean; splitDays: boolean };
+export type OnBehalfMode = "all" | "company" | "branch" | "department" | "everyone";
+export type RequestRules = {
+  types: Record<RuledRequestType, RequestRule>; blockLateEdit: boolean; extensionPunchMode: Exclude<OvertimePunchMode, "by_reason">;
+  leave: LeaveRequestRules; absenceActualPunches: boolean; checkinNaturalMonth: boolean;
+  // days null = "Không giới hạn".
+  autoReject: { days: number | null; overrides: { types: RuledRequestType[]; days: number | null }[] };
+  onBehalf: OnBehalfMode | null;
+};
+
+// LV-40: Lý do checkin/out, Lý do công tác, Phương tiện công tác, Công tác phí and Cài đặt nhãn.
+export type RequestCatalogKind = "checkin" | "trip" | "transport" | "fee" | "label";
+export type CatalogPeriod = "day" | "week" | "month" | "year";
+export type RequestCatalogDraft = {
+  name: string; active: boolean; maximum?: number | null; period?: CatalogPeriod; fined?: boolean; requiredPunches?: boolean; skipUnassigned?: boolean;
+  amount?: number | null; color?: string; departmentIds?: string[]; positionIds?: string[]; accountIds?: string[]; contractTypeIds?: string[]; description?: string;
+};
+export type RequestCatalogItem = RequestCatalogDraft & {
+  id: string; version: number; createdAt: string | null; updatedAt: string | null; creatorName?: string | null; updaterName?: string | null;
+};
+export type RequestCatalogTargets = Record<"departments" | "positions" | "accounts" | "contractTypes", { id: string; name: string }[]>;
+export type RequestLabel = { id: string; name: string; color: string; active: boolean };
+export type CheckinReasonChoice = { id: string; name: string; maximum?: number | null; period?: CatalogPeriod; fined?: boolean };
+export type TripReasonChoice = { id: string; name: string; maximum?: number | null; period?: CatalogPeriod; requiredPunches?: boolean };
+const CATALOG_PERIOD: Record<CatalogPeriod, string> = { day: "Ngày", week: "Tuần", month: "Tháng", year: "Năm" };
+export const catalogLimit = ({ maximum, period }: Pick<RequestCatalogDraft, "maximum" | "period">) =>
+  maximum ? `${maximum} Lần / ${CATALOG_PERIOD[period ?? "month"]}` : "Không giới hạn";
 export type RequestSettings = { policy: OvertimeCompensationPolicy | null; limits: OvertimeLimits; rules: OvertimeRules; general: RequestRules; canManage: boolean };
 export type CompensatoryCredit = OvertimeCompensationPolicy & { leaveTypeName: string; credits: Array<{ year: number; units: number }> };
 export type OvertimePayload = Omit<OvertimeRange, "kind"> & {
@@ -329,6 +361,8 @@ export type CheckinOutPayload = {
   shiftCode: string | null;
   recorded: { checkIn: string | null; checkOut: string | null; status: string | null };
   reason: string | null;
+  reasonId?: string;
+  fined?: boolean;
 };
 export type ShiftRef = { id: string; code: string; name: string };
 export type ShiftChangeEntry = { date: string; fromShift: ShiftRef | null; toShift: ShiftRef; reason: string | null; exchange?: { employeeId: string; employeeName?: string; date: string } };
@@ -337,6 +371,7 @@ export type ResignationPayload = { lastWorkingDate: string; noticeDays: number; 
 
 export type RequestOptions = {
   absenceReasons?:AbsenceChoice[];
+  checkinReasons?: CheckinReasonChoice[]; tripReasons?: TripReasonChoice[]; transports?: { id: string; name: string }[]; fees?: { id: string; name: string; amount: number | null }[];
   overtimeRules?: OvertimeRules; overtimeReasons?: OvertimeReasonChoice[]; canCreateOvertimeReason?: boolean;
   locations?: Array<{ id: string; name: string; type: "gps" | "wifi" }>;
   date: string;
@@ -422,6 +457,7 @@ export const REQUEST_TYPE_OPTIONS: Array<{ type: string; label: string }> = [
 export type BusinessTripPayload = {
   address?: string;
   tripReason?: string;
+  tripReasonId?: string;
   attendanceLocation?: string;
   attendanceCloseRequested?: boolean;
   ranges: Array<{ fromDate: string; toDate: string; fromTime: string | null; toTime: string | null }>;

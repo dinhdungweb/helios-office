@@ -4,9 +4,10 @@ import { plainToInstance } from "class-transformer";
 import { validate } from "class-validator";
 import { RequestTypeRegistry, type ConditionFieldDef, type HandlerContext, type RequestSummary, type RequestTypeHandler } from "../approvals/engine/request-types";
 import { AttendanceRecalcService } from "../attendance/attendance-recalc.service";
-import { localDate, zonedInstant } from "../attendance/engine/zoned-time";
 import { LeaveBalancesService } from "./leave-balances.service";
-import { leaveUnits, parseTime, unitsByYear, type LeaveDay, type LeaveRange, type MinUnit } from "./leave-rules";
+import { addDays, localDate, zonedInstant } from "../attendance/engine/zoned-time";
+import { readRequestRules } from "../attendance-requests/request-rules";
+import { actualDayShifts, leaveUnits, parseTime, unitsByYear, type LeaveDay, type LeaveRange, type LeaveShiftLookup, type MinUnit } from "./leave-rules";
 import { LeaveScheduleService } from "./leave-schedule.service";
 import { assertLeaveDocument, assertLeaveTypeRules } from "./leave-type-rules";
 import { LeavePayloadDto } from "./leave.dto";
@@ -23,6 +24,10 @@ export type LeavePayload = {
   reason: string | null;
   descriptionFormat?: "markdown";
   days: LeaveDay[];
+  // LV-40: counted by calendar day, so days without a shift count too.
+  actualDays?: true;
+  // LV-40: shown as entered instead of one line per day.
+  wholeRanges?: true;
 };
 
 export function leavePayloadOf(request: Pick<Request, "payload">): LeavePayload {
@@ -34,8 +39,24 @@ export function leavePayloadOf(request: Pick<Request, "payload">): LeavePayload 
     deductsBalance: payload.deductsBalance ?? false,
     ranges: payload.ranges ?? [],
     reason: payload.reason ?? null,
-    days: payload.days ?? []
+    days: payload.days ?? [],
+    ...(payload.actualDays ? { actualDays: true as const } : {})
   };
+}
+
+const dayReason = { holiday: "ngày nghỉ lễ", day_off: "ngày nghỉ tuần", unassigned: "ngày chưa phân ca" };
+// LV-40: "Không cho phép tạo đơn xin nghỉ vào ngày chưa phân ca / ngày nghỉ tuần hoặc nghỉ lễ".
+export function blockedLeaveDay(ranges: Pick<LeaveRange, "fromDate" | "toDate">[], shiftOn: LeaveShiftLookup, rules: { blockUnassigned: boolean; blockDayOff: boolean }) {
+  if (!shiftOn.freeReason || (!rules.blockUnassigned && !rules.blockDayOff)) return null;
+  for (const { fromDate, toDate } of ranges) {
+    for (let date = fromDate; date <= toDate; date = addDays(date, 1)) {
+      const reason = shiftOn.freeReason(date);
+      if (reason && (reason === "unassigned" ? rules.blockUnassigned : rules.blockDayOff)) {
+        return `Ngày ${date.split("-").reverse().join("/")} là ${dayReason[reason]}, không tạo được đơn xin nghỉ.`;
+      }
+    }
+  }
+  return null;
 }
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
@@ -82,14 +103,23 @@ export class LeaveRequestHandler implements RequestTypeHandler<LeavePayload>, On
     const rounding = await tx.attendancePolicy.findUnique({ where: { id: "default" }, select: { leaveRoundingDecimals: true, unpaidLeaveCancelsHoliday: true } });
     // AT-56: unpaid leave then also takes the holidays of an administrative shift.
     const shiftOn = await this.schedule.load(tx, requesterId, from, to, { holidayShifts: rounding?.unpaidLeaveCancelsHoliday === true && !leaveType.paid });
-    const computed = leaveUnits(dto.ranges, shiftOn, leaveType.minUnit as MinUnit, rounding?.leaveRoundingDecimals ?? 2);
+    const { leave: rules } = await readRequestRules(tx);
+    // A type taken by the hour stays so. The setting lets the others, except whole days, be taken by the hour too.
+    const minUnit = rules.hourly && leaveType.minUnit === "half_day" ? "hour" : leaveType.minUnit as MinUnit;
+    if (minUnit === "half_day" && dto.ranges.some((range) => range.fromTime || range.toTime)) {
+      throw new BadRequestException("Đơn xin nghỉ đang chọn theo ca, chưa cho phép xin nghỉ theo giờ. Hãy chọn nửa ca đầu hoặc nửa ca sau.");
+    }
+    const blocked = blockedLeaveDay(dto.ranges, shiftOn, rules);
+    if (blocked) throw new BadRequestException(blocked);
+    const countedShiftOn = rules.actualDays ? actualDayShifts(shiftOn) : shiftOn;
+    const computed = leaveUnits(dto.ranges, countedShiftOn, minUnit, rounding?.leaveRoundingDecimals ?? 2);
     if (computed.errors.length > 0) throw new BadRequestException(computed.errors[0]);
     if (computed.total <= 0) throw new BadRequestException("Khoảng thời gian đã chọn không có ngày làm việc nào.");
     if (leaveType.maxDaysPerRequest !== null && computed.total > Number(leaveType.maxDaysPerRequest)) {
       throw new BadRequestException(`${leaveType.name} tối đa ${Number(leaveType.maxDaysPerRequest)} ngày mỗi đơn.`);
     }
 
-    await this.assertNoOverlap(tx, requesterId, computed.days, from, to, context.requestId, shiftOn);
+    await this.assertNoOverlap(tx, requesterId, computed.days, from, to, context.requestId, countedShiftOn);
     await this.assertPeriodsOpen(tx, computed.days.map((day) => day.date));
 
     if (!leaveType.allowDuringProbation) {
@@ -117,7 +147,9 @@ export class LeaveRequestHandler implements RequestTypeHandler<LeavePayload>, On
       })),
       reason: dto.reason?.trim() || null,
       ...(dto.descriptionFormat === "markdown" && dto.reason?.trim() ? { descriptionFormat: dto.descriptionFormat } : {}),
-      days: computed.days
+      days: computed.days,
+      ...(rules.actualDays ? { actualDays: true as const } : {}),
+      ...(rules.splitDays ? {} : { wholeRanges: true as const })
     };
     return {
       payload,
@@ -192,6 +224,7 @@ export class LeaveRequestHandler implements RequestTypeHandler<LeavePayload>, On
           workUnits: day.units,
           paid: payload.paid,
           punchesSet: false,
+          ...(payload.actualDays ? { before: { actualDay: true } } : {}),
           checkIn: window?.start ?? null,
           checkOut: window?.end ?? null,
           reason: `${request.code} · ${payload.leaveTypeName}`,

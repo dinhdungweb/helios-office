@@ -28,7 +28,7 @@ export class LeavePreviewController {
   @Post("preview")
   @ApiOkResponse({ description: "Days a leave request would take, per date, and the balance left; 400 with the reason when it cannot be sent." })
   async preview(@CurrentUser() user: AuthenticatedUser, @Body() dto: PreviewLeaveDto) {
-    const employeeId = await requestTargetForOptions(this.dataScope, user, dto.employeeId);
+    const employeeId = await requestTargetForOptions(this.prisma, this.dataScope, user, dto.employeeId);
     const requestId = dto.employeeId && dto.employeeId !== user.account?.employeeId ? undefined : dto.requestId;
     const { payload, summary } = await this.prisma.$transaction((tx) => this.handler.prepare(dto, { tx, requesterId: employeeId, requestId }));
     const leaveType = await this.prisma.leaveType.findUnique({ where: { code: payload.leaveTypeCode } });

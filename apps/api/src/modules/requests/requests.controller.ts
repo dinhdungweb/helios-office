@@ -1,11 +1,11 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Get, Param, Patch, Post, Query, UseGuards, UploadedFile, UseInterceptors } from "@nestjs/common";
+import { BadRequestException, Body, Controller, ForbiddenException, Get, Param, Patch, Post, Put, Query, UseGuards, UploadedFile, UseInterceptors } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { RequestAttachmentPolicy } from "./request-attachment.policy";
 import { ApiConsumes, ApiBearerAuth, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
-import { CommentDto, CreateOnBehalfDto, CreateRequestDto, FinalRequestDecisionDto, ReasonDto, RequestFollowersDto, RequestListQueryDto, SubmitOnBehalfDto, UpdateRequestDto } from "./requests.dto";
+import { CommentDto, CreateOnBehalfDto, CreateRequestDto, FinalRequestDecisionDto, ReasonDto, RequestFollowersDto, RequestLabelsDto, RequestListQueryDto, SubmitOnBehalfDto, UpdateRequestDto } from "./requests.dto";
 import { RequestsService } from "./requests.service";
 
 // Anyone signed in creates and follows their own requests; seeing other people's needs
@@ -48,6 +48,18 @@ export class RequestsController {
   @Post("on-behalf/submit")
   submitOnBehalf(@CurrentUser() user: AuthenticatedUser, @Body() dto: SubmitOnBehalfDto) {
     return this.requests.submitOnBehalf(user, dto.requestIds);
+  }
+
+  @Get("labels")
+  @ApiOkResponse({ description: "Labels requests can carry, and whether I may put them on (LV-40)." })
+  labels(@CurrentUser() user: AuthenticatedUser) {
+    return this.requests.labels(user);
+  }
+
+  @Put(":id/labels")
+  @ApiOkResponse({ description: "Set the labels of a request in my management scope (LV-40)." })
+  setLabels(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() dto: RequestLabelsDto) {
+    return this.requests.setLabels(user, id, dto.labelIds);
   }
 
   @Patch(":id/followers")

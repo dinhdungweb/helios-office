@@ -84,3 +84,16 @@ it("uses the approved penalty on each range, then the legacy request flag, indep
  expect(result.issues).toEqual([]);
  expect(result.month.QA).toBe(24);
 });
+
+it("drops a trip's days without a shift when its reason says so and reads the catalogue's checkin code (LV-40)",async()=>{
+ const trip=(id:string,skipUnassigned?:boolean)=>({id,requesterId:"e",type:"business_trip",code:id,payload:{skipUnassigned,days:[{date:"2026-12-02",fromTime:null,toTime:null},{date:"2026-12-06",fromTime:null,toTime:null,templateOnly:true}],ranges:[{fromDate:"2026-12-02",toDate:"2026-12-06"}]}});
+ const request={findMany:jest.fn().mockResolvedValue([trip("skip",true),trip("keep"),
+  {requesterId:"e",type:"checkin_out",payload:{date:"2026-12-03",checkIn:"08:30",reason:"Máy chấm công lỗi",reasonCode:"FAIL_MACHINE"}},
+  {requesterId:"e",type:"checkin_out",payload:{date:"2026-12-04",checkIn:"08:30",reason:"Lý do riêng của đơn vị"}}])};
+ const attendanceRawLog={findMany:jest.fn().mockResolvedValue([])};
+ const data=await loadTemplateExtraSources({request,attendanceRawLog} as never,["e"],"2026-12-01","2026-12-31","2026-12-31","Asia/Ho_Chi_Minh",new Set(["MISSIONS","CHECKINOUTS"]));
+ const day=(date:string)=>data.get("e")?.get(date);
+ expect(day("2026-12-02")?.MISSIONS?.map(row=>row.MISSION_ID)).toEqual(["skip","keep"]);
+ expect(day("2026-12-06")?.MISSIONS?.map(row=>row.MISSION_ID)).toEqual(["keep"]);
+ expect([day("2026-12-03"),day("2026-12-04")].map(value=>value?.CHECKINOUTS?.[0].REASON)).toEqual(["FAIL_MACHINE",""]);
+});

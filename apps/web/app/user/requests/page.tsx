@@ -31,7 +31,7 @@ export default async function UserRequestsPage({ searchParams }: UserRequestsPag
     context: personal ? "personal" : undefined,
     box, year: String(filters.year), page: filters.page > 1 ? String(filters.page) : undefined,
     status: filters.status, group: filters.statusGroup, type: filters.type, q: filters.q,
-    created: filters.created, department: filters.department, position: filters.position,
+    created: filters.created, department: filters.department, position: filters.position, labels: filters.labels, match: filters.labelMatch,
     sort: filters.sort.value, view: mode, cols: typeof inputs.cols === "string" ? inputs.cols.slice(0, 350) : undefined, request: id, tab: id ? tab : undefined
   };
   const [list, detail, timeline] = await Promise.all([

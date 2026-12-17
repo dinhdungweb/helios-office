@@ -94,7 +94,8 @@ function table(request: RequestDetail): Table | null {
         headers: ["", "Đã ghi nhận", "Giải trình"],
         rows: [
           { key: "in", cells: ["Giờ vào", formatTime(item.recorded?.checkIn) || "—", item.checkIn ?? "—"] },
-          { key: "out", cells: ["Giờ ra", formatTime(item.recorded?.checkOut) || "—", item.checkOut ? `${item.checkOut}${item.checkOutNextDay ? " (hôm sau)" : ""}` : "—"] }
+          { key: "out", cells: ["Giờ ra", formatTime(item.recorded?.checkOut) || "—", item.checkOut ? `${item.checkOut}${item.checkOutNextDay ? " (hôm sau)" : ""}` : "—"] },
+          ...(item.reasonId ? [{ key: "fined", cells: ["Phạt tiền", "", item.fined ? "Có" : "Không"] }] : [])
         ]
       };
     }
@@ -168,7 +169,17 @@ function table(request: RequestDetail): Table | null {
       return { label: "Thôi việc", headers: ["Ngày làm việc cuối", "Bàn giao"], rows: [{ key: "resign", cells: [formatDate(item.lastWorkingDate), item.handover || "—"] }] };
     }
     default: {
-      const days = (payload as Partial<LeavePayload>).days ?? [];
+      const { days = [], ranges = [], wholeRanges } = payload as Partial<LeavePayload>;
+      // LV-40 "Tách đơn nghỉ phép, nghỉ bù khi tạo nhiều ngày" was off when this was made.
+      if (wholeRanges) return {
+        label: "Các ngày nghỉ",
+        headers: ["Thời gian", "Số ngày", "Công"],
+        rows: ranges.map((range) => {
+          const taken = days.filter(({ date }) => date >= range.fromDate && date <= range.toDate);
+          return { key: range.fromDate, cells: [range.fromDate === range.toDate ? formatDate(range.fromDate) : `${formatDate(range.fromDate)} – ${formatDate(range.toDate)}`,
+            String(taken.length), (Math.round(taken.reduce((sum, day) => sum + day.units, 0) * 100) / 100).toLocaleString("vi-VN")] };
+        })
+      };
       return {
         label: "Các ngày nghỉ",
         headers: ["Ngày", "Thời gian nghỉ", "Công"],

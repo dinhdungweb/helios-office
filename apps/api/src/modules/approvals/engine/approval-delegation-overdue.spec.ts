@@ -238,6 +238,31 @@ describe("overdue steps (AP-21)", () => {
     expect(handler.onWithdrawn).toHaveBeenCalled();
   });
 
+  it("rejects what is still pending some days after its dates are locked (LV-40)", async () => {
+    const DAY = 24 * 3600_000;
+    const run = async (lock: Parameters<typeof fakeOverdueClient>[2], after: number) => {
+      const { db, engine, handler, open, client } = setup();
+      Object.assign(handler, { affectedDates: () => ["2026-11-30", "2026-12-01"] });
+      await open();
+      db.steps[0].overdueHandledAt = new Date();
+      const overdue = new ApprovalOverdueService(fakeOverdueClient(db, client, lock) as never, engine, { applyActive: async () => ({ delegations: 0, stepsAdded: 0 }) } as never);
+      const { closedAfterLock } = await overdue.tick(new Date(locked.getTime() + after));
+      return [closedAfterLock, db.requests[0].status];
+    };
+    const locked = new Date("2027-01-05T00:00:00Z");
+    const months = [{ month: "2026-11", requestsLockedAt: new Date("2026-12-05T00:00:00Z") }, { month: "2026-12", requestsLockedAt: locked }];
+    const rules = { autoReject: { days: 3, overrides: [] } };
+    expect(await run({ rules, months }, 3 * DAY - 1)).toEqual([0, "pending"]);
+    expect(await run({ rules, months }, 3 * DAY)).toEqual([1, "rejected"]);
+    expect(await run({ rules, months: months.slice(0, 1) }, 30 * DAY)).toEqual([0, "pending"]);
+    const template = (employeeIds: string[]) => [{ employeeIds, from: new Date("2026-11-26"), to: new Date("2026-12-25"), requestsLockedAt: locked }];
+    expect(await run({ rules, templates: template(["staff"]) }, 3 * DAY)).toEqual([1, "rejected"]);
+    expect(await run({ rules, templates: template(["other"]) }, 3 * DAY)).toEqual([0, "pending"]);
+    // "Không giới hạn" for one type wins over the general number of days.
+    expect(await run({ rules: { autoReject: { days: 1, overrides: [{ types: ["leave"], days: null }] } }, months }, 30 * DAY)).toEqual([0, "pending"]);
+    expect(await run({ rules: {}, months }, 30 * DAY)).toEqual([0, "pending"]);
+  });
+
   it("adds the substitute when the step is overdue", async () => {
     const { db, engine, notifications, open, client } = setup({ approval: { deadlineHours: "2", overdueAction: "substitute", substituteId: "backup" } });
     const step = await open();
@@ -267,7 +292,7 @@ describe("overdue steps (AP-21)", () => {
 });
 
 // The step queries of ApprovalOverdueService over the same in-memory rows.
-function fakeOverdueClient(db: Row, client: Row) {
+function fakeOverdueClient(db: Row, client: Row, lock?: { rules: Row; months?: Row[]; templates?: Row[] }) {
   const withParts = (step: Row) => {
     const request = db.requests.find((row: Row) => row.id === step.requestId);
     return {
@@ -295,6 +320,11 @@ function fakeOverdueClient(db: Row, client: Row) {
         return { count: rows.length };
       }
     },
+    adminSetting: { findUnique: async () => ({ payload: lock?.rules ?? null }) },
+    attendancePeriod: { findMany: async () => lock?.months ?? [] },
+    attendanceTemplatePeriod: { findMany: async () => lock?.templates ?? [] },
+    request: { findMany: async ({ where }: Row) => db.requests.filter((row: Row) => row.status === "pending" && where.type.in.includes(row.type))
+      .map((row: Row) => ({ ...row, steps: db.steps.filter((step: Row) => step.requestId === row.id && step.status === "active") })) },
     requestFollower: { findMany: async () => [] },
     approvalAction: { create: async ({ data }: Row) => db.actions.push(data) },
     $transaction: async (run: (tx: Row) => unknown) => run(client)

@@ -38,7 +38,8 @@ function fakeDb() {
     employees: [{ id: "staff", departmentId: "team", startDate: new Date("2023-01-02T00:00:00Z"), endDate: null as Date | null, department: { defaultShiftId: null } }] as Row[],
     approvalAssignees: [] as Row[],
     overtimeRules: null as Row | null,
-    overtimeReasons: [] as Row[]
+    overtimeReasons: [] as Row[],
+    settings: {} as Row
   };
   const pick = (row: Row | undefined, select?: Row) => (row && select ? Object.fromEntries(Object.keys(select).map((key) => [key, row[key]])) : row ?? null);
   const findAssignment = (where: Row) => db.assignments.find((row) => row.employeeId === where.employeeId_date.employeeId && iso(row.date) === iso(where.employeeId_date.date));
@@ -87,7 +88,8 @@ function fakeDb() {
       findFirst: async ({ where }: Row) => db.shifts.find((row) => row.id === where.id && row.status === where.status) ?? null,
       findMany: async ({ where }: Row) => db.shifts.filter((row) => where.id.in.includes(row.id) && row.status === where.status)
     },
-    adminSetting: { findUnique: async ({ where }: Row) => ({ payload: where.key === "requests.overtime_compensation"
+    leavePolicySettings: { findUnique: async () => db.settings.leavePolicy ?? null },
+    adminSetting: { findUnique: async ({ where }: Row) => ({ payload: where.key === "requests.general_rules" || where.key.startsWith("requests.catalog.") ? db.settings[where.key] ?? null : where.key === "requests.overtime_compensation"
       ? { leaveTypeId: "bank", minutesPerDay: 480 } : where.key === "requests.overtime_rules" ? db.overtimeRules
       : [{ code: "policy", label: "Chế độ thử", late: 15, early: 30, total: 45 }] }) },
     overtimeReason: { findMany: async () => db.overtimeReasons },
@@ -422,14 +424,36 @@ describe("OvertimeRequestHandler (LV-18)", () => {
 describe("CheckinOutRequestHandler (LV-20)", () => {
   it("needs a time and a reason, and no date still to come", async () => {
     const { handlers, context } = setup();
-    await rejects(handlers.checkinOut.prepare({ date: PAST_TUE, reason: "Quên chấm" }, context), "giờ vào, giờ ra hoặc cả hai");
-    await rejects(handlers.checkinOut.prepare({ date: "2099-01-06", checkOut: "17:00", reason: "Quên chấm" }, context), "ngày chưa tới");
+    await rejects(handlers.checkinOut.prepare({ date: PAST_TUE, reason: "Quên chốt vân tay" }, context), "giờ vào, giờ ra hoặc cả hai");
+    await rejects(handlers.checkinOut.prepare({ date: "2099-01-06", checkOut: "17:00", reason: "Quên chốt vân tay" }, context), "ngày chưa tới");
   });
 
   it("allows one explanation per date", async () => {
     const { handlers, context, db } = setup();
     db.requests.push({ id: "gt", code: "GT-2026-000001", type: "checkin_out", status: "pending", payload: { date: PAST_TUE } });
-    await rejects(handlers.checkinOut.prepare({ date: PAST_TUE, checkOut: "17:00", reason: "Quên chấm" }, context), "GT-2026-000001");
+    await rejects(handlers.checkinOut.prepare({ date: PAST_TUE, checkOut: "17:00", reason: "Quên chốt vân tay" }, context), "GT-2026-000001");
+  });
+
+  const other = { date: PAST_TUE, checkOut: "17:00" };
+  it("takes the reason from the list and keeps its name, code and fine (LV-40)", async () => {
+    const { handlers, context } = setup();
+    await rejects(handlers.checkinOut.prepare({ ...other, reason: "Ngủ quên" }, context), "không có trong danh mục");
+    expect((await handlers.checkinOut.prepare({ ...other, reasonId: "checkin-fail-machine" }, context)).payload)
+      .toMatchObject({ reason: "Máy chấm công hỏng", reasonCode: "FAIL_MACHINE", fined: false });
+  });
+
+  it("limits a reason per period, counting each punch (LV-40)", async () => {
+    const { handlers, context, db, asRequest } = setup();
+    const own = { id: "own", name: "Quên thẻ", active: true, version: 1, maximum: 2, period: "month", fined: true };
+    db.settings["requests.catalog.checkin"] = [own];
+    const { payload } = await handlers.checkinOut.prepare({ ...other, checkIn: "08:00", reasonId: "own" }, context);
+    expect(payload).toMatchObject({ reasonId: "own", fined: true });
+    const request = asRequest("checkin_out", payload);
+    await expect(handlers.checkinOut.onSubmitted(request, context)).resolves.toBeUndefined();
+    db.requests.push({ id: "before", type: "checkin_out", status: "approved", payload: { date: "2026-11-02", checkIn: "08:00", reasonId: "own" } });
+    await rejects(handlers.checkinOut.onSubmitted(request, context), "tối đa 2 lần / tháng, kỳ này đã dùng 1 lần");
+    db.settings["requests.catalog.checkin"] = [{ ...own, active: false }];
+    await rejects(handlers.checkinOut.onSubmitted(request, context), "không còn áp dụng");
   });
 
   it("puts a night shift's check-out on the next day", () => {
@@ -441,7 +465,7 @@ describe("CheckinOutRequestHandler (LV-20)", () => {
   it("writes the explained times as an explanation adjustment", async () => {
     const { handlers, context, db, asRequest } = setup();
     db.days.push({ checkIn: new Date("2026-11-24T01:02:00Z"), checkOut: null, status: "missing_checkout" });
-    const { payload, summary } = await handlers.checkinOut.prepare({ date: PAST_TUE, checkOut: "17:00", reason: "Quên chấm ra" }, context);
+    const { payload, summary } = await handlers.checkinOut.prepare({ date: PAST_TUE, checkOut: "17:00", reason: "Quên chốt vân tay" }, context);
     expect(payload.recorded).toEqual({ checkIn: "2026-11-24T01:02:00.000Z", checkOut: null, status: "missing_checkout" });
     expect(summary.title).toBe("Giải trình giờ ra");
     await handlers.checkinOut.onApproved(asRequest("checkin_out", payload), context);
@@ -543,6 +567,17 @@ describe("BusinessTripRequestHandler (LV-22)", () => {
     await rejects(handler.prepare(trip(), context), "CT-2026-000003");
   });
 
+  it("follows the reason: punches required, days without a shift unpaid, limit per period (LV-40)", async () => {
+    const { handler, context, db, asRequest } = make();
+    db.settings["requests.catalog.trip"] = [{ id: "fair", name: "Hội chợ", active: true, version: 1, maximum: 1, period: "week", requiredPunches: true, skipUnassigned: true }];
+    const { payload } = await handler.prepare(trip({ tripReasonId: "fair", attendanceCloseRequested: false }), context);
+    expect(payload).toMatchObject({ tripReason: "Hội chợ", tripReasonId: "fair", attendanceCloseRequested: true, skipUnassigned: true });
+    db.requests.push({ id: "other", code: "CT-1", type: "business_trip", status: "pending", payload: { days: [], tripReasonId: "fair" } });
+    await rejects(handler.onSubmitted(asRequest("business_trip", payload), context), "tối đa 1 lần / tuần");
+    await rejects(handler.prepare(trip({ tripReasonId: "gone" }), context), "không còn áp dụng");
+    expect((await handler.prepare(trip({ tripReason: "Khảo sát", attendanceCloseRequested: true }), context)).payload).toMatchObject({ tripReason: "Khảo sát", attendanceCloseRequested: true });
+  });
+
   it("accepts timed shift-free trips for templates and creates no paid shift adjustment", async () => {
     const { handler, context, db, asRequest } = make();
     const range = { fromDate: "2026-12-05", toDate: "2026-12-06", fromTime: "22:00", toTime: "02:00" };
@@ -605,8 +640,8 @@ describe("BusinessTripRequestHandler (LV-22)", () => {
 describe("Trial request form fields (LV-03 / LV-17 / LV-18 / LV-20 / LV-22)", () => {
   it("retains check-in description separately from its required explanation", async () => {
     const { handlers, context } = setup();
-    const { payload } = await handlers.checkinOut.prepare({ date: PAST_TUE, checkIn: "08:00", reason: "Quên chấm", description: " Máy chấm công lỗi " }, context);
-    expect(payload).toMatchObject({ reason: "Quên chấm", description: "Máy chấm công lỗi" });
+    const { payload } = await handlers.checkinOut.prepare({ date: PAST_TUE, checkIn: "08:00", reason: "Quên chốt vân tay", description: " Máy chấm công lỗi " }, context);
+    expect(payload).toMatchObject({ reason: "Quên chốt vân tay", description: "Máy chấm công lỗi" });
   });
   it("retains a close-attendance request without changing absence calculations", async () => {
     const { handlers, context } = setup();

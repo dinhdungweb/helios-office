@@ -1484,9 +1484,11 @@ modules:
       - id: LV-40
         title: Cài đặt chung của Đơn từ làm đổi cách tính công và cách duyệt như 1Office
         phase: 9
-        status: todo
+        api: ["GET /attendance-requests/catalogs/targets", "GET /attendance-requests/catalogs/:kind", "GET /attendance-requests/catalogs/:kind/:id/history", "POST /attendance-requests/catalogs/:kind", "PATCH /attendance-requests/catalogs/:kind/:id", "DELETE /attendance-requests/catalogs/:kind/:id", "GET /requests/labels", "PUT /requests/:id/labels"]
+        ui: /user/requests/settings/catalogs/[kind]
+        status: done
         depends: [LV-38]
-        note: "Tách từ LV-38, đo trên Trial 17/12. Đơn xin nghỉ: cho phép xin nghỉ theo giờ, không cho tạo vào ngày chưa phân ca, không cho tạo vào ngày nghỉ tuần hoặc nghỉ lễ, công tính theo ngày thực tế, tách đơn nghỉ phép và nghỉ bù nhiều ngày. Đơn vắng mặt: tính đi muộn, về sớm theo giờ chấm công thật. Đơn checkin/out: giới hạn số lần theo chu kỳ tháng tự nhiên, danh mục lý do. Đơn công tác: danh mục lý do, công tác phí, phương tiện. Cài đặt khác: tự động chuyển đơn chờ duyệt sang không duyệt sau khi chốt, người được phép tạo hộ, cài đặt nhãn."
+        note: "18/12 xong: xin nghỉ theo giờ, chặn ngày chưa phân ca và ngày nghỉ, công theo ngày thực tế, tách dòng nghỉ nhiều ngày; vắng mặt theo giờ chấm công thật; danh mục lý do checkin/out, lý do công tác, phương tiện, công tác phí và giới hạn số lần; tự động không duyệt sau khi chốt; người được phép tạo hộ; nhãn đơn. Phạt tiền mới lưu và hiển thị, chưa tự trừ tiền. Hai giờ vào, ra trên cùng form checkin/out dùng chung một lý do. Xem docs/test-reports/2026-12-17-lv40-request-settings-calculation.md."
 
   # ---------------------------------------------------------------------------
   - code: AP

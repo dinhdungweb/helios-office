@@ -8,7 +8,7 @@ import { useEffect, useRef, useState, useTransition, type ReactNode } from "reac
 import { PayrollCycleColumnMenu } from "@/components/payroll/payroll-cycle-column-menu";
 import { visibleListColumns } from "@/components/payroll/payroll-list-controls";
 import { Button, FormField, FormTextarea, ModalDialog, ToolbarActions } from "@/components/ui/primitives";
-import { CalendarBlank, CaretDown, CaretLeft, CaretRight, Check, Columns, Export, FileImport, FunnelSimple, GearSix, List, Tag, X } from "@/lib/icons";
+import { CalendarBlank, CaretDown, CaretLeft, CaretRight, Check, Columns, Export, FileImport, FunnelSimple, GearSix, List, X } from "@/lib/icons";
 import { exportCsv } from "@/lib/csv-export";
 import { bulkApprovalAction } from "@/lib/request-actions";
 import { loadRequestExport } from "@/lib/request-list-export";
@@ -17,6 +17,7 @@ import { requestColumns, requestDetailUrl, requestDisplayStatus, requestSorts, r
   type RequestColumn, type RequestParams, type RequestTabName } from "@/lib/request-workspace";
 import listStyles from "@/components/payroll/payroll-list.module.css";
 import styles from "./requests-board.module.css";
+import { RequestLabelFilter, RequestRowLabels } from "./request-labels";
 import { StatusBadge } from "./request-status-badge";
 
 export type RequestWorkspaceTab = {
@@ -57,6 +58,7 @@ function RequestCell({ row, column, open }: {
       {safe ? <Image unoptimized src={src} alt="" width={32} height={32} /> : initials(row.requester.fullName)}
     </span>;
   }
+  if (column.id === "employeeCode") return <>{column.value(row) || "—"}<RequestRowLabels row={row} /></>;
   if (column.id === "name" || column.id === "code" || column.id === "title") {
     return <Link className={styles.rowLink} href={open(row.id)} scroll={false} prefetch={false} title={`${row.title} · ${row.code}`}>
       {column.value(row) || "—"}
@@ -231,7 +233,7 @@ export function RequestsBoard({ params, active, tabs, list, listError, canViewAl
                 group: undefined, page: undefined, request: undefined, tab: undefined })} prefetch={false} scroll={false}
                 aria-current={type === (params.type ?? "") ? "true" : undefined}>{label}</Link>)}
           </Menu>
-          <button type="button" className={styles.tool} disabled title="Helios chưa hỗ trợ nhãn trên đơn"><Tag size={15} /> Nhãn</button>
+          <RequestLabelFilter params={params} className={styles.tool} />
           {canViewAll && <button type="button" className={styles.tool} disabled title="Helios chưa hỗ trợ nhập đơn hàng loạt"><FileImport size={15} /> Import</button>}
           <button type="button" className={styles.tool} onClick={() => download(false)} disabled={exporting || !list?.total}><Export size={15} />{exporting ? "Đang xuất…" : "Export"}</button>
           {settingsHref && <Link className={styles.tool} href={settingsHref as Route}><GearSix size={15} /> Cài đặt</Link>}
@@ -255,7 +257,7 @@ export function RequestsBoard({ params, active, tabs, list, listError, canViewAl
             <tbody>
               {items.map((row) => <tr key={row.id} data-progress={requestDisplayStatus(row) === "Đang duyệt" ? "running" : undefined} data-selected={selected.includes(row.id) || undefined} data-open={params.request === row.id || undefined}
                 onDoubleClick={(event) => {
-                  if (event.target instanceof Element && event.target.closest("a, input")) return;
+                  if (event.target instanceof Element && event.target.closest("a, input, button, dialog")) return;
                   router.push(open(row.id), { scroll: false });
                 }}>
                 <td><input type="checkbox" aria-label={`Chọn đơn ${row.code}`} checked={selected.includes(row.id)} disabled={working}

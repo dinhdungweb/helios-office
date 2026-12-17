@@ -15,7 +15,7 @@ export const requestSorts = [
   { value: "start", label: "Ngày bắt đầu gần nhất", sort: "fromDate", order: "desc" }
 ] as const;
 
-const queryKeys = ["box", "status", "group", "type", "q", "year", "created", "department", "position", "page", "view", "sort", "cols", "request", "tab"] as const;
+const queryKeys = ["box", "status", "group", "type", "q", "year", "created", "department", "position", "labels", "match", "page", "view", "sort", "cols", "request", "tab"] as const;
 export type RequestParams = Partial<Record<(typeof queryKeys)[number] | "context", string>>;
 export type RequestTabName = RequestBox | "waiting" | "approved" | "not_approved";
 export const requestTypes = [...REQUEST_TYPE_OPTIONS, { type: "payroll_cycle", label: "Duyệt bảng lương" }];
@@ -73,6 +73,8 @@ function filterDate(value?: string) {
   return Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value ? undefined : value;
 }
 
+export const requestLabelIds = (value?: string) => typeof value === "string" ? [...new Set(value.split(","))].filter((id) => /^[A-Za-z0-9_-]{1,64}$/.test(id)).slice(0, 100) : [];
+
 export function cleanRequestFilters(raw: RequestParams) {
   const year = Number(raw.year);
   const page = Number(raw.page);
@@ -85,7 +87,8 @@ export function cleanRequestFilters(raw: RequestParams) {
     status: statuses.find((value) => value === raw.status),
     statusGroup: raw.group === "not_approved" ? "not_approved" as const : undefined,
     q: text(raw.q, 200), created: filterDate(raw.created),
-    department: text(raw.department, 160), position: text(raw.position, 160)
+    department: text(raw.department, 160), position: text(raw.position, 160),
+    labels: requestLabelIds(raw.labels).join(",") || undefined, labelMatch: raw.match === "all" ? "all" as const : undefined
   };
 }
 

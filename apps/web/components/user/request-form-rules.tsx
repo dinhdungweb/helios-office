@@ -12,5 +12,5 @@ export function RequestFormRulesProvider({ rules, children }: { rules: RequestRu
 
 export function useRequestFormRules(type: RuledRequestType) {
   const rules = useContext(RequestFormRulesContext);
-  return { descriptionRequired: rules?.types[type].descriptionRequired ?? false, extensionPunchMode: rules?.extensionPunchMode ?? "default_no" };
+  return { descriptionRequired: rules?.types[type].descriptionRequired ?? false, extensionPunchMode: rules?.extensionPunchMode ?? "default_no", hourlyLeave: rules?.leave?.hourly ?? false };
 }

@@ -48,7 +48,7 @@ export function describeRequestAccess(account: CurrentSessionUser["account"] | u
 export function getRequestList(params: {
   box: RequestBox; status?: string; type?: string; q?: string; page?: number; limit?: number; from?: string; to?: string; includeProgress?: boolean;
   workspace?: "1" | "rows"; year?: number; statusGroup?: "not_approved"; created?: string; department?: string; position?: string;
-  sort?: string; order?: "asc" | "desc";
+  sort?: string; order?: "asc" | "desc"; labels?: string; labelMatch?: "all";
 }) {
   const query = new URLSearchParams({ box: params.box, limit: String(params.limit ?? 30), page: String(params.page ?? 1) });
   if (params.status) query.set("status", params.status);
@@ -58,7 +58,7 @@ export function getRequestList(params: {
   if (params.to) query.set("to", params.to);
   if (params.includeProgress) query.set("progress", "1");
   if (params.year) query.set("year", String(params.year));
-  for (const key of ["workspace", "statusGroup", "created", "department", "position", "sort", "order"] as const) {
+  for (const key of ["workspace", "statusGroup", "created", "department", "position", "sort", "order", "labels", "labelMatch"] as const) {
     if (params[key]) query.set(key, params[key]);
   }
   return requestJson<RequestList>(`/requests?${query}`);

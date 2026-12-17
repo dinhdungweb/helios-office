@@ -4,6 +4,7 @@ import { requestCreationScope, REQUEST_MANAGE_PERMISSIONS } from "./request-crea
 import { RequestAttachmentPolicy } from "./request-attachment.policy";
 import { prepareRequestFormExtras } from "./request-form-fields";
 import { overtimeReviewUsage } from "../attendance-requests/overtime-limits";
+import { readCatalog } from "../attendance-requests/request-catalogs";
 import { assertRequestDescription, assertRequestTiming, assertRequestTypeEnabled, isRuledRequest, readRequestRules } from "../attendance-requests/request-rules";
 import { AuditService } from "../../common/audit/audit.service";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
@@ -63,7 +64,7 @@ function listReason(request: Request) {
   const payload = request.payload as Record<string, unknown> | null;
   const fields: Partial<Record<RequestType, string[]>> = {
     leave: ["leaveTypeName", "reason"], absence: ["kindLabel", "reason"], overtime: ["reason", "kindLabel"],
-    checkin_out: ["reason"], shift_change: ["reason"], resignation: ["reason"], business_trip: ["purpose"]
+    checkin_out: ["reason"], shift_change: ["reason"], resignation: ["reason"], business_trip: ["tripReason", "purpose"]
   };
   const value = fields[request.type as RequestType]?.map((key) => payload?.[key]).find((item) => typeof item === "string" && item.trim());
   return typeof value === "string" ? value.trim().slice(0, 300) : null;
@@ -130,7 +131,7 @@ export class RequestsService {
   }
 
   async creationTargets(user: AuthenticatedUser, q: string) {
-    const scope = await requestCreationScope(this.dataScope, user);
+    const scope = await requestCreationScope(this.prisma, this.dataScope, user);
     if (!scope) return { allowed: false, types: [], employees: [] };
     const rules = await readRequestRules(this.prisma);
     const types = [...ON_BEHALF_TYPES].filter((type) => this.registry.get(type) && !(isRuledRequest(type) && !rules.types[type].enabled));
@@ -152,7 +153,7 @@ export class RequestsService {
 
   async createOnBehalf(user: AuthenticatedUser, dto: CreateOnBehalfDto) {
     const actor = this.actor(user);
-    const scope = await requestCreationScope(this.dataScope, user);
+    const scope = await requestCreationScope(this.prisma, this.dataScope, user);
     if (!scope) throw new ForbiddenException("Bạn chưa có quyền tạo hộ đơn từ.");
     if (!ON_BEHALF_TYPES.has(dto.type) || !this.registry.get(dto.type)) {
       throw new BadRequestException("Loại đơn này không hỗ trợ tạo hộ.");
@@ -189,7 +190,7 @@ export class RequestsService {
 
   async submitOnBehalf(user: AuthenticatedUser, requestIds: string[]) {
     const actor = this.actor(user);
-    const scope = await requestCreationScope(this.dataScope, user);
+    const scope = await requestCreationScope(this.prisma, this.dataScope, user);
     if (!scope) throw new ForbiddenException("Bạn chưa có quyền gửi đơn tạo hộ.");
     const ids = [...new Set(requestIds)].sort();
     const notices: Notice[] = [];
@@ -421,6 +422,8 @@ export class RequestsService {
       filters.push({ OR: [{ code: contains }, { title: contains }, { requester: { fullName: contains } }, { requester: { code: contains } }] });
     }
 
+    if (query.labels) filters.push({ labelIds: query.labelMatch === "all" ? { hasEvery: query.labels } : { hasSome: query.labels } });
+
     const states: Prisma.RequestWhereInput[] = [];
     if (query.status) states.push({ status: query.status });
     if (query.statusGroup === "not_approved") states.push({ status: declinedStatuses });
@@ -465,6 +468,8 @@ export class RequestsService {
       ] as const)) : null
     ]);
 
+    const labels = workspace ? await this.labelsById() : null;
+    const manageScope = workspace ? await this.hrScope(user, REQUEST_MANAGE_PERMISSIONS) : null;
     const result = paginated(
       rows.map((row) => {
         const activeSteps = row.steps.filter((step) => step.status === "active");
@@ -483,6 +488,8 @@ export class RequestsService {
           } : null,
           myStepId: me ? (activeSteps.find((step) => step.assignees.some((item) => item.employeeId === me && item.status === "pending"))?.id ?? null) : null,
           ...(workspace ? {
+            labels: row.labelIds.flatMap((id) => labels!.get(id) ?? []),
+            canLabel: row.status !== "draft" && this.covers(manageScope, row.requester),
             reason: listReason(row),
             dates: listDates(row),
             approvers: [...new Set(row.steps.filter((step) => step.round === row.round &&
@@ -533,11 +540,9 @@ export class RequestsService {
     const attachments = await this.attachments.list(user, request);
     const editable = request.status === "draft" || request.status === "returned";
     const canSubmitOnBehalf = Boolean(
-      me && !isRequester && request.status === "draft" && access.canManage &&
+      me && !isRequester && request.status === "draft" && access.createdIt &&
       ON_BEHALF_TYPES.has(request.type as RequestType) &&
-      await this.prisma.approvalAction.count({
-        where: { requestId: request.id, actorId: me, action: "create" }
-      })
+      this.covers(await requestCreationScope(this.prisma, this.dataScope, user), request.requester)
     );
     const finalDecisionAllowed = consentConfirmed && presentation?.canDecide !== false && canMakeFinalDecision(request, me);
     const overtimeReview = request.type === "overtime" && (myStep || finalDecisionAllowed) ? {
@@ -680,11 +685,13 @@ export class RequestsService {
       ]);
       involved = assigned > 0 || following > 0;
     }
+    // Whoever created it for someone else still sees it, also when everyone may do so (LV-40).
+    const createdIt = Boolean(me && me !== request.requesterId && await this.prisma.approvalAction.count({ where: { requestId: request.id, actorId: me, action: "create" } }));
     const canManage = await this.inScope(user, REQUEST_MANAGE_PERMISSIONS, request.requesterId);
-    const canView = involved || canManage || (request.status !== "draft" && (await this.inScope(user, REQUEST_VIEW_PERMISSIONS, request.requesterId)));
+    const canView = involved || createdIt || canManage || (request.status !== "draft" && (await this.inScope(user, REQUEST_VIEW_PERMISSIONS, request.requesterId)));
     const settings = (request.workflowVersion?.settings ?? {}) as { allowDiscussionAfterApproved?: boolean };
     const discussionClosed = request.status === "approved" && settings.allowDiscussionAfterApproved === false;
-    return { canView, canManage, canComment: canView && Boolean(me) && !discussionClosed && request.status !== "draft" };
+    return { canView, canManage, createdIt, canComment: canView && Boolean(me) && !discussionClosed && request.status !== "draft" };
   }
 
   // The account's scope for these permissions, or null when it holds none of them.
@@ -705,6 +712,37 @@ export class RequestsService {
     if (scope.employeeIds.includes(employeeId)) return true;
     const employee = await this.prisma.employee.findUnique({ where: { id: employeeId }, select: { departmentId: true } });
     return Boolean(employee && scope.departmentIds.includes(employee.departmentId));
+  }
+
+  private covers(scope: ResolvedScope | null, person: { id: string; department: { id: string } }) {
+    return Boolean(scope && (scope.level === "company" || scope.employeeIds.includes(person.id) || scope.departmentIds.includes(person.department.id)));
+  }
+
+  // LV-40: the labels of Cài đặt chung → Cài đặt nhãn. Deleted ones simply stop showing.
+  private async labelsById() {
+    return new Map((await readCatalog(this.prisma, "label")).map(({ id, name, color, active }) => [id, { id, name, color: color!, active }]));
+  }
+
+  async labels(user: AuthenticatedUser) {
+    return {
+      items: [...(await this.labelsById()).values()],
+      canAssign: Boolean(await this.hrScope(user, REQUEST_MANAGE_PERMISSIONS))
+    };
+  }
+
+  async setLabels(user: AuthenticatedUser, id: string, labelIds: string[]) {
+    const actor = this.actor(user);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Request" WHERE "id" = ${id} FOR UPDATE`;
+      const request = await tx.request.findUnique({ where: { id } });
+      if (!request || request.status === "draft" || !(await this.inScope(user, REQUEST_MANAGE_PERMISSIONS, request.requesterId))) throw new NotFoundException("Không tìm thấy đơn.");
+      const known = new Map((await readCatalog(tx, "label")).map((item) => [item.id, item]));
+      const next = [...new Set(labelIds)];
+      if (next.some((item) => !known.has(item) || (!known.get(item)!.active && !request.labelIds.includes(item)))) throw new BadRequestException("Nhãn không tồn tại hoặc đã ngừng sử dụng.");
+      await tx.request.update({ where: { id }, data: { labelIds: next } });
+      await this.writeAudit(tx, "request.labels", request, actor, { before: request.labelIds, labelIds: next });
+    });
+    return { id, labelIds };
   }
 
   private summary(request: Request) {

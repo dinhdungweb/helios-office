@@ -4,6 +4,7 @@ import { RequestTypeRegistry, type ConditionFieldDef, type HandlerContext, type 
 import { AttendanceRecalcService } from "../attendance/attendance-recalc.service";
 import { zonedInstant } from "../attendance/engine/zoned-time";
 import { CheckinOutPayloadDto } from "./attendance-requests.dto";
+import { assertCatalogLimit, catalogChoices, catalogUses, chosenItem, type CatalogItem } from "./request-catalogs";
 import { assertPeriodsOpen, dbDate, parseMinute, parsePayload, recalculateLater, resolveDay, revokeAdjustments, sameTypeRequests, timeZoneOf, todayIn } from "./request-day";
 
 export type CheckinOutPayload = {
@@ -16,7 +17,11 @@ export type CheckinOutPayload = {
   shiftCode: string | null;
   // What the timesheet showed when the request was made, for the approver.
   recorded: { checkIn: string | null; checkOut: string | null; status: string | null };
+  // The name of the reason; the rest is kept from the list as it was then (LV-40).
   reason: string | null;
+  reasonId?: string;
+  reasonCode?: NonNullable<CatalogItem["code"]>;
+  fined?: boolean;
 };
 
 export function checkinOutPayloadOf(request: Pick<Request, "payload">): CheckinOutPayload {
@@ -28,7 +33,8 @@ export function checkinOutPayloadOf(request: Pick<Request, "payload">): CheckinO
     checkOutNextDay: payload.checkOutNextDay ?? false,
     shiftCode: payload.shiftCode ?? null,
     recorded: payload.recorded ?? { checkIn: null, checkOut: null, status: null },
-    reason: payload.reason ?? null
+    reason: payload.reason ?? null,
+    ...(payload.reasonId ? { reasonId: payload.reasonId } : {})
   };
 }
 
@@ -51,7 +57,9 @@ export class CheckinOutRequestHandler implements RequestTypeHandler<CheckinOutPa
     const dto = await parsePayload(CheckinOutPayloadDto, raw, "Thông tin đơn giải trình chưa hợp lệ: cần ngày (YYYY-MM-DD), giờ vào và / hoặc giờ ra (HH:mm) và lý do.");
     const { tx, requesterId } = context;
     if (!dto.checkIn && !dto.checkOut) throw new BadRequestException("Hãy nhập giờ vào, giờ ra hoặc cả hai cần giải trình.");
-    if (!dto.reason.trim()) throw new BadRequestException("Hãy nhập lý do giải trình.");
+    if (!dto.reasonId && !dto.reason?.trim()) throw new BadRequestException("Hãy chọn lý do checkin/out.");
+    const reason = chosenItem(await catalogChoices(tx, "checkin", requesterId), dto.reasonId, dto.reason);
+    if (!reason) throw new BadRequestException("Lý do checkin/out không có trong danh mục hoặc không còn áp dụng. Hãy chọn lại.");
 
     const timeZone = await timeZoneOf(tx);
     if (dto.date > todayIn(timeZone)) throw new BadRequestException("Không giải trình chấm công cho ngày chưa tới.");
@@ -62,6 +70,8 @@ export class CheckinOutRequestHandler implements RequestTypeHandler<CheckinOutPa
     const [other] = await sameTypeRequests(tx, this.type, requesterId, dto.date, dto.date, context.requestId);
     if (other) throw new BadRequestException(`Ngày ${dto.date} đã có đơn giải trình ${other.code}. Sửa đơn đó thay vì tạo đơn mới.`);
     await assertPeriodsOpen(tx, [dto.date], "đơn giải trình");
+
+    await assertCatalogLimit(tx, "checkin", requesterId, reason, dto.date, Number(Boolean(dto.checkIn)) + Number(Boolean(dto.checkOut)), context.requestId);
 
     const stored = await tx.attendanceDay.findUnique({
       where: { employeeId_workDate: { employeeId: requesterId, workDate: dbDate(dto.date) } },
@@ -75,7 +85,10 @@ export class CheckinOutRequestHandler implements RequestTypeHandler<CheckinOutPa
       shiftCode: day.shift?.code ?? null,
       recorded: { checkIn: stored?.checkIn?.toISOString() ?? null, checkOut: stored?.checkOut?.toISOString() ?? null, status: stored?.status ?? null },
       description: dto.description?.trim() || undefined,
-      reason: dto.reason.trim()
+      reason: reason.name,
+      reasonId: reason.id,
+      ...(reason.code ? { reasonCode: reason.code } : {}),
+      fined: reason.fined === true
     };
     const what = dto.checkIn && dto.checkOut ? "giờ vào, giờ ra" : dto.checkIn ? "giờ vào" : "giờ ra";
     return {
@@ -98,6 +111,15 @@ export class CheckinOutRequestHandler implements RequestTypeHandler<CheckinOutPa
 
   affectedDates(request: Request) {
     return [checkinOutPayloadOf(request).date];
+  }
+
+  // Others may have been sent since this one was written.
+  async onSubmitted(request: Request, { tx }: HandlerContext) {
+    const payload = checkinOutPayloadOf(request);
+    if (!payload.reasonId) return;
+    const reason = chosenItem(await catalogChoices(tx, "checkin", request.requesterId), payload.reasonId, undefined);
+    if (!reason) throw new BadRequestException("Lý do checkin/out không còn áp dụng. Hãy sửa đơn và chọn lại.");
+    await assertCatalogLimit(tx, "checkin", request.requesterId, reason, payload.date, catalogUses("checkin", payload, reason.id), request.id);
   }
 
   async onApproved(request: Request, context: HandlerContext) {
