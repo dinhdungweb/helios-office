@@ -17,7 +17,7 @@ import {
   MONTHLY_REPORTS, REPORTS_WITH_BOARD,
   type AttendanceReportCatalog, type AttendanceReportCell, type AttendanceReportColumn, type AttendanceReportData, type AttendanceReportPerson
 } from "@/lib/attendance-report-types";
-import { canExpandReport, checkReportPage, displayBatch, remainingReportRows, reportPeriod, reportGrid, scrollingReports } from "@/lib/attendance-report-display";
+import { canExpandReport, checkReportPage, displayBatch, remainingReportRows, reportPeriod, reportGrid, scrollingReports, punctualityCell, punctualityWidths } from "@/lib/attendance-report-display";
 import css from "./attendance-reports.module.css";
 import { BoardTemplateMenu } from "./board-template-menu";
 
@@ -241,6 +241,7 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
   const [error, setError] = useState("");
   const { ref: filterRef } = useAttendanceToolsMenu();
   const monthly = MONTHLY_REPORTS.has(data.key);
+  const widths = punctualityWidths[data.key];
   const actual = data.key === "overtime-actual";
   const [from, setFrom] = useState(query.from ?? (actual ? data.from : ""));
   const [to, setTo] = useState(query.to ?? (actual ? data.to : ""));
@@ -260,6 +261,9 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
   const go = (next: Record<string, string | number | undefined>) => router.push(reportUrl(next));
   const cellContent = (row: AttendanceReportData["rows"][number], column: AttendanceReportColumn) => {
     const value = row.cells[column.key];
+    if (data.key === "work-time" && column.key === "department" && !value) return "";
+    const special = punctualityCell(data.key, column.key, value);
+    if (special !== undefined) return special === "--" ? <span className={css.muted}>{special}</span> : special;
     if (monthly && column.group && value === 0) return "--";
     const text = cellText(displayReportValue(column.key, value));
     if (!value) return text;
@@ -374,7 +378,7 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
         }));
         if (row.group) line.font = { bold: true, color: { argb: "FFFF0000" } };
       }
-      if (dailyRequest) formatAttendanceSheet(sheet, grouped ? 2 : 1);
+      if (dailyRequest || widths) formatAttendanceSheet(sheet, grouped ? 2 : 1);
       else if (monthly || workTime) formatOvertimeTotals(sheet, grouped ? 2 : 1);
       else sheet.columns.forEach((column, index) => { column.width = index < 3 ? 26 : 16; });
       const buffer = await workbook.xlsx.writeBuffer();
@@ -441,7 +445,10 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
       const el = event.currentTarget;
       if (el.scrollTop > 0 && el.scrollHeight - el.scrollTop - el.clientHeight < 48) void loadMore();
     } : undefined}>
-      {shown.length ? <table className={css.table}>
+      {shown.length ? <table className={css.table} data-punctuality={widths ? "" : undefined}>
+        {widths && <colgroup>{grid.columns.map((column, i) =>
+          <col key={column.key} style={widths[i] ? { width: widths[i] + "%" } : undefined} />
+        )}</colgroup>}
         <thead>
           <tr>{header.top.map((cell, index) => cell.column
             ? <th key={cell.column.key} rowSpan={header.grouped ? 2 : 1} className={cell.column.align ? css[cell.column.align] : undefined}>{cell.label}</th>

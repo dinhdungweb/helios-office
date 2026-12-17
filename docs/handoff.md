@@ -1,3 +1,17 @@
+## 17/12/2026 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39 · Thử chốt 553 và phép 13165
+
+[Biên bản đối chiếu](test-reports/2026-12-17-at32-39-punches.md). Đã khôi phục cả số dư và chốt trên Trial. Thử phân quyền ở QA, trước phát hành mở đủ 33 trang production. Cập nhật máy, chính sách và số dư, ca, bảng ăn và báo cáo. Lưu ý migration cho phép ô ngày tính làm thêm trống, không sửa các giá trị đã lưu. Không tính lại dữ liệu production. Còn thiếu đối soát thiết bị, dữ liệu tháng HR đã chốt và các trường hợp nhóm trực tiếp trên Trial. Không đóng sáu mục.
+
+## 17/12/2026 10h51 · Hậu kiểm AT-32, AT-34, AT-35, AT-37, AT-38, AT-39
+
+[3906d2e](https://github.com/dinhdungweb/helios-office/commit/3906d2e624a4d8c14ccb0e91ee0494c6610f20a6) trên main. Web chuyển từ WLp2xlIwPGxl0jWv0wByn sang mT6JTA7qJrjLREtR1mWQV. Lúc 10h47m58 ghi nhận 502 và worker tạm ngừng, lúc 10h48m24 và 10h50m44 health cùng login 200, DB, Redis, worker hoạt động, API nhân sự không đăng nhập 401, báo cáo riêng 307. Typecheck, audit nghiêm ngặt, 1.996 API, 119 tích hợp, 106 web, 25 kiểm thử triển khai, build mặc định và Webpack đạt. Lint 87 cảnh báo. GitNexus detect-changes 22 tệp so với origin/main trước đẩy.
+
+Chrome HELIOSOFFICIAL kiểm tra [33 URL](test-reports/2026-12-17-at32-39-production33.md) cả trước và sau phát hành. Mỗi lần 33/33 đúng đường dẫn, có nội dung, không lỗi trang hoặc tràn ngang toàn trang. Không ghi nghiệp vụ production. [Đối chiếu dữ liệu và quyền](test-reports/2026-12-17-at32-39-fractional.md).
+
+- AT-32 lọc Đang đồng bộ trên production 0 máy, Đã đồng bộ 3 máy, bỏ lọc về 3. AT-34 có đủ 6 cột lịch sử. AT-35 so cấu hình thật, không thay chính sách. QA hoàn nguyên về 1 ngày, bản sửa cũ 409, chuyển phòng 404.
+- AT-37 bảng ăn 38 cột, tổng tại cột 5, 3 lựa chọn xuất. AT-38 Nhân bản HC mở Tạo mới với mã HC, tên Hành chính, Escape đóng.
+- AT-39 quản trị có 9 nút Người xem, mở rồi đóng. Đối chiếu lại 10/10 kỳ và nhóm thao tác chính. Các cột khớp trực tiếp ở thời gian làm việc, giờ làm phòng ban và tổng giờ làm thêm. Nghỉ phép 23 so với 12, vắng mặt 34 so với 6 do danh mục khác. Trial trống ở đi muộn, về sớm và tổng hợp. Production trống ở đơn làm thêm và làm thêm thực tế. Không xác nhận từng ô cho các trang đó. Helios QA cấp riêng một báo cáo theo phòng, XLSX đúng một người và 10 cột. Thu hồi sau chuyển phòng 403. Chưa đóng sáu mục.
+
 ## 17/12/2026 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39 · Quyền phòng và kết quả phép lẻ
 
 [Biên bản Trial và Helios QA](test-reports/2026-12-17-at32-39-fractional.md). Chrome kiểm tra 33 trang production trước sửa. Trial QA 13155 đã về nhóm cũ và khóa, dự tính 0. Đã dọn ba bản ghi thử và đưa số dư về 1 ngày. Bổ sung trạng thái đồng bộ máy, lịch sử phép sửa trực tiếp theo chu kỳ, giữ mã khi nhân bản ca, popup xác nhận và giới hạn người xem báo cáo. Đối chiếu lại công chuẩn 2 ở mẫu công ăn 552. Chưa kiểm tra máy thật, tháng HR chốt và đủ các nhánh phân quyền theo nhóm trên Trial.

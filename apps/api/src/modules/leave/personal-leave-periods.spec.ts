@@ -222,6 +222,21 @@ describe("AT-34 AT-35 individual leave", () => {
     expect(entry.expires).toBeNull();
   });
 
+  it("AT-35 sets the policy expiry on grants only (Trial 13165)", () => {
+    const config = {
+      policies: [{ ...defaultLeavePolicy("qa", "2023-12"), cycleMonth: 7,
+        cycleEndMonth: 6, cycleEndYear: "next", carryExpiry: "cycle:1" }],
+      monthlyStartDay: 1,
+    } as LeavePolicyConfiguration;
+    const rows = ["seniority", "carryover", "used", "advance"].map(category => ({
+      date: "2026-12-17", amount: 0.25, category, field: "adjusted",
+      kind: "manual", note: "QA", expires: null,
+    }));
+    const person = {id:"qa", departmentIds:[]} as unknown as PolicyPerson;
+    expect(personalLeaveHistory(rows, [], "2026-12-17", config, person).map(r => r.expires))
+      .toEqual(["2027-07-31", "2027-07-31", null, null]);
+  });
+
   it("checks the employee scope before reading any employee or ledger", async () => {
     const findUnique = jest.fn();
     const service = new LeaveReportService(

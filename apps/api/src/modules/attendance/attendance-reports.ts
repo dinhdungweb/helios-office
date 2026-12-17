@@ -229,11 +229,13 @@ const TIME_COLUMNS: ReportColumn[] = [
   { key: "scheduled", label: "Giờ làm việc theo phân ca", align: "center" },
   { key: "productivity", label: "Năng suất lao động", align: "center" }
 ];
-function timeCells(totals: TimeTotals): Record<string, ReportCell> {
+function timeCells(totals: TimeTotals, fromTemplate = false): Record<string, ReportCell> {
+  const workHours = (minutes: number) => fromTemplate && minutes
+    ? Math.round(minutes / 60 * 10000) / 10000 : hours(minutes);
   const total = totals.reported;
   return {
-    worked: hours(totals.worked), overtime: hours(totals.overtime), converted:totals.converted===null?null:hours(totals.converted), late: totals.late || null, early: totals.early || null,
-    total: hours(total), scheduled: hours(totals.scheduled),
+    worked: workHours(totals.worked), overtime: hours(totals.overtime), converted:totals.converted===null?null:hours(totals.converted), late: totals.late || null, early: totals.early || null,
+    total: workHours(total), scheduled: hours(totals.scheduled),
     productivity: totals.scheduled && total ? `${Math.round((total / totals.scheduled) * 1000) / 10}%` : null
   };
 }
@@ -241,9 +243,17 @@ function timeCells(totals: TimeTotals): Record<string, ReportCell> {
 // Working time per person over the range (every person in scope, "--" when nothing was recorded).
 export function workTimeReport(people: ReportPerson[], days: DaySource[]) {
   const totals = new Map(people.map((person) => [person.id, emptyTotals()]));
-  for (const day of days) { const entry = totals.get(day.employeeId); if (entry) addDay(entry, day); }
+  const templatePeople = new Set<string>();
+  for (const day of days) {
+    const entry = totals.get(day.employeeId);
+    if (!entry) continue;
+    if (day.reportedMinutes != null) templatePeople.add(day.employeeId);
+    // Trial 553 does not use the duration of a worked shift as planned
+    // hours in the template report. Preserve independent schedule data.
+    addDay(entry, day.reportedMinutes != null ? { ...day, scheduledMinutes: 0 } : day);
+  }
   const columns: ReportColumn[] = [PERSON_COLUMNS[1], PERSON_COLUMNS[2], ...TIME_COLUMNS];
-  const rows: ReportRow[] = people.map((person) => ({ id: person.id, employeeId: person.id, departmentId: person.department?.id, cells: { fullName: person.fullName, department: person.department?.name ?? null, ...timeCells(totals.get(person.id)!) } }));
+  const rows: ReportRow[] = people.map((person) => ({ id: person.id, employeeId: person.id, departmentId: person.department?.id, cells: { fullName: person.fullName, department: person.department?.name ?? null, ...timeCells(totals.get(person.id)!, templatePeople.has(person.id)) } }));
   return { columns, rows };
 }
 

@@ -3,6 +3,22 @@ import type { AttendanceReportColumn, AttendanceReportRow, AttendanceReportData 
 export const scrollingReports = new Set(["work-time", "department-hours", "overtime-total"]);
 export const displayBatch = 20;
 
+// Column proportions from the three single-header reports in Trial 553.
+// Leave the final column flexible and let long personnel codes widen the grid.
+export const punctualityWidths: Partial<Record<string, readonly number[]>> = {
+  late: [8.37, 17.08, 9.04, 5.7, 9.42, 9.99, 8.85, 8.56, 12.74],
+  early: [8.37, 17.25, 9.13, 5.75, 9.52, 10.09, 8.94, 8.65, 12.4],
+  summary: [8.37, 16.1, 8.52, 5.37, 10.47, 11.3, 10.04, 10.86, 9.72],
+};
+
+export function punctualityCell(report: string, key: string, value: AttendanceReportRow["cells"][string]) {
+  if (!punctualityWidths[report]) return undefined;
+  if (["department", "position"].includes(key) && !value) return "";
+  if (report === "summary" && (key === "lateFine" || key === "earlyFine") && value === 0)
+    return "--";
+  return undefined;
+}
+
 // Trial offers bulk expansion on small reports but only scrolling on large
 // results. This UI budget never limits server paging or Excel downloads.
 export function canExpandReport(total: number) {

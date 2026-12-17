@@ -122,6 +122,14 @@ describe("attendance reports (AT-39)", () => {
     expect(summaryReport(people, days).rows.map((row) => [row.cells.code, row.cells.lateCount, row.cells.earlyCount])).toEqual([["NV01", 1, null], ["NV02", null, 1]]);
   });
 
+  it("AT-39 Trial 553 retains four decimal hours and leaves unsupported planned totals blank", () => {
+    const recorded = day({ workedMinutes: 250, reportedMinutes: 250, lateMinutes: 9, earlyMinutes: 11 });
+    const report = workTimeReport(people, [recorded]);
+    expect(report.rows.find(r => r.employeeId === "a")?.cells).toMatchObject({
+      worked: 4.1667, total: 4.1667, late: 9, early: 11, scheduled: null, productivity: null,
+    });
+  });
+
   it("totals working time per person and per department with productivity", () => {
     const days = [day({ overtimeMinutes: 60 }), day({ date: "2026-12-02", workedMinutes: 480 }), day({ employeeId: "c", workedMinutes: 240, scheduledMinutes: 480 })];
     const person = workTimeReport(people, days).rows;

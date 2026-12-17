@@ -280,7 +280,7 @@ export class CreateShiftDto {
   @Type(() => ShiftOvertimeSegmentDto)
   overtimeSegments?: ShiftOvertimeSegmentDto[];
 
-  @ApiPropertyOptional() @IsOptional() @IsBoolean() overtimeOnShiftDate?: boolean;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() overtimeOnShiftDate?: boolean | null;
 }
 
 export class UpdateShiftDto extends PartialType(CreateShiftDto) {}

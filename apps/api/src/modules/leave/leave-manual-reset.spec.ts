@@ -35,6 +35,26 @@ function movements(rows: typeof trial): Movement[] {
   ];
 }
 describe("AT-34 Trial monthly and annual manual entries", () => {
+  it("AT-35 replaces only outstanding policy seniority, reversibly (Trial 13165)", () => {
+    const policy: Movement[] = [
+      { date: "2026-01-01", category: "seniority", field: "entitled", amount: 1 },
+      { date: "2026-07-01", category: "seniority", field: "expired", amount: 1 },
+      { date: "2026-07-01", category: "seniority", field: "entitled", amount: 1 },
+    ];
+    const replacement = item(17, "seniority", 0.25);
+    const reset = manualCorrections([replacement], [], policy);
+    expect(reset).toEqual([{ ...replacement, field: "expired", amount: 1 }]);
+    expect(leavePeriod([...policy, ...movements([replacement]), ...reset], 2026).seniority)
+      .toEqual({ total: 2.25, used: 0, expired: 2, closing: 0.25 });
+    expect(manualCorrections([replacement], reset, policy)).toEqual([]);
+    expect(manualCorrections([item(17, "carryover", 0.75)], reset, policy))
+      .toEqual([{ ...reset[0], amount: -1 }]);
+    expect(manualCorrections([item(17, "seniority", -0.25)], [], policy)).toEqual([]);
+    expect(manualCorrections([replacement], [], [
+      ...policy, { date: "2026-12-16", field: "used", amount: 0.75 },
+    ])).toEqual([{ ...reset[0], amount: 0.25 }]);
+  });
+
   it("expires only unused days and subtracts actual request usage only once", () => {
     expect(leavePeriod(movements([a, u, b]), 2026).annual).toEqual({
       total: 3.5,

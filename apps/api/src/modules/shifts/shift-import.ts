@@ -151,7 +151,7 @@ export function parseShiftLine(fields:number[], cells:string[], refs:ShiftImport
     applyDepartmentIds:filters.filter(v=>v.startsWith("@department:")).map(v=>v.split(":")[1]),
     applyJobTitleIds:filters.filter(v=>v.startsWith("@jobTitle:")).map(v=>v.split(":")[1]),
     applyPositionIds:filters.filter(v=>v.startsWith("@position:")).map(v=>v.split(":")[1]),
-    description:cell(25)||null,overtimeOnShiftDate:flag(29),locationIds:[...named(30,refs.locations.filter(l=>l.type==="gps")),...named(31,refs.locations.filter(l=>l.type==="wifi"))],
+    description:cell(25)||null,overtimeOnShiftDate:cell(29) ? flag(29) : null,locationIds:[...named(30,refs.locations.filter(l=>l.type==="gps")),...named(31,refs.locations.filter(l=>l.type==="wifi"))],
     automationTargets,timeChangeLeave:flag(33),flexAfterLeave:flag(34),...(overtimeSegments.length?{overtimeSegments}:{})
   });
   const problems=validateSync(dto);

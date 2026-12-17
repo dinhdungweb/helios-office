@@ -46,7 +46,10 @@ export function personalLeaveHistory(
   );
   if (config && person) {
     for (const row of rows) {
-      if (row.kind !== "manual" || row.category !== "annual") continue;
+      if (
+        row.kind !== "manual" ||
+        !["annual", "seniority", "carryover"].includes(row.category ?? "")
+      ) continue;
       const rule = policyFor(config, person, policyMonth(config, row.date));
       if (!rule) continue;
       const cycle = cycleStart(rule, row.date, config);

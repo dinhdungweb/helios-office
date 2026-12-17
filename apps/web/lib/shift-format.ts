@@ -54,7 +54,7 @@ export type ShiftRecord = {
   midShiftCheckoutWindowMinutes?: number | null;
   midShiftCheckinWindowMinutes?: number | null;
   overtimeSegments?: ShiftOvertimeSegment[];
-  overtimeOnShiftDate?: boolean;
+  overtimeOnShiftDate?: boolean | null;
   status: "active" | "archived";
   usage: { departmentDefaults: number; companyDefault: boolean; assignments: number };
 };

@@ -5,7 +5,18 @@ import { formatOvertimeTotals } from "./attendance-sheet-format.ts";
 import assert from "node:assert/strict";
 import { automaticDateCriteria, mealColumnWidths, mealPreview, automaticScheduleRows, mealBoardCell, mealReportValue, mealCalendarCells, addMealExportPage } from "./attendance-subreports.ts";
 import { mainShiftHours, overtimeUnits, shiftHours } from "./shift-duration.ts";
-import { canExpandReport, checkReportPage, reportGrid, reportPeriod, remainingReportRows } from "./attendance-report-display.ts";
+import { punctualityCell, punctualityWidths, canExpandReport, checkReportPage, reportGrid, reportPeriod, remainingReportRows } from "./attendance-report-display.ts";
+test("AT-39 Trial 553 displays zero fines differently in the summary and daily reports", () => {
+  for (const key of ["late", "early", "summary"]) {
+    assert.equal(punctualityWidths[key].length, 9);
+    assert.equal(punctualityCell(key, "department", null), "");
+    assert.equal(punctualityCell(key, "position", ""), "");
+    assert.equal(punctualityCell(key, "fine", 0), undefined);
+    assert.equal(punctualityCell(key, "lateFine", 0), key === "summary" ? "--" : undefined);
+    assert.equal(punctualityCell(key, "earlyFine", 2500), undefined);
+  }
+  assert.equal(punctualityCell("leave", "department", null), undefined);
+});
 test("AT-38 automatic date links retain other conditions in each branch and use date equality", () => {
   const day = "2026-12-31", cond = {field:"startDate",op:"eq",value:day};
   const keep = {field:"endDate",op:"after",value:"2026-12-01"};

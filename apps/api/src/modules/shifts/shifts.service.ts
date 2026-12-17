@@ -316,7 +316,7 @@ export class ShiftsService {
       midShiftCheckoutWindowMinutes: dto.midShiftCheckoutWindowMinutes ?? null,
       midShiftCheckinWindowMinutes: dto.midShiftCheckinWindowMinutes ?? null,
       overtimeSegments: overtimeSegments.length ? overtimeSegments : Prisma.DbNull,
-      overtimeOnShiftDate: dto.overtimeOnShiftDate ?? false,
+      overtimeOnShiftDate: dto.overtimeOnShiftDate ?? null,
       lateGraceMinutes: dto.lateGraceMinutes ?? null,
       earlyGraceMinutes: dto.earlyGraceMinutes ?? null,
       lateCountMode: dto.lateCountMode ?? null,

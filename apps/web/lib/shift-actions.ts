@@ -142,7 +142,8 @@ export async function saveShiftAction(_state: ShiftActionResult | null, formData
       punchWindowBeforeMinutes: optionalTime(formData, "punchBefore", "Check in trước"),
       punchWindowAfterMinutes: optionalTime(formData, "punchAfter", "Check out sau"),
       overtimeSegments: type === "fixed" ? readOvertimeSegments(text(formData, "overtimeSegments")) : [],
-      overtimeOnShiftDate: formData.get("overtimeOnShiftDate") === "on",
+      overtimeOnShiftDate: formData.get("overtimeOnShiftDate") === "on"
+        ? true : formData.has("overtimeDateSpecified") ? false : null,
       lateGraceMinutes: optionalInt(formData, "lateGraceMinutes"),
       earlyGraceMinutes: optionalInt(formData, "earlyGraceMinutes"),
       lateCountMode: optionalChoice(formData, "lateCountMode"),

@@ -398,6 +398,10 @@ describe("calculateDay — fixed overtime windows of the shift (AT-30 Ca làm th
     const punches = [at(DAY, "08:00"), at(addDays(DAY, 1), "01:00")];
     const split = calculateDay({ workDate: DAY, shift: LATE_OT, holiday: null, punches, policy: POLICY })!;
     expect(split).toMatchObject({ overtimeMinutes: 0, compensatoryMinutes: 120, carryCompensatoryMinutes: 60 });
+    for (const overtimeOnShiftDate of [null, false]) {
+      expect(calculateDay({ workDate: DAY, shift: { ...LATE_OT, overtimeOnShiftDate },
+        holiday: null, punches, policy: POLICY })).toEqual(split);
+    }
     const whole = calculateDay({ workDate: DAY, shift: { ...LATE_OT, overtimeOnShiftDate: true }, holiday: null, punches, policy: POLICY })!;
     expect(whole).toMatchObject({ compensatoryMinutes: 180 });
     expect(whole.carryCompensatoryMinutes).toBeUndefined();

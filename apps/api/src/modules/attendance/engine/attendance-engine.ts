@@ -34,7 +34,7 @@ export type EngineShift = {
   // AT-30 "Ca làm thêm": fixed overtime windows, minutes from midnight of the shift's start date.
   overtime?: Array<{ start: number; end: number; mode: "work" | "leave" }> | null;
   // Off: overtime minutes after midnight count on the next date (handed over in carry*).
-  overtimeOnShiftDate?: boolean;
+  overtimeOnShiftDate?: boolean | null;
 };
 
 // AT-30 1Office "Cài đặt giữa ca".

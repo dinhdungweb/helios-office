@@ -318,6 +318,7 @@ function ShiftDialog({
             <div className={styles.caption} title="Tính công cộng vào giờ làm thêm, Nghỉ bù cộng vào quỹ nghỉ bù">Ca làm thêm</div>
             <input name="overtimeSegments" type="hidden" value={JSON.stringify(overtime)}/>
             <OvertimeTable rows={overtime} onChange={setOvertime}/>
+            {shift?.overtimeOnShiftDate != null && <input type="hidden" name="overtimeDateSpecified" value="1" />}
             <label className={styles.overtimeDate}><input defaultChecked={shift?.overtimeOnShiftDate ?? false} name="overtimeOnShiftDate" type="checkbox"/>Tính giờ ca làm thêm theo ngày của ca chính</label>
           </>}
         </details>
@@ -492,7 +493,7 @@ function shiftCells(shift: ShiftRecord, data: Catalog) {
     yesNo(shift.endMinute<=shift.startMinute),yesNo(shift.midShiftLateEarly),between[shift.midShiftOvertimeMode ?? "reject"],
     yesNo(shift.midShiftPunchRequired),duration(shift.midShiftCheckinWindowMinutes),duration(shift.midShiftCheckoutWindowMinutes),
     yesNo(shift.autoOnHoliday),yesNo(shift.autoAttendance),yesNo(Boolean(shift.autoCheckoutPositionIds?.length || shift.autoCheckoutLevelIds?.length)),
-    shift.autoDetect ? detected.join(", ") || "Tất cả" : "--",yesNo(Boolean(shift.segments?.length)),yesNo(shift.overtimeOnShiftDate),
+    shift.autoDetect ? detected.join(", ") || "Tất cả" : "--",yesNo(Boolean(shift.segments?.length)),shift.overtimeOnShiftDate == null ? "--" : yesNo(shift.overtimeOnShiftDate),
     places("gps"),places("wifi"),group.join(", "),yesNo(shift.timeChangeLeave),yesNo(shift.flexAfterLeave),
   ];
   const tips = new Map<number,string>([
@@ -532,9 +533,6 @@ export async function exportShiftRows(data: Catalog) {
         ") | Qua ngày: "+yesNo(p.endMinute < p.startMinute)+" | Loại: "+(p.mode==="leave"?"Nghỉ bù":"Tính công")+
         " | Tổng giờ: "+shiftHours(minutes, 5)+" | Số công: "+units;
     }).join("\n");
-    if (overtime && !shift.overtimeOnShiftDate) {
-      cells[25] = null;
-    }
     const targets = shiftScopes(data).filter(item=>shift.automationTargets?.includes(item.value))
       .map(item=>item.label.split(" · ")[0]).join("; ");
     cells[28] = targets || null;

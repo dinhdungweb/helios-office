@@ -4,6 +4,12 @@ import {templateCalendarValues,templateSourceDay,templateMonthValues} from "./at
 const shift={id:"s",code:"HC",name:"Hành chính",type:"fixed",startMinute:480,endMinute:1020,breakStartMinute:720,breakEndMinute:780,workUnits:1,segments:null,midShiftPunchRequired:false} as unknown as Shift;
 const base={shiftId:"s",workedMinutes:480,workUnits:1,paidLeaveUnits:0,lateMinutes:0,earlyMinutes:0,status:"on_time",overtimeMinutes:0,flags:[],policySnapshot:null,nightMinutes:0,checkIn:new Date("2026-12-01T01:00:00Z"),checkOut:new Date("2026-12-01T10:00:00Z")};
 const calendar=templateCalendarValues("2026-12-01",undefined,[1,2,3,4,5]);
+it("AT-38/39 Trial 553 exports 150 unpaid minutes independently of 250 worked", () => {
+  const part = {...base, workedMinutes:250, workUnits:0.5208, unpaidAbsenceMinutes:150};
+  const data = templateSourceDay({...part, policySnapshot:{shiftParts:[part]}}, "2026-12-10",
+    new Map([["s", shift]]), [], calendar, "Asia/Ho_Chi_Minh");
+  expect(data.policySnapshot.shiftParts[0].templateValues.OFF_TIME).toBe(2.5);
+});
 describe("AT-27 MONTH YEAR_JOIN parity with controlled Trial periods",()=>{
  const employee={id:"qa",code:"QA",fullName:"QA",department:{id:"d",name:"QA"},position:null,jobTitle:null,startDate:new Date("2026-01-01"),endDate:null};
  it("uses completed months at the period end for current and future periods",()=>{

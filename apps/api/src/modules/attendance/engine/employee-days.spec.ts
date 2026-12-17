@@ -611,6 +611,17 @@ describe("AT-38 Trial 553, employee schedule and approved absences", () => {
     ]]])
   };
   const automaticAttendanceDates = new Set([date]);
+  it("AT-38 Trial 553 separates the physical pair from the unpaid absence duration", () => {
+    const punches = [vn(date, "08:09"), vn(date, "16:49")];
+    const day = run({ ...fixture, punches })[0];
+    expect(day.result).toMatchObject({ workedMinutes: 250, lateMinutes: 9, earlyMinutes: 11 });
+    expect(day.shiftParts?.[0].unpaidAbsenceMinutes).toBe(150);
+    const windows = fixture.absences.get(date)!;
+    expect(windows[1].counted).toBe(true);
+    const distinct = [windows[0], windows[1], windows[3]];
+    const separate = run({ ...fixture, punches, absences: new Map([[date, distinct]]) })[0];
+    expect(separate.result?.workedMinutes).toBe(340);
+  });
   it("AT-38 Trial 585 counts two consecutive automatic shifts once each without physical punches", () => {
     const morning = shift("first", 420, 720);
     const afternoon = shift("second", 720, 1020);

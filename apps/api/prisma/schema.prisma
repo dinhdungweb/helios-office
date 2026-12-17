@@ -614,7 +614,7 @@ model Shift {
   // request (mode work) or credited as compensatory leave (mode leave).
   overtimeSegments              Json?
   // "Tính giờ ca làm thêm theo ngày của ca chính": off = minutes after midnight count on the next date.
-  overtimeOnShiftDate           Boolean  @default(false)
+  overtimeOnShiftDate           Boolean? @default(false)
   // Flexible shifts: minutes to work inside the window. Fixed shifts: derived (length − break).
   requiredMinutes          Int?
   workUnits                Decimal            @default(1) @db.Decimal(4, 2)

@@ -10,6 +10,12 @@ const refs = {
 };
 const user = {account:{id:"owner", employeeId:"employee"}} as Parameters<ShiftsService["importBatches"]>[0];
 describe("AT-38 import and history", () => {
+  it.each([["", null], ["--", null], ["Không", false], ["Có", true]] as const)(
+    "preserves the main shift date choice %s from column AD", (raw, expected) => {
+      const result = parseShiftLine([...fields, 29], [...cells, raw], refs);
+      expect(result.dto.overtimeOnShiftDate).toBe(expected);
+    },
+  );
   it.each([
     ["A", "06:15", "11:45", "5.5", "0.6875", "Không", "12:00-13:15", "1.25", "0.15625"],
     ["B", "21:45", "05:10", "7.42", "1", "Có", "20:15-21:20", "1.08333", "0.135"],

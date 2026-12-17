@@ -83,6 +83,17 @@
 .panel td { font-size: 14px; line-height: 21px; }
 .table :is(th, td) { border-right: 1px solid var(--line); }
 .table tr > :last-child { border-right: 0; }
+.table[data-punctuality] thead { z-index: 3; }
+.table[data-punctuality] :is(th, td):first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--color-surface-muted);
+}
+.table[data-punctuality] tbody tr:hover td:first-child { background: var(--color-surface-strong); }
+.table[data-punctuality] td:first-child,
+.table[data-punctuality] :is(th, td):nth-child(n+5) { text-align: center !important; }
+.table[data-punctuality] .muted { color: var(--color-text-secondary); }
 .panel tbody tr:hover, .catalog [aria-selected=true] { background: var(--color-surface-strong); }
 .panel[data-report="overtime-total"] .table { letter-spacing: normal; }
 .panel[data-report="overtime-total"] thead tr:nth-child(2) th { white-space: pre; height: 89px; }

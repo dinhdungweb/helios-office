@@ -2,7 +2,7 @@ import type { PlanDay } from "../../shifts/assignment-plan";
 import type { AttendancePolicy, HolidayType, Shift } from "@prisma/client";
 import { overtimeSpans, readOvertimeSegments, readSegments, requiredMinutesFor, resolveShiftRules, segmentSpans } from "../../shifts/shift-rules";
 import { datesBetween, resolveDayShift } from "../../shifts/shift-resolver";
-import { assignPunches, calculateDay, emptyOvertimeByKind, OVERTIME_KINDS, scheduleFor, splitOvertime, type DayAbsence, type DayLeave, type DayResult, type EnginePolicy, type EngineShift, type ManualOverride, type WorkRegimeAllowance } from "./attendance-engine";
+import { assignPunches, subtractIntervals, calculateDay, emptyOvertimeByKind, OVERTIME_KINDS, scheduleFor, splitOvertime, type DayAbsence, type DayLeave, type DayResult, type EnginePolicy, type EngineShift, type ManualOverride, type WorkRegimeAllowance } from "./attendance-engine";
 import { addDays, localDate, zonedInstant } from "./zoned-time";
 import {templateWorkedCalendarHours} from "../attendance-template-work-hours";
 
@@ -76,7 +76,7 @@ export type CalcShift = Pick<
   midShiftCheckoutWindowMinutes?: number | null;
   midShiftCheckinWindowMinutes?: number | null;
   overtimeSegments?: unknown;
-  overtimeOnShiftDate?: boolean;
+  overtimeOnShiftDate?: boolean | null;
 };
 
 export type EmployeeDaysInput = {
@@ -118,7 +118,7 @@ export type EmployeeDaysInput = {
 };
 
 export type TemplateShiftSource={mode:CalcPolicy["overnightSplit"];original:Pick<DayResult,"workedMinutes"|"workUnits"|"nightMinutes"|"missionCredits">};
-export type EmployeeDay = { workDate: string; result: DayResult | null; shiftCode: string | null; holidayType: HolidayType | null; punchCount: number; policy: EnginePolicy | null; shiftParts?: Array<{shiftId:string;workedMinutes:number;workUnits:number;paidLeaveUnits:number;lateMinutes:number;earlyMinutes:number;status:string;outsideMinutes?:number;regimeMinutes?:number;breakWorkedMinutes?:number;nightMinutes?:number;checkIn?:string|null;checkOut?:string|null;scheduledStart?:string|null;scheduledEnd?:string|null;flags?:string[];templateWorkSpans?:DayResult["templateWorkSpans"];templateShiftSource?:TemplateShiftSource|null;templateShiftCarry?:DayResult["templateShiftCarry"];missionCredits?:import("./attendance-engine").MissionCredit[]|null}> };
+export type EmployeeDay = { workDate: string; result: DayResult | null; shiftCode: string | null; holidayType: HolidayType | null; punchCount: number; policy: EnginePolicy | null; shiftParts?: Array<{shiftId:string;unpaidAbsenceMinutes?:number;workedMinutes:number;workUnits:number;paidLeaveUnits:number;lateMinutes:number;earlyMinutes:number;status:string;outsideMinutes?:number;regimeMinutes?:number;breakWorkedMinutes?:number;nightMinutes?:number;checkIn?:string|null;checkOut?:string|null;scheduledStart?:string|null;scheduledEnd?:string|null;flags?:string[];templateWorkSpans?:DayResult["templateWorkSpans"];templateShiftSource?:TemplateShiftSource|null;templateShiftCarry?:DayResult["templateShiftCarry"];missionCredits?:import("./attendance-engine").MissionCredit[]|null}> };
 
 export function enginePolicyFor(policy: CalcPolicy, shift: CalcShift | null): EnginePolicy {
   return {
@@ -226,6 +226,27 @@ function inAutomationScope(shift: CalcShift, person: EmployeeDaysInput) {
     (person.positionId && id === "@position:"+person.positionId) ||
     (person.jobTitleId && id === "@jobTitle:"+person.jobTitleId) ||
     (person.jobLevelId && id === "@level:"+person.jobLevelId));
+}
+
+// Trial 553: a continuous absence with a punch-required paid interval
+// between two unpaid intervals is not interrupted by the shift's outer pair.
+// Keep the approved paid classification intact for MEETINGS and OFF_TIME.
+function attendanceWindows(windows: DayAbsence[], punches: Date[]) {
+  if (windows.length < 3 || punches.length !== 2) return windows;
+  const unpaid = windows.filter(w => !w.counted);
+  return windows.map(w => {
+    if (!w.counted || !w.requiresPunches || w.start <= punches[0] || w.end >= punches[1]) return w;
+    const enclosed = unpaid.some(u => +u.end === +w.start) && unpaid.some(u => +u.start === +w.end);
+    return enclosed ? { ...w, counted: false } : w;
+  });
+}
+
+function unpaidWindowMinutes(windows: DayAbsence[], schedule: ReturnType<typeof scheduleFor>) {
+  const intervals = windows.filter(w => !w.counted).map(w => ({
+    start: Math.max(+w.start, schedule.start), end: Math.min(+w.end, schedule.end),
+  }));
+  const spans = subtractIntervals(intervals, schedule.breakInterval ? [schedule.breakInterval] : []);
+  return spans.reduce((sum, span) => sum + (span.end - span.start) / 60000, 0);
 }
 
 export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
@@ -356,6 +377,12 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
       const schedule = scheduleFor(day.date, effective!, day.enginePolicy);
       return { start: trip.start ?? new Date(schedule.start), end: trip.end ?? new Date(schedule.end), counted: true, sourceKind:"mission" as const, ...(trip.sourceRequestId ? {sourceRequestId:trip.sourceRequestId} : {}), ...(trip.requiresPunches ? {requiresPunches:true} : {}) };
     });
+    const approved = input.absences?.get(day.date) ?? [];
+    const windows = automaticAttendance || autoCheckout || day.multiple || explained.length ||
+      tripWindows.length || leave || input.manual.has(day.date) || !effective || effective.parts?.length
+      ? approved : attendanceWindows(approved, rawRecorded);
+    const unpaidAbsenceMinutes = approved.length && effective && !effective.parts?.length
+      ? unpaidWindowMinutes(approved, scheduleFor(day.date, effective, day.enginePolicy)) : undefined;
     const input_ = {
       workDate: day.date,
       shift: effective,
@@ -365,7 +392,7 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
       employment: input.employment,
       manual: day.multiple && input.manual.has(day.date) ? { ...input.manual.get(day.date), workUnits: undefined, status: undefined, overtimeMinutes: undefined, workedMinutes: undefined, lateMinutes: undefined, earlyMinutes: undefined } : input.manual.get(day.date) ?? null,
       leave: leave ? { ...leave, paidUnits: leave.paidUnits * day.fraction, unpaidUnits: leave.unpaidUnits * day.fraction } : null,
-      absences: [...(input.absences?.get(day.date) ?? []), ...tripWindows],
+      absences: [...windows, ...tripWindows],
       workRegime: input.workRegimes?.get(day.date),
       overtimeMinutes: day.first ? input.overtime?.get(day.date) ?? 0 : 0,
       overtimeWindows: day.first ? input.overtimeWindows?.get(day.date) ?? [] : [],
@@ -382,7 +409,7 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
     const outsideMinutes = policy.outsidePunchGaps && day.shift && !automaticAttendance
       ? outsidePunchMinutes(rawRecorded, input.punchDirections, scheduleFor(day.date, effective!, day.enginePolicy))
       : 0;
-    return { ...day, input: input_, punches, actualPunchCount, result, outsideMinutes };
+    return { ...day, input: input_, punches, actualPunchCount, result, outsideMinutes, unpaidAbsenceMinutes };
   });
 
   // AT-30: shift overtime past midnight counts on the next date (first shift of that date).
@@ -450,7 +477,7 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
       if (manual.earlyMinutes != null) result.earlyMinutes = manual.earlyMinutes;
       if (!result.flags.includes("manual")) result.flags.push("manual");
     }
-    return { workDate: date, result, shiftCode: parts.map(part => part.shift?.code).filter(Boolean).join(" + ") || null, holidayType: first.holiday?.type ?? null, punchCount: new Set(parts.flatMap(part => [...part.actualPunchCount])).size, policy: result ? first.enginePolicy : null, shiftParts: parts.flatMap(part => part.shift && part.result ? [{shiftId:part.shift.id,workedMinutes:part.result.workedMinutes,workUnits:part.result.workUnits,paidLeaveUnits:part.result.paidLeaveUnits,lateMinutes:part.result.lateMinutes,earlyMinutes:part.result.earlyMinutes,status:part.result.status,outsideMinutes:part.outsideMinutes,...(part.result.breakWorkedMinutes!=null?{breakWorkedMinutes:part.result.breakWorkedMinutes}:{}),...(part.result.regimeMinutes?{regimeMinutes:part.result.regimeMinutes}:{}),nightMinutes:part.result.nightMinutes,checkIn:part.result.checkIn?.toISOString()??null,checkOut:part.result.checkOut?.toISOString()??null,scheduledStart:part.result.scheduledStart?.toISOString()??null,scheduledEnd:part.result.scheduledEnd?.toISOString()??null,flags:[...part.result.flags],templateWorkSpans:part.result.templateWorkSpans??null,templateShiftSource:templateShiftSources.get(part.key)??null,templateShiftCarry:part.result.templateShiftCarry??null,missionCredits:part.result.missionCredits===undefined?[]:part.result.missionCredits}] : []) };
+    return { workDate: date, result, shiftCode: parts.map(part => part.shift?.code).filter(Boolean).join(" + ") || null, holidayType: first.holiday?.type ?? null, punchCount: new Set(parts.flatMap(part => [...part.actualPunchCount])).size, policy: result ? first.enginePolicy : null, shiftParts: parts.flatMap(part => part.shift && part.result ? [{shiftId:part.shift.id,...(part.unpaidAbsenceMinutes != null ? {unpaidAbsenceMinutes:part.unpaidAbsenceMinutes} : {}),workedMinutes:part.result.workedMinutes,workUnits:part.result.workUnits,paidLeaveUnits:part.result.paidLeaveUnits,lateMinutes:part.result.lateMinutes,earlyMinutes:part.result.earlyMinutes,status:part.result.status,outsideMinutes:part.outsideMinutes,...(part.result.breakWorkedMinutes!=null?{breakWorkedMinutes:part.result.breakWorkedMinutes}:{}),...(part.result.regimeMinutes?{regimeMinutes:part.result.regimeMinutes}:{}),nightMinutes:part.result.nightMinutes,checkIn:part.result.checkIn?.toISOString()??null,checkOut:part.result.checkOut?.toISOString()??null,scheduledStart:part.result.scheduledStart?.toISOString()??null,scheduledEnd:part.result.scheduledEnd?.toISOString()??null,flags:[...part.result.flags],templateWorkSpans:part.result.templateWorkSpans??null,templateShiftSource:templateShiftSources.get(part.key)??null,templateShiftCarry:part.result.templateShiftCarry??null,missionCredits:part.result.missionCredits===undefined?[]:part.result.missionCredits}] : []) };
   });
 }
 

@@ -61,7 +61,7 @@ export function AttendanceMachineList({ data, access }: { data: Extract<DeviceBo
   const storedColumns = (() => { try { const saved: unknown = JSON.parse(savedColumns ?? "null"); return Array.isArray(saved) && saved.length && saved.every(key => typeof key === "string" && COLUMNS.some(c => c.key === key)) ? saved as string[] : null; } catch { return null; } })();
   useEffect(() => { if (!context) return; const previous = document.activeElement as HTMLElement | null; menu.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus(); const outside = (e: PointerEvent) => { if (!menu.current?.contains(e.target as Node)) setContext(null); }; const key = (e: KeyboardEvent) => { if (e.key === "Escape" || e.key === "Tab") setContext(null); if (["ArrowDown", "ArrowUp"].includes(e.key)) { e.preventDefault(); const buttons = [...(menu.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])]; const index = buttons.indexOf(document.activeElement as HTMLButtonElement); buttons[(index + (e.key === "ArrowDown" ? 1 : buttons.length - 1)) % buttons.length]?.focus(); } }; document.addEventListener("pointerdown", outside); document.addEventListener("keydown", key); return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", key); if (previous?.isConnected && document.activeElement === document.body) previous.focus(); }; }, [context]);
   const done = (text: string) => { setNotice(text); setError(""); setSelected([]); router.refresh(); };
-  const location = (d: AttendanceDeviceRecord) => [d.storeCode, d.locationName || d.workplace?.name].filter(Boolean).join(" - ") || "—";
+  const location = (d: AttendanceDeviceRecord) => [d.storeCode, d.locationName || d.workplace?.name].filter(Boolean).join(" - ") || "--";
   const group=COLUMNS.find(c=>c.key===params.get("group"));
   const sortValue = (d:AttendanceDeviceRecord,key=sort) => ({name:machineLabel(d),code:d.deviceId,created:d.createdAt,status:d.status,from:d.syncFromDate??"",location:location(d),address:d.ipAddress??"",place:d.locationName??d.workplace?.name??"",people:d.employeeCount??0,employees:d.employeeNames??"",logs:d.logCount,sync:d.lastSyncAt??"",allow:punchLabel(d.allowedPunches),creator:d.createdByName??"",machineType:typeLabel(d.machineType),connection:syncLabel(d)}[key]??d.createdAt);
   const matching=data.devices.filter(d=>(!status||d.status===status)&&match(d,q));
@@ -93,11 +93,11 @@ export function AttendanceMachineList({ data, access }: { data: Extract<DeviceBo
       case "location": return location(d);
       case "code": return d.deviceId;
       case "address": return d.ipAddress || "--";
-      case "from": return deviceDate(d.syncFromDate);
+      case "from": return d.syncFromDate ? deviceDate(d.syncFromDate) : "--";
       case "allow": return punchLabel(d.allowedPunches);
       case "created":return deviceDate(d.createdAt);
       case "connection": return syncLabel(d);
-      case "sync": return deviceDate(d.lastSyncAt, true);
+      case "sync": return d.lastSyncAt ? deviceDate(d.lastSyncAt, true) : "--";
       case "people": return d.employeeCount || "--";
       case "logs": return !d.logCount ? "--" : access.logs ? <button className={styles.textLink} type="button" onClick={() => navigate({ view: "logs", deviceId: d.deviceId, q: null, status: null })}>{d.logCount}</button> : d.logCount || "--";
       default: return "—";

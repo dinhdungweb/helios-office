@@ -1,6 +1,6 @@
 import { leaveSnapshot, type Movement } from "./leave-report-math";
 
-// An explicit new grant retires the unspent remainder of the previous manual grant.
+// A seniority replacement also retires the unused policy balance (Trial 13165).
 // Correct the ledger with deltas, never overwrite the original entries or approved requests.
 type Grant = "annual" | "carryover" | "seniority";
 export type Correction = Movement & {
@@ -43,13 +43,15 @@ export function manualCorrections(
       category === "carryover"
     ) {
       const cap = prior.get(category) ?? 0;
-      if (cap > 0 && amount >= 0) {
+      if ((category === "seniority" || cap > 0) && amount >= 0) {
         const previousGrants = replay.filter(e => e.date < date);
         // Include the replacement in the allocation window, not in the amount to expire.
         if (category === "annual") previousGrants.push({ date, category, field: "adjusted", amount });
         const balance = leaveSnapshot(previousGrants, date)[category];
         const unused = balance.closing - (category === "annual" ? amount : 0);
-        const expired = round(Math.min(cap, Math.max(0, unused)));
+        const expired = round(Math.max(0,
+          category === "seniority" ? unused : Math.min(cap, unused),
+        ));
         if (expired) {
           const entry: Correction = {
             date,

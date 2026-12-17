@@ -13,7 +13,7 @@ import {templateWorkedCalendarHours,type TemplateWorkSpan} from "./attendance-te
 import type {TemplateShiftSource} from "./engine/employee-days";
 
 type Source = MealSource & { overtimeMinutes: number; flags: string[]; policySnapshot: unknown; nightMinutes?: number; holidayType?: string | null; checkIn?: Date | null; checkOut?: Date | null; scheduledStart?: Date | null; scheduledEnd?: Date | null; otNormalDayMinutes?: number; otNormalNightMinutes?: number; otRestDayMinutes?: number; otRestNightMinutes?: number; otHolidayDayMinutes?: number; otHolidayNightMinutes?: number };
-type ShiftPart = MealSource & Partial<Omit<Source, "policySnapshot"|"checkIn"|"checkOut"|"scheduledStart"|"scheduledEnd">> & { templateWorkSpans?:TemplateWorkSpan[]|null;templateShiftSource?:TemplateShiftSource|null;templateShiftCarry?:DayResult["templateShiftCarry"];missionCredits?:MissionCredit[]|null;regimeMinutes?:number;breakWorkedMinutes?:number;outsideMinutes?: number;checkIn?:Date|string|null;checkOut?:Date|string|null;scheduledStart?:Date|string|null;scheduledEnd?:Date|string|null };
+type ShiftPart = { unpaidAbsenceMinutes?: number } & MealSource & Partial<Omit<Source, "policySnapshot"|"checkIn"|"checkOut"|"scheduledStart"|"scheduledEnd">> & { templateWorkSpans?:TemplateWorkSpan[]|null;templateShiftSource?:TemplateShiftSource|null;templateShiftCarry?:DayResult["templateShiftCarry"];missionCredits?:MissionCredit[]|null;regimeMinutes?:number;breakWorkedMinutes?:number;outsideMinutes?: number;checkIn?:Date|string|null;checkOut?:Date|string|null;scheduledStart?:Date|string|null;scheduledEnd?:Date|string|null };
 const clock = (value: Date | null | undefined, timezone: string) => value ? new Intl.DateTimeFormat("en-GB", { timeZone: timezone, hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(value) : "";
 const hm = (minutes: number | null | undefined) => minutes == null ? "" : `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}:00`;
 const asDate=(value:Date|string|null|undefined)=>value?value instanceof Date?value:new Date(value):null;
@@ -87,7 +87,8 @@ export function templateSourceDay(day: Source, date: string, shifts: ReadonlyMap
       CHECKIN: localTimestamp(first,timezone), CHECKOUT: localTimestamp(last,timezone), TIMECHECKIN: clock(first, timezone), TIMECHECKOUT: clock(last, timezone),
       NO_CHECKIN: Number(missingIn), NO_CHECKOUT: Number(missingOut), NO_CHECKINOUT: Number(missingIn || missingOut),
       LEAVE_NOREASON: part.status === "absent" ? totalUnits : 0,
-      OFF_TIME: part.status === "absent" ? totalMinutes == null ? null : totalMinutes / 60 : 0,
+      OFF_TIME: part.unpaidAbsenceMinutes != null ? part.unpaidAbsenceMinutes / 60
+        : part.status === "absent" ? totalMinutes == null ? null : totalMinutes / 60 : 0,
       ADVANCE_WORKDAY: day.flags.includes("advance_workday") ? totalUnits : 0,
       NOTES:typeof calendar.NOTES==="string"?calendar.NOTES:"", WORKHOUR_NIGHT: nightMinutes == null ? null : nightMinutes / 60,
     };

@@ -632,7 +632,14 @@ export class LeaveReportService {
     const entries = await tx.leaveBalanceTransaction.findMany({
       where: {
         balance: { employeeId, leaveTypeId, year },
-        OR: [{ sourceKey: { startsWith: "manual-reset:" } }, { field: "used" }],
+        OR: [
+          { sourceKey: { startsWith: "manual-reset:" } },
+          { field: "used" },
+          // A seniority replacement also supersedes live policy grants.
+          ...(rows.some(r => r.category === "seniority" && Number(r.amount) >= 0)
+            ? [{ kind: "policy", field: { in: ["entitled", "expired", "carriedOver"] } }]
+            : []),
+        ],
       },
       select: {
         field: true,
@@ -674,6 +681,8 @@ export class LeaveReportService {
           amount,
           date: at,
         });
+      } else if (t.field !== "used") {
+        usage.push({ field: t.field, category: t.category, amount, date: at });
       } else if (!t.sourceKey?.startsWith("manual:")) {
         const days = t.requestId
           ? daysById

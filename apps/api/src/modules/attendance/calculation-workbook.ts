@@ -190,7 +190,14 @@ export function calculationWorkbook(
         }
         const raw = month ? trace.monthInputs : values;
         const calculated = !!override || (!!parts && !Object.hasOwn(raw, key));
-        const value = calculated ? trace.read(sheet, i, key) : (values[key] ?? null);
+        const source = calculated ? trace.read(sheet, i, key) : (values[key] ?? null);
+        // Trial 553 rounds the displayed work totals, but keeps WORKHOUR_DAY
+        // at full precision. Never round a configured formula or its inputs in the engine.
+        const digits = sheet === "DATES" && key === "WORKDAY_ON_REAL" ? 3
+          : sheet === "SHIFTS" && ["REAL_WORKHOUR", "WORKHOUR_LIGHT", "WORKHOUR"].includes(key) ? 4
+          : sheet === "DATES" && key === "REAL_WORKHOUR" ? 4 : null;
+        const value = !override && digits != null && typeof source === "number"
+          ? Number(source.toFixed(digits)) : source;
         if (
           parts &&
           calculated &&
