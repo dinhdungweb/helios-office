@@ -1,4 +1,5 @@
 "use client";
+import { useImportFileNotice } from "@/components/attendance/import-file-notice";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
@@ -80,6 +81,7 @@ async function download(batch?: AutoImportBatch) {
 }
 
 export function AutomaticImport() {
+  const missingFile = useImportFileNotice();
   const router = useRouter(),
     [mapping, setMapping] = useState<Mapping[]>(() => fields.map(({key}, i) => ({ field: key, column: excelColumn(i) })));
   const [file, setFile] = useState(""),
@@ -188,6 +190,8 @@ export function AutomaticImport() {
         </Link>
       </header>
       <form className={styles.importPage} onSubmit={submit}>
+      {missingFile.notice}
+
         <div className={styles.importContent}>
           <p className={styles.importNote}>
             Chú ý: Chọn các trường dữ liệu tương ứng từ file excel bạn có để
@@ -198,7 +202,7 @@ export function AutomaticImport() {
               <span>{file || "Đính kèm file excel .xlsx"}</span>
               <UploadSimple size={19} />
               <input
-                type="file"
+                type="file" onInvalid={missingFile.onInvalid}
                 name="file"
                 aria-label="Đính kèm file excel .xlsx"
                 accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"

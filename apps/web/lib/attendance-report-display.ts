@@ -95,3 +95,29 @@ export function checkReportPage(first: {total: number; columns: AttendanceReport
     throw new Error("Báo cáo vừa thay đổi. Vui lòng tải lại trang.");
   }
 }
+
+// Trial uses monthly filenames for three legacy reports, even in the daily view.
+export function reportWorkbookName(
+  report: Pick<AttendanceReportData, "key" | "month" | "heading" | "from" | "to">,
+  view?: "month" | "quarter" | "year",
+  now = new Date(),
+) {
+  const { key, month, heading, from, to } = report;
+  const prefix = new Map([
+    ["early", "Bao-cao-ve-som"],
+    ["work-time", "Bao-cao-chi-tiet-thoi-gian-lam-viec"],
+    ["department-hours", "Bao-cao-gio-lam-viec-theo-phong-ban"],
+  ]).get(key);
+  if (prefix) return `${prefix}[${month.slice(5)}-${month.slice(0, 4)}].xlsx`;
+
+  let period = reportPeriod(month, from, to, view);
+  if (key === "overtime-total") {
+    // The export suffix records the current month-to-date, independently of the selected period.
+    const today = new Intl.DateTimeFormat("sv-SE", {
+      timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit", day: "2-digit",
+    }).format(now);
+    period = reportPeriod(month, from, to, view ?? "month") + " " +
+      reportPeriod(month, today.slice(0, 8) + "01", today);
+  }
+  return (heading + " " + period).replaceAll("/", "_") + ".xlsx";
+}

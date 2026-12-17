@@ -1,4 +1,5 @@
 "use client";
+import { useImportFileNotice } from "@/components/attendance/import-file-notice";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -10,6 +11,7 @@ import { commitImportAction, getImportAction, type ImportJobView } from "@/lib/i
 import styles from "./attendance-machines.module.css";
 
 export function AttendanceMachineImport() {
+  const missingFile = useImportFileNotice();
   const router = useRouter(); const [mapping,setMapping] = useState<DeviceImportMapping[]>(DEFAULT_DEVICE_IMPORT_MAPPING);
   const [file,setFile] = useState(""); const [expanded,setExpanded] = useState(true); const [busy,setBusy] = useState(false);
   const [from,setFrom] = useState("2"); const [to,setTo] = useState(""); const [error,setError] = useState(""); const [issues,setIssues] = useState<ImportJobView["errors"]>([]);
@@ -38,10 +40,12 @@ export function AttendanceMachineImport() {
     } catch(e){if(active.current)setError(e instanceof Error?e.message:"Không nhập được file.");} finally{if(active.current)setBusy(false);}
   };
   return <form className={styles.importPage} onSubmit={submit}>
+      {missingFile.notice}
+
     <div className={styles.importContent}>
       <p className={styles.importNote}>Chú ý: Chọn các trường dữ liệu tương ứng từ file excel bạn có để thực hiện import hàng loạt</p>
       <div className={styles.importFields}>
-        <label className={styles.importFile}><span>{file||"Đính kèm file excel .xlsx"}</span><UploadSimple size={19}/><input type="file" name="file" aria-label="Đính kèm file excel .xlsx" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required disabled={busy} onChange={e=>setFile(e.target.files?.[0]?.name??"")}/></label>
+        <label className={styles.importFile}><span>{file||"Đính kèm file excel .xlsx"}</span><UploadSimple size={19}/><input type="file" onInvalid={missingFile.onInvalid} name="file" aria-label="Đính kèm file excel .xlsx" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required disabled={busy} onChange={e=>setFile(e.target.files?.[0]?.name??"")}/></label>
         <p className={styles.importTemplate}>Bạn có thể tải file mẫu <button type="button" onClick={template} disabled={busy}>Tại đây</button></p>
         <button type="button" className={styles.importDisclosure} aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}><CaretDown size={15} style={{transform:expanded?undefined:"rotate(-90deg)"}}/>Thông tin hàng, cột</button>
         {expanded?<>

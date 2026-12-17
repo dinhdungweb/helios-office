@@ -138,7 +138,7 @@ export async function getExportAction(id: string) {
 }
 
 export type MachineImportEntry={id:string;createdAt:string;updatedAt:string;totalRows:number;validRows:number;status:ImportJobView["status"];createdBy:{displayName:string|null};result:{created?:number;updated?:number}|null};
-export type MachineImportDetail=MachineImportEntry&{fields:{header:string;key:string}[];rows:{row:number;values:Record<string,string|number>;issues:string[]}[];issues:string[]};
+export type MachineImportDetail=MachineImportEntry&{fields:{header:string;key:string}[];rows:{row:number;values:Record<string,string|number>;unrecognizedType?:boolean;issues:string[]}[];issues:string[]};
 const machineHistory="/attendance-devices/import-history";
 export async function hideMachineImports(ids: string[]) {
   return call<{count:number}>("POST",machineHistory+"/remove",{ids},"Không thể xóa lịch sử nhập máy.");

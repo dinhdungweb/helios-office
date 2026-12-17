@@ -206,3 +206,27 @@ test("AT-39 bulk expansion is available for small reports while large lists keep
   for (const size of [21, 91, 184, 405, 1000]) assert.equal(canExpandReport(size), true);
   for (const size of [0, 8, 20, 1001, 1977, 3001]) assert.equal(canExpandReport(size), false);
 });
+
+import { reportWorkbookName } from "./attendance-report-display.ts";
+import { leaveImportDecision } from "./leave-import-decision.ts";
+
+test("AT-39 names the workbook for the selected report and period", () => {
+  const data = { key: "late", month: "2026-12", heading: "Báo cáo đi muộn theo ngày", from: "2026-12-16", to: "2026-12-17" };
+  assert.equal(reportWorkbookName(data), "Báo cáo đi muộn theo ngày 16_12_2026 - 17_12_2026.xlsx");
+  for (const [key, prefix] of [["early", "ve-som"], ["work-time", "chi-tiet-thoi-gian-lam-viec"], ["department-hours", "gio-lam-viec-theo-phong-ban"]]) {
+    assert.equal(reportWorkbookName({...data, key}), "Bao-cao-" + prefix + "[12-2026].xlsx");
+  }
+  const overtime = { ...data, key: "overtime-total", heading: "Báo cáo tổng số giờ làm thêm quý" };
+  assert.equal(reportWorkbookName(overtime, "quarter", new Date("2026-12-16T17:15Z")),
+    "Báo cáo tổng số giờ làm thêm quý 4_2026 01_12_2026 - 17_12_2026.xlsx");
+});
+
+test("AT-34 imports valid records once, without treating file errors as row errors", () => {
+  const mixed = { status: "invalid", totalRows: 2, validRows: 1, invalidRows: 1, errors: [{row: 3, message: "Mã nhân sự"}] };
+  assert.equal(leaveImportDecision(mixed), "commit-valid");
+  assert.equal(leaveImportDecision({...mixed, validRows: 0, invalidRows: 2}), "detail");
+  assert.equal(leaveImportDecision({...mixed, status: "validated", validRows: 2, invalidRows: 0, errors: []}), "commit");
+  for (const update of [{status: "failed"}, {status: "committed"}, {errors: [{row: 1}]}, {totalRows: 3}, {totalRows: 0}]) {
+    assert.equal(leaveImportDecision({...mixed, ...update}), "stop");
+  }
+});

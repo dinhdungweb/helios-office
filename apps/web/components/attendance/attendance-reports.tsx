@@ -18,7 +18,7 @@ import {
   MONTHLY_REPORTS, REPORTS_WITH_BOARD,
   type AttendanceReportCatalog, type AttendanceReportCell, type AttendanceReportColumn, type AttendanceReportData, type AttendanceReportPerson
 } from "@/lib/attendance-report-types";
-import { canExpandReport, checkReportPage, displayBatch, remainingReportRows, reportPeriod, reportGrid, scrollingReports, punctualityCell, punctualityWidths } from "@/lib/attendance-report-display";
+import { canExpandReport, checkReportPage, displayBatch, remainingReportRows, reportWorkbookName, reportPeriod, reportGrid, scrollingReports, punctualityCell, punctualityWidths } from "@/lib/attendance-report-display";
 import css from "./attendance-reports.module.css";
 import { BoardTemplateMenu } from "./board-template-menu";
 
@@ -383,12 +383,12 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
         if (row.group) line.font = { bold: true, color: { argb: "FFFF0000" } };
       }
       if (dailyRequest || widths) formatAttendanceSheet(sheet, grouped ? 2 : 1);
-      else if (monthly || workTime) formatOvertimeTotals(sheet, grouped ? 2 : 1);
+      else if (monthly || workTime || data.key === "department-hours") formatOvertimeTotals(sheet, grouped ? 2 : 1);
       else sheet.columns.forEach((column, index) => { column.width = index < 3 ? 26 : 16; });
       const buffer = await workbook.xlsx.writeBuffer();
       const url = URL.createObjectURL(new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
       const anchor = document.createElement("a");
-      anchor.href = url; anchor.download = `bao-cao-${data.key}.xlsx`; anchor.click();
+      anchor.href = url; anchor.download = reportWorkbookName(data, query.viewBy); anchor.click();
       URL.revokeObjectURL(url);
     } catch (e) { setError(e instanceof Error ? e.message : "Không xuất được báo cáo."); }
     finally { setExporting(false); }

@@ -34,13 +34,15 @@ export async function mapLeaveWorkbook(
     throw new Error(
       "Chọn mã nhân sự, ngày và ít nhất một trường số phép; mỗi trường chỉ chọn một lần.",
     );
+  if (new Set(mapping.map(m => m.column)).size !== mapping.length)
+    throw new Error("Mỗi cột Excel chỉ được dùng cho một trường.");
   const book = new ExcelJS.Workbook();
   await book.xlsx.load(bytes);
   const sheet = book.worksheets[0];
   if (!sheet) throw new Error("File không có trang tính.");
   const last = Math.min(to ?? sheet.rowCount, sheet.rowCount);
   if (last < from) throw new Error("Khoảng hàng không có dữ liệu.");
-  if (last - from + 1 > 5000) throw new Error("Mỗi lần nhập tối đa5.000hàng.");
+  if (last - from + 1 > 5000) throw new Error("Mỗi lần nhập tối đa 5.000 hàng.");
   const output = new ExcelJS.Workbook(),
     target = output.addWorksheet("Bảng tổng hợp phép");
   target.addRow(

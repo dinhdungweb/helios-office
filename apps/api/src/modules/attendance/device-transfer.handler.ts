@@ -7,7 +7,7 @@ import { PrismaService } from "../../common/prisma/prisma.service";
 import { ImportExportRegistry } from "../../common/import-export/import-export.registry";
 import type { ExportHandler, ImportHandler, RowValidation, SheetColumn, SheetRow, TransferContext } from "../../common/import-export/import-export.types";
 import { dateCell, textCell } from "../../common/import-export/spreadsheet";
-import { DEVICE_TYPE_LABELS, normalizeDeviceSettings } from "./device-settings";
+import { DEVICE_TYPE_LABELS, DEVICE_TYPES, normalizeDeviceSettings } from "./device-settings";
 import type { CreateAttendanceDeviceDto } from "./attendance-devices.dto";
 import { plainToInstance } from "class-transformer";
 import { validate } from "class-validator";
@@ -63,7 +63,15 @@ export class DeviceTransferHandler implements ImportHandler<Row>, ExportHandler<
       if(existing.has(code)) issues.push({column:"deviceId",message:"Máy chấm công đã tồn tại, vui lòng kiểm tra lại cho phép, mã địa điểm hoặc mã máy"});
       else if (seen.has(code)) issues.push({ column: "deviceId", message: "Mã máy trùng trong tệp." });
       seen.add(code);
-      try { normalizeDeviceSettings(dto); } catch (e) { issues.push({ column: "syncFromDate", message: e instanceof Error ? e.message : "Cấu hình máy không hợp lệ." }); }
+      try {
+        normalizeDeviceSettings(dto);
+      } catch (e) {
+        const column = dto.machineType && !DEVICE_TYPES.some(type => type === dto.machineType)
+          ? "machineType"
+          : dto.allowedPunches !== undefined && !Object.hasOwn(ALLOWED, dto.allowedPunches)
+            ? "allowedPunches" : "syncFromDate";
+        issues.push({ column, message: e instanceof Error ? e.message : "Cấu hình máy không hợp lệ." });
+      }
       return issues.length ? { row, errors: issues } : { row, data: dto };
     }));
   }

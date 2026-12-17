@@ -6,7 +6,8 @@ import {
 import type { AuthenticatedUser } from "../auth/auth.types";
 import type { PrismaService } from "../../common/prisma/prisma.service";
 import type { ObjectStorageService } from "../../common/files/object-storage.service";
-import { readSheet, writeSheet } from "../../common/import-export/spreadsheet";
+import { Workbook } from "exceljs";
+import { readSheet } from "../../common/import-export/spreadsheet";
 import type { RowIssue } from "../../common/import-export/import-export.types";
 
 const columns = [
@@ -53,6 +54,11 @@ export async function hideDeviceImports(db: PrismaService, user: AuthenticatedUs
       ...removal, actorAccountId: owner, actorId: user.account?.employeeId, entityId,
     })) });
   }, { isolationLevel: "Serializable" });
+}
+
+function isUnknownMachineType(issue: RowIssue) {
+  return issue.message === "Loại máy không hợp lệ." &&
+    (issue.column === "machineType" || issue.column === "syncFromDate");
 }
 
 export async function deviceImports(
@@ -102,14 +108,16 @@ export async function deviceImports(
   const { file, errors, ...summary } = job;
   if (file.status !== "ready" || job.totalRows > 5000)
     throw new BadRequestException("Không thể đọc tệp nguồn.");
-  const grouped = new Map<number, string[]>();
+  const grouped = new Map<number, RowIssue[]>();
   for (const issue of (errors ?? []) as unknown as RowIssue[])
-    grouped.set(issue.row, [...(grouped.get(issue.row) ?? []), issue.message]);
+    grouped.set(issue.row, [...(grouped.get(issue.row) ?? []), issue]);
   const sheet = await readSheet(await storage.get(file.objectKey), columns);
   const fields = columns.filter((c) => c.key in (sheet.rows[0]?.values ?? {}));
   const rows = sheet.rows.map(({ row, values }) => ({
     row,
-    issues: grouped.get(row) ?? [],
+    issues: (grouped.get(row) ?? []).map(issue => issue.message),
+    // Before AT-32 the settings validator attributed unknown types to syncFromDate.
+    unrecognizedType: Boolean(values.machineType && grouped.get(row)?.some(isUnknownMachineType)),
     values: Object.fromEntries(
       fields.map(({ key }) => {
         const v = values[key];
@@ -117,9 +125,7 @@ export async function deviceImports(
           key,
           v instanceof Date
             ? v.toISOString().slice(0, 10).split("-").reverse().join("/")
-            : key === "syncFromDate" && typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v)
-              ? v.split("-").reverse().join("/")
-              : (v ?? ""),
+            : (v ?? ""),
         ];
       }),
     ),
@@ -127,14 +133,21 @@ export async function deviceImports(
   if (errorsOnly) {
     const failed = rows
       .filter((r) => r.issues.length)
-      .map((r) => ({ ...r.values, issue: r.issues.join("\n") }));
+      .map(r => ({
+        values: r.values,
+        issue: (grouped.get(r.row) ?? []).map(issue =>
+          r.unrecognizedType && isUnknownMachineType(issue) ? "Loại máy chưa nhập" : issue.message
+        ).join("\n"),
+      }));
     if (!failed.length) throw new BadRequestException("Không có dòng lỗi.");
-    const body = await writeSheet(
-      "Máy chấm công",
-      [...fields, { header: "Lỗi", key: "issue" }],
-      failed,
-    );
-    return { base64: body.toString("base64") };
+    const book = new Workbook();
+    const tab = book.addWorksheet("Sheet1");
+    tab.addRow([...fields.map(f => f.header), "Lỗi"]);
+    tab.getRow(1).eachCell(cell => {
+      cell.font = { name: "Calibri", size: 12, bold: true, color: { argb: "FF000000" } };
+    });
+    for (const r of failed) tab.addRow([...fields.map(f => r.values[f.key]), r.issue]);
+    return { base64: Buffer.from(await book.xlsx.writeBuffer()).toString("base64") };
   }
-  return { ...summary, fields, rows, issues: grouped.get(1) ?? [] };
+  return { ...summary, fields, rows, issues: (grouped.get(1) ?? []).map(issue => issue.message) };
 }

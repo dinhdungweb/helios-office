@@ -40,6 +40,11 @@ describe("AT-32 spreadsheet devices", () => {
     const registry = { registerImport: jest.fn(), registerExport: jest.fn() };
     return { handler: new DeviceTransferHandler(prisma as never, registry as never), prisma, tx, registry };
   };
+  it("attributes unrecognized types to the machine column", async () => {
+    const { handler } = setup();
+    const [row] = await handler.validate([{ row: 2, values: { deviceId: "QA64", machineType: "QA_INVALID", syncFromDate: "2026-12-01" } }]);
+    expect(row.errors).toContainEqual({ column: "machineType", message: "Loại máy không hợp lệ." });
+  });
   it("accepts the second ZD type and Vietnamese dates from mapped spreadsheets", async () => {
     expect(normalizeDeviceSettings({ machineType: "zd_v2" })).toMatchObject({ machineType: "zd_v2" });
     const {handler}=setup();

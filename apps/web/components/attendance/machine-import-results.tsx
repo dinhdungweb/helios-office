@@ -126,8 +126,9 @@ export function MachineImportResults({ job }: { job?: string }) {
     }
   };
   const count = result?.rows.length ?? list?.length;
+  const unknownTypes = result?.rows.filter(row => row.unrecognizedType).length ?? 0;
   const headers = job
-    ? ["STT", "Kết quả", ...(result?.fields.map((f) => f.header) ?? [])]
+    ? ["STT", "Kết quả", ...(unknownTypes ? ["Không cập nhật"] : []), ...(result?.fields.map((f) => f.header) ?? [])]
     : [
         "Bắt đầu",
         "Cập nhật",
@@ -203,7 +204,7 @@ export function MachineImportResults({ job }: { job?: string }) {
           <div className={styles.tableArea}>
             <div className={styles.tableShell}>
               <table
-                className={`${css.grid} ${job ? css.machineDetail : css.autoHistory + " " + css.machineHistory}`}
+                className={`${css.grid} ${unknownTypes ? css.unrecognized : ""} ${job ? css.machineDetail : css.autoHistory + " " + css.machineHistory}`}
               >
                 <thead>
                   <tr>
@@ -312,8 +313,14 @@ export function MachineImportResults({ job }: { job?: string }) {
                           status(result)
                         )}
                       </td>
+                      {unknownTypes > 0 && (
+                        <td className={css.incomplete}>{r.unrecognizedType ? <span>1 cột</span> : "—"}</td>
+                      )}
                       {result.fields.map((f) => (
-                        <td key={f.key}>{r.values[f.key]}</td>
+                        <td key={f.key} className={css.codeError}>
+                          {r.values[f.key]}
+                          {f.key === "machineType" && r.unrecognizedType && <div>Không nhận diện được</div>}
+                        </td>
                       ))}
                     </tr>
                   ))}
@@ -333,6 +340,7 @@ export function MachineImportResults({ job }: { job?: string }) {
                           ).toFixed(2),
                         )}{" "}
                         phút | Thành công: {total(result)} bản ghi
+                        {unknownTypes > 0 && ` | Không cập nhật: ${unknownTypes} ô ở ${unknownTypes} dòng do không nhận diện được giá trị trong file`}
                       </td>
                     </tr>
                   </tfoot>

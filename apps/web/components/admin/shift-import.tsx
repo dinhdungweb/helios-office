@@ -1,4 +1,5 @@
 "use client";
+import { useImportFileNotice } from "@/components/attendance/import-file-notice";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import { ModalDialog } from "@/components/ui/primitives";
@@ -37,6 +38,7 @@ function textValue(value:CellValue):string{
 }
 
 export function ShiftImport({labels,batches,history,job,loadCatalog}:{loadCatalog:()=>Promise<ShiftSettingsData>;labels:string[];batches:ShiftBatch[];history:boolean;job?:string}){
+  const missingFile = useImportFileNotice();
   const router=useRouter();
   const [completed,setCompleted]=useState<{job:string;success:number}>();
   const notice=useRef<HTMLDialogElement>(null);
@@ -122,11 +124,13 @@ export function ShiftImport({labels,batches,history,job,loadCatalog}:{loadCatalo
       {current&&<div className={css.summary}>Người thực hiện:<br/>{current.actor ?? "--"}<br/>
         | Bắt đầu: {withSeconds(current.started)} | Kết thúc: {withSeconds(current.finished)} | Thời lượng: {Math.max(0,Math.floor((Date.parse(current.finished)-Date.parse(current.started))/60000))} phút | Import thành công: {current.success}/{current.total} bản ghi
       </div>}
-    </div>:<form className={`${styles.importPage} ${css.form}`} onSubmit={submit}><div className={`${styles.importContent} ${css.content}`}>
+    </div>:<form className={`${styles.importPage} ${css.form}`} onSubmit={submit}>
+      {missingFile.notice}
+      <div className={`${styles.importContent} ${css.content}`}>
       <p className={styles.importNote}>Chú ý: Chọn các trường dữ liệu tương ứng từ file excel bạn có để thực hiện import hàng loạt</p>
       <div className={styles.importFields}>
         <label className={`${styles.importFile} ${css.upload}`}><span>Đính kèm file excel .xlsx</span><UploadSimple size={20}/>
-          <input type="file" accept=".xlsx" aria-label="Đính kèm file excel .xlsx" disabled={busy} onChange={e=>setFile(e.target.files?.[0])}/>
+          <input type="file" onInvalid={missingFile.onInvalid} required accept=".xlsx" aria-label="Đính kèm file excel .xlsx" disabled={busy} onChange={e=>setFile(e.target.files?.[0])}/>
         </label>
         {file&&<p className={css.filename}>{file.name}</p>}
         <button type="button" aria-expanded={expanded} className={styles.importDisclosure} onClick={()=>setExpanded(!expanded)}><CaretDown size={15} style={{ transform: expanded ? undefined : "rotate(-90deg)" }} />Thông tin hàng, cột</button>

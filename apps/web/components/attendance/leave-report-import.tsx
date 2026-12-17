@@ -1,4 +1,5 @@
 "use client";
+import { useImportFileNotice } from "@/components/attendance/import-file-notice";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -10,6 +11,7 @@ import {
   type LeaveColumnMapping,
   type LeaveImportHistory,
 } from "@/lib/leave-report-format";
+import { leaveImportDecision } from "@/lib/leave-import-decision";
 import { startLeaveImportAction } from "@/lib/leave-report-import-action";
 import {
   commitImportAction,
@@ -19,6 +21,7 @@ import {
 import styles from "./leave-reports.module.css";
 import results from "./machine-import-results.module.css";
 export function LeaveReportImport() {
+  const missingFile = useImportFileNotice();
   const router = useRouter();
   const [mapping, setMapping] = useState<LeaveColumnMapping[]>([
     { field: "code", column: "A" },
@@ -49,6 +52,7 @@ export function LeaveReportImport() {
   };
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError("");
     setIssues([]);
@@ -61,17 +65,20 @@ export function LeaveReportImport() {
       );
       if (!start.ok) throw new Error(start.error);
       const checked = await poll(start.data.id, "validating");
-      if (checked.status !== "validated") {
+      const decision = leaveImportDecision(checked);
+      if (decision === "stop") {
         setIssues(checked.errors);
         throw new Error(checked.error ?? "File có dữ liệu chưa hợp lệ.");
       }
-      const saved = await commitImportAction(checked.id, false);
-      if (!saved.ok) throw new Error(saved.error);
-      const result = await poll(checked.id, "committing");
-      if (result.status !== "committed")
-        throw new Error(result.error ?? "Không cập nhật được phép.");
-      router.push("/user/attendance/leave-balances/import-histories");
-      router.refresh();
+      if (decision !== "detail") {
+        const saved = await commitImportAction(checked.id, decision === "commit-valid");
+        if (!saved.ok) throw new Error(saved.error);
+        const result = await poll(checked.id, "committing");
+        if (result.status !== "committed")
+          throw new Error(result.error ?? "Không cập nhật được phép.");
+      }
+      if (active.current)
+        router.push(`/user/attendance/leave-balances/import-histories?job=${encodeURIComponent(checked.id)}`);
     } catch (e) {
       if (active.current)
         setError(e instanceof Error ? e.message : "Không import được phép.");
@@ -93,6 +100,8 @@ export function LeaveReportImport() {
         </span>
       </header>
       <form className={styles.importForm} onSubmit={submit}>
+      {missingFile.notice}
+
         <div className={styles.importContent}>
           <p>
             Chú ý: Chọn các trường dữ liệu tương ứng từ file excel bạn có để
@@ -188,7 +197,7 @@ export function LeaveReportImport() {
               <span>{file || "Đính kèm file excel .xlsx"}</span>
               <UploadSimple size={18} />
               <input
-                type="file"
+                type="file" onInvalid={missingFile.onInvalid}
                 name="file"
                 aria-label="Đính kèm file excel .xlsx"
                 accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"

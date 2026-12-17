@@ -107,3 +107,15 @@
 .leaveDetail { table-layout:fixed; }
 .leaveDetail tbody td { overflow:hidden; text-overflow:ellipsis; }
 .leaveDetail tfoot td, .rowIssues { white-space:normal; overflow-wrap:anywhere; }
+
+.machineDetail.unrecognized { min-width: 1100px; }
+.machineDetail.unrecognized tr > :first-child:not([colspan]) { width: 55px; }
+.machineDetail.unrecognized tr > :nth-child(2) { width: 73px; padding-inline: 5px; }
+.machineDetail.unrecognized tr > :nth-child(3) { width: 115px; text-align: center; }
+.machineDetail.unrecognized .importFail, .machineDetail.unrecognized .importOk { min-width: 62px; padding-inline: 5px; }
+.machineDetail.unrecognized tbody td { height: 57px; }
+.machineDetail.unrecognized:has(thead th:nth-child(8):last-child) { table-layout: fixed; }
+.machineDetail.unrecognized th:nth-child(4) { width: 21.9%; }
+.machineDetail.unrecognized th:nth-child(5) { width: 15.9%; }
+.machineDetail.unrecognized th:nth-child(6) { width: 19%; }
+.machineDetail.unrecognized th:nth-child(7) { width: 15.2%; }

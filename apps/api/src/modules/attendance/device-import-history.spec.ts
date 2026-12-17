@@ -1,3 +1,4 @@
+import { Workbook } from "exceljs";
 import { deviceImports, hideDeviceImports } from "./device-import-history";
 import { writeSheet, readSheet } from "../../common/import-export/spreadsheet";
 const actor = { account: { id: "owner" } } as never;
@@ -74,4 +75,27 @@ describe("AT-32 device imports", () => {
       { deviceId: "old", issue: "A\nB" },
     ]);
   });
+});
+
+it.each(["machineType", "syncFromDate"])("AT-32 shows the rejected type and keeps the source text (%s)", async column => {
+  const cols = [{header: "Loại máy", key: "machineType"}, {header: "Tải từ ngày", key: "syncFromDate"}];
+  const values = {machineType: "QA_INVALID", syncFromDate: "2026-12-01"};
+  const bytes = await writeSheet("QA", cols, [values, {...values, machineType: "ZK Device"}]);
+  const db = {
+    auditLog: {findMany: async () => []},
+    importJob: {findFirst: async () => ({file, totalRows: 2,
+      errors: [{row: 2, column, message: "Loại máy không hợp lệ."}]})},
+  } as never;
+  const storage = {get: async () => bytes} as never;
+  expect(await deviceImports(db, storage, actor, "job")).toMatchObject({
+    rows: [{unrecognizedType: true, values}, {unrecognizedType: false}],
+  });
+  const output = await deviceImports(db, storage, actor, "job", true) as {base64: string};
+  const workbook = new Workbook();
+  await workbook.xlsx.load(Uint8Array.from(Buffer.from(output.base64, "base64")).buffer);
+  const tab = workbook.getWorksheet("Sheet1")!;
+  expect(tab.getCell("A1").font).toMatchObject({ name: "Calibri", size: 12, bold: true });
+  expect(tab.getColumn(1).width).toBeUndefined();
+  const sheet = await readSheet(Buffer.from(output.base64, "base64"), [...cols, {header:"Lỗi", key:"issue"}]);
+  expect(sheet.rows.map(r => r.values)).toEqual([{...values, issue: "Loại máy chưa nhập"}]);
 });
