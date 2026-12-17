@@ -156,5 +156,9 @@ export function parseShiftLine(fields:number[], cells:string[], refs:ShiftImport
   });
   const problems=validateSync(dto);
   if(problems.length)throw new Error(problems.map(p=>Object.values(p.constraints??{}).join(" ")||p.property+" không hợp lệ.").join(" "));
-  return {dto,active:flag(10,true),minutes:cell(8)?Math.round(number(8)*60):null};
+  return {
+    dto, active:flag(10,true), minutes:cell(8)?Math.round(number(8)*60):null,
+    importBlankOvernight: !cell(14),
+    importBlankMidOvertime: !cell(16),
+  };
 }

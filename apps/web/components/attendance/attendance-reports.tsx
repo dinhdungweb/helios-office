@@ -8,7 +8,8 @@ import { useMemo, useEffect, useRef, useState, useSyncExternalStore, useTransiti
 import { usePathname, useRouter } from "next/navigation";
 import { ChartLineSquare, Export, User, FunnelSimple, GearSix, Plus, X } from "@/lib/icons";
 import { ModalDialog } from "@/components/ui/primitives";
-import { MultiPick } from "./attendance-tab-form";
+import { TemplatePicker } from "./template-picker";
+import { FormMonthPicker } from "@/components/ui/form-month-picker";
 import { MachinePreferences } from "./machine-tools";
 import { FormCheckbox, FormDatePicker, FormSelect } from "@/components/ui/form-controls";
 import { useAttendanceToolsMenu } from "./attendance-tools-menu";
@@ -243,10 +244,13 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
   const monthly = MONTHLY_REPORTS.has(data.key);
   const widths = punctualityWidths[data.key];
   const actual = data.key === "overtime-actual";
-  const [from, setFrom] = useState(query.from ?? (actual ? data.from : ""));
-  const [to, setTo] = useState(query.to ?? (actual ? data.to : ""));
+  const presetDates = actual || data.key === "department-hours";
+  const [from, setFrom] = useState(query.from ?? (presetDates ? data.from : ""));
+  const [to, setTo] = useState(query.to ?? (presetDates ? data.to : ""));
   const [status, setStatus] = useState<string>(query.workStatus ?? "all");
   const [month, setMonth] = useState(data.month);
+  const [monthText, setMonthText] = useState(() => data.month.split("-").reverse().join("/"));
+  const departmentOptions = useMemo(() => data.departments.map(d => ({value:d.id, label:d.name})), [data.departments]);
   const [viewBy,setViewBy]=useState(query.viewBy??"month");
   const [departmentIds,setDepartmentIds]=useState(query.departmentIds.split(",").filter(Boolean));
   const [q, setQ] = useState(query.q);
@@ -405,11 +409,22 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
             {monthly ? <>
               <div className={css.filterTitle}>Bộ lọc</div>
               <div className={css.periodModes}><span>Xem theo</span>
-              {(["year","quarter","month"] as const).map((value,i)=><label key={value}><input type="radio" name="view_by" value={value} checked={viewBy===value} onChange={()=>setViewBy(value)}/>{["Năm","Quý","Tháng"][i]}</label>)}</div>
-              {viewBy==="month"?<label className={css.field}><span>Tháng</span><input type="month" value={month} onChange={event=>setMonth(event.target.value)} required/></label>:
+              {(["year","quarter","month"] as const).map((value,i)=><label key={value}><input type="radio" name="view_by" value={value} checked={viewBy===value} onChange={()=>{
+                if (value === "month") {
+                  const valid = /^(20[0-9]{2}|2100)-(0[1-9]|1[0-2])$/.test(month) ? month : data.month;
+                  setMonth(valid);
+                  setMonthText(valid.split("-").reverse().join("/"));
+                }
+                setViewBy(value);
+              }}/>{["Năm","Quý","Tháng"][i]}</label>)}</div>
+              {viewBy==="month"?<FormMonthPicker label="Tháng" currentYear={Number(data.month.slice(0,4))} value={monthText}
+                onChange={text=>{
+                  setMonthText(text);
+                  if (/^(0[1-9]|1[0-2])\/(20[0-9]{2}|2100)$/.test(text)) setMonth(text.split("/").reverse().join("-"));
+                }}/>:
               <div className={css.periodInputs}>
                 {viewBy==="quarter"&&<div className={css.field}><span>Quý</span><FormSelect floating ariaLabel="Quý" menuLabel="Quý" placeholder="Chọn quý" value={String(Math.ceil(Number(month.slice(5))/3))} options={[1,2,3,4].map(n=>({label:"Quý "+n,value:String(n)}))} onValueChange={v=>setMonth(month.slice(0,4)+"-"+String(Number(v)*3).padStart(2,"0"))}/></div>}
-                <label className={css.field}><span>Năm</span><input type="number" min="1000" max="9999" required value={month.split("-")[0]} onChange={e=>setMonth(e.target.value+"-"+(month.split("-")[1]||data.month.slice(5)))}/></label>
+                <label className={css.field}><span>Năm</span><input type="number" min="2000" max="2100" required value={month.split("-")[0]} onChange={e=>setMonth(e.target.value+"-"+(month.split("-")[1]||data.month.slice(5)))}/></label>
               </div>}
             </> : <>
               <div className={css.periodInputs}>
@@ -417,15 +432,15 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
                 <div className={css.field}>{to && <span>Đến ngày</span>}<FormDatePicker floating ariaLabel="Đến ngày" placeholder="Đến ngày" value={to} onValueChange={setTo} /></div>
               </div>
             </>}
-            <div className={css.field}><span>Phòng ban</span><MultiPick label="phòng ban" placeholder="Chọn phòng ban" options={data.departments} value={departmentIds} onChange={setDepartmentIds}/></div>
+            <div className={css.field}><span>Phòng ban</span><TemplatePicker multiple label="Phòng ban" placeholder="Chọn phòng ban" options={departmentOptions} value={departmentIds} onChange={setDepartmentIds}/></div>
             {actual && <div className={css.field}><span>Trạng thái làm thêm</span>
-              <FormSelect floating ariaLabel="Trạng thái làm thêm" menuLabel="Trạng thái làm thêm" placeholder="Tất cả"
+              <FormSelect floating creatable registeredOnly ariaLabel="Trạng thái làm thêm" menuLabel="Trạng thái làm thêm" placeholder="Tất cả"
                 options={[{label:"Tất cả",value:"all"},{label:"Có",value:"yes"},{label:"Không",value:"no"}]}
                 value={status} onValueChange={setStatus}/>
             </div>}
             <label className={css.field}>{(q || monthly) && <span>Từ khóa</span>}<input aria-label="Từ khóa" type="search" value={q} maxLength={100} placeholder={monthly ? "Tìm kiếm theo mã, tên" : "Từ khóa"} onChange={(event) => setQ(event.target.value)} /></label>
             <div className={css.reportActions}><button type="submit" className={css.submit}>CẬP NHẬT</button>
-            {monthly&&<button className={css.cancel} type="button" onClick={()=>{setMonth(data.month);setViewBy(query.viewBy??"month");setDepartmentIds(query.departmentIds.split(",").filter(Boolean));setQ(query.q);if(filterRef.current)filterRef.current.open=false}}>HỦY BỎ</button>}</div>
+            {monthly&&<button className={css.cancel} type="button" onClick={()=>{setMonth(data.month);setMonthText(data.month.split("-").reverse().join("/"));setViewBy(query.viewBy??"month");setDepartmentIds(query.departmentIds.split(",").filter(Boolean));setQ(query.q);if(filterRef.current)filterRef.current.open=false}}>HỦY BỎ</button>}</div>
           </form>
         </details>
         <button type="button" className={css.toolButton} disabled={exporting} onClick={exportExcel}><Export size={14} /> {exporting ? "Đang xuất..." : "Export"}</button>

@@ -10,6 +10,7 @@ import styles from "@/components/attendance/attendance-subreport.module.css";
 import { resolveAttendanceMonth } from "@/lib/attendance-api";
 import { getTimesheetData } from "@/lib/timesheet-api";
 import { listAttendanceTemplates,getMealTemplateReport } from "@/lib/attendance-template-actions";
+import { getAttendanceModuleTabs } from "@/lib/attendance-module";
 import {MealReportControls} from "@/components/attendance/meal-report-controls";
 import {AttendancePageSearch} from "@/components/attendance/attendance-page-search";
 import {GearSix} from "@/lib/icons";
@@ -42,7 +43,10 @@ export default async function MealAttendancePage({searchParams}:{searchParams:Pr
   const mode:Mode=params.mode==="overtime"||params.mode==="total"?params.mode:"shift";
   // AT-57: a custom tab (THÊM TAB) adds ctab + filter to the link; the filter goes to the API as is.
   const ctab=params.ctab??"",filter=ctab?params.filter??"":"";
-  const [templates,filterOptions]=await Promise.all([listAttendanceTemplates("active","",1),getOrgFilterOptions()]);
+  const [templates,filterOptions,tabs]=await Promise.all([
+    listAttendanceTemplates("active","",1), getOrgFilterOptions(), getAttendanceModuleTabs("timesheet")
+  ]);
+  const settings = tabs.find(tab => tab.key === "settings");
   const selected=params.template??"";
   const {templateResult,company,dates,rows,pageCount,total,from,to,today,error}=await loadMealPage(selected,month,page,q,filter,mode,sorting,organization);
   async function loadAction(exportMode:Mode, exportPage:number){
@@ -60,7 +64,7 @@ export default async function MealAttendancePage({searchParams}:{searchParams:Pr
   const url=(p:number,sort=sorting,org=organization)=>`/user/attendance/timesheet/meals?month=${month}&template=${encodeURIComponent(selected)}&mode=${mode}&q=${encodeURIComponent(q)}&page=${p}${org.departmentId?"&departmentId="+encodeURIComponent(org.departmentId):""}${org.positionId?"&positionId="+encodeURIComponent(org.positionId):""}${sort?`&sort=${sort.sort}&order=${sort.order}`:""}${ctab?`&ctab=${encodeURIComponent(ctab)}&filter=${encodeURIComponent(filter)}`:""}` as const;
   return <UserFrame activeModule="attendance" sidebarItem="timesheet" title={<span className={heading.heading}>{`Bảng chấm công ăn ${from ? `từ ${from.split("-").reverse().join("/")} đến ${to.split("-").reverse().join("/")}` : ""}`}{!error?<small>Tiến trình tính công: {progress}%</small>:null}</span>} search={<AttendancePageSearch q={q} hidden={{month,template:selected,mode,...sorting,...organization,...(ctab?{ctab,filter}:{})}}/>}><main className={styles.page}>
     <div className={`${styles.tabBar} ${styles.mealTabs}`}><AttendanceTabBar storageKey="meals" title="Bảng chấm công ăn" active={ctab||mode} filterConfig={{defaults:["departmentIds","positionIds"],fields:[{field:"departmentIds",label:"Phòng ban",kind:"set",options:filterOptions.departments,placeholder:"Chọn phòng ban"},{field:"positionIds",label:"Vị trí",kind:"set",options:filterOptions.positions},{field:"jobTitleIds",label:"Chức vụ",kind:"set",options:filterOptions.jobTitles}]}} tabs={([["shift","Công ăn theo ca"],["overtime","Công ăn làm thêm"],["total","Công ăn tổng hợp"]] as const).map(([id,label])=>({key:id,label,href:(`/user/attendance/timesheet/meals?mode=${id}`) as Route}))}/>
-    <div className={styles.reportTools}><MealReportControls organization={organization} sorting={sorting} ctab={ctab} filter={filter} month={month} mode={mode} selected={selected} q={q} pageCount={templates.ok?templates.data.pageCount:null}  options={templates.ok?templates.data.items.map(({id,name})=>({id,name})):[]}/>{!error&&<MealReportExport month={month} loadAction={loadAction}/>}<Link href="/user/attendance/settings/shifts" className={styles.toolButton}><GearSix size={16} aria-hidden="true"/>Cài đặt</Link></div></div>
+    <div className={styles.reportTools}><MealReportControls organization={organization} sorting={sorting} ctab={ctab} filter={filter} month={month} mode={mode} selected={selected} q={q} pageCount={templates.ok?templates.data.pageCount:null}  options={templates.ok?templates.data.items.map(({id,name})=>({id,name})):[]}/>{!error&&<MealReportExport month={month} loadAction={loadAction}/>}{settings && <Link href={settings.href as Route} className={styles.toolButton}><GearSix size={16} aria-hidden="true"/>{settings.label}</Link>}</div></div>
     {rows.length>0&&<div className={styles.pagination}><span>Hiển thị {rows.length?((page-1)*(templateResult?.ok?templateResult.data.limit:company?.source==="api"?company.sheet.limit:50)+1):0} - {rows.length?((page-1)*(templateResult?.ok?templateResult.data.limit:company?.source==="api"?company.sheet.limit:50)+new Set(rows.map(row=>row.employeeId)).size):0} / {total} bản ghi</span>{pageCount>1&&<><span>Trang: {String(page).padStart(2,"0")} / {String(pageCount).padStart(2,"0")}</span>{page>1?<Link aria-label="Trang trước" href={url(page-1)}>‹</Link>:<span aria-disabled>‹</span>}{page<pageCount?<Link aria-label="Trang sau" href={url(page+1)}>›</Link>:<span aria-disabled>›</span>}</>}</div>}
     {error?<StateBlock tone="error" title={error}/>:!rows.length?<StateBlock tone="empty" title="Không tìm thấy kết quả nào"/>:<><div className={`${styles.tableWrap} ${styles.mealTableWrap}`}><StaffReportTable includePosition className={`${styles.table} ${styles.mealTable}`}><thead><tr><th rowSpan={2}>STT</th>{staffHeaders.map(([key, label]) => {
       const active = sorting?.sort === key;

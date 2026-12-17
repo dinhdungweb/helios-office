@@ -10,6 +10,15 @@ const refs = {
 };
 const user = {account:{id:"owner", employeeId:"employee"}} as Parameters<ShiftsService["importBatches"]>[0];
 describe("AT-38 import and history", () => {
+  it("keeps omitted and explicit negative options distinct without changing the calculation", () => {
+    const missing = parseShiftLine(fields,cells,refs);
+    expect(missing).toMatchObject({importBlankOvernight:true,importBlankMidOvertime:true});
+    const explicit = parseShiftLine([...fields,14,16],[...cells,"Không","Không chấp nhận"],refs);
+    expect(explicit).toMatchObject({importBlankOvernight:false,importBlankMidOvertime:false});
+    expect(missing.dto).toEqual(explicit.dto);
+    expect(parseShiftLine([...fields,14,16],[...cells,"--",""],refs))
+      .toMatchObject({importBlankOvernight:true,importBlankMidOvertime:true});
+  });
   it.each([["", null], ["--", null], ["Không", false], ["Có", true]] as const)(
     "preserves the main shift date choice %s from column AD", (raw, expected) => {
       const result = parseShiftLine([...fields, 29], [...cells, raw], refs);
@@ -82,7 +91,7 @@ describe("AT-38 import and history", () => {
     const result=await service.importShifts({fields,columns,rows:[{cells},{cells},{cells:["",...cells.slice(1)]}]},user);
     expect(result).toMatchObject({success:1,total:3});
     expect(createMany).toHaveBeenCalledTimes(2);
-    expect(createMany.mock.calls[0][0]).toMatchObject({skipDuplicates:true,data:[{status:"archived",requiredMinutes:480}]});
+    expect(createMany.mock.calls[0][0]).toMatchObject({skipDuplicates:true,data:[{status:"archived",requiredMinutes:480,importBlankOvernight:true,importBlankMidOvertime:true}]});
     expect(auditLog.create).toHaveBeenCalledTimes(2);
     expect(auditLog.create.mock.calls[1][0].data).toMatchObject({actorAccountId:"owner",entityId:result.job,
       action:"shift.import",afterValue:{fields,columns,rows:[{id:expect.any(String)},{error:"Mã ca đã tồn tại."},{error:"Mã ca không được trống."}]}});

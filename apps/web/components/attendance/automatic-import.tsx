@@ -81,9 +81,7 @@ async function download(batch?: AutoImportBatch) {
 
 export function AutomaticImport() {
   const router = useRouter(),
-    [mapping, setMapping] = useState<Mapping[]>([
-      { field: "code", column: "A" },
-    ]);
+    [mapping, setMapping] = useState<Mapping[]>(() => fields.map(({key}, i) => ({ field: key, column: excelColumn(i) })));
   const [file, setFile] = useState(""),
     [expanded, setExpanded] = useState(true),
     [busy, setBusy] = useState(false);
@@ -285,8 +283,8 @@ export function AutomaticImport() {
                             : ""
                         }
                       >
-                        <MachineSelect
-                          label={`Trường dữ liệu ${i + 1}`}
+                        <MachineSelect searchable
+                          placeholder="Trường dữ liệu" label={`Trường dữ liệu ${i + 1}`}
                           value={m.field}
                           disabled={busy}
                           onChange={(v) => change(i, "field", v)}
@@ -302,8 +300,8 @@ export function AutomaticImport() {
                             }))}
                         />
                       </div>
-                      <MachineSelect
-                        label={`Cột ${i + 1}`}
+                      <MachineSelect searchable
+                        placeholder="Cột" label={`Cột ${i + 1}`}
                         value={m.column}
                         disabled={busy}
                         onChange={(v) => change(i, "column", v)}
@@ -334,7 +332,7 @@ export function AutomaticImport() {
                   onClick={() =>
                     setMapping((prev) => [
                       ...prev,
-                      { field: "", column: excelColumn(prev.length) },
+                      { field: "", column: "" },
                     ])
                   }
                 >

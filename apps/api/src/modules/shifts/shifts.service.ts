@@ -88,8 +88,8 @@ export class ShiftsService {
     const refs={departments,positions,levels,titles,locations};
     const parsed=body.rows.map(({cells})=>{
       try {
-        const {dto,active,minutes}=parseShiftLine(body.fields,cells,refs);
-        const data=this.shiftData(dto);
+        const {dto,active,minutes,importBlankOvernight,importBlankMidOvertime}=parseShiftLine(body.fields,cells,refs);
+        const data={...this.shiftData(dto),importBlankOvernight,importBlankMidOvertime};
         if(minutes!==null && data.requiredMinutes!==minutes)throw new Error("Tổng giờ không khớp thời gian làm việc.");
         return {cells,data:{...data,status:active?JobCatalogStatus.active:JobCatalogStatus.archived,archivedAt:active?null:new Date()}};
       } catch(e) {
@@ -146,6 +146,13 @@ export class ShiftsService {
     }
     const data = {
       ...this.shiftData({ ...this.asDto(before), ...dto }),
+      // A name/status-only edit must not invent values for blank import cells.
+      ...(before.importBlankOvernight && (
+        (dto.startMinute != null && dto.startMinute !== before.startMinute) ||
+        (dto.endMinute != null && dto.endMinute !== before.endMinute)
+      ) ? {importBlankOvernight:false} : {}),
+      ...(before.importBlankMidOvertime && dto.midShiftOvertimeMode != null &&
+        dto.midShiftOvertimeMode !== before.midShiftOvertimeMode ? {importBlankMidOvertime:false} : {}),
       // An edit to an inactive shift must not briefly activate it or reset its archive date.
       ...(dto.active === true && inactive ? { status: JobCatalogStatus.active, archivedAt: null } : {}),
       ...(dto.active === false && !inactive ? { status: JobCatalogStatus.archived, archivedAt: new Date() } : {}),

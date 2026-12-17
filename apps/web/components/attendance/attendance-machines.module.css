@@ -279,8 +279,9 @@
 .importFooter a { text-decoration: none; }
 .importErrors { max-height: 240px; overflow: auto; padding-left: 20px; color: var(--color-danger); }
 @media (max-width: 640px) { .importPage { margin: 16px 8px 0; } .importContent { padding: 12px; } .mappingRow, .mappingLabels { grid-template-columns: minmax(0, 1fr) 88px; } .importTemplate { margin-bottom: 24px; } }
-.importPage .mappingRow :global(.form-control) { min-height: 52px; padding: 12px; border-color: var(--color-border-strong, var(--color-border-subtle)); }
-.importPage .mappingRow > .machineSelect :global(.form-control) { min-height: 48px; margin-top: 2px; }
+.importPage .mappingRow :global(.form-control) { min-height: 48px; padding: 12px 36px 12px 12px; border-color: var(--color-border-strong, var(--color-border-subtle)); }
+.importPage .mappingRow > .machineSelect :global(.form-control) { min-height: 48px; margin-top: 0; }
+.importPage .mappingRow .requiredMapping :global(.form-control) { min-height: 53px; }
 .importPage .requiredMapping :global(.form-control) > span { color: var(--color-danger); }
 .importPage :global(.form-menu-floating) { position: fixed; z-index: 190; right: auto; bottom: auto; margin: 0; max-height: 420px; overflow: auto; transform: none; }
 .importPage :global(.form-menu-option) { width: 100%; }

@@ -1,0 +1,16 @@
+.toggle {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-6);
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: none;
+  text-align: left;
+  padding: 0;
+  cursor: pointer;
+}
+.toggle:hover, .toggle:focus-visible { color: var(--color-accent-primary); }
+section > .links[hidden] { display: none; }

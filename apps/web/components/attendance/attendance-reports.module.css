@@ -41,8 +41,30 @@
 .periodInputs>*{flex:1;min-width:0}
 .periodInputs input{min-width:0;width:100%;box-sizing:border-box}
 .reportActions{justify-content:flex-end}
-.filter.periodFilter{box-sizing:border-box;width:min(482px,calc(100vw - 32px));background:var(--color-surface,#fff);gap:16px}
-.filterTitle{padding-bottom:14px;border-bottom:1px solid var(--color-border-subtle);font-size:14px;font-weight:600}
+.filter.periodFilter {
+  box-sizing: border-box;
+  width: min(482px, calc(100vw - 32px));
+  background: var(--color-surface-muted);
+  gap: 20px;
+  color: var(--color-text-primary);
+}
+.periodFilter :global(.form-month-picker) { position: relative; display: block; min-width: 0; }
+.periodFilter :global(.form-month-picker) > label {
+  position: absolute; top: -9px; left: 8px; padding: 0 4px; z-index: 1;
+  font-size: 12px; line-height: 18px; font-weight: 400;
+  background: var(--color-surface-muted); color: var(--color-text-secondary);
+}
+.periodFilter :global(.form-month-picker-input) input { height: 48px; width: 100%; font-size: 14px; }
+.periodFilter .periodModes { font-size: 14px; row-gap: 12px; }
+.periodFilter .periodModes input { margin: 0 8px 0 0; height: 18px; width: 18px; }
+.periodFilter .periodModes label { height: 28px; }
+.periodFilter :global(.form-month-picker-grid) button[aria-pressed="true"] {
+  color: var(--color-surface-muted);
+  background: var(--color-accent-primary);
+}
+.periodFilter .field > span { color: var(--color-text-secondary); }
+
+.filterTitle{padding-bottom:16px;border-bottom:1px solid var(--color-border-subtle);font-size:16px;font-weight:600}
 .periodModes{flex-wrap:wrap;gap:0 20px}
 .periodModes>span{width:100%}
 .periodModes label{height:36px;cursor:pointer}

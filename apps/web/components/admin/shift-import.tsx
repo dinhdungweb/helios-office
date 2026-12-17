@@ -1,9 +1,11 @@
 "use client";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
-import {useState,type FormEvent} from "react";
+import { ModalDialog } from "@/components/ui/primitives";
+import {useEffect,useRef,useState,type FormEvent} from "react";
 import type {CellValue} from "exceljs";
-import {UploadSimple,Export,X,Plus} from "@/lib/icons";
+import { initialShiftMapping, shiftHeaderConflict } from "@/lib/shift-import-mapping";
+import {CaretDown,UploadSimple,Export,X,Plus} from "@/lib/icons";
 import {MachineSelect} from "@/components/attendance/attendance-machine-select";
 import {excelColumn} from "@/lib/attendance-device-import-format";
 import {importShiftBatch} from "@/lib/shift-actions";
@@ -36,17 +38,20 @@ function textValue(value:CellValue):string{
 
 export function ShiftImport({labels,batches,history,job,loadCatalog}:{loadCatalog:()=>Promise<ShiftSettingsData>;labels:string[];batches:ShiftBatch[];history:boolean;job?:string}){
   const router=useRouter();
+  const [completed,setCompleted]=useState<{job:string;success:number}>();
+  const notice=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{
+    if (completed && !notice.current?.open) notice.current?.showModal();
+  },[completed]);
+  const viewResult=()=>{
+    if (completed) router.push(detail(completed.job));
+    setCompleted(undefined);
+  };
   const [file,setFile]=useState<File>();
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [expanded,setExpanded]=useState(true);
-  const [mapping,setMapping]=useState(()=>{
-    const previous=batches[0];
-    const columns=previous?.columns;
-    return columns?.length && previous.fields?.length===columns.length
-      ? previous.fields.map((id,i)=>({field:labels[id],column:columns[i]}))
-      : [{field:"",column:""}];
-  });
+  const [mapping,setMapping]=useState(()=>initialShiftMapping(labels, batches[0]));
   const [from,setFrom]=useState("2"),[to,setTo]=useState("");
   const current=job?batches[0]:undefined;
   const heading=job?"Chi tiết import Ca làm việc":history?"Lịch sử import Ca làm việc":"Import ca làm việc";
@@ -80,6 +85,11 @@ export function ShiftImport({labels,batches,history,job,loadCatalog}:{loadCatalo
       const sheet=book.worksheets[0];if(!sheet)throw new Error("Không có trang tính.");
       const first=Number(from||1),last=Number(to||sheet.rowCount);
       if(!Number.isInteger(first)||!Number.isInteger(last)||first<1||last<first||last>sheet.rowCount||last-first>=100)throw new Error("Kiểm tra lại phạm vi hàng. Mỗi lần nhập tối đa 100 hàng.");
+      if (first > 1) {
+        const header = sheet.getRow(first - 1);
+        const conflict = shiftHeaderConflict(labels, mapping, column => header.getCell(column).text);
+        if (conflict) throw new Error("Cột " + conflict.column + " có tiêu đề khác " + conflict.field + ". Kiểm tra lại ánh xạ trước khi nhập.");
+      }
       const rows=[];
       for(let i=first;i<=last;i++){
         const row=sheet.getRow(i),cells=columns.map(c=>textValue(row.getCell(c).value));
@@ -88,7 +98,8 @@ export function ShiftImport({labels,batches,history,job,loadCatalog}:{loadCatalo
       if(!rows.length)throw new Error("Không tìm thấy dòng dữ liệu.");
       const response=await importShiftBatch(fields,rows,columns);
       if(!response.ok)throw new Error(response.error);
-      router.push(detail(response.data.job));
+      if (response.data.total === response.data.success) setCompleted(response.data);
+      else router.push(detail(response.data.job));
     }catch(e){setError(e instanceof Error?e.message:"Không thể nhập tệp.");}finally{setBusy(false);}
   };
   const columns=Array.from({length:104},(_,i)=>excelColumn(i));
@@ -96,6 +107,10 @@ export function ShiftImport({labels,batches,history,job,loadCatalog}:{loadCatalo
     <header className={board.header}><h2 className={css.heading}>{heading}</h2><div className={board.tools}>
       <button className={board.tool} onClick={exportRows} disabled={exporting} type="button"><Export size={15}/>Export</button><ShiftImportMenu/>
     </div></header>
+    {completed && <ModalDialog ref={notice} title="Thông báo" className={board.deleteDialog}
+      aria-describedby="shift-import-notice" onCloseRequest={viewResult} onCancel={viewResult}>
+      <p id="shift-import-notice" className={css.notice}>Đã import thành công {completed.success} bản ghi</p>
+    </ModalDialog>}
     {error&&<p className={styles.error} role="alert">{error}</p>}
     {current && <div className={css.count}>Hiển thị {current.total ? 1 : 0} - {current.total} / {current.total} bản ghi</div>}
     {history||job?<div className={current ? css.detail : css.results}>
@@ -108,23 +123,25 @@ export function ShiftImport({labels,batches,history,job,loadCatalog}:{loadCatalo
         | Bắt đầu: {withSeconds(current.started)} | Kết thúc: {withSeconds(current.finished)} | Thời lượng: {Math.max(0,Math.floor((Date.parse(current.finished)-Date.parse(current.started))/60000))} phút | Import thành công: {current.success}/{current.total} bản ghi
       </div>}
     </div>:<form className={`${styles.importPage} ${css.form}`} onSubmit={submit}><div className={`${styles.importContent} ${css.content}`}>
-      <p className={styles.importNote}><strong>Chú ý</strong> Chọn các trường dữ liệu tương ứng từ file Excel bạn có để thực hiện import hàng loạt.</p>
+      <p className={styles.importNote}>Chú ý: Chọn các trường dữ liệu tương ứng từ file excel bạn có để thực hiện import hàng loạt</p>
       <div className={styles.importFields}>
         <label className={`${styles.importFile} ${css.upload}`}><span>Đính kèm file excel .xlsx</span><UploadSimple size={20}/>
           <input type="file" accept=".xlsx" aria-label="Đính kèm file excel .xlsx" disabled={busy} onChange={e=>setFile(e.target.files?.[0])}/>
         </label>
         {file&&<p className={css.filename}>{file.name}</p>}
-        <button type="button" aria-expanded={expanded} className={styles.importDisclosure} onClick={()=>setExpanded(!expanded)}>Thông tin hàng, cột</button>
+        <button type="button" aria-expanded={expanded} className={styles.importDisclosure} onClick={()=>setExpanded(!expanded)}><CaretDown size={15} style={{ transform: expanded ? undefined : "rotate(-90deg)" }} />Thông tin hàng, cột</button>
         {expanded&&<>
           <div className={styles.importRange}>
             <label><span className={styles.importFloating}>Từ hàng</span><input type="number" min={1} value={from} placeholder="đầu tiên" disabled={busy} onChange={e=>setFrom(e.target.value)}/></label>
-            <label><span className={styles.importFloating}>Đến hàng</span><input type="number" min={1} value={to} placeholder="cuối cùng" disabled={busy} onChange={e=>setTo(e.target.value)}/></label>
+            <label><span className={to ? styles.importFloating : styles.importEmptyLabel}>Đến hàng</span><input type="number" min={Number(from)||1} value={to} disabled={busy} onChange={e=>setTo(e.target.value)}/></label>
           </div>
           <div className={`${styles.mappingLabels} ${css.labels}`}><span>Trường <b>*</b></span><span>Cột <b>*</b></span></div>
-          <div className={styles.mappingRows}>{mapping.map((m,i)=><div key={i} className={styles.mappingRow}>
-            <MachineSelect label="Trường" required disabled={busy} value={m.field} onChange={v=>change(i,"field",v)}
-              options={labels.map((value,n)=>({value,label:value+(required.includes(n)?"*":"")})).filter(o=>o.value===m.field||!mapping.some(x=>x.field===o.value))}/>
-            <MachineSelect label="Cột" required disabled={busy} value={m.column} onChange={v=>change(i,"column",v)}
+          <div className={`${styles.mappingRows} ${css.rows}`}>{mapping.map((m,i)=><div key={i} className={styles.mappingRow}>
+            <div className={required.includes(labels.indexOf(m.field)) ? styles.requiredMapping : undefined}>
+              <MachineSelect searchable label={`Trường ${i+1}`} placeholder="Trường dữ liệu" required disabled={busy} value={m.field} onChange={v=>change(i,"field",v)}
+              options={labels.map((value,n)=>({value,label:value+(required.includes(n)?"*":""),searchTerms:[value]})).filter(o=>o.value===m.field||!mapping.some(x=>x.field===o.value))}/>
+            </div>
+            <MachineSelect searchable label={`Cột ${i+1}`} placeholder="Cột" required disabled={busy} value={m.column} onChange={v=>change(i,"column",v)}
               options={columns.filter(value=>value===m.column||!mapping.some(x=>x.column===value)).map(value=>({value,label:value}))}/>
             {mapping.length>1&&<button type="button" aria-label={"Xóa ánh xạ "+(i+1)} className={styles.removeMapping} disabled={busy} onClick={()=>setMapping(list=>list.filter((_,n)=>i!==n))}><X size={16}/></button>}
           </div>)}</div>

@@ -136,8 +136,8 @@ export function LeaveReportImport() {
             </div>
             {mapping.map((m, i) => (
               <div className={styles.importMapping} key={i}>
-                <MachineSelect
-                  label={`Trường ${i + 1}`}
+                <MachineSelect searchable
+                  placeholder="Trường dữ liệu" label={`Trường ${i + 1}`}
                   value={m.field}
                   options={LEAVE_IMPORT_FIELDS.filter(
                     (f) =>
@@ -147,8 +147,8 @@ export function LeaveReportImport() {
                   disabled={busy}
                   onChange={(v) => change(i, "field", v)}
                 />
-                <MachineSelect
-                  label={`Cột ${i + 1}`}
+                <MachineSelect searchable
+                  placeholder="Cột" label={`Cột ${i + 1}`}
                   value={m.column}
                   options={Array.from({ length: 120 }, (_, n) => ({
                     value: excelColumn(n),
@@ -178,7 +178,7 @@ export function LeaveReportImport() {
               onClick={() =>
                 setMapping((prev) => [
                   ...prev,
-                  { field: "", column: excelColumn(prev.length) },
+                  { field: "", column: "" },
                 ])
               }
             >

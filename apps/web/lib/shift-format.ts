@@ -11,6 +11,8 @@ export type MidShiftOvertimeMode = "reject" | "auto" | "request";
 export type ShiftOvertimeSegment = { startMinute: number; endMinute: number; nextDay: boolean; mode: "work" | "leave"; workUnits: number | null };
 
 export type ShiftRecord = {
+  importBlankOvernight?: boolean | null;
+  importBlankMidOvertime?: boolean | null;
   id: string;
   code: string;
   name: string;
