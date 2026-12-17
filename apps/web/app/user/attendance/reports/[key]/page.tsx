@@ -27,7 +27,7 @@ export default async function AttendanceReportPage({ params, searchParams }: {
     month: query.month && /^\d{4}-\d{2}$/.test(query.month) ? query.month : undefined,
     viewBy: key==="overtime-total"?(query.viewBy==="year"?"year" as const:query.viewBy==="quarter"?"quarter" as const:"month" as const):undefined,
     workStatus: key === "overtime-actual" ? query.workStatus === "yes" ? "yes" as const : query.workStatus === "no" ? "no" as const : undefined : undefined,
-    positionId: ["leave", "absence", "overtime", "overtime-actual"].includes(key) ? recordId(query.positionId) : undefined,
+    positionId: ["leave", "absence", "overtime", "overtime-actual", "late", "early", "summary"].includes(key) ? recordId(query.positionId) : undefined,
     departmentIds: query.departmentIds || recordId(query.departmentId), templateId,
     limit: scrollingReports.has(key) && !(Number(query.page) > 1) ? 200 : undefined,
     q: query.q?.slice(0, 100), page: Math.max(1, Number(query.page) || 1)

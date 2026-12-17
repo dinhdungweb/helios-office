@@ -211,6 +211,20 @@ describe("attendance reports (AT-39)", () => {
 });
 
 describe("AT-39 links from report cells", () => {
+  it("links scoped late, early and summary rows without exporting navigation IDs", () => {
+    const visible = [{ ...people[0], position: { id: "position-a", name: "Sales" } }];
+    const days = [day({ lateMinutes: 9, earlyMinutes: 11 }), day({ employeeId: "b", lateMinutes: 1, earlyMinutes: 2 })];
+    for (const { rows } of [
+      punctualityReport(visible, days, "lateMinutes"),
+      punctualityReport(visible, days, "earlyMinutes"),
+      summaryReport(visible, days)
+    ]) {
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ employeeId: "a", departmentId: sales.id, positionId: "position-a" });
+      expect(Object.keys(rows[0].cells).filter(key => key.endsWith("Id"))).toEqual([]);
+    }
+  });
+
   it("links a monthly row by employee, department and position IDs outside the Excel cells", () => {
     const employee = { ...people[0], position: { id: "position-a", name: "Sales" } };
     const { rows } = leaveReport([employee], [

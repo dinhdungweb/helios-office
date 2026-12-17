@@ -1,3 +1,7 @@
+## 17/12/2026 · AT-39 · Điều hướng từ báo cáo
+
+Chrome HELIOSOFFICIAL đối chiếu Trial mẫu 545 và Helios QA. [Biên bản](test-reports/2026-12-17-at32-39-punches.md). Bổ sung liên kết ba cột đi muộn, về sớm và tổng hợp. Thử từng bộ lọc, quay lại và đọc ba file sau lọc. Không đổi quyền, cách tính hay cột xuất Excel. Giữ partial. GitHub Actions báo khóa thanh toán với b55e3f4, kiểm thử cục bộ và theo dõi VPS riêng.
+
 ## 17/12/2026 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39 · Thử chốt 553 và phép 13165
 
 [Biên bản đối chiếu](test-reports/2026-12-17-at32-39-punches.md). Đã khôi phục cả số dư và chốt trên Trial. Thử phân quyền ở QA, trước phát hành mở đủ 33 trang production. Cập nhật máy, chính sách và số dư, ca, bảng ăn và báo cáo. Lưu ý migration cho phép ô ngày tính làm thêm trống, không sửa các giá trị đã lưu. Không tính lại dữ liệu production. Còn thiếu đối soát thiết bị, dữ liệu tháng HR đã chốt và các trường hợp nhóm trực tiếp trên Trial. Không đóng sáu mục.

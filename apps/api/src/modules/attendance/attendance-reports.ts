@@ -201,10 +201,17 @@ export function punctualityReport(people: ReportPerson[], days: DaySource[], fie
   const rows: ReportRow[] = days
     .filter((day) => day[field] > 0 && byPerson.has(day.employeeId))
     .sort((a, b) => order.get(a.employeeId)! - order.get(b.employeeId)! || (a.recordedAt ?? 0) - (b.recordedAt ?? 0) || a.date.localeCompare(b.date))
-    .map((day) => ({
-      id: `${day.employeeId}:${day.date}`,
-      cells: { ...personCells(byPerson.get(day.employeeId)!), shift: day.shift, date: day.date, checkIn: day.checkIn, checkOut: day.checkOut, minutes: punctualityDuration(day[field]), fine: (field==="lateMinutes"?day.lateFine:day.earlyFine)??null }
-    }));
+    .map((day) => {
+      const person = byPerson.get(day.employeeId)!;
+      return {
+        id: `${day.employeeId}:${day.date}`,
+        ...reportLinks(person),
+        cells: {
+          ...personCells(person), shift: day.shift, date: day.date, checkIn: day.checkIn, checkOut: day.checkOut,
+          minutes: punctualityDuration(day[field]), fine: (field === "lateMinutes" ? day.lateFine : day.earlyFine) ?? null
+        }
+      };
+    });
   return { columns, rows };
 }
 
@@ -296,7 +303,7 @@ export function summaryReport(people: ReportPerson[], days: DaySource[]) {
     {key:"lateFine",label:"Phạt đi muộn",align:"right"},{key:"earlyFine",label:"Phạt về sớm",align:"right"}];
   const rows: ReportRow[] = people.filter((person) => totals.has(person.id)).map((person) => {
     const entry = totals.get(person.id)!;
-    return { id: person.id, cells: { ...personCells(person), lateCount: entry.lateCount || null, late: entry.late ? punctualityDuration(entry.late) : null, earlyCount: entry.earlyCount || null, early: entry.early ? punctualityDuration(entry.early) : null, lateFine:entry.lateCount?entry.lateFine:null,earlyFine:entry.earlyCount?entry.earlyFine:null } };
+    return { id: person.id, ...reportLinks(person), cells: { ...personCells(person), lateCount: entry.lateCount || null, late: entry.late ? punctualityDuration(entry.late) : null, earlyCount: entry.earlyCount || null, early: entry.early ? punctualityDuration(entry.early) : null, lateFine:entry.lateCount?entry.lateFine:null,earlyFine:entry.earlyCount?entry.earlyFine:null } };
   });
   return { columns, rows };
 }
