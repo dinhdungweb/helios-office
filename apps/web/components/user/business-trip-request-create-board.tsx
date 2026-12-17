@@ -1,5 +1,6 @@
 "use client";
 
+import { useRequestFormRules } from "./request-form-rules";
 import { RequestDateField, RequestTimeField } from "./request-date-time-fields";
 import { CollapseButton } from "./collapse-button";
 import { RequestSelectField, RequestTextArea } from "./request-fields";
@@ -51,8 +52,10 @@ export function BusinessTripRequestCreateBoard({ request, loadError }: { request
       })
     );
 
+  const { descriptionRequired } = useRequestFormRules("business_trip");
+
   const send = (submit: boolean) => {
-    if (!destination.trim() || !purpose.trim()) return setError("Hãy nhập nơi công tác và mục đích chuyến đi.");
+    if (!destination.trim()) return setError("Hãy nhập nơi công tác.");
     const items = charges.filter(({ name, amount }) => name.trim() || amount.trim())
       .map(({ name, amount }) => ({ name: name.trim(), amount: chargeAmount(amount) }));
     if (items.some(({ name, amount }) => !name || !Number.isSafeInteger(amount))) return setError("Nhập tên và số tiền nguyên (VND) cho từng phụ phí.");
@@ -166,7 +169,7 @@ export function BusinessTripRequestCreateBoard({ request, loadError }: { request
             }><Plus size={18} aria-hidden="true" /></button>
             <output>Tổng phụ phí <strong>{formatMoney(chargeTotal)}</strong></output>
           </div>
-          <RequestTextArea label="Mô tả" placeholder="Nhập mô tả" value={purpose} onValueChange={setPurpose} required />
+          <RequestTextArea label="Mô tả" placeholder="Nhập mô tả" value={purpose} onValueChange={setPurpose} required={descriptionRequired} />
         </section>
 
         <RequestFormFooter attachments={attachments} saving={saving} onDraft={() => send(false)} request={request} error={error} />

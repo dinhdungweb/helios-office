@@ -302,10 +302,16 @@ export type OvertimeRange = {
   gpsLocationIds?: string[]; wifiLocationIds?: string[];
   rowReason?: string; attendanceLocation?: string; attendancePosition?: string; note?: string; date: string; fromTime: string; toTime: string; overnight: boolean; minutes: number; kind: "weekday" | "day_off" | "holiday"; kindLabel: string; shiftCode: string | null };
 export type OvertimeCompensationPolicy = { leaveTypeId: string; minutesPerDay: number };
-export type OvertimeLimits = Partial<Record<"day" | "week" | "month" | "year", number>>;
+export type OvertimeAllowance = Partial<Record<"day" | "week" | "month" | "year", number>>;
+// Minutes. A null department is the whole company.
+export type OvertimeLimitRow = { departmentId: string | null } & Partial<Record<"year" | "month" | "week" | "weekday" | "dayOff", number>>;
+export type OvertimeLimits = { rows: OvertimeLimitRow[]; countExtensions: boolean };
 export type OvertimePunchMode = "default_yes" | "default_no" | "always" | "never" | "by_reason";
 export type OvertimeRules = { punchMode: OvertimePunchMode; reasonRequired: boolean };
-export type OvertimeSettings = { policy: OvertimeCompensationPolicy | null; limits: OvertimeLimits; rules: OvertimeRules; canManage: boolean };
+export type RuledRequestType = "leave" | "absence" | "overtime" | "checkin_out" | "shift_change" | "shift_extension" | "shift_registration" | "business_trip" | "work_regime" | "resignation";
+export type RequestRule = { enabled: boolean; minDays: number | null; maxDays: number | null; descriptionRequired: boolean; blockLongLeave: boolean };
+export type RequestRules = { types: Record<RuledRequestType, RequestRule>; blockLateEdit: boolean; extensionPunchMode: Exclude<OvertimePunchMode, "by_reason"> };
+export type RequestSettings = { policy: OvertimeCompensationPolicy | null; limits: OvertimeLimits; rules: OvertimeRules; general: RequestRules; canManage: boolean };
 export type CompensatoryCredit = OvertimeCompensationPolicy & { leaveTypeName: string; credits: Array<{ year: number; units: number }> };
 export type OvertimePayload = Omit<OvertimeRange, "kind"> & {
   kind: OvertimeRange["kind"] | "mixed";
@@ -477,7 +483,7 @@ export const DELEGABLE_REQUEST_TYPES = REQUEST_TYPE_OPTIONS;
 export type OvertimeReasonChoice = {
   id: string; name: string; requiredPunches: boolean; breaks: { fromTime: string; toTime: string }[];
 };
-export type OvertimeReasonTargets = Record<"departments" | "positions" | "accounts", { id: string; name: string }[]>;
+export type OvertimeReasonTargets = Record<"departments" | "positions" | "accounts", { id: string; name: string; parentId?: string | null }[]>;
 export type ReasonDraft = Omit<OvertimeReasonChoice, "id"> & {
   active: boolean; maximum?: number | null; period: "week" | "month";
   departmentIds: string[]; positionIds: string[]; accountIds: string[]; description: string;

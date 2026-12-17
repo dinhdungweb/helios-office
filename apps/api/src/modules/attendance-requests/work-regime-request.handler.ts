@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, type OnModuleInit } from "@nestjs/common";
 import type { Request } from "@prisma/client";
-import { IsBoolean, IsDateString, IsInt, IsString, Matches, Max, Min, MinLength, MaxLength } from "class-validator";
+import { IsBoolean, IsDateString, IsInt, IsOptional, IsString, Matches, Max, Min, MinLength, MaxLength } from "class-validator";
 import { RequestTypeRegistry, type ConditionFieldDef, type HandlerContext, type RequestTypeHandler } from "../approvals/engine/request-types";
 import { AttendanceRecalcService } from "../attendance/attendance-recalc.service";
 import { datesBetween } from "../shifts/shift-resolver";
@@ -11,7 +11,7 @@ const isoDay = /^\d{4}-\d{2}-\d{2}$/;
 
 class WorkRegimeDto {
   @IsString() @MinLength(1) @MaxLength(40) reasonCode!: string;
-  @IsString() @MinLength(1) @MaxLength(5000) reason!: string;
+  @IsOptional() @IsString() @MaxLength(5000) reason?: string;
   @IsDateString({ strict: true }) @Matches(isoDay) fromDate!: string;
   @IsDateString({ strict: true }) @Matches(isoDay) toDate!: string;
   @IsBoolean() flexible!: boolean;
@@ -35,7 +35,7 @@ export class WorkRegimeRequestHandler implements RequestTypeHandler<WorkRegimePa
   async prepare(raw: unknown, context: HandlerContext & { requestId?: string }) {
     const dto = await parsePayload(WorkRegimeDto, raw, "Hãy chọn lý do, khoảng ngày và thời lượng làm theo chế độ.");
     const reason = (await getWorkRegimeReasons(context.tx)).find(({ code }) => code === dto.reasonCode);
-    if (!reason || !dto.reason.trim()) throw new BadRequestException("Chọn lý do đang dùng và nhập mô tả.");
+    if (!reason) throw new BadRequestException("Chọn lý do đang dùng.");
     const duration = dto.flexible ? dto.total : dto.late + dto.early;
     if (!duration || duration > reason.total || (!dto.flexible && (dto.late > reason.late || dto.early > reason.early))) {
       throw new BadRequestException(`Thời lượng phải nằm trong hạn mức lý do: muộn ${reason.late}, sớm ${reason.early}, tổng ${reason.total} phút.`);
@@ -53,7 +53,7 @@ export class WorkRegimeRequestHandler implements RequestTypeHandler<WorkRegimePa
     if (other.some(({ payload }) => (payload as unknown as WorkRegimePayload).days.some((date) => requested.has(date)))) {
       throw new BadRequestException("Đã có đơn làm theo chế độ ở một ngày trong khoảng đã chọn.");
     }
-    const payload: WorkRegimePayload = { ...dto, late: dto.flexible ? 0 : dto.late, early: dto.flexible ? 0 : dto.early, total: duration, reason: dto.reason.trim(), reasonLabel: reason.label, days };
+    const payload: WorkRegimePayload = { ...dto, late: dto.flexible ? 0 : dto.late, early: dto.flexible ? 0 : dto.early, total: duration, reason: dto.reason?.trim() ?? "", reasonLabel: reason.label, days };
     return {
       payload,
       summary: { title: `Làm theo chế độ · ${reason.label}`, subType: reason.code, fromDate: dbDate(days[0]), toDate: dbDate(days[days.length - 1]), quantity: days.length, unit: "day" as const }

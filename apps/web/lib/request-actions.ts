@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
 import { getRequestParticipants } from "@/lib/request-api";
-import type { OvertimeReasonCatalog, OvertimeReasonTargets, OvertimeRules, OvertimeSettings, ReasonDraft, OvertimeCompensationPolicy, OvertimeLimits, RequestCloudFile, RequestFormField, RequestList, RequestRelatedItem, ShiftExchangeOptions } from "@/lib/request-format";
+import type { OvertimeReasonCatalog, OvertimeReasonTargets, OvertimeRules, RequestRules, RequestSettings, ReasonDraft, OvertimeAllowance, OvertimeCompensationPolicy, OvertimeLimits, RequestCloudFile, RequestFormField, RequestList, RequestRelatedItem, ShiftExchangeOptions } from "@/lib/request-format";
 import type { Delegation, DelegationPerson, LeavePreview, LeaveRange, LeaveReason, LeaveReasonCatalog, LeaveType, RequestCreationResult, RequestCreationTarget, RequestDetail, RequestOptions, WorkRegimeReason } from "@/lib/request-format";
 
 // Server actions of the "Đơn từ" module. Every result carries the API's own reason when it refuses.
@@ -127,20 +127,28 @@ export async function shiftExchangeOptionsAction(date: string, employeeId: strin
   return call<ShiftExchangeOptions>(`/attendance-requests/swap-options?${query}`, "GET");
 }
 
-export async function overtimePolicyAction() {
-  return call<OvertimeSettings>("/attendance-requests/overtime-policy", "GET");
+export async function requestSettingsAction() {
+  return call<RequestSettings>("/attendance-requests/overtime-policy", "GET");
 }
 
-export async function saveOvertimePolicyAction(policy: OvertimeCompensationPolicy | null, limits: OvertimeLimits, rules: OvertimeRules) {
-  return call<OvertimeSettings>("/attendance-requests/overtime-policy", "PUT", {
-    enabled: Boolean(policy), ...policy, limits, rules
-  });
+export async function saveRequestSettingsAction({ policy, limits, rules, general }: { policy: OvertimeCompensationPolicy | null; limits: OvertimeLimits; rules: OvertimeRules; general: RequestRules }) {
+  return call<RequestSettings>("/attendance-requests/overtime-policy", "PUT", { enabled: Boolean(policy), ...policy, limits, rules, general });
+}
+
+export async function requestSettingsHistoryAction(_id: string, query: import("./employment-reason-actions").EmploymentReasonHistoryQuery) {
+  const params = new URLSearchParams(Object.entries(query).filter(([, value]) => value !== undefined).map(([key, value]) => [key, String(value)]));
+  return call<import("./employment-reason-actions").EmploymentReasonHistory>(`/attendance-requests/overtime-policy/history?${params}`, "GET");
+}
+
+// LV-38: which requests can be created and what their forms ask for.
+export async function requestFormRulesAction() {
+  return call<RequestRules>("/attendance-requests/form-rules", "GET");
 }
 
 export async function overtimeAllowanceAction(date: string, employeeId?: string) {
   const query = new URLSearchParams({ date });
   if (employeeId) query.set("employeeId", employeeId);
-  return call<OvertimeLimits>(`/attendance-requests/overtime-allowance?${query}`, "GET");
+  return call<OvertimeAllowance>(`/attendance-requests/overtime-allowance?${query}`, "GET");
 }
 
 export async function submitRequestAction(id: string) {

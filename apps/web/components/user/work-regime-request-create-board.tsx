@@ -1,5 +1,6 @@
 "use client";
 
+import { useRequestFormRules } from "./request-form-rules";
 import Link from "next/link";
 import { useState } from "react";
 import type { RequestDetail, WorkRegimeReason } from "@/lib/request-format";
@@ -44,8 +45,10 @@ export function WorkRegimeRequestCreateBoard({ reasons, canManage, request, load
     setForm((current) => ({ ...current, ...patch }));
   }
 
+  const { descriptionRequired } = useRequestFormRules("work_regime");
+
   function send(submit: boolean) {
-    if (!selected || !form.reason.trim()) return setError("Hãy chọn lý do và nhập mô tả.");
+    if (!selected) return setError("Hãy chọn lý do.");
     const duration = form.flexible ? form.total : form.late + form.early;
     if (!duration) return setError("Hãy nhập thời lượng làm theo chế độ.");
     if (duration > selected.total || (!form.flexible && (form.late > selected.late || form.early > selected.early))) {
@@ -91,7 +94,7 @@ export function WorkRegimeRequestCreateBoard({ reasons, canManage, request, load
             </div>
           )}
           {selected && <p className="request-limit-note">Tối đa {selected.total} phút mỗi ngày · Đi muộn {selected.late} phút · Về sớm {selected.early} phút</p>}
-          <RequestTextArea required value={form.reason} onValueChange={(reason) => set({ reason })} />
+          <RequestTextArea required={descriptionRequired} value={form.reason} onValueChange={(reason) => set({ reason })} />
           {canManage && <Link className="request-settings-link" href={{ pathname: "/user/requests/settings/work-regime-reasons" }}>Cài đặt lý do và thời lượng</Link>}
         </section>
         <RequestFormFooter attachments={attachments} saving={saving} disabled={reasons.length === 0} onDraft={() => send(false)} request={request} error={error} />

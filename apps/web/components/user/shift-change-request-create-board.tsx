@@ -1,5 +1,6 @@
 "use client";
 
+import { useRequestFormRules } from "./request-form-rules";
 import { useEffect, useState } from "react";
 import { Plus, X } from "@/lib/icons";
 import { shiftLabel, type RequestDetail, type ShiftChangePayload, type ShiftExchangeOptions } from "@/lib/request-format";
@@ -51,12 +52,12 @@ export function ShiftChangeRequestCreateBoard({ request, loadError }: { request?
   const [reason, setReason] = useState(initial?.reason ?? "");
   const { save, saving, error, setError, attachments } = useRequestSave("shift_change", request, loadError);
   const paired = mode === "colleague" || rows.some((row) => row.exchangeDate && row.exchangeDate !== row.date);
+  const { descriptionRequired } = useRequestFormRules("shift_change");
   function send(submit: boolean) {
-    if (!reason.trim()) return setError("Hãy nhập mô tả đổi ca.");
     if (mode === "colleague" && !colleagueId) return setError("Hãy chọn đồng nghiệp cần đổi ca.");
     const entries = rows.map((row) => ({ date: row.date, toShiftId: mode === "self" && (!row.exchangeDate || row.exchangeDate === row.date) ? row.toShiftId : undefined, exchangeDate: row.exchangeDate && row.exchangeDate !== row.date || mode === "colleague" ? row.exchangeDate : undefined, colleagueId: mode === "colleague" ? colleagueId : undefined }));
     if (entries.some((entry) => !entry.date || (!entry.exchangeDate && !entry.toShiftId))) return setError("Hãy chọn ngày và ca muốn làm cho từng dòng.");
-    save(rows.length === 1 ? { ...entries[0], reason: reason.trim() } : { entries, reason: reason.trim() }, submit);
+    save(rows.length === 1 ? { ...entries[0], reason: reason.trim() || undefined } : { entries, reason: reason.trim() || undefined }, submit);
   }
   return <main className="leave-create-page" aria-label={request ? `Sửa đơn ${request.code}` : "Tạo mới đơn đổi ca"}>
     <form className="leave-create-form" onSubmit={(event) => { event.preventDefault(); send(true); }}>
@@ -66,7 +67,7 @@ export function ShiftChangeRequestCreateBoard({ request, loadError }: { request?
         {rows.map((row, index) => <ShiftChangeRow key={row.key} row={row} index={index} multiple={rows.length > 1} mode={mode} colleagueId={colleagueId} onColleagueChange={setColleagueId} update={(patch) => setRows((rows) => rows.map((item) => item.key === row.key ? {...item, ...patch} : item))} remove={rows.length > 1 ? () => setRows((rows) => rows.filter((item) => item.key !== row.key)) : undefined} />)}
         <button className="leave-add-time" type="button" aria-label="Thêm dòng đổi ca" disabled={rows.length >= 10 || Boolean(paired)} title={paired ? "Mỗi đơn hoán đổi gồm một cặp ca; tạo đơn riêng cho cặp tiếp theo." : undefined} onClick={() => setRows((rows) => [...rows, { key: Math.max(...rows.map(({key}) => key)) + 1, date: rows.at(-1)!.date, exchangeDate: rows.at(-1)!.date, toShiftId: "" }])}><Plus size={18} aria-hidden="true" /></button>
         {mode === "colleague" && <p className="request-limit-note">Đồng nghiệp xác nhận ca đổi trước khi đơn chuyển sang quy trình duyệt.</p>}
-        <RequestTextArea value={reason} onValueChange={setReason} required />
+        <RequestTextArea value={reason} onValueChange={setReason} required={descriptionRequired} />
       </section>
       <RequestFormFooter attachments={attachments} saving={saving} onDraft={() => send(false)} request={request} error={error} />
     </form>

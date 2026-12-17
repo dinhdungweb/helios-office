@@ -1,5 +1,6 @@
 "use client";
 
+import { useRequestFormRules } from "./request-form-rules";
 import { AssignmentMultiSelect } from "@/components/hcns/assignment-multi-select";
 import { RequestDateField, RequestTimeField } from "./request-date-time-fields";
 import { RequestTextArea } from "./request-fields";
@@ -112,6 +113,8 @@ export function OvertimeRequestCreateBoard({ request, loadError }: { request?: R
   const { save, saving, error, setError, attachments } = useRequestSave("overtime", request, loadError);
   const minutes = rows.reduce((total, row) => total + spanMinutes(row.fromTime, row.toTime, row.breaks), 0);
 
+  const { descriptionRequired } = useRequestFormRules("overtime");
+
   const send = (submit: boolean) => {
     if (rows.some((row) => !row.date || !row.fromTime || !row.toTime)) return setError("Hãy nhập đủ ngày, giờ bắt đầu và giờ kết thúc của từng khoảng làm thêm.");
     save({ ranges: rows.map(range => ({
@@ -161,7 +164,7 @@ export function OvertimeRequestCreateBoard({ request, loadError }: { request?: R
           </button>
           <p className="leave-type-hint">{minutes > 0 ? `Thời lượng: ${formatHours(Math.round((minutes / 60) * 100) / 100)} · ` : ""}Giờ làm thêm phải nằm ngoài ca. Giờ kết thúc nhỏ hơn giờ bắt đầu nghĩa là làm qua nửa đêm.</p>
 
-          <RequestTextArea value={reason} onValueChange={setReason} required />
+          <RequestTextArea value={reason} onValueChange={setReason} required={descriptionRequired} />
         </section>
 
         <RequestFormFooter attachments={attachments} saving={saving} onDraft={() => send(false)} request={request} error={error} />

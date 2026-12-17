@@ -1,5 +1,6 @@
 "use client";
 
+import { useRequestFormRules } from "./request-form-rules";
 import { RequestDateField } from "./request-date-time-fields";
 import { RequestSelectField, RequestTextArea } from "./request-fields";
 
@@ -20,6 +21,8 @@ export function ResignationRequestCreateBoard({ request, loadError }: { request?
   const submissionDate = request?.submittedAt
     ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date(request.submittedAt))
     : today();
+
+  const { descriptionRequired } = useRequestFormRules("resignation");
 
   const send = (submit: boolean) => {
     if (!lastWorkingDate) return setError("Hãy chọn ngày đến ngày làm việc cuối.");
@@ -47,7 +50,7 @@ export function ResignationRequestCreateBoard({ request, loadError }: { request?
           </div>
 
           {notice !== null && <p className="request-limit-note">Báo trước {Math.max(0, notice)} ngày đến ngày làm việc cuối.</p>}
-          <RequestTextArea label="Mô tả" required value={handover} onValueChange={setHandover} placeholder="Nhập mô tả" />
+          <RequestTextArea label="Mô tả" required={descriptionRequired} value={handover} onValueChange={setHandover} placeholder="Nhập mô tả" />
         </section>
 
         <RequestFormFooter attachments={attachments} saving={saving} onDraft={() => send(false)} request={request} error={error} />

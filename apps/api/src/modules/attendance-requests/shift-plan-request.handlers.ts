@@ -7,7 +7,8 @@ import { zonedInstant } from "../attendance/engine/zoned-time";
 import { RequestTypeRegistry, type ConditionFieldDef, type HandlerContext, type RequestTypeHandler } from "../approvals/engine/request-types";
 import { offsetFromStart, requiredMinutesFor, shiftLengthMinutes } from "../shifts/shift-rules";
 import { OvertimeRequestHandler, overtimePayloadOf, type OvertimePayload } from "./overtime-request.handler";
-import { assertOvertimeLimits } from "./overtime-limits";
+import { overtimePunchesRequired } from "./overtime-rules";
+import { readRequestRules } from "./request-rules";
 import { assertPeriodsOpen, dbDate, formatMinutes, isoDate, parsePayload, recalculateLater, resolveDay, revokeAdjustments, sameTypeRequests, timeZoneOf } from "./request-day";
 
 class ShiftPlanRowDto {
@@ -64,7 +65,6 @@ export class ShiftRegistrationRequestHandler implements RequestTypeHandler<Regis
 
   async prepare(raw: unknown, context: HandlerContext & { requestId?: string }) {
     const { entries, reason, registrationMode } = await planEntries(raw, context);
-    if (!reason) throw new BadRequestException("Hãy nhập mô tả đăng ký ca.");
     const dates = entries.map(({ date }) => date);
     if (new Set(dates).size !== dates.length) throw new BadRequestException("Lịch chính chỉ cho đăng ký một ca trong mỗi ngày.");
     const span = (Date.parse(dates[dates.length - 1]) - Date.parse(dates[0])) / 86_400_000 + 1;
@@ -152,7 +152,9 @@ export class ShiftExtensionRequestHandler implements RequestTypeHandler<Extensio
       if (shift.type === "flexible") throw new BadRequestException(`Ca ${shift.code} cần có giờ cố định để tính tăng ca.`);
       return { date, fromTime: shiftLabel(shift.startMinute), toTime: shiftLabel(shift.endMinute) };
     });
-    const computed = await this.overtime.prepare({ ranges, reason, attendanceCloseRequested }, context, false);
+    const { extensionPunchMode } = await readRequestRules(context.tx);
+    const computed = await this.overtime.prepare({ ranges, reason,
+      attendanceCloseRequested: overtimePunchesRequired(extensionPunchMode, undefined, attendanceCloseRequested) }, context, false);
     const minutes = entries.reduce((sum, { shiftId }) => sum + requiredMinutesFor(shifts.get(shiftId)!), 0);
     const windows = entries.flatMap(({ date, shiftId }) => {
       const shift = shifts.get(shiftId)!;
@@ -164,7 +166,6 @@ export class ShiftExtensionRequestHandler implements RequestTypeHandler<Extensio
       return [{ date, start, end: breakStart }, { date, start: breakEnd, end }].filter((window) => window.start < window.end);
     });
     const workMinutes = windows.map(({ date, start, end }) => ({ date, minutes: end - start }));
-    await assertOvertimeLimits(context.tx, context.requesterId, workMinutes, context.requestId);
     return {
       payload: {
         ...computed.payload, entries, windows, minutes,
@@ -187,10 +188,6 @@ export class ShiftExtensionRequestHandler implements RequestTypeHandler<Extensio
 
   affectedDates(request: Request) {
     return this.overtime.affectedDates(request);
-  }
-
-  async onSubmitted(request: Request, context: HandlerContext) {
-    await this.overtime.onSubmitted(request, context);
   }
 
   async onApproved(request: Request, context: HandlerContext) {

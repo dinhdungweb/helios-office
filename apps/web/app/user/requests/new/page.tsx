@@ -12,7 +12,8 @@ import { ShiftPlanRequestCreateBoard } from "@/components/user/shift-plan-reques
 import { UserFrame } from "@/components/user/user-frame";
 import { RequestTargetsProvider } from "@/components/user/request-creation-targets";
 import { WorkRegimeRequestCreateBoard } from "@/components/user/work-regime-request-create-board";
-import { requestCreationTargetsAction, workRegimeReasonsAction } from "@/lib/request-actions";
+import { RequestFormRulesProvider } from "@/components/user/request-form-rules";
+import { requestCreationTargetsAction, requestFormRulesAction, workRegimeReasonsAction } from "@/lib/request-actions";
 import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
 import { getLeaveTypeOptions, getLeaveTypes, getMyBalances, getRequestDetail } from "@/lib/request-api";
 import { requestTypeOfSlug, type RequestDetail } from "@/lib/request-format";
@@ -61,9 +62,25 @@ export default async function NewRequestPage({ searchParams }: NewRequestPagePro
       </UserFrame>
     );
   }
-  const withTargets = (content: React.ReactNode) => onBehalf
-    ? <RequestTargetsProvider allowed>{content}</RequestTargetsProvider>
-    : content;
+  const rules = await requestFormRulesAction();
+  // A type that is turned off takes no new requests; one that already exists can still be opened.
+  if (!params?.id && rules.ok && Object.entries(rules.data.types).some(([name, rule]) => name === type && !rule.enabled)) {
+    return (
+      <UserFrame activeModule="requests" requestBackHref={back} showSearch title={forms[type]?.title ?? "Tạo mới đơn từ"}>
+        <main className="leave-create-page">
+          <section className="request-creation-unavailable">
+            <h2>Công ty không sử dụng loại đơn này</h2>
+            <Link className="secondary-button" href="/user/requests">Về danh sách đơn từ</Link>
+          </section>
+        </main>
+      </UserFrame>
+    );
+  }
+  const withContext = (content: React.ReactNode) => (
+    <RequestFormRulesProvider rules={rules.ok ? rules.data : null}>
+      {onBehalf ? <RequestTargetsProvider allowed>{content}</RequestTargetsProvider> : content}
+    </RequestFormRulesProvider>
+  );
   const request = params?.id ? await getRequestDetail(params.id) : null;
   const editable = request?.ok && request.data.permissions.canEdit && request.data.type === type ? request.data : null;
   const requestError =
@@ -78,7 +95,7 @@ export default async function NewRequestPage({ searchParams }: NewRequestPagePro
     const canManage = session?.account?.adminRole === "system_admin" || Boolean(session?.account?.effectivePermissionKeys.includes("permission.attendance-timesheets.manage"));
     return (
       <UserFrame activeModule="requests" requestBackHref={back} showSearch title={editable ? `Sửa đơn ${editable.code}` : "Tạo mới đơn làm theo chế độ"}>
-        {withTargets(<WorkRegimeRequestCreateBoard request={editable} loadError={reasons.ok ? requestError : reasons.error} reasons={reasons.ok ? reasons.data : []} canManage={canManage} />)}
+        {withContext(<WorkRegimeRequestCreateBoard request={editable} loadError={reasons.ok ? requestError : reasons.error} reasons={reasons.ok ? reasons.data : []} canManage={canManage} />)}
       </UserFrame>
     );
   }
@@ -87,7 +104,7 @@ export default async function NewRequestPage({ searchParams }: NewRequestPagePro
   if (form) {
     return (
       <UserFrame activeModule="requests" requestBackHref={back} showSearch title={editable ? `Sửa đơn ${editable.code}` : form.title}>
-        {withTargets(form.render({ request: editable, loadError: requestError }))}
+        {withContext(form.render({ request: editable, loadError: requestError }))}
       </UserFrame>
     );
   }
@@ -97,7 +114,7 @@ export default async function NewRequestPage({ searchParams }: NewRequestPagePro
 
   return (
     <UserFrame activeModule="requests" requestBackHref={back} showSearch title={editable ? `Sửa đơn ${editable.code}` : "Tạo mới đơn xin nghỉ"}>
-      {withTargets(<LeaveRequestCreateBoard
+      {withContext(<LeaveRequestCreateBoard
         balances={balances?.ok ? balances.data.balances : []}
         leaveTypes={leaveTypes.ok ? leaveTypes.data : []}
         loadError={loadError}

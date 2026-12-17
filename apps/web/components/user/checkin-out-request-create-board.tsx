@@ -1,5 +1,6 @@
 "use client";
 
+import { useRequestFormRules } from "./request-form-rules";
 import { RequestDateField, RequestTimeField } from "./request-date-time-fields";
 import { RequestSelectField, RequestTextArea } from "./request-fields";
 
@@ -24,6 +25,8 @@ export function CheckinOutRequestCreateBoard({ request, loadError }: { request?:
   const [reason, setReason] = useState(initial?.reason ?? "");
   const { options, error: optionsError } = useDayOptions(date);
   const { save, saving, error, setError, attachments } = useRequestSave("checkin_out", request, loadError);
+
+  const { descriptionRequired } = useRequestFormRules("checkin_out");
 
   const send = (submit: boolean) => {
     if (!(entry !== "out" && checkIn) && !(entry !== "in" && checkOut)) return setError("Hãy nhập giờ vào, giờ ra hoặc cả hai cần giải trình.");
@@ -65,7 +68,7 @@ export function CheckinOutRequestCreateBoard({ request, loadError }: { request?:
           {optionsError ? <p className="leave-preview-error" role="alert">{optionsError}</p> : null}
           <p className="leave-type-hint">Chỉ nhập giờ cần bổ sung hoặc sửa. Với ca đêm, giờ ra trước giờ vào ca được tính sang ngày hôm sau.</p>
 
-          <RequestTextArea value={description} onValueChange={setDescription} />
+          <RequestTextArea value={description} onValueChange={setDescription} required={descriptionRequired} />
         </section>
 
         <RequestFormFooter attachments={attachments} saving={saving} onDraft={() => send(false)} request={request} error={error} />

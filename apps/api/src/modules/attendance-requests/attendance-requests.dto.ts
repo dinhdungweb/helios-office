@@ -127,7 +127,7 @@ export class BusinessTripPayloadDto {
   @ApiPropertyOptional({ enum: ["domestic", "international"] }) @IsOptional() @IsIn(["domestic", "international"])
   travelType?: "domestic" | "international";
   @ApiProperty({ example: "Đà Nẵng" }) @IsString() @MaxLength(300) destination!: string;
-  @ApiProperty({ example: "Gặp đối tác, khảo sát cửa hàng" }) @IsString() @MaxLength(5000) purpose!: string;
+  @ApiPropertyOptional({ example: "Gặp đối tác, khảo sát cửa hàng" }) @IsOptional() @IsString() @MaxLength(5000) purpose?: string;
   @ApiPropertyOptional({ example: "Máy bay" }) @IsOptional() @IsString() @MaxLength(200) transport?: string;
   @ApiPropertyOptional({ example: 5000000, description: "Estimated cost in VND." }) @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(10_000_000_000) estimatedCost?: number;
 

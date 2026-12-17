@@ -9,7 +9,7 @@ import { FormField, FormInput, FormTextarea, ModalDialog } from "@/components/ui
 import { createDepartmentAction, type DepartmentFormState } from "@/lib/org-chart-actions";
 import type { OrgChartData, OrgEmployeeOption } from "@/lib/org-chart-api";
 import { payrollTemplatePath } from "@/lib/payroll-template";
-import { requestCreationTargetsAction } from "@/lib/request-actions";
+import { requestCreationTargetsAction, requestFormRulesAction } from "@/lib/request-actions";
 import { useRequestNavigation } from "./request-navigation";
 import { REQUEST_FORM_SLUG } from "@/lib/request-format";
 import { CalendarBlank, CaretRight, CheckCircle, Clock, FileText, Plus, User } from "@/lib/icons";
@@ -46,7 +46,7 @@ const requestCreateItems = [
   { label: "Đề xuất", description: "Đề xuất mua sắm, tạm ứng hoặc thanh toán.", icon: FileText, href: "/user/requests/new?type=proposal" }
 ];
 
-function RequestQuickCreateDialog({ onBehalfTypes, onClose }: { onBehalfTypes?: string[]; onClose: () => void }) {
+function RequestQuickCreateDialog({ onBehalfTypes, hiddenSlugs, onClose }: { onBehalfTypes?: string[]; hiddenSlugs: string[]; onClose: () => void }) {
   const { backUrl } = useRequestNavigation();
   const dialogRef = useRef<HTMLDialogElement>(null);
 
@@ -55,7 +55,10 @@ function RequestQuickCreateDialog({ onBehalfTypes, onClose }: { onBehalfTypes?: 
   }, []);
 
   const slugs = new Set(onBehalfTypes?.map((type) => REQUEST_FORM_SLUG[type]));
-  const items = onBehalfTypes ? requestCreateItems.filter(({ href }) => slugs.has(href.split("type=")[1])) : requestCreateItems;
+  const items = requestCreateItems.filter(({ href }) => {
+    const slug = href.split("type=")[1];
+    return onBehalfTypes ? slugs.has(slug) : !hiddenSlugs.includes(slug);
+  });
   return (
     <ModalDialog ref={dialogRef} className="request-quick-create-dialog" title={onBehalfTypes ? "Tạo mới đơn từ cho người khác" : "Tạo mới đơn từ"} onCloseRequest={onClose} onClose={onClose}>
       <div className="request-quick-create-grid">
@@ -410,14 +413,26 @@ export function UserQuickCreateMenu({
   const [isDepartmentTypeDialogOpen, setIsDepartmentTypeDialogOpen] = useState(false);
   const [requestDialog, setRequestDialog] = useState<"self" | "on-behalf" | null>(null);
   const [onBehalfTypes, setOnBehalfTypes] = useState<string[]>([]);
+  // LV-38: request types the company turned off.
+  const [hiddenSlugs, setHiddenSlugs] = useState<string[]>([]);
   const [activeGroup, setActiveGroup] = useState<"requests" | null>(null);
   const menuId = useId();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const firstItemRef = useRef<HTMLAnchorElement | HTMLButtonElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const isAdminMode = mode === "admin";
-  const quickCreateItems = isAdminMode ? [] : getDynamicQuickCreateItems(fallbackMenuKeys ?? null);
+  const quickCreateItems = isAdminMode ? [] : getDynamicQuickCreateItems(fallbackMenuKeys ?? null)
+    .filter((item) => item.type !== "link" || !hiddenSlugs.some((slug) => item.href.endsWith(`requests/new?type=${slug}`)));
   const checkCreationAccess = isOpen && allowRequestOnBehalf && quickCreateItems.some(({ key }) => key === "requests");
+
+  useEffect(() => {
+    if (!isOpen || isAdminMode) return;
+    let current = true;
+    void requestFormRulesAction().then((result) => {
+      if (current && result.ok) setHiddenSlugs(Object.entries(result.data.types).filter(([, rule]) => !rule.enabled).map(([type]) => REQUEST_FORM_SLUG[type]));
+    });
+    return () => { current = false; };
+  }, [isAdminMode, isOpen]);
 
   useEffect(() => {
     if (!checkCreationAccess) return;
@@ -664,7 +679,7 @@ export function UserQuickCreateMenu({
       ) : null}
       {isBusinessDialogOpen ? <BusinessUnitDialog onClose={() => setIsBusinessDialogOpen(false)} /> : null}
       {isDepartmentTypeDialogOpen ? <DepartmentTypeDialog onClose={() => setIsDepartmentTypeDialogOpen(false)} /> : null}
-      {requestDialog ? <RequestQuickCreateDialog onBehalfTypes={requestDialog === "on-behalf" ? onBehalfTypes : undefined} onClose={() => {
+      {requestDialog ? <RequestQuickCreateDialog hiddenSlugs={hiddenSlugs} onBehalfTypes={requestDialog === "on-behalf" ? onBehalfTypes : undefined} onClose={() => {
         setRequestDialog(null);
         triggerRef.current?.focus();
       }} /> : null}

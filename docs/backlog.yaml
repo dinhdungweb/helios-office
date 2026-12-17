@@ -1443,7 +1443,7 @@ modules:
         status: done
         depends: [LV-18, LV-28]
         api: ["GET /attendance-requests/overtime-policy", "PUT /attendance-requests/overtime-policy", "GET /attendance-requests/overtime-allowance", "GET /attendance-requests/overtime-reasons/targets", "POST /attendance-requests/overtime-reasons", "GET /attendance-requests/overtime-reasons", "GET /attendance-requests/overtime-reasons/:id/history", "PATCH /attendance-requests/overtime-reasons/:id", "DELETE /attendance-requests/overtime-reasons/:id"]
-        ui: ["/user/requests/settings/overtime-policy", "/user/requests/settings/overtime-reasons"]
+        ui: ["/user/requests/settings/general", "/user/requests/settings/overtime-reasons"]
         note: "17/12 đã có danh mục Lý do làm thêm (giới hạn, phạm vi, yêu cầu chốt, thời gian nghỉ), 5 kiểu Đơn làm thêm yêu cầu chốt, Bắt buộc chọn lý do, trang Cài đặt chung theo khung Trial. Nghỉ bù theo từng dòng, người duyệt cuối đổi được, quỹ cộng và thu hồi qua sổ cái, giờ theo lần chấm thực tế khi yêu cầu chốt. Phần chưa đo được trên Trial tách sang LV-39, cài đặt chung khác sang LV-38. Xem docs/test-reports/2026-12-17-lv34-overtime-reasons-rules.md."
       - id: LV-35
         title: Kê phụ phí công tác theo hạng mục
@@ -1468,17 +1468,25 @@ modules:
         depends: [LV-36]
         note: "17/12 đủ các trường của Trial: Được tạo trước, Tối đa theo tuần, tháng, quý, năm, Phòng ban, Vị trí, Người áp dụng, Dùng hết phép năm trước và ngưỡng bỏ qua, Mô tả, Người tạo, Người cập nhật. Quy tắc được kiểm tra khi tạo đơn và khi gửi duyệt. Bắt buộc đính kèm file nay chặn gửi đơn. Form tạo đơn chỉ hiện lý do áp dụng cho người xin nghỉ. Không xóa được lý do có sẵn. Trường Áp dụng cho (giới tính) vẫn chỉ để hiển thị. Xem docs/test-reports/2026-12-17-lv37-leave-type-rules.md."
       - id: LV-38
-        title: Các cài đặt chung còn lại của Đơn từ như 1Office
+        title: Các cài đặt chung theo từng loại đơn và giới hạn làm thêm theo phòng ban như 1Office
         phase: 9
-        status: todo
+        api: ["GET /attendance-requests/form-rules", "GET /attendance-requests/overtime-policy/history"]
+        ui: /user/requests/settings/general
+        status: done
         depends: [LV-34]
-        note: "17/12 đo trên Trial, trang Cài đặt chung của Đơn từ. Từng loại đơn có: bật tắt sử dụng đơn, số ngày tối thiểu và tối đa được làm đơn, bắt buộc mô tả, chặn tạo đơn khi nghỉ dài hạn. Riêng đơn làm thêm còn: hạn mức theo phòng ban, tách Giờ/ngày thường và Giờ/ngày nghỉ tuần, cộng dồn giờ tăng ca vào giới hạn."
+        note: "17/12 trang Cài đặt chung gồm 10 loại đơn theo thứ tự và chữ của Trial: bật tắt, số ngày tối thiểu và tối đa, bắt buộc mô tả, chặn khi nghỉ dài hạn. Giới hạn làm thêm theo phòng ban (phòng ban cấp trên gần nhất), tách ngày thường và ngày nghỉ tuần, cộng dồn giờ tăng ca, đơn tăng ca yêu cầu chốt, chặn sửa đơn quá hạn, lịch sử hoạt động. Các cài đặt đổi cách tính công và cách duyệt tách sang LV-40. Xem docs/test-reports/2026-12-17-lv38-request-general-settings.md."
       - id: LV-39
         title: Đối chiếu quỹ nghỉ bù nhiều tháng và chốt qua ngày với 1Office
         phase: 9
         status: todo
         depends: [LV-34]
         note: "Tách từ LV-34. Trial chưa có trường hợp quỹ nghỉ bù dương để so cách phân bổ nhiều tháng, độ làm tròn và chốt không phân loại vào ra qua ngày. Helios đang làm tròn xuống 0,01 ngày theo năm."
+      - id: LV-40
+        title: Cài đặt chung của Đơn từ làm đổi cách tính công và cách duyệt như 1Office
+        phase: 9
+        status: todo
+        depends: [LV-38]
+        note: "Tách từ LV-38, đo trên Trial 17/12. Đơn xin nghỉ: cho phép xin nghỉ theo giờ, không cho tạo vào ngày chưa phân ca, không cho tạo vào ngày nghỉ tuần hoặc nghỉ lễ, công tính theo ngày thực tế, tách đơn nghỉ phép và nghỉ bù nhiều ngày. Đơn vắng mặt: tính đi muộn, về sớm theo giờ chấm công thật. Đơn checkin/out: giới hạn số lần theo chu kỳ tháng tự nhiên, danh mục lý do. Đơn công tác: danh mục lý do, công tác phí, phương tiện. Cài đặt khác: tự động chuyển đơn chờ duyệt sang không duyệt sau khi chốt, người được phép tạo hộ, cài đặt nhãn."
 
   # ---------------------------------------------------------------------------
   - code: AP

@@ -70,7 +70,7 @@ export class OvertimeReasonsController {
   @Get("targets")
   async targets() {
     const [departments, positions, accounts] = await Promise.all([
-      this.prisma.department.findMany({ where: { status: "active" }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+      this.prisma.department.findMany({ where: { status: "active" }, select: { id: true, name: true, parentId: true }, orderBy: { name: "asc" } }),
       this.prisma.jobPosition.findMany({ where: { status: "active" }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
       this.prisma.userAccount.findMany({ where: { accountStatus: "active" }, select: { id: true, displayName: true }, orderBy: { displayName: "asc" } })
     ]);

@@ -14,6 +14,7 @@ import { OvertimeRequestHandler } from "./overtime-request.handler";
 import { OvertimeCompensationService } from "./overtime-compensation.service";
 import { OvertimeAllowanceController } from "./overtime-allowance.controller";
 import { OvertimePolicyController } from "./overtime-policy.controller";
+import { RequestFormRulesController } from "./request-form-rules.controller";
 import { ResignationRequestHandler } from "./resignation-request.handler";
 import { ShiftChangeRequestHandler } from "./shift-change-request.handler";
 import { ShiftExchangeOptionsController } from "./shift-exchange-options.controller";
@@ -25,7 +26,7 @@ import { WorkRegimeRequestHandler } from "./work-regime-request.handler";
 // itself with the approval engine's RequestTypeRegistry on init, like LeaveRequestHandler.
 @Module({
   imports: [AuthModule, ApprovalsModule, AttendanceCalculationModule, EmployeeLifecycleModule, LeaveModule],
-  controllers: [AbsenceReasonsController, OvertimeReasonsController, AttendanceRequestOptionsController, ShiftExchangeOptionsController, OvertimePolicyController, OvertimeAllowanceController, WorkRegimeReasonsController],
+  controllers: [AbsenceReasonsController, OvertimeReasonsController, AttendanceRequestOptionsController, ShiftExchangeOptionsController, OvertimePolicyController, RequestFormRulesController, OvertimeAllowanceController, WorkRegimeReasonsController],
   providers: [AbsenceRequestHandler, OvertimeRequestHandler, OvertimeCompensationService, CheckinOutRequestHandler, ShiftChangeRequestHandler, ResignationRequestHandler, BusinessTripRequestHandler, ShiftExtensionRequestHandler, ShiftRegistrationRequestHandler, WorkRegimeRequestHandler]
 })
 export class AttendanceRequestsModule {}

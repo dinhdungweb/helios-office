@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { overtimeAllowanceAction } from "@/lib/request-actions";
-import { formatHours, type OvertimeLimits } from "@/lib/request-format";
+import { formatHours, type OvertimeAllowance } from "@/lib/request-format";
 import { useRequestTargets } from "./request-creation-targets";
 
 const periods = [
@@ -14,7 +14,7 @@ export function RequestOvertimeAllowance({ date, inline = false }: { date: strin
   const targets = useRequestTargets();
   const employeeId = targets?.selected.length === 1 ? targets.selected[0].id : undefined;
   const key = date && (!targets || employeeId) ? `${date}:${employeeId ?? "self"}` : "";
-  const [result, setResult] = useState<{ key: string; remaining: OvertimeLimits } | null>(null);
+  const [result, setResult] = useState<{ key: string; remaining: OvertimeAllowance } | null>(null);
   useEffect(() => {
     if (!key) return;
     let active = true;

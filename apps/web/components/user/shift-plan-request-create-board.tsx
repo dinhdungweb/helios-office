@@ -1,5 +1,6 @@
 "use client";
 
+import { useRequestFormRules } from "./request-form-rules";
 import { RequestDateField } from "./request-date-time-fields";
 import { CollapseButton } from "./collapse-button";
 import { RequestDescription } from "./request-description";
@@ -19,7 +20,8 @@ const registrationModes = [
   { value: "range", label: "Theo khoảng ngày" }
 ];
 
-function ShiftPlanFields({ row, index, update, remove, type, editableDate, terms, onTermsChange }: {
+function ShiftPlanFields({ row, index, update, remove, type, editableDate, terms, onTermsChange, fixedPunches }: {
+  fixedPunches?: boolean;
   terms?: { compensationMode: "work" | "leave"; attendanceCloseRequested: boolean };
   onTermsChange?: (value: { compensationMode: "work" | "leave"; attendanceCloseRequested: boolean }) => void;
   row: Row;
@@ -42,7 +44,7 @@ function ShiftPlanFields({ row, index, update, remove, type, editableDate, terms
           </label>
         )}
         <RequestSelectField label={extension ? "Ca tăng" : "Ca"} ariaLabel={`Ca, dòng ${index + 1}`} options={(options?.shifts ?? []).map((shift) => ({ value: shift.id, label: shiftLabel(shift) }))} placeholder="Chọn ca" value={row.shiftId} onValueChange={(shiftId) => update({ shiftId })} required />
-        {extension && terms && onTermsChange && <RequestOvertimeTerms value={terms} onChange={onTermsChange} inline closeLabel="Yêu cầu chốt" />}
+        {extension && terms && onTermsChange && <RequestOvertimeTerms value={terms} onChange={onTermsChange} fixedPunches={fixedPunches} inline closeLabel="Yêu cầu chốt" />}
         {extension && <RequestSelectField label="Lý do" ariaLabel={`Lý do tăng ca, dòng ${index + 1}`} value={row.rowReason ?? ""} onValueChange={(rowReason) => update({rowReason})} creatable options={[]} placeholder="Chọn lý do" />}
         {editableDate && (
           <button type="button" className="icon-button leave-row-remove" aria-label={`Xóa dòng ${index + 1}`} disabled={!remove} onClick={remove}>
@@ -61,8 +63,11 @@ export function ShiftPlanRequestCreateBoard({ type, request, loadError }: { type
     ? initial.entries.map((entry, key) => ({ key, ...entry }))
     : [{ key: 0, date: today(), shiftId: "" }]);
   const [reason, setReason] = useState(initial?.reason ?? "");
+  const { descriptionRequired, extensionPunchMode } = useRequestFormRules(type);
+  const fixedPunches = extensionPunchMode === "always" ? true : extensionPunchMode === "never" ? false : undefined;
   const [terms, setTerms] = useState<{ compensationMode: "work" | "leave"; attendanceCloseRequested: boolean }>(() => ({
-    compensationMode: request?.payload.compensatory ? "leave" : "work", attendanceCloseRequested: Boolean(request?.payload.attendanceCloseRequested)
+    compensationMode: request?.payload.compensatory ? "leave" : "work",
+    attendanceCloseRequested: fixedPunches ?? (request ? Boolean(request.payload.attendanceCloseRequested) : extensionPunchMode === "default_yes")
   }));
   const [formatted, setFormatted] = useState(request?.payload.descriptionFormat === "markdown");
   const [from, setFrom] = useState(rows[0].date);
@@ -94,7 +99,6 @@ export function ShiftPlanRequestCreateBoard({ type, request, loadError }: { type
   function send(submit: boolean) {
     if (!extension && mode === "range" && (!from || !to || Date.parse(to) - Date.parse(from) >= 10 * 86_400_000 || to < from)) return setError("Hãy chọn khoảng theo thứ tự và tối đa 10 ngày.");
     if (rows.some(({ date, shiftId }) => !date || !shiftId)) return setError("Hãy chọn ngày và ca cho từng dòng.");
-    if (!extension && !reason.trim()) return setError("Hãy nhập mô tả đăng ký ca.");
     save({
       entries: rows.map(({ key: _key, ...entry }) => entry),
       reason: reason.trim() || undefined,
@@ -106,7 +110,7 @@ export function ShiftPlanRequestCreateBoard({ type, request, loadError }: { type
   const detail = (
     <>
       {rows.map((row, index) => (
-        <ShiftPlanFields key={row.key} row={row} index={index} type={type} editableDate={editableDate} terms={terms} onTermsChange={setTerms} update={(patch) => setRows((current) =>
+        <ShiftPlanFields key={row.key} row={row} index={index} type={type} editableDate={editableDate} terms={terms} onTermsChange={setTerms} fixedPunches={fixedPunches !== undefined} update={(patch) => setRows((current) =>
           current.map((item) => item.key === row.key ? { ...item, ...patch } : item)
         )} remove={rows.length > 1 ? () => setRows((current) => current.filter((item) => item.key !== row.key)) : undefined} />
       ))}
@@ -128,7 +132,7 @@ export function ShiftPlanRequestCreateBoard({ type, request, loadError }: { type
           {extension ? (
             <>
               {detail}
-              <RequestDescription value={reason} onChange={setReason} formatted={formatted} onFormat={() => setFormatted(true)} />
+              <RequestDescription value={reason} onChange={setReason} formatted={formatted} onFormat={() => setFormatted(true)} required={descriptionRequired} />
             </>
           ) : (
             <>
@@ -157,7 +161,7 @@ export function ShiftPlanRequestCreateBoard({ type, request, loadError }: { type
               <h2 id="registration-detail-heading">Chi tiết đăng ký ca</h2>
             </header>
             {detail}
-            <RequestTextArea value={reason} onValueChange={setReason} required />
+            <RequestTextArea value={reason} onValueChange={setReason} required={descriptionRequired} />
           </section>
         )}
         <RequestFormFooter attachments={attachments} saving={saving} onDraft={() => send(false)} request={request} error={error} />

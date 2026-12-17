@@ -1,0 +1,109 @@
+import { BadRequestException } from "@nestjs/common";
+import type { Prisma } from "@prisma/client";
+import { addDays } from "../attendance/engine/zoned-time";
+import { resolveEmploymentTimeline, type EmployeeEmploymentStatus } from "../employees/employee-employment-timeline";
+import { overtimePunchModes, type OvertimePunchMode } from "./overtime-rules";
+import { isoDate, timeZoneOf, todayIn, type Tx } from "./request-day";
+
+export const requestRulesKey = "requests.general_rules";
+
+// LV-38: 1Office → Đơn từ → Cài đặt chung. `noun` and `time` are the words it uses for each type and
+// `description` is where the form's "Mô tả" is kept. `describe` keeps what each form asked for before.
+export const ruledRequests = {
+  leave: { name: "Đơn xin nghỉ", noun: "xin nghỉ", time: "nghỉ", description: "reason", describe: false },
+  absence: { name: "Đơn vắng mặt", noun: "vắng mặt", time: "vắng mặt", description: "reason", describe: true },
+  overtime: { name: "Đơn làm thêm", noun: "làm thêm", time: "làm thêm", description: "reason", describe: true },
+  checkin_out: { name: "Đơn checkin/out", noun: "checkin/out", time: "quên checkin/out", description: "description", describe: false },
+  shift_change: { name: "Đơn đổi ca", noun: "đổi ca", time: "đổi ca", description: "reason", describe: true },
+  shift_extension: { name: "Đơn tăng ca", noun: "tăng ca", time: "tăng ca", description: "reason", describe: false },
+  shift_registration: { name: "Đơn đăng ký ca", noun: "đăng ký ca", time: "đăng ký ca", description: "reason", describe: true },
+  business_trip: { name: "Đơn công tác", noun: "công tác", time: "công tác", description: "purpose", describe: true },
+  work_regime: { name: "Đơn theo chế độ", noun: "theo chế độ", time: "nghỉ chế độ", description: "reason", describe: true },
+  resignation: { name: "Đơn thôi việc", noun: "thôi việc", time: "thôi việc", description: "handover", describe: true }
+} as const;
+export type RuledRequestType = keyof typeof ruledRequests;
+export const ruledRequestTypes = Object.keys(ruledRequests) as RuledRequestType[];
+export const isRuledRequest = (type: string): type is RuledRequestType => Object.hasOwn(ruledRequests, type);
+
+export type RequestRule = { enabled: boolean; minDays: number | null; maxDays: number | null; descriptionRequired: boolean; blockLongLeave: boolean };
+export type RequestRules = {
+  types: Record<RuledRequestType, RequestRule>;
+  blockLateEdit: boolean;
+  extensionPunchMode: Exclude<OvertimePunchMode, "by_reason">;
+};
+export const extensionPunchModes = overtimePunchModes.filter((mode) => mode !== "by_reason");
+
+const longLeaveStatuses = new Set<EmployeeEmploymentStatus>(["LEAVE_UNPAID", "LEAVE_ARMY", "LEAVE_STUDY", "LEAVE_SICK"]);
+const dayCount = (value: unknown) => typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null;
+const shown = (date: string) => date.split("-").reverse().join("/");
+
+export async function readRequestRules(db: Pick<Prisma.TransactionClient, "adminSetting">): Promise<RequestRules> {
+  const saved = (await db.adminSetting.findUnique({ where: { key: requestRulesKey }, select: { payload: true } }))?.payload as
+    { types?: Partial<Record<RuledRequestType, Partial<RequestRule>>>; blockLateEdit?: boolean; extensionPunchMode?: string } | null | undefined;
+  const types = Object.fromEntries(ruledRequestTypes.map((type) => {
+    const rule = saved?.types?.[type];
+    return [type, {
+      enabled: rule?.enabled !== false,
+      minDays: type === "checkin_out" ? null : dayCount(rule?.minDays),
+      maxDays: dayCount(rule?.maxDays),
+      descriptionRequired: typeof rule?.descriptionRequired === "boolean" ? rule.descriptionRequired : ruledRequests[type].describe,
+      blockLongLeave: type !== "resignation" && rule?.blockLongLeave === true
+    }];
+  })) as Record<RuledRequestType, RequestRule>;
+  return {
+    types,
+    blockLateEdit: saved?.blockLateEdit === true,
+    extensionPunchMode: extensionPunchModes.find((mode) => mode === saved?.extensionPunchMode) ?? "default_no"
+  };
+}
+
+export async function assertRequestTypeEnabled(tx: Tx, type: string) {
+  if (!isRuledRequest(type)) return;
+  if (!(await readRequestRules(tx)).types[type].enabled) throw new BadRequestException(`${ruledRequests[type].name} đang tắt, không tạo được đơn này.`);
+}
+
+// `starts` are the first days to check against the creation window, `dates` every day the request touches.
+export async function assertRequestTiming(tx: Tx, type: string, requesterId: string, starts: (Date | null | undefined)[], dates: string[]) {
+  if (!isRuledRequest(type)) return;
+  const rule = (await readRequestRules(tx)).types[type];
+  const { name } = ruledRequests[type];
+  if (rule.minDays || rule.maxDays !== null) {
+    const today = todayIn(await timeZoneOf(tx));
+    for (const start of starts) {
+      if (!start) continue;
+      // The request keeps the last working day; the resignation itself starts the day after.
+      const from = type === "resignation" ? addDays(isoDate(start), 1) : isoDate(start);
+      if (rule.minDays && addDays(today, rule.minDays) > from) {
+        throw new BadRequestException(`${name} từ ngày ${shown(from)} phải tạo trước ${rule.minDays} ngày, muộn nhất ngày ${shown(addDays(from, -rule.minDays))}.`);
+      }
+      if (rule.maxDays !== null && today > addDays(from, rule.maxDays)) {
+        throw new BadRequestException(`${name} từ ngày ${shown(from)} chỉ được tạo muộn nhất ngày ${shown(addDays(from, rule.maxDays))}.`);
+      }
+    }
+  }
+  if (rule.blockLongLeave && dates.length) await assertNotOnLongLeave(tx, requesterId, dates, name);
+}
+
+async function assertNotOnLongLeave(tx: Tx, employeeId: string, dates: string[], name: string) {
+  const person = await tx.employee.findUnique({
+    where: { id: employeeId },
+    select: {
+      startDate: true, status: true,
+      employmentState: { select: { baseStatus: true } },
+      employmentEvents: { where: { cancelledAt: null } },
+      terminations: { where: { cancelledAt: null }, select: { id: true, lastWorkingDate: true, createdAt: true } }
+    }
+  });
+  if (!person?.employmentEvents.length) return;
+  const timeline = { ...person, baseStatus: person.employmentState?.baseStatus, events: person.employmentEvents };
+  for (const date of [...new Set(dates)].sort()) {
+    const { status, label } = resolveEmploymentTimeline(timeline, date);
+    if (longLeaveStatuses.has(status)) throw new BadRequestException(`Ngày ${shown(date)} nhân sự đang ${label.toLocaleLowerCase("vi")}, không tạo được ${name.toLocaleLowerCase("vi")}.`);
+  }
+}
+
+export async function assertRequestDescription(tx: Tx, type: string, payload: unknown) {
+  if (!isRuledRequest(type) || !(await readRequestRules(tx)).types[type].descriptionRequired) return;
+  const text = (payload as Record<string, unknown> | null)?.[ruledRequests[type].description];
+  if (typeof text !== "string" || !text.trim()) throw new BadRequestException(`Hãy nhập mô tả ${ruledRequests[type].name.toLocaleLowerCase("vi")}.`);
+}

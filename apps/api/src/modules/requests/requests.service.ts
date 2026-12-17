@@ -4,6 +4,7 @@ import { requestCreationScope, REQUEST_MANAGE_PERMISSIONS } from "./request-crea
 import { RequestAttachmentPolicy } from "./request-attachment.policy";
 import { prepareRequestFormExtras } from "./request-form-fields";
 import { overtimeReviewUsage } from "../attendance-requests/overtime-limits";
+import { assertRequestDescription, assertRequestTiming, assertRequestTypeEnabled, isRuledRequest, readRequestRules } from "../attendance-requests/request-rules";
 import { AuditService } from "../../common/audit/audit.service";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import type { ResolvedScope } from "../../common/data-scope/data-scope.types";
@@ -120,7 +121,7 @@ export class RequestsService {
     let notices: Notice[] = [];
     const created = await this.prisma.$transaction(async (tx) => {
       const request = await this.createIn(tx, dto, actor, actor.employeeId);
-      if (dto.submit) notices = await this.engine.submit(tx, request, actor);
+      if (dto.submit) notices = await this.submitIn(tx, request, actor);
       return request;
     });
 
@@ -131,7 +132,8 @@ export class RequestsService {
   async creationTargets(user: AuthenticatedUser, q: string) {
     const scope = await requestCreationScope(this.dataScope, user);
     if (!scope) return { allowed: false, types: [], employees: [] };
-    const types = [...ON_BEHALF_TYPES].filter((type) => this.registry.get(type));
+    const rules = await readRequestRules(this.prisma);
+    const types = [...ON_BEHALF_TYPES].filter((type) => this.registry.get(type) && !(isRuledRequest(type) && !rules.types[type].enabled));
     if (!q) return { allowed: true, types, employees: [] };
     const employees = await this.prisma.employee.findMany({
       where: {
@@ -177,7 +179,7 @@ export class RequestsService {
         }
       }
       if (dto.submit) {
-        for (const request of requests) notices.push(...await this.engine.submit(tx, request, actor));
+        for (const request of requests) notices.push(...await this.submitIn(tx, request, actor));
       }
       return requests;
     }, { timeout: 25_000 });
@@ -204,7 +206,7 @@ export class RequestsService {
       if (requests.length !== ids.length) throw new ForbiddenException("Có đơn được lập bởi người khác hoặc ngoài phạm vi quản lý.");
       for (const request of requests) {
         if (request.status !== "draft") throw new ConflictException("Chỉ gửi được đơn tạo hộ đang ở trạng thái nháp.");
-        notices.push(...await this.engine.submit(tx, request, actor));
+        notices.push(...await this.submitIn(tx, request, actor));
       }
       return requests;
     }, { timeout: 25_000 });
@@ -215,8 +217,11 @@ export class RequestsService {
   private async createIn(tx: Tx, dto: CreateRequestDto, actor: EngineActor, requesterId: string) {
     const { formExtras: inputExtras, ...input } = dto.payload;
     const handler = this.registry.require(dto.type);
+    await assertRequestTypeEnabled(tx, dto.type);
     const { payload, summary } = await handler.prepare(input, { tx, requesterId, actorId: actor.employeeId });
-    await assertRequestsOpen(tx, handler.affectedDates?.({ type: dto.type, payload } as unknown as Request) ?? [],requesterId);
+    const dates = handler.affectedDates?.({ type: dto.type, payload } as unknown as Request) ?? [];
+    await assertRequestsOpen(tx, dates, requesterId);
+    await assertRequestTiming(tx, dto.type, requesterId, [summary.fromDate], dates);
     const formExtras = await prepareRequestFormExtras(tx, dto.type, inputExtras, actor.employeeId);
     const request = await tx.request.create({
       data: {
@@ -245,6 +250,17 @@ export class RequestsService {
     return request;
   }
 
+  // LV-38: a draft becomes a request now, so it must still be in time. A returned one was created before.
+  private async submitIn(tx: Tx, request: Request, actor: EngineActor) {
+    const draft = request.status === "draft";
+    if (draft) await assertRequestTypeEnabled(tx, request.type);
+    if (draft || request.status === "returned") {
+      await assertRequestTiming(tx, request.type, request.requesterId, draft ? [request.fromDate] : [], this.registry.get(request.type)?.affectedDates?.(request) ?? []);
+      await assertRequestDescription(tx, request.type, request.payload);
+    }
+    return this.engine.submit(tx, request, actor);
+  }
+
   // LV-05: the requester edits a draft or a returned request.
   async update(user: AuthenticatedUser, id: string, dto: UpdateRequestDto) {
     const actor = this.actor(user);
@@ -257,7 +273,14 @@ export class RequestsService {
       if (handler.internalOnly) throw new ForbiddenException(`${REQUEST_TYPE_LABEL[request.type as keyof typeof REQUEST_TYPE_LABEL] ?? "Đơn này"} được sửa ở module riêng của nó.`);
       const { formExtras: inputExtras, ...input } = dto.payload;
       const { payload, summary } = await handler.prepare(input, { tx, requesterId: request.requesterId, actorId: actor.employeeId, requestId: id });
-      await assertRequestsOpen(tx, [...(handler.affectedDates?.(request)??[]),...(handler.affectedDates?.({ ...request, payload } as unknown as Request) ?? [])],request.requesterId);
+      const dates = handler.affectedDates?.({ ...request, payload } as unknown as Request) ?? [];
+      await assertRequestsOpen(tx, [...(handler.affectedDates?.(request)??[]), ...dates], request.requesterId);
+      // LV-38: a returned request keeps the window it was created in, unless its dates move or late edits are blocked.
+      const { blockLateEdit } = await readRequestRules(tx);
+      const starts = request.status === "draft" ? [summary.fromDate]
+        : blockLateEdit ? [request.fromDate, summary.fromDate]
+        : request.fromDate?.getTime() === summary.fromDate?.getTime() ? [] : [summary.fromDate];
+      await assertRequestTiming(tx, request.type, request.requesterId, starts, dates);
       const formExtras = await prepareRequestFormExtras(tx, request.type, inputExtras, actor.employeeId, request);
       const result = await tx.request.updateMany({
         where: { id, version: request.version },
@@ -284,7 +307,7 @@ export class RequestsService {
     let notices: Notice[] = [];
     await this.prisma.$transaction(async (tx) => {
       const request = await this.own(tx, id, actor);
-      notices = await this.engine.submit(tx, request, actor);
+      notices = await this.submitIn(tx, request, actor);
     });
     await this.engine.dispatch(notices, actor);
     return this.detail(user, id);

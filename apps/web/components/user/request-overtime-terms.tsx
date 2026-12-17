@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { overtimePolicyAction } from "@/lib/request-actions";
+import { requestSettingsAction } from "@/lib/request-actions";
 import type { OvertimeCompensationPolicy } from "@/lib/request-format";
 import { RequestSelectField } from "./request-fields";
 
@@ -13,7 +13,7 @@ export function RequestOvertimeTerms({ value, onChange, fixedPunches = false, in
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
-    overtimePolicyAction().then((result) => {
+    requestSettingsAction().then((result) => {
       if (!active) return;
       if (result.ok) setSettings(result.data);
       else setError(result.error);
@@ -36,7 +36,7 @@ export function RequestOvertimeTerms({ value, onChange, fixedPunches = false, in
       </div>
       {value.compensationMode === "leave" && settings?.policy && <p className="request-limit-note">{settings.policy.minutesPerDay} phút làm thêm tương ứng một ngày nghỉ bù.</p>}
       {value.attendanceCloseRequested && <p className="request-limit-note">Yêu cầu được ghi trên đơn để người phụ trách chấm công xử lý.</p>}
-      {!inline && settings?.canManage && <Link className="request-settings-link" href={{ pathname: "/user/requests/settings/overtime-policy" }}>Cấu hình làm thêm</Link>}
+      {!inline && settings?.canManage && <Link className="request-settings-link" href={{ pathname: "/user/requests/settings/general" }}>Cấu hình làm thêm</Link>}
       {error && <p role="alert" className="leave-preview-error">{error}</p>}
     </div>
   );

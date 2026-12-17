@@ -1,5 +1,6 @@
 "use client";
 
+import { useRequestFormRules } from "./request-form-rules";
 import { RequestDateField, RequestTimeField } from "./request-date-time-fields";
 
 import { RequestPeopleSelect } from "./request-people-select";
@@ -117,6 +118,8 @@ export function LeaveRequestCreateBoard({ leaveTypes: allLeaveTypes, balances, r
         return next;
       })
     );
+
+  const { descriptionRequired } = useRequestFormRules("leave");
 
   const send = (submit: boolean) => {
     if (!leaveTypeCode) return setError("Hãy chọn lý do nghỉ.");
@@ -246,7 +249,7 @@ export function LeaveRequestCreateBoard({ leaveTypes: allLeaveTypes, balances, r
             <p className="leave-type-hint">Quỹ phép và lịch ca sẽ được kiểm tra cho từng nhân viên khi lưu hoặc gửi duyệt.</p>
           )}
 
-          <RequestDescription value={reason} onChange={setReason} formatted={formatted} onFormat={() => setFormatted(true)} />
+          <RequestDescription value={reason} onChange={setReason} formatted={formatted} onFormat={() => setFormatted(true)} required={descriptionRequired} />
 
           {!attachments.result && <RequestAttachments {...attachments} required={leaveType?.requiresDocument} />}
         </section>

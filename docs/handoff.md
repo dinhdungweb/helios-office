@@ -1,3 +1,7 @@
+## 17/12/2026 · LV-38 · Cài đặt chung của Đơn từ
+
+[Biên bản](test-reports/2026-12-17-lv38-request-general-settings.md). Không có migration. Trang cài đặt đổi địa chỉ sang `/user/requests/settings/general`. Đơn tăng ca không còn bị chặn bởi giới hạn làm thêm. Chưa kiểm tra production. Phần còn lại của trang Trial là LV-40.
+
 ## 17/12/2026 · LV-34 · Lý do làm thêm và yêu cầu chốt
 
 [Biên bản](test-reports/2026-12-17-lv34-overtime-reasons-rules.md). Có migration `20261217210000_lv34_overtime_reason_catalog`, chỉ thêm cột. Chưa cài đặt thì đơn hoạt động như trước. Chưa kiểm tra production. Việc tách ra: LV-38 (cài đặt chung còn lại của Đơn từ), LV-39 (quỹ nghỉ bù nhiều tháng, chờ dữ liệu Trial).

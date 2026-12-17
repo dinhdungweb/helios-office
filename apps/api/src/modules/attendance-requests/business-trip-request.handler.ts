@@ -56,9 +56,9 @@ export class BusinessTripRequestHandler implements RequestTypeHandler<BusinessTr
   }
 
   async prepare(raw: unknown, context: HandlerContext & { requestId?: string }): Promise<{ payload: BusinessTripPayload; summary: RequestSummary }> {
-    const dto = await parsePayload(BusinessTripPayloadDto, raw, "Thông tin đơn công tác chưa hợp lệ: cần khoảng ngày (YYYY-MM-DD), nơi công tác và mục đích.");
+    const dto = await parsePayload(BusinessTripPayloadDto, raw, "Thông tin đơn công tác chưa hợp lệ: cần khoảng ngày (YYYY-MM-DD) và nơi công tác.");
     const { tx, requesterId } = context;
-    if (!dto.destination.trim() || !dto.purpose.trim()) throw new BadRequestException("Hãy nhập nơi công tác và mục đích chuyến đi.");
+    if (!dto.destination.trim()) throw new BadRequestException("Hãy nhập nơi công tác.");
     const charges = dto.charges?.map(({ name, amount }) => ({ name: name.trim(), amount }));
     const estimatedCost = charges ? charges.reduce((sum, { amount }) => sum + amount, 0) : dto.estimatedCost ?? null;
     if (charges?.some(({ name }) => !name)) throw new BadRequestException("Hãy nhập tên từng phụ phí công tác.");
@@ -134,7 +134,7 @@ export class BusinessTripRequestHandler implements RequestTypeHandler<BusinessTr
       ...(dto.travelType ? { travelType: dto.travelType } : {}),
       ...(charges ? { charges } : {}),
       destination: dto.destination.trim(),
-      purpose: dto.purpose.trim(),
+      purpose: dto.purpose?.trim() ?? "",
       transport: dto.transport?.trim() || null,
       estimatedCost
     };

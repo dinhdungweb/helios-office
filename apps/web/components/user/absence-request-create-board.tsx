@@ -1,5 +1,6 @@
 "use client";
 
+import { useRequestFormRules } from "./request-form-rules";
 import { RequestDateField, RequestTimeField } from "./request-date-time-fields";
 import { RequestSelectField, RequestTextArea } from "./request-fields";
 
@@ -40,6 +41,8 @@ export function AbsenceRequestCreateBoard({ request, loadError }: { request?: Re
   const total = rows.reduce((sum, row) => sum + minutesOf(row), 0);
 
   const update = (key: number, patch: Partial<Row>) => setRows((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)));
+
+  const { descriptionRequired } = useRequestFormRules("absence");
 
   const send = (submit: boolean) => {
     if(rows.some(row=>!reasons.some(reason=>reason.value===row.selected)))return setError("Hãy chọn lý do đang áp dụng cho từng dòng vắng mặt.");
@@ -98,7 +101,7 @@ export function AbsenceRequestCreateBoard({ request, loadError }: { request?: Re
           </button>
           <p className="leave-type-hint">Tổng thời gian: {formatHours(Math.round((total / 60) * 100) / 100)}. Mỗi dòng là một khoảng vắng mặt trong ca.</p>
 
-          <RequestTextArea value={reason} onValueChange={setReason} required />
+          <RequestTextArea value={reason} onValueChange={setReason} required={descriptionRequired} />
         </section>
 
         <RequestFormFooter attachments={attachments} saving={saving} onDraft={() => send(false)} request={request} error={error} />

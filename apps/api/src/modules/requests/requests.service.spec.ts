@@ -421,3 +421,37 @@ describe("AT-26 scoped request closing",()=>{
   expect(period.mock.calls[0][0].where.OR).toHaveLength(2);expect(tx.request.updateMany).not.toHaveBeenCalled();
  });
 });
+
+describe("LV-38 general request settings", () => {
+  const day = (date: string) => new Date(`${date}T00:00:00.000Z`);
+  function withRules(payload: object, request?: Record<string, unknown>, fromDate = "2020-01-10") {
+    const context = setup({ request });
+    context.tx.adminSetting.findUnique.mockResolvedValue({ payload });
+    Object.assign(context.tx, { attendancePolicy: { findUnique: jest.fn().mockResolvedValue(null) } });
+    context.handler.prepare.mockImplementation(async (value: unknown) => ({ payload: value, summary: { title: "Nghỉ", fromDate: day(fromDate) } }) as never);
+    return context;
+  }
+
+  it("refuses a type that is turned off and one made too late", async () => {
+    await expect(withRules({ types: { leave: { enabled: false } } }).service.create(user("staff"), { type: "leave", payload: {} })).rejects.toThrow("đang tắt");
+    await expect(withRules({ types: { leave: { maxDays: 3 } } }).service.create(user("staff"), { type: "leave", payload: {} })).rejects.toThrow("muộn nhất");
+  });
+
+  it("asks for the description when sending, not when saving a draft", async () => {
+    const { service, engine } = withRules({ types: { leave: { descriptionRequired: true } } });
+    await service.create(user("staff"), { type: "leave", payload: {} });
+    await expect(service.create(user("staff"), { type: "leave", payload: {}, submit: true })).rejects.toThrow("Hãy nhập mô tả");
+    expect(engine.submit).not.toHaveBeenCalled();
+    await service.create(user("staff"), { type: "leave", payload: { reason: "Việc nhà" }, submit: true });
+    expect(engine.submit).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets a returned request keep its dates unless late edits are blocked", async () => {
+    const returned = { status: "returned", fromDate: day("2020-01-10") }, types = { leave: { maxDays: 3 } };
+    await expect(withRules({ types }, returned).service.update(user("staff"), "req-1", { payload: {} })).resolves.toBeDefined();
+    await expect(withRules({ types }, returned, "2020-01-11").service.update(user("staff"), "req-1", { payload: {} })).rejects.toThrow("muộn nhất");
+    await expect(withRules({ types, blockLateEdit: true }, returned).service.update(user("staff"), "req-1", { payload: {} })).rejects.toThrow("muộn nhất");
+    await expect(withRules({ types }, returned).service.submit(user("staff"), "req-1")).resolves.toBeDefined();
+    await expect(withRules({ types }, { status: "draft", fromDate: day("2020-01-10") }).service.submit(user("staff"), "req-1")).rejects.toThrow("muộn nhất");
+  });
+});

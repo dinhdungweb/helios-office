@@ -31,7 +31,8 @@ export function RequestDescriptionText({ value }: { value: string }) {
   );
 }
 
-export function RequestDescription({ value, onChange, onFormat, formatted }: {
+export function RequestDescription({ value, onChange, onFormat, formatted, required }: {
+  required?: boolean;
   value: string;
   onChange: (value: string) => void;
   onFormat: () => void;
@@ -65,7 +66,7 @@ export function RequestDescription({ value, onChange, onFormat, formatted }: {
 
   return (
     <fieldset className="request-description leave-description">
-      <legend><label htmlFor={id}>Mô tả</label></legend>
+      <legend><label htmlFor={id}>Mô tả{required && <> <strong>*</strong></>}</label></legend>
       <div className="request-description-toolbar" role="group" aria-label="Định dạng mô tả">
         <button className="icon-button" type="button" aria-label="In đậm" title="In đậm" disabled={preview} onClick={() => format("bold")}><TextB size={16} aria-hidden="true" /></button>
         <button className="icon-button" type="button" aria-label="In nghiêng" title="In nghiêng" disabled={preview} onClick={() => format("italic")}><TextItalic size={16} aria-hidden="true" /></button>
@@ -77,7 +78,7 @@ export function RequestDescription({ value, onChange, onFormat, formatted }: {
           {value.trim() ? formatted ? <RequestDescriptionText value={value} /> : value : "Chưa nhập mô tả."}
         </div>
       ) : (
-        <textarea id={id} ref={textarea} value={value} onChange={(event) => onChange(event.target.value)} maxLength={maxLength} placeholder="Nhập mô tả" />
+        <textarea id={id} ref={textarea} value={value} onChange={(event) => onChange(event.target.value)} maxLength={maxLength} placeholder="Nhập mô tả" required={required} />
       )}
     </fieldset>
   );
