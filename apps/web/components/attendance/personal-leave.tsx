@@ -48,9 +48,19 @@ const status: Record<string, string> = {
   resigned: "Đã nghỉ việc",
 };
 const date = (s: string) => s.split("-").reverse().join("/");
+const balance = new Intl.NumberFormat("en", { maximumFractionDigits: 2 });
 const fmt = (n: number) =>
   new Intl.NumberFormat("en", { maximumFractionDigits: 1 }).format(n);
 function reason(entry: Entry) {
+  if (entry.kind === "manual") {
+    switch (entry.category) {
+      case "annual": return "Sửa trực tiếp phép năm";
+      case "seniority": return "Sửa trực tiếp phép thâm niên";
+      case "carryover": return "Sửa trực tiếp phép lũy kế";
+      case "advance": return "Sửa trực tiếp phép ứng trong tháng";
+      case "used": return "Sửa trực tiếp tổng số phép đã sử dụng";
+    }
+  }
   if (entry.field === "expired") return "Hết hạn";
   if (entry.field === "used")
     return entry.amount > 0 ? "Hoàn phép" : "Sử dụng phép";
@@ -154,9 +164,8 @@ function Usage({ rows }: { rows: Entry[] }) {
             <tr key={i}>
               <td>{i + 1}</td>
               <td>{date(h.date)}</td>
-              <td className={h.amount > 0 ? css.credit : css.debit}>
-                {h.amount > 0 ? "+" : ""}
-                {Number(h.amount.toFixed(2))} Ngày
+              <td className={h.kind === "manual" ? undefined : h.amount > 0 ? css.credit : css.debit}>
+                {h.kind === "manual" ? fmt(h.amount) : (h.amount > 0 ? "+" : "") + Number(h.amount.toFixed(2))} Ngày
               </td>
               <td>{reason(h)}</td>
               <td>{h.expires ? date(h.expires) : "--"}</td>
@@ -241,11 +250,11 @@ export function PersonalLeave({
       </a>,
     ],
     ["Phòng ban", e.department?.name],
-    ["Tổng phép tồn đầu", fmt(current.total.total)],
+    ["Tổng phép tồn đầu", balance.format(current.total.total)],
     ["Vị trí", e.position],
-    ["Tổng phép sử dụng", fmt(current.total.used)],
+    ["Tổng phép sử dụng", balance.format(current.total.used)],
     ["Chức vụ", e.jobTitle],
-    ["Tổng phép tồn cuối", fmt(current.remaining)],
+    ["Tổng phép tồn cuối", balance.format(current.remaining)],
     [
       "Trạng thái",
       <span
@@ -271,9 +280,8 @@ export function PersonalLeave({
     <main className={css.page}>
       <header className={css.toolbar}>
         <span>Chi tiết nghỉ phép của nhân sự</span>
-        {canAdjust && (
-          <>
-            <button
+        <button
+              disabled={!canAdjust}
               onClick={() => {
                 setError("");
                 choose(initial);
@@ -282,12 +290,10 @@ export function PersonalLeave({
               <Reload size={16} />
               Tính toán
             </button>
-            <button onClick={() => setEdit(true)}>
+            <button disabled={!canAdjust} onClick={() => setEdit(true)}>
               <PencilSimple size={16} />
               Sửa phép
             </button>
-          </>
-        )}
       </header>
       <nav aria-label="Chi tiết nghỉ phép" className={css.tabs}>
         {["Thông tin chung", "Lịch sử sử dụng"].map((s, i) => (

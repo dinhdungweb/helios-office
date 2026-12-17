@@ -110,11 +110,11 @@ export function AttendanceReportList({ catalog, accountId }: { catalog: Attendan
     <header className={css.listHeader}>
       <MachinePreferences fields={reportFields} sortFields={sortFields} columns={columns} defaults={defaultFields}
         save={next => update(next, sort, direction)} sort={sort} direction={direction} change={change} />
-      <span aria-live="polite">{selected.length ? <>Đã chọn <b>{selected.length}</b> bản ghi</> : <>Hiển thị {count ? `1 - ${count}` : 0} / {count} bản ghi</>}</span>
+      {count > 0 && <span aria-live="polite">{selected.length ? <>Đã chọn <b>{selected.length}</b> bản ghi</> : <>Hiển thị {count ? `1 - ${count}` : 0} / {count} bản ghi</>}</span>}
       {catalog.canManage && <Link href="/user/attendance/settings/shifts" className={css.toolButton}><GearSix size={14} /> Cài đặt</Link>}
     </header>
     <div className={css.tableWrap}>
-      <table className={css.catalog}>
+      {count > 0 && <table className={css.catalog}>
         <thead><tr>
           <th className={css.checkCell}><FormCheckbox label="" aria-label="Chọn tất cả" disabled={!count} checked={count > 0 && selected.length === count}
             onChange={e => setSelected(e.target.checked ? items.map(i => i.key) : [])}/></th>
@@ -141,7 +141,7 @@ export function AttendanceReportList({ catalog, accountId }: { catalog: Attendan
               : fieldValue(item,key) || "--"}
           </td>)}
         </tr>)}</tbody>
-      </table>
+      </table>}
       {!count && <p className={css.empty}><ChartLineSquare size={28}/>Không tìm thấy kết quả nào</p>}
     </div>
     {menu && <button ref={popup} type="button" className={css.context} style={{left:menu.x,top:menu.y}}
@@ -190,7 +190,7 @@ export function AttendanceReportViewersDialog({ item, people, onClose }: { item:
         <button type="button" className={css.removeRow} aria-label={`Bỏ người xem dòng ${index + 1}`} onClick={() => setRows(rows.length > 1 ? rows.filter((_, i) => i !== index) : [[]])}><X size={14} /></button>
       </div>)}
       <button type="button" className={css.addRow} aria-label="Thêm người xem" onClick={() => setRows([...rows, []])}><Plus size={14} /></button>
-      {item.viewers.length > 0 && !ids.size && <p className={css.hint}>Khi bỏ hết người xem, người có quyền xem chấm công sẽ mở được báo cáo trong phạm vi dữ liệu của họ.</p>}
+      {item.viewers.length > 0 && !ids.size && <p className={css.hint}>Khi bỏ hết người xem, chỉ người quản lý báo cáo và người có quyền xem chấm công toàn công ty mới mở được báo cáo.</p>}
       {error ? <p className={css.error} role="alert">{error}</p> : null}
       <footer className={css.dialogFooter}><button type="button" className={css.cancel} disabled={pending} onClick={onClose}>HỦY BỎ</button><button type="submit" className={css.submit} disabled={pending}>{pending ? "ĐANG LƯU..." : "CẬP NHẬT"}</button></footer>
     </form>

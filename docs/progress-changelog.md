@@ -1,3 +1,17 @@
+## 17/12/2026 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39 · Quyền phòng và kết quả phép lẻ
+
+[Biên bản Trial và Helios QA](test-reports/2026-12-17-at32-39-fractional.md). Chrome kiểm tra 33 trang production trước sửa. Trial QA 13155 đã về nhóm cũ và khóa, dự tính 0. Đã dọn ba bản ghi thử và đưa số dư về 1 ngày. Bổ sung trạng thái đồng bộ máy, lịch sử phép sửa trực tiếp theo chu kỳ, giữ mã khi nhân bản ca, popup xác nhận và giới hạn người xem báo cáo. Đối chiếu lại công chuẩn 2 ở mẫu công ăn 552. Chưa kiểm tra máy thật, tháng HR chốt và đủ các nhánh phân quyền theo nhóm trên Trial.
+
+## 17/12/2026 09h45 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39 · Hậu kiểm 33/33
+
+[03f5b97](https://github.com/dinhdungweb/helios-office/commit/03f5b97422dec55e30759e3247d5e8fb865ada8e) đã lên main. Web từ Z4Y_WjlAJK2m-QdFoFn6V sang WLp2xlIwPGxl0jWv0wByn. Lúc 09h43m03 thấy một phản hồi 502, 09h43m25 và 09h45m23 health và login 200, database, Redis, worker hoạt động. API nhân sự không đăng nhập 401. 1.991 API, 119 tích hợp, 106 web, 25 triển khai đạt. Hai bản dựng web đạt, kiểm tra kiểu, audit nghiêm ngặt đạt, lint 87 cảnh báo cũ.
+
+Chrome HELIOSOFFICIAL hậu kiểm lại toàn bộ [33 màn hình](test-reports/2026-12-17-at32-39-production33.md), đúng URL, có nội dung, không lỗi hiển thị hoặc tràn ngang toàn trang. Không ghi dữ liệu nghiệp vụ production.
+
+- AT-32 lọc trạng thái và bỏ lọc đủ ba máy. AT-34 tab lịch sử có sáu cột khớp Trial. AT-35 bốn mốc y từ trên xuống 92, 190, 300 và 295 cho nhãn đầu, tab, nhãn thời gian và nhãn tháng khớp Trial. QA chọn tháng 7 tự về tháng 6 Năm sau như Trial rồi bỏ bản nháp.
+- AT-37 bốn tiêu đề bấm được, đảo Mã NV đúng 10/10 dòng. AT-38 đúng 32 tiêu đề, menu 240 × 138, thử chuột phải và Shift+F10, mở Sửa ca làm việc, Escape đóng. AT-39 10/10 có Export, 9 nút Người xem ở danh sách, mở và hủy. Thời gian làm việc 10 người còn 2 cùng phòng. Báo cáo nghỉ phép lọc vị trí rồi phòng ban còn 1 dòng, URL giữ cả hai điều kiện.
+- Phạm vi còn mở theo biên bản, nhất là thiết bị và đối soát tháng thật, kết quả quyền tương đối, các trường hợp trống và ngưỡng Hiện tất cả. Giữ partial. Ghi chú sau phát hành được giữ tại máy để tránh kích hoạt lại triển khai chỉ vì cập nhật tài liệu.
+
 ## 17/12/2026 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39 · Đối chiếu 33 màn hình
 
 Chrome HELIOSOFFICIAL, cả 33 đường dẫn production ở b536e83 và các màn hình tương ứng trên Trial đã mở. Chi tiết phạm vi, khác biệt và giới hạn trong [biên bản](test-reports/2026-12-17-at32-39-production33.md). Chỉ thao tác đọc ở production. QA riêng kiểm tra bộ lọc máy, lịch sử phép, nhãn thời gian áp dụng, sắp xếp trước khi chia trang và Excel 105 người, sửa ca tắt cùng liên kết lọc báo cáo. Chưa dùng thiết bị thật, chưa đối soát tháng HR và chưa nghiệm thu mọi vai trò.

@@ -41,8 +41,12 @@
   font-weight: 500;
   border-bottom: 2px solid transparent;
 }
+.toolbar button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
 .tabs button[aria-pressed="true"],
-.toolbar button:hover,
+.toolbar button:enabled:hover,
 .card a {
   color: var(--color-accent-primary);
   border-bottom-color: currentColor;

@@ -1,7 +1,7 @@
 import { attendanceListColumns } from "../../common/import-export/spreadsheet";
 import {deviceExportFields,deviceEmployeeLabels} from "./device-export";
 import { BadRequestException, Injectable, OnModuleInit } from "@nestjs/common";
-import { deviceFilterFacts, parseDeviceFilter, matchesDeviceFilter } from "./device-filter";
+import { deviceSyncState, deviceFilterFacts, parseDeviceFilter, matchesDeviceFilter } from "./device-filter";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { ImportExportRegistry } from "../../common/import-export/import-export.registry";
@@ -124,7 +124,7 @@ export class DeviceTransferHandler implements ImportHandler<Row>, ExportHandler<
     return devices.filter(d => matchesDeviceFilter({ ...d, employeeNames: names.get(d.deviceId) ?? "", logCount: facts.get(d.deviceId)?.logs ?? 0, employeeCount: facts.get(d.deviceId)?.people ?? 0 }, filter, facts.get(d.deviceId)?.employees ?? [])).map(d => ({
       creator:d.createdByName,created:date(d.createdAt),from:date(d.syncFromDate),code:d.deviceId,
       name:DEVICE_TYPE_LABELS[d.machineType??""]||d.deviceName||d.deviceId,place:d.locationName || d.workplace?.name || null,
-      location:[d.storeCode,d.locationName || d.workplace?.name].filter(Boolean).join(" - ") || null,address:d.ipAddress,connection:null,allow:ALLOWED[d.allowedPunches as keyof typeof ALLOWED]??ALLOWED.both,
+      location:[d.storeCode,d.locationName || d.workplace?.name].filter(Boolean).join(" - ") || null,address:d.ipAddress,connection:deviceSyncState(d.lastSyncAt) === "synced" ? "Đã đồng bộ" : "Đang đồng bộ",allow:ALLOWED[d.allowedPunches as keyof typeof ALLOWED]??ALLOWED.both,
       logs:facts.get(d.deviceId)?.logs??0,people:facts.get(d.deviceId)?.people??0,
       employees:exportNames ? names.get(d.deviceId) ?? null : null,sync:date(d.lastSyncAt,true),
       machineType: DEVICE_TYPE_LABELS[d.machineType ?? ""] ?? "", status: d.status === "active" ? "Hoạt động" : "Tạm dừng",  }));

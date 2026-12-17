@@ -17,6 +17,24 @@ it("limits device export to a unique public field list", () => {
   ])
     expect(() => deviceExportFields(v)).toThrow();
 });
+it("AT-32 filters and exports the sync state independently of activation", async () => {
+  const prisma = {
+    attendanceDevice: { findMany: async () => [
+      {deviceId:"pending", status:"inactive", lastSyncAt:null},
+      {deviceId:"uploaded", status:"inactive", lastSyncAt:new Date("2026-12-15T07:10:00Z")},
+    ] },
+    $queryRaw: async () => [],
+  };
+  const handler = new DeviceTransferHandler(prisma as never, {} as never);
+  for (const [state, code, label] of [
+    ["syncing","pending","Đang đồng bộ"], ["synced","uploaded","Đã đồng bộ"],
+  ]) {
+    const filter = JSON.stringify([[{field:"connection",op:"in",value:[state]}]]);
+    const rows = await handler.rows({filter, fields:["code","connection","status"]});
+    expect(rows).toMatchObject([{code, connection:label, status:"Tạm dừng"}]);
+  }
+});
+
 it("writes requested columns in order and scopes employee names to the export creator", async () => {
   const prisma = {
     attendanceDevice: {

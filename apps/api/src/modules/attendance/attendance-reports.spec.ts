@@ -190,8 +190,11 @@ describe("attendance reports (AT-39)", () => {
     ]);
   });
 
-  it("lets managers, listed viewers or anyone with read rights on an unrestricted report open it", () => {
-    expect(canOpenReport([], "x", false)).toBe(true);
+  it("limits empty lists to company readers and managers and enforces explicit lists", () => {
+    expect(canOpenReport([], "x", false)).toBe(false);
+    expect(canOpenReport([], "x", false, [], true)).toBe(true);
+    expect(canOpenReport(["y"], "x", false, [], true)).toBe(false);
+    expect(canOpenReport(["@department:d"], "x", false, ["@department:d"])).toBe(true);
     expect(canOpenReport(["a"], "a", false)).toBe(true);
     expect(canOpenReport(["a"], "b", false)).toBe(false);
     expect(canOpenReport(["a"], null, false)).toBe(false);

@@ -409,7 +409,8 @@ export function overtimeActualReport(people: ReportPerson[], requests: OvertimeS
   return { columns, rows };
 }
 
-// Who may open a report: managers always; others only when the report has no viewer or lists them.
-export function canOpenReport(viewerIds: readonly string[], employeeId: string | null | undefined, manager: boolean, memberships: readonly string[] = []) {
-  return manager || viewerIds.length === 0 || (!!employeeId && (viewerIds.includes(employeeId) || memberships.some(group => viewerIds.includes(group))));
+// An empty list is not a grant for a department or personal reader (Trial QA 13155).
+// Preserve the company reader default only when there are no explicit restrictions.
+export function canOpenReport(viewerIds: readonly string[], employeeId: string | null | undefined, manager: boolean, memberships: readonly string[] = [], companyReader = false) {
+  return manager || (companyReader && viewerIds.length === 0) || (!!employeeId && (viewerIds.includes(employeeId) || memberships.some(group => viewerIds.includes(group))));
 }

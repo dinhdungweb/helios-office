@@ -209,6 +209,19 @@ describe("AT-34 AT-35 individual leave", () => {
     );
     expect(rows).toContainEqual(expect.objectContaining({ kind: "manual" }));
   });
+  it.each([0, 0.25, 0.75])("AT-34/35 resolves manual annual expiry by grant date, keeping %s unrounded", amount => {
+    const config = {
+      policies: [{ ...defaultLeavePolicy("qa", "2023-12"), cycleMonth: 7,
+        cycleEndMonth: 6, cycleEndYear: "next", carryExpiry: "cycle:1" }],
+      monthlyStartDay: 1,
+    } as LeavePolicyConfiguration;
+    const entry = {date:"2026-12-17", amount, category:"annual", field:"adjusted", kind:"manual", note:"QA", expires:null};
+    const person = {id:"qa", departmentIds:[]} as unknown as PolicyPerson;
+    const history = personalLeaveHistory([entry, {...entry, date:"2027-01-01"}], [], "2026-12-17", config, person);
+    expect(history).toEqual([{...entry, expires:"2027-07-31"}]);
+    expect(entry.expires).toBeNull();
+  });
+
   it("checks the employee scope before reading any employee or ledger", async () => {
     const findUnique = jest.fn();
     const service = new LeaveReportService(

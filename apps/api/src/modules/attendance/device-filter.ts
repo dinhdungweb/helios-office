@@ -60,6 +60,12 @@ function recordDate(raw: unknown, field: string) {
   const instant = raw instanceof Date ? raw.getTime() : Date.parse(String(raw));
   return Number.isFinite(instant) ? localDate(instant, "Asia/Ho_Chi_Minh") : "";
 }
+// Trial PENDING/UPDATED is distinct from whether the device is enabled.
+// Use the recorded upload time, never a live connectivity assertion.
+export function deviceSyncState(lastSyncAt: unknown) {
+  return lastSyncAt ? "synced" : "syncing";
+}
+
 export function matchesDeviceFilter(record: object, filter: DeviceFilter, employees: string[] = [], today = localDate(Date.now(), "Asia/Ho_Chi_Minh")) {
   const row = record as Record<string, unknown>;
   const groups = filter.filter(g => g.length);
@@ -72,7 +78,7 @@ export function matchesDeviceFilter(record: object, filter: DeviceFilter, employ
       return c.op === "gte" ? today >= target : c.op === "lte" ? today <= target :
         c.op === "gt" ? today > target : c.op === "lt" ? today < target : today === target;
     }
-    const raw = c.field === "employeeId" ? employees : c.field === "today" ? today : c.field === "deviceName" ? DEVICE_TYPE_LABELS[String(row.machineType)] ?? row.deviceName : c.field === "connection" ? row.connectionStatus ?? "" : row[c.field];
+    const raw = c.field === "employeeId" ? employees : c.field === "today" ? today : c.field === "deviceName" ? DEVICE_TYPE_LABELS[String(row.machineType)] ?? row.deviceName : c.field === "connection" ? deviceSyncState(row.lastSyncAt) : row[c.field];
     if (c.op === "none") return true;
     if (c.op === "empty") return raw === null || raw === undefined || raw === "" || Array.isArray(raw) && !raw.length;
     if (c.op === "not_empty") return !(raw === null || raw === undefined || raw === "" || Array.isArray(raw) && !raw.length);

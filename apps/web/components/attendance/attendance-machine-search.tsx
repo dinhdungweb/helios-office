@@ -275,7 +275,9 @@ export function AttendanceDeviceSearch({
                     { value: "active", label: "Hoạt động" },
                     { value: "inactive", label: "Tạm dừng" },
                   ]
-                : [{ value: "syncing", label: "Đang đồng bộ" }];
+                : field === "connection"
+                  ? [{ value: "syncing", label: "Đang đồng bộ" }, { value: "synced", label: "Đã đồng bộ" }]
+                  : [];
   const rules = (
     <>
       {groups.map((group, gi) => (

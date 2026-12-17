@@ -35,7 +35,7 @@ export function personalLeaveHistory(
   person?: PolicyPerson,
 ) {
   const covered = new Set(states.map((s) => s.year));
-  const rows = history.filter(
+  const rows = history.map(row => ({ ...row })).filter(
     (h) =>
       h.date <= today &&
       !(
@@ -44,6 +44,16 @@ export function personalLeaveHistory(
         covered.has(Number(h.date.slice(0, 4)))
       ),
   );
+  if (config && person) {
+    for (const row of rows) {
+      if (row.kind !== "manual" || row.category !== "annual") continue;
+      const rule = policyFor(config, person, policyMonth(config, row.date));
+      if (!rule) continue;
+      const cycle = cycleStart(rule, row.date, config);
+      const next = windowOf(config, monthAdd(cycle, 12)).start;
+      row.expires = carryExpiry(rule, next, config.monthlyStartDay);
+    }
+  }
   const grants = states
     .flatMap((s) =>
       Object.entries(s.entries)

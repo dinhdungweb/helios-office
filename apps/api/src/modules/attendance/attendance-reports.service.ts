@@ -90,10 +90,11 @@ export class AttendanceReportsService {
   // The report list (1Office "Danh sách báo cáo chấm công"): only reports the caller may open.
   async catalog(user: AuthenticatedUser) {
     const manager = await this.isManager(user);
+    const companyReader = manager || (await this.scopes.resolve(user, ATTENDANCE_READ_PERMISSIONS)).level === "company";
     const groups = manager ? [] : (await sharedMembership(this.prisma, user, "rows"))?.keys ?? [];
     const viewers = await this.viewersByReport();
     const items = ATTENDANCE_REPORTS
-      .filter((report) => canOpenReport((viewers.get(report.key) ?? []).map((viewer) => viewer.id), user.account?.employeeId, manager, groups))
+      .filter((report) => canOpenReport((viewers.get(report.key) ?? []).map((viewer) => viewer.id), user.account?.employeeId, manager, groups, companyReader))
       .map((report) => ({ key: report.key, title: report.title, description: "description" in report ? report.description : null, viewers: manager ? viewers.get(report.key) ?? [] : (viewers.get(report.key) ?? []).filter(v => v.id === user.account?.employeeId || groups.includes(v.id)), configurable: report.viewers }));
     // Candidates for the viewer picker, only for people who may change viewers.
     const people = manager ? await this.prisma.employee.findMany({
@@ -105,7 +106,7 @@ export class AttendanceReportsService {
     return { items, canManage: manager, people };
   }
 
-  private async assertCanOpen(user: AuthenticatedUser, key: AttendanceReportKey): Promise<Prisma.EmployeeWhereInput> {
+  private async assertCanOpen(user: AuthenticatedUser, key: AttendanceReportKey, companyReader: boolean): Promise<Prisma.EmployeeWhereInput> {
     if (await this.isManager(user)) return {};
     const [viewers, rules] = await this.prisma.$transaction([
       this.prisma.attendanceReportViewer.findMany({ where: { reportKey: key }, select: { employeeId: true } }),
@@ -113,7 +114,7 @@ export class AttendanceReportsService {
     ], { isolationLevel: "RepeatableRead" });
     const member = rules.length ? await sharedMembership(this.prisma, user, "rows") : null;
     const memberships = member?.keys ?? [];
-    if (!canOpenReport([...viewers.map(v => v.employeeId), ...rules.map(r => r.groupKey)], user.account?.employeeId, false, memberships)) {
+    if (!canOpenReport([...viewers.map(v => v.employeeId), ...rules.map(r => r.groupKey)], user.account?.employeeId, false, memberships, companyReader)) {
       throw new ForbiddenException("Bạn không nằm trong danh sách người xem báo cáo này.");
     }
     if (!member || viewers.some(v => v.employeeId === user.account?.employeeId)) return {};
@@ -152,10 +153,10 @@ export class AttendanceReportsService {
   async report(user: AuthenticatedUser, key: string, query: AttendanceReportQueryDto) {
     const definition = attendanceReportOf(key);
     if (!definition) throw new NotFoundException("Không tìm thấy báo cáo chấm công.");
-    const viewerWhere = await this.assertCanOpen(user, definition.key);
+    const scope = await this.scopes.resolve(user, ATTENDANCE_READ_PERMISSIONS);
+    const viewerWhere = await this.assertCanOpen(user, definition.key, scope.level === "company");
     const timeZone = await this.calculation.timezone();
     const { from, to, month } = await this.range(query, "monthly" in definition && definition.monthly, timeZone);
-    const scope = await this.scopes.resolve(user, ATTENDANCE_READ_PERMISSIONS);
 
     let templateWhere: Prisma.EmployeeWhereInput = {};
     if (definition.board && query.templateId) {

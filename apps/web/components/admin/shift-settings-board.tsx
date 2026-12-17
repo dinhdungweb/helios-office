@@ -560,6 +560,11 @@ export async function exportShiftRows(data: Catalog) {
 export function ShiftSettingsBoard({ data }: { data: ShiftSettingsData }) {
   const router = useRouter();
   const [selection, setSelection] = useState<string[]>([]);
+  const [deleting, setDeleting] = useState<ShiftRecord[]>([]);
+  const confirmation = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (deleting.length && !confirmation.current?.open) confirmation.current?.showModal();
+  }, [deleting]);
   const [context, setContext] = useState<{row:ShiftRecord;x:number;y:number}|null>(null);
   const [editing, setEditing] = useState<ShiftRecord | "new" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -581,23 +586,21 @@ export function ShiftSettingsBoard({ data }: { data: ShiftSettingsData }) {
       else setMessage(result.error);
     });
 
-  const remove = (shift: ShiftRecord) => {
-    if (!window.confirm(`Xoá ca ${shift.code}? Ca đã dùng thì hãy lưu trữ.`)) return;
-    run(() => deleteShiftAction(shift.id));
-  };
-
   const selected = data.shifts.filter(s=>selection.includes(s.id)).map(s=>s.id);
   const chosen = data.shifts.filter(s=>selection.includes(s.id));
   const blocked = chosen.some(s=>s.usage.companyDefault || s.usage.departmentDefaults > 0 || s.usage.assignments > 0);
+  const remove = (shift: ShiftRecord) => setDeleting([shift]);
   const removeChosen = () => {
-    if (isPending || blocked || !chosen.length) return;
-    if (chosen.length === 1) return remove(chosen[0]);
-    if (!window.confirm(`Xóa ${chosen.length} ca đã chọn?\n${chosen.map(s=>s.code).join(", ")}`)) return;
+    if (!isPending && !blocked && chosen.length) setDeleting(chosen);
+  };
+  const confirmDeletion = () => {
+    if (isPending || !deleting.length) return;
+    setDeleting([]);
     startTransition(async () => {
       setMessage(null);
       const remaining = new Set(selected);
       try {
-        for (const shift of chosen) {
+        for (const shift of deleting) {
           const result = await deleteShiftAction(shift.id);
           if (!result.ok) {
             setMessage(shift.code + ": " + result.error);
@@ -613,7 +616,7 @@ export function ShiftSettingsBoard({ data }: { data: ShiftSettingsData }) {
       }
     });
   };
-  const copy = (row:ShiftRecord) => setEditing({...row,id:"",code:"",name:row.name});
+  const copy = (row:ShiftRecord) => setEditing({...row,id:""});
   const actions = (shift:ShiftRecord, inline = false) => {
     const isDefault = shift.usage.companyDefault || shift.usage.departmentDefaults > 0;
     return <>
@@ -682,6 +685,21 @@ export function ShiftSettingsBoard({ data }: { data: ShiftSettingsData }) {
           onClick={()=>setContext(null)}>{actions(context.row)}</div></div>}
       <footer className={styles.footer} aria-live="polite">{selected.length ? "Đã chọn "+selected.length+" bản ghi" : <>Hiển thị {data.shifts.length ? `1 - ${data.shifts.length}` : "0"} / {data.shifts.length} bản ghi</>}</footer>
 
+      {deleting.length > 0 && (
+        <ModalDialog ref={confirmation} className={styles.deleteDialog} title="Xác nhận"
+          aria-describedby="shift-delete-message" onCloseRequest={() => setDeleting([])}
+          onCancel={() => setDeleting([])}>
+          <form onSubmit={event => { event.preventDefault(); confirmDeletion(); }}>
+            <p id="shift-delete-message">{deleting.length === 1
+              ? "Bạn có chắc muốn xóa bản ghi này"
+              : "Xóa " + deleting.length + " ca đã chọn? " + deleting.map(s => s.code).join(", ")}</p>
+            <div>
+              <button type="submit" disabled={isPending} className="primary-button">Đồng ý</button>
+              <button type="button" autoFocus className="secondary-button" onClick={() => setDeleting([])}>Hủy bỏ</button>
+            </div>
+          </form>
+        </ModalDialog>
+      )}
       {editing ? <ShiftDialog jobTitles={data.jobTitles ?? []} scopeOptions={shiftScopes(data)} levels={data.levels ?? []} departments={data.departments} locations={data.locations} policy={data.policy} positions={data.positions} shift={editing === "new" ? null : editing} onClose={() => setEditing(null)} /> : null}
     </section>
   );

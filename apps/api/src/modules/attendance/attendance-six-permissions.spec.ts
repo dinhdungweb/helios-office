@@ -13,6 +13,7 @@ import { AutomaticAttendanceController } from "./automatic-attendance.controller
 import { ATTENDANCE_SETUP_PERMISSION } from "./automatic-attendance.permissions";
 import { AttendanceReportsController } from "./attendance-reports.controller";
 import { AttendanceReportsService } from "./attendance-reports.service";
+import { ATTENDANCE_REPORTS } from "./attendance-reports";
 import { deviceFilterFacts } from "./device-filter";
 
 const read = "permission.attendance.view";
@@ -79,6 +80,24 @@ describe("AT-32/34/35/37/38/39 permission boundaries", () => {
     await expect(service.list(subject(requests, LEAVE_MANAGE_PERMISSION), {})).resolves.toMatchObject({
       total:3, canConfigurePolicy:false, adjustableIds:["e","team"]
     });
+  });
+
+  it("AT-39 Trial 13155 hides all ten empty reports and blocks direct and export queries", async () => {
+    const db = {
+      $transaction: (reads: Promise<unknown>[]) => Promise.all(reads),
+      employee: { findUnique: async () => null },
+      attendanceReportViewer: { findMany: async () => [] },
+      attendanceReportViewerGroup: { findMany: async () => [] },
+    };
+    const timezone = jest.fn();
+    const reader = subject(read);
+    const service = new AttendanceReportsService(db as never,
+      { resolve: async () => ({ level: "department" }) } as never, {} as never, { timezone } as never);
+    expect((await service.catalog(reader)).items).toEqual([]);
+    for (const {key} of ATTENDANCE_REPORTS) {
+      await expect(service.report(reader, key, {})).rejects.toThrow(ForbiddenException);
+    }
+    expect(timezone).not.toHaveBeenCalled();
   });
 
   it("rechecks report groups on move and denies detail before loading calculations", async () => {

@@ -28,8 +28,10 @@ function MachineDialog({ title, onClose, children }: { title: string; onClose: (
   return <ModalDialog ref={ref} title={title} className={styles.editorDialog} onCancel={onClose} onCloseRequest={onClose}>{children}</ModalDialog>;
 }
 // Trial links replace the previous property filter. The same value toggles it off.
+const syncLabel = (device: AttendanceDeviceRecord) => device.lastSyncAt ? "Đã đồng bộ" : "Đang đồng bộ";
 function devicePropertyFilter(key: string, d: AttendanceDeviceRecord) {
   switch (key) {
+    case "connection": return { field: "connection", op: "in", value: [d.lastSyncAt ? "synced" : "syncing"] };
     case "status": return { field: "status", op: "in", value: [d.status] };
     case "creator": return d.createdById && { field: "createdById", op: "in", value: [d.createdById] };
     case "allow": return d.allowedPunches && { field: "allowedPunches", op: "in", value: [d.allowedPunches] };
@@ -61,7 +63,7 @@ export function AttendanceMachineList({ data, access }: { data: Extract<DeviceBo
   const done = (text: string) => { setNotice(text); setError(""); setSelected([]); router.refresh(); };
   const location = (d: AttendanceDeviceRecord) => [d.storeCode, d.locationName || d.workplace?.name].filter(Boolean).join(" - ") || "—";
   const group=COLUMNS.find(c=>c.key===params.get("group"));
-  const sortValue = (d:AttendanceDeviceRecord,key=sort) => ({name:machineLabel(d),code:d.deviceId,created:d.createdAt,status:d.status,from:d.syncFromDate??"",location:location(d),address:d.ipAddress??"",place:d.locationName??d.workplace?.name??"",people:d.employeeCount??0,employees:d.employeeNames??"",logs:d.logCount,sync:d.lastSyncAt??"",allow:punchLabel(d.allowedPunches),creator:d.createdByName??"",machineType:typeLabel(d.machineType),connection:""}[key]??d.createdAt);
+  const sortValue = (d:AttendanceDeviceRecord,key=sort) => ({name:machineLabel(d),code:d.deviceId,created:d.createdAt,status:d.status,from:d.syncFromDate??"",location:location(d),address:d.ipAddress??"",place:d.locationName??d.workplace?.name??"",people:d.employeeCount??0,employees:d.employeeNames??"",logs:d.logCount,sync:d.lastSyncAt??"",allow:punchLabel(d.allowedPunches),creator:d.createdByName??"",machineType:typeLabel(d.machineType),connection:syncLabel(d)}[key]??d.createdAt);
   const matching=data.devices.filter(d=>(!status||d.status===status)&&match(d,q));
   const filtered = matching.filter(d => (kind === "all" || (kind === "hanet" ? d.machineType === "hanet" : d.machineType !== "hanet"))).sort((a, b) => (group?String(sortValue(a,group.key)).localeCompare(String(sortValue(b,group.key)),"vi"):0)||String(sortValue(a)).localeCompare(String(sortValue(b)), "vi",{numeric:true}) * (direction === "desc" ? -1 : 1));
   const pageCount = Math.max(1, Math.ceil(filtered.length / 50)); const page = Math.min(Math.max(1, Number(params.get("page")) || 1), pageCount); const visible = filtered.slice((page - 1) * 50, page * 50);
@@ -94,7 +96,7 @@ export function AttendanceMachineList({ data, access }: { data: Extract<DeviceBo
       case "from": return deviceDate(d.syncFromDate);
       case "allow": return punchLabel(d.allowedPunches);
       case "created":return deviceDate(d.createdAt);
-      case "connection": return "--";
+      case "connection": return syncLabel(d);
       case "sync": return deviceDate(d.lastSyncAt, true);
       case "people": return d.employeeCount || "--";
       case "logs": return !d.logCount ? "--" : access.logs ? <button className={styles.textLink} type="button" onClick={() => navigate({ view: "logs", deviceId: d.deviceId, q: null, status: null })}>{d.logCount}</button> : d.logCount || "--";

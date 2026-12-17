@@ -308,7 +308,10 @@ export class LeaveReportService {
                         .toISOString()
                         .slice(0, 10)
                     : localDate(t.createdAt.getTime(), "Asia/Ho_Chi_Minh");
-            if (history && t.field !== "pending" && amount !== 0) {
+            // Current manual rows are projected separately. Their postings include
+            // corrections and reversals that must remain in balance calculations.
+            if (history && t.field !== "pending" && amount !== 0 &&
+                !t.sourceKey?.startsWith("manual:") && !t.sourceKey?.startsWith("manual-reset:")) {
               history.push({date:at,kind:t.kind,category:t.category,field:t.field,
                 amount:["expired","used"].includes(t.field)?-amount:amount,
                 note:t.reason,expires:t.field==="carriedOver" && b.carryOverExpiresAt ? date(b.carryOverExpiresAt) : null});
@@ -346,7 +349,19 @@ export class LeaveReportService {
     const config=await this.policySettings?.configuration();
     const person=config?.policies.length ? await this.policySettings?.person(employeeId,year) : undefined;
     const earliest=Math.min(personalLeaveYear(now,config,person),Number(config?.policies.length ? policyMonth(config,now).slice(0,4) : year))-3;
-    const history:LeaveEvent[]=[];
+    const manual = await this.prisma.leaveManualEntry.findMany({
+      where: {
+        employeeId, deletedAt: null, year: { gte: earliest, lte: year },
+        effectiveDate: { lte: new Date(now + "T00:00:00Z") },
+      },
+      select: { effectiveDate: true, amount: true, category: true, note: true },
+      orderBy: [{ effectiveDate: "desc" }, { id: "asc" }],
+    });
+    const history: LeaveEvent[] = manual.map(row => ({
+      date: date(row.effectiveDate), field: fieldOf(row.category as Category),
+      kind: "manual", category: row.category, note: row.note,
+      amount: Number(row.amount), expires: null,
+    }));
     const years=new Map<number,Movement[]>();
     const opening=new Map<number,Movement[]>();
     const states=await this.prisma.leavePolicyState.findMany({
