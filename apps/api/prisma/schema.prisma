@@ -1864,6 +1864,8 @@ model LeaveType {
   id                   String           @id @default(uuid())
   code                 String           @unique
   name                 String
+  // Shown on the timesheet and names the LEAVE_TYPE_<symbol> formula column (AT-66).
+  symbol               String?          @unique
   paid                 Boolean          @default(true)
   deductsBalance       Boolean          @default(false)
   // day | half_day | hour: the smallest amount a request may take.

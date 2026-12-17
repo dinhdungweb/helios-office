@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from "@nestjs/swagger";
-import { Type } from "class-transformer";
+import { Transform, Type } from "class-transformer";
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from "class-validator";
 import { ListQueryDto } from "../../common/pagination/list-query";
 
@@ -17,6 +17,14 @@ export class CreateLeaveTypeDto {
   @MinLength(2)
   @MaxLength(120)
   name!: string;
+
+  // Commas, colons and braces separate signs in LEAVE_SIGN and LEAVE_DATA.
+  @ApiProperty({ example: "NB" })
+  @Transform(({ value }) => (typeof value === "string" ? value.normalize("NFC").trim() : value))
+  @IsString()
+  @MaxLength(20, { message: "Ký hiệu tối đa 20 ký tự." })
+  @Matches(/^[\p{L}\p{N}][\p{L}\p{N} ._/+-]*$/u, { message: "Ký hiệu bắt đầu bằng chữ hoặc số, và chỉ gồm chữ, số, dấu cách hoặc . _ / + -" })
+  symbol!: string;
 
   @ApiPropertyOptional() @IsOptional() @IsBoolean() paid?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() deductsBalance?: boolean;

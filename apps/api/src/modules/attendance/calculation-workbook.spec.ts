@@ -1,5 +1,6 @@
 import { Workbook } from "exceljs";
 import PizZip from "pizzip";
+import { ATTENDANCE_KEYWORDS } from "./attendance-template-keywords";
 import { calculationFilename, calculationWorkbook } from "./calculation-workbook";
 import {
   compileTemplateFormulas,
@@ -118,6 +119,34 @@ it("names fields of the current row and keeps one cell where a function reads ra
     }
   const month = book.getWorksheet("MONTH")!.getColumn(2).values;
   expect(month).toContainEqual(expect.objectContaining({ formula: "MAX(MONTH!QA_THANG,1)" }));
+});
+it("writes a leave column under the company sign, also for a formula saved under the former name", async () => {
+  const date = "2026-12-01";
+  const formulas = compileTemplateFormulas([column("MONTH", "QA_PHEP", 'IF(LEAVE_TYPE_ANNUAL>0,SUM(SHIFTS!LEAVE_TYPE_ANNUAL),0)')]);
+  const templateValues = { LEAVE_TYPE_P: 0.5, LEAVE_TYPE_ANNUAL: 0.5 };
+  const source = {
+    shiftId: "s", workedMinutes: 240, workUnits: 0.5, paidLeaveUnits: 0.5, lateMinutes: 0, earlyMinutes: 0,
+    status: "ok", overtimeMinutes: 0, flags: [], policySnapshot: null, templateValues,
+  };
+  const leave = { key: "LEAVE_TYPE_P", alias: "LEAVE_TYPE_ANNUAL" };
+  let save!: ReturnType<typeof calculationWorkbook>;
+  evaluateTemplateFormulas(formulas, [{ date, source }], [date], undefined, {}, undefined, (trace) => {
+    save = calculationWorkbook(trace, [
+      ...ATTENDANCE_KEYWORDS,
+      { ...leave, label: "Phép năm", scopes: ["SHIFTS", "DATES"], defaults: { DATES: "SUMIFS(SHIFTS!LEAVE_TYPE_P,SHIFTS!DATE,DATE)" } },
+      { ...leave, label: "[P] Phép năm", scopes: ["MONTH"], defaults: { MONTH: "SUM(DATES!LEAVE_TYPE_P)" } },
+    ]);
+  });
+  const bytes = await save();
+  expect(new PizZip(bytes).file("xl/workbook.xml")!.asText()).not.toContain("LEAVE_TYPE_ANNUAL");
+  const book = new Workbook();
+  await book.xlsx.load(Uint8Array.from(bytes).buffer);
+  const month = book.getWorksheet("MONTH")!.getColumn(2).values;
+  expect(month).toContainEqual({ formula: "SUM(DATES!LEAVE_TYPE_P)", result: 0.5 });
+  expect(month).toContainEqual({ formula: "IF(MONTH!LEAVE_TYPE_P>0,SUM(SHIFTS!LEAVE_TYPE_P),0)", result: 0.5 });
+  const cells = book.worksheets.map((sheet) => JSON.stringify(sheet.getSheetValues()));
+  expect(cells[0]).toContain("[P] Phép năm");
+  expect(cells.join()).not.toContain("LEAVE_TYPE_ANNUAL");
 });
 it("transliterates names without allowing path or header controls", () => {
   expect(calculationFilename("QA_001", "Đỗ Ánh")).toBe("[QA_001]Do-Anh.xlsx");

@@ -1,3 +1,4 @@
+import { leaveTypeKey, previousLeaveTypeKey, type LeaveSign } from "../leave/leave-symbol";
 import {leaveDetails,paidLeaveNight} from "./attendance-template-detail";
 import {paidParts,type overtimeLedger} from "./attendance-template-overtime-limits";
 import type { Shift } from "@prisma/client";
@@ -26,7 +27,7 @@ export function templateCalendarValues(date: string, holiday: { type: string; pa
 // Enrich the stored calculation snapshot, retaining one record per actual shift.
 // A new snapshot can provide per-part clock/night data; an old ambiguous snapshot
 // stays null rather than dividing a daily amount arbitrarily between shifts.
-export function templateSourceDay(day: Source, date: string, shifts: ReadonlyMap<string, Shift>, leave: TimesheetLeaveDay[], calendar: TemplateValues, timezone: string, leaveCodes: string[] = [], ledger?:ReturnType<typeof overtimeLedger>) {
+export function templateSourceDay(day: Source, date: string, shifts: ReadonlyMap<string, Shift>, leave: TimesheetLeaveDay[], calendar: TemplateValues, timezone: string, leaveTypes: LeaveSign[] = [], ledger?:ReturnType<typeof overtimeLedger>) {
   const snapshot = day.policySnapshot as { shiftParts?: ShiftPart[]; templateSourceVersion?:number;templateShiftCarry?:{minutes:number;units:number}|null;templateOverHours?:DayResult["templateOverHours"];compensatoryMinutes?:number;compensatorySpans?:TemplateOvertimeSpans|null;missionCredits?:MissionCredit[]|null;overtimeSpans?:TemplateOvertimeSpans|null } | null;
   const parts:ShiftPart[] = snapshot?.shiftParts?.length ? snapshot.shiftParts : day.shiftId ? [day] : [];
   const missionsKnown = snapshot?.missionCredits!==null&&!parts.some(part=>(part as ShiftPart).missionCredits===null)&&(Array.isArray(snapshot?.missionCredits)||parts.every(part => Array.isArray((part as ShiftPart).missionCredits)) || !day.flags.includes("business_trip"));
@@ -38,7 +39,11 @@ export function templateSourceDay(day: Source, date: string, shifts: ReadonlyMap
   const annual = leaveSum(value => value.code === "annual"), paid = leaveSum(value => value.paid), unpaid = leaveSum(value => !value.paid);
   const hoursPerUnit = units > 0 ? minutes / 60 / units : null;
   const leaveValues: TemplateValues = { LEAVE: paid + unpaid, LEAVE_P: annual, LEAVE_WORKDAY: paid, LEAVE_NOWORKDAY: unpaid, LEAVE_WORKHOUR: hoursPerUnit == null && paid ? null : paid * (hoursPerUnit ?? 0), LEAVE_NOWORKHOUR: hoursPerUnit == null && unpaid ? null : unpaid * (hoursPerUnit ?? 0) };
-  for (const code of leaveCodes) leaveValues["LEAVE_TYPE_" + code.toUpperCase().replace(/[^A-Z0-9_]/g, "_")] = leaveSum(value => value.code === code);
+  for (const type of leaveTypes) {
+    const taken = leaveSum(value => value.code === type.code);
+    leaveValues[leaveTypeKey(type)] = taken;
+    leaveValues[previousLeaveTypeKey(type)] = taken;
+  }
   const enrich = (part: ShiftPart, single: boolean) => {
     const credits = part.missionCredits ?? [];
     const missionMinutes = credits.reduce((sum, item) => sum + item.minutes, 0), missionUnits = credits.reduce((sum, item) => sum + item.units, 0);

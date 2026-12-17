@@ -1,14 +1,12 @@
 import type { PrismaService } from "../../common/prisma/prisma.service";
 import { leaveSnapshot, type Movement } from "../leave/leave-report-math";
+import { leaveSymbol } from "../leave/leave-symbol";
 import { localDate } from "./engine/zoned-time";
 
 export type TimesheetLeaveReason = { code: string; name: string; paid: boolean; symbol: string };
 export type TimesheetLeaveDay = TimesheetLeaveReason & { units: number; windows?: {start:string;end:string}[] };
 export type TimesheetLeavePeriod = { opening: number; granted: number; used: number; expired: number; closing: number };
 const round = (value: number) => Math.round(value * 100) / 100;
-// Display aliases observed in Trial; the stable database/request codes are preserved.
-const displaySymbols: Record<string, string> = { annual: "P", sick: "Ô", unpaid: "SIL", maternity: "TS" };
-const symbolOf = (code: string) => displaySymbols[code] ?? code.toUpperCase();
 const iso = (value: Date) => value.toISOString().slice(0, 10);
 const object = (value: unknown): Record<string, unknown> => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 
@@ -33,7 +31,7 @@ export async function loadTimesheetLeave(prisma: PrismaService, ids: string[], f
     select: { id: true, requesterId: true, status: true, payload: true, subType: true, type: true }
   }) : [];
   const requestsById = new Map(requests.map(r => [r.id, r]));
-  const reasons = new Map<string, TimesheetLeaveReason>(types.filter(t => t.status === "active").map(t => [t.code, { code: t.code, name: t.name, paid: t.paid, symbol: symbolOf(t.code) }]));
+  const reasons = new Map<string, TimesheetLeaveReason>(types.filter(t => t.status === "active").map(t => [t.code, { code: t.code, name: t.name, paid: t.paid, symbol: leaveSymbol(t) }]));
   const byDay = new Map<string, TimesheetLeaveDay[]>();
   for (const adjustment of adjustments) {
     const request = adjustment.sourceRequestId ? requestsById.get(adjustment.sourceRequestId) : null;
@@ -41,15 +39,16 @@ export async function loadTimesheetLeave(prisma: PrismaService, ids: string[], f
     const payload = object(request?.payload);
     const code = typeof payload.leaveTypeCode === "string" && payload.leaveTypeCode ? payload.leaveTypeCode : request?.subType || (adjustment.paid ? "paid" : "unpaid");
     const type = types.find(t => t.code === code);
+    const symbol = leaveSymbol(type ?? { code });
     const name = typeof payload.leaveTypeName === "string" && payload.leaveTypeName ? payload.leaveTypeName : type?.name ?? (adjustment.paid ? "Nghỉ có lương" : "Nghỉ không lương");
     const units = Number(adjustment.workUnits ?? 0);
     if (!Number.isFinite(units) || units <= 0) continue;
-    if (!reasons.has(code)) reasons.set(code, { code, name, paid: adjustment.paid === true, symbol: symbolOf(code) });
+    if (!reasons.has(code)) reasons.set(code, { code, name, paid: adjustment.paid === true, symbol });
     const key = `${adjustment.employeeId}:${iso(adjustment.workDate)}`;
     const day = byDay.get(key) ?? [];
     const existing = day.find(d => d.code === code && d.paid === (adjustment.paid === true));
     if (existing) existing.units = round(existing.units + units);
-    else day.push({ code, name, units, paid: adjustment.paid === true, symbol: symbolOf(code) });
+    else day.push({ code, name, units, paid: adjustment.paid === true, symbol });
     if(withWindows && adjustment.checkIn && adjustment.checkOut && adjustment.checkIn<adjustment.checkOut){
       const value=existing??day[day.length-1];
       (value.windows??=[]).push({start:adjustment.checkIn.toISOString(),end:adjustment.checkOut.toISOString()});

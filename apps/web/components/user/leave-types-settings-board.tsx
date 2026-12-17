@@ -8,6 +8,7 @@ import { MIN_UNIT_LABEL, type LeaveType } from "@/lib/request-format";
 type Draft = {
   code: string;
   name: string;
+  symbol: string;
   paid: boolean;
   deductsBalance: boolean;
   minUnit: LeaveType["minUnit"];
@@ -18,12 +19,16 @@ type Draft = {
   sortOrder: string;
 };
 
-const EMPTY: Draft = { code: "", name: "", paid: true, deductsBalance: false, minUnit: "half_day", maxDaysPerRequest: "", requiresDocument: false, gender: "all", allowDuringProbation: true, sortOrder: "0" };
+const EMPTY: Draft = { code: "", name: "", symbol: "", paid: true, deductsBalance: false, minUnit: "half_day", maxDaysPerRequest: "", requiresDocument: false, gender: "all", allowDuringProbation: true, sortOrder: "0" };
+
+// Types created before AT-66 show their code until HR sets a sign.
+const symbolOf = (type: LeaveType) => type.symbol ?? type.code.toUpperCase();
 
 function toDraft(type: LeaveType): Draft {
   return {
     code: type.code,
     name: type.name,
+    symbol: symbolOf(type),
     paid: type.paid,
     deductsBalance: type.deductsBalance,
     minUnit: type.minUnit,
@@ -50,6 +55,7 @@ function LeaveTypeForm({ type, onDone }: { type: LeaveType | null; onDone: () =>
         event.preventDefault();
         const input: LeaveTypeInput = {
           name: draft.name.trim(),
+          symbol: draft.symbol.trim(),
           paid: draft.paid,
           deductsBalance: draft.deductsBalance,
           minUnit: draft.minUnit,
@@ -78,6 +84,10 @@ function LeaveTypeForm({ type, onDone }: { type: LeaveType | null; onDone: () =>
       <label>
         <span>Tên</span>
         <input value={draft.name} onChange={(event) => set("name", event.target.value)} required minLength={2} />
+      </label>
+      <label>
+        <span>Ký hiệu</span>
+        <input value={draft.symbol} onChange={(event) => set("symbol", event.target.value)} placeholder="NB" required maxLength={20} />
       </label>
       <label>
         <span>Nghỉ tối thiểu</span>
@@ -172,6 +182,7 @@ export function LeaveTypesSettingsBoard({ leaveTypes, error, moduleTabs }: { lea
           <tr>
             <th scope="col">Mã</th>
             <th scope="col">Tên</th>
+            <th scope="col">Ký hiệu</th>
             <th scope="col">Lương</th>
             <th scope="col">Trừ quỹ phép</th>
             <th scope="col">Tối thiểu</th>
@@ -185,7 +196,7 @@ export function LeaveTypesSettingsBoard({ leaveTypes, error, moduleTabs }: { lea
           {leaveTypes.map((type) =>
             editing === type.id ? (
               <tr key={type.id}>
-                <td colSpan={9}>
+                <td colSpan={10}>
                   <LeaveTypeForm type={type} onDone={() => setEditing(null)} />
                 </td>
               </tr>
@@ -193,6 +204,7 @@ export function LeaveTypesSettingsBoard({ leaveTypes, error, moduleTabs }: { lea
               <tr key={type.id} className={type.status === "archived" ? "is-archived" : undefined}>
                 <td>{type.code}</td>
                 <td>{type.name}</td>
+                <td>{symbolOf(type)}</td>
                 <td>{type.paid ? "Có" : "Không"}</td>
                 <td>{type.deductsBalance ? "Có" : "Không"}</td>
                 <td>{MIN_UNIT_LABEL[type.minUnit]}</td>

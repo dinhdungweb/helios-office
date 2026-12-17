@@ -5,6 +5,7 @@ describe("personal attendance leave metadata", () => {
   const adjustment = (id: string, paid: boolean, units = 1) => ({ workDate: date, workUnits: units, paid, sourceRequestId: id });
   it("uses only approved requests for this employee and only active scoped adjustments", async () => {
     const prisma = {
+      leaveType: { findMany: jest.fn().mockResolvedValue([{ code: "annual", symbol: "P" }, { code: "unpaid", symbol: "SIL" }]) },
       attendanceAdjustment: { findMany: jest.fn().mockResolvedValue([adjustment("a", true, 0.5), adjustment("a", true, 0.5), adjustment("b", false), adjustment("c", true), adjustment("pending", true)]) },
       request: { findMany: jest.fn().mockResolvedValue([
         { id: "a", subType: "annual", payload: { leaveTypeName: "Phép năm", reason: "private" } },
@@ -23,6 +24,7 @@ describe("personal attendance leave metadata", () => {
   });
   it("never infers ONL from free-text description and skips unrelated requests", async () => {
     const prisma = {
+      leaveType: { findMany: jest.fn().mockResolvedValue([{ code: "annual", symbol: "P" }, { code: "unpaid", symbol: "SIL" }]) },
       attendanceAdjustment: { findMany: jest.fn().mockResolvedValue([adjustment("a", true), adjustment("other", true)]) },
       request: { findMany: jest.fn().mockResolvedValue([{ id: "a", subType: "annual", payload: { leaveTypeName: "Phép năm", reason: "Xin làm online" } }]) },
     };

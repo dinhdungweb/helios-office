@@ -68,6 +68,7 @@ import {requiresProtectedReport} from "./attendance-template-protected";
 import {missionRequestRows,missionFields,templateMissionCredits,missionDayValues,segmentMissionRows} from "./attendance-template-mission-hours";
 import {loadTemplateCatalogs} from "./attendance-template-catalogs";
 import {templateCalendarValues,templateSourceDay,templateMonthValues} from "./attendance-template-sources";
+import {leaveSymbol,leaveTypeKey,previousLeaveTypeKey} from "../leave/leave-symbol";
 import {ATTENDANCE_FORMULA_TARGETS} from "./attendance-template-keywords";
 import {StandardWorkdayService} from "./standard-workdays.service";
 import {loadTimesheetLeave} from "./timesheet-leave";
@@ -138,7 +139,7 @@ export class AttendanceTemplateService {
   }
   async keywords(){
     const locations=await this.prisma.attendanceLocation?.findMany({where:{type:"gps",status:"active"},select:{id:true,name:true},orderBy:[{name:"asc"},{id:"asc"}]})??[];
-    const types=await this.prisma.leaveType.findMany({select:{code:true,name:true},orderBy:{name:"asc"}});
+    const types=await this.prisma.leaveType.findMany({select:{code:true,symbol:true,name:true},orderBy:{name:"asc"}});
     const components=await this.prisma.salaryComponent.findMany({where:{status:"active",kind:{in:["salary","allowance"]}},select:{code:true,kind:true,name:true},orderBy:{code:"asc"}});
     const known=new Set(TEMPLATE_SOURCE_KEYWORDS.map(item=>item.key));
     const componentKeywords=components.flatMap(component=>{
@@ -151,7 +152,14 @@ export class AttendanceTemplateService {
       known.add(dateKey);
       return [item,{...item,key:dateKey,label:"Ngày tính phụ cấp "+component.name}];
     });
-    return {formulaKeywords:[...componentKeywords,...TEMPLATE_SOURCE_KEYWORDS.map(keyword=>({...keyword,calculated:ATTENDANCE_FORMULA_TARGETS.some(target=>target.key===keyword.key)})),...types.map(type=>({key:"LEAVE_TYPE_"+type.code.toUpperCase().replace(/[^A-Z0-9_]/g,"_"),label:type.name,scopes:["SHIFTS","DATES","MONTH"] as const,defaults:{DATES:`SUMIFS(SHIFTS!LEAVE_TYPE_${type.code.toUpperCase().replace(/[^A-Z0-9_]/g,"_")},SHIFTS!DATE,DATE)`,MONTH:`SUM(DATES!LEAVE_TYPE_${type.code.toUpperCase().replace(/[^A-Z0-9_]/g,"_")})`},calculated:false})),...locations.map(place=>({key:gpsKey(place.id),label:place.name,scopes:["DATES"] as const,calculated:false}))]};
+    const leaveKeywords=types.flatMap(type=>{
+      const key=leaveTypeKey(type),previous=previousLeaveTypeKey(type);
+      const item={key,calculated:false,...(previous===key?{}:{alias:previous})};
+      // 1Office puts the sign before the name in the monthly table only.
+      return [{...item,label:type.name,scopes:["SHIFTS","DATES"] as const,defaults:{DATES:`SUMIFS(SHIFTS!${key},SHIFTS!DATE,DATE)`}},
+        {...item,label:`[${leaveSymbol(type)}] ${type.name}`,scopes:["MONTH"] as const,defaults:{MONTH:`SUM(DATES!${key})`}}];
+    });
+    return {formulaKeywords:[...componentKeywords,...TEMPLATE_SOURCE_KEYWORDS.map(keyword=>({...keyword,calculated:ATTENDANCE_FORMULA_TARGETS.some(target=>target.key===keyword.key)})),...leaveKeywords,...locations.map(place=>({key:gpsKey(place.id),label:place.name,scopes:["DATES"] as const,calculated:false}))]};
   }
   private async existing(user: AuthenticatedUser,id:string,write=false,shared=false) {
     const hrAccess=await canReadTemplateHrFilters(this.scopes,user);
@@ -187,7 +195,7 @@ export class AttendanceTemplateService {
     const availableGps=new Set(formulaKeywords.map(keyword=>keyword.key));
     for(const key of detailSources(formulaRows).gps)if(!availableGps.has(key))
       throw new BadRequestException("Địa điểm chấm công của từ khóa "+key+" không tồn tại.");
-    const dynamicKeys=new Set(formulaKeywords.filter(keyword=>keyword.key.startsWith("LEAVE_TYPE_")).map(keyword=>keyword.key));
+    const dynamicKeys=new Set(formulaKeywords.filter(keyword=>keyword.key.startsWith("LEAVE_TYPE_")).flatMap(keyword=>"alias" in keyword&&keyword.alias?[keyword.key,keyword.alias]:[keyword.key]));
     for(const formula of formulaRows)for(const key of [...formula.compiled.references,...formula.ranges.map(range=>range.key)])if(key.startsWith("LEAVE_TYPE_")&&!dynamicKeys.has(key))throw new BadRequestException(`Loại nghỉ của từ khóa ${key} không tồn tại.`);
     const ids=new Set(people.map(x=>x.id));
     const viewerRules=parseTemplateViewerRules(input.viewerRules);
@@ -653,7 +661,7 @@ export class AttendanceTemplateService {
         }
         const extensions=date<=today?extraShifts?.get(employee.id+":"+date):undefined;
         if(!source||!useCalculated)return {date,values,source,extensions};
-        const enriched=templateSourceDay(source,date,shifts,leave?.byDay.get(employee.id+":"+date)??[],values,timezone,leave?.reasons.map(reason=>reason.code),ledger);
+        const enriched=templateSourceDay(source,date,shifts,leave?.byDay.get(employee.id+":"+date)??[],values,timezone,leave?.reasons,ledger);
         enriched.overtimeParts=overtimeDetails(enriched.overtimeParts,date,timezone,detail.ranges.get(employee.id+":"+date)??[],
           gapsEnabled?netPunchGaps(detail.gaps.get(employee.id)??[],detail.excluded.get(employee.id)??[],
             source.scheduledEnd?.getTime(),shifts.get(source.shiftId??"")?.punchWindowAfterMinutes??policy?.punchWindowAfterMinutes):null);

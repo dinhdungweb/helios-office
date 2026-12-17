@@ -1,3 +1,7 @@
+## 17/12/2026 · AT-66 · Ký hiệu loại nghỉ
+
+[Biên bản](test-reports/2026-12-17-at66-leave-symbol.md). Có migration `20261217150000_at66_leave_type_symbol`. Đã kiểm tra trên QA. Việc tiếp theo về file tính công: AT-63 đến AT-65.
+
 ## 17/12/2026 · AT-62, AT-67 · File tính công dùng tên, nhận công thức 1Office
 
 [Biên bản](test-reports/2026-12-17-at62-calculation-names.md). Công thức cùng sheet ghi `SHEET!TÊN` như 1Office. Công thức bảng công nhận DATEVALUE, tối đa 4.000 ký tự và trường ghi kèm tên của chính bảng đó. Không đổi schema và quyền. Việc tiếp theo về file tính công: AT-63 đến AT-66.

@@ -90,6 +90,9 @@ export function calculationWorkbook(
       if (item.scopes.includes(s)) add(s, item.key, item.label, item.defaults?.[s]);
     for (const row of trace.rows) if (row.scope === s) add(s, row.key, row.label, row.expression);
   }
+  // A formula saved under a former name reads the current column, so the file has no duplicate.
+  const renamed = new Map(keywords.flatMap((item) => (item.alias ? [[item.alias, item.key] as const] : [])));
+  const current = (key: string) => renamed.get(key) ?? key;
   // A saved expression may use legacy aliases or inactive catalog codes.
   // Revalidate all expressions before emitting any live Excel formula.
   const tokens = new Map<string, string[]>();
@@ -103,10 +106,10 @@ export function calculationWorkbook(
       const parsed = compileAttendanceExpression(
         longLeave ? expression.replaceAll(key, "LEAVE_TYPE_CODE") : expression,
       );
-      for (const local of parsed.references) add(sheet, local);
+      for (const local of parsed.references) add(sheet, current(local));
       for (const ref of parsed.tableReferences) {
         if (!columns.has(ref.scope as Sheet)) throw new BadRequestException("Bảng tính không hợp lệ.");
-        add(ref.scope as Sheet, longLeave && ref.key === "LEAVE_TYPE_CODE" ? key : ref.key);
+        add(ref.scope as Sheet, longLeave && ref.key === "LEAVE_TYPE_CODE" ? key : current(ref.key));
       }
       tokens.set(
         sheet + "!" + key,
@@ -114,7 +117,7 @@ export function calculationWorkbook(
           .trim()
           .replace(/^=/, "")
           .match(/"(?:[^"]|"")*"|\d+(?:\.\d+)?|[A-Z][A-Z0-9_]*|<=|>=|<>|[^\s]/gi)!
-          .map((v) => (v.startsWith('"') ? v : v.toUpperCase())),
+          .map((v) => (v.startsWith('"') ? v : current(v.toUpperCase()))),
       );
     }
   }

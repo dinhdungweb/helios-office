@@ -4,7 +4,7 @@ import {profileLabels} from "./attendance-template-profile";
 import {limitKeywords} from "./attendance-template-limit-keywords";
 export const ATTENDANCE_FORMULA_TABLES = ["SHIFTS", "DATES", "OVERTIMES", "MEETINGS", "MISSIONS", "CHECKINOUTS", "MONTH"] as const;
 export type AttendanceFormulaTable = typeof ATTENDANCE_FORMULA_TABLES[number];
-export type AttendanceKeyword = { key: string; label: string; scopes: readonly AttendanceFormulaTable[]; defaults?: Partial<Record<AttendanceFormulaTable, string>> };
+export type AttendanceKeyword = { key: string; label: string; scopes: readonly AttendanceFormulaTable[]; defaults?: Partial<Record<AttendanceFormulaTable, string>>; /** A former name that saved formulas may still use. */ alias?: string };
 const sd = ["SHIFTS", "DATES"] as const, sdo = ["SHIFTS", "DATES", "OVERTIMES"] as const;
 const sdm = ["SHIFTS", "DATES", "MONTH"] as const;
 const all = ATTENDANCE_FORMULA_TABLES;

@@ -15,6 +15,17 @@ function setup(){
 describe("attendance template scope and report",()=>{
  beforeEach(()=>jest.useFakeTimers().setSystemTime(new Date("2026-12-09T10:00:00+07:00")));
  afterEach(()=>jest.useRealTimers());
+ it("names leave columns by the company sign and keeps the former name as an alias",async()=>{
+  const {service,prisma}=setup();
+  Object.assign(prisma,{leaveType:{findMany:jest.fn().mockResolvedValue([{code:"sick",symbol:"Ô",name:"Nghỉ ốm"},{code:"online",symbol:null,name:"Làm online"}])}});
+  const leave=(await service.keywords()).formulaKeywords.filter(item=>item.key.startsWith("LEAVE_TYPE_"));
+  expect(leave).toEqual([
+    {key:"LEAVE_TYPE_O",alias:"LEAVE_TYPE_SICK",calculated:false,label:"Nghỉ ốm",scopes:["SHIFTS","DATES"],defaults:{DATES:"SUMIFS(SHIFTS!LEAVE_TYPE_O,SHIFTS!DATE,DATE)"}},
+    {key:"LEAVE_TYPE_O",alias:"LEAVE_TYPE_SICK",calculated:false,label:"[Ô] Nghỉ ốm",scopes:["MONTH"],defaults:{MONTH:"SUM(DATES!LEAVE_TYPE_O)"}},
+    {key:"LEAVE_TYPE_ONLINE",calculated:false,label:"Làm online",scopes:["SHIFTS","DATES"],defaults:{DATES:"SUMIFS(SHIFTS!LEAVE_TYPE_ONLINE,SHIFTS!DATE,DATE)"}},
+    {key:"LEAVE_TYPE_ONLINE",calculated:false,label:"[ONLINE] Làm online",scopes:["MONTH"],defaults:{MONTH:"SUM(DATES!LEAVE_TYPE_ONLINE)"}},
+  ]);
+ });
  it("uses system formula totals for a template with a custom column, even without an explicit CAL_WORKDAY override",async()=>{
   const {service,prisma}=setup();
   prisma.attendanceTemplate.findFirst.mockResolvedValue({...fixture,formulaRows:[{scope:"MONTH",kind:"column",key:"OT_HOURS",label:"Giờ tăng ca",expression:"CAL_WORKHOUR_OVERTIME",result:"number",company:true,personal:true,description:""}]} as never);

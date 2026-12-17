@@ -55,8 +55,8 @@ describe("AT-27 actual calculation source values",()=>{
  });
  it("keeps paid holidays separate from annual leave and generates actual configured leave codes",()=>{
   const leave=[{code:"annual",name:"Phép năm",symbol:"P",paid:true,units:0.5}];
-  const source=templateSourceDay({...base,paidLeaveUnits:1},"2026-12-01",new Map([["s",shift]]),leave,calendar,"Asia/Ho_Chi_Minh",["annual","unpaid"]);
-  expect(source.templateValues).toMatchObject({LEAVE_P:0.5,LEAVE_WORKDAY:0.5,LEAVE_WORKHOUR:4,LEAVE_TYPE_ANNUAL:0.5,LEAVE_TYPE_UNPAID:0});
+  const source=templateSourceDay({...base,paidLeaveUnits:1},"2026-12-01",new Map([["s",shift]]),leave,calendar,"Asia/Ho_Chi_Minh",[{code:"annual",symbol:"P"},{code:"child_sick",symbol:"CÔ"},{code:"unpaid"}]);
+  expect(source.templateValues).toMatchObject({LEAVE_P:0.5,LEAVE_WORKDAY:0.5,LEAVE_WORKHOUR:4,LEAVE_TYPE_P:0.5,LEAVE_TYPE_ANNUAL:0.5,LEAVE_TYPE_CO:0,LEAVE_TYPE_CHILD_SICK:0,LEAVE_TYPE_UNPAID:0});
   const row={scope:"MONTH" as const,key:"PER_TYPE",kind:"column" as const,label:"Phép",expression:"LEAVE_TYPE_ANNUAL",result:"number" as const,company:true,personal:true,description:""};
   const report=evaluateTemplateFormulas(compileTemplateFormulas([row]),[{date:"2026-12-01",source}], ["2026-12-01"]);
   expect(report.month.PER_TYPE).toBe(0.5);

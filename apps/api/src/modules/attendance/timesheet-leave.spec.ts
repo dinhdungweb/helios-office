@@ -4,7 +4,7 @@ const adjustment = (request: string, at = "2026-10-20", paid = true, units = 1) 
 const request = (id: string, overrides: Record<string, unknown> = {}) => ({ id, requesterId: "e1", status: "approved", type: "leave", subType: "annual", payload: { leaveTypeCode: "annual", leaveTypeName: "Phép năm tại thời điểm duyệt", paid: true }, ...overrides });
 function setup() {
   const prisma = {
-    leaveType: { findMany: jest.fn().mockResolvedValue([{ code: "annual", name: "Nghỉ phép năm", paid: true, status: "active" }, { code: "unpaid", name: "Nghỉ không lương", paid: false, status: "active" }, { code: "old", name: "Loại cũ", paid: true, status: "inactive" }]) },
+    leaveType: { findMany: jest.fn().mockResolvedValue([{ code: "annual", symbol: "P", name: "Nghỉ phép năm", paid: true, status: "active" }, { code: "unpaid", name: "Nghỉ không lương", paid: false, status: "active" }, { code: "old", name: "Loại cũ", paid: true, status: "inactive" }]) },
     attendanceAdjustment: { findMany: jest.fn().mockResolvedValue([]) },
     leaveBalance: { findMany: jest.fn().mockResolvedValue([]) },
     request: { findMany: jest.fn().mockResolvedValue([]) }

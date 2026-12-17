@@ -1,4 +1,5 @@
 import type { PrismaService } from "../../common/prisma/prisma.service";
+import { leaveSymbol } from "../leave/leave-symbol";
 
 export type PersonalAttendanceLeave = { code: string; name: string; paid: boolean; units: number; symbol: string };
 
@@ -7,11 +8,11 @@ function requestFields(payload: unknown): Record<string, unknown> {
 }
 
 // ONL is a configured leave/request kind, never a description or a guess based on punches.
-function symbolOf(code: string, name: string, paid: boolean) {
+function symbolOf(code: string, name: string, paid: boolean, symbol: string) {
   if (["online", "onl", "work_online", "remote_work"].includes(code.toLowerCase()) ||
       ["xin làm online", "làm online", "làm việc online"].includes(name.trim().toLocaleLowerCase("vi"))) return "ONL";
   if (!paid) return "KL";
-  return ({ annual: "P", sick: "Ô", maternity: "TS" } as Record<string, string>)[code] ?? code.toUpperCase();
+  return symbol;
 }
 
 /** Only the employee's active, approved request adjustments; never return private reasons or request payload. */
@@ -27,6 +28,7 @@ export async function loadPersonalAttendanceLeave(prisma: PrismaService, employe
     where: { id: { in: ids }, requesterId: employeeId, status: "approved", type: "leave" },
     select: { id: true, subType: true, payload: true },
   });
+  const types = new Map((await prisma.leaveType.findMany({ select: { code: true, symbol: true } })).map(type => [type.code, type]));
   const approved = new Map(requests.map(r => [r.id, r]));
   for (const adjustment of adjustments) {
     const request = adjustment.sourceRequestId ? approved.get(adjustment.sourceRequestId) : undefined;
@@ -40,7 +42,7 @@ export async function loadPersonalAttendanceLeave(prisma: PrismaService, employe
     const entries = byDay.get(date) ?? [];
     const existing = entries.find(entry => entry.code === code && entry.paid === paid);
     if (existing) existing.units = Math.round((existing.units + units) * 100) / 100;
-    else entries.push({ code, name, paid, units, symbol: symbolOf(code, name, paid) });
+    else entries.push({ code, name, paid, units, symbol: symbolOf(code, name, paid, leaveSymbol(types.get(code) ?? { code })) });
     byDay.set(date, entries);
   }
   return byDay;

@@ -132,6 +132,7 @@ export type LeaveType = {
   id: string;
   code: string;
   name: string;
+  symbol: string | null;
   paid: boolean;
   deductsBalance: boolean;
   minUnit: "day" | "half_day" | "hour";

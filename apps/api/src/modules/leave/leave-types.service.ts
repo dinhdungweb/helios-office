@@ -2,6 +2,7 @@ import { ConflictException, Injectable, NotFoundException } from "@nestjs/common
 import { Prisma } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
+import { leaveSymbol, leaveTypeKey, previousLeaveTypeKey, sharesLeaveTypeKey, type LeaveSign } from "./leave-symbol";
 import type { CreateLeaveTypeDto, UpdateLeaveTypeDto } from "./leave.dto";
 
 // LV-09. Types seeded from the Labour Code by migration 20261126010000_approval_engine; HR edits them.
@@ -20,8 +21,9 @@ export class LeaveTypesService {
   }
 
   async create(dto: CreateLeaveTypeDto, actorId?: string) {
+    await this.assertSignFree({ code: dto.code.trim(), symbol: dto.symbol });
     const created = await this.prisma.leaveType
-      .create({ data: { ...this.data(dto), code: dto.code.trim(), name: dto.name.trim() } })
+      .create({ data: { ...this.data(dto), code: dto.code.trim(), name: dto.name.trim(), symbol: dto.symbol } })
       .catch((error: unknown) => {
         throw this.duplicate(error);
       });
@@ -31,10 +33,20 @@ export class LeaveTypesService {
 
   async update(id: string, dto: UpdateLeaveTypeDto, actorId?: string) {
     const before = await this.find(id);
-    const updated = await this.prisma.leaveType.update({
-      where: { id },
-      data: { ...this.data(dto), ...(dto.name !== undefined ? { name: dto.name.trim() } : {}), ...(dto.status !== undefined ? { status: dto.status } : {}) }
-    });
+    if (dto.symbol !== undefined && dto.symbol !== before.symbol) await this.assertSignCanChange(before, dto.symbol);
+    const updated = await this.prisma.leaveType
+      .update({
+        where: { id },
+        data: {
+          ...this.data(dto),
+          ...(dto.symbol !== undefined ? { symbol: dto.symbol } : {}),
+          ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
+          ...(dto.status !== undefined ? { status: dto.status } : {})
+        }
+      })
+      .catch((error: unknown) => {
+        throw this.duplicate(error);
+      });
     await this.writeAudit("leave_type.update", id, before, updated, actorId);
     return updated;
   }
@@ -65,6 +77,25 @@ export class LeaveTypesService {
     };
   }
 
+  // Two signs that differ only by case or accents give the same formula column, so compare the column names.
+  private async assertSignFree(type: LeaveSign, id?: string) {
+    const others = await this.prisma.leaveType.findMany({ where: id ? { id: { not: id } } : undefined, select: { code: true, symbol: true, name: true } });
+    const taken = others.find((other) => sharesLeaveTypeKey(type, other));
+    if (taken) throw new ConflictException(`Mã hoặc ký hiệu trùng với loại nghỉ "${taken.name}" (${leaveSymbol(taken)}).`);
+  }
+
+  private async assertSignCanChange(before: LeaveSign & { id: string }, symbol: string) {
+    const after = { code: before.code, symbol };
+    await this.assertSignFree(after, before.id);
+    const key = leaveTypeKey(before);
+    if (key === leaveTypeKey(after) || key === previousLeaveTypeKey(before)) return;
+    const used = new RegExp(`\\b${key}\\b`, "i");
+    const templates = await this.prisma.attendanceTemplate.findMany({ select: { name: true, formulaRows: true } });
+    const names = templates.filter((template) => used.test(JSON.stringify(template.formulaRows ?? null))).map((template) => template.name);
+    if (names.length)
+      throw new ConflictException(`Công thức của mẫu bảng công ${names.slice(0, 3).join(", ")} đang dùng ${key}. Đổi sang ${previousLeaveTypeKey(before)} trong công thức rồi sửa ký hiệu.`);
+  }
+
   private async find(id: string) {
     const leaveType = await this.prisma.leaveType.findUnique({ where: { id } });
     if (!leaveType) throw new NotFoundException("Không tìm thấy loại nghỉ.");
@@ -72,7 +103,7 @@ export class LeaveTypesService {
   }
 
   private duplicate(error: unknown) {
-    return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002" ? new ConflictException("Mã loại nghỉ đã tồn tại.") : error;
+    return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002" ? new ConflictException("Mã hoặc ký hiệu loại nghỉ đã tồn tại.") : error;
   }
 
   private async writeAudit(action: string, entityId: string, before: unknown, after: unknown, actorId?: string) {

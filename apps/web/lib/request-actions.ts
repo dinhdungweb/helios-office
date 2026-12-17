@@ -188,7 +188,7 @@ export async function adjustBalanceAction(input: { employeeId: string; leaveType
   return result;
 }
 
-export type LeaveTypeInput = Partial<Omit<LeaveType, "id" | "maxDaysPerRequest">> & { maxDaysPerRequest?: number | null };
+export type LeaveTypeInput = Partial<Omit<LeaveType, "id" | "symbol" | "maxDaysPerRequest">> & { symbol?: string; maxDaysPerRequest?: number | null };
 
 export async function saveLeaveTypeAction(id: string | null, input: LeaveTypeInput) {
   const result = id ? await call<LeaveType>(`/leave-types/${id}`, "PATCH", input) : await call<LeaveType>("/leave-types", "POST", input);

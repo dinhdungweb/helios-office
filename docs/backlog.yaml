@@ -1118,10 +1118,10 @@ modules:
       - id: AT-66
         title: Mã loại nghỉ theo ký hiệu công ty trong công thức bảng công
         phase: 9
-        api: ["GET /attendance-templates/calculation-file"]
+        api: ["GET /attendance-templates/calculation-file", "GET /leave-types", "POST /leave-types", "PATCH /leave-types/:id"]
         ui: /user/attendance/timesheet
-        status: todo
-        note: "Cột LEAVE_TYPE_<mã> đã sinh từ danh mục loại nghỉ, nhưng mã hệ thống là annual, sick, unpaid... còn 1Office dùng ký hiệu công ty đặt (P, O, KL, TS...). Không đổi thẳng mã vì phần tính phép so khớp annual. Cần ký hiệu riêng cho loại nghỉ, dùng cho tên cột, LEAVE_SIGN và nhãn, và giữ tên cũ làm bí danh cho công thức đã lưu."
+        status: done
+        note: "17/12 thêm Ký hiệu cho loại nghỉ như Trial, dùng cho tên cột LEAVE_TYPE_<ký hiệu>, LEAVE_SIGN và nhãn [P] Phép năm ở MONTH. Mã cũ vẫn dùng được trong công thức đã lưu. Xem docs/test-reports/2026-12-17-at66-leave-symbol.md."
         depends: [AT-18]
       - id: AT-67
         title: Công thức bảng công - hàm DATEVALUE và công thức dài

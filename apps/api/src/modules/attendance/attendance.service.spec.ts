@@ -39,6 +39,7 @@ function setup() {
     },
     attendanceAdjustment: { findMany: jest.fn().mockResolvedValue([]) },
     request: { findMany: jest.fn().mockResolvedValue([]) },
+    leaveType: { findMany: jest.fn().mockResolvedValue([]) },
     attendanceRawLog: { count: jest.fn().mockResolvedValue(120) },
     attendanceSyncError: { count: jest.fn().mockResolvedValue(2) },
     attendanceDevice: { count: jest.fn().mockResolvedValue(1) }
