@@ -5,7 +5,7 @@ import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
 import { getRequestParticipants } from "@/lib/request-api";
 import type { OvertimeReasonTargets, ReasonDraft, OvertimeCompensationPolicy, OvertimeLimits, RequestCloudFile, RequestFormField, RequestList, RequestRelatedItem, ShiftExchangeOptions } from "@/lib/request-format";
-import type { Delegation, DelegationPerson, LeavePreview, LeaveRange, LeaveType, RequestCreationResult, RequestCreationTarget, RequestDetail, RequestOptions, WorkRegimeReason } from "@/lib/request-format";
+import type { Delegation, DelegationPerson, LeavePreview, LeaveRange, LeaveReason, LeaveReasonCatalog, LeaveType, RequestCreationResult, RequestCreationTarget, RequestDetail, RequestOptions, WorkRegimeReason } from "@/lib/request-format";
 
 // Server actions of the "Đơn từ" module. Every result carries the API's own reason when it refuses.
 
@@ -188,7 +188,8 @@ export async function adjustBalanceAction(input: { employeeId: string; leaveType
   return result;
 }
 
-export type LeaveTypeInput = Partial<Omit<LeaveType, "id" | "symbol" | "maxDaysPerRequest" | "createdAt" | "updatedAt">> & { symbol?: string; maxDaysPerRequest?: number | null };
+type LeaveReasonFields = Omit<LeaveReason, "id" | "code" | "symbol" | "createdAt" | "updatedAt" | "creatorName" | "updaterName" | "system">;
+export type LeaveTypeInput = Partial<LeaveReasonFields> & { symbol?: string };
 
 export async function saveLeaveTypeAction(id: string | null, input: LeaveTypeInput) {
   const result = id ? await call<LeaveType>(`/leave-types/${id}`, "PATCH", input) : await call<LeaveType>("/leave-types", "POST", input);
@@ -196,8 +197,13 @@ export async function saveLeaveTypeAction(id: string | null, input: LeaveTypeInp
   return result;
 }
 
-export async function getLeaveTypesAction() {
-  return call<LeaveType[]>("/leave-types?includeArchived=true", "GET");
+export async function getLeaveReasonCatalogAction() {
+  return call<LeaveReasonCatalog>("/leave-types/catalog", "GET");
+}
+
+// LV-37: the reasons the person I am creating a request for may use.
+export async function getLeaveTypeOptionsAction(employeeId: string) {
+  return call<LeaveType[]>(`/leave-types/options?${new URLSearchParams({ employeeId })}`, "GET");
 }
 
 export async function getLeaveTypeHistoryAction(id: string, query: import("./employment-reason-actions").EmploymentReasonHistoryQuery) {

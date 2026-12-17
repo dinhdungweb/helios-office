@@ -56,6 +56,7 @@ import {
   Globe02Icon,
   GraduationCapIcon,
   HeartIcon,
+  HelpCircleIcon,
   Home03Icon,
   Home04Icon,
   IdIcon,
@@ -186,6 +187,7 @@ export const GenderMale = createIcon(MaleSymbolIcon);
 export const GlobeHemisphereWest = createIcon(Globe02Icon);
 export const GraduationCap = createIcon(GraduationCapIcon);
 export const Heart = createIcon(HeartIcon);
+export const HelpCircle = createIcon(HelpCircleIcon);
 export const House = createIcon(Home04Icon);
 export const HouseLine = createIcon(Home03Icon);
 export const IdentificationBadge = createIcon(IdIcon);

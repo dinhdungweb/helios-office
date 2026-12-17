@@ -8,6 +8,7 @@ import { localDate, zonedInstant } from "../attendance/engine/zoned-time";
 import { LeaveBalancesService } from "./leave-balances.service";
 import { leaveUnits, parseTime, unitsByYear, type LeaveDay, type LeaveRange, type MinUnit } from "./leave-rules";
 import { LeaveScheduleService } from "./leave-schedule.service";
+import { assertLeaveDocument, assertLeaveTypeRules } from "./leave-type-rules";
 import { LeavePayloadDto } from "./leave.dto";
 
 type Tx = Prisma.TransactionClient;
@@ -98,6 +99,7 @@ export class LeaveRequestHandler implements RequestTypeHandler<LeavePayload>, On
         throw new BadRequestException(`Đang trong thời gian thử việc (chính thức từ ${official}), chưa dùng được ${leaveType.name.toLocaleLowerCase("vi")}.`);
       }
     }
+    await assertLeaveTypeRules(tx, leaveType, { employeeId: requesterId, days: computed.days, firstDate: from, requestId: context.requestId }, this.balances);
     if (leaveType.deductsBalance) await this.assertBalance(tx, requesterId, leaveType.id, leaveType.name, computed.days);
 
     const payload: LeavePayload = {
@@ -156,8 +158,12 @@ export class LeaveRequestHandler implements RequestTypeHandler<LeavePayload>, On
   // Reserve the days so two pending requests cannot overspend (§7.2).
   async onSubmitted(request: Request, context: HandlerContext) {
     const payload = leavePayloadOf(request);
-    if (!payload.deductsBalance) return;
     const leaveType = await context.tx.leaveType.findUniqueOrThrow({ where: { code: payload.leaveTypeCode } });
+    // Drafts are not counted, so two of them may pass on their own. Check again now that this one counts.
+    const firstDate = [...payload.ranges.map((range) => range.fromDate), ...payload.days.map((day) => day.date)].sort()[0];
+    await assertLeaveTypeRules(context.tx, leaveType, { employeeId: request.requesterId, days: payload.days, firstDate, requestId: request.id }, this.balances);
+    await assertLeaveDocument(context.tx, leaveType, request.id);
+    if (!payload.deductsBalance) return;
     await this.assertBalance(context.tx, request.requesterId, leaveType.id, leaveType.name, payload.days);
     for (const [year, amount] of unitsByYear(payload.days)) {
       await this.balances.post(context.tx, { employeeId: request.requesterId, leaveTypeId: leaveType.id, year, field: "pending", amount, kind: "reserve", requestId: request.id, actorId: context.actorId, reason: request.code });

@@ -107,6 +107,13 @@ export class LeaveBalancesService {
     return Math.round((availableOf(totalsOf(balance)) + advance) * 100) / 100;
   }
 
+  // Annual leave still in the books for a year, without days that may be taken in advance. Null when annual leave is off.
+  async annualLeft(tx: Client, employeeId: string, year: number) {
+    const annual = await tx.leaveType.findUnique({ where: { code: ANNUAL_LEAVE_CODE } });
+    if (annual?.status !== "active") return null;
+    return availableOf(totalsOf(await tx.leaveBalance.findUnique({ where: { employeeId_leaveTypeId_year: { employeeId, leaveTypeId: annual.id, year } } })));
+  }
+
   // LV-10.
   async mine(user: AuthenticatedUser, year = Number(companyToday().slice(0, 4))) {
     const employeeId = user.account?.employeeId;

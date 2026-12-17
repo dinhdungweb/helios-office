@@ -1454,10 +1454,11 @@ modules:
       - id: LV-37
         title: Quy tắc lý do xin nghỉ như 1Office
         phase: 9
+        api: ["GET /leave-types/catalog", "GET /leave-types/options"]
         ui: /user/requests/settings/leave-types
-        status: todo
+        status: done
         depends: [LV-36]
-        note: "Trial có: Được tạo trước (ngày), Tối đa theo tuần, tháng, quý, năm, Phòng ban, Vị trí, Người áp dụng, Dùng hết phép năm trước và ngưỡng bỏ qua, Mô tả, Người tạo, Người cập nhật. Cần lưu, kiểm tra khi tạo đơn, và hiện trên form."
+        note: "17/12 đủ các trường của Trial: Được tạo trước, Tối đa theo tuần, tháng, quý, năm, Phòng ban, Vị trí, Người áp dụng, Dùng hết phép năm trước và ngưỡng bỏ qua, Mô tả, Người tạo, Người cập nhật. Quy tắc được kiểm tra khi tạo đơn và khi gửi duyệt. Bắt buộc đính kèm file nay chặn gửi đơn. Form tạo đơn chỉ hiện lý do áp dụng cho người xin nghỉ. Không xóa được lý do có sẵn. Trường Áp dụng cho (giới tính) vẫn chỉ để hiển thị. Xem docs/test-reports/2026-12-17-lv37-leave-type-rules.md."
 
   # ---------------------------------------------------------------------------
   - code: AP

@@ -14,7 +14,7 @@ import { RequestTargetsProvider } from "@/components/user/request-creation-targe
 import { WorkRegimeRequestCreateBoard } from "@/components/user/work-regime-request-create-board";
 import { requestCreationTargetsAction, workRegimeReasonsAction } from "@/lib/request-actions";
 import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
-import { getLeaveTypes, getMyBalances, getRequestDetail } from "@/lib/request-api";
+import { getLeaveTypeOptions, getLeaveTypes, getMyBalances, getRequestDetail } from "@/lib/request-api";
 import { requestTypeOfSlug, type RequestDetail } from "@/lib/request-format";
 
 type NewRequestPageProps = {
@@ -92,7 +92,7 @@ export default async function NewRequestPage({ searchParams }: NewRequestPagePro
     );
   }
 
-  const [leaveTypes, balances] = await Promise.all([getLeaveTypes(), onBehalf ? null : getMyBalances()]);
+  const [leaveTypes, balances] = await Promise.all([onBehalf ? getLeaveTypes() : getLeaveTypeOptions(), onBehalf ? null : getMyBalances()]);
   const loadError = !leaveTypes.ok ? leaveTypes.error : requestError;
 
   return (

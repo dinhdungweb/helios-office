@@ -1,10 +1,13 @@
+import { applyDecorators } from "@nestjs/common";
 import { ApiProperty, ApiPropertyOptional, PartialType } from "@nestjs/swagger";
 import { Transform, Type } from "class-transformer";
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from "class-validator";
+import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from "class-validator";
 import { REASON_HISTORY_ACTIONS, type ReasonHistoryQuery } from "../employees/employment-reason-history";
 import { ListQueryDto } from "../../common/pagination/list-query";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const IdList = () => applyDecorators(ApiPropertyOptional({ type: [String] }), IsOptional(), IsArray(), ArrayUnique(), ArrayMaxSize(200), IsString({ each: true }));
+const MaxDays = () => applyDecorators(ApiPropertyOptional({ nullable: true }), IsOptional(), IsNumber({ maxDecimalPlaces: 2 }), Min(0.01), Max(366));
 const TIME = /^\d{2}:\d{2}$/;
 
 export class CreateLeaveTypeDto {
@@ -53,6 +56,20 @@ export class CreateLeaveTypeDto {
   @ApiPropertyOptional() @IsOptional() @IsBoolean() allowDuringProbation?: boolean;
 
   @ApiPropertyOptional() @IsOptional() @IsInt() @Min(0) sortOrder?: number;
+
+  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsInt() @Min(0) @Max(365) minDaysBefore?: number | null;
+  @MaxDays() maxDaysWeek?: number | null;
+  @MaxDays() maxDaysMonth?: number | null;
+  @MaxDays() maxDaysQuarter?: number | null;
+  @MaxDays() maxDaysYear?: number | null;
+
+  @IdList() departmentIds?: string[];
+  @IdList() positionIds?: string[];
+  @IdList() accountIds?: string[];
+
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() requireAnnualUsed?: boolean;
+  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(366) annualUsedThreshold?: number | null;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(20000) description?: string;
 }
 
 export class UpdateLeaveTypeDto extends PartialType(CreateLeaveTypeDto) {

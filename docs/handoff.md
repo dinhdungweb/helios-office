@@ -1,3 +1,7 @@
+## 17/12/2026 · LV-37 · Quy tắc lý do xin nghỉ
+
+[Biên bản](test-reports/2026-12-17-lv37-leave-type-rules.md). Có migration `20261217170000_lv37_leave_type_rules`, chỉ thêm cột. Lưu ý khi phát hành: lý do đang đặt Đính kèm file = Bắt buộc (mặc định có ốm, kết hôn, con kết hôn, tang, thai sản) nay chặn gửi đơn khi không có file. Còn lại: AT-64, AT-65.
+
 ## 17/12/2026 · AT-63, LV-36 · Công thức file tính công và trang Lý do xin nghỉ
 
 Biên bản [AT-63](test-reports/2026-12-17-at63-source-formulas.md), [LV-36](test-reports/2026-12-17-lv36-leave-reasons-ui.md). Không đổi schema, số công không đổi. Còn lại: LV-37 (quy tắc lý do xin nghỉ), AT-64, AT-65.

@@ -12,6 +12,8 @@ it("restricts account-only scopes, intersects position and department, honors ex
 it("uses exclusive week, month and year boundaries",()=>{
   expect(absencePeriod("2027-01-01","week")).toEqual(["2026-12-28","2027-01-04"]);
   expect(absencePeriod("2026-12-29","month")).toEqual(["2026-12-01","2027-01-01"]);
+  expect(absencePeriod("2026-12-29","quarter")).toEqual(["2026-10-01","2027-01-01"]);
+  expect(absencePeriod("2026-05-01","quarter")).toEqual(["2026-04-01","2026-07-01"]);
   expect(absencePeriod("2026-12-29","year")).toEqual(["2026-01-01","2027-01-01"]);
 });
 it("rechecks applicability, version and maximum at submission and excludes the edited request",async()=>{

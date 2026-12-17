@@ -25,9 +25,11 @@ export function absencePeriod(date:string, period:string) {
     const from=addDays(date,1-isoWeekday(date));
     return [from,addDays(from,7)];
   }
-  const from=period==="year"?date.slice(0,4)+"-01-01":date.slice(0,7)+"-01";
+  const month=Number(date.slice(5,7));
+  const [first,length]=period==="year"?[1,12]:period==="quarter"?[month-(month-1)%3,3]:[month,1];
+  const from=`${date.slice(0,4)}-${String(first).padStart(2,"0")}-01`;
   const end=dbDate(from);
-  end.setUTCMonth(end.getUTCMonth()+(period==="year"?12:1));
+  end.setUTCMonth(end.getUTCMonth()+length);
   return [from,end.toISOString().slice(0,10)];
 }
 

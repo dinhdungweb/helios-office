@@ -140,11 +140,39 @@ export type LeaveType = {
   requiresDocument: boolean;
   gender: "all" | "male" | "female";
   allowDuringProbation: boolean;
+  minDaysBefore: number | null;
+  maxDaysWeek: string | number | null;
+  maxDaysMonth: string | number | null;
+  maxDaysQuarter: string | number | null;
+  maxDaysYear: string | number | null;
+  requireAnnualUsed: boolean;
+  annualUsedThreshold: string | number | null;
   status: "active" | "archived";
   sortOrder: number;
   createdAt: string;
   updatedAt: string;
 };
+
+// LV-37: what HR sees and edits on top of what the leave form needs.
+export type LeaveReason = LeaveType & {
+  departmentIds: string[];
+  positionIds: string[];
+  accountIds: string[];
+  description: string;
+  creatorName: string | null;
+  updaterName: string | null;
+  // Comes with the system: it can be turned off but not deleted.
+  system: boolean;
+};
+
+type NamedRow = { id: string; name: string };
+export type LeaveReasonCatalog = { items: LeaveReason[]; catalogs: { departments: NamedRow[]; positions: NamedRow[]; accounts: NamedRow[] } };
+
+// "3 Ngày / Tháng", or null when the type has no limit.
+export function leaveLimitText(type: LeaveType) {
+  const limits = [[type.maxDaysPerRequest, "Đơn"], [type.maxDaysWeek, "Tuần"], [type.maxDaysMonth, "Tháng"], [type.maxDaysQuarter, "Quý"], [type.maxDaysYear, "Năm"]] as const;
+  return limits.filter(([days]) => days !== null).map(([days, period]) => `${Number(days)} Ngày / ${period}`).join(", ") || null;
+}
 
 export type LeaveBalance = {
   leaveType: { id: string; code: string; name: string };

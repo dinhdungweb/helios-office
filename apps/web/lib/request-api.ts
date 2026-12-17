@@ -1,7 +1,7 @@
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
 import { getCurrentSessionUserOrSignOut, type CurrentSessionUser } from "@/lib/auth-user";
-import type { BalanceList, DelegationList, LeaveCalendar, LeaveBalance, LeaveType, RequestBox, RequestDetail, RequestList, TimelineEntry } from "@/lib/request-format";
+import type { BalanceList, DelegationList, LeaveCalendar, LeaveBalance, LeaveReasonCatalog, LeaveType, RequestBox, RequestDetail, RequestList, TimelineEntry } from "@/lib/request-format";
 
 // Server-side loading for the "Đơn từ" module (LV-01 → LV-16, AP-14, AP-19). Client components
 // import types and labels from request-format.ts.
@@ -79,6 +79,15 @@ export function getRequestTimeline(id: string) {
 
 export function getLeaveTypes(includeArchived = false) {
   return requestJson<LeaveType[]>(`/leave-types${includeArchived ? "?includeArchived=true" : ""}`);
+}
+
+// LV-37: only the types that apply to me.
+export function getLeaveTypeOptions() {
+  return requestJson<LeaveType[]>("/leave-types/options");
+}
+
+export function getLeaveReasonCatalog() {
+  return requestJson<LeaveReasonCatalog>("/leave-types/catalog");
 }
 
 export function getMyBalances(year?: number) {

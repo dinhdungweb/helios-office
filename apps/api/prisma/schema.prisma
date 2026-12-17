@@ -1876,6 +1876,23 @@ model LeaveType {
   gender               String           @default("all")
   // Probation staff accrue this type but may not use it yet (§7.2).
   allowDuringProbation Boolean          @default(true)
+  // LV-37, as in 1Office. Days between sending the request and the first day off.
+  minDaysBefore        Int?
+  // Most days off in one calendar period. Every limit that is set applies.
+  maxDaysWeek          Decimal?         @db.Decimal(6, 2)
+  maxDaysMonth         Decimal?         @db.Decimal(6, 2)
+  maxDaysQuarter       Decimal?         @db.Decimal(6, 2)
+  maxDaysYear          Decimal?         @db.Decimal(6, 2)
+  // Empty departments and positions mean everyone; listed accounts always qualify.
+  departmentIds        String[]         @default([])
+  positionIds          String[]         @default([])
+  accountIds           String[]         @default([])
+  // Only for people whose annual leave is used up, or down to less than the threshold.
+  requireAnnualUsed    Boolean          @default(false)
+  annualUsedThreshold  Decimal?         @db.Decimal(6, 2)
+  description          String           @default("")
+  createdById          String?
+  updatedById          String?
   status               JobCatalogStatus @default(active)
   sortOrder            Int              @default(0)
   createdAt            DateTime         @default(now())

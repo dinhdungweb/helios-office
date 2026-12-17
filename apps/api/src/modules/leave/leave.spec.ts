@@ -11,8 +11,12 @@ type Row = Record<string, any>;
 const office: LeaveDayShift = { startMinute: 480, endMinute: 1020, breakStartMinute: 720, breakEndMinute: 780, requiredMinutes: 480, workUnits: 1, flexible: false };
 const weekdays = (date: string) => ([0, 6].includes(new Date(`${date}T00:00:00Z`).getUTCDay()) ? null : office);
 
-const annual = { id: "lt-annual", code: "annual", name: "Nghỉ phép năm", status: "active", paid: true, deductsBalance: true, minUnit: "half_day", maxDaysPerRequest: null, allowDuringProbation: false };
-const marriage = { id: "lt-marriage", code: "marriage", name: "Nghỉ kết hôn", status: "active", paid: true, deductsBalance: false, minUnit: "day", maxDaysPerRequest: 3, allowDuringProbation: true };
+const noRules = {
+  requiresDocument: false, minDaysBefore: null, maxDaysWeek: null, maxDaysMonth: null, maxDaysQuarter: null, maxDaysYear: null,
+  departmentIds: [], positionIds: [], accountIds: [], requireAnnualUsed: false, annualUsedThreshold: null
+};
+const annual = { ...noRules, id: "lt-annual", code: "annual", name: "Nghỉ phép năm", status: "active", paid: true, deductsBalance: true, minUnit: "half_day", maxDaysPerRequest: null, allowDuringProbation: false };
+const marriage = { ...noRules, id: "lt-marriage", code: "marriage", name: "Nghỉ kết hôn", status: "active", paid: true, deductsBalance: false, minUnit: "day", maxDaysPerRequest: 3, allowDuringProbation: true };
 
 // In-memory ledger plus the few other tables the leave code reads.
 function fakeDb() {
@@ -191,6 +195,23 @@ describe("LeaveRequestHandler", () => {
 
     await handler.onCancelledAfterApproval(request, context);
     expect(balance()).toMatchObject({ pending: 0, used: 0 });
+  });
+
+  it("checks the rules of the type again when a draft is sent", async () => {
+    const { client, db, handler, context, asRequest } = setup();
+    const files = { count: jest.fn().mockResolvedValue(0) };
+    Object.assign(client, { storedFile: files, $executeRaw: jest.fn(), approvalAction: { findFirst: async () => null } });
+    Object.assign(marriage, { maxDaysYear: 3, requiresDocument: true });
+    try {
+      const { payload } = await handler.prepare({ leaveTypeCode: "marriage", ranges: [range("2026-12-01", "2026-12-02")] }, context);
+      await expect(handler.onSubmitted(asRequest(payload), context)).rejects.toThrow("bắt buộc đính kèm file");
+      files.count.mockResolvedValue(1);
+      await handler.onSubmitted(asRequest(payload), context);
+      db.requests.push({ code: "NP-2026-000008", payload: { days: [{ date: "2026-11-02", minutes: 480, units: 2 }] } });
+      await expect(handler.onSubmitted(asRequest(payload), context)).rejects.toThrow("3 ngày/năm");
+    } finally {
+      Object.assign(marriage, noRules);
+    }
   });
 
   it("releases the reservation when the request is withdrawn", async () => {

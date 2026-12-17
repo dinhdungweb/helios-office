@@ -235,6 +235,9 @@ export function RequestFormHeading({ id, title = "Thông tin chung", request }: 
   );
 }
 
+// The buttons stay on screen while the form scrolls, so a refusal below the fold would look like nothing happened.
+const reveal = (message: HTMLElement | null) => message?.scrollIntoView({ block: "center" });
+
 export function RequestFormFooter({ saving, disabled, onDraft, request, error, attachments }: { saving: boolean; disabled?: boolean; onDraft: () => void; request?: RequestDetail | null; error: string | null; attachments?: RequestAttachmentsProps }) {
   const { backUrl, detailUrl } = useRequestNavigation();
   return (
@@ -243,7 +246,7 @@ export function RequestFormFooter({ saving, disabled, onDraft, request, error, a
       {attachments?.extras && !attachments.result && <RequestExtrasFields id={request?.id} disabled={saving} extras={attachments.extras} />}
       {attachments?.result && <BatchRequestResult {...attachments.result} />}
       {error ? (
-        <p className="leave-save-error" role="alert">
+        <p key={error} ref={reveal} className="leave-save-error" role="alert">
           {error}
         </p>
       ) : null}

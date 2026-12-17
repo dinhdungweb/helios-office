@@ -9,8 +9,8 @@ import { FormSelect } from "@/components/ui/form-controls";
 import { RequestAttachments, RequestFormFooter, RequestFormHeading, useRequestSave } from "@/components/user/request-form-parts";
 import { useRequestTargets } from "@/components/user/request-creation-targets";
 import { Plus, X } from "@/lib/icons";
-import { previewLeaveAction } from "@/lib/request-actions";
-import { MIN_UNIT_LABEL, formatDate, formatDays, type LeaveBalance, type LeaveHalf, type LeavePreview, type LeaveRange, type LeaveType, type RequestDetail } from "@/lib/request-format";
+import { getLeaveTypeOptionsAction, previewLeaveAction } from "@/lib/request-actions";
+import { MIN_UNIT_LABEL, formatDate, formatDays, leaveLimitText, type LeaveBalance, type LeaveHalf, type LeavePreview, type LeaveRange, type LeaveType, type RequestDetail } from "@/lib/request-format";
 
 type Row = LeaveRange & { key: number };
 const firstHalf: LeaveHalf = "first";
@@ -23,6 +23,11 @@ function newRow(key: number): Row {
 
 function today() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
+}
+
+function limitLabel(type: LeaveType) {
+  const limit = leaveLimitText(type);
+  return limit ? `Tối đa: ${limit}` : "Không giới hạn";
 }
 
 function toRanges(rows: Row[], hourly: boolean): LeaveRange[] {
@@ -43,7 +48,7 @@ export type LeaveRequestCreateBoardProps = {
 
 // LV-16: the leave form. Days are counted on the server from the shifts worked (preview), so what
 // the form shows is what the request will take.
-export function LeaveRequestCreateBoard({ leaveTypes, balances, request, loadError }: LeaveRequestCreateBoardProps) {
+export function LeaveRequestCreateBoard({ leaveTypes: allLeaveTypes, balances, request, loadError }: LeaveRequestCreateBoardProps) {
   const editing = Boolean(request);
   const initialRows: Row[] = request?.payload.ranges?.length
     ? request.payload.ranges.map((range, index) => ({
@@ -62,6 +67,9 @@ export function LeaveRequestCreateBoard({ leaveTypes, balances, request, loadErr
   const canPreview = !targets || Boolean(employeeId);
   const [previewResult, setPreviewResult] = useState<{ key: string; preview: LeavePreview | null; error: string | null } | null>(null);
   const { save, saving, error, setError, saved, attachments } = useRequestSave("leave", request, loadError);
+  // LV-37: for one other person, offer only what applies to them. For several, the server checks each one.
+  const [personal, setPersonal] = useState<{ employeeId: string; types: LeaveType[] } | null>(null);
+  const leaveTypes = personal && personal.employeeId === employeeId ? personal.types : allLeaveTypes;
   const leaveType = leaveTypes.find((item) => item.code === leaveTypeCode);
   const hourly = leaveType?.minUnit === "hour";
   const ranges = useMemo(() => toRanges(rows, hourly), [hourly, rows]);
@@ -73,6 +81,17 @@ export function LeaveRequestCreateBoard({ leaveTypes, balances, request, loadErr
     { label: "Nửa ca đầu", value: firstHalf },
     { label: "Nửa ca sau", value: secondHalf }
   ];
+
+  useEffect(() => {
+    if (!employeeId) return;
+    let cancelled = false;
+    void getLeaveTypeOptionsAction(employeeId).then((result) => {
+      if (!cancelled && result.ok) setPersonal({ employeeId, types: result.data });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [employeeId]);
 
   useEffect(() => {
     if (!previewKey) return;
@@ -133,7 +152,7 @@ export function LeaveRequestCreateBoard({ leaveTypes, balances, request, loadErr
                 options={leaveTypes.map((type) => ({
                   label: type.name,
                   value: type.code,
-                  description: type.maxDaysPerRequest ? `Tối đa ${Number(type.maxDaysPerRequest)} ngày mỗi đơn` : undefined
+                  description: limitLabel(type)
                 }))}
               />
             </div>
@@ -147,9 +166,11 @@ export function LeaveRequestCreateBoard({ leaveTypes, balances, request, loadErr
           {leaveType ? (
             <p className="leave-type-hint">
               Nghỉ tối thiểu: {MIN_UNIT_LABEL[leaveType.minUnit].toLocaleLowerCase("vi")}
-              {leaveType.maxDaysPerRequest ? ` · tối đa ${Number(leaveType.maxDaysPerRequest)} ngày mỗi đơn` : ""}
+              {leaveLimitText(leaveType) ? ` · ${limitLabel(leaveType)}` : ""}
+              {leaveType.minDaysBefore ? ` · tạo trước ít nhất ${leaveType.minDaysBefore} ngày` : ""}
+              {leaveType.requireAnnualUsed ? " · chỉ dùng khi đã hết phép năm" : ""}
               {leaveType.deductsBalance ? ` · trừ quỹ phép${balance ? ` (còn ${formatDays(balance.available)})` : ""}` : " · không trừ quỹ phép"}
-              {leaveType.requiresDocument ? " · cần giấy tờ chứng minh" : ""}
+              {leaveType.requiresDocument ? " · bắt buộc đính kèm file" : ""}
             </p>
           ) : null}
 
