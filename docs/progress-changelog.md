@@ -1,3 +1,9 @@
+## 18/12/2026 · HR-24 · Chọn trình độ ở Quá trình học tập
+
+Trên 1Office Trial, Chrome HELIOSOFFICIAL, mục Trình độ học vấn nằm giữa Chuyên ngành và Nơi đào tạo. Đã mở và chọn Đại học, không lưu. Trên Helios, sau khi có danh mục, cả local và production đặt menu ngoài màn hình. Ở chiều cao 847 px, lựa chọn đầu tiên bắt đầu tại 858 px, bấm không ghi giá trị.
+
+Đã sử dụng khung trường sẵn có của form tạo hồ sơ để đặt menu theo ô. Người không có quyền quản lý toàn công ty nhận các mục hoạt động mà không có thuộc tính active. Bộ chọn vẫn nhận các mục này và bỏ mục có active bằng false. Chrome local đã chọn lần lượt cả bốn mức, kiểm tra tọa độ và tên hiển thị. Đạt 131 kiểm thử giao diện, kiểm tra kiểu và lint các tệp thay đổi.
+
 ## 18/12/2026 · AT-71 · Mở lại bảng chấm công gần nhất
 
 - Chrome HELIOSOFFICIAL, quản trị 1Office Trial. Chọn lần lượt bảng 552, 65, 127. Mở link chung ở thẻ mới hoặc từ Dashboard đều về bảng vừa xem. Đã trả lựa chọn về 552. Mục đầu trong Xem theo có view_id=1, liên kết đến cấu hình ID=1, có Sửa, Nhân bản và hoạt động do Hệ thống tạo.

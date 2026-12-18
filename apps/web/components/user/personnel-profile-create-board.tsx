@@ -680,7 +680,10 @@ export function PersonnelProfileCreateBoard({ data, salaryComponents = [], contr
                 <DateField label="Đến ngày" name={name("toDate")} placeholder="dd/mm/yyyy" />
                 <SelectField label="Hình thức đào tạo" name={name("mode")} options={simpleOptions.studyModes} placeholder="Chọn hình thức" />
                 <TextField label="Chuyên ngành" name={name("major")} placeholder="Nhập chuyên ngành" />
-                <EducationLevelSelect name={name("level")} />
+                <div className="personnel-create-field">
+                  <span>Trình độ học vấn</span>
+                  <EducationLevelSelect name={name("level")} label="Trình độ học vấn" />
+                </div>
                 <TextField label="Nơi đào tạo" name={name("institution")} placeholder="Nhập nơi đào tạo" />
               </>
             )}

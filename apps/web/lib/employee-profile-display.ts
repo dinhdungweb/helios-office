@@ -1,3 +1,11 @@
+// The employee picker receives only active levels and no management metadata.
+export function educationLevelNames(items: readonly { name: string; sortOrder?: number; active?: boolean }[]) {
+  return items
+    .filter(item => item.active !== false)
+    .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.name.localeCompare(b.name, "vi"))
+    .map(item => item.name);
+}
+
 type Profile = {
   profileData?: Record<string, unknown> | null;
   employeeType?: string | null;

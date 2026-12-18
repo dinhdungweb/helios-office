@@ -1,6 +1,21 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { employeeEditorTypeOptions, employeeGenderLabel, employeeJobTitleLabel, employeePositionLabel, employeeRankLabel, employeeTypeLabel, employeeTypeOptions, isProbationEmployee } from './employee-profile-display.ts';
+import { educationLevelNames, employeeEditorTypeOptions, employeeGenderLabel, employeeJobTitleLabel, employeePositionLabel, employeeRankLabel, employeeTypeLabel, employeeTypeOptions, isProbationEmployee } from './employee-profile-display.ts';
+
+test('HR-24 active levels are available with both employee and administrator responses', () => {
+  const options = [
+    { name: 'Đại học', sortOrder: 11 },
+    { name: 'Cao đẳng', sortOrder: 9 }
+  ];
+  const expected = ['Cao đẳng', 'Đại học'];
+  assert.deepEqual(educationLevelNames(options), expected);
+  assert.deepEqual(educationLevelNames([
+    ...options.map(item => ({ ...item, active: true })),
+    { name: 'Đã ngừng', sortOrder: 1, active: false }
+  ]), expected);
+  assert.deepEqual(educationLevelNames([]), []);
+  assert.equal(options[0].name, 'Đại học');
+});
 
 test('HR-01/02/03 keep position and title separate with partial job catalogs', () => {
   for (const [employee, expected] of [
