@@ -1,5 +1,6 @@
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
+import { isProbationEmployee } from "@/lib/employee-profile-display";
 
 type FetchResult<T> = {
   error?: string;
@@ -350,7 +351,7 @@ function buildDeadlineAlerts(employees: EmployeeRecord[], contracts: ExpiringCon
 
   const probationItems = employees
     .filter((employee) => {
-      const isProbation = employee.employeeType?.toLowerCase().includes("thử") || employee.status === "onboarding";
+      const isProbation = isProbationEmployee(employee);
       const remainingDays = daysUntil(employee.officialStartDate);
 
       return isProbation && remainingDays >= 0 && remainingDays <= 30;

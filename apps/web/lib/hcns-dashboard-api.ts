@@ -1,5 +1,6 @@
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
+import { isProbationEmployee } from "@/lib/employee-profile-display";
 import type { UpcomingEmployeeEvents } from "@/lib/employee-events";
 
 type FetchResult<T> = {
@@ -489,7 +490,7 @@ function buildMovement(employees: EmployeeRecord[]) {
     }));
   const probationEnding = activeEmployees
     .filter((employee) => {
-      const probationLike = employee.status === "onboarding" || employee.employeeType?.toLowerCase().includes("thử");
+      const probationLike = isProbationEmployee(employee);
       const remainingDays = daysUntil(employee.officialStartDate);
 
       return probationLike && remainingDays >= 0 && remainingDays <= 30;

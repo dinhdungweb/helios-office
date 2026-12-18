@@ -41,7 +41,14 @@ export class EmployeesController {
     const scope = await this.dataScope.resolve(user, DIRECTORY_KEYS);
     if (query.view === "legacy") return this.employeesService.findAll(scope);
     if (query.view === "managers") return this.employeesService.listManagerOptions(scope);
-    return this.employeesService.listPage(scope, query);
+    // The account directory may cover more departments than the caller's HR grant.
+    const account = user.account;
+    const permissions = account?.effectivePermissionKeys ?? [];
+    const profileScope = account?.adminRole === "system_admin" ? scope
+      : !MANAGE_KEYS.some(key => permissions.includes(key)) ? null
+      : permissions.includes("system.accounts.manage") ? await this.dataScope.resolve(user, MANAGE_KEYS)
+      : scope;
+    return this.employeesService.listPage(scope, query, profileScope);
   }
 
   @Post()

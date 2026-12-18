@@ -41,6 +41,7 @@ import type { EmployeeDirectoryRecord, EmployeeImportType, EmployeeManagerOption
 import { personnelListFilters, personnelListHref, personnelListParams, type PersonnelListQuery } from "@/lib/personnel-list-query";
 
 import type { PersonnelFilter } from "@/lib/dashboard-filters";
+import { employeeGenderLabel, employeeRankLabel } from "@/lib/employee-profile-display";
 
 const tabs: Array<{ key: PersonnelFilter; label: string }> = [
   { key: "all", label: "Tất cả" },
@@ -50,7 +51,7 @@ const tabs: Array<{ key: PersonnelFilter; label: string }> = [
 ];
 
 function formatDate(value?: string | null) {
-  if (!value) {
+  if (!value || Number.isNaN(Date.parse(value))) {
     return "--";
   }
 
@@ -70,7 +71,7 @@ function titleLabel(employee: EmployeeDirectoryRecord) {
 }
 
 function accountCreatedDate(employee: EmployeeDirectoryRecord) {
-  return employee.accountCreatedAt ?? employee.createdAt ?? null;
+  return employee.accountCreatedAt ?? null;
 }
 
 function employeeProfileHref(employee: EmployeeDirectoryRecord) {
@@ -511,11 +512,11 @@ export function PersonnelDirectoryBoard({ canEdit, data, importType, query, prov
                 <td>{employee.department}</td>
                 <td>{positionLabel(employee)}</td>
                 <td>{titleLabel(employee)}</td>
-                <td>--</td>
+                <td>{employeeRankLabel(employee, data.jobLevels, data.jobTitles)}</td>
                 <td>{formatDate(employee.startDate)}</td>
                 <td>Chưa tạo</td>
-                <td>--</td>
-                <td>--</td>
+                <td>{typeof employee.profileData?.birthDate === "string" ? formatDate(employee.profileData.birthDate) : "--"}</td>
+                <td>{employeeGenderLabel(employee.profileData?.gender)}</td>
                 <td>{formatDate(accountCreatedDate(employee))}</td>
                 {canEdit || provisionOptions ? <td className="personnel-directory-action-cell">
                   <button className="icon-button" type="button" aria-label={`Thao tác với ${employee.fullName}`} onClick={(event) => rowMenu.open(event, employee, false)}><DotsThree size={18} aria-hidden="true" /></button>

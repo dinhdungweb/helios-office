@@ -47,6 +47,11 @@ export class MyProfileService {
       this.prisma.jobPosition.findMany({ where, select, orderBy }),
       this.prisma.jobTitle.findMany({ where, select, orderBy })
     ]);
+    // Resolve only the employee's selected level, including historical levels.
+    const profile = row.profileData;
+    const rankId = profile && typeof profile === "object" && !Array.isArray(profile) ? profile.contractRankId : null;
+    const jobLevels = typeof rankId === "string" && rankId
+      ? await this.prisma.jobLevel.findMany({ where: { id: rankId }, select }) : [];
     // Directory serialization includes joined rows for the HR view. Only expose the self
     // profile projection here, particularly for the manager and linked account.
     const employee = {
@@ -59,7 +64,7 @@ export class MyProfileService {
       accountEmail: row.accountEmail, accountDisplayName: row.accountDisplayName,
       profileData: row.profileData, documents: row.documents, contracts: row.contracts
     };
-    return { employee, records, salary, options: { departments, positions, jobTitles } };
+    return { employee, records, salary, options: { departments, positions, jobTitles, jobLevels } };
   }
 
   async contact(user: AuthenticatedUser, body: unknown) {

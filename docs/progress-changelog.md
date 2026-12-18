@@ -1,3 +1,9 @@
+## 18/12/2026 · HR-01 đến HR-04 · Tạo và mở lại hồ sơ
+
+Chrome HELIOSOFFICIAL, quản trị trên local 3150 và production bba0f1a. Đã kiểm tra Tạo nhanh → Hồ sơ nhân sự, lưu một hồ sơ QA mỗi bên, tìm theo mã rồi mở lại từ danh sách. Đúng ID, phòng, vị trí, chức danh và ngày vào. Đã kiểm tra quá trình tiếp nhận và nhật ký tạo. Không cấp tài khoản, không lập hợp đồng hoặc nhập lương. Local có thêm danh mục trình độ và ba trường tự định nghĩa, production chưa cấu hình. Đã mở danh sách, hồ sơ và form thêm trên 1Office Trial để so sánh nhãn.
+
+Bản sửa tách loại lao động và cấp bậc khỏi giá trị mặc định sai. Bảng phân trang chỉ lấy ba trường bổ sung trong phạm vi quản lý nhân sự. Hồ sơ chưa có tài khoản không hiện ngày tạo tài khoản. Dashboard và cảnh báo thử việc nhận cả mã probation. Đã thử lại ở local bằng Chrome, chuyển thẻ giữ lựa chọn Thử việc. Kiểm tra tự động đạt 91 ca API nhân sự, 6 ca API hồ sơ cá nhân và 129 ca kiểm thử giao diện.
+
 ## 18/12/2026 · HR-03 · Tạo hồ sơ khi thiếu danh mục công việc
 
 Chrome HELIOSOFFICIAL với quyền quản trị trên Trial và Helios. Ở thẻ Hợp đồng của Trial, Vị trí và Chức vụ đều không có dấu bắt buộc. Trên Helios QA đã tái hiện `Missing positionId` trước khi sửa. Sau khi sửa, nếu có một danh mục thì lưu được với riêng vị trí hoặc chức danh. Nếu cả hai trống, Helios cho nhập Tên công việc để đáp ứng yêu cầu tên hiển thị của API. Phòng ban vẫn bắt buộc theo phạm vi quyền hiện hành.

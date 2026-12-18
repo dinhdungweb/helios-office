@@ -28,7 +28,8 @@ import { getEmployeeContracts, getPersonnelContractDirectoryData } from "@/lib/p
 import { getRequestList } from "@/lib/request-api";
 import { getHolidayData } from "@/lib/shift-api";
 import { announcements } from "@/lib/mock-data";
-import { getEmployeeDirectoryData, getEmployeeProfileById } from "@/lib/employee-directory-api";
+import { getEmployeeDirectoryData, getEmployeeJobLevels, getEmployeeProfileById } from "@/lib/employee-directory-api";
+import { employeeRankLabel } from "@/lib/employee-profile-display";
 import { getEmployeeAudit } from "@/lib/employee-audit-api";
 import { getEmployeeTermination } from "@/lib/employee-lifecycle-api";
 import { getEmployeeRecords } from "@/lib/employee-records-api";
@@ -318,16 +319,15 @@ async function UserProfile({
   auditPage?: string;
   employeeId?: string;
 }) {
-  const [sessionUser, employee] = await Promise.all([
+  const [sessionUser, directory, auditEmployee, jobLevels] = await Promise.all([
     getCurrentSessionUser(),
-    employeeId ? (activeTab === "audit"
-      ? getEmployeeProfileById(employeeId)
-      : getEmployeeDirectoryData().then(({ employees }) => employees.find((item) => (
-        item.id === employeeId ||
-        item.code === employeeId ||
-        item.accountId === employeeId
-      )))) : undefined
+    employeeId && activeTab !== "audit" ? getEmployeeDirectoryData() : undefined,
+    employeeId && activeTab === "audit" ? getEmployeeProfileById(employeeId) : undefined,
+    employeeId && activeTab === "work" ? getEmployeeJobLevels() : []
   ]);
+  const employee = auditEmployee ?? directory?.employees.find((item) => (
+    item.id === employeeId || item.code === employeeId || item.accountId === employeeId
+  ));
   const isAdminView = Boolean(employee && sessionUser?.account?.adminRole === "system_admin");
   const permissionKeys = sessionUser?.account?.effectivePermissionKeys ?? [];
   const canManageTermination = isAdminView || permissionKeys.includes("employees.department.manage");
@@ -386,6 +386,7 @@ async function UserProfile({
         auditResult={auditResult}
         canViewAudit={Boolean(employee && canManageTermination)}
         employee={employee}
+        rankLabel={employeeRankLabel(employee, jobLevels, directory?.jobTitles)}
         isAdminView={isAdminView}
         overviewActions={employee && terminationResult && (terminationResult.ok ? (
           terminationResult.termination || employee.status !== "resigned" ? (

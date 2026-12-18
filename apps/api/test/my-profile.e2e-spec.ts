@@ -15,7 +15,7 @@ const employees = ["staff", "manager", "hr"].map((id) => ({
   department: { id: "department", name: "Department" },
   managerId: id === "staff" ? "manager" : null,
   manager: id === "staff" ? { id: "manager", fullName: "Manager", profileData: { phone: "private number" } } : null,
-  profileData: { phone: id },
+  profileData: { phone: id, contractRankId: `rank-${id}` },
   contracts: [],
   documents: [],
   userAccount: { id: `account-${id}`, email: `${id}@example.invalid` }
@@ -39,6 +39,9 @@ const prisma = {
   department: empty,
   jobPosition: empty,
   jobTitle: empty,
+  jobLevel: {
+    findMany: async ({ where }: { where: { id: string } }) => [{ id: where.id, name: "Cấp bậc thử" }]
+  },
   workplace: empty,
   employeeDocument: {
     findFirst: async ({ where }: { where: { id: string; employeeId: string } }) => where.employeeId === "staff" && where.id === "legacy-pdf"
@@ -90,6 +93,7 @@ describe("Employee self-service (e2e)", () => {
     const server = request(app.getHttpServer());
     const profile = await server.get("/api/v1/employees/me?employeeId=staff").set("Authorization", `Bearer ${role}`).expect(200);
     expect(profile.body.employee.id).toBe(role);
+    expect(profile.body.options.jobLevels).toEqual([{ id: `rank-${role}`, name: "Cấp bậc thử" }]);
     expect(profile.body.employee).not.toHaveProperty("manager");
     expect(profile.body.employee).not.toHaveProperty("userAccount");
     expect(profile.body.records.permissions).toMatchObject({ isSelf: true, canViewSensitive: true });

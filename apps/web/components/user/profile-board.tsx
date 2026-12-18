@@ -1,4 +1,5 @@
 import {formatMinimumWageAmount} from "@/lib/minimum-wage-format";
+import { employeeGenderLabel, employeeTypeLabel } from "@/lib/employee-profile-display";
 import {EmployeeEmploymentStatusButton} from "./employee-employment-status";
 import {
   ArrowSquareOut,
@@ -130,7 +131,6 @@ function formatProfileDate(value?: string | null) {
   return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat("vi-VN").format(date);
 }
 
-const genderLabels: Record<string, string> = { female: "Nữ", male: "Nam", other: "Khác" };
 const maritalLabels: Record<string, string> = { single: "Độc thân", married: "Đã kết hôn" };
 
 function profileStatusLabel(status?: EmployeeDirectoryRecord["status"],employment?:EmployeeDirectoryRecord["employmentStatus"]) {
@@ -162,7 +162,7 @@ function employeeProfileRows(employee?: EmployeeDirectoryRecord): ProfileInfoRow
     { label: "Điện thoại", value: profileValue(employee, "phone"), icon: Phone, variant: "phone" },
     { label: "Ngày sinh", value: formatProfileDate(profileValue(employee, "birthDate") === "--" ? null : profileValue(employee, "birthDate")), icon: Clock },
     { label: "Nguyên quán", value: profileValue(employee, "hometown"), icon: HouseLine },
-    { label: "Giới tính", value: genderLabels[profileValue(employee, "gender")] ?? profileValue(employee, "gender"), icon: GenderMale },
+    { label: "Giới tính", value: employeeGenderLabel(employee.profileData?.gender), icon: GenderMale },
     { label: "Hôn nhân", value: maritalLabels[profileValue(employee, "maritalStatus")] ?? profileValue(employee, "maritalStatus"), icon: Star },
     { label: "Tài khoản HOffice", value: accountName, icon: UserCircle }
   ];
@@ -637,7 +637,7 @@ function WorkHistoryPanel({ employee }: { employee?: EmployeeDirectoryRecord }) 
                 <h4>Ngày bắt đầu làm việc</h4>
                 <time dateTime={employee?.startDate}>{formatProfileDate(employee?.startDate)}</time>
               </div>
-              <p>{employee?.employeeType ?? "--"}</p>
+              <p>{employeeTypeLabel(employee)}</p>
               <p className="profile-breadcrumb">Helios › {employee?.department ?? "--"}</p>
             </article>
           </div>
@@ -1013,7 +1013,7 @@ function ResumeInfoPanel({ employee, records }: { employee?: EmployeeDirectoryRe
     { label: "Quốc tịch", value: profileValue(employee, "nationality") },
     // Encrypted since Phase 4 (task 6): read from the records API, masked by permission.
     { label: "Mã số thuế cá nhân", value: records ? shown(records.identity.taxCode).replace("—", "--") : "--" },
-    { label: "Loại lao động", value: profileValue(employee, "laborType") },
+    { label: "Loại lao động", value: employeeTypeLabel(employee) },
     { label: "Vùng lương tối thiểu", value: employee.minimumWageRegion?`${employee.minimumWageRegion.name} - ${formatMinimumWageAmount(employee.minimumWageRegion.amount)}`:profileValue(employee, "minimumWageRegion") },
     { label: "Trình độ phổ thông", value: profileValue(employee, "generalEducation") },
     { label: "Kinh nghiệm trước đây", value: profileValue(employee, "previousExperienceYears") },
@@ -1082,7 +1082,7 @@ function BankPanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
   );
 }
 
-function WorkInfoPanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
+function WorkInfoPanel({ employee, rankLabel }: { employee?: EmployeeDirectoryRecord; rankLabel: string }) {
   const contract = employee?.contracts?.[0];
   const fields = employee ? [
     { label: "Trạng thái", value: profileStatusLabel(employee.status,employee.employmentStatus), variant: "status" as const },
@@ -1091,10 +1091,10 @@ function WorkInfoPanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
     { label: "Chức danh", value: employee.jobTitleName ?? employee.title ?? "--" },
     { label: "Ngày vào", value: formatProfileDate(employee.startDate) },
     { label: "Ngày chính thức", value: formatProfileDate(employee.officialStartDate) },
-    { label: "Loại lao động", value: employee.employeeType ?? profileValue(employee, "laborType") },
+    { label: "Loại lao động", value: employeeTypeLabel(employee) },
     { label: "Tên hợp đồng", value: contract ? (contract.contractType?.name ?? contract.type) : "--" },
     { label: "Nơi làm việc", value: profileValue(employee, "workplace") },
-    { label: "Cấp bậc", value: profileValue(employee, "contractRankId") },
+    { label: "Cấp bậc", value: rankLabel },
     { label: "Mã đồng bộ", value: profileValue(employee, "syncCode") },
     { label: "Mã chấm công", value: employee.attendanceCode ?? "--" },
     { label: "Tài khoản HOffice", value: employee.accountEmail ?? "--" }
@@ -1257,7 +1257,7 @@ function WorkTimelineTabsPanel({ employee, salary, workHistory }: { employee?: E
                 <h4>Ngày bắt đầu làm việc</h4>
                 <time dateTime={employee?.startDate}>{formatProfileDate(employee?.startDate)}</time>
               </div>
-              <p>{employee?.employeeType ?? "--"}</p>
+              <p>{employeeTypeLabel(employee)}</p>
               <p className="profile-breadcrumb">Helios › {employee?.department ?? "--"}</p>
             </article>
           </div>
@@ -1726,14 +1726,15 @@ function ProfileResumeContent({ employee, records, recordsError }: { employee?: 
   );
 }
 
-function ProfileWorkContent({ employee, salary, workHistory, ownContracts, ownContractsError }: {
+function ProfileWorkContent({ employee, rankLabel, salary, workHistory, ownContracts, ownContractsError }: {
+  rankLabel: string;
   employee?: EmployeeDirectoryRecord; salary?: SalaryPanelData; workHistory?: WorkHistoryData;
   ownContracts?: ContractSummary[]; ownContractsError?: string;
 }) {
   return (
     <section className="employee-profile-work-grid" aria-label="Công việc và hợp đồng">
       <div className="employee-profile-column">
-        <WorkInfoPanel employee={employee} />
+        <WorkInfoPanel employee={employee} rankLabel={rankLabel} />
         <ContractListPanel employee={employee} ownContracts={ownContracts} error={ownContractsError} />
       </div>
 
@@ -1796,6 +1797,7 @@ function ProfileFurloughContent() {
 
 export function ProfileBoard({
   activeTab = "overview",
+  rankLabel = "--",
   auditResult,
   canViewAudit,
   employee,
@@ -1813,6 +1815,7 @@ export function ProfileBoard({
   ownContractsError
 }: {
   activeTab?: ProfileTabKey | "audit";
+  rankLabel?: string;
   auditResult?: EmployeeAuditResult;
   canViewAudit?: boolean;
   employee?: EmployeeDirectoryRecord;
@@ -1843,7 +1846,7 @@ export function ProfileBoard({
       ) : null}
       {resolvedActiveTab === "overview" ? overviewActions : null}
       {resolvedActiveTab === "resume" ? <ProfileResumeContent employee={employee} records={records} recordsError={recordsError} /> : null}
-      {resolvedActiveTab === "work" ? <ProfileWorkContent employee={employee} salary={salary} workHistory={workHistory} ownContracts={ownContracts} ownContractsError={ownContractsError} /> : null}
+      {resolvedActiveTab === "work" ? <ProfileWorkContent employee={employee} rankLabel={rankLabel} salary={salary} workHistory={workHistory} ownContracts={ownContracts} ownContractsError={ownContractsError} /> : null}
       {resolvedActiveTab === "benefit" ? <ProfileBenefitContent employee={employee} welfare={welfare} /> : null}
       {resolvedActiveTab === "allowance" ? <ProfileAllowanceContent employee={employee} /> : null}
       {resolvedActiveTab === "furlough" ? <ProfileFurloughContent /> : null}

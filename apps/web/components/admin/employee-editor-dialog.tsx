@@ -10,6 +10,7 @@ import {
   type EmployeeDirectoryFormState
 } from "@/lib/employee-directory-actions";
 import type { EmployeeDirectoryData, EmployeeDirectoryRecord, EmployeeManagerOption } from "@/lib/employee-directory-api";
+import { employeeEditorTypeOptions } from "@/lib/employee-profile-display";
 
 const initialState: EmployeeDirectoryFormState = { ok: false };
 
@@ -18,12 +19,6 @@ const employeeStatusOptions: FormSelectOption[] = [
   { value: "onboarding", label: "Đang onboarding" },
   { value: "offboarding", label: "Đang bàn giao" },
   { value: "resigned", label: "Đã nghỉ việc" }
-];
-
-const employeeTypeOptions: FormSelectOption[] = [
-  { value: "official", label: "Nhân viên chính thức" },
-  { value: "probation", label: "Thử việc" },
-  { value: "collaborator", label: "Cộng tác viên" }
 ];
 
 const attendanceModeOptions: FormSelectOption[] = [
@@ -189,10 +184,10 @@ export function EmployeeEditorDialog({
           <FormField label="Phân loại">
             <FormSelect
               ariaLabel="Chọn phân loại nhân sự"
-              defaultValue={employee.employeeType ?? "official"}
+              defaultValue={employee.employeeType ?? ""}
               menuLabel="Phân loại nhân sự"
               name="employeeType"
-              options={employeeTypeOptions}
+              options={employeeEditorTypeOptions(employee.employeeType)}
               placeholder="Chọn phân loại"
             />
           </FormField>

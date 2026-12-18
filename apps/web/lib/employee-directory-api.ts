@@ -106,7 +106,10 @@ export type DirectoryPage = {
 };
 
 type PersonnelPage = Omit<DirectoryPage, "items"> & { counts: Record<PersonnelFilter, number> };
-export type PersonnelListData = EmployeeDirectoryData & { pagination: PersonnelPage };
+export type PersonnelListData = EmployeeDirectoryData & {
+  pagination: PersonnelPage;
+  jobLevels: { id: string; name: string }[];
+};
 export type EmployeeManagerOption = Pick<EmployeeDirectoryRecord, "id" | "code" | "fullName" | "title">;
 
 type ApiEmployee = Omit<EmployeeDirectoryRecord, "name" | "fullName" | "status"> & {
@@ -253,17 +256,23 @@ export async function getEmployeeDirectoryData(): Promise<EmployeeDirectoryData>
   }
 }
 
+export async function getEmployeeJobLevels() {
+  const levels = await requestJson<{ id: string; name: string }[]>("/job-levels?includeArchived=true").catch(() => []);
+  return levels.map(({ id, name }) => ({ id, name }));
+}
+
 export async function getPersonnelListData(query: PersonnelListQuery): Promise<PersonnelListData> {
   try {
     const params = personnelListParams(query);
-    const [{ items, ...pagination }, options] = await Promise.all([
+    const [{ items, ...pagination }, options, jobLevels] = await Promise.all([
       requestJson<PersonnelPage & { items: ApiEmployee[] }>(`/employees?${params}`),
-      getEmployeeDirectoryOptions()
+      getEmployeeDirectoryOptions(),
+      getEmployeeJobLevels()
     ]);
-    return { employees: items.map(normalizeEmployee), ...options, pagination, source: "api" };
+    return { employees: items.map(normalizeEmployee), ...options, jobLevels, pagination, source: "api" };
   } catch (error) {
     return {
-      employees: [], departments: [], positions: [], jobTitles: [], accounts: [],
+      employees: [], departments: [], positions: [], jobTitles: [], jobLevels: [], accounts: [],
       pagination: { page: query.page, limit: 50, pageCount: 1, total: 0, counts: { all: 0, active: 0, new: 0, resigned: 0 } },
       source: "unavailable",
       error: error instanceof Error ? error.message : "Không tải được danh sách nhân sự."

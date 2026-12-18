@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { employeeEditorTypeOptions, employeeGenderLabel, employeeRankLabel, employeeTypeLabel, employeeTypeOptions, isProbationEmployee } from './employee-profile-display.ts';
+
+test('HR-02 displays the selected rank separately from the job title', () => {
+  const employee = {
+    profileData: { contractRankId: 'level-two' },
+    jobTitleId: 'title-one', jobTitleName: 'Nhân viên'
+  };
+  assert.equal(employeeRankLabel(employee, [{ id: 'level-two', name: 'Trưởng nhóm' }]), 'Trưởng nhóm');
+  assert.equal(employeeRankLabel(employee, []), '--');
+  assert.equal(employeeRankLabel({ ...employee, jobTitleId: 'level-two' }, []), 'Nhân viên');
+  assert.equal(employeeRankLabel({ jobTitleName: 'Nhân viên' }, []), '--');
+  const legacy = [{ id: 'level-two', name: 'Chức danh cũ' }];
+  assert.equal(employeeRankLabel(employee, [], legacy), 'Chức danh cũ');
+  assert.equal(employeeRankLabel(employee, [{ id: 'level-two', name: 'Bậc 2' }], legacy), 'Bậc 2');
+});
+
+test('HR-04 editing another field preserves an imported type without changing the create options', () => {
+  assert.deepEqual(employeeEditorTypeOptions('Học việc')[0], { value: 'Học việc', label: 'Học việc' });
+  assert.equal(employeeEditorTypeOptions('probation'), employeeTypeOptions);
+  assert.equal(employeeEditorTypeOptions(null), employeeTypeOptions);
+  assert.equal(employeeTypeOptions.some(({ value }) => value === 'Học việc'), false);
+});
+
+test('HR-03 and AP-24 recognize codes and legacy labels in probation reminders', () => {
+  assert.equal(isProbationEmployee({ status: 'active', employeeType: 'probation' }), true);
+  assert.equal(isProbationEmployee({ employeeType: 'Thử việc' }), true);
+  assert.equal(isProbationEmployee({ status: 'onboarding' }), true);
+  assert.equal(isProbationEmployee({ status: 'active', employeeType: 'official' }), false);
+  assert.equal(isProbationEmployee({}), false);
+});
+
+test('HR-03 every selectable labor type has the same label on the profile', () => {
+  assert.equal(employeeTypeLabel({ employeeType: 'official' }), 'Nhân viên chính thức');
+  assert.equal(employeeTypeLabel({ employeeType: 'probation' }), 'Thử việc');
+  for (const option of employeeTypeOptions) {
+    assert.equal(employeeTypeLabel({ employeeType: option.value }), option.label);
+  }
+});
+
+test('HR-02 a later edit takes precedence over the legacy profile value', () => {
+  const profileData = { laborType: 'parttime' };
+  assert.equal(employeeTypeLabel({ profileData }), 'Parttime');
+  assert.equal(employeeTypeLabel({ profileData, employeeType: 'official' }), 'Nhân viên chính thức');
+  assert.equal(employeeTypeLabel({ employeeType: 'Học việc' }), 'Học việc');
+  assert.equal(employeeTypeLabel(), '--');
+});
+
+test('HR-01 gender labels agree with the profile and do not invent an unset value', () => {
+  assert.equal(employeeGenderLabel('female'), 'Nữ');
+  assert.equal(employeeGenderLabel('male'), 'Nam');
+  assert.equal(employeeGenderLabel('other'), 'Khác');
+  assert.equal(employeeGenderLabel(undefined), '--');
+});

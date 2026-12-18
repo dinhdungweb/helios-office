@@ -33,6 +33,7 @@ export type EmployeeCreateData = {
   departments: DepartmentOption[];
   positions: JobPositionOption[];
   jobTitles: JobTitleOption[];
+  jobLevels: { id: string; name: string }[];
   managers: EmployeeOption[];
   source: "api" | "unavailable";
   error?: string;
@@ -117,10 +118,11 @@ function normalizeJobTitle(title: ApiJobTitle): JobTitleOption {
 
 export async function getEmployeeCreateData(): Promise<EmployeeCreateData> {
   try {
-    const [departments, positions, jobTitles, employees] = await Promise.all([
+    const [departments, positions, jobTitles, jobLevels, employees] = await Promise.all([
       requestJson<ApiDepartment[]>("/departments"),
       requestJson<ApiJobPosition[]>("/job-positions"),
       requestJson<ApiJobTitle[]>("/job-titles"),
+      requestJson<{ id: string; name: string }[]>("/job-levels").catch(() => []),
       requestJson<ApiEmployee[]>("/employees?view=legacy")
     ]);
 
@@ -128,6 +130,7 @@ export async function getEmployeeCreateData(): Promise<EmployeeCreateData> {
       departments,
       positions: positions.map(normalizePosition),
       jobTitles: jobTitles.map(normalizeJobTitle),
+      jobLevels: jobLevels.map(({ id, name }) => ({ id, name })),
       managers: employees.map(normalizeEmployee),
       source: "api"
     };
@@ -136,6 +139,7 @@ export async function getEmployeeCreateData(): Promise<EmployeeCreateData> {
       departments: [],
       positions: [],
       jobTitles: [],
+      jobLevels: [],
       managers: [],
       source: "unavailable",
       error: error instanceof Error ? error.message : "Cannot reach employee create API"

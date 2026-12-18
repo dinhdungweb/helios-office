@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 import { FormCheckbox, FormDatePicker, FormSelect, formatDateInputValue, type FormSelectOption } from "@/components/ui/form-controls";
 import { createEmployeeProfileAction, type EmployeeCreateFormState } from "@/lib/employee-profile-actions";
 import { readEmployeeJob } from "@/lib/employee-profile-job";
+import { employeeTypeOptions } from "@/lib/employee-profile-display";
 import type { EmployeeCreateData } from "@/lib/employee-profile-api";
 import { CaretDown, CheckCircle, MagnifyingGlass, Paperclip, Plus, UploadSimple, X } from "@/lib/icons";
 import { VN_BANK_OPTIONS } from "@/lib/vn-banks";
@@ -51,11 +52,6 @@ const simpleOptions = {
     { value: "college", label: "Cao đẳng" },
     { value: "university", label: "Đại học" },
     { value: "master", label: "Thạc sĩ" }
-  ],
-  labor: [
-    { value: "official", label: "Nhân viên chính thức" },
-    { value: "probation", label: "Thử việc" },
-    { value: "parttime", label: "Parttime" }
   ],
   yesNo: [
     { value: "no", label: "Không" },
@@ -392,6 +388,7 @@ function ContractTab({
   jobError,
   clearJobError,
   jobTitleOptions,
+  jobLevelOptions,
   managerOptions,
   positionOptions,
   salaryComponents,
@@ -406,6 +403,7 @@ function ContractTab({
   jobError: string | null;
   clearJobError: () => void;
   jobTitleOptions: FormSelectOption[];
+  jobLevelOptions: FormSelectOption[];
   managerOptions: FormSelectOption[];
   positionOptions: FormSelectOption[];
   salaryComponents: SalaryComponent[];
@@ -433,7 +431,7 @@ function ContractTab({
               <input name="title" placeholder="Nhập tên công việc" aria-required="true" aria-invalid={!!jobError && !!departmentOptions.length} onChange={clearJobError} />
             </label>
           )}
-          <SelectField className="is-wide" label="Cấp bậc" name="contractRankId" options={jobTitleOptions} defaultValue={jobTitleOptions[0]?.value} />
+          <SelectField className="is-wide" label="Cấp bậc" name="contractRankId" options={jobLevelOptions} placeholder="Chọn cấp bậc" />
           <TextField className="is-wide" name="skillCoefficient" placeholder="Hệ số tay nghề" />
           <SelectField className="is-wide" name="workplace" options={simpleOptions.workplaces} placeholder="Nơi làm việc" />
           <SelectField className="is-wide" name="workMode" options={simpleOptions.workModes} placeholder="Hình thức làm việc" />
@@ -542,7 +540,6 @@ export function PersonnelProfileCreateBoard({ data, salaryComponents = [], contr
       >
         <input name="salaryProfilesJson" type="hidden" value={salaryPayload.ok ? JSON.stringify(salaryPayload.groups) : "[]"} />
         <input name="status" type="hidden" value="active" />
-        <input name="employeeType" type="hidden" value="official" />
 
         <fieldset className="personnel-create-tab-panel" hidden={activeTab !== "resume"}>
         <Section title="Thông tin cá nhân">
@@ -569,7 +566,7 @@ export function PersonnelProfileCreateBoard({ data, salaryComponents = [], contr
             <TextField name="major" placeholder="Chuyên ngành" />
             <SelectField name="highestEducation" options={simpleOptions.education} placeholder="Trình độ học vấn cao nhất" />
             <SelectField name="managerId" options={managerOptions} placeholder="Người quản lý trực tiếp" />
-            <SelectField name="laborType" options={simpleOptions.labor} placeholder="Loại lao động" />
+            <SelectField name="employeeType" options={employeeTypeOptions} defaultValue="official" label="Loại lao động" />
             <div className="is-wide"><MinimumWageRegionSelect name="minimumWageRegionId"/></div>
             <SelectField className="is-wide" name="gpsAttendanceLocation" options={[{ value: "none", label: "Địa điểm chấm công GPS" }]} placeholder="Địa điểm chấm công GPS" />
           </div>
@@ -755,6 +752,7 @@ export function PersonnelProfileCreateBoard({ data, salaryComponents = [], contr
             jobError={jobError}
             clearJobError={() => setJobError(null)}
             jobTitleOptions={jobTitleOptions}
+            jobLevelOptions={dataOptions(data.jobLevels)}
             managerOptions={managerOptions}
             positionOptions={positionOptions}
             salaryComponents={salaryComponents}

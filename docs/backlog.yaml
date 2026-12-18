@@ -406,21 +406,23 @@ modules:
         api: ["GET /employees"]
         ui: /apps/personnel-profile-profile
         status: done
-        note: "Bảng nhóm theo phòng ban mặc định, có bộ chọn cột, ba kiểu xem hồ sơ, nút sửa ghim và bộ lọc theo quyền. Đã đối chiếu 1Office Trial và thử trực tiếp trên Safari."
+        note: "Bảng nhóm theo phòng ban mặc định, có bộ chọn cột, ba kiểu xem hồ sơ, nút sửa ghim và bộ lọc theo quyền. Đã đối chiếu 1Office Trial và thử trực tiếp trên Safari. 18/12 Bảng hiển thị giới tính, ngày sinh và cấp bậc trong phạm vi quản lý nhân sự. Ngày tạo tài khoản lấy từ tài khoản liên kết."
       - id: HR-02
         title: Chi tiết hồ sơ nhân sự
         api: ["GET /employees/:id"]
         status: done
+        note: "18/12 Hồ sơ quản trị và cá nhân hiển thị tên loại lao động và cấp bậc. Vẫn đọc được mã chức danh đã lưu từ form cũ."
       - id: HR-03
         title: Tạo hồ sơ (tuỳ chọn cấp tài khoản kèm theo)
         api: ["POST /employees"]
         ui: /apps/personnel-profile-profile/add
         status: done
-        note: "18/12 Đã kiểm tra bốn điểm vào tạo hồ sơ. Chấp nhận riêng vị trí hoặc chức danh và cho nhập tên công việc khi cả hai danh mục trống. Giữ dữ liệu đã nhập khi danh mục thay đổi."
+        note: "18/12 Đã kiểm tra bốn điểm vào tạo hồ sơ. Chấp nhận riêng vị trí hoặc chức danh và cho nhập tên công việc khi cả hai danh mục trống. Giữ dữ liệu đã nhập khi danh mục thay đổi. Loại lao động gửi theo lựa chọn. Cấp bậc dùng danh mục HR-12, không tự lấy chức danh đầu tiên."
       - id: HR-04
         title: Sửa hồ sơ, đổi phòng ban/vị trí/quản lý/trạng thái
         api: ["PATCH /employees/:id"]
         status: done
+        note: "18/12 Giữ loại lao động đã nhập hoặc để trống khi mở sửa thông tin khác."
       - id: HR-05
         title: Liên kết / huỷ liên kết tài khoản với hồ sơ
         api: ["PATCH /employees/:id/account"]

@@ -10,7 +10,7 @@ export type MyProfileData = {
   employee: EmployeeDirectoryRecord;
   records: EmployeeRecords;
   salary: SalaryHistory;
-  options: { departments: Option[]; positions: Option[]; jobTitles: Option[] };
+  options: { departments: Option[]; positions: Option[]; jobTitles: Option[]; jobLevels?: Option[] };
 };
 
 async function read<T>(path: string): Promise<{ data: T; error?: never } | { data?: never; error: string }> {

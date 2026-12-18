@@ -6,6 +6,7 @@ import type {AuthenticatedUser} from "../auth/auth.types";
 import { ConfigService } from "@nestjs/config";
 import { AccountLifecycleStatus, DepartmentStatus, JobCatalogStatus, Prisma } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
+import { employeeListDetails } from "./employee-list-profile";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import { ObjectStorageService } from "../../common/files/object-storage.service";
 import { COMPANY_SCOPE, type ResolvedScope } from "../../common/data-scope/data-scope.types";
@@ -82,7 +83,7 @@ const employeeListSelect = {
   id: true, code: true, fullName: true, title: true, status: true, startDate: true, officialStartDate: true,
   endDate: true, employeeType: true, avatarUrl: true, workEmail: true, workPhone: true, attendanceCode: true,
   attendanceMode: true, payrollTemplate: true, standardWorkdays: true, departmentId: true, positionId: true,
-  jobTitleId: true, managerId: true, createdAt: true,
+  jobTitleId: true, managerId: true, createdAt: true, profileData: true,
   wageAssignment:{select:{region:{select:{id:true,name:true,amount:true,active:true}}}},
   department: { select: { name: true } },
   position: { select: { name: true } },
@@ -152,7 +153,7 @@ export class EmployeesService {
     return employees.map((employee) => this.resolveEmployee(employee));
   }
 
-  async listPage(scope: ResolvedScope, query: EmployeeListQueryDto) {
+  async listPage(scope: ResolvedScope, query: EmployeeListQueryDto, profileScope: ResolvedScope | null = null) {
     const base = employeeListWhere(this.dataScope.employeeWhere(scope), query);
     const today = companyDay();
     const newHires = { AND: [base, employeeTabWhere("new", today)] };
@@ -172,8 +173,9 @@ export class EmployeesService {
     const all = totals.reduce((total, row) => total + row._count._all, 0);
     const resigned = totals.find(({ status }) => status === "resigned")?._count._all ?? 0;
     const counts = { all, active: all - resigned, new: newCount, resigned };
-    const items = rows.map(({ department, position, jobTitle, manager, userAccount, wageAssignment, labelAssignments, employmentEvents, employmentState, terminations, ...row }) => ({
+    const items = rows.map(({ department, position, jobTitle, manager, userAccount, wageAssignment, labelAssignments, employmentEvents, employmentState, terminations, profileData, ...row }) => ({
       ...row,
+      ...employeeListDetails(row, profileData, profileScope),
       minimumWageRegionId:wageAssignment?.region.id??null,
       minimumWageRegion:wageAssignment?.region??null,
       name: row.fullName,
