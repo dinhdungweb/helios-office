@@ -19,8 +19,7 @@ const definition = {
 
 function prismaMock() {
   const tx = {
-    $queryRaw: jest.fn().mockResolvedValue([{ next: 7n }]),
-    workflowRun: { create: jest.fn().mockResolvedValue({ id: "run-1" }), findFirst: jest.fn(), updateMany: jest.fn().mockResolvedValue({ count: 1 }), update: jest.fn() },
+    workflowRun: { create: jest.fn().mockResolvedValue({ id: "run-1", codeNumber: 7 }), findFirst: jest.fn(), updateMany: jest.fn().mockResolvedValue({ count: 1 }), update: jest.fn().mockImplementation(({ where, data }) => Promise.resolve({ id: where.id, ...data })) },
     workflowRunTask: { update: jest.fn(), updateMany: jest.fn() },
     workflowRunEvent: { create: jest.fn() },
     workflowTemplate: { findFirst: jest.fn(), create: jest.fn(), updateMany: jest.fn() },
@@ -61,7 +60,8 @@ describe("WorkflowRunsService (WF-05 / WF-06)", () => {
     jest.spyOn(service, "get").mockResolvedValue({ id: "run-1" } as never);
     await service.create(user("emp-1"), { templateId: "t1", title: "Đề xuất mua chuột", startAt: "2026-12-18T02:00:00.000Z" });
     const data = tx.workflowRun.create.mock.calls[0][0].data;
-    expect(data).toMatchObject({ code: "QT00007", managerId: "emp-1", templateVersion: 3, createdById: "emp-1" });
+    expect(data).toMatchObject({ managerId: "emp-1", templateVersion: 3, createdById: "emp-1" });
+    expect(tx.workflowRun.update).toHaveBeenCalledWith({ where: { id: "run-1" }, data: { code: "QT00007" } });
     expect(data.endAt.toISOString()).toBe("2026-12-19T04:00:00.000Z");
     expect(data.tasks.create.map((task: { status: string }) => task.status)).toEqual(["doing", "waiting"]);
     expect(data.tasks.create[0].dueAt.toISOString()).toBe("2026-12-19T02:00:00.000Z");

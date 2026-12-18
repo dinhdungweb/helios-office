@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { type EmployeeStatus, Prisma } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
@@ -220,11 +221,10 @@ export class WorkflowRunsService {
     if ([...form.departments].some((id) => !labels.departments[id])) throw new BadRequestException("Có phòng ban được chọn không còn tồn tại.");
 
     const created = await this.prisma.$transaction(async (tx) => {
-      const [{ next }] = await tx.$queryRaw<{ next: bigint }[]>`SELECT nextval('workflow_run_code_seq') AS next`;
       const first = definition.nodes[0];
-      const run = await tx.workflowRun.create({
+      const draft = await tx.workflowRun.create({
         data: {
-          code: `QT${String(next).padStart(5, "0")}`,
+          code: `tmp-${randomUUID()}`,
           title,
           templateId: template.id,
           templateVersion: template.version,
@@ -249,6 +249,7 @@ export class WorkflowRunsService {
           events: { create: { actorId: me, action: "create" } }
         }
       });
+      const run = await tx.workflowRun.update({ where: { id: draft.id }, data: { code: `QT${String(draft.codeNumber).padStart(5, "0")}` } });
       await this.log(tx, user, "workflow_run.create", run.id, { templateId: template.id, templateVersion: template.version, title, managerId });
       return run;
     });

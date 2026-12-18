@@ -1,6 +1,4 @@
 -- WF-01..WF-06: work process templates and runs (additive only).
-CREATE SEQUENCE "workflow_run_code_seq";
-
 CREATE TABLE "WorkflowTemplate" (
   "id" TEXT NOT NULL,
   "code" TEXT,
@@ -22,6 +20,7 @@ CREATE INDEX "WorkflowTemplate_deletedAt_status_idx" ON "WorkflowTemplate"("dele
 
 CREATE TABLE "WorkflowRun" (
   "id" TEXT NOT NULL,
+  "codeNumber" SERIAL NOT NULL,
   "code" TEXT NOT NULL,
   "title" TEXT NOT NULL,
   "templateId" TEXT NOT NULL,
@@ -40,6 +39,7 @@ CREATE TABLE "WorkflowRun" (
   "updatedAt" TIMESTAMP(3) NOT NULL,
   CONSTRAINT "WorkflowRun_pkey" PRIMARY KEY ("id")
 );
+CREATE UNIQUE INDEX "WorkflowRun_codeNumber_key" ON "WorkflowRun"("codeNumber");
 CREATE UNIQUE INDEX "WorkflowRun_code_key" ON "WorkflowRun"("code");
 CREATE INDEX "WorkflowRun_templateId_status_idx" ON "WorkflowRun"("templateId", "status");
 CREATE INDEX "WorkflowRun_createdById_idx" ON "WorkflowRun"("createdById");
