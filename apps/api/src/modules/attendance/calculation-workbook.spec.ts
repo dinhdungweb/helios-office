@@ -19,6 +19,41 @@ const column = (scope: TemplateFormulaRow["scope"], key: string, expression: str
   personal: true,
   description: "",
 });
+it("annotates horizontal headers with the sheet-local Excel name and absolute range", async () => {
+  const days = ["2026-12-01", "2026-12-02"];
+  const source = {
+    shiftId: "s", workedMinutes: 480, workUnits: 1, paidLeaveUnits: 0, lateMinutes: 0,
+    earlyMinutes: 0, status: "ok", overtimeMinutes: 0, flags: [], policySnapshot: null,
+  };
+  const custom = { ...column("DATES", "QA_NGAY", "1"), label: "Công tùy chỉnh" };
+  let save!: ReturnType<typeof calculationWorkbook>;
+  evaluateTemplateFormulas(
+    compileTemplateFormulas([custom]), days.map(date => ({ date, source })), days,
+    undefined, {}, undefined, trace => { save = calculationWorkbook(trace); },
+  );
+  const bytes = await save();
+  const xml = new PizZip(bytes).file("xl/workbook.xml")!.asText();
+  const book = new Workbook();
+  await book.xlsx.load(Uint8Array.from(bytes).buffer);
+  const dates = book.getWorksheet("DATES")!;
+  expect(dates.getCell("A1").note).toBe("DATE: $A$2:$A$3 ");
+  expect(dates.getCell("A2").note).toBeUndefined();
+  const customIndex = (dates.getRow(1).values as string[]).indexOf(custom.label);
+  expect(dates.getCell(1, customIndex).note).toMatch(/^QA_NGAY: /);
+  expect(book.getWorksheet("SHIFTMORES")!.getCell("A1").note).toBe("DATE: $A$2:$A$2 ");
+  expect(book.getWorksheet("OVERTIMES")!.getCell("D1").note).toBe("WORKHOUR: $D$2:$D$2 ");
+  expect(book.getWorksheet("OVERTIMES")!.getCell("E1").note).toBe("WORKMINUTE: $E$2:$E$2 ");
+  book.worksheets.forEach((sheet, id) => {
+    if (sheet.name === "MONTH") {
+      sheet.eachRow(row => row.eachCell(cell => expect(cell.note).toBeUndefined()));
+      return;
+    }
+    sheet.getRow(1).eachCell(cell => {
+      const [name, range] = String(cell.note).trim().split(": ");
+      expect(xml).toContain(`<definedName name="${name}" localSheetId="${id}">'${sheet.name}'!${range}</definedName>`);
+    });
+  });
+});
 it("exports editable shift, day and month formulas with their evaluated values and local names", async () => {
   const formulas = compileTemplateFormulas([
     column("SHIFTS", "QA_GIO", "IF(WORKHOUR>=6,1,0)"),

@@ -1,3 +1,9 @@
+## 18/12/2026 · AT-69 · Ghi chú tiêu đề file tính công
+
+Đối chiếu hai mẫu do người dùng cung cấp. Trên 7 sheet ngang, 1Office có 297 ghi chú mã và địa chỉ tuyệt đối, Helios trước đây có 0. Bộ xuất nay dùng cùng tên và vùng với công thức Excel, kể cả khi hai tiêu đề trùng chữ, cột do người dùng đặt tên hoặc bảng chưa có dữ liệu. Giữ nguyên MONTH.
+
+Xuất trước và sau với cùng dữ liệu giả lập 31 ngày, 26 ca. Kiểm tra XML và đọc lại bằng ExcelJS. Đủ 282/282 ghi chú trên các cột của bộ dữ liệu thử, giữ nguyên 4.412 ô, 2.508 công thức và 541 vùng tên. Đạt 2.143 kiểm thử API, typecheck, biên dịch, lint hai tệp và kiểm tra sức khỏe API cục bộ 4150. Không sửa UI. Chưa thử rê chuột trong Microsoft Excel hay triển khai production.
+
 ## 17/12/2026 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39 · Nhập từng dòng và xuất báo cáo
 
 [Biên bản Chrome và Excel](test-reports/2026-12-17-at32-39-mixed-imports.md). Đã đối chiếu lô Trial 3998–4002. Phép QA 13165 đã trả về tồn 1, phép năm 0. Sửa chi tiết và file lỗi máy, nhập phép hỗn hợp, thông báo bốn form, tên 10 file và định dạng giờ theo phòng. Không thay schema. Tách biệt dữ liệu QA và kiểm tra quyền ở service. Kiểm thử trên bản sạch 2012 API, 119 e2e, 111 web, 25 deploy, lint 87 cảnh báo không lỗi, typecheck, audit strict, build và webpack đạt. Trước phát hành Chrome HELIOSOFFICIAL đọc đủ 33/33 trang. Giữ partial với phạm vi còn mở ghi trong biên bản. Xác minh SHA và kiểm tra lại 33 trang khi VPS chuyển bản.

@@ -1146,6 +1146,14 @@ modules:
         status: done
         note: "17/12 ghi đè được ngày và giờ công tác, phụ phí công tác, giờ chốt, khoảng cách ca, giờ chế độ, phòng ban theo cấp, lương bảo hiểm, phụ cấp, mức giảm trừ và từng loại nghỉ. Chọn đại lượng thì điền sẵn công thức gốc. Mẫu không ghi đè giữ nguyên số công. Xem docs/test-reports/2026-12-17-at68-replace-source-fields.md."
         depends: [AT-27]
+      - id: AT-69
+        title: Ghi chú mã và vùng tham chiếu tuyệt đối trên tiêu đề file tính công
+        phase: 9
+        api: ["GET /attendance-templates/calculation-file"]
+        ui: /user/attendance/timesheet
+        status: done
+        note: "18/12 File tính công ghi tên vùng và địa chỉ tuyệt đối ở hàng tiêu đề của 7 sheet ngang theo mẫu 1Office, kể cả cột tự tạo và bảng trống. MONTH giữ nguyên. Đã kiểm tra ghi chú sau khi xuất và đọc lại XLSX."
+        depends: [AT-18, AT-62]
       - id: AT-44
         title: Mã chấm công lấy theo mã nhân sự hoặc mã độc lập
         phase: 9

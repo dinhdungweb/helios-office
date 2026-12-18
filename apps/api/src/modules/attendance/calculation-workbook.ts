@@ -232,10 +232,11 @@ export function calculationWorkbook(
     }
     for (const [key, { index, label }] of fields) {
       const col = letters(index);
+      const name = refName(key);
       const range = month ? "$B$" + index : "$" + col + "$2:$" + col + "$" + Math.max(2, records.length + 1);
       names.push(
         '<definedName name="' +
-          refName(key) +
+          name +
           '" localSheetId="' +
           sheets.indexOf(sheet) +
           "\">'" +
@@ -250,7 +251,9 @@ export function calculationWorkbook(
         if (index === 1) header(caption, label);
       } else {
         ws.getColumn(index).width = Math.min(45, Math.max(15, label.length + 4));
-        header(ws.getCell(1, index), label);
+        const caption = ws.getCell(1, index);
+        header(caption, label);
+        caption.note = `${name}: ${range} `;
       }
       const id = sheet + "!" + key,
         parts = tokens.get(id),
