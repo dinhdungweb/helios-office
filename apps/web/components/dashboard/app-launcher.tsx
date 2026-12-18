@@ -48,7 +48,7 @@ const launcherSections: LauncherSection[] = [
       { label: "Mạng nội bộ", icon: GlobeHemisphereWest, tone: "blue", href: "/social" },
       { label: "Công việc", icon: ClipboardText, tone: "green" },
       { label: "Dự án", icon: Briefcase, tone: "orange" },
-      { label: "Quy trình", icon: SquaresFour, tone: "purple" },
+      { label: "Quy trình", icon: SquaresFour, tone: "purple", href: "/apps/work-process-process" as Route },
       { label: "Tài liệu", icon: BookOpenText, tone: "red" },
       { label: "Ký số", icon: SealCheck, tone: "blue" },
       { label: "Lịch biểu", icon: CalendarBlank, tone: "red" },

@@ -160,12 +160,16 @@ export function useFloatingMenu(
     }
 
     position();
+    // Options found by a server search arrive after opening: size the menu again.
+    const content = new MutationObserver(() => position());
+    content.observe(menu, { childList: true, subtree: true });
     window.addEventListener("scroll", position, true);
     window.addEventListener("resize", position);
     const viewport = window.visualViewport;
     viewport?.addEventListener("resize", position);
     viewport?.addEventListener("scroll", position);
     return () => {
+      content.disconnect();
       window.removeEventListener("scroll", position, true);
       window.removeEventListener("resize", position);
       viewport?.removeEventListener("resize", position);

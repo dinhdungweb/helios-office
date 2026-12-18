@@ -73,7 +73,7 @@ const settingsTiles: SettingsCenterTile[] = [
     key: "automation",
     title: "Tự động",
     description: "Quy trình công việc và duyệt",
-    href: "/admin/settings/accounts/permissions",
+    href: "/workflow",
     icon: FlowArrow,
     tone: "red"
   },

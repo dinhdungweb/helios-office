@@ -1400,8 +1400,8 @@ modules:
         title: Mẫu đề xuất tuỳ biến (admin tự thêm trường cho từng loại đề xuất)
         phase: 9
         status: todo
-        depends: [LV-23]
-        note: "Tách từ LV-23 khi làm Phase 3b task 12: LV-23 có các loại cố định với bảng hạng mục; trình tạo mẫu (trường, kiểu, bắt buộc) để sau"
+        depends: [LV-23, WF-06]
+        note: "Tách từ LV-23 khi làm Phase 3b task 12: LV-23 có các loại cố định với bảng hạng mục; trình tạo mẫu (trường, kiểu, bắt buộc) để sau. 18/12 đối chiếu Trial: Đơn từ chỉ có 10 loại cố định, mẫu đề xuất tự thêm trường nằm ở phân hệ Quy trình (Form tùy chỉnh của quy trình mẫu) nên làm theo nhóm WF; LV-26 đóng khi WF-01..WF-06 xong"
       - id: LV-27
         title: Tạo đơn hộ một hoặc nhiều nhân viên theo phạm vi quản lý
         phase: 9
@@ -2145,6 +2145,85 @@ modules:
         title: Mã QR tài sản
         api: ["GET /assets/:id/qr"]
         status: todo
+
+  # ---------------------------------------------------------------------------
+  - code: WF
+    name: Quy trình công việc (giống phân hệ Quy trình của 1Office)
+    phase: 8
+    items:
+      - id: WF-01
+        title: Danh sách quy trình công việc mẫu (tab Hoạt động / Tạm dừng / Tất cả, số lần chạy)
+        api: ["GET /workflow-templates"]
+        ui: /workflow
+        status: done
+        note: "18/12 đối chiếu Trial /workflow: tab Hoạt động/Tạm dừng/Tất cả, cột Tổng số lần chạy/Thành công/Thất bại/Chạy lần cuối; chỉ system_admin. QA UI + service trên DB thật, biên bản docs/test-reports/2026-12-18-wf01-work-processes.md"
+      - id: WF-02
+        title: Tạo, sửa, tạm dừng, xoá quy trình mẫu và trang Tổng quan
+        api: ["POST /workflow-templates", "GET /workflow-templates/:id", "PATCH /workflow-templates/:id", "POST /workflow-templates/:id/status", "DELETE /workflow-templates/:id"]
+        ui: /apps/workflow-workflow-workflow/add
+        status: done
+        note: "Trang add/view/update?ID= như Trial; khóa lạc quan theo version (409), trùng mã 409, xoá mềm giải phóng mã, LƯU NHÁP = Tạm dừng; audit WorkflowTemplate"
+        depends: [WF-01]
+      - id: WF-03
+        title: Form tùy chỉnh của quy trình mẫu (tên form, từ khoá, chiều rộng, bắt buộc, lựa chọn, bảng)
+        status: done
+        note: "Cấu hình trường dữ liệu 13 kiểu (KÝ TỰ…DANH SÁCH HÀNG), alias duy nhất, chiều rộng 25-100%; trường Công thức/Đối tượng liên quan để WF-09"
+        depends: [WF-02]
+      - id: WF-04
+        title: Sơ đồ quy trình tuần tự (trigger Tạo công việc quy trình, node Công việc, Hoàn thành / Hủy bỏ quy trình)
+        status: done
+        note: "Bước tuần tự với người thực hiện (kể cả 'Người tạo công việc'), thời gian Ngày/Giờ; kéo thả nhiều nhánh để WF-07"
+        depends: [WF-02]
+      - id: WF-05
+        title: Tạo công việc quy trình và danh sách quy trình đang chạy
+        api: ["GET /workflow-runs", "POST /workflow-runs", "GET /workflow-runs/options", "GET /workflow-runs/templates/:templateId"]
+        ui: /apps/work-process-process
+        status: done
+        note: "Tạo quy trình (mã QT tự sinh, kết thúc tính sẵn, người quản lý theo cài đặt mẫu), danh sách nhóm theo mẫu + Tất cả; người ngoài không thấy (404)"
+        depends: [WF-03, WF-04]
+      - id: WF-06
+        title: Thực hiện bước (Hoàn thành / Huỷ bỏ), tiến độ, luồng xử lý, Tài liệu & Form
+        api: ["GET /workflow-runs/:id", "PATCH /workflow-runs/:id/form", "POST /workflow-runs/:id/tasks/:taskId/complete", "POST /workflow-runs/:id/tasks/:taskId/cancel"]
+        ui: /apps/work-process-process/view
+        status: done
+        note: "Hoàn thành chuyển bước kế (hạn theo thời gian bước), Huỷ bỏ huỷ quy trình; chỉ người thực hiện/quản lý/admin thao tác (403); form bắt buộc đủ trường khi lưu; luồng xử lý + lịch sử hoạt động"
+        depends: [WF-05]
+      - id: WF-07
+        title: Trình dựng sơ đồ kéo thả, nhiều nhánh, node Điều kiện / Đồng thời / Duyệt hành động
+        status: todo
+        depends: [WF-04]
+      - id: WF-08
+        title: Phiên bản quy trình mẫu (Dùng thật / bản nháp, lịch sử phiên bản)
+        status: todo
+        depends: [WF-02]
+      - id: WF-09
+        title: Trường Công thức, Danh sách hàng có @SUMPLUS/@AVGPLUS, Autofill API, Đối tượng liên quan
+        status: todo
+        depends: [WF-03]
+      - id: WF-10
+        title: Node Tạo file / Soạn đề xuất từ mẫu docx với từ khoá form
+        status: todo
+        depends: [WF-03]
+      - id: WF-11
+        title: Node Trình và ký (cần phân hệ ký số)
+        status: todo
+        depends: [WF-06]
+      - id: WF-12
+        title: Node Gửi email, thông báo người thực hiện / quá hạn
+        status: todo
+        depends: [WF-06]
+      - id: WF-13
+        title: Cài đặt quy trình (người được tạo mẫu, mã quy trình tự sinh, nhóm quy trình, thu hồi ký số)
+        status: todo
+        depends: [WF-02]
+      - id: WF-14
+        title: Trigger tự động (Sự kiện, Đặt lịch chạy, Quét danh sách, Webhooks) và quy trình tự động
+        status: todo
+        depends: [WF-04]
+      - id: WF-15
+        title: Báo cáo, thống kê theo tháng, Export danh sách quy trình
+        status: todo
+        depends: [WF-05]
 
   # ---------------------------------------------------------------------------
   - code: TK

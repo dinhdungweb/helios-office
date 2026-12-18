@@ -2871,3 +2871,84 @@ model EmployeeWageAssignment {
 
   @@index([regionId])
 }
+
+// WF-01..WF-06: work process templates ("Quy trình công việc" in 1Office) and the processes run
+// from them. A run keeps a frozen copy of the template definition it started with.
+model WorkflowTemplate {
+  id          String        @id @default(uuid())
+  code        String?       @unique
+  name        String
+  groupName   String        @default("")
+  status      String        @default("active")
+  description String        @default("")
+  definition  Json
+  version     Int           @default(1)
+  deletedAt   DateTime?
+  createdById String?
+  updatedById String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  runs        WorkflowRun[]
+
+  @@index([deletedAt, status])
+}
+
+model WorkflowRun {
+  id              String             @id @default(uuid())
+  code            String             @unique
+  title           String
+  templateId      String
+  template        WorkflowTemplate   @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  templateVersion Int
+  definition      Json
+  formValues      Json
+  status          String             @default("running")
+  managerId       String
+  followerIds     String[]           @default([])
+  startAt         DateTime
+  endAt           DateTime?
+  finishedAt      DateTime?
+  version         Int                @default(1)
+  createdById     String
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  tasks           WorkflowRunTask[]
+  events          WorkflowRunEvent[]
+
+  @@index([templateId, status])
+  @@index([createdById])
+  @@index([managerId])
+  @@index([status, createdAt])
+}
+
+model WorkflowRunTask {
+  id           String      @id @default(uuid())
+  runId        String
+  run          WorkflowRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  nodeId       String
+  sortOrder    Int
+  name         String
+  assigneeIds  String[]    @default([])
+  status       String      @default("waiting")
+  startedAt    DateTime?
+  dueAt        DateTime?
+  finishedAt   DateTime?
+  finishedById String?
+  note         String      @default("")
+
+  @@unique([runId, nodeId])
+  @@index([status])
+}
+
+model WorkflowRunEvent {
+  id        String      @id @default(uuid())
+  runId     String
+  run       WorkflowRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  taskId    String?
+  actorId   String?
+  action    String
+  note      String      @default("")
+  createdAt DateTime    @default(now())
+
+  @@index([runId, createdAt])
+}
