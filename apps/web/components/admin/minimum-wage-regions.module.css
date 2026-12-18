@@ -68,3 +68,5 @@
 .historyFilters> :global(.form-select)> :global(.leave-control){height:48px;min-height:48px}
 .historyFilters>button{justify-self:end;font-size:12px;min-height:28px;height:28px;margin-top:-8px}
 @media(max-width:900px){:global(.personnel-settings-shell):has(.panel){grid-template-columns:minmax(0,1fr)}}
+.tools{display:flex;align-items:center;gap:16px}
+.tools>button{display:inline-flex;align-items:center;gap:6px;color:var(--color-text-secondary);font-size:12px}

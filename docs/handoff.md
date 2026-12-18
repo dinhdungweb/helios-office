@@ -1,3 +1,7 @@
+## 18/12/2026 · HR-40 · Export / Import lương tối thiểu vùng
+
+[Biên bản](test-reports/2026-12-18-hr40-minimum-wage-import.md). Không có migration; lịch sử import lưu trong AuditLog. Thêm route `POST /employee-minimum-wage-regions/import`, `GET /employee-minimum-wage-regions/import-history`. HR-40 done. Việc lẻ tiếp theo: HR-39, HR-24, HR-35, LV-26, AT-34…AT-39, AT-33.
+
 ## 18/12/2026 · HR-38 · Cài đặt nhãn, lịch sử hoạt động
 
 [Biên bản](test-reports/2026-12-18-hr38-label-settings.md). Không có migration; thêm route `GET /employee-labels/history`. Chưa kiểm tra production. Việc lẻ tiếp theo: HR-40, HR-39, HR-24, HR-35, LV-26, AT-34…AT-39, AT-33.

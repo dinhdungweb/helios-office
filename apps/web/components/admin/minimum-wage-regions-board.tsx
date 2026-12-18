@@ -4,7 +4,8 @@ import {createPortal} from "react-dom";
 import {FormField,FormInput,ModalDialog} from "@/components/ui/primitives";
 import {PayrollRowMenu,usePayrollRowMenu} from "@/components/payroll/payroll-row-menu";
 import {TemplateActionSubmenu} from "@/components/attendance/template-action-submenu";
-import {Check,Clock,Copy,PencilSimple,Plus,Trash,X} from "@/lib/icons";
+import {Check,Clock,Copy,Export,PencilSimple,Plus,Trash,X} from "@/lib/icons";
+import {exportMinimumWageRegions,MinimumWageRegionImportMenu} from "./minimum-wage-region-import-menu";
 import {createMinimumWageRegionsAction,deleteMinimumWageRegionAction,getMinimumWageRegionsAction,updateMinimumWageRegionAction,type MinimumWageRegion} from "@/lib/minimum-wage-region-actions";
 import {formatMinimumWageAmount} from "@/lib/minimum-wage-format";
 import {MinimumWageRegionHistoryDialog} from "./minimum-wage-region-history";
@@ -42,6 +43,7 @@ function RegionEditor({item,copyFrom,onClose,onSaved}:EditorProps){
 export function MinimumWageRegionsBoard(){
  const [data,setData]=useState<{items:MinimumWageRegion[];canManage:boolean}|null>(null);
  const [deleting,setDeleting]=useState<MinimumWageRegion|null>(null),deleteDialog=useRef<HTMLDialogElement>(null);
+ const [exporting,setExporting]=useState(false);
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[editing,setEditing]=useState<Pick<EditorProps,"item"|"copyFrom">>(),[history,setHistory]=useState<MinimumWageRegion|null>(null),[selected,setSelected]=useState<Set<string>>(new Set()),[saving,startSaving]=useTransition();
  const menu=usePayrollRowMenu<MinimumWageRegion>();
  const load=async()=>{const result=await getMinimumWageRegionsAction();if(result.ok){setData(result.data);setError("");}else setError(result.error);};
@@ -56,7 +58,7 @@ export function MinimumWageRegionsBoard(){
  };
  const visibleSelected=data?.items.filter(item=>selected.has(item.id)).length??0;
  return <section className={css.panel} aria-label="Lương tối thiểu vùng" aria-busy={saving||!data&&!error}>
-  <div className={css.toolbar}><span className={css.tab}>Lương tối thiểu vùng</span>{data?.canManage&&<button type="button" className="text-button" onClick={()=>setEditing({})}><Plus size={16}/>Tạo mới</button>}</div>
+  <div className={css.toolbar}><span className={css.tab}>Lương tối thiểu vùng</span>{data?.canManage&&<div className={css.tools}><button type="button" className="text-button" onClick={()=>setEditing({})}><Plus size={16}/>Tạo mới</button><button type="button" className="text-button" disabled={exporting} onClick={()=>{setExporting(true);void exportMinimumWageRegions(data.items).catch(()=>setError("Không xuất được danh sách lương tối thiểu vùng.")).finally(()=>setExporting(false));}}><Export size={16}/>Export</button><MinimumWageRegionImportMenu className="text-button"/></div>}</div>
   {error&&<p role="alert" className={css.error}>{error}<button type="button" className="text-button" onClick={()=>void load()}>Thử lại</button></p>}
   {notice&&<p role="status" className="export-status">{notice}<button type="button" aria-label="Đóng thông báo" onClick={()=>setNotice("")}><X size={14}/></button></p>}
   <div className={css.tableWrap}><table className={css.table}>

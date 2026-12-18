@@ -18,6 +18,12 @@ class RegionInputDto{
 }
 class RegionsCreateDto{@IsArray() @ArrayMinSize(1) @ArrayMaxSize(100) @ValidateNested({each:true}) @Type(()=>RegionInputDto) items!:RegionInputDto[];}
 class RegionDeleteDto{@IsInt() @Min(1) version!:number;}
+class RegionImportRowDto{@IsArray() @ArrayMaxSize(3) @IsString({each:true}) @MaxLength(500,{each:true}) cells!:string[];}
+class RegionImportDto{
+ @IsArray() @ArrayMinSize(2) @ArrayMaxSize(3) @IsInt({each:true}) @Min(0,{each:true}) @Max(2,{each:true}) fields!:number[];
+ @IsArray() @ArrayMaxSize(3) @IsString({each:true}) @Matches(/^[A-Z]{1,3}$/,{each:true}) columns!:string[];
+ @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100) @ValidateNested({each:true}) @Type(()=>RegionImportRowDto) rows!:RegionImportRowDto[];
+}
 class RegionUpdateDto{
  @IsInt() @Min(1) version!:number;
  @IsOptional() @IsString() @MinLength(1) @MaxLength(200) name?:string;
@@ -28,6 +34,8 @@ class RegionUpdateDto{
 export class MinimumWageRegionsController{
  constructor(private readonly regions:MinimumWageRegionsService){}
  @Get() list(@CurrentUser() user:AuthenticatedUser){return this.regions.list(user);}
+ @Get("import-history") importHistory(@CurrentUser() user:AuthenticatedUser,@Query("job") job?:string){return this.regions.importHistory(user,job||undefined);}
+ @Post("import") importRegions(@CurrentUser() user:AuthenticatedUser,@Body() dto:RegionImportDto){return this.regions.importRegions(user,dto);}
  @Get(":id/history") history(@CurrentUser() user:AuthenticatedUser,@Param("id") id:string,@Query() query:RegionHistoryDto){return this.regions.history(user,id,query);}
  @Post() create(@CurrentUser() user:AuthenticatedUser,@Body() dto:RegionsCreateDto){return this.regions.create(user,dto.items);}
  @Patch(":id") update(@CurrentUser() user:AuthenticatedUser,@Param("id") id:string,@Body() dto:RegionUpdateDto){return this.regions.update(user,id,dto);}

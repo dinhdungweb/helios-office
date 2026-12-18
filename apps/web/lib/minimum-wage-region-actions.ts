@@ -21,3 +21,7 @@ export async function getMinimumWageRegionHistoryAction(id:string,query:MinimumW
  const params=new URLSearchParams(Object.entries(query).filter(([,value])=>value!==undefined).map(([key,value])=>[key,String(value)]));
  return request<MinimumWageRegionHistory>("/employee-minimum-wage-regions/"+encodeURIComponent(id)+"/history?"+params);
 }
+// HR-40: Trial Lương tối thiểu vùng → Import / Xem lịch sử import.
+export type MinimumWageRegionImportBatch={job:string;actor:string|null;started:string;finished:string;total:number;success:number;fields?:number[];columns?:string[];rows?:{cells:string[];error?:string}[]};
+export async function importMinimumWageRegionsAction(fields:number[],rows:{cells:string[]}[],columns:string[]){return request<{job:string;total:number;success:number}>("/employee-minimum-wage-regions/import","POST",{fields,rows,columns});}
+export async function getMinimumWageRegionImportHistoryAction(job?:string){return request<{labels:string[];batches:MinimumWageRegionImportBatch[]}>("/employee-minimum-wage-regions/import-history"+(job?"?job="+encodeURIComponent(job):""));}

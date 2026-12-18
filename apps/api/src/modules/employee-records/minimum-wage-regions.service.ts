@@ -1,4 +1,5 @@
 import {BadRequestException,ConflictException,ForbiddenException,Injectable,NotFoundException} from "@nestjs/common";
+import {randomUUID} from "node:crypto";
 import {Prisma} from "@prisma/client";
 import {PrismaService} from "../../common/prisma/prisma.service";
 import {DataScopeService} from "../../common/data-scope/data-scope.service";
@@ -12,6 +13,21 @@ export function minimumWageRegionInput(name:string,amount:string){
  if(!title||title.length>200)throw new BadRequestException("Nhập tiêu đề vùng lương từ 1 đến 200 ký tự.");
  if(!/^\d{1,18}(?:\.\d{1,2})?$/.test(amount))throw new BadRequestException("Số tiền vùng lương phải không âm, tối đa 18 chữ số và 2 số thập phân.");
  return {name:title,amount:new Prisma.Decimal(amount)};
+}
+// HR-40: Trial Lương tối thiểu vùng → Import offers these fields; Tiêu đề and Số tiền are required.
+export const REGION_IMPORT_FIELDS=["Tiêu đề","Số tiền","Trạng thái"] as const;
+export function regionImportAmount(text:string){
+ const value=text.replace(/[\s₫đ]|VND/gi,"");
+ // 5,310,000 or 5.310.000 are thousands separators; 5310000.5 or 5310000,5 a decimal part.
+ const plain=/^\d{1,3}([.,])\d{3}(\1\d{3})*$/.test(value)?value.replace(/[.,]/g,""):value.replace(",",".");
+ if(!/^\d{1,18}(?:\.\d{1,2})?$/.test(plain))throw new BadRequestException("Số tiền không hợp lệ.");
+ return plain;
+}
+export function regionImportStatus(text:string){
+ const value=text.trim().toLowerCase();
+ if(!value||value==="hoạt động"||value==="1")return true;
+ if(value==="không hoạt động"||value==="ngừng hoạt động"||value==="0")return false;
+ throw new BadRequestException("Trạng thái chỉ nhận Hoạt động hoặc Không hoạt động.");
 }
 @Injectable()
 export class MinimumWageRegionsService{
@@ -45,6 +61,39 @@ export class MinimumWageRegionsService{
    }
    return {items:result};
   });
+ }
+ async importRegions(user:AuthenticatedUser,body:{fields:number[];columns:string[];rows:{cells:string[]}[]}){
+  await this.writer(user);
+  const {fields,columns,rows}=body;
+  if(!fields.includes(0)||!fields.includes(1)||new Set(fields).size!==fields.length||fields.some(field=>!REGION_IMPORT_FIELDS[field]))throw new BadRequestException("Chọn Tiêu đề và Số tiền, không chọn trùng trường.");
+  if(columns.length!==fields.length||!rows.length||rows.length>100||rows.some(row=>row.cells.length!==fields.length))throw new BadRequestException("Mỗi lần nhập từ 1 đến 100 dòng, đủ cột cho từng trường.");
+  const job=randomUUID(),started=new Date().toISOString(),cell=(row:{cells:string[]},field:number)=>{const index=fields.indexOf(field);return index<0?"":row.cells[index]?.trim()??"";};
+  return this.prisma.$transaction(async tx=>{
+   await tx.$queryRaw`SELECT pg_advisory_xact_lock(40402026)::text`;
+   const taken=new Set((await tx.employeeMinimumWageRegion.findMany({select:{name:true}})).map(row=>row.name));
+   const results:{cells:string[];error?:string}[]=[];
+   for(const row of rows){
+    try{
+     const value=minimumWageRegionInput(cell(row,0),regionImportAmount(cell(row,1))),active=regionImportStatus(cell(row,2));
+     if(taken.has(value.name))throw new ConflictException("Tiêu đề vùng lương đã có.");
+     const created=await tx.employeeMinimumWageRegion.create({data:{...value,active,createdById:user.account!.id}});taken.add(created.name);
+     await tx.auditLog.create({data:{...this.audit.contextFields(),actorId:user.account!.employeeId??null,action:"minimum_wage_region.create",entityType:"EmployeeMinimumWageRegion",entityId:created.id,afterValue:{id:created.id,name:created.name,amount:created.amount.toString(),active:created.active,version:created.version,importJob:job}}});
+     results.push({cells:row.cells});
+    }catch(error){results.push({cells:row.cells,error:error instanceof Error?error.message:"Dữ liệu không hợp lệ."});}
+   }
+   await tx.auditLog.create({data:{...this.audit.contextFields(),actorId:user.account!.employeeId??null,actorAccountId:user.account!.id,action:"minimum_wage_region.import",entityType:"EmployeeMinimumWageRegionImport",entityId:job,afterValue:{started,fields,columns,rows:results}}});
+   return {job,total:results.length,success:results.filter(row=>!row.error).length};
+  });
+ }
+ async importHistory(user:AuthenticatedUser,job?:string){
+  await this.writer(user);
+  const entries=await this.prisma.auditLog.findMany({where:{action:"minimum_wage_region.import",entityType:"EmployeeMinimumWageRegionImport",...(job?{entityId:job}:{})},orderBy:{createdAt:"desc"},take:job?1:100,
+   select:{entityId:true,createdAt:true,afterValue:true,actorAccount:{select:{displayName:true}}}});
+  if(job&&!entries.length)throw new NotFoundException("Không tìm thấy lần import.");
+  return {labels:REGION_IMPORT_FIELDS,batches:entries.map(entry=>{
+   const data=entry.afterValue as {started:string;fields:number[];columns:string[];rows:{cells:string[];error?:string}[]};
+   return {job:entry.entityId,actor:entry.actorAccount?.displayName??null,started:data.started,finished:entry.createdAt,total:data.rows.length,success:data.rows.filter(row=>!row.error).length,fields:data.fields,columns:data.columns,...(job?{rows:data.rows}:{})};
+  })};
  }
  async update(user:AuthenticatedUser,id:string,dto:{version:number;name?:string;amount?:string;active?:boolean}){
   await this.writer(user);

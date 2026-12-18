@@ -633,11 +633,11 @@ modules:
       - id: HR-40
         title: Danh mục lương tối thiểu vùng và nguồn vùng lương trong hồ sơ, bảng công
         phase: 9
-        status: doing
-        api: ["GET /employee-minimum-wage-regions", "GET /employee-minimum-wage-regions/:id/history", "POST /employee-minimum-wage-regions", "PATCH /employee-minimum-wage-regions/:id", "DELETE /employee-minimum-wage-regions/:id"]
-        ui: [/admin/settings/minimum-wage-regions, /apps/personnel-profile-profile/add, /apps/personnel-profile-profile]
+        status: done
+        api: ["GET /employee-minimum-wage-regions", "GET /employee-minimum-wage-regions/:id/history", "POST /employee-minimum-wage-regions", "PATCH /employee-minimum-wage-regions/:id", "DELETE /employee-minimum-wage-regions/:id", "POST /employee-minimum-wage-regions/import", "GET /employee-minimum-wage-regions/import-history"]
+        ui: [/admin/settings/minimum-wage-regions, /admin/settings/minimum-wage-regions/import, /apps/personnel-profile-profile/add, /apps/personnel-profile-profile]
         depends: [HR-03, HR-04]
-        note: "12/12 nguồn Trial đã kiểm chứng: bật tạm trường salary_area_id đang Không hoạt động, gán duy nhất QA13148 vùng11; bộlọc Lương tối thiểu vùng bằng3700000 lấy1, bằngID11 lấy0. Đã khôi phục hồsơ/vịtrí rỗng và cấu hình trường Không hoạt động. Danh mục tên/số tiền/trạng thái, form nhiều dòng700px đã quan sát; không hardcode mức lương thành mặc định pháp luật. Đã có DB/API/DTO/quyền/audit, chọn vùng trong hồ sơ và bộ lọc số tiền Decimal chính xác; QA API8toán tử/save/reopen/report/quyền/freeze/self đạt. Chưa nghiệm thu Safari UI mới; còn submenu trạng thái/nhân bản/lịch sử/xóa theo mẫu, không đóngitem."
+        note: "12/12 nguồn Trial đã kiểm chứng: bật tạm trường salary_area_id đang Không hoạt động, gán duy nhất QA13148 vùng11; bộlọc Lương tối thiểu vùng bằng3700000 lấy1, bằngID11 lấy0. Đã khôi phục hồsơ/vịtrí rỗng và cấu hình trường Không hoạt động. Danh mục tên/số tiền/trạng thái, form nhiều dòng700px đã quan sát; không hardcode mức lương thành mặc định pháp luật. Đã có DB/API/DTO/quyền/audit, chọn vùng trong hồ sơ và bộ lọc số tiền Decimal chính xác; QA API8toán tử/save/reopen/report/quyền/freeze/self đạt. Chưa nghiệm thu Safari UI mới; còn submenu trạng thái/nhân bản/lịch sử/xóa theo mẫu, không đóngitem. 18/12 Đối chiếu lại Trial danh mục Lương tối thiểu vùng: menu dòng Sửa/Trạng thái/Xóa/Nhân bản/Lịch sử hoạt động đã có; bổ sung thanh công cụ Export | Import theo Trial (menu Import lương tối thiểu vùng / Xem lịch sử import), form Import ánh xạ Tiêu đề*/Số tiền*/Trạng thái, kết quả TẠO MỚI/LỖI từng dòng, lịch sử và chi tiết import lưu trong AuditLog. QA local import 3 dòng (2 tạo, 1 lỗi Số tiền không hợp lệ), Export khớp. Sidebar flyout 10 mục Hồ sơ nhân sự và các tab danh mục khác của Trial thuộc mục khác."
       - id: HR-39
         title: Lịch trạng thái làm việc, nghỉ tạm thời và quay lại làm việc
         phase: 9
