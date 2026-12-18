@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment } from "react";
 import { ListPagination } from "@/components/ui/list-pagination";
-import { Plus } from "@/lib/icons";
+import { GearSix, Plus } from "@/lib/icons";
 import { RUN_STATUS_LABEL, formatShortDateTime, type WorkflowRunList, type WorkflowRunSummary } from "@/lib/workflows";
 import css from "./workflow.module.css";
 
@@ -19,7 +19,7 @@ export function Progress({ value }: { value: number }) {
 }
 
 // WF-05: Trial's "Danh sách quy trình" — grouped by template (DS tên Quy trình) or flat (Tất cả).
-export function WorkflowRunListBoard({ data, view, query, error }: { data?: WorkflowRunList; view: "group" | "all"; query: string; error?: string }) {
+export function WorkflowRunListBoard({ data, view, query, error, admin = false }: { data?: WorkflowRunList; view: "group" | "all"; query: string; error?: string; admin?: boolean }) {
   const router = useRouter();
   const items = data?.items ?? [];
   const total = data?.total ?? 0;
@@ -55,6 +55,7 @@ export function WorkflowRunListBoard({ data, view, query, error }: { data?: Work
       <ListPagination currentPage={page} pageCount={Math.ceil(total / size)} onPageChange={(next) => router.push(href({ page: next }))} />
       <span className={css.spacer} />
       <form action="/apps/work-process-process" role="search">{view !== "group" && <input type="hidden" name="view" value={view} />}<input className="form-input" type="search" name="q" defaultValue={query} placeholder="Tìm kiếm" aria-label="Tìm quy trình" /></form>
+      {admin && <Link className={css.toolLink} href={"/settings/work-task-settings-process_settings" as Route}><GearSix size={16} />Cài đặt</Link>}
     </div>
     {error && <p className={css.error} role="alert">{error}</p>}
     <div className={css.card}>

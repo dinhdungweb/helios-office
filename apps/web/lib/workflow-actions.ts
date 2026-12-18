@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { getApiBaseUrl } from "./api-base";
 import { getSessionAccessToken } from "./auth-session";
 import type {
-  WorkflowRunDetail, WorkflowRunList, WorkflowRunTemplate, WorkflowTemplateDetail, WorkflowTemplateInput, WorkflowTemplateList
+  WorkflowAccess, WorkflowRunDetail, WorkflowRunList, WorkflowRunTemplate, WorkflowSettings, WorkflowSettingsInput, WorkflowTemplateDetail, WorkflowTemplateInput, WorkflowTemplateList
 } from "./workflows";
 
 type Result<T> = { ok: true; data: T } | { ok: false; error: string; status?: number };
@@ -35,17 +35,17 @@ export async function getWorkflowTemplate(templateId: string) {
 }
 export async function saveWorkflowTemplate(input: WorkflowTemplateInput, templateId?: string) {
   const result = await request<WorkflowTemplateDetail>(templateId ? `/workflow-templates/${id(templateId)}` : "/workflow-templates", templateId ? "PATCH" : "POST", input);
-  if (result.ok) revalidatePath("/admin/settings/workflows");
+  if (result.ok) revalidatePath("/workflow");
   return result;
 }
 export async function setWorkflowTemplateStatus(templateId: string, status: "active" | "paused", version: number) {
   const result = await request<WorkflowTemplateDetail>(`/workflow-templates/${id(templateId)}/status`, "POST", { status, version });
-  if (result.ok) revalidatePath("/admin/settings/workflows");
+  if (result.ok) revalidatePath("/workflow");
   return result;
 }
 export async function deleteWorkflowTemplate(templateId: string, version: number) {
   const result = await request<{ ok: true }>(`/workflow-templates/${id(templateId)}?version=${version}`, "DELETE");
-  if (result.ok) revalidatePath("/admin/settings/workflows");
+  if (result.ok) revalidatePath("/workflow");
   return result;
 }
 
@@ -62,9 +62,9 @@ export async function getWorkflowRuns(params: { status?: string; q?: string; tem
 export async function getWorkflowRunTemplate(templateId: string) {
   return request<WorkflowRunTemplate>(`/workflow-runs/templates/${id(templateId)}`);
 }
-export async function createWorkflowRun(input: { templateId: string; title: string; startAt?: string; managerId?: string; followerIds: string[]; formValues: Record<string, unknown> }) {
+export async function createWorkflowRun(input: { templateId: string; title: string; startAt?: string; managerId?: string; followerIds: string[]; formValues: Record<string, unknown>; code?: string }) {
   const result = await request<WorkflowRunDetail>("/workflow-runs", "POST", input);
-  if (result.ok) revalidatePath("/user/processes");
+  if (result.ok) revalidatePath("/apps/work-process-process");
   return result;
 }
 export async function getWorkflowRun(runId: string) {
@@ -72,9 +72,22 @@ export async function getWorkflowRun(runId: string) {
 }
 export async function actOnWorkflowTask(runId: string, taskId: string, action: "complete" | "cancel", version: number, note: string) {
   const result = await request<WorkflowRunDetail>(`/workflow-runs/${id(runId)}/tasks/${id(taskId)}/${action}`, "POST", { version, note });
-  if (result.ok) revalidatePath("/user/processes");
+  if (result.ok) revalidatePath("/apps/work-process-process");
   return result;
 }
 export async function updateWorkflowRunForm(runId: string, version: number, formValues: Record<string, unknown>) {
   return request<WorkflowRunDetail>(`/workflow-runs/${id(runId)}/form`, "PATCH", { version, formValues });
+}
+
+// WF-13: Cài đặt quy trình.
+export async function getWorkflowAccess() {
+  return request<WorkflowAccess>("/workflow-templates/access");
+}
+export async function getWorkflowSettings() {
+  return request<WorkflowSettings>("/workflow-templates/settings");
+}
+export async function saveWorkflowSettings(input: WorkflowSettingsInput) {
+  const result = await request<WorkflowSettings>("/workflow-templates/settings", "PUT", input);
+  if (result.ok) revalidatePath("/settings/work-task-settings-process_settings");
+  return result;
 }

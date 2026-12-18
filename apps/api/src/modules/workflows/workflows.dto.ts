@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { IsArray, IsIn, IsInt, IsISO8601, IsObject, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from "class-validator";
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsISO8601, IsObject, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from "class-validator";
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/;
 
@@ -96,6 +96,36 @@ export class WorkflowRunCreateDto {
 
   @ApiPropertyOptional({ description: "Form values keyed by field id; required fields may wait for the form update." }) @IsOptional() @IsObject()
   formValues?: Record<string, unknown>;
+
+  @ApiPropertyOptional({ description: "Typed code, accepted when the settings allow editing it (WF-13)." })
+  @IsOptional() @IsString() @MaxLength(60)
+  code?: string;
+}
+
+export class WorkflowCodePolicyDto {
+  @ApiProperty() @IsBoolean()
+  enabled!: boolean;
+
+  @ApiProperty({ example: "{process_code}_{count,4}" }) @IsString() @MinLength(1) @MaxLength(60)
+  pattern!: string;
+
+  @ApiProperty() @Type(() => Number) @IsInt() @Min(0) @Max(1_999_999_999)
+  next!: number;
+
+  @ApiProperty() @IsBoolean()
+  allowManual!: boolean;
+}
+
+// WF-13: "Cài đặt quy trình".
+export class WorkflowSettingsDto {
+  @ApiProperty({ type: [String] }) @IsArray() @ArrayMaxSize(500) @Matches(ID, { each: true })
+  creatorIds!: string[];
+
+  @ApiProperty({ type: WorkflowCodePolicyDto }) @ValidateNested() @Type(() => WorkflowCodePolicyDto)
+  code!: WorkflowCodePolicyDto;
+
+  @ApiProperty() @IsBoolean()
+  allowRevokeSigning!: boolean;
 }
 
 export class WorkflowRunFormDto {

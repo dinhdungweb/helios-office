@@ -1418,9 +1418,9 @@ modules:
       - id: LV-26
         title: Mẫu đề xuất tuỳ biến (admin tự thêm trường cho từng loại đề xuất)
         phase: 9
-        status: todo
+        status: done
         depends: [LV-23, WF-06]
-        note: "Tách từ LV-23 khi làm Phase 3b task 12: LV-23 có các loại cố định với bảng hạng mục; trình tạo mẫu (trường, kiểu, bắt buộc) để sau. 18/12 đối chiếu Trial: Đơn từ chỉ có 10 loại cố định, mẫu đề xuất tự thêm trường nằm ở phân hệ Quy trình (Form tùy chỉnh của quy trình mẫu) nên làm theo nhóm WF; LV-26 đóng khi WF-01..WF-06 xong"
+        note: "Tách từ LV-23 khi làm Phase 3b task 12: LV-23 có các loại cố định với bảng hạng mục; trình tạo mẫu (trường, kiểu, bắt buộc) để sau. 18/12 đối chiếu Trial: Đơn từ chỉ có 10 loại cố định, mẫu đề xuất tự thêm trường nằm ở phân hệ Quy trình (Form tùy chỉnh của quy trình mẫu) nên làm theo nhóm WF; LV-26 đóng khi WF-01..WF-06 xong. 18/12 WF-01..WF-06 done: admin tạo mẫu quy trình với Form tùy chỉnh 13 kiểu trường tại /apps/workflow-workflow-workflow/add, xem docs/test-reports/2026-12-18-wf01-work-processes.md"
       - id: LV-27
         title: Tạo đơn hộ một hoặc nhiều nhân viên theo phạm vi quản lý
         phase: 9
@@ -2232,9 +2232,16 @@ modules:
         status: todo
         depends: [WF-06]
       - id: WF-13
-        title: Cài đặt quy trình (người được tạo mẫu, mã quy trình tự sinh, nhóm quy trình, thu hồi ký số)
-        status: todo
+        title: Cài đặt quy trình (người được tạo mẫu, mã quy trình tự sinh, thu hồi ký số)
+        api: ["GET /workflow-templates/access", "GET /workflow-templates/settings", "PUT /workflow-templates/settings"]
+        ui: /settings/work-task-settings-process_settings
+        status: done
         depends: [WF-02]
+        note: "18/12 đối chiếu Trial Công việc › Cài đặt đối tượng › Quy trình: danh sách nhân sự được tạo mẫu (chỉ thấy/sửa mẫu mình tạo), Áp dụng mã quy trình với từ khóa count/user_*/date/process_code/process_count, bộ đếm, cho phép sửa mã khi tạo. Công tắc thu hồi ký số chỉ lưu, có hiệu lực cùng WF-11. Danh mục Nhóm quy trình tách sang WF-16. Biên bản docs/test-reports/2026-12-18-wf13-process-settings.md"
+      - id: WF-16
+        title: Danh mục Nhóm quy trình (Cài đặt chung › Nhóm quy trình) thay ô nhập tự do
+        status: todo
+        depends: [WF-13]
       - id: WF-14
         title: Trigger tự động (Sự kiện, Đặt lịch chạy, Quét danh sách, Webhooks) và quy trình tự động
         status: todo

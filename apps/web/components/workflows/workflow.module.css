@@ -154,3 +154,21 @@ button.node:hover{border-color:var(--color-accent-primary)}
 .chart div{display:grid;justify-items:center;gap:var(--space-3);font-size:var(--font-size-xs);color:var(--color-text-secondary)}
 .chart i{display:block;width:28px;background:var(--color-accent-primary);border-radius:3px 3px 0 0}
 @media (max-width:1100px){.detailGrid{grid-template-columns:1fr}.builderBody{grid-template-columns:1fr;height:auto}.grid{grid-template-columns:1fr}}
+.toolLink{display:inline-flex;align-items:center;gap:var(--space-3);color:var(--color-text-secondary);text-decoration:none;font-size:var(--font-size-sm)}
+.toolLink:hover{color:var(--color-text-primary)}
+.settingsPage{display:grid;justify-items:center;padding:var(--space-10) var(--space-8);background:var(--color-surface-muted);min-height:100%}
+.settingsCard{width:min(820px,100%);background:var(--color-surface);border:1px solid var(--color-border-subtle);border-radius:var(--radius-sm)}
+.settingsCard>h2{margin:0;padding:var(--space-7) var(--space-8);font-size:var(--font-size-md);font-weight:600;border-bottom:1px solid var(--color-border-subtle)}
+.settingRow{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-10);padding:var(--space-8);border-bottom:1px solid var(--color-border-subtle)}
+.settingRow strong{display:block;font-weight:500}
+.settingRow p{margin:var(--space-2) 0 0;color:var(--color-text-secondary);font-size:var(--font-size-sm);font-style:italic}
+.settingControl{flex:0 0 260px}
+.settingControl .field>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.codeBlock{padding:0 var(--space-8) var(--space-6) calc(var(--space-8) + var(--space-8));border-bottom:1px solid var(--color-border-subtle)}
+.codeSummary{display:flex;width:100%;align-items:center;justify-content:space-between;padding:var(--space-6) 0;border:0;background:none;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.codeSummary small{display:block;color:var(--color-text-secondary);font-style:italic}
+.codeRows .settingRow{padding-left:0;padding-right:0}
+.codeRows .settingRow:last-child{border-bottom:0}
+.linkButton{margin-top:var(--space-2);padding:0;border:0;background:none;color:var(--color-accent,#e8590c);font:inherit;font-size:var(--font-size-sm);cursor:pointer}
+.settingsFooter{padding:var(--space-8)}
+.notice{margin:var(--space-6) var(--space-8) 0;color:#2e7d32}

@@ -24,6 +24,7 @@ function nowParts() {
 export function WorkflowRunCreateBoard({ templates, initialTemplateId, me }: { templates: TemplateOption[]; initialTemplateId?: string; me: { id: string; name: string } | null }) {
   const router = useRouter();
   const start = nowParts();
+  const [code, setCode] = useState("");
   const [title, setTitle] = useState("");
   const [templateId, setTemplateId] = useState(initialTemplateId ?? "");
   const [template, setTemplate] = useState<WorkflowRunTemplate | null>(null);
@@ -62,7 +63,7 @@ export function WorkflowRunCreateBoard({ templates, initialTemplateId, me }: { t
     if (!templateId) { setError("Chọn quy trình áp dụng."); return; }
     if (!managerId) { setError("Chọn người quản lý."); return; }
     submit(async () => {
-      const result = await createWorkflowRun({ templateId, title: title.trim(), startAt: startAt ? new Date(startAt).toISOString() : undefined, managerId, followerIds, formValues: {} });
+      const result = await createWorkflowRun({ templateId, title: title.trim(), startAt: startAt ? new Date(startAt).toISOString() : undefined, managerId, followerIds, formValues: {}, code: template?.codeEditable && code.trim() ? code.trim() : undefined });
       if (!result.ok) { setError(result.error); return; }
       router.push(`/apps/work-process-process/view?ID=${result.data.id}` as Route);
     });
@@ -73,7 +74,7 @@ export function WorkflowRunCreateBoard({ templates, initialTemplateId, me }: { t
       <h2 id="run-info">Thông tin chung</h2>
       <div className={css.narrow}>
         <div className={css.row}>
-          <label className={css.field} style={{ flex: "0 0 150px" }}><span>Mã công việc</span><FormInput value="" placeholder="Tự sinh" disabled /></label>
+          <label className={css.field} style={{ flex: "0 0 150px" }}><span>Mã công việc</span><FormInput value={template?.codeEditable ? code : ""} maxLength={60} placeholder="Tự sinh" disabled={!template?.codeEditable} onChange={(event) => setCode(event.target.value)} /></label>
           <label className={css.field}><span>Tên công việc <b>*</b></span><FormInput value={title} maxLength={300} onChange={(event) => setTitle(event.target.value)} placeholder="Nhập tên công việc" /></label>
         </div>
         <div className={css.field}><span>Áp dụng quy trình <b>*</b></span>

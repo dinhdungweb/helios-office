@@ -45,7 +45,11 @@ export type WorkflowRunDetail = {
   events: { id: string; taskId: string | null; actorId: string | null; action: "create" | "complete" | "cancel" | "form"; note: string; createdAt: string }[];
   canManage: boolean; canEditForm: boolean; referenceLabels: ReferenceLabels;
 };
-export type WorkflowRunTemplate = { id: string; code: string | null; name: string; description: string; version: number; definition: WorkflowDefinition; referenceLabels: ReferenceLabels };
+export type WorkflowRunTemplate = { id: string; code: string | null; name: string; description: string; version: number; definition: WorkflowDefinition; referenceLabels: ReferenceLabels; codeEditable: boolean };
+export type WorkflowAccess = { admin: boolean; creator: boolean };
+export type WorkflowCodePolicy = { enabled: boolean; pattern: string; next: number; allowManual: boolean };
+export type WorkflowSettingsInput = { creatorIds: string[]; code: WorkflowCodePolicy; allowRevokeSigning: boolean };
+export type WorkflowSettings = WorkflowSettingsInput & { referenceLabels: ReferenceLabels };
 
 // Trial's words for each state.
 export const RUN_STATUS_LABEL: Record<WorkflowRunStatus, string> = { running: "Đang thực hiện", completed: "Hoàn thành", cancelled: "Hủy" };

@@ -4,7 +4,8 @@ import { AuditService } from "../../common/audit/audit.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { normalizeWorkflowDefinition, workflowDefinitionReferences, type WorkflowDefinition } from "./workflow-definition";
-import type { WorkflowTemplateListQueryDto, WorkflowTemplateStatusDto, WorkflowTemplateWriteDto } from "./workflows.dto";
+import { lockWorkflowSettings, readWorkflowSettings, validateWorkflowCodePattern, writeWorkflowSettings } from "./workflow-settings";
+import type { WorkflowSettingsDto, WorkflowTemplateListQueryDto, WorkflowTemplateStatusDto, WorkflowTemplateWriteDto } from "./workflows.dto";
 
 type Tx = Prisma.TransactionClient;
 type TemplateRow = Prisma.WorkflowTemplateGetPayload<object>;
@@ -25,8 +26,9 @@ export async function workflowReferenceLabels(db: PrismaService | Tx, employees:
   };
 }
 
-// WF-01 / WF-02: "Danh sách quy trình công việc" in Trial's system settings (Tự động). Only system
-// administrators manage templates until WF-13 adds the list of people allowed to create them.
+// WF-01 / WF-02: "Danh sách quy trình công việc" in Trial's system settings (Tự động). System
+// administrators manage every template; people named in "Cài đặt quy trình" (WF-13) create templates
+// and manage the ones they created.
 @Injectable()
 export class WorkflowTemplatesService {
   constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
@@ -35,10 +37,49 @@ export class WorkflowTemplatesService {
     if (user.account?.adminRole !== "system_admin") throw new ForbiddenException("Chỉ quản trị hệ thống được cài đặt quy trình công việc.");
   }
 
-  async list(user: AuthenticatedUser, query: WorkflowTemplateListQueryDto) {
+  async access(user: AuthenticatedUser) {
+    const admin = user.account?.adminRole === "system_admin";
+    const employeeId = user.account?.employeeId ?? null;
+    const creator = !admin && Boolean(employeeId) && (await readWorkflowSettings(this.prisma)).creatorIds.includes(employeeId!);
+    return { admin, creator };
+  }
+
+  // Templates this person may see and change: all for administrators, their own for creators.
+  private async scope(user: AuthenticatedUser): Promise<Prisma.WorkflowTemplateWhereInput> {
+    const { admin, creator } = await this.access(user);
+    if (admin) return {};
+    if (creator && user.account?.id) return { createdById: user.account.id };
+    throw new ForbiddenException("Chỉ quản trị hệ thống hoặc người được cấp quyền tạo quy trình mẫu được cài đặt quy trình công việc.");
+  }
+
+  async getSettings(user: AuthenticatedUser) {
     this.requireAdmin(user);
+    const settings = await readWorkflowSettings(this.prisma);
+    const labels = await workflowReferenceLabels(this.prisma, settings.creatorIds);
+    return { ...settings, referenceLabels: labels };
+  }
+
+  async updateSettings(user: AuthenticatedUser, dto: WorkflowSettingsDto) {
+    this.requireAdmin(user);
+    const creatorIds = [...new Set(dto.creatorIds)];
+    const labels = await workflowReferenceLabels(this.prisma, creatorIds);
+    if (creatorIds.some((id) => !labels.employees[id])) throw new BadRequestException("Có nhân sự được chọn không còn tồn tại.");
+    const pattern = validateWorkflowCodePattern(dto.code.pattern);
+    await this.prisma.$transaction(async (tx) => {
+      await lockWorkflowSettings(tx);
+      const before = await readWorkflowSettings(tx);
+      const after = { creatorIds, code: { enabled: dto.code.enabled, pattern, next: dto.code.next, allowManual: dto.code.allowManual }, allowRevokeSigning: dto.allowRevokeSigning };
+      await writeWorkflowSettings(tx, after);
+      await this.log(tx, user, "workflow_settings.update", "workflow.process", before, after, "AdminSetting");
+    });
+    return this.getSettings(user);
+  }
+
+  async list(user: AuthenticatedUser, query: WorkflowTemplateListQueryDto) {
+    const scope = await this.scope(user);
     const q = query.q?.trim();
     const base: Prisma.WorkflowTemplateWhereInput = {
+      ...scope,
       deletedAt: null,
       OR: q ? [{ name: contains(q) }, { code: contains(q) }, { groupName: contains(q) }] : undefined
     };
@@ -61,8 +102,7 @@ export class WorkflowTemplatesService {
   }
 
   async get(user: AuthenticatedUser, id: string) {
-    this.requireAdmin(user);
-    const row = await this.find(this.prisma, id);
+    const row = await this.find(this.prisma, id, await this.scope(user));
     const definition = row.definition as WorkflowDefinition;
     const refs = workflowDefinitionReferences(definition);
     const [stats, names, labels, runs, monthly] = await Promise.all([
@@ -90,7 +130,7 @@ export class WorkflowTemplatesService {
   }
 
   async create(user: AuthenticatedUser, dto: WorkflowTemplateWriteDto) {
-    this.requireAdmin(user);
+    await this.scope(user);
     const data = await this.prepare(dto);
     const row = await this.prisma.$transaction(async (tx) => {
       await this.checkCode(tx, data.code, null);
@@ -104,11 +144,11 @@ export class WorkflowTemplatesService {
   }
 
   async update(user: AuthenticatedUser, id: string, dto: WorkflowTemplateWriteDto) {
-    this.requireAdmin(user);
+    const scope = await this.scope(user);
     if (!dto.version) throw new BadRequestException("Thiếu phiên bản đã đọc của quy trình.");
     const data = await this.prepare(dto);
     await this.prisma.$transaction(async (tx) => {
-      const before = await this.find(tx, id);
+      const before = await this.find(tx, id, scope);
       await this.checkCode(tx, data.code, id);
       const changed = await tx.workflowTemplate.updateMany({
         where: { id, version: dto.version, deletedAt: null },
@@ -121,9 +161,9 @@ export class WorkflowTemplatesService {
   }
 
   async setStatus(user: AuthenticatedUser, id: string, dto: WorkflowTemplateStatusDto) {
-    this.requireAdmin(user);
+    const scope = await this.scope(user);
     await this.prisma.$transaction(async (tx) => {
-      const before = await this.find(tx, id);
+      const before = await this.find(tx, id, scope);
       const changed = await tx.workflowTemplate.updateMany({
         where: { id, version: dto.version, deletedAt: null },
         data: { status: dto.status, updatedById: user.account?.id, version: { increment: 1 } }
@@ -136,9 +176,9 @@ export class WorkflowTemplatesService {
 
   // Trial's "Xóa": the template leaves the lists, the processes already run from it stay readable.
   async remove(user: AuthenticatedUser, id: string, version: number) {
-    this.requireAdmin(user);
+    const scope = await this.scope(user);
     await this.prisma.$transaction(async (tx) => {
-      const before = await this.find(tx, id);
+      const before = await this.find(tx, id, scope);
       const changed = await tx.workflowTemplate.updateMany({
         where: { id, version, deletedAt: null },
         data: { deletedAt: new Date(), code: null, updatedById: user.account?.id, version: { increment: 1 } }
@@ -174,8 +214,8 @@ export class WorkflowTemplatesService {
     if (other) throw new ConflictException(`Mã quy trình ${code} đã được dùng.`);
   }
 
-  private async find(db: PrismaService | Tx, id: string) {
-    const row = await db.workflowTemplate.findFirst({ where: { id, deletedAt: null } });
+  private async find(db: PrismaService | Tx, id: string, scope: Prisma.WorkflowTemplateWhereInput = {}) {
+    const row = await db.workflowTemplate.findFirst({ where: { ...scope, id, deletedAt: null } });
     if (!row) throw new NotFoundException("Không tìm thấy quy trình.");
     return row;
   }
@@ -232,13 +272,13 @@ export class WorkflowTemplatesService {
     };
   }
 
-  private log(tx: Tx, user: AuthenticatedUser, action: string, entityId: string, before: unknown, after: unknown) {
+  private log(tx: Tx, user: AuthenticatedUser, action: string, entityId: string, before: unknown, after: unknown, entityType = "WorkflowTemplate") {
     return tx.auditLog.create({
       data: {
         ...this.audit.contextFields(),
         actorId: user.account?.employeeId ?? undefined,
         action,
-        entityType: "WorkflowTemplate",
+        entityType,
         entityId,
         beforeValue: before === null ? Prisma.JsonNull : (JSON.parse(JSON.stringify(before)) as Prisma.InputJsonValue),
         afterValue: after === null ? Prisma.JsonNull : (JSON.parse(JSON.stringify(after)) as Prisma.InputJsonValue)

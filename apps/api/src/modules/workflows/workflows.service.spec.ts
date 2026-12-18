@@ -1,6 +1,7 @@
-import { ConflictException, ForbiddenException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { WorkflowRunsService } from "./workflow-runs.service";
+import { identifyWorkflowRun, validateWorkflowCodePattern } from "./workflow-settings";
 import { WorkflowTemplatesService } from "./workflow-templates.service";
 
 const user = (employeeId: string | null, admin = false) =>
@@ -19,7 +20,9 @@ const definition = {
 
 function prismaMock() {
   const tx = {
-    workflowRun: { create: jest.fn().mockResolvedValue({ id: "run-1", codeNumber: 7 }), findFirst: jest.fn(), updateMany: jest.fn().mockResolvedValue({ count: 1 }), update: jest.fn().mockImplementation(({ where, data }) => Promise.resolve({ id: where.id, ...data })) },
+    workflowRun: { create: jest.fn().mockResolvedValue({ id: "run-1", codeNumber: 7 }), findFirst: jest.fn(), updateMany: jest.fn().mockResolvedValue({ count: 1 }), update: jest.fn().mockImplementation(({ where, data }) => Promise.resolve({ id: where.id, ...data })), count: jest.fn().mockResolvedValue(0) },
+    $queryRaw: jest.fn().mockResolvedValue([]),
+    adminSetting: { findUnique: jest.fn().mockResolvedValue(null), upsert: jest.fn() },
     workflowRunTask: { update: jest.fn(), updateMany: jest.fn() },
     workflowRunEvent: { create: jest.fn() },
     workflowTemplate: { findFirst: jest.fn(), create: jest.fn(), updateMany: jest.fn() },
@@ -123,5 +126,41 @@ describe("WorkflowRunsService (WF-05 / WF-06)", () => {
     tx.workflowRun.updateMany.mockResolvedValueOnce({ count: 0 });
     await expect(service.complete(user("emp-2"), "run-1", "k1", { version: 1 })).rejects.toBeInstanceOf(ConflictException);
     expect(tx.workflowRunEvent.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("Cài đặt quy trình (WF-13)", () => {
+  const settings = (payload: unknown) => ({ payload });
+
+  it("lets the listed people create templates and change only their own", async () => {
+    const { prisma, tx } = prismaMock();
+    prisma.adminSetting.findUnique.mockResolvedValue(settings({ creatorIds: ["emp-1"] }));
+    const service = new WorkflowTemplatesService(prisma as never, { contextFields: () => ({}) } as never);
+    await expect(service.access(user("emp-1"))).resolves.toEqual({ admin: false, creator: true });
+    await expect(service.create(user("emp-9"), { name: "A", status: "active", definition })).rejects.toBeInstanceOf(ForbiddenException);
+    tx.workflowTemplate.findFirst.mockResolvedValueOnce(null);
+    await expect(service.update(user("emp-1"), "t1", { name: "A", status: "active", definition, version: 1 })).rejects.toBeInstanceOf(NotFoundException);
+    expect(tx.workflowTemplate.findFirst).toHaveBeenCalledWith({ where: { createdById: "acc-emp-1", id: "t1", deletedAt: null } });
+    await expect(service.getSettings(user("emp-1"))).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it("builds the process code from the configured structure and moves the counter", async () => {
+    const { tx } = prismaMock();
+    tx.adminSetting.findUnique.mockResolvedValue(settings({ code: { enabled: true, pattern: "{process_code}-{count,3}", next: 12, allowManual: false } }));
+    tx.workflowRun.findFirst.mockResolvedValueOnce({ id: "taken" }).mockResolvedValueOnce(null);
+    const code = await identifyWorkflowRun(tx as never, { codeNumber: 5, employeeId: "emp-1", template: { id: "t1", code: "MUA" } });
+    expect(code).toBe("MUA-013");
+    expect(tx.adminSetting.upsert).toHaveBeenCalledWith(expect.objectContaining({ update: expect.objectContaining({ payload: expect.objectContaining({ code: expect.objectContaining({ next: 14 }) }) }) }));
+    await expect(identifyWorkflowRun(tx as never, { requested: "TAY-1", codeNumber: 6, employeeId: "emp-1", template: { id: "t1", code: "MUA" } })).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it("keeps QT + row number while the structure is off, and takes a typed code when editing is allowed", async () => {
+    const { tx } = prismaMock();
+    await expect(identifyWorkflowRun(tx as never, { codeNumber: 42, employeeId: null, template: { id: "t1", code: null } })).resolves.toBe("QT00042");
+    tx.adminSetting.findUnique.mockResolvedValue(settings({ code: { enabled: true, pattern: "{count}", next: 1, allowManual: true } }));
+    tx.workflowRun.findFirst.mockResolvedValueOnce(null);
+    await expect(identifyWorkflowRun(tx as never, { requested: "HĐ-01", codeNumber: 43, employeeId: null, template: { id: "t1", code: null } })).resolves.toBe("HĐ-01");
+    expect(() => validateWorkflowCodePattern("{oops}_{count}")).toThrow(BadRequestException);
+    expect(validateWorkflowCodePattern(" {process_code}_{date,\"Y\"}_{count,4} ")).toBe("{process_code}_{date,\"Y\"}_{count,4}");
   });
 });

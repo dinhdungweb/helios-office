@@ -13,6 +13,7 @@ import {
   workflowProgress,
   type WorkflowDefinition
 } from "./workflow-definition";
+import { identifyWorkflowRun, readWorkflowSettings } from "./workflow-settings";
 import { workflowReferenceLabels } from "./workflow-templates.service";
 import type { WorkflowOptionsQueryDto, WorkflowRunCreateDto, WorkflowRunFormDto, WorkflowRunListQueryDto, WorkflowTaskActionDto } from "./workflows.dto";
 
@@ -92,7 +93,9 @@ export class WorkflowRunsService {
       description: row.description,
       version: row.version,
       definition,
-      referenceLabels: await workflowReferenceLabels(this.prisma, employees)
+      referenceLabels: await workflowReferenceLabels(this.prisma, employees),
+      // WF-13 "Cho phép chỉnh sửa": the Mã công việc box takes a typed code only when this is on.
+      codeEditable: await readWorkflowSettings(this.prisma).then(({ code }) => code.enabled && code.allowManual)
     };
   }
 
@@ -249,7 +252,8 @@ export class WorkflowRunsService {
           events: { create: { actorId: me, action: "create" } }
         }
       });
-      const run = await tx.workflowRun.update({ where: { id: draft.id }, data: { code: `QT${String(draft.codeNumber).padStart(5, "0")}` } });
+      const code = await identifyWorkflowRun(tx, { requested: dto.code, codeNumber: draft.codeNumber, employeeId: me, template: { id: template.id, code: template.code } });
+      const run = await tx.workflowRun.update({ where: { id: draft.id }, data: { code } });
       await this.log(tx, user, "workflow_run.create", run.id, { templateId: template.id, templateVersion: template.version, title, managerId });
       return run;
     });
