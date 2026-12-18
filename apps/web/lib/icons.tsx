@@ -3,6 +3,7 @@ import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import {
   Activity01Icon,
   Add01Icon,
+  AddCircleIcon,
   AlertCircleIcon,
   ArrowLeft01Icon,
   ArrowRight01Icon,
@@ -134,6 +135,7 @@ function createIcon(icon: IconSvgElement) {
   });
 }
 
+export const PlusCircle = createIcon(AddCircleIcon);
 export const ArrowRight = createIcon(ArrowRight02Icon);
 export const ArrowSquareOut = createIcon(ArrowUpRight01Icon);
 export const Apple = createIcon(AppleIcon);

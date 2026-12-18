@@ -10,6 +10,11 @@ async function request<T>(path:string,method="GET",body?:unknown):Promise<LabelR
   const data=await response.json().catch(()=>null);if(!response.ok){const message=Array.isArray(data?.message)?data.message.join(". "):data?.message;throw new Error(response.status>=500||!message?"Không tải hoặc lưu được nhãn. Vui lòng thử lại.":message);}return {ok:true,data};
  }catch(error){return {ok:false,error:error instanceof Error?error.message:"Không tải hoặc lưu được nhãn."};}
 }
+// HR-38: Cài đặt nhãn → Lịch sử hoạt động; the id argument fits the shared history dialog.
+export async function getEmployeeLabelHistoryAction(_id:string,query:import("./employment-reason-actions").EmploymentReasonHistoryQuery){
+ const params=new URLSearchParams(Object.entries(query).filter(([,value])=>value!==undefined).map(([key,value])=>[key,String(value)]));
+ return request<import("./employment-reason-actions").EmploymentReasonHistory>("/employee-labels/history?"+params);
+}
 export async function getEmployeeLabelsAction(){return request<{items:EmployeeLabel[];canManage:boolean}>("/employee-labels");}
 export async function saveEmployeeLabelAction(dto:{name:string;color:string;id?:string;version?:number;active?:boolean}){
  const {id,...body}=dto;return request<EmployeeLabel>(id?"/employee-labels/"+encodeURIComponent(id):"/employee-labels",id?"PATCH":"POST",body);

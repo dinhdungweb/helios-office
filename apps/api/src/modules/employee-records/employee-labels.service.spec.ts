@@ -55,3 +55,16 @@ it("a department manager cannot delete the company label catalog",async()=>{
  const prisma={$transaction:jest.fn()},service=new EmployeeLabelsService(prisma as never,{grantsFor:jest.fn().mockResolvedValue([{scope:"department"}])} as never,{} as never);
  await expect(service.remove({account:{id:"manager"}} as never,"label",1)).rejects.toThrow("toàn công ty");expect(prisma.$transaction).not.toHaveBeenCalled();
 });
+it("lists catalog history for managers only, newest first, with the label name and order changes",async()=>{
+ const rows=[{id:"3",action:"employee_label.delete",createdAt:new Date("2026-12-18T03:00:00Z"),beforeValue:{name:"CTV"},afterValue:{deleted:true},actorAccount:null,employee:{fullName:"QA Admin"}},
+  {id:"2",action:"employee_label.order",createdAt:new Date("2026-12-18T02:00:00Z"),beforeValue:null,afterValue:{ids:["a"]},actorAccount:{displayName:"Admin"},employee:null}];
+ const prisma={auditLog:{findMany:jest.fn().mockResolvedValue(rows)}},service=new EmployeeLabelsService(prisma as never,{grantsFor:jest.fn().mockResolvedValue([])} as never,{} as never);
+ await expect(service.history({account:{id:"u"}} as never,{})).rejects.toThrow("toàn công ty");
+ expect(prisma.auditLog.findMany).not.toHaveBeenCalled();
+ const result=await service.history(admin,{action:"update",from:"2026-12-01",page:1});
+ expect(prisma.auditLog.findMany).toHaveBeenCalledWith(expect.objectContaining({where:expect.objectContaining({entityType:"EmployeeLabel",action:{in:["employee_label.update","employee_label.order"]},createdAt:expect.objectContaining({gte:expect.any(Date)})})}));
+ expect(result.entries).toEqual([expect.objectContaining({action:"delete",actor:"QA Admin",subject:"nhãn CTV",changedFields:[]}),expect.objectContaining({action:"update",actor:"Admin",subject:"thứ tự nhãn",changedFields:[]})]);
+ prisma.auditLog.findMany.mockResolvedValueOnce([{id:"4",action:"employee_label.update",createdAt:new Date(),beforeValue:{name:"A",color:"#000000",active:true},afterValue:{name:"B",color:"#000000",active:true},actorAccount:null,employee:null}]);
+ expect((await service.history(admin,{})).entries[0]).toEqual(expect.objectContaining({subject:"nhãn B",changedFields:["Tên nhãn"]}));
+ await expect(service.history(admin,{from:"2026-02-30"})).rejects.toThrow("không hợp lệ");
+});

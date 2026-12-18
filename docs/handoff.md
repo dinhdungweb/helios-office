@@ -1,3 +1,7 @@
+## 18/12/2026 · HR-38 · Cài đặt nhãn, lịch sử hoạt động
+
+[Biên bản](test-reports/2026-12-18-hr38-label-settings.md). Không có migration; thêm route `GET /employee-labels/history`. Chưa kiểm tra production. Việc lẻ tiếp theo: HR-40, HR-39, HR-24, HR-35, LV-26, AT-34…AT-39, AT-33.
+
 ## 18/12/2026 · AU-05 · Cấp tài khoản không cần email
 
 [Biên bản](test-reports/2026-12-18-au05-account-without-email.md). Có migration `20261218090000_au05_account_without_email`, chỉ bỏ NOT NULL của `UserAccount.email`; `infra/deploy/deploy.py` nay tự áp riêng mẫu `ALTER COLUMN … DROP NOT NULL`. Lưu ý khi phát hành: tài khoản không email không nhận thư mời, email thông báo, mã 2FA qua email; đặt lại mật khẩu chỉ bằng mật khẩu tạm. Chưa kiểm tra production. Việc lẻ tiếp theo: HR-38, HR-40, HR-39, HR-24, HR-35, LV-26, AT-34…AT-39, AT-33; AT-32 để sau theo yêu cầu.

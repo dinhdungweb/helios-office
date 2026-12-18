@@ -649,11 +649,11 @@ modules:
       - id: HR-38
         title: Nhãn hồ sơ nhân sự (danh mục màu, gán nhãn, lọc)
         phase: 9
-        status: doing
-        api: ["GET /employee-labels", "POST /employee-labels", "PATCH /employee-labels/:id", "POST /employee-labels/order", "DELETE /employee-labels/:id", "GET /employees/:id/labels", "PUT /employees/:id/labels"]
+        status: done
+        api: ["GET /employee-labels", "GET /employee-labels/history", "POST /employee-labels", "PATCH /employee-labels/:id", "POST /employee-labels/order", "DELETE /employee-labels/:id", "GET /employees/:id/labels", "PUT /employees/:id/labels"]
         ui: [/admin/settings/employee-labels, /apps/personnel-profile-profile]
         depends: [HR-03, HR-04, CORE-13]
-        note: "12/12 mở phạm vi phụ thuộc AT-26/AT-36 theo Trial. Đã khảo sát danh mục nhãn/màu, thêm nhãn riêng22 màu6200ea, gán QA13148 qua menu hồ sơ; lọc bảng công thuộc22→1/khôngthuộc22→0. Đã có nguồn thật/phiên bản/quyền/audit/UI; Trial23 đã xóa theo phép riêng và xác minh. API xóa/loại nhãn khỏi bộ chọn/điều kiện cũ/quyền/version/freeze/self đạt. Safari tạo nhãn/menu đạt, thao tác xóa nhãn HeliosQA riêng còn chờ xác nhận; chưa phát hành. Trial menu dòng không gán hàng loạt dù đang chọn hai người, không suy đây là thiếu nghiệp vụ."
+        note: "12/12 mở phạm vi phụ thuộc AT-26/AT-36 theo Trial. Đã khảo sát danh mục nhãn/màu, thêm nhãn riêng22 màu6200ea, gán QA13148 qua menu hồ sơ; lọc bảng công thuộc22→1/khôngthuộc22→0. Đã có nguồn thật/phiên bản/quyền/audit/UI; Trial23 đã xóa theo phép riêng và xác minh. API xóa/loại nhãn khỏi bộ chọn/điều kiện cũ/quyền/version/freeze/self đạt. Safari tạo nhãn/menu đạt, thao tác xóa nhãn HeliosQA riêng còn chờ xác nhận; chưa phát hành. Trial menu dòng không gán hàng loạt dù đang chọn hai người, không suy đây là thiếu nghiệp vụ. 18/12 Đối chiếu lại Trial Cài đặt nhãn: tiêu đề NHÃN NHÂN SỰ, nút dấu cộng tròn, chuột phải Sửa nhãn/Xóa nhãn, Lịch sử hoạt động có lọc. Bổ sung Lịch sử hoạt động (GET /employee-labels/history, chỉ người quản lý danh mục, gồm tạo/sửa/sắp xếp/xóa) và chữ hoa tiêu đề. QA local tạo rồi xóa nhãn QA HR38 1812, lịch sử hiện đủ hai dòng."
       - id: HR-35
         title: Trường tuỳ chỉnh cho hồ sơ
         api: ["GET /employee-fields", "GET /employee-fields/references", "POST /employee-fields", "PATCH /employee-fields/:id", "DELETE /employee-fields/:id", "GET /employees/:id/custom-fields", "PUT /employees/:id/custom-fields", "GET /employees/import/options"]

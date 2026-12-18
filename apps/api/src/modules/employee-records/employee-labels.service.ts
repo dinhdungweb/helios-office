@@ -5,6 +5,7 @@ import {DataScopeService} from "../../common/data-scope/data-scope.service";
 import {AuditService} from "../../common/audit/audit.service";
 import type {AuthenticatedUser} from "../auth/auth.types";
 import {EMPLOYEE_DIRECTORY_KEYS,EMPLOYEE_MANAGE_KEYS} from "../employees/employee-permissions";
+import {employmentReasonHistoryWhere,type ReasonHistoryQuery} from "../employees/employment-reason-history";
 
 export function normalizeEmployeeLabel(name:string,color:string){
  const title=name.trim();
@@ -19,6 +20,19 @@ export class EmployeeLabelsService{
  constructor(private readonly prisma:PrismaService,private readonly scopes:DataScopeService,private readonly audit:AuditService){}
  private async canManage(user:AuthenticatedUser){return user.account?.adminRole==="system_admin"||Boolean(user.account?.id&&(await this.scopes.grantsFor(user.account.id,EMPLOYEE_MANAGE_KEYS)).some(grant=>grant.scope==="company"));}
  private async catalogWriter(user:AuthenticatedUser){if(!user.account||!await this.canManage(user))throw new ForbiddenException("Cần quyền quản lý hồ sơ toàn công ty để cấu hình nhãn.");}
+ // HR-38: Trial "Cài đặt nhãn" → Lịch sử hoạt động, the catalog changes only (not assignments to profiles).
+ async history(user:AuthenticatedUser,query:ReasonHistoryQuery){
+  await this.catalogWriter(user);
+  const {createdAt}=employmentReasonHistoryWhere("labels",query),page=query.page??1;
+  const actions=query.action==="update"?["update","order"]:query.action?[query.action]:["create","update","order","delete"];
+  const rows=await this.prisma.auditLog.findMany({where:{entityType:"EmployeeLabel",action:{in:actions.map(action=>"employee_label."+action)},...(createdAt?{createdAt}:{})},orderBy:[{createdAt:"desc"},{id:"desc"}],skip:(page-1)*50,take:51,
+   select:{id:true,action:true,createdAt:true,beforeValue:true,afterValue:true,actorAccount:{select:{displayName:true}},employee:{select:{fullName:true}}}});
+  const field=(value:Prisma.JsonValue|null,key:string)=>value&&typeof value==="object"&&!Array.isArray(value)?value[key]:undefined;
+  const changed=(before:Prisma.JsonValue|null,after:Prisma.JsonValue|null)=>([["name","Tên nhãn"],["color","Màu"],["active","Trạng thái"]] as const).filter(([key])=>field(before,key)!==field(after,key)).map(([,label])=>label);
+  return {entries:rows.slice(0,50).map(row=>{const action=row.action.slice("employee_label.".length),name=field(row.afterValue,"name")??field(row.beforeValue,"name");
+   return {id:row.id,action:action==="order"?"update":action,createdAt:row.createdAt,actor:row.actorAccount?.displayName??row.employee?.fullName??null,
+    subject:action==="order"?"thứ tự nhãn":typeof name==="string"?"nhãn "+name:undefined,changedFields:action==="update"?changed(row.beforeValue,row.afterValue):[]};}),nextPage:rows.length>50?page+1:null};
+ }
  async list(user:AuthenticatedUser){return {items:await this.prisma.employeeLabel.findMany({where:{deletedAt:null},select:labelSelect,orderBy:[{sortOrder:"asc"},{createdAt:"asc"},{id:"asc"}]}),canManage:await this.canManage(user)};}
  async create(user:AuthenticatedUser,dto:{name:string;color:string}){
   await this.catalogWriter(user);const data=normalizeEmployeeLabel(dto.name,dto.color);

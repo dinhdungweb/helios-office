@@ -17,7 +17,7 @@ export async function getEmploymentReasonCatalogAction(){return request<Employme
 export async function saveEmploymentReasonAction(input:EmploymentReasonInput,id?:string,version?:number){return request<{id:string;version:number}>("/employee-employment-reasons"+(id?"/"+encodeURIComponent(id):""),id?"PATCH":"POST",{...input,...(id?{version}:{})});}
 
 export type EmploymentReasonHistoryQuery={from?:string;to?:string;action?:"create"|"update"|"delete";page?:number};
-export type EmploymentReasonHistory={entries:{id:string;action:string;createdAt:string;actor:string|null;changedFields:string[]}[];nextPage:number|null};
+export type EmploymentReasonHistory={entries:{id:string;action:string;createdAt:string;actor:string|null;subject?:string;changedFields:string[]}[];nextPage:number|null};
 export async function deleteEmploymentReasonAction(id:string,version:number){return request<{id:string}>("/employee-employment-reasons/"+encodeURIComponent(id),"DELETE",{version});}
 export async function getEmploymentReasonHistoryAction(id:string,query:EmploymentReasonHistoryQuery){
  const params=new URLSearchParams(Object.entries(query).filter(([,value])=>value!==undefined).map(([key,value])=>[key,String(value)]));
