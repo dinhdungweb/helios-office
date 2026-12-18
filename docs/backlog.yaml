@@ -1154,6 +1154,14 @@ modules:
         status: done
         note: "18/12 File tính công ghi tên vùng và địa chỉ tuyệt đối ở hàng tiêu đề của 7 sheet ngang theo mẫu 1Office, kể cả cột tự tạo và bảng trống. MONTH giữ nguyên. Đã kiểm tra ghi chú sau khi xuất và đọc lại XLSX."
         depends: [AT-18, AT-62]
+      - id: AT-70
+        title: Tìm tên cột hoặc mã và điền công thức theo lựa chọn trên mẫu chấm công
+        phase: 9
+        api: ["GET /attendance-templates/options", "POST /attendance-templates", "PATCH /attendance-templates/:id"]
+        ui: /user/attendance/timesheet/boards
+        status: done
+        note: "18/12 Tìm theo tên có hoặc không dấu và mã, ưu tiên đúng mã trong bảng đang chọn. Điền công thức khi chọn đại lượng, giữ mẫu đã lưu. Đối chiếu 175 lựa chọn Trial, sửa 8 gợi ý. Xem docs/test-reports/2026-12-18-at70-formula-picker.md."
+        depends: [AT-68]
       - id: AT-44
         title: Mã chấm công lấy theo mã nhân sự hoặc mã độc lập
         phase: 9

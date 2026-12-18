@@ -7,6 +7,7 @@ import type {TemplateFormulaRow,TemplateOptions} from "@/lib/attendance-template
 import type {TemplateFormulaDraft} from "@/lib/attendance-template-draft";
 import {AttendanceTemplateKeywords,TEMPLATE_TABLE_LABELS} from "./attendance-template-keywords";
 import {formulaTargets} from "@/lib/attendance-template-keyword-docs";
+import {FormulaTargetPicker} from "./formula-target-picker";
 import css from "./attendance-template.module.css";
 
 const scopeOrder=["MONTH","DATES","SHIFTS","OVERTIMES","MEETINGS","MISSIONS","CHECKINOUTS"];
@@ -22,14 +23,15 @@ export function AttendanceTemplateFormulas({value,onChange,keywords}:{value:Temp
       const monthly=row.scope==="MONTH",rowTargets=targetsFor(row.scope);
       return <tr key={i}>
       <td><FormSelect floating ariaLabel={`Bảng công thức dòng ${i+1}`} menuLabel="Bảng" placeholder="Chọn bảng" value={row.scope??""} options={scopeOrder.flatMap(scope=>TEMPLATE_TABLE_LABELS.filter(option=>option.value===scope))} onValueChange={scope=>{
-        const validTargets=targetsFor(scope),target=validTargets.find(target=>target.value===row.key)??validTargets[0];
-        change(i,{scope:scope as TemplateFormulaRow["scope"],...(scope!=="MONTH"&&row.kind==="constant"||scope==="MONTH"&&row.kind==="column"?{kind:undefined}:{}),...(row.kind==="formula"?(target?replace(target):{kind:undefined,...replace()}):{})});
+        if(scope===row.scope)return;
+        const validTargets=targetsFor(scope);
+        change(i,{scope:scope as TemplateFormulaRow["scope"],...(scope!=="MONTH"&&row.kind==="constant"||scope==="MONTH"&&row.kind==="column"?{kind:undefined}:{}),...(row.kind==="formula"?{...replace(),kind:validTargets.length?"formula":undefined,result:undefined}:{})});
       }}/></td>
       <td><FormSelect floating disabled={!row.scope} ariaLabel={`Thay đổi dòng ${i+1}`} menuLabel="Thay đổi" placeholder="Thay đổi" value={row.kind??""} options={[{value:"column",label:"Cột mới ($col$2:$col$i)",disabled:monthly},{value:"formula",label:"Công thức",disabled:!rowTargets.length},{value:"constant",label:"Hằng số ($B$i)",disabled:!monthly}]} onValueChange={kind=>{
-        const target=rowTargets[0];
-        change(i,{kind:kind as TemplateFormulaRow["kind"],...(kind==="formula"?replace(target):row.kind==="formula"?replace():{})});
+        if(kind===row.kind)return;
+        change(i,{kind:kind as TemplateFormulaRow["kind"],...(kind==="formula"||row.kind==="formula"?{...replace(),result:undefined}:{})});
       }}/></td>
-      <td>{row.kind==="formula"?<FormSelect floating ariaLabel={`Đại lượng dòng ${i+1}`} menuLabel="Tên cột/ô" placeholder="Tên cột/ô" value={row.key??""} options={rowTargets} onValueChange={key=>change(i,replace(rowTargets.find(target=>target.value===key)))}/>:<input disabled={!row.kind} aria-label={`Tên cột dòng ${i+1}`} placeholder="Tên cột/ô" maxLength={200} value={row.label??""} onChange={e=>change(i,{label:e.target.value})}/>}</td>
+      <td>{row.kind==="formula"?<FormulaTargetPicker key={row.scope} line={i+1} options={rowTargets} value={row.key} onSelect={target=>change(i,{...replace(target),result:target?.result})}/>:<input disabled={!row.kind} aria-label={`Tên cột dòng ${i+1}`} placeholder="Tên cột/ô" maxLength={200} value={row.label??""} onChange={e=>change(i,{label:e.target.value})}/>}</td>
       <td><input aria-label={`Từ khóa dòng ${i+1}`} placeholder="Từ khóa" readOnly={row.kind==="formula"} maxLength={40} pattern="[A-Z][A-Z0-9_]*" value={row.key??""} onChange={e=>change(i,{key:e.target.value.toUpperCase()})}/></td>
       <td><input aria-label={`Công thức dòng ${i+1}`} placeholder="Công thức/giá trị" maxLength={4001} value={row.expression??""} onChange={e=>change(i,{expression:e.target.value})}/></td>
       <td><FormSelect floating disabled={!monthly} ariaLabel={`Kết quả dòng ${i+1}`} menuLabel="Kết quả" placeholder="Số / chữ" value={row.result??""} options={[{value:"number",label:"Kiểu số"},{value:"text",label:"Kiểu chữ"}]} onValueChange={result=>change(i,{result:result as "number"|"text"})}/></td>

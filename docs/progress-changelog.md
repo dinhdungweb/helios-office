@@ -1,3 +1,9 @@
+## 18/12/2026 · AT-70 · Tìm và chọn công thức chấm công
+
+Đã kiểm tra lại trên Chrome ở Ca → Công thức → Tiền phạt đi muộn. Mở lại danh sách thấy nền xám, chữ cam và viền ô tìm kiếm, không còn vạch cam bên trái lựa chọn.
+
+Chrome HELIOSOFFICIAL, Trial và Helios cục bộ 3150, vai trò Admin. Đã kiểm tra 27 mục Ca, 62 Ngày, 5 Làm thêm và 81 Tháng trên Trial. Tìm không dấu “di muon” trả cùng 4 kết quả. Helios hỗ trợ thêm tìm theo mã. Đã thử cả 8 gợi ý thay đổi, xóa, hủy, chuyển bảng, thêm dòng, chọn chuột và bàn phím. Giữ số 0 ở SHIFTS!WORKHOUR_DAY là đại lượng riêng của Helios. Không lưu mẫu thử hoặc thay đổi dữ liệu production. [Biên bản AT-70](test-reports/2026-12-18-at70-formula-picker.md).
+
 ## 18/12/2026 · AT-69 · Ghi chú tiêu đề file tính công
 
 Đối chiếu hai mẫu do người dùng cung cấp. Trên 7 sheet ngang, 1Office có 297 ghi chú mã và địa chỉ tuyệt đối, Helios trước đây có 0. Bộ xuất nay dùng cùng tên và vùng với công thức Excel, kể cả khi hai tiêu đề trùng chữ, cột do người dùng đặt tên hoặc bảng chưa có dữ liệu. Giữ nguyên MONTH.

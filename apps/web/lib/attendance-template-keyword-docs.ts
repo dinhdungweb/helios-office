@@ -508,13 +508,52 @@ export function orderedTemplateKeywords(keywords:TemplateKeyword[],scope:string)
    return keys.length+4;};
  return keywords.filter(keyword=>keyword.scopes.includes(scope)).sort((a,b)=>rank(a.key)-rank(b.key));
 }
-// AT-68: like 1Office, choosing a field to replace starts from the formula it has now.
+// AT-70: these expressions belong to the Trial form, not the calculation engine.
+// Only an explicit selection should copy one into a draft.
+const selectionDefaults:Record<string,string>={
+ "SHIFTS!CAL_MEALDAY":"=IF(TOTAL_HOUR>=8,1,0)",
+ "SHIFTS!CAL_FINE_LATE":"=IF(LATE_MINUTE>15,50000,0)",
+ "SHIFTS!CAL_FINE_SOON":"=IF(SOON_MINUTE>15,50000,0)",
+ "DATES!NO_CHECKINOUT":"0",
+ "DATES!CAL_MEALDAY":"=SUMIFS(SHIFTS!CAL_MEALDAY,SHIFTS!DATE,DATE)",
+ "MONTH!WORKDAY_SHIFT":"=NUMBER_WORKDAY+WORKDAY_HOLIDAY",
+ "MONTH!CAL_WORKDAY":"=NUMBER_WORKDAY-LEAVE_NOWORKDAY-LEAVE_P",
+ "OVERTIMES!CAL_WORKDAY":"=ROUND(IF(HOLIDAY=1,WORKHOUR/8*3,IF(LEAVEDAY=1,WORKHOUR/8*2,WORKHOUR/8*1.5)),3)",
+};
 const clockKeys=["CHECKIN","CHECKOUT","TIMECHECKIN","TIMECHECKOUT"];
 export function formulaTarget(keyword:TemplateKeyword,scope:string){
  const text=scope==="SHIFTS"&&clockKeys.includes(keyword.key)||scope==="MONTH"&&keyword.key.startsWith("DEPARTMENT_DEEP");
  const own=keyword.defaults?.[scope];
+ const expression=selectionDefaults[scope+"!"+keyword.key]??
+  (own?"="+own.replace(/^=/,""):keywordDocumentation(keyword,scope).defaultValue??"");
  return {value:keyword.key,label:keywordLabel(scope,keyword.key,keyword.label),
-  expression:own?"="+own.replace(/^=/,""):keywordDocumentation(keyword,scope).defaultValue??"",result:text?"text" as const:"number" as const};
+  expression,result:text?"text" as const:"number" as const};
 }
-export const formulaTargets=(keywords:TemplateKeyword[],scope:string)=>
- orderedTemplateKeywords(keywords,scope).filter(keyword=>keyword.targets?.includes(scope)).map(keyword=>formulaTarget(keyword,scope));
+// Keep Helios-only targets available after the entries shown by Trial.
+const extraLeaveFields=["LEAVE_WORKHOUR","LEAVE_WORKDAY","LEAVE_NOWORKHOUR","LEAVE_NOWORKDAY","ADVANCE_WORKDAY","OFF_TIME"];
+const extraTotals=["TOTAL_WORKDAY","REAL_WORKHOUR","REAL_WORKMINUTE","OUTSIDE_MINUTE","WORKHOUR","WORKDAY"];
+const extraTargets:Record<string,Set<string>>={
+ SHIFTS:new Set([...extraLeaveFields,...extraTotals,"WORKHOUR_DAY","LEAVE","LEAVE_NOREASON","NO_CHECKINOUT","NO_CHECKINOUT_NUMBER"]),
+ OVERTIMES:new Set(["WORKDAY","WORKHOUR","OUTSIDE_MINUTE","CAL_WORKHOUR_EXEMPT","CAL_WORKHOUR_BEYOND"]),
+ DATES:new Set([...extraLeaveFields,...extraTotals,"TOTAL_SHIFT","WORKOFF","LEAVE_NOREASON","WORKDAY_ON","TOTAL_CAL_WORKHOUR","TOTAL_CAL_WORKDAY"]),
+ MONTH:new Set([...extraLeaveFields,...extraTotals,"NUMBER_WORKDAY_AUTO","NUMBER_WORKDAY","TOTAL_WORKHOUR","WORKHOUR_SHIFT",
+  "TOTAL_WORKHOUR_SHIFT","WORKDAY_MISSION","TOTAL_CAL_WORKHOUR","TOTAL_CAL_WORKDAY","WORKDAY_ON","WORKHOUR_NIGHT",
+  "WORKHOUR_LIGHT","LATE_SECOND","SOON_SECOND","TOTAL_SHIFT","LEAVE","CAL_WORKMINUTE","CAL_WORKDAY_SHIFT",
+  "CAL_WORKDAY_HOLIDAY","CAL_WORKDAY_MISSION","CAL_WORKHOUR_SHIFT","CAL_WORKHOUR_HOLIDAY","CAL_WORKHOUR_MISSION",
+  "CAL_WORKMINUTE_SHIFT","CAL_WORKMINUTE_HOLIDAY","CAL_WORKMINUTE_MISSION","CAL_WORKMINUTE_OVERTIME"]),
+};
+export const formulaTargets=(keywords:TemplateKeyword[],scope:string)=>{
+ const targets=orderedTemplateKeywords(keywords,scope).filter(keyword=>keyword.targets?.includes(scope));
+ const extras=extraTargets[scope];
+ if(extras)targets.sort((a,b)=>Number(extras.has(a.key))-Number(extras.has(b.key)));
+ return targets.map(keyword=>formulaTarget(keyword,scope));
+};
+
+const fold=(s:string)=>s.normalize("NFD").replace(/\p{Diacritic}/gu,"").replace(/[đĐ]/g,"d").toLowerCase().trim().replace(/\s+/g," ");
+export function filterFormulaTargets(options:ReturnType<typeof formulaTargets>,search:string){
+ const query=fold(search);
+ if(!query)return options;
+ const matches=options.filter(option=>fold(option.label).includes(query)||option.value.toLowerCase().includes(query));
+ const exact=matches.find(option=>option.value.toLowerCase()===query);
+ return exact?[exact,...matches.filter(option=>option!==exact)]:matches;
+}

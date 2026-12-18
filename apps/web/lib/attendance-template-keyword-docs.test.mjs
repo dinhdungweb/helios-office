@@ -116,3 +116,41 @@ test('AT-68 choosing a field to replace starts from its formula and result type 
  assert.deepEqual(pick('SHIFTS'),{CHECKIN:['','text']});
  assert.deepEqual(pick('MONTH'),{DEPARTMENT_DEEP1:['=DEPART_DEEP1','text']});
 });
+
+test('AT-70 the picker searches eligible fields by Vietnamese name or code, including Helios extensions',()=>{
+ const {formulaTargets,filterFormulaTargets}=require('./attendance-template-keyword-docs.ts');
+ const keywords=['WORKHOUR_DAY','LATE_MINUTE','CAL_FINE_LATE','CAL_FINE_SOON','CAL_WORKDAY','WORKDAY','CHECKIN']
+  .map(key=>({key,label:key,scopes:['SHIFTS'],targets:['SHIFTS']}));
+ keywords.push({key:'SECRET',label:'Đi muộn',scopes:['SHIFTS'],targets:[]});
+ const options=formulaTargets(keywords,'SHIFTS');
+ const find=q=>filterFormulaTargets(options,q).map(item=>item.value);
+ assert.deepEqual(find('  ĐI  MUỘN '),['LATE_MINUTE','CAL_FINE_LATE']);
+ assert.deepEqual(find('di muon'),find('Đi muộn'));
+ assert.deepEqual(find('cal_fine'),['CAL_FINE_LATE','CAL_FINE_SOON']);
+ assert.equal(find('workday')[0],'WORKDAY');
+ assert.deepEqual(find('workhour_day'),['WORKHOUR_DAY']);
+ assert.deepEqual(find('no match'),[]);
+ assert.equal(find('').length,7);
+ assert.equal(options.find(item=>item.value==='CHECKIN').expression,'');
+});
+
+test('AT-70 Trial suggestions only prefill an explicit selection in the matching table',()=>{
+ const {formulaTarget}=require('./attendance-template-keyword-docs.ts');
+ const cases=[
+  ['SHIFTS','CAL_MEALDAY','=IF(TOTAL_HOUR>=8,1,0)'],
+  ['SHIFTS','CAL_FINE_LATE','=IF(LATE_MINUTE>15,50000,0)'],
+  ['SHIFTS','CAL_FINE_SOON','=IF(SOON_MINUTE>15,50000,0)'],
+  ['DATES','NO_CHECKINOUT','0'],
+  ['DATES','CAL_MEALDAY','=SUMIFS(SHIFTS!CAL_MEALDAY,SHIFTS!DATE,DATE)'],
+  ['MONTH','WORKDAY_SHIFT','=NUMBER_WORKDAY+WORKDAY_HOLIDAY'],
+  ['MONTH','CAL_WORKDAY','=NUMBER_WORKDAY-LEAVE_NOWORKDAY-LEAVE_P'],
+  ['OVERTIMES','CAL_WORKDAY','=ROUND(IF(HOLIDAY=1,WORKHOUR/8*3,IF(LEAVEDAY=1,WORKHOUR/8*2,WORKHOUR/8*1.5)),3)'],
+ ];
+ for(const [scope,key,expected] of cases){
+  const keyword={key,label:key,scopes:[scope],defaults:{[scope]:'1+1'}};
+  assert.equal(formulaTarget(keyword,scope).expression,expected);
+  assert.equal(keyword.defaults[scope],'1+1');
+ }
+ assert.equal(formulaTarget({key:'CAL_WORKDAY',defaults:{SHIFTS:'WORKDAY'}},'SHIFTS').expression,'=WORKDAY');
+ assert.equal(formulaTarget({key:'LEAVE_TYPE_P',defaults:{MONTH:'SUM(DATES!LEAVE_TYPE_P)'}},'MONTH').expression,'=SUM(DATES!LEAVE_TYPE_P)');
+});

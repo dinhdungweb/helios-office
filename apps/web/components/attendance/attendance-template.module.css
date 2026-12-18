@@ -184,6 +184,14 @@
 .conditionActions>div{width:116px}
 .conditionActions :global(.form-control),.conditionActions>button{height:30px;min-height:30px;font-size:12px;padding:3px 8px}
 .templatePicker{position:relative;min-width:0;width:100%}
+.body .formulaRows input.targetInput{padding-right:35px;text-overflow:ellipsis}
+.body .formulaRows input.targetInput:focus{outline:2px solid var(--color-accent-primary);outline-offset:-2px}
+.targetCaret,.targetClear{position:absolute;top:50%;right:10px;transform:translateY(-50%);color:var(--color-text-secondary)}
+.targetCaret{pointer-events:none}
+.targetClear{display:grid;place-items:center;right:4px;width:30px;height:32px;padding:0;background:none;border:0;cursor:pointer}
+.targetClear:focus-visible{outline:2px solid var(--color-accent-primary)}
+.formulaRows .pickerOption{white-space:normal;overflow-wrap:anywhere}
+.formulaRows .pickerOption[data-active]{background:var(--color-surface-strong)}
 .pickerControl{display:flex;flex-wrap:wrap;align-items:center;min-height:48px;gap:4px;padding:5px 10px;border:1px solid var(--color-border-subtle);border-radius:var(--radius-sm);background:var(--color-surface-muted);min-width:0}
 .pickerOpen,.pickerControl:focus-within{border-color:var(--color-accent-primary)}
 .pickerTrigger{display:flex;flex:1 1 25px;align-items:center;gap:8px;justify-content:space-between;min-width:24px;min-height:34px;border:0;background:none;padding:0;text-align:left;color:var(--color-text-primary);cursor:pointer;font:inherit}
