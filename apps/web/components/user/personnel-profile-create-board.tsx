@@ -1,6 +1,7 @@
 "use client";
 import {MinimumWageRegionSelect} from "./minimum-wage-region-select";
 import {CertificateTypeSelect} from "./certificate-type-select";
+import {EducationLevelSelect} from "./education-level-select";
 import {EmployeeCustomCreateFields} from "./employee-custom-create-fields";
 
 import { useActionState, useEffect, useId, useRef, useState } from "react";
@@ -89,7 +90,6 @@ const simpleOptions = {
     { value: "other", label: "Khác" }
   ],
   studyModes: ["Chính quy", "Tại chức", "Liên thông", "Văn bằng 2", "Từ xa", "Ngắn hạn"].map((label) => ({ value: label, label })),
-  degrees: ["Trung cấp", "Cao đẳng", "Đại học", "Thạc sĩ", "Tiến sĩ", "Khác"].map((label) => ({ value: label, label })),
   passportTypes: ["Phổ thông", "Công vụ", "Ngoại giao"].map((label) => ({ value: label, label })),
   passportPlaces: ["Cục Quản lý xuất nhập cảnh", "Phòng Quản lý xuất nhập cảnh Công an tỉnh", "Cơ quan đại diện Việt Nam ở nước ngoài"].map((label) => ({ value: label, label })),
   partyTypes: ["Đảng viên dự bị", "Đảng viên chính thức"].map((label) => ({ value: label, label })),
@@ -643,7 +643,7 @@ export function PersonnelProfileCreateBoard({ data, salaryComponents = [], contr
                 <DateField label="Đến ngày" name={name("toDate")} placeholder="dd/mm/yyyy" />
                 <SelectField label="Hình thức đào tạo" name={name("mode")} options={simpleOptions.studyModes} placeholder="Chọn hình thức" />
                 <TextField label="Chuyên ngành" name={name("major")} placeholder="Nhập chuyên ngành" />
-                <SelectField label="Trình độ" name={name("level")} options={simpleOptions.degrees} placeholder="Chọn trình độ" />
+                <EducationLevelSelect name={name("level")} />
                 <TextField label="Nơi đào tạo" name={name("institution")} placeholder="Nhập nơi đào tạo" />
               </>
             )}

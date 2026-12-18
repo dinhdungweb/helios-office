@@ -70,3 +70,9 @@
 @media(max-width:900px){:global(.personnel-settings-shell):has(.panel){grid-template-columns:minmax(0,1fr)}}
 .tools{display:flex;align-items:center;gap:16px}
 .tools>button{display:inline-flex;align-items:center;gap:6px;color:var(--color-text-secondary);font-size:12px}
+.tabs{display:flex;align-items:center;gap:20px}
+.tabLink{padding:16px 0 15px;color:var(--color-text-secondary);font-size:14px;text-decoration:none}
+.tabLink:hover{color:var(--color-accent-primary)}
+.tab{text-decoration:none}
+.sub{display:block;color:var(--color-text-tertiary);font-size:12px;margin-top:2px}
+.system{display:inline-block;padding:2px 8px;border-radius:4px;background:var(--color-surface-subtle,#f1f3f6);color:var(--color-text-secondary);font-size:12px}

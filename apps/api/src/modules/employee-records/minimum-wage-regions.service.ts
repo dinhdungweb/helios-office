@@ -6,6 +6,7 @@ import {DataScopeService} from "../../common/data-scope/data-scope.service";
 import {AuditService} from "../../common/audit/audit.service";
 import type {AuthenticatedUser} from "../auth/auth.types";
 import {EMPLOYEE_MANAGE_KEYS} from "../employees/employee-permissions";
+import {catalogImportStatus,readCatalogImportHistory} from "./personnel-catalog";
 import {minimumWageRegionChangedFields,minimumWageRegionHistoryWhere,type RegionHistoryQuery} from "./minimum-wage-region-history";
 
 export function minimumWageRegionInput(name:string,amount:string){
@@ -23,12 +24,7 @@ export function regionImportAmount(text:string){
  if(!/^\d{1,18}(?:\.\d{1,2})?$/.test(plain))throw new BadRequestException("Số tiền không hợp lệ.");
  return plain;
 }
-export function regionImportStatus(text:string){
- const value=text.trim().toLowerCase();
- if(!value||value==="hoạt động"||value==="1")return true;
- if(value==="không hoạt động"||value==="ngừng hoạt động"||value==="0")return false;
- throw new BadRequestException("Trạng thái chỉ nhận Hoạt động hoặc Không hoạt động.");
-}
+export const regionImportStatus=catalogImportStatus;
 @Injectable()
 export class MinimumWageRegionsService{
  constructor(private readonly prisma:PrismaService,private readonly scopes:DataScopeService,private readonly audit:AuditService){}
@@ -87,13 +83,7 @@ export class MinimumWageRegionsService{
  }
  async importHistory(user:AuthenticatedUser,job?:string){
   await this.writer(user);
-  const entries=await this.prisma.auditLog.findMany({where:{action:"minimum_wage_region.import",entityType:"EmployeeMinimumWageRegionImport",...(job?{entityId:job}:{})},orderBy:{createdAt:"desc"},take:job?1:100,
-   select:{entityId:true,createdAt:true,afterValue:true,actorAccount:{select:{displayName:true}}}});
-  if(job&&!entries.length)throw new NotFoundException("Không tìm thấy lần import.");
-  return {labels:REGION_IMPORT_FIELDS,batches:entries.map(entry=>{
-   const data=entry.afterValue as {started:string;fields:number[];columns:string[];rows:{cells:string[];error?:string}[]};
-   return {job:entry.entityId,actor:entry.actorAccount?.displayName??null,started:data.started,finished:entry.createdAt,total:data.rows.length,success:data.rows.filter(row=>!row.error).length,fields:data.fields,columns:data.columns,...(job?{rows:data.rows}:{})};
-  })};
+  return readCatalogImportHistory(this.prisma,"minimum_wage_region.import","EmployeeMinimumWageRegionImport",REGION_IMPORT_FIELDS,job);
  }
  async update(user:AuthenticatedUser,id:string,dto:{version:number;name?:string;amount?:string;active?:boolean}){
   await this.writer(user);

@@ -74,17 +74,18 @@ describe("LV-38 general settings", () => {
   const admin = { account: { id: "acc", employeeId: "emp", adminRole: "system_admin" } } as never;
   function setup() {
     const store = new Map<string, unknown>();
-    const audits: Record<string, any>[] = [];
+    type Audit = { afterValue: { changedFields: string[] } };
+    const audits: Audit[] = [];
     const tx = {
       $executeRaw: jest.fn(),
       adminSetting: {
-        findUnique: async ({ where }: any) => store.has(where.key) ? { payload: structuredClone(store.get(where.key)) } : null,
-        upsert: async ({ where, update }: any) => { store.set(where.key, structuredClone(update.payload)); }
+        findUnique: async ({ where }: { where: { key: string } }) => store.has(where.key) ? { payload: structuredClone(store.get(where.key)) } : null,
+        upsert: async ({ where, update }: { where: { key: string }; update: { payload: unknown } }) => { store.set(where.key, structuredClone(update.payload)); }
       },
-      department: { count: async ({ where }: any) => where.id.in.filter((id: string) => id !== "gone").length },
-      auditLog: { create: async ({ data }: any) => audits.push(data) }
+      department: { count: async ({ where }: { where: { id: { in: string[] } } }) => where.id.in.filter((id: string) => id !== "gone").length },
+      auditLog: { create: async ({ data }: { data: Audit }) => audits.push(data) }
     };
-    const controller = new OvertimePolicyController({ ...tx, $transaction: (run: any) => run(tx) } as never, { contextFields: () => ({}) } as never);
+    const controller = new OvertimePolicyController({ ...tx, $transaction: <T>(run: (client: typeof tx) => Promise<T>) => run(tx) } as never, { contextFields: () => ({}) } as never);
     return { controller, audits };
   }
 

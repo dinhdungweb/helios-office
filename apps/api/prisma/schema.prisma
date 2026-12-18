@@ -2394,6 +2394,21 @@ model EmployeeCertificateType {
   @@index([active, name])
 }
 
+// HR-24: Trial Cài đặt hồ sơ → Trình độ học vấn. Profiles keep the chosen name as text.
+model EmployeeEducationLevel {
+  id String @id @default(uuid())
+  name String @unique
+  active Boolean @default(true)
+  sortOrder Int
+  // Rows shipped by the system; none are seeded, created rows are false.
+  system Boolean @default(false)
+  version Int @default(1)
+  createdById String?
+  updatedById String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 // Separate typed classification: a certificate number/name is never a type.
 model EmployeeQualificationCertificateType {
   qualificationId String @id

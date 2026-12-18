@@ -1,4 +1,5 @@
 "use client";
+import {EducationLevelSelect} from "./education-level-select";
 import {CertificateTypeSelect} from "./certificate-type-select";
 
 import { useRouter } from "next/navigation";
@@ -25,7 +26,7 @@ import {
 // Numbers show in full only to the person and to HR with the sensitive-data permission; others see
 // "•••• 1234". Buttons appear only for what the viewer may change.
 
-type Field = { name: string; label: string; type?: "text" | "date" | "select" | "yesno" | "certificateType"; options?: Record<string, string>; required?: boolean; hint?: string };
+type Field = { name: string; label: string; type?: "text" | "date" | "select" | "yesno" | "certificateType" | "educationLevel"; options?: Record<string, string>; required?: boolean; hint?: string };
 type DialogSpec = { title: string; fields: Field[]; initial: Record<string, string>; submit: (values: Record<string, string>) => Promise<{ ok: true } | { ok: false; error: string }> };
 
 const blank = (value: string | null | undefined) => value ?? "";
@@ -69,7 +70,7 @@ function RecordDialog({ spec, onClose }: { spec: DialogSpec; onClose: () => void
       >
         {spec.fields.map((field) => (
           <FormField key={field.name} label={field.required ? <>{field.label} <b>*</b></> : field.label}>
-            {field.type === "certificateType" ? <CertificateTypeSelect value={values[field.name]??""} selectedName={spec.initial.certificateTypeName} disabled={values.kind!=="certificate"} onValueChange={next=>setValues(current=>({...current,[field.name]:next}))}/> : field.type === "select" || field.type === "yesno" ? (
+            {field.type === "educationLevel" ? <EducationLevelSelect floating={false} value={values[field.name]??""} onValueChange={next=>setValues(current=>({...current,[field.name]:next}))}/> : field.type === "certificateType" ? <CertificateTypeSelect value={values[field.name]??""} selectedName={spec.initial.certificateTypeName} disabled={values.kind!=="certificate"} onValueChange={next=>setValues(current=>({...current,[field.name]:next}))}/> : field.type === "select" || field.type === "yesno" ? (
               <select className="form-control" value={values[field.name] ?? ""} onChange={(event) => setValues((current) => ({ ...current, [field.name]: event.target.value }))} aria-label={field.label}>
                 {field.type === "yesno" ? (
                   <>
@@ -339,7 +340,7 @@ export function EmployeeRecordsPanels({ employeeId, records }: { employeeId: str
         {name:"certificateTypeId",label:"Loại chứng chỉ",type:"certificateType"},
         { name: "institution", label: "Nơi đào tạo / cấp" },
         { name: "major", label: "Chuyên ngành" },
-        { name: "level", label: "Trình độ" },
+        { name: "level", label: "Trình độ", type: "educationLevel" },
         { name: "grade", label: "Xếp loại" },
         { name: "number", label: "Số hiệu" },
         { name: "fromDate", label: "Từ ngày", type: "date" },

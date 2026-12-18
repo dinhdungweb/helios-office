@@ -1,3 +1,7 @@
+## 18/12/2026 · CORE-31 / AT-66 · Đồng bộ từ localhost 3150 và 4150
+
+Bản xuất phát 5b75d5b kèm mã HR-24, HR-40 trong helios-office-at38. Đã khôi phục bản sao PostgreSQL trong container cách ly, chạy thử 7 migration từ AT-66 đến HR-24, xác nhận 4 ký hiệu khác nhau và giữ số hồ sơ. AT-66 cập nhật dữ liệu và tạo chỉ mục duy nhất. AU-05 cho phép email trống. Hai thay đổi này cần triển khai có kiểm soát trên VPS. Giữ nguyên quy tắc tự động CORE-31. Chỉ xác nhận đã phát hành khi kiểm tra được revision của web, API, worker và lịch sử Prisma.
+
 ## 18/12/2026 · HR-39 · Lý do thôi việc theo danh mục
 
 [Biên bản](test-reports/2026-12-18-hr39-resignation-reasons.md). Không có migration, không thêm route (mở rộng `GET /attendance-requests/options`). Trial không có UI hủy lịch trạng thái riêng nên không làm. HR-39 done. Việc lẻ tiếp theo: HR-24, HR-35, LV-26, AT-34…AT-39, AT-33.

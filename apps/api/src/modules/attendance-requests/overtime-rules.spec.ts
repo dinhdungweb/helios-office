@@ -26,21 +26,21 @@ describe("LV-34 overtime reason catalogue", () => {
   const draft = { name: " Giao hàng ", active: true, maximum: null, period: "month", requiredPunches: true, departmentIds: ["gone"], positionIds: [], accountIds: [],
     description: "<p>a</p><script>x</script>", breaks: [{ toTime: "13:00", fromTime: "12:00" }] };
   function setup(rows: Record<string, unknown>[]) {
-    const audits: Record<string, any>[] = [];
+    const audits: Record<string, unknown>[] = [];
     const tx = {
       $executeRaw: jest.fn(),
       overtimeReason: {
-        findFirst: async ({ where }: any) => structuredClone(rows.find(row => where.name
+        findFirst: async ({ where }: { where: { name: { equals: string }; id?: { not: string } } | { name?: undefined; id: string; archived: boolean } }) => structuredClone(rows.find(row => where.name
           ? String(row.name).toLowerCase() === where.name.equals.toLowerCase() && row.id !== where.id?.not
           : row.id === where.id && row.archived === where.archived) ?? null),
-        update: async ({ where, data }: any) => Object.assign(rows.find(row => row.id === where.id)!, data, { version: where.version + 1 }),
-        create: async ({ data }: any) => { const row = { id: "new" + rows.length, version: 1, archived: false, ...data }; rows.push(row); return row; }
+        update: async ({ where, data }: { where: { id: string; version: number }; data: Record<string, unknown> }) => Object.assign(rows.find(row => row.id === where.id)!, data, { version: where.version + 1 }),
+        create: async ({ data }: { data: Record<string, unknown> }) => { const row = { id: "new" + rows.length, version: 1, archived: false, ...data }; rows.push(row); return row; }
       },
-      department: { count: async ({ where }: any) => where.id.in.filter((id: string) => id !== "gone").length },
+      department: { count: async ({ where }: { where: { id: { in: string[] } } }) => where.id.in.filter((id: string) => id !== "gone").length },
       jobPosition: { count: async () => 0 }, userAccount: { count: async () => 0 },
-      auditLog: { create: async ({ data }: any) => audits.push(data) }
+      auditLog: { create: async ({ data }: { data: Record<string, unknown> }) => audits.push(data) }
     };
-    const controller = new OvertimeReasonsController({ $transaction: (run: any) => run(tx) } as never, { contextFields: () => ({}) } as never);
+    const controller = new OvertimeReasonsController({ $transaction: <T>(run: (client: typeof tx) => Promise<T>) => run(tx) } as never, { contextFields: () => ({}) } as never);
     return { controller, audits, rows };
   }
   const saved = () => ({ id: "r", version: 2, archived: false, ...draft, name: "Giao hàng", description: "<p>a</p>" });
