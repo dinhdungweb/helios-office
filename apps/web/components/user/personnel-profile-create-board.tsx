@@ -4,11 +4,12 @@ import {CertificateTypeSelect} from "./certificate-type-select";
 import {EducationLevelSelect} from "./education-level-select";
 import {EmployeeCustomCreateFields} from "./employee-custom-create-fields";
 
-import { useActionState, useEffect, useId, useRef, useState } from "react";
+import { startTransition, useActionState, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { FormCheckbox, FormDatePicker, FormSelect, formatDateInputValue, type FormSelectOption } from "@/components/ui/form-controls";
 import { createEmployeeProfileAction, type EmployeeCreateFormState } from "@/lib/employee-profile-actions";
+import { readEmployeeJob } from "@/lib/employee-profile-job";
 import type { EmployeeCreateData } from "@/lib/employee-profile-api";
 import { CaretDown, CheckCircle, MagnifyingGlass, Paperclip, Plus, UploadSimple, X } from "@/lib/icons";
 import { VN_BANK_OPTIONS } from "@/lib/vn-banks";
@@ -179,13 +180,17 @@ function SelectField({
 }) {
   const fieldLabel = getFieldLabel(label, placeholder);
   const controlLabel = label || placeholder || name;
+  // A catalog refresh can reorder the list or retire the selected item.
+  const [selection, setSelection] = useState(defaultValue);
+  const available = options.some(option => (option.value ?? option.label) === selection);
 
   return (
     <div className={["personnel-create-field", className].filter(Boolean).join(" ")}>
       {fieldLabel ? <span>{fieldLabel}{required ? " *" : ""}</span> : null}
       <FormSelect
         ariaLabel={`Chọn ${controlLabel}`}
-        defaultValue={defaultValue}
+        value={available ? selection : defaultValue ?? ""}
+        onValueChange={setSelection}
         floating
         menuLabel={controlLabel}
         name={name}
@@ -384,6 +389,8 @@ function RelatedObjectsTab() {
 
 function ContractTab({
   departmentOptions,
+  jobError,
+  clearJobError,
   jobTitleOptions,
   managerOptions,
   positionOptions,
@@ -396,6 +403,8 @@ function ContractTab({
   contractTypeOptions: FormSelectOption[];
   canSetSalary: boolean;
   departmentOptions: FormSelectOption[];
+  jobError: string | null;
+  clearJobError: () => void;
   jobTitleOptions: FormSelectOption[];
   managerOptions: FormSelectOption[];
   positionOptions: FormSelectOption[];
@@ -403,15 +412,27 @@ function ContractTab({
   salaryGroups: SalaryGroupDraft[];
   onSalaryGroupsChange: (groups: SalaryGroupDraft[]) => void;
 }) {
+  const manualTitle = !positionOptions.length && !jobTitleOptions.length;
   return (
     <>
+      {jobError && <p className="employee-create-error personnel-create-message" role="alert" tabIndex={-1}>{jobError}</p>}
       <Section title="Thông tin chung">
         <div className="personnel-create-grid personnel-create-grid--contract">
           <TextField label="Mã HĐ" name="contractCode" />
           <SelectField label="Loại hợp đồng" name="contractType" options={contractTypeOptions} />
           <SelectField className="is-wide" label="Phòng ban" name="departmentId" options={departmentOptions} defaultValue={departmentOptions[0]?.value} required />
-          <SelectField className="is-wide" label="Vị trí" name="positionId" options={positionOptions} defaultValue={positionOptions[0]?.value} required />
-          <SelectField className="is-wide" label="Chức danh" name="jobTitleId" options={jobTitleOptions} defaultValue={jobTitleOptions[0]?.value} required />
+          {positionOptions.length > 0 && (
+            <SelectField className="is-wide" label="Vị trí" name="positionId" options={positionOptions} defaultValue={positionOptions[0].value} required={!jobTitleOptions.length} />
+          )}
+          {jobTitleOptions.length > 0 && (
+            <SelectField className="is-wide" label="Chức danh" name="jobTitleId" options={jobTitleOptions} defaultValue={jobTitleOptions[0].value} required={!positionOptions.length} />
+          )}
+          {manualTitle && (
+            <label className="personnel-create-field is-wide">
+              <span>Tên công việc *</span>
+              <input name="title" placeholder="Nhập tên công việc" aria-required="true" aria-invalid={!!jobError && !!departmentOptions.length} onChange={clearJobError} />
+            </label>
+          )}
           <SelectField className="is-wide" label="Cấp bậc" name="contractRankId" options={jobTitleOptions} defaultValue={jobTitleOptions[0]?.value} />
           <TextField className="is-wide" name="skillCoefficient" placeholder="Hệ số tay nghề" />
           <SelectField className="is-wide" name="workplace" options={simpleOptions.workplaces} placeholder="Nơi làm việc" />
@@ -447,6 +468,7 @@ export function PersonnelProfileCreateBoard({ data, salaryComponents = [], contr
   const [state, formAction, isPending] = useActionState(createEmployeeProfileAction, initialState);
   const [salaryGroups, setSalaryGroups] = useState<SalaryGroupDraft[]>(() => [emptySalaryGroup(1, 2)]);
   const [salaryError, setSalaryError] = useState<string | null>(null);
+  const [jobError, setJobError] = useState<string | null>(null);
   const [customFieldsReady,setCustomFieldsReady]=useState(false);
   const salaryPayload = canSetSalary ? salaryGroupsPayload(salaryGroups) : ({ ok: true, groups: [] } as const);
   const salaryErrorRef = useScrollToError(salaryError);
@@ -487,17 +509,35 @@ export function PersonnelProfileCreateBoard({ data, salaryComponents = [], contr
 
       <form
         className="personnel-create-form"
-        action={formAction}
         onSubmit={(event) => {
-          if(!customFieldsReady){event.preventDefault();setActiveTab("resume");return;}
+          // Dispatch manually so React does not reset the draft on a rejected save.
+          event.preventDefault();
+          if (isPending) return;
+          if (!customFieldsReady) { setActiveTab("resume"); return; }
+          const form = event.currentTarget;
+          const fields = new FormData(form);
+          const job = readEmployeeJob(fields);
+          if (!job.ok) {
+            setActiveTab("contract");
+            setJobError(departmentOptions.length ? job.error : "Chưa có phòng ban để chọn. Vui lòng liên hệ quản trị viên để thiết lập phòng ban.");
+            requestAnimationFrame(() => {
+              const input = form.querySelector<HTMLInputElement>('input[name="title"]');
+              const target = departmentOptions.length && input?.getClientRects().length
+                ? input : form.querySelector<HTMLElement>('[role="alert"][tabindex="-1"]');
+              target?.focus();
+              target?.scrollIntoView({ block: "center" });
+            });
+            return;
+          }
+          setJobError(null);
           // The salary block is checked here: its state is not made of form fields.
           if (!salaryPayload.ok) {
-            event.preventDefault();
             setSalaryError(salaryPayload.error);
             setActiveTab("contract");
             return;
           }
           setSalaryError(null);
+          startTransition(() => formAction(fields));
         }}
       >
         <input name="salaryProfilesJson" type="hidden" value={salaryPayload.ok ? JSON.stringify(salaryPayload.groups) : "[]"} />
@@ -712,6 +752,8 @@ export function PersonnelProfileCreateBoard({ data, salaryComponents = [], contr
         <fieldset className="personnel-create-tab-panel" hidden={activeTab !== "contract"}>
           <ContractTab
             departmentOptions={departmentOptions}
+            jobError={jobError}
+            clearJobError={() => setJobError(null)}
             jobTitleOptions={jobTitleOptions}
             managerOptions={managerOptions}
             positionOptions={positionOptions}
@@ -750,7 +792,16 @@ export function PersonnelProfileCreateBoard({ data, salaryComponents = [], contr
             <a href={`/user?customMenu=employee-profile&employeeId=${state.employeeId}`}>Mở hồ sơ</a>
           </p>
         ) : null}
-        {state.error ? <p className="employee-create-error personnel-create-message" ref={stateErrorRef} role="alert">{state.error}</p> : null}
+        {state.error ? (
+          <p className="employee-create-error personnel-create-message" ref={stateErrorRef} role="alert">
+            {state.error}{" "}
+            {state.refreshJobOptions && (
+              <button className="text-button" type="button" onClick={() => { setActiveTab("contract"); router.refresh(); }}>
+                Tải lại danh sách
+              </button>
+            )}
+          </p>
+        ) : null}
         {salaryError ? <p className="employee-create-error personnel-create-message" ref={salaryErrorRef} role="alert">{salaryError}</p> : null}
 
         <footer className="personnel-create-actionbar">

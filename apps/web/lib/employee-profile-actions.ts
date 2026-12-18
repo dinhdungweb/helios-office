@@ -3,11 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
+import { employeeJobError, readEmployeeJob } from "@/lib/employee-profile-job";
 import { RECORD_FIELDS, ROW_FIELD, readRecords, readRows, type Row } from "@/lib/employee-profile-form";
 
 export type EmployeeCreateFormState = {
   ok: boolean;
   error?: string;
+  refreshJobOptions?: boolean;
   employeeId?: string;
   // Set when the profile was created but some attachments could not be uploaded.
   warning?: string;
@@ -142,11 +144,11 @@ function readOptionalString(formData: FormData, key: string) {
   return trimmed.length > 0 && trimmed !== "none" ? trimmed : undefined;
 }
 
-function readRequiredString(formData: FormData, key: string) {
+function readRequiredString(formData: FormData, key: string, label: string) {
   const value = readOptionalString(formData, key);
 
   if (!value) {
-    throw new Error(`Missing ${key}`);
+    throw new Error(`Vui lòng điền ${label}.`);
   }
 
   return value;
@@ -182,6 +184,8 @@ export async function createEmployeeProfileAction(
   formData: FormData
 ): Promise<EmployeeCreateFormState> {
   const createAccount = readBoolean(formData, "createAccount");
+  const assignment = readEmployeeJob(formData);
+  if (!assignment.ok) return assignment;
   let response: Response;
   let headers: Headers;
   let documents: PendingDocument[];
@@ -203,16 +207,14 @@ export async function createEmployeeProfileAction(
       headers.set("Authorization", `Bearer ${accessToken}`);
     }
 
+    const fullName = readRequiredString(formData, "fullName", "họ và tên");
     const payload = {
-      code: readRequiredString(formData, "code"),
-      fullName: readRequiredString(formData, "fullName"),
-      title: readOptionalString(formData, "title"),
-      positionId: readRequiredString(formData, "positionId"),
-      jobTitleId: readRequiredString(formData, "jobTitleId"),
-      departmentId: readRequiredString(formData, "departmentId"),
+      code: readRequiredString(formData, "code", "mã nhân sự"),
+      fullName,
+      ...assignment.job,
       managerId: readOptionalString(formData, "managerId"),
-      startDate: readRequiredString(formData, "startDate"),
-      status: readRequiredString(formData, "status"),
+      startDate: readRequiredString(formData, "startDate", "ngày vào làm"),
+      status: readRequiredString(formData, "status", "trạng thái nhân sự"),
       employeeType: readOptionalString(formData, "employeeType"),
       officialStartDate: readOptionalString(formData, "officialStartDate"),
       avatarUrl: readOptionalString(formData, "avatarUrl"),
@@ -226,25 +228,25 @@ export async function createEmployeeProfileAction(
       isDigitalContract:formData.has("isDigitalContract"),
       profileData: readProfileData(formData, rows),
       customFields,
-      records: readRecords(formData, rows, readRequiredString(formData, "fullName")),
+      records: readRecords(formData, rows, fullName),
       salaryProfiles: readSalaryProfiles(formData),
       contract: readOptionalString(formData, "contractType") && readOptionalString(formData, "contractStartDate")
         ? {
-            type: readRequiredString(formData, "contractType"),
-            startDate: readRequiredString(formData, "contractStartDate"),
+            type: readRequiredString(formData, "contractType", "loại hợp đồng"),
+            startDate: readRequiredString(formData, "contractStartDate", "ngày bắt đầu hợp đồng"),
             endDate: readOptionalString(formData, "contractEndDate")
           }
         : undefined,
       createAccount,
       account: createAccount
         ? {
-            username: readRequiredString(formData, "username"),
+            username: readRequiredString(formData, "username", "tên đăng nhập"),
             initialPassword: readOptionalString(formData, "initialPassword"),
             requirePasswordChange: readBoolean(formData, "requirePasswordChange"),
-            email: readRequiredString(formData, "email"),
+            email: readRequiredString(formData, "email", "email tài khoản"),
             phone: readOptionalString(formData, "phone"),
-            adminRole: readRequiredString(formData, "adminRole"),
-            accountStatus: readRequiredString(formData, "accountStatus"),
+            adminRole: readRequiredString(formData, "adminRole", "vai trò tài khoản"),
+            accountStatus: readRequiredString(formData, "accountStatus", "trạng thái tài khoản"),
             permissionGroupId: readOptionalString(formData, "permissionGroupId"),
             sendInviteEmail: readBoolean(formData, "sendInviteEmail")
           }
@@ -269,6 +271,8 @@ export async function createEmployeeProfileAction(
     const body = (await response.json().catch(() => null)) as { message?: string | string[] } | null;
     // class-validator prefixes nested messages with their path ("records.bankAccounts.0.").
     const message = (Array.isArray(body?.message) ? body.message : body?.message ? [body.message] : []).map((item) => item.replace(/^(?:[A-Za-z]+\.(?:\d+\.)?)+/, "")).join(". ");
+    const jobError = employeeJobError(message);
+    if (jobError) return { ok: false, error: jobError, refreshJobOptions: true };
     return {
       ok: false,
       error: (response.status === 400 || response.status === 409) && message && !/already exists$/.test(message) ? message : friendlyMutationError(response.status)

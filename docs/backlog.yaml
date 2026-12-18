@@ -416,6 +416,7 @@ modules:
         api: ["POST /employees"]
         ui: /apps/personnel-profile-profile/add
         status: done
+        note: "18/12 Đã kiểm tra bốn điểm vào tạo hồ sơ. Chấp nhận riêng vị trí hoặc chức danh và cho nhập tên công việc khi cả hai danh mục trống. Giữ dữ liệu đã nhập khi danh mục thay đổi."
       - id: HR-04
         title: Sửa hồ sơ, đổi phòng ban/vị trí/quản lý/trạng thái
         api: ["PATCH /employees/:id"]

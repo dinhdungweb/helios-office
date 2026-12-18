@@ -1,3 +1,9 @@
+## 18/12/2026 · HR-03 · Tạo hồ sơ khi thiếu danh mục công việc
+
+Chrome HELIOSOFFICIAL với quyền quản trị trên Trial và Helios. Ở thẻ Hợp đồng của Trial, Vị trí và Chức vụ đều không có dấu bắt buộc. Trên Helios QA đã tái hiện `Missing positionId` trước khi sửa. Sau khi sửa, nếu có một danh mục thì lưu được với riêng vị trí hoặc chức danh. Nếu cả hai trống, Helios cho nhập Tên công việc để đáp ứng yêu cầu tên hiển thị của API. Phòng ban vẫn bắt buộc theo phạm vi quyền hiện hành.
+
+Đã thử cả bốn đường dẫn tạo bằng Chrome với PostgreSQL và Keycloak riêng. Mở lại hồ sơ và kiểm tra ID cùng tên công việc trong database. Đã thử không có phòng ban, thiếu tên công việc, tên một ký tự, cả hai danh mục hoạt động và danh mục ngừng sử dụng giữa lúc nhập. Tải lại danh sách giữ mã, họ tên và lựa chọn còn hợp lệ khi thứ tự đổi. Đã chạy 123 bài chính sách giao diện, kiểm tra TypeScript, ESLint và audit nghiêm ngặt.
+
 ## 18/12/2026 · AT-70 · Tìm và chọn công thức chấm công
 
 Đã kiểm tra lại trên Chrome ở Ca → Công thức → Tiền phạt đi muộn. Mở lại danh sách thấy nền xám, chữ cam và viền ô tìm kiếm, không còn vạch cam bên trái lựa chọn.
