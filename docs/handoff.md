@@ -1,3 +1,7 @@
+## 18/12/2026 · AT-71 · Bảng chấm công gần nhất theo tài khoản
+
+Đã kiểm tra trên Chrome Trial và local 3150/4150, xem docs/progress-changelog.md. Phát hành qua main theo CORE-31. Cần cập nhật cả API và web, không cần migration. API chỉ tạo bảng khi chưa có bất kỳ mẫu nào. Giữ nguyên chu kỳ và công thức do khách hàng cấu hình. Tài khoản muốn xem cần có quyền trên mẫu. Quản lý kỳ công tháng vẫn nằm dưới Xem theo. Chưa kiểm thử ghi chốt hoặc tính lại qua worker trong đợt này.
+
 ## 18/12/2026 · CORE-31 / AT-66 · Đồng bộ từ localhost 3150 và 4150
 
 Bản xuất phát 5b75d5b kèm mã HR-24, HR-40 trong helios-office-at38. Đã khôi phục bản sao PostgreSQL trong container cách ly, chạy thử 7 migration từ AT-66 đến HR-24, xác nhận 4 ký hiệu khác nhau và giữ số hồ sơ. AT-66 cập nhật dữ liệu và tạo chỉ mục duy nhất. AU-05 cho phép email trống. Hai thay đổi này cần triển khai có kiểm soát trên VPS. Giữ nguyên quy tắc tự động CORE-31. Chỉ xác nhận đã phát hành khi kiểm tra được revision của web, API, worker và lịch sử Prisma.

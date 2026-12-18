@@ -10,7 +10,7 @@ import { CurrentUser } from "../auth/current-user.decorator";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { RequireAnyPermission, RequirePermissions } from "../auth/permissions.decorator";
 import { ATTENDANCE_READ_PERMISSIONS as READ, ATTENDANCE_SETUP_PERMISSION as MANAGE } from "./automatic-attendance.permissions";
-import { AttendanceTemplatePeoplePreviewDto,AttendanceTemplateDto, AttendanceTemplateStatusDto, AttendanceTemplateQueryDto, AttendanceTemplateReportDto,AttendanceTemplateRecalculateDto,AttendanceTemplatePeriodDto } from "./attendance-template.dto";
+import { AttendanceTemplateNavigationDto, AttendanceTemplatePeoplePreviewDto,AttendanceTemplateDto, AttendanceTemplateStatusDto, AttendanceTemplateQueryDto, AttendanceTemplateReportDto,AttendanceTemplateRecalculateDto,AttendanceTemplatePeriodDto } from "./attendance-template.dto";
 import { AttendanceTemplateService } from "./attendance-template.service";
 import {AttendanceTemplatePeriodService,TEMPLATE_LOCK_PERMISSION} from "./attendance-template-period.service";
 @ApiTags("attendance")
@@ -21,6 +21,11 @@ import {AttendanceTemplatePeriodService,TEMPLATE_LOCK_PERMISSION} from "./attend
 export class AttendanceTemplateController {
   constructor(private readonly service:AttendanceTemplateService,private readonly periods:AttendanceTemplatePeriodService){}
   @Get() list(@CurrentUser() user:AuthenticatedUser,@Query() query:AttendanceTemplateQueryDto){return this.service.list(user,query);}
+  @Get("navigation")
+  @Header("Cache-Control", "private, no-store")
+  navigation(@CurrentUser() user: AuthenticatedUser, @Query() query: AttendanceTemplateNavigationDto) {
+    return this.service.navigation(user, query.month);
+  }
   @Get("options") @RequirePermissions(MANAGE) options(@CurrentUser() user:AuthenticatedUser){return this.service.options(user);}
   @Get("keywords") keywords(){return this.service.keywords();}
   @Post() @RequirePermissions(MANAGE) create(@CurrentUser() user:AuthenticatedUser,@Body() body:AttendanceTemplateDto){return this.service.create(user,body);}

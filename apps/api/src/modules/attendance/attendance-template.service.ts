@@ -1,3 +1,4 @@
+import { COMPANY_ATTENDANCE_TEMPLATE_ID, COMPANY_ATTENDANCE_TEMPLATE_NAME } from "./attendance-template-bootstrap";
 import { mealOrderBy, mealOrganizationScope, matchesMealFilter } from "./meal-sort";
 import { reportOvertimeFormula } from "./attendance-report-overtime";
 import {CalculationFileDto,systemBoard,type CalculationCapture} from "./calculation-data";
@@ -99,9 +100,56 @@ export class AttendanceTemplateService {
  @Optional() @Inject(EmployeeFieldsService) private readonly customFields?:EmployeeFieldsService;
   private readonly logger=new Logger(AttendanceTemplateService.name);
   constructor(private readonly prisma: PrismaService, private readonly scopes: DataScopeService, private readonly audit: AuditService, private readonly calculation: AttendanceCalculationService,private readonly recalc:AttendanceRecalcService,private readonly standards:StandardWorkdayService,private readonly pii:PiiCipherService) {}
+  private async selectionScope(user: AuthenticatedUser) {
+    const [hr, custom, salary, groups] = await Promise.all([
+      canReadTemplateHrFilters(this.scopes, user), canReadEmployeeCustomFields(this.scopes, user),
+      canReadSalaryFieldFilters(this.scopes, user), currentViewerGroups(this.prisma, user)
+    ]);
+    return { hr, where: visibleAttendanceTemplates(user, hr, custom, salary, groups) };
+  }
+
+  // AT-71. A user preference is a hint, never a grant. Resolve it against the
+  // same scope as the list, including templates beyond the first page.
+  async navigation(user: AuthenticatedUser, month: string) {
+    const accountId = user.account!.id;
+    const [scope, preference] = await Promise.all([
+      this.selectionScope(user),
+      this.prisma.userPreference.findUnique({
+        where: { accountId_scope: { accountId, scope: "attendance.timesheet.last-template" } },
+        select: { value: true }
+      })
+    ]);
+    const candidates = await this.prisma.attendanceTemplate.findMany({
+      where: { AND: [scope.where, { active: true }] },
+      select: {
+        id: true, name: true, fromDay: true, toDay: true, endNextMonth: true,
+        effectiveFrom: true, effectiveTo: true, criteriaGroups: !scope.hr
+      },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }]
+    });
+    const items: { id: string; name: string }[] = [];
+    for (const row of candidates) {
+      if (!scope.hr && usesTemplateHrFilters(row.criteriaGroups)) continue;
+      try {
+        attendanceTemplateBounds(month, row);
+      } catch (error) {
+        if (error instanceof BadRequestException) continue;
+        throw error;
+      }
+      items.push({ id: row.id, name: row.name });
+    }
+    const value = preference?.value;
+    const lastId = value && typeof value === "object" && !Array.isArray(value) ? value.templateId : null;
+    const chosen = items.find(item => item.id === lastId)
+      ?? items.find(item => item.id === COMPANY_ATTENDANCE_TEMPLATE_ID)
+      ?? items.find(item => item.name.trim().replace(/\s+/g, " ").normalize("NFC").toLocaleLowerCase("vi") === COMPANY_ATTENDANCE_TEMPLATE_NAME.toLocaleLowerCase("vi"))
+      ?? items[0];
+    return { templateId: chosen?.id ?? null, items };
+  }
+
   async list(user: AuthenticatedUser, query: AttendanceTemplateQueryDto) {
-    const hrAccess=await canReadTemplateHrFilters(this.scopes,user);
-    const base: Prisma.AttendanceTemplateWhereInput = { AND: [visibleAttendanceTemplates(user,hrAccess,await canReadEmployeeCustomFields(this.scopes,user),await canReadSalaryFieldFilters(this.scopes,user),await currentViewerGroups(this.prisma,user)), query.q ? {name:{contains:query.q,mode:"insensitive"}} : {}, query.subjectMode ? {subjectMode:query.subjectMode} : {}, ...(query.filter ? [templateTabWhere(query.filter)] : [])] };
+    const scope = await this.selectionScope(user);
+    const base: Prisma.AttendanceTemplateWhereInput = { AND: [scope.where, query.q ? {name:{contains:query.q,mode:"insensitive"}} : {}, query.subjectMode ? {subjectMode:query.subjectMode} : {}, ...(query.filter ? [templateTabWhere(query.filter)] : [])] };
     const where: Prisma.AttendanceTemplateWhereInput = { AND:[base,query.status && query.status !== "all" ? {active:query.status==="active"} : {}] };
     const {skip,take}=pageArgs(query);
     const [items,total,active,inactive] = await Promise.all([
@@ -109,7 +157,7 @@ export class AttendanceTemplateService {
       this.prisma.attendanceTemplate.count({where:{AND:[base,{active:true}]}}),this.prisma.attendanceTemplate.count({where:{AND:[base,{active:false}]}})
     ]);
     const accounts = await this.prisma.userAccount.findMany({where:{id:{in:[...new Set(items.map(x=>x.createdById))]}},select:{id:true,employee:{select:{fullName:true}}}});
-    return {...paginated(items.map(x=>({...readTemplateCells(x),criteriaGroups:readEmployeeFilterCriteria(x.criteriaGroups,this.pii) as Prisma.JsonValue,creatorName:accounts.find(a=>a.id===x.createdById)?.employee?.fullName ?? "—"})),total,query),counts:{active,inactive,all:active+inactive}};
+    return {...paginated(items.map(x=>({...readTemplateCells(x),criteriaGroups:readEmployeeFilterCriteria(x.criteriaGroups,this.pii) as Prisma.JsonValue,creatorName:x.id===COMPANY_ATTENDANCE_TEMPLATE_ID ? "Hệ thống" : accounts.find(a=>a.id===x.createdById)?.employee?.fullName ?? "—"})),total,query),counts:{active,inactive,all:active+inactive}};
   }
   async options(user: AuthenticatedUser) {
     const scope = await this.scopes.resolve(user,[ATTENDANCE_SETUP_PERMISSION]);
@@ -358,7 +406,7 @@ export class AttendanceTemplateService {
     if(!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month))throw new BadRequestException("Tháng không hợp lệ.");
     const labels:Record<string,string>={"attendance_template.create":"đã tạo mẫu bảng chấm công","attendance_template.update":"đã cập nhật cấu hình mẫu","attendance_template.status":"đã đổi trạng thái mẫu","attendance_template.recalculate":"đã yêu cầu tính lại bảng công","attendance_template.add_people":"đã cập nhật nhân sự mới trong kỳ","attendance_template.lock":"đã chốt bảng công","attendance_template.unlock":"đã mở chốt bảng công","attendance_template.requests_lock":"đã chốt đơn từ của bảng công","attendance_template.requests_unlock":"đã mở chốt đơn từ của bảng công","attendance_template.import":"đã import dữ liệu công trong phạm vi mẫu"};
     const records=await this.prisma.auditLog.findMany({where:{entityType:"AttendanceTemplate",entityId:id,action:{in:Object.keys(labels)},OR:[{action:{in:["attendance_template.create","attendance_template.update","attendance_template.status"]}},{afterValue:{path:["month"],equals:month}}]},orderBy:[{createdAt:"desc"},{id:"desc"}],take:100,select:{id:true,action:true,createdAt:true,employee:{select:{fullName:true}}}});
-    return {items:records.map(record=>({id:record.id,at:record.createdAt.toISOString(),actor:record.employee?.fullName??"Quản trị hệ thống",action:record.action,label:labels[record.action],detail:null,tone:"info" as const}))};
+    return {items:records.map(record=>({id:record.id,at:record.createdAt.toISOString(),actor:id===COMPANY_ATTENDANCE_TEMPLATE_ID && record.action==="attendance_template.create" ? "Hệ thống" : record.employee?.fullName??"Quản trị hệ thống",action:record.action,label:labels[record.action],detail:null,tone:"info" as const}))};
   }
   private async assertConfigurationOpen(id:string,tx:Pick<Prisma.TransactionClient,"attendanceTemplatePeriod">){
     if(await tx.attendanceTemplatePeriod.findFirst({where:{templateId:id,OR:[{lockedAt:{not:null}},{requestsLockedAt:{not:null}}]},select:{month:true}}))throw new ConflictException("Mẫu có kỳ đã chốt công hoặc chốt đơn. Mở chốt trước khi đổi cấu hình.");

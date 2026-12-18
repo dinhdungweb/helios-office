@@ -1165,6 +1165,14 @@ modules:
         status: done
         note: "18/12 Tìm theo tên có hoặc không dấu và mã, ưu tiên đúng mã trong bảng đang chọn. Điền công thức khi chọn đại lượng, giữ mẫu đã lưu. Đối chiếu 175 lựa chọn Trial, sửa 8 gợi ý. Xem docs/test-reports/2026-12-18-at70-formula-picker.md."
         depends: [AT-68]
+      - id: AT-71
+        title: Mở lại bảng công gần nhất theo tài khoản và khởi tạo bảng công toàn công ty từ mẫu thật
+        phase: 9
+        api: ["GET /attendance-templates/navigation", "GET /attendance-templates/:id/report", "PATCH /user-preferences/:scope"]
+        ui: /user/attendance/timesheet
+        status: done
+        note: "18/12 Mở bảng hợp lệ gần nhất theo tài khoản. Nếu thiếu lựa chọn, ưu tiên bảng toàn công ty đang có. API chỉ khởi tạo mẫu và lịch sử hệ thống khi chưa có bảng nào. Quản lý kỳ công tháng giữ luồng xác nhận và chốt theo lịch. Đã đối chiếu Chrome Trial và local, xem docs/progress-changelog.md."
+        depends: [AT-16, AT-26]
       - id: AT-44
         title: Mã chấm công lấy theo mã nhân sự hoặc mã độc lập
         phase: 9

@@ -1,41 +1,41 @@
-import {listAttendanceTemplates} from "@/lib/attendance-template-actions";
 import { TimesheetSearch } from "@/components/attendance/timesheet-controls";
 import styles from "@/components/attendance/timesheet.module.css";
 import { TimesheetBoard } from "@/components/attendance/timesheet-board";
+import { TimesheetReportPage } from "@/components/attendance/timesheet-report-page";
 import { UserFrame } from "@/components/user/user-frame";
 import { resolveAttendanceMonth } from "@/lib/attendance-api";
 import { canEditAttendance, canLockAttendancePeriods, canManageConfirmation } from "@/lib/attendance-module";
 import { getTimesheetData } from "@/lib/timesheet-api";
 
 type TimesheetPageProps = {
-  searchParams?: Promise<{ month?: string; department?: string; q?: string; page?: string; tab?: string }>;
+  searchParams?: Promise<{ month?: string; department?: string; q?: string; page?: string; tab?: string; template?: string; view?: string }>;
 };
 
-// "Công → Bảng chấm công" (AT-16), like 1Office's monthly timesheet; cells open the day for
-// details and manual changes (AT-15).
 export default async function TimesheetPage({ searchParams }: TimesheetPageProps) {
-  const params = searchParams ? await searchParams : undefined;
+  const params = await searchParams;
   const month = resolveAttendanceMonth(params?.month);
-  const page = Math.max(1, Number(params?.page) || 1);
-  const [data, canEdit, canLock, canConfirm, templates] = await Promise.all([
-    getTimesheetData({ month, departmentId: params?.department, q: params?.q, page }),
-    canEditAttendance(),
-    canLockAttendancePeriods(),
-    canManageConfirmation(),
-    listAttendanceTemplates("active","",1)
-  ]);
+  const page = Math.max(1, Math.floor(Number(params?.page) || 1));
+  const q = params?.q ?? "";
+  if (params?.view !== "period" && !params?.department) {
+    return <TimesheetReportPage template={params?.template} month={month} page={page} q={q} detail={params?.tab === "detail"} />;
+  }
 
-  const departmentName = data.source === "api" ? data.departments.find((item) => item.id === params?.department)?.name ?? "toàn công ty" : "";
-  const date = (value: string) => value.split("-").reverse().join("/");
-  return (
-    <UserFrame activeModule="attendance" sidebarItem="timesheet" title={
-      <span className={styles.heading}>Bảng chấm công {departmentName}{data.source === "api" ? ` từ ${date(data.sheet.from)} đến ${date(data.sheet.to)}` : ""}
-        {data.source === "api" ? <small>Tiến trình tính công: {data.sheet.progress ?? 100}%</small> : null}
-      </span>
-    } search={<TimesheetSearch month={month} department={params?.department ?? ""} q={params?.q ?? ""} tab={params?.tab} departments={data.source === "api" ? data.departments : []} />}>
-      <main className={styles.page} aria-label="Bảng chấm công">
-        <TimesheetBoard canConfirm={canConfirm} canEdit={canEdit} canLock={canLock} data={data} departmentId={params?.department ?? ""} key={`${month}-${params?.department ?? ""}-${params?.q ?? ""}`} q={params?.q ?? ""} templates={templates.ok?templates.data.items.map(t=>({id:t.id,name:t.name})):[]} />
-      </main>
-    </UserFrame>
-  );
+  // A calendar month's confirmation and lock are independent of template periods.
+  // Preserve links with the legacy department filter in this view.
+  const departmentId = params?.department ?? "";
+  const [data, canEdit, canLock, canConfirm] = await Promise.all([
+    getTimesheetData({ month, departmentId: departmentId || undefined, q, page }),
+    canEditAttendance(), canLockAttendancePeriods(), canManageConfirmation()
+  ]);
+  const departments = data.source === "api" ? data.departments : [];
+  const department = departments.find(item => item.id === departmentId);
+  return <UserFrame activeModule="attendance" sidebarItem="timesheet"
+    title={<span className={styles.heading}>Kỳ công tháng {month.slice(5)}/{month.slice(0, 4)}{department && ` · ${department.name}`}
+      {data.source === "api" && <small>Tiến trình tính công: {data.sheet.progress ?? 100}%</small>}</span>}
+    search={<TimesheetSearch month={month} department={departmentId} q={q} departments={departments} />}>
+    <main className={styles.page} aria-label="Quản lý kỳ công tháng">
+      <TimesheetBoard canConfirm={canConfirm} canEdit={canEdit} canLock={canLock} data={data}
+        departmentId={departmentId} key={`${month}-${departmentId}-${q}`} q={q} />
+    </main>
+  </UserFrame>;
 }

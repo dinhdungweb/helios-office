@@ -3,8 +3,10 @@ import { NestFactory } from "@nestjs/core";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { AppModule } from "./app.module";
 import { configureApp } from "./app.setup";
+import { PrismaService } from "./common/prisma/prisma.service";
 import { DEFAULT_REDIS_URL } from "./common/queue/queue.constants";
 import { RedisIoAdapter } from "./common/realtime/redis-io.adapter";
+import { ensureCompanyAttendanceTemplate } from "./modules/attendance/attendance-template-bootstrap";
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { bodyParser: false });
@@ -26,6 +28,7 @@ async function bootstrap() {
   const document = SwaggerModule.createDocument(app, swaggerConfig);
   SwaggerModule.setup("docs", app, document);
 
+  await ensureCompanyAttendanceTemplate(app.get(PrismaService));
   await app.listen(port);
 }
 

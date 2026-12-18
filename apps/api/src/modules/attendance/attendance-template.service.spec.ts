@@ -1,3 +1,4 @@
+import { COMPANY_ATTENDANCE_TEMPLATE_ID } from "./attendance-template-bootstrap";
 import {AttendanceTemplateService,readTemplateCells} from "./attendance-template.service";
 import type {AuthenticatedUser} from "../auth/auth.types";
 import type {AttendanceTemplateDto} from "./attendance-template.dto";
@@ -473,4 +474,84 @@ it("refuses to export changed values or new members against a locked snapshot",a
   period.mockResolvedValue({lockedAt:new Date(),employeeIds:["e"],snapshot:report});
   await expect(service.calculationFile(user,request)).resolves.toMatchObject({filename:"[QA]An.xlsx"});
   expect(audit).toHaveBeenCalledTimes(1);
+});
+
+describe("AT-71 timesheet navigation", () => {
+  const company = { ...fixture, id: "company", name: "Bảng công toàn bộ công ty" };
+  const month = "2026-12";
+
+  function navigationSetup(templates: object[], value: unknown) {
+    const { service, prisma } = setup();
+    const findUnique = jest.fn().mockResolvedValue({ value });
+    Object.assign(prisma, { userPreference: { findUnique } });
+    prisma.attendanceTemplate.findMany.mockResolvedValue(templates);
+    return { service, prisma, findUnique };
+  }
+
+  it("remembers a different board per account even beyond the list page size", async () => {
+    const rows = Array.from({ length: 60 }, (_, i) => ({ ...fixture, id: "t" + i }));
+    const { service, prisma, findUnique } = navigationSetup([company, ...rows], null);
+    findUnique.mockImplementation(({ where }) => Promise.resolve({
+      value: { templateId: where.accountId_scope.accountId === "u" ? "t59" : "t1" }
+    }));
+    const result = await service.navigation(user, month);
+    expect(result.templateId).toBe("t59");
+    expect(result.items).toHaveLength(61);
+    expect(result.items[0]).toEqual({ id: "company", name: company.name });
+    expect((await service.navigation({ ...user, account: { ...user.account!, id: "v" } }, month)).templateId).toBe("t1");
+    expect(findUnique).toHaveBeenCalledWith({
+      where: { accountId_scope: { accountId: "u", scope: "attendance.timesheet.last-template" } },
+      select: { value: true }
+    });
+    expect(prisma.attendanceTemplate.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("intersects user and group permissions with active templates and rejects stale IDs", async () => {
+    const { service, prisma } = navigationSetup([fixture, company], { templateId: "revoked" });
+    expect((await service.navigation(user, month)).templateId).toBe(company.id);
+    expect(prisma.attendanceTemplate.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { AND: [{ AND: [
+        { OR: [{ createdById: "u" }, { viewerIds: { has: "e" } }] },
+        { hrFilters: false }, { customFilters: false }, { accessRestrictions: { none: { kind: "salary" } } }
+      ] }, { active: true }] }
+    }));
+  });
+
+  it("honours cross-month cycles, skips expired and future boards, and never returns restricted HR criteria", async () => {
+    const { service } = navigationSetup([
+      { ...fixture, id: "expired", effectiveTo: new Date("2026-11-30") },
+      { ...fixture, id: "restricted", criteriaGroups: [{ conditions: [{ field: "hrAgeYears" }] }] },
+      { ...fixture, id: "future", effectiveFrom: new Date("2027-01-01") },
+      { ...fixture, id: "cross", fromDay: 26, toDay: 25, endNextMonth: true, effectiveFrom: new Date("2027-01-02") }
+    ], { templateId: "expired" });
+    expect(await service.navigation(user, month)).toEqual({ templateId: "cross", items: [{ id: "cross", name: "QA" }] });
+  });
+
+  it("keeps the system template after a rename and uses a configured company board on existing installations", async () => {
+    const renamed = { ...fixture, id: COMPANY_ATTENDANCE_TEMPLATE_ID, name: "Đã đổi" };
+    const first = navigationSetup([fixture, company, renamed], { templateId: 42 });
+    expect((await first.service.navigation(user, month)).templateId).toBe(renamed.id);
+    const legacy = navigationSetup([fixture, { ...company, name: "  BẢNG  CÔNG toàn bộ công ty ".normalize("NFD") }], null);
+    expect((await legacy.service.navigation(user, month)).templateId).toBe(company.id);
+  });
+
+  it("attributes only the bootstrap action to the system, leaving later edits with their own author", async () => {
+    const seeded = { ...company, id: COMPANY_ATTENDANCE_TEMPLATE_ID, createdById: "system" };
+    const { service, prisma } = navigationSetup([seeded], null);
+    prisma.attendanceTemplate.findFirst.mockResolvedValue(seeded);
+    const audit = (prisma as unknown as { auditLog: { findMany: jest.Mock } }).auditLog.findMany;
+    audit.mockResolvedValue([
+      { id: "edit", action: "attendance_template.update", createdAt: new Date(), employee: { fullName: "QA" } },
+      { id: "create", action: "attendance_template.create", createdAt: new Date(), employee: null }
+    ]);
+    const listed = await service.list(user, { status: "active" });
+    expect(listed.items[0].creatorName).toBe("Hệ thống");
+    const history = await service.history(user, seeded.id, month);
+    expect(history.items.map(item => item.actor)).toEqual(["QA", "Hệ thống"]);
+  });
+
+  it("does not synthesize a board when none is visible", async () => {
+    const { service } = navigationSetup([], { templateId: "inaccessible" });
+    expect(await service.navigation(user, month)).toEqual({ templateId: null, items: [] });
+  });
 });

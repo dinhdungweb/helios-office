@@ -11,6 +11,10 @@ export class AttendanceTemplateQueryDto extends ListQueryDto {
   @IsOptional() @IsIn(["active","inactive","all"]) status?: "active"|"inactive"|"all";
   @IsOptional() @IsIn(["list","criteria"]) subjectMode?: "list"|"criteria";
 }
+export class AttendanceTemplateNavigationDto {
+  @Matches(/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/) month!: string;
+}
+
 export class AttendanceTemplateReportDto extends ListQueryDto {
   @IsOptional() @IsIn(["1"]) shared?: "1";
   @IsOptional() @IsString() @MaxLength(150) departmentId?: string;
