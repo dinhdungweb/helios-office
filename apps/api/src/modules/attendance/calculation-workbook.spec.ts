@@ -226,6 +226,9 @@ it("writes the 1Office trip, department and minute formulas only where they give
   expect(read("SHIFTS", "Số phút đã làm việc thực tế trong ngày", 2)).toEqual({ formula: "SHIFTS!WORKMINUTE", result: 450 });
   const month = book.getWorksheet("MONTH")!.getColumn(2).values;
   expect(month).toContainEqual({ formula: "MONTH!DEPART_DEEP0", result: "Công ty" });
+  expect(month).toContainEqual({
+    formula: 'IF(ISBLANK(MONTH!DEPART_DEEP1),"",MONTH!DEPART_DEEP1)',
+  });
 });
 it("transliterates names without allowing path or header controls", () => {
   expect(calculationFilename("QA_001", "Đỗ Ánh")).toBe("[QA_001]Do-Anh.xlsx");

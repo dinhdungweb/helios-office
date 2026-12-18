@@ -277,9 +277,17 @@ export function calculationWorkbook(
         const compared = matched.get(id);
         if (compared) {
           const value = Object.hasOwn(raw, key) ? raw[key] : trace.read(sheet, i, key);
-          cell.value = givesValue(compared, raw, trace.tables[sheet][i].source, value, column)
-            ? { formula: formula(sheet, key, r + 2, parts!), result: value! }
-            : value;
+          if (!givesValue(compared, raw, trace.tables[sheet][i].source, value, column)) {
+            cell.value = value;
+            return;
+          }
+          const reference = formula(sheet, key, r + 2, parts!);
+          // A direct link to an empty department cell recalculates as numeric zero in Calc.
+          const emptyLevel = month && value === "" && /^DEPARTMENT_DEEP[0-6]$/.test(key);
+          cell.value = {
+            formula: emptyLevel ? `IF(ISBLANK(${reference}),"",${reference})` : reference,
+            result: value!,
+          };
           return;
         }
         const trip = sheet === "DATES" && trips.has(key);
