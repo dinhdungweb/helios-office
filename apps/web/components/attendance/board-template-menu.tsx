@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { companyViewLabel } from "@/lib/attendance-template-menu";
 import { loadBoardOptions } from "@/lib/board-template-options";
 import { useAttendanceToolsMenu } from "./attendance-tools-menu";
 import css from "./board-template-menu.module.css";
@@ -72,7 +73,7 @@ export function BoardTemplateMenu({
     <details className={className} ref={ref} onToggle={event => setOpen(event.currentTarget.open)}>
       <summary className={summaryClassName} title={choices.find(item => item.id === selected)?.name}>{icon} Xem theo</summary>
       <div className={css.options} ref={panel}>
-        <button type="button" aria-current={!selected ? "true" : undefined} onClick={() => select("")}>Bảng công toàn bộ công ty</button>
+        <button type="button" aria-current={!selected ? "true" : undefined} onClick={() => select("")}>{companyViewLabel(choices)}</button>
         {choices.map(item => <button key={item.id} type="button" aria-current={selected === item.id ? "true" : undefined}
           onClick={() => select(item.id)}>{item.name}</button>)}
         {!ready && (failure
