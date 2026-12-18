@@ -27,6 +27,9 @@ export type ImportJobView = {
   errorCount: number;
   errors: ImportIssue[];
   preview: Array<{ row: number; data: Record<string, unknown> }>;
+  // Rows staged in the whole report and the 50-row page served (page given).
+  previewTotal?: number;
+  previewPage?: number | null;
   result: Record<string, number> | null;
   error: string | null;
 };
@@ -121,8 +124,12 @@ export async function startImportAction(type: string, formData: FormData, option
   return call<ImportJobView>("POST", "/imports", { type, fileId: presign.data.file.id, ...(options ? { options } : {}) }, "Không bắt đầu được việc kiểm tra file.");
 }
 
-export async function getImportAction(id: string) {
-  return call<ImportJobView>("GET", `/imports/${encodeURIComponent(id)}`, undefined, "Không đọc được trạng thái import.");
+export async function getImportAction(id: string, page?: number) {
+  return call<ImportJobView>("GET", `/imports/${encodeURIComponent(id)}${page ? `?page=${page}` : ""}`, undefined, "Không đọc được trạng thái import.");
+}
+
+export async function cancelImportAction(id: string) {
+  return call<ImportJobView>("POST", `/imports/${encodeURIComponent(id)}/cancel`, {}, "Không hủy được import.");
 }
 
 export async function commitImportAction(id: string, skipInvalid: boolean) {

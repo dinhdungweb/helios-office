@@ -15,3 +15,4 @@
 .field input[type=search]{border:0;text-align:left;height:36px;padding:6px 8px}
 .guide{display:none;position:absolute;left:0;bottom:calc(100% + 4px);width:min(320px,calc(100vw - 112px));background:var(--color-text-primary);color:var(--color-surface-muted);padding:8px 12px;line-height:18px;border-radius:var(--radius-xs);overflow-wrap:anywhere}
 .guide[data-show=true],.hint:hover+.guide,.hint:focus-visible+.guide{display:block}
+.resultBar .link{color:var(--color-text-secondary);font-size:12px}.resultBar .link:disabled{cursor:default;opacity:.6}.pager{display:flex;align-items:center;gap:12px;min-height:40px;padding:0 16px;font-size:12px;color:var(--color-text-secondary);border-left:16px solid var(--color-app-background);border-right:16px solid var(--color-app-background)}

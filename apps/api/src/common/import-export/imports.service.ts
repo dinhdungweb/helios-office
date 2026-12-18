@@ -15,6 +15,8 @@ import { readMappedSheet, readSheet, validateMapping, writeSheet } from "./sprea
 
 export const MAX_IMPORT_ROWS = 5_000;
 const PREVIEW_ROWS = 20;
+// Trial import-detail lists 50 rows a page ("Hiển thị 1 - 50 / 50 bản ghi").
+export const PREVIEW_PAGE_SIZE = 50;
 const ERRORS_SHOWN = 500;
 
 export type ImportJobData = { jobId: string };
@@ -80,8 +82,22 @@ export class ImportsService {
     return this.view(job);
   }
 
-  async get(user: AuthenticatedUser, id: string) {
-    return this.view(await this.findOwn(user, id));
+  async get(user: AuthenticatedUser, id: string, page?: number) {
+    if (page !== undefined && (!Number.isInteger(page) || page < 1 || page > 1_000)) throw new BadRequestException("Trang không hợp lệ.");
+    return this.view(await this.findOwn(user, id), page);
+  }
+
+  // HR-35: leaving the review page abandons the job. Staged rows (sealed
+  // personal data for profile imports) are erased and it can no longer commit.
+  async cancel(user: AuthenticatedUser, id: string) {
+    const job = await this.findOwn(user, id);
+    this.registry.assertAllowed(user, this.registry.importHandler(job.type));
+    await this.prisma.$transaction(async tx => {
+      const cancelled = await tx.importJob.updateMany({ where: { id: job.id, status: { in: ["validated", "invalid"] } }, data: { status: "failed", error: "Đã hủy import.", rows: asJson([]) } });
+      if (cancelled.count === 0) throw new ConflictException(`The import is ${job.status} and cannot be cancelled`);
+      await tx.auditLog.create({ data: { actorAccountId: job.createdById, action: "import.cancel", entityType: "ImportJob", entityId: job.id, afterValue: asJson({ type: job.type, from: job.status }) } });
+    });
+    return this.view({ ...job, status: "failed", error: "Đã hủy import.", rows: [] });
   }
 
   async commit(user: AuthenticatedUser, id: string, skipInvalid: boolean) {
@@ -222,13 +238,14 @@ export class ImportsService {
     return job;
   }
 
-  private async view(job: ImportJob) {
+  private async view(job: ImportJob, page?: number) {
     const errors = (job.errors as RowIssue[] | null) ?? [];
     const rows = (job.rows as Array<{ row: number; data: unknown }> | null) ?? [];
     const handler = this.registry.importHandler(job.type);
     // Domain hooks can authorize every sealed row and compute whole-file
     // conflict counts before the response is limited to twenty preview rows.
-    const preview = handler.previewRows ? (await handler.previewRows(rows, this.context(job))).slice(0, PREVIEW_ROWS) : rows.slice(0, PREVIEW_ROWS);
+    const [first, last] = page ? [(page - 1) * PREVIEW_PAGE_SIZE, page * PREVIEW_PAGE_SIZE] : [0, PREVIEW_ROWS];
+    const preview = handler.previewRows ? (await handler.previewRows(rows, this.context(job))).slice(first, last) : rows.slice(first, last);
     return {
       id: job.id,
       type: job.type,
@@ -239,6 +256,8 @@ export class ImportsService {
       errorCount: errors.length,
       errors: errors.slice(0, ERRORS_SHOWN),
       preview,
+      previewTotal: rows.length,
+      previewPage: page ?? null,
       result: job.result,
       error: job.error,
       createdAt: job.createdAt,

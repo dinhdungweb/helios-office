@@ -12,6 +12,7 @@ import { PrismaService } from "../../common/prisma/prisma.service";
 import { EmployeeFieldsService, type EmployeeFieldView } from "../employee-fields/employee-fields.service";
 import type { EmployeeCustomValuesDto } from "../employee-fields/employee-fields.dto";
 import { normalizeEmployeeFieldValue } from "../employee-fields/employee-field-values";
+import { displayCustomValue, employeeFieldImportable, importCustomCell, referenceTypesOf, type ImportReferences } from "./employee-import-custom-cells";
 import { SENSITIVE_MANAGE_PERMISSIONS } from "../employee-records/employee-records.service";
 import { EMPLOYEE_MANAGE_KEYS } from "./employee-permissions";
 import { companyDay } from "../approvals/engine/company-day";
@@ -24,8 +25,8 @@ const baseFields: MappingField[] = [
   { key: "position", label: "Vị trí" }, { key: "startDate", label: "Ngày vào" },
   { key: "attendanceCode", label: "Mã chấm công" }
 ];
-const scalarTypes = new Set(["char", "text", "editor", "integer", "real", "money", "date", "time", "monthyear", "month"]);
-const importable = (field: EmployeeFieldView) => field.active && !field.multiple && scalarTypes.has(field.type);
+// HR-35: every type Trial exports is importable except file links (see employee-import-custom-cells).
+const importable = (field: EmployeeFieldView) => field.active && employeeFieldImportable(field);
 const aad = (context: TransferContext, row: number) => ({ table: "ImportJob", column: `${context.jobId}/${context.accountId}/${row}/employee_mapped` });
 type SealedRow = { sealed: string };
 type Payload = {
@@ -78,6 +79,8 @@ export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, On
     const definitions = (await this.fields.list(access.user)).items.filter(field => field.active);
     this.checkDefinitions(context, definitions);
     const catalogs = await this.catalogs(this.prisma);
+    const mappedFields = new Set((context.options!.mapping as MappingOptions["mapping"]).map(pair => pair.field));
+    const references = await this.fields.importReferences(access.user, referenceTypesOf(definitions.filter(field => mappedFields.has(`custom:${field.id}`)))) as ImportReferences;
     const codes = rows.map(row => textCell(row.values.code ?? null) ?? "");
     const existing = await this.prisma.employee.findMany({ where: { code: { in: codes, mode: "insensitive" } }, select: this.profileSelect() });
     const byCode = new Map(existing.map(profile => [profile.code.toLowerCase(), profile]));
@@ -109,7 +112,7 @@ export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, On
           const old = oldValues.find(value => value.fieldId === field.id);
           const cell = row.values[`custom:${field.id}`];
           // Trial 3986: a mapped blank cell keeps QA-A, rather than clearing it.
-          const value = cell == null ? old?.value ?? field.defaultValue ?? null : this.customCell(field, cell);
+          const value = cell == null ? old?.value ?? field.defaultValue ?? null : this.customCell(field, cell, references);
           return { fieldId: field.id, fieldVersion: field.version, version: old?.version ?? 0, value: normalizeEmployeeFieldValue(field, value) };
         }) };
         await this.fields.prepareCreation(access.user, department.id, { values: custom.values.map(value => ({ ...value, version: 0 })) });
@@ -141,15 +144,21 @@ export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, On
     const access = await this.access(context);
     // Recheck view rights on every poll and after permission revocation. No
     // ciphertext, unmapped custom values or other employees are returned.
-    await this.fields.list(access.user);
+    const definitions = (await this.fields.list(access.user)).items.filter(field => field.active);
     const payloads = rows.map(row => ({ row: row.row, payload: this.open(row, context) }));
+    const shown = definitions.filter(field => payloads.some(({ payload }) => Object.hasOwn(payload.preview, `custom:${field.id}`)));
+    const references = await this.fields.importReferences(access.user, referenceTypesOf(shown)) as ImportReferences;
+    const display = (values: Record<string, unknown>) => Object.fromEntries(Object.entries(values).map(([key, value]) => {
+      const field = key.startsWith("custom:") ? shown.find(item => `custom:${item.id}` === key) : undefined;
+      return [key, field ? displayCustomValue(field, value, references) : value];
+    }));
     const ids = payloads.flatMap(({ payload }) => payload.employeeId ? [payload.employeeId] : []);
     const current = ids.length ? await this.prisma.employee.findMany({ where: { id: { in: ids } }, select: { id: true, departmentId: true } }) : [];
     const summary = { rows: payloads.filter(({ payload }) => payload.changed.length).length, fields: payloads.reduce((sum, { payload }) => sum + payload.changed.length, 0) };
-    return payloads.map(({ row, payload }, index) => {
+    return payloads.map(({ row, payload }) => {
       this.assertScope(context, access.scope, payload.profile.departmentId);
       if (payload.employeeId) { const person = current.find(person => person.id === payload.employeeId); if (!person) throw new ForbiddenException("Hồ sơ không còn khả dụng."); this.assertScope(context, access.scope, person.departmentId); }
-      return { row, data: { ...payload.preview, _before: payload.before, _changed: payload.changed, _action: payload.employeeId ? "updated" : "created", ...(index === 0 ? { _summary: summary, _mode: context.options?.mode, _performer: access.user.account!.displayName } : {}) } };
+      return { row, data: { ...display(payload.preview), _before: display(payload.before), _changed: payload.changed, _action: payload.employeeId ? "updated" : "created", _summary: summary, _mode: context.options?.mode, _performer: access.user.account!.displayName } };
     });
   }
 
@@ -212,10 +221,9 @@ export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, On
     if (!expected || expected.length !== fields.length || fields.some(field => !expected.some(item => item.id === field.id && item.version === field.version))) throw new ConflictException("Cấu hình trường đã thay đổi. Kiểm tra lại file.");
   }
   private open(row: { row: number; data: SealedRow }, context: TransferContext): Payload { return JSON.parse(this.pii.decrypt(row.data.sealed, aad(context, row.row))) as Payload; }
-  private customCell(field: EmployeeFieldView, value: CellValue) {
+  private customCell(field: EmployeeFieldView, value: CellValue, references: ImportReferences) {
     if (!importable(field)) throw new BadRequestException("Trường không hỗ trợ import bằng một ô dữ liệu.");
-    if (field.type === "date") { const parsed = dateCell(value); if (!(parsed instanceof Date)) throw new BadRequestException(`${field.name}: ngày không hợp lệ.`); return parsed.toISOString().slice(0, 10); }
-    return value instanceof Date ? value.toISOString() : value;
+    return importCustomCell(field, value, references);
   }
   private async catalogs(db: Prisma.TransactionClient) {
     const select = { id: true, code: true, name: true, status: true };

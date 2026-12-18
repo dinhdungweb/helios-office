@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Res } from "@nestjs/common";
+import { Body, Controller, Get, Param, Post, Query, Res } from "@nestjs/common";
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import type { Response } from "express";
 import type { AuthenticatedUser } from "../../modules/auth/auth.types";
@@ -42,8 +42,14 @@ export class ImportsController {
 
   @Get(":id")
   @ApiOkResponse({ description: "Status, row errors and a preview of the valid rows." })
-  get(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
-    return this.imports.get(user, id);
+  get(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Query("page") page?: string) {
+    return this.imports.get(user, id, page === undefined ? undefined : Number(page));
+  }
+
+  @Post(":id/cancel")
+  @ApiOkResponse({ description: "Abandons a validated or invalid import and erases its staged rows." })
+  cancel(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
+    return this.imports.cancel(user, id);
   }
 
   @Post(":id/commit")

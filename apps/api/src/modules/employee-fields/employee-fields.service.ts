@@ -297,6 +297,24 @@ export class EmployeeFieldsService {
    if(count!==ids.length)throw new BadRequestException("Đối tượng liên kết không tồn tại hoặc không được phép sử dụng.");
   }
  }
+ // HR-35 import: name lookups use the same directory+sensitive scope as
+ // validateReferences, so a tie or a match never reveals out-of-scope records.
+ async importReferences(user:AuthenticatedUser,types:Set<string>){
+  const out:Record<string,{id:string;keys:string[]}[]>={};
+  if(!types.size)return out;
+  const [directory,sensitive]=await Promise.all([this.scopes.resolve(user,EMPLOYEE_DIRECTORY_KEYS),this.scopes.resolve(user,SENSITIVE_VIEW_PERMISSIONS)]);
+  const company=directory.level==="company"&&sensitive.level==="company";
+  const employeeWhere:Prisma.EmployeeWhereInput={AND:[this.scopes.employeeWhere(directory),this.scopes.employeeWhere(sensitive)]};
+  const keys=(...values:Array<string|null|undefined>)=>values.filter((value):value is string=>!!value?.trim());
+  if(types.has("user"))out.user=(await this.prisma.userAccount.findMany({where:company?{}:{employee:{is:employeeWhere}},select:{id:true,displayName:true,email:true,employee:{select:{code:true}}}})).map(row=>({id:row.id,keys:keys(row.displayName,row.email,row.employee?.code)}));
+  if(types.has("employee"))out.employee=(await this.prisma.employee.findMany({where:employeeWhere,select:{id:true,fullName:true,code:true}})).map(row=>({id:row.id,keys:keys(row.fullName,row.code)}));
+  if(types.has("department")){
+   const allowed=company?null:(await this.prisma.employee.findMany({where:employeeWhere,select:{departmentId:true},distinct:["departmentId"]})).map(row=>row.departmentId);
+   out.department=(await this.prisma.department.findMany({where:allowed?{id:{in:allowed}}:{},select:{id:true,name:true,code:true}})).map(row=>({id:row.id,keys:keys(row.name,row.code)}));
+  }
+  if(types.has("contract"))out.contract=(await this.prisma.contract.findMany({where:{employee:employeeWhere},select:{id:true,code:true}})).map(row=>({id:row.id,keys:keys(row.code)}));
+  return out;
+ }
  private writeAudit(tx:Prisma.TransactionClient,user:AuthenticatedUser,action:string,entityId:string,afterValue:Prisma.InputJsonObject){
   return tx.auditLog.create({data:{...this.audit.contextFields(),actorId:user.account?.employeeId??undefined,action,entityType:action.startsWith("employee_field.")?"EmployeeField":"Employee",entityId,afterValue}});
  }

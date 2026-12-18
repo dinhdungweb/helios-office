@@ -19,7 +19,7 @@ describe("HR-35 mapped employee import", () => {
     department: { create: jest.fn(), findMany: jest.fn().mockResolvedValue([{ id: "qa-dept", code: "QA", name: "QA department", status: "active" }]) }, jobPosition: { create: jest.fn(), findMany: jest.fn().mockResolvedValue([]) }, jobTitle: { create: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
     $queryRaw: jest.fn(), $transaction: jest.fn()
   };
-  const fields = { list: jest.fn(), values: jest.fn(), prepareCreation: jest.fn(), applyImportedValues: jest.fn(), decode: jest.fn(value => value) };
+  const fields = { list: jest.fn(), values: jest.fn(), prepareCreation: jest.fn(), applyImportedValues: jest.fn(), importReferences: jest.fn(), decode: jest.fn(value => value) };
   const pii = new PiiCipherService(new ConfigService({ NODE_ENV: "test" })); pii.onModuleInit();
   const scopes = new DataScopeService(db as unknown as PrismaService);
   const grant = jest.spyOn(scopes, "grantsFor");
@@ -39,6 +39,23 @@ describe("HR-35 mapped employee import", () => {
     fields.list.mockResolvedValue({ items: [definition, stringField], canWriteValues: true });
     fields.values.mockResolvedValue({ values: [{ fieldId: definition.id, fieldVersion: 1, version: 1, value: "QA private old" }, { fieldId: stringField.id, fieldVersion: 1, version: 1, value: "QA-A" }] });
     db.$transaction.mockImplementation(callback => callback(db));
+    fields.importReferences.mockResolvedValue({});
+  });
+  it("imports Trial-format users and table cells and looks up only the mapped link types", async () => {
+    const people = { ...definition, id: "0b9b7a9e-6c43-4d55-9d4c-0f6fd0c4e0a1", name: "QA quản lý", type: "users" };
+    const table = { ...definition, id: "5c1d0f7e-2a4b-4c6d-8e9f-1a2b3c4d5e6f", name: "QA sức khỏe", type: "tableplus", children: [{ ...definition, id: "6d2e1f8a-3b5c-4d7e-9fa0-2b3c4d5e6f70", name: "Ngày khám", type: "date" }] };
+    const peopleKey = `custom:${people.id}`, tableKey = `custom:${table.id}`;
+    fields.list.mockResolvedValue({ items: [definition, stringField, people, table], canWriteValues: true });
+    fields.importReferences.mockResolvedValue({ user: [{ id: "acc-a", keys: ["QA Người A"] }, { id: "acc-b", keys: ["QA Người B"] }] });
+    const withLinks: TransferContext = { ...context, options: { ...context.options, fieldVersions: [definition, stringField, people, table].map(item => ({ id: item.id, version: 1 })), mapping: [...(context.options!.mapping as Array<{ field: string; column: string }>), { field: peopleKey, column: "I" }, { field: tableKey, column: "J" }] } };
+    const [validated] = await handler.validate([row({ [peopleKey]: "QA Người A, QA Người B", [tableKey]: '[{"Ngày khám":"14/09/2026"}]' })], withLinks);
+    expect(validated.errors).toBeUndefined();
+    expect(fields.importReferences).toHaveBeenCalledWith(expect.anything(), new Set(["user"]));
+    const [preview] = await handler.previewRows([{ row: 2, data: validated.data! }], withLinks);
+    expect(preview.data).toMatchObject({ [peopleKey]: "QA Người A, QA Người B", [tableKey]: '[{"Ngày khám":"2026-09-14"}]' });
+    expect(JSON.stringify(preview.data)).not.toContain("acc-a");
+    const [unknown] = await handler.validate([row({ [peopleKey]: "QA Người C" })], withLinks);
+    expect(unknown.errors?.[0].message).toContain('không tìm thấy "QA Người C"');
   });
   it("seals every staged value and exposes only mapped cells through the authorized preview", async () => {
     const [validated] = await handler.validate([row()], context);

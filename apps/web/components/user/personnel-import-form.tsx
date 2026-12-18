@@ -7,11 +7,13 @@ import { useRouter } from "next/navigation";
 import { FormSelect } from "@/components/ui/form-controls";
 import { Button, ModalDialog } from "@/components/ui/primitives";
 import { Check, Plus, UploadSimple, X } from "@/lib/icons";
-import { commitImportAction, downloadImportTemplateAction, getImportAction, startImportAction, type ImportJobView, type MappingField } from "@/lib/import-export-actions";
+import { ListPagination } from "@/components/ui/list-pagination";
+import { cancelImportAction, commitImportAction, downloadImportTemplateAction, getImportAction, startImportAction, type ImportJobView, type MappingField } from "@/lib/import-export-actions";
 import css from "./personnel-import.module.css";
 
 export type PersonnelImportOptions = { type: string; fields: MappingField[]; canAutoCreate: boolean };
 const directory = "/apps/personnel-profile-profile";
+const PAGE_SIZE = 50;
 const defaultFields = ["code", "fullName", "department", "jobTitle", "position", "startDate"];
 const columns = Array.from({ length: 120 }, (_, i) => { let n = i + 1, label = ""; while (n) { label = String.fromCharCode(65 + (n - 1) % 26) + label; n = Math.floor((n - 1) / 26); } return { value: label, label }; });
 const cellText = (value: unknown): string => value == null || value === "" ? "--" : Array.isArray(value) ? value.map(cellText).join(", ") : String(value);
@@ -28,8 +30,9 @@ export function PersonnelImportForm({ options, initialJob }: { options: Personne
   const [fromRow, setFromRow] = useState("2"), [toRow, setToRow] = useState("51");
   const [fileName, setFileName] = useState(""), [error, setError] = useState("");
   const [busy, setBusy] = useState(false), [job, setJob] = useState<ImportJobView | null>(null), [confirm, setConfirm] = useState(false);
+  const page = useRef(1);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
-  useEffect(() => { if (!initialJob) { if (activeJob.current) { activeJob.current = null; setJob(null); setBusy(false); } return; } if (activeJob.current === initialJob) return; activeJob.current = initialJob; let cancelled = false; void (async () => { for (let attempt = 0; attempt < 120 && !cancelled; attempt++) { const result = await getImportAction(initialJob); if (cancelled || activeJob.current !== initialJob) return; if (!result.ok) { setError(result.error); return; } setJob(result.data); if (!["validating", "committing"].includes(result.data.status)) return; await new Promise(resolve => setTimeout(resolve, 1000)); } })(); return () => { cancelled = true; }; }, [initialJob]);
+  useEffect(() => { if (!initialJob) { if (activeJob.current) { activeJob.current = null; setJob(null); setBusy(false); } return; } if (activeJob.current === initialJob) return; activeJob.current = initialJob; let cancelled = false; void (async () => { for (let attempt = 0; attempt < 120 && !cancelled; attempt++) { page.current = 1; const result = await getImportAction(initialJob, 1); if (cancelled || activeJob.current !== initialJob) return; if (!result.ok) { setError(result.error); return; } setJob(result.data); if (!["validating", "committing"].includes(result.data.status)) return; await new Promise(resolve => setTimeout(resolve, 1000)); } })(); return () => { cancelled = true; }; }, [initialJob]);
   useEffect(() => { if (!confirm) return; const dialog = confirmDialog.current, trigger = confirmationTrigger.current; dialog?.showModal(); dialog?.querySelector<HTMLButtonElement>("button[data-import-cancel]")?.focus(); return () => { dialog?.close(); if (trigger?.isConnected) trigger.focus(); }; }, [confirm]);
   const changedCount = (value: ImportJobView) => Number((value.preview[0]?.data._summary as { fields?: number } | undefined)?.fields ?? 0);
   const changedRows = (value: ImportJobView) => Number((value.preview[0]?.data._summary as { rows?: number } | undefined)?.rows ?? 0);
@@ -37,7 +40,7 @@ export function PersonnelImportForm({ options, initialJob }: { options: Personne
   async function poll(id: string, pending: string[]) {
     for (let attempt = 0; attempt < 120 && alive.current; attempt++) {
       await new Promise(resolve => setTimeout(resolve, 1000));
-      const result = await getImportAction(id);
+      const result = await getImportAction(id, page.current);
       if (!alive.current || activeJob.current !== id) return null;
       if (!result.ok) throw new Error(result.error);
       setJob(result.data);
@@ -73,6 +76,26 @@ export function PersonnelImportForm({ options, initialJob }: { options: Personne
     try { await write(job); } catch (reason) { if (alive.current) setError(reason instanceof Error ? reason.message : "Không ghi được hồ sơ."); }
     finally { if (alive.current && activeJob.current === job.id) setBusy(false); }
   }
+  async function turnPage(next: number) {
+    if (!job || busy) return;
+    setBusy(true); setError("");
+    const result = await getImportAction(job.id, next);
+    if (alive.current && activeJob.current === job.id) {
+      if (result.ok) { page.current = next; setJob(result.data); } else setError(result.error);
+      setBusy(false);
+    }
+  }
+  // Trial HỦY leaves the report; a reviewed job that was never written is
+  // cancelled on the server so its staged rows are erased and cannot commit.
+  async function leave() {
+    if (job && (job.status === "validated" || job.status === "invalid")) {
+      setBusy(true);
+      const result = await cancelImportAction(job.id);
+      if (!alive.current) return;
+      if (!result.ok) { setError(result.error); setBusy(false); return; }
+    }
+    activeJob.current = null; router.push(directory);
+  }
   async function download() {
     setError("");
     const result = await downloadImportTemplateAction(options.type);
@@ -86,19 +109,22 @@ export function PersonnelImportForm({ options, initialJob }: { options: Personne
   const waiting = job?.status === "validated" && !busy;
   const showChanges = job?.preview[0]?.data._mode === "warning";
   const report = job as (ImportJobView & { createdAt?: string; committedAt?: string }) | null;
+  const total = job?.previewTotal ?? job?.preview.length ?? 0, current = job?.previewPage ?? 1;
+  const offset = (current - 1) * PAGE_SIZE, pageCount = Math.ceil(total / PAGE_SIZE);
   const dateTime = (value?: string) => value ? new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "medium", timeZone: "Asia/Ho_Chi_Minh" }).format(new Date(value)) : "--";
   return <section className={css.page} aria-label="Import hồ sơ nhân sự">
-    <header className={css.resultBar}><h2>{job ? "Chi tiết import Hồ sơ nhân sự" : "Import hồ sơ nhân sự"}</h2><div>{waiting && <Button variant="text" icon={<Check size={16} />} onClick={event => { confirmationTrigger.current = event.currentTarget; setConfirm(true); }}>Xác nhận ghi đè</Button>}{job && <><Link href={`${directory}/import`} onClick={() => { activeJob.current = null; setJob(null); setBusy(false); setError(""); }}>Import</Link><Link href={directory}>Hủy</Link></>}</div></header>
+    <header className={css.resultBar}><h2>{job ? "Chi tiết import Hồ sơ nhân sự" : "Import hồ sơ nhân sự"}</h2><div>{waiting && <Button variant="text" icon={<Check size={16} />} onClick={event => { confirmationTrigger.current = event.currentTarget; setConfirm(true); }}>Xác nhận ghi đè</Button>}{job && <><Link href={`${directory}/import`} onClick={() => { activeJob.current = null; page.current = 1; setJob(null); setBusy(false); setError(""); }}>Import</Link><button type="button" className={css.link} disabled={busy} onClick={() => void leave()}>Hủy</button></>}</div></header>
     {job ? <>
       {error && <p className={css.error} role="alert">{error}</p>}
       {(job.status === "validating" || job.status === "committing") && <p role="status">Đang tiến hành import dữ liệu lên, bạn có thể chờ ở trang này hoặc quay lại để xem kết quả.</p>}
       {!!job.errorCount && <div className={css.errors} role="alert"><strong>File có {job.errorCount} lỗi. Sửa file rồi import lại.</strong><ul>{job.errors.map((issue, i) => <li key={i}>Dòng {issue.row}: {issue.message}</li>)}</ul></div>}
-      <div className={css.resultTable} tabIndex={0} aria-label="Kết quả import, cuộn ngang để xem đủ cột"><table><thead><tr><th>STT</th>{job.status === "committed" && <th>Kết quả</th>}{showChanges && <th>Ghi đè</th>}{previewKeys.map(key => <th key={key}>{label(key)}</th>)}</tr></thead><tbody>{job.preview.map((row, index) => <tr key={row.row}><td>{index + 1}</td>{job.status === "committed" && <td><span className={css.badge}>{row.data._action === "created" ? "TẠO MỚI" : "thay đổi"}</span></td>}{showChanges && <td><span className={css.badge}>{Array.isArray(row.data._changed) ? row.data._changed.length : 0} cột</span></td>}{previewKeys.map(key => {
+      {total > 0 && <div className={css.pager}><span>Hiển thị {offset + 1} - {offset + job.preview.length} / {total} bản ghi</span>{pageCount > 1 && <ListPagination ariaLabel="Chọn trang báo cáo import" currentPage={current} pageCount={pageCount} onPageChange={next => void turnPage(next)} />}</div>}
+      <div className={css.resultTable} tabIndex={0} aria-label="Kết quả import, cuộn ngang để xem đủ cột"><table><thead><tr><th>STT</th>{job.status === "committed" && <th>Kết quả</th>}{showChanges && <th>Ghi đè</th>}{previewKeys.map(key => <th key={key}>{label(key)}</th>)}</tr></thead><tbody>{job.preview.map((row, index) => <tr key={row.row}><td>{offset + index + 1}</td>{job.status === "committed" && <td><span className={css.badge}>{row.data._action === "created" ? "TẠO MỚI" : "thay đổi"}</span></td>}{showChanges && <td><span className={css.badge}>{Array.isArray(row.data._changed) ? row.data._changed.length : 0} cột</span></td>}{previewKeys.map(key => {
         const changed = Array.isArray(row.data._changed) && row.data._changed.includes(key);
         const before = row.data._before as Record<string, unknown> | undefined;
         return <td key={key}><div className={showChanges && changed ? css.changed : undefined}>{displayCell(key, row.data[key])}{showChanges && changed && <small>Cũ: <s>{displayCell(key, before?.[key])}</s></small>}</div></td>;
       })}</tr>)}</tbody></table></div>
-      <p className={css.resultCount}>{job.status === "committed" ? <>Người thực hiện: {cellText(job.preview[0]?.data._performer)} | Bắt đầu: {dateTime(report?.createdAt)} | Kết thúc: {dateTime(report?.committedAt)} | Thành công: {job.validRows}/{job.totalRows} bản ghi{showChanges && ` | Đã ghi đè: ${changedRows(job)} dòng, ${changedCount(job)} trường dữ liệu cũ`}</> : waiting ? `Sẽ ghi đè: ${changedRows(job)} dòng, ${changedCount(job)} trường dữ liệu cũ. Kiểm tra rồi bấm Xác nhận ghi đè.` : `${job.validRows}/${job.totalRows} dòng hợp lệ`}{job.validRows > job.preview.length ? ` · Hiển thị ${job.preview.length} dòng đầu` : ""}</p>
+      <p className={css.resultCount}>{job.status === "committed" ? <>Người thực hiện: {cellText(job.preview[0]?.data._performer)} | Bắt đầu: {dateTime(report?.createdAt)} | Kết thúc: {dateTime(report?.committedAt)} | Thành công: {job.validRows}/{job.totalRows} bản ghi{showChanges && ` | Đã ghi đè: ${changedRows(job)} dòng, ${changedCount(job)} trường dữ liệu cũ`}</> : waiting ? `Sẽ ghi đè: ${changedRows(job)} dòng, ${changedCount(job)} trường dữ liệu cũ. Kiểm tra rồi bấm Xác nhận ghi đè.` : `${job.validRows}/${job.totalRows} dòng hợp lệ`}</p>
       {job.status === "failed" && <p className={css.error} role="alert">{job.error || "Không import được dữ liệu."}</p>}
     </> : <form onSubmit={submit} className={css.form}>
       <div className={css.body}><p>Chú ý: Chọn các trường dữ liệu tương ứng từ file excel bạn có để thực hiện import hàng loạt</p>
