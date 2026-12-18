@@ -1397,10 +1397,10 @@ modules:
       - id: LV-28
         title: Đăng ký ca và tăng ca theo ca được cấu hình
         phase: 9
-        status: partial
+        status: done
         depends: [AT-07, LV-18, LV-19]
         ui: ["/user/requests/new?type=shift-extension", "/user/requests/new?type=shift-registration"]
-        note: "Tăng ca lấy ca mẫu, bỏ giờ nghỉ giữa ca, ghi nhiều khoảng OT ngoài ca chính và hỗ trợ mô tả có định dạng. Đăng ký ca theo ngày cố định hoặc theo khoảng ngày, ghi lịch ngày chưa có ca. Còn nhiều ca chính cùng ngày, nghỉ bù và chốt theo quy tắc cấu hình riêng. 05/12 E2E Safari production: QA-E2E-0512 đăng ký HC06/12, qua quy trình điều kiện/Admin duyệt thật, lịch ca từ Nghỉ thànhHC và nhân viên thấy08:00–17:00. Một ca đăng ký đạt; giữ partial cho các phần còn lại."
+        note: "Tăng ca lấy ca mẫu, bỏ giờ nghỉ giữa ca, ghi nhiều khoảng OT ngoài ca chính, nghỉ bù và yêu cầu chốt (LV-34/LV-40). Đăng ký ca theo ngày cố định hoặc khoảng ngày; ô Ca chọn nhiều ca/ngày như Trial, có Nghỉ tuần, Nghỉ thường/Hủy ca, Tự động lấy ca; chặn trùng giờ và chọn lựa chọn đặc biệt cùng ca. Duyệt tạo phân ca ẩn gắn đơn (ghi đè lịch ngày đăng ký như Trial), hủy/hoàn duyệt gỡ phân ca. Chi tiết đơn theo cột Ngày đăng ký/Ca làm việc/Tổng số giờ/Trạng thái. 18/12 QA local: DKC-2026-000064 hai ca một ngày, duyệt hiện QA_LV28_SOM + HC trên Bảng phân ca, hủy trả về lịch cũ."
       - id: LV-29
         title: Đơn làm theo chế độ
         phase: 9

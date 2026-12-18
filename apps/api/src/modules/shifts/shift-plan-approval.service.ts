@@ -141,6 +141,7 @@ export class ShiftPlanApprovalService implements OnModuleInit, RequestTypeHandle
     const result = await this.prisma.$transaction(async (tx) => {
       const plan = await tx.shiftAssignmentPlan.findUnique({ where: { id }, include: { approvalLink: { include: { request: true } } } });
       if (!plan || !planScopeContains(scope, plan.scope as unknown as ResolvedScope)) throw new ForbiddenException("Bạn không có quyền hoàn duyệt phiếu này.");
+      if ((plan.config as { sourceRequestId?: string } | null)?.sourceRequestId) throw new ConflictException("Lịch này thuộc đơn đăng ký ca. Hãy hoàn duyệt đơn.");
       if (!plan.active || plan.updatedAt.getTime() !== updatedAt.getTime()) throw new ConflictException("Phiếu đã thay đổi. Hãy tải lại trang.");
       const request = plan.approvalLink?.request;
       if (request && request.status !== "approved") throw new ConflictException("Chỉ hoàn duyệt được phiếu đã duyệt.");

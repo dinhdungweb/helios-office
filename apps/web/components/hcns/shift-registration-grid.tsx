@@ -89,7 +89,7 @@ export function RegistrationRows({ rows, dates, offset, header }: {
           <thead><tr><th scope="col">Ngày đăng ký</th><th scope="col">Tên ca</th><th scope="col">Trạng thái</th><th scope="col">Mã đơn</th></tr></thead>
           <tbody>{selection?.entries.map((entry, index) => <tr key={`${entry.requestId}-${entry.shiftId}-${index}`}>
             <td>{formatDate(entry.date)}</td>
-            <td>{entry.code} · {entry.name}</td>
+            <td>{entry.code === entry.name ? entry.name : `${entry.code} · ${entry.name}`}</td>
             <td><span className={styles.status} data-tone={REQUEST_STATUS_TONE[entry.status]}>{REQUEST_STATUS_LABEL[entry.status]}</span></td>
             <td>{entry.requestCode}</td>
           </tr>)}</tbody>

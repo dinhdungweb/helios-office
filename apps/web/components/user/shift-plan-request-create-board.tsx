@@ -9,10 +9,17 @@ import { RequestSelectField, RequestTextArea } from "./request-fields";
 
 import { useState } from "react";
 import { Plus, X } from "@/lib/icons";
-import { shiftLabel, type RequestDetail } from "@/lib/request-format";
+import { AssignmentMultiSelect } from "@/components/hcns/assignment-multi-select";
+import { minuteLabel, shiftLabel, type RequestDetail } from "@/lib/request-format";
 import { RequestFormFooter, RequestFormHeading, today, useDayOptions, useRequestSave } from "./request-form-parts";
 
-type Row = { key: number; date: string; shiftId: string; rowReason?: string };
+type Row = { key: number; date: string; shiftId: string; shiftIds?: string[]; rowReason?: string };
+// LV-28 theo Trial: ô Ca của đơn đăng ký ca chọn được nhiều ca và ba lựa chọn của form Phân ca.
+const specialShifts = [
+  { value: "off", label: "Nghỉ tuần" },
+  { value: "cancel", label: "Nghỉ thường/Hủy ca" },
+  { value: "auto", label: "Tự động lấy ca" }
+];
 type ShiftPlanType = "shift_extension" | "shift_registration";
 type RegistrationMode = "range" | "fixed";
 const registrationModes = [
@@ -43,7 +50,18 @@ function ShiftPlanFields({ row, index, update, remove, type, editableDate, terms
             <input readOnly value={options?.shift ? shiftLabel(options.shift) : options ? "Không có ca" : ""} />
           </label>
         )}
-        <RequestSelectField label={extension ? "Ca tăng" : "Ca"} ariaLabel={`Ca, dòng ${index + 1}`} options={(options?.shifts ?? []).map((shift) => ({ value: shift.id, label: shiftLabel(shift) }))} placeholder="Chọn ca" value={row.shiftId} onValueChange={(shiftId) => update({ shiftId })} required />
+        {extension ? (
+          <RequestSelectField label="Ca tăng" ariaLabel={`Ca, dòng ${index + 1}`} options={(options?.shifts ?? []).map((shift) => ({ value: shift.id, label: shiftLabel(shift) }))} placeholder="Chọn ca" value={row.shiftId} onValueChange={(shiftId) => update({ shiftId })} required />
+        ) : (
+          <div className="leave-field">
+            <span>Ca</span>
+            <AssignmentMultiSelect shifts label={`Ca, dòng ${index + 1}`} value={row.shiftIds ?? []} onChange={(shiftIds) => update({ shiftIds })} options={[
+              ...specialShifts,
+              ...(options?.shifts ?? []).map((shift) => ({ value: shift.id, label: shift.name, description: `${shift.code} ${minuteLabel(shift.startMinute)} - ${minuteLabel(shift.endMinute)}` })),
+              ...(row.shiftIds ?? []).filter((id) => !specialShifts.some(({ value }) => value === id) && !options?.shifts.some((shift) => shift.id === id)).map((id) => ({ value: id, label: options ? "Ca không còn áp dụng" : "Đang tải…" }))
+            ]} />
+          </div>
+        )}
         {extension && terms && onTermsChange && <RequestOvertimeTerms value={terms} onChange={onTermsChange} fixedPunches={fixedPunches} inline closeLabel="Yêu cầu chốt" />}
         {extension && <RequestSelectField label="Lý do" ariaLabel={`Lý do tăng ca, dòng ${index + 1}`} value={row.rowReason ?? ""} onValueChange={(rowReason) => update({rowReason})} creatable options={[]} placeholder="Chọn lý do" />}
         {editableDate && (
@@ -59,9 +77,12 @@ function ShiftPlanFields({ row, index, update, remove, type, editableDate, terms
 
 export function ShiftPlanRequestCreateBoard({ type, request, loadError }: { type: ShiftPlanType; request?: RequestDetail | null; loadError?: string }) {
   const initial = request?.payload as { entries?: Omit<Row, "key">[]; reason?: string; registrationMode?: RegistrationMode } | undefined;
-  const [rows, setRows] = useState<Row[]>(() => initial?.entries?.length
-    ? initial.entries.map((entry, key) => ({ key, ...entry }))
-    : [{ key: 0, date: today(), shiftId: "" }]);
+  const [rows, setRows] = useState<Row[]>(() => {
+    if (!initial?.entries?.length) return [{ key: 0, date: today(), shiftId: "", ...(type === "shift_registration" ? { shiftIds: [] } : {}) }];
+    if (type !== "shift_registration") return initial.entries.map((entry, key) => ({ key, ...entry }));
+    const dates = [...new Set(initial.entries.map(({ date }) => date))];
+    return dates.map((date, key) => ({ key, date, shiftId: "", shiftIds: initial.entries!.filter((entry) => entry.date === date).map(({ shiftId }) => shiftId) }));
+  });
   const [reason, setReason] = useState(initial?.reason ?? "");
   const { descriptionRequired, extensionPunchMode } = useRequestFormRules(type);
   const fixedPunches = extensionPunchMode === "always" ? true : extensionPunchMode === "never" ? false : undefined;
@@ -92,15 +113,18 @@ export function ShiftPlanRequestCreateBoard({ type, request, loadError }: { type
     setError(null);
     setRows((current) => Array.from({ length: Math.round((last - first) / 86_400_000) + 1 }, (_, key) => {
       const date = new Date(first + key * 86_400_000).toISOString().slice(0, 10);
-      return { key, date, shiftId: current.find((row) => row.date === date)?.shiftId ?? "" };
+      return { key, date, shiftId: "", shiftIds: current.find((row) => row.date === date)?.shiftIds ?? [] };
     }));
   }
 
   function send(submit: boolean) {
     if (!extension && mode === "range" && (!from || !to || Date.parse(to) - Date.parse(from) >= 10 * 86_400_000 || to < from)) return setError("Hãy chọn khoảng theo thứ tự và tối đa 10 ngày.");
-    if (rows.some(({ date, shiftId }) => !date || !shiftId)) return setError("Hãy chọn ngày và ca cho từng dòng.");
+    if (rows.some(({ date, shiftId, shiftIds }) => !date || (extension ? !shiftId : !shiftIds?.length))) return setError("Hãy chọn ngày và ca cho từng dòng.");
+    if (!extension && new Set(rows.map(({ date }) => date)).size !== rows.length) return setError("Mỗi ngày chỉ nhập một dòng. Chọn các ca của ngày đó trong cùng ô Ca.");
     save({
-      entries: rows.map(({ key: _key, ...entry }) => entry),
+      entries: extension
+        ? rows.map(({ date, shiftId, rowReason }) => ({ date, shiftId, rowReason }))
+        : rows.flatMap(({ date, shiftIds = [] }) => shiftIds.map((shiftId) => ({ date, shiftId }))),
       reason: reason.trim() || undefined,
       ...(extension ? { ...terms, descriptionFormat: formatted ? "markdown" : undefined } : { registrationMode: mode })
     }, submit);
@@ -116,7 +140,7 @@ export function ShiftPlanRequestCreateBoard({ type, request, loadError }: { type
       ))}
       {editableDate && (
         <button type="button" className="leave-add-time" aria-label={extension ? "Thêm ca tăng" : "Thêm ngày đăng ký"} disabled={rows.length >= 10} onClick={() =>
-          setRows((current) => [...current, { key: Math.max(...current.map(({ key }) => key)) + 1, date: current[current.length - 1].date, shiftId: "" }])
+          setRows((current) => [...current, { key: Math.max(...current.map(({ key }) => key)) + 1, date: current[current.length - 1].date, shiftId: "", ...(extension ? {} : { shiftIds: [] }) }])
         }>
           <Plus size={18} aria-hidden="true" />
         </button>

@@ -35,7 +35,7 @@ export class AssignmentPlansService {
 
   async find(user: AuthenticatedUser, id: string) {
     const plan = await this.prisma.shiftAssignmentPlan.findUnique({ where: { id }, include: { approvalLink: { include: { request: { select: planApprovalSelect } } } } });
-    if (!plan) throw new NotFoundException("Không tìm thấy phân ca.");
+    if (!plan || (plan.config as { sourceRequestId?: string } | null)?.sourceRequestId) throw new NotFoundException("Không tìm thấy phân ca.");
     const scope = await this.scopes.resolve(user, [ATTENDANCE_SETUP_PERMISSION]);
     const previous = plan.scope as { level: string; departmentIds?: string[]; employeeIds?: string[] };
     if (!planScopeContains(scope, previous)) throw new NotFoundException("Phân ca không còn trong phạm vi của bạn.");

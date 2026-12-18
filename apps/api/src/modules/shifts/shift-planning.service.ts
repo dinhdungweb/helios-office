@@ -66,7 +66,9 @@ export class ShiftPlanningService {
     });
     const visible = rows.flatMap(({ config: value, scope: savedScope, approvalLink, ...row }) => {
       if (!savedScope || !planScopeContains(scope, savedScope as unknown as typeof scope)) return [];
-      const config = value as unknown as PlanConfig;
+      const config = value as unknown as PlanConfig & { sourceRequestId?: string };
+      // LV-28: lịch của đơn đăng ký ca đi theo đơn, không sửa hay hoàn duyệt ở danh sách Phân ca.
+      if (config.sourceRequestId) return [];
       return [{ ...row, approvalRequest: approvalLink?.request ?? null, kind: config.kind, category: config.category, mode: config.mode, config }];
     });
     const counts = {

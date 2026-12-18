@@ -8,7 +8,7 @@ import { OvertimeCompensationService } from "./overtime-compensation.service";
 import { ResignationRequestHandler } from "./resignation-request.handler";
 import { ShiftChangeRequestHandler } from "./shift-change-request.handler";
 import { ShiftExtensionRequestHandler, ShiftRegistrationRequestHandler } from "./shift-plan-request.handlers";
-import { dbDate } from "./request-day";
+import { dbDate, resolveDay } from "./request-day";
 import { WorkRegimeRequestHandler } from "./work-regime-request.handler";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- loosely typed in-memory test double
@@ -17,6 +17,7 @@ type Row = Record<string, any>;
 // Phase 3b task 9 (LV-17 → LV-21, AT-22). Dates in December 2026: 01 is a Tuesday, 05 a Saturday.
 const TUE = "2026-12-01";
 const SAT = "2026-12-05";
+const WED = "2026-12-02";
 const PAST_TUE = "2026-11-24";
 
 const iso = (value: Date) => value.toISOString().slice(0, 10);
@@ -26,9 +27,11 @@ function fakeDb() {
     shifts: [
       { id: "hc", code: "HC", name: "Hành chính", type: "fixed", status: "active", startMinute: 480, endMinute: 1020, breakStartMinute: 720, breakEndMinute: 780 },
       { id: "night", code: "CD", name: "Ca đêm", type: "fixed", status: "active", startMinute: 1320, endMinute: 360, breakStartMinute: null, breakEndMinute: null },
+      { id: "early", code: "S", name: "Ca sớm", type: "fixed", status: "active", startMinute: 360, endMinute: 600, breakStartMinute: null, breakEndMinute: null },
       { id: "old", code: "OLD", name: "Ca cũ", type: "fixed", status: "archived", startMinute: 360, endMinute: 840, breakStartMinute: null, breakEndMinute: null }
     ] as Row[],
     assignments: [] as Row[],
+    plans: [] as Row[],
     holidays: [] as Row[],
     periods: [] as Row[],
     requests: [] as Row[],
@@ -80,6 +83,15 @@ function fakeDb() {
         db.assignments = db.assignments.filter((row) => row.employeeId !== where.employeeId || row.note !== where.note ||
           !slots.some((item: Row) => iso(item.date) === iso(row.date) && item.shiftId === row.shiftId));
         return { count: before - db.assignments.length };
+      }
+    },
+    shiftAssignmentPlan: {
+      findMany: async () => db.plans.filter((row) => row.active),
+      create: async ({ data }: Row) => { const row = { id: `plan-${db.plans.length + 1}`, updatedAt: new Date(), ...data }; db.plans.push(row); return row; },
+      updateMany: async ({ where, data }: Row) => {
+        const rows = db.plans.filter((row) => row.active === where.active && row.config[where.config.path[0]] === where.config.equals);
+        rows.forEach((row) => Object.assign(row, data));
+        return { count: rows.length };
       }
     },
     holiday: { findFirst: async ({ where }: Row) => db.holidays.find((row) => iso(row.date) === iso(where.date)) ?? null },
@@ -251,18 +263,47 @@ describe("LV-34 final overtime recording",()=>{
 });
 
 describe("New shift request types (LV-28)", () => {
-  it("registers a shift on an open day and rolls it back only while the assignment still belongs to the request", async () => {
+  it("writes several shifts of one day as a personal schedule and removes it when the approval is withdrawn", async () => {
     const { handlers, context, db, asRequest } = setup();
     const handler = handlers.shiftRegistration;
-    await rejects(handler.prepare({ entries: [{ date: TUE, shiftId: "hc" }], reason: "Đi làm" }, context), "đã có lịch");
-    const { payload } = await handler.prepare({ entries: [{ date: SAT, shiftId: "hc" }], reason: "Đi làm", registrationMode: "fixed" }, context);
+    // Như Trial: ngày đã có ca vẫn đăng ký được, các ca cùng ngày nối tiếp nhau.
+    const { payload, summary } = await handler.prepare({ entries: [{ date: TUE, shiftId: "hc" }, { date: TUE, shiftId: "night" }, { date: SAT, shiftId: "hc" }], reason: "Đi làm", registrationMode: "fixed" }, context);
     expect(payload.registrationMode).toBe("fixed");
+    expect(summary).toMatchObject({ title: "Đăng ký 3 ca", quantity: 2 });
+    expect(handler.conditionRecord(asRequest("shift_registration", payload))).toEqual({ shift_count: 3 });
     const request = asRequest("shift_registration", payload);
     await handler.onApproved(request, context);
-    expect(db.assignments).toHaveLength(1);
-    await handler.onCancelledAfterApproval(request, context);
     expect(db.assignments).toHaveLength(0);
-    expect(db.adjustments[0].revokedAt).toBeInstanceOf(Date);
+    expect(db.plans).toHaveLength(1);
+    expect(db.plans[0]).toMatchObject({ active: true, title: `Đăng ký ca theo đơn ${request.code}`, scope: { level: "self", employeeIds: ["staff"] } });
+    expect(db.plans[0].config).toMatchObject({ kind: "individual", mode: "fixed", from: TUE, to: SAT, sourceRequestId: request.id,
+      rows: [{ date: TUE, employeeIds: ["staff"], slots: { fixed: ["hc", "night"] } }, { date: SAT, slots: { fixed: ["hc"] } }] });
+    const day = await resolveDay(context.tx, "staff", TUE);
+    expect(day.shifts?.map(({ id }) => id).sort()).toEqual(["hc", "night"]);
+    expect(db.adjustments).toHaveLength(2);
+    await handler.onCancelledAfterApproval(request, context);
+    expect(db.plans[0]).toMatchObject({ active: false, withdrawnAt: expect.any(Date) });
+    expect(db.adjustments.every(({ revokedAt }) => revokedAt instanceof Date)).toBe(true);
+  });
+
+  it("accepts the three schedule options of Trial alone and rejects overlapping shifts", async () => {
+    const { handlers, context } = setup();
+    const handler = handlers.shiftRegistration;
+    const { payload } = await handler.prepare({ entries: [{ date: TUE, shiftId: "off" }, { date: WED, shiftId: "auto" }], reason: "Đổi lịch" }, context);
+    expect(payload.entries.map(({ code }) => code)).toEqual(["Nghỉ tuần", "Tự động lấy ca"]);
+    await rejects(handler.prepare({ entries: [{ date: TUE, shiftId: "cancel" }, { date: TUE, shiftId: "hc" }], reason: "x" }, context), "không được chọn cùng ca");
+    await rejects(handler.prepare({ entries: [{ date: TUE, shiftId: "hc" }, { date: TUE, shiftId: "hc" }], reason: "x" }, context), "hai lần");
+    await rejects(handler.prepare({ entries: [{ date: TUE, shiftId: "hc" }, { date: TUE, shiftId: "early" }], reason: "x" }, context), "trùng giờ");
+    await rejects(handlers.shiftExtension.prepare({ entries: [{ date: SAT, shiftId: "off" }], reason: "x" }, context), "ngừng sử dụng");
+  });
+
+  it("still removes the daily schedule written by requests approved before LV-28", async () => {
+    const { handlers, context, db, asRequest } = setup();
+    const request = asRequest("shift_registration", { entries: [{ date: SAT, shiftId: "hc", code: "HC", name: "Hành chính" }], reason: "Đi làm" });
+    db.assignments.push({ employeeId: "staff", date: new Date(`${SAT}T00:00:00Z`), shiftId: "hc", note: `Đăng ký ca theo đơn ${request.code}` });
+    db.adjustments.push({ employeeId: "staff", workDate: new Date(`${SAT}T00:00:00Z`), type: "shift_swap", sourceRequestId: request.id, revokedAt: null });
+    await handlers.shiftRegistration.onCancelledAfterApproval(request, context);
+    expect(db.assignments).toHaveLength(0);
   });
 
   it("requires each date in the interval when registering by date range", async () => {

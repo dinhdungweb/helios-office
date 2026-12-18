@@ -3,6 +3,7 @@ import styles from "./request-type-detail.module.css";
 import {
   formatDate,
   formatMoney,
+  minuteLabel,
   type BusinessTripPayload,
   type ProposalPayload,
   formatHours,
@@ -62,8 +63,16 @@ function table(request: RequestDetail): Table | null {
       return { label: "Các khoảng vắng mặt", headers: ["Ngày", "Thời gian", "Số giờ"], rows: ranges.map((range, index) => ({ key: `${index}`, cells: [formatDate(range.date), `${range.fromTime} – ${range.toTime}`, hours(range.minutes)] })) };
     }
     case "shift_registration": {
-      const entries = Array.isArray(payload.entries) ? payload.entries as Array<{ date: string; code?: string; name?: string; rowReason?: string }> : [];
-      return { label: "Chi tiết đăng ký ca", headers: ["Ngày", "Ca", "Lý do"], rows: entries.map((entry, index) => ({ key: String(index), cells: [formatDate(entry.date), `${entry.code ?? ""} · ${entry.name ?? ""}`, entry.rowReason || "—"] })) };
+      // LV-28: cột và trạng thái từng dòng theo chi tiết Đơn đăng ký ca của Trial.
+      const entries = Array.isArray(payload.entries) ? payload.entries as Array<{ date: string; code?: string; name?: string; startMinute?: number; endMinute?: number; minutes?: number }> : [];
+      const state = request.status === "approved" ? "Đã xác thực" : "Chờ xác thực";
+      return { label: "Chi tiết", headers: ["Ngày đăng ký", "Ca làm việc", "Tổng số giờ", "Trạng thái"], rows: entries.map((entry, index) => ({ key: String(index), cells: [
+        formatDate(entry.date),
+        entry.startMinute !== undefined && entry.endMinute !== undefined ? `${entry.code ?? ""} (${minuteLabel(entry.startMinute)} - ${minuteLabel(entry.endMinute)})` : `${entry.code ?? ""} · ${entry.name ?? ""}`,
+        // Trial: đơn chưa xác thực hiện tổng số giờ 0.
+        request.status !== "approved" ? "0" : entry.minutes === undefined ? "—" : String(Math.round(entry.minutes / 60 * 100) / 100),
+        state
+      ] })) };
     }
     case "work_regime": {
       return { label: "Thời gian làm theo chế độ", headers: ["Từ ngày – Đến ngày", "Chế độ", "Thời lượng"], rows: payload.flexible ? [

@@ -1,3 +1,7 @@
+## 18/12/2026 · LV-28 · Đăng ký nhiều ca một ngày
+
+[Biên bản](test-reports/2026-12-18-lv28-shift-registration.md). Không có migration. Lưu ý khi phát hành: nhân viên đăng ký được ca cho cả ngày đã có lịch, giống Trial; duyệt tạo phân ca ẩn gắn đơn, hủy/hoàn duyệt thì gỡ. Chưa kiểm tra production. Còn lại của nhóm Đơn từ: LV-39, chờ dữ liệu Trial.
+
 ## 18/12/2026 · LV-40 · Cài đặt chung của Đơn từ, phần tính công và duyệt
 
 [Biên bản](test-reports/2026-12-17-lv40-request-settings-calculation.md). Có migration `20261217220000_lv40_request_labels`, chỉ thêm cột. Lưu ý khi phát hành: lý do checkin/out phải chọn từ danh mục, không gõ tự do. Chưa kiểm tra production. Còn lại của nhóm này: LV-39, chờ dữ liệu Trial.
