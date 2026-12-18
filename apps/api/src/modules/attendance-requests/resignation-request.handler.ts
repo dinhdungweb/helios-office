@@ -4,6 +4,7 @@ import { RequestTypeRegistry, type ConditionFieldDef, type HandlerContext, type 
 import { localDate } from "../attendance/engine/zoned-time";
 import { EmployeeLifecycleService } from "../employees/employee-lifecycle.service";
 import { ResignationPayloadDto } from "./attendance-requests.dto";
+import { resignationReasonChoices } from "./resignation-reasons";
 import { dbDate, isoDate, parsePayload, sameTypeRequests, timeZoneOf, todayIn } from "./request-day";
 
 export type ResignationPayload = {
@@ -11,6 +12,8 @@ export type ResignationPayload = {
   // Calendar days between sending the request and the last working day.
   noticeDays: number;
   reason: string;
+  // HR-39: catalog reason; reason keeps its name as picked.
+  reasonId?: string | null;
   handover: string | null;
   // Written by approvals before HR-17; still used to roll those legacy approvals back.
   previousEndDate?: string | null;
@@ -22,6 +25,7 @@ export function resignationPayloadOf(request: Pick<Request, "payload">): Resigna
     lastWorkingDate: payload.lastWorkingDate ?? "",
     noticeDays: payload.noticeDays ?? 0,
     reason: payload.reason ?? "",
+    reasonId: payload.reasonId ?? null,
     handover: payload.handover ?? null,
     previousEndDate: payload.previousEndDate ?? null
   };
@@ -45,7 +49,11 @@ export class ResignationRequestHandler implements RequestTypeHandler<Resignation
   async prepare(raw: unknown, context: HandlerContext & { requestId?: string }): Promise<{ payload: ResignationPayload; summary: RequestSummary }> {
     const dto = await parsePayload(ResignationPayloadDto, raw, "Thông tin đơn thôi việc chưa hợp lệ: cần ngày làm việc cuối (YYYY-MM-DD) và lý do.");
     const { tx, requesterId } = context;
-    if (!dto.reason.trim()) throw new BadRequestException("Hãy nhập lý do thôi việc.");
+    const choices = await resignationReasonChoices(tx, requesterId);
+    const picked = dto.reasonId ? choices.find(choice => choice.id === dto.reasonId) : undefined;
+    if (dto.reasonId && !picked) throw new BadRequestException("Lý do thôi việc không còn áp dụng cho nhân sự này.");
+    if (!picked && choices.length) throw new BadRequestException("Hãy chọn lý do thôi việc.");
+    if (!picked && !dto.reason.trim()) throw new BadRequestException("Hãy nhập lý do thôi việc.");
 
     const timeZone = await timeZoneOf(tx);
     const today = todayIn(timeZone);
@@ -60,7 +68,8 @@ export class ResignationRequestHandler implements RequestTypeHandler<Resignation
     const payload: ResignationPayload = {
       lastWorkingDate: dto.lastWorkingDate,
       noticeDays: daysBetween(today, dto.lastWorkingDate),
-      reason: dto.reason.trim(),
+      reason: picked?.name ?? dto.reason.trim(),
+      reasonId: picked?.id ?? null,
       handover: dto.handover?.trim() || null
     };
     return {

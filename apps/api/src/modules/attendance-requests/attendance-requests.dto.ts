@@ -91,6 +91,7 @@ export class ShiftChangePayloadDto {
 export class ResignationPayloadDto {
   @ApiProperty({ example: "2027-01-15", description: "Last working day." }) @Matches(DATE) lastWorkingDate!: string;
   @ApiProperty() @IsString() @MaxLength(5000) reason!: string;
+  @ApiPropertyOptional({ description: "HR-39: Lý do thôi việc picked from the catalog." }) @IsOptional() @IsString() @MaxLength(200) reasonId?: string;
   @ApiPropertyOptional({ description: "What is handed over, and to whom." }) @IsOptional() @IsString() @MaxLength(5000) handover?: string;
 }
 

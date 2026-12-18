@@ -1,5 +1,6 @@
 import { absenceChoices } from "./absence-reasons";
 import { overtimeReasonChoices } from "./overtime-reasons";
+import { resignationReasonChoices } from "./resignation-reasons";
 import { catalogChoices, readCatalog } from "./request-catalogs";
 import { readOvertimeRules } from "./overtime-rules";
 import { ATTENDANCE_SETUP_PERMISSION } from "../shifts/shifts.controller";
@@ -43,17 +44,18 @@ export class AttendanceRequestOptionsController {
       })
     ]);
 
-    const [locations, reasons, absenceReasons, overtimeRules, checkinReasons, tripReasons, transports, fees] = await Promise.all([
+    const [locations, reasons, absenceReasons, overtimeRules, checkinReasons, tripReasons, transports, fees, resignationReasons] = await Promise.all([
       overtimeLocations(this.prisma, employeeId, day),
       overtimeReasonChoices(this.prisma, employeeId), absenceChoices(this.prisma,employeeId),
       readOvertimeRules(this.prisma),
       catalogChoices(this.prisma, "checkin", employeeId), catalogChoices(this.prisma, "trip", employeeId),
-      readCatalog(this.prisma, "transport"), readCatalog(this.prisma, "fee")
+      readCatalog(this.prisma, "transport"), readCatalog(this.prisma, "fee"),
+      resignationReasonChoices(this.prisma, employeeId)
     ]);
     return {
       date: query.date,
       employed: day.employed,
-      locations, absenceReasons, overtimeRules,
+      locations, absenceReasons, overtimeRules, resignationReasons,
       checkinReasons: checkinReasons.map(({ id, name, maximum, period, fined }) => ({ id, name, maximum, period, fined })),
       tripReasons: tripReasons.map(({ id, name, maximum, period, requiredPunches }) => ({ id, name, maximum, period, requiredPunches })),
       transports: transports.filter(({ active }) => active).map(({ id, name }) => ({ id, name })),

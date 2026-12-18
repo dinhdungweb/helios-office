@@ -5,7 +5,7 @@ import { RequestDateField } from "./request-date-time-fields";
 import { RequestSelectField, RequestTextArea } from "./request-fields";
 
 import { useState } from "react";
-import { RequestFormFooter, RequestFormHeading, today, useRequestSave } from "@/components/user/request-form-parts";
+import { RequestFormFooter, RequestFormHeading, today, useDayOptions, useRequestSave } from "@/components/user/request-form-parts";
 import type { RequestDetail, ResignationPayload } from "@/lib/request-format";
 
 const daysUntil = (date: string) => Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today()}T00:00:00Z`)) / 86_400_000);
@@ -15,6 +15,10 @@ export function ResignationRequestCreateBoard({ request, loadError }: { request?
   const initial = request?.payload as Partial<ResignationPayload> | undefined;
   const [lastWorkingDate, setLastWorkingDate] = useState(initial?.lastWorkingDate ?? today());
   const [reason, setReason] = useState(initial?.reason ?? "");
+  const [reasonId, setReasonId] = useState(initial?.reasonId ?? "");
+  // HR-39: reasons come from the "Lý do thôi việc" catalog, limited to the person's scope.
+  const { options } = useDayOptions(today());
+  const choices = options?.resignationReasons ?? [];
   const [handover, setHandover] = useState(initial?.handover ?? "");
   const { save, saving, error, setError, attachments } = useRequestSave("resignation", request, loadError);
   const notice = lastWorkingDate ? daysUntil(lastWorkingDate) : null;
@@ -26,8 +30,10 @@ export function ResignationRequestCreateBoard({ request, loadError }: { request?
 
   const send = (submit: boolean) => {
     if (!lastWorkingDate) return setError("Hãy chọn ngày đến ngày làm việc cuối.");
-    if (!reason.trim()) return setError("Hãy nhập lý do thôi việc.");
-    save({ lastWorkingDate, reason: reason.trim(), handover: handover.trim() || undefined }, submit);
+    const picked = choices.find((choice) => choice.id === reasonId);
+    if (choices.length && !picked) return setError("Hãy chọn lý do thôi việc.");
+    if (!picked && !reason.trim()) return setError("Hãy nhập lý do thôi việc.");
+    save({ lastWorkingDate, reason: picked?.name ?? reason.trim(), reasonId: picked?.id, handover: handover.trim() || undefined }, submit);
   };
 
   return (
@@ -42,7 +48,9 @@ export function ResignationRequestCreateBoard({ request, loadError }: { request?
         <section className="leave-create-section leave-create-section--resignation" aria-labelledby="resignation-general-title">
           <RequestFormHeading id="resignation-general-title" request={request} />
 
-          <RequestSelectField label="Lý do thôi việc" value={reason} onValueChange={setReason} outlined required creatable placeholder="Chọn lý do…" options={["Thay đổi công ty", "Nhân viên không hòa đồng", "Chế độ đãi ngộ không tốt", "Không thông qua đào tạo", "Môi trường độc hại"].map((label) => ({value: label, label}))} />
+          {choices.length || !options
+            ? <RequestSelectField label="Lý do thôi việc" value={reasonId} onValueChange={setReasonId} outlined required placeholder="Chọn lý do…" options={choices.map((choice) => ({ value: choice.id, label: choice.name }))} />
+            : <RequestSelectField label="Lý do thôi việc" value={reason} onValueChange={setReason} outlined required creatable placeholder="Chọn lý do…" options={[]} />}
           <div className="leave-create-grid leave-create-grid--resignation-dates">
             <RequestDateField label="Ngày nộp đơn" value={submissionDate} readOnly onValueChange={() => undefined} />
             <RequestDateField label="Ngày làm việc cuối" value={lastWorkingDate} readOnly onValueChange={() => undefined} />

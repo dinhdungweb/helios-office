@@ -42,6 +42,7 @@ function fakeDb() {
     approvalAssignees: [] as Row[],
     overtimeRules: null as Row | null,
     overtimeReasons: [] as Row[],
+    employmentReasons: [] as Row[],
     settings: {} as Row
   };
   const pick = (row: Row | undefined, select?: Row) => (row && select ? Object.fromEntries(Object.keys(select).map((key) => [key, row[key]])) : row ?? null);
@@ -105,6 +106,7 @@ function fakeDb() {
       ? { leaveTypeId: "bank", minutesPerDay: 480 } : where.key === "requests.overtime_rules" ? db.overtimeRules
       : [{ code: "policy", label: "Chế độ thử", late: 15, early: 30, total: 45 }] }) },
     overtimeReason: { findMany: async () => db.overtimeReasons },
+    employeeEmploymentReason: { findMany: async () => db.employmentReasons.filter(reason => reason.active) },
     leaveType: { findUnique: async () => ({ name: "Nghỉ bù thử", deductsBalance: true, status: "active" }) },
     approvalAssignee: { count: async ({ where }: Row) => db.approvalAssignees.filter((row) =>
       row.employeeId === where.employeeId && row.status === where.status && row.onBehalfOfId === where.onBehalfOfId &&
@@ -565,6 +567,20 @@ describe("ResignationRequestHandler (LV-21)", () => {
     }, { employeeId: "hr" }, request.id);
     await handlers.resignation.onCancelledAfterApproval(request, context);
     expect(lifecycle.cancelIn).toHaveBeenCalledWith(context.tx, "staff", expect.any(String), { employeeId: "hr" }, request.id);
+  });
+
+  it("HR-39: takes Lý do thôi việc from the catalog within the person's scope", async () => {
+    const { handlers, context, db } = setup();
+    db.employmentReasons = [
+      { id: "move", name: "Thay đổi công ty", active: true, departmentIds: [], positionIds: [], accountIds: [] },
+      { id: "other", name: "Phòng khác", active: true, departmentIds: ["sales"], positionIds: [], accountIds: [] },
+      { id: "off", name: "Ngừng dùng", active: false, departmentIds: [], positionIds: [], accountIds: [] }
+    ];
+    await rejects(handlers.resignation.prepare({ lastWorkingDate: "2099-01-15", reason: "Tự nhập" }, context), "Hãy chọn lý do thôi việc");
+    await rejects(handlers.resignation.prepare({ lastWorkingDate: "2099-01-15", reason: "", reasonId: "other" }, context), "không còn áp dụng");
+    await rejects(handlers.resignation.prepare({ lastWorkingDate: "2099-01-15", reason: "", reasonId: "off" }, context), "không còn áp dụng");
+    const { payload } = await handlers.resignation.prepare({ lastWorkingDate: "2099-01-15", reason: "sửa tay", reasonId: "move" }, context);
+    expect(payload).toMatchObject({ reason: "Thay đổi công ty", reasonId: "move" });
   });
 
   it("restores the end date for an approval made before the lifecycle existed", async () => {

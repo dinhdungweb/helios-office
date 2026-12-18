@@ -367,10 +367,11 @@ export type CheckinOutPayload = {
 export type ShiftRef = { id: string; code: string; name: string };
 export type ShiftChangeEntry = { date: string; fromShift: ShiftRef | null; toShift: ShiftRef; reason: string | null; exchange?: { employeeId: string; employeeName?: string; date: string } };
 export type ShiftChangePayload = ShiftChangeEntry & { entries?: ShiftChangeEntry[] };
-export type ResignationPayload = { lastWorkingDate: string; noticeDays: number; reason: string; handover: string | null };
+export type ResignationPayload = { lastWorkingDate: string; noticeDays: number; reason: string; reasonId?: string | null; handover: string | null };
 
 export type RequestOptions = {
   absenceReasons?:AbsenceChoice[];
+  resignationReasons?: { id: string; name: string }[];
   checkinReasons?: CheckinReasonChoice[]; tripReasons?: TripReasonChoice[]; transports?: { id: string; name: string }[]; fees?: { id: string; name: string; amount: number | null }[];
   overtimeRules?: OvertimeRules; overtimeReasons?: OvertimeReasonChoice[]; canCreateOvertimeReason?: boolean;
   locations?: Array<{ id: string; name: string; type: "gps" | "wifi" }>;
