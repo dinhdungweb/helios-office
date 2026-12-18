@@ -27,7 +27,8 @@ const FAILED_LIMIT = 10;
 const FAILED_WINDOW_MS = 15 * 60_000;
 const FAILED_ACTION = "auth.two_factor.failed";
 
-function maskEmail(email: string) {
+function maskEmail(email: string | null) {
+  if (!email) return "";
   const [name, domain] = email.split("@");
   if (!domain) return email;
   return `${name.slice(0, 2)}${"*".repeat(Math.max(1, name.length - 2))}@${domain}`;
@@ -72,7 +73,7 @@ export class TwoFactorService {
         digits: credential?.confirmedAt ? credential.digits : policy.otpDigits,
         confirmedAt: credential?.confirmedAt ?? null
       },
-      email: { available: emailEnabled, maskedAddress: maskEmail(account.email) },
+      email: { available: emailEnabled && Boolean(account.email), maskedAddress: maskEmail(account.email) },
       session: { verified: Boolean(verifiedAt), verifiedAt }
     };
   }
@@ -105,7 +106,7 @@ export class TwoFactorService {
 
     return {
       secret,
-      otpauthUrl: otpauthUrl({ secret, account: account.email, issuer: ISSUER, digits: policy.otpDigits, periodSeconds: policy.otpPeriodSeconds }),
+      otpauthUrl: otpauthUrl({ secret, account: account.email ?? account.displayName, issuer: ISSUER, digits: policy.otpDigits, periodSeconds: policy.otpPeriodSeconds }),
       digits: policy.otpDigits,
       periodSeconds: policy.otpPeriodSeconds
     };
@@ -174,6 +175,10 @@ export class TwoFactorService {
 
     if (latest && latest.createdAt.getTime() > Date.now() - EMAIL_CODE_COOLDOWN_MS) {
       throw new HttpException("Vừa gửi mã. Đợi một phút rồi gửi lại.", HttpStatus.TOO_MANY_REQUESTS);
+    }
+
+    if (!account.email) {
+      throw new ConflictException("Tài khoản chưa có email nên không gửi được mã. Hãy dùng app xác thực hoặc liên hệ quản trị viên.");
     }
 
     const code = Array.from({ length: policy.otpDigits }, () => randomInt(10)).join("");
@@ -313,7 +318,7 @@ export class TwoFactorService {
       throw new ForbiddenException("This session has no Helios account");
     }
 
-    return { id: user.account.id, email: user.account.email, employeeId: user.account.employeeId ?? undefined };
+    return { id: user.account.id, email: user.account.email, displayName: user.account.displayName, employeeId: user.account.employeeId ?? undefined };
   }
 
   private async writeAudit(action: string, accountId: string, afterValue: Record<string, unknown>, actorId?: string) {

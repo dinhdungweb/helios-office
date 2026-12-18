@@ -219,8 +219,8 @@ modules:
       - id: AU-05
         title: Tạo và sửa tài khoản
         api: ["POST /account-access/accounts", "PATCH /account-access/accounts/:id"]
-        status: partial
-        note: "Luồng cấp từng tài khoản từ menu hồ sơ và tab Chưa kích hoạt theo Trial. Có tên tự động chống trùng, mật khẩu ngẫu nhiên, ngày kích hoạt, worker, guard và audit; kiểm tra Safari, API thật dev và test quyền. 05/12 E2E Safari production: cấp qa.e2e0512 nhóm Nhân viên và đăng nhập đúng QA-E2E-0512; tắt gửi email vẫn bị UI bắt email, dùng .invalid để tiếp tục kiểm thử. Còn sửa và nghiệm thu lại cấp tài khoản không email."
+        status: done
+        note: "Luồng cấp từng tài khoản từ menu hồ sơ và tab Chưa kích hoạt theo Trial. Có tên tự động chống trùng, mật khẩu ngẫu nhiên, ngày kích hoạt, worker, guard và audit; kiểm tra Safari, API thật dev và test quyền. 05/12 E2E Safari production: cấp qa.e2e0512 nhóm Nhân viên và đăng nhập đúng QA-E2E-0512; tắt gửi email vẫn bị UI bắt email, dùng .invalid để tiếp tục kiểm thử. 18/12 Như Trial (hồ sơ 13155 không email vẫn có tài khoản, form Kích hoạt tài khoản không có ô Email): bỏ ô Email, email tài khoản để trống được (migration 20261218090000, deploy.py cho phép riêng DROP NOT NULL), Keycloak tạo user theo tên đăng nhập, bỏ qua thư mời/email thông báo/mã 2FA qua email, đặt lại mật khẩu chỉ dùng mật khẩu tạm. QA local cấp anhnh cho HL-002 không email: Keycloak thật, audit invite.skipped no_email."
 
       - id: AU-06
         title: Kích hoạt / đóng tài khoản

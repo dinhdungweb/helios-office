@@ -84,7 +84,7 @@ model UserAccount {
   id                        String                   @id @default(uuid())
   keycloakUserId            String                   @unique
   username                  String?                  @unique
-  email                     String                   @unique
+  email                     String?                   @unique
   displayName               String
   employee                  Employee?
   roles                     String[]

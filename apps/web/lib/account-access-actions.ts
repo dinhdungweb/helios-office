@@ -109,7 +109,7 @@ function readPermissionKeys(formData: FormData) {
 function readAccountPayload(
   formData: FormData,
   options: { includeProvisionPolicy?: boolean } = {}
-): Required<Pick<AccountMutationPayload, "email" | "displayName">> & AccountMutationPayload {
+): Required<Pick<AccountMutationPayload, "displayName">> & AccountMutationPayload {
   const customPermissionKeys = readCustomPermissionKeys(formData);
 
   return {
@@ -120,7 +120,8 @@ function readAccountPayload(
     initialPassword: readOptionalString(formData, "initialPassword"),
     requirePasswordChange: options.includeProvisionPolicy ? readBoolean(formData, "requirePasswordChange") : undefined,
     sendInviteEmail: options.includeProvisionPolicy ? readBoolean(formData, "sendInviteEmail") : undefined,
-    email: readRequiredString(formData, "email"),
+    // AU-05: activation has no email field in 1Office; the profile's email is sent when it exists.
+    email: readOptionalString(formData, "email"),
     displayName: readRequiredString(formData, "displayName"),
     adminRole: readRequiredString(formData, "adminRole") as AccountRole,
     accountStatus: readRequiredString(formData, "accountStatus") as AccountLifecycleStatus,
@@ -196,6 +197,8 @@ export async function createAccountAction(_state: AccountFormState, formData: Fo
 
     const message = account.status === "pending_activation" || account.accountStatus === "pending_activation"
       ? `Đã tạo tài khoản ${account.username ?? account.email}, chờ đến ngày kích hoạt.`
+      : account.inviteEmailRequested && !account.inviteSentAt && !account.email
+        ? `Đã kích hoạt tài khoản ${account.username}. Hồ sơ chưa có email nên chưa gửi thông tin đăng nhập.`
       : account.inviteEmailRequested && !account.inviteSentAt
         ? `Đã kích hoạt tài khoản ${account.username ?? account.email}. Chưa gửi được email đăng nhập; kiểm tra SMTP hoặc gửi lại thư mời trong chi tiết tài khoản.`
         : account.inviteSentAt ? `Đã kích hoạt tài khoản ${account.username ?? account.email} và gửi email đăng nhập.` : `Đã kích hoạt tài khoản ${account.username ?? account.email}.`;

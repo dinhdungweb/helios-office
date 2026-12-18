@@ -69,7 +69,7 @@ const statusLabels: Record<ManagedUserAccount["status"], string> = {
 };
 
 function accountLogin(account: ManagedUserAccount) {
-  return account.username || (account.email.includes("@") ? account.email.split("@")[0] : account.email);
+  return account.username || (account.email?.includes("@") ? account.email.split("@")[0] : account.email ?? "");
 }
 
 function groupNameFor(account: ManagedUserAccount, groups: PermissionGroup[]) {
@@ -77,7 +77,7 @@ function groupNameFor(account: ManagedUserAccount, groups: PermissionGroup[]) {
 }
 
 function stablePhone(account: ManagedUserAccount) {
-  const source = `${account.employeeCode ?? account.id}${account.email}`;
+  const source = `${account.employeeCode ?? account.id}${account.email ?? ""}`;
   const digits = Array.from(source).reduce((total, char) => total + char.charCodeAt(0), 0);
 
   return `09${String(78000000 + (digits % 999999)).padStart(8, "0")}`;
@@ -551,7 +551,7 @@ export function AdminUserDetailBoard({
     { label: "Họ tên", value: account.name },
     { label: "Phòng ban", value: account.department === "--" ? "--" : `SRG › ${account.department}` },
     { label: "Vị trí", value: account.title },
-    { label: "Email", value: account.email },
+    { label: "Email", value: account.email ?? "" },
     { label: "Quê quán", value: "--" },
     { label: "Điện thoại", value: phone },
     { label: "Ngày sinh", value: "--" }

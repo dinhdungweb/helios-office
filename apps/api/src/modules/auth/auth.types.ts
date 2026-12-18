@@ -3,7 +3,7 @@ import type { JWTPayload } from "jose";
 
 export type AuthenticatedUserAccount = {
   id: string;
-  email: string;
+  email: string | null;
   displayName: string;
   employeeId: string | null;
   adminRole: AccountAdminRole;

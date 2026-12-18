@@ -71,7 +71,7 @@ const permissionActionDefaultValues: Record<GroupPermissionActionColumn, string>
 };
 
 function accountLogin(account: ManagedUserAccount) {
-  return account.username || (account.email.includes("@") ? account.email.split("@")[0] : account.email);
+  return account.username || (account.email?.includes("@") ? account.email.split("@")[0] : account.email ?? "");
 }
 
 function stablePhone(account: ManagedUserAccount) {
@@ -489,7 +489,7 @@ export function AdminUserEditBoard({
     <main className="admin-user-edit-page" aria-label={`Sửa tài khoản ${account.name}`}>
       <form className="admin-user-edit-form" action={formAction}>
         <input name="accountId" type="hidden" value={account.id} />
-        <input name="email" type="hidden" value={account.email} />
+        <input name="email" type="hidden" value={account.email ?? ""} />
         <input name="displayName" type="hidden" value={account.name} />
         <input name="adminRole" type="hidden" value={account.role} />
         <input name="customPermissionNote" type="hidden" value={overrides.note ?? ""} />
@@ -528,7 +528,7 @@ export function AdminUserEditBoard({
               </div>
             </FloatingField>
             <FloatingField label="Email">
-              <input type="email" value={account.email} readOnly />
+              <input type="email" value={account.email ?? ""} readOnly />
             </FloatingField>
             <FloatingField label="Quê quán">
               <input type="text" placeholder="Quê quán" readOnly />

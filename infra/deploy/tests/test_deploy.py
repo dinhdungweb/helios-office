@@ -47,6 +47,15 @@ class MigrationCompatibility(unittest.TestCase):
             with self.subTest(sql=sql), self.assertRaises(RuntimeError):
                 additive_sql(sql, {"Employee"})
 
+    def test_dropping_not_null_only_is_backward_compatible(self):
+        additive_sql('ALTER TABLE "UserAccount" ALTER COLUMN "email" DROP NOT NULL;', {"UserAccount"})
+        for sql in ('ALTER TABLE "UserAccount" ALTER COLUMN "email" SET NOT NULL;',
+                    'ALTER TABLE "UserAccount" ALTER COLUMN "email" DROP DEFAULT;',
+                    'ALTER TABLE "UserAccount" ALTER COLUMN "email" DROP NOT NULL, DROP COLUMN "name";',
+                    'ALTER TABLE "UserAccount" ALTER COLUMN "email" TYPE TEXT;'):
+            with self.subTest(sql=sql), self.assertRaises(RuntimeError):
+                additive_sql(sql, {"UserAccount"})
+
     def test_constraints_on_existing_tables_require_controlled_change(self):
         with self.assertRaises(RuntimeError):
             additive_sql('ALTER TABLE "Employee" ADD CONSTRAINT "uniq" UNIQUE ("name");', {"Employee"})

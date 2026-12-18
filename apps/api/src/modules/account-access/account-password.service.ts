@@ -29,6 +29,7 @@ const FORGOT_PASSWORD_SENT = "account.password.forgot.sent";
 
 const PASSWORD_ACCOUNT_SELECT = {
   id: true,
+  username: true,
   email: true,
   keycloakUserId: true,
   adminRole: true,
@@ -38,7 +39,8 @@ const PASSWORD_ACCOUNT_SELECT = {
 
 type PasswordAccount = {
   id: string;
-  email: string;
+  username: string | null;
+  email: string | null;
   keycloakUserId: string;
   adminRole: AccountAdminRole;
   accountStatus: AccountLifecycleStatus;
@@ -86,7 +88,7 @@ export class AccountPasswordService {
     }
 
     const account = await this.findAccount(user.account.id);
-    const username = typeof user.claims.preferred_username === "string" ? user.claims.preferred_username : account.email;
+    const username = typeof user.claims.preferred_username === "string" ? user.claims.preferred_username : account.username ?? account.email ?? "";
     this.assertNewPasswordDiffers(dto);
 
     if ((await this.keycloakAdmin.checkPassword(username, dto.currentPassword)) === "invalid") {
@@ -152,6 +154,10 @@ export class AccountPasswordService {
       return skip("email_disabled");
     }
 
+    if (!account.email) {
+      return skip("no_email");
+    }
+
     const recent = await this.prisma.auditLog.findFirst({
       where: {
         action: FORGOT_PASSWORD_SENT,
@@ -198,6 +204,10 @@ export class AccountPasswordService {
     let temporaryPassword: string | undefined;
 
     if (dto.method === "email") {
+      if (!account.email) {
+        throw new ConflictException("Tài khoản chưa có email. Hãy dùng mật khẩu tạm.");
+      }
+
       if (!(await this.isEmailEnabled())) {
         throw new ConflictException("Chưa bật gửi email (SMTP). Hãy dùng mật khẩu tạm hoặc cấu hình SMTP trước.");
       }

@@ -89,6 +89,26 @@ describe("AU-05 account provisioning", () => {
     expect(await service.activateDueAccounts(now)).toEqual({ activated: 1, failed: 1 });
   });
 
+  it("provisions a profile without email like 1Office, without inventing an address", async () => {
+    const { service, keycloak, tx, prisma } = setup();
+    const { email: _omit, ...withoutEmail } = payload;
+    void _omit;
+    const dto = Object.assign(new CreateUserAccountDto(), withoutEmail);
+    expect((await validate(dto)).map(({ property }) => property)).not.toContain("email");
+    await service.createAccount({ ...withoutEmail, sendInviteEmail: true }, "actor");
+    expect(prisma.userAccount.findUnique).not.toHaveBeenCalledWith({ where: { email: expect.anything() } });
+    expect(keycloak.provisionUser).toHaveBeenCalledWith(expect.objectContaining({ email: undefined, username: "phucdv" }));
+    expect(tx.userAccount.create).toHaveBeenCalledWith({ data: expect.objectContaining({ email: null, username: "phucdv" }) });
+  });
+
+  it("needs a username when there is no email", async () => {
+    const service = new KeycloakAdminService({} as never);
+    await expect(service.provisionUser({ createOnly: true, displayName: payload.displayName, enabled: true, roles: ["user"] })).rejects.toBeInstanceOf(BadRequestException);
+    const { service: accounts, keycloak } = setup(null);
+    await expect(accounts.createAccount({ displayName: "QA", permissionGroupId: "grp-employees", accountStatus: "active" })).rejects.toBeInstanceOf(BadRequestException);
+    expect(keycloak.provisionUser).not.toHaveBeenCalled();
+  });
+
   it("never resets a pre-existing identity during account creation", async () => {
     const service = new KeycloakAdminService({} as never);
     jest.spyOn(service as never, "findUser").mockResolvedValue({ id: "existing-kc" } as never);

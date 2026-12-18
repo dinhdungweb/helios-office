@@ -11,8 +11,8 @@ type AdminUserDetailPageProps = {
   }>;
 };
 
-function titleForAccount(account: { employeeCode?: string; email: string }) {
-  return account.employeeCode ?? (account.email.includes("@") ? account.email.split("@")[0] : account.email);
+function titleForAccount(account: { employeeCode?: string; username?: string | null; email: string | null }) {
+  return account.employeeCode ?? (account.email?.includes("@") ? account.email.split("@")[0] : account.email ?? account.username ?? "");
 }
 
 export default async function AdminUserDetailPage({ params }: AdminUserDetailPageProps) {

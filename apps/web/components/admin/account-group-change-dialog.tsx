@@ -17,7 +17,7 @@ type PermissionPreviewItem = {
 };
 
 function accountLogin(account: ManagedUserAccount) {
-  return account.username || (account.email.includes("@") ? account.email.split("@")[0] : account.email);
+  return account.username || (account.email?.includes("@") ? account.email.split("@")[0] : account.email ?? "");
 }
 
 function permissionItemsFor(group: PermissionGroup, permissions: AccountPermission[]) {
@@ -167,7 +167,7 @@ export function AccountGroupChangeDialog({
         >
           <input name="accountId" type="hidden" value={account.id} />
           <input name="displayName" type="hidden" value={account.name} />
-          <input name="email" type="hidden" value={account.email} />
+          <input name="email" type="hidden" value={account.email ?? ""} />
           <input name="adminRole" type="hidden" value={account.role} />
           <input name="accountStatus" type="hidden" value={account.status} />
           <input name="permissionGroupId" type="hidden" value={selectedGroupId} />

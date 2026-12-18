@@ -61,9 +61,10 @@ export class CreateUserAccountDto {
   @IsBoolean()
   sendInviteEmail?: boolean;
 
-  @ApiProperty({ example: "linhmn@helios.vn" })
+  @ApiPropertyOptional({ example: "linhmn@helios.vn", description: "Optional (AU-05): accounts can be provisioned without email, like 1Office." })
+  @IsOptional()
   @IsEmail()
-  email!: string;
+  email?: string;
 
   @ApiProperty({ example: "Mai Ngoc Linh" })
   @IsString()

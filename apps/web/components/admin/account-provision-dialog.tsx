@@ -94,10 +94,8 @@ function DialogForm({ employees, groups, permissions = [], onClose, onSuccess }:
         <FormCheckbox name="randomPassword" checked={randomPassword} onChange={(event) => setRandomPassword(event.target.checked)} label="Để mật khẩu ngẫu nhiên" />
         <FormCheckbox name="sendInviteEmail" defaultChecked label="Gửi email thông tin đăng nhập cho người dùng" />
       </div>
-      {/* Helios requires a real email for the identity. Do not invent an address for a new profile. */}
-      {employee.email ? <input type="hidden" name="email" value={employee.email} /> : <FormField className={styles.field} label={<>Email công việc <b>*</b></>}>
-        <FormInput aria-label="Email công việc" name="email" type="email" required maxLength={254} placeholder="Nhập email để cấp tài khoản" key={employee.id} />
-      </FormField>}
+      {/* AU-05: 1Office has no email field here; use the profile's email when there is one, never invent one. */}
+      {employee.email ? <input type="hidden" name="email" value={employee.email} /> : null}
       <FormField className={styles.field} label="Ngày kích hoạt">
         <FormDatePicker ariaLabel="Ngày kích hoạt" floating name="activationDate" defaultValue={formatDateInputValue(new Date())} placeholder="dd/mm/yyyy" required />
       </FormField>

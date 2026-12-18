@@ -58,7 +58,7 @@ export type ManagedUserAccount = {
   id: string;
   employeeCode?: string;
   name: string;
-  email: string;
+  email: string | null;
   avatar: string;
   title: string;
   department: string;
@@ -139,7 +139,7 @@ type ApiAccount = {
   username?: string | null;
   activationScheduledAt?: string | null;
   id: string;
-  email: string;
+  email: string | null;
   displayName: string;
   role?: AccountRole;
   adminRole?: AccountRole;
@@ -346,7 +346,7 @@ export async function resendAccountInvite(accountId: string) {
 }
 
 export async function createAccount(
-  payload: Required<Pick<AccountMutationPayload, "email" | "displayName">> & AccountMutationPayload
+  payload: Required<Pick<AccountMutationPayload, "displayName">> & AccountMutationPayload
 ) {
   return requestJson<ApiAccount>("/account-access/accounts", {
     method: "POST",

@@ -358,7 +358,9 @@ export class AccountAccessService {
     if (employee?.status === "resigned") throw new BadRequestException("Không thể cấp tài khoản cho nhân sự đã nghỉ việc.");
     const scheduledAt = dto.activationDate ? activationInstant(dto.activationDate) : null;
     const activationScheduledAt = scheduledAt && scheduledAt > new Date() ? scheduledAt : null;
-    let username = dto.username?.trim().toLowerCase() || dto.email.trim().toLowerCase();
+    // AU-05: like 1Office, the activation form has no email; the profile's work email is used when there is one.
+    const email = dto.email?.trim() || null;
+    let username = dto.username?.trim().toLowerCase() || email?.toLowerCase() || "";
     if (dto.autoUsername) {
       if (!employee) throw new BadRequestException("Chọn nhân sự để tạo tên đăng nhập tự động.");
       const base = usernameBase(employee.fullName);
@@ -384,9 +386,9 @@ export class AccountAccessService {
     await this.assertAssignablePermissionGroup(permissionGroupId);
     await this.assertKnownPermissionKeys(customPermissionKeys);
 
-    const existingAccount = await this.prisma.userAccount.findUnique({
-      where: { email: dto.email }
-    });
+    const existingAccount = email ? await this.prisma.userAccount.findUnique({
+      where: { email }
+    }) : null;
 
     if (existingAccount) {
       throw new ConflictException("Account email already exists");
@@ -394,7 +396,7 @@ export class AccountAccessService {
 
     const provisionedUser = await this.keycloakAdmin.provisionUser({
       createOnly: true,
-      email: dto.email,
+      email: email ?? undefined,
       displayName: dto.displayName,
       enabled: this.isKeycloakUserEnabled(accountStatus),
       initialPassword,
@@ -409,7 +411,7 @@ export class AccountAccessService {
           keycloakUserId: provisionedUser.id,
           username: provisionedUser.username,
           activationScheduledAt,
-          email: dto.email,
+          email,
           displayName: dto.displayName,
           roles: [adminRole],
           adminRole,
@@ -595,6 +597,10 @@ export class AccountAccessService {
       throw new ConflictException("Activate the account before sending an invite email");
     }
 
+    if (!account.email) {
+      throw new ConflictException("Tài khoản chưa có email, không gửi được email thông tin đăng nhập.");
+    }
+
     if (!(await this.isInviteEmailEnabled())) {
       throw new ConflictException("SMTP invite email is not enabled or is missing required configuration");
     }
@@ -609,7 +615,7 @@ export class AccountAccessService {
           enabled: true,
           requiredActions: ["UPDATE_PASSWORD"],
           roles: [account.adminRole],
-          username: account.email
+          username: account.username ?? account.email
         });
 
         keycloakUserId = provisioned.id;
@@ -1180,18 +1186,18 @@ export class AccountAccessService {
 
     if (before.keycloakUserId.startsWith("local-")) {
       const provisioned = await this.keycloakAdmin.provisionUser({
-        email,
+        email: email ?? undefined,
         displayName,
         enabled: this.isKeycloakUserEnabled(accountStatus),
         roles: [adminRole],
-        username: email
+        username: before.username ?? email ?? undefined
       });
 
       return { userId: provisioned.id };
     }
 
     await this.keycloakAdmin.updateUser(before.keycloakUserId, {
-      email,
+      email: email ?? undefined,
       displayName,
       enabled: this.isKeycloakUserEnabled(accountStatus),
       roles: [adminRole]
@@ -1224,6 +1230,13 @@ export class AccountAccessService {
         email: account.email,
         reason: "account_not_active",
         accountStatus: account.accountStatus
+      }, actorId);
+      return;
+    }
+
+    if (!account.email) {
+      await this.writeSystemAudit("account.invite.skipped", "UserAccount", account.id, null, {
+        reason: "no_email"
       }, actorId);
       return;
     }

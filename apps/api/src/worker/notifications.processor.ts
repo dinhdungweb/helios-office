@@ -46,6 +46,8 @@ export class NotificationsProcessor implements OnModuleInit {
       : [];
 
     for (const recipient of recipients) {
+      // AU-05: accounts made without an email only get in-app notifications.
+      if (!recipient.email) continue;
       const email = renderNotificationEmail({
         recipientName: recipient.displayName,
         title: input.title,

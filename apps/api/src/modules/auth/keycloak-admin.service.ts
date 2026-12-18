@@ -33,7 +33,8 @@ type KeycloakRealmRepresentation = {
 
 export type ProvisionKeycloakUserInput = {
   createOnly?: boolean;
-  email: string;
+  // AU-05: optional, like 1Office; then username identifies the person.
+  email?: string;
   displayName: string;
   enabled: boolean;
   initialPassword?: string;
@@ -69,7 +70,9 @@ export class KeycloakAdminService {
   constructor(private readonly config: ConfigService) {}
 
   async provisionUser(input: ProvisionKeycloakUserInput) {
-    const username = this.normalizeUsername(input.username ?? input.email);
+    const login = input.username ?? input.email;
+    if (!login) throw new BadRequestException("Cần tên đăng nhập hoặc email để tạo tài khoản.");
+    const username = this.normalizeUsername(login);
     const existing = await this.findUser(username, input.email);
     const profile = this.splitDisplayName(input.displayName);
 
@@ -108,7 +111,7 @@ export class KeycloakAdminService {
         firstName: profile.firstName,
         lastName: profile.lastName,
         enabled: input.enabled,
-        emailVerified: true,
+        emailVerified: Boolean(input.email),
         requiredActions: input.requiredActions ?? [],
         credentials: input.initialPassword
           ? [
@@ -418,12 +421,16 @@ export class KeycloakAdminService {
     }
   }
 
-  private async findUser(username: string, email: string) {
+  private async findUser(username: string, email?: string) {
     const token = await this.getAdminToken();
     const byUsername = await this.searchUsers({ username, exact: "true" }, token);
 
     if (byUsername[0]) {
       return byUsername[0];
+    }
+
+    if (!email) {
+      return null;
     }
 
     const byEmail = await this.searchUsers({ email, exact: "true" }, token);

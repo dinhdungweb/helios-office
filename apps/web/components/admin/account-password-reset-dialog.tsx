@@ -13,7 +13,8 @@ const initialState: PasswordFormState = { ok: false };
 
 function ResetDialog({ account, initialMethod, onClose }: { account: ManagedUserAccount; initialMethod: ResetMethod; onClose: () => void }) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
-  const [method, setMethod] = useState<ResetMethod>(initialMethod);
+  // AU-05: an account made without email can only get a temporary password.
+  const [method, setMethod] = useState<ResetMethod>(account.email ? initialMethod : "temporary_password");
   const [copied, setCopied] = useState(false);
   const [state, formAction, isPending] = useActionState(resetAccountPasswordAction, initialState);
 
@@ -59,16 +60,16 @@ function ResetDialog({ account, initialMethod, onClose }: { account: ManagedUser
           <input name="accountId" type="hidden" value={account.id} />
           <input name="method" type="hidden" value={method} />
           <p className="password-dialog-target">
-            Tài khoản: <strong>{account.name}</strong> ({account.email})
+            Tài khoản: <strong>{account.name}</strong> ({account.email ?? account.username})
           </p>
 
           <fieldset className="password-dialog-methods">
             <legend>Cách đặt lại</legend>
             <label>
-              <input checked={method === "email"} name="methodChoice" type="radio" onChange={() => setMethod("email")} />
+              <input checked={method === "email"} disabled={!account.email} name="methodChoice" type="radio" onChange={() => setMethod("email")} />
               <span>
                 <strong>Gửi email đặt lại mật khẩu</strong>
-                <small>Người dùng tự đặt mật khẩu mới qua đường dẫn trong email. Cần bật SMTP.</small>
+                <small>{account.email ? "Người dùng tự đặt mật khẩu mới qua đường dẫn trong email. Cần bật SMTP." : "Tài khoản chưa có email."}</small>
               </span>
             </label>
             <label>

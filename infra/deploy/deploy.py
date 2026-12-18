@@ -98,6 +98,9 @@ def additive_sql(sql, existing_tables):
         elif words[:2] == ["CREATE", "INDEX"]:
             if any(w in {"DROP", "TRUNCATE", "PROGRAM"} for w in words):
                 raise RuntimeError("Unsupported index expression")
+        elif words[:2] == ["ALTER", "TABLE"] and len(parts) == 9 and words[3:5] == ["ALTER", "COLUMN"] and words[6:] == ["DROP", "NOT", "NULL"]:
+            # Relaxing a NOT NULL only widens what the column accepts; the previous app keeps writing values.
+            pass
         elif words[:2] == ["ALTER", "TABLE"]:
             if len(words) < 5 or words[3] != "ADD":
                 raise RuntimeError("Only ADD migrations are automatic")
