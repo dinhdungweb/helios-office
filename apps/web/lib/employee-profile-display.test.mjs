@@ -1,6 +1,19 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { employeeEditorTypeOptions, employeeGenderLabel, employeeRankLabel, employeeTypeLabel, employeeTypeOptions, isProbationEmployee } from './employee-profile-display.ts';
+import { employeeEditorTypeOptions, employeeGenderLabel, employeeJobTitleLabel, employeePositionLabel, employeeRankLabel, employeeTypeLabel, employeeTypeOptions, isProbationEmployee } from './employee-profile-display.ts';
+
+test('HR-01/02/03 keep position and title separate with partial job catalogs', () => {
+  for (const [employee, expected] of [
+    [{ jobTitleName: 'Chuyên viên', title: 'Chuyên viên' }, ['--', 'Chuyên viên']],
+    [{ positionName: 'Nhân sự', title: 'Nhân sự' }, ['Nhân sự', '--']],
+    [{ positionName: 'Nhân sự', jobTitleName: 'Chuyên viên', title: 'Nhân sự - Chuyên viên' }, ['Nhân sự', 'Chuyên viên']],
+    [{ title: 'Công việc tự nhập' }, ['--', 'Công việc tự nhập']],
+    [{ positionId: 'pos', title: 'Tên vị trí đã lưu' }, ['--', '--']],
+    [{}, ['--', '--']]
+  ]) {
+    assert.deepEqual([employeePositionLabel(employee), employeeJobTitleLabel(employee)], expected);
+  }
+});
 
 test('HR-02 displays the selected rank separately from the job title', () => {
   const employee = {

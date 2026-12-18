@@ -1,3 +1,9 @@
+## 18/12/2026 · HR-01, HR-02, HR-03 · Vị trí và chức danh khi danh mục thiếu
+
+Chrome HELIOSOFFICIAL trên PostgreSQL tách biệt. Tạo hồ sơ Thử việc với vị trí, chức danh và cấp bậc khác nhau. Tìm lại từ danh sách, mở Công việc & Hợp đồng, sửa riêng tên rồi kiểm tra lại. Dữ liệu giữ đúng cả ba trường. Tạo thêm với riêng chức danh, riêng vị trí và tên công việc tự nhập. Thử bỏ trống tên khi cả hai danh mục không có lựa chọn, form giữ dữ liệu và báo đúng trường.
+
+Trước khi sửa, danh sách lặp tên chức danh sang vị trí khi không chọn vị trí. Sau sửa, danh sách, thẻ tổng quan và chi tiết không lặp giá trị. Tệp CSV nhân sự sử dụng cùng cách lấy nhãn. Đã kiểm tra TypeScript và 130 ca kiểm thử giao diện.
+
 ## 18/12/2026 · HR-01 đến HR-04 · Tạo và mở lại hồ sơ
 
 Chrome HELIOSOFFICIAL, quản trị trên local 3150 và production bba0f1a. Đã kiểm tra Tạo nhanh → Hồ sơ nhân sự, lưu một hồ sơ QA mỗi bên, tìm theo mã rồi mở lại từ danh sách. Đúng ID, phòng, vị trí, chức danh và ngày vào. Đã kiểm tra quá trình tiếp nhận và nhật ký tạo. Không cấp tài khoản, không lập hợp đồng hoặc nhập lương. Local có thêm danh mục trình độ và ba trường tự định nghĩa, production chưa cấu hình. Đã mở danh sách, hồ sơ và form thêm trên 1Office Trial để so sánh nhãn.

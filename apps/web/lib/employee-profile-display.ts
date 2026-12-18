@@ -1,9 +1,23 @@
 type Profile = {
   profileData?: Record<string, unknown> | null;
   employeeType?: string | null;
+  positionId?: string | null;
+  positionName?: string | null;
+  title?: string | null;
   jobTitleId?: string | null;
   jobTitleName?: string | null;
 };
+
+export function employeePositionLabel(employee: Profile) {
+  return employee.positionName?.trim() || "--";
+}
+
+export function employeeJobTitleLabel(employee: Profile) {
+  // The API also generates title from the position. Only use free text without either catalog.
+  if (employee.jobTitleName?.trim()) return employee.jobTitleName.trim();
+  if (employee.jobTitleId || employee.positionId || employee.positionName?.trim()) return "--";
+  return employee.title?.trim() || "--";
+}
 
 const employeeTypes = new Map([
   ["official", "Nhân viên chính thức"],

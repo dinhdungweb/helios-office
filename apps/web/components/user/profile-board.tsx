@@ -1,5 +1,5 @@
 import {formatMinimumWageAmount} from "@/lib/minimum-wage-format";
-import { employeeGenderLabel, employeeTypeLabel } from "@/lib/employee-profile-display";
+import { employeeGenderLabel, employeeJobTitleLabel, employeePositionLabel, employeeTypeLabel } from "@/lib/employee-profile-display";
 import {EmployeeEmploymentStatusButton} from "./employee-employment-status";
 import {
   ArrowSquareOut,
@@ -548,8 +548,8 @@ function ProfilePanel({
 function InfoCard({ employee }: { employee?: EmployeeDirectoryRecord }) {
   const rows = employeeProfileRows(employee);
   const fullName = employee?.fullName ?? "Đặng Đình Dũng";
-  const title = employee?.jobTitleName ?? employee?.title ?? "Nhân viên Fulltime";
-  const position = employee?.positionName ?? employee?.title ?? "Web";
+  const title = employee ? employeeJobTitleLabel(employee) : "Nhân viên Fulltime";
+  const position = employee ? employeePositionLabel(employee) : "Web";
   const department = employee?.department ?? "Phòng MKT";
   const employeeCode = employee?.code ?? "SRG-035/VP.23";
   const status = profileStatusLabel(employee?.status,employee?.employmentStatus);
@@ -566,8 +566,8 @@ function InfoCard({ employee }: { employee?: EmployeeDirectoryRecord }) {
           </div>
           <div>
             <h2>{fullName}</h2>
-            <p>{title}</p>
-            <p>{position} • {department}</p>
+            <p>{title === "--" ? position : title}</p>
+            <p>{position !== "--" && title !== "--" ? `${position} • ` : ""}{department}</p>
           </div>
         </div>
 
@@ -1087,8 +1087,8 @@ function WorkInfoPanel({ employee, rankLabel }: { employee?: EmployeeDirectoryRe
   const fields = employee ? [
     { label: "Trạng thái", value: profileStatusLabel(employee.status,employee.employmentStatus), variant: "status" as const },
     { label: "Phòng ban", value: employee.department },
-    { label: "Vị trí", value: employee.positionName ?? "--" },
-    { label: "Chức danh", value: employee.jobTitleName ?? employee.title ?? "--" },
+    { label: "Vị trí", value: employeePositionLabel(employee) },
+    { label: "Chức danh", value: employeeJobTitleLabel(employee) },
     { label: "Ngày vào", value: formatProfileDate(employee.startDate) },
     { label: "Ngày chính thức", value: formatProfileDate(employee.officialStartDate) },
     { label: "Loại lao động", value: employeeTypeLabel(employee) },

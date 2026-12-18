@@ -41,7 +41,7 @@ import type { EmployeeDirectoryRecord, EmployeeImportType, EmployeeManagerOption
 import { personnelListFilters, personnelListHref, personnelListParams, type PersonnelListQuery } from "@/lib/personnel-list-query";
 
 import type { PersonnelFilter } from "@/lib/dashboard-filters";
-import { employeeGenderLabel, employeeRankLabel } from "@/lib/employee-profile-display";
+import { employeeGenderLabel, employeeJobTitleLabel, employeePositionLabel, employeeRankLabel } from "@/lib/employee-profile-display";
 
 const tabs: Array<{ key: PersonnelFilter; label: string }> = [
   { key: "all", label: "Tất cả" },
@@ -63,11 +63,11 @@ function formatDate(value?: string | null) {
 }
 
 function positionLabel(employee: EmployeeDirectoryRecord) {
-  return employee.positionName ?? employee.title ?? "--";
+  return employeePositionLabel(employee);
 }
 
 function titleLabel(employee: EmployeeDirectoryRecord) {
-  return employee.jobTitleName ?? employee.title ?? "--";
+  return employeeJobTitleLabel(employee);
 }
 
 function accountCreatedDate(employee: EmployeeDirectoryRecord) {
