@@ -1,3 +1,9 @@
+## 19/12/2026 · HR-04 · Đối chiếu 10 thẻ và hoàn thiện ba luồng sửa hồ sơ
+
+- Đã kiểm tra từng thẻ trên production trước phát hành. Đã dùng Chrome HELIOSOFFICIAL đối chiếu Trial với QA local. Đọc QR hoặc OCR trên thiết bị, sửa hay bỏ kết quả từng trường rồi mới điền vào bản nháp. Địa chỉ có nhiều điểm đến cần người dùng chọn.
+- Bổ sung Cài đặt nhân sự → Hợp đồng lao động → Ngạch bậc lương. Hỗ trợ mức cố định, dải và hệ số. Chọn theo vị trí và lưu bậc theo kỳ. Giữ phiên bản lịch sử, kiểm tra quyền, mã hóa tiền và ghi nhật ký. Đã thử quyền riêng cho lương và thông tin nhạy cảm.
+- Đã lưu và mở lại ảnh, địa chỉ và bậc thử. Chi tiết về [đối chiếu, kết quả và giới hạn](test-reports/2026-12-19-hr04-ocr-grades.md).
+
 ## 19/12/2026 · HR-04 · Đối chiếu bổ sung với 1Office Trial
 
 - Từ danh sách mở trang sửa riêng, đổi ảnh đại diện, tra địa chỉ và nơi cấp, kiểm tra dữ liệu từ QR trước khi điền, gắn tệp vào từng mặt giấy tờ và từng dòng chứng chỉ. Thân nhân có ba địa chỉ riêng. Đơn vị ban hành có danh mục và chức năng thêm theo quyền.

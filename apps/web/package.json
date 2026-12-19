@@ -3,6 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "postinstall": "node scripts/prepare-personnel-ocr.mjs",
+    "prebuild": "node scripts/prepare-personnel-ocr.mjs",
     "dev": "next dev --port 3000",
     "build": "next build",
     "start": "next start --port 3000",
@@ -16,6 +18,7 @@
     "@mantine/hooks": "^9.5.2",
     "@mantine/tiptap": "^9.5.2",
     "@radix-ui/react-tabs": "^1.1.13",
+    "@tesseract.js-data/vie": "1.0.0",
     "@tiptap/extension-image": "^3.30.3",
     "@tiptap/extension-link": "^3.30.3",
     "@tiptap/extension-placeholder": "^3.30.3",
@@ -31,6 +34,8 @@
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "socket.io-client": "^4.8.4",
+    "tesseract.js": "7.0.0",
+    "tesseract.js-core": "7.0.0",
     "zod": "^4.1.13"
   },
   "devDependencies": {

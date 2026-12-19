@@ -954,6 +954,7 @@ model JobPosition {
   employees       Employee[]
   welfarePackages WelfarePackage[]
   roleSalaries    EmployeeRoleSalary[]
+  salaryGrades    SalaryGradePosition[]
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
 }
@@ -2504,9 +2505,60 @@ model SalaryProfileLine {
   component       SalaryComponent @relation(fields: [componentId], references: [id])
   // Encrypted, whole VND.
   amount          String
+  // HR-04. A profile records the selected step as it was at approval time.
+  // Editing a catalogue or moving positions never rewrites prior agreements.
+  gradeId         String?
+  gradeLevel      Int?
+  gradeName       String?
+  gradeCode       String?
+  gradePositionId String?
 
   @@index([salaryProfileId])
   @@index([componentId])
+}
+
+// HR-04. Only active grades assigned to the employee's position can be picked.
+model SalaryGrade {
+  id          String                @id @default(uuid())
+  code        String
+  codeKey     String                @unique
+  name        String
+  description String?
+  status      JobCatalogStatus      @default(active)
+  kind        String
+  editable    Boolean               @default(false)
+  // Encrypted unit amount for scales calculated from a coefficient.
+  baseAmount  String?
+  positions   SalaryGradePosition[]
+  levels      SalaryGradeLevel[]
+  createdById String
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+}
+
+model SalaryGradePosition {
+  gradeId    String
+  grade      SalaryGrade @relation(fields: [gradeId], references: [id], onDelete: Cascade)
+  positionId String
+  position   JobPosition @relation(fields: [positionId], references: [id], onDelete: Cascade)
+
+  @@id([gradeId, positionId])
+  @@index([positionId])
+}
+
+model SalaryGradeLevel {
+  id      String      @id @default(uuid())
+  gradeId String
+  grade   SalaryGrade @relation(fields: [gradeId], references: [id], onDelete: Cascade)
+  level   Int
+  months  Int
+  // Encrypted whole VND. A fixed or derived amount, or both range endpoints.
+  amount      String?
+  min         String?
+  max         String?
+  coefficient Decimal? @db.Decimal(12, 6)
+
+  @@unique([gradeId, level])
 }
 
 // CT-10: source Word file and the fields recognized at upload.

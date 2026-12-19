@@ -104,8 +104,8 @@ export function PersonalFields({ employee: e, options, taxCode, idScan }: Fields
         <Field name="militaryStatus" label="Nghĩa vụ quân sự" value={val("militaryStatus")} options={list({ completed: "Đã hoàn thành", exempted: "Miễn nghĩa vụ" })}/>
       </div>
       <PersonnelAddressField wide name="birthPlace" label="Nơi sinh" value={val("birthPlace")} />
-      <PersonnelAddressField wide name="hometown" label="Nguyên quán" value={val("hometown")} />
-      <PersonnelAddressField name="nationality" label="Quốc tịch" value={val("nationality")} />
+      <PersonnelAddressField wide key={"hometown-" + idScan?.revision} name="hometown" label="Nguyên quán" value={idScan?.hometown ?? val("hometown")} />
+      <PersonnelAddressField key={"nationality-" + idScan?.revision} name="nationality" label="Quốc tịch" value={idScan?.nationality ?? val("nationality")} />
       <Field name="maritalStatus" label="Tình trạng hôn nhân" value={val("maritalStatus")} options={list({single:"Độc thân",married:"Kết hôn"})}/>
       <Field name="ethnicity" label="Dân tộc" value={val("ethnicity") === "kinh" ? "Kinh" : val("ethnicity")} />
       <Field name="religion" label="Tôn giáo" value={val("religion")} />
@@ -132,7 +132,7 @@ export function Contacts({ employee: e, idScan }: Pick<Fields, "employee"> & { i
       <Field name="phone" label="Điện thoại" type="tel" value={val("phone")} />
       <Field name="email" label="Email" type="email" value={val("personalEmail") || val("email")} />
       <Field key={"permanentAddress-" + idScan?.revision} name="permanentAddress" label="Thường trú, số nhà, đường" value={idScan?.permanentAddress ?? val("permanentAddress")} />
-      <PersonnelAddressField name="permanentWard" label="Phường xã, Quận huyện, Tỉnh thành" value={val("permanentWard")} />
+      <PersonnelAddressField key={"permanentWard-" + idScan?.revision} name="permanentWard" label="Phường xã, Quận huyện, Tỉnh thành" value={idScan?.permanentWard ?? val("permanentWard")} />
       <Field name="currentAddress" label="Chỗ ở hiện nay, số nhà, đường" value={val("currentAddress")} />
       <PersonnelAddressField name="currentWard" label="Phường xã, Quận huyện, Tỉnh thành" value={val("currentWard")} />
       <Field name="workEmail" label="Email công việc" type="email" value={e.workEmail} maxLength={254} />

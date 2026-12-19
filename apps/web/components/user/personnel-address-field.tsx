@@ -3,11 +3,12 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { bindAssignmentPickerDismissal } from "@/components/hcns/assignment-picker-dismissal";
 import { useFloatingMenu } from "@/components/ui/form-controls";
-import { FormInput, IconButton } from "@/components/ui/primitives";
+import { Button, FormInput, IconButton } from "@/components/ui/primitives";
 import { MagnifyingGlass, X } from "@/lib/icons";
 import {
   addressSelection, findPersonnelAddresses, indexVietnameseAddresses, issuingPlaceOptions, nationalityOptions, type PersonnelAddress
 } from "@/lib/personnel-addresses";
+import { convertPersonnelAddress, type PersonnelAddressConversion } from "@/lib/personnel-address-conversion";
 import editor from "./personnel-profile-edit.module.css";
 import css from "./personnel-address-field.module.css";
 
@@ -33,6 +34,32 @@ type AddressProps = {label: string; value: string; wide?: boolean} & ({
   compact: true;
   onSelection: (value: string) => void;
 });
+
+function LegacyAddress({ original, onApply }: { original: string; onApply: (label: string) => void }) {
+  const [result, setResult] = useState<PersonnelAddressConversion>();
+  const marked = /\(dữ liệu cũ\)\s*$/i.test(original);
+  useEffect(() => {
+    let active = true;
+    void convertPersonnelAddress(original).then(data => { if (active) setResult(data); });
+    return () => { active = false; };
+  }, [original]);
+
+  // A stored free-text field may contain the street as well. Only replace a
+  // commune selection here. OCR handles the separate street and commune inputs.
+  if (!result || result.street || result.status === "current" || (!marked && !result.options.length)) return null;
+  return <details className={css.conversion}>
+    <summary>Đổi sang địa chỉ mới</summary>
+    {result.options.length === 0
+      ? <p>Chưa xác định được địa chỉ mới. Vui lòng chọn đủ xã, phường và tỉnh, thành phố.</p>
+      : <>
+        <p>{result.status === "ambiguous"
+          ? "Đơn vị cũ được chia tách. Chọn địa chỉ mới theo nơi cư trú."
+          : "Địa chỉ sau sáp nhập"}</p>
+        {result.options.map(({ ward }) =>
+          <Button key={ward} onClick={() => onApply(ward)}>{ward}</Button>)}
+      </>}
+  </details>;
+}
 
 export function PersonnelAddressField({ name, label, value, wide, compact, onSelection }: AddressProps) {
   const id = useId();
@@ -141,5 +168,7 @@ export function PersonnelAddressField({ name, label, value, wide, compact, onSel
           )}
       </div>}
     </div>
+    {!compact && name !== "nationality" && selected && <LegacyAddress key={selected} original={selected}
+      onApply={ward => { setSelected(ward); input.current?.focus(); }}/>}
   </>;
 }

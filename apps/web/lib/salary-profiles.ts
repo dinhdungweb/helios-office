@@ -15,7 +15,9 @@ export type SalaryComponent = {
   createdAt: string;
 };
 
-export type SalaryLine = { id: string; componentId: string; code: string; name: string; kind: SalaryComponentKind; amount: number };
+export type SalaryLine = {
+  gradeId?: string; gradeLevel?: number; gradeName?: string; gradeCode?: string; gradePositionId?: string;
+  id: string; componentId: string; code: string; name: string; kind: SalaryComponentKind; amount: number };
 
 export type SalaryProfile = {
   id: string;
@@ -39,7 +41,7 @@ export type SalaryHistory = {
 };
 
 // One group of the editor: from a date, a few salary / allowance lines.
-export type SalaryGroupInput = { effectiveFrom: string; note?: string; insuranceSalary?: number; lines: { componentId: string; amount: number }[] };
+export type SalaryGroupInput = { effectiveFrom: string; note?: string; insuranceSalary?: number; lines: { componentId: string; amount: number; gradeId?: string; gradeLevel?: number }[] };
 
 export const SALARY_KIND_LABEL: Record<SalaryComponentKind, string> = { salary: "Lương", allowance: "Phụ cấp" };
 

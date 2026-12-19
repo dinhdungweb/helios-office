@@ -27,6 +27,7 @@ export { makePersonnelRecordDrafts, validatePersonnelRecords } from "@/lib/perso
 
 type RecordProps = {
   records: EmployeeRecords | null;
+  readIdentity?: () => PersonnelIdResult;
   onScan?: (data: PersonnelIdResult) => void;
   drafts: PersonnelRecordDrafts;
   setDrafts: Dispatch<SetStateAction<PersonnelRecordDrafts>>;
@@ -128,10 +129,10 @@ function ConfirmRecordRemoval({ label, onRemove }: { label: string; onRemove: ()
   </>;
 }
 
-function RecordControl({ records, setDrafts, row, field, group, onScan }: Omit<RecordProps, "drafts"> & { row: RecordRow; field: Field; group: RecordGroup }) {
+function RecordControl({ records, setDrafts, row, field, group, onScan, readIdentity }: Omit<RecordProps, "drafts"> & { row: RecordRow; field: Field; group: RecordGroup }) {
   const { key, label, options, type } = field;
   const id = useId();
-  const [scan, setScan] = useState<File>();
+  const [scan, setScan] = useState<{file: File; current: PersonnelIdResult}>();
   const tax = group === "tax" && key === "taxCode";
   const value = row.values[key] ?? "";
   const writable = records && canWriteGroup(records, group);
@@ -157,6 +158,7 @@ function RecordControl({ records, setDrafts, row, field, group, onScan }: Omit<R
           else delete files.identityBackImage;
           if (result.number) values.number = result.number;
           if (result.issuedDate) values.issuedDate = result.issuedDate;
+          if (result.issuedPlace) values.issuedPlace = result.issuedPlace;
         } else if (file) files[key] = file;
         else if (files[key]) delete files[key]; // Cancel a replacement and show the saved file.
         else values[slot] = "";
@@ -168,12 +170,14 @@ function RecordControl({ records, setDrafts, row, field, group, onScan }: Omit<R
         kind={group === "certificate" ? "certificate" : group === "family" ? "family" : "identity"}
         file={row.files[key]} savedUrl={fileId ? "/api/files/" + encodeURIComponent(fileId) : undefined}
         savedName={row.values[slot.replace(/Id$/, "Name")]} disabled={!writable}
-        onChange={file => file && group === "national_id" ? setScan(file) : update(file)}/>
-      {scan && <PersonnelIdDialog front={front ? scan : row.files.identityFrontImage}
-        back={front ? row.files.identityBackImage : scan} onCancel={()=>setScan(undefined)}
+        onChange={file => file && group === "national_id" ? setScan({file, current: {
+          ...readIdentity?.(), number: row.values.number, issuedDate: row.values.issuedDate, issuedPlace: row.values.issuedPlace
+        }}) : update(file)}/>
+      {scan && <PersonnelIdDialog current={scan.current} front={front ? scan.file : row.files.identityFrontImage}
+        back={front ? row.files.identityBackImage : scan.file} onCancel={()=>setScan(undefined)}
         onConfirm={result=>{
           update(undefined, result);
-          if (result.number) onScan?.(result);
+          onScan?.(result);
           setScan(undefined);
         }}/>}
     </>;
@@ -216,7 +220,7 @@ export function PersonnelTaxCode({ drafts, records, setDrafts }: RecordProps) {
   return <RecordControl group="tax" row={drafts.tax[0]} records={records} setDrafts={setDrafts} field={fields.tax[0]} />;
 }
 
-function RecordGroupRows({ group, drafts, setDrafts, records, onScan }: RecordProps & { group: RecordGroup }) {
+function RecordGroupRows({ group, drafts, setDrafts, records, onScan, readIdentity }: RecordProps & { group: RecordGroup }) {
   const rows = drafts[group].filter(item => !item.removed);
   const writable = records && canWriteGroup(records, group);
   const label = recordGroups[group].toLocaleLowerCase("vi");
@@ -238,7 +242,7 @@ function RecordGroupRows({ group, drafts, setDrafts, records, onScan }: RecordPr
             ).filter(field => field.key !== "occupation" || row.initial.occupation).map(field => (
               <div className="personnel-create-field" style={{width: field.width ?? 160}} key={field.key}>
                 {field.key !== "certificateAttachment" && <span>{field.label}</span>}
-                <RecordControl group={group} row={row} field={field} records={records} setDrafts={setDrafts} onScan={onScan} />
+                <RecordControl group={group} row={row} field={field} readIdentity={readIdentity} records={records} setDrafts={setDrafts} onScan={onScan} />
               </div>
             ))}
             {writable && group !== "tax" && (row.id || !["national_id","passport"].includes(group)) && (

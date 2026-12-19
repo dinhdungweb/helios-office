@@ -1,0 +1,127 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  gradeScale, updateGradeScale, validatedLevels, gradeDifference, gradeStepDifference, editGradeRow, removeGradeRow
+} from "./salary-grade-generator.ts";
+
+test("HR-04 Trial starts with an empty calculation and a placeholder first row", () => {
+  const draft = gradeScale();
+  assert.equal(draft.count, "");
+  assert.equal(draft.method, "even");
+  assert.equal(draft.kind, "fixed");
+  assert.deepEqual(draft.rows, [{ level: 1, min: "", max: "", months: "12" }]);
+  assert.ok("error" in validatedLevels(draft));
+});
+
+test("HR-04 Trial fixed scale is linear and compares the displayed amounts to the prior step", () => {
+  const scale = updateGradeScale(gradeScale(), { min: "1820164", count: "3", percent: "10" });
+  assert.equal(scale.increment, "182016");
+  assert.deepEqual(validatedLevels(scale), { levels: [
+    { level: 1, months: 12, amount: 1820164 },
+    { level: 2, months: 12, amount: 2002000 },
+    { level: 3, months: 0, amount: 2184000 }
+  ] });
+  assert.deepEqual(scale.rows.map((row, i) => gradeDifference(row.min, scale.rows[i-1]?.min)),
+    ["—", "+181.836đ (+10%)", "+182.000đ (+9.1%)"]);
+  assert.equal(gradeDifference("5000", "0"), "+5.000đ");
+});
+
+test("HR-04 fixed steps and percentages recalculate from the most recently entered basis", () => {
+  const base = updateGradeScale(gradeScale(), { min: "4000000", count: "3", increment: "100000" });
+  assert.equal(base.percent, "2.5");
+  const doubled = updateGradeScale(base, { min: "8000000" });
+  assert.equal(doubled.increment, "100000");
+  assert.deepEqual(doubled.rows.map(r => r.min), ["8000000", "8100000", "8200000"]);
+  const byPercent = updateGradeScale(doubled, { percent: "12.5" });
+  assert.equal(byPercent.increment, "1000000");
+  assert.equal(updateGradeScale(byPercent, { min: "4000000" }).increment, "500000");
+});
+
+test("HR-04 manual edits preserve exact values, last blank duration, and custom periods", () => {
+  const source = { kind: "range", levels: [
+    { level: 1, min: 1820164, max: 2345678, months: 6 },
+    { level: 2, min: 3900012, max: 5400234, months: 0 }
+  ] };
+  const draft = gradeScale(source);
+  assert.equal(draft.method, "custom");
+  assert.equal(draft.rows[1].months, "");
+  assert.deepEqual(validatedLevels(draft), { levels: source.levels });
+  const extended = updateGradeScale(draft, { count: "3" });
+  assert.deepEqual(extended.rows.map(row => row.months), ["6", "12", ""]);
+  assert.ok("error" in validatedLevels(extended));
+  const changed = editGradeRow(editGradeRow(extended, 2, "min", "6000012"), 2, "max", "7000023");
+  assert.deepEqual(validatedLevels(removeGradeRow(changed, 1)), { levels: [
+    source.levels[0], { level: 2, min: 6000012, max: 7000023, months: 0 }
+  ] });
+  const first = editGradeRow(changed, 0, "min", "1234001");
+  assert.equal(first.min, "1234001");
+  assert.equal(first.rows[1].min, "3900012");
+  assert.equal(first.rows[2].max, "7000023");
+});
+
+test("HR-04 rejects empty values, out-of-range periods, invalid ranges and overflows", () => {
+  const valid = updateGradeScale(gradeScale(), { count: "2", min: "5000000", increment: "1000000" });
+  for (const patch of [
+    { count: "1000" }, { count: "0" }, { min: "" }, { min: "999999999999" }, { increment: "" },
+    { kind: "range", max: "" }, { kind: "range", max: "4000000" }
+  ]) assert.ok("error" in validatedLevels(updateGradeScale(valid, patch)));
+  for (const value of ["", "-1", "1.5", "1201"]) {
+    assert.ok("error" in validatedLevels(editGradeRow(valid, 0, "months", value)));
+  }
+});
+
+test("HR-04 Trial percentage range increases both bounds by the same step and compares midpoints", () => {
+  const scale = updateGradeScale(gradeScale(),
+    { kind: "range", min: "2000000", max: "2750000", count: "3", percent: "10" });
+  assert.deepEqual(validatedLevels(scale), { levels: [
+    { level: 1, months: 12, min: 2000000, max: 2750000 },
+    { level: 2, months: 12, min: 2200000, max: 2950000 },
+    { level: 3, months: 0, min: 2400000, max: 3150000 }
+  ] });
+  assert.deepEqual(scale.rows.map((_, i) => gradeStepDifference(scale, i)),
+    ["—", "+200.000đ (+8.4%)", "+200.000đ (+7.8%)"]);
+});
+
+test("HR-04 Trial coefficient scales multiply the unrounded base and restore editable factors", () => {
+  const initial = updateGradeScale(gradeScale(), { kind: "coefficient" });
+  assert.equal(initial.coefficient, "1");
+  const scale = updateGradeScale(initial, { min: "1820164", coefficient: "1.5", count: "3", increment: "0.25" });
+  assert.equal(scale.percent, "16.7");
+  const levels = [
+    { level: 1, months: 12, amount: 2730246, coefficient: 1.5 },
+    { level: 2, months: 12, amount: 3185287, coefficient: 1.75 },
+    { level: 3, months: 0, amount: 3640328, coefficient: 2 }
+  ];
+  assert.deepEqual(validatedLevels(scale), { levels });
+  assert.deepEqual(scale.rows.map((_, i) => gradeStepDifference(scale, i)),
+    ["—", "+0,25 (+455.041đ)", "+0,25 (+455.041đ)"]);
+  const reopened = gradeScale({ kind: "coefficient", baseAmount: 1820164, levels });
+  assert.equal(reopened.method, "custom");
+  assert.equal(reopened.min, "1820164");
+  assert.deepEqual(validatedLevels(reopened), { levels });
+  const changed = editGradeRow(reopened, 1, "coefficient", "1.750001");
+  assert.equal(changed.rows[1].min, "3185289");
+  assert.equal(changed.rows[0].min, "2730246");
+  assert.equal(removeGradeRow(changed, 0).min, "1820164");
+  assert.deepEqual(updateGradeScale(changed, { min: "1000000" }).rows.map(r => r.min),
+    ["1500000", "1750001", "2000000"]);
+});
+
+test("HR-04 applies coefficient precision, validates limits and clears factors on switching units", () => {
+  const base = updateGradeScale(gradeScale(), { kind: "coefficient", min: "100", count: "3", percent: "25" });
+  assert.equal(base.increment, "0.25");
+  const switched = updateGradeScale(base, { kind: "fixed", increment: "100000" });
+  assert.equal(switched.rows[0].coefficient, undefined);
+  assert.deepEqual(validatedLevels(switched).levels[0], { level: 1, amount: 100, months: 12 });
+  for (const value of ["", "0", "-1", "0.0000001", "1000000"]) {
+    assert.ok("error" in validatedLevels(updateGradeScale(base, { coefficient: value })));
+  }
+  for (const min of ["", "0", "999999999999"]) {
+    assert.ok("error" in validatedLevels(updateGradeScale(base, { min })));
+  }
+});
+
+test("HR-04 rounds exact half đồng up for fractional coefficients", () => {
+  const scale = updateGradeScale(gradeScale(), { kind: "coefficient", min: "2000100", coefficient: "1.005", count: "1" });
+  assert.equal(scale.rows[0].min, "2010101");
+});

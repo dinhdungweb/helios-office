@@ -11,6 +11,7 @@ import type { EmployeeDirectoryRecord } from "@/lib/employee-directory-api";
 import { uploadEmployeeDocumentAction } from "@/lib/employee-profile-actions";
 import { formatDay, type EmployeeRecords } from "@/lib/employee-records";
 import { welfareMethodLabel, type EmployeeWelfareResult } from "@/lib/employee-welfare";
+import { discardGradeChoices } from "@/lib/personnel-salary-drafts";
 import { saveSalaryEditAction } from "@/lib/salary-profile-actions";
 import type { getSalaryHistory } from "@/lib/salary-profiles-api";
 import { formatMoney, type SalaryComponent } from "@/lib/salary-profiles";
@@ -129,9 +130,26 @@ export function PersonnelProfileEditBoard({employee,options,canLinkAccount,recor
   const [salaryForm,setSalaryForm] = useState(String(employee.profileData?.salaryForm || "fixed"));
   const [positionId,setPositionId] = useState(employee.positionId ?? "");
   const profile = employee.profileData ?? {};
-  const personal = {records,drafts,setDrafts, onScan: (result: PersonnelIdResult)=>{
-    const { fullName, birthDate, gender, permanentAddress } = result;
-    setIdScan({fullName, birthDate, gender, permanentAddress, revision: crypto.randomUUID()});
+  // Compare against this draft, including unsaved edits made before scanning.
+  const readIdentity = (): PersonnelIdScan => {
+    const data = form.current ? new FormData(form.current) : undefined;
+    const read = (key: string) => String(data?.get(key) ?? "");
+    return {
+      fullName: read("fullName"), birthDate: read("birthDate"), gender: read("gender"),
+      nationality: read("nationality"), hometown: read("hometown"),
+      permanentAddress: read("permanentAddress"), permanentWard: read("permanentWard")
+    };
+  };
+  const personal = {records,drafts,setDrafts, readIdentity, onScan: (result: PersonnelIdResult)=>{
+    const draft = readIdentity();
+    let changed = false;
+    for (const key of ["fullName","birthDate","gender","nationality","hometown","permanentAddress","permanentWard"] as const) {
+      if (result[key] !== undefined && result[key] !== draft[key]) {
+        draft[key] = result[key];
+        changed = true;
+      }
+    }
+    if (changed) setIdScan({...draft, revision: crypto.randomUUID()});
   }};
   const target = useRef<HTMLElement | null>(null);
   const saving = useRef(false);
@@ -189,7 +207,7 @@ export function PersonnelProfileEditBoard({employee,options,canLinkAccount,recor
     }
     const issue = validatePersonnelRecords(records,drafts);
     if (issue) return warn(issue,/chứng chỉ/i.test(issue)?2:0);
-    const amounts=salaryEditPayload(salary.ok ? salary.data : null,groups,salaryForm);
+    const amounts=salaryEditPayload(salary.ok ? salary.data : null,groups,salaryForm,positionId);
     if (!amounts.ok) return warn(amounts.error,1);
     if (files.some(file=>!file.size || file.size>5*1024*1024)) return warn("Tệp phải có nội dung và không vượt quá 5 MB.",8);
     // A temporary switch to offboarding must not persist a date hidden again by reselecting active.
@@ -241,6 +259,10 @@ export function PersonnelProfileEditBoard({employee,options,canLinkAccount,recor
     }
   }
 
+  function resetGradeChoices() {
+    setGroups(current => discardGradeChoices(salary.ok ? salary.data : null, current));
+  }
+
   const panels = [
     <>
       <PersonalFields idScan={idScan} employee={employee} options={options} taxCode={<PersonnelTaxCode {...personal}/>}/>
@@ -253,11 +275,17 @@ export function PersonnelProfileEditBoard({employee,options,canLinkAccount,recor
       <EmployeeCustomCreateFields employeeId={employee.id} disabled={pending} onReady={setReady} onInvalid={()=>show(0)}/>
     </>,
     <>
-      <JobFields employee={employee} options={options} onPosition={setPositionId}
+      <JobFields employee={employee} options={options} onPosition={id => {
+        if (positionId !== id) resetGradeChoices();
+        setPositionId(id);
+      }}
         salaryForm={salary.ok && salary.data.permissions.canManage ?
-          <PersonnelSalaryForm value={salaryForm} onChange={setSalaryForm}/> : null}/>
+          <PersonnelSalaryForm value={salaryForm} onChange={value => {
+            if (salaryForm !== value) resetGradeChoices();
+            setSalaryForm(value);
+          }}/> : null}/>
       {salary.ok ? <EditSection title="Thông tin lương và phụ cấp">
-        <PersonnelEditSalary history={salary.data} components={salaryComponents} groups={groups}
+        <PersonnelEditSalary employeeId={employee.id} history={salary.data} components={salaryComponents} groups={groups}
           salaryForm={salaryForm} positionId={positionId} onChange={setGroups}/>
       </EditSection> : !salary.hidden && <p role="alert">{salary.error}</p>}
       <JobSettings employee={employee} options={options} canLinkAccount={canLinkAccount} onStatus={setStatus}/>

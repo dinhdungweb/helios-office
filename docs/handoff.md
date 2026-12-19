@@ -1,3 +1,7 @@
+## 19/12/2026 · HR-04 · Đọc căn cước, địa chỉ và ngạch bậc
+
+Đã kiểm tra đủ 10 thẻ trên production bản 17abc7d với hồ sơ QA trong phiên đăng nhập. Chrome HELIOSOFFICIAL đã đối chiếu Trial và local, lưu rồi mở lại dữ liệu thử. Đã tắt hai ngạch Trial, ba ngạch local, trả lương thử local về 0 và đóng tài khoản thử local. Xem [biên bản HR-04](test-reports/2026-12-19-hr04-ocr-grades.md). Sau phát hành cần kiểm tra hai migration ngạch lương, ba dịch vụ, tài nguyên OCR và giao diện trong phiên đăng nhập. Không đưa dữ liệu QA vào production.
+
 ## 19/12/2026 · HR-04 · Giấy tờ, thân nhân, chứng chỉ và lương
 
 Đã đối chiếu Chrome Trial và local bằng hồ sơ QA riêng, kiểm tra đủ mười thẻ ở local. Tài khoản thử local đã bị khóa và thu hồi quyền. Hai migration bổ sung địa chỉ và ảnh của thân nhân, danh mục đơn vị ban hành. Xem [biên bản kiểm thử](test-reports/2026-12-19-hr04-parity.md) về giới hạn quét QR, địa chỉ cũ, ngạch bậc, quyền ghi và dữ liệu thử. Khi kiểm tra bản phát hành, đối chiếu phiên bản web, API, worker và hai migration. Cần phiên đăng nhập còn hiệu lực để kiểm tra lại màn hình production.

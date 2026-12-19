@@ -25,6 +25,7 @@ export type PersonnelSettingsItem =
   | "internal-penalty"
   | "benefits"
   | "salary-components"
+  | "salary-grades"
   | "contract-types"
   | "contract-templates"
   | "minimum-wage-regions"
@@ -56,7 +57,10 @@ const generalItems = [
 
 const objectItems = [
   { key: "profile", label: "Hồ sơ nhân sự", children:[{key:"certificate-types",label:"Loại chứng chỉ",href:"/admin/settings/certificate-types"},{key:"minimum-wage-regions",label:"Lương tối thiểu vùng",href:"/admin/settings/minimum-wage-regions"},{key:"education-levels",label:"Trình độ học vấn",href:"/admin/settings/education-levels"}] },
-  { key: "contract-templates", label: "Hợp đồng lao động", href: "/apps/personnel-contract-contract/templates" },
+  { key: "contract", label: "Hợp đồng lao động", children: [
+    { key: "contract-templates", label: "Mẫu hợp đồng", href: "/apps/personnel-contract-contract/templates" },
+    { key: "salary-grades", label: "Ngạch bậc lương", href: "/admin/settings/salary-grades" }
+  ] },
   { key: "decision", label: "Quyết định" }
 ] as const;
 
@@ -117,10 +121,7 @@ function PersonnelSettingsNavigation({
           <CaretDown size={16} weight="duotone" aria-hidden="true" />
         </h2>
         <div>
-          {objectItems.map((item) => "children" in item ? (<details key={item.key} open={item.children.some(child=>child.key===activeItem)}><summary className="has-caret">{item.label}<CaretRight size={15} weight="duotone" aria-hidden="true"/></summary>{item.children.map(child=><a key={child.key} href={child.href} className={activeItem===child.key?"is-current":undefined} aria-current={activeItem===child.key?"page":undefined}>{child.label}</a>)}</details>) : "href" in item ? (
-            <a className={activeItem === item.key ? "is-current" : undefined} key={item.key} href={item.href}
-              aria-current={activeItem === item.key ? "page" : undefined}>{item.label}</a>
-          ) : (
+          {objectItems.map((item) => "children" in item ? (<details key={item.key} open={item.children.some(child=>child.key===activeItem)}><summary className="has-caret">{item.label}<CaretRight size={15} weight="duotone" aria-hidden="true"/></summary>{item.children.map(child=><a key={child.key} href={child.href} className={activeItem===child.key?"is-current":undefined} aria-current={activeItem===child.key?"page":undefined}>{child.label}</a>)}</details>) : (
             <span className="is-disabled has-caret" key={item.key} aria-disabled="true">
               {item.label}
               <CaretRight size={15} weight="duotone" aria-hidden="true" />

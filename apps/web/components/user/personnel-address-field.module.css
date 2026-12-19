@@ -29,3 +29,34 @@
 .menu > button[aria-selected="true"] { background: var(--color-primary-soft); }
 .menu > button span { color: var(--color-accent-primary); }
 .menu > div { color: var(--color-text-secondary); font-style: italic; }
+
+.conversion {
+  grid-column: 1 / -1;
+  margin-top: calc(-1 * var(--space-6));
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+}
+.conversion summary {
+  width: fit-content;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: var(--space-2);
+}
+.conversion summary:hover { color: var(--color-primary); }
+.conversion :is(summary, button):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: var(--space-2);
+}
+.conversion p { margin: var(--space-5) 0; }
+.conversion > button {
+  display: flex;
+  justify-content: flex-start;
+  height: auto;
+  margin-top: var(--space-4);
+  max-width: 100%;
+  min-height: 34px;
+  padding-block: var(--space-4);
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

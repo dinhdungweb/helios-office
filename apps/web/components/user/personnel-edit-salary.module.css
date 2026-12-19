@@ -110,3 +110,7 @@
   .header > *, .pick { grid-column: 1 / -1; }
   .period .pick { grid-template-columns: minmax(94px, 40%) minmax(0, 1fr); }
 }
+.period .amount input[readonly] {
+  background: var(--color-surface-strong);
+  color: var(--color-text-secondary);
+}

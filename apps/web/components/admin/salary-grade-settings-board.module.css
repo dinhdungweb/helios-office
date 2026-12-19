@@ -1,0 +1,191 @@
+.table, .levels {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-base);
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.table { min-width: 950px; }
+.table :is(th,td) {
+  height: 45px;
+  padding: 0 var(--space-7);
+  border-bottom: 1px solid var(--color-border-subtle);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.table th, .levels th {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+}
+.table th:first-child { width: 49px; }
+.table th:nth-child(2) { width: 116px; }
+.table th:nth-child(5) { width: 74px; }
+.table th:nth-child(6) { width: 210px; }
+.table th:last-child { width: 155px; }
+.table tbody tr:is(:hover,:focus-within) { background: var(--color-surface-strong); }
+.table tbody tr[aria-selected="true"] { background: var(--color-primary-soft); }
+.table .empty { height: 160px; text-align: center; color: var(--color-text-secondary); }
+.table td:last-child { position: relative; }
+.table .more { position: absolute; right: var(--space-5); top: 6px; opacity: 0; }
+.table tr:is(:hover,:focus-within) .more { opacity: 1; }
+.nameButton {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.nameButton:hover { text-decoration: underline; }
+.selected {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+  align-items: center;
+  justify-content: flex-end;
+  font-size: var(--font-size-sm);
+}
+
+.dialog:global(.account-dialog) {
+  width: min(800px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  border-radius: var(--radius-md);
+}
+.dialog:global(.account-dialog)[open] { display: flex; flex-direction: column; }
+.dialog::backdrop { background: rgb(0 0 0 / 20%); }
+.dialog :global(.account-dialog-header) {
+  min-height: 50px;
+  padding: var(--space-5) var(--space-8);
+}
+.dialog :global(.account-dialog-header h2) {
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-base);
+  font-weight: 500;
+}
+.dialog :global(.account-dialog-header .icon-button) {
+  color: var(--color-accent-primary);
+  width: 32px;
+  height: 32px;
+}
+.body {
+  min-height: 0;
+  padding: var(--space-8) var(--space-8) 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-top: var(--space-8);
+}
+.body details + details { margin-top: 20px; }
+.body summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  cursor: pointer;
+  width: fit-content;
+  list-style: none;
+  font-size: var(--font-size-md);
+  font-weight: 500;
+  color: var(--color-accent-primary);
+}
+.body summary::-webkit-details-marker { display: none; }
+.body details:not([open]) summary svg { transform: rotate(-90deg); }
+.body summary:hover { text-decoration: underline; }
+.section {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 20px;
+  padding-top: 20px;
+}
+.section > * { width: min(600px,100%); }
+.three, .four { display: grid; gap: var(--space-5); min-width: 0; }
+.three { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.name { grid-column: span 2; }
+.four { grid-template-columns: minmax(0,195fr) minmax(0,93fr) repeat(2,minmax(0,144fr)); }
+.field { position: relative; min-width: 0; }
+.field > span {
+  position: absolute;
+  z-index: 1;
+  inset: -9px auto auto 9px;
+  line-height: 18px;
+  padding-inline: var(--space-3);
+  background: var(--color-surface-muted);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.field em { font-style: normal; color: var(--color-danger); }
+.field > input, .field :global(.leave-control) {
+  height: 48px;
+  min-width: 0;
+  width: 100%;
+  padding-inline: 11px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-xs);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-base);
+  background: var(--color-surface-muted);
+}
+.field :global(.form-select) { width: 100%; min-width: 0; }
+.field :global(.leave-control) > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.field :global(.leave-control) > svg { flex: 0 0 auto; }
+.field > input:disabled {
+  background: var(--color-surface-strong);
+  color: var(--color-text-secondary);
+}
+.field > input:focus, .field :global(.leave-control.is-open) { border-color: var(--color-accent-primary); }
+.field > input:focus, .dialog summary:focus-visible, .nameButton:focus-visible {
+  outline: 1px solid var(--color-accent-primary);
+  outline-offset: 1px;
+}
+.section > .gridWrap { width: 100%; min-width: 0; overflow-x: auto; }
+.levels { min-width: 575px; text-align: center; }
+.levels :is(th,td) {
+  height: 45px;
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-border-subtle);
+}
+.levels th { background: var(--color-surface-strong); }
+.levels th:first-child { width: 48px; }
+.levels th[aria-label] { width: 44px; }
+.levels td input {
+  width: 100%;
+  height: 34px;
+  min-width: 0;
+  padding-inline: var(--space-4);
+  text-align: center;
+}
+.levels td button { width: 24px; height: 24px; min-height: 24px; }
+.section > .add {
+  width: 26px;
+  height: 26px;
+  min-height: 26px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 50%;
+}
+.dialog .footer {
+  padding: var(--space-5);
+  border-top: 1px solid var(--color-border-subtle);
+}
+.dialog .footer button { min-height: 36px; height: 36px; font-size: var(--font-size-sm); }
+.dialog > :global(.account-dialog-error) { margin: var(--space-5) var(--space-8); max-height: 20dvh; overflow-y: auto; }
+@media (hover:none) { .table .more { opacity: 1; } }
+@media (max-width:650px) {
+  .three, .four { grid-template-columns: repeat(2,minmax(0,1fr)); row-gap: 20px; }
+  .three > :first-child { grid-column: 1 / -1; }
+}
+@media (max-width:420px) {
+  .three, .four { grid-template-columns: minmax(0,1fr); }
+  .name { grid-column: auto; }
+}

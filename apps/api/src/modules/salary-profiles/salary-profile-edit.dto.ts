@@ -1,7 +1,7 @@
-import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { ApiProperty, ApiPropertyOptional, OmitType } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { ArrayMaxSize, ArrayUnique, IsArray, IsObject, IsString, Matches, ValidateIf, ValidateNested } from "class-validator";
-import { CreateSalaryProfileDto } from "./salary-profiles.dto";
+import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsInt, IsObject, IsString, Matches, Max, Min, ValidateIf, ValidateNested } from "class-validator";
+import { CreateSalaryProfileDto, SalaryLineDto } from "./salary-profiles.dto";
 
 // Amounts and sources are immutable. A replacement always has a new id, while
 // inserting a later period or scheduling termination can change the end date.
@@ -13,7 +13,26 @@ class PeriodVersion {
   effectiveTo!: string | null;
 }
 
-class EditedGroup extends CreateSalaryProfileDto {
+// Grades are accepted only on the scoped HR-04 route. Other salary sources
+// continue to use SalaryLineDto and cannot supply an unchecked grade snapshot.
+class EditedLine extends SalaryLineDto {
+  @ApiPropertyOptional()
+  @ValidateIf((line, value) => value !== undefined || line.gradeLevel !== undefined)
+  @Matches(/^[\w-]{1,128}$/)
+  gradeId?: string;
+
+  @ApiPropertyOptional()
+  @ValidateIf((line, value) => value !== undefined || line.gradeId !== undefined)
+  @IsInt() @Min(1) @Max(999)
+  gradeLevel?: number;
+}
+
+class EditedGroup extends OmitType(CreateSalaryProfileDto, ["lines"] as const) {
+  @ApiProperty({ type: [EditedLine] })
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(30) @IsObject({ each: true })
+  @Type(() => EditedLine) @ValidateNested({ each: true })
+  lines!: EditedLine[];
+
   @ApiPropertyOptional()
   @ValidateIf((_, value) => value !== undefined)
   @Matches(/^[\w-]{1,128}$/)

@@ -6,8 +6,10 @@ import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import { PiiCipherService } from "../../common/pii/pii-cipher.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
+import { grossSalaryCodes } from "../employee-fields/position-salary";
 import { EMPLOYEE_MANAGE_KEYS } from "../employees/employee-permissions";
 import { writeWorkHistory } from "../work-history/work-history";
+import { gradeColumns, gradeSnapshot, resolveSalaryGrade, type GradeBinding } from "./salary-grade-rules";
 import type { EditSalaryProfilesDto } from "./salary-profile-edit.dto";
 import { SalaryProfilesService, SALARY_PII } from "./salary-profiles.service";
 import { addDays, covers, isReplaced, type TimelineRow } from "./salary-timeline";
@@ -103,13 +105,24 @@ export class SalaryProfileEditService {
     }
     const missing = new Set(removed.map(line => line.componentId));
     for (const line of group.lines) missing.delete(line.componentId);
-    if (!missing.size) return group.lines;
+    const inherited: GradeBinding[] = [];
+    if (!missing.size) return { lines: group.lines, inherited };
     const prior = await tx.salaryProfile.findMany({
       where: { employeeId, effectiveFrom: { lt: day(group.effectiveFrom) } },
       orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }, { id: "desc" }],
       select: {
         effectiveFrom: true, effectiveTo: true,
-        lines: { where: { componentId: { in: [...missing] } }, select: { componentId: true, amount: true } }
+        lines: {
+          where: {
+            componentId: { in: [...missing] },
+            // Selecting a grade replaces the declared gross, even if the
+            // previous gross used CB rather than the default basic code.
+            ...(group.lines.some(line => line.gradeId) && {
+              NOT: { component: { kind: "salary", code: { in: grossSalaryCodes, mode: "insensitive" } } }
+            })
+          },
+          select: { componentId: true, amount: true, ...gradeColumns }
+        }
       }
     });
     const lines = [...group.lines];
@@ -118,12 +131,14 @@ export class SalaryProfileEditService {
       const selected = period.lines.filter(line => missing.has(line.componentId));
       for (const line of selected) {
         lines.push({ componentId: line.componentId, amount: this.pii.decryptAmount(line.amount, SALARY_PII.lineAmount) });
+        const snapshot = gradeSnapshot(line);
+        if (snapshot) inherited.push({ componentId: line.componentId, snapshot });
         missing.delete(line.componentId);
       }
       if (!missing.size) break;
     }
     if (lines.length > 30) throw new BadRequestException("Tối đa 30 khoản, gồm cả khoản áp dụng từ kỳ trước.");
-    return lines;
+    return { lines, inherited };
   }
 
   async edit(user: AuthenticatedUser, employeeId: string, dto: EditSalaryProfilesDto) {
@@ -132,8 +147,8 @@ export class SalaryProfileEditService {
     return this.prisma.$transaction(async tx => {
       // Serialize profile edits even for an employee with no salary yet. Scope
       // checks run after the lock in case HR transferred this employee.
-      const [employee] = await tx.$queryRaw<Array<{ id: string; endDate: Date | null }>>`
-        SELECT "id", "endDate" FROM "Employee" WHERE "id" = ${employeeId} FOR UPDATE
+      const [employee] = await tx.$queryRaw<Array<{ id: string; endDate: Date | null; positionId: string | null; salaryForm: string | null }>>`
+        SELECT "id", "endDate", "positionId", "profileData"->>'salaryForm' AS "salaryForm" FROM "Employee" WHERE "id" = ${employeeId} FOR UPDATE
       `;
       if (!employee) throw new NotFoundException("Không tìm thấy hồ sơ nhân sự.");
       await this.scope.assertEmployeeInScope(await this.scope.resolve(user, EMPLOYEE_MANAGE_KEYS), employeeId);
@@ -145,7 +160,7 @@ export class SalaryProfileEditService {
       }
       const rows = await tx.salaryProfile.findMany({
         where: { employeeId }, select: {
-          id: true, effectiveFrom: true, effectiveTo: true, sourceType: true, lines: { select: { id: true, componentId: true } }
+          id: true, effectiveFrom: true, effectiveTo: true, sourceType: true, lines: { select: { id: true, componentId: true, amount: true, ...gradeColumns } }
         }
       });
       const timeline = rows.map(row => ({
@@ -170,8 +185,17 @@ export class SalaryProfileEditService {
       const added: string[] = [];
       for (const group of [...dto.groups].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom))) {
         const previous = rows.find(row => row.id === group.replacesId);
-        const lines = await this.carryRemovedItems(tx, employeeId, group, previous?.lines ?? []);
+        const chosen = await resolveSalaryGrade(tx, this.pii, employee, group, previous);
+        const { lines, inherited } = await this.carryRemovedItems(tx, employeeId, group, previous?.lines ?? []);
         const inserted = await this.salaries.insert(tx, employeeId, { ...group, lines, sourceType: "manual", createdById: actorId });
+        // Only the scoped editor attaches a grade. The common insert path for
+        // contracts, decisions and imports continues to ignore grade metadata.
+        for (const { componentId, snapshot } of chosen ? [chosen, ...inherited] : inherited) {
+          const { count } = await tx.salaryProfileLine.updateMany({
+            where: { salaryProfileId: inserted.id, componentId }, data: snapshot
+          });
+          if (count !== 1) throw new ConflictException("Không thể xác định dòng lương ngạch.");
+        }
         const spanEnd = salarySpanEnd(live, group.effectiveFrom);
         const limit = spanEnd && (!end || spanEnd < end) ? spanEnd : end;
         if (limit && (!inserted.effectiveTo || inserted.effectiveTo > limit)) {

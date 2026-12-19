@@ -7,6 +7,7 @@ import { PrismaService } from "../../common/prisma/prisma.service";
 import { companyDay } from "../approvals/engine/company-day";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import type { CreateSalaryComponentDto, CreateSalaryProfileDto, UpdateSalaryComponentDto } from "./salary-profiles.dto";
+import { gradeSnapshot } from "./salary-grade-rules";
 import { planInsert, rowAt } from "./salary-timeline";
 import type { SalaryLineDto } from "./salary-profiles.dto";
 import { writeWorkHistory } from "../work-history/work-history";
@@ -253,6 +254,7 @@ export class SalaryProfilesService {
   private present(row: ProfileRow) {
     const lines = row.lines.map((line) => ({
       id: line.id,
+      ...gradeSnapshot(line),
       componentId: line.componentId,
       code: line.component.code,
       name: line.component.name,
