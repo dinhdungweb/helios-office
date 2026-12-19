@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
 import { getEmployeeManagerOptions } from "@/lib/employee-directory-api";
+import { readDirectoryCustomValues } from "@/lib/employee-directory-edit";
+import { employeeJobError } from "@/lib/employee-profile-job";
 
 export type EmployeeDirectoryFormState = {
   ok: boolean;
@@ -72,11 +74,24 @@ async function mutationJson(path: string, body: unknown) {
       throw new Error("Tài khoản hiện tại không có quyền sửa hồ sơ nhân sự.");
     }
 
-    if (response.status === 409) {
+    if ([400, 404, 409].includes(response.status)) {
+      const error = await response.json().catch(() => null);
+      const message = typeof error?.message === "string" ? error.message : "";
+      const jobError = employeeJobError(message);
+      if (jobError) throw new Error(jobError);
+      if (response.status === 404) throw new Error("Không tìm thấy hồ sơ. Vui lòng tải lại danh sách.");
+      if (response.status === 400) {
+        // Show field-level validation, never raw DTO paths or backend details.
+        if (/^Nhập |^.{1,200}: (?:nhập |tối đa |lựa chọn |ngày |giờ |đối tượng )/.test(message)) throw new Error(message);
+        throw new Error(mutationError);
+      }
+      if (message.endsWith("Tải lại hồ sơ.")) {
+        throw new Error("Hồ sơ hoặc cấu hình trường đã thay đổi. Vui lòng mở lại hồ sơ trước khi sửa.");
+      }
       throw new Error("Mã nhân sự, mã chấm công hoặc tài khoản liên kết đã tồn tại.");
     }
 
-    throw new Error(`${path} returned ${response.status}`);
+    throw new Error(mutationError);
   }
 
   return response.json();
@@ -99,34 +114,30 @@ export async function updateEmployeeDirectoryAction(
   formData: FormData
 ): Promise<EmployeeDirectoryFormState> {
   try {
-    const employeeId = readRequiredString(formData, "employeeId");
+    const employeeId = encodeURIComponent(readRequiredString(formData, "employeeId"));
     const accountId = readNullableString(formData, "accountId");
     const currentAccountId = readNullableString(formData, "currentAccountId");
-    const payload = {
-      code: readRequiredString(formData, "code"),
-      fullName: readRequiredString(formData, "fullName"),
-      departmentId: readRequiredString(formData, "departmentId"),
-      positionId: readNullableString(formData, "positionId"),
-      jobTitleId: readNullableString(formData, "jobTitleId"),
-      managerId: readNullableString(formData, "managerId"),
-      status: readRequiredString(formData, "status"),
-      employeeType: readNullableString(formData, "employeeType"),
-      avatarUrl: readNullableString(formData, "avatarUrl"),
-      workEmail: formData.has("workEmail") ? readNullableString(formData, "workEmail") : undefined,
-      workPhone: formData.has("workPhone") ? readNullableString(formData, "workPhone") : undefined,
-      startDate: readRequiredString(formData, "startDate"),
-      officialStartDate: readNullableString(formData, "officialStartDate"),
-      endDate: readNullableString(formData, "endDate"),
-      attendanceCode: readNullableString(formData, "attendanceCode"),
-      attendanceMode: readNullableString(formData, "attendanceMode"),
-      payrollTemplate: readNullableString(formData, "payrollTemplate"),
-      standardWorkdays: readNullableNumber(formData, "standardWorkdays"),
-      minimumWageRegionId:formData.has("minimumWageRegionId")?readNullableString(formData,"minimumWageRegionId"):undefined
-    };
+    // Omitted fields are unchanged. An explicit empty optional field clears it.
+    const payload: Record<string, unknown> = {};
+    for (const key of ["code", "fullName", "departmentId", "status", "startDate"]) {
+      if (formData.has(key)) payload[key] = readRequiredString(formData, key);
+    }
+    for (const key of [
+      "positionId", "jobTitleId", "managerId", "employeeType", "avatarUrl", "workEmail", "workPhone",
+      "officialStartDate", "endDate", "attendanceCode", "attendanceMode", "payrollTemplate", "minimumWageRegionId"
+    ]) {
+      if (formData.has(key)) payload[key] = readNullableString(formData, key);
+    }
+    if (formData.has("standardWorkdays")) {
+      const days = readNullableNumber(formData, "standardWorkdays");
+      if (days !== null && !Number.isFinite(days)) return { ok: false, error: "Công chuẩn không hợp lệ." };
+      payload.standardWorkdays = days;
+    }
+    const customFields = readDirectoryCustomValues(formData);
+    if (customFields) payload.customFields = customFields;
+    if (Object.keys(payload).length) await mutationJson(`/employees/${employeeId}`, payload);
 
-    await mutationJson(`/employees/${employeeId}`, payload);
-
-    if (accountId !== currentAccountId) {
+    if (formData.has("accountId") && accountId !== currentAccountId) {
       await mutationJson(`/employees/${employeeId}/account`, { accountId });
     }
 
@@ -136,7 +147,8 @@ export async function updateEmployeeDirectoryAction(
   } catch (error) {
     return {
       ok: false,
-      error: error instanceof Error ? error.message : mutationError
+      error: error instanceof Error && !(error instanceof TypeError) && !error.message.startsWith("Missing ")
+        ? error.message : mutationError
     };
   }
 }

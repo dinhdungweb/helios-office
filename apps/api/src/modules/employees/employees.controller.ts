@@ -82,7 +82,7 @@ export class EmployeesController {
   @ApiOkResponse({ description: "Update an employee profile within the caller's data scope." })
   async update(@Param("id") id: string, @Body() body: UpdateEmployeeDto, @CurrentUser() user: AuthenticatedUser) {
     const scope = await this.dataScope.resolve(user, MANAGE_KEYS);
-    return this.employeesService.updateEmployee(id, body, user.account?.employeeId ?? undefined, scope);
+    return this.employeesService.updateEmployee(id, body, user.account?.employeeId ?? undefined, scope, user);
   }
 
   @Patch(":id/account")

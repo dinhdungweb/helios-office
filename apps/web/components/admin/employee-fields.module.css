@@ -85,3 +85,9 @@
 .statusButton[data-active=true]{color:var(--color-success);background:var(--color-success-soft)}
 .statusButton[data-active=false]{color:var(--color-danger);background:var(--color-danger-soft)}
 @media(max-width:760px){.catalog{padding:12px}}
+
+/* The read-only table lives in a narrow profile column. Only wide schemas need horizontal scrolling. */
+.profileGrid .tableValues table { table-layout: fixed; }
+.profileGrid .tableValues :is(th, td) { min-width: 0; overflow-wrap: anywhere; vertical-align: top; }
+.profileGrid .tableValues table:has(th:nth-child(3)) { table-layout: auto; }
+.profileGrid .tableValues table:has(th:nth-child(3)) :is(th, td) { min-width: 120px; }

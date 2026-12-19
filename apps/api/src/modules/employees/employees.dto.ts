@@ -401,6 +401,13 @@ export class UpdateEmployeeDto {
   @IsOptional()
   @IsObject()
   profileData?: Record<string, unknown>;
+
+  @ApiPropertyOptional({ type: EmployeeCustomValuesDto })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsObject()
+  @ValidateNested()
+  @Type(() => EmployeeCustomValuesDto)
+  customFields?: EmployeeCustomValuesDto;
 }
 
 export class LinkEmployeeAccountDto {

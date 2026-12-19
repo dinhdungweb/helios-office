@@ -1,3 +1,7 @@
+## 19/12/2026 · HR-35 · Tạo và sửa giá trị trường tùy biến
+
+Đã kiểm chứng vòng lưu và mở lại trên production với QAHR351912A, xem [nhật ký](progress-changelog.md). Hồ sơ thử đang tính vào nhân sự đang làm, chưa cấp tài khoản. Chỉ dọn đúng hồ sơ này sau xác nhận và kiểm tra liên kết. Bản local sửa giao diện nhập, cuộn và thêm nhóm trường khi sửa từ danh sách. Khi được phép phát hành, triển khai đồng thời API và web, không cần migration. Kiểm tra lại nút Sửa từ danh sách và cuộn trên cửa sổ thấp sau phát hành. Trial mở trang sửa riêng, Helios vẫn dùng hộp sửa nhanh.
+
 ## 18/12/2026 · AT-71 · Bảng chấm công gần nhất theo tài khoản
 
 Đã kiểm tra trên Chrome Trial và local 3150/4150, xem docs/progress-changelog.md. Phát hành qua main theo CORE-31. Cần cập nhật cả API và web, không cần migration. API chỉ tạo bảng khi chưa có bất kỳ mẫu nào. Giữ nguyên chu kỳ và công thức do khách hàng cấu hình. Tài khoản muốn xem cần có quyền trên mẫu. Quản lý kỳ công tháng vẫn nằm dưới Xem theo. Chưa kiểm thử ghi chốt hoặc tính lại qua worker trong đợt này.

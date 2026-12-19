@@ -233,10 +233,24 @@ export class EmployeeFieldsService {
   }
   return labels;
  }
- async saveValues(user:AuthenticatedUser,employeeId:string,dto:EmployeeCustomValuesDto){
+ async saveValues(
+  user:AuthenticatedUser, employeeId:string, dto:EmployeeCustomValuesDto,
+  edit?:{tx:Prisma.TransactionClient;departmentId:string;nextDepartmentId?:string}
+ ){
+  if(edit){
+   // The directory PATCH can also transfer this employee. Check the original
+   // scope while the row is locked, before changing its department.
+   const [locked]=await edit.tx.$queryRaw<{departmentId:string}[]>`SELECT "departmentId" FROM "Employee" WHERE "id"=${employeeId} FOR UPDATE`;
+   if(!locked||locked.departmentId!==edit.departmentId)throw new ConflictException("Phòng ban đã thay đổi. Tải lại hồ sơ.");
+  }
   if(!(await this.records.access(user,employeeId)).canManageSensitive)throw new ForbiddenException("Cần quyền sửa hồ sơ nhạy cảm trong phạm vi.");
+  if(edit?.nextDepartmentId!==undefined&&edit.nextDepartmentId!==edit.departmentId){
+   const scope=await this.creationScope(user);
+   if(!scope||scope.level!=="company"&&!scope.departmentIds.includes(edit.nextDepartmentId))throw new ForbiddenException("Cần quyền sửa hồ sơ nhạy cảm tại phòng ban mới.");
+  }
   if(new Set(dto.values.map(value=>value.fieldId)).size!==dto.values.length)throw new BadRequestException("Trường hồ sơ bị lặp.");
-  try{return await this.prisma.$transaction(async tx=>{
+  const write=async(tx:Prisma.TransactionClient)=>{
+   await tx.$queryRaw`SELECT pg_advisory_xact_lock_shared(35352026)::text`;
    await tx.$queryRaw`SELECT "id" FROM "EmployeeField" ORDER BY "id" FOR SHARE`;
    const fields=(await tx.employeeField.findMany({where:{active:true},orderBy:{id:"asc"}})).map(row=>this.decode(row));
    if(fields.length!==dto.values.length||dto.values.some(value=>!fields.some(field=>field.id===value.fieldId)))throw new ConflictException("Danh sách trường đã thay đổi. Tải lại hồ sơ.");
@@ -253,7 +267,9 @@ export class EmployeeFieldsService {
    }
    await this.writeAudit(tx,user,"employee_custom_fields.update",employeeId,{fieldIds:prepared.map(row=>row.definition.id)});
    return {employeeId,updated:prepared.length};
-  });}catch(error){if(error instanceof Prisma.PrismaClientKnownRequestError&&error.code==="P2002")throw new ConflictException("Dữ liệu đã được người khác sửa. Tải lại hồ sơ.");throw error;}
+  };
+  try{return await (edit?write(edit.tx):this.prisma.$transaction(write));}
+  catch(error){if(error instanceof Prisma.PrismaClientKnownRequestError&&error.code==="P2002")throw new ConflictException("Dữ liệu đã được người khác sửa. Tải lại hồ sơ.");throw error;}
  }
  async references(user:AuthenticatedUser,query:EmployeeFieldReferenceQueryDto){
   const scope=await this.referenceScope(user),q=query.q?.trim()??"",ids=query.ids?[...new Set(query.ids.split(","))]:[];

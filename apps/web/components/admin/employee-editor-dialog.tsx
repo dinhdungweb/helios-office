@@ -1,16 +1,19 @@
 "use client";
 
-import {MinimumWageRegionSelect} from "@/components/user/minimum-wage-region-select";
-import { useActionState, useEffect, useRef } from "react";
+import { EmployeeCustomCreateFields } from "@/components/user/employee-custom-create-fields";
+import { MinimumWageRegionSelect } from "@/components/user/minimum-wage-region-select";
+import { startTransition, useActionState, useEffect, useId, useRef, useState } from "react";
 import { FormDatePicker, FormSelect, type FormSelectOption } from "@/components/ui/form-controls";
 import { Button, FormField, FormInput, ModalDialog } from "@/components/ui/primitives";
-import { CheckCircle, X } from "@/lib/icons";
+import { CheckCircle } from "@/lib/icons";
 import {
   updateEmployeeDirectoryAction,
   type EmployeeDirectoryFormState
 } from "@/lib/employee-directory-actions";
 import type { EmployeeDirectoryData, EmployeeDirectoryRecord, EmployeeManagerOption } from "@/lib/employee-directory-api";
+import { employeeEditChanges } from "@/lib/employee-directory-edit";
 import { employeeEditorTypeOptions } from "@/lib/employee-profile-display";
+import css from "./employee-editor-dialog.module.css";
 
 const initialState: EmployeeDirectoryFormState = { ok: false };
 
@@ -63,6 +66,10 @@ export function EmployeeEditorDialog({
   onClose: () => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const formId = useId();
+  const formRef = useRef<HTMLFormElement | null>(null);
+  const initialValues = useRef<FormData | null>(null);
+  const [customReady, setCustomReady] = useState(false);
   const [state, formAction, isPending] = useActionState(updateEmployeeDirectoryAction, initialState);
   const departmentOptions = buildOptionList(data.departments);
   const positionOptions = buildOptionList(data.positions, "Chưa gán vị trí");
@@ -103,8 +110,13 @@ export function EmployeeEditorDialog({
   ];
 
   useEffect(() => {
+    if (formRef.current && !initialValues.current) {
+      initialValues.current = new FormData(formRef.current);
+      // Its hidden input is disabled until the wage catalog finishes loading.
+      initialValues.current.set("minimumWageRegionId", employee.minimumWageRegionId ?? "");
+    }
     dialogRef.current?.showModal();
-  }, []);
+  }, [employee.minimumWageRegionId]);
 
   useEffect(() => {
     if (state.ok) {
@@ -114,12 +126,29 @@ export function EmployeeEditorDialog({
 
   return (
     <ModalDialog
-      className="employee-directory-dialog"
+      className={`employee-directory-dialog ${css.dialog}`}
       ref={dialogRef}
       title="Sửa hồ sơ nhân sự"
-      onCloseRequest={onClose}
+      onCloseRequest={() => { if (!isPending) onClose(); }}
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!isPending) onClose();
+      }}
     >
-      <form className="account-dialog-form employee-directory-form" action={formAction}>
+      <form
+        id={formId}
+        ref={formRef}
+        className={`account-dialog-form employee-directory-form ${css.form}`}
+        aria-label="Thông tin hồ sơ nhân sự"
+        tabIndex={0}
+        inert={isPending}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!customReady || isPending || !initialValues.current) return;
+          const changes = employeeEditChanges(initialValues.current, new FormData(event.currentTarget));
+          startTransition(() => formAction(changes));
+        }}
+      >
         <input name="employeeId" type="hidden" value={employee.id} />
         <input name="currentAccountId" type="hidden" value={employee.accountId ?? "none"} />
 
@@ -266,16 +295,19 @@ export function EmployeeEditorDialog({
           </div>
         </fieldset>
 
-        {state.error ? <p className="account-dialog-error">{state.error}</p> : null}
-        <div className="account-dialog-actions">
-          <Button icon={<X size={16} weight="duotone" aria-hidden="true" />} onClick={onClose} variant="secondary">
-            Hủy
-          </Button>
-          <Button icon={<CheckCircle size={16} weight="duotone" aria-hidden="true" />} isLoading={isPending} type="submit" variant="primary">
-            Lưu
-          </Button>
-        </div>
+        <EmployeeCustomCreateFields
+          employeeId={employee.id}
+          disabled={isPending}
+          onReady={setCustomReady}
+        />
       </form>
+      {state.error ? <p className="account-dialog-error" role="alert">{state.error}</p> : null}
+      <footer className={`account-dialog-actions ${css.footer}`}>
+        <Button form={formId} icon={<CheckCircle size={16} weight="duotone" aria-hidden="true" />} disabled={!customReady} isLoading={isPending} type="submit" variant="primary">
+          CẬP NHẬT
+        </Button>
+        <Button onClick={onClose} disabled={isPending} variant="secondary">HỦY BỎ</Button>
+      </footer>
     </ModalDialog>
   );
 }

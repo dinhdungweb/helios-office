@@ -509,7 +509,7 @@ export class EmployeesService {
     }
   }
 
-  async updateEmployee(id: string, dto: UpdateEmployeeDto, actorId?: string, scope: ResolvedScope = COMPANY_SCOPE) {
+  async updateEmployee(id: string, dto: UpdateEmployeeDto, actorId?: string, scope: ResolvedScope = COMPANY_SCOPE, user?: AuthenticatedUser) {
     await this.dataScope.assertEmployeeInScope(scope, id);
     this.assertDepartmentInScope(scope, dto.departmentId);
 
@@ -536,11 +536,24 @@ export class EmployeesService {
     }
 
     await validateEmployeeMinimumWageRegion(this.prisma,dto.minimumWageRegionId,before.wageAssignment?.region.id);
-    const jobCatalog = await this.resolveEmployeeJobCatalogForUpdate(before, dto);
+    // An HR-35 edit must not regenerate a manually entered title from the
+    // catalog or rewrite unchanged job links when the form echoes their IDs.
+    const customOnly = dto.customFields && !Object.entries(dto).some(([key, value]) => key !== "customFields" && value !== undefined);
+    const keepJob = dto.customFields && dto.title === undefined
+      && (dto.positionId === undefined || dto.positionId === before.positionId)
+      && (dto.jobTitleId === undefined || dto.jobTitleId === before.jobTitleId);
+    const jobCatalog = keepJob ? undefined : await this.resolveEmployeeJobCatalogForUpdate(before, dto);
 
     try {
       // HR-18: a change of department, position, title or manager is written to the work history.
       const employee = await this.prisma.$transaction(async (tx) => {
+        if (dto.customFields) {
+          if (!user?.account || !this.customFields) throw new ForbiddenException("Không được phép sửa trường tùy biến.");
+          await this.customFields.saveValues(user, id, dto.customFields, {
+            tx, departmentId: before.departmentId, nextDepartmentId: dto.departmentId
+          });
+          if (customOnly) return before;
+        }
         await lockEmployeeMinimumWageRegion(tx,dto.minimumWageRegionId,before.wageAssignment?.region.id,id);
         if(dto.minimumWageRegionId===null)await tx.employeeWageAssignment.deleteMany({where:{employeeId:id}});
         const updated = await tx.employee.update({
@@ -548,9 +561,9 @@ export class EmployeesService {
         data: {
           code: dto.code,
           fullName: dto.fullName,
-          title: jobCatalog.displayTitle,
-          positionId: jobCatalog.positionId,
-          jobTitleId: jobCatalog.jobTitleId,
+          title: jobCatalog?.displayTitle,
+          positionId: jobCatalog?.positionId,
+          jobTitleId: jobCatalog?.jobTitleId,
           status: dto.status,
           startDate: dto.startDate ? new Date(dto.startDate) : undefined,
           officialStartDate: dto.officialStartDate === undefined ? undefined : dto.officialStartDate ? new Date(dto.officialStartDate) : null,
@@ -583,10 +596,20 @@ export class EmployeesService {
           { departmentId: updated.departmentId, positionId: updated.positionId, jobTitleId: updated.jobTitleId, managerId: updated.managerId },
           { effectiveDate: companyDay().toISOString().slice(0, 10), sourceType: "profile", sourceId: id, createdById: actorId ?? null }
         );
+        if (dto.customFields) {
+          // A mixed edit has two audits. Commit both with the same writes and
+          // only serialize the redacted employee rows, never the submitted DTO.
+          await tx.auditLog.create({
+            data: {
+              ...this.audit.contextFields(), actorId, action: "employee.update", entityType: "Employee", entityId: id,
+              beforeValue: this.toAuditJson(before), afterValue: this.toAuditJson(updated)
+            }
+          });
+        }
         return updated;
       });
 
-      await this.writeEmployeeAudit("employee.update", "Employee", employee.id, before, employee, actorId);
+      if (!dto.customFields) await this.writeEmployeeAudit("employee.update", "Employee", employee.id, before, employee, actorId);
 
       return this.resolveEmployee(employee);
     } catch (error) {
