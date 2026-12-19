@@ -53,11 +53,13 @@ export function EmployeeFieldEditor({initial,onClose,onSaved,canManage=true}:{in
  };
  return <ModalDialog ref={dialog} title={initial?"Sửa trường":"Thêm mới"} className={css.dialog} onCloseRequest={()=>{if(!pending)onClose();}} onCancel={event=>{event.preventDefault();if(!pending)onClose();}}>
   <form onSubmit={event=>{event.preventDefault();save();}} className={css.form}>
-   <fieldset disabled={!canManage||pending} className={css.body}>
-    <div className={css.selectField}><FormSelect floating ariaLabel="Kiểu trường" menuLabel="Kiểu trường" placeholder="Kiểu trường" value={field?.type??""} onValueChange={type=>setField(type?{...emptyEmployeeField(type as EmployeeFieldType),name:field?.name??""}:null)} options={EMPLOYEE_FIELD_TYPES.map(type=>({...type}))}/>{field&&<span className={css.selectLabel}>Kiểu trường</span>}</div>
-    {field&&<DefinitionEditor field={field} onChange={setField}/>}
-    {error&&<p className="account-dialog-error" role="alert" ref={errorRef} tabIndex={-1}>{error}</p>}
-   </fieldset>
+   <div className={css.body} role="region" aria-label="Cấu hình trường" tabIndex={0}>
+    <fieldset disabled={!canManage||pending}>
+     <div className={css.selectField}><FormSelect floating ariaLabel="Kiểu trường" menuLabel="Kiểu trường" placeholder="Kiểu trường" value={field?.type??""} onValueChange={type=>setField(type?{...emptyEmployeeField(type as EmployeeFieldType),name:field?.name??""}:null)} options={EMPLOYEE_FIELD_TYPES.map(type=>({...type}))}/>{field&&<span className={css.selectLabel}>Kiểu trường</span>}</div>
+     {field&&<DefinitionEditor field={field} onChange={setField}/>}
+     {error&&<p className="account-dialog-error" role="alert" ref={errorRef} tabIndex={-1}>{error}</p>}
+    </fieldset>
+   </div>
    <footer className={css.footer}><button className="secondary-button" type="button" onClick={onClose} disabled={pending}>{canManage?"HỦY BỎ":"ĐÓNG"}</button>{canManage&&<button className="primary-button" type="submit" disabled={pending}>{pending?"ĐANG CẬP NHẬT…":"CẬP NHẬT"}</button>}</footer>
   </form>
  </ModalDialog>;

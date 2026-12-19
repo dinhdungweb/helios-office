@@ -25,8 +25,10 @@
 .dialog{width:min(626px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 16px);margin:8px auto;padding:0;overflow:hidden}
 .dialog :global(.account-dialog-header){height:48px;min-height:48px;padding:var(--space-8);border-bottom:1px solid var(--color-border-subtle)}
 .form{display:flex;flex-direction:column;max-height:calc(100dvh - 66px)}
-.body{border:0;margin:0;padding:20px 60px 24px var(--space-8);overflow:auto;min-height:0;flex:1}
-.body>:global(.form-select){width:100%;min-height:48px}
+/* Keep scrolling on a normal flex item. The fieldset only groups and disables inputs. */
+.body{padding:20px 60px 24px var(--space-8);overflow:auto;overscroll-behavior:contain;min-height:0;flex:1 1 auto}
+.body:focus-visible{outline:2px solid var(--color-accent-primary);outline-offset:-2px}
+.body>fieldset{min-inline-size:0;border:0;margin:0;padding:0}
 .selectField{position:relative}.selectField :global(.form-control){min-height:48px;height:48px;font-size:var(--font-size-md)}
 .selectLabel{position:absolute;left:var(--space-6);top:0;transform:translateY(-50%);padding-inline:var(--space-2);font-size:var(--font-size-sm);color:var(--color-text-secondary);background:var(--color-surface-muted);pointer-events:none}
 .createTrigger{width:24px;height:24px;min-height:0;padding:0;border:1px solid var(--color-accent-primary);color:var(--color-accent-primary);border-radius:var(--radius-xs)}
