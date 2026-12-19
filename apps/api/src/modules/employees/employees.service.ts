@@ -17,6 +17,8 @@ import { KeycloakAdminService } from "../auth/keycloak-admin.service";
 import { ProfileDataImportService } from "../employee-records/profile-data-import.service";
 import { hasMovableProfileData, splitFromRecords } from "../employee-records/profile-data-split";
 import { redactDeep } from "./employee-redaction";
+import { mergeEmployeeProfileChanges, parseEmployeeProfileChanges } from "./employee-profile-changes";
+import { employeeEditProfile } from "./employee-edit-profile";
 import { EMPLOYEE_LIST_SORTS, employeeListWhere, employeeTabWhere, type EmployeeListQueryDto } from "./employee-list-query";
 import { nextContractCode, suggestEndDate } from "../contracts/contract-rules";
 import { companyDay } from "../approvals/engine/company-day";
@@ -530,16 +532,20 @@ export class EmployeesService {
       await this.assertEmployeeManager(dto.managerId, id);
     }
 
+    if (dto.profileChanges !== undefined && dto.profileData !== undefined) {
+      throw new BadRequestException("Không gửi đồng thời profileChanges và profileData.");
+    }
+    const profileChanges = dto.profileChanges === undefined ? undefined : parseEmployeeProfileChanges(dto.profileChanges);
     // Personal numbers are changed through /employees/:id/records, where they are encrypted.
     if (dto.profileData && hasMovableProfileData(dto.profileData, (value) => typeof value === "string" && value.startsWith("pii:"))) {
       throw new BadRequestException("profileData không được chứa số giấy tờ, ngân hàng, người thân, học vấn, kinh nghiệm hay lương; dùng API hồ sơ /employees/:id/records.");
     }
 
     await validateEmployeeMinimumWageRegion(this.prisma,dto.minimumWageRegionId,before.wageAssignment?.region.id);
-    // An HR-35 edit must not regenerate a manually entered title from the
+    // An HR-04 or HR-35 edit must not regenerate a manually entered title from the
     // catalog or rewrite unchanged job links when the form echoes their IDs.
     const customOnly = dto.customFields && !Object.entries(dto).some(([key, value]) => key !== "customFields" && value !== undefined);
-    const keepJob = dto.customFields && dto.title === undefined
+    const keepJob = dto.title === undefined
       && (dto.positionId === undefined || dto.positionId === before.positionId)
       && (dto.jobTitleId === undefined || dto.jobTitleId === before.jobTitleId);
     const jobCatalog = keepJob ? undefined : await this.resolveEmployeeJobCatalogForUpdate(before, dto);
@@ -547,6 +553,9 @@ export class EmployeesService {
     try {
       // HR-18: a change of department, position, title or manager is written to the work history.
       const employee = await this.prisma.$transaction(async (tx) => {
+        const profileData = profileChanges
+          ? await mergeEmployeeProfileChanges(tx, id, before.departmentId, profileChanges, this.dataScope, user)
+          : dto.profileData as Prisma.InputJsonValue | undefined;
         if (dto.customFields) {
           if (!user?.account || !this.customFields) throw new ForbiddenException("Không được phép sửa trường tùy biến.");
           await this.customFields.saveValues(user, id, dto.customFields, {
@@ -580,7 +589,7 @@ export class EmployeesService {
             : {upsert:{create:{regionId:dto.minimumWageRegionId},update:{regionId:dto.minimumWageRegionId}}},
           ...employeeSignatureColumns(dto),
           isDigitalContract:dto.isDigitalContract,
-          profileData: dto.profileData as Prisma.InputJsonValue | undefined,
+          profileData,
           departmentId: dto.departmentId,
           managerId: dto.managerId
         },
@@ -596,22 +605,24 @@ export class EmployeesService {
           { departmentId: updated.departmentId, positionId: updated.positionId, jobTitleId: updated.jobTitleId, managerId: updated.managerId },
           { effectiveDate: companyDay().toISOString().slice(0, 10), sourceType: "profile", sourceId: id, createdById: actorId ?? null }
         );
-        if (dto.customFields) {
-          // A mixed edit has two audits. Commit both with the same writes and
-          // only serialize the redacted employee rows, never the submitted DTO.
+        if (dto.customFields || profileChanges) {
+          // Keep the audit in the same transaction. Record which personal fields
+          // changed, without copying their contents into audit history.
           await tx.auditLog.create({
             data: {
               ...this.audit.contextFields(), actorId, action: "employee.update", entityType: "Employee", entityId: id,
-              beforeValue: this.toAuditJson(before), afterValue: this.toAuditJson(updated)
+              beforeValue: this.toAuditJson(profileChanges ? { ...before, profileData: undefined } : before),
+              afterValue: this.toAuditJson(profileChanges ? { ...updated, profileData: { fields: Object.keys(profileChanges) } } : updated)
             }
           });
         }
         return updated;
       });
 
-      if (!dto.customFields) await this.writeEmployeeAudit("employee.update", "Employee", employee.id, before, employee, actorId);
+      if (!dto.customFields && !profileChanges) await this.writeEmployeeAudit("employee.update", "Employee", employee.id, before, employee, actorId);
 
-      return this.resolveEmployee(employee);
+      const result = this.resolveEmployee(employee);
+      return profileChanges ? employeeEditProfile(result) : result;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
         throw new ConflictException("Employee code or attendance code already exists");

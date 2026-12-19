@@ -9,8 +9,7 @@ import { PayrollRowMenu, usePayrollRowMenu } from "@/components/payroll/payroll-
 import { DotsThree, CheckCircle } from "@/lib/icons";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, useTransition } from "react";
-import { EmployeeEditorDialog } from "@/components/admin/employee-editor-dialog";
+import { useEffect, useId, useRef, useState } from "react";
 import { ResponsiveToolbarActionMenu } from "@/components/admin/responsive-toolbar-action-menu";
 import { FormCheckbox, FormSelect } from "@/components/ui/form-controls";
 import { Button } from "@/components/ui/primitives";
@@ -36,9 +35,8 @@ import {
   UserStatus
 } from "@/lib/icons";
 import { datedCsvFilename, exportCsv } from "@/lib/csv-export";
-import { listEmployeeManagersAction } from "@/lib/employee-directory-actions";
-import type { EmployeeDirectoryRecord, EmployeeImportType, EmployeeManagerOption, PersonnelListData } from "@/lib/employee-directory-api";
-import { personnelListFilters, personnelListHref, personnelListParams, type PersonnelListQuery } from "@/lib/personnel-list-query";
+import type { EmployeeDirectoryRecord, EmployeeImportType, PersonnelListData } from "@/lib/employee-directory-api";
+import { personnelDetailHref, personnelEditHref, personnelListFilters, personnelListHref, personnelListParams, type PersonnelListQuery } from "@/lib/personnel-list-query";
 
 import type { PersonnelFilter } from "@/lib/dashboard-filters";
 import { employeeGenderLabel, employeeJobTitleLabel, employeePositionLabel, employeeRankLabel } from "@/lib/employee-profile-display";
@@ -72,10 +70,6 @@ function titleLabel(employee: EmployeeDirectoryRecord) {
 
 function accountCreatedDate(employee: EmployeeDirectoryRecord) {
   return employee.accountCreatedAt ?? null;
-}
-
-function employeeProfileHref(employee: EmployeeDirectoryRecord) {
-  return `/user?customMenu=employee-profile&employeeId=${encodeURIComponent(employee.id)}`;
 }
 
 function PersonnelFilterMenu({ data, query }: { data: PersonnelListData; query: PersonnelListQuery }) {
@@ -169,9 +163,7 @@ export function PersonnelDirectoryBoard({ canEdit, data, importType, query, prov
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [selectedEmployees, setSelectedEmployees] = useState<Map<string, EmployeeDirectoryRecord>>(() => new Map());
   const [isBulkMenuOpen, setIsBulkMenuOpen] = useState(false);
-  const [editor, setEditor] = useState<{ employee: EmployeeDirectoryRecord; managers: EmployeeManagerOption[] } | null>(null);
   const [editorError, setEditorError] = useState("");
-  const [loadingEditor, startEditor] = useTransition();
   const bulkMenuRef = useRef<HTMLDivElement | null>(null);
   const serverExport = useServerExport();
   const { page, limit, pageCount, total, counts } = data.pagination;
@@ -258,16 +250,11 @@ export function PersonnelDirectoryBoard({ canEdit, data, importType, query, prov
     });
   };
 
+  // employeeListDetails omits profileData outside the viewer's HR scope, including for account admins.
+  const canEditRow = (employee: EmployeeDirectoryRecord) => canEdit && employee.profileData != null;
+  const hasRowActions = (employee: EmployeeDirectoryRecord) => canEditRow(employee) || Boolean(provisionOptions && !employee.accountId);
   const openEditor = (employee: EmployeeDirectoryRecord) => {
-    setEditorError("");
-    startEditor(async () => {
-      const managers = await listEmployeeManagersAction();
-      if (!managers) {
-        setEditorError("Không tải được danh sách quản lý. Vui lòng thử lại.");
-        return;
-      }
-      setEditor({ employee, managers });
-    });
+    if (canEditRow(employee)) router.push(personnelEditHref(employee.id, query));
   };
 
   return (
@@ -490,7 +477,7 @@ export function PersonnelDirectoryBoard({ canEdit, data, importType, query, prov
           </thead>
           <tbody>
             {visibleEmployees.map((employee) => (
-              <tr key={employee.id} onContextMenu={(event) => { if (canEdit || provisionOptions) rowMenu.open(event, employee, true); }}>
+              <tr key={employee.id} onContextMenu={(event) => { if (hasRowActions(employee)) rowMenu.open(event, employee, true); }}>
                 <td>
                   <FormCheckbox
                     checked={selectedEmployees.has(employee.id)}
@@ -504,7 +491,7 @@ export function PersonnelDirectoryBoard({ canEdit, data, importType, query, prov
                 </th>
                 <td>{employee.attendanceCode ?? "--"}</td>
                 <td>
-                  <a className="personnel-directory-name-link" href={employeeProfileHref(employee)}>
+                  <a className="personnel-directory-name-link" href={personnelDetailHref(employee.id)}>
                     {employee.fullName}
                   </a>
                   {employee.labels?.length?<div className={labelCss.chips}>{employee.labels.map(label=><EmployeeLabelChip key={label.id} label={label}/>)}</div>:null}
@@ -519,25 +506,24 @@ export function PersonnelDirectoryBoard({ canEdit, data, importType, query, prov
                 <td>{employeeGenderLabel(employee.profileData?.gender)}</td>
                 <td>{formatDate(accountCreatedDate(employee))}</td>
                 {canEdit || provisionOptions ? <td className="personnel-directory-action-cell">
-                  <button className="icon-button" type="button" aria-label={`Thao tác với ${employee.fullName}`} onClick={(event) => rowMenu.open(event, employee, false)}><DotsThree size={18} aria-hidden="true" /></button>
-                  {canEdit ? <>
+                  {hasRowActions(employee) ? <button className="icon-button" type="button" aria-label={`Thao tác với ${employee.fullName}`} onClick={(event) => rowMenu.open(event, employee, false)}><DotsThree size={18} aria-hidden="true" /></button> : null}
+                  {canEditRow(employee) ? (
                   <button
                     className="icon-button"
                     type="button"
                     aria-label={`Sửa hồ sơ ${employee.fullName}`}
                     title="Sửa hồ sơ"
-                    disabled={loadingEditor}
                     onClick={() => openEditor(employee)}
                   >
                     <PencilSimple size={16} weight="duotone" aria-hidden="true" />
                   </button>
-                  </> : null}
+                  ) : null}
                 </td> : null}
               </tr>
             ))}
             {visibleEmployees.length === 0 ? (
               <tr>
-                <td colSpan={canEdit ? 14 : 13}>
+                <td colSpan={canEdit || provisionOptions ? 14 : 13}>
                   <span className="account-empty-state">Không tìm thấy hồ sơ phù hợp.</span>
                 </td>
               </tr>
@@ -548,8 +534,8 @@ export function PersonnelDirectoryBoard({ canEdit, data, importType, query, prov
 
       {labelEmployee&&<EmployeeLabelAssignment employee={labelEmployee} onClose={()=>setLabelEmployee(null)} onSaved={()=>{setLabelEmployee(null);router.refresh();}}/>}
       <PayrollRowMenu controller={rowMenu} label="Thao tác hồ sơ nhân sự">
-        {rowMenu.menu && canEdit ? <button type="button" onClick={()=>{setLabelEmployee(rowMenu.menu!.row);rowMenu.close();}}><Tag size={16} aria-hidden="true"/>Nhãn</button>:null}
-        {rowMenu.menu && canEdit ? <button type="button" onClick={() => { const employee = rowMenu.menu!.row; rowMenu.close(); openEditor(employee); }}><PencilSimple size={16} aria-hidden="true" />Sửa</button> : null}
+        {rowMenu.menu && canEditRow(rowMenu.menu.row) ? <button type="button" onClick={()=>{setLabelEmployee(rowMenu.menu!.row);rowMenu.close();}}><Tag size={16} aria-hidden="true"/>Nhãn</button>:null}
+        {rowMenu.menu && canEditRow(rowMenu.menu.row) ? <button type="button" onClick={() => { const employee = rowMenu.menu!.row; rowMenu.close(); openEditor(employee); }}><PencilSimple size={16} aria-hidden="true" />Sửa</button> : null}
         {rowMenu.menu && provisionOptions && !rowMenu.menu.row.accountId ? <button type="button" onClick={() => {
           const employee = provisionOptions.employees.find(({ id }) => id === rowMenu.menu!.row.id);
           rowMenu.close();
@@ -569,15 +555,6 @@ export function PersonnelDirectoryBoard({ canEdit, data, importType, query, prov
           onImported={() => {
             router.refresh();
           }}
-        />
-      ) : null}
-      {editor ? (
-        <EmployeeEditorDialog
-          key={editor.employee.id}
-          data={data}
-          employee={editor.employee}
-          managers={editor.managers}
-          onClose={() => setEditor(null)}
         />
       ) : null}
     </main>

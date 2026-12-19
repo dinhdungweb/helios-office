@@ -37,3 +37,69 @@ export function readDirectoryCustomValues(data: FormData): { values: EmployeeFie
   });
   return { values };
 }
+
+// Only this subset of the ten-tab editor belongs to the employee endpoint.
+// Personal numbers, files and salary drafts have their own scoped endpoints.
+const coreKeys = new Set([
+  "employeeId", "currentAccountId", "accountId", "code", "fullName", "departmentId", "status",
+  "startDate", "positionId", "jobTitleId", "managerId", "employeeType", "avatarUrl", "workEmail",
+  "workPhone", "officialStartDate", "endDate", "attendanceCode", "attendanceMode", "payrollTemplate",
+  "minimumWageRegionId", "standardWorkdays", "customFieldsJson"
+]);
+const profileKeys = [
+  "profileCode", "birthDate", "gender", "militaryStatus", "birthPlace", "hometown",
+  "nationality", "maritalStatus", "ethnicity", "religion", "syncCode", "generalEducation",
+  "previousExperienceYears", "major", "highestEducation", "gpsAttendanceLocation",
+  "phone", "email", "permanentAddress", "permanentWard", "currentAddress", "currentWard",
+  "note", "workplace", "workMode", "salaryForm", "skillCoefficient", "contractRankId",
+  "birthCount", "dueDate", "bloodPressure", "heartRate", "height", "weight", "bloodType",
+  "onboardingStatus"
+];
+
+export function profileEditorChanges(initial: FormData, current: FormData) {
+  const changes = employeeEditChanges(initial, current);
+  for (const key of Array.from(changes.keys())) {
+    if (!coreKeys.has(key)) changes.delete(key);
+  }
+  const patch: Record<string, unknown> = {};
+  for (const key of profileKeys) {
+    const after = current.get(key);
+    if (typeof after !== "string" || !initial.has(key) || after === initial.get(key)) continue;
+    patch[key] = after.trim() || null;
+    if (key === "email") patch.personalEmail = patch.email;
+  }
+  for (let index = 1; index <= 22; index++) {
+    const key = "onboardingItem" + index;
+    if (initial.has(key) !== current.has(key)) patch[key] = current.has(key);
+  }
+  for (const key of ["partyHistory", "relatedObjects"]) {
+    const after = current.get(key);
+    if (typeof after === "string" && initial.has(key) && after !== initial.get(key)) patch[key] = JSON.parse(after);
+  }
+  if (Object.keys(patch).length) changes.set("profileChanges", JSON.stringify(patch));
+  return changes;
+}
+
+export function readProfileChanges(data: FormData): Record<string, unknown> | undefined {
+  const raw = data.get("profileChanges");
+  if (raw === null) return;
+  const invalid = new Error("Thông tin hồ sơ không hợp lệ. Vui lòng kiểm tra lại.");
+  if (typeof raw !== "string") throw invalid;
+  let patch;
+  try {
+    patch = JSON.parse(raw);
+  } catch {
+    throw invalid;
+  }
+  if (!patch || typeof patch !== "object" || Array.isArray(patch)) throw invalid;
+  for (const [key, value] of Object.entries(patch)) {
+    if (profileKeys.includes(key) || key === "personalEmail") {
+      if (value !== null && typeof value !== "string") throw invalid;
+    } else if (/^onboardingItem([1-9]|1[0-9]|2[0-2])$/.test(key)) {
+      if (typeof value !== "boolean") throw invalid;
+    } else if (key === "partyHistory" || key === "relatedObjects") {
+      if (!Array.isArray(value)) throw invalid;
+    } else throw invalid;
+  }
+  return Object.keys(patch).length ? patch : undefined;
+}

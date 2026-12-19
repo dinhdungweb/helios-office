@@ -40,7 +40,22 @@ export class BankAccountDto {
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isPrimary?: boolean;
 }
 
+class BankAccountVersionDto {
+  @ApiProperty() @IsString() @MinLength(1) @MaxLength(128) id!: string;
+  @ApiProperty({ format: "date-time" })
+  @Matches(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
+  updatedAt!: string;
+}
+
 export class BankAccountsDto {
+  @ApiPropertyOptional({ type: [BankAccountVersionDto], description: "Phiên bản của toàn bộ tài khoản khi mở hồ sơ, kể cả dòng đã bỏ." })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsArray()
+  @ArrayMaxSize(5)
+  @ValidateNested({ each: true })
+  @Type(() => BankAccountVersionDto)
+  expectedVersions?: BankAccountVersionDto[];
+
   @ApiProperty({ type: [BankAccountDto] })
   @IsArray()
   @ArrayMaxSize(5)

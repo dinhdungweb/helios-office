@@ -51,8 +51,8 @@ export class WorkflowVersionQueryDto {
 }
 
 export class WorkflowOptionsQueryDto {
-  @ApiProperty({ enum: ["employee", "department", "template"] }) @IsIn(["employee", "department", "template"])
-  type!: "employee" | "department" | "template";
+  @ApiProperty({ enum: ["employee", "department", "template", "task"] }) @IsIn(["employee", "department", "template", "task"])
+  type!: "employee" | "department" | "template" | "task";
 
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(100)
   q?: string;

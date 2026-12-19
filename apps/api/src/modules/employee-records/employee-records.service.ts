@@ -161,22 +161,47 @@ export class EmployeeRecordsService {
   // HR-26: the list is replaced; an account sent with its id and no number keeps its number.
   async replaceBankAccounts(user: AuthenticatedUser, employeeId: string, dto: BankAccountsDto) {
     const access = await this.require(user, employeeId, "manageSensitive");
-    const before = await this.prisma.employeeBankAccount.findMany({ where: { employeeId } });
-    const byId = new Map(before.map((row) => [row.id, row]));
     const primaryIndex = Math.max(0, dto.accounts.findIndex((item) => item.isPrimary));
     await this.prisma.$transaction(async (tx) => {
+      // The parent lock serializes replacements even when the original list is
+      // empty. Profile change requests take the same lock before editing a row.
+      const [employee] = await tx.$queryRaw<{ id: string; departmentId: string }[]>`
+        SELECT "id", "departmentId" FROM "Employee" WHERE "id" = ${employeeId} FOR UPDATE
+      `;
+      if (!employee || !await this.inScope(user, SENSITIVE_MANAGE_PERMISSIONS, employee)) {
+        throw new ForbiddenException("Không có quyền sửa tài khoản ngân hàng trong phạm vi.");
+      }
+      const before = await tx.employeeBankAccount.findMany({ where: { employeeId } });
+      const byId = new Map(before.map((row) => [row.id, row]));
+      if (dto.expectedVersions !== undefined) {
+        const versions = new Map(dto.expectedVersions.map(row => [row.id, row.updatedAt]));
+        const retained = dto.accounts.flatMap(item => item.id === undefined ? [] : [item.id]);
+        if (versions.size !== dto.expectedVersions.length || versions.size !== before.length
+          || before.some(row => versions.get(row.id) !== row.updatedAt.toISOString())
+          || new Set(retained).size !== retained.length || retained.some(id => !byId.has(id))) {
+          throw new ConflictException("Danh sách tài khoản ngân hàng đã thay đổi. Vui lòng tải lại hồ sơ.");
+        }
+      }
+      const beforeValue = { accounts: before.map(auditSafe) };
       await tx.employeeBankAccount.deleteMany({ where: { employeeId, id: { notIn: dto.accounts.map((item) => item.id).filter((id): id is string => Boolean(id && byId.has(id))) } } });
       for (const [index, item] of dto.accounts.entries()) {
         const existing = item.id ? byId.get(item.id) : undefined;
         if (!existing && !item.accountNumber) throw new BadRequestException(`Tài khoản ${item.bankName}: hãy nhập số tài khoản.`);
         const number = item.accountNumber ? { accountNumber: this.seal(item.accountNumber, F.bank), accountNumberLast4: this.pii.last4(item.accountNumber) } : {};
         const data = { bankName: item.bankName.trim(), bankBranch: item.bankBranch?.trim() || null, accountName: item.accountName.trim(), isPrimary: index === primaryIndex, ...number };
-        if (existing) await tx.employeeBankAccount.update({ where: { id: existing.id }, data });
+        if (existing) await tx.employeeBankAccount.update({
+          where: { id: existing.id },
+          data: { ...data, updatedAt: new Date(Math.max(Date.now(), existing.updatedAt.getTime() + 1)) }
+        });
         else await tx.employeeBankAccount.create({ data: { employeeId, ...(data as typeof data & { accountNumber: string; accountNumberLast4: string }) } });
       }
+      const after = await tx.employeeBankAccount.findMany({ where: { employeeId } });
+      await tx.auditLog.create({ data: {
+        ...this.audit.contextFields(), actorId: user.account?.employeeId ?? null,
+        action: "employee_bank.replace", entityType: "Employee", entityId: employeeId,
+        beforeValue, afterValue: { accounts: after.map(auditSafe) }
+      } });
     });
-    const after = await this.prisma.employeeBankAccount.findMany({ where: { employeeId } });
-    await this.writeAudit(user, "employee_bank.replace", "Employee", employeeId, { accounts: before.map(auditSafe) }, { accounts: after.map(auditSafe) });
     return this.readBankAccounts(employeeId, access);
   }
 
@@ -322,7 +347,11 @@ export class EmployeeRecordsService {
 
   private async readBankAccounts(employeeId: string, access: RecordAccess) {
     const rows = await this.prisma.employeeBankAccount.findMany({ where: { employeeId }, orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] });
-    return rows.map((row) => ({ id: row.id, bankName: row.bankName, bankBranch: row.bankBranch, accountName: row.accountName, accountNumber: this.reveal(row.accountNumber, row.accountNumberLast4, F.bank, access), isPrimary: row.isPrimary }));
+    return rows.map((row) => ({
+      id: row.id, bankName: row.bankName, bankBranch: row.bankBranch, accountName: row.accountName,
+      accountNumber: this.reveal(row.accountNumber, row.accountNumberLast4, F.bank, access), isPrimary: row.isPrimary,
+      ...(access.canManageSensitive ? { updatedAt: row.updatedAt.toISOString() } : {})
+    }));
   }
 
   private async readRelatives(employeeId: string, access: RecordAccess) {

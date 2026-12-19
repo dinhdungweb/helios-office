@@ -1,0 +1,285 @@
+"use client";
+
+import { useEffect, useId, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { FormDatePicker, FormSelect, type FormSelectOption } from "@/components/ui/form-controls";
+import { Button, FormInput, IconButton, ModalDialog } from "@/components/ui/primitives";
+import { Plus, UploadSimple, X } from "@/lib/icons";
+import { RELATION_LABEL, type EmployeeRecords } from "@/lib/employee-records";
+import { employeeRecordAction } from "@/lib/employee-records-actions";
+import { uploadEmployeeDocumentAction } from "@/lib/employee-profile-actions";
+import { getCertificateTypesAction } from "@/lib/certificate-types-actions";
+import { VN_BANK_OPTIONS } from "@/lib/vn-banks";
+import {
+  canWriteGroup, newRecordRow, personnelRecordPlan, recordGroups,
+  type PersonnelRecordDrafts, type RecordGroup, type RecordRow
+} from "@/lib/personnel-record-drafts";
+import { CertificateTypeSelect } from "./certificate-type-select";
+import { EducationLevelSelect } from "./education-level-select";
+import { EditSection } from "./personnel-edit-fields";
+import editor from "./personnel-profile-edit.module.css";
+import css from "./personnel-edit-records.module.css";
+
+export { makePersonnelRecordDrafts, validatePersonnelRecords } from "@/lib/personnel-record-drafts";
+
+type RecordProps = {
+  records: EmployeeRecords | null;
+  drafts: PersonnelRecordDrafts;
+  setDrafts: Dispatch<SetStateAction<PersonnelRecordDrafts>>;
+};
+type Field = {
+  key: string;
+  label: string;
+  type?: "date" | "certificate" | "degree" | "upload";
+  options?: FormSelectOption[];
+  limit?: number;
+  width?: number;
+};
+const yesNo = [{ value: "no", label: "Không" }, { value: "yes", label: "Có" }];
+const date = (key: string, label: string): Field => ({ key, label, type: "date" });
+const text = (key: string, label: string, limit = 200, width = 190): Field => ({ key, label, limit, width });
+const numbers = (key: string, label: string): Field => text(key, label, 40);
+const choices = (values: string[]) => values.map(label => ({ value: label, label }));
+const issued = date("issuedDate", "Ngày cấp");
+const expires = date("expiryDate", "Ngày hết hạn");
+const place = text("issuedPlace", "Nơi cấp", 300, 240);
+const fields: Record<RecordGroup, Field[]> = {
+  tax: [numbers("taxCode", "Mã số thuế cá nhân"), numbers("socialInsuranceNumber", "Số sổ BHXH")],
+  national_id: [numbers("number", "Số CC/CCCD/CMT"), issued, place,
+    { key: "identityFrontImage", label: "Ảnh CC/CCCD/CMND mặt trước", type: "upload", width: 225 },
+    { key: "identityBackImage", label: "Ảnh CC/CCCD/CMND mặt sau", type: "upload", width: 225 }],
+  passport: [
+    { key: "subType", label: "Loại hộ chiếu", options: choices(["Phổ thông", "Công vụ", "Ngoại giao"]) },
+    numbers("number", "Số hộ chiếu"), issued, expires, place,
+    { key: "passportImage", label: "Ảnh hộ chiếu", type: "upload" }
+  ],
+  work_permit: [numbers("number", "Số giấy phép lao động"), issued, expires],
+  visa: [numbers("number", "Số Thị Thực/Tạm trú"), issued, expires],
+  bank: [
+    numbers("accountNumber", "Số tài khoản"), text("accountName", "Tên tài khoản", 200, 250),
+    { key: "bankName", label: "Ngân hàng", options: VN_BANK_OPTIONS, width: 276 }, text("bankBranch", "Chi nhánh")
+  ],
+  family: [
+    { key: "relation", label: "Mối quan hệ", options: Object.entries(RELATION_LABEL).map(([value, label]) => ({ value, label })) },
+    text("fullName", "Họ và tên"), date("birthDate", "Ngày sinh"), text("phone", "Điện thoại", 30),
+    numbers("identityNumber", "CMT/Căn cước"), date("identityIssuedDate", "Ngày cấp"), text("identityIssuedPlace", "Nơi cấp"),
+    { key: "isDependent", label: "Người phụ thuộc", options: yesNo },
+    date("dependentFrom", "Từ ngày"), date("dependentTo", "Đến ngày"), numbers("taxCode", "Mã số thuế"),
+    text("occupation", "Nghề nghiệp"), text("note", "Ghi chú", 1000, 260)
+  ],
+  education: [date("fromDate", "Từ ngày"), date("toDate", "Đến ngày"),
+    { key: "mode", label: "Hình thức đào tạo", options: choices(["Chính quy", "Tại chức", "Liên thông", "Văn bằng 2", "Từ xa", "Ngắn hạn"]), width: 195 },
+    text("major", "Chuyên ngành"), { key: "level", label: "Trình độ học vấn", type: "degree", width: 210 },
+    text("institution", "Nơi đào tạo", 300, 276)
+  ],
+  experience: [date("fromDate", "Từ tháng"), date("toDate", "Đến tháng"), text("company", "Công ty", 300, 276),
+    text("position", "Vị trí"), text("reference", "Người tham chiếu"), text("referencePhone", "Điện thoại", 30), text("description", "Mô tả công việc", 5000, 276)],
+  certificate: [text("number", "Số hiệu chứng chỉ", 100, 118), text("institution", "Đơn vị ban hành", 300, 276),
+    { key: "certificateTypeId", label: "Loại chứng chỉ", type: "certificate", width: 276 },
+    text("version", "Phiên bản", 100, 111), text("issueRound", "Lần phát hành", 100, 111),
+    date("fromDate", "Ngày hiệu lực"), date("expiryDate", "Ngày hết hiệu lực"),
+    { key: "certificateAttachment", label: "Chọn tệp đính kèm", type: "upload", width: 180 }
+  ]
+};
+
+const sections: Record<"identity" | "history" | "certificate", [string, RecordGroup[]][]> = {
+  identity: [
+    ["Thông tin CMT/CC/CCCD/Hộ chiếu", ["national_id", "passport", "tax"]],
+    ["Thông tin ngân hàng", ["bank"]],
+    ["Thông tin giấy phép lao động", ["work_permit"]],
+    ["Thông tin Thị Thực/Tạm trú", ["visa"]]
+  ],
+  history: [
+    ["Thông tin gia đình & người phụ thuộc", ["family"]],
+    ["Quá trình học tập", ["education"]],
+    ["Kinh nghiệm làm việc", ["experience"]]
+  ],
+  certificate: [["Chứng chỉ", ["certificate"]]]
+};
+
+function ConfirmRecordRemoval({ label, onRemove }: { label: string; onRemove: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const current = dialog.current;
+    if (open) current?.showModal();
+    return () => current?.close();
+  }, [open]);
+  return <>
+    <IconButton label={"Xóa " + label} onClick={() => setOpen(true)}><X size={16} aria-hidden="true" /></IconButton>
+    {open && (
+      <ModalDialog ref={dialog} title="Xác nhận xóa" className={css.confirm}
+        onCancel={event => { event.preventDefault(); setOpen(false); }} onCloseRequest={() => setOpen(false)}>
+        <p>Bạn muốn xóa {label} khi bấm CẬP NHẬT hồ sơ?</p>
+        <div className="account-dialog-actions">
+          <Button onClick={() => setOpen(false)}>HỦY BỎ</Button>
+          <Button variant="primary" onClick={() => { setOpen(false); onRemove(); }}>ĐỒNG Ý</Button>
+        </div>
+      </ModalDialog>
+    )}
+  </>;
+}
+
+function RecordControl({ records, setDrafts, row, field, group }: Omit<RecordProps, "drafts"> & { row: RecordRow; field: Field; group: RecordGroup }) {
+  const { key, label, options, type } = field;
+  const id = useId();
+  const tax = group === "tax" && key === "taxCode";
+  const value = row.values[key] ?? "";
+  const writable = records && canWriteGroup(records, group);
+  const change = (next: string, cleared = false) => setDrafts(current => ({
+    ...current, [group]: current[group].map(entry => {
+      if (entry.key === row.key) return { ...entry, values: { ...entry.values, [key]: next }, cleared: { ...entry.cleared, [key]: cleared } };
+      return entry;
+    })
+  }));
+  if (!writable) {
+    const display = type === "certificate" ? row.values.certificateTypeName || row.values.name : options?.find(item => item.value === value)?.label ?? value;
+    const input = <FormInput id={id} aria-label={label} readOnly value={display || row.masked[key] || "—"} />;
+    return tax ? <div className={editor.field}><label className={editor.caption} htmlFor={id}>{label}</label>{input}</div> : input;
+  }
+  if (type === "upload") {
+    const image = key !== "certificateAttachment";
+    return (
+      <div className={css.file}><label className={css.upload}>
+        <UploadSimple size={18} aria-hidden="true" />
+        <span>{row.files[key]?.name ?? (image ? "Chọn ảnh" : label)}</span>
+        <input type="file" key={row.files[key]?.name} aria-label={label} accept={image ? "image/jpeg,image/png,image/webp" : ".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.webp"}
+          onChange={event => {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            setDrafts(current => ({ ...current, [group]: current[group].map(entry => entry.key !== row.key ? entry : { ...entry, files: { ...entry.files, [key]: file } }) }));
+          }} />
+      </label>
+      {row.files[key] && <IconButton label={"Bỏ tệp " + row.files[key].name} onClick={() => setDrafts(current => ({
+        ...current, [group]: current[group].map(entry => {
+          if (entry.key !== row.key) return entry;
+          const files = { ...entry.files };
+          delete files[key];
+          return { ...entry, files };
+        })
+      }))}><X size={14}/></IconButton>}
+      </div>
+    );
+  }
+  if (type === "certificate") return <CertificateTypeSelect value={value} selectedName={row.values.certificateTypeName} onValueChange={change} />;
+  if (type === "degree") return <EducationLevelSelect value={value} label={label} onValueChange={change} />;
+  if (type === "date") return (
+    <div className={css.date}>
+      <FormDatePicker ariaLabel={label} placeholder="dd/mm/yyyy" floating value={value} onValueChange={change} />
+      {value && <button type="button" aria-label={"Xóa " + label} onClick={() => change("")}><X size={13} /></button>}
+    </div>
+  );
+  if (options) {
+    const available = value && !options.some(item => item.value === value) ? [...options, { value, label: value }] : options;
+    return <FormSelect floating ariaLabel={label} menuLabel={label} placeholder={"Chọn " + label.toLocaleLowerCase("vi")} options={available}
+      value={value || (options === yesNo ? "no" : "")} onValueChange={change} creatable={key === "bankName"} registeredOnly />;
+  }
+  const clearable = row.initial[key] && !row.cleared?.[key] && ["taxCode", "identityNumber", "socialInsuranceNumber"].includes(key);
+  const input = <FormInput id={id} aria-label={label} autoComplete="off" placeholder={row.masked[key] || (tax ? " " : label)}
+    maxLength={field.limit} value={value} onChange={event => change(event.target.value)} />;
+  if (!tax && !clearable) return input;
+  return <div className={tax ? [editor.field, row.masked[key] && editor.filled, css.sensitive].filter(Boolean).join(" ") : css.sensitive}>
+    {tax && <label className={editor.caption} htmlFor={id}>{label}</label>}
+    {input}
+    {clearable && <ConfirmRecordRemoval label={label.toLocaleLowerCase("vi")} onRemove={() => change("", true)} />}
+  </div>;
+}
+
+export function PersonnelTaxCode({ drafts, records, setDrafts }: RecordProps) {
+  if (!drafts.tax[0]) return null;
+  return <RecordControl group="tax" row={drafts.tax[0]} records={records} setDrafts={setDrafts} field={fields.tax[0]} />;
+}
+
+function RecordGroupRows({ group, drafts, setDrafts, records }: RecordProps & { group: RecordGroup }) {
+  const rows = drafts[group].filter(item => !item.removed);
+  const writable = records && canWriteGroup(records, group);
+  const label = recordGroups[group].toLocaleLowerCase("vi");
+  const add = () => {
+    const row = newRecordRow(crypto.randomUUID());
+    setDrafts(current => ({ ...current, [group]: [...current[group], row] }));
+  };
+  const remove = (row: RecordRow) => {
+    setDrafts(current => ({ ...current, [group]: current[group].map(item => item.key === row.key ? { ...item, removed: true } : item) }));
+  };
+  if (!writable && !rows.length) return <p className={css.empty}>Chưa có {label}.</p>;
+  return (
+    <div className={css.rows}>
+      <div className={css.scroller}>
+        {rows.map((row, index) => (
+          <div className={index === 0 ? css.row : css.row + " is-repeat"} role="group" aria-label={recordGroups[group] + " " + (index + 1)} key={row.key}>
+            {fields[group].filter(field => field.key !== "taxCode" || group !== "tax").filter(field => writable || field.type !== "upload").map(field => (
+              <div className="personnel-create-field" style={{width: field.width ?? 160}} key={field.key}>
+                <span>{field.label}</span>
+                <RecordControl group={group} row={row} field={field} records={records} setDrafts={setDrafts} />
+              </div>
+            ))}
+            {writable && group !== "tax" && (
+              row.id ? <ConfirmRecordRemoval label={label + " " + (index + 1)} onRemove={() => remove(row)} /> :
+                <IconButton label={"Xóa " + label + " " + (index + 1)} onClick={() => remove(row)}><X size={16} aria-hidden="true" /></IconButton>
+            )}
+          </div>
+        ))}
+      </div>
+      {writable && group !== "tax" && (group !== "bank" || rows.length < 5) && (
+        <IconButton className={editor.plus} onClick={add} label={"Thêm " + label}><Plus size={16} aria-hidden="true" /></IconButton>
+      )}
+    </div>
+  );
+}
+
+export function PersonnelEditRecords({ section, ...props }: RecordProps & { section: keyof typeof sections }) {
+  if (!props.records?.permissions.canView) return section === "history" ? null : <p className={css.empty}>Không tải được thông tin hồ sơ. Vui lòng kiểm tra quyền hoặc tải lại trang.</p>;
+  return (
+    <>
+      {section === "identity" && !props.records.permissions.canViewSensitive && (
+        <p className={css.empty}>Số giấy tờ, mã số và số tài khoản được che theo quyền truy cập.</p>
+      )}
+      {sections[section].map(([title, groups]) => (
+        <EditSection key={title} title={title}>
+          {groups.map(group => <RecordGroupRows key={group} group={group} {...props} />)}
+        </EditSection>
+      ))}
+    </>
+  );
+}
+
+export async function savePersonnelRecords(employeeId: string, records: EmployeeRecords | null, drafts: PersonnelRecordDrafts) {
+  let saved = false;
+  const failure = (error: string, reloadRequired = saved) => ({
+    ok: false as const, reloadRequired,
+    error: reloadRequired ? (saved ? "Đã lưu một phần hồ sơ. " : "") + error + " Vui lòng tải lại hồ sơ trước khi tiếp tục." : error
+  });
+  try {
+    const { writes, deletes, uploads } = personnelRecordPlan(records, drafts);
+    const typed = writes.filter(item => item.resource === "qualifications" && item.body?.certificateTypeId);
+    if (typed.length) {
+      const catalog = await getCertificateTypesAction();
+      if (!catalog.ok) return failure(catalog.error);
+      for (const { body } of typed) {
+        const type = catalog.items.find(item => item.id === body?.certificateTypeId);
+        if (!type || !body) return failure("Vui lòng chọn lại loại chứng chỉ.");
+        body.name = type.name;
+      }
+    }
+    for (const change of writes) {
+      const result = await employeeRecordAction({ employeeId, ...change });
+      if (!result.ok) return failure(result.error, saved || /Không kết nối|Không lưu được|tải lại hồ sơ/i.test(result.error));
+      saved = true;
+    }
+    for (const { fieldName, file } of uploads) {
+      const data = new FormData();
+      data.set("fieldName", fieldName);
+      data.set("file", file);
+      const result = await uploadEmployeeDocumentAction(employeeId, data);
+      if (!result.ok) return failure(result.error, saved || /Không kết nối|Không lưu được|tải lại hồ sơ/i.test(result.error));
+      saved = true;
+    }
+    for (const change of deletes) {
+      const result = await employeeRecordAction({ employeeId, ...change });
+      if (!result.ok) return failure(result.error, saved || /Không kết nối|Không lưu được|tải lại hồ sơ/i.test(result.error));
+      saved = true;
+    }
+    return { ok: true as const, saved };
+  } catch {
+    return failure("Không thể xác nhận kết quả cập nhật.", true);
+  }
+}

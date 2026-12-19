@@ -16,7 +16,7 @@ export type IdentityDocument = {
   subType: string | null;
 };
 
-export type BankAccount = { id: string; bankName: string; bankBranch: string | null; accountName: string; accountNumber: SensitiveValue; isPrimary: boolean };
+export type BankAccount = { id: string; updatedAt?: string; bankName: string; bankBranch: string | null; accountName: string; accountNumber: SensitiveValue; isPrimary: boolean };
 
 export type Relative = {
   id: string;

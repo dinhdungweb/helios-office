@@ -50,3 +50,29 @@ test("HR-35 malformed custom data and missing version metadata stop the entire e
     assert.throws(() => readDirectoryCustomValues(form({ customFieldsJson: malformed })), /trường tùy biến/);
   }
 });
+
+import { profileEditorChanges, readProfileChanges } from "./employee-directory-edit.ts";
+
+test("HR-04 only sends edited fields, explicit clears and changed repeated groups", () => {
+  const initial = form({ phone:"0999", note:"cũ", onboardingItem22:"on", partyHistory:'[{"type":"a"}]', relatedObjects:"[]" });
+  const next = form({ phone:"0999", note:" ", onboardingItem2:"on", partyHistory:"[]", relatedObjects:'[{"kind":"task","targetId":"t1"}]' });
+  const changes = profileEditorChanges(initial, next);
+  assert.deepEqual(readProfileChanges(changes), {
+    note:null, onboardingItem22:false, onboardingItem2:true, partyHistory:[], relatedObjects:[{kind:"task",targetId:"t1"}]
+  });
+  assert.deepEqual(Object.fromEntries(profileEditorChanges(initial,initial)),identity);
+});
+
+test("HR-04 identity, uploads and salary drafts stay out of the profile action", () => {
+  const before = form({identityNumber:"a",taxCode:"x",bankAccount:"b",salary:"d",email:""});
+  const after = form({identityNumber:"b",taxCode:"y",bankAccount:"c",salary:"e",email:" a@example.invalid ",customFieldsJson});
+  before.set("picture", new File([], "a.png"));
+  after.set("picture", new File(["a"], "b.png"));
+  const changes = profileEditorChanges(before, after);
+  assert.deepEqual([...changes.keys()].sort(),["currentAccountId","customFieldsJson","employeeId","profileChanges"]);
+  assert.deepEqual(readDirectoryCustomValues(changes),customFields);
+  assert.deepEqual(readProfileChanges(changes),{email:"a@example.invalid",personalEmail:"a@example.invalid"});
+  for (const value of ["null", "[1]", '{"taxCode":"x"}', '{"managerId":"x"}', '{"onboardingItem2":"true"}']) {
+    assert.throws(()=>readProfileChanges(form({profileChanges:value})),/không hợp lệ/);
+  }
+});

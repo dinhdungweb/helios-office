@@ -274,6 +274,15 @@ export class CreateEmployeeDto {
 }
 
 export class UpdateEmployeeDto {
+  @ApiPropertyOptional({
+    type: "object", additionalProperties: true,
+    description: "Chỉ các trường thay đổi trong hồ sơ. Gửi null để bỏ giá trị, không gửi cùng profileData.",
+    example: { phone: "0901234567", birthDate: "1990-09-12", note: null, onboardingItem22: true }
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsObject()
+  profileChanges?: Record<string, unknown>;
+
   @ApiPropertyOptional({ example: "HL-006" })
   @IsOptional()
   @IsString()

@@ -9,6 +9,7 @@ import { RequireAnyPermission, RequirePermissions } from "../auth/permissions.de
 import { IMAGE_MIME_TYPES } from "../../common/files/file-purposes";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import { EMPLOYEE_EVENTS_PERMISSION, EmployeeEventsService } from "./employee-events.service";
+import { employeeEditProfile } from "./employee-edit-profile";
 import { EMPLOYEE_DIRECTORY_KEYS, EMPLOYEE_MANAGE_KEYS } from "./employee-permissions";
 import { EmployeeListQueryDto } from "./employee-list-query";
 import { AttachEmployeeDocumentDto, CreateEmployeeDto, LinkEmployeeAccountDto, UpdateEmployeeDto } from "./employees.dto";
@@ -156,6 +157,16 @@ export class EmployeesController {
   @ApiOkResponse({ description: "Birthdays and work anniversaries in scope, from today through the next 29 days in Vietnam time." })
   upcomingEvents(@CurrentUser() user: AuthenticatedUser) {
     return this.employeeEvents.upcoming(user);
+  }
+
+  @Get(":id/edit")
+  @Header("Cache-Control", "private, no-store")
+  @RequirePermissions(...MANAGE_KEYS)
+  @ApiOkResponse({ description: "Editable employee fields in the caller's HR management scope." })
+  async findForEdit(@Param("id") id: string, @CurrentUser() user: AuthenticatedUser) {
+    const scope = await this.dataScope.resolve(user, MANAGE_KEYS);
+    const employee = await this.employeesService.findOneInScope(id, scope);
+    return employeeEditProfile(employee);
   }
 
   @Get(":id")

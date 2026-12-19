@@ -3,20 +3,17 @@
 import { revalidatePath } from "next/cache";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
-import { getEmployeeManagerOptions } from "@/lib/employee-directory-api";
-import { readDirectoryCustomValues } from "@/lib/employee-directory-edit";
+import { getCurrentSessionUser } from "@/lib/auth-user";
+import { readDirectoryCustomValues, readProfileChanges } from "@/lib/employee-directory-edit";
 import { employeeJobError } from "@/lib/employee-profile-job";
 
 export type EmployeeDirectoryFormState = {
   ok: boolean;
   error?: string;
+  savedProfile?: boolean;
 };
 
 const mutationError = "Không lưu được hồ sơ nhân sự. Hãy kiểm tra dữ liệu và thử lại.";
-
-export async function listEmployeeManagersAction() {
-  return getEmployeeManagerOptions().catch(() => null);
-}
 
 function readOptionalString(formData: FormData, key: string) {
   const value = formData.get(key);
@@ -83,8 +80,11 @@ async function mutationJson(path: string, body: unknown) {
       if (response.status === 400) {
         // Show field-level validation, never raw DTO paths or backend details.
         if (/^Nhập |^.{1,200}: (?:nhập |tối đa |lựa chọn |ngày |giờ |đối tượng )/.test(message)) throw new Error(message);
+        if (/^(?:Email cá nhân|Ngày kết thúc|Đối tượng liên quan|Ngày trong hồ sơ|Giá trị trường hồ sơ)/.test(message)) throw new Error(message);
         throw new Error(mutationError);
       }
+      if (message.startsWith("Không thể ghi đè dữ liệu cũ") || message.startsWith("Dữ liệu hồ sơ cũ") ||
+          message.startsWith("Phòng ban đã thay đổi")) throw new Error("Dữ liệu hồ sơ đã thay đổi hoặc không thể hiển thị đầy đủ. Vui lòng tải lại hồ sơ.");
       if (message.endsWith("Tải lại hồ sơ.")) {
         throw new Error("Hồ sơ hoặc cấu hình trường đã thay đổi. Vui lòng mở lại hồ sơ trước khi sửa.");
       }
@@ -113,8 +113,10 @@ export async function updateEmployeeDirectoryAction(
   _state: EmployeeDirectoryFormState,
   formData: FormData
 ): Promise<EmployeeDirectoryFormState> {
+  let savedProfile = false;
   try {
-    const employeeId = encodeURIComponent(readRequiredString(formData, "employeeId"));
+    const employeeId = readRequiredString(formData, "employeeId");
+    if (!/^[a-zA-Z0-9_-]{1,128}$/.test(employeeId)) return { ok: false, error: "Mã hồ sơ không hợp lệ." };
     const accountId = readNullableString(formData, "accountId");
     const currentAccountId = readNullableString(formData, "currentAccountId");
     // Omitted fields are unchanged. An explicit empty optional field clears it.
@@ -135,16 +137,33 @@ export async function updateEmployeeDirectoryAction(
     }
     const customFields = readDirectoryCustomValues(formData);
     if (customFields) payload.customFields = customFields;
-    if (Object.keys(payload).length) await mutationJson(`/employees/${employeeId}`, payload);
-
-    if (formData.has("accountId") && accountId !== currentAccountId) {
+    const profileChanges = readProfileChanges(formData);
+    if (profileChanges) payload.profileChanges = profileChanges;
+    const linkAccount = formData.has("accountId") && accountId !== currentAccountId;
+    if (linkAccount) {
+      const account = (await getCurrentSessionUser())?.account;
+      if (account?.accountStatus !== "active" || (account.adminRole !== "system_admin" &&
+          !account.effectivePermissionKeys.includes("system.accounts.manage"))) {
+        return { ok: false, error: "Bạn không có quyền liên kết tài khoản." };
+      }
+    }
+    if (Object.keys(payload).length) {
+      await mutationJson(`/employees/${employeeId}`, payload);
+      savedProfile = true;
+    }
+    if (linkAccount) {
       await mutationJson(`/employees/${employeeId}/account`, { accountId });
     }
 
     revalidateEmployeeDirectory();
 
-    return { ok: true };
+    revalidatePath("/user");
+    return { ok: true, savedProfile: savedProfile || linkAccount };
   } catch (error) {
+    if (savedProfile) {
+      revalidateEmployeeDirectory();
+      return { ok: false, savedProfile, error: "Đã lưu hồ sơ nhưng chưa liên kết được tài khoản. Vui lòng mở lại hồ sơ." };
+    }
     return {
       ok: false,
       error: error instanceof Error && !(error instanceof TypeError) && !error.message.startsWith("Missing ")

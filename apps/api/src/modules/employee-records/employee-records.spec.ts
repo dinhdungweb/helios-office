@@ -1,5 +1,8 @@
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
+import { plainToInstance } from "class-transformer";
+import { validateSync } from "class-validator";
+import { BankAccountsDto } from "./employee-records.dto";
 import { PiiCipherService } from "../../common/pii/pii-cipher.service";
 import { EmployeeRecordsService } from "./employee-records.service";
 
@@ -44,7 +47,7 @@ function setup() {
     findUniqueOrThrow: async ({ where }: Row) => db[table].find((row) => row.id === where.id)!,
     findMany: async ({ where }: Row = {}) => db[table].filter((row) => match(row, where)),
     create: async ({ data }: Row) => {
-      const row = { id: `${table}-${++seq}`, createdAt: new Date(), ...data };
+      const row = { id: `${table}-${++seq}`, createdAt: new Date(), updatedAt: new Date(), ...data };
       unique(table, row);
       db[table].push(row);
       return row;
@@ -64,6 +67,7 @@ function setup() {
     }
   });
   const prisma: Row = Object.fromEntries(Object.keys(db).map((table) => [table, model(table)]));
+  prisma.$queryRaw = jest.fn(async (_sql: unknown, employeeId: string) => db.employee.filter(row => row.id === employeeId));
   prisma.$transaction = async (run: (tx: Row) => unknown) => run(prisma);
   const dataScope = {
     grantsFor: async (accountId: string, keys: readonly string[]) => (grants[accountId] ?? []).filter((key) => keys.includes(key)),
@@ -72,7 +76,7 @@ function setup() {
   const pii = new PiiCipherService({ get: () => undefined } as never);
   pii.onModuleInit();
   const service = new EmployeeRecordsService(prisma as never, dataScope as never, { contextFields: () => ({}) } as never, pii);
-  return { service, db };
+  return { service, db, prisma };
 }
 
 describe("EmployeeRecordsService — who sees what (§6.4)", () => {
@@ -123,6 +127,47 @@ describe("EmployeeRecordsService — records", () => {
     await expect(service.addIdentityDocument(users.hrSensitive as never, "other", { kind: "passport", number: "001203004567" })).resolves.toHaveProperty("id");
     await service.setTaxInsurance(users.hrSensitive as never, "staff", { taxCode: "8012345678" });
     await expect(service.setTaxInsurance(users.hrSensitive as never, "other", { taxCode: "8012-345-678" })).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it("checks optional version envelopes and rejects null, malformed or oversized lists", () => {
+    const version = { id: "bank-1", updatedAt: "2026-12-21T05:00:00.123Z" };
+    const errors = (expectedVersions: unknown) => validateSync(plainToInstance(BankAccountsDto, { accounts: [], expectedVersions }));
+    for (const valid of [undefined, [], [version]]) expect(errors(valid)).toEqual([]);
+    for (const bad of [null, version, [{}], [{ ...version, updatedAt: "stale" }], Array(6).fill(version)]) {
+      expect(errors(bad).map(error => error.property)).toContain("expectedVersions");
+    }
+  });
+
+  it("locks before comparing all original bank rows, keeping concurrent changes and rejecting stale deletions", async () => {
+    const { service, db, prisma } = setup();
+    const editor = users.hrSensitive as never;
+    const base = { bankName: "Vietcombank", accountName: "QA" };
+    const first = await service.replaceBankAccounts(editor, "staff", {
+      expectedVersions: [], accounts: [{ ...base, accountNumber: "0123456789" }]
+    });
+    expect(prisma.$queryRaw.mock.calls[0][0].join("")).toContain("FOR UPDATE");
+    const [{ id, updatedAt }] = first;
+    expect(updatedAt).toEqual(expect.any(String));
+    const expectedVersions = [{ id, updatedAt: updatedAt! }];
+    const masked = await service.bankAccounts(users.hr as never, "staff");
+    expect(masked[0]).not.toHaveProperty("updatedAt");
+    expect(masked[0].accountNumber.value).toBeNull();
+    await expect(service.replaceBankAccounts(users.hr as never, "staff", { expectedVersions, accounts: [] }))
+      .rejects.toBeInstanceOf(ForbiddenException);
+    const updated = await service.replaceBankAccounts(editor, "staff", {
+      expectedVersions, accounts: [{ id, ...base, bankBranch: "HCM" }]
+    });
+    expect(updated[0].updatedAt).not.toEqual(updatedAt);
+    for (const stale of [[], expectedVersions, [expectedVersions[0], expectedVersions[0]]]) {
+      await expect(service.replaceBankAccounts(editor, "staff", { expectedVersions: stale, accounts: [] }))
+        .rejects.toThrow("tải lại hồ sơ");
+    }
+    expect(db.employeeBankAccount).toHaveLength(1);
+    expect(db.employeeBankAccount[0].bankBranch).toBe("HCM");
+    expect(db.auditLog.filter(row => row.action === "employee_bank.replace")).toHaveLength(2);
+    expect(JSON.stringify(db.auditLog)).not.toMatch(/0123456789|pii:/);
+    await service.replaceBankAccounts(editor, "staff", { expectedVersions: [{ id, updatedAt: updated[0].updatedAt! }], accounts: [] });
+    expect(db.employeeBankAccount).toHaveLength(0);
   });
 
   it("replaces bank accounts, keeps a number not sent again, and keeps exactly one primary", async () => {

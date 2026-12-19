@@ -53,5 +53,15 @@ export function personnelListHref(query: PersonnelListQuery) {
   return params.size ? `/apps/personnel-profile-profile?${params}` as const : "/apps/personnel-profile-profile";
 }
 
+export function personnelEditHref(employeeId: string, query: PersonnelListQuery) {
+  const params = new URLSearchParams({ ID: employeeId, app_ctx: "list" });
+  for (const [key, value] of personnelListParams(query)) params.set(key, value);
+  return `/apps/personnel-profile-profile/edit?${params}` as const;
+}
+
+export function personnelDetailHref(employeeId: string) {
+  return `/user?customMenu=employee-profile&employeeId=${encodeURIComponent(employeeId)}` as const;
+}
+
 // Empty URLs must not create an empty selection token before the first real label.
 export function personnelLabelIds(value?:string){return [...new Set((value??"").split(",").map(id=>id.trim()).filter(Boolean))];}

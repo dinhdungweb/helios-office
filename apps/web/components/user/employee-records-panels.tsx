@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, useTransition, type ReactNode } from "reac
 import { FormField, FormInput, ModalDialog } from "@/components/ui/primitives";
 import { CollapseButton } from "@/components/user/collapse-button";
 import { PencilSimple, Plus, Trash } from "@/lib/icons";
+import { bankVersions } from "@/lib/personnel-record-drafts";
 import { employeeRecordAction, type RecordResource } from "@/lib/employee-records-actions";
 import {
   IDENTITY_KIND_LABEL,
@@ -256,6 +257,11 @@ export function EmployeeRecordsPanels({ employeeId, records }: { employeeId: str
     const list = replace.id ? kept.map((item) => (item.id === replace.id ? next : item)) : [...kept, next];
     return next.isPrimary ? list.map((item) => ({ ...item, isPrimary: item === next })) : list;
   };
+  const replaceBanks = async (accounts: ReturnType<typeof bankList>) => {
+    const expectedVersions = bankVersions(records.bankAccounts);
+    if (!expectedVersions) return { ok: false as const, error: "Thiếu phiên bản tài khoản ngân hàng. Vui lòng tải lại hồ sơ." };
+    return call("bank-accounts", "PUT", { accounts, expectedVersions });
+  };
   const editBank = (account?: BankAccount) =>
     setDialog({
       title: account ? "Sửa tài khoản ngân hàng" : "Thêm tài khoản ngân hàng",
@@ -273,12 +279,12 @@ export function EmployeeRecordsPanels({ employeeId, records }: { employeeId: str
         accountNumber: "",
         isPrimary: account?.isPrimary || records.bankAccounts.length === 0 ? "yes" : "no"
       },
-      submit: (values) => call("bank-accounts", "PUT", { accounts: bankList({ id: account?.id, values }) })
+      submit: (values) => replaceBanks(bankList({ id: account?.id, values }))
     });
   const removeBank = (account: BankAccount) => {
     if (!window.confirm(`Xoá tài khoản ${account.bankName} ${shown(account.accountNumber)}?`)) return;
     startDeleting(async () => {
-      const result = await call("bank-accounts", "PUT", { accounts: bankList(undefined, account.id) });
+      const result = await replaceBanks(bankList(undefined, account.id));
       if (!result.ok) return setError(result.error);
       router.refresh();
     });

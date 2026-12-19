@@ -18,6 +18,10 @@ export type EmployeeDirectoryRecord = {
   officialStartDate?: string | null;
   endDate?: string | null;
   employeeType?: string | null;
+  isDigitalContract?: boolean;
+  legalEntity?: string | null;
+  signatureState?: string | null;
+  signatureIssuedOn?: string | null;
   avatarUrl?: string | null;
   workEmail?: string | null;
   workPhone?: string | null;
@@ -286,6 +290,18 @@ export function getEmployeeManagerOptions() {
 
 export async function getEmployeeProfileById(id: string) {
   return requestJson<ApiEmployee>(`/employees/${encodeURIComponent(id)}`).then(normalizeEmployee).catch(() => undefined);
+}
+
+export async function getEmployeeForEdit(id: string) {
+  const employee = await requestJson<ApiEmployee>(`/employees/${encodeURIComponent(id)}/edit`);
+  return normalizeEmployee(employee);
+}
+
+export async function getLinkableEmployeeAccounts(employeeId: string) {
+  const accounts = await requestJson<(ApiAccount & { role?: string })[]>("/account-access/accounts");
+  return accounts
+    .filter(account => account.role !== "system_admin" && (!account.employeeId || account.employeeId === employeeId))
+    .map(normalizeAccount);
 }
 
 export type EmployeeImportType = { type: string; columns: Array<{ key: string; header: string }> };

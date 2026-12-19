@@ -49,7 +49,7 @@ export async function deleteWorkflowTemplate(templateId: string, version: number
   return result;
 }
 
-export async function searchWorkflowOptions(type: "employee" | "department" | "template", q: string, ids: string[] = []) {
+export async function searchWorkflowOptions(type: "employee" | "department" | "template" | "task", q: string, ids: string[] = []) {
   return request<{ id: string; name: string; code?: string | null; title?: string }[]>(
     `/workflow-runs/options?type=${type}&q=${encodeURIComponent(q)}${ids.length ? `&ids=${encodeURIComponent(ids.join(","))}` : ""}`
   );

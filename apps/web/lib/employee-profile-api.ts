@@ -1,5 +1,6 @@
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
+import { getEmployeeManagerOptions, type EmployeeDirectoryRecord } from "@/lib/employee-directory-api";
 
 export type DepartmentOption = {
   id: string;
@@ -145,4 +146,36 @@ export async function getEmployeeCreateData(): Promise<EmployeeCreateData> {
       error: error instanceof Error ? error.message : "Cannot reach employee create API"
     };
   }
+}
+
+export async function getEmployeeEditOptions(employee: EmployeeDirectoryRecord): Promise<EmployeeCreateData> {
+  const [departmentRows, positionRows, titleRows, levels, managerRows] = await Promise.all([
+    requestJson<ApiDepartment[]>("/departments"),
+    requestJson<ApiJobPosition[]>("/job-positions"),
+    requestJson<ApiJobTitle[]>("/job-titles"),
+    requestJson<{ id: string; name: string }[]>("/job-levels").catch(() => []),
+    getEmployeeManagerOptions()
+  ]);
+  const departments = departmentRows.map(({ id, name }) => ({ id, name }));
+  const positions = positionRows.map(normalizePosition);
+  const jobTitles = titleRows.map(normalizeJobTitle);
+  const managers = managerRows.filter(row => row.id !== employee.id)
+    .map(({ id, code, fullName, title }) => ({ id, code, name: fullName, title, department: "" }));
+  // An archived selection still belongs to this employee until explicitly changed.
+  if (!departments.some(row => row.id === employee.departmentId)) {
+    departments.push({ id: employee.departmentId, name: employee.department });
+  }
+  if (employee.positionId && !positions.some(row => row.id === employee.positionId)) {
+    positions.push({ id: employee.positionId, code: "", name: employee.positionName ?? "Vị trí hiện tại", family: null });
+  }
+  if (employee.jobTitleId && !jobTitles.some(row => row.id === employee.jobTitleId)) {
+    jobTitles.push({ id: employee.jobTitleId, code: "", name: employee.jobTitleName ?? "Chức vụ hiện tại", rank: 0 });
+  }
+  if (employee.managerId && !managers.some(row => row.id === employee.managerId)) {
+    managers.push({ id: employee.managerId, code: employee.managerCode ?? "", name: employee.managerName ?? "Quản lý hiện tại", title: "", department: "" });
+  }
+  return {
+    departments, positions, jobTitles, jobLevels: levels.map(({ id, name }) => ({ id, name })),
+    managers, source: "api"
+  };
 }

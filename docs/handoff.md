@@ -1,3 +1,7 @@
+## 19/12/2026 · HR-04 · Trang chỉnh sửa hồ sơ nhân sự
+
+Từ danh sách, cả bút chì và menu Sửa mở trang riêng mười thẻ. Lưu đến chi tiết, Hủy giữ bộ lọc và số trang. Đã đối chiếu 1Office Trial và thử trên Chrome local. Cần phát hành đồng thời web và API. Không phải chạy migration. Xem [phạm vi kiểm thử và khác biệt](progress-changelog.md).
+
 ## 19/12/2026 · HR-35 · Tạo và sửa giá trị trường tùy biến
 
 Đã kiểm chứng vòng lưu và mở lại trên production với QAHR351912A, xem [nhật ký](progress-changelog.md). Hồ sơ thử đang tính vào nhân sự đang làm, chưa cấp tài khoản. Chỉ dọn đúng hồ sơ này sau xác nhận và kiểm tra liên kết. Bản local sửa giao diện nhập, cuộn và thêm nhóm trường khi sửa từ danh sách. Khi được phép phát hành, triển khai đồng thời API và web, không cần migration. Kiểm tra lại nút Sửa từ danh sách và cuộn trên cửa sổ thấp sau phát hành. Trial mở trang sửa riêng, Helios vẫn dùng hộp sửa nhanh.

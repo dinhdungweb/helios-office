@@ -15,6 +15,7 @@ import {
 } from "./workflow-definition";
 import { identifyWorkflowRun, readWorkflowSettings } from "./workflow-settings";
 import { workflowReferenceLabels } from "./workflow-templates.service";
+import { workflowRunVisibility } from "./workflow-run-visibility";
 import type { WorkflowOptionsQueryDto, WorkflowRunCreateDto, WorkflowRunFormDto, WorkflowRunListQueryDto, WorkflowTaskActionDto } from "./workflows.dto";
 
 type Tx = Prisma.TransactionClient;
@@ -40,9 +41,7 @@ export class WorkflowRunsService {
   }
 
   private visible(user: AuthenticatedUser): Prisma.WorkflowRunWhereInput {
-    if (this.isAdmin(user)) return {};
-    const me = this.me(user);
-    return { OR: [{ createdById: me }, { managerId: me }, { followerIds: { has: me } }, { tasks: { some: { assigneeIds: { has: me } } } }] };
+    return workflowRunVisibility(user);
   }
 
   // Pickers for the run form and the template designer: working employees, departments and the
@@ -51,6 +50,20 @@ export class WorkflowRunsService {
     if (!this.isAdmin(user)) this.me(user);
     const ids = query.ids?.split(",").map((id) => id.trim()).filter(Boolean).slice(0, 200);
     const q = query.q?.trim();
+    if (query.type === "task") {
+      const rows = await this.prisma.workflowRunTask.findMany({
+        where: {
+          run: this.visible(user),
+          ...(ids ? { id: { in: ids } } : q ? {
+            OR: [{ name: contains(q) }, { run: { title: contains(q) } }, { run: { code: contains(q) } }]
+          } : {})
+        },
+        select: { id: true, name: true, run: { select: { code: true, title: true } } },
+        orderBy: [{ run: { createdAt: "desc" } }, { sortOrder: "asc" }, { id: "asc" }],
+        take: ids ? 100 : 30
+      });
+      return rows.map(({ id, name, run }) => ({ id, name, code: run.code, title: run.title }));
+    }
     if (query.type === "employee") {
       const rows = await this.prisma.employee.findMany({
         where: ids ? { id: { in: ids } } : { status: { in: WORKING }, OR: q ? [{ fullName: contains(q) }, { code: contains(q) }] : undefined },
