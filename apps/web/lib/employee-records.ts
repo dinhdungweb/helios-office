@@ -6,7 +6,14 @@ export type SensitiveValue = { value: string | null; masked: string | null };
 
 export type RecordPermissions = { isSelf: boolean; canView: boolean; canManage: boolean; canViewSensitive: boolean; canManageSensitive: boolean };
 
-export type IdentityDocument = {
+type IdentityImages = {
+  frontFileId?: string | null;
+  frontFileName?: string | null;
+  backFileId?: string | null;
+  backFileName?: string | null;
+};
+
+export type IdentityDocument = IdentityImages & {
   id: string;
   kind: "national_id" | "passport" | "visa" | "work_permit";
   number: SensitiveValue;
@@ -18,7 +25,10 @@ export type IdentityDocument = {
 
 export type BankAccount = { id: string; updatedAt?: string; bankName: string; bankBranch: string | null; accountName: string; accountNumber: SensitiveValue; isPrimary: boolean };
 
-export type Relative = {
+export type Relative = IdentityImages & {
+  permanentAddress?: string | null;
+  temporaryAddress?: string | null;
+  currentAddress?: string | null;
   id: string;
   fullName: string;
   relation: "father" | "mother" | "spouse" | "child" | "sibling" | "other";
@@ -34,6 +44,8 @@ export type Relative = {
 };
 
 export type Qualification = {
+  attachmentFileId?: string | null;
+  attachmentFileName?: string | null;
   certificateTypeId?:string|null;
   certificateTypeName?:string|null;
   id: string;

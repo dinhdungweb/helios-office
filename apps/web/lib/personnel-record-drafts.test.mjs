@@ -83,8 +83,13 @@ test("HR-04 validates dependent dates, bank details, identity numbers and upload
   drafts.passport[0].files.passportImage = new File(["x"], "qa.pdf", { type: "application/pdf" });
   assert.match(validatePersonnelRecords(records, drafts), /JPG/);
   drafts.passport[0].files.passportImage = new File(["x"], "qa.png", { type: "image/png" });
+  // The image now belongs to the passport row. Never save it as an unrelated document.
+  assert.match(validatePersonnelRecords(records, drafts), /số giấy tờ cho hộ chiếu/);
+  change(drafts.passport[0], {number: "QA-PASSPORT"});
   assert.equal(validatePersonnelRecords(records, drafts), null);
-  assert.equal(personnelRecordPlan(records, drafts).uploads.length, 1);
+  const {uploads,writes} = personnelRecordPlan(records, drafts);
+  assert.equal(uploads.length, 1);
+  assert.equal(uploads[0].body, writes.find(item=>item.body?.kind==="passport").body);
 });
 
 test("HR-04 clearing protected numbers requires explicit consent, clearing a new value produces no deletion", () => {
@@ -125,4 +130,43 @@ test("HR-04 distinguishes first account from a stale or unversioned bank record"
   legacy.bank[0].removed = true;
   assert.match(validatePersonnelRecords(records, legacy), /tải lại hồ sơ/);
   assert.equal(bankVersions([{ id: "account-1" }]), null);
+});
+
+test("HR-04 uploads bind to their own POST or PATCH even with identical names, masked fields and removed rows", () => {
+  const drafts = makePersonnelRecordDrafts(records);
+  const image = () => new File(["qa"], "qa.png", {type:"image/png"});
+  drafts.national_id[0].files.identityFrontImage = image();
+  drafts.family[0].files.identityFrontImage = image();
+  drafts.family[0].files.identityBackImage = image();
+  change(drafts.family[0], { permanentAddress: "A", temporaryAddress: "B", currentAddress: "C" });
+  const second = newRecordRow("other");
+  change(second, {fullName: "QA 02"});
+  second.files.identityBackImage = image();
+  drafts.family.push(second);
+  const removed = newRecordRow("gone");
+  removed.removed = true;
+  removed.files.identityFrontImage = image();
+  drafts.family.push(removed);
+  drafts.certificate[0].files.certificateAttachment = image();
+  const {uploads,writes} = personnelRecordPlan(records,drafts);
+  assert.equal(uploads.length,5);
+  uploads.forEach(({body, slot},index)=>{body[slot]="file-"+index;});
+  assert.deepEqual(writes.map(row=>row.body), [
+    {frontFileId:"file-0"},
+    {permanentAddress:"A",temporaryAddress:"B",currentAddress:"C",frontFileId:"file-1",backFileId:"file-2"},
+    {fullName:"QA 02",relation:"other",backFileId:"file-3"},
+    {attachmentFileId:"file-4"}
+  ]);
+  assert.deepEqual(writes.map(row=>row.itemId),["id-1","family-1",undefined,"cert-1"]);
+});
+
+test("HR-04 only explicit removals detach existing files, leaving saved URLs and other slots intact", () => {
+  const model = {...records, relatives:[{...records.relatives[0],frontFileId:"front",backFileId:"back"}],
+    qualifications:[{...records.qualifications[1],attachmentFileId:"saved"}]};
+  const drafts = makePersonnelRecordDrafts(model);
+  assert.deepEqual(personnelRecordPlan(model,drafts),empty);
+  change(drafts.family[0],{backFileId:""});
+  change(drafts.certificate[0],{attachmentFileId:""});
+  assert.deepEqual(personnelRecordPlan(model,drafts).writes.map(row=>row.body),[{backFileId:null},{attachmentFileId:null}]);
+  assert.deepEqual(personnelRecordPlan({...model,permissions:{canView:true}},drafts),empty);
 });

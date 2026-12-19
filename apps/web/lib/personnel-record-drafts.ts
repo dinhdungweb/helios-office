@@ -80,7 +80,17 @@ export function makePersonnelRecordDrafts(records: EmployeeRecords | null) {
 }
 
 type Change = { resource: RecordResource; method: "POST" | "PATCH" | "PUT" | "DELETE"; itemId?: string; body?: Record<string, unknown> };
-type Upload = { fieldName: string; file: File };
+const slotKeys = {
+  identityFrontImage: "frontFileId", identityBackImage: "backFileId", passportImage: "frontFileId",
+  certificateAttachment: "attachmentFileId"
+} as const;
+
+export function recordSlot(field: string) {
+  if (!Object.hasOwn(slotKeys, field)) throw new Error("Vị trí đính kèm không hợp lệ.");
+  return slotKeys[field as keyof typeof slotKeys];
+}
+
+type Upload = { body: Record<string, unknown>; slot: ReturnType<typeof recordSlot>; file: File };
 
 function delta(row: RecordRow, group: RecordGroup) {
   const fields: Record<string, unknown> = {};
@@ -91,7 +101,7 @@ function delta(row: RecordRow, group: RecordGroup) {
     if (value === (row.initial[key] ?? (key === "isDependent" ? "no" : "")).trim()) continue;
     if (key === "note" || Object.hasOwn(note, key)) { updateNote = true; continue; }
     if (key === "isDependent") fields[key] = value === "yes";
-    else if (/Date$|^dependent(From|To)$/.test(key) || key === "certificateTypeId") fields[key] = value || null;
+    else if (/Date$|^dependent(From|To)$/.test(key) || key === "certificateTypeId" || ["frontFileId", "backFileId", "attachmentFileId"].includes(key)) fields[key] = value || null;
     else if (["identityNumber", "taxCode", "socialInsuranceNumber"].includes(key) || (key === "number" && group !== "certificate")) {
       if (value && !numberPattern.test(value)) throw new Error(recordGroups[group] + " có số không hợp lệ. Nhập từ 3 đến 40 ký tự.");
       if (!value && key !== "number" && !row.cleared?.[key]) throw new Error("Để xóa số đã lưu, bấm nút × tại ô cần xóa và xác nhận.");
@@ -173,7 +183,9 @@ export function personnelRecordPlan(records: EmployeeRecords | null, drafts: Per
         if (row.id) deletes.push({ resource, itemId: row.id, method: "DELETE" });
         continue;
       }
-      for (const [fieldName, file] of Object.entries(row.files)) {
+      const body = delta(row, group);
+      const files = Object.entries(row.files);
+      for (const [fieldName, file] of files) {
         if (!file.size || file.size > 5 * 1024 * 1024) throw new Error(recordGroups[group] + " cần tệp có dữ liệu, tối đa 5 MB mỗi tệp.");
         if (fieldName === "certificateAttachment" && !/\.(pdf|docx?|xlsx?|jpe?g|png|webp)$/i.test(file.name)) {
           throw new Error("Tệp chứng chỉ cần ở định dạng PDF, Word, Excel, JPG, PNG hoặc WebP.");
@@ -181,10 +193,10 @@ export function personnelRecordPlan(records: EmployeeRecords | null, drafts: Per
         if (fieldName !== "certificateAttachment" && !["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
           throw new Error("Ảnh giấy tờ phải là JPG, PNG hoặc WebP.");
         }
-        uploads.push({ fieldName, file });
+        // Bind to this exact write, including POST rows that do not yet have an id.
+        uploads.push({ body, slot: recordSlot(fieldName), file });
       }
-      const body = delta(row, group);
-      if (!Object.keys(body).length) continue;
+      if (!Object.keys(body).length && !files.length) continue;
       if (group === "tax") {
         writes.push({ resource: "tax-insurance", method: "PUT", body });
         continue;

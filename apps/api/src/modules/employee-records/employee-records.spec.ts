@@ -2,7 +2,9 @@ import { BadRequestException, ConflictException, ForbiddenException, NotFoundExc
 import { Prisma } from "@prisma/client";
 import { plainToInstance } from "class-transformer";
 import { validateSync } from "class-validator";
-import { BankAccountsDto } from "./employee-records.dto";
+import { BankAccountsDto, IdentityDocumentDto, RelativeDto, QualificationDto } from "./employee-records.dto";
+import { splitFromRecords } from "./profile-data-split";
+import { randomUUID } from "node:crypto";
 import { PiiCipherService } from "../../common/pii/pii-cipher.service";
 import { EmployeeRecordsService } from "./employee-records.service";
 
@@ -116,6 +118,104 @@ describe("EmployeeRecordsService — who sees what (§6.4)", () => {
     await expect(service.addIdentityDocument(users.staff as never, "staff", { kind: "passport", number: "B1234567" })).rejects.toBeInstanceOf(ForbiddenException);
     await expect(service.addQualification(users.staff as never, "staff", { kind: "education", name: "Cử nhân" })).rejects.toBeInstanceOf(ForbiddenException);
     await expect(service.addQualification(users.hr as never, "staff", { kind: "education", name: "Cử nhân" })).resolves.toHaveProperty("id");
+  });
+});
+
+describe("HR-04 employee-specific file links", () => {
+  function fixture() {
+    const { service, db, prisma } = setup();
+    const files: Row[] = [];
+    const find = ({ where }: Row) => files.filter(file =>
+      Object.entries(where).every(([key, value]) => key === "id" ? where.id.in.includes(file.id) : file[key] === value)
+    );
+    prisma.storedFile = {
+      findMany: jest.fn(find),
+      count: jest.fn(args => find(args).length)
+    };
+    const upload = (name: string, fields: Row = {}) => {
+      const id = randomUUID();
+      files.push({
+        id, status: "ready", purpose: "employee_record_image", ownerType: "Employee",
+        ownerId: "staff", fileName: name, uploadedById: "acc-hrs", ...fields
+      });
+      return id;
+    };
+    return { service, db, upload, prisma, user: users.hrSensitive as never };
+  }
+
+  it("keeps front, back and passport separate and redacts file identifiers like the identity number", async () => {
+    const { service, user, upload, prisma } = fixture();
+    const frontFileId = upload("Mặt trước.jpg");
+    const backFileId = upload("Mặt sau.jpg");
+    const passport = upload("Hộ chiếu.png");
+    const { id } = await service.addIdentityDocument(user, "staff", { kind: "national_id", number: "QA-660", frontFileId, backFileId });
+    await service.addIdentityDocument(user, "staff", { kind: "passport", number: "QA-661", frontFileId: passport });
+    const limited = await service.identity(users.hr as never, "staff");
+    expect(limited.documents[0]).toMatchObject({ frontFileId: null, frontFileName: null, backFileId: null, backFileName: null });
+    expect(prisma.storedFile.findMany).not.toHaveBeenCalled();
+    const full = await service.identity(users.staff as never, "staff");
+    expect(full.documents[0]).toMatchObject({ frontFileId, backFileId, frontFileName: "Mặt trước.jpg", backFileName: "Mặt sau.jpg" });
+    expect(full.documents[1]).toMatchObject({ frontFileId: passport, frontFileName: "Hộ chiếu.png", backFileId: null });
+    await service.updateIdentityDocument(user, "staff", id, { backFileId: null });
+    expect((await service.identity(user, "staff")).documents[0]).toMatchObject({ frontFileId, backFileId: null, backFileName: null });
+    await expect(service.addIdentityDocument(user, "staff", {
+      kind: "passport", number: "QA-662", backFileId
+    })).rejects.toThrow(BadRequestException);
+  });
+
+  it("roundtrips three relative addresses and independent images, supports partial clears and protects sensitive data in audit", async () => {
+    const { service, user, db, upload } = fixture();
+    const addresses = { permanentAddress: "QA thường trú", temporaryAddress: "QA tạm trú", currentAddress: "QA hiện tại" };
+    const relative = { fullName: "QA Người thân", relation: "other" as const, ...addresses };
+    expect(splitFromRecords({ relatives: [relative] }).relatives[0]).toMatchObject(addresses);
+    const frontFileId = upload("1.png");
+    const backFileId = upload("2.png");
+    const { id } = await service.addRelative(user, "staff", { ...relative, frontFileId, backFileId });
+    expect((await service.relatives(user, "staff"))[0]).toMatchObject({ ...addresses, frontFileId, backFileId, backFileName: "2.png" });
+    expect((await service.relatives(users.hr as never, "staff"))[0]).toMatchObject({
+      permanentAddress: null, temporaryAddress: null, currentAddress: null, frontFileId: null, backFileName: null
+    });
+    await service.updateRelative(user, "staff", id, { temporaryAddress: "", currentAddress: null, frontFileId: null });
+    expect((await service.relatives(users.staff as never, "staff"))[0]).toMatchObject({
+      permanentAddress: addresses.permanentAddress, currentAddress: null, temporaryAddress: null, frontFileId: null, backFileId
+    });
+    for (const value of Object.values(addresses)) expect(JSON.stringify(db.auditLog)).not.toContain(value);
+  });
+
+  it("only changes the attachment on the selected certificate", async () => {
+    const { service, user, upload } = fixture();
+    const attach = (name: string) => upload(name, { purpose: "employee_certificate" });
+    const a = await service.addQualification(user, "staff", { kind: "certificate", name: "QA A", attachmentFileId: attach("A.pdf") });
+    const second = attach("B.pdf");
+    await service.addQualification(user, "staff", { kind: "certificate", name: "QA B", attachmentFileId: second });
+    await service.updateQualification(user, "staff", a.id, { attachmentFileId: attach("A2.pdf") });
+    expect((await service.qualifications(user, "staff")).map(row => row.attachmentFileName)).toEqual(["A2.pdf", "B.pdf"]);
+    await service.updateQualification(user, "staff", a.id, { attachmentFileId: null });
+    expect((await service.qualifications(user, "staff")).map(row => row.attachmentFileId)).toEqual([null, second]);
+  });
+
+  it.each([
+    { ownerId: "other" }, { ownerType: "Contract" }, { status: "deleted" }, { status: "pending" },
+    { purpose: "employee_document" }, { purpose: "employee_avatar" }, { uploadedById: "someone-else" }
+  ])("rejects mismatched, inactive or unowned uploads before writing (%p)", async fields => {
+    const { service, user, db, upload } = fixture();
+    const frontFileId = upload("private.png", fields);
+    await expect(service.addRelative(user, "staff", { fullName: "QA", relation: "other", frontFileId })).rejects.toThrow(BadRequestException);
+    expect(db.employeeRelative).toHaveLength(0);
+    expect(db.auditLog).toHaveLength(0);
+  });
+
+  it("validates the new fields on the API and rejects invalid ids, oversized addresses and duplicate image slots", async () => {
+    const fields = { fullName: "QA", relation: "other", permanentAddress: "A", frontFileId: randomUUID(), backFileId: null };
+    expect(validateSync(plainToInstance(RelativeDto, fields), { whitelist: true, forbidNonWhitelisted: true })).toEqual([]);
+    expect(validateSync(plainToInstance(RelativeDto, { ...fields, currentAddress: "a".repeat(513) }))).toHaveLength(1);
+    expect(validateSync(plainToInstance(IdentityDocumentDto, { kind: "national_id", number: "QA-123", frontFileId: "foo" }))).toHaveLength(1);
+    expect(validateSync(plainToInstance(QualificationDto, { kind: "certificate", name: "QA", attachmentFileId: "foo" }))).toHaveLength(1);
+    const { service, user, upload } = fixture();
+    const file = upload("same.png");
+    await expect(service.addRelative(user, "staff", {
+      fullName: "QA", relation: "other", frontFileId: file, backFileId: file
+    })).rejects.toThrow(BadRequestException);
   });
 });
 

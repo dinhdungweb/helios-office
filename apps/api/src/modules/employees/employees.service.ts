@@ -15,9 +15,10 @@ import { pageArgs, paginated, sortArgs } from "../../common/pagination/list-quer
 import { AdminSettingsService } from "../admin-settings/admin-settings.service";
 import { KeycloakAdminService } from "../auth/keycloak-admin.service";
 import { ProfileDataImportService } from "../employee-records/profile-data-import.service";
+import { validateEmployeeAvatar } from "../employee-records/employee-record-files";
 import { hasMovableProfileData, splitFromRecords } from "../employee-records/profile-data-split";
 import { redactDeep } from "./employee-redaction";
-import { mergeEmployeeProfileChanges, parseEmployeeProfileChanges } from "./employee-profile-changes";
+import { mergeEmployeeProfileChanges, parseEmployeeProfileChanges, replaceEmployeeProfileData } from "./employee-profile-changes";
 import { employeeEditProfile } from "./employee-edit-profile";
 import { EMPLOYEE_LIST_SORTS, employeeListWhere, employeeTabWhere, type EmployeeListQueryDto } from "./employee-list-query";
 import { nextContractCode, suggestEndDate } from "../contracts/contract-rules";
@@ -310,6 +311,12 @@ export class EmployeesService {
 
   async create(dto: CreateEmployeeDto, actorId?: string, scope: ResolvedScope = COMPANY_SCOPE, user?: AuthenticatedUser) {
     this.assertDepartmentInScope(scope, dto.departmentId);
+    await validateEmployeeAvatar(this.prisma, user, undefined, dto.avatarUrl);
+    if (dto.records?.identityDocuments?.some(row => row.frontFileId || row.backFileId)
+      || dto.records?.relatives?.some(row => row.frontFileId || row.backFileId)
+      || dto.records?.qualifications?.some(row => row.attachmentFileId)) {
+      throw new BadRequestException("Hãy tải tệp lên sau khi tạo hồ sơ để gắn đúng nhân sự.");
+    }
 
     try {
       await validateEmployeeMinimumWageRegion(this.prisma,dto.minimumWageRegionId);
@@ -524,6 +531,8 @@ export class EmployeesService {
       throw new NotFoundException(`Employee ${id} was not found`);
     }
 
+    if (before.avatarUrl !== dto.avatarUrl) await validateEmployeeAvatar(this.prisma, user, id, dto.avatarUrl);
+
     if (dto.departmentId !== undefined) {
       await this.assertEmployeeDepartment(dto.departmentId);
     }
@@ -553,9 +562,17 @@ export class EmployeesService {
     try {
       // HR-18: a change of department, position, title or manager is written to the work history.
       const employee = await this.prisma.$transaction(async (tx) => {
+        const authorizeSalary = async () => {
+          if (!user?.account || !(await this.salaryProfiles.access(user, id)).canManage ||
+            (dto.departmentId && dto.departmentId !== before.departmentId &&
+              !(await this.salaryProfiles.canManageDepartment(user, dto.departmentId)))) {
+            throw new ForbiddenException("Cần quyền quản lý lương trong phạm vi để sửa hình thức lương.");
+          }
+        };
         const profileData = profileChanges
-          ? await mergeEmployeeProfileChanges(tx, id, before.departmentId, profileChanges, this.dataScope, user)
-          : dto.profileData as Prisma.InputJsonValue | undefined;
+          ? await mergeEmployeeProfileChanges(tx, id, before.departmentId, profileChanges, this.dataScope, user, authorizeSalary)
+          : dto.profileData === undefined ? undefined
+          : await replaceEmployeeProfileData(tx, id, before.departmentId, dto.profileData, authorizeSalary);
         if (dto.customFields) {
           if (!user?.account || !this.customFields) throw new ForbiddenException("Không được phép sửa trường tùy biến.");
           await this.customFields.saveValues(user, id, dto.customFields, {

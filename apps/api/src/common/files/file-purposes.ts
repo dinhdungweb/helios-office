@@ -19,6 +19,9 @@ export type FileKind = "image" | "document" | "spreadsheet";
 
 export const FILE_PURPOSES = {
   employee_document: { kind: "document", ownerType: "Employee" },
+  employee_record_image: { kind: "image", ownerType: "Employee" },
+  employee_certificate: { kind: "document", ownerType: "Employee" },
+  employee_avatar: { kind: "image", ownerType: "Employee" },
   contract_scan: { kind: "document", ownerType: "Contract" },
   contract_template: { kind: "document", ownerType: "ContractTemplate" },
   contract_generated: { kind: "document", ownerType: "Contract" },

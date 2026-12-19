@@ -11,15 +11,18 @@ export const IDENTITY_KINDS = ["national_id", "passport", "visa", "work_permit"]
 export const RELATIONS = ["father", "mother", "spouse", "child", "sibling", "other"] as const;
 export const QUALIFICATION_KINDS = ["education", "certificate"] as const;
 
-export class IdentityDocumentDto {
+class IdentityPicturesDto {
+  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsUUID("4") frontFileId?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsUUID("4") backFileId?: string | null;
+}
+
+export class IdentityDocumentDto extends IdentityPicturesDto {
   @ApiProperty({ enum: IDENTITY_KINDS }) @IsIn(IDENTITY_KINDS) kind!: (typeof IDENTITY_KINDS)[number];
   @ApiProperty({ example: "001203004567" }) @Matches(NUMBER, { message: "Số giấy tờ chỉ gồm chữ, số (3–40 ký tự)." }) number!: string;
   @ApiPropertyOptional() @IsOptional() @Matches(DATE) issuedDate?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(300) issuedPlace?: string;
   @ApiPropertyOptional() @IsOptional() @Matches(DATE) expiryDate?: string;
   @ApiPropertyOptional({ description: "Passport type, visa category…" }) @IsOptional() @IsString() @MaxLength(100) subType?: string;
-  @ApiPropertyOptional() @IsOptional() @IsString() frontFileId?: string;
-  @ApiPropertyOptional() @IsOptional() @IsString() backFileId?: string;
 }
 
 // The number may be left out to keep the stored one.
@@ -64,12 +67,15 @@ export class BankAccountsDto {
   accounts!: BankAccountDto[];
 }
 
-export class RelativeDto {
+export class RelativeDto extends IdentityPicturesDto {
   @ApiProperty() @IsString() @MinLength(2) @MaxLength(200) fullName!: string;
   @ApiProperty({ enum: RELATIONS }) @IsIn(RELATIONS) relation!: (typeof RELATIONS)[number];
   @ApiPropertyOptional() @IsOptional() @Matches(DATE) birthDate?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(30) phone?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(200) occupation?: string;
+  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsString() @MaxLength(512) permanentAddress?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsString() @MaxLength(512) temporaryAddress?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsString() @MaxLength(512) currentAddress?: string | null;
   @ApiPropertyOptional({ nullable: true }) @IsOptional() @ValidateIf((_, value) => value !== null) @Matches(NUMBER) identityNumber?: string | null;
   @ApiPropertyOptional({ nullable: true }) @IsOptional() @ValidateIf((_, value) => value !== null) @Matches(NUMBER) taxCode?: string | null;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isDependent?: boolean;
@@ -92,7 +98,7 @@ export class QualificationDto {
   @ApiPropertyOptional() @IsOptional() @Matches(DATE) fromDate?: string;
   @ApiPropertyOptional() @IsOptional() @Matches(DATE) toDate?: string;
   @ApiPropertyOptional() @IsOptional() @Matches(DATE) expiryDate?: string;
-  @ApiPropertyOptional() @IsOptional() @IsString() attachmentFileId?: string;
+  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsUUID("4") attachmentFileId?: string | null;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(1000) note?: string;
 }
 

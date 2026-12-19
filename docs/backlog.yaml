@@ -420,10 +420,10 @@ modules:
         note: "18/12 Đã kiểm tra bốn điểm vào tạo hồ sơ. Chấp nhận riêng vị trí hoặc chức danh và cho nhập tên công việc khi cả hai danh mục trống. Giữ dữ liệu đã nhập khi danh mục thay đổi. Loại lao động gửi theo lựa chọn. Cấp bậc dùng danh mục HR-12, không tự lấy chức danh đầu tiên."
       - id: HR-04
         title: Sửa hồ sơ, đổi phòng ban/vị trí/quản lý/trạng thái
-        api: ["GET /employees/:id/edit", "PATCH /employees/:id", "GET /workflow-runs/options"]
+        api: ["GET /employees/:id/edit", "PATCH /employees/:id", "PATCH /employees/:id/salary-profiles", "GET /employee-certificate-issuers", "POST /employee-certificate-issuers", "GET /workflow-runs/options"]
         ui: /apps/personnel-profile-profile/edit
         status: done
-        note: "19/12 Trang sửa từ danh sách theo 1Office Trial, 10 thẻ. Hủy giữ điều kiện lọc, lưu mở chi tiết. Dữ liệu con theo quyền và chỉ gửi thay đổi. 18/12 Giữ loại lao động đã nhập hoặc để trống khi mở sửa thông tin khác."
+        note: "19/12 Trang sửa từ danh sách theo 1Office Trial, 10 thẻ. Bổ sung tra địa chỉ, đọc QR, tệp từng dòng, đơn vị ban hành và sửa kỳ lương nhập tay có kiểm tra phiên bản. Hủy giữ điều kiện lọc, lưu mở chi tiết. Dữ liệu con theo quyền và chỉ gửi thay đổi. 18/12 Giữ loại lao động đã nhập hoặc để trống khi mở sửa thông tin khác."
       - id: HR-05
         title: Liên kết / huỷ liên kết tài khoản với hồ sơ
         api: ["PATCH /employees/:id/account"]

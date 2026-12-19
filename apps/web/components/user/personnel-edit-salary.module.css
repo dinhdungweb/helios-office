@@ -1,0 +1,112 @@
+.periods, .period {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: min(550px, 100%);
+  min-width: 0;
+  gap: var(--space-6);
+}
+.note {
+  background: var(--color-app-background);
+  color: var(--color-text-primary);
+  padding: var(--space-7);
+  border: 1px solid var(--edge);
+  margin-bottom: var(--space-6);
+  border-radius: var(--radius-xs);
+}
+.note summary {
+  color: var(--color-link, var(--color-text-primary));
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  list-style: none;
+  cursor: pointer;
+  font-weight: var(--font-weight-strong);
+}
+.note summary::-webkit-details-marker { display: none; }
+.note summary:focus-visible { outline: 2px solid var(--color-primary); }
+.note summary svg:last-child { margin-left: auto; }
+.note[open] summary svg:last-child { transform: rotate(180deg); }
+.note ul { margin: var(--space-5) 0 0; padding-left: 16px; font-size: var(--font-size-sm); line-height: 18px; }
+.note li + li { margin-top: var(--space-5); }
+.period {
+  position: relative;
+  gap: 44px;
+  margin: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  box-sizing: border-box;
+  background: var(--color-surface-strong);
+  padding: 40px 20px 14px;
+}
+.period small { color: var(--color-text-secondary); }
+.period .removePeriod, .period .remove {
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+  color: var(--color-text-secondary);
+}
+.period .removePeriod {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  z-index: 2;
+}
+.period .removePeriod:hover, .period .remove:hover { color: var(--color-danger); }
+.header, .line {
+  display: grid;
+  gap: var(--space-5);
+  align-items: center;
+  grid-template-columns: minmax(0, 165px) minmax(0, 1fr);
+  min-width: 0;
+}
+.line { grid-template-columns: minmax(0, 370px) minmax(100px, 1fr) 20px; gap: var(--space-6); }
+.pick {
+  position: relative;
+  display: grid;
+  grid-template-columns: 34% minmax(0, 1fr);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-xs);
+  background: var(--paper);
+  align-items: center;
+}
+.pick:focus-within { outline: 1px solid var(--color-primary); border-color: var(--color-primary); }
+.pick :global(.form-select) { width: 100%; min-width: 0; }
+.pick :global(.form-select) + :global(.form-select) { border-left: 1px solid var(--edge); }
+.pick :global(.leave-control) {
+  height: 48px;
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  padding-inline: var(--space-6);
+  background: transparent;
+  font: inherit;
+  color: var(--color-text-secondary);
+}
+.pick :global(.leave-control.has-value) { color: var(--color-text-primary); }
+.pick :global(.leave-control) > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.label {
+  position: absolute;
+  bottom: calc(100% + var(--space-5));
+  left: 0;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-tight);
+  color: var(--color-text-secondary);
+  pointer-events: none;
+  z-index: 1;
+}
+.label em { color: var(--color-danger); font-style: normal; }
+.amount > input { padding-inline: var(--space-5); text-align: right; }
+.period > button:last-child:not(.removePeriod) { margin-top: -32px; }
+.header :global(.form-date-button:not(.has-value) > span) { visibility: visible !important; }
+.header :global(.form-date-button), .header input, .period .amount input { background: var(--paper); }
+/* FormSelect/FormDatePicker position their menus in viewport coordinates. */
+@media (max-width: 620px) {
+  .header, .line { grid-template-columns: minmax(0, 1fr) 24px; gap: 36px var(--space-5); }
+  .header > *, .pick { grid-column: 1 / -1; }
+  .period .pick { grid-template-columns: minmax(94px, 40%) minmax(0, 1fr); }
+}

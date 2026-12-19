@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 import { isEmail, isISO8601 } from "class-validator";
 import { isDeepStrictEqual } from "node:util";
@@ -138,10 +138,7 @@ async function checkRelatedTargets(
 
 // The GET response has already been redacted and cannot be used as a baseline.
 // Lock the current row so simultaneous edits to other keys are not lost.
-export async function mergeEmployeeProfileChanges(
-  tx: Prisma.TransactionClient, id: string, departmentId: string,
-  changes: ReturnType<typeof parseEmployeeProfileChanges>, dataScope: DataScopeService, user?: AuthenticatedUser
-) {
+async function lockProfileData(tx: Prisma.TransactionClient, id: string, departmentId: string) {
   const [current] = await tx.$queryRaw<{ departmentId: string; profileData: Prisma.JsonValue }[]>`
     SELECT "departmentId", "profileData" FROM "Employee" WHERE "id" = ${id} FOR UPDATE
   `;
@@ -151,7 +148,59 @@ export async function mergeEmployeeProfileChanges(
   if (current.profileData !== null && !isObject(current.profileData)) {
     throw new ConflictException("Dữ liệu hồ sơ cũ không đúng định dạng.");
   }
-  const profile: Partial<Record<string, Prisma.InputJsonValue | null>> = { ...current.profileData };
+  return { ...current.profileData } as Partial<Record<string, Prisma.InputJsonValue | null>>;
+}
+
+// HR managers may submit unrelated edits without any salary grant. Compare
+// against the locked value, including an explicit clear, not the GET snapshot.
+async function checkSalaryForm(
+  previous: unknown, change: Record<string, unknown>, authorize?: () => Promise<void>
+) {
+  if (!Object.hasOwn(change, "salaryForm") || isDeepStrictEqual(change.salaryForm, previous)) return;
+  const value = change.salaryForm;
+  if (value == null && previous == null) return;
+  if (value !== null && (typeof value !== "string" || !["fixed", "grade", "hourly", "commission"].includes(value))) {
+    throw new BadRequestException("Hình thức lương không hợp lệ.");
+  }
+  if (!authorize) throw new ForbiddenException("Cần quyền quản lý lương để sửa hình thức lương.");
+  await authorize();
+}
+
+// Legacy callers still replace profileData. Never let that endpoint erase a
+// salary setting by omission, replace an encrypted migration value or embed
+// unencrypted salary lines. Salary amounts belong to the salary APIs only.
+const salaryKey = /salary|salaries|compensation|allowance|bonusAmount/i;
+
+export async function replaceEmployeeProfileData(
+  tx: Prisma.TransactionClient, id: string, departmentId: string, replacement: unknown, authorize: () => Promise<void>
+) {
+  if (!isObject(replacement)) throw new BadRequestException("Dữ liệu hồ sơ không hợp lệ.");
+  const current = await lockProfileData(tx, id, departmentId);
+  const profile = { ...replacement };
+  for (const [key, value] of Object.entries(current)) {
+    if (salaryKey.test(key) && !Object.hasOwn(profile, key)) profile[key] = value;
+  }
+  const pending: object[] = [profile];
+  while (pending.length) {
+    const row = pending.pop()!;
+    for (const [key, value] of Object.entries(row)) {
+      if (row === profile && (key === "salaryForm" || isDeepStrictEqual(value, current[key]))) continue;
+      if (salaryKey.test(key)) throw new BadRequestException("Hãy cập nhật các khoản lương qua hồ sơ lương.");
+      if (value && typeof value === "object") pending.push(value);
+    }
+  }
+  await checkSalaryForm(current.salaryForm, profile, authorize);
+  if (profile.salaryForm === null) delete profile.salaryForm;
+  return profile as Prisma.InputJsonObject;
+}
+
+export async function mergeEmployeeProfileChanges(
+  tx: Prisma.TransactionClient, id: string, departmentId: string,
+  changes: ReturnType<typeof parseEmployeeProfileChanges>, dataScope: DataScopeService, user?: AuthenticatedUser,
+  authorizeSalary?: () => Promise<void>
+) {
+  const profile = await lockProfileData(tx, id, departmentId);
+  await checkSalaryForm(profile.salaryForm, changes, authorizeSalary);
   for (const [key, value] of Object.entries(changes)) {
     const previous = profile[key];
     // Do not replace a hidden value, or a whole repeated group if its rows

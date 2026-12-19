@@ -1,4 +1,5 @@
 import {setCertificateType} from "./certificate-type-link";
+import { pictureMetadata, recordFileNames, validateIdentityPictures, validateRecordFiles } from "./employee-record-files";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
@@ -38,11 +39,15 @@ const F = RECORD_PII_FIELDS;
 const day = (value: string | null | undefined) => (value === undefined ? undefined : value ? new Date(`${value}T00:00:00.000Z`) : null);
 const iso = (value: Date | null) => (value ? value.toISOString().slice(0, 10) : null);
 const ENCRYPTED_KEYS = new Set(["number", "taxCode", "socialInsuranceNumber", "accountNumber", "identityNumber", "numberIndex", "taxCodeIndex", "socialInsuranceIndex"]);
+const PRIVATE_ADDRESSES = new Set(["permanentAddress", "temporaryAddress", "currentAddress"]);
 
 // Never puts a number (encrypted or not) into the audit log; the last 4 digits say which one changed.
 function auditSafe(row: Record<string, unknown> | null) {
   if (!row) return null;
-  return JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(row).map(([key, value]) => [key, ENCRYPTED_KEYS.has(key) && value ? "[đã mã hoá]" : value]))));
+  return JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(row).map(([key, value]) => {
+    if (PRIVATE_ADDRESSES.has(key) && value) return [key, "[đã ẩn]"];
+    return [key, ENCRYPTED_KEYS.has(key) && value ? "[đã mã hoá]" : value];
+  }))));
 }
 
 // Phase 4 task 3 (HR-23 → HR-26, HR-37; docs/design/employee-profile-contract.md §4, §6.4).
@@ -98,6 +103,7 @@ export class EmployeeRecordsService {
 
   async addIdentityDocument(user: AuthenticatedUser, employeeId: string, dto: IdentityDocumentDto) {
     await this.require(user, employeeId, "manageSensitive");
+    await validateIdentityPictures(this.prisma, user, employeeId, dto, dto.kind);
     const created = await this.uniqueNumber(() =>
       this.prisma.employeeIdentityDocument.create({
         data: { employeeId, ...this.documentFields(dto), ...this.documentNumber(dto.kind, dto.number) }
@@ -112,6 +118,10 @@ export class EmployeeRecordsService {
     const before = await this.owned(this.prisma.employeeIdentityDocument.findUnique({ where: { id: documentId } }), employeeId, "giấy tờ");
     const kind = dto.kind ?? before.kind;
     if (dto.kind && dto.kind !== before.kind && !dto.number) throw new BadRequestException("Đổi loại giấy tờ thì nhập lại số.");
+    await validateIdentityPictures(this.prisma, user, employeeId, dto, kind);
+    if (kind !== before.kind && ((before.frontFileId && dto.frontFileId === undefined) || (before.backFileId && dto.backFileId === undefined))) {
+      throw new BadRequestException("Đổi loại giấy tờ thì cần chọn lại hoặc bỏ ảnh cũ.");
+    }
     const updated = await this.uniqueNumber(() =>
       this.prisma.employeeIdentityDocument.update({
         where: { id: documentId },
@@ -215,6 +225,7 @@ export class EmployeeRecordsService {
   async addRelative(user: AuthenticatedUser, employeeId: string, dto: RelativeDto) {
     await this.require(user, employeeId, "manageSensitive");
     this.checkDependent(dto);
+    await validateIdentityPictures(this.prisma, user, employeeId, dto, "relative");
     const created = await this.prisma.employeeRelative.create({ data: { employeeId, ...this.relativeFields(dto) } as Prisma.EmployeeRelativeUncheckedCreateInput });
     await this.writeAudit(user, "employee_relative.create", "EmployeeRelative", created.id, null, created);
     return { id: created.id };
@@ -223,6 +234,7 @@ export class EmployeeRecordsService {
   async updateRelative(user: AuthenticatedUser, employeeId: string, relativeId: string, dto: UpdateRelativeDto) {
     await this.require(user, employeeId, "manageSensitive");
     const before = await this.owned(this.prisma.employeeRelative.findUnique({ where: { id: relativeId } }), employeeId, "người thân");
+    await validateIdentityPictures(this.prisma, user, employeeId, dto, "relative");
     this.checkDependent({ isDependent: dto.isDependent ?? before.isDependent, dependentFrom: dto.dependentFrom ?? iso(before.dependentFrom) ?? undefined, dependentTo: dto.dependentTo ?? iso(before.dependentTo) ?? undefined });
     const updated = await this.prisma.employeeRelative.update({ where: { id: relativeId }, data: this.relativeFields(dto) });
     await this.writeAudit(user, "employee_relative.update", "EmployeeRelative", relativeId, before, updated);
@@ -244,6 +256,7 @@ export class EmployeeRecordsService {
 
   async addQualification(user: AuthenticatedUser, employeeId: string, dto: QualificationDto) {
     await this.require(user, employeeId, "manage");
+    await validateRecordFiles(this.prisma, user, employeeId, "employee_certificate", [dto.attachmentFileId]);
     if(dto.certificateTypeId!==undefined)return this.writeTypedQualification(user,employeeId,dto);
     const created = await this.prisma.employeeQualification.create({ data: { employeeId, ...this.qualificationFields(dto) } as Prisma.EmployeeQualificationUncheckedCreateInput });
     await this.writeAudit(user, "employee_qualification.create", "EmployeeQualification", created.id, null, created);
@@ -252,6 +265,7 @@ export class EmployeeRecordsService {
 
   async updateQualification(user: AuthenticatedUser, employeeId: string, qualificationId: string, dto: UpdateQualificationDto) {
     await this.require(user, employeeId, "manage");
+    await validateRecordFiles(this.prisma, user, employeeId, "employee_certificate", [dto.attachmentFileId]);
     if(dto.certificateTypeId!==undefined||dto.kind==="education")return this.writeTypedQualification(user,employeeId,dto,qualificationId);
     const before = await this.owned(this.prisma.employeeQualification.findUnique({ where: { id: qualificationId } }), employeeId, "bằng cấp");
     const updated = await this.prisma.employeeQualification.update({ where: { id: qualificationId }, data: this.qualificationFields(dto) });
@@ -328,6 +342,8 @@ export class EmployeeRecordsService {
       this.prisma.employee.findUniqueOrThrow({ where: { id: employeeId }, select: { taxCode: true, taxCodeLast4: true, socialInsuranceNumber: true, socialInsuranceLast4: true } }),
       this.prisma.employeeIdentityDocument.findMany({ where: { employeeId }, orderBy: [{ kind: "asc" }, { createdAt: "asc" }] })
     ]);
+    const images = await recordFileNames(this.prisma, employeeId, "employee_record_image",
+      access.canViewSensitive ? documents.flatMap(row => [row.frontFileId, row.backFileId]) : []);
     return {
       taxCode: this.reveal(employee.taxCode, employee.taxCodeLast4, F.taxCode, access),
       socialInsuranceNumber: this.reveal(employee.socialInsuranceNumber, employee.socialInsuranceLast4, F.socialInsurance, access),
@@ -339,8 +355,7 @@ export class EmployeeRecordsService {
         issuedPlace: row.issuedPlace,
         expiryDate: iso(row.expiryDate),
         subType: row.subType,
-        frontFileId: row.frontFileId,
-        backFileId: row.backFileId
+        ...pictureMetadata(row, images)
       }))
     };
   }
@@ -356,6 +371,8 @@ export class EmployeeRecordsService {
 
   private async readRelatives(employeeId: string, access: RecordAccess) {
     const rows = await this.prisma.employeeRelative.findMany({ where: { employeeId }, orderBy: [{ isDependent: "desc" }, { createdAt: "asc" }] });
+    const images = await recordFileNames(this.prisma, employeeId, "employee_record_image",
+      access.canViewSensitive ? rows.flatMap(row => [row.frontFileId, row.backFileId]) : []);
     return rows.map((row) => ({
       id: row.id,
       fullName: row.fullName,
@@ -363,6 +380,10 @@ export class EmployeeRecordsService {
       birthDate: iso(row.birthDate),
       phone: row.phone,
       occupation: row.occupation,
+      permanentAddress: access.canViewSensitive ? row.permanentAddress : null,
+      temporaryAddress: access.canViewSensitive ? row.temporaryAddress : null,
+      currentAddress: access.canViewSensitive ? row.currentAddress : null,
+      ...pictureMetadata(row, images),
       identityNumber: this.reveal(row.identityNumber, row.identityNumberLast4, F.relativeIdentity, access),
       taxCode: this.reveal(row.taxCode, row.taxCodeLast4, F.relativeTax, access),
       isDependent: row.isDependent,
@@ -374,7 +395,16 @@ export class EmployeeRecordsService {
 
   private async listQualifications(employeeId: string) {
     const rows = await this.prisma.employeeQualification.findMany({ where: { employeeId }, include:{certificateTypeLink:{include:{type:{select:{name:true}}}}}, orderBy: [{ kind: "asc" }, { fromDate: "desc" }] });
-    return rows.map((row) => ({ id: row.id, employeeId: row.employeeId, kind: row.kind, name: row.name, certificateTypeId:row.certificateTypeLink?.typeId??null,certificateTypeName:row.certificateTypeLink?.type.name??null,institution: row.institution, major: row.major, level: row.level, grade: row.grade, number: row.number, attachmentFileId: row.attachmentFileId, note: row.note, fromDate: iso(row.fromDate), toDate: iso(row.toDate), expiryDate: iso(row.expiryDate) }));
+    const files = await recordFileNames(this.prisma, employeeId, "employee_certificate", rows.map(row => row.attachmentFileId));
+    return rows.map((row) => ({
+      id: row.id, employeeId: row.employeeId, kind: row.kind, name: row.name,
+      certificateTypeId: row.certificateTypeLink?.typeId ?? null,
+      certificateTypeName: row.certificateTypeLink?.type.name ?? null,
+      institution: row.institution, major: row.major, level: row.level, grade: row.grade, number: row.number,
+      attachmentFileId: row.attachmentFileId && files.has(row.attachmentFileId) ? row.attachmentFileId : null,
+      attachmentFileName: row.attachmentFileId ? files.get(row.attachmentFileId) ?? null : null,
+      note: row.note, fromDate: iso(row.fromDate), toDate: iso(row.toDate), expiryDate: iso(row.expiryDate)
+    }));
   }
 
   private async listExperiences(employeeId: string) {
@@ -401,13 +431,18 @@ export class EmployeeRecordsService {
   }
 
   private relativeFields(dto: UpdateRelativeDto) {
-    const optional = (value: string | undefined) => (value === undefined ? undefined : value.trim() || null);
+    const optional = (value: string | null | undefined) => (value === undefined ? undefined : value?.trim() || null);
     return {
       fullName: dto.fullName?.trim(),
       relation: dto.relation,
       birthDate: day(dto.birthDate),
       phone: optional(dto.phone),
       occupation: optional(dto.occupation),
+      permanentAddress: optional(dto.permanentAddress),
+      temporaryAddress: optional(dto.temporaryAddress),
+      currentAddress: optional(dto.currentAddress),
+      frontFileId: dto.frontFileId,
+      backFileId: dto.backFileId,
       ...(dto.identityNumber !== undefined
         ? { identityNumber: dto.identityNumber ? this.seal(dto.identityNumber, F.relativeIdentity) : null, identityNumberLast4: dto.identityNumber ? this.pii.last4(dto.identityNumber) : null }
         : {}),

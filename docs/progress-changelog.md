@@ -1,3 +1,9 @@
+## 19/12/2026 · HR-04 · Đối chiếu bổ sung với 1Office Trial
+
+- Từ danh sách mở trang sửa riêng, đổi ảnh đại diện, tra địa chỉ và nơi cấp, kiểm tra dữ liệu từ QR trước khi điền, gắn tệp vào từng mặt giấy tờ và từng dòng chứng chỉ. Thân nhân có ba địa chỉ riêng. Đơn vị ban hành có danh mục và chức năng thêm theo quyền.
+- Cập nhật kỳ lương nhập tay theo phiên bản. Phân biệt xóa một khoản để kế thừa kỳ trước với nhập 0 để dừng khoản đó. Giữ nguyên nguồn quyết định, hợp đồng và phụ lục. Sửa, dời hoặc tách kỳ lương không tự lấp khoảng trống giữa hai đợt làm việc.
+- Dùng Chrome HELIOSOFFICIAL mở mẫu Trial và local. Đã lưu và mở lại hồ sơ thử, kiểm tra thao tác hủy, tệp nhiều dòng, cuộn và đổi thẻ. Đạt 2.238 kiểm thử API, 123 tích hợp, 165 giao diện và chính sách. Build và kiểm tra kiểu thành công. Lint còn 89 cảnh báo toàn dự án, không lỗi. Xem [chi tiết và điểm chưa tương đương](test-reports/2026-12-19-hr04-parity.md).
+
 ## 19/12/2026 · HR-04 · Sửa hồ sơ từ danh sách trên trang riêng
 
 - Trên Chrome HELIOSOFFICIAL, mở 1Office Trial từ menu chuột phải của nhân sự QA. Đã xem đủ mười thẻ và thao tác thêm dòng liên quan, chuyển thẻ, bỏ trống họ tên, đóng thông báo, nhập lại tên gốc, lưu và hủy. Trial mở trang chi tiết sau khi lưu và giữ điều kiện tìm kiếm khi hủy.

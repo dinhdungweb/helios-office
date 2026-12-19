@@ -6,6 +6,7 @@ import type { AuthenticatedUser } from "../../modules/auth/auth.types";
 import { CurrentUser } from "../../modules/auth/current-user.decorator";
 import { DirectUploadDto, PresignUploadDto } from "./files.dto";
 import { FilesService } from "./files.service";
+import { isRecordFilePurpose, validateRecordUpload } from "./employee-record-upload";
 
 // Multipart fallback cap; browsers upload larger files straight to storage via /files/presign.
 const DIRECT_UPLOAD_MAX_BYTES = 10 * 1024 * 1024;
@@ -21,6 +22,7 @@ export class FilesController {
   @Post("presign")
   @ApiOkResponse({ description: "Creates a pending file and returns a 10-minute PUT URL to upload it to storage." })
   presign(@CurrentUser() user: AuthenticatedUser, @Body() body: PresignUploadDto) {
+    if (isRecordFilePurpose(body.purpose)) throw new BadRequestException("Hãy tải tệp này trực tiếp lên /files.");
     return this.files.presignUpload(user, body);
   }
 
@@ -38,6 +40,7 @@ export class FilesController {
     if (!file) {
       throw new BadRequestException("A file part named 'file' is required");
     }
+    if (isRecordFilePurpose(body.purpose)) validateRecordUpload(body.purpose, file);
     return this.files.uploadDirect(user, body.purpose, body.ownerId, file);
   }
 

@@ -1,3 +1,7 @@
+## 19/12/2026 · HR-04 · Giấy tờ, thân nhân, chứng chỉ và lương
+
+Đã đối chiếu Chrome Trial và local bằng hồ sơ QA riêng, kiểm tra đủ mười thẻ ở local. Tài khoản thử local đã bị khóa và thu hồi quyền. Hai migration bổ sung địa chỉ và ảnh của thân nhân, danh mục đơn vị ban hành. Xem [biên bản kiểm thử](test-reports/2026-12-19-hr04-parity.md) về giới hạn quét QR, địa chỉ cũ, ngạch bậc, quyền ghi và dữ liệu thử. Khi kiểm tra bản phát hành, đối chiếu phiên bản web, API, worker và hai migration. Cần phiên đăng nhập còn hiệu lực để kiểm tra lại màn hình production.
+
 ## 19/12/2026 · HR-04 · Trang chỉnh sửa hồ sơ nhân sự
 
 Từ danh sách, cả bút chì và menu Sửa mở trang riêng mười thẻ. Lưu đến chi tiết, Hủy giữ bộ lọc và số trang. Đã đối chiếu 1Office Trial và thử trên Chrome local. Cần phát hành đồng thời web và API. Không phải chạy migration. Xem [phạm vi kiểm thử và khác biệt](progress-changelog.md).

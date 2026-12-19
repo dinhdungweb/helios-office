@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
+import type { SalaryEdit } from "@/lib/personnel-salary-drafts";
 import type { RoleSalaryData, RoleSalaryInput, RoleSalaryKind, SalaryComponentKind, SalaryGroupInput } from "@/lib/salary-profiles";
 
 // Phase 4 task 4: salary changes (PY-07) and the salary item catalog (PY-05 minimal).
@@ -27,6 +28,13 @@ async function send(path: string, method: "POST" | "PATCH" | "PUT" | "DELETE", b
   } catch {
     return { ok: false, error: "Không kết nối được máy chủ. Vui lòng thử lại sau." };
   }
+}
+
+export async function saveSalaryEditAction(employeeId: string, changes: SalaryEdit): Promise<Result> {
+  if (!/^[\w-]{1,128}$/.test(employeeId)) return { ok: false, error: "Yêu cầu không hợp lệ." };
+  const result = await send(`/employees/${employeeId}/salary-profiles`, "PATCH", changes);
+  if (result.ok) revalidatePath("/user");
+  return result;
 }
 
 export async function addSalaryProfileAction(employeeId: string, group: SalaryGroupInput): Promise<Result> {

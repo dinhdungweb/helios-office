@@ -2343,6 +2343,11 @@ model EmployeeRelative {
   birthDate           DateTime? @db.Date
   phone               String?
   occupation          String?
+  permanentAddress    String?
+  temporaryAddress    String?
+  currentAddress      String?
+  frontFileId         String?
+  backFileId          String?
   identityNumber      String? // encrypted
   identityNumberLast4 String?
   taxCode             String? // encrypted
@@ -2380,6 +2385,16 @@ model EmployeeQualification {
   updatedAt        DateTime  @updatedAt
 
   @@index([employeeId])
+}
+
+// HR-04: global picker, independent from types and private qualification rows.
+// EmployeeQualification.institution retains the selected name as a snapshot.
+model EmployeeCertificateIssuer {
+  id          String   @id @default(uuid())
+  name        String
+  nameKey     String   @unique
+  createdById String
+  createdAt   DateTime @default(now())
 }
 
 model EmployeeCertificateType {

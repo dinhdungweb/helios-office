@@ -1,0 +1,46 @@
+.wrapper { min-width: 0; width: 100%; }
+.caption { font-size: var(--font-size-sm); color: var(--color-text-secondary); display: block; margin-bottom: var(--space-4); }
+.frame {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 150px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  color: var(--color-text-secondary);
+  overflow: hidden;
+}
+.wrapper[data-kind="avatar"] { width: 150px; }
+.wrapper[data-kind="family"] .frame { height: 46px; }
+.wrapper[data-kind="certificate"] .frame {
+  height: 48px;
+  padding-inline: var(--space-6);
+  border: none;
+  color: var(--color-text-primary);
+  justify-content: flex-start;
+}
+.frame > img { width: 100%; height: 100%; object-fit: contain; }
+.wrapper[data-kind="avatar"] img { object-fit: cover; }
+.frame > svg { position: absolute; opacity: .55; pointer-events: none; }
+.frame[data-filled="true"] > svg { opacity: 0; }
+.frame[data-disabled="false"]:is(:hover,:focus-within) { color: var(--color-primary); border-color: currentColor; }
+.frame[data-disabled="false"]:is(:hover,:focus-within) > svg { opacity: .85; }
+.frame:focus-within { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+.wrapper .frame input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.frame > button {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 24px;
+  height: 24px;
+  color: var(--color-text-primary);
+  background: var(--color-surface-muted);
+}
+.frame > a { position: relative; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: calc(100% - 28px); color: inherit; }
+.frame > a:hover { text-decoration: underline; }
+.wrapper > small { color: var(--color-danger); }

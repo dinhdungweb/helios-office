@@ -43,6 +43,7 @@ function setup() {
   const commit = jest.fn();
   const prisma = {
     employee: { findUnique: jest.fn().mockResolvedValue(before) },
+    department: { findUnique: jest.fn().mockResolvedValue({ id: "new", status: "active" }) },
     auditLog: { create: jest.fn() },
     jobPosition: { findUnique: jest.fn().mockResolvedValue({ id: "position", name: "Catalog title", status: "active" }) },
     $transaction: jest.fn(async (work: (db: typeof tx) => Promise<unknown>) => {
@@ -53,15 +54,73 @@ function setup() {
   };
   const scope = {
     assertEmployeeInScope: jest.fn(), resolve: jest.fn(),
+    departmentInScope: jest.fn().mockReturnValue(true),
     employeeWhere: jest.fn().mockReturnValue({ departmentId: "dept" })
   };
   const fields = { saveValues: jest.fn() };
+  const salary = {
+    access: jest.fn().mockResolvedValue({ canView: true, canManage: false }),
+    canManageDepartment: jest.fn().mockResolvedValue(false)
+  };
   const empty = {} as never;
   const service = new EmployeesService(prisma as never, empty, empty, empty, scope as never,
-    { contextFields: () => ({}) } as never, empty, empty, empty, fields as never);
+    { contextFields: () => ({}) } as never, empty, empty, salary as never, fields as never);
   const patch = (dto: UpdateEmployeeDto) => service.updateEmployee(before.id, dto, "editor", undefined, { account: { employeeId: "editor" } } as never);
-  return { patch, tx, prisma, current, commit, scope, fields };
+  return { patch, tx, prisma, current, commit, scope, fields, salary };
 }
+
+describe("HR-04 salary form authorization", () => {
+  it.each(["profileChanges", "profileData"])("requires a scoped salary manager to change or clear a form via %s", async key => {
+    const { patch, tx, current, salary } = setup();
+    tx.$queryRaw.mockResolvedValue([{ ...current, profileData: { salaryForm: "fixed" } }]);
+    for (const salaryForm of ["grade", null]) {
+      await expect(patch({ [key]: { salaryForm } })).rejects.toThrow(ForbiddenException);
+      expect(salary.access).toHaveBeenCalledWith({ account: { employeeId: "editor" } }, "employee");
+    }
+    expect(tx.employee.update).not.toHaveBeenCalled();
+    salary.access.mockResolvedValue({ canManage: true });
+    await patch({ [key]: { salaryForm: "grade" } });
+    await patch({ [key]: { salaryForm: null } });
+    expect(tx.employee.update.mock.calls[0][0].data.profileData.salaryForm).toBe("grade");
+    expect(tx.employee.update.mock.calls[1][0].data.profileData).not.toHaveProperty("salaryForm");
+  });
+
+  it("preserves current salary fields on unrelated edits, full replacements or unchanged echoes", async () => {
+    const { patch, tx, salary, current } = setup();
+    const protectedData = { salaryForm: "hourly", compensationUnreadable: "pii:recovered" };
+    tx.$queryRaw.mockResolvedValue([{ ...current, profileData: { ...protectedData, phone: "old" } }]);
+    for (const key of ["profileData", "profileChanges"]) {
+      await patch({ [key]: { phone: "new" } });
+      await patch({ [key]: { salaryForm: "hourly", phone: "new" } });
+    }
+    expect(salary.access).not.toHaveBeenCalled();
+    for (const [query] of tx.employee.update.mock.calls) {
+      expect(query.data.profileData).toEqual({ ...protectedData, phone: "new" });
+    }
+  });
+
+  it("denies embedded amounts even to a salary manager and prevents clearing the envelope", async () => {
+    const { patch, tx, salary } = setup();
+    salary.access.mockResolvedValue({ canManage: true });
+    for (const profileData of [
+      null, { salaryForm: "12500000" }, { salaryForm: { amount: 123 } }, { compensationAmount: 123 },
+      { salaryProfiles: [{ amount: 123 }] }, { arbitrary: [{ basicSalary: 123 }] },
+      { compensationUnreadable: "pii:forged" }, { allowances: [{ amount: 123 }] }
+    ]) {
+      await expect(patch({ profileData } as UpdateEmployeeDto)).rejects.toThrow(BadRequestException);
+    }
+    await expect(patch({ profileChanges: { salaryForm: "12500000" } })).rejects.toThrow(BadRequestException);
+    expect(tx.employee.update).not.toHaveBeenCalled();
+  });
+
+  it("checks the destination as well when a salary change coincides with a transfer", async () => {
+    const { patch, tx, salary } = setup();
+    salary.access.mockResolvedValue({ canManage: true });
+    await expect(patch({ departmentId: "new", profileChanges: { salaryForm: "grade" } })).rejects.toThrow(ForbiddenException);
+    expect(salary.canManageDepartment).toHaveBeenCalledWith({ account: { employeeId: "editor" } }, "new");
+    expect(tx.employee.update).not.toHaveBeenCalled();
+  });
+});
 
 it("keeps the manual title and job links when only the employee name changes", async () => {
   const { patch, tx, prisma } = setup();

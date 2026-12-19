@@ -11,11 +11,15 @@ import type { EmployeeDirectoryRecord } from "@/lib/employee-directory-api";
 import { uploadEmployeeDocumentAction } from "@/lib/employee-profile-actions";
 import { formatDay, type EmployeeRecords } from "@/lib/employee-records";
 import { welfareMethodLabel, type EmployeeWelfareResult } from "@/lib/employee-welfare";
-import { addSalaryProfileAction } from "@/lib/salary-profile-actions";
+import { saveSalaryEditAction } from "@/lib/salary-profile-actions";
 import type { getSalaryHistory } from "@/lib/salary-profiles-api";
 import { formatMoney, type SalaryComponent } from "@/lib/salary-profiles";
 import { EmployeeCustomCreateFields } from "./employee-custom-create-fields";
-import { SalaryGroupEditor, emptySalaryGroup, salaryGroupsPayload } from "./salary-group-editor";
+import { PersonnelEditSalary, PersonnelSalaryForm, makeSalaryDrafts, salaryEditPayload } from "./personnel-edit-salary";
+import { IssuerOptions } from "./personnel-issuer-select";
+import { PersonnelFileSlot } from "./personnel-file-slot";
+import type { PersonnelIdScan, PersonnelIdResult } from "./personnel-id-dialog";
+import { uploadPersonnelFile } from "@/lib/personnel-file-actions";
 import { RequestCloudPicker } from "./request-cloud-picker";
 import {
   Contacts, EditSection, EndDate, HealthFields, JobFields, JobSettings, Notes,
@@ -119,9 +123,16 @@ export function PersonnelProfileEditBoard({employee,options,canLinkAccount,recor
   const [error, setError] = useState("");
   const [files,setFiles] = useState<File[]>([]);
   const [drafts,setDrafts] = useState(()=>makePersonnelRecordDrafts(records));
-  const [groups,setGroups] = useState(()=>[emptySalaryGroup(1,2,salary.ok ? salary.data.today : "")]);
+  const [avatar,setAvatar] = useState<File | null | undefined>();
+  const [idScan,setIdScan] = useState<PersonnelIdScan>();
+  const [groups,setGroups] = useState(()=>makeSalaryDrafts(salary.ok ? salary.data : null));
+  const [salaryForm,setSalaryForm] = useState(String(employee.profileData?.salaryForm || "fixed"));
+  const [positionId,setPositionId] = useState(employee.positionId ?? "");
   const profile = employee.profileData ?? {};
-  const personal = {records,drafts,setDrafts};
+  const personal = {records,drafts,setDrafts, onScan: (result: PersonnelIdResult)=>{
+    const { fullName, birthDate, gender, permanentAddress } = result;
+    setIdScan({fullName, birthDate, gender, permanentAddress, revision: crypto.randomUUID()});
+  }};
   const target = useRef<HTMLElement | null>(null);
   const saving = useRef(false);
 
@@ -178,7 +189,7 @@ export function PersonnelProfileEditBoard({employee,options,canLinkAccount,recor
     }
     const issue = validatePersonnelRecords(records,drafts);
     if (issue) return warn(issue,/chứng chỉ/i.test(issue)?2:0);
-    const amounts=salaryGroupsPayload(groups);
+    const amounts=salaryEditPayload(salary.ok ? salary.data : null,groups,salaryForm);
     if (!amounts.ok) return warn(amounts.error,1);
     if (files.some(file=>!file.size || file.size>5*1024*1024)) return warn("Tệp phải có nội dung và không vượt quá 5 MB.",8);
     // A temporary switch to offboarding must not persist a date hidden again by reselecting active.
@@ -197,6 +208,11 @@ export function PersonnelProfileEditBoard({employee,options,canLinkAccount,recor
       setError((saved && !partial ? "Một phần hồ sơ đã được lưu. " : "") + message);
     }
     try {
+      if (avatar) {
+        const upload=await uploadPersonnelFile(employee.id,"employee_avatar",avatar);
+        if (!upload.ok) return stop(upload.error);
+        changes.set("avatarUrl","/api/files/"+upload.id);
+      } else if (avatar === null) changes.set("avatarUrl","");
       const result = await updateEmployeeDirectoryAction({ok:false},changes);
       if (!result.ok) return stop(result.error || "Không lưu được hồ sơ.",result.savedProfile);
       saved=!!result.savedProfile;
@@ -211,8 +227,8 @@ export function PersonnelProfileEditBoard({employee,options,canLinkAccount,recor
         if (!upload.ok) return stop(upload.error);
         saved=true;
       }
-      for (const group of amounts.groups) {
-        const added=await addSalaryProfileAction(employee.id,group);
+      if (amounts.changes) {
+        const added=await saveSalaryEditAction(employee.id,amounts.changes);
         if (!added.ok) return stop(added.error);
         saved=true;
       }
@@ -227,27 +243,31 @@ export function PersonnelProfileEditBoard({employee,options,canLinkAccount,recor
 
   const panels = [
     <>
-      <PersonalFields employee={employee} options={options} taxCode={<PersonnelTaxCode {...personal}/>}/>
+      <PersonalFields idScan={idScan} employee={employee} options={options} taxCode={<PersonnelTaxCode {...personal}/>}/>
       <PersonnelEditRecords section="identity" {...personal}/>
-      <Contacts employee={employee}/>
+      <Contacts employee={employee} idScan={idScan}/>
       <PersonnelEditRecords section="history" {...personal}/>
-      <Notes employee={employee}/>
+      <Notes employee={employee} avatar={<PersonnelFileSlot kind="avatar" label="Ảnh đại diện"
+        savedUrl={avatar === null ? undefined : employee.avatarUrl || undefined} file={avatar ?? undefined}
+        onChange={file=>setAvatar(file || (avatar ? undefined : null))}/>}/>
       <EmployeeCustomCreateFields employeeId={employee.id} disabled={pending} onReady={setReady} onInvalid={()=>show(0)}/>
     </>,
     <>
-      <JobFields employee={employee} options={options}/>
+      <JobFields employee={employee} options={options} onPosition={setPositionId}
+        salaryForm={salary.ok && salary.data.permissions.canManage ?
+          <PersonnelSalaryForm value={salaryForm} onChange={setSalaryForm}/> : null}/>
       {salary.ok ? <EditSection title="Thông tin lương và phụ cấp">
-        {salary.data.history.length > 0 && <div className={css.horizontal}><table>
-          <thead><tr><th>Từ ngày</th><th>Ghi chú</th><th>Lương và phụ cấp</th><th>Số tiền</th></tr></thead>
-          <tbody>{salary.data.history.flatMap(group=>group.lines.map(line=><tr key={line.id}>
-            <td>{formatDay(group.effectiveFrom)}</td><td>{group.note}</td><td>{line.name}</td><td>{formatMoney(line.amount)}</td>
-          </tr>))}</tbody>
-        </table></div>}
-        {salary.data.permissions.canManage && <SalaryGroupEditor groups={groups} components={salaryComponents} onChange={setGroups}/>}
+        <PersonnelEditSalary history={salary.data} components={salaryComponents} groups={groups}
+          salaryForm={salaryForm} positionId={positionId} onChange={setGroups}/>
       </EditSection> : !salary.hidden && <p role="alert">{salary.error}</p>}
       <JobSettings employee={employee} options={options} canLinkAccount={canLinkAccount} onStatus={setStatus}/>
     </>,
-    <PersonnelEditRecords key="certificates" section="certificate" {...personal}/>,
+    <IssuerOptions key="certificates" known={[
+      ...options.departments.map(department=>department.name),
+      ...drafts.certificate.map(row=>row.initial.institution)
+    ]}>
+      <PersonnelEditRecords section="certificate" {...personal}/>
+    </IssuerOptions>,
     <PartyFields key="party" profile={profile}/>,
     <Welfare key="welfare" result={welfare}/>,
     <HealthFields key="health" profile={profile}/>,

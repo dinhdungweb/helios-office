@@ -1,0 +1,31 @@
+.control > input[role="combobox"] {
+  padding-right: 38px;
+  text-overflow: ellipsis;
+}
+.control > input::placeholder { color: transparent; }
+.control[data-compact="true"] > input::placeholder,
+.control > input:focus::placeholder { color: var(--color-text-secondary); }
+.menu {
+  background: var(--color-surface-muted);
+  box-shadow: var(--shadow-popover);
+  padding: var(--space-8);
+}
+.menu > button, .menu > div {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  padding: var(--space-5) 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-xs);
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.menu > button { cursor: pointer; }
+.menu > button:is(:hover,:focus-visible,[data-active="true"]) { background: var(--color-surface-strong); }
+.menu > button[aria-selected="true"] { background: var(--color-primary-soft); }
+.menu > button span { color: var(--color-accent-primary); }
+.menu > div { color: var(--color-text-secondary); font-style: italic; }

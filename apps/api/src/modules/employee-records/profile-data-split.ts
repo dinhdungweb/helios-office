@@ -27,6 +27,9 @@ export type SplitRelative = {
   birthDate: string | null;
   phone: string | null;
   occupation?: string | null;
+  permanentAddress?: string | null;
+  temporaryAddress?: string | null;
+  currentAddress?: string | null;
   identityNumber: string | null;
   taxCode: string | null;
   isDependent: boolean;
@@ -358,7 +361,11 @@ export type RecordsInput = {
   taxCode?: string;
   socialInsuranceNumber?: string;
   bankAccounts?: { bankName: string; bankBranch?: string; accountName: string; accountNumber?: string; isPrimary?: boolean }[];
-  relatives?: { fullName: string; relation: SplitRelative["relation"]; birthDate?: string; phone?: string; occupation?: string; identityNumber?: string | null; taxCode?: string | null; isDependent?: boolean; dependentFrom?: string; dependentTo?: string; note?: string }[];
+  relatives?: {
+    fullName: string; relation: SplitRelative["relation"]; birthDate?: string; phone?: string; occupation?: string;
+    permanentAddress?: string | null; temporaryAddress?: string | null; currentAddress?: string | null;
+    identityNumber?: string | null; taxCode?: string | null; isDependent?: boolean; dependentFrom?: string; dependentTo?: string; note?: string;
+  }[];
   qualifications?: { certificateTypeId?:string|null;kind: SplitQualification["kind"]; name: string; institution?: string; major?: string; level?: string; number?: string; fromDate?: string; toDate?: string; expiryDate?: string; note?: string }[];
   experiences?: { company: string; position?: string; fromDate?: string; toDate?: string; description?: string; reference?: string; referencePhone?: string }[];
 };
@@ -388,6 +395,9 @@ export function splitFromRecords(input: RecordsInput | undefined, base: ProfileD
         birthDate: t(relative.birthDate),
         phone: t(relative.phone),
         occupation: t(relative.occupation),
+        permanentAddress: t(relative.permanentAddress),
+        temporaryAddress: t(relative.temporaryAddress),
+        currentAddress: t(relative.currentAddress),
         identityNumber: n(relative.identityNumber),
         taxCode: n(relative.taxCode),
         isDependent: Boolean(relative.isDependent),

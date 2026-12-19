@@ -4,10 +4,12 @@ import { useId, useState, type ReactNode } from "react";
 import { FormCheckbox, FormDatePicker, FormSelect, type FormSelectOption } from "@/components/ui/form-controls";
 import { FormInput, FormTextarea, IconButton } from "@/components/ui/primitives";
 import { FieldHint } from "@/components/ui/field-hint";
-import { CaretDown, MagnifyingGlass, Plus, X } from "@/lib/icons";
+import { CaretDown, Plus, X } from "@/lib/icons";
 import type { EmployeeDirectoryOption, EmployeeDirectoryRecord } from "@/lib/employee-directory-api";
 import { employeeEditorTypeOptions } from "@/lib/employee-profile-display";
 import type { EmployeeCreateData } from "@/lib/employee-profile-api";
+import { PersonnelAddressField } from "./personnel-address-field";
+import type { PersonnelIdScan } from "./personnel-id-dialog";
 import { EducationLevelSelect } from "./education-level-select";
 import { MinimumWageRegionSelect } from "./minimum-wage-region-select";
 import css from "./personnel-profile-edit.module.css";
@@ -50,9 +52,9 @@ const hints: Record<string, string> = {
   profileCode: "Mã quản lý hồ sơ của nhân sự."
 };
 
-function Field({ name, label, value, type = "text", options, wide, required, currentLabel, maxLength = 512, search, onSelection }: {
+function Field({ name, label, value, type = "text", options, wide, required, currentLabel, maxLength = 512, onSelection }: {
   name: string; label: string; value?: string | number | null; type?: string; options?: FormSelectOption[];
-  required?: boolean; wide?: boolean; currentLabel?: string | null; maxLength?: number; search?: boolean; onSelection?: (next:string)=>void;
+  required?: boolean; wide?: boolean; currentLabel?: string | null; maxLength?: number; onSelection?: (next:string)=>void;
 }) {
   const id = useId();
   const raw = String(value ?? "");
@@ -65,7 +67,7 @@ function Field({ name, label, value, type = "text", options, wide, required, cur
   const control = options || type === "date" || type === "degree";
   const items = options && current && !options.some(item => item.value === current)
     ? [{ value: current, label: currentLabel || current }, ...options] : options;
-  return <div className={[css.field, wide && css.wide, search && css.search, control && selected && css.filled].filter(Boolean).join(" ")}>
+  return <div className={[css.field, wide && css.wide, control && selected && css.filled].filter(Boolean).join(" ")}>
     <label htmlFor={control ? undefined : id} className={css.caption}>{label}{required && <em> *</em>}</label>
     {hints[name] && <div className={css.hint}><FieldHint label={label} text={hints[name]} /></div>}
     {type === "date" ? <FormDatePicker ariaLabel={label} name={name} floating placeholder={label} required={required}
@@ -77,13 +79,12 @@ function Field({ name, label, value, type = "text", options, wide, required, cur
       type === "textarea" ? <FormTextarea id={id} name={name} defaultValue={current} maxLength={maxLength} placeholder=" " /> :
       <FormInput id={id} name={name} type={type} defaultValue={current} placeholder=" " required={required}
         maxLength={maxLength} min={name === "standardWorkdays" ? 0 : undefined} max={name === "standardWorkdays" ? 31 : undefined}/>}
-    {search && <MagnifyingGlass aria-hidden="true" size={19}/>}
     {control && selected && !required && <IconButton className={css.clear} label={"Bỏ chọn " + label}
       onClick={() => choose("")}><X size={14}/></IconButton>}
   </div>;
 }
 
-export function PersonalFields({ employee: e, options, taxCode }: Fields & { taxCode: ReactNode }) {
+export function PersonalFields({ employee: e, options, taxCode, idScan }: Fields & { taxCode: ReactNode; idScan?: PersonnelIdScan }) {
   const p = e.profileData ?? {};
   const val = (key: string) => profileText(p, key);
   const managers = options.managers.filter(m => m.id !== e.id).map(m => ({
@@ -96,15 +97,15 @@ export function PersonalFields({ employee: e, options, taxCode }: Fields & { tax
         <Field name="attendanceCode" label="Mã chấm công" value={e.attendanceCode} />
         <Field name="profileCode" label="Mã hồ sơ" value={val("profileCode")} />
       </div>
-      <Field name="fullName" label="Họ và tên" value={e.fullName} required wide />
+      <Field key={"fullName-" + idScan?.revision} name="fullName" label="Họ và tên" value={idScan?.fullName ?? e.fullName} required wide />
       <div className={css.triple}>
-        <Field name="birthDate" label="Ngày sinh" value={val("birthDate")} type="date" />
-        <Field name="gender" label="Giới tính" value={val("gender")} options={list({ female: "Nữ", male: "Nam", other: "Khác" })} />
+        <Field key={"birthDate-" + idScan?.revision} name="birthDate" label="Ngày sinh" value={idScan?.birthDate ?? val("birthDate")} type="date" />
+        <Field key={"gender-" + idScan?.revision} name="gender" label="Giới tính" value={idScan?.gender ?? val("gender")} options={list({ female: "Nữ", male: "Nam", other: "Khác" })} />
         <Field name="militaryStatus" label="Nghĩa vụ quân sự" value={val("militaryStatus")} options={list({ completed: "Đã hoàn thành", exempted: "Miễn nghĩa vụ" })}/>
       </div>
-      <Field wide name="birthPlace" label="Nơi sinh" value={val("birthPlace")} search />
-      <Field wide name="hometown" label="Nguyên quán" value={val("hometown")} search />
-      <Field name="nationality" label="Quốc tịch" value={val("nationality")} />
+      <PersonnelAddressField wide name="birthPlace" label="Nơi sinh" value={val("birthPlace")} />
+      <PersonnelAddressField wide name="hometown" label="Nguyên quán" value={val("hometown")} />
+      <PersonnelAddressField name="nationality" label="Quốc tịch" value={val("nationality")} />
       <Field name="maritalStatus" label="Tình trạng hôn nhân" value={val("maritalStatus")} options={list({single:"Độc thân",married:"Kết hôn"})}/>
       <Field name="ethnicity" label="Dân tộc" value={val("ethnicity") === "kinh" ? "Kinh" : val("ethnicity")} />
       <Field name="religion" label="Tôn giáo" value={val("religion")} />
@@ -124,35 +125,35 @@ export function PersonalFields({ employee: e, options, taxCode }: Fields & { tax
   </EditSection>;
 }
 
-export function Contacts({ employee: e }: Pick<Fields, "employee">) {
+export function Contacts({ employee: e, idScan }: Pick<Fields, "employee"> & { idScan?: PersonnelIdScan }) {
   const val = (key: string) => profileText(e.profileData ?? {}, key);
   return <EditSection title="Thông tin liên hệ">
     <div className={css.grid}>
       <Field name="phone" label="Điện thoại" type="tel" value={val("phone")} />
       <Field name="email" label="Email" type="email" value={val("personalEmail") || val("email")} />
-      <Field name="permanentAddress" label="Thường trú, số nhà, đường" value={val("permanentAddress")} />
-      <Field name="permanentWard" label="Phường xã, Quận huyện, Tỉnh thành" value={val("permanentWard")} />
+      <Field key={"permanentAddress-" + idScan?.revision} name="permanentAddress" label="Thường trú, số nhà, đường" value={idScan?.permanentAddress ?? val("permanentAddress")} />
+      <PersonnelAddressField name="permanentWard" label="Phường xã, Quận huyện, Tỉnh thành" value={val("permanentWard")} />
       <Field name="currentAddress" label="Chỗ ở hiện nay, số nhà, đường" value={val("currentAddress")} />
-      <Field name="currentWard" label="Phường xã, Quận huyện, Tỉnh thành" value={val("currentWard")} />
+      <PersonnelAddressField name="currentWard" label="Phường xã, Quận huyện, Tỉnh thành" value={val("currentWard")} />
       <Field name="workEmail" label="Email công việc" type="email" value={e.workEmail} maxLength={254} />
       <Field name="workPhone" label="Số điện thoại nội bộ" type="tel" value={e.workPhone} maxLength={32} />
     </div>
   </EditSection>;
 }
 
-export function Notes({ employee: e }: Pick<Fields, "employee">) {
+export function Notes({ employee: e, avatar }: Pick<Fields, "employee"> & { avatar: ReactNode }) {
   return <div className={css.grid}>
-    <Field name="avatarUrl" label="Ảnh đại diện" type="url" value={e.avatarUrl} wide />
+    <div className={css.wide}>{avatar}</div>
     <Field name="note" label="Ghi chú" type="textarea" value={profileText(e.profileData ?? {}, "note")} maxLength={4000} wide />
   </div>;
 }
 
-export function JobFields({ employee: e, options }: Fields) {
+export function JobFields({ employee: e, options, salaryForm, onPosition }: Fields & { salaryForm: ReactNode; onPosition: (value: string) => void }) {
   const val = (key: string) => profileText(e.profileData ?? {}, key);
   return <EditSection title="Công việc">
     <div className={css.grid}>
       <Field name="departmentId" label="Phòng ban" value={e.departmentId} currentLabel={e.department} options={choices(options.departments)} wide required />
-      <Field name="positionId" label="Vị trí" value={e.positionId} currentLabel={e.positionName} options={choices(options.positions)} wide />
+      <Field name="positionId" label="Vị trí" value={e.positionId} currentLabel={e.positionName} options={choices(options.positions)} onSelection={onPosition} wide />
       <Field name="jobTitleId" label="Chức vụ" value={e.jobTitleId} currentLabel={e.jobTitleName} options={choices(options.jobTitles)} wide />
       <Field name="contractRankId" label="Cấp bậc" value={val("contractRankId")} options={choices(options.jobLevels)} wide/>
       <Field name="skillCoefficient" label="Hệ số tay nghề" value={val("skillCoefficient")} wide/>
@@ -161,8 +162,7 @@ export function JobFields({ employee: e, options }: Fields) {
       <Field name="workplace" label="Nơi làm việc" value={val("workplace")} options={choices(options.workplaces)} wide />
       <Field name="workMode" label="Hình thức làm việc" value={val("workMode") || "fulltime"}
         options={list({fulltime:"Toàn thời gian",parttime:"Bán thời gian",remote:"Làm việc từ xa"})} wide />
-      <Field name="salaryForm" label="Hình thức lương" value={val("salaryForm") || "fixed"}
-        options={list({fixed:"Lương thường",hourly:"Theo giờ",commission:"Theo doanh số"})} wide />
+      {salaryForm}
     </div>
   </EditSection>;
 }
