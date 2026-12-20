@@ -1,3 +1,7 @@
+## 20/12/2026 · CT-16 đến CT-18 · Hậu kiểm 9 trang
+
+Đã kiểm tra chín màn hình production 4146c60 và hai nhật ký lỗi trên Chrome HELIOSOFFICIAL. Điều chỉnh nhãn Hoạt động, viền và trạng thái chọn theo Trial. Xem [biên bản](test-reports/2026-12-20-ct16-18-production-review.md).
+
 ## 20/12/2026 · CT-16 · Chi tiết lịch sử cài đặt
 
 Đã đối chiếu 6 dòng cũ và mới trong hai thẻ trên Chrome HELIOSOFFICIAL giữa Trial và QA, kiểm tra lọc và Escape trở lại danh sách. Production chưa có thay đổi chính sách. Xem [biên bản chín màn hình](test-reports/2026-12-20-ct16-18-production-review.md).

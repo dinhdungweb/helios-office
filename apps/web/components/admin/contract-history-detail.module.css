@@ -29,6 +29,7 @@
   right: 12px;
 }
 .detail:global(.account-dialog) {
+  --color-border-subtle: #e5e7e9;
   --color-accent-primary: #fb6900;
   width: min(800px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);

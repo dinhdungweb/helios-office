@@ -1,9 +1,12 @@
 .panel {
+  --color-border-subtle: #e5e7e9;
   letter-spacing: normal;
   font-size: var(--font-size-md);
   line-height: var(--line-height-base);
 }
 .table {
+  --color-border-strong: #b1b8bd;
+  --color-info: #fb6900;
   width: 100%;
   min-width: 780px;
   border-collapse: collapse;
@@ -36,8 +39,19 @@
 .table[data-kind="salary"] th:last-child { width: auto; }
 .table[data-kind="salary"] :is(th,td):nth-child(4) { text-align: right; padding-right: 13px; }
 .table tbody tr:is(:hover,:focus-within) { background: var(--color-surface-strong); }
-.table tbody tr[aria-selected="true"] { background: var(--color-primary-soft); }
-.table td:last-child > span { font-size: 11px; }
+.status {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding-inline: var(--space-5);
+  font-size: 11px;
+  line-height: 20px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
+  color: var(--color-text-secondary);
+  background: #f6f7f7;
+}
+.status[data-status="active"] { color: #11a45d; background: #c5f1dc; }
 .table .more {
   position: absolute;
   top: 6px;

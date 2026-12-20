@@ -31,3 +31,11 @@ Typecheck, build web và API, 2.319 kiểm thử đơn vị, 153 kiểm thử t�
 Đã mở lịch sử trên Trial, chọn Chi tiết và thử hai thẻ Thay đổi và Toàn bộ cài đặt. Tái hiện trên QA với bộ đếm 2360 và mẫu `{person_code}-{contract_count}-{count,5}`. Khi tắt quy trình duyệt, thẻ đầu có một dòng từ Có sang Không. Thẻ sau khớp cả 6 dòng, gồm cả giá trị 0. Kiểm tra chiều rộng hai hộp 800 và 1.002 px, ngắt dòng, đổi thẻ bằng bàn phím, nhấn Escape trở lại danh sách và bộ lọc. API chỉ trả trường cài đặt hợp đồng từ bản ghi lịch sử. Không suy diễn giá trị cũ từ cấu hình hiện tại. Production chưa có bản ghi thay đổi chính sách.
 
 Sau bổ sung, 2.322 kiểm thử đơn vị, 153 kiểm thử tích hợp, 202 kiểm tra chính sách giao diện và 45 kiểm thử web liên quan đều đạt. Build và kiểm tra kiểu dữ liệu đều đạt.
+
+## Hậu kiểm production và rà màu
+
+17 giờ 45, xác nhận `4146c60` trên web, API và worker. Bản sao lưu đọc trọn vẹn, 232 phần dữ liệu. Cả hai migration hợp đồng trùng checksum với mã nguồn. Database, Redis và worker đều hoạt động. Đã tải lại cả 9 trang với quyền quản trị trên Chrome. Khi thiếu phiên, 10 API trả 401 và 9 trang chuyển hướng.
+
+Đã mở cả 3 hộp sửa hình thức lương mặc định 798×226 px, xác nhận mã và tên bị khóa, trường tiền mở, không có Xóa kể cả khi chọn tất cả. Đo các cột 50/227/361/131/231 px. Đã kiểm tra hộp sửa phụ cấp 728×250 px và đơn vị ngày, tháng, năm. Hai trang nhập hiển thị đúng 5 và 4 trường, đã thêm rồi bỏ dòng trống. Từ trang thiếu ID có thể đi đến lịch sử và bấm 0/1 để tới đúng dòng lỗi. Hai chi tiết đều hiện Lỗi 1 và giải thích khi mở. Không gửi thêm tệp. Bốn công tắc giữ nguyên và lịch sử chung vẫn trống.
+
+Khi đối chiếu ảnh, phát hiện nhãn hoạt động, viền ô chọn và đường kẻ nhạt hơn Trial. Trial chỉ tô nền dòng đang rê chuột, dùng ô đánh dấu để nhận biết dòng được chọn. Đã chỉnh trong phạm vi CT-16 đến CT-18, giữ dấu hiệu tiêu điểm cho người dùng bàn phím.

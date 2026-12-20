@@ -1,4 +1,5 @@
 .workspace {
+  --color-border-subtle: #e3e6e7;
   --color-border-strong: #c8cdcf;
   --color-accent-primary: #fb6900;
   letter-spacing: normal;
@@ -82,6 +83,7 @@
 .code { padding: 0 0 15px var(--space-8); }
 
 .row {
+  --color-border-subtle: #eee;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;

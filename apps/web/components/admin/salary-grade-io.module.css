@@ -139,6 +139,7 @@
 }
 
 /* CT-17/18. A narrow import uses the entire panel. Keep the wider grade sheet scrollable. */
+.panel[data-contract-catalog] { --color-border-subtle: #e5e7e9; }
 .panel[data-contract-catalog] .actions { gap: var(--space-5); }
 .panel[data-contract-catalog] .mapping > button { color: var(--color-accent-primary); }
 .panel[data-contract-catalog] .footer button:first-child { padding-inline: 15px; }
