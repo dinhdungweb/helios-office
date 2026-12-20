@@ -1,3 +1,7 @@
+## 20/12/2026 · HR-04, HR-10, CT-03, CT-05 · Đối chiếu Ngạch bậc lương
+
+Đã mở lại bốn trang production trên Chrome HELIOSOFFICIAL. Đối chiếu với 1Office Trial, sửa điều hướng, tạo nhanh vị trí, đổi loại và cách sinh bậc, ánh xạ Excel, lịch sử, chi tiết, nhập lương theo vị trí và kiểm tra ngày áp dụng. Dùng bộ dữ liệu tách biệt, chi tiết trong [báo cáo kiểm thử](test-reports/2026-12-20-hr04-production-review.md).
+
 ## 20/12/2026 · HR-04 · Đối chiếu tệp xuất thực tế
 
 Trial xuất toàn bộ danh mục khi chọn một dòng. Đã cập nhật nút Export và tải tệp thực tế từ danh sách cùng trang chi tiết import Helios trên Chrome. Mỗi tệp khớp 98/98 ô so với phần QA tương ứng của Trial, cả giá trị và định dạng được kiểm tra. Chi tiết trong [báo cáo](test-reports/2026-12-20-hr04-grade-settings.md).

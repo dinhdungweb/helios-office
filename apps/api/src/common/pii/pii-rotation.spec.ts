@@ -36,6 +36,23 @@ function setup() {
   return { first, next, tax, decision, query, execute, prisma };
 }
 
+it("rotates both encrypted job position salary bounds under their respective field names", async () => {
+  const { next, first, execute, query, prisma } = setup();
+  const fields = ["salaryMin", "salaryMax"].map(column => ({ table: "JobPositionSettings", column }));
+  const amounts = [0, 2345678];
+  const originals = fields.map((field, index) => first.encryptAmount(amounts[index], field));
+  query.mockImplementation(async sql => {
+    if (sql.sql.includes('"id" >') || !sql.sql.includes('FROM "JobPositionSettings"')) return [];
+    const index = fields.findIndex(field => sql.sql.includes('"' + field.column + '" AS'));
+    return [{ id: "position", value: originals[index] }];
+  });
+  expect(await rotatePii(prisma, next, true)).toEqual({ checked: 2, changed: 2, concurrent: 0 });
+  for (const [index, [sql]] of execute.mock.calls.entries()) {
+    expect(sql.values.slice(1)).toEqual(["position", originals[index]]);
+    expect(next.decryptAmount(String(sql.values[0]), fields[index])).toBe(amounts[index]);
+  }
+});
+
 it("rotates the salary grade import payload without changing the history summary", async () => {
   const { next, first, execute, query, prisma } = setup();
   const field = { table: "SalaryGradeImport", column: "payload" };

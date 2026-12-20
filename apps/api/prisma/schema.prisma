@@ -243,6 +243,7 @@ model PermissionGroup {
   status           PermissionGroupStatus @default(active)
   archivedAt       DateTime?
   accounts         UserAccount[]
+  positionSettings JobPositionSettings[]
   createdAt        DateTime              @default(now())
   updatedAt        DateTime              @updatedAt
 }
@@ -955,8 +956,32 @@ model JobPosition {
   welfarePackages WelfarePackage[]
   roleSalaries    EmployeeRoleSalary[]
   salaryGrades    SalaryGradePosition[]
+  settings        JobPositionSettings?  @relation("PositionSettings")
+  childSettings   JobPositionSettings[] @relation("PositionParent")
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
+}
+
+// HR-04/HR-10. Per-position metadata, never a source of account grants.
+// id is the job position ID. Keeping amounts here prevents broad JobPosition
+// reads from selecting the encrypted salary range.
+model JobPositionSettings {
+  id                String           @id
+  position          JobPosition      @relation("PositionSettings", fields: [id], references: [id], onDelete: Cascade)
+  parentId          String?
+  parent            JobPosition?     @relation("PositionParent", fields: [parentId], references: [id], onDelete: SetNull)
+  titleId           String?
+  title             JobTitle?        @relation(fields: [titleId], references: [id], onDelete: SetNull)
+  permissionGroupId String?
+  permissionGroup   PermissionGroup? @relation(fields: [permissionGroupId], references: [id], onDelete: SetNull)
+  salaryMin         String?
+  salaryMax         String?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  @@index([parentId])
+  @@index([titleId])
+  @@index([permissionGroupId])
 }
 
 model JobTitle {
@@ -969,6 +994,7 @@ model JobTitle {
   status          JobCatalogStatus @default(active)
   archivedAt      DateTime?
   level           JobLevel?        @relation(fields: [levelId], references: [id], onDelete: SetNull)
+  positionSettings JobPositionSettings[]
   employees       Employee[]
   welfarePackages WelfarePackage[]
   createdAt       DateTime         @default(now())

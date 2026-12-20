@@ -5,8 +5,10 @@ import * as ExcelJS from "exceljs";
 import request from "supertest";
 import { AppModule } from "../src/app.module";
 import { configureApp } from "../src/app.setup";
+import { PiiCipherService } from "../src/common/pii/pii-cipher.service";
 import { PrismaService } from "../src/common/prisma/prisma.service";
 import { AuthService } from "../src/modules/auth/auth.service";
+import { positionSalaryFields } from "../src/modules/salary-profiles/salary-grade-rules";
 import { SalaryProfilesService } from "../src/modules/salary-profiles/salary-profiles.service";
 
 describe("HR-04 salary grades and employee choices (e2e)", () => {
@@ -41,7 +43,12 @@ describe("HR-04 salary grades and employee choices (e2e)", () => {
     employee: { findUnique: async () => employee, findMany: async () => [], count: async () => 0 },
     employeeTermination: { findFirst: async () => null },
     employeeWorkHistory: { create: jest.fn() },
-    jobPosition: { findMany: async () => [{ id: "p", name: "QA", code: "QA" }], count: jest.fn().mockResolvedValue(2) },
+    jobPosition: {
+      findMany: async () => [{ id: "p", name: "QA", code: "QA" }], count: jest.fn().mockResolvedValue(2), create: jest.fn()
+    },
+    jobPositionSettings: { create: jest.fn() },
+    jobTitle: { findMany: jest.fn() },
+    permissionGroup: { findMany: jest.fn() },
     salaryComponent: { findMany: async () => [component] },
     salaryGrade: {
       findMany: jest.fn(), create: jest.fn(), findFirst: jest.fn(), update: jest.fn(), findUnique: jest.fn(),
@@ -70,8 +77,9 @@ describe("HR-04 salary grades and employee choices (e2e)", () => {
       return {
         sub: id, roles: [], claims: {},
         account: {
-          id, employeeId: id === "limited" ? "qa" : null, email: null, displayName: id, accountStatus: "active",
-          adminRole: "user", effectivePermissionKeys: keys
+          id, employeeId: id === "limited" ? "qa" : null, email: null, displayName: id,
+          accountStatus: id === "inactive-admin" ? "closed" : "active",
+          adminRole: ["admin", "inactive-admin"].includes(id) ? "system_admin" : "user", effectivePermissionKeys: keys
         }
       };
     });
@@ -196,6 +204,97 @@ describe("HR-04 salary grades and employee choices (e2e)", () => {
   const transfer = (method: "get" | "post" | "delete", endpoint: string, actor = "both") =>
     request(app.getHttpServer())[method](catalog + "/" + endpoint).set("Authorization", "Bearer " + actor);
 
+
+  it("allows only active system administrators to use the position shortcut", async () => {
+    await request(app.getHttpServer()).get(catalog + "/position-options").expect(401);
+    for (const actor of ["hr", "pay", "limited", "both", "inactive-admin"]) {
+      await transfer("get", "position-options", actor).expect(403);
+      await transfer("post", "positions", actor).send({ name: "Vị trí thử" }).expect(403);
+    }
+    expect(db.jobTitle.findMany).not.toHaveBeenCalled();
+    expect(db.permissionGroup.findMany).not.toHaveBeenCalled();
+    expect(db.jobPosition.create).not.toHaveBeenCalled();
+  });
+
+  it("only returns active position references, omitting salary and group permissions", async () => {
+    const titles = [{ id: "title", name: "Chuyên viên" }];
+    const groups = [{ id: "group", name: "Nhân viên" }];
+    db.jobTitle.findMany.mockResolvedValueOnce(titles);
+    db.permissionGroup.findMany.mockResolvedValueOnce(groups);
+    const positionRows = [
+      { id: "a", name: "A", code: "A", settings: null },
+      { id: "b", name: "B", code: "B", settings: { parentId: "a" } },
+      { id: "c", name: "C", code: "C", settings: { parentId: "archived" } }
+    ];
+    const positions = jest.spyOn(db.jobPosition, "findMany").mockResolvedValueOnce(positionRows);
+    try {
+      await transfer("get", "position-options", "admin").expect(200, {
+        titles, groups, parents: [{ id: "a", parentId: null }, { id: "b", parentId: "a" }, { id: "c", parentId: null }]
+      });
+      const options = { where: { status: "active" }, select: { id: true, name: true }, orderBy: { name: "asc" } };
+      expect(db.jobTitle.findMany).toHaveBeenCalledWith(options);
+      expect(db.permissionGroup.findMany).toHaveBeenCalledWith(options);
+      expect(positions).toHaveBeenCalledWith({
+        ...options, select: { id: true, settings: { select: { parentId: true } } }
+      });
+    } finally {
+      positions.mockRestore();
+    }
+  });
+
+  it("rejects invalid ranges, duplicate names and codes, and inactive references before creating a position", async () => {
+    const createPosition = (fields: object) => transfer("post", "positions", "admin").send({ name: "Tạo thử", ...fields });
+    for (const fields of [
+      { name: "  " }, { salaryMin: 100, salaryMax: 99 }, { salaryMin: -1 }, { salaryMax: 0.5 },
+      { salaryMin: 1000000000000 }, { salaryMax: "2000000" }, { parentId: "invalid ID" },
+      { permissionGroupId: ["untrusted"] }, { titleId: "" }
+    ]) await createPosition(fields).expect(400);
+    await createPosition({ code: "qa" }).expect(409);
+    await createPosition({ name: " QA " }).expect(409);
+    for (const field of ["parentId", "titleId", "permissionGroupId"]) {
+      db.$queryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+      await createPosition({ [field]: "archived" }).expect(409);
+      expect(db.$queryRaw.mock.calls.at(-1)![0].join("")).toContain(`"status" = 'active' FOR SHARE`);
+    }
+    expect(db.jobPosition.create).not.toHaveBeenCalled();
+    expect(db.jobPositionSettings.create).not.toHaveBeenCalled();
+  });
+
+  it("creates a position atomically, storing the group only as metadata and encrypting both salary bounds", async () => {
+    const refs = { parentId: "parent", titleId: "title", permissionGroupId: "group" };
+    const position = { id: "p-new", code: "POS-0002", name: "Nhân sự" };
+    const options = jest.spyOn(db.jobPosition, "findMany")
+      .mockResolvedValueOnce([{ id: "p", code: "pos-0001", name: "Kế toán" }]);
+    db.$queryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: "parent" }])
+      .mockResolvedValueOnce([{ name: "Chuyên viên" }]).mockResolvedValueOnce([{ id: "group" }]);
+    db.jobPosition.create.mockResolvedValueOnce(position);
+    try {
+      await transfer("post", "positions", "admin").send({
+        name: " Nhân   sự ", description: " Kiểm thử ", salaryMin: 0, salaryMax: 3123456, ...refs
+      }).expect(201, position);
+    } finally {
+      options.mockRestore();
+    }
+    expect(db.jobPosition.create).toHaveBeenCalledWith({
+      data: { name: position.name, code: position.code, description: "Kiểm thử", family: "Chuyên viên" },
+      select: { id: true, code: true, name: true }
+    });
+    const settings = db.jobPositionSettings.create.mock.calls.at(-1)![0].data;
+    expect(settings).toMatchObject({ id: position.id, ...refs });
+    expect(app.get(PiiCipherService).decryptAmount(settings.salaryMin, positionSalaryFields.min)).toBe(0);
+    expect(app.get(PiiCipherService).decryptAmount(settings.salaryMax, positionSalaryFields.max)).toBe(3123456);
+    const audit = db.auditLog.create.mock.calls.at(-1)![0].data;
+    expect(audit).toMatchObject({
+      actorAccountId: "admin", action: "job_position.create", entityId: position.id,
+      afterValue: { source: "salary_grade", ...refs }
+    });
+    expect(JSON.stringify(audit)).not.toMatch(/salaryMin|salaryMax|3123456/);
+    const manual = { ...position, id: "manual", code: "QA-OPTIONAL" };
+    db.jobPosition.create.mockResolvedValueOnce(manual);
+    await transfer("post", "positions", "admin").send({ code: manual.code, name: manual.name }).expect(201, manual);
+    expect(db.jobPositionSettings.create.mock.calls.at(-1)![0].data).toMatchObject({ salaryMin: null, salaryMax: null });
+  });
+
   it("guards all transfer and delete endpoints with company salary access", async () => {
     const version = { updatedAt: updatedAt.toISOString() };
     await request(app.getHttpServer()).post(catalog + "/export").send({}).expect(401);
@@ -316,6 +415,31 @@ describe("HR-04 salary grades and employee choices (e2e)", () => {
     expect(db.salaryGradeLevel.createMany).not.toHaveBeenCalled();
     expect(db.salaryGradePosition.createMany).not.toHaveBeenCalled();
     expect(db.salaryGrade.update).not.toHaveBeenCalled();
+  });
+
+  it("reserves archived position names when importing a workbook that uses position delimiters", async () => {
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet("Import");
+    sheet.addRow(["Mã ngạch"]);
+    sheet.addRow(["G", "Ngạch", "", "Kỹ thuật, Kho", "", "", "", 1, 100]);
+    const catalog = [
+      { id: "p", name: "Kỹ thuật", code: "KT", status: "active" },
+      { id: "q", name: "Kho", code: "KH", status: "active" },
+      { id: "old", name: "Kỹ thuật, Kho", code: "OLD", status: "archived" }
+    ];
+    const positions = jest.spyOn(db.jobPosition, "findMany").mockResolvedValueOnce(catalog);
+    try {
+      db.salaryGrade.findMany.mockResolvedValueOnce([]);
+      db.salaryGrade.createManyAndReturn.mockClear();
+      db.salaryGradeImport.create.mockResolvedValueOnce({ id: "reserved" });
+      const file = Buffer.from(await workbook.xlsx.writeBuffer());
+      const response = await transfer("post", "import").attach("file", file, "catalog.xlsx").expect(200);
+      expect(positions).toHaveBeenCalledWith({ select: { id: true, name: true, status: true } });
+      expect(response.body).toMatchObject({ failed: 1, imported: 0, rows: [{ row: 2, status: "error" }] });
+      expect(db.salaryGrade.createManyAndReturn).not.toHaveBeenCalled();
+    } finally {
+      positions.mockRestore();
+    }
   });
 
   it("does not delete a stale or referenced grade and audits deletion of the requested version", async () => {

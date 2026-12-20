@@ -122,6 +122,76 @@ describe("HR-04 salary grade workbook", () => {
     expect(groups.get("multi")?.positionIds).toEqual(["first", "multi"]);
   });
 
+  it("does not reassign inactive or ambiguous positions to active parts of their names", async () => {
+    for (const separator of [", ", "; ", " | ", "\n"]) {
+      const label = positions.map(position => position.name).join(separator);
+      const inactive = { id: "old", name: label, status: "archived" as const };
+      const catalog = [...positions, inactive];
+      const rows = await readGradeWorkbook(file(await writeGradeWorkbook([{
+        ...common, kind: "fixed", positionIds: ["old"], status: "archived", levels: [{ level: 1, amount: 500, months: 0 }]
+      }], catalog)), {});
+      const blocked = prepareGradeImport(rows, catalog, new Set(), "actor", pii);
+      expect(blocked.groups.size).toBe(0);
+      expect(blocked.issues[0].message).toContain("Không tìm thấy vị trí");
+      const active = { ...inactive, status: "active" as const };
+      const duplicate = { ...active, id: "copy", name: label.toLocaleUpperCase("vi-VN") };
+      rows[0].cells.positions = label;
+      for (const sameName of [[active, duplicate], [active, inactive], [inactive, duplicate]]) {
+        const result = prepareGradeImport(rows, [...positions, ...sameName], new Set(), "actor", pii);
+        expect(result.groups.size).toBe(0);
+      }
+      const restored = prepareGradeImport(rows, [...positions, active], new Set(), "actor", pii);
+      expect(restored.groups.get("qa")?.positionIds).toEqual(["old"]);
+    }
+  });
+
+  it("preserves multiline position identity and literal XLSX escape sequences in text", async () => {
+    const catalog = [
+      ...positions, { id: "comma", name: "Hành chính, Kỹ thuật" }, { id: "multiline", name: "Hành chính\nKỹ thuật" },
+      { id: "literal", name: "QA_x0020_HR" }
+    ];
+    const fixed = { ...common, kind: "fixed", levels: [{ level: 1, amount: 100, months: 0 }] };
+    const literal = { code: "G_x0020_T", name: "_x0041_", description: "_x0041__x0042_ = _x005F_" };
+    const book = await writeGradeWorkbook([
+      fixed, { ...fixed, code: "ONE", positionIds: ["multiline"] },
+      { ...fixed, ...literal, positionIds: ["literal"] }
+    ], catalog);
+    const rows = await readGradeWorkbook(file(book), {});
+    expect(rows[2].cells).toMatchObject({ ...literal, positions: "QA_x0020_HR" });
+    const { groups, issues } = prepareGradeImport(rows, catalog, new Set(), "actor", pii);
+    expect(issues).toEqual([]);
+    expect(groups.get("qa")?.positionIds).toEqual(["first", "other"]);
+    expect(groups.get("one")?.positionIds).toEqual(["multiline"]);
+    expect(groups.get("g_x0020_t")?.positionIds).toEqual(["literal"]);
+  });
+
+  it("refuses fractions disguised as thousands without rejecting zero or correctly grouped VND", () => {
+    const raw = ["0.125", "0,125", "00.125", "001,125", "0", "1.125.000", "1,125,000", "1 125 000"];
+    const rows = raw.map((amount, index) => ({
+      row: index + 2, cells: { code: String(index), name: "Kiểm tra", positions: "Hành chính", amount }
+    }));
+    const result = prepare(rows);
+    expect(result.issues.map(item => item.row)).toEqual([2, 3, 4, 5]);
+    expect([...result.groups.values()].map(group => group.levels[0].amount)).toEqual([
+      "sealed:0", "sealed:1125000", "sealed:1125000", "sealed:1125000"
+    ]);
+  });
+
+  it("identifies the actual faulty Excel row without importing the remaining steps of the grade", () => {
+    const cells = { code: "G", name: "Sai một bậc", positions: "Hành chính", level: "1", amount: "100" };
+    for (const error of [{ amount: "abc" }, { months: "1201" }, { level: "1" }, { min: "0" }]) {
+      const result = prepare([
+        { row: 3, cells }, { row: 12, cells: { ...cells, code: "OK" } },
+        { row: 18, cells: { ...cells, level: "2", ...error } }
+      ]);
+      expect([...result.groups.keys()]).toEqual(["ok"]);
+      expect(result.issues).toMatchObject([
+        { row: 3, message: "Không nhập ngạch do lỗi ở hàng Excel 18." },
+        { row: 18, message: expect.not.stringContaining("Không nhập ngạch") }
+      ]);
+    }
+  });
+
   it("does not import formulas, duplicate steps, unverifiable positions or conflicting fixed salaries", async () => {
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet("Thử");

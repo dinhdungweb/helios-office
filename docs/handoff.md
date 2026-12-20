@@ -1,3 +1,7 @@
+## 20/12/2026 · HR-04, HR-10, CT-03, CT-05 · Ngạch bậc lương
+
+Đã kiểm tra phiên quản trị production 58fe7e6 và bốn trang tương ứng trên Trial. Bản sửa có migration bổ sung JobPositionSettings, mã hóa khoảng lương. Nhóm quyền trên vị trí chỉ lưu tham chiếu. Đọc [phạm vi, kết quả và khác biệt](test-reports/2026-12-20-hr04-production-review.md) trước khi hậu kiểm bản phát hành. Production chưa có ngạch hoặc lịch sử nhập. Chỉ ghi dữ liệu vào hệ thống QA tách biệt.
+
 ## 20/12/2026 · HR-04 · Xuất ngạch bậc lương
 
 Đã đối chiếu trực tiếp với file gốc Trial. Nút Export xuất toàn danh mục. Chỉ các dòng thử và tiêu đề được so giữa các tệp. Xem [báo cáo](test-reports/2026-12-20-hr04-grade-settings.md).

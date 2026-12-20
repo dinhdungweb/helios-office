@@ -32,6 +32,28 @@ export function gradeScale(source?: Pick<SalaryGrade, "kind" | "levels" | "baseA
 const isAmount = (value: string) => /^\d{1,12}$/.test(value);
 const percentOf = (difference: number, base: number) => base ? String(Math.round(difference / base * 1000) / 10) : "";
 
+// A pasted spreadsheet amount may include grouping and zero decimal places.
+// Never strip a fractional part into the whole đồng amount.
+export function pastedGradeAmount(text: string): string | undefined {
+  let whole = text.trim().replace(/[\u00a0\u202f]/g, " ");
+  const grouped = /^[1-9]\d{0,2}([., ])\d{3}(?:\1\d{3})*$/;
+  if (!grouped.test(whole)) {
+    const fraction = whole.match(/[.,]0+$/);
+    if (fraction) {
+      whole = whole.slice(0, fraction.index);
+      if (whole.includes(fraction[0][0])) return;
+    }
+  }
+  if (!/^\d+$/.test(whole) && !grouped.test(whole)) return;
+  const digits = whole.replace(/[., ]/g, "").replace(/^0+(?=\d)/, "");
+  return isAmount(digits) ? digits : undefined;
+}
+
+export function duplicateGradeCode(code: string) {
+  // Leave room for the suffix without cutting a Unicode surrogate pair.
+  return code.slice(0, 98).replace(/[\uD800-\uDBFF]$/, "") + "-1";
+}
+
 // Trial uses a single step calculated from the first amount. It rounds each
 // subsequent nominal amount to thousands, not the preceding displayed step.
 function projected(first: string, index: number, increment: string) {
@@ -51,6 +73,9 @@ function coefficientAmount(base: string, coefficient: string) {
 
 export function updateGradeScale(previous: GradeScale, patch: Partial<Omit<GradeScale, "rows">>): GradeScale {
   const scale = { ...previous, ...patch };
+  // Trial only toggles the increase controls when switching creation methods.
+  // Rebuilding here would silently discard edited rows, especially level 1.
+  if (patch.method !== undefined && Object.keys(patch).length === 1) return scale;
   // Clearing the count while typing a replacement must not discard manual
   // amounts, coefficients or tenures, including overrides in an even scale.
   const resizing = patch.count !== undefined && Object.keys(patch).length === 1;
@@ -61,6 +86,11 @@ export function updateGradeScale(previous: GradeScale, patch: Partial<Omit<Grade
   if (patch.kind && byFactor !== (previous.kind === "coefficient")) {
     scale.increment = patch.increment ?? "";
     scale.percent = patch.percent ?? "";
+    // The coefficient base is a generator input, not the pay of level 1.
+    // Converting to fixed pay keeps the amounts already shown in the table.
+    if (scale.kind === "fixed" && Object.keys(patch).length === 1) {
+      return { ...scale, rows: previous.rows.map(({ level, min, max, months }) => ({ level, min, max, months })) };
+    }
   }
   if (patch.percent !== undefined) scale.basis = "percent";
   if (patch.increment !== undefined) scale.basis = "increment";

@@ -4,7 +4,7 @@ import { COMPENSATION_PII_FIELD } from "../../modules/employee-records/profile-d
 import { COMPENSATION_AMOUNT_KEY, COMPENSATION_UNREADABLE_KEY } from "../../modules/employee-records/profile-data-split";
 import { PROFILE_CHANGE_CIPHER } from "../../modules/employees/profile-change.handler";
 import { DECISION_AMOUNT } from "../../modules/personnel-decisions/personnel-decision.handler";
-import { gradeAmountFields, gradeBaseField } from "../../modules/salary-profiles/salary-grade-rules";
+import { gradeAmountFields, gradeBaseField, positionSalaryFields } from "../../modules/salary-profiles/salary-grade-rules";
 import { SALARY_PII } from "../../modules/salary-profiles/salary-profiles.service";
 import type { PiiCipherService, PiiField } from "./pii-cipher.service";
 
@@ -18,6 +18,7 @@ const targets: Target[] = [
   SALARY_PII.lineAmount,
   gradeBaseField,
   ...Object.values(gradeAmountFields),
+  ...Object.values(positionSalaryFields),
   { table: "SalaryGradeImport", column: "payload" },
   SALARY_PII.contractBasic,
   SALARY_PII.contractInsurance,

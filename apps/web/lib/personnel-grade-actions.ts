@@ -109,3 +109,25 @@ export async function deleteSalaryGrades(items: Pick<SalaryGrade, "id" | "update
   if (result.ok) revalidatePath("/admin/settings/salary-grades");
   return result;
 }
+
+type GradePositionOptions = {
+  titles: { id: string; name: string }[];
+  groups: { id: string; name: string }[];
+  parents: { id: string; parentId: string | null }[];
+};
+
+export async function getGradePositionOptions() {
+  return request<GradePositionOptions>("/salary-grades/position-options");
+}
+
+export async function createGradePosition(input: {
+  code?: string; name: string; parentId?: string; titleId?: string; permissionGroupId?: string;
+  salaryMin?: number; salaryMax?: number; description?: string;
+}) {
+  const result = await request<{ id: string; code: string; name: string }>("/salary-grades/positions", "POST", input);
+  if (result.ok) {
+    revalidatePath("/admin/settings/job-positions");
+    revalidatePath("/admin/settings/salary-grades");
+  }
+  return result;
+}

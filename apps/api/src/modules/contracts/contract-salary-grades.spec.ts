@@ -5,7 +5,7 @@ import type { DataScopeService } from "../../common/data-scope/data-scope.servic
 import type { PiiCipherService } from "../../common/pii/pii-cipher.service";
 import type { PrismaService } from "../../common/prisma/prisma.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
-import type { SalaryProfilesService } from "../salary-profiles/salary-profiles.service";
+import { SalaryProfilesService } from "../salary-profiles/salary-profiles.service";
 import { CreateContractDto, RenewContractDto } from "./contracts.dto";
 import { ContractsService } from "./contracts.service";
 
@@ -38,9 +38,9 @@ function setup() {
     $queryRaw: jest.fn(), $transaction: jest.fn()
   };
   db.$transaction.mockImplementation(action => action(db));
-  const scope = { resolve: jest.fn().mockResolvedValue({ level: "company" }) };
+  const scope = { resolve: jest.fn().mockResolvedValue({ level: "company" }), grantsFor: jest.fn().mockResolvedValue([{}]) };
   const salary = {
-    canManageDepartment: jest.fn().mockResolvedValue(true), contractSnapshot: jest.fn().mockResolvedValue({ basicSalary: "protected" }),
+    access: jest.fn().mockResolvedValue({ canManage: true }), contractSnapshot: jest.fn().mockResolvedValue({ basicSalary: "protected" }),
     insert: jest.fn().mockResolvedValue({ id: "period" }), salaryAt: jest.fn().mockResolvedValue(null)
   };
   const service = new ContractsService(
@@ -52,6 +52,19 @@ function setup() {
 }
 
 describe("CT-03 / CT-05 salary grade contracts", () => {
+  it.each([CreateContractDto, RenewContractDto])("rejects duplicate or impossible salary start dates in %p", async Dto => {
+    const check = (...days: string[]) => validate(plainToInstance(Dto, {
+      ...terms, salaryProfiles: days.map((effectiveFrom, i) => ({
+        effectiveFrom, lines: [{ ...line, gradeLevel: i + 1, amount: i ? 3700000 : 2000000 }]
+      }))
+    }));
+    const errors = await check(startDate, "2026-12-09", startDate);
+    expect(errors.find(error => error.property === "salaryProfiles")?.constraints?.arrayUnique)
+      .toBe("Các nhóm lương không được trùng ngày áp dụng.");
+    expect(await check("2026-02-29", "2026-03-01")).not.toHaveLength(0);
+    expect(await check("2028-03-01", "2028-02-29")).toHaveLength(0);
+  });
+
   it("only accepts an id and level together, never client-supplied labels or other grade fields", async () => {
     const check = (item: object) => validate(plainToInstance(CreateContractDto, {
       ...terms, salaryProfiles: [{ effectiveFrom: startDate, lines: [item] }]
@@ -80,11 +93,51 @@ describe("CT-03 / CT-05 salary grade contracts", () => {
     const { db, service, salary, scope } = setup();
     scope.resolve.mockResolvedValueOnce({ level: "department", departmentIds: [], employeeIds: [] });
     await expect(service.salaryGrades(user, "e")).rejects.toMatchObject({ status: 403 });
-    salary.canManageDepartment.mockResolvedValue(false);
+    salary.access.mockResolvedValue({ isSelf: true, canView: true, canManage: false });
     await expect(service.salaryGrades(user, "e")).rejects.toMatchObject({ status: 403 });
     expect(db.salaryGrade.findMany).not.toHaveBeenCalled();
     await expect(service.create(user, draft)).rejects.toMatchObject({ status: 403 });
+    await expect(service.renew(user, "previous", draft)).rejects.toMatchObject({ status: 403 });
     expect(db.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("honours an existing employee grant for the picker, creation and renewal without a department-wide grant", async () => {
+    const { db, service, scope, salary } = setup();
+    const manager = { ...user, account: { ...user.account!, adminRole: "user" as const } };
+    scope.resolve.mockResolvedValue({ level: "self", departmentIds: [], employeeIds: ["hr", employee.id] });
+    const permissions = new SalaryProfilesService(
+      db as unknown as PrismaService, {} as PiiCipherService, scope as unknown as DataScopeService, {} as AuditService
+    );
+    salary.access.mockImplementation(permissions.access.bind(permissions));
+    expect(await permissions.canManageDepartment(manager, employee.departmentId)).toBe(false);
+    await expect(service.salaryGrades(manager, employee.id)).resolves.toMatchObject({ positionId: "job" });
+    await service.create(manager, draft);
+    await service.renew(manager, "previous", draft);
+    expect(salary.access.mock.calls).toEqual([[manager, "e"], [manager, "e"], [manager, "e"]]);
+  });
+
+  it("keeps the contract scope mandatory even with salary permission", async () => {
+    const { service, scope, salary, db } = setup();
+    scope.resolve.mockResolvedValue({ level: "department", departmentIds: ["elsewhere"], employeeIds: [] });
+    await expect(service.salaryGrades(user, employee.id)).rejects.toMatchObject({ status: 403 });
+    await expect(service.create(user, draft)).rejects.toMatchObject({ status: 403 });
+    await expect(service.renew(user, "previous", draft)).rejects.toMatchObject({ status: 404 });
+    expect(salary.access).not.toHaveBeenCalled();
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("fails closed for inconsistent department data and skips salary checks on contracts with no new pay", async () => {
+    const { service, db, salary } = setup();
+    const incomplete = { ...employee, departmentId: null };
+    db.employee.findUnique.mockResolvedValue(incomplete);
+    db.contract.findUnique.mockResolvedValue({ id: "previous", employeeId: employee.id, employee: incomplete });
+    await expect(service.salaryGrades(user, employee.id)).rejects.toMatchObject({ status: 403 });
+    await expect(service.create(user, draft)).rejects.toMatchObject({ status: 403 });
+    await expect(service.renew(user, "previous", draft)).rejects.toMatchObject({ status: 403 });
+    expect(db.$transaction).not.toHaveBeenCalled();
+    db.employee.findUnique.mockResolvedValue(employee);
+    await service.create(user, terms);
+    expect(salary.access).not.toHaveBeenCalled();
   });
 
   it("avoids grade disclosure for ordinary pay or absent positions", async () => {

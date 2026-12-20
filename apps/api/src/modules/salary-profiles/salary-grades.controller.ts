@@ -1,5 +1,5 @@
 import {
-  Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, StreamableFile,
+  Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, SetMetadata, StreamableFile,
   UploadedFile, UseGuards, UseInterceptors
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
@@ -9,13 +9,20 @@ import type { AuthenticatedUser } from "../auth/auth.types";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { PermissionGuard } from "../auth/permission.guard";
-import { RequirePermissions } from "../auth/permissions.decorator";
+import { REQUIRED_PERMISSIONS_KEY, RequirePermissions, type PermissionRequirement } from "../auth/permissions.decorator";
 import {
-  CreateSalaryGradeDto, DeleteSalaryGradeDto, DeleteSalaryGradesDto, ExportSalaryGradesDto,
+  CreateGradePositionDto, CreateSalaryGradeDto, DeleteSalaryGradeDto, DeleteSalaryGradesDto, ExportSalaryGradesDto,
   ImportSalaryGradesDto, UpdateSalaryGradeDto
 } from "./salary-grades.dto";
 import { MAX_GRADE_FILE_BYTES } from "./salary-grade-workbook";
 import { SalaryGradesService } from "./salary-grades.service";
+
+// PermissionGuard reads a single metadata value. The HR-10 position grant
+// must not replace the salary requirement on this shortcut.
+const positionPermissions = {
+  all: ["permission.salary.manage"],
+  any: ["employees.department.manage", "system.accounts.manage"]
+} satisfies PermissionRequirement;
 
 @ApiTags("salary")
 @ApiBearerAuth()
@@ -28,6 +35,19 @@ export class SalaryGradesController {
   @RequirePermissions("permission.salary.manage")
   list(@CurrentUser() user: AuthenticatedUser) {
     return this.grades.list(user);
+  }
+
+  @Get("position-options")
+  @Header("Cache-Control", "private, no-store")
+  @SetMetadata(REQUIRED_PERMISSIONS_KEY, positionPermissions)
+  positionOptions(@CurrentUser() user: AuthenticatedUser) {
+    return this.grades.positionOptions(user);
+  }
+
+  @Post("positions")
+  @SetMetadata(REQUIRED_PERMISSIONS_KEY, positionPermissions)
+  createPosition(@Body() dto: CreateGradePositionDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.grades.createPosition(user, dto);
   }
 
   @Post()

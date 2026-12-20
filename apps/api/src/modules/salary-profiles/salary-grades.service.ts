@@ -6,11 +6,13 @@ import { PiiCipherService } from "../../common/pii/pii-cipher.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { EMPLOYEE_MANAGE_KEYS } from "../employees/employee-permissions";
-import { encodeLevels, gradeBaseField } from "./salary-grade-rules";
+import { encodeLevels, gradeBaseField, positionSalaryFields } from "./salary-grade-rules";
 import { gradePicker, gradeScale, readGradeChoices } from "./salary-grade-choices";
 import { duplicateGradeCode, prepareGradeImport } from "./salary-grade-import";
-import { gradeImportRows, gradeUploadName, readGradeWorkbook, writeGradeWorkbook } from "./salary-grade-workbook";
-import type { CreateSalaryGradeDto, ImportSalaryGradesDto, SalaryGradeVersionDto, UpdateSalaryGradeDto } from "./salary-grades.dto";
+import { gradeImportRows, gradeUploadName, positionLabelKey, readGradeWorkbook, writeGradeWorkbook } from "./salary-grade-workbook";
+import type {
+  CreateGradePositionDto, CreateSalaryGradeDto, ImportSalaryGradesDto, SalaryGradeVersionDto, UpdateSalaryGradeDto
+} from "./salary-grades.dto";
 import { SALARY_MANAGE_PERMISSIONS, SalaryProfilesService } from "./salary-profiles.service";
 
 const settings = {
@@ -68,6 +70,110 @@ export class SalaryGradesService {
     });
     return { items: grades.map(row => this.present(row)), positions };
   }
+
+  private async positionAdministrator(user: AuthenticatedUser) {
+    const account = await this.requireManager(user);
+    if (account.adminRole !== "system_admin" || account.accountStatus !== "active") {
+      throw new ForbiddenException("Cần quyền quản trị hệ thống để thêm vị trí từ ngạch bậc lương.");
+    }
+    return account;
+  }
+
+  async positionOptions(user: AuthenticatedUser) {
+    await this.positionAdministrator(user);
+    const options = {
+      where: { status: "active" }, select: { id: true, name: true }, orderBy: { name: "asc" }
+    } as const;
+    const [titles, groups, positions] = await Promise.all([
+      this.prisma.jobTitle.findMany(options),
+      this.prisma.permissionGroup.findMany(options),
+      this.prisma.jobPosition.findMany({
+        where: options.where, orderBy: options.orderBy, select: { id: true, settings: { select: { parentId: true } } }
+      })
+    ]);
+    const active = new Set(positions.map(item => item.id));
+    const parents = positions.map(({ id, settings }) => ({
+      id, parentId: settings?.parentId && active.has(settings.parentId) ? settings.parentId : null
+    }));
+    return { titles, groups, parents };
+  }
+
+  async createPosition(user: AuthenticatedUser, dto: CreateGradePositionDto) {
+    const account = await this.positionAdministrator(user);
+    const name = clean(dto.name);
+    const requestedCode = clean(dto.code ?? "");
+    const description = dto.description?.trim() || null;
+    if (!name || [name, requestedCode, description].some(text => text?.includes("\0"))) {
+      throw new BadRequestException("Kiểm tra mã, tên và mô tả vị trí.");
+    }
+    const { parentId, titleId, permissionGroupId, salaryMin, salaryMax } = dto;
+    if (salaryMin !== undefined && salaryMax !== undefined && salaryMin > salaryMax) {
+      throw new BadRequestException("Lương Min không được lớn hơn Lương Max.");
+    }
+    try {
+      return await this.prisma.$transaction(async tx => {
+        // Serialize automatic code allocation and normalized duplicate checks.
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('hr10.position.create'))::text`;
+        const current = await tx.jobPosition.findMany({ select: { code: true, name: true } });
+        if (current.some(row => positionLabelKey(row.name) === positionLabelKey(name))) {
+          throw new ConflictException("Tên vị trí đã tồn tại.");
+        }
+        const codes = new Set(current.map(row => clean(row.code).toLocaleLowerCase("vi-VN")));
+        let code = requestedCode;
+        if (code && codes.has(code.toLocaleLowerCase("vi-VN"))) throw new ConflictException("Mã vị trí đã tồn tại.");
+        if (!code) {
+          let next = 1;
+          do { code = "POS-" + String(next++).padStart(4, "0"); } while (codes.has(code.toLowerCase()));
+        }
+        // Lock referenced rows until commit so an archive cannot invalidate a
+        // choice between checking its status and inserting the settings.
+        if (parentId) {
+          const [parent] = await tx.$queryRaw<{ id: string }[]>`
+            SELECT "id" FROM "JobPosition" WHERE "id" = ${parentId} AND "status" = 'active' FOR SHARE
+          `;
+          if (!parent) throw new ConflictException("Vị trí cha không tồn tại hoặc đã ngừng hoạt động.");
+        }
+        const [title] = titleId ? await tx.$queryRaw<{ name: string }[]>`
+          SELECT "name" FROM "JobTitle" WHERE "id" = ${titleId} AND "status" = 'active' FOR SHARE
+        ` : [];
+        if (titleId && !title) throw new ConflictException("Chức danh không tồn tại hoặc đã ngừng hoạt động.");
+        if (permissionGroupId) {
+          const [group] = await tx.$queryRaw<{ id: string }[]>`
+            SELECT "id" FROM "PermissionGroup" WHERE "id" = ${permissionGroupId} AND "status" = 'active' FOR SHARE
+          `;
+          if (!group) throw new ConflictException("Nhóm quyền không tồn tại hoặc đã ngừng hoạt động.");
+        }
+        const position = await tx.jobPosition.create({
+          data: { code, name, family: title?.name ?? null, description },
+          select: { id: true, code: true, name: true }
+        });
+        // The group is a position attribute only. Never assign users or roles.
+        await tx.jobPositionSettings.create({
+          data: {
+            id: position.id, parentId, titleId, permissionGroupId,
+            salaryMin: salaryMin === undefined ? null : this.pii.encryptAmount(salaryMin, positionSalaryFields.min),
+            salaryMax: salaryMax === undefined ? null : this.pii.encryptAmount(salaryMax, positionSalaryFields.max)
+          },
+          select: { id: true }
+        });
+        await tx.auditLog.create({
+          data: {
+            ...this.audit.contextFields(), actorId: account.employeeId, actorAccountId: account.id,
+            action: "job_position.create", entityType: "JobPosition", entityId: position.id,
+            afterValue: { source: "salary_grade", parentId, titleId, permissionGroupId }
+          }
+        });
+        return position;
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        if (error.code === "P2002") throw new ConflictException("Mã hoặc tên vị trí đã tồn tại.");
+        if (error.code === "P2003") throw new ConflictException("Danh mục đã thay đổi. Vui lòng tải lại.");
+      }
+      throw error;
+    }
+  }
+
 
   async choices(user: AuthenticatedUser, employeeId: string, positionId: string) {
     await this.scope.assertEmployeeInScope(await this.scope.resolve(user, EMPLOYEE_MANAGE_KEYS), employeeId);
@@ -226,9 +332,9 @@ export class SalaryGradesService {
     const rows = await readGradeWorkbook(file, input);
     const fileName = gradeUploadName(file!.originalname);
     return this.prisma.$transaction(async tx => {
-      const positions = await tx.jobPosition.findMany({
-        where: { status: "active" }, select: { id: true, name: true }
-      });
+      // Inactive names are reserved: a retired "Sales, Marketing" must never
+      // be interpreted as the two active positions "Sales" and "Marketing".
+      const positions = await tx.jobPosition.findMany({ select: { id: true, name: true, status: true } });
       const existing = await tx.salaryGrade.findMany({ select: { codeKey: true } });
       const { groups, issues } = prepareGradeImport(rows, positions, new Set(existing.map(g => g.codeKey)), account.id, this.pii);
       // A concurrent manual creation wins. Never update or replace another grade in an import.

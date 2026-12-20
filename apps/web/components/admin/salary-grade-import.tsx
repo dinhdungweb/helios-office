@@ -2,23 +2,21 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type FormEvent } from "react";
-import { FormSelect } from "@/components/ui/form-controls";
+import { GradeMappingInput } from "./salary-grade-mapping-input";
 import { Button, FormInput, IconButton, ModalDialog } from "@/components/ui/primitives";
 import { CaretDown, FileText, PlusCircle, UploadSimple, X } from "@/lib/icons";
 import { importGrades } from "@/lib/personnel-grade-actions";
-import { gradeFields, gradeMappingError, initialGradeMapping, mandatoryGradeFields, type GradeMapping } from "@/lib/salary-grade-mapping";
+import { gradeColumns, gradeFields, gradeMappingError, initialGradeMapping, mandatoryGradeFields, type GradeMapping } from "@/lib/salary-grade-mapping";
 import { gradeBase } from "./salary-grade-toolbar";
 import css from "./salary-grade-io.module.css";
 
-const fieldChoices = gradeFields.map(([value, label]) => ({ value, label: label + (mandatoryGradeFields.has(value) ? " *" : "") }));
-const columns = Array.from({length: 104}, (_, i) => ({
-  label: (i < 26 ? "" : String.fromCharCode(64 + Math.floor(i / 26))) + String.fromCharCode(65 + i % 26)
-}));
-
+const fieldChoices = gradeFields.map(([value, label]) => ({ value, label, required: mandatoryGradeFields.has(value) }));
 export function GradeImportForm() {
   const router = useRouter();
   const [rows, setRows] = useState(initialGradeMapping);
   const next = useRef(rows.length);
+  const mapping = useRef<HTMLDetailsElement>(null);
+  const [checkRows, setCheckRows] = useState(false);
   const [file, setFile] = useState<File>();
   const upload = useRef<HTMLInputElement>(null);
   const alert = useRef<HTMLDialogElement>(null);
@@ -37,6 +35,13 @@ export function GradeImportForm() {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
+    setCheckRows(true);
+    if (rows.some(row => !row.field || !row.column)) {
+      if (mapping.current) mapping.current.open = true;
+      const form = event.currentTarget;
+      requestAnimationFrame(() => form.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus());
+      return;
+    }
     if (!file) return warn("Chưa đính kèm file import");
     if (!/\.xlsx$/i.test(file.name) || !file.size || file.size > 5242880) return warn("Hãy chọn tệp .xlsx có dữ liệu và dung lượng tối đa 5 MB.");
     const error = gradeMappingError(rows);
@@ -73,7 +78,7 @@ export function GradeImportForm() {
       </button>
       {file && <IconButton disabled={busy} label="Gỡ tệp" onClick={() => setFile(undefined)}><X size={15}/></IconButton>}
     </div>
-    <details open className={css.mapping}>
+    <details ref={mapping} open className={css.mapping}>
       <summary><CaretDown size={15}/>Thông tin hàng, cột</summary>
       <div className={css.limits}>
         {["Từ hàng", "Đến hàng"].map((label, index) => <label key={label}><span>{label}</span>
@@ -82,28 +87,20 @@ export function GradeImportForm() {
       </div>
       <div className={css.pair}><span>Trường <b>*</b></span><span>Cột <b>*</b></span></div>
       {rows.map(({key, field, column}, index) => <div key={key} className={css.pair}>
-        <div className={css.field}>
-          <FormSelect floating creatable registeredOnly disabled={busy} options={fieldChoices} menuLabel="Trường dữ liệu"
-            ariaLabel={"Trường dòng " + (index + 1)} placeholder="Chọn trường" value={field}
-            className={mandatoryGradeFields.has(field) ? css.mandatory : undefined}
-            onValueChange={value => change(key, {field: value})}/>
-          {field && <IconButton label={"Bỏ chọn trường dòng " + (index + 1)} disabled={busy}
-            onClick={() => change(key, {field: ""})}><X size={14}/></IconButton>}
-        </div>
-        <div className={css.field}>
-          <FormSelect floating creatable registeredOnly disabled={busy} options={columns} menuLabel="Cột Excel"
-            ariaLabel={"Cột dòng " + (index + 1)} placeholder="Chọn cột" value={column}
-            onValueChange={value => change(key, {column: value})}/>
-          {column && <IconButton label={"Bỏ chọn cột dòng " + (index + 1)} disabled={busy}
-            onClick={() => change(key, {column: ""})}><X size={14}/></IconButton>}
-        </div>
+        <GradeMappingInput options={fieldChoices} placeholder="Trường dữ liệu" label={"Trường dòng " + (index + 1)}
+          value={field} disabled={busy} onChange={value => change(key, {field: value})}
+          error={checkRows && !field ? "Trường chưa nhập" : undefined}/>
+        <GradeMappingInput options={gradeColumns} placeholder="Cột" label={"Cột dòng " + (index + 1)}
+          value={column} disabled={busy} onChange={value => change(key, {column: value})}
+          error={checkRows && !column ? "Cột chưa nhập" : undefined}/>
         <IconButton label={"Xóa dòng " + (index + 1)} disabled={busy}
           onClick={() => setRows(rows.filter(row => row.key !== key))}><X size={16}/></IconButton>
       </div>)}
-      <IconButton label="Thêm dòng" disabled={busy || rows.length >= gradeFields.length} onClick={() => {
-        const missing = initialGradeMapping().find(item => !rows.some(row => row.field === item.field));
-        if (missing) setRows([...rows, { key: next.current++, field: missing.field,
-          column: rows.some(row => row.column === missing.column) ? "" : missing.column }]);
+      <IconButton label="Thêm dòng" disabled={busy} onClick={() => {
+        setRows([...rows, { key: next.current++, field: "", column: "" }]);
+        setCheckRows(false);
+        requestAnimationFrame(() => mapping.current?.querySelector<HTMLInputElement>(
+          '[aria-label="Trường dòng ' + (rows.length + 1) + '"]')?.focus());
       }}><PlusCircle size={20}/></IconButton>
     </details>
     <footer className={css.footer}>
@@ -112,7 +109,6 @@ export function GradeImportForm() {
     </footer>
     <ModalDialog title="Thông báo" ref={alert} className={css.alert} onCloseRequest={() => alert.current?.close()}>
       <p>{message}</p>
-      <Button variant="primary" onClick={() => alert.current?.close()}>Đồng ý</Button>
     </ModalDialog>
   </form>;
 }

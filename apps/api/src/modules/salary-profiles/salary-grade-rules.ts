@@ -5,6 +5,10 @@ import { grossSalaryCodes } from "../employee-fields/position-salary";
 import type { GradeLevelDto } from "./salary-grades.dto";
 
 export const gradeBaseField = { table: "SalaryGrade", column: "baseAmount" };
+export const positionSalaryFields = {
+  min: { table: "JobPositionSettings", column: "salaryMin" },
+  max: { table: "JobPositionSettings", column: "salaryMax" }
+};
 export const gradeAmountFields = {
   amount: { table: "SalaryGradeLevel", column: "amount" },
   min: { table: "SalaryGradeLevel", column: "min" },

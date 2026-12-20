@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { PersonnelSettingsMobileNavigation } from "@/components/admin/personnel-settings-mobile-navigation";
+import { SalaryGradeNavigation } from "./salary-grade-navigation";
+import gradeNav from "./salary-grade-navigation.module.css";
 import { ProfileMenu } from "@/components/user/profile-menu";
 import { getCurrentSessionUser } from "@/lib/auth-user";
 import { currentUser } from "@/lib/mock-data";
@@ -81,6 +83,12 @@ function PersonnelSettingsNavigation({
   activeItem: PersonnelSettingsItem;
   idPrefix: string;
 }) {
+  if (activeItem === "salary-grades") {
+    const general = generalItems.flatMap(item => "href" in item && item.key !== "contract-types" ? [item] : []);
+    const templates = objectItems[1].children.filter(item => item.key === "contract-templates");
+    return <SalaryGradeNavigation general={[...general, ...templates]} profile={objectItems[0].children} />;
+  }
+
   const generalGroupId = `${idPrefix}-general-settings-group`;
   const objectGroupId = `${idPrefix}-object-settings-group`;
 
@@ -142,6 +150,8 @@ export async function PersonnelSettingsWorkspaceShell({
 }: PersonnelSettingsWorkspaceShellProps) {
   const sessionUser = await getCurrentSessionUser();
   const account = sessionUser?.account;
+  const gradePage = activeItem === "salary-grades";
+  const moduleHref = gradePage ? "/apps/personnel-contract-contract" : backHref;
 
   if (account?.adminRole !== "system_admin") {
     redirect("/user");
@@ -157,9 +167,9 @@ export async function PersonnelSettingsWorkspaceShell({
   };
 
   return (
-    <div className="personnel-settings-shell">
+    <div className={gradePage ? `personnel-settings-shell ${gradeNav.shell}` : "personnel-settings-shell"}>
       <aside className="personnel-settings-sidebar">
-        <a className="personnel-settings-back" href={backHref}>
+        <a className="personnel-settings-back" href={moduleHref}>
           <CaretLeft size={17} weight="duotone" aria-hidden="true" />
           Quay lại phân hệ
         </a>
@@ -168,7 +178,7 @@ export async function PersonnelSettingsWorkspaceShell({
 
       <div className="personnel-settings-workspace">
         <header className="personnel-settings-topbar">
-          <PersonnelSettingsMobileNavigation activeItem={activeItem} backHref={backHref} />
+          <PersonnelSettingsMobileNavigation activeItem={activeItem} backHref={moduleHref} />
 
           <h1>Nhân sự</h1>
 

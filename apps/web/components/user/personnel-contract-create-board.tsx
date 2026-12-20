@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { FormDatePicker, FormSelect } from "@/components/ui/form-controls";
 import { createContractAction, getContractGradesAction, renewContractAction, updateContractAction, uploadContractScanAction, type ContractInput } from "@/lib/contract-actions";
 import type { ContractFormOptions } from "@/lib/contract-form-options";
+import { contractSalaryDateError } from "@/lib/contract-salary-grades";
 import { WORK_MODE_OPTIONS, type ContractDetail } from "@/lib/contracts";
 import { formatDay } from "@/lib/employee-records";
 import { CaretDown, CheckCircle, Paperclip, UploadSimple, X } from "@/lib/icons";
@@ -153,7 +154,7 @@ export function PersonnelContractCreateBoard({
   const result = gradeResponse?.employee === gradeEmployee ? gradeResponse.result : undefined;
   const loadingGrades = !!gradeEmployee && !result;
   const grades = result?.ok ? result.data.catalog : null;
-  const changedPosition = !!grades && !!form.positionId && result?.ok && form.positionId !== result.data.positionId;
+  const changedPosition = !!grades && result?.ok && (form.positionId || null) !== result.data.positionId;
 
   const set = (change: Partial<FormState>) => setForm((current) => ({ ...current, ...change }));
   const opts = (items: { id: string; name: string }[]) => items.map((item) => ({ value: item.id, label: item.name }));
@@ -175,7 +176,7 @@ export function PersonnelContractCreateBoard({
     if (positionId === form.positionId) return;
     set({ positionId });
     if (grades) setSalaryGroups(groups => groups.map(group => ({
-      ...group, lines: group.lines.map(line => line.grade ? { key: line.key, kind: line.kind, componentId: "", amount: "" } : line)
+      ...group, lines: group.lines.map(line => line.kind === "salary" ? { key: line.key, kind: line.kind, componentId: "", amount: "" } : line)
     })));
   };
 
@@ -186,6 +187,8 @@ export function PersonnelContractCreateBoard({
     if (!form.startDate) return setError("Chọn ngày hiệu lực.");
     const salary = mode === "edit" ? { ok: true as const, groups: [] } : salaryGroupsPayload(salaryGroups);
     if (!salary.ok) return setError(salary.error);
+    const dateError = contractSalaryDateError(salary.groups);
+    if (dateError) return setError(dateError);
     const input: ContractInput = { ...form, salaryProfiles: salary.groups.length ? salary.groups : undefined };
     startSaving(async () => {
       const result =

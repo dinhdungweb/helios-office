@@ -5,7 +5,8 @@ import { FormDatePicker, FormSelect } from "@/components/ui/form-controls";
 import { Plus, X } from "@/lib/icons";
 import { SALARY_KIND_LABEL, formatMoney, parseMoney, type SalaryComponent, type SalaryComponentKind, type SalaryGroupInput } from "@/lib/salary-profiles";
 import type { PositionGrades } from "@/lib/personnel-grades";
-import { contractGradeOptions, type ContractStep } from "@/lib/contract-salary-grades";
+import { pastedGradeAmount } from "@/lib/salary-grade-generator";
+import { contractGradeAmount, contractGradeOptions, type ContractStep } from "@/lib/contract-salary-grades";
 import css from "./contract-salary-grade.module.css";
 
 // Phase 4 task 4 (PY-07): the "Thông tin lương và phụ cấp" block, like 1Office: each group starts on
@@ -122,6 +123,7 @@ export function SalaryGroupEditor({
             </div>
             {group.lines.map((line, lineIndex) => {
               const gradeLine = gradeCatalog && line.kind === "salary";
+              const input = gradeLine ? contractGradeAmount(gradeCatalog, line.grade) : null;
               const amount = gradeLine ? parseMoney(line.amount) : null;
               return (
               <div className="salary-editor-line" key={line.key} role="group" aria-label={`Khoản ${lineIndex + 1}`}>
@@ -168,10 +170,25 @@ export function SalaryGroupEditor({
                   aria-label="Số tiền"
                   className="salary-editor-amount"
                   inputMode="numeric"
-                  placeholder="Nhập"
-                  readOnly={!!gradeLine && !line.grade?.editable}
+                  placeholder={gradeLine ? "Nhập lương" : "Nhập"}
+                  readOnly={input?.readOnly ?? false}
                   value={amount == null ? line.amount : amount.toLocaleString("en-US")}
-                  onChange={(event) => updateLine(group.key, line.key, { amount: formatTyping(event.target.value) })}
+                  onChange={event => {
+                    const raw = event.target.value;
+                    const { data, inputType } = event.nativeEvent as InputEvent;
+                    const typing = inputType?.startsWith("delete") || (inputType === "insertText" && /^\d$/.test(data ?? ""));
+                    const value = gradeLine && raw && !typing ? pastedGradeAmount(raw) : formatTyping(raw);
+                    if (value === undefined) {
+                      event.currentTarget.setCustomValidity("Nhập số tiền nguyên không âm, tối đa 12 chữ số.");
+                      event.currentTarget.reportValidity();
+                      event.currentTarget.setCustomValidity("");
+                      return;
+                    }
+                    updateLine(group.key, line.key, {
+                      amount: value,
+                      ...(input?.manualGross && { componentId: value.trim() ? input.manualGross : "" })
+                    });
+                  }}
                 />
                 <button className="salary-editor-remove" type="button" aria-label={`Xóa khoản ${lineIndex + 1}`} title="Xóa khoản" onClick={() => updateGroup(group.key, { lines: group.lines.filter((item) => item.key !== line.key) })}>
                   <X size={18} weight="duotone" aria-hidden="true" />

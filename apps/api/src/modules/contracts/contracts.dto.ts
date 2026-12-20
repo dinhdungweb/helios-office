@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional, OmitType, PartialType } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from "class-validator";
+import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsISO8601, IsObject, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from "class-validator";
 import { CreateSalaryProfileDto, SalaryLineDto } from "../salary-profiles/salary-profiles.dto";
 import { TERMINATION_REASONS } from "./contract-rules";
 
@@ -44,7 +44,12 @@ class ContractSalaryLineDto extends SalaryLineDto {
   gradeLevel?: number;
 }
 
-class ContractSalaryProfileDto extends OmitType(CreateSalaryProfileDto, ["lines"] as const) {
+class ContractSalaryProfileDto extends OmitType(CreateSalaryProfileDto, ["lines", "effectiveFrom"] as const) {
+  @ApiProperty({ example: "2026-12-01" })
+  @Matches(DATE, DATE_MESSAGE)
+  @IsISO8601({ strict: true }, DATE_MESSAGE)
+  effectiveFrom!: string;
+
   @ApiProperty({ type: [ContractSalaryLineDto] })
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(30) @IsObject({ each: true })
   @Type(() => ContractSalaryLineDto) @ValidateNested({ each: true })
@@ -66,6 +71,7 @@ export class CreateContractDto extends ContractTermsDto {
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(10)
+  @ArrayUnique((period: ContractSalaryProfileDto) => period?.effectiveFrom, { message: "Các nhóm lương không được trùng ngày áp dụng." })
   @ValidateNested({ each: true })
   @IsObject({ each: true })
   @Type(() => ContractSalaryProfileDto)

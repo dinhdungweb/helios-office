@@ -18,7 +18,7 @@ const columns = [
 ] as const;
 type Field = (typeof columns)[number][0];
 export type GradeSheetRow = { row: number; cells: Partial<Record<Field, string>>; issue?: string };
-export type GradePosition = { id: string; name: string };
+export type GradePosition = { id: string; name: string; status?: "active" | "archived" };
 
 export function positionLabelKey(text: string) {
   return text.normalize("NFC").trim().replace(/\s+/gu, " ").toLocaleLowerCase("vi-VN");
@@ -152,20 +152,30 @@ const kinds: Record<string, string> = {
   fixed: "Mức lương cố định", range: "Dải lương (Min – Max)", coefficient: "Theo hệ số"
 };
 
+function positionList(selected: string[], labels: Set<string>) {
+  if (selected.length < 2) return selected[0] ?? "";
+  // The importer resolves a complete position name first. Use another
+  // separator when a joined list would look like a single existing position.
+  for (const separator of [", ", "\n", "; ", " | "]) {
+    if (separator === ", " && selected.some(name => /[,;|]/.test(name))) continue;
+    if (separator !== "\n" && selected.some(name => /[;|]/.test(name))) continue;
+    const joined = selected.join(separator);
+    if (!labels.has(positionLabelKey(joined))) return joined;
+  }
+  throw new BadRequestException("Không thể phân biệt danh sách vị trí với tên một vị trí. Hãy kiểm tra lại tên vị trí.");
+}
+
 export async function writeGradeWorkbook(grades: Grade[], positions: GradePosition[]) {
-  const names = new Map(positions.map(position => [position.id, position.name]));
+  const names = new Map(positions.map(position => [position.id, position.name.replace(/[\r\n]+/g, " ")]));
   const positionLabels = new Set(positions.map(position => positionLabelKey(position.name)));
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("Sheet1", { properties: { defaultRowHeight: 18 } });
   sheet.columns = columns.map(([key, header]) => ({ key, header }));
   for (const grade of grades) {
     const selected = grade.positionIds.map(id => names.get(id) ?? "");
-    const joined = selected.join(", ");
-    const useLines = selected.length > 1 &&
-      (selected.some(item => /[,;|]/.test(item)) || positionLabels.has(positionLabelKey(joined)));
     const common = {
       code: grade.code, name: grade.name, description: grade.description,
-      positions: useLines ? selected.join("\n") : joined,
+      positions: positionList(selected, positionLabels),
       kind: kinds[grade.kind], editable: grade.editable ? "Có" : "Không",
       status: grade.status === "active" ? "Hoạt động" : "Không hoạt động",
       baseAmount: grade.baseAmount
@@ -187,6 +197,9 @@ export async function writeGradeWorkbook(grades: Grade[], positions: GradePositi
       cell.alignment = { vertical: "middle", horizontal: index === 1 ? "center" : "left", wrapText: true };
       const width = Math.min(255, [...cell.text].length * 12 / 10);
       widths[column - 1] = Math.max(widths[column - 1], width);
+      // A literal _xHHHH_ in a name/code otherwise decodes as a Unicode
+      // escape when the XLSX shared string is opened in Excel or ExcelJS.
+      if (typeof cell.value === "string") cell.value = cell.value.replace(/_(?=x[0-9A-F]{4}_)/g, "_x005F_");
     }
   });
   widths.forEach((width, i) => { sheet.getColumn(i + 1).width = width; });

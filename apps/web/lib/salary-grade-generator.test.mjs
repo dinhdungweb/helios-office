@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  gradeScale, updateGradeScale, validatedLevels, gradeDifference, gradeStepDifference, editGradeRow, removeGradeRow
+  gradeScale, updateGradeScale, validatedLevels, gradeDifference, gradeStepDifference, editGradeRow, removeGradeRow,
+  duplicateGradeCode, pastedGradeAmount
 } from "./salary-grade-generator.ts";
 
 test("HR-04 Trial starts with an empty calculation and a placeholder first row", () => {
@@ -193,4 +194,67 @@ test("HR-04 Trial custom range edits leave generator values intact and compare m
   assert.equal(edited.min, "2000000");
   assert.equal(gradeStepDifference(edited, 1), "+175.000đ (+7.4%)");
   assert.equal(validatedLevels(edited).levels[0].min, 2050000);
+});
+
+test("HR-04 Trial method switches preserve edited amounts and the last increase settings", () => {
+  const initial = updateGradeScale(gradeScale(), { min: "2012000", count: "3", percent: "10" });
+  const edited = editGradeRow(editGradeRow(initial, 0, "min", "2014000"), 1, "min", "2333333");
+  const manual = updateGradeScale(edited, { method: "custom" });
+  assert.equal(manual.min, "2012000");
+  assert.equal(manual.increment, "201200");
+  assert.equal(manual.percent, "10");
+  assert.deepEqual(manual.rows.map(row => row.min), ["2014000", "2333333", "2414000"]);
+  assert.deepEqual(updateGradeScale(manual, { method: "even" }), edited);
+  const reopened = gradeScale({ kind: "fixed", ...validatedLevels(manual) });
+  const toggled = updateGradeScale(reopened, { method: "even" });
+  assert.deepEqual(toggled.rows, reopened.rows);
+  assert.deepEqual(updateGradeScale(toggled, { method: "custom" }), reopened);
+});
+
+test("HR-04 method switches retain edited factors and regenerate only after entering a new step", () => {
+  const initial = updateGradeScale(gradeScale(), {
+    kind: "coefficient", min: "2000000", coefficient: "1.5", increment: "0.25", count: "3"
+  });
+  const edited = editGradeRow(initial, 1, "coefficient", "1.85");
+  const switched = updateGradeScale(updateGradeScale(edited, { method: "custom" }), { method: "even" });
+  assert.deepEqual(switched.rows.map(row => row.min), ["3000000", "3700000", "4000000"]);
+  assert.equal(switched.increment, "0.25");
+  assert.equal(switched.percent, "16.7");
+  assert.deepEqual(updateGradeScale(switched, { increment: "0.5" }).rows.map(row => row.min),
+    ["3000000", "4000000", "5000000"]);
+});
+
+test("HR-04 pasting VND accepts thousands separators and zero decimals without multiplying salary", () => {
+  for (const value of ["2000000", "2.000.000", "2,000,000", "2 000 000", "2000000.00",
+    "2,000,000.00", "2.000.000,00", "2\u00a0000\u00a0000,0", " 2000000,00\n"]) {
+    assert.equal(pastedGradeAmount(value), "2000000", value);
+  }
+  assert.equal(pastedGradeAmount("0.00"), "0");
+  assert.equal(pastedGradeAmount("999,999,999,999.00"), "999999999999");
+  for (const value of ["", "-1", "1e8", "1\t2", "0,123", "2000000.01", "2.000.000,50", "2,000,000.50",
+    "2,000,000,00", "20,00,000", "1,000,000,000,000"]) {
+    assert.equal(pastedGradeAmount(value), undefined, value);
+  }
+});
+
+test("HR-04 duplicate codes reserve the Trial suffix within the field limit", () => {
+  assert.equal(duplicateGradeCode("QA-01"), "QA-01-1");
+  assert.equal(duplicateGradeCode("Q".repeat(100)), "Q".repeat(98) + "-1");
+  assert.equal(duplicateGradeCode("Q".repeat(97) + "🟧Q"), "Q".repeat(97) + "-1");
+});
+
+test("HR-04 Trial coefficient to fixed conversion uses the displayed monthly pay instead of the base", () => {
+  const source = gradeScale({ kind: "coefficient", baseAmount: 2000000, levels: [
+    { level: 1, coefficient: 1.5, amount: 3000000, months: 6 },
+    { level: 2, coefficient: 1.75, amount: 3500000, months: 0 }
+  ] });
+  const edited = editGradeRow(source, 1, "coefficient", "1.85");
+  const fixed = updateGradeScale(edited, { kind: "fixed" });
+  assert.equal(fixed.min, "2000000");
+  assert.deepEqual(fixed.rows.map(row => row.coefficient), [undefined, undefined]);
+  assert.deepEqual(validatedLevels(fixed), { levels: [
+    { level: 1, amount: 3000000, months: 6 },
+    { level: 2, amount: 3700000, months: 0 }
+  ] });
+  assert.equal(edited.rows[1].coefficient, "1.85");
 });

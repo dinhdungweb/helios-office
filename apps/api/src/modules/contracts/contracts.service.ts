@@ -158,12 +158,19 @@ export class ContractsService {
     };
   }
 
+  // Existing staff can also be in salary scope by employee id (e.g. direct
+  // reports). Keep the separate contract-management check in each caller.
+  private async canSetEmployeeSalary(user: AuthenticatedUser, employee: { id: string; departmentId: string }) {
+    if (!user.account || !employee.id || !employee.departmentId) return false;
+    return (await this.salary.access(user, employee.id)).canManage;
+  }
+
   async salaryGrades(user: AuthenticatedUser, employeeId: string) {
     const employee = await this.prisma.employee.findUnique({
       where: { id: employeeId }, select: { id: true, departmentId: true, positionId: true, profileData: true }
     });
     if (!employee) throw new NotFoundException("Không tìm thấy nhân sự.");
-    if (!user.account || !await this.canManage(user, employee) || !await this.salary.canManageDepartment(user, employee.departmentId)) {
+    if (!user.account || !await this.canManage(user, employee) || !await this.canSetEmployeeSalary(user, employee)) {
       throw new ForbiddenException("Cần quyền quản lý hợp đồng và lương của nhân sự này.");
     }
     const { positionId } = employee;
@@ -178,7 +185,7 @@ export class ContractsService {
     const employee = await this.prisma.employee.findUnique({ where: { id: dto.employeeId }, select: { id: true, departmentId: true } });
     if (!employee) throw new NotFoundException("Không tìm thấy nhân sự.");
     if (!(await this.canManage(user, employee))) throw new ForbiddenException("Cần quyền quản lý hợp đồng trong phạm vi.");
-    if (dto.salaryProfiles?.length && !(await this.salary.canManageDepartment(user, employee.departmentId))) throw new ForbiddenException("Cần quyền quản lý lương trong phạm vi để nhập lương.");
+    if (dto.salaryProfiles?.length && !await this.canSetEmployeeSalary(user, employee)) throw new ForbiddenException("Cần quyền quản lý lương trong phạm vi để nhập lương.");
     const created = await this.uniqueCode(() => this.prisma.$transaction(async (tx) => {
       await lockContractEmployees(tx, [employee.id]);
       return this.insert(tx, user.account?.employeeId ?? null, employee.id, dto, null, employee.departmentId);
@@ -234,7 +241,7 @@ export class ContractsService {
   // CT-05: the new contract starts on dto.startDate; this one ends the day before (superseded).
   async renew(user: AuthenticatedUser, id: string, dto: RenewContractDto) {
     const loaded = await this.load(user, id, "manage");
-    if (dto.salaryProfiles?.length && !(await this.salary.canManageDepartment(user, loaded.employee.departmentId))) throw new ForbiddenException("Cần quyền quản lý lương trong phạm vi để nhập lương.");
+    if (dto.salaryProfiles?.length && !await this.canSetEmployeeSalary(user, loaded.employee)) throw new ForbiddenException("Cần quyền quản lý lương trong phạm vi để nhập lương.");
     const closeOn = addDays(dto.startDate, -1);
     const { before, created } = await this.uniqueCode(() =>
       this.prisma.$transaction(async (tx) => {

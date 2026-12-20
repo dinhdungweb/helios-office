@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { PersonnelSettingsWorkspaceShell } from "./personnel-settings-workspace-shell";
+import { GradeIssue } from "./salary-grade-issue";
 import { GradeToolbar } from "./salary-grade-toolbar";
 import { StateBlock } from "@/components/ui/primitives";
 import type { GradeImportDetail, GradeImportSummary } from "@/lib/personnel-grades";
@@ -29,12 +30,11 @@ export function GradeIO({title, children, detail, error}: {
 }
 
 export function GradeHistory({items}: {items: GradeImportSummary[]}) {
-  if (!items.length) return <StateBlock tone="empty" title="Không tìm thấy kết quả nào"/>;
   return <div className={catalog.tableWrap} tabIndex={0} aria-label="Lịch sử import">
     <table className={css.history}>
       <thead><tr>{["Bắt đầu", "Cập nhật", "Thành công", "Trạng thái", "Tiến độ", "Thực hiện"].map(label =>
         <th key={label}>{label}</th>)}</tr></thead>
-      <tbody>{items.map(item => {
+      <tbody>{!items.length && <tr><td className={css.empty} colSpan={6}>Không tìm thấy kết quả nào</td></tr>}{items.map(item => {
         const href = "/admin/settings/salary-grades/importdetail?ID=" + encodeURIComponent(item.id);
         return <tr key={item.id} title={item.fileName}>
           <td><a href={href}>{when(item.createdAt)}</a></td>
@@ -51,19 +51,15 @@ export function GradeHistory({items}: {items: GradeImportSummary[]}) {
 
 export function GradeDetail({record}: {record: GradeImportDetail}) {
   const minutes = Math.floor((Date.parse(record.finishedAt) - Date.parse(record.createdAt)) / 60000);
-  const widths = [54,73,139,170,179,158,162,219,136,52,139,88,91,121,104,62];
   return <>
     <div className={css.count}>Hiển thị {record.total ? 1 : 0} - {record.total} / {record.total} bản ghi</div>
     <div className={css.scroll} role="region" aria-label="Kết quả import từng dòng" tabIndex={0}>
       <table className={css.results}>
-        <colgroup>{widths.map((width,i) => <col key={i} style={{width}}/>)}</colgroup>
         <thead><tr><th>STT</th><th>Kết quả</th>{gradeFields.map(([id,label]) => <th key={id}>{label}</th>)}</tr></thead>
         <tbody>{record.rows.map((row, index) => <tr key={row.row}>
           <td title={"Hàng Excel " + row.row}>{index + 1}</td>
           <td>{row.status === "success" ? <span className={css.success}>TẠO MỚI</span> :
-            <details className={css.issue}><summary>LỖI ({row.messages.length})</summary>
-              <div role="tooltip">{row.messages.map((message,i) => <div key={i}>{message}</div>)}</div>
-            </details>}</td>
+            <GradeIssue messages={row.messages}/>}</td>
           {gradeFields.map(([id], i) => <td key={id} title={row.values[i]}>{row.values[i] || "--"}</td>)}
         </tr>)}</tbody>
       </table>

@@ -13,6 +13,19 @@ export class GradePositionDto {
   @Matches(id) positionId!: string;
 }
 
+export class CreateGradePositionDto {
+  @IsOptional() @IsString() @MaxLength(100) code?: string;
+  @IsString() @Matches(/\S/u) @MaxLength(200) name!: string;
+  @IsOptional() @Matches(id) parentId?: string;
+  @IsOptional() @Matches(id) titleId?: string;
+  @IsOptional() @Matches(id) permissionGroupId?: string;
+  @ValidateIf((_, value) => value !== undefined)
+  @IsInt() @Min(0) @Max(amountLimit) salaryMin?: number;
+  @ValidateIf((_, value) => value !== undefined)
+  @IsInt() @Min(0) @Max(amountLimit) salaryMax?: number;
+  @IsOptional() @IsString() @MaxLength(1000) description?: string;
+}
+
 export class GradeLevelDto {
   @IsInt() @Min(1) @Max(999) level!: number;
   @IsInt() @Min(0) @Max(1200) months!: number;

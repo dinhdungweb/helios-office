@@ -26,3 +26,10 @@ export function gradeMappingError(rows: GradeMapping[]) {
   const missing = gradeFields.find(([id]) => mandatoryGradeFields.has(id) && !entries.has(id));
   return missing ? "Thiếu trường “" + missing[1] + "”." : "";
 }
+
+// Trial's picker offers exactly 80 columns. The server still accepts legacy mappings.
+export const gradeColumns = Array.from({ length: 80 }, (_, index) => {
+  const prefix = index < 26 ? "" : String.fromCharCode(64 + Math.floor(index / 26));
+  const value = prefix + String.fromCharCode(65 + index % 26);
+  return { value, label: value };
+});

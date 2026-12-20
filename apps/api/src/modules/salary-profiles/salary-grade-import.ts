@@ -21,13 +21,14 @@ function positionResolver(positions: GradePosition[]) {
   const ids = new Map<string, string | null>();
   for (const position of positions) {
     const normalized = positionLabelKey(position.name);
-    ids.set(normalized, ids.has(normalized) && ids.get(normalized) !== position.id ? null : position.id);
+    const ambiguous = ids.has(normalized) && ids.get(normalized) !== position.id;
+    ids.set(normalized, ambiguous || position.status === "archived" ? null : position.id);
   }
   return (text = "") => {
-    // Trial resolves the displayed position name only. A comma may be part of a
-    // name, so prefer a full match, or explicit line/semicolon separators.
-    const entries = text.includes("\n") ? text.split("\n") :
-      ids.has(positionLabelKey(text)) ? [text] : /[;|]/.test(text) ? text.split(/[;|]/) : text.split(",");
+    // Reserve a complete label even when inactive or ambiguous. Falling back
+    // to splitting it can attach an entirely different set of positions.
+    const entries = ids.has(positionLabelKey(text)) ? [text] :
+      /[\r\n]/.test(text) ? text.split(/[\r\n]+/) : /[;|]/.test(text) ? text.split(/[;|]/) : text.split(",");
     const names = entries.map(positionLabelKey).filter(Boolean);
     if (!names.length) invalid("Chưa chọn vị trí áp dụng.");
     return [...new Set(names.map(name => ids.get(name) ||
@@ -37,7 +38,7 @@ function positionResolver(positions: GradePosition[]) {
 
 function amount(value?: string) {
   if (!value) return undefined;
-  const raw = /^(\d{1,3})([., ])\d{3}(?:\2\d{3})*$/.test(value) ? value.replace(/[., ]/g, "") : value;
+  const raw = /^[1-9]\d{0,2}([., ])\d{3}(?:\1\d{3})*$/.test(value) ? value.replace(/[., ]/g, "") : value;
   if (!/^\d{1,12}$/.test(raw)) invalid("Mức lương phải là số nguyên không âm có tối đa 12 chữ số.");
   return Number(raw);
 }
@@ -70,6 +71,30 @@ function step(cells: Cells, index: number): GradeLevelDto {
   };
 }
 
+class InvalidGradeRow extends BadRequestException {
+  constructor(readonly row: number, message: string) {
+    super(message);
+  }
+}
+
+function atRow<T>(row: number, check: () => T) {
+  try {
+    return check();
+  } catch (error) {
+    if (!(error instanceof BadRequestException)) throw error;
+    throw new InvalidGradeRow(row, error.message);
+  }
+}
+
+function rejectGrade(issues: GradeIssue[], lines: number[], error: unknown) {
+  if (!(error instanceof BadRequestException)) throw error;
+  for (const row of lines) {
+    const message = error instanceof InvalidGradeRow && row !== error.row
+      ? "Không nhập ngạch do lỗi ở hàng Excel " + error.row + "." : error.message;
+    issues.push({ row, message, kind: "error" });
+  }
+}
+
 function combined(rows: GradeSheetRow[], lookup: ReturnType<typeof positionResolver>) {
   const first = rows[0].cells;
   const name = clean(first.name ?? "");
@@ -83,7 +108,7 @@ function combined(rows: GradeSheetRow[], lookup: ReturnType<typeof positionResol
   if (!rows.some(({ cells }) => cells.level || cells.amount || cells.min || cells.max || cells.coefficient)) {
     invalid(missingGradeLevel);
   }
-  const levels = rows.map(({ cells }, index) => {
+  const levels = rows.map(({ row, cells }, index) => atRow(row, () => {
     if (index && ((cells.name && clean(cells.name) !== name) ||
       (cells.description && cells.description !== first.description) ||
       (cells.positions && lookup(cells.positions).sort().join() !== positionIds.join()) ||
@@ -92,13 +117,20 @@ function combined(rows: GradeSheetRow[], lookup: ReturnType<typeof positionResol
       invalid("Các dòng cùng mã ngạch phải có cùng thông tin chung.");
     }
     return step(cells, index);
-  });
+  }));
   if (kind !== "coefficient" && baseAmount != null) invalid("Chỉ nhập đơn giá cho ngạch theo hệ số.");
   const dto = plainToInstance(CreateSalaryGradeDto, {
     code: clean(first.code!), name, description: first.description ?? null, positionIds, kind, editable,
     status: active ? "active" : "archived", baseAmount, levels
   });
-  if (validateSync(dto).length) invalid("Kiểm tra độ dài thông tin ngạch, số bậc, đơn giá và thời gian giữ bậc.");
+  const errors = validateSync(dto);
+  if (errors.length) {
+    const stepIndex = errors.find(error => error.property === "levels")?.children?.[0]?.property;
+    if (stepIndex !== undefined && rows[Number(stepIndex)]) {
+      throw new InvalidGradeRow(rows[Number(stepIndex)].row, "Kiểm tra số bậc, mức lương, hệ số và thời gian giữ bậc.");
+    }
+    invalid("Kiểm tra độ dài thông tin ngạch, số bậc, đơn giá và thời gian giữ bậc.");
+  }
   return dto;
 }
 
@@ -126,12 +158,11 @@ export function groupGradeRows(rows: GradeSheetRow[], positions: GradePosition[]
   for (const [codeKey, group] of groups) {
     const lines = group.map(item => item.row);
     try {
-      const issue = group.find(item => item.issue)?.issue;
-      if (issue) invalid(issue);
+      const invalidRow = group.find(item => item.issue);
+      if (invalidRow?.issue) throw new InvalidGradeRow(invalidRow.row, invalidRow.issue);
       candidates.push({ codeKey, lines, dto: combined(group, lookup) });
     } catch (error) {
-      if (!(error instanceof BadRequestException)) throw error;
-      for (const row of lines) issues.push({ row, message: error.message, kind: "error" });
+      rejectGrade(issues, lines, error);
     }
   }
   return { candidates, issues };
@@ -153,7 +184,14 @@ export function prepareGradeImport(
   for (const { codeKey, dto, lines } of candidates) {
     const { levels, positionIds, baseAmount, ...fields } = dto;
     try {
-      const encoded = encodeLevels(dto.kind, levels, pii, baseAmount);
+      // Reuse the salary rules for each individual step, retaining the source
+      // row for its diagnostic. Reserve each level only once within this grade.
+      const seen = new Set<number>();
+      const encoded = levels.flatMap((level, index) => atRow(lines[index], () => {
+        if (seen.has(level.level)) invalid("Số bậc trong cùng một ngạch không được trùng nhau.");
+        seen.add(level.level);
+        return encodeLevels(dto.kind, [level], pii, baseAmount);
+      }));
       relationCount += positionIds.length;
       if (relationCount > 100_000) throw new PayloadTooLargeException("Tách tệp import thành các nhóm vị trí nhỏ hơn.");
       groups.set(codeKey, {
@@ -163,8 +201,7 @@ export function prepareGradeImport(
         }, lines, positionIds, levels: encoded
       });
     } catch (error) {
-      if (!(error instanceof BadRequestException)) throw error;
-      for (const row of lines) issues.push({ row, message: error.message, kind: "error" });
+      rejectGrade(issues, lines, error);
     }
   }
   return { groups, issues };
