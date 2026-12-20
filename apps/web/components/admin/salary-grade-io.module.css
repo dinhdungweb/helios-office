@@ -141,6 +141,8 @@
 /* CT-17/18. A narrow import uses the entire panel. Keep the wider grade sheet scrollable. */
 .panel[data-contract-catalog] { --color-border-subtle: #e5e7e9; }
 .panel[data-contract-catalog] .actions { gap: var(--space-5); }
+.panel[data-contract-catalog] .mapping summary { font-weight: 700; }
+.panel[data-contract-catalog] .pair > span b { position: relative; bottom: var(--space-3); }
 .panel[data-contract-catalog] .mapping > button { color: var(--color-accent-primary); }
 .panel[data-contract-catalog] .footer button:first-child { padding-inline: 15px; }
 .panel[data-contract-catalog] .detail { background: transparent; display: flex; flex-direction: column; }
@@ -154,11 +156,22 @@
 .panel[data-contract-catalog] .issue:not([data-skipped=true]) { color: #c12020; }
 .panel[data-contract-catalog] .results { min-width: 100%; }
 .panel[data-contract-catalog] .results:has(th:last-child:nth-child(4)) td { max-width: none; }
-.panel[data-contract-catalog] .results:has(th:last-child:nth-child(4)) { width: 100%; min-width: 600px; table-layout: fixed; }
-.panel[data-contract-catalog] .results:has(th:last-child:nth-child(4)) th:first-child { width: 59px; }
-.panel[data-contract-catalog="allowance"] .results:has(th:last-child:nth-child(4)) th:nth-child(2) { width: 98px; }
+.panel[data-contract-catalog] .results :is(th,td) { height: auto; padding-block: var(--space-5); }
+.panel[data-contract-catalog] :is(.history,.results) th {
+  height: auto;
+  padding-block: var(--space-5);
+  line-height: var(--content-secondary-line-height);
+}
+/* Reserve room for the result badges. On narrow screens the table scrolls
+   within the detail panel, keeping the two mapped fields legible. */
+.panel[data-contract-catalog] .results:has(th:last-child:nth-child(4)) { width: 100%; min-width: 900px; table-layout: fixed; }
+.panel[data-contract-catalog] .results:has(th:last-child:nth-child(4)) th:first-child { width: 6%; }
+.panel[data-contract-catalog="allowance"] .results:has(th:last-child:nth-child(4)) th:nth-child(2) { width: 10%; }
+.panel[data-contract-catalog="allowance"] .results:has(th:last-child:nth-child(4)):has(.success) th:nth-child(2) { width: 11%; }
 .panel[data-contract-catalog="allowance"] .results:has(th:last-child:nth-child(4)) th:nth-child(3) { width: 48%; }
-.panel[data-contract-catalog="salary"] .results:has(th:last-child:nth-child(4)) th:nth-child(2) { width: 89px; }
+.panel[data-contract-catalog="salary"] .results:has(th:last-child:nth-child(4)) { min-width: 976px; }
+.panel[data-contract-catalog="salary"] .results:has(th:last-child:nth-child(4)) th:nth-child(2) { width: 9%; }
+.panel[data-contract-catalog="salary"] .results:has(th:last-child:nth-child(4)):has(.success):has(.issue) th:nth-child(2) { width: 10%; }
 .panel[data-contract-catalog="salary"] .results:has(th:last-child:nth-child(4)) th:nth-child(3) { width: 42%; }
 .panel[data-contract-catalog] .results :is(td,th):first-child { width: 60px; }
 .panel[data-contract-catalog] .results :is(td,th):nth-child(2) { width: 92px; }

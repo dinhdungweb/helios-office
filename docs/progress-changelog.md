@@ -1,6 +1,6 @@
-## 20/12/2026 · CT-16 đến CT-18 · Nhập trùng và lịch sử
+## 20/12/2026 · CT-16 đến CT-18 · Nghiệm thu lại 9 màn hình và Excel
 
-Đối chiếu 9 màn hình trên Chrome, 4 lượt nhập, 11 dòng xuất và 2 lần thay đổi quyền sửa mã. Đã khôi phục cài đặt và tắt 11 dòng Trial. Migration giữ khóa tính lương riêng cho các dòng trùng. [Kết quả](test-reports/2026-12-20-ct16-18-duplicates.md).
+Chrome HELIOSOFFICIAL đã kiểm tra 9/9 trang production `9370622` và Trial, tải 2 cặp Excel. CSS tiếp theo căn lại bảng, nhãn và hộp nhập. Dùng cùng dữ liệu trên QA tách biệt và Trial 4009, 4010 để đo. [Biên bản](test-reports/2026-12-20-ct16-18-duplicates.md).
 
 ## 20/12/2026 · CT-16 đến CT-18 · Hậu kiểm 9 trang
 

@@ -23,6 +23,7 @@
   text-overflow: ellipsis;
 }
 .table th {
+  height: 44.5px;
   font-size: var(--font-size-sm);
   line-height: var(--content-secondary-line-height);
   color: var(--color-text-secondary);
@@ -90,7 +91,14 @@
   line-height: var(--content-secondary-line-height);
   color: var(--color-text-secondary);
 }
-.field em { font-style: normal; color: var(--color-danger); }
+.field em {
+  position: relative;
+  bottom: var(--space-3);
+  font-size: .833em;
+  font-style: normal;
+  color: var(--color-danger);
+}
+.field input::placeholder { color: var(--color-text-secondary); }
 .field :global(.form-select) { min-width: 0; width: 100%; }
 .dialog .row :is(:global(.form-input),:global(.leave-control)) {
   min-width: 0;
@@ -116,6 +124,9 @@
 .choice :global(.form-select) { display: block; width: 100%; min-width: 0; }
 .choice > button { position: absolute; top: var(--space-5); right: var(--space-3); color: var(--color-text-secondary); }
 .choice:has(> button) :global(.leave-control) > svg { visibility: hidden; }
+.choice :global(.leave-control) > svg { color: var(--color-border-strong); width: 20px; height: 20px; }
+.dialog :global(.account-dialog-header) button svg { width: 24px; height: 24px; }
+.dialog .row .remove svg { width: 20px; height: 20px; }
 .dialog .row .remove { padding: 0; margin-top: 32px; color: var(--color-text-primary); }
 .dialog .body .add {
   display: grid;
