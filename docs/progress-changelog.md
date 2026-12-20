@@ -1,3 +1,7 @@
+## 20/12/2026 · CT-16 đến CT-18 · Đổi chiều rộng khi trang đang mở
+
+Đã đối chiếu Trial và production, sửa giới hạn cột sau khi thu phóng, thanh bên tablet, menu điện thoại và vùng ánh xạ. Giữ menu thu gọn dưới 701 px. Đã thử trên QA bằng dữ liệu tách biệt, kiểm tra hồi quy menu và biểu mẫu. [Biên bản](test-reports/2026-12-20-ct16-18-resize.md).
+
 ## 20/12/2026 · CT-16 đến CT-18 · Chín màn hình hợp đồng ở bốn kích thước
 
 Đối chiếu Chrome trên Trial, production và QA. Đã chỉnh Cập nhật ở Cài đặt chung, điều chỉnh độ rộng bảng theo khung và thanh nút Import trên điện thoại. Giữ số dòng thực và menu thu gọn. [Biên bản 36 cặp màn hình](test-reports/2026-12-20-ct16-18-responsive.md).

@@ -20,6 +20,9 @@ const generalItems = [
 const objectItems = [
   { key: "profile", label: "Hồ sơ nhân sự",children:[{key:"minimum-wage-regions",label:"Lương tối thiểu vùng",href:"/admin/settings/minimum-wage-regions"}] },
   { key: "contract", label: "Hợp đồng lao động", children: [
+    { key: "contract-general", label: "Cài đặt chung", href: "/admin/settings/contract-general" },
+    { key: "allowance-types", label: "Loại phụ cấp", href: "/admin/settings/allowance-types" },
+    { key: "salary-methods", label: "Hình thức lương", href: "/admin/settings/salary-methods" },
     { key: "contract-templates", label: "Mẫu hợp đồng", href: "/apps/personnel-contract-contract/templates" },
     { key: "salary-grades", label: "Ngạch bậc lương", href: "/admin/settings/salary-grades" }
   ] },
@@ -34,6 +37,7 @@ export function PersonnelSettingsMobileNavigation({ activeItem, backHref }: { ac
   useEffect(() => {
     if (!isOpen) return;
 
+    const trigger = triggerButtonRef.current;
     const previousOverflow = document.body.style.overflow;
     const previousRootOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = "hidden";
@@ -44,7 +48,7 @@ export function PersonnelSettingsMobileNavigation({ activeItem, backHref }: { ac
       if (event.key === "Escape") setIsOpen(false);
     };
     const closeOnDesktop = () => {
-      if (window.innerWidth > 900) setIsOpen(false);
+      if (!trigger?.getClientRects().length) setIsOpen(false);
     };
 
     window.addEventListener("keydown", closeOnEscape);
@@ -55,7 +59,7 @@ export function PersonnelSettingsMobileNavigation({ activeItem, backHref }: { ac
       document.documentElement.style.overflow = previousRootOverflow;
       window.removeEventListener("keydown", closeOnEscape);
       window.removeEventListener("resize", closeOnDesktop);
-      triggerButtonRef.current?.focus();
+      trigger?.focus();
     };
   }, [isOpen]);
 

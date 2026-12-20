@@ -1,4 +1,5 @@
 .workspace {
+  composes: contract from "./contract-settings.module.css";
   --color-border-subtle: #e3e6e7;
   --color-border-strong: #c8cdcf;
   --color-accent-primary: #fb6900;
@@ -186,11 +187,9 @@
 .tableWrap th:first-child { width: 100px; }
 .workspace :is(button,input,.tableWrap):focus-visible { outline: 2px solid var(--color-info); outline-offset: 2px; }
 
-@media (max-width: 900px) {
+@media (max-width: 700px) {
   .workspace { margin-bottom: calc(-1 * var(--space-7)); }
   .panel { height: max(300px, calc(100dvh - 116px)); }
-}
-@media (max-width: 700px) {
   .code .row:has(input:not([type="checkbox"])) { grid-template-columns: minmax(0, 1fr); }
   .row :global(.form-input) { grid-column: 1 / -1; }
   .disclosure { padding-top: var(--space-7); }

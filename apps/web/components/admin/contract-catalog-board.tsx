@@ -12,6 +12,7 @@ import { catalogSelection, type ContractCatalogItem, type ContractCatalogKind } 
 import { Check, Copy, DotsThree, PencilSimple, PlusCircle, Trash, X } from "@/lib/icons";
 import { ContractCatalogDialog, type CatalogEditor } from "./contract-catalog-dialog";
 import { CatalogTransfer } from "./contract-catalog-transfer";
+import { ContractColumns } from "./contract-columns";
 import catalog from "./minimum-wage-regions.module.css";
 import grade from "./salary-grade-settings-board.module.css";
 import toolbar from "./salary-grade-io.module.css";
@@ -99,6 +100,7 @@ export function ContractCatalogBoard({ kind, items, query = "", error }: Props) 
         </p>}
         <div tabIndex={0} className={css.tableWrap} aria-label={"Danh sách " + title.toLocaleLowerCase("vi")}>
           <table className={css.table} data-kind={kind}>
+            <ContractColumns kind={kind}/>
             <thead><tr>
               <th scope="col">
                 <FormCheckbox label={<span className="sr-only">Chọn tất cả</span>} checked={all}

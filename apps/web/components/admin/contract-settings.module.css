@@ -1,0 +1,23 @@
+/* Keep the contract sidebar on tablets. Below 701px use the drawer so the
+   form, tabs and actions are still reachable on a phone. */
+.contract { min-width: 0; }
+@media (min-width: 701px) and (max-width: 900px) {
+  :global(.personnel-settings-shell):has(:global(.personnel-settings-main) > .contract) {
+    grid-template-columns: 230px minmax(0, 1fr);
+  }
+  :global(.personnel-settings-shell):has(.contract) :global(.personnel-settings-sidebar) {
+    display: grid;
+    width: 230px;
+    grid-template-rows: 60px minmax(0, 1fr);
+  }
+  :global(.personnel-settings-shell):has(.contract) :global(.personnel-settings-back) { min-height: 60px; }
+  :global(.personnel-settings-workspace):has(.contract) { grid-column: 2; }
+  :global(.personnel-settings-workspace):has(.contract) :global(.personnel-settings-mobile-menu) { display: none; }
+  :global(.personnel-settings-workspace):has(.contract) :global(.personnel-settings-topbar) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-inline: var(--space-8);
+  }
+  :global(.personnel-settings-workspace):has(.contract) :global(.personnel-settings-top-actions) :global(.icon-button),
+  :global(.personnel-settings-workspace):has(.contract) :global(.personnel-settings-brand) { display: grid; }
+  :global(.personnel-settings-main):has(> .contract) { padding: var(--space-8); }
+}
