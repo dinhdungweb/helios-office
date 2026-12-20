@@ -128,17 +128,29 @@
 .footer span[role="alert"] { color: var(--color-danger); }
 
 .dictionary:global(.account-dialog) {
-  width: min(495px, calc(100vw - 32px));
-  max-height: calc(100dvh - 32px);
-  border-radius: var(--radius-sm);
+  --keyword-header: #ddd;
+  width: min(501px, calc(100vw - 32px));
+  max-height: 98dvh;
+  border: 0;
+  border-radius: var(--radius-md);
 }
 .dictionary::backdrop { background: rgb(0 0 0 / 20%); }
-.dictionary :global(.account-dialog-header) { min-height: 49px; padding: 8px 12px 8px 16px; }
+.dictionary :global(.account-dialog-header) { height: 49px; padding: 8px 12px 8px 16px; }
 .dictionary :global(.account-dialog-header h2) { font-size: var(--font-size-md); font-weight: 500; }
 .dictionary :global(.icon-button) { color: var(--color-accent-primary); }
-.tableWrap { max-height: calc(100dvh - 83px); padding: 16px; overflow: auto; }
+.dictionary :global(.icon-button) svg { width: 24px; height: 24px; }
+.tableWrap {
+  max-height: calc(98dvh - 49px);
+  padding: calc(var(--space-7) + var(--space-6));
+  overflow: auto;
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+.tableWrap::-webkit-scrollbar { width: var(--space-4); }
+.tableWrap::-webkit-scrollbar-thumb { border: 0; }
 .tableWrap table {
-  width: min(450px, 100%);
+  /* Collapsed outer borders consume one pixel beyond the 100/350 columns. */
+  width: min(451px, 100%);
   margin: auto;
   border-collapse: collapse;
   table-layout: fixed;
@@ -147,11 +159,11 @@
 }
 .tableWrap :is(td,th) {
   padding: var(--space-6);
-  border: 1px solid var(--color-text-tertiary);
+  border: 1px solid currentColor;
   text-align: left;
   overflow-wrap: anywhere;
 }
-.tableWrap th { background: var(--color-surface-raised); font-weight: 500; }
+.tableWrap th { background: var(--keyword-header); font-weight: 700; }
 .tableWrap th:first-child { width: 100px; }
 .workspace :is(button,input,.tableWrap):focus-visible { outline: 2px solid var(--color-info); outline-offset: 2px; }
 

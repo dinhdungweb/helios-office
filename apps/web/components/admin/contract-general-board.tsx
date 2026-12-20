@@ -15,9 +15,13 @@ const keywords = [
   ["user_department_code", "Mã phòng ban của người tạo hợp đồng"],
   ["user_branch_code", "Mã chi nhánh của người tạo hợp đồng"],
   ["user_company_code", "Mã công ty của người tạo hợp đồng"],
-  ["date", <>Ngày hiện tại. Ví dụ, {'{date,"d/m/Y"}'} hiển thị 25/10/2024.<br/>
-    d là ngày có 2 chữ số<br/>m là tháng có 2 chữ số<br/>y là năm có 2 chữ số<br/>Y là năm có 4 chữ số</>],
-  ["date_start", 'Ngày bắt đầu hiệu lực hợp đồng. Ví dụ {date_start,"d/m/Y"}'],
+  ["date", <>Lấy ra giá trị thời gian hiện tại, format theo nhu cầu. Ví dụ : <b>{'{date,"d/m/Y"}'}</b> sẽ hiển thị là <b>25/10/2024</b>.<br/>
+    Các ký tự dùng để format bao gồm:<br/>
+    <b>d</b>: ngày định với dạng 2 chữ số<br/>
+    <b>m</b>: tháng định với dạng 2 chữ số<br/>
+    <b>y</b>: năm định dạng 2 chữ số<br/>
+    <b>Y</b>: năm định dạng 4 chữ số</>],
+  ["date_start", "Ngày bắt đầu hiệu lực"],
   ["department_code", "Mã phòng ban của nhân sự"],
   ["person_code", "Mã nhân sự"],
   ["attendance_code", "Mã chấm công của nhân sự"],

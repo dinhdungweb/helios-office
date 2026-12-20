@@ -1,3 +1,7 @@
+## 20/12/2026 · CT-16, CT-17 và CT-18 · Hướng dẫn ngày và độ rộng cột
+
+Đã đối chiếu Chrome HELIOSOFFICIAL trên Trial và QA tách biệt. Khớp hai dòng ngày, cột Từ khóa và Mô tả, 10 cột danh mục với 79/27 dòng và khi lọc còn một dòng. Đã kiểm tra số thành công thực tế 3/4 và 4/5. [Biên bản](test-reports/2026-12-20-ct16-18-dates.md).
+
 ## 20/12/2026 · CT-16 đến CT-18 · Nghiệm thu lại 9 màn hình và Excel
 
 Chrome HELIOSOFFICIAL đã kiểm tra 9/9 trang production `9370622` và Trial, tải 2 cặp Excel. CSS tiếp theo căn lại bảng, nhãn và hộp nhập. Dùng cùng dữ liệu trên QA tách biệt và Trial 4009, 4010 để đo. [Biên bản](test-reports/2026-12-20-ct16-18-duplicates.md).

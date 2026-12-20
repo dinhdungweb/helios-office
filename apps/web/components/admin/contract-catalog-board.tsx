@@ -97,7 +97,7 @@ export function ContractCatalogBoard({ kind, items, query = "", error }: Props) 
         {message && <p role="status" className="export-status">{message}
           <IconButton label="Đóng thông báo" onClick={() => setMessage("")}><X size={14}/></IconButton>
         </p>}
-        <div tabIndex={0} className={catalog.tableWrap} aria-label={"Danh sách " + title.toLocaleLowerCase("vi")}>
+        <div tabIndex={0} className={css.tableWrap} aria-label={"Danh sách " + title.toLocaleLowerCase("vi")}>
           <table className={css.table} data-kind={kind}>
             <thead><tr>
               <th scope="col">

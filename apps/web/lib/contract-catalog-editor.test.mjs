@@ -96,6 +96,11 @@ test("CT-17/18 import notice reports the actual inserted count and does not clai
   assert.match(catalogImportMessage({ imported: 0, failed: 1, skipped: 2 }), /^Không.*1 lỗi, 2 bỏ qua/);
 });
 
+test("CT-17/18 mixed imports exclude rejected and skipped rows from the success count", () => {
+  assert.equal(catalogImportMessage({ imported: 3, failed: 1, skipped: 0 }), "Đã import thành công 3 bản ghi (1 lỗi)");
+  assert.equal(catalogImportMessage({ imported: 4, failed: 1, skipped: 2 }), "Đã import thành công 4 bản ghi (1 lỗi, 2 bỏ qua)");
+});
+
 test("CT-18 rejects salary codes the catalog cannot save", () => {
   for (const code of ["_.", "Mã", "-1", "X".repeat(51)]) {
     const result = catalogInputs("salary", [{ ...catalogDraft(0, salary), code }]);
