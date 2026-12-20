@@ -134,12 +134,12 @@ export function ContractGeneralBoard({ initial }: { initial: ContractGeneralSett
           <FormSwitch className={css.toggle} id={key} aria-label={title} aria-describedby={key + "-help"} label={null}
             checked={values[key]} disabled={saving} onChange={event => change({ [key]: event.target.checked })} />
         </div>)}
-        <footer className={css.footer}>
-          <Button type="submit" variant="primary" isLoading={saving}>Cập nhật</Button>
-          {notice && <span role="status">{notice}</span>}
-          {error && <span role="alert">{error}</span>}
-        </footer>
       </div>
+      <footer className={css.footer}>
+        <Button type="submit" variant="primary" isLoading={saving}>Cập nhật</Button>
+        {notice && <span role="status">{notice}</span>}
+        {error && <span role="alert">{error}</span>}
+      </footer>
     </form>
     <ModalDialog ref={dictionary} className={css.dictionary} title="Từ khóa mã tự động" onCloseRequest={() => dictionary.current?.close()}>
       <div className={css.tableWrap} tabIndex={0} aria-label="Danh sách từ khóa">

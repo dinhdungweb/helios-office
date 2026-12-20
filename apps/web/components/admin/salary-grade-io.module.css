@@ -143,11 +143,18 @@
 .panel[data-contract-catalog] .actions { gap: var(--space-5); }
 .panel[data-contract-catalog] .mapping summary { font-weight: 700; }
 .panel[data-contract-catalog] .pair > span b { position: relative; bottom: var(--space-3); }
-.panel[data-contract-catalog] .mapping > button { color: var(--color-accent-primary); }
+.panel[data-contract-catalog] .mapping > button svg { width: 24px; height: 24px; }
+.panel[data-contract-catalog] .mapping > button {
+  color: var(--color-accent-primary);
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+}
 .panel[data-contract-catalog] .footer button:first-child { padding-inline: 15px; }
 .panel[data-contract-catalog] .detail { background: transparent; display: flex; flex-direction: column; }
 .panel[data-contract-catalog] .count { background: var(--color-surface-muted); height: 46px; }
-.panel[data-contract-catalog] .scroll { margin: 16px 0 0 16px; background: var(--color-surface-muted); }
+.panel[data-contract-catalog] .scroll { container-type: inline-size; margin: 16px 0 0 16px; background: var(--color-surface-muted); }
 .panel[data-contract-catalog] .stats { margin-left: 16px; background: var(--color-surface-muted); flex: 1; }
 .catalogSummary { display: flex; align-items: center; flex-wrap: wrap; min-height: 21px; row-gap: var(--space-3); }
 .catalogSummary span { border-left-color: currentColor; }
@@ -162,23 +169,46 @@
   padding-block: var(--space-5);
   line-height: var(--content-secondary-line-height);
 }
-/* Reserve room for the result badges. On narrow screens the table scrolls
-   within the detail panel, keeping the two mapped fields legible. */
-.panel[data-contract-catalog] .results:has(th:last-child:nth-child(4)) { width: 100%; min-width: 900px; table-layout: fixed; }
-.panel[data-contract-catalog] .results:has(th:last-child:nth-child(4)) th:first-child { width: 6%; }
-.panel[data-contract-catalog="allowance"] .results:has(th:last-child:nth-child(4)) th:nth-child(2) { width: 10%; }
-.panel[data-contract-catalog="allowance"] .results:has(th:last-child:nth-child(4)):has(.success) th:nth-child(2) { width: 11%; }
-.panel[data-contract-catalog="allowance"] .results:has(th:last-child:nth-child(4)) th:nth-child(3) { width: 48%; }
-.panel[data-contract-catalog="salary"] .results:has(th:last-child:nth-child(4)) { min-width: 976px; }
-.panel[data-contract-catalog="salary"] .results:has(th:last-child:nth-child(4)) th:nth-child(2) { width: 9%; }
-.panel[data-contract-catalog="salary"] .results:has(th:last-child:nth-child(4)):has(.success):has(.issue) th:nth-child(2) { width: 10%; }
-.panel[data-contract-catalog="salary"] .results:has(th:last-child:nth-child(4)) th:nth-child(3) { width: 42%; }
+/* Two mapped fields share the space left by the index and result badge.
+   Wider mappings keep their natural widths and scroll inside the panel. */
+.panel[data-contract-catalog] .results:has(th:last-child:nth-child(4)) {
+  --index-width: max(54px, 6cqw);
+  --result-width: max(88px, 10cqw);
+  --table-min: 400px;
+  --mapped-width: calc(max(100cqw, var(--table-min)) - var(--index-width) - var(--result-width));
+  width: 100%;
+  min-width: var(--table-min);
+  table-layout: fixed;
+}
+.panel[data-contract-catalog="salary"] .results:has(th:last-child:nth-child(4)) {
+  --result-width: max(88px, 9cqw);
+  --table-min: 409px;
+}
+.panel[data-contract-catalog] .results:has(th:last-child:nth-child(4)) th:first-child { width: var(--index-width); }
+.panel[data-contract-catalog] .results:has(th:last-child:nth-child(4)) th:nth-child(2) { width: var(--result-width); }
+.panel[data-contract-catalog="allowance"] .results:has(th:last-child:nth-child(4)) th:nth-child(3) {
+  width: max(48cqw, min(400px, calc(var(--mapped-width) * .646)));
+}
+.panel[data-contract-catalog="salary"] .results:has(th:last-child:nth-child(4)) th:nth-child(3) {
+  width: calc(var(--mapped-width) * .49412);
+}
 .panel[data-contract-catalog] .results :is(td,th):first-child { width: 60px; }
 .panel[data-contract-catalog] .results :is(td,th):nth-child(2) { width: 92px; }
-.panel[data-contract-catalog] .history th:nth-child(-n+2) { width: 22.5%; }
-.panel[data-contract-catalog] .history th:nth-child(3) { width: 15.6%; }
-.panel[data-contract-catalog] .history th:nth-child(4) { width: 13.9%; }
+.panel[data-contract-catalog] .history { min-width: 610px; }
+.panel[data-contract-catalog] .history th:nth-child(-n+2) { width: 22.48%; }
+.panel[data-contract-catalog] .history th:nth-child(3) { width: 15.61%; }
+.panel[data-contract-catalog] .history th:nth-child(4) { width: 13.94%; }
 .panel[data-contract-catalog] .history th:nth-child(5) { width: 11.7%; }
+@container (max-width: 560px) {
+  .panel[data-contract-catalog] .results :is(th,td):nth-child(n+3) { padding-inline: var(--space-5); }
+}
+@media (max-width: 900px) {
+  .panel[data-contract-catalog] .history :is(th,a) { padding-inline: var(--space-5); }
+  .panel[data-contract-catalog] .catalogSummary { gap: var(--space-3); }
+  .panel[data-contract-catalog] .content:has(> .form) { display: flex; flex-direction: column; }
+  .panel[data-contract-catalog] .content > .form { display: flex; flex-direction: column; flex: 1; }
+  .panel[data-contract-catalog] .footer { margin-top: auto; bottom: 0; box-shadow: none; }
+}
 @media(max-width:700px) {
   .dropdown[data-catalog="salary"] nav { right: 0; }
   .dropdown[data-catalog="allowance"] nav { right: 0; left: auto; max-width: min(240px, calc(100vw - 140px)); }

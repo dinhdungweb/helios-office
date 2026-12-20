@@ -1,3 +1,7 @@
+## 20/12/2026 · CT-16 đến CT-18 · Chín màn hình hợp đồng ở bốn kích thước
+
+Đối chiếu Chrome trên Trial, production và QA. Đã chỉnh Cập nhật ở Cài đặt chung, điều chỉnh độ rộng bảng theo khung và thanh nút Import trên điện thoại. Giữ số dòng thực và menu thu gọn. [Biên bản 36 cặp màn hình](test-reports/2026-12-20-ct16-18-responsive.md).
+
 ## 20/12/2026 · CT-16, CT-17 và CT-18 · Đối chiếu khi đã đăng nhập
 
 Đã đo trên production và Trial. Hai dòng hướng dẫn và 10 độ rộng cột khớp. Đã điều chỉnh hộp thoại theo thanh cuộn, lề phải Số tiền và màu ô trống. Đã thử trên QA với 79 và 27 dòng, sau đó lọc còn một dòng. Giữ nguyên số dòng nhập thành công thực tế. [Biên bản](test-reports/2026-12-20-ct16-18-live.md).

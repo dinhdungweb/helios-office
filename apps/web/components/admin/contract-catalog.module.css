@@ -6,6 +6,7 @@
 }
 /* Keep column boundaries stable when a search removes the vertical scrollbar. */
 .tableWrap {
+  container-type: inline-size;
   overflow: auto;
   max-height: max(200px, calc(100dvh - 143px));
   scrollbar-gutter: stable;
@@ -18,7 +19,7 @@
   --color-border-strong: #b1b8bd;
   --color-info: #fb6900;
   width: min(100%, calc(1000px - var(--space-4)));
-  min-width: 959px;
+  min-width: 724px;
   border-collapse: collapse;
   table-layout: fixed;
   text-align: left;
@@ -50,10 +51,20 @@
 .table[data-kind="allowance"] th:nth-child(3) { width: 12%; }
 .table[data-kind="allowance"] th:nth-child(4) { width: 22%; }
 /* Trial keeps the three text columns at their measured minimums. */
-.table[data-kind="salary"] { min-width: 994px; }
-.table[data-kind="salary"] th:nth-child(2) { width: 226.71px; }
-.table[data-kind="salary"] th:nth-child(3) { width: 360.72px; }
-.table[data-kind="salary"] th:nth-child(4) { width: 131.47px; }
+/* Keep the checkbox fixed and share only the remaining space. */
+.table[data-kind="salary"] {
+  min-width: 602px;
+  --data-width: calc(clamp(602px, 100cqw, 994px) - 50px);
+}
+.table[data-kind="salary"] th:nth-child(2) { width: calc(var(--data-width) * .24016); }
+.table[data-kind="salary"] th:nth-child(3) { width: calc(var(--data-width) * .38212); }
+.table[data-kind="salary"] th:nth-child(4) { width: calc(var(--data-width) * .13927); }
+@container (max-width: 958px) {
+  .table[data-kind="allowance"] { --data-width: calc(max(724px, 100cqw) - 50px); }
+  .table[data-kind="allowance"] th:nth-child(2) { width: min(400px, calc(var(--data-width) * .4612)); }
+  .table[data-kind="allowance"] th:nth-child(3) { width: calc(var(--data-width) * .123); }
+  .table[data-kind="allowance"] th:nth-child(4) { width: calc(var(--data-width) * .221); }
+}
 .table[data-kind="salary"] :is(th,td):nth-child(4) { text-align: right; }
 .table td[data-empty="true"] { color: var(--color-text-secondary); }
 .table tbody tr:is(:hover,:focus-within) { background: var(--color-surface-strong); }
