@@ -1,25 +1,36 @@
 "use client";
 
+import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type FormEvent } from "react";
 import { GradeMappingInput } from "./salary-grade-mapping-input";
 import { Button, FormInput, IconButton, ModalDialog } from "@/components/ui/primitives";
 import { CaretDown, FileText, PlusCircle, UploadSimple, X } from "@/lib/icons";
 import { importGrades } from "@/lib/personnel-grade-actions";
-import { gradeColumns, gradeFields, gradeMappingError, initialGradeMapping, mandatoryGradeFields, type GradeMapping } from "@/lib/salary-grade-mapping";
+import { catalogImportMessage } from "@/lib/contract-catalog-import";
+import type { importCatalog } from "@/lib/contract-catalog-transfer-actions";
+import { gradeColumns, gradeFields, gradeMappingError, initialGradeMapping, mandatoryGradeFields, type GradeMapping, type ImportFields } from "@/lib/salary-grade-mapping";
 import { gradeBase } from "./salary-grade-toolbar";
 import css from "./salary-grade-io.module.css";
 
-const fieldChoices = gradeFields.map(([value, label]) => ({ value, label, required: mandatoryGradeFields.has(value) }));
-export function GradeImportForm() {
+type ImportConfig = {
+  base: string; fields: ImportFields; required: ReadonlySet<string>; action: (body: FormData) => ReturnType<typeof importCatalog>;
+};
+export function GradeImportForm({ catalog }: { catalog?: ImportConfig }) {
   const router = useRouter();
-  const [rows, setRows] = useState(initialGradeMapping);
+  const { fields, required, base, action } = catalog ?? {
+    fields: gradeFields, required: mandatoryGradeFields, base: gradeBase, action: importGrades
+  };
+  const fieldChoices = fields.map(([value, label]) => ({ value, label, required: required.has(value) }));
+  const [rows, setRows] = useState<GradeMapping[]>(() =>
+    catalog ? [{ key: 0, field: "", column: "" }] : initialGradeMapping());
   const next = useRef(rows.length);
   const mapping = useRef<HTMLDetailsElement>(null);
   const [checkRows, setCheckRows] = useState(false);
   const [file, setFile] = useState<File>();
   const upload = useRef<HTMLInputElement>(null);
   const alert = useRef<HTMLDialogElement>(null);
+  const detail = useRef<Route | null>(null);
   const [message, setMessage] = useState("");
   const [busy, start] = useTransition();
 
@@ -44,7 +55,7 @@ export function GradeImportForm() {
     }
     if (!file) return warn("Chưa đính kèm file import");
     if (!/\.xlsx$/i.test(file.name) || !file.size || file.size > 5242880) return warn("Hãy chọn tệp .xlsx có dữ liệu và dung lượng tối đa 5 MB.");
-    const error = gradeMappingError(rows);
+    const error = gradeMappingError(rows, fields, required);
     if (error) return warn(error);
     const body = new FormData(event.currentTarget);
     if (!body.get("startRow")) body.set("startRow", "2");
@@ -53,9 +64,15 @@ export function GradeImportForm() {
     body.set("file", file);
     start(async () => {
       try {
-        const result = await importGrades(body);
-        if (result.ok) router.push(`/admin/settings/salary-grades/importdetail?ID=${encodeURIComponent(result.data)}`);
-        else warn(result.error);
+        const result = await action(body);
+        if (!result.ok) return warn(result.error);
+        const summary = result.data;
+        const next = (base + "/importdetail?ID=" + encodeURIComponent(typeof summary === "string" ? summary : summary.id)) as Route;
+        if (typeof summary === "string") router.push(next);
+        else {
+          detail.current = next;
+          warn(catalogImportMessage(summary));
+        }
       } catch {
         warn("Chưa xác nhận được kết quả. Vui lòng xem lịch sử import trước khi thử lại.");
       }
@@ -63,7 +80,8 @@ export function GradeImportForm() {
   }
 
   return <form className={css.form} onSubmit={submit} aria-busy={busy}>
-    <p>Mỗi dòng trong file là một bậc. Các cột thông tin ngạch lặp lại ở mọi dòng của cùng một ngạch. Xuất ra một file mẫu trước rồi sửa trên đó là nhanh nhất. Mã ngạch đã tồn tại sẽ được bỏ qua.</p>
+    {catalog ? <p><strong>Chú ý:</strong> Chọn các trường dữ liệu tương ứng từ file excel bạn có để thực hiện import hàng loạt</p>
+      : <p>Mỗi dòng trong file là một bậc. Các cột thông tin ngạch lặp lại ở mọi dòng của cùng một ngạch. Xuất ra một file mẫu trước rồi sửa trên đó là nhanh nhất. Mã ngạch đã tồn tại sẽ được bỏ qua.</p>}
     <input type="file" hidden ref={upload} accept=".xlsx" onChange={event => {
       const item = event.target.files?.[0];
       if (item) setFile(item);
@@ -105,9 +123,13 @@ export function GradeImportForm() {
     </details>
     <footer className={css.footer}>
       <Button type="submit" variant="primary" isLoading={busy}>Cập nhật</Button>
-      <Button onClick={() => router.push(gradeBase)} disabled={busy}>Hủy bỏ</Button>
+      <Button onClick={() => router.push(base as Route)} disabled={busy}>Hủy bỏ</Button>
     </footer>
-    <ModalDialog title="Thông báo" ref={alert} className={css.alert} onCloseRequest={() => alert.current?.close()}>
+    <ModalDialog title="Thông báo" ref={alert} className={css.alert} onCloseRequest={() => alert.current?.close()}
+      onClose={() => {
+        if (detail.current) router.push(detail.current);
+        detail.current = null;
+      }}>
       <p>{message}</p>
     </ModalDialog>
   </form>;

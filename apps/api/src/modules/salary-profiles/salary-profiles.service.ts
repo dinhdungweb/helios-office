@@ -5,6 +5,7 @@ import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import { PiiCipherService, type PiiField } from "../../common/pii/pii-cipher.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { companyDay } from "../approvals/engine/company-day";
+import { readContractSettings } from "../contracts/contract-settings";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import type { CreateSalaryComponentDto, CreateSalaryProfileDto, UpdateSalaryComponentDto } from "./salary-profiles.dto";
 import { gradeSnapshot } from "./salary-grade-rules";
@@ -141,6 +142,31 @@ export class SalaryProfilesService {
     const current = rowAt(history, today);
     if (!access.isSelf) await this.writeAudit(user, "salary.view", "Employee", employeeId, null, null);
     return { permissions: access, today, current, history };
+  }
+
+  // CT-16. Called only after ContractsService has authorized this contract.
+  // A party may see this document without access to the employee's entire
+  // salary history. Null means no access, an empty array means no periods.
+  async contractPartyPeriods(user: AuthenticatedUser, contract: {
+    id: string; employeeId: string; createdById: string | null;
+    appendices: { id: string; salaryProfileId: string | null }[];
+  }) {
+    const actor = user.account?.employeeId;
+    if (!actor || (actor !== contract.createdById && actor !== contract.employeeId)) return null;
+    if (!(await readContractSettings(this.prisma)).allowSalaryView) return null;
+    const rows = await this.prisma.salaryProfile.findMany({
+      where: {
+        employeeId: contract.employeeId,
+        OR: [
+          { sourceType: "contract", sourceId: contract.id },
+          ...contract.appendices.flatMap(item => item.salaryProfileId
+            ? [{ sourceType: "appendix", sourceId: item.id, id: item.salaryProfileId }] : [])
+        ]
+      },
+      include: profileInclude, orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }]
+    });
+    await this.writeAudit(user, "contract.salary.view", "Contract", contract.id, null, null);
+    return rows.map(row => this.present(row));
   }
 
   async create(user: AuthenticatedUser, employeeId: string, dto: CreateSalaryProfileDto) {

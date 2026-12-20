@@ -3,7 +3,7 @@
 import { useRef } from "react";
 import { FormDatePicker, FormSelect } from "@/components/ui/form-controls";
 import { Plus, X } from "@/lib/icons";
-import { SALARY_KIND_LABEL, formatMoney, parseMoney, type SalaryComponent, type SalaryComponentKind, type SalaryGroupInput } from "@/lib/salary-profiles";
+import { SALARY_KIND_LABEL, chooseSalaryComponent, formatMoney, parseMoney, type SalaryComponent, type SalaryComponentKind, type SalaryGroupInput } from "@/lib/salary-profiles";
 import type { PositionGrades } from "@/lib/personnel-grades";
 import { pastedGradeAmount } from "@/lib/salary-grade-generator";
 import { contractGradeAmount, contractGradeOptions, type ContractStep } from "@/lib/contract-salary-grades";
@@ -137,7 +137,7 @@ export function SalaryGroupEditor({
                     placeholder="Loại"
                     onValueChange={(value) => {
                       if (value !== line.kind) updateLine(group.key, line.key, {
-                        kind: value as SalaryComponentKind, componentId: "", ...(gradeCatalog && { grade: undefined, amount: "" })
+                        kind: value as SalaryComponentKind, componentId: "", grade: undefined, amount: ""
                       });
                     }}
                   />
@@ -163,7 +163,10 @@ export function SalaryGroupEditor({
                     menuLabel={line.kind === "salary" ? "Loại lương" : "Loại phụ cấp"}
                     options={optionsFor(line.kind)}
                     placeholder={line.kind === "salary" ? "Loại lương" : "Loại phụ cấp"}
-                    onValueChange={(value) => updateLine(group.key, line.key, { componentId: value })}
+                    onValueChange={value => {
+                      const choice = chooseSalaryComponent(line, value, active);
+                      updateLine(group.key, line.key, { ...choice, amount: formatTyping(choice.amount) });
+                    }}
                   />}
                 </div>
                 <input

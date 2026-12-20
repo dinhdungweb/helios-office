@@ -88,7 +88,7 @@ function GeneralInfo({ contract }: { contract: ContractDetail }) {
 // CT-09: what the contract says (snapshot when signed), then the salary rows it and its appendices
 // created. Hidden entirely from viewers without salary permission.
 function SalaryPanel({ contract }: { contract: ContractDetail }) {
-  if (!contract.permissions.canViewSalary || !contract.salary) return null;
+  if (!(contract.permissions.canViewContractSalary ?? contract.permissions.canViewSalary) || !contract.salary) return null;
   const rows = contract.salaryProfiles;
   return (
     <DetailPanel title="Lương và phụ cấp" id="contract-salary">

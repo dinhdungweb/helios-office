@@ -6,21 +6,17 @@ import css from "./salary-grade-navigation.module.css";
 
 type Destination = { key: string; href: string; label: string };
 
-const contractLinks: Destination[] = [
-  { key: "contract-types", href: "/admin/settings/contract-types", label: "Loại hợp đồng lao động" },
-  { key: "salary-grades", href: "/admin/settings/salary-grades", label: "Ngạch bậc lương" }
-];
-
-function Links({ items }: { items: readonly Destination[] }) {
+function Links({ items, activeItem }: { activeItem?: string; items: readonly Destination[] }) {
   return items.map(item => (
-    <a key={item.key} href={item.href} aria-current={item.key === "salary-grades" ? "page" : undefined}>{item.label}</a>
+    <a key={item.key} href={item.href} aria-current={item.key === activeItem ? "page" : undefined}>{item.label}</a>
   ));
 }
 
-function ObjectLinks({ label, items, active, open, onOpen }: {
+function ObjectLinks({ label, items, active, activeItem, open, onOpen }: {
   label: string;
   items: readonly Destination[];
   active?: boolean;
+  activeItem?: string;
   open: boolean;
   onOpen: (value: boolean) => void;
 }) {
@@ -63,7 +59,10 @@ function ObjectLinks({ label, items, active, open, onOpen }: {
     }}>
     <button type="button" ref={trigger} className={active ? css.active : undefined}
       aria-expanded={open} aria-controls={id}
-      onClick={() => onOpen(!open)}
+      onClick={event => {
+        if (active && event.detail > 0 && window.matchMedia("(hover: hover)").matches) window.location.assign(items[0].href);
+        else onOpen(!open);
+      }}
       onKeyDown={event => {
         if (event.key !== "ArrowRight" && event.key !== "ArrowDown") return;
         event.preventDefault();
@@ -73,12 +72,14 @@ function ObjectLinks({ label, items, active, open, onOpen }: {
       <span>{label}</span><CaretRight size={13} aria-hidden="true" />
     </button>
     <div ref={panel} id={id} hidden={!open} className={css.flyout}>
-      <Links items={items} />
+      <Links activeItem={activeItem} items={items} />
     </div>
   </div>;
 }
 
-export function SalaryGradeNavigation({ general, profile }: {
+export function SalaryGradeNavigation({ general, profile, contractLinks, activeItem }: {
+  contractLinks: readonly Destination[];
+  activeItem: string;
   general: readonly Destination[];
   profile: readonly Destination[];
 }) {
@@ -93,7 +94,7 @@ export function SalaryGradeNavigation({ general, profile }: {
         <summary><Package size={16} aria-hidden="true" /><span>Cài đặt đối tượng</span><CaretDown size={16} aria-hidden="true" /></summary>
         <div className={css.items}>
           <ObjectLinks label="Hồ sơ nhân sự" items={profile} open={menu === "profile"} onOpen={value => setMenu(value ? "profile" : null)} />
-          <ObjectLinks label="Hợp đồng lao động" items={contractLinks} active open={menu === "contract"} onOpen={value => setMenu(value ? "contract" : null)} />
+          <ObjectLinks label="Hợp đồng lao động" items={contractLinks} activeItem={activeItem} active open={menu === "contract"} onOpen={value => setMenu(value ? "contract" : null)} />
           <a href="/apps/personnel-decision">Quyết định</a>
         </div>
       </details>

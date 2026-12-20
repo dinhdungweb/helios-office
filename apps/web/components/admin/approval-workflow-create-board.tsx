@@ -31,6 +31,7 @@ const workflowObjectGroups: WorkflowPickerGroup[] = [{
   options: [
     { value: "personnel_profile", label: "Cập nhật thông tin" },
     { value: "profile_change", label: "Đề nghị cập nhật hồ sơ" },
+    { value: "labor_contract", label: "Hợp đồng lao động" },
     { value: "decision", label: "Quyết định" }
   ]
 }, {
@@ -2758,7 +2759,7 @@ export function ApprovalWorkflowCreateBoard({
             />
             {objectType === REQUEST_WORKFLOW_OBJECT ? (
               <WorkflowRequestTypePicker value={requestTypes} onChange={setRequestTypes} />
-            ) : objectType !== "personnel_profile" && objectType !== "payroll_cycle" && objectType !== "shift_assignment_plan" ? (
+            ) : objectType !== "personnel_profile" && objectType !== "payroll_cycle" && objectType !== "shift_assignment_plan" && objectType !== "labor_contract" ? (
               <ApprovalWorkflowPicker
                 groups={subObjectGroups ?? []}
                 id="approval-workflow-sub-object"

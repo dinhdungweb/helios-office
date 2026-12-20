@@ -1,3 +1,4 @@
+import { contractPayPeriods } from "../contracts/contract-salary-periods";
 import { lockedMealOrder, visibleMealRows } from "./meal-sort";
 import {readsShiftMore,shiftMoreInputs,shiftMoreRows} from "./attendance-template-shiftmore";
 import {workplaceInputs} from "./attendance-template-month-sources";
@@ -270,10 +271,13 @@ export class AttendanceTemplatePeriodService{
     if(salary){
       const pay=await client.salaryProfile.findMany({
         where:{employeeId:{in:ids},effectiveFrom:{lte:new Date(to)},OR:[{effectiveTo:null},{effectiveTo:{gte:new Date(from)}}]},
-        select:{id:true,employeeId:true,effectiveFrom:true,effectiveTo:true,insuranceSalary:true,
+        select:{id:true,employeeId:true,sourceType:true,sourceId:true,effectiveFrom:true,effectiveTo:true,insuranceSalary:true,
           lines:{select:{amount:true,component:{select:{id:true,kind:true,code:true,taxable:true}}},orderBy:{id:"asc"}}},orderBy:{id:"asc"}
       });
-      hash.update(JSON.stringify(pay));
+      // Keep pre-CT-16 fingerprints stable when the effective pay is unchanged.
+      const periods = await contractPayPeriods(client, pay, new Date(from));
+      hash.update(JSON.stringify(periods.map(({id,employeeId,effectiveFrom,effectiveTo,insuranceSalary,lines}) =>
+        ({id,employeeId,effectiveFrom,effectiveTo,insuranceSalary,lines}))));
     }
     if(sources.compensation){
       const policy=await client.adminSetting.findUnique({where:{key:"requests.overtime_compensation"},select:{payload:true}});

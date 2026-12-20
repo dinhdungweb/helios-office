@@ -11,3 +11,12 @@
 .stepApproved {color:var(--overtime-step-approved-text);background:var(--overtime-step-approved-background);}
 .step:focus-visible {outline:2px solid var(--color-primary);outline-offset:2px;}
 @media(max-width:620px){.general {grid-template-columns:minmax(0,1fr);}}
+.contract {grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-8);}
+@media(max-width:620px){.contract {grid-template-columns:minmax(0,1fr);}}
+.contract dd {overflow-wrap:anywhere;white-space:pre-line;}
+.proposedSalary {padding:var(--space-8);}
+.proposedSalary h3 {font:inherit;font-weight:var(--font-weight-strong);margin:0;}
+.proposedSalary dl {margin:var(--space-6) 0 0;}
+.proposedSalary dl div {display:flex;justify-content:space-between;gap:var(--space-7);padding:var(--space-6) 0;border-bottom:1px solid var(--color-border-subtle);}
+.proposedSalary dt {overflow-wrap:anywhere;color:var(--color-text-secondary);}
+.proposedSalary dd {margin:0;white-space:nowrap;font-variant-numeric:tabular-nums;}

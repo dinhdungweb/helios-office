@@ -12,18 +12,22 @@ export function initialGradeMapping(): GradeMapping[] {
   return gradeFields.map(([field], key) => ({ key, field, column: String.fromCharCode(65 + key) }));
 }
 
-export function gradeMappingError(rows: GradeMapping[]) {
+export type ImportFields = readonly (readonly [string, string])[];
+
+export function gradeMappingError(
+  rows: GradeMapping[], fields: ImportFields = gradeFields, required: ReadonlySet<string> = mandatoryGradeFields
+) {
   const entries = new Map<string, string>();
   const columns = new Set<string>();
   for (const {field, column} of rows) {
-    const label = gradeFields.find(([id]) => field === id)?.[1];
+    const label = fields.find(([id]) => field === id)?.[1];
     if (!label || !column) return "Vui lòng chọn đủ trường và cột.";
     if (entries.has(field)) return "Trường “" + label + "” đã được chọn hai lần.";
     if (columns.has(column)) return "Cột " + column + " đã được chọn hai lần.";
     entries.set(field, column);
     columns.add(column);
   }
-  const missing = gradeFields.find(([id]) => mandatoryGradeFields.has(id) && !entries.has(id));
+  const missing = fields.find(([id]) => required.has(id) && !entries.has(id));
   return missing ? "Thiếu trường “" + missing[1] + "”." : "";
 }
 

@@ -1,3 +1,4 @@
+import { contractPayPeriods } from "../contracts/contract-salary-periods";
 import { COMPANY_ATTENDANCE_TEMPLATE_ID, COMPANY_ATTENDANCE_TEMPLATE_NAME } from "./attendance-template-bootstrap";
 import { mealOrderBy, mealOrganizationScope, matchesMealFilter } from "./meal-sort";
 import { reportOvertimeFormula } from "./attendance-report-overtime";
@@ -582,18 +583,19 @@ export class AttendanceTemplateService {
     const priorFrom=limits?overtimeHistoryFrom(from,template):details.carry?addDays(from,-1):from;
     const gapsEnabled=details.outside&&Boolean(policy?.outsidePunchGaps);
     const detail=await loadDetails(this.prisma,ids,from,to<today?to:today,timezone,details,gapsEnabled);
-    const [historyRows,shiftRows,annualRows,splitContracts,salaryRows,jobTitles,priorOvertime]=await Promise.all([
+    const [historyRows,shiftRows,annualRows,splitContracts,payProfiles,jobTitles,priorOvertime]=await Promise.all([
       split.length&&ids.length?this.prisma.employeeWorkHistory.findMany({where:{employeeId:{in:ids},effectiveDate:{gt:new Date(from)}},orderBy:[{effectiveDate:"asc"},{createdAt:"asc"}],select:{employeeId:true,kind:true,effectiveDate:true,before:true,after:true}}):[],
       (file||hasOvertime||split.includes("shift_type")||standardRules.length===0||formulas.length>0||standardRules.some(rule=>rule.mode==="scheduled_shifts"||/\bTOTAL_SHIFT\b/i.test(rule.expression))||columns.includes("scheduledShiftCount")||display==="work_total"||columns.includes("overtimeUnits")||template.overtimeDailyLimit&&template.overtimeDailyLimit!=="default")&&ids.length?this.prisma.shift.findMany():[],
       template.overtimeAnnualLimit&&ids.length&&from<=today?this.prisma.attendanceDay.findMany({where:{employeeId:{in:ids},workDate:{gte:new Date(from.slice(0,4)+"-01-01"),lte:new Date(to<today?to:today)},overtimeMinutes:{gt:0}},select:{employeeId:true,workDate:true,overtimeMinutes:true}}):[],
       ids.length&&split.some(mode=>mode==="contract"||mode==="work_form")?this.prisma.contract.findMany({where:{employeeId:{in:ids},startDate:{lte:new Date(to)},status:{in:["active","superseded","terminated"]}},select:{id:true,type:true,contractTypeId:true,employeeId:true,startDate:true,endDate:true,terminatedAt:true,workMode:true,appendices:{select:{effectiveFrom:true,effectiveTo:true,changes:true}}}}):[],
-      ids.length&&(salaryNeeded||split.some(mode=>mode==="position_salary"||mode==="allowance"))?this.prisma.salaryProfile.findMany({where:{employeeId:{in:ids},effectiveFrom:{lte:new Date(to)},OR:[{effectiveTo:null},{effectiveTo:{gte:new Date(from)}}]},select:{employeeId:true,effectiveFrom:true,effectiveTo:true,insuranceSalary:salaryNeeded,lines:{select:{amount:true,component:{select:{id:true,kind:true,code:true,taxable:true}}}}},orderBy:[{effectiveFrom:"desc"},{createdAt:"desc"},{id:"desc"}]}):[],
+      ids.length&&(salaryNeeded||split.some(mode=>mode==="position_salary"||mode==="allowance"))?this.prisma.salaryProfile.findMany({where:{employeeId:{in:ids},effectiveFrom:{lte:new Date(to)},OR:[{effectiveTo:null},{effectiveTo:{gte:new Date(from)}}]},select:{employeeId:true,sourceType:true,sourceId:true,effectiveFrom:true,effectiveTo:true,insuranceSalary:salaryNeeded,lines:{select:{amount:true,component:{select:{id:true,kind:true,code:true,taxable:true}}}}},orderBy:[{effectiveFrom:"desc"},{createdAt:"desc"},{id:"desc"}]}):[],
       (file||split.includes("level")||formulas.length>0)?this.prisma.jobTitle.findMany({select:{id:true,levelId:true,level:{select:{name:true}}}}):[],
       priorFrom<from&&ids.length&&priorFrom<=today?this.prisma.attendanceDay.findMany({
         where:{employeeId:{in:ids},workDate:{gte:new Date(priorFrom),lt:new Date(from),lte:new Date(today)},overtimeMinutes:{gt:0}},
         select:{employeeId:true,workDate:true,shiftId:true,policySnapshot:true,overtimeMinutes:true,otNormalDayMinutes:true,otNormalNightMinutes:true,otRestDayMinutes:true,otRestNightMinutes:true,otHolidayDayMinutes:true,otHolidayNightMinutes:true}
       }):[]
     ]);
+    const salaryRows = await contractPayPeriods(this.prisma, payProfiles, new Date(from));
     const history=new Map<string,SplitChange[]>();
     for(const row of historyRows)history.set(row.employeeId,[...(history.get(row.employeeId)??[]),{date:row.effectiveDate.toISOString().slice(0,10),kind:row.kind,before:row.before as SplitChange["before"],after:row.after as SplitChange["after"]}]);
     const shifts=new Map(shiftRows.map(shift=>[shift.id,{...shift,workUnits:shift.sourceWorkUnits ?? shift.workUnits}]));

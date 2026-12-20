@@ -46,6 +46,8 @@ export function typeFact(request: RequestDetail): { label: string; value: string
       return { label: "Tổng tiền", value: formatMoney((payload as Partial<ProposalPayload>).totalAmount ?? 0) };
     case "profile_change":
       return { label: "Thông tin cần cập nhật", value: String(payload.label ?? "") };
+    case "labor_contract":
+      return { label: "Thao tác", value: payload.operation === "update" ? "Chỉnh sửa" : payload.operation === "renew" ? "Gia hạn" : "Tạo mới" };
     case "personnel_decision":
       return { label: "Quyết định", value: `${String(payload.kindLabel ?? "")} ${String(payload.number ?? "")} — hiệu lực ${formatDate(String(payload.effectiveDate ?? ""))}` };
     default:
@@ -199,6 +201,44 @@ function table(request: RequestDetail): Table | null {
 }
 
 export function RequestTypeDetailTable({ request }: { request: RequestDetail }) {
+  if (request.type === "labor_contract") {
+    const { operation, employeeName, employeeCode, contractType, code, startDate, endDate, contractId,
+      proposedTerms, proposedSalary, salaryHidden } = request.payload as {
+      operation?: string; employeeName?: string; employeeCode?: string; contractType?: string; code?: string;
+      startDate?: string; endDate?: string | null; contractId?: string;
+      proposedTerms?: { label: string; value: string }[];
+      proposedSalary?: { effectiveFrom: string; lines: { name: string; amount: number }[]; insuranceSalary?: number | null }[];
+      salaryHidden?: boolean;
+    };
+    const pendingCode = operation !== "update" && !contractId;
+    const pending = request.status === "pending";
+    return <>
+      <dl className={`request-general-grid ${styles.contract}`}>
+        <div className="request-field"><dt>Nhân sự</dt><dd>{[employeeCode, employeeName].filter(Boolean).join(" - ")}</dd></div>
+        <div className="request-field"><dt>{pendingCode ? "Mã HĐ dự kiến" : "Mã HĐ"}</dt><dd>{code || "—"}</dd></div>
+        <div className="request-field"><dt>Loại hợp đồng</dt><dd>{contractType || "—"}</dd></div>
+        <div className="request-field"><dt>Hiệu lực</dt><dd>{formatDate(startDate)} – {formatDate(endDate) || "Không xác định thời hạn"}</dd></div>
+        {pending && proposedTerms?.map(({ label, value }, index) =>
+          <div key={index} className="request-field"><dt>{label}</dt><dd>{value || "—"}</dd></div>
+        )}
+      </dl>
+      {pending && pendingCode && <p className="contract-form-hint">Mã hợp đồng được cấp chính thức khi duyệt.</p>}
+      {pending && (salaryHidden
+        ? <p className="contract-form-hint">Bạn không có quyền xem thông tin lương của hợp đồng này.</p>
+        : proposedSalary?.map(({ effectiveFrom, lines, insuranceSalary }, index) =>
+          <section className={styles.proposedSalary} key={index}>
+            <h3>Lương và phụ cấp từ ngày {formatDate(effectiveFrom)}</h3>
+            <dl>
+              {lines.map(({ name, amount }, i) =>
+                <div key={i}><dt>{name}</dt><dd>{formatMoney(amount)}</dd></div>
+              )}
+              {insuranceSalary != null && <div><dt>Lương đóng bảo hiểm</dt><dd>{formatMoney(insuranceSalary)}</dd></div>}
+            </dl>
+          </section>
+        ))}
+      {contractId && <Link className="secondary-button" href={`/apps/personnel-contract-contract/view?ID=${encodeURIComponent(contractId)}`}>Mở hợp đồng</Link>}
+    </>;
+  }
   if (request.type === "shift_assignment_plan") {
     const { shiftPlanId } = request.payload as { shiftPlanId?: string };
     return shiftPlanId ? <Link className="secondary-button" href={`/user/attendance/shift-schedule/plans/${encodeURIComponent(shiftPlanId)}`}>Mở phiếu phân ca</Link> : null;

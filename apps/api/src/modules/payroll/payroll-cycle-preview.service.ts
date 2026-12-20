@@ -1,3 +1,4 @@
+import { contractPayPeriods } from "../contracts/contract-salary-periods";
 import {payrollTemplateSource,payrollTemplateSourceDays,payrollTemplateSourceValues,payrollTemplateSourceSegments} from "./payroll-attendance-template-source";
 import { payrollAttendanceValues } from "./payroll-attendance-values";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
@@ -188,14 +189,15 @@ export class PayrollCyclePreviewService {
     if (!(await this.salaries.access(user, employeeId)).canView) {
       throw new ForbiddenException("Tài khoản cần quyền xem hồ sơ lương của nhân sự này để lấy mức lương tự động.");
     }
-    const rows = await tx.salaryProfile.findMany({
+    const profiles = await tx.salaryProfile.findMany({
       where: { employeeId, effectiveFrom: { lte: dbDate(to) }, OR: [{ effectiveTo: null }, { effectiveTo: { gte: dbDate(from) } }] },
       orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }, { id: "desc" }],
       select: {
-        id: true, effectiveFrom: true, effectiveTo: true, insuranceSalary: needsInsurance,
+        id: true, employeeId: true, sourceType: true, sourceId: true, effectiveFrom: true, effectiveTo: true, insuranceSalary: needsInsurance,
         lines: needsBasic ? { where: { component: { kind: "salary" } }, select: { amount: true } } : false
       }
     });
+    const rows = await contractPayPeriods(tx, profiles, dbDate(from));
     const timeline = rows.map((row) => ({
       id: row.id, effectiveFrom: toDay(row.effectiveFrom), effectiveTo: row.effectiveTo ? toDay(row.effectiveTo) : null, row
     }));

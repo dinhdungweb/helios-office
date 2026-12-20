@@ -94,6 +94,36 @@ it("uses effective profiles in date order and ignores a profile replaced on its 
   }) });
 });
 
+it("CT-16 respects expiry between payroll days, preserves the last day and consumes a valid replacement only", async () => {
+  const { service, cycle, tx } = setup();
+  cycle.pinnedTemplate.columns = profileColumns;
+  const policy = { excludeExpiredSalary: false };
+  const contract = {
+    id: "contract", employeeId: input.employeeId, status: "active", appendices: [],
+    startDate: new Date("2026-01-01"), endDate: new Date("2026-01-31"), terminatedAt: null
+  };
+  const profile = {
+    id: "salary", sourceType: "contract", sourceId: contract.id, employeeId: input.employeeId,
+    effectiveFrom: contract.startDate, effectiveTo: null, lines: [{ amount: "1000000" }]
+  };
+  Object.assign(tx, {
+    contractPolicy: { findUnique: jest.fn().mockResolvedValue(policy) },
+    contract: { findMany: jest.fn().mockResolvedValue([contract]) }
+  });
+  tx.salaryProfile.findMany.mockResolvedValue([profile]);
+  const previous = await service.preview(user, "cycle", input);
+  expect(previous.result.totals.KET_QUA).toBe("300000");
+  policy.excludeExpiredSalary = true;
+  await expect(service.preview(user, "cycle", input)).rejects.toThrow("Chưa có hồ sơ lương hiệu lực ngày 2026-02-01.");
+  tx.salaryProfile.findMany.mockResolvedValue([
+    { ...profile, id: "manual", sourceType: "manual", sourceId: null, effectiveFrom: new Date("2026-02-01"), lines: [{ amount: "2000000" }] },
+    profile
+  ]);
+  const updated = await service.preview(user, "cycle", input);
+  expect(updated.salarySegments.map(row => row.profileId)).toEqual(["salary", "manual"]);
+  expect(updated.result.totals.KET_QUA).toBe("500000");
+});
+
 it("requires access to the salary record for automatic amounts while preserving manual preview", async () => {
   const { service, cycle, salaryAccess, tx } = setup();
   cycle.pinnedTemplate.columns = profileColumns;

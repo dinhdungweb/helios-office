@@ -2495,10 +2495,41 @@ model SalaryComponent {
   createdById String?
   lines       SalaryProfileLine[]
   roleLines   EmployeeRoleSalaryLine[]
+  contractSettings ContractComponentSettings?
   createdAt   DateTime            @default(now())
   updatedAt   DateTime            @updatedAt
 
   @@index([status])
+}
+
+// CT-17/18. Keep contracted defaults outside the public SalaryComponent
+// projection. The primary key is the component ID and amounts are encrypted.
+model ContractComponentSettings {
+  id           String          @id
+  component    SalaryComponent @relation(fields: [id], references: [id], onDelete: Cascade)
+  amount       String?
+  unit         String?
+  taxSpecified Boolean         @default(true)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+}
+
+// History stores encrypted mapped cells and row diagnostics, never the original file.
+model ContractCatalogImport {
+  id          String   @id @default(uuid())
+  kind        String
+  createdById String
+  createdBy   String
+  createdAt   DateTime @default(now())
+  finishedAt  DateTime
+  fileName    String
+  total       Int
+  imported    Int
+  failed      Int
+  skipped     Int
+  payload     String
+
+  @@index([kind, createdAt])
 }
 
 // PY-07: an employee's salary from a date. Rows are never edited: a new row closes the one before
@@ -3065,4 +3096,22 @@ model WorkflowRunEvent {
   createdAt DateTime    @default(now())
 
   @@index([runId, createdAt])
+}
+
+// CT-16. Only the dedicated contract settings endpoint can update this policy.
+model ContractPolicy {
+  id                   String   @id
+  pattern              String
+  counter              Int
+  allowCodeEdit        Boolean
+  requireApproval      Boolean
+  allowSalaryView      Boolean
+  excludeExpiredSalary Boolean
+  updatedAt            DateTime @updatedAt
+}
+
+// Same id as the approval request. The public workflow payload contains no salary data.
+model ContractApprovalDraft {
+  id         String @id
+  dataCipher String
 }

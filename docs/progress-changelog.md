@@ -1,3 +1,7 @@
+## 20/12/2026 · CT-16, CT-17, CT-18 · Cài đặt hợp đồng lao động
+
+Đã thêm Cài đặt chung, Loại phụ cấp, Hình thức lương cùng sáu trang nhập Excel, lịch sử và chi tiết. Dùng mã hợp đồng theo cấu hình và quy trình duyệt cho tạo, sửa, gia hạn. Giới hạn truy cập lương theo hợp đồng, kiểm tra hiệu lực nguồn khi tính lương. Mặc định giữ hành vi hiện tại cho đến khi lưu chính sách. Đã đối chiếu Chrome HELIOSOFFICIAL với 1Office Trial và chạy kiểm thử PostgreSQL tách biệt. Chi tiết gồm phạm vi quyền, cách xử lý dữ liệu trùng và số đo UI trong [báo cáo CT-16 đến CT-18](test-reports/2026-12-20-ct16-18-contract-settings.md).
+
 ## 20/12/2026 · HR-04 · Ngạch bậc lương trên Chrome HELIOSOFFICIAL
 
 Mở lại danh sách, tạo mới, tạo nhanh vị trí, import, lịch sử và chi tiết thiếu ID trên production df38611. So Excel trống được 14/14 tiêu đề. Đo bố cục với Trial và kiểm chứng bản chỉnh cuộn, ký hiệu phần trăm, thanh công cụ và độ rộng cột trên QA tách biệt. [Kết quả từng trang](test-reports/2026-12-20-hr04-production-review.md).

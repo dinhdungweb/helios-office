@@ -10,7 +10,7 @@ import {
   canEditSalaryPeriod, newSalaryLine, newSalaryPeriod, type EditSalaryLine, type EditSalaryPeriod
 } from "@/lib/personnel-salary-drafts";
 import {
-  SALARY_SOURCE_LABEL, type SalaryComponent, type SalaryComponentKind, type SalaryHistory
+  SALARY_SOURCE_LABEL, chooseSalaryComponent, type SalaryComponent, type SalaryComponentKind, type SalaryHistory
 } from "@/lib/salary-profiles";
 import form from "./personnel-profile-edit.module.css";
 import css from "./personnel-edit-salary.module.css";
@@ -155,7 +155,9 @@ export function PersonnelEditSalary({ employeeId, history, components, groups, s
                 menuLabel="Chọn hình thức" options={options.length ? options.map(item =>
                   gradeLine && original && item.value === original.componentId ? { ...item, triggerLabel: gradePlaceholder } : item
                 ) : [{ label: "Không tìm thấy kết quả nào", disabled: true }]}
-                onValueChange={componentId => edit(line, {...resetGrade,componentId})}/>}
+                onValueChange={componentId => edit(line, {
+                  ...resetGrade, ...(gradeLine ? { componentId } : chooseSalaryComponent(line, componentId, components))
+                })}/>}
             </div>
             <label className={`${form.field} ${css.amount}`}>
               <span className={css.label}>Số tiền</span>

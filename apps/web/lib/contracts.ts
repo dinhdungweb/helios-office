@@ -48,7 +48,7 @@ export type ContractAppendix = {
 };
 
 export type ContractDetail = ContractSummary & {
-  permissions: { canManage: boolean; canViewSalary: boolean; canManageSalary: boolean };
+  permissions: { canManage: boolean; canViewSalary: boolean; canViewContractSalary?: boolean; canManageSalary: boolean };
   salary: { basicSalary: number | null; insuranceSalary: number | null; allowances: { componentId: string; name: string; amount: number }[] } | null;
   salaryProfiles: SalaryProfile[];
   appendices: ContractAppendix[];

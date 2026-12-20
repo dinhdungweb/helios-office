@@ -21,7 +21,9 @@ import { redactDeep } from "./employee-redaction";
 import { mergeEmployeeProfileChanges, parseEmployeeProfileChanges, replaceEmployeeProfileData } from "./employee-profile-changes";
 import { employeeEditProfile } from "./employee-edit-profile";
 import { EMPLOYEE_LIST_SORTS, employeeListWhere, employeeTabWhere, type EmployeeListQueryDto } from "./employee-list-query";
-import { nextContractCode, suggestEndDate } from "../contracts/contract-rules";
+import { directContractPolicy } from "../contracts/contract-settings";
+import { contractNumber } from "../contracts/contract-number";
+import { suggestEndDate } from "../contracts/contract-rules";
 import { companyDay } from "../approvals/engine/company-day";
 import {attendanceTermsEvent} from "./attendance-terms";
 import { recordTermsChange, termsOf, writeWorkHistory } from "../work-history/work-history";
@@ -411,16 +413,17 @@ export class EmployeesService {
           employee = await tx.employee.update({ where: { id: employee.id }, data: { profileData: imported.profileData as Prisma.InputJsonValue }, include: employeeInclude });
         }
 
-        // CT-03: the contract of the form, typed from the catalog (code or id) and numbered HĐ-<year>-NNNN.
+        // CT-03: the contract of the form, typed from the catalog (code or id) and numbered by the contract policy.
         const contractType = dto.contract ? await tx.contractType.findFirst({ where: { OR: [{ code: dto.contract.type }, { id: dto.contract.type }] } }) : null;
         if (dto.contract && !contractType) throw new BadRequestException("Loại hợp đồng không tồn tại.");
         const contractStart = dto.contract?.startDate.slice(0, 10);
-        const contractYear = contractStart ? Number(contractStart.slice(0, 4)) : 0;
         const contractEnd = dto.contract ? (dto.contract.endDate?.slice(0, 10) ?? suggestEndDate(contractStart!, contractType!.durationMonths)) : null;
         const contract = dto.contract
           ? await tx.contract.create({
               data: {
-                code: nextContractCode(contractYear, (await tx.contract.findMany({ where: { code: { startsWith: `HĐ-${contractYear}-` } }, select: { code: true } })).map((row) => row.code)),
+                code: await contractNumber(tx, await directContractPolicy(tx), {
+                  actorId: actorId ?? null, employeeId: employee.id, startDate: contractStart!, type: contractType
+                }),
                 employeeId: employee.id,
                 type: contractType!.code,
                 contractTypeId: contractType!.id,

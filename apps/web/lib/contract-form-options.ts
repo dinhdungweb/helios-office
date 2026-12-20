@@ -31,6 +31,10 @@ async function load<T>(path: string, fallback: T): Promise<T> {
 
 const named = (items: { id: string; name: string; status?: string }[]) => items.filter((item) => item.status !== "archived").map((item) => ({ id: item.id, name: item.name }));
 
+export function getContractPolicy() {
+  return load("/contract-settings/options", { allowCodeEdit: true, requireApproval: false });
+}
+
 // AT-57: the lists a custom attendance tab filters by (Phòng ban, Vị trí, Chức vụ).
 export async function getOrgFilterOptions(): Promise<Pick<ContractFormOptions, "departments" | "positions" | "jobTitles">> {
   const [departments, positions, jobTitles] = await Promise.all([

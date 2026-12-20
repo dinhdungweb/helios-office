@@ -1,3 +1,7 @@
+## 20/12/2026 · CT-16, CT-17, CT-18 · Cài đặt hợp đồng
+
+Đã đối chiếu ba trang chính và sáu trang Excel trên Chrome. Xem [kết quả và khác biệt](test-reports/2026-12-20-ct16-18-contract-settings.md). Cần kiểm chứng bản chạy production sau khi triển khai, không tự ghi chính sách hay đưa dữ liệu thử vào production. Bốn dòng QA Trial 249, 250 và 30, 31 chỉ dọn khi có xác nhận. Lịch sử 4007 và 4008 giữ nguyên.
+
 ## 20/12/2026 · HR-04 · Hậu kiểm df38611
 
 Máy chủ đã chuyển cả ba dịch vụ, sao lưu và cập nhật bảng cấu hình vị trí thành công. Đã xác nhận bốn trang trên Chrome. Đợt chỉnh tiếp theo căn cột, xử lý cuộn và bỏ dấu phần trăm lặp. [Đối chiếu với Trial và giới hạn kiểm tra](test-reports/2026-12-20-hr04-production-review.md).

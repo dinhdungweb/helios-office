@@ -63,32 +63,43 @@ export async function getContractGradesAction(employeeId: string) {
   return send<{ positionId: string | null; catalog: PositionGrades | null }>(`/contracts/employee/${employeeId}/salary-grades`, "GET");
 }
 
-export async function createContractAction(input: ContractInput): Promise<Result<{ id: string }>> {
-  if (!input.employeeId || !ID.test(input.employeeId)) return { ok: false, error: "Chọn nhân sự." };
-  const result = await send<{ id: string }>("/contracts", "POST", clean(input));
-  if (!result.ok) return result;
-  refresh(result.data.id);
-  return { ok: true, id: result.data.id };
+export async function previewContractCodeAction(employeeId: string, contractTypeId: string, startDate: string) {
+  const query = new URLSearchParams();
+  if (employeeId && ID.test(employeeId)) query.set("employeeId", employeeId);
+  if (contractTypeId && ID.test(contractTypeId)) query.set("contractTypeId", contractTypeId);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(startDate)) query.set("startDate", startDate);
+  const result = await send<{ code: string; pattern: string }>("/contract-settings/preview?" + query, "GET");
+  return result.ok ? result.data : null;
 }
 
-export async function renewContractAction(contractId: string, input: ContractInput): Promise<Result<{ id: string }>> {
+type ContractSaved = { id: string; requestId?: string };
+
+export async function createContractAction(input: ContractInput): Promise<Result<ContractSaved>> {
+  if (!input.employeeId || !ID.test(input.employeeId)) return { ok: false, error: "Chọn nhân sự." };
+  const result = await send<ContractSaved>("/contracts", "POST", clean(input));
+  if (!result.ok) return result;
+  refresh(result.data.id);
+  return { ok: true, id: result.data.id, requestId: result.data.requestId };
+}
+
+export async function renewContractAction(contractId: string, input: ContractInput): Promise<Result<ContractSaved>> {
   if (!ID.test(contractId)) return { ok: false, error: "Yêu cầu không hợp lệ." };
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { employeeId, ...rest } = input;
-  const result = await send<{ id: string }>(`/contracts/${contractId}/renew`, "POST", clean(rest));
+  const result = await send<ContractSaved>(`/contracts/${contractId}/renew`, "POST", clean(rest));
   if (!result.ok) return result;
   refresh(contractId);
-  return { ok: true, id: result.data.id };
+  return { ok: true, id: result.data.id, requestId: result.data.requestId };
 }
 
-export async function updateContractAction(contractId: string, input: Partial<ContractInput>): Promise<Result> {
+export async function updateContractAction(contractId: string, input: Partial<ContractInput>): Promise<Result<ContractSaved>> {
   if (!ID.test(contractId)) return { ok: false, error: "Yêu cầu không hợp lệ." };
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { employeeId, salaryProfiles, ...rest } = input;
-  const result = await send(`/contracts/${contractId}`, "PATCH", rest);
+  const result = await send<{ requestId?: string }>(`/contracts/${contractId}`, "PATCH", rest);
   if (!result.ok) return result;
   refresh(contractId);
-  return { ok: true };
+  return { ok: true, id: contractId, requestId: result.data?.requestId };
 }
 
 export async function terminateContractAction(contractId: string, input: { terminatedAt: string; reason: TerminationReason; note?: string }): Promise<Result> {

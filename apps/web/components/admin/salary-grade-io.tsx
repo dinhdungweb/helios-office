@@ -4,7 +4,7 @@ import { GradeIssue } from "./salary-grade-issue";
 import { GradeToolbar } from "./salary-grade-toolbar";
 import { StateBlock } from "@/components/ui/primitives";
 import type { GradeImportDetail, GradeImportSummary } from "@/lib/personnel-grades";
-import { gradeFields } from "@/lib/salary-grade-mapping";
+import { gradeFields, type ImportFields } from "@/lib/salary-grade-mapping";
 import catalog from "./minimum-wage-regions.module.css";
 import css from "./salary-grade-io.module.css";
 
@@ -29,13 +29,15 @@ export function GradeIO({title, children, detail, error}: {
   </PersonnelSettingsWorkspaceShell>;
 }
 
-export function GradeHistory({items}: {items: GradeImportSummary[]}) {
+export function GradeHistory({items, base = "/admin/settings/salary-grades"}: {
+  items: Omit<GradeImportSummary, "importedGrades">[]; base?: string;
+}) {
   return <div className={catalog.tableWrap} tabIndex={0} aria-label="Lịch sử import">
     <table className={css.history}>
       <thead><tr>{["Bắt đầu", "Cập nhật", "Thành công", "Trạng thái", "Tiến độ", "Thực hiện"].map(label =>
         <th key={label}>{label}</th>)}</tr></thead>
       <tbody>{!items.length && <tr><td className={css.empty} colSpan={6}>Không tìm thấy kết quả nào</td></tr>}{items.map(item => {
-        const href = "/admin/settings/salary-grades/importdetail?ID=" + encodeURIComponent(item.id);
+        const href = base + "/importdetail?ID=" + encodeURIComponent(item.id);
         return <tr key={item.id} title={item.fileName}>
           <td><a href={href}>{when(item.createdAt)}</a></td>
           <td><a href={href} tabIndex={-1}>{when(item.finishedAt)}</a></td>
@@ -49,18 +51,20 @@ export function GradeHistory({items}: {items: GradeImportSummary[]}) {
   </div>;
 }
 
-export function GradeDetail({record}: {record: GradeImportDetail}) {
+export function GradeDetail({record, fields = gradeFields}: {
+  record: Omit<GradeImportDetail, "importedGrades">; fields?: ImportFields;
+}) {
   const minutes = Math.floor((Date.parse(record.finishedAt) - Date.parse(record.createdAt)) / 60000);
   return <>
     <div className={css.count}>Hiển thị {record.total ? 1 : 0} - {record.total} / {record.total} bản ghi</div>
     <div className={css.scroll} role="region" aria-label="Kết quả import từng dòng" tabIndex={0}>
       <table className={css.results}>
-        <thead><tr><th>STT</th><th>Kết quả</th>{gradeFields.map(([id,label]) => <th key={id}>{label}</th>)}</tr></thead>
+        <thead><tr><th>STT</th><th>Kết quả</th>{fields.map(([id,label]) => <th key={id}>{label}</th>)}</tr></thead>
         <tbody>{record.rows.map((row, index) => <tr key={row.row}>
           <td title={"Hàng Excel " + row.row}>{index + 1}</td>
           <td>{row.status === "success" ? <span className={css.success}>TẠO MỚI</span> :
             <GradeIssue messages={row.messages}/>}</td>
-          {gradeFields.map(([id], i) => <td key={id} title={row.values[i]}>{row.values[i] || "--"}</td>)}
+          {fields.map(([id], i) => <td key={id} title={row.values[i]}>{row.values[i] || "--"}</td>)}
         </tr>)}</tbody>
       </table>
     </div>

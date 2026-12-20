@@ -8,12 +8,26 @@ export type SalaryComponent = {
   code: string;
   name: string;
   kind: SalaryComponentKind;
+  amount?: number | null;
+  unit?: "day" | "month" | "year" | null;
   taxable: boolean;
   insurable: boolean;
   description: string | null;
   status: "active" | "archived";
   createdAt: string;
 };
+
+// Apply catalogue amounts on a new choice only. Reopening a saved profile or
+// reselecting the same component must preserve its negotiated amount.
+export function chooseSalaryComponent(
+  line: { componentId: string; amount: string },
+  componentId: string,
+  components: Pick<SalaryComponent, "id" | "amount" | "status">[]
+) {
+  if (line.componentId === componentId) return { componentId, amount: line.amount };
+  const amount = components.find(item => item.id === componentId && item.status === "active")?.amount;
+  return { componentId, amount: amount == null ? (line.componentId ? "" : line.amount) : String(amount) };
+}
 
 export type SalaryLine = {
   gradeId?: string; gradeLevel?: number; gradeName?: string; gradeCode?: string; gradePositionId?: string;

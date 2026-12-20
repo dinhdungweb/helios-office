@@ -27,6 +27,9 @@ export type PersonnelSettingsItem =
   | "internal-penalty"
   | "benefits"
   | "salary-components"
+  | "contract-general"
+  | "allowance-types"
+  | "salary-methods"
   | "salary-grades"
   | "contract-types"
   | "contract-templates"
@@ -51,7 +54,6 @@ const generalItems = [
   { key: "internal-penalty", href: "/admin/settings/internal-penalties", label: "Phạt nội bộ" },
   { key: "benefits", href: "/admin/settings/welfare-benefits", label: "Chế độ phúc lợi" },
   { key: "salary-components", href: "/admin/settings/salary-components", label: "Thành phần lương" },
-  { key: "contract-types", href: "/admin/settings/contract-types", label: "Loại hợp đồng" },
   { key: "career-path", label: "Lộ trình thăng tiến" },
   { key: "employee-labels", href: "/admin/settings/employee-labels", label: "Cài đặt nhãn" },
   { key: "approval", href: "/admin/settings/approval-workflows", label: "Quy trình duyệt" }
@@ -60,11 +62,17 @@ const generalItems = [
 const objectItems = [
   { key: "profile", label: "Hồ sơ nhân sự", children:[{key:"certificate-types",label:"Loại chứng chỉ",href:"/admin/settings/certificate-types"},{key:"minimum-wage-regions",label:"Lương tối thiểu vùng",href:"/admin/settings/minimum-wage-regions"},{key:"education-levels",label:"Trình độ học vấn",href:"/admin/settings/education-levels"}] },
   { key: "contract", label: "Hợp đồng lao động", children: [
+    { key: "contract-general", label: "Cài đặt chung", href: "/admin/settings/contract-general" },
+    { key: "contract-types", label: "Loại hợp đồng lao động", href: "/admin/settings/contract-types" },
+    { key: "allowance-types", label: "Loại phụ cấp", href: "/admin/settings/allowance-types" },
+    { key: "salary-methods", label: "Hình thức lương", href: "/admin/settings/salary-methods" },
     { key: "contract-templates", label: "Mẫu hợp đồng", href: "/apps/personnel-contract-contract/templates" },
     { key: "salary-grades", label: "Ngạch bậc lương", href: "/admin/settings/salary-grades" }
   ] },
   { key: "decision", label: "Quyết định" }
 ] as const;
+
+const contractMenu = objectItems[1].children.filter(item => item.key !== "contract-templates");
 
 function initialsFromName(name: string) {
   return name
@@ -83,10 +91,10 @@ function PersonnelSettingsNavigation({
   activeItem: PersonnelSettingsItem;
   idPrefix: string;
 }) {
-  if (activeItem === "salary-grades") {
-    const general = generalItems.flatMap(item => "href" in item && item.key !== "contract-types" ? [item] : []);
+  if (contractMenu.some(item => item.key === activeItem)) {
+    const general = generalItems.flatMap(item => "href" in item ? [item] : []);
     const templates = objectItems[1].children.filter(item => item.key === "contract-templates");
-    return <SalaryGradeNavigation general={[...general, ...templates]} profile={objectItems[0].children} />;
+    return <SalaryGradeNavigation activeItem={activeItem} contractLinks={contractMenu} general={[...general, ...templates]} profile={objectItems[0].children} />;
   }
 
   const generalGroupId = `${idPrefix}-general-settings-group`;
@@ -150,7 +158,7 @@ export async function PersonnelSettingsWorkspaceShell({
 }: PersonnelSettingsWorkspaceShellProps) {
   const sessionUser = await getCurrentSessionUser();
   const account = sessionUser?.account;
-  const gradePage = activeItem === "salary-grades";
+  const gradePage = contractMenu.some(item => item.key === activeItem);
   const moduleHref = gradePage ? "/apps/personnel-contract-contract" : backHref;
 
   if (account?.adminRole !== "system_admin") {

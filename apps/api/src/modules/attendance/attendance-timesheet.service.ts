@@ -1,3 +1,4 @@
+import { contractPayPeriods } from "../contracts/contract-salary-periods";
 import { mealOrderBy, mealOrganizationScope, matchesMealFilter } from "./meal-sort";
 import { loadTimesheetLeave, type TimesheetLeaveDay } from "./timesheet-leave";
 import { effectivePlanDay } from "../shifts/assignment-plan";
@@ -183,10 +184,10 @@ export class AttendanceTimesheetService {
       .filter(mode=>["standard","position_salary","allowance","contract","job_standard","work_form","shift_type"].includes(mode));
     const kinds = [...(extraModes.includes("position_salary") ? ["salary" as const] : []),
       ...(extraModes.includes("allowance") ? ["allowance" as const] : [])];
-    const [pay,contracts] = await Promise.all([
+    const [payProfiles,contracts] = await Promise.all([
       ids.length && kinds.length ? this.prisma.salaryProfile.findMany({
         where:{employeeId:{in:ids},effectiveFrom:{lte:dbDate(to)},OR:[{effectiveTo:null},{effectiveTo:{gte:dbDate(from)}}]},
-        select:{employeeId:true,effectiveFrom:true,effectiveTo:true,lines:{
+        select:{employeeId:true,sourceType:true,sourceId:true,effectiveFrom:true,effectiveTo:true,lines:{
           where:{component:{kind:{in:kinds}}},select:{amount:true,component:{select:{id:true,kind:true}}}
         }},orderBy:[{effectiveFrom:"desc"},{createdAt:"desc"},{id:"desc"}]
       }) : [],
@@ -196,6 +197,7 @@ export class AttendanceTimesheetService {
           appendices:{select:{effectiveFrom:true,effectiveTo:true,changes:true}}}
       }) : []
     ]);
+    const pay = await contractPayPeriods(this.prisma, payProfiles, dbDate(from));
     // AT-41 "Theo cấp bậc": a job title belongs to a level, so a title change may change the level.
     const jobTitles = splitModes.includes("level")
       ? await this.prisma.jobTitle.findMany({ select: { id: true, level: { select: { id: true, name: true } } } })

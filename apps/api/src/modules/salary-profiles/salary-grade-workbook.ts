@@ -62,7 +62,7 @@ function readMapping(input: ImportSalaryGradesDto) {
 }
 
 // Validate compressed entries as streams before ExcelJS loads the workbook in memory.
-async function inspectArchive(buffer: Buffer) {
+export async function inspectArchive(buffer: Buffer) {
   const invalid = () => new BadRequestException("Chọn tệp .xlsx hợp lệ, không chứa macro hoặc đối tượng nhúng.");
   await new Promise<void>((resolve, reject) => {
     fromBuffer(buffer, { lazyEntries: true, validateEntrySizes: true }, (error, zip) => {

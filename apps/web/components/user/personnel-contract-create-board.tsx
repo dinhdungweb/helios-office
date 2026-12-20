@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState, useTransition, type ReactN
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { FormDatePicker, FormSelect } from "@/components/ui/form-controls";
-import { createContractAction, getContractGradesAction, renewContractAction, updateContractAction, uploadContractScanAction, type ContractInput } from "@/lib/contract-actions";
+import { createContractAction, getContractGradesAction, previewContractCodeAction, renewContractAction, updateContractAction, uploadContractScanAction, type ContractInput } from "@/lib/contract-actions";
 import type { ContractFormOptions } from "@/lib/contract-form-options";
 import { contractSalaryDateError } from "@/lib/contract-salary-grades";
 import { WORK_MODE_OPTIONS, type ContractDetail } from "@/lib/contracts";
@@ -116,18 +116,50 @@ function initialState(mode: ContractFormMode, contract: ContractDetail | null, p
   };
 }
 
+function ContractCodeField({ form, mode, editable, onChange }: {
+  form: FormState;
+  mode: ContractFormMode;
+  editable: boolean;
+  onChange: (code: string) => void;
+}) {
+  const { employeeId, contractTypeId, startDate } = form;
+  const [preview, setPreview] = useState<{ key: string; code: string; pattern: string }>();
+  const key = mode === "edit" ? "" : JSON.stringify([employeeId, contractTypeId, startDate]);
+  useEffect(() => {
+    if (!key) return;
+    let active = true;
+    void previewContractCodeAction(employeeId, contractTypeId, startDate).then(result => {
+      if (active && result) setPreview({ key, code: result.code, pattern: result.pattern });
+    }).catch(() => { /* The server generates the final code even when preview is unavailable. */ });
+    return () => { active = false; };
+  }, [key, employeeId, contractTypeId, startDate]);
+  const current = preview?.key === key ? preview : undefined;
+  // A preview is never a manual override, even if the sequence changes before submission.
+  return <Field label="Mã HĐ">
+    <input disabled={!editable}
+      title={editable ? undefined : "Mã được quy định tự động, không cho phép sửa"}
+      value={!editable && mode !== "edit" ? current?.code ?? "" : form.code ?? ""}
+      placeholder={(editable && current?.code) || current?.pattern || "Tự sinh khi để trống"}
+      onChange={event => onChange(event.target.value)} />
+  </Field>;
+}
+
 export function PersonnelContractCreateBoard({
   contract = null,
   mode = "create",
   options,
   presetEmployeeId,
-  canSetSalary = false
+  canSetSalary = false,
+  allowCodeEdit = true,
+  requireApproval = false
 }: {
   contract?: ContractDetail | null;
   mode?: ContractFormMode;
   options: ContractFormOptions;
   presetEmployeeId?: string;
   canSetSalary?: boolean;
+  allowCodeEdit?: boolean;
+  requireApproval?: boolean;
 }) {
   const router = useRouter();
   const [form, setForm] = useState<FormState>(() => initialState(mode, contract, presetEmployeeId, options));
@@ -190,14 +222,19 @@ export function PersonnelContractCreateBoard({
     const dateError = contractSalaryDateError(salary.groups);
     if (dateError) return setError(dateError);
     const input: ContractInput = { ...form, salaryProfiles: salary.groups.length ? salary.groups : undefined };
+    if (!allowCodeEdit) delete input.code;
     startSaving(async () => {
       const result =
         mode === "edit" && contract
-          ? await updateContractAction(contract.id, input).then((value) => (value.ok ? { ok: true as const, id: contract.id } : value))
+          ? await updateContractAction(contract.id, input)
           : mode === "renew" && contract
             ? await renewContractAction(contract.id, input)
             : await createContractAction(input);
       if (!result.ok) return setError(result.error);
+      if (result.requestId) {
+        router.push(("/user/requests/detail?id=" + encodeURIComponent(result.requestId)) as Route);
+        return;
+      }
       for (const file of files) {
         const body = new FormData();
         body.append("file", file);
@@ -238,9 +275,7 @@ export function PersonnelContractCreateBoard({
                 <input value={contract ? `${contract.employee.code} - ${contract.employee.fullName}` : ""} readOnly aria-readonly="true" />
               </Field>
             )}
-            <Field label="Mã HĐ">
-              <input value={form.code ?? ""} placeholder="Tự sinh khi để trống" onChange={(event) => set({ code: event.target.value })} />
-            </Field>
+            <ContractCodeField form={form} mode={mode} editable={allowCodeEdit} onChange={code => set({ code })} />
             <Select className="is-span-2" label="Tên hợp đồng" value={form.contractTypeId} options={typeOptions} onChange={(value) => set({ contractTypeId: value })} required={mode !== "edit"} />
             <div className="personnel-create-terms" key={termsKey}>
               <Select className="is-wide" label="Phòng ban" value={form.departmentId ?? ""} options={opts(options.departments)} onChange={(value) => set({ departmentId: value })} />
@@ -281,7 +316,12 @@ export function PersonnelContractCreateBoard({
           <textarea value={form.note ?? ""} placeholder="Nhập mô tả" maxLength={5000} onChange={(event) => set({ note: event.target.value })} />
         </Field>
 
-        <section className="personnel-create-attachment-dropzone" aria-label="Đính kèm">
+        {requireApproval ? (
+          <p className="contract-form-hint" role="note">
+            Hợp đồng cần được phê duyệt. {mode !== "edit" && (!allowCodeEdit || !form.code) && "Mã hợp đồng được cấp chính thức khi duyệt. "}
+            Sau khi duyệt, mở chi tiết hợp đồng và chọn <strong>Tải bản scan</strong> trong mục Đính kèm.
+          </p>
+        ) : <section className="personnel-create-attachment-dropzone" aria-label="Đính kèm">
           <span className="personnel-create-attachment-legend">Đính kèm bản scan</span>
           <span className="personnel-create-attachment-icon" aria-hidden="true">
             <UploadSimple size={26} weight="duotone" />
@@ -308,7 +348,7 @@ export function PersonnelContractCreateBoard({
               </ul>
             ) : null}
           </div>
-        </section>
+        </section>}
 
         {mode === "renew" && contract?.effectiveEnd ? <p className="contract-form-hint">Hợp đồng hiện tại kết thúc {formatDay(contract.effectiveEnd)}.</p> : null}
         {error ? <p className="employee-create-error personnel-create-message" ref={errorRef} role="alert">{error}</p> : null}

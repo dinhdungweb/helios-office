@@ -1,4 +1,6 @@
 import { Module } from "@nestjs/common";
+import { ApprovalsModule } from "../approvals/approvals.module";
+import { ContractApprovalHandler } from "./contract-approval.handler";
 import { AuthModule } from "../auth/auth.module";
 import { NotificationsModule } from "../notifications/notifications.module";
 import { ContractExpiryService } from "./contract-expiry.service";
@@ -13,12 +15,22 @@ import { ContractScanFilePolicy } from "./contract-scan-file.policy";
 import { ContractTypesController } from "./contract-types.controller";
 import { ContractsController } from "./contracts.controller";
 import { ContractsService } from "./contracts.service";
+import { ContractSettingsController } from "./contract-settings.controller";
+import { ContractSettingsService } from "./contract-settings.service";
+import { ContractCatalogsController } from "./contract-catalogs.controller";
+import { ContractCatalogsService } from "./contract-catalogs.service";
 
 // CT-01 → CT-12 (Phase 4 task 5): labour contracts, types, appendices, scans.
 @Module({
-  imports: [AuthModule, SalaryProfilesModule, NotificationsModule],
-  controllers: [ContractsController, ContractAppendicesController, ContractTypesController, ContractTemplatesController],
-  providers: [ContractsService, ContractScanFilePolicy, ContractTemplateFilePolicy, ContractTemplatesService, ContractExpiryService, ContractImportHandler, ContractExportHandler],
-  exports: [ContractsService, ContractExpiryService]
+  imports: [AuthModule, SalaryProfilesModule, NotificationsModule, ApprovalsModule],
+  controllers: [
+    ContractsController, ContractAppendicesController, ContractTypesController, ContractTemplatesController,
+    ContractSettingsController, ContractCatalogsController
+  ],
+  providers: [
+    ContractsService, ContractScanFilePolicy, ContractTemplateFilePolicy, ContractTemplatesService, ContractExpiryService,
+    ContractImportHandler, ContractExportHandler, ContractSettingsService, ContractCatalogsService, ContractApprovalHandler
+  ],
+  exports: [ContractsService, ContractExpiryService, ContractSettingsService]
 })
 export class ContractsModule {}

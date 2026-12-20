@@ -14,15 +14,19 @@ const actions=[{value:"create",label:"Tạo mới"},{value:"update",label:"Sửa
 const verbs:Record<string,string>={create:"đã tạo mới",update:"đã sửa",delete:"đã xóa",status:"đã chuyển trạng thái"};
 const timestamp=new Intl.DateTimeFormat("vi-VN",{timeZone:"Asia/Ho_Chi_Minh",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
 
-// Lịch sử hoạt động of one Cài đặt hồ sơ catalog row (HR-24, HR-40).
-export function PersonnelCategoryHistoryDialog({kind,item,onClose}:{kind:CategoryKind;item:{id:string;name:string};onClose:()=>void}){
+// HR-24/40 catalogue rows and CT-16 settings share the same activity dialog.
+type HistorySource = {kind:CategoryKind;loadHistory?:never} | {
+ kind?:never;
+ loadHistory:(query:CategoryHistoryQuery)=>ReturnType<typeof getCategoryHistoryAction>;
+};
+export function PersonnelCategoryHistoryDialog({kind,item,onClose,loadHistory}:HistorySource & {item:{id:string;name:string};onClose:()=>void}){
  const dialog=useRef<HTMLDialogElement>(null),[filtersOpen,setFiltersOpen]=useState(false),[draft,setDraft]=useState({from:"",to:"",action:""}),[query,setQuery]=useState<CategoryHistoryQuery>({page:1}),[data,setData]=useState<CategoryHistory>({entries:[],nextPage:null}),[loading,setLoading]=useState(true),[error,setError]=useState("");
  useEffect(()=>{const element=dialog.current;element?.showModal();return()=>element?.close();},[]);
- useEffect(()=>{let active=true;void getCategoryHistoryAction(kind,item.id,query).then(result=>{
+ useEffect(()=>{let active=true;void (loadHistory ? loadHistory(query) : getCategoryHistoryAction(kind,item.id,query)).then(result=>{
   if(!active)return;setLoading(false);
   if(!result.ok){setError(result.error);return;}
   setError("");setData(previous=>query.page&&query.page>1?{entries:[...previous.entries,...result.data.entries],nextPage:result.data.nextPage}:result.data);
- });return()=>{active=false;};},[kind,item.id,query]);
+ });return()=>{active=false;};},[kind,item.id,query,loadHistory]);
  const close=()=>onClose();
  return createPortal(<ModalDialog ref={dialog} title={item.name} className={css.historyDialog} onCloseRequest={close} onCancel={event=>{event.preventDefault();if(filtersOpen)setFiltersOpen(false);else close();}}>
   <button type="button" className={`icon-button ${css.historyFilterTrigger}`} aria-label="Lọc lịch sử hoạt động" aria-expanded={filtersOpen} onClick={()=>setFiltersOpen(value=>!value)}><FunnelSimple size={18}/></button>
