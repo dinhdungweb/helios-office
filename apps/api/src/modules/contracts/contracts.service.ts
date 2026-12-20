@@ -9,6 +9,8 @@ import { companyDay } from "../approvals/engine/company-day";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { SALARY_PII, SalaryProfilesService } from "../salary-profiles/salary-profiles.service";
 import { componentCode } from "../salary-profiles/salary-profiles.service";
+import { readGradeChoices } from "../salary-profiles/salary-grade-choices";
+import { resolveSalaryGrade } from "../salary-profiles/salary-grade-rules";
 import { termsOf, writeWorkHistory } from "../work-history/work-history";
 import { addDays, displayStatus, effectiveEnd, nextAppendixCode, nextContractCode, overlapping, suggestEndDate, type ContractDates } from "./contract-rules";
 import { lockContractEmployees } from "./contract-transfer-access";
@@ -33,6 +35,7 @@ export const CONTRACT_MANAGE_KEYS = ["permission.hrm-contracts.manage", "employe
 const day = (value: string) => new Date(`${value}T00:00:00.000Z`);
 const iso = (value: Date | null | undefined) => (value ? value.toISOString().slice(0, 10) : null);
 const today = () => iso(companyDay())!;
+const byGrade = (data: Prisma.JsonValue) => !!data && typeof data === "object" && !Array.isArray(data) && data.salaryForm === "grade";
 
 const contractInclude = {
   employee: { select: { id: true, code: true, fullName: true, departmentId: true, department: { select: { name: true } } } },
@@ -155,6 +158,22 @@ export class ContractsService {
     };
   }
 
+  async salaryGrades(user: AuthenticatedUser, employeeId: string) {
+    const employee = await this.prisma.employee.findUnique({
+      where: { id: employeeId }, select: { id: true, departmentId: true, positionId: true, profileData: true }
+    });
+    if (!employee) throw new NotFoundException("Không tìm thấy nhân sự.");
+    if (!user.account || !await this.canManage(user, employee) || !await this.salary.canManageDepartment(user, employee.departmentId)) {
+      throw new ForbiddenException("Cần quyền quản lý hợp đồng và lương của nhân sự này.");
+    }
+    const { positionId } = employee;
+    if (!byGrade(employee.profileData)) return { positionId, catalog: null };
+    const catalog = positionId
+      ? await readGradeChoices(this.prisma, this.pii, this.audit, user.account.employeeId, employeeId, positionId)
+      : { items: [], componentId: null };
+    return { positionId, catalog };
+  }
+
   async create(user: AuthenticatedUser, dto: CreateContractDto) {
     const employee = await this.prisma.employee.findUnique({ where: { id: dto.employeeId }, select: { id: true, departmentId: true } });
     if (!employee) throw new NotFoundException("Không tìm thấy nhân sự.");
@@ -162,7 +181,7 @@ export class ContractsService {
     if (dto.salaryProfiles?.length && !(await this.salary.canManageDepartment(user, employee.departmentId))) throw new ForbiddenException("Cần quyền quản lý lương trong phạm vi để nhập lương.");
     const created = await this.uniqueCode(() => this.prisma.$transaction(async (tx) => {
       await lockContractEmployees(tx, [employee.id]);
-      return this.insert(tx, user.account?.employeeId ?? null, employee.id, dto, null);
+      return this.insert(tx, user.account?.employeeId ?? null, employee.id, dto, null, employee.departmentId);
     }));
     await this.writeAudit(user, "contract.create", "Contract", created.id, null, created);
     return { id: created.id, code: created.code };
@@ -225,7 +244,7 @@ export class ContractsService {
         if (dto.startDate <= iso(before.startDate)!) throw new BadRequestException("Hợp đồng mới phải bắt đầu sau ngày bắt đầu của hợp đồng cũ.");
         const oldEnd = effectiveEnd(datesOf(before));
         await tx.contract.update({ where: { id }, data: { status: "superseded", endDate: oldEnd === null || oldEnd > closeOn ? day(closeOn) : undefined } });
-        const created = await this.insert(tx, user.account?.employeeId ?? null, before.employeeId, { ...dto, employeeId: before.employeeId }, id);
+        const created = await this.insert(tx, user.account?.employeeId ?? null, before.employeeId, { ...dto, employeeId: before.employeeId }, id, loaded.employee.departmentId);
         return { before, created };
       })
     );
@@ -364,7 +383,7 @@ export class ContractsService {
 
   // --- internals ------------------------------------------------------------------------------------
 
-  private async insert(tx: Prisma.TransactionClient, actorEmployeeId: string | null, employeeId: string, dto: CreateContractDto, renewedFromId: string | null) {
+  private async insert(tx: Prisma.TransactionClient, actorEmployeeId: string | null, employeeId: string, dto: CreateContractDto, renewedFromId: string | null, authorizedDepartmentId?: string) {
     const type = await this.activeType(dto.contractTypeId, tx);
     const end = dto.endDate ?? suggestEndDate(dto.startDate, type.durationMonths);
     if (end && end < dto.startDate) throw new BadRequestException("Ngày kết thúc phải sau ngày bắt đầu.");
@@ -375,7 +394,13 @@ export class ContractsService {
       ? await this.salary.contractSnapshot(tx, dto.salaryProfiles, dto.startDate)
       : await this.snapshotFromProfile(employeeId, dto.startDate);
     // Like 1Office: work terms left empty are taken from the profile as it is now.
-    const profile = await tx.employee.findUniqueOrThrow({ where: { id: employeeId }, select: { departmentId: true, positionId: true, jobTitleId: true } });
+    const profile = await tx.employee.findUniqueOrThrow({
+      where: { id: employeeId },
+      select: { departmentId: true, positionId: true, jobTitleId: true, profileData: !!dto.salaryProfiles?.length }
+    });
+    if (authorizedDepartmentId && authorizedDepartmentId !== profile.departmentId) {
+      throw new ConflictException("Phòng ban của nhân sự đã thay đổi. Vui lòng tải lại hợp đồng.");
+    }
     const terms = this.terms(dto);
     const created = await tx.contract.create({
       data: {
@@ -399,7 +424,19 @@ export class ContractsService {
       }
     });
     for (const group of dto.salaryProfiles ?? []) {
-      await this.salary.insert(tx, employeeId, { ...group, sourceType: "contract", sourceId: created.id, createdById: actorEmployeeId });
+      const binding = await resolveSalaryGrade(tx, this.pii, {
+        positionId: profile.positionId, salaryForm: byGrade(profile.profileData) ? "grade" : null
+      }, group);
+      if (binding && created.positionId !== profile.positionId) {
+        throw new ConflictException("Vị trí trên hợp đồng không khớp với vị trí áp dụng ngạch bậc của nhân sự.");
+      }
+      const period = await this.salary.insert(tx, employeeId, { ...group, sourceType: "contract", sourceId: created.id, createdById: actorEmployeeId });
+      if (binding) {
+        const saved = await tx.salaryProfileLine.updateMany({
+          where: { salaryProfileId: period.id, componentId: binding.componentId }, data: binding.snapshot
+        });
+        if (saved.count !== 1) throw new ConflictException("Không xác định được dòng lương ngạch trong hợp đồng.");
+      }
     }
     // HR-18: the contract appears in the work history.
     await writeWorkHistory(tx, {

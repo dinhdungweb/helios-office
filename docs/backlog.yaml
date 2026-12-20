@@ -420,10 +420,10 @@ modules:
         note: "18/12 Đã kiểm tra bốn điểm vào tạo hồ sơ. Chấp nhận riêng vị trí hoặc chức danh và cho nhập tên công việc khi cả hai danh mục trống. Giữ dữ liệu đã nhập khi danh mục thay đổi. Loại lao động gửi theo lựa chọn. Cấp bậc dùng danh mục HR-12, không tự lấy chức danh đầu tiên."
       - id: HR-04
         title: Sửa hồ sơ, đổi phòng ban/vị trí/quản lý/trạng thái
-        api: ["GET /employees/:id/edit", "PATCH /employees/:id", "PATCH /employees/:id/salary-profiles", "GET /salary-grades", "POST /salary-grades", "PATCH /salary-grades/:id", "GET /employees/:id/salary-grades", "GET /employee-certificate-issuers", "POST /employee-certificate-issuers", "GET /workflow-runs/options"]
-        ui: ["/apps/personnel-profile-profile/edit", "/admin/settings/salary-grades"]
+        api: ["GET /employees/:id/edit", "PATCH /employees/:id", "PATCH /employees/:id/salary-profiles", "GET /salary-grades", "POST /salary-grades", "PATCH /salary-grades/:id", "DELETE /salary-grades/:id", "POST /salary-grades/delete", "POST /salary-grades/import", "POST /salary-grades/export", "GET /salary-grades/import-history", "GET /salary-grades/import-history/:id", "GET /employees/:id/salary-grades", "GET /employee-certificate-issuers", "POST /employee-certificate-issuers", "GET /workflow-runs/options"]
+        ui: ["/apps/personnel-profile-profile/edit", "/admin/settings/salary-grades", "/admin/settings/salary-grades/import", "/admin/settings/salary-grades/importhistories", "/admin/settings/salary-grades/importdetail"]
         status: done
-        note: "19/12 Ảnh CCCD dùng QR hoặc OCR tại trình duyệt, duyệt kết quả trước khi điền. Chuyển địa chỉ cũ và yêu cầu chọn khi có nhiều xã phường. Cài ngạch theo vị trí với mức cố định, dải hoặc hệ số, lưu bậc theo kỳ lương. Trang sửa từ danh sách theo 1Office Trial, 10 thẻ. Bổ sung tra địa chỉ, đọc QR, tệp từng dòng, đơn vị ban hành và sửa kỳ lương nhập tay có kiểm tra phiên bản. Hủy giữ điều kiện lọc, lưu mở chi tiết. Dữ liệu con theo quyền và chỉ gửi thay đổi. 18/12 Giữ loại lao động đã nhập hoặc để trống khi mở sửa thông tin khác."
+        note: "20/12 Ngạch bậc lương có nhập và xuất 14 cột, lịch sử mã hóa, lỗi từng dòng, xóa theo phiên bản và bảo vệ ngạch đã dùng. 19/12 Ảnh CCCD dùng QR hoặc OCR tại trình duyệt, duyệt kết quả trước khi điền. Chuyển địa chỉ cũ và yêu cầu chọn khi có nhiều xã phường. Cài ngạch theo vị trí với mức cố định, dải hoặc hệ số, lưu bậc theo kỳ lương. Trang sửa từ danh sách theo 1Office Trial, 10 thẻ. Bổ sung tra địa chỉ, đọc QR, tệp từng dòng, đơn vị ban hành và sửa kỳ lương nhập tay có kiểm tra phiên bản. Hủy giữ điều kiện lọc, lưu mở chi tiết. Dữ liệu con theo quyền và chỉ gửi thay đổi. 18/12 Giữ loại lao động đã nhập hoặc để trống khi mở sửa thông tin khác."
       - id: HR-05
         title: Liên kết / huỷ liên kết tài khoản với hồ sơ
         api: ["PATCH /employees/:id/account"]
@@ -690,13 +690,13 @@ modules:
         api: ["GET /contracts/:id"]
         ui: /apps/personnel-contract-contract/view
         status: done
-        note: "Phase 4 task 5: GET /contracts/:id — thông tin chung, lương ghi trên hợp đồng + dòng hồ sơ lương của hợp đồng / phụ lục (chỉ người có quyền xem lương), phụ lục, bản scan, gia hạn từ / được thay bằng. Trạng thái đọc theo ngày: Chưa hiệu lực / Đang hiệu lực / Hết hiệu lực / Đã gia hạn / Đã thanh lý"
+        note: "20/12 Chi tiết kỳ lương hiển thị mã và bậc tại lúc lập hợp đồng theo quyền xem lương. Phase 4 task 5: GET /contracts/:id — thông tin chung, lương ghi trên hợp đồng + dòng hồ sơ lương của hợp đồng / phụ lục (chỉ người có quyền xem lương), phụ lục, bản scan, gia hạn từ / được thay bằng. Trạng thái đọc theo ngày: Chưa hiệu lực / Đang hiệu lực / Hết hiệu lực / Đã gia hạn / Đã thanh lý"
       - id: CT-03
         title: Tạo hợp đồng
-        api: ["POST /contracts"]
+        api: ["POST /contracts", "GET /contracts/employee/:employeeId/salary-grades"]
         ui: /apps/personnel-contract-contract/add
         status: done
-        note: "Phase 4 task 5: tạo hợp đồng (mã HĐ-<năm>-NNNN tự sinh, sửa được), ngày kết thúc gợi ý theo thời hạn của loại, điều khoản lấy từ hồ sơ khi để trống, chặn chồng ngày với hợp đồng còn hiệu lực; lương nhập ở form sinh dòng hồ sơ lương nguồn contract (cần permission.salary.manage). Không có bản nháp như 1Office"
+        note: "20/12 Chọn ngạch đúng vị trí của hồ sơ hưởng lương ngạch, tự điền tiền, giới hạn sửa theo cấu hình và lưu thông tin bậc cùng kỳ lương. Phase 4 task 5: tạo hợp đồng (mã HĐ-<năm>-NNNN tự sinh, sửa được), ngày kết thúc gợi ý theo thời hạn của loại, điều khoản lấy từ hồ sơ khi để trống, chặn chồng ngày với hợp đồng còn hiệu lực; lương nhập ở form sinh dòng hồ sơ lương nguồn contract (cần permission.salary.manage). Không có bản nháp như 1Office"
       - id: CT-04
         title: Sửa hợp đồng
         api: ["PATCH /contracts/:id"]
@@ -708,7 +708,7 @@ modules:
         api: ["POST /contracts/:id/renew"]
         status: done
         ui: "/apps/personnel-contract-contract/add?renewFrom=:id"
-        note: "Phase 4 task 5: nút Tạo mới trên hợp đồng (như 1Office): hợp đồng mới renewedFromId, hợp đồng cũ superseded và kết thúc ngày trước ngày bắt đầu mới"
+        note: "20/12 Gia hạn dùng chung danh sách ngạch còn hoạt động và kiểm tra quyền theo nhân sự khi ghi kỳ lương mới. Phase 4 task 5: nút Tạo mới trên hợp đồng (như 1Office): hợp đồng mới renewedFromId, hợp đồng cũ superseded và kết thúc ngày trước ngày bắt đầu mới"
       - id: CT-06
         title: Chấm dứt hợp đồng
         api: ["POST /contracts/:id/terminate"]

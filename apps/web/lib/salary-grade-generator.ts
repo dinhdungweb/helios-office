@@ -51,6 +51,10 @@ function coefficientAmount(base: string, coefficient: string) {
 
 export function updateGradeScale(previous: GradeScale, patch: Partial<Omit<GradeScale, "rows">>): GradeScale {
   const scale = { ...previous, ...patch };
+  // Clearing the count while typing a replacement must not discard manual
+  // amounts, coefficients or tenures, including overrides in an even scale.
+  const resizing = patch.count !== undefined && Object.keys(patch).length === 1;
+  if (resizing && patch.count === "") return scale;
   const byFactor = scale.kind === "coefficient";
   const first = byFactor ? scale.coefficient : scale.min;
   // A VND increment and a coefficient step have different units.
@@ -66,12 +70,15 @@ export function updateGradeScale(previous: GradeScale, patch: Partial<Omit<Grade
   } else {
     scale.percent = scale.increment && first ? percentOf(Number(scale.increment), Number(first)) : "";
   }
-  const count = scale.count === "" ? 1 : /^\d{1,3}$/.test(scale.count) ? Number(scale.count) : 0;
+  const count = scale.count === "" ? Math.max(1, previous.rows.length)
+    : /^\d{1,3}$/.test(scale.count) ? Number(scale.count) : 0;
   const custom = scale.method === "custom";
   const rows = Array.from({ length: count }, (_, index) => {
     const prior = previous.rows[index];
-    const last = scale.count !== "" && index === count - 1;
-    const wasLast = previous.count !== "" && index === previous.rows.length - 1;
+    const last = (scale.count !== "" || count > 1) && index === count - 1;
+    const wasLast = (previous.count !== "" || previous.rows.length > 1) && index === previous.rows.length - 1;
+    const months = last && !wasLast ? "" : (!last && wasLast && !prior?.months) ? "12" : prior?.months ?? (last ? "" : "12");
+    if (resizing && prior) return { ...prior, months };
     const line = (key: "min" | "max") => custom && index > 0
       ? prior?.[key] ?? "" : projected(scale[key], index, scale.increment);
     let coefficient = scale.coefficient;
@@ -84,14 +91,17 @@ export function updateGradeScale(previous: GradeScale, patch: Partial<Omit<Grade
       level: prior?.level ?? (previous.rows.at(-1)?.level ?? 0) + index - previous.rows.length + 1,
       min: byFactor ? coefficientAmount(scale.min, coefficient) : line("min"),
       max: line("max"), ...(byFactor ? { coefficient } : {}),
-      months: last && !wasLast ? "" : (!last && wasLast && !prior?.months) ? "12" : prior?.months ?? (last ? "" : "12")
+      months
     };
   });
   return { ...scale, rows };
 }
 
 export function editGradeRow(scale: GradeScale, index: number, field: "min" | "max" | "coefficient" | "months", value: string): GradeScale {
-  if (index === 0 && field !== "months") return updateGradeScale(scale, { [field]: value });
+  // Amount overrides leave the generator inputs unchanged, even on the first row.
+  if (scale.method === "custom" && index === 0 && field === "coefficient") {
+    return updateGradeScale(scale, { [field]: value });
+  }
   return { ...scale, rows: scale.rows.map((row, i) => i === index ? {
     ...row, [field]: value, ...(field === "coefficient" ? { min: coefficientAmount(scale.min, value) } : {})
   } : row) };

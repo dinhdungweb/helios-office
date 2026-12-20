@@ -6,8 +6,9 @@ import { TemplateActionSubmenu } from "@/components/attendance/template-action-s
 import { PayrollRowMenu, usePayrollRowMenu } from "@/components/payroll/payroll-row-menu";
 import { FormCheckbox } from "@/components/ui/form-controls";
 import { Button, IconButton, ModalDialog, StateBlock } from "@/components/ui/primitives";
-import { Check, Copy, DotsThree, PencilSimple, Plus, X } from "@/lib/icons";
-import { updateSalaryGradeStatus } from "@/lib/personnel-grade-actions";
+import { Check, Copy, DotsThree, PencilSimple, Trash, X } from "@/lib/icons";
+import { GradeToolbar } from "./salary-grade-toolbar";
+import { deleteSalaryGrade, deleteSalaryGrades, updateSalaryGradeStatus } from "@/lib/personnel-grade-actions";
 import type { SalaryGrade } from "@/lib/personnel-grades";
 import { gradeMoney } from "@/lib/salary-grade-generator";
 import { SalaryGradeSettingsDialog, type GradeEditor, type GradePosition } from "./salary-grade-settings-dialog";
@@ -32,7 +33,7 @@ export function SalaryGradeSettingsBoard({ items, positions, error, query }: Pro
   const row = menu.menu?.row;
   const [editor, setEditor] = useState<GradeEditor>();
   const confirmation = useRef<HTMLDialogElement>(null);
-  const [requested, setRequested] = useState<{ targets: SalaryGrade[]; status: SalaryGrade["status"] }>();
+  const [requested, setRequested] = useState<{ targets: SalaryGrade[]; status: SalaryGrade["status"] | "delete" }>();
   const [checked, setChecked] = useState<string[]>([]);
   const [message, setMessage] = useState("");
   const [failure, setFailure] = useState("");
@@ -52,7 +53,7 @@ export function SalaryGradeSettingsBoard({ items, positions, error, query }: Pro
     setEditor(draft);
   }
 
-  function changeStatus(targets: SalaryGrade[], status: SalaryGrade["status"]) {
+  function changeStatus(targets: SalaryGrade[], status: SalaryGrade["status"] | "delete") {
     menu.close();
     setRequested({ targets, status });
     confirmation.current?.showModal();
@@ -66,35 +67,33 @@ export function SalaryGradeSettingsBoard({ items, positions, error, query }: Pro
     setMessage("");
     start(async () => {
       const failures: string[] = [];
-      for (const item of targets) {
+      if (status === "delete" && targets.length > 1) {
+        try {
+          const result = await deleteSalaryGrades(targets.map(({id, updatedAt}) => ({id, updatedAt})));
+          if (!result.ok) failures.push(result.error);
+        } catch {
+          failures.push("Chưa xác nhận được kết quả xóa.");
+        }
+      } else for (const item of targets) {
         if (item.status === status) continue;
         try {
-          const result = await updateSalaryGradeStatus({ id: item.id, updatedAt: item.updatedAt }, status);
+          const version = { id: item.id, updatedAt: item.updatedAt };
+          const result = status === "delete" ? await deleteSalaryGrade(version) : await updateSalaryGradeStatus(version, status);
           if (!result.ok) failures.push(item.code + " – " + result.error);
         } catch {
           failures.push(item.code + " – Chưa xác nhận được kết quả cập nhật.");
         }
       }
       if (failures.length) setFailure(failures.join(" "));
-      else setMessage("Cập nhật thành công.");
+      else setMessage(status === "delete" ? "Xóa thành công." : "Cập nhật thành công.");
       setChecked([]);
       router.refresh();
     });
   }
 
   return <section className={catalog.panel} aria-label="Ngạch bậc lương" aria-busy={pending}>
-    <header className={catalog.toolbar}>
-      <nav className={catalog.tabs} aria-label="Ngạch bậc lương">
-        <span className={catalog.tab} aria-current="page">Ngạch bậc lương</span>
-      </nav>
-      {selected.length > 0 ? <div className={css.selected}>
-        <span>{selected.length} đã chọn</span>
-        {(["active", "archived"] as const).map(status =>
-          <Button key={status} variant="text" disabled={pending || selected.every(item => item.status === status)}
-            onClick={() => changeStatus(selected, status)}>{statuses[status]}</Button>)}
-        <IconButton label="Bỏ chọn" disabled={pending} onClick={() => setChecked([])}><X size={15}/></IconButton>
-      </div> : <Button variant="text" disabled={pending || !!error} onClick={() => edit({})}><Plus size={16}/>Tạo mới</Button>}
-    </header>
+    <GradeToolbar selected={selected.map(item => item.id)} create={() => edit({})}
+      remove={() => changeStatus(selected, "delete")} disabled={pending || !!error}/>
     {error ? <StateBlock tone="error" title="Chưa tải được danh mục ngạch bậc lương">{error}</StateBlock> : <>
       {failure && <p role="alert" className={catalog.error}>{failure}</p>}
       {message && <p role="status" className="export-status">{message}
@@ -121,7 +120,8 @@ export function SalaryGradeSettingsBoard({ items, positions, error, query }: Pro
                     ids.includes(item.id) ? ids.filter(id => id !== item.id) : [...ids, item.id])}/></td>
                 <td title={item.code}>{item.code}</td>
                 <td title={item.name}><button type="button" className={css.nameButton} onClick={() => edit({ source: item })}
-                  disabled={pending}>{item.name}</button></td>
+                  disabled={pending}>{item.name}</button>
+                  {item.description && <small className={css.description} title={item.description}>{item.description}</small>}</td>
                 <td title={applied}>{applied}</td>
                 <td>{item.levels.length}</td>
                 <td title={salaryRange(item)}>{salaryRange(item)}</td>
@@ -143,12 +143,13 @@ export function SalaryGradeSettingsBoard({ items, positions, error, query }: Pro
         </button>)}
       </TemplateActionSubmenu>
       <button type="button" onClick={() => edit({ source: row })}><PencilSimple size={16}/>Sửa</button>
+      <button type="button" onClick={() => changeStatus([row], "delete")}><Trash size={16}/>Xóa</button>
       <button type="button" onClick={() => edit({ source: row, duplicate: true })}><Copy size={16}/>Nhân bản</button>
     </>}</PayrollRowMenu>
-    <ModalDialog ref={confirmation} title="Xác nhận" className="department-bulk-confirm-dialog"
+    <ModalDialog ref={confirmation} title="Xác nhận" className={css.confirm}
       onCloseRequest={() => confirmation.current?.close()} onClose={() => setRequested(undefined)}>
       <div className="department-bulk-confirm-form">
-        {requested && <p>Bạn chắc chắn muốn chuyển trạng thái sang <strong>{statuses[requested.status]}</strong> ?</p>}
+        {requested?.status === "delete" ? <p>Bạn có chắc muốn xóa bản ghi này</p> : requested && <p>Bạn chắc chắn muốn chuyển trạng thái sang <strong>{statuses[requested.status]}</strong> ?</p>}
         <footer className="account-dialog-actions">
           <Button variant="primary" disabled={pending} onClick={confirmStatus}>Đồng ý</Button>
           <Button variant="secondary" onClick={() => confirmation.current?.close()}>Hủy bỏ</Button>

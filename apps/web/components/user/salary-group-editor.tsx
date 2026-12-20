@@ -4,15 +4,19 @@ import { useRef } from "react";
 import { FormDatePicker, FormSelect } from "@/components/ui/form-controls";
 import { Plus, X } from "@/lib/icons";
 import { SALARY_KIND_LABEL, formatMoney, parseMoney, type SalaryComponent, type SalaryComponentKind, type SalaryGroupInput } from "@/lib/salary-profiles";
+import type { PositionGrades } from "@/lib/personnel-grades";
+import { contractGradeOptions, type ContractStep } from "@/lib/contract-salary-grades";
+import css from "./contract-salary-grade.module.css";
 
 // Phase 4 task 4 (PY-07): the "Thông tin lương và phụ cấp" block, like 1Office: each group starts on
 // a date and holds salary / allowance lines (kind → item → amount). Used by the create form (several
 // groups) and by the "Thêm mức lương" dialog (one group).
 
-export type SalaryLineDraft = { key: number; kind: SalaryComponentKind; componentId: string; amount: string };
+export type SalaryLineDraft = { key: number; kind: SalaryComponentKind; componentId: string; amount: string; grade?: ContractStep };
 export type SalaryGroupDraft = { key: number; effectiveFrom: string; note: string; insuranceSalary: string; lines: SalaryLineDraft[] };
 
 const KIND_OPTIONS = (Object.keys(SALARY_KIND_LABEL) as SalaryComponentKind[]).map((kind) => ({ value: kind, label: SALARY_KIND_LABEL[kind] }));
+const GRADE_KINDS = [{ value: "salary", label: "Lương ngạch" }, { value: "allowance", label: "Phụ cấp" }];
 
 export function emptySalaryGroup(key: number, lineKey: number, effectiveFrom = ""): SalaryGroupDraft {
   return { key, effectiveFrom, note: "", insuranceSalary: "", lines: [{ key: lineKey, kind: "salary", componentId: "", amount: "" }] };
@@ -29,12 +33,19 @@ export function salaryGroupsPayload(groups: SalaryGroupDraft[]): { ok: true; gro
     if (!lines.length && !group.note.trim() && !group.insuranceSalary.trim()) continue;
     if (!group.effectiveFrom) return { ok: false, error: label(`chọn ngày áp dụng (Từ ngày).`) };
     if (!lines.length) return { ok: false, error: label(`thêm ít nhất một khoản lương hoặc phụ cấp.`) };
-    const parsed = [];
+    const parsed: SalaryGroupInput["lines"] = [];
     for (const line of lines) {
       if (!line.componentId) return { ok: false, error: label(`chọn khoản cho số tiền đã nhập.`) };
       const amount = parseMoney(line.amount);
       if (amount === null) return { ok: false, error: label(`số tiền phải là số nguyên (đồng).`) };
-      parsed.push({ componentId: line.componentId, amount });
+      if (line.grade) {
+        if (parsed.some(item => item.gradeId)) return { ok: false, error: label("mỗi kỳ chỉ chọn một bậc lương vị trí.") };
+        const { id, level, min, max } = line.grade;
+        if ((min != null && amount < min) || (max != null && amount > max)) {
+          return { ok: false, error: label("số tiền nằm ngoài khoảng của bậc lương đã chọn.") };
+        }
+        parsed.push({ componentId: line.componentId, amount, gradeId: id, gradeLevel: level });
+      } else parsed.push({ componentId: line.componentId, amount });
     }
     const insurance = group.insuranceSalary.trim() ? parseMoney(group.insuranceSalary) : undefined;
     if (insurance === null) return { ok: false, error: label(`lương đóng BHXH phải là số nguyên (đồng).`) };
@@ -52,6 +63,7 @@ export function SalaryGroupEditor({
   allowMultiple = true,
   hideDate = false,
   components,
+  gradeCatalog,
   groups,
   onChange
 }: {
@@ -59,12 +71,14 @@ export function SalaryGroupEditor({
   // The date comes from elsewhere (a decision's effective date).
   hideDate?: boolean;
   components: SalaryComponent[];
+  gradeCatalog?: PositionGrades | null;
   groups: SalaryGroupDraft[];
   onChange: (groups: SalaryGroupDraft[]) => void;
 }) {
   const nextKey = useRef(1000);
   const key = () => nextKey.current++;
   const active = components.filter((component) => component.status === "active");
+  const gradeOptions = gradeCatalog ? contractGradeOptions(gradeCatalog) : [];
   const optionsFor = (kind: SalaryComponentKind) => active.filter((component) => component.kind === kind).map((component) => ({ value: component.id, label: component.name }));
 
   const updateGroup = (groupKey: number, change: Partial<SalaryGroupDraft>) => onChange(groups.map((group) => (group.key === groupKey ? { ...group, ...change } : group)));
@@ -76,7 +90,8 @@ export function SalaryGroupEditor({
   }
 
   return (
-    <div className="salary-editor">
+    <div className={gradeCatalog ? `salary-editor ${css.gradeEditor}` : "salary-editor"}>
+      {gradeOptions.length > 0 && !gradeCatalog?.componentId && <p role="alert">Chưa cấu hình khoản lương cơ bản gross đang hoạt động.</p>}
       {groups.map((group, groupIndex) => (
         <fieldset className="salary-editor-group" key={group.key}>
           <legend className="sr-only">Nhóm lương {groupIndex + 1}</legend>
@@ -105,18 +120,41 @@ export function SalaryGroupEditor({
               <span>Lương và phụ cấp <b>*</b></span>
               <span>Số tiền</span>
             </div>
-            {group.lines.map((line, lineIndex) => (
+            {group.lines.map((line, lineIndex) => {
+              const gradeLine = gradeCatalog && line.kind === "salary";
+              const amount = gradeLine ? parseMoney(line.amount) : null;
+              return (
               <div className="salary-editor-line" key={line.key} role="group" aria-label={`Khoản ${lineIndex + 1}`}>
                 <div className="salary-editor-pick">
                   <FormSelect
+                    floating={!!gradeCatalog}
                     ariaLabel="Chọn lương hoặc phụ cấp"
                     defaultValue={line.kind}
                     menuLabel="Lương và phụ cấp"
-                    options={KIND_OPTIONS}
+                    options={gradeCatalog ? GRADE_KINDS : KIND_OPTIONS}
                     placeholder="Loại"
-                    onValueChange={(value) => updateLine(group.key, line.key, { kind: value as SalaryComponentKind, componentId: "" })}
+                    onValueChange={(value) => {
+                      if (value !== line.kind) updateLine(group.key, line.key, {
+                        kind: value as SalaryComponentKind, componentId: "", ...(gradeCatalog && { grade: undefined, amount: "" })
+                      });
+                    }}
                   />
-                  <FormSelect
+                  {gradeLine ? <FormSelect
+                    floating registeredOnly creatable
+                    ariaLabel="Chọn ngạch bậc"
+                    menuLabel="Ngạch bậc lương"
+                    value={line.grade ? line.grade.id + "/" + line.grade.level : ""}
+                    disabled={!gradeCatalog.componentId || !gradeOptions.length}
+                    options={gradeOptions}
+                    placeholder={gradeOptions.length ? "Chọn ngạch bậc" : "Chưa có ngạch bậc cho vị trí này"}
+                    onValueChange={value => {
+                      const choice = gradeOptions.find(item => item.value === value);
+                      if (choice && gradeCatalog.componentId) updateLine(group.key, line.key, {
+                        componentId: gradeCatalog.componentId, amount: String(choice.amount), grade: choice.grade
+                      });
+                    }}
+                  /> : <FormSelect
+                    floating={!!gradeCatalog}
                     key={`${line.key}-${line.kind}`}
                     ariaLabel={line.kind === "salary" ? "Chọn loại lương" : "Chọn loại phụ cấp"}
                     defaultValue={line.componentId || undefined}
@@ -124,21 +162,22 @@ export function SalaryGroupEditor({
                     options={optionsFor(line.kind)}
                     placeholder={line.kind === "salary" ? "Loại lương" : "Loại phụ cấp"}
                     onValueChange={(value) => updateLine(group.key, line.key, { componentId: value })}
-                  />
+                  />}
                 </div>
                 <input
                   aria-label="Số tiền"
                   className="salary-editor-amount"
                   inputMode="numeric"
                   placeholder="Nhập"
-                  value={line.amount}
+                  readOnly={!!gradeLine && !line.grade?.editable}
+                  value={amount == null ? line.amount : amount.toLocaleString("en-US")}
                   onChange={(event) => updateLine(group.key, line.key, { amount: formatTyping(event.target.value) })}
                 />
                 <button className="salary-editor-remove" type="button" aria-label={`Xóa khoản ${lineIndex + 1}`} title="Xóa khoản" onClick={() => updateGroup(group.key, { lines: group.lines.filter((item) => item.key !== line.key) })}>
                   <X size={18} weight="duotone" aria-hidden="true" />
                 </button>
               </div>
-            ))}
+            );})}
             <button className="personnel-create-add-row" type="button" aria-label="Thêm khoản lương hoặc phụ cấp" title="Thêm khoản lương hoặc phụ cấp" onClick={() => updateGroup(group.key, { lines: [...group.lines, { key: key(), kind: "allowance", componentId: "", amount: "" }] })}>
               <Plus size={17} weight="duotone" aria-hidden="true" />
             </button>

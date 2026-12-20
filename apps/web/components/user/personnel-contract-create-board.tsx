@@ -1,10 +1,10 @@
 "use client";
 
-import { useId, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { FormDatePicker, FormSelect } from "@/components/ui/form-controls";
-import { createContractAction, renewContractAction, updateContractAction, uploadContractScanAction, type ContractInput } from "@/lib/contract-actions";
+import { createContractAction, getContractGradesAction, renewContractAction, updateContractAction, uploadContractScanAction, type ContractInput } from "@/lib/contract-actions";
 import type { ContractFormOptions } from "@/lib/contract-form-options";
 import { WORK_MODE_OPTIONS, type ContractDetail } from "@/lib/contracts";
 import { formatDay } from "@/lib/employee-records";
@@ -138,6 +138,22 @@ export function PersonnelContractCreateBoard({
   const [saving, startSaving] = useTransition();
   const fileInput = useRef<HTMLInputElement | null>(null);
   const errorRef = useScrollToError(error);
+  const gradeEmployee = canSetSalary && mode !== "edit" ? form.employeeId : "";
+  const [gradeResponse, setGradeResponse] = useState<{ employee: string; result: Awaited<ReturnType<typeof getContractGradesAction>> }>();
+  useEffect(() => {
+    if (!gradeEmployee) return;
+    let active = true;
+    void getContractGradesAction(gradeEmployee).then(result => {
+      if (active) setGradeResponse({ employee: gradeEmployee, result });
+    }).catch(() => {
+      if (active) setGradeResponse({ employee: gradeEmployee, result: { ok: false, error: "Không tải được ngạch bậc lương." } });
+    });
+    return () => { active = false; };
+  }, [gradeEmployee]);
+  const result = gradeResponse?.employee === gradeEmployee ? gradeResponse.result : undefined;
+  const loadingGrades = !!gradeEmployee && !result;
+  const grades = result?.ok ? result.data.catalog : null;
+  const changedPosition = !!grades && !!form.positionId && result?.ok && form.positionId !== result.data.positionId;
 
   const set = (change: Partial<FormState>) => setForm((current) => ({ ...current, ...change }));
   const opts = (items: { id: string; name: string }[]) => items.map((item) => ({ value: item.id, label: item.name }));
@@ -147,9 +163,20 @@ export function PersonnelContractCreateBoard({
   const endHint = !form.endDate && selectedType ? (selectedType.durationMonths ? `Để trống: tự tính ${selectedType.durationMonths} tháng` : "Để trống: không thời hạn") : "dd/mm/yyyy";
 
   const chooseEmployee = (employeeId: string) => {
+    if (employeeId === form.employeeId) return;
     const employee = options.employees.find((item) => item.id === employeeId);
+    setGradeResponse(undefined);
+    setSalaryGroups([emptySalaryGroup(1, 2, form.startDate)]);
     set({ employeeId, departmentId: employee?.departmentId ?? "", positionId: employee?.positionId ?? "", jobTitleId: employee?.jobTitleId ?? "" });
     setTermsKey((value) => value + 1);
+  };
+
+  const choosePosition = (positionId: string) => {
+    if (positionId === form.positionId) return;
+    set({ positionId });
+    if (grades) setSalaryGroups(groups => groups.map(group => ({
+      ...group, lines: group.lines.map(line => line.grade ? { key: line.key, kind: line.kind, componentId: "", amount: "" } : line)
+    })));
   };
 
   const submit = () => {
@@ -214,7 +241,7 @@ export function PersonnelContractCreateBoard({
             <Select className="is-span-2" label="Tên hợp đồng" value={form.contractTypeId} options={typeOptions} onChange={(value) => set({ contractTypeId: value })} required={mode !== "edit"} />
             <div className="personnel-create-terms" key={termsKey}>
               <Select className="is-wide" label="Phòng ban" value={form.departmentId ?? ""} options={opts(options.departments)} onChange={(value) => set({ departmentId: value })} />
-              <Select className="is-wide" label="Vị trí" value={form.positionId ?? ""} options={opts(options.positions)} onChange={(value) => set({ positionId: value })} />
+              <Select className="is-wide" label="Vị trí" value={form.positionId ?? ""} options={opts(options.positions)} onChange={choosePosition} />
               <Select className="is-wide" label="Chức vụ" value={form.jobTitleId ?? ""} options={opts(options.jobTitles)} onChange={(value) => set({ jobTitleId: value })} />
             </div>
             <Select label="Hình thức làm việc" value={form.workMode ?? ""} options={WORK_MODE_OPTIONS} onChange={(value) => set({ workMode: value })} />
@@ -233,7 +260,14 @@ export function PersonnelContractCreateBoard({
           <p className="contract-form-hint">Lương của hợp đồng không sửa ở đây: dùng <strong>Phụ lục</strong> để đổi lương từ một ngày, lịch sử lương được giữ nguyên.</p>
         ) : (
           <Section title="Thông tin lương và phụ cấp">
-            {canSetSalary ? <SalaryGroupEditor components={options.salaryComponents} groups={salaryGroups} onChange={setSalaryGroups} /> : null}
+            {canSetSalary && (loadingGrades ? <p role="status">Đang tải thông tin lương…</p>
+              : result && !result.ok ? <p role="alert">{result.error}</p>
+              : <>
+                {changedPosition && <p role="alert">Cập nhật vị trí trong hồ sơ nhân sự trước khi chọn ngạch bậc cho vị trí mới.</p>}
+                <SalaryGroupEditor key={form.employeeId} components={options.salaryComponents}
+                  gradeCatalog={changedPosition ? { items: [], componentId: null } : grades}
+                  groups={salaryGroups} onChange={setSalaryGroups} />
+              </>)}
             <p className="contract-form-hint">
               {canSetSalary ? "Để trống: hợp đồng ghi lại mức lương đang áp dụng trong hồ sơ lương vào ngày hiệu lực." : "Hợp đồng ghi lại mức lương đang áp dụng trong hồ sơ lương vào ngày hiệu lực. Nhập lương mới cần quyền quản lý lương."}
             </p>
@@ -277,7 +311,7 @@ export function PersonnelContractCreateBoard({
         {error ? <p className="employee-create-error personnel-create-message" ref={errorRef} role="alert">{error}</p> : null}
 
         <footer className="personnel-create-actionbar">
-          <button className="primary-button" disabled={saving} type="submit">
+          <button className="primary-button" disabled={saving || loadingGrades} type="submit">
             <CheckCircle size={16} weight="duotone" aria-hidden="true" />
             {saving ? "ĐANG LƯU" : "CẬP NHẬT"}
           </button>

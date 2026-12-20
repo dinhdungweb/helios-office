@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional, OmitType, PartialType } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from "class-validator";
-import { CreateSalaryProfileDto } from "../salary-profiles/salary-profiles.dto";
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from "class-validator";
+import { CreateSalaryProfileDto, SalaryLineDto } from "../salary-profiles/salary-profiles.dto";
 import { TERMINATION_REASONS } from "./contract-rules";
 
 // CT-02 → CT-08 (Phase 4 task 5).
@@ -30,6 +30,27 @@ export class ContractTermsDto {
   @ApiPropertyOptional({ example: "08:00 – 17:30, thứ 2 – thứ 6" }) @IsOptional() @IsString() @MaxLength(200) workingHours?: string;
 }
 
+// A grade and level must be supplied together. Names, codes and position are
+// derived from the locked catalogue row, never supplied by the contract form.
+class ContractSalaryLineDto extends SalaryLineDto {
+  @ApiPropertyOptional()
+  @ValidateIf((line, value) => value !== undefined || line.gradeLevel !== undefined)
+  @Matches(/^[\w-]{1,128}$/)
+  gradeId?: string;
+
+  @ApiPropertyOptional()
+  @ValidateIf((line, value) => value !== undefined || line.gradeId !== undefined)
+  @IsInt() @Min(1) @Max(999)
+  gradeLevel?: number;
+}
+
+class ContractSalaryProfileDto extends OmitType(CreateSalaryProfileDto, ["lines"] as const) {
+  @ApiProperty({ type: [ContractSalaryLineDto] })
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(30) @IsObject({ each: true })
+  @Type(() => ContractSalaryLineDto) @ValidateNested({ each: true })
+  lines!: ContractSalaryLineDto[];
+}
+
 export class CreateContractDto extends ContractTermsDto {
   @ApiProperty() @IsString() employeeId!: string;
   @ApiProperty() @IsString() contractTypeId!: string;
@@ -41,13 +62,14 @@ export class CreateContractDto extends ContractTermsDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(5000) note?: string;
   // CT-09: salary groups of the form; each becomes a salary profile row (sourceType contract). Needs
   // permission.salary.manage. Without them, the contract records the salary in force on its start.
-  @ApiPropertyOptional({ type: [CreateSalaryProfileDto] })
+  @ApiPropertyOptional({ type: [ContractSalaryProfileDto] })
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(10)
   @ValidateNested({ each: true })
-  @Type(() => CreateSalaryProfileDto)
-  salaryProfiles?: CreateSalaryProfileDto[];
+  @IsObject({ each: true })
+  @Type(() => ContractSalaryProfileDto)
+  salaryProfiles?: ContractSalaryProfileDto[];
 }
 
 // Everything but the employee and the salary (salary changes go through an appendix).

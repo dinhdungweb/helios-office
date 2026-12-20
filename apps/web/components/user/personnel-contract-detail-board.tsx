@@ -125,7 +125,10 @@ function SalaryPanel({ contract }: { contract: ContractDetail }) {
                 <tr key={row.id}>
                   <td>{formatDay(row.effectiveFrom)}</td>
                   <td>{SALARY_SOURCE_LABEL[row.sourceType]}</td>
-                  <td>{row.lines.map((line) => `${line.name}: ${formatMoney(line.amount)}`).join(" · ")}</td>
+                  <td>{row.lines.map((line) => {
+                    const name = line.gradeId ? `${line.gradeCode ?? line.gradeName} · Bậc ${line.gradeLevel}` : line.name;
+                    return `${name}: ${formatMoney(line.amount)}`;
+                  }).join(" · ")}</td>
                   <td>{formatMoney(row.total)}</td>
                   <td>{row.note ?? "--"}</td>
                 </tr>

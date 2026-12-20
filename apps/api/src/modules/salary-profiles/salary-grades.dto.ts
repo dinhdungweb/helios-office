@@ -6,6 +6,7 @@ import {
 } from "class-validator";
 
 const amountLimit = 999_999_999_999;
+export const missingGradeLevel = "Vui lòng thiết lập ít nhất một bậc lương.";
 const id = /^[\w-]{1,128}$/;
 
 export class GradePositionDto {
@@ -41,7 +42,7 @@ export class CreateSalaryGradeDto {
   @IsBoolean() editable!: boolean;
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(1000) @ArrayUnique() @Matches(id, { each: true })
   positionIds!: string[];
-  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(999) @IsObject({ each: true })
+  @IsArray() @ArrayMinSize(1, { message: missingGradeLevel }) @ArrayMaxSize(999) @IsObject({ each: true })
   @ValidateNested({ each: true }) @Type(() => GradeLevelDto)
   levels!: GradeLevelDto[];
 }
@@ -49,4 +50,31 @@ export class CreateSalaryGradeDto {
 export class UpdateSalaryGradeDto extends PartialType(CreateSalaryGradeDto, { skipNullProperties: false }) {
   @IsISO8601({ strict: true }) @Matches(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/)
   updatedAt!: string;
+}
+
+export class DeleteSalaryGradeDto {
+  @IsISO8601({ strict: true }) @Matches(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/)
+  updatedAt!: string;
+}
+
+export class SalaryGradeVersionDto extends DeleteSalaryGradeDto {
+  @Matches(id) id!: string;
+}
+
+export class DeleteSalaryGradesDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(1000) @ArrayUnique((item: SalaryGradeVersionDto) => item?.id)
+  @IsObject({ each: true }) @ValidateNested({ each: true }) @Type(() => SalaryGradeVersionDto)
+  items!: SalaryGradeVersionDto[];
+}
+
+export class ExportSalaryGradesDto {
+  @ValidateIf((_, value) => value !== undefined)
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(10000) @ArrayUnique() @Matches(id, { each: true })
+  ids?: string[];
+}
+
+export class ImportSalaryGradesDto {
+  @IsOptional() @Matches(/^[1-9]\d{0,6}$/) startRow?: string;
+  @IsOptional() @Matches(/^[1-9]\d{0,6}$/) endRow?: string;
+  @IsOptional() @IsString() @MaxLength(1024) mapping?: string;
 }

@@ -36,6 +36,21 @@ function setup() {
   return { first, next, tax, decision, query, execute, prisma };
 }
 
+it("rotates the salary grade import payload without changing the history summary", async () => {
+  const { next, first, execute, query, prisma } = setup();
+  const field = { table: "SalaryGradeImport", column: "payload" };
+  const plain = JSON.stringify([{ row: 2, values: ["test", "1820164"] }]);
+  const value = first.encrypt(plain, field);
+  query.mockImplementation(async sql => sql.sql.includes('FROM "SalaryGradeImport"') && !sql.sql.includes('"id" >')
+    ? [{ id: "history", value }] : []);
+  expect(await rotatePii(prisma, next, true)).toEqual({ checked: 1, changed: 1, concurrent: 0 });
+  const sql = execute.mock.calls[0][0];
+  expect(sql.sql).toContain('UPDATE "SalaryGradeImport" SET "payload"');
+  expect(sql.values.slice(1)).toEqual(["history", value]);
+  expect(next.decrypt(String(sql.values[0]), field)).toBe(plain);
+  expect(next.needsRotation(String(sql.values[0]))).toBe(false);
+});
+
 it("previews and rotates scalar and JSON amounts without touching indexes or business fields", async () => {
   const { next, tax, decision, execute, prisma, first } = setup();
   expect(await rotatePii(prisma, next, false)).toEqual({ checked: 2, changed: 2, concurrent: 0 });

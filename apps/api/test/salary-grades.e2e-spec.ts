@@ -1,5 +1,7 @@
 import { type INestApplication, UnauthorizedException } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
+import { Prisma } from "@prisma/client";
+import * as ExcelJS from "exceljs";
 import request from "supertest";
 import { AppModule } from "../src/app.module";
 import { configureApp } from "../src/app.setup";
@@ -42,11 +44,15 @@ describe("HR-04 salary grades and employee choices (e2e)", () => {
     jobPosition: { findMany: async () => [{ id: "p", name: "QA", code: "QA" }], count: jest.fn().mockResolvedValue(2) },
     salaryComponent: { findMany: async () => [component] },
     salaryGrade: {
-      findMany: jest.fn(), create: jest.fn(), findFirst: jest.fn(), update: jest.fn(), findUnique: jest.fn()
+      findMany: jest.fn(), create: jest.fn(), findFirst: jest.fn(), update: jest.fn(), findUnique: jest.fn(),
+      createManyAndReturn: jest.fn(), deleteMany: jest.fn()
     },
+    salaryGradeImport: { create: jest.fn(), findMany: jest.fn(), findUnique: jest.fn() },
+    salaryGradeLevel: { createMany: jest.fn() },
+    salaryGradePosition: { createMany: jest.fn() },
     salaryProfile: { findMany: jest.fn().mockResolvedValue([]), create: jest.fn().mockResolvedValue({ id: "rev" }) },
-    salaryProfileLine: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
-    auditLog: { create: jest.fn() }
+    salaryProfileLine: { updateMany: jest.fn().mockResolvedValue({ count: 1 }), findFirst: jest.fn() },
+    auditLog: { create: jest.fn(), createMany: jest.fn() }
   };
 
   beforeAll(async () => {
@@ -186,4 +192,171 @@ describe("HR-04 salary grades and employee choices (e2e)", () => {
     expect(edited.body.levels).toEqual(input.levels.map(level => ({ ...level, amount: 2100000 * level.coefficient })));
     expect(JSON.stringify(db.auditLog.create.mock.calls)).not.toMatch(/2000000|2100000|3500000|3675000/);
   });
+
+  const transfer = (method: "get" | "post" | "delete", endpoint: string, actor = "both") =>
+    request(app.getHttpServer())[method](catalog + "/" + endpoint).set("Authorization", "Bearer " + actor);
+
+  it("guards all transfer and delete endpoints with company salary access", async () => {
+    const version = { updatedAt: updatedAt.toISOString() };
+    await request(app.getHttpServer()).post(catalog + "/export").send({}).expect(401);
+    for (const actor of ["hr", "limited"]) {
+      await transfer("post", "export", actor).send({}).expect(403);
+      await transfer("post", "import", actor).expect(403);
+      await transfer("get", "import-history", actor).expect(403);
+      await transfer("get", "import-history/demo", actor).expect(403);
+      await transfer("delete", "g", actor).send(version).expect(403);
+      await transfer("post", "delete", actor).send({ items: [{ id: "g", ...version }] }).expect(403);
+    }
+    await transfer("post", "export").send({ ids: [] }).expect(400);
+    await transfer("post", "import").expect(400);
+    await transfer("delete", "g").send({}).expect(400);
+    expect(db.salaryGrade.deleteMany).not.toHaveBeenCalled();
+    expect(db.salaryGradeImport.create).not.toHaveBeenCalled();
+  });
+
+  it("matches the import diagnostics on duplicate codes and missing salary steps during manual entry", async () => {
+    db.salaryGrade.create.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError("Unique constraint failed", { code: "P2002", clientVersion: "7" })
+    );
+    const duplicate = await create(grade).expect(409);
+    expect(duplicate.body.message).toBe("Mã ngạch đã tồn tại, hãy chọn mã khác.");
+    const missing = await create({ ...grade, levels: [] }).expect(400);
+    expect(missing.body.message).toContain("Vui lòng thiết lập ít nhất một bậc lương.");
+  });
+
+  it("exports only selected grades and downloads an empty sheet with fourteen headers", async () => {
+    const parse = (res: request.Response, callback: (error: Error | null, data: Buffer) => void) => {
+      const chunks: Buffer[] = [];
+      res.on("data", chunk => chunks.push(chunk));
+      res.on("end", () => callback(null, Buffer.concat(chunks)));
+    };
+    const sorted = expect.objectContaining({ orderBy: [{ createdAt: "asc" }, { codeKey: "asc" }] });
+    db.salaryGrade.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+    await get(catalog).expect(200);
+    expect(db.salaryGrade.findMany).toHaveBeenLastCalledWith(sorted);
+    const blank = await transfer("post", "export").send({}).buffer(true).parse(parse).expect(200);
+    expect(db.salaryGrade.findMany).toHaveBeenLastCalledWith(sorted);
+    expect(blank.headers["content-disposition"]).toContain(".xlsx");
+    expect(blank.headers["cache-control"]).toContain("no-store");
+    const read = async (buffer: Buffer) => {
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(buffer as unknown as ArrayBuffer);
+      return wb.worksheets[0];
+    };
+    const sheet = await read(blank.body);
+    expect(sheet.getCell("A1").value).toBe("Mã ngạch");
+    expect(sheet.getCell("N1").value).toBe("Hệ số");
+    expect(sheet.actualRowCount).toBe(1);
+    db.salaryGrade.findMany.mockResolvedValueOnce([]);
+    await transfer("post", "export").send({ ids: ["missing"] }).expect(409);
+    expect(db.salaryGrade.findMany).toHaveBeenLastCalledWith(expect.objectContaining({ where: { id: { in: ["missing"] } } }));
+  });
+
+  it("verifies, persists, skips duplicates, exposes encrypted history only to managers and audits no amounts", async () => {
+    const wb = new ExcelJS.Workbook();
+    const sheet = wb.addWorksheet("Import");
+    sheet.addRow(["Bảng thử"]);
+    sheet.addRow(["Mã", "Tên", "Vị trí", "Bậc", "Tiền"]);
+    sheet.addRow(["OLD", "Ngạch cũ", "QA", 1, 10000]);
+    sheet.addRow(["NEW", "Ngạch mới", "QA", 1, 1820164]);
+    sheet.addRow(["NEW", "Ngạch mới", "QA", 2, 2002000]);
+    sheet.addRow(["MISS", "Sai vị trí", "Không tồn tại", 1, 3000000]);
+    sheet.addRow(["SKIP", "Ngoài khoảng", "QA", 1, 123]);
+    const file = Buffer.from(await wb.xlsx.writeBuffer());
+    db.salaryGrade.findMany.mockResolvedValueOnce([{ codeKey: "old" }]);
+    db.salaryGrade.createManyAndReturn.mockResolvedValueOnce([{ id: "id-new", codeKey: "new" }]);
+    db.salaryGradeImport.create.mockResolvedValueOnce({ id: "sample" });
+    const result = await transfer("post", "import", "pay")
+      .field("startRow", "3").field("endRow", "6")
+      .field("mapping", JSON.stringify({ code: "A", name: "B", positions: "C", level: "D", amount: "E" }))
+      .attach("file", file, "Ngạch bậc lương.xlsx").expect(200);
+    expect(result.body).toMatchObject({
+      id: "sample", fileName: "Ngạch bậc lương.xlsx", imported: 2, importedGrades: 1, skipped: 1, failed: 1, total: 4
+    });
+    expect(result.body.rows.map((row: { status: string }) => row.status)).toEqual(["error", "success", "success", "error"]);
+    expect(result.body.rows[0].messages).toEqual(["Mã ngạch đã tồn tại, hãy chọn mã khác."]);
+    expect(db.salaryGrade.createManyAndReturn).toHaveBeenCalledWith(expect.objectContaining({
+      data: [expect.objectContaining({ code: "NEW", codeKey: "new", createdById: "pay" })], skipDuplicates: true
+    }));
+    const created = db.salaryGradeLevel.createMany.mock.calls[0][0].data;
+    expect(created.map((row: { level: number }) => row.level)).toEqual([1, 2]);
+    expect(created[0].amount).toMatch(/^pii:v1:/);
+    expect(db.salaryGradePosition.createMany).toHaveBeenCalledWith({ data: [{ gradeId: "id-new", positionId: "p" }] });
+    const { payload, ...summary } = db.salaryGradeImport.create.mock.calls[0][0].data;
+    expect(payload).toMatch(/^pii:v1:/);
+    expect(payload).not.toContain("2002000");
+    db.salaryGradeImport.findMany.mockResolvedValueOnce([{ id: "sample", ...summary }]);
+    const history = await transfer("get", "import-history").expect(200);
+    expect(history.body.items[0]).toMatchObject({ id: "sample", imported: 2, createdBy: "pay" });
+    expect(db.salaryGradeImport.findMany.mock.calls[0][0].select.payload).toBeUndefined();
+    db.salaryGradeImport.findUnique.mockResolvedValueOnce({ id: "sample", ...summary, payload });
+    const detail = await transfer("get", "import-history/sample").expect(200);
+    expect(detail.body.rows).toEqual(result.body.rows);
+    await transfer("get", "import-history/missing").expect(404);
+    expect(JSON.stringify(db.auditLog.createMany.mock.calls)).not.toMatch(/1820164|2002000|3000000/);
+    expect(JSON.stringify(db.auditLog.create.mock.calls)).not.toMatch(/1820164|2002000|3000000/);
+  });
+
+  it("does not overwrite a grade or attach its new levels if another import won the creation race", async () => {
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet("Dữ liệu");
+    sheet.addRow(["Mã ngạch"]);
+    sheet.addRow(["RACE", "Ngạch mới", "", "QA", "", "", "", 1, 2500000]);
+    sheet.addRow(["RACE", "Ngạch mới", "", "QA", "", "", "", 2, 2800000]);
+    db.salaryGrade.findMany.mockResolvedValueOnce([]);
+    db.salaryGrade.createManyAndReturn.mockResolvedValueOnce([]);
+    db.salaryGradeImport.create.mockResolvedValueOnce({ id: "lost-race" });
+    db.salaryGradeLevel.createMany.mockClear();
+    db.salaryGradePosition.createMany.mockClear();
+    db.salaryGrade.update.mockClear();
+    const file = Buffer.from(await workbook.xlsx.writeBuffer());
+    const response = await transfer("post", "import").attach("file", file, "race.xlsx").expect(200);
+    expect(response.body).toMatchObject({ id: "lost-race", total: 2, imported: 0, importedGrades: 0, skipped: 2, failed: 0 });
+    expect(response.body.rows.map((row: { status: string }) => row.status)).toEqual(["error", "error"]);
+    expect(db.salaryGradeLevel.createMany).not.toHaveBeenCalled();
+    expect(db.salaryGradePosition.createMany).not.toHaveBeenCalled();
+    expect(db.salaryGrade.update).not.toHaveBeenCalled();
+  });
+
+  it("does not delete a stale or referenced grade and audits deletion of the requested version", async () => {
+    const original = { id: "g", status: "active", updatedAt };
+    db.$queryRaw.mockResolvedValueOnce([original]).mockResolvedValueOnce([original]).mockResolvedValueOnce([original]);
+    await transfer("delete", "g").send({ updatedAt: "2026-12-18T01:01:01.001Z" }).expect(409);
+    db.salaryProfileLine.findFirst.mockResolvedValueOnce({ id: "line" });
+    await transfer("delete", "g").send({ updatedAt }).expect(409);
+    expect(db.salaryGrade.deleteMany).not.toHaveBeenCalled();
+    db.salaryGrade.deleteMany.mockResolvedValueOnce({ count: 1 });
+    await transfer("delete", "g").send({ updatedAt }).expect(200, { id: "g" });
+    expect(db.salaryGrade.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ["g"] } } });
+    expect(db.auditLog.createMany).toHaveBeenLastCalledWith({
+      data: [expect.objectContaining({ action: "salary_grade.delete", entityId: "g" })]
+    });
+  });
+
+  it("locks the entire selection and never removes a subset if one grade is missing, stale or in use", async () => {
+    db.salaryGrade.deleteMany.mockClear();
+    const items = [{ id: "b", updatedAt }, { id: "a", updatedAt }];
+    const rows = items.map(row => ({ ...row, status: "active" }));
+    const remove = () => transfer("post", "delete").send({ items });
+    for (const invalid of [[], [items[0], items[0]], [{ id: "", updatedAt }], [{ id: "b" }]]) {
+      await transfer("post", "delete").send({ items: invalid }).expect(400);
+    }
+    db.$queryRaw.mockResolvedValueOnce([rows[0]]);
+    await remove().expect(404);
+    db.$queryRaw.mockResolvedValueOnce([rows[0], { ...rows[1], updatedAt: new Date(0) }]);
+    await remove().expect(409);
+    db.$queryRaw.mockResolvedValueOnce(rows);
+    db.salaryProfileLine.findFirst.mockResolvedValueOnce({ id: "line" });
+    await remove().expect(409);
+    expect(db.salaryGrade.deleteMany).not.toHaveBeenCalled();
+    db.$queryRaw.mockResolvedValueOnce(rows);
+    db.salaryGrade.deleteMany.mockResolvedValueOnce({ count: 2 });
+    await remove().expect(200, { count: 2 });
+    expect(db.$queryRaw.mock.calls.at(-1)![0].join("")).toContain('ORDER BY "id" FOR UPDATE');
+    expect(db.salaryGrade.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ["b", "a"] } } });
+    expect(db.auditLog.createMany).toHaveBeenLastCalledWith({
+      data: rows.map(row => expect.objectContaining({ action: "salary_grade.delete", entityId: row.id }))
+    });
+  });
+
 });

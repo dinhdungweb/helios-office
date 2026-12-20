@@ -1,3 +1,7 @@
+## 20/12/2026 · HR-04, CT-02, CT-03, CT-05 · Ngạch bậc lương
+
+Đã mở danh sách, chọn dòng, menu chuột phải, tạo, chỉnh sửa, nhân bản, chuyển trạng thái, xác nhận xóa, Import, lịch sử, kết quả và chọn ngạch khi lập hợp đồng trên Chrome HELIOSOFFICIAL. Đối chiếu các lần nhập 4003–4006 trên Trial. QA lưu và mở lại đúng 3.700.000 đồng, không đổi khi tắt ngạch. 96 ô của lần nhập 6/6 trùng Trial. Tệp Excel Helios tải thực tế có 14 cột. Bổ sung kiểm tra quyền, chống ghi đè, bảo vệ liên kết hợp đồng và mã hóa chi tiết nhập. [Kết quả kiểm tra](test-reports/2026-12-20-hr04-grade-settings.md).
+
 ## 19/12/2026 · HR-04 · Đối chiếu 10 thẻ và hoàn thiện ba luồng sửa hồ sơ
 
 - Đã kiểm tra từng thẻ trên production trước phát hành. Đã dùng Chrome HELIOSOFFICIAL đối chiếu Trial với QA local. Đọc QR hoặc OCR trên thiết bị, sửa hay bỏ kết quả từng trường rồi mới điền vào bản nháp. Địa chỉ có nhiều điểm đến cần người dùng chọn.

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
-import type { PositionGrades, SalaryGrade, SalaryGradeCatalog } from "./personnel-grades";
+import type { GradeImportDetail, GradeImportSummary, PositionGrades, SalaryGrade, SalaryGradeCatalog } from "./personnel-grades";
 
 type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 const validId = /^[\w-]{1,128}$/;
@@ -51,4 +51,61 @@ export async function updateSalaryGradeStatus(existing: Pick<SalaryGrade, "id" |
   if (!result.ok) return result;
   revalidatePath("/admin/settings/salary-grades");
   return { ok: true, grade: result.data } as const;
+}
+
+export async function deleteSalaryGrade(existing: Pick<SalaryGrade, "id" | "updatedAt">) {
+  if (!validId.test(existing.id)) return { ok: false, error: "Mã định danh không hợp lệ." } as const;
+  const result = await request<{ id: string }>("/salary-grades/" + existing.id, "DELETE", { updatedAt: existing.updatedAt });
+  if (result.ok) revalidatePath("/admin/settings/salary-grades");
+  return result;
+}
+
+export async function getGradeHistory() {
+  return request<{items: GradeImportSummary[]}>("/salary-grades/import-history");
+}
+
+export async function getGradeDetail(id: string) {
+  if (!id || !validId.test(id)) return { ok: false, error: "Lần import không hợp lệ." } as const;
+  return request<GradeImportDetail>("/salary-grades/import-history/" + id);
+}
+
+export async function importGrades(data: FormData): Promise<Result<string>> {
+  const token = await getSessionAccessToken();
+  if (!token) return { ok: false, error: "Phiên đăng nhập đã hết hạn." };
+  try {
+    const response = await fetch(getApiBaseUrl() + "/salary-grades/import", {
+      method: "POST", headers: { Authorization: "Bearer " + token }, body: data, cache: "no-store"
+    });
+    const record = await response.json().catch(() => null);
+    if (response.ok && record?.id) {
+      revalidatePath("/admin/settings/salary-grades", "layout");
+      return { ok: true, data: record.id };
+    }
+    const message = Array.isArray(record?.message) ? record.message.join(". ") : record?.message;
+    return { ok: false, error: response.status < 500 && typeof message === "string" ? message : "Không nhập được tệp Excel." };
+  } catch {
+    return { ok: false, error: "Mất kết nối. Hãy kiểm tra lịch sử import trước khi thử lại." };
+  }
+}
+
+export async function exportGrades(ids: string[]): Promise<Result<string>> {
+  const token = await getSessionAccessToken();
+  if (!token) return { ok: false, error: "Phiên đăng nhập đã hết hạn." };
+  try {
+    const response = await fetch(getApiBaseUrl() + "/salary-grades/export", {
+      method: "POST", cache: "no-store", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify(ids.length ? { ids } : {})
+    });
+    if (response.ok) return { ok: true, data: Buffer.from(await response.arrayBuffer()).toString("base64") };
+    const record = await response.json().catch(() => null);
+    return { ok: false, error: response.status < 500 && typeof record?.message === "string" ? record.message : "Không xuất được tệp Excel." };
+  } catch {
+    return { ok: false, error: "Không kết nối được máy chủ." };
+  }
+}
+
+export async function deleteSalaryGrades(items: Pick<SalaryGrade, "id" | "updatedAt">[]) {
+  const result = await request<{count: number}>("/salary-grades/delete", "POST", { items });
+  if (result.ok) revalidatePath("/admin/settings/salary-grades");
+  return result;
 }

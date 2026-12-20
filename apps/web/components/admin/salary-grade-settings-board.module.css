@@ -11,7 +11,7 @@
 .table { min-width: 950px; }
 .table :is(th,td) {
   height: 45px;
-  padding: 0 var(--space-7);
+  padding: 0 var(--space-8);
   border-bottom: 1px solid var(--color-border-subtle);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -22,15 +22,18 @@
   font-size: var(--font-size-sm);
   font-weight: 400;
 }
-.table th:first-child { width: 49px; }
-.table th:nth-child(2) { width: 116px; }
-.table th:nth-child(5) { width: 74px; }
-.table th:nth-child(6) { width: 210px; }
-.table th:last-child { width: 155px; }
+.table th:first-child { width: 5%; }
+.table th:nth-child(2) { width: 17.3%; }
+.table th:nth-child(5) { width: 7.5%; }
+.table th:nth-child(6) { width: 19.5%; }
+.table th:last-child { width: 14.6%; }
 .table tbody tr:is(:hover,:focus-within) { background: var(--color-surface-strong); }
 .table tbody tr[aria-selected="true"] { background: var(--color-primary-soft); }
 .table .empty { height: 160px; text-align: center; color: var(--color-text-secondary); }
-.table td:last-child { position: relative; }
+.table td:last-child { position: relative; text-align: center; }
+.table th:last-child { text-align: center; }
+.table th { font-weight: 500; }
+.table td:last-child > span { font-size: 11px; }
 .table .more { position: absolute; right: var(--space-5); top: 6px; opacity: 0; }
 .table tr:is(:hover,:focus-within) .more { opacity: 1; }
 .nameButton {
@@ -48,44 +51,51 @@
   cursor: pointer;
 }
 .nameButton:hover { text-decoration: underline; }
-.selected {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-5);
-  align-items: center;
-  justify-content: flex-end;
-  font-size: var(--font-size-sm);
-}
+.table th:nth-child(3) { width: 19.7%; }
+.table td:has(.description) { height: 60px; }
+.description { display: block; font-size: var(--font-size-sm); color: var(--color-text-secondary); overflow: hidden; text-overflow: ellipsis; }
+.confirm:global(.account-dialog) { width: min(274px, calc(100vw - 32px)); }
+.confirm :global(.account-dialog-header) { min-height: 48px; padding: 6px 16px; }
+.confirm :global(.department-bulk-confirm-form) { padding: 8px 14px 10px; text-align: center; gap: 8px; }
+.confirm :global(.account-dialog-actions) { justify-content: center; padding: 0; border: 0; }
 
+.confirm :global(.account-dialog-header h2) { font-size: var(--font-size-md); }
+.confirm :global(.account-dialog-header button) { color: var(--color-accent-primary); }
+.confirm > p { font-size: var(--font-size-md); padding: 12px; margin: 0; }
 .dialog:global(.account-dialog) {
   width: min(800px, calc(100vw - 32px));
-  max-height: calc(100dvh - 32px);
+  max-height: calc(100dvh - 40px);
+  border: 0;
   border-radius: var(--radius-md);
+  box-shadow: var(--shadow-popover);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-base);
 }
 .dialog:global(.account-dialog)[open] { display: flex; flex-direction: column; }
 .dialog::backdrop { background: rgb(0 0 0 / 20%); }
 .dialog :global(.account-dialog-header) {
-  min-height: 50px;
-  padding: var(--space-5) var(--space-8);
+  flex: 0 0 48px;
+  padding: 0 var(--space-8);
 }
 .dialog :global(.account-dialog-header h2) {
-  font-size: var(--font-size-lg);
+  font-size: var(--font-size-md);
   line-height: var(--line-height-base);
-  font-weight: 500;
+  font-weight: var(--font-weight-strong);
 }
 .dialog :global(.account-dialog-header .icon-button) {
   color: var(--color-accent-primary);
   width: 32px;
   height: 32px;
+  margin-right: calc(-1 * var(--space-5));
 }
 .body {
   min-height: 0;
-  padding: var(--space-8) var(--space-8) 24px;
+  padding: 28px var(--space-8) 24px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scroll-padding-top: var(--space-8);
+  scroll-padding-block: var(--space-8);
 }
-.body details + details { margin-top: 20px; }
+.body details + details { margin-top: 36px; }
 .body summary {
   display: flex;
   align-items: center;
@@ -94,7 +104,7 @@
   width: fit-content;
   list-style: none;
   font-size: var(--font-size-md);
-  font-weight: 500;
+  font-weight: 600;
   color: var(--color-accent-primary);
 }
 .body summary::-webkit-details-marker { display: none; }
@@ -104,28 +114,55 @@
   display: grid;
   grid-template-columns: minmax(0,1fr);
   gap: 20px;
-  padding-top: 20px;
+  padding-top: 19px;
 }
 .section > * { width: min(600px,100%); }
+.section > :global(.form-checkbox) {
+  gap: var(--space-8);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-md);
+}
+.status {
+  min-width: 0;
+  min-height: 60px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-7) 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.status legend { padding: 0 0 var(--space-7); color: var(--color-text-secondary); }
+.status label { display: flex; align-items: center; gap: var(--space-5); cursor: pointer; }
+.status input { width: 18px; height: 18px; margin: 0; accent-color: var(--color-accent-primary); cursor: pointer; }
 .three, .four { display: grid; gap: var(--space-5); min-width: 0; }
 .three { grid-template-columns: repeat(3,minmax(0,1fr)); }
 .name { grid-column: span 2; }
 .four { grid-template-columns: minmax(0,195fr) minmax(0,93fr) repeat(2,minmax(0,144fr)); }
-.field { position: relative; min-width: 0; }
-.field > span {
+.field, .number { position: relative; min-width: 0; }
+.caption {
   position: absolute;
   z-index: 1;
   inset: -9px auto auto 9px;
-  line-height: 18px;
   padding-inline: var(--space-3);
+  line-height: 18px;
   background: var(--color-surface-muted);
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
   white-space: nowrap;
   pointer-events: none;
 }
+.field[data-empty]:not(:focus-within) .caption {
+  max-width: calc(100% - 22px);
+  top: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: transparent;
+  font-size: var(--font-size-md);
+}
+.field[data-empty]:not(:focus-within) input::placeholder { color: transparent; }
 .field em { font-style: normal; color: var(--color-danger); }
-.field > input, .field :global(.leave-control) {
+.dialog .section :global(.form-input), .dialog .section :global(.leave-control) {
   height: 48px;
   min-width: 0;
   width: 100%;
@@ -137,49 +174,74 @@
   line-height: var(--line-height-base);
   background: var(--color-surface-muted);
 }
+.dialog .section .number input { text-align: right; }
+.dialog .section .number[data-unit="months"] input { padding-right: 62px; }
+.dialog .section .number[data-unit="percent"] input { padding-right: 36px; }
+.number > span {
+  position: absolute;
+  right: var(--space-7);
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--color-text-secondary);
+  pointer-events: none;
+}
+.positions > div > div:first-child { border-color: var(--color-border-strong); }
+.positions[data-empty]:not(:focus-within) button[aria-expanded] { font-size: 0; }
+.positions div:has(> button[aria-expanded]) > div { min-width: 0; max-width: 100%; }
+.positions div:has(> button[aria-expanded]) > div > span { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.positions [role="group"] { box-shadow: var(--shadow-popover); }
 .field :global(.form-select) { width: 100%; min-width: 0; }
 .field :global(.leave-control) > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .field :global(.leave-control) > svg { flex: 0 0 auto; }
-.field > input:disabled {
+.dialog .section input:is(:disabled,[readonly]) {
+  border-color: var(--color-border-subtle);
   background: var(--color-surface-strong);
   color: var(--color-text-secondary);
 }
-.field > input:focus, .field :global(.leave-control.is-open) { border-color: var(--color-accent-primary); }
-.field > input:focus, .dialog summary:focus-visible, .nameButton:focus-visible {
+.dialog .section input:not(:disabled,[readonly]):hover { border-color: var(--color-text-secondary); }
+.dialog .section input:not(:disabled,[readonly]):focus, .field :global(.leave-control.is-open) {
+  border-color: var(--color-accent-primary);
+}
+.dialog .section input:not([type="checkbox"]):focus-visible,
+.dialog :is(summary, button, [tabindex="0"]):focus-visible, .nameButton:focus-visible {
   outline: 1px solid var(--color-accent-primary);
   outline-offset: 1px;
 }
-.section > .gridWrap { width: 100%; min-width: 0; overflow-x: auto; }
-.levels { min-width: 575px; text-align: center; }
-.levels :is(th,td) {
-  height: 45px;
-  padding: var(--space-4) var(--space-5);
-  border: 1px solid var(--color-border-subtle);
+.section > .gridWrap { width: calc(100% + 4px); min-width: 0; overflow-x: auto; padding: 2px; margin: -2px; }
+.levels {
+  width: 723px;
+  text-align: left;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
 }
-.levels th { background: var(--color-surface-strong); }
-.levels th:first-child { width: 48px; }
-.levels th[aria-label] { width: 44px; }
-.levels td input {
-  width: 100%;
-  height: 34px;
-  min-width: 0;
-  padding-inline: var(--space-4);
-  text-align: center;
+.levels .numberColumn { width: 56px; }
+.levels[data-kind="fixed"] { width: 602px; }
+.levels[data-kind="range"] { width: 728px; }
+.levels .factorColumn { width: 121px; }
+.levels :is(th,td) { padding: 0 var(--space-5) 0 0; }
+.levels th {
+  font-size: var(--font-size-sm);
+  line-height: 18px;
+  color: var(--color-text-secondary);
+  padding-bottom: var(--space-5);
+  font-weight: var(--font-weight-regular);
 }
-.levels td button { width: 24px; height: 24px; min-height: 24px; }
-.section > .add {
-  width: 26px;
-  height: 26px;
-  min-height: 26px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 50%;
-}
+.levels tr + tr td { padding-top: var(--space-7); }
+.levels td:first-child input { text-align: center; }
+.hint { margin: 0; color: var(--color-text-secondary); font-size: var(--font-size-sm); line-height: 18px; }
 .dialog .footer {
-  padding: var(--space-5);
+  flex-shrink: 0;
+  align-items: center;
+  padding: var(--space-5) var(--space-8);
+  min-height: 54px;
   border-top: 1px solid var(--color-border-subtle);
 }
 .dialog .footer button { min-height: 36px; height: 36px; font-size: var(--font-size-sm); }
 .dialog > :global(.account-dialog-error) { margin: var(--space-5) var(--space-8); max-height: 20dvh; overflow-y: auto; }
+.warning { display: block; margin-top: var(--space-3); color: var(--color-danger); font-size: var(--font-size-sm); line-height: 18px; }
+.dialog .field[data-missing] :global(.form-input),
+.dialog .positions[data-missing] > div > div:first-child { border-color: var(--color-danger); }
 @media (hover:none) { .table .more { opacity: 1; } }
 @media (max-width:650px) {
   .three, .four { grid-template-columns: repeat(2,minmax(0,1fr)); row-gap: 20px; }

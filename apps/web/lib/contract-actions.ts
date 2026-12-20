@@ -5,6 +5,7 @@ import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
 import type { TerminationReason } from "@/lib/contracts";
 import type { SalaryGroupInput } from "@/lib/salary-profiles";
+import type { PositionGrades } from "@/lib/personnel-grades";
 
 // Phase 4 task 5: contract changes (CT-03 → CT-08, CT-12). Ids are checked so an action cannot be
 // pointed at another route.
@@ -26,7 +27,7 @@ export type ContractInput = ContractTermsInput & {
   salaryProfiles?: SalaryGroupInput[];
 };
 
-async function send<T>(path: string, method: "POST" | "PATCH" | "DELETE", body?: unknown | FormData): Promise<Result<{ data: T }>> {
+async function send<T>(path: string, method: "GET" | "POST" | "PATCH" | "DELETE", body?: unknown | FormData): Promise<Result<{ data: T }>> {
   const accessToken = await getSessionAccessToken();
   if (!accessToken) return { ok: false, error: "Phiên đăng nhập đã hết hạn. Đăng nhập lại để tiếp tục." };
   try {
@@ -42,7 +43,8 @@ async function send<T>(path: string, method: "POST" | "PATCH" | "DELETE", body?:
     const message = (Array.isArray(payload?.message) ? payload.message : payload?.message ? [payload.message] : []).map((item) => item.replace(/^(?:[A-Za-z]+\.(?:\d+\.)?)+/, "")).join(". ");
     if (response.status === 403) return { ok: false, error: message || "Tài khoản hiện tại không có quyền với hợp đồng này." };
     if (response.status === 413) return { ok: false, error: "Tệp quá lớn (tối đa 10 MB)." };
-    return { ok: false, error: response.status >= 500 || !message ? "Không lưu được. Vui lòng thử lại sau." : message };
+    const unavailable = method === "GET" ? "Không tải được ngạch bậc lương." : "Không lưu được. Vui lòng thử lại sau.";
+    return { ok: false, error: response.status >= 500 || !message ? unavailable : message };
   } catch {
     return { ok: false, error: "Không kết nối được máy chủ. Vui lòng thử lại sau." };
   }
@@ -55,6 +57,11 @@ function refresh(contractId?: string) {
 }
 
 const clean = <T extends Record<string, unknown>>(input: T) => Object.fromEntries(Object.entries(input).filter(([, value]) => value !== "" && value !== undefined && value !== null)) as T;
+
+export async function getContractGradesAction(employeeId: string) {
+  if (!ID.test(employeeId)) return { ok: false as const, error: "Chọn nhân sự." };
+  return send<{ positionId: string | null; catalog: PositionGrades | null }>(`/contracts/employee/${employeeId}/salary-grades`, "GET");
+}
 
 export async function createContractAction(input: ContractInput): Promise<Result<{ id: string }>> {
   if (!input.employeeId || !ID.test(input.employeeId)) return { ok: false, error: "Chọn nhân sự." };

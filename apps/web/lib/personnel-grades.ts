@@ -22,3 +22,11 @@ export function gradeOptions(data: PositionGrades) {
     };
   }));
 }
+
+export type GradeImportSummary = {
+  id: string; fileName: string; createdBy: string; createdAt: string; finishedAt: string;
+  total: number; imported: number; importedGrades: number; skipped: number; failed: number;
+};
+export type GradeImportDetail = GradeImportSummary & {
+  rows: Array<{row: number; values: string[]; messages: string[]; status: "success" | "skipped" | "error"}>;
+};

@@ -1,0 +1,72 @@
+.gradeEditor {
+  width: min(550px, 100%);
+  min-width: 0;
+}
+.gradeEditor :global(.salary-editor-group) {
+  min-width: 0;
+  padding-inline: 20px;
+}
+.gradeEditor :global(.salary-editor-line) {
+  grid-template-columns: minmax(0, 370px) 100px 20px;
+  gap: var(--space-5);
+}
+.gradeEditor :global(.salary-editor-pick) {
+  grid-template-columns: minmax(0, 140px) minmax(0, 1fr);
+}
+.gradeEditor :global(.salary-editor-amount),
+.gradeEditor :global(.salary-editor-pick .leave-control) {
+  height: 48px;
+  min-width: 0;
+  background: var(--color-surface-muted) !important;
+}
+.gradeEditor :global(.salary-editor-amount[readonly]) {
+  background: var(--color-surface-strong) !important;
+}
+/* The shared floating selector writes viewport coordinates after every scroll. */
+.gradeEditor :global(.salary-editor-pick .form-menu-floating) {
+  position: fixed !important;
+  right: auto;
+  bottom: auto;
+  z-index: 90;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-xs);
+  background: var(--color-surface-muted);
+}
+.gradeEditor :global(.salary-editor-pick .form-select-option) {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 var(--space-6);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 760px) {
+  .gradeEditor :global(.salary-editor-pick .form-select:last-child .form-menu-floating) {
+    min-width: 370px;
+  }
+  .gradeEditor :global(.salary-editor-pick .form-select-option) > span {
+    font-weight: normal;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+.gradeEditor :global(.salary-editor-pick .form-select) {
+  min-width: 0;
+  width: 100%;
+}
+.gradeEditor :global(.salary-editor-pick .leave-control) > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gradeEditor :global(.salary-editor-amount) {
+  padding-inline: var(--space-5);
+}
+@media (max-width: 600px) {
+  .gradeEditor :global(.salary-editor-head) { grid-template-columns: minmax(0, 1fr); }
+  .gradeEditor :global(.salary-editor-pick) { grid-template-columns: 44% minmax(0, 1fr); }
+  .gradeEditor :global(.salary-editor-line) { grid-template-columns: minmax(0, 1fr) 85px 20px; }
+}

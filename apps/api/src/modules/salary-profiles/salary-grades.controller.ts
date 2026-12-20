@@ -1,11 +1,20 @@
-import { Body, Controller, Get, Param, Patch, Post, UseGuards } from "@nestjs/common";
+import {
+  Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, StreamableFile,
+  UploadedFile, UseGuards, UseInterceptors
+} from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
+import { XLSX_MIME_TYPE } from "../../common/import-export/spreadsheet";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { PermissionGuard } from "../auth/permission.guard";
 import { RequirePermissions } from "../auth/permissions.decorator";
-import { CreateSalaryGradeDto, UpdateSalaryGradeDto } from "./salary-grades.dto";
+import {
+  CreateSalaryGradeDto, DeleteSalaryGradeDto, DeleteSalaryGradesDto, ExportSalaryGradesDto,
+  ImportSalaryGradesDto, UpdateSalaryGradeDto
+} from "./salary-grades.dto";
+import { MAX_GRADE_FILE_BYTES } from "./salary-grade-workbook";
 import { SalaryGradesService } from "./salary-grades.service";
 
 @ApiTags("salary")
@@ -31,5 +40,52 @@ export class SalaryGradesController {
   @RequirePermissions("permission.salary.manage")
   update(@Param("id") id: string, @Body() dto: UpdateSalaryGradeDto, @CurrentUser() user: AuthenticatedUser) {
     return this.grades.update(user, id, dto);
+  }
+
+  @Delete(":id")
+  @RequirePermissions("permission.salary.manage")
+  remove(@Param("id") id: string, @Body() dto: DeleteSalaryGradeDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.grades.remove(user, id, dto.updatedAt);
+  }
+
+  @Post("delete")
+  @HttpCode(200)
+  @RequirePermissions("permission.salary.manage")
+  removeSelected(@Body() dto: DeleteSalaryGradesDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.grades.removeSelected(user, dto.items);
+  }
+
+  @Post("export")
+  @HttpCode(200)
+  @Header("Cache-Control", "private, no-store")
+  @RequirePermissions("permission.salary.manage")
+  async export(@Body() dto: ExportSalaryGradesDto, @CurrentUser() user: AuthenticatedUser) {
+    const body = await this.grades.exportWorkbook(user, dto.ids);
+    return new StreamableFile(body, {
+      type: XLSX_MIME_TYPE, length: body.length, disposition: 'attachment; filename="Ngach-bac-luong.xlsx"'
+    });
+  }
+
+  @Post("import")
+  @HttpCode(200)
+  @Header("Cache-Control", "private, no-store")
+  @RequirePermissions("permission.salary.manage")
+  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: MAX_GRADE_FILE_BYTES, files: 1, fields: 3 } }))
+  import(@Body() dto: ImportSalaryGradesDto, @CurrentUser() user: AuthenticatedUser, @UploadedFile() file?: Express.Multer.File) {
+    return this.grades.importWorkbook(user, dto, file);
+  }
+
+  @Get("import-history")
+  @Header("Cache-Control", "private, no-store")
+  @RequirePermissions("permission.salary.manage")
+  history(@CurrentUser() user: AuthenticatedUser) {
+    return this.grades.importHistory(user);
+  }
+
+  @Get("import-history/:id")
+  @Header("Cache-Control", "private, no-store")
+  @RequirePermissions("permission.salary.manage")
+  detail(@Param("id") id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.grades.importDetail(user, id);
   }
 }

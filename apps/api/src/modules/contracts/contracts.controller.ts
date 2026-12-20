@@ -11,7 +11,7 @@ import { RequireAnyPermission } from "../auth/permissions.decorator";
 import { ContractExpiryService, ExpiringContractsQueryDto } from "./contract-expiry.service";
 import { ContractTemplatesService } from "./contract-templates.service";
 import { RenderContractDto } from "./contract-templates.dto";
-import { CONTRACT_VIEW_KEYS, ContractsService } from "./contracts.service";
+import { CONTRACT_MANAGE_KEYS, CONTRACT_VIEW_KEYS, ContractsService } from "./contracts.service";
 
 const SCAN_MAX_BYTES = 10 * 1024 * 1024;
 
@@ -45,6 +45,13 @@ export class ContractsController {
   @RequireAnyPermission(...CONTRACT_VIEW_KEYS)
   expiring(@CurrentUser() user: AuthenticatedUser, @Query() query: ExpiringContractsQueryDto) {
     return this.expiry.list(user, query.days);
+  }
+
+  @Get("employee/:employeeId/salary-grades")
+  @UseGuards(PermissionGuard)
+  @RequireAnyPermission(...CONTRACT_MANAGE_KEYS)
+  salaryGrades(@CurrentUser() user: AuthenticatedUser, @Param("employeeId") employeeId: string) {
+    return this.contracts.salaryGrades(user, employeeId);
   }
 
   @Get(":id")

@@ -54,7 +54,8 @@ test("HR-04 manual edits preserve exact values, last blank duration, and custom 
     source.levels[0], { level: 2, min: 6000012, max: 7000023, months: 0 }
   ] });
   const first = editGradeRow(changed, 0, "min", "1234001");
-  assert.equal(first.min, "1234001");
+  assert.equal(first.min, "1820164");
+  assert.equal(first.rows[0].min, "1234001");
   assert.equal(first.rows[1].min, "3900012");
   assert.equal(first.rows[2].max, "7000023");
 });
@@ -124,4 +125,72 @@ test("HR-04 applies coefficient precision, validates limits and clears factors o
 test("HR-04 rounds exact half đồng up for fractional coefficients", () => {
   const scale = updateGradeScale(gradeScale(), { kind: "coefficient", min: "2000100", coefficient: "1.005", count: "1" });
   assert.equal(scale.rows[0].min, "2010101");
+});
+
+test("HR-04 Trial duplicate recalculates differences on both sides of the edited factor and retains tenure", () => {
+  const original = {
+    kind: "coefficient", baseAmount: 2000000,
+    levels: [
+      { level: 1, months: 12, amount: 3000000, coefficient: 1.5 },
+      { level: 2, months: 12, amount: 3500000, coefficient: 1.75 },
+      { level: 3, months: 0, amount: 4000000, coefficient: 2 }
+    ]
+  };
+  const draft = gradeScale(original);
+  assert.equal(draft.method, "custom");
+  assert.equal(draft.increment, "");
+  assert.equal(draft.percent, "");
+  assert.equal(gradeStepDifference(draft, 1), "+0,25 (+500.000đ)");
+  const edited = editGradeRow(editGradeRow(draft, 1, "coefficient", "1.85"), 0, "months", "6");
+  const saved = validatedLevels(edited);
+  assert.deepEqual(saved, { levels: [
+    { ...original.levels[0], months: 6 },
+    { ...original.levels[1], coefficient: 1.85, amount: 3700000 },
+    original.levels[2]
+  ] });
+  const reopened = gradeScale({ ...original, ...saved });
+  assert.deepEqual(reopened.rows.map((_, i) => gradeStepDifference(reopened, i)),
+    ["—", "+0,35 (+700.000đ)", "+0,15 (+300.000đ)"]);
+  assert.deepEqual(reopened.rows.map(row => row.months), ["6", "12", ""]);
+  assert.deepEqual(validatedLevels(draft), { levels: original.levels });
+});
+
+test("HR-04 Trial even amounts can be overridden without switching method or losing the other levels", () => {
+  const scale = updateGradeScale(gradeScale(), { min: "2012000", count: "3", percent: "10" });
+  assert.deepEqual(scale.rows.map(row => row.min), ["2012000", "2213000", "2414000"]);
+  const edited = editGradeRow(scale, 1, "min", "2333333");
+  assert.equal(edited.method, "even");
+  assert.deepEqual(edited.rows.map((_, i) => gradeStepDifference(edited, i)),
+    ["—", "+321.333đ (+16%)", "+80.667đ (+3.5%)"]);
+  assert.equal(validatedLevels(edited).levels[1].amount, 2333333);
+  const firstEdited = editGradeRow(edited, 0, "min", "2014000");
+  assert.equal(firstEdited.min, "2012000");
+  assert.deepEqual(firstEdited.rows.map(row => row.min), ["2014000", "2333333", "2414000"]);
+  assert.deepEqual(validatedLevels(firstEdited).levels.map(row => row.amount), [2014000, 2333333, 2414000]);
+  const cleared = updateGradeScale(edited, { count: "" });
+  assert.deepEqual(cleared.rows, edited.rows);
+  assert.deepEqual(updateGradeScale(cleared, { count: "3" }).rows, edited.rows);
+});
+
+test("HR-04 replacing a custom count keeps edited amounts and restores the former last row's tenure", () => {
+  const custom = gradeScale({ kind: "fixed", levels: [
+    { level: 1, months: 6, amount: 2012000 },
+    { level: 2, months: 0, amount: 2333333 }
+  ] });
+  const bigger = updateGradeScale(updateGradeScale(custom, { count: "" }), { count: "3" });
+  assert.deepEqual(bigger.rows.map(row => [row.min, row.months]),
+    [["2012000", "6"], ["2333333", "12"], ["", ""]]);
+  assert.deepEqual(updateGradeScale(bigger, { count: "2" }).rows, custom.rows);
+});
+
+test("HR-04 Trial custom range edits leave generator values intact and compare midpoints", () => {
+  const source = gradeScale({ kind: "range", levels: [
+    { level: 1, min: 2000000, max: 2650000, months: 6 },
+    { level: 2, min: 2200000, max: 2850000, months: 0 }
+  ] });
+  assert.equal(gradeStepDifference(source, 1), "+200.000đ (+8.6%)");
+  const edited = editGradeRow(source, 0, "min", "2050000");
+  assert.equal(edited.min, "2000000");
+  assert.equal(gradeStepDifference(edited, 1), "+175.000đ (+7.4%)");
+  assert.equal(validatedLevels(edited).levels[0].min, 2050000);
 });

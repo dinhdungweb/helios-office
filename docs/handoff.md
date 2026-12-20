@@ -1,3 +1,7 @@
+## 20/12/2026 · HR-04 và CT-02/03/05 · Ngạch bậc lương
+
+Danh mục, biểu mẫu và các trang nhập, lịch sử, chi tiết đã đối chiếu với 1Office Trial trên Chrome HELIOSOFFICIAL. Nhập theo tên vị trí. Kiểm tra hợp đồng và bảo vệ ngạch đã dùng trên QA cô lập. Có migration bổ sung 20261220080500_hr04_salary_grade_import. Đối chiếu, giới hạn và số liệu trong [báo cáo](test-reports/2026-12-20-hr04-grade-settings.md). Không xóa ngạch thử trên Trial khi chưa có xác nhận.
+
 ## 19/12/2026 · HR-04 · Đọc căn cước, địa chỉ và ngạch bậc
 
 Đã kiểm tra đủ 10 thẻ trên production bản 17abc7d với hồ sơ QA trong phiên đăng nhập. Chrome HELIOSOFFICIAL đã đối chiếu Trial và local, lưu rồi mở lại dữ liệu thử. Đã tắt hai ngạch Trial, ba ngạch local, trả lương thử local về 0 và đóng tài khoản thử local. Xem [biên bản HR-04](test-reports/2026-12-19-hr04-ocr-grades.md). Sau phát hành cần kiểm tra hai migration ngạch lương, ba dịch vụ, tài nguyên OCR và giao diện trong phiên đăng nhập. Không đưa dữ liệu QA vào production.

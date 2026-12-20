@@ -18,6 +18,7 @@ const targets: Target[] = [
   SALARY_PII.lineAmount,
   gradeBaseField,
   ...Object.values(gradeAmountFields),
+  { table: "SalaryGradeImport", column: "payload" },
   SALARY_PII.contractBasic,
   SALARY_PII.contractInsurance,
   { table: "EmployeeReward", column: "amount" },

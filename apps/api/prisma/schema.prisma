@@ -2517,6 +2517,25 @@ model SalaryProfileLine {
   @@index([componentId])
 }
 
+// HR-04. History shows the mapped rows and diagnostics at the time of import.
+// The original XLSX is not stored. All mapped data is encrypted in payload.
+model SalaryGradeImport {
+  id             String   @id @default(uuid())
+  createdById    String
+  createdBy      String
+  createdAt      DateTime @default(now())
+  finishedAt     DateTime
+  fileName       String
+  total          Int
+  imported       Int
+  failed         Int
+  skipped        Int
+  importedGrades Int
+  payload        String
+
+  @@index([createdAt])
+}
+
 // HR-04. Only active grades assigned to the employee's position can be picked.
 model SalaryGrade {
   id          String                @id @default(uuid())
