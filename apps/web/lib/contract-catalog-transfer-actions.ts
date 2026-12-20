@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
 import type { ContractCatalogKind } from "./contract-catalogs";
-import { catalogBase, type CatalogHistoryDetail, type CatalogHistoryEntry, type CatalogImportSummary } from "./contract-catalog-import";
+import { catalogBase, catalogMapping, type CatalogHistoryDetail, type CatalogHistoryEntry, type CatalogImportSummary } from "./contract-catalog-import";
 
 type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 const invalid = { ok: false, error: "Danh mục hoặc mã lần import không hợp lệ." } as const;
@@ -40,6 +40,34 @@ export async function exportCatalog(kind: ContractCatalogKind) {
   }, "{}");
 }
 
+async function mappingPreference(kind: ContractCatalogKind, raw?: FormDataEntryValue | null) {
+  if (kind !== "salary" && kind !== "allowance") return [];
+  try {
+    const token = await getSessionAccessToken();
+    if (!token) return [];
+    const url = getApiBaseUrl() + "/user-preferences/contracts.import." + kind;
+    const headers = { Authorization: "Bearer " + token };
+    if (raw === undefined) {
+      const response = await fetch(url, { headers, cache: "no-store" });
+      return response.ok ? catalogMapping(kind, (await response.json()).value) : [];
+    }
+    if (typeof raw !== "string") return [];
+    const entries = Object.entries(JSON.parse(raw)).map(([field, column]) => ({ field, column }));
+    const value = catalogMapping(kind, entries).map(({ field, column }) => ({ field, column }));
+    if (value.length) await fetch(url, {
+      method: "PATCH", headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ value }), signal: AbortSignal.timeout(3000)
+    });
+  } catch {
+    // Preference failures must not turn a committed import into a retry.
+  }
+  return [];
+}
+
+export async function previousCatalogMapping(kind: ContractCatalogKind) {
+  return mappingPreference(kind);
+}
+
 export async function importCatalog(kind: ContractCatalogKind, body: FormData): Promise<Result<CatalogImportSummary>> {
   if (!(body instanceof FormData)) return invalid;
   const result = await request(kind, "import", async response => {
@@ -49,7 +77,9 @@ export async function importCatalog(kind: ContractCatalogKind, body: FormData): 
     return { id, imported, failed, skipped };
   }, body);
   if (result.ok) {
+    if (result.data.imported > 0) await mappingPreference(kind, body.get("mapping"));
     revalidatePath(catalogBase(kind));
+    revalidatePath(catalogBase(kind) + "/import");
     revalidatePath(catalogBase(kind) + "/importhistories");
   }
   return result;

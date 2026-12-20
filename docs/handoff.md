@@ -1,3 +1,11 @@
+## 20/12/2026 · CT-16, CT-17, CT-18 · Hậu kiểm chín màn hình
+
+Đã kiểm tra chín màn hình production ecfac4c sau đăng nhập. Hai lịch sử thử được duyệt có kết quả 0/1, danh mục vẫn 8 và 3 dòng. Bản sửa cần hậu kiểm lại sau phát hành. [Kết quả và giới hạn](test-reports/2026-12-20-ct16-18-production-review.md).
+
+## 20/12/2026 · CT-16, CT-17, CT-18 · Đã phát hành ecfac4c
+
+Đã xác nhận web, API và worker chạy ecfac4c, hai migration khớp checksum, bản sao lưu đọc được và không có dữ liệu QA trên production. Đã tắt cả bốn bản ghi QA trên Trial. Chrome HELIOSOFFICIAL chuyển về đăng nhập, cần xác minh giao diện production sau đăng nhập. [Hậu kiểm](test-reports/2026-12-20-ct16-18-contract-settings.md).
+
 ## 20/12/2026 · CT-16, CT-17, CT-18 · Cài đặt hợp đồng
 
 Đã đối chiếu ba trang chính và sáu trang Excel trên Chrome. Xem [kết quả và khác biệt](test-reports/2026-12-20-ct16-18-contract-settings.md). Cần kiểm chứng bản chạy production sau khi triển khai, không tự ghi chính sách hay đưa dữ liệu thử vào production. Bốn dòng QA Trial 249, 250 và 30, 31 chỉ dọn khi có xác nhận. Lịch sử 4007 và 4008 giữ nguyên.

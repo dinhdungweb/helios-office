@@ -5,11 +5,10 @@ import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import { PiiCipherService } from "../../common/pii/pii-cipher.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import type { AuthenticatedUser, AuthenticatedUserAccount } from "../auth/auth.types";
-import { isGrossSalary } from "../employee-fields/position-salary";
 import { gradeUploadName } from "../salary-profiles/salary-grade-workbook";
 import { SALARY_MANAGE_PERMISSIONS } from "../salary-profiles/salary-profiles.service";
 import {
-  type CatalogData, CatalogIndex, catalogHistory, catalogSelect, componentSettings, showCatalogRow, usesComponent
+  type CatalogData, CatalogIndex, assertRemovable, catalogHistory, catalogSelect, componentSettings, lockComponentCatalog, showCatalogRow
 } from "./contract-catalog-rules";
 import { type CatalogResult, catalogFields, catalogInput, readCatalogWorkbook, writeCatalogWorkbook } from "./contract-catalog-workbook";
 import type { CatalogImport, CatalogItemInput, CatalogKind, CatalogUpdate, CatalogVersion } from "./contract-catalogs.dto";
@@ -47,7 +46,7 @@ export class ContractCatalogsService {
       return await this.prisma.$transaction(async tx => {
         // Reserve generated allowance codes and normalized formula keys for
         // both kinds in one namespace, including all rows of an Excel upload.
-        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('contracts.catalogs'))::text`;
+        await lockComponentCatalog(tx);
         return run(tx);
       }, { timeout: 30_000 });
     } catch (error) {
@@ -60,9 +59,7 @@ export class ContractCatalogsService {
   }
 
   private async index(tx: Tx, exceptId?: string) {
-    return new CatalogIndex(await tx.salaryComponent.findMany({
-      where: exceptId ? { id: { not: exceptId } } : undefined, select: { code: true, name: true, kind: true }
-    }));
+    return CatalogIndex.load(tx, exceptId);
   }
 
   private async read(account: AuthenticatedUserAccount, kind: CatalogKind, action: "list" | "export", ids?: string[]) {
@@ -103,7 +100,7 @@ export class ContractCatalogsService {
     // PostgreSQL does not guarantee the order of RETURNING. Join by unique
     // code so the encrypted amount is always attached to the correct entry.
     const byCode = new Map(inserted.map(row => [row.code, row]));
-    const created = items.map(item => ({ ...item, ...byCode.get(item.code)!, used: false }));
+    const created = items.map(item => ({ ...item, ...byCode.get(item.code)!, used: false, system: false }));
     await tx.contractComponentSettings.createMany({
       data: created.map(item => ({ id: item.id, ...componentSettings(item, this.pii) }))
     });
@@ -145,15 +142,20 @@ export class ContractCatalogsService {
       const index = await this.index(tx, id);
       const row = index.prepare(kind, input, showCatalogRow(before, this.pii));
       const appended = (input.append ?? []).map(item => index.prepare(kind, item));
-      const fields = componentSettings(row, this.pii);
+      // A status change alone must not claim an existing PY-05 component
+      // or re-encrypt its defaults. Only persist fields actually requested.
+      const fields = input.amount !== undefined || input.taxable !== undefined || input.unit !== undefined
+        ? componentSettings(row, this.pii) : null;
       const updated = await tx.salaryComponent.update({
         where: { id, updatedAt: before.updatedAt },
         data: {
-          code: row.code, name: row.name, status: row.status,
+          ...(before.code !== row.code && { code: row.code }),
+          ...(before.name !== row.name && { name: row.name }),
+          ...(before.status !== row.status && { status: row.status }),
           archivedAt: before.status === row.status ? undefined : row.status === "archived" ? new Date() : null,
-          taxable: kind === "allowance" ? row.taxable ?? false : undefined,
+          taxable: kind === "allowance" && input.taxable !== undefined ? row.taxable ?? false : undefined,
           updatedAt: new Date(Math.max(Date.now(), before.updatedAt.getTime() + 1)),
-          contractSettings: { upsert: { create: fields, update: fields } }
+          ...(fields && { contractSettings: { upsert: { create: fields, update: fields } } })
         },
         select: catalogSelect
       });
@@ -170,7 +172,7 @@ export class ContractCatalogsService {
     const account = await this.manager(user);
     return this.change(async tx => {
       const rows = await this.lockedRows(tx, kind, versions);
-      if (rows.some(row => usesComponent(row) || isGrossSalary(row))) throw inUse();
+      rows.forEach(assertRemovable);
       const deleted = await tx.salaryComponent.deleteMany({ where: { kind, id: { in: rows.map(row => row.id) } } });
       if (deleted.count !== rows.length) throw changed();
       const actor = this.actor(account);
@@ -202,7 +204,7 @@ export class ContractCatalogsService {
             const reason = kind === "salary"
               ? "Mã hoặc từ khóa tính lương đã được sử dụng. Hãy chọn mã khác. Dòng này không ghi đè dữ liệu cũ."
               : error.message + " Dòng này không ghi đè dữ liệu cũ.";
-            return { row, values, status: "error", messages: [reason] };
+            return { row, values, status: "skipped", messages: [reason] };
           }
           if (!(error instanceof BadRequestException)) throw error;
           return { row, values, status: "error", messages: [error.message] };

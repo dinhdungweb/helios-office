@@ -10,22 +10,23 @@ import { PersonnelCategoryHistoryDialog } from "./personnel-category-history";
 import css from "./contract-general-board.module.css";
 
 const keywords = [
-  ["count", "Bộ đếm tự tăng. Ví dụ {count,5} hiển thị 00005 khi bộ đếm là 5."],
+  ["count", "Bộ đếm tự tăng. Dùng {count} để lấy số hiện tại hoặc {count,5} để thêm số 0 ở đầu. Ví dụ, khi bộ đếm bằng 5, kết quả là 00005."],
   ["user_person_code", "Mã nhân sự của người tạo hợp đồng"],
   ["user_department_code", "Mã phòng ban của người tạo hợp đồng"],
   ["user_branch_code", "Mã chi nhánh của người tạo hợp đồng"],
   ["user_company_code", "Mã công ty của người tạo hợp đồng"],
-  ["date", 'Thời gian hiện tại. Sử dụng d, m, y, Y để định dạng. Ví dụ {date,"d/m/Y"}'],
+  ["date", <>Ngày hiện tại. Ví dụ, {'{date,"d/m/Y"}'} hiển thị 25/10/2024.<br/>
+    d là ngày có 2 chữ số<br/>m là tháng có 2 chữ số<br/>y là năm có 2 chữ số<br/>Y là năm có 4 chữ số</>],
   ["date_start", 'Ngày bắt đầu hiệu lực hợp đồng. Ví dụ {date_start,"d/m/Y"}'],
   ["department_code", "Mã phòng ban của nhân sự"],
   ["person_code", "Mã nhân sự"],
   ["attendance_code", "Mã chấm công của nhân sự"],
   ["contract_count", "Số thứ tự hợp đồng của nhân sự, gồm 2 chữ số"],
   ["contract_type", "Loại hợp đồng, LAODONG hoặc THUVIEC"],
-  ["contract_type_code", "Mã loại hợp đồng, ví dụ HDTV, HDCT"],
+  ["contract_type_code", "Mã loại hợp đồng, ví dụ HDTV, HDCT, HDVTH"],
   ["branch_code", "Mã chi nhánh của nhân sự"],
   ["branch_count", "Bộ đếm tự tăng theo số nhân sự thuộc cùng chi nhánh"]
-];
+] as const;
 
 const switches = [
   {

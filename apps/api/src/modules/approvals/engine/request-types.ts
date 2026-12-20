@@ -97,6 +97,9 @@ export interface RequestTypeHandler<P = Record<string, unknown>> {
   onSubmitted?(request: Request, context: HandlerContext): Promise<void>;
   // Rejected, returned, recalled or cancelled before approval: release what onSubmitted took.
   onWithdrawn?(request: Request, context: HandlerContext): Promise<void>;
+  // Final cancellation of a pending, returned or recalled draft, after the
+  // versioned transition. Unlike withdrawal this cannot be resubmitted.
+  onCancelledBeforeApproval?(request: Request, context: HandlerContext): Promise<void>;
   // Optional approver edits, accepted only when this decision completes approval.
   // The handler validates the entire input; its payload is saved atomically with approval.
   prepareApproval?(request: Request, input: unknown, context: HandlerContext): Promise<P>;

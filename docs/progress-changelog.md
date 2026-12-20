@@ -1,3 +1,11 @@
+## 20/12/2026 · CT-16, CT-17, CT-18 · Chrome HELIOSOFFICIAL
+
+Đã đối chiếu 9 màn hình production với Trial, gồm cấu hình, 2 danh mục, nhập, lịch sử và chi tiết. Chỉnh công tắc, cột, dòng mặc định, bỏ dòng, ánh xạ cột, báo lỗi và bỏ qua. Đã thử 390 px trong QA, so sánh Excel, kiểm thử phân quyền, hủy duyệt và đồng bộ kiểm tra trùng với thành phần lương. [Chi tiết](test-reports/2026-12-20-ct16-18-production-review.md).
+
+## 20/12/2026 · CT-16, CT-17, CT-18 · Đã phát hành ecfac4c
+
+Đã xác nhận web, API và worker chạy ecfac4c, hai migration khớp checksum, bản sao lưu đọc được và không có dữ liệu QA trên production. Đã tắt cả bốn bản ghi QA trên Trial. Chrome HELIOSOFFICIAL chuyển về đăng nhập, cần xác minh giao diện production sau đăng nhập. [Hậu kiểm](test-reports/2026-12-20-ct16-18-contract-settings.md).
+
 ## 20/12/2026 · CT-16, CT-17, CT-18 · Cài đặt hợp đồng lao động
 
 Đã thêm Cài đặt chung, Loại phụ cấp, Hình thức lương cùng sáu trang nhập Excel, lịch sử và chi tiết. Dùng mã hợp đồng theo cấu hình và quy trình duyệt cho tạo, sửa, gia hạn. Giới hạn truy cập lương theo hợp đồng, kiểm tra hiệu lực nguồn khi tính lương. Mặc định giữ hành vi hiện tại cho đến khi lưu chính sách. Đã đối chiếu Chrome HELIOSOFFICIAL với 1Office Trial và chạy kiểm thử PostgreSQL tách biệt. Chi tiết gồm phạm vi quyền, cách xử lý dữ liệu trùng và số đo UI trong [báo cáo CT-16 đến CT-18](test-reports/2026-12-20-ct16-18-contract-settings.md).

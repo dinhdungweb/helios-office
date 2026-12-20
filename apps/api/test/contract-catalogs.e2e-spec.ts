@@ -162,6 +162,43 @@ describe("CT-17/18 contract catalogs (e2e)", () => {
     }
   });
 
+  it("locks all seeded salary identities in both catalogs while allowing a default amount change", async () => {
+    for (const code of ["basic", "hourly", "daily"]) {
+      const system = { ...row, kind: "salary", code, name: "Lương " + code, id: "salcomp-" + code };
+      db.salaryComponent.findMany.mockResolvedValueOnce([system]);
+      expect((await get(salary).expect(200)).body.items[0].system).toBe(true);
+      for (const patch of [{ code: "Changed" }, { name: "Changed" }]) {
+        db.salaryComponent.findMany.mockResolvedValueOnce([system]).mockResolvedValueOnce([]);
+        await edit(salary + "/" + system.id).send({ updatedAt, ...patch }).expect(409);
+      }
+      db.salaryComponent.findMany.mockResolvedValueOnce([system]);
+      await post(salary + "/delete").send({ items: [{ id: system.id, updatedAt }] }).expect(409);
+      db.salaryComponent.findUnique.mockResolvedValueOnce(system).mockResolvedValueOnce(system);
+      await request(app.getHttpServer()).delete(picker + "/" + system.id).set("Authorization", "Bearer manager").expect(409);
+      const settings = { amount: app.get(PiiCipherService).encryptAmount(180019, catalogAmount), unit: null, taxSpecified: false };
+      db.salaryComponent.findMany.mockResolvedValueOnce([system]).mockResolvedValueOnce([]);
+      db.salaryComponent.update.mockResolvedValueOnce({ ...system, contractSettings: settings });
+      const response = await edit(salary + "/" + system.id).send({ updatedAt, amount: 180019 }).expect(200);
+      expect(response.body).toMatchObject({ code, name: system.name, system: true, amount: 180019 });
+      const write = db.salaryComponent.update.mock.calls.at(-1)![0].data;
+      expect(write).not.toHaveProperty("name");
+      expect(write).not.toHaveProperty("code");
+    }
+    expect(db.salaryComponent.delete).not.toHaveBeenCalled();
+    expect(db.salaryComponent.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("rejects alias and name collisions through the legacy endpoint even on unconfigured items", async () => {
+    const existing = [{ ...row, kind: "salary", code: "QA-BONUS" }, row];
+    db.salaryComponent.findMany.mockResolvedValueOnce(existing).mockResolvedValueOnce(existing).mockResolvedValueOnce(existing);
+    await post(picker).send({ name: "Thử", code: "qa_bonus", kind: "salary" }).expect(409);
+    await post(picker).send({ name: "ĂN  CA", kind: "allowance" }).expect(409);
+    const custom = { ...row, id: "custom", kind: "salary", code: "custom" };
+    db.salaryComponent.findUnique.mockResolvedValueOnce(custom).mockResolvedValueOnce(custom);
+    await edit(picker + "/custom").send({ code: "qa_bonus" }).expect(409);
+    expect(db.salaryComponent.update).not.toHaveBeenCalled();
+  });
+
   it("validates appended rows before updating the original, and rejects stale submissions", async () => {
     const path = allowance + "/one";
     db.salaryComponent.findMany.mockResolvedValueOnce([row]);
@@ -173,6 +210,7 @@ describe("CT-17/18 contract catalogs (e2e)", () => {
     db.salaryComponent.update.mockResolvedValueOnce({ ...row, status: "archived" });
     await edit(path).send({ status: "archived", updatedAt, append: [{ name: "Phụ cấp 2", amount: 55 }] }).expect(200);
     expect(db.salaryComponent.update).toHaveBeenCalledTimes(1);
+    expect(db.salaryComponent.update.mock.calls[0][0].data).not.toHaveProperty("contractSettings");
     expect(db.salaryComponent.createManyAndReturn).toHaveBeenCalledTimes(1);
   });
 
@@ -199,7 +237,7 @@ describe("CT-17/18 contract catalogs (e2e)", () => {
       .field("mapping", JSON.stringify({ amount: "A", name: "B" })).field("startRow", "2").field("endRow", "4")
       .attach("file", Buffer.from(await workbook.xlsx.writeBuffer()), "qa.xlsx").expect(200);
     expect(response.body).toMatchObject({ id: "run", imported: 1, skipped: 1, failed: 1, total: 3, createdBy: "manager" });
-    expect(response.body.rows.map((r: { status: string }) => r.status)).toEqual(["success", "error", "error"]);
+    expect(response.body.rows.map((r: { status: string }) => r.status)).toEqual(["success", "skipped", "error"]);
     expect(response.body.fields).toEqual(["amount", "name"]);
     expect(response.body.rows[0].values).toEqual(["170,018", "Đi lại"]);
     expect(db.contractComponentSettings.createMany.mock.calls[0][0].data[0].unit).toBe("month");

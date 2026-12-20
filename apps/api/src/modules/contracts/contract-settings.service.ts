@@ -4,7 +4,7 @@ import { PrismaService } from "../../common/prisma/prisma.service";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { companyDay } from "../approvals/engine/company-day";
-import { contractNumber, formatContractNumber } from "./contract-number";
+import { contractNumber, validateContractPattern } from "./contract-number";
 import { contractPolicyId, lockContractSettings, readContractSettings } from "./contract-settings";
 
 export const policyPermissions = ["permission.hrm-contracts.manage", "employees.department.manage"];
@@ -76,14 +76,14 @@ export class ContractSettingsService {
     const actor = await this.manager(user);
     const { updatedAt, ...data } = input;
     data.pattern = data.pattern.trim();
-    formatContractNumber(data.pattern);
+    validateContractPattern(data);
     return this.prisma.$transaction(async tx => {
       const current = await lockContractSettings(tx);
       if ((current.updatedAt?.toISOString() ?? null) !== updatedAt) {
         throw new ConflictException("Cài đặt hoặc bộ đếm mã đã thay đổi. Vui lòng tải lại trang.");
       }
       const changes = (Object.keys(labels) as (keyof typeof labels)[]).filter(k => current[k] !== data[k]).map(k => labels[k]);
-      if (current.updatedAt && !changes.length) return current;
+      if (!changes.length) return current;
       const saved = await tx.contractPolicy.upsert({
         where: { id: contractPolicyId }, create: { id: contractPolicyId, ...data }, update: data
       });

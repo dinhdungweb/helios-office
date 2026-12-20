@@ -14,6 +14,7 @@ import { gradeBase } from "./salary-grade-toolbar";
 import css from "./salary-grade-io.module.css";
 
 type ImportConfig = {
+  previous: GradeMapping[];
   base: string; fields: ImportFields; required: ReadonlySet<string>; action: (body: FormData) => ReturnType<typeof importCatalog>;
 };
 export function GradeImportForm({ catalog }: { catalog?: ImportConfig }) {
@@ -23,7 +24,7 @@ export function GradeImportForm({ catalog }: { catalog?: ImportConfig }) {
   };
   const fieldChoices = fields.map(([value, label]) => ({ value, label, required: required.has(value) }));
   const [rows, setRows] = useState<GradeMapping[]>(() =>
-    catalog ? [{ key: 0, field: "", column: "" }] : initialGradeMapping());
+    catalog ? (catalog.previous.length ? catalog.previous : [{ key: 0, field: "", column: "" }]) : initialGradeMapping());
   const next = useRef(rows.length);
   const mapping = useRef<HTMLDetailsElement>(null);
   const [checkRows, setCheckRows] = useState(false);

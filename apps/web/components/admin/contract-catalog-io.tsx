@@ -2,7 +2,7 @@ import { StateBlock } from "@/components/ui/primitives";
 import type { ContractCatalogKind } from "@/lib/contract-catalogs";
 import { catalogTitles } from "@/lib/contract-catalog-editor";
 import { catalogBase, catalogResultFields, catalogSections } from "@/lib/contract-catalog-import";
-import { catalogImportHistory, catalogImportDetail } from "@/lib/contract-catalog-transfer-actions";
+import { catalogImportHistory, catalogImportDetail, previousCatalogMapping } from "@/lib/contract-catalog-transfer-actions";
 import { PersonnelSettingsWorkspaceShell } from "./personnel-settings-workspace-shell";
 import { GradeDetail, GradeHistory } from "./salary-grade-io";
 import { CatalogTransfer, ContractCatalogImport } from "./contract-catalog-transfer";
@@ -12,15 +12,17 @@ import css from "./salary-grade-io.module.css";
 type Props = { kind: ContractCatalogKind; view: "import" | "history" | "detail"; id?: string };
 
 async function CatalogContent({ kind, view, id }: Props) {
-  if (view === "import") return <ContractCatalogImport kind={kind}/>;
+  if (view === "import") return <ContractCatalogImport kind={kind} previous={await previousCatalogMapping(kind)}/>;
   if (view === "history") {
     const result = await catalogImportHistory(kind);
     return result.ok ? <GradeHistory items={result.data.items} base={catalogBase(kind)}/>
       : <StateBlock tone="error" title="Không tải được lịch sử import">{result.error}</StateBlock>;
   }
-  const result = await catalogImportDetail(kind, id ?? "");
+  const historyLink = <a href={catalogBase(kind) + "/importhistories"}>Xem lịch sử import {catalogTitles[kind].toLocaleLowerCase("vi")}</a>;
+  if (!id) return <StateBlock title="Chọn một lần import để xem chi tiết">{historyLink}</StateBlock>;
+  const result = await catalogImportDetail(kind, id);
   return result.ok ? <GradeDetail record={result.data} fields={catalogResultFields(kind, result.data.fields)}/>
-    : <StateBlock tone="error" title="Không tải được chi tiết import">{result.error}</StateBlock>;
+    : <StateBlock tone="error" title="Không tải được chi tiết import">{result.error}<br/>{historyLink}</StateBlock>;
 }
 
 export function ContractCatalogIO({ kind, view, id }: Props) {

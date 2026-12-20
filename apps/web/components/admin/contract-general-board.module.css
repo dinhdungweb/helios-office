@@ -1,4 +1,7 @@
 .workspace {
+  --color-border-strong: #c8cdcf;
+  --color-accent-primary: #fb6900;
+  letter-spacing: normal;
   width: min(1000px, 100%);
   margin: -2px auto 0;
   color: var(--color-text-primary);
@@ -80,16 +83,17 @@
 
 .row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 171px;
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
   gap: var(--space-8);
   padding: var(--space-8) 0;
   border-top: 1px solid var(--color-border-subtle);
 }
 
-.code .row:first-child { border-top: 0; align-items: start; }
+.code .row:first-child { border-top: 0; }
+.code .row:has(input:not([type="checkbox"])) { grid-template-columns: minmax(0, 1fr) 171px; }
+.body > .row { margin-inline: calc(-1 * var(--space-8)); padding-inline: var(--space-8); }
 .code .row:nth-child(2) { min-height: 82px; }
-.code .row:nth-child(2) :global(.form-input) { position: relative; top: 6px; }
 .row label { cursor: pointer; }
 .row p, .keywords {
   margin: 0;
@@ -104,7 +108,11 @@
 .toggle { justify-self: end; margin-right: var(--space-6); }
 .toggle :global(.form-switch-label) { display: none; }
 .toggle :global(.form-switch-track) { width: 30px; height: 16px; background: var(--color-border-strong); }
-.toggle :global(.form-switch-track)::after { top: 1px; left: 1px; width: 12px; height: 12px; }
+.toggle :global(.form-switch-track)::after { top: 0; left: 0; width: 14px; height: 14px; }
+.row .toggle input:checked + :global(.form-switch-track) {
+  background: var(--color-accent-primary);
+  border-color: var(--color-accent-primary);
+}
 .row .toggle input:checked + :global(.form-switch-track)::after { transform: translateX(14px); }
 .footer {
   min-height: 52px;
@@ -147,9 +155,8 @@
 
 @media (max-width: 700px) {
   .panel { max-height: none; }
-  .row { grid-template-columns: minmax(0, 1fr) auto; }
+  .code .row:has(input:not([type="checkbox"])) { grid-template-columns: minmax(0, 1fr); }
   .row :global(.form-input) { grid-column: 1 / -1; }
-  .code .row:nth-child(2) :global(.form-input) { top: 0; }
   .disclosure { padding-top: var(--space-7); }
   .footer { flex-wrap: wrap; }
 }

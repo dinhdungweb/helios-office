@@ -17,7 +17,7 @@ const tokens = new Set<keyof Values>([
   "contract_type", "contract_type_code", "branch_code", "branch_count"
 ]);
 
-export function formatContractNumber(pattern: string, values?: Values) {
+function parseContractNumber(pattern: string) {
   const fragments = pattern.split(/(\{[^{}]+\})/g);
   return fragments.map((part, index) => {
     if (!(index % 2)) {
@@ -32,14 +32,46 @@ export function formatContractNumber(pattern: string, values?: Values) {
       !(isDate ? /^"[dmyY./ _-]+"$/.test(arg) : isNumber && /^(?:[1-9]|1[0-9]|20)$/.test(arg)))) {
       throw new BadRequestException("Từ khóa hoặc định dạng mã không hợp lệ " + part);
     }
+    return { key, arg };
+  });
+}
+
+function renderContractNumber(parts: ReturnType<typeof parseContractNumber>, values?: Values) {
+  return parts.map(part => {
+    if (typeof part === "string") return part;
     if (!values) return "";
-    if (isDate) {
+    const { key, arg } = part;
+    if (key === "date" || key === "date_start") {
       const [Y, m, d] = values[key].split("-");
       const parts: Record<string, string> = { d, m, y: Y.slice(-2), Y };
       return (arg ? arg.slice(1, -1) : "d/m/Y").replace(/[dmyY]/g, ch => parts[ch]);
     }
     return String(values[key]).padStart(Number(arg ?? (key === "contract_count" ? 2 : 0)), "0");
   }).join("");
+}
+
+export function formatContractNumber(pattern: string, values?: Values) {
+  return renderContractNumber(parseContractNumber(pattern), values);
+}
+
+// An empty pattern continues to use HĐ-<year>-<sequence>. For a locked
+// template, reject only failures we can prove without a specific employee.
+export function validateContractPattern({ pattern, allowCodeEdit, counter }: Pick<Policy, "pattern" | "allowCodeEdit" | "counter">) {
+  if (!pattern) return;
+  const parts = parseContractNumber(pattern);
+  if (allowCodeEdit) return;
+  const varies = parts.some(part => typeof part !== "string" && (
+    (part.key !== "date" && part.key !== "date_start") || !part.arg || /[dmyY]/.test(part.arg)
+  ));
+  if (!varies) throw new BadRequestException("Khi không cho phép sửa mã, cấu trúc mã phải có từ khóa tạo giá trị thay đổi.");
+  // Use minimum numeric widths, fixed date lengths and empty optional codes.
+  // The fully resolved code still gets checked at insert time.
+  const shortest = renderContractNumber(parts, {
+    count: counter + 1, contract_count: 1, branch_count: 1, date: "2000-01-01", date_start: "2000-01-01",
+    user_person_code: "", user_department_code: "", user_branch_code: "", user_company_code: "",
+    department_code: "", person_code: "", attendance_code: "", contract_type: "THUVIEC", contract_type_code: "", branch_code: ""
+  }).trim();
+  if (shortest.length > 60) throw new BadRequestException("Cấu trúc mã tạo mã hợp đồng dài quá 60 ký tự.");
 }
 
 type Org = { id: string; code: string; departmentType: string | null; permissionStructure: string; parentId: string | null };
@@ -88,7 +120,9 @@ export async function contractNumber(tx: Prisma.TransactionClient, policy: Polic
   const user = numberingOrg(org, actor?.departmentId);
   const employee = numberingOrg(org, person?.departmentId);
   const previous = person ? await tx.contract.count({ where: { employeeId: person.id } }) : 0;
-  const branchTotal = person && policy.pattern.includes("{branch_count")
+  const fragments = parseContractNumber(policy.pattern);
+  const uses = (key: keyof Values) => fragments.some(part => typeof part !== "string" && part.key === key);
+  const branchTotal = person && uses("branch_count")
     ? await tx.employee.count({ where: { departmentId: { in: departments.filter(d => numberingOrg(org, d.id).branch === employee.branch).map(d => d.id) } } }) : 0;
   const fields: Values = {
     count: counter, user_person_code: actor?.code ?? "", user_department_code: user.department,
@@ -98,14 +132,14 @@ export async function contractNumber(tx: Prisma.TransactionClient, policy: Polic
     contract_type: input.type ? input.type.isProbation ? "THUVIEC" : "LAODONG" : "",
     contract_type_code: input.type?.code ?? "", branch_code: employee.branch, branch_count: branchTotal
   };
-  let code = formatContractNumber(policy.pattern, fields).trim();
+  let code = renderContractNumber(fragments, fields).trim();
   // A manual or imported number may have taken the next slot. Find a free
   // number under the same lock so a unique violation cannot stall the series.
-  if (/\{\s*count\s*[,}]/.test(policy.pattern) && await tx.contract.findUnique({ where: { code }, select: { id: true } })) {
+  if (uses("count") && await tx.contract.findUnique({ where: { code }, select: { id: true } })) {
     const occupied = new Set((await tx.contract.findMany({ select: { code: true } })).map(row => row.code));
     do {
       if (++counter > 2147483647) throw new ConflictException("Bộ đếm mã hợp đồng đã đạt giới hạn.");
-      code = formatContractNumber(policy.pattern, { ...fields, count: counter }).trim();
+      code = renderContractNumber(fragments, { ...fields, count: counter }).trim();
     } while (occupied.has(code));
   }
   if (!preview) {

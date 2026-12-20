@@ -8,7 +8,7 @@ import { createCatalogItems, updateCatalogItem } from "@/lib/contract-catalog-ac
 import {
   catalogDraft, catalogInputs, catalogMoney, catalogTitles, catalogUnits, type CatalogDraft
 } from "@/lib/contract-catalog-editor";
-import type { ContractCatalogItem, ContractCatalogKind } from "@/lib/contract-catalogs";
+import { catalogEditTarget, type ContractCatalogItem, type ContractCatalogKind } from "@/lib/contract-catalogs";
 import { Plus, X } from "@/lib/icons";
 import { pastedGradeAmount } from "@/lib/salary-grade-generator";
 import grade from "./salary-grade-settings-board.module.css";
@@ -51,10 +51,12 @@ export function ContractCatalogDialog({ kind, source, duplicate, close, saved }:
   const [messages, setMessages] = useState<string[]>([]);
   const [submitted, setSubmitted] = useState(false);
   const [pending, save] = useTransition();
-  const editing = !duplicate && rows[0]?.key === 0 ? source : undefined;
+  const editing = catalogEditTarget(source, duplicate, rows);
+  const system = editing?.system === true;
   const allowance = kind === "allowance";
   const nameLabel = allowance ? "Tên phụ cấp" : "Tên hình thức lương";
-  const title = (editing ? "Chỉnh sửa " : "Tạo mới ") + catalogTitles[kind].toLocaleLowerCase("vi");
+  const editTitle = editing || (!rows.length && source && !duplicate);
+  const title = (editTitle ? "Chỉnh sửa " : "Tạo mới ") + catalogTitles[kind].toLocaleLowerCase("vi");
   const { errors, inputs, invalid } = catalogInputs(kind, rows);
 
   useEffect(() => {
@@ -74,19 +76,22 @@ export function ContractCatalogDialog({ kind, source, duplicate, close, saved }:
     setRows(current => [...current, catalogDraft(key)]);
     requestAnimationFrame(() => ref.current?.querySelector<HTMLInputElement>('[data-row="' + key + '"] input')?.focus());
   };
-  const remove = (key: number) => setRows(current =>
-    current.length === 1 ? [catalogDraft(key)] : current.filter(row => row.key !== key));
+  const remove = (key: number) => {
+    setRows(current => current.filter(row => row.key !== key));
+    if (rows.length === 1) setSubmitted(false);
+  };
   const cancel = () => { if (!pending) close(); };
   const submit = () => {
-    if (pending) return;
+    if (pending || !rows.length) return;
     setSubmitted(true);
     if (errors.length) return setMessages(errors);
     save(async () => {
       try {
         // The original row and every appended row share one transaction.
-        const result = editing ? await updateCatalogItem(kind, editing.id, {
-          updatedAt: editing.updatedAt, ...inputs[0], ...(inputs.length > 1 && { append: inputs.slice(1) })
-        }) : await createCatalogItems(kind, inputs);
+        const result = editing ? await updateCatalogItem(kind, editing.id, system
+          ? { updatedAt: editing.updatedAt, amount: inputs[0].amount }
+          : { updatedAt: editing.updatedAt, ...inputs[0], ...(inputs.length > 1 && { append: inputs.slice(1) }) }
+        ) : await createCatalogItems(kind, inputs);
         if (result.ok) saved();
         else setMessages([result.error]);
       } catch {
@@ -96,7 +101,7 @@ export function ContractCatalogDialog({ kind, source, duplicate, close, saved }:
   };
 
   return createPortal(<>
-    <ModalDialog ref={ref} title={title} className={grade.dialog + " " + css.dialog} data-kind={kind}
+    <ModalDialog ref={ref} title={title} className={grade.dialog + " " + css.dialog} data-kind={kind} data-system={system}
       onCloseRequest={cancel} onCancel={event => { event.preventDefault(); cancel(); }}
       onKeyDownCapture={event => {
         if (event.key === "Escape" && event.currentTarget.querySelector('[aria-expanded="true"]')) event.preventDefault();
@@ -107,11 +112,11 @@ export function ContractCatalogDialog({ kind, source, duplicate, close, saved }:
             const issue = submitted ? invalid[row.key] : undefined;
             return <div className={css.row} key={row.key} data-row={row.key} role="group" aria-label={"Dòng " + (index + 1)}>
               {!allowance && <CatalogField label="Mã hình thức lương" required error={issue?.code}>
-                <FormInput aria-label="Mã hình thức lương" required aria-invalid={!!issue?.code} maxLength={50}
+                <FormInput aria-label="Mã hình thức lương" required disabled={system} aria-invalid={!!issue?.code} maxLength={50}
                   placeholder="Nhập mã hình thức lương" value={row.code} onChange={e => update(row.key, { code: e.target.value })}/>
               </CatalogField>}
               <CatalogField label={nameLabel} required error={issue?.name}>
-                <FormInput aria-label={nameLabel} required aria-invalid={!!issue?.name} maxLength={200}
+                <FormInput aria-label={nameLabel} required disabled={system} aria-invalid={!!issue?.name} maxLength={200}
                   placeholder={allowance ? "Nhập tên phụ cấp" : "Nhập tên hình thức lương"}
                   value={row.name} onChange={e => update(row.key, { name: e.target.value })}/>
               </CatalogField>
@@ -135,17 +140,17 @@ export function ContractCatalogDialog({ kind, source, duplicate, close, saved }:
                 <CatalogSelector label="Đơn vị" choices={unitOptions} value={row.unit ?? ""}
                   change={value => update(row.key, { unit: (value || null) as CatalogDraft["unit"] })}/>
               </>}
-              <IconButton label={"Xóa dòng " + (index + 1)} className={css.remove} onClick={() => remove(row.key)}>
+              {!system && <IconButton label={"Xóa dòng " + (index + 1)} className={css.remove} onClick={() => remove(row.key)}>
                 <X size={16}/>
-              </IconButton>
+              </IconButton>}
             </div>;
           })}
         </div>
-        <IconButton label="Thêm dòng" className={css.add} onClick={add} disabled={rows.length >= 500}><Plus size={16}/></IconButton>
+        {!system && <IconButton label="Thêm dòng" className={css.add} onClick={add} disabled={rows.length >= 500}><Plus size={16}/></IconButton>}
       </div>
       <footer className={"account-dialog-actions " + grade.footer}>
         <Button disabled={pending} onClick={cancel}>HỦY BỎ</Button>
-        <Button variant="primary" disabled={pending} onClick={submit}>{pending ? "ĐANG CẬP NHẬT…" : "CẬP NHẬT"}</Button>
+        <Button variant="primary" disabled={pending || !rows.length} onClick={submit}>{pending ? "ĐANG CẬP NHẬT…" : "CẬP NHẬT"}</Button>
       </footer>
     </ModalDialog>
     <ModalDialog ref={warning} title="Thông báo" className={grade.confirm}

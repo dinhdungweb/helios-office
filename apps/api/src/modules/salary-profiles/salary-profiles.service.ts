@@ -6,6 +6,7 @@ import { PiiCipherService, type PiiField } from "../../common/pii/pii-cipher.ser
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { companyDay } from "../approvals/engine/company-day";
 import { readContractSettings } from "../contracts/contract-settings";
+import { CatalogIndex, assertRemovable, lockComponentCatalog } from "../contracts/contract-catalog-rules";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import type { CreateSalaryComponentDto, CreateSalaryProfileDto, UpdateSalaryComponentDto } from "./salary-profiles.dto";
 import { gradeSnapshot } from "./salary-grade-rules";
@@ -43,19 +44,7 @@ export type SalaryProfileInput = {
 const day = (value: string) => new Date(`${value}T00:00:00.000Z`);
 const iso = (value: Date | null) => (value ? value.toISOString().slice(0, 10) : null);
 
-// "Phụ cấp ăn trưa" → "phu_cap_an_trua".
-export function componentCode(name: string) {
-  const code = name
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "D")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "")
-    .slice(0, 40);
-  return /^[a-z]/.test(code) ? code : `item_${code || "x"}`;
-}
+export { componentCode } from "../contracts/contract-catalog-rules";
 
 // Salary lines first, then allowances, by name.
 const profileInclude = { lines: { include: { component: true }, orderBy: [{ component: { kind: "desc" } }, { component: { name: "asc" } }] } } satisfies Prisma.SalaryProfileInclude;
@@ -80,47 +69,77 @@ export class SalaryProfilesService {
   }
 
   async createComponent(dto: CreateSalaryComponentDto, user: AuthenticatedUser) {
-    const base = dto.code ?? componentCode(dto.name);
-    let code = base;
-    for (let index = 2; await this.prisma.salaryComponent.findUnique({ where: { code } }); index += 1) {
-      if (dto.code) throw new ConflictException(`Mã ${dto.code} đã có.`);
-      code = `${base}_${index}`;
-    }
-    const created = await this.prisma.salaryComponent.create({
-      data: { code, name: dto.name.trim(), kind: dto.kind, taxable: dto.taxable ?? true, insurable: dto.insurable ?? false, description: dto.description, createdById: user.account?.employeeId ?? null }
+    return this.prisma.$transaction(async tx => {
+      await lockComponentCatalog(tx);
+      const index = await CatalogIndex.load(tx);
+      const { code, name } = index.identity(dto.kind, dto);
+      const created = await tx.salaryComponent.create({
+        data: {
+          code, name, kind: dto.kind, taxable: dto.taxable ?? true, insurable: dto.insurable ?? false,
+          description: dto.description, createdById: user.account?.employeeId ?? null
+        }
+      });
+      await this.writeAudit(user, "salary_component.create", "SalaryComponent", created.id, null, created, tx);
+      return created;
     });
-    await this.writeAudit(user, "salary_component.create", "SalaryComponent", created.id, null, created);
-    return created;
+  }
+
+  private async lockedComponent(tx: Prisma.TransactionClient, id: string, input?: UpdateSalaryComponentDto) {
+    await lockComponentCatalog(tx);
+    await tx.$queryRaw`SELECT "id" FROM "SalaryComponent" WHERE "id" = ${id} FOR UPDATE`;
+    const row = await tx.salaryComponent.findUnique({
+      where: { id }, include: {
+        _count: { select: { lines: true, roleLines: true } },
+        contractSettings: { select: { id: true } }
+      }
+    });
+    if (!row) throw new NotFoundException("Không tìm thấy khoản lương.");
+    // A contract default could have been added since the controller check.
+    // Recheck while holding the lock before changing a managed identity.
+    if (row.contractSettings && (!input ||
+      (input.name !== undefined && input.name?.trim() !== row.name) ||
+      (input.code !== undefined && input.code !== row.code) ||
+      (input.kind !== undefined && input.kind !== row.kind) ||
+      (row.kind === "allowance" && input.taxable !== undefined && input.taxable !== row.taxable))) {
+      throw new ConflictException("Khoản đã được cấu hình trong danh mục hợp đồng. Vui lòng tải lại.");
+    }
+    return row;
   }
 
   async updateComponent(id: string, dto: UpdateSalaryComponentDto, user: AuthenticatedUser) {
-    const before = await this.prisma.salaryComponent.findUnique({ where: { id } });
-    if (!before) throw new NotFoundException("Không tìm thấy khoản lương.");
-    if (dto.code && dto.code !== before.code && (await this.prisma.salaryComponent.findUnique({ where: { code: dto.code } }))) throw new ConflictException(`Mã ${dto.code} đã có.`);
-    const status = dto.status === undefined ? undefined : dto.status === "archived" ? JobCatalogStatus.archived : JobCatalogStatus.active;
-    const updated = await this.prisma.salaryComponent.update({
-      where: { id },
-      data: {
-        name: dto.name?.trim(),
-        kind: dto.kind,
-        code: dto.code,
-        taxable: dto.taxable,
-        insurable: dto.insurable,
-        description: dto.description,
-        ...(status ? { status, archivedAt: status === JobCatalogStatus.archived ? (before.archivedAt ?? new Date()) : null } : {})
-      }
+    return this.prisma.$transaction(async tx => {
+      const before = await this.lockedComponent(tx, id, dto);
+      const index = await CatalogIndex.load(tx, id);
+      const kind = dto.kind ?? before.kind;
+      const identity = index.identity(kind, { name: dto.name ?? undefined, code: dto.code ?? undefined }, {
+        ...before, used: Boolean(before._count.lines || before._count.roleLines)
+      });
+      const status = dto.status;
+      const updated = await tx.salaryComponent.update({
+        where: { id },
+        data: {
+          ...(identity.name !== before.name && { name: identity.name }),
+          ...(identity.code !== before.code && { code: identity.code }),
+          ...(kind !== before.kind && { kind }),
+          taxable: dto.taxable ?? undefined,
+          insurable: dto.insurable ?? undefined,
+          description: dto.description,
+          ...(status && { status, archivedAt: status === "archived" ? (before.archivedAt ?? new Date()) : null })
+        }
+      });
+      await this.writeAudit(user, "salary_component.update", "SalaryComponent", id, before, updated, tx);
+      return updated;
     });
-    await this.writeAudit(user, "salary_component.update", "SalaryComponent", id, before, updated);
-    return updated;
   }
 
   async deleteComponent(id: string, user: AuthenticatedUser) {
-    const before = await this.prisma.salaryComponent.findUnique({ where: { id }, include: { _count: { select: { lines: true } } } });
-    if (!before) throw new NotFoundException("Không tìm thấy khoản lương.");
-    if (before._count.lines > 0) throw new ConflictException("Khoản này đã dùng trong hồ sơ lương; chuyển sang Không hoạt động thay vì xoá.");
-    await this.prisma.salaryComponent.delete({ where: { id } });
-    await this.writeAudit(user, "salary_component.delete", "SalaryComponent", id, before, null);
-    return { id };
+    return this.prisma.$transaction(async tx => {
+      const before = await this.lockedComponent(tx, id);
+      assertRemovable(before);
+      await tx.salaryComponent.delete({ where: { id } });
+      await this.writeAudit(user, "salary_component.delete", "SalaryComponent", id, before, null, tx);
+      return { id };
+    });
   }
 
   // --- salary profiles ------------------------------------------------------------------------------
@@ -316,9 +335,10 @@ export class SalaryProfilesService {
   }
 
   // Amounts never reach the audit log: only which items and from when.
-  private async writeAudit(user: AuthenticatedUser, action: string, entityType: string, entityId: string, before: unknown, after: unknown) {
+  private async writeAudit(user: AuthenticatedUser, action: string, entityType: string, entityId: string, before: unknown, after: unknown,
+    client: Prisma.TransactionClient = this.prisma) {
     const json = (value: unknown) => (value === null || value === undefined ? undefined : (JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue));
-    await this.prisma.auditLog.create({
+    await client.auditLog.create({
       data: { ...this.audit.contextFields(), actorId: user.account?.employeeId ?? null, action, entityType, entityId, beforeValue: json(before), afterValue: json(after) }
     });
   }

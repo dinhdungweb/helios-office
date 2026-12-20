@@ -30,7 +30,7 @@ describe("CT-17/18 shared salary component identity", () => {
   it("rejects changes to a referenced salary code but allows archiving with its previous default", () => {
     const previous = {
       id: "id", kind: "salary", code: "qa", name: "QA", amount: 180019, taxable: null, unit: null,
-      used: true, status: "active", updatedAt: new Date()
+      used: true, system: false, status: "active", updatedAt: new Date()
     } as const;
     const index = new CatalogIndex([]);
     const updatedAt = previous.updatedAt.toISOString();
@@ -38,6 +38,16 @@ describe("CT-17/18 shared salary component identity", () => {
     expect(index.prepare("salary", { updatedAt, status: "archived" }, previous)).toMatchObject({
       status: "archived", code: "qa", amount: 180019
     });
+  });
+  it("uses the same formula identity for classic and contract components", () => {
+    const index = new CatalogIndex([{ code: "QA-BONUS", name: "Thử", kind: "salary" }]);
+    expect(() => index.identity("salary", { name: "Khác", code: "qa_bonus" })).toThrow(ConflictException);
+    expect(() => index.identity("salary", { name: "Khác", code: "salary_type_" })).toThrow(BadRequestException);
+    expect(index.identity("salary", { name: "QA bonus" }).code).toBe("qa_bonus_2");
+    expect(index.identity("allowance", { name: "Đi lại" }).code).toBe("di_lai");
+    expect(() => index.prepare("allowance", { name: "đi   lại", amount: 1 })).toThrow(ConflictException);
+    const linked = { id: "linked", kind: "salary", code: "original", name: "Lương", used: true };
+    expect(() => index.identity("allowance", {}, linked)).toThrow(ConflictException);
   });
 });
 
@@ -75,6 +85,13 @@ describe("CT-17/18 catalog Excel round trip", () => {
     const { rows: saved } = await readCatalogWorkbook("salary", {}, attachment(buffer));
     const next = new CatalogIndex([]);
     expect(saved.map(row => next.prepare("salary", catalogInput("salary", row)))).toEqual([item, second]);
+  });
+
+  it("identifies the missing required field in a contract import", () => {
+    const line = { row: 2, values: [] };
+    expect(() => catalogInput("salary", { ...line, cells: { name: "Test" } })).toThrow("nhập mã hình thức lương");
+    expect(() => catalogInput("salary", { ...line, cells: { code: "QA", name: "  " } })).toThrow("nhập tên hình thức lương");
+    expect(() => catalogInput("allowance", { ...line, cells: { amount: "13" } })).toThrow("nhập tên phụ cấp");
   });
 
   it("accepts remapped fields, rejects formulas, bad mappings and fractional currency", async () => {

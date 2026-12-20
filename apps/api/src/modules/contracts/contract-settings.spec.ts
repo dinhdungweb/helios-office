@@ -32,6 +32,51 @@ function fixture() {
 }
 
 describe("CT-16 settings, preview and reservation", () => {
+  it("does not create a policy or history on an unchanged first save or repeat save", async () => {
+    const { service, db } = fixture();
+    await expect(service.save(admin, { ...defaultContractSettings, pattern: "   " })).resolves.toEqual(defaultContractSettings);
+    const updatedAt = new Date("2026-12-20T12:00:00Z");
+    const stored = { ...settings, updatedAt };
+    db.contractPolicy.findUnique.mockResolvedValue(stored);
+    await expect(service.save(admin, { ...settings, pattern: " " + settings.pattern, updatedAt: updatedAt.toISOString() })).resolves.toEqual(stored);
+    await expect(service.save(admin, settings)).rejects.toThrow(ConflictException);
+    expect(db.contractPolicy.upsert).not.toHaveBeenCalled();
+    expect(db.auditLog.create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "FIXED", 'FIXED-{date,"/"}', "A".repeat(61),
+    "A".repeat(56) + "{count,5}", "A".repeat(58) + "{count}",
+    "A".repeat(51) + '{date_start,"d/m/Y"}'
+  ])("rejects a locked pattern that cannot produce a usable series: %s", async pattern => {
+    const { service, db } = fixture();
+    await expect(service.save(admin, { ...settings, pattern })).rejects.toThrow(BadRequestException);
+    expect(db.contractPolicy.upsert).not.toHaveBeenCalled();
+    expect(db.auditLog.create).not.toHaveBeenCalled();
+  });
+
+  it("keeps locked legacy numbering, editable literals and exact 60-character codes usable", async () => {
+    const { service, tx } = fixture();
+    await expect(service.save(admin, { ...settings, pattern: "", allowCodeEdit: false })).resolves.toMatchObject({ pattern: "" });
+    await expect(service.save(admin, { ...settings, pattern: "FIXED", allowCodeEdit: true })).resolves.toMatchObject({ pattern: "FIXED" });
+    const pattern = "A".repeat(55) + "{count,5}";
+    await expect(service.save(admin, { ...settings, pattern })).resolves.toMatchObject({ pattern });
+    expect(await contractNumber(tx, { ...settings, pattern }, context)).toHaveLength(60);
+    const long = { ...settings, pattern: "A".repeat(55) + "{person_code}-{count}" };
+    await expect(contractNumber(tx, long, context)).rejects.toThrow(BadRequestException);
+  });
+
+  it("recognizes whitespace in branch and sequence tokens for preview and reservation", async () => {
+    const { db, tx } = fixture();
+    const policy = { ...settings, pattern: "{ branch_count , 2 }-{ count , 5 }" };
+    expect(await contractNumber(tx, policy, context, true)).toBe("04-00268");
+    expect(db.contractPolicy.update).not.toHaveBeenCalled();
+    db.contract.findUnique.mockResolvedValue({ id: "existing" });
+    db.contract.findMany.mockResolvedValue([{ code: "04-00268" }]);
+    expect(await contractNumber(tx, policy, context)).toBe("04-00269");
+    expect(db.contractPolicy.update).toHaveBeenCalledWith(expect.objectContaining({ data: { counter: 269 } }));
+  });
+
   it("protects company settings, validates the format, writes an audit and rejects stale saves", async () => {
     const { service, db } = fixture();
     await expect(service.get({ account: { id: "local" } } as AuthenticatedUser)).rejects.toThrow(ForbiddenException);

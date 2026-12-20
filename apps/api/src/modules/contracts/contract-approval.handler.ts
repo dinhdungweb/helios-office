@@ -29,9 +29,13 @@ export class ContractApprovalHandler implements OnModuleInit, RequestTypeHandler
 
   async onWithdrawn(request: Request, { tx }: HandlerContext) {
     // Returned and recalled requests may be submitted again.
-    if (request.status === "rejected" || request.status === "cancelled") {
+    if (request.status === "rejected") {
       await tx.contractApprovalDraft.deleteMany({ where: { id: request.id } });
     }
+  }
+
+  async onCancelledBeforeApproval(request: Request, { tx }: HandlerContext) {
+    await tx.contractApprovalDraft.deleteMany({ where: { id: request.id } });
   }
 
   async onApproved(request: Request, { tx }: HandlerContext) {

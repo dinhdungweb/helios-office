@@ -63,18 +63,20 @@ export function GradeDetail({record, fields = gradeFields}: {
         <tbody>{record.rows.map((row, index) => <tr key={row.row}>
           <td title={"Hàng Excel " + row.row}>{index + 1}</td>
           <td>{row.status === "success" ? <span className={css.success}>TẠO MỚI</span> :
-            <GradeIssue messages={row.messages}/>}</td>
+            <GradeIssue messages={row.messages} skipped={row.status === "skipped"}/>}</td>
           {fields.map(([id], i) => <td key={id} title={row.values[i]}>{row.values[i] || "--"}</td>)}
         </tr>)}</tbody>
       </table>
     </div>
     <div className={css.stats}>
-      <div>Người thực hiện</div>
+      <div>Người thực hiện:</div>
       <div>{record.createdBy}</div>
       <span>Bắt đầu {when(record.createdAt, true)}</span>
       <span>Kết thúc {when(record.finishedAt, true)}</span>
       <span>Thời gian {minutes} phút</span>
       <span>Import thành công {record.imported}/{record.total} bản ghi</span>
+      {record.skipped > 0 && <span>Bỏ qua {record.skipped}</span>}
+      {record.failed > 0 && <span>Lỗi {record.failed}</span>}
     </div>
   </>;
 }

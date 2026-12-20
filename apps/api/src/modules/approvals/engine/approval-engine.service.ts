@@ -361,6 +361,9 @@ export class ApprovalEngineService {
       }
 
       const cancelled = await this.transition(tx, request, { status: "cancelled", cancelReason: note, decidedAt: new Date() });
+      if (request.status !== "approved") {
+        await handler?.onCancelledBeforeApproval?.(cancelled, this.context(tx, cancelled, actor, deferred));
+      }
       await tx.approvalAction.create({ data: { requestId, actorId: actor.employeeId, action: "cancel", reason: note } });
       await this.writeAudit(tx, "request.cancel", cancelled, actor, { reason: note, asManager });
       return [

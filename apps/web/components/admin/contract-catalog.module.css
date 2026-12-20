@@ -30,10 +30,11 @@
 .table :is(th,td):last-child { position: relative; text-align: center; }
 .table[data-kind="allowance"] th:nth-child(3) { width: 12%; }
 .table[data-kind="allowance"] th:nth-child(4) { width: 22%; }
-.table[data-kind="salary"] th:nth-child(2) { width: 24.5%; }
-.table[data-kind="salary"] th:nth-child(4) { width: 12.6%; }
-.table[data-kind="salary"] th:last-child { width: 18.4%; }
-.table[data-kind="salary"] :is(th,td):nth-child(4) { text-align: right; }
+.table[data-kind="salary"] th:nth-child(2) { width: 22.7%; }
+.table[data-kind="salary"] th:nth-child(3) { width: 36.1%; }
+.table[data-kind="salary"] th:nth-child(4) { width: 13.1%; }
+.table[data-kind="salary"] th:last-child { width: auto; }
+.table[data-kind="salary"] :is(th,td):nth-child(4) { text-align: right; padding-right: 13px; }
 .table tbody tr:is(:hover,:focus-within) { background: var(--color-surface-strong); }
 .table tbody tr[aria-selected="true"] { background: var(--color-primary-soft); }
 .table td:last-child > span { font-size: 11px; }
@@ -52,8 +53,10 @@
 .panel button:disabled, .dialog button:disabled { cursor: not-allowed; opacity: .6; }
 .dialog.dialog:global(.account-dialog) { width: min(728px,calc(100vw - 32px)); }
 .dialog.dialog[data-kind="salary"] { width: min(836px,calc(100vw - 32px)); }
+.dialog.dialog[data-system="true"] { width: min(798px,calc(100vw - 32px)); }
 .dialog.dialog :global(.account-dialog-header) { flex-basis: 49px; }
-.dialog .body { padding: var(--space-8) var(--space-8) 22px; }
+.dialog .body { padding: var(--space-8) var(--space-8) 24px; }
+.dialog[data-system="true"] .body { padding-bottom: 36px; }
 .rows { display: grid; gap: var(--space-7); }
 .row {
   display: grid;
@@ -62,10 +65,13 @@
   gap: var(--space-5);
 }
 [data-kind="salary"] .row { grid-template-columns: 200px minmax(0,1fr) 200px 30px; }
+@media (min-width:741px) {
+  [data-system="true"] .row { grid-template-columns: 200px minmax(0,1fr) 200px; }
+}
 .field { min-width: 0; position: relative; }
 .field > span {
   display: block;
-  margin-bottom: var(--space-5);
+  margin-bottom: var(--space-4);
   font-size: var(--font-size-sm);
   line-height: var(--content-secondary-line-height);
   color: var(--color-text-secondary);
@@ -85,13 +91,18 @@
   color: var(--color-text-primary);
 }
 .dialog .row [inputmode="numeric"] { text-align: right; font-variant-numeric: tabular-nums; }
+.dialog .row input:disabled {
+  color: var(--color-text-secondary);
+  background: var(--color-surface-strong);
+  opacity: 1;
+}
 .dialog .row :is(input,button[aria-expanded]):focus { border-color: var(--color-accent-primary); }
 .dialog .row input[aria-invalid="true"] { border-color: var(--color-danger); }
 .choice { position: relative; }
 .choice :global(.form-select) { display: block; width: 100%; min-width: 0; }
 .choice > button { position: absolute; top: var(--space-5); right: var(--space-3); color: var(--color-text-secondary); }
 .choice:has(> button) :global(.leave-control) > svg { visibility: hidden; }
-.dialog .row .remove { padding: 0; margin-top: 34px; color: var(--color-text-secondary); }
+.dialog .row .remove { padding: 0; margin-top: 32px; color: var(--color-text-primary); }
 .dialog .body .add {
   display: grid;
   place-items: center;
@@ -100,12 +111,12 @@
   min-width: 24px;
   min-height: 24px;
   border-radius: 50%;
-  border: 1px solid var(--color-border-subtle);
+  border: 1px solid currentColor;
   padding: 0;
   margin-top: var(--space-7);
-  color: var(--color-text-primary);
+  color: var(--color-accent-primary);
 }
-.dialog .body :is(.add,.remove):hover { color: var(--color-accent-primary); }
+.dialog .body :is(.add,.remove):hover { color: var(--color-accent-primary-strong); }
 .notice {
   list-style: disc;
   max-height: min(50dvh,320px);
@@ -124,6 +135,7 @@
     padding-right: 36px;
     position: relative;
   }
+  [data-system="true"] .row { padding-right: 0; }
   [data-kind="salary"] .field:nth-child(2) { grid-column: 1 / -1; grid-row: 1; }
   .row .remove { position: absolute; right: 0; top: 0; }
   .rows .row + .row { padding-top: var(--space-7); border-top: 1px solid var(--color-border-subtle); }

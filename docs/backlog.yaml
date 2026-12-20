@@ -773,19 +773,19 @@ modules:
         api: ["GET /contract-settings", "GET /contract-settings/options", "GET /contract-settings/preview", "GET /contract-settings/history", "PUT /contract-settings"]
         ui: ["/admin/settings/contract-general"]
         status: done
-        note: "Cấu trúc mã và bộ đếm, khóa nhập mã, duyệt tạo/sửa/gia hạn, quyền xem lương theo hợp đồng, loại lương hết hiệu lực khi tính công và lương. Không tự bật chính sách trên dữ liệu cũ."
+        note: "Cấu trúc mã và bộ đếm, khóa nhập mã, duyệt tạo/sửa/gia hạn, quyền xem lương theo hợp đồng, loại lương hết hiệu lực khi tính công và lương. Chặn mẫu khóa không khả thi, xử lý khoảng trắng và hủy bản nháp trước duyệt. Không tự bật chính sách trên dữ liệu cũ."
       - id: CT-17
         title: Loại phụ cấp trong cài đặt hợp đồng lao động
         api: ["GET /contract-catalogs/:kind", "POST /contract-catalogs/:kind", "PATCH /contract-catalogs/:kind/:id", "DELETE /contract-catalogs/:kind/:id", "POST /contract-catalogs/:kind/delete", "POST /contract-catalogs/:kind/export", "POST /contract-catalogs/:kind/import", "GET /contract-catalogs/:kind/import-history", "GET /contract-catalogs/:kind/import-history/:id"]
         ui: ["/admin/settings/allowance-types", "/admin/settings/allowance-types/import", "/admin/settings/allowance-types/importhistories", "/admin/settings/allowance-types/importdetail"]
         status: done
-        note: "Danh mục phụ cấp, chịu thuế, đơn vị, tiền mặc định, trạng thái, quản lý nhiều dòng, Excel và lịch sử nhập. Đối chiếu bản ghi 249 và lần nhập 4007 trên Trial."
+        note: "Danh mục phụ cấp, chịu thuế, đơn vị, tiền mặc định, trạng thái, quản lý nhiều dòng, Excel và lịch sử nhập. Nhớ ánh xạ cột theo tài khoản, phân biệt bỏ qua và lỗi, đồng bộ kiểm tra trùng với thành phần lương. Đối chiếu bản ghi 249 và lần nhập 4007 trên Trial."
       - id: CT-18
         title: Hình thức lương trong cài đặt hợp đồng lao động
         api: ["GET /contract-catalogs/:kind", "POST /contract-catalogs/:kind", "PATCH /contract-catalogs/:kind/:id", "DELETE /contract-catalogs/:kind/:id", "POST /contract-catalogs/:kind/delete", "POST /contract-catalogs/:kind/export", "POST /contract-catalogs/:kind/import", "GET /contract-catalogs/:kind/import-history", "GET /contract-catalogs/:kind/import-history/:id"]
         ui: ["/admin/settings/salary-methods", "/admin/settings/salary-methods/import", "/admin/settings/salary-methods/importhistories", "/admin/settings/salary-methods/importdetail"]
         status: done
-        note: "Danh mục hình thức lương, mã, tiền mặc định, trạng thái, quản lý nhiều dòng, Excel và lịch sử nhập. Đối chiếu bản ghi 30 và lần nhập 4008. Giữ mã duy nhất để bảo vệ công thức lương."
+        note: "Danh mục hình thức lương, mã, tiền mặc định, trạng thái, quản lý nhiều dòng, Excel và lịch sử nhập. Khóa mã và tên dòng hệ thống, loại khỏi thao tác xóa, nhớ ánh xạ cột theo tài khoản. Đối chiếu bản ghi 30 và lần nhập 4008. Giữ mã duy nhất để bảo vệ công thức lương."
 
   # ---------------------------------------------------------------------------
   - code: AT

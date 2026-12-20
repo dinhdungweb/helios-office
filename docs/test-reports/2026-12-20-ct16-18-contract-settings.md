@@ -32,3 +32,11 @@ Ngày 20/12/2026. Đối chiếu trong Chrome HELIOSOFFICIAL, cửa sổ 1920 ×
 ## Kiểm tra trước phát hành
 
 Hai migration chỉ tạo bảng và chỉ mục mới. Đã kiểm tra đọc bản sao lưu PostgreSQL local trước khi áp dụng. Web, API và worker QA đã khởi động lại, health đạt. Đã chạy build web, build API, typecheck, lint, audit strict, kiểm thử đơn vị, API, chính sách giao diện và kiểm thử web liên quan. Xem phần hậu kiểm riêng sau khi hệ thống phát hành hoàn tất.
+
+## Hậu kiểm production ecfac4c ngày 20/12/2026
+
+- 12 giờ 28, quy trình phát hành xác nhận `DEPLOY_OK ecfac4ca0d1d34e63c78ddd624b2e07bf26cba69`. Web, API và worker cùng phiên bản. PostgreSQL, Redis và worker đều báo hoạt động. Hai mã kiểm tra migration trùng tệp trong Git. Đã kiểm tra khóa ngoại và chỉ mục lịch sử.
+- Bản sao lưu trước cập nhật 781.230 byte, quyền 600, đọc được 228 phần dữ liệu bằng pg_restore. Không thực hiện phục hồi vào dữ liệu đang chạy.
+- Đạt 2.303 kiểm thử đơn vị, 151 kiểm thử API, 202 kiểm tra giao diện. Typecheck và build đạt. Lint 0 lỗi, 89 cảnh báo. Audit strict 0 lỗi, 0 cảnh báo, không thiếu tuyến API. Thêm 39 kiểm thử web liên quan đã qua tại local.
+- Production không có dữ liệu thử nêu trên và chưa lưu chính sách mới. Đã xác nhận 10 yêu cầu API không có phiên trả 401, 9 trang quản trị chuyển về đăng nhập. Mở trang Cài đặt chung trên Chrome HELIOSOFFICIAL sau triển khai cũng chuyển về đăng nhập. Còn chờ xác minh giao diện khi đã có phiên quản trị.
+- Đã tải lại và xác nhận 249, 250, 30 và 31 trên Trial đều Không hoạt động. Chưa xóa vì chưa nhận xác nhận. Môi trường tách biệt đã dừng và hủy dữ liệu tạm.

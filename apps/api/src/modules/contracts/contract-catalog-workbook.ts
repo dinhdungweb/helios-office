@@ -13,7 +13,7 @@ const columns = {
 type Field = (typeof columns)[CatalogKind][number][0];
 type Cells = Partial<Record<Field, string>>;
 export type CatalogSheetRow = { row: number; values: string[]; cells: Cells; issue?: string };
-export type CatalogResult = { row: number; values: string[]; messages: string[]; status: "success" | "error" };
+export type CatalogResult = { row: number; values: string[]; messages: string[]; status: "success" | "error" | "skipped" };
 export function catalogFields(kind: CatalogKind) {
   return columns[kind].map(([field]) => field);
 }
@@ -111,6 +111,10 @@ export async function readCatalogWorkbook(kind: CatalogKind, input: CatalogImpor
 
 export function catalogInput(kind: CatalogKind, { cells, issue }: CatalogSheetRow): CatalogItemInput {
   if (issue) throw new BadRequestException(issue);
+  if (kind === "salary" && !cells.code?.trim()) throw new BadRequestException("Vui lòng nhập mã hình thức lương.");
+  if (!cells.name?.trim()) {
+    throw new BadRequestException(kind === "salary" ? "Vui lòng nhập tên hình thức lương." : "Vui lòng nhập tên phụ cấp.");
+  }
   const amount = cells.amount;
   const raw = amount && /^[1-9]\d{0,2}([., ])\d{3}(?:\1\d{3})*$/.test(amount) ? amount.replace(/[., ]/g, "") : amount;
   if (raw && !/^\d{1,12}$/.test(raw)) throw new BadRequestException("Số tiền phải là số nguyên không âm, tối đa 12 chữ số.");

@@ -1,9 +1,8 @@
 import { BadRequestException, ConflictException } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 import type { PiiCipherService } from "../../common/pii/pii-cipher.service";
-import { previousAllowanceKey, salaryComponentKey } from "../attendance/attendance-template-finance";
+import { isSalaryKey, previousAllowanceKey, salaryComponentKey } from "../attendance/attendance-template-finance";
 import { isGrossSalary } from "../employee-fields/position-salary";
-import { componentCode } from "../salary-profiles/salary-profiles.service";
 import type { CatalogItemInput, CatalogKind, CatalogUnit, CatalogUpdate } from "./contract-catalogs.dto";
 
 export const catalogAmount = { table: "ContractComponentSettings", column: "amount" };
@@ -16,6 +15,39 @@ export const catalogSelect = {
 export type CatalogRow = Prisma.SalaryComponentGetPayload<{ select: typeof catalogSelect }>;
 
 type Component = { code: string; kind: string; name: string };
+
+// "Phụ cấp ăn trưa" → "phu_cap_an_trua".
+export function componentCode(name: string) {
+  const code = name
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 40);
+  return /^[a-z]/.test(code) ? code : `item_${code || "x"}`;
+}
+
+// Assigned by the SalaryComponent seed migration. A custom component with a
+// similar name, a null creator or a numeric code is not a system entry.
+const systemSalaryIds = new Set(["salcomp-basic", "salcomp-hourly", "salcomp-daily"]);
+export function isSystemSalary(item: { id: string; kind: string }) {
+  return item.kind === "salary" && systemSalaryIds.has(item.id);
+}
+
+export function assertRemovable(row: { id: string; kind: string; code: string; _count: CatalogRow["_count"] }) {
+  if (isSystemSalary(row)) throw new ConflictException("Không thể xóa hình thức lương hệ thống.");
+  if (isGrossSalary(row) || row._count.lines || row._count.roleLines) {
+    throw new ConflictException("Khoản đã được sử dụng. Có thể chuyển sang Không hoạt động thay vì xóa.");
+  }
+}
+
+export async function lockComponentCatalog(tx: Prisma.TransactionClient) {
+  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('contracts.catalogs'))::text`;
+}
+
 export type CatalogData = {
   code: string; name: string; kind: CatalogKind; status: "active" | "archived";
   amount: number | null; taxable: boolean | null; unit: CatalogUnit | null;
@@ -28,7 +60,7 @@ export function usesComponent(row: CatalogRow) {
 export function showCatalogRow(row: CatalogRow, pii: PiiCipherService) {
   const { id, code, name, kind, status, updatedAt, contractSettings: settings } = row;
   return {
-    id, code, name, kind: kind as CatalogKind, status, updatedAt, used: usesComponent(row),
+    id, code, name, kind: kind as CatalogKind, status, updatedAt, used: usesComponent(row), system: isSystemSalary(row),
     amount: settings?.amount == null ? null : pii.decryptAmount(settings.amount, catalogAmount),
     taxable: kind !== "allowance" || settings?.taxSpecified === false ? null : row.taxable,
     unit: (settings?.unit ?? null) as CatalogUnit | null
@@ -71,10 +103,48 @@ export class CatalogIndex {
     return this.codes.has(key(row.code)) || formulaKeys(row).some(value => this.formulas.has(value));
   }
 
+  static async load(tx: Prisma.TransactionClient, exceptId?: string) {
+    return new CatalogIndex(await tx.salaryComponent.findMany({
+      where: exceptId ? { id: { not: exceptId } } : undefined, select: { code: true, name: true, kind: true }
+    }));
+  }
+
+  // PY-05 and both contract catalogs share a namespace, even for archived
+  // items. Preserve the old generated-code path when no code is supplied.
+  identity(kind: string, input: { name?: string; code?: string }, previous?: Component & { id: string; used: boolean }) {
+    const name = input.name === undefined ? previous?.name ?? "" : clean(input.name);
+    if (!name || name.length > 200 || name.includes("\0")) throw new BadRequestException("Kiểm tra tên, tối đa 200 ký tự.");
+    if (kind === "allowance" && this.allowances.has(key(name)) &&
+        (previous?.kind !== kind || key(name) !== key(previous.name))) {
+      throw new ConflictException("Tên phụ cấp đã tồn tại.");
+    }
+    const auto = !previous && input.code == null;
+    const base = auto ? componentCode(name) : clean(input.code ?? previous?.code ?? "");
+    let code = base;
+    if (auto) {
+      for (let i = 2; this.taken({ kind, name, code }); i++) code = base + "_" + i;
+    }
+    const changed = !previous || previous.kind !== kind || previous.code !== code;
+    if (previous && isSystemSalary(previous) && (changed || name !== previous.name)) {
+      throw new ConflictException("Không thể sửa mã hoặc tên hình thức lương hệ thống.");
+    }
+    if (changed) {
+      if (previous && (previous.used || isGrossSalary(previous))) {
+        throw new ConflictException("Không thể thay đổi mã hoặc loại thành phần lương đã sử dụng.");
+      }
+      if (!/^[a-z0-9][a-z0-9_.-]{0,49}$/i.test(code) || !isSalaryKey(salaryComponentKey({ code, kind }))) {
+        throw new BadRequestException("Mã phải tạo được từ khóa tính lương hợp lệ và có tối đa 50 ký tự.");
+      }
+      if (this.taken({ kind, name, code })) {
+        throw new ConflictException("Mã hoặc từ khóa tính lương đã tồn tại.");
+      }
+    }
+    this.reserve({ code, name, kind });
+    return { code, name };
+  }
+
   // A single index covers existing items and accepted rows of the current batch.
   prepare(kind: CatalogKind, input: CatalogItemInput | CatalogUpdate, previous?: ReturnType<typeof showCatalogRow>): CatalogData {
-    const name = clean(input.name ?? previous?.name ?? "");
-    if (!name || name.length > 200 || name.includes("\0")) throw new BadRequestException("Kiểm tra tên, tối đa 200 ký tự.");
     const status = input.status ?? previous?.status ?? "active";
     const amount = input.amount === undefined ? previous?.amount ?? null : input.amount;
     if (amount !== null && (!Number.isSafeInteger(amount) || amount < 0 || amount > 999_999_999_999)) {
@@ -82,35 +152,16 @@ export class CatalogIndex {
     }
     const unit = input.unit === undefined ? previous?.unit ?? null : input.unit;
     const taxable = input.taxable === undefined ? previous?.taxable ?? null : input.taxable;
-    let code = clean(input.code ?? previous?.code ?? "");
     if (kind === "allowance") {
-      // Older components may not have a configured amount. A status-only
-      // change must not invent an amount or force an edit of the record.
+      // Older components can be archived without assigning a default.
       if (amount === null && (!previous || input.name !== undefined || input.amount !== undefined)) {
         throw new BadRequestException("Vui lòng nhập số tiền phụ cấp.");
       }
-      if (this.allowances.has(key(name)) && (!previous || key(name) !== key(previous.name))) {
-        throw new ConflictException("Tên phụ cấp đã tồn tại.");
-      }
-      const base = componentCode(name);
-      code = previous?.code ?? base;
-      if (!previous) {
-        for (let i = 2; this.taken({ kind, name, code }); i++) code = base + "_" + i;
-      }
     } else {
       if (unit !== null || taxable !== null) throw new BadRequestException("Chỉ áp dụng đơn vị và thuế cho phụ cấp.");
-      if (!/^[a-z0-9][a-z0-9_.-]{0,49}$/i.test(code)) {
-        throw new BadRequestException("Mã hình thức lương gồm chữ không dấu, số, dấu chấm, gạch ngang hoặc gạch dưới.");
-      }
-      if (!previous || previous.code !== code) {
-        if (previous && (previous.used || isGrossSalary(previous))) {
-          throw new ConflictException("Không thể thay đổi mã hình thức lương đã sử dụng.");
-        }
-        if (this.taken({ kind, name, code })) throw new ConflictException("Mã hình thức lương đã tồn tại.");
-      }
+      if (!previous && !input.code) throw new BadRequestException("Vui lòng nhập mã hình thức lương.");
     }
-    const row = { name, code, kind, amount, unit, taxable, status };
-    this.reserve(row);
-    return row;
+    const identity = this.identity(kind, { name: input.name, code: kind === "salary" ? input.code : undefined }, previous);
+    return { ...identity, kind, amount, unit, taxable, status };
   }
 }

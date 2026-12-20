@@ -4,6 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import { Button, ModalDialog } from "@/components/ui/primitives";
 import { Login, Logout } from "@/lib/icons";
 import type { ContractCatalogKind } from "@/lib/contract-catalogs";
+import type { GradeMapping } from "@/lib/salary-grade-mapping";
 import { catalogTitles } from "@/lib/contract-catalog-editor";
 import { catalogBase, catalogImportFields, requiredCatalogFields } from "@/lib/contract-catalog-import";
 import { exportCatalog, importCatalog } from "@/lib/contract-catalog-transfer-actions";
@@ -50,7 +51,7 @@ export function CatalogTransfer({ kind }: { kind: ContractCatalogKind }) {
 
   return <>
     {kind === "salary" && exportButton}
-    <div className={css.dropdown} onBlur={event => {
+    <div className={css.dropdown} data-catalog={kind} onBlur={event => {
       if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
     }} onKeyDown={event => {
       if (event.key === "Escape") { setOpen(false); toggle.current?.focus(); }
@@ -70,9 +71,9 @@ export function CatalogTransfer({ kind }: { kind: ContractCatalogKind }) {
   </>;
 }
 
-export function ContractCatalogImport({ kind }: { kind: ContractCatalogKind }) {
+export function ContractCatalogImport({ kind, previous }: { kind: ContractCatalogKind; previous: GradeMapping[] }) {
   return <GradeImportForm catalog={{
-    base: catalogBase(kind), fields: catalogImportFields[kind], required: requiredCatalogFields[kind],
+    previous, base: catalogBase(kind), fields: catalogImportFields[kind], required: requiredCatalogFields[kind],
     action: body => importCatalog(kind, body)
   }}/>;
 }
