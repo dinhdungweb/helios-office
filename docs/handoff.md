@@ -1,3 +1,7 @@
+## 20/12/2026 · CT-16, CT-17 và CT-18 · Đối chiếu khi đã đăng nhập
+
+Đã đo trên production và Trial. Hai dòng hướng dẫn và 10 độ rộng cột khớp. Đã điều chỉnh hộp thoại theo thanh cuộn, lề phải Số tiền và màu ô trống. Đã thử trên QA với 79 và 27 dòng, sau đó lọc còn một dòng. Giữ nguyên số dòng nhập thành công thực tế. [Biên bản](test-reports/2026-12-20-ct16-18-live.md).
+
 ## 20/12/2026 · CT-16, CT-17 và CT-18 · Hướng dẫn ngày và độ rộng cột
 
 Đã đối chiếu Chrome HELIOSOFFICIAL trên Trial và QA tách biệt. Khớp hai dòng ngày, cột Từ khóa và Mô tả, 10 cột danh mục với 79/27 dòng và khi lọc còn một dòng. Đã kiểm tra số thành công thực tế 3/4 và 4/5. [Biên bản](test-reports/2026-12-20-ct16-18-dates.md).

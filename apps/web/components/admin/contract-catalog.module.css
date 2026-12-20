@@ -22,7 +22,6 @@
   border-collapse: collapse;
   table-layout: fixed;
   text-align: left;
-  font-variant-numeric: tabular-nums;
 }
 .table :is(th,td) {
   height: 45px;
@@ -55,7 +54,8 @@
 .table[data-kind="salary"] th:nth-child(2) { width: 226.71px; }
 .table[data-kind="salary"] th:nth-child(3) { width: 360.72px; }
 .table[data-kind="salary"] th:nth-child(4) { width: 131.47px; }
-.table[data-kind="salary"] :is(th,td):nth-child(4) { text-align: right; padding-right: 13px; }
+.table[data-kind="salary"] :is(th,td):nth-child(4) { text-align: right; }
+.table td[data-empty="true"] { color: var(--color-text-secondary); }
 .table tbody tr:is(:hover,:focus-within) { background: var(--color-surface-strong); }
 .status {
   display: inline-flex;

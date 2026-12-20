@@ -124,8 +124,8 @@ export function ContractCatalogBoard({ kind, items, query = "", error }: Props) 
                   {!allowance && <td title={item.code}>{item.code}</td>}
                   <td title={item.name}><button type="button" className={grade.nameButton} disabled={pending}
                     onClick={() => edit({ source: item })}>{item.name}</button></td>
-                  {allowance && <td>{catalogTax(item.taxable)}</td>}
-                  <td title={amount}>{amount}</td>
+                  {allowance && <td data-empty={item.taxable == null}>{catalogTax(item.taxable)}</td>}
+                  <td title={amount} data-empty={item.amount === null}>{amount}</td>
                   <td><span className={css.status} data-status={item.status}>{catalogStatus[item.status]}</span>
                     <IconButton className={css.more} label={"Thao tác " + item.name} disabled={pending}
                       onClick={event => menu.open(event, item, false)}><DotsThree size={18}/></IconButton></td>

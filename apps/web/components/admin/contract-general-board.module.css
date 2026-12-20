@@ -129,7 +129,9 @@
 
 .dictionary:global(.account-dialog) {
   --keyword-header: #ddd;
-  width: min(501px, calc(100vw - 32px));
+  /* Fit the two columns, padding and only the scrollbar space Chrome uses. */
+  width: max-content;
+  max-width: calc(100vw - 32px);
   max-height: 98dvh;
   border: 0;
   border-radius: var(--radius-md);
@@ -150,8 +152,8 @@
 .tableWrap::-webkit-scrollbar-thumb { border: 0; }
 .tableWrap table {
   /* Collapsed outer borders consume one pixel beyond the 100/350 columns. */
-  width: min(451px, 100%);
-  margin: auto;
+  width: 451px;
+  max-width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
   font-size: var(--font-size-md);
