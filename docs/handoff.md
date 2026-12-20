@@ -1,3 +1,7 @@
+## 20/12/2026 · HR-04 · Hậu kiểm df38611
+
+Máy chủ đã chuyển cả ba dịch vụ, sao lưu và cập nhật bảng cấu hình vị trí thành công. Đã xác nhận bốn trang trên Chrome. Đợt chỉnh tiếp theo căn cột, xử lý cuộn và bỏ dấu phần trăm lặp. [Đối chiếu với Trial và giới hạn kiểm tra](test-reports/2026-12-20-hr04-production-review.md).
+
 ## 20/12/2026 · HR-04, HR-10, CT-03, CT-05 · Ngạch bậc lương
 
 Đã kiểm tra phiên quản trị production 58fe7e6 và bốn trang tương ứng trên Trial. Bản sửa có migration bổ sung JobPositionSettings, mã hóa khoảng lương. Nhóm quyền trên vị trí chỉ lưu tham chiếu. Đọc [phạm vi, kết quả và khác biệt](test-reports/2026-12-20-hr04-production-review.md) trước khi hậu kiểm bản phát hành. Production chưa có ngạch hoặc lịch sử nhập. Chỉ ghi dữ liệu vào hệ thống QA tách biệt.

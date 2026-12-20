@@ -8,7 +8,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.table { min-width: 950px; }
+.table { min-width: 950px; letter-spacing: normal; }
 .table :is(th,td) {
   height: 45px;
   padding: 0 var(--space-8);
@@ -24,15 +24,16 @@
 }
 .table th:first-child { width: 5%; }
 .table th:nth-child(2) { width: 17.3%; }
-.table th:nth-child(5) { width: 7.5%; }
-.table th:nth-child(6) { width: 19.5%; }
-.table th:last-child { width: 14.6%; }
+.table th:nth-child(3) { width: 19.73%; }
+.table th:nth-child(5) { width: 7.47%; }
+.table th:nth-child(6) { width: 19.67%; }
+.table th:last-child { width: 14.43%; }
 .table tbody tr:is(:hover,:focus-within) { background: var(--color-surface-strong); }
 .table tbody tr[aria-selected="true"] { background: var(--color-primary-soft); }
 .table .empty { height: 160px; text-align: center; color: var(--color-text-secondary); }
 .table td:last-child { position: relative; text-align: center; }
 .table th:last-child { text-align: center; }
-.table th { font-weight: 500; }
+.table th { font-weight: var(--font-weight-strong); line-height: var(--content-secondary-line-height); }
 .table td:last-child > span { font-size: 11px; }
 .table .more { position: absolute; right: var(--space-5); top: 6px; opacity: 0; }
 .table tr:is(:hover,:focus-within) .more { opacity: 1; }
@@ -51,7 +52,6 @@
   cursor: pointer;
 }
 .nameButton:hover { text-decoration: underline; }
-.table th:nth-child(3) { width: 19.7%; }
 .table td:has(.description) { height: 60px; }
 .description { display: block; font-size: var(--font-size-sm); color: var(--color-text-secondary); overflow: hidden; text-overflow: ellipsis; }
 .confirm:global(.account-dialog) { width: min(274px, calc(100vw - 32px)); }
@@ -63,6 +63,9 @@
 .confirm :global(.account-dialog-header button) { color: var(--color-accent-primary); }
 .confirm > p { font-size: var(--font-size-md); padding: 12px; margin: 0; }
 .dialog:global(.account-dialog) {
+  --color-accent-primary: #fb6900;
+  --color-border-strong: #c8cdcf;
+  letter-spacing: normal;
   width: min(800px, calc(100vw - 32px));
   max-height: calc(100dvh - 40px);
   border: 0;
@@ -74,7 +77,7 @@
 .dialog:global(.account-dialog)[open] { display: flex; flex-direction: column; }
 .dialog::backdrop { background: rgb(0 0 0 / 20%); }
 .dialog :global(.account-dialog-header) {
-  flex: 0 0 48px;
+  flex: 0 0 50px;
   padding: 0 var(--space-8);
 }
 .dialog :global(.account-dialog-header h2) {
@@ -88,9 +91,10 @@
   height: 32px;
   margin-right: calc(-1 * var(--space-5));
 }
+.dialog :global(.account-dialog-header .icon-button) svg { width: 20px; height: 20px; }
 .body {
   min-height: 0;
-  padding: 28px var(--space-8) 24px;
+  padding: 28px var(--space-8) 19px;
   overflow-y: auto;
   overscroll-behavior: contain;
   scroll-padding-block: var(--space-8);
@@ -225,7 +229,7 @@
   outline: 1px solid var(--color-accent-primary);
   outline-offset: 1px;
 }
-.section > .gridWrap { width: calc(100% + 4px); min-width: 0; overflow-x: auto; padding: 2px; margin: -2px; }
+.section > .gridWrap { width: calc(100% + 4px); min-width: 0; overflow-x: auto; padding: 2px; margin: 1px -2px -2px; }
 .levels {
   width: 723px;
   text-align: left;
@@ -251,11 +255,22 @@
 .dialog .footer {
   flex-shrink: 0;
   align-items: center;
-  padding: var(--space-5) var(--space-8);
-  min-height: 54px;
+  gap: var(--space-7);
+  padding: var(--space-5);
+  min-height: 53px;
   border-top: 1px solid var(--color-border-subtle);
 }
-.dialog .footer button { min-height: 36px; height: 36px; font-size: var(--font-size-sm); }
+.dialog .footer button {
+  min-height: 36px;
+  height: 36px;
+  padding-inline: var(--space-8);
+  font-size: 11px;
+  font-weight: var(--font-weight-regular);
+  line-height: var(--content-secondary-line-height);
+  border-radius: var(--radius-xs);
+}
+.dialog .footer :global(.secondary-button) { border-color: var(--color-border-strong); }
+.dialog .footer :global(.primary-button):not(:hover,:disabled) { background: var(--color-accent-primary); border-color: var(--color-accent-primary); }
 .dialog > :global(.account-dialog-error) { margin: var(--space-5) var(--space-8); max-height: 20dvh; overflow-y: auto; }
 .warning { display: block; margin-top: var(--space-3); color: var(--color-danger); font-size: var(--font-size-sm); line-height: 18px; }
 .dialog .field[data-missing] :global(.form-input),

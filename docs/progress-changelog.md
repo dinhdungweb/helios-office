@@ -1,3 +1,7 @@
+## 20/12/2026 · HR-04 · Ngạch bậc lương trên Chrome HELIOSOFFICIAL
+
+Mở lại danh sách, tạo mới, tạo nhanh vị trí, import, lịch sử và chi tiết thiếu ID trên production df38611. So Excel trống được 14/14 tiêu đề. Đo bố cục với Trial và kiểm chứng bản chỉnh cuộn, ký hiệu phần trăm, thanh công cụ và độ rộng cột trên QA tách biệt. [Kết quả từng trang](test-reports/2026-12-20-hr04-production-review.md).
+
 ## 20/12/2026 · HR-04, HR-10, CT-03, CT-05 · Đối chiếu Ngạch bậc lương
 
 Đã mở lại bốn trang production trên Chrome HELIOSOFFICIAL. Đối chiếu với 1Office Trial, sửa điều hướng, tạo nhanh vị trí, đổi loại và cách sinh bậc, ánh xạ Excel, lịch sử, chi tiết, nhập lương theo vị trí và kiểm tra ngày áp dụng. Dùng bộ dữ liệu tách biệt, chi tiết trong [báo cáo kiểm thử](test-reports/2026-12-20-hr04-production-review.md).

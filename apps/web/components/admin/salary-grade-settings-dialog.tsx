@@ -109,7 +109,7 @@ function LevelEditor({ scale, setScale }: { scale: GradeScale; setScale: (next: 
     setScale(updateGradeScale(beforeResize.current, values));
   };
   const amount = (label: string, field: "min" | "max" | "coefficient" | "increment" | "percent" | "count", disabled = false) =>
-    <Field label={label} empty={(field === "percent" || field === "increment") && !scale[field]}>
+    <Field label={field === "percent" ? "Tăng theo" : label} empty={(field === "percent" || field === "increment") && !scale[field]}>
       <NumericInput label={label} disabled={disabled} value={scale[field]}
         hint={field === "coefficient" ? coefficientHint : field === "increment" && !byFactor ? stepHint : undefined}
         onBlur={field === "count" ? () => { beforeResize.current = null; } : undefined}

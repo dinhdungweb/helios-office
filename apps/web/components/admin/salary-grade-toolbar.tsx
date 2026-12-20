@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/primitives";
-import { Export, FileImport, PlusCircle, Trash } from "@/lib/icons";
+import { Login, Logout, PlusCircle, Trash } from "@/lib/icons";
 import { exportGrades } from "@/lib/personnel-grade-actions";
 import catalog from "./minimum-wage-regions.module.css";
 import css from "./salary-grade-io.module.css";
@@ -52,14 +52,14 @@ export function GradeToolbar({ title, create, remove, selected = [], disabled }:
           if (event.key === "Escape") { setOpen(false); toggle.current?.focus(); }
         }}>
           <button type="button" ref={toggle} aria-expanded={open} disabled={locked} onClick={() => setOpen(!open)}>
-            <FileImport size={16}/>Import
+            <Login size={16} aria-hidden="true"/>Import
           </button>
           {open && <nav aria-label="Import ngạch bậc lương">
             <a href={gradeBase + "/import"}>Import ngạch bậc lương</a>
             <a href={gradeBase + "/importhistories"}>Xem lịch sử import ngạch bậc lương</a>
           </nav>}
         </div>
-        <Button variant="text" disabled={locked} onClick={download} title="Xuất toàn bộ ngạch bậc lương"><Export size={16}/>{pending ? "Đang xuất…" : "Export"}</Button>
+        <Button variant="text" disabled={locked} onClick={download} title="Xuất toàn bộ ngạch bậc lương"><Logout size={16} aria-hidden="true"/>{pending ? "Đang xuất…" : "Export"}</Button>
       </div>
     </header>
     {error && <p className={catalog.error} role="alert">{error}</p>}

@@ -29,3 +29,17 @@ Chạy 2.279 kiểm thử đơn vị API, 140 kiểm thử API đầu cuối, 20
 - Khi bỏ chọn cách tạo, Helios giữ các bậc đã chỉnh. Trial có thể đặt các bậc về cùng mức. Khi thời gian nhập tính theo phút, Helios dùng nhãn Thời gian thay cho chữ Kết thúc bị lặp ở Trial.
 - Menu Hợp đồng lao động dẫn tới hai trang tương ứng đã có. Ba trang khác của Trial là Cài đặt chung hợp đồng, Loại phụ cấp và Hình thức lương chưa có trang độc lập tương ứng. Danh mục thành phần lương và mẫu hợp đồng của Helios vẫn truy cập được. Không đổi giao diện toàn bộ phân hệ hợp đồng.
 - Chỉ đối chiếu trình duyệt với vai trò quản trị. Các vai trò bị giới hạn kiểm tra qua API.
+
+## Hậu kiểm production df38611
+
+Ngày 20/12/2026 lúc 10 giờ 50, máy chủ xác nhận DEPLOY_OK. Web, API, worker cùng phiên bản. Cơ sở dữ liệu, Redis và worker hoạt động. Đọc hết bản sao 774.684 byte trước migration bằng pg_restore, gồm 227 phần dữ liệu. Hai mã kiểm tra migration khớp với git. Bảng JobPositionSettings có 8 cột, 4 khóa ngoại và 4 chỉ mục hợp lệ.
+
+Đã tải lại trang trên Chrome HELIOSOFFICIAL. Menu Hợp đồng lao động mở bằng phím phải. Kiểm tra bảy cột, số tiền dán, đổi cách tạo giữ bậc đầu 2.014.000, dải từ 2.000.000–2.500.000 đến 2.200.000–2.700.000. Hệ số 1,5 tăng 0,35 cho 3.000.000, 3.700.000, 4.400.000. Đổi sang cố định giữ cả ba mức. Tạo nhanh vị trí tải được danh mục, Escape đóng riêng hộp thoại con, mô tả tách khỏi cận lương.
+
+Kiểm tra Import đủ 14 dòng, thêm dòng 15, hai lỗi thiếu dữ liệu, tìm được CB trong 80 cột, xóa dòng, báo thiếu tệp. Lịch sử hiện sáu cột. Chi tiết không có ID báo lần nhập không hợp lệ. Mở form hợp đồng mới, chưa chọn nhân sự. Cơ sở dữ liệu sản xuất chưa có ngạch và lịch sử. Excel tải trực tiếp từ production có Sheet1 với A1:N1, 14/14 ô tiêu đề khớp giá trị và định dạng với QA. Chưa nhập tệp hay tạo bản ghi vào production.
+
+## Căn lại giao diện sau khi đo trên production
+
+Đo ở 1.920 × 791 CSS px, so trực tiếp với Trial. Bản df38611 còn lệch 1 px ở đầu bảng, 2 px ở hai cột cuối. Ô phần trăm hiển thị lặp ký hiệu và cuộn trang Import làm dịch cả cửa sổ. Bản tiếp theo dùng vùng cuộn cho phần ánh xạ trên máy tính. Nút Cập nhật và Hủy bỏ luôn trong vùng nhìn. Trial có thể đẩy thanh này khỏi màn hình trước lần cuộn đầu.
+
+QA tách biệt dùng dữ liệu giả. Danh sách bắt đầu ở (575, 127), rộng 1.000 px, bảy cột lần lượt rộng 50, 173, 197, 164, 75, 197, 144 px khi làm tròn, hàng tiêu đề cao 45 px. Lịch sử có sáu cột đúng tọa độ Trial, hàng tiêu đề cao 35 px. Kiểm tra tăng 10% trên 2.012.000, chỉ còn một ký hiệu phần trăm. Dòng 15 được lấy nét phía trên thanh lưu, menu mở lên trên, tìm CB rồi dùng phím mũi tên và Enter, xóa dòng và kiểm tra thông báo thiếu tệp. Cửa sổ không cuộn theo danh sách. Đã dừng môi trường tạm. Kiểm tra lại UI 202/202, TypeScript, build, lint và audit.

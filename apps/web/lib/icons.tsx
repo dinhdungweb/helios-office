@@ -68,6 +68,7 @@ import {
   Key01Icon,
   LanguageCircleIcon,
   Link02Icon,
+  Login01Icon,
   Logout01Icon,
   MagicWand02Icon,
   Mail01Icon,
@@ -198,6 +199,7 @@ export const Key = createIcon(Key01Icon);
 export const Language = createIcon(LanguageCircleIcon);
 export const LinkSimple = createIcon(Link02Icon);
 export const Lock = createIcon(SquareLock01Icon);
+export const Login = createIcon(Login01Icon);
 export const Logout = createIcon(Logout01Icon);
 export const List = createIcon(Menu01Icon);
 export const ListBullets = createIcon(LeftToRightListBulletIcon);
