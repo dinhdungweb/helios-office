@@ -9,7 +9,8 @@ export const catalogAmount = { table: "ContractComponentSettings", column: "amou
 export const catalogHistory = { table: "ContractCatalogImport", column: "payload" };
 export const catalogSelect = {
   id: true, kind: true, code: true, name: true, taxable: true, status: true, updatedAt: true,
-  contractSettings: { select: { amount: true, unit: true, taxSpecified: true } },
+  catalogNumber: true,
+  contractSettings: { select: { amount: true, unit: true, taxSpecified: true, displayCode: true } },
   _count: { select: { lines: true, roleLines: true } }
 } satisfies Prisma.SalaryComponentSelect;
 export type CatalogRow = Prisma.SalaryComponentGetPayload<{ select: typeof catalogSelect }>;
@@ -49,6 +50,7 @@ export async function lockComponentCatalog(tx: Prisma.TransactionClient) {
 }
 
 export type CatalogData = {
+  displayCode?: string;
   code: string; name: string; kind: CatalogKind; status: "active" | "archived";
   amount: number | null; taxable: boolean | null; unit: CatalogUnit | null;
 };
@@ -60,7 +62,8 @@ export function usesComponent(row: CatalogRow) {
 export function showCatalogRow(row: CatalogRow, pii: PiiCipherService) {
   const { id, code, name, kind, status, updatedAt, contractSettings: settings } = row;
   return {
-    id, code, name, kind: kind as CatalogKind, status, updatedAt, used: usesComponent(row), system: isSystemSalary(row),
+    id, catalogNumber: row.catalogNumber, code: settings?.displayCode ?? code, name,
+    kind: kind as CatalogKind, status, updatedAt, used: usesComponent(row), system: isSystemSalary(row),
     amount: settings?.amount == null ? null : pii.decryptAmount(settings.amount, catalogAmount),
     taxable: kind !== "allowance" || settings?.taxSpecified === false ? null : row.taxable,
     unit: (settings?.unit ?? null) as CatalogUnit | null
@@ -69,6 +72,7 @@ export function showCatalogRow(row: CatalogRow, pii: PiiCipherService) {
 
 export function componentSettings(row: CatalogData, pii: PiiCipherService) {
   return {
+    displayCode: row.displayCode ?? null,
     amount: row.amount === null ? null : pii.encryptAmount(row.amount, catalogAmount),
     unit: row.unit, taxSpecified: row.taxable !== null
   };
@@ -88,6 +92,7 @@ export class CatalogIndex {
   private readonly codes = new Set<string>();
   private readonly formulas = new Set<string>();
   private readonly allowances = new Set<string>();
+  private readonly nextSuffix = new Map<string, number>();
 
   constructor(existing: Component[]) {
     for (const row of existing) this.reserve(row);
@@ -111,19 +116,16 @@ export class CatalogIndex {
 
   // PY-05 and both contract catalogs share a namespace, even for archived
   // items. Preserve the old generated-code path when no code is supplied.
-  identity(kind: string, input: { name?: string; code?: string }, previous?: Component & { id: string; used: boolean }) {
+  identity(kind: string, input: { name?: string; code?: string }, previous?: Component & { id: string; used: boolean }, contract = false) {
     const name = input.name === undefined ? previous?.name ?? "" : clean(input.name);
     if (!name || name.length > 200 || name.includes("\0")) throw new BadRequestException("Kiểm tra tên, tối đa 200 ký tự.");
-    if (kind === "allowance" && this.allowances.has(key(name)) &&
+    if (!contract && kind === "allowance" && this.allowances.has(key(name)) &&
         (previous?.kind !== kind || key(name) !== key(previous.name))) {
       throw new ConflictException("Tên phụ cấp đã tồn tại.");
     }
     const auto = !previous && input.code == null;
     const base = auto ? componentCode(name) : clean(input.code ?? previous?.code ?? "");
     let code = base;
-    if (auto) {
-      for (let i = 2; this.taken({ kind, name, code }); i++) code = base + "_" + i;
-    }
     const changed = !previous || previous.kind !== kind || previous.code !== code;
     if (previous && isSystemSalary(previous) && (changed || name !== previous.name)) {
       throw new ConflictException("Không thể sửa mã hoặc tên hình thức lương hệ thống.");
@@ -136,7 +138,13 @@ export class CatalogIndex {
         throw new BadRequestException("Mã phải tạo được từ khóa tính lương hợp lệ và có tối đa 50 ký tự.");
       }
       if (this.taken({ kind, name, code })) {
-        throw new ConflictException("Mã hoặc từ khóa tính lương đã tồn tại.");
+        if (!auto && !contract) throw new ConflictException("Mã hoặc từ khóa tính lương đã tồn tại.");
+        // The Excel / form code is a label. Never share a formula key, even
+        // for equivalent punctuation, a reserved gross code or archived rows.
+        const stem = base.slice(0, 40);
+        let suffix = this.nextSuffix.get(key(stem)) ?? 2;
+        do { code = stem + "_" + suffix++; } while (this.taken({ kind, name, code }));
+        this.nextSuffix.set(key(stem), suffix);
       }
     }
     this.reserve({ code, name, kind });
@@ -144,7 +152,8 @@ export class CatalogIndex {
   }
 
   // A single index covers existing items and accepted rows of the current batch.
-  prepare(kind: CatalogKind, input: CatalogItemInput | CatalogUpdate, previous?: ReturnType<typeof showCatalogRow>): CatalogData {
+  prepare(kind: CatalogKind, input: CatalogItemInput | CatalogUpdate,
+    previous?: Omit<ReturnType<typeof showCatalogRow>, "catalogNumber">, storedCode = previous?.code): CatalogData {
     const status = input.status ?? previous?.status ?? "active";
     const amount = input.amount === undefined ? previous?.amount ?? null : input.amount;
     if (amount !== null && (!Number.isSafeInteger(amount) || amount < 0 || amount > 999_999_999_999)) {
@@ -161,7 +170,16 @@ export class CatalogIndex {
       if (unit !== null || taxable !== null) throw new BadRequestException("Chỉ áp dụng đơn vị và thuế cho phụ cấp.");
       if (!previous && !input.code) throw new BadRequestException("Vui lòng nhập mã hình thức lương.");
     }
-    const identity = this.identity(kind, { name: input.name, code: kind === "salary" ? input.code : undefined }, previous);
-    return { ...identity, kind, amount, unit, taxable, status };
+    const visible = kind === "salary" ? clean(input.code ?? previous?.code ?? "") : undefined;
+    const renamed = previous && visible !== undefined && visible !== previous.code;
+    if (renamed && (previous.used || isGrossSalary({ kind, code: storedCode }) || previous.system)) {
+      throw new ConflictException("Không thể thay đổi mã hình thức lương hệ thống hoặc đã sử dụng.");
+    }
+    // Keep the original key when editing a duplicate, even after the first
+    // occurrence was deleted. PY-05 still calls identity in strict mode.
+    const prior = previous && { ...previous, code: storedCode ?? previous.code };
+    const identity = this.identity(kind, { name: input.name, code: previous && !renamed ? storedCode : visible }, prior, true);
+    return { ...identity, ...(visible && visible !== identity.code ? { displayCode: visible } : {}),
+      kind, amount, unit, taxable, status };
   }
 }

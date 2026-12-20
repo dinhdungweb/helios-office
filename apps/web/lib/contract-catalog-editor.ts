@@ -42,7 +42,7 @@ export function catalogDraft(key: number, source?: ContractCatalogItem, duplicat
   };
 }
 
-export function catalogInputs(kind: ContractCatalogKind, rows: CatalogDraft[]) {
+export function catalogInputs(kind: ContractCatalogKind, rows: CatalogDraft[], editing = false) {
   const inputs: ContractCatalogInput[] = [];
   const errors: string[] = [];
   const invalid: Record<number, Partial<Record<"name" | "code" | "amount", string>>> = {};
@@ -62,7 +62,11 @@ export function catalogInputs(kind: ContractCatalogKind, rows: CatalogDraft[]) {
       errors.push((rows.length > 1 ? "Dòng " + (index + 1) + " – " : "") + message);
     }
     const amount = row.amount ? Number(row.amount) : null;
-    inputs.push(kind === "salary" ? { name, code, amount } : { name, amount, taxable: row.taxable, unit: row.unit });
+    const existing = editing && index === 0;
+    inputs.push(kind === "salary" ? { name, code, amount } : {
+      name, amount, taxable: existing ? row.taxable : row.taxable ?? false,
+      unit: existing ? row.unit : row.unit ?? "month"
+    });
   }
   return { errors, invalid, inputs: errors.length ? [] : inputs };
 }

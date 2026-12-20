@@ -95,9 +95,17 @@ describe("CT-17/18 contract catalogs (e2e)", () => {
     await post(salary).send({ items: [{ name: "QA" }] }).expect(400);
     await post(allowance).send({ items: [{ name: "QA", amount: null }] }).expect(400);
     await post(allowance).send({ items: [{ name: "QA", amount: 1.5 }] }).expect(400);
-    await post(salary).send({ items: [{ name: "A", code: "A-B" }, { name: "B", code: "A_B" }] }).expect(409);
-    await post(allowance).send({ items: [{ name: "A", amount: 11 }, { name: "a ", amount: 22 }] }).expect(409);
+    await post(salary).send({ items: [{ name: "A", code: "A-B" }, { name: "B", code: "!" }] }).expect(400);
     expect(db.salaryComponent.createManyAndReturn).not.toHaveBeenCalled();
+  });
+
+  it("creates distinct records when contract codes or names repeat in a form", async () => {
+    const wages = await post(salary).send({ items: [{ name: "A", code: "A-B" }, { name: "B", code: "A-B" }] }).expect(201);
+    expect(wages.body.items.map((v: { code: string }) => v.code)).toEqual(["A-B", "A-B"]);
+    expect(wages.body.items[0].id).not.toBe(wages.body.items[1].id);
+    const allowances = await post(allowance).send({ items: [{ name: "A", amount: 11 }, { name: "a ", amount: 22 }] }).expect(201);
+    expect(allowances.body.items[0].id).not.toBe(allowances.body.items[1].id);
+    expect(db.salaryComponent.update).not.toHaveBeenCalled();
   });
 
   it("does not rely on INSERT RETURNING order and stores nullable defaults and taxable choice separately", async () => {
@@ -204,7 +212,7 @@ describe("CT-17/18 contract catalogs (e2e)", () => {
     db.salaryComponent.findMany.mockResolvedValueOnce([row]);
     await edit(path).send({ status: "archived", updatedAt: new Date(0) }).expect(409);
     db.salaryComponent.findMany.mockResolvedValueOnce([row]).mockResolvedValueOnce([]);
-    await edit(path).send({ amount: 20, updatedAt, append: [{ name: row.name, amount: 5 }] }).expect(409);
+    await edit(path).send({ amount: 20, updatedAt, append: [{ name: row.name, amount: null }] }).expect(400);
     expect(db.salaryComponent.update).not.toHaveBeenCalled();
     db.salaryComponent.findMany.mockResolvedValueOnce([row]).mockResolvedValueOnce([]);
     db.salaryComponent.update.mockResolvedValueOnce({ ...row, status: "archived" });
@@ -236,8 +244,8 @@ describe("CT-17/18 contract catalogs (e2e)", () => {
     const response = await post(allowance + "/import")
       .field("mapping", JSON.stringify({ amount: "A", name: "B" })).field("startRow", "2").field("endRow", "4")
       .attach("file", Buffer.from(await workbook.xlsx.writeBuffer()), "qa.xlsx").expect(200);
-    expect(response.body).toMatchObject({ id: "run", imported: 1, skipped: 1, failed: 1, total: 3, createdBy: "manager" });
-    expect(response.body.rows.map((r: { status: string }) => r.status)).toEqual(["success", "skipped", "error"]);
+    expect(response.body).toMatchObject({ id: "run", imported: 2, skipped: 0, failed: 1, total: 3, createdBy: "manager" });
+    expect(response.body.rows.map((r: { status: string }) => r.status)).toEqual(["success", "success", "error"]);
     expect(response.body.fields).toEqual(["amount", "name"]);
     expect(response.body.rows[0].values).toEqual(["170,018", "Đi lại"]);
     expect(db.contractComponentSettings.createMany.mock.calls[0][0].data[0].unit).toBe("month");
@@ -263,7 +271,7 @@ describe("CT-17/18 contract catalogs (e2e)", () => {
     });
   });
 
-  it("explains normalized salary key collisions and skips rather than replacing an existing salary", async () => {
+  it("isolates normalized salary key collisions without replacing the earlier salary", async () => {
     const workbook = new ExcelJS.Workbook();
     workbook.addWorksheet("Sheet1").addRows([["Tên", "Mã"], ["Thử", "A-B"]]);
     db.salaryComponent.findMany.mockResolvedValueOnce([{ code: "A_B", kind: "salary", name: "Đã có" }]);
@@ -271,10 +279,11 @@ describe("CT-17/18 contract catalogs (e2e)", () => {
     const response = await post(salary + "/import")
       .field("mapping", JSON.stringify({ code: "B", name: "A" }))
       .attach("file", Buffer.from(await workbook.xlsx.writeBuffer()), "qa.xlsx").expect(200);
-    expect(response.body).toMatchObject({ imported: 0, skipped: 1, fields: ["code", "name"] });
+    expect(response.body).toMatchObject({ imported: 1, skipped: 0, fields: ["code", "name"] });
     expect(response.body.rows[0].values).toEqual(["A-B", "Thử"]);
-    expect(response.body.rows[0].messages[0]).toContain("từ khóa tính lương");
-    expect(db.salaryComponent.createManyAndReturn).not.toHaveBeenCalled();
+    expect(response.body.rows[0].messages).toEqual([]);
+    expect(db.salaryComponent.createManyAndReturn.mock.calls[0][0].data[0].code).toBe("A-B_2");
+    expect(db.contractComponentSettings.createMany.mock.calls[0][0].data[0].displayCode).toBe("A-B");
     expect(db.salaryComponent.update).not.toHaveBeenCalled();
   });
 });

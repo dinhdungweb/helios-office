@@ -65,7 +65,7 @@ export class ContractCatalogsService {
   private async read(account: AuthenticatedUserAccount, kind: CatalogKind, action: "list" | "export", ids?: string[]) {
     const rows = await this.prisma.salaryComponent.findMany({
       where: { kind, id: ids ? { in: ids } : undefined }, select: catalogSelect,
-      orderBy: [{ createdAt: "asc" }, { code: "asc" }]
+      orderBy: [{ createdAt: "asc" }, { catalogNumber: "asc" }]
     });
     if (ids && rows.length !== ids.length) throw changed();
     const items = rows.map(row => showCatalogRow(row, this.pii));
@@ -95,7 +95,7 @@ export class ContractCatalogsService {
         name, code, kind, taxable: taxable ?? (kind === "salary"), status,
         archivedAt: status === "archived" ? new Date() : null, createdById: account.employeeId
       })),
-      select: { id: true, code: true, updatedAt: true }
+      select: { id: true, code: true, updatedAt: true, catalogNumber: true }
     });
     // PostgreSQL does not guarantee the order of RETURNING. Join by unique
     // code so the encrypted amount is always attached to the correct entry.
@@ -111,7 +111,7 @@ export class ContractCatalogsService {
         afterValue: { kind, status, importId }
       }))
     });
-    return created;
+    return created.map(({ displayCode, ...item }) => ({ ...item, code: displayCode ?? item.code }));
   }
 
   async create(user: AuthenticatedUser, kind: CatalogKind, input: CatalogItemInput[]) {
@@ -140,11 +140,12 @@ export class ContractCatalogsService {
     return this.change(async tx => {
       const [before] = await this.lockedRows(tx, kind, [{ id, updatedAt: input.updatedAt }]);
       const index = await this.index(tx, id);
-      const row = index.prepare(kind, input, showCatalogRow(before, this.pii));
+      const row = index.prepare(kind, input, showCatalogRow(before, this.pii), before.code);
       const appended = (input.append ?? []).map(item => index.prepare(kind, item));
       // A status change alone must not claim an existing PY-05 component
       // or re-encrypt its defaults. Only persist fields actually requested.
-      const fields = input.amount !== undefined || input.taxable !== undefined || input.unit !== undefined
+      const fields = input.amount !== undefined || input.taxable !== undefined || input.unit !== undefined ||
+        (before.contractSettings?.displayCode ?? null) !== (row.displayCode ?? null)
         ? componentSettings(row, this.pii) : null;
       const updated = await tx.salaryComponent.update({
         where: { id, updatedAt: before.updatedAt },

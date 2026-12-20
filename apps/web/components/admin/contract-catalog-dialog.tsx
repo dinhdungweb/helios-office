@@ -57,7 +57,7 @@ export function ContractCatalogDialog({ kind, source, duplicate, close, saved }:
   const nameLabel = allowance ? "Tên phụ cấp" : "Tên hình thức lương";
   const editTitle = editing || (!rows.length && source && !duplicate);
   const title = (editTitle ? "Chỉnh sửa " : "Tạo mới ") + catalogTitles[kind].toLocaleLowerCase("vi");
-  const { errors, inputs, invalid } = catalogInputs(kind, rows);
+  const { errors, inputs, invalid } = catalogInputs(kind, rows, !!editing);
 
   useEffect(() => {
     const dialog = ref.current;

@@ -27,9 +27,12 @@ test("CT-17 edit preserves optional choices and never posts generated codes", ()
     { name: allowance.name, amount: 20000, taxable: false, unit: "day" }
   ]);
   const cleared = { ...catalogDraft(1, allowance), amount: "0", unit: null, taxable: null };
-  assert.deepEqual(catalogInputs("allowance", [cleared]).inputs[0], {
+  assert.deepEqual(catalogInputs("allowance", [cleared], true).inputs[0], {
     name: allowance.name, amount: 0, taxable: null, unit: null
   });
+  const added = { name: allowance.name, amount: 0, taxable: false, unit: "month" };
+  assert.deepEqual(catalogInputs("allowance", [cleared]).inputs[0], added);
+  assert.deepEqual(catalogInputs("allowance", [row, cleared], true).inputs[1], added);
 });
 
 test("CT-17 validation names missing fields and rejects invalid VND in the entire batch", () => {

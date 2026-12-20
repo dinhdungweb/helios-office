@@ -111,11 +111,12 @@ export async function readCatalogWorkbook(kind: CatalogKind, input: CatalogImpor
 
 export function catalogInput(kind: CatalogKind, { cells, issue }: CatalogSheetRow): CatalogItemInput {
   if (issue) throw new BadRequestException(issue);
-  if (kind === "salary" && !cells.code?.trim()) throw new BadRequestException("Vui lòng nhập mã hình thức lương.");
+  if (kind === "salary" && !cells.code?.trim()) throw new BadRequestException("Mã hình thức lương chưa nhập");
   if (!cells.name?.trim()) {
-    throw new BadRequestException(kind === "salary" ? "Vui lòng nhập tên hình thức lương." : "Vui lòng nhập tên phụ cấp.");
+    throw new BadRequestException(kind === "salary" ? "Tên hình thức lương chưa nhập" : "Tên phụ cấp chưa nhập");
   }
   const amount = cells.amount;
+  if (kind === "allowance" && !amount?.trim()) throw new BadRequestException("Số tiền chưa nhập");
   const raw = amount && /^[1-9]\d{0,2}([., ])\d{3}(?:\1\d{3})*$/.test(amount) ? amount.replace(/[., ]/g, "") : amount;
   if (raw && !/^\d{1,12}$/.test(raw)) throw new BadRequestException("Số tiền phải là số nguyên không âm, tối đa 12 chữ số.");
   const status = normalizeHeader(cells.status ?? "");
@@ -136,7 +137,7 @@ export function catalogInput(kind: CatalogKind, { cells, issue }: CatalogSheetRo
   };
 }
 
-export async function writeCatalogWorkbook(kind: CatalogKind, items: (CatalogData & { id: string })[]) {
+export async function writeCatalogWorkbook(kind: CatalogKind, items: (CatalogData & { id: string; catalogNumber?: number })[]) {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("Sheet1", { properties: { defaultRowHeight: 18 } });
   const headers = exportColumns[kind];
@@ -147,9 +148,10 @@ export async function writeCatalogWorkbook(kind: CatalogKind, items: (CatalogDat
     const status = item.status === "active" ? "Hoạt động" : "Không hoạt động";
     const tax = item.taxable == null ? null : item.taxable ? "Có" : "Không";
     const rate = formatted && unit ? formatted + " / " + unit : formatted;
+    const number = item.catalogNumber ?? item.id;
     sheet.addRow(kind === "allowance"
-      ? [item.id, item.name, item.amount, tax, unit, rate, status]
-      : [item.id, item.code, item.name, formatted, status]);
+      ? [number, item.name, item.amount, tax, unit, rate, status]
+      : [number, item.displayCode ?? item.code, item.name, formatted, status]);
   }
   const edge = { style: "thin" } as const;
   const font = { name: "Arial", size: 11, family: 2, color: { theme: 1 } };

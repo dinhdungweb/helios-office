@@ -18,6 +18,26 @@ function historyFixture(rows: unknown[]) {
 }
 
 describe("CT-16 contract settings history", () => {
+  it("retains separate enable and restore events with the same displayed minute", async () => {
+    const original = { counter: 267, pattern: "{person_code}-{contract_count}-{count,5}",
+      allowCodeEdit: false, requireApproval: false, allowSalaryView: true, excludeExpiredSalary: true };
+    const enabled = { ...original, allowCodeEdit: true };
+    const changes = ["Cho phép chỉnh sửa"];
+    const { service } = historyFixture([
+      { ...event, id: "restore", beforeValue: enabled, afterValue: { ...original, changes } },
+      { ...event, id: "enable", beforeValue: original, afterValue: { ...enabled, changes } }
+    ]);
+    const { items } = await service.history(admin);
+    expect(items.map(item => item.details?.filter(field => field.changed))).toEqual([
+      [{ label: changes[0], before: "1", after: "0", changed: true }],
+      [{ label: changes[0], before: "0", after: "1", changed: true }]
+    ]);
+    for (const item of items) {
+      expect(item.details).toHaveLength(6);
+      expect(item.details?.[0]).toMatchObject({ before: "267", after: "267" });
+    }
+  });
+
   it("compares the six historical settings in Trial order, preserving zero and false and omitting private keys", async () => {
     const { service, db } = historyFixture([{
       ...event,

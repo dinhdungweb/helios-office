@@ -1,3 +1,7 @@
+## 20/12/2026 · CT-16 đến CT-18 · Nhập trùng và lịch sử
+
+Đối chiếu 9 màn hình trên Chrome, 4 lượt nhập, 11 dòng xuất và 2 lần thay đổi quyền sửa mã. Đã khôi phục cài đặt và tắt 11 dòng Trial. Migration giữ khóa tính lương riêng cho các dòng trùng. [Kết quả](test-reports/2026-12-20-ct16-18-duplicates.md).
+
 ## 20/12/2026 · CT-16 đến CT-18 · Hậu kiểm 9 trang
 
 Đã kiểm tra chín màn hình production 4146c60 và hai nhật ký lỗi trên Chrome HELIOSOFFICIAL. Điều chỉnh nhãn Hoạt động, viền và trạng thái chọn theo Trial. Xem [biên bản](test-reports/2026-12-20-ct16-18-production-review.md).

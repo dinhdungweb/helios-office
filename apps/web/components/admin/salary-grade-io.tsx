@@ -51,10 +51,13 @@ export function GradeHistory({items, base = "/admin/settings/salary-grades"}: {
   </div>;
 }
 
-export function GradeDetail({record, fields = gradeFields}: {
-  record: Omit<GradeImportDetail, "importedGrades">; fields?: ImportFields;
+export function GradeDetail({record, fields = gradeFields, contractCatalog = false}: {
+  record: Omit<GradeImportDetail, "importedGrades">; fields?: ImportFields; contractCatalog?: boolean;
 }) {
-  const minutes = Math.floor((Date.parse(record.finishedAt) - Date.parse(record.createdAt)) / 60000);
+  const start = Date.parse(record.createdAt);
+  const end = Date.parse(record.finishedAt);
+  const seconds = Math.max(0, Math.floor(end / 1000) - Math.floor(start / 1000));
+  const minutes = contractCatalog ? Number((seconds / 60).toFixed(2)) : Math.floor((end - start) / 60000);
   return <>
     <div className={css.count}>Hiển thị {record.total ? 1 : 0} - {record.total} / {record.total} bản ghi</div>
     <div className={css.scroll} role="region" aria-label="Kết quả import từng dòng" tabIndex={0}>
@@ -68,7 +71,17 @@ export function GradeDetail({record, fields = gradeFields}: {
         </tr>)}</tbody>
       </table>
     </div>
-    <div className={css.stats}>
+    {contractCatalog ? <div className={css.stats}>
+      <div>Người thực hiện:</div>
+      <div>{record.createdBy}</div>
+      <div className={css.catalogSummary}>
+        <span>Bắt đầu: {when(record.createdAt, true)}</span>
+        <span>Kết thúc: {when(record.finishedAt, true)}</span>
+        <span>Thời gian: {minutes} phút</span>
+        <span>Import thành công: {record.imported}/{record.total} bản ghi</span>
+        {record.skipped > 0 && <span>Bỏ qua: {record.skipped}</span>}
+      </div>
+    </div> : <div className={css.stats}>
       <div>Người thực hiện:</div>
       <div>{record.createdBy}</div>
       <span>Bắt đầu {when(record.createdAt, true)}</span>
@@ -77,6 +90,6 @@ export function GradeDetail({record, fields = gradeFields}: {
       <span>Import thành công {record.imported}/{record.total} bản ghi</span>
       {record.skipped > 0 && <span>Bỏ qua {record.skipped}</span>}
       {record.failed > 0 && <span>Lỗi {record.failed}</span>}
-    </div>
+    </div>}
   </>;
 }

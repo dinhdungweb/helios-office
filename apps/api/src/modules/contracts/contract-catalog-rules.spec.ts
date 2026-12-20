@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException } from "@nestjs/common";
 import * as ExcelJS from "exceljs";
 import { CatalogIndex } from "./contract-catalog-rules";
+import { salaryComponentKey } from "../attendance/attendance-template-finance";
 import { catalogInput, readCatalogWorkbook, writeCatalogWorkbook } from "./contract-catalog-workbook";
 
 function attachment(buffer: Buffer) {
@@ -19,12 +20,14 @@ describe("CT-17/18 shared salary component identity", () => {
       { code: "basic", name: "Lương cơ bản", kind: "salary" },
       { code: "SALARY_ALLOW_AN_CA", name: "Ăn theo ca", kind: "allowance" }
     ]);
-    expect(() => index.prepare("salary", { code: "CB", name: "Lương" })).toThrow(ConflictException);
+    const alias = index.prepare("salary", { code: "CB", name: "Lương" });
+    expect(alias.displayCode).toBe("CB");
+    expect(salaryComponentKey(alias)).not.toBe("SALARY_TYPE_CB");
     expect(index.prepare("allowance", { name: "Ăn ca", amount: 0 })).toMatchObject({
       code: "an_ca_2", amount: 0, taxable: null, unit: null
     });
-    expect(() => index.prepare("allowance", { name: "ăn  ca", amount: 1 })).toThrow(ConflictException);
-    expect(() => index.prepare("salary", { code: "AN_CA_2", name: "Khác" })).toThrow(ConflictException);
+    expect(index.prepare("allowance", { name: "ăn  ca", amount: 1 }).code).toBe("an_ca_3");
+    expect(index.prepare("salary", { code: "AN_CA_2", name: "Khác" }).code).not.toBe("AN_CA_2");
   });
 
   it("rejects changes to a referenced salary code but allows archiving with its previous default", () => {
@@ -45,13 +48,31 @@ describe("CT-17/18 shared salary component identity", () => {
     expect(() => index.identity("salary", { name: "Khác", code: "salary_type_" })).toThrow(BadRequestException);
     expect(index.identity("salary", { name: "QA bonus" }).code).toBe("qa_bonus_2");
     expect(index.identity("allowance", { name: "Đi lại" }).code).toBe("di_lai");
-    expect(() => index.prepare("allowance", { name: "đi   lại", amount: 1 })).toThrow(ConflictException);
+    expect(() => index.identity("allowance", { name: "đi   lại" })).toThrow(ConflictException);
+    expect(index.prepare("allowance", { name: "đi   lại", amount: 1 }).code).toBe("di_lai_2");
     const linked = { id: "linked", kind: "salary", code: "original", name: "Lương", used: true };
     expect(() => index.identity("allowance", {}, linked)).toThrow(ConflictException);
   });
 });
 
 describe("CT-17/18 catalog Excel round trip", () => {
+  it("keeps repeat codes visible in Excel and stable formula keys after removing a sibling", async () => {
+    const index = new CatalogIndex([]);
+    const input = { name: "QA CT18 D1927", code: "QACT18D1927" };
+    const items = [input, input, { ...input, name: "QA CT18 E1927" }, { ...input, code: "QACT18E1927" }]
+      .map((entry, i) => ({ ...index.prepare("salary", entry), id: "uuid-" + i, catalogNumber: i + 32 }));
+    const repeated = new CatalogIndex(items).prepare("salary", input);
+    expect(new Set([...items, repeated].map(salaryComponentKey)).size).toBe(5);
+    const sheet = await load(await writeCatalogWorkbook("salary", items));
+    expect(sheet.getColumn(1).values.slice(2)).toEqual([32, 33, 34, 35]);
+    expect(sheet.getColumn(2).values.slice(2)).toEqual([input.code, input.code, input.code, "QACT18E1927"]);
+    const prior = { ...items[1], code: input.code, used: true, system: false, updatedAt: new Date() };
+    const alone = new CatalogIndex([]);
+    expect(alone.prepare("salary", { ...input, amount: 9018 }, prior, items[1].code))
+      .toMatchObject({ amount: 9018, code: items[1].code, displayCode: input.code });
+    expect(() => alone.prepare("salary", { ...input, code: items[1].code }, prior, items[1].code)).toThrow(ConflictException);
+  });
+
   it("retains allowance amounts as numeric cells, formatted rate, status, tax choice and column order", async () => {
     const item = new CatalogIndex([]).prepare("allowance", {
       name: "QA phụ cấp", amount: 170018, unit: "month", taxable: true
@@ -89,9 +110,10 @@ describe("CT-17/18 catalog Excel round trip", () => {
 
   it("identifies the missing required field in a contract import", () => {
     const line = { row: 2, values: [] };
-    expect(() => catalogInput("salary", { ...line, cells: { name: "Test" } })).toThrow("nhập mã hình thức lương");
-    expect(() => catalogInput("salary", { ...line, cells: { code: "QA", name: "  " } })).toThrow("nhập tên hình thức lương");
-    expect(() => catalogInput("allowance", { ...line, cells: { amount: "13" } })).toThrow("nhập tên phụ cấp");
+    expect(() => catalogInput("salary", { ...line, cells: { name: "Test" } })).toThrow("Mã hình thức lương chưa nhập");
+    expect(() => catalogInput("salary", { ...line, cells: { code: "QA", name: "  " } })).toThrow("Tên hình thức lương chưa nhập");
+    expect(() => catalogInput("allowance", { ...line, cells: { amount: "13" } })).toThrow("Tên phụ cấp chưa nhập");
+    expect(() => catalogInput("allowance", { ...line, cells: { name: "QA" } })).toThrow("Số tiền chưa nhập");
   });
 
   it("accepts remapped fields, rejects formulas, bad mappings and fractional currency", async () => {

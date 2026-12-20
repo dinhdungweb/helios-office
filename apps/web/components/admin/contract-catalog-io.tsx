@@ -21,7 +21,7 @@ async function CatalogContent({ kind, view, id }: Props) {
   const historyLink = <a href={catalogBase(kind) + "/importhistories"}>Xem lịch sử import {catalogTitles[kind].toLocaleLowerCase("vi")}</a>;
   if (!id) return <StateBlock title="Chọn một lần import để xem chi tiết">{historyLink}</StateBlock>;
   const result = await catalogImportDetail(kind, id);
-  return result.ok ? <GradeDetail record={result.data} fields={catalogResultFields(kind, result.data.fields)}/>
+  return result.ok ? <GradeDetail contractCatalog record={result.data} fields={catalogResultFields(kind, result.data.fields)}/>
     : <StateBlock tone="error" title="Không tải được chi tiết import">{result.error}<br/>{historyLink}</StateBlock>;
 }
 

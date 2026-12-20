@@ -2482,6 +2482,7 @@ model EmployeeExperience {
 // "Lương" / "Phụ cấp" then the item). Phase 5 (PY-05) adds formulas and deductions.
 model SalaryComponent {
   id          String              @id @default(uuid())
+  catalogNumber Int               @default(autoincrement())
   code        String              @unique
   name        String
   // salary | allowance
@@ -2506,6 +2507,7 @@ model SalaryComponent {
 // projection. The primary key is the component ID and amounts are encrypted.
 model ContractComponentSettings {
   id           String          @id
+  displayCode  String?
   component    SalaryComponent @relation(fields: [id], references: [id], onDelete: Cascade)
   amount       String?
   unit         String?
