@@ -25,3 +25,9 @@ Ngày 20/12/2026, Chrome HELIOSOFFICIAL. Đã mở Trial và production ecfac4c 
 ## Kiểm thử trước triển khai
 
 Typecheck, build web và API, 2.319 kiểm thử đơn vị, 153 kiểm thử tích hợp, 202 kiểm tra chính sách giao diện và 44 kiểm thử web liên quan đều đạt. ESLint 0 lỗi, 89 cảnh báo. Kiểm kê tính năng thường và strict đạt. Không thêm migration, tuyến API hoặc phụ thuộc.
+
+## Chi tiết lịch sử cài đặt chung
+
+Đã mở lịch sử trên Trial, chọn Chi tiết và thử hai thẻ Thay đổi và Toàn bộ cài đặt. Tái hiện trên QA với bộ đếm 2360 và mẫu `{person_code}-{contract_count}-{count,5}`. Khi tắt quy trình duyệt, thẻ đầu có một dòng từ Có sang Không. Thẻ sau khớp cả 6 dòng, gồm cả giá trị 0. Kiểm tra chiều rộng hai hộp 800 và 1.002 px, ngắt dòng, đổi thẻ bằng bàn phím, nhấn Escape trở lại danh sách và bộ lọc. API chỉ trả trường cài đặt hợp đồng từ bản ghi lịch sử. Không suy diễn giá trị cũ từ cấu hình hiện tại. Production chưa có bản ghi thay đổi chính sách.
+
+Sau bổ sung, 2.322 kiểm thử đơn vị, 153 kiểm thử tích hợp, 202 kiểm tra chính sách giao diện và 45 kiểm thử web liên quan đều đạt. Build và kiểm tra kiểu dữ liệu đều đạt.

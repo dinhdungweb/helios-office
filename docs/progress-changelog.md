@@ -1,3 +1,7 @@
+## 20/12/2026 · CT-16 · Chi tiết lịch sử cài đặt
+
+Đã đối chiếu 6 dòng cũ và mới trong hai thẻ trên Chrome HELIOSOFFICIAL giữa Trial và QA, kiểm tra lọc và Escape trở lại danh sách. Production chưa có thay đổi chính sách. Xem [biên bản chín màn hình](test-reports/2026-12-20-ct16-18-production-review.md).
+
 ## 20/12/2026 · CT-16, CT-17, CT-18 · Chrome HELIOSOFFICIAL
 
 Đã đối chiếu 9 màn hình production với Trial, gồm cấu hình, 2 danh mục, nhập, lịch sử và chi tiết. Chỉnh công tắc, cột, dòng mặc định, bỏ dòng, ánh xạ cột, báo lỗi và bỏ qua. Đã thử 390 px trong QA, so sánh Excel, kiểm thử phân quyền, hủy duyệt và đồng bộ kiểm tra trùng với thành phần lương. [Chi tiết](test-reports/2026-12-20-ct16-18-production-review.md).

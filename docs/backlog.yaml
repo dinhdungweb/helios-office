@@ -773,7 +773,7 @@ modules:
         api: ["GET /contract-settings", "GET /contract-settings/options", "GET /contract-settings/preview", "GET /contract-settings/history", "PUT /contract-settings"]
         ui: ["/admin/settings/contract-general"]
         status: done
-        note: "Cấu trúc mã và bộ đếm, khóa nhập mã, duyệt tạo/sửa/gia hạn, quyền xem lương theo hợp đồng, loại lương hết hiệu lực khi tính công và lương. Chặn mẫu khóa không khả thi, xử lý khoảng trắng và hủy bản nháp trước duyệt. Không tự bật chính sách trên dữ liệu cũ."
+        note: "Cấu trúc mã và bộ đếm, khóa nhập mã, duyệt tạo/sửa/gia hạn, quyền xem lương theo hợp đồng, loại lương hết hiệu lực khi tính công và lương. Xem Chi tiết lịch sử theo Thay đổi và Toàn bộ cài đặt với giá trị cũ và mới. Chặn mẫu khóa không khả thi, xử lý khoảng trắng và hủy bản nháp trước duyệt. Không tự bật chính sách trên dữ liệu cũ."
       - id: CT-17
         title: Loại phụ cấp trong cài đặt hợp đồng lao động
         api: ["GET /contract-catalogs/:kind", "POST /contract-catalogs/:kind", "PATCH /contract-catalogs/:kind/:id", "DELETE /contract-catalogs/:kind/:id", "POST /contract-catalogs/:kind/delete", "POST /contract-catalogs/:kind/export", "POST /contract-catalogs/:kind/import", "GET /contract-catalogs/:kind/import-history", "GET /contract-catalogs/:kind/import-history/:id"]

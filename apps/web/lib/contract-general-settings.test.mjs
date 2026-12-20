@@ -22,3 +22,14 @@ test("CT-16 filters before pagination and stops at last change", () => {
   assert.equal(last.nextPage, null);
   assert.deepEqual(last.entries.map(entry => entry.id), ["30"]);
 });
+
+test("CT-16 keeps the historical before and after values of the selected activity", () => {
+  const details = [
+    { label: "Cho phép chỉnh sửa", before: "1", after: "0", changed: true },
+    { label: "Bộ đếm tự tăng bắt đầu từ", before: "0", after: "0", changed: false }
+  ];
+  const { entries } = filterSettingsHistory([{ ...change, details }, { ...change, id: "legacy" }], {});
+  assert.deepEqual(entries[0].details, details);
+  assert.deepEqual(entries[0].changedFields, change.changes);
+  assert.equal(entries[1].details, undefined);
+});

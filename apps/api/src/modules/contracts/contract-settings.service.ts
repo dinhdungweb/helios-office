@@ -101,11 +101,36 @@ export class ContractSettingsService {
     const rows = await this.prisma.auditLog.findMany({
       where: { entityType: "ContractPolicy", entityId: contractPolicyId, source: "domain" },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      select: { id: true, action: true, createdAt: true, afterValue: true, actorAccount: { select: { displayName: true } }, employee: { select: { fullName: true } } }
+      select: { id: true, action: true, createdAt: true, beforeValue: true, afterValue: true, actorAccount: { select: { displayName: true } }, employee: { select: { fullName: true } } }
     });
-    return { items: rows.map(row => ({
-      id: row.id, actor: row.employee?.fullName ?? row.actorAccount?.displayName ?? "Hệ thống", createdAt: row.createdAt,
-      action: row.action.endsWith(".create") ? "create" : "update", changes: (row.afterValue as { changes?: string[] } | null)?.changes ?? []
-    })) };
+    type Field = keyof typeof labels;
+    const order: Field[] = ["counter", "pattern", "allowCodeEdit", "requireApproval", "allowSalaryView", "excludeExpiredSalary"];
+    const allowedLabels = new Set(order.map(key => labels[key]));
+    const snapshot = (value: unknown): Record<string, unknown> =>
+      value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+    const display = (key: Field, value: unknown) => {
+      if (key === "pattern") return typeof value === "string" && value.trim() ? value : undefined;
+      if (key === "counter") return Number.isSafeInteger(value) ? String(value) : undefined;
+      if (typeof value !== "boolean" && value !== 0 && value !== 1) return undefined;
+      if (key === "allowCodeEdit") return value ? "1" : "0";
+      return value ? "Có" : "Không";
+    };
+    return { items: rows.map(row => {
+      const previous = snapshot(row.beforeValue);
+      const next = snapshot(row.afterValue);
+      // Older logs may only record change labels. Never substitute the live policy.
+      const hasSnapshot = order.some(key => Object.hasOwn(previous, key) || Object.hasOwn(next, key));
+      const changes = Array.isArray(next.changes)
+        ? next.changes.filter((label): label is string => typeof label === "string" && allowedLabels.has(label)) : [];
+      return {
+        id: row.id, actor: row.employee?.fullName ?? row.actorAccount?.displayName ?? "Hệ thống", createdAt: row.createdAt,
+        action: row.action.endsWith(".create") ? "create" : "update", changes,
+        ...(hasSnapshot ? { details: order.map(key => {
+          const before = display(key, previous[key]);
+          const after = display(key, next[key]);
+          return { label: labels[key], before: before ?? "--", after: after ?? "--", changed: before !== after };
+        }) } : {})
+      };
+    }) };
   }
 }

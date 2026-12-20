@@ -1,4 +1,4 @@
-import type { CategoryHistory, CategoryHistoryQuery } from "./personnel-category-types";
+import type { CategoryHistory, CategoryHistoryQuery, SettingDifference } from "./personnel-category-types";
 
 export type ContractGeneralSettings = {
   pattern: string;
@@ -15,6 +15,7 @@ export type SettingsHistoryItem = {
   actor: string;
   createdAt: string;
   changes: string[];
+  details?: SettingDifference[];
   action: "update" | "create";
 };
 

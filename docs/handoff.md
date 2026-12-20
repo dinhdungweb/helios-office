@@ -1,3 +1,7 @@
+## 20/12/2026 · CT-16 · Chi tiết lịch sử cài đặt
+
+Đã đối chiếu 6 dòng cũ và mới trong hai thẻ trên Chrome HELIOSOFFICIAL giữa Trial và QA, kiểm tra lọc và Escape trở lại danh sách. Production chưa có thay đổi chính sách. Xem [biên bản chín màn hình](test-reports/2026-12-20-ct16-18-production-review.md).
+
 ## 20/12/2026 · CT-16, CT-17, CT-18 · Hậu kiểm chín màn hình
 
 Đã kiểm tra chín màn hình production ecfac4c sau đăng nhập. Hai lịch sử thử được duyệt có kết quả 0/1, danh mục vẫn 8 và 3 dòng. Bản sửa cần hậu kiểm lại sau phát hành. [Kết quả và giới hạn](test-reports/2026-12-20-ct16-18-production-review.md).
