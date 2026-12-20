@@ -13,7 +13,7 @@ Mở 1Office Trial, Cài đặt nhân sự → Ngạch bậc lương và Helios 
 | Theo hệ số | Bản nháp Trial hiển thị HS 1,85 và tự điền, khóa 3.700.000 khi ngạch không cho sửa. Đã xác minh cả trường hợp không có ngạch khả dụng. |
 | Hợp đồng Helios | Chọn bậc sau khi cuộn, lưu hợp đồng giả cho QA_CT_GRADE, mở lại, tắt ngạch và tải lại. Vẫn hiển thị đúng mã, bậc 2 và số tiền 3.700.000. Dải cho sửa gợi ý 2.200.000, nhập 2.650.000 được. Đổi sang hồ sơ lương thường không mang theo số tiền. QA_CT_EMPTY không chọn được bậc. |
 | Bảo vệ dữ liệu | Khi xóa chung một ngạch trống và một ngạch đã dùng, cả hai vẫn còn sau tải lại. Xóa riêng bản sao đã xuất được trong QA. API kiểm tra phiên bản và khóa toàn bộ lựa chọn. |
-| Xuất | Helios xuất riêng bản sao đã chọn. Mở tệp thật bằng ExcelJS xác nhận 14 cột, 3 dòng cùng mã và giá trị cột I lần lượt 2.012.000, 2.333.333, 2.414.000. Kiểm thử tự động có cả tệp trống và nhập lại. |
+| Xuất | Nút Export xuất toàn bộ danh mục kể cả khi đang tích chọn dòng, đúng như 1Office Trial. File ngach_bac_luong_ddMMyyyy.xlsx có Sheet1, Arial 11, 14 cột, bộ lọc tới dòng cuối. API còn hỗ trợ chỉ định ID khi cần xuất riêng. |
 
 ## Các lần nhập trên Trial
 
@@ -29,6 +29,6 @@ So sánh nội dung 96 ô của 6 dòng kết quả 4004 ở Chrome với cùng 
 ## Phạm vi và giới hạn
 
 - Bốn ngạch thử QA_HR04_2012_DUP, X, Y, Z đều tắt trên Trial sau khi đo. Không lưu hợp đồng trên Trial. Trường hợp mẫu hợp đồng tự chuyển sang lương thường chưa xác minh được sửa tiền dải trên Trial. Kiểm tra giới hạn dải bằng QA và kiểm thử máy chủ.
-- Không thu được tệp xuất trực tiếp của Trial từ Chrome. Định dạng dựa trên 14 ánh xạ và kết quả nhập thực tế. Chưa khẳng định kiểu định dạng Excel trùng tuyệt đối.
+- Đã tải file thật từ Trial và hai file Helios qua Chrome ở trang chi tiết nhập và danh sách có chọn một dòng. Với từng file, hàng tiêu đề và 6 dòng X/Y/Z khớp 98/98 giá trị và định dạng được kiểm tra bằng ExcelJS (kiểu ô, phông, cỡ chữ, đậm, căn ngang/dọc, xuống dòng, viền, định dạng số). Độ rộng theo nội dung, bộ lọc A1:N25 ở Trial và A1:N7 ở Helios do số lượng bản ghi khác nhau. Không sao chép nội dung các ngạch ngoài QA sang Helios.
 - Helios bảo vệ ngạch đã dùng, yêu cầu vị trí hợp đồng trùng vị trí trong hồ sơ khi lưu bậc. Phân quyền công ty, giới hạn phòng ban và xung đột thao tác được kiểm tra ở tầng API.
 - Không nhập dữ liệu thử vào production. Giao diện sau đăng nhập cần được kiểm tra trên phiên quản trị production còn hiệu lực.

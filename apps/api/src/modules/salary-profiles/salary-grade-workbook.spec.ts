@@ -15,6 +15,53 @@ const prepare = (rows: GradeSheetRow[], existing: string[] = []) =>
   prepareGradeImport(rows, positions, new Set(existing), "actor", pii);
 
 describe("HR-04 salary grade workbook", () => {
+  it("exports Trial's filtered, unfrozen Sheet1 with styled blank cells and content-sized columns", async () => {
+    const description = "Mô tả thử nghiệm ".repeat(18).trim();
+    const buffer = await writeGradeWorkbook([{
+      ...common, code: "NGACH-THU-01", description, kind: "fixed",
+      levels: [{ level: 1, amount: 2100000, months: 6 }, { level: 2, amount: 2500000, months: 0 }]
+    }], positions);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(buffer as unknown as ArrayBuffer);
+    expect(workbook.worksheets.map(sheet => sheet.name)).toEqual(["Sheet1"]);
+    const sheet = workbook.worksheets[0];
+    expect(sheet.autoFilter).toBe("A1:N3");
+    expect((sheet.views ?? []).some(view => view.state === "frozen")).toBe(false);
+    expect(sheet.columnCount).toBe(14);
+    for (let column = 1; column <= 14; column++) {
+      let longest = 0;
+      for (let row = 1; row <= 3; row++) {
+        const cell = sheet.getRow(row).getCell(column);
+        longest = Math.max(longest, cell.text.length);
+        expect(cell.font).toMatchObject({ name: "Arial", size: 11 });
+        expect(Boolean(cell.font.bold)).toBe(row === 1);
+        expect(cell.alignment).toMatchObject({
+          horizontal: row === 1 ? "center" : "left", vertical: "middle", wrapText: true
+        });
+        for (const edge of ["top", "right", "bottom", "left"] as const) {
+          expect(cell.border[edge]?.style).toBe("thin");
+        }
+      }
+      expect(sheet.getColumn(column).width).toBeCloseTo(Math.min(255, Math.max(5, longest * 1.2)), 2);
+    }
+    expect(sheet.getCell("L2").text).toBe("6");
+    expect(sheet.getCell("L3").text).toBe("");
+    const rows = await readGradeWorkbook(file(buffer), {});
+    expect(rows[1].cells.months).toBeUndefined();
+    const result = prepare(rows);
+    expect(result.issues).toEqual([]);
+    expect(result.groups.get("ngach-thu-01")).toMatchObject({
+      data: { description }, levels: [{ months: 6, amount: "sealed:2100000" }, { months: 0, amount: "sealed:2500000" }]
+    });
+  });
+
+  it("keeps the filter on the fourteen headers for an empty catalogue", async () => {
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(await writeGradeWorkbook([], []) as unknown as ArrayBuffer);
+    expect(workbook.worksheets[0].autoFilter).toBe("A1:N1");
+    expect(workbook.worksheets[0].actualRowCount).toBe(1);
+  });
+
   it("round trips Trial's 14 columns, grouping steps by code and validating positions and amounts", async () => {
     const buffer = await writeGradeWorkbook([
       { ...common, kind: "fixed", levels: [{ level: 1, amount: 1820164, months: 12 }, { level: 2, amount: 2002000, months: 0 }] },

@@ -9,12 +9,12 @@ export const MAX_GRADE_FILE_BYTES = 5 * 1024 * 1024;
 const maxRows = 10_000;
 
 const columns = [
-  ["code", "Mã ngạch", 22], ["name", "Tên ngạch", 30], ["description", "Mô tả", 35],
-  ["positions", "Áp dụng cho vị trí", 37], ["kind", "Loại bậc lương", 26],
-  ["editable", "Cho phép sửa số tiền trên hợp đồng", 28], ["status", "Trạng thái", 22],
-  ["level", "Bậc", 9], ["amount", "Mức lương (đ/tháng)", 24],
-  ["min", "Lương Min", 20], ["max", "Lương Max", 20], ["months", "Thời gian giữ bậc", 21],
-  ["baseAmount", "Đơn giá lương", 20], ["coefficient", "Hệ số", 15]
+  ["code", "Mã ngạch"], ["name", "Tên ngạch"], ["description", "Mô tả"],
+  ["positions", "Áp dụng cho vị trí"], ["kind", "Loại bậc lương"],
+  ["editable", "Cho phép sửa số tiền trên hợp đồng"], ["status", "Trạng thái"],
+  ["level", "Bậc"], ["amount", "Mức lương (đ/tháng)"],
+  ["min", "Lương Min"], ["max", "Lương Max"], ["months", "Thời gian giữ bậc"],
+  ["baseAmount", "Đơn giá lương"], ["coefficient", "Hệ số"]
 ] as const;
 type Field = (typeof columns)[number][0];
 export type GradeSheetRow = { row: number; cells: Partial<Record<Field, string>>; issue?: string };
@@ -156,15 +156,8 @@ export async function writeGradeWorkbook(grades: Grade[], positions: GradePositi
   const names = new Map(positions.map(position => [position.id, position.name]));
   const positionLabels = new Set(positions.map(position => positionLabelKey(position.name)));
   const workbook = new ExcelJS.Workbook();
-  const sheet = workbook.addWorksheet("Ngạch bậc lương", { views: [{ state: "frozen", ySplit: 1 }] });
-  sheet.columns = columns.map(([key, header, width]) => ({ key, header, width }));
-  const header = sheet.getRow(1);
-  header.height = 36;
-  header.eachCell(cell => {
-    cell.font = { name: "Arial", size: 10, bold: true };
-    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE9EFF9" } };
-    cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
-  });
+  const sheet = workbook.addWorksheet("Sheet1", { properties: { defaultRowHeight: 18 } });
+  sheet.columns = columns.map(([key, header]) => ({ key, header }));
   for (const grade of grades) {
     const selected = grade.positionIds.map(id => names.get(id) ?? "");
     const joined = selected.join(", ");
@@ -178,10 +171,25 @@ export async function writeGradeWorkbook(grades: Grade[], positions: GradePositi
       baseAmount: grade.baseAmount
     };
     for (const step of grade.levels) {
-      const row = sheet.addRow({ ...common, ...step });
-      if (useLines) row.getCell("positions").alignment = { wrapText: true };
-      for (const key of ["amount", "min", "max", "baseAmount"]) row.getCell(key).numFmt = "#,##0";
+      sheet.addRow({ ...common, ...step, months: step.months || undefined });
     }
   }
+  // Trial sizes columns from the text, with borders even on the empty cells.
+  const edge = { style: "thin" } as const;
+  const border = { left: edge, right: edge, top: edge, bottom: edge };
+  const font = { name: "Arial", size: 11, family: 2, color: { theme: 1 } };
+  const widths = columns.map(() => 5);
+  sheet.eachRow((row, index) => {
+    for (let column = 1; column <= columns.length; column++) {
+      const cell = row.getCell(column);
+      cell.font = index === 1 ? { ...font, bold: true } : font;
+      cell.border = border;
+      cell.alignment = { vertical: "middle", horizontal: index === 1 ? "center" : "left", wrapText: true };
+      const width = Math.min(255, [...cell.text].length * 12 / 10);
+      widths[column - 1] = Math.max(widths[column - 1], width);
+    }
+  });
+  widths.forEach((width, i) => { sheet.getColumn(i + 1).width = width; });
+  sheet.autoFilter = { from: "A1", to: { row: sheet.rowCount, column: columns.length } };
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }

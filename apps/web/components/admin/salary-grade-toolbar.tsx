@@ -21,13 +21,15 @@ export function GradeToolbar({ title, create, remove, selected = [], disabled }:
     setError("");
     start(async () => {
       try {
-        const result = await exportGrades(selected);
+        // Trial uses selection for deletion only. Export includes the complete catalogue.
+        const result = await exportGrades([]);
         if (!result.ok) return setError(result.error);
         const file = new Blob([Uint8Array.from(atob(result.data), char => char.charCodeAt(0))],
           { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
         const anchor = document.createElement("a");
         anchor.href = URL.createObjectURL(file);
-        anchor.download = "Ngach-bac-luong.xlsx";
+        const day = new Date().toLocaleDateString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" }).replaceAll("/", "");
+        anchor.download = "ngach_bac_luong_" + day + ".xlsx";
         anchor.click();
         setTimeout(() => URL.revokeObjectURL(anchor.href), 30000);
       } catch {
@@ -57,7 +59,7 @@ export function GradeToolbar({ title, create, remove, selected = [], disabled }:
             <a href={gradeBase + "/importhistories"}>Xem lịch sử import ngạch bậc lương</a>
           </nav>}
         </div>
-        <Button variant="text" disabled={locked} onClick={download}><Export size={16}/>{pending ? "Đang xuất…" : "Export"}</Button>
+        <Button variant="text" disabled={locked} onClick={download} title="Xuất toàn bộ ngạch bậc lương"><Export size={16}/>{pending ? "Đang xuất…" : "Export"}</Button>
       </div>
     </header>
     {error && <p className={catalog.error} role="alert">{error}</p>}

@@ -61,8 +61,9 @@ export class SalaryGradesController {
   @RequirePermissions("permission.salary.manage")
   async export(@Body() dto: ExportSalaryGradesDto, @CurrentUser() user: AuthenticatedUser) {
     const body = await this.grades.exportWorkbook(user, dto.ids);
+    const date = new Date().toLocaleDateString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" }).replaceAll("/", "");
     return new StreamableFile(body, {
-      type: XLSX_MIME_TYPE, length: body.length, disposition: 'attachment; filename="Ngach-bac-luong.xlsx"'
+      type: XLSX_MIME_TYPE, length: body.length, disposition: 'attachment; filename="ngach_bac_luong_' + date + '.xlsx"'
     });
   }
 

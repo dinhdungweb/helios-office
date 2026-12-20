@@ -1,3 +1,7 @@
+## 20/12/2026 · HR-04 · Xuất ngạch bậc lương
+
+Đã đối chiếu trực tiếp với file gốc Trial. Nút Export xuất toàn danh mục. Chỉ các dòng thử và tiêu đề được so giữa các tệp. Xem [báo cáo](test-reports/2026-12-20-hr04-grade-settings.md).
+
 ## 20/12/2026 · HR-04 và CT-02/03/05 · Ngạch bậc lương
 
 Danh mục, biểu mẫu và các trang nhập, lịch sử, chi tiết đã đối chiếu với 1Office Trial trên Chrome HELIOSOFFICIAL. Nhập theo tên vị trí. Kiểm tra hợp đồng và bảo vệ ngạch đã dùng trên QA cô lập. Có migration bổ sung 20261220080500_hr04_salary_grade_import. Đối chiếu, giới hạn và số liệu trong [báo cáo](test-reports/2026-12-20-hr04-grade-settings.md). Không xóa ngạch thử trên Trial khi chưa có xác nhận.
