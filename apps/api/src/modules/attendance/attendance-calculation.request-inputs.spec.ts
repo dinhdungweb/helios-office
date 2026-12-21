@@ -90,6 +90,16 @@ describe("AT-27 overtime Chốt=Có",()=>{
     expect((paid?result.overtimeWindows:result.requestCompensatoryWindows).get("2026-12-11")).toEqual([{start:time("11T18:30"),end:time("11T19:30")}]);
     expect(result.overtime.get("2026-12-11")).toBe(paid?60:undefined);
   });
+  it("keeps the final checkout's seconds only when the request needs a punch", () => {
+    const last = new Date("2026-12-11T19:26:10+07:00");
+    const options = { timeZone: "Asia/Ho_Chi_Minh", punchPairing: "first_last" as const,
+      recordedPunches: [time("11T08:10"), time("11T18:03"), last].map(time => ({ time })) };
+    const checked = toRequestInputs([row], options);
+    expect(checked.overtimeWindows.get("2026-12-11")).toEqual([{ start: row.checkIn, end: last }]);
+    expect(checked.overtime.get("2026-12-11")).toBe(86);
+    const approved = toRequestInputs([{ ...row, before: { attendanceCloseRequested: false } }], options);
+    expect(approved.overtime.get("2026-12-11")).toBe(120);
+  });
   it("requires actual records even when another unrequired row lends punches",()=>{
     const result=toRequestInputs([row,{...row,before:{attendanceCloseRequested:false},checkIn:time("11T20:00"),checkOut:time("11T22:00")}],{overtimePunchRequests:new Set(["required"]),timeZone:"Asia/Ho_Chi_Minh"});
     expect(result.overtime.get("2026-12-11")).toBe(120);

@@ -170,6 +170,8 @@ export type DayResult = {
   // proportions, first/last punch estimates, or the hours granted manually.
   regimeMinutes?: number;
   breakWorkedMinutes?: number;
+  // Formula inputs before whole-minute and hundredth-of-a-day storage rounding.
+  templateActual?: { minutes: number; nightMinutes: number; units: number; paidUnits: number };
   templateWorkSpans?: Array<{start:string;end:string}> | null;
   templateShiftCarry?: {minutes:number;nightMinutes:number;units:number}|null;
   // Template OVER sources on this calendar date, from the previous date's
@@ -328,6 +330,7 @@ export function calculateDay(input: DayInput): DayResult | null {
   // Time present, for the shift's fixed overtime windows.
   let presence: Interval[] = [];
   let lateRemainder = 0, earlyRemainder = 0;
+  let measuredViolations = false;
   const finish = (result: DayResult, extraOvertime = 0) => {
     if (input.absences?.some(item => item.requiresPunches)) {
       if (!result.flags.includes("absence")) result.flags.push("absence");
@@ -349,7 +352,7 @@ export function calculateDay(input: DayInput): DayResult | null {
       // Time in the windows is overtime, no longer time outside the shift.
       result.outsideShiftMinutes = Math.max(0, result.outsideShiftMinutes - shiftOvertime.total);
     }
-    applyLeave(result, input.leave ?? null, shift, policy, breakInterval);
+    applyLeave(result, input.leave ?? null, shift, policy, breakInterval, measuredViolations);
     if (input.workRegime && shift?.type === "fixed" && result.checkIn && result.checkOut) {
       applyWorkRegime(result, input.workRegime);
     }
@@ -579,12 +582,21 @@ export function calculateDay(input: DayInput): DayResult | null {
 
   // 5. Late arrival and early departure (fixed shifts only).
   if (shift.type === "fixed") {
-    // By minute, 08:00:59 is on time and 16:59:30 is a minute early (the clock's minute counts);
-    // by second, any second late counts as a minute.
-    const lateMs = Math.max(0, roundedIn - schedule.start);
-    const late = policy.lateEarlyUnit === "second" ? Math.ceil(lateMs / MINUTE) : Math.floor(lateMs / MINUTE);
-    const earlyMs = Math.max(0, schedule.end - roundedOut);
-    const early = Math.ceil(earlyMs / MINUTE);
+    // Measure uncovered scheduled time once. Leave, absence and lunch can overlap.
+    const exclusions = unionIntervals([
+      ...(breakInterval ? [breakInterval] : []),
+      ...absences,
+      ...(leave && leave.paidUnits + leave.unpaidUnits > 0
+        ? leave.windows.map(window => ({ start: window.start.getTime(), end: window.end.getTime() })) : [])
+    ]);
+    const uncovered = (start: number, end: number) => Math.max(0, end - start -
+      exclusions.reduce((sum, window) => sum + overlap({ start, end }, window), 0));
+    const lateMs = uncovered(schedule.start, Math.min(roundedIn, schedule.end));
+    const earlyMs = uncovered(Math.max(roundedOut, schedule.start), schedule.end);
+    measuredViolations = true;
+    const count = policy.lateEarlyUnit === "second" ? Math.ceil : Math.floor;
+    const late = count(lateMs / MINUTE);
+    const early = count(earlyMs / MINUTE);
     lateRemainder = timingRemainder([lateMs]);
     earlyRemainder = timingRemainder([earlyMs]);
     base.lateMinutes = late <= policy.lateGraceMinutes ? 0 : policy.lateCountMode === "excess" ? late - policy.lateGraceMinutes : late;
@@ -619,8 +631,18 @@ export function calculateDay(input: DayInput): DayResult | null {
       ? shift.workUnits
       : roundTo(shift.workUnits * fraction, policy.workUnitRoundingHundredths);
 
-  // Late / early minutes inside approved time out are not violations.
-  if (absences.length > 0) forgiveInside(base, absences, schedule.breakInterval ?? null);
+  // Keep HR figures, segmented shifts, missions and explicit rounding policies authoritative.
+  if (shift.type === "fixed" && shift.requiredMinutes > 0 && policy.workUnitMode === "actual"
+      && policy.workUnitRoundingHundredths === 1 && !manual && !input.workRegime
+      && !input.absences?.some(item => item.sourceKind === "mission")) {
+    const taken = leave ? leave.paidUnits + leave.unpaidUnits : 0;
+    const exactMinutes = Math.max(0, worked / MINUTE);
+    const units = Math.min(shift.workUnits * exactMinutes / shift.requiredMinutes, Math.max(0, shift.workUnits - taken));
+    base.templateActual = {
+      minutes: exactMinutes, nightMinutes: Math.max(0, night / MINUTE), units,
+      paidUnits: base.paidLeaveUnits + (leave?.paidUnits ?? 0)
+    };
+  }
 
   if (shift.type === "fixed" && !absenceOnly && !manualPunches) addAbsenceGaps(base, input.absences, punches, shiftInterval, breakInterval);
   base.status = lateEarlyStatus(base);
@@ -841,7 +863,7 @@ const WORKING_STATUSES = new Set<AttendanceDayStatus>(["on_time", "late", "early
 // 10b. Approved leave. A full day of leave replaces absence / missing punches / lateness with
 // "leave"; part of a day forgives the late / early minutes that fall inside the leave. Worked units
 // plus leave never exceed the shift.
-function applyLeave(result: DayResult, leave: DayLeave | null, shift: EngineShift | null, policy: EnginePolicy, breakInterval: Interval | null): DayResult {
+function applyLeave(result: DayResult, leave: DayLeave | null, shift: EngineShift | null, policy: EnginePolicy, breakInterval: Interval | null, measuredViolations: boolean): DayResult {
   if (!leave || leave.paidUnits + leave.unpaidUnits <= 0) return result;
   if (!shift) {
     if (!leave.actualDay) return result;
@@ -864,7 +886,7 @@ function applyLeave(result: DayResult, leave: DayLeave | null, shift: EngineShif
     return result;
   }
 
-  forgiveInside(
+  if (!measuredViolations) forgiveInside(
     result,
     leave.windows.map((window) => ({ start: window.start.getTime(), end: window.end.getTime() })),
     breakInterval

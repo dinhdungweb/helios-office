@@ -89,7 +89,7 @@ describe("calculateDay — design §6.4 (office 08:00–17:00, break 12:00–13:
     ["5 one punch at the start", ["08:00"], { workUnits: 0, status: "missing_checkout" }],
     ["6 no punches", [], { workUnits: 0, status: "absent" }],
     ["7 four punches, first and last", ["08:00", "12:00", "13:00", "17:00"], { workedMinutes: 480, workUnits: 1, status: "on_time" }],
-    ["8 afternoon only", ["13:00", "17:00"], { lateMinutes: 300, workedMinutes: 240, workUnits: 0.5, status: "late" }]
+    ["8 afternoon only", ["13:00", "17:00"], { lateMinutes: 240, workedMinutes: 240, workUnits: 0.5, status: "late" }]
   ] as const)("case %s", (_label, times, expected) => {
     expect(day({ times: [...times] })).toMatchObject(expected);
   });

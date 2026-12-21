@@ -393,7 +393,7 @@ export function toRequestInputs(adjustments: WindowAdjustment[], options: { over
       const until = options.timeZone ? zonedInstant(addDays(localDate(end, options.timeZone), 1), 0, options.timeZone) : Infinity;
       const recorded = requiresOvertimePunches ? [...(options.recordedPunches ?? []), ...correctedPunches]
         .filter(punch => punch.time.getTime() >= first && punch.time.getTime() < until) : [];
-      const spans = requiresOvertimePunches ? recordedOvertimeSpans({start,end}, recorded, options.punchPairing) : [{start,end}];
+      const spans = requiresOvertimePunches ? recordedOvertimeSpans({start,end}, recorded, options.punchPairing, options.timeZone) : [{start,end}];
       if (adjustment.paid === false && adjustment.sourceRequestId) {
         const credits=requestCompensatoryCredits.get(date)??[];
         const credit=credits.find(credit=>credit.requestId === adjustment.sourceRequestId)??{requestId:adjustment.sourceRequestId,minutes:0};

@@ -60,3 +60,15 @@ it.each(["pairs","first_last"] as const)("LV-39 clips unlabelled punches across 
     ? [{start, end: +instant(45)}, {start: +instant(75), end: request.end}] : [request]);
   expect(recordedOvertimeSpans(request, [punches[0]], mode)).toEqual([]);
 });
+
+it("uses an odd final same-day punch only for first/last on an unlabelled reader", () => {
+  const zone = "Asia/Ho_Chi_Minh";
+  const records = [punch("11T08:15"), punch("11T18:01"), punch("11T19:58")];
+  const start = window.start;
+  expect(recordedOvertimeSpans(window, records, "first_last", zone)).toEqual([{start, end: +records[2].time}]);
+  expect(recordedOvertimeSpans(window, records, "pairs", zone)).toEqual([{start, end: +records[1].time}]);
+  expect(recordedOvertimeSpans(window, [...records.slice(0, 2), punch("11T19:58", "in")], "first_last", zone))
+    .toEqual([{start, end: +records[1].time}]);
+  const night = { start: +at("10T23:00"), end: +at("11T02:00") };
+  expect(recordedOvertimeSpans(night, [punch("10T08:00"), punch("10T17:00"), ...records], "first_last", zone)).toEqual([]);
+});

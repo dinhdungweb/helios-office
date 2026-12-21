@@ -133,9 +133,9 @@ Engine **không đọc DB**. Service lấy dữ liệu, gọi engine, rồi ghi 
 2. **Khung ca:** từ `workDate` và ca, dựng `scheduledStart` và `scheduledEnd` theo múi giờ công ty. Ca qua đêm thì `scheduledEnd` sang ngày hôm sau. Khung nhận log là `[scheduledStart − before, scheduledEnd + after]`.
 3. **Chọn log:** lấy log trong khung nhận log. Một log rơi vào khung của hai ca liền nhau thì thuộc ca có giờ chuẩn gần log hơn. Không log nào được tính hai lần.
 4. **Giờ vào/ra:** theo chính sách là lần đầu + lần cuối, hoặc ghép từng cặp. Có đúng một log thì log đó là giờ vào nếu gần giờ vào hơn, ngược lại là giờ ra. Sau đó làm tròn nếu có cấu hình.
-5. **Đi muộn:** `late = max(0, checkIn − scheduledStart)`. Nếu `late ≤ grace` thì 0. Nếu vượt ngưỡng: tính toàn bộ, hoặc chỉ phần `late − grace`, tuỳ chính sách. Về sớm tính tương tự. Ca linh hoạt không tính muộn hay sớm.
+5. **Đi muộn, về sớm.** Với ca cố định một khung, tính phần thời gian thiếu trong lịch làm sau khi loại hợp các khoảng nghỉ giữa ca, nghỉ phép và vắng mặt được duyệt. Áp ngưỡng miễn và cách tính toàn bộ hay vượt ngưỡng trên phần còn lại. Ca linh hoạt không tính muộn hay sớm.
 6. **Phút làm:** phần giao giữa `[checkIn, checkOut]` và khung ca, trừ phần trùng với giờ nghỉ giữa ca. Phần nằm ngoài khung ca ghi vào `outsideShiftMinutes`.
-7. **Số công:**
+7. **Số công.** Với ca cố định một khung tính theo thực tế ở bước 0,01 công, lưu thêm thời lượng và công trước làm tròn trong dữ liệu nguồn SHIFTS. Công thức có thể tự làm tròn sau khi cộng bù. Giữ số của HR, ca có công tác hoặc chế độ riêng và dữ liệu cũ thiếu nguồn chi tiết.
    - Theo giờ thực tế: `workUnits = shift.workUnits × min(1, workedMinutes / requiredMinutes)`, làm tròn theo chính sách.
    - Đủ công nếu có mặt: có đủ vào và ra thì được `shift.workUnits`.
 8. **Thiếu log:** áp lựa chọn "quên chấm", trạng thái `missing_checkin` hoặc `missing_checkout`, cờ `needs_explanation`.
@@ -160,7 +160,7 @@ Ca HC 08:00–17:00, nghỉ 12:00–13:00 (480 phút, 1 công), ngưỡng muộn
 | 5 | 08:00 | – | – | – | 0 | missing_checkout |
 | 6 | (không có) | – | – | 0 | 0 | absent |
 | 7 | 08:00, 12:00, 13:00, 17:00 | 0 | 0 | 480 | 1 | on_time |
-| 8 | 13:00, 17:00 (đi làm buổi chiều) | 300 | 0 | 240 | 0,5 | late |
+| 8 | 13:00, 17:00 (đi làm buổi chiều) | 240 | 0 | 240 | 0,5 | late |
 
 Ca đêm 22:00–06:00 (sang hôm sau), không nghỉ, 1 công: log 21:58 ngày 21/10 và 06:01 ngày 22/10 → **một** kết quả cho ngày công 21/10, đủ 1 công, `nightMinutes = 480`.
 
@@ -217,7 +217,7 @@ Ngày thuộc kỳ đã chốt luôn bị bỏ qua và được ghi vào kết q
 
 Cách hiểu đã chốt với người dùng ngày 2026-10-23 (chưa xem lại được 1Office để đối chiếu chi tiết):
 
-- **Muộn / sớm theo phút hoặc giây.** Theo phút (mặc định như 1Office): bỏ phần giây của giờ chấm, vào 08:00:59 là đúng giờ, ra 16:59:30 là sớm 1 phút. Theo giây: muộn 1 giây đã tính muộn (làm tròn lên phút). Trước AT-28 engine làm tròn tới phút gần nhất; tính lại sẽ đổi một số ngày có giờ chấm lẻ giây.
+- **Muộn / sớm theo phút hoặc giây.** Với ca cố định một khung, chế độ phút lấy số phút trọn của khoảng vi phạm. Vào 08:00:59 và ra 16:59:30 cho ca 08:00–17:00 đều chưa đủ một phút. Chế độ giây giữ giây thực tế và làm tròn lên cho bộ đếm phút. Ca chia đoạn vẫn theo quy tắc từng đoạn.
 - **Tách giờ làm việc qua ngày** (ca qua 0h): không tách (như trước, cả ca thuộc ngày của ca) · tách qua ngày: phần giờ làm thực tế sau 0h, cùng tỉ lệ công và giờ đêm, chuyển sang ngày hôm sau · tách qua ngày (tính đủ giờ ca): chia theo giờ của ca trước / sau 0h. Đi muộn, về sớm, công lễ ở lại ngày của ca. Cờ `split_to_next` / `split_from_previous`.
 - **Số ngày liên tiếp không cần check-in / out** (ca trực): trên tối đa N ngày liền nhau đều có ca, ngày đầu chỉ có giờ vào, ngày cuối chỉ có giờ ra, các ngày giữa không chấm và không ngày nào HR sửa tay → cả chuỗi tính như chấm đủ (ngày giữa theo giờ ca), cờ `continuous_shift`. Mặc định 0 (tắt) dù 1Office để 2: bật sẵn sẽ biến các lần quên chấm liên tiếp thành ngày đủ công.
 - Hai cài đặt trên làm kết quả một ngày phụ thuộc ngày bên cạnh, nên tính lại mở rộng dải ngày thêm `dependencyReach` (N − 1, cộng 1 nếu tách giờ) và nạp gấp đôi làm ngữ cảnh.

@@ -97,7 +97,20 @@ export function templateSourceDay(day: Source, date: string, shifts: ReadonlyMap
       ADVANCE_WORKDAY: day.flags.includes("advance_workday") ? totalUnits : 0,
       NOTES:typeof calendar.NOTES==="string"?calendar.NOTES:"", WORKHOUR_NIGHT: nightMinutes == null ? null : nightMinutes / 60,
     };
-    values.WORKHOUR_LIGHT = values.WORKHOUR_NIGHT == null ? null : workedMinutes / 60 - Number(values.WORKHOUR_NIGHT);
+    // SHIFTS formulas run before the template's own ROUND. Keep the stored
+    // totals for reconciliation, legacy snapshots and reallocated overnight time.
+    const original = part.templateShiftSource?.original;
+    const actual = original?.templateActual;
+    if (actual && [actual.minutes, actual.nightMinutes, actual.units, actual.paidUnits].every(Number.isFinite)
+        && !day.flags.includes("manual") && !credits.length
+        && original.workedMinutes === workedMinutes && original.workUnits === workUnits) {
+      values.WORKDAY = actual.units + actual.paidUnits;
+      values.WORKHOUR_NIGHT = actual.nightMinutes / 60;
+      values.WORKHOUR = values.REAL_WORKHOUR = actual.minutes / 60;
+      values.WORKMINUTE = values.REAL_WORKMINUTE = actual.minutes;
+    }
+    const hours = Number(values.WORKHOUR ?? workedMinutes / 60);
+    values.WORKHOUR_LIGHT = values.WORKHOUR_NIGHT == null ? null : hours - Number(values.WORKHOUR_NIGHT);
     return { ...part, workedMinutes, workUnits, templateValues: values };
   };
   const shiftParts = parts.map(original => {

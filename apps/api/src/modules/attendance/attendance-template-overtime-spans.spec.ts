@@ -20,3 +20,11 @@ describe("AT-27 overtime clock provenance",()=>{
   expect(templateOvertimeSpans([span("2026-12-08T18:00","2026-12-08T20:00"),span("2026-12-08T19:00","2026-12-08T20:00")],day,8,{},tz)).toBeNull();
  });
 });
+
+it("preserves seconds for hour formulas while validating whole-minute OT buckets", () => {
+  const rows = templateOvertimeSpans([span("2026-12-08T18:00", "2026-12-08T19:26:10")],
+    { overtimeMinutes: 86, otNormalDayMinutes: 86, otNormalNightMinutes: 0 }, 8, {}, tz)!;
+  expect(rows[0]).toMatchObject({ WORKMINUTE: 86, OVERTIME_MINUTES: 86 });
+  expect(rows[0].WORKHOUR).toBeCloseTo(5170 / 3600, 8);
+  expect(Number(Number(rows[0].WORKHOUR).toFixed(2)) / 8).toBe(0.18);
+});

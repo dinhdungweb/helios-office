@@ -1,3 +1,15 @@
+## 21/12/2026 · AT-22, AT-27, AT-28 · Đối chiếu 61 ô công tháng 11
+
+Chrome HELIOSOFFICIAL đã xem chi tiết ca Trial 545, công thức, từ khóa 553 và cài đặt chung. Giữ độ chính xác trước ROUND ở SHIFTS, trừ hợp các khoảng nghỉ khi tính muộn/sớm của ca cố định một khung, giữ giây giờ làm thêm và lượt cuối không ghi chiều theo chế độ đầu/cuối cùng ngày. Không đổi giao diện, cấu hình tiền phạt hay dữ liệu thật. Cần tính lại kỳ mở để có nguồn ca mới.
+
+Đối chiếu cục bộ 61 ô của 36 mã nhân sự có 6 ô khớp sau sửa, 37 ô cần giả thiết bù muộn, 10 ô cần chốt theo log và làm tròn giờ tăng ca, 1 ô dùng mốc đơn và làm tròn giờ tăng ca. Còn 6 ô có đơn vắng và 1 ô hai ca chưa rõ. Có 4 ô ngoài nhóm đổi từ 1 sang 0,99 khi không bù. Không bật bù hàng loạt. Chi tiết và giới hạn ở [biên bản 61 ô](test-reports/2026-12-21-at27-61-precision.md). API qua 2.382 kiểm thử, 265 bộ.
+
+## 21/12/2026 · AT-27, AT-70 · Tùy chỉnh tiền phạt và số lần muộn
+
+Đã đẩy bộ kiểm thử AT-22 và biên bản lên main ở 4ccf953. Chrome HELIOSOFFICIAL mở hai bản nháp Trial. Ca → Công thức khóa mã CAL_FINE_LATE, gợi ý `=IF(LATE_MINUTE>15,50000,0)`, cho thay biểu thức và giữ sau khi rời ô. Ca → Cột mới cho nhập tên, mã S_L_M và COUNTIFS. Đóng cả hai bản nháp, chưa thử lưu trên Trial. Helios yêu cầu đăng nhập lại. Kiểm tra mã giao diện, 16 kiểm thử từ khóa và 7 kiểm thử tính công đều đạt.
+
+Mô phỏng lại 311 ô lệch trên 77 nhân sự. Dùng SHIFTS!LATE_MINUTE và SHIFTS!G_T_N làm vùng COUNTIFS thay đổi kết quả đếm ở 152/311 ô, không đổi công khi chưa có công thức đọc S_L_M. Gợi ý Trial chỉ khớp thêm 12 ô. Giả lập có phạt cho tất cả ca muộn khớp thêm 162 ô nhưng làm lệch 7 ô đang đúng. Không áp đặt công thức phạt, không sửa mẫu hoặc tính lại công thật. Báo cáo chi tiết chỉ lưu cục bộ. Xác minh lịch tự chấm, yêu cầu chốt của từng đơn và cấu hình mẫu trước khi quy kết lỗi bộ tính.
+
 ## 21/12/2026 · CT-01 đến CT-04 · Phân quyền và thao tác hợp đồng
 
 Đối chiếu bốn trang Trial và Helios QA trong Chrome HELIOSOFFICIAL. Thử tạo, sửa, mở lại, lịch sử, menu chuột phải, 36 cột có thể chọn, năm kiểu chia cột, hủy và xác nhận xóa. Tài khoản thường không có quyền bị chặn ở bốn đường dẫn. Đã khóa lại 13155 và xóa hợp đồng Trial 7319. Ký số và 1AI giữ chưa kết nối.

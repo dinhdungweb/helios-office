@@ -118,7 +118,7 @@ export type EmployeeDaysInput = {
   businessTrips?: Map<string, Array<{ start: Date | null; end: Date | null; requiresPunches?: boolean; sourceRequestId?: string }>>;
 };
 
-export type TemplateShiftSource={mode:CalcPolicy["overnightSplit"];original:Pick<DayResult,"workedMinutes"|"workUnits"|"nightMinutes"|"missionCredits">};
+export type TemplateShiftSource={mode:CalcPolicy["overnightSplit"];original:Pick<DayResult,"workedMinutes"|"workUnits"|"nightMinutes"|"missionCredits"|"templateActual">};
 export type EmployeeDay = { workDate: string; result: DayResult | null; shiftCode: string | null; holidayType: HolidayType | null; punchCount: number; policy: EnginePolicy | null; shiftParts?: Array<{shiftId:string;unpaidAbsenceMinutes?:number;workedMinutes:number;workUnits:number;paidLeaveUnits:number;lateMinutes:number;earlyMinutes:number;lateSeconds?:number;earlySeconds?:number;status:string;outsideMinutes?:number;regimeMinutes?:number;breakWorkedMinutes?:number;nightMinutes?:number;checkIn?:string|null;checkOut?:string|null;scheduledStart?:string|null;scheduledEnd?:string|null;flags?:string[];templateWorkSpans?:DayResult["templateWorkSpans"];templateShiftSource?:TemplateShiftSource|null;templateShiftCarry?:DayResult["templateShiftCarry"];missionCredits?:import("./attendance-engine").MissionCredit[]|null}> };
 
 export function enginePolicyFor(policy: CalcPolicy, shift: CalcShift | null): EnginePolicy {
@@ -490,7 +490,14 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
 
   if (policy.continuousShiftMaxDays >= 2) joinContinuousShifts(days, policy.continuousShiftMaxDays);
   if ((policy.shiftGapExemptMinutes ?? 0) > 0) joinShiftGaps(days, policy.shiftGapExemptMinutes);
-  const templateShiftSources=new Map(days.map(day=>[day.key,day.result?{mode:policy.overnightSplit,original:{workedMinutes:day.result.workedMinutes,workUnits:day.result.workUnits,nightMinutes:day.result.nightMinutes,missionCredits:day.result.missionCredits===undefined?[]:day.result.missionCredits}} satisfies TemplateShiftSource:null]));
+  const templateShiftSources = new Map(days.map(({ key, result }) => [key, result ? {
+    mode: policy.overnightSplit,
+    original: {
+      ...(result.templateActual ? { templateActual: result.templateActual } : {}),
+      workedMinutes: result.workedMinutes, workUnits: result.workUnits, nightMinutes: result.nightMinutes,
+      missionCredits: result.missionCredits === undefined ? [] : result.missionCredits
+    }
+  } satisfies TemplateShiftSource : null]));
   if (policy.overnightSplit === "split" || policy.overnightSplit === "split_full") splitOvernight(days, policy.overnightSplit, policy.timezone,templateShiftSources);
 
   return dates.filter(date => date >= input.from && date <= input.to).map(date => {

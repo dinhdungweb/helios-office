@@ -1,4 +1,7 @@
 import { calculateEmployeeDays, outsidePunchMinutes, type CalcPolicy, type CalcShift, type EmployeeDaysInput } from "./employee-days";
+import type { Shift } from "@prisma/client";
+import { templateSourceDay } from "../attendance-template-sources";
+import { compileTemplateFormulas, evaluateTemplateFormulas } from "../attendance-template-formulas";
 import { parsePunchTime } from "../attendance.service";
 
 const TZ = "Asia/Ho_Chi_Minh";
@@ -295,7 +298,7 @@ describe("calculateEmployeeDays with 1Office general settings (AT-28)", () => {
   it("counts lateness by the minute unless seconds are asked for", () => {
     const punches = [at("2026-10-21", "08:00:59"), at("2026-10-21", "16:59:30")];
     const byMinute = byDate(run({ from: "2026-10-21", to: "2026-10-21", punches })).get("2026-10-21")!.result!;
-    expect([byMinute.lateMinutes, byMinute.earlyMinutes, byMinute.status]).toEqual([0, 1, "early_leave"]);
+    expect([byMinute.lateMinutes, byMinute.earlyMinutes, byMinute.status]).toEqual([0, 0, "on_time"]);
 
     const bySecond = byDate(run({ from: "2026-10-21", to: "2026-10-21", punches, policy: { ...policy, lateEarlyUnit: "second" } })).get("2026-10-21")!.result!;
     expect([bySecond.lateMinutes, bySecond.status]).toEqual([1, "late_and_early"]);
@@ -750,7 +753,7 @@ describe("AT-38 / AT-22 / AT-28 Trial attendance boundaries", () => {
     expect(day.shiftParts?.[0]).toMatchObject({lateMinutes:1,lateSeconds:12,earlyMinutes:1,earlySeconds:17});
     expect(once({}, {policy:settings,punches,manual:new Map([[date,{lateMinutes:2}]])}).shiftParts?.[0])
       .toMatchObject({lateSeconds:120,earlySeconds:17});
-    expect(once({}, {punches}).result).toMatchObject({lateMinutes:5,earlyMinutes:1});
+    expect(once({}, {punches}).result).toMatchObject({lateMinutes:5,earlyMinutes:0});
   });
 
   it("adds seconds per part without rounding each violation up to a whole minute", () => {
@@ -780,4 +783,71 @@ it("AT-22 counts a paid window once across a fixed extension, midnight and a req
   expect(days[1].result?.overtimeByKind).toMatchObject({restNight:120});
   // Without physical presence the request is the only source of payable hours.
   expect(run(inputs).map(d => d.result?.overtimeMinutes)).toEqual([180,120]);
+});
+
+describe("AT-22/27/28 fixed shifts before template rounding", () => {
+  const date = "2026-10-21";
+  const at = (clock: string) => new Date(date + "T" + clock + "+07:00");
+  function calculate(times: string[], options: Partial<EmployeeDaysInput> = {}) {
+    const day = run({ from: date, to: date, punches: times.map(at), ...options })[0];
+    const source = templateSourceDay({
+      ...day.result!, policySnapshot: JSON.parse(JSON.stringify({ shiftParts: day.shiftParts }))
+    }, date, new Map([["hc", shifts.get("hc") as unknown as Shift]]), [], {}, TZ);
+    const formulas = compileTemplateFormulas([
+      ["DAY_INPUT", "ROUND(WORKDAY,4)"], ["HOUR_INPUT", "ROUND(WORKHOUR,4)"],
+      ["CAL_WORKDAY", "ROUND(WORKDAY,2)"], ["RESTORED", "ROUND(WORKDAY+LATE_MINUTE/60/TOTAL_HOUR,2)"]
+    ].map(([key, expression]) => ({ scope: "SHIFTS" as const, key, expression, label: key,
+      kind: key === "CAL_WORKDAY" ? "formula" as const : "column" as const,
+      result: "number" as const, personal: true, company: true, description: "" })));
+    const result = evaluateTemplateFormulas(formulas, [{ date, source }], [date]);
+    expect(result.issues).toEqual([]);
+    return { stored: day.result!, values: result.days[0].columns };
+  }
+
+  it.each([["08:01:00", 0.9979, 7.9833], ["08:02:00", 0.9958, 7.9667]] as const)(
+    "matches the eight-hour Trial 545 shift at %s", (clock, units, hours) => {
+      const { stored, values } = calculate([clock, "17:10:00"]);
+      expect(stored.workUnits).toBe(1);
+      expect(values).toMatchObject({ "SHIFTS!DAY_INPUT": units, "SHIFTS!HOUR_INPUT": hours });
+    }
+  );
+
+  it("keeps seconds through the last ROUND and leaves restoration to the formula", () => {
+    const { stored, values } = calculate(["08:02:45", "17:00:00"]);
+    expect(stored).toMatchObject({ workedMinutes: 477, lateMinutes: 2 });
+    expect(values).toMatchObject({ "SHIFTS!CAL_WORKDAY": 0.99, "SHIFTS!RESTORED": 1 });
+    const early = calculate(["07:58:00", "16:57:31"]);
+    expect(early.stored).toMatchObject({ workedMinutes: 478, earlyMinutes: 2 });
+    expect(early.values).toMatchObject({ "SHIFTS!CAL_WORKDAY": 0.99 });
+  });
+
+  it("counts only missed scheduled time, excluding the union of leave, absence and lunch", () => {
+    const window = (from: string, to: string) => ({ start: at(from), end: at(to) });
+    expect(calculate(["12:35", "17:00"]).stored.lateMinutes).toBe(240);
+    expect(calculate(["08:00", "12:35"]).stored.earlyMinutes).toBe(240);
+    const overrides = {
+      absences: new Map([[date, [{ ...window("11:00", "13:10"), counted: false }]]]),
+      leave: new Map([[date, { paidUnits: 0.25, unpaidUnits: 0, windows: [window("10:00", "12:00")] }]])
+    };
+    expect(calculate(["13:15:45", "17:00"], overrides).stored.lateMinutes).toBe(125);
+    expect(calculate(["13:15:45", "17:00"], { ...overrides, policy: { ...policy, lateEarlyUnit: "second" } })
+      .stored.lateSeconds).toBe(125 * 60 + 45);
+  });
+
+  it("preserves paid holiday credit alongside attendance", () => {
+    const holidays = new Map([[date, { type: "company_off" as const, paid: true }]]);
+    const day = calculate(["08:00", "17:00"], { holidays });
+    expect(day.stored.paidLeaveUnits).toBe(1);
+    expect(day.values?.["SHIFTS!DAY_INPUT"]).toBe(2);
+  });
+
+  it("adds fractional paid leave before rounding and honours explicit overrides", () => {
+    const times = ["08:00", "17:00"];
+    const leave = new Map([[date, { paidUnits: 0.375, unpaidUnits: 0, windows: [{ start: at("14:00"), end: at("17:00") }] }]]);
+    expect(calculate(times, { leave }).values?.["SHIFTS!CAL_WORKDAY"]).toBe(1);
+    expect(calculate(times, { manual: new Map([[date, { workUnits: 0.7 }]]) }).values?.["SHIFTS!DAY_INPUT"]).toBe(0.7);
+    for (const setting of [{ workUnitMode: "presence" as const }, { workUnitRoundingHundredths: 25 }]) {
+      expect(calculate(["08:20", "17:00"], { policy: { ...policy, ...setting } }).values?.["SHIFTS!DAY_INPUT"]).toBe(1);
+    }
+  });
 });

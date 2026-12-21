@@ -28,8 +28,10 @@ export function templateOvertimeSpans(spans:TemplateOvertimeSpans|null|undefined
       const start=cuts[index],end=cuts[index+1],minutes=Math.round((end-start)/60000);
       if(!minutes)continue;
       const hour=Number(clock.format(new Date(start)).slice(0,2)),night=Number(hour>=22||hour<6);
+      // Reconcile integer buckets, but retain seconds for the template's own hour rounding.
+      const hours = (end - start) / 3_600_000;
       totals[night]+=minutes;
-      rows.push({...calendar,START:clock.format(new Date(start)),END:clock.format(new Date(end)),TIME_START:timestamp(start),TIME_END:timestamp(end),WORKMINUTE:compensatory?0:minutes,WORKHOUR:compensatory?0:minutes/60,WORKDAY:compensatory?0:hoursPerUnit?minutes/60/hoursPerUnit:null,WORKHOUR_NB:compensatory?minutes/60:0,OVERTIME_MINUTES:compensatory?0:minutes,NIGHT:night,HOLIDAY:Number(kind===2),LEAVEDAY:Number(kind===1)});
+      rows.push({...calendar,START:clock.format(new Date(start)),END:clock.format(new Date(end)),TIME_START:timestamp(start),TIME_END:timestamp(end),WORKMINUTE:compensatory?0:minutes,WORKHOUR:compensatory?0:hours,WORKDAY:compensatory?0:hoursPerUnit?hours/hoursPerUnit:null,WORKHOUR_NB:compensatory?minutes/60:0,OVERTIME_MINUTES:compensatory?0:minutes,NIGHT:night,HOLIDAY:Number(kind===2),LEAVEDAY:Number(kind===1)});
     }
   }
   if(totals[0]+totals[1]!==day.overtimeMinutes||!compensatory&&(totals[0]!==day[keys[kind*2]]||totals[1]!==day[keys[kind*2+1]]))return null;
