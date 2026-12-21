@@ -1,5 +1,9 @@
 /* Trial keeps the same navigation rail at every width. */
-.contract { min-width: 0; }
+.contract {
+  /* The two Inter Tight builds have different advances for "CẬP NHẬT". */
+  --contract-update-width: 99.390625px;
+  min-width: 0;
+}
 
 /* Keep the title aligned with the 1000px panel. On narrow screens its
    leading space and text yield to the search and quick actions first. */

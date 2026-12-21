@@ -80,7 +80,7 @@ export function GradeImportForm({ catalog }: { catalog?: ImportConfig }) {
     });
   }
 
-  return <form className={css.form} onSubmit={submit} aria-busy={busy}>
+  const inputs = <>
     {catalog ? <p><strong>Chú ý:</strong> Chọn các trường dữ liệu tương ứng từ file excel bạn có để thực hiện import hàng loạt</p>
       : <p>Mỗi dòng trong file là một bậc. Các cột thông tin ngạch lặp lại ở mọi dòng của cùng một ngạch. Xuất ra một file mẫu trước rồi sửa trên đó là nhanh nhất. Mã ngạch đã tồn tại sẽ được bỏ qua.</p>}
     <input type="file" hidden ref={upload} accept=".xlsx" onChange={event => {
@@ -122,6 +122,10 @@ export function GradeImportForm({ catalog }: { catalog?: ImportConfig }) {
           '[aria-label="Trường dòng ' + (rows.length + 1) + '"]')?.focus());
       }}><PlusCircle size={20}/></IconButton>
     </details>
+  </>;
+
+  return <form className={css.form} onSubmit={submit} aria-busy={busy}>
+    {catalog ? <div className={css.formBody}>{inputs}</div> : inputs}
     <footer className={css.footer}>
       <Button type="submit" variant="primary" isLoading={busy}>Cập nhật</Button>
       <Button onClick={() => router.push(base as Route)} disabled={busy}>Hủy bỏ</Button>

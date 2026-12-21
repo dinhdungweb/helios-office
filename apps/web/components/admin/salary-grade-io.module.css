@@ -160,7 +160,25 @@
   padding: 0;
   border: 0;
 }
-.panel[data-contract-catalog] .footer button:first-child { padding-inline: 15px; }
+/* Keep fractional line boxes through layout. Rounding each required
+   selection to 53px moves the footer on forms with multiple mappings. */
+.panel[data-contract-catalog] .pair:has(.mandatory) .field:first-child .combo input {
+  height: 52.65625px;
+}
+.panel[data-contract-catalog] .footer { gap: 0; }
+.panel[data-contract-catalog] .footer button {
+  min-height: 36px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.panel[data-contract-catalog] .footer button:first-child {
+  padding-inline: 15px;
+  min-width: min(100%, var(--contract-update-width));
+}
+.panel[data-contract-catalog] .footer button + button {
+  margin-left: var(--space-6);
+  max-width: calc(100% - var(--space-6));
+}
 .panel[data-contract-catalog] .detail { background: transparent; display: flex; flex-direction: column; }
 .panel[data-contract-catalog] .count {
   position: relative;
@@ -204,41 +222,77 @@
 .panel[data-contract-catalog] .results :is(td,th):first-child { width: 60px; }
 .panel[data-contract-catalog] .results :is(td,th):nth-child(2) { width: 92px; }
 .panel[data-contract-catalog] .history { min-width: 609px; }
+/* The form grows up to the panel height. When its fields need more room
+   they scroll independently, keeping both footer buttons reachable. */
+.panel[data-contract-catalog]:has(.form) {
+  height: max(300px, calc(100dvh - 92px));
+  min-height: 0;
+  scroll-padding-top: 50px;
+}
+.panel[data-contract-catalog]:has(.form) .toolbar {
+  top: 0;
+  flex: none;
+  overflow: visible;
+}
+.panel[data-contract-catalog]:has(.form), .formBody {
+  overflow: auto;
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+.panel[data-contract-catalog]:has(.form)::-webkit-scrollbar, .formBody::-webkit-scrollbar {
+  width: var(--space-4);
+  height: var(--space-4);
+}
+.panel[data-contract-catalog]:has(.form)::-webkit-scrollbar-thumb, .formBody::-webkit-scrollbar-thumb {
+  border: 0;
+}
+.panel[data-contract-catalog] .content:has(> .form) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  max-height: 100%;
+  min-height: 0;
+  overflow: visible;
+  border-radius: 0;
+}
+.panel[data-contract-catalog] .content > .form, .formBody {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0;
+}
+.form .formBody {
+  flex: 1 1 auto;
+  padding: var(--space-7) var(--space-8);
+}
+.formBody > * { flex-shrink: 0; }
+.formBody .pair {
+  min-width: 588px;
+  grid-template-columns: 410px 132px 30px;
+}
+.formBody .mapping { margin-bottom: var(--space-5); }
+.formBody .mapping > button { display: flex; }
+.panel[data-contract-catalog] .footer {
+  position: static;
+  flex: none;
+  flex-wrap: wrap;
+  margin: 0;
+  box-shadow: none;
+}
+.panel[data-contract-catalog] .footer button:first-child { max-width: 100%; }
 @media (max-width: 900px) {
   .panel[data-contract-catalog] .catalogSummary { gap: var(--space-3); }
-  .panel[data-contract-catalog] .content:has(> .form) { display: flex; flex-direction: column; border-radius: 0; }
-  .panel[data-contract-catalog] .content > .form { display: flex; flex-direction: column; flex: 1; }
-  .panel[data-contract-catalog] .footer { margin-top: auto; bottom: 0; box-shadow: none; }
-  .panel[data-contract-catalog] .pair { min-width: 588px; }
-  .panel[data-contract-catalog] .mapping {
-    width: min(calc(100% + var(--space-8)), 604px);
-    padding-right: var(--space-8);
-    overflow-x: auto;
-    scrollbar-width: thin;
-    padding-bottom: var(--space-5);
-  }
 }
 @media(max-width:700px) {
   .panel[data-contract-catalog] .upload > button:first-child { text-align: left; padding-block: 15px; }
   .panel[data-contract-catalog] .upload svg { flex-shrink: 0; }
-  .panel[data-contract-catalog] .content:has(> .form) {
-    max-height: max(300px, calc(100dvh - 158px));
-    overflow-y: auto;
-    scrollbar-width: none;
-    scroll-padding-bottom: 77px;
-  }
-  .panel[data-contract-catalog] .form > * { flex-shrink: 0; }
-  .panel[data-contract-catalog] .pair { grid-template-columns: 410px 132px 30px; }
   .panel[data-contract-catalog] .limits span {
     max-width: calc(100% - var(--space-8));
     white-space: nowrap;
     text-overflow: ellipsis;
     overflow: hidden;
   }
-  .panel[data-contract-catalog] .mapping { padding-bottom: var(--space-1); scrollbar-width: none; }
-  .panel[data-contract-catalog] .mapping > button { display: flex; }
-  .panel[data-contract-catalog] .footer { position: static; flex-wrap: wrap; row-gap: 0; }
-  .panel[data-contract-catalog] .footer button { max-width: 100%; white-space: nowrap; }
   /* The menu can extend over the fixed sidebar, outside the scrolling header. */
   .toolbar:has(.dropdown[data-catalog] nav) { z-index: 140; }
   .dropdown[data-catalog] nav {

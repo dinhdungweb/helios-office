@@ -136,6 +136,7 @@
 .footer button {
   text-transform: uppercase;
   flex-shrink: 0;
+  min-width: var(--contract-update-width);
   padding-inline: 15px;
   font-weight: var(--font-weight-regular);
   line-height: var(--content-secondary-line-height);

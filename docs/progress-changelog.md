@@ -1,3 +1,7 @@
+## 21/12/2026 · CT-16 đến CT-18 · Nút cuối biểu mẫu
+
+Đã kiểm tra vị trí và kích thước nút Cập nhật và Hủy bỏ theo mẫu Chrome Trial. Đã sửa chiều cao dòng bắt buộc, khoảng cách và cách cuộn phần nhập liệu. QA khớp 139 trạng thái của ba biểu mẫu và 1.060 số đo cột của sáu bảng. [Biên bản](test-reports/2026-12-21-ct16-18-form-buttons.md).
+
 ## 21/12/2026 · CT-16 đến CT-18 · Chiều rộng cột
 
 Đã đối chiếu trên Chrome giữa production `e2e1312`, Trial và QA. Khắc phục chênh 6 px của vùng bảng và sai số chia phần lẻ. Đã kiểm tra cả 9 trang. Hai danh mục khớp 600/600 số đo chiều rộng trên QA, kể cả màn hình cao. [Biên bản](test-reports/2026-12-21-ct16-18-column-widths.md).
