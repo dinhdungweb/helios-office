@@ -140,7 +140,14 @@
 
 /* CT-17/18. A narrow import uses the entire panel. Keep the wider grade sheet scrollable. */
 .panel[data-contract-catalog] { --color-border-subtle: #e5e7e9; }
-.panel[data-contract-catalog] .toolbar h2 { font-weight: var(--font-weight-regular); }
+.panel[data-contract-catalog] .toolbar h2 {
+  display: flex;
+  align-items: center;
+  max-height: 48px;
+  white-space: normal;
+  line-height: 21px;
+  font-weight: var(--font-weight-regular);
+}
 .panel[data-contract-catalog] .actions { gap: var(--space-5); }
 .panel[data-contract-catalog] .mapping summary { font-weight: 700; }
 .panel[data-contract-catalog] .mapping summary svg { flex-shrink: 0; }
@@ -233,7 +240,7 @@
   .panel[data-contract-catalog] .footer { position: static; flex-wrap: wrap; row-gap: 0; }
   .panel[data-contract-catalog] .footer button { max-width: 100%; white-space: nowrap; }
   /* The menu can extend over the fixed sidebar, outside the scrolling header. */
-  .panel[data-contract-catalog] .toolbar:has(.dropdown nav) { z-index: 140; }
+  .toolbar:has(.dropdown[data-catalog] nav) { z-index: 140; }
   .dropdown[data-catalog] nav {
     position: fixed;
     z-index: 140;
@@ -243,5 +250,34 @@
     max-height: calc(100dvh - 142px);
     overflow-y: auto;
   }
+}
+/* Follow the trigger while the toolbar scrolls. The two catalogues place
+   Import on opposite sides of Export. Keep the fixed fallback above. */
+.actions:has(.dropdown[data-catalog]) > button[title],
+.dropdown[data-catalog] > button { min-width: 71.5px; }
+.dropdown[data-catalog] nav { white-space: normal; }
+@supports (position-anchor: --contract-import) {
+  .dropdown[data-catalog] { anchor-name: --contract-import; }
+  .dropdown[data-catalog] nav {
+    position: fixed;
+    position-anchor: --contract-import;
+    top: anchor(bottom);
+    left: anchor(left);
+    right: auto;
+    position-try-fallbacks: flip-inline;
+  }
+  /* Chrome remembers the last successful flip when the viewport grows.
+     Re-evaluate the available space on every resize, including zoom. */
+  @supports (left: calc(sign(1px) * 1px)) {
+    .dropdown[data-catalog] nav {
+      --menu-width: min(240px, 84vw);
+      --flip: max(0, sign(anchor(left) + var(--menu-width) - 100vw));
+      --menu-left: calc(anchor(left) - var(--flip) * (var(--menu-width) - anchor-size(width)));
+      width: var(--menu-width);
+      left: clamp(0px, var(--menu-left), calc(100vw - var(--menu-width)));
+      position-try-fallbacks: none;
+    }
+  }
+  .panel[data-contract-catalog] .dropdown nav { top: calc(anchor(bottom) + 1px); }
 }
 .panel[data-contract-catalog] .tooltip { max-width: fit-content; }
