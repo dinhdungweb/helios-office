@@ -1,3 +1,4 @@
+import {absenceHoursFromMinutes} from "./attendance-template-request-hours";
 import { leaveTypeKey, previousLeaveTypeKey, type LeaveSign } from "../leave/leave-symbol";
 import {leaveDetails,paidLeaveNight} from "./attendance-template-detail";
 import {paidParts,type overtimeLedger} from "./attendance-template-overtime-limits";
@@ -92,7 +93,7 @@ export function templateSourceDay(day: Source, date: string, shifts: ReadonlyMap
       CHECKIN: localTimestamp(first,timezone), CHECKOUT: localTimestamp(last,timezone), TIMECHECKIN: clock(first, timezone), TIMECHECKOUT: clock(last, timezone),
       NO_CHECKIN: Number(missingIn), NO_CHECKOUT: Number(missingOut), NO_CHECKINOUT: Number(missingIn || missingOut),
       LEAVE_NOREASON: part.status === "absent" ? totalUnits : 0,
-      OFF_TIME: part.unpaidAbsenceMinutes != null ? part.unpaidAbsenceMinutes / 60
+      OFF_TIME: part.unpaidAbsenceMinutes != null ? absenceHoursFromMinutes(part.unpaidAbsenceMinutes)
         : part.status === "absent" ? totalMinutes == null ? null : totalMinutes / 60 : 0,
       ADVANCE_WORKDAY: day.flags.includes("advance_workday") ? totalUnits : 0,
       NOTES:typeof calendar.NOTES==="string"?calendar.NOTES:"", WORKHOUR_NIGHT: nightMinutes == null ? null : nightMinutes / 60,

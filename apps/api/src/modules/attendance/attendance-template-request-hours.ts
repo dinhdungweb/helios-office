@@ -45,6 +45,12 @@ export function templateRequestWindows(days: RequestHoursDay[], shifts: Readonly
   return result;
 }
 
+// Trial 552 exports 59 minutes as 0.99 absence hours. Do not use this
+// display unit to deduct worked time or to change the approved request.
+export function absenceHoursFromMinutes(minutes: number) {
+  return Math.ceil(minutes * 100 / 60) / 100;
+}
+
 export function templateAbsenceHours(windows: TemplateRequestWindows | undefined, employeeId: string, date: string, from: string | null, to: string | null, timezone: string): number | null {
   const spans = windows?.get(employeeId + ":" + date);
   if (!spans || !from || !to || !/^\d{2}:\d{2}$/.test(from) || !/^\d{2}:\d{2}$/.test(to)) return null;
@@ -52,5 +58,21 @@ export function templateAbsenceHours(windows: TemplateRequestWindows | undefined
   const begin = minute(from), finish = minute(to);
   if (begin >= 1440 || finish >= 1440 || begin >= finish || Number(from.slice(3)) >= 60 || Number(to.slice(3)) >= 60) return null;
   const start = zonedInstant(date, begin, timezone), end = zonedInstant(date, finish, timezone);
-  return Math.round(spans.reduce((total, span) => total + Math.max(0, Math.min(end, span.end) - Math.max(start, span.start)), 0) / 3600000 * 1e6) / 1e6;
+  const elapsed = spans.reduce((total, span) =>
+    total + Math.max(0, Math.min(end, span.end) - Math.max(start, span.start)), 0);
+  return absenceHoursFromMinutes(elapsed / 60000);
+}
+
+// For an absence starting during a break and continuing into the next
+// work span, MEETINGS starts at the first working minute (Trial 552).
+export function templateAbsenceStart(windows: TemplateRequestWindows | undefined, employeeId: string,
+  date: string, from: string, timezone: string) {
+  const spans = windows?.get(employeeId + ":" + date);
+  if (!spans || spans.length < 2) return from;
+  const [hour, minute] = from.split(":").map(Number);
+  const start = zonedInstant(date, hour * 60 + minute, timezone);
+  const next = spans.find((span, i) => i > 0 && spans[i - 1].end <= start && start < span.start);
+  return next ? new Intl.DateTimeFormat("en-GB", {
+    timeZone: timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+  }).format(next.start) : from;
 }

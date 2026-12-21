@@ -4,7 +4,7 @@ import {ABSENCE_KIND_LABEL} from "../attendance-requests/absence-kinds";
 import type {PrismaService} from "../../common/prisma/prisma.service";
 import {addDays,localDate,zonedInstant} from "./engine/zoned-time";
 import type {ExtraTemplateScope,TemplateExtraRows} from "./attendance-template-formulas";
-import {templateAbsenceHours, type TemplateRequestWindows} from "./attendance-template-request-hours";
+import {templateAbsenceHours, templateAbsenceStart, type TemplateRequestWindows} from "./attendance-template-request-hours";
 import {overnightMissionPart, templateMissionBookedHours, unscheduledTripHours, type TemplateMissionCredits} from "./attendance-template-mission-hours";
 
 type Values=Record<string,number|string|null>;
@@ -66,13 +66,17 @@ export async function loadTemplateExtraSources(prisma:PrismaService,ids:string[]
     if(request.type==="absence"&&Array.isArray(p.ranges))for(const raw of p.ranges){
       const r=object(raw),date=str(r.date),minutes=num(r.minutes);
       if(date){
-        const start=str(r.fromTime),end=str(r.toTime);
+        const registeredStart = str(r.fromTime), end = str(r.toTime);
+        const hours = templateAbsenceHours(windows, request.requesterId, date, registeredStart, end, timezone);
+        const start = registeredStart && hours != null && hours > 0
+          ? templateAbsenceStart(windows, request.requesterId, date, registeredStart, timezone)
+          : registeredStart;
         // REASON is the public catalog label. Ignore submitted kindLabel and private reason text.
         const kind=r.kind??p.kind;
         // The handler snapshots the validated public reason when saving, even if later archived.
         const reason = r.reasonId && typeof r.reasonName==="string" ? r.reasonName :
           kind === "company" || kind === "personal" ? ABSENCE_KIND_LABEL[kind] : null;
-        add(request.requesterId,date,"MEETINGS",{REASON:reason,START:start,END:end,TIME_START:start?date+" "+start+":00":null,TIME_END:end?date+" "+end+":00":null,APPROVED_MINUTE:minutes,APPROVED_HOUR:minutes===null?null:minutes/60,OFF_HOUR:templateAbsenceHours(windows,request.requesterId,date,start,end,timezone),HAS_PENALTY:templateAbsencePenalty(p,r),HAS_SALARY:kind==="company"?1:kind==="personal"?0:null});
+        add(request.requesterId,date,"MEETINGS",{REASON:reason,START:start,END:end,TIME_START:start?date+" "+start+":00":null,TIME_END:end?date+" "+end+":00":null,APPROVED_MINUTE:minutes,APPROVED_HOUR:minutes===null?null:minutes/60,OFF_HOUR:hours,HAS_PENALTY:templateAbsencePenalty(p,r),HAS_SALARY:kind==="company"?1:kind==="personal"?0:null});
       }
     }
     if(request.type==="business_trip"&&Array.isArray(p.days)){

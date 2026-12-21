@@ -1,3 +1,7 @@
+## 21/12/2026 · AT-22, AT-27, LV-17 · Đơn vắng khi hết giờ nghỉ giữa ca
+
+Chrome HELIOSOFFICIAL, bảng thử 552, phân ca 1094, đơn 340. Trước duyệt 1 công mỗi ngày. Sau duyệt giữ buổi sáng ở cả 13:59, 14:00 và 14:01. Báo cáo và file tính công giữ 0,875 / 0,875 / 0,8771. Điều chỉnh mốc vắng thực tính và giờ vắng trên nguồn công thức, giữ số phút đăng ký và các điều chỉnh HR. Chỉ dùng tài khoản QA trên Trial. Không đổi UI, không tính lại dữ liệu công ty. Hai ô tháng 11 vẫn khác, cần lấy tiến trình tính công và cờ yêu cầu chốt tại hệ thống gốc. [Kết quả và phạm vi](test-reports/2026-12-21-at22-27-break.md).
+
 ## 21/12/2026 · AT-22, AT-27, AT-59, LV-17 · Bảy ô tháng 11
 
 Đã đẩy bản đối chiếu 61 ô lên main ở 8150754. Phần tiếp theo nằm ở nhánh codex/AT-22-AT-27-nov61. Chrome HELIOSOFFICIAL xem Trial 553, chi tiết đơn 335, 339 và 328, danh mục vắng, cài đặt đơn và khoảng miễn chốt. Xem lại bảng 558, 552, giữ 552 là bảng cuối. Không sửa dữ liệu, cài đặt hoặc giao diện. Nguồn công thức giữ khoảng tăng ca thực nhận dưới nửa phút sau khi loại trùng ca, kể cả khi bộ đếm phút bằng 0. Tôn trọng chỉnh tay về 0. API qua 2.405 kiểm thử trong 266 bộ.

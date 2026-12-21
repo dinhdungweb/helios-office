@@ -1,3 +1,8 @@
+import { automaticReportUnits } from "../automatic-report-units";
+import { Workbook } from "exceljs";
+import { calculationWorkbook } from "../calculation-workbook";
+import { loadTemplateExtraSources } from "../attendance-template-extra-sources";
+import { templateRequestWindows } from "../attendance-template-request-hours";
 import { calculateEmployeeDays, outsidePunchMinutes, type CalcPolicy, type CalcShift, type EmployeeDaysInput } from "./employee-days";
 import type { Shift } from "@prisma/client";
 import { hasTemplateOvertime } from "../attendance-template-overtime-spans";
@@ -924,5 +929,96 @@ describe("AT-22/27 and LV-17 — distinguish source data from company formula ch
     expect(together.punchCount).toBe(4);
     expect(compute(["am"]).result?.checkOut).toEqual(clock("16:59"));
     expect(compute(["pm"]).result?.checkIn).toEqual(clock("16:59"));
+  });
+});
+
+describe("AT-22/27 Trial 552, approved unpaid absence at the end of lunch", () => {
+  const roster = shift("hc", 510, 1080, { breakStartMinute: 750, breakEndMinute: 840 });
+  const catalog = new Map([["hc", roster as CalcShift & Shift]]);
+  const cases = [
+    { date: "2026-12-15", start: "13:59", registered: 61, effective: "14:00", minutes: 420, off: 1, units: 0.875 },
+    { date: "2026-12-16", start: "14:00", registered: 60, effective: "14:00", minutes: 420, off: 1, units: 0.875 },
+    { date: "2026-12-17", start: "14:01", registered: 59, effective: "14:01", minutes: 421, off: 0.99, units: 0.8771 }
+  ];
+
+  it.each([...cases.map(row => ({ ...row, out: "18:00" })), { ...cases[1], out: "19:18" }])("retains morning work for $start with checkout $out", row => {
+    const { date, start, minutes, units } = row;
+    const day = run({
+      from: date, to: date, shifts: catalog,
+      punches: [vn(date, "08:30"), vn(date, row.out)],
+      absences: new Map([[date, [{ start: vn(date, start), end: vn(date, "15:00"), counted: false }]]])
+    })[0];
+    expect(day.result).toMatchObject({ workedMinutes: minutes, lateMinutes: 0, earlyMinutes: 0 });
+    expect(day.shiftParts?.[0].unpaidAbsenceMinutes).toBe(480 - minutes);
+    const record = { ...day.result!, policySnapshot: { ...day.policy, shiftParts: day.shiftParts } };
+    const schedule = { requiredMinutes: 480, workUnits: 1 };
+    expect(automaticReportUnits(record, schedule)).toBe(units);
+    expect(automaticReportUnits({ ...record, flags: [...record.flags, "manual"] }, schedule)).toBe(record.workUnits);
+    expect(automaticReportUnits({ ...record, workUnits: 0.5 }, schedule)).toBe(0.5);
+    const source = templateSourceDay(record, date, catalog, [], {}, TZ);
+    const values = source.policySnapshot.shiftParts[0].templateValues;
+    expect(values.WORKDAY).toBeCloseTo(units, 4);
+    expect(values.WORKHOUR).toBeCloseTo(minutes / 60, 6);
+    expect(values.OFF_TIME).toBe(row.off);
+  });
+
+  it("preserves seconds through the company formula when the punches do not span the entire shift", () => {
+    const date = cases[1].date;
+    const checkIn = new Date(+vn(date, "08:30") + 55_000);
+    const day = run({
+      from: date, to: date, shifts: catalog, punches: [checkIn, vn(date, "19:18")],
+      absences: new Map([[date, [{ start: vn(date, "14:00"), end: vn(date, "15:00"), counted: false }]]])
+    })[0];
+    const record = { ...day.result!, policySnapshot: { ...day.policy, shiftParts: day.shiftParts } };
+    expect(automaticReportUnits(record, { requiredMinutes: 480, workUnits: 1 })).toBe(record.workUnits);
+    const source = templateSourceDay(record, date, catalog, [], {}, TZ);
+    const values = source.policySnapshot.shiftParts[0].templateValues;
+    expect(values.WORKMINUTE).toBeCloseTo(420 - 55 / 60, 6);
+    expect(values.WORKDAY).toBeCloseTo((420 - 55 / 60) / 480, 6);
+  });
+
+  it("exports the effective absence separately from the registered interval and exact work minutes", async () => {
+    const dates = cases.map(row => row.date);
+    const ranges = cases.map(({date, start, registered}) => ({
+      date, fromTime: start, toTime: "15:00", minutes: registered, kind: "personal"
+    }));
+    const request = { findMany: jest.fn().mockResolvedValue([{ requesterId: "qa", type: "absence", payload: { ranges } }]) };
+    const days = run({
+      from: dates[0], to: dates[2], shifts: catalog,
+      punches: dates.flatMap(date => [vn(date, "08:30"), vn(date, "18:00")]),
+      absences: new Map(cases.map(({date, start}) =>
+        [date, [{ start: vn(date, start), end: vn(date, "15:00"), counted: false }]]))
+    });
+    const records = days.map(day => ({ ...day.result!, employeeId: "qa", workDate: new Date(day.workDate),
+      policySnapshot: JSON.parse(JSON.stringify({ ...day.policy, shiftParts: day.shiftParts })) }));
+    const windows = templateRequestWindows(records, catalog);
+    const extra = await loadTemplateExtraSources({request} as never, ["qa"], dates[0], dates[2], dates[2],
+      TZ, new Set(["MEETINGS"]), windows);
+    const cells = records.map((record, i) => {
+      const workUnits = automaticReportUnits(record, { requiredMinutes: 480, workUnits: 1 });
+      const snapshot = record.policySnapshot;
+      const policySnapshot = { ...snapshot, shiftParts: [{ ...snapshot.shiftParts[0], workUnits }] };
+      return { date: dates[i], source: templateSourceDay({ ...record, workUnits, policySnapshot }, dates[i], catalog, [], {}, TZ) };
+    });
+    let save!: ReturnType<typeof calculationWorkbook>;
+    const result = evaluateTemplateFormulas([], cells, dates, undefined, {}, extra.get("qa"),
+      trace => { save = calculationWorkbook(trace); });
+    expect(result.issues).toEqual([]);
+    expect(result.days.map(day => day.values?.CAL_WORKDAY)).toEqual(cases.map(row => row.units));
+    expect(result.month.CAL_WORKDAY).toBe(2.6271);
+    const book = new Workbook();
+    await book.xlsx.load(Uint8Array.from(await save()).buffer);
+    for (const [index, row] of cases.entries()) {
+      expect(extra.get("qa")!.get(row.date)!.MEETINGS![0]).toMatchObject({
+        START: row.effective, TIME_START: row.date + " " + row.effective + ":00", END: "15:00",
+        APPROVED_MINUTE: row.registered, APPROVED_HOUR: row.registered / 60, OFF_HOUR: row.off
+      });
+      const number = index + 2;
+      const shifts = book.getWorksheet("SHIFTS")!;
+      expect(shifts.getCell("AF" + number).value).toBe(row.minutes);
+      expect(shifts.getCell("AG" + number).value).toBe(row.units);
+      expect(shifts.getCell("AO" + number).value).toBe(row.off);
+      expect(book.getWorksheet("MEETINGS")!.getCell("E" + number).value).toBe(row.off);
+    }
   });
 });

@@ -296,7 +296,7 @@ export function calculationWorkbook(
         // Trial 553 rounds the displayed work totals, but keeps WORKHOUR_DAY
         // at full precision. Never round a configured formula or its inputs in the engine.
         const digits = sheet === "DATES" && key === "WORKDAY_ON_REAL" ? 3
-          : sheet === "SHIFTS" && ["REAL_WORKHOUR", "WORKHOUR_LIGHT", "WORKHOUR"].includes(key) ? 4
+          : sheet === "SHIFTS" && ["REAL_WORKHOUR", "WORKHOUR_LIGHT", "WORKHOUR", "WORKDAY"].includes(key) ? 4
           : sheet === "DATES" && key === "REAL_WORKHOUR" ? 4 : null;
         const value = !override && digits != null && typeof source === "number"
           ? Number(source.toFixed(digits)) : source;
