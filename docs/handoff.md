@@ -1,3 +1,7 @@
+## 21/12/2026 · CT-16 đến CT-18 · Thanh trên và vùng nhập hợp đồng
+
+Đã đăng nhập Chrome, đo 9 trang trên production `6cf898e` và Trial ở 23 trạng thái mỗi trang. Đã sửa ô tìm kiếm, nhóm nút nhanh, vùng ghép cột và bảng lịch sử, chi tiết. Bản QA đã qua 207 phép đo bố cục và 90 phép kiểm tra thanh trên. Xem [biên bản](test-reports/2026-12-21-ct16-18-topbar.md).
+
 ## 21/12/2026 · CT-16 đến CT-18 · Thanh bên cố định và chiều rộng danh mục
 
 Thay thế hai ngoại lệ của bản 9566077 theo yêu cầu. Thanh bên 230 px giữ nguyên cả ở 390 px. Bảng dùng chiều rộng khả dụng theo trạng thái thanh cuộn. Đã đối chiếu 9 trang × 23 trạng thái trên Chrome với Trial và QA. [Biên bản](test-reports/2026-12-21-ct16-18-sidebar.md).

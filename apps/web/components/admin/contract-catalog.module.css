@@ -5,6 +5,7 @@
   font-size: var(--font-size-md);
   line-height: var(--line-height-base);
 }
+.panel.panel { border-radius: var(--radius-md); }
 /* ContractColumns observes the available width, including scrollbar changes. */
 .tableWrap {
   overflow: auto;

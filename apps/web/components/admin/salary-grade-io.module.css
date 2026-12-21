@@ -140,8 +140,10 @@
 
 /* CT-17/18. A narrow import uses the entire panel. Keep the wider grade sheet scrollable. */
 .panel[data-contract-catalog] { --color-border-subtle: #e5e7e9; }
+.panel[data-contract-catalog] .toolbar h2 { font-weight: var(--font-weight-regular); }
 .panel[data-contract-catalog] .actions { gap: var(--space-5); }
 .panel[data-contract-catalog] .mapping summary { font-weight: 700; }
+.panel[data-contract-catalog] .mapping summary svg { flex-shrink: 0; }
 .panel[data-contract-catalog] .pair > span b { position: relative; bottom: var(--space-3); }
 .panel[data-contract-catalog] .mapping > button svg { width: 24px; height: 24px; }
 .panel[data-contract-catalog] .mapping > button {
@@ -153,8 +155,21 @@
 }
 .panel[data-contract-catalog] .footer button:first-child { padding-inline: 15px; }
 .panel[data-contract-catalog] .detail { background: transparent; display: flex; flex-direction: column; }
-.panel[data-contract-catalog] .count { background: var(--color-surface-muted); height: 46px; }
-.panel[data-contract-catalog] .scroll { container-type: inline-size; margin: 16px 0 0 16px; background: var(--color-surface-muted); }
+.panel[data-contract-catalog] .count {
+  position: relative;
+  background: var(--color-surface-muted);
+  height: 46px;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+.panel[data-contract-catalog] .count::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto auto 0;
+  border-top: var(--space-7) solid #ddd;
+  border-right: var(--space-7) solid transparent;
+  pointer-events: none;
+}
+.panel[data-contract-catalog] .scroll { margin: 16px 0 0 16px; background: var(--color-surface-muted); }
 .panel[data-contract-catalog] .stats { margin-left: 16px; background: var(--color-surface-muted); flex: 1; }
 .catalogSummary { display: flex; align-items: center; flex-wrap: wrap; min-height: 21px; row-gap: var(--space-3); }
 .catalogSummary span { border-left-color: currentColor; }
@@ -182,17 +197,19 @@
 .panel[data-contract-catalog] .results :is(td,th):first-child { width: 60px; }
 .panel[data-contract-catalog] .results :is(td,th):nth-child(2) { width: 92px; }
 .panel[data-contract-catalog] .history { min-width: 609px; }
-@container (max-width: 560px) {
-  .panel[data-contract-catalog] .results :is(th,td):nth-child(n+3) { padding-inline: var(--space-5); }
-}
 @media (max-width: 900px) {
   .panel[data-contract-catalog] .catalogSummary { gap: var(--space-3); }
-  .panel[data-contract-catalog] .content:has(> .form) { display: flex; flex-direction: column; }
+  .panel[data-contract-catalog] .content:has(> .form) { display: flex; flex-direction: column; border-radius: 0; }
   .panel[data-contract-catalog] .content > .form { display: flex; flex-direction: column; flex: 1; }
   .panel[data-contract-catalog] .footer { margin-top: auto; bottom: 0; box-shadow: none; }
-  .panel[data-contract-catalog] .content { border-radius: 0; }
   .panel[data-contract-catalog] .pair { min-width: 588px; }
-  .panel[data-contract-catalog] .mapping { overflow-x: auto; scrollbar-width: thin; padding-bottom: var(--space-5); }
+  .panel[data-contract-catalog] .mapping {
+    width: min(calc(100% + var(--space-8)), 604px);
+    padding-right: var(--space-8);
+    overflow-x: auto;
+    scrollbar-width: thin;
+    padding-bottom: var(--space-5);
+  }
 }
 @media(max-width:700px) {
   .panel[data-contract-catalog] .upload > button:first-child { text-align: left; padding-block: 15px; }

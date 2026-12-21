@@ -1,5 +1,50 @@
 /* Trial keeps the same navigation rail at every width. */
 .contract { min-width: 0; }
+
+/* Keep the title aligned with the 1000px panel. On narrow screens its
+   leading space and text yield to the search and quick actions first. */
+:global(.personnel-settings-main):has(> .contract) { min-height: calc(100dvh - 60px); }
+:global(.personnel-settings-workspace):has(.contract) :global(.personnel-settings-topbar) {
+  display: flex;
+  min-height: 60px;
+  padding-inline: 0;
+  gap: 0;
+}
+:global(.personnel-settings-workspace):has(.contract) :global(.personnel-settings-topbar)::before {
+  content: "";
+  width: max(var(--space-8), calc((100vw - 1230px) / 2));
+}
+:global(.personnel-settings-shell) :global(.personnel-settings-workspace):has(.contract) :global(.personnel-settings-topbar h1) {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0 15px 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:global(.personnel-settings-workspace):has(.contract) :global(.personnel-settings-search) { display: none; }
+:global(.personnel-settings-workspace):has(.contract table[data-kind]) :global(.personnel-settings-search) {
+  display: grid;
+  flex: 0 0 260px;
+  height: 38px;
+}
+:global(.personnel-settings-workspace):has(.contract) :global(.personnel-settings-search button) { width: 28px; }
+:global(.personnel-settings-workspace):has(.contract) :global(.personnel-settings-top-actions) {
+  flex: none;
+  gap: 4px;
+  margin-left: 4px;
+  padding-right: var(--space-8);
+}
+:global(.personnel-settings-workspace):has(.contract) :global(.personnel-settings-top-actions > .icon-button) { color: var(--color-text-secondary); }
+:global(.personnel-settings-workspace):has(.contract) :global(.personnel-settings-top-actions) > :is(:global(.icon-button), :global(.personnel-settings-brand), :global(.user-profile-menu-wrap)) {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+}
+:global(.personnel-settings-workspace):has(.contract) :global(.user-profile-menu-wrap) { margin-left: var(--space-8); }
+:global(.personnel-settings-workspace):has(.contract) :global(.avatar-button) { width: 32px; height: 32px; }
+
 @media (max-width: 900px) {
   :global(.personnel-settings-shell):has(:global(.personnel-settings-main) > .contract) {
     grid-template-columns: 230px minmax(0, 1fr);
@@ -13,23 +58,18 @@
   :global(.personnel-settings-workspace):has(.contract) { grid-column: 2; }
   :global(.personnel-settings-workspace):has(.contract) :global(.personnel-settings-mobile-menu) { display: none; }
   :global(.personnel-settings-workspace):has(.contract) :global(.personnel-settings-topbar) {
-    grid-template-columns: minmax(0, 1fr) auto;
-    padding-inline: var(--space-8);
-    gap: 0;
     overflow-x: auto;
     scrollbar-width: none;
   }
-  :global(.personnel-settings-workspace):has(.contract) :global(.personnel-settings-top-actions) :global(.icon-button),
-  :global(.personnel-settings-workspace):has(.contract) :global(.personnel-settings-brand) { display: grid; }
+  /* The profile popover must escape the horizontally scrolling header. */
+  :global(.personnel-settings-workspace):has(.contract) :global(.personnel-settings-topbar:has(.user-profile-menu)) { z-index: 150; }
+  :global(.personnel-settings-workspace):has(.contract) :global(.user-profile-menu) {
+    position: fixed;
+    top: 54px;
+    right: var(--space-8);
+  }
   :global(.personnel-settings-main):has(> .contract) { padding: var(--space-8); }
   section.contract { margin-top: 0; }
-  :global(.personnel-settings-workspace):has(.contract table[data-kind]) :global(.personnel-settings-topbar) {
-    grid-template-columns: minmax(0, 1fr) 260px auto;
-  }
-  :global(.personnel-settings-workspace):has(.contract table[data-kind]) :global(.personnel-settings-search) {
-    display: grid;
-    height: 38px;
-  }
 }
 
 @media (max-width: 700px) {
@@ -43,4 +83,5 @@
   .contract > header > :is(h2,nav) { min-width: 0; overflow: hidden; }
   .contract > header > nav { min-width: var(--space-8); }
   .contract > header > div { flex-shrink: 0; }
+  .contract:not([data-contract-catalog]) > header > div { gap: 0; }
 }

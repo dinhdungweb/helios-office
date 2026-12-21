@@ -5,7 +5,7 @@
   --color-accent-primary: #fb6900;
   letter-spacing: normal;
   width: min(1000px, 100%);
-  margin: -2px auto calc(-1 * var(--space-8));
+  margin: 0 auto calc(-1 * var(--space-8));
   color: var(--color-text-primary);
   font-size: var(--font-size-md);
   line-height: var(--line-height-base);
