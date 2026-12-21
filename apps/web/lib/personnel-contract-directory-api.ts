@@ -149,7 +149,7 @@ export async function getContractTypesResult(): Promise<{ ok: true; data: Contra
 export type ContractOptions = {
   salary: boolean;
   components: { id: string; name: string }[];
-  pending: { id: string; number: string; code: string; employee: string; step: string; sourceId: string|null }[];
+  pending: { id: string; number: string; code: string; employee: string; step: string; approvalStatus?: string; approvers?: string[]; sourceId: string|null }[];
 };
 export async function getContractDirectoryOptions():Promise<ContractOptions> {
   return requestJson<ContractOptions>("/contracts/directory/options").catch(()=>({salary:false,components:[],pending:[]}));

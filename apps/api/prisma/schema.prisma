@@ -336,7 +336,21 @@ model OvertimeOpening {
   @@index([year])
 }
 
+model InsuranceMovement {
+  id String @id @default(uuid())
+  employeeId String
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  kind String
+  effectiveDate DateTime @db.Date
+  createdByAccountId String
+  createdAt DateTime @default(now())
+
+  @@unique([employeeId, effectiveDate, kind])
+  @@index([kind, effectiveDate])
+}
+
 model Employee {
+  insuranceMovements InsuranceMovement[]
   contractFormDrafts ContractFormDraft[]
   overtimeOpenings OvertimeOpening[]
   id                        String                       @id @default(uuid())

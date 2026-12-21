@@ -1,3 +1,5 @@
+import { WidgetQuery, InsuranceEntry } from "./contract-statistics";
+import { EMPLOYEE_MANAGE_KEYS } from "../employees/employee-permissions";
 import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, Query, UploadedFile, UseGuards, UseInterceptors } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiBearerAuth, ApiConsumes, ApiOkResponse, ApiTags } from "@nestjs/swagger";
@@ -68,6 +70,34 @@ export class ContractsController {
   @RequireAnyPermission(...CONTRACT_VIEW_KEYS)
   directorySalaries(@CurrentUser() user: AuthenticatedUser, @Body() input: ContractColumnQuery) {
     return this.contracts.directorySalaries(user, input.ids);
+  }
+
+  @Post("directory/statistics")
+  @UseGuards(PermissionGuard)
+  @RequireAnyPermission(...CONTRACT_VIEW_KEYS)
+  queryStatistics(@CurrentUser() user: AuthenticatedUser, @Body() input: WidgetQuery) {
+    return this.contracts.directoryStatistics(user, input);
+  }
+
+  @Get("directory/insurance")
+  @UseGuards(PermissionGuard)
+  @RequireAnyPermission(...EMPLOYEE_MANAGE_KEYS)
+  insuranceRegister(@CurrentUser() user: AuthenticatedUser, @Query("q") query?: string) {
+    return this.contracts.insuranceRegister(user, query);
+  }
+
+  @Post("directory/insurance")
+  @UseGuards(PermissionGuard)
+  @RequireAnyPermission(...EMPLOYEE_MANAGE_KEYS)
+  addInsurance(@CurrentUser() user: AuthenticatedUser, @Body() input: InsuranceEntry) {
+    return this.contracts.changeInsurance(user, input);
+  }
+
+  @Delete("directory/insurance/:id")
+  @UseGuards(PermissionGuard)
+  @RequireAnyPermission(...EMPLOYEE_MANAGE_KEYS)
+  removeInsurance(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
+    return this.contracts.changeInsurance(user, id);
   }
 
   @Get("directory/statistics")

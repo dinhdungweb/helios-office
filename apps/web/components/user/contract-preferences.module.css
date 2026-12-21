@@ -389,7 +389,7 @@
 .waiting { color:#db5200; background:none; border:0; cursor:pointer; white-space:nowrap; }
 .pending { display:flex; justify-content:space-between; padding:14px; color:inherit; border-bottom:1px solid #e4e8ef; gap:16px; }
 .pending:hover {background:#fff4ec;}
-.tools .palette.palette {position:fixed; inset:0 0 0 auto; width:min(506px,100vw); max-height:100dvh; box-sizing:border-box; z-index:50; background:var(--color-surface-strong);}
+.tools .palette.palette {right:clamp(8px,calc(100vw - 602px),245px); width:min(506px,calc(100vw - 90px)); max-height:calc(100dvh - 143px); box-sizing:border-box; z-index:50; background:var(--color-surface-muted);}
 .palette>div button {white-space:nowrap; height:48px; padding:0; border-radius:0;}
 .palette>div button[aria-pressed="true"] {border-bottom:2px solid var(--color-primary);}
 .palette>div input{flex:1; width:0;}
@@ -401,3 +401,15 @@
 @media(min-width:951px){
  :global(main.personnel-contract-detail-page)>.board>div[style]{grid-column:span var(--ct-span,1);}
 }
+
+.block:has(>.gear){position:relative;cursor:grab}
+.gear{position:absolute;top:8px;right:10px;z-index:1;opacity:0;display:grid;place-items:center;cursor:pointer;background:var(--color-surface-muted);color:var(--color-text-secondary);padding:6px;border:0;border-radius:var(--radius-sm)}
+.block:hover>.gear,.gear:focus-visible,.gear[aria-expanded=true]{opacity:1}
+@media(hover:none){.gear{opacity:1}}
+.menuShade{position:fixed;inset:0;z-index:1401}
+.widgetMenu{position:fixed;padding:12px;width:min(240px,96vw);max-height:202px;overflow:auto;border-radius:var(--radius-md);box-shadow:0 4px 24px var(--color-overlay-muted);background:var(--color-surface-muted);box-sizing:border-box}
+.widgetMenu button{display:flex;align-items:center;gap:12px;width:100%;padding:0 10px;height:38px;background:transparent;border:0;color:var(--color-text-primary);font-size:var(--font-size-md);cursor:pointer}
+.widgetMenu button:hover{background:var(--color-surface-strong)}
+.widgetMenu button:disabled{color:var(--color-text-secondary)}
+.widgetMenu button:has(svg):last-child{border-top:1px solid var(--color-border-subtle);padding-top:8px;margin-top:10px;height:46px}
+.widgetMenu svg{color:var(--color-text-secondary)}

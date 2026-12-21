@@ -210,6 +210,18 @@ export async function getContractCells(ids:string[]) {
   return send<SalaryCells>("/contracts/directory/salaries","POST",{ids});
 }
 export type ContractMetrics = Record<string,number|Record<string,number>>;
-export async function getContractMetrics() {
-  return send<ContractMetrics>("/contracts/directory/statistics","GET");
+export async function getContractMetrics(widgets: (import("./contract-preferences").MetricQuery & {id:string})[]) {
+  return send<ContractMetrics>("/contracts/directory/statistics","POST",{widgets});
+}
+export type InsuranceData = {
+  employees: {id:string;code:string;fullName:string}[];
+  movements: {id:string;kind:string;effectiveDate:string;employee:{code:string;fullName:string}}[];
+};
+export async function getInsuranceData(q:string) {
+  return send<InsuranceData>("/contracts/directory/insurance?q="+encodeURIComponent(q),"GET");
+}
+export async function saveMovement(entry:string|{employeeId:string;kind:string;effectiveDate:string}) {
+  if(typeof entry!=="string") return send("/contracts/directory/insurance","POST",entry);
+  if(!ID.test(entry))return {ok:false as const,error:"Biến động không hợp lệ."};
+  return send("/contracts/directory/insurance/"+entry,"DELETE");
 }

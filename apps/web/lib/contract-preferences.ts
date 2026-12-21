@@ -121,7 +121,99 @@ export const shapes = [
 export function reshape(rows: string[][], n: number) {
   return Array.from({ length: n }, (_, i) => (i === n - 1 ? rows.slice(i).flat() : (rows[i] ?? [])));
 }
-type Appearance = { label: string; description: string; color: string; kind: "pie" | "bar" | "number" };
+export type Rule = { field: string; op: string; value: string };
+export type Scope = "staff" | "contract" | "insurance" | "decision";
+export type MetricQuery = {
+  source?: Scope;
+  mine?: boolean;
+  groups?: { rules: Rule[] }[];
+  mode?: "count" | "distinct" | "min" | "max" | "average" | "sum";
+  column?: "hours" | "rate" | "signer" | "employee" | "parent" | "files";
+  menu?: Rule[];
+};
+export type Appearance = MetricQuery & {
+  label: string;
+  description: string;
+  color: string;
+  kind: "pie" | "bar" | "number";
+  menuFields?: string[];
+  layout?: number;
+  align?: "left" | "center" | "right";
+  background?: string;
+  border?: boolean;
+  digits?: number;
+};
+export function presetSource(id: string): Scope {
+  return ["types", "signed", "expiring"].includes(id)
+    ? "contract"
+    : id === "decisions"
+      ? "decision"
+      : id.startsWith("insurance")
+        ? "insurance"
+        : "staff";
+}
+export function defaultRules(id: string): Rule[] {
+  const date = (field: string): Rule => ({ field, op: "month", value: "" });
+  const eq = (field: string, value: string): Rule => ({ field, value, op: "eq" });
+  switch (id) {
+    case "signed":
+      return [date("signed")];
+    case "left":
+      return [date("left"), eq("employeeStatus", "Đã nghỉ việc")];
+    case "joined":
+      return [date("joined")];
+    case "types":
+      return [eq("status", "Đang hiệu lực")];
+    case "expiring":
+      return [eq("status", "Đang hiệu lực"), { field: "end", op: "soon", value: "" }];
+    case "decisions":
+      return [date("decided")];
+    case "insuranceUp":
+    case "insuranceDown":
+      return [eq("direction", id === "insuranceUp" ? "Tăng" : "Giảm"), date("effective")];
+    case "total":
+      return [];
+    default:
+      return [eq("working", "Có")];
+  }
+}
+function readMetric(item: Appearance): Partial<Appearance> {
+  const out: Partial<Appearance> = {};
+  if (item.source && ["contract", "insurance", "staff", "decision"].includes(item.source)) out.source = item.source;
+  if (typeof item.mine === "boolean") out.mine = item.mine;
+  if (item.mode && ["count", "distinct", "min", "max", "average", "sum"].includes(item.mode)) out.mode = item.mode;
+  if (item.column && ["hours", "rate", "employee", "signer", "parent", "files"].includes(item.column)) out.column = item.column;
+  if (Array.isArray(item.menuFields))
+    out.menuFields = [...new Set(item.menuFields.filter((f) => typeof f === "string" && /^[a-zA-Z]{1,32}$/.test(f)))].slice(0, 12);
+  if (item.align && ["left", "center", "right"].includes(item.align)) out.align = item.align;
+  if (item.layout !== undefined && [0, 1, 2, 3].includes(item.layout)) out.layout = item.layout;
+  if (item.digits !== undefined && [0, 1, 2, 3].includes(item.digits)) out.digits = item.digits;
+  if (typeof item.border === "boolean") out.border = item.border;
+  if (typeof item.background === "string" && /^#[a-f0-9]{6}$/i.test(item.background)) out.background = item.background;
+  if (
+    Array.isArray(item.groups) &&
+    item.groups.length <= 8 &&
+    item.groups.every(
+      (g) =>
+        Array.isArray(g?.rules) &&
+        g.rules.length > 0 &&
+        g.rules.length <= 12 &&
+        g.rules.every(
+          (r: Rule) =>
+            typeof r?.field === "string" &&
+            /^[a-zA-Z]{1,32}$/.test(r.field) &&
+            typeof r.op === "string" &&
+            /^[a-zA-Z]{1,32}$/.test(r.op) &&
+            typeof r.value === "string" &&
+            r.value.length <= 240
+        )
+    )
+  ) {
+    out.groups = item.groups.map((g) => ({ rules: g.rules.map(({ field, op, value }) => ({ field, op, value })) }));
+  }
+  return out;
+}
+
 export function readBoard(raw: string | null): {
   rows: string[][];
   shape: (typeof shapes)[number];
@@ -147,7 +239,8 @@ export function readBoard(raw: string | null): {
               label: item.label.slice(0, 120),
               description: item.description.slice(0, 240),
               color: item.color,
-              kind: item.kind
+              kind: item.kind,
+              ...readMetric(item)
             };
         }
         return Object.keys(settings).length ? { rows, shape, settings } : { rows, shape };

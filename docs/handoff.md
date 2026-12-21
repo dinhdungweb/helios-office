@@ -1,3 +1,7 @@
+## 21/12/2026 · CT-01, CT-02, CT-16, CT-19 · Điều kiện widget và duyệt hai bước
+
+Chrome HELIOSOFFICIAL đã thử trên Trial, khôi phục quy trình 199 và cờ duyệt, xóa hợp đồng QA 7321. Luồng 248 bị khóa nút xóa, còn tạm dừng. Helios QA kiểm tra danh sách và chi tiết theo quyền, bộ lọc, phép tính, báo tăng giảm nội bộ, duyệt hai người. Migration chỉ thêm InsuranceMovement. Chưa có đăng ký 1-IVAN ở đơn vị thử. [Kết quả và giới hạn đối chiếu](test-reports/2026-12-21-ct15-contract-statistics.md).
+
 ## 21/12/2026 · AT-22, AT-27, LV-17 · Đơn vắng yêu cầu chốt sau nghỉ trưa
 
 Chrome HELIOSOFFICIAL, Trial 552, phân ca 1095 và đơn QA 341 đã duyệt. Không có lượt Ra giữa ca thì 3 giờ dù có thêm Vào 15h. Có Ra 12h30 thì 7 giờ. Bộ tính công đã tách phần giờ thiếu chốt khỏi thời lượng đơn. Đối chiếu lại 2.434 ngày có ca với giả định yêu cầu chốt, chỉ L34 và X127 thay đổi và khớp công đã chốt. Không suy ra cờ gốc từ file Excel. Không sửa UI, không tính lại bảng thật. Xem [biên bản và phạm vi](test-reports/2026-12-21-at22-required-checkout.md).

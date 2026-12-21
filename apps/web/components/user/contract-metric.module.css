@@ -3,7 +3,7 @@
 .settings {
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-sm);
-  background: var(--color-surface-strong);
+  background: var(--color-surface-muted);
   min-width: 0;
 }
 .sample {
@@ -26,8 +26,7 @@
   margin: 0 auto;
   background: conic-gradient(#297aff 35%, #ff5353 35% 63%, #15bb83 63% 87%, #f8af31 87%);
 }
-.card,
-.settings label {
+.card {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -64,44 +63,360 @@
 .chart b {
   text-align: right;
 }
-.settings {
-  position: fixed;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  width: min(426px, 100vw);
-  z-index: 50;
-  overflow: auto;
-  padding: 0 16px;
-  box-sizing: border-box;
-  box-shadow: 0 6px 24px var(--color-overlay-muted);
+.card {
+  container-type: inline-size;
 }
-.settings nav,
-.settings header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  height: 48px;
-  border-bottom: 1px solid var(--color-border-subtle);
-}
-.settings label {
-  padding: 12px 0;
-}
-.settings input,
-.settings textarea,
-.settings select {
-  font: inherit;
-  border: 1px solid var(--color-border-strong);
-  min-height: 36px;
-  padding: 6px;
-  border-radius: var(--radius-sm);
-}
-.settings dd {
-  margin: 8px 0 16px;
+.card small {
+  display: block;
+  font-size: var(--font-size-sm);
   color: var(--color-text-secondary);
 }
-.settings.settings > button {
+.count {
+  gap: 5cqw;
+  min-height: clamp(90px, 31cqw, 175px);
+}
+.count > span {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  width: min(24cqw, 136px);
+  height: min(24cqw, 136px);
+  flex: none;
+}
+.count svg {
+  width: 52%;
+  height: 52%;
+}
+.count > div {
+  display: flex;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.count strong {
+  display: block;
+  color: var(--color-text-primary);
+  font-weight: 500;
+  font-size: clamp(15px, 5cqw, 28px);
+}
+.count b {
+  font-size: clamp(28px, 11cqw, 60px);
+  line-height: 1.22;
+}
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1400;
+}
+.settings {
+  position: absolute;
+  top: 60px;
+  bottom: 0;
+  right: 0;
+  width: min(430px, 100vw);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 6px 24px var(--color-overlay-muted);
+  font-size: var(--font-size-md);
+  color: var(--color-text-primary);
+}
+.settings button,
+.settings input,
+.settings select {
+  font: inherit;
+  min-width: 0;
+  color: inherit;
+  background: transparent;
+  border: none;
+  box-sizing: border-box;
+}
+.settings button,
+.settings select,
+.settings summary {
+  cursor: pointer;
+}
+.settings :disabled {
+  opacity: 0.58;
+  cursor: default;
+}
+.settings header,
+.settings footer,
+.settings nav,
+.layouts,
+.rule > div,
+.add,
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.settings header,
+.settings footer {
+  padding: 0 16px;
+  min-height: 48px;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--color-border-subtle);
+  font-weight: 600;
+}
+.settings footer {
+  border-top: 1px solid var(--color-border-subtle);
+  padding-block: 8px;
+}
+.settings footer button,
+.register > button {
+  border-radius: var(--radius-sm);
   background: var(--color-primary);
-  color: white;
   padding: 0 14px;
+  color: white;
+  height: 36px;
+  flex: none;
+  margin-left: auto;
+}
+.settings nav {
+  margin: 12px 15px 0;
+  background: var(--color-surface-strong);
+  border-radius: var(--radius-sm);
+  height: 38px;
+  padding: 3px;
+  flex: none;
+  box-sizing: border-box;
+}
+.settings nav button,
+.layouts button {
+  flex: 1;
+  height: 100%;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  padding: 0 2px;
+  font-size: var(--font-size-sm);
+}
+.settings button[aria-pressed="true"] {
+  background: white;
+  color: var(--color-primary);
+  box-shadow: 0 1px 3px var(--color-overlay-muted);
+}
+.body {
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px 27px 28px;
+  min-height: 0;
+}
+.body label:not(.radio) {
+  display: block;
+  position: relative;
+  background: var(--color-surface-muted);
+  width: max-content;
+  max-width: 100%;
+  font-size: var(--font-size-sm);
+  line-height: 16px;
+  color: var(--color-text-secondary);
+  padding: 0 4px;
+  margin: -8px 0 60px 8px;
+}
+.body label:not(.radio) input,
+.body label:not(.radio) select {
+  position: absolute;
+  left: -8px;
+  top: 8px;
+  width: min(374px, calc(100vw - 56px));
+  color: var(--color-text-primary);
+  font-size: var(--font-size-md);
+  padding: 9px 10px 4px;
+  outline-offset: -1px;
+  z-index: -1;
+}
+.body label:not(.radio):after {
+  position: absolute;
+  content: "";
+  z-index: -1;
+  inset: 7px 0 auto;
+  background: white;
+  height: 3px;
+}
+.body {
+  isolation: isolate;
+}
+.body input:not([type="radio"], [type="checkbox"]),
+.body select:not(.add select, .rule > div select) {
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  height: 48px;
+}
+.body details {
+  margin-top: 72px;
+}
+.body summary {
+  margin-bottom: 32px;
+  color: var(--color-primary);
+  font-weight: 600;
+}
+.body details:last-child {
+  padding-bottom: 1px;
+}
+.conditions {
+  padding: 0 0 28px;
+}
+.group {
+  padding: 10px;
+  background: var(--color-surface-strong);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  margin-top: 10px;
+}
+.conditions b {
+  display: block;
+  margin-top: 10px;
+  color: var(--color-text-secondary);
+  font-weight: 400;
+}
+.add button,
+.add select {
+  background: color-mix(in srgb, var(--color-text-secondary) 9%, transparent);
+  font-size: 11px;
+  height: 24px;
+  padding: 0 7px;
+}
+.add select {
+  width: 80px;
+  appearance: none;
+}
+.rule {
+  margin-bottom: 20px;
+}
+.rule > div {
+  margin-bottom: 12px;
+  font-size: var(--font-size-sm);
+}
+.rule > div select {
+  flex: 1;
+  color: var(--color-text-secondary);
+}
+.rule > div button {
+  display: grid;
+  place-items: center;
+  padding: 2px;
+}
+.rule > input,
+.rule > select {
+  width: 100%;
+  padding: 0 10px;
+}
+.rule > input + input {
+  margin-top: 4px;
+}
+.register p {
+  margin: 12px 0 24px;
+}
+.row {
+  padding-block: 9px;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--color-border-subtle);
+  font-size: var(--font-size-sm);
+}
+.row button {
+  color: var(--color-primary);
+}
+.radio {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 25px;
+}
+.radio input {
+  accent-color: var(--color-primary);
+}
+.body strong {
+  display: block;
+  margin-bottom: 16px;
+}
+.layouts {
+  height: 58px;
+  background: var(--color-surface-strong);
+  margin: 10px 0 24px;
+}
+@media (max-width: 400px) {
+  .body {
+    padding-inline: 16px;
+  }
+  .settings nav {
+    margin-inline: 6px;
+    gap: 2px;
+  }
+  .settings nav button {
+    font-size: 11px;
+  }
+  .layouts {
+    gap: 2px;
+  }
+}
+
+.settings,
+.sample,
+.card,
+.body label:not(.radio) {
+  background: var(--color-surface-muted);
+}
+.body details {
+  margin-top: 70px;
+}
+.body summary {
+  margin-bottom: 26px;
+}
+.conditions {
+  padding-bottom: 25px;
+}
+.quick {
+  background: var(--color-surface-muted);
+  padding: 10px 16px;
+  color: var(--color-text-secondary);
+}
+.quick summary {
+  cursor: pointer;
+  font-size: var(--font-size-sm);
+}
+.quick form,
+.chips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: end;
+}
+.quick label {
+  display: grid;
+  gap: 4px;
+  font-size: var(--font-size-sm);
+  margin-top: 8px;
+}
+.quick input,
+.quick select,
+.quick button,
+.chips button {
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+  padding: 6px 9px;
+  font: inherit;
+  max-width: 100%;
+}
+.quick button,
+.chips button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.quick button[type="submit"] {
+  color: var(--color-primary);
+}
+.chips {
+  margin-top: -42px;
+  padding-bottom: 16px;
+}
+.chips button {
+  font-size: var(--font-size-sm);
+  background: var(--color-surface-strong);
 }

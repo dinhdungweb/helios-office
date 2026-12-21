@@ -3,8 +3,8 @@
 import { useState, useEffect, useRef, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { X, MagnifyingGlass, Columns, Plus } from "@/lib/icons";
-import { ContractMetric, MetricSettings, Preview } from "./contract-metric";
+import { X, MagnifyingGlass, Columns, Plus, GearSix, Copy, Trash } from "@/lib/icons";
+import { ContractMetric, MetricSettings, Preview, MetricQuickFilter } from "./contract-metric";
 import { metricKeys, metricKey } from "@/lib/contract-preferences";
 import { getContractMetrics, type ContractMetrics, deleteContractAction } from "@/lib/contract-actions";
 import {
@@ -427,6 +427,111 @@ export function LayoutEditor({ area, account, close }: { area: Exclude<Area, "wi
     </Sheet>
   );
 }
+function MetricMenu({
+  label,
+  col,
+  count,
+  edit,
+  move,
+  duplicate,
+  remove
+}: {
+  label: string;
+  col: number;
+  count: number;
+  edit: () => void;
+  move: (n: number) => void;
+  duplicate: () => void;
+  remove: () => void;
+}) {
+  const [pos, show] = useState<{ top: number; left: number } | null>(null);
+  const [moving, setMoving] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!pos) return;
+    const close = () => show(null);
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopImmediatePropagation();
+        close();
+        trigger.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", key, true);
+    window.addEventListener("resize", close);
+    window.addEventListener("scroll", close);
+    return () => {
+      window.removeEventListener("keydown", key, true);
+      window.removeEventListener("resize", close);
+      window.removeEventListener("scroll", close);
+    };
+  }, [pos]);
+  return (
+    <>
+      <button
+        ref={trigger}
+        type="button"
+        className={css.gear}
+        title="Cài đặt"
+        aria-label={"Cài đặt " + label}
+        aria-expanded={!!pos}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          setMoving(false);
+          show({ top: Math.max(4, Math.min(window.innerHeight - 212, r.bottom + 3)), left: Math.max(4, r.right - 240) });
+        }}
+      >
+        <GearSix size={17} />
+      </button>
+      {pos &&
+        createPortal(
+          <div
+            className={css.menuShade}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) show(null);
+            }}
+          >
+            <div className={css.widgetMenu} style={pos} onClick={() => show(null)}>
+              {moving ? (
+                Array.from({ length: count }, (_, i) => (
+                  <button type="button" key={i} disabled={col === i} onClick={() => move(i)}>
+                    Cột {i + 1}
+                  </button>
+                ))
+              ) : (
+                <>
+                  <button type="button" onClick={edit}>
+                    <GearSix size={16} />
+                    Cài đặt
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setMoving(true);
+                    }}
+                  >
+                    <Columns size={16} />
+                    Di chuyển
+                  </button>
+                  <button type="button" onClick={duplicate}>
+                    <Copy size={16} />
+                    Nhân bản
+                  </button>
+                  <button type="button" onClick={remove}>
+                    <Trash size={16} />
+                    Xoá
+                  </button>
+                </>
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
+    </>
+  );
+}
+
 export function ContractPanels({
   account,
   contractId,
@@ -447,24 +552,55 @@ export function ContractPanels({
   const [stats, setStats] = useState(false);
   const [placing, placeWidget] = useState("");
   const [configure, editMetric] = useState("");
-  const [metrics, setMetrics] = useState<ContractMetrics | null>();
-  const needsData = rows.flat().some((id) => metricKeys.includes(metricKey(id)));
-  useEffect(() => {
-    if (!needsData) return;
-    let live = true;
-    void getContractMetrics()
-      .then((r) => {
-        if (live) setMetrics(r.ok ? r.data : null);
+  const [quick, setQuick] = useState<Record<string, import("@/lib/contract-preferences").Rule[]>>({});
+  const [revision, refresh] = useState(0);
+  const [loaded, setMetrics] = useState<{ key: string; data: ContractMetrics | null }>();
+  const query = JSON.stringify(
+    rows
+      .flat()
+      .filter((id) => metricKeys.includes(metricKey(id)))
+      .map((id) => {
+        const { source, mine, groups, mode, column } = settings?.[id] ?? {};
+        const menu = quick[id]?.filter((r) => settings?.[id]?.menuFields?.includes(r.field));
+        return { id, source, mine, groups, mode, column, menu };
       })
-      .catch(() => {
-        if (live) setMetrics(null);
+  );
+  const requestKey = JSON.stringify([account, contractId, revision, query]);
+  const metrics = loaded?.key === requestKey ? loaded.data : undefined;
+  useEffect(() => {
+    if (query === "[]") return;
+    let live = true;
+    const items = JSON.parse(query);
+    async function load() {
+      const data: ContractMetrics = {};
+      for (let i = 0; i < items.length; i += 48) {
+        const res = await getContractMetrics(items.slice(i, i + 48));
+        if (!res.ok) return null;
+        if (!live) return null;
+        Object.assign(data, res.data);
+      }
+      return data;
+    }
+    void load()
+      .catch(() => null)
+      .then((data) => {
+        if (live) setMetrics({ key: requestKey, data });
       });
     return () => {
       live = false;
     };
-  }, [needsData, account, contractId]);
+  }, [query, requestKey]);
   const panel = (id: string) =>
-    metricKeys.includes(metricKey(id)) ? <ContractMetric id={metricKey(id)} config={settings?.[id]} data={metrics} /> : panels[id];
+    metricKeys.includes(metricKey(id)) ? (
+      <>
+        {!!settings?.[id]?.menuFields?.length && !draft && (
+          <MetricQuickFilter fields={settings[id].menuFields!} apply={(rules) => setQuick((v) => ({ ...v, [id]: rules }))} />
+        )}
+        <ContractMetric id={metricKey(id)} widget={id} config={settings?.[id]} data={metrics} />
+      </>
+    ) : (
+      panels[id]
+    );
   const title = (id: string) => settings?.[id]?.label || actionNames[metricKey(id)];
   function drop(i: number, j: number) {
     if (!placing) return;
@@ -483,7 +619,10 @@ export function ContractPanels({
   };
   useEffect(() => {
     const edit = (e: Event) => {
-      if ((e as CustomEvent).detail === contractId) set(readBoard(raw));
+      if ((e as CustomEvent).detail === contractId) {
+        setQuick({});
+        set(readBoard(raw));
+      }
     };
     window.addEventListener("contract-layout-edit", edit);
     return () => window.removeEventListener("contract-layout-edit", edit);
@@ -559,6 +698,12 @@ export function ContractPanels({
             <MetricSettings
               id={metricKey(configure)}
               config={settings?.[configure]}
+              canRegister={
+                loaded?.data?.[configure] !== undefined &&
+                (settings?.[configure]?.source === "insurance" ||
+                  (!settings?.[configure]?.source && configure.startsWith("insurance")))
+              }
+              refresh={() => refresh((n) => n + 1)}
               close={() => editMetric("")}
               save={(v) => {
                 set({ shape, rows, settings: { ...settings, [configure]: v } });
@@ -732,56 +877,53 @@ export function ContractPanels({
                     place(i, j);
                   }}
                 >
-                  <header>
-                    <Grip label={title(id)} move={(step) => change(moveItem(rows, id, i, j + step))} />
-                    {title(id)}
-                    {metricKeys.includes(metricKey(id)) && (
-                      <>
-                        <button type="button" title="Cài đặt" aria-label={"Cài đặt " + title(id)} onClick={() => editMetric(id)}>
-                          ⚙
-                        </button>
+                  {metricKeys.includes(metricKey(id)) ? (
+                    <MetricMenu
+                      label={title(id)}
+                      col={i}
+                      count={rows.length}
+                      edit={() => editMetric(id)}
+                      move={(n) => change(moveItem(rows, id, n, rows[n].length))}
+                      remove={() => change(rows.map((group) => group.filter((x) => x !== id)))}
+                      duplicate={() => {
+                        let key = metricKey(id);
+                        for (let n = 1; rows.flat().includes(key); n++) key = metricKey(id) + "#" + n;
+                        set({
+                          shape,
+                          rows: moveItem(rows, key, i, j + 1),
+                          settings: settings?.[id] ? { ...settings, [key]: settings[id] } : settings
+                        });
+                      }}
+                    />
+                  ) : (
+                    <header>
+                      <Grip label={title(id)} move={(step) => change(moveItem(rows, id, i, j + step))} />
+                      {title(id)}
+                      <select
+                        aria-label={"Chuyển " + actionNames[id]}
+                        value={i}
+                        onChange={(e) => {
+                          const n = Number(e.target.value);
+                          change(moveItem(rows, id, n, rows[n].length));
+                        }}
+                      >
+                        {rows.map((_, k) => (
+                          <option key={k} value={k}>
+                            Cột {k + 1}
+                          </option>
+                        ))}
+                      </select>
+                      {!["general", "discussion", "files"].includes(id) && (
                         <button
                           type="button"
-                          title="Nhân bản"
-                          aria-label={"Nhân bản " + title(id)}
-                          onClick={() => {
-                            let key = metricKey(id);
-                            for (let n = 1; rows.flat().includes(key); n++) key = metricKey(id) + "#" + n;
-                            set({
-                              shape,
-                              rows: moveItem(rows, key, i, j + 1),
-                              settings: settings?.[id] ? { ...settings, [key]: settings[id] } : settings
-                            });
-                          }}
+                          aria-label={"Ẩn " + title(id)}
+                          onClick={() => change(rows.map((group) => group.filter((x) => x !== id)))}
                         >
-                          ⧉
+                          <X size={15} />
                         </button>
-                      </>
-                    )}
-                    <select
-                      aria-label={"Chuyển " + actionNames[id]}
-                      value={i}
-                      onChange={(e) => {
-                        const n = Number(e.target.value);
-                        change(moveItem(rows, id, n, rows[n].length));
-                      }}
-                    >
-                      {rows.map((_, k) => (
-                        <option key={k} value={k}>
-                          Cột {k + 1}
-                        </option>
-                      ))}
-                    </select>
-                    {!["general", "discussion", "files"].includes(id) && (
-                      <button
-                        type="button"
-                        aria-label={(metricKeys.includes(metricKey(id)) ? "Xóa " : "Ẩn ") + title(id)}
-                        onClick={() => change(rows.map((group) => group.filter((x) => x !== id)))}
-                      >
-                        <X size={15} />
-                      </button>
-                    )}
-                  </header>
+                      )}
+                    </header>
+                  )}
                   <div inert>{panel(id) ?? <p>Không có dữ liệu</p>}</div>
                 </section>
               ) : (
@@ -815,7 +957,11 @@ export function PendingContracts({
               <strong>
                 {r.code || r.number} · {r.employee}
               </strong>
-              <span>{r.step}</span>
+              <span>
+                {r.approvalStatus || "Chờ duyệt"} · {r.step}
+              </span>
+              {r.approvers?.length ? <span>{r.approvers.join(", ")}</span> : null}
+              {!r.sourceId && <span>Chờ hiệu lực</span>}
             </a>
           ))}
         </Sheet>

@@ -70,7 +70,7 @@ export function contractValue(c: Row, i: number) {
       c.signingProfileStatus,
       c.signedCompletedAt,
       c.request?.step,
-      c.request ? "Chờ duyệt" : c.approved || c.savedDirectly ? "Đã duyệt" : null,
+      c.request ? (c.request.approvalStatus || "Chờ duyệt") : c.approved || c.savedDirectly ? "Đã duyệt" : null,
       c.signedDate,
       c.startDate,
       c.endDate,
