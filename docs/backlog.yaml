@@ -683,34 +683,34 @@ modules:
     items:
       - id: CT-01
         title: Danh sách hợp đồng
-        api: ["GET /contracts", "DELETE /contracts/:id"]
+        api: ["GET /contracts", "DELETE /contracts/:id", "GET /contracts/directory/options", "POST /contracts/directory/salaries"]
         ui: /apps/personnel-contract-contract
         status: partial
-        note: "21/12 Kiểm tra ba thẻ trên production và chỉnh chiều cao tiêu đề còn 44,5 px theo Trial. 36 cột, tìm và đổi thứ tự, menu ba nhóm, xem nhanh, xóa có kiểm tra quyền, phiên bản, ràng buộc và ghi nhật ký. Còn cột động theo công ty. 21/12 Sửa chồng nút đóng và đổi thẻ nhanh. Mặc định, Trượt qua và Chia đôi mở đúng hợp đồng từ hàng hoặc mã. 21/12 Ba bộ cột, tìm kiếm, chia màn hình, nhóm, sắp xếp, chuột phải và nhớ cột. Phase 4 task 5: lọc theo phạm vi dữ liệu (trước đó trả mọi hợp đồng), tab Tất cả / Hết hiệu lực như 1Office, bỏ nút Xoá chỉ xoá trên giao diện"
+        note: "21/12 Cột lương theo danh mục, tổng lương và phụ cấp, bước chờ duyệt theo yêu cầu thật. Đo hai cột trên hợp đồng thử Trial 7320. 21/12 Kiểm tra ba thẻ trên production và chỉnh chiều cao tiêu đề còn 44,5 px theo Trial. 36 cột, tìm và đổi thứ tự, menu ba nhóm, xem nhanh, xóa có kiểm tra quyền, phiên bản, ràng buộc và ghi nhật ký. Còn cột động theo công ty. 21/12 Sửa chồng nút đóng và đổi thẻ nhanh. Mặc định, Trượt qua và Chia đôi mở đúng hợp đồng từ hàng hoặc mã. 21/12 Ba bộ cột, tìm kiếm, chia màn hình, nhóm, sắp xếp, chuột phải và nhớ cột. Phase 4 task 5: lọc theo phạm vi dữ liệu (trước đó trả mọi hợp đồng), tab Tất cả / Hết hiệu lực như 1Office, bỏ nút Xoá chỉ xoá trên giao diện"
       - id: CT-02
         title: Chi tiết hợp đồng
-        api: ["GET /contracts/:id", "POST /contracts/:id/comments"]
+        api: ["GET /contracts/:id", "POST /contracts/:id/comments", "GET /contracts/directory/statistics"]
         ui: /apps/personnel-contract-contract/view
         status: partial
-        note: "21/12 Thử năm kiểu chia cột, tùy chỉnh tác vụ, lịch sử tạo sửa, chặn tài khoản thường. Chưa đồng bộ tùy chỉnh giữa thiết bị và chưa có widget thống kê. 21/12 Dùng chung chi tiết toàn trang và ngăn xem, gửi thảo luận bằng Enter. 21/12 Thảo luận, lịch sử và bảng lương theo khoản, ký số chưa kết nối. 20/12 Chi tiết kỳ lương hiển thị mã và bậc tại lúc lập hợp đồng theo quyền xem lương. Phase 4 task 5: GET /contracts/:id — thông tin chung, lương ghi trên hợp đồng + dòng hồ sơ lương của hợp đồng / phụ lục (chỉ người có quyền xem lương), phụ lục, bản scan, gia hạn từ / được thay bằng. Trạng thái đọc theo ngày: Chưa hiệu lực / Đang hiệu lực / Hết hiệu lực / Đã gia hạn / Đã thanh lý"
+        note: "21/12 Đã thêm sáu bố cục ghép và 14 lựa chọn thống kê, 12 có nguồn. Hai chỉ số biến động BHXH chưa kết nối. Kiểm tra đếm theo ngày ký và lưu nhãn. 21/12 Thử năm kiểu chia cột, tùy chỉnh tác vụ, lịch sử tạo sửa, chặn tài khoản thường. Chưa đồng bộ tùy chỉnh giữa thiết bị. 21/12 Dùng chung chi tiết toàn trang và ngăn xem, gửi thảo luận bằng Enter. 21/12 Thảo luận, lịch sử và bảng lương theo khoản, ký số chưa kết nối. 20/12 Chi tiết kỳ lương hiển thị mã và bậc tại lúc lập hợp đồng theo quyền xem lương. Phase 4 task 5: GET /contracts/:id — thông tin chung, lương ghi trên hợp đồng + dòng hồ sơ lương của hợp đồng / phụ lục (chỉ người có quyền xem lương), phụ lục, bản scan, gia hạn từ / được thay bằng. Trạng thái đọc theo ngày: Chưa hiệu lực / Đang hiệu lực / Hết hiệu lực / Đã gia hạn / Đã thanh lý"
       - id: CT-03
         title: Tạo hợp đồng
-        api: ["POST /contracts", "GET /contracts/employee/:employeeId/salary-grades"]
+        api: ["POST /contracts", "GET /contracts/employee/:employeeId/salary-grades", "GET /contracts/form/draft", "POST /contracts/form/draft", "DELETE /contracts/form/draft/:id"]
         ui: /apps/personnel-contract-contract/add
         status: partial
-        note: "21/12 Tự điền ngày Việt Nam và hạn theo loại khi chọn nhân sự. Thử lưu và mở lại, chặn truy cập trực tiếp không quyền. 21/12 Căn lại mã tự sinh, tìm người, ngày, ghi chú và số tiền theo Trial. 21/12 Thêm cấp bậc, giấy ủy quyền, tiền tệ và tỷ giá nhập tay. Chưa có 1AI. 20/12 Chặn trùng ngày và ngày sai, đối chiếu quyền lương theo hồ sơ khi có quyền hợp đồng. Chọn ngạch đúng vị trí của hồ sơ hưởng lương ngạch, tự điền tiền, giới hạn sửa theo cấu hình và lưu thông tin bậc cùng kỳ lương. Phase 4 task 5: tạo hợp đồng (mã HĐ-<năm>-NNNN tự sinh, sửa được), ngày kết thúc gợi ý theo thời hạn của loại, điều khoản lấy từ hồ sơ khi để trống, chặn chồng ngày với hợp đồng còn hiệu lực; lương nhập ở form sinh dòng hồ sơ lương nguồn contract (cần permission.salary.manage). Không có bản nháp như 1Office"
+        note: "21/12 Thêm bản nháp riêng có mã hóa sau khi chọn nhân sự, không lưu tệp. Đã thử mở lại, gửi và kiểm tra quyền. 21/12 Tự điền ngày Việt Nam và hạn theo loại khi chọn nhân sự. Thử lưu và mở lại, chặn truy cập trực tiếp không quyền. 21/12 Căn lại mã tự sinh, tìm người, ngày, ghi chú và số tiền theo Trial. 21/12 Thêm cấp bậc, giấy ủy quyền, tiền tệ và tỷ giá nhập tay. Chưa có 1AI. 20/12 Chặn trùng ngày và ngày sai, đối chiếu quyền lương theo hồ sơ khi có quyền hợp đồng. Chọn ngạch đúng vị trí của hồ sơ hưởng lương ngạch, tự điền tiền, giới hạn sửa theo cấu hình và lưu thông tin bậc cùng kỳ lương. Phase 4 task 5: tạo hợp đồng (mã HĐ-<năm>-NNNN tự sinh, sửa được), ngày kết thúc gợi ý theo thời hạn của loại, điều khoản lấy từ hồ sơ khi để trống, chặn chồng ngày với hợp đồng còn hiệu lực; lương nhập ở form sinh dòng hồ sơ lương nguồn contract (cần permission.salary.manage). Không có bản nháp như 1Office"
       - id: CT-04
         title: Sửa hợp đồng
         api: ["PATCH /contracts/:id"]
         status: partial
         ui: "/apps/personnel-contract-contract/add?edit=:id"
-        note: "21/12 Đã thử sửa 40 giờ và đọc lại giấy ủy quyền với tài khoản quản trị, từ chối tài khoản thường ở cả bốn URL. 21/12 Kiểm tra sửa mức lương, nạp lại và cảnh báo khi xóa dòng. 21/12 Sửa kỳ lương có kiểm tra phiên bản, quyền khi duyệt và giữ mức trước khi bỏ dòng. Chưa nghiệm thu UI duyệt nhiều vai trò. Phase 4 task 5: sửa hợp đồng chưa thanh lý / chưa bị thay, kiểm lại chồng ngày; kiểm soát quyền khi điều chỉnh kỳ lương và giữ phiên bản trước"
+        note: "21/12 Đã lưu nháp sửa và tải lại, kiểm tra phiên bản nguồn và trình thay đổi hai cấp. 21/12 Đã thử sửa 40 giờ và đọc lại giấy ủy quyền với tài khoản quản trị, từ chối tài khoản thường ở cả bốn URL. 21/12 Kiểm tra sửa mức lương, nạp lại và cảnh báo khi xóa dòng. 21/12 Sửa kỳ lương có kiểm tra phiên bản, quyền khi duyệt và giữ mức trước khi bỏ dòng. Chưa nghiệm thu UI duyệt nhiều vai trò. Phase 4 task 5: sửa hợp đồng chưa thanh lý / chưa bị thay, kiểm lại chồng ngày; kiểm soát quyền khi điều chỉnh kỳ lương và giữ phiên bản trước"
       - id: CT-05
         title: Gia hạn hợp đồng
         api: ["POST /contracts/:id/renew"]
         status: done
         ui: "/apps/personnel-contract-contract/add?renewFrom=:id"
-        note: "20/12 Chặn hai kỳ lương cùng ngày trong hợp đồng mới. Gia hạn dùng chung danh sách ngạch còn hoạt động và kiểm tra quyền theo nhân sự khi ghi kỳ lương mới. Phase 4 task 5: nút Tạo mới trên hợp đồng (như 1Office): hợp đồng mới renewedFromId, hợp đồng cũ superseded và kết thúc ngày trước ngày bắt đầu mới"
+        note: "21/12 Nháp gia hạn theo hợp đồng gốc. QA đã duyệt hai cấp và kiểm tra liên kết thay thế. 20/12 Chặn hai kỳ lương cùng ngày trong hợp đồng mới. Gia hạn dùng chung danh sách ngạch còn hoạt động và kiểm tra quyền theo nhân sự khi ghi kỳ lương mới. Phase 4 task 5: nút Tạo mới trên hợp đồng (như 1Office): hợp đồng mới renewedFromId, hợp đồng cũ superseded và kết thúc ngày trước ngày bắt đầu mới"
       - id: CT-06
         title: Chấm dứt hợp đồng
         api: ["POST /contracts/:id/terminate"]
@@ -773,7 +773,7 @@ modules:
         api: ["GET /contract-settings", "GET /contract-settings/options", "GET /contract-settings/preview", "GET /contract-settings/history", "PUT /contract-settings"]
         ui: ["/admin/settings/contract-general"]
         status: done
-        note: "Cấu trúc mã và bộ đếm, khóa nhập mã, duyệt tạo/sửa/gia hạn, quyền xem lương theo hợp đồng, loại lương hết hiệu lực khi tính công và lương. Xem Chi tiết lịch sử theo Thay đổi và Toàn bộ cài đặt với giá trị cũ và mới. Chặn mẫu khóa không khả thi, xử lý khoảng trắng và hủy bản nháp trước duyệt. Không tự bật chính sách trên dữ liệu cũ. Đã đối chiếu hai lần bật và tắt quyền sửa mã với sáu trường lịch sử trên Trial."
+        note: "21/12 Kiểm tra bật tắt đối tượng hợp đồng, hai cấp tạo, sửa, từ chối và gia hạn trên QA. Trial không trình thật vì quy trình dùng chung. Cấu trúc mã và bộ đếm, khóa nhập mã, duyệt tạo/sửa/gia hạn, quyền xem lương theo hợp đồng, loại lương hết hiệu lực khi tính công và lương. Xem Chi tiết lịch sử theo Thay đổi và Toàn bộ cài đặt với giá trị cũ và mới. Chặn mẫu khóa không khả thi, xử lý khoảng trắng và hủy bản nháp trước duyệt. Không tự bật chính sách trên dữ liệu cũ. Đã đối chiếu hai lần bật và tắt quyền sửa mã với sáu trường lịch sử trên Trial."
       - id: CT-17
         title: Loại phụ cấp trong cài đặt hợp đồng lao động
         api: ["GET /contract-catalogs/:kind", "POST /contract-catalogs/:kind", "PATCH /contract-catalogs/:kind/:id", "DELETE /contract-catalogs/:kind/:id", "POST /contract-catalogs/:kind/delete", "POST /contract-catalogs/:kind/export", "POST /contract-catalogs/:kind/import", "GET /contract-catalogs/:kind/import-history", "GET /contract-catalogs/:kind/import-history/:id"]

@@ -1,3 +1,8 @@
+import { decisionPayloadOf } from "../personnel-decisions/personnel-decision.handler";
+import { EMPLOYEE_DIRECTORY_KEYS } from "../employees/employee-permissions";
+import { SALARY_VIEW_PERMISSIONS } from "../salary-profiles/salary-profiles.service";
+import { countGroups, editorField, validateEditorContent, salaryCells, snapshotCells } from "./contract-directory";
+import type { ContractEditorInput } from "./contracts.dto";
 import type { Request as WorkflowRequest } from "@prisma/client";
 import { ApprovalEngineService } from "../approvals/engine/approval-engine.service";
 import { contractNumber } from "./contract-number";
@@ -119,6 +124,242 @@ export class ContractsService {
   }
 
   // --- contracts ------------------------------------------------------------------------------------
+
+  private async editorAccess(user: AuthenticatedUser, slot: string, employeeId: string, salary: boolean) {
+    const employee = await this.prisma.employee.findUnique({ where: { id: employeeId }, select: { id: true, departmentId: true } });
+    if (!employee || !(await this.canManage(user, employee)) || (salary && !(await this.canSetEmployeeSalary(user, employee)))) {
+      throw new ForbiddenException("Không còn quyền mở bản nháp này.");
+    }
+    if (slot === "create") return undefined;
+    const source = await this.prisma.contract.findFirst({
+      where: { id: slot.split(":")[1], employeeId, status: "active" },
+      select: { updatedAt: true }
+    });
+    if (!source) throw new ConflictException("Hợp đồng gốc không còn hiệu lực.");
+    return source.updatedAt.toISOString();
+  }
+
+  async editorDraft(user: AuthenticatedUser, slot: string) {
+    const accountId = user.account!.id;
+    const entry = await this.prisma.contractFormDraft.findUnique({ where: { accountId_slot: { accountId, slot } } });
+    if (!entry) return { draft: null };
+    const info = { id: entry.id, version: entry.updatedAt };
+    try {
+      const version = await this.editorAccess(user, slot, entry.employeeId, entry.salary);
+      const data = JSON.parse(this.pii.decrypt(entry.dataCipher, editorField));
+      if (data.sourceVersion !== version) return { draft: info, stale: true };
+      await this.writeAudit(user, "contract.draft.read", "ContractFormDraft", entry.id, null, null);
+      return { draft: info, content: data.content as string };
+    } catch (e) {
+      if (e instanceof ForbiddenException || e instanceof ConflictException) return { draft: info, stale: true };
+      throw e;
+    }
+  }
+
+  async saveEditorDraft(user: AuthenticatedUser, input: ContractEditorInput) {
+    const accountId = user.account!.id;
+    const { slot, employeeId, content } = input;
+    const salary = validateEditorContent(content, employeeId);
+    const sourceVersion = await this.editorAccess(user, slot, employeeId, salary);
+    const conflict = new ConflictException("Bản nháp hoặc hợp đồng đã thay đổi. Hãy tải lại trang.");
+    if (sourceVersion !== input.sourceVersion) throw conflict;
+    const dataCipher = this.pii.encrypt(JSON.stringify({ content, sourceVersion }), editorField);
+    const data = { accountId, slot, employeeId, salary, dataCipher };
+    try {
+      const saved = input.version
+        ? await this.prisma.contractFormDraft.update({
+            where: { accountId_slot: { accountId, slot }, updatedAt: new Date(input.version) },
+            data
+          })
+        : await this.prisma.contractFormDraft.create({ data });
+      await this.writeAudit(user, "contract.draft.save", "ContractFormDraft", saved.id, null, null);
+      return { id: saved.id, version: saved.updatedAt };
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && ["P2002", "P2025"].includes(e.code)) throw conflict;
+      throw e;
+    }
+  }
+
+  async discardEditorDraft(user: AuthenticatedUser, id: string, updatedAt: string) {
+    const { count } = await this.prisma.contractFormDraft.deleteMany({
+      where: { id, accountId: user.account!.id, updatedAt: new Date(updatedAt) }
+    });
+    if (!count) throw new ConflictException("Bản nháp đã thay đổi hoặc đã bị xóa.");
+    await this.writeAudit(user, "contract.draft.delete", "ContractFormDraft", id, null, null);
+    return { id };
+  }
+
+  private async directoryScope(user: AuthenticatedUser, keys: readonly string[]) {
+    const account = user.account!;
+    if (account.adminRole !== "system_admin" && !(await this.dataScope.grantsFor(account.id, keys)).length) return null;
+    return this.dataScope.employeeWhere(await this.dataScope.resolve(user, keys));
+  }
+
+  async directoryOptions(user: AuthenticatedUser) {
+    const actor = user.account?.employeeId;
+    const view = await this.directoryScope(user, CONTRACT_VIEW_KEYS);
+    if (!view) return { components: [], pending: [], salary: false };
+    const salary = !!(await this.salaryWhere(user, view));
+    const components = salary
+      ? await this.prisma.salaryComponent.findMany({
+          where: { status: "active" },
+          orderBy: [{ kind: "desc" }, { catalogNumber: "asc" }],
+          select: { id: true, name: true }
+        })
+      : [];
+    const requests = actor
+      ? await this.prisma.request.findMany({
+          where: {
+            type: "labor_contract",
+            status: "pending",
+            OR: [
+              { requesterId: actor },
+              { steps: { some: { status: "active", assignees: { some: { employeeId: actor, status: "pending" } } } } }
+            ]
+          },
+          orderBy: { submittedAt: "desc" },
+          select: { id: true, code: true, payload: true, steps: { where: { status: "active" }, select: { name: true } } }
+        })
+      : [];
+    const pending = requests.map((row) => {
+      const payload = row.payload as Prisma.JsonObject;
+      return {
+        id: row.id,
+        number: row.code,
+        code: String(payload.code ?? ""),
+        employee: String(payload.employeeName ?? ""),
+        sourceId: typeof payload.sourceId === "string" ? payload.sourceId : null,
+        step: row.steps.map((s) => s.name).join(", ") || "Chờ duyệt"
+      };
+    });
+    return { components, pending, salary };
+  }
+
+  private async salaryWhere(user: AuthenticatedUser, view: Prisma.EmployeeWhereInput) {
+    const actor = user.account?.employeeId;
+    const permission = await this.directoryScope(user, SALARY_VIEW_PERMISSIONS);
+    if (permission && !Object.keys(permission).length) return { employee: view };
+    const OR: Prisma.ContractWhereInput[] = permission ? [{ employee: permission }] : [];
+    if (actor) {
+      OR.push({ employeeId: actor });
+      if ((await readContractSettings(this.prisma)).allowSalaryView) OR.push({ createdById: actor });
+    }
+    return OR.length ? { employee: view, OR } : null;
+  }
+
+  async directorySalaries(user: AuthenticatedUser, ids: string[]) {
+    const view = await this.directoryScope(user, CONTRACT_VIEW_KEYS);
+    const where = view && (await this.salaryWhere(user, view));
+    if (!where || !ids.length) return {};
+    const rows = await this.prisma.contract.findMany({ where: { ...where, id: { in: ids } }, include: contractInclude });
+    if (!rows.length) return {};
+    const profiles = await this.prisma.salaryProfile.findMany({
+      where: {
+        OR: [
+          { sourceType: "contract", sourceId: { in: rows.map((r) => r.id) } },
+          {
+            sourceType: "appendix",
+            id: { in: rows.flatMap((r) => r.appendices.flatMap((a) => (a.salaryProfileId ? [a.salaryProfileId] : []))) }
+          }
+        ]
+      },
+      include: { lines: { include: { component: { select: { kind: true, code: true } } } } },
+      orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }]
+    });
+    const now = today();
+    const result = Object.fromEntries(
+      rows.map((row) => {
+        const candidates = profiles.filter(
+          (p) =>
+            (!p.effectiveTo || p.effectiveTo >= p.effectiveFrom) &&
+            p.employeeId === row.employeeId &&
+            (p.sourceType === "contract"
+              ? p.sourceId === row.id
+              : row.appendices.some((a) => a.id === p.sourceId && a.salaryProfileId === p.id))
+        );
+        const profile = candidates.find((p) => iso(p.effectiveFrom)! <= now) ?? candidates.at(-1);
+        const values = profile
+          ? salaryCells(
+              profile.lines.map((line) => ({
+                id: line.componentId,
+                kind: line.component.kind,
+                code: line.component.code,
+                amount: this.pii.decryptAmount(line.amount, SALARY_PII.lineAmount)
+              })),
+              profile.insuranceSalary ? this.pii.decryptAmount(profile.insuranceSalary, SALARY_PII.insuranceSalary) : null
+            )
+          : snapshotCells(this.contractSalary(row));
+        return [row.id, values];
+      })
+    );
+    await this.writeAudit(user, "contract.salary.columns", "Contract", rows[0].id, null, { ids: rows.map((r) => r.id) });
+    return result;
+  }
+
+  async directoryStatistics(user: AuthenticatedUser) {
+    const view = await this.directoryScope(user, CONTRACT_VIEW_KEYS);
+    if (!view) throw new ForbiddenException();
+    const hr = await this.directoryScope(user, EMPLOYEE_DIRECTORY_KEYS);
+    const now = today(),
+      month = now.slice(0, 7);
+    const contracts = await this.prisma.contract.findMany({
+      where: { employee: view },
+      orderBy: { startDate: "desc" },
+      select: {
+        employeeId: true,
+        startDate: true,
+        endDate: true,
+        status: true,
+        terminatedAt: true,
+        signedDate: true,
+        type: true,
+        contractType: { select: { name: true } }
+      }
+    });
+    const active = contracts.filter((row) => displayStatus(datesOf(row), now) === "active");
+    const results: Record<string, number | Record<string, number>> = {
+      signed: contracts.filter((c) => iso(c.signedDate)?.startsWith(month)).length,
+      expiring: new Set(active.filter((c) => c.endDate && iso(c.endDate)! <= addDays(now, 45)).map((c) => c.employeeId)).size,
+      types: countGroups(active.map((c) => c.contractType?.name || c.type))
+    };
+    if (!hr) return results;
+    const staff = await this.prisma.employee.findMany({
+      where: { AND: [view, hr] },
+      select: {
+        id: true,
+        status: true,
+        startDate: true,
+        endDate: true,
+        profileData: true,
+        department: { select: { name: true } },
+        position: { select: { name: true } }
+      }
+    });
+    const ids = new Set(staff.map((e) => e.id));
+    const working = staff.filter((e) => e.status !== "resigned" && iso(e.startDate)! <= now && (!e.endDate || iso(e.endDate)! >= now));
+    const decisions = await this.prisma.request.findMany({
+      where: { type: "personnel_decision", status: "approved", payload: { path: ["decidedDate"], string_starts_with: month } },
+      select: { payload: true }
+    });
+    const profiles = working.map((e) => e.profileData as Prisma.JsonObject | null);
+    return {
+      ...results,
+      decisions: countGroups(
+        decisions
+          .map(decisionPayloadOf)
+          .filter((d) => d.items.some((i) => ids.has(i.employeeId)))
+          .map((d) => d.kindLabel)
+      ),
+      total: staff.length,
+      working: working.length,
+      joined: staff.filter((e) => iso(e.startDate)?.startsWith(month)).length,
+      left: staff.filter((e) => iso(e.endDate)?.startsWith(month) && e.status === "resigned").length,
+      departments: countGroups(working.map((e) => e.department.name)),
+      positions: countGroups(working.map((e) => e.position?.name)),
+      gender: countGroups(profiles.map((p) => (p?.gender === "male" ? "Nam" : p?.gender === "female" ? "Nữ" : p?.gender))),
+      education: countGroups(profiles.map((p) => p?.highestEducation))
+    };
+  }
 
   async list(user: AuthenticatedUser, query: ContractListQueryDto) {
     const scope = await this.dataScope.resolve(user, CONTRACT_VIEW_KEYS);
@@ -353,7 +594,7 @@ export class ContractsService {
       const request = await tx.request.create({ data: {
         code: "HD-" + today().slice(0, 4) + "-" + String(seq.value).padStart(6, "0"), type: "labor_contract",
         title: "Hợp đồng lao động · " + employee.fullName, requesterId, fromDate: day(start), toDate: end ? day(end) : null,
-        payload: { operation: change.operation, employeeName: employee.fullName, employeeCode: employee.code,
+        payload: { operation: change.operation, sourceId: before?.id ?? null, employeeName: employee.fullName, employeeCode: employee.code,
           contractType: type?.name ?? before?.type ?? "", code, startDate: start, endDate: end ?? null }
       } });
       const draft: ContractDraft = { change, actorId: actor.id, version: before?.updatedAt.toISOString() };

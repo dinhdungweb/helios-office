@@ -52,9 +52,11 @@ export function columnWidth(tab: Tab, index: number): number {
     ];
     if (width) return width;
   }
+  if (index >= columns.length) return index === columns.length + 2 ? 151.03125 : 125.96875;
   return columns[index][1];
 }
 export function contractValue(c: Row, i: number) {
+  if (i >= columns.length) return c.money?.[i - columns.length]?.toLocaleString("en-US") ?? "--";
   return (
     [
       c.creatorName,
@@ -67,8 +69,8 @@ export function contractValue(c: Row, i: number) {
       c.digitalStatus,
       c.signingProfileStatus,
       c.signedCompletedAt,
-      null,
-      c.approved || c.savedDirectly ? "Đã duyệt" : null,
+      c.request?.step,
+      c.request ? "Chờ duyệt" : c.approved || c.savedDirectly ? "Đã duyệt" : null,
       c.signedDate,
       c.startDate,
       c.endDate,
@@ -98,4 +100,16 @@ export function contractValue(c: Row, i: number) {
 }
 export function normalizeContract(value: string) {
   return value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/đ/g, "d").trim();
+}
+
+export function contractMoneyColumns(options: { salary: boolean; components: { id: string; name: string }[] }) {
+  if (!options.salary) return [];
+  return [
+    { key: "position", name: "Lương vị trí" },
+    { key: "allowanceItems", name: "Phụ cấp" },
+    { key: "total", name: "Tổng lương và phụ cấp" },
+    { key: "allowance", name: "Lương phụ cấp" },
+    { key: "insurance", name: "Lương đóng BHXH" },
+    ...options.components.map((c) => ({ key: "component:" + c.id, name: c.name }))
+  ];
 }

@@ -37,7 +37,18 @@ import {
 import type { PersonnelContractDirectoryData, PersonnelContractRecord } from "@/lib/personnel-contract-directory-api";
 import { CONTRACT_STATUS_LABEL, CONTRACT_STATUS_TONE, isEnded } from "@/lib/contracts";
 
-import { layouts, columns, columnWidth, contractValue, normalizeContract, type Tab } from "@/lib/contract-layout";
+import type { ContractOptions } from "@/lib/personnel-contract-directory-api";
+import { getContractCells, type SalaryCells } from "@/lib/contract-actions";
+import { PendingContracts } from "./contract-preferences";
+import {
+  layouts,
+  columns as baseColumns,
+  contractMoneyColumns,
+  columnWidth,
+  contractValue,
+  normalizeContract,
+  type Tab
+} from "@/lib/contract-layout";
 import css from "./contracts.module.css";
 
 const pageSize = 50;
@@ -113,6 +124,7 @@ function readColumns(key: string) {
 }
 
 export function PersonnelContractDirectoryBoard({
+  options,
   accountKey,
   initialTab,
   view: serverView,
@@ -124,6 +136,7 @@ export function PersonnelContractDirectoryBoard({
   importType,
   query = ""
 }: {
+  options: ContractOptions;
   accountKey: string;
   initialTab: Tab;
   view: View;
@@ -139,6 +152,11 @@ export function PersonnelContractDirectoryBoard({
   const [tab, setTab] = useState<Tab>(initialTab);
   const [order, setOrder] = useState({ index: 14, direction: 1 });
   const [group, setGroup] = useState<number | null>(null);
+  const money = useMemo(() => contractMoneyColumns(options), [options]);
+  const columns = useMemo(
+    () => [...baseColumns, ...money.map((m, i) => [m.name, columnWidth("all", baseColumns.length + i)] as const)],
+    [money]
+  );
   const columnKey = "contracts.columns.v2." + accountKey;
   const { groups: rowGroups } = useLayout(accountKey, "row");
   const [choosing, setChoosing] = useState(false);
@@ -154,6 +172,17 @@ export function PersonnelContractDirectoryBoard({
     if (sessionColumns) return sessionColumns;
     try {
       const saved = JSON.parse(savedText ?? "null");
+      if (saved && money.length) {
+        for (const k of Object.keys(layouts)) {
+          saved[k] = saved[k]
+            .map((id: number | string) => {
+              if (typeof id === "number") return id;
+              const index = money.findIndex((c) => c.key === id);
+              return index < 0 ? -1 : index + baseColumns.length;
+            })
+            .filter((id: number) => id >= 0);
+        }
+      }
       if (
         saved &&
         Object.keys(layouts).every(
@@ -169,7 +198,7 @@ export function PersonnelContractDirectoryBoard({
       /* Ignore a corrupted preference. */
     }
     return layouts;
-  }, [sessionColumns, savedText]);
+  }, [sessionColumns, savedText, columns, money]);
   const [menu, setMenu] = useState<{ row: PersonnelContractRecord; x: number; y: number } | null>(null);
   const [tabsOpen, setTabsOpen] = useState(false);
   const [property, setProperty] = useState<{ index: number; value: string } | null>(null);
@@ -197,21 +226,54 @@ export function PersonnelContractDirectoryBoard({
     viewTrigger.current?.focus();
   };
   const active = shown[tab];
+  const wantsSalary = [...active, order.index, group ?? 0, property?.index ?? 0].some((i) => i >= baseColumns.length);
+  const [amounts, updateAmounts] = useState<{ source: typeof data.contracts; cells: SalaryCells; error?: string }>();
+  useEffect(() => {
+    if (!wantsSalary) return;
+    let cancelled = false;
+    const load = async () => {
+      const cells: SalaryCells = {};
+      for (let i = 0; i < data.contracts.length; i += 250) {
+        const result = await getContractCells(data.contracts.slice(i, i + 250).map((c) => c.id));
+        if (cancelled) return;
+        if (!result.ok) {
+          updateAmounts({ source: data.contracts, cells: {}, error: result.error });
+          return;
+        }
+        Object.assign(cells, result.data);
+      }
+      if (!cancelled) updateAmounts({ source: data.contracts, cells });
+    };
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [data.contracts, wantsSalary]);
+  const displayRows = useMemo(() => {
+    if (!wantsSalary && !options.pending.length) return data.contracts;
+    const pending = new Map(options.pending.filter((p) => p.sourceId).map((p) => [p.sourceId, p]));
+    return data.contracts.map((c) => ({
+      ...c,
+      request: pending.get(c.id),
+      money: wantsSalary && amounts?.source === data.contracts ? money.map((m) => amounts.cells[c.id]?.[m.key]) : undefined
+    }));
+  }, [data.contracts, money, amounts, wantsSalary, options.pending]);
   const searched = useMemo(
     () =>
-      data.contracts.filter(
+      displayRows.filter(
         (row) =>
           !query ||
           normalizeContract([row.employeeCode, row.employeeName, row.code, row.departmentName, row.contractName].join(" ")).includes(
             normalizeContract(query)
           )
       ),
-    [data.contracts, query]
+    [displayRows, query]
   );
   const endedCount = searched.filter((row) => isEnded(row.status)).length;
   const contracts = useMemo(() => {
     const collator = new Intl.Collator("vi", { numeric: true });
     const compare = (a: PersonnelContractRecord, b: PersonnelContractRecord, i: number) => {
+      if (i >= baseColumns.length) return (a.money?.[i - baseColumns.length] ?? -1) - (b.money?.[i - baseColumns.length] ?? -1);
       const left = contractValue(a, i),
         right = contractValue(b, i);
       return left === right ? 0 : left === "--" ? -1 : right === "--" ? 1 : collator.compare(left, right);
@@ -238,7 +300,12 @@ export function PersonnelContractDirectoryBoard({
     const next = { ...shown, [tab]: ids };
     if (!next[tab].length) return;
     try {
-      localStorage.setItem(columnKey, JSON.stringify(next));
+      localStorage.setItem(
+        columnKey,
+        JSON.stringify(
+          Object.fromEntries(Object.entries(next).map(([k, list]) => [k, list.map((id) => money[id - baseColumns.length]?.key ?? id)]))
+        )
+      );
       window.dispatchEvent(new Event("contracts:columns"));
     } catch {
       setShown(next);
@@ -523,6 +590,9 @@ export function PersonnelContractDirectoryBoard({
         aria-label="Công cụ danh sách hợp đồng"
       >
         <div className="admin-user-toolbar-left">
+          {!!options.pending.length && <PendingContracts requests={options.pending} />}
+          {wantsSalary && amounts?.source === data.contracts && amounts.error && <span role="alert">{amounts.error}</span>}
+          {wantsSalary && amounts?.source !== data.contracts && <span role="status">Đang tải lương…</span>}
           <div className="admin-user-filter-wrap" ref={filterRef}>
             <button
               className={isFilterOpen ? "admin-user-filter-trigger is-active" : "admin-user-filter-trigger"}
@@ -835,9 +905,16 @@ export function PersonnelContractDirectoryBoard({
                       return (
                         <td
                           key={i}
-                          title={i === 11 && contract.savedDirectly ? "Hợp đồng được lưu trực tiếp, không qua quy trình duyệt" : text}
+                          style={i >= baseColumns.length ? { textAlign: "right", fontVariantNumeric: "tabular-nums" } : undefined}
+                          title={
+                            i === 11 && !contract.request && contract.savedDirectly
+                              ? "Hợp đồng được lưu trực tiếp, không qua quy trình duyệt"
+                              : text
+                          }
                         >
-                          {i === 0 && value !== "--" ? (
+                          {i === 10 && contract.request ? (
+                            <a href={"/user/requests/detail?id=" + encodeURIComponent(contract.request.id)}>{text}</a>
+                          ) : i === 0 && value !== "--" ? (
                             <span className="personnel-contract-avatar">{creatorInitials(contract)}</span>
                           ) : i === 1 ? (
                             <a
@@ -948,7 +1025,13 @@ export function PersonnelContractDirectoryBoard({
         />
       ) : null}
       {choosing && (
-        <ColumnDrawer active={active} save={toggleColumn} reset={() => toggleColumn(layouts[tab])} close={() => setChoosing(false)} />
+        <ColumnDrawer
+          columns={columns}
+          active={active}
+          save={toggleColumn}
+          reset={() => toggleColumn(layouts[tab])}
+          close={() => setChoosing(false)}
+        />
       )}
       {customizing && <LayoutEditor area="row" account={accountKey} close={() => setCustomizing(false)} />}
       {deleting && (

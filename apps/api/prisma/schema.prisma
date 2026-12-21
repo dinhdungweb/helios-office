@@ -80,6 +80,7 @@ enum JobCatalogStatus {
 }
 
 model UserAccount {
+  contractFormDrafts ContractFormDraft[]
   payrollCalculationRuns PayrollCalculationRun[]
   id                        String                   @id @default(uuid())
   keycloakUserId            String                   @unique
@@ -336,6 +337,7 @@ model OvertimeOpening {
 }
 
 model Employee {
+  contractFormDrafts ContractFormDraft[]
   overtimeOpenings OvertimeOpening[]
   id                        String                       @id @default(uuid())
   code                      String                       @unique
@@ -3132,4 +3134,19 @@ model ContractComment {
   body String
   createdAt DateTime @default(now())
   @@index([contractId, createdAt])
+}
+
+// Private editor state. Approval drafts are separate and immutable after submission.
+model ContractFormDraft {
+  account        UserAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  employee       Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  id             String   @id @default(uuid())
+  accountId      String
+  employeeId     String
+  slot           String
+  dataCipher     String
+  salary         Boolean
+  updatedAt      DateTime @updatedAt
+
+  @@unique([accountId, slot])
 }

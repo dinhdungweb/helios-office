@@ -5,7 +5,7 @@ import { FilesService } from "../../common/files/files.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
-import { DeleteContractDto, ContractCommentDto, ContractListQueryDto, CreateContractAppendixDto, CreateContractDto, RenewContractDto, TerminateContractDto, UpdateContractDto } from "./contracts.dto";
+import { ContractEditorInput, ContractEditorQuery, ContractColumnQuery, DeleteContractDto, ContractCommentDto, ContractListQueryDto, CreateContractAppendixDto, CreateContractDto, RenewContractDto, TerminateContractDto, UpdateContractDto } from "./contracts.dto";
 import { PermissionGuard } from "../auth/permission.guard";
 import { RequireAnyPermission } from "../auth/permissions.decorator";
 import { ContractExpiryService, ExpiringContractsQueryDto } from "./contract-expiry.service";
@@ -33,6 +33,48 @@ export class ContractsController {
   @ApiOkResponse({ description: "Contracts within the caller's data scope; status read from the dates." })
   list(@CurrentUser() user: AuthenticatedUser, @Query() query: ContractListQueryDto) {
     return this.contracts.list(user, query);
+  }
+
+  @Get("form/draft")
+  @UseGuards(PermissionGuard)
+  @RequireAnyPermission(...CONTRACT_MANAGE_KEYS)
+  editorDraft(@CurrentUser() user: AuthenticatedUser, @Query() query: ContractEditorQuery) {
+    return this.contracts.editorDraft(user, query.slot);
+  }
+
+  @Post("form/draft")
+  @UseGuards(PermissionGuard)
+  @RequireAnyPermission(...CONTRACT_MANAGE_KEYS)
+  saveEditorDraft(@CurrentUser() user: AuthenticatedUser, @Body() input: ContractEditorInput) {
+    return this.contracts.saveEditorDraft(user, input);
+  }
+
+  @Delete("form/draft/:id")
+  @UseGuards(PermissionGuard)
+  @RequireAnyPermission(...CONTRACT_MANAGE_KEYS)
+  discardEditorDraft(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() input: DeleteContractDto) {
+    return this.contracts.discardEditorDraft(user, id, input.updatedAt);
+  }
+
+  @Get("directory/options")
+  @UseGuards(PermissionGuard)
+  @RequireAnyPermission(...CONTRACT_VIEW_KEYS)
+  directoryOptions(@CurrentUser() user: AuthenticatedUser) {
+    return this.contracts.directoryOptions(user);
+  }
+
+  @Post("directory/salaries")
+  @UseGuards(PermissionGuard)
+  @RequireAnyPermission(...CONTRACT_VIEW_KEYS)
+  directorySalaries(@CurrentUser() user: AuthenticatedUser, @Body() input: ContractColumnQuery) {
+    return this.contracts.directorySalaries(user, input.ids);
+  }
+
+  @Get("directory/statistics")
+  @UseGuards(PermissionGuard)
+  @RequireAnyPermission(...CONTRACT_VIEW_KEYS)
+  directoryStatistics(@CurrentUser() user: AuthenticatedUser) {
+    return this.contracts.directoryStatistics(user);
   }
 
   @Get("me")

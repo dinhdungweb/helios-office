@@ -125,3 +125,16 @@ export class DeleteContractDto {
   @IsISO8601({ strict: true })
   updatedAt!: string;
 }
+
+export class ContractEditorQuery {
+  @IsString() @Matches(/^(create|(edit|renew):[\w-]{1,100})$/) slot!: string;
+}
+export class ContractEditorInput extends ContractEditorQuery {
+  @IsString() @MinLength(1) @MaxLength(100) employeeId!: string;
+  @IsOptional() @IsISO8601() sourceVersion?: string;
+  @IsOptional() @IsISO8601() version?: string;
+  @IsString() @MaxLength(60000) content!: string;
+}
+export class ContractColumnQuery {
+  @IsArray() @ArrayMaxSize(250) @IsString({each:true}) @MaxLength(100,{each:true}) ids!: string[];
+}

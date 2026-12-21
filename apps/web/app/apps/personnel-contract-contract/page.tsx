@@ -9,7 +9,7 @@ import { isContractActive, isContractExpiring } from "@/lib/dashboard-filters";
 import { ContractWorkspace } from "@/components/user/contract-workspace";
 import { PersonnelContractDirectoryBoard } from "@/components/user/personnel-contract-directory-board";
 import { UserFrame } from "@/components/user/user-frame";
-import { getContractTransferTypes, getPersonnelContractDirectoryData } from "@/lib/personnel-contract-directory-api";
+import { getContractDirectoryOptions, getContractTransferTypes, getPersonnelContractDirectoryData } from "@/lib/personnel-contract-directory-api";
 
 export default async function PersonnelContractDirectoryPage({
   searchParams
@@ -29,7 +29,7 @@ export default async function PersonnelContractDirectoryPage({
       : filter === "active"
         ? { label: "Hợp đồng còn hiệu lực", matches: isContractActive }
         : null;
-  const [data, { importType, canExport }] = await Promise.all([getPersonnelContractDirectoryData(), getContractTransferTypes()]);
+  const [data, { importType, canExport }, options] = await Promise.all([getPersonnelContractDirectoryData(), getContractTransferTypes(), getContractDirectoryOptions()]);
 
   const view = params?.view === "split" || params?.view === "slide" ? params.view : "default";
   const tab = params?.tab === "ended" || params?.tab === "type" ? params.tab : "all";
@@ -70,7 +70,8 @@ export default async function PersonnelContractDirectoryPage({
         </section>
       ) : null}
       <PersonnelContractDirectoryBoard
-        key={query + (selection?.label ?? "all")}
+        options={options}
+        key={query + (selection?.label ?? "all") + JSON.stringify(options.components.map(c=>c.id))}
         query={query}
         data={{ ...data, contracts }}
         accountKey={session!.account!.id}

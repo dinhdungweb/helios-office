@@ -5,6 +5,10 @@ import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { FormDatePicker, FormSelect } from "@/components/ui/form-controls";
 import {
+  loadContractDraft,
+  saveContractDraft,
+  discardContractDraft,
+  type EditorReply,
   createContractAction,
   getContractGradesAction,
   previewContractCodeAction,
@@ -427,6 +431,90 @@ export function PersonnelContractCreateBoard({
     setFiles((current) => [...current, ...batch]);
   };
 
+  const slot = mode === "create" ? mode : mode + ":" + contract?.id;
+  const [editor, setEditor] = useState<EditorReply>();
+  const [resume, setResume] = useState(false);
+  const [notice, setNotice] = useState("");
+  useEffect(() => {
+    let active = true;
+    void loadContractDraft(slot).then((response) => {
+      if (!active) return;
+      if (response.ok) setEditor(response.data);
+      else setNotice("Không tải được bản nháp.");
+    });
+    return () => {
+      active = false;
+    };
+  }, [slot]);
+
+  const storeDraft = () => {
+    if (!form.employeeId) return setMissing(["Nhân sự chưa nhập"]);
+    if (files.length) return setError("Bản nháp không lưu tệp. Hãy bỏ tệp đính kèm trước khi lưu nháp.");
+    if (editor?.draft && !resume) return setError("Hãy mở hoặc xóa bản nháp trước khi lưu bản mới.");
+    if (
+      salaryAllowed &&
+      !result?.ok &&
+      salaryGroups.some((g) => g.insuranceSalary || g.note || g.lines.some((l) => l.componentId || l.amount))
+    ) {
+      return setError("Không lưu được phần lương. Hãy kiểm tra quyền quản lý lương.");
+    }
+    const content = JSON.stringify({ form, salaryGroups: salaryAllowed && result?.ok ? salaryGroups : undefined });
+    setError(null);
+    startSaving(async () => {
+      const saved = await saveContractDraft({
+        slot,
+        employeeId: form.employeeId,
+        sourceVersion: mode === "create" ? undefined : contract?.updatedAt,
+        version: editor?.draft?.version,
+        content
+      });
+      if (!saved.ok) return setError(saved.error);
+      setEditor({ draft: saved.data, content });
+      setResume(true);
+      setNotice("Đã lưu bản nháp");
+    });
+  };
+  const openDraft = () => {
+    if (files.length) return setError("Hãy bỏ tệp đính kèm trước khi mở bản nháp.");
+    startSaving(async () => {
+      const response = await loadContractDraft(slot);
+      if (!response.ok) return setError(response.error);
+      const item = response.data;
+      setEditor(item);
+      if (!item.content) return setError("Bản nháp không còn khả dụng.");
+      const state = JSON.parse(item.content) as { form: FormState; salaryGroups?: SalaryGroupDraft[] };
+      if (state.salaryGroups && !salaryAllowed) return setError("Không còn quyền quản lý lương.");
+      setForm(state.form);
+      // Restored rows must not reuse the editor's runtime keys (1000 upwards).
+      let nextKey = -100000;
+      setSalaryGroups(
+        state.salaryGroups?.map(
+          (g) =>
+            original.find((o) => JSON.stringify(o.draft) === JSON.stringify(g))?.draft ?? {
+              ...g,
+              key: original.some((o) => o.draft.key === g.key) ? g.key : nextKey--,
+              lines: g.lines.map((line) => ({ ...line, key: nextKey-- }))
+            }
+        ) ?? (original.length ? original.map((o) => o.draft) : [emptySalaryGroup(1, 2, state.form.startDate)])
+      );
+      setTermsKey((k) => k + 1);
+      setError(null);
+      setResume(true);
+      setNotice("Đang sửa bản nháp");
+    });
+  };
+  const discard = () => {
+    const stamp = editor?.draft;
+    if (!stamp || !window.confirm("Xóa bản nháp hợp đồng này?")) return;
+    startSaving(async () => {
+      const removed = await discardContractDraft(stamp);
+      if (!removed.ok) return setError(removed.error);
+      setEditor({ draft: null });
+      setResume(false);
+      setError(null);
+      setNotice("Đã xóa bản nháp");
+    });
+  };
   const submit = () => {
     setError(null);
     const invalid = [
@@ -477,6 +565,10 @@ export function PersonnelContractCreateBoard({
             ? await renewContractAction(contract.id, input)
             : await createContractAction(input);
       if (!result.ok) return setError(result.error);
+      if (resume && editor?.draft) {
+        const removed = await discardContractDraft(editor.draft);
+        if (!removed.ok) window.alert("Đã gửi hợp đồng nhưng chưa xóa được bản nháp. Kiểm tra trước khi gửi lại.");
+      }
       if (result.requestId) {
         router.push(("/user/requests/detail?id=" + encodeURIComponent(result.requestId)) as Route);
         return;
@@ -513,6 +605,22 @@ export function PersonnelContractCreateBoard({
           submit();
         }}
       >
+        {editor?.draft && !resume && (
+          <div className={css.resumeDraft}>
+            <span>
+              {editor.stale ? "Hợp đồng hoặc quyền truy cập đã thay đổi" : "Bản nháp"} ·{" "}
+              {new Date(editor.draft.version).toLocaleString("vi-VN")}
+            </span>
+            {!editor.stale && (
+              <button type="button" disabled={saving} onClick={openDraft}>
+                Mở bản nháp
+              </button>
+            )}
+            <button type="button" disabled={saving} onClick={discard}>
+              Xóa bản nháp
+            </button>
+          </div>
+        )}
         <Section title="Thông tin chung">
           <div className="personnel-create-grid personnel-create-grid--labor-contract">
             {mode === "create" ? (
@@ -797,6 +905,20 @@ export function PersonnelContractCreateBoard({
           >
             HỦY BỎ
           </a>
+          <button
+            type="button"
+            className="secondary-button"
+            disabled={!editor || saving || loadingGrades || (!!editor.draft && !resume)}
+            onClick={storeDraft}
+          >
+            LƯU NHÁP
+          </button>
+          {resume && (
+            <button type="button" disabled={saving} className="secondary-button" onClick={discard}>
+              Xóa bản nháp
+            </button>
+          )}
+          {notice && <span role="status">{notice}</span>}
         </footer>
       </form>
     </main>

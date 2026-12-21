@@ -1,0 +1,107 @@
+.sample,
+.card,
+.settings {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-strong);
+  min-width: 0;
+}
+.sample {
+  display: flex;
+  height: 88px;
+  width: 100%;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.sample i:not(.pie) {
+  width: 10px;
+}
+.pie {
+  display: block;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  margin: 0 auto;
+  background: conic-gradient(#297aff 35%, #ff5353 35% 63%, #15bb83 63% 87%, #f8af31 87%);
+}
+.card,
+.settings label {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  font-size: var(--font-size-md);
+  color: var(--color-text-primary);
+}
+.count {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 32px;
+  font-weight: 600;
+}
+.chart {
+  max-height: 260px;
+  overflow: auto;
+}
+.chart > div {
+  display: grid;
+  grid-template-columns: 40% minmax(0, 1fr) 46px;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+.chart span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chart i {
+  height: 10px;
+}
+.chart b {
+  text-align: right;
+}
+.settings {
+  position: fixed;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: min(426px, 100vw);
+  z-index: 50;
+  overflow: auto;
+  padding: 0 16px;
+  box-sizing: border-box;
+  box-shadow: 0 6px 24px var(--color-overlay-muted);
+}
+.settings nav,
+.settings header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 48px;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+.settings label {
+  padding: 12px 0;
+}
+.settings input,
+.settings textarea,
+.settings select {
+  font: inherit;
+  border: 1px solid var(--color-border-strong);
+  min-height: 36px;
+  padding: 6px;
+  border-radius: var(--radius-sm);
+}
+.settings dd {
+  margin: 8px 0 16px;
+  color: var(--color-text-secondary);
+}
+.settings.settings > button {
+  background: var(--color-primary);
+  color: white;
+  padding: 0 14px;
+}

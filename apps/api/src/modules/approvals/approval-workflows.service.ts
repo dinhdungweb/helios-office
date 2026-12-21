@@ -3,6 +3,7 @@ import { Prisma, type ApprovalWorkflowDefinition } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import type { CreateApprovalWorkflowDto, UpdateApprovalWorkflowDto } from "./approval-workflows.dto";
+import { lockContractSettings } from "../contracts/contract-settings";
 import { parseFlow, sanitizeFlow, validateFlow } from "./engine/flow";
 import { isRequestWorkflowType, REQUEST_WORKFLOW_OBJECT } from "./engine/request-types";
 
@@ -86,6 +87,9 @@ export class ApprovalWorkflowsService {
 
     const workflow = await this.prisma
       .$transaction(async (tx) => {
+        if (dto.objectType === "labor_contract" && !(await lockContractSettings(tx)).requireApproval) {
+          throw new ConflictException("Hãy bật áp dụng quy trình duyệt hợp đồng trong cài đặt chung.");
+        }
         const created = await tx.approvalWorkflowDefinition.create({
           data: {
             code: dto.code?.trim() || null,
@@ -161,6 +165,10 @@ export class ApprovalWorkflowsService {
 
     return this.prisma
       .$transaction(async (tx) => {
+        if (objectType === "labor_contract" && (!sameObject || (nextStatus === "active" && before.status !== "active"))
+          && !(await lockContractSettings(tx)).requireApproval) {
+          throw new ConflictException("Hãy bật áp dụng quy trình duyệt hợp đồng trong cài đặt chung.");
+        }
         const updated = await tx.approvalWorkflowDefinition.update({
           where: { id },
           data: versioned ? { ...data, currentVersion: { increment: 1 } } : data,

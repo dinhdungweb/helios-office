@@ -192,3 +192,24 @@ export async function deleteContractAction(id: string, updatedAt: string): Promi
   refresh(id);
   return {ok:true};
 }
+
+export type EditorStamp = { id: string; version: string };
+export type EditorReply = { draft: EditorStamp | null; content?: string; stale?: boolean };
+export async function loadContractDraft(slot: string) {
+  return send<EditorReply>("/contracts/form/draft?slot=" + encodeURIComponent(slot), "GET");
+}
+export async function saveContractDraft(input: {slot:string;employeeId:string;sourceVersion?:string;version?:string;content:string}) {
+  return send<EditorStamp>("/contracts/form/draft", "POST", input);
+}
+export async function discardContractDraft(stamp: EditorStamp) {
+  if (!ID.test(stamp.id)) return {ok:false as const,error:"Bản nháp không hợp lệ."};
+  return send("/contracts/form/draft/"+stamp.id,"DELETE",{updatedAt:stamp.version});
+}
+export type SalaryCells = Record<string,Record<string,number>>;
+export async function getContractCells(ids:string[]) {
+  return send<SalaryCells>("/contracts/directory/salaries","POST",{ids});
+}
+export type ContractMetrics = Record<string,number|Record<string,number>>;
+export async function getContractMetrics() {
+  return send<ContractMetrics>("/contracts/directory/statistics","GET");
+}

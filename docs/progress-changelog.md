@@ -1,3 +1,7 @@
+## 21/12/2026 · CT-01 đến CT-05, CT-16 · Cột lương, thống kê, nháp và duyệt
+
+Chrome HELIOSOFFICIAL đã đối chiếu Trial với QA. Đã dọn hợp đồng 7320, xác minh không còn lương thử và khôi phục cờ duyệt. QA chạy hai cấp tạo, sửa, từ chối, gia hạn và kiểm tra lương 1.234.567 đồng. Migration thêm bảng ContractFormDraft. Không bật duyệt production. Còn thiếu nguồn biến động BHXH, bộ lọc thống kê tùy ý và thử duyệt thật trên Trial trong phạm vi riêng. [Biên bản, số đo và các khác biệt](test-reports/2026-12-21-ct14-four-gaps.md).
+
 ## 21/12/2026 · AT-22, AT-27, LV-17 · Đơn vắng khi hết giờ nghỉ giữa ca
 
 Chrome HELIOSOFFICIAL, bảng thử 552, phân ca 1094, đơn 340. Trước duyệt 1 công mỗi ngày. Sau duyệt giữ buổi sáng ở cả 13:59, 14:00 và 14:01. Báo cáo và file tính công giữ 0,875 / 0,875 / 0,8771. Điều chỉnh mốc vắng thực tính và giờ vắng trên nguồn công thức, giữ số phút đăng ký và các điều chỉnh HR. Chỉ dùng tài khoản QA trên Trial. Không đổi UI, không tính lại dữ liệu công ty. Hai ô tháng 11 vẫn khác, cần lấy tiến trình tính công và cờ yêu cầu chốt tại hệ thống gốc. [Kết quả và phạm vi](test-reports/2026-12-21-at22-27-break.md).

@@ -7,6 +7,8 @@ import type { ContractDetail, ContractStatus, ContractSummary, ContractType } fr
 export type PersonnelContractStatus = ContractStatus;
 
 export type PersonnelContractRecord = {
+  money?: (number|undefined)[];
+  request?: ContractOptions["pending"][number];
   id: string;
   code: string;
   updatedAt?: string;
@@ -142,4 +144,13 @@ export async function getContractTypesResult(): Promise<{ ok: true; data: Contra
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : "Cannot reach contract type API" };
   }
+}
+
+export type ContractOptions = {
+  salary: boolean;
+  components: { id: string; name: string }[];
+  pending: { id: string; number: string; code: string; employee: string; step: string; sourceId: string|null }[];
+};
+export async function getContractDirectoryOptions():Promise<ContractOptions> {
+  return requestJson<ContractOptions>("/contracts/directory/options").catch(()=>({salary:false,components:[],pending:[]}));
 }

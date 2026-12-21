@@ -1936,6 +1936,7 @@ export function ApprovalWorkflowCreateBoard({
   positions = [],
   titles = [],
   initial = null,
+  allowContract = false,
   newPayroll = false,
   requestScope = false
 }: {
@@ -1945,6 +1946,7 @@ export function ApprovalWorkflowCreateBoard({
   titles?: JobTitleRecord[];
   // Editing an existing workflow (AP-04).
   initial?: ApprovalWorkflowDetail | null;
+  allowContract?: boolean;
   newPayroll?: boolean;
   requestScope?: boolean;
 }) {
@@ -1958,7 +1960,9 @@ export function ApprovalWorkflowCreateBoard({
   const [requestTypes, setRequestTypes] = useState(initial?.requestTypes ?? []);
   const [supremeApprovers, setSupremeApprovers] = useState(initial?.supremeApprovers ?? []);
   const legacyRequest = REQUEST_WORKFLOW_TYPES.find(({ type }) => type === initial?.objectType);
-  const availableGroups = requestScope ? [{ options: [groupedRequestOption] }] : workflowTargetGroups;
+  const availableGroups = requestScope ? [{ options: [groupedRequestOption] }] : workflowTargetGroups.map(group => ({
+    ...group, options: group.options.filter(option => option.value !== "labor_contract" || allowContract || initial?.objectType === "labor_contract")
+  }));
   const objectGroups = legacyRequest ? [...availableGroups, { options: [{ value: legacyRequest.type, label: legacyRequest.label }] }] : availableGroups;
   const listHref = newPayroll || initial?.objectType === "payroll_cycle"
     ? "/apps/payroll/settings?section=workflows"

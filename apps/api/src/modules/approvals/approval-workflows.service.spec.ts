@@ -147,3 +147,17 @@ describe("ApprovalWorkflowsService", () => {
     expect(detail.validationErrors.length).toBeGreaterThan(0);
   });
 });
+
+describe("CT-16 contract workflow policy", () => {
+  it("blocks creation, retargeting and activation when approval is off", async () => {
+    const { service, tx } = setup();
+    Object.assign(tx, { $queryRaw: jest.fn() });
+    await expect(service.create(dto({objectType:"labor_contract"}))).rejects.toThrow(ConflictException);
+    await expect(service.update("wf-1", {objectType:"labor_contract"})).rejects.toThrow(ConflictException);
+    const off = setup(stored({objectType:"labor_contract",status:"inactive"}));
+    Object.assign(off.tx, { $queryRaw: jest.fn() });
+    await expect(off.service.update("wf-1", {status:"active"})).rejects.toThrow(ConflictException);
+    expect(tx.approvalWorkflowVersion.create).not.toHaveBeenCalled();
+    expect(off.tx.approvalWorkflowDefinition.update).not.toHaveBeenCalled();
+  });
+});

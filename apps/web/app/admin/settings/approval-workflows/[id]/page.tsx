@@ -1,3 +1,4 @@
+import { getContractPolicy } from "@/lib/contract-form-options";
 import { ApprovalWorkflowCreateBoard } from "@/components/admin/approval-workflow-create-board";
 import { PersonnelSettingsWorkspaceShell } from "@/components/admin/personnel-settings-workspace-shell";
 import { StateBlock } from "@/components/ui/primitives";
@@ -15,12 +16,12 @@ export default async function EditApprovalWorkflowPage({ params, searchParams }:
   searchParams: Promise<{ scope?: string }>;
 }) {
   const { id } = await params;
-  const [loaded, employeeData, orgChartData, positionTitleData, query] = await Promise.all([
+  const [loaded, employeeData, orgChartData, positionTitleData, query, policy] = await Promise.all([
     getApprovalWorkflow(id),
     getEmployeeDirectoryData(),
     getOrgChartData(),
     getPositionTitleData(),
-    searchParams
+    searchParams, getContractPolicy()
   ]);
 
   const requestScope = query.scope === "requests" && ("error" in loaded || isRequestWorkflowObject(loaded.workflow.objectType));
@@ -37,7 +38,7 @@ export default async function EditApprovalWorkflowPage({ params, searchParams }:
           <span className="approval-workflow-version-warning">Sơ đồ chưa hợp lệ nên chưa kích hoạt được: {loaded.workflow.validationErrors.join(" ")}</span>
         ) : null}
       </section>
-      <ApprovalWorkflowCreateBoard
+      <ApprovalWorkflowCreateBoard allowContract={policy.requireApproval}
         departments={orgChartData.departments}
         employees={employeeData.employees}
         initial={loaded.workflow}

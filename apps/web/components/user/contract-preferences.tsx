@@ -4,7 +4,9 @@ import { useState, useEffect, useRef, useSyncExternalStore, useTransition, type 
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { X, MagnifyingGlass, Columns, Plus } from "@/lib/icons";
-import { deleteContractAction } from "@/lib/contract-actions";
+import { ContractMetric, MetricSettings, Preview } from "./contract-metric";
+import { metricKeys, metricKey } from "@/lib/contract-preferences";
+import { getContractMetrics, type ContractMetrics, deleteContractAction } from "@/lib/contract-actions";
 import {
   shapes,
   readBoard,
@@ -16,7 +18,7 @@ import {
   parseLayout,
   type Area
 } from "@/lib/contract-preferences";
-import { columns, normalizeContract } from "@/lib/contract-layout";
+import { normalizeContract } from "@/lib/contract-layout";
 import css from "./contract-preferences.module.css";
 
 function subscribe(fn: () => void) {
@@ -179,11 +181,13 @@ function Grip({ label, move }: { label: string; move: (step: number) => void }) 
   );
 }
 export function ColumnDrawer({
+  columns,
   active,
   save,
   reset,
   close
 }: {
+  columns: readonly (readonly [string, number])[];
   active: number[];
   save: (ids: number[]) => void;
   reset: () => void;
@@ -439,10 +443,40 @@ export function ContractPanels({
   const [search, find] = useState("");
   const [error, report] = useState(false);
   const drag = useRef("");
-  const { rows, shape } = draft ?? current;
-  const change = (next: string[][]) => set({ shape, rows: next });
+  const { rows, shape, settings } = draft ?? current;
+  const [stats, setStats] = useState(false);
+  const [placing, placeWidget] = useState("");
+  const [configure, editMetric] = useState("");
+  const [metrics, setMetrics] = useState<ContractMetrics | null>();
+  const needsData = rows.flat().some((id) => metricKeys.includes(metricKey(id)));
+  useEffect(() => {
+    if (!needsData) return;
+    let live = true;
+    void getContractMetrics()
+      .then((r) => {
+        if (live) setMetrics(r.ok ? r.data : null);
+      })
+      .catch(() => {
+        if (live) setMetrics(null);
+      });
+    return () => {
+      live = false;
+    };
+  }, [needsData, account, contractId]);
+  const panel = (id: string) =>
+    metricKeys.includes(metricKey(id)) ? <ContractMetric id={metricKey(id)} config={settings?.[id]} data={metrics} /> : panels[id];
+  const title = (id: string) => settings?.[id]?.label || actionNames[metricKey(id)];
+  function drop(i: number, j: number) {
+    if (!placing) return;
+    change(moveItem(rows, placing, i, j));
+    placeWidget("");
+  }
+
+  const change = (next: string[][]) => set({ shape, settings, rows: next });
   const cancel = () => {
     set(null);
+    placeWidget("");
+    editMetric("");
     show(null);
     report(false);
     find("");
@@ -458,20 +492,23 @@ export function ContractPanels({
     if (!draft) return;
     const key = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        if (popup) show(null);
+        if (configure) editMetric("");
+        else if (placing) placeWidget("");
+        else if (popup) show(null);
         else cancel();
       }
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [draft, popup]);
+  }, [draft, popup, placing, configure]);
   const place = (i: number, j: number) => {
     if (drag.current) {
       change(moveItem(rows, drag.current, i, j));
       drag.current = "";
     }
   };
-  const grid = shape.ratios.map((n) => "minmax(0," + n + "fr)").join(" ");
+  const top = "top" in shape ? shape.top : 0;
+  const grid = top ? "repeat(12,minmax(0,1fr))" : shape.ratios.map((n) => "minmax(0," + n + "fr)").join(" ");
   return (
     <>
       {draft && (
@@ -510,13 +547,25 @@ export function ContractPanels({
             type="button"
             className={css.apply}
             onClick={() => {
-              if (save({ shape: shape.name, rows })) cancel();
+              if (save({ shape: shape.name, rows, settings })) cancel();
               else report(true);
             }}
           >
             Cập nhật
           </button>
           {error && <span role="alert">Không lưu được bố cục.</span>}
+          {placing && <span role="status">Ấn Esc để huỷ</span>}
+          {configure && (
+            <MetricSettings
+              id={metricKey(configure)}
+              config={settings?.[configure]}
+              close={() => editMetric("")}
+              save={(v) => {
+                set({ shape, rows, settings: { ...settings, [configure]: v } });
+                editMetric("");
+              }}
+            />
+          )}
           {popup === "shape" && (
             <section className={css.shapes} aria-label="Chia cột">
               {shapes.map((option) => (
@@ -525,13 +574,35 @@ export function ContractPanels({
                   type="button"
                   aria-pressed={option.name === shape.name}
                   onClick={() => {
-                    set({ shape: option, rows: reshape(rows, option.ratios.length) });
+                    const n = "top" in option ? option.top : 0;
+                    const stats = rows.flat().filter((id) => metricKeys.includes(metricKey(id)));
+                    const body = rows.map((r) => r.filter((id) => !stats.includes(id))).filter((r) => r.length);
+                    const next = reshape(body, option.ratios.length - n);
+                    if (!n) next[0].unshift(...stats);
+                    set({
+                      shape: option,
+                      settings,
+                      rows: [...Array.from({ length: n }, (_, k) => stats.filter((_, idx) => idx % n === k)), ...next]
+                    });
                     show(null);
                   }}
                 >
-                  <span>
+                  <span style={"top" in option ? { display: "grid", gridTemplateColumns: "repeat(12,1fr)" } : undefined}>
                     {option.ratios.map((ratio, k) => (
-                      <i key={k} style={{ flex: ratio }} />
+                      <i
+                        key={k}
+                        style={
+                          "top" in option
+                            ? {
+                                gridColumn:
+                                  "span " +
+                                  (k < option.top
+                                    ? 12 / option.top
+                                    : (12 * ratio) / option.ratios.slice(option.top).reduce((a, b) => a + b, 0))
+                              }
+                            : { flex: ratio }
+                        }
+                      />
                     ))}
                   </span>
                   {option.name}
@@ -548,33 +619,64 @@ export function ContractPanels({
                 </button>
               </header>
               <div>
-                <strong>Widget hệ thống</strong>
+                <button type="button" aria-pressed={!stats} onClick={() => setStats(false)}>
+                  Widget hệ thống
+                </button>
+                <button type="button" aria-pressed={stats} onClick={() => setStats(true)}>
+                  Widget thống kê
+                </button>
                 <input aria-label="Tìm kiếm widget" placeholder="Tìm kiếm" value={search} onChange={(e) => find(e.target.value)} />
               </div>
-              {widgetKeys
-                .filter((id) => normalizeContract(actionNames[id]).includes(normalizeContract(search)))
-                .map((id) => {
-                  const added = rows.flat().includes(id);
-                  return (
-                    <article key={id}>
-                      <div>
-                        {actionNames[id]}
-                        <small>1, 2, 3 cột</small>
-                      </div>
-                      <button
-                        type="button"
-                        aria-label={(added ? "Đã thêm " : "Thêm ") + actionNames[id]}
-                        disabled={added}
-                        onClick={() => {
-                          change(moveItem(rows, id, 0, rows[0].length));
-                          show(null);
-                        }}
-                      >
-                        {added ? "ĐÃ THÊM" : "THÊM"}
-                      </button>
-                    </article>
-                  );
-                })}
+              {stats ? (
+                <>
+                  <h4>NHÂN SỰ</h4>
+                  <section className={css.catalog}>
+                    {metricKeys
+                      .filter((id) => normalizeContract(actionNames[id]).includes(normalizeContract(search)))
+                      .map((id) => (
+                        <button
+                          type="button"
+                          key={id}
+                          onClick={() => {
+                            let key = id;
+                            for (let n = 1; rows.flat().includes(key); n++) key = id + "#" + n;
+                            placeWidget(key);
+                            show(null);
+                          }}
+                        >
+                          <Preview id={id} />
+                          {actionNames[id]}
+                        </button>
+                      ))}
+                  </section>
+                </>
+              ) : (
+                widgetKeys
+                  .filter((id) => !metricKeys.includes(id))
+                  .filter((id) => normalizeContract(actionNames[id]).includes(normalizeContract(search)))
+                  .map((id) => {
+                    const added = rows.flat().includes(id);
+                    return (
+                      <article key={id}>
+                        <div>
+                          {actionNames[id]}
+                          <small>1, 2, 3 cột</small>
+                        </div>
+                        <button
+                          type="button"
+                          aria-label={(added ? "Đã thêm " : "Thêm ") + actionNames[id]}
+                          disabled={added}
+                          onClick={() => {
+                            change(moveItem(rows, id, 0, rows[0].length));
+                            show(null);
+                          }}
+                        >
+                          {added ? "ĐÃ THÊM" : "THÊM"}
+                        </button>
+                      </article>
+                    );
+                  })
+              )}
             </section>
           )}
         </div>
@@ -587,6 +689,13 @@ export function ContractPanels({
         {rows.map((row, i) => (
           <div
             key={i}
+            style={
+              top
+                ? ({
+                    "--ct-span": i < top ? 12 / top : (12 * shape.ratios[i]) / shape.ratios.slice(top).reduce((a, b) => a + b, 0)
+                  } as React.CSSProperties)
+                : undefined
+            }
             className={
               i ? "admin-group-detail-side personnel-contract-detail-side" : "admin-group-detail-main personnel-contract-detail-main"
             }
@@ -600,6 +709,11 @@ export function ContractPanels({
               }
             }}
           >
+            {draft && placing && (
+              <button type="button" className={css.drop} onClick={() => drop(i, 0)}>
+                Thả widget vào đây
+              </button>
+            )}
             {row.map((id, j) =>
               draft ? (
                 <section
@@ -619,8 +733,31 @@ export function ContractPanels({
                   }}
                 >
                   <header>
-                    <Grip label={actionNames[id]} move={(step) => change(moveItem(rows, id, i, j + step))} />
-                    {actionNames[id]}
+                    <Grip label={title(id)} move={(step) => change(moveItem(rows, id, i, j + step))} />
+                    {title(id)}
+                    {metricKeys.includes(metricKey(id)) && (
+                      <>
+                        <button type="button" title="Cài đặt" aria-label={"Cài đặt " + title(id)} onClick={() => editMetric(id)}>
+                          ⚙
+                        </button>
+                        <button
+                          type="button"
+                          title="Nhân bản"
+                          aria-label={"Nhân bản " + title(id)}
+                          onClick={() => {
+                            let key = metricKey(id);
+                            for (let n = 1; rows.flat().includes(key); n++) key = metricKey(id) + "#" + n;
+                            set({
+                              shape,
+                              rows: moveItem(rows, key, i, j + 1),
+                              settings: settings?.[id] ? { ...settings, [key]: settings[id] } : settings
+                            });
+                          }}
+                        >
+                          ⧉
+                        </button>
+                      </>
+                    )}
                     <select
                       aria-label={"Chuyển " + actionNames[id]}
                       value={i}
@@ -638,24 +775,51 @@ export function ContractPanels({
                     {!["general", "discussion", "files"].includes(id) && (
                       <button
                         type="button"
-                        aria-label={"Ẩn " + actionNames[id]}
+                        aria-label={(metricKeys.includes(metricKey(id)) ? "Xóa " : "Ẩn ") + title(id)}
                         onClick={() => change(rows.map((group) => group.filter((x) => x !== id)))}
                       >
                         <X size={15} />
                       </button>
                     )}
                   </header>
-                  <div inert>{panels[id] ?? <p>Không có dữ liệu</p>}</div>
+                  <div inert>{panel(id) ?? <p>Không có dữ liệu</p>}</div>
                 </section>
               ) : (
                 <div key={id} className={css.widget}>
-                  {panels[id]}
+                  {panel(id)}
                 </div>
               )
             )}
           </div>
         ))}
       </div>
+    </>
+  );
+}
+
+export function PendingContracts({
+  requests
+}: {
+  requests: import("@/lib/personnel-contract-directory-api").ContractOptions["pending"];
+}) {
+  const [open, show] = useState(false);
+  return (
+    <>
+      <button type="button" className={css.waiting} onClick={() => show(true)}>
+        Chờ duyệt ({requests.length})
+      </button>
+      {open && (
+        <Sheet title="Hợp đồng chờ duyệt" close={() => show(false)} footer={null}>
+          {requests.map((r) => (
+            <a key={r.id} className={css.pending} href={"/user/requests/detail?id=" + encodeURIComponent(r.id)}>
+              <strong>
+                {r.code || r.number} · {r.employee}
+              </strong>
+              <span>{r.step}</span>
+            </a>
+          ))}
+        </Sheet>
+      )}
     </>
   );
 }
