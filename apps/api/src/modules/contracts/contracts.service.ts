@@ -6,6 +6,7 @@ import { editorField, validateEditorContent, salaryCells, snapshotCells } from "
 import type { ContractEditorInput } from "./contracts.dto";
 import type { Request as WorkflowRequest } from "@prisma/client";
 import { ApprovalEngineService } from "../approvals/engine/approval-engine.service";
+import { legacyContractTypeNames, type ContractTypeReference } from "./contract-type-names";
 import { contractNumber } from "./contract-number";
 import { directContractPolicy, lockContractSettings, readContractSettings } from "./contract-settings";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
@@ -455,13 +456,14 @@ export class ContractsService {
       const select = { id: true, name: true };
       const names = (rows: { id: string; name: string }[]) => new Map(rows.map((r) => [r.id, r.name]));
       const ids = [...new Set(contracts.flatMap((c) => [c.signerId, c.createdById]).filter((id): id is string => !!id))];
-      const [departments, positions, jobs, levels, places, people] = await Promise.all([
+      const [departments, positions, jobs, levels, places, people, typeNames] = await Promise.all([
         this.prisma.department.findMany({ select }).then(names),
         this.prisma.jobPosition.findMany({ select }).then(names),
         this.prisma.jobTitle.findMany({ select }).then(names),
         this.prisma.jobLevel.findMany({ select }).then(names),
         this.prisma.workplace.findMany({ select }).then(names),
-        this.prisma.employee.findMany({ where: { AND: [view, { id: { in: ids } }] }, select: { id: true, fullName: true } })
+        this.prisma.employee.findMany({ where: { AND: [view, { id: { in: ids } }] }, select: { id: true, fullName: true } }),
+        legacyContractTypeNames(this.prisma, contracts)
       ]);
       // Do not expose generated salary files through counts or filter predicates.
       const needFiles = input?.widgets.some(w=>w.column==="files" || w.menu?.some(r=>r.field==="files") ||
@@ -481,7 +483,7 @@ export class ContractsService {
           values: {
             ...e,
             code: c.code,
-            type: c.contractType?.name || c.type,
+            type: c.contractType?.name ?? typeNames.get(c.type) ?? c.type,
             start: iso(c.startDate),
             end: iso(c.endDate),
             signed: iso(c.signedDate),
@@ -1364,7 +1366,7 @@ export class ContractsService {
   }
 
   // Names of the departments, positions, titles, workplaces and signers the rows point to.
-  private async names(rows: { departmentId: string | null; positionId: string | null; jobTitleId: string | null; workplaceId: string | null; signerId: string | null; jobLevelId?: string | null; createdById?: string | null; appendices?: { changes: Prisma.JsonValue }[] }[]) {
+  private async names(rows: (ContractTypeReference & { departmentId: string | null; positionId: string | null; jobTitleId: string | null; workplaceId: string | null; signerId: string | null; jobLevelId?: string | null; createdById?: string | null; appendices?: { changes: Prisma.JsonValue }[] })[]) {
     const collect = (key: "departmentId" | "positionId" | "jobTitleId" | "workplaceId") => {
       const ids = new Set<string>();
       for (const row of rows) {
@@ -1377,17 +1379,17 @@ export class ContractsService {
       return [...ids];
     };
     const levelIds = [...new Set(rows.flatMap(item => item.jobLevelId ? [item.jobLevelId] : []))];
-    const [departments, positions, titles, workplaces, signers, levels] = await Promise.all([
-
+    const [departments, positions, titles, workplaces, signers, levels, typeNames] = await Promise.all([
       this.prisma.department.findMany({ where: { id: { in: collect("departmentId") } }, select: { id: true, name: true } }),
       this.prisma.jobPosition.findMany({ where: { id: { in: collect("positionId") } }, select: { id: true, name: true } }),
       this.prisma.jobTitle.findMany({ where: { id: { in: collect("jobTitleId") } }, select: { id: true, name: true } }),
       this.prisma.workplace.findMany({ where: { id: { in: collect("workplaceId") } }, select: { id: true, name: true } }),
       this.prisma.employee.findMany({ where: { id: { in: rows.flatMap(row => [row.signerId, row.createdById]).filter((id): id is string => Boolean(id)) } }, select: { id: true, fullName: true } }),
-      levelIds.length ? this.prisma.jobLevel.findMany({ where: { id: { in: levelIds } }, select: { id: true, name: true } }) : []
+      levelIds.length ? this.prisma.jobLevel.findMany({ where: { id: { in: levelIds } }, select: { id: true, name: true } }) : [],
+      legacyContractTypeNames(this.prisma, rows)
     ]);
     const map = (items: { id: string; name?: string; fullName?: string }[]) => new Map(items.map((item) => [item.id, item.name ?? item.fullName ?? ""]));
-    return { departments: map(departments), positions: map(positions), titles: map(titles), workplaces: map(workplaces), signers: map(signers), levels: map(levels) };
+    return { departments: map(departments), positions: map(positions), titles: map(titles), workplaces: map(workplaces), signers: map(signers), levels: map(levels), typeNames };
   }
 
   private summary(row: ContractRow, names: Awaited<ReturnType<ContractsService["names"]>>, now: string) {
@@ -1396,7 +1398,7 @@ export class ContractsService {
       id: row.id,
       code: row.code,
       employee: { id: row.employee.id, code: row.employee.code, fullName: row.employee.fullName, departmentName: row.employee.department?.name ?? null },
-      contractType: row.contractType ? { id: row.contractType.id, code: row.contractType.code, name: row.contractType.name, isProbation: row.contractType.isProbation } : { id: null, code: row.type, name: row.type, isProbation: false },
+      contractType: row.contractType ? { id: row.contractType.id, code: row.contractType.code, name: row.contractType.name, isProbation: row.contractType.isProbation } : { id: null, code: row.type, name: names.typeNames.get(row.type) ?? row.type, isProbation: false },
       jobLevel: row.jobLevelId ? { id: row.jobLevelId, name: names.levels.get(row.jobLevelId) ?? null } : null,
       storedStatus: row.status,
       status: displayStatus(dates, now),

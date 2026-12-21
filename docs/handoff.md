@@ -1,3 +1,7 @@
+## 21/12/2026 · CT-01, CT-02 · Tên loại hợp đồng cũ
+
+Chrome production, hồ sơ Dũng, bản e74e3ac. Danh sách có 3 hợp đồng. Chi tiết tải đủ 14 widget trong bố cục thử. Lọc một mã cho kết quả 1, lặp lại mã ở nhóm Hoặc vẫn 1, bỏ lọc về 3. Sổ bảo hiểm chưa có bản ghi, cả hai chỉ số bằng 0. Hủy rồi tải lại không còn widget thử. Hai hợp đồng cũ hiện mã loại vì thiếu liên kết dù có tên trong danh mục. Bổ sung tra tên theo mã chính xác cho danh sách, cá nhân, chi tiết, thống kê và xuất Excel. Giữ nguyên mã và dữ liệu liên kết. Không ghi dữ liệu nghiệp vụ production. CT-01 và CT-02 vẫn partial theo giới hạn đã ghi trong [biên bản](test-reports/2026-12-21-ct15-contract-statistics.md).
+
 ## 21/12/2026 · CT-01, CT-02, CT-16, CT-19 · Điều kiện widget và duyệt hai bước
 
 Chrome HELIOSOFFICIAL đã thử trên Trial, khôi phục quy trình 199 và cờ duyệt, xóa hợp đồng QA 7321. Luồng 248 bị khóa nút xóa, còn tạm dừng. Helios QA kiểm tra danh sách và chi tiết theo quyền, bộ lọc, phép tính, báo tăng giảm nội bộ, duyệt hai người. Migration chỉ thêm InsuranceMovement. Chưa có đăng ký 1-IVAN ở đơn vị thử. [Kết quả và giới hạn đối chiếu](test-reports/2026-12-21-ct15-contract-statistics.md).

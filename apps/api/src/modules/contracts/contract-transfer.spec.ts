@@ -94,3 +94,15 @@ describe("contract transfers", () => {
     expect(query.select.salaryAmount).toBeUndefined();
   });
 });
+
+it("CT-01 exports the catalog name and preserves the original code for legacy contracts", async () => {
+  const { exporter, prisma } = setup();
+  prisma.contractType.findMany.mockResolvedValue([{ code: "fixed_term", name: "Hợp đồng xác định thời hạn" }]);
+  prisma.contract.findMany.mockResolvedValue([{
+    code: "C1", type: "fixed_term", contractType: null, status: "active", startDate: new Date("2020-01-01"),
+    employee: { code: "QA", department: { name: "QA" } }
+  }]);
+  expect(await exporter.rows({}, context)).toMatchObject([{
+    contractTypeCode: "fixed_term", contractType: "Hợp đồng xác định thời hạn"
+  }]);
+});

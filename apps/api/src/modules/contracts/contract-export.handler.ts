@@ -7,6 +7,7 @@ import { PrismaService } from "../../common/prisma/prisma.service";
 import { companyDay } from "../approvals/engine/company-day";
 import { addDays, displayStatus, effectiveEnd, type ContractStatus } from "./contract-rules";
 import { contractTransferAccess } from "./contract-transfer-access";
+import { legacyContractTypeNames } from "./contract-type-names";
 import { CONTRACT_VIEW_KEYS } from "./contracts.service";
 
 type ContractExportParams = { ids?: string[]; filter?: "active" | "expiring"; status?: "ended" };
@@ -86,13 +87,17 @@ export class ContractExportHandler implements ExportHandler<ContractExportParams
       return [{ row, status, end }];
     });
     const departmentIds = [...new Set(selected.flatMap(({ row }) => row.departmentId ? [row.departmentId] : []))];
-    const departments = new Map((await this.prisma.department.findMany({
-      where: { id: { in: departmentIds } }, select: { id: true, name: true }
-    })).map(({ id, name }) => [id, name]));
+    const [departmentRows, typeNames] = await Promise.all([
+      this.prisma.department.findMany({
+        where: { id: { in: departmentIds } }, select: { id: true, name: true }
+      }),
+      legacyContractTypeNames(this.prisma, selected.map(({ row }) => row))
+    ]);
+    const departments = new Map(departmentRows.map(({ id, name }) => [id, name]));
     return selected.map(({ row, status, end }) => ({
       code: row.code, employeeCode: row.employee.code, fullName: row.employee.fullName,
       department: departments.get(row.departmentId ?? "") ?? row.employee.department.name,
-      contractTypeCode: row.contractType?.code ?? row.type, contractType: row.contractType?.name ?? row.type,
+      contractTypeCode: row.contractType?.code ?? row.type, contractType: row.contractType?.name ?? typeNames.get(row.type) ?? row.type,
       signedDate: row.signedDate, startDate: row.startDate, endDate: end ? new Date(`${end}T00:00:00Z`) : null,
       status: statusLabels[status], createdAt: row.createdAt
     }));
