@@ -13,6 +13,10 @@ export type ContractSummary = {
   code: string | null;
   employee: { id: string; code: string; fullName: string; departmentName: string | null };
   contractType: { id: string | null; code: string; name: string; isProbation: boolean };
+  creatorName?: string | null;
+  approved?: boolean;
+  canManage?: boolean;
+  jobLevel?: Named;
   storedStatus: "active" | "superseded" | "terminated";
   status: ContractStatus;
   startDate: string;
@@ -48,6 +52,11 @@ export type ContractAppendix = {
 };
 
 export type ContractDetail = ContractSummary & {
+  authorizationNumber?: string | null;
+  currencyCode?: string | null;
+  exchangeRate?: string | null;
+  comments?: { id: string; body: string; createdAt: string; authorName: string }[];
+  history?: { id: string; action: string; createdAt: string; authorName: string }[];
   permissions: { canManage: boolean; canViewSalary: boolean; canViewContractSalary?: boolean; canManageSalary: boolean };
   salary: { basicSalary: number | null; insuranceSalary: number | null; allowances: { componentId: string; name: string; amount: number }[] } | null;
   salaryProfiles: SalaryProfile[];
@@ -83,6 +92,11 @@ export const TERMINATION_REASON_LABEL: Record<TerminationReason, string> = {
 export const WORK_MODE_OPTIONS = [
   { value: "fulltime", label: "Toàn thời gian" },
   { value: "parttime", label: "Bán thời gian" },
+  { value: "collaborator", label: "Cộng tác viên" },
+  { value: "expert", label: "Chuyên gia" },
+  { value: "shift", label: "Theo ca" },
+  { value: "product", label: "Khoán sản phẩm" },
+  { value: "task", label: "Khoán công việc" },
   { value: "remote", label: "Làm việc từ xa" },
   { value: "hybrid", label: "Kết hợp" }
 ];

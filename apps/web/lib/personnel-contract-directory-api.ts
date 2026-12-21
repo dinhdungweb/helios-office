@@ -10,6 +10,11 @@ export type PersonnelContractRecord = {
   id: string;
   code: string;
   creatorName: string;
+  canManage: boolean;
+  approved: boolean;
+  workMode: string;
+  level: string;
+  workplace: string;
   createdAt?: string | null;
   employeeCode?: string | null;
   employeeId?: string | null;
@@ -51,7 +56,12 @@ function toRecord(contract: ContractSummary): PersonnelContractRecord {
     id: contract.id,
     code: contract.code ?? "--",
     // Digital signing (CT, Phase 4 later) is not built yet: shown as not created, like 1Office.
-    creatorName: "Helios",
+    creatorName: contract.creatorName ?? "--",
+    canManage: !!contract.canManage && contract.storedStatus === "active",
+    approved: !!contract.approved,
+    workMode: contract.workMode ?? "",
+    level: contract.jobLevel?.name ?? "--",
+    workplace: contract.workplace?.name ?? "--",
     createdAt: contract.createdAt,
     employeeCode: contract.employee.code,
     employeeId: contract.employee.id,

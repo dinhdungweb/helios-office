@@ -1,0 +1,71 @@
+import { CONTRACT_STATUS_LABEL, WORK_MODE_LABEL } from "./contracts";
+import type { PersonnelContractRecord as Row } from "./personnel-contract-directory-api";
+
+export const columns = [
+  ["Người tạo", 82.90625],
+  ["Mã HĐ", 156.875],
+  ["Tên nhân sự", 212.09375],
+  ["Phòng ban", 216.734375],
+  ["Chức vụ", 175.15625],
+  ["Tên hợp đồng", 129.375],
+  ["Tình trạng", 141.109375],
+  ["Đã tạo ký số", 96.671875],
+  ["Trạng thái hồ sơ ký", 131.53125],
+  ["Ngày hoàn tất ký số", 136.328125],
+  ["Bước duyệt", 91.765625],
+  ["Trạng thái", 92.453125],
+  ["Ngày ký", 104.421875],
+  ["Hiệu lực từ ngày", 116.0625],
+  ["Đến ngày", 102.609375],
+  ["Ngày tạo", 104.9375],
+  ["Hình thức hợp đồng", 135.625],
+  ["Trạng thái chữ ký số", 152.25],
+  ["Cấp bậc", 160],
+  ["Vị trí", 190],
+  ["Nơi làm việc", 210]
+] as const;
+export const layouts = {
+  all: Array.from({ length: 17 }, (_, i) => i),
+  ended: [1, 2, 3, 5, 12, 13, 14, 6, 17, 15],
+  type: [0, 1, 2, 3, 6, 7, 8, 9, 10, 12, 13, 14, 15]
+};
+export type Tab = keyof typeof layouts;
+export function columnWidth(tab: Tab, index: number): number {
+  if (tab === "ended") {
+    const width = [178.515625, 247, 383.28125, 195.53125, 116.34375, 128.25, 116.34375, 144.0625, 152.25, 116.421875][
+      layouts.ended.indexOf(index)
+    ];
+    if (width) return width;
+  }
+  return tab === "type" && index === 2 ? 400 : columns[index][1];
+}
+export function contractValue(c: Row, i: number) {
+  return (
+    [
+      c.creatorName,
+      c.code,
+      c.employeeName,
+      c.departmentName,
+      c.jobTitleName,
+      c.contractName,
+      CONTRACT_STATUS_LABEL[c.status],
+      c.digitalStatus,
+      c.signingProfileStatus,
+      c.signedCompletedAt,
+      null,
+      c.approved ? "Đã duyệt" : null,
+      c.signedDate,
+      c.startDate,
+      c.endDate,
+      c.createdAt,
+      WORK_MODE_LABEL[c.workMode] ?? c.workMode,
+      "Chưa kích hoạt",
+      c.level,
+      c.positionName,
+      c.workplace
+    ][i] || "--"
+  );
+}
+export function normalizeContract(value: string) {
+  return value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/đ/g, "d").trim();
+}

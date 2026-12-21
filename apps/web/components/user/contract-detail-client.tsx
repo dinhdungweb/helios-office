@@ -4,7 +4,8 @@ import { useEffect, useId, useRef, useState, useTransition, type ReactNode } fro
 import { useRouter } from "next/navigation";
 import { FormDatePicker, FormSelect } from "@/components/ui/form-controls";
 import { ModalDialog } from "@/components/ui/primitives";
-import { addAppendixAction, deleteAppendixAction, deleteContractScanAction, terminateContractAction, uploadContractScanAction } from "@/lib/contract-actions";
+import css from "./contracts.module.css";
+import { commentOnContract, addAppendixAction, deleteAppendixAction, deleteContractScanAction, terminateContractAction, uploadContractScanAction } from "@/lib/contract-actions";
 import { renderContractTemplate } from "@/lib/contract-template-actions";
 import type { ContractTemplate } from "@/lib/contract-templates-api";
 import type { ContractFormOptions } from "@/lib/contract-form-options";
@@ -278,23 +279,31 @@ function ContractTemplateMenu({ contractId, templates, error }: {
   );
 }
 
-export function ContractDetailActions({ contract, options, templates, templateError }: {
+export function ContractDetailActions({ initialAction, contract, options, templates, templateError }: {
+  initialAction?: string;
   contract: ContractDetail; options: ContractFormOptions; templates: ContractTemplate[]; templateError?: string;
 }) {
-  const [dialog, setDialog] = useState<"terminate" | "appendix" | null>(null);
   const open = contract.permissions.canManage && contract.storedStatus === "active";
+  const [dialog, setDialog] = useState<"terminate" | "appendix" | null>(
+    open && (initialAction === "terminate" || initialAction === "appendix") ? initialAction : null
+  );
+  const actions = useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    const url = new URL(window.location.href);
+    const action = url.searchParams.get("action");
+    if(!action || !contract.permissions.canManage) return;
+    url.searchParams.delete("action");
+    window.history.replaceState(window.history.state,"",url);
+    if(action==="template") actions.current?.querySelector<HTMLButtonElement>("button[popovertarget]")?.click();
+  },[contract.permissions.canManage]);
   return (
-    <div className="admin-group-detail-actions personnel-contract-detail-actions" aria-label="Tác vụ hợp đồng">
+    <div ref={actions} className="admin-group-detail-actions personnel-contract-detail-actions" aria-label="Tác vụ hợp đồng">
       <button className="admin-account-action-button" type="button" disabled title="Ký số chưa hỗ trợ">
         <Certificate size={16} weight="duotone" aria-hidden="true" />
         Ký số
       </button>
       {open ? (
         <>
-          <a className="admin-account-action-button" href={`/apps/personnel-contract-contract/add?edit=${contract.id}`}>
-            <PencilSimple size={16} weight="duotone" aria-hidden="true" />
-            Sửa
-          </a>
           <button className="admin-account-action-button" type="button" onClick={() => setDialog("terminate")}>
             <ArchiveRestore size={16} weight="duotone" aria-hidden="true" />
             Thanh lý
@@ -312,6 +321,17 @@ export function ContractDetailActions({ contract, options, templates, templateEr
       {contract.permissions.canManage ? (
         <ContractTemplateMenu key={contract.id} contractId={contract.id} templates={templates} error={templateError} />
       ) : null}
+      {open && <details className={css.more}>
+        <summary aria-label="Thao tác khác"><CaretDown size={15}/></summary>
+        <div className={css.menu}>
+          <a className="admin-account-action-button" href={`/apps/personnel-contract-contract/add?edit=${contract.id}`}>
+            <PencilSimple size={16} weight="duotone" aria-hidden="true" />
+            Sửa
+          </a>
+          <a href={`/apps/personnel-contract-contract/add?copy=${contract.id}`}>Nhân bản</a>
+          <a href="#contract-files-title">Thêm tài liệu</a>
+        </div>
+      </details>}
       {dialog === "terminate" ? <TerminateDialog contract={contract} onClose={() => setDialog(null)} /> : null}
       {dialog === "appendix" ? <AppendixDialog contract={contract} options={options} onClose={() => setDialog(null)} /> : null}
     </div>
@@ -458,8 +478,47 @@ export function ContractFilesPanel({ contract }: { contract: ContractDetail }) {
           ))}
         </ul>
       ) : (
-        <div className="personnel-contract-detail-empty">Chưa có tệp đính kèm.</div>
+        <div className="personnel-contract-detail-empty">Bạn không có file đính kèm nào</div>
       )}
     </section>
   );
+}
+
+const eventNames:Record<string,string>={
+  "contract.create":"Tạo hợp đồng", "contract.update":"Sửa hợp đồng", "contract.renew":"Gia hạn hợp đồng",
+  "contract.import":"Import hợp đồng","contract.terminate":"Thanh lý hợp đồng","contract.comment":"Thảo luận"
+};
+
+export function ContractDiscussion({id,comments=[],history=[]}:Pick<ContractDetail,"id"|"comments"|"history">) {
+  const [log,setLog]=useState(false);
+  const [text,setText]=useState("");
+  const [error,setError]=useState("");
+  const [pending,start]=useTransition();
+  const router=useRouter();
+  const rows=log ? history : comments;
+  return <section className={css.discussion}>
+    <header><button type="button" aria-pressed={!log} onClick={()=>setLog(false)}>Thảo luận</button>
+      <button type="button" aria-pressed={log} onClick={()=>setLog(true)}>Lịch sử hoạt động</button></header>
+    <div aria-live="polite">
+      {!rows.length && <p>{log ? "Chưa có hoạt động" : "Không có thảo luận nào"}</p>}
+      {rows.map(row=><article key={row.id}>
+        <strong>{row.authorName}</strong> <time dateTime={row.createdAt}>{new Date(row.createdAt).toLocaleString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh"})}</time>
+        <div>{"body" in row ? row.body : eventNames[row.action] ?? "Cập nhật hợp đồng"}</div>
+      </article>)}
+    </div>
+    {!log && <form onSubmit={event=>{
+      event.preventDefault();
+      if(!text.trim()||pending)return;
+      setError("");
+      start(async()=>{
+        const result=await commentOnContract(id,text);
+        if(!result.ok) return setError(result.error);
+        setText("");router.refresh();
+      });
+    }}>
+      <input aria-label="Nội dung thảo luận" placeholder="Viết bình luận..." maxLength={4000} value={text} disabled={pending} onChange={e=>setText(e.target.value)}/>
+      <button disabled={pending||!text.trim()}>Gửi</button>
+    </form>}
+    {error && <p role="alert">{error}</p>}
+  </section>;
 }

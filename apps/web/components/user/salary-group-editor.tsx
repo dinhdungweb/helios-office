@@ -63,6 +63,7 @@ function formatTyping(value: string) {
 export function SalaryGroupEditor({
   allowMultiple = true,
   hideDate = false,
+  contractLayout = false,
   components,
   gradeCatalog,
   groups,
@@ -71,6 +72,7 @@ export function SalaryGroupEditor({
   allowMultiple?: boolean;
   // The date comes from elsewhere (a decision's effective date).
   hideDate?: boolean;
+  contractLayout?: boolean;
   components: SalaryComponent[];
   gradeCatalog?: PositionGrades | null;
   groups: SalaryGroupDraft[];
@@ -104,15 +106,15 @@ export function SalaryGroupEditor({
           <div className="salary-editor-head">
             {hideDate ? null : <label className="salary-editor-field">
               <span>Từ ngày <b>*</b></span>
-              <FormDatePicker defaultValue={group.effectiveFrom} placeholder="dd/mm/yyyy" onValueChange={(value) => updateGroup(group.key, { effectiveFrom: value })} />
+              <FormDatePicker value={group.effectiveFrom} placeholder="dd/mm/yyyy" onValueChange={(value) => updateGroup(group.key, { effectiveFrom: value })} />
             </label>}
-            <label className="salary-editor-field">
+            {contractLayout ? null : <label className="salary-editor-field">
               <span>Lương đóng BHXH</span>
               <input inputMode="numeric" placeholder="Nhập" value={group.insuranceSalary} onChange={(event) => updateGroup(group.key, { insuranceSalary: formatTyping(event.target.value) })} />
-            </label>
+            </label>}
             <label className="salary-editor-field salary-editor-field--note">
               <span>Ghi chú</span>
-              <input placeholder="Nhập" value={group.note} maxLength={1000} onChange={(event) => updateGroup(group.key, { note: event.target.value })} />
+              <input placeholder={contractLayout ? "Viết ghi chú" : "Nhập"} value={group.note} maxLength={1000} onChange={(event) => updateGroup(group.key, { note: event.target.value })} />
             </label>
           </div>
 
@@ -202,6 +204,13 @@ export function SalaryGroupEditor({
               <Plus size={17} weight="duotone" aria-hidden="true" />
             </button>
           </div>
+          {contractLayout && <details open={!!group.insuranceSalary}>
+            <summary>Lương đóng BHXH</summary>
+            <label className="salary-editor-field">
+              <input aria-label="Lương đóng BHXH" inputMode="numeric" placeholder="Nhập" value={group.insuranceSalary}
+                onChange={(event) => updateGroup(group.key, { insuranceSalary: formatTyping(event.target.value) })} />
+            </label>
+          </details>}
         </fieldset>
       ))}
       {allowMultiple ? (

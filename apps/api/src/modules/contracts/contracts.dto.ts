@@ -45,6 +45,8 @@ class ContractSalaryLineDto extends SalaryLineDto {
 }
 
 class ContractSalaryProfileDto extends OmitType(CreateSalaryProfileDto, ["lines", "effectiveFrom"] as const) {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(64) previousPeriodId?: string;
+
   @ApiProperty({ example: "2026-12-01" })
   @Matches(DATE, DATE_MESSAGE)
   @IsISO8601({ strict: true }, DATE_MESSAGE)
@@ -56,13 +58,21 @@ class ContractSalaryProfileDto extends OmitType(CreateSalaryProfileDto, ["lines"
   lines!: ContractSalaryLineDto[];
 }
 
+export class ContractCommentDto {
+  @ApiProperty() @IsString() @Matches(/\S/) @MaxLength(4000) body!: string;
+}
+
 export class CreateContractDto extends ContractTermsDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(100) jobLevelId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(200) authorizationNumber?: string;
+  @ApiPropertyOptional() @IsOptional() @Matches(/^[A-Z]{3}$/) currencyCode?: string;
+  @ApiPropertyOptional() @IsOptional() @Matches(/^(?!0+(?:\.0+)?$)\d{1,12}(?:\.\d{1,8})?$/) exchangeRate?: string;
   @ApiProperty() @IsString() employeeId!: string;
   @ApiProperty() @IsString() contractTypeId!: string;
   @ApiPropertyOptional({ example: "HĐ-2026-0001", description: "Generated when left out." }) @IsOptional() @IsString() @MinLength(2) @MaxLength(60) code?: string;
-  @ApiProperty({ example: "2026-12-01" }) @Matches(DATE, DATE_MESSAGE) startDate!: string;
-  @ApiPropertyOptional({ example: "2027-11-30", description: "Left out: from the type's duration, or open ended." }) @IsOptional() @Matches(DATE, DATE_MESSAGE) endDate?: string;
-  @ApiPropertyOptional() @IsOptional() @Matches(DATE, DATE_MESSAGE) signedDate?: string;
+  @ApiProperty({ example: "2026-12-01" }) @Matches(DATE, DATE_MESSAGE) @IsISO8601({strict:true}, DATE_MESSAGE) startDate!: string;
+  @ApiPropertyOptional({ example: "2027-11-30", description: "Left out: from the type's duration, or open ended." }) @IsOptional() @Matches(DATE, DATE_MESSAGE) @IsISO8601({strict:true}, DATE_MESSAGE) endDate?: string;
+  @ApiPropertyOptional() @IsOptional() @Matches(DATE, DATE_MESSAGE) @IsISO8601({strict:true}, DATE_MESSAGE) signedDate?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() signerId?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(5000) note?: string;
   // CT-09: salary groups of the form; each becomes a salary profile row (sourceType contract). Needs
@@ -78,8 +88,8 @@ export class CreateContractDto extends ContractTermsDto {
   salaryProfiles?: ContractSalaryProfileDto[];
 }
 
-// Everything but the employee and the salary (salary changes go through an appendix).
-export class UpdateContractDto extends PartialType(OmitType(CreateContractDto, ["employeeId", "salaryProfiles"] as const)) {}
+// A correction adds a version. Never rewrite the original employee or salary history.
+export class UpdateContractDto extends PartialType(OmitType(CreateContractDto, ["employeeId"] as const)) {}
 
 // CT-05: a new contract replacing this one from startDate (this one ends the day before).
 export class RenewContractDto extends OmitType(CreateContractDto, ["employeeId"] as const) {}

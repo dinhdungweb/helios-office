@@ -8,6 +8,7 @@ const NO_OPTIONS: ContractFormOptions = { employees: [], departments: [], positi
 
 type PersonnelContractDetailPageProps = {
   searchParams?: Promise<{
+    action?: string | string[];
     ID?: string | string[];
     id?: string | string[];
   }>;
@@ -33,7 +34,7 @@ export default async function PersonnelContractDetailPage({ searchParams }: Pers
 
   return (
     <UserFrame activeModule="hcns-contracts" showSearch title={title}>
-      <PersonnelContractDetailBoard data={data} options={options} templates={applicable} templateError={templates.error} />
+      <PersonnelContractDetailBoard initialAction={firstParam(params?.action)} data={data} options={options} templates={applicable} templateError={templates.error} />
     </UserFrame>
   );
 }

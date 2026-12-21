@@ -81,7 +81,7 @@ describe("CT-16 restricted salary visibility", () => {
       contract: { ...empty, findUnique: jest.fn().mockResolvedValue(contract) },
       department: empty, workplace: empty, jobTitle: empty, jobPosition: empty, employee: empty,
       salaryProfile: { findMany: jest.fn().mockResolvedValue([]) },
-      storedFile: { findMany: jest.fn().mockResolvedValue([]) }, auditLog: { create: jest.fn() }
+      storedFile: { findMany: jest.fn().mockResolvedValue([]) }, contractComment: empty, auditLog: { ...empty, create: jest.fn() }
     };
     const prisma = db as unknown as PrismaService;
     const scope = { resolve: async () => ({ level: "company" }), grantsFor: async () => scopeGranted ? [{}] : [] } as unknown as DataScopeService;

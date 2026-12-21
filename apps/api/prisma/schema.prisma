@@ -1129,6 +1129,11 @@ model Contract {
   signedDate DateTime? @db.Date
   // Employee signing for the company.
   signerId   String?
+  jobLevelId String?
+  authorizationNumber String?
+  currencyCode String?
+  exchangeRate String?
+  comments ContractComment[]
   // Work terms at signing.
   departmentId String?
   positionId   String?
@@ -3116,4 +3121,15 @@ model ContractPolicy {
 model ContractApprovalDraft {
   id         String @id
   dataCipher String
+}
+
+model ContractComment {
+  id String @id @default(uuid())
+  contractId String
+  contract Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  authorId String
+  authorName String
+  body String
+  createdAt DateTime @default(now())
+  @@index([contractId, createdAt])
 }

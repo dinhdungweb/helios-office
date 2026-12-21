@@ -1,3 +1,9 @@
+## 21/12/2026 · CT-01 đến CT-04 · Hợp đồng lao động
+
+Đã mở danh sách, tạo mới, sửa và chi tiết trên 1Office Trial và Helios QA trong Chrome HELIOSOFFICIAL. Đã đo ba bộ cột, sửa thao tác theo quyền, bổ sung thông tin hợp đồng, thảo luận và lịch sử. Đã thử thêm, sửa, giữ phụ cấp khi bỏ dòng, nhập 0, mở lại, hủy thanh lý và hủy thêm phụ lục. [Số đo, kết quả và phần còn khác](test-reports/2026-12-21-ct01-04-contracts.md).
+
+Phiên production chuyển về đăng nhập. Hậu kiểm sau phát hành bằng tài khoản quản trị, không ghi dữ liệu hợp đồng thật. Cần nhà cung cấp ký số và xác định nguồn tỷ giá trước khi xác nhận tương đương toàn bộ.
+
 ## 21/12/2026 · AT-34, AT-35, AT-37, AT-38, AT-39 và LV-39
 
 Chrome HELIOSOFFICIAL đã mở bảng phép, cài đặt, công ăn, lịch tự động, báo cáo ở Trial và Helios. Sửa sai số khi xét phép, công ăn sau chỉnh tay và dòng nghỉ có phút nhưng bằng 0 công. Đối chiếu 502 ô của bốn tệp Trial với dữ liệu dựng lại. Quỹ nghỉ bù Trial thử trên QA 13156 đã về 0, còn lịch sử nhập và ba dòng 0. Bản sửa cục bộ, chưa triển khai.

@@ -1,21 +1,58 @@
+import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
+import { getQuickCreateMenuKeys } from "@/lib/quick-create";
+import { Plus, MagnifyingGlass } from "@/lib/icons";
+import css from "@/components/user/contracts.module.css";
 import Link from "next/link";
 import { isContractActive, isContractExpiring } from "@/lib/dashboard-filters";
 import { PersonnelContractDirectoryBoard } from "@/components/user/personnel-contract-directory-board";
 import { UserFrame } from "@/components/user/user-frame";
 import { getContractTransferTypes, getPersonnelContractDirectoryData } from "@/lib/personnel-contract-directory-api";
 
-export default async function PersonnelContractDirectoryPage({ searchParams }: { searchParams?: Promise<{ filter?: string }> }) {
-  const input = (await searchParams)?.filter;
+export default async function PersonnelContractDirectoryPage({
+  searchParams
+}: {
+  searchParams?: Promise<{ filter?: string; q?: string }>;
+}) {
+  const params = await searchParams;
+  const input = params?.filter;
+  const query = params?.q?.trim() ?? "";
+  const session = await getCurrentSessionUserOrSignOut();
+  const create = getQuickCreateMenuKeys("personnel", session?.account).includes("hcns-contracts");
   const filter = input === "active" || input === "expiring" ? input : undefined;
-  const selection = filter === "expiring"
-    ? { label: "Hợp đồng hết hạn trong 45 ngày tới", matches: isContractExpiring }
-    : filter === "active"
-      ? { label: "Hợp đồng còn hiệu lực", matches: isContractActive }
-      : null;
+  const selection =
+    filter === "expiring"
+      ? { label: "Hợp đồng hết hạn trong 45 ngày tới", matches: isContractExpiring }
+      : filter === "active"
+        ? { label: "Hợp đồng còn hiệu lực", matches: isContractActive }
+        : null;
   const [data, { importType, canExport }] = await Promise.all([getPersonnelContractDirectoryData(), getContractTransferTypes()]);
 
   return (
-    <UserFrame activeModule="hcns-contracts" showSearch title="Hợp đồng lao động">
+    <UserFrame
+      activeModule="hcns-contracts"
+      title="Loại hợp đồng"
+      quickCreateAction={
+        create ? (
+          <Link href="/apps/personnel-contract-contract/add" className={css.create} aria-label="Tạo mới hợp đồng">
+            <Plus size={16} />
+          </Link>
+        ) : (
+          <></>
+        )
+      }
+      search={
+        <form className="user-top-search" role="search" action="/apps/personnel-contract-contract">
+          <MagnifyingGlass size={17} />
+          <input name="q" type="search" aria-label="Tìm kiếm hợp đồng" placeholder="Tìm kiếm" defaultValue={query} />
+          {filter && <input type="hidden" name="filter" value={filter} />}
+          {query && (
+            <Link href="/apps/personnel-contract-contract" aria-label="Bỏ tìm kiếm">
+              ×
+            </Link>
+          )}
+        </form>
+      }
+    >
       {selection ? (
         <section className="account-api-banner" aria-label="Bộ lọc hợp đồng">
           <strong>{selection.label}</strong>
@@ -23,7 +60,8 @@ export default async function PersonnelContractDirectoryPage({ searchParams }: {
         </section>
       ) : null}
       <PersonnelContractDirectoryBoard
-        key={selection?.label ?? "all"}
+        key={query + (selection?.label ?? "all")}
+        query={query}
         data={selection ? { ...data, contracts: data.contracts.filter((contract) => selection.matches(contract)) } : data}
         canExport={canExport}
         filter={filter}

@@ -1,31 +1,54 @@
 import type { ReactNode } from "react";
 import type { ContractTemplate } from "@/lib/contract-templates-api";
 import type { ContractFormOptions } from "@/lib/contract-form-options";
-import { CONTRACT_STATUS_LABEL, CONTRACT_STATUS_TONE, TERMINATION_REASON_LABEL, WORK_MODE_LABEL, type ContractDetail } from "@/lib/contracts";
+import {
+  CONTRACT_STATUS_LABEL,
+  CONTRACT_STATUS_TONE,
+  TERMINATION_REASON_LABEL,
+  WORK_MODE_LABEL,
+  type ContractDetail
+} from "@/lib/contracts";
 import { formatDay } from "@/lib/employee-records";
 import { Minus, UserCircle } from "@/lib/icons";
 import type { PersonnelContractDetailData } from "@/lib/personnel-contract-directory-api";
 import { SALARY_SOURCE_LABEL, formatMoney } from "@/lib/salary-profiles";
-import { ContractAppendicesTable, ContractDetailActions, ContractFilesPanel } from "./contract-detail-client";
+import css from "./contracts.module.css";
+import { ContractDiscussion, ContractAppendicesTable, ContractDetailActions, ContractFilesPanel } from "./contract-detail-client";
 
 // CT-02 (Phase 4 task 5), laid out like 1Office's contract page: general information, salary and
 // allowances, appendices on the left; attachments and related profile on the right.
 
 type DetailField = { label: string; value: ReactNode };
 
-function DetailPanel({ children, className, title, id, action }: { children: ReactNode; className?: string; title: string; id: string; action?: ReactNode }) {
+function DetailPanel({
+  children,
+  className,
+  title,
+  id,
+  action
+}: {
+  children: ReactNode;
+  className?: string;
+  title: string;
+  id: string;
+  action?: ReactNode;
+}) {
   return (
-    <section className={["admin-account-detail-panel", "personnel-contract-detail-panel", className].filter(Boolean).join(" ")} aria-labelledby={id}>
-      <header className="admin-account-detail-panel-header">
+    <details
+      open
+      className={["admin-account-detail-panel", "personnel-contract-detail-panel", className].filter(Boolean).join(" ")}
+      aria-labelledby={id}
+    >
+      <summary className="admin-account-detail-panel-header">
         <h2 id={id}>{title}</h2>
         {action ?? (
           <span className="personnel-contract-panel-collapse" aria-hidden="true">
             <Minus size={16} weight="duotone" />
           </span>
         )}
-      </header>
+      </summary>
       {children}
-    </section>
+    </details>
   );
 }
 
@@ -50,7 +73,10 @@ function GeneralInfo({ contract }: { contract: ContractDetail }) {
     {
       label: "Tên nhân sự",
       value: (
-        <a className="personnel-contract-employee-chip" href={`/user?customMenu=employee-profile&employeeId=${encodeURIComponent(contract.employee.id)}&tab=work`}>
+        <a
+          className="personnel-contract-employee-chip"
+          href={`/user?customMenu=employee-profile&employeeId=${encodeURIComponent(contract.employee.id)}&tab=work`}
+        >
           {contract.employee.fullName}
         </a>
       )
@@ -59,23 +85,42 @@ function GeneralInfo({ contract }: { contract: ContractDetail }) {
     { label: "Phòng ban", value: dash(contract.department?.name ?? contract.employee.departmentName) },
     { label: "Vị trí", value: dash(contract.position?.name) },
     { label: "Chức vụ", value: dash(contract.jobTitle?.name) },
-    { label: "Hình thức làm việc", value: contract.workMode ? (WORK_MODE_LABEL[contract.workMode] ?? contract.workMode) : "--" },
+    { label: "Cấp bậc", value: dash(contract.jobLevel?.name) },
     { label: "Nơi làm việc", value: dash(contract.workplace?.name) },
+    { label: "Hình thức hợp đồng", value: contract.workMode ? (WORK_MODE_LABEL[contract.workMode] ?? contract.workMode) : "--" },
     { label: "Hiệu lực từ ngày", value: formatDay(contract.startDate) },
-    { label: "Hiệu lực đến ngày", value: contract.endDate ? formatDay(contract.endDate) : "Không xác định thời hạn" },
+    ...(contract.endDate ? [{ label: "Hiệu lực đến ngày", value: formatDay(contract.endDate) }] : []),
     { label: "Giờ làm việc", value: dash(contract.workingHours) },
-    { label: "Tình trạng", value: <span className={`personnel-contract-status ${CONTRACT_STATUS_TONE[contract.status]}`}>{CONTRACT_STATUS_LABEL[contract.status]}</span> },
-    { label: "Ngày ký", value: formatDay(contract.signedDate) },
-    { label: "Người ký", value: dash(contract.signer?.fullName) }
+    {
+      label: "Tình trạng",
+      value: (
+        <span className={`personnel-contract-status ${CONTRACT_STATUS_TONE[contract.status]}`}>
+          {CONTRACT_STATUS_LABEL[contract.status]}
+        </span>
+      )
+    },
+    ...(contract.signedDate ? [{ label: "Ngày ký", value: formatDay(contract.signedDate) }] : []),
+    ...(contract.signer ? [{ label: "Người ký", value: dash(contract.signer.fullName) }] : [])
   ];
   if (contract.status === "terminated") {
     fields.push(
       { label: "Ngày thanh lý", value: formatDay(contract.terminatedAt) },
-      { label: "Lý do thanh lý", value: `${contract.terminationReason ? TERMINATION_REASON_LABEL[contract.terminationReason] : "--"}${contract.terminationNote ? ` — ${contract.terminationNote}` : ""}` }
+      {
+        label: "Lý do thanh lý",
+        value: `${contract.terminationReason ? TERMINATION_REASON_LABEL[contract.terminationReason] : "--"}${contract.terminationNote ? ` — ${contract.terminationNote}` : ""}`
+      }
     );
   }
-  if (contract.renewedFrom) fields.push({ label: "Gia hạn từ", value: <a href={`/apps/personnel-contract-contract/view?ID=${contract.renewedFrom.id}`}>{contract.renewedFrom.code}</a> });
-  if (contract.renewedBy) fields.push({ label: "Được thay bằng", value: <a href={`/apps/personnel-contract-contract/view?ID=${contract.renewedBy.id}`}>{contract.renewedBy.code}</a> });
+  if (contract.renewedFrom)
+    fields.push({
+      label: "Gia hạn từ",
+      value: <a href={`/apps/personnel-contract-contract/view?ID=${contract.renewedFrom.id}`}>{contract.renewedFrom.code}</a>
+    });
+  if (contract.renewedBy)
+    fields.push({
+      label: "Được thay bằng",
+      value: <a href={`/apps/personnel-contract-contract/view?ID=${contract.renewedBy.id}`}>{contract.renewedBy.code}</a>
+    });
   fields.push({ label: "Mô tả", value: dash(contract.note) });
 
   return (
@@ -89,47 +134,64 @@ function GeneralInfo({ contract }: { contract: ContractDetail }) {
 // created. Hidden entirely from viewers without salary permission.
 function SalaryPanel({ contract }: { contract: ContractDetail }) {
   if (!(contract.permissions.canViewContractSalary ?? contract.permissions.canViewSalary) || !contract.salary) return null;
-  const rows = contract.salaryProfiles;
+  const rows = contract.salaryProfiles.filter((row) => !row.replaced);
+  const amounts = new Map(rows.flatMap((row) => row.lines.map((line) => [line.componentId, line.name] as const)));
   return (
     <DetailPanel title="Lương và phụ cấp" id="contract-salary">
-      <dl className="admin-account-field-grid personnel-contract-detail-field-grid">
-        <div>
-          <dt>Lương ghi trên hợp đồng</dt>
-          <dd>{contract.salary.basicSalary !== null ? formatMoney(contract.salary.basicSalary) : "--"}</dd>
-        </div>
-        <div>
-          <dt>Lương đóng BHXH</dt>
-          <dd>{formatMoney(contract.salary.insuranceSalary)}</dd>
-        </div>
-        {contract.salary.allowances.map((allowance) => (
-          <div key={allowance.componentId}>
-            <dt>{allowance.name}</dt>
-            <dd>{formatMoney(allowance.amount)}</dd>
+      {!rows.length && (
+        <dl className="admin-account-field-grid personnel-contract-detail-field-grid">
+          <div>
+            <dt>Lương ghi trên hợp đồng</dt>
+            <dd>{contract.salary.basicSalary !== null ? formatMoney(contract.salary.basicSalary) : "--"}</dd>
           </div>
-        ))}
-      </dl>
+          <div>
+            <dt>Lương đóng BHXH</dt>
+            <dd>{formatMoney(contract.salary.insuranceSalary)}</dd>
+          </div>
+          {contract.salary.allowances.map((allowance) => (
+            <div key={allowance.componentId}>
+              <dt>{allowance.name}</dt>
+              <dd>{formatMoney(allowance.amount)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       {rows.length ? (
         <div className="personnel-contract-detail-table-shell" tabIndex={0} aria-label="Bảng lương và phụ cấp có thể cuộn ngang">
           <table className="personnel-contract-detail-table">
             <thead>
               <tr>
                 <th scope="col">Từ ngày</th>
-                <th scope="col">Nguồn</th>
-                <th scope="col">Khoản</th>
-                <th scope="col">Tổng</th>
+                {[...amounts].map(([key, name]) => (
+                  <th key={key} scope="col">
+                    {name}
+                  </th>
+                ))}
+                {rows.some((row) => row.insuranceSalary != null) && <th scope="col">Lương đóng BHXH</th>}
                 <th scope="col">Ghi chú</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id}>
-                  <td>{formatDay(row.effectiveFrom)}</td>
-                  <td>{SALARY_SOURCE_LABEL[row.sourceType]}</td>
-                  <td>{row.lines.map((line) => {
-                    const name = line.gradeId ? `${line.gradeCode ?? line.gradeName} · Bậc ${line.gradeLevel}` : line.name;
-                    return `${name}: ${formatMoney(line.amount)}`;
-                  }).join(" · ")}</td>
-                  <td>{formatMoney(row.total)}</td>
+                  <td title={SALARY_SOURCE_LABEL[row.sourceType]}>{formatDay(row.effectiveFrom)}</td>
+                  {[...amounts.keys()].map((key) => {
+                    const lines = row.lines.filter((line) => line.componentId === key);
+                    return (
+                      <td key={key}>
+                        {lines.length
+                          ? lines
+                              .map(
+                                (line) =>
+                                  (line.gradeId ? (line.gradeCode ?? line.gradeName) + " · Bậc " + line.gradeLevel + " · " : "") +
+                                  formatMoney(line.amount)
+                              )
+                              .join(" + ")
+                          : "--"}
+                      </td>
+                    );
+                  })}
+                  {rows.some((period) => period.insuranceSalary != null) && <td>{formatMoney(row.insuranceSalary)}</td>}
                   <td>{row.note ?? "--"}</td>
                 </tr>
               ))}
@@ -144,7 +206,11 @@ function SalaryPanel({ contract }: { contract: ContractDetail }) {
 function RelatedPanel({ contract }: { contract: ContractDetail }) {
   return (
     <DetailPanel title="Liên quan" id="contract-related">
-      <a className="personnel-contract-related-card" href={`/user?customMenu=employee-profile&employeeId=${encodeURIComponent(contract.employee.id)}`} aria-label={`Mở hồ sơ nhân sự ${contract.employee.fullName}`}>
+      <a
+        className="personnel-contract-related-card"
+        href={`/user?customMenu=employee-profile&employeeId=${encodeURIComponent(contract.employee.id)}`}
+        aria-label={`Mở hồ sơ nhân sự ${contract.employee.fullName}`}
+      >
         <span className="personnel-contract-related-avatar" aria-hidden="true">
           <UserCircle size={23} weight="duotone" />
         </span>
@@ -172,13 +238,31 @@ function RelatedPanel({ contract }: { contract: ContractDetail }) {
   );
 }
 
-export function PersonnelContractDetailBoard({ data, options, templates, templateError }: {
-  data: PersonnelContractDetailData; options: ContractFormOptions; templates: ContractTemplate[]; templateError?: string;
+export function PersonnelContractDetailBoard({
+  initialAction,
+  data,
+  options,
+  templates,
+  templateError
+}: {
+  initialAction?: string;
+  data: PersonnelContractDetailData;
+  options: ContractFormOptions;
+  templates: ContractTemplate[];
+  templateError?: string;
 }) {
   const contract = data.contract;
+  const custom = [
+    { label: "Giấy uỷ quyền số", value: contract?.authorizationNumber },
+    { label: "Mã tiền tệ", value: contract?.currencyCode },
+    { label: "Tỷ giá", value: contract?.exchangeRate }
+  ].filter((item) => !!item.value);
 
   return (
-    <main className="admin-group-detail-page personnel-contract-detail-page" aria-label={contract ? `Chi tiết hợp đồng ${contract.code}` : "Chi tiết hợp đồng"}>
+    <main
+      className={css.detail + " admin-group-detail-page personnel-contract-detail-page"}
+      aria-label={contract ? `Chi tiết hợp đồng ${contract.code}` : "Chi tiết hợp đồng"}
+    >
       {data.source !== "api" ? (
         <section className="account-api-banner admin-user-api-banner" role="status">
           <strong>Chưa kết nối được dữ liệu hợp đồng</strong>
@@ -188,11 +272,26 @@ export function PersonnelContractDetailBoard({ data, options, templates, templat
 
       <section className="admin-group-detail-tabbar personnel-contract-detail-tabbar" aria-label="Điều hướng chi tiết hợp đồng">
         <nav className="admin-group-detail-tabs" aria-label="Tab chi tiết hợp đồng">
-          <a className="is-active" href={contract ? `/apps/personnel-contract-contract/view?ID=${encodeURIComponent(contract.id)}` : "/apps/personnel-contract-contract"}>
+          <a
+            className="is-active"
+            href={
+              contract
+                ? `/apps/personnel-contract-contract/view?ID=${encodeURIComponent(contract.id)}`
+                : "/apps/personnel-contract-contract"
+            }
+          >
             Chi tiết
           </a>
         </nav>
-        {contract ? <ContractDetailActions contract={contract} options={options} templates={templates} templateError={templateError} /> : null}
+        {contract ? (
+          <ContractDetailActions
+            initialAction={initialAction}
+            contract={contract}
+            options={options}
+            templates={templates}
+            templateError={templateError}
+          />
+        ) : null}
       </section>
 
       {contract ? (
@@ -200,11 +299,19 @@ export function PersonnelContractDetailBoard({ data, options, templates, templat
           <div className="admin-group-detail-main personnel-contract-detail-main">
             <GeneralInfo contract={contract} />
             <SalaryPanel contract={contract} />
-            <DetailPanel title={`Phụ lục (${contract.appendices.length})`} id="contract-appendices">
-              <ContractAppendicesTable appendices={contract.appendices} canManage={contract.permissions.canManage} />
-            </DetailPanel>
+            {custom.length > 0 && (
+              <DetailPanel title="Trường tùy biến" id="contract-custom">
+                <FieldGrid fields={custom} />
+              </DetailPanel>
+            )}
+            {contract.appendices.length > 0 && (
+              <DetailPanel title={`Phụ lục (${contract.appendices.length})`} id="contract-appendices">
+                <ContractAppendicesTable appendices={contract.appendices} canManage={contract.permissions.canManage} />
+              </DetailPanel>
+            )}
           </div>
           <aside className="admin-group-detail-side personnel-contract-detail-side" aria-label="Đính kèm và liên quan">
+            <ContractDiscussion id={contract.id} comments={contract.comments} history={contract.history} />
             <ContractFilesPanel contract={contract} />
             <RelatedPanel contract={contract} />
           </aside>

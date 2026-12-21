@@ -65,3 +65,7 @@ export async function getContractFormOptions(): Promise<ContractFormOptions> {
     salaryComponents
   };
 }
+
+export async function contractLevels() {
+  return named(await load<{ id: string; name: string; status: string }[]>("/job-levels", []));
+}

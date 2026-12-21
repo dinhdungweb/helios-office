@@ -16,6 +16,10 @@ const ID = /^[\w-]+$/;
 
 export type ContractTermsInput = { departmentId?: string; positionId?: string; jobTitleId?: string; workplaceId?: string; workMode?: string; workingHours?: string };
 export type ContractInput = ContractTermsInput & {
+  jobLevelId?: string;
+  authorizationNumber?: string;
+  currencyCode?: string;
+  exchangeRate?: string;
   employeeId?: string;
   contractTypeId: string;
   code?: string;
@@ -95,8 +99,11 @@ export async function renewContractAction(contractId: string, input: ContractInp
 export async function updateContractAction(contractId: string, input: Partial<ContractInput>): Promise<Result<ContractSaved>> {
   if (!ID.test(contractId)) return { ok: false, error: "Yêu cầu không hợp lệ." };
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { employeeId, salaryProfiles, ...rest } = input;
-  const result = await send<{ requestId?: string }>(`/contracts/${contractId}`, "PATCH", rest);
+  const { employeeId, ...rest } = input;
+  // Clearing an optional field is different from omitting it on PATCH.
+  const payload = Object.fromEntries(Object.entries(rest).filter(([k,v]) =>
+    v !== "" || (k !== "code" && k !== "contractTypeId")).map(([k,v]) => [k,v === "" ? null : v]));
+  const result = await send<{ requestId?: string }>(`/contracts/${contractId}`, "PATCH", payload);
   if (!result.ok) return result;
   refresh(contractId);
   return { ok: true, id: contractId, requestId: result.data?.requestId };
@@ -169,4 +176,11 @@ export async function deleteContractTypesAction(ids: string[]): Promise<Result> 
   }
   revalidatePath("/admin/settings/contract-types");
   return { ok: true };
+}
+
+export async function commentOnContract(id: string, body: string) {
+  if (!ID.test(id) || !body.trim()) return { ok: false as const, error: "Nhập nội dung thảo luận." };
+  const result = await send<{id: string}>(`/contracts/${id}/comments`, "POST", {body});
+  if (result.ok) revalidatePath("/apps/personnel-contract-contract/view");
+  return result;
 }

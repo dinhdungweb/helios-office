@@ -5,7 +5,7 @@ import { FilesService } from "../../common/files/files.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
-import { ContractListQueryDto, CreateContractAppendixDto, CreateContractDto, RenewContractDto, TerminateContractDto, UpdateContractDto } from "./contracts.dto";
+import { ContractCommentDto, ContractListQueryDto, CreateContractAppendixDto, CreateContractDto, RenewContractDto, TerminateContractDto, UpdateContractDto } from "./contracts.dto";
 import { PermissionGuard } from "../auth/permission.guard";
 import { RequireAnyPermission } from "../auth/permissions.decorator";
 import { ContractExpiryService, ExpiringContractsQueryDto } from "./contract-expiry.service";
@@ -64,6 +64,11 @@ export class ContractsController {
   @ApiOkResponse({ description: "Create a contract; refused when it overlaps another active contract of the employee." })
   create(@CurrentUser() user: AuthenticatedUser, @Body() body: CreateContractDto) {
     return this.contracts.create(user, body);
+  }
+
+  @Post(":id/comments")
+  addComment(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() input: ContractCommentDto) {
+    return this.contracts.addComment(user, id, input.body);
   }
 
   @Patch(":id")
