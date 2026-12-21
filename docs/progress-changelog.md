@@ -1,3 +1,9 @@
+## 21/12/2026 · AT-22, AT-27, AT-41, LV-06 · Đối chiếu cấu hình và duyệt đơn
+
+Đã đẩy c6dc12a lên main. Đã mở cài đặt chung của Trial và production trên Chrome HELIOSOFFICIAL, đọc 7 bảng từ khóa Trial và 4 dòng của mẫu Bảng công toàn bộ công ty trên Helios. Có đủ 486 mã cố định, khớp 198 biểu thức gồm 34 mẫu theo loại nghỉ. Chạy 17 đơn giả trên PostgreSQL riêng, kiểm tra 26 lần tính lại và nhật ký. Xem [báo cáo và cách chạy lại](test-reports/2026-12-21-at22-27-approval-audit.md).
+
+Cần xác nhận có áp dụng tiền phạt trước khi sửa CAL_FINE_LATE và cách đếm lũy kế S_L_M. Không thay đổi mẫu, quyền GPS, kỳ chốt hoặc dữ liệu thật. Chưa kết luận 311 ô lệch số và 143 ô ký hiệu trong mô phỏng tháng 11. AT-38 vẫn partial.
+
 ## 21/12/2026 · CT-01 đến CT-04 · Hậu kiểm hợp đồng
 
 Đã mở cả bốn màn hình trên production bản f030626 và Trial cùng Chrome HELIOSOFFICIAL. Sửa ba kiểu xem từ danh sách, độ rộng cột nhân sự, bố cục hai form, ghi chú và thảo luận. QA độc lập đã thử thêm, sửa, tải lại, chuyển ngăn giữa hai hợp đồng, lưu thảo luận và các chiều rộng 1366, 1024, 768. Không ghi hợp đồng thật. Xem [kết quả và giới hạn](test-reports/2026-12-21-ct01-04-contracts.md). Đã xác minh bản 1f37257 trên web, API và worker. Hậu kiểm bốn trang production lúc 13h27 ở 1920, 1366, 1024 và 768 px. Đã thử ba thẻ, hai ngăn xem, kiểm tra bắt buộc, menu Sửa và lịch sử. Hậu kiểm sâu hơn phát hiện ảnh đại diện che nút đóng và nguy cơ dùng kiểu xem cũ khi đổi thẻ nhanh. Đã sửa riêng CT-01, xác nhận vùng bấm ở bốn chiều rộng và chuyển thẻ liên tiếp trong QA. Vẫn còn ký số, 1AI, xóa, tùy biến nâng cao và nghiệm thu duyệt nhiều vai.
