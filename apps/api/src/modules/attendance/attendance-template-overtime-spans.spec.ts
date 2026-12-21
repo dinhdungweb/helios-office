@@ -28,3 +28,13 @@ it("preserves seconds for hour formulas while validating whole-minute OT buckets
   expect(rows[0].WORKHOUR).toBeCloseTo(5170 / 3600, 8);
   expect(Number(Number(rows[0].WORKHOUR).toFixed(2)) / 8).toBe(0.18);
 });
+
+it("keeps untagged zero-minute overrides empty and rejects inconsistent subminute provenance", () => {
+  const window = span("2026-12-08T18:00", "2026-12-08T18:00:21");
+  const day = { overtimeMinutes: 0 };
+  expect(templateOvertimeSpans([window], day, 8, {}, tz)).toEqual([]);
+  expect(templateOvertimeSpans([{ ...window, subminuteKind: "rest" }], day, 8, {}, tz)?.[0])
+    .toMatchObject({ LEAVEDAY: 1, HOLIDAY: 0, WORKMINUTE: 0 });
+  expect(templateOvertimeSpans([{ ...span("2026-12-08T18:00", "2026-12-08T18:01"), subminuteKind: "normal" }],
+    day, 8, {}, tz)).toEqual([]);
+});

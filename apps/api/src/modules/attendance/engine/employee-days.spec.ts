@@ -1,5 +1,6 @@
 import { calculateEmployeeDays, outsidePunchMinutes, type CalcPolicy, type CalcShift, type EmployeeDaysInput } from "./employee-days";
 import type { Shift } from "@prisma/client";
+import { hasTemplateOvertime } from "../attendance-template-overtime-spans";
 import { templateSourceDay } from "../attendance-template-sources";
 import { compileTemplateFormulas, evaluateTemplateFormulas } from "../attendance-template-formulas";
 import { parsePunchTime } from "../attendance.service";
@@ -741,6 +742,32 @@ describe("AT-38 / AT-22 / AT-28 Trial attendance boundaries", () => {
     expect(day.result?.overtimeSpans).toEqual([{start:clock("12:00").toISOString(),end:clock("13:00").toISOString()}]);
   });
 
+  it("retains a 21-second paid request after clipping the main shift, unless HR cleared it", () => {
+    const end = new Date(+clock("17:00") + 21000);
+    const input = {
+      punches: [clock("08:00"), end],
+      overtimeWindows: new Map([[date, [{ start: clock("16:00"), end }]]]),
+      overtime: new Map([[date, 60]])
+    };
+    const day = once({}, input);
+    expect(day.result?.overtimeMinutes).toBe(0);
+    const policySnapshot = { overtimeSpans: day.result!.overtimeSpans, shiftParts: day.shiftParts };
+    const raw = { ...day.result!, policySnapshot };
+    expect(hasTemplateOvertime(raw)).toBe(true);
+    const source = templateSourceDay(raw, date, new Map([["hc", shifts.get("hc") as unknown as Shift]]), [], {}, TZ);
+    expect(source.overtimeParts).toHaveLength(1);
+    expect(source.overtimeParts[0]).toMatchObject({ START: "17:00:00", END: "17:00:21", WORKMINUTE: 0, NIGHT: 0 });
+    const formulas = compileTemplateFormulas([{
+      scope: "OVERTIMES", key: "CAL_WORKDAY", label: "OT", kind: "formula",
+      expression: "ROUND(WORKHOUR,2)/8", result: "number", personal: true, company: true, description: ""
+    }]);
+    const result = evaluateTemplateFormulas(formulas, [{ date, source }], [date]);
+    expect(result.issues).toEqual([]);
+    expect(result.days[0].columns?.["OVERTIMES!CAL_WORKDAY"]).toBe(0.00125);
+    const cleared = once({}, { ...input, manual: new Map([[date, { overtimeMinutes: 0 }]]) });
+    expect(cleared.result?.overtimeSpans).toEqual([]);
+  });
+
   it("clips at the preceding overnight shift even for a one-day recalculation", () => {
     const day = run({from:date,to:date,assignments:new Map([["2026-10-20","night"],[date,null]]),...requests(["05:00","07:00"])})[0];
     expect(day.result).toMatchObject({overtimeMinutes:60,overtimeByKind:{restDay:60}});
@@ -849,5 +876,53 @@ describe("AT-22/27/28 fixed shifts before template rounding", () => {
     for (const setting of [{ workUnitMode: "presence" as const }, { workUnitRoundingHundredths: 25 }]) {
       expect(calculate(["08:20", "17:00"], { policy: { ...policy, ...setting } }).values?.["SHIFTS!DAY_INPUT"]).toBe(1);
     }
+  });
+});
+
+describe("AT-22/27 and LV-17 — distinguish source data from company formula choices", () => {
+  const date = "2026-10-21";
+  const clock = (time: string) => vn(date, time);
+  function dayWithAbsence(start: string, end: string, counted: boolean, extra: Partial<EmployeeDaysInput> = {}) {
+    return run({
+      from: date, to: date, punches: [clock("08:00"), clock("17:30")],
+      absences: new Map([[date, [{ start: clock(start), end: clock(end), counted }]]]), ...extra
+    })[0].result!;
+  }
+
+  it.each([["14:00", 420], ["14:30", 390]] as const)(
+    "keeps morning work when unpaid time starts at the end of lunch and ends at %s", (end, worked) => {
+      expect(dayWithAbsence("13:00", end, false).workedMinutes).toBe(worked);
+    }
+  );
+
+  it("applies the approved paid flag of each interval even if the last punch follows the shift", () => {
+    const morning = { start: clock("08:00"), end: clock("08:30"), counted: true };
+    for (const counted of [false, true]) {
+      const evening = { start: clock("16:00"), end: clock("17:00"), counted };
+      const day = run({ from: date, to: date, punches: [clock("08:10"), clock("17:30")],
+        absences: new Map([[date, [morning, evening]]]) })[0];
+      expect(day.result).toMatchObject({ lateMinutes: 0, workedMinutes: counted ? 480 : 420 });
+    }
+  });
+
+  it("deducts only the part of an unpaid window inside the assigned shift", () => {
+    const settings = { shifts: new Map([["hc", shift("hc", 570, 1320,
+      { workUnits: 1.5, breakStartMinute: 780, breakEndMinute: 810 })]]),
+      punches: [clock("09:30"), clock("22:00")] };
+    expect(dayWithAbsence("07:30", "12:00", false, settings)).toMatchObject({ workedMinutes: 570, workUnits: 1.19 });
+    expect(dayWithAbsence("07:30", "12:00", true, settings)).toMatchObject({ workedMinutes: 720, workUnits: 1.5 });
+  });
+
+  it("distinguishes independent shift windows from a day with one owner per punch", () => {
+    const limits = { workUnits: 0.5, punchWindowBeforeMinutes: 120, punchWindowAfterMinutes: 240 };
+    const two = new Map([["am", shift("am", 570, 810, limits)], ["pm", shift("pm", 1080, 1320, limits)]]);
+    const punches = ["09:33", "12:48", "16:59", "22:01"].map(clock);
+    const compute = (shiftIds: string[]) => run({ from: date, to: date, shifts: two, punches,
+      planned: new Map([[date, { shiftIds, kind: "shifts", title: "QA", planId: "two", autoAttendance: false }]]) })[0];
+    const together = compute(["am", "pm"]);
+    expect(together.result).toMatchObject({ earlyMinutes: 42, lateMinutes: 3 });
+    expect(together.punchCount).toBe(4);
+    expect(compute(["am"]).result?.checkOut).toEqual(clock("16:59"));
+    expect(compute(["pm"]).result?.checkIn).toEqual(clock("16:59"));
   });
 });

@@ -13,6 +13,7 @@ import {loadProfileInputs,profileReferences} from "./attendance-template-profile
 import {beforeHire,carriedOvertime,clockDetails,detailSources,gpsKey,isGpsKey,loadDetails,netPunchGaps,overtimeDetails} from "./attendance-template-detail";
 import {attendanceTerms} from "../employees/attendance-terms";
 import {OpeningQuery,OpeningInput,openingCutoff,openingRows,saveOpening} from "./overtime-opening";
+import { hasTemplateOvertime } from "./attendance-template-overtime-spans";
 import {overtimeHistoryFrom,overtimeLedger,paidParts,readsOvertimeLimits} from "./attendance-template-overtime-limits";
 import {furloughKeys,furloughSettings,furloughValues} from "./attendance-template-furlough";
 import {fullyAutomaticPeople,templateAutomaticRules} from "./attendance-template-automatic";
@@ -552,7 +553,7 @@ export class AttendanceTemplateService {
     const personalDisplay=templateDisplay(!template.displayMode||template.displayMode==="default"?"hours_shift":template.displayMode,policy?.timesheetDisplay);
     const ids=people.map(p=>p.id);
     const columns=template.displayColumns??[];
-    const hasOvertime=results.some(row=>row.overtimeMinutes>0);
+    const hasOvertime=results.some(hasTemplateOvertime);
     const needsLeave=!!file||hasOvertime||columns.includes("daysOff")||columns.includes("dates")||columns.includes("annualLeaveUnits")||columns.includes("compensatoryUnits")||formulas.length>0;
     const annualNeeded=furloughKeys.some(key=>monthKeys.has(key));
     const needsWorkplaces=ids.length&&monthKeys.has("WORK_PLACE_ALL")&&!formulas.some(f=>f.scope==="MONTH"&&f.key==="WORK_PLACE_ALL");
@@ -637,7 +638,7 @@ export class AttendanceTemplateService {
     const paidByEmployee=new Map<string,Parameters<typeof overtimeLedger>[0]>();
     if(limits||details.carry)for(const row of [...priorOvertime,...results]){
       const date=row.workDate.toISOString().slice(0,10);
-      if(row.overtimeMinutes<=0||date>today)continue;
+      if(!hasTemplateOvertime(row)||date>today)continue;
       const datesForPerson=paidByEmployee.get(row.employeeId)??[];
       datesForPerson.push({date,planned:dayShiftInfo(row)?.minutes??0,parts:paidParts(row,null,{},timezone)});
       paidByEmployee.set(row.employeeId,datesForPerson);
@@ -712,7 +713,7 @@ export class AttendanceTemplateService {
       const rowExtras=missionRequestRows(segment ? segmentMissionRows(employeeExtras,rowDates) : employeeExtras);
       // Keep legacy totals on unrelated rows. Template-only days have no
       // AttendanceAdjustment, so a default board also needs built-in formulas.
-      const useCalculated=!!file||formulas.length>0 || cells.some(cell=>(cell.result?.overtimeMinutes??0)>0) || rowDates.some(date=>
+      const useCalculated=!!file||formulas.length>0 || cells.some(cell=>cell.result && hasTemplateOvertime(byDay.get(employee.id+":"+cell.date))) || rowDates.some(date=>
         employeeExtras?.get(date)?.MISSIONS?.some(trip=>trip.TIMED_WITHOUT_SHIFT===1));
       const inputs=rowDates.map(date=>{
         const raw=date<=today?byDay.get(employee.id+":"+date):null;

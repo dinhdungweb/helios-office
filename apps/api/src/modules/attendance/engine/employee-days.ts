@@ -528,6 +528,7 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
         }
         result.overtimeByKind = split;
         result.overtimeMinutes = manual.overtimeMinutes;
+        if (manual.overtimeMinutes === 0) result.overtimeSpans = [];
       }
       if (manual.workedMinutes != null) result.workedMinutes = manual.workedMinutes;
       if (manual.lateMinutes != null) {

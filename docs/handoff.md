@@ -1,3 +1,9 @@
+## 21/12/2026 · AT-22, AT-27, AT-59, LV-17 · Bảy ô tháng 11
+
+Đã đẩy bản đối chiếu 61 ô lên main ở 8150754. Phần tiếp theo nằm ở nhánh codex/AT-22-AT-27-nov61. Chrome HELIOSOFFICIAL xem Trial 553, chi tiết đơn 335, 339 và 328, danh mục vắng, cài đặt đơn và khoảng miễn chốt. Xem lại bảng 558, 552, giữ 552 là bảng cuối. Không sửa dữ liệu, cài đặt hoặc giao diện. Nguồn công thức giữ khoảng tăng ca thực nhận dưới nửa phút sau khi loại trùng ca, kể cả khi bộ đếm phút bằng 0. Tôn trọng chỉnh tay về 0. API qua 2.405 kiểm thử trong 266 bộ.
+
+Chạy lại 2.434 ngày có ca. Bốn ô khớp có điều kiện về thời gian vắng, một ô khớp khi thử tính hai ca độc lập, hai ô chưa thể giải thích bằng cờ đơn. Chưa có chứng cứ để tự trừ giờ vắng có lương, bỏ công buổi sáng hay dùng chung chốt giữa ca cách xa nhau. Xem [biên bản bảy ô](test-reports/2026-12-21-at27-seven.md).
+
 ## 21/12/2026 · AT-22, AT-27, AT-28 · Đối chiếu 61 ô công tháng 11
 
 Chrome HELIOSOFFICIAL đã xem chi tiết ca Trial 545, công thức, từ khóa 553 và cài đặt chung. Giữ độ chính xác trước ROUND ở SHIFTS, trừ hợp các khoảng nghỉ khi tính muộn/sớm của ca cố định một khung, giữ giây giờ làm thêm và lượt cuối không ghi chiều theo chế độ đầu/cuối cùng ngày. Không đổi giao diện, cấu hình tiền phạt hay dữ liệu thật. Cần tính lại kỳ mở để có nguồn ca mới.

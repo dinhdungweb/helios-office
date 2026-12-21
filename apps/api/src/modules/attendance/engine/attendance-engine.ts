@@ -164,7 +164,7 @@ export type DayResult = {
   carryCompensatoryMinutes?: number;
   // Internal provenance for template formulas; never added a second time to raw attendance.
   missionCredits?: MissionCredit[] | null;
-  overtimeSpans?: Array<{start:string;end:string}> | null;
+  overtimeSpans?: Array<{start:string;end:string; subminuteKind?: "normal" | "rest" | "holiday"}> | null;
   carryOvertimeSpans?: Array<{start:string;end:string}> | null;
   // Physical worked time for calendar-day template keywords; not allocated
   // proportions, first/last punch estimates, or the hours granted manually.
@@ -412,7 +412,17 @@ export function calculateDay(input: DayInput): DayResult | null {
     }
     splitOvertime(result, windows, { holiday: Boolean(holiday), rest: !shift }, policy.timezone);
     const spans=unionIntervals(windows);
-    result.overtimeSpans=result.overtimeMinutes===0?[]:spans.reduce((sum,span)=>sum+minutes(span.end-span.start),0)===result.overtimeMinutes?spans.map(span=>({start:new Date(span.start).toISOString(),end:new Date(span.end).toISOString()})):null;
+    // A clipped request can have real time but no whole-minute bucket.
+    // Save its day kind explicitly. Never revive an HR override of zero.
+    const measuredMinutes = spans.reduce((sum, span) => sum + minutes(span.end - span.start), 0);
+    const subminuteRequest = result.overtimeMinutes === 0 && measuredMinutes === 0
+      && manual?.overtimeMinutes == null && !!input.overtimeWindows?.length;
+    if (result.overtimeMinutes === 0 && !subminuteRequest) result.overtimeSpans = [];
+    else if (measuredMinutes !== result.overtimeMinutes) result.overtimeSpans = null;
+    else result.overtimeSpans = spans.map(span => ({
+      start: new Date(span.start).toISOString(), end: new Date(span.end).toISOString(),
+      ...(subminuteRequest ? { subminuteKind: holiday ? "holiday" as const : shift ? "normal" as const : "rest" as const } : {})
+    }));
     if(result.carryOvertimeMinutes)result.carryOvertimeSpans=(shiftOvertime?.carrySpans??[]).map(span=>({start:new Date(span.start).toISOString(),end:new Date(span.end).toISOString()}));
     result.templateWorkSpans = null;
     if (shift?.type === "fixed" && result.scheduledStart && result.scheduledEnd && result.missionCredits !== null) {
