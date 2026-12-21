@@ -382,6 +382,17 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
     free.set(date, [...(free.get(date) ?? []), punch]);
   }
 
+  // Corrections belong to the declared work date, including overnight exits.
+  // On split days assign each correction once, by the same windows as raw logs.
+  const shiftExplanations = new Map<string, Date[]>();
+  for (const [date, corrections] of input.explanations ?? []) {
+    const windows = scheduled.filter(window => window.workDate.startsWith(date + ":"));
+    if (windows.length < 2) continue;
+    for (const [key, punches] of assignPunches(windows, corrections)) {
+      shiftExplanations.set(key, punches);
+    }
+  }
+
   const prepared = plan.map((day) => {
     // Trial 553: an employee's automatic schedule supplies the shift endpoints even
     // with punch-required absence windows. calculateDay still subtracts unpaid time.
@@ -389,7 +400,7 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
     const absenceRequiresPunches = input.absences?.get(day.date)?.some(absence => absence.requiresPunches);
     const automaticAttendance = day.autoAttendance && !tripRequiresPunches
       && (!absenceRequiresPunches || input.automaticAttendanceDates?.has(day.date) === true);
-    const explained = input.explanations?.get(day.date) ?? [];
+    const explained = shiftExplanations.get(day.key) ?? input.explanations?.get(day.date) ?? [];
     let recorded = day.shift ? assigned.get(day.key) ?? [] : free.get(day.date) ?? [];
     let rawRecorded = recorded;
     let autoCheckout = false;

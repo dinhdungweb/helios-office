@@ -1,3 +1,7 @@
+## 21/12/2026 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39 và LV-39
+
+Đối chiếu bảy mục trên Chrome HELIOSOFFICIAL. Sửa báo cáo qua năm, xuất máy, xét phép theo lịch sử và khoảng nghỉ, công ăn khi sửa về 0 và giải trình theo ca. Thử thêm chuyển quỹ nghỉ bù qua tháng. 2.434 ngày có ca trong tháng 11 giữ nguyên kết quả. [Phạm vi đã thử và các trường hợp còn thiếu trên Trial](test-reports/2026-12-21-at39-seven.md). Đã kiểm tra bản sửa trên nền `36f8618` trước khi đưa vào main. Tiếp theo cần mẫu Trial có chốt không nhãn qua đêm và tự chốt theo vị trí, kỳ công ăn đã chốt và dữ liệu phép, làm thêm trùng cấu hình.
+
 ## 21/12/2026 · CT-01, CT-02 · Tên loại hợp đồng cũ
 
 Chrome production, hồ sơ Dũng, bản e74e3ac. Danh sách có 3 hợp đồng. Chi tiết tải đủ 14 widget trong bố cục thử. Lọc một mã cho kết quả 1, lặp lại mã ở nhóm Hoặc vẫn 1, bỏ lọc về 3. Sổ bảo hiểm chưa có bản ghi, cả hai chỉ số bằng 0. Hủy rồi tải lại không còn widget thử. Hai hợp đồng cũ hiện mã loại vì thiếu liên kết dù có tên trong danh mục. Bổ sung tra tên theo mã chính xác cho danh sách, cá nhân, chi tiết, thống kê và xuất Excel. Giữ nguyên mã và dữ liệu liên kết. Không ghi dữ liệu nghiệp vụ production. CT-01 và CT-02 vẫn partial theo giới hạn đã ghi trong [biên bản](test-reports/2026-12-21-ct15-contract-statistics.md).

@@ -19,13 +19,17 @@ function fixture(overtime?: {requesterId: string; payload: Record<string, unknow
     attendanceReportViewer: { findMany: async () => [] },
     absenceReason: { findMany: async () => reasons },
     employee: { findMany: async () => employees },
-    request: { findMany: async ({where}: {where: {type: string}}) => where.type === "absence"
+    request: { findMany: async ({where}: {where: {type: string; fromDate: {lte: Date}; toDate: {gte: Date}}}) => where.type === "absence"
       ? [{requesterId: "a", payload: { kind: "company", ranges: [
         { date: day, reasonId: "client", minutes: 30 }, { date: day, reasonId: "away", minutes: 60 },
         { date: day, reasonId: "old", reasonName: "Đã ngừng", minutes: 15 },
         { date: day, minutes: 45 }, { date: "2026-10-08", reasonId: "other", reasonName: "Khác kỳ", minutes: 60 }
       ] }}]
-      : overtime ?? employees.map(e => ({ requesterId: e.id, payload: { date: day, fromTime: "18:00", toTime: "19:00", minutes: 60 }}))
+      : overtime?.filter(({ payload }) => {
+          if (typeof payload.date !== "string") return true;
+          const date = new Date(payload.date);
+          return date >= where.toDate.gte && date <= where.fromDate.lte;
+        }) ?? employees.map(e => ({ requesterId: e.id, payload: { date: day, fromTime: "18:00", toTime: "19:00", minutes: 60 }}))
     },
     attendanceDay: { findMany: async () => [{ employeeId: "b", workDate: new Date(day),
       checkIn: new Date(day + "T10:00Z"), checkOut: new Date(day + "T11:30Z") }] }
@@ -56,6 +60,24 @@ describe("AT-39 report data used by the screen and Excel", () => {
     const actual = await service.report(user, "overtime-actual", period);
     expect(actual.rows.map(r=>[r.cells.status, r.cells.hours])).toEqual([["Có",2],["Không",null]]);
   });
+  it("AT-39 keeps both years in range and isolates annual work and leave by employee before paging", async () => {
+    const entry = (date: string, minutes: number, compensationMode = "work", requesterId = "a") => ({
+      requesterId, payload: { date, minutes, compensationMode, fromTime: "18:00",
+        toTime: minutes === 120 ? "20:00" : minutes === 30 ? "18:30" : "19:00" }
+    });
+    const service = fixture([
+      entry("2026-01-01", 120), entry("2026-12-30", 30, "leave"), entry("2026-12-31", 60),
+      entry("2027-01-01", 60), entry("2027-12-31", 120, "leave"), entry("2027-01-01", 120, "work", "b")
+    ]);
+    const query = { from: "2026-12-31", to: "2027-01-01" };
+    const all = await service.report(user, "overtime", query);
+    expect(all.total).toBe(3);
+    expect(all.rows.map(({cells}) => [cells.code, cells.date, cells.hours, cells.yearHours, cells.yearLeaveHours]))
+      .toEqual([["a", query.from, 1, 3, 0.5], ["a", query.to, 1, 1, 2], ["b", query.to, 2, 2, null]]);
+    const page = await service.report(user, "overtime", { ...query, page: 2, limit: 1 });
+    expect(page).toMatchObject({ total: 3, pageCount: 3, rows: [all.rows[1]] });
+  });
+
   it("applies actual overtime status before counting and paging", async () => {
     const service = fixture();
     const all = await service.report(user, "overtime-actual", period);

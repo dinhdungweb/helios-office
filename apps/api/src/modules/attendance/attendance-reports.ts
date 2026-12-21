@@ -136,20 +136,22 @@ function approvedMinutes(range: ReportRange) {
 
 export function overtimeRequestReport(people: ReportPerson[], requests: OvertimeSource[], from: string, to: string) {
   const byPerson = new Map(people.map((person) => [person.id, person]));
-  const year = to.slice(0, 4);
   const yearly = new Map<string, { work: number; leave: number }>();
-  const lines: Array<{ person: ReportPerson; date: string; work: number; leave: number }> = [];
+  const lines: Array<{ person: ReportPerson; date: string; work: number; leave: number; annual: { work: number; leave: number } }> = [];
   for (const request of requests) {
     const person = byPerson.get(request.employeeId);
     if (!person) continue;
     for (const range of request.ranges) {
       const minutes = approvedMinutes(range);
-      const total = yearly.get(person.id) ?? { work: 0, leave: 0 };
-      if (range.date.startsWith(year)) {
-        if (request.compensatory) total.leave += range.minutes; else total.work += minutes;
-        yearly.set(person.id, total);
-      }
-      if (inRange(range.date, from, to)) lines.push({ person, date: range.date, work: request.compensatory ? 0 : minutes, leave: request.compensatory ? range.minutes : 0 });
+      const key = person.id + ":" + range.date.slice(0, 4);
+      const annual = yearly.get(key) ?? { work: 0, leave: 0 };
+      const work = request.compensatory ? 0 : minutes;
+      const leave = request.compensatory ? range.minutes : 0;
+      annual.work += work;
+      annual.leave += leave;
+      yearly.set(key, annual);
+      // Rows share this employee-year accumulator, including entries outside the displayed dates.
+      if (inRange(range.date, from, to)) lines.push({ person, date: range.date, work, leave, annual });
     }
   }
   const columns: ReportColumn[] = [...PERSON_COLUMNS, { key: "date", label: "Ngày", align: "center" },
@@ -160,7 +162,7 @@ export function overtimeRequestReport(people: ReportPerson[], requests: Overtime
     .map((line, index) => ({
       id: `${line.person.id}:${line.date}:${index}`, ...reportLinks(line.person),
       cells: { ...personCells(line.person), date: line.date, hours: hours(line.work), leaveHours: hours(line.leave),
-        yearHours: hours(yearly.get(line.person.id)?.work ?? 0), yearLeaveHours: hours(yearly.get(line.person.id)?.leave ?? 0) }
+        yearHours: hours(line.annual.work), yearLeaveHours: hours(line.annual.leave) }
     }));
   return { columns, rows };
 }

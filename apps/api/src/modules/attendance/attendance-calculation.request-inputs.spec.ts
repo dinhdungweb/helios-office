@@ -1,3 +1,4 @@
+import { compensationMovements, compensationPeriod } from "./attendance-template-compensation";
 import { dropTripsUnderLeave, toRequestInputs } from "./attendance-calculation.service";
 it("passes only a request's own punch requirement to absence and trip windows",()=>{
  const date=new Date("2026-12-02"),start=new Date("2026-12-02T01:00:00Z"),end=new Date("2026-12-02T10:00:00Z");
@@ -123,3 +124,28 @@ describe("AT-27 overtime Chốt=Có",()=>{
     expect(result.requestCompensatoryWindows.get("2026-12-11")).toEqual([{start:time("11T00:00"),end:time("11T01:30")}]);
   });
 });
+
+it.each([["pairs", 120], ["first_last", 150]] as const)(
+  "LV-39 keeps one credit on the request date and splits overnight attendance only, %s",
+  (punchPairing, minutes) => {
+    const date = "2026-11-30", start = +new Date(date + "T23:00:00+07:00");
+    const at = (minute: number) => new Date(start + minute * 60000);
+    const adjustment = { type: "overtime", paid: false, sourceRequestId: "ot",
+      workDate: new Date(date), checkIn: at(0), checkOut: at(150), before: { attendanceCloseRequested: true } };
+    const input = toRequestInputs([adjustment], {
+      timeZone: "Asia/Ho_Chi_Minh", overnightToStartDay: false, punchPairing,
+      recordedPunches: [-10, 45, 75, 75, 165].map(offset => ({ time: at(offset) })),
+    });
+    expect([...input.requestCompensatoryCredits]).toEqual([[date, [{requestId:"ot", minutes}]]]);
+    expect([...input.requestCompensatoryWindows.keys()]).toEqual([date, "2026-12-01"]);
+    const recorded = input.requestCompensatoryCredits.get(date)![0].minutes;
+    const movements = compensationMovements(2026, [{
+      field:"adjusted", requestId:"ot", effectiveDate:null, createdAt:at(180),
+      amount:Math.floor(recorded * 100 / 480) / 100,
+    }], new Map([["ot", {type:"overtime", status:"approved", payload:{},
+      overtimeCreditSource:{ minutesByDate:{[date]:recorded} }}]]), 480, "Asia/Ho_Chi_Minh");
+    expect(compensationPeriod(movements, "2026-12-01", "2026-12-31", "2026-12-21"))
+      .toMatchObject({COMPENSATORY_BEGIN:minutes / 60, COMPENSATORY_ADD:0, COMPENSATORY_REST:minutes / 60});
+    expect(input.overtime.size).toBe(0);
+  },
+);

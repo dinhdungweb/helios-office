@@ -160,6 +160,8 @@ export type PolicyPerson = {
   levelId: string | null;
   contracts: PolicyContract[];
   leaves: PolicyLeave[];
+  // HR timeline affects eligibility only. It never creates a leave debit.
+  suspensions?: { from: string; to: string | null; maternity: boolean }[];
   attendance: {
     date: string;
     worked: number;

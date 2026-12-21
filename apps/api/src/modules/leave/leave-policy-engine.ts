@@ -201,14 +201,14 @@ function suspended(p: LeavePolicyRule, person: PolicyPerson, start: string, end:
     const month = (day < Number(start.slice(8)) ? end : start).slice(0,7);
     return month + "-" + String(Math.min(day, Number(monthEnd(month).slice(8)))).padStart(2,"0");
   };
-  return person.leaves.some((l) => {
+  const excluded = (l: { from: string; to: string | null; maternity: boolean; paid?: boolean }) => {
     const enabled = l.maternity
       ? p.maternityExcluded
       : !l.paid &&
-        new Date(l.to).getTime() - new Date(l.from).getTime() >=
+        new Date(l.to ?? end).getTime() - new Date(l.from).getTime() >=
           29 * 86400000 &&
         p.longUnpaidExcluded;
-    if (!enabled || l.from > end || l.to < start)
+    if (!enabled || l.from > end || (l.to !== null && l.to < start))
       return false;
     const startCut = l.maternity
         ? p.maternityLeaveCutoff
@@ -218,6 +218,7 @@ function suspended(p: LeavePolicyRule, person: PolicyPerson, start: string, end:
       startCut !== null && l.from > cutoff(startCut)
     )
       return false;
+    if (l.to === null) return true;
     // toDate is inclusive. A return on the cutoff is not before it.
     const returned = new Date(Date.parse(l.to) + 86400000).toISOString().slice(0, 10);
     if (
@@ -225,7 +226,8 @@ function suspended(p: LeavePolicyRule, person: PolicyPerson, start: string, end:
     )
       return false;
     return true;
-  });
+  };
+  return person.leaves.some(excluded) || !!person.suspensions?.some(excluded);
 }
 export function monthlyPolicyGrant(
   config: LeavePolicyConfiguration,

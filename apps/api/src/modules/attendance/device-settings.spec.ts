@@ -83,6 +83,6 @@ describe("AT-32 spreadsheet devices", () => {
     expect(() => handler.parseParams({ ids: 'bad' })).toThrow();
     expect(() => handler.parseParams({ status: 'fake' })).toThrow();
     await handler.rows({ ids: ["device"], kind: "hanet" });
-    expect(prisma.attendanceDevice.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ id: { in: ["device"] }, AND: [{ machineType: "hanet" }, {}] }) }));
+    expect(prisma.attendanceDevice.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ id: { in: ["device"] }, AND: [{ machineType: "hanet" }] }) }));
   });
 });

@@ -270,7 +270,7 @@ export class AttendanceReportsService {
         return absenceReport(people, ranges, kinds, from, to);
       }
       case "overtime":
-        return overtimeRequestReport(people, await this.overtime(ids, `${to.slice(0, 4)}-01-01`, `${to.slice(0, 4)}-12-31`), from, to);
+        return overtimeRequestReport(people, await this.overtime(ids, `${from.slice(0, 4)}-01-01`, `${to.slice(0, 4)}-12-31`), from, to);
       case "late":
       case "early":
         return punctualityReport(people, await this.fineDays(ids,from,to,timeZone,user,templateId), key === "late" ? "lateMinutes" : "earlyMinutes");

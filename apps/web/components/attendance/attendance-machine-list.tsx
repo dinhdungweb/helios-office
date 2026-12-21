@@ -19,7 +19,7 @@ import styles from "./attendance-machines.module.css";
 const DEFAULT_COLUMNS = ["creator", "name", "status", "location", "code", "address", "from", "allow", "created"];
 const HANET_COLUMNS = ["creator", "status", "logs", "people", "location", "code", "connection", "sync", "from", "allow", "created"];
 const columnStore = { subscribe: (notify: () => void) => { window.addEventListener("storage", notify); return () => window.removeEventListener("storage", notify); }, snapshot: (key:string) => {try{return localStorage.getItem(key)??localStorage.getItem("helios:machine-columns")}catch{return null}}, server: () => null };
-const fold = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").toLowerCase();
+const fold = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase();
 const match = (device: AttendanceDeviceRecord, q: string) => fold([machineLabel(device), typeLabel(device.machineType), device.deviceId, device.locationName, device.storeCode, device.ipAddress].join(" ")).includes(fold(q));
 
 export { AttendanceDeviceSearch } from "./attendance-machine-search";
@@ -47,7 +47,7 @@ export function AttendanceMachineList({ data, access }: { data: Extract<DeviceBo
   const [selected, setSelected] = useState<string[]>([]); const [editing, setEditing] = useState<AttendanceDeviceRecord | null>(()=>data.devices.find(d=>d.id===params.get("edit"))??null); const [detail, setDetail] = useState<AttendanceDeviceRecord | null>(null); const [deleting, setDeleting] = useState<AttendanceDeviceRecord[] | null>(null);
   const [context, setContext] = useState<{ device: AttendanceDeviceRecord; x: number; y: number } | null>(null); const menu = useRef<HTMLDivElement>(null);
   const [notice, setNotice] = useState(""); const [error, setError] = useState(params.has("edit")&&!editing?"Không tìm thấy máy chấm công.":""); const [busy, setBusy] = useState(false);
-  const sort = params.get("sort") ?? "created"; const direction = params.get("order") === "desc" ? "desc" : "asc";
+  const sort = COLUMNS.find(c => c.key === params.get("sort"))?.key ?? "created"; const direction = params.get("order") === "desc" ? "desc" : "asc";
   const [columns,setColumns]=useState<string[]|null>(null);
   const storageKey="helios:machine-columns:"+kind;
   const defaults=kind==="hanet"?HANET_COLUMNS:DEFAULT_COLUMNS;
@@ -65,11 +65,18 @@ export function AttendanceMachineList({ data, access }: { data: Extract<DeviceBo
   const group=COLUMNS.find(c=>c.key===params.get("group"));
   const sortValue = (d:AttendanceDeviceRecord,key=sort) => ({name:machineLabel(d),code:d.deviceId,created:d.createdAt,status:d.status,from:d.syncFromDate??"",location:location(d),address:d.ipAddress??"",place:d.locationName??d.workplace?.name??"",people:d.employeeCount??0,employees:d.employeeNames??"",logs:d.logCount,sync:d.lastSyncAt??"",allow:punchLabel(d.allowedPunches),creator:d.createdByName??"",machineType:typeLabel(d.machineType),connection:syncLabel(d)}[key]??d.createdAt);
   const matching=data.devices.filter(d=>(!status||d.status===status)&&match(d,q));
-  const filtered = matching.filter(d => (kind === "all" || (kind === "hanet" ? d.machineType === "hanet" : d.machineType !== "hanet"))).sort((a, b) => (group?String(sortValue(a,group.key)).localeCompare(String(sortValue(b,group.key)),"vi"):0)||String(sortValue(a)).localeCompare(String(sortValue(b)), "vi",{numeric:true}) * (direction === "desc" ? -1 : 1));
+  const compare = (a: AttendanceDeviceRecord, b: AttendanceDeviceRecord) =>
+    (group ? String(sortValue(a, group.key)).localeCompare(String(sortValue(b, group.key)), "vi") : 0) ||
+    String(sortValue(a)).localeCompare(String(sortValue(b)), "vi", { numeric: true }) * (direction === "desc" ? -1 : 1);
+  const filtered = matching.filter(d => (kind === "all" || (kind === "hanet" ? d.machineType === "hanet" : d.machineType !== "hanet"))).sort(compare);
   const pageCount = Math.max(1, Math.ceil(filtered.length / 50)); const page = Math.min(Math.max(1, Number(params.get("page")) || 1), pageCount); const visible = filtered.slice((page - 1) * 50, page * 50);
   const shortcutColumns=[...new Set(params.get("fields")?.split(","))].filter(k=>COLUMNS.some(c=>c.key===k));
   const currentColumns = (columns ?? (shortcutColumns.length?shortcutColumns:undefined) ?? storedColumns ?? (kind === "hanet" ? HANET_COLUMNS : DEFAULT_COLUMNS)).flatMap(key => { const c = COLUMNS.find(c => c.key === key); return c ? [c] : []; });
-  const exportParams:Record<string,string>=selected.length?{ids:JSON.stringify(selected)}:filtered.length<=500?{ids:JSON.stringify(filtered.map(d=>d.id))}:{kind,q,status,filter:params.get("filter")??""};
+  const selectedIds = new Set(selected);
+  const exporting = selected.length ? data.devices.filter(d => selectedIds.has(d.id)).sort(compare) : filtered;
+  const exportParams: Record<string, string> = selected.length || exporting.length <= 500
+    ? { ids: JSON.stringify(exporting.map(d => d.id)) }
+    : { kind, q, status, filter: params.get("filter") ?? "", sort, order: direction, ...(group ? { group: group.key } : {}) };
 
   const openContext = (d: AttendanceDeviceRecord, x: number, y: number) => setContext({ device: d, x: Math.max(4,Math.min(x, window.innerWidth - 250)), y: Math.max(12, Math.min(y, window.innerHeight - 260)) });
   const replay = async (device: AttendanceDeviceRecord) => {

@@ -51,8 +51,10 @@ export function mealAttendanceCount(day:{shiftId:string|null;status:string;worke
   const snapshot=day.policySnapshot as {shiftParts?:Array<{workedMinutes:number}>;shiftCode?:string}|null;
   const parts=snapshot?.shiftParts;
   const planned=day.shiftId?(parts?.length||snapshot?.shiftCode?.split(" + ").length||1):0;
-  const correctedSingle = planned === 1 && day.flags?.includes("manual");
-  const shift = !planned ? 0
+  const manual = day.flags?.includes("manual");
+  const correctedSingle = planned === 1 && manual;
+  // Zero worked minutes are unambiguous even when the old split is stale.
+  const shift = !planned || (manual && day.workedMinutes === 0) ? 0
     : parts?.length && !correctedSingle ? parts.filter(part => part.workedMinutes > 0).length
     : day.workedMinutes > 0 ? planned : 0;
   return {planned,shift,overtime:day.overtimeMinutes>0?1:0,absent:day.status==="absent"};

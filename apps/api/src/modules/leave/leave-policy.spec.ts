@@ -854,3 +854,79 @@ it("AT-35 retains eligibility at exactly the unpaid limit and blocks the next fr
   expect(monthlyPolicyGrant(config, person({ leaves }), "2026-01", "2026-01-03").annual).toBe(1);
   expect(monthlyPolicyGrant(config, person({ leaves }), "2026-01", "2026-01-04").annual).toBe(0);
 });
+
+describe("AT-34/35 employment history in leave balances", () => {
+  async function load(events: [string, string, string?][], departures: string[] = []) {
+    const findUnique = jest.fn().mockResolvedValue({
+      id: "qa", startDate: new Date("2026-01-01"), workHistory: [],
+      terminations: departures.map(day => ({ lastWorkingDate: new Date(day) })),
+      contracts: [{ type: "official", startDate: new Date("2026-01-01") }],
+      employmentEvents: events.map(([status, from, to]) => ({
+        status, startsOn: new Date(from), endsOn: to ? new Date(to) : null,
+      })),
+    });
+    const empty = { findMany: async () => [] };
+    const service = new LeavePolicySettingsService({
+      employee: { findUnique }, request: empty, attendanceDay: empty, department: empty,
+    } as never, {} as never, {} as never);
+    const staff = await service.person("qa", 2026);
+    expect(findUnique.mock.calls[0][0].select.employmentEvents.where).toEqual({ cancelledAt: null });
+    return staff;
+  }
+
+  it("blocks an advance for a planned departure only when the policy requires it", async () => {
+    const staff = await load([["STOP_WORKING", "2099-03-01"]]);
+    const { config, p } = setup({ advanceEnabled: true, advanceMode: "custom", advanceDays: 2 });
+    expect(policyAdvance(config, staff, "2026-04-01")).toBe(2);
+    p.blockAdvanceOnTermination = true;
+    expect(policyAdvance(config, staff, "2026-04-01")).toBe(0);
+  });
+
+  it.each([["2026-01-29", 1], ["2026-01-30", 0]] as const)(
+    "uses inclusive HR leave through %s without creating another request",
+    async (end, expected) => {
+      const staff = await load([["LEAVE_UNPAID", "2026-01-01", end]]);
+      const { config } = setup({ longUnpaidExcluded: true });
+      expect(staff.leaves).toEqual([]);
+      expect(monthlyPolicyGrant(config, staff, "2026-01", "2026-01-31").annual).toBe(expected);
+      expect(monthlyPolicyGrant(config, staff, "2026-02", "2026-02-28").annual).toBe(1);
+    },
+  );
+
+  it("does not keep blocking a returning employee for an old departure", async () => {
+    const staff = await load([["STOP_WORKING", "2026-01-02"], ["WORKING", "2026-01-03"]], ["2026-01-02"]);
+    expect(staff.hasTermination).toBe(false);
+  });
+
+  it("respects early return and does not mistake temporary leave for resignation", async () => {
+    const staff = await load([["LEAVING", "2026-01-01", "2026-04-30"], ["WORKING", "2026-02-04"]]);
+    const { config } = setup({ maternityExcluded: true, maternityReturnCutoff: 5 });
+    expect(staff.hasTermination).toBe(false);
+    expect(monthlyPolicyGrant(config, staff, "2026-01", "2026-01-31").annual).toBe(0);
+    expect(monthlyPolicyGrant(config, staff, "2026-02", "2026-02-28").annual).toBe(1);
+    expect(monthlyPolicyGrant(config, staff, "2026-03", "2026-03-31").annual).toBe(1);
+  });
+});
+
+it("AT-35 separates disjoint ranges and retains the inclusive calendar dates of a single request", async () => {
+  const employee = { id:"qa", startDate:new Date("2026-01-01"), workHistory:[], employmentEvents:[],
+    terminations:[], contracts:[{ type:"official", startDate:new Date("2026-01-01") }] };
+  const first = "2026-01-02", last = "2026-02-02";
+  const days = [first, last].map(date => ({ date, units:1 }));
+  const ranges = days.map(({date}) => ({fromDate:date, toDate:date}));
+  const database = {
+    employee:{findUnique:async()=>employee},
+    request:{findMany:async()=>[{fromDate:new Date(first), toDate:new Date(last), payload:{days, ranges, paid:false}}]},
+    department:{findMany:async()=>[]}, attendanceDay:{findMany:async()=>[]},
+  };
+  const service = new LeavePolicySettingsService(database as never, {} as never, {} as never);
+  const {config} = setup({longUnpaidExcluded:true});
+  const jan = async () => monthlyPolicyGrant(config, await service.person("qa", 2026), "2026-01", "2026-01-31").annual;
+  expect(await jan()).toBe(1);
+  ranges.splice(0, 2, {fromDate:first, toDate:last});
+  expect(await jan()).toBe(0);
+  ranges.splice(0, 1, {fromDate:"2026-01-18", toDate:last}, {fromDate:first, toDate:"2026-01-17"});
+  expect(await jan()).toBe(0);
+  ranges.length = 0;
+  expect(await jan()).toBe(0);
+});

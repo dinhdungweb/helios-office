@@ -125,3 +125,30 @@ it("limits history to device exports requested by this account", async () => {
     expect.objectContaining({ where: { createdById: "me", type: "attendance-devices" } }),
   );
 });
+
+it("AT-32 retains the visible grouping, numeric order and accent-insensitive search above 500 devices", async () => {
+  const devices = Array.from({ length: 502 }, (_, i) => ({
+    deviceId: "M" + i, status: i % 2 ? "inactive" : "active", machineType: "other",
+    deviceName: i === 501 ? "Kho" : "Văn phòng", createdAt: new Date("2026-01-01"),
+  }));
+  const handler = new DeviceTransferHandler({
+    attendanceDevice: { findMany: async () => devices }, $queryRaw: async () => [],
+  } as never, {} as never);
+  const params = handler.parseParams({ sort: "code", order: "desc", group: "status", q: "van phong", fields: ["code","name"] });
+  const [sheet] = await handler.sheets(params, {} as never);
+  expect(sheet.rows).toHaveLength(501);
+  expect(sheet.rows[0]).toEqual({code:"M500", name:"Văn phòng"});
+  expect(sheet.rows[250].code).toBe("M0");
+  expect(sheet.rows[251].code).toBe("M499");
+  expect(sheet.rows.at(-1)?.code).toBe("M1");
+  for (const invalid of [{sort:"constructor"}, {order:"bad"}, {group:"apiKey"}]) {
+    expect(() => handler.parseParams(invalid)).toThrow();
+  }
+});
+
+it("AT-32 keeps multi-page selection bounded independently of unselected export", () => {
+  const handler = new DeviceTransferHandler({} as never, {} as never);
+  const ids = Array.from({length: 2000}, (_, i) => "id" + i);
+  expect(handler.parseParams({ids:JSON.stringify(ids)}).ids).toEqual(ids);
+  expect(() => handler.parseParams({ids:[...ids, "overflow"]})).toThrow();
+});

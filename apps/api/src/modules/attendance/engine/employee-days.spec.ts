@@ -682,6 +682,15 @@ describe("AT-38 position checkout in a split workday", () => {
     expect(run({ ...input, punches, positionId: "other" })[0].result?.flags).not.toContain("auto_checkout");
   });
 
+  it("keeps an approved morning checkout separate from a position checkout in the afternoon", () => {
+    const day = run({ ...input, punches: [vn(date, "08:10"), vn(date, "13:00")],
+      explanations: new Map([[date, [vn(date, "11:40")]]]) })[0];
+    expect(day.punchCount).toBe(3);
+    expect(day.result?.workedMinutes).toBe(450);
+    expect(day.result?.checkOut).toEqual(vn(date, "17:00"));
+    expect(day.result?.flags).toContain("auto_checkout");
+  });
+
   it("does not create a second arrival from a checkout at the boundary", () => {
     const noon = vn(date, "12:00");
     const day = run({ ...input, shifts: new Map([

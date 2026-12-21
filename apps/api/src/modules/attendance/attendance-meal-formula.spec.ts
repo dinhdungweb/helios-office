@@ -51,3 +51,12 @@ it.each([[480, 0, 0], [0, 480, 1]])(
     expect(mealAttendanceCount(edited)).toMatchObject({ planned: 1, shift: expected });
   }
 );
+
+it("AT-37 clears the worked marker when a multi-shift day is corrected to zero", () => {
+  const edited = { ...day, workedMinutes: 0, workUnits: 0, status: "absent",
+    flags: ["manual", "multiple_shifts"], policySnapshot: { shiftParts: [source, source] } };
+  expect(mealAttendanceCount(edited)).toEqual({ planned: 2, shift: 0, overtime: 1, absent: true });
+  expect(mealForAttendanceDay(edited, shift, overtime)).toMatchObject({
+    issue: expect.stringContaining("nhiều ca"), shift: null, overtime: 1,
+  });
+});

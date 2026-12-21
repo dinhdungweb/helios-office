@@ -10,7 +10,7 @@ import { AuditService } from "../../common/audit/audit.service";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
-import { localDate } from "../attendance/engine/zoned-time";
+import { addDays, localDate } from "../attendance/engine/zoned-time";
 import { parseLeavePolicyConfiguration } from "./leave-policy-validation";
 import { policyAdvance, policyFor } from "./leave-policy-engine";
 import type {
@@ -22,6 +22,25 @@ import type {
 type Client = PrismaService | Prisma.TransactionClient;
 const date = (v: Date) => localDate(v.getTime(), "Asia/Ho_Chi_Minh");
 const today = () => date(new Date());
+// Use continuous calendar intervals, not the envelope of a multi-range
+// request. Only older requests without ranges need the stored envelope.
+function continuousLeaveRanges(input: unknown) {
+  const valid = (value: unknown): value is string =>
+    typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value));
+  const ranges: { from: string; to: string }[] = [];
+  if (!Array.isArray(input)) return ranges;
+  const ordered = input.flatMap(row =>
+    valid(row?.fromDate) && valid(row?.toDate) && row.fromDate <= row.toDate
+      ? [{ from: row.fromDate as string, to: row.toDate as string }] : []
+  ).sort((a, b) => a.from.localeCompare(b.from));
+  for (const range of ordered) {
+    const previous = ranges.at(-1);
+    if (!previous || range.from > addDays(previous.to, 1)) ranges.push(range);
+    else if (range.to > previous.to) previous.to = range.to;
+  }
+  return ranges;
+}
+
 export const LEAVE_POLICY_PERMISSION = "permission.leave.manage";
 @Injectable()
 export class LeavePolicySettingsService {
@@ -221,13 +240,19 @@ export class LeavePolicySettingsService {
             contractType: { select: { isProbation: true } },
           },
         },
+        employmentEvents: {
+          where: { cancelledAt: null },
+          orderBy: [{ startsOn: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+          select: { status: true, startsOn: true, endsOn: true },
+        },
         workHistory: {
           where: { kind: { in: ["hire", "termination"] } },
           select: { effectiveDate: true, kind: true },
         },
         terminations: {
           where: { cancelledAt: null },
-          select: { id: true },
+          orderBy: { lastWorkingDate: "desc" },
+          select: { lastWorkingDate: true },
           take: 1,
         },
       },
@@ -272,36 +297,49 @@ export class LeavePolicySettingsService {
     const leaves = requests.flatMap((r) => {
       const p = (r.payload ?? {}) as {
         days?: { date?: unknown; units?: unknown }[];
+        ranges?: unknown;
         paid?: unknown;
         deductsBalance?: unknown;
         leaveTypeCode?: unknown;
         leaveTypeName?: unknown;
       };
-      return (Array.isArray(p.days) ? p.days : []).flatMap((d) =>
-        typeof d.date === "string" &&
-        /^\d{4}-\d{2}-\d{2}$/.test(d.date) &&
-        typeof d.units === "number" &&
-        Number.isFinite(d.units) &&
-        d.units > 0
-          ? [
-              {
-                date: d.date,
-                units: d.units,
-                code:
-                  typeof p.leaveTypeCode === "string"
-                    ? p.leaveTypeCode
-                    : (r.subType ?? ""),
-                paid: p.paid === true,
-                deductsBalance: p.deductsBalance === true,
-                from: r.fromDate ? date(r.fromDate) : d.date,
-                to: r.toDate ? date(r.toDate) : d.date,
-                maternity: /maternity|thai sản/i.test(
-                  `${p.leaveTypeCode ?? ""} ${p.leaveTypeName ?? ""}`,
-                ),
-              },
-            ]
-          : [],
-      );
+      const ranges = continuousLeaveRanges(p.ranges);
+      return (Array.isArray(p.days) ? p.days : []).flatMap((d) => {
+        const day = d.date;
+        if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
+            typeof d.units !== "number" || !Number.isFinite(d.units) || d.units <= 0) return [];
+        const period = ranges.find(range => range.from <= day && day <= range.to);
+        return [{
+          date: day, units: d.units,
+          code: typeof p.leaveTypeCode === "string" ? p.leaveTypeCode : (r.subType ?? ""),
+          paid: p.paid === true, deductsBalance: p.deductsBalance === true,
+          from: period?.from ?? (!ranges.length && r.fromDate ? date(r.fromDate) : day),
+          to: period?.to ?? (!ranges.length && r.toDate ? date(r.toDate) : day),
+          maternity: /maternity|thai sản/i.test(`${p.leaveTypeCode ?? ""} ${p.leaveTypeName ?? ""}`),
+        }];
+      });
+    });
+    // A later HR status supersedes even an open or longer planned absence.
+    // Fetch every status so an early return also ends the exclusion.
+    const events = employee.employmentEvents;
+    const currentDay = today();
+    const returns = [
+      date(employee.startDate),
+      ...events.filter(e => e.status === "WORKING").map(e => date(e.startsOn)),
+      ...employee.workHistory.filter(h => h.kind === "hire").map(h => date(h.effectiveDate)),
+    ].filter(day => day <= currentDay);
+    const latestStart = returns.sort().at(-1) ?? date(employee.startDate);
+    const suspensions = events.flatMap((event, index) => {
+      if (event.status !== "LEAVING" && event.status !== "LEAVE_UNPAID") return [];
+      const next = events[index + 1]?.startsOn;
+      const last = next && (!event.endsOn || next <= event.endsOn)
+        ? new Date(next.getTime() - 86400000)
+        : event.endsOn;
+      if (last && last < event.startsOn) return [];
+      return [{
+        from: date(event.startsOn), to: last ? date(last) : null,
+        maternity: event.status === "LEAVING",
+      }];
     });
     return {
       id: employee.id,
@@ -326,6 +364,7 @@ export class LeavePolicySettingsService {
         probation: c.contractType?.isProbation ?? false,
       })),
       leaves,
+      suspensions,
       attendance: attendance.map((a) => ({
         date: date(a.workDate),
         worked: a.workedMinutes,
@@ -336,7 +375,10 @@ export class LeavePolicySettingsService {
         date: date(h.effectiveDate),
         kind: h.kind,
       })),
-      hasTermination: !!employee.endDate || employee.terminations.length > 0,
+      hasTermination: !!employee.endDate ||
+        employee.terminations.some(row => date(row.lastWorkingDate) >= latestStart) ||
+        events.some(event => event.status === "STOP_WORKING" && date(event.startsOn) >= latestStart) ||
+        employee.workHistory.some(row => row.kind === "termination" && date(row.effectiveDate) >= latestStart),
     };
   }
   async advance(

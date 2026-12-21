@@ -14,7 +14,7 @@ import { validate } from "class-validator";
 import { CreateAttendanceDeviceDto as DeviceDto } from "./attendance-devices.dto";
 
 const folded = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").toLowerCase().trim();
-type Params = { fields?:string[]; filter?: string; ids?: string[]; kind?: string; q?: string; status?: string };
+type Params = { fields?:string[]; filter?: string; ids?: string[]; kind?: string; q?: string; status?: string; sort?: string; order?: "asc" | "desc"; group?: string };
 type Row = CreateAttendanceDeviceDto;
 const ALLOWED = { both: "Checkin/Checkout", in: "Chỉ checkin", out: "Chỉ checkout" };
 
@@ -97,9 +97,14 @@ export class DeviceTransferHandler implements ImportHandler<Row>, ExportHandler<
   parseParams(input: unknown): Params {
     const p = { ...((input ?? {}) as Params) };
     if (typeof p.ids === "string") { try { p.ids = JSON.parse(p.ids); } catch { throw new BadRequestException("Danh sách máy không hợp lệ."); } }
-    if ((p.ids !== undefined && (!Array.isArray(p.ids) || p.ids.length > 500 || p.ids.some(id => typeof id !== "string"))) || (p.kind && !["all", "hanet", "other"].includes(p.kind)) || (p.status && !["active", "inactive"].includes(p.status)) || (p.q !== undefined && (typeof p.q !== "string" || p.q.length > 200))) throw new BadRequestException("Bộ lọc máy không hợp lệ.");
+    if ((p.ids !== undefined && (!Array.isArray(p.ids) || p.ids.length > 2000 || p.ids.some(id => typeof id !== "string"))) || (p.kind && !["all", "hanet", "other"].includes(p.kind)) || (p.status && !["active", "inactive"].includes(p.status)) || (p.q !== undefined && (typeof p.q !== "string" || p.q.length > 200))) throw new BadRequestException("Bộ lọc máy không hợp lệ.");
     if (p.filter !== undefined) { if (typeof p.filter !== "string") throw new BadRequestException("Bộ lọc không hợp lệ."); parseDeviceFilter(p.filter); }
-    return { fields:deviceExportFields(p.fields).map(c=>c.key), filter: p.filter, ids: p.ids, kind: p.kind, q: p.q, status: p.status };
+    for (const key of [p.sort, p.group]) {
+      if (key !== undefined) deviceExportFields([key]);
+    }
+    if (p.order !== undefined && p.order !== "asc" && p.order !== "desc")
+      throw new BadRequestException("Thứ tự sắp xếp máy không hợp lệ.");
+    return { fields:deviceExportFields(p.fields).map(c=>c.key), sort: p.sort, order: p.order, group: p.group, filter: p.filter, ids: p.ids, kind: p.kind, q: p.q, status: p.status };
   }
   async sheets(params:Params,context:TransferContext){
     const columns=deviceExportFields(params.fields);
@@ -110,12 +115,20 @@ export class DeviceTransferHandler implements ImportHandler<Row>, ExportHandler<
     }];
   }
   async rows(params: Params,context?:TransferContext):Promise<Record<string,string|number|null>[]> {
-    const devices = await this.prisma.attendanceDevice.findMany({ where: {
+    const candidates = await this.prisma.attendanceDevice.findMany({ where: {
       ...(params.ids ? { id: { in: params.ids } } : {}),
       ...(params.status ? { status: params.status } : {}),
       AND: [params.kind === "hanet" ? { machineType: "hanet" } : params.kind === "other" ? { OR: [{ machineType: null }, { machineType: { not: "hanet" } }] } : {},
-        params.q ? { OR: ["deviceId", "deviceName", "locationName", "storeCode", "ipAddress"].map(key => ({ [key]: { contains: params.q, mode: "insensitive" } })) } : {}]
-    }, include: {workplace:{select:{name:true}}}, orderBy: { createdAt: "desc" } });
+      ]
+    }, include: {workplace:{select:{name:true}}}, orderBy: params.sort || params.group
+      ? [{ status: "asc" }, { deviceId: "asc" }] : { createdAt: "desc" } });
+    type Machine = (typeof candidates)[number];
+    const label = (d: Machine) => (d.machineType !== "other" && DEVICE_TYPE_LABELS[d.machineType ?? ""]) || d.deviceName || d.deviceId;
+    // Match the list's visible names, including type labels and Vietnamese accents.
+    const q = folded(params.q ?? "");
+    const devices = q ? candidates.filter(d => folded([
+      label(d), DEVICE_TYPE_LABELS[d.machineType ?? ""] ?? "Loại khác", d.deviceId, d.locationName, d.storeCode, d.ipAddress,
+    ].join(" ")).includes(q)) : candidates;
     // The table sends IDs in display order. SQL IN does not preserve that order.
     if (params.ids?.length) {
       const order = new Map(params.ids.map((id, index) => [id, index]));
@@ -125,17 +138,47 @@ export class DeviceTransferHandler implements ImportHandler<Row>, ExportHandler<
     const facts = await deviceFilterFacts(this.prisma, devices.map(d => d.deviceId), context?.scope);
     const exportNames = !params.fields || params.fields.includes("employees");
     const filterNames = filter.some(group => group.some(c => c.field === "employeeNames"));
-    const names = context && (exportNames || filterNames)
+    const names = context && (exportNames || filterNames || params.sort === "employees" || params.group === "employees")
       ? await deviceEmployeeLabels(this.prisma, context.scope, facts)
       : new Map<string, string>();
     const date=(v:Date|null,time=false)=>v?new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Ho_Chi_Minh",dateStyle:"short",...(time?{timeStyle:"short"}:{})}).format(v):null;
-    return devices.filter(d => matchesDeviceFilter({ ...d, employeeNames: names.get(d.deviceId) ?? "", logCount: facts.get(d.deviceId)?.logs ?? 0, employeeCount: facts.get(d.deviceId)?.people ?? 0 }, filter, facts.get(d.deviceId)?.employees ?? [])).map(d => ({
-      creator:d.createdByName,created:date(d.createdAt),from:date(d.syncFromDate),code:d.deviceId,
-      name:DEVICE_TYPE_LABELS[d.machineType??""]||d.deviceName||d.deviceId,place:d.locationName || d.workplace?.name || null,
-      location:[d.storeCode,d.locationName || d.workplace?.name].filter(Boolean).join(" - ") || null,address:d.ipAddress,connection:deviceSyncState(d.lastSyncAt) === "synced" ? "Đã đồng bộ" : "Đang đồng bộ",allow:ALLOWED[d.allowedPunches as keyof typeof ALLOWED]??ALLOWED.both,
-      logs:facts.get(d.deviceId)?.logs??0,people:facts.get(d.deviceId)?.people??0,
-      employees:exportNames ? names.get(d.deviceId) ?? null : null,sync:date(d.lastSyncAt,true),
-      machineType: DEVICE_TYPE_LABELS[d.machineType ?? ""] ?? "", status: d.status === "active" ? "Hoạt động" : "Tạm dừng",  }));
+    const results = devices.flatMap(d => {
+      const employees = names.get(d.deviceId) ?? "";
+      const counts = facts.get(d.deviceId);
+      const logs = counts?.logs ?? 0, people = counts?.people ?? 0;
+      if (!matchesDeviceFilter({ ...d, employeeNames: employees, logCount: logs, employeeCount: people },
+        filter, counts?.employees ?? [])) return [];
+      const place = d.locationName || d.workplace?.name || null;
+      const row = {
+        creator: d.createdByName, created: date(d.createdAt), from: date(d.syncFromDate), code: d.deviceId,
+        name: label(d), place, location: [d.storeCode, place].filter(Boolean).join(" - ") || null,
+        address: d.ipAddress, connection: deviceSyncState(d.lastSyncAt) === "synced" ? "Đã đồng bộ" : "Đang đồng bộ",
+        allow: ALLOWED[d.allowedPunches as keyof typeof ALLOWED] ?? ALLOWED.both,
+        logs, people, employees: exportNames && employees ? employees : null, sync: date(d.lastSyncAt, true),
+        machineType: DEVICE_TYPE_LABELS[d.machineType ?? ""] ?? "", status: d.status === "active" ? "Hoạt động" : "Tạm dừng",
+      };
+      // Dates sort chronologically, staff names may be used for ordering even
+      // when that column is omitted. Never return these sort keys in the file.
+      const value = (key?: string) => {
+        switch (key) {
+          case "created": return d.createdAt?.toISOString() ?? "";
+          case "from": return d.syncFromDate?.toISOString() ?? "";
+          case "sync": return d.lastSyncAt?.toISOString() ?? "";
+          case "employees": return employees;
+          case "status": return d.status;
+          case "machineType": return row.machineType || "Loại khác";
+          case "location": return row.location || "--";
+          default: return key ? String(row[key as keyof typeof row] ?? "") : "";
+        }
+      };
+      return [{ row, group: value(params.group), sort: value(params.sort) }];
+    });
+    if (!params.ids && (params.sort || params.group)) {
+      const sign = params.order === "desc" ? -1 : 1;
+      results.sort((a, b) => a.group.localeCompare(b.group, "vi") ||
+        a.sort.localeCompare(b.sort, "vi", { numeric: true }) * sign);
+    }
+    return results.map(({row}) => row);
   }
   fileName() { return "may-cham-cong.xlsx"; }
 }
