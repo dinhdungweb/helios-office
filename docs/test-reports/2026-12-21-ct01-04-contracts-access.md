@@ -24,3 +24,13 @@ Mở Trial và Helios QA trong Chrome HELIOSOFFICIAL. Dùng phiên trình duyệ
 ## Kiểm thử
 
 API contracts, salary-profiles, approvals 289/289. Web hợp đồng và lương 62/62. UI policy 202/202. ESLint các tệp thay đổi, kiểm tra kiểu, build API và build Web webpack đều đạt.
+
+## Hậu kiểm production b9ec81e
+
+Ngày 21/12/2026, sau khi xác nhận web, API và worker đều dùng b9ec81e có chứa 294550a, đã tải lại bốn màn hình trong Chrome HELIOSOFFICIAL ở 1.920 × 791 px. Dữ liệu production vẫn là ba hợp đồng, không có mã thử. Các kiểm tra sau phát hành không lưu biểu mẫu hay thay đổi hợp đồng trên production.
+
+- Danh sách Tất cả, Hết hiệu lực, Loại Hợp đồng có lần lượt 17, 10 và 13 cột dữ liệu giống mẫu. Vị trí ngang và độ rộng từng cột khớp Trial. Trình chọn rộng 360 px, tìm không dấu, 36 trường. Xem nhanh từ menu hàng mở được bản ghi tương ứng.
+- Thêm mới, chọn nhân sự điền 21/12/2026. Đổi loại 12 tháng, 6 tháng, không xác định thời hạn lần lượt cho 20/12/2027, 20/06/2027, trống. Tải lại form để bỏ thay đổi.
+- Sửa, trường nhân sự có giá trị, chỉ đọc. Nút cập nhật cả hai form vẫn ở x=102, y=743. Ký số vô hiệu hóa.
+- Chi tiết, kiểm tra thứ tự Liên quan, Thảo luận, Đính kèm. Mở Lịch sử hoạt động từ menu. Mở năm bố cục sau đó hủy.
+- Tiêu đề trên b9ec81e cao 45 px so với 44,5 px trên Trial, làm hàng dữ liệu đầu bắt đầu ở y=218 thay vì 217,5. Chỉnh riêng chiều cao phần đầu bảng cho ba thẻ.

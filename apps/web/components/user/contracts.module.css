@@ -117,7 +117,8 @@
 .directory .panes table :is(td, th):first-child {
   text-align: center;
 }
-.directory .panes thead th {
+.directory .panes table thead th {
+  height: 44.5px;
   position: sticky;
   top: 0;
   z-index: 2;
