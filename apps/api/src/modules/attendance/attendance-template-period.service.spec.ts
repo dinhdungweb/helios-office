@@ -238,3 +238,19 @@ it("AT-61 rejects an effective appendix change before the period is sealed",asyn
  await expect(service.change(actor,"t",{month:"2026-11",action:"lock"})).rejects.toThrow("Dữ liệu vừa thay đổi");
  expect(prisma.attendanceTemplatePeriod.upsert).not.toHaveBeenCalled();
 });
+
+it("AT-37 keeps the locked meal value and shift count after an attendance correction", async () => {
+  const { service, prisma, templates } = fixture();
+  const cell = {
+    date: "2026-11-27",
+    meal: { shift: 1, overtime: 0, total: 1, issue: null },
+    mealCount: { planned: 2, shift: 1, overtime: 0, absent: false },
+  };
+  prisma.attendanceTemplatePeriod.findUnique.mockResolvedValue({
+    employeeIds: ["e"], lockedAt: new Date(),
+    snapshot: { ...result, items: [{ ...result.items[0], cells: [cell] }] },
+  } as never);
+  const report = await service.report(actor, "t", { month: "2026-11" });
+  expect(report.items[0].cells).toMatchObject([cell]);
+  expect(templates.report).not.toHaveBeenCalled();
+});

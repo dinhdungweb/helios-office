@@ -794,3 +794,63 @@ describe("AT-35 short calendar months", () => {
     ).toBe("2026-02-28");
   });
 });
+
+describe("AT-34/35 mixed working days and effective policies", () => {
+  it("earns one day after ten 0.10 shifts even when a paid day off is interleaved", () => {
+    const { config } = setup({ grantDay: "actual_worked", grantWorkedDays: 1, minimumWorkedDays: 1 });
+    const attendance = Array.from({ length: 11 }, (_, i) => ({
+      date: "2026-01-" + String(i + 1).padStart(2, "0"),
+      worked: i === 4 ? 0 : 48, units: i === 4 ? 0 : 0.1, paidLeave: i === 4 ? 1 : 0
+    }));
+    const staff = person({ attendance });
+    expect(monthlyPolicyGrant(config, staff, "2026-01", "2026-01-10").annual).toBe(0);
+    expect(monthlyPolicyGrant(config, staff, "2026-01", "2026-01-11")).toMatchObject({
+      date: "2026-01-11", annual: 1
+    });
+  });
+
+  it("does not count a double shift twice or use time off to reach the worked threshold", () => {
+    const { config } = setup({ grantDay: "actual_worked", grantWorkedDays: 2 });
+    const staff = person({ attendance: [
+      { date: "2026-01-03", worked: 600, units: 2, paidLeave: 0 },
+      { date: "2026-01-04", worked: 120, units: 0.25, paidLeave: 0.75 },
+      { date: "2026-01-05", worked: 360, units: 0.75, paidLeave: 0 }
+    ] });
+    expect(monthlyPolicyGrant(config, staff, "2026-01", "2026-01-04").annual).toBe(0);
+    expect(monthlyPolicyGrant(config, staff, "2026-01", "2026-01-05").date).toBe("2026-01-05");
+  });
+
+  it("uses the first matching scope and applies the new contract on the start date only", () => {
+    const { config, p } = setup({ employees: ["qa"], contractTypes: ["ct"], grantOnContractStart: true });
+    config.policies.push({ ...p, id: "department", employees: [], departments: ["team"], annualDays: 24 });
+    const staff = person({ contracts: [
+      { type: "probation", typeId: "trial", start: "2026-01-01", end: "2026-02-14", probation: true },
+      { type: "official", typeId: "ct", start: "2026-02-15", end: null, probation: false }
+    ] });
+    expect(monthlyPolicyGrant(config, staff, "2026-02", "2026-02-14").annual).toBe(0);
+    expect(monthlyPolicyGrant(config, staff, "2026-02", "2026-02-15")).toMatchObject({
+      date: "2026-02-15", annual: 2
+    });
+    expect(monthlyPolicyGrant(config, staff, "2026-03", "2026-03-31").annual).toBe(1);
+  });
+
+  it.each([["2026-03-02", 1], ["2026-03-03", 0]] as const)(
+    "checks the full unpaid period ending %s in the winning policy across a short February", (to, annual) => {
+      const { config, p } = setup({ longUnpaidExcluded: true, positions: ["dev"] }, 26);
+      config.policies.push({ ...p, id: "fallback", positions: [], longUnpaidExcluded: false });
+      const staff = person({ leaves: [{ date: "2026-03-01", units: 1, code: "UP",
+        paid: false, deductsBalance: false, from: "2026-02-02", to, maternity: false }] });
+      expect(monthlyPolicyGrant(config, staff, "2026-02", "2026-03-25").annual).toBe(annual);
+      expect(monthlyPolicyGrant(config, staff, "2026-03", "2026-04-25").annual).toBe(1);
+    });
+});
+
+it("AT-35 retains eligibility at exactly the unpaid limit and blocks the next fraction", () => {
+  const { config } = setup({ maxUnpaidDays: 0.3 });
+  const absence = (date: string, units: number) => ({
+    date, units, paid: false, deductsBalance: false, maternity: false, code: "UP", from: date, to: date,
+  });
+  const leaves = [absence("2026-01-02", 0.1), absence("2026-01-03", 0.2), absence("2026-01-04", 0.005)];
+  expect(monthlyPolicyGrant(config, person({ leaves }), "2026-01", "2026-01-03").annual).toBe(1);
+  expect(monthlyPolicyGrant(config, person({ leaves }), "2026-01", "2026-01-04").annual).toBe(0);
+});

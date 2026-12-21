@@ -1,3 +1,9 @@
+## 21/12/2026 · AT-34, AT-35, AT-37, AT-38, AT-39 và LV-39
+
+Chrome HELIOSOFFICIAL đã mở bảng phép, cài đặt, công ăn, lịch tự động, báo cáo ở Trial và Helios. Sửa sai số khi xét phép, công ăn sau chỉnh tay và dòng nghỉ có phút nhưng bằng 0 công. Đối chiếu 502 ô của bốn tệp Trial với dữ liệu dựng lại. Quỹ nghỉ bù Trial thử trên QA 13156 đã về 0, còn lịch sử nhập và ba dòng 0. Bản sửa cục bộ, chưa triển khai.
+
+Cần đối chiếu cùng chính sách phép và hợp đồng, sửa công trước và sau chốt, tự chốt theo vị trí nhiều ca, chốt qua đêm không nhãn và thứ tự hai tệp làm thêm. Xem [biên bản và giới hạn](test-reports/2026-12-21-at34-39-lv39.md).
+
 ## 21/12/2026 · CT-16 đến CT-18 · Nút cuối biểu mẫu
 
 Đã kiểm tra vị trí và kích thước nút Cập nhật và Hủy bỏ theo mẫu Chrome Trial. Đã sửa chiều cao dòng bắt buộc, khoảng cách và cách cuộn phần nhập liệu. QA khớp 139 trạng thái của ba biểu mẫu và 1.060 số đo cột của sáu bảng. [Biên bản](test-reports/2026-12-21-ct16-18-form-buttons.md).

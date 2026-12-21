@@ -54,7 +54,7 @@ export function amount(value: number): number | null {
 const inRange = (date: string, from: string, to: string) => date >= from && date <= to;
 
 // Leave: one row per person and month, one column per leave type, approved days inside the range.
-export type LeaveSource = { employeeId: string; leaveType: string; leaveTypeName?:string; days: Array<{ date: string; units: number }> };
+export type LeaveSource = { employeeId: string; leaveType: string; leaveTypeName?:string; days: Array<{ date: string; units: number; minutes?: number }> };
 export function leaveReport(people: ReportPerson[], requests: LeaveSource[], types: Array<{ code: string; name: string }>, from: string, to: string) {
   const byPerson = new Map(people.map((person) => [person.id, person]));
   const totals = new Map<string, { person: ReportPerson; month: string; values: Map<string, number> }>();
@@ -63,7 +63,10 @@ export function leaveReport(people: ReportPerson[], requests: LeaveSource[], typ
     const person = byPerson.get(request.employeeId);
     if (!person) continue;
     for (const day of request.days) {
-      if (!inRange(day.date, from, to) || !day.units) continue;
+      // A short approved absence can round to zero leave units. Trial retains
+      // the person/month row (dashes on screen, numeric zeros in Excel).
+      if (!inRange(day.date, from, to) || !Number.isFinite(day.units)) continue;
+      if (day.units === 0 && !(Number.isFinite(day.minutes) && (day.minutes ?? 0) > 0)) continue;
       const month = day.date.slice(0, 7);
       const key = `${person.id}:${month}`;
       const entry = totals.get(key) ?? { person, month, values: new Map<string, number>() };

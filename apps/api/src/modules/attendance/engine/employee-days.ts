@@ -1,8 +1,9 @@
+import { combinedShiftStatus } from "./shift-summary";
 import type { PlanDay } from "../../shifts/assignment-plan";
 import type { AttendancePolicy, HolidayType, Shift } from "@prisma/client";
 import { overtimeSpans, readOvertimeSegments, readSegments, requiredMinutesFor, resolveShiftRules, segmentSpans } from "../../shifts/shift-rules";
 import { datesBetween, resolveDayShift } from "../../shifts/shift-resolver";
-import { assignPunches, subtractIntervals, calculateDay, emptyOvertimeByKind, OVERTIME_KINDS, scheduleFor, splitOvertime, type DayAbsence, type DayLeave, type DayResult, type EnginePolicy, type EngineShift, type ManualOverride, type WorkRegimeAllowance } from "./attendance-engine";
+import { assignPunches, subtractIntervals, calculateDay, emptyOvertimeByKind, OVERTIME_KINDS, scheduleFor, type DayAbsence, type DayLeave, type DayResult, type EnginePolicy, type EngineShift, type ManualOverride, type WorkRegimeAllowance } from "./attendance-engine";
 import { addDays, localDate, zonedInstant } from "./zoned-time";
 import {templateWorkedCalendarHours} from "../attendance-template-work-hours";
 
@@ -648,8 +649,7 @@ export function combineShiftResults(parts: Array<DayResult | null>): DayResult |
   if (compensatory > 0) result.compensatoryMinutes = compensatory;
   for (const key of ["scheduledStart", "checkIn"] as const) { const dates = results.flatMap(p => p[key] ? [p[key]!] : []); result[key] = dates.length ? new Date(Math.min(...dates.map(d => d.getTime()))) : null; }
   for (const key of ["scheduledEnd", "checkOut"] as const) { const dates = results.flatMap(p => p[key] ? [p[key]!] : []); result[key] = dates.length ? new Date(Math.max(...dates.map(d => d.getTime()))) : null; }
-  const priority: DayResult["status"][] = ["missing_checkin", "missing_checkout", "absent", "late_and_early", "late", "early_leave", "leave", "holiday", "on_time", "day_off"];
-  result.status = result.lateMinutes > 0 && result.earlyMinutes > 0 ? "late_and_early" : priority.find(status => results.some(part => part.status === status)) ?? "on_time";
+  result.status = combinedShiftStatus(results, result.lateMinutes, result.earlyMinutes);
   return result;
 }
 

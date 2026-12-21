@@ -102,3 +102,33 @@ describe("AT-27 paid night leave",()=>{
     expect(value(false)).toBe(0);
   });
 });
+
+describe("AT-37 corrected attendance in a template with its own meal formula", () => {
+  const date = "2026-12-10";
+  const formulas = compileTemplateFormulas([{
+    scope: "SHIFTS", kind: "formula", key: "CAL_MEALDAY", label: "Công ăn",
+    expression: "=IF(WORKHOUR>=6,1,0)", result: "number", personal: true, company: true, description: "",
+  }]);
+  const first = { ...base, workedMinutes: 120, workUnits: 0.25, lateMinutes: 10, status: "late" };
+  const second = { ...base, workedMinutes: 360, workUnits: 0.75 };
+  const evaluate = (workedMinutes: number, split: boolean) => {
+    const day = {
+      ...base, workedMinutes, lateMinutes: split ? 10 : 0, status: split ? "late" : "on_time",
+      flags: split ? ["manual", "multiple_shifts"] : ["manual"], overtimeMinutes: 30,
+      policySnapshot: { shiftParts: split ? [first, second] : [base] },
+    };
+    const source = templateSourceDay(day, date, new Map([["s", shift]]), [], calendar, "Asia/Ho_Chi_Minh");
+    return evaluateTemplateFormulas(formulas, [{ date, source }], [date]);
+  };
+  it("uses the corrected single shift before building formula inputs", () => {
+    expect(evaluate(240, false).days[0].meal?.shift).toBe(0);
+  });
+  it("accepts different shift statuses when the day still matches the combined shifts", () => {
+    const result = evaluate(480, true);
+    expect(result.issues).toEqual([]);
+    expect(result.days[0].meal?.shift).toBe(1);
+  });
+  it("does not reuse a stale breakdown after a daily edit", () => {
+    expect(evaluate(470, true).issues).toContainEqual(expect.stringContaining("từng ca"));
+  });
+});

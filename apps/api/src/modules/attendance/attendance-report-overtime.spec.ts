@@ -92,3 +92,37 @@ describe("AT-39 Trial 586, completed monthly calculations", () => {
     expect(overtimeActualReport(people, requests, new Map(), date, date).rows[0].cells.hours).toBeNull();
   });
 });
+
+it("AT-39 reconciles the eleven December days with previous months under their own formulas", () => {
+  const find = reportOvertimeIndex([job("=WORKHOUR*2", "11"), job("=WORKHOUR*2")], new Set(["qa"]));
+  const shifts = (month: string, hours: number[]) => hours.map((duration, index) => {
+    const date = "2026-" + month + "-" + String(index + 1).padStart(2, "0");
+    return { ...range, date, toTime: (18 + duration) + ":00", minutes: duration * 60, convert: find("qa", date) };
+  });
+  const tenDays = Array<number>(10).fill(4);
+  const requests = [{ employeeId: "qa", compensatory: false, ranges: [
+    ...shifts("07", [4]), ...["08", "09", "10", "11"].flatMap(month => shifts(month, tenDays)),
+    ...shifts("12", [...tenDays.slice(0, 9), 5, 1]),
+  ] }];
+  const period = ["2026-12-01", "2026-12-21"] as const;
+  const approved = overtimeRequestReport(people, requests, ...period);
+  const actual = overtimeActualReport(people, requests, new Map(), ...period);
+  const expected = [8, 8, 8, 8, 8, 8, 8, 8, 8, 10, 2];
+  expect(approved.rows.map(row => row.cells.hours)).toEqual(expected);
+  expect(actual.rows.map(row => row.cells.hours)).toEqual(expected);
+  expect(approved.rows.every(row => row.cells.yearHours === 288)).toBe(true);
+});
+
+it("AT-39 keeps repeated compensatory ranges and counts each once in the annual total", () => {
+  const ranges = [
+    { ...range, date: "2026-12-01", fromTime: "03:00", toTime: "04:30", minutes: 90 },
+    { ...range, date: "2026-12-02", fromTime: "19:30", toTime: "21:30", minutes: 120 },
+  ];
+  const requests = [1, 2].map(() => ({ employeeId: "qa", compensatory: true, ranges }));
+  const period = ["2026-12-01", "2026-12-21"] as const;
+  const approved = overtimeRequestReport(people, requests, ...period);
+  const actual = overtimeActualReport(people, requests, new Map(), ...period);
+  expect(approved.rows.map(row => row.cells.leaveHours)).toEqual([1.5, 1.5, 2, 2]);
+  expect(actual.rows.map(row => row.cells.hours)).toEqual([1.5, 1.5, 2, 2]);
+  expect(approved.rows.every(row => row.cells.yearLeaveHours === 7)).toBe(true);
+});

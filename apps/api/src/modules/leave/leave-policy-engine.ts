@@ -309,7 +309,10 @@ export function monthlyPolicyGrant(
   const unpaid = person.leaves
     .filter((l) => !l.paid && l.date >= start && l.date <= last)
     .reduce((s, l) => s + l.units, 0);
-  if (p.maxUnpaidDays !== null && unpaid > p.maxUnpaidDays) return zero;
+  // A half-shift can be half of a hundredth. Keep that precision while
+  // excluding floating-point noise such as 0.1 + 0.2 > 0.3.
+  if (p.maxUnpaidDays !== null && Math.round(unpaid * 1000) / 1000 > p.maxUnpaidDays)
+    return zero;
   const attendance = person.attendance
     .filter((a) => a.date >= start && a.date <= last)
     .sort((a, b) => a.date.localeCompare(b.date));
@@ -317,7 +320,9 @@ export function monthlyPolicyGrant(
     (s, a) => s + (a.worked > 0 ? Math.min(1, a.units) : 0),
     0,
   );
-  if (!forecast && p.minimumWorkedDays !== null && worked < p.minimumWorkedDays)
+  // AttendanceDay.workUnits is Decimal(5,2). Compare at that precision both
+  // here and when locating the first date that meets the grant threshold.
+  if (!forecast && p.minimumWorkedDays !== null && round(worked) < p.minimumWorkedDays)
     return vestedOnly;
   let grant =
     p.grantDay === "end"
@@ -340,7 +345,7 @@ export function monthlyPolicyGrant(
       // minimumWorkedDays condition determines eligibility for the month.
       if (a.worked <= 0) return false;
       count += Math.min(1, a.units);
-      return count >= threshold;
+      return round(count) >= threshold;
     });
     if (!day && !forecast) return vestedOnly;
     grant = day?.date ?? end;

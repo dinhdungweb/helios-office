@@ -50,3 +50,13 @@ it.each(["first_last", "pairs"] as const)("does not bridge unlabelled day shifts
 it("retains a labelled checkout when a duplicate from an unlabelled reader arrives", () => {
   expect(minutes([punch("11T17:00", "out"), punch("11T17:00"), punch("11T19:00", "out")])).toBe(0);
 });
+
+it.each(["pairs","first_last"] as const)("LV-39 clips unlabelled punches across a month boundary in %s mode", mode => {
+  const start = +new Date("2026-11-30T23:00:00+07:00");
+  const instant = (minutes: number) => new Date(start + minutes * 60000);
+  const request = { start, end: +instant(150) };
+  const punches = [-10, 45, 75, 75, 165].map(offset => ({time: instant(offset)}));
+  expect(recordedOvertimeSpans(request, punches, mode)).toEqual(mode === "pairs"
+    ? [{start, end: +instant(45)}, {start: +instant(75), end: request.end}] : [request]);
+  expect(recordedOvertimeSpans(request, [punches[0]], mode)).toEqual([]);
+});

@@ -241,3 +241,38 @@ describe("AT-39 links from report cells", () => {
     expect(departmentHoursReport(employees, []).rows.every(row => !row.departmentId && !row.employeeId)).toBe(true);
   });
 });
+
+describe("AT-39 Trial December daily reports", () => {
+  it("retains approved hours rounded to zero units in their own month, in scope only", () => {
+    const types = [{ code: "UP", name: "Nghỉ không lương" }];
+    const result = leaveReport(people, [
+      { employeeId: "a", leaveType: "UP", days: [{ date: "2026-12-01", units: 1 }] },
+      { employeeId: "b", leaveType: "UP", days: [
+        { date: "2026-11-30", units: 1 }, { date: "2026-12-02", units: 0, minutes: 15 },
+        { date: "2026-12-03", units: 0, minutes: 20 }
+      ] },
+      { employeeId: "c", leaveType: "empty", days: [{ date: "2026-12-03", units: 0, minutes: 0 }] },
+      { employeeId: "outside", leaveType: "private", days: [{ date: "2026-12-05", units: 0, minutes: 15 }] },
+    ], types, "2026-12-01", "2026-12-21");
+    expect(result.columns.map(c => c.key)).toEqual(["code", "fullName", "month", "department", "position", "type:UP"]);
+    expect(result.rows.map(({ cells }) => [cells.code, cells.month, cells["type:UP"]]))
+      .toEqual([["NV01", 12, 1], ["NV02", 12, null]]);
+  });
+
+  it("keeps 30p distinct from 1h and totals the same absence reason across requests", () => {
+    const date = "2026-12-10";
+    const reasons = ["personal", "early", "limited", "outside", "meeting"];
+    const result = absenceReport(people, [
+      { employeeId: "a", kind: "personal", ranges: [{date, minutes: 60}] },
+      { employeeId: "a", kind: "early", ranges: [{date, minutes: 60}] },
+      { employeeId: "a", kind: "limited", ranges: [{date, minutes: 30}] },
+      { employeeId: "a", kind: "outside", ranges: [{date, minutes: 60}] },
+      { employeeId: "b", kind: "limited", ranges: [{date, minutes: 60}] },
+      { employeeId: "c", kind: "meeting", ranges: [{date, minutes: 60}] },
+      { employeeId: "c", kind: "meeting", ranges: [{date, minutes: 120}] }
+    ], reasons.map(key => ({key, label: key})), "2026-12-01", "2026-12-21");
+    expect(result.rows.map(row => reasons.map(reason => row.cells["kind:" + reason]))).toEqual([
+      ["1h", "1h", "30p", "1h", null], [null, null, "1h", null, null], [null, null, null, null, "3h"]
+    ]);
+  });
+});

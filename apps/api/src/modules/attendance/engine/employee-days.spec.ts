@@ -651,3 +651,36 @@ describe("AT-38 Trial 553, employee schedule and approved absences", () => {
     }
   });
 });
+
+describe("AT-38 position checkout in a split workday", () => {
+  const date = "2026-12-10";
+  const plan = { shiftIds: ["am", "pm"], title: "QA", planId: "qa", kind: "shifts" as const, autoAttendance: false };
+  const input: Partial<EmployeeDaysInput> = {
+    from: date, to: date, now: +vn(date, "18:00"), positionId: "qa",
+    planned: new Map([[date, plan]]),
+    shifts: new Map([
+      ["am", shift("am", 480, 720, { workUnits: 0.5, autoCheckoutPositionIds: ["qa"] })],
+      ["pm", shift("pm", 780, 1020, { workUnits: 0.5, autoCheckoutPositionIds: ["qa"] })],
+    ]),
+  };
+
+  it("fills just the missing checkout and keeps the other shift's real early exit", () => {
+    const punches = [vn(date, "08:10"), vn(date, "13:00"), vn(date, "16:40")];
+    const day = run({ ...input, punches })[0];
+    expect(day.punchCount).toBe(3);
+    expect(day.result).toMatchObject({ workedMinutes: 450, lateMinutes: 10, earlyMinutes: 20, checkOut: punches[2] });
+    expect(day.result?.flags).toContain("auto_checkout");
+    expect(run({ ...input, punches, positionId: "other" })[0].result?.flags).not.toContain("auto_checkout");
+  });
+
+  it("does not create a second arrival from a checkout at the boundary", () => {
+    const noon = vn(date, "12:00");
+    const day = run({ ...input, shifts: new Map([
+      ["am", shift("am", 480, 720, {workUnits: 0.5})],
+      ["pm", shift("pm", 720, 1020, {workUnits: 0.5, autoCheckoutPositionIds: ["qa"]})]
+    ]), punches: [vn(date, "08:00"), noon], punchDirections: new Map([[+noon, "out"]]) })[0];
+    expect(day.result?.workedMinutes).toBe(240);
+    expect(day.result?.flags).not.toContain("auto_checkout");
+    expect(day.punchCount).toBe(2);
+  });
+});

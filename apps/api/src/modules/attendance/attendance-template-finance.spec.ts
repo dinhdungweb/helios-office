@@ -229,3 +229,20 @@ it("replays Trial 580 salary changes independently of the position filter and th
     expect(report.month).toMatchObject({CHECK_0:gross,CHECK_1:gross,CHECK_2:p1});
   }
 });
+
+it("LV-39 Trial 4013 carries raw hours across months before the one-decimal balance display", () => {
+  const entries = [
+    { date: "2026-11-27", field: "adjusted", minutes: 1.25 * 60 },
+    { date: "2026-12-01", field: "adjusted", minutes: 0.75 * 60 },
+    { date: "2026-12-02", field: "adjusted", minutes: 0.33 * 60 }
+  ];
+  const november = compensationPeriod(entries, "2026-11-01", "2026-11-30", today);
+  const december = compensationPeriod(entries, dec, end, today);
+  expect(november.COMPENSATORY_REST).toBe(1.25);
+  expect(december).toEqual({ COMPENSATORY_BEGIN: 1.25, COMPENSATORY_ADD: 1.08, COMPENSATORY_USE: 0, COMPENSATORY_REST: 2.33 });
+  expect(compensationPeriod(entries, "2026-01-01", end, today).COMPENSATORY_REST).toBe(2.33);
+  expect([december.COMPENSATORY_BEGIN, december.COMPENSATORY_ADD, december.COMPENSATORY_REST]
+    .map(hours => Number(hours?.toFixed(1)))).toEqual([1.3, 1.1, 2.3]);
+  const restored = entries.map(entry => ({ ...entry, minutes: 0 }));
+  expect(compensationPeriod(restored, dec, end, today).COMPENSATORY_REST).toBe(0);
+});

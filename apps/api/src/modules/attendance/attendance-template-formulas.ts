@@ -1,3 +1,4 @@
+import { matchesShiftSummary } from "./engine/shift-summary";
 import type {CalculationTrace} from "./calculation-data";
 import {shiftMoreLabels} from "./attendance-template-shiftmore";
 import {monthSourceLabels} from "./attendance-template-month-sources";
@@ -142,7 +143,11 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
     if (day) {
       const snapshot = day.policySnapshot as { shiftParts?: Array<MealSource & Partial<SourceDay>>; shiftCode?: string } | null;
       const ambiguous = day.flags.includes("multiple_shifts") || snapshot?.shiftCode?.includes(" + ");
-      const sources = day.shiftId ? day.flags.includes("manual") && (snapshot?.shiftParts?.length ?? 0) > 1 ? null : snapshot?.shiftParts?.length ? snapshot.shiftParts : ambiguous ? null : [day] : [];
+      const parts = snapshot?.shiftParts;
+      const unreliable = parts && parts.length > 1
+        ? day.flags.includes("manual") && !matchesShiftSummary(day, parts)
+        : ambiguous;
+      const sources = !day.shiftId ? [] : unreliable ? null : parts?.length ? parts : [day];
       if (sources === null) {
         tables.SHIFTS.push({ values: { ...context, ...Object.fromEntries(sourceKeys("SHIFTS").filter(key => key !== "DATE").map(key => [key, null])) }, date: cell.date, source: true });
         issues.push(`${cell.date}: Chưa có dữ liệu riêng từng ca; cần tính lại kỳ mở.`);

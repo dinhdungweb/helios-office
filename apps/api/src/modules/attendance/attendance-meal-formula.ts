@@ -1,3 +1,4 @@
+import { matchesShiftSummary } from "./engine/shift-summary";
 import {BadRequestException} from "@nestjs/common";
 import {Prisma} from "@prisma/client";
 import {compilePayrollExpression,payrollNumeric} from "../payroll/payroll-expression";
@@ -25,13 +26,18 @@ function shiftVars(source:MealSource){
 export function mealForAttendanceDay(day:MealDay,shiftFormula:ReturnType<typeof compileMealFormula>,overtimeFormula:ReturnType<typeof compileMealFormula>){
   let shift:number|null=null,overtime:number|null=null,issue:string|null=null;
   const snapshot=day.policySnapshot as {shiftParts?:MealSource[];shiftCode?:string}|null;
-  try{
-    if(!day.shiftId)shift=0;
-    else if(day.flags.includes("manual")&&(snapshot?.shiftParts?.length??0)>1){issue="Công sửa tay nhiều ca: cần đối chiếu từng ca.";}
-    else if(snapshot?.shiftParts?.length){
-      shift=snapshot.shiftParts.reduce((sum,part)=>sum+shiftFormula(shiftVars(part)),0);
-    }else if((day.flags.includes("multiple_shifts")||snapshot?.shiftCode?.includes(" + "))){issue="Chưa có dữ liệu riêng từng ca; cần tính lại kỳ mở.";}
-    else shift=shiftFormula(shiftVars(day));
+  const parts = snapshot?.shiftParts;
+  const manual = day.flags.includes("manual");
+  try {
+    if (!day.shiftId) shift = 0;
+    else if (parts && parts.length > 1) {
+      if (manual && !matchesShiftSummary(day, parts)) issue = "Công sửa tay nhiều ca: cần đối chiếu từng ca.";
+      else shift = parts.reduce((sum, part) => sum + shiftFormula(shiftVars(part)), 0);
+    } else if (day.flags.includes("multiple_shifts") || snapshot?.shiftCode?.includes(" + ")) {
+      issue = "Chưa có dữ liệu riêng từng ca; cần tính lại kỳ mở.";
+    } else {
+      shift = shiftFormula(shiftVars(manual ? day : parts?.[0] ?? day));
+    }
   }catch{issue="Công thức công ăn theo ca lỗi tại ngày này.";}
   try{overtime=day.overtimeMinutes>0?overtimeFormula({OVERTIME_MINUTES:day.overtimeMinutes}):0;}
   catch{issue=issue??"Công thức công ăn làm thêm lỗi tại ngày này.";}
@@ -41,10 +47,13 @@ export function mealForAttendanceDay(day:MealDay,shiftFormula:ReturnType<typeof 
 // AT-43: 1Office's meal board shows each day as "a|b": a = shifts actually worked (or approved overtime
 // sessions), b = the CAL_MEALDAY result; the pair turns red on an absent day and stays blank with no shift.
 export type MealAttendanceCount={planned:number;shift:number;overtime:number;absent:boolean};
-export function mealAttendanceCount(day:{shiftId:string|null;status:string;workedMinutes:number;overtimeMinutes:number;policySnapshot:unknown}):MealAttendanceCount{
+export function mealAttendanceCount(day:{shiftId:string|null;status:string;workedMinutes:number;overtimeMinutes:number;policySnapshot:unknown;flags?:string[]}):MealAttendanceCount{
   const snapshot=day.policySnapshot as {shiftParts?:Array<{workedMinutes:number}>;shiftCode?:string}|null;
   const parts=snapshot?.shiftParts;
   const planned=day.shiftId?(parts?.length||snapshot?.shiftCode?.split(" + ").length||1):0;
-  const shift=!planned?0:parts?.length?parts.filter(part=>part.workedMinutes>0).length:day.workedMinutes>0?planned:0;
+  const correctedSingle = planned === 1 && day.flags?.includes("manual");
+  const shift = !planned ? 0
+    : parts?.length && !correctedSingle ? parts.filter(part => part.workedMinutes > 0).length
+    : day.workedMinutes > 0 ? planned : 0;
   return {planned,shift,overtime:day.overtimeMinutes>0?1:0,absent:day.status==="absent"};
 }

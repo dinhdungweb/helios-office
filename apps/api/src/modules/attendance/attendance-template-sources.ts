@@ -100,7 +100,14 @@ export function templateSourceDay(day: Source, date: string, shifts: ReadonlyMap
     values.WORKHOUR_LIGHT = values.WORKHOUR_NIGHT == null ? null : workedMinutes / 60 - Number(values.WORKHOUR_NIGHT);
     return { ...part, workedMinutes, workUnits, templateValues: values };
   };
-  const shiftParts = parts.map(part => {
+  const shiftParts = parts.map(original => {
+    // Apply the corrected totals before splitting overnight hours and removing
+    // mission credits. Keep the shift's own schedule, punches and metadata.
+    const part = parts.length === 1 && day.flags.includes("manual") ? {
+      ...original, workedMinutes: day.workedMinutes, workUnits: day.workUnits,
+      paidLeaveUnits: day.paidLeaveUnits, lateMinutes: day.lateMinutes,
+      earlyMinutes: day.earlyMinutes, status: day.status,
+    } : original;
     const full=part.templateShiftSource?.mode==="split_full",carry=part.templateShiftCarry;
     const projected=full?{...part,...part.templateShiftSource!.original}:carry?{...part,workedMinutes:Math.max(0,part.workedMinutes-carry.minutes),workUnits:Math.max(0,Number(part.workUnits)-carry.units),nightMinutes:part.nightMinutes==null?undefined:Math.max(0,part.nightMinutes-carry.nightMinutes)}:part;
     const source=enrich(projected,parts.length===1);
