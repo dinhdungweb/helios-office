@@ -4,6 +4,7 @@ import {
   Fragment,
   useEffect,
   useMemo,
+  useOptimistic,
   useRef,
   useState,
   useTransition,
@@ -112,7 +113,7 @@ function readColumns() {
 
 export function PersonnelContractDirectoryBoard({
   initialTab,
-  view,
+  view: serverView,
   previewId,
   preview,
   canExport,
@@ -162,6 +163,8 @@ export function PersonnelContractDirectoryBoard({
   const [property, setProperty] = useState<{ index: number; value: string } | null>(null);
   const [viewMenu, setViewMenu] = useState(false);
   const [opening, startOpen] = useTransition();
+  // A tab or row can be clicked before the new server-rendered panel arrives.
+  const [view, selectView] = useOptimistic(serverView);
   const viewTrigger = useRef<HTMLButtonElement>(null);
   const updateView = (mode: View, id?: string, nextTab = tab) => {
     const url = new URL(window.location.href);
@@ -172,7 +175,10 @@ export function PersonnelContractDirectoryBoard({
     else params.set("preview", id);
     if (nextTab === "all") params.delete("tab");
     else params.set("tab", nextTab);
-    startOpen(() => router.replace((url.pathname + url.search) as Route, { scroll: false }));
+    startOpen(() => {
+      selectView(mode);
+      router.replace((url.pathname + url.search) as Route, { scroll: false });
+    });
   };
   const dismiss = () => {
     updateView(view === "slide" ? "slide" : "default");
@@ -370,7 +376,7 @@ export function PersonnelContractDirectoryBoard({
     openContractDetail(contractId);
   };
 
-  const previewing = previewId && contracts.some((row) => row.id === previewId);
+  const previewing = view !== "default" && previewId && contracts.some((row) => row.id === previewId);
   const onLink = (event: MouseEvent<HTMLAnchorElement>, id: string) => {
     if (view === "default" || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
     event.preventDefault();

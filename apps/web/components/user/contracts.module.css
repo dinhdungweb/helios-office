@@ -661,6 +661,8 @@
   background: var(--color-primary-soft);
 }
 .directory .preview {
+  /* The overlay and its close button must clear the sticky user header (120). */
+  --contract-overlay-layer: 121;
   position: fixed;
   top: 0;
   right: 0;
@@ -668,7 +670,7 @@
   width: min(100%, max(50vw, 670px));
   background: var(--color-app-background);
   overflow: auto;
-  z-index: 90;
+  z-index: var(--contract-overlay-layer);
   box-shadow: 0 0 16px var(--color-overlay-muted);
 }
 .directory[data-view="split"] {
@@ -732,7 +734,7 @@
     left: auto;
     top: 0;
     width: min(100%, 670px);
-    z-index: 90;
+    z-index: var(--contract-overlay-layer);
     box-shadow: 0 0 16px var(--color-overlay-muted);
   }
 }

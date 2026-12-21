@@ -686,7 +686,7 @@ modules:
         api: ["GET /contracts"]
         ui: /apps/personnel-contract-contract
         status: partial
-        note: "21/12 Mặc định, Trượt qua và Chia đôi mở đúng hợp đồng từ hàng hoặc mã. 21/12 Ba bộ cột, tìm kiếm, chia màn hình, nhóm, sắp xếp, chuột phải và nhớ cột. Chưa hỗ trợ xóa hợp đồng và toàn bộ tùy biến của Trial. Phase 4 task 5: lọc theo phạm vi dữ liệu (trước đó trả mọi hợp đồng), tab Tất cả / Hết hiệu lực như 1Office, bỏ nút Xoá chỉ xoá trên giao diện"
+        note: "21/12 Sửa chồng nút đóng và đổi thẻ nhanh. Mặc định, Trượt qua và Chia đôi mở đúng hợp đồng từ hàng hoặc mã. 21/12 Ba bộ cột, tìm kiếm, chia màn hình, nhóm, sắp xếp, chuột phải và nhớ cột. Chưa hỗ trợ xóa hợp đồng và toàn bộ tùy biến của Trial. Phase 4 task 5: lọc theo phạm vi dữ liệu (trước đó trả mọi hợp đồng), tab Tất cả / Hết hiệu lực như 1Office, bỏ nút Xoá chỉ xoá trên giao diện"
       - id: CT-02
         title: Chi tiết hợp đồng
         api: ["GET /contracts/:id", "POST /contracts/:id/comments"]

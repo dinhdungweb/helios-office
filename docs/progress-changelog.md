@@ -1,6 +1,6 @@
 ## 21/12/2026 · CT-01 đến CT-04 · Hậu kiểm hợp đồng
 
-Đã mở cả bốn màn hình trên production bản f030626 và Trial cùng Chrome HELIOSOFFICIAL. Sửa ba kiểu xem từ danh sách, độ rộng cột nhân sự, bố cục hai form, ghi chú và thảo luận. QA độc lập đã thử thêm, sửa, tải lại, chuyển ngăn giữa hai hợp đồng, lưu thảo luận và các chiều rộng 1366, 1024, 768. Không ghi hợp đồng thật. Xem [kết quả và giới hạn](test-reports/2026-12-21-ct01-04-contracts.md). Khi triển khai xong cần tải lại bốn trang trên production. Vẫn còn ký số, 1AI, xóa, tùy biến nâng cao và nghiệm thu duyệt nhiều vai.
+Đã mở cả bốn màn hình trên production bản f030626 và Trial cùng Chrome HELIOSOFFICIAL. Sửa ba kiểu xem từ danh sách, độ rộng cột nhân sự, bố cục hai form, ghi chú và thảo luận. QA độc lập đã thử thêm, sửa, tải lại, chuyển ngăn giữa hai hợp đồng, lưu thảo luận và các chiều rộng 1366, 1024, 768. Không ghi hợp đồng thật. Xem [kết quả và giới hạn](test-reports/2026-12-21-ct01-04-contracts.md). Đã xác minh bản 1f37257 trên web, API và worker. Hậu kiểm bốn trang production lúc 13h27 ở 1920, 1366, 1024 và 768 px. Đã thử ba thẻ, hai ngăn xem, kiểm tra bắt buộc, menu Sửa và lịch sử. Hậu kiểm sâu hơn phát hiện ảnh đại diện che nút đóng và nguy cơ dùng kiểu xem cũ khi đổi thẻ nhanh. Đã sửa riêng CT-01, xác nhận vùng bấm ở bốn chiều rộng và chuyển thẻ liên tiếp trong QA. Vẫn còn ký số, 1AI, xóa, tùy biến nâng cao và nghiệm thu duyệt nhiều vai.
 
 ## 21/12/2026 · AT-22, AT-27, AT-28, AT-38 · Tính công theo ca và đơn
 
