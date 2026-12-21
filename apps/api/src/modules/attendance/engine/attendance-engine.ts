@@ -107,6 +107,8 @@ export type DayInput = {
   punches: Date[];
   // Real punches before automatic attendance supplied the scheduled endpoints.
   automaticRecords?: Date[];
+  // Missing evidence of work within the shift, separate from approved absence.
+  unconfirmedWork?: Interval;
   policy: EnginePolicy;
   employment?: { startDate?: string | null; endDate?: string | null };
   manual?: ManualOverride | null;
@@ -588,6 +590,7 @@ export function calculateDay(input: DayInput): DayResult | null {
       absences.filter((item) => !item.counted)
     );
   }
+  if (input.unconfirmedWork) workIntervals = subtractIntervals(workIntervals, [input.unconfirmedWork]);
   presence = workIntervals;
 
   // 5. Late arrival and early departure (fixed shifts only).

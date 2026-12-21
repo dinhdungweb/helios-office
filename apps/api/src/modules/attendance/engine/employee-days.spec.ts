@@ -1022,3 +1022,66 @@ describe("AT-22/27 Trial 552, approved unpaid absence at the end of lunch", () =
     }
   });
 });
+
+describe("AT-22/27 Trial 552, unpaid absence requiring punches after lunch", () => {
+  const date = "2026-12-02";
+  const clock = (time: string) => vn(date, time);
+  const catalog = new Map([["hc", shift("hc", 510, 1080, {
+    breakStartMinute: 750, breakEndMinute: 840
+  }) as CalcShift & Shift]]);
+  const absence = { start: clock("14:00"), end: clock("15:00"), counted: false, requiresPunches: true };
+  const calculate = (extra: Partial<EmployeeDaysInput>) => run({
+    from: date, to: date, shifts: catalog,
+    punches: [clock("08:30"), clock("18:00")],
+    absences: new Map([[date, [absence]]]), ...extra
+  })[0];
+
+  it.each([
+    { middle: [], end: "15:00", minutes: 180 },
+    { middle: [["15:00", "in"]], end: "15:00", minutes: 180 },
+    { middle: [["14:00", "in"]], end: "15:00", minutes: 180 },
+    { middle: [["12:30", "in"], ["15:00", "in"]], end: "15:00", minutes: 180 },
+    { middle: [["12:30", "out"]], end: "15:00", minutes: 420 },
+    { middle: [["12:30", "out"], ["15:00", "in"]], end: "15:00", minutes: 420 },
+    { middle: [["12:00", "out"]], end: "15:00", minutes: 390 },
+    { middle: [], end: "15:30", minutes: 150 },
+    { middle: [["14:00", "out"]], end: "15:30", minutes: 390 },
+    { middle: [["16:30", "out"]], end: "15:30", minutes: 390 }
+  ] as const)("counts $minutes minutes for $middle with an absence until $end", ({ middle, end, minutes }) => {
+    const punches = [clock("08:30"), ...middle.map(([time]) => clock(time)), clock("18:00")];
+    const day = calculate({
+      punches,
+      punchDirections: new Map<number, "in" | "out">(middle.map(([time, direction]) => [+clock(time), direction])),
+      absences: new Map([[date, [{ ...absence, end: clock(end) }]]])
+    });
+    expect(day.result).toMatchObject({ checkIn: punches[0], checkOut: punches.at(-1), workedMinutes: minutes,
+      lateMinutes: 0, earlyMinutes: 0 });
+    expect(day.punchCount).toBe(punches.length);
+    const record = { ...day.result!, policySnapshot: { ...day.policy, shiftParts: day.shiftParts } };
+    expect(automaticReportUnits(record, { requiredMinutes: 480, workUnits: 1 })).toBe(minutes / 480);
+    const values = templateSourceDay(record, date, catalog, [], {}, TZ).policySnapshot.shiftParts[0].templateValues;
+    expect(values).toMatchObject({ OFF_TIME: end === "15:00" ? 1 : 1.5, WORKMINUTE: minutes, WORKDAY: minutes / 480 });
+  });
+
+  it.each([
+    { arrival: -159, end: "15:30", minutes: 150, units: 0.31 },
+    { arrival: 55, end: "15:00", minutes: 180, units: 0.38 }
+  ])("retains only post-absence time with a late checkout and no inner punch until $end", ({arrival, end, minutes, units}) => {
+    const day = calculate({
+      punches: [new Date(+clock("08:30") + arrival * 1000), clock("19:18")],
+      absences: new Map([[date, [{ ...absence, end: clock(end) }]]])
+    });
+    expect(day.result).toMatchObject({ workedMinutes: minutes, workUnits: units, outsideShiftMinutes: arrival < 0 ? 81 : 78,
+      templateWorkSpans: [{ start: clock(end).toISOString(), end: clock("18:00").toISOString() }] });
+  });
+
+  it("preserves HR corrections, unknown middle direction and unrelated absence settings", () => {
+    expect(calculate({ manual: new Map([[date, { workedMinutes: 375, workUnits: 0.78 }]]) }).result)
+      .toMatchObject({ workedMinutes: 375, workUnits: 0.78 });
+    expect(calculate({ punches: ["08:30", "12:30", "18:00"].map(clock) }).result?.workedMinutes).toBe(420);
+    for (const other of [{ requiresPunches: false }, { start: clock("13:59") }, { start: clock("14:01") }]) {
+      const result = calculate({ absences: new Map([[date, [{ ...absence, ...other }]]]) }).result;
+      expect(result?.workedMinutes).toBe(other.start?.getTime() === +clock("14:01") ? 421 : 420);
+    }
+  });
+});

@@ -242,6 +242,33 @@ function attendanceWindows(windows: DayAbsence[], punches: Date[]) {
   });
 }
 
+// Trial 552, request 341: when unpaid time starts as lunch ends, the
+// outer pair covers the afternoon. An inner Out closes the morning.
+// This gap is not requested time off and must not change OFF_TIME.
+function unconfirmedMorning(
+  windows: DayAbsence[], schedule: ReturnType<typeof scheduleFor>,
+  punches: Date[], directions: EmployeeDaysInput["punchDirections"]
+) {
+  const absence = windows[0];
+  const pause = schedule.breakInterval;
+  if (windows.length !== 1 || !pause || !absence.requiresPunches || absence.counted ||
+      absence.actualPunches || +absence.start !== pause.end || +absence.end <= pause.end ||
+      +absence.end >= schedule.end || punches.length < 2) return;
+  const first = +punches[0], last = +punches[punches.length - 1];
+  if (first >= pause.start || last <= +absence.end) return;
+
+  let endOfWork = schedule.start;
+  for (const punch of punches) {
+    const time = +punch;
+    if (time <= first || time >= last) continue;
+    const direction = directions?.get(time);
+    // A device with no direction cannot establish that an inner Out is missing.
+    if (!direction) return;
+    if (direction === "out") endOfWork = Math.max(endOfWork, time);
+  }
+  if (endOfWork < pause.start) return { start: endOfWork, end: pause.start };
+}
+
 function unpaidWindowMinutes(windows: DayAbsence[], schedule: ReturnType<typeof scheduleFor>) {
   const intervals = windows.filter(w => !w.counted).map(w => ({
     start: Math.max(+w.start, schedule.start), end: Math.min(+w.end, schedule.end),
@@ -422,16 +449,20 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
       return { start: trip.start ?? new Date(schedule.start), end: trip.end ?? new Date(schedule.end), counted: true, sourceKind:"mission" as const, ...(trip.sourceRequestId ? {sourceRequestId:trip.sourceRequestId} : {}), ...(trip.requiresPunches ? {requiresPunches:true} : {}) };
     });
     const approved = input.absences?.get(day.date) ?? [];
-    const windows = automaticAttendance || autoCheckout || day.multiple || explained.length ||
-      tripWindows.length || leave || input.manual.has(day.date) || !effective || effective.parts?.length
-      ? approved : attendanceWindows(approved, rawRecorded);
-    const unpaidAbsenceMinutes = approved.length && effective && !effective.parts?.length
-      ? unpaidWindowMinutes(approved, scheduleFor(day.date, effective, day.enginePolicy)) : undefined;
+    const singleRecordedShift = !automaticAttendance && !autoCheckout && !day.multiple && !explained.length &&
+      !tripWindows.length && !leave && !input.manual.has(day.date) && effective && !effective.parts?.length;
+    const windows = singleRecordedShift ? attendanceWindows(approved, rawRecorded) : approved;
+    const absenceSchedule = approved.length && effective && !effective.parts?.length
+      ? scheduleFor(day.date, effective, day.enginePolicy) : undefined;
+    const unpaidAbsenceMinutes = absenceSchedule ? unpaidWindowMinutes(approved, absenceSchedule) : undefined;
+    const unconfirmedWork = singleRecordedShift && absenceSchedule && effective?.type === "fixed" &&
+      effective.endMinute > effective.startMinute && day.enginePolicy.punchPairing === "first_last"
+      ? unconfirmedMorning(approved, absenceSchedule, rawRecorded, input.punchDirections) : undefined;
     const input_ = {
       workDate: day.date,
       shift: effective,
       holiday: day.holiday,
-      punches, automaticRecords,
+      punches, automaticRecords, unconfirmedWork,
       policy: day.enginePolicy,
       employment: input.employment,
       manual: day.multiple && input.manual.has(day.date) ? { ...input.manual.get(day.date), workUnits: undefined, status: undefined, overtimeMinutes: undefined, workedMinutes: undefined, lateMinutes: undefined, earlyMinutes: undefined } : input.manual.get(day.date) ?? null,

@@ -1,3 +1,7 @@
+## 21/12/2026 · AT-22, AT-27, LV-17 · Đơn vắng yêu cầu chốt sau nghỉ trưa
+
+Chrome HELIOSOFFICIAL, Trial 552, phân ca 1095 và đơn QA 341 đã duyệt. Không có lượt Ra giữa ca thì 3 giờ dù có thêm Vào 15h. Có Ra 12h30 thì 7 giờ. Bộ tính công đã tách phần giờ thiếu chốt khỏi thời lượng đơn. Đối chiếu lại 2.434 ngày có ca với giả định yêu cầu chốt, chỉ L34 và X127 thay đổi và khớp công đã chốt. Không suy ra cờ gốc từ file Excel. Không sửa UI, không tính lại bảng thật. Xem [biên bản và phạm vi](test-reports/2026-12-21-at22-required-checkout.md).
+
 ## 21/12/2026 · CT-01 đến CT-05, CT-16 · Cột lương, thống kê, nháp và duyệt
 
 Chrome HELIOSOFFICIAL đã đối chiếu Trial với QA. Đã dọn hợp đồng 7320, xác minh không còn lương thử và khôi phục cờ duyệt. QA chạy hai cấp tạo, sửa, từ chối, gia hạn và kiểm tra lương 1.234.567 đồng. Migration thêm bảng ContractFormDraft. Không bật duyệt production. Còn thiếu nguồn biến động BHXH, bộ lọc thống kê tùy ý và thử duyệt thật trên Trial trong phạm vi riêng. [Biên bản, số đo và các khác biệt](test-reports/2026-12-21-ct14-four-gaps.md).
