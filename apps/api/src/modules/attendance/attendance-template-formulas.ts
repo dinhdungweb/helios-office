@@ -77,7 +77,12 @@ export function compileTemplateFormulas(input: unknown): Compiled[] {
   const visiting = new Set<string>(), done = new Set<string>();
   function visit(id: string) {
     if (done.has(id)) return;
-    if (visiting.has(id)) throw new BadRequestException(`Công thức phụ thuộc vòng tại ${id}.`);
+    if (visiting.has(id)) {
+      // Name every line of the loop: a built-in default can close it, so the
+      // last keyword alone does not tell which of the entered lines to change.
+      const path = [...visiting], loop = [...path.slice(path.indexOf(id)), id];
+      throw new BadRequestException(`Công thức phụ thuộc vòng: ${loop.join(" → ")}.`);
+    }
     const expression = graph.get(id); if (!expression) return;
     visiting.add(id);
     const scope = id.split("!")[0];

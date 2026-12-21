@@ -14,13 +14,13 @@ const scopeOrder=["MONTH","DATES","SHIFTS","OVERTIMES","MEETINGS","MISSIONS","CH
 export function AttendanceTemplateFormulas({value,onChange,keywords}:{value:TemplateFormulaDraft[];onChange:(rows:TemplateFormulaDraft[])=>void;keywords:TemplateOptions["formulaKeywords"]}){
   const dictionary=useRef<HTMLDialogElement>(null),dictionaryOrigin=useRef<HTMLButtonElement|null>(null);
   // The same names and order as the dictionary of each table, as on 1Office.
-  const targetsFor=(scope?:string)=>scope&&keywords?formulaTargets(keywords,scope):[];
+  const targetsFor=(scope?:string,current?:string)=>scope&&keywords?formulaTargets(keywords,scope,current):[];
   const replace=(target?:ReturnType<typeof targetsFor>[number])=>target?{key:target.value,label:target.label,expression:target.expression,result:target.result}:{key:"",label:"",expression:""};
   const rows=value.length?value:[{}];
   const change=(index:number,patch:TemplateFormulaDraft)=>onChange(rows.map((row,i)=>i===index?{...row,...patch}:row));
   return <><details open className={css.formulaSection}><summary className={css.formulaHeading}><h3>Công thức chấm công</h3><Button variant="text" onClick={event=>{event.preventDefault();dictionaryOrigin.current=event.currentTarget;dictionary.current?.showModal();}}><ListBullets size={16} aria-hidden="true"/>Từ khóa</Button></summary>
     <div className={css.formulaWrap}><table className={css.formulaRows}><thead><tr><th>Bảng</th><th>Thay đổi</th><th>Tên cột/ô</th><th>Từ khóa</th><th>Công thức/giá trị</th><th>Kết quả</th><th>Bảng công cá nhân</th><th>Bảng công</th><th>Tên hiển thị bảng công</th><th>Mô tả</th><th/></tr></thead><tbody>{rows.map((row,i)=>{
-      const monthly=row.scope==="MONTH",rowTargets=targetsFor(row.scope);
+      const monthly=row.scope==="MONTH",rowTargets=targetsFor(row.scope,row.key);
       return <tr key={i}>
       <td><FormSelect floating ariaLabel={`Bảng công thức dòng ${i+1}`} menuLabel="Bảng" placeholder="Chọn bảng" value={row.scope??""} options={scopeOrder.flatMap(scope=>TEMPLATE_TABLE_LABELS.filter(option=>option.value===scope))} onValueChange={scope=>{
         if(scope===row.scope)return;

@@ -10,6 +10,14 @@ type Values = Record<string, string | number | null>;
 type Subcolumn = { label: string; value: number | null };
 type Figures = Record<string, number | null>;
 
+/** Trial 587: the "Công ca" and "Công lễ" columns show the monthly WORKDAY_SHIFT and
+ * WORKDAY_HOLIDAY lines of the template. A month holds these codes only when a line
+ * replaces them; otherwise the daily total applies, as before. */
+export function monthlyWorkUnits(month: Values, part: "SHIFT" | "HOLIDAY" | "MISSION"): number | null {
+  const key = Object.hasOwn(month, "WORKDAY_" + part) ? "WORKDAY_" + part : "CAL_WORKDAY_" + part;
+  return typeof month[key] === "number" ? month[key] : null;
+}
+
 export function templateSummary(
   selected: string[], days: (Day | null)[], totals: Figures, month: Values, columnTotals: Values,
   comp: Figures | null, annual: TimesheetLeavePeriod | undefined, reasons: Subcolumn[]
@@ -56,8 +64,8 @@ export function templateSummary(
           field("Số giờ thêm", comp?.COMPENSATORY_ADD ?? 0), field("Cuối kỳ", comp?.COMPENSATORY_REST ?? 0)];
         break;
       case "workUnits":
-        output[key] = [field("Công ca", totals.workUnits), field("Công lễ", value("CAL_WORKDAY_HOLIDAY", null)),
-          field("Công công tác", value("CAL_WORKDAY_MISSION", null))];
+        output[key] = [field("Công ca", totals.workUnits), field("Công lễ", monthlyWorkUnits(month, "HOLIDAY")),
+          field("Công công tác", monthlyWorkUnits(month, "MISSION"))];
         break;
       case "overtimeHours": {
         const byType = (kind: string, index: number) => value("CAL_HOUR_OVERTIME_" + kind,

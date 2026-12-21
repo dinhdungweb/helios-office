@@ -1,4 +1,4 @@
-import { templateSummary } from "./attendance-template-summary";
+import { monthlyWorkUnits, templateSummary } from "./attendance-template-summary";
 
 const days = [null, {
   lateMinutes: 5, earlyMinutes: 1, nightMinutes: 120,
@@ -34,5 +34,13 @@ describe("AT-26 and AT-27 company and shared board groups", () => {
     expect(amounts(result.overtimeHours)).toEqual([0.75, 0.5, 0.5, 1, 2, 0.25, 0.75, 0.25, 0.5, 0, 0, 0.5]);
     expect(amounts(result.overtimeUnits)).toEqual([2, 0.25]);
     expect(amounts(result.totalUnits)).toEqual([1.75, 10, 1.25]);
+  });
+  it("AT-70 shows the monthly lines Trial offers, and the daily totals when a template has none", () => {
+    const month = { WORKDAY_SHIFT: 8, WORKDAY_HOLIDAY: 7, CAL_WORKDAY_SHIFT: 1, CAL_WORKDAY_HOLIDAY: 0, CAL_WORKDAY_MISSION: 0.5 };
+    expect(monthlyWorkUnits(month, "SHIFT")).toBe(8);
+    const result = templateSummary(["workUnits"], days, { ...totals, workUnits: monthlyWorkUnits(month, "SHIFT") }, month, {}, null, undefined, []);
+    expect(amounts(result.workUnits)).toEqual([8, 7, 0.5]);
+    expect(monthlyWorkUnits({ CAL_WORKDAY_HOLIDAY: 2 }, "HOLIDAY")).toBe(2);
+    expect(monthlyWorkUnits({ WORKDAY_HOLIDAY: null, CAL_WORKDAY_HOLIDAY: 2 }, "HOLIDAY")).toBeNull();
   });
 });

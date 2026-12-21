@@ -50,6 +50,9 @@ describe("AT-26/27 observed Trial formula chains", () => {
   it("rejects dependencies that loop through system defaults or another table", () => {
     expect(() => compileTemplateFormulas([row("SHIFTS", "CAL_WORKDAY", "SUM(DATES!CAL_WORKDAY)", "formula")])).toThrow("phụ thuộc vòng");
     expect(() => compileTemplateFormulas([row("MONTH", "RATE", "SUM(SHIFTS!A)"), row("SHIFTS", "A", "MONTH!RATE")])).toThrow("phụ thuộc vòng");
+    // AT-27: the default daily total closes this loop, so the message names both lines.
+    expect(() => compileTemplateFormulas([row("DATES", "CAL_WORKDAY_HOLIDAY", "IF(HOLIDAY=1,CAL_WORKDAY,0)", "formula")]))
+      .toThrow("Công thức phụ thuộc vòng: DATES!CAL_WORKDAY_HOLIDAY → DATES!CAL_WORKDAY → DATES!CAL_WORKDAY_HOLIDAY.");
   });
   it("short-circuits unused missing values and preserves failed selected dependencies as null", () => {
     const result = evaluateTemplateFormulas(compileTemplateFormulas([row("SHIFTS", "MISSING_NIGHT", "IF(1,WORKHOUR,WORKHOUR_NIGHT)"), row("SHIFTS", "NEEDS_NIGHT", "WORKHOUR_NIGHT")]), [{ date: dates[0], source }], dates);

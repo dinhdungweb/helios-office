@@ -542,8 +542,12 @@ const extraTargets:Record<string,Set<string>>={
   "CAL_WORKDAY_HOLIDAY","CAL_WORKDAY_MISSION","CAL_WORKHOUR_SHIFT","CAL_WORKHOUR_HOLIDAY","CAL_WORKHOUR_MISSION",
   "CAL_WORKMINUTE_SHIFT","CAL_WORKMINUTE_HOLIDAY","CAL_WORKMINUTE_MISSION","CAL_WORKMINUTE_OVERTIME"]),
 };
-export const formulaTargets=(keywords:TemplateKeyword[],scope:string)=>{
- const targets=orderedTemplateKeywords(keywords,scope).filter(keyword=>keyword.targets?.includes(scope));
+// Trial lists one monthly "Công lễ" and one "Công theo ca". These older Helios
+// codes repeat the same names, so only a line that already uses one still shows it.
+const repeatedTargets=new Set(["CAL_WORKDAY_SHIFT","CAL_WORKDAY_HOLIDAY","CAL_WORKDAY_MISSION"]);
+export const formulaTargets=(keywords:TemplateKeyword[],scope:string,current?:string)=>{
+ const targets=orderedTemplateKeywords(keywords,scope).filter(keyword=>keyword.targets?.includes(scope)
+  &&(scope!=="MONTH"||keyword.key===current||!repeatedTargets.has(keyword.key)));
  const extras=extraTargets[scope];
  if(extras)targets.sort((a,b)=>Number(extras.has(a.key))-Number(extras.has(b.key)));
  return targets.map(keyword=>formulaTarget(keyword,scope));

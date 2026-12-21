@@ -154,3 +154,16 @@ test('AT-70 Trial suggestions only prefill an explicit selection in the matching
  assert.equal(formulaTarget({key:'CAL_WORKDAY',defaults:{SHIFTS:'WORKDAY'}},'SHIFTS').expression,'=WORKDAY');
  assert.equal(formulaTarget({key:'LEAVE_TYPE_P',defaults:{MONTH:'SUM(DATES!LEAVE_TYPE_P)'}},'MONTH').expression,'=SUM(DATES!LEAVE_TYPE_P)');
 });
+
+test('AT-70 the monthly list has one entry per name, as on Trial, and keeps a line already saved',()=>{
+ const {formulaTargets,filterFormulaTargets}=require('./attendance-template-keyword-docs.ts');
+ const codes=['WORKDAY_SHIFT','WORKDAY_HOLIDAY','WORKDAY_MISSION','CAL_WORKDAY_SHIFT','CAL_WORKDAY_HOLIDAY','CAL_WORKDAY_MISSION','CAL_WORKHOUR_HOLIDAY'];
+ const keywords=codes.map(key=>({key,label:key,scopes:['DATES','MONTH'],targets:['DATES','MONTH']}));
+ const list=(scope,current)=>formulaTargets(keywords,scope,current).map(item=>item.value);
+ assert.deepEqual(filterFormulaTargets(formulaTargets(keywords,'MONTH'),'công lễ').map(item=>item.value),['WORKDAY_HOLIDAY']);
+ assert.equal(list('MONTH').length,4);
+ assert.ok(list('MONTH').includes('CAL_WORKHOUR_HOLIDAY'));
+ assert.ok(list('MONTH','CAL_WORKDAY_HOLIDAY').includes('CAL_WORKDAY_HOLIDAY'));
+ assert.equal(list('MONTH','CAL_WORKDAY_HOLIDAY').length,5);
+ assert.equal(list('DATES').length,7);
+});

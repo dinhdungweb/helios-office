@@ -21,7 +21,7 @@ import {decisionFacts,decisionValues} from "./attendance-template-decisions";
 import {employeeProbationExpiries} from "../employee-fields/employee-probation-expiry";
 import {sharedMembership} from "./attendance-template-relative-viewers";
 import { sharedBoardScope } from "./attendance-template-share-scope";
-import { templateSummary } from "./attendance-template-summary";
+import { monthlyWorkUnits, templateSummary } from "./attendance-template-summary";
 import {currentViewerGroups,positionAtDepartment,viewerGroupCatalog,viewerRoles} from "./attendance-template-viewer-groups";
 import {allowanceDateKey,isSalaryKey,salaryComponentKey,previousAllowanceKey,monthReferences,compensationKeys,readsMonthKeys,salaryKeys,salaryMonth} from "./attendance-template-finance";
 import {compensationPeriod,loadCompensation} from "./attendance-template-compensation";
@@ -797,7 +797,7 @@ export class AttendanceTemplateService {
       const aggregates={scheduledShiftCount:columns.includes("scheduledShiftCount")?shiftCount:null,annualLeaveUnits:leave?leaveUnits("annual"):null,compensatoryUnits:leave&&compType?leaveUnits(compType.code):null,overtimeUnits:displayedCells.some(cell=>cell.result&&cell.overtimeUnits===null)?null:sum(cell=>cell.overtimeUnits??0),standardUnits:standard?.units??null,standardHours:rowStandard.hours,lateDays:sum(cell=>cell.result?.lateMinutes?1:0),earlyDays:sum(cell=>cell.result?.earlyMinutes?1:0),missingDays:sum(cell=>["missing_checkin","missing_checkout"].includes(cell.result?.status??"")?1:0),absentDays:sum(cell=>cell.result?.status==="absent"?1:0),daysOff:sum(cell=>cell.result?.status==="day_off"?1:0),workUnits:sum(cell=>cell.result?.workUnits??0),actualUnits:sum(cell=>cell.result?.workUnits??0),workedHours:sum(cell=>(cell.result?.workedMinutes??0)/60),overtimeHours:sum(cell=>(cell.result?.overtimeMinutes??0)/60),mealUnits:displayedCells.some(cell=>cell.meal&&cell.meal.total===null)?null:sum(cell=>cell.meal?.total??0)};
       if(useCalculated){
         const monthNumber=(key:string)=>typeof calculated.month[key]==="number"?calculated.month[key] as number:null;
-        Object.assign(aggregates,{workUnits:monthNumber("CAL_WORKDAY_SHIFT"),workedHours:monthNumber("CAL_WORKHOUR"),overtimeHours:monthNumber("CAL_WORKHOUR_OVERTIME"),overtimeUnits:monthNumber("CAL_WORKDAY_OVERTIME"),mealUnits:monthNumber("CAL_MEALDAY")});
+        Object.assign(aggregates,{workUnits:monthlyWorkUnits(calculated.month,"SHIFT"),workedHours:monthNumber("CAL_WORKHOUR"),overtimeHours:monthNumber("CAL_WORKHOUR_OVERTIME"),overtimeUnits:monthNumber("CAL_WORKDAY_OVERTIME"),mealUnits:monthNumber("CAL_MEALDAY")});
       }
       const mealTotals={shift:displayedCells.some(cell=>cell.meal&&cell.meal.shift===null)?null:sum(cell=>cell.meal?.shift??0),overtime:displayedCells.some(cell=>cell.meal&&cell.meal.overtime===null)?null:sum(cell=>cell.meal?.overtime??0),total:aggregates.mealUnits};
       const formulaValues=Object.fromEntries(formulaColumns.filter(column=>column.scope==="MONTH").map(column=>[column.key,calculated.month[column.key]??null]));
