@@ -11,7 +11,7 @@ import type { ContractTemplate } from "@/lib/contract-templates-api";
 import type { ContractFormOptions } from "@/lib/contract-form-options";
 import { TERMINATION_REASON_LABEL, WORK_MODE_LABEL, WORK_MODE_OPTIONS, type ContractAppendix, type ContractDetail, type TerminationReason } from "@/lib/contracts";
 import { formatDay } from "@/lib/employee-records";
-import { ArchiveRestore, CaretDown, Certificate, FormTemplate, LinkSimple, PencilSimple, Paperclip, Plus, Trash } from "@/lib/icons";
+import { PaperPlaneTilt, ArchiveRestore, CaretDown, Certificate, FormTemplate, LinkSimple, PencilSimple, Paperclip, Plus, Trash } from "@/lib/icons";
 import { SalaryGroupEditor, emptySalaryGroup, salaryGroupsPayload, type SalaryGroupDraft } from "./salary-group-editor";
 import type { SalaryGroupInput } from "@/lib/salary-profiles";
 
@@ -516,8 +516,15 @@ export function ContractDiscussion({id,comments=[],history=[]}:Pick<ContractDeta
         setText("");router.refresh();
       });
     }}>
-      <input aria-label="Nội dung thảo luận" placeholder="Viết bình luận..." maxLength={4000} value={text} disabled={pending} onChange={e=>setText(e.target.value)}/>
-      <button disabled={pending||!text.trim()}>Gửi</button>
+      <textarea rows={1} aria-label="Nội dung thảo luận" placeholder="Viết thảo luận..." maxLength={4000}
+        value={text} disabled={pending} onChange={e=>setText(e.target.value)}
+        onKeyDown={event=>{
+          if(event.key==="Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+            event.preventDefault();
+            if(text.trim()) event.currentTarget.form?.requestSubmit();
+          }
+        }}/>
+      <button type="submit" aria-label="Gửi" title="Gửi" disabled={pending||!text.trim()}><PaperPlaneTilt size={18} aria-hidden="true"/></button>
     </form>}
     {error && <p role="alert">{error}</p>}
   </section>;

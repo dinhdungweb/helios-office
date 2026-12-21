@@ -6,6 +6,8 @@ import {
   useMemo,
   useRef,
   useState,
+  useTransition,
+  type ReactNode,
   useSyncExternalStore,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent
@@ -18,6 +20,7 @@ import { ImportDialog } from "@/components/ui/import-dialog";
 import { ListPagination } from "@/components/ui/list-pagination";
 import { ExportStatus, useServerExport } from "@/components/ui/use-server-export";
 import {
+  X,
   CaretRight,
   Certificate,
   Export,
@@ -36,6 +39,8 @@ import { layouts, columns, columnWidth, contractValue, normalizeContract, type T
 import css from "./contracts.module.css";
 
 const pageSize = 50;
+const viewNames = { default: "Mặc định", slide: "Trượt qua", split: "Chia đôi" } as const;
+type View = keyof typeof viewNames;
 type ContractFilterPanel = "sort" | "group" | "columns";
 type ActiveContractFilterPanel = ContractFilterPanel | null;
 
@@ -106,12 +111,20 @@ function readColumns() {
 }
 
 export function PersonnelContractDirectoryBoard({
+  initialTab,
+  view,
+  previewId,
+  preview,
   canExport,
   data,
   filter,
   importType,
   query = ""
 }: {
+  initialTab: Tab;
+  view: View;
+  previewId?: string;
+  preview?: ReactNode;
   query?: string;
   canExport: boolean;
   data: PersonnelContractDirectoryData;
@@ -119,7 +132,7 @@ export function PersonnelContractDirectoryBoard({
   importType: { type: string; columns: Array<{ key: string; header: string }> } | null;
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<Tab>("all");
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [order, setOrder] = useState({ index: 14, direction: 1 });
   const [group, setGroup] = useState<number | null>(null);
   const savedText = useSyncExternalStore(watchColumns, readColumns, () => null);
@@ -147,8 +160,24 @@ export function PersonnelContractDirectoryBoard({
   const [menu, setMenu] = useState<{ row: PersonnelContractRecord; x: number; y: number } | null>(null);
   const [tabsOpen, setTabsOpen] = useState(false);
   const [property, setProperty] = useState<{ index: number; value: string } | null>(null);
-  const [preview, setPreview] = useState<PersonnelContractRecord | null>(null);
-  const [split, setSplit] = useState(false);
+  const [viewMenu, setViewMenu] = useState(false);
+  const [opening, startOpen] = useTransition();
+  const viewTrigger = useRef<HTMLButtonElement>(null);
+  const updateView = (mode: View, id?: string, nextTab = tab) => {
+    const url = new URL(window.location.href);
+    const params = url.searchParams;
+    if (mode === "default") params.delete("view");
+    else params.set("view", mode);
+    if (mode === "default" || !id) params.delete("preview");
+    else params.set("preview", id);
+    if (nextTab === "all") params.delete("tab");
+    else params.set("tab", nextTab);
+    startOpen(() => router.replace((url.pathname + url.search) as Route, { scroll: false }));
+  };
+  const dismiss = () => {
+    updateView(view === "slide" ? "slide" : "default");
+    viewTrigger.current?.focus();
+  };
   const active = shown[tab];
   const searched = useMemo(
     () =>
@@ -183,7 +212,7 @@ export function PersonnelContractDirectoryBoard({
   const switchTab = (next: Tab) => {
     setTab(next);
     setTabsOpen(false);
-    filterProperty(null);
+    filterProperty(null, next);
     setGroup(null);
     setOrder({ index: 14, direction: 1 });
   };
@@ -198,8 +227,9 @@ export function PersonnelContractDirectoryBoard({
     }
   };
   useEffect(() => {
-    if (!menu && !tabsOpen) return;
+    if (!menu && !tabsOpen && !viewMenu) return;
     const close = () => {
+      setViewMenu(false);
       setMenu(null);
       setTabsOpen(false);
     };
@@ -217,7 +247,7 @@ export function PersonnelContractDirectoryBoard({
       document.removeEventListener("keydown", escape);
       window.removeEventListener("resize", close);
     };
-  }, [menu, tabsOpen]);
+  }, [menu, tabsOpen, viewMenu]);
   const [selectedContractIds, setSelectedContractIds] = useState<Set<string>>(() => new Set());
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
@@ -225,10 +255,13 @@ export function PersonnelContractDirectoryBoard({
   const [activeFilterPanel, setActiveFilterPanel] = useState<ActiveContractFilterPanel>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const filterRef = useRef<HTMLDivElement | null>(null);
-  const filterProperty = (next: typeof property) => {
+  const filterProperty = (next: typeof property, targetTab = tab) => {
     setSelectedContractIds(new Set());
     setCurrentPage(1);
-    setPreview(null);
+    const first = searched.find(
+      (row) => (targetTab !== "ended" || isEnded(row.status)) && (!next || contractValue(row, next.index) === next.value)
+    );
+    if (previewId || targetTab !== tab || view === "split") updateView(view, view === "split" ? first?.id : undefined, targetTab);
     setProperty(next);
   };
   const contractCount = contracts.length;
@@ -317,7 +350,7 @@ export function PersonnelContractDirectoryBoard({
   };
 
   const openContractDetail = (contractId: string) => {
-    if (split) setPreview(contracts.find((row) => row.id === contractId) ?? null);
+    if (view !== "default") updateView(view, contractId);
     else router.push(contractDetailHref(contractId) as Route);
   };
 
@@ -337,8 +370,31 @@ export function PersonnelContractDirectoryBoard({
     openContractDetail(contractId);
   };
 
+  const previewing = previewId && contracts.some((row) => row.id === previewId);
+  const onLink = (event: MouseEvent<HTMLAnchorElement>, id: string) => {
+    if (view === "default" || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    openContractDetail(id);
+  };
   return (
-    <main className={css.directory + " admin-user-list-page personnel-contract-directory-page"} aria-label="Loại hợp đồng">
+    <main
+      className={css.directory + " admin-user-list-page personnel-contract-directory-page"}
+      aria-label="Loại hợp đồng"
+      data-view={previewing ? view : "default"}
+      onKeyDown={(event) => {
+        if (
+          event.key === "Escape" &&
+          previewing &&
+          !viewMenu &&
+          !isFilterOpen &&
+          !menu &&
+          !tabsOpen &&
+          !event.defaultPrevented &&
+          !document.querySelector("dialog[open],[popover]:popover-open")
+        )
+          dismiss();
+      }}
+    >
       <div>
         {data.source === "unavailable" ? (
           <section className="account-api-banner admin-user-api-banner" role="status">
@@ -524,18 +580,39 @@ export function PersonnelContractDirectoryBoard({
               </div>
             ) : null}
           </div>
-          <button
-            className={css.split}
-            type="button"
-            aria-pressed={split}
-            aria-label="Phân chia màn hình"
-            onClick={() => {
-              setSplit(!split);
-              setPreview(split ? null : (visibleContracts[0] ?? null));
-            }}
-          >
-            <span />
-          </button>
+          <div className={css.viewPicker} data-contract-menu>
+            <button
+              ref={viewTrigger}
+              className={css.split}
+              type="button"
+              aria-expanded={viewMenu}
+              aria-label="Chọn vị trí phân chia màn hình kiểu xem"
+              title="Chọn vị trí phân chia màn hình kiểu xem"
+              data-custom={view !== "default"}
+              onClick={() => setViewMenu(!viewMenu)}
+            >
+              <span />
+            </button>
+            {viewMenu && (
+              <div className={css.menu} role="group" aria-label="Chọn kiểu xem">
+                <span>Chọn kiểu xem</span>
+                {(Object.keys(viewNames) as View[]).map((mode) => (
+                  <button
+                    type="button"
+                    key={mode}
+                    aria-pressed={view === mode}
+                    onClick={() => {
+                      setViewMenu(false);
+                      updateView(mode, mode === "split" ? (previewId ?? visibleContracts[0]?.id) : undefined);
+                      viewTrigger.current?.focus();
+                    }}
+                  >
+                    {viewNames[mode]}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           {property && (
             <button className={css.chip} onClick={() => filterProperty(null)}>
               {columns[property.index][0]} · {property.value} ×
@@ -550,7 +627,15 @@ export function PersonnelContractDirectoryBoard({
               Hiển thị {displayStart} - {displayEnd} / {contractCount} bản ghi
             </span>
           )}
-          <ListPagination ariaLabel="Chọn trang hợp đồng" currentPage={safePage} pageCount={pageCount} onPageChange={setCurrentPage} />
+          <ListPagination
+            ariaLabel="Chọn trang hợp đồng"
+            currentPage={safePage}
+            pageCount={pageCount}
+            onPageChange={(page) => {
+              setCurrentPage(page);
+              if (view !== "default") updateView(view, view === "split" ? contracts[(page - 1) * pageSize]?.id : undefined);
+            }}
+          />
         </div>
 
         {hasSelectedRows ? null : (
@@ -654,6 +739,7 @@ export function PersonnelContractDirectoryBoard({
                       } else openContractDetailFromKeyboard(event, contract.id);
                     }}
                     className="personnel-contract-clickable-row"
+                    aria-current={contract.id === previewId ? "true" : undefined}
                     key={contract.id}
                     tabIndex={0}
                     onClick={(event) => openContractDetailFromRow(event, contract.id)}
@@ -674,11 +760,19 @@ export function PersonnelContractDirectoryBoard({
                           {i === 0 && value !== "--" ? (
                             <span className="personnel-contract-avatar">{creatorInitials(contract)}</span>
                           ) : i === 1 ? (
-                            <a className="personnel-contract-code-link" href={contractDetailHref(contract.id)}>
+                            <a
+                              className="personnel-contract-code-link"
+                              onClick={(e) => onLink(e, contract.id)}
+                              href={contractDetailHref(contract.id)}
+                            >
                               {text}
                             </a>
                           ) : i === 2 ? (
-                            <a className="personnel-contract-employee-chip" href={contractDetailHref(contract.id)}>
+                            <a
+                              className="personnel-contract-employee-chip"
+                              onClick={(e) => onLink(e, contract.id)}
+                              href={contractDetailHref(contract.id)}
+                            >
                               {text}
                             </a>
                           ) : text === "--" ? (
@@ -714,32 +808,15 @@ export function PersonnelContractDirectoryBoard({
             </tbody>
           </table>
         </div>
-        {split && preview && (
-          <aside className={css.preview}>
-            <a href={contractDetailHref(preview.id)}>
-              {preview.code} · {preview.employeeName}
-            </a>
-            <button
-              type="button"
-              aria-label="Đóng xem nhanh"
-              onClick={() => {
-                setPreview(null);
-                setSplit(false);
-              }}
-            >
-              ×
-            </button>
-            <dl>
-              {[5, 3, 19, 4, 18, 16, 13, 14, 6].map((i) => (
-                <div key={i}>
-                  <dt>{columns[i][0]}</dt>
-                  <dd>{[13, 14].includes(i) ? formatDate(contractValue(preview, i)) : contractValue(preview, i)}</dd>
-                </div>
-              ))}
-            </dl>
-          </aside>
-        )}
       </div>
+      {previewing && (
+        <aside className={css.preview} aria-label="Xem nhanh hợp đồng" aria-busy={opening} key={previewId}>
+          <button className={css.closePreview} aria-label="Đóng xem nhanh" type="button" onClick={dismiss}>
+            <X size={18} />
+          </button>
+          {opening ? <p role="status">Đang tải...</p> : preview}
+        </aside>
+      )}
       {menu && (
         <div
           data-contract-menu

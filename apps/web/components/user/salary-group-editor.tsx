@@ -120,13 +120,13 @@ export function SalaryGroupEditor({
 
           <div className="salary-editor-lines">
             <div className="salary-editor-line salary-editor-line--labels" aria-hidden="true">
-              <span>Lương và phụ cấp <b>*</b></span>
+              <span>Lương và phụ cấp {!contractLayout && <b>*</b>}</span>
               <span>Số tiền</span>
             </div>
             {group.lines.map((line, lineIndex) => {
               const gradeLine = gradeCatalog && line.kind === "salary";
               const input = gradeLine ? contractGradeAmount(gradeCatalog, line.grade) : null;
-              const amount = gradeLine ? parseMoney(line.amount) : null;
+              const amount = gradeLine || contractLayout ? parseMoney(line.amount) : null;
               return (
               <div className="salary-editor-line" key={line.key} role="group" aria-label={`Khoản ${lineIndex + 1}`}>
                 <div className="salary-editor-pick">
@@ -164,7 +164,7 @@ export function SalaryGroupEditor({
                     defaultValue={line.componentId || undefined}
                     menuLabel={line.kind === "salary" ? "Loại lương" : "Loại phụ cấp"}
                     options={optionsFor(line.kind)}
-                    placeholder={line.kind === "salary" ? "Loại lương" : "Loại phụ cấp"}
+                    placeholder={contractLayout && line.kind === "salary" ? "Chọn hình thức" : line.kind === "salary" ? "Loại lương" : "Loại phụ cấp"}
                     onValueChange={value => {
                       const choice = chooseSalaryComponent(line, value, active);
                       updateLine(group.key, line.key, { ...choice, amount: formatTyping(choice.amount) });
@@ -175,7 +175,7 @@ export function SalaryGroupEditor({
                   aria-label="Số tiền"
                   className="salary-editor-amount"
                   inputMode="numeric"
-                  placeholder={gradeLine ? "Nhập lương" : "Nhập"}
+                  placeholder={contractLayout ? (line.kind === "salary" ? "Nhập lương" : "Số tiền") : gradeLine ? "Nhập lương" : "Nhập"}
                   readOnly={input?.readOnly ?? false}
                   value={amount == null ? line.amount : amount.toLocaleString("en-US")}
                   onChange={event => {

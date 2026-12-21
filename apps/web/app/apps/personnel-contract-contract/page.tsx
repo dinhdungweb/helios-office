@@ -4,6 +4,7 @@ import { Plus, MagnifyingGlass } from "@/lib/icons";
 import css from "@/components/user/contracts.module.css";
 import Link from "next/link";
 import { isContractActive, isContractExpiring } from "@/lib/dashboard-filters";
+import { ContractWorkspace } from "@/components/user/contract-workspace";
 import { PersonnelContractDirectoryBoard } from "@/components/user/personnel-contract-directory-board";
 import { UserFrame } from "@/components/user/user-frame";
 import { getContractTransferTypes, getPersonnelContractDirectoryData } from "@/lib/personnel-contract-directory-api";
@@ -11,7 +12,7 @@ import { getContractTransferTypes, getPersonnelContractDirectoryData } from "@/l
 export default async function PersonnelContractDirectoryPage({
   searchParams
 }: {
-  searchParams?: Promise<{ filter?: string; q?: string }>;
+  searchParams?: Promise<{ filter?: string; q?: string; view?: string; preview?: string; tab?: string }>;
 }) {
   const params = await searchParams;
   const input = params?.filter;
@@ -27,6 +28,10 @@ export default async function PersonnelContractDirectoryPage({
         : null;
   const [data, { importType, canExport }] = await Promise.all([getPersonnelContractDirectoryData(), getContractTransferTypes()]);
 
+  const view = params?.view === "split" || params?.view === "slide" ? params.view : "default";
+  const tab = params?.tab === "ended" || params?.tab === "type" ? params.tab : "all";
+  const contracts = selection ? data.contracts.filter((row) => selection.matches(row)) : data.contracts;
+  const previewId = view !== "default" && contracts.some((row) => row.id === params?.preview) ? params?.preview : undefined;
   return (
     <UserFrame
       activeModule="hcns-contracts"
@@ -44,6 +49,8 @@ export default async function PersonnelContractDirectoryPage({
         <form className="user-top-search" role="search" action="/apps/personnel-contract-contract">
           <MagnifyingGlass size={17} />
           <input name="q" type="search" aria-label="Tìm kiếm hợp đồng" placeholder="Tìm kiếm" defaultValue={query} />
+          {view !== "default" && <input type="hidden" name="view" value={view} />}
+          {tab !== "all" && <input type="hidden" name="tab" value={tab} />}
           {filter && <input type="hidden" name="filter" value={filter} />}
           {query && (
             <Link href="/apps/personnel-contract-contract" aria-label="Bỏ tìm kiếm">
@@ -62,7 +69,11 @@ export default async function PersonnelContractDirectoryPage({
       <PersonnelContractDirectoryBoard
         key={query + (selection?.label ?? "all")}
         query={query}
-        data={selection ? { ...data, contracts: data.contracts.filter((contract) => selection.matches(contract)) } : data}
+        data={{ ...data, contracts }}
+        initialTab={tab}
+        view={view}
+        previewId={previewId}
+        preview={previewId && <ContractWorkspace contractId={previewId} embedded />}
         canExport={canExport}
         filter={filter}
         importType={importType}

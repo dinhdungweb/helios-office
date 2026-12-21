@@ -138,23 +138,30 @@ function SalaryPanel({ contract }: { contract: ContractDetail }) {
   const amounts = new Map(rows.flatMap((row) => row.lines.map((line) => [line.componentId, line.name] as const)));
   return (
     <DetailPanel title="Lương và phụ cấp" id="contract-salary">
-      {!rows.length && (
-        <dl className="admin-account-field-grid personnel-contract-detail-field-grid">
-          <div>
-            <dt>Lương ghi trên hợp đồng</dt>
-            <dd>{contract.salary.basicSalary !== null ? formatMoney(contract.salary.basicSalary) : "--"}</dd>
-          </div>
-          <div>
-            <dt>Lương đóng BHXH</dt>
-            <dd>{formatMoney(contract.salary.insuranceSalary)}</dd>
-          </div>
-          {contract.salary.allowances.map((allowance) => (
-            <div key={allowance.componentId}>
-              <dt>{allowance.name}</dt>
-              <dd>{formatMoney(allowance.amount)}</dd>
+      {!rows.length &&
+      contract.salary.basicSalary == null &&
+      contract.salary.insuranceSalary == null &&
+      !contract.salary.allowances.length ? (
+        <div className="personnel-contract-detail-empty">Không tìm thấy kết quả nào</div>
+      ) : (
+        !rows.length && (
+          <dl className="admin-account-field-grid personnel-contract-detail-field-grid">
+            <div>
+              <dt>Lương ghi trên hợp đồng</dt>
+              <dd>{contract.salary.basicSalary !== null ? formatMoney(contract.salary.basicSalary) : "--"}</dd>
             </div>
-          ))}
-        </dl>
+            <div>
+              <dt>Lương đóng BHXH</dt>
+              <dd>{formatMoney(contract.salary.insuranceSalary)}</dd>
+            </div>
+            {contract.salary.allowances.map((allowance) => (
+              <div key={allowance.componentId}>
+                <dt>{allowance.name}</dt>
+                <dd>{formatMoney(allowance.amount)}</dd>
+              </div>
+            ))}
+          </dl>
+        )
       )}
       {rows.length ? (
         <div className="personnel-contract-detail-table-shell" tabIndex={0} aria-label="Bảng lương và phụ cấp có thể cuộn ngang">
@@ -239,18 +246,21 @@ function RelatedPanel({ contract }: { contract: ContractDetail }) {
 }
 
 export function PersonnelContractDetailBoard({
+  embedded = false,
   initialAction,
   data,
   options,
   templates,
   templateError
 }: {
+  embedded?: boolean;
   initialAction?: string;
   data: PersonnelContractDetailData;
   options: ContractFormOptions;
   templates: ContractTemplate[];
   templateError?: string;
 }) {
+  const Container = embedded ? "section" : "main";
   const contract = data.contract;
   const custom = [
     { label: "Giấy uỷ quyền số", value: contract?.authorizationNumber },
@@ -259,7 +269,7 @@ export function PersonnelContractDetailBoard({
   ].filter((item) => !!item.value);
 
   return (
-    <main
+    <Container
       className={css.detail + " admin-group-detail-page personnel-contract-detail-page"}
       aria-label={contract ? `Chi tiết hợp đồng ${contract.code}` : "Chi tiết hợp đồng"}
     >
@@ -323,6 +333,6 @@ export function PersonnelContractDetailBoard({
           </section>
         </div>
       ) : null}
-    </main>
+    </Container>
   );
 }

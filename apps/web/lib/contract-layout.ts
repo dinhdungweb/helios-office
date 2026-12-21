@@ -4,7 +4,7 @@ import type { PersonnelContractRecord as Row } from "./personnel-contract-direct
 export const columns = [
   ["Người tạo", 82.90625],
   ["Mã HĐ", 156.875],
-  ["Tên nhân sự", 212.09375],
+  ["Tên nhân sự", 400],
   ["Phòng ban", 216.734375],
   ["Chức vụ", 175.15625],
   ["Tên hợp đồng", 129.375],
@@ -37,7 +37,7 @@ export function columnWidth(tab: Tab, index: number): number {
     ];
     if (width) return width;
   }
-  return tab === "type" && index === 2 ? 400 : columns[index][1];
+  return columns[index][1];
 }
 export function contractValue(c: Row, i: number) {
   return (

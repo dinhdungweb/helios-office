@@ -18,7 +18,7 @@ import { contractSalaryDateError } from "@/lib/contract-salary-grades";
 import { WORK_MODE_OPTIONS, type ContractDetail } from "@/lib/contracts";
 import { formatMoney } from "@/lib/salary-profiles";
 import { formatDay } from "@/lib/employee-records";
-import { CaretDown, WarningCircle, Paperclip, UploadSimple, X } from "@/lib/icons";
+import { CaretDown, WarningCircle, MagnifyingGlass, UploadSimple, X } from "@/lib/icons";
 import { RequestCloudPicker } from "./request-cloud-picker";
 import { SalaryGroupEditor, emptySalaryGroup, salaryGroupsPayload, type SalaryGroupDraft } from "./salary-group-editor";
 import css from "./contracts.module.css";
@@ -106,7 +106,14 @@ function Select({
 }) {
   const choices = !required && value ? [{ value: "", label: "Bỏ chọn" }, ...options] : options;
   return (
-    <Field as="div" className={[className, value && css.filled].filter(Boolean).join(" ")} label={label} required={required}>
+    <Field
+      as="div"
+      className={[className, value && css.filled, (label === "Nhân sự" || label === "Người ký") && css.people]
+        .filter(Boolean)
+        .join(" ")}
+      label={label}
+      required={required}
+    >
       <FormSelect
         ariaLabel={`Chọn ${label}`}
         creatable
@@ -119,6 +126,7 @@ function Select({
         required={required}
         onValueChange={onChange}
       />
+      {(label === "Nhân sự" || label === "Người ký") && <MagnifyingGlass size={20} aria-hidden="true" />}
     </Field>
   );
 }
@@ -233,7 +241,7 @@ function ContractCodeField({
   const current = preview?.key === key ? preview : undefined;
   // A preview is never a manual override, even if the sequence changes before submission.
   return (
-    <Field label="Mã HĐ" required className={css.filled}>
+    <Field label="Mã HĐ" required className={css.filled + " " + css.code}>
       <input
         disabled={!editable}
         title={editable ? undefined : "Mã được quy định tự động, không cho phép sửa"}
@@ -612,7 +620,9 @@ export function PersonnelContractCreateBoard({
               </summary>
               <ul>
                 <li>Khi xóa một dòng lương hoặc phụ cấp khỏi biểu mẫu, bảng lương vẫn dùng mức gần nhất đã lưu cho khoản đó.</li>
-                <li>Để ngừng tính khoản này trên bảng lương, hãy giữ dòng và đổi <strong>Số tiền</strong> thành 0 thay vì xóa.</li>
+                <li>
+                  Để ngừng tính khoản này trên bảng lương, hãy giữ dòng và đổi <strong>Số tiền</strong> thành 0 thay vì xóa.
+                </li>
               </ul>
             </details>
           )}
@@ -637,7 +647,7 @@ export function PersonnelContractCreateBoard({
           {!salaryAllowed && <p className="contract-form-hint">Nhập lương cần quyền quản lý lương của nhân sự này.</p>}
         </Section>
 
-        <Field className="personnel-create-note" label="Mô tả">
+        <Field className={"personnel-create-note " + css.filled} label="Mô tả">
           <textarea
             value={form.note ?? ""}
             placeholder="Nhập mô tả"
@@ -670,7 +680,6 @@ export function PersonnelContractCreateBoard({
               <p title="PDF hoặc ảnh, tối đa 10 MB mỗi tệp">Kéo thả file vào đây để tải lên hoặc</p>
               <div className="personnel-create-attachment-actions">
                 <label className="personnel-create-source-button is-primary">
-                  <Paperclip size={15} weight="duotone" aria-hidden="true" />
                   <span>CHỌN TỪ MÁY</span>
                   <input
                     ref={fileInput}
