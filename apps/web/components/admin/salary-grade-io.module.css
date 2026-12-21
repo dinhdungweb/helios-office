@@ -190,14 +190,41 @@
   .panel[data-contract-catalog] .content:has(> .form) { display: flex; flex-direction: column; }
   .panel[data-contract-catalog] .content > .form { display: flex; flex-direction: column; flex: 1; }
   .panel[data-contract-catalog] .footer { margin-top: auto; bottom: 0; box-shadow: none; }
-}
-@media (min-width: 701px) and (max-width: 900px) {
   .panel[data-contract-catalog] .content { border-radius: 0; }
   .panel[data-contract-catalog] .pair { min-width: 588px; }
   .panel[data-contract-catalog] .mapping { overflow-x: auto; scrollbar-width: thin; padding-bottom: var(--space-5); }
 }
 @media(max-width:700px) {
-  .dropdown[data-catalog="salary"] nav { right: 0; }
-  .dropdown[data-catalog="allowance"] nav { right: 0; left: auto; max-width: min(240px, calc(100vw - 140px)); }
+  .panel[data-contract-catalog] .upload > button:first-child { text-align: left; padding-block: 15px; }
+  .panel[data-contract-catalog] .upload svg { flex-shrink: 0; }
+  .panel[data-contract-catalog] .content:has(> .form) {
+    max-height: max(300px, calc(100dvh - 158px));
+    overflow-y: auto;
+    scrollbar-width: none;
+    scroll-padding-bottom: 77px;
+  }
+  .panel[data-contract-catalog] .form > * { flex-shrink: 0; }
+  .panel[data-contract-catalog] .pair { grid-template-columns: 410px 132px 30px; }
+  .panel[data-contract-catalog] .limits span {
+    max-width: calc(100% - var(--space-8));
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+  .panel[data-contract-catalog] .mapping { padding-bottom: var(--space-1); scrollbar-width: none; }
+  .panel[data-contract-catalog] .mapping > button { display: flex; }
+  .panel[data-contract-catalog] .footer { position: static; flex-wrap: wrap; row-gap: 0; }
+  .panel[data-contract-catalog] .footer button { max-width: 100%; white-space: nowrap; }
+  /* The menu can extend over the fixed sidebar, outside the scrolling header. */
+  .panel[data-contract-catalog] .toolbar:has(.dropdown nav) { z-index: 140; }
+  .dropdown[data-catalog] nav {
+    position: fixed;
+    z-index: 140;
+    top: 126px;
+    right: var(--space-8);
+    left: auto;
+    max-height: calc(100dvh - 142px);
+    overflow-y: auto;
+  }
 }
 .panel[data-contract-catalog] .tooltip { max-width: fit-content; }

@@ -1,7 +1,6 @@
-/* Keep the contract sidebar on tablets. Below 701px use the drawer so the
-   form, tabs and actions are still reachable on a phone. */
+/* Trial keeps the same navigation rail at every width. */
 .contract { min-width: 0; }
-@media (min-width: 701px) and (max-width: 900px) {
+@media (max-width: 900px) {
   :global(.personnel-settings-shell):has(:global(.personnel-settings-main) > .contract) {
     grid-template-columns: 230px minmax(0, 1fr);
   }
@@ -16,8 +15,32 @@
   :global(.personnel-settings-workspace):has(.contract) :global(.personnel-settings-topbar) {
     grid-template-columns: minmax(0, 1fr) auto;
     padding-inline: var(--space-8);
+    gap: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
   :global(.personnel-settings-workspace):has(.contract) :global(.personnel-settings-top-actions) :global(.icon-button),
   :global(.personnel-settings-workspace):has(.contract) :global(.personnel-settings-brand) { display: grid; }
   :global(.personnel-settings-main):has(> .contract) { padding: var(--space-8); }
+  section.contract { margin-top: 0; }
+  :global(.personnel-settings-workspace):has(.contract table[data-kind]) :global(.personnel-settings-topbar) {
+    grid-template-columns: minmax(0, 1fr) 260px auto;
+  }
+  :global(.personnel-settings-workspace):has(.contract table[data-kind]) :global(.personnel-settings-search) {
+    display: grid;
+    height: 38px;
+  }
+}
+
+@media (max-width: 700px) {
+  :global(.personnel-settings-main) > .contract > header {
+    flex-wrap: nowrap;
+    gap: 0;
+    white-space: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .contract > header > :is(h2,nav) { min-width: 0; overflow: hidden; }
+  .contract > header > nav { min-width: var(--space-8); }
+  .contract > header > div { flex-shrink: 0; }
 }

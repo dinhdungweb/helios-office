@@ -5,11 +5,10 @@
   font-size: var(--font-size-md);
   line-height: var(--line-height-base);
 }
-/* Keep column boundaries stable when a search removes the vertical scrollbar. */
+/* ContractColumns observes the available width, including scrollbar changes. */
 .tableWrap {
   overflow: auto;
   max-height: max(200px, calc(100dvh - 143px));
-  scrollbar-gutter: stable;
   scrollbar-width: auto;
   scrollbar-color: auto;
 }
@@ -18,7 +17,7 @@
 .table {
   --color-border-strong: #b1b8bd;
   --color-info: #fb6900;
-  width: min(100%, calc(1000px - var(--space-4)));
+  width: 100%;
   min-width: 724px;
   border-collapse: collapse;
   table-layout: fixed;

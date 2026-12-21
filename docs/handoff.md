@@ -1,3 +1,7 @@
+## 21/12/2026 · CT-16 đến CT-18 · Thanh bên cố định và chiều rộng danh mục
+
+Thay thế hai ngoại lệ của bản 9566077 theo yêu cầu. Thanh bên 230 px giữ nguyên cả ở 390 px. Bảng dùng chiều rộng khả dụng theo trạng thái thanh cuộn. Đã đối chiếu 9 trang × 23 trạng thái trên Chrome với Trial và QA. [Biên bản](test-reports/2026-12-21-ct16-18-sidebar.md).
+
 ## 20/12/2026 · CT-16 đến CT-18 · Đổi chiều rộng khi trang đang mở
 
 Đã đối chiếu Trial và production, sửa giới hạn cột sau khi thu phóng, thanh bên tablet, menu điện thoại và vùng ánh xạ. Giữ menu thu gọn dưới 701 px. Đã thử trên QA bằng dữ liệu tách biệt, kiểm tra hồi quy menu và biểu mẫu. [Biên bản](test-reports/2026-12-20-ct16-18-resize.md).

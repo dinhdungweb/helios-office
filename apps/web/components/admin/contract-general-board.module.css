@@ -188,10 +188,15 @@
 .workspace :is(button,input,.tableWrap):focus-visible { outline: 2px solid var(--color-info); outline-offset: 2px; }
 
 @media (max-width: 700px) {
-  .workspace { margin-bottom: calc(-1 * var(--space-7)); }
-  .panel { height: max(300px, calc(100dvh - 116px)); }
-  .code .row:has(input:not([type="checkbox"])) { grid-template-columns: minmax(0, 1fr); }
-  .row :global(.form-input) { grid-column: 1 / -1; }
-  .disclosure { padding-top: var(--space-7); }
-  .footer { flex-wrap: wrap; }
+  .panel h2 {
+    padding-block: var(--space-7);
+    padding-right: calc(var(--space-8) + 24px);
+    line-height: var(--line-height-base);
+    overflow-wrap: anywhere;
+  }
+  .disclosure svg { align-self: start; margin-top: var(--space-3); }
+  .toolbar .history { white-space: nowrap; }
+  .code .row:has(input:not([type="checkbox"])) { grid-template-columns: minmax(20px, 1fr) 171px; }
+  .row { overflow-wrap: anywhere; }
+  .footer { overflow-x: auto; scrollbar-width: none; }
 }
