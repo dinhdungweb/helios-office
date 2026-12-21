@@ -57,3 +57,23 @@ describe("AT-26/27 observed Trial formula chains", () => {
     expect(result.issues.join(" ")).toContain("WORKHOUR_NIGHT");
   });
 });
+
+it("AT-27 keeps fines separate from deducted units and exposes shift seconds in daily formulas", () => {
+  const formulas = compileTemplateFormulas([
+    row("SHIFTS","CAL_FINE_LATE","IF(LATE_SECOND>30,50000,0)","formula"),
+    row("DATES","GIAY_MUON","LATE_SECOND"),
+    row("DATES","GIAY_SOM","SOON_SECOND"),
+    row("DATES","PHAT","CAL_FINE_LATE"),
+    row("DATES","CONG","CAL_WORKDAY_SHIFT")
+  ]);
+  const shiftParts = [
+    {...source,workUnits:0.5,lateMinutes:1,lateSeconds:12,earlyMinutes:1,earlySeconds:4},
+    {...source,workUnits:0.5,lateMinutes:1,lateSeconds:33,earlyMinutes:0,earlySeconds:0}
+  ];
+  const result = evaluateTemplateFormulas(formulas, [
+    {date:dates[0],source:{...source,lateMinutes:2,earlyMinutes:1,policySnapshot:{shiftParts}}},
+    {date:dates[1],source:{...source,lateMinutes:2,earlyMinutes:1}}
+  ],dates,undefined,{},new Map());
+  expect(result.days[0].columns).toMatchObject({"DATES!GIAY_MUON":45,"DATES!GIAY_SOM":4,"DATES!PHAT":50000,"DATES!CONG":1});
+  expect(result.days[1].columns).toMatchObject({"DATES!GIAY_MUON":120,"DATES!GIAY_SOM":60});
+});

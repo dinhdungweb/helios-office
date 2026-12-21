@@ -1,3 +1,9 @@
+## 21/12/2026 · AT-22, AT-27, AT-28, AT-38 · Tính công theo ca và đơn
+
+Đối chiếu Chrome HELIOSOFFICIAL trên Trial ở danh sách tự động, cài đặt ca, cài đặt chung và từ khóa của mẫu bảng công. Đã sửa tính ca tự động nhiều khoảng, loại thời gian OT tính trùng và giữ giây đi muộn, về sớm cho công thức khi bật chế độ giây. Không thay đổi giao diện hay cấu hình tổ chức. Không ghi dữ liệu vào Trial hoặc production.
+
+Chạy lại 2.434 ngày có ca trong tháng 11, thêm 13 ô khớp, còn 311 ô lệch và 143 ô chỉ có ký hiệu. Chưa có cấu hình tự động theo nhân sự, yêu cầu chốt từng đơn và công thức thực tế của doanh nghiệp để kết luận phần còn lại. Xem [biên bản và phạm vi kiểm tra](test-reports/2026-12-21-at22-27-28-38-attendance.md).
+
 ## 21/12/2026 · CT-01 đến CT-04 · Hợp đồng lao động
 
 Đã mở danh sách, tạo mới, sửa và chi tiết trên 1Office Trial và Helios QA trong Chrome HELIOSOFFICIAL. Đã đo ba bộ cột, sửa thao tác theo quyền, bổ sung thông tin hợp đồng, thảo luận và lịch sử. Đã thử thêm, sửa, giữ phụ cấp khi bỏ dòng, nhập 0, mở lại, hủy thanh lý và hủy thêm phụ lục. [Số đo, kết quả và phần còn khác](test-reports/2026-12-21-ct01-04-contracts.md).

@@ -684,3 +684,100 @@ describe("AT-38 position checkout in a split workday", () => {
     expect(day.punchCount).toBe(2);
   });
 });
+
+describe("AT-38 / AT-22 / AT-28 Trial attendance boundaries", () => {
+  const date = "2026-10-21";
+  const clock = (time: string) => vn(date, time);
+  const once = (settings: Partial<CalcShift>, extra: Partial<EmployeeDaysInput> = {}) =>
+    run({from: date, to: date, shifts: new Map([["hc", {...shifts.get("hc")!, ...settings}]]), ...extra})[0];
+  const requests = (...times: string[][]) => {
+    const windows = times.map(([start, end]) => ({start: clock(start), end: clock(end)}));
+    return {
+      overtimeWindows: new Map([[date, windows]]),
+      overtime: new Map([[date, windows.reduce((n, w) => n + (+w.end - +w.start) / 60000, 0)]])
+    };
+  };
+
+  it.each([true, false])("supplies only scheduled parts on automatic days, required mid punches=%s", required => {
+    const settings = {midShiftPunchRequired: required, midShiftOvertimeMode: "auto", autoCheckoutPositionIds: ["qa"]};
+    const day = once(settings, {automaticAttendanceDates: new Set([date]), positionId: "qa", now: +clock("18:00")});
+    expect(day.punchCount).toBe(0);
+    expect(day.result).toMatchObject({status: "on_time", workUnits: 1, workedMinutes: 480, overtimeMinutes: 0});
+    expect(day.shiftParts?.[0].flags).toContain("scheduled_auto_attendance");
+    expect(day.result?.flags).not.toContain("auto_checkout");
+    expect(once(settings, {now: +clock("18:00")}).result?.status).toBe("absent");
+    expect(once({...settings, autoAttendance: true}, {now: +clock("11:00")}).result?.workUnits).toBe(0);
+  });
+
+  it("preserves real auto-mode break overtime only with real evidence", () => {
+    const day = once({autoAttendance:true,midShiftOvertimeMode:"auto"}, {punches:[clock("08:00"),clock("17:00")]});
+    expect(day.result).toMatchObject({workedMinutes:480, overtimeMinutes:60});
+  });
+
+  it("excludes the fixed main shift and a rejected lunch from an OT request, keeping disjoint minutes", () => {
+    const day = once({midShiftOvertimeMode:"reject"}, {...requests(["07:30","17:30"],["17:15","18:00"]), punches:[clock("08:00"), clock("18:00")]});
+    expect(day.result).toMatchObject({workedMinutes:480, overtimeMinutes:90, overtimeByKind:{normalDay:90}});
+    expect(day.result?.overtimeSpans).toHaveLength(2);
+    const covered = once({},requests(["09:00","16:30"]));
+    expect(covered.result?.overtimeMinutes).toBe(0);
+    expect(covered.result?.flags).not.toContain("overtime");
+  });
+
+  it("honors requested lunch, counts an automatically credited break once, and preserves an HR override", () => {
+    const data = {...requests(["11:45","12:30"]), punches:[clock("08:00"),clock("17:00")]};
+    expect(once({midShiftOvertimeMode:"request"},data).result).toMatchObject({overtimeMinutes:30,breakWorkedMinutes:30});
+    expect(once({midShiftOvertimeMode:"auto"},data).result?.overtimeMinutes).toBe(60);
+    expect(once({}, {...data, manual:new Map([[date,{overtimeMinutes:15}]])}).result?.overtimeMinutes).toBe(15);
+  });
+
+  it("uses all shifts on the roster and leaves the real inter-shift gap available", () => {
+    const day = once({}, {...requests(["11:00","14:00"]),
+      shifts:new Map([["a",shift("a",480,720)],["b",shift("b",780,1020)]]),
+      planned:new Map([[date,{kind:"shifts",shiftIds:["a","b"],autoAttendance:false,planId:"p",title:"Test"}]])});
+    expect(day.result?.overtimeMinutes).toBe(60);
+    expect(day.result?.overtimeSpans).toEqual([{start:clock("12:00").toISOString(),end:clock("13:00").toISOString()}]);
+  });
+
+  it("clips at the preceding overnight shift even for a one-day recalculation", () => {
+    const day = run({from:date,to:date,assignments:new Map([["2026-10-20","night"],[date,null]]),...requests(["05:00","07:00"])})[0];
+    expect(day.result).toMatchObject({overtimeMinutes:60,overtimeByKind:{restDay:60}});
+  });
+
+  it("keeps second precision in the shift snapshot, including grace, manual and minute modes", () => {
+    const punches = [new Date(+clock("08:05")+12000),new Date(+clock("17:00")-17000)];
+    const settings = {...policy,lateEarlyUnit:"second" as const,lateGraceMinutes:5,lateCountMode:"excess" as const};
+    const day = once({}, {policy:settings,punches});
+    expect(day.shiftParts?.[0]).toMatchObject({lateMinutes:1,lateSeconds:12,earlyMinutes:1,earlySeconds:17});
+    expect(once({}, {policy:settings,punches,manual:new Map([[date,{lateMinutes:2}]])}).shiftParts?.[0])
+      .toMatchObject({lateSeconds:120,earlySeconds:17});
+    expect(once({}, {punches}).result).toMatchObject({lateMinutes:5,earlyMinutes:1});
+  });
+
+  it("adds seconds per part without rounding each violation up to a whole minute", () => {
+    const day = once({midShiftLateEarly:true,midShiftPunchRequired:true}, {policy:{...policy,lateEarlyUnit:"second"},
+      punches:[new Date(+clock("08:00")+7000),clock("12:00"),new Date(+clock("13:00")+11000),clock("17:00")]});
+    expect(day.shiftParts?.[0]).toMatchObject({lateSeconds:18,earlySeconds:0});
+  });
+});
+
+it("AT-22 counts a paid window once across a fixed extension, midnight and a request", () => {
+  const date = "2026-10-21", next = "2026-10-22";
+  const scheduled = shift("ot", 480, 1020, {
+    overtimeSegments: [{startMinute:1320, endMinute:120, nextDay:false, mode:"work", workUnits:null}]
+  });
+  const inputs = {
+    from: date, to: next, shifts: new Map([["ot", scheduled]]),
+    assignments: new Map([[date, "ot"], [next, null]]),
+    overtimeWindows: new Map([
+      [date, [{start:vn(date,"21:00"),end:vn(next,"00:00")}]],
+      [next, [{start:vn(next,"00:00"), end:vn(next,"02:00")}]]
+    ]),
+    overtime: new Map([[date,180],[next,120]])
+  };
+  const days = run({...inputs, punches:[vn(date,"08:00"),vn(next,"01:30")]});
+  expect(days.map(d => d.result?.overtimeMinutes)).toEqual([180,120]);
+  expect(days[0].result?.overtimeByKind).toMatchObject({normalDay:60,normalNight:120});
+  expect(days[1].result?.overtimeByKind).toMatchObject({restNight:120});
+  // Without physical presence the request is the only source of payable hours.
+  expect(run(inputs).map(d => d.result?.overtimeMinutes)).toEqual([180,120]);
+});

@@ -136,3 +136,28 @@ describe("AT-27 physical calendar hours",()=>{
   const unavailable=evaluateTemplateFormulas(compileTemplateFormulas([formula("NB","SUM(OVERTIMES!WORKHOUR_NB)")]),[{date,source:legacy}],[date]);expect(unavailable.month.NB).toBeNull();expect(unavailable.issues.join(" ")).toContain("WORKHOUR_NB");
  });
 });
+
+it("AT-27 passes actual seconds, automatic flags and net OT through the stored shift snapshot", () => {
+  const dayShift = {...shift, startMinute:480, endMinute:1020, breakStartMinute:720, breakEndMinute:780};
+  const roster = new Map([[dayShift.id,dayShift]]);
+  const next = "2026-12-02";
+  const days = calculateEmployeeDays({
+    from:date, to:next, policy:{...policy,lateEarlyUnit:"second"}, shifts:roster, holidays:new Map(),
+    assignments:new Map([[date,dayShift.id],[next,dayShift.id]]), departmentDefaultShiftId:null,
+    employment:{startDate:null,endDate:null}, automaticAttendanceDates:new Set([next]),
+    punches:[new Date(+at(date,"08:00")+12000),at(date,"18:00")], manual:new Map(),
+    overtime:new Map([[date,120]]),overtimeWindows:new Map([[date,[{start:at(date,"16:00"),end:at(date,"18:00")}] ]])
+  });
+  const inputs = days.map(d => {
+    const source = templateSourceDay({...d.result!, policySnapshot:JSON.parse(JSON.stringify({shiftParts:d.shiftParts,
+      overtimeSpans:d.result!.overtimeSpans})), otNormalDayMinutes:d.result!.overtimeByKind.normalDay,
+      otNormalNightMinutes:0},d.workDate,roster,[],templateCalendarValues(d.workDate,undefined,policy.workWeekdays),timezone);
+    return {date:d.workDate, source};
+  });
+  const report = evaluateTemplateFormulas(compileTemplateFormulas([
+    formula("ACTUAL_SECONDS","SUM(DATES!LATE_SECOND)"),
+    formula("AUTO_SHIFTS","SUM(SHIFTS!IS_CHECKINOUT_AUTO)"),
+    formula("PAID_HOURS","SUM(OVERTIMES!CAL_WORKHOUR)")
+  ]),inputs,[date,next]);
+  expect(report.month).toMatchObject({ACTUAL_SECONDS:12,AUTO_SHIFTS:1,PAID_HOURS:1});
+});

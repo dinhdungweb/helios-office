@@ -105,6 +105,8 @@ export type DayInput = {
   shift: EngineShift | null;
   holiday: EngineHoliday | null;
   punches: Date[];
+  // Real punches before automatic attendance supplied the scheduled endpoints.
+  automaticRecords?: Date[];
   policy: EnginePolicy;
   employment?: { startDate?: string | null; endDate?: string | null };
   manual?: ManualOverride | null;
@@ -140,6 +142,8 @@ export type DayResult = {
   workedMinutes: number;
   lateMinutes: number;
   earlyMinutes: number;
+  lateSeconds?: number;
+  earlySeconds?: number;
   outsideShiftMinutes: number;
   nightMinutes: number;
   workUnits: number;
@@ -294,6 +298,12 @@ function roundPunch(time: number, roundingMinutes: number, direction: "up" | "do
   return direction === "up" ? Math.ceil(time / step) * step : Math.floor(time / step) * step;
 }
 
+// In second mode the legacy minute counters still round each violation up.
+// Preserve the difference so that a formula can use the actual elapsed seconds.
+function timingRemainder(durations: number[]) {
+  return durations.reduce((sum, ms) => sum + Math.ceil(ms / 1000) - Math.ceil(ms / MINUTE) * 60, 0);
+}
+
 export function calculateDay(input: DayInput): DayResult | null {
   const { shift, holiday, workDate } = input;
   // An approved requirement for actual punches cannot be satisfied by filling
@@ -317,6 +327,7 @@ export function calculateDay(input: DayInput): DayResult | null {
     .filter((item) => item.end > item.start);
   // Time present, for the shift's fixed overtime windows.
   let presence: Interval[] = [];
+  let lateRemainder = 0, earlyRemainder = 0;
   const finish = (result: DayResult, extraOvertime = 0) => {
     if (input.absences?.some(item => item.requiresPunches)) {
       if (!result.flags.includes("absence")) result.flags.push("absence");
@@ -358,6 +369,12 @@ export function calculateDay(input: DayInput): DayResult | null {
       .reduce((sum,window)=>sum+breaks.reduce((total,pause)=>total+overlap(window,pause),0),0));
     const beforeManual = {minutes: result.workedMinutes, units: result.workUnits};
     applyManual(result, manual);
+    if (policy.lateEarlyUnit === "second") {
+      // Whole-minute credits (leave, grace and regimes) have already been applied.
+      // Explicit HR minute overrides replace the original measurement.
+      result.lateSeconds = Math.max(0, result.lateMinutes * 60 + (manual?.lateMinutes == null ? lateRemainder : 0));
+      result.earlySeconds = Math.max(0, result.earlyMinutes * 60 + (manual?.earlyMinutes == null ? earlyRemainder : 0));
+    }
     const missions = input.absences?.filter(item => item.sourceKind === "mission") ?? [];
     if (missions.length) {
       if (!shift || shift.type !== "fixed" || !result.scheduledStart || !result.scheduledEnd || result.workedMinutes !== beforeManual.minutes || result.workUnits !== beforeManual.units) result.missionCredits = null;
@@ -471,7 +488,9 @@ export function calculateDay(input: DayInput): DayResult | null {
       return finish(base);
     }
     if (isHoliday) flags.push("worked_on_holiday");
-    const outcome = calculateParts(base, parts, punches, absences, counted, schedule.startDate, policy, mid);
+    const outcome = calculateParts(base, parts, punches, absences, counted, schedule.startDate, policy, mid, input.automaticRecords);
+    lateRemainder = outcome.lateRemainder;
+    earlyRemainder = outcome.earlyRemainder;
     presence = outcome.intervals;
     if (!["missing_checkin", "missing_checkout", "absent"].includes(base.status)) {
       addAbsenceGaps(base, input.absences, punches, shiftInterval, breakInterval);
@@ -564,7 +583,10 @@ export function calculateDay(input: DayInput): DayResult | null {
     // by second, any second late counts as a minute.
     const lateMs = Math.max(0, roundedIn - schedule.start);
     const late = policy.lateEarlyUnit === "second" ? Math.ceil(lateMs / MINUTE) : Math.floor(lateMs / MINUTE);
-    const early = Math.ceil(Math.max(0, schedule.end - roundedOut) / MINUTE);
+    const earlyMs = Math.max(0, schedule.end - roundedOut);
+    const early = Math.ceil(earlyMs / MINUTE);
+    lateRemainder = timingRemainder([lateMs]);
+    earlyRemainder = timingRemainder([earlyMs]);
     base.lateMinutes = late <= policy.lateGraceMinutes ? 0 : policy.lateCountMode === "excess" ? late - policy.lateGraceMinutes : late;
     base.earlyMinutes = early <= policy.earlyGraceMinutes ? 0 : policy.lateCountMode === "excess" ? early - policy.earlyGraceMinutes : early;
   }
@@ -619,7 +641,8 @@ function calculateParts(
   counted: Interval[],
   startDate: string,
   policy: EnginePolicy,
-  mid: MidShiftSettings | null
+  mid: MidShiftSettings | null,
+  automaticRecords?: Date[]
 ) {
   const flags = base.flags;
   const last = parts.length - 1;
@@ -632,7 +655,21 @@ function calculateParts(
     base.checkOut = punches.length > 1 ? new Date(punches[punches.length - 1]) : null;
   }
 
-  if (mid?.punchRequired) {
+  if (automaticRecords) {
+    // Automatic attendance covers each work segment, never the intervening
+    // breaks. Only real presence can activate automatic mid-shift overtime.
+    intervals = parts.map(({start, end}) => ({start, end}));
+    if (mid?.overtimeMode === "auto" && !mid.punchRequired && automaticRecords.length > 1) {
+      const times = automaticRecords.map(p => p.getTime()).sort((a,b) => a-b);
+      const step = policy.punchPairing === "pairs" ? 1 : times.length - 1;
+      for (let i = 0; i + step < times.length; i += step + 1) {
+        const span = {start: times[i], end: times[i + step]};
+        for (let j = 1; j < parts.length; j++) {
+          intervals.push(intersect(span, {start: parts[j-1].end, end: parts[j].start}));
+        }
+      }
+    }
+  } else if (mid?.punchRequired) {
     // Each punch goes to the part whose window holds it, the nearer one when windows overlap.
     const assigned = assignPunches(
       parts.map((part, index) => ({
@@ -724,7 +761,11 @@ function calculateParts(
   base.status = missing ?? (base.lateMinutes > 0 && base.earlyMinutes > 0 ? "late_and_early" : base.lateMinutes > 0 ? "late" : base.earlyMinutes > 0 ? "early_leave" : "on_time");
   // Punches that fall in no part's window: nothing worked.
   if (!missing && intervals.length === 0) base.status = "absent";
-  return { extraOvertime: autoOvertime ? gapWorked : 0, intervals };
+  return {
+    extraOvertime: autoOvertime ? gapWorked : 0, intervals,
+    lateRemainder: timingRemainder(lateAt.filter((_, i) => counts(i, "late"))),
+    earlyRemainder: timingRemainder(earlyAt.filter((_, i) => counts(i, "early")))
+  };
 }
 
 // AT-30 "Ca làm thêm": minutes present in the shift's fixed overtime windows, as Tính công (work)

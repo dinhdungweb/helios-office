@@ -23,7 +23,7 @@ type Values = TemplateValues;
 export const EXTRA_TEMPLATE_SCOPES = ["MEETINGS", "MISSIONS", "CHECKINOUTS"] as const;
 export type ExtraTemplateScope = typeof EXTRA_TEMPLATE_SCOPES[number];
 export type TemplateExtraRows = Partial<Record<ExtraTemplateScope, Values[]>>;
-type SourceDay = MealSource & { overtimeMinutes: number; flags: string[]; policySnapshot: unknown; outsideMinutes?: number; nightMinutes?: number; holidayType?: string | null; checkIn?: Date | string | null; checkOut?: Date | string | null; templateValues?: Values; overtimeParts?: Values[] };
+type SourceDay = MealSource & { lateSeconds?: number; earlySeconds?: number; overtimeMinutes: number; flags: string[]; policySnapshot: unknown; outsideMinutes?: number; nightMinutes?: number; holidayType?: string | null; checkIn?: Date | string | null; checkOut?: Date | string | null; templateValues?: Values; overtimeParts?: Values[] };
 export const TEMPLATE_SOURCE_KEYWORDS = ATTENDANCE_KEYWORDS;
 const aliases = ["WORKED_MINUTES", "WORK_UNITS", "LATE_MINUTES", "EARLY_MINUTES"];
 const outputs = ["CAL_WORKDAY", "CAL_WORKHOUR", "CAL_WORKMINUTE", "CAL_MEALDAY"];
@@ -96,7 +96,7 @@ function sourceValues(day: MealSource & Partial<SourceDay>, date: string): Value
     DATE: date, WEEKDAY: (new Date(date).getUTCDay() || 7) + 1,
     WORKDAY: units + paid, WORKHOUR: minutes / 60, WORKMINUTE: minutes, REAL_WORKHOUR: minutes / 60, REAL_WORKMINUTE: minutes,
     PAID_LEAVE_UNITS: paid, LEAVE_P: paid, LEAVE_WORKDAY: paid, LEAVE_WORKHOUR: paid * 8,
-    LATE_MINUTE: day.lateMinutes, SOON_MINUTE: day.earlyMinutes, LATE_SECOND: day.lateMinutes * 60, SOON_SECOND: day.earlyMinutes * 60,
+    LATE_MINUTE: day.lateMinutes, SOON_MINUTE: day.earlyMinutes, LATE_SECOND: day.lateSeconds ?? day.lateMinutes * 60, SOON_SECOND: day.earlySeconds ?? day.earlyMinutes * 60,
     OUTSIDE_MINUTE: day.outsideMinutes ?? 0, WORKHOUR_NIGHT: day.nightMinutes == null ? null : day.nightMinutes / 60,
     WORKHOUR_LIGHT: day.nightMinutes == null ? null : (minutes - day.nightMinutes) / 60,
     STATUS: day.status, WORKED_MINUTES: minutes, WORK_UNITS: units, LATE_MINUTES: day.lateMinutes, EARLY_MINUTES: day.earlyMinutes,
