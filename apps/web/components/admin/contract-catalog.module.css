@@ -6,12 +6,21 @@
   line-height: var(--line-height-base);
 }
 .panel.panel { border-radius: var(--radius-md); }
-/* ContractColumns observes the available width, including scrollbar changes. */
 .tableWrap {
   overflow: auto;
   max-height: max(200px, calc(100dvh - 143px));
   scrollbar-width: auto;
   scrollbar-color: auto;
+}
+/* Match the unfiltered Trial viewport even for a shorter local catalogue.
+   Once the reference table fits, let the actual rows determine overflow.
+   Thresholds include the 143px shell, header row and 1px collapsed border.
+   clientWidth accounts for the track exactly once. */
+@media (height < calc(143px + 28 * 45px + 1px)) {
+  .tableWrap:has(> table[data-kind="salary"]) { scrollbar-gutter: stable; }
+}
+@media (height < calc(143px + 80 * 45px + 1px)) {
+  .tableWrap:has(> table[data-kind="allowance"]) { scrollbar-gutter: stable; }
 }
 .tableWrap::-webkit-scrollbar { width: var(--space-4); height: var(--space-4); }
 .tableWrap::-webkit-scrollbar-thumb { border: 0; }
@@ -19,7 +28,7 @@
   --color-border-strong: #b1b8bd;
   --color-info: #fb6900;
   width: 100%;
-  min-width: 724px;
+  min-width: 723.9375px;
   border-collapse: collapse;
   table-layout: fixed;
   text-align: left;
@@ -47,7 +56,7 @@
 .table th:first-child { width: 50px; }
 .table td:last-child { position: relative; }
 .table :is(th,td):last-child { text-align: center; }
-.table[data-kind="salary"] { min-width: 602px; }
+.table[data-kind="salary"] { min-width: 601.71875px; }
 .table[data-kind="salary"] :is(th,td):nth-child(4) { text-align: right; }
 .table td[data-empty="true"] { color: var(--color-text-secondary); }
 .table tbody tr:is(:hover,:focus-within) { background: var(--color-surface-strong); }

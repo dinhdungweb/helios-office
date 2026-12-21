@@ -1,3 +1,7 @@
+## 21/12/2026 · CT-16 đến CT-18 · Chiều rộng cột
+
+Đã đối chiếu trên Chrome giữa production `e2e1312`, Trial và QA. Khắc phục chênh 6 px của vùng bảng và sai số chia phần lẻ. Đã kiểm tra cả 9 trang. Hai danh mục khớp 600/600 số đo chiều rộng trên QA, kể cả màn hình cao. [Biên bản](test-reports/2026-12-21-ct16-18-column-widths.md).
+
 ## 21/12/2026 · CT-16 đến CT-18 · Thanh trên và vùng nhập hợp đồng
 
 Đã đăng nhập Chrome, đo 9 trang trên production `6cf898e` và Trial ở 23 trạng thái mỗi trang. Đã sửa ô tìm kiếm, nhóm nút nhanh, vùng ghép cột và bảng lịch sử, chi tiết. Bản QA đã qua 207 phép đo bố cục và 90 phép kiểm tra thanh trên. Xem [biên bản](test-reports/2026-12-21-ct16-18-topbar.md).
