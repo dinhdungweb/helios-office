@@ -42,7 +42,7 @@ const today = () => iso(companyDay())!;
 const byGrade = (data: Prisma.JsonValue) => !!data && typeof data === "object" && !Array.isArray(data) && data.salaryForm === "grade";
 
 const contractInclude = {
-  employee: { select: { id: true, code: true, fullName: true, departmentId: true, department: { select: { name: true } } } },
+  employee: { select: { id: true, code: true, fullName: true, status: true, departmentId: true, department: { select: { name: true } } } },
   contractType: true,
   appendices: { orderBy: { effectiveFrom: "asc" } }
 } satisfies Prisma.ContractInclude;
@@ -146,17 +146,24 @@ export class ContractsService {
     ]);
     const creators = new Map<string, string>();
     const reviewed = new Set<string>();
+    const direct = new Set<string>();
     for (const event of events) {
       if (event.actorAccount && !creators.has(event.entityId) && ["contract.create", "contract.import"].includes(event.action)) {
         creators.set(event.entityId, event.actorAccount.displayName);
       }
       if ((event.afterValue as Prisma.JsonObject | null)?.requestId) reviewed.add(event.entityId);
+      else if (event.action === "contract.create") direct.add(event.entityId);
     }
     const now = today();
     return rows.map(row => ({
       ...this.summary(row, names, now),
       creatorName: (row.createdById && names.signers.get(row.createdById)) || creators.get(row.id) || null,
+      updatedAt: row.updatedAt,
+      authorizationNumber: row.authorizationNumber,
+      exchangeRate: row.exchangeRate,
+      currencyCode: row.currencyCode,
       approved: reviewed.has(row.id),
+      savedDirectly: direct.has(row.id) && !reviewed.has(row.id),
       canManage: !!management && (management.level === "company" || management.employeeIds.includes(row.employeeId) ||
         management.departmentIds.includes(row.employee.departmentId))
     })).filter((row) => !query.status || row.status === query.status);
@@ -194,6 +201,8 @@ export class ContractsService {
     ]);
     return {
       ...this.summary(row, names, today()),
+      employeeStatus: row.employee.status,
+      updatedAt: row.updatedAt,
       authorizationNumber: row.authorizationNumber, currencyCode: row.currencyCode, exchangeRate: row.exchangeRate,
       comments,
       history: history.map(item => ({ id: item.id, action: item.action, createdAt: item.createdAt,
@@ -207,6 +216,44 @@ export class ContractsService {
       renewedFrom: renewals.find((item) => item.id === row.renewedFromId) ?? null,
       renewedBy: renewals.find((item) => item.renewedFromId === row.id) ?? null
     };
+  }
+
+  async removeContract(user: AuthenticatedUser, id: string, updatedAt: string) {
+    const before = await this.load(user, id, "manage");
+    return this.prisma.$transaction(async tx => {
+      const policy = await lockContractSettings(tx);
+      if (policy.requireApproval) throw new ConflictException("Không thể xóa khi áp dụng quy trình duyệt hợp đồng.");
+      const row = await tx.contract.findUnique({
+        where: { id }, include: { employee: { select: { departmentId: true } }, _count: { select: { appendices: true, comments: true } } }
+      });
+      if (!row || row.employeeId !== before.employeeId || row.employee.departmentId !== before.employee.departmentId ||
+          row.updatedAt.getTime() !== Date.parse(updatedAt)) {
+        throw new ConflictException("Hợp đồng đã thay đổi. Vui lòng tải lại trang.");
+      }
+      if (row.status !== "active" || row.renewedFromId || row.terminatedAt || row._count.appendices ||
+          await tx.contract.count({ where: { renewedFromId: id } })) {
+        throw new ConflictException("Không thể xóa hợp đồng đã thanh lý, gia hạn hoặc có phụ lục.");
+      }
+      if (row.signedDate || row.basicSalary || row.insuranceSalary || (Array.isArray(row.allowances) && row.allowances.length)) {
+        throw new ConflictException("Không thể xóa hợp đồng đã ký hoặc có dữ liệu lương.");
+      }
+      if (row.fileUrl || row._count.comments ||
+          await tx.storedFile.count({ where: { ownerId: id, purpose: { in: ["contract_scan", "contract_generated", "contract_generated_salary"] } } }) ||
+          await tx.salaryProfile.count({ where: { sourceType: "contract", sourceId: id } })) {
+        throw new ConflictException("Hợp đồng có dữ liệu liên quan (lương, tài liệu hoặc thảo luận). Không thể xóa.");
+      }
+      const approvals = await tx.auditLog.findMany({ where: { entityType: "Contract", entityId: id }, select: { afterValue: true } });
+      if (approvals.some(event => (event.afterValue as Prisma.JsonObject | null)?.requestId)) {
+        throw new ConflictException("Không thể xóa hợp đồng đã qua quy trình duyệt.");
+      }
+      await tx.employeeWorkHistory.deleteMany({ where: { employeeId: row.employeeId, kind: "contract", sourceType: "contract", sourceId: id } });
+      await tx.contract.delete({ where: { id, updatedAt: row.updatedAt } });
+      await tx.auditLog.create({ data: {
+        ...this.audit.contextFields(), actorId: user.account?.employeeId ?? null, action: "contract.delete", entityType: "Contract",
+        entityId: id, beforeValue: { code: row.code, employeeId: row.employeeId, type: row.type, startDate: iso(row.startDate), endDate: iso(row.endDate) }
+      } });
+      return { id };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   async addComment(user: AuthenticatedUser, id: string, input: string) {

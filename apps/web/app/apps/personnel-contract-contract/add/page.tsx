@@ -1,3 +1,6 @@
+import { contractPageAllowed } from "@/lib/contract-page-rules";
+import { ContractDenied } from "@/components/user/contract-denied";
+import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
 import { PersonnelContractCreateBoard, type ContractFormMode } from "@/components/user/personnel-contract-create-board";
 import { UserFrame } from "@/components/user/user-frame";
 import { contractLevels, getContractFormOptions, getContractPolicy } from "@/lib/contract-form-options";
@@ -9,6 +12,8 @@ import { canManageSalary } from "@/lib/salary-permission";
 type Params = { employeeId?: string; renewFrom?: string; edit?: string; copy?: string; from?: string };
 
 export default async function PersonnelContractCreatePage({ searchParams }: { searchParams?: Promise<Params> }) {
+  const session = await getCurrentSessionUserOrSignOut();
+  if (!contractPageAllowed(session?.account, true)) return <ContractDenied />;
   const params = (searchParams ? await searchParams : undefined) ?? {};
   const sourceId = params.edit ?? params.renewFrom ?? params.copy;
   const mode: ContractFormMode = params.edit ? "edit" : params.renewFrom ? "renew" : "create";

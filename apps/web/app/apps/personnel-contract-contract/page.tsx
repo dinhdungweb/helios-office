@@ -1,3 +1,5 @@
+import { contractPageAllowed } from "@/lib/contract-page-rules";
+import { ContractDenied } from "@/components/user/contract-denied";
 import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
 import { getQuickCreateMenuKeys } from "@/lib/quick-create";
 import { Plus, MagnifyingGlass } from "@/lib/icons";
@@ -18,6 +20,7 @@ export default async function PersonnelContractDirectoryPage({
   const input = params?.filter;
   const query = params?.q?.trim() ?? "";
   const session = await getCurrentSessionUserOrSignOut();
+  if (!contractPageAllowed(session?.account)) return <ContractDenied />;
   const create = getQuickCreateMenuKeys("personnel", session?.account).includes("hcns-contracts");
   const filter = input === "active" || input === "expiring" ? input : undefined;
   const selection =
@@ -70,6 +73,7 @@ export default async function PersonnelContractDirectoryPage({
         key={query + (selection?.label ?? "all")}
         query={query}
         data={{ ...data, contracts }}
+        accountKey={session!.account!.id}
         initialTab={tab}
         view={view}
         previewId={previewId}

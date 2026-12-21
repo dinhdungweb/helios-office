@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
+import {useLayout,LayoutEditor,ConfirmContractDelete} from "./contract-preferences";
+import { Fragment, useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { FormDatePicker, FormSelect } from "@/components/ui/form-controls";
 import { ModalDialog } from "@/components/ui/primitives";
@@ -279,8 +280,8 @@ function ContractTemplateMenu({ contractId, templates, error }: {
   );
 }
 
-export function ContractDetailActions({ initialAction, contract, options, templates, templateError }: {
-  initialAction?: string;
+export function ContractDetailActions({ accountKey, initialAction, contract, options, templates, templateError }: {
+  accountKey:string; initialAction?: string;
   contract: ContractDetail; options: ContractFormOptions; templates: ContractTemplate[]; templateError?: string;
 }) {
   const open = contract.permissions.canManage && contract.storedStatus === "active";
@@ -296,42 +297,41 @@ export function ContractDetailActions({ initialAction, contract, options, templa
     window.history.replaceState(window.history.state,"",url);
     if(action==="template") actions.current?.querySelector<HTMLButtonElement>("button[popovertarget]")?.click();
   },[contract.permissions.canManage]);
+  const {groups}=useLayout(accountKey,"detail");
+  const [editing,setEditing]=useState<"detail"|null>(null);
+  const [deleting,setDeleting]=useState(false);
+  const more=useRef<HTMLDetailsElement>(null);
+  const manage=contract.permissions.canManage;
+  const button="admin-account-action-button";
+  const items:Record<string,ReactNode>={
+   sign:manage&&<button type="button" className={button} disabled title="Chưa kết nối nhà cung cấp ký số"><Certificate size={16}/>Ký số</button>,
+   terminate:open&&<button type="button" className={button} onClick={()=>setDialog("terminate")}><ArchiveRestore size={16}/>Thanh lý</button>,
+   create:open&&<a className={button} href={"/apps/personnel-contract-contract/add?renewFrom="+contract.id}><Plus size={16}/>Tạo mới</a>,
+   appendix:open&&<button type="button" className={button} onClick={()=>setDialog("appendix")}><LinkSimple size={16}/>Phụ lục</button>,
+   template:manage&&<ContractTemplateMenu key={contract.id} contractId={contract.id} templates={templates} error={templateError}/>,
+   file:manage&&<a className={button} href="#contract-files-title"><Paperclip size={16}/>Thêm tài liệu</a>,
+   edit:open&&<a className={button} href={"/apps/personnel-contract-contract/add?edit="+contract.id}><PencilSimple size={16}/>Sửa</a>,
+   remove:open&&<button className={button} type="button" disabled={!contract.updatedAt} onClick={()=>setDeleting(true)}><Trash size={16}/>Xóa</button>,
+   copy:open&&<a className={button} href={"/apps/personnel-contract-contract/add?copy="+contract.id}>Nhân bản</a>,
+   history:<button type="button" className={button} onClick={()=>window.dispatchEvent(new CustomEvent("contract-history",{detail:contract.id}))}>Lịch sử hoạt động</button>,
+   layout:<button className={button} type="button" onClick={()=>window.dispatchEvent(new CustomEvent("contract-layout-edit",{detail:contract.id}))}>Sắp xếp bố cục</button>
+  };
+  const visible=groups.map(g=>g.filter(id=>items[id]));
+  const inline=visible.flat().slice(0,5);
+  const rest=visible.map(g=>g.filter(id=>!inline.includes(id))).filter(g=>g.length);
+  const render=(id:string)=><Fragment key={id}>{items[id]}</Fragment>;
   return (
     <div ref={actions} className="admin-group-detail-actions personnel-contract-detail-actions" aria-label="Tác vụ hợp đồng">
-      <button className="admin-account-action-button" type="button" disabled title="Ký số chưa hỗ trợ">
-        <Certificate size={16} weight="duotone" aria-hidden="true" />
-        Ký số
-      </button>
-      {open ? (
-        <>
-          <button className="admin-account-action-button" type="button" onClick={() => setDialog("terminate")}>
-            <ArchiveRestore size={16} weight="duotone" aria-hidden="true" />
-            Thanh lý
-          </button>
-          <a className="admin-account-action-button" href={`/apps/personnel-contract-contract/add?renewFrom=${contract.id}`} title="Tạo hợp đồng mới thay hợp đồng này (gia hạn)">
-            <Plus size={16} weight="duotone" aria-hidden="true" />
-            Tạo mới
-          </a>
-          <button className="admin-account-action-button" type="button" onClick={() => setDialog("appendix")}>
-            <LinkSimple size={16} weight="duotone" aria-hidden="true" />
-            Phụ lục
-          </button>
-        </>
-      ) : null}
-      {contract.permissions.canManage ? (
-        <ContractTemplateMenu key={contract.id} contractId={contract.id} templates={templates} error={templateError} />
-      ) : null}
-      {open && <details className={css.more}>
+      {inline.map(render)}
+      {manage&&<details ref={more} className={css.more}>
         <summary aria-label="Thao tác khác"><CaretDown size={15}/></summary>
-        <div className={css.menu}>
-          <a className="admin-account-action-button" href={`/apps/personnel-contract-contract/add?edit=${contract.id}`}>
-            <PencilSimple size={16} weight="duotone" aria-hidden="true" />
-            Sửa
-          </a>
-          <a href={`/apps/personnel-contract-contract/add?copy=${contract.id}`}>Nhân bản</a>
-          <a href="#contract-files-title">Thêm tài liệu</a>
+        <div className={css.menu} onClick={e=>{if(more.current && !(e.target as Element).closest("[popovertarget]"))more.current.open=false}}>
+          {rest.map((g,i)=><Fragment key={i}>{g.map(render)}<hr/></Fragment>)}
+          <button type="button" onClick={()=>setEditing("detail")}>Tùy chỉnh</button>
         </div>
       </details>}
+      {editing&&<LayoutEditor area={editing} account={accountKey} close={()=>setEditing(null)}/>}
+      {deleting&&open&&<ConfirmContractDelete row={contract} close={()=>setDeleting(false)}/>}
       {dialog === "terminate" ? <TerminateDialog contract={contract} onClose={() => setDialog(null)} /> : null}
       {dialog === "appendix" ? <AppendixDialog contract={contract} options={options} onClose={() => setDialog(null)} /> : null}
     </div>
@@ -491,12 +491,18 @@ const eventNames:Record<string,string>={
 
 export function ContractDiscussion({id,comments=[],history=[]}:Pick<ContractDetail,"id"|"comments"|"history">) {
   const [log,setLog]=useState(false);
+  const panel=useRef<HTMLElement>(null);
+  useEffect(()=>{
+    const show=(event:Event)=>{if((event as CustomEvent).detail===id){setLog(true);panel.current?.scrollIntoView({block:"nearest"})}};
+    window.addEventListener("contract-history",show);
+    return ()=>window.removeEventListener("contract-history",show);
+  },[id]);
   const [text,setText]=useState("");
   const [error,setError]=useState("");
   const [pending,start]=useTransition();
   const router=useRouter();
   const rows=log ? history : comments;
-  return <section className={css.discussion}>
+  return <section ref={panel} className={css.discussion}>
     <header><button type="button" aria-pressed={!log} onClick={()=>setLog(false)}>Thảo luận</button>
       <button type="button" aria-pressed={log} onClick={()=>setLog(true)}>Lịch sử hoạt động</button></header>
     <div aria-live="polite">

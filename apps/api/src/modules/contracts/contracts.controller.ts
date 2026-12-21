@@ -1,11 +1,11 @@
-import { BadRequestException, Body, Controller, Get, Param, Patch, Post, Query, UploadedFile, UseGuards, UseInterceptors } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, Query, UploadedFile, UseGuards, UseInterceptors } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiBearerAuth, ApiConsumes, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import { FilesService } from "../../common/files/files.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
-import { ContractCommentDto, ContractListQueryDto, CreateContractAppendixDto, CreateContractDto, RenewContractDto, TerminateContractDto, UpdateContractDto } from "./contracts.dto";
+import { DeleteContractDto, ContractCommentDto, ContractListQueryDto, CreateContractAppendixDto, CreateContractDto, RenewContractDto, TerminateContractDto, UpdateContractDto } from "./contracts.dto";
 import { PermissionGuard } from "../auth/permission.guard";
 import { RequireAnyPermission } from "../auth/permissions.decorator";
 import { ContractExpiryService, ExpiringContractsQueryDto } from "./contract-expiry.service";
@@ -69,6 +69,13 @@ export class ContractsController {
   @Post(":id/comments")
   addComment(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() input: ContractCommentDto) {
     return this.contracts.addComment(user, id, input.body);
+  }
+
+  @Delete(":id")
+  @UseGuards(PermissionGuard)
+  @RequireAnyPermission(...CONTRACT_MANAGE_KEYS)
+  removeContract(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() input: DeleteContractDto) {
+    return this.contracts.removeContract(user, id, input.updatedAt);
   }
 
   @Patch(":id")

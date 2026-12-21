@@ -17,6 +17,7 @@ import type { ContractFormOptions } from "@/lib/contract-form-options";
 import { contractSalaryDateError } from "@/lib/contract-salary-grades";
 import { WORK_MODE_OPTIONS, type ContractDetail } from "@/lib/contracts";
 import { formatMoney } from "@/lib/salary-profiles";
+import { contractToday, contractEnd } from "@/lib/contract-page-rules";
 import { formatDay } from "@/lib/employee-records";
 import { CaretDown, WarningCircle, MagnifyingGlass, UploadSimple, X } from "@/lib/icons";
 import { RequestCloudPicker } from "./request-cloud-picker";
@@ -196,7 +197,7 @@ function initialState(
     employeeId: employee?.id ?? "",
     contractTypeId: "",
     code: "",
-    startDate: "",
+    startDate: employee ? contractToday() : "",
     endDate: "",
     signedDate: "",
     signerId: "",
@@ -380,9 +381,12 @@ export function PersonnelContractCreateBoard({
     if (employeeId === form.employeeId) return;
     const employee = options.employees.find((item) => item.id === employeeId);
     setGradeResponse(undefined);
-    setSalaryGroups([emptySalaryGroup(1, 2, form.startDate)]);
+    const startDate = form.startDate || (employee ? contractToday() : "");
+    setSalaryGroups([emptySalaryGroup(1, 2, startDate)]);
     set({
       employeeId,
+      startDate,
+      endDate: form.endDate || contractEnd(startDate, selectedType?.durationMonths),
       departmentId: employee?.departmentId ?? "",
       positionId: employee?.positionId ?? "",
       jobTitleId: employee?.jobTitleId ?? ""
@@ -409,7 +413,9 @@ export function PersonnelContractCreateBoard({
       setSalaryGroups((items) =>
         items.map((g, i) => (!i && (!g.effectiveFrom || g.effectiveFrom === form.startDate) ? { ...g, effectiveFrom: value } : g))
       );
-    set({ startDate: value });
+    const oldEnd = contractEnd(form.startDate, selectedType?.durationMonths);
+    const auto = !form.endDate || form.endDate === oldEnd;
+    set({ startDate: value, ...(auto && { endDate: contractEnd(value, selectedType?.durationMonths) }) });
   };
 
   const addFiles = (items: FileList | File[] | null) => {
@@ -534,7 +540,11 @@ export function PersonnelContractCreateBoard({
               label="Tên hợp đồng"
               value={form.contractTypeId}
               options={typeOptions}
-              onChange={(value) => set({ contractTypeId: value })}
+              onChange={(value) => {
+                const duration = options.contractTypes.find((type) => type.id === value)?.durationMonths;
+                const auto = !form.endDate || form.endDate === contractEnd(form.startDate, selectedType?.durationMonths);
+                set({ contractTypeId: value, ...(auto && { endDate: contractEnd(form.startDate, duration) }) });
+              }}
               required={mode !== "edit"}
             />
             <div className="personnel-create-terms" key={termsKey}>

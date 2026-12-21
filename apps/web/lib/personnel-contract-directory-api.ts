@@ -9,9 +9,12 @@ export type PersonnelContractStatus = ContractStatus;
 export type PersonnelContractRecord = {
   id: string;
   code: string;
+  updatedAt?: string;
+  extra: Pick<ContractSummary,"contractType"|"department"|"workingHours"|"signer"|"terminatedAt"|"terminationReason"|"note"|"appendixCount"|"authorizationNumber"|"exchangeRate"|"currencyCode">;
   creatorName: string;
   canManage: boolean;
   approved: boolean;
+  savedDirectly?: boolean;
   workMode: string;
   level: string;
   workplace: string;
@@ -54,11 +57,17 @@ async function requestJson<T>(path: string) {
 function toRecord(contract: ContractSummary): PersonnelContractRecord {
   return {
     id: contract.id,
+    updatedAt: contract.updatedAt,
+    extra: {contractType: contract.contractType, department: contract.department, workingHours: contract.workingHours,
+      signer: contract.signer, terminatedAt: contract.terminatedAt, terminationReason: contract.terminationReason,
+      note: contract.note, appendixCount: contract.appendixCount, authorizationNumber: contract.authorizationNumber,
+      currencyCode: contract.currencyCode, exchangeRate: contract.exchangeRate},
     code: contract.code ?? "--",
     // Digital signing (CT, Phase 4 later) is not built yet: shown as not created, like 1Office.
     creatorName: contract.creatorName ?? "--",
     canManage: !!contract.canManage && contract.storedStatus === "active",
     approved: !!contract.approved,
+    savedDirectly: contract.savedDirectly,
     workMode: contract.workMode ?? "",
     level: contract.jobLevel?.name ?? "--",
     workplace: contract.workplace?.name ?? "--",

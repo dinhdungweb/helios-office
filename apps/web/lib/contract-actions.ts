@@ -184,3 +184,11 @@ export async function commentOnContract(id: string, body: string) {
   if (result.ok) revalidatePath("/apps/personnel-contract-contract/view");
   return result;
 }
+
+export async function deleteContractAction(id: string, updatedAt: string): Promise<Result> {
+  if (!ID.test(id) || !Number.isFinite(Date.parse(updatedAt))) return {ok: false, error:"Vui lòng tải lại hợp đồng."};
+  const result = await send<{id:string}>(`/contracts/${id}`, "DELETE", {updatedAt});
+  if (!result.ok) return result;
+  refresh(id);
+  return {ok:true};
+}

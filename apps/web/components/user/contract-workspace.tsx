@@ -1,3 +1,6 @@
+import { contractPageAllowed } from "@/lib/contract-page-rules";
+import { ContractDenied } from "@/components/user/contract-denied";
+import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
 import { PersonnelContractDetailBoard } from "@/components/user/personnel-contract-detail-board";
 import { UserFrame } from "@/components/user/user-frame";
 import { getPersonnelContractDetailData } from "@/lib/personnel-contract-directory-api";
@@ -24,6 +27,8 @@ export async function ContractWorkspace({
   initialAction?: string;
   embedded?: boolean;
 }) {
+  const session = await getCurrentSessionUserOrSignOut();
+  if (!contractPageAllowed(session?.account)) return <ContractDenied />;
   const data = await getPersonnelContractDetailData(contractId);
   // The appendix dialog lists departments, titles… only for those who may add one.
   const [options, templates] = data.contract?.permissions.canManage
@@ -39,6 +44,7 @@ export async function ContractWorkspace({
   const content = (
     <PersonnelContractDetailBoard
       key={contractId}
+      accountKey={session!.account!.id}
       embedded={embedded}
       initialAction={initialAction}
       data={data}

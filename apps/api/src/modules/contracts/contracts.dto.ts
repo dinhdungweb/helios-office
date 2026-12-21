@@ -119,3 +119,9 @@ export class ContractListQueryDto {
   @ApiPropertyOptional() @IsOptional() @IsString() employeeId?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(100) q?: string;
 }
+
+export class DeleteContractDto {
+  @ApiProperty()
+  @IsISO8601({ strict: true })
+  updatedAt!: string;
+}

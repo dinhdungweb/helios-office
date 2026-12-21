@@ -1,4 +1,4 @@
-import { CONTRACT_STATUS_LABEL, WORK_MODE_LABEL } from "./contracts";
+import { TERMINATION_REASON_LABEL, CONTRACT_STATUS_LABEL, WORK_MODE_LABEL } from "./contracts";
 import type { PersonnelContractRecord as Row } from "./personnel-contract-directory-api";
 
 export const columns = [
@@ -22,7 +22,22 @@ export const columns = [
   ["Trạng thái chữ ký số", 152.25],
   ["Cấp bậc", 160],
   ["Vị trí", 190],
-  ["Nơi làm việc", 210]
+  ["Nơi làm việc", 210],
+  ["Nhân sự", 260],
+  ["ID nhân sự", 290],
+  ["ID phòng ban", 290],
+  ["Giờ làm việc", 140],
+  ["Mã nhân sự", 150],
+  ["Tên chức vụ", 180],
+  ["Người ký", 190],
+  ["Ngày thanh lý", 145],
+  ["Lý do thanh lý", 180],
+  ["Phụ lục hợp đồng", 165],
+  ["Loại hợp đồng", 180],
+  ["Mô tả", 260],
+  ["Giấy uỷ quyền số", 170],
+  ["Mã tiền tệ", 120],
+  ["Tỷ giá", 120]
 ] as const;
 export const layouts = {
   all: Array.from({ length: 17 }, (_, i) => i),
@@ -53,7 +68,7 @@ export function contractValue(c: Row, i: number) {
       c.signingProfileStatus,
       c.signedCompletedAt,
       null,
-      c.approved ? "Đã duyệt" : null,
+      c.approved || c.savedDirectly ? "Đã duyệt" : null,
       c.signedDate,
       c.startDate,
       c.endDate,
@@ -62,7 +77,22 @@ export function contractValue(c: Row, i: number) {
       "Chưa kích hoạt",
       c.level,
       c.positionName,
-      c.workplace
+      c.workplace,
+      c.employeeName,
+      c.employeeId,
+      c.extra.department?.id,
+      c.extra.workingHours,
+      c.employeeCode,
+      c.jobTitleName,
+      c.extra.signer?.fullName,
+      c.extra.terminatedAt,
+      c.extra.terminationReason ? TERMINATION_REASON_LABEL[c.extra.terminationReason] : null,
+      String(c.extra.appendixCount),
+      c.extra.contractType.name,
+      c.extra.note,
+      c.extra.authorizationNumber,
+      c.extra.currencyCode,
+      c.extra.exchangeRate
     ][i] || "--"
   );
 }

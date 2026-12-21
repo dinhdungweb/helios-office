@@ -1,4 +1,5 @@
 "use client";
+import { useLayout, LayoutEditor, ColumnDrawer, ConfirmContractDelete } from "./contract-preferences";
 
 import {
   Fragment,
@@ -42,7 +43,7 @@ import css from "./contracts.module.css";
 const pageSize = 50;
 const viewNames = { default: "Mặc định", slide: "Trượt qua", split: "Chia đôi" } as const;
 type View = keyof typeof viewNames;
-type ContractFilterPanel = "sort" | "group" | "columns";
+type ContractFilterPanel = "sort" | "group";
 type ActiveContractFilterPanel = ContractFilterPanel | null;
 
 function formatDate(value?: string | null) {
@@ -103,15 +104,16 @@ function watchColumns(refresh: () => void) {
   };
 }
 
-function readColumns() {
+function readColumns(key: string) {
   try {
-    return localStorage.getItem("contracts.columns.v1");
+    return localStorage.getItem(key);
   } catch {
     return null;
   }
 }
 
 export function PersonnelContractDirectoryBoard({
+  accountKey,
   initialTab,
   view: serverView,
   previewId,
@@ -122,6 +124,7 @@ export function PersonnelContractDirectoryBoard({
   importType,
   query = ""
 }: {
+  accountKey: string;
   initialTab: Tab;
   view: View;
   previewId?: string;
@@ -136,7 +139,16 @@ export function PersonnelContractDirectoryBoard({
   const [tab, setTab] = useState<Tab>(initialTab);
   const [order, setOrder] = useState({ index: 14, direction: 1 });
   const [group, setGroup] = useState<number | null>(null);
-  const savedText = useSyncExternalStore(watchColumns, readColumns, () => null);
+  const columnKey = "contracts.columns.v2." + accountKey;
+  const { groups: rowGroups } = useLayout(accountKey, "row");
+  const [choosing, setChoosing] = useState(false);
+  const [customizing, setCustomizing] = useState(false);
+  const [deleting, setDeleting] = useState<PersonnelContractRecord | null>(null);
+  const savedText = useSyncExternalStore(
+    watchColumns,
+    () => readColumns(columnKey),
+    () => null
+  );
   const [sessionColumns, setShown] = useState<Record<Tab, number[]> | null>(null);
   const shown = useMemo<Record<Tab, number[]>>(() => {
     if (sessionColumns) return sessionColumns;
@@ -222,11 +234,11 @@ export function PersonnelContractDirectoryBoard({
     setGroup(null);
     setOrder({ index: 14, direction: 1 });
   };
-  const toggleColumn = (index: number) => {
-    const next = { ...shown, [tab]: active.includes(index) ? active.filter((i) => i !== index) : [...active, index] };
+  const toggleColumn = (ids: number[]) => {
+    const next = { ...shown, [tab]: ids };
     if (!next[tab].length) return;
     try {
-      localStorage.setItem("contracts.columns.v1", JSON.stringify(next));
+      localStorage.setItem(columnKey, JSON.stringify(next));
       window.dispatchEvent(new Event("contracts:columns"));
     } catch {
       setShown(next);
@@ -382,6 +394,50 @@ export function PersonnelContractDirectoryBoard({
     event.preventDefault();
     openContractDetail(id);
   };
+  const rowActions: Record<string, ReactNode> = menu
+    ? {
+        quick: (
+          <button
+            type="button"
+            onClick={() => {
+              updateView("slide", menu.row.id);
+              setMenu(null);
+            }}
+          >
+            Xem nhanh
+          </button>
+        ),
+        detail: <a href={contractDetailHref(menu.row.id)}>Chi tiết</a>,
+        ...(menu.row.canManage
+          ? {
+              sign: (
+                <button type="button" disabled title="Chưa kết nối nhà cung cấp ký số">
+                  Tạo hồ sơ ký số
+                </button>
+              ),
+              terminate: <a href={contractDetailHref(menu.row.id) + "&action=terminate"}>Thanh lý hợp đồng</a>,
+              create: <a href={"/apps/personnel-contract-contract/add?renewFrom=" + menu.row.id + "&from=list"}>Tạo mới hợp đồng</a>,
+              appendix: <a href={contractDetailHref(menu.row.id) + "&action=appendix"}>Thêm phụ lục hợp đồng</a>,
+              template: <a href={contractDetailHref(menu.row.id) + "&action=template"}>Biểu mẫu</a>,
+              file: <a href={contractDetailHref(menu.row.id) + "#contract-files-title"}>Thêm tài liệu</a>,
+              edit: <a href={"/apps/personnel-contract-contract/add?edit=" + menu.row.id + "&from=list"}>Sửa</a>,
+              remove: (
+                <button
+                  type="button"
+                  disabled={!menu.row.updatedAt}
+                  onClick={() => {
+                    setDeleting(menu.row);
+                    setMenu(null);
+                  }}
+                >
+                  Xóa
+                </button>
+              ),
+              copy: <a href={"/apps/personnel-contract-contract/add?copy=" + menu.row.id + "&from=list"}>Nhân bản</a>
+            }
+          : {})
+      }
+    : {};
   return (
     <main
       className={css.directory + " admin-user-list-page personnel-contract-directory-page"}
@@ -519,17 +575,40 @@ export function PersonnelContractDirectoryBoard({
                     <CaretRight size={15} weight="duotone" aria-hidden="true" />
                   </button>
                   <button
-                    className={activeFilterPanel === "columns" ? "is-active" : undefined}
                     type="button"
                     role="menuitem"
-                    aria-expanded={activeFilterPanel === "columns"}
-                    onMouseEnter={() => setActiveFilterPanel("columns")}
-                    onFocus={() => setActiveFilterPanel("columns")}
-                    onClick={() => setActiveFilterPanel("columns")}
+                    onMouseEnter={() => setActiveFilterPanel(null)}
+                    onFocus={() => setActiveFilterPanel(null)}
+                    onClick={() => {
+                      setIsFilterOpen(false);
+                      setChoosing(true);
+                    }}
                   >
                     <ListBullets size={17} weight="duotone" aria-hidden="true" />
                     <span>Chọn cột hiển thị</span>
-                    <CaretRight size={15} weight="duotone" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onMouseEnter={() => setActiveFilterPanel(null)}
+                    onClick={() => {
+                      setOrder({ index: 14, direction: 1 });
+                      setCurrentPage(1);
+                      setIsFilterOpen(false);
+                    }}
+                  >
+                    Bỏ sắp xếp
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onMouseEnter={() => setActiveFilterPanel(null)}
+                    onClick={() => {
+                      toggleColumn(layouts[tab]);
+                      setIsFilterOpen(false);
+                    }}
+                  >
+                    Bỏ chọn cột hiển thị
                   </button>
                 </div>
 
@@ -550,37 +629,29 @@ export function PersonnelContractDirectoryBoard({
                         Bỏ gộp nhóm
                       </button>
                     )}
-                    {columns.map(([label], i) =>
-                      activeFilterPanel === "columns" ? (
-                        <label className="personnel-contract-column-toggle admin-user-column-toggle" key={i}>
-                          <span>{label}</span>
-                          <input type="checkbox" checked={active.includes(i)} onChange={() => toggleColumn(i)} />
-                          <span className="admin-user-column-switch" aria-hidden="true" />
-                        </label>
-                      ) : (
-                        <button
-                          key={i}
-                          type="button"
-                          onClick={() => {
-                            if (activeFilterPanel === "sort") sort(i);
-                            else {
-                              setGroup(i);
-                              setIsFilterOpen(false);
-                              setCurrentPage(1);
-                            }
-                          }}
-                        >
-                          {label}{" "}
-                          {activeFilterPanel === "sort" && i === order.index
-                            ? order.direction === 1
-                              ? "↑"
-                              : "↓"
-                            : activeFilterPanel === "group" && i === group
-                              ? "✓"
-                              : ""}
-                        </button>
-                      )
-                    )}
+                    {columns.map(([label], i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => {
+                          if (activeFilterPanel === "sort") sort(i);
+                          else {
+                            setGroup(i);
+                            setIsFilterOpen(false);
+                            setCurrentPage(1);
+                          }
+                        }}
+                      >
+                        {label}{" "}
+                        {activeFilterPanel === "sort" && i === order.index
+                          ? order.direction === 1
+                            ? "↑"
+                            : "↓"
+                          : activeFilterPanel === "group" && i === group
+                            ? "✓"
+                            : ""}
+                      </button>
+                    ))}
                   </div>
                 ) : null}
               </div>
@@ -760,9 +831,12 @@ export function PersonnelContractDirectoryBoard({
                     </td>
                     {active.map((i) => {
                       const value = contractValue(contract, i);
-                      const text = [9, 12, 13, 14, 15].includes(i) ? formatDate(value) : value;
+                      const text = [9, 12, 13, 14, 15, 28].includes(i) ? formatDate(value) : value;
                       return (
-                        <td key={i} title={text}>
+                        <td
+                          key={i}
+                          title={i === 11 && contract.savedDirectly ? "Hợp đồng được lưu trực tiếp, không qua quy trình duyệt" : text}
+                        >
                           {i === 0 && value !== "--" ? (
                             <span className="personnel-contract-avatar">{creatorInitials(contract)}</span>
                           ) : i === 1 ? (
@@ -832,26 +906,33 @@ export function PersonnelContractDirectoryBoard({
           style={{
             position: "fixed",
             left: Math.max(4, Math.min(menu.x, window.innerWidth - 244)),
-            top: Math.max(4, Math.min(menu.y, window.innerHeight - 382))
+            top: Math.max(4, Math.min(menu.y, window.innerHeight - (menu.row.canManage ? 535 : 108)))
           }}
         >
+          {(menu.row.canManage ? rowGroups : [["quick", "detail"]])
+            .filter((g) => g.length)
+            .map((g, i) => (
+              <Fragment key={i}>
+                {i > 0 && <hr />}
+                {g.map((id) => (
+                  <Fragment key={id}>{rowActions[id]}</Fragment>
+                ))}
+              </Fragment>
+            ))}
           {menu.row.canManage && (
             <>
-              <button disabled title="Chưa kết nối nhà cung cấp ký số">
-                Tạo hồ sơ ký số
+              <hr />
+              <button
+                type="button"
+                onClick={() => {
+                  setCustomizing(true);
+                  setMenu(null);
+                }}
+              >
+                Tùy chỉnh
               </button>
-              <a href={contractDetailHref(menu.row.id) + "&action=terminate"}>Thanh lý hợp đồng</a>
-              <a href={"/apps/personnel-contract-contract/add?renewFrom=" + menu.row.id + "&from=list"}>Tạo mới hợp đồng</a>
-              <a href={contractDetailHref(menu.row.id) + "&action=appendix"}>Thêm phụ lục hợp đồng</a>
-              <hr />
-              <a href={contractDetailHref(menu.row.id) + "&action=template"}>Biểu mẫu</a>
-              <a href={contractDetailHref(menu.row.id) + "#contract-files-title"}>Thêm tài liệu</a>
-              <hr />
-              <a href={"/apps/personnel-contract-contract/add?edit=" + menu.row.id + "&from=list"}>Sửa</a>
-              <a href={"/apps/personnel-contract-contract/add?copy=" + menu.row.id + "&from=list"}>Nhân bản</a>
             </>
           )}
-          <a href={contractDetailHref(menu.row.id)}>Chi tiết</a>
         </div>
       )}
       {isImportOpen && importType ? (
@@ -866,6 +947,21 @@ export function PersonnelContractDirectoryBoard({
           }}
         />
       ) : null}
+      {choosing && (
+        <ColumnDrawer active={active} save={toggleColumn} reset={() => toggleColumn(layouts[tab])} close={() => setChoosing(false)} />
+      )}
+      {customizing && <LayoutEditor area="row" account={accountKey} close={() => setCustomizing(false)} />}
+      {deleting && (
+        <ConfirmContractDelete
+          row={deleting}
+          close={() => setDeleting(null)}
+          done={() => {
+            setSelectedContractIds(new Set());
+            setCurrentPage(1);
+            if (previewId === deleting.id) updateView("default");
+          }}
+        />
+      )}
     </main>
   );
 }

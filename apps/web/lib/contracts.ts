@@ -13,8 +13,13 @@ export type ContractSummary = {
   code: string | null;
   employee: { id: string; code: string; fullName: string; departmentName: string | null };
   contractType: { id: string | null; code: string; name: string; isProbation: boolean };
+  updatedAt?: string;
+  authorizationNumber?: string | null;
+  currencyCode?: string | null;
+  exchangeRate?: string | null;
   creatorName?: string | null;
   approved?: boolean;
+  savedDirectly?: boolean;
   canManage?: boolean;
   jobLevel?: Named;
   storedStatus: "active" | "superseded" | "terminated";
@@ -52,6 +57,7 @@ export type ContractAppendix = {
 };
 
 export type ContractDetail = ContractSummary & {
+  employeeStatus?: "active" | "onboarding" | "offboarding" | "resigned";
   authorizationNumber?: string | null;
   currencyCode?: string | null;
   exchangeRate?: string | null;

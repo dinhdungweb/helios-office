@@ -1,0 +1,388 @@
+.sheet {
+  padding: 0;
+  border: 0;
+  color: var(--color-text-primary);
+  background: var(--color-surface-muted);
+  box-shadow: 0 8px 32px var(--color-overlay-muted);
+  width: min(400px, 96vw);
+  max-height: calc(100dvh - 16px);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-md);
+  overflow: hidden;
+}
+.sheet[open] {
+  display: flex;
+  flex-direction: column;
+}
+.sheet::backdrop {
+  background: var(--color-overlay-muted);
+}
+.sheet[data-mode="drawer"] {
+  margin: 0;
+  width: min(360px, 96vw);
+  height: 100dvh;
+  max-height: none;
+  border-radius: 0;
+}
+.sheet[data-mode="confirm"] {
+  width: min(274px, 96vw);
+}
+.sheet header,
+.field,
+.field label,
+.sheet footer,
+.item,
+.search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+.sheet header {
+  min-height: 48px;
+  flex-shrink: 0;
+  padding: 0 var(--space-8);
+  font-weight: 600;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+.sheet button {
+  font: inherit;
+  padding: var(--space-2);
+  background: none;
+  border: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+}
+.sheet button:hover,
+.sheet header > button:last-child,
+.sheet .pick {
+  color: var(--color-primary);
+}
+.sheet button:disabled,
+.sheet input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.sheet button:focus-visible,
+.sheet input:focus-visible,
+.item select:focus-visible {
+  outline: 2px solid var(--color-primary);
+}
+.sheet > header > button,
+.field input,
+.item select,
+.section .pick {
+  margin-left: auto;
+}
+.body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 16px 20px;
+}
+.sheet:not([data-mode="editor"]) .body {
+  padding: 12px;
+}
+.sheet footer {
+  justify-content: center;
+  padding: var(--space-7);
+  flex-shrink: 0;
+}
+.sheet footer button,
+.sheet .pick {
+  font-size: var(--font-size-sm);
+  text-transform: uppercase;
+  height: 28px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-xs);
+  padding: 0 var(--space-5);
+}
+.sheet footer .primary {
+  color: var(--color-primary-contrast);
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+.body [role="alert"] {
+  color: var(--color-danger);
+}
+.code {
+  overflow-wrap: anywhere;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+.section {
+  background: var(--color-surface-strong);
+  border-radius: var(--radius-xs);
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+}
+.section header {
+  padding: 0 var(--space-6);
+  font-weight: 400;
+  color: var(--color-text-secondary);
+  min-height: 44px;
+}
+.section .pick {
+  border: none;
+}
+.item {
+  min-height: 44px;
+  padding: 0 10px 0 28px;
+  gap: var(--space-4);
+}
+.item select {
+  max-width: 76px;
+  font: inherit;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  background: transparent;
+  border: 0;
+}
+.sheet .grip {
+  cursor: grab;
+}
+.available {
+  display: grid;
+  padding: var(--space-6);
+  gap: var(--space-4);
+  background: var(--color-surface-muted);
+}
+.field {
+  height: 36px;
+  gap: var(--space-3);
+}
+.field label {
+  flex: 1;
+  cursor: pointer;
+  font-size: var(--font-size-sm);
+}
+.field input {
+  appearance: none;
+  width: 30px;
+  height: 16px;
+  background: var(--color-border-strong);
+  border-radius: 16px;
+  cursor: pointer;
+  padding: 1px;
+  flex-shrink: 0;
+}
+.field input:checked {
+  background: var(--color-primary);
+}
+.field input:before {
+  display: block;
+  content: "";
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--color-surface-muted);
+}
+.field input:checked:before {
+  transform: translateX(14px);
+}
+.search {
+  height: 46px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  padding: 0 var(--space-8);
+  color: var(--color-text-secondary);
+}
+.search input {
+  font: inherit;
+  min-width: 0;
+  flex: 1;
+  border: none;
+  background: none;
+}
+.body h3 {
+  font-size: var(--font-size-md);
+  font-weight: 400;
+  color: var(--color-text-secondary);
+  margin: 12px 4px 0;
+}
+.widget {
+  display: contents;
+}
+.sheet[data-mode="confirm"] .body {
+  padding: 4px 12px;
+  line-height: 18px;
+}
+.sheet[data-mode="confirm"] footer {
+  padding: 7px 12px;
+}
+.sheet[data-mode="confirm"] footer button {
+  text-transform: none;
+}
+.tools,
+.block header,
+.palette header,
+.palette article,
+.palette > div {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+.tools {
+  position: relative;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  z-index: 4;
+  background: var(--color-surface-muted);
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+.tools button,
+.block header button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-secondary);
+  border-radius: var(--radius-xs);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+  min-height: 30px;
+}
+.tools button:hover,
+.tools [aria-pressed="true"] {
+  color: var(--color-primary);
+}
+.tools .show,
+.tools .apply,
+.palette article button {
+  padding: 0 12px;
+  border: 1px dashed var(--color-border-strong);
+}
+.tools .apply,
+.tools .show {
+  color: var(--color-primary);
+}
+.palette,
+.shapes {
+  position: absolute;
+  right: 12px;
+  top: 100%;
+  background: var(--color-surface-muted);
+  border-radius: var(--radius-md);
+  box-shadow: 0 6px 24px var(--color-overlay-muted);
+  width: min(506px, 96%);
+  overflow: auto;
+  max-height: calc(100dvh - 190px);
+  padding: 0 16px 16px;
+}
+.palette header,
+.palette > div {
+  justify-content: space-between;
+  min-height: 48px;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+.palette header {
+  font-weight: 600;
+  font-size: var(--font-size-lg);
+}
+.palette strong {
+  color: var(--color-primary);
+}
+.palette input {
+  border: 0;
+  min-width: 0;
+  width: 42%;
+  text-align: right;
+}
+.palette article {
+  justify-content: space-between;
+  margin-top: 8px;
+  padding: 16px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-strong);
+}
+.palette small {
+  display: block;
+  color: var(--color-text-secondary);
+}
+.palette article button {
+  border-style: solid;
+  background: var(--color-surface-muted);
+}
+.palette article button:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+.shapes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: min(568px, 96%);
+  padding: 20px;
+  gap: 16px;
+}
+.shapes button {
+  flex-direction: column;
+}
+.shapes button span {
+  width: 100%;
+  display: flex;
+  gap: 4px;
+  height: 142px;
+}
+.shapes i {
+  background: var(--color-border-subtle);
+}
+.shapes button:hover i,
+.shapes [aria-pressed="true"] i {
+  background: var(--color-border-strong);
+}
+.board[data-editing="true"] {
+  background: radial-gradient(var(--color-border-strong) 0.7px, transparent 0.7px) 0 0 / 12px 12px;
+}
+.board[data-editing="true"] > div {
+  min-height: 220px;
+  border: 1px dashed var(--color-border-strong);
+}
+.block {
+  min-width: 0;
+  background: var(--color-surface-muted);
+  border: 1px dashed var(--color-border-strong);
+}
+.block header {
+  padding: 4px 12px;
+  cursor: grab;
+  font-size: var(--font-size-sm);
+}
+.block header select {
+  margin-left: auto;
+  border: none;
+  background: transparent;
+}
+.block p {
+  padding: 16px;
+}
+@media (min-width: 951px) {
+  .board.board.board {
+    grid-template-columns: var(--ct-grid);
+  }
+}
+
+/* Share the detail tab row with the layout tools on desktop. */
+@media (min-width: 951px) {
+  :global(main.personnel-contract-detail-page) > .tools {
+    margin: -51px 0 0 auto;
+    width: fit-content;
+    height: 51px;
+    box-sizing: border-box;
+  }
+  :global(main.personnel-contract-detail-page) > :global(.personnel-contract-detail-tabbar):has(+ .tools) :global(.personnel-contract-detail-actions) {
+    visibility: hidden;
+  }
+  :global(main.personnel-contract-detail-page) > .tools .shapes {
+    width: min(568px, 80vw);
+  }
+  :global(main.personnel-contract-detail-page) > .tools .palette {
+    width: min(506px, 80vw);
+  }
+  :global(section.personnel-contract-detail-page) > .board.board.board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

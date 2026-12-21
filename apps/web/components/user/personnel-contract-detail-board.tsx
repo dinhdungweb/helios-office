@@ -1,3 +1,4 @@
+import { ContractPanels } from "./contract-preferences";
 import type { ReactNode } from "react";
 import type { ContractTemplate } from "@/lib/contract-templates-api";
 import type { ContractFormOptions } from "@/lib/contract-form-options";
@@ -88,8 +89,10 @@ function GeneralInfo({ contract }: { contract: ContractDetail }) {
     { label: "Cấp bậc", value: dash(contract.jobLevel?.name) },
     { label: "Nơi làm việc", value: dash(contract.workplace?.name) },
     { label: "Hình thức hợp đồng", value: contract.workMode ? (WORK_MODE_LABEL[contract.workMode] ?? contract.workMode) : "--" },
-    { label: "Hiệu lực từ ngày", value: formatDay(contract.startDate) },
-    ...(contract.endDate ? [{ label: "Hiệu lực đến ngày", value: formatDay(contract.endDate) }] : []),
+    {
+      label: "Hiệu lực từ ngày",
+      value: contract.endDate ? formatDay(contract.startDate) + " đến " + formatDay(contract.endDate) : formatDay(contract.startDate)
+    },
     { label: "Giờ làm việc", value: dash(contract.workingHours) },
     {
       label: "Tình trạng",
@@ -102,15 +105,6 @@ function GeneralInfo({ contract }: { contract: ContractDetail }) {
     ...(contract.signedDate ? [{ label: "Ngày ký", value: formatDay(contract.signedDate) }] : []),
     ...(contract.signer ? [{ label: "Người ký", value: dash(contract.signer.fullName) }] : [])
   ];
-  if (contract.status === "terminated") {
-    fields.push(
-      { label: "Ngày thanh lý", value: formatDay(contract.terminatedAt) },
-      {
-        label: "Lý do thanh lý",
-        value: `${contract.terminationReason ? TERMINATION_REASON_LABEL[contract.terminationReason] : "--"}${contract.terminationNote ? ` — ${contract.terminationNote}` : ""}`
-      }
-    );
-  }
   if (contract.renewedFrom)
     fields.push({
       label: "Gia hạn từ",
@@ -238,6 +232,18 @@ function RelatedPanel({ contract }: { contract: ContractDetail }) {
               <dt>Phòng ban</dt>
               <dd>{dash(contract.employee.departmentName)}</dd>
             </div>
+            {contract.employeeStatus && (
+              <div>
+                <dt>Trạng thái</dt>
+                <dd>
+                  {
+                    { active: "Đang làm việc", onboarding: "Đang tiếp nhận", offboarding: "Đang nghỉ việc", resigned: "Đã nghỉ việc" }[
+                      contract.employeeStatus
+                    ]
+                  }
+                </dd>
+              </div>
+            )}
           </dl>
         </div>
       </a>
@@ -246,6 +252,7 @@ function RelatedPanel({ contract }: { contract: ContractDetail }) {
 }
 
 export function PersonnelContractDetailBoard({
+  accountKey,
   embedded = false,
   initialAction,
   data,
@@ -253,6 +260,7 @@ export function PersonnelContractDetailBoard({
   templates,
   templateError
 }: {
+  accountKey: string;
   embedded?: boolean;
   initialAction?: string;
   data: PersonnelContractDetailData;
@@ -295,6 +303,7 @@ export function PersonnelContractDetailBoard({
         </nav>
         {contract ? (
           <ContractDetailActions
+            accountKey={accountKey}
             initialAction={initialAction}
             contract={contract}
             options={options}
@@ -305,27 +314,44 @@ export function PersonnelContractDetailBoard({
       </section>
 
       {contract ? (
-        <div className="admin-group-detail-layout personnel-contract-detail-layout">
-          <div className="admin-group-detail-main personnel-contract-detail-main">
-            <GeneralInfo contract={contract} />
-            <SalaryPanel contract={contract} />
-            {custom.length > 0 && (
-              <DetailPanel title="Trường tùy biến" id="contract-custom">
-                <FieldGrid fields={custom} />
-              </DetailPanel>
-            )}
-            {contract.appendices.length > 0 && (
-              <DetailPanel title={`Phụ lục (${contract.appendices.length})`} id="contract-appendices">
-                <ContractAppendicesTable appendices={contract.appendices} canManage={contract.permissions.canManage} />
-              </DetailPanel>
-            )}
-          </div>
-          <aside className="admin-group-detail-side personnel-contract-detail-side" aria-label="Đính kèm và liên quan">
-            <ContractDiscussion id={contract.id} comments={contract.comments} history={contract.history} />
-            <ContractFilesPanel contract={contract} />
-            <RelatedPanel contract={contract} />
-          </aside>
-        </div>
+        <ContractPanels
+          contractId={contract.id}
+          account={accountKey}
+          panels={{
+            general: <GeneralInfo contract={contract} />,
+            liquidation:
+              contract.status === "terminated" ? (
+                <DetailPanel title="Thanh lý hợp đồng" id="contract-liquidation">
+                  <FieldGrid
+                    fields={[
+                      { label: "Ngày thanh lý", value: formatDay(contract.terminatedAt) },
+                      {
+                        label: "Lý do thanh lý",
+                        value: contract.terminationReason ? TERMINATION_REASON_LABEL[contract.terminationReason] : "--"
+                      },
+                      { label: "Ghi chú", value: dash(contract.terminationNote) }
+                    ]}
+                  />
+                </DetailPanel>
+              ) : null,
+            salary: <SalaryPanel contract={contract} />,
+            custom:
+              custom.length > 0 ? (
+                <DetailPanel title="Trường tùy biến" id="contract-custom">
+                  <FieldGrid fields={custom} />
+                </DetailPanel>
+              ) : null,
+            appendices:
+              contract.appendices.length > 0 ? (
+                <DetailPanel title={`Phụ lục (${contract.appendices.length})`} id="contract-appendices">
+                  <ContractAppendicesTable appendices={contract.appendices} canManage={contract.permissions.canManage} />
+                </DetailPanel>
+              ) : null,
+            discussion: <ContractDiscussion id={contract.id} comments={contract.comments} history={contract.history} />,
+            files: <ContractFilesPanel contract={contract} />,
+            related: <RelatedPanel contract={contract} />
+          }}
+        />
       ) : data.source === "api" ? (
         <div className="admin-group-detail-layout personnel-contract-detail-layout">
           <section className="admin-account-detail-panel personnel-contract-detail-panel">

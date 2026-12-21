@@ -1,3 +1,9 @@
+## 21/12/2026 · CT-01 đến CT-04 · Phân quyền và thao tác hợp đồng
+
+Đối chiếu bốn trang Trial và Helios QA trong Chrome HELIOSOFFICIAL. Thử tạo, sửa, mở lại, lịch sử, menu chuột phải, 36 cột có thể chọn, năm kiểu chia cột, hủy và xác nhận xóa. Tài khoản thường không có quyền bị chặn ở bốn đường dẫn. Đã khóa lại 13155 và xóa hợp đồng Trial 7319. Ký số và 1AI giữ chưa kết nối.
+
+Còn cột động theo công ty, bố cục thống kê, bản nháp và nghiệm thu duyệt nhiều cấp. Cần hậu kiểm bản phát hành trên production ở chế độ chỉ đọc. Xem [biên bản kiểm thử](test-reports/2026-12-21-ct01-04-contracts-access.md).
+
 ## 21/12/2026 · AT-22, AT-27, AT-41, LV-06 · Đối chiếu cấu hình và duyệt đơn
 
 Đã đẩy c6dc12a lên main. Đã mở cài đặt chung của Trial và production trên Chrome HELIOSOFFICIAL, đọc 7 bảng từ khóa Trial và 4 dòng của mẫu Bảng công toàn bộ công ty trên Helios. Có đủ 486 mã cố định, khớp 198 biểu thức gồm 34 mẫu theo loại nghỉ. Chạy 17 đơn giả trên PostgreSQL riêng, kiểm tra 26 lần tính lại và nhật ký. Xem [báo cáo và cách chạy lại](test-reports/2026-12-21-at22-27-approval-audit.md).
