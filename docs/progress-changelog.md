@@ -1,3 +1,11 @@
+## 22/12/2026 · LV-41 · Nhóm ngày nghỉ và chính sách nghỉ bù
+
+Đã đối chiếu lại trên cùng hồ sơ Chrome, sửa menu nổi và thử hover, lọc, tạo nhóm lặp, tải lại, thêm tab cấu hình, lưu hạn, chốt và hoàn chốt theo hai phạm vi QA, kiểm tra chiều rộng 390 px. Đã chạy DB mới, thử nhập Excel qua bộ đọc và service, kiểm tra ứng và hết hạn, chốt nền và chống chốt lại sau hoàn chốt. Xem [phạm vi và bằng chứng](test-reports/2026-12-22-lv41-parity.md).
+
+## 22/12/2026 · LV-41 · Ba mục Ngày nghỉ trong Chấm công
+
+Đã đối chiếu trên cùng hồ sơ Chrome giữa Trial và Helios Next.js với service thật, đăng nhập QA giả lập và PostgreSQL tạm. Đã thử hover, nhấp trực tiếp, ba trang, menu chuột phải, thêm dòng, chọn vị trí, bảng năm/tháng, lịch sử, hộp thoại điều chỉnh, chốt và hoàn chốt một nhân sự, xuất Excel và xem cấu hình quỹ. Tiện ích chặn chọn tệp cục bộ. Kiểm tra hàm đọc Excel và ghi sổ riêng. Chưa thử di động hoặc production. Xem [phạm vi và kết quả đối chiếu](test-reports/2026-12-22-lv41-leave-menu.md).
+
 ## 22/12/2026 · CT-15 · Excel lương và phụ cấp hợp đồng
 
 Chrome hồ sơ Dũng. Từ Export → Chọn trường để export trên 1Office Trial, đối chiếu danh mục 167 trường và tệp 2388 gồm 3 hợp đồng, 12 cột. Hai cột Lương vị trí có cùng nhãn, kiểu char là chi tiết từng dòng, money cộng các khoản lương. Lương phụ cấp kiểu rows có dấu gạch đầu dòng. Tổng khác 0 là chuỗi có dấu phẩy, hợp đồng chưa có khoản nào ghi tổng số 0 và để trống các khoản. Trial có dòng khuyết tên hoặc ngày. Helios dùng tên và ngày hiệu lực đã lưu, không thêm dòng rỗng. Các cột động theo danh mục đang hoạt động của Helios, thêm lương đóng BHXH độc lập, không cộng trùng bảo hiểm.

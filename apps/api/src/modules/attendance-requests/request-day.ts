@@ -1,3 +1,4 @@
+import { calendarRows, dayMap } from "../shifts/holiday-calendar";
 import { effectivePlanDay, planPersonSelect } from "../shifts/assignment-plan";
 import { loadAssignmentPlans } from "../shifts/assignment-plan-loader";
 import { BadRequestException } from "@nestjs/common";
@@ -63,10 +64,10 @@ const SHIFT_FIELDS = { id: true, code: true, name: true, type: true, startMinute
 // The shift a person works on a date, as the attendance engine sees it: their own assignment, else
 // the department / company default on working days. Holidays are free unless a shift was assigned.
 export async function resolveDay(tx: Tx, employeeId: string, date: string): Promise<ResolvedDay> {
-  const [employee, assignment, holiday, policy] = await Promise.all([
+  const [employee, assignment, calendarDay, policy] = await Promise.all([
     tx.employee.findUnique({ where: { id: employeeId }, select: { ...planPersonSelect, department: { select: { defaultShiftId: true } } } }),
     tx.shiftAssignment.findUnique({ where: { employeeId_date: { employeeId, date: dbDate(date) } }, select: { shiftId: true, note: true, updatedAt: true } }),
-    tx.holiday.findFirst({ where: { date: dbDate(date) }, select: { name: true, type: true } }),
+    calendarRows(tx,date,date),
     tx.attendancePolicy.findUnique({ where: { id: "default" } })
   ]);
   const timeZone = policy?.timezone ?? "Asia/Ho_Chi_Minh";
@@ -77,6 +78,8 @@ export async function resolveDay(tx: Tx, employeeId: string, date: string): Prom
 
   const plans = await loadAssignmentPlans(tx, date, date);
   const plan = effectivePlanDay(plans, employee, date, todayIn(timeZone), assignment, timeZone);
+  const matched=dayMap(calendarDay,employee).get(date);
+  const holiday = matched ? {name:matched.name,type:matched.type} : null;
   const offForHoliday = !assignment && !plan && holiday !== null && holiday.type !== "compensatory_workday";
   const resolved = resolveDayShift({
     date,

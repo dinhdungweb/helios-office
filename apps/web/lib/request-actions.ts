@@ -345,3 +345,5 @@ export async function setRequestLabelsAction(id: string, labelIds: string[]) {
   refresh();
   return result;
 }
+
+// LV-41: update only this policy, leaving concurrently edited request rules intact.

@@ -1,3 +1,4 @@
+import {compensationBalance} from "./compensation-balance";
 import { BadRequestException, Injectable, OnModuleInit } from "@nestjs/common";
 import type { Prisma, Request } from "@prisma/client";
 import { plainToInstance } from "class-transformer";
@@ -264,6 +265,14 @@ export class LeaveRequestHandler implements RequestTypeHandler<LeavePayload>, On
   private async assertBalance(tx: Tx, employeeId: string, leaveTypeId: string, name: string, days: LeaveDay[]) {
     for (const [year, amount] of unitsByYear(days)) {
       const requestDate = days.filter(day => Number(day.date.slice(0, 4)) === year).map(day => day.date).sort().at(-1);
+      const exact=await compensationBalance(tx,[employeeId],year,leaveTypeId,requestDate);
+      if(exact){
+        const balance=await tx.leaveBalance.findUnique({where:{employeeId_leaveTypeId_year:{employeeId,leaveTypeId,year}}});
+        const needed=days.filter(d=>d.date.startsWith(year+"-")).reduce((n,d)=>n+d.minutes,0);
+        if(needed>exact.forEmployee(employeeId,Number(balance?.pending??0)).free+1e-6)
+          throw new BadRequestException("Số giờ vượt quá quỹ nghỉ bù và hạn mức được ứng.");
+        continue;
+      }
       const available = await this.balances.available(tx, employeeId, leaveTypeId, year, requestDate);
       if (amount > available) {
         throw new BadRequestException(`Không đủ ${name.toLocaleLowerCase("vi")} năm ${year}: còn ${available} ngày, đơn cần ${amount} ngày.`);

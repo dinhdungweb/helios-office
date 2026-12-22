@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
+import { HolidayBatchDto } from "./holiday-batch.dto";
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import { CurrentUser } from "../auth/current-user.decorator";
 import type { AuthenticatedUser } from "../auth/auth.types";
@@ -16,6 +17,34 @@ import { ATTENDANCE_READ_PERMISSIONS, ATTENDANCE_SETUP_PERMISSION } from "./shif
 @Controller("holidays")
 export class HolidaysController {
   constructor(private readonly holidays: HolidaysService) {}
+
+  @Get("list")
+  async list(@CurrentUser() user: AuthenticatedUser) {
+    const manage =
+      user.account?.adminRole === "system_admin" ||
+      !!user.account?.effectivePermissionKeys.includes(ATTENDANCE_SETUP_PERMISSION);
+    return this.holidays.listWithCreators(user, manage);
+  }
+
+  @Post("batch")
+  @RequirePermissions(ATTENDANCE_SETUP_PERMISSION)
+  async createBatch(@Body() body: HolidayBatchDto, @CurrentUser() user: AuthenticatedUser) {
+    await this.holidays.assertCanCreate(user);
+    return this.holidays.createBatch(body, user.account?.employeeId ?? undefined);
+  }
+
+  @Put("group/:id")
+  @RequirePermissions(ATTENDANCE_SETUP_PERMISSION)
+  async replaceGroup(@Param("id") id: string, @Body() body: HolidayBatchDto, @CurrentUser() user: AuthenticatedUser) {
+    await this.holidays.assertCanCreate(user);
+    return this.holidays.createBatch(body, user.account?.employeeId ?? undefined, id);
+  }
+
+  @Delete("group/:id")
+  @RequirePermissions(ATTENDANCE_SETUP_PERMISSION)
+  removeGroup(@Param("id") id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.holidays.createBatch({ rows: [] }, user.account?.employeeId ?? undefined, id);
+  }
 
   @Get()
   @ApiOkResponse({ description: "Holidays, make-up working days and company days off of a year (AT-10)." })

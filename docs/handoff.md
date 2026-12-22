@@ -1,3 +1,11 @@
+## 22/12/2026 · LV-41 · Nhóm ngày nghỉ và chính sách nghỉ bù
+
+Tích hợp hai commit 39e46f1 và 2636fb5. Khi triển khai cần chạy cả hai migration LV-41 theo thứ tự, tạo Prisma Client và cập nhật web, API, worker cùng nhau. Đã thử trên DB tạm. Còn kiểm chứng ưu tiên khi nhóm giao nhau, lịch chốt nền Trial và bước chọn tệp Chrome. Lối tắt lưu trên trình duyệt. Xem [phạm vi và bằng chứng](test-reports/2026-12-22-lv41-parity.md).
+
+## 22/12/2026 · LV-41 · Ba mục Ngày nghỉ trong Chấm công
+
+Nhánh codex/AT-34-leave-menu từ e523bb0. Đã nối ba mục và bộ lọc ngày nghỉ vào luồng tính công. Có migration 20261222155500_lv41_compensation_month cho API và worker dùng chung. Chỉ chạy trên DB tạm. Bản 2636fb5 bổ sung nhóm ngày, lịch lặp không giới hạn năm, phân quyền chốt và chính sách theo đối tượng. Xem [phạm vi và kết quả đối chiếu](test-reports/2026-12-22-lv41-leave-menu.md).
+
 ## 22/12/2026 · CT-15 · Excel lương và phụ cấp hợp đồng
 
 Chrome hồ sơ Dũng. Từ Export → Chọn trường để export trên 1Office Trial, đối chiếu danh mục 167 trường và tệp 2388 gồm 3 hợp đồng, 12 cột. Hai cột Lương vị trí có cùng nhãn, kiểu char là chi tiết từng dòng, money cộng các khoản lương. Lương phụ cấp kiểu rows có dấu gạch đầu dòng. Tổng khác 0 là chuỗi có dấu phẩy, hợp đồng chưa có khoản nào ghi tổng số 0 và để trống các khoản. Trial có dòng khuyết tên hoặc ngày. Helios dùng tên và ngày hiệu lực đã lưu, không thêm dòng rỗng. Các cột động theo danh mục đang hoạt động của Helios, thêm lương đóng BHXH độc lập, không cộng trùng bảo hiểm.

@@ -95,7 +95,7 @@ function fakeDb() {
         return { count: rows.length };
       }
     },
-    holiday: { findFirst: async ({ where }: Row) => db.holidays.find((row) => iso(row.date) === iso(where.date)) ?? null },
+    holiday: { findMany: async () => db.holidays },
     shift: {
       findUnique: async ({ where }: Row) => db.shifts.find((row) => row.id === where.id) ?? null,
       findFirst: async ({ where }: Row) => db.shifts.find((row) => row.id === where.id && row.status === where.status) ?? null,

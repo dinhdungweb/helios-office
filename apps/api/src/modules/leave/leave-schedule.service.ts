@@ -1,3 +1,4 @@
+import { calendarRows, dayMap } from "../shifts/holiday-calendar";
 import { effectivePlanDay, planPersonSelect } from "../shifts/assignment-plan";
 import { loadAssignmentPlans } from "../shifts/assignment-plan-loader";
 import { Injectable } from "@nestjs/common";
@@ -5,7 +6,7 @@ import type { Prisma } from "@prisma/client";
 import { isoWeekday, localDate } from "../attendance/engine/zoned-time";
 import { resolveDayShift } from "../shifts/shift-resolver";
 import { requiredMinutesFor } from "../shifts/shift-rules";
-import type { LeaveDayShift, LeaveShiftLookup } from "./leave-rules";
+import type { LeaveShiftLookup } from "./leave-rules";
 
 type Client = Prisma.TransactionClient;
 
@@ -23,7 +24,7 @@ export class LeaveScheduleService {
     const [employee, assignments, holidays, policy, shifts] = await Promise.all([
       tx.employee.findUnique({ where: { id: employeeId }, select: { ...planPersonSelect, department: { select: { defaultShiftId: true } } } }),
       tx.shiftAssignment.findMany({ where: { employeeId, date: { gte: asDate(from), lte: asDate(to) } }, select: { date: true, shiftId: true, updatedAt: true } }),
-      tx.holiday.findMany({ where: { date: { gte: asDate(from), lte: asDate(to) } } }),
+      calendarRows(tx,from,to),
       tx.attendancePolicy.findUnique({ where: { id: "default" } }),
       tx.shift.findMany()
     ]);
@@ -34,7 +35,7 @@ export class LeaveScheduleService {
     const startDate = localDate(employee.startDate.getTime(), timeZone);
     const endDate = employee.endDate ? localDate(employee.endDate.getTime(), timeZone) : null;
     const assignmentByDate = new Map(assignments.map((item) => [dateKey(item.date), item]));
-    const holidayByDate = new Map(holidays.map((item) => [dateKey(item.date), item]));
+    const holidayByDate = dayMap(holidays,employee);
     const shiftsById = new Map(shifts.map((shift) => [shift.id, shift]));
 
     // LV-40: why a date has no shift of its own. A holiday covered by unpaid leave is still a holiday.

@@ -30,7 +30,14 @@ export function getModuleSidebar(group: SidebarGroup, account: CurrentSessionUse
   const alerts = { key: "alerts", label: "Cảnh báo", icon: "warning" } as const;
 
   switch (group) {
-    case "attendance":
+    case "attendance": {
+      const daysOff = [
+        ...(has(ATTENDANCE_READ) ? [{ label: "Quản lý ngày nghỉ", href: "/user/attendance/holidays" as Route }] : []),
+        ...(requests.canViewBalances ? [
+          { label: "Bảng tổng hợp phép", href: "/user/attendance/leave-balances" as Route },
+          { label: "Bảng tổng hợp nghỉ bù", href: "/user/attendance/compensatory" as Route },
+        ] : []),
+      ];
       return { name: "Chấm công", scope: "attendance.sidebar", items: [
         dashboard,
         ...(has(ATTENDANCE_READ) ? [
@@ -47,10 +54,12 @@ export function getModuleSidebar(group: SidebarGroup, account: CurrentSessionUse
           ] }
         ] as const : []),
         ...(has(DEVICE_TAB) ? [{ key: "devices", label: "Máy chấm", icon: "device", href: "/user/attendance/devices" }] as const : []),
-        ...(requests.canViewBalances ? [{ key: "leave", label: "Ngày nghỉ", icon: "leave", href: "/user/attendance/leave-balances" }] as const : []),
+        ...(daysOff.length ? [{ key: "leave", label: "Ngày nghỉ", icon: "leave", children: daysOff,
+          href: requests.canViewBalances ? "/user/attendance/leave-balances" : daysOff[0].href }] as const : []),
         // AT-39: attendance reports.
         has(ATTENDANCE_READ) ? { ...reports, href: "/user/attendance/reports" } : reports
       ] };
+    }
     case "requests":
       return { name: "Đơn từ", scope: "requests.sidebar", items: [
         dashboard,

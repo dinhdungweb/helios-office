@@ -145,3 +145,15 @@ export async function getRecalcData(): Promise<RecalcData> {
     return { source: "unavailable", error: forbidden ? "Tài khoản của bạn không có quyền tính lại công." : "Không tải được dữ liệu tính lại công." };
   }
 }
+
+export type HolidayTargets = {departmentIds:string[];positionIds:string[];jobTitleIds:string[]};
+export type HolidayList = {
+  targets: Record<keyof HolidayTargets, Array<{value:string;label:string}>>;
+  rows: Array<HolidayRecord & HolidayTargets & { annual:boolean; groupId:string|null; startMinute:number|null; endMinute:number|null; exceptional:boolean; creator: string | null; repeatUntil: number | null }>;
+  canCreate: boolean;
+  manage: boolean;
+};
+export async function getHolidayList() {
+  try { return await requestJson<HolidayList>("/holidays/list"); }
+  catch { return null; }
+}

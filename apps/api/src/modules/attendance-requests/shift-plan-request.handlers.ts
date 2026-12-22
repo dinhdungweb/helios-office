@@ -213,7 +213,7 @@ export class ShiftExtensionRequestHandler implements RequestTypeHandler<Extensio
         ...computed.payload, entries, windows, minutes,
         ...(descriptionFormat && reason ? { descriptionFormat } : {}),
         ...(compensationMode === "leave" ? {
-          compensatory: await this.overtime.prepareCompensatoryLeave(context.tx, workMinutes)
+          compensatory: await this.overtime.prepareCompensatoryLeave(context.tx, workMinutes,context.requesterId)
         } : {})
       },
       summary: { ...computed.summary, title: `Tăng ca (${formatMinutes(minutes)})`, quantity: Math.round((minutes / 60) * 100) / 100 }

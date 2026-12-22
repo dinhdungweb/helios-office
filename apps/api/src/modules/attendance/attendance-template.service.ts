@@ -1,3 +1,4 @@
+import { calendarRows, dayMap } from "../shifts/holiday-calendar";
 import { contractPayPeriods } from "../contracts/contract-salary-periods";
 import { COMPANY_ATTENDANCE_TEMPLATE_ID, COMPANY_ATTENDANCE_TEMPLATE_NAME } from "./attendance-template-bootstrap";
 import { mealOrderBy, mealOrganizationScope, matchesMealFilter } from "./meal-sort";
@@ -630,11 +631,11 @@ export class AttendanceTemplateService {
     const needsSchedule=!!file||hasOvertime||split.includes("shift_type")||standardRules.length===0||formulas.length>0||columns.includes("scheduledShiftCount")||standardRules.some(rule=>rule.mode==="scheduled_shifts"||/\bTOTAL_SHIFT\b/i.test(rule.expression));
     const [assignments,holidays,plans]=needsSchedule?await Promise.all([
       this.prisma.shiftAssignment.findMany({where:{employeeId:{in:people.map(p=>p.id)},date:{gte:new Date(from),lte:new Date(to)}},select:{id:true,employeeId:true,date:true,shiftId:true,note:true,updatedAt:true}}),
-      this.prisma.holiday.findMany({where:{date:{gte:new Date(from),lte:new Date(to)}}}),loadAssignmentPlans(this.prisma,from,to)
+      calendarRows(this.prisma,from,to),loadAssignmentPlans(this.prisma,from,to)
     ]):[[],[],[]];
     const factsForPlan=assignmentFacts(plans);
     const byAssignment=new Map(assignments.map(a=>[a.employeeId+":"+a.date.toISOString().slice(0,10),a]));
-    const byHoliday=new Map(holidays.map(h=>[h.date.toISOString().slice(0,10),h]));
+
     const paidByEmployee=new Map<string,Parameters<typeof overtimeLedger>[0]>();
     if(limits||details.carry)for(const row of [...priorOvertime,...results]){
       const date=row.workDate.toISOString().slice(0,10);
@@ -648,6 +649,10 @@ export class AttendanceTemplateService {
       const states=templateEmploymentDays(dates,{...attendanceTerms(employee),department:employee.department,position:employee.position,jobTitle:employee.jobTitle},history.get(employee.id)??[]);
       const employeePay=salaryRows.filter(row=>row.employeeId===employee.id);
       const salaryAt=templateSalaryFacts(split.some(mode=>mode==="position_salary"||mode==="allowance")?employeePay:[],value=>String(this.pii.decryptAmount(value,{table:"SalaryProfileLine",column:"amount"})));
+      const byHoliday=new Map(dates.map(date=>{
+        const state=states.get(date)!;
+        return [date,dayMap(holidays,{departmentId:state.department.id,positionId:state.position?.id,jobTitleId:state.jobTitle?.id}).get(date)];
+      }));
       const planValues=new Map<string,ReturnType<typeof factsForPlan>>();
       const scheduledByDate=new Map(dates.map(date=>{
         if(!needsSchedule||!policy||date<localDate(employee.startDate.getTime(),timezone)||(employee.endDate&&date>localDate(employee.endDate.getTime(),timezone)))return [date,[] as string[]] as const;

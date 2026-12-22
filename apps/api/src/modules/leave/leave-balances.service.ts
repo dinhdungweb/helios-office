@@ -1,3 +1,4 @@
+import {compensationBalance} from "./compensation-balance";
 import { LeavePolicySettingsService } from "./leave-policy-settings.service";
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from "@nestjs/common";
 import { Prisma, type LeaveBalance } from "@prisma/client";
@@ -102,6 +103,8 @@ export class LeaveBalancesService {
 
   async available(tx: Client, employeeId: string, leaveTypeId: string, year: number, requestDate?: string) {
     const balance = await tx.leaveBalance.findUnique({ where: { employeeId_leaveTypeId_year: { employeeId, leaveTypeId, year } } });
+    const fund=await compensationBalance(tx,[employeeId],year,leaveTypeId,requestDate);
+    if(fund)return fund.forEmployee(employeeId,Number(balance?.pending??0),!!requestDate).available;
     const type = await tx.leaveType.findUnique({ where: { id: leaveTypeId } });
     const advance = type?.code === ANNUAL_LEAVE_CODE ? await this.policySettings?.advance(employeeId, year, requestDate, tx) ?? 0 : 0;
     return Math.round((availableOf(totalsOf(balance)) + advance) * 100) / 100;
@@ -251,6 +254,7 @@ export class LeaveBalancesService {
       this.prisma.leaveType.findMany({ where: { deductsBalance: true, status: "active" }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
       this.prisma.leaveBalance.findMany({ where: { employeeId: { in: employeeIds }, year } })
     ]);
+    const fund=await compensationBalance(this.prisma,employeeIds,year);
     const result = new Map<string, Array<Record<string, unknown>>>();
     for (const employeeId of employeeIds) {
       const advance = await this.policySettings?.advance(employeeId, year) ?? 0;
@@ -259,11 +263,12 @@ export class LeaveBalancesService {
         types.map((type) => {
           const balance = balances.find((item) => item.employeeId === employeeId && item.leaveTypeId === type.id);
           const totals = totalsOf(balance);
+          const summary=fund?.typeId===type.id?fund.forEmployee(employeeId,totals.pending):null;
           return {
             leaveType: { id: type.id, code: type.code, name: type.name },
             ...totals,
-            available: Math.round((availableOf(totals) + (type.code === ANNUAL_LEAVE_CODE ? advance : 0)) * 100) / 100,
-            advanceAvailable: type.code === ANNUAL_LEAVE_CODE ? advance : 0,
+            available: summary?.available ?? Math.round((availableOf(totals) + (type.code === ANNUAL_LEAVE_CODE ? advance : 0)) * 100) / 100,
+            advanceAvailable: summary?.advanceAvailable ?? (type.code === ANNUAL_LEAVE_CODE ? advance : 0),
             carryOverExpiresAt: balance?.carryOverExpiresAt?.toISOString().slice(0, 10) ?? null
           };
         })

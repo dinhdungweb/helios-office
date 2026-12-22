@@ -202,6 +202,8 @@ export class OvertimePolicyController {
     const settings = await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${requestRulesKey}, 0))`;
       const before = await settingsOf(tx);
+      const stored=(await tx.adminSetting.findUnique({where:{key:overtimePolicyKey}}))?.payload as Prisma.JsonObject|null;
+      const keepPlan=stored?.plan?{plan:stored.plan}:{};
       if (policy) {
         const type = await tx.leaveType.findUnique({ where: { id: policy.leaveTypeId } });
         if (!type?.deductsBalance || type.status !== "active") throw new BadRequestException("Chọn loại nghỉ đang dùng và có theo dõi quỹ phép.");
@@ -220,7 +222,7 @@ export class OvertimePolicyController {
           return [type, { enabled, minDays: minDays ?? null, maxDays: maxDays ?? null, descriptionRequired, blockLongLeave }];
         }))
       };
-      for (const [part, payload] of Object.entries({ policy: policy ?? Prisma.JsonNull, limits, rules, general }) as [keyof typeof saved, Prisma.InputJsonValue | undefined][]) {
+      for (const [part, payload] of Object.entries({ policy: policy ? {...policy,...keepPlan} : stored?.plan?{...stored,enabled:false}:Prisma.JsonNull, limits, rules, general }) as [keyof typeof saved, Prisma.InputJsonValue | undefined][]) {
         if (payload === undefined) continue;
         const { key, title, summary } = saved[part];
         await tx.adminSetting.upsert({

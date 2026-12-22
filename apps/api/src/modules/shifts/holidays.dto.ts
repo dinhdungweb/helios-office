@@ -1,11 +1,31 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from "@nestjs/swagger";
 import { HolidayType } from "@prisma/client";
 import { Type } from "class-transformer";
-import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateIf } from "class-validator";
+import { IsArray, ArrayUnique, ArrayMaxSize, IsBoolean, IsEnum, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateIf } from "class-validator";
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 export class CreateHolidayDto {
+  @IsOptional() @IsBoolean() annual?: boolean;
+  @IsOptional() @IsInt() @Min(0) @Max(1439) startMinute?: number|null;
+  @IsOptional() @IsInt() @Min(1) @Max(1440) endMinute?: number|null;
+
+  @ValidateIf((_, value) => value !== undefined)
+  @IsArray() @ArrayUnique() @ArrayMaxSize(200) @IsString({ each: true })
+  departmentIds?: string[];
+
+  @ValidateIf((_, value) => value !== undefined)
+  @IsArray() @ArrayUnique() @ArrayMaxSize(200) @IsString({ each: true })
+  positionIds?: string[];
+
+  @ValidateIf((_, value) => value !== undefined)
+  @IsArray() @ArrayUnique() @ArrayMaxSize(200) @IsString({ each: true })
+  jobTitleIds?: string[];
+
+  @IsOptional() @IsBoolean()
+  exceptional?: boolean;
+
+
   @ApiProperty({ example: "2026-02-17", description: "Calendar date, YYYY-MM-DD" })
   @Matches(DATE_PATTERN, { message: "Ngày phải có dạng YYYY-MM-DD." })
   date!: string;

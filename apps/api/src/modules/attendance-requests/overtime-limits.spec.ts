@@ -13,7 +13,7 @@ function setup(limits: OvertimeAllowance | OvertimeLimits) {
     employee: { findUnique: jest.fn().mockResolvedValue({ departmentId: "team", startDate: new Date("2020-01-01"), endDate: null, department: { defaultShiftId: "hc" } }) },
     department: { findMany: jest.fn().mockResolvedValue([{ id: "team", parentId: "sales" }, { id: "sales", parentId: "root" }, { id: "root", parentId: null }]) },
     shiftAssignment: { findUnique: jest.fn().mockResolvedValue(null) },
-    holiday: { findFirst: jest.fn().mockResolvedValue(null) },
+    holiday: { findMany: jest.fn().mockResolvedValue([]) },
     attendancePolicy: { findUnique: jest.fn().mockResolvedValue({ timezone: "Asia/Ho_Chi_Minh", workWeekdays: [1, 2, 3, 4, 5] }) },
     shiftAssignmentPlan: { findMany: jest.fn().mockResolvedValue([]) },
     shift: { findFirst: jest.fn().mockResolvedValue({ id: "hc" }) },
