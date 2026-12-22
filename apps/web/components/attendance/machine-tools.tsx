@@ -400,11 +400,11 @@ export function MachineExport({ params, selection, automatic = false, className 
   const [busy, pending] = useState(false);
   const [error, warn] = useState("");
   const list = usePopover();
-  const options = columns.filter((c) => !fields.includes(c.key) && fold(c.label).includes(fold(q)));
+  const options = columns.filter((c) => fold(c.label).includes(fold(q)));
   const add = (key: string) => {
-    choose((prev) => [...prev, key]);
+    choose((prev) => prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]);
     search("");
-    list.set(false);
+    list.set(true);
   };
   const pickFields = async () => {
     set(false);
@@ -514,7 +514,7 @@ export function MachineExport({ params, selection, automatic = false, className 
               {list.open && (
                 <div className={css.choices}>
                   {options.map((c) => (
-                    <button type="button" key={c.key} onClick={() => add(c.key)}>
+                    <button type="button" key={c.key} aria-pressed={fields.includes(c.key)} onClick={() => add(c.key)}>
                       {c.label}
                       <small>{c.type}</small>
                     </button>

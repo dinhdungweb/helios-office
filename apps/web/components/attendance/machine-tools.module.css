@@ -402,3 +402,6 @@
   display: inline-grid; place-items: center; width: 32px; height: 32px;
   border-radius: 50%; background: var(--color-surface-strong); color: var(--color-accent-primary);
 }
+
+.combo .choices button[aria-pressed="true"] { background: var(--color-surface-strong); color: var(--color-accent-primary); }
+.combo .choices button:focus-visible { outline: 2px solid var(--color-accent-primary); outline-offset: -2px; }

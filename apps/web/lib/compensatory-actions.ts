@@ -7,6 +7,7 @@ export async function changeCompensation(input: {
   date: string;
   employeeIds: string[];
   hours?: number;
+  reasonCode?: string;
   note?: string;
   operationId: string;
 }) {

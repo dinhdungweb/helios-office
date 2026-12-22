@@ -1128,3 +1128,22 @@ it("AT-38 Trial 1097 uses noon even with an unlabelled 11:40 punch, without atte
   const later = vn(date, "12:10");
   expect(run({ ...input, punches: [arrival, later] })[0].shiftParts?.[0].checkOut).toBe(later.toISOString());
 });
+
+it("AT-38 does not synthesize a position checkout over two pairs with an explained last exit", () => {
+  const date = "2026-12-21";
+  const punches = ["08:10", "09:30", "10:00"].map(time => vn(date, time));
+  const exit = vn(date, "11:40");
+  const [day] = run({
+    from: date, to: date, positionId: "qa", now: +vn(date, "20:00"),
+    planned: new Map([[date, {
+      shiftIds: ["am"], title: "QA", planId: "qa", kind: "shifts" as const, autoAttendance: false,
+    }]]),
+    shifts: new Map([["am", shift("am", 480, 720, { workUnits: 0.5, autoCheckoutPositionIds: ["qa"] })]]),
+    punches,
+    punchDirections: new Map([[+punches[0], "in"], [+punches[1], "out"], [+punches[2], "in"]]),
+    explanations: new Map([[date, [exit]]]),
+  });
+  expect(day.punchCount).toBe(4);
+  expect(day.result?.checkOut).toEqual(exit);
+  expect(day.result?.flags).not.toContain("auto_checkout");
+});

@@ -53,3 +53,7 @@ export class SaveLeaveManualDto {
   @Type(() => LeaveManualRowDto)
   rows!: LeaveManualRowDto[];
 }
+
+export class LeaveHistoryQueryDto {
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(1000000) page?: number;
+}

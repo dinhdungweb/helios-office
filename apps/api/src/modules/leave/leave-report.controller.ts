@@ -24,7 +24,7 @@ import { PrismaService } from "../../common/prisma/prisma.service";
 import { ObjectStorageService } from "../../common/files/object-storage.service";
 import { leaveImportDetail } from "./leave-import-detail";
 import { LeaveReportService } from "./leave-report.service";
-import { LeaveReportQueryDto, SaveLeaveManualDto } from "./leave-report.dto";
+import { LeaveHistoryQueryDto, LeaveReportQueryDto, SaveLeaveManualDto } from "./leave-report.dto";
 @ApiTags("leave")
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, PermissionGuard)
@@ -55,6 +55,16 @@ export class LeaveReportController {
   @Get(":employeeId/detail")
   detail(@CurrentUser() user: AuthenticatedUser, @Param("employeeId") id: string) {
     return this.reports.detail(user, id);
+  }
+
+  @Get(":employeeId/edit-history")
+  @RequirePermissions(LEAVE_MANAGE_PERMISSION)
+  editHistory(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("employeeId") id: string,
+    @Query() query: LeaveHistoryQueryDto,
+  ) {
+    return this.reports.editHistory(user, id, query.page ?? 1);
   }
 
   @Get(":employeeId/entries") entries(

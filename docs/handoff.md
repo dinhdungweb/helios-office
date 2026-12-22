@@ -1,3 +1,9 @@
+## 23/12/2026 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39 và LV-41
+
+Nhánh codex/AT-38-trial-edges từ 5a8a78d. Phát hành API và web cùng nhau để đọc lịch sử sửa phép và lưu lý do nghỉ bù. Không có migration. Còn các trường hợp cần dữ liệu Trial ở cuối từng mục trong báo cáo. Chưa làm AT-33.
+
+Xem [báo cáo đối chiếu và phạm vi kiểm thử](test-reports/2026-12-23-at38-trial-edges.md).
+
 ## 22/12/2026 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39 và LV-41
 
 Nhánh codex/AT-32-seven-trial trên nền e2bd466. Không thêm migration. Web và API nên phát hành cùng nhau cho chốt nhiều ngày và ghi chú nghỉ bù. Chưa triển khai. Giữ bảy mục ở partial. Cần mẫu Trial trên 500 máy, ca hỗn hợp và đổi hợp đồng, ứng và nghỉ dài ngày khi nhiều chính sách cùng khớp, ngày đủ suất ăn sau khóa, tự chốt có hướng và nhiều cặp kèm giải trình, điều kiện hiển thị riêng đơn 551, ưu tiên lịch nghỉ giao nhau và thời điểm chốt nền. Đã xong bước chọn tệp nghỉ bù qua Chrome. AT-33 để sau.

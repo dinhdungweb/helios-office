@@ -3,7 +3,8 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ModalDialog } from "@/components/ui/primitives";
 import { FormMonthPicker } from "@/components/ui/form-month-picker";
-import { PencilSimple, Reload } from "@/lib/icons";
+import { LeaveEditHistory } from "./leave-edit-history";
+import { Clock, PencilSimple, Reload } from "@/lib/icons";
 import { recalculateLeaveAction } from "@/lib/leave-report-actions";
 import type { LeaveReportRow } from "@/lib/leave-report-format";
 import { LeaveEditDialog } from "./leave-report-board";
@@ -193,6 +194,7 @@ export function PersonalLeave({
   const current = annual[0],
     first = months[0];
   const [tab, setTab] = useState(0),
+    [activity, setActivity] = useState(false),
     [edit, setEdit] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -294,7 +296,13 @@ export function PersonalLeave({
               <PencilSimple size={16} />
               Sửa phép
             </button>
+            {canAdjust && (
+              <button type="button" title="Lịch sử hoạt động" onClick={() => setActivity(true)}>
+                <Clock size={16} /> Lịch sử
+              </button>
+            )}
       </header>
+      {canAdjust && activity && <LeaveEditHistory key={e.id} employee={e} close={() => setActivity(false)} />}
       <nav aria-label="Chi tiết nghỉ phép" className={css.tabs}>
         {["Thông tin chung", "Lịch sử sử dụng"].map((s, i) => (
           <button key={s} aria-pressed={tab === i} onClick={() => setTab(i)}>

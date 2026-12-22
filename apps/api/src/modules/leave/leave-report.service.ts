@@ -1,3 +1,4 @@
+import { leaveEditHistory } from "./leave-edit-history";
 import { personalLeaveHistory, personalLeavePeriods, personalLeaveYear, type LeaveEvent } from "./personal-leave-periods";
 import { policyAdvance, policyFor, policyMonth } from "./leave-policy-engine";
 import { manualCorrections } from "./leave-manual-reset";
@@ -431,6 +432,11 @@ export class LeaveReportService {
     );
     await this.scopes.assertEmployeeInScope(scope, employeeId);
   }
+  async editHistory(user: AuthenticatedUser, employeeId: string, page: number) {
+    await this.allowed(user, employeeId, true);
+    return leaveEditHistory(this.prisma, employeeId, page);
+  }
+
   async entries(user: AuthenticatedUser, employeeId: string, year: number) {
     await this.allowed(user, employeeId);
     const rows = await this.prisma.leaveManualEntry.findMany({

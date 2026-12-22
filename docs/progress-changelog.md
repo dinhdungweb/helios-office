@@ -1,3 +1,9 @@
+## 23/12/2026 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39 và LV-41
+
+Đã đối chiếu bảy mục trong cùng hồ sơ Chrome. Bổ sung bật tắt trường xuất Excel cho hai màn hình, lịch sử sửa phép có phân quyền, lịch sử nghỉ bù và bảy lý do. Thử lại bằng dữ liệu QA riêng. Bổ sung kiểm thử mốc hợp đồng, công ăn ca đêm, chốt theo vị trí và hai trạng thái đơn làm thêm.
+
+Xem [báo cáo đối chiếu và phạm vi kiểm thử](test-reports/2026-12-23-at38-trial-edges.md).
+
 ## 22/12/2026 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39 và LV-41
 
 Đã mở cả bảy mục trên 1Office Trial và Helios QA trong cùng hồ sơ Chrome. Máy chấm và lịch tự động hiện đủ trường ánh xạ. Chi tiết phép đánh dấu tháng hiện tại. Tab mới yêu cầu chọn hạn ứng. Đã thử lưu, nhân bản và cảnh báo giữa các tab. Bổ sung lưu chốt tay nhiều ngày. Báo cáo đơn làm thêm theo năm kết thúc, thực tế giữ đủ kỳ. Đọc lại hai tệp Excel. Đã nhập tệp nghỉ bù có ghi chú qua Chrome và kiểm tra giao dịch trong DB tạm.

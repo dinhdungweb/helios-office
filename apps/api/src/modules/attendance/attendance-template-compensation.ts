@@ -12,9 +12,16 @@ type Movement = {
   note?: string;
   imported?: boolean;
 };
+export type CompensationHistoryEntry = Movement & {
+  reasonCode?: string;
+  actorId: string | null;
+  createdAt: Date;
+};
 type Entry = {
+  actorId?: string | null;
   amount: unknown;
   kind?: string;
+  category?: string | null;
   reason?: string | null;
   compensatoryExpiry?: string | null;
   compensatoryMinutes?: unknown;
@@ -39,8 +46,21 @@ export function compensationMovements(
   minutesPerDay: number,
   zone: string,
   carryOverExpiresAt?: Date | null,
+  history?: CompensationHistoryEntry[],
 ) {
   const movements: Movement[] = [];
+  // Capture the original dated movements, not synthetic carry and expiry
+  // rows generated for reporting. Never add author metadata to calculations.
+  const record = (source: Entry, movement: Movement) => {
+    movements.push(movement);
+    if (history && movement.field !== "carriedOver" && movement.field !== "expired") {
+      const requestType = source.requestId ? sources.get(source.requestId)?.type : undefined;
+      const reasonCode = movement.manual
+        ? source.category?.replace(/^compensation:/, "") || "manual"
+        : requestType && movement.field === "used" ? "compensatory" : requestType;
+      history.push({ ...movement, reasonCode, createdAt: source.createdAt, actorId: source.actorId ?? null });
+    }
+  };
   const grouped = new Map<string, Entry[]>();
   for (const entry of entries) {
     if (entry.field === "pending") continue;
@@ -59,7 +79,7 @@ export function compensationMovements(
         ? addDays(carryOverExpiresAt.toISOString().slice(0, 10), 1)
         : localDate(entry.createdAt.getTime(), zone));
     const imported = entry.kind === "compensation_import" || entry.kind === "compensation_opening";
-    movements.push({
+    record(entry, {
       date: entry.field === "carriedOver" ? year + "-01-01" : date,
       field: entry.kind === "compensation_opening" ? "opening" : entry.field,
       ...(entry.compensatoryExpiry ? { expiry: entry.compensatoryExpiry } : {}),
@@ -99,7 +119,7 @@ export function compensationMovements(
     if (dated?.length) {
       for (const row of dated) {
         const policy = first.field === "adjusted" ? payload.compensatory : undefined;
-        movements.push({
+        record(first, {
           date: row.date,
           field: first.field,
           minutes: row.minutes * (policy?.ratio ?? 1),
@@ -107,7 +127,7 @@ export function compensationMovements(
         });
       }
     } else {
-      movements.push({
+      record(first, {
         date: first.effectiveDate?.toISOString().slice(0, 10) ?? localDate(first.createdAt.getTime(), zone),
         field: first.field,
         minutes: units * (payload.compensatory?.minutesPerDay ?? minutesPerDay),
@@ -157,12 +177,13 @@ export async function loadCompensation(
   from: string,
   to: string,
   zone: string,
+  history?: CompensationHistoryEntry[],
 ) {
   const balances = await prisma.leaveBalance.findMany({
     where: {
       employeeId: { in: ids },
       leaveTypeId: policy.leaveTypeId,
-      year: { gte: policy.plan ? 2000 : Number(from.slice(0, 4)), lte: Number(to.slice(0, 4)) },
+      year: { gte: policy.plan || history ? 2000 : Number(from.slice(0, 4)), lte: Number(to.slice(0, 4)) },
     },
     select: {
       employeeId: true,
@@ -170,6 +191,8 @@ export async function loadCompensation(
       carryOverExpiresAt: true,
       transactions: {
         select: {
+          actorId: !!history,
+          category: !!history,
           field: true,
           amount: true,
           kind: true,
@@ -220,6 +243,7 @@ export async function loadCompensation(
         policy.minutesPerDay,
         zone,
         balance.carryOverExpiresAt,
+        history,
       ),
     );
     result.set(balance.employeeId, list);

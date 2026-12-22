@@ -36,3 +36,10 @@ export async function recalculateLeaveAction(id: string, year: number, month?: n
   }
   return result;
 }
+
+export async function getLeaveEditHistoryAction(id: string, page: number) {
+  return leaveReportRequest<{
+    items: import("./leave-report-format").LeaveEdit[];
+    hasMore: boolean;
+  }>(`/${encodeURIComponent(id)}/edit-history?page=${page}`);
+}

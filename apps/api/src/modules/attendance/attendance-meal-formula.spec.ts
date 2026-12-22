@@ -60,3 +60,10 @@ it("AT-37 clears the worked marker when a multi-shift day is corrected to zero",
     issue: expect.stringContaining("nhiều ca"), shift: null, overtime: 1,
   });
 });
+
+it("AT-37 keeps the 1|0 attendance marker distinct from zero meal units on Trial 552", () => {
+  const overnight = { ...day, shiftId: "CA_C", overtimeMinutes: 0 };
+  expect(mealAttendanceCount(overnight)).toMatchObject({ planned: 1, shift: 1, overtime: 0 });
+  expect(mealForAttendanceDay(overnight, compileMealFormula("0", "shift"), compileMealFormula("0", "overtime")))
+    .toEqual({ shift: 0, overtime: 0, total: 0, issue: null });
+});

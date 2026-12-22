@@ -4,6 +4,7 @@ import {
   canCloseCompensation,
   checkPlan,
   dueMonth,
+  expiration,
   matchedRule,
   personSelect,
   rulesFor,
@@ -55,7 +56,7 @@ import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { PermissionGuard } from "../auth/permission.guard";
 import { RequireAnyPermission, RequirePermissions } from "../auth/permissions.decorator";
 import { readOvertimePolicy } from "../attendance-requests/overtime-compensation.service";
-import { compensationPeriod, loadCompensation } from "../attendance/attendance-template-compensation";
+import { compensationPeriod, loadCompensation, type CompensationHistoryEntry } from "../attendance/attendance-template-compensation";
 import { localDate } from "../attendance/engine/zoned-time";
 import { parseCalendarDate } from "../shifts/assignment-date";
 import { BALANCE_VIEW_PERMISSIONS, LEAVE_MANAGE_PERMISSION, LeaveBalancesService } from "./leave-balances.service";
@@ -85,6 +86,9 @@ class ImportRows {
   rows!: ImportLine[];
 }
 class ChangeCompensation {
+  @IsOptional()
+  @IsIn(["manual", "attendance", "compensatory", "absence", "overtime", "shift_extension", "other"])
+  reasonCode?: string;
   @IsIn(["add", "use", "close", "reopen"]) action!: "add" | "use" | "close" | "reopen";
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(200) @ArrayUnique() @IsString({ each: true }) employeeIds!: string[];
   @Matches(/^20\d\d-\d\d-\d\d$/) date!: string;
@@ -357,8 +361,9 @@ export class CompensationReports {
     if (employeeId && !staff.length) throw new NotFoundException("Không tìm thấy nhân sự trong phạm vi được xem.");
     const rules = new Map(staff.map((p) => [p.id, matchedRule(config.plan?.rules, p)]));
     const ids = staff.map((p) => p.id);
+    const entries: CompensationHistoryEntry[] = [];
     const [movements, closed] = await Promise.all([
-      loadCompensation(this.db, ids, config, year + "-01-01", year + "-12-31", zone),
+      loadCompensation(this.db, ids, config, year + "-01-01", year + "-12-31", zone, employeeId ? entries : undefined),
       this.db.compensationMonthClose.findMany({
         where: {
           employeeId: { in: ids },
@@ -386,11 +391,20 @@ export class CompensationReports {
     const endMonth =
       year === Number(today.slice(0, 4)) ? Number(today.slice(5, 7)) : year < Number(today.slice(0, 4)) ? 12 : 0;
     const months = employeeId ? Array.from({ length: endMonth }, (_, i) => numbers(employeeId, endMonth - i)) : [];
-    const history = employeeId
-      ? [...(movements.get(employeeId) ?? [])]
-          .filter((r) => r.date <= today)
-          .sort((a, b) => b.date.localeCompare(a.date))
-      : [];
+    const dated = entries.filter(r => r.date <= today && r.date <= to);
+    const actorIds = [...new Set(dated.flatMap(r => r.actorId ? [r.actorId] : []))];
+    const actors = actorIds.length ? await this.db.employee.findMany({
+      where: { AND: [this.scopes.employeeWhere(scope), { id: { in: actorIds } }] },
+      select: { id: true, fullName: true },
+    }) : [];
+    const names = new Map(actors.map(a => [a.id, a.fullName]));
+    const history = dated
+      .sort((a,b) => b.date.localeCompare(a.date) || b.createdAt.getTime() - a.createdAt.getTime())
+      .map(({actorId, expiry, ...row}) => ({
+        ...row,
+        actor: actorId ? names.get(actorId) ?? null : null,
+        expires: row.field !== "used" && row.minutes > 0 && expiry ? expiration(row.date, expiry) : null,
+      }));
     return { ...base, items, months, history };
   }
 
@@ -603,6 +617,8 @@ export class CompensationReports {
             where: { balance: { employeeId, year, leaveTypeId }, sourceKey },
             data: {
               effectiveDate: at,
+              // An operator-selected label never creates a request or changes the ledger origin.
+              category: input.reasonCode ? "compensation:" + input.reasonCode : null,
               compensatoryMinutes: minutes,
               compensatoryExpiry: (await rulesFor(tx, [employeeId], config.plan)).get(employeeId)?.expiry,
             },
@@ -629,7 +645,7 @@ export class CompensationReports {
               date,
               action,
               operationId: input.operationId,
-              ...(adjustment ? { hours: hours!, note: input.note ?? "" } : {}),
+              ...(adjustment ? { hours: hours!, note: input.note ?? "", reasonCode: input.reasonCode ?? "manual" } : {}),
             },
           },
         });

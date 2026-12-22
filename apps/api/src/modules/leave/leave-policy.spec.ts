@@ -930,3 +930,27 @@ it("AT-35 separates disjoint ranges and retains the inclusive calendar dates of 
   ranges.length = 0;
   expect(await jan()).toBe(0);
 });
+
+it("AT-35 defers an immediate contract-start grant when a minimum term is configured", () => {
+  const { config } = setup({
+    contractTypes: ["ct"],
+    startSource: "first_contract",
+    grantOnContractStart: true,
+    minimumContractMonths: 2,
+    grantDay: "7",
+    accrueFrom: "probation",
+  });
+  const staff = person({
+    start: "2026-01-10",
+    contracts: [{ ...person().contracts[0], start: "2026-01-10" }],
+  });
+  for (const date of ["2026-01-10", "2026-02-28", "2026-03-09"]) {
+    expect(monthlyPolicyGrant(config, staff, date.slice(0, 7), date).annual).toBe(0);
+  }
+  expect(monthlyPolicyGrant(config, staff, "2026-03", "2026-03-10")).toMatchObject({
+    date: "2026-03-10", annual: 3,
+  });
+  expect(monthlyPolicyGrant(config, staff, "2026-04", "2026-04-07")).toMatchObject({
+    date: "2026-04-07", annual: 1,
+  });
+});

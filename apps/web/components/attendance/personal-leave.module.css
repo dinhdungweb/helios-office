@@ -248,3 +248,8 @@
     padding: 10px;
   }
 }
+
+@media (max-width: 650px) {
+  .toolbar { flex-wrap: wrap; gap: 12px; padding-block: 12px; }
+  .toolbar > span { flex-basis: 100%; }
+}

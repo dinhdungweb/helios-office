@@ -1,0 +1,40 @@
+.drawer:global(.account-dialog), .detail:global(.account-dialog) {
+  padding: 0;
+  border: 0;
+  color: var(--color-text-primary);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  background: var(--color-surface-muted);
+}
+.drawer:global(.account-dialog) {
+  inset: 0 0 0 auto;
+  margin: 0;
+  border-radius: 0;
+  width: min(450px, 100vw);
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+}
+.detail:global(.account-dialog) { width: min(808px, calc(100vw - 24px)); max-height: 90dvh; }
+.body { padding: 0 16px 16px; }
+.item {
+  display: grid;
+  grid-template-columns: 20px 1fr auto;
+  gap: 8px;
+  padding: 16px 0;
+  line-height: 1.5;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+.item > svg { color: var(--color-accent-primary); margin-top: 3px; }
+.item time { display: flex; gap: 4px; align-items: center; color: var(--color-text-secondary); font-size: 12px; margin: 4px 0; }
+.body nav { display: flex; justify-content: center; align-items: center; gap: 12px; padding: 12px; }
+.body button { align-self: start; background: transparent; color: var(--color-text-secondary); cursor: pointer; border: 0; min-height: 32px; min-width: 32px; }
+.body button:disabled { opacity: .4; cursor: default; }
+.body button:enabled:hover { color: var(--color-accent-primary); background: var(--color-surface-raised); }
+.body button:focus-visible { outline: 2px solid var(--color-accent-primary); }
+.body dl { display: grid; grid-template-columns: minmax(86px,25%) 1fr; gap: 12px; }
+.body dt, .body th { color: var(--color-text-secondary); font-weight: 400; }
+.body dd { margin: 0; }
+.body table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.body th:first-child { width: 50%; }
+.body td, .body th { border: 1px solid var(--color-border-subtle); text-align: left; padding: 8px; white-space: pre-wrap; }

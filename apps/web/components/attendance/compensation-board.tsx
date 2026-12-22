@@ -42,8 +42,28 @@ export type CompensationReport = {
   configured: boolean;
   items: Item[];
   months: Period[];
-  history: { date: string; field: string; minutes: number; manual?: boolean; imported?: boolean; note?: string }[];
+  history: {
+    date: string;
+    field: string;
+    minutes: number;
+    manual?: boolean;
+    imported?: boolean;
+    reasonCode?: string;
+    note?: string;
+    createdAt?: string;
+    actor?: string | null;
+    expires?: string | null;
+  }[];
 };
+const adjustmentReasons = [
+  { value: "manual", label: "Thủ công" },
+  { value: "attendance", label: "Chấm công" },
+  { value: "compensatory", label: "Đơn nghỉ bù" },
+  { value: "absence", label: "Đơn vắng mặt" },
+  { value: "overtime", label: "Đơn làm thêm" },
+  { value: "shift_extension", label: "Đơn tăng ca" },
+  { value: "other", label: "Khác" },
+];
 const names = {
   total: "Tổng tồn",
   opening: "Tồn đầu tháng",
@@ -104,8 +124,13 @@ function PeriodTable({ rows, months = false }: { rows: { year: number; row: Peri
     </div>
   );
 }
+const createdTime = new Intl.DateTimeFormat("vi-VN", {
+  timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
+});
+
 function Detail({ data, previous }: { data: CompensationReport; previous?: CompensationReport }) {
   const [history, setHistory] = useState(false);
+  const { pager, visible } = useDaysOffPage(data.history);
   const e = data.items[0].employee;
   const info = [
     ["Nhân sự", e.fullName],
@@ -153,30 +178,41 @@ function Detail({ data, previous }: { data: CompensationReport; previous?: Compe
         </>
       ) : (
         <div className={s.scroll}>
+          {pager}
           <table className={s.grid}>
             <thead>
               <tr>
-                <th>Ngày tính</th>
-                <th>Số giờ</th>
+                <th>Số giờ còn</th>
                 <th>Lý do</th>
                 <th>Ghi chú</th>
+                <th>Ngày</th>
+                <th>Ngày hết hạn</th>
+                <th>Ngày tạo</th>
+                <th>Người tạo</th>
               </tr>
             </thead>
             <tbody>
-              {data.history.map((r, i) => (
-                <tr key={i}>
-                  <td>{displayDate(r.date)}</td>
-                  <td>
-                    {Math.round((((["used", "expired"].includes(r.field) ? -1 : 1) * r.minutes) / 60) * 100) / 100}
-                  </td>
-                  <td>{r.manual ? "Thủ công" : r.imported ? "Import" : (reasons[r.field] ?? r.field)}</td>
-                  <td>{r.note || "--"}</td>
-                </tr>
-              ))}
+              {visible.map((r, i) => {
+                const hours = Math.round((["used", "expired"].includes(r.field) ? -1 : 1) * r.minutes * 100 / 60) / 100;
+                return (
+                  <tr key={i}>
+                    <td>{hours > 0 ? "+" : ""}{hours}</td>
+                    <td>
+                      {adjustmentReasons.find(o => o.value === r.reasonCode)?.label ??
+                        (r.manual ? "Thủ công" : r.imported ? "Import" : (reasons[r.field] ?? r.field))}
+                    </td>
+                    <td>{r.note || "--"}</td>
+                    <td>{displayDate(r.date)}</td>
+                    <td>{r.expires ? displayDate(r.expires) : "--"}</td>
+                    <td>{r.createdAt ? createdTime.format(new Date(r.createdAt)) : "--"}</td>
+                    <td>{r.actor || "--"}</td>
+                  </tr>
+                );
+              })}
               {!data.history.length && (
                 <tr>
-                  <td colSpan={4} className={s.empty}>
-                    Chưa có lịch sử nghỉ bù trong năm {data.year}.
+                  <td colSpan={7} className={s.empty}>
+                    Chưa có lịch sử nghỉ bù đến hết năm {data.year}.
                   </td>
                 </tr>
               )}
@@ -200,7 +236,8 @@ function ChangeDialog({
   const { year, month, today } = data;
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  const [kind, setKind] = useState<"add" | "use">("add");
+  const [kind, setKind] = useState<"add" | "use" | "">("");
+  const [reasonCode, setReasonCode] = useState("manual");
   const [date, setDate] = useState(today.startsWith(year + "-") ? today : year + "-12-31");
   const [operationId] = useState(() => crypto.randomUUID());
   const router = useRouter();
@@ -223,14 +260,17 @@ function ChangeDialog({
           if (busy) return;
           const form = new FormData(e.currentTarget);
           if (quick && !employee) return setError("Chọn nhân sự.");
+          const action = operation.kind === "adjust" ? (quick ? "add" : kind) : operation.kind;
+          if (!action) return setError("Chọn kiểu tăng hoặc sử dụng.");
+          if (adjustment && !reasonCode) return setError("Chọn lý do.");
           setBusy(true);
           try {
             const result = await changeCompensation({
               operationId,
               employeeIds: quick ? [employee] : operation.ids,
-              action: operation.kind === "adjust" ? kind : operation.kind,
+              action,
               date: adjustment ? date : year + "-" + String(month).padStart(2, "0") + "-01",
-              ...(adjustment ? { hours: Number(form.get("hours")), note: String(form.get("note") ?? "") } : {}),
+              ...(adjustment ? { reasonCode, hours: Number(form.get("hours")), note: String(form.get("note") ?? "") } : {}),
             });
             if (!result.ok) return setError(result.error);
             router.refresh();
@@ -289,16 +329,25 @@ function ChangeDialog({
                   menuLabel="Kiểu"
                   placeholder="Chọn kiểu"
                   value={kind}
-                  onValueChange={(v) => setKind(v === "use" ? "use" : "add")}
+                  onValueChange={(v) => setKind(v === "use" || v === "add" ? v : "")}
                   options={[
                     { label: "Tăng", value: "add" },
                     { label: "Sử dụng", value: "use" },
                   ]}
                 />
               </div>
-              <label>
-                Lý do *<input readOnly value="Thủ công" />
-              </label>
+              <div className={s.field}>
+                <span>Lý do *</span>
+                <FormSelect
+                  floating
+                  ariaLabel="Lý do"
+                  menuLabel="Lý do"
+                  placeholder="Chọn lý do"
+                  value={reasonCode}
+                  onValueChange={setReasonCode}
+                  options={adjustmentReasons}
+                />
+              </div>
               <label>
                 Số giờ *<input type="number" name="hours" min="0.01" max="9999" step="0.01" required />
               </label>

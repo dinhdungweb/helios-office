@@ -186,6 +186,12 @@ async function verifyPolicies() {
   await report.saveSettings(actor, { ...config, rules: [{ ...rule, expiry: "never" }] });
   const frozen = await report.list(actor, { year: 2026, month: 12, employeeId: id });
   assert.equal(frozen.items[0].expired, 1);
+  const creditRow = frozen.history.find(r => r.date === "2026-11-10" && r.minutes === 60);
+  assert.equal(creditRow.expires, "2026-11-30");
+  assert.ok(creditRow.createdAt instanceof Date);
+  assert.ok(!("actorId" in creditRow));
+  assert.ok(!frozen.history.some(r => r.field === "expired" || r.field === "carriedOver"));
+  assert.equal(frozen.history.find(r => r.field === "used").expires, null);
   assert.equal(frozen.items[0].actual, 3);
   await report.saveSettings(actor, { ...config, minimum: "department" });
   await assert.rejects(report.change(actor, input("use", "2026-12-15", 80)), /hạn mức/);
@@ -208,8 +214,76 @@ async function verifyPolicies() {
   console.log("LV-41: calendar groups, policies, ratio, limits, automatic close and manual reopen OK");
 }
 
+async function verifyCrossYearHistory() {
+  const { id } = await p.employee.findUniqueOrThrow({ where: { code: "QA22E" } });
+  const author = await p.employee.findUniqueOrThrow({ where: { code: "QA22B" } });
+  const account = await p.userAccount.findFirstOrThrow();
+  const actor = { ...user, account: { ...user.account, id: account.id, employeeId: author.id } };
+  const { settings } = await report.settings(actor);
+  await report.saveSettings(actor, {
+    ...settings, rules: [{ ...settings.rules[0], expiry: "next-3", advance: false, maxHours: 0 }],
+  });
+  await report.change(actor, { action: "reopen", employeeIds: [id], date: "2026-11-01", operationId: randomUUID() });
+  for (const [date, hours, reasonCode] of [
+    ["2025-12-31", 2], ["2026-11-30", 2.5], ["2026-12-10", -0.75], ["2026-12-13", 1.25, "other"],
+  ]) {
+    await report.change(actor, {
+      action: hours > 0 ? "add" : "use", employeeIds: [id], date, hours: Math.abs(hours),
+      operationId: randomUUID(), reasonCode, note: "QA " + date,
+    });
+  }
+  const data = await report.list(actor, { year: 2026, employeeId: id });
+  assert.deepEqual(data.history.map(r => [r.date, r.minutes, r.reasonCode, r.expires]), [
+    ["2026-12-13", 75, "other", "2027-03-31"],
+    ["2026-12-10", 45, "manual", null],
+    ["2026-11-30", 150, "manual", "2027-03-31"],
+    ["2025-12-31", 120, "manual", "2026-03-31"],
+  ]);
+  assert.ok(data.history.every(r => r.manual && r.actor === author.fullName && r.note === "QA " + r.date));
+  assert.equal(data.items[0].actual, 3);
+  assert.equal(data.months[0].opening, 2.5);
+  assert.equal(data.items[0].expired, 2);
+  console.log("LV-41: four original postings across years, expiry, reasons and scoped actor OK");
+}
+
+// AT-39. Compare both reports on the same QA database, holding all fields
+// except approval status constant for the 45-minute compensatory request.
+async function verifyOvertimeStatus() {
+  const { id, startDate } = await p.employee.findUniqueOrThrow({ where: { code: "QA22E" } });
+  const reports = service("attendance/attendance-reports.service", "AttendanceReportsService", p,
+    { ...scope, employeeWhere: () => ({ id }) }, audit, { timezone: async () => "Asia/Ho_Chi_Minh" });
+  const date = "2025-12-30";
+  const request = await p.request.create({ data: {
+    code: "QA-" + randomUUID(), requesterId: id, type: "overtime", status: "rejected",
+    title: "AT-39 QA", fromDate: new Date(date), toDate: new Date(date),
+    payload: { date, fromTime: "19:00", toTime: "19:45", minutes: 45, kind: "weekday",
+      compensationMode: "leave", attendanceCloseRequested: false },
+  } });
+  try {
+    await p.employee.update({ where: { id }, data: { startDate: new Date("2025-01-01") } });
+    for (const status of ["rejected", "approved"]) {
+      await p.request.update({ where: { id: request.id }, data: { status } });
+      for (const key of ["overtime", "overtime-actual"]) {
+        const result = await reports.report(user, key, { from: date, to: date });
+        assert.equal(result.total, status === "approved" ? 1 : 0, key + " " + status);
+        if (status === "approved") {
+          const { cells } = result.rows[0];
+          assert.equal(cells.date, date);
+          assert.equal(key === "overtime" ? cells.leaveHours : cells.hours, 0.75);
+        }
+      }
+    }
+  } finally {
+    await p.employee.update({ where: { id }, data: { startDate } });
+    await p.request.delete({ where: { id: request.id } });
+  }
+  console.log("AT-39: rejected and approved overtime in both reports OK");
+}
+
 run()
   .then(verifyPolicies)
+  .then(verifyCrossYearHistory)
+  .then(verifyOvertimeStatus)
   .catch((e) => {
     console.error(e);
     process.exitCode = 1;

@@ -104,3 +104,16 @@ export const LEAVE_IMPORT_FIELDS = [
   { value: "advance", label: "Số phép ứng trong tháng được hưởng" },
 ];
 export type LeaveColumnMapping = { field: string; column: string };
+
+export type LeaveEdit = {
+  id: string;
+  createdAt: string;
+  actor: string;
+  changes: {
+    category: string;
+    date: string;
+    field: "amount" | "note";
+    before: string | number | null;
+    after: string | number | null;
+  }[];
+};
