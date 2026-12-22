@@ -1,3 +1,7 @@
+## 22/12/2026 · CT-15 · Xem hợp đồng khi thiếu quyền lương
+
+Đã đối chiếu nhóm Trial 1431 với Helios QA. Tài khoản 13155 đã đăng xuất, trả về nhóm 1117 và khóa lại. Nhóm 1431 giữ trống. Web, API và worker cần triển khai cùng nhau, không có migration mới. API cũ không chỉ định trường vẫn giữ 11 cột. Helios chủ động ẩn cả số tiền ở bậc lương và ghi chú lương. Xem kết quả và giới hạn trong progress-changelog.md.
+
 ## 22/12/2026 · LV-41 · Nhóm ngày nghỉ và chính sách nghỉ bù
 
 Tích hợp hai commit 39e46f1 và 2636fb5. Khi triển khai cần chạy cả hai migration LV-41 theo thứ tự, tạo Prisma Client và cập nhật web, API, worker cùng nhau. Đã thử trên DB tạm. Còn kiểm chứng ưu tiên khi nhóm giao nhau, lịch chốt nền Trial và bước chọn tệp Chrome. Lối tắt lưu trên trình duyệt. Xem [phạm vi và bằng chứng](test-reports/2026-12-22-lv41-parity.md).

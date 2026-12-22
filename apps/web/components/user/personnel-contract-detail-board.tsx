@@ -124,10 +124,37 @@ function GeneralInfo({ contract }: { contract: ContractDetail }) {
   );
 }
 
-// CT-09: what the contract says (snapshot when signed), then the salary rows it and its appendices
-// created. Hidden entirely from viewers without salary permission.
+// Restricted readers receive dates and labels only, never the monetary profiles.
+function MaskedSalaryPanel({ periods }: { periods: NonNullable<ContractDetail["maskedSalaryPeriods"]> }) {
+  const names = [...new Set(periods.flatMap(period => period.names))];
+  return (
+    <DetailPanel title="Lương và phụ cấp" id="contract-salary">
+      {!periods.length ? <div className="personnel-contract-detail-empty">Không tìm thấy kết quả nào</div> : (
+        <div className="personnel-contract-detail-table-shell" tabIndex={0} aria-label="Bảng lương và phụ cấp có thể cuộn ngang">
+          <table className="personnel-contract-detail-table">
+            <thead><tr>
+              <th scope="col">Từ ngày</th>
+              {names.map(name => <th key={name} scope="col">{name}</th>)}
+              <th scope="col">Ghi chú</th>
+            </tr></thead>
+            <tbody>{periods.map((period, i) => (
+              <tr key={i}>
+                <td>{formatDay(period.effectiveFrom)}</td>
+                {names.map(name => <td key={name}>{period.names.includes(name) ? "*****" : "--"}</td>)}
+                <td>--</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
+    </DetailPanel>
+  );
+}
+
 function SalaryPanel({ contract }: { contract: ContractDetail }) {
-  if (!(contract.permissions.canViewContractSalary ?? contract.permissions.canViewSalary) || !contract.salary) return null;
+  if (!(contract.permissions.canViewContractSalary ?? contract.permissions.canViewSalary))
+    return contract.maskedSalaryPeriods ? <MaskedSalaryPanel periods={contract.maskedSalaryPeriods} /> : null;
+  if (!contract.salary) return null;
   const rows = contract.salaryProfiles.filter((row) => !row.replaced);
   const amounts = new Map(rows.flatMap((row) => row.lines.map((line) => [line.componentId, line.name] as const)));
   return (

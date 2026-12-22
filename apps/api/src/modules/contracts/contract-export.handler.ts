@@ -8,6 +8,7 @@ import { companyDay } from "../approvals/engine/company-day";
 import { addDays, displayStatus, effectiveEnd, type ContractStatus } from "./contract-rules";
 import { contractTransferAccess } from "./contract-transfer-access";
 import { legacyContractTypeNames } from "./contract-type-names";
+import { maskedExport } from "./contract-masked-pay";
 import { exportPay } from "./contract-export-pay";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { ContractsService, CONTRACT_VIEW_KEYS } from "./contracts.service";
@@ -16,21 +17,21 @@ import { attendanceListColumns } from "../../common/import-export/spreadsheet";
 import type { ExportSheet } from "../../common/import-export/import-export.types";
 import { checkedFields, exportCatalog, isPayField, extraSelect, extraValues, parseContractFields, projectFields } from "./contract-export-fields";
 
-type ContractExportParams = { salaryIds?: string[]; fields?: string[]; ids?: string[]; filter?: "active" | "expiring"; status?: "ended" };
+type ContractExportParams = { allFields?: boolean; salaryIds?: string[]; fields?: string[]; ids?: string[]; filter?: "active" | "expiring"; status?: "ended" };
 
 const statusLabels: Record<ContractStatus, string> = {
   active: "Đang hiệu lực",
   not_started: "Chưa hiệu lực",
   expired: "Hết hiệu lực",
   superseded: "Đã thay thế",
-  terminated: "Thanh lý"
+  terminated: "Đã thanh lý"
 };
 const iso = (date: Date | null) => date?.toISOString().slice(0, 10) ?? null;
 const contractExportSelect = {
   id: true, code: true, type: true, startDate: true, endDate: true, terminatedAt: true, signedDate: true, status: true,
   departmentId: true, createdAt: true,
   employee: { select: { code: true, fullName: true, department: { select: { name: true } } } },
-  contractType: { select: { code: true, name: true } }
+  contractType: { select: { code: true, name: true, isProbation: true } }
 } satisfies Prisma.ContractSelect;
 
 @Injectable()
@@ -64,10 +65,14 @@ export class ContractExportHandler implements ExportHandler<ContractExportParams
   }
 
   parseParams(input: unknown): ContractExportParams {
-    const { ids, filter, status, fields } = (input ?? {}) as Record<string, unknown>;
+    const { ids, filter, status, fields, allFields } = (input ?? {}) as Record<string, unknown>;
     if (filter !== undefined && filter !== "active" && filter !== "expiring") throw new BadRequestException("Bộ lọc hợp đồng không hợp lệ.");
     if (status !== undefined && status !== "ended") throw new BadRequestException("Trạng thái hợp đồng không hợp lệ.");
     const options = { filter, status, ...parseContractFields(fields) } as ContractExportParams;
+    if (allFields !== undefined) {
+      if (allFields !== "1" || fields !== undefined) throw new BadRequestException("Lựa chọn trường không hợp lệ.");
+      options.allFields = true;
+    }
     if (ids === undefined) return options;
     const parts = typeof ids === "string" ? ids.split(",") : [];
     // Full-directory exports also send IDs. 50,000 comma-separated UUIDs fit the 2 MiB JSON limit.
@@ -84,19 +89,25 @@ export class ContractExportHandler implements ExportHandler<ContractExportParams
   }
 
   async prepareExport(params: ContractExportParams, user: AuthenticatedUser) {
-    if (!params.fields?.some(isPayField)) return params;
+    if (!params.allFields && !params.fields?.some(isPayField)) return params;
     if (!params.ids?.length) throw new BadRequestException("Chưa chọn hợp đồng để export lương.");
-    checkedFields(params.fields, await this.payCatalog(user));
+    const catalog = await this.payCatalog(user);
+    // Helios-specific insurance and type code remain available for explicit selections.
+    const fields = params.allFields
+      ? catalog.filter(f => f.key !== "insuranceAmount" && f.key !== "contractTypeCode").map(f => f.key)
+      : checkedFields(params.fields, catalog).map(f => f.key);
+    await this.contracts.assertExportScope(user, params.ids);
     // Freeze the permitted subset server-side, never trust salaryIds supplied by a caller.
     const salaryIds = await this.contracts.salaryExportIds(user, params.ids);
-    if (!salaryIds.length) throw new ForbiddenException("Không có quyền xem lương các hợp đồng đã chọn.");
-    return { ...params, salaryIds };
+    return { ...params, fields, salaryIds };
   }
 
   async authorizeDownload(params: ContractExportParams, user: AuthenticatedUser) {
     if (!params.fields?.some(isPayField)) return;
-    const ids = params.salaryIds ?? [];
-    if (!ids.length || (await this.contracts.salaryExportIds(user, ids)).length !== ids.length)
+    await this.contracts.assertExportScope(user, params.ids ?? []);
+    const ids = params.salaryIds;
+    // [] is a server-authorized masked workbook. Missing authorization metadata is invalid.
+    if (!ids || (ids.length && (await this.contracts.salaryExportIds(user, ids)).length !== ids.length))
       throw new ForbiddenException("Quyền xem lương đã thay đổi. Vui lòng export lại.");
   }
 
@@ -168,7 +179,8 @@ export class ContractExportHandler implements ExportHandler<ContractExportParams
     }));
     if (!fields || !params.fields) return { fields, rows: base };
     const allowed = new Set(params.salaryIds);
-    const pay = new Map<string, ReturnType<typeof exportPay>>();
+    const pay = await maskedExport(this.prisma,
+      withPay ? selected.map(r => r.row.id).filter(id => !allowed.has(id)) : [], params.fields, employeeWhere);
     if (withPay) {
       const ids = selected.map(r => r.row.id).filter(id => allowed.has(id));
       for (let i = 0; i < ids.length; i += 500) {
@@ -179,8 +191,10 @@ export class ContractExportHandler implements ExportHandler<ContractExportParams
     const byId = new Map(extended?.map(r => [r.id, r]));
     const values = extended ? await extraValues(this.prisma, selected.map(({row}) => byId.get(row.id)!), params.fields, employeeWhere) : null;
     const codes = new Map(departmentRows.map(d => [d.id, d.code]));
-    const rows = projectFields(fields, selected.map(({row}, i) => ({
-      ...base[i], type: base[i].contractType, ...values?.(byId.get(row.id)!, codes.get(row.departmentId ?? "")), ...pay.get(row.id)
+    const rows = projectFields(fields, selected.map(({row, status}, i) => ({
+      ...base[i], current: status === "active" ? "Có" : "Không",
+      type: row.contractType?.isProbation ? "Hợp đồng thử việc" : row.endDate ? "Hợp đồng xác định thời hạn" : "Hợp đồng không xác định thời hạn",
+      ...values?.(byId.get(row.id)!, codes.get(row.departmentId ?? "")), ...pay.get(row.id)
     })));
     return { fields, rows };
   }

@@ -227,3 +227,20 @@ describe("CT-15 history filters", () => {
     }
   });
 });
+
+it("CT-15 resolves appendix metadata only for an in-scope parent belonging to the same employee", async () => {
+  const { extraValues } = await import("./contract-export-fields");
+  const parent = { id: "parent", employeeId: "qa", code: "HD", startDate: new Date("2025-01-01"), endDate: null };
+  const db = {
+    contract: { findMany: async () => [] },
+    contractAppendix: { findMany: jest.fn().mockResolvedValue([{ code: "HD_PL", contract: parent }]) }
+  };
+  const row = { id: "pl", code: "HD_PL", employeeId: "qa", employee: { department: { id: "department" } },
+    appendices: [], _count: { comments: 0 } };
+  const scope = { departmentId: "department" };
+  const values = await extraValues(db as never, [row] as never, ["parent", "parentStart", "appendixType", "type"], scope);
+  expect(db.contractAppendix.findMany.mock.calls[0][0].where.contract.employee).toEqual(scope);
+  expect(values(row as never)).toMatchObject({ parent: "HD", parentStart: parent.startDate,
+    appendixType: "Phụ lục hợp đồng", type: "Hợp đồng không xác định thời hạn", comments: null });
+  expect(values({ ...row, employeeId: "other" } as never).parent).toBeUndefined();
+});

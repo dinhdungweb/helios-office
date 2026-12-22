@@ -108,8 +108,11 @@ describe("CT-16 restricted salary visibility", () => {
   it("never bypasses contract scope or grants salary rights to unrelated viewers", async () => {
     await expect(setup("creator", true, false).detail()).rejects.toThrow("Không tìm thấy hợp đồng");
     for (const { db, detail } of [setup("other", true), setup(null, true)]) {
-      expect((await detail()).salary).toBeNull();
-      expect(db.salaryProfile.findMany).not.toHaveBeenCalled();
+      const result = await detail();
+      expect(result.salary).toBeNull();
+      expect(result.salaryProfiles).toEqual([]);
+      expect(result.maskedSalaryPeriods).toEqual([{ effectiveFrom: "2026-12-01", names: ["Lương cơ bản"] }]);
+      expect(JSON.stringify(db.salaryProfile.findMany.mock.calls)).not.toMatch(/amount|note|gradeLevel|insuranceSalary/i);
     }
     expect((await setup("creator", false).detail()).salary).toBeNull();
   });

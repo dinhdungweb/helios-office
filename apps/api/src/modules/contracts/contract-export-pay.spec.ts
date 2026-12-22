@@ -29,9 +29,9 @@ function fixture() {
     salaryComponent: { findMany: jest.fn().mockResolvedValue(components) },
     department: { findMany: async () => [] },
     contract: {
-      findFirst: jest.fn().mockResolvedValue({ id: "a" }),
+      count: jest.fn().mockResolvedValue(3),
       findMany: jest.fn().mockImplementation(({ where, select }) => data.filter(r =>
-        where.id.in.includes(r.id) && (select?.code || r.id !== "c")))
+        where.id.in.includes(r.id) && (select?.code || select?.appendices || r.id !== "c")))
     },
     salaryProfile: { findMany: jest.fn().mockResolvedValue([profile, {
       ...profile, sourceType: "appendix", id: "new", sourceId: "app", effectiveFrom: new Date("2024-06-01"),
@@ -50,15 +50,15 @@ function fixture() {
 }
 
 describe("CT-15 salary export", () => {
-  it("offers the two distinct position fields and a large live component list only with salary access", async () => {
-    expect(exportCatalog(null)).toHaveLength(41);
+  it("offers the two distinct position fields and a live component list and rejects stale selections", async () => {
+    expect(exportCatalog(null)).toHaveLength(65);
     const catalog = exportCatalog(Array.from({ length: 120 }, (_, i) => ({ id: String(i).padStart(36, "0"), name: "QA" })));
     expect(catalog.filter(f => f.header === "Lương vị trí").map(f => f.kind)).toEqual(["char", "money"]);
     expect(catalog.findIndex(f => f.key === "salaryText")).toBe(6);
     const { handler, db } = fixture();
     expect(handler.parseParams({fields: JSON.stringify(catalog.map(f => f.key))}).fields).toHaveLength(catalog.length);
     await expect(handler.prepareExport(handler.parseParams({ ...input, fields: '["component:removed"]' }), user)).rejects.toMatchObject({status:400});
-    db.contract.findFirst.mockResolvedValue(null);
+    db.contract.count.mockResolvedValue(2);
     await expect(handler.prepareExport(handler.parseParams(input), user)).rejects.toMatchObject({status:403});
     expect(db.salaryProfile.findMany).not.toHaveBeenCalled();
   });
@@ -79,9 +79,48 @@ describe("CT-15 salary export", () => {
     expect(row(2)).toEqual(["b", null, null, null, null, 0, null, null, null]);
     expect(row(3)).toEqual(["a", "Từ ngày 01/06/2024\nLương kinh doanh : 1,234,567đ\nĂn ca : 300đ",
       "Từ ngày 01/06/2024\n - Lương kinh doanh : 1,234,567đ\n - Ăn ca : 300đ", 1234567, 300, "1,234,867", 1234567, 300, 800]);
-    expect(row(4)).toEqual(["c", null, null, null, null, null, null, null, null]);
+    expect(row(4)).toEqual(["c", null, null, ...Array(6).fill("******")]);
     expect(JSON.stringify([db.auditLog.create.mock.calls, params])).not.toContain("1234567");
-    expect(db.salaryProfile.findMany.mock.calls[0][0].where.OR[0].sourceId.in).toEqual(["a","b"]);
+    const [masked, readable] = db.salaryProfile.findMany.mock.calls.map(([query]) => query);
+    expect(masked.where.OR[0].sourceId.in).toEqual(["c"]);
+    expect(masked.select.lines.select).toEqual({ component: { select: { name: true } } });
+    expect(readable.where.OR[0].sourceId.in).toEqual(["a", "b"]);
+  });
+
+  it("masks every money column, including unused components, without decrypting or trusting client grants", async () => {
+    const { handler, db, service } = fixture();
+    const visible = jest.spyOn(service, "salaryExportIds").mockResolvedValue([]);
+    const clear = jest.spyOn(service, "contractPay");
+    const params = await handler.prepareExport(handler.parseParams(input), user);
+    expect(params.salaryIds).toEqual([]);
+    visible.mockResolvedValue(["a", "b", "c"]); // a grant after enqueue must not unmask a pending job
+    const sheets = await handler.sheets(params, ctx);
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(Uint8Array.from(await writeWorkbook(sheets)).buffer);
+    const tab = book.getWorksheet("Sheet1")!;
+    expect(tab.getCell("B3").value).toBe("Từ ngày 01/06/2024\nLương kinh doanh : ******\nĂn ca : ******");
+    expect(tab.getCell("C3").value).toBe("Từ ngày 01/06/2024\n - Lương kinh doanh : ******\n - Ăn ca : ******");
+    for (let row = 2; row <= 4; row++)
+      for (let col = 4; col <= 9; col++) expect(tab.getCell(row, col).value).toBe("******");
+    expect(clear).not.toHaveBeenCalled();
+    expect(JSON.stringify(db.salaryProfile.findMany.mock.calls)).not.toMatch(/amount|note|insuranceSalary|gradeLevel/i);
+    await expect(handler.authorizeDownload(params, user)).resolves.toBeUndefined();
+    db.contract.count.mockResolvedValue(2);
+    await expect(handler.authorizeDownload(params, user)).rejects.toMatchObject({ status: 403 });
+    await expect(handler.sheets(params, ctx)).rejects.toMatchObject({ status: 403 });
+  });
+
+  it("expands explicit Export all from the live catalog and keeps legacy requests separate", async () => {
+    const { handler, service } = fixture();
+    jest.spyOn(service, "salaryExportIds").mockResolvedValue([]);
+    const params = await handler.prepareExport(handler.parseParams({ ids: input.ids, allFields: "1" }), user);
+    expect(params.fields).toEqual(exportCatalog(components)
+      .filter(f => !["insuranceAmount", "contractTypeCode"].includes(f.key)).map(f => f.key));
+    expect(params.fields).toHaveLength(71);
+    expect(params.salaryIds).toEqual([]);
+    expect(handler.parseParams({ ids: input.ids })).toEqual({ ids: ["b", "a", "c"] });
+    expect(() => handler.parseParams({ ...input, allFields: "1" })).toThrow();
+    await expect(handler.authorizeDownload({ ...params, salaryIds: undefined }, user)).rejects.toMatchObject({ status: 403 });
   });
 
   it("preserves explicit zero, missing allowance and snapshot-only amounts", async () => {

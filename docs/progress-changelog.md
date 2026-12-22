@@ -1,3 +1,10 @@
+## 22/12/2026 · CT-15 · Xem và xuất hợp đồng theo quyền lương
+
+- Tạo nhóm BASIC 1431 trên 1Office Trial, chỉ xem hợp đồng phòng ban. Đăng nhập riêng QA 13155, thấy 5 hợp đồng, kiểm tra chi tiết 7314 và 7315, chọn trường, xuất tất cả, tải Excel và xem lịch sử 2390, 2391. Đã trả nhóm 1117, khóa lại tài khoản, không phát sinh phí. Giữ nhóm vừa tạo, không gán người dùng.
+- Đối chiếu trên Chrome với Helios cục bộ dùng giao diện thật, mô phỏng phiên, hàng đợi và nguồn dữ liệu theo 5 dòng và danh mục 98 khoản của Trial. Dùng mã xử lý quyền, xuất và tạo XLSX của Helios. Đã thử tìm không dấu, chọn trường, lưu lựa chọn, tải và kiểm tra tiến trình. Phạm vi áp dụng theo từng hợp đồng khi lập yêu cầu, chạy nền và tải lại. Quyền bị thu hồi phải chặn tải. Không kiểm chứng bằng tài khoản giới hạn thật trên production.
+- Bản xuất tất cả khớp 998/1.002 ô (167 cột), bản chọn 11 cột khớp 62/66 ô, gồm tiêu đề, đúng thứ tự cả 5 dòng, trước và sau khi mở rồi lưu bản sao bằng LibreOffice Calc. Khác 4 ô mỗi tệp ở hai cột chi tiết do bỏ ghi chú lương tự do nên cột hẹp hơn. Helios ẩn cả số tiền cạnh bậc lương mà Trial vẫn hiện. Giữ hai trường riêng của Helios khi chọn thủ công. Số cột phụ thuộc danh mục thực tế. Không có dòng phụ cấp dương riêng trên 5 hợp đồng Trial, dùng kiểm thử tự động cho trường hợp này.
+- 2.509 kiểm thử đơn vị API, 157 kiểm thử tích hợp và 206 kiểm thử web đạt. Build API, kiểm tra kiểu API và web đạt. Lint có 84 cảnh báo, không có lỗi.
+
 ## 22/12/2026 · CORE-29 · Đồng bộ menu Chấm công, Phân ca và Ngày nghỉ
 
 Đã đối chiếu ba menu khi rê chuột trên 1Office Trial và giao diện Helios cục bộ trong cùng hồ sơ Chrome, dùng tài khoản QA giả lập. Ba menu dùng chung CSS với chữ 14 px, chiều cao dòng 41 px, khoảng cách 2 px và lề trong 12 px. Nền xám khi rê chuột hoặc di chuyển bằng bàn phím, mục hiện tại có chữ cam trên nền cam nhạt. Giữ nguyên liên kết, quyền và cách mở.

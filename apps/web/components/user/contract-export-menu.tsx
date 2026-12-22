@@ -14,15 +14,34 @@ import css from "./contract-export-menu.module.css";
 const preference = "/api/user-preferences/contracts.export-fields";
 const progressUrl = (job: string) => ("/apps/report-exports-exports/inbox?ids=" + encodeURIComponent(job)) as Route;
 export type ExportSelection = { left: number; top: number; params: Record<string, string> };
-type Props = { selection: ExportSelection; close: () => void; onAll: () => void; onCreated: (id: string) => void };
+type Props = { selection: ExportSelection; close: () => void; onCreated: (id: string) => void };
 
-export function ContractExportMenu({ selection, close, onAll, onCreated }: Props) {
+export function ContractExportMenu({ selection, close, onCreated }: Props) {
   const [picking, pick] = useState(false);
+  const [job, setJob] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  function created(id: string) {
+    setJob(id);
+    onCreated(id);
+  }
+  async function exportAll() {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await startExportAction("contracts", { ...selection.params, allFields: "1" });
+      if (result.ok) created(result.data.id);
+      else setError(result.error);
+    } catch {
+      setError("Không bắt đầu được việc xuất file.");
+    } finally { setBusy(false); }
+  }
   const menu = useRef<HTMLDivElement>(null);
   const cancel = useRef(close);
   useEffect(() => { cancel.current = close; }, [close]);
   useEffect(() => {
-    if (picking) return;
+    if (picking || job || busy) return;
     const previous = document.activeElement;
     const root = menu.current!;
     const items = Array.from(root.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)'));
@@ -47,18 +66,36 @@ export function ContractExportMenu({ selection, close, onAll, onCreated }: Props
       document.removeEventListener("keydown", key);
       window.removeEventListener("resize", dismiss);
     };
-  }, [picking]);
+  }, [picking, job, busy]);
 
-  if (picking) return <FieldDialog params={selection.params} close={close} onCreated={onCreated} />;
+  if (job) return <ExportProgressDialog job={job} close={close} />;
+  if (picking) return <FieldDialog params={selection.params} close={close} onCreated={created} />;
   return createPortal(
     <div className={css.menu} role="menu" aria-label="Export hợp đồng" ref={menu} style={{
       left: Math.max(8, Math.min(selection.left, window.innerWidth - 249)),
       top: Math.max(8, Math.min(selection.top, window.innerHeight - 164))
     }}>
-      <button role="menuitem" disabled={!selection.params.ids} onClick={() => { close(); onAll(); }}>Xuất tất cả</button>
-      <button role="menuitem" disabled={!selection.params.ids} onClick={() => pick(true)}>Chọn trường để export</button>
+      <button role="menuitem" disabled={busy || !selection.params.ids} onClick={() => void exportAll()}>{busy ? "Đang xuất..." : "Xuất tất cả"}</button>
+      <button role="menuitem" disabled={busy || !selection.params.ids} onClick={() => pick(true)}>Chọn trường để export</button>
       <Link role="menuitem" href={"/apps/personnel-contract-contract/export-histories" as Route} onClick={close}>Lịch sử export Hợp đồng lao động</Link>
+      {error && <span role="alert">{error}</span>}
     </div>, document.body
+  );
+}
+
+function ExportProgressDialog({ job, close }: { job: string; close: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = dialog.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
+  return createPortal(
+    <ModalDialog ref={dialog} title="Thông báo" className={css.message}
+      onCloseRequest={close} onCancel={e => { e.preventDefault(); close(); }}>
+      <p>Quá trình xuất dữ liệu đang thực hiện. Bạn sẽ nhận được thông báo khi hoàn thành.</p>
+      <footer><Link className={css.primary} href={progressUrl(job)}>XEM TIẾN TRÌNH</Link><button onClick={close}>THOÁT</button></footer>
+    </ModalDialog>, document.body
   );
 }
 
@@ -74,7 +111,6 @@ function FieldDialog({ params, close, onCreated }: { params: ExportSelection["pa
   const [index, highlight] = useState(0);
   const [error, warn] = useState("");
   const [busy, lock] = useState(false);
-  const [job, created] = useState("");
   const [space, setSpace] = useState({ above: false, height: 300 });
   const visible = fields.filter(field => normalizeContract(field.header).includes(normalizeContract(query)));
   const hide = () => { expand(false); search(""); highlight(0); };
@@ -140,7 +176,6 @@ function FieldDialog({ params, close, onCreated }: { params: ExportSelection["pa
       void fetch(preference, {
         method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ value: keys }), keepalive: true
       }).catch(() => undefined);
-      created(result.data.id);
       onCreated(result.data.id);
     } catch {
       warn("Không bắt đầu được việc xuất file.");
@@ -148,13 +183,9 @@ function FieldDialog({ params, close, onCreated }: { params: ExportSelection["pa
   }
   const dismiss = () => { if (!busy) close(); };
   return createPortal(
-    <ModalDialog ref={dialog} title={job ? "Thông báo" : "Xuất danh sách"} className={job ? css.message : css.dialog}
+    <ModalDialog ref={dialog} title="Xuất danh sách" className={css.dialog}
       onCloseRequest={dismiss} onCancel={e => { e.preventDefault(); if (open) hide(); else dismiss(); }}
       onPointerDown={e => { if (!box.current?.contains(e.target as Node)) hide(); }}>
-      {job ? <>
-        <p>Quá trình xuất dữ liệu đang thực hiện. Bạn sẽ nhận được thông báo khi hoàn thành.</p>
-        <footer><Link className={css.primary} href={progressUrl(job)}>XEM TIẾN TRÌNH</Link><button onClick={close}>THOÁT</button></footer>
-      </> : <>
         <div className={css.body}>
           <div ref={box} className={css.box} data-open={open} data-filled={!!keys.length}
             onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) hide(); }}>
@@ -207,7 +238,6 @@ function FieldDialog({ params, close, onCreated }: { params: ExportSelection["pa
         <footer><button disabled={busy} onClick={close}>HỦY BỎ</button>
           <button disabled={busy || !fields.length} className={css.primary} onClick={() => void submit()}>{busy ? "ĐANG XUẤT…" : "CẬP NHẬT"}</button>
         </footer>
-      </>}
     </ModalDialog>, document.body
   );
 }

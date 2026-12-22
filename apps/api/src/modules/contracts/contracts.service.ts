@@ -1,6 +1,7 @@
 import { decisionPayloadOf } from "../personnel-decisions/personnel-decision.handler";
 import { planWidget, sources, type InsuranceEntry, type MetricRow, type WidgetQuery } from "./contract-statistics";
 import { EMPLOYEE_MANAGE_KEYS, EMPLOYEE_DIRECTORY_KEYS } from "../employees/employee-permissions";
+import { maskedPeriods } from "./contract-masked-pay";
 import { SALARY_VIEW_PERMISSIONS } from "../salary-profiles/salary-profiles.service";
 import type { ContractPay } from "./contract-export-pay";
 import { editorField, validateEditorContent, salaryCells, snapshotCells } from "./contract-directory";
@@ -273,12 +274,18 @@ export class ContractsService {
   }
 
   async salaryExportComponents(user: AuthenticatedUser) {
-    const where = await this.readableSalary(user);
-    if (!where || !await this.prisma.contract.findFirst({ where, select: { id: true } })) return null;
+    // Field labels are visible to contract readers. Actual amounts require separate row-level grants.
+    if (!await this.directoryScope(user, CONTRACT_VIEW_KEYS)) return null;
     return this.prisma.salaryComponent.findMany({
       where: { status: "active" }, orderBy: [{ kind: "desc" }, { catalogNumber: "asc" }],
       select: { id: true, name: true }
     });
+  }
+
+  async assertExportScope(user: AuthenticatedUser, ids: string[]) {
+    const employee = await this.directoryScope(user, CONTRACT_VIEW_KEYS);
+    if (!employee || !ids.length || await this.prisma.contract.count({ where: { employee, id: { in: ids } } }) !== ids.length)
+      throw new ForbiddenException("Phạm vi hợp đồng đã thay đổi. Vui lòng export lại.");
   }
 
   async salaryExportIds(user: AuthenticatedUser, ids: string[]) {
@@ -744,6 +751,9 @@ export class ContractsService {
       permissions: { canManage: manage, canViewSalary: access.canView, canViewContractSalary: salaryRows !== null, canManageSalary: access.canManage },
       salary: salaryRows !== null ? this.contractSalary(row) : null,
       salaryProfiles: salaryRows ?? [],
+      maskedSalaryPeriods: salaryRows === null
+        ? ((await maskedPeriods(this.prisma, [row])).get(id) ?? []).map(p => ({ ...p, effectiveFrom: iso(p.effectiveFrom)! }))
+        : undefined,
       appendices: row.appendices.map((appendix) => this.presentAppendix(appendix, names)),
       files,
       renewedFrom: renewals.find((item) => item.id === row.renewedFromId) ?? null,

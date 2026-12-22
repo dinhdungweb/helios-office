@@ -21,7 +21,6 @@ import { ResponsiveToolbarActionMenu } from "@/components/admin/responsive-toolb
 import { FormCheckbox } from "@/components/ui/form-controls";
 import { ImportDialog } from "@/components/ui/import-dialog";
 import { ListPagination } from "@/components/ui/list-pagination";
-import { ExportStatus, useServerExport } from "@/components/ui/use-server-export";
 import {
   X,
   CaretRight,
@@ -151,7 +150,7 @@ export function PersonnelContractDirectoryBoard({
 }) {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>(initialTab);
-  const [order, setOrder] = useState({ index: 14, direction: 1 });
+  const [order, setOrder] = useState({ index: 15, direction: -1 });
   const [group, setGroup] = useState<number | null>(null);
   const money = useMemo(() => contractMoneyColumns(options), [options]);
   const columns = useMemo(
@@ -295,7 +294,7 @@ export function PersonnelContractDirectoryBoard({
     setTabsOpen(false);
     filterProperty(null, next);
     setGroup(null);
-    setOrder({ index: 14, direction: 1 });
+    setOrder({ index: 15, direction: -1 });
   };
   const toggleColumn = (ids: number[]) => {
     const next = { ...shown, [tab]: ids };
@@ -337,7 +336,6 @@ export function PersonnelContractDirectoryBoard({
   const [selectedContractIds, setSelectedContractIds] = useState<Set<string>>(() => new Set());
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
-  const serverExport = useServerExport();
   const [exportSelection, setExportSelection] = useState<ExportSelection | null>(null);
   const [customJob, setCustomJob] = useState("");
   const [activeFilterPanel, setActiveFilterPanel] = useState<ActiveContractFilterPanel>(null);
@@ -371,7 +369,7 @@ export function PersonnelContractDirectoryBoard({
   const displayEnd = pageStartIndex + visibleContracts.length;
 
   const exportContracts = (selection: PersonnelContractRecord[]) => {
-    if (!canExport || serverExport.running) return;
+    if (!canExport || exportSelection) return;
     const trigger = document.activeElement?.getBoundingClientRect();
     setExportSelection({ left: trigger?.left ?? window.innerWidth - 249, top: (trigger?.bottom ?? 100) - 0.5, params: {
       ...(filter ? { filter } : {}),
@@ -537,10 +535,8 @@ export function PersonnelContractDirectoryBoard({
           </section>
         ) : null}
         {exportSelection && <ContractExportMenu selection={exportSelection} close={() => setExportSelection(null)}
-          onAll={() => { setCustomJob(""); void serverExport.run("contracts", exportSelection.params); }}
-          onCreated={id => { serverExport.dismiss(); setCustomJob(id); }} />}
+          onCreated={setCustomJob} />}
         {customJob && <ContractExportNotice key={customJob} id={customJob} close={() => setCustomJob("")} />}
-        <ExportStatus state={serverExport.state} onDismiss={serverExport.dismiss} />
       </div>
 
       {hasSelectedRows ? (
@@ -561,9 +557,9 @@ export function PersonnelContractDirectoryBoard({
             Bỏ chọn
           </button>
           {canExport ? (
-            <button type="button" disabled={serverExport.running} onClick={() => exportContracts(selectedContracts)}>
+            <button type="button" onClick={() => exportContracts(selectedContracts)}>
               <Export size={16} weight="duotone" aria-hidden="true" />
-              <span>{serverExport.running ? "Đang xuất..." : "Export"}</span>
+              <span>Export</span>
             </button>
           ) : null}
         </section>
@@ -671,7 +667,7 @@ export function PersonnelContractDirectoryBoard({
                     role="menuitem"
                     onMouseEnter={() => setActiveFilterPanel(null)}
                     onClick={() => {
-                      setOrder({ index: 14, direction: 1 });
+                      setOrder({ index: 15, direction: -1 });
                       setCurrentPage(1);
                       setIsFilterOpen(false);
                     }}
@@ -803,7 +799,7 @@ export function PersonnelContractDirectoryBoard({
                     {
                       key: "export",
                       icon: <Export size={16} weight="duotone" aria-hidden="true" />,
-                      label: serverExport.running ? "Đang xuất..." : "Export",
+                      label: "Export",
                       onClick: () => exportContracts(contracts)
                     }
                   ]
