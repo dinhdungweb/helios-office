@@ -52,6 +52,18 @@ describe("AT-37 template hand punches", () => {
     expect(handPunches).toHaveBeenLastCalledWith(actor, "qa", "2026-12-18", dto);
   });
 
+  it("validates the complete dated batch and forbids nested or malformed edits", async () => {
+    const day = { ...dto, date: "2026-12-19" };
+    for (const additionalDays of [null, [null], [dto], [{ ...day, additionalDays: [] }],
+      [{ ...day, punches: [{ time: "25:00", direction: "" }] }], Array(31).fill(day)]) {
+      await request(app.getHttpServer()).patch(path).send({ ...dto, additionalDays }).expect(400);
+    }
+    expect(handPunches).not.toHaveBeenCalled();
+    const batch = { ...dto, additionalDays: [day] };
+    await request(app.getHttpServer()).patch(path).send(batch).expect(200);
+    expect(handPunches).toHaveBeenLastCalledWith(actor, "qa", "2026-12-18", batch);
+  });
+
   it("rejects invalid times, directions, spoofed origins and writes without the original list", async () => {
     for (const patch of [{ time: "24:00" }, { direction: "both" }, { source: "machine" }]) {
       await request(app.getHttpServer()).patch(path).send({ ...dto, punches: [{ ...dto.punches[0], ...patch }] }).expect(400);

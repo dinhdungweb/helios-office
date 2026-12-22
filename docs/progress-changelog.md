@@ -1,3 +1,9 @@
+## 22/12/2026 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39 và LV-41
+
+Đã mở cả bảy mục trên 1Office Trial và Helios QA trong cùng hồ sơ Chrome. Máy chấm và lịch tự động hiện đủ trường ánh xạ. Chi tiết phép đánh dấu tháng hiện tại. Tab mới yêu cầu chọn hạn ứng. Đã thử lưu, nhân bản và cảnh báo giữa các tab. Bổ sung lưu chốt tay nhiều ngày. Báo cáo đơn làm thêm theo năm kết thúc, thực tế giữ đủ kỳ. Đọc lại hai tệp Excel. Đã nhập tệp nghỉ bù có ghi chú qua Chrome và kiểm tra giao dịch trong DB tạm.
+
+Xem [kết quả và các tình huống cần kiểm chứng](test-reports/2026-12-22-at32-seven-followup.md).
+
 ## 22/12/2026 · CT-15 · Xem và xuất hợp đồng theo quyền lương
 
 - Tạo nhóm BASIC 1431 trên 1Office Trial, chỉ xem hợp đồng phòng ban. Đăng nhập riêng QA 13155, thấy 5 hợp đồng, kiểm tra chi tiết 7314 và 7315, chọn trường, xuất tất cả, tải Excel và xem lịch sử 2390, 2391. Đã trả nhóm 1117, khóa lại tài khoản, không phát sinh phí. Giữ nhóm vừa tạo, không gán người dùng.

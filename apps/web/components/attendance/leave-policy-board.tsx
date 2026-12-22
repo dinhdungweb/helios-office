@@ -142,6 +142,23 @@ const days = Array.from({ length: 31 }, (_, i) => ({
   label: String(i + 1),
 }));
 const months = days.slice(0, 12);
+// Blank values belong to an unsaved tab only. They must survive tab switches
+// and cloning without changing the values of an existing saved policy.
+type PolicyDraft = Omit<LeavePolicyRule, "advanceMode" | "advanceDays" | "advanceMinimumMonths"> & {
+  advanceMode: LeavePolicyRule["advanceMode"] | "";
+  advanceDays: number | null;
+  advanceMinimumMonths: number | null;
+};
+function newPolicyDraft(id: string, from: string): PolicyDraft {
+  return {
+    ...defaultLeavePolicy(id, from),
+    seniorityEnabled: false,
+    advanceMode: "",
+    advanceDays: null,
+    advanceMinimumMonths: null,
+  };
+}
+
 export function LeavePolicyBoard({
   initial,
   options,
@@ -151,13 +168,15 @@ export function LeavePolicyBoard({
 }) {
   const router = useRouter(),
     tabsId = useId();
-  const [settings, setSettings] = useState(() =>
+  const [settings, setSettings] = useState<
+    Omit<LeavePolicyView, "policies"> & { policies: PolicyDraft[] }
+  >(() =>
       initial.policies.length
         ? initial
         : {
             ...initial,
             policies: [
-              defaultLeavePolicy(
+              newPolicyDraft(
                 "new-policy-1",
                 new Intl.DateTimeFormat("sv-SE", {
                   timeZone: "Asia/Ho_Chi_Minh",
@@ -177,7 +196,7 @@ export function LeavePolicyBoard({
     [notice, setNotice] = useState("");
   const p = settings.policies.find((p) => p.id === selected),
     index = settings.policies.findIndex((p) => p.id === selected);
-  const patch = (value: Partial<LeavePolicyRule>) =>
+  const patch = (value: Partial<PolicyDraft>) =>
     setSettings((s) => ({
       ...s,
       policies: s.policies.map((r) =>
@@ -207,7 +226,7 @@ export function LeavePolicyBoard({
         min={min}
         max={max}
         integer={integer}
-        onChange={(v) => patch({ [key]: nullable ? v : (v ?? 0) })}
+        onChange={(v) => patch({ [key]: nullable || key === "advanceDays" ? v : (v ?? 0) })}
       />
     ) : null;
   const select = (
@@ -219,6 +238,7 @@ export function LeavePolicyBoard({
       <MachineSelect
         label={label}
         options={list}
+        placeholder={key === "advanceMode" ? "Chọn một" : undefined}
         value={String(p[key] ?? "")}
         onChange={(v) =>
           patch({
@@ -270,12 +290,12 @@ export function LeavePolicyBoard({
     year: "numeric",
     timeZone: "Asia/Ho_Chi_Minh",
   }).format(new Date());
-  const add = (source?: LeavePolicyRule) => {
+  const add = (source?: PolicyDraft) => {
     if (settings.policies.length >= 50) return;
     const id = crypto.randomUUID();
     const next = source
       ? { ...structuredClone(source), id }
-      : defaultLeavePolicy(id, "");
+      : newPolicyDraft(id, "");
     setSettings((s) => ({ ...s, policies: [...s.policies, next] }));
     setSelected(next.id);
   };
@@ -307,11 +327,31 @@ export function LeavePolicyBoard({
           );
           return;
         }
+        const missing = settings.policies.findIndex(
+          (r) => r.advanceEnabled &&
+            (!r.advanceMode || (r.advanceMode === "custom" && r.advanceDays === null)),
+        );
+        if (missing !== -1) {
+          const row = settings.policies[missing];
+          setSelected(row.id);
+          warn(`Cài đặt ${missing + 1}: ` +
+            (row.advanceMode ? "Nhập số phép ứng" : "Chọn số phép tối đa được ứng"));
+          return;
+        }
         setBusy(true);
         setError("");
         setNotice("");
         try {
-          const result = await saveLeavePolicyAction(settings);
+          const result = await saveLeavePolicyAction({
+            ...settings,
+            policies: settings.policies.map((row) => ({
+              ...row,
+              advanceMode: row.advanceMode || "year",
+              advanceDays: row.advanceDays ?? 0,
+              // A blank optional tenure field imposes no waiting period.
+              advanceMinimumMonths: row.advanceMinimumMonths ?? 0,
+            })),
+          });
           if (!result.ok) setError(result.error);
           else {
             setSettings(result.data);
@@ -923,9 +963,9 @@ export function LeavePolicyBoard({
                       ]),
                     )}
                   </Row>
-                  {p.advanceMode === "custom" ? (
+                  {p.advanceMode === "custom" || !p.advanceMode ? (
                     <Row title="Số phép ứng *">
-                      {numeric("advanceDays", "Số phép ứng")}
+                      {numeric("advanceDays", "Số phép ứng", !p.advanceMode)}
                     </Row>
                   ) : null}
                   <Row
@@ -935,7 +975,7 @@ export function LeavePolicyBoard({
                     {numeric(
                       "advanceMinimumMonths",
                       "Số tháng thâm niên được quyền ứng phép",
-                      false,
+                      true,
                       0,
                       600,
                       true,

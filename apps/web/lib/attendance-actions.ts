@@ -186,6 +186,7 @@ export type PunchList = {
 
 export async function handPunchesAction(employeeId: string, date: string, changes?: {
   previousIds: string[]; punches: HandPunch[];
+  additionalDays?: { date: string; previousIds: string[]; punches: HandPunch[] }[];
 }) {
   const path = `/attendance/hand-punches/${encodeURIComponent(employeeId)}/${encodeURIComponent(date)}`;
   const result = await call<PunchList>(path, changes ? "PATCH" : "GET", changes);

@@ -67,6 +67,7 @@ class CompensationQuery {
   @IsOptional() @IsString() @MaxLength(100) employeeId?: string;
 }
 class ImportLine {
+  @IsOptional() @IsString() @MaxLength(500) note?: string;
   @IsString() @MaxLength(100) code!: string;
   @Matches(/^20\d\d-\d\d-\d\d$/) date!: string;
   @IsNumber({ maxDecimalPlaces: 2 }) @Min(-9999) @Max(9999) hours!: number;
@@ -457,7 +458,7 @@ export class CompensationReports {
             field: "adjusted",
             kind: input.opening ? "compensation_opening" : "compensation_import",
             amount,
-            reason: input.opening ? "Tồn đầu kỳ" : "Import nghỉ bù",
+            reason: row.note?.trim() || (input.opening ? "Tồn đầu kỳ" : "Import nghỉ bù"),
             actorId: user.account?.employeeId,
           });
           if (saved) {

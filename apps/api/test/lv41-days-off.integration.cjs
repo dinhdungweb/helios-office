@@ -66,9 +66,13 @@ async function run() {
     year: 2026,
     opening: true,
     operationId: randomUUID(),
-    rows: [{ date: "2026-12-01", code, hours: 2.5 }],
+    rows: [{ date: "2026-12-01", code, hours: 2.5, note: "  Tồn đã đối chiếu  " }],
   };
   await report.importRows(user, up);
+  const imported = await p.leaveBalanceTransaction.findFirstOrThrow({
+    where: { sourceKey: "compensation-import:" + up.operationId + ":2026-12-01", balance: { employeeId: id } },
+  });
+  assert.equal(imported.reason, "Tồn đã đối chiếu");
   assert.equal((await report.importRows(user, up)).changed, 0);
   assert.equal((await report.list(user, query)).items[0].actual, 3);
   const updated = await report.list(user, query);

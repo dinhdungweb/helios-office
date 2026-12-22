@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CaretRight, Copy, Plus } from "@/lib/icons";
 import { ModalDialog } from "@/components/ui/primitives";
-import type { LeavePolicyRule } from "@/lib/leave-policy-format";
 import styles from "./leave-policy.module.css";
 
 function positionFor(rect: DOMRect, count: number) {
@@ -29,12 +28,12 @@ function positionFor(rect: DOMRect, count: number) {
   };
 }
 
-export function PolicyTabMenu({
+export function PolicyTabMenu<T extends { id: string }>({
   items,
   add,
 }: {
-  items: LeavePolicyRule[];
-  add: (source?: LeavePolicyRule) => void;
+  items: T[];
+  add: (source?: T) => void;
 }) {
   const trigger = useRef<HTMLButtonElement>(null),
     popover = useRef<HTMLDivElement>(null);
@@ -81,7 +80,7 @@ export function PolicyTabMenu({
       window.removeEventListener("resize", reposition);
     };
   }, [anchor, items.length]);
-  const select = (item?: LeavePolicyRule) => {
+  const select = (item?: T) => {
     place(null);
     add(item);
     requestAnimationFrame(() =>

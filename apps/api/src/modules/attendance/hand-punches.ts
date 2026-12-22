@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { Type } from "class-transformer";
-import { ArrayMaxSize, IsArray, IsIn, IsObject, IsString, Matches, ValidateNested } from "class-validator";
+import { ArrayMaxSize, IsArray, IsIn, IsObject, IsString, ValidateIf, Matches, ValidateNested } from "class-validator";
 import { zonedInstant } from "./engine/zoned-time";
 
 class HandPunch {
@@ -12,7 +12,7 @@ class HandPunch {
   direction!: string;
 }
 
-export class HandPunchesDto {
+class PunchSet {
   @IsArray()
   @IsString({ each: true })
   previousIds!: string[];
@@ -23,6 +23,23 @@ export class HandPunchesDto {
   @ValidateNested({ each: true })
   @Type(() => HandPunch)
   punches!: HandPunch[];
+}
+
+class AdditionalPunchDay extends PunchSet {
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  date!: string;
+}
+
+// The existing single-date payload is still valid. Additional dates carry their own
+// snapshots and must not contain nested batches.
+export class HandPunchesDto extends PunchSet {
+  @ValidateIf((_, value) => value !== undefined)
+  @IsArray()
+  @ArrayMaxSize(30)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => AdditionalPunchDay)
+  additionalDays?: AdditionalPunchDay[];
 }
 
 export async function readDayPunches(db: Prisma.TransactionClient, employeeId: string, date: string, zone: string) {

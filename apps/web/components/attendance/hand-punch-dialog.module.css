@@ -2,7 +2,11 @@
 .dialog :global(.account-dialog-header) { min-height: 49px; padding: 8px 16px; }
 .dialog :global(.account-dialog-header h2) { font-size: 14px; overflow-wrap: anywhere; }
 .content { padding: 16px; max-height: 65dvh; overflow-y: auto; }
-.content > label { max-width: 160px; }
+.day + .day, .day + .dateRow { border-top: 1px solid var(--color-border-subtle); padding-top: 16px; }
+.dateRow { display: flex; align-items: center; gap: 8px; }
+.dateRow > :first-child { width: 180px; }
+.dateRow > button, .addDay { display: inline-flex; gap: 6px; align-items: center; min-height: 32px; padding: 4px 8px; background: transparent; border: 0; cursor: pointer; color: var(--color-text-secondary); }
+.addDay { color: var(--color-primary); }
 .content p { margin: 10px 0; }
 .content [role="alert"] { color: var(--color-danger, #b42318); }
 .row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 32px; gap: 8px; align-items: end; margin: 16px 36px 0 44px; }

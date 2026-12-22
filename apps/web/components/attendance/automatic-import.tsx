@@ -236,6 +236,7 @@ export function AutomaticImport() {
                     <span className={styles.importFloating}>Từ hàng</span>
                     <input
                       aria-label="Từ hàng"
+                      placeholder="đầu tiên"
                       type="number"
                       min={2}
                       max={1048576}
@@ -255,6 +256,7 @@ export function AutomaticImport() {
                     </span>
                     <input
                       aria-label="Đến hàng"
+                      placeholder="cuối cùng"
                       type="number"
                       min={Number(from) || 2}
                       max={1048576}
@@ -292,13 +294,7 @@ export function AutomaticImport() {
                           value={m.field}
                           disabled={busy}
                           onChange={(v) => change(i, "field", v)}
-                          options={fields
-                            .filter(
-                              (f) =>
-                                f.key === m.field ||
-                                !mapping.some((other) => other.field === f.key),
-                            )
-                            .map((f) => ({
+                          options={fields.map((f) => ({
                               value: f.key,
                               label: `${f.header}${"required" in f && f.required ? " *" : ""}`,
                             }))}

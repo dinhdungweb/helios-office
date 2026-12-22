@@ -1,3 +1,9 @@
+## 22/12/2026 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39 và LV-41
+
+Nhánh codex/AT-32-seven-trial trên nền e2bd466. Không thêm migration. Web và API nên phát hành cùng nhau cho chốt nhiều ngày và ghi chú nghỉ bù. Chưa triển khai. Giữ bảy mục ở partial. Cần mẫu Trial trên 500 máy, ca hỗn hợp và đổi hợp đồng, ứng và nghỉ dài ngày khi nhiều chính sách cùng khớp, ngày đủ suất ăn sau khóa, tự chốt có hướng và nhiều cặp kèm giải trình, điều kiện hiển thị riêng đơn 551, ưu tiên lịch nghỉ giao nhau và thời điểm chốt nền. Đã xong bước chọn tệp nghỉ bù qua Chrome. AT-33 để sau.
+
+Xem [kết quả và các tình huống cần kiểm chứng](test-reports/2026-12-22-at32-seven-followup.md).
+
 ## 22/12/2026 · CT-15 · Xem hợp đồng khi thiếu quyền lương
 
 Đã đối chiếu nhóm Trial 1431 với Helios QA. Tài khoản 13155 đã đăng xuất, trả về nhóm 1117 và khóa lại. Nhóm 1431 giữ trống. Web, API và worker cần triển khai cùng nhau, không có migration mới. API cũ không chỉ định trường vẫn giữ 11 cột. Helios chủ động ẩn cả số tiền ở bậc lương và ghi chú lương. Xem kết quả và giới hạn trong progress-changelog.md.

@@ -110,11 +110,11 @@ function PeriodTable({
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
-              <tr key={r.start}>
+            {rows.map((r, index) => (
+              <tr key={r.start} aria-current={monthly && index === 0 ? "date" : undefined}>
                 <td>
                   {r.month ? r.month + "/" : ""}
-                  {r.year}
+                  {r.year}{monthly && index === 0 && <span title="Tháng hiện tại" aria-label="Tháng hiện tại">*</span>}
                   <small>
                     {[r.start, r.end]
                       .map((d) => (monthly ? date(d).slice(0, 5) : date(d)))

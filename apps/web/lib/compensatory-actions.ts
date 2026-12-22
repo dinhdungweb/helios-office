@@ -15,7 +15,7 @@ export async function changeCompensation(input: {
   return result;
 }
 
-export type CompensationImportRow = { code: string; date: string; hours: number };
+export type CompensationImportRow = { code: string; date: string; hours: number; note?: string };
 export async function importCompensation(input: {
   year: number;
   file: string;

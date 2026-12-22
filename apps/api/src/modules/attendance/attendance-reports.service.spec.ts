@@ -66,7 +66,7 @@ describe("AT-39 report data used by the screen and Excel", () => {
     const actual = await service.report(user, "overtime-actual", period);
     expect(actual.rows.map(r=>[r.cells.status, r.cells.hours])).toEqual([["Có",2],["Không",null]]);
   });
-  it("AT-39 keeps both years in range and isolates annual work and leave by employee before paging", async () => {
+  it("AT-39 uses the final year only for the request report, before paging, and keeps actual overtime across years", async () => {
     const entry = (date: string, minutes: number, compensationMode = "work", requesterId = "a") => ({
       requesterId, payload: { date, minutes, compensationMode, fromTime: "18:00",
         toTime: minutes === 120 ? "20:00" : minutes === 30 ? "18:30" : "19:00" }
@@ -77,11 +77,25 @@ describe("AT-39 report data used by the screen and Excel", () => {
     ]);
     const query = { from: "2026-12-31", to: "2027-01-01" };
     const all = await service.report(user, "overtime", query);
-    expect(all.total).toBe(3);
+    expect(all.total).toBe(2);
     expect(all.rows.map(({cells}) => [cells.code, cells.date, cells.hours, cells.yearHours, cells.yearLeaveHours]))
-      .toEqual([["a", query.from, 1, 3, 0.5], ["a", query.to, 1, 1, 2], ["b", query.to, 2, 2, null]]);
+      .toEqual([["a", query.to, 1, 1, 2], ["b", query.to, 2, 2, null]]);
     const page = await service.report(user, "overtime", { ...query, page: 2, limit: 1 });
-    expect(page).toMatchObject({ total: 3, pageCount: 3, rows: [all.rows[1]] });
+    expect(page).toMatchObject({ total: 2, pageCount: 2, rows: [all.rows[1]] });
+    const prior = await service.report(user, "overtime", { from: query.from, to: query.from });
+    expect(prior).toMatchObject({total: 1, rows: [{cells: {date: query.from, hours: 1, yearHours: 3, yearLeaveHours: 0.5}}]});
+    const actual = await service.report(user, "overtime-actual", query);
+    expect(actual.rows.map(r => r.cells.date)).toEqual([query.from, query.to, query.to]);
+  });
+
+  it("AT-39 clips rows within a single cross-year approval and keeps the full year for totals", async () => {
+    const range = (date: string) => ({ date, fromTime: "19:00", toTime: "20:30", minutes: 90, compensationMode: "leave" });
+    const service = fixture([{ requesterId: "a", payload: { attendanceCloseRequested: false,
+      ranges: [range("2025-12-31"), range("2026-01-05"), range("2026-02-03")] } }]);
+    const from = "2025-12-01";
+    expect((await service.report(user, "overtime", { from, to: "2026-01-01" })).total).toBe(0);
+    const report = await service.report(user, "overtime", { from, to: "2026-01-31" });
+    expect(report).toMatchObject({total: 1, rows: [{cells: {date: "2026-01-05", leaveHours: 1.5, yearLeaveHours: 3}}]});
   });
 
   it("applies actual overtime status before counting and paging", async () => {

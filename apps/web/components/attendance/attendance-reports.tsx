@@ -448,6 +448,11 @@ export function AttendanceReportView({ data, item, canManage, people, templates,
       </div>
     </header>
     {error ? <p className={css.error} role="alert">{error}</p> : null}
+    {data.key === "overtime" && data.from.slice(0, 4) !== data.to.slice(0, 4) && (
+      <div className={css.progress} role="status">
+        Báo cáo đơn và file Excel chỉ gồm năm {data.to.slice(0, 4)}. Chọn ngày kết thúc của năm trước để xem các đơn năm đó.
+      </div>
+    )}
     {scrolling && (grid.rows.length > displayBatch || !complete) ? <div className={css.progress} role="status">
       {hasMore ? <>
         <span>Đang hiện {shown.length}/{displayTotal} dòng, kéo xuống để tải thêm</span>

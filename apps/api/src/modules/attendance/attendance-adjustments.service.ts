@@ -45,29 +45,40 @@ export class AttendanceAdjustmentsService {
     if (!employee) throw new NotFoundException("Không tìm thấy nhân sự trong phạm vi được sửa.");
     const zone = await this.calculation.timezone();
     if (!input) return { employee, date, punches: await readDayPunches(this.prisma, employeeId, date, zone) };
-    await this.periods.assertOpen([date]);
+    const days = [{ date, previousIds: input.previousIds, punches: input.punches }, ...(input.additionalDays ?? [])];
+    const dates = days.map(day => day.date);
+    dates.forEach(parseCalendarDate);
+    if (new Set(dates).size !== dates.length) throw new BadRequestException("Ngày chấm bị trùng.");
+    await this.periods.assertOpen(dates);
     const touched = await this.prisma.$transaction(async tx => {
-      // Serialize concurrent editors even when there are no previous punches.
+      // Serialize editors for this employee, including days without logs.
       await tx.$queryRaw`SELECT id FROM "Employee" WHERE id = ${employeeId} FOR UPDATE`;
-      const current = await readDayPunches(tx, employeeId, date, zone);
-      const { removed, added } = changedPunches(current, input);
-      if (!added.length && !removed.length) return [];
-      if (removed.length) await tx.attendanceRawLog.deleteMany({
-        where: { employeeId, source: "hand", id: { in: removed.map(p => p.id) } },
-      });
-      const instant = (time: string) => new Date(zonedInstant(date, +time.slice(0, 2) * 60 + +time.slice(3), zone));
-      if (added.length) await tx.attendanceRawLog.createMany({
-        data: added.map(p => ({
-          employeeId, employeeCode: employee.code, punchTime: instant(p.time),
-          direction: p.direction || null, source: "hand",
-        })),
-      });
-      await tx.auditLog.create({ data: {
-        ...this.audit.contextFields(), actorId: user.account?.employeeId ?? undefined,
-        action: "attendance.hand_punches", entityType: "Employee", entityId: employeeId,
-        beforeValue: { date, removed }, afterValue: { date, added: added.map(p => ({ time: p.time, direction: p.direction })) },
-      } });
-      return [...removed, ...added].map(p => ({ employeeId, punchTime: instant(p.time) }));
+      const edits = [];
+      for (const day of days) {
+        const current = await readDayPunches(tx, employeeId, day.date, zone);
+        const diff = changedPunches(current, day);
+        if (diff.removed.length || diff.added.length) edits.push({ date: day.date, ...diff });
+      }
+      const changes = [];
+      for (const { date, added, removed } of edits) {
+        if (removed.length) await tx.attendanceRawLog.deleteMany({
+          where: { employeeId, source: "hand", id: { in: removed.map(p => p.id) } },
+        });
+        const instant = (time: string) => new Date(zonedInstant(date, +time.slice(0, 2) * 60 + +time.slice(3), zone));
+        if (added.length) await tx.attendanceRawLog.createMany({
+          data: added.map(p => ({
+            employeeId, employeeCode: employee.code, punchTime: instant(p.time),
+            direction: p.direction || null, source: "hand",
+          })),
+        });
+        await tx.auditLog.create({ data: {
+          ...this.audit.contextFields(), actorId: user.account?.employeeId ?? undefined,
+          action: "attendance.hand_punches", entityType: "Employee", entityId: employeeId,
+          beforeValue: { date, removed }, afterValue: { date, added: added.map(p => ({ time: p.time, direction: p.direction })) },
+        } });
+        for (const p of [...removed, ...added]) changes.push({ employeeId, punchTime: instant(p.time) });
+      }
+      return changes;
     });
     let warning: string | undefined;
     if (touched.length) {

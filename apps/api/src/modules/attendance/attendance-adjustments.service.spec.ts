@@ -184,6 +184,37 @@ describe("AT-37 scoped hand punches", () => {
     expect(recalculateForPunches).toHaveBeenCalledWith([{ employeeId: "qa", punchTime }], "manual");
   });
 
+  it("validates all days, keeps identical times on different dates and recalculates only once", async () => {
+    const { service, prisma, periods, createMany, recalculateForPunches } = editor();
+    const day = { previousIds: ["device"], punches: [{ time: "09:17", direction: "in" }] };
+    const next = "2027-01-01";
+    await service.handPunches(user, "qa", date, { ...day, additionalDays: [{ ...day, date: next }] });
+    expect(periods.assertOpen).toHaveBeenCalledWith([date, next]);
+    expect(createMany).toHaveBeenCalledTimes(2);
+    expect(prisma.auditLog.create.mock.calls.map(([arg]) => arg.data.afterValue.date)).toEqual([date, next]);
+    expect(recalculateForPunches).toHaveBeenCalledTimes(1);
+    expect(recalculateForPunches).toHaveBeenCalledWith([date, next].map(d => ({
+      employeeId: "qa", punchTime: new Date(d + "T02:17Z"),
+    })), "manual");
+  });
+
+  it("does not write the first day when another is invalid, repeated, locked or stale", async () => {
+    const { service, periods, prisma, createMany, recalculateForPunches } = editor();
+    const day = { previousIds: ["device"], punches: [{ time: "09:17", direction: "" }] };
+    const submit = (other: string) => service.handPunches(user, "qa", date, {
+      ...day, additionalDays: [{ date: other, previousIds: [], punches: [] }],
+    });
+    await expect(submit(date)).rejects.toThrow("trùng");
+    await expect(submit("2026-11-31")).rejects.toThrow("không hợp lệ");
+    periods.assertOpen.mockRejectedValueOnce(new Error("Kỳ đã chốt"));
+    await expect(submit("2026-11-30")).rejects.toThrow("Kỳ đã chốt");
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    await expect(submit("2026-12-19")).rejects.toThrow("đã thay đổi");
+    expect(createMany).not.toHaveBeenCalled();
+    expect(prisma.auditLog.create).not.toHaveBeenCalled();
+    expect(recalculateForPunches).not.toHaveBeenCalled();
+  });
+
   it("removes only the selected employee's own hand logs, never a device or mobile punch", async () => {
     const { service, prisma, deleteMany, createMany, recalculateForPunches } = editor();
     const hand = { ...original, source: "hand", id: "hand", punchTime: new Date(date + "T09:17:00+07:00") };

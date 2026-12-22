@@ -12,8 +12,8 @@ export async function readRows(form: FormData, year: number) {
   const file = form.get("file") as File;
   if (!file || !file.name.toLowerCase().endsWith(".xlsx") || file.size > 5 * 1024 * 1024)
     throw Error("Chọn tệp .xlsx tối đa 5 MB.");
-  const { Workbook } = await import("exceljs");
-  const book = new Workbook();
+  const { default: ExcelJS } = await import("exceljs");
+  const book = new ExcelJS.Workbook();
   await book.xlsx.load(await file.arrayBuffer()).catch(() => {
     throw Error("Không đọc được tệp Excel.");
   });
@@ -30,14 +30,20 @@ export async function readRows(form: FormData, year: number) {
     to > sheet.rowCount
   )
     throw Error("Chọn từ 1 đến 200 dòng có trong tệp.");
-  const [code, date, hours] = ["code", "date", "hours"].map((k) => String(form.get(k)).trim().toUpperCase());
-  if (![code, date, hours].every((key) => /^[A-Z]{1,2}$/.test(key)) || new Set([code, date, hours]).size !== 3)
-    throw Error("Chọn ba cột khác nhau.");
+  const keys = ["code", "date", "hours"];
+  if (form.has("note")) keys.push("note");
+  const columns = keys.map(key => String(form.get(key) ?? "").trim().toUpperCase());
+  const [code, date, hours, note] = columns;
+  if (!columns.every(key => /^[A-Z]{1,2}$/.test(key)) || new Set(columns).size !== columns.length)
+    throw Error("Chọn một cột riêng cho mỗi trường dữ liệu.");
   const rows: CompensationImportRow[] = [];
   for (let n = from; n <= to; n++) {
     const row = sheet.getRow(n);
     if (!row.hasValues) continue;
+    const text = note ? row.getCell(note).text.trim() : "";
+    if (text.length > 500) throw Error("Ghi chú ở dòng " + n + " vượt quá 500 ký tự.");
     const line = {
+      ...(text ? { note: text } : {}),
       code: row.getCell(code).text.trim(),
       date: dateOf(row.getCell(date).value),
       hours: Number(row.getCell(hours).text.trim().replace(",", ".")),

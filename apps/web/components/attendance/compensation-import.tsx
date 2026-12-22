@@ -1,14 +1,23 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
-import { compensationImports, importCompensation } from "@/lib/compensatory-actions";
+import {
+  compensationImports,
+  importCompensation,
+} from "@/lib/compensatory-actions";
 import { readRows } from "@/lib/compensatory-import";
+import { MachineSelect } from "./attendance-machine-select";
+import { useImportFileNotice } from "./import-file-notice";
+import { excelColumn } from "@/lib/attendance-device-import-format";
+import { Plus, X } from "@/lib/icons";
+import machine from "./attendance-machines.module.css";
 import { displayDate } from "./days-off-ui";
 import s from "./days-off.module.css";
 import ui from "./leave-reports.module.css";
 
 function ImportHistory() {
-  const [result, setResult] = useState<Awaited<ReturnType<typeof compensationImports>>>();
+  const [result, setResult] =
+    useState<Awaited<ReturnType<typeof compensationImports>>>();
   useEffect(() => {
     void compensationImports()
       .then(setResult)
@@ -21,7 +30,14 @@ function ImportHistory() {
       <table className={s.grid}>
         <thead>
           <tr>
-            {["Ngày nhập", "Người nhập", "Tệp", "Loại", "Năm", "Dòng thay đổi"].map((t) => (
+            {[
+              "Ngày nhập",
+              "Người nhập",
+              "Tệp",
+              "Loại",
+              "Năm",
+              "Dòng thay đổi",
+            ].map((t) => (
               <th key={t}>{t}</th>
             ))}
           </tr>
@@ -51,6 +67,17 @@ function ImportHistory() {
     </div>
   );
 }
+const fields = [
+  { value: "code", label: "Mã nhân sự" },
+  { value: "date", label: "Ngày" },
+  { value: "hours", label: "Số giờ" },
+  { value: "note", label: "Ghi chú" },
+];
+const columns = Array.from({ length: 702 }, (_, i) => ({
+  value: excelColumn(i),
+  label: excelColumn(i),
+}));
+
 export function CompensationImport({
   mode,
   year,
@@ -61,7 +88,18 @@ export function CompensationImport({
   close: () => void;
 }) {
   const router = useRouter();
-  const [preview, setPreview] = useState<Awaited<ReturnType<typeof readRows>>>();
+  const missingFile = useImportFileNotice();
+  const [mapping, setMapping] = useState([
+    { field: "code", column: "A" },
+    { field: "hours", column: "C" },
+    { field: "date", column: "B" },
+  ]);
+  const change = (index: number, patch: { field?: string; column?: string }) =>
+    setMapping((items) =>
+      items.map((item, i) => (i === index ? { ...item, ...patch } : item)),
+    );
+  const [preview, setPreview] =
+    useState<Awaited<ReturnType<typeof readRows>>>();
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   if (mode === "history")
@@ -89,22 +127,42 @@ export function CompensationImport({
             setError("");
             try {
               if (!preview) {
-                setPreview(await readRows(new FormData(e.currentTarget), year));
+                if (
+                  mapping.some((row) => !row.field || !row.column) ||
+                  new Set(mapping.map((row) => row.field)).size !==
+                    mapping.length ||
+                  !["code", "date", "hours"].every((field) =>
+                    mapping.some((row) => row.field === field),
+                  )
+                )
+                  throw Error(
+                    "Chọn đủ mã nhân sự, ngày, số giờ và không để trùng trường.",
+                  );
+                const form = new FormData(e.currentTarget);
+                for (const row of mapping) form.set(row.field, row.column);
+                setPreview(await readRows(form, year));
                 return;
               }
-              const result = await importCompensation({ ...preview, opening: mode === "opening", year });
+              const result = await importCompensation({
+                ...preview,
+                opening: mode === "opening",
+                year,
+              });
               if (!result.ok) return setError(result.error);
               router.refresh();
               close();
             } catch (ex) {
-              setError(ex instanceof Error ? ex.message : "Không thể nhập dữ liệu.");
+              setError(
+                ex instanceof Error ? ex.message : "Không thể nhập dữ liệu.",
+              );
             } finally {
               setBusy(false);
             }
           }}
         >
           <strong>
-            {mode === "opening" ? "Import tồn đầu kỳ" : "Import nghỉ bù"} năm {year}
+            {mode === "opening" ? "Import tồn đầu kỳ" : "Import nghỉ bù"} năm{" "}
+            {year}
           </strong>
           <span>
             {mode === "opening"
@@ -116,31 +174,98 @@ export function CompensationImport({
               <div className={s.fields}>
                 <label>
                   Từ hàng
-                  <input name="from" type="number" defaultValue={2} min={1} required />
+                  <input
+                    name="from"
+                    type="number"
+                    defaultValue={2}
+                    min={1}
+                    required
+                  />
                 </label>
                 <label>
                   Đến hàng
-                  <input name="to" type="number" min={1} placeholder="Dòng cuối" />
+                  <input
+                    name="to"
+                    type="number"
+                    min={1}
+                    placeholder="Dòng cuối"
+                  />
                 </label>
               </div>
-              <div className={s.fields}>
-                {[
-                  ["Mã nhân sự", "code", "A"],
-                  ["Số giờ", "hours", "C"],
-                  ["Ngày", "date", "B"],
-                ].map(([label, name, value]) => (
-                  <label key={name}>
-                    {label} · Cột *
-                    <input name={name} defaultValue={value} pattern="[A-Za-z]{1,2}" maxLength={2} required />
-                  </label>
-                ))}
+              <div className={machine.importFields}>
+                <div className={machine.mappingRows}>
+                  <div className={machine.mappingLabels}>
+                    <span>Trường *</span>
+                    <span>Cột *</span>
+                  </div>
+                  {mapping.map((row, index) => (
+                    <div className={machine.mappingRow} key={index}>
+                      <MachineSelect
+                        searchable
+                        disabled={busy}
+                        label={"Trường dữ liệu " + (index + 1)}
+                        placeholder="Trường dữ liệu"
+                        options={fields}
+                        value={row.field}
+                        onChange={(field) => change(index, { field })}
+                      />
+                      <MachineSelect
+                        searchable
+                        disabled={busy}
+                        label={"Cột " + (index + 1)}
+                        placeholder="Cột"
+                        options={columns}
+                        value={row.column}
+                        onChange={(column) => change(index, { column })}
+                      />
+                      <button
+                        type="button"
+                        className={machine.removeMapping}
+                        disabled={busy}
+                        aria-label={"Xóa ánh xạ " + (index + 1)}
+                        onClick={() =>
+                          setMapping((items) =>
+                            items.filter((_, i) => i !== index),
+                          )
+                        }
+                      >
+                        <X size={18} />
+                      </button>
+                    </div>
+                  ))}
+                  {mapping.length < fields.length && (
+                    <button
+                      type="button"
+                      className={machine.addMapping}
+                      disabled={busy}
+                      aria-label="Thêm ánh xạ cột"
+                      onClick={() =>
+                        setMapping((items) => [
+                          ...items,
+                          { field: "", column: "" },
+                        ])
+                      }
+                    >
+                      <Plus size={16} />
+                    </button>
+                  )}
+                </div>
               </div>
+              {missingFile.notice}
               <label>
                 Đính kèm file excel .xlsx
-                <input type="file" name="file" accept=".xlsx" required />
+                <input
+                  type="file"
+                  name="file"
+                  accept=".xlsx"
+                  required
+                  disabled={busy}
+                  onInvalid={missingFile.onInvalid}
+                />
               </label>
               <span className={s.small}>
-                Nhập tối đa 200 dòng từ trang tính đầu tiên. Ngày theo định dạng dd/mm/yyyy.
+                Nhập tối đa 200 dòng từ trang tính đầu tiên. Ngày theo định dạng
+                dd/mm/yyyy.
               </span>
             </>
           ) : (
@@ -152,6 +277,9 @@ export function CompensationImport({
                     <th>Mã nhân sự</th>
                     <th>Ngày</th>
                     <th>Số giờ</th>
+                    {mapping.some((row) => row.field === "note") && (
+                      <th>Ghi chú</th>
+                    )}
                   </tr>
                 </thead>
                 <tbody>
@@ -160,6 +288,9 @@ export function CompensationImport({
                       <td>{r.code}</td>
                       <td>{displayDate(r.date)}</td>
                       <td>{r.hours}</td>
+                      {mapping.some((row) => row.field === "note") && (
+                        <td>{r.note}</td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

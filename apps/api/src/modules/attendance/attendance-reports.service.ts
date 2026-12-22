@@ -269,8 +269,14 @@ export class AttendanceReportsService {
           .sort((a,b) => a.label.localeCompare(b.label, "vi") || a.key.localeCompare(b.key));
         return absenceReport(people, ranges, kinds, from, to);
       }
-      case "overtime":
-        return overtimeRequestReport(people, await this.overtime(ids, `${from.slice(0, 4)}-01-01`, `${to.slice(0, 4)}-12-31`), from, to);
+      case "overtime": {
+        // Trial scopes only this report to the final calendar year. Clip the
+        // rows as well as the query: a single approval can straddle New Year.
+        const year = to.slice(0, 4);
+        const start = year + "-01-01";
+        const requests = await this.overtime(ids, start, year + "-12-31");
+        return overtimeRequestReport(people, requests, from < start ? start : from, to);
+      }
       case "late":
       case "early":
         return punctualityReport(people, await this.fineDays(ids,from,to,timeZone,user,templateId), key === "late" ? "lateMinutes" : "earlyMinutes");
