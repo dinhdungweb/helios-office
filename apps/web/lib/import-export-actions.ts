@@ -196,8 +196,10 @@ export async function getContractExportFields() {
   return call<ContractExportField[]>("GET", "/contracts/export/fields", undefined, "Không đọc được danh sách trường hợp đồng.");
 }
 
-export async function getContractExportHistory(page: number) {
+export async function getContractExportHistory(page: number, query = "") {
+  const filters = new URLSearchParams(query);
+  filters.set("page", String(page));
   return call<{ items: DeviceExportEntry[]; total: number; page: number; limit: number }>(
-    "GET", "/contracts/export/history?page=" + page, undefined, "Không tải được lịch sử export hợp đồng."
+    "GET", "/contracts/export/history?" + filters.toString(), undefined, "Không tải được lịch sử export hợp đồng."
   );
 }

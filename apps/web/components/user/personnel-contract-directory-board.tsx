@@ -373,7 +373,7 @@ export function PersonnelContractDirectoryBoard({
   const exportContracts = (selection: PersonnelContractRecord[]) => {
     if (!canExport || serverExport.running) return;
     const trigger = document.activeElement?.getBoundingClientRect();
-    setExportSelection({ left: trigger?.left ?? window.innerWidth - 249, top: (trigger?.bottom ?? 100) + 6, params: {
+    setExportSelection({ left: trigger?.left ?? window.innerWidth - 249, top: (trigger?.bottom ?? 100) - 0.5, params: {
       ...(filter ? { filter } : {}),
       ...(tab === "ended" ? { status: "ended" } : {}),
       // Both lists follow the current sort and grouping, before pagination.

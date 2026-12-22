@@ -573,7 +573,7 @@ function validExportGroups(value:unknown): value is ExportAction[][] {
     new Set(value.flat()).size === value.flat().length;
 }
 
-export function MachineHistory({ progress = false, exportType, job }: { progress?: boolean; exportType?: string; job?: string }) {
+export function MachineHistory({ progress = false, exportType, job, historyQuery }: { historyQuery?: string; progress?: boolean; exportType?: string; job?: string }) {
   const contracts = exportType === "contracts";
   const [rows, update] = useState<DeviceExportEntry[] | null>(null);
   const [groups,setGroups] = useState(defaultExportGroups);
@@ -630,7 +630,7 @@ export function MachineHistory({ progress = false, exportType, job }: { progress
     let timer: ReturnType<typeof setTimeout>;
     const refresh = async () => {
       try {
-        const res = progress ? await getRecentExports(page, exportType, job) : exportType === "contracts" ? await getContractExportHistory(page) : await getDeviceExportHistory();
+        const res = progress ? await getRecentExports(page, exportType, job) : exportType === "contracts" ? await getContractExportHistory(page, historyQuery) : await getDeviceExportHistory();
         if (gone) return;
         if (!res.ok) {
           warn(res.error);
@@ -657,7 +657,7 @@ export function MachineHistory({ progress = false, exportType, job }: { progress
       gone = true;
       clearTimeout(timer);
     };
-  }, [progress, page, revision, exportType, job]);
+  }, [progress, page, revision, exportType, job, historyQuery]);
   const remove = async () => {
     if (removing || !pending.length) return;
     setRemoving(true);
@@ -785,9 +785,9 @@ export function MachineHistory({ progress = false, exportType, job }: { progress
                           <FileDownload size={15} /> Hoàn thành
                         </button>
                       ) : r.status === "failed" ? (
-                        "Thất bại"
+                        contracts ? "Lỗi" : "Thất bại"
                       ) : (
-                        "Đang xử lý"
+                        contracts ? "Đang chờ" : "Đang xử lý"
                       )}
                     </td>
                     <td>{r.status === "ready" ? "100%" : "—"}</td>

@@ -1,3 +1,9 @@
+## 22/12/2026 · CT-15 · Hậu kiểm Excel hợp đồng và bộ lọc lịch sử
+
+Production 897cc32, Chrome hồ sơ Dũng. Kiểm tra web, API, worker cùng mã. Trước khi thử có 5 lượt xuất. Chọn 1 hợp đồng, chọn Mã HĐ, Tình trạng và Hiệu lực từ ngày. Tiến trình đúng một bản ghi 100%, lịch sử tăng lên 6, mở lại còn đúng ba trường. Thử Tải xuống và Tải lại, xác nhận một tệp lưu trên máy, mở lại bằng Calc trên bản sao đúng 3 tiêu đề và 3 giá trị so với danh sách. Chưa xác nhận riêng bản tải thứ hai. Bộ dữ liệu QA có đủ 41 trường, mở lại bằng Calc giữ nguyên 41 giá trị.
+
+Đối chiếu thêm thanh tìm kiếm của Trial. Tìm theo tiêu đề gồm số bản ghi, tên đối tượng và ngày, không theo nhãn trạng thái. Bộ lọc riêng có nhiều trạng thái, người thực hiện và hai mốc ngày. Helios chỉ cho xem lịch sử của chính mình. Kiểm tra Chrome QA với 2 lượt giả lập, lọc Đang chờ không có kết quả, kết hợp thêm Hoàn thành, tác giả và cùng ngày rồi tìm theo tiêu đề trả về đúng một dòng. Chỉnh lại độ cao thông báo, vị trí menu và hàng tiêu đề. Không thay đổi cấu hình chấm công.
+
 ## 22/12/2026 · CT-15 · Chọn trường và lịch sử export hợp đồng
 
 Đối chiếu Chrome hồ sơ Dũng, từ Export chung và Export sau khi chọn dòng trên Trial. Xuất một hợp đồng với Mã HĐ, Tình trạng, Hiệu lực từ ngày. Tệp mẫu có Sheet1, một dòng tiêu đề và một dòng dữ liệu theo thứ tự chọn. Đã xem lịch sử, dòng đã xoá file, menu Tải lại và Xem tiến trình. Không xóa dữ liệu.

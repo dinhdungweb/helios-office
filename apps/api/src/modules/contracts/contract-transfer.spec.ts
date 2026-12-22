@@ -209,3 +209,21 @@ describe("CT-15 contract field selection", () => {
     await expect(controller.history(actor, 0)).rejects.toThrow("Trang");
   });
 });
+
+describe("CT-15 history filters", () => {
+  it("combines local days, multiple statuses and owner without widening permissions", async () => {
+    const { contractHistoryFilter, contractJobTitle } = await import("./contract-history-filter");
+    const day = "2026-12-22";
+    const { where, term } = contractHistoryFilter("hr", { date_from: day, date_to: day, status: "DONE,ERROR", s: " 1 Bản ghi " });
+    expect(where).toEqual({
+      type: "contracts", createdById: "hr", status: { in: ["ready", "failed"] },
+      createdAt: { gte: new Date("2026-12-21T17:00Z"), lt: new Date("2026-12-22T17:00Z") }
+    });
+    expect(term).toBe("1 bản ghi");
+    expect(contractJobTitle({ rowCount: 1, createdAt: new Date("2026-12-21T18:00Z") })).toBe("1 bản ghi Hợp đồng lao động ngày 22/12/2026.");
+    expect(contractHistoryFilter("hr", { author: "other" }).where).toMatchObject({ createdById: "hr", id: { in: [] } });
+    for (const args of [{ status: "ANY" }, { date_from: "2026-02-30" }, { date_from: day, date_to: "2026-12-21" }, { s: ["bad"] }]) {
+      expect(() => contractHistoryFilter("hr", args)).toThrow();
+    }
+  });
+});
