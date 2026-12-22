@@ -41,15 +41,33 @@ function SidebarSubmenu({ item, selected, mobile, className, content }: { item: 
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const trigger = useRef<HTMLButtonElement>(null);
-  return <div className={styles.submenuGroup}
+  const entry = useRef<HTMLAnchorElement>(null);
+  const daysOff = item.key === "leave" && !mobile;
+  return <div className={styles.submenuGroup} data-days-off={item.key === "leave" || undefined}
     onPointerEnter={event => { if (!mobile && event.pointerType === "mouse") setOpen(true); }}
-    onPointerLeave={event => { if (!mobile && event.pointerType === "mouse" && !event.currentTarget.contains(document.activeElement)) setOpen(false); }}
+    onPointerLeave={event => { if (!mobile && event.pointerType === "mouse" && (!event.currentTarget.contains(document.activeElement) || (daysOff && !document.activeElement?.matches(":focus-visible")))) setOpen(false); }}
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}
-    onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); setOpen(false); trigger.current?.focus(); } }}>
-    <button ref={trigger} type="button" className={`${className} ${mobile ? "user-mobile-nav-button" : "user-rail-link-button"}`} aria-expanded={open} aria-current={selected ? "true" : undefined}
-      onClick={event => setOpen(value => !mobile && event.detail > 0 ? true : !value)}>{content}</button>
+    onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); setOpen(false); (entry.current ?? trigger.current)?.focus(); } }}>
+    {daysOff && item.href ? (
+      <Link href={item.href} ref={entry} className={className} aria-expanded={open}
+        aria-current={selected ? "true" : undefined}
+        onClick={event => {
+          if (event.detail && !open && window.matchMedia("(hover: none)").matches) {
+            event.preventDefault();
+            setOpen(true);
+          } else setOpen(false);
+        }}
+        onKeyDown={event => {
+          if (event.key === "ArrowRight" || event.key === "ArrowDown" || event.key === " ") {
+            event.preventDefault();
+            setOpen(true);
+            requestAnimationFrame(() => entry.current?.nextElementSibling?.querySelector("a")?.focus());
+          }
+        }}>{content}</Link>
+    ) : <button ref={trigger} type="button" className={`${className} ${mobile ? "user-mobile-nav-button" : "user-rail-link-button"}`} aria-expanded={open} aria-current={selected ? "true" : undefined}
+      onClick={event => setOpen(value => !mobile && event.detail > 0 ? true : !value)}>{content}</button>}
     {open ? <div className={`${styles.submenu} ${mobile ? styles.mobileSubmenu : ""}`} aria-label={`Các mục ${item.label}`}>
-      {item.children?.map(child => <Link key={child.href} href={child.href} aria-current={pathname === child.href ? "page" : undefined}
+      {item.children?.map(child => <Link key={child.href} href={child.href} aria-current={pathname === child.href || (item.key === "leave" && pathname.startsWith(child.href + "/")) ? "page" : undefined}
         onClick={() => setOpen(false)}>{child.label}</Link>)}
     </div> : null}
   </div>;

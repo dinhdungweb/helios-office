@@ -1,3 +1,4 @@
+import { holidayFor } from "../shifts/holiday-scope";
 import { contractPayPeriods } from "../contracts/contract-salary-periods";
 import { mealOrderBy, mealOrganizationScope, matchesMealFilter } from "./meal-sort";
 import { loadTimesheetLeave, type TimesheetLeaveDay } from "./timesheet-leave";
@@ -234,7 +235,7 @@ export class AttendanceTimesheetService {
       const typesByDate = new Map<string,string[]>();
       const cells: TimesheetCell[] = dates.map((date) => {
         const key = `${employee.id}:${date}`;
-        const holiday = holidayByDate.get(date);
+        const holiday = holidayFor(holidayByDate.get(date), employee);
         const employed = date >= startDate && (!endDate || date <= endDate);
         const assignment = assignmentByCell.get(key);
         const plan = effectivePlanDay(plans, employee, date, today, assignment, timeZone);
@@ -406,7 +407,7 @@ export class AttendanceTimesheetService {
       leaveReasons: leaveData.reasons,
       departments: [...new Map(departmentPeople.map((person) => [person.department.id, { id: person.department.id, name: person.department.name }])).values()],
       dates: dates.map((date) => {
-        const holiday = holidayByDate.get(date);
+        const holiday = holidayFor(holidayByDate.get(date));
         return { date, weekday: isoWeekday(date), holiday: holiday ? { name: holiday.name, type: holiday.type } : null };
       }),
       ...paginated(rows.filter(row=>matchesMealFilter(row.employee,mealFilter)), total, query)

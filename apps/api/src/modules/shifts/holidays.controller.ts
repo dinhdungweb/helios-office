@@ -1,3 +1,4 @@
+import { HolidayBatchDto } from "./holiday-batch.dto";
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import { CurrentUser } from "../auth/current-user.decorator";
@@ -16,6 +17,20 @@ import { ATTENDANCE_READ_PERMISSIONS, ATTENDANCE_SETUP_PERMISSION } from "./shif
 @Controller("holidays")
 export class HolidaysController {
   constructor(private readonly holidays: HolidaysService) {}
+
+  @Get("list")
+  async list(@CurrentUser() user: AuthenticatedUser) {
+    const manage = user.account?.adminRole === "system_admin" ||
+      !!user.account?.effectivePermissionKeys.includes(ATTENDANCE_SETUP_PERMISSION);
+    return this.holidays.listWithCreators(user, manage);
+  }
+
+  @Post("batch")
+  @RequirePermissions(ATTENDANCE_SETUP_PERMISSION)
+  async createBatch(@Body() body: HolidayBatchDto, @CurrentUser() user: AuthenticatedUser) {
+    await this.holidays.assertCanCreate(user);
+    return this.holidays.createBatch(body, user.account?.employeeId ?? undefined);
+  }
 
   @Get()
   @ApiOkResponse({ description: "Holidays, make-up working days and company days off of a year (AT-10)." })

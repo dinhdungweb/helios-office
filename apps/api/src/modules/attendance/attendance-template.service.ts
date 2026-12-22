@@ -1,3 +1,4 @@
+import { holidayFor } from "../shifts/holiday-scope";
 import { contractPayPeriods } from "../contracts/contract-salary-periods";
 import { COMPANY_ATTENDANCE_TEMPLATE_ID, COMPANY_ATTENDANCE_TEMPLATE_NAME } from "./attendance-template-bootstrap";
 import { mealOrderBy, mealOrganizationScope, matchesMealFilter } from "./meal-sort";
@@ -653,7 +654,7 @@ export class AttendanceTemplateService {
         if(!needsSchedule||!policy||date<localDate(employee.startDate.getTime(),timezone)||(employee.endDate&&date>localDate(employee.endDate.getTime(),timezone)))return [date,[] as string[]] as const;
         const state=states.get(date)!;
         const assignment=byAssignment.get(employee.id+":"+date),plan=effectivePlanDay(plans,{...employee,departmentId:state.department.id,positionId:state.position?.id??null,jobTitleId:state.jobTitle?.id??null},date,today,assignment,timezone);
-        const resolved=resolveDayShift({date,assignment:plan?{shiftId:plan.shiftIds[0]??null}:assignment,departmentDefaultShiftId:state.department.id===employee.department.id?employee.department.defaultShiftId:departments.find(d=>d.id===state.department.id)?.defaultShiftId??null,companyDefaultShiftId:policy.defaultShiftId,workWeekdays:policy.workWeekdays,holiday:byHoliday.get(date)});
+        const resolved=resolveDayShift({date,assignment:plan?{shiftId:plan.shiftIds[0]??null}:assignment,departmentDefaultShiftId:state.department.id===employee.department.id?employee.department.defaultShiftId:departments.find(d=>d.id===state.department.id)?.defaultShiftId??null,companyDefaultShiftId:policy.defaultShiftId,workWeekdays:policy.workWeekdays,holiday:holidayFor(byHoliday.get(date),{departmentId:state.department.id,positionId:state.position?.id,jobTitleId:state.jobTitle?.id})});
         planValues.set(date,factsForPlan(plan?.planId,Boolean(resolved.shiftId)));
         return [date,resolved.shiftId?(plan?.shiftIds??[resolved.shiftId]):[]] as const;
       }));

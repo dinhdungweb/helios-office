@@ -1,3 +1,7 @@
+## 22/12/2026 · LV-41 · Ba mục Ngày nghỉ trong Chấm công
+
+Đã đối chiếu trên cùng hồ sơ Chrome giữa Trial và Helios Next.js với service thật, đăng nhập QA giả lập và PostgreSQL tạm. Đã thử hover, nhấp trực tiếp, ba trang, menu chuột phải, thêm dòng, chọn vị trí, bảng năm/tháng, lịch sử, hộp thoại điều chỉnh, chốt và hoàn chốt một nhân sự, xuất Excel và xem cấu hình quỹ. Tiện ích chặn chọn tệp cục bộ. Kiểm tra hàm đọc Excel và ghi sổ riêng. Chưa thử di động hoặc production. Xem [phạm vi và kết quả đối chiếu](test-reports/2026-12-22-lv41-leave-menu.md).
+
 ## 22/12/2026 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39 · Sáu mục chấm công và phép
 
 Chrome HELIOSOFFICIAL đã thử máy và xuất 13 dòng, chỉnh phép trên hồ sơ 13165, chốt tay bảng khóa 552, checkout theo vị trí trên phân ca 1097 và đơn nghỉ bù 550, 551. Helios Chrome cục bộ thử trực tiếp menu và hộp chấm tay với PostgreSQL QA, kiểm thử phân quyền qua HTTP riêng. Đã xác nhận 230 phút và 0,4792 công thay vì 210 phút. Không loại ngày năm trước thiếu bằng chứng. [Chi tiết các ca thử và giới hạn](test-reports/2026-12-22-at32-39-trial-six.md).

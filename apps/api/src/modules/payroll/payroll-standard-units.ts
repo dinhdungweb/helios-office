@@ -1,3 +1,4 @@
+import { holidayApplies } from "../shifts/holiday-scope";
 import { ConflictException } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 import { monthChunks } from "../attendance/attendance-recalc.service";
@@ -32,7 +33,7 @@ export async function payrollStandardUnits(tx: Prisma.TransactionClient, employe
       tx.holiday.findMany({ where: { date: range } })
     ]);
     const assigned = new Map(assignments.map(row => [row.date.toISOString().slice(0, 10), row]));
-    const holiday = new Map(holidays.map(row => [row.date.toISOString().slice(0, 10), row]));
+    const holiday = new Map(holidays.filter(row=>holidayApplies(row,person)).map(row => [row.date.toISOString().slice(0, 10), row]));
     let units = 0, minutes = 0;
     for (const date of datesBetween(first, end)) {
       const assignment = assigned.get(date);

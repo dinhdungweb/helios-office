@@ -1544,6 +1544,14 @@ modules:
         status: done
         depends: [LV-34]
         note: "22/12 Đối chiếu Trial 549 với 4 và 3 chốt không nhãn qua 30/11–01/12. Báo cáo 150/75 phút, quỹ cộng 2,5/1,3 giờ đúng ngày đơn. Kiểm thử duyệt, tính lại, hủy và số dư chuyển tháng. Đã khôi phục dữ liệu QA. Xem docs/test-reports/2026-12-22-lv39-overnight.md và docs/test-reports/2026-12-21-at34-39-lv39.md."
+      - id: LV-41
+        title: Menu Ngày nghỉ, quản lý ngày nghỉ và bảng tổng hợp nghỉ bù theo tháng, năm
+        phase: 9
+        ui: [/user/attendance/holidays, /user/attendance/leave-balances, /user/attendance/compensatory, /user/attendance/settings/compensatory]
+        api: ["GET /leave-reports/compensatory", "POST /leave-reports/compensatory", "GET /leave-reports/compensatory/imports", "POST /leave-reports/compensatory/imports", "GET /holidays/list", "POST /holidays/batch"]
+        status: partial
+        depends: [AT-10, AT-34, LV-39]
+        note: "22/12 Đã nối ba mục Ngày nghỉ, chọn phạm vi, nghỉ bù tháng/năm, chi tiết, Excel và chốt tay. Còn khác Trial về nhóm ngày, chính sách theo đối tượng, cấp chốt, chốt tự động và ứng trước. Xem docs/test-reports/2026-12-22-lv41-leave-menu.md."
       - id: LV-40
         title: Cài đặt chung của Đơn từ làm đổi cách tính công và cách duyệt như 1Office
         phase: 9

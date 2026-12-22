@@ -1,3 +1,4 @@
+import { holidayApplies, holidayScopeSelect } from "../shifts/holiday-scope";
 import { BadRequestException, ForbiddenException, Injectable } from "@nestjs/common";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
@@ -88,7 +89,7 @@ export class LeaveCalendarService {
         },
         select: { id: true, code: true, type: true, status: true, payload: true, requesterId: true }
       }),
-      this.prisma.holiday.findMany({ where: { date: { gte: dbDate(first), lte: dbDate(last) } }, select: { date: true, name: true, type: true } })
+      this.prisma.holiday.findMany({ where: { date: { gte: dbDate(first), lte: dbDate(last) } }, select: { date: true, name: true, type: true, ...holidayScopeSelect } })
     ]);
 
     const byPerson = new Map<string, CalendarEntry[]>();
@@ -96,7 +97,7 @@ export class LeaveCalendarService {
       const entries = entriesOf(request).filter((entry) => entry.date >= first && entry.date <= last);
       byPerson.set(request.requesterId, [...(byPerson.get(request.requesterId) ?? []), ...entries]);
     }
-    const holidayOf = new Map(holidays.map((item) => [iso(item.date), item]));
+    const holidayOf = new Map(holidays.filter(item => holidayApplies(item, {departmentId})).map((item) => [iso(item.date), item]));
 
     return {
       month,

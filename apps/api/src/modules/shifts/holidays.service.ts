@@ -1,3 +1,4 @@
+import type { HolidayBatchDto } from "./holiday-batch.dto";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { HolidayType, Prisma, type Holiday } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
@@ -53,6 +54,79 @@ export class HolidaysService {
     }
   }
 
+  async listWithCreators(user: AuthenticatedUser, manage:boolean) {
+    let canCreate = manage;
+    if (manage) {
+      try { await this.assertCanCreate(user); }
+      catch (error) {
+        if (!(error instanceof ForbiddenException)) throw error;
+        canCreate = false;
+      }
+    }
+    const holidays = await this.prisma.holiday.findMany({ orderBy: { date: "desc" } });
+    const logs = await this.prisma.auditLog.findMany({
+      where: { entityType:"Holiday", action:"holiday.create", entityId:{ in: holidays.map(h=>h.id) } },
+      select: { entityId:true, actorAccount:{select:{displayName:true}} }
+    });
+    const names = new Map(logs.map(log=>[log.entityId,log.actorAccount?.displayName]));
+    const select = {id:true,name:true} as const;
+    const orderBy = {name:"asc"} as const;
+    const target = (key:"departmentIds"|"positionIds"|"jobTitleIds") => manage ? {} :
+      {id:{in: holidays.flatMap(h=>h[key])}};
+    const [departments,positions,jobTitles] = await Promise.all([
+      this.prisma.department.findMany({where:target("departmentIds"),select,orderBy}),
+      this.prisma.jobPosition.findMany({where:target("positionIds"),select,orderBy}),
+      this.prisma.jobTitle.findMany({where:target("jobTitleIds"),select,orderBy})
+    ]);
+    const options = (rows:{id:string;name:string}[])=>rows.map(r=>({value:r.id,label:r.name}));
+    return {manage,canCreate,targets:{departmentIds:options(departments),positionIds:options(positions),jobTitleIds:options(jobTitles)},rows:holidays.map(h=>({...toView(h), creator:names.get(h.id)??null}))};
+  }
+
+  private async checkTargets(rows:CreateHolidayDto[]) {
+    const unique = (key:"departmentIds"|"positionIds"|"jobTitleIds") => [...new Set(rows.flatMap(row=>row[key]??[]))];
+    const departments=unique("departmentIds"),positions=unique("positionIds"),titles=unique("jobTitleIds");
+    const counts=await Promise.all([
+      departments.length?this.prisma.department.count({where:{id:{in:departments}}}):0,
+      positions.length?this.prisma.jobPosition.count({where:{id:{in:positions}}}):0,
+      titles.length?this.prisma.jobTitle.count({where:{id:{in:titles}}}):0
+    ]);
+    if(counts[0]!==departments.length||counts[1]!==positions.length||counts[2]!==titles.length)
+      throw new BadRequestException("Phòng ban, vị trí hoặc chức vụ không còn hợp lệ.");
+  }
+
+  async createBatch(dto:HolidayBatchDto, actorId?:string) {
+    await this.checkTargets(dto.rows);
+    const rows = dto.rows.flatMap(row=>{
+      const first = parseCalendarDate(row.date).getUTCFullYear();
+      const end = row.repeatUntil ?? first;
+      if (first < 2000 || end < first || end > 2100 || row.name.trim().length < 2)
+        throw new BadRequestException("Kiểm tra lý do và năm kết thúc.");
+      const dates = [];
+      for (let year=first; year<=end; year++) {
+        if (row.date.endsWith("-02-29") && new Date(Date.UTC(year,2,0)).getUTCDate()!==29) continue;
+        dates.push({...this.data({...row,date:year+row.date.slice(4)}), repeatUntil:row.repeatUntil??null});
+      }
+      return dates;
+    });
+    const dates = rows.map(row=>row.date.toISOString().slice(0,10));
+    if (rows.length>100 || new Set(dates).size!==dates.length)
+      throw new BadRequestException("Chọn tối đa 100 ngày khác nhau, kể cả ngày lặp.");
+    const result = await this.prisma.$transaction(async tx=>{
+      const holidays = await tx.holiday.createManyAndReturn({data:rows});
+      await tx.auditLog.createMany({data:holidays.map(h=>({
+        ...this.audit.contextFields(), actorId, action:"holiday.create",entityType:"Holiday",entityId:h.id,
+        afterValue:JSON.parse(JSON.stringify(h)) as Prisma.InputJsonValue
+      }))});
+      return holidays.map(toView);
+    }).catch((error:unknown)=>{ throw this.uniqueDate(error); });
+    // The queue recalculates the whole interval between the first and last
+    // dates. Do not enqueue the intervening years for a recurring holiday.
+    for (const month of new Set(dates.map(date => date.slice(0, 7)))) {
+      await this.recalc.holidaysChanged(dates.filter(date => date.startsWith(month)), actorId);
+    }
+    return result;
+  }
+
   async findByYear(year = new Date().getFullYear()) {
     const holidays = await this.prisma.holiday.findMany({
       where: { date: { gte: parseCalendarDate(`${year}-01-01`), lte: parseCalendarDate(`${year}-12-31`) } },
@@ -62,6 +136,7 @@ export class HolidaysService {
   }
 
   async create(dto: CreateHolidayDto, actorId?: string) {
+    await this.checkTargets([dto]);
     const holiday = await this.prisma.holiday.create({ data: this.data(dto) }).catch((error: unknown) => {
       throw this.uniqueDate(error);
     });
@@ -72,9 +147,10 @@ export class HolidaysService {
 
   async update(id: string, dto: UpdateHolidayDto, actorId?: string) {
     const before = await this.find(id);
-    const merged = { date: before.date.toISOString().slice(0, 10), name: before.name, type: before.type, paid: before.paid, note: before.note, ...dto };
+    const merged = { departmentIds:before.departmentIds,positionIds:before.positionIds,jobTitleIds:before.jobTitleIds,exceptional:before.exceptional,date: before.date.toISOString().slice(0, 10), name: before.name, type: before.type, paid: before.paid, note: before.note, ...dto };
 
-    const holiday = await this.prisma.holiday.update({ where: { id }, data: this.data(merged) }).catch((error: unknown) => {
+    await this.checkTargets([merged]);
+    const holiday = await this.prisma.holiday.update({ where: { id }, data: {...this.data(merged),...(dto.date&&dto.date!==before.date.toISOString().slice(0,10)?{repeatUntil:null}:{})} }).catch((error: unknown) => {
       throw this.uniqueDate(error);
     });
     await this.writeAudit("holiday.update", id, before, holiday, actorId);
@@ -111,6 +187,10 @@ export class HolidaysService {
   private data(dto: CreateHolidayDto) {
     const type = dto.type ?? HolidayType.holiday;
     return {
+      departmentIds:dto.departmentIds??[],
+      positionIds:dto.positionIds??[],
+      jobTitleIds:dto.jobTitleIds??[],
+      exceptional:type===HolidayType.company_off&&!!dto.exceptional,
       date: parseCalendarDate(dto.date),
       name: dto.name.trim(),
       type,

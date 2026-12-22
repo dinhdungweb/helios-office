@@ -1,3 +1,4 @@
+import { holidayFor, holidayApplies } from "../shifts/holiday-scope";
 import {canReadSalaryFieldFilters} from "../employee-fields/employee-salary-filter-access";
 import {canReadEmployeeCustomFields} from "../employee-fields/employee-field-access";
 import {Inject} from "@nestjs/common";
@@ -115,7 +116,7 @@ export class ShiftAssignmentsService {
         endMinute: shift.endMinute,
         status: shift.status
       })),
-      holidays: holidays.map((holiday) => ({ date: dateKey(holiday.date), name: holiday.name, type: holiday.type })),
+      holidays: holidays.filter(row => holidayApplies(row)).map((holiday) => ({ date: dateKey(holiday.date), name: holiday.name, type: holiday.type })),
       employees: employees.map((employee) => ({
         id: employee.id,
         code: employee.code,
@@ -133,7 +134,7 @@ export class ShiftAssignmentsService {
             departmentDefaultShiftId: employee.department.defaultShiftId,
             companyDefaultShiftId: policy?.defaultShiftId,
             workWeekdays: policy?.workWeekdays ?? [1, 2, 3, 4, 5],
-            holiday: holidayByDate.get(date)
+            holiday: holidayFor(holidayByDate.get(date), employee)
           });
           return { date, ...resolved, shiftIds: plan?.shiftIds ?? (resolved.shiftId ? [resolved.shiftId] : []), plan: plan ? { ...plan, canEdit: !!writeScope && planScopeContains(writeScope, plans.find(p => p.id === plan.planId)!.scope as { level: string; departmentIds?: string[]; employeeIds?: string[] }) } : null, assignmentId: plan ? null : assignment?.id ?? null, note: plan?.title ?? assignment?.note ?? null };
         })
@@ -236,7 +237,7 @@ export class ShiftAssignmentsService {
       from: query.from,
       to: query.to,
       days: dates.map((date) => {
-        const holiday = holidayByDate.get(date);
+        const holiday = holidayFor(holidayByDate.get(date), employee);
         const assignment = assignmentByDate.get(date);
         const employed = date >= startDate && (!endDate || date <= endDate);
         const plan = effectivePlanDay(plans, employee, date, today, assignment, policy?.timezone ?? "Asia/Ho_Chi_Minh");

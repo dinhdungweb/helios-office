@@ -1,3 +1,4 @@
+import { holidayApplies } from "../shifts/holiday-scope";
 import { effectivePlanDay } from "../shifts/assignment-plan";
 import { loadAssignmentPlans } from "../shifts/assignment-plan-loader";
 import { planPersonSelect } from "../shifts/assignment-plan";
@@ -93,7 +94,6 @@ export class AttendanceCalculationService {
     const loadTo = addDays(options.to, context);
     const plans = await loadAssignmentPlans(this.prisma, loadFrom, loadTo);
     const holidayRows = await this.prisma.holiday.findMany({ where: { date: { gte: dbDate(loadFrom), lte: dbDate(loadTo) } } });
-    const holidays = new Map(holidayRows.map((holiday) => [isoDate(holiday.date), { type: holiday.type, paid: holiday.paid }]));
 
     // Days of locked periods (AT-17) are never rewritten.
     const months: string[] = [];
@@ -177,7 +177,7 @@ export class AttendanceCalculationService {
           to: options.to,
           policy,
           shifts,
-          holidays,
+          holidays: new Map(holidayRows.filter(row => holidayApplies(row, employee)).map(row => [isoDate(row.date), { type: row.type, paid: row.paid }])),
           assignments: new Map(
             assignmentRows.filter((row) => row.employeeId === employee.id).map((row) => [isoDate(row.date), row.shiftId])
           ),

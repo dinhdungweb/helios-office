@@ -2,8 +2,8 @@ import type { PrismaService } from "../../common/prisma/prisma.service";
 import type { OvertimeCompensationPolicy } from "../attendance-requests/overtime-compensation.service";
 import { addDays, localDate } from "./engine/zoned-time";
 
-type Movement = {date:string; field:string; minutes:number};
-type Entry = {amount:unknown; field:string; effectiveDate:Date|null; createdAt:Date; requestId:string|null};
+type Movement = {date:string; field:string; minutes:number; manual?:boolean; note?:string; imported?:boolean};
+type Entry = {amount:unknown; kind?:string; reason?:string|null; compensatoryMinutes?:unknown; field:string; effectiveDate:Date|null; createdAt:Date; requestId:string|null};
 type Source = {type:string; status:string; payload:unknown; overtimeCreditSource:{minutesByDate:unknown}|null};
 
 // Reduce each request once, after cancellations and recalculations. A ledger
@@ -27,7 +27,13 @@ export function compensationMovements(year:number, entries:Entry[], sources:Map<
         ? addDays(carryOverExpiresAt.toISOString().slice(0,10),1)
         : localDate(entry.createdAt.getTime(),zone)
     );
-    movements.push({date:entry.field==="carriedOver"?year+"-01-01":date,field:entry.field,minutes:Number(entry.amount)*minutesPerDay});
+    const imported=entry.kind==="compensation_import"||entry.kind==="compensation_opening";
+    movements.push({
+      date:entry.field==="carriedOver"?year+"-01-01":date,
+      field:entry.kind==="compensation_opening"?"opening":entry.field,
+      minutes:entry.compensatoryMinutes == null ? Number(entry.amount)*minutesPerDay : Number(entry.compensatoryMinutes),
+      ...(imported||entry.kind==="compensation_manual"?{manual:!imported,imported,note:entry.reason??""}:{}),
+    });
   }
   for(const rows of grouped.values()){
     const first=rows[0], request=sources.get(first.requestId!);
@@ -60,7 +66,7 @@ export function compensationPeriod(entries:Movement[],from:string,to:string,toda
     if(field==="carriedOver"&&date.slice(0,4)>from.slice(0,4))continue;
     found=true;
     const debit=field==="used"||field==="expired";
-    if(date<from||date===from&&field==="carriedOver")opening+=debit?-minutes:minutes;
+    if(date<from||date===from&&(field==="carriedOver"||field==="opening"))opening+=debit?-minutes:minutes;
     // Trial 557: expired credit reduces REST, not USE.
     else if(field==="expired")expired+=minutes;
     else if(field==="used")used+=minutes;
@@ -72,10 +78,10 @@ export function compensationPeriod(entries:Movement[],from:string,to:string,toda
   return {COMPENSATORY_BEGIN:hours(opening),COMPENSATORY_ADD:hours(added),COMPENSATORY_USE:used?hours(-used):0,COMPENSATORY_REST:hours(opening+added-used-expired)};
 }
 
-export async function loadCompensation(prisma:PrismaService,ids:string[],policy:OvertimeCompensationPolicy,from:string,to:string,zone:string) {
+export async function loadCompensation(prisma:Pick<PrismaService,"leaveBalance"|"request">,ids:string[],policy:OvertimeCompensationPolicy,from:string,to:string,zone:string) {
   const balances=await prisma.leaveBalance.findMany({
     where:{employeeId:{in:ids},leaveTypeId:policy.leaveTypeId,year:{gte:Number(from.slice(0,4)),lte:Number(to.slice(0,4))}},
-    select:{employeeId:true,year:true,carryOverExpiresAt:true,transactions:{select:{field:true,amount:true,createdAt:true,requestId:true,effectiveDate:true},orderBy:{createdAt:"asc"}}}
+    select:{employeeId:true,year:true,carryOverExpiresAt:true,transactions:{select:{field:true,amount:true,kind:true,reason:true,compensatoryMinutes:true,createdAt:true,requestId:true,effectiveDate:true},orderBy:{createdAt:"asc"}}}
   });
   const requestIds=[...new Set(balances.flatMap(row=>row.transactions.flatMap(item=>item.requestId?[item.requestId]:[])))];
   const requests=requestIds.length?await prisma.request.findMany({

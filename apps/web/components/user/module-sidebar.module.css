@@ -156,3 +156,24 @@
   color: var(--color-accent-primary);
 }
 .mobileSubmenu { position: fixed; left: 12px; right: 12px; bottom: 72px; top: auto; min-width: 0; }
+
+.submenuGroup[data-days-off] > a { width: 100%; }
+.submenuGroup[data-days-off] .submenu {
+  padding: 12px;
+  gap: 2px;
+  background: var(--color-surface-muted);
+}
+.submenuGroup[data-days-off] .submenu a {
+  padding: 10px 12px;
+  font-size: var(--font-size-base, 14px);
+  line-height: 21px;
+}
+.submenuGroup[data-days-off] .submenu a:hover,
+.submenuGroup[data-days-off] .submenu a:focus-visible {
+  color: var(--color-text-primary);
+  background: var(--color-surface-strong, #f6f6f6);
+}
+.submenuGroup[data-days-off] .submenu a[aria-current="page"] {
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+}

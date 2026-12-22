@@ -1,3 +1,4 @@
+import { holidayApplies } from "../shifts/holiday-scope";
 import { effectivePlanDay, planPersonSelect } from "../shifts/assignment-plan";
 import { loadAssignmentPlans } from "../shifts/assignment-plan-loader";
 import { timingSafeEqual } from "node:crypto";
@@ -234,7 +235,7 @@ export class AttendanceCheckInService {
     };
     const resolve = (date: string) => {
       const assignment = assignments.find((row) => row.date.toISOString().slice(0, 10) === date);
-      const holiday = holidays.find((row) => row.date.toISOString().slice(0, 10) === date) ?? null;
+      const holiday = holidays.find((row) => row.date.toISOString().slice(0, 10) === date && holidayApplies(row, person ?? employee)) ?? null;
       const plan = person ? effectivePlanDay(plans, person, date, today, assignment, timeZone) : undefined;
       const resolved = resolveDayShift({
         date,

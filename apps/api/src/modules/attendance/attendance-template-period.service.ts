@@ -1,3 +1,4 @@
+import { holidayScopeSelect, holidayApplies } from "../shifts/holiday-scope";
 import { contractPayPeriods } from "../contracts/contract-salary-periods";
 import { lockedMealOrder, visibleMealRows } from "./meal-sort";
 import {readsShiftMore,shiftMoreInputs,shiftMoreRows} from "./attendance-template-shiftmore";
@@ -182,9 +183,10 @@ export class AttendanceTemplatePeriodService{
     const detail=sources.details;
     if(detail&&readsShiftMore(detail.refs)){
       hash.update(JSON.stringify([...shiftMoreRows(await shiftMoreInputs(client,ids,from,to),from,to)]));
-      hash.update(JSON.stringify(await client.holiday.findMany({
-        where:{date:{gte:new Date(from),lte:new Date(to)}},select:{date:true,type:true},orderBy:{date:"asc"}
-      })));
+      const calendar = await client.holiday.findMany({
+        where:{date:{gte:new Date(from),lte:new Date(to)}},select:{date:true,type:true,...holidayScopeSelect},orderBy:{date:"asc"}
+      });
+      hash.update(JSON.stringify(calendar.map(day=>holidayApplies(day)?{date:day.date,type:day.type}:day)));
     }
     if(detail?.refs.has("SHIFTS!IS_TIMECHANGE_LEAVE"))hash.update(JSON.stringify(await client.shift.findMany({
       select:{id:true,timeChangeLeave:true},orderBy:{id:"asc"}

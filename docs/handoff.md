@@ -1,3 +1,7 @@
+## 22/12/2026 · LV-41 · Ba mục Ngày nghỉ trong Chấm công
+
+Nhánh codex/AT-34-leave-menu từ e523bb0. Đã nối ba mục và bộ lọc ngày nghỉ vào luồng tính công. Có migration 20261222155500_lv41_compensation_month cho API và worker dùng chung. Chỉ chạy trên DB tạm. Còn giới hạn một quy tắc mỗi ngày, lịch lặp theo năm kết thúc, chốt thủ công cấp toàn công ty và một chính sách nghỉ bù chung. Xem [phạm vi và kết quả đối chiếu](test-reports/2026-12-22-lv41-leave-menu.md).
+
 ## 22/12/2026 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39 · Sáu mục chấm công và phép
 
 Nhánh codex/AT-32-39-trial-six từ 897cc32. Đã sửa mã địa điểm Ronald Jack, chấm tay trên bảng mẫu khóa và tự checkout theo vị trí. Kiểm tra phép, báo cáo làm thêm và dữ liệu thử đã hoàn lại. Xem [bằng chứng và phần còn thiếu](test-reports/2026-12-22-at32-39-trial-six.md). Tiếp theo cần xác định điều kiện báo cáo Trial năm 2025, đối chiếu cấu hình nghỉ dài hạn, ưu tiên và đổi hợp đồng trùng bộ dữ liệu. Còn giới hạn từng ngày với chốt tay. Giữ partial. AT-33 để sau.

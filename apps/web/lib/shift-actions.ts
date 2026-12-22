@@ -285,3 +285,21 @@ export async function saveCalendarAssignmentsAction(input: { title: string; cell
   if (result.ok) revalidatePath("/user/attendance/shift-schedule");
   return result;
 }
+
+export async function createHolidayBatchAction(rows: Array<{date:string; name:string; type:string; paid:boolean; note:string|null; repeatUntil?:number}>) {
+  const result = await send("/holidays/batch", "POST", {rows});
+  if (result.ok) {
+    revalidatePath("/user/attendance/settings/holidays");
+    revalidatePath("/user/attendance/holidays");
+  }
+  return result;
+}
+
+export async function updateHolidayRowAction(id:string, row:import("./shift-api").HolidayTargets & {date:string;name:string;paid:boolean;type:string;note:string|null;exceptional:boolean}){
+  const result = await send("/holidays/"+encodeURIComponent(id),"PATCH",row);
+  if (result.ok) {
+    revalidatePath("/user/attendance/settings/holidays");
+    revalidatePath("/user/attendance/holidays");
+  }
+  return result;
+}
