@@ -1,3 +1,7 @@
+## 22/12/2026 · LV-41 · Nhóm ngày nghỉ và chính sách nghỉ bù
+
+Nhánh codex/AT-34-leave-menu, tiếp sau 39e46f1. Khi tích hợp cần chạy cả hai migration LV-41 theo thứ tự, tạo Prisma Client và cập nhật web, API, worker cùng nhau. Đã thử trên DB tạm. Còn kiểm chứng ưu tiên khi nhóm giao nhau, lịch chốt nền Trial và bước chọn tệp Chrome. Lối tắt lưu trên trình duyệt. Chưa đẩy main hoặc triển khai. Xem [phạm vi và bằng chứng](test-reports/2026-12-22-lv41-parity.md).
+
 ## 22/12/2026 · LV-41 · Ba mục Ngày nghỉ trong Chấm công
 
 Nhánh codex/AT-34-leave-menu từ e523bb0. Đã nối ba mục và bộ lọc ngày nghỉ vào luồng tính công. Có migration 20261222155500_lv41_compensation_month cho API và worker dùng chung. Chỉ chạy trên DB tạm. Còn giới hạn một quy tắc mỗi ngày, lịch lặp theo năm kết thúc, chốt thủ công cấp toàn công ty và một chính sách nghỉ bù chung. Xem [phạm vi và kết quả đối chiếu](test-reports/2026-12-22-lv41-leave-menu.md).

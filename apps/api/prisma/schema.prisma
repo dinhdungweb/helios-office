@@ -738,13 +738,22 @@ enum HolidayType {
 // Holidays and make-up days (AT-10), one entry per date. Lunar holidays and the day next to
 // National Day change every year, so HR enters them from the government schedule.
 model Holiday {
+  groupId String?
+  annual Boolean @default(false)
+  startMinute Int?
+  endMinute Int?
+  scopeKey String @default("")
+
+  @@index([groupId])
+  @@index([annual,date])
+  @@unique([date,scopeKey])
   repeatUntil   Int?
   departmentIds String[] @default([])
   positionIds   String[] @default([])
   jobTitleIds   String[] @default([])
   exceptional   Boolean  @default(false)
   id        String      @id @default(uuid())
-  date      DateTime    @unique @db.Date
+  date      DateTime    @db.Date
   name      String
   type      HolidayType @default(holiday)
   paid      Boolean     @default(true)
@@ -2003,6 +2012,7 @@ model LeaveBalanceTransaction {
   effectiveDate DateTime? @db.Date
   category String?
   // Preserve the entered hours when the general ledger rounds to hundredths of a day.
+  compensatoryExpiry String?
   compensatoryMinutes Decimal? @db.Decimal(10, 2)
   createdAt DateTime     @default(now())
 

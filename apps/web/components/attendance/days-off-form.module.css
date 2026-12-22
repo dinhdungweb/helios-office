@@ -1,0 +1,213 @@
+.config,
+.editor {
+  background: white;
+  color: var(--color-text-primary);
+  font-size: 14px;
+  padding: 16px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.config {
+  width: min(100%, 1000px);
+  margin: 0 auto;
+}
+.config fieldset {
+  padding: 0;
+  border: 0;
+  margin: 0;
+  min-width: 0;
+}
+.config h3 {
+  font-size: 14px;
+  margin: 16px 0 0;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+.config h3:first-child {
+  margin-top: 0;
+}
+.config summary,
+.editor summary {
+  cursor: pointer;
+  color: var(--color-primary, #f15a24);
+  font-weight: 500;
+  padding: 16px 0;
+}
+.setting {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr 240px;
+  gap: 20px;
+  padding: 12px 0;
+}
+.setting strong {
+  font-weight: 600;
+}
+.setting em {
+  display: block;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 20px;
+  margin-top: 4px;
+}
+.tabs {
+  display: flex;
+  gap: 22px;
+  overflow: auto;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+.tabs > div {
+  display: flex;
+  white-space: nowrap;
+  align-items: center;
+  height: 48px;
+  border-bottom: 2px solid transparent;
+}
+.tabs .current {
+  color: var(--color-primary, #f15a24);
+  border-color: currentColor;
+}
+.tabs button,
+.add,
+.remove {
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  font: inherit;
+  padding: 4px;
+}
+.input {
+  height: 48px;
+  border: 1px solid var(--color-border-subtle, #dfe5ef);
+  border-radius: 4px;
+  padding: 0 12px;
+  color: inherit;
+  font: inherit;
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+}
+.input:disabled {
+  background: #f6f6f6;
+  color: var(--color-text-secondary);
+}
+.config footer,
+.editor footer {
+  position: sticky;
+  bottom: 0;
+  background: white;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 0;
+  border-top: 1px solid var(--color-border-subtle);
+}
+.editor {
+  min-height: calc(100dvh - 94px);
+  margin: 16px;
+  display: flex;
+  flex-direction: column;
+}
+.editor footer {
+  margin-top: auto;
+}
+.fields {
+  display: grid;
+  width: min(550px, 100%);
+  gap: 20px;
+}
+.lines {
+  overflow: auto;
+  padding: 3px 2px;
+}
+.lines > div {
+  display: grid;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 10px;
+  grid-template-columns: repeat(6, minmax(170px, 1fr)) 28px;
+  min-width: max(1100px, 100%);
+  pointer-events: auto;
+}
+.lines .timed {
+  grid-template-columns: 180px 130px 130px repeat(4, minmax(165px, 1fr)) 28px;
+  min-width: max(1200px, 100%);
+}
+.lines span.heading {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+.add {
+  color: var(--color-primary, #f15a24);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 50%;
+  margin: 8px 0 30px;
+  position: relative;
+}
+@media (max-width: 650px) {
+  .setting {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .config,
+  .editor {
+    padding: 12px;
+  }
+  .config footer,
+  .editor footer {
+    flex-wrap: wrap;
+  }
+}
+.filter {
+  display: grid;
+  gap: 18px;
+  font-size: 14px;
+  padding: 16px;
+}
+.filter small {
+  color: var(--color-text-secondary);
+}
+.filter input,
+.filter label {
+  margin: 6px 6px 0 0;
+}
+.filter footer {
+  flex-wrap: wrap;
+}
+@media (max-width: 680px) {
+  .search:global(.user-top-search) {
+    display: flex;
+    min-width: 72px;
+    max-width: 130px;
+  }
+  .search input {
+    min-width: 0;
+  }
+}
+
+.editor :global(.form-menu-floating),
+.config :global(.form-menu-floating),
+.filter :global(.form-menu-floating) {
+  position: fixed;
+  inset: auto;
+  z-index: 150;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+}
+.editor :global(.form-control),
+.config :global(.form-control) {
+  height: 48px;
+  min-height: 48px;
+}
+@media (max-width: 680px) {
+  .editor {
+    margin: 8px;
+  }
+}

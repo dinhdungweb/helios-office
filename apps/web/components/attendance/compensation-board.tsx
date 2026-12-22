@@ -1,4 +1,5 @@
 "use client";
+import { readCriteria, matches } from "./days-off-search";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -28,6 +29,7 @@ type Staff = {
   position: { name: string } | null;
   jobTitle: { name: string } | null;
   status: string;
+  endDate?: string | null;
 };
 type Item = Period & { employee: Staff; editable: boolean };
 export type CompensationReport = {
@@ -36,6 +38,7 @@ export type CompensationReport = {
   today: string;
   admin: boolean;
   canClose: boolean;
+  canImport: boolean;
   configured: boolean;
   items: Item[];
   months: Period[];
@@ -202,6 +205,14 @@ function ChangeDialog({
   const [operationId] = useState(() => crypto.randomUUID());
   const router = useRouter();
   const adjustment = operation.kind === "adjust";
+  const quick = adjustment && !operation.ids.length;
+  const [employee, setEmployee] = useState("");
+  const [search, find] = useState("");
+  const staff = data.items
+    .filter((r) => r.editable)
+    .map((r) => ({ value: r.employee.id, label: r.employee.code + " · " + r.employee.fullName }))
+    .filter((o) => o.label.toLowerCase().includes(search.toLowerCase()))
+    .slice(0, 50);
   const title = adjustment ? "Thêm lịch sử Nghỉ bù" : operation.kind === "close" ? "Chốt" : "Hoàn chốt";
   return (
     <DaysOffModal title={title} close={() => !busy && close()}>
@@ -211,14 +222,15 @@ function ChangeDialog({
           e.preventDefault();
           if (busy) return;
           const form = new FormData(e.currentTarget);
+          if (quick && !employee) return setError("Chọn nhân sự.");
           setBusy(true);
           try {
             const result = await changeCompensation({
               operationId,
-              employeeIds: operation.ids,
+              employeeIds: quick ? [employee] : operation.ids,
               action: operation.kind === "adjust" ? kind : operation.kind,
               date: adjustment ? date : year + "-" + String(month).padStart(2, "0") + "-01",
-              ...(adjustment ? { hours: Number(form.get("hours")), note: String(form.get("note")) } : {}),
+              ...(adjustment ? { hours: Number(form.get("hours")), note: String(form.get("note") ?? "") } : {}),
             });
             if (!result.ok) return setError(result.error);
             router.refresh();
@@ -230,7 +242,43 @@ function ChangeDialog({
           }
         }}
       >
-        {adjustment ? (
+        {quick ? (
+          <>
+            <label>
+              Nhân sự *
+              <input
+                aria-label="Tìm nhân sự"
+                placeholder="Tìm theo tên hoặc mã nhân sự"
+                value={search}
+                onChange={(e) => {
+                  find(e.target.value);
+                  setEmployee("");
+                }}
+              />
+            </label>
+            {!employee && (
+              <div className={s.scroll} style={{ maxHeight: 160 }}>
+                {staff.map((o) => (
+                  <button
+                    style={{ display: "block", padding: 6 }}
+                    type="button"
+                    key={o.value}
+                    onClick={() => {
+                      setEmployee(o.value);
+                      find(o.label);
+                    }}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+                {!staff.length && "Không có kết quả"}
+              </div>
+            )}
+            <label>
+              Số giờ *<input name="hours" type="number" step=".01" min=".01" max="9999" required />
+            </label>
+          </>
+        ) : adjustment ? (
           <>
             <div className={s.fields}>
               <div className={s.field}>
@@ -300,7 +348,11 @@ export function CompensationBoard({
   person,
   q,
   previous,
+  filter,
+  add,
 }: {
+  filter?: string;
+  add?: boolean;
   data: CompensationReport;
   person?: string;
   q?: string;
@@ -308,9 +360,28 @@ export function CompensationBoard({
 }) {
   const router = useRouter(),
     [pending, startTransition] = useTransition();
-  const { year, month, today, items } = data;
+  const { year, month, today } = data;
+  const filters = readCriteria(filter ?? "");
+
+  const items = filter
+    ? data.items.filter(({ employee: e }) =>
+        matches(
+          filters,
+          {
+            search: e.code + " " + e.fullName,
+            dept: e.department?.name ?? "",
+            position: e.position?.name ?? "",
+            status: workerStatus[e.status] ?? e.status,
+            end: e.endDate?.slice(0, 10) ?? "",
+          },
+          q ?? "",
+        ),
+      )
+    : data.items;
   const [selection, setSelection] = useState<string[]>([]);
-  const [operation, setOperation] = useState<Operation | null>(null);
+  const [operation, setOperation] = useState<Operation | null>(
+    add && data.items.some((r) => r.editable) ? { kind: "adjust", ids: [] } : null,
+  );
   const [transfer, setTransfer] = useState<"import" | "opening" | "history" | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; r: Item } | null>(null);
   const { pager, visible, start } = useDaysOffPage(items);
@@ -320,6 +391,7 @@ export function CompensationBoard({
     `${path}?${new URLSearchParams({ year: String(y), ...(m ? { month: String(m) } : {}), ...(id ? { employeeId: id } : q ? { q } : {}) })}` as const;
   const current = year + "-" + String(month).padStart(2, "0");
   const canClose = !!month && data.canClose && current <= today.slice(0, 7);
+  const editablePage = visible.filter((r) => r.editable);
   const selected = selection.length ? items.filter((r) => selection.includes(r.employee.id)) : visible;
   const title = person
     ? "Chi tiết nghỉ bù của nhân sự"
@@ -333,7 +405,7 @@ export function CompensationBoard({
       : "Bảng nghỉ bù năm " + year;
   const recalc = () => startTransition(() => router.refresh());
   function closeButton(kind: "close" | "reopen", rows: Item[]) {
-    const ids = rows.filter((r) => r.closed === (kind === "reopen")).map((r) => r.employee.id);
+    const ids = rows.filter((r) => r.editable && r.closed === (kind === "reopen")).map((r) => r.employee.id);
     return (
       <button onClick={() => setOperation({ kind, ids })} disabled={!ids.length || ids.length > 200}>
         {kind === "close" ? "Chốt" : "Hoàn chốt"}
@@ -375,7 +447,7 @@ export function CompensationBoard({
                   {closeButton("reopen", selected)}
                 </>
               )}
-              {!month && data.canClose && (
+              {!month && data.canImport && (
                 <details>
                   <summary>
                     <UploadSimple size={16} />
@@ -426,8 +498,13 @@ export function CompensationBoard({
                           <input
                             type="checkbox"
                             aria-label="Chọn trang"
-                            checked={visible.length > 0 && visible.every((r) => selection.includes(r.employee.id))}
-                            onChange={(e) => setSelection(e.target.checked ? visible.map((r) => r.employee.id) : [])}
+                            disabled={!editablePage.length}
+                            checked={
+                              editablePage.length > 0 && editablePage.every((r) => selection.includes(r.employee.id))
+                            }
+                            onChange={(e) =>
+                              setSelection(e.target.checked ? editablePage.map((r) => r.employee.id) : [])
+                            }
                           />
                         )}
                         {h}
@@ -451,6 +528,7 @@ export function CompensationBoard({
                           {canClose && (
                             <input
                               type="checkbox"
+                              disabled={!r.editable}
                               aria-label={"Chọn " + e.code}
                               checked={selection.includes(e.id)}
                               onChange={(ev) =>
@@ -491,11 +569,20 @@ export function CompensationBoard({
           </div>
         </>
       )}
-      {operation && <ChangeDialog operation={operation} data={data} close={() => setOperation(null)} />}
+      {operation && (
+        <ChangeDialog
+          operation={operation}
+          data={data}
+          close={() => {
+            setOperation(null);
+            if (add) router.replace(path);
+          }}
+        />
+      )}
       {menu && (
         <RowActions x={menu.x} y={menu.y} close={() => setMenu(null)}>
           <button onClick={recalc}>Tính toán lại phép bù của {month ? "tháng" : "năm"}</button>
-          {canClose && closeButton(menu.r.closed ? "reopen" : "close", [menu.r])}
+          {canClose && menu.r.editable && closeButton(menu.r.closed ? "reopen" : "close", [menu.r])}
         </RowActions>
       )}
     </main>

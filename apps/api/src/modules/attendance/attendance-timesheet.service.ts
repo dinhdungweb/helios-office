@@ -1,4 +1,4 @@
-import { holidayFor } from "../shifts/holiday-scope";
+import { calendarRows, dayMap } from "../shifts/holiday-calendar";
 import { contractPayPeriods } from "../contracts/contract-salary-periods";
 import { mealOrderBy, mealOrganizationScope, matchesMealFilter } from "./meal-sort";
 import { loadTimesheetLeave, type TimesheetLeaveDay } from "./timesheet-leave";
@@ -172,7 +172,7 @@ export class AttendanceTimesheetService {
         include: { shift: { select: { code: true, color: true } } }
       }),
       this.prisma.shiftAssignment.findMany({ where: { employeeId: { in: ids }, date: { gte: dbDate(from), lte: dbDate(to) } }, select: { employeeId: true, date: true, shiftId: true, updatedAt: true } }),
-      this.prisma.holiday.findMany({ where: { date: { gte: dbDate(from), lte: dbDate(to) } } }),
+      calendarRows(this.prisma,from,to),
       this.prisma.shift.findMany(),
       this.periods.view(month),
       this.confirmations.byEmployee(month, ids),
@@ -218,7 +218,7 @@ export class AttendanceTimesheetService {
     for (const row of historyRows) history.set(row.employeeId, [...(history.get(row.employeeId) ?? []), { date: isoDate(row.effectiveDate), kind: row.kind, before: row.before as SplitTerms | null, after: row.after as SplitTerms | null }]);
     const resultByCell = new Map(results.map((result) => [`${result.employeeId}:${isoDate(result.workDate)}`, result]));
     const assignmentByCell = new Map(assignments.map((assignment) => [`${assignment.employeeId}:${isoDate(assignment.date)}`, assignment]));
-    const holidayByDate = new Map(holidays.map((holiday) => [isoDate(holiday.date), holiday]));
+    const holidayByDate = dayMap(holidays);
     const shiftsById = new Map(shifts.map((shift) => [shift.id, shift]));
     const defaultShift = policy.defaultShiftId ? shiftsById.get(policy.defaultShiftId) : undefined;
     const defaultMinutes = defaultShift ? requiredMinutesFor(defaultShift) : 0;
@@ -233,9 +233,10 @@ export class AttendanceTimesheetService {
       const dayStandard = new Map<string, { units: number; minutes: number }>();
 
       const typesByDate = new Map<string,string[]>();
+      const personalCalendar=dayMap(holidays,employee);
       const cells: TimesheetCell[] = dates.map((date) => {
         const key = `${employee.id}:${date}`;
-        const holiday = holidayFor(holidayByDate.get(date), employee);
+        const holiday = personalCalendar.get(date);
         const employed = date >= startDate && (!endDate || date <= endDate);
         const assignment = assignmentByCell.get(key);
         const plan = effectivePlanDay(plans, employee, date, today, assignment, timeZone);
@@ -407,7 +408,7 @@ export class AttendanceTimesheetService {
       leaveReasons: leaveData.reasons,
       departments: [...new Map(departmentPeople.map((person) => [person.department.id, { id: person.department.id, name: person.department.name }])).values()],
       dates: dates.map((date) => {
-        const holiday = holidayFor(holidayByDate.get(date));
+        const holiday = holidayByDate.get(date);
         return { date, weekday: isoWeekday(date), holiday: holiday ? { name: holiday.name, type: holiday.type } : null };
       }),
       ...paginated(rows.filter(row=>matchesMealFilter(row.employee,mealFilter)), total, query)

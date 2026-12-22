@@ -37,3 +37,41 @@ export async function compensationImports() {
     }>
   >("/compensatory/imports");
 }
+
+type Choice = { id: string; name: string };
+export type Rule = {
+  departmentIds: string[];
+  positionIds: string[];
+  jobTitleIds: string[];
+  levelIds: string[];
+  ratio: number;
+  expiry: string;
+  advance: boolean;
+  maxHours: number;
+};
+export type FundSettings = {
+  enabled: boolean;
+  leaveTypeId: string;
+  minutesPerDay: number;
+  minimum: string;
+  automatic: boolean;
+  delay: number;
+  rules: Rule[];
+};
+export type SettingsData = {
+  admin: boolean;
+  types: Choice[];
+  departments: Choice[];
+  positions: Choice[];
+  titles: Choice[];
+  levels: Choice[];
+  settings: FundSettings;
+};
+export async function saveCompensationSettings(input: FundSettings) {
+  const result = await leaveReportRequest<{ saved: boolean }>("/compensatory/settings", "PUT", input);
+  if (result.ok) {
+    revalidatePath("/user/attendance/compensatory");
+    revalidatePath("/user/attendance/settings/compensatory");
+  }
+  return result;
+}

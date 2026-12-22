@@ -89,7 +89,7 @@ export async function syncRequestOvertimeCredits(tx:Prisma.TransactionClient,req
   for (const year of new Set([...targets.keys(),...entries.map(entry=>entry.balance.year)])) {
     const own=entries.filter(entry=>entry.balance.year === year);
     const held=Math.round(own.reduce((sum,entry)=>sum+Number(entry.amount),0)*100)/100;
-    const target=Math.floor((targets.get(year)??0)*100/credit.minutesPerDay)/100;
+    const target=Math.floor((targets.get(year)??0)*(credit.ratio??1)*100/credit.minutesPerDay)/100;
     const amount=Math.round((target-held)*100)/100;
     if (!amount) continue;
     const balance=await tx.leaveBalance.upsert({where:{employeeId_leaveTypeId_year:{employeeId:request.requesterId,leaveTypeId:credit.leaveTypeId,year}},create:{employeeId:request.requesterId,leaveTypeId:credit.leaveTypeId,year},update:{}});

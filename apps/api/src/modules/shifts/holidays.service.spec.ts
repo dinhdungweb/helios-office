@@ -43,10 +43,10 @@ describe("HolidaysService (AT-10)", () => {
     const { service, prisma } = setup();
 
     await expect(service.findByYear(2026)).resolves.toEqual([expect.objectContaining({ date: "2026-02-17" })]);
-    expect(prisma.holiday.findMany.mock.calls[0][0].where.date).toEqual({
-      gte: new Date("2026-01-01T00:00:00.000Z"),
-      lte: new Date("2026-12-31T00:00:00.000Z")
+    expect(prisma.holiday.findMany.mock.calls[0][0].where).toEqual({
+      OR: [{date:{gte:parseCalendarDate("2026-01-01")}},{annual:true}],date:{lte:parseCalendarDate("2026-12-31")}
     });
+
   });
 
   it("never marks a make-up working day as paid", async () => {

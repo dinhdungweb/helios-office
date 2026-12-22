@@ -1548,10 +1548,10 @@ modules:
         title: Menu Ngày nghỉ, quản lý ngày nghỉ và bảng tổng hợp nghỉ bù theo tháng, năm
         phase: 9
         ui: [/user/attendance/holidays, /user/attendance/leave-balances, /user/attendance/compensatory, /user/attendance/settings/compensatory]
-        api: ["GET /leave-reports/compensatory", "POST /leave-reports/compensatory", "GET /leave-reports/compensatory/imports", "POST /leave-reports/compensatory/imports", "GET /holidays/list", "POST /holidays/batch"]
+        api: ["GET /leave-reports/compensatory", "POST /leave-reports/compensatory", "GET /leave-reports/compensatory/imports", "POST /leave-reports/compensatory/imports", "GET /holidays/list", "POST /holidays/batch", "PUT /holidays/group/:id", "DELETE /holidays/group/:id", "GET /leave-reports/compensatory/settings", "PUT /leave-reports/compensatory/settings"]
         status: partial
         depends: [AT-10, AT-34, LV-39]
-        note: "22/12 Đã nối ba mục Ngày nghỉ, chọn phạm vi, nghỉ bù tháng/năm, chi tiết, Excel và chốt tay. Còn khác Trial về nhóm ngày, chính sách theo đối tượng, cấp chốt, chốt tự động và ứng trước. Xem docs/test-reports/2026-12-22-lv41-leave-menu.md."
+        note: "22/12 Đã có nhóm ngày, lặp hằng năm, nghỉ theo giờ, lọc, cài đặt nghỉ bù theo đối tượng, quy đổi, hết hạn, ứng và chốt theo quyền hoặc tự động. Còn đối chiếu nhóm giao nhau, chốt nền trên Trial, chọn tệp qua Chrome và đồng bộ lối tắt. Xem docs/test-reports/2026-12-22-lv41-parity.md."
       - id: LV-40
         title: Cài đặt chung của Đơn từ làm đổi cách tính công và cách duyệt như 1Office
         phase: 9

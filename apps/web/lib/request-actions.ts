@@ -347,8 +347,3 @@ export async function setRequestLabelsAction(id: string, labelIds: string[]) {
 }
 
 // LV-41: update only this policy, leaving concurrently edited request rules intact.
-export async function saveCompensationPolicyAction(policy: OvertimeCompensationPolicy | null) {
-  const result = await call<RequestSettings>("/attendance-requests/overtime-policy", "PUT", { enabled: Boolean(policy), ...policy });
-  if (result.ok) revalidatePath("/user/attendance/compensatory");
-  return result;
-}

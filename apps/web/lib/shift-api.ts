@@ -149,7 +149,7 @@ export async function getRecalcData(): Promise<RecalcData> {
 export type HolidayTargets = {departmentIds:string[];positionIds:string[];jobTitleIds:string[]};
 export type HolidayList = {
   targets: Record<keyof HolidayTargets, Array<{value:string;label:string}>>;
-  rows: Array<HolidayRecord & HolidayTargets & { exceptional:boolean; creator: string | null; repeatUntil: number | null }>;
+  rows: Array<HolidayRecord & HolidayTargets & { annual:boolean; groupId:string|null; startMinute:number|null; endMinute:number|null; exceptional:boolean; creator: string | null; repeatUntil: number | null }>;
   canCreate: boolean;
   manage: boolean;
 };

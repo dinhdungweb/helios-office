@@ -111,7 +111,101 @@ async function run() {
   assert.equal(result.find((row) => row.employeeId === other.id)?.holidayType ?? null, null);
   console.log("LV-41: batch, lock, replay, opening, scope and attendance OK");
 }
+async function verifyPolicies() {
+  const employee = await p.employee.findUniqueOrThrow({ where: { code: "QA22B" } });
+  const actor = { ...user, account: { ...user.account, id: (await p.userAccount.findFirstOrThrow()).id } };
+  const { settings } = await report.settings(actor);
+  const rule = {
+    ...settings.rules[0],
+    departmentIds: [employee.departmentId],
+    ratio: 1.5,
+    expiry: "month",
+    advance: true,
+    maxHours: 2,
+  };
+  const config = { ...settings, rules: [rule], automatic: true, delay: 5, minimum: "branch" };
+  const id = employee.id;
+  const input = (action, date, hours) => ({ action, date, hours, employeeIds: [id], operationId: randomUUID() });
+  const row = { name: "QA Group", date: "2036-02-29", annual: true };
+  const group = await hol.createBatch({ rows: [row, { ...row, departmentIds: [employee.departmentId] }] });
+  assert.equal(group.length, 2);
+  assert.ok(group[0].groupId && group[0].groupId === group[1].groupId);
+  assert.equal((await hol.findByYear(2040)).filter((r) => r.groupId === group[0].groupId).length, 2);
+  assert.equal((await hol.findByYear(2039)).filter((r) => r.groupId === group[0].groupId).length, 0);
+  const updated = await hol.createBatch(
+    { rows: [{ ...row, annual: false, startMinute: 480, endMinute: 540, type: "company_off" }] },
+    undefined,
+    group[0].id,
+  );
+  assert.equal(updated[0].groupId, group[0].groupId);
+  assert.equal(updated[0].endMinute, 540);
+  await hol.createBatch({ rows: [] }, undefined, updated[0].id);
+  assert.equal(await p.holiday.count({ where: { groupId: group[0].groupId } }), 0);
+  await assert.rejects(
+    report.saveSettings({ ...actor, account: { ...actor.account, adminRole: "employee" } }, config),
+    /quản trị/,
+  );
+  await report.saveSettings(actor, config);
+  assert.equal((await report.settings(actor)).settings.rules[0].ratio, 1.5);
+  const credit = await service(
+    "attendance-requests/overtime-compensation.service",
+    "OvertimeCompensationService",
+    ledger,
+  ).prepare(p, [{ date: "2026-11-20", minutes: 120 }], id);
+  assert.equal(credit.credits[0].units, Math.floor(18000 / config.minutesPerDay) / 100);
+  const limited = service(
+    "leave/compensation-reports",
+    "CompensationReports",
+    p,
+    {
+      resolve: async () => ({ level: "department", employeeIds: [id], departmentIds: [] }),
+      employeeWhere: () => ({ id }),
+    },
+    ledger,
+    audit,
+  );
+  await assert.rejects(limited.change(actor, input("close", "2026-11-01")), /quyền/);
+  await report.saveSettings(actor, { ...config, minimum: "department" });
+  const manager = {
+    ...actor,
+    account: { ...actor.account, adminRole: null, effectivePermissionKeys: ["permission.leave.manage"] },
+  };
+  const scoped = await limited.list(manager, { year: 2026, month: 11 });
+  assert.equal(scoped.canClose, true);
+  assert.equal(scoped.canImport, false);
+  await limited.change(manager, input("close", "2026-11-01"));
+  await limited.change(manager, input("reopen", "2026-11-01"));
+  const data = await report.list(actor, { year: 2026, month: 12, employeeId: id });
+  assert.equal(data.items[0].advance, 2);
+  assert.equal(data.items[0].actual, 3);
+  await report.change(actor, input("add", "2026-11-10", 1));
+  await report.saveSettings(actor, { ...config, rules: [{ ...rule, expiry: "never" }] });
+  const frozen = await report.list(actor, { year: 2026, month: 12, employeeId: id });
+  assert.equal(frozen.items[0].expired, 1);
+  assert.equal(frozen.items[0].actual, 3);
+  await report.saveSettings(actor, { ...config, minimum: "department" });
+  await assert.rejects(report.change(actor, input("use", "2026-12-15", 80)), /hạn mức/);
+  await assert.rejects(
+    report.importRows(actor, {
+      year: 2026,
+      operationId: randomUUID(),
+      file: "negative.xlsx",
+      opening: false,
+      rows: [{ code: employee.code, date: "2026-12-02", hours: -80 }],
+    }),
+    /hạn mức/,
+  );
+  assert.ok((await report.autoClose("2026-12-05")) > 0);
+  assert.equal(await report.autoClose("2026-12-05"), 0);
+  await assert.rejects(report.change(actor, input("add", "2026-11-03", 1)), /chốt/);
+  await report.change(actor, input("reopen", "2026-11-01"));
+  assert.equal(await report.autoClose("2026-12-06"), 0);
+  assert.equal((await report.list(actor, { year: 2026, month: 11, employeeId: id })).items[0].closed, false);
+  console.log("LV-41: calendar groups, policies, ratio, limits, automatic close and manual reopen OK");
+}
+
 run()
+  .then(verifyPolicies)
   .catch((e) => {
     console.error(e);
     process.exitCode = 1;

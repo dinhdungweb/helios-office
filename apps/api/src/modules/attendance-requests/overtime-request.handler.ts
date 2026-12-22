@@ -188,7 +188,7 @@ export class OvertimeRequestHandler implements RequestTypeHandler<OvertimePayloa
       kind,
       kindLabel: OVERTIME_KIND_LABEL[kind],
       ...("ranges" in dto ? { ranges: normalized } : {}),
-      ...(normalized.some(range=>range.compensationMode === "leave") ? { compensatory: await this.compensation.prepare(tx, normalized.filter(range=>range.compensationMode === "leave")) } : {}),
+      ...(normalized.some(range=>range.compensationMode === "leave") ? { compensatory: await this.compensation.prepare(tx, normalized.filter(range=>range.compensationMode === "leave"),requesterId) } : {}),
       attendanceCloseRequested:normalized.every(range=>range.attendanceCloseRequested === true),
       reason: dto.reason?.trim() || null
     };
@@ -222,8 +222,8 @@ export class OvertimeRequestHandler implements RequestTypeHandler<OvertimePayloa
     };
   }
 
-  prepareCompensatoryLeave(tx: HandlerContext["tx"], ranges: Array<{ date: string; minutes: number }>) {
-    return this.compensation.prepare(tx, ranges);
+  prepareCompensatoryLeave(tx: HandlerContext["tx"], ranges: Array<{ date: string; minutes: number }>,employeeId?:string) {
+    return this.compensation.prepare(tx, ranges,employeeId);
   }
 
   async creditCompensatoryLeave(request: Request, context: HandlerContext) {
@@ -254,7 +254,7 @@ export class OvertimeRequestHandler implements RequestTypeHandler<OvertimePayloa
       minutes.set(year, (minutes.get(year) ?? 0) + minutesByDate[date]);
     }
     await saveOvertimeMinutes(context.tx, request.id, minutesByDate);
-    await this.compensation.grant(request,context,{...credit,credits:[...minutes].map(([year,total])=>({year,units:Math.floor(total*100/credit.minutesPerDay)/100}))});
+    await this.compensation.grant(request,context,{...credit,credits:[...minutes].map(([year,total])=>({year,units:Math.floor(total*(credit.ratio??1)*100/credit.minutesPerDay)/100}))});
   }
 
   async onSubmitted(request: Request, context: HandlerContext) {
@@ -279,7 +279,7 @@ export class OvertimeRequestHandler implements RequestTypeHandler<OvertimePayloa
     const leave = reviewed.filter(range=>range.compensationMode === "leave");
     const payload = {...request.payload as unknown as OvertimePayload,compensationMode:reviewed[0].compensationMode,ranges:reviewed};
     delete payload.compensatory;
-    if (leave.length) payload.compensatory = await this.compensation.prepare(context.tx, leave);
+    if (leave.length) payload.compensatory = await this.compensation.prepare(context.tx, leave,request.requesterId);
     return payload;
   }
 

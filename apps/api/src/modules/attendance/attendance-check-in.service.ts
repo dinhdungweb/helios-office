@@ -1,4 +1,4 @@
-import { holidayApplies } from "../shifts/holiday-scope";
+import { calendarRows, dayMap } from "../shifts/holiday-calendar";
 import { effectivePlanDay, planPersonSelect } from "../shifts/assignment-plan";
 import { loadAssignmentPlans } from "../shifts/assignment-plan-loader";
 import { timingSafeEqual } from "node:crypto";
@@ -221,7 +221,7 @@ export class AttendanceCheckInService {
     const [policy, assignments, holidays, shifts] = await Promise.all([
       this.calculation.getPolicy(),
       this.prisma.shiftAssignment.findMany({ where: { employeeId: employee.id, date: { in: [new Date(`${yesterday}T00:00:00.000Z`), new Date(`${today}T00:00:00.000Z`)] } } }),
-      this.prisma.holiday.findMany({ where: { date: { in: [new Date(`${yesterday}T00:00:00.000Z`), new Date(`${today}T00:00:00.000Z`)] } } }),
+      calendarRows(this.prisma,yesterday,today),
       this.prisma.shift.findMany({ where: { status: "active" } })
     ]);
     const [plans, person] = await Promise.all([loadAssignmentPlans(this.prisma, yesterday, today), this.prisma.employee.findUnique({ where: { id: employee.id }, select: planPersonSelect })]);
@@ -235,7 +235,7 @@ export class AttendanceCheckInService {
     };
     const resolve = (date: string) => {
       const assignment = assignments.find((row) => row.date.toISOString().slice(0, 10) === date);
-      const holiday = holidays.find((row) => row.date.toISOString().slice(0, 10) === date && holidayApplies(row, person ?? employee)) ?? null;
+      const holiday = dayMap(holidays,person??employee).get(date) ?? null;
       const plan = person ? effectivePlanDay(plans, person, date, today, assignment, timeZone) : undefined;
       const resolved = resolveDayShift({
         date,

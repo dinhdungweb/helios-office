@@ -23,6 +23,6 @@ import { LeaveTypesService } from "./leave-types.service";
   imports: [AuthModule, ApprovalsModule, AttendanceCalculationModule],
   controllers: [CompensationReportController, LeavePolicyController, LeaveReportController, LeaveTypesController, LeaveBalancesController, LeavePreviewController],
   providers: [CompensationReports, LeavePolicySettingsService, LeavePolicyAccrualService, LeaveReportService, LeaveReportImportHandler, LeaveReportExportHandler, LeaveTypesService, LeaveBalancesService, LeaveScheduleService, LeaveRequestHandler],
-  exports: [LeaveBalancesService, LeaveReportService, LeavePolicyAccrualService]
+  exports: [CompensationReports, LeaveBalancesService, LeaveReportService, LeavePolicyAccrualService]
 })
 export class LeaveModule {}

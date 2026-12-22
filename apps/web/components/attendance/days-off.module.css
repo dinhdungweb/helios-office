@@ -129,7 +129,7 @@
   overflow: auto;
 }
 .dialog {
-  width: min(520px, 96vw);
+  width: min(582px, 96vw);
   max-height: 92dvh;
   border: 0;
   border-radius: 8px;

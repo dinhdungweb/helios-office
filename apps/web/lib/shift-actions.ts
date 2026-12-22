@@ -286,20 +286,14 @@ export async function saveCalendarAssignmentsAction(input: { title: string; cell
   return result;
 }
 
-export async function createHolidayBatchAction(rows: Array<{date:string; name:string; type:string; paid:boolean; note:string|null; repeatUntil?:number}>) {
-  const result = await send("/holidays/batch", "POST", {rows});
-  if (result.ok) {
-    revalidatePath("/user/attendance/settings/holidays");
-    revalidatePath("/user/attendance/holidays");
-  }
-  return result;
+type HolidayLine=import("./shift-api").HolidayTargets & {date:string;name:string;paid:boolean;type:string;note:string|null;exceptional:boolean;annual:boolean;startMinute:number|null;endMinute:number|null};
+export async function saveHolidayGroupAction(id:string|undefined,rows:HolidayLine[]){
+ const result=id?await send("/holidays/group/"+encodeURIComponent(id),"PUT",{rows}):await send("/holidays/batch","POST",{rows});
+ if(result.ok){revalidatePath("/user/attendance/holidays");revalidatePath("/user/attendance/settings/holidays")}
+ return result;
 }
-
-export async function updateHolidayRowAction(id:string, row:import("./shift-api").HolidayTargets & {date:string;name:string;paid:boolean;type:string;note:string|null;exceptional:boolean}){
-  const result = await send("/holidays/"+encodeURIComponent(id),"PATCH",row);
-  if (result.ok) {
-    revalidatePath("/user/attendance/settings/holidays");
-    revalidatePath("/user/attendance/holidays");
-  }
-  return result;
+export async function deleteHolidayGroupAction(id:string){
+ const result=await send("/holidays/group/"+encodeURIComponent(id),"DELETE");
+ if(result.ok){revalidatePath("/user/attendance/holidays");revalidatePath("/user/attendance/settings/holidays")}
+ return result;
 }

@@ -1,21 +1,16 @@
 import { AttendanceSettingsShell } from "@/components/attendance/attendance-settings-shell";
 import { CompensationSettings } from "@/components/attendance/compensation-settings";
-import { requestSettingsAction } from "@/lib/request-actions";
-import { getLeaveTypes } from "@/lib/request-api";
-
+import { leaveReportRequest } from "@/lib/leave-report-api";
+import type { SettingsData } from "@/lib/compensatory-actions";
 export default async function CompensationSettingsPage() {
-  const [result, types] = await Promise.all([requestSettingsAction(), getLeaveTypes()]);
+  const result = await leaveReportRequest<SettingsData>("/compensatory/settings");
   return (
     <AttendanceSettingsShell activeItem="compensatory">
-      {result.ok && types.ok ? (
-        <CompensationSettings
-          initial={result.data.policy}
-          canManage={result.data.canManage}
-          types={types.data.filter((t) => t.deductsBalance).map((t) => ({ value: t.id, label: t.name }))}
-        />
+      {result.ok ? (
+        <CompensationSettings data={result.data} />
       ) : (
-        <p role="alert" className="form-error">
-          {!result.ok ? result.error : !types.ok ? types.error : ""}
+        <p className="form-error" role="alert">
+          {result.error}
         </p>
       )}
     </AttendanceSettingsShell>

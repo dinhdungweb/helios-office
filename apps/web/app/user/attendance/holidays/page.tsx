@@ -1,9 +1,10 @@
-import Link from "next/link";
+import { DaysOffQuick, DaysOffSearch } from "@/components/attendance/days-off-search";
+import { describeRequestAccess } from "@/lib/request-api";
 import { notFound } from "next/navigation";
 import { UserFrame } from "@/components/user/user-frame";
 import { StateBlock } from "@/components/ui/primitives";
 import { HolidayListBoard } from "@/components/attendance/holiday-list-board";
-import { Plus } from "@/lib/icons";
+
 import { ATTENDANCE_READ } from "@/lib/attendance-module";
 import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
 import { getHolidayList } from "@/lib/shift-api";
@@ -11,7 +12,7 @@ import { getHolidayList } from "@/lib/shift-api";
 export default async function HolidayListPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; mode?: string; id?: string }>;
+  searchParams: Promise<{ q?: string; filter?: string; mode?: string; id?: string }>;
 }) {
   const account = (await getCurrentSessionUserOrSignOut())?.account;
   if (
@@ -19,7 +20,7 @@ export default async function HolidayListPage({
     !ATTENDANCE_READ.some((k) => account?.effectivePermissionKeys.includes(k))
   )
     notFound();
-  const [data, { q = "", mode, id }] = await Promise.all([getHolidayList(), searchParams]);
+  const [data, { q = "", filter = "", mode, id }] = await Promise.all([getHolidayList(), searchParams]);
   const row = data?.rows.find((r) => r.id === id);
   if (
     data &&
@@ -46,29 +47,40 @@ export default async function HolidayListPage({
       title={title}
       quickCreateAction={
         !mode && data?.canCreate ? (
-          <Link
-            className="icon-button user-quick-create"
-            aria-label="Tạo mới ngày nghỉ"
-            href="/user/attendance/holidays?mode=new"
-          >
-            <Plus size={16} />
-          </Link>
+          <DaysOffQuick holiday compensation={describeRequestAccess(account).canManageLeave} />
         ) : (
           false
         )
       }
       search={
-        !mode ? (
-          <form role="search" className="user-top-search">
-            <input name="q" type="search" aria-label="Tìm ngày nghỉ" placeholder="Tìm kiếm" defaultValue={q} />
-          </form>
+        !mode && data ? (
+          <DaysOffSearch
+            storage={account?.id ?? ""}
+            q={q}
+            fields={[
+              { key: "name", title: "Lý do nghỉ" },
+              {
+                key: "type",
+                title: "Loại ngày nghỉ",
+                options: ["Nghỉ lễ", "Nghỉ sự kiện, nghỉ bù", "Nghỉ bất thường", "Ngày làm bù"],
+              },
+              { key: "creator", title: "Người tạo", options: data.rows.map((r) => r.creator ?? "") },
+            ]}
+          />
         ) : (
           false
         )
       }
     >
       {data ? (
-        <HolidayListBoard key={[mode, id, q].join("/")} data={data} q={q} mode={mode} row={row} />
+        <HolidayListBoard
+          key={[mode, id, q, filter].join("/")}
+          data={data}
+          q={q}
+          filter={filter}
+          mode={mode}
+          row={row}
+        />
       ) : (
         <StateBlock tone="error" title="Chưa tải được ngày nghỉ">
           Vui lòng thử lại.

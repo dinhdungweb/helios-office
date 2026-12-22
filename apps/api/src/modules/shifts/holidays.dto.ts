@@ -6,6 +6,10 @@ import { IsArray, ArrayUnique, ArrayMaxSize, IsBoolean, IsEnum, IsInt, IsOptiona
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 export class CreateHolidayDto {
+  @IsOptional() @IsBoolean() annual?: boolean;
+  @IsOptional() @IsInt() @Min(0) @Max(1439) startMinute?: number|null;
+  @IsOptional() @IsInt() @Min(1) @Max(1440) endMinute?: number|null;
+
   @ValidateIf((_, value) => value !== undefined)
   @IsArray() @ArrayUnique() @ArrayMaxSize(200) @IsString({ each: true })
   departmentIds?: string[];
