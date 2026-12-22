@@ -21,7 +21,7 @@ const statusLabels: Record<ContractStatus, string> = {
 };
 const iso = (date: Date | null) => date?.toISOString().slice(0, 10) ?? null;
 const contractExportSelect = {
-  code: true, type: true, startDate: true, endDate: true, terminatedAt: true, signedDate: true, status: true,
+  id: true, code: true, type: true, startDate: true, endDate: true, terminatedAt: true, signedDate: true, status: true,
   departmentId: true, createdAt: true,
   employee: { select: { code: true, fullName: true, department: { select: { name: true } } } },
   contractType: { select: { code: true, name: true } }
@@ -62,7 +62,8 @@ export class ContractExportHandler implements ExportHandler<ContractExportParams
     if (status !== undefined && status !== "ended") throw new BadRequestException("Trạng thái hợp đồng không hợp lệ.");
     if (ids === undefined) return { filter, status };
     const parts = typeof ids === "string" ? ids.split(",") : [];
-    if (!parts.length || parts.length > 5_000 || parts.some((id) => !/^[A-Za-z0-9_-]{1,100}$/.test(id))) {
+    // Full-directory exports also send IDs. 50,000 comma-separated UUIDs fit the 2 MiB JSON limit.
+    if (!parts.length || parts.length > 50_000 || parts.some((id) => !/^[A-Za-z0-9_-]{1,100}$/.test(id))) {
       throw new BadRequestException("Danh sách hợp đồng đã chọn không hợp lệ.");
     }
     return { filter, status, ids: [...new Set(parts)] };
@@ -73,11 +74,17 @@ export class ContractExportHandler implements ExportHandler<ContractExportParams
     const records = await this.prisma.contract.findMany({
       where: { employee: employeeWhere, ...(params.ids ? { id: { in: params.ids } } : {}) },
       select: contractExportSelect,
-      orderBy: [{ startDate: "desc" }, { createdAt: "desc" }, { id: "asc" }]
+      orderBy: params.ids ? undefined : [{ startDate: "desc" }, { createdAt: "desc" }, { id: "asc" }]
     });
+    // SQL IN does not preserve order. Only replay records still in scope when the worker runs.
+    let ordered = records;
+    if (params.ids) {
+      const byId = new Map(records.map(row => [row.id, row]));
+      ordered = params.ids.flatMap(id => byId.get(id) ?? []);
+    }
     const today = iso(companyDay())!;
     const deadline = addDays(today, 45);
-    const selected = records.flatMap((row) => {
+    const selected = ordered.flatMap((row) => {
       const dates = { status: row.status, startDate: iso(row.startDate)!, endDate: iso(row.endDate), terminatedAt: iso(row.terminatedAt) };
       const status = displayStatus(dates, today);
       const end = effectiveEnd(dates);

@@ -766,7 +766,7 @@ modules:
         title: Import / export hợp đồng
         status: done
         ui: /apps/personnel-contract-contract
-        note: "22/12 Nhận tệp qua máy chủ sau khi kiểm tra quyền, tải ngay trên trang và hỗ trợ tải lại cùng nội dung đến khi đóng thông báo. Excel qua CORE-18/19. Nhập sau bước xem trước, báo lỗi theo dòng, kiểm tra lại quyền và thời hạn trước khi ghi, có audit và quá trình công tác. Xuất theo bộ lọc hoặc dòng được chọn, giới hạn theo phạm vi quyền, loại trừ dữ liệu lương."
+        note: "22/12 Xuất theo thứ tự hiển thị của toàn bộ kết quả hoặc các dòng đã chọn, kể cả khi đổi cột sắp xếp, nhóm và phân trang. Nhận tệp qua máy chủ sau khi kiểm tra quyền, tải ngay trên trang và hỗ trợ tải lại cùng nội dung đến khi đóng thông báo. Excel qua CORE-18/19. Nhập sau bước xem trước, báo lỗi theo dòng, kiểm tra lại quyền và thời hạn trước khi ghi, có audit và quá trình công tác. Xuất theo bộ lọc hoặc dòng được chọn, giới hạn theo phạm vi quyền, loại trừ dữ liệu lương."
         depends: [CORE-18, CORE-19]
       - id: CT-16
         title: Cài đặt chung hợp đồng lao động

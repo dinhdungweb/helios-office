@@ -1,6 +1,7 @@
 import type { DataScopeService } from "../../common/data-scope/data-scope.service";
 import type { ResolvedScope } from "../../common/data-scope/data-scope.types";
 import { ImportExportRegistry } from "../../common/import-export/import-export.registry";
+import { readSheet, writeSheet } from "../../common/import-export/spreadsheet";
 import type { PrismaService } from "../../common/prisma/prisma.service";
 import { ContractExportHandler } from "./contract-export.handler";
 import { ContractImportHandler } from "./contract-import.handler";
@@ -79,12 +80,12 @@ describe("contract transfers", () => {
   it("limits exported rows by selection and current scope, without selecting salary data", async () => {
     const { exporter, prisma } = setup();
     const record = {
-      code: "HD-01", type: "labor", status: "active", departmentId: null, signedDate: null,
+      id: "contract-1", code: "HD-01", type: "labor", status: "active", departmentId: null, signedDate: null,
       startDate: new Date("2020-01-01"), endDate: new Date("2020-01-31"), terminatedAt: null,
       createdAt: new Date("2019-12-01"), contractType: { code: "ONE-MONTH", name: "Một tháng" },
       employee: { code: "E1", fullName: "Nhân sự thử", department: { name: "Nhân sự" } }
     };
-    prisma.contract.findMany.mockResolvedValue([record, { ...record, endDate: null, code: "HD-02" }]);
+    prisma.contract.findMany.mockResolvedValue([record, { ...record, id: "contract-2", endDate: null, code: "HD-02" }]);
     const result = await exporter.rows(exporter.parseParams({ ids: "contract-1,contract-1", status: "ended" }), context);
     expect(result).toHaveLength(1);
     expect(result[0]).toMatchObject({ code: "HD-01", status: "Hết hiệu lực", contractTypeCode: "ONE-MONTH" });
@@ -93,6 +94,49 @@ describe("contract transfers", () => {
     expect(query.select.salaryProfiles).toBeUndefined();
     expect(query.select.salaryAmount).toBeUndefined();
   });
+});
+
+it("CT-15 accepts a large ordered directory and never treats invalid IDs as an unrestricted export", () => {
+  const { exporter } = setup();
+  const ids = Array.from({ length: 5_001 }, (_, i) => "contract-" + i);
+  expect(exporter.parseParams({ ids: ids.join(",") }).ids).toEqual(ids);
+  for (const invalid of ["", "a,,b", ["a"], "a,!", Array(50_001).fill("a").join(",")]) {
+    expect(() => exporter.parseParams({ ids: invalid })).toThrow("Danh sách hợp đồng");
+  }
+});
+
+it("CT-15 writes the directory order to XLSX across pages, ignoring duplicate and inaccessible IDs", async () => {
+  const { exporter, prisma } = setup();
+  const records = Array.from({ length: 53 }, (_, i) => ({
+    id: "id-" + i, code: "HD-" + i, type: "labor", status: "active",
+    startDate: new Date("2024-01-01"), endDate: null, terminatedAt: null,
+    contractType: { code: "labor", name: "Lao động" },
+    employee: { code: "E" + i, fullName: "QA", department: { name: "QA" } }
+  }));
+  prisma.contract.findMany.mockResolvedValue(records);
+  const ordered = [...records].reverse();
+  const ids = ["id-52", "no-longer-visible", ...ordered.map(r => r.id)].join(",");
+  const rows = await exporter.rows(exporter.parseParams({ ids }), context);
+  const file = await writeSheet(exporter.title, exporter.columns, rows);
+  const sheet = await readSheet(file, exporter.columns);
+  expect(sheet.rows.map(r => r.values.code)).toEqual(ordered.map(r => r.code));
+  expect(rows[0]).not.toHaveProperty("id");
+  expect(prisma.contract.findMany.mock.calls[0][0].select.id).toBe(true);
+});
+
+it("CT-15 preserves the relative order of selected contracts after applying status filters", async () => {
+  const { exporter, prisma } = setup();
+  const record = {
+    type: "labor", status: "active", startDate: new Date("2020-01-01"), endDate: new Date("2020-12-31"),
+    contractType: { code: "labor", name: "Lao động" },
+    employee: { code: "QA", fullName: "QA", department: { name: "QA" } }
+  };
+  prisma.contract.findMany.mockResolvedValue([
+    { ...record, id: "a", code: "A" }, { ...record, id: "b", code: "B", endDate: null }, { ...record, id: "c", code: "C" }
+  ]);
+  const rows = await exporter.rows(exporter.parseParams({ ids: "c,b,a", status: "ended" }), context);
+  expect(rows.map(r => r.code)).toEqual(["C", "A"]);
+  expect((await exporter.rows({}, context)).map(r => r.code)).toEqual(["A", "B", "C"]);
 });
 
 it("CT-01 exports the catalog name and preserves the original code for legacy contracts", async () => {

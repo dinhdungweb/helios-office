@@ -367,12 +367,13 @@ export function PersonnelContractDirectoryBoard({
   const displayStart = visibleContracts.length > 0 ? pageStartIndex + 1 : 0;
   const displayEnd = pageStartIndex + visibleContracts.length;
 
-  const exportContracts = (selection: PersonnelContractRecord[] | null = null) => {
-    if (!canExport || serverExport.running || (selection && !selection.length)) return;
+  const exportContracts = (selection: PersonnelContractRecord[]) => {
+    if (!canExport || serverExport.running || !selection.length) return;
     void serverExport.run("contracts", {
       ...(filter ? { filter } : {}),
       ...(tab === "ended" ? { status: "ended" } : {}),
-      ...(selection ? { ids: selection.map(({ id }) => id).join(",") } : {})
+      // Both lists follow the current sort and grouping, before pagination.
+      ids: selection.map(({ id }) => id).join(",")
     });
   };
 
@@ -795,7 +796,7 @@ export function PersonnelContractDirectoryBoard({
                       key: "export",
                       icon: <Export size={16} weight="duotone" aria-hidden="true" />,
                       label: serverExport.running ? "Đang xuất..." : "Export",
-                      onClick: () => exportContracts(query || property ? contracts : null)
+                      onClick: () => exportContracts(contracts)
                     }
                   ]
                 : []),

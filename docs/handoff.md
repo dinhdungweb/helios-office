@@ -1,3 +1,11 @@
+## 22/12/2026 · CT-15 · Thứ tự dòng Excel hợp đồng
+
+Chrome hồ sơ Dũng. Trên bản b5a476b, tải tự động và Tải xuống đều cho cùng tệp 11 cột, nhưng hai dòng cuối đảo thứ tự trên danh sách ba hợp đồng. Trang sắp xếp theo Đến ngày, worker sắp theo ngày bắt đầu. Đã kiểm tra lại menu Export ở Trial, không xuất hồ sơ Trial.
+
+Gửi ID theo thứ tự danh sách sau lọc, nhóm và sắp xếp trên mọi trang, hoặc theo thứ tự hiển thị của các dòng đã chọn. Worker chỉ lấy những dòng còn trong phạm vi quyền, giữ bộ lọc, bỏ trùng và không ghi ID vào tệp. Giới hạn danh sách ID tăng từ 5.000 lên 50.000 để hỗ trợ xuất toàn bộ. Yêu cầu cũ không có ID vẫn dùng thứ tự cũ.
+
+Chrome QA dùng bảng và bộ xuất thật với dữ liệu, quyền và hàng đợi giả lập. Xuất từ trang hai và mở tệp do worker tạo bằng Calc, khớp đủ 53/53 mã. Đổi sang Mã HĐ tăng dần, chọn 006, 004, 001 và kiểm tra Excel ghi 001, 004, 006. Kiểm thử đạt 2.466 API, 154 tích hợp, 205 web. Không thay đổi schema.
+
 ## 22/12/2026 · CT-15, CORE-19 · Tải Excel hợp đồng trên Chrome
 
 Chrome hồ sơ Dũng. Trial có Xuất tất cả, Chọn trường và Lịch sử export. Chỉ xem menu và lịch sử, không tải dữ liệu nhân sự Trial. Bản production 3069fab từng chuyển tab sang địa chỉ kho và báo ERR_BLOCKED_BY_CLIENT. Lần xuất tiếp theo chờ hộp thoại Lưu của macOS. Đã lưu và mở bằng Calc, 11 cột và 3 dòng dữ liệu, 2 đang hiệu lực và 1 hết hiệu lực, mã và tên loại tách đúng.
