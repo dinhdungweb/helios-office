@@ -127,17 +127,17 @@
 /* Attendance rail alone has a side-opening navigation disclosure. */
 .rail:has(.submenuGroup) :global(.user-rail-nav) { overflow: visible; }
 .submenuGroup { position: relative; min-width: 0; }
-.submenuGroup > button { width: 100%; }
+.submenuGroup > :is(button, a) { width: 100%; }
 .submenu {
   position: absolute;
   z-index: 70;
   left: 100%;
   top: 0;
   min-width: 215px;
-  padding: var(--space-4);
+  padding: var(--space-7);
   display: grid;
-  gap: 4px;
-  background: var(--color-surface, #fff);
+  gap: 2px;
+  background: var(--color-surface-muted);
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-md);
   box-shadow: 0 8px 24px rgb(0 0 0 / 13%);
@@ -145,35 +145,20 @@
 .submenu a {
   display: block;
   white-space: nowrap;
-  padding: 11px 14px;
+  padding: var(--space-6) var(--space-7);
   border-radius: var(--radius-sm);
   color: var(--color-text-primary);
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-base);
   text-decoration: none;
 }
-.submenu a:hover, .submenu a:focus-visible, .submenu a[aria-current="page"] {
-  background: var(--color-surface-muted);
-  color: var(--color-accent-primary);
-}
-.mobileSubmenu { position: fixed; left: 12px; right: 12px; bottom: 72px; top: auto; min-width: 0; }
-
-.submenuGroup[data-days-off] > a { width: 100%; }
-.submenuGroup[data-days-off] .submenu {
-  padding: 12px;
-  gap: 2px;
-  background: var(--color-surface-muted);
-}
-.submenuGroup[data-days-off] .submenu a {
-  padding: 10px 12px;
-  font-size: var(--font-size-base, 14px);
-  line-height: 21px;
-}
-.submenuGroup[data-days-off] .submenu a:hover,
-.submenuGroup[data-days-off] .submenu a:focus-visible {
+.submenu a:hover,
+.submenu a:focus-visible {
   color: var(--color-text-primary);
-  background: var(--color-surface-strong, #f6f6f6);
+  background: var(--color-surface-strong);
 }
-.submenuGroup[data-days-off] .submenu a[aria-current="page"] {
+.submenu a[aria-current="page"] {
   color: var(--color-primary);
   background: var(--color-primary-soft);
 }
+.mobileSubmenu { position: fixed; left: 12px; right: 12px; bottom: 72px; top: auto; min-width: 0; }

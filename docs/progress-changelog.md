@@ -1,3 +1,9 @@
+## 22/12/2026 · CORE-29 · Đồng bộ menu Chấm công, Phân ca và Ngày nghỉ
+
+Đã đối chiếu ba menu khi rê chuột trên 1Office Trial và giao diện Helios cục bộ trong cùng hồ sơ Chrome, dùng tài khoản QA giả lập. Ba menu dùng chung CSS với chữ 14 px, chiều cao dòng 41 px, khoảng cách 2 px và lề trong 12 px. Nền xám khi rê chuột hoặc di chuyển bằng bàn phím, mục hiện tại có chữ cam trên nền cam nhạt. Giữ nguyên liên kết, quyền và cách mở.
+
+Đã thử rê chuột giữa các dòng, Enter, Tab, Escape trả tiêu điểm và bố cục ba menu ở 390 px. Lớp công cụ Next.js che một phần nút Chấm công trên màn hình nhỏ nên đã mở nút này bằng bàn phím. Typecheck web, ESLint tập tin đã sửa và 205 kiểm thử giao diện đều đạt.
+
 ## 22/12/2026 · LV-41 · Nhóm ngày nghỉ và chính sách nghỉ bù
 
 Đã đối chiếu lại trên cùng hồ sơ Chrome, sửa menu nổi và thử hover, lọc, tạo nhóm lặp, tải lại, thêm tab cấu hình, lưu hạn, chốt và hoàn chốt theo hai phạm vi QA, kiểm tra chiều rộng 390 px. Đã chạy DB mới, thử nhập Excel qua bộ đọc và service, kiểm tra ứng và hết hạn, chốt nền và chống chốt lại sau hoàn chốt. Xem [phạm vi và bằng chứng](test-reports/2026-12-22-lv41-parity.md).

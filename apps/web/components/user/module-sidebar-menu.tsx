@@ -43,7 +43,7 @@ function SidebarSubmenu({ item, selected, mobile, className, content }: { item: 
   const trigger = useRef<HTMLButtonElement>(null);
   const entry = useRef<HTMLAnchorElement>(null);
   const daysOff = item.key === "leave" && !mobile;
-  return <div className={styles.submenuGroup} data-days-off={item.key === "leave" || undefined}
+  return <div className={styles.submenuGroup}
     onPointerEnter={event => { if (!mobile && event.pointerType === "mouse") setOpen(true); }}
     onPointerLeave={event => { if (!mobile && event.pointerType === "mouse" && (!event.currentTarget.contains(document.activeElement) || (daysOff && !document.activeElement?.matches(":focus-visible")))) setOpen(false); }}
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}
