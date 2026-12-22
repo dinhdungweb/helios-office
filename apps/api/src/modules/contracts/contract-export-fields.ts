@@ -6,7 +6,7 @@ import { companyDay } from "../approvals/engine/company-day";
 
 // CT-15: this is an allowlist, never a path into an arbitrary Prisma record.
 const catalog = [
-  ["code", "Mã HĐ", "char"], ["employee", "Nhân sự", "obj"], ["employeeId", "ID nhân sự", "char"],
+  ["code", "Mã HĐ", "code"], ["employee", "Nhân sự", "obj"], ["employeeId", "ID nhân sự", "char"],
   ["departmentId", "ID phòng ban", "char"], ["level", "Cấp bậc", "option"], ["hours", "Giờ làm việc", "char"],
   ["manager", "Người quản lý trực tiếp", "users"], ["employeeCode", "Mã nhân sự", "char"],
   ["fullName", "Tên nhân sự", "char"], ["contractType", "Tên hợp đồng", "option"],
@@ -27,11 +27,38 @@ const catalog = [
 export const contractExportFields = catalog.map(([key, header, kind]) => ({ key, header, kind }));
 type Key = typeof catalog[number][0];
 
-export function checkedFields(input: unknown) {
-  if (!Array.isArray(input) || !input.length || input.length > catalog.length || new Set(input).size !== input.length)
+export type ExportField = { key: string; header: string; kind: string };
+const payFields = [
+  { after: "hours", key: "salaryText", header: "Lương vị trí", kind: "char" },
+  { after: "manager", key: "salaryRows", header: "Lương phụ cấp", kind: "rows" },
+  { after: "status", key: "salaryAmount", header: "Lương vị trí", kind: "money" },
+  { after: "appendices", key: "allowanceAmount", header: "Phụ cấp", kind: "money" },
+  { after: "departmentPath", key: "payTotal", header: "Tổng lương và phụ cấp", kind: "money" },
+  { after: "note", key: "insuranceAmount", header: "Lương đóng BHXH", kind: "money" }
+];
+export function isPayField(key: string) {
+  return payFields.some(f => f.key === key) || /^component:[a-zA-Z0-9_-]{1,100}$/.test(key);
+}
+
+export function exportCatalog(components: { id: string; name: string }[] | null): ExportField[] {
+  if (!components) return contractExportFields;
+  const result: ExportField[] = [];
+  for (const base of contractExportFields) {
+    result.push(base);
+    for (const { after, ...field } of payFields) if (after === base.key) result.push(field);
+    if (base.key === "note") {
+      for (const item of components) result.push({ key: "component:" + item.id, header: item.name, kind: "money" });
+    }
+  }
+  return result;
+}
+
+export function checkedFields(input: unknown, allowed: ExportField[] = contractExportFields) {
+  if (!Array.isArray(input) || !input.length || input.length > allowed.length || new Set(input).size !== input.length)
     throw new BadRequestException("Danh sách trường export không hợp lệ.");
+  const index = new Map(allowed.map(field => [field.key, field]));
   return input.map(key => {
-    const field = contractExportFields.find(item => item.key === key);
+    const field = index.get(key);
     if (!field) throw new BadRequestException("Trường export không hợp lệ.");
     return field;
   });
@@ -40,10 +67,14 @@ export function checkedFields(input: unknown) {
 export function parseContractFields(input: unknown) {
   if (input === undefined) return {};
   let keys: unknown;
-  if (typeof input === "string" && input.length <= 4096) {
+  if (typeof input === "string" && input.length <= 65536) {
     try { keys = JSON.parse(input); } catch { /* rejected below */ }
   }
-  return { fields: checkedFields(keys).map(field => field.key) };
+  // Only accept syntactically valid IDs. Resolve them against the live catalog before enqueue and generation.
+  if (!Array.isArray(keys) || !keys.length || keys.length > 1000 || new Set(keys).size !== keys.length ||
+      !keys.every(k => typeof k === "string" && (isPayField(k) || contractExportFields.some(f => f.key === k))))
+    throw new BadRequestException("Danh sách trường export không hợp lệ.");
+  return { fields: keys as string[] };
 }
 
 const modes: Record<string, string> = {
@@ -130,8 +161,7 @@ export async function extraValues(prisma: PrismaService, rows: Row[], fields: st
   };
 }
 
-export function projectFields(keys: string[], rows: Record<string, CellValue | undefined>[]) {
-  const fields = checkedFields(keys);
+export function projectFields(fields: ExportField[], rows: Record<string, CellValue | undefined>[]) {
   return rows.map(row => Object.fromEntries(fields.map(({ key }) => {
     const value = row[key];
     if (!(value instanceof Date)) return [key, value ?? null] as const;

@@ -39,7 +39,7 @@ function setup() {
   return {
     prisma, scopes, insertImported, type,
     importer: new ContractImportHandler(db, access, registry, { insertImported } as unknown as ContractsService),
-    exporter: new ContractExportHandler(db, access, registry)
+    exporter: new ContractExportHandler(db, access, registry, {} as ContractsService)
   };
 }
 
@@ -152,7 +152,7 @@ it("CT-01 exports the catalog name and preserves the original code for legacy co
 });
 
 describe("CT-15 contract field selection", () => {
-  it("rejects invalid, empty, duplicate, salary and unknown fields instead of exporting a full workbook", () => {
+  it("rejects invalid, empty, duplicate, raw salary and unknown fields instead of exporting a full workbook", () => {
     const { exporter } = setup();
     for (const fields of [null, "", ["code"], "{}", "[]", '["code","code"]', '["basicSalary"]', '["allowances"]', '["__proto__"]']) {
       expect(() => exporter.parseParams({ fields })).toThrow(/trường/i);
@@ -199,7 +199,7 @@ describe("CT-15 contract field selection", () => {
       count: jest.fn().mockResolvedValue(3),
       findMany: jest.fn().mockResolvedValue([file, null, { ...file, ownerId: "other" }].map(file => ({ status: "ready", file })))
     };
-    const controller = new ContractExportController({ exportJob, $transaction: (queries: Promise<unknown>[]) => Promise.all(queries) } as unknown as PrismaService);
+    const controller = new ContractExportController({ exportJob, $transaction: (queries: Promise<unknown>[]) => Promise.all(queries) } as unknown as PrismaService, {} as ContractsService);
     const actor = { account: { id: "hr" } } as Parameters<typeof controller.history>[0];
     const { items } = await controller.history(actor, 1);
     expect(items.map(item => item.available)).toEqual([true, false, false]);

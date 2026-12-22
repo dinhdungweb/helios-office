@@ -35,7 +35,8 @@ export class ExportsService {
   async create(user: AuthenticatedUser, input: { type: string; params?: Record<string, unknown> }) {
     const handler = this.registry.exportHandler(input.type);
     this.registry.assertAllowed(user, handler);
-    const params = handler.parseParams(input.params ?? {});
+    const parsed = handler.parseParams(input.params ?? {});
+    const params = handler.prepareExport ? await handler.prepareExport(parsed, user) : parsed;
     const accountId = user.account!.id;
     const scope = await this.dataScope.resolve(user, handler.permissionKeys);
 
@@ -134,8 +135,22 @@ export class ExportsService {
   async get(user: AuthenticatedUser, id: string) {
     const job = await this.prisma.exportJob.findFirst({ where: { id, createdById: user.account?.id ?? "" }, include: { file: true } });
     if (!job) throw new NotFoundException(`Export ${id} was not found`);
-    this.registry.assertAllowed(user, this.registry.exportHandler(job.type));
+    const handler = this.registry.exportHandler(job.type);
+    this.registry.assertAllowed(user, handler);
+    if (job.status === "ready") await handler.authorizeDownload?.((job.params ?? {}) as Record<string, unknown>, user);
     return this.view(job, job.file);
+  }
+
+  // The generic file endpoint must never bypass a job's domain checks.
+  async canReadFile(user: AuthenticatedUser, fileId: string) {
+    const job = await this.prisma.exportJob.findUnique({
+      where: { fileId }, select: { createdById: true, type: true, status: true, params: true }
+    });
+    if (!job || job.createdById !== user.account?.id || job.status !== "ready") return false;
+    const handler = this.registry.exportHandler(job.type);
+    this.registry.assertAllowed(user, handler);
+    await handler.authorizeDownload?.((job.params ?? {}) as Record<string, unknown>, user);
+    return true;
   }
 
   // Worker: query the rows within the creator's scope and store the workbook.

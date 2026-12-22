@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, OnModuleInit } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable, OnModuleInit } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import { ImportExportRegistry } from "../../common/import-export/import-export.registry";
@@ -8,13 +8,15 @@ import { companyDay } from "../approvals/engine/company-day";
 import { addDays, displayStatus, effectiveEnd, type ContractStatus } from "./contract-rules";
 import { contractTransferAccess } from "./contract-transfer-access";
 import { legacyContractTypeNames } from "./contract-type-names";
-import { CONTRACT_VIEW_KEYS } from "./contracts.service";
+import { exportPay } from "./contract-export-pay";
+import type { AuthenticatedUser } from "../auth/auth.types";
+import { ContractsService, CONTRACT_VIEW_KEYS } from "./contracts.service";
 
 import { attendanceListColumns } from "../../common/import-export/spreadsheet";
 import type { ExportSheet } from "../../common/import-export/import-export.types";
-import { checkedFields, extraSelect, extraValues, parseContractFields, projectFields } from "./contract-export-fields";
+import { checkedFields, exportCatalog, isPayField, extraSelect, extraValues, parseContractFields, projectFields } from "./contract-export-fields";
 
-type ContractExportParams = { fields?: string[]; ids?: string[]; filter?: "active" | "expiring"; status?: "ended" };
+type ContractExportParams = { salaryIds?: string[]; fields?: string[]; ids?: string[]; filter?: "active" | "expiring"; status?: "ended" };
 
 const statusLabels: Record<ContractStatus, string> = {
   active: "Đang hiệu lực",
@@ -53,7 +55,8 @@ export class ContractExportHandler implements ExportHandler<ContractExportParams
   constructor(
     private readonly prisma: PrismaService,
     private readonly scopes: DataScopeService,
-    private readonly registry: ImportExportRegistry
+    private readonly registry: ImportExportRegistry,
+    private readonly contracts: ContractsService
   ) {}
 
   onModuleInit() {
@@ -74,21 +77,60 @@ export class ContractExportHandler implements ExportHandler<ContractExportParams
     return { ...options, ids: [...new Set(parts)] };
   }
 
+  private async payCatalog(user: AuthenticatedUser) {
+    const components = await this.contracts.salaryExportComponents(user);
+    if (!components) throw new ForbiddenException("Không có quyền xem lương hợp đồng.");
+    return exportCatalog(components);
+  }
+
+  async prepareExport(params: ContractExportParams, user: AuthenticatedUser) {
+    if (!params.fields?.some(isPayField)) return params;
+    if (!params.ids?.length) throw new BadRequestException("Chưa chọn hợp đồng để export lương.");
+    checkedFields(params.fields, await this.payCatalog(user));
+    // Freeze the permitted subset server-side, never trust salaryIds supplied by a caller.
+    const salaryIds = await this.contracts.salaryExportIds(user, params.ids);
+    if (!salaryIds.length) throw new ForbiddenException("Không có quyền xem lương các hợp đồng đã chọn.");
+    return { ...params, salaryIds };
+  }
+
+  async authorizeDownload(params: ContractExportParams, user: AuthenticatedUser) {
+    if (!params.fields?.some(isPayField)) return;
+    const ids = params.salaryIds ?? [];
+    if (!ids.length || (await this.contracts.salaryExportIds(user, ids)).length !== ids.length)
+      throw new ForbiddenException("Quyền xem lương đã thay đổi. Vui lòng export lại.");
+  }
+
   async sheets(params: ContractExportParams, context: TransferContext): Promise<ExportSheet[]> {
-    const fields = params.fields === undefined ? null : checkedFields(params.fields);
-    const rows = await this.rows(params, context);
+    const { fields, rows: data } = await this.build(params, context);
+    const rows: ExportSheet["rows"] = data;
     if (!fields) return [{ title: this.title, columns: this.columns, rows }];
     const columns = attendanceListColumns(fields.map(({ key, header }) => ({ key, header })), rows);
+    // Trial measures the longest individual line, not the concatenation of salary periods.
+    for (const column of columns) {
+      if (column.key !== "salaryText" && column.key !== "salaryRows") continue;
+      let length = column.header.length;
+      for (const row of rows) {
+        for (const line of String(row[column.key] ?? "").split("\n")) length = Math.max(length, line.length);
+      }
+      column.width = Math.min(60, (length * 12 + 20) / 10);
+    }
     return [{ title: "Sheet1", layout: "attendance-list", columns, rows }];
   }
 
   async rows(params: ContractExportParams, context: TransferContext) {
-    const { employeeWhere } = await contractTransferAccess(this.prisma, this.scopes, context, this.permissionKeys);
+    return (await this.build(params, context)).rows;
+  }
+
+  private async build(params: ContractExportParams, context: TransferContext) {
+    const { employeeWhere, user } = await contractTransferAccess(this.prisma, this.scopes, context, this.permissionKeys);
+    const withPay = params.fields?.some(isPayField);
+    const fields = params.fields ? checkedFields(params.fields, withPay ? await this.payCatalog(user) : undefined) : null;
+    if (withPay) await this.authorizeDownload(params, user);
     const query = {
       where: { employee: employeeWhere, ...(params.ids ? { id: { in: params.ids } } : {}) },
       orderBy: params.ids ? undefined : [{ startDate: "desc" }, { createdAt: "desc" }, { id: "asc" }]
     } satisfies Prisma.ContractFindManyArgs;
-    const extended = params.fields?.some(key => !this.columns.some(column => column.key === key))
+    const extended = params.fields?.some(key => !isPayField(key) && !this.columns.some(column => column.key === key))
       ? await this.prisma.contract.findMany({ ...query, select: { ...contractExportSelect, ...extraSelect } })
       : null;
     const records = extended ?? await this.prisma.contract.findMany({ ...query, select: contractExportSelect });
@@ -124,15 +166,23 @@ export class ContractExportHandler implements ExportHandler<ContractExportParams
       signedDate: row.signedDate, startDate: row.startDate, endDate: end ? new Date(`${end}T00:00:00Z`) : null,
       status: statusLabels[status], createdAt: row.createdAt
     }));
-    if (!params.fields) return base;
-    if (!extended) return projectFields(params.fields, base);
-    const byId = new Map(extended.map(r => [r.id, r]));
-    const custom = selected.map(({ row }) => byId.get(row.id)!);
-    const values = await extraValues(this.prisma, custom, params.fields, employeeWhere);
+    if (!fields || !params.fields) return { fields, rows: base };
+    const allowed = new Set(params.salaryIds);
+    const pay = new Map<string, ReturnType<typeof exportPay>>();
+    if (withPay) {
+      const ids = selected.map(r => r.row.id).filter(id => allowed.has(id));
+      for (let i = 0; i < ids.length; i += 500) {
+        const batch = await this.contracts.contractPay(user, ids.slice(i, i + 500));
+        for (const [id, value] of Object.entries(batch)) pay.set(id, exportPay(value));
+      }
+    }
+    const byId = new Map(extended?.map(r => [r.id, r]));
+    const values = extended ? await extraValues(this.prisma, selected.map(({row}) => byId.get(row.id)!), params.fields, employeeWhere) : null;
     const codes = new Map(departmentRows.map(d => [d.id, d.code]));
-    return projectFields(params.fields, custom.map((row, i) => ({
-      ...base[i], type: base[i].contractType, ...values(row, codes.get(row.departmentId ?? ""))
+    const rows = projectFields(fields, selected.map(({row}, i) => ({
+      ...base[i], type: base[i].contractType, ...values?.(byId.get(row.id)!, codes.get(row.departmentId ?? "")), ...pay.get(row.id)
     })));
+    return { fields, rows };
   }
 
   fileName() {

@@ -16,10 +16,10 @@ import { ImportsService } from "./imports.service";
   exports: [ImportExportRegistry, ImportsService, ExportsService]
 })
 export class ImportExportModule implements OnModuleInit {
-  constructor(private readonly files: FilesService) {}
+  constructor(private readonly files: FilesService, private readonly exportsService: ExportsService) {}
 
   onModuleInit() {
     this.files.registerPolicy(new AccountFilePolicy("import_file"));
-    this.files.registerPolicy(new AccountFilePolicy("export_file"));
+    this.files.registerPolicy(new AccountFilePolicy("export_file", (user, id) => this.exportsService.canReadFile(user, id)));
   }
 }

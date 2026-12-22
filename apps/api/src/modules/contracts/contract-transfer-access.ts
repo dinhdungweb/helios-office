@@ -22,11 +22,13 @@ export async function contractTransferAccess(
   }
   const { employee, ...details } = account;
   const employeeId = employee?.id ?? null;
-  const scope = await scopes.resolve({
+  const user = {
     sub: account.id, roles: [], claims: {},
     account: { ...details, employeeId, effectivePermissionKeys }
-  }, keys);
+  };
+  const scope = await scopes.resolve(user, keys);
   return {
+    user,
     actor: { accountId: account.id, employeeId },
     employeeWhere: { AND: [scopes.employeeWhere(context.scope), scopes.employeeWhere(scope)] } satisfies Prisma.EmployeeWhereInput
   };

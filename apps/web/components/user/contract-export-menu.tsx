@@ -162,8 +162,10 @@ function FieldDialog({ params, close, onCreated }: { params: ExportSelection["pa
               <span className={css.label}>Chọn trường</span>
               <div className={css.tags}>
                 {keys.map((key, i) => {
-                  const name = fields.find(f => f.key === key)?.header;
-                  return <button key={key} disabled={busy} className={css.tag} draggable title={"Xóa " + name + " · Kéo hoặc dùng phím ← → để đổi thứ tự"}
+                  const field = fields.find(f => f.key === key);
+                  const name = field?.header;
+                  const hint = fields.some(f => f.key !== key && f.header === name) ? " (" + field?.kind + ")" : "";
+                  return <button key={key} disabled={busy} className={css.tag} draggable title={"Xóa " + name + hint + " · Kéo hoặc dùng phím ← → để đổi thứ tự"}
                     onClick={e => { e.stopPropagation(); toggle(key); }}
                     onDragStart={e => e.dataTransfer.setData("text/plain", key)} onDragOver={e => e.preventDefault()}
                     onDrop={e => { e.preventDefault(); move(e.dataTransfer.getData("text/plain"), i); }}

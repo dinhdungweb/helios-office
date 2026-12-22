@@ -63,6 +63,9 @@ export interface ExportHandler<P = Record<string, unknown>> {
   readonly columns: readonly SheetColumn[];
   // Validates and normalises request params; throw BadRequestException on bad input.
   parseParams(params: unknown): P;
+  // Optional row-level restrictions for sensitive fields, in addition to type-level access.
+  prepareExport?(params: P, user: AuthenticatedUser): Promise<P>;
+  authorizeDownload?(params: P, user: AuthenticatedUser): Promise<void>;
   rows(params: P, context: TransferContext): Promise<Array<Record<string, CellValue>>>;
   // Optional: several sheets instead of `columns` + `rows`; the first sheet's rows are counted.
   sheets?(params: P, context: TransferContext): Promise<ExportSheet[]>;

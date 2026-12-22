@@ -2,6 +2,7 @@ import { decisionPayloadOf } from "../personnel-decisions/personnel-decision.han
 import { planWidget, sources, type InsuranceEntry, type MetricRow, type WidgetQuery } from "./contract-statistics";
 import { EMPLOYEE_MANAGE_KEYS, EMPLOYEE_DIRECTORY_KEYS } from "../employees/employee-permissions";
 import { SALARY_VIEW_PERMISSIONS } from "../salary-profiles/salary-profiles.service";
+import type { ContractPay } from "./contract-export-pay";
 import { editorField, validateEditorContent, salaryCells, snapshotCells } from "./contract-directory";
 import type { ContractEditorInput } from "./contracts.dto";
 import type { Request as WorkflowRequest } from "@prisma/client";
@@ -266,9 +267,35 @@ export class ContractsService {
     return OR.length ? { employee: view, OR } : null;
   }
 
-  async directorySalaries(user: AuthenticatedUser, ids: string[]) {
+  private async readableSalary(user: AuthenticatedUser) {
     const view = await this.directoryScope(user, CONTRACT_VIEW_KEYS);
-    const where = view && (await this.salaryWhere(user, view));
+    return view && this.salaryWhere(user, view);
+  }
+
+  async salaryExportComponents(user: AuthenticatedUser) {
+    const where = await this.readableSalary(user);
+    if (!where || !await this.prisma.contract.findFirst({ where, select: { id: true } })) return null;
+    return this.prisma.salaryComponent.findMany({
+      where: { status: "active" }, orderBy: [{ kind: "desc" }, { catalogNumber: "asc" }],
+      select: { id: true, name: true }
+    });
+  }
+
+  async salaryExportIds(user: AuthenticatedUser, ids: string[]) {
+    const where = await this.readableSalary(user);
+    if (!where || !ids.length) return [];
+    const rows = await this.prisma.contract.findMany({ where: { ...where, id: { in: ids } }, select: { id: true } });
+    return rows.map(r => r.id);
+  }
+
+  async directorySalaries(user: AuthenticatedUser, ids: string[]) {
+    const pay = await this.contractPay(user, ids);
+    return Object.fromEntries(Object.entries(pay).map(([id, value]) => [id, value.cells]));
+  }
+
+  // Shared with the directory so effective dates, appendix precedence and decryption have one source.
+  async contractPay(user: AuthenticatedUser, ids: string[]): Promise<Record<string, ContractPay>> {
+    const where = await this.readableSalary(user);
     if (!where || !ids.length) return {};
     const rows = await this.prisma.contract.findMany({ where: { ...where, id: { in: ids } }, include: contractInclude });
     if (!rows.length) return {};
@@ -282,35 +309,42 @@ export class ContractsService {
           }
         ]
       },
-      include: { lines: { include: { component: { select: { kind: true, code: true } } } } },
+      include: { lines: {
+        orderBy: [{ component: { kind: "desc" } }, { component: { catalogNumber: "asc" } }],
+        include: { component: { select: { kind: true, code: true, name: true } } }
+      } },
       orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }]
     });
     const now = today();
-    const result = Object.fromEntries(
-      rows.map((row) => {
-        const candidates = profiles.filter(
-          (p) =>
-            (!p.effectiveTo || p.effectiveTo >= p.effectiveFrom) &&
-            p.employeeId === row.employeeId &&
-            (p.sourceType === "contract"
-              ? p.sourceId === row.id
-              : row.appendices.some((a) => a.id === p.sourceId && a.salaryProfileId === p.id))
-        );
-        const profile = candidates.find((p) => iso(p.effectiveFrom)! <= now) ?? candidates.at(-1);
-        const values = profile
-          ? salaryCells(
-              profile.lines.map((line) => ({
-                id: line.componentId,
-                kind: line.component.kind,
-                code: line.component.code,
-                amount: this.pii.decryptAmount(line.amount, SALARY_PII.lineAmount)
-              })),
-              profile.insuranceSalary ? this.pii.decryptAmount(profile.insuranceSalary, SALARY_PII.insuranceSalary) : null
-            )
-          : snapshotCells(this.contractSalary(row));
-        return [row.id, values];
-      })
-    );
+    const bySource = new Map<string, typeof profiles>();
+    for (const profile of profiles) {
+      if (!profile.sourceId || (profile.effectiveTo && profile.effectiveTo < profile.effectiveFrom)) continue;
+      const key = profile.sourceType + ":" + profile.sourceId;
+      const list = bySource.get(key) ?? [];
+      list.push(profile);
+      bySource.set(key, list);
+    }
+    const result: Record<string, ContractPay> = {};
+    for (const row of rows) {
+      const candidates = [
+        ...(bySource.get("contract:" + row.id) ?? []),
+        ...row.appendices.flatMap(a => (bySource.get("appendix:" + a.id) ?? []).filter(p => p.id === a.salaryProfileId))
+      ].filter(p => p.employeeId === row.employeeId)
+       .sort((a, b) => b.effectiveFrom.getTime() - a.effectiveFrom.getTime() || b.createdAt.getTime() - a.createdAt.getTime());
+      const profile = candidates.find(p => iso(p.effectiveFrom)! <= now) ?? candidates.at(-1);
+      if (profile) {
+        const lines = profile.lines.map(line => ({
+          id: line.componentId, kind: line.component.kind, code: line.component.code, name: line.component.name,
+          amount: this.pii.decryptAmount(line.amount, SALARY_PII.lineAmount)
+        }));
+        const insurance = profile.insuranceSalary ? this.pii.decryptAmount(profile.insuranceSalary, SALARY_PII.insuranceSalary) : null;
+        result[row.id] = { cells: salaryCells(lines, insurance), effectiveFrom: profile.effectiveFrom, lines };
+      } else {
+        const snapshot = this.contractSalary(row);
+        const lines = snapshot.basicSalary == null ? [] : [{ name: "Lương cơ bản", amount: snapshot.basicSalary }];
+        result[row.id] = { cells: snapshotCells(snapshot), effectiveFrom: row.startDate, lines: [...lines, ...snapshot.allowances] };
+      }
+    }
     await this.writeAudit(user, "contract.salary.columns", "Contract", rows[0].id, null, { ids: rows.map((r) => r.id) });
     return result;
   }

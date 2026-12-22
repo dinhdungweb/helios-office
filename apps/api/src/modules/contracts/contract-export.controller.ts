@@ -6,9 +6,9 @@ import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { PermissionGuard } from "../auth/permission.guard";
 import { RequireAnyPermission } from "../auth/permissions.decorator";
-import { CONTRACT_VIEW_KEYS } from "./contracts.service";
+import { ContractsService, CONTRACT_VIEW_KEYS } from "./contracts.service";
 import { contractHistoryFilter, contractJobTitle } from "./contract-history-filter";
-import { contractExportFields } from "./contract-export-fields";
+import { exportCatalog } from "./contract-export-fields";
 
 @ApiTags("contracts")
 @ApiBearerAuth()
@@ -16,11 +16,11 @@ import { contractExportFields } from "./contract-export-fields";
 @RequireAnyPermission(...CONTRACT_VIEW_KEYS)
 @Controller("contracts/export")
 export class ContractExportController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly contracts: ContractsService) {}
 
   @Get("fields")
-  fields() {
-    return contractExportFields;
+  async fields(@CurrentUser() user: AuthenticatedUser) {
+    return exportCatalog(await this.contracts.salaryExportComponents(user));
   }
 
   // Unlike the 7-day progress inbox, keep showing older jobs even after their files expire.

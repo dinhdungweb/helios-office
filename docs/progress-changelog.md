@@ -1,3 +1,11 @@
+## 22/12/2026 · CT-15 · Excel lương và phụ cấp hợp đồng
+
+Chrome hồ sơ Dũng. Từ Export → Chọn trường để export trên 1Office Trial, đối chiếu danh mục 167 trường và tệp 2388 gồm 3 hợp đồng, 12 cột. Hai cột Lương vị trí có cùng nhãn, kiểu char là chi tiết từng dòng, money cộng các khoản lương. Lương phụ cấp kiểu rows có dấu gạch đầu dòng. Tổng khác 0 là chuỗi có dấu phẩy, hợp đồng chưa có khoản nào ghi tổng số 0 và để trống các khoản. Trial có dòng khuyết tên hoặc ngày. Helios dùng tên và ngày hiệu lực đã lưu, không thêm dòng rỗng. Các cột động theo danh mục đang hoạt động của Helios, thêm lương đóng BHXH độc lập, không cộng trùng bảo hiểm.
+
+Xuất tất cả giữ 11 trường. Chọn trường lấy phần giao giữa quyền hợp đồng và quyền lương tại thời điểm yêu cầu và xử lý, kiểm tra lại trước khi cấp liên kết tải. Hồ sơ lương theo hợp đồng và phụ lục giống danh sách, dự phòng bằng dữ liệu đã lưu cùng hợp đồng. Trial đang bật quyền xem lương cho người tạo và nhân sự áp dụng. Chưa thử tài khoản hạn chế trên Trial. Helios giữ quyền tự xem hiện có, quyền người tạo phụ thuộc cài đặt. Kiểm tra Nest với tài khoản giả lập 401, 403, HR không có lương và quản trị. Kiểm tra quyền theo phòng, thu hồi quyền, tải từ lịch sử và đường dẫn file trong test.
+
+Chrome QA dùng giao diện thật với dữ liệu và hàng đợi giả lập. Tìm không dấu, chọn cả hai Lương vị trí, Lương phụ cấp, các khoản và tổng. Mở bản sao Excel do bộ xuất sinh bằng Calc, đối chiếu đủ 540 ô gồm tiêu đề và 53 hợp đồng. Trong đó 51 dòng có lương và phụ cấp, một dòng chưa có dữ liệu và một dòng bị che lương. Kiểm tra thêm tệp 11 và 41 cột không lương. Không lưu tệp có dữ liệu nhân sự trong Git.
+
 ## 22/12/2026 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39 · Sáu mục chấm công và phép
 
 Chrome HELIOSOFFICIAL đã thử máy và xuất 13 dòng, chỉnh phép trên hồ sơ 13165, chốt tay bảng khóa 552, checkout theo vị trí trên phân ca 1097 và đơn nghỉ bù 550, 551. Helios Chrome cục bộ thử trực tiếp menu và hộp chấm tay với PostgreSQL QA, kiểm thử phân quyền qua HTTP riêng. Đã xác nhận 230 phút và 0,4792 công thay vì 210 phút. Không loại ngày năm trước thiếu bằng chứng. [Chi tiết các ca thử và giới hạn](test-reports/2026-12-22-at32-39-trial-six.md).
