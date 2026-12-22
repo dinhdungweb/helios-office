@@ -1,3 +1,7 @@
+## 22/12/2026 · LV-39 · Nghỉ bù qua đêm và qua tháng
+
+Chrome HELIOSOFFICIAL, Trial 556. Đã thử nhập chốt không phân loại, duyệt đơn 549, tính lại, xem báo cáo làm thêm thực tế, bảng công, lịch sử quỹ và hoàn duyệt. Sửa ghép chốt lẻ, báo cáo khi không có ca và số giờ cộng quỹ cho đơn nghỉ bù qua đêm cần chốt. PostgreSQL tạm đã xác minh duyệt, sửa chốt, tính lại và hủy. Không sửa giao diện. [Chi tiết đối chiếu](test-reports/2026-12-22-lv39-overnight.md).
+
 ## 22/12/2026 · CT-15 · Thứ tự dòng Excel hợp đồng
 
 Chrome hồ sơ Dũng. Trên bản b5a476b, tải tự động và Tải xuống đều cho cùng tệp 11 cột, nhưng hai dòng cuối đảo thứ tự trên danh sách ba hợp đồng. Trang sắp xếp theo Đến ngày, worker sắp theo ngày bắt đầu. Đã kiểm tra lại menu Export ở Trial, không xuất hồ sơ Trial.

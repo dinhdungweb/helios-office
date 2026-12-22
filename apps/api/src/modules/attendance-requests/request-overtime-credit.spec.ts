@@ -1,4 +1,4 @@
-import { hasRequiredOvertimePunches, overtimeCreditWindows, syncRequestOvertimeCredits } from "./request-overtime-credit";
+import { hasRequiredOvertimePunches, overtimeCreditWindows, overtimeLeaveMinutes, syncRequestOvertimeCredits } from "./request-overtime-credit";
 
 const request={id:"request",requesterId:"qa",type:"overtime",status:"approved",code:"QA-OT",payload:{ranges:[{date:"2026-12-11",fromTime:"18:00",toTime:"20:00",compensationMode:"leave",attendanceCloseRequested:true}],compensatory:{leaveTypeId:"bank",minutesPerDay:480}}};
 
@@ -38,4 +38,17 @@ describe("AT-27 compensatory credit provenance",()=>{
     await syncRequestOvertimeCredits(tx as never,request.id);
     expect(tx.leaveBalanceTransaction.create).toHaveBeenCalledWith({data:expect.objectContaining({amount:0.01})});
   });
+});
+
+it("LV-39 keeps rounding of punch-required overnight leave separate from other sources", () => {
+  const day = request.payload.ranges[0];
+  const night = {...day, fromTime: "23:00", toTime: "01:30"};
+  const credit = (ranges: typeof night[], type = "overtime") =>
+    overtimeLeaveMinutes({ type, payload: { ranges } } as never, night.date, 75);
+  expect(credit([night])).toBe(78);
+  expect(credit([night, {...day, compensationMode: "work"}])).toBe(78);
+  expect(credit([day])).toBe(75);
+  expect(credit([day, night])).toBe(75);
+  expect(credit([{...night, attendanceCloseRequested: false}])).toBe(75);
+  expect(credit([night], "shift_extension")).toBe(75);
 });

@@ -10,6 +10,22 @@ export function hasRequiredOvertimePunches(payload: unknown): boolean {
   return value?.attendanceCloseRequested === true || Boolean(value?.ranges?.some(range=>range.attendanceCloseRequested === true));
 }
 
+// Trial 549: the actual report retains 75 minutes, while the leave movement
+// credits 1.3 hours. One tenth of an hour is six minutes. The attendance
+// snapshot remains the unrounded input, including on subsequent recalculations.
+export function overtimeLeaveMinutes(request: Pick<Request, "type" | "payload">, date: string, actual: number) {
+  if (request.type !== "overtime") return actual;
+  const payload = request.payload as CreditPayload;
+  const rows = (payload.ranges ?? [payload]).filter(row =>
+    row.date === date && (row.compensationMode ?? payload.compensationMode) !== "work");
+  // Only apply the observed rule to an overnight, punch-required leave credit.
+  // A shared daily total cannot safely isolate a mixed set of leave ranges.
+  const overnight = rows.length > 0 && rows.every(row =>
+    (row.attendanceCloseRequested ?? payload.attendanceCloseRequested) === true &&
+    row.fromTime && row.toTime && row.toTime < row.fromTime);
+  return overnight ? Math.round(actual / 6) * 6 : actual;
+}
+
 // Preserve the request's saved leave/work choice and break-free extension windows.
 export function overtimeCreditWindows(request: Pick<Request,"id"|"type"|"payload">,timeZone:string) {
   const payload=request.payload as CreditPayload;
@@ -64,9 +80,9 @@ export async function syncRequestOvertimeCredits(tx:Prisma.TransactionClient,req
     const source=snapshot?.requestCompensatoryCredits?.find(source=>source.requestId === requestId);
     // A missing/locked historical source cannot be reconstructed from today's raw punches.
     if (!source || !Number.isFinite(source.minutes) || source.minutes<0) return;
-    minutesByDate[date] = source.minutes;
+    minutesByDate[date] = overtimeLeaveMinutes(request, date, source.minutes);
     const year=Number(date.slice(0,4));
-    targets.set(year,(targets.get(year)??0)+source.minutes);
+    targets.set(year,(targets.get(year)??0)+minutesByDate[date]);
   }
   await saveOvertimeMinutes(tx, requestId, minutesByDate);
   const entries=await tx.leaveBalanceTransaction.findMany({where:{requestId,field:"adjusted",balance:{employeeId:request.requesterId,leaveTypeId:credit.leaveTypeId}},select:{amount:true,balance:{select:{year:true}}}});

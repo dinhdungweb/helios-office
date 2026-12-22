@@ -1,3 +1,7 @@
+## 22/12/2026 · LV-39 · Nghỉ bù qua đêm và qua tháng
+
+Đã hoàn thành LV-39 trên nhánh `codex/LV-39-trial-overnight`. Trial 549 trên hồ sơ QA 13155 có bốn hoặc ba chốt không phân loại qua 30/11–01/12. Đã trả số dư và chốt về ban đầu. Báo cáo dùng phút thực tế, quỹ ghi 2,5 hoặc 1,3 giờ theo ngày bắt đầu đơn. Xem [kết quả, phạm vi làm tròn và kiểm thử](test-reports/2026-12-22-lv39-overnight.md). Không có migration, chưa triển khai production.
+
 ## 22/12/2026 · CT-15 · Thứ tự dòng Excel hợp đồng
 
 Chrome hồ sơ Dũng. Trên bản b5a476b, tải tự động và Tải xuống đều cho cùng tệp 11 cột, nhưng hai dòng cuối đảo thứ tự trên danh sách ba hợp đồng. Trang sắp xếp theo Đến ngày, worker sắp theo ngày bắt đầu. Đã kiểm tra lại menu Export ở Trial, không xuất hồ sơ Trial.

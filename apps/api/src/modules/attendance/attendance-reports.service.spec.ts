@@ -4,7 +4,7 @@ const day = "2026-10-07";
 const period = { from: day, to: day };
 const user = { account: { adminRole: "system_admin" } } as Parameters<AttendanceReportsService["report"]>[0];
 
-function fixture(overtime?: {requesterId: string; payload: Record<string, unknown>}[]) {
+function fixture(overtime?: {requesterId: string; payload: Record<string, unknown>}[], offsets: number[] = [], pairing = "first_last") {
   const employees = ["a", "b", "c"].map(id => ({
     id, code: id, fullName: id, departmentId: "sales", department: { id: "sales", name: "Sales" }
   }));
@@ -14,6 +14,12 @@ function fixture(overtime?: {requesterId: string; payload: Record<string, unknow
     { id: "restricted", name: "Ngoài phạm vi", departmentIds: ["private"] }
   ].map(reason => ({ ...reason, positionIds: [], accountIds: [] }));
   const prisma = {
+    attendancePolicy: { findUnique: async () => ({ punchPairing: pairing }) },
+    attendanceRawLog: { findMany: async () => offsets.map(offset => ({
+      employeeId: "a", direction: null,
+      punchTime: new Date(+new Date("2026-11-30T23:00:00+07:00") + offset * 60000),
+    })) },
+    attendanceAdjustment: { findMany: async () => [] },
     attendanceRecalcJob: { findMany: async () => [] },
     attendanceReportViewerGroup: { findMany: async () => [] },
     attendanceReportViewer: { findMany: async () => [] },
@@ -105,4 +111,23 @@ it("AT-39 intersects position with department and account scope before selecting
     { id: { in: ["a"] } }, { departmentId: { in: ["d1", "d2"] } }, { positionId: "pos1" }
   ]));
   expect(result.total).toBe(0);
+});
+
+it.each([
+  { offsets: [-10, 45, 75, 165], pairing: "first_last", actual: "22:50 - 01:45 01/12", hours: 2.5 },
+  { offsets: [-10, 45, 75], pairing: "first_last", actual: "22:50 - 00:15 01/12", hours: 1.25 },
+  { offsets: [-10, 45, 75, 165], pairing: "pairs", actual: "22:50 - 01:45 01/12", hours: 2 },
+  { offsets: [-10], pairing: "first_last", actual: null, hours: null },
+  { offsets: [-900, -360, 540, 1080], pairing: "first_last", actual: null, hours: null },
+])("LV-39 reports overnight leave without an attendance day for $offsets in $pairing", async ({offsets, pairing, actual, hours}) => {
+  const date = "2026-11-30";
+  const service = fixture(["a", "c"].map(requesterId => ({ requesterId, payload: {
+    date, fromTime: "23:00", toTime: "01:30", minutes: 150,
+    compensationMode: "leave", attendanceCloseRequested: true,
+  }})), offsets, pairing);
+  const report = await service.report(user, "overtime-actual", { from: date, to: date });
+  expect(report.rows.map(r => r.cells)).toMatchObject([
+    {code: "a", date, actual, hours, status: hours ? "Có" : "Không"},
+    {code: "c", date, actual: null, hours: null, status: "Không"},
+  ]);
 });

@@ -149,3 +149,22 @@ it.each([["pairs", 120], ["first_last", 150]] as const)(
     expect(input.overtime.size).toBe(0);
   },
 );
+
+it.each([
+  ["first_last", 75], ["pairs", 45],
+] as const)("LV-39 Trial 549 credits three unlabelled punches once in %s mode", (punchPairing, minutes) => {
+  const date = "2026-11-30";
+  const at = (offset: number) => new Date(+new Date(date + "T23:00:00+07:00") + offset * 60000);
+  const result = toRequestInputs([{
+    type: "overtime", paid: false, sourceRequestId: "ot", workDate: new Date(date),
+    checkIn: at(0), checkOut: at(150), before: { attendanceCloseRequested: true },
+  }], {
+    timeZone: "Asia/Ho_Chi_Minh", overnightToStartDay: false, punchPairing,
+    recordedPunches: [75, -10, 45, 75].map(offset => ({time: at(offset)})),
+  });
+  expect([...result.requestCompensatoryCredits]).toEqual([[date, [{requestId: "ot", minutes}]]]);
+  expect(result.requestCompensatoryWindows.get("2026-12-01")).toEqual(
+    punchPairing === "first_last" ? [{start: at(60), end: at(75)}] : undefined,
+  );
+  expect(result.overtime.size).toBe(0);
+});

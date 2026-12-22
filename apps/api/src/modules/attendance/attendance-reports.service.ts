@@ -26,7 +26,7 @@ import type { AttendanceReportQueryDto } from "./attendance-reports.dto";
 import {
   ATTENDANCE_REPORTS, absenceReport, attendanceReportOf, dailyFine, canOpenReport, departmentHoursReport, leaveReport, overtimeActualReport,
   overtimeRequestReport, overtimePeriodReport, punctualityReport, summaryReport, workTimeReport,
-  type AttendanceReportKey, type DaySource, type OvertimeSource, type ReportPerson, type ReportRow
+  type AttendanceReportKey, type DaySource, type OvertimeSource, needsOvernightRecords, type OvernightRecords, type ReportPerson, type ReportRow
 } from "./attendance-reports";
 import { addDays, localDate, zonedInstant } from "./engine/zoned-time";
 
@@ -286,7 +286,8 @@ export class AttendanceReportsService {
       }
       case "overtime-actual": {
         const [requests, punches] = await Promise.all([this.overtime(ids, from, to), this.punches(ids, from, to, timeZone)]);
-        return overtimeActualReport(people, requests, punches, from, to);
+        const records = await this.overnightRecords(requests, from, to, timeZone);
+        return overtimeActualReport(people, requests, punches, from, to, records);
       }
     }
   }
@@ -426,6 +427,47 @@ export class AttendanceReportsService {
       workedMinutes: row.workedMinutes, overtimeMinutes: row.overtimeMinutes, lateMinutes: row.lateMinutes, earlyMinutes: row.earlyMinutes,
       scheduledMinutes: row.shift?.requiredMinutes ?? (row.scheduledStart && row.scheduledEnd ? Math.max(0, Math.round((row.scheduledEnd.getTime() - row.scheduledStart.getTime()) / 60_000)) : 0)
     }));
+  }
+
+  // AttendanceDay can be empty without a shift. Load real punches and approved
+  // corrections for scoped overnight requests, including the day after the report.
+  private async overnightRecords(requests: OvertimeSource[], from: string, to: string, timeZone: string): Promise<OvernightRecords | undefined> {
+    const employees = new Set<string>();
+    const byDay: OvernightRecords["byDay"] = new Map();
+    for (const request of requests) {
+      for (const range of request.ranges) {
+        if (range.date < from || range.date > to || !needsOvernightRecords(request, range)) continue;
+        employees.add(request.employeeId);
+        for (const date of [range.date, addDays(range.date, 1)]) byDay.set(`${request.employeeId}:${date}`, []);
+      }
+    }
+    if (!employees.size) return;
+    const employeeId = { in: [...employees] };
+    const [policy, logs, corrections] = await Promise.all([
+      this.prisma.attendancePolicy.findUnique({ where: { id: "default" }, select: { punchPairing: true } }),
+      this.prisma.attendanceRawLog.findMany({
+        where: { employeeId, punchTime: {
+          gte: new Date(zonedInstant(from, 0, timeZone)), lt: new Date(zonedInstant(addDays(to, 2), 0, timeZone)),
+        } },
+        select: { employeeId: true, punchTime: true, direction: true },
+      }),
+      this.prisma.attendanceAdjustment.findMany({
+        where: { employeeId, type: "explanation", revokedAt: null,
+          workDate: { gte: new Date(addDays(from, -1)), lte: new Date(addDays(to, 1)) } },
+        select: { employeeId: true, checkIn: true, checkOut: true },
+      }),
+    ]);
+    const add = (id: string, time: Date | null, direction: string | null) => {
+      if (time) byDay.get(`${id}:${localDate(+time, timeZone)}`)?.push({
+        time, direction: direction === "in" || direction === "out" ? direction : null,
+      });
+    };
+    for (const log of logs) add(log.employeeId, log.punchTime, log.direction);
+    for (const row of corrections) {
+      add(row.employeeId, row.checkIn, "in");
+      add(row.employeeId, row.checkOut, "out");
+    }
+    return { byDay, pairing: policy?.punchPairing ?? "first_last", timeZone };
   }
 
   // Punches as minutes after local midnight of the work date (past 1440 when the day ends after midnight).

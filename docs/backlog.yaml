@@ -1539,9 +1539,9 @@ modules:
       - id: LV-39
         title: Đối chiếu quỹ nghỉ bù nhiều tháng và chốt qua ngày với 1Office
         phase: 9
-        status: partial
+        status: done
         depends: [LV-34]
-        note: "21/12 Bổ sung kiểm thử chốt không nhãn qua tháng tới tồn đầu kỳ. Chưa xác nhận chốt này trên Trial. Xem docs/test-reports/2026-12-21-at39-seven.md. 21/12 Tách từ LV-34. Đã thử quỹ dương qua hai tháng trên Trial, nhập 4013–4015 và trả số dư về 0. Chốt không nhãn qua đêm mới kiểm thử trên Helios. Xem docs/test-reports/2026-12-21-at34-39-lv39.md."
+        note: "22/12 Đối chiếu Trial 549 với 4 và 3 chốt không nhãn qua 30/11–01/12. Báo cáo 150/75 phút, quỹ cộng 2,5/1,3 giờ đúng ngày đơn. Kiểm thử duyệt, tính lại, hủy và số dư chuyển tháng. Đã khôi phục dữ liệu QA. Xem docs/test-reports/2026-12-22-lv39-overnight.md và docs/test-reports/2026-12-21-at34-39-lv39.md."
       - id: LV-40
         title: Cài đặt chung của Đơn từ làm đổi cách tính công và cách duyệt như 1Office
         phase: 9

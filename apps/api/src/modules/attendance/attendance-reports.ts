@@ -1,3 +1,7 @@
+import type { PunchPairingMode } from "@prisma/client";
+import { matchRecordedOvertime, type RecordedPunch } from "./engine/request-overtime";
+import { addDays, localDate, zonedInstant } from "./engine/zoned-time";
+
 // AT-39: attendance reports as in 1Office Chấm công → Báo cáo. Pure builders over loaded rows so the
 // figures can be tested without a database; the service loads data within the caller's scope.
 
@@ -390,8 +394,40 @@ export function overtimePeriodReport(people:ReportPerson[], days:DaySource[], re
 const clock = (value: string) => { const [h, m] = value.split(":").map(Number); return h * 60 + m; };
 const label = (minute: number) => `${String(Math.floor(minute / 60) % 24).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 
+export type OvernightRecords = {
+  byDay: Map<string, RecordedPunch[]>;
+  pairing: PunchPairingMode;
+  timeZone: string;
+};
+
+export function needsOvernightRecords(request: OvertimeSource, range: ReportRange) {
+  return request.compensatory && range.attendanceCloseRequested === true && clock(range.toTime) <= clock(range.fromTime);
+}
+
+function overnightLeaveActual(employeeId: string, range: ReportRange, windows: OvertimeWindow[], records: OvernightRecords) {
+  const { timeZone, pairing, byDay } = records;
+  const date = range.date;
+  const punches = [...(byDay.get(`${employeeId}:${date}`) ?? []),
+    ...(byDay.get(`${employeeId}:${addDays(date, 1)}`) ?? [])];
+  let minutes = 0, first = Infinity, last = -Infinity;
+  for (const part of windows) {
+    const start = zonedInstant(date, part.start, timeZone), end = zonedInstant(date, part.end, timeZone);
+    const until = zonedInstant(addDays(localDate(end, timeZone), 1), 0, timeZone);
+    const match = matchRecordedOvertime({ start, end }, punches.filter(p => +p.time < until), pairing, timeZone);
+    if (!match) continue;
+    first = Math.min(first, match.first);
+    last = Math.max(last, match.last);
+    for (const span of match.spans) minutes += Math.round((span.end - span.start) / 60000);
+  }
+  if (!minutes) return { minutes, actual: null };
+  const time = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const day = localDate(last, timeZone);
+  const suffix = day === date ? "" : ` ${day.slice(8)}/${day.slice(5, 7)}`;
+  return { minutes, actual: `${time.format(first)} - ${time.format(last)}${suffix}` };
+}
+
 // Approved overtime against the punches of that day: the part of the window actually worked.
-export function overtimeActualReport(people: ReportPerson[], requests: OvertimeSource[], punches: Map<string, { checkIn: number | null; checkOut: number | null }>, from: string, to: string) {
+export function overtimeActualReport(people: ReportPerson[], requests: OvertimeSource[], punches: Map<string, { checkIn: number | null; checkOut: number | null }>, from: string, to: string, records?: OvernightRecords) {
   const byPerson = new Map(people.map((person) => [person.id, person]));
   const lines: Array<{ person: ReportPerson; date: string; window: string; actual: string | null; minutes: number }> = [];
   for (const request of requests) {
@@ -409,6 +445,8 @@ export function overtimeActualReport(people: ReportPerson[], requests: OvertimeS
         // The approval already deducts any configured overtime breaks.
         minutes = approvedMinutes(range);
         if (range.minutes > 0) actual = `${range.fromTime} - ${range.toTime}`;
+      } else if (records && needsOvernightRecords(request, range)) {
+        ({ minutes, actual } = overnightLeaveActual(person.id, range, range.workWindows ?? [{ start, end }], records));
       } else if (punch?.checkIn != null && punch.checkOut != null) {
         const inAt = Math.max(start, punch.checkIn);
         const outAt = Math.min(end, punch.checkOut);

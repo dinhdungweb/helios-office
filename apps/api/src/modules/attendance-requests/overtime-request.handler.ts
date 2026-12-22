@@ -11,7 +11,7 @@ import { OvertimeCompensationService, type CompensatoryCredit } from "./overtime
 import { assertOvertimeLimits, checkSubmittedOvertime } from "./overtime-limits";
 import { RequestApprovalInputDto } from "../requests/requests.dto";
 import { toRequestInputs } from "../attendance/attendance-calculation.service";
-import { hasRequiredOvertimePunches, lockOvertimeCredit, overtimeCreditWindows, saveOvertimeMinutes } from "./request-overtime-credit";
+import { hasRequiredOvertimePunches, lockOvertimeCredit, overtimeCreditWindows, overtimeLeaveMinutes, saveOvertimeMinutes } from "./request-overtime-credit";
 import {
   assertPeriodsOpen,
   dbDate,
@@ -249,7 +249,8 @@ export class OvertimeRequestHandler implements RequestTypeHandler<OvertimePayloa
     const minutesByDate: Record<string, number> = {};
     for (const [date,credits] of result.requestCompensatoryCredits) {
       const year=Number(date.slice(0,4));
-      minutesByDate[date] = credits.reduce((sum, source) => sum + source.minutes, 0);
+      const actual = credits.reduce((sum, source) => sum + source.minutes, 0);
+      minutesByDate[date] = overtimeLeaveMinutes(request, date, actual);
       minutes.set(year, (minutes.get(year) ?? 0) + minutesByDate[date]);
     }
     await saveOvertimeMinutes(context.tx, request.id, minutesByDate);

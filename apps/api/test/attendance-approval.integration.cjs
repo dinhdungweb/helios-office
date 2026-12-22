@@ -322,6 +322,66 @@ async function run() {
     assert.equal(await p.auditLog.count({ where: { action: "request." + action } }), count, action);
   }
   console.log("17 requests and 26 completed recalculations");
+
+  // LV-39, Trial 549. No assigned shift. Verify the exact source minutes as
+  // well as the month view after a raw punch change and a cancellation.
+  const { loadCompensation, compensationPeriod } = require(base + "attendance/attendance-template-compensation");
+  const { overtimePolicyKey } = require(base + "attendance-requests/overtime-compensation.service");
+  const leaveType = await p.leaveType.create({ data: { code: "QANB", name: "QA NB", paid: true, deductsBalance: true } });
+  const config = { leaveTypeId: leaveType.id, minutesPerDay: 480 };
+  await p.adminSetting.create({ data: {
+    key: overtimePolicyKey, tier: "module", category: "QA", title: "QA", summary: "QA", owner: "QA", controls: [], payload: config,
+  } });
+  await policy({ defaultShiftId: null, punchPairing: "first_last", overtimeOvernightToStartDay: false });
+  const date = "2026-11-30", next = "2026-12-01";
+  await punch(date, "22:50:00");
+  await punch(date, "23:45:00");
+  await punch(next, "00:15:00");
+  const last = await punch(next, "01:45:00");
+  const { r, step } = await prepare("overtime", {
+    date, fromTime: "23:00", toTime: "01:30", reason: "QA LV-39", compensationMode: "leave", attendanceCloseRequested: true,
+  });
+  const reports = make("attendance/attendance-reports.service", "AttendanceReportsService", p, {
+    resolve: async () => ({ level: "company" }), employeeWhere: () => ({ id: e.id }),
+  }, audit, calc);
+  const verifyLeave = async (minutes) => {
+    const report = await reports.report({ account: { adminRole: "system_admin" } }, "overtime-actual", { from: date, to: date });
+    assert.deepEqual(report.rows.map(({ cells }) => [cells.code, cells.actual, cells.hours]),
+      minutes ? [[e.code, minutes === 150 ? "22:50 - 01:45 01/12" : "22:50 - 00:15 01/12", minutes / 60]] : []);
+
+    const credited = minutes === 75 ? 78 : minutes;
+    const rows = await loadCompensation(p, [e.id], config, date, next, "Asia/Ho_Chi_Minh");
+    const movements = rows.get(e.id) ?? [];
+    const november = compensationPeriod(movements, "2026-11-01", date, next);
+    const december = compensationPeriod(movements, next, "2026-12-31", next);
+    assert.equal(november.COMPENSATORY_ADD ?? 0, credited / 60);
+    assert.equal(december.COMPENSATORY_BEGIN ?? 0, credited / 60);
+    assert.equal(december.COMPENSATORY_ADD ?? 0, 0);
+    if (minutes) {
+      const source = await p.requestOvertimeCreditSource.findUniqueOrThrow({ where: { requestId: r.id } });
+      assert.deepEqual(source.minutesByDate, { [date]: credited });
+      const snapshot = (await detail(date)).policySnapshot;
+      assert.equal(snapshot.requestCompensatoryCredits.find(item => item.requestId === r.id).minutes, minutes);
+    }
+  };
+  await engine.decide(step.id, mgr, "approve");
+  await verifyLeave(150);
+  await p.attendanceRawLog.delete({ where: { id: last.id } });
+  await calc.recalculateForPunches([last]);
+  await verifyLeave(75);
+  await calcDay(date);
+  await verifyLeave(75);
+  await engine.cancel(r.id, mgr, "QA LV-39", true);
+  await verifyLeave(0);
+  const retry = await prepare("overtime", {
+    date, fromTime: "23:00", toTime: "01:30", reason: "QA LV-39 direct", compensationMode: "leave", attendanceCloseRequested: true,
+  });
+  await engine.decide(retry.step.id, mgr, "approve");
+  const direct = await p.requestOvertimeCreditSource.findUniqueOrThrow({ where: { requestId: retry.r.id } });
+  assert.deepEqual(direct.minutesByDate, { [date]: 78 });
+  await engine.cancel(retry.r.id, mgr, "QA LV-39", true);
+  await verifyLeave(0);
+  console.log("LV-39: actual 150 -> 75 -> 75 -> 0 min, credit 2.5 -> 1.3 -> 1.3 -> 0 h and direct approval");
 }
 run()
   .catch((err) => {
