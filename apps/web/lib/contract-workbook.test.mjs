@@ -30,3 +30,14 @@ test("CT-15 rejects an expired link, HTML, empty body and interrupted workbook",
   t.mock.method(globalThis, "fetch", async () => responses.shift());
   for (let i = responses.length; i > 0; i--) await assert.rejects(readContractWorkbook("https://storage.example.test/broken.xlsx"));
 });
+
+test("CT-15 distinguishes a restricted file inbox from the contract list and export history", async () => {
+  const { contractProgressMode, contractPageAllowed } = await import("./contract-page-rules.ts");
+  const basic = { adminRole: "user", effectivePermissionKeys: [] };
+  assert.equal(contractProgressMode(null), "denied");
+  assert.equal(contractProgressMode(basic), "empty");
+  assert.equal(contractPageAllowed(basic), false);
+  assert.equal(contractProgressMode({ ...basic, effectivePermissionKeys: ["permission.salary.view"] }), "empty");
+  assert.equal(contractProgressMode({ ...basic, effectivePermissionKeys: ["permission.hrm-contracts.view"] }), "history");
+  assert.equal(contractProgressMode({ ...basic, adminRole: "system_admin" }), "history");
+});

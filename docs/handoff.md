@@ -14,6 +14,12 @@ Xuất tất cả giữ 11 trường. Chọn trường lấy phần giao giữa 
 
 Chrome QA dùng giao diện thật với dữ liệu và hàng đợi giả lập. Tìm không dấu, chọn cả hai Lương vị trí, Lương phụ cấp, các khoản và tổng. Mở bản sao Excel do bộ xuất sinh bằng Calc, đối chiếu đủ 540 ô gồm tiêu đề và 53 hợp đồng. Trong đó 51 dòng có lương và phụ cấp, một dòng chưa có dữ liệu và một dòng bị che lương. Kiểm tra thêm tệp 11 và 41 cột không lương. Không lưu tệp có dữ liệu nhân sự trong Git.
 
+### Hậu kiểm CT-15 lúc 17 giờ
+
+Trên production 7bc56e0, tạo hợp đồng QA-CT15-221226-2098 cho QA-E2E-0512 từ 01/03 đến 30/04/2098, chưa ký. Mở lại chi tiết và xuất riêng một dòng bằng Chrome. Excel có 20 cột gồm ba trường cũ và 17 trường tiền, chi tiết, phụ cấp. Lương 1.234.567 đồng cộng ăn trưa 234.567 và điện thoại 50.000 bằng 1.519.134. BHXH 800.000 đồng nằm riêng. Kiểm tra 40 ô cả tiêu đề, kiểu dữ liệu và các ô trống trên bản gốc và bản sao Calc. Khôi phục bộ ba trường cũ, sao lưu riêng, kiểm tra ràng buộc và dọn đúng hợp đồng, kỳ lương, ba khoản, hai dòng quá trình công tác và hai lượt xuất QA. Giữ nhật ký. Kiểm tra còn 3 hợp đồng ban đầu, không còn hồ sơ lương thử.
+
+Trial BASIC 13155 đăng nhập phiên tách biệt, giữ nhóm quyền. Chặn danh sách, chi tiết 316, chọn trường và lịch sử. Trang tiến trình 2388 của người khác hiển thị “Không tìm thấy kết quả nào”. Đã đăng xuất, khóa lại lúc 16:58:42 và xác nhận số tiền dự tính tháng này vẫn 0. Trên Chrome QA dùng trang tiến trình thật với phiên và dữ liệu giả lập, BASIC thấy trang trống và không phát yêu cầu lấy file, lịch sử vẫn báo không có quyền. Chủ file thấy 100%, mã không có trong danh sách trả về trạng thái trống. API kiểm tra riêng 401/403 và danh mục theo quyền. Không thay đổi quyền hoặc truy vấn dữ liệu lương.
+
 ## 22/12/2026 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39 · Sáu mục chấm công và phép
 
 Nhánh codex/AT-32-39-trial-six từ 897cc32. Đã sửa mã địa điểm Ronald Jack, chấm tay trên bảng mẫu khóa và tự checkout theo vị trí. Kiểm tra phép, báo cáo làm thêm và dữ liệu thử đã hoàn lại. Xem [bằng chứng và phần còn thiếu](test-reports/2026-12-22-at32-39-trial-six.md). Tiếp theo cần xác định điều kiện báo cáo Trial năm 2025, đối chiếu cấu hình nghỉ dài hạn, ưu tiên và đổi hợp đồng trùng bộ dữ liệu. Còn giới hạn từng ngày với chốt tay. Giữ partial. AT-33 để sau.

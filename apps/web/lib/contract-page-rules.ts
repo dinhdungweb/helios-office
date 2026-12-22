@@ -20,3 +20,10 @@ export function contractEnd(start: string, months?: number | null) {
 export function contractToday() {
   return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
 }
+
+// Trial's shared file inbox is visible even when the contract module itself is restricted.
+// Never request the job or reveal whether its ID exists to a viewer without contract access.
+export function contractProgressMode(account?: Access | null) {
+  if (!account) return "denied";
+  return contractPageAllowed(account) ? "history" : "empty";
+}
