@@ -175,6 +175,7 @@ export async function machineImportDetail(job:string){return call<MachineImportD
 export async function machineImportErrors(job:string){return call<{base64:string}>("GET",machineHistory+"?errors=1&job="+encodeURIComponent(job),undefined,"Không xuất được tệp lỗi.");}
 
 export type DeviceExportEntry = {
+  available?: boolean;
   id:string; createdAt:string; finishedAt:string|null; status:ExportJobView["status"];
   title?:string; rowCount:number|null; createdBy:{displayName:string|null}
 };
@@ -188,4 +189,15 @@ export async function removeExports(ids: string[]) {
 }
 export async function getDeviceExportHistory(){
   return call<DeviceExportEntry[]>("GET","/attendance-devices/export-history",undefined,"Không tải được lịch sử export máy chấm công.");
+}
+
+export type ContractExportField = { key: string; header: string; kind: string };
+export async function getContractExportFields() {
+  return call<ContractExportField[]>("GET", "/contracts/export/fields", undefined, "Không đọc được danh sách trường hợp đồng.");
+}
+
+export async function getContractExportHistory(page: number) {
+  return call<{ items: DeviceExportEntry[]; total: number; page: number; limit: number }>(
+    "GET", "/contracts/export/history?page=" + page, undefined, "Không tải được lịch sử export hợp đồng."
+  );
 }

@@ -391,3 +391,14 @@
 .exportProgress th:nth-child(4) { width: 13%; }
 .exportProgress :is(th, td):nth-child(4) { text-align: right; }
 .exportProgress th:nth-child(5) { width: 25%; }
+
+[data-contract-history] .exportHistory th { font-weight: 500; }
+[data-contract-history] .exportHistory th:nth-child(-n+2) { width: 19.92%; }
+[data-contract-history] .exportHistory th:nth-child(3) { width: 12.18%; }
+[data-contract-history] .exportHistory th:nth-child(4) { width: 21.98%; }
+[data-contract-history] .exportHistory th:nth-child(5) { width: 10%; }
+.expired { color: var(--color-text-secondary); }
+.contractAuthor {
+  display: inline-grid; place-items: center; width: 32px; height: 32px;
+  border-radius: 50%; background: var(--color-surface-strong); color: var(--color-accent-primary);
+}

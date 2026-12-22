@@ -1,3 +1,4 @@
+import { ContractExportController } from "./contract-export.controller";
 import { Module } from "@nestjs/common";
 import { ApprovalsModule } from "../approvals/approvals.module";
 import { ContractApprovalHandler } from "./contract-approval.handler";
@@ -24,7 +25,7 @@ import { ContractCatalogsService } from "./contract-catalogs.service";
 @Module({
   imports: [AuthModule, SalaryProfilesModule, NotificationsModule, ApprovalsModule],
   controllers: [
-    ContractsController, ContractAppendicesController, ContractTypesController, ContractTemplatesController,
+    ContractExportController, ContractsController, ContractAppendicesController, ContractTypesController, ContractTemplatesController,
     ContractSettingsController, ContractCatalogsController
   ],
   providers: [

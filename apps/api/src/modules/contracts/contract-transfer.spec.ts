@@ -150,3 +150,62 @@ it("CT-01 exports the catalog name and preserves the original code for legacy co
     contractTypeCode: "fixed_term", contractType: "Hợp đồng xác định thời hạn"
   }]);
 });
+
+describe("CT-15 contract field selection", () => {
+  it("rejects invalid, empty, duplicate, salary and unknown fields instead of exporting a full workbook", () => {
+    const { exporter } = setup();
+    for (const fields of [null, "", ["code"], "{}", "[]", '["code","code"]', '["basicSalary"]', '["allowances"]', '["__proto__"]']) {
+      expect(() => exporter.parseParams({ fields })).toThrow(/trường/i);
+    }
+  });
+
+  it("writes selected headers and ordered, scoped records only, including Vietnamese dates", async () => {
+    const { writeWorkbook } = await import("../../common/import-export/spreadsheet");
+    const { exporter, prisma } = setup();
+    const fields = JSON.stringify(["code", "status", "startDate"]);
+    const params = exporter.parseParams({ fields, ids: "c2,c3,c1" });
+    prisma.contract.findMany.mockResolvedValue(["c1", "c2"].map(id => ({
+      id, code: id, startDate: new Date("2024-04-13"), endDate: null, terminatedAt: null, status: "active",
+      employee: { code: "private", department: { name: "hidden" } }, contractType: { code: "test", name: "Test" }
+    })));
+    const sheets = await exporter.sheets(params, context);
+    expect(sheets[0].columns.map(c => c.header)).toEqual(["Mã HĐ", "Tình trạng", "Hiệu lực từ ngày"]);
+    expect(sheets[0].rows[0]).toEqual({ code: "c2", status: "Đang hiệu lực", startDate: "13/04/2024" });
+    const file = await writeWorkbook(sheets);
+    const sheet = await readSheet(file, sheets[0].columns);
+    expect(sheet.rows.map(row => row.values.code)).toEqual(["c2", "c1"]);
+    expect(sheet.rows[0].values.startDate).toBe("13/04/2024");
+    expect(prisma.contract.findMany.mock.calls[0][0].where.employee.AND).toHaveLength(2);
+  });
+
+  it("resolves related fields and Vietnam time without salary queries", async () => {
+    const { exporter, prisma } = setup();
+    const fields = JSON.stringify(["employeeId", "departmentCode", "createdAt", "appendices", "comments", "hours", "manager"]);
+    prisma.contract.findMany.mockResolvedValue([{
+      id: "A", startDate: new Date("2024-04-13"), status: "active", employeeId: "E",
+      createdAt: new Date("2024-04-13T19:00:00Z"), workingHours: "8", appendices: [{ code: "PL-1" }], _count: { comments: 3 },
+      employee: { department: { name: "QA", code: "D" }, manager: { fullName: "QA" } },
+      contractType: { code: "test", name: "Test" }
+    }]);
+    const [sheet] = await exporter.sheets(exporter.parseParams({ fields }), context);
+    expect(sheet.rows).toEqual([{ employeeId: "E", departmentCode: "D", createdAt: "14/04/2024", appendices: "PL-1", comments: 3, hours: "8", manager: "QA" }]);
+    expect(JSON.stringify(prisma.contract.findMany.mock.calls[0][0].select)).not.toMatch(/salary|allowances/i);
+  });
+
+  it("limits history to the authenticated owner and marks expired files without returning storage details", async () => {
+    const { ContractExportController } = await import("./contract-export.controller");
+    const file = { status: "ready", purpose: "export_file", ownerId: "hr" };
+    const exportJob = {
+      count: jest.fn().mockResolvedValue(3),
+      findMany: jest.fn().mockResolvedValue([file, null, { ...file, ownerId: "other" }].map(file => ({ status: "ready", file })))
+    };
+    const controller = new ContractExportController({ exportJob, $transaction: (queries: Promise<unknown>[]) => Promise.all(queries) } as unknown as PrismaService);
+    const actor = { account: { id: "hr" } } as Parameters<typeof controller.history>[0];
+    const { items } = await controller.history(actor, 1);
+    expect(items.map(item => item.available)).toEqual([true, false, false]);
+    expect(items[0]).not.toHaveProperty("file");
+    expect(exportJob.findMany.mock.calls[0][0].where).toEqual({ type: "contracts", createdById: "hr" });
+    expect(exportJob.count.mock.calls[0][0].where).toEqual(exportJob.findMany.mock.calls[0][0].where);
+    await expect(controller.history(actor, 0)).rejects.toThrow("Trang");
+  });
+});

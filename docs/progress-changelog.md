@@ -1,3 +1,11 @@
+## 22/12/2026 · CT-15 · Chọn trường và lịch sử export hợp đồng
+
+Đối chiếu Chrome hồ sơ Dũng, từ Export chung và Export sau khi chọn dòng trên Trial. Xuất một hợp đồng với Mã HĐ, Tình trạng, Hiệu lực từ ngày. Tệp mẫu có Sheet1, một dòng tiêu đề và một dòng dữ liệu theo thứ tự chọn. Đã xem lịch sử, dòng đã xoá file, menu Tải lại và Xem tiến trình. Không xóa dữ liệu.
+
+Helios dùng 41 trường theo danh sách cho phép của API, không đưa cột lương, phụ cấp hay trường riêng của Trial không có nguồn tương ứng vào Excel. ID nhân sự là chuỗi. Xuất tất cả giữ 11 cột mặc định và cách tải cũ. Chọn trường lưu theo tài khoản khi bắt đầu xuất thành công. Thông báo trong trang, lịch sử cá nhân phân trang 50 dòng, tiến trình 7 ngày dùng CORE-19. Kiểm tra phạm vi khi chạy worker, tải bằng tệp kiểm tra qua máy chủ. Không đổi schema.
+
+Chrome QA dùng giao diện và bộ tạo Excel thật, giả lập hàng đợi, phiên đăng nhập và dữ liệu. Kiểm tra 53 dòng qua hai trang và 1 dòng đã chọn, tìm không dấu, đổi thứ tự bằng bàn phím, xóa hết rồi hủy, mở lại sau tải lại trang. Đo menu 240 × 156, hộp chọn trống 582 × 194, thông báo 516 × 140, dòng lịch sử cao 54 và menu Tải lại 240 × 62. Tệp QA 53 dòng có đúng ba cột như mẫu. Đã kiểm tra Xem tiến trình, danh sách lịch sử và lệnh Tải lại. Tệp tải lại trên Chrome khớp từng byte với tệp 53 dòng. Calc mở và lưu bản sao của hai tệp, mọi ô giữ nguyên giá trị. Sau khi đồng bộ LV-39, kiểm thử đạt 2.478 API, 154 tích hợp, 205 web. Hậu kiểm production sau phát hành.
+
 ## 22/12/2026 · LV-39 · Nghỉ bù qua đêm và qua tháng
 
 Chrome HELIOSOFFICIAL, Trial 556. Đã thử nhập chốt không phân loại, duyệt đơn 549, tính lại, xem báo cáo làm thêm thực tế, bảng công, lịch sử quỹ và hoàn duyệt. Sửa ghép chốt lẻ, báo cáo khi không có ca và số giờ cộng quỹ cho đơn nghỉ bù qua đêm cần chốt. PostgreSQL tạm đã xác minh duyệt, sửa chốt, tính lại và hủy. Không sửa giao diện. [Chi tiết đối chiếu](test-reports/2026-12-22-lv39-overnight.md).

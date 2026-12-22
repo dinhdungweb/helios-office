@@ -21,6 +21,7 @@ import {
 } from "@/lib/icons";
 import {
   getDeviceExportHistory,
+  getContractExportHistory,
   getRecentExports,
   removeExports,
   getExportAction,
@@ -28,6 +29,7 @@ import {
   type DeviceExportEntry,
 } from "@/lib/import-export-actions";
 import styles from "./attendance-machines.module.css";
+import { downloadContractFile } from "@/lib/download-contract-file";
 import css from "./machine-tools.module.css";
 
 export const machineColumns = [
@@ -572,6 +574,7 @@ function validExportGroups(value:unknown): value is ExportAction[][] {
 }
 
 export function MachineHistory({ progress = false, exportType, job }: { progress?: boolean; exportType?: string; job?: string }) {
+  const contracts = exportType === "contracts";
   const [rows, update] = useState<DeviceExportEntry[] | null>(null);
   const [groups,setGroups] = useState(defaultExportGroups);
   const [customizing,setCustomizing] = useState(false);
@@ -627,7 +630,7 @@ export function MachineHistory({ progress = false, exportType, job }: { progress
     let timer: ReturnType<typeof setTimeout>;
     const refresh = async () => {
       try {
-        const res = progress ? await getRecentExports(page, exportType, job) : await getDeviceExportHistory();
+        const res = progress ? await getRecentExports(page, exportType, job) : exportType === "contracts" ? await getContractExportHistory(page) : await getDeviceExportHistory();
         if (gone) return;
         if (!res.ok) {
           warn(res.error);
@@ -679,6 +682,7 @@ export function MachineHistory({ progress = false, exportType, job }: { progress
     setMenu(null);
     warn("");
     try {
+      if (contracts) return warn(await downloadContractFile(id));
       const res = await getExportAction(id);
       if (res.ok && res.data.downloadUrl) window.location.assign(res.data.downloadUrl);
       else warn(res.ok ? "File không còn khả dụng." : res.error);
@@ -703,9 +707,9 @@ export function MachineHistory({ progress = false, exportType, job }: { progress
     ? ["", "Tiêu đề", "Đối tượng", "Tiến trình", "Cập nhật cuối", "Người tạo"]
     : ["Bắt đầu", "Cập nhật", "Số bản ghi", "Trạng thái", "Tiến độ", "Người thực hiện"];
   return (
-    <section className={styles.board}>
+    <section className={styles.board} data-contract-history={contracts && !progress || undefined}>
       {(!progress || selected.length > 0 || total > 0) && <div className={styles.toolbar}>
-        {progress ? selected.length ? <>
+        {progress || contracts ? selected.length ? <>
           <button type="button" onClick={() => select([])} aria-label="Bỏ chọn"><X size={16}/></button>
           <span>Đã chọn {selected.length} bản ghi</span>
           <button type="button" onClick={() => confirmRemoval(selected)}><Trash size={16}/> Xóa</button>
@@ -739,14 +743,20 @@ export function MachineHistory({ progress = false, exportType, job }: { progress
               </thead>
               <tbody>
                 {rows.map((r) => (
-                  <tr key={r.id} tabIndex={r.status === "ready" || (progress && r.status === "failed") ? 0 : undefined}
+                  <tr key={r.id} tabIndex={(r.status === "ready" && r.available !== false) || (progress && r.status === "failed") ? 0 : undefined}
                     onContextMenu={e => {
-                      if (r.status !== "ready" && !(progress && r.status === "failed")) return;
+                      if (r.available === false || r.status !== "ready" && !(progress && r.status === "failed")) return;
                       e.preventDefault();
                       openMenu(r.id, e.clientX, e.clientY);
                     }}
+                    onDoubleClick={() => { if (contracts && r.status === "ready" && r.available !== false) void download(r.id); }}
                     onKeyDown={e => {
-                      if ((r.status !== "ready" && !(progress && r.status === "failed")) || !(e.key === "ContextMenu" || (e.shiftKey && e.key === "F10"))) return;
+                      if (contracts && e.key === "Enter" && e.target === e.currentTarget && r.status === "ready" && r.available !== false) {
+                        e.preventDefault();
+                        void download(r.id);
+                        return;
+                      }
+                      if (r.available === false || (r.status !== "ready" && !(progress && r.status === "failed")) || !(e.key === "ContextMenu" || (e.shiftKey && e.key === "F10"))) return;
                       e.preventDefault();
                       const box = e.currentTarget.getBoundingClientRect();
                       openMenu(r.id, box.left + 60, box.top + 30);
@@ -765,7 +775,7 @@ export function MachineHistory({ progress = false, exportType, job }: { progress
                     <td>{time(r.finishedAt ?? r.createdAt)}</td>
                     <td>{r.rowCount ?? "—"}</td>
                     <td>
-                      {r.status === "ready" ? (
+                      {contracts && r.status === "ready" ? <>Hoàn thành{r.available === false && <span className={css.expired}> (Đã xoá file)</span>}</> : r.status === "ready" ? (
                         <button
                           className={styles.textLink}
                           type="button"
@@ -782,7 +792,10 @@ export function MachineHistory({ progress = false, exportType, job }: { progress
                     </td>
                     <td>{r.status === "ready" ? "100%" : "—"}</td>
                     </>}
-                    <td>{r.createdBy.displayName || "—"}</td>
+                    <td>{contracts && r.createdBy.displayName ?
+                      <span className={css.contractAuthor} title={r.createdBy.displayName} aria-label={r.createdBy.displayName}>
+                        {r.createdBy.displayName.trim().split(/\s+/).at(-1)?.[0]?.toUpperCase()}
+                      </span> : r.createdBy.displayName || "—"}</td>
                   </tr>
                 ))}
               </tbody>

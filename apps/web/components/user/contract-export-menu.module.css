@@ -1,0 +1,67 @@
+.menu, .options, dialog.dialog, dialog.message {
+  background: var(--color-surface-muted);
+  color: var(--color-text-primary);
+  font-size: 14px;
+  line-height: 21px;
+  border-radius: var(--radius-md);
+  box-shadow: 0 5px 10px rgb(0 0 0 / 6%), 0 5px 30px -2px rgb(0 0 0 / 16%);
+}
+.menu { position: fixed; z-index: 500; width: min(240px, calc(100vw - 16px)); padding: 12px; }
+.menu > *, .options button {
+  display: block; width: 100%; padding: 10px 12px 10px 8px; text-align: left; background: transparent;
+  border: 0; text-decoration: none; color: inherit; border-radius: var(--radius-md); font: inherit; cursor: pointer;
+}
+.menu > * { line-height: 18px; }
+.options button + button { margin-top: 2px; }
+.menu > :is(:hover,:focus-visible), .options button:is(:hover,[aria-selected="true"]),
+.options:not(:hover) button[data-active="true"] { background: var(--color-surface-strong); }
+.menu :disabled, .dialog button:disabled { cursor: not-allowed; opacity: .5; }
+dialog.dialog, dialog.message { width: min(582px, calc(100vw - 24px)); border: 0; overflow: visible; }
+dialog.message { width: min(516px, calc(100vw - 24px)); }
+.dialog::backdrop, .message::backdrop { background: rgb(0 0 0 / 18%); }
+:is(.dialog,.message) > header {
+  height: 49px; padding: 12px 16px; border-bottom: 1px solid var(--color-border-subtle);
+}
+:is(.dialog,.message) > header h2 { font-size: 14px; line-height: 21px; font-weight: 500; }
+:is(.dialog,.message) > header button { color: var(--color-accent-primary); }
+.body { padding: 20px 16px 16px; }
+.body [role="alert"] { color: var(--color-danger, #c52c28); margin-top: 6px; }
+.box { position: relative; }
+.field {
+  cursor: text; position: relative; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 6px 12px;
+  border: 1px solid var(--color-border-subtle); border-radius: var(--radius-xs); color: var(--color-text-secondary);
+}
+.box[data-open="true"] .field { border-color: var(--color-accent-primary); box-shadow: inset 0 0 0 1px var(--color-accent-primary); }
+.label { pointer-events: none; position: absolute; left: 12px; top: 50%; transform: translateY(-50%); }
+.box:is([data-open="true"],[data-filled="true"]) .label {
+  top: 0; font-size: 12px; padding: 0 4px; left: 8px; background: var(--color-surface-muted);
+}
+.box[data-open="true"] .label { color: var(--color-accent-primary); }
+.tags { display: flex; gap: 4px; align-items: center; flex: 1; flex-wrap: wrap; max-height: min(28vh, 210px); overflow: auto; min-width: 0; }
+.tags input {
+  font: inherit; color: var(--color-text-primary); min-width: 90px; width: 0; flex: 1; height: 30px;
+  background: transparent; outline: none; border: 0; padding: 0;
+}
+.tag, .clear { display: inline-flex; border: 0; align-items: center; color: inherit; background: transparent; padding: 0; cursor: pointer; }
+.tag { gap: 5px; border-radius: 16px; padding: 4px 9px; color: var(--color-text-primary); background: var(--color-surface-strong); font: inherit; cursor: grab; }
+.options { position: absolute; left: 0; right: 0; z-index: 2; padding: 16px; overflow: auto; overscroll-behavior: contain; }
+.options button { font-weight: 500; }
+.options button i { display: block; margin-top: 5px; font-size: 12px; line-height: 17px; font-weight: 400; color: var(--color-text-secondary); }
+:is(.dialog,.message) footer {
+  display: flex; justify-content: flex-end; gap: 12px; padding: 12px 16px;
+  border-top: 1px solid var(--color-border-subtle);
+}
+:is(.dialog,.message) footer > * {
+  display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 0 12px;
+  color: inherit; background: transparent; font: inherit; border-radius: var(--radius-xs);
+  border: 1px solid var(--color-border-subtle); cursor: pointer; text-decoration: none;
+}
+.dialog footer button:first-child { min-width: 84px; }
+:is(.dialog,.message) footer .primary { min-width: 98px; color: white; background: var(--color-accent-primary); border-color: transparent; }
+:is(.dialog,.message) footer > :hover { filter: brightness(.95); }
+.message p { margin: 0; padding: 4px 16px 5px; font-size: 13px; line-height: 17px; text-align: center; }
+.message footer { border: 0; justify-content: center; padding-top: 0; }
+@media (max-height: 380px) {
+  dialog.dialog { overflow: auto; }
+  .options { position: static; margin-top: 8px; }
+}

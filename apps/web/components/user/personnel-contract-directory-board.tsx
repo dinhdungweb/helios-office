@@ -1,4 +1,5 @@
 "use client";
+import { ContractExportMenu, ContractExportNotice, type ExportSelection } from "./contract-export-menu";
 import { useLayout, LayoutEditor, ColumnDrawer, ConfirmContractDelete } from "./contract-preferences";
 
 import {
@@ -337,6 +338,8 @@ export function PersonnelContractDirectoryBoard({
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
   const serverExport = useServerExport();
+  const [exportSelection, setExportSelection] = useState<ExportSelection | null>(null);
+  const [customJob, setCustomJob] = useState("");
   const [activeFilterPanel, setActiveFilterPanel] = useState<ActiveContractFilterPanel>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const filterRef = useRef<HTMLDivElement | null>(null);
@@ -368,13 +371,14 @@ export function PersonnelContractDirectoryBoard({
   const displayEnd = pageStartIndex + visibleContracts.length;
 
   const exportContracts = (selection: PersonnelContractRecord[]) => {
-    if (!canExport || serverExport.running || !selection.length) return;
-    void serverExport.run("contracts", {
+    if (!canExport || serverExport.running) return;
+    const trigger = document.activeElement?.getBoundingClientRect();
+    setExportSelection({ left: trigger?.left ?? window.innerWidth - 249, top: (trigger?.bottom ?? 100) + 6, params: {
       ...(filter ? { filter } : {}),
       ...(tab === "ended" ? { status: "ended" } : {}),
       // Both lists follow the current sort and grouping, before pagination.
       ids: selection.map(({ id }) => id).join(",")
-    });
+    } });
   };
 
   useEffect(() => {
@@ -532,6 +536,10 @@ export function PersonnelContractDirectoryBoard({
             <span>{data.error ?? "Hãy bật API server rồi tải lại trang."}</span>
           </section>
         ) : null}
+        {exportSelection && <ContractExportMenu selection={exportSelection} close={() => setExportSelection(null)}
+          onAll={() => { setCustomJob(""); void serverExport.run("contracts", exportSelection.params); }}
+          onCreated={id => { serverExport.dismiss(); setCustomJob(id); }} />}
+        {customJob && <ContractExportNotice key={customJob} id={customJob} close={() => setCustomJob("")} />}
         <ExportStatus state={serverExport.state} onDismiss={serverExport.dismiss} />
       </div>
 
