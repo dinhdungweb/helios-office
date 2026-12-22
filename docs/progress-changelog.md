@@ -1,3 +1,9 @@
+## 22/12/2026 · CT-15, CORE-19 · Tải Excel hợp đồng trên Chrome
+
+Chrome hồ sơ Dũng. Trial có Xuất tất cả, Chọn trường và Lịch sử export. Chỉ xem menu và lịch sử, không tải dữ liệu nhân sự Trial. Bản production 3069fab từng chuyển tab sang địa chỉ kho và báo ERR_BLOCKED_BY_CLIENT. Lần xuất tiếp theo chờ hộp thoại Lưu của macOS. Đã lưu và mở bằng Calc, 11 cột và 3 dòng dữ liệu, 2 đang hiệu lực và 1 hết hiệu lực, mã và tên loại tách đúng.
+
+Bản sửa chỉ áp dụng cho contracts. Máy chủ lấy file từ URL do API trả về sau khi kiểm tra người tạo và quyền, kiểm tra kiểu nội dung và hai đầu ZIP. Trình duyệt tải blob trong trang, hiển thị liên kết Tải xuống và thu hồi URL khi đóng. Không đổi thiết lập lưu của Chrome. Dùng đúng hook và server action trong Next QA với API giả lập, tệp do writeSheet tạo. Đã lưu tự động qua hộp thoại và bấm tải lại trên Chrome, cả hai khớp từng byte với nguồn. 205 kiểm thử web đạt. Kiểm tra sau phát hành cần phiên đăng nhập production còn hiệu lực.
+
 ## 21/12/2026 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39 và LV-39
 
 Đối chiếu bảy mục trên Chrome HELIOSOFFICIAL. Sửa báo cáo qua năm, xuất máy, xét phép theo lịch sử và khoảng nghỉ, công ăn khi sửa về 0 và giải trình theo ca. Thử thêm chuyển quỹ nghỉ bù qua tháng. 2.434 ngày có ca trong tháng 11 giữ nguyên kết quả. [Phạm vi đã thử và các trường hợp còn thiếu trên Trial](test-reports/2026-12-21-at39-seven.md). Đã kiểm tra bản sửa trên nền `36f8618` trước khi đưa vào main. Tiếp theo cần mẫu Trial có chốt không nhãn qua đêm và tự chốt theo vị trí, kỳ công ăn đã chốt và dữ liệu phép, làm thêm trùng cấu hình.

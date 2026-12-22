@@ -1,5 +1,6 @@
 "use server";
 
+import { readContractWorkbook } from "@/lib/contract-workbook";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
 import { getCurrentSessionUser } from "@/lib/auth-user";
@@ -142,6 +143,25 @@ export async function startExportAction(type: string, params: Record<string, str
 
 export async function getExportAction(id: string) {
   return call<ExportJobView>("GET", `/exports/${encodeURIComponent(id)}`, undefined, "Không đọc được trạng thái xuất file.");
+}
+
+// CT-15. Resolve the job through the same owner and permission checks as GET /exports/:id.
+// Return only the workbook and progress, so Chrome never navigates to the storage URL.
+export async function getContractWorkbookAction(id: string): Promise<TransferResult<ExportJobView & { workbook?: Uint8Array<ArrayBuffer> }>> {
+  const failure = { ok: false, error: "Không tải được file Excel hợp đồng. Vui lòng xuất lại." } as const;
+  if (!/^[a-f0-9-]{36}$/i.test(id)) return failure;
+  const result = await call<ExportJobView & { type: string }>("GET", `/exports/${id}`, undefined, "Không đọc được trạng thái xuất file.");
+  if (!result.ok) return result;
+  const job = result.data;
+  if (job.type !== "contracts" || job.id !== id) return failure;
+  const data = { id, status: job.status, rowCount: job.rowCount, fileName: job.fileName, downloadUrl: null, error: null };
+  if (job.status !== "ready") return { ok: true, data };
+  if (!job.downloadUrl) return failure;
+  try {
+    return { ok: true, data: { ...data, workbook: await readContractWorkbook(job.downloadUrl) } };
+  } catch {
+    return failure;
+  }
 }
 
 export type MachineImportEntry={id:string;createdAt:string;updatedAt:string;totalRows:number;validRows:number;status:ImportJobView["status"];createdBy:{displayName:string|null};result:{created?:number;updated?:number}|null};
