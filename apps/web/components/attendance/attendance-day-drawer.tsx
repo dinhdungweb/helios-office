@@ -267,7 +267,7 @@ export function AttendanceDayDrawer({ dayId, canEdit, locked, onClose, onChanged
                         {local.date !== detail.workDate ? `${displayDate(local.date).slice(0, 5)} · ` : ""}
                         {punch.source === "machine"
                           ? `Máy ${punch.deviceId ?? "?"}`
-                          : [punch.direction === "in" ? "Vào" : punch.direction === "out" ? "Ra" : null, punch.source === "app" ? "App" : "Web", punch.clientDeviceName, punch.locationName].filter(Boolean).join(" · ")}
+                          : [punch.direction === "in" ? "Vào" : punch.direction === "out" ? "Ra" : null, punch.source === "hand" ? "Chấm bằng tay" : punch.source === "app" ? "App" : "Web", punch.clientDeviceName, punch.locationName].filter(Boolean).join(" · ")}
                       </span>
                       {punch.photoFileId ? (
                         <a className="timesheet-drawer-photo" href={`/api/files/${punch.photoFileId}`} rel="noreferrer" target="_blank" title="Mở ảnh chấm công">

@@ -181,3 +181,27 @@ describe("AT-34 Trial monthly and annual manual entries", () => {
     });
   });
 });
+
+it("AT-34/35 Trial 13165 retires just the outstanding day and rounds only the report", async () => {
+  const grants: Movement[] = [
+    { date: "2026-07-01", field: "entitled", category: "seniority", amount: 1 },
+    { date: "2026-08-01", field: "expired", category: "seniority", amount: 1 },
+    { date: "2026-08-01", field: "entitled", category: "seniority", amount: 1 },
+  ];
+  const rows = [item(21, "seniority", 0.65)];
+  const corrections = manualCorrections(rows, [], grants);
+  const ledger = [...grants, ...movements(rows), ...corrections];
+  const { LeaveReportExportHandler } = await import("./leave-report-transfer.handler");
+  for (const month of [12, undefined]) {
+    const report = leavePeriod(ledger, 2026, month);
+    expect(report.remaining).toBe(0.65);
+    const load = async () => [{ ...report, employee: { code: "QA", department: { name: "QA" } } }];
+    const exporter = new LeaveReportExportHandler({} as never, { load } as never);
+    const [record] = await exporter.rows({ year: 2026, month }, { scope: {} } as never);
+    expect(record).toMatchObject({
+      remaining: 0.7, total_total: month ? 1.7 : 2.7, seniority_expired: month ? 1 : 2, seniority_closing: 0.7,
+    });
+  }
+  const undo = manualCorrections([], corrections, grants);
+  expect(leavePeriod([...grants, ...corrections, ...undo], 2026, 12).remaining).toBe(1);
+});

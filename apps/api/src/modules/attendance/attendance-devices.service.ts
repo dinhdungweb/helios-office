@@ -78,7 +78,7 @@ export class AttendanceDevicesService {
     const device = await this.prisma.attendanceDevice.update({
       where: { id },
       data: {
-        ...normalizeDeviceSettings(dto),
+        ...normalizeDeviceSettings(dto, before),
         ...this.connectors.prepare(dto, before),
         ...(code&&code!==before.deviceId?{deviceId:code}:{}),
         ...(dto.status !== undefined ? { status: dto.status } : {})

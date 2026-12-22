@@ -155,3 +155,76 @@ describe("AttendanceAdjustmentsService (AT-15)", () => {
     expect(detail).not.toHaveProperty("policySnapshot");
   });
 });
+
+describe("AT-37 scoped hand punches", () => {
+  const date = "2026-12-18";
+  const original = { id: "device", source: "machine", punchTime: new Date(date + "T08:10:00+07:00"), direction: "in" };
+  function editor() {
+    const state = setup();
+    const { prisma, calculation } = state;
+    const findFirst = jest.fn().mockResolvedValue({ code: "QA", fullName: "Trial QA" });
+    const createMany = jest.fn(), deleteMany = jest.fn(), recalculateForPunches = jest.fn();
+    Object.assign(prisma.employee, { findFirst });
+    Object.assign(prisma.attendanceRawLog, { createMany, deleteMany });
+    Object.assign(prisma, { $queryRaw: jest.fn(), $transaction: jest.fn(fn => fn(prisma)) });
+    Object.assign(calculation, { recalculateForPunches });
+    prisma.attendanceRawLog.findMany.mockResolvedValue([original]);
+    return { ...state, findFirst, createMany, deleteMany, recalculateForPunches };
+  }
+
+  it("stores 09:17 in company time, audits the edit and recalculates with the overnight neighbour", async () => {
+    const { service, prisma, periods, createMany, deleteMany, recalculateForPunches, findFirst } = editor();
+    await service.handPunches(user, "qa", date, { previousIds: ["device"], punches: [{ time: "09:17", direction: "" }] });
+    const punchTime = new Date(date + "T02:17Z");
+    expect(findFirst.mock.calls[0][0].where.AND).toEqual([{ id: "qa" }, { departmentId: { in: ["d1"] } }]);
+    expect(periods.assertOpen).toHaveBeenCalledWith([date]);
+    expect(createMany).toHaveBeenCalledWith({ data: [{ employeeId: "qa", employeeCode: "QA", source: "hand", direction: null, punchTime }] });
+    expect(deleteMany).not.toHaveBeenCalled();
+    expect(prisma.auditLog.create.mock.calls[0][0].data).toMatchObject({ action: "attendance.hand_punches", entityId: "qa", actorId: "emp-hr" });
+    expect(recalculateForPunches).toHaveBeenCalledWith([{ employeeId: "qa", punchTime }], "manual");
+  });
+
+  it("removes only the selected employee's own hand logs, never a device or mobile punch", async () => {
+    const { service, prisma, deleteMany, createMany, recalculateForPunches } = editor();
+    const hand = { ...original, source: "hand", id: "hand", punchTime: new Date(date + "T09:17:00+07:00") };
+    prisma.attendanceRawLog.findMany.mockResolvedValueOnce([original, hand]);
+    await service.handPunches(user, "qa", date, { previousIds: ["device", "hand"], punches: [] });
+    expect(deleteMany).toHaveBeenCalledWith({ where: { employeeId: "qa", source: "hand", id: { in: ["hand"] } } });
+    expect(createMany).not.toHaveBeenCalled();
+    expect(recalculateForPunches).toHaveBeenCalledWith([{ employeeId: "qa", punchTime: hand.punchTime }], "manual");
+  });
+
+  it("refuses stale edits, duplicates and collisions with machine times", async () => {
+    const { service, prisma, createMany, deleteMany } = editor();
+    const punch = { time: "09:17", direction: "out" };
+    for (const dto of [
+      { previousIds: [], punches: [] },
+      { previousIds: ["device"], punches: [punch, punch] },
+      { previousIds: ["device"], punches: [{ ...punch, time: "08:10" }] },
+    ]) await expect(service.handPunches(user, "qa", date, dto)).rejects.toThrow();
+    expect(createMany).not.toHaveBeenCalled();
+    expect(deleteMany).not.toHaveBeenCalled();
+    expect(prisma.auditLog.create).not.toHaveBeenCalled();
+  });
+
+  it("reports a committed punch separately from a failed recalculation", async () => {
+    const { service, prisma, recalculateForPunches } = editor();
+    recalculateForPunches.mockRejectedValueOnce(new Error("Calculation unavailable"));
+    const result = await service.handPunches(user, "qa", date, {
+      previousIds: ["device"], punches: [{ time: "09:17", direction: "" }],
+    });
+    expect(result).toMatchObject({ warning: expect.stringContaining("Đã lưu chốt") });
+    expect(prisma.auditLog.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("checks dates, edit scope and company lock before any mutation", async () => {
+    const { service, periods, findFirst, prisma } = editor();
+    const dto = { previousIds: [], punches: [] };
+    await expect(service.handPunches(user, "qa", "2026-02-30", dto)).rejects.toThrow(BadRequestException);
+    findFirst.mockResolvedValueOnce(null);
+    await expect(service.handPunches(user, "other", date, dto)).rejects.toThrow(NotFoundException);
+    periods.assertOpen.mockRejectedValueOnce(new Error("Kỳ đã chốt"));
+    await expect(service.handPunches(user, "qa", date, dto)).rejects.toThrow("Kỳ đã chốt");
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+});

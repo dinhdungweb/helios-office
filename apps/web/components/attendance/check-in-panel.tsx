@@ -12,7 +12,7 @@ const SHORT = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Ho_Chi_Minh", h
 
 function punchLabel(punch: MyPunch) {
   const kind = punch.direction === "in" ? "Vào" : punch.direction === "out" ? "Ra" : "Chấm";
-  const where = punch.source === "machine" ? `Máy ${punch.device ?? ""}`.trim() : [punch.place, punch.source === "app" ? "app" : "web"].filter(Boolean).join(" · ");
+  const where = punch.source === "machine" ? `Máy ${punch.device ?? ""}`.trim() : [punch.place, punch.source === "hand" ? "Chấm bằng tay" : punch.source === "app" ? "app" : "web"].filter(Boolean).join(" · ");
   return { kind, time: SHORT.format(new Date(punch.punchTime)), where };
 }
 

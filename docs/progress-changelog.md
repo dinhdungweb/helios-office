@@ -1,3 +1,7 @@
+## 22/12/2026 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39 · Sáu mục chấm công và phép
+
+Chrome HELIOSOFFICIAL đã thử máy và xuất 13 dòng, chỉnh phép trên hồ sơ 13165, chốt tay bảng khóa 552, checkout theo vị trí trên phân ca 1097 và đơn nghỉ bù 550, 551. Helios Chrome cục bộ thử trực tiếp menu và hộp chấm tay với PostgreSQL QA, kiểm thử phân quyền qua HTTP riêng. Đã xác nhận 230 phút và 0,4792 công thay vì 210 phút. Không loại ngày năm trước thiếu bằng chứng. [Chi tiết các ca thử và giới hạn](test-reports/2026-12-22-at32-39-trial-six.md).
+
 ## 22/12/2026 · CT-15 · Hậu kiểm Excel hợp đồng và bộ lọc lịch sử
 
 Production 897cc32, Chrome hồ sơ Dũng. Kiểm tra web, API, worker cùng mã. Trước khi thử có 5 lượt xuất. Chọn 1 hợp đồng, chọn Mã HĐ, Tình trạng và Hiệu lực từ ngày. Tiến trình đúng một bản ghi 100%, lịch sử tăng lên 6, mở lại còn đúng ba trường. Thử Tải xuống và Tải lại, xác nhận một tệp lưu trên máy, mở lại bằng Calc trên bản sao đúng 3 tiêu đề và 3 giá trị so với danh sách. Chưa xác nhận riêng bản tải thứ hai. Bộ dữ liệu QA có đủ 41 trường, mở lại bằng Calc giữ nguyên 41 giá trị.

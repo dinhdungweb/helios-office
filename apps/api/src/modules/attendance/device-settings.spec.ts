@@ -86,3 +86,13 @@ describe("AT-32 spreadsheet devices", () => {
     expect(prisma.attendanceDevice.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ id: { in: ["device"] }, AND: [{ machineType: "hanet" }] }) }));
   });
 });
+
+it("AT-32 normalizes only newly entered Ronald Jack locations, without changing a legacy identifier", () => {
+  const previous = { machineType: "ronald_jack", storeCode: "HN1" };
+  for (const storeCode of ["0032212", "32212QA"]) {
+    expect(normalizeDeviceSettings({ storeCode }, previous)).toEqual({ storeCode: "32212" });
+  }
+  expect(normalizeDeviceSettings({ storeCode: "HN1" }, previous)).toEqual({ storeCode: "HN1" });
+  expect(normalizeDeviceSettings({ machineType: "zk", storeCode: "HN1" })).toMatchObject({ storeCode: "HN1" });
+  expect(normalizeDeviceSettings({ machineType: "ronald_jack", storeCode: "QA322212" })).toMatchObject({ storeCode: "0" });
+});

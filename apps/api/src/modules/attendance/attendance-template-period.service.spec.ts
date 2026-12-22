@@ -254,3 +254,19 @@ it("AT-37 keeps the locked meal value and shift count after an attendance correc
   expect(report.items[0].cells).toMatchObject([cell]);
   expect(templates.report).not.toHaveBeenCalled();
 });
+
+it("AT-37 reads frozen meals until reopening the template, then reads live punches", async () => {
+  const { service, prisma, templates } = fixture();
+  const date = "2026-12-18";
+  const reportWith = (total: number) => ({
+    ...result, items: [{ ...result.items[0], cells: [{ date, meal: { total } }] }],
+  });
+  prisma.attendanceTemplatePeriod.findUnique.mockResolvedValueOnce({
+    employeeIds: ["e"], lockedAt: new Date(), snapshot: reportWith(0),
+  } as never);
+  templates.report.mockResolvedValue(reportWith(1) as never);
+  const query = { month: "2026-12" };
+  expect((await service.report(actor, "t", query)).items[0].cells).toMatchObject([{ date, meal: { total: 0 } }]);
+  expect(templates.report).not.toHaveBeenCalled();
+  expect((await service.report(actor, "t", query)).items[0].cells).toMatchObject([{ date, meal: { total: 1 } }]);
+});

@@ -145,12 +145,12 @@ describe("AT-38 position checkout",()=>{
     from:date, to:date, positionId:"qa", punches:[arrival], now:vn(date,"17:00").getTime(),
     shifts:new Map([["hc",{...shifts.get("hc")!,autoCheckoutPositionIds:["qa"]}]]), ...changes
   })[0];
-  it("supports a level alone, requires every configured scope, and never overwrites an exit",()=>{
+  it("supports a level alone, requires every configured scope, and respects an explicit checkout",()=>{
     const target = (positions: string[]=[])=>new Map([["hc",{...shifts.get("hc")!,autoCheckoutPositionIds:positions,autoCheckoutLevelIds:["l2"]}]]);
     expect(calculate({shifts:target(), positionId:null, jobLevelId:"l2"}).result).toMatchObject({workedMinutes:470,lateMinutes:10});
     expect(calculate({shifts:target(["qa"]),jobLevelId:"l2"}).result?.flags).toContain("auto_checkout");
     for(const input of [{shifts:target()}, {shifts:target(["qa"]),jobLevelId:"other"},
-      {shifts:target(["other"]),jobLevelId:"l2"}, {shifts:target(),jobLevelId:"l2",punches:[arrival,vn(date,"16:11")]}]) {
+      {shifts:target(["other"]),jobLevelId:"l2"}, {shifts:target(),jobLevelId:"l2",punches:[arrival,vn(date,"16:11")],punchDirections:new Map([[+vn(date,"16:11"),"out" as const]])}]) {
       expect(calculate(input).result?.flags).not.toContain("auto_checkout");
     }
   });
@@ -161,12 +161,14 @@ describe("AT-38 position checkout",()=>{
     expect(d.result?.flags).toContain("auto_checkout");
     expect(d.result?.flags).not.toContain("scheduled_auto_attendance");
   });
-  it("keeps existing pairs, unmatched positions, missing arrivals and unfinished shifts unchanged",()=>{
+  it("keeps explicit exits, unmatched positions, missing arrivals and unfinished shifts unchanged",()=>{
+    const exit = vn(date,"16:42");
+    const pair = {punches:[arrival,exit], punchDirections:new Map([[+exit,"out" as const]])};
     for(const overrides of [{positionId:"other"},{positionId:null},{punches:[]},{now:vn(date,"16:59").getTime()},
-      {punchDirections:new Map([[arrival.getTime(),"out" as const]])},{punches:[arrival,vn(date,"16:42")]}]) {
+      {punchDirections:new Map([[arrival.getTime(),"out" as const]])},pair]) {
       expect(calculate(overrides).result?.flags).not.toContain("auto_checkout");
     }
-    expect(calculate({punches:[arrival,vn(date,"16:42")]}).result?.checkOut).toEqual(vn(date,"16:42"));
+    expect(calculate(pair).result?.checkOut).toEqual(vn(date,"16:42"));
   });
   it("waits for the next morning on an overnight shift",()=>{
     const input={assignments:new Map([[date,"night"]]), shifts:new Map([["night",{...shifts.get("night")!,autoCheckoutPositionIds:["qa"]}]]),punches:[vn(date,"22:00")]};
@@ -675,7 +677,7 @@ describe("AT-38 position checkout in a split workday", () => {
 
   it("fills just the missing checkout and keeps the other shift's real early exit", () => {
     const punches = [vn(date, "08:10"), vn(date, "13:00"), vn(date, "16:40")];
-    const day = run({ ...input, punches })[0];
+    const day = run({ ...input, punches, punchDirections: new Map([[+punches[2], "out"]]) })[0];
     expect(day.punchCount).toBe(3);
     expect(day.result).toMatchObject({ workedMinutes: 450, lateMinutes: 10, earlyMinutes: 20, checkOut: punches[2] });
     expect(day.result?.flags).toContain("auto_checkout");
@@ -1093,4 +1095,36 @@ describe("AT-22/27 Trial 552, unpaid absence requiring punches after lunch", () 
       expect(result?.workedMinutes).toBe(other.start?.getTime() === +clock("14:01") ? 421 : 420);
     }
   });
+});
+
+it("AT-38 Trial 1097 uses noon even with an unlabelled 11:40 punch, without attending the second shift", () => {
+  const date = "2026-12-21";
+  const plan = { shiftIds: ["am", "pm"], title: "QA", planId: "qa", kind: "shifts" as const, autoAttendance: false };
+  const input: Partial<EmployeeDaysInput> = {
+    from: date, to: date, now: +vn(date, "20:00"), positionId: "qa",
+    planned: new Map([[date, plan]]),
+    shifts: new Map([
+      ["am", shift("am", 480, 720, { workUnits: 0.5, autoCheckoutPositionIds: ["qa"] })],
+      ["pm", shift("pm", 900, 1140, { workUnits: 0.5 })],
+    ]),
+  };
+  const arrival = vn(date, "08:10"), early = vn(date, "11:40");
+  for (const punches of [[arrival], [arrival, early]]) {
+    const day = run({ ...input, punches })[0];
+    expect(day.punchCount).toBe(punches.length);
+    expect(day.shiftParts?.[0]).toMatchObject({
+      checkIn: arrival.toISOString(), checkOut: vn(date, "12:00").toISOString(),
+      workedMinutes: 230, lateMinutes: 10, earlyMinutes: 0, flags: expect.arrayContaining(["auto_checkout"]),
+    });
+    const actual = day.shiftParts?.[0].templateShiftSource?.original.templateActual;
+    expect(actual?.units.toFixed(4)).toBe("0.4792");
+    expect(((actual?.minutes ?? 0) / 60).toFixed(4)).toBe("3.8333");
+    expect(day.shiftParts?.[1]).toMatchObject({ workedMinutes: 0, checkIn: null, checkOut: null });
+    expect(day.result?.workedMinutes).toBe(230);
+  }
+  for (const changes of [{ positionId: "other" }, { now: +vn(date, "11:59") }]) {
+    expect(run({ ...input, ...changes, punches: [arrival, early] })[0].shiftParts?.[0].workedMinutes).toBe(210);
+  }
+  const later = vn(date, "12:10");
+  expect(run({ ...input, punches: [arrival, later] })[0].shiftParts?.[0].checkOut).toBe(later.toISOString());
 });

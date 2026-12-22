@@ -126,3 +126,17 @@ it("AT-39 keeps repeated compensatory ranges and counts each once in the annual 
   expect(actual.rows.map(row => row.cells.hours)).toEqual([1.5, 1.5, 2, 2]);
   expect(approved.rows.every(row => row.cells.yearLeaveHours === 7)).toBe(true);
 });
+
+it("AT-39 Trial 550 keeps the Jan 1 compensatory window without punches or prior-year hours", () => {
+  const jan = "2026-01-01";
+  const requests = [{ employeeId: "qa", compensatory: true, ranges: [
+    { ...range, date: "2025-12-31", fromTime: "19:00", toTime: "20:00", minutes: 60 },
+    { ...range, date: jan, fromTime: "19:00", toTime: "20:30", minutes: 90 },
+  ] }];
+  const approved = overtimeRequestReport(people, requests, jan, jan);
+  const actual = overtimeActualReport(people, requests, new Map(), jan, jan);
+  expect(approved.rows).toMatchObject([{ cells: { date: jan, leaveHours: 1.5, yearLeaveHours: 1.5 } }]);
+  expect(actual.rows).toMatchObject([{ cells: {
+    date: jan, window: "19:00 - 20:30", actual: "19:00 - 20:30", hours: 1.5, status: "Có",
+  } }]);
+});

@@ -1,3 +1,4 @@
+import { HandPunchesDto } from "./hand-punches";
 import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOkResponse, ApiTags, ApiUnauthorizedResponse } from "@nestjs/swagger";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
@@ -309,6 +310,23 @@ export class AttendanceController {
   }
 
   // AT-15: declared last so /me, /summary and /recalculations are not taken as an id.
+  @Get("hand-punches/:employeeId/:date")
+  @UseGuards(JwtAuthGuard, AttendanceEditGuard)
+  @RequireAnyPermission(...ATTENDANCE_EDIT_PERMISSIONS)
+  @ApiBearerAuth()
+  handPunches(@CurrentUser() user: AuthenticatedUser, @Param("employeeId") employeeId: string, @Param("date") date: string) {
+    return this.adjustments.handPunches(user, employeeId, date);
+  }
+
+  @Patch("hand-punches/:employeeId/:date")
+  @UseGuards(JwtAuthGuard, AttendanceEditGuard)
+  @RequireAnyPermission(...ATTENDANCE_EDIT_PERMISSIONS)
+  @ApiBearerAuth()
+  saveHandPunches(@CurrentUser() user: AuthenticatedUser, @Param("employeeId") employeeId: string,
+    @Param("date") date: string, @Body() body: HandPunchesDto) {
+    return this.adjustments.handPunches(user, employeeId, date, body);
+  }
+
   @Get(":id")
   @UseGuards(JwtAuthGuard, PermissionGuard)
   @RequireAnyPermission(...ATTENDANCE_VIEW_PERMISSIONS, ...RECALC_PERMISSIONS)

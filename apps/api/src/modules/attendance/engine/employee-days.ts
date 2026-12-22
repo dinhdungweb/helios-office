@@ -435,16 +435,18 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
         automaticRecords = rawRecorded;
         recorded = [new Date(own.start), new Date(own.end)];
       }
-      // A position rule supplies only a missing end. It never creates an
-      // arrival, overrides real pairs or contributes to the raw punch count.
+      // Trial 1097: an unlabelled second punch before the end does not
+      // cancel position checkout. Preserve explicit exits and multiple pairs.
       const positions = day.shift.autoCheckoutPositionIds ?? [];
       const levels = day.shift.autoCheckoutLevelIds ?? [];
       const checkoutApplies = inAutomationScope(day.shift,input) && (positions.length > 0 || levels.length > 0)
         && (!positions.length || (input.positionId != null && positions.includes(input.positionId)))
         && (!levels.length || (input.jobLevelId != null && levels.includes(input.jobLevelId)));
+      const earlyPair = recorded.length === 2 && recorded[1].getTime() < own.end
+        && recorded.every(punch => !input.punchDirections?.has(punch.getTime()));
       if (!automaticAttendance && checkoutApplies
         && !day.shift.midShiftPunchRequired && !tripRequiresPunches && !absenceRequiresPunches
-        && !input.manual.has(day.date) && !explained.length && recorded.length === 1
+        && !input.manual.has(day.date) && !explained.length && (recorded.length === 1 || earlyPair)
         && own.end <= (input.now ?? Date.now()) && recorded[0].getTime() < own.end
         && input.punchDirections?.get(recorded[0].getTime()) !== "out") {
         recorded = [recorded[0], new Date(own.end)];

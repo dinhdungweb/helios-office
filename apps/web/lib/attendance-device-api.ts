@@ -41,7 +41,7 @@ export type RawLogRecord = {
   syncedAt: string;
   employee: { id: string; code: string; fullName: string; department: string };
   device: { deviceId: string; deviceName: string | null };
-  source: "machine" | "web" | "app";
+  source: "machine" | "web" | "app" | "hand";
   direction: "in" | "out" | null;
   locationName: string | null;
   photoFileId: string | null;

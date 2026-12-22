@@ -33,7 +33,7 @@ export type CheckInRules = {
   photoMayBeRequired: boolean;
 };
 
-export type MyPunch = { id: string; punchTime: string; source: "machine" | "web" | "app"; direction: "in" | "out" | null; place: string | null; device: string | null; photoFileId: string | null };
+export type MyPunch = { id: string; punchTime: string; source: "machine" | "web" | "app" | "hand"; direction: "in" | "out" | null; place: string | null; device: string | null; photoFileId: string | null };
 
 export type MyDeviceData =
   | { source: "api"; maxDevices: number; devices: MyDevice[]; current: MyDevice | null; suggestedName: string; rules: CheckInRules; punches: MyPunch[] }

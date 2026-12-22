@@ -7,7 +7,7 @@ import { PrismaService } from "../../common/prisma/prisma.service";
 import { ImportExportRegistry } from "../../common/import-export/import-export.registry";
 import type { ExportHandler, ImportHandler, RowValidation, SheetColumn, SheetRow, TransferContext } from "../../common/import-export/import-export.types";
 import { dateCell, textCell } from "../../common/import-export/spreadsheet";
-import { DEVICE_TYPE_LABELS, DEVICE_TYPES, normalizeDeviceSettings } from "./device-settings";
+import { DEVICE_TYPE_LABELS, DEVICE_TYPES, deviceLocationCode, normalizeDeviceSettings } from "./device-settings";
 import type { CreateAttendanceDeviceDto } from "./attendance-devices.dto";
 import { plainToInstance } from "class-transformer";
 import { validate } from "class-validator";
@@ -65,6 +65,7 @@ export class DeviceTransferHandler implements ImportHandler<Row>, ExportHandler<
       seen.add(code);
       try {
         normalizeDeviceSettings(dto);
+        if (dto.storeCode) dto.storeCode = deviceLocationCode(dto.storeCode.trim(), dto.machineType);
       } catch (e) {
         const column = dto.machineType && !DEVICE_TYPES.some(type => type === dto.machineType)
           ? "machineType"

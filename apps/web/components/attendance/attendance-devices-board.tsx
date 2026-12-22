@@ -419,7 +419,7 @@ export function AttendanceDevicesBoard({ data, access, filters }: Props) {
                         <td>{log.employee.department}</td>
                         <td className="device-code">{log.employeeCode}</td>
                         <td>
-                          {log.source === "machine" ? log.device.deviceName || log.device.deviceId : `${log.source === "app" ? "App" : "Web"}${log.device.deviceName ? ` · ${log.device.deviceName}` : ""}`}
+                          {log.source === "machine" ? log.device.deviceName || log.device.deviceId : `${log.source === "hand" ? "Chấm bằng tay" : log.source === "app" ? "App" : "Web"}${log.device.deviceName ? ` · ${log.device.deviceName}` : ""}`}
                           {log.locationName ? <small>{log.locationName}</small> : null}
                           {log.photoFileId ? (
                             <a className="device-link" href={`/api/files/${log.photoFileId}`} rel="noreferrer" target="_blank">

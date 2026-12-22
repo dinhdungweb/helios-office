@@ -1,4 +1,6 @@
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { parseCalendarDate } from "../shifts/assignment-date";
+import { changedPunches, readDayPunches, type HandPunchesDto } from "./hand-punches";
+import { BadRequestException, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { AttendanceAdjustmentType, Prisma } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
@@ -30,6 +32,54 @@ export class AttendanceAdjustmentsService {
     private readonly periods: AttendancePeriodService,
     private readonly editAccess: AttendanceEditAccess
   ) {}
+
+  // A template snapshot stays frozen. A company-wide period lock still
+  // protects the source logs, just as it does for other manual edits.
+  async handPunches(user: AuthenticatedUser, employeeId: string, date: string, input?: HandPunchesDto) {
+    parseCalendarDate(date);
+    const scope = await this.editAccess.scope(user, ATTENDANCE_EDIT_PERMISSIONS);
+    const employee = await this.prisma.employee.findFirst({
+      where: { AND: [{ id: employeeId }, this.dataScope.employeeWhere(scope)] },
+      select: { code: true, fullName: true },
+    });
+    if (!employee) throw new NotFoundException("Không tìm thấy nhân sự trong phạm vi được sửa.");
+    const zone = await this.calculation.timezone();
+    if (!input) return { employee, date, punches: await readDayPunches(this.prisma, employeeId, date, zone) };
+    await this.periods.assertOpen([date]);
+    const touched = await this.prisma.$transaction(async tx => {
+      // Serialize concurrent editors even when there are no previous punches.
+      await tx.$queryRaw`SELECT id FROM "Employee" WHERE id = ${employeeId} FOR UPDATE`;
+      const current = await readDayPunches(tx, employeeId, date, zone);
+      const { removed, added } = changedPunches(current, input);
+      if (!added.length && !removed.length) return [];
+      if (removed.length) await tx.attendanceRawLog.deleteMany({
+        where: { employeeId, source: "hand", id: { in: removed.map(p => p.id) } },
+      });
+      const instant = (time: string) => new Date(zonedInstant(date, +time.slice(0, 2) * 60 + +time.slice(3), zone));
+      if (added.length) await tx.attendanceRawLog.createMany({
+        data: added.map(p => ({
+          employeeId, employeeCode: employee.code, punchTime: instant(p.time),
+          direction: p.direction || null, source: "hand",
+        })),
+      });
+      await tx.auditLog.create({ data: {
+        ...this.audit.contextFields(), actorId: user.account?.employeeId ?? undefined,
+        action: "attendance.hand_punches", entityType: "Employee", entityId: employeeId,
+        beforeValue: { date, removed }, afterValue: { date, added: added.map(p => ({ time: p.time, direction: p.direction })) },
+      } });
+      return [...removed, ...added].map(p => ({ employeeId, punchTime: instant(p.time) }));
+    });
+    let warning: string | undefined;
+    if (touched.length) {
+      try {
+        await this.calculation.recalculateForPunches(touched, "manual");
+      } catch (error) {
+        Logger.warn(`Hand punches saved, recalculation failed for ${date}: ${error instanceof Error ? error.name : "unknown"}`, AttendanceAdjustmentsService.name);
+        warning = "Đã lưu chốt nhưng chưa tính lại được công. Vui lòng tính lại công, phạt sau.";
+      }
+    }
+    return { employee, date, punches: await readDayPunches(this.prisma, employeeId, date, zone), warning };
+  }
 
   // One day with its shift and every manual change ever made to it, newest first.
   async detail(user: AuthenticatedUser, id: string) {

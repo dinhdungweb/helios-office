@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Clock, Export, Reload, X } from "@/lib/icons";
 import { recalculateAttendanceAction } from "@/lib/shift-actions";
+import { HandPunchDialog } from "./hand-punch-dialog";
 import { AttendanceDayDrawer } from "./attendance-day-drawer";
 import css from "./calculation-row.module.css";
 
@@ -205,8 +206,8 @@ export function CalculationRow({
               <button
                 type="button"
                 role="menuitem"
-                disabled={locked || !anchor.dayId}
-                title={anchor.dayId ? undefined : "Chọn ô ngày đã có dữ liệu chấm công"}
+                disabled={templateId ? !anchor.date : locked || !anchor.dayId}
+                title={templateId ? undefined : anchor.dayId ? undefined : "Chọn ô ngày đã có dữ liệu chấm công"}
                 onClick={() => {
                   setEdit(anchor);
                   close();
@@ -219,7 +220,12 @@ export function CalculationRow({
           </div>,
           document.body,
         )}
-      {edit?.dayId &&
+      {templateId && edit?.date && createPortal(
+        <HandPunchDialog employeeId={employeeId} date={edit.date} locked={locked}
+          onClose={() => setEdit(null)} onSaved={() => { setEdit(null); router.refresh(); }} />,
+        document.body,
+      )}
+      {!templateId && edit?.dayId &&
         createPortal(
           <AttendanceDayDrawer
             dayId={edit.dayId}

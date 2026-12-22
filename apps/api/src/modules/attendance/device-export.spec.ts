@@ -152,3 +152,24 @@ it("AT-32 keeps multi-page selection bounded independently of unselected export"
   expect(handler.parseParams({ids:JSON.stringify(ids)}).ids).toEqual(ids);
   expect(() => handler.parseParams({ids:[...ids, "overflow"]})).toThrow();
 });
+
+it("AT-32 Trial 2387 matches the six selected columns including numeric location and zero counts", async () => {
+  const prisma = {
+    attendanceDevice: { findMany: jest.fn().mockResolvedValueOnce([]) },
+    $queryRaw: async () => [],
+  };
+  const handler = new DeviceTransferHandler(prisma as never, {} as never);
+  const [preview] = await handler.validate([{ row: 2, values: {
+    deviceId: "QAAT322212", machineType: "Ronald Jack Device", locationName: "QA Máy thử 2212",
+    storeCode: "QA322212", allowedPunches: "Checkin/Checkout", status: "Tạm dừng",
+  } }]);
+  expect(preview.data).toMatchObject({ storeCode: "0", deviceId: "QAAT322212" });
+  prisma.attendanceDevice.findMany.mockResolvedValue([preview.data]);
+  const sheets = await handler.sheets({ fields: ["code", "logs", "people", "place", "location", "allow"] },
+    { accountId: "qa", employeeId: null, scope: { level: "company" } });
+  const book = new Workbook();
+  await book.xlsx.load(Uint8Array.from(await writeWorkbook(sheets)).buffer);
+  const sheet = book.worksheets[0];
+  expect(sheet.getRow(1).values).toEqual([undefined, "Mã máy", "Số log", "Số nhân sự", "Tên địa điểm", "Mã địa điểm", "Cho phép"]);
+  expect(sheet.getRow(2).values).toEqual([undefined, "QAAT322212", 0, 0, "QA Máy thử 2212", "0 - QA Máy thử 2212", "Checkin/Checkout"]);
+});

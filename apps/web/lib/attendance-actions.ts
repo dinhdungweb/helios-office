@@ -175,3 +175,20 @@ export type TimesheetHistoryEntry = { id: string; at: string; actor: string; act
 export async function loadTimesheetHistoryAction(month: string) {
   return call<{ month: string; items: TimesheetHistoryEntry[] }>(`/attendance/timesheets/${encodeURIComponent(month)}/history`, "GET");
 }
+
+export type HandPunch = { time: string; direction: string };
+export type PunchList = {
+  warning?: string;
+  employee: { code: string; fullName: string };
+  date: string;
+  punches: (HandPunch & { id: string; source: string })[];
+};
+
+export async function handPunchesAction(employeeId: string, date: string, changes?: {
+  previousIds: string[]; punches: HandPunch[];
+}) {
+  const path = `/attendance/hand-punches/${encodeURIComponent(employeeId)}/${encodeURIComponent(date)}`;
+  const result = await call<PunchList>(path, changes ? "PATCH" : "GET", changes);
+  if (changes && result.ok) revalidatePath("/user/attendance/timesheet");
+  return result;
+}
