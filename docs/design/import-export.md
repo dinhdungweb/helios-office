@@ -53,6 +53,7 @@ Handler hiện có: export `employees` (HR-30), import `job_positions` (danh m�
 
 ## 5. Giới hạn
 
-- Tối đa 5.000 dòng mỗi file; dung lượng theo giới hạn tài liệu (25MB).
+- Tối đa 5.000 dòng và 100 MiB mỗi file Excel import. Trình duyệt gửi từng phần 8 MiB trực tiếp đến kho bằng URL ký sẵn. API kiểm tra số thứ tự, dung lượng và ETag trước khi ghép và đối chiếu lại kích thước trước khi chuyển sang xử lý nền.
+- Import hồ sơ gửi nguyên workbook. Worker chỉ gắn ảnh nhúng vào các trường đã ghép trên trang tính đầu tiên. Nếu có nhiều ảnh chung một ô, người dùng có thể bỏ qua các ô đó hoặc chỉnh lại file. Ảnh cũ được giữ nguyên khi bỏ qua hoặc để trống.
 - Hàng đợi không hoạt động → 503, job import đánh `failed` (không có đường xử lý thay thế như thông báo).
 - Chưa có: dọn file export/import cũ (cùng việc dọn file pending ở `CORE-12`), danh sách job của tôi, báo realtime khi xong (UI hỏi lại định kỳ).

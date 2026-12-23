@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { CaretDown, Plus, UploadSimple, X } from "@/lib/icons";
 import { MachineSelect } from "./attendance-machine-select";
 import { DEVICE_IMPORT_FIELDS, DEFAULT_DEVICE_IMPORT_MAPPING, excelColumn, type DeviceImportMapping } from "@/lib/attendance-device-import-format";
-import { deviceImportTemplateAction, startDeviceImportAction } from "@/lib/attendance-device-import-actions";
+import {startDeviceImportAction} from "@/lib/import-upload";
+import { deviceImportTemplateAction } from "@/lib/attendance-device-import-actions";
 import { commitImportAction, getImportAction, type ImportJobView } from "@/lib/import-export-actions";
 import styles from "./attendance-machines.module.css";
 

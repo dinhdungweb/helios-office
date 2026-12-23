@@ -1,3 +1,4 @@
+import {collectImages,type ImageOptions} from "./sheet-images";
 import * as ExcelJS from "exceljs";
 import type { CellValue, ExportSheet, MappingField, MappingOptions, SheetColumn, SheetRow } from "./import-export.types";
 
@@ -65,21 +66,23 @@ export function validateMapping(options: MappingOptions, fields: readonly Mappin
 }
 
 // Reads the rows the user asked for, each value keyed by the field mapped to that column.
-export async function readMappedSheet(buffer: Buffer, options: MappingOptions): Promise<SheetRow[]> {
+export async function readMappedSheet(buffer: Buffer, options: MappingOptions & ImageOptions): Promise<SheetRow[]> {
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(buffer as unknown as ArrayBuffer);
   const sheet = workbook.worksheets[0];
   if (!sheet) return [];
 
   const columns = options.mapping.map((pair) => ({ field: pair.field, index: columnNumber(pair.column)! }));
+  const images=collectImages(workbook,sheet,columns,options.fromRow,options.toRow,options);
   const last = Math.min(options.toRow ?? sheet.rowCount, sheet.rowCount);
   const rows: SheetRow[] = [];
   for (let number = options.fromRow; number <= last; number += 1) {
     const excelRow = sheet.getRow(number);
     const values: Record<string, CellValue> = {};
     for (const column of columns) values[column.field] = cellValue(excelRow.getCell(column.index).value);
-    if (Object.values(values).every((value) => value === null)) continue;
-    rows.push({ row: number, values });
+    const pictures=images.get(number);
+    if (!pictures && Object.values(values).every((value) => value === null)) continue;
+    rows.push({ row: number, values,...(pictures?{images:pictures}:{}) });
   }
   return rows;
 }

@@ -52,7 +52,7 @@ export function allowedMimeTypes(purpose: FilePurpose): readonly string[] {
 }
 
 export function maxBytes(purpose: FilePurpose, limitsMb: { image: number; document: number }) {
-  // Spreadsheets share the document limit.
+  if (purpose === "import_file") return 100 * 1024 * 1024;
   return (FILE_PURPOSES[purpose].kind === "image" ? limitsMb.image : limitsMb.document) * 1024 * 1024;
 }
 

@@ -30,7 +30,7 @@ export async function mapDeviceWorkbook(bytes: ArrayBuffer, mapping: DeviceImpor
     });
     target.getRow(row).values = values;
   }
-  return Buffer.from(await output.xlsx.writeBuffer());
+  return new Uint8Array(await output.xlsx.writeBuffer());
 }
 
 export async function deviceImportTemplate() {

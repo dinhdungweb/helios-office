@@ -61,5 +61,5 @@ export async function mapLeaveWorkbook(
       }
       return v;
     });
-  return Buffer.from(await output.xlsx.writeBuffer());
+  return new Uint8Array(await output.xlsx.writeBuffer());
 }

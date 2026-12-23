@@ -78,7 +78,7 @@ Mỗi module đăng ký một `FileAccessPolicy` cho `purpose` của mình; `Fil
 ## 5. Giới hạn và an toàn (`CORE-12`)
 
 - Danh sách MIME cho phép theo `purpose` (ví dụ ảnh: jpeg/png/webp; tài liệu: pdf, docx, xlsx, jpeg, png).
-- Dung lượng tối đa: ảnh 10MB, tài liệu 25MB (cấu hình qua env).
+- Mặc định ảnh tối đa 10 MB và tài liệu 25 MB (cấu hình qua env). Riêng Excel import tối đa 100 MiB, xem [luồng import](import-export.md).
 - Kiểm tra lại kích thước và content-type thật bằng `HEAD` ở bước `complete`; không tin giá trị client gửi.
 - Tên object không dùng tên gốc để tránh ký tự lạ/đường dẫn; tên gốc chỉ nằm trong DB.
 - Quét virus (ClamAV) để sau, ghi chú trong `CORE-12`; khi có thì thêm trạng thái `scanning`.

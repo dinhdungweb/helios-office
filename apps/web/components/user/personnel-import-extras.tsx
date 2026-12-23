@@ -25,13 +25,13 @@ export const hintFor = (field: string) => {
   )
     return "Nhập ngày theo định dạng dd/mm/yyyy.";
   if (field.startsWith("onboardingFile") || ["passportImage", "identityFront", "identityBack"].includes(field))
-    return "Nhập mã tệp HOFF thuộc hồ sơ này. Ảnh nhúng trong Excel không được nhập.";
+    return "Đặt một ảnh JPG, PNG hoặc WebP trong ô Excel hoặc nhập mã tệp HOFF thuộc hồ sơ này.";
   if (field.startsWith("onboardingItem") || field === "isDigitalContract") return "Nhập Có hoặc Không.";
   return (
     {
       department: "Sử dụng dấu || để phân cấp phòng ban. Ví dụ Công ty ABC||Chi nhánh Hà Nội||Phòng hành chính",
       managerId: "Nhập mã nhân sự hoặc họ tên duy nhất của quản lý trực tiếp.",
-      avatar: "Nhập địa chỉ ảnh hoặc đường dẫn tệp ảnh của hồ sơ trên HOFF.",
+      avatar: "Đặt một ảnh trong ô Excel hoặc nhập đường dẫn ảnh.",
       salaryForm: "Lương thường, Lương theo ngạch, Theo giờ hoặc Theo doanh số.",
       salaryAllowances:
         "Với lương theo ngạch, thêm dòng -Bậc: MÃ_NGẠCH/1 trước số tiền. Mỗi kỳ cách nhau một dòng trống. Ví dụ\nTừ ngày: 01/01/2026\nGhi chú: Tiếp nhận\nLương\n-Hình thức: basic\n-Số tiền: 10000000\nPhụ cấp\n-Loại: other_allowance\n-Số tiền: 500000",

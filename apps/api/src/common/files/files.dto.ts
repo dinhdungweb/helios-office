@@ -1,11 +1,15 @@
 import { ApiProperty } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { IsIn, IsInt, IsString, MaxLength, Min, MinLength } from "class-validator";
+import { IsBoolean, IsOptional, IsIn, IsInt, IsString, MaxLength, Min, MinLength } from "class-validator";
 import { FILE_PURPOSES, type FilePurpose } from "./file-purposes";
 
 const purposes = Object.keys(FILE_PURPOSES);
 
 export class PresignUploadDto {
+  @IsOptional()
+  @IsBoolean()
+  multipart?: boolean;
+
   @ApiProperty({ example: "hop-dong-lao-dong.pdf" })
   @IsString()
   @MinLength(1)

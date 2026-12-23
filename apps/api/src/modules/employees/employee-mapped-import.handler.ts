@@ -1,3 +1,5 @@
+import { ProfileImageImport, imageFields, selectProfileImages } from "./profile-import-images";
+import type { SheetImage } from "../../common/import-export/sheet-images";
 import { isDeepStrictEqual } from "node:util";
 import { standardFields,otherFields,contractKeys,salaryKeys } from "./profile-import-fields";
 import { parseCells,type Cells } from "./profile-import-cells";
@@ -37,6 +39,7 @@ const importable = (field: EmployeeFieldView) => field.active && employeeFieldIm
 const aad = (context: TransferContext, row: number) => ({ table: "ImportJob", column: `${context.jobId}/${context.accountId}/${row}/employee_mapped` });
 type SealedRow = { sealed: string };
 type Payload = {
+  pictures?:SheetImage[];
   employeeId: string | null; employeeUpdatedAt: string | null;
   profile: { code: string; fullName: string; departmentId: string; positionId: string | null; jobTitleId: string | null; startDate: string; attendanceCode: string | null; title: string };
   extra?: { cells: Cells; plan: ProfilePlan };
@@ -56,7 +59,7 @@ export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, On
   readonly columns = [];
   readonly mappingFields = baseFields;
   readonly retainRowsOnCommit = true;
-  constructor(private readonly prisma: PrismaService, private readonly registry: ImportExportRegistry, private readonly scopes: DataScopeService, private readonly fields: EmployeeFieldsService, private readonly pii: PiiCipherService, private readonly writer?: ProfileImportWriter) {}
+  constructor(private readonly prisma: PrismaService, private readonly registry: ImportExportRegistry, private readonly scopes: DataScopeService, private readonly fields: EmployeeFieldsService, private readonly pii: PiiCipherService, private readonly writer?: ProfileImportWriter, private readonly images?:ProfileImageImport) {}
   onModuleInit() { this.registry.registerImport(this); }
 
   async mappingFieldsFor(user: AuthenticatedUser) {
@@ -79,13 +82,13 @@ export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, On
     return scope.level === "company" && (await this.scopes.resolve(user, SENSITIVE_MANAGE_PERMISSIONS)).level === "company";
   }
   async prepareOptions(raw: unknown, user: AuthenticatedUser, mapping: MappingOptions | null) {
-    const input = raw as { mode?: unknown; autoCreate?: unknown };
+    const input = raw as { skipImageConflicts?:boolean;mode?: unknown; autoCreate?: unknown };
     if (!mapping || typeof input?.mode !== "string" || !["overwrite", "warning"].includes(input.mode)) throw new BadRequestException("Chọn chế độ import.");
     const autoCreate = autoCatalogFields(input.autoCreate, await this.canAutoCreate(user));
     const [catalog, sensitiveScope] = await Promise.all([this.fields.list(user), this.scopes.resolve(user, SENSITIVE_MANAGE_PERMISSIONS)]);
     if (!catalog.canWriteValues) throw new ForbiddenException("Cần quyền sửa hồ sơ nhạy cảm.");
     const profileRights=await importRights(this.scopes,user,mapping.mapping.map(pair=>pair.field));
-    return { ...mapping, profileRights, autoCreate, mode: input.mode, sensitiveScope, fieldVersions: catalog.items.filter(field => field.active).map(field => ({ id: field.id, version: field.version })) };
+    return { ...mapping,imageFields,skipImageConflicts:input.skipImageConflicts===true, profileRights, autoCreate, mode: input.mode, sensitiveScope, fieldVersions: catalog.items.filter(field => field.active).map(field => ({ id: field.id, version: field.version })) };
   }
 
   async validate(rows: SheetRow[], context: TransferContext): Promise<RowValidation<SealedRow>[]> {
@@ -125,9 +128,20 @@ export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, On
         if (attendanceCode && await this.prisma.employee.count({ where: { attendanceCode: { equals: attendanceCode, mode: "insensitive" }, ...(current ? { id: { not: current.id } } : {}) } })) throw new ConflictException("Mã chấm công đã được sử dụng.");
         checkRights(this.scopes,access.rights,context,department.id);
         if(current)checkRights(this.scopes,access.rights,context,current.departmentId);
-        const cells=parseCells(row.values);
+        const {accepted:pictures,skipped}=selectProfileImages(row,context.options?.skipImageConflicts===true,this.images?.limit??10485760);
+        const keys=pictures.map(p=>p.field);
+        if(keys.some(k=>!mappedFields.has(k)))throw new BadRequestException("Chưa ghép cột ảnh.");
+        const cells=parseCells(Object.fromEntries(Object.entries(row.values).filter(([k])=>!skipped.includes(k))));
+        for(const key of keys){
+          if(key.startsWith("other:family:")&&!cells["other:family:fullName"])throw new BadRequestException("Cần ghép họ tên người thân với ảnh.");
+          if(key.startsWith("onboardingFile")){
+            const item=key.replace("File","Item");
+            if(cells[item]==="Không")throw new BadRequestException("Không thể ghi ảnh cho mục chưa tiếp nhận.");
+            cells[item]="Có";
+          }
+        }
         if([...salaryKeys,...contractKeys].some(k=>cells[k]&&!mappedFields.has(k)))throw new ForbiddenException("Trường lương hoặc hợp đồng chưa được cấp quyền.");
-        const extra = Object.keys(cells).length ? {cells,plan:await planProfile(this.prisma,this.pii,access,{id:current?.id,fullName,startDate:start.toISOString(),positionId:position?.id??null},cells)} : undefined;
+        const extra = keys.length||Object.keys(cells).length ? {cells,plan:await planProfile(this.prisma,this.pii,access,{id:current?.id,fullName,startDate:start.toISOString(),positionId:position?.id??null},cells,keys)} : undefined;
         const unique=[...(extra?.plan.fingerprints??[]),...(attendanceCode?["attendance:"+attendanceCode.toLowerCase()]:[]),...(cells.contractCode?["contract:"+cells.contractCode.toLowerCase()]:[])];
         if(unique.some(v=>numbers.has(v)))throw new BadRequestException("Trùng mã chấm công, hợp đồng, giấy tờ hoặc mã số thuế trong file.");
         const oldValues = current ? (await this.fields.values(access.user, current.id)).values : [];
@@ -148,8 +162,13 @@ export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, On
           Object.assign(before,extra.plan.prior);
           Object.assign(preview,extra.plan.values);
         }
+        for(const p of pictures)preview[p.field]="Ảnh nhúng ("+p.cell+")";
+        for(const k of skipped)preview[k]="Bỏ qua ô chồng ảnh";
         const mapped = (context.options!.mapping as MappingOptions["mapping"]).map(pair => pair.field);
         const changed = current ? mapped.filter(key => {
+          if(skipped.includes(key))return false;
+          if(keys.includes(key)){before[key]=before[key]?"Đã có ảnh":null;return true;}
+          if(imageFields.includes(key)&&!extra?.cells[key])return false;
           if(extra && Object.hasOwn(extra.cells,key))return extra.plan.changed.includes(key);
           if (key === "department") return current.departmentId !== department.id;
           if (key === "position") return current.positionId !== profile.positionId;
@@ -159,7 +178,7 @@ export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, On
         const path = plan.filter(step => step.field === "department");
         if (path.length > 1) preview.department = path.map(step => step.name).join("||");
         unique.forEach(v=>numbers.add(v));
-        const payload: Payload = { extra, plan, employeeId: current?.id ?? null, employeeUpdatedAt: current?.updatedAt.toISOString() ?? null, profile, custom, preview: Object.fromEntries(mapped.map(key => [key, preview[key] ?? null])), before: Object.fromEntries(changed.map(key => [key, before[key]])), changed };
+        const payload: Payload = {pictures, extra, plan, employeeId: current?.id ?? null, employeeUpdatedAt: current?.updatedAt.toISOString() ?? null, profile, custom, preview: Object.fromEntries(mapped.map(key => [key, preview[key] ?? null])), before: Object.fromEntries(changed.map(key => [key, before[key]])), changed };
         results.push({ row: row.row, data: { sealed: this.pii.encrypt(JSON.stringify(payload), aad(context, row.row)) } });
       } catch (error) {
         if (!(error instanceof BadRequestException || error instanceof ConflictException || error instanceof ForbiddenException)) throw error;
@@ -195,6 +214,8 @@ export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, On
   async commit(rows: Array<{ row: number; data: SealedRow }>, context: TransferContext) {
     const access = await this.access(context);
     const payloads = rows.map(row => ({ row: row.row, payload: this.open(row, context) }));
+    if(payloads.some(r=>r.payload.pictures?.length)&&!this.images)throw new ConflictException("Thiếu dịch vụ import ảnh.");
+    const stagedImages=await this.images?.stage(context,payloads);
     try {
       return await this.prisma.$transaction(async tx => {
         await tx.$queryRaw`SELECT pg_advisory_xact_lock_shared(35352026)::text`;
@@ -216,14 +237,20 @@ export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, On
           checkRights(this.scopes,access.rights,context,payload.profile.departmentId);
           if(current)checkRights(this.scopes,access.rights,context,current.departmentId);
           const extra=payload.extra;
-          const verified=extra ? await planProfile(tx,this.pii,access,{...payload.profile,id:current?.id},extra.cells) : null;
+          const verified=extra ? await planProfile(tx,this.pii,access,{...payload.profile,id:current?.id},extra.cells,payload.pictures?.map(p=>p.field)) : null;
           if(verified&&!isDeepStrictEqual(JSON.parse(JSON.stringify(verified)),extra!.plan))throw new ConflictException("Thông tin hồ sơ đã thay đổi. Kiểm tra lại file.");
+          const writes=stagedImages?.get(row);
+          if(verified&&writes)for(const item of writes){
+            if(item.field==="avatar")verified.patch.avatarUrl="/api/files/"+item.id;
+            if(item.field.startsWith("onboardingFile"))verified.next[item.field]=item.id;
+          }
           const existing=current?.profileData;
           const profileData=verified&&Object.keys(verified.next).length ? {...(existing&&typeof existing==="object"&&!Array.isArray(existing)?existing:{}),...verified.next} as Prisma.InputJsonObject : undefined;
           const data = { ...payload.profile, startDate: new Date(payload.profile.startDate), ...verified?.patch, ...(profileData?{profileData}:{}) };
           const employee = current ? await tx.employee.update({ where: { id: current.id }, data }) : await tx.employee.create({ data });
           if(verified&&extra){
             if(!this.writer)throw new ConflictException("Chưa khởi tạo dịch vụ ghi hồ sơ.");
+            if(this.images&&writes)await this.images.bind(tx,writes,employee.id,context.accountId,extra.cells,verified);
             await this.writer.write(tx,access.user,employee,extra.cells,verified);
           }
           await this.fields.applyImportedValues(tx, access.user, employee.id, employee.departmentId, payload.custom, !current);
@@ -236,6 +263,7 @@ export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, On
         return { created, updated };
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 60_000 });
     } catch (error) {
+      if(stagedImages)await this.images?.discard(stagedImages);
       if (error instanceof Prisma.PrismaClientKnownRequestError && ["P2002", "P2034"].includes(error.code)) throw new ConflictException("Dữ liệu vừa thay đổi. Kiểm tra lại file trước khi import.");
       throw error;
     }

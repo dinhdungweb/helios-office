@@ -1,3 +1,4 @@
+import { ProfileImageImport } from "./profile-import-images";
 import { ContractsModule } from "../contracts/contracts.module";
 import { EmployeeRecordsModule } from "../employee-records/employee-records.module";
 import { SalaryProfilesModule } from "../salary-profiles/salary-profiles.module";
@@ -15,6 +16,6 @@ import { EmployeeMappedImportHandler } from "./employee-mapped-import.handler";
 @Module({
   imports: [ContractsModule, EmployeeRecordsModule, SalaryProfilesModule],
   controllers: [EmployeeImportController, EmployeeMappedImportController],
-  providers: [ProfileImportWriter, EmployeeExportHandler, EmployeeImportHandler, JobPositionImportHandler, EmployeeMappedImportHandler]
+  providers: [ProfileImageImport, ProfileImportWriter, EmployeeExportHandler, EmployeeImportHandler, JobPositionImportHandler, EmployeeMappedImportHandler]
 })
 export class EmployeeTransferModule {}

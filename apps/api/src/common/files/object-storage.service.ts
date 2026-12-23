@@ -1,7 +1,9 @@
-import { Injectable, Logger, ServiceUnavailableException } from "@nestjs/common";
+import { ConflictException, Injectable, Logger, ServiceUnavailableException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import {
   CreateBucketCommand,
+  CreateMultipartUploadCommand, UploadPartCommand, ListPartsCommand, CompleteMultipartUploadCommand,
+  AbortMultipartUploadCommand,
   DeleteObjectCommand,
   GetObjectCommand,
   HeadBucketCommand,
@@ -12,6 +14,7 @@ import {
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
+const IMPORT_PART_BYTES = 8 * 1024 * 1024;
 const UPLOAD_URL_TTL_SECONDS = 10 * 60;
 const DOWNLOAD_URL_TTL_SECONDS = 5 * 60;
 
@@ -47,6 +50,44 @@ export class ObjectStorageService {
     return getSignedUrl(this.public, new PutObjectCommand({ Bucket: this.bucket, Key: objectKey, ContentType: contentType }), {
       expiresIn: UPLOAD_URL_TTL_SECONDS
     });
+  }
+
+  async startSpreadsheet(key: string, mime: string, size: number) {
+    await this.ensureBucket();
+    const target = {Bucket:this.bucket, Key:key};
+    const partSize=IMPORT_PART_BYTES;
+    const {UploadId}=await this.internal.send(new CreateMultipartUploadCommand({...target,ContentType:mime}));
+    if(!UploadId)throw new ServiceUnavailableException("Không khởi tạo được tải tệp.");
+    try {
+      const urls=await Promise.all(Array.from({length:Math.ceil(size/partSize)},(_,i)=>
+        getSignedUrl(this.public,new UploadPartCommand({...target,UploadId,PartNumber:i+1,
+          ContentLength: Math.min(partSize,size-i*partSize)}),{expiresIn:UPLOAD_URL_TTL_SECONDS,signableHeaders:new Set(["content-length"])})
+      ));
+      return {uploadId:UploadId,urls,partSize};
+    } catch(error) {
+      await this.abortSpreadsheet(key,UploadId);
+      throw error;
+    }
+  }
+
+  async finishSpreadsheet(key:string,uploadId:string,size:number) {
+    const params={Bucket:this.bucket,Key:key,UploadId:uploadId};
+    const {Parts=[], IsTruncated}=await this.internal.send(new ListPartsCommand(params));
+    const partSize=IMPORT_PART_BYTES;
+    if(IsTruncated || Parts.length!==Math.ceil(size/partSize) || Parts.some((part,i)=>
+      part.PartNumber!==i+1 || !part.ETag || part.Size!==Math.min(partSize,size-i*partSize)
+    ))throw new ConflictException("Tệp chưa đủ các phần hoặc sai dung lượng.");
+    await this.internal.send(new CompleteMultipartUploadCommand({...params,MultipartUpload:{
+      Parts:Parts.map(({PartNumber,ETag})=>({PartNumber,ETag}))
+    }}));
+  }
+
+  async abortSpreadsheet(key:string,uploadId:string) {
+    try {
+      await this.internal.send(new AbortMultipartUploadCommand({Bucket:this.bucket,Key:key,UploadId:uploadId}));
+    } catch(error) {
+      if(!(error instanceof S3ServiceException && error.$metadata.httpStatusCode===404))throw error;
+    }
   }
 
   // `inline` lets a browser show an image instead of saving it.

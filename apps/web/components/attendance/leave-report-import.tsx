@@ -12,7 +12,7 @@ import {
   type LeaveImportHistory,
 } from "@/lib/leave-report-format";
 import { leaveImportDecision } from "@/lib/leave-import-decision";
-import { startLeaveImportAction } from "@/lib/leave-report-import-action";
+import { startLeaveImportAction } from "@/lib/import-upload";
 import {
   commitImportAction,
   getImportAction,

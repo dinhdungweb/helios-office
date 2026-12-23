@@ -1,16 +1,17 @@
 "use server";
 
+import { MAX_IMPORT_BYTES } from "./import-size";
 import { readContractWorkbook } from "@/lib/contract-workbook";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
 import { getCurrentSessionUser } from "@/lib/auth-user";
 
 // Server side of the shared import dialog and export button (API: /imports, /exports, see
-// docs/design/import-export.md). The browser never holds the API token, so uploads and polling go
-// through these actions.
+// docs/design/import-export.md). These actions handle metadata and polling. Only signed storage
+// URLs receive file bytes. The API token stays on the server.
 
 const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-const MAX_IMPORT_BYTES = 25 * 1024 * 1024;
+
 
 export type ImportIssue = { row: number; column?: string; message: string };
 
@@ -95,34 +96,19 @@ export async function getImportFieldsAction(type: string): Promise<TransferResul
   return { ok: true, data: types.data.find((item) => item.type === type)?.mappingFields ?? [] };
 }
 
-export async function startImportAction(type: string, formData: FormData, options?: ImportOptions): Promise<TransferResult<ImportJobView>> {
-  const file = formData.get("file");
-  if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Hãy chọn file Excel (.xlsx)." };
-  if (!file.name.toLowerCase().endsWith(".xlsx")) return { ok: false, error: "Chỉ nhận file Excel .xlsx — hãy dùng file mẫu." };
-  if (file.size > MAX_IMPORT_BYTES) return { ok: false, error: "File vượt quá 25 MB." };
-
-  const user = await getCurrentSessionUser();
-  if (!user?.account) return { ok: false, error: "Phiên đăng nhập đã hết hạn, hãy đăng nhập lại." };
-
-  const presign = await call<{ file: { id: string }; uploadUrl: string; headers: Record<string, string> }>(
-    "POST",
-    "/files/presign",
-    { fileName: file.name, mimeType: XLSX_MIME, size: file.size, purpose: "import_file", ownerId: user.account.id },
-    "Không tải được file lên."
-  );
-  if (!presign.ok) return presign;
-
-  try {
-    const stored = await fetch(presign.data.uploadUrl, { method: "PUT", headers: presign.data.headers, body: Buffer.from(await file.arrayBuffer()) });
-    if (!stored.ok) return { ok: false, error: "Kho lưu trữ file không nhận file, hãy thử lại." };
-  } catch {
-    return { ok: false, error: "Chưa kết nối được kho lưu trữ file." };
-  }
-
-  const completed = await call("POST", `/files/${presign.data.file.id}/complete`, undefined, "File tải lên không hợp lệ (chỉ nhận .xlsx).");
-  if (!completed.ok) return completed;
-
-  return call<ImportJobView>("POST", "/imports", { type, fileId: presign.data.file.id, ...(options ? { options } : {}) }, "Không bắt đầu được việc kiểm tra file.");
+type ImportUpload = { file: {id:string}; partSize:number; urls:string[] };
+export async function prepareExcelUpload(name:string,size:number):Promise<TransferResult<ImportUpload>> {
+  if(typeof name!=="string"||!name.toLowerCase().endsWith(".xlsx")||!Number.isSafeInteger(size)||size<1||size>MAX_IMPORT_BYTES)
+    return {ok:false,error:"Chọn file Excel .xlsx tối đa 100 MB."};
+  const user=await getCurrentSessionUser();
+  if(!user?.account)return {ok:false,error:"Phiên đăng nhập đã hết hạn, hãy đăng nhập lại."};
+  return call<ImportUpload>("POST","/files/presign",{fileName:name,mimeType:XLSX_MIME,size,purpose:"import_file",ownerId:user.account.id,multipart:true},"Không khởi tạo được phiên tải file.");
+}
+export async function finishExcelUpload(type:string,id:string,options?:ImportOptions):Promise<TransferResult<ImportJobView>>{
+  if(!/^[a-f0-9-]{36}$/i.test(id))return {ok:false,error:"Mã tệp không hợp lệ."};
+  const completed=await call("POST",`/files/${id}/complete`,undefined,"Không ghép được các phần của tệp. Vui lòng chọn lại file.");
+  if(!completed.ok)return completed;
+  return call<ImportJobView>("POST","/imports",{type,fileId:id,...(options?{options}:{})},"Không bắt đầu được việc kiểm tra file.");
 }
 
 export async function getImportAction(id: string, page?: number) {

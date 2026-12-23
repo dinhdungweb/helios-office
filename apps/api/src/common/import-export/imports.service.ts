@@ -131,6 +131,8 @@ export class ImportsService {
     try {
       const handler = this.registry.importHandler(job.type);
       const body = await this.storage.get(job.file.objectKey);
+      if (body.length > 100 * 1024 * 1024 || (job.file.size != null && body.length !== job.file.size))
+        throw new BadRequestException("Dung lượng file đã thay đổi hoặc vượt 100 MB.");
       const sheet = handler.mappingFields
         ? { rows: await readMappedSheet(body, job.options as unknown as MappingOptions), missingColumns: [] }
         : await readSheet(body, handler.columns);

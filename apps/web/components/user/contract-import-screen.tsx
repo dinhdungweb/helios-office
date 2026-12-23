@@ -1,4 +1,5 @@
 "use client";
+import {startImportAction} from "@/lib/import-upload";
 import Link from "next/link";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
@@ -13,7 +14,6 @@ import {
   contractImportReport,
   hideContractImport,
   downloadImportTemplateAction,
-  startImportAction,
   commitImportAction,
   getImportAction,
   type ContractImportDetail,

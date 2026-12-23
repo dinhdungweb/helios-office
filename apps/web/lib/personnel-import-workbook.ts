@@ -1,10 +1,8 @@
-import type { CellValue } from "exceljs";
+import { MAX_IMPORT_BYTES } from "./import-size";
 
-// Keep the source local. Only a new, values-only workbook containing the mapped
-// cells is sent when the user explicitly opts in for an oversized export.
+// Inspect the first worksheet locally, then upload the original bytes unchanged.
 export async function readPersonnelWorkbook(file: File) {
-  if (file.size > 80 * 1024 * 1024)
-    throw new Error("File quá lớn để đọc trên trình duyệt. Hãy xuất lại không kèm ảnh.");
+  if (file.size > MAX_IMPORT_BYTES) throw new Error("File vượt quá 100 MB.");
   const { Workbook } = await import("exceljs");
   const book = new Workbook();
   await book.xlsx.load(await file.arrayBuffer());
@@ -26,39 +24,19 @@ export async function readPersonnelWorkbook(file: File) {
     sheet.eachRow((row, index) => {
       if (index > 1 && row.getCell(key).text.trim()) records++;
     });
-  const width = Math.max(120, ...Object.keys(headers).map((column) => sheet.getColumn(column).number));
-  return { sheet, headers, width, last, records: key ? records : null, expected: named ? Number(named[1]) : null };
-}
-
-function plain(value: CellValue): CellValue {
-  if (!value || typeof value !== "object" || value instanceof Date) return value;
-  if ("text" in value) return value.text;
-  if ("richText" in value) return value.richText.map((t) => t.text).join("");
-  throw new Error("Cột đã chọn có công thức hoặc ô lỗi. Hãy chuyển thành giá trị trước khi nhập.");
-}
-export async function mappedWorkbook(file: File, columns: string[], from: number, to: number | null) {
-  const { Workbook } = await import("exceljs");
-  const { sheet } = await readPersonnelWorkbook(file);
-  const result = new Workbook();
-  const output = result.addWorksheet("Hồ sơ nhân sự");
-  let count = 0;
-  sheet.eachRow((row, index) => {
-    if (index < from || (to !== null && index > to)) return;
-    let populated = false;
-    for (const col of columns) {
-      if (!/^[A-Z]{1,3}$/.test(col)) throw new Error("Chọn đủ cột Excel.");
-      const v = plain(row.getCell(col).value);
-      if (v != null && v !== "") {
-        output.getCell(col + index).value = v;
-        populated = true;
-      }
-    }
-    if (populated && ++count > 5000) throw new Error("File vượt quá 5.000 hồ sơ.");
-  });
-  if (!count) throw new Error("Không có dữ liệu trong các cột và hàng đã chọn.");
-  const data = await result.xlsx.writeBuffer();
-  if (data.byteLength >= 24 * 1024 * 1024) throw new Error("Dữ liệu đã chọn quá lớn. Hãy chia nhỏ khoảng hàng.");
-  return new File([data], "ho-so-nhan-su.xlsx", {
-    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  });
+  const anchors = new Map<string, { column: string; row: number; count: number }>();
+  let width = Math.max(120, sheet.columnCount);
+  for (const { range } of sheet.getImages()) {
+    const row = range.tl.nativeRow + 1,
+      col = range.tl.nativeCol + 1;
+    if (row < 2) continue;
+    const column = sheet.getColumn(col).letter,
+      cell = column + row;
+    const anchor = anchors.get(cell) ?? { column, row, count: 0 };
+    anchor.count++;
+    anchors.set(cell, anchor);
+    width = Math.max(width, col);
+  }
+  const pictures = [...anchors.values()];
+  return { pictures, headers, width, last, records: key ? records : null, expected: named ? Number(named[1]) : null };
 }

@@ -1,3 +1,9 @@
+## 23/12/2026 · HR-42, CORE-18 · Import 100 MB và ảnh hồ sơ
+
+Cùng hồ sơ Chrome, đối chiếu trường ảnh trên Trial và thử nguyên file Excel 100 MiB trên HOFF cục bộ. Hiển thị 5 ảnh, gắn 3 ảnh riêng, xác nhận bỏ qua 2 ảnh ở I3, ghi 2/2 hồ sơ. Kiểm tra MinIO và PostgreSQL riêng, không tải file thật. Qua 2.580 kiểm thử đơn vị, 163 kiểm thử đầu cuối, 208 kiểm thử logic UI và 7 kiểm thử Excel máy chấm công và báo cáo phép. Lint không có lỗi, còn 84 cảnh báo.
+
+Xem [kết quả kiểm tra](test-reports/2026-12-23-hr42-import-images.md).
+
 ## 23/12/2026 · CT-15 · Nhập lương và phụ cấp
 
 Trong cùng hồ sơ Chrome, mở danh sách hợp đồng → Import → Import lương, phụ cấp hợp đồng. Trial cho ghép cột từ .xlsx, không có liên kết tải mẫu riêng. Thử thiếu tệp, tìm và chọn lại trường, nhớ lựa chọn, đọc lịch sử và chi tiết. Dùng 5 cột Mã HĐ, Từ ngày, Lương cơ bản gross, Điện thoại, Ghi chú. Giữ tên chế độ trên Helios đã sửa chính tả, bước xác nhận thay toàn bộ, chặn nguồn lương khác và kiểm tra phạm vi quyền.

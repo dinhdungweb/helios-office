@@ -1,3 +1,9 @@
+## 23/12/2026 · HR-42, CORE-18 · Import 100 MB và ảnh hồ sơ
+
+Tích hợp HR-42 từ ec68d19 trên nền 97d7991, giữ bản CT-15. Kiểm tra trạng thái triển khai trên VPS sau khi đẩy main. Cần phát hành đồng thời web, API và worker. Không cần tăng giới hạn Nginx hoặc chạy migration mới. File công ty chỉ có 9 dòng dữ liệu, 66 ảnh chồng ở CN6 và CO6. Chưa nhập dữ liệu thật.
+
+Xem [kết quả kiểm tra](test-reports/2026-12-23-hr42-import-images.md).
+
 ## 23/12/2026 · CT-15 · Import lương và phụ cấp hợp đồng
 
 Đã so Trial và Helios QA tách biệt với cùng file 2/3 dòng đúng, 0/3, gộp kỳ và thay toàn bộ. Đã xóa hợp đồng thử 7326, tìm lại theo nhân sự được 0. Không mở lại BASIC 13155 do không xác minh được miễn phí. Nhóm 1431 chỉ xem theo phòng, không quản lý hoặc tạo mới. Phiên Chrome production chuyển đến đăng nhập khi mở trang lương, cần hậu kiểm sau khi đăng nhập. Không nhập dữ liệu lương lên production. Xem phạm vi ở progress-changelog.

@@ -73,7 +73,7 @@ async function setup() {
 module.exports = setup;
 async function run({ handler, user, db, catalog, dep, context, pii }) {
   const tag = randomUUID().slice(0, 7);
-  const { readPersonnelWorkbook, mappedWorkbook } = require("../../web/lib/personnel-import-workbook");
+  const { readPersonnelWorkbook } = require("../../web/lib/personnel-import-workbook");
   const { Workbook } = require("exceljs");
   const workbook = new Workbook(),
     sheet = workbook.addWorksheet("QA");
@@ -86,12 +86,8 @@ async function run({ handler, user, db, catalog, dep, context, pii }) {
   const source = new File([await workbook.xlsx.writeBuffer()], "112-ban-ghi-QA.xlsx");
   const info = await readPersonnelWorkbook(source);
   assert.deepEqual([info.width, info.expected, info.records, info.last], [271, 112, 2, 3]);
-  const slim = await mappedWorkbook(source, ["B", "JK"], 2, 2);
-  const projected = await readPersonnelWorkbook(slim);
-  assert.equal(projected.sheet.getCell("B2").value, "000123");
-  assert.equal(projected.sheet.getCell("JK2").value, "QA Wide");
-  assert.equal(projected.sheet.getCell("C2").value, null);
-  assert.equal(projected.last, 2);
+  assert.equal(info.headers.JK,"Họ và tên");
+  assert.equal(info.pictures.length,0);
   assert.equal(catalog.filter((f) => !f.group && !f.key.startsWith("custom:")).length, 98);
   assert.equal(new Set(catalog.map((f) => f.group).filter(Boolean)).size, 8);
   const loan = await db.salaryComponent.upsert({

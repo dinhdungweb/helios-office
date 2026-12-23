@@ -21,7 +21,7 @@ export type MappingField = { key: string; label: string; required?: boolean };
 export type MappingOptions = { fromRow: number; toRow: number | null; mapping: Array<{ field: string; column: string }> };
 
 // One data row of an uploaded sheet: `row` is the 1-based Excel row number shown to users.
-export type SheetRow = { row: number; values: Record<string, CellValue> };
+export type SheetRow = { row: number; values: Record<string, CellValue>; images?: import("./sheet-images").SheetImage[] };
 
 export type RowIssue = { row: number; column?: string; message: string };
 

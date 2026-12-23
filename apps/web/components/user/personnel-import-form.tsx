@@ -1,7 +1,8 @@
 "use client";
+import {startImportAction} from "@/lib/import-upload";
 
 import { ExtraMappings,hintFor,type ExtraGroup,type PersonnelField } from "./personnel-import-extras";
-import { readPersonnelWorkbook,mappedWorkbook } from "@/lib/personnel-import-workbook";
+import { readPersonnelWorkbook } from "@/lib/personnel-import-workbook";
 import { AssignmentMultiSelect } from "@/components/hcns/assignment-multi-select";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
@@ -10,7 +11,7 @@ import { FormSelect } from "@/components/ui/form-controls";
 import { Button, ModalDialog } from "@/components/ui/primitives";
 import { Check, Plus, UploadSimple, X } from "@/lib/icons";
 import { ListPagination } from "@/components/ui/list-pagination";
-import { cancelImportAction, commitImportAction, downloadImportTemplateAction, getImportAction, startImportAction, type ImportJobView } from "@/lib/import-export-actions";
+import { cancelImportAction, commitImportAction, downloadImportTemplateAction, getImportAction, type ImportJobView } from "@/lib/import-export-actions";
 import css from "./personnel-import.module.css";
 
 export type PersonnelImportOptions = { type: string; fields: PersonnelField[]; canAutoCreate: boolean };
@@ -31,15 +32,19 @@ export function PersonnelImportForm({ options, initialJob }: { options: Personne
   const mainFields=options.fields.filter(f=>!f.group);
   const initial=[...defaultFields,...mainFields.filter(f=>f.initial).map(f=>f.key)];
   const [groups,setGroups]=useState<ExtraGroup[]>([]);
-  const [fileInfo,setFileInfo]=useState<{expected:number|null;records:number|null;large:boolean;width:number}|null>(null);
+  const [fileInfo,setFileInfo]=useState<{expected:number|null;records:number|null;pictures:{row:number;column:string;count:number}[];width:number}|null>(null);
   const columns=useMemo(()=>columnOptions(fileInfo?.width??120),[fileInfo?.width]);
   const [reading,setReading]=useState(false);
   const [acceptPartial,setAcceptPartial]=useState(false);
-  const [extract,setExtract]=useState(false);
+  const [skipImageConflicts,setSkip]=useState(false);
+  const [progress,setProgress]=useState<number|null>(null);
   const mismatch=fileInfo?.expected!=null&&fileInfo.records!=null&&fileInfo.expected!==fileInfo.records;
   const [pairs, setPairs] = useState(initial.map((field, i) => ({ id: i + 1, field, column: columns[i]?.value??"" })));
   const nextId = useRef(initial.length+1);
   const [fromRow, setFromRow] = useState("2"), [toRow, setToRow] = useState("2");
+  const imageColumns=new Set([...pairs,...groups.flatMap(g=>g.rows)].filter(p=>["avatar","identityFront","identityBack","passportImage","onboardingFile19","onboardingFile22","other:family:front","other:family:back"].includes(p.field)).map(p=>p.column));
+  const selectedPictures=fileInfo?.pictures.filter(p=>p.row>=Number(fromRow)&&(!toRow||p.row<=Number(toRow))&&imageColumns.has(p.column))??[];
+  const collisions=selectedPictures.filter(p=>p.count>1);
   const [fileName, setFileName] = useState(""), [error, setError] = useState("");
   const [busy, setBusy] = useState(false), [job, setJob] = useState<ImportJobView | null>(null), [confirm, setConfirm] = useState(false);
   const page = useRef(1);
@@ -69,18 +74,25 @@ export function PersonnelImportForm({ options, initialJob }: { options: Personne
     if (finished?.status === "failed") throw new Error(finished.error || "Không ghi được dữ liệu. Kiểm tra lại file.");
   }
   async function inspect(file?:File){
-    setFileName(file?.name??"");setFileInfo(null);setAcceptPartial(false);setExtract(false);setError("");setReading(!!file);
+    setFileName(file?.name??"");setFileInfo(null);setAcceptPartial(false);setSkip(false);setProgress(null);setError("");setReading(!!file);
     if(!file)return;
     try{
       const info=await readPersonnelWorkbook(file);
       if(fileInput.current?.files?.[0]!==file)return;
-      setFileInfo({width:info.width,expected:info.expected,records:info.records,large:file.size>24*1024*1024});
+      setFileInfo({width:info.width,expected:info.expected,records:info.records,pictures:info.pictures});
       setToRow(String(Math.max(2,info.last)));
       const matched=(label:string)=>Object.keys(info.headers).filter(c=>info.headers[c].toLowerCase()===label.toLowerCase());
       const known=matched("Mã NS").length===1&&matched("Họ và tên").length===1;
       if(known){
         const keys=[...initial];
         if(matched("Mã chấm công").length===1)keys.push("attendanceCode");
+        for(const field of ["avatar","identityFront","identityBack","passportImage","onboardingFile19","onboardingFile22"]){
+          const hits=matched(mainFields.find(f=>f.key===field)?.label??"");
+          if(hits.length!==1||!info.pictures.some(p=>p.column===hits[0]))continue;
+          const numberKey=field.startsWith("identity")?"identityNumber":field==="passportImage"?"passportNumber":null;
+          if(numberKey&&!keys.includes(numberKey)&&matched(mainFields.find(f=>f.key===numberKey)?.label??"").length===1)keys.push(numberKey);
+          keys.push(field);
+        }
         setPairs(keys.map((field,i)=>{const found=matched(mainFields.find(f=>f.key===field)?.label??"");return {id:i+1,field,column:found.length===1?found[0]:""}}));
         nextId.current=keys.length+1;
         setGroups([]);
@@ -97,14 +109,9 @@ export function PersonnelImportForm({ options, initialJob }: { options: Personne
       if(!fileInfo||reading)throw new Error("Hãy chọn file Excel hợp lệ.");
       if(groups.some(g=>!g.group)||all.some(r=>!r.field||!r.column))throw new Error("Chọn đủ trường dữ liệu và cột Excel.");
       if(mismatch&&!acceptPartial)throw new Error("Hãy kiểm tra số hồ sơ trước khi nhập.");
-      if(fileInfo.large){
-        if(!extract)throw new Error("Xác nhận chỉ gửi dữ liệu đã chọn.");
-        const file=form.get("file");
-        if(!(file instanceof File))throw new Error("Chọn file Excel.");
-        const slim=await mappedWorkbook(file,all.map(p=>p.column),Number(fromRow),Number(toRow)||null);
-        form.delete("file");form.set("file",slim);
-      }
-      const started = await startImportAction(options.type, form, { fromRow: Number(fromRow), toRow: toRow ? Number(toRow) : null, mapping: all.map(({ field, column }) => ({ field, column })), ...{ mode, autoCreate } });
+      if(collisions.length&&!skipImageConflicts)throw new Error("Kiểm tra các ô có nhiều ảnh trước khi nhập.");
+      setProgress(0);
+      const started = await startImportAction(options.type, form, { fromRow: Number(fromRow), toRow: toRow ? Number(toRow) : null, mapping: all.map(({ field, column }) => ({ field, column })), ...{ mode, autoCreate,skipImageConflicts:collisions.length>0&&skipImageConflicts } },setProgress);
       if (!started.ok) throw new Error(started.error);
       jobId = started.data.id; activeJob.current = jobId; setJob(started.data); router.replace(`${directory}/import?job=${encodeURIComponent(jobId)}`);
       const validated = await poll(started.data.id, ["validating"]);
@@ -112,7 +119,7 @@ export function PersonnelImportForm({ options, initialJob }: { options: Personne
       if (validated.status === "failed") throw new Error(validated.error || "Không kiểm tra được file.");
       if (validated.status === "validated" && (mode === "overwrite" || changedCount(validated) === 0)) await write(validated);
     } catch (reason) { if (alive.current && (!jobId || activeJob.current === jobId)) setError(reason instanceof Error ? reason.message : "Không import được hồ sơ."); }
-    finally { if (alive.current && (!jobId || activeJob.current === jobId)) setBusy(false); }
+    finally { if(alive.current)setProgress(null); if (alive.current && (!jobId || activeJob.current === jobId)) setBusy(false); }
   }
   async function commit() {
     if (!job) return; setConfirm(false); setBusy(true); setError("");
@@ -172,10 +179,12 @@ export function PersonnelImportForm({ options, initialJob }: { options: Personne
     </> : <form onSubmit={submit} className={css.form}>
       <div className={css.body}><p>Chú ý: Chọn các trường dữ liệu tương ứng từ file excel bạn có để thực hiện import hàng loạt</p>
         <div className={css.controls}>
-          <label className={css.upload}><span>Đính kèm file excel .xlsx</span><UploadSimple size={18} /><input ref={fileInput} name="file" type="file" accept=".xlsx" required aria-label="Đính kèm file excel .xlsx" disabled={busy} onChange={event=>void inspect(event.target.files?.[0])} /></label>
+          <label className={css.upload}><span>Đính kèm file excel .xlsx (tối đa 100 MB)</span><UploadSimple size={18} /><input ref={fileInput} name="file" type="file" accept=".xlsx" required aria-label="Đính kèm file excel .xlsx" disabled={busy} onChange={event=>void inspect(event.target.files?.[0])} /></label>
           {fileName && <div className={css.fileName}>{fileName}<button type="button" aria-label="Bỏ tệp đã chọn" disabled={busy} onClick={() => { if (fileInput.current) fileInput.current.value = ""; void inspect(); }}><X size={16} /></button></div>}
           {reading&&<div role="status">Đang đọc file Excel…</div>}
-          {fileInfo?.large&&<label className={css.notice}><input type="checkbox" checked={extract} onChange={e=>setExtract(e.target.checked)} required/> Chỉ gửi các ô đã ghép cột để file dưới giới hạn 25 MB. Bỏ ảnh nhúng và các cột khác. File gốc giữ nguyên.</label>}
+          {progress!==null&&<div role="status">{progress===100?"Đang ghép và kiểm tra file…":"Đang tải file lên "+progress+"%"}</div>}
+          {!!fileInfo?.pictures.length&&<div className={css.notice} role="status">Tải nguyên file gồm {fileInfo.pictures.reduce((sum,p)=>sum+p.count,0)} ảnh. Có {selectedPictures.length-collisions.length} ảnh riêng trong các hàng và cột đã ghép.</div>}
+          {!!collisions.length&&<label className={css.notice}><input type="checkbox" required disabled={busy} checked={skipImageConflicts} onChange={e=>setSkip(e.target.checked)}/> Bỏ qua {collisions.length} ô có nhiều ảnh, giữ nguyên ảnh cũ. {collisions.slice(0,6).map(p=>p.column+p.row+" ("+p.count+" ảnh)").join(", ")}{collisions.length>6?"…":""}. Muốn nhập các ảnh này, hãy tách mỗi ảnh vào đúng một ô trong Excel.</label>}
           {mismatch&&<label className={css.notice}><input type="checkbox" required checked={acceptPartial} onChange={e=>setAcceptPartial(e.target.checked)}/> Tên file ghi {fileInfo.expected} bản ghi, nhưng chỉ có {fileInfo.records} dòng có Mã NS. Tôi đã kiểm tra và muốn tiếp tục.</label>}
           <p>Bạn có thể tải file mẫu <button className={css.link} type="button" disabled={busy} onClick={download}>Tại đây</button></p>
           <label className={css.field}><span>Chế độ import <b>*</b></span><FormSelect ariaLabel="Chế độ import" menuLabel="Chế độ import" value={mode} onValueChange={setMode} required placeholder="Chế độ import" options={[{ value: "overwrite", label: "Ghi đè trực tiếp" }, { value: "warning", label: "Import và cảnh báo" }]} disabled={busy} /></label>

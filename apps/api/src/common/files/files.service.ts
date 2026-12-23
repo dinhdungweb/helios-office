@@ -10,6 +10,7 @@ import { ObjectStorageService } from "./object-storage.service";
 
 type UploadRequest = { fileName: string; mimeType: string; size: number; purpose: FilePurpose; ownerId: string };
 
+const UPLOAD_MARKER = "multipart:";
 export const PENDING_FILE_MAX_AGE_MS = 24 * 60 * 60_000;
 
 const publicFields = (file: StoredFile) => ({
@@ -46,8 +47,20 @@ export class FilesService {
     this.policies.set(policy.purpose, policy);
   }
 
-  async presignUpload(user: AuthenticatedUser, request: UploadRequest) {
+  async presignUpload(user: AuthenticatedUser, request: UploadRequest & {multipart?: boolean}) {
+    if(request.multipart && request.purpose!=="import_file")throw new BadRequestException("Chỉ hỗ trợ tải từng phần cho tệp import.");
     const file = await this.createPending(user, request);
+    if(request.multipart){
+      const {uploadId,urls,partSize}=await this.storage.startSpreadsheet(file.objectKey,file.mimeType,file.size);
+      try {
+        // A pending upload has no ETag yet. Never return its internal session marker as a checksum.
+        await this.prisma.storedFile.update({where:{id:file.id},data:{checksum:UPLOAD_MARKER+uploadId}});
+      } catch(error) {
+        await this.storage.abortSpreadsheet(file.objectKey,uploadId);
+        throw error;
+      }
+      return {file:publicFields(file),partSize,urls,method:"PUT",headers:{"Content-Type":file.mimeType}};
+    }
     const uploadUrl = await this.storage.presignUpload(file.objectKey, file.mimeType);
     return { file: publicFields(file), uploadUrl, method: "PUT", headers: { "Content-Type": file.mimeType } };
   }
@@ -58,14 +71,18 @@ export class FilesService {
     if (file.status === "ready") return publicFields(file);
     if (file.status !== "pending") throw new NotFoundException(`File ${fileId} was not found`);
 
-    const stored = await this.storage.head(file.objectKey);
+    let stored = await this.storage.head(file.objectKey);
+    if(!stored && file.purpose==="import_file" && file.checksum?.startsWith(UPLOAD_MARKER)){
+      await this.storage.finishSpreadsheet(file.objectKey,file.checksum.slice(UPLOAD_MARKER.length),file.size);
+      stored=await this.storage.head(file.objectKey);
+    }
     if (!stored) {
       throw new ConflictException("The file has not been uploaded to storage yet");
     }
 
     const limit = maxBytes(file.purpose as FilePurpose, this.limitsMb);
     const typeMatches = stored.contentType.split(";")[0].trim() === file.mimeType;
-    if (stored.size > limit || stored.size === 0 || !typeMatches) {
+    if (stored.size > limit || stored.size === 0 || !typeMatches || (file.purpose==="import_file" && stored.size!==file.size)) {
       await this.storage.delete(file.objectKey);
       await this.prisma.storedFile.update({ where: { id: file.id }, data: { status: "deleted", deletedAt: new Date() } });
       throw new BadRequestException(
@@ -118,7 +135,7 @@ export class FilesService {
   async purgeStalePending(olderThanMs = PENDING_FILE_MAX_AGE_MS, batchSize = 200) {
     const stale = await this.prisma.storedFile.findMany({
       where: { status: "pending", createdAt: { lt: new Date(Date.now() - olderThanMs) } },
-      select: { id: true, objectKey: true },
+      select: { id: true, objectKey: true, checksum:true, purpose:true },
       orderBy: { createdAt: "asc" },
       take: batchSize
     });
@@ -131,6 +148,7 @@ export class FilesService {
       });
       if (claimed.count === 0) continue;
 
+      if(file.purpose==="import_file"&&file.checksum?.startsWith(UPLOAD_MARKER))await this.storage.abortSpreadsheet(file.objectKey,file.checksum.slice(UPLOAD_MARKER.length));
       await this.storage.delete(file.objectKey);
       purged += 1;
     }

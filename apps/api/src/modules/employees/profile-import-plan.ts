@@ -82,7 +82,7 @@ export function displayImportValue(key: string, v: unknown) {
   return choices[key]?.[v] ?? v;
 }
 
-export async function planProfile(db: DB, pii: PiiCipherService, actor: Actor, target: Target, c: Cells) {
+export async function planProfile(db: DB, pii: PiiCipherService, actor: Actor, target: Target, c: Cells,pictures:string[]=[]) {
   const { id } = target;
   const previous = id
     ? await db.employee.findUniqueOrThrow({
@@ -178,7 +178,7 @@ export async function planProfile(db: DB, pii: PiiCipherService, actor: Actor, t
       reject("Vùng lương và mức lương tối thiểu không khớp danh mục.");
     regionId = r.id;
   }
-  const { before, fingerprints } = await documents(db, pii, actor.user, id, c);
+  const { before, fingerprints } = await documents(db, pii, actor.user, id, c,false,pictures);
   Object.assign(prior, before);
   const related = relatedRecords(c, target.fullName);
   if (related.party) {

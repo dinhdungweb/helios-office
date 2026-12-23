@@ -1,4 +1,5 @@
 "use client";
+import {startImportAction} from "@/lib/import-upload";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ModalDialog } from "@/components/ui/primitives";
@@ -6,7 +7,6 @@ import {
   commitImportAction,
   downloadImportTemplateAction,
   getImportAction,
-  startImportAction,
   type ImportJobView
 } from "@/lib/import-export-actions";
 import { FileDownload, UploadSimple } from "@/lib/icons";

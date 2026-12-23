@@ -60,6 +60,7 @@ export async function documents(
   id: string | undefined,
   c: Cells,
   write = false,
+  pictures: string[] = [],
 ) {
   const before: Cells = {},
     fingerprints: string[] = [];
@@ -79,7 +80,8 @@ export async function documents(
       });
   }
   for (const { kind, prefix, number, ...input } of documentGroups(c)) {
-    if (!number && !Object.values(input).some(Boolean)) continue;
+    const withImage=kind==="national_id"?(pictures.includes("identityFront")||pictures.includes("identityBack")):kind==="passport"&&pictures.includes("passportImage");
+    if (!number && !withImage && !Object.values(input).some(Boolean)) continue;
     const existing = id ? await db.employeeIdentityDocument.findMany({ where: { employeeId: id, kind } }) : [];
     const normalized = number && normalizePiiNumber(number);
     if (number && !normalized) reject("Số giấy tờ không hợp lệ.");

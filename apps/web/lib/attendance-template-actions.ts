@@ -55,12 +55,6 @@ export async function getAttendanceTemplateExport(id:string,month:string,q:strin
  return {ok:true as const,data:{...first.data,items}};
 }
 
-export async function startAttendanceTemplateImport(type:string,formData:FormData,templateId:string,month:string,mapping?:import("./import-export-actions").ImportOptions){
- const {startImportAction}=await import("./import-export-actions");
- const options={fromRow:2,toRow:null,mapping:[],...mapping,templateId,month};
- return startImportAction(type,formData,options);
-}
-
 export async function getAttendanceTemplatePeople(id:string,month:string,page=1,q="",sort="code",order="asc"){return request<import("./attendance-template-types").TemplatePeople>("/"+encodeURIComponent(id)+"/people?"+new URLSearchParams({month,page:String(page),limit:"50",q,sort,order}));}
 
 export async function previewAttendanceTemplatePeople(criteriaGroups:import("./attendance-template-types").TemplateConditionGroup[]){
