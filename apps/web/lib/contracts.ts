@@ -45,6 +45,8 @@ export type ContractSummary = {
 };
 
 export type ContractAppendix = {
+  noteHtml?: string | null;
+  termination?: { date:string; reason:TerminationReason; originalEnd:string|null; resignationId:string|null; resignationName:string|null } | null;
   creatorName?: string | null;
   jobLevel?: Named;
   signer?: {id:string;fullName:string|null}|null;

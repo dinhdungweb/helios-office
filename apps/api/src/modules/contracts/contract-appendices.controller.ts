@@ -1,3 +1,6 @@
+import { ContractTemplatesService } from "./contract-templates.service";
+import { RenderAppendixDto, TerminateAppendixDto } from "./contracts.dto";
+import { Header, StreamableFile } from "@nestjs/common";
 import { FilesService } from "../../common/files/files.service";
 import { FileInterceptor } from "@nestjs/platform-express";
 import {
@@ -28,8 +31,33 @@ import { ContractsService } from "./contracts.service";
 export class ContractAppendicesController {
   constructor(
     private readonly contracts: ContractsService,
-    private readonly files: FilesService
+    private readonly files: FilesService,
+    private readonly templates: ContractTemplatesService
   ) {}
+
+  @Get(":id/reasons")
+  reasons(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
+    return this.contracts.appendixReasons(user, id);
+  }
+
+  @Post(":id/terminate")
+  terminate(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() input: TerminateAppendixDto) {
+    return this.contracts.terminateAppendix(user, id, input);
+  }
+
+  @Post(":id/render")
+  @Header("Cache-Control", "private, no-store")
+  async renderDocument(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("id") id: string,
+    @Body() input: RenderAppendixDto
+  ) {
+    const file = await this.templates.renderAppendix(user, id, input);
+    return new StreamableFile(file.body, {
+      type: file.type,
+      disposition: input.format === "preview" ? "inline" : "attachment"
+    });
+  }
 
   @Get(":id/activity")
   activity(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {

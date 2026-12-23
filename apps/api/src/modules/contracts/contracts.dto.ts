@@ -105,7 +105,19 @@ class AppendixTermsDto extends ContractTermsDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(100) signerId?: string;
 }
 
+export class TerminateAppendixDto {
+  @ApiProperty() @Matches(DATE, DATE_MESSAGE) @IsISO8601({ strict: true }, DATE_MESSAGE) terminatedAt!: string;
+  @ApiProperty({ enum: TERMINATION_REASONS }) @IsIn(TERMINATION_REASONS) reason!: (typeof TERMINATION_REASONS)[number];
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(100) resignationId?: string;
+}
+
+export class RenderAppendixDto {
+  @ApiProperty() @IsString() @Matches(/^[\w-]+$/) @MaxLength(80) templateId!: string;
+  @ApiProperty() @IsIn(["word","pdf","preview"]) format!: "word" | "pdf" | "preview";
+}
+
 export class CreateContractAppendixDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(40000) noteHtml?: string;
   @ApiPropertyOptional({ description: "Generated (<contract code>_PL01) when left out." }) @IsOptional() @IsString() @MinLength(2) @MaxLength(80) code?: string;
   @ApiProperty({ example: "2027-01-01" }) @Matches(DATE, DATE_MESSAGE) @IsISO8601({ strict: true }, DATE_MESSAGE) effectiveFrom!: string;
   @ApiPropertyOptional() @IsOptional() @Matches(DATE, DATE_MESSAGE) @IsISO8601({ strict: true }, DATE_MESSAGE) effectiveTo?: string;

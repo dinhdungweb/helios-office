@@ -1,4 +1,5 @@
 "use client";
+import { AppendixDescription } from "./appendix-description";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ModalDialog } from "@/components/ui/primitives";
@@ -11,7 +12,7 @@ import { SalaryGroupEditor, emptySalaryGroup, salaryGroupsPayload } from "./sala
 import css from "./contracts.module.css";
 import ui from "./appendix.module.css";
 
-export type AppendixProps = { contract: ContractDetail; options: ContractFormOptions & { levels?: Option[] } };
+export type AppendixProps = { templates?:{id:string;name:string}[]; templateError?:string; contract: ContractDetail; options: ContractFormOptions & { levels?: Option[] } };
 const choices = (items: Option[]) => items.map(({ id, name }) => ({ value: id, label: name }));
 
 export function AppendixCopy(props: AppendixProps & { item: ContractAppendix }) {
@@ -41,7 +42,7 @@ export function AppendixDialog({
   onClose: () => void;
 }) {
   const edit = !!item && !copy,
-    locked = edit && !!item.hasSalary;
+    locked = edit && !!(item.hasSalary || item.termination);
   const canPay = contract.permissions.canManageSalary && !edit;
   const ref = useRef<HTMLDialogElement>(null);
   const router = useRouter();
@@ -60,7 +61,7 @@ export function AppendixDialog({
     effectiveFrom: item?.effectiveFrom ?? contract.startDate,
     effectiveTo: item ? (item.effectiveTo ?? "") : (contract.effectiveEnd ?? ""),
     signedDate: item?.signedDate ?? "",
-    note: item?.note ?? "",
+    noteHtml: item?.noteHtml ?? (item?.note??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll("\n","<br>"),
     departmentId: source.department?.id ?? "",
     positionId: source.position?.id ?? "",
     jobTitleId: source.jobTitle?.id ?? "",
@@ -99,7 +100,7 @@ export function AppendixDialog({
     };
   }, [canPay, contract.employee.id]);
   function save() {
-    const { code, effectiveFrom, effectiveTo, signedDate, note, ...changes } = values;
+    const { code, effectiveFrom, effectiveTo, signedDate, noteHtml, ...changes } = values;
     if (edit && !code.trim()) return fail("Nhập mã hợp đồng.");
     if (!effectiveFrom) return fail("Chọn ngày bắt đầu hiệu lực.");
     if (
@@ -116,7 +117,7 @@ export function AppendixDialog({
       effectiveFrom,
       effectiveTo,
       signedDate,
-      note,
+      noteHtml,
       changes,
       code: edit || copy ? code.trim() : undefined
     };
@@ -245,15 +246,7 @@ export function AppendixDialog({
           </Section>
         )}
         {edit && contract.permissions.canManageSalary && <p>Để thay đổi lương và phụ cấp, hãy tạo phụ lục mới.</p>}
-        <Field className={css.filled + " personnel-create-note"} label="Mô tả">
-          <textarea
-            rows={1}
-            maxLength={5000}
-            placeholder="Nhập mô tả"
-            value={values.note}
-            onChange={(e) => set("note")(e.target.value)}
-          />
-        </Field>
+        <AppendixDescription item={item} contract={contract} code={values.code} onChange={set("noteHtml")} />
       </div>
       {error && (
         <p className={ui.error} role="alert">

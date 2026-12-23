@@ -44,3 +44,19 @@ python3 /opt/helios-office-test/deploy/deploy.py --retry
 `state.json` ghi active/previous SHA, kết quả, thời gian và lỗi. Không chạy lệnh tay đồng thời; deploy có flock chống trùng. Không sửa symlink khi service đang chạy. Rollback thủ công cần dừng timer, kiểm tra tương thích schema và dùng bản previous đã build; không chỉ `git reset` trong source đang phục vụ.
 
 Mọi push/merge `main` sẽ yêu cầu deploy production; chỉ push code đã sẵn sàng. Nhánh tính năng không tự lên web. Không đưa `.env`, file dump hoặc mật khẩu lên Git. Build mất vài phút, chuyển container có gián đoạn ngắn; đây chưa phải mô hình zero downtime. Khi main đổi trong lúc build, bỏ candidate cũ và nhận đầu main mới ở lượt tiếp theo.
+
+
+## CT-07 · Chuyển biểu mẫu phụ lục thành PDF
+
+Dựng một lần trên mạng Compose của ứng dụng. Chạy sau khi có mạng và trước khi dùng xem trước hoặc xuất PDF. Kiểm tra tên mạng khi đổi môi trường. Dịch vụ chỉ lắng nghe bên trong mạng Docker. Không thêm port hay proxy ra ngoài.
+
+```sh
+docker run -d --name helios-appendix-pdf --network helios-office-test_default \
+  --restart unless-stopped --memory 1g --cpus 1 --pids-limit 256 \
+  --security-opt=no-new-privileges --cap-drop=ALL --log-opt max-size=10m --log-opt max-file=2 \
+  gotenberg/gotenberg@sha256:53073e798c8ef39ea2187e44cb67bab77894ea2509100b94c4fe3b461f7b2996 \
+  gotenberg --api-body-limit=36MB --api-timeout=40s --api-disable-download-from --chromium-disable-routes --webhook-disable --libreoffice-deny-private-ips --libreoffice-deny-public-ips --libreoffice-max-queue-size=4 --pdfengines-disable-routes
+docker exec helios-office-test-api-1 node -e "fetch('http://helios-appendix-pdf:3000/health').then(r=>r.text()).then(console.log)"
+```
+
+API áp dụng phân quyền trước khi tạo DOCX và chỉ gửi tệp đã xử lý tới Gotenberg. Giá trị mặc định của APPENDIX_PDF_ORIGIN là http://helios-appendix-pdf:3000. Chỉ thay bằng dịch vụ nội bộ tin cậy. Khi chuyển đổi thất bại, API trả 503 và vẫn cho tải Word. Nếu gỡ môi trường, dừng và gỡ container này trước khi xóa mạng Docker. Không gắn thư mục dữ liệu của ứng dụng vào bộ chuyển đổi.

@@ -10,6 +10,7 @@ export function appendixStatus(parent: ContractDetail, item: ContractAppendix): 
   const today = contractToday();
   if (parent.status === "terminated" || parent.status === "superseded") return parent.status;
   if (item.effectiveFrom > today) return "not_started";
+  if (item.termination && item.termination.date < today) return "terminated";
   const end = item.effectiveTo ?? parent.effectiveEnd;
   return parent.status === "expired" || (end && end < today) ? "expired" : "active";
 }
@@ -25,6 +26,9 @@ export function appendixDetail(parent: ContractDetail, item: ContractAppendix): 
     creatorName: item.creatorName,
     signedDate: item.signedDate,
     note: item.note,
+    terminatedAt: item.termination?.date ?? null,
+    terminationReason: item.termination?.reason ?? null,
+    terminationNote: null,
     startDate: item.effectiveFrom,
     endDate: item.effectiveTo,
     effectiveEnd: item.effectiveTo ?? parent.effectiveEnd,

@@ -8,6 +8,9 @@ import { deleteAppendixAction } from "@/lib/contract-actions";
 import { formatDay } from "@/lib/employee-records";
 import { PencilSimple, Trash, CaretDown, Certificate } from "@/lib/icons";
 import { AppendixDialog, type AppendixProps } from "./appendix-editor";
+import { AppendixTerminationDialog } from "./appendix-termination";
+import { AppendixTemplates } from "./appendix-templates";
+import { UploadSimple, ArchiveRestore } from "@/lib/icons";
 import ui from "./appendix.module.css";
 
 const labels = [
@@ -21,7 +24,7 @@ const labels = [
   "Đến ngày",
   "Ngày tạo"
 ];
-type Action = "edit" | "delete";
+type Action = "terminate" | "edit" | "delete";
 const copyUrl = (contractId: string, id: string) =>
   "/apps/personnel-contract-appendix/add?ID=" +
   encodeURIComponent(id) +
@@ -87,6 +90,8 @@ function Operation({
   ...props
 }: Row & { action: Action; close: () => void; detail?: boolean }) {
   if (!props.contract.permissions.canManage || props.contract.storedStatus !== "active") return null;
+  if (action === "terminate")
+    return <AppendixTerminationDialog parentId={props.contract.id} item={props.item} close={close} />;
   return action === "delete" ? (
     <Confirmation {...props} close={close} detail={detail} />
   ) : (
@@ -99,28 +104,48 @@ export function AppendixActions(props: Row) {
   const manage = contract.permissions.canManage && contract.storedStatus === "active";
   return (
     <div className="admin-group-detail-actions personnel-contract-detail-actions">
+      <button className="admin-account-action-button" disabled title="Chưa kết nối nhà cung cấp ký số">
+        <Certificate size={16} />
+        Ký số
+      </button>
+      <button className="admin-account-action-button" disabled={!manage} onClick={() => set("terminate")}>
+        <ArchiveRestore size={16} />
+        Thanh lý
+      </button>
+      <AppendixTemplates {...props} />
+      <button
+        className="admin-account-action-button"
+        disabled={!contract.permissions.canManage}
+        onClick={() => document.querySelector<HTMLInputElement>('.contract-files-panel input[type="file"]')?.click()}
+      >
+        <UploadSimple size={16} />
+        Tải lên
+      </button>
+      <button className="admin-account-action-button" disabled={!manage} onClick={() => set("edit")}>
+        <PencilSimple size={16} />
+        Sửa
+      </button>
       {manage && (
         <>
-          <button className="admin-account-action-button" disabled title="Chưa kết nối nhà cung cấp ký số">
-            <Certificate size={16} />
-            Ký số
-          </button>
-          <button className="admin-account-action-button" onClick={() => set("edit")}>
-            <PencilSimple size={16} />
-            Sửa
-          </button>
-          <a className="admin-account-action-button" href={copyUrl(contract.id, item.id)}>
-            Nhân bản
-          </a>
-          <button
-            className="admin-account-action-button"
-            disabled={item.hasSalary}
-            title={item.hasSalary ? "Phụ lục đã đổi lương được giữ trong lịch sử" : undefined}
-            onClick={() => set("delete")}
-          >
-            <Trash size={16} />
-            Xóa
-          </button>
+          <details className={ui.other}>
+            <summary aria-label="Thao tác khác">
+              <CaretDown size={16} />
+            </summary>
+            <div className={ui.menu}>
+              <a className="admin-account-action-button" href={copyUrl(contract.id, item.id)}>
+                Nhân bản
+              </a>
+              <button
+                className="admin-account-action-button"
+                disabled={item.hasSalary}
+                title={item.hasSalary ? "Phụ lục đã đổi lương được giữ trong lịch sử" : undefined}
+                onClick={() => set("delete")}
+              >
+                <Trash size={16} />
+                Xóa
+              </button>
+            </div>
+          </details>
           {action && <Operation {...props} action={action} close={() => set(null)} detail />}
         </>
       )}
@@ -178,11 +203,22 @@ export function ContractAppendicesTable(props: AppendixProps) {
     show({
       item,
       x: Math.max(4, Math.min(x, window.innerWidth - 222)),
-      y: Math.max(4, Math.min(y, window.innerHeight - 204))
+      y: Math.max(4, Math.min(y, window.innerHeight - 288))
     });
-  const actions = (item: ContractAppendix) => (
+  const actions = (item: ContractAppendix, nested = false) => (
     <>
       <a href={appendixHref(contract.id, item.id)}>Chi tiết</a>
+      <button
+        disabled={!manage}
+        onClick={() => {
+          show(null);
+          open({ action: "terminate", item });
+        }}
+      >
+        Thanh lý hợp đồng
+      </button>
+      {nested && <hr />}
+      <AppendixTemplates {...props} item={item} nested={nested} />
       {manage && (
         <>
           <button
@@ -321,7 +357,7 @@ export function ContractAppendicesTable(props: AppendixProps) {
       </div>
       {menu && (
         <div ref={ref} className={ui.menu} style={{ position: "fixed", top: menu.y, left: menu.x }}>
-          {actions(menu.item)}
+          {actions(menu.item, true)}
         </div>
       )}
       {operation && <Operation {...props} {...operation} close={() => open(null)} />}

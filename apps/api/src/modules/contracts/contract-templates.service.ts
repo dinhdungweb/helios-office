@@ -1,3 +1,6 @@
+import { appendixSummary, appendixPdf } from "./appendix-document";
+import type { RenderAppendixDto } from "./contracts.dto";
+import { companyDay } from "../approvals/engine/company-day";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { randomUUID } from "node:crypto";
@@ -114,6 +117,7 @@ export class ContractTemplatesService {
     }
     const source = await this.storage.get(template.file.objectKey);
     const result = renderContractDocx(source, {
+      "appendix.parentCode": "", "appendix.terminatedAt": "", "appendix.note": "",
       "employee.fullName": contract.employee.fullName,
       "employee.code": contract.employee.code,
       "employee.department": contract.employee.departmentName ?? "",
@@ -142,6 +146,80 @@ export class ContractTemplatesService {
     });
     await this.writeAudit(this.prisma, user, "contract.render", id, { templateId, fileId: file.id }, "Contract");
     return file;
+  }
+
+  async renderAppendix(user: AuthenticatedUser, id: string, dto: RenderAppendixDto) {
+    if (!hasContractCatalogPermission(user)) throw new ForbiddenException("Cần quyền xem hợp đồng.");
+    const child = await this.prisma.contractAppendix.findUnique({ where: { id }, select: { contractId: true } });
+    if (!child) throw new NotFoundException("Không tìm thấy phụ lục.");
+    const parent = await this.contracts.detail(user, child.contractId);
+    const item = parent.appendices.find((row) => row.id === id);
+    if (!item) throw new NotFoundException("Không tìm thấy phụ lục.");
+    const template = dto.templateId === "summary" ? null : await this.load(dto.templateId);
+    if (
+      template &&
+      (template.status !== "active" || (template.contractType && template.contractType.id !== parent.contractType.id))
+    )
+      throw new BadRequestException("Biểu mẫu không áp dụng cho phụ lục này.");
+    const source = template ? await this.storage.get(template.file.objectKey) : appendixSummary();
+    const canPay = parent.permissions.canViewSalary;
+    const today = companyDay().toISOString().slice(0, 10);
+    const periods = canPay
+      ? parent.salaryProfiles
+          .filter(
+            (p) =>
+              !p.replaced &&
+              p.sourceType === "appendix" &&
+              p.sourceId === id &&
+              (!item.termination || p.effectiveFrom <= item.termination.date)
+          )
+          .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom))
+      : [];
+    const period = periods.find((p) => p.effectiveFrom <= today) ?? periods.at(-1);
+    const lines = period?.lines ?? [];
+    const basic = lines.filter((line) => line.kind === "salary");
+    const changes = item.changes;
+    const result = renderContractDocx(source, {
+      "appendix.parentCode": parent.code ?? "",
+      "appendix.note": item.note ?? "",
+      "appendix.terminatedAt": day(item.termination?.date ?? null),
+      "employee.fullName": parent.employee.fullName,
+      "employee.code": parent.employee.code,
+      "employee.department": parent.employee.departmentName ?? "",
+      "contract.code": item.code,
+      "contract.type": parent.contractType.name,
+      "contract.startDate": day(item.effectiveFrom),
+      "contract.endDate": day(item.effectiveTo),
+      "contract.signedDate": day(item.signedDate),
+      "contract.signer": item.signer?.fullName ?? "",
+      "contract.department": changes.department?.name ?? "",
+      "contract.position": changes.position?.name ?? "",
+      "contract.jobTitle": changes.jobTitle?.name ?? "",
+      "contract.workplace": changes.workplace?.name ?? "",
+      "contract.workMode": changes.workMode ?? "",
+      "contract.workingHours": changes.workingHours ?? "",
+      "contract.basicSalary": canPay
+        ? formatAmount(basic.length ? basic.reduce((a, b) => a + b.amount, 0) : null)
+        : "*****",
+      "contract.insuranceSalary": canPay ? formatAmount(period?.insuranceSalary ?? null) : "*****",
+      "contract.allowances": canPay
+        ? lines
+            .filter((l) => l.kind === "allowance")
+            .map((l) => l.name + " — " + formatAmount(l.amount))
+            .join("\n")
+        : "*****"
+    });
+    const word = dto.format === "word";
+    const body = word ? result.body : await appendixPdf(result.body);
+    await this.writeAudit(
+      this.prisma,
+      user,
+      "contract_appendix.render",
+      id,
+      { templateId: dto.templateId, format: dto.format, masked: !canPay && includesSalary(result.fields) },
+      "ContractAppendix"
+    );
+    return { body, type: word ? DOCX_MIME : "application/pdf" };
   }
 
   private async load(id: string) {

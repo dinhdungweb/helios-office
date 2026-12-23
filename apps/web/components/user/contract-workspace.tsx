@@ -5,7 +5,7 @@ import { PersonnelContractDetailBoard } from "@/components/user/personnel-contra
 import { UserFrame } from "@/components/user/user-frame";
 import { AppendixCopy } from "./appendix-editor";
 import { getAppendixActivity, getPersonnelContractDetailData } from "@/lib/personnel-contract-directory-api";
-import { getContractTemplates, type ContractTemplatesData } from "@/lib/contract-templates-api";
+import { getContractTemplates } from "@/lib/contract-templates-api";
 import { contractLevels, getContractFormOptions, type ContractFormOptions } from "@/lib/contract-form-options";
 
 const NO_OPTIONS: ContractFormOptions = {
@@ -38,7 +38,7 @@ export async function ContractWorkspace({
   // The appendix dialog lists departments, titles… only for those who may add one.
   const [options, templates, levels] = data.contract?.permissions.canManage
     ? await Promise.all([getContractFormOptions(), getContractTemplates(), contractLevels()])
-    : [NO_OPTIONS, { items: [], fields: {}, canManage: false } satisfies ContractTemplatesData, []];
+    : [NO_OPTIONS, await getContractTemplates(), []];
   const applicable = templates.items.filter(
     (template) =>
       (!template.contractType || template.contractType.id === data.contract?.contractType.id) &&
@@ -73,7 +73,8 @@ export async function ContractWorkspace({
       data={activity && data.contract ? { ...data, contract: { ...data.contract, ...activity } } : data}
       appendixId={appendixId}
       options={scopedOptions}
-      templates={applicable}
+      templates={data.contract?.permissions.canManage ? applicable : []}
+      appendixTemplates={templates.items.filter(t=>!t.contractType || t.contractType.id===data.contract?.contractType.id).map(({id,name})=>({id,name}))}
       templateError={templates.error}
     />
   );

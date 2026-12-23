@@ -9,6 +9,9 @@ export const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordproc
 export const MAX_TEMPLATE_BYTES = 5 * 1024 * 1024;
 
 export const CONTRACT_TEMPLATE_FIELDS = {
+  "appendix.parentCode": "Mã hợp đồng cha",
+  "appendix.terminatedAt": "Ngày thanh lý phụ lục",
+  "appendix.note": "Mô tả phụ lục",
   "employee.fullName": "Họ và tên nhân viên",
   "employee.code": "Mã nhân viên",
   "employee.department": "Phòng ban hiện tại",

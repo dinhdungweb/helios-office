@@ -315,6 +315,7 @@ export function ContractFilesPanel({ contract, appendix = false }: { contract: C
 
 const eventNames:Record<string,string>={
   "contract_appendix.create":"Tạo phụ lục hợp đồng", "contract_appendix.update":"Sửa phụ lục hợp đồng",
+  "contract_appendix.terminate":"Thanh lý phụ lục hợp đồng", "contract_appendix.render":"Xuất biểu mẫu phụ lục",
   "contract_appendix.comment":"Thảo luận",
   "contract.create":"Tạo hợp đồng", "contract.update":"Sửa hợp đồng", "contract.renew":"Gia hạn hợp đồng",
   "contract.import":"Import hợp đồng","contract.terminate":"Thanh lý hợp đồng","contract.comment":"Thảo luận"

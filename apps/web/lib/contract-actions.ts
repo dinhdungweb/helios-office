@@ -119,7 +119,7 @@ export async function terminateContractAction(contractId: string, input: { termi
 
 export async function addAppendixAction(
   contractId: string,
-  input: { code?: string; effectiveFrom: string; effectiveTo?: string; signedDate?: string; note?: string; changes?: ContractTermsInput & {jobLevelId?:string; signerId?:string}; salary?: SalaryGroupInput; salaryProfiles?: SalaryGroupInput[] }
+  input: { code?: string; effectiveFrom: string; effectiveTo?: string; signedDate?: string; note?: string; noteHtml?:string; changes?: ContractTermsInput & {jobLevelId?:string; signerId?:string}; salary?: SalaryGroupInput; salaryProfiles?: SalaryGroupInput[] }
 ): Promise<Result> {
   if (!ID.test(contractId)) return { ok: false, error: "Yêu cầu không hợp lệ." };
   const changes = input.changes ? clean(input.changes) : undefined;
@@ -238,4 +238,22 @@ export async function saveMovement(entry:string|{employeeId:string;kind:string;e
   if(typeof entry!=="string") return send("/contracts/directory/insurance","POST",entry);
   if(!ID.test(entry))return {ok:false as const,error:"Biến động không hợp lệ."};
   return send("/contracts/directory/insurance/"+entry,"DELETE");
+}
+
+export async function getAppendixReasonsAction(id: string) {
+  if (!ID.test(id)) return { ok: false as const, error: "Yêu cầu không hợp lệ." };
+  return send<{ id: string; name: string }[]>(`/contract-appendices/${id}/reasons`, "GET");
+}
+
+export async function terminateAppendixAction(
+  contractId: string,
+  id: string,
+  input: { terminatedAt: string; reason: TerminationReason; resignationId?: string }
+): Promise<Result> {
+  if (!ID.test(id) || !ID.test(contractId)) return { ok: false, error: "Yêu cầu không hợp lệ." };
+  const result = await send(`/contract-appendices/${id}/terminate`, "POST", input);
+  if (!result.ok) return result;
+  refresh(contractId);
+  revalidatePath("/apps/personnel-contract-appendix/view");
+  return { ok: true };
 }

@@ -1,3 +1,4 @@
+import ui from "./appendix.module.css";
 import { ContractPanels } from "./contract-preferences";
 import type { ReactNode } from "react";
 import type { ContractTemplate } from "@/lib/contract-templates-api";
@@ -119,7 +120,8 @@ function GeneralInfo({ contract,parent }: { contract: ContractDetail; parent?:Co
     });
   if(parent) fields.splice(2,0,{label:"Hợp đồng cha",value:<a href={"/apps/personnel-contract-contract/view?ID="+parent.id}>{parent.code}</a>});
   else if(contract.appendices.length) fields.push({label:"Phụ lục hợp đồng",value:contract.appendices.map(a=><a key={a.id} style={{display:"block"}} href={appendixHref(contract.id,a.id)}>{a.code}</a>)});
-  fields.push({ label: "Mô tả", value: dash(contract.note) });
+  const html = parent?.appendices.find(a=>a.id===contract.id)?.noteHtml;
+  fields.push({ label: "Mô tả", value: html ? <div className={ui.rich} dangerouslySetInnerHTML={{__html:html}} /> : dash(contract.note) });
 
   return (
     <DetailPanel title="Thông tin chung" id="contract-general">
@@ -289,6 +291,7 @@ export function PersonnelContractDetailBoard({
   initialAction,
   data,
   options,
+  appendixTemplates,
   templates,
   templateError
 }: {
@@ -298,6 +301,7 @@ export function PersonnelContractDetailBoard({
   data: PersonnelContractDetailData;
   appendixId?: string;
   options: ContractFormOptions & {levels?:ContractFormOptions["positions"]};
+  appendixTemplates?: Pick<ContractTemplate,"id"|"name">[];
   templates: ContractTemplate[];
   templateError?: string;
 }) {
@@ -336,7 +340,7 @@ export function PersonnelContractDetailBoard({
             Chi tiết
           </a>
         </nav>
-        {child && parent ? <AppendixActions contract={parent} item={child} options={options} /> : contract ? (
+        {child && parent ? <AppendixActions templates={appendixTemplates} templateError={templateError} contract={parent} item={child} options={options} /> : contract ? (
           <ContractDetailActions
             accountKey={accountKey}
             initialAction={initialAction}
@@ -355,7 +359,16 @@ export function PersonnelContractDetailBoard({
           panels={{
             general: <GeneralInfo contract={contract} parent={child && parent ? parent : undefined} />,
             liquidation:
-              contract.status === "terminated" ? (
+              child?.termination ? (
+                <DetailPanel title="Thanh lý hợp đồng" id="contract-liquidation">
+                  <FieldGrid fields={[
+                    {label:"Ngày thanh lý", value:formatDay(child.termination.date)},
+                    {label:"Lý do thanh lý", value:TERMINATION_REASON_LABEL[child.termination.reason]},
+                    {label:"Lý do thôi việc", value:child.termination.resignationName || "--"},
+                    {label:"Hình thức thanh lý", value:"Nhân sự thanh lý"}
+                  ]}/>
+                </DetailPanel>
+              ) : !child && contract.status === "terminated" ? (
                 <DetailPanel title="Thanh lý hợp đồng" id="contract-liquidation">
                   <FieldGrid
                     fields={[
@@ -381,7 +394,7 @@ export function PersonnelContractDetailBoard({
             appendices:
               contract.appendices.length > 0 ? (
                 <DetailPanel title="Danh sách phụ lục" id="contract-appendices">
-                  <ContractAppendicesTable contract={contract} options={options} />
+                  <ContractAppendicesTable templates={appendixTemplates} templateError={templateError} contract={contract} options={options} />
                 </DetailPanel>
               ) : null,
             discussion: <ContractDiscussion key={contract.id} appendix={!!child} id={contract.id} comments={contract.comments} history={contract.history} />,

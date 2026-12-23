@@ -1,3 +1,7 @@
+## 23/12/2026 · CT-07 · Thanh lý, biểu mẫu và mô tả phụ lục
+
+Đã thử hai vai trò trên Chrome và dọn QA Trial. Xem docs/progress-changelog.md. Không cần migration mới. Khi chuyển máy chủ phải dựng dịch vụ PDF nội bộ theo infra/deploy/README.md. Kiểm tra SHA web, API, worker và mở lại PDF QA từ mạng API sau phát hành. Chưa so được PDF gốc của Trial vì chỉ nhận thông báo đang xử lý. Không thử âm thanh hay ký số. Không tạo hợp đồng thật để nghiệm thu.
+
 ## 23/12/2026 · HR-44 · Sơ yếu lý lịch
 
 Đã đối chiếu trên Chrome với Trial và HOFF QA. Kiểm tra phiên bản web và API khi nghiệm thu trên production. Không cần migration mới. Khi phát hành, cập nhật API trước hoặc cùng web vì POST work-history nhận thêm details. Xem phạm vi đã kiểm tra và phần còn khác Trial tại docs/progress-changelog.md. Đối chiếu thêm trước khi mở sửa mốc công việc cũ có nguồn tự động. Chưa có kết nối ký số.
@@ -6,7 +10,7 @@
 
 Phát hành web, API và worker cùng migration mở rộng 20261223164700_ct07_appendix_comments. Đã kiểm tra trên PostgreSQL tách biệt. Theo dõi SHA và health sau push. Xem chi tiết tại docs/progress-changelog.md. Đã dọn hợp đồng Trial 7327, phụ lục 7328, 7329 và kiểm tra lịch sử lương. Tài khoản 13155 đã trả về 1117 và khóa. Không tự mở lại.
 
-Còn khác Trial ở menu thanh lý riêng, biểu mẫu và trình soạn mô tả. Ký số vẫn chưa kết nối. Giữ chính sách CT-07 khóa ngày và không xóa phụ lục đã ghi lương. Khi nghiệm thu production chỉ mở và hủy biểu mẫu trên hợp đồng thật, không thử ghi lương hoặc ký.
+Đã bổ sung ba phần trong bản CT-07 tiếp theo. Xem mục thanh lý, biểu mẫu và mô tả phụ lục.
 
 ## 23/12/2026 · HR-43 · Nhập bổ sung hồ sơ nhân sự
 

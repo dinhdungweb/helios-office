@@ -1,3 +1,11 @@
+## 23/12/2026 · CT-07 · Thanh lý, biểu mẫu và mô tả phụ lục
+
+- Đã đối chiếu Chrome trên Trial với hợp đồng QA 7330 và phụ lục 7331. Lưu mô tả đậm, nghiêng, kiểm tra điều kiện Thôi việc, đổi sang Ký hợp đồng mới và thanh lý riêng ngày 15/07/2098. Hạn gốc 31/07/2098 còn nguyên, hợp đồng cha không đổi. Đã xóa 7331 rồi 7330. QA 13155 được trả từ nhóm 1431 về 1117 và khóa lại.
+- Với người chỉ xem, Trial khóa Thanh lý, Tải lên và Sửa. Cả hai vai trò đều tải được mẫu Word. Bản hạn chế che tiền bằng năm dấu sao. Trial báo đang chuyển PDF nhưng chưa lấy được tệp PDF để so bố cục. Helios xem và in PDF nội bộ, không gửi tệp qua Office trực tuyến.
+- Helios QA dùng PostgreSQL, Keycloak, MinIO và Redis riêng. Đã thử thêm, sửa, xóa, quyền theo phòng, chặn thanh lý khi chỉ xem, ngày ngoài kỳ, thanh lý lại, giữ lịch sử tiền lương, tệp, nhật ký và bình luận. Ngày thanh lý là ngày cuối áp dụng điều khoản. Không tự ghi lại các kỳ lương độc lập, không thay đổi trạng thái nhân sự.
+- Trên Chrome HELIOSOFFICIAL đã lưu, tải lại mô tả đậm, nghiêng, gạch chân. Khung mô tả 550 × 48 và 550 × 295 px. Hộp thanh lý 582 × 264 hoặc 582 × 322 px. Menu 480 và 240 px. Lưu lại ngày 15/07, kiểm tra hạn gốc, lịch sử và hợp đồng cha. Đã kiểm tra thanh công cụ người chỉ xem trong phiên Chrome tách biệt.
+- Đọc lại DOCX, PDF và PDF xem trước từ Chrome. Bản hạn chế che ba trường. Bản quản trị có lương 1.276.543 và phụ cấp 120.000. Tệp từ menu chuột phải PL03 không có tiền của PL02. Mẫu mặc định dùng khi chưa có mẫu phù hợp. Mô tả trên Word dùng văn bản thuần. Nhập giọng nói cần gói tiếng Việt ngoại tuyến, chưa thử thu âm. Ký số vẫn chưa kết nối.
+
 ## 23/12/2026 · HR-44 · Sơ yếu lý lịch
 
 - Dùng cùng hồ sơ Chrome quản trị để xem Trial (tab cv, hồ sơ 13153) và HOFF cục bộ (tab resume). Kiểm tra điểm vào, thứ tự trường, menu, hộp thoại và các trạng thái. Không lưu thay đổi lên Trial hay production.
