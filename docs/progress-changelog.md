@@ -1,3 +1,9 @@
+## 23/12/2026 · CT-15 · Giao diện Import hợp đồng
+
+Trong cùng hồ sơ Chrome, so sánh 1Office Trial và Helios QA cho Import hợp đồng lao động, Import lương phụ cấp, Lịch sử import và Chi tiết import có dòng lỗi. Dùng thành phần thật của CT-15, CSS chung, khung trang và phiên mô phỏng với PostgreSQL riêng. Kiểm tra phạm vi phòng ban, thu hồi quyền trước khi ghi, chặn tải mẫu với tài khoản chỉ xem và ẩn lịch sử lương trước phân trang. Giữ nguyên API, điều kiện cấp quyền và luồng xác nhận thay thế lương.
+
+Cả 12 cặp đo ở 1280 × 660, 1440 × 900 và 1920 × 791 có cùng vị trí và kích thước các nút Import, Export lỗi, Cập nhật, Hủy bỏ ở trang tương ứng. Kiểm tra Inter Tight, tiêu đề 14 px nét thường, nhóm 700, màu trạng thái, trường bắt buộc, menu Import rộng 240 px, danh sách kiểu nhập lương, thông báo thiếu tệp 274 × 94 px, chọn trang và trả tiêu điểm bằng Escape trên bốn màn hình. Với 88 bản ghi, nút chọn trang bắt đầu ở 254,1875 px trên QA và 254,140625 px trên Trial. Biểu tượng dùng thư viện Helios, danh sách ghép cột giữ ô tìm nhanh và chiều cao cuộn của bộ chọn chung. Phiên production hiện tại về đăng nhập nên phép đo này là kết quả QA.
+
 ## 23/12/2026 · HR-41 · Import hồ sơ nhân sự
 
 Chrome cùng hồ sơ, kiểm tra Import trên Trial và nhập hồ sơ giả trên HOFF cục bộ. Thêm trường dựng sẵn, tìm kiếm, tám nhóm phụ, cảnh báo sai số hồ sơ và xử lý file lớn. Kiểm thử PostgreSQL gồm quyền, ghi nhận lịch sử, lương theo bậc, hợp đồng, cập nhật và hoàn tác. Đạt 2.575 kiểm thử đơn vị, 163 kiểm thử đầu cuối và 208 kiểm thử logic giao diện. Build web và API thành công. Không nhập dữ liệu thật.

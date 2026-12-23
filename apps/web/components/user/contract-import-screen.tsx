@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { FormCheckbox, FormSelect } from "@/components/ui/form-controls";
 import { Button, ModalDialog } from "@/components/ui/primitives";
 import { ListPagination } from "@/components/ui/list-pagination";
-import { UploadSimple, Plus, X, Export, FileImport } from "@/lib/icons";
+import { UploadSimple, Plus, X, Login, Logout } from "@/lib/icons";
 import {
   contractImportErrors,
   contractImportHistory,
@@ -75,17 +75,17 @@ function Message({ message, close, confirm }: { message: string; close: () => vo
     <ModalDialog
       ref={ref}
       title={confirm ? "Xác nhận" : "Thông báo"}
-      className={css.confirm}
+      className={css.confirm + " " + styles.message}
       onCloseRequest={close}
       onCancel={close}
     >
       <p>{message}</p>
-      <div>
-        <Button variant="primary" onClick={confirm ?? close}>
-          Đồng ý
-        </Button>
-        {confirm && <Button onClick={close}>Hủy bỏ</Button>}
-      </div>
+      {confirm && (
+        <div>
+          <Button variant="primary" onClick={confirm}>Đồng ý</Button>
+          <Button onClick={close}>Hủy bỏ</Button>
+        </div>
+      )}
     </ModalDialog>
   );
 }
@@ -452,13 +452,21 @@ export function ContractImportScreen({ screen, id, config }: { screen: ImportScr
           )}
           <Button
             variant="text"
-            icon={<FileImport size={16} />}
+            className={styles.importAction}
+            aria-haspopup="menu"
+            aria-expanded={Boolean(anchor)}
+            icon={<Login size={16} aria-hidden="true" />}
             onClick={(e) => setAnchor(e.currentTarget.getBoundingClientRect())}
           >
             Import
           </Button>
           {detail && detail.bad > 0 && (
-            <Button variant="text" icon={<Export size={16} />} onClick={async () => setError(await download(id))}>
+            <Button
+              variant="text"
+              className={styles.exportAction}
+              icon={<Logout size={16} aria-hidden="true" />}
+              onClick={async () => setError(await download(id))}
+            >
               Export lỗi
             </Button>
           )}
@@ -481,7 +489,7 @@ export function ContractImportScreen({ screen, id, config }: { screen: ImportScr
           )}
           {total > 0 && (
             <div className={css.pager + " " + styles.pager}>
-              Hiển thị {offset + 1} - {Math.min(offset + 50, total)} / {total} bản ghi{" "}
+              <span>Hiển thị {offset + 1} - {Math.min(offset + 50, total)} / {total} bản ghi</span>
               {total > 50 && (
                 <ListPagination
                   ariaLabel="Chọn trang import"
@@ -609,7 +617,7 @@ export function ContractImportScreen({ screen, id, config }: { screen: ImportScr
                               {r.issues.length ? (
                                 <span className={styles.count}>{new Set(r.issues.map((issue) => issue.column)).size} cột</span>
                               ) : (
-                                "—"
+                                <span className={styles.empty}>—</span>
                               )}
                             </td>
                           )}

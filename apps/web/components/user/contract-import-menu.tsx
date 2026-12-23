@@ -7,12 +7,14 @@ import css from "./contract-export-menu.module.css";
 
 export function ContractImportMenu({ anchor, canPay, close }: { anchor: DOMRect; canPay: boolean; close: () => void }) {
   const root = useRef<HTMLDivElement>(null);
+  const opener = useRef<Element | null>(null);
   const dismiss = useRef(close);
   useEffect(() => {
     dismiss.current = close;
   }, [close]);
   useEffect(() => {
-    const original = document.activeElement;
+    // A repeated effect can run after the first menu item already has focus.
+    const original = (opener.current ??= document.activeElement);
     const items = Array.from(root.current!.querySelectorAll<HTMLAnchorElement>("a"));
     items[0]?.focus();
     const out = (e: PointerEvent) => {
@@ -50,7 +52,10 @@ export function ContractImportMenu({ anchor, canPay, close }: { anchor: DOMRect;
       style={{
         right: Math.max(8, Math.min(window.innerWidth - anchor.right, window.innerWidth - 248)),
         top: Math.max(8, Math.min(anchor.bottom, window.innerHeight - (canPay ? 164 : 126))),
-        letterSpacing: "-0.25px",
+        letterSpacing: "normal",
+        textRendering: "auto",
+        fontKerning: "auto",
+        fontFeatureSettings: "normal",
         maxHeight: "calc(100dvh - 16px)",
         overflowY: "auto"
       }}

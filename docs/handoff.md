@@ -1,3 +1,7 @@
+## 23/12/2026 · CT-15 · Giao diện Import hợp đồng
+
+CT-15 giữ trạng thái done. Đã đối chiếu bốn trang với 1Office Trial trong Chrome, kiểm tra thao tác bàn phím và quyền ở QA tách biệt. Nút chính khớp ở ba độ phân giải. Sai số vị trí cụm phân trang dưới 0,05 px với cùng số dòng. Helios giữ ô tìm nhanh trong danh sách ghép cột và dùng biểu tượng của dự án. Phiên production chuyển tới đăng nhập khi mở Import. Chưa đo trực tiếp giao diện sau đăng nhập của bản sửa trên production. Không thay đổi tài khoản hay dữ liệu production.
+
 ## 23/12/2026 · HR-41 · Import hồ sơ nhân sự
 
 Đã hoàn thành trên nhánh codex/HR-41-profile-import từ 9314616, chưa đẩy main hoặc nhập dữ liệu thật. Trước khi chuyển dữ liệu công ty, cần bản xuất đủ số nhân sự dự kiến. Bản đã kiểm tra có 9 dòng dữ liệu dù tên ghi 112. Đối chiếu giao diện trên Trial, chỉ thử ghi ở HOFF cục bộ.

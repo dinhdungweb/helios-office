@@ -1,14 +1,61 @@
-:global(.user-workspace):has(> .page) > :global(.user-topbar) {
-  min-height: 60px;
-}
+/* Keep Trial's import palette local to the four CT-15 screens. */
 .page.page {
+  --color-app-background: #edf1f8;
+  --color-border-subtle: #e5e7e9;
+  --color-accent-primary: #fb6900;
+  --color-primary: var(--color-accent-primary);
+  --color-danger: #f00;
+  --import-line: #c8cdcf;
+  --import-error: #c62323;
   display: flex;
   flex-direction: column;
   height: calc(100dvh - 60px);
   min-height: 310px;
   min-width: 0;
   max-width: 100%;
+  letter-spacing: normal;
+  font-kerning: auto;
+  font-feature-settings: normal;
+  text-rendering: auto;
 }
+
+.page :is(button, a, input) {
+  font-feature-settings: normal;
+  font-kerning: auto;
+  text-rendering: auto;
+}
+
+:global(.user-workspace):has(> .page) > :global(.user-topbar) {
+  min-height: 60px;
+  padding-inline: 16px;
+  border-color: #e5e7e9;
+}
+:global(.user-workspace):has(> .page)
+  > :global(.user-topbar .user-title-cluster) {
+  gap: 16px;
+}
+:global(.user-workspace):has(> .page) > :global(.user-topbar h1) {
+  font-size: 16.8px;
+  text-rendering: auto;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: normal;
+}
+:global(.user-workspace):has(> .page)
+  > :global(.user-topbar .user-quick-create) {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  margin-top: 1px;
+  border: 1px solid #fb6900;
+  border-radius: 2px;
+  color: #fb6900;
+}
+:global(.user-workspace):has(> .page)
+  > :global(.user-topbar .user-quick-create-wrap) {
+  --quick-create-button-size: 22px;
+}
+
 .page > header {
   min-height: 50px;
   padding-block: 8px 6px;
@@ -16,8 +63,10 @@
 }
 .page > header h2 {
   font-size: 14px;
-  font-weight: 500;
-  margin: 0;
+  font-weight: 400;
+  line-height: 21px;
+  letter-spacing: normal;
+  margin: 0 0 2px;
 }
 .page > header > div {
   flex-wrap: wrap;
@@ -26,11 +75,34 @@
 .page > header button {
   min-height: 32px;
   height: 32px;
-  letter-spacing: -0.2px;
-  padding-inline: 8px;
-  gap: 6px;
+  padding: 6px 8px;
+  line-height: 18px;
+  border-radius: 4px;
+  letter-spacing: normal;
   font-size: 12px;
   color: var(--color-text-secondary);
+}
+.page > header button:is(:hover, [aria-expanded="true"]) {
+  background: #f6f6f6;
+  color: var(--color-text-primary);
+}
+.page > header :is(.importAction, .exportAction) {
+  justify-content: flex-start;
+  white-space: nowrap;
+  gap: 6px;
+}
+/* Trial toolbar sizing includes the space occupied by each icon. */
+.page > header .importAction {
+  min-width: 71.53125px;
+}
+.page > header .exportAction {
+  min-width: 85.5625px;
+}
+.page > header button svg {
+  width: 15.61px;
+  height: 16px;
+  flex: none;
+  stroke-width: 1.4;
 }
 .page .form {
   flex: 1;
@@ -39,6 +111,8 @@
 }
 .page .form :global(.form-control) {
   min-height: 48px;
+  padding-inline: 11px;
+  letter-spacing: 0.15px;
 }
 .page .form details :global(.form-control) {
   height: 52px;
@@ -65,13 +139,13 @@
 .report td small {
   display: block;
   font-size: 11px;
+  line-height: 16.5px;
+  margin-top: 2px;
   color: var(--color-text-secondary);
 }
-.report td > div:has(small) {
-  padding-left: 6px;
-}
 .report td > div[class]:not([class=""]) {
-  border-color: var(--color-danger);
+  border-color: var(--import-error);
+  padding-left: 7px;
 }
 .report :is(td, th):first-child {
   width: auto;
@@ -134,7 +208,7 @@
 }
 .form summary {
   list-style: none;
-  font-weight: 600;
+  font-weight: 700;
 }
 .form summary::before {
   content: "";
@@ -144,7 +218,7 @@
   border-bottom: 1.5px solid currentColor;
   border-right: 1.5px solid currentColor;
   transform: rotate(-45deg);
-  margin: 0 10px 2px 4px;
+  margin: 0 9px 2px 3px;
 }
 .form details[open] summary::before {
   transform: rotate(45deg);
@@ -162,24 +236,65 @@
 .picker > button {
   border: 0;
   background: none;
-  color: var(--color-text-secondary);
-  opacity: 0.5;
+  color: #c6c8cb;
   position: absolute;
   top: 50%;
-  right: 6px;
+  right: 7px;
   transform: translateY(-50%);
   padding: 5px;
+  display: grid;
+  place-items: center;
   cursor: pointer;
 }
 .picker > button:hover {
-  opacity: 1;
+  color: var(--color-text-secondary);
+}
+.picker > button svg {
+  width: 16px;
+  height: 16px;
+}
+.form details div:has(> .picker) > button {
+  padding: 0;
+  justify-content: start;
+  height: 48px;
+  color: var(--color-text-primary);
+}
+.form details div:has(> .picker) > button svg {
+  margin-left: 2px;
+  width: 18px;
+  height: 18px;
 }
 .page .pager {
   height: 46px;
   border: 0;
   border-bottom: 1px solid var(--color-border-subtle);
   font-size: 14px;
-  gap: 20px;
+  gap: 12px;
+  flex: none;
+  line-height: 1.2;
+}
+.page .pager :global(.list-pagination-trigger) {
+  min-width: 116.72px;
+  white-space: nowrap;
+  line-height: 21px;
+  color: inherit;
+  gap: 4px;
+}
+.page .pager :global(.list-pagination-trigger) svg {
+  width: 14px;
+}
+.page .pager > :global(.icon-button) {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  color: inherit;
+}
+.page .pager > :global(.icon-button):disabled {
+  opacity: 0.4;
+}
+.page .pager > :global(.icon-button) svg {
+  width: 18.2px;
+  height: 18.2px;
 }
 .report .inner {
   height: 100%;
@@ -189,75 +304,62 @@
   border-right: 0;
 }
 .report .inner table :is(td, th) {
-  padding: 6px 16px;
+  padding: 8px 16px;
 }
 .inner table.history :is(td, th) {
   height: 45px;
 }
-.history th:first-child {
-  width: 50px;
-  min-width: 50px;
+.inner table.history th {
+  height: 44.5px;
 }
 .history :is(td, th):is(:nth-child(4), :nth-child(5)) {
   text-align: center;
 }
-.history :is(td, th):is(:nth-child(2), :nth-child(3)) {
-  width: 19%;
-}
-.history :is(td, th):nth-child(4) {
-  width: 12.7%;
-}
 .history :is(td, th):nth-child(5) {
   width: 8.76%;
 }
-.history :is(td, th):nth-child(6) {
-  width: 11%;
-}
-.history :is(td, th):nth-child(7) {
-  width: 9.5%;
-}
 .detail :is(td, th):nth-child(-n + 2) {
   text-align: center;
-}
-.detail th:first-child {
-  width: 55px;
-  min-width: 55px;
-}
-.detail th:nth-child(2) {
-  width: 92px;
 }
 .detail th.missing {
   width: 128px;
 }
 .detail th {
-  height: 35px;
+  height: 34.5px;
 }
 .detail .bad,
-.detail .good,
-.count {
-  font-size: 11px;
-  font-weight: 600;
-  display: inline-block;
+.detail .good {
+  display: block;
+  font-size: 11.2px;
+  font-weight: 700;
+  line-height: 1.5;
   text-align: center;
-  min-width: 60px;
-  padding: 5px 7px;
+  padding: 5px;
 }
 .detail .bad {
-  color: #a32020;
-  background: #ef9898;
+  color: #c12020;
+  background: #f19191;
 }
 .detail .good {
-  color: #12641b;
-  background: #81da84;
+  color: #008000;
+  background: #6fde78;
+}
+.empty {
+  color: #cbd2d9;
 }
 .count {
-  border-radius: 16px;
-  color: var(--color-danger);
-  background: #fceeee;
-  min-width: auto;
+  display: inline-block;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 12px;
+  border: 1px solid #fcd5d5;
+  color: var(--import-error);
+  background: #feeeee;
 }
 .report .detail td > div:not([class=""]) small {
-  color: var(--color-danger);
+  color: var(--import-error);
 }
 .report p.result {
   margin: 0;
@@ -266,31 +368,81 @@
   color: var(--color-text-primary);
   padding: 8px 16px;
 }
-.page .form > div:first-child > p:first-child { line-height: 17px; margin-bottom: 10px; }
-.form:not(.salary) label:has(input[type=file]) + p { margin-top:20px; }
-.page .form summary { margin-bottom:20px; }
-.page .form input[type=number] { padding-inline:11px; }
-.page .form .picker:first-child :global(.form-control) { height: 52.65625px; }
+.page .form > div:first-child > p:first-child {
+  line-height: 21px;
+  margin: 0 0 10px;
+}
+.form:not(.salary) label:has(input[type="file"]) + p {
+  margin-top: 20px;
+}
+.page .form summary {
+  margin-bottom: 20px;
+}
+.page .form input[type="number"] {
+  padding-inline: 11px;
+  letter-spacing: 0.15px;
+}
+.page .form .picker:first-child :global(.form-control) {
+  height: 52.65625px;
+}
 .page .form .required .picker:first-child :global(.form-control) > span::after {
   content: "*";
   vertical-align: super;
-  font-size: 12px;
-  line-height: 0;
+  font-size: smaller;
+  line-height: 28px;
 }
-.page .form .required .picker:first-child :global(.form-control) {color:var(--color-danger);}
-.report .inner .history :is(td,th):first-child { width:50px;min-width:50px;padding-inline:16px; }
-.report .inner .history :global(.form-checkbox) { gap:0; }
-.report .inner .history :is(td,th):nth-child(2),.report .inner .history :is(td,th):nth-child(3) {width:18.88%;}
-.report .inner .history :is(td,th):nth-child(4) {width:12.65%;}
-.report .inner .history :is(td,th):nth-child(6) {width:11.18%;}
-.report .inner .history :is(td,th):nth-child(7) {width:9.38%;}
-.report .inner .detail :is(td,th):first-child {width:55px;min-width:55px;}
-.report .inner .detail :is(td,th):nth-child(2) {width:92px;min-width:92px;padding-inline:12px;}
-.report .inner .detail:has(.missing) :is(td,th):nth-child(3) {text-align:center;}
-.report .inner .detail:has(.missing):has(th:nth-child(7)):not(:has(th:nth-child(8))) th:nth-child(4){width:21%;}
-.report .inner .detail:has(.missing):has(th:nth-child(7)):not(:has(th:nth-child(8))) th:nth-child(5),
-.report .inner .detail:has(.missing):has(th:nth-child(7)):not(:has(th:nth-child(8))) th:nth-child(6){width:23%;}
-.detail .bad,.detail .good,.count {line-height:17px;}
+.page .form .required .picker:first-child :global(.form-control) {
+  color: var(--color-danger);
+}
+.report .inner .history :is(td, th):first-child {
+  width: 50px;
+  min-width: 50px;
+  padding-inline: 16px;
+}
+.report .inner .history :global(.form-checkbox) {
+  gap: 0;
+}
+.report .inner .history :is(td, th):nth-child(2),
+.report .inner .history :is(td, th):nth-child(3) {
+  width: 18.88%;
+}
+.report .inner .history :is(td, th):nth-child(4) {
+  width: 12.65%;
+}
+.report .inner .history :is(td, th):nth-child(6) {
+  width: 11.18%;
+}
+.report .inner .history :is(td, th):nth-child(7) {
+  width: 9.38%;
+}
+.report .inner .detail :is(td, th):first-child {
+  width: 55px;
+  min-width: 55px;
+}
+.report .inner .detail :is(td, th):nth-child(2) {
+  width: 92px;
+  min-width: 92px;
+  padding-inline: 16px;
+}
+.report .inner .detail:has(.missing) :is(td, th):nth-child(3) {
+  text-align: center;
+}
+.report
+  .inner
+  .detail:has(.missing):has(th:nth-child(7)):not(:has(th:nth-child(8)))
+  th:nth-child(4) {
+  width: 21%;
+}
+.report
+  .inner
+  .detail:has(.missing):has(th:nth-child(7)):not(:has(th:nth-child(8)))
+  th:nth-child(5),
+.report
+  .inner
+  .detail:has(.missing):has(th:nth-child(7)):not(:has(th:nth-child(8)))
+  th:nth-child(6) {
+  width: 23%;
+}
 
 .form .labels {
   margin-top: -4px;
@@ -300,7 +452,9 @@
   vertical-align: top;
   line-height: 14px;
 }
-.page .form .mode :global(.form-control) { height: 48px; }
+.page .form .mode :global(.form-control) {
+  height: 48px;
+}
 .page .form .add {
   border-radius: 50%;
   border: 1px solid var(--color-border-subtle);
@@ -311,17 +465,24 @@
 
 .page .form > div:first-child {
   min-height: 0;
+  padding-top: 12px;
   overflow: auto;
 }
 .page .form > footer {
   flex: none;
+  flex-wrap: wrap;
 }
-.page .form .mode :global(.form-select-option) {
+.page .form .picker :global(.form-select-option) {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  padding: 8px;
-  gap: 4px;
+  padding: 10px 12px 10px 8px;
+  gap: 8px;
+  min-height: 38px;
+  border-radius: 8px;
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: 0.13132px;
   width: 100%;
   height: auto;
   white-space: normal;
@@ -329,6 +490,8 @@
 .mode :global(.form-select-option) small {
   font-size: 12px;
   font-style: italic;
+  line-height: 1.4;
+  font-weight: 400;
   color: var(--color-text-secondary);
 }
 .report .inner table th {
@@ -349,19 +512,128 @@
 }
 .form label:has(input[type="file"]),
 .form input[type="number"]:not(:focus),
-.page .form :global(.form-control):not(:focus):not(:hover):not([aria-expanded="true"]) {
-  border-color: color-mix(in srgb, var(--color-border-strong) 82%, var(--color-text-secondary));
+.page
+  .form
+  :global(.form-control):not(:focus):not(:hover):not([aria-expanded="true"]) {
+  border-color: var(--import-line);
 }
 .page .form > footer > :is(button, a) {
-  padding-inline: 16px;
-  letter-spacing: -0.2px;
-  border-radius: var(--radius-xs);
+  padding: 8px 16px;
+  height: 36px;
+  line-height: 18px;
+  letter-spacing: normal;
+  border-radius: 4px;
   font-weight: 400;
+  white-space: nowrap;
+}
+.page .form > footer > button {
+  width: 99.390625px;
+  background: var(--color-accent-primary);
+  border-color: #fdb480;
+}
+.page .form > footer > button:enabled:hover {
+  filter: brightness(0.95);
 }
 .page .form > footer > a {
+  width: 83.8125px;
   color: var(--color-text-secondary);
-  border-color: var(--color-border-strong);
+  border-color: #d1d1d1;
 }
 .page .form .required .picker:first-child :global(.form-control) > span {
   color: var(--color-danger);
+  line-height: 28px;
+}
+.page .form .picker :global(.form-select-menu) {
+  padding: 16px;
+  border: 0;
+  border-radius: 4px;
+}
+.page .form .picker [role="option"][aria-selected="true"] {
+  background: rgb(0 0 0 / 8%);
+  color: var(--color-text-primary);
+}
+.page .form :global(.form-control)[aria-expanded="true"] {
+  border-color: var(--color-accent-primary);
+  box-shadow: inset 0 0 0 1px var(--color-accent-primary);
+}
+.page .form .mode :global(.form-select-menu.is-below) {
+  top: calc(100% + 8px);
+}
+.page .form .mode :global(.form-select-menu.is-above) {
+  bottom: calc(100% + 8px);
+}
+.page .form .picker [role="option"]:is(:hover, :focus-visible) {
+  background: #f6f6f6;
+}
+.page .form .picker [role="option"] + [role="option"] {
+  margin-top: 2px;
+}
+.page
+  .form
+  .required
+  .picker:first-child
+  [role="option"][aria-selected="true"] {
+  color: var(--color-danger);
+}
+.page .form .picker :global(.request-catalog-search) {
+  max-width: 100%;
+  margin: 0 0 8px;
+  padding: 8px;
+}
+.page .form .mode:has([aria-expanded="true"]) > span {
+  color: var(--color-accent-primary);
+}
+.page .salary label:has(input[type="file"]) {
+  gap: 0;
+  justify-content: flex-start;
+}
+.page .form label:has(input[type="file"]) {
+  border-radius: 8px;
+}
+.page .form .picker [aria-expanded="true"] {
+  border-radius: 4px;
+}
+.page .form input::placeholder {
+  color: var(--color-text-secondary);
+}
+.page .form .labels b {
+  font-size: 10px;
+  position: relative;
+  top: -2px;
+  vertical-align: super;
+  line-height: 0;
+}
+.report .history :global(.form-checkbox-box) {
+  border-color: #b1b8bd;
+  border-radius: 3px;
+}
+.page dialog.message {
+  width: min(274px, calc(100vw - 32px));
+  border-radius: 8px;
+  padding: 0;
+}
+.page dialog.message::backdrop {
+  background: rgb(0 0 0 / 20%);
+}
+.page dialog.message > header {
+  height: 49px;
+  padding: 0 16px;
+}
+.page dialog.message > header h2 {
+  font-weight: 500;
+  line-height: 21px;
+}
+.page dialog.message > header :global(.icon-button) {
+  color: var(--color-accent-primary);
+  width: 24px;
+  height: 24px;
+}
+.page dialog.message > header svg {
+  width: 22px;
+  height: 22px;
+}
+.page dialog.message > p {
+  padding: 12px;
+  line-height: 21px;
+  overflow-wrap: anywhere;
 }
