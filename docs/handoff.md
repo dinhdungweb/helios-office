@@ -1,3 +1,7 @@
+## 23/12/2026 · CT-15 · Nhập Excel hợp đồng
+
+Cần phát hành web, API và worker cùng nhau. Không có migration. Bốn trang dưới /apps/personnel-contract-contract gồm import, import/salary, import-histories và import-detail. Đã đối chiếu trên Trial và QA. Xem phạm vi, các khác biệt có chủ đích và kiểm thử ở đầu progress-changelog. Lần cuối mở production trước phát hành, Chrome yêu cầu đăng nhập. Hậu kiểm sau phát hành không nhập lại dữ liệu trên production.
+
 ## 23/12/2026 · Dữ liệu thử AT-32, AT-34, AT-35, AT-37, AT-38, AT-39 và LV-41
 
 Đã đẩy c7f48ed lên main. GitHub Actions 51220254317 chưa chạy được vì vấn đề thanh toán tài khoản. Nhánh codex/AT-39-trial-qa bổ sung sửa AT-38, LV-41 và kiểm thử, chưa đẩy hoặc triển khai. Không có migration. Đã dọn môi trường thử. Đóng AT-32. Tiếp theo cần tài khoản thử cho AT-34/35, mẫu suất ăn dương sau khóa, giải trình kèm tự chốt, điều kiện thiếu 551 năm cũ, nghỉ cả ngày trùng nhau và giờ chốt tự động. AT-33 để sau.

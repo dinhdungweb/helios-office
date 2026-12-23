@@ -1010,6 +1010,48 @@ export class ContractsService {
   }
 
 
+  // CT-15. Called after checking both scopes and locking the affected employees.
+  async importSalaryPeriods(tx: Prisma.TransactionClient, id: string, employeeId: string,
+    periods: NonNullable<CreateContractDto["salaryProfiles"]>, replace: boolean, actor: {accountId:string;employeeId:string|null}) {
+    await directContractPolicy(tx);
+    const contract = await tx.contract.findFirstOrThrow({where:{id,employeeId,status:"active"},
+      select:{id:true,positionId:true,startDate:true,endDate:true,employee:{select:{positionId:true,profileData:true}}}});
+    const history = await tx.salaryProfile.findMany({where:{employeeId},select:{
+      id:true,effectiveFrom:true,effectiveTo:true,sourceId:true,sourceType:true,insuranceSalary:true,
+      lines:{select:{componentId:true,amount:true}}
+    }});
+    const live = history.filter(row=>!row.effectiveTo || row.effectiveTo>=row.effectiveFrom);
+    const own = live.filter(row=>row.sourceType==="contract" && row.sourceId===id);
+    const groups = [...periods].sort((a,b)=>a.effectiveFrom.localeCompare(b.effectiveFrom));
+    if(!groups.length || new Set(groups.map(g=>g.effectiveFrom)).size!==groups.length) throw new ConflictException("Thiếu kỳ lương hoặc trùng ngày áp dụng.");
+    for(const group of groups) {
+      const from = day(group.effectiveFrom);
+      if(from<contract.startDate || (contract.endDate && from>contract.endDate)) throw new ConflictException("Ngày áp dụng nằm ngoài hợp đồng.");
+      const previous = live.find(row=>iso(row.effectiveFrom)===group.effectiveFrom);
+      if(previous && !own.includes(previous)) throw new ConflictException("Ngày áp dụng thuộc nguồn lương khác.");
+      if(previous && !replace) {
+        if(previous.insuranceSalary) group.insuranceSalary=this.pii.decryptAmount(previous.insuranceSalary,SALARY_PII.insuranceSalary);
+        for(const line of previous.lines) if(!group.lines.some(l=>l.componentId===line.componentId)) {
+          group.lines.push({componentId:line.componentId,amount:this.pii.decryptAmount(line.amount,SALARY_PII.lineAmount)});
+        }
+      }
+    }
+    // Retire old versions, never delete payroll history or retire another source.
+    if(replace) for(const row of own) await tx.salaryProfile.update({
+      where:{id:row.id},data:{effectiveTo:day(addDays(iso(row.effectiveFrom)!,-1))}
+    });
+    await this.writePeriods(tx,employeeId,actor.employeeId,contract,contract.employee,groups);
+    const start = iso(contract.startDate)!;
+    const initial = groups.find(g=>g.effectiveFrom===start);
+    if(initial || (replace && own.some(row=>iso(row.effectiveFrom)===start))) {
+      const snapshot=initial ? await this.salary.contractSnapshot(tx,[initial],start) : null;
+      await tx.contract.update({where:{id},data:{basicSalary:snapshot?.basicSalary??null,insuranceSalary:snapshot?.insuranceSalary??null,
+        allowances:snapshot?.allowances??Prisma.DbNull}});
+    }
+    await tx.auditLog.create({data:{actorId:actor.employeeId,actorAccountId:actor.accountId,action:"contract.salary.import",
+      entityType:"Contract",entityId:id,afterValue:{replace,dates:groups.map(group=>group.effectiveFrom)}}});
+  }
+
   async insertImported(tx: Prisma.TransactionClient, dto: CreateContractDto, actor: { accountId: string; employeeId: string | null }) {
     const created = await this.uniqueCode(() => this.insert(tx, actor.employeeId, dto.employeeId, dto, null));
     await tx.auditLog.create({

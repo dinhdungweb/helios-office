@@ -1,3 +1,11 @@
+## 23/12/2026 · CT-15 · Import hợp đồng và lương
+
+Chrome cùng hồ sơ trên 1Office Trial và trang QA Helios tách biệt. Đã đối chiếu menu, hai biểu mẫu, lịch sử, chi tiết, thiếu tệp, bỏ lựa chọn, tải mẫu, nhập sai, nhập một phần, nhập lương, xuất lỗi. Tệp mẫu Trial tải từ “Tại đây” có Sheet1, hàng tiêu đề A1:D1, bộ lọc, Arial 11 đậm, rộng 6 / 8,4 / 14,4 / 19,2. Tệp Helios tải bằng Chrome khớp các thuộc tính trên. Bảng kết quả QA đã kiểm tra ở chiều rộng 1920. Chưa chứng nhận khớp từng điểm ảnh ở mọi kích thước.
+
+Trial 4016 thành công 1/2. Đã thử nhập lại khi khóa mã tự sinh, hai chế độ lương, thay kỳ cùng ngày rồi khác ngày. Đã xóa 7322 và 7323, tìm lại danh sách trống. QA 13155 nhóm 1431 chỉ thấy Export nhưng mở trực tiếp được form và chi tiết 4016. Đã khôi phục nhóm cơ bản và khóa tài khoản. Helios yêu cầu quyền quản lý hợp đồng, quyền quản lý lương nếu có khoản tiền, giao phạm vi lúc tạo và lúc xử lý, lịch sử theo chủ sở hữu. Tránh sao chép hành vi lộ dữ liệu khi truy cập đường dẫn trực tiếp.
+
+QA PostgreSQL riêng, dịch vụ thật với lưu tệp và hàng đợi mô phỏng trong tiến trình. Kiểm tra ghi và đọc lại, mã trùng, ngày trùng, tệp lỗi, lương 1.234.567 → 2.345.678, thay toàn bộ còn 3.456.789 và 67.890, lịch sử ẩn giữ audit. 162 kiểm thử thuộc 20 bộ hợp đồng và import/export. Không tạo dữ liệu thử trên production. Giữ chặn chồng thời hạn, mã đã dùng, liên kết hợp đồng cha qua Gia hạn, ký số chưa kết nối và bắt buộc trình khi cấu hình duyệt bật. Thay toàn bộ có xác nhận và bỏ qua cả hợp đồng có dòng lỗi. Nếu đóng trước khi bắt đầu ghi, có thể mở chi tiết và ghi tiếp. Chưa xác minh mẫu thay đổi khi thêm cột tùy chọn hoặc bố cục tệp lỗi của Trial.
+
 ## 23/12/2026 · Dữ liệu thử AT-32, AT-34, AT-35, AT-37, AT-38, AT-39 và LV-41
 
 Đã đối chiếu trong cùng hồ sơ Chrome, dọn 501 máy thử và xác nhận lại 13 máy gốc. Đóng AT-32 sau khi so khớp 3.012 ô Excel. Sửa tự chốt theo vị trí với nhiều lượt vào ra và ngày nghỉ theo giờ trùng nhau. Thêm kiểm thử phối hợp ca, hợp đồng, ứng phép và công ăn sau khóa. Sáu mục còn lại giữ partial. Chưa thay đổi cách tính đơn 551 năm 2025.

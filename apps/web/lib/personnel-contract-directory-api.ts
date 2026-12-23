@@ -106,7 +106,9 @@ export async function getContractTransferTypes() {
     requestJson<TransferType[]>("/imports/types").catch(() => []),
     requestJson<TransferType[]>("/exports/types").catch(() => [])
   ]);
-  return { importType: imports.find(({ type }) => type === "contracts") ?? null, canExport: exports.some(({ type }) => type === "contracts") };
+  const records = imports.find(({ type }) => type === "contract-records");
+  const canPay = records && await requestJson<{canPay:boolean}>("/contracts/import/fields").then(r=>r.canPay).catch(()=>false);
+  return { importType: records ? { ...records, canPay } : null, canExport: exports.some(({ type }) => type === "contracts") };
 }
 
 export async function getEmployeeContracts(employeeId: string) {

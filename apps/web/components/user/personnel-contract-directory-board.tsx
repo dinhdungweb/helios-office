@@ -19,7 +19,7 @@ import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { ResponsiveToolbarActionMenu } from "@/components/admin/responsive-toolbar-action-menu";
 import { FormCheckbox } from "@/components/ui/form-controls";
-import { ImportDialog } from "@/components/ui/import-dialog";
+import { ContractImportMenu } from "./contract-import-menu";
 import { ListPagination } from "@/components/ui/list-pagination";
 import {
   X,
@@ -146,7 +146,7 @@ export function PersonnelContractDirectoryBoard({
   canExport: boolean;
   data: PersonnelContractDirectoryData;
   filter?: "active" | "expiring";
-  importType: { type: string; columns: Array<{ key: string; header: string }> } | null;
+  importType: { canPay?: boolean; type: string; columns: Array<{ key: string; header: string }> } | null;
 }) {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>(initialTab);
@@ -335,7 +335,7 @@ export function PersonnelContractDirectoryBoard({
   }, [menu, tabsOpen, viewMenu]);
   const [selectedContractIds, setSelectedContractIds] = useState<Set<string>>(() => new Set());
   const [isFilterOpen, setIsFilterOpen] = useState(false);
-  const [isImportOpen, setIsImportOpen] = useState(false);
+  const [importAnchor, setImportAnchor] = useState<DOMRect | null>(null);
   const [exportSelection, setExportSelection] = useState<ExportSelection | null>(null);
   const [customJob, setCustomJob] = useState("");
   const [activeFilterPanel, setActiveFilterPanel] = useState<ActiveContractFilterPanel>(null);
@@ -810,7 +810,7 @@ export function PersonnelContractDirectoryBoard({
                       key: "import",
                       icon: <UploadSimple size={16} weight="duotone" aria-hidden="true" />,
                       label: "Import",
-                      onClick: () => setIsImportOpen(true)
+                      onClick: () => setImportAnchor(document.activeElement?.getBoundingClientRect() ?? new DOMRect(window.innerWidth - 310, 108))
                     }
                   ]
                 : []),
@@ -1017,18 +1017,7 @@ export function PersonnelContractDirectoryBoard({
           )}
         </div>
       )}
-      {isImportOpen && importType ? (
-        <ImportDialog
-          type={importType.type}
-          title="Import hợp đồng lao động"
-          columns={importType.columns}
-          onClose={() => setIsImportOpen(false)}
-          onImported={() => {
-            filterProperty(null);
-            router.refresh();
-          }}
-        />
-      ) : null}
+      {importAnchor && importType && <ContractImportMenu anchor={importAnchor} canPay={!!importType.canPay} close={() => setImportAnchor(null)} />}
       {choosing && (
         <ColumnDrawer
           columns={columns}

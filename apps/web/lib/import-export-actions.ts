@@ -203,3 +203,29 @@ export async function getContractExportHistory(page: number, query = "") {
     "GET", "/contracts/export/history?" + filters.toString(), undefined, "Không tải được lịch sử export hợp đồng."
   );
 }
+
+export type ContractMapping = {fields:MappingField[];mapping:ImportOptions["mapping"];canPay:boolean};
+export type ContractImportSummary = {
+  id:string;type:string;createdAt:string;updatedAt:string;status:ImportJobView["status"];
+  totalRows:number;success:number;validRows:number;owner:string;
+};
+export type ContractImportDetail = ContractImportSummary & {
+  replace:boolean;error:string|null;issues:number;bad:number;
+  columns:{key:string;header:string;column:string}[];
+  rows:{row:number;name:string;cells:Record<string,string>;issues:{column:string;message:string}[]}[];
+};
+export async function contractImportFields(salary:boolean){
+  return call<ContractMapping>("GET","/contracts/import/fields?type="+(salary?"contract-salaries":"contract-records"),undefined,"Không tải được cấu hình import.");
+}
+export async function contractImportHistory(page:number){
+  return call<{items:ContractImportSummary[];total:number}>("GET","/contracts/import/history?page="+page,undefined,"Không tải được lịch sử import.");
+}
+export async function contractImportReport(id:string,page:number){
+  return call<ContractImportDetail>("GET","/contracts/import/history/"+encodeURIComponent(id)+"?page="+page,undefined,"Không tải được chi tiết import.");
+}
+export async function contractImportErrors(id:string){
+  return call<{fileName:string;base64:string}>("GET","/contracts/import/history/"+encodeURIComponent(id)+"/errors",undefined,"Không tải được file lỗi.");
+}
+export async function hideContractImport(id:string){
+  return call<{id:string}>("POST","/contracts/import/history/"+encodeURIComponent(id)+"/hide",{},"Không xóa được lịch sử import.");
+}

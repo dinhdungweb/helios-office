@@ -1,0 +1,149 @@
+import { ConfigService } from "@nestjs/config";
+import { Workbook } from "exceljs";
+import type { AuthenticatedUser } from "../auth/auth.types";
+import type { PrismaService } from "../../common/prisma/prisma.service";
+import type { DataScopeService } from "../../common/data-scope/data-scope.service";
+import { ImportExportRegistry } from "../../common/import-export/import-export.registry";
+import { PiiCipherService } from "../../common/pii/pii-cipher.service";
+import type { TransferContext } from "../../common/import-export/import-export.types";
+import { readMappedSheet, validateMapping } from "../../common/import-export/spreadsheet";
+import { recordFields, recordTemplate, readCells, parsePeriod, type Issue } from "./contract-sheet";
+import { ContractSheetImports, RECORDS, SALARIES } from "./contract-sheet-imports";
+import type { ContractsService } from "./contracts.service";
+
+const components = [
+  { id: "gross", code: "g", name: "Lương cơ bản gross", kind: "salary" },
+  { id: "phone", code: "p", name: "Điện thoại", kind: "allowance" }
+];
+const rights = ["permission.hrm-contracts.manage", "permission.salary.manage"];
+const user = (keys: string[]) =>
+  ({ account: { id: "a", adminRole: "user", effectivePermissionKeys: keys } }) as unknown as AuthenticatedUser;
+const scope = { level: "company" as const, employeeIds: [], departmentIds: [] };
+const mapping = {
+  fromRow: 2,
+  toRow: null,
+  mapping: ["code", "effectiveFrom", "component:gross", "component:phone"].map((field, i) => ({ field, column: "ABCD"[i] }))
+};
+const ctx: TransferContext = { accountId: "a", employeeId: null, scope, jobId: "j", options: { ...mapping, salaryScope: scope } };
+const salary = (amount: number, row = 2, date = "02/03/2098") => ({
+  row,
+  values: { code: "QA", "component:gross": amount, "component:phone": 45678, effectiveFrom: date }
+});
+function fixture() {
+  const grants = jest.fn(async (_id: string, keys: string[]) => keys.map((key) => ({ key })));
+  const db = {
+    userAccount: { findUnique: async () => ({ id: "a", accountStatus: "active", adminRole: "user" }) },
+    salaryComponent: { findMany: async () => components },
+    employee: { count: async () => 1 },
+    contract: {
+      findMany: async () => [
+        {
+          id: "c",
+          code: "QA",
+          status: "active",
+          employeeId: "e",
+          employee: { fullName: "QA" },
+          startDate: new Date("2098-03-01"),
+          updatedAt: new Date("2026-12-01")
+        }
+      ]
+    },
+    salaryProfile: { findMany: jest.fn().mockResolvedValue([]) },
+    $queryRaw: jest.fn(),
+    $transaction: jest.fn()
+  };
+  db.$transaction.mockImplementation((run) => run(db));
+  const registry = new ImportExportRegistry();
+  const pii = new PiiCipherService(new ConfigService({ PII_ENCRYPTION_KEY: "ct15-test", PII_INDEX_KEY: "ct15-index" }));
+  pii.onModuleInit();
+  const write = jest.fn();
+  const svc = new ContractSheetImports(
+    db as unknown as PrismaService,
+    registry,
+    { grantsFor: grants, resolve: async () => scope, employeeWhere: () => ({}) } as unknown as DataScopeService,
+    pii,
+    { importSalaryPeriods: write } as unknown as ContractsService
+  );
+  svc.onModuleInit();
+  return { svc, registry, db, grants, write, handler: svc.handler(true) };
+}
+describe("CT-15 mapped contract imports", () => {
+  it("round trips the four Trial headers, widths, filter and an Excel date", async () => {
+    const template = await recordTemplate(recordFields);
+    const book = new Workbook();
+    await book.xlsx.load(template.body as unknown as Parameters<typeof book.xlsx.load>[0]);
+    const sheet = book.worksheets[0];
+    expect(sheet.name).toBe("Sheet1");
+    expect(sheet.rowCount).toBe(1);
+    expect((sheet.getRow(1).values as unknown[]).slice(1)).toEqual(["Mã HĐ", "Nhân sự", "Tên hợp đồng", "Hiệu lực từ ngày"]);
+    expect(sheet.columns.map((c) => c.width)).toEqual([6, 8.4, 14.4, 19.2]);
+    expect(sheet.getCell("B1").font).toMatchObject({ bold: true, name: "Arial", size: 11 });
+    expect(sheet.autoFilter).toBe("A1:D1");
+    sheet.addRow(["QA", "0001", "Loại QA", new Date("2098-03-01")]);
+    const options = {
+      ...mapping,
+      mapping: recordFields.filter((f) => f.required).map(({ key }, i) => ({ field: key, column: "ABCD"[i] }))
+    };
+    expect(validateMapping(options, recordFields)).toEqual([]);
+    const rows = await readMappedSheet(Buffer.from(await book.xlsx.writeBuffer()), options);
+    expect(readCells(rows[0])).toEqual({ code: "QA", employeeCode: "0001", contractTypeId: "Loại QA", startDate: "2098-03-01" });
+  });
+  it("hides import for viewers and omits salary fields without management rights", async () => {
+    const { svc, registry } = fixture();
+    expect(registry.available(user(["permission.hrm-contracts.view"])).imports).toHaveLength(0);
+    await expect(svc.fields(user([rights[0]]), true)).rejects.toThrow();
+    expect(await svc.fields(user([rights[0]]), false)).toHaveLength(21);
+    expect(await svc.fields(user(rights), false)).toHaveLength(23);
+    expect([RECORDS, SALARIES].map((key) => registry.importHandler(key).type)).toEqual([RECORDS, SALARIES]);
+  });
+  it("parses named amounts and rejects ambiguous columns", () => {
+    const errors: Issue[] = [];
+    expect(
+      parsePeriod(
+        { startDate: "2098-03-01", salary: "Lương cơ bản gross : 1,234,567đ", allowance: "Điện thoại : 45.678" },
+        components,
+        false,
+        errors
+      )?.lines.map((l) => l.amount)
+    ).toEqual([1234567, 45678]);
+    expect(errors).toEqual([]);
+    parsePeriod({ salary: "1000" }, [...components, { ...components[0], id: "other" }], false, errors);
+    expect(errors).toHaveLength(1);
+  });
+  it("keeps a whole contract out of replace when a sibling row is invalid", async () => {
+    const { handler } = fixture();
+    const validation = await handler.validate([salary(1234567), salary(-1, 3, "03/03/2098")], {
+      ...ctx,
+      options: { ...ctx.options, replace: true }
+    });
+    expect(validation.every((r) => r.errors?.length)).toBe(true);
+    expect(JSON.stringify(validation)).not.toContain("1234567");
+  });
+  it("rechecks grants before decrypting or committing the same job", async () => {
+    const { handler, grants, write } = fixture();
+    const [r] = await handler.validate([salary(1234567)], ctx);
+    expect(r.data?.sealed).toMatch(/^pii:/);
+    const entries = [{ row: 2, data: r.data! }];
+    grants.mockImplementation(async (_id, keys) => (keys.includes(rights[1]) ? [] : [{ key: rights[0] }]));
+    await expect(handler.commit(entries, ctx)).rejects.toThrow();
+    await expect(handler.previewRows!(entries, ctx)).rejects.toThrow();
+    expect(write).not.toHaveBeenCalled();
+  });
+  it("writes two dates in one replacement, rejecting replay against a changed salary", async () => {
+    const { handler, write, db } = fixture();
+    const context = { ...ctx, options: { ...ctx.options, replace: true } };
+    const rows = (await handler.validate([salary(100), salary(200, 3, "03/03/2098")], context)).map((r) => ({
+      row: r.row,
+      data: r.data!
+    }));
+    await handler.commit(rows, context);
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(write.mock.calls[0][3]).toHaveLength(2);
+    expect(write.mock.calls[0][4]).toBe(true);
+    db.salaryProfile.findMany.mockResolvedValue([
+      { employeeId: "e", id: "manual", sourceType: "manual", effectiveFrom: new Date("2098-03-02") }
+    ]);
+    await expect(handler.commit(rows, context)).rejects.toThrow();
+    expect(write).toHaveBeenCalledTimes(1);
+  });
+});
