@@ -270,3 +270,20 @@ it("AT-37 reads frozen meals until reopening the template, then reads live punch
   expect(templates.report).not.toHaveBeenCalled();
   expect((await service.report(actor, "t", query)).items[0].cells).toMatchObject([{ date, meal: { total: 1 } }]);
 });
+
+it("AT-37 Trial 556 keeps 1|0 after punch removal until live recalculation returns 0|0", async () => {
+  const { service, prisma, templates } = fixture();
+  const query = { month: "2026-11" }; // The fixture cycle includes Dec 21.
+  const reportWith = (shift: number) => ({
+    ...result, items: [{ ...result.items[0], cells: [{
+      date: "2026-12-21", meal: { total: 0 }, mealCount: { planned: 2, shift, overtime: 0 },
+    }] }],
+  });
+  templates.report.mockResolvedValue(reportWith(1) as never);
+  await service.change(actor, "t", { ...query, action: "lock" });
+  const frozen = prisma.attendanceTemplatePeriod.upsert.mock.calls[0][0].create;
+  prisma.attendanceTemplatePeriod.findUnique.mockResolvedValueOnce(frozen);
+  templates.report.mockResolvedValue(reportWith(0) as never);
+  expect((await service.report(actor, "t", query)).items[0].cells).toMatchObject(reportWith(1).items[0].cells);
+  expect((await service.report(actor, "t", query)).items[0].cells).toMatchObject(reportWith(0).items[0].cells);
+});

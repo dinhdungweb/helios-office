@@ -96,7 +96,7 @@ export type DayLeave = { paidUnits: number; unpaidUnits: number; windows: Array<
 
 // Approved time out during the shift (LV-17): late / early minutes inside it are forgiven; time
 // out on company business counts as worked, personal time out is taken off the hours worked.
-export type DayAbsence = { start: Date; end: Date; counted: boolean; requiresPunches?: boolean; actualPunches?: boolean; sourceKind?: "mission"; sourceRequestId?: string };
+export type DayAbsence = { start: Date; end: Date; counted: boolean; requiresPunches?: boolean; actualPunches?: boolean; sourceKind?: "mission" | "holiday"; sourceRequestId?: string };
 export type MissionCredit = {requestId: string | null; bookedMinutes: number; minutes: number; nightMinutes: number; units: number};
 export type WorkRegimeAllowance = { late: number; early: number; total: number; flexible: boolean };
 
@@ -191,6 +191,21 @@ export function emptyOvertimeByKind(): OvertimeByKind {
 }
 
 type Interval = { start: number; end: number };
+type AbsenceInterval = Interval & { counted: boolean; holiday: boolean };
+
+// A paid hourly holiday covers scheduled gaps. An overlapping unpaid
+// holiday removes only the time actually present (Trial 556, Dec 21).
+// A personal absence still removes its entire window, including paid gaps.
+function applyAbsenceWindows(present: Interval[], counted: Interval[], absences: AbsenceInterval[]) {
+  const paidCalendar = absences.filter(a => a.holiday && a.counted);
+  const cuts = absences.filter(a => !a.counted);
+  if (!paidCalendar.length || !present.length || !cuts.some(a => a.holiday)) {
+    return subtractIntervals([...present, ...counted], cuts);
+  }
+  const paidGaps = subtractIntervals(paidCalendar, present);
+  const unpaid = cuts.flatMap(cut => cut.holiday ? subtractIntervals([cut], paidGaps) : [cut]);
+  return subtractIntervals([...present, ...counted], unpaid);
+}
 
 const NIGHT_START_MINUTE = 22 * 60;
 const NIGHT_END_MINUTE = 6 * 60;
@@ -325,9 +340,9 @@ export function calculateDay(input: DayInput): DayResult | null {
   // Leave is applied before HR's manual figures, so a manual change still wins.
   let breakInterval: Interval | null = null;
   const overtimeMinutes = Math.max(0, Math.round(input.overtimeMinutes ?? 0));
-  const absences: Array<Interval & { counted: boolean }> = (input.absences ?? [])
+  const absences: AbsenceInterval[] = (input.absences ?? [])
     .filter(item => !item.counted || !item.requiresPunches)
-    .map((item) => ({ start: item.start.getTime(), end: item.end.getTime(), counted: item.counted }))
+    .map((item) => ({ start: item.start.getTime(), end: item.end.getTime(), counted: item.counted, holiday: item.sourceKind === "holiday" }))
     .filter((item) => item.end > item.start);
   // Time present, for the shift's fixed overtime windows.
   let presence: Interval[] = [];
@@ -585,10 +600,7 @@ export function calculateDay(input: DayInput): DayResult | null {
   // LV-17: company time out is added to the time present, personal time out is taken off it.
   if (absences.length > 0) {
     flags.push("absence");
-    workIntervals = subtractIntervals(
-      [...workIntervals, ...counted],
-      absences.filter((item) => !item.counted)
-    );
+    workIntervals = applyAbsenceWindows(workIntervals, counted, absences);
   }
   if (input.unconfirmedWork) workIntervals = subtractIntervals(workIntervals, [input.unconfirmedWork]);
   presence = workIntervals;
@@ -672,7 +684,7 @@ function calculateParts(
   base: DayResult,
   parts: Part[],
   punches: number[],
-  absences: Array<Interval & { counted: boolean }>,
+  absences: AbsenceInterval[],
   counted: Interval[],
   startDate: string,
   policy: EnginePolicy,
@@ -743,7 +755,7 @@ function calculateParts(
 
   if (absences.length > 0) {
     flags.push("absence");
-    intervals = subtractIntervals([...intervals, ...counted], absences.filter((item) => !item.counted));
+    intervals = applyAbsenceWindows(intervals, counted, absences);
   }
   intervals = unionIntervals(intervals);
 

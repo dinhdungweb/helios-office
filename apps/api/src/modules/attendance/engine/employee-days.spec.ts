@@ -1,3 +1,5 @@
+import { partialWindows } from "../../shifts/holiday-calendar";
+import type { Holiday } from "@prisma/client";
 import { automaticReportUnits } from "../automatic-report-units";
 import { Workbook } from "exceljs";
 import { calculationWorkbook } from "../calculation-workbook";
@@ -1146,4 +1148,66 @@ it("AT-38 does not synthesize a position checkout over two pairs with an explain
   expect(day.punchCount).toBe(4);
   expect(day.result?.checkOut).toEqual(exit);
   expect(day.result?.flags).not.toContain("auto_checkout");
+});
+
+describe("AT-38 / LV-41 Trial 1097 on board 556", () => {
+  const date = "2026-12-21";
+  const staff = { departmentId: "qa", positionId: "role" };
+  const day = (times: string[], changes: Partial<EmployeeDaysInput> = {}) => {
+    const punches = times.map(t => vn(date, t));
+    return run({
+      ...staff, from: date, to: date, now: +vn(date, "20:00"),
+      planned: new Map([[date, {
+        shiftIds: ["am", "pm"], title: "QA", kind: "shifts", planId: "qa", autoAttendance: false,
+      }]]),
+      shifts: new Map([
+        ["am", shift("am", 480, 720, { workUnits: 0.5, autoCheckoutPositionIds: ["role"] })],
+        ["pm", shift("pm", 900, 1140, { workUnits: 0.5 })],
+      ]),
+      punches,
+      punchDirections: new Map(punches.map((p, i) => [+p, i % 2 ? "out" as const : "in" as const])),
+      ...changes,
+    })[0];
+  };
+  const pair = ["08:30", "11:30"];
+  const four = ["08:00", "09:30", "10:00", "11:30"];
+  it.each([[pair, 210, "0.4375"], [four, 240, "0.5000"]] as const)(
+    "uses scheduled checkout with directed punches %j", (times, minutes, units) => {
+      const result = day([...times]);
+      expect(result.punchCount).toBe(times.length);
+      expect(result.shiftParts?.[0]).toMatchObject({
+        checkOut: vn(date, "12:00").toISOString(), workedMinutes: minutes, earlyMinutes: 0,
+        flags: expect.arrayContaining(["auto_checkout"]),
+      });
+      expect(result.shiftParts?.[0].templateShiftSource?.original.templateActual?.units.toFixed(4)).toBe(units);
+      expect(result.shiftParts?.[1].workedMinutes).toBe(0);
+    },
+  );
+  it("keeps non-target, future, explained, paired and later exits unchanged", () => {
+    for (const change of [{ positionId: "other" }, { now: +vn(date, "11:59") },
+      { explanations: new Map([[date, [vn(date, "11:45")]]]) }]) {
+      expect(day(pair, change).result?.flags).not.toContain("auto_checkout");
+    }
+    expect(day(four, { policy: { ...policy, punchPairing: "pairs" } }).result?.workedMinutes).toBe(180);
+    expect(day(["08:30", "12:10"]).result?.checkOut).toEqual(vn(date, "12:10"));
+  });
+  const window = (paid: boolean, startMinute = 480, endMinute = 720) => ({
+    date: new Date(date), startMinute, endMinute, paid, departmentIds: ["qa"],
+    positionIds: paid ? [] : ["role"], jobTitleIds: [],
+  }) as unknown as Holiday;
+  const paid = window(true), unpaid = window(false), shorter = window(false, 540, 660);
+  it.each([
+    [[unpaid], 0], [[paid], 240], [[unpaid, paid], 30], [[paid, unpaid], 30], [[paid, shorter], 120],
+  ] as const)("combines matching hourly holidays case %#", (rows, minutes) => {
+    const windows = partialWindows([...rows], staff, TZ);
+    const result = day(pair, { absences: new Map([[date, windows]]) });
+    expect(result.result?.workedMinutes).toBe(minutes);
+    expect(result.shiftParts?.[1].workedMinutes).toBe(0);
+    expect(partialWindows([...rows], { ...staff, departmentId: "other" }, TZ)).toHaveLength(0);
+  });
+  it("keeps ordinary unpaid absences separate from overlapping calendar entries", () => {
+    const windows = [...partialWindows([paid], staff, TZ),
+      { start: vn(date, "08:00"), end: vn(date, "10:00"), counted: false }];
+    expect(day(pair, { absences: new Map([[date, windows]]) }).result?.workedMinutes).toBe(120);
+  });
 });

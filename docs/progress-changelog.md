@@ -1,3 +1,9 @@
+## 23/12/2026 · Dữ liệu thử AT-32, AT-34, AT-35, AT-37, AT-38, AT-39 và LV-41
+
+Đã đối chiếu trong cùng hồ sơ Chrome, dọn 501 máy thử và xác nhận lại 13 máy gốc. Đóng AT-32 sau khi so khớp 3.012 ô Excel. Sửa tự chốt theo vị trí với nhiều lượt vào ra và ngày nghỉ theo giờ trùng nhau. Thêm kiểm thử phối hợp ca, hợp đồng, ứng phép và công ăn sau khóa. Sáu mục còn lại giữ partial. Chưa thay đổi cách tính đơn 551 năm 2025.
+
+Xem [đối chiếu Trial và Helios QA](test-reports/2026-12-23-at39-trial-qa.md).
+
 ## 23/12/2026 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39 và LV-41
 
 Đã đối chiếu bảy mục trong cùng hồ sơ Chrome. Bổ sung bật tắt trường xuất Excel cho hai màn hình, lịch sử sửa phép có phân quyền, lịch sử nghỉ bù và bảy lý do. Thử lại bằng dữ liệu QA riêng. Bổ sung kiểm thử mốc hợp đồng, công ăn ca đêm, chốt theo vị trí và hai trạng thái đơn làm thêm.

@@ -1,3 +1,9 @@
+## 23/12/2026 · Dữ liệu thử AT-32, AT-34, AT-35, AT-37, AT-38, AT-39 và LV-41
+
+Đã đẩy c7f48ed lên main. GitHub Actions 51220254317 chưa chạy được vì vấn đề thanh toán tài khoản. Nhánh codex/AT-39-trial-qa bổ sung sửa AT-38, LV-41 và kiểm thử, chưa đẩy hoặc triển khai. Không có migration. Đã dọn môi trường thử. Đóng AT-32. Tiếp theo cần tài khoản thử cho AT-34/35, mẫu suất ăn dương sau khóa, giải trình kèm tự chốt, điều kiện thiếu 551 năm cũ, nghỉ cả ngày trùng nhau và giờ chốt tự động. AT-33 để sau.
+
+Xem [đối chiếu Trial và Helios QA](test-reports/2026-12-23-at39-trial-qa.md).
+
 ## 23/12/2026 · AT-32, AT-34, AT-35, AT-37, AT-38, AT-39 và LV-41
 
 Nhánh codex/AT-38-trial-edges từ 5a8a78d. Phát hành API và web cùng nhau để đọc lịch sử sửa phép và lưu lý do nghỉ bù. Không có migration. Còn các trường hợp cần dữ liệu Trial ở cuối từng mục trong báo cáo. Chưa làm AT-33.

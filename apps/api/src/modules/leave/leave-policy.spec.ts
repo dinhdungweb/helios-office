@@ -954,3 +954,30 @@ it("AT-35 defers an immediate contract-start grant when a minimum term is config
     date: "2026-04-07", annual: 1,
   });
 });
+
+it("AT-34/35 applies one policy to mixed shifts and advances across a mid-month contract change", () => {
+  const { config, p } = setup({
+    employees: ["qa"], contractTypes: ["ct"], grantDay: "actual_worked", grantWorkedDays: 1,
+    minimumWorkedDays: 1, grantOnContractStart: false, joinCutoff: null,
+    advanceEnabled: true, advanceMode: "custom", advanceDays: 1.5,
+    advanceContracts: ["ct"], advanceMinimumMonths: 0,
+  });
+  config.policies.push({ ...p, id: "team", employees: [], departments: ["team"], advanceDays: 3 });
+  const staff = person({
+    contracts: [
+      { type: "probation", typeId: "trial", start: "2026-01-01", end: "2026-01-14", probation: true },
+      { type: "official", typeId: "ct", start: "2026-01-15", end: null, probation: false },
+    ],
+    attendance: [
+      { date: "2026-01-15", worked: 120, units: 0.25, paidLeave: 0.75 },
+      { date: "2026-01-16", worked: 360, units: 0.75, paidLeave: 0 },
+    ],
+  });
+  expect(policyAdvance(config, staff, "2026-01-14")).toBe(0);
+  expect(policyAdvance(config, staff, "2026-01-15")).toBe(1.5);
+  expect(monthlyPolicyGrant(config, staff, "2026-01", "2026-01-15").annual).toBe(0);
+  expect(monthlyPolicyGrant(config, staff, "2026-01", "2026-01-16")).toMatchObject({
+    date: "2026-01-16", annual: 1,
+  });
+  expect(policyAdvance(config, { ...staff, id: "peer" }, "2026-01-15")).toBe(3);
+});

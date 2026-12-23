@@ -59,6 +59,7 @@ export function partialWindows(rows: Holiday[], person: Who, zone: string) {
         start: new Date(zonedInstant(date, day.startMinute, zone)),
         end: new Date(zonedInstant(date, day.endMinute, zone)),
         counted: day.paid,
+        sourceKind: "holiday" as const,
       },
     ];
   });

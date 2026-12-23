@@ -435,18 +435,22 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
         automaticRecords = rawRecorded;
         recorded = [new Date(own.start), new Date(own.end)];
       }
-      // Trial 1097: an unlabelled second punch before the end does not
-      // cancel position checkout. Preserve explicit exits and multiple pairs.
+      // Trial 1097 keeps the raw directions and count, but calculates a
+      // first/last shift through its scheduled end even after an early Out.
       const positions = day.shift.autoCheckoutPositionIds ?? [];
       const levels = day.shift.autoCheckoutLevelIds ?? [];
       const checkoutApplies = inAutomationScope(day.shift,input) && (positions.length > 0 || levels.length > 0)
         && (!positions.length || (input.positionId != null && positions.includes(input.positionId)))
         && (!levels.length || (input.jobLevelId != null && levels.includes(input.jobLevelId)));
-      const earlyPair = recorded.length === 2 && recorded[1].getTime() < own.end
-        && recorded.every(punch => !input.punchDirections?.has(punch.getTime()));
+      const unlabelledPair = recorded.length === 2 &&
+        recorded.every(punch => !input.punchDirections?.has(punch.getTime()));
+      const directedPairs = day.enginePolicy.punchPairing === "first_last" && recorded.length >= 2 &&
+        recorded.length % 2 === 0 && recorded.every((punch, index) =>
+          input.punchDirections?.get(punch.getTime()) === (index % 2 ? "out" : "in"));
+      const earlyExit = (unlabelledPair || directedPairs) && recorded[recorded.length - 1].getTime() < own.end;
       if (!automaticAttendance && checkoutApplies
         && !day.shift.midShiftPunchRequired && !tripRequiresPunches && !absenceRequiresPunches
-        && !input.manual.has(day.date) && !explained.length && (recorded.length === 1 || earlyPair)
+        && !input.manual.has(day.date) && !explained.length && (recorded.length === 1 || earlyExit)
         && own.end <= (input.now ?? Date.now()) && recorded[0].getTime() < own.end
         && input.punchDirections?.get(recorded[0].getTime()) !== "out") {
         recorded = [recorded[0], new Date(own.end)];
