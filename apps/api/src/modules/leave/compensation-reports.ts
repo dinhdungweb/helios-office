@@ -14,19 +14,11 @@ import {
 import { overtimePolicyKey } from "../attendance-requests/overtime-compensation.service";
 import {
   BadRequestException,
-  Body,
   ConflictException,
-  Controller,
   ForbiddenException,
-  Get,
   Injectable,
   NotFoundException,
-  Put,
-  Post,
-  Query,
-  UseGuards,
 } from "@nestjs/common";
-import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { Prisma } from "@prisma/client";
 import { Type } from "class-transformer";
 import {
@@ -50,18 +42,14 @@ import {
 import { AuditService } from "../../common/audit/audit.service";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
-import { CurrentUser } from "../auth/current-user.decorator";
 import type { AuthenticatedUser } from "../auth/auth.types";
-import { JwtAuthGuard } from "../auth/jwt-auth.guard";
-import { PermissionGuard } from "../auth/permission.guard";
-import { RequireAnyPermission, RequirePermissions } from "../auth/permissions.decorator";
 import { readOvertimePolicy } from "../attendance-requests/overtime-compensation.service";
 import { compensationPeriod, loadCompensation, type CompensationHistoryEntry } from "../attendance/attendance-template-compensation";
 import { localDate } from "../attendance/engine/zoned-time";
 import { parseCalendarDate } from "../shifts/assignment-date";
 import { BALANCE_VIEW_PERMISSIONS, LEAVE_MANAGE_PERMISSION, LeaveBalancesService } from "./leave-balances.service";
 
-class CompensationQuery {
+export class CompensationQuery {
   @Type(() => Number) @IsInt() @Min(2000) @Max(2100) year!: number;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(12) month?: number;
   @IsOptional() @IsString() @MaxLength(200) q?: string;
@@ -73,7 +61,7 @@ class ImportLine {
   @Matches(/^20\d\d-\d\d-\d\d$/) date!: string;
   @IsNumber({ maxDecimalPlaces: 2 }) @Min(-9999) @Max(9999) hours!: number;
 }
-class ImportRows {
+export class ImportRows {
   @IsUUID() operationId!: string;
   @IsBoolean() opening!: boolean;
   @IsInt() @Min(2000) @Max(2099) year!: number;
@@ -85,7 +73,7 @@ class ImportRows {
   @Type(() => ImportLine)
   rows!: ImportLine[];
 }
-class ChangeCompensation {
+export class ChangeCompensation {
   @IsOptional()
   @IsIn(["manual", "attendance", "compensatory", "absence", "overtime", "shift_extension", "other"])
   reasonCode?: string;
@@ -97,6 +85,7 @@ class ChangeCompensation {
   @IsUUID() operationId!: string;
 }
 const zone = "Asia/Ho_Chi_Minh";
+export { zone as compensationTimeZone };
 type Movement = { date: string; field: string; minutes: number };
 export function reportSpan(year: number, month?: number) {
   const from = String(year) + "-" + String(month ?? 1).padStart(2, "0") + "-01";
@@ -653,44 +642,5 @@ export class CompensationReports {
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
-  }
-}
-
-@ApiTags("leave")
-@ApiBearerAuth()
-@Controller("leave-reports/compensatory")
-@UseGuards(JwtAuthGuard, PermissionGuard)
-export class CompensationReportController {
-  constructor(private readonly service: CompensationReports) {}
-  @Get("settings")
-  @RequirePermissions(LEAVE_MANAGE_PERMISSION)
-  settings(@CurrentUser() user: AuthenticatedUser) {
-    return this.service.settings(user);
-  }
-  @Put("settings")
-  @RequirePermissions(LEAVE_MANAGE_PERMISSION)
-  saveSettings(@CurrentUser() user: AuthenticatedUser, @Body() body: CompensationSettingsDto) {
-    return this.service.saveSettings(user, body);
-  }
-  @Get("imports")
-  @RequirePermissions(LEAVE_MANAGE_PERMISSION)
-  imports(@CurrentUser() user: AuthenticatedUser) {
-    return this.service.imports(user);
-  }
-  @Post("imports")
-  @RequirePermissions(LEAVE_MANAGE_PERMISSION)
-  importRows(@CurrentUser() user: AuthenticatedUser, @Body() input: ImportRows) {
-    return this.service.importRows(user, input);
-  }
-
-  @Get()
-  @RequireAnyPermission(...BALANCE_VIEW_PERMISSIONS)
-  list(@CurrentUser() user: AuthenticatedUser, @Query() query: CompensationQuery) {
-    return this.service.list(user, query);
-  }
-  @Post()
-  @RequirePermissions(LEAVE_MANAGE_PERMISSION)
-  change(@CurrentUser() user: AuthenticatedUser, @Body() input: ChangeCompensation) {
-    return this.service.change(user, input);
   }
 }

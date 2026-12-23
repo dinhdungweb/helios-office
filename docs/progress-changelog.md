@@ -1,3 +1,11 @@
+## 23/12/2026 · LV-41 · Chốt nghỉ bù theo ngày cấu hình
+
+Chrome Trial đã kiểm tra lịch sử cài đặt, bảng tháng 11 và 12 và 13 kỳ của QA 13155. Giữ Thủ công toàn hệ thống. Chưa xác minh giờ chạy nội bộ của Trial. Đóng chức năng theo ngày quy định. Worker Helios kiểm tra khi sang ngày theo giờ Việt Nam, thử lại sau lỗi và tránh chạy chồng. Không sửa giao diện, không chạy lại Chrome Helios trong đợt này.
+
+Tách controller để công cụ kiểm tra nhận đủ sáu API. GitNexus cảnh báo 12 luồng quanh hàm điều chỉnh quỹ. So sánh với b76beac xác nhận giữ nguyên toàn bộ lớp dịch vụ và nội dung controller, gồm các guard. Đạt 2.553 kiểm thử API, 163 HTTP và 208 web, kiểm tra kiểu, build API, kiểm tra backlog nghiêm ngặt và PostgreSQL riêng. ESLint còn 84 cảnh báo, không có lỗi. AT-33 giữ nguyên.
+
+Xem [phạm vi kiểm tra và kết quả](test-reports/2026-12-23-lv41-close-clock.md).
+
 ## 23/12/2026 · CT-15 · Hậu kiểm Import hợp đồng
 
 Chrome Trial và production cùng hồ sơ. Đã kiểm tra biểu mẫu hợp đồng, biểu mẫu lương, lịch sử và chi tiết. QA giới hạn phòng riêng. Quyền xem chỉ có Export, quản lý hợp đồng có hai mục Import, thêm quản lý lương có ba mục và mở thêm hai trường lương. Nhật ký QA production ef76f2d6-7c77-42bc-ad81-aa2b487f9a0d có 0/1 dòng hợp lệ. Mã nhân sự thử và tên loại hợp đồng đều không nhận diện được. Không tạo hợp đồng hoặc lương. Giữ kiểm soát truy cập trực tiếp chặt hơn Trial 1431 và xác nhận thay thế lương.

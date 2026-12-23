@@ -1,4 +1,5 @@
-import { CompensationReportController, CompensationReports } from "./compensation-reports";
+import { CompensationReportController } from "./compensation-report.controller";
+import { CompensationReports } from "./compensation-reports";
 import { LeavePolicySettingsService } from "./leave-policy-settings.service";
 import { LeavePolicyAccrualService } from "./leave-policy-accrual.service";
 import { LeavePolicyController } from "./leave-policy.controller";

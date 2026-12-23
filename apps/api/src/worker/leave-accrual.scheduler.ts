@@ -1,6 +1,7 @@
-import { CompensationReports } from "../modules/leave/compensation-reports";
+import { localDate } from "../modules/attendance/engine/zoned-time";
+import { CompensationReports, compensationTimeZone } from "../modules/leave/compensation-reports";
 import { LeavePolicyAccrualService } from "../modules/leave/leave-policy-accrual.service";
-import { Injectable, Logger, Optional, OnApplicationShutdown, OnModuleInit } from "@nestjs/common";
+import { Injectable, Logger, OnApplicationShutdown, OnModuleInit } from "@nestjs/common";
 import { LeaveReportService } from "../modules/leave/leave-report.service";
 import { LeaveBalancesService } from "../modules/leave/leave-balances.service";
 
@@ -14,12 +15,23 @@ export class LeaveAccrualScheduler implements OnModuleInit, OnApplicationShutdow
   private readonly logger = new Logger("LeaveAccrual");
   private timers: NodeJS.Timeout[] = [];
 
-  constructor(private readonly balances: LeaveBalancesService, private readonly reports: LeaveReportService, private readonly policies: LeavePolicyAccrualService,@Optional() private readonly compensation?:CompensationReports) {}
+  private checkingClose = false;
+  private lastCloseCheck?: { date: string; at: number };
+
+  constructor(
+    private readonly balances: LeaveBalancesService,
+    private readonly reports: LeaveReportService,
+    private readonly policies: LeavePolicyAccrualService,
+    private readonly compensation: CompensationReports,
+  ) {}
 
   onModuleInit() {
     this.timers.push(setTimeout(() => void this.run(), FIRST_RUN_DELAY_MS));
     this.timers.push(setInterval(() => void this.run(), INTERVAL_MS));
-    this.timers.push(setInterval(() => void this.runPolicies(), 60_000));
+    this.timers.push(setInterval(() => {
+      void this.checkCompensation();
+      void this.runPolicies();
+    }, 60_000));
   }
 
   onApplicationShutdown() {
@@ -31,9 +43,27 @@ export class LeaveAccrualScheduler implements OnModuleInit, OnApplicationShutdow
     catch (error) { this.logger.warn(`Policy refresh failed: ${error instanceof Error ? error.message : error}`); }
   }
 
+  // LV-41: check on the first tick of each local day, independent of worker
+  // start time. Recheck hourly for settings changes and retry failures next tick.
+  private async checkCompensation() {
+    if (this.checkingClose) return;
+    const at = Date.now();
+    const date = localDate(at, compensationTimeZone);
+    const last = this.lastCloseCheck;
+    if (last?.date === date && at >= last.at && at - last.at < INTERVAL_MS) return;
+
+    this.checkingClose = true;
+    try {
+      await this.compensation.autoClose(date);
+      this.lastCloseCheck = { date, at };
+    } catch (error) {
+      this.logger.warn("Compensation close failed: " + String(error));
+    } finally {
+      this.checkingClose = false;
+    }
+  }
+
   async run() {
-    try { await this.compensation?.autoClose(); }
-    catch (error) { this.logger.warn("Compensation close failed: "+String(error)); }
     try {
       const policy = await this.policies.runDue();
       if (policy.busy) return;

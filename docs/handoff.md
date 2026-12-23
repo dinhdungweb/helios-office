@@ -1,3 +1,11 @@
+## 23/12/2026 · LV-41 · Chốt quỹ nghỉ bù
+
+Đã đẩy b76beac lên main. [GitHub Actions](https://github.com/dinhdungweb/helios-office/actions/runs/51240018879) bị chặn do thanh toán. Bản sửa LV-41 từ 9f98eee được tích hợp trên nền 559dcd3. Cần kiểm tra trạng thái phát hành trên máy chủ. Khi phát hành đồng bộ API và worker, không có migration.
+
+Đóng LV-41 theo ngày chốt trong cấu hình và kết quả kiểm thử bộ lập lịch với PostgreSQL riêng. Trial dùng Thủ công toàn hệ thống, không thay đổi thiết lập. Chưa có bằng chứng về giờ chạy nội bộ của Trial. AT-33 để sau.
+
+Xem [kết quả LV-41](test-reports/2026-12-23-lv41-close-clock.md).
+
 ## 23/12/2026 · CT-15 · Hậu kiểm Import hợp đồng
 
 Chrome Trial và production cùng hồ sơ. Đã kiểm tra biểu mẫu hợp đồng, biểu mẫu lương, lịch sử và chi tiết. QA giới hạn phòng riêng. Quyền xem chỉ có Export, quản lý hợp đồng có hai mục Import, thêm quản lý lương có ba mục và mở thêm hai trường lương. Nhật ký QA production ef76f2d6-7c77-42bc-ad81-aa2b487f9a0d có 0/1 dòng hợp lệ. Mã nhân sự thử và tên loại hợp đồng đều không nhận diện được. Không tạo hợp đồng hoặc lương. Giữ kiểm soát truy cập trực tiếp chặt hơn Trial 1431 và xác nhận thay thế lương.

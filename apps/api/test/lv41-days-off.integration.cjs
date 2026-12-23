@@ -205,26 +205,60 @@ async function verifyPolicies() {
     }),
     /hạn mức/,
   );
-  // Exercise the same local clock path as the worker, including an early run
-  // and a retry. Use only this script's disposable database.
-  const realNow = Date.now;
-  try {
-    Date.now = () => Date.parse("2026-12-04T23:59:59+07:00");
-    await report.autoClose();
-    assert.equal((await report.list(actor, { year: 2026, month: 11, employeeId: id })).items[0].closed, false);
-    Date.now = () => Date.parse("2026-12-05T00:00:00+07:00");
-    assert.ok((await report.autoClose()) > 0);
-    assert.equal((await report.list(actor, { year: 2026, month: 11, employeeId: id })).items[0].closed, true);
-    assert.equal(await report.autoClose(), 0);
-  } finally {
-    Date.now = realNow;
-  }
+  await report.saveSettings(actor, { ...config, automatic: false });
+  assert.equal(await report.autoClose("2026-12-05"), 0);
+  await report.saveSettings(actor, { ...config, minimum: "department" });
+  await verifyCloseClock(actor, id, config.leaveTypeId);
   assert.equal(await report.autoClose("2026-12-05"), 0);
   await assert.rejects(report.change(actor, input("add", "2026-11-03", 1)), /chốt/);
   await report.change(actor, input("reopen", "2026-11-01"));
   assert.equal(await report.autoClose("2026-12-06"), 0);
   assert.equal((await report.list(actor, { year: 2026, month: 11, employeeId: id })).items[0].closed, false);
   console.log("LV-41: calendar groups, policies, ratio, limits, automatic close and manual reopen OK");
+}
+
+// Start only the Nest leave scheduler. Use the real close service and database,
+// with unrelated annual leave jobs stubbed out and no other worker consumers.
+async function verifyCloseClock(actor, id, leaveTypeId) {
+  const { mock } = require("node:test");
+  const { Test } = require("@nestjs/testing");
+  const { LeaveAccrualScheduler } = require(mod + "../worker/leave-accrual.scheduler");
+  const { LeavePolicyAccrualService } = require(mod + "leave/leave-policy-accrual.service");
+  const { LeaveReportService } = require(mod + "leave/leave-report.service");
+  const worker = await Test.createTestingModule({
+    providers: [
+      LeaveAccrualScheduler,
+      { provide: ledger.constructor, useValue: ledger },
+      { provide: report.constructor, useValue: report },
+      { provide: LeavePolicyAccrualService, useValue: { runDue: async () => ({ busy: true }) } },
+      { provide: LeaveReportService, useValue: { applyDue: async () => {} } },
+    ],
+  }).compile();
+  const closed = async () => (await report.list(actor, { year: 2026, month: 11, employeeId: id })).items[0].closed;
+  const auditKey = { action: "compensation.auto_close", entityId: leaveTypeId + ":2026-11" };
+  const close = mock.method(report, "autoClose");
+  mock.timers.enable({ apis: ["Date", "setInterval", "setTimeout"], now: Date.parse("2026-12-04T23:58:17+07:00") });
+  try {
+    await worker.init();
+    mock.timers.tick(60_000);
+    assert.equal(close.mock.callCount(), 1);
+    await close.mock.calls[0].result;
+    assert.equal(await closed(), false);
+    assert.equal(await p.auditLog.count({ where: auditKey }), 0);
+
+    mock.timers.tick(60_000);
+    assert.equal(close.mock.callCount(), 2);
+    assert.ok((await close.mock.calls[1].result) > 0);
+    assert.equal(await closed(), true);
+    mock.timers.tick(3_600_000);
+    assert.equal(close.mock.callCount(), 3);
+    assert.equal(await close.mock.calls[2].result, 0);
+    assert.equal(await p.auditLog.count({ where: auditKey }), 1);
+    console.log("LV-41: Nest timer 23:59:17 open, 00:00:17 closed, hourly replay one audit OK");
+  } finally {
+    await worker.close();
+    mock.reset();
+  }
 }
 
 async function verifyCrossYearHistory() {

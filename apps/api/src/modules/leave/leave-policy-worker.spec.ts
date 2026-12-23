@@ -57,6 +57,7 @@ describe("AT-35 worker scheduling", () => {
       { tick } as never,
       reports as never,
       policies as never,
+      { autoClose: jest.fn() } as never,
     );
     await scheduler.run();
     expect(tick).not.toHaveBeenCalled();
@@ -76,6 +77,7 @@ describe("AT-35 worker scheduling", () => {
       { tick } as never,
       reports as never,
       policies as never,
+      { autoClose: jest.fn() } as never,
     );
     await scheduler.run();
     expect(tick).toHaveBeenCalledWith(expect.any(Date), ["qa"]);
