@@ -4,11 +4,8 @@ import { employeeGenderLabel, employeeJobTitleLabel, employeePositionLabel, empl
 import {EmployeeEmploymentStatusButton} from "./employee-employment-status";
 import {
   ArrowSquareOut,
-  BookOpenText,
-  Briefcase,
   CalendarBlank,
   CaretDown,
-  Certificate,
   Check,
   Clock,
   Columns,
@@ -40,12 +37,16 @@ import type { EmployeeDirectoryRecord } from "@/lib/employee-directory-api";
 import { EmployeeDocumentsPanel } from "@/components/user/employee-documents-panel";
 import { EmployeeAuditHistory } from "@/components/user/employee-audit-history";
 import type { EmployeeAuditResult } from "@/lib/employee-audit-api";
-import { EmployeeRecordsPanels } from "@/components/user/employee-records-panels";
+import resumeStyle from "./resume.module.css";
+import { ResumeActions } from "./resume-actions";
+import { ResumeImages, ResumeTables } from "./resume-panels";
+import { resumeEmail, resumeExperience } from "@/lib/resume-display";
+import { fixedHrOptions } from "@/lib/attendance-template-hr-fields";
 import { EmployeeCustomFieldsPanel } from "@/components/user/employee-custom-fields-panel";
 import { EmployeeRewardsPanel } from "@/components/user/employee-rewards-panel";
 import { EmployeeDisciplinesPanel } from "@/components/user/employee-disciplines-panel";
 import { EmployeeWelfarePanel } from "@/components/user/employee-welfare-panel";
-import { shown, type EmployeeRecords } from "@/lib/employee-records";
+import { formatDay, shown, type EmployeeRecords } from "@/lib/employee-records";
 import type { EmployeeRewardsResult } from "@/lib/employee-rewards";
 import type { EmployeeDisciplinesResult } from "@/lib/employee-disciplines";
 import type { EmployeeWelfareResult } from "@/lib/employee-welfare";
@@ -159,7 +160,7 @@ function employeeProfileRows(employee?: EmployeeDirectoryRecord): ProfileInfoRow
   const accountName = employee.accountDisplayName ?? employee.accountEmail?.split("@")[0] ?? "--";
 
   return [
-    { label: "Email", value: profileValue(employee, "email") !== "--" ? profileValue(employee, "email") : employee.accountEmail ?? "--", icon: EnvelopeSimple },
+    { label: "Email", value: resumeEmail(employee.profileData, employee.accountEmail), icon: EnvelopeSimple },
     { label: "Điện thoại", value: profileValue(employee, "phone"), icon: Phone, variant: "phone" },
     { label: "Ngày sinh", value: formatProfileDate(profileValue(employee, "birthDate") === "--" ? null : profileValue(employee, "birthDate")), icon: Clock },
     { label: "Nguyên quán", value: profileValue(employee, "hometown"), icon: HouseLine },
@@ -901,12 +902,14 @@ function AssetPanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
 }
 
 function ProfileTabs({
+  records,
   activeTab,
   canViewAudit,
   employee,
   isAdminView,
   selfService
 }: {
+  records?: EmployeeRecords | null;
   activeTab: ProfileTabKey | "audit";
   canViewAudit?: boolean;
   employee?: EmployeeDirectoryRecord;
@@ -946,30 +949,18 @@ function ProfileTabs({
         })}
       </div>
 
-      {activeTab === "audit" ? null : isAdminView ? (
+      {activeTab === "audit" ? null : isAdminView || (!selfService && (records?.permissions.canManage || records?.permissions.canManageSensitive)) ? (
         <div className="employee-profile-actions employee-profile-actions--admin">
-          {employee?.id?<EmployeeEmploymentStatusButton employeeId={employee.id}/>:null}
-          {employee?.id ? <ProfileSalaryMenu employeeId={employee.id} /> : (
+          {isAdminView && employee?.id?<EmployeeEmploymentStatusButton employeeId={employee.id}/>:null}
+          {!isAdminView ? null : employee?.id ? <ProfileSalaryMenu employeeId={employee.id} /> : (
             <button type="button">
               <CurrencyDollar size={15} weight="duotone" aria-hidden="true" />
               Lương
             </button>
           )}
-          <button type="button">
-            <Certificate size={15} weight="duotone" aria-hidden="true" />
-            Ký số
-          </button>
-          <button type="button">
-            <Briefcase size={15} weight="duotone" aria-hidden="true" />
-            Công việc
-          </button>
-          <button type="button">
-            <BookOpenText size={15} weight="duotone" aria-hidden="true" />
-            Học vấn
-          </button>
-          <button className="employee-profile-more-action" type="button" aria-label="Mở thêm thao tác hồ sơ">
-            <CaretDown size={15} weight="duotone" aria-hidden="true" />
-          </button>
+          {employee && <ResumeActions key={employee.id} employeeId={employee.id} permissions={records?.permissions}
+            canViewAudit={canViewAudit} canEdit={employee.profileData != null}
+            department={employee.department} position={employeePositionLabel(employee)} />}
         </div>
       ) : selfService ? (
         selfService
@@ -991,7 +982,7 @@ function ProfileTabs({
 
 function ResumeFieldGrid({ fields }: { fields: Array<{ label: string; value: string }> }) {
   return (
-    <dl className="profile-resume-fields">
+    <dl className={"profile-resume-fields " + resumeStyle.fields}>
       {fields.map((field) => (
         <div key={field.label}>
           <dt>{field.label}</dt>
@@ -1004,29 +995,25 @@ function ResumeFieldGrid({ fields }: { fields: Array<{ label: string; value: str
 
 function ResumeInfoPanel({ employee, records }: { employee?: EmployeeDirectoryRecord; records?: EmployeeRecords | null }) {
   const fields = employee ? [
-    { label: "Danh xưng", value: profileValue(employee, "salutation") },
     { label: "Dân tộc", value: profileValue(employee, "ethnicity") },
     { label: "Tôn giáo", value: profileValue(employee, "religion") },
     { label: "Nơi sinh", value: profileValue(employee, "birthPlace") },
     { label: "Nguyên quán", value: profileValue(employee, "hometown") },
     { label: "Chỗ ở hiện nay", value: profileValue(employee, "currentAddress") },
-    { label: "Email cá nhân", value: profileValue(employee, "personalEmail") },
-    { label: "Thường trú", value: profileValue(employee, "permanentAddress") },
-    { label: "Mã phường xã", value: profileValue(employee, "permanentWardCode") },
-    { label: "Phường xã", value: profileValue(employee, "permanentWardName") },
-    { label: "Tỉnh", value: profileValue(employee, "permanentProvince") },
-    { label: "Địa chỉ thường trú đầy đủ", value: profileValue(employee, "permanentFullAddress") },
+    { label: "Thường trú", value: profileValue(employee, "permanentFullAddress") !== "--" ? profileValue(employee, "permanentFullAddress") : profileValue(employee, "permanentAddress") },
     { label: "Quốc tịch", value: profileValue(employee, "nationality") },
     // Encrypted since Phase 4 (task 6): read from the records API, masked by permission.
     { label: "Mã số thuế cá nhân", value: records ? shown(records.identity.taxCode).replace("—", "--") : "--" },
     { label: "Loại lao động", value: employeeTypeLabel(employee) },
-    { label: "Vùng lương tối thiểu", value: employee.minimumWageRegion?`${employee.minimumWageRegion.name} - ${formatMinimumWageAmount(employee.minimumWageRegion.amount)}`:profileValue(employee, "minimumWageRegion") },
+    { label: "Ngân hàng", value: records?.bankAccounts.find(a => a.isPrimary)?.bankName || records?.bankAccounts[0]?.bankName || "--" },
+    { label: "Vùng áp dụng lương tối thiểu", value: employee.minimumWageRegion?`${employee.minimumWageRegion.name} - ${formatMinimumWageAmount(employee.minimumWageRegion.amount)}`:profileValue(employee, "minimumWageRegion") },
     { label: "Trình độ phổ thông", value: profileValue(employee, "generalEducation") },
-    { label: "Kinh nghiệm trước đây", value: profileValue(employee, "previousExperienceYears") },
+    { label: "Số năm kinh nghiệm trước đây", value: String(employee.profileData?.previousExperienceYears ?? "") || "--" },
+    { label: "Số năm kinh nghiệm hiện tại", value: resumeExperience(employee.profileData?.previousExperienceYears, employee.startDate?.slice(0,10) ?? "", new Intl.DateTimeFormat("sv-SE", {timeZone:"Asia/Ho_Chi_Minh"}).format(new Date())) },
     { label: "Chuyên ngành", value: profileValue(employee, "major") },
-    { label: "Học vấn cao nhất", value: profileValue(employee, "highestEducation") },
+    { label: "Trình độ học vấn cao nhất", value: fixedHrOptions.hrHighestEducation[profileValue(employee, "highestEducation")] ?? profileValue(employee, "highestEducation") },
     { label: "Tình trạng hôn nhân", value: maritalLabels[profileValue(employee, "maritalStatus")] ?? profileValue(employee, "maritalStatus") },
-    { label: "Nghĩa vụ quân sự", value: profileValue(employee, "militaryStatus") },
+    { label: "Nghĩa vụ quân sự", value: fixedHrOptions.hrMilitaryStatus[profileValue(employee, "militaryStatus")] ?? profileValue(employee, "militaryStatus") },
     { label: "Ghi chú", value: profileValue(employee, "note") }
   ] : resumeInfoFields;
   return (
@@ -1036,19 +1023,23 @@ function ResumeInfoPanel({ employee, records }: { employee?: EmployeeDirectoryRe
   );
 }
 
-function IdentityPanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
-  const fields = employee ? [
-    { label: "Số CMT/CC/CCCD", value: profileValue(employee, "identityNumber") },
-    { label: "Ngày cấp", value: formatProfileDate(profileValue(employee, "identityIssuedDate") === "--" ? null : profileValue(employee, "identityIssuedDate")) },
-    { label: "Nơi cấp", value: profileValue(employee, "identityIssuedPlace") },
-    { label: "Số hộ chiếu", value: profileValue(employee, "passportNumber") },
-    { label: "Loại hộ chiếu", value: profileValue(employee, "passportType") },
-    { label: "Ngày cấp hộ chiếu", value: formatProfileDate(profileValue(employee, "passportIssuedDate") === "--" ? null : profileValue(employee, "passportIssuedDate")) },
-    { label: "Ngày hết hạn", value: formatProfileDate(profileValue(employee, "passportExpiredDate") === "--" ? null : profileValue(employee, "passportExpiredDate")) }
-  ] : identityFields;
+function IdentityPanel({ records }: { records?: EmployeeRecords }) {
+  const ids = records?.identity.documents.filter(d => d.kind === "national_id") ?? [];
+  const passports = records?.identity.documents.filter(d => d.kind === "passport") ?? [];
+  const issued = (doc?: typeof ids[number]) => [doc?.issuedDate && formatDay(doc.issuedDate), doc?.issuedPlace].filter(Boolean).join(", ") || "--";
   return (
     <ProfilePanel title="Thông tin CMT/CC/CCCD/Hộ chiếu" id="profile-resume-identity">
-      <ResumeFieldGrid fields={fields} />
+      {Array.from({length: Math.max(1, ids.length, passports.length)}, (_, i) => {
+        const card = ids[i], passport = passports[i];
+        return <ResumeFieldGrid key={card?.id ?? passport?.id ?? "empty"} fields={records ? [
+          { label: "Số CMT/CC/CCCD", value: shown(card?.number).replace("—", "--") },
+          { label: "Ngày cấp, nơi cấp CMT/CC/CCCD", value: issued(card) },
+          { label: "Số hộ chiếu", value: shown(passport?.number).replace("—", "--") },
+          { label: "Loại hộ chiếu", value: passport?.subType || "--" },
+          { label: "Ngày cấp, nơi cấp hộ chiếu", value: issued(passport) },
+          { label: "Ngày hết hạn", value: passport?.expiryDate ? formatDay(passport.expiryDate) : "--" }
+        ] : identityFields} />;
+      })}
     </ProfilePanel>
   );
 }
@@ -1705,22 +1696,27 @@ function ProfileOverviewContent({ employee, rewards, disciplines }: {
   );
 }
 
-// Phase 4 task 3: a real profile shows its records from the API (numbers masked by permission);
-// the panels reading profileData are only used for the sample profile without an employee.
+// Real identity, bank and family records always come from the permission-aware records API.
 function ProfileResumeContent({ employee, records, recordsError }: { employee?: EmployeeDirectoryRecord; records?: EmployeeRecords | null; recordsError?: string }) {
+  const documents = employee?.documents?.filter(file =>
+    records?.permissions.canViewSensitive || !["identityFrontImage","identityBackImage","passportImage"].includes(file.fieldName)
+  );
   return (
     <section className="employee-profile-resume-grid" aria-label="Sơ yếu lý lịch">
       <div className="employee-profile-column">
         <ResumeInfoPanel employee={employee} records={records} />
         {employee ? (
           records ? (
-            <EmployeeRecordsPanels employeeId={employee.id} records={records} />
+            <>
+              <IdentityPanel records={records} />
+              <ResumeTables employee={employee} records={records} />
+            </>
           ) : (
             <p className="account-dialog-error" role="alert">{recordsError ?? "Không tải được giấy tờ, ngân hàng, người thân của hồ sơ này."}</p>
           )
         ) : (
           <>
-            <IdentityPanel employee={employee} />
+            <IdentityPanel />
             <BankPanel employee={employee} />
           </>
         )}
@@ -1728,7 +1724,8 @@ function ProfileResumeContent({ employee, records, recordsError }: { employee?: 
 
       <aside className="employee-profile-column" aria-label="Hồ sơ và ảnh giấy tờ">
         <InfoCard employee={employee} />
-        {employee ? <EmployeeDocumentsPanel key={employee.id} employeeId={employee.id} documents={employee.documents} canManage={records?.permissions.canManage} /> : null}
+        {employee && records && <ResumeImages employee={employee} records={records} />}
+        {employee && documents?.length ? <EmployeeDocumentsPanel key={employee.id} employeeId={employee.id} documents={documents} canManage={records?.permissions.canManage} /> : null}
       </aside>
     </section>
   );
@@ -1847,7 +1844,7 @@ export function ProfileBoard({
 
   return (
     <main className="employee-profile-page" aria-label="Hồ sơ cá nhân">
-      <ProfileTabs activeTab={resolvedActiveTab} canViewAudit={canViewAudit} employee={employee} isAdminView={isAdminView} selfService={selfService} />
+      <ProfileTabs records={records} activeTab={resolvedActiveTab} canViewAudit={canViewAudit} employee={employee} isAdminView={isAdminView} selfService={selfService} />
       {resolvedActiveTab === "audit" && employee && auditResult ? (
         <div className="employee-audit-panel">
           <ProfilePanel title="Lịch sử thay đổi hồ sơ" id="employee-audit-heading">

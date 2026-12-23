@@ -27,7 +27,7 @@ function documentHref(employeeId: string, documentId: string) {
   return `/api/employees/${encodeURIComponent(employeeId)}/documents/${encodeURIComponent(documentId)}`;
 }
 
-function EmployeeDocumentDialog({ employeeId, action, onClose }: {
+export function EmployeeDocumentDialog({ employeeId, action, onClose }: {
   employeeId: string;
   action: DocumentAction;
   onClose: () => void;
@@ -124,7 +124,7 @@ export function EmployeeDocumentsPanel({ employeeId, documents = [], canManage =
         </div>
       </header>
       <div className="profile-document-list">
-        {sections.map((section) => (
+        {sections.filter(section => section.files.length).map((section) => (
           <section className="profile-document-section" aria-labelledby={`profile-document-${section.value}`} key={section.value}>
             <h3 id={`profile-document-${section.value}`}>{section.label}</h3>
             {section.files.length ? (

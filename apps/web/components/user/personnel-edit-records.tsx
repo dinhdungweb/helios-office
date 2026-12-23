@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { FormMonthPicker } from "@/components/ui/form-month-picker";
+import { studyMonth, studyDate } from "@/lib/resume-display";
 import { FormDatePicker, FormSelect, type FormSelectOption } from "@/components/ui/form-controls";
 import { Button, FormInput, IconButton, ModalDialog } from "@/components/ui/primitives";
 import { Plus, X } from "@/lib/icons";
@@ -35,7 +37,7 @@ type RecordProps = {
 type Field = {
   key: string;
   label: string;
-  type?: "date" | "certificate" | "degree" | "upload";
+  type?: "month" | "date" | "certificate" | "degree" | "upload";
   options?: FormSelectOption[];
   limit?: number;
   width?: number;
@@ -138,6 +140,8 @@ function RecordControl({ records, setDrafts, row, field, group, onScan, readIden
   const writable = records && canWriteGroup(records, group);
   const change = (next: string, cleared = false) => setDrafts(current => ({
     ...current, [group]: current[group].map(entry => {
+      if (key === "isPrimary" && next === "yes" && entry.key !== row.key && entry.values.isPrimary === "yes")
+        return { ...entry, values: { ...entry.values, isPrimary: "no" } };
       if (entry.key === row.key) return { ...entry, values: { ...entry.values, [key]: next }, cleared: { ...entry.cleared, [key]: cleared } };
       return entry;
     })
@@ -193,6 +197,8 @@ function RecordControl({ records, setDrafts, row, field, group, onScan, readIden
   if (group === "certificate" && key === "institution") return <PersonnelIssuerSelect value={value} onChange={change}/>;
   if (type === "certificate") return <CertificateTypeSelect value={value} selectedName={row.values.certificateTypeName} onValueChange={change} />;
   if (type === "degree") return <EducationLevelSelect value={value} label={label} onValueChange={change} />;
+  if (type === "month") return <FormMonthPicker label={label} currentYear={new Date().getFullYear()} required={false}
+    value={studyMonth(value)} onChange={next=>change(studyDate(next,row.initial[key]))}/>;
   if (type === "date") return (
     <div className={css.date}>
       <FormDatePicker ariaLabel={label} placeholder="dd/mm/yyyy" floating value={value} onValueChange={change} />
@@ -220,7 +226,16 @@ export function PersonnelTaxCode({ drafts, records, setDrafts }: RecordProps) {
   return <RecordControl group="tax" row={drafts.tax[0]} records={records} setDrafts={setDrafts} field={fields.tax[0]} />;
 }
 
-function RecordGroupRows({ group, drafts, setDrafts, records, onScan, readIdentity }: RecordProps & { group: RecordGroup }) {
+export function RecordGroupRows({ quick, group, drafts, setDrafts, records, onScan, readIdentity }: RecordProps & { group: RecordGroup; quick?: boolean }) {
+  let columns = fields[group];
+  if (quick && group === "education") {
+    columns = columns.map(field => field.type === "date" ? { ...field, type: "month" } : field);
+  } else if (quick && group === "bank") {
+    columns = [...columns, { key: "isPrimary", label: "Tài khoản nhận lương", options: yesNo }];
+  } else if (quick && group === "certificate") {
+    const [number, issuer, type, ...other] = columns;
+    columns = [number, type, { ...issuer, label: "Đơn vị phát hành" }, ...other];
+  }
   const rows = drafts[group].filter(item => !item.removed);
   const writable = records && canWriteGroup(records, group);
   const label = recordGroups[group].toLocaleLowerCase("vi");
@@ -231,28 +246,29 @@ function RecordGroupRows({ group, drafts, setDrafts, records, onScan, readIdenti
   const remove = (row: RecordRow) => {
     setDrafts(current => ({ ...current, [group]: current[group].map(item => item.key === row.key ? { ...item, removed: true } : item) }));
   };
+  if (quick && group === "certificate" && !rows.length) return <p>Chứng chỉ sẽ được xóa khi bấm CẬP NHẬT.</p>;
   if (!writable && !rows.length) return <p className={css.empty}>Chưa có {label}.</p>;
   return (
     <div className={css.rows}>
       <div className={css.scroller}>
         {rows.map((row, index) => (
           <div className={index === 0 ? css.row : css.row + " is-repeat"} data-record={group} role="group" aria-label={recordGroups[group] + " " + (index + 1)} key={row.key}>
-            {fields[group].filter(field => field.key !== "taxCode" || group !== "tax").filter(field =>
+            {columns.filter(field => field.key !== "taxCode" || group !== "tax").filter(field =>
               field.type !== "upload" || writable || row.values[recordSlot(field.key)]
             ).filter(field => field.key !== "occupation" || row.initial.occupation).map(field => (
               <div className="personnel-create-field" style={{width: field.width ?? 160}} key={field.key}>
-                {field.key !== "certificateAttachment" && <span>{field.label}</span>}
+                {field.type !== "month" && field.key !== "certificateAttachment" && <span>{field.label}{quick && group === "certificate" && ["number","institution","certificateTypeId","fromDate"].includes(field.key) && " *"}</span>}
                 <RecordControl group={group} row={row} field={field} readIdentity={readIdentity} records={records} setDrafts={setDrafts} onScan={onScan} />
               </div>
             ))}
-            {writable && group !== "tax" && (row.id || !["national_id","passport"].includes(group)) && (
+            {writable && !(quick && group === "certificate" && !row.id) && group !== "tax" && (row.id || !["national_id","passport"].includes(group)) && (
               row.id ? <ConfirmRecordRemoval label={label + " " + (index + 1)} onRemove={() => remove(row)} /> :
                 <IconButton label={"Xóa " + label + " " + (index + 1)} onClick={() => remove(row)}><X size={16} aria-hidden="true" /></IconButton>
             )}
           </div>
         ))}
       </div>
-      {writable && group !== "tax" && (!rows.length || !["national_id","passport"].includes(group)) && (group !== "bank" || rows.length < 5) && (
+      {writable && !(quick && group === "certificate") && group !== "tax" && (!rows.length || !["national_id","passport"].includes(group)) && (group !== "bank" || rows.length < 5) && (
         <IconButton className={editor.plus} onClick={add} label={"Thêm " + label}><Plus size={16} aria-hidden="true" /></IconButton>
       )}
     </div>

@@ -1,3 +1,12 @@
+## 23/12/2026 · HR-44 · Sơ yếu lý lịch
+
+- Dùng cùng hồ sơ Chrome quản trị để xem Trial (tab cv, hồ sơ 13153) và HOFF cục bộ (tab resume). Kiểm tra điểm vào, thứ tự trường, menu, hộp thoại và các trạng thái. Không lưu thay đổi lên Trial hay production.
+- Thông tin chính có 19 trường. Tính kinh nghiệm theo tháng tròn như chấm công, dịch mã nghĩa vụ quân sự và trình độ, lấy email cá nhân dự phòng. Giữ trường HR-43 và số sổ BHXH trong Thông tin bổ sung. Giấy tờ có sáu trường ở hai cột. Ảnh CCCD và hộ chiếu lấy từ hồ sơ giấy tờ sau kiểm tra quyền, có đường dẫn dự phòng cho tài liệu cũ. Ngân hàng có bốn cột, gia đình chín cột. Tách giấy phép, thị thực, chứng chỉ, học tập, kinh nghiệm và công tác đảng. Ẩn bảng trống.
+- Đã lưu trên PostgreSQL QA tách biệt qua web Next và bộ chuyển tiếp HTTP cục bộ gọi service HOFF. Thêm người thân và học vấn, mở lại từ tiêu đề, đổi thời gian học theo tháng/năm, tạo và sửa phiên bản chứng chỉ có danh mục thật. Đổi riêng chứng chỉ vẫn giữ nguyên giấy tờ, gia đình và học tập. Thử mở và hủy ngân hàng, kinh nghiệm, giấy phép, thị thực, thêm tài liệu. Thử thu gọn và kiểm tra 3 ảnh tải qua /api/files và chính sách EmployeeRecordFilePolicies. Kho lưu trữ trong bài thử trả về biểu tượng mẫu cục bộ.
+- Cập nhật công việc thêm dòng thủ công theo HR-18, API nhận details tùy chọn, ghi trong after.manualWork và ghi nhật ký cùng giao dịch. Đã mở lại tám trường, xác minh dòng cũ chỉ đọc và mốc xuất hiện bên Công việc & Hợp đồng. Không thay đổi trạng thái hiện hành, cơ cấu hay lương. Các mốc cũ thiếu cấu trúc chỉ hiện tóm tắt. Lưu nhiều dòng bằng các yêu cầu liên tiếp, có cảnh báo nếu mới lưu được một phần.
+- Phạm vi còn khác Trial gồm chỉnh sửa hồi tố mốc cũ, lấy tệp từ đám mây và trường tùy biến chứng chỉ, các lệnh thuộc phân hệ khác trong menu. Giữ Ký số vô hiệu như trên hồ sơ Trial do chưa có nhà cung cấp. Chưa kiểm tra việc ký thực, kho tệp production hoặc toàn bộ vai trò trên Chrome. Chưa kiểm chứng việc lưu trên Trial.
+- Typecheck web và API, ESLint các tệp TypeScript thay đổi, 84 kiểm thử API liên quan và 213 kiểm thử UI policy đạt. Không thay đổi schema. Phát hành API trước hoặc cùng web.
+
 ## 23/12/2026 · CT-07 · Phụ lục hợp đồng
 
 - Chrome HELIOSOFFICIAL, Trial và Helios. Đối chiếu điểm vào ở hợp đồng cha, hộp thêm 610 px, sửa 582 px, thời hạn, giờ làm, chức danh, cấp bậc, người ký, nhóm lương, mô tả, liên kết, bảng chín cột, menu chuột phải, trang nhân bản và chi tiết.

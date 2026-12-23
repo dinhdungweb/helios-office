@@ -691,6 +691,15 @@ modules:
         note: "23/12 Hoàn thành phần nhập bổ sung và tra cứu bảy nhóm. Các mốc lịch sử không tự thay đổi lương, trạng thái hoặc phân quyền. Phạm vi QA và khác biệt Trial trong docs/test-reports/2026-12-23-hr43-profile-history.md."
         depends: [HR-41, HR-42]
 
+      - id: HR-44
+        title: Đối chiếu Sơ yếu lý lịch và thao tác cập nhật hồ sơ với Trial
+        ui: ["/user?customMenu=employee-profile"]
+        api: ["GET /employees/:id/records", "GET /employees/:id/work-history", "POST /employees/:id/work-history"]
+        phase: 9
+        status: partial
+        note: "23/12 Đã đối chiếu màn hình, biểu mẫu và lưu thử dữ liệu QA. Còn khác ở phần mở rộng chứng chỉ, các lệnh liên phân hệ và việc sửa mốc công việc cũ. Xem docs/progress-changelog.md."
+        depends: [HR-43]
+
 
   # ---------------------------------------------------------------------------
   - code: CT

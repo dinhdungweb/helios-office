@@ -1,0 +1,172 @@
+.anchor {
+  position: relative;
+}
+.menu {
+  position: fixed;
+  top: calc(100% + var(--space-3));
+  z-index: 2;
+  display: grid;
+  width: 260px;
+  max-height: calc(100dvh - 150px);
+  overflow: auto;
+  padding: var(--space-4);
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-popover);
+}
+.anchor .menu :is(button, a) {
+  display: flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 0 var(--space-6);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-md);
+  text-decoration: none;
+  cursor: pointer;
+}
+.anchor .menu :is(button, a):is(:hover, :focus-visible) {
+  background: var(--color-surface-strong);
+}
+.dialog {
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+}
+.body {
+  display: grid;
+  gap: var(--space-8);
+  padding: var(--space-8);
+  min-width: 0;
+}
+.body p {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+.body :global(.personnel-create-field) {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-4);
+}
+.body :global(.personnel-create-field) > span:first-child {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+.body [data-record="certificate"] {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.body [data-record="certificate"] > :global(.personnel-create-field):nth-child(n) {
+  width: auto !important;
+}
+.body [data-record="certificate"] > :nth-child(-n + 3),
+.body [data-record="certificate"] > :nth-child(8) {
+  grid-column: 1/-1;
+}
+.dialog .footer {
+  justify-content: flex-start;
+}
+.scroller {
+  display: grid;
+  gap: var(--space-6);
+  min-width: 0;
+  overflow: auto;
+  padding-bottom: var(--space-5);
+}
+.work {
+  display: flex;
+  width: max-content;
+  gap: var(--space-5);
+  align-items: end;
+}
+.work > div {
+  width: 190px;
+}
+.images {
+  display: grid;
+  gap: var(--space-8);
+  padding: var(--space-8);
+  color: var(--color-text-secondary);
+}
+.images > div {
+  display: grid;
+  gap: var(--space-4);
+}
+.images img,
+.placeholder {
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-strong);
+}
+.placeholder {
+  display: grid;
+  place-items: center;
+  min-height: 120px;
+}
+.more {
+  background: var(--color-surface-muted);
+  border-radius: var(--radius-md);
+}
+.more summary {
+  padding: var(--space-8);
+  cursor: pointer;
+}
+
+.dialog .footer,
+.dialog > [role="alert"] {
+  padding: 0 var(--space-8) var(--space-8);
+  margin: 0;
+}
+.fields > div:last-child,
+.fields > div:nth-last-child(2):nth-child(odd) {
+  min-height: 50px;
+}
+.fields dd {
+  overflow-wrap: anywhere;
+}
+.body :global(.form-month-picker) {
+  gap: var(--space-4);
+  min-width: 0;
+}
+.body :global(.form-month-picker-input input) {
+  width: 100%;
+  min-height: 48px;
+}
+.body :global(.form-month-picker label) {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+.inactive:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.familyLabel {
+  max-width: 112px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 1400px) {
+  .familyLabel {
+    display: none;
+  }
+}
+.work > div:is(:nth-child(1), :nth-child(2), :nth-child(5), :nth-child(6)) {
+  width: 136px;
+}
+.work > div:nth-child(3) {
+  width: 250px;
+}
+.work > div:nth-child(4) {
+  width: 180px;
+}
+.work > div:is(:nth-child(7), :nth-child(8)) {
+  width: 148px;
+}
+.work > div > * {
+  min-width: 0;
+  width: 100%;
+}

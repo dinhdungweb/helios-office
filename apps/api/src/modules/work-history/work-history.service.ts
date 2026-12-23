@@ -1,6 +1,7 @@
 import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsOptional, IsString, Matches, MaxLength, MinLength } from "class-validator";
+import { Type } from "class-transformer";
+import { IsDateString, IsObject, ValidateNested, IsOptional, IsString, Matches, MaxLength, MinLength } from "class-validator";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
@@ -8,8 +9,20 @@ import { EMPLOYEE_DIRECTORY_KEYS, EMPLOYEE_MANAGE_KEYS } from "../employees/empl
 import { writeWorkHistory } from "./work-history";
 
 // HR-18: a manual line ("Cập nhật hồ sơ thủ công" in 1Office) for what happened outside the system.
+export class ManualWorkDetails {
+  @ApiProperty() @IsString() @Matches(/\S/) @MaxLength(100) status!: string;
+  @ApiProperty() @IsString() @Matches(/\S/) @MaxLength(250) department!: string;
+  @ApiProperty() @IsString() @Matches(/\S/) @MaxLength(250) position!: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(250) title?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(250) level?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(250) mode?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(250) reason?: string;
+}
+
 export class CreateWorkHistoryDto {
-  @ApiProperty({ example: "2025-06-19" }) @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: "Ngày không hợp lệ." }) effectiveDate!: string;
+  @ApiPropertyOptional({ type: ManualWorkDetails }) @IsOptional() @IsObject() @ValidateNested()
+  @Type(() => ManualWorkDetails) details?: ManualWorkDetails;
+  @ApiProperty({ example: "2025-06-19" }) @IsDateString({ strict: true }) @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: "Ngày không hợp lệ." }) effectiveDate!: string;
   @ApiProperty({ example: "Điều động sang dự án X" }) @IsString() @MinLength(2) @MaxLength(200) title!: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(2000) note?: string;
 }
@@ -49,7 +62,13 @@ export class WorkHistoryService {
     const employee = await this.employee(employeeId);
     if (!(await this.inScope(user, EMPLOYEE_MANAGE_KEYS, employee))) throw new ForbiddenException("Cần quyền quản lý hồ sơ trong phạm vi.");
     const row = await this.prisma.$transaction(async (tx) => {
-      const created = await writeWorkHistory(tx, { employeeId, kind: "manual", effectiveDate: dto.effectiveDate, title: dto.title.trim(), note: dto.note?.trim() || null, sourceType: "manual", createdById: user.account?.employeeId ?? null });
+      // Keep manually recorded facts separate from actual profile changes.
+      const created = await writeWorkHistory(tx, {
+        employeeId, kind: "manual", effectiveDate: dto.effectiveDate,
+        after: dto.details ? { manualWork: dto.details } : undefined,
+        title: dto.title.trim(), note: dto.note?.trim() || null,
+        sourceType: "manual", createdById: user.account?.employeeId ?? null
+      });
       await tx.auditLog.create({ data: { actorId: user.account?.employeeId ?? null, action: "work_history.create", entityType: "Employee", entityId: employeeId, afterValue: { id: created.id, effectiveDate: dto.effectiveDate, title: created.title } } });
       return created;
     });
