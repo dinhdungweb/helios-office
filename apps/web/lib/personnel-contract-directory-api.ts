@@ -156,3 +156,9 @@ export type ContractOptions = {
 export async function getContractDirectoryOptions():Promise<ContractOptions> {
   return requestJson<ContractOptions>("/contracts/directory/options").catch(()=>({salary:false,components:[],pending:[]}));
 }
+
+export async function getAppendixActivity(id: string) {
+  return requestJson<Pick<ContractDetail, "comments" | "history" | "files">>(
+    `/contract-appendices/${encodeURIComponent(id)}/activity`
+  );
+}

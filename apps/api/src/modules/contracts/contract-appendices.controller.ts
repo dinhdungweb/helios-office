@@ -1,9 +1,23 @@
-import { Body, Controller, Delete, Param, Patch, UseGuards } from "@nestjs/common";
+import { FilesService } from "../../common/files/files.service";
+import { FileInterceptor } from "@nestjs/platform-express";
+import {
+  BadRequestException,
+  Get,
+  Post,
+  UploadedFile,
+  UseInterceptors,
+  Body,
+  Controller,
+  Delete,
+  Param,
+  Patch,
+  UseGuards
+} from "@nestjs/common";
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
-import { UpdateContractAppendixDto } from "./contracts.dto";
+import { ContractCommentDto, UpdateContractAppendixDto } from "./contracts.dto";
 import { ContractsService } from "./contracts.service";
 
 // CT-07: one appendix. Its salary is history and cannot be changed here.
@@ -12,7 +26,32 @@ import { ContractsService } from "./contracts.service";
 @ApiBearerAuth()
 @Controller("contract-appendices")
 export class ContractAppendicesController {
-  constructor(private readonly contracts: ContractsService) {}
+  constructor(
+    private readonly contracts: ContractsService,
+    private readonly files: FilesService
+  ) {}
+
+  @Get(":id/activity")
+  activity(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
+    return this.contracts.appendixActivity(user, id);
+  }
+
+  @Post(":id/comments")
+  comment(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() input: ContractCommentDto) {
+    return this.contracts.addAppendixComment(user, id, input.body);
+  }
+
+  @Post(":id/files")
+  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: 10 * 1024 * 1024, files: 1 } }))
+  uploadScan(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("id") id: string,
+    @UploadedFile() file?: Express.Multer.File
+  ) {
+    if (!file) throw new BadRequestException("Chọn tệp cần tải lên.");
+    // The contract scan policy resolves the prefixed owner to the parent's scope.
+    return this.files.uploadDirect(user, "contract_scan", "appendix:" + id, file);
+  }
 
   @Patch(":id")
   @ApiOkResponse({ description: "Edit an appendix (not its salary)." })

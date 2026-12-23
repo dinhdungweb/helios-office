@@ -1,3 +1,4 @@
+import { appendixPeriodIds } from "../contracts/appendix-rules";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { JobCatalogStatus, Prisma } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
@@ -168,7 +169,7 @@ export class SalaryProfilesService {
   // salary history. Null means no access, an empty array means no periods.
   async contractPartyPeriods(user: AuthenticatedUser, contract: {
     id: string; employeeId: string; createdById: string | null;
-    appendices: { id: string; salaryProfileId: string | null }[];
+    appendices: { id: string; salaryProfileId: string | null; changes?: Prisma.JsonValue }[];
   }) {
     const actor = user.account?.employeeId;
     if (!actor || (actor !== contract.createdById && actor !== contract.employeeId)) return null;
@@ -178,8 +179,7 @@ export class SalaryProfilesService {
         employeeId: contract.employeeId,
         OR: [
           { sourceType: "contract", sourceId: contract.id },
-          ...contract.appendices.flatMap(item => item.salaryProfileId
-            ? [{ sourceType: "appendix", sourceId: item.id, id: item.salaryProfileId }] : [])
+          ...contract.appendices.flatMap(item => appendixPeriodIds(item).map(id => ({ sourceType: "appendix", sourceId: item.id, id })))
         ]
       },
       include: profileInclude, orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }]

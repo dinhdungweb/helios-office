@@ -2738,7 +2738,20 @@ model ContractType {
 
 // CT-07: an appendix changes the terms of a contract from a date (work terms in `changes`, salary
 // through a salary profile row with sourceType appendix).
+model ContractAppendixComment {
+  id         String @id @default(uuid())
+  appendixId String
+  appendix   ContractAppendix @relation(fields: [appendixId], references: [id], onDelete: Restrict)
+  authorId   String
+  authorName String
+  body       String
+  createdAt  DateTime @default(now())
+
+  @@index([appendixId, createdAt])
+}
+
 model ContractAppendix {
+  comments        ContractAppendixComment[]
   id              String    @id @default(uuid())
   contractId      String
   contract        Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)

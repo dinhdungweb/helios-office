@@ -44,7 +44,7 @@ function addDays(day: string, days: number) {
   return date.toISOString().slice(0, 10);
 }
 
-function Section({ children, title }: { children: ReactNode; title: string }) {
+export function Section({ children, title }: { children: ReactNode; title: string }) {
   const [collapsed, setCollapsed] = useState(false);
   const bodyId = useId();
   return (
@@ -68,7 +68,7 @@ function Section({ children, title }: { children: ReactNode; title: string }) {
   );
 }
 
-function Field({
+export function Field({
   as: Element = "label",
   children,
   className,
@@ -92,7 +92,7 @@ function Field({
   );
 }
 
-function Select({
+export function Select({
   label,
   value,
   options,
@@ -136,7 +136,7 @@ function Select({
   );
 }
 
-function DateInput({
+export function DateInput({
   label,
   value,
   onChange,

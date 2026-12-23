@@ -1,0 +1,289 @@
+.dialog.dialog[open] {
+  width: min(610px, calc(100vw - 16px));
+  max-width: none;
+  max-height: calc(100dvh - 16px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  color: var(--color-text-primary);
+  background: var(--color-surface-muted);
+}
+.dialog::backdrop,
+.confirm::backdrop {
+  background: rgb(0 0 0 / 20%);
+}
+.dialog.dialog > header,
+.confirm.confirm > header {
+  min-height: 49px;
+  height: 49px;
+  padding: 0 16px;
+  flex: none;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+.dialog.dialog > header h2,
+.confirm.confirm > header h2 {
+  font-size: var(--font-size-md);
+  font-weight: 600;
+}
+.dialog.dialog > header button {
+  color: var(--color-primary);
+}
+.form {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+}
+.body.body.body {
+  overflow: auto;
+  min-height: 0;
+  padding: 20px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overscroll-behavior: contain;
+}
+.body.body.body > section,
+.body.body.body > label {
+  flex: none;
+  width: min(100%, 550px);
+  max-width: 550px;
+  margin: 0;
+}
+.body.body.body > section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.body.body.body :global(.personnel-create-section-body) {
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+}
+.grid,
+.person,
+.contract,
+.dates,
+.two {
+  display: grid;
+  gap: 20px 8px;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.person {
+  grid-template-columns: 132px minmax(0, 1fr);
+}
+.contract {
+  grid-template-columns: 132px minmax(0, 1fr) 178px;
+}
+.dates {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.body.body.body input:disabled {
+  background: var(--color-surface-strong);
+  color: var(--color-text-secondary);
+  opacity: 1;
+  overflow: hidden;
+}
+.body.body.body :global(.personnel-create-field) :is(input, textarea, button:global(.form-control)) {
+  border-radius: var(--radius-xs);
+  font-size: var(--font-size-md);
+}
+.body.body.body :global(.salary-editor) {
+  margin: 0;
+}
+.body.body.body :global(.salary-editor-group) {
+  width: 100%;
+  box-sizing: border-box;
+}
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  align-items: center;
+  min-height: 53px;
+  border-top: 1px solid var(--color-border-subtle);
+  padding: 8px;
+  flex: none;
+}
+.footer.footer button {
+  min-height: 36px;
+  height: 36px;
+  padding: 0 16px;
+  font-size: var(--font-size-sm);
+  border-radius: var(--radius-xs);
+}
+.error {
+  color: var(--color-danger);
+  padding: 8px 16px;
+  margin: 0;
+  overflow: auto;
+  max-height: 20dvh;
+}
+.confirm.confirm {
+  padding: 0;
+  width: min(420px, calc(100vw - 16px));
+}
+.confirm p {
+  margin: 16px;
+  overflow-wrap: anywhere;
+}
+.list {
+  min-width: 0;
+  position: relative;
+}
+.scroll {
+  overflow: auto;
+}
+.scroll table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  white-space: nowrap;
+}
+.scroll :is(td, th) {
+  border-top: 1px solid var(--color-border-subtle);
+  padding: 0 14px;
+  height: 54px;
+  font-size: var(--font-size-md);
+}
+.scroll th {
+  height: 45px;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+.scroll :is(td, th):first-child {
+  width: 50px;
+  text-align: center;
+}
+.scroll input {
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
+  accent-color: var(--color-primary);
+}
+.scroll tbody tr:hover,
+.menu :is(button, a, label):hover {
+  background: var(--color-surface-strong);
+}
+.list a:hover,
+.list button:not(:disabled):hover {
+  color: var(--color-primary);
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  background: var(--color-surface-raised);
+  border-radius: 50%;
+  margin: auto;
+}
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 49px;
+  padding: 4px 16px;
+  flex-wrap: wrap;
+}
+.tools summary {
+  font-size: 18px;
+  color: var(--color-text-secondary);
+}
+.tools details {
+  position: relative;
+}
+.menu {
+  position: absolute;
+  z-index: 60;
+  width: 212px;
+  max-height: min(420px, 70dvh);
+  overflow: auto;
+  padding: 10px;
+  background: var(--color-surface-muted);
+  border-radius: var(--radius-md);
+  box-shadow: 0 3px 18px rgb(0 0 0 / 16%);
+}
+.menu :is(a, button, label) {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 9px 10px;
+  align-items: center;
+  cursor: pointer;
+}
+.list button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.more {
+  margin-left: 6px;
+  vertical-align: middle;
+}
+@media (max-width: 585px) {
+  .person,
+  .contract,
+  .dates,
+  .two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .body.body.body :global(.salary-editor-head),
+  .body.body.body :global(.salary-editor-line) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .body.body.body :global(.salary-editor-line--labels) {
+    display: none;
+  }
+  .body.body.body :global(.salary-editor-pick) {
+    max-width: 100%;
+    min-width: 0;
+  }
+}
+.dialog.dialog.edit[open] {
+  width: min(582px, calc(100vw - 16px));
+}
+.body.body.body > label:global(.personnel-create-note) {
+  margin-top: 12px;
+}
+.copy {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 16px 0;
+}
+.copy .form {
+  width: 100%;
+  background: var(--color-surface-muted);
+  border-radius: var(--radius-xs);
+}
+.copy .footer {
+  margin-top: auto;
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  padding: 8px 16px;
+}
+.scroll table {
+  table-layout: fixed;
+  min-width: 1296px;
+}
+.scroll :is(td, th) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 8px;
+}
+.scroll :is(th, td) button {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}

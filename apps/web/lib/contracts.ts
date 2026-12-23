@@ -45,6 +45,9 @@ export type ContractSummary = {
 };
 
 export type ContractAppendix = {
+  creatorName?: string | null;
+  jobLevel?: Named;
+  signer?: {id:string;fullName:string|null}|null;
   id: string;
   code: string;
   effectiveFrom: string;
@@ -66,7 +69,8 @@ export type ContractDetail = ContractSummary & {
   permissions: { canManage: boolean; canViewSalary: boolean; canViewContractSalary?: boolean; canManageSalary: boolean };
   salary: { basicSalary: number | null; insuranceSalary: number | null; allowances: { componentId: string; name: string; amount: number }[] } | null;
   salaryProfiles: SalaryProfile[];
-  maskedSalaryPeriods?: { effectiveFrom: string; names: string[] }[];
+  maskedSalaryPeriods?: { appendixId?: string; effectiveFrom: string; names: string[] }[];
+  nextAppendixCode?: string;
   appendices: ContractAppendix[];
   files: { id: string; fileName: string; mimeType: string; size: number; createdAt: string }[];
   renewedFrom: { id: string; code: string | null } | null;

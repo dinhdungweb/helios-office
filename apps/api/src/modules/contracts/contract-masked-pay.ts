@@ -1,3 +1,4 @@
+import { appendixPeriodIds } from "./appendix-rules";
 import type { Prisma } from "@prisma/client";
 import type { PrismaService } from "../../common/prisma/prisma.service";
 import type { CellValue } from "../../common/import-export/import-export.types";
@@ -11,9 +12,9 @@ type Source = {
   basicSalary: string | null;
   insuranceSalary: string | null;
   allowances: unknown;
-  appendices: { id: string; salaryProfileId: string | null }[];
+  appendices: { id: string; salaryProfileId: string | null; changes?: Prisma.JsonValue }[];
 };
-type Period = { effectiveFrom: Date; names: string[] };
+type Period = { effectiveFrom: Date; names: string[]; appendixId?: string };
 
 // Call only with contracts already in the reader's scope. No amounts, grade values or
 // free-text salary notes belong in the response, even in hidden fields.
@@ -21,11 +22,11 @@ export async function maskedPeriods(db: PrismaService, contracts: Source[]) {
   const result = new Map<string, Period[]>();
   if (!contracts.length) return result;
   const owners = new Map(contracts.map(c => [c.id, c]));
-  const appendices = new Map(contracts.flatMap(c => c.appendices.map(a => [a.id, { c, profile: a.salaryProfileId }] as const)));
+  const appendices = new Map(contracts.flatMap(c => c.appendices.map(a => [a.id, { c, profiles: appendixPeriodIds(a) }] as const)));
   const profiles = await db.salaryProfile.findMany({
     where: { OR: [
       { sourceType: "contract", sourceId: { in: [...owners.keys()] } },
-      { sourceType: "appendix", id: { in: [...appendices.values()].flatMap(a => a.profile ? [a.profile] : []) } }
+      { sourceType: "appendix", id: { in: [...appendices.values()].flatMap(a => a.profiles) } }
     ] },
     select: {
       id: true, employeeId: true, sourceType: true, sourceId: true, effectiveFrom: true, effectiveTo: true,
@@ -38,10 +39,10 @@ export async function maskedPeriods(db: PrismaService, contracts: Source[]) {
     if (!p.sourceId || (p.effectiveTo && p.effectiveTo < p.effectiveFrom)) continue;
     const link = appendices.get(p.sourceId);
     const owner = p.sourceType === "contract" ? owners.get(p.sourceId)
-      : p.sourceType === "appendix" && link && link.profile === p.id ? link.c : undefined;
+      : p.sourceType === "appendix" && link && link.profiles.includes(p.id) ? link.c : undefined;
     if (!owner || owner.employeeId !== p.employeeId) continue;
     const list = result.get(owner.id) ?? [];
-    list.push({ effectiveFrom: p.effectiveFrom, names: p.lines.map(l => l.component.name) });
+    list.push({ ...(p.sourceType === 'appendix' ? {appendixId: p.sourceId} : {}), effectiveFrom: p.effectiveFrom, names: p.lines.map(l => l.component.name) });
     result.set(owner.id, list);
   }
   for (const c of contracts) {
@@ -68,7 +69,7 @@ export async function maskedExport(db: PrismaService, ids: string[], fields: str
     const periods = details ? await maskedPeriods(db, await db.contract.findMany({
       where: { id: { in: batch }, employee },
       select: { id: true, employeeId: true, startDate: true, basicSalary: true, insuranceSalary: true, allowances: true,
-        appendices: { select: { id: true, salaryProfileId: true } } }
+        appendices: { select: { id: true, salaryProfileId: true, changes: true } } }
     })) : null;
     for (const id of batch) {
       const history = periods?.get(id)?.sort((a, b) => b.effectiveFrom.getTime() - a.effectiveFrom.getTime());

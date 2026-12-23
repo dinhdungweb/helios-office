@@ -734,9 +734,10 @@ modules:
         note: "Phase 4 task 5: Thanh lý (ngày + lý do: thôi việc / ký hợp đồng mới / quyết định chấm dứt HĐLĐ + ghi chú); hợp đồng áp dụng tới hết ngày thanh lý. Luồng nghỉ việc chung nối ở task 8"
       - id: CT-07
         title: Phụ lục hợp đồng
-        api: ["GET /contracts/:id/appendices", "POST /contracts/:id/appendices", "PATCH /contract-appendices/:id", "DELETE /contract-appendices/:id"]
+        api: ["GET /contracts/:id/appendices", "POST /contracts/:id/appendices", "PATCH /contract-appendices/:id", "DELETE /contract-appendices/:id", "GET /contract-appendices/:id/activity", "POST /contract-appendices/:id/comments", "POST /contract-appendices/:id/files"]
+        ui: ["/apps/personnel-contract-contract/view", "/apps/personnel-contract-appendix/view", "/apps/personnel-contract-appendix/add"]
         status: done
-        note: "Phase 4 task 5: phụ lục (mã <HĐ>_PL01…), đổi điều khoản làm việc và / hoặc lương từ ngày hiệu lực (dòng hồ sơ lương nguồn appendix, cần permission.salary.manage); phụ lục đã đổi lương không xoá / không đổi ngày được. Áp điều khoản vào hồ sơ + quá trình công tác: task 7 (HR-18)"
+        note: "CT-07: danh sách, tạo, sửa, nhân bản, chi tiết, lịch sử, thảo luận và tệp riêng. Nhiều kỳ lương, che số tiền theo phạm vi. Phụ lục (mã <HĐ>_PL01…), đổi điều khoản làm việc và / hoặc lương từ ngày hiệu lực (dòng hồ sơ lương nguồn appendix, cần permission.salary.manage); phụ lục đã đổi lương không xoá / không đổi ngày được. Áp điều khoản vào hồ sơ + quá trình công tác: task 7 (HR-18)"
       - id: CT-08
         title: Danh mục loại hợp đồng
         api: ["GET /contract-types", "POST /contract-types", "PATCH /contract-types/:id", "DELETE /contract-types/:id"]

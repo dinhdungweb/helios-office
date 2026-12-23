@@ -14,7 +14,9 @@ import { Minus, UserCircle } from "@/lib/icons";
 import type { PersonnelContractDetailData } from "@/lib/personnel-contract-directory-api";
 import { SALARY_SOURCE_LABEL, formatMoney } from "@/lib/salary-profiles";
 import css from "./contracts.module.css";
-import { ContractDiscussion, ContractAppendicesTable, ContractDetailActions, ContractFilesPanel } from "./contract-detail-client";
+import { appendixHref, appendixDetail } from "@/lib/appendix-detail";
+import { AppendixActions, ContractAppendicesTable } from "./appendix-list";
+import { ContractDiscussion, ContractDetailActions, ContractFilesPanel } from "./contract-detail-client";
 
 // CT-02 (Phase 4 task 5), laid out like 1Office's contract page: general information, salary and
 // allowances, appendices on the left; attachments and related profile on the right.
@@ -68,7 +70,7 @@ function FieldGrid({ fields }: { fields: DetailField[] }) {
 
 const dash = (value: string | null | undefined) => value || "--";
 
-function GeneralInfo({ contract }: { contract: ContractDetail }) {
+function GeneralInfo({ contract,parent }: { contract: ContractDetail; parent?:ContractDetail }) {
   const fields: DetailField[] = [
     { label: "Mã HĐ", value: dash(contract.code) },
     {
@@ -115,6 +117,8 @@ function GeneralInfo({ contract }: { contract: ContractDetail }) {
       label: "Được thay bằng",
       value: <a href={`/apps/personnel-contract-contract/view?ID=${contract.renewedBy.id}`}>{contract.renewedBy.code}</a>
     });
+  if(parent) fields.splice(2,0,{label:"Hợp đồng cha",value:<a href={"/apps/personnel-contract-contract/view?ID="+parent.id}>{parent.code}</a>});
+  else if(contract.appendices.length) fields.push({label:"Phụ lục hợp đồng",value:contract.appendices.map(a=><a key={a.id} style={{display:"block"}} href={appendixHref(contract.id,a.id)}>{a.code}</a>)});
   fields.push({ label: "Mô tả", value: dash(contract.note) });
 
   return (
@@ -279,6 +283,7 @@ function RelatedPanel({ contract }: { contract: ContractDetail }) {
 }
 
 export function PersonnelContractDetailBoard({
+  appendixId,
   accountKey,
   embedded = false,
   initialAction,
@@ -291,12 +296,15 @@ export function PersonnelContractDetailBoard({
   embedded?: boolean;
   initialAction?: string;
   data: PersonnelContractDetailData;
-  options: ContractFormOptions;
+  appendixId?: string;
+  options: ContractFormOptions & {levels?:ContractFormOptions["positions"]};
   templates: ContractTemplate[];
   templateError?: string;
 }) {
   const Container = embedded ? "section" : "main";
-  const contract = data.contract;
+  const parent = data.contract;
+  const child = parent?.appendices.find(a=>a.id===appendixId);
+  const contract = child && parent ? appendixDetail(parent, child) : parent;
   const custom = [
     { label: "Giấy uỷ quyền số", value: contract?.authorizationNumber },
     { label: "Mã tiền tệ", value: contract?.currencyCode },
@@ -320,7 +328,7 @@ export function PersonnelContractDetailBoard({
           <a
             className="is-active"
             href={
-              contract
+              child && parent ? appendixHref(parent.id,child.id) : contract
                 ? `/apps/personnel-contract-contract/view?ID=${encodeURIComponent(contract.id)}`
                 : "/apps/personnel-contract-contract"
             }
@@ -328,7 +336,7 @@ export function PersonnelContractDetailBoard({
             Chi tiết
           </a>
         </nav>
-        {contract ? (
+        {child && parent ? <AppendixActions contract={parent} item={child} options={options} /> : contract ? (
           <ContractDetailActions
             accountKey={accountKey}
             initialAction={initialAction}
@@ -345,7 +353,7 @@ export function PersonnelContractDetailBoard({
           contractId={contract.id}
           account={accountKey}
           panels={{
-            general: <GeneralInfo contract={contract} />,
+            general: <GeneralInfo contract={contract} parent={child && parent ? parent : undefined} />,
             liquidation:
               contract.status === "terminated" ? (
                 <DetailPanel title="Thanh lý hợp đồng" id="contract-liquidation">
@@ -361,7 +369,9 @@ export function PersonnelContractDetailBoard({
                   />
                 </DetailPanel>
               ) : null,
-            salary: <SalaryPanel contract={contract} />,
+            salary: <SalaryPanel contract={child ? contract : {...contract,
+              salaryProfiles:contract.salaryProfiles.filter(p=>p.sourceType!=="appendix"),
+              maskedSalaryPeriods:contract.maskedSalaryPeriods?.filter(p=>!p.appendixId)}} />,
             custom:
               custom.length > 0 ? (
                 <DetailPanel title="Trường tùy biến" id="contract-custom">
@@ -370,12 +380,12 @@ export function PersonnelContractDetailBoard({
               ) : null,
             appendices:
               contract.appendices.length > 0 ? (
-                <DetailPanel title={`Phụ lục (${contract.appendices.length})`} id="contract-appendices">
-                  <ContractAppendicesTable appendices={contract.appendices} canManage={contract.permissions.canManage} />
+                <DetailPanel title="Danh sách phụ lục" id="contract-appendices">
+                  <ContractAppendicesTable contract={contract} options={options} />
                 </DetailPanel>
               ) : null,
-            discussion: <ContractDiscussion id={contract.id} comments={contract.comments} history={contract.history} />,
-            files: <ContractFilesPanel contract={contract} />,
+            discussion: <ContractDiscussion key={contract.id} appendix={!!child} id={contract.id} comments={contract.comments} history={contract.history} />,
+            files: <ContractFilesPanel key={contract.id} appendix={!!child} contract={contract} />,
             related: <RelatedPanel contract={contract} />
           }}
         />

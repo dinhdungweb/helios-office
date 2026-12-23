@@ -119,7 +119,7 @@ export async function terminateContractAction(contractId: string, input: { termi
 
 export async function addAppendixAction(
   contractId: string,
-  input: { code?: string; effectiveFrom: string; effectiveTo?: string; signedDate?: string; note?: string; changes?: ContractTermsInput; salary?: SalaryGroupInput }
+  input: { code?: string; effectiveFrom: string; effectiveTo?: string; signedDate?: string; note?: string; changes?: ContractTermsInput & {jobLevelId?:string; signerId?:string}; salary?: SalaryGroupInput; salaryProfiles?: SalaryGroupInput[] }
 ): Promise<Result> {
   if (!ID.test(contractId)) return { ok: false, error: "Yêu cầu không hợp lệ." };
   const changes = input.changes ? clean(input.changes) : undefined;
@@ -127,6 +127,19 @@ export async function addAppendixAction(
   if (!result.ok) return result;
   refresh(contractId);
   return { ok: true };
+}
+
+export async function editAppendixAction(contractId: string, appendixId: string,
+  input: Omit<Parameters<typeof addAppendixAction>[1], "salary" | "salaryProfiles">): Promise<Result> {
+  if (!ID.test(contractId) || !ID.test(appendixId)) return {ok:false,error:"Yêu cầu không hợp lệ."};
+  const result = await send(`/contract-appendices/${appendixId}`, "PATCH", {
+    ...input, effectiveTo: input.effectiveTo || null, signedDate: input.signedDate || null,
+    changes: clean(input.changes ?? {})
+  });
+  if (!result.ok) return result;
+  refresh(contractId);
+  revalidatePath("/apps/personnel-contract-appendix/view");
+  return {ok:true};
 }
 
 export async function deleteAppendixAction(appendixId: string): Promise<Result> {
@@ -137,15 +150,16 @@ export async function deleteAppendixAction(appendixId: string): Promise<Result> 
   return { ok: true };
 }
 
-export async function uploadContractScanAction(contractId: string, formData: FormData): Promise<Result> {
+export async function uploadContractScanAction(contractId: string, formData: FormData, appendix = false): Promise<Result> {
   if (!ID.test(contractId)) return { ok: false, error: "Yêu cầu không hợp lệ." };
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Chọn tệp cần tải lên." };
   if (file.size > 10 * 1024 * 1024) return { ok: false, error: "Tệp quá lớn (tối đa 10 MB)." };
   const body = new FormData();
   body.append("file", file, file.name);
-  const result = await send(`/contracts/${contractId}/files`, "POST", body);
+  const result = await send(`/${appendix ? "contract-appendices" : "contracts"}/${contractId}/files`, "POST", body);
   if (!result.ok) return result;
+  if (appendix) revalidatePath("/apps/personnel-contract-appendix/view");
   refresh(contractId);
   return { ok: true };
 }
@@ -178,10 +192,10 @@ export async function deleteContractTypesAction(ids: string[]): Promise<Result> 
   return { ok: true };
 }
 
-export async function commentOnContract(id: string, body: string) {
+export async function commentOnContract(id: string, body: string, appendix = false) {
   if (!ID.test(id) || !body.trim()) return { ok: false as const, error: "Nhập nội dung thảo luận." };
-  const result = await send<{id: string}>(`/contracts/${id}/comments`, "POST", {body});
-  if (result.ok) revalidatePath("/apps/personnel-contract-contract/view");
+  const result = await send<{id: string}>(`/${appendix ? "contract-appendices" : "contracts"}/${id}/comments`, "POST", {body});
+  if (result.ok) revalidatePath(appendix ? "/apps/personnel-contract-appendix/view" : "/apps/personnel-contract-contract/view");
   return result;
 }
 

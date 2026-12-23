@@ -100,19 +100,33 @@ export class TerminateContractDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(2000) note?: string;
 }
 
+class AppendixTermsDto extends ContractTermsDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(100) jobLevelId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(100) signerId?: string;
+}
+
 export class CreateContractAppendixDto {
   @ApiPropertyOptional({ description: "Generated (<contract code>_PL01) when left out." }) @IsOptional() @IsString() @MinLength(2) @MaxLength(80) code?: string;
-  @ApiProperty({ example: "2027-01-01" }) @Matches(DATE, DATE_MESSAGE) effectiveFrom!: string;
-  @ApiPropertyOptional() @IsOptional() @Matches(DATE, DATE_MESSAGE) effectiveTo?: string;
-  @ApiPropertyOptional() @IsOptional() @Matches(DATE, DATE_MESSAGE) signedDate?: string;
-  @ApiPropertyOptional({ type: ContractTermsDto }) @IsOptional() @ValidateNested() @Type(() => ContractTermsDto) changes?: ContractTermsDto;
+  @ApiProperty({ example: "2027-01-01" }) @Matches(DATE, DATE_MESSAGE) @IsISO8601({ strict: true }, DATE_MESSAGE) effectiveFrom!: string;
+  @ApiPropertyOptional() @IsOptional() @Matches(DATE, DATE_MESSAGE) @IsISO8601({ strict: true }, DATE_MESSAGE) effectiveTo?: string;
+  @ApiPropertyOptional() @IsOptional() @Matches(DATE, DATE_MESSAGE) @IsISO8601({ strict: true }, DATE_MESSAGE) signedDate?: string;
+  @ApiPropertyOptional({ type: AppendixTermsDto }) @IsOptional() @ValidateNested() @Type(() => AppendixTermsDto) changes?: AppendixTermsDto;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(5000) note?: string;
+  @ApiPropertyOptional({ type: [ContractSalaryProfileDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @ArrayUnique((period: ContractSalaryProfileDto) => period?.effectiveFrom, { message: "Các nhóm lương không được trùng ngày áp dụng." })
+  @ValidateNested({ each: true })
+  @IsObject({ each: true })
+  @Type(() => ContractSalaryProfileDto)
+  salaryProfiles?: ContractSalaryProfileDto[];
   // A new salary from effectiveFrom (salary profile row, sourceType appendix). Needs permission.salary.manage.
   @ApiPropertyOptional({ type: CreateSalaryProfileDto }) @IsOptional() @ValidateNested() @Type(() => CreateSalaryProfileDto) salary?: CreateSalaryProfileDto;
 }
 
 // The salary of an appendix is history: it cannot be edited, only followed by another appendix.
-export class UpdateContractAppendixDto extends PartialType(OmitType(CreateContractAppendixDto, ["salary"] as const)) {}
+export class UpdateContractAppendixDto extends PartialType(OmitType(CreateContractAppendixDto, ["salary","salaryProfiles"] as const)) {}
 
 export class ContractListQueryDto {
   @ApiPropertyOptional({ enum: ["not_started", "active", "expired", "superseded", "terminated"] }) @IsOptional() @IsIn(["not_started", "active", "expired", "superseded", "terminated"]) status?: string;

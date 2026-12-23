@@ -3,9 +3,10 @@ import { ContractDenied } from "@/components/user/contract-denied";
 import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
 import { PersonnelContractDetailBoard } from "@/components/user/personnel-contract-detail-board";
 import { UserFrame } from "@/components/user/user-frame";
-import { getPersonnelContractDetailData } from "@/lib/personnel-contract-directory-api";
+import { AppendixCopy } from "./appendix-editor";
+import { getAppendixActivity, getPersonnelContractDetailData } from "@/lib/personnel-contract-directory-api";
 import { getContractTemplates, type ContractTemplatesData } from "@/lib/contract-templates-api";
-import { getContractFormOptions, type ContractFormOptions } from "@/lib/contract-form-options";
+import { contractLevels, getContractFormOptions, type ContractFormOptions } from "@/lib/contract-form-options";
 
 const NO_OPTIONS: ContractFormOptions = {
   employees: [],
@@ -21,25 +22,47 @@ const NO_OPTIONS: ContractFormOptions = {
 export async function ContractWorkspace({
   contractId,
   initialAction,
+  appendixId,
+  copyAppendix,
   embedded = false
 }: {
   contractId?: string;
   initialAction?: string;
+  appendixId?: string;
+  copyAppendix?: boolean;
   embedded?: boolean;
 }) {
   const session = await getCurrentSessionUserOrSignOut();
   if (!contractPageAllowed(session?.account)) return <ContractDenied />;
   const data = await getPersonnelContractDetailData(contractId);
   // The appendix dialog lists departments, titles… only for those who may add one.
-  const [options, templates] = data.contract?.permissions.canManage
-    ? await Promise.all([getContractFormOptions(), getContractTemplates()])
-    : [NO_OPTIONS, { items: [], fields: {}, canManage: false } satisfies ContractTemplatesData];
+  const [options, templates, levels] = data.contract?.permissions.canManage
+    ? await Promise.all([getContractFormOptions(), getContractTemplates(), contractLevels()])
+    : [NO_OPTIONS, { items: [], fields: {}, canManage: false } satisfies ContractTemplatesData, []];
   const applicable = templates.items.filter(
     (template) =>
       (!template.contractType || template.contractType.id === data.contract?.contractType.id) &&
       (!template.requiresSalary || data.contract?.permissions.canViewSalary)
   );
-  const title = data.contract?.employee.fullName ?? "Chi tiết hợp đồng";
+  const appendix = data.contract?.appendices.find((a) => a.id === appendixId);
+  if (appendixId && !appendix) return <ContractDenied />;
+  const scopedOptions = {
+    ...options,
+    levels,
+    salaryComponents: data.contract?.permissions.canManageSalary ? options.salaryComponents : []
+  };
+  if (copyAppendix) {
+    if (!appendix || !data.contract?.permissions.canManage || data.contract.storedStatus !== "active")
+      return <ContractDenied />;
+    return (
+      <UserFrame activeModule="hcns-contracts" title="Tạo mới phụ lục hợp đồng">
+        <AppendixCopy contract={data.contract} options={scopedOptions} item={appendix} />
+      </UserFrame>
+    );
+  }
+  const activity = appendix ? await getAppendixActivity(appendix.id).catch(() => null) : null;
+  if (appendix && !activity) return <ContractDenied />;
+  const title = appendix?.code ?? data.contract?.employee.fullName ?? "Chi tiết hợp đồng";
 
   const content = (
     <PersonnelContractDetailBoard
@@ -47,8 +70,9 @@ export async function ContractWorkspace({
       accountKey={session!.account!.id}
       embedded={embedded}
       initialAction={initialAction}
-      data={data}
-      options={options}
+      data={activity && data.contract ? { ...data, contract: { ...data.contract, ...activity } } : data}
+      appendixId={appendixId}
+      options={scopedOptions}
       templates={applicable}
       templateError={templates.error}
     />

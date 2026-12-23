@@ -1,3 +1,11 @@
+## 23/12/2026 · CT-07 · Phụ lục hợp đồng
+
+- Chrome HELIOSOFFICIAL, Trial và Helios. Đối chiếu điểm vào ở hợp đồng cha, hộp thêm 610 px, sửa 582 px, thời hạn, giờ làm, chức danh, cấp bậc, người ký, nhóm lương, mô tả, liên kết, bảng chín cột, menu chuột phải, trang nhân bản và chi tiết.
+- Trial QA 7327 hiệu lực 06–07/2098. Sửa 7328 từ 40 xuống 36 giờ. Trên 7329 quản trị thấy 1.276.543, tài khoản hạn chế nhóm 1431 ở phiên tách biệt thấy ***** và không có nút thêm. Đã trả 13155 về nhóm 1117 và khóa, dọn các bản ghi thử. Chưa xác nhận hóa đơn phí tài khoản.
+- Helios QA dùng hai phiên Chrome. Tạo, sửa, mở lại, nhân bản không kèm kỳ lương, hủy xóa và xem lịch sử. Hai kỳ 01 và 10/07/2098 có lương và phụ cấp lần lượt 1.276.543 / 120.000 và 1.276.544 / 120.001. Bốn ô đều được che với người chỉ xem. API không trả số tiền cho vai trò này. Thử thêm, sửa, xóa ở service trên PostgreSQL, kiểm tra lịch sử công tác, ngăn thay đổi kỳ lương, đọc thảo luận và quyền tệp theo phạm vi. Chưa kiểm tra upload qua kho tệp thật.
+- Tách lịch sử, thảo luận, đính kèm và lương từng phụ lục. Chặn xóa khi có thảo luận hoặc tệp. Không cho người chỉ xem sửa. Giữ ràng buộc CT-07 khi đã ghi lương và để ký số chưa kết nối. Chưa có thanh lý, xuất biểu mẫu riêng cho phụ lục, mô tả chưa có định dạng phong phú. Cấu hình cột tại chỗ theo phiên.
+- Kiểm tra API 2.595 unit, 163 e2e, 208 UI policy, typecheck, lint 0 lỗi, audit:features strict 0 lỗi, build Nest và Next webpack. Không ghi vào hợp đồng thật.
+
 ## 23/12/2026 · HR-43 · Nhập bổ sung hồ sơ nhân sự
 
 Đối chiếu Chrome HELIOSOFFICIAL ở Trial và HOFF cục bộ. Bổ sung 12 trường, ghép tối đa 15 cột để cập nhật hồ sơ khớp mã và họ tên. Kiểm tra ghép cột, khóa ghi đè, xem lịch sử từ PostgreSQL qua phiên QA, kiểm thử ghi bằng handler. Đã qua 590 bài Jest và kiểm thử tích hợp HR-41, HR-42, HR-43. Tùy chọn bổ sung là phần mở rộng. Trial chưa có dữ liệu bảo hiểm trên hồ sơ đã xem. [Đối chiếu và giới hạn kiểm thử](test-reports/2026-12-23-hr43-profile-history.md).

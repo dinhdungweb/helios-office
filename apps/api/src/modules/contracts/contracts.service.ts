@@ -1,3 +1,4 @@
+import { activeParent, appendixPeriodIds, availableAppendixCode, checkAppendixDates } from "./appendix-rules";
 import { decisionPayloadOf } from "../personnel-decisions/personnel-decision.handler";
 import { planWidget, sources, type InsuranceEntry, type MetricRow, type WidgetQuery } from "./contract-statistics";
 import { EMPLOYEE_MANAGE_KEYS, EMPLOYEE_DIRECTORY_KEYS } from "../employees/employee-permissions";
@@ -25,7 +26,7 @@ import { componentCode } from "../salary-profiles/salary-profiles.service";
 import { readGradeChoices } from "../salary-profiles/salary-grade-choices";
 import { resolveSalaryGrade } from "../salary-profiles/salary-grade-rules";
 import { termsOf, writeWorkHistory } from "../work-history/work-history";
-import { addDays, displayStatus, effectiveEnd, nextAppendixCode, overlapping, suggestEndDate, type ContractDates } from "./contract-rules";
+import { addDays, displayStatus, effectiveEnd, overlapping, suggestEndDate, type ContractDates } from "./contract-rules";
 import { lockContractEmployees } from "./contract-transfer-access";
 import type {
   ContractListQueryDto,
@@ -312,7 +313,7 @@ export class ContractsService {
           { sourceType: "contract", sourceId: { in: rows.map((r) => r.id) } },
           {
             sourceType: "appendix",
-            id: { in: rows.flatMap((r) => r.appendices.flatMap((a) => (a.salaryProfileId ? [a.salaryProfileId] : []))) }
+            id: { in: rows.flatMap((r) => r.appendices.flatMap(appendixPeriodIds)) }
           }
         ]
       },
@@ -335,7 +336,7 @@ export class ContractsService {
     for (const row of rows) {
       const candidates = [
         ...(bySource.get("contract:" + row.id) ?? []),
-        ...row.appendices.flatMap(a => (bySource.get("appendix:" + a.id) ?? []).filter(p => p.id === a.salaryProfileId))
+        ...row.appendices.flatMap(a => (bySource.get("appendix:" + a.id) ?? []).filter(p => appendixPeriodIds(a).includes(p.id)))
       ].filter(p => p.employeeId === row.employeeId)
        .sort((a, b) => b.effectiveFrom.getTime() - a.effectiveFrom.getTime() || b.createdAt.getTime() - a.createdAt.getTime());
       const profile = candidates.find(p => iso(p.effectiveFrom)! <= now) ?? candidates.at(-1);
@@ -724,12 +725,12 @@ export class ContractsService {
 
   async detail(user: AuthenticatedUser, id: string) {
     const row = await this.load(user, id, "view");
-    const names = await this.names([row]);
+    const names = await this.appendixNames(row);
     const access = await this.salary.access(user, row.employeeId);
     const [files, renewals, salaryRows] = await Promise.all([
       this.prisma.storedFile.findMany({ where: { purpose: { in: ["contract_scan", "contract_generated", ...(access.canView ? ["contract_generated_salary"] : [])] }, ownerId: row.id, status: "ready" }, select: { id: true, fileName: true, mimeType: true, size: true, createdAt: true }, orderBy: { createdAt: "asc" } }),
       this.prisma.contract.findMany({ where: { OR: [{ renewedFromId: row.id }, ...(row.renewedFromId ? [{ id: row.renewedFromId }] : [])] }, select: { id: true, code: true, renewedFromId: true } }),
-      access.canView ? this.salary.list(user, row.employeeId).then((history) => history.history.filter((item) => item.sourceId === row.id || row.appendices.some((appendix) => appendix.salaryProfileId === item.id))) : this.salary.contractPartyPeriods(user, row)
+      access.canView ? this.salary.list(user, row.employeeId).then((history) => history.history.filter((item) => (item.sourceType === "contract" && item.sourceId === row.id) || (item.sourceType === "appendix" && row.appendices.some(a => a.id === item.sourceId && appendixPeriodIds(a).includes(item.id))))) : this.salary.contractPartyPeriods(user, row)
     ]);
     const manage = await this.canManage(user, row.employee);
     const [comments, history] = await Promise.all([
@@ -754,6 +755,7 @@ export class ContractsService {
       maskedSalaryPeriods: salaryRows === null
         ? ((await maskedPeriods(this.prisma, [row])).get(id) ?? []).map(p => ({ ...p, effectiveFrom: iso(p.effectiveFrom)! }))
         : undefined,
+      nextAppendixCode: availableAppendixCode(row.code ?? row.id.slice(0, 8), row.appendices.map(a => a.code)),
       appendices: row.appendices.map((appendix) => this.presentAppendix(appendix, names)),
       files,
       renewedFrom: renewals.find((item) => item.id === row.renewedFromId) ?? null,
@@ -1202,28 +1204,31 @@ export class ContractsService {
 
   async listAppendices(user: AuthenticatedUser, contractId: string) {
     const row = await this.load(user, contractId, "view");
-    const names = await this.names([row]);
+    const names = await this.appendixNames(row);
     return row.appendices.map((appendix) => this.presentAppendix(appendix, names));
   }
 
   async createAppendix(user: AuthenticatedUser, contractId: string, dto: CreateContractAppendixDto) {
     const contract = await this.load(user, contractId, "manage");
-    if (contract.status !== "active") throw new ConflictException("Chỉ thêm phụ lục cho hợp đồng chưa thanh lý, chưa được thay thế.");
-    const end = effectiveEnd(datesOf(contract));
-    if (dto.effectiveFrom < iso(contract.startDate)! || (end && dto.effectiveFrom > end)) throw new BadRequestException("Phụ lục phải có hiệu lực trong thời hạn hợp đồng.");
-    if (dto.effectiveTo && dto.effectiveTo < dto.effectiveFrom) throw new BadRequestException("Ngày kết thúc phụ lục phải sau ngày bắt đầu.");
-    if (dto.salary && !(await this.salary.canManageDepartment(user, contract.employee.departmentId))) throw new ForbiddenException("Cần quyền quản lý lương trong phạm vi để đổi lương.");
+    if (dto.salary && dto.salaryProfiles?.length) throw new BadRequestException("Chỉ nhập một danh sách kỳ lương.");
+    const groups = dto.salary ? [{ ...dto.salary, effectiveFrom: dto.effectiveFrom }] : dto.salaryProfiles ?? [];
+    if (groups.length && !(await this.canSetEmployeeSalary(user, contract.employee))) throw new ForbiddenException("Cần quyền quản lý lương trong phạm vi để đổi lương.");
     const created = await this.uniqueCode(() =>
       this.prisma.$transaction(async (tx) => {
-        const count = await tx.contractAppendix.count({ where: { contractId } });
+        await lockContractEmployees(tx, [contract.employeeId]);
+        const parent = await activeParent(tx, contractId, contract.employeeId);
+        checkAppendixDates(iso(parent.startDate)!, iso(parent.endDate), dto.effectiveFrom, dto.effectiveTo ?? null, groups.map(g => g.effectiveFrom));
+        const siblings = await tx.contractAppendix.findMany({ where: { contractId }, select: { code: true } });
+        const code = dto.code?.trim() || availableAppendixCode(parent.code ?? contractId.slice(0,8), siblings.map(a => a.code));
+        const changes = await this.appendixTerms(tx, dto.changes);
         const appendix = await tx.contractAppendix.create({
           data: {
             contractId,
-            code: dto.code?.trim() || nextAppendixCode(contract.code ?? contract.id.slice(0, 8), count),
+            code,
             effectiveFrom: day(dto.effectiveFrom),
             effectiveTo: dto.effectiveTo ? day(dto.effectiveTo) : null,
             signedDate: dto.signedDate ? day(dto.signedDate) : null,
-            changes: dto.changes ? (this.cleanTerms(dto.changes) as Prisma.InputJsonValue) : undefined,
+            changes,
             note: dto.note ?? null,
             createdById: user.account?.employeeId ?? null
           }
@@ -1239,15 +1244,11 @@ export class ContractsService {
           note: dto.note ?? null,
           createdById: user.account?.employeeId ?? null
         });
-        if (!dto.salary) return appendix;
-        const salary = await this.salary.insert(tx, contract.employeeId, {
-          ...dto.salary,
-          effectiveFrom: dto.effectiveFrom,
-          sourceType: "appendix",
-          sourceId: appendix.id,
-          createdById: user.account?.employeeId ?? null
-        });
-        return tx.contractAppendix.update({ where: { id: appendix.id }, data: { salaryProfileId: salary.id } });
+        if (!groups.length) return appendix;
+        const employee = await tx.employee.findUniqueOrThrow({where:{id:contract.employeeId},select:{positionId:true,profileData:true}});
+        const [salaryProfileId, ...additionalPeriods] = await this.writePeriods(tx, contract.employeeId, user.account?.employeeId ?? null,
+          {id: appendix.id, positionId: dto.changes?.positionId || contract.positionId}, employee, groups, "appendix");
+        return tx.contractAppendix.update({ where: { id: appendix.id }, data: { salaryProfileId, changes: {...changes, additionalPeriods} } });
       })
     );
     await this.writeAudit(user, "contract_appendix.create", "ContractAppendix", created.id, null, created);
@@ -1257,23 +1258,33 @@ export class ContractsService {
   async updateAppendix(user: AuthenticatedUser, id: string, dto: UpdateContractAppendixDto) {
     const before = await this.prisma.contractAppendix.findUnique({ where: { id } });
     if (!before) throw new NotFoundException("Không tìm thấy phụ lục.");
-    await this.load(user, before.contractId, "manage");
-    if (before.salaryProfileId && dto.effectiveFrom && dto.effectiveFrom !== iso(before.effectiveFrom)) {
-      throw new ConflictException("Phụ lục đã đổi lương: không đổi được ngày hiệu lực; hãy lập phụ lục mới.");
-    }
-    const updated = await this.uniqueCode(() =>
-      this.prisma.contractAppendix.update({
-        where: { id },
+    const parent = await this.load(user, before.contractId, "manage");
+    const updated = await this.uniqueCode(() => this.prisma.$transaction(async tx => {
+      await lockContractEmployees(tx, [parent.employeeId]);
+      const current = await activeParent(tx, parent.id, parent.employeeId);
+      const from = dto.effectiveFrom ?? iso(before.effectiveFrom)!;
+      const to = dto.effectiveTo === undefined ? iso(before.effectiveTo) : dto.effectiveTo;
+      if (before.salaryProfileId && (from !== iso(before.effectiveFrom) || to !== iso(before.effectiveTo)))
+        throw new ConflictException("Phụ lục đã đổi lương. Hãy lập phụ lục mới để thay đổi thời hạn.");
+      checkAppendixDates(iso(current.startDate)!, iso(current.endDate), from, to, []);
+      const terms = dto.changes === undefined ? undefined : await this.appendixTerms(tx, dto.changes);
+      const result = await tx.contractAppendix.update({
+        where: { id, updatedAt: before.updatedAt },
         data: {
-          code: dto.code?.trim(),
-          effectiveFrom: dto.effectiveFrom ? day(dto.effectiveFrom) : undefined,
-          effectiveTo: dto.effectiveTo !== undefined ? (dto.effectiveTo ? day(dto.effectiveTo) : null) : undefined,
-          signedDate: dto.signedDate !== undefined ? (dto.signedDate ? day(dto.signedDate) : null) : undefined,
-          changes: dto.changes ? (this.cleanTerms(dto.changes) as Prisma.InputJsonValue) : undefined,
+          code: dto.code?.trim() || before.code,
+          effectiveFrom: day(from), effectiveTo: to ? day(to) : null,
+          signedDate: dto.signedDate === undefined ? undefined : dto.signedDate ? day(dto.signedDate) : null,
+          changes: terms && {...terms, additionalPeriods: appendixPeriodIds(before).slice(1)},
           note: dto.note
         }
-      })
-    );
+      });
+      await tx.employeeWorkHistory.updateMany({
+        where: { employeeId: parent.employeeId, kind:"contract", sourceType:"appendix", sourceId:id },
+        data: { title: `Phụ lục hợp đồng ${result.code}`, effectiveDate: result.effectiveFrom, note:result.note,
+          after: terms ? {contract:{id:parent.id,code:parent.code}, ...await termsOf(tx, dto.changes!)} : undefined }
+      });
+      return result;
+    }));
     await this.writeAudit(user, "contract_appendix.update", "ContractAppendix", id, before, updated);
     return { id };
   }
@@ -1281,16 +1292,79 @@ export class ContractsService {
   async deleteAppendix(user: AuthenticatedUser, id: string) {
     const before = await this.prisma.contractAppendix.findUnique({ where: { id } });
     if (!before) throw new NotFoundException("Không tìm thấy phụ lục.");
-    await this.load(user, before.contractId, "manage");
+    const parent = await this.load(user, before.contractId, "manage");
     if (before.salaryProfileId) throw new ConflictException("Phụ lục đã đổi lương nên được giữ lại trong lịch sử; hãy lập phụ lục mới để điều chỉnh.");
-    await this.prisma.contractAppendix.delete({ where: { id } });
+    await this.prisma.$transaction(async tx => {
+      await lockContractEmployees(tx, [parent.employeeId]);
+      await activeParent(tx, parent.id, parent.employeeId);
+      if (await tx.contractAppendixComment.count({ where: { appendixId: id } }) ||
+          await tx.storedFile.count({ where: { purpose: "contract_scan", ownerId: "appendix:" + id, status: { not: "deleted" } } })) {
+        throw new ConflictException("Không thể xóa phụ lục có thảo luận hoặc tài liệu đính kèm.");
+      }
+      await tx.contractAppendix.delete({ where: { id, updatedAt: before.updatedAt, salaryProfileId: null } });
+      await tx.employeeWorkHistory.deleteMany({where:{employeeId:parent.employeeId,kind:"contract",sourceType:"appendix",sourceId:id}});
+    });
     await this.writeAudit(user, "contract_appendix.delete", "ContractAppendix", id, before, null);
     return { id };
+  }
+
+  private async appendixParent(user: AuthenticatedUser, id: string, need: "view" | "manage") {
+    const child = await this.prisma.contractAppendix.findUnique({ where: { id }, select: { contractId: true } });
+    if (!child) throw new NotFoundException("Không tìm thấy phụ lục.");
+    return this.load(user, child.contractId, need);
+  }
+
+  async appendixActivity(user: AuthenticatedUser, id: string) {
+    await this.appendixParent(user, id, "view");
+    const [comments, files, events] = await Promise.all([
+      this.prisma.contractAppendixComment.findMany({
+        where: { appendixId: id }, orderBy: { createdAt: "asc" },
+        select: { id: true, body: true, authorName: true, createdAt: true }
+      }),
+      this.prisma.storedFile.findMany({
+        where: { ownerId: "appendix:" + id, purpose: "contract_scan", status: "ready" },
+        select: { id: true, fileName: true, mimeType: true, size: true, createdAt: true }, orderBy: { createdAt: "asc" }
+      }),
+      this.prisma.auditLog.findMany({
+        where: { entityType: "ContractAppendix", entityId: id, source: "domain" },
+        orderBy: { createdAt: "desc" },
+        select: { id: true, action: true, createdAt: true, actorAccount: { select: { displayName: true } }, employee: { select: { fullName: true } } }
+      })
+    ]);
+    return { comments, files, history: events.map(event => ({
+      id: event.id, action: event.action, createdAt: event.createdAt,
+      authorName: event.employee?.fullName || event.actorAccount?.displayName || "Hệ thống"
+    })) };
+  }
+
+  async addAppendixComment(user: AuthenticatedUser, id: string, body: string) {
+    const account = user.account;
+    if (!account) throw new ForbiddenException();
+    const parent = await this.appendixParent(user, id, "view");
+    if (!body.trim()) throw new BadRequestException("Nhập nội dung thảo luận.");
+    return this.prisma.$transaction(async tx => {
+      await lockContractEmployees(tx, [parent.employeeId]);
+      const comment = await tx.contractAppendixComment.create({ data: {
+        appendixId: id, authorName: account.displayName, authorId: account.id, body: body.trim()
+      }, select: { id: true } });
+      await tx.auditLog.create({ data: {
+        ...this.audit.contextFields(), entityType: "ContractAppendix", entityId: id,
+        action: "contract_appendix.comment", actorId: account.employeeId, afterValue: { commentId: comment.id }
+      } });
+      return comment;
+    });
   }
 
   // --- for the scan file policy (CT-12) -------------------------------------------------------------
 
   async fileAccess(user: AuthenticatedUser, contractId: string) {
+    if (contractId.startsWith("appendix:")) {
+      const child = await this.prisma.contractAppendix.findUnique({
+        where: { id: contractId.slice("appendix:".length) }, select: { contractId: true }
+      });
+      if (!child) return { read: false, manage: false };
+      contractId = child.contractId;
+    }
     const row = await this.prisma.contract.findUnique({ where: { id: contractId }, select: { employeeId: true, employee: { select: { id: true, departmentId: true } } } });
     if (!row) return { read: false, manage: false };
     const isSelf = user.account?.employeeId === row.employeeId;
@@ -1364,7 +1438,8 @@ export class ContractsService {
   // CT-09: without salary on the form, the contract records the salary in force on its first day.
   private async writePeriods(tx: Prisma.TransactionClient, employeeId: string, actorEmployeeId: string | null,
     created: { id: string; positionId: string | null }, profile: { positionId: string | null; profileData?: Prisma.JsonValue },
-    groups: CreateContractDto["salaryProfiles"]) {
+    groups: CreateContractDto["salaryProfiles"], sourceType: "contract" | "appendix" = "contract") {
+    const ids: string[] = [];
     for (const group of groups ?? []) {
       const binding = await resolveSalaryGrade(tx, this.pii, {
         positionId: profile.positionId, salaryForm: byGrade(profile.profileData ?? null) ? "grade" : null
@@ -1372,7 +1447,8 @@ export class ContractsService {
       if (binding && created.positionId !== profile.positionId) {
         throw new ConflictException("Vị trí trên hợp đồng không khớp với vị trí áp dụng ngạch bậc của nhân sự.");
       }
-      const period = await this.salary.insert(tx, employeeId, { ...group, sourceType: "contract", sourceId: created.id, createdById: actorEmployeeId });
+      const period = await this.salary.insert(tx, employeeId, { ...group, sourceType, sourceId: created.id, createdById: actorEmployeeId });
+      ids.push(period.id);
       if (binding) {
         const saved = await tx.salaryProfileLine.updateMany({
           where: { salaryProfileId: period.id, componentId: binding.componentId }, data: binding.snapshot
@@ -1380,6 +1456,7 @@ export class ContractsService {
         if (saved.count !== 1) throw new ConflictException("Không xác định được dòng lương ngạch trong hợp đồng.");
       }
     }
+    return ids;
   }
 
   private async snapshotFromProfile(employeeId: string, startDay: string) {
@@ -1511,6 +1588,25 @@ export class ContractsService {
     };
   }
 
+  private async appendixTerms(tx: Prisma.TransactionClient, input: CreateContractAppendixDto["changes"]) {
+    if (!input) return {};
+    const {jobLevelId, signerId} = input;
+    if (jobLevelId && !await tx.jobLevel.findUnique({where:{id:jobLevelId},select:{id:true}})) throw new BadRequestException("Cấp bậc không tồn tại.");
+    if (signerId && !await tx.employee.findUnique({where:{id:signerId},select:{id:true}})) throw new BadRequestException("Người ký không tồn tại.");
+    return {...this.cleanTerms(input), ...(jobLevelId ? {jobLevelId} : {}), ...(signerId ? {signerId} : {})};
+  }
+
+  private async appendixNames(row: ContractRow) {
+    const names = await this.names([row]);
+    if (!row.appendices.length) return names;
+    const changes = row.appendices.map(a => (a.changes ?? {}) as Record<string,string>);
+    const people = row.appendices.flatMap(a=>a.createdById ? [a.createdById] : []).concat(changes.map(c=>c.signerId).filter(Boolean));
+    const levels = changes.map(c=>c.jobLevelId).filter(Boolean);
+    if(people.length) for (const p of await this.prisma.employee.findMany({where:{id:{in:people}}, select:{id:true,fullName:true}})) names.signers.set(p.id,p.fullName);
+    if(levels.length) for (const p of await this.prisma.jobLevel.findMany({where:{id:{in:levels}},select:{id:true,name:true}})) names.levels.set(p.id,p.name);
+    return names;
+  }
+
   private presentAppendix(appendix: ContractRow["appendices"][number], names: Awaited<ReturnType<ContractsService["names"]>>) {
     const changes = (appendix.changes as Record<string, string> | null) ?? {};
     return {
@@ -1521,6 +1617,9 @@ export class ContractsService {
       signedDate: iso(appendix.signedDate),
       note: appendix.note,
       hasSalary: Boolean(appendix.salaryProfileId),
+      creatorName: appendix.createdById ? names.signers.get(appendix.createdById) ?? null : null,
+      jobLevel: changes.jobLevelId ? {id:changes.jobLevelId,name:names.levels.get(changes.jobLevelId) ?? null} : null,
+      signer: changes.signerId ? {id:changes.signerId,fullName:names.signers.get(changes.signerId) ?? null} : null,
       changes: {
         department: changes.departmentId ? { id: changes.departmentId, name: names.departments.get(changes.departmentId) ?? null } : null,
         position: changes.positionId ? { id: changes.positionId, name: names.positions.get(changes.positionId) ?? null } : null,

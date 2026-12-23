@@ -6,15 +6,15 @@ import { useRouter } from "next/navigation";
 import { FormDatePicker, FormSelect } from "@/components/ui/form-controls";
 import { ModalDialog } from "@/components/ui/primitives";
 import css from "./contracts.module.css";
-import { commentOnContract, addAppendixAction, deleteAppendixAction, deleteContractScanAction, terminateContractAction, uploadContractScanAction } from "@/lib/contract-actions";
+import { commentOnContract, deleteContractScanAction, terminateContractAction, uploadContractScanAction } from "@/lib/contract-actions";
 import { renderContractTemplate } from "@/lib/contract-template-actions";
 import type { ContractTemplate } from "@/lib/contract-templates-api";
 import type { ContractFormOptions } from "@/lib/contract-form-options";
-import { TERMINATION_REASON_LABEL, WORK_MODE_LABEL, WORK_MODE_OPTIONS, type ContractAppendix, type ContractDetail, type TerminationReason } from "@/lib/contracts";
-import { formatDay } from "@/lib/employee-records";
+import { TERMINATION_REASON_LABEL, type ContractDetail, type TerminationReason } from "@/lib/contracts";
+
 import { PaperPlaneTilt, ArchiveRestore, CaretDown, Certificate, FormTemplate, LinkSimple, PencilSimple, Paperclip, Plus, Trash } from "@/lib/icons";
-import { SalaryGroupEditor, emptySalaryGroup, salaryGroupsPayload, type SalaryGroupDraft } from "./salary-group-editor";
-import type { SalaryGroupInput } from "@/lib/salary-profiles";
+import { AppendixDialog } from "./appendix-editor";
+
 
 // Phase 4 task 5: the interactive parts of the contract page (like 1Office: Thanh lý / Tạo mới /
 // Phụ lục in the top bar, appendices and attachments panels).
@@ -85,104 +85,6 @@ function TerminateDialog({ contract, onClose }: { contract: ContractDetail; onCl
           </Field>
         ) : null}
         <p className="salary-dialog-hint">Hợp đồng áp dụng tới hết ngày thanh lý. Thao tác này không hoàn tác được.</p>
-        {error ? <p className="account-dialog-error" role="alert">{error}</p> : null}
-        <div className="account-dialog-actions">
-          <button className="secondary-button" type="button" onClick={onClose}>HỦY BỎ</button>
-          <button className="primary-button" disabled={saving} type="button" onClick={save}>{saving ? "ĐANG LƯU..." : "CẬP NHẬT"}</button>
-        </div>
-      </div>
-    </Dialog>
-  );
-}
-
-function AppendixDialog({ contract, options, onClose }: { contract: ContractDetail; options: ContractFormOptions; onClose: () => void }) {
-  const router = useRouter();
-  const [form, setForm] = useState({ code: "", effectiveFrom: "", effectiveTo: "", signedDate: "", note: "", departmentId: "", positionId: "", jobTitleId: "", workplaceId: "", workMode: "", workingHours: "" });
-  const [withSalary, setWithSalary] = useState(false);
-  const [groups, setGroups] = useState<SalaryGroupDraft[]>([emptySalaryGroup(1, 2)]);
-  const [error, setError] = useState<string | null>(null);
-  const [saving, start] = useTransition();
-  const set = (change: Partial<typeof form>) => setForm((current) => ({ ...current, ...change }));
-  const opts = (items: { id: string; name: string }[]) => items.map((item) => ({ value: item.id, label: item.name }));
-
-  const save = () => {
-    if (!form.effectiveFrom) return setError("Chọn ngày hiệu lực của phụ lục.");
-    let salary: SalaryGroupInput | undefined;
-    if (withSalary) {
-      const payload = salaryGroupsPayload(groups.map((group) => ({ ...group, effectiveFrom: form.effectiveFrom })));
-      if (!payload.ok) return setError(payload.error);
-      salary = payload.groups[0];
-      if (!salary) return setError("Thêm ít nhất một khoản lương hoặc phụ cấp, hoặc bỏ chọn đổi lương.");
-    }
-    setError(null);
-    start(async () => {
-      const { departmentId, positionId, jobTitleId, workplaceId, workMode, workingHours, ...rest } = form;
-      const result = await addAppendixAction(contract.id, { ...rest, changes: { departmentId, positionId, jobTitleId, workplaceId, workMode, workingHours }, salary });
-      if (!result.ok) return setError(result.error);
-      router.refresh();
-      onClose();
-    });
-  };
-
-  return (
-    <Dialog title="Thêm phụ lục hợp đồng" className="contract-appendix-dialog" onClose={onClose}>
-      <div className="account-dialog-form contract-dialog-form">
-        <div className="contract-dialog-grid">
-          <Field label="Mã NS">
-            <input value={contract.employee.code} readOnly />
-          </Field>
-          <Field label="Nhân sự">
-            <input value={contract.employee.fullName} readOnly />
-          </Field>
-          <Field label="Mã HĐ">
-            <input value={contract.code ?? ""} readOnly />
-          </Field>
-          <Field label="Mã phụ lục">
-            <input value={form.code} placeholder={`${contract.code}_PL${String(contract.appendices.length + 1).padStart(2, "0")}`} onChange={(event) => set({ code: event.target.value })} />
-          </Field>
-          <Field label="Hiệu lực từ ngày" required>
-            <FormDatePicker placeholder="dd/mm/yyyy" onValueChange={(value) => set({ effectiveFrom: value })} />
-          </Field>
-          <Field label="Hiệu lực đến ngày">
-            <FormDatePicker placeholder="dd/mm/yyyy" onValueChange={(value) => set({ effectiveTo: value })} />
-          </Field>
-        </div>
-        <p className="salary-dialog-hint">Chỉ chọn những gì thay đổi so với hợp đồng.</p>
-        <div className="contract-dialog-grid">
-          <Field label="Phòng ban">
-            <FormSelect ariaLabel="Chọn phòng ban" menuLabel="Phòng ban" options={opts(options.departments)} placeholder="Không đổi" onValueChange={(value) => set({ departmentId: value })} />
-          </Field>
-          <Field label="Vị trí">
-            <FormSelect ariaLabel="Chọn vị trí" menuLabel="Vị trí" options={opts(options.positions)} placeholder="Không đổi" onValueChange={(value) => set({ positionId: value })} />
-          </Field>
-          <Field label="Chức vụ">
-            <FormSelect ariaLabel="Chọn chức vụ" menuLabel="Chức vụ" options={opts(options.jobTitles)} placeholder="Không đổi" onValueChange={(value) => set({ jobTitleId: value })} />
-          </Field>
-          <Field label="Nơi làm việc">
-            <FormSelect ariaLabel="Chọn nơi làm việc" menuLabel="Nơi làm việc" options={opts(options.workplaces)} placeholder="Không đổi" onValueChange={(value) => set({ workplaceId: value })} />
-          </Field>
-          <Field label="Hình thức làm việc">
-            <FormSelect ariaLabel="Chọn hình thức làm việc" menuLabel="Hình thức làm việc" options={WORK_MODE_OPTIONS} placeholder="Không đổi" onValueChange={(value) => set({ workMode: value })} />
-          </Field>
-          <Field label="Giờ làm việc">
-            <input value={form.workingHours} placeholder="Không đổi" onChange={(event) => set({ workingHours: event.target.value })} />
-          </Field>
-          <Field label="Ngày ký">
-            <FormDatePicker placeholder="dd/mm/yyyy" onValueChange={(value) => set({ signedDate: value })} />
-          </Field>
-          <Field label="Ghi chú">
-            <input value={form.note} maxLength={5000} placeholder="Nhập" onChange={(event) => set({ note: event.target.value })} />
-          </Field>
-        </div>
-        {contract.permissions.canManageSalary ? (
-          <>
-            <label className="contract-dialog-check">
-              <input type="checkbox" checked={withSalary} onChange={(event) => setWithSalary(event.target.checked)} />
-              Đổi lương và phụ cấp từ ngày hiệu lực của phụ lục
-            </label>
-            {withSalary ? <SalaryGroupEditor allowMultiple={false} components={options.salaryComponents} groups={groups} onChange={setGroups} /> : null}
-          </>
-        ) : null}
         {error ? <p className="account-dialog-error" role="alert">{error}</p> : null}
         <div className="account-dialog-actions">
           <button className="secondary-button" type="button" onClick={onClose}>HỦY BỎ</button>
@@ -338,84 +240,11 @@ export function ContractDetailActions({ accountKey, initialAction, contract, opt
   );
 }
 
-function describeChanges(appendix: ContractAppendix) {
-  const parts = [
-    appendix.changes.department?.name && `Phòng ban: ${appendix.changes.department.name}`,
-    appendix.changes.position?.name && `Vị trí: ${appendix.changes.position.name}`,
-    appendix.changes.jobTitle?.name && `Chức vụ: ${appendix.changes.jobTitle.name}`,
-    appendix.changes.workplace?.name && `Nơi làm việc: ${appendix.changes.workplace.name}`,
-    appendix.changes.workMode && `Hình thức: ${WORK_MODE_LABEL[appendix.changes.workMode] ?? appendix.changes.workMode}`,
-    appendix.changes.workingHours && `Giờ làm việc: ${appendix.changes.workingHours}`,
-    appendix.hasSalary && "Đổi lương và phụ cấp"
-  ].filter(Boolean);
-  return parts.length ? parts.join(" · ") : "—";
-}
-
-export function ContractAppendicesTable({ appendices, canManage }: { appendices: ContractAppendix[]; canManage: boolean }) {
-  const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
-  const [busy, start] = useTransition();
-  if (!appendices.length) return <div className="personnel-contract-detail-empty">Chưa có phụ lục.</div>;
-  return (
-    <>
-      {error ? <p className="account-dialog-error contract-panel-message" role="alert">{error}</p> : null}
-      <div className="personnel-contract-detail-table-shell" tabIndex={0} aria-label="Bảng phụ lục có thể cuộn ngang">
-        <table className="personnel-contract-detail-table">
-          <thead>
-            <tr>
-              <th scope="col">Mã phụ lục</th>
-              <th scope="col">Hiệu lực</th>
-              <th scope="col">Ngày ký</th>
-              <th scope="col">Thay đổi</th>
-              <th scope="col">Ghi chú</th>
-              {canManage ? <th scope="col"><span className="sr-only">Thao tác</span></th> : null}
-            </tr>
-          </thead>
-          <tbody>
-            {appendices.map((appendix) => (
-              <tr key={appendix.id}>
-                <td>{appendix.code}</td>
-                <td>{formatDay(appendix.effectiveFrom)}{appendix.effectiveTo ? ` – ${formatDay(appendix.effectiveTo)}` : ""}</td>
-                <td>{formatDay(appendix.signedDate)}</td>
-                <td>{describeChanges(appendix)}</td>
-                <td>{appendix.note ?? "—"}</td>
-                {canManage ? (
-                  <td>
-                    {appendix.hasSalary ? null : (
-                      <button
-                        className="contract-row-action"
-                        type="button"
-                        disabled={busy}
-                        aria-label={`Xóa phụ lục ${appendix.code}`}
-                        onClick={() => {
-                          if (!window.confirm(`Xóa phụ lục ${appendix.code}?`)) return;
-                          setError(null);
-                          start(async () => {
-                            const result = await deleteAppendixAction(appendix.id);
-                            if (!result.ok) return setError(result.error);
-                            router.refresh();
-                          });
-                        }}
-                      >
-                        <Trash size={15} weight="duotone" aria-hidden="true" />
-                      </button>
-                    )}
-                  </td>
-                ) : null}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </>
-  );
-}
-
 function formatSize(size: number) {
   return size >= 1024 * 1024 ? `${(size / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(size / 1024))} KB`;
 }
 
-export function ContractFilesPanel({ contract }: { contract: ContractDetail }) {
+export function ContractFilesPanel({ contract, appendix = false }: { contract: ContractDetail; appendix?: boolean }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
@@ -440,7 +269,7 @@ export function ContractFilesPanel({ contract }: { contract: ContractDetail }) {
                 body.append("file", file);
                 setError(null);
                 start(async () => {
-                  const result = await uploadContractScanAction(contract.id, body);
+                  const result = await uploadContractScanAction(contract.id, body, appendix);
                   if (!result.ok) return setError(result.error);
                   router.refresh();
                 });
@@ -485,11 +314,13 @@ export function ContractFilesPanel({ contract }: { contract: ContractDetail }) {
 }
 
 const eventNames:Record<string,string>={
+  "contract_appendix.create":"Tạo phụ lục hợp đồng", "contract_appendix.update":"Sửa phụ lục hợp đồng",
+  "contract_appendix.comment":"Thảo luận",
   "contract.create":"Tạo hợp đồng", "contract.update":"Sửa hợp đồng", "contract.renew":"Gia hạn hợp đồng",
   "contract.import":"Import hợp đồng","contract.terminate":"Thanh lý hợp đồng","contract.comment":"Thảo luận"
 };
 
-export function ContractDiscussion({id,comments=[],history=[]}:Pick<ContractDetail,"id"|"comments"|"history">) {
+export function ContractDiscussion({id,comments=[],history=[],appendix=false}:Pick<ContractDetail,"id"|"comments"|"history"> & {appendix?:boolean}) {
   const [log,setLog]=useState(false);
   const panel=useRef<HTMLElement>(null);
   useEffect(()=>{
@@ -517,7 +348,7 @@ export function ContractDiscussion({id,comments=[],history=[]}:Pick<ContractDeta
       if(!text.trim()||pending)return;
       setError("");
       start(async()=>{
-        const result=await commentOnContract(id,text);
+        const result=await commentOnContract(id,text,appendix);
         if(!result.ok) return setError(result.error);
         setText("");router.refresh();
       });
