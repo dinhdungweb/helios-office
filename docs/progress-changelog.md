@@ -14,7 +14,7 @@ Sau khi đồng bộ HR-42, dùng Chrome thử tải lại qua cơ chế tải t
 
 Cùng tệp thử trên PostgreSQL riêng, dịch vụ hợp đồng thật và hàng đợi, lưu tệp, đăng nhập mô phỏng. Gộp ngày 05/06/2098 đổi 1.490.000 thành 1.890.000, giữ 195.000 và ghi chú QA-15 A, kỳ 06/07 vẫn 1.620.000 và 215.000. Hủy xác nhận rồi thay toàn bộ còn kỳ 10/08 với 1.920.000 và 301.000. Đọc lại kết quả đã lưu. Xóa đúng hợp đồng Trial 7326 theo xác nhận, tìm lại danh sách trống.
 
-Kiểm tra cấu hình Trial 1431 chỉ xem hợp đồng theo phòng, 0 tài khoản hoạt động. BASIC 13155 đang khóa, đơn giá hiển thị 20.000 đồng, chưa xác nhận miễn phí nên không mở khóa và không thử lại phiên hạn chế. Helios QA kiểm tra quyền xem, quyền hợp đồng thiếu quản lý lương, giao phạm vi phòng, thu hồi trước khi ghi, ngăn mở lại và tải mẫu. Production chuyển về đăng nhập. Không ghi dữ liệu thử trên production.
+Kiểm tra cấu hình Trial 1431 chỉ xem hợp đồng theo phòng, 0 tài khoản hoạt động. BASIC 13155 đang khóa, đơn giá hiển thị 20.000 đồng, chưa xác nhận miễn phí nên không mở khóa và không thử lại phiên hạn chế. Helios QA kiểm tra quyền xem, quyền hợp đồng thiếu quản lý lương, giao phạm vi phòng, thu hồi trước khi ghi, ngăn mở lại và tải mẫu. Sau phát hành, xác nhận web, API và worker production cùng 4ab0898. Máy chủ và local đạt 2.955 kiểm thử. Chrome HELIOSOFFICIAL mở được trang nhập lương, hai kiểu nhập và thông báo thiếu tệp. Thử ghép A–E theo Mã HĐ, Từ ngày, Lương cơ bản, Phụ cấp điện thoại, Ghi chú. Lịch sử chỉ có một lần nhập hợp đồng lao động 0/51, mở được chi tiết 50 dòng đầu. Không ghi dữ liệu thử trên production. Kiểm thử ghi lương, tệp lỗi và độ rộng bảng lương ở Trial và QA riêng.
 
 ## 23/12/2026 · CT-15 · Phân trang Import hợp đồng
 

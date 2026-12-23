@@ -6,7 +6,7 @@ Xem [kết quả kiểm tra](test-reports/2026-12-23-hr42-import-images.md).
 
 ## 23/12/2026 · CT-15 · Import lương và phụ cấp hợp đồng
 
-Đã so Trial và Helios QA tách biệt với cùng file 2/3 dòng đúng, 0/3, gộp kỳ và thay toàn bộ. Đã xóa hợp đồng thử 7326, tìm lại theo nhân sự được 0. Không mở lại BASIC 13155 do không xác minh được miễn phí. Nhóm 1431 chỉ xem theo phòng, không quản lý hoặc tạo mới. Phiên Chrome production chuyển đến đăng nhập khi mở trang lương, cần hậu kiểm sau khi đăng nhập. Không nhập dữ liệu lương lên production. Xem phạm vi ở progress-changelog.
+Đã so Trial và Helios QA tách biệt với cùng file 2/3 dòng đúng, 0/3, gộp kỳ và thay toàn bộ. Đã xóa hợp đồng thử 7326, tìm lại theo nhân sự được 0. Không mở lại BASIC 13155 do không xác minh được miễn phí. Nhóm 1431 chỉ xem theo phòng, không quản lý hoặc tạo mới. Đã hậu kiểm production 4ab0898 bằng Chrome HELIOSOFFICIAL. Đã mở trang lương, hai chế độ nhập, cảnh báo thiếu tệp, ghép 5 cột, lịch sử và chi tiết nhập hợp đồng 0/51. Chưa có nhật ký nhập lương ở tài khoản này. Không nhập dữ liệu lương lên production. Xem phạm vi ở progress-changelog.
 
 ## 23/12/2026 · CT-15 · Phân trang Import hợp đồng
 
