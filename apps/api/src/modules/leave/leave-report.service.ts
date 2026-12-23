@@ -1,6 +1,7 @@
 import { leaveEditHistory } from "./leave-edit-history";
 import { personalLeaveHistory, personalLeavePeriods, personalLeaveYear, type LeaveEvent } from "./personal-leave-periods";
-import { policyAdvance, policyFor, policyMonth } from "./leave-policy-engine";
+import type { PolicyPerson } from "./leave-policy.types";
+import { historicalAdvance, policyAdvance, policyFor, policyMonth } from "./leave-policy-engine";
 import { manualCorrections } from "./leave-manual-reset";
 import { LeavePolicyAccrualService } from "./leave-policy-accrual.service";
 import { LeavePolicySettingsService } from "./leave-policy-settings.service";
@@ -64,6 +65,48 @@ const SELECT = {
   position: { select: { id: true, name: true } },
   jobTitle: { select: { id: true, name: true } },
 } as const;
+
+// A historical fixed allowance needs no attendance or request history.
+// Limit both the lookup and the returned contract data to the scoped roster.
+async function historicalContracts(db: PrismaService, ids: string[], start: string, end: string) {
+  const [employees, departments] = await Promise.all([
+    db.employee.findMany({
+      where: { id: { in: ids } },
+      select: {
+        id: true, departmentId: true, positionId: true, jobTitleId: true, jobTitle: { select: { levelId: true } },
+        contracts: {
+          where: {
+            status: { notIn: ["draft", "cancelled"] }, startDate: { lte: new Date(end) },
+            OR: [{ terminatedAt: { gte: new Date(start) } },
+              { terminatedAt: null, OR: [{ endDate: null }, { endDate: { gte: new Date(start) } }] }],
+          },
+          select: { type: true, contractTypeId: true, startDate: true, endDate: true, terminatedAt: true,
+            contractType: { select: { isProbation: true } } },
+        },
+      },
+    }),
+    db.department.findMany({ select: { id: true, parentId: true } }),
+  ]);
+  const parents = new Map(departments.map(d => [d.id, d.parentId]));
+  return new Map(employees.map(employee => {
+    const departmentIds: string[] = [];
+    let id: string | null = employee.departmentId;
+    while (id && !departmentIds.includes(id)) {
+      departmentIds.push(id);
+      id = parents.get(id) ?? null;
+    }
+    const contracts: PolicyPerson["contracts"] = employee.contracts.map(c => {
+      const last = c.terminatedAt ?? c.endDate;
+      return { type: c.type, typeId: c.contractTypeId, start: date(c.startDate), end: last ? date(last) : null,
+        probation: c.contractType?.isProbation ?? false };
+    });
+    return [employee.id, {
+      id: employee.id, departmentIds, positionId: employee.positionId, titleId: employee.jobTitleId,
+      levelId: employee.jobTitle?.levelId ?? null, contracts,
+    }];
+  }));
+}
+
 @Injectable()
 export class LeaveReportService {
   constructor(
@@ -190,16 +233,32 @@ export class LeaveReportService {
       const config = await this.policySettings.configuration();
       const asOf = end < now ? end : now;
       const current = start <= now && now <= end;
-      const mayGrant = current && config.policies.some(p => p.advanceEnabled);
+      const mayGrant = config.policies.some(p => p.advanceEnabled &&
+        (current || (query.month && end < now && p.advanceMode === "custom" &&
+          p.from <= end.slice(0, 7) && (!p.to || p.to >= start.slice(0, 7)))));
+      const history = mayGrant && !current && ids.length
+        ? await historicalContracts(this.prisma, ids, start, end) : null;
+      const month = policyMonth(config, asOf);
       for (const row of rows) {
         if (!config.policies.length || (!row.advance && !mayGrant)) continue;
-        const person = await this.policySettings.person(row.employeeId, year);
-        const rule = policyFor(config, person, policyMonth(config, asOf));
+        const previous = history?.get(row.employeeId);
+        const full = previous ? null : await this.policySettings.person(row.employeeId, year);
+        const person = previous ?? full;
+        if (!person) continue;
+        const rule = policyFor(config, person, month);
         // Trial 13165: an explicit no-advance policy keeps the adjustment editable
         // but the report and its export do not add it to the available balance.
         if (rule && !rule.advanceEnabled) row.advance = 0;
         if (mayGrant && rule?.advanceEnabled) {
-          row.advance = Math.round((row.advance + policyAdvance(config, person, asOf)) * 100) / 100;
+          let allowance = 0;
+          if (previous) {
+            const hasTermination = rule.blockAdvanceOnTermination &&
+              (await this.policySettings.person(row.employeeId, year)).hasTermination;
+            allowance = historicalAdvance(rule, { contracts: previous.contracts, hasTermination }, start, end);
+          } else if (current && full) {
+            allowance = policyAdvance(config, full, asOf);
+          }
+          row.advance = Math.round((row.advance + allowance) * 100) / 100;
         }
         row.remaining = Math.round((row.total.closing + row.advance) * 100) / 100;
       }

@@ -1,3 +1,11 @@
+## 23/12/2026 · AT-34, AT-35 và LV-41 · QA 13155
+
+Chrome Trial trên QA 13155, hai hợp đồng 7324 và 7325, chính sách thứ tư, đơn 1195 và trạng thái nghỉ không lương dài hạn. Đối chiếu chọn chính sách, cấp bù, ứng phép tháng cũ, tổng hợp và chi tiết. Sửa ba phần này ở API và phần chọn chính sách trong bảng công. Đóng AT-34 và AT-35. LV-41 đã kiểm tra mốc đủ điều kiện chốt và chạy lại trong PostgreSQL. Chưa xác minh giờ chạy thực tế của Trial, không bật chốt toàn hệ thống.
+
+Không sửa giao diện, chưa thao tác lại Chrome Helios đợt này. Đạt 2.550 API, 160 HTTP, 208 web và kiểm tra kiểu, lint còn 84 cảnh báo. Đã hoàn nguyên dữ liệu tác động số dư và xóa DB thử.
+
+Xem [báo cáo Trial và kiểm thử PostgreSQL](test-reports/2026-12-23-at34-three-trial.md).
+
 ## 23/12/2026 · AT-34, AT-35, AT-37, AT-38, AT-39 và LV-41 · Trial 588
 
 Chrome 1Office Trial trên hồ sơ HELIOSOFFICIAL. Đối chiếu hai ca trên 585, chính sách theo phòng và vị trí QA, công ăn dương khi chốt, giải trình 323, làm thêm 551 và ba sự kiện nghỉ trọn ngày. Sửa tính giờ ra và ưu tiên ngày nghỉ. Đóng AT-37, AT-38 và AT-39. Chưa xác nhận đổi loại hợp đồng đủ ngưỡng, ứng dương theo hợp đồng, đơn nghỉ dài và giờ chốt tự động.

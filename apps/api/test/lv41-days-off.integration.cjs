@@ -205,7 +205,20 @@ async function verifyPolicies() {
     }),
     /hạn mức/,
   );
-  assert.ok((await report.autoClose("2026-12-05")) > 0);
+  // Exercise the same local clock path as the worker, including an early run
+  // and a retry. Use only this script's disposable database.
+  const realNow = Date.now;
+  try {
+    Date.now = () => Date.parse("2026-12-04T23:59:59+07:00");
+    await report.autoClose();
+    assert.equal((await report.list(actor, { year: 2026, month: 11, employeeId: id })).items[0].closed, false);
+    Date.now = () => Date.parse("2026-12-05T00:00:00+07:00");
+    assert.ok((await report.autoClose()) > 0);
+    assert.equal((await report.list(actor, { year: 2026, month: 11, employeeId: id })).items[0].closed, true);
+    assert.equal(await report.autoClose(), 0);
+  } finally {
+    Date.now = realNow;
+  }
   assert.equal(await report.autoClose("2026-12-05"), 0);
   await assert.rejects(report.change(actor, input("add", "2026-11-03", 1)), /chốt/);
   await report.change(actor, input("reopen", "2026-11-01"));

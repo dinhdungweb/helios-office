@@ -567,7 +567,7 @@ export class AttendanceTemplateService {
       annualNeeded&&ids.length?furloughSettings(this.prisma):null,
       needsLeave&&ids.length?loadTimesheetLeave(this.prisma,ids,from,to,timezone,true,annualNeeded,details.leave):null,
       columns.includes("compensatoryUnits")||compensationNeeded?readOvertimePolicy(this.prisma):null,
-      (file||columns.includes("workplace")||formulas.length>0)&&ids.length?this.prisma.contract.findMany({where:{employeeId:{in:ids},status:{in:["active","superseded","terminated"]},startDate:{lte:new Date(to)},AND:[{OR:[{endDate:null},{endDate:{gte:new Date(from)}}]},{OR:[{terminatedAt:null},{terminatedAt:{gte:new Date(from)}}]}]},select:{id:true,code:true,type:true,contractTypeId:true,contractType:{select:{name:true,durationMonths:true,isProbation:true}},workingHours:true,signedDate:true,workMode:true,employeeId:true,startDate:true,endDate:true,terminatedAt:true,workplaceId:true,appendices:{where:{effectiveFrom:{lte:new Date(to)}},select:{code:true,effectiveFrom:true,effectiveTo:true,changes:true},orderBy:[{effectiveFrom:"desc"},{id:"asc"}]}},orderBy:[{startDate:"desc"},{id:"asc"}]}):[]
+      (annualNeeded||file||columns.includes("workplace")||formulas.length>0)&&ids.length?this.prisma.contract.findMany({where:{employeeId:{in:ids},status:{in:["active","superseded","terminated"]},startDate:{lte:new Date(to)},AND:[{OR:[{endDate:null},{endDate:{gte:new Date(from)}}]},{OR:[{terminatedAt:null},{terminatedAt:{gte:new Date(from)}}]}]},select:{id:true,code:true,type:true,contractTypeId:true,contractType:{select:{name:true,durationMonths:true,isProbation:true}},workingHours:true,signedDate:true,workMode:true,employeeId:true,startDate:true,endDate:true,terminatedAt:true,workplaceId:true,appendices:{where:{effectiveFrom:{lte:new Date(to)}},select:{code:true,effectiveFrom:true,effectiveTo:true,changes:true},orderBy:[{effectiveFrom:"desc"},{id:"asc"}]}},orderBy:[{startDate:"desc"},{id:"asc"}]}):[]
     ]);
     const [autoRules,decisionRows,probationRows]=await Promise.all([
       monthKeys.has("FULL_CHECKINOUT")?templateAutomaticRules(this.prisma,ids,from,to):[],
@@ -751,6 +751,11 @@ export class AttendanceTemplateService {
         ...(salaryNeeded?salaryMonth(employeePay,segment?.to??to,this.pii,monthKeys,segment?.from??from):{}),
         ...decisions(employee.id,segment?.from??from,segment?.to??to),
         ...(annualConfig&&leave?furloughValues(leave,annualConfig,{
+          contracts:contracts.filter(c=>c.employeeId===employee.id).map(c=>({
+            type:c.type,typeId:c.contractTypeId,probation:c.contractType?.isProbation??false,
+            start:c.startDate.toISOString().slice(0,10),
+            end:(c.terminatedAt??c.endDate)?.toISOString().slice(0,10)??null,
+          })),
           id:employee.id,departmentIds:rowPath.map(d=>d.id),positionId:rowPosition?.id??null,
           titleId:rowJobTitle?.id??null,levelId:jobTitles.find(title=>title.id===rowJobTitle?.id)?.levelId??null
         },segment?.from??from,segment?.to??to):{}),

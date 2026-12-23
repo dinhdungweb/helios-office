@@ -7,6 +7,8 @@ import {
   policyMonth,
   policyFor,
   policyAdvance,
+  historicalAdvance,
+  hasPolicyContract,
 } from "./leave-policy-engine";
 import type {
   LeavePolicyConfiguration,
@@ -129,7 +131,8 @@ export function personalLeavePeriods(
       : null;
   const active = choose(today);
   const policyNumber =
-    active && config ? config.policies.indexOf(active) + 1 : null;
+    active && config && person && hasPolicyContract(active, person.contracts, today, today)
+      ? config.policies.indexOf(active) + 1 : null;
   const period = (y: number, month?: number) => {
     const key = month ? y + "-" + String(month).padStart(2, "0") : String(y);
     const nominal = month ? monthEnd(key) : key + "-12-31";
@@ -183,6 +186,9 @@ export function personalLeavePeriods(
       value.advance = round(
         value.advance + policyAdvance(config, person, today),
       );
+    }
+    if (month && end < today && rule && person) {
+      value.advance = round(value.advance + historicalAdvance(rule, person, start, end));
     }
     value.remaining = round(value.total.closing + value.advance);
     // Monthly seniority is split into new grants and the prior closing balance.

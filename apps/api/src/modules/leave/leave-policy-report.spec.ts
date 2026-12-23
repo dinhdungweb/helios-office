@@ -4,7 +4,8 @@ import {
   type PolicyMovement,
 } from "./leave-policy.types";
 import { LeaveReportService } from "./leave-report.service";
-import { calculatePolicyYear } from "./leave-policy-engine";
+import { personalLeavePeriods } from "./personal-leave-periods";
+import { monthlyPolicyGrant, policyAdvance, policyFor, calculatePolicyYear } from "./leave-policy-engine";
 import { leaveSnapshot, type Movement } from "./leave-report-math";
 const person: PolicyPerson = {
   id: "qa",
@@ -182,5 +183,103 @@ describe("AT-35 policy ledger and report agree", () => {
     );
     expect(r.closing.carryover).toBe(5);
     expect(r.closing.carryLots).toEqual([{ amount: 5, expires: "2027-06-30" }]);
+  });
+});
+
+describe("AT-34/35 Trial 13155, contracts 7324 and 7325", () => {
+  const common = { ...defaultLeavePolicy("shared", "2023-12"), contractTypes: ["permanent"], minimumWorkedDays: 20 };
+  const scoped = {
+    ...defaultLeavePolicy("qa", "2026-07"), to: "2027-01",
+    departments: ["qa"], positions: ["qa-role"], contractTypes: ["training", "part-time"],
+    startSource: "first_contract", accrueFrom: "eligibility" as const,
+    cycleMonth: 7, cycleEndMonth: 6, cycleEndYear: "next" as const,
+    advanceEnabled: true, advanceMode: "custom" as const, advanceDays: 2, advanceMinimumMonths: 1,
+    longUnpaidExcluded: true, longUnpaidLeaveCutoff: 15, longUnpaidReturnCutoff: 15,
+  };
+  const config = { monthlyStartDay: 1, policies: [common, scoped] };
+  const staff = {
+    ...person, start: "2025-01-01", departmentIds: ["qa"], positionId: "qa-role",
+    contracts: [
+      { type: "probation", typeId: "training", start: "2026-09-15", end: "2026-11-14", probation: true },
+      { type: "official", typeId: "part-time", start: "2026-11-15", end: "2026-12-31", probation: false },
+    ],
+  };
+  const opening = { annual: 0, seniority: 0, carryover: 0, carryExpiry: null };
+  const today = "2026-12-23";
+  const employment = { startDate: staff.start, endDate: null };
+  const result = calculatePolicyYear(config, staff, 2026, today, opening, []);
+  const movements = Object.values(result.entries);
+
+  it("uses the applicable contract, defers Sep 15, and grants November only once", () => {
+    expect(policyFor(config, staff, "2026-11")).toBe(scoped);
+    expect(["09", "10", "11", "12"].map(m =>
+      monthlyPolicyGrant(config, staff, "2026-" + m, today).annual)).toEqual([0, 2, 1, 1]);
+    expect(result.closing.annual).toBe(4);
+    expect(policyAdvance(config, staff, today)).toBe(2);
+    expect(policyAdvance(config, staff, "2026-10-14")).toBe(0);
+    expect(policyAdvance(config, staff, "2026-11-30")).toBe(0);
+    expect(policyAdvance(config, { ...staff, positionId: "other" }, today)).toBe(0);
+    expect(monthlyPolicyGrant(config, { ...staff, contracts: [] }, "2026-11", today).annual).toBe(0);
+    const switched = { ...staff, contracts: [
+      staff.contracts[0], { ...staff.contracts[1], typeId: "permanent" },
+    ] };
+    expect(policyFor(config, switched, "2026-10")).toBe(scoped);
+    expect(policyFor(config, switched, "2026-12")).toBe(common);
+  });
+
+  it("shows the two-day allowance in each eligible month without accumulating it", () => {
+    const detail = personalLeavePeriods(new Map([[2026, movements]]), today, employment, config, staff);
+    expect(detail.policyNumber).toBe(2);
+    expect(detail.months.slice(0, 4).map(m => [m.remaining, m.advance])).toEqual([[6, 2], [5, 2], [4, 2], [0, 0]]);
+    expect(detail.annual[0]).toMatchObject({ remaining: 6, advance: 2 });
+    const noMatch = personalLeavePeriods(new Map(), today, employment, config, { ...staff, contracts: [] });
+    expect(noMatch.policyNumber).toBeNull();
+    expect(noMatch.months[0].advance).toBe(0);
+  });
+
+  it("retains the Sep credit across the 1–30 Oct HR suspension, but never credits Oct", () => {
+    const suspended = { ...staff, suspensions: [{ from: "2026-10-01", to: "2026-10-30", maternity: false }] };
+    const grants = (p: PolicyPerson, rules = config) => ["09", "10", "11", "12"].map(m =>
+      monthlyPolicyGrant(rules, p, "2026-" + m, today).annual);
+    expect(grants(suspended)).toEqual([0, 0, 2, 1]);
+    expect(grants({ ...staff, suspensions: [{ from: "2026-10-01", to: "2026-10-29", maternity: false }] }))
+      .toEqual([0, 2, 1, 1]);
+    expect(grants(suspended, { ...config, policies: [common, { ...scoped, previousMonths: "discard" }] }))
+      .toEqual([0, 0, 1, 1]);
+    expect(grants({ ...staff, suspensions: [{ from: "2026-10-01", to: "2026-11-30", maternity: false }] }))
+      .toEqual([0, 0, 0, 2]);
+    expect(policyAdvance(config, suspended, "2026-10-31")).toBe(2);
+    expect(calculatePolicyYear(config, suspended, 2026, today, opening, []).closing.annual).toBe(3);
+  });
+
+  it("projects October and November on the report used by the list and export", async () => {
+    const db = {
+      department: { findMany: async () => [{ id: "branch", parentId: "qa" }] },
+      employee: { findMany: async () => [{
+        id: "qa", code: "QA", fullName: "QA", startDate: new Date(staff.start), endDate: null,
+        departmentId: "branch", positionId: staff.positionId, contracts: staff.contracts.map(c => ({
+          type: c.type, contractTypeId: c.typeId, startDate: new Date(c.start), endDate: new Date(c.end),
+        })),
+      }] },
+      leaveBalance: { findMany: async () => [{
+        employeeId: "qa", leaveType: { code: "annual" }, entitled: 4, used: 0, pending: 0, adjusted: 0,
+        carriedOver: 0, expired: 0, transactions: movements.map(m => ({ ...m, effectiveDate: new Date(m.date) })),
+      }] },
+    };
+    const readPerson = jest.fn(async () => staff);
+    const reports = new LeaveReportService(db as never, { employeeWhere: () => ({}) } as never,
+      {} as never, {} as never, undefined, {
+        configuration: async () => config, person: readPerson,
+      } as never);
+    jest.useFakeTimers({ now: new Date(today) });
+    try {
+      for (const month of [10, 11, 12]) {
+        const [row] = await reports.load({ year: 2026, month }, {} as never);
+        expect(row).toMatchObject({ advance: 2, remaining: month - 6 });
+        expect(readPerson).toHaveBeenCalledTimes(month === 12 ? 1 : 0);
+      }
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

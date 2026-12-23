@@ -1,3 +1,11 @@
+## 23/12/2026 · AT-34, AT-35 và LV-41 · QA 13155
+
+Đã đẩy 9cc1977 lên main. [GitHub Actions](https://github.com/dinhdungweb/helios-office/actions/runs/51232401708) bị chặn do thanh toán. Nhánh codex/AT-34-trial-three có thay đổi kế tiếp, chưa đẩy, chưa triển khai. Phát hành API và worker cùng nhau, không có migration.
+
+Đóng AT-34 và AT-35. LV-41 còn xác minh giờ chạy tự động trên môi trường tách biệt hoặc qua nhật ký thực thi. Cấu hình Trial đang Thủ công toàn hệ thống. AT-33 để sau. Đã gỡ hai hợp đồng và chính sách thử, hoàn trạng thái làm việc, đơn 1195 Không duyệt, số dư phép QA 13155 về 0. Lịch sử thử còn trên Trial.
+
+Xem [báo cáo Trial và kiểm thử PostgreSQL](test-reports/2026-12-23-at34-three-trial.md).
+
 ## 23/12/2026 · AT-34, AT-35, AT-37, AT-38, AT-39 và LV-41 · Trial 588
 
 Đã đẩy aea2c6f lên main, hiện có trong 3a4efaf. [GitHub Actions](https://github.com/dinhdungweb/helios-office/actions/runs/51226976296) không khởi chạy vì tài khoản gặp vấn đề thanh toán. Nhánh codex/AT-38-six-trial từ 3a4efaf có bản sửa mới cho tự chốt khi có giải trình ra và ưu tiên ngày nghỉ trọn ngày. Chưa đẩy bản mới, chưa triển khai. Khi phát hành cần đồng bộ API và worker, không có migration.

@@ -32,10 +32,10 @@ export function policyFor(
   person: Pick<
     PolicyPerson,
     "id" | "departmentIds" | "positionId" | "titleId" | "levelId"
-  >,
+  > & Partial<Pick<PolicyPerson, "contracts">>,
   month: string,
 ) {
-  const matches = config.policies.filter(
+  const scoped = config.policies.filter(
     (p) =>
       p.from <= month &&
       (!p.to || p.to >= month) &&
@@ -49,8 +49,18 @@ export function policyFor(
         (!!person.levelId && p.levels.includes(person.levelId))) &&
       (!p.employees.length || p.employees.includes(person.id)),
   );
+  if (!scoped.length) return null;
+  // Trial 7324/7325: the first scope may cover the entire company but
+  // accept only permanent contracts. Check the actual payroll window.
+  const { start, end } = windowOf(config, month);
+  const contracts = person.contracts;
+  const eligible = contracts
+    ? scoped.filter(p => hasPolicyContract(p, contracts, start, end))
+    : scoped;
+  // Keep the scoped restriction when no contract qualifies. Returning null
+  // here would switch the accrual engine to the legacy statutory grant.
+  const matches = eligible.length ? eligible : scoped;
   const first = matches[0];
-  if (!first) return null;
   // Trial 13165 kept the first eligible scope even when a later department
   // rule covered the month. Revisions of the same scope still supersede it.
   const scopeFields = [
@@ -86,6 +96,28 @@ export function contractMatches(
     (!!c.typeId && types.includes(c.typeId))
   );
 }
+export function hasPolicyContract(
+  rule: LeavePolicyRule, contracts: PolicyPerson["contracts"], start: string, end: string,
+) {
+  return !rule.contractTypes.length || contracts.some(c =>
+    c.start <= end && (!c.end || c.end >= start) && contractMatches(c, rule.contractTypes));
+}
+
+// Historical monthly reports retain a fixed allowance earned during the
+// period even when the qualifying contract ended before the last day.
+// Never use this projection to authorize a new leave request.
+export function historicalAdvance(
+  rule: LeavePolicyRule, person: Pick<PolicyPerson, "contracts" | "hasTermination">, start: string, end: string,
+) {
+  if (!rule.advanceEnabled || rule.advanceMode !== "custom" ||
+      (rule.blockAdvanceOnTermination && person.hasTermination)) return 0;
+  return person.contracts.some(c =>
+    contractMatches(c, rule.contractTypes) && contractMatches(c, rule.advanceContracts) &&
+    (!c.end || c.end >= start) &&
+    addMonths(c.start, rule.advanceMinimumMonths) <= (c.end && c.end < end ? c.end : end)
+  ) ? rule.advanceDays : 0;
+}
+
 function sourceDate(source: string, person: PolicyPerson, p: LeavePolicyRule) {
   if (source === "hire") return person.start;
   if (source === "official") return person.official;
@@ -365,13 +397,28 @@ export function monthlyPolicyGrant(
     grant = contractAnchor;
   if (grant > asOf || (person.end && grant > person.end)) return vestedOnly;
   const included = [month];
-  if (month === firstMonth && p.previousMonths !== "discard") {
+  // Trial 13155: the deferred September grant survived an October
+  // suspension. Pay it once on return, without crediting suspended months.
+  if (p.previousMonths !== "discard" && accrue.slice(0, 7) < firstMonth) {
     const first = accrue.slice(0, 7);
     const skipFirst = p.previousMonths === "exclude_contract_month" &&
       p.joinCutoff !== null && Number(accrue.slice(8)) >= p.joinCutoff;
     const cycle = cycleStart(p, start, config).slice(0, 7);
-    for (let m = first < cycle ? cycle : first; m < month; m = monthAdd(m, 1)) {
-      if (m !== first || !skipFirst) included.push(m);
+    let creditMonth = firstMonth;
+    if (firstMonth > cycle && firstMonth >= p.from) {
+      while (creditMonth < month) {
+        const period = windowOf(config, creditMonth);
+        if (!suspended(p, person, period.start, period.end) ||
+            policyFor(config, person, creditMonth) !== p) break;
+        creditMonth = monthAdd(creditMonth, 1);
+      }
+    }
+    if (creditMonth === month) {
+      for (let m = first < cycle ? cycle : first; m < firstMonth; m = monthAdd(m, 1)) {
+        const period = windowOf(config, m);
+        if ((m !== first || !skipFirst) && !suspended(p, person, period.start, period.end))
+          included.push(m);
+      }
     }
   }
   const annual = included.reduce((s, m) => s + monthlyDays(p, m), 0),
@@ -776,7 +823,7 @@ export function policyAdvance(
       (c) =>
         c.start <= asOf &&
         (!c.end || c.end >= asOf) &&
-        contractMatches(c, p.advanceContracts),
+        contractMatches(c, p.contractTypes) && contractMatches(c, p.advanceContracts),
     )
     .sort((a, b) => a.start.localeCompare(b.start))[0];
   if (!contract || addMonths(contract.start, p.advanceMinimumMonths) > asOf)
