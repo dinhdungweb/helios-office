@@ -37,6 +37,8 @@ export interface ImportHandler<T = unknown> {
   readonly title: string;
   // The caller needs at least one; the data scope is the widest among those held.
   readonly permissionKeys: readonly string[];
+  // Narrow the catalog for imports with additional domain-specific permission checks.
+  visibleFor?(user: AuthenticatedUser): boolean;
   readonly columns: readonly SheetColumn[];
   // Set instead of `columns` to read the file by the user's own field → column mapping. Such a type
   // has no template; `columns` stays empty and row values are keyed by field.

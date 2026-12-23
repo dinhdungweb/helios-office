@@ -11,7 +11,7 @@ export async function ContractImportPage({ screen, id }: { screen: ImportScreen;
   const result = await contractImportFields(screen === "salary");
   if (!result.ok) return <ContractDenied />;
   return (
-    <UserFrame title="Hợp đồng lao động" activeModule="hcns-contracts">
+    <UserFrame title={screen === "salary" ? "Import" : ""} showSearch={false} activeModule="hcns-contracts">
       <ContractImportScreen key={id ?? screen} screen={screen} id={id} config={result.data} />
     </UserFrame>
   );

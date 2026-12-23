@@ -1,3 +1,4 @@
+import { ContractImportController } from "./contract-import.controller";
 import { ConfigService } from "@nestjs/config";
 import { Workbook } from "exceljs";
 import type { AuthenticatedUser } from "../auth/auth.types";
@@ -145,5 +146,50 @@ describe("CT-15 mapped contract imports", () => {
     ]);
     await expect(handler.commit(rows, context)).rejects.toThrow();
     expect(write).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("CT-15 import discovery and Trial error files", () => {
+  it("requires both grants for salary discovery and preserves the standard catalog", () => {
+    const { registry } = fixture();
+    const types = (keys: string[]) => registry.available(user(keys)).imports.map((i) => i.type);
+    expect(types(rights)).toEqual([RECORDS, SALARIES]);
+    expect(types([rights[0]])).toEqual([RECORDS]);
+    expect(types([rights[1]])).toEqual([]);
+    expect(types(["permission.hrm-contracts.view"])).toEqual([]);
+  });
+
+  it("exports only rejected rows as editable Trial columns with literal values and Vietnamese dates", async () => {
+    const { svc } = fixture();
+    const fields = recordFields.filter((f) => f.required);
+    const options = {
+      mapping: fields.map((f, i) => ({ field: f.key, column: "ABCD"[i] })),
+      labels: Object.fromEntries(fields.map((f) => [f.key, f.label]))
+    };
+    const db = {
+      auditLog: { findMany: async () => [] },
+      importJob: {
+        findFirst: async () => ({ createdBy: { displayName: "QA" }, options, type: RECORDS })
+      }
+    };
+    jest.spyOn(svc, "report").mockResolvedValue([
+      { row: 2, name: "", cells: { code: "OK" }, issues: [] },
+      {
+        row: 3,
+        name: "",
+        cells: { code: "=1+1", employeeCode: "00001", contractTypeId: "QA", startDate: "2098-03-01" },
+        issues: [{ column: "employeeCode", message: "Không nhận diện được" }]
+      }
+    ]);
+    const controller = new ContractImportController(db as unknown as PrismaService, svc);
+    const data = await controller.errors(user(rights), "QA");
+    const book = new Workbook();
+    await book.xlsx.load(Buffer.from(data.base64, "base64") as unknown as Parameters<typeof book.xlsx.load>[0]);
+    const sheet = book.getWorksheet("Sheet1")!;
+    expect(sheet.rowCount).toBe(2);
+    expect((sheet.getRow(1).values as unknown[]).slice(1)).toEqual(["Mã HĐ", "Nhân sự", "Tên hợp đồng", "Hiệu lực từ ngày", "Lỗi"]);
+    expect((sheet.getRow(2).values as unknown[]).slice(1)).toEqual(["=1+1", "00001", "QA", "01/03/2098", "Nhân sự chưa nhập"]);
+    expect(sheet.getCell("A1").font).toMatchObject({ bold: true, name: "Calibri", size: 12 });
+    expect(sheet.getCell("A2").formula).toBeUndefined();
   });
 });

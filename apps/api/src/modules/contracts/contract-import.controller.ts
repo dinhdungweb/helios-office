@@ -11,11 +11,11 @@ import {
   UseGuards
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import type { TransferContext, RowIssue } from "../../common/import-export/import-export.types";
 import { holdsAny } from "../../common/import-export/import-export.registry";
-import { writeSheet } from "../../common/import-export/spreadsheet";
+import { Workbook } from "exceljs";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
@@ -68,9 +68,11 @@ export class ContractImportController {
       orderBy: { createdAt: "desc" },
       select: { options: true }
     });
-    const mapping = (last?.options as { mapping?: { field: string; column: string }[] })?.mapping ?? [];
+    const previous = last?.options as { mapping?: { field: string; column: string }[]; replace?: boolean } | null;
+    const mapping = previous?.mapping ?? [];
     return {
       fields,
+      replace: salary && previous?.replace === true,
       mapping: mapping.filter((m) => fields.some((f) => f.key === m.field)),
       canPay: holdsAny(user, SALARY_MANAGE_PERMISSIONS)
     };
@@ -83,7 +85,10 @@ export class ContractImportController {
     });
     return {
       createdById: owner,
-      type: { in: holdsAny(user, SALARY_MANAGE_PERMISSIONS) ? [RECORDS, SALARIES] : [RECORDS] },
+      // A regular workbook can also include salary columns. Filter before counting and paging.
+      ...(holdsAny(user, SALARY_MANAGE_PERMISSIONS)
+        ? { type: { in: [RECORDS, SALARIES] } }
+        : { type: RECORDS, options: { path: ["salaryScope"], equals: Prisma.DbNull } }),
       id: { notIn: removed.map((r) => r.entityId).filter((s): s is string => !!s) }
     };
   }
@@ -138,7 +143,7 @@ export class ContractImportController {
     const labels = opts?.labels as Record<string, string>;
     const columns = (opts?.mapping as { field: string; column: string }[]).map(({ field, column }) => ({
       key: field,
-      header: labels[field],
+      header: field === "employeeCode" ? "Nhân sự" : labels[field],
       column
     }));
     const rows = await this.sheets.report(
@@ -170,17 +175,25 @@ export class ContractImportController {
     const { columns, rows } = await this.report(user, id);
     const rejected = rows.filter((r) => r.issues.length);
     if (!rejected.length) throw new NotFoundException();
-    const file = await writeSheet(
-      "Lỗi import",
-      [...columns, { key: "_row", header: "Dòng Excel" }, { key: "_error", header: "Lỗi", width: 60 }],
-      rejected.map((r) => ({
-        ...r.cells,
-        _row: r.row,
-        _error: r.issues
-          .map((issue) => [columns.find((c) => c.key === issue.column)?.header, issue.message].filter(Boolean).join(" - "))
-          .join("\n")
-      }))
-    );
-    return { fileName: "loi-import-hop-dong.xlsx", base64: file.toString("base64") };
+    const book = new Workbook();
+    const sheet = book.addWorksheet("Sheet1");
+    const dates = new Set(["startDate", "endDate", "signedDate", "effectiveFrom"]);
+    const font = { name: "Calibri", size: 12, color: { argb: "FF000000" } };
+    sheet.addRow([...columns.map((c) => c.header), "Lỗi"]).font = { ...font, bold: true };
+    for (const row of rejected) {
+      // Preserve text, including leading zeroes and formula-like values, for re-import.
+      const values = columns.map(({ key }) => {
+        const raw = row.cells[key] ?? "";
+        return dates.has(key) ? raw.replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$3/$2/$1") : raw;
+      });
+      const messages = row.issues.map(({ column, message }) => {
+        const label = columns.find((c) => c.key === column)?.header;
+        if (column === "employeeCode" && message === "Không nhận diện được") return "Nhân sự chưa nhập";
+        return [label, message].filter(Boolean).join(" - ");
+      });
+      sheet.addRow([...values, messages.join("\n")]).font = font;
+    }
+    const file = Buffer.from(await book.xlsx.writeBuffer());
+    return { fileName: `import-errors-${id}.xlsx`, base64: file.toString("base64") };
   }
 }

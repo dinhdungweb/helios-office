@@ -98,7 +98,7 @@ function SheetForm({ salary, config }: { salary: boolean; config: ContractMappin
   const next = useRef(pairs.length);
   const [from, setFrom] = useState("2"),
     [to, setTo] = useState(""),
-    [mode, setMode] = useState("keep");
+    [mode, setMode] = useState(salary && config.replace ? "replace" : "keep");
   const [file, setFile] = useState<File>(),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
@@ -107,6 +107,7 @@ function SheetForm({ salary, config }: { salary: boolean; config: ContractMappin
   function submit(e: FormEvent) {
     e.preventDefault();
     if (!file) return setError("Chưa đính kèm file import");
+    if (salary && !mode) return setError("Chưa chọn kiểu import dữ liệu.");
     if (!Number.isInteger(+from) || +from < 1 || (to && (!Number.isInteger(+to) || +to < +from)))
       return setError("Khoảng hàng không hợp lệ.");
     if (!pairs.length || pairs.some((p) => !p.field || !p.column)) return setError("Chọn đủ trường dữ liệu và cột.");
@@ -189,12 +190,12 @@ function SheetForm({ salary, config }: { salary: boolean; config: ContractMappin
           )}
           {salary ? (
             <>
-              <label className={css.field + " " + styles.mode}>
+              <div className={css.field + " " + styles.mode + " " + styles.picker}>
                 <span>
                   Import dạng <b>*</b>
                 </span>
                 <FormSelect
-                  placeholder="Import dạng"
+                  placeholder="Kiểu import dữ liệu vào"
                   ariaLabel="Import dạng"
                   menuLabel="Import dạng"
                   value={mode}
@@ -202,12 +203,20 @@ function SheetForm({ salary, config }: { salary: boolean; config: ContractMappin
                   disabled={busy}
                   onValueChange={setMode}
                   options={[
-                    { value: "keep", label: "Giữ toàn bộ bản dữ liệu cũ và thêm cả dữ liệu mới" },
+                    {
+                      value: "keep",
+                      label: "Giữ toàn bộ bản dữ liệu cũ và thêm cả dữ liệu mới",
+                      description: "Dữ liệu cùng thời gian thì được thay thế bằng dữ liệu mới, còn lại sẽ thêm mới tất cả"
+                    },
                     { value: "replace", label: "Xóa toàn bộ dữ liệu cũ, thay thế bằng dữ liệu mới" }
                   ]}
                 />
-              </label>
-              {mode === "keep" && <p>Dữ liệu cùng thời gian sẽ được thay thế bằng dữ liệu mới, còn lại sẽ thêm mới tất cả.</p>}
+                {mode && (
+                  <button type="button" disabled={busy} aria-label="Bỏ chọn kiểu import" onClick={() => setMode("")}>
+                    <X size={16} />
+                  </button>
+                )}
+              </div>
             </>
           ) : (
             <p>
@@ -245,7 +254,7 @@ function SheetForm({ salary, config }: { salary: boolean; config: ContractMappin
                 />
               </label>
             </div>
-            <div className={css.columnLabels}>
+            <div className={css.columnLabels + " " + styles.labels}>
               <span>
                 Trường dữ liệu <b>*</b>
               </span>
@@ -267,6 +276,7 @@ function SheetForm({ salary, config }: { salary: boolean; config: ContractMappin
                     menuLabel="Trường dữ liệu"
                     value={p.field}
                     disabled={busy}
+                    floating
                     creatable
                     registeredOnly
                     placeholder="Trường dữ liệu"
@@ -293,6 +303,7 @@ function SheetForm({ salary, config }: { salary: boolean; config: ContractMappin
                     menuLabel="Cột"
                     value={p.column}
                     disabled={busy}
+                    floating
                     creatable
                     registeredOnly
                     placeholder="Cột"
@@ -324,7 +335,7 @@ function SheetForm({ salary, config }: { salary: boolean; config: ContractMappin
             <Button
               type="button"
               variant="text"
-              className={css.add}
+              className={css.add + " " + styles.add}
               icon={<Plus size={18} />}
               aria-label="Thêm trường dữ liệu"
               disabled={busy || pairs.length >= Math.min(config.fields.length, 80)}
@@ -567,7 +578,7 @@ export function ContractImportScreen({ screen, id, config }: { screen: ImportScr
                         <th>Kết quả</th>
                         {detail.bad > 0 && <th className={styles.missing}>Không cập nhật</th>}
                         {detail.columns.map((c) => (
-                          <th key={c.key}>{c.key === "employeeCode" ? "Nhân sự" : c.header}</th>
+                          <th key={c.key}>{c.header}</th>
                         ))}
                       </tr>
                     </thead>

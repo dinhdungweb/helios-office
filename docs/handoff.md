@@ -1,3 +1,9 @@
+## 23/12/2026 · CT-15 · Hậu kiểm Import hợp đồng
+
+Chrome Trial và production cùng hồ sơ. Đã kiểm tra biểu mẫu hợp đồng, biểu mẫu lương, lịch sử và chi tiết. QA giới hạn phòng riêng. Quyền xem chỉ có Export, quản lý hợp đồng có hai mục Import, thêm quản lý lương có ba mục và mở thêm hai trường lương. Nhật ký QA production ef76f2d6-7c77-42bc-ad81-aa2b487f9a0d có 0/1 dòng hợp lệ. Mã nhân sự thử và tên loại hợp đồng đều không nhận diện được. Không tạo hợp đồng hoặc lương. Giữ kiểm soát truy cập trực tiếp chặt hơn Trial 1431 và xác nhận thay thế lương.
+
+Mẫu tải production khớp Trial về Sheet1, tiêu đề, lọc, phông và độ rộng. So với Trial import-errors-4016.xlsx, bản sửa trên dữ liệu QA trùng khớp 5 cột, giá trị dòng lỗi, ngày và Calibri 12. Đã chỉnh tiêu đề, cuộn riêng, ghép cột và menu lương. Chrome QA ở 1920 × 791 xác nhận tọa độ cột của bảng chi tiết 7 cột và lịch sử sau khi làm tròn. PostgreSQL tách biệt kiểm tra lọc trước phân trang, mất quyền, trùng, thay kỳ. Chờ xác nhận bản phát hành trên máy chủ, tải lại Excel lỗi và đóng tài khoản QA sau kiểm tra.
+
 ## 23/12/2026 · AT-34, AT-35 và LV-41 · QA 13155
 
 Đã đẩy 9cc1977 lên main. [GitHub Actions](https://github.com/dinhdungweb/helios-office/actions/runs/51232401708) bị chặn do thanh toán. Nhánh codex/AT-34-trial-three có thay đổi kế tiếp, chưa đẩy, chưa triển khai. Phát hành API và worker cùng nhau, không có migration.

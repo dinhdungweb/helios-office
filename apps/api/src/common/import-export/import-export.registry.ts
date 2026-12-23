@@ -39,7 +39,9 @@ export class ImportExportRegistry {
       ...("mappingFields" in handler && handler.mappingFields ? { mappingFields: handler.mappingFields.map(({ key, label, required }) => ({ key, label, required: Boolean(required) })) } : {})
     });
     return {
-      imports: [...this.imports.values()].filter((handler) => holdsAny(user, handler.permissionKeys)).map(describe),
+      imports: [...this.imports.values()]
+        .filter((handler) => holdsAny(user, handler.permissionKeys) && (handler.visibleFor?.(user) ?? true))
+        .map(describe),
       exports: [...this.exports.values()].filter((handler) => holdsAny(user, handler.permissionKeys)).map(describe)
     };
   }

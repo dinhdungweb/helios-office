@@ -1,9 +1,17 @@
-.page {
+:global(.user-workspace):has(> .page) > :global(.user-topbar) {
+  min-height: 60px;
+}
+.page.page {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 60px);
+  min-height: 310px;
   min-width: 0;
   max-width: 100%;
 }
 .page > header {
   min-height: 50px;
+  padding-block: 7px;
   flex-wrap: wrap;
 }
 .page > header h2 {
@@ -20,6 +28,8 @@
   color: var(--color-text-secondary);
 }
 .page .form {
+  flex: 1;
+  min-height: 0;
   border-top-width: 16px;
 }
 .page .form :global(.form-control) {
@@ -29,11 +39,13 @@
   height: 52px;
 }
 .mode {
-  margin-top: 24px;
+  margin-top: 20px;
 }
 .report {
   border: 16px solid var(--color-app-background);
-  min-height: calc(100dvh - 160px);
+  flex: 1;
+  min-height: 0;
+  border-bottom: 0;
 }
 .report table {
   white-space: nowrap;
@@ -136,9 +148,6 @@
   position: relative;
   min-width: 0;
 }
-.picker:first-child :global(.form-control) {
-  height: 53px;
-}
 .page .form .picker:nth-child(2) :global(.form-control) {
   height: 48px;
 }
@@ -161,12 +170,14 @@
   opacity: 1;
 }
 .page .pager {
-  height: 45px;
+  height: 46px;
   border: 0;
+  border-bottom: 1px solid var(--color-border-subtle);
   font-size: 14px;
   gap: 20px;
 }
 .report .inner {
+  height: 100%;
   border: 0;
 }
 .page .report {
@@ -192,7 +203,7 @@
   width: 12.7%;
 }
 .history :is(td, th):nth-child(5) {
-  width: 8.8%;
+  width: 8.76%;
 }
 .history :is(td, th):nth-child(6) {
   width: 11%;
@@ -254,7 +265,7 @@
 .form:not(.salary) label:has(input[type=file]) + p { margin-top:20px; }
 .page .form summary { margin-bottom:20px; }
 .page .form input[type=number] { padding-inline:11px; }
-.page .form .picker:first-child :global(.form-control) { height:53px; }
+.page .form .picker:first-child :global(.form-control) { height: 52.65625px; }
 .page .form .required .picker:first-child :global(.form-control) > span { color:var(--color-danger); }
 .page .form .required .picker:first-child :global(.form-control) {color:var(--color-danger);}
 .report .inner .history :is(td,th):first-child { width:50px;min-width:50px;padding-inline:16px; }
@@ -270,3 +281,56 @@
 .report .inner .detail:has(.missing):has(th:nth-child(7)):not(:has(th:nth-child(8))) th:nth-child(5),
 .report .inner .detail:has(.missing):has(th:nth-child(7)):not(:has(th:nth-child(8))) th:nth-child(6){width:23%;}
 .detail .bad,.detail .good,.count {line-height:17px;}
+
+.form .labels {
+  margin-top: -4px;
+  margin-bottom: 5px;
+}
+.form .labels b {
+  vertical-align: top;
+  line-height: 14px;
+}
+.page .form .mode :global(.form-control) { height: 48px; }
+.page .form .add {
+  border-radius: 50%;
+  border: 1px solid var(--color-border-subtle);
+  width: 24px;
+  height: 24px;
+  min-height: 24px;
+}
+
+.page .form > div:first-child {
+  min-height: 0;
+  overflow: auto;
+}
+.page .form > footer {
+  flex: none;
+}
+.page .form .mode :global(.form-select-option) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 8px;
+  gap: 4px;
+  width: 100%;
+  height: auto;
+  white-space: normal;
+}
+.mode :global(.form-select-option) small {
+  font-size: 12px;
+  font-style: italic;
+  color: var(--color-text-secondary);
+}
+.report .inner table th {
+  font-weight: 500;
+  line-height: 18px;
+}
+.page .form :global(.form-select-menu.form-menu-floating) {
+  position: fixed;
+  z-index: 160;
+  right: auto;
+  bottom: auto;
+  margin: 0;
+  transform: none;
+  overflow: auto;
+}

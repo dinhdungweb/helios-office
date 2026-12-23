@@ -99,6 +99,7 @@ export class ContractSheetImports implements OnModuleInit {
       type: salary ? SALARIES : RECORDS,
       title: salary ? "Import lương, phụ cấp hợp đồng" : "Import hợp đồng lao động",
       permissionKeys: CONTRACT_MANAGE_KEYS,
+      visibleFor: (user) => !salary || hasPay(user),
       columns: [],
       mappingFields: [],
       retainRowsOnCommit: true,

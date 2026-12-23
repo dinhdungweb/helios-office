@@ -204,7 +204,7 @@ export async function getContractExportHistory(page: number, query = "") {
   );
 }
 
-export type ContractMapping = {fields:MappingField[];mapping:ImportOptions["mapping"];canPay:boolean};
+export type ContractMapping = {replace:boolean;fields:MappingField[];mapping:ImportOptions["mapping"];canPay:boolean};
 export type ContractImportSummary = {
   id:string;type:string;createdAt:string;updatedAt:string;status:ImportJobView["status"];
   totalRows:number;success:number;validRows:number;owner:string;
