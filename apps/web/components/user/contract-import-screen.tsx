@@ -89,6 +89,29 @@ function Message({ message, close, confirm }: { message: string; close: () => vo
     </ModalDialog>
   );
 }
+function SalaryRowError({ row }: { row: ContractImportDetail["rows"][number] }) {
+  const [open, setOpen] = useState(false);
+  const tipId = "salary-issues-" + row.row;
+  return (
+    <span className={styles.issue} onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
+      <button
+        type="button"
+        className={styles.bad}
+        aria-describedby={tipId}
+        onFocus={() => setOpen(true)}
+        onClick={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onKeyDown={(event) => { if (event.key === "Escape") setOpen(false); }}
+      >
+        LỖI ({row.issues.length})
+      </button>
+      <span id={tipId} role="tooltip" hidden={!open}>
+        {row.issues.map((issue, index) => <span key={index}>+ {issue.message}</span>)}
+      </span>
+    </span>
+  );
+}
+
 function SheetForm({ salary, config }: { salary: boolean; config: ContractMapping }) {
   const router = useRouter();
   const defaults = salary
@@ -173,7 +196,7 @@ function SheetForm({ salary, config }: { salary: boolean; config: ContractMappin
             />
           </label>
           {file && (
-            <div className={css.fileName}>
+            <div className={css.fileName + " " + styles.attachment}>
               {file.name}
               <button
                 type="button"
@@ -427,6 +450,10 @@ export function ContractImportScreen({ screen, id, config }: { screen: ImportScr
   const offset = (page - 1) * 50;
   const selectable = history?.items.filter((j) => !pending(j.status) && !waiting(j)).map((j) => j.id) ?? [];
   const done = detail?.status === "committed";
+  const salaryReport = detail?.type === "contract-salaries";
+  const showMissing = !salaryReport && !!detail?.bad;
+  const standardSalary = salaryReport && detail.columns.length === 5 &&
+    detail.columns[0].key === "code" && detail.columns[1].key === "effectiveFrom" && detail.columns[4].key === "note";
   async function resume() {
     if (writing || !id) return;
     setWriting(true);
@@ -580,14 +607,14 @@ export function ContractImportScreen({ screen, id, config }: { screen: ImportScr
                 ))}
               {detail && !pending(detail.status) && (
                 <>
-                  <table className={styles.detail}>
+                  <table className={[styles.detail, salaryReport && styles.salaryReport, standardSalary && styles.standardSalary].filter(Boolean).join(" ")}>
                     <thead>
                       <tr>
                         <th>STT</th>
                         <th>Kết quả</th>
-                        {detail.bad > 0 && <th className={styles.missing}>Không cập nhật</th>}
+                        {showMissing && <th className={styles.missing}>Không cập nhật</th>}
                         {detail.columns.map((c) => (
-                          <th key={c.key}>{c.header}</th>
+                          <th key={c.key} data-field={c.key}>{c.header}</th>
                         ))}
                       </tr>
                     </thead>
@@ -596,7 +623,9 @@ export function ContractImportScreen({ screen, id, config }: { screen: ImportScr
                         <tr key={r.row}>
                           <td title={"Dòng Excel " + r.row}>{offset + i + 1}</td>
                           <td>
-                            {r.issues.length ? (
+                            {salaryReport && r.issues.length ? (
+                              <SalaryRowError row={r} />
+                            ) : r.issues.length ? (
                               <>
                                 <span className={styles.bad}>LỖI ({r.issues.length})</span>
                                 {r.issues
@@ -613,7 +642,7 @@ export function ContractImportScreen({ screen, id, config }: { screen: ImportScr
                               "CHỜ CẬP NHẬT"
                             )}
                           </td>
-                          {detail.bad > 0 && (
+                          {showMissing && (
                             <td>
                               {r.issues.length ? (
                                 <span className={styles.count}>{new Set(r.issues.map((issue) => issue.column)).size} cột</span>
@@ -623,6 +652,14 @@ export function ContractImportScreen({ screen, id, config }: { screen: ImportScr
                             </td>
                           )}
                           {detail.columns.map((c) => {
+                            if (salaryReport) {
+                              const value = r.cells[c.key];
+                              return (
+                                <td key={c.key} data-field={c.key}>
+                                  {value ? (c.key === "effectiveFrom" ? display(value) : value) : "--"}
+                                </td>
+                              );
+                            }
                             const errors = r.issues.filter((issue) => issue.column === c.key);
                             return (
                               <td key={c.key}>
@@ -647,7 +684,7 @@ export function ContractImportScreen({ screen, id, config }: { screen: ImportScr
                     <br /> | Bắt đầu: {fmt(detail.createdAt)} | Kết thúc: {fmt(detail.updatedAt)} | Thời lượng:{" "}
                     {((Date.parse(detail.updatedAt) - Date.parse(detail.createdAt)) / 60000).toFixed(2)} phút | Thành công:{" "}
                     {detail.success}/{detail.totalRows} bản ghi
-                    {detail.bad > 0 && " | Không cập nhật: " + detail.issues + " ô ở " + detail.bad + " dòng"}
+                    {showMissing && " | Không cập nhật: " + detail.issues + " ô ở " + detail.bad + " dòng"}
                   </p>
                 </>
               )}

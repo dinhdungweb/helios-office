@@ -10,7 +10,7 @@ import type { TransferContext } from "../../common/import-export/import-export.t
 import { readMappedSheet, validateMapping } from "../../common/import-export/spreadsheet";
 import { recordFields, recordTemplate, readCells, parsePeriod, type Issue } from "./contract-sheet";
 import { ContractSheetImports, RECORDS, SALARIES } from "./contract-sheet-imports";
-import type { ContractsService } from "./contracts.service";
+import { ContractsService } from "./contracts.service";
 
 const components = [
   { id: "gross", code: "g", name: "Lương cơ bản gross", kind: "salary" },
@@ -191,5 +191,78 @@ describe("CT-15 import discovery and Trial error files", () => {
     expect((sheet.getRow(2).values as unknown[]).slice(1)).toEqual(["=1+1", "00001", "QA", "01/03/2098", "Nhân sự chưa nhập"]);
     expect(sheet.getCell("A1").font).toMatchObject({ bold: true, name: "Calibri", size: 12 });
     expect(sheet.getCell("A2").formula).toBeUndefined();
+  });
+});
+
+describe("CT-15 salary import parity", () => {
+  it("reports a single code error for an inaccessible or missing contract, even with malformed amounts", async () => {
+    const { handler, write } = fixture();
+    const rows = ["NO-SUCH-CODE", ""].map((code, i) => ({
+      row: i + 2,
+      values: { ...salary(-8).values, code, effectiveFrom: "31/02/2098" }
+    }));
+    const result = await handler.validate(rows, ctx);
+    expect(result.map((r) => r.errors?.map((e) => e.message))).toEqual([
+      ["Mã hợp đồng không tồn tại"],
+      ["Mã hợp đồng bắt buộc phải nhập"]
+    ]);
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it("retains the old note, omitted pay items and explicit zero only when merging the same period", async () => {
+    const insert = jest.fn().mockResolvedValue({ id: "period" });
+    const service = new ContractsService(
+      {} as PrismaService, {} as DataScopeService, {} as ConstructorParameters<typeof ContractsService>[2],
+      { decryptAmount: () => 195000 } as unknown as PiiCipherService,
+      { insert } as unknown as ConstructorParameters<typeof ContractsService>[4]
+    );
+    const tx = {
+      $queryRaw: jest.fn(),
+      contract: { findFirstOrThrow: async () => ({
+        id: "c", startDate: new Date("2098-06-01"), employee: { positionId: null }, positionId: null
+      }) },
+      salaryProfile: {
+        findMany: async () => [{
+          id: "old", sourceType: "contract", sourceId: "c", effectiveFrom: new Date("2098-06-05"),
+          note: "QA-15 A", lines: [{ componentId: "phone", amount: "sealed" }]
+        }],
+        update: jest.fn()
+      },
+      auditLog: { create: jest.fn() }
+    } as unknown as Parameters<typeof service.importSalaryPeriods>[0];
+    for (const replace of [false, true]) {
+      await service.importSalaryPeriods(tx, "c", "e", [
+        { effectiveFrom: "2098-06-05", note: "QA-15 D", lines: [{ componentId: "gross", amount: 0 }] }
+      ], replace, { accountId: "a", employeeId: null });
+    }
+    expect(insert.mock.calls[0][2]).toMatchObject({
+      note: "QA-15 A", lines: [{ componentId: "gross", amount: 0 }, { componentId: "phone", amount: 195000 }]
+    });
+    expect(insert.mock.calls[1][2]).toMatchObject({
+      note: "QA-15 D", lines: [{ componentId: "gross", amount: 0 }]
+    });
+  });
+
+  it("exports the five mapped salary columns and a readable error without markup", async () => {
+    const { svc } = fixture();
+    const labels = { code: "Mã HĐ", effectiveFrom: "Từ ngày", "component:gross": "Lương cơ bản gross", "component:phone": "Điện thoại", note: "Ghi chú" };
+    const options = { mapping: Object.keys(labels).map((field, i) => ({ field, column: "ABCDE"[i] })), labels };
+    const db = {
+      auditLog: { findMany: async () => [] },
+      importJob: { findFirst: async () => ({ createdBy: { displayName: "QA" }, options, type: SALARIES }) }
+    };
+    jest.spyOn(svc, "report").mockResolvedValue([{
+      row: 4, name: "", cells: { code: "QA-NO-CONTRACT-SAL23", effectiveFrom: "2098-07-07", "component:gross": "99999", "component:phone": "12345", note: "QA-15 C" },
+      issues: [{ column: "code", message: "Mã hợp đồng không tồn tại" }]
+    }]);
+    const controller = new ContractImportController(db as unknown as PrismaService, svc);
+    const data = await controller.errors(user(rights), "salary");
+    const book = new Workbook();
+    await book.xlsx.load(Buffer.from(data.base64, "base64") as unknown as Parameters<typeof book.xlsx.load>[0]);
+    const sheet = book.getWorksheet("Sheet1")!;
+    expect((sheet.getRow(1).values as unknown[]).slice(1)).toEqual([...Object.values(labels), "Lỗi"]);
+    expect((sheet.getRow(2).values as unknown[]).slice(1)).toEqual([
+      "QA-NO-CONTRACT-SAL23", "07/07/2098", "99999", "12345", "QA-15 C", "Mã hợp đồng không tồn tại"
+    ]);
   });
 });

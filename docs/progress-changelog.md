@@ -1,3 +1,13 @@
+## 23/12/2026 · CT-15 · Nhập lương và phụ cấp
+
+Trong cùng hồ sơ Chrome, mở danh sách hợp đồng → Import → Import lương, phụ cấp hợp đồng. Trial cho ghép cột từ .xlsx, không có liên kết tải mẫu riêng. Thử thiếu tệp, tìm và chọn lại trường, nhớ lựa chọn, đọc lịch sử và chi tiết. Dùng 5 cột Mã HĐ, Từ ngày, Lương cơ bản gross, Điện thoại, Ghi chú. Giữ tên chế độ trên Helios đã sửa chính tả, bước xác nhận thay toàn bộ, chặn nguồn lương khác và kiểm tra phạm vi quyền.
+
+Trên Trial, tạo hợp đồng QA 7326 cho QA_AT26_IMPORT_1212_B, dùng mã được hệ thống cấp. Nhật ký 4024 có 0/3, 4025 có 2/3. Excel lỗi tải ở cả hai bên có Sheet1, 5 cột dữ liệu và Lỗi, Calibri 12, ngày dd/mm/yyyy, giữ giá trị 0. Helios ghi thông báo thuần văn bản thay cho thẻ div, mã trống chỉ báo bắt buộc. Chỉ bảng kết quả lương bỏ cột Không cập nhật, đưa lỗi vào nhãn có thể dùng chuột và bàn phím. Bảng 1920 px hiển thị 7 cột rộng 55, 92, 459, 312, 403, 257, 257 px làm tròn, mỗi dòng 44 px. Kiểm tra thêm khi thu hẹp cửa sổ. Nhãn và số khoản phụ thuộc danh mục, không đồng bộ dữ liệu Trial.
+
+Cùng tệp thử trên PostgreSQL riêng, dịch vụ hợp đồng thật và hàng đợi, lưu tệp, đăng nhập mô phỏng. Gộp ngày 05/06/2098 đổi 1.490.000 thành 1.890.000, giữ 195.000 và ghi chú QA-15 A, kỳ 06/07 vẫn 1.620.000 và 215.000. Hủy xác nhận rồi thay toàn bộ còn kỳ 10/08 với 1.920.000 và 301.000. Đọc lại kết quả đã lưu. Xóa đúng hợp đồng Trial 7326 theo xác nhận, tìm lại danh sách trống.
+
+Kiểm tra cấu hình Trial 1431 chỉ xem hợp đồng theo phòng, 0 tài khoản hoạt động. BASIC 13155 đang khóa, đơn giá hiển thị 20.000 đồng, chưa xác nhận miễn phí nên không mở khóa và không thử lại phiên hạn chế. Helios QA kiểm tra quyền xem, quyền hợp đồng thiếu quản lý lương, giao phạm vi phòng, thu hồi trước khi ghi, ngăn mở lại và tải mẫu. Production chuyển về đăng nhập. Không ghi dữ liệu thử trên production.
+
 ## 23/12/2026 · CT-15 · Phân trang Import hợp đồng
 
 Kiểm tra Chrome production 80d306b và Trial cùng hồ sơ. Hai biểu mẫu khớp tọa độ, kích thước, phông và màu của nút Import, Cập nhật, Hủy bỏ ở 1920 × 791. Kiểu nhập lương đã lưu khác nhau giữa các tài khoản. Giữ nguyên lựa chọn. Kiểm tra menu Import, bảng lịch sử, liên kết chi tiết, nút Export lỗi và chuyển trang bằng mũi tên lẫn menu. Nhật ký cũ thuộc người tạo khác không truy cập được. Sau khi thử trên QA, nhập đúng một tệp đã được phép trên production, không nhận diện cả nhân sự và loại hợp đồng ở 51 dòng, 102 ô lỗi, không tạo hợp đồng hay kỳ lương. Bản tạo ban đầu không tương thích với trình đọc Excel của ứng dụng. Chỉ sử dụng bản đã lưu lại qua Calc và kiểm chứng ở QA trên production.

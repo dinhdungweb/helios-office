@@ -666,3 +666,133 @@
   line-height: 21px;
   overflow-wrap: anywhere;
 }
+
+/* Salary mappings have a taller first control only when the required mark is present. */
+.page .salary .picker:first-child :global(.form-control) {
+  height: 48px;
+}
+.page .salary .required .picker:first-child :global(.form-control) {
+  height: 52.65625px;
+}
+.page .salary .attachment {
+  min-height: 46px;
+  padding: 11px 16px;
+  border-radius: var(--radius-md);
+}
+.page .salary .attachment button {
+  padding: 0;
+  color: var(--color-text-primary);
+}
+.page .salary input[type="number"]:placeholder-shown {
+  text-align: left;
+}
+.page .salary input[type="number"]::placeholder {
+  opacity: 1;
+  color: var(--color-text-secondary);
+}
+.report .inner .salaryReport td {
+  height: 43.8px;
+  min-width: 0;
+}
+.report .inner .salaryReport :is(th, td)[data-field^="component:"] {
+  text-align: right;
+}
+/* Keep custom mappings content-sized. The two leading cells shrink to their labels. */
+.report .inner .salaryReport :is(td, th):nth-child(-n + 2) {
+  width: 10px;
+  min-width: 0;
+}
+.report .inner .salaryReport :is(td, th):nth-child(2) {
+  text-align: left;
+  min-width: 87.375px;
+}
+.salaryReport :is(.good, .issue) {
+  contain: inline-size;
+}
+.report .inner:has(.salaryReport) {
+  container-type: inline-size;
+}
+/* Standard code, date, two pay amounts and note layout. Larger codes need more
+   room on compact screens. Keep a scrollable table for long codes or labels. */
+.standardSalary {
+  --number-col: 3%;
+  --result-col: 5%;
+  --code-col: 25%;
+  --date-col: 17%;
+  --pay-col: 22%;
+  --extra-col: 14%;
+}
+@container (width < 1680px) {
+  .inner .standardSalary {
+    --number-col: 4%;
+    --result-col: 6%;
+    --code-col: 29%;
+    --date-col: 16%;
+    --pay-col: 20%;
+    --extra-col: 13%;
+  }
+}
+@container (width < 1480px) {
+  .inner .standardSalary {
+    --code-col: 30%;
+    --date-col: 15%;
+  }
+}
+@container (width < 1400px) {
+  .inner .standardSalary {
+    --result-col: 7%;
+    --code-col: 31%;
+    --pay-col: 19%;
+    --extra-col: 12%;
+  }
+}
+@container (width < 1320px) {
+  .inner .standardSalary {
+    --code-col: 32%;
+    --extra-col: 12%;
+  }
+}
+@container (width < 1230px) {
+  .inner .standardSalary {
+    --number-col: 10px;
+    --result-col: 10px;
+    --code-col: auto;
+    --date-col: auto;
+    --pay-col: auto;
+    --extra-col: auto;
+  }
+}
+.report .inner .salaryReport th:first-child { width: var(--number-col, 10px); }
+.report .inner .salaryReport th:nth-child(2) { width: var(--result-col, 10px); }
+.salaryReport th:nth-child(3) { width: var(--code-col, auto); }
+.salaryReport th:nth-child(4) { width: var(--date-col, auto); }
+.salaryReport th:nth-child(5) { width: var(--pay-col, auto); }
+.salaryReport th:nth-child(6) { width: var(--extra-col, auto); }
+.issue {
+  position: relative;
+  display: block;
+}
+.issue button.bad {
+  border: 0;
+  width: 100%;
+  font-family: inherit;
+  white-space: nowrap;
+  cursor: help;
+}
+.issue [role="tooltip"]:not([hidden]) {
+  display: grid;
+  gap: 4px;
+  position: absolute;
+  z-index: 2;
+  inset-inline-start: 100%;
+  top: 0;
+  width: max-content;
+  max-width: min(360px, 55vw);
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+  box-shadow: 0 4px 16px #0002;
+  white-space: normal;
+  text-align: left;
+  color: var(--color-text-primary);
+}

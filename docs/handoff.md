@@ -1,3 +1,7 @@
+## 23/12/2026 · CT-15 · Import lương và phụ cấp hợp đồng
+
+Đã so Trial và Helios QA tách biệt với cùng file 2/3 dòng đúng, 0/3, gộp kỳ và thay toàn bộ. Đã xóa hợp đồng thử 7326, tìm lại theo nhân sự được 0. Không mở lại BASIC 13155 do không xác minh được miễn phí. Nhóm 1431 chỉ xem theo phòng, không quản lý hoặc tạo mới. Phiên Chrome production chuyển đến đăng nhập khi mở trang lương, cần hậu kiểm sau khi đăng nhập. Không nhập dữ liệu lương lên production. Xem phạm vi ở progress-changelog.
+
 ## 23/12/2026 · CT-15 · Phân trang Import hợp đồng
 
 Đã đăng nhập và kiểm tra cả bốn trang trên production 80d306b trong cùng hồ sơ Chrome với Trial. Tài khoản hiện tại không có lịch sử trước khi thử. Đã tạo đúng một nhật ký lỗi QA-CT15-PAGER-51.xlsx được duyệt, 0/51 dòng thành công. Không sửa quyền hay ghi hợp đồng, lương. Để kiểm tra lại sau phát hành, mở nhật ký này từ Lịch sử import. Với 51 dòng, nút chọn trang trên QA bắt đầu ở 251,046875 px rồi 255,703125 px. Lịch sử QA gồm 88 dòng khớp Trial trên cả hai trang, sai số đo 0 px. Xem chi tiết trong progress-changelog.

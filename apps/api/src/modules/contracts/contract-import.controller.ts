@@ -172,7 +172,7 @@ export class ContractImportController {
   }
   @Get("history/:id/errors")
   async errors(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
-    const { columns, rows } = await this.report(user, id);
+    const { columns, rows, type } = await this.report(user, id);
     const rejected = rows.filter((r) => r.issues.length);
     if (!rejected.length) throw new NotFoundException();
     const book = new Workbook();
@@ -187,6 +187,7 @@ export class ContractImportController {
         return dates.has(key) ? raw.replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$3/$2/$1") : raw;
       });
       const messages = row.issues.map(({ column, message }) => {
+        if (type === SALARIES && column === "code" && message.startsWith("Mã hợp đồng")) return message;
         const label = columns.find((c) => c.key === column)?.header;
         if (column === "employeeCode" && message === "Không nhận diện được") return "Nhân sự chưa nhập";
         return [label, message].filter(Boolean).join(" - ");

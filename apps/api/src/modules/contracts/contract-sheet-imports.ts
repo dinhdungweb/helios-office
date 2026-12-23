@@ -297,25 +297,28 @@ export class ContractSheetImports implements OnModuleInit {
       const err = (column: string, message = "Không nhận diện được") => errors.push({ column, message });
       const data: Data = { cells: c, employeeId: "", name: "" };
       if (policy.requireApproval) err("code", "Hợp đồng cần trình duyệt. Hãy dùng trang tạo hoặc sửa hợp đồng.");
+      const found = contracts.filter((item) => item.code && lower(item.code) === lower(c.code ?? ""));
+      // Resolve only inside the intersection of contract and salary scopes. Never disclose
+      // whether a code outside that scope exists, or attach other validation to an unknown row.
+      if (salary && (found.length !== 1 || found[0].status !== "active")) {
+        err("code", c.code ? "Mã hợp đồng không tồn tại" : "Mã hợp đồng bắt buộc phải nhập");
+        return { row, data, errors };
+      }
       const required = salary ? salaryFields : recordFields;
       for (const f of required) if (f.required && !c[f.key]) err(f.key, "Không được để trống.");
       const key = lower(c.code ?? "") + (salary ? "/" + c.effectiveFrom : "");
       if (used.has(key)) err("code", "Trùng dữ liệu trong file.");
       used.add(key);
       const period = parsePeriod(c, pay, salary, errors);
-      const found = contracts.filter((item) => item.code && lower(item.code) === lower(c.code ?? ""));
       if (salary) {
-        const contract = found.length === 1 ? found[0] : undefined;
-        if (!contract || contract.status !== "active") err("code", "Không tìm thấy hợp đồng có thể sửa trong phạm vi quyền.");
-        else {
-          data.contractId = contract.id;
-          data.employeeId = contract.employeeId;
-          data.name = contract.employee.fullName;
-          data.period = period;
-          data.version = contract.updatedAt.toISOString();
-          if (c.effectiveFrom < iso(contract.startDate) || (contract.endDate && c.effectiveFrom > iso(contract.endDate)))
-            err("effectiveFrom", "Ngày áp dụng ngoài thời hạn hợp đồng.");
-        }
+        const contract = found[0];
+        data.contractId = contract.id;
+        data.employeeId = contract.employeeId;
+        data.name = contract.employee.fullName;
+        data.period = period;
+        data.version = contract.updatedAt.toISOString();
+        if (c.effectiveFrom < iso(contract.startDate) || (contract.endDate && c.effectiveFrom > iso(contract.endDate)))
+          err("effectiveFrom", "Ngày áp dụng ngoài thời hạn hợp đồng.");
         if (period) {
           const test = plainToInstance(CreateContractDto, {
             employeeId: "qa",

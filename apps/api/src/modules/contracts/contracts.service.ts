@@ -1017,7 +1017,7 @@ export class ContractsService {
     const contract = await tx.contract.findFirstOrThrow({where:{id,employeeId,status:"active"},
       select:{id:true,positionId:true,startDate:true,endDate:true,employee:{select:{positionId:true,profileData:true}}}});
     const history = await tx.salaryProfile.findMany({where:{employeeId},select:{
-      id:true,effectiveFrom:true,effectiveTo:true,sourceId:true,sourceType:true,insuranceSalary:true,
+      id:true,effectiveFrom:true,effectiveTo:true,sourceId:true,sourceType:true,insuranceSalary:true,note:true,
       lines:{select:{componentId:true,amount:true}}
     }});
     const live = history.filter(row=>!row.effectiveTo || row.effectiveTo>=row.effectiveFrom);
@@ -1030,6 +1030,8 @@ export class ContractsService {
       const previous = live.find(row=>iso(row.effectiveFrom)===group.effectiveFrom);
       if(previous && !own.includes(previous)) throw new ConflictException("Ngày áp dụng thuộc nguồn lương khác.");
       if(previous && !replace) {
+        // A same-date merge updates the amounts, retaining the original period note.
+        group.note = previous.note ?? undefined;
         if(previous.insuranceSalary) group.insuranceSalary=this.pii.decryptAmount(previous.insuranceSalary,SALARY_PII.insuranceSalary);
         for(const line of previous.lines) if(!group.lines.some(l=>l.componentId===line.componentId)) {
           group.lines.push({componentId:line.componentId,amount:this.pii.decryptAmount(line.amount,SALARY_PII.lineAmount)});
