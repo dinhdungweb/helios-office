@@ -273,8 +273,14 @@
   flex: none;
   line-height: 1.2;
 }
+.page .pager > span {
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
 .page .pager :global(.list-pagination-trigger) {
-  min-width: 116.72px;
+  /* The shared label uses spaces where Trial lays out the slash with two 4px gaps. */
+  word-spacing: 0.485px;
   white-space: nowrap;
   line-height: 21px;
   color: inherit;
@@ -282,6 +288,29 @@
 }
 .page .pager :global(.list-pagination-trigger) svg {
   width: 14px;
+}
+.page .pager :global(.list-pagination-trigger):is(:hover, :focus-visible, [aria-expanded="true"]) {
+  color: var(--color-text-primary);
+  background: #f6f6f6;
+}
+.page .pager :global(.list-pagination-menu) {
+  /* Center the menu on the trigger and round only its outer width. */
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  width: round(nearest, 100%, 1px);
+  border: 0;
+  padding: 12px;
+  line-height: 18px;
+}
+.page .pager :global(.list-pagination-menu) button {
+  padding: 10px 12px 10px 8px;
+  border-radius: 8px;
+  color: var(--color-text-primary);
+}
+.page .pager :global(.list-pagination-menu) [aria-selected="true"] {
+  background: transparent;
+  opacity: 0.3;
 }
 .page .pager > :global(.icon-button) {
   width: 32px;

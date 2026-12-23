@@ -489,7 +489,8 @@ export function ContractImportScreen({ screen, id, config }: { screen: ImportScr
           )}
           {total > 0 && (
             <div className={css.pager + " " + styles.pager}>
-              <span>Hiển thị {offset + 1} - {Math.min(offset + 50, total)} / {total} bản ghi</span>
+              {/* A single text run avoids rounding each number separately before the page picker. */}
+              <span>{`Hiển thị ${offset + 1} - ${Math.min(offset + 50, total)} / ${total} bản ghi`}</span>
               {total > 50 && (
                 <ListPagination
                   ariaLabel="Chọn trang import"

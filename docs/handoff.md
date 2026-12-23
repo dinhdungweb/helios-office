@@ -1,3 +1,7 @@
+## 23/12/2026 · CT-15 · Phân trang Import hợp đồng
+
+Đã đăng nhập và kiểm tra cả bốn trang trên production 80d306b trong cùng hồ sơ Chrome với Trial. Tài khoản hiện tại không có lịch sử trước khi thử. Đã tạo đúng một nhật ký lỗi QA-CT15-PAGER-51.xlsx được duyệt, 0/51 dòng thành công. Không sửa quyền hay ghi hợp đồng, lương. Để kiểm tra lại sau phát hành, mở nhật ký này từ Lịch sử import. Với 51 dòng, nút chọn trang trên QA bắt đầu ở 251,046875 px rồi 255,703125 px. Lịch sử QA gồm 88 dòng khớp Trial trên cả hai trang, sai số đo 0 px. Xem chi tiết trong progress-changelog.
+
 ## 23/12/2026 · CT-15 · Giao diện Import hợp đồng
 
 CT-15 giữ trạng thái done. Đã đối chiếu bốn trang với 1Office Trial trong Chrome, kiểm tra thao tác bàn phím và quyền ở QA tách biệt. Nút chính khớp ở ba độ phân giải. Sai số vị trí cụm phân trang dưới 0,05 px với cùng số dòng. Helios giữ ô tìm nhanh trong danh sách ghép cột và dùng biểu tượng của dự án. Phiên production chuyển tới đăng nhập khi mở Import. Chưa đo trực tiếp giao diện sau đăng nhập của bản sửa trên production. Không thay đổi tài khoản hay dữ liệu production.

@@ -1,3 +1,16 @@
+## 23/12/2026 · CT-15 · Phân trang Import hợp đồng
+
+Kiểm tra Chrome production 80d306b và Trial cùng hồ sơ. Hai biểu mẫu khớp tọa độ, kích thước, phông và màu của nút Import, Cập nhật, Hủy bỏ ở 1920 × 791. Kiểu nhập lương đã lưu khác nhau giữa các tài khoản. Giữ nguyên lựa chọn. Kiểm tra menu Import, bảng lịch sử, liên kết chi tiết, nút Export lỗi và chuyển trang bằng mũi tên lẫn menu. Nhật ký cũ thuộc người tạo khác không truy cập được. Sau khi thử trên QA, nhập đúng một tệp đã được phép trên production, không nhận diện cả nhân sự và loại hợp đồng ở 51 dòng, 102 ô lỗi, không tạo hợp đồng hay kỳ lương. Bản tạo ban đầu không tương thích với trình đọc Excel của ứng dụng. Chỉ sử dụng bản đã lưu lại qua Calc và kiểm chứng ở QA trên production.
+
+CT-15 ghép dòng đếm thành một chuỗi để tránh làm tròn độ rộng từng đoạn văn bản. Điều chỉnh khoảng cách chữ trên nút và căn giữa menu theo chiều rộng nút làm tròn đến pixel. Không đổi ListPagination dùng chung hoặc quyền truy cập. So sánh DOM trong Chrome với cùng 88 bản ghi trên Trial và QA tách biệt ở 1280 × 660, 1440 × 900 và 1920 × 791. Cả sáu lượt đo có sai số 0 px cho x, y, rộng và cao của nhãn đếm, nút chọn trang và hai mũi tên.
+
+| Trang | X nút chọn | Rộng | X trang trước | X trang sau | Menu |
+|---|---:|---:|---:|---:|---:|
+| 01 | 254,140625 | 116,71875 | 382,859375 | 426,859375 | 117 × 100 |
+| 02 | 261,90625 | 119,5625 | 393,46875 | 437,46875 | 120 × 100 |
+
+Với 51 dòng, ghi nhận riêng vị trí nút chọn trang trên QA là 251,046875 và 255,703125 px. Không so trực tiếp tọa độ của dòng đếm 51 với dòng đếm 88.
+
 ## 23/12/2026 · CT-15 · Giao diện Import hợp đồng
 
 Trong cùng hồ sơ Chrome, so sánh 1Office Trial và Helios QA cho Import hợp đồng lao động, Import lương phụ cấp, Lịch sử import và Chi tiết import có dòng lỗi. Dùng thành phần thật của CT-15, CSS chung, khung trang và phiên mô phỏng với PostgreSQL riêng. Kiểm tra phạm vi phòng ban, thu hồi quyền trước khi ghi, chặn tải mẫu với tài khoản chỉ xem và ẩn lịch sử lương trước phân trang. Giữ nguyên API, điều kiện cấp quyền và luồng xác nhận thay thế lương.
