@@ -1,3 +1,7 @@
+## 23/12/2026 · HR-43 · Nhập bổ sung hồ sơ nhân sự
+
+Nhánh feat/HR-43-profile-parity, chưa phát hành. Khi triển khai chạy migration 20261223160000_hr43_profile_history rồi đồng bộ API, worker và web. Dùng dữ liệu QA kiểm tra lại danh sách hợp đồng, quá trình công tác và xác nhận import trên môi trường đủ dịch vụ. Phiên này chỉ đọc file thật tại máy. Không áp dụng lịch sử thành lương, trạng thái hoặc quyền hiện tại. [Đối chiếu và giới hạn kiểm thử](test-reports/2026-12-23-hr43-profile-history.md).
+
 ## 23/12/2026 · CT-15 · Kiểm tra nhập lương trên production và quyền Trial
 
 Đã thử trên production 4ab0898 bằng hợp đồng QA-CT15-S2312, kiểm tra thay thế và gộp rồi sao lưu, dọn riêng dữ liệu thử. Hồ sơ cũ còn 0 hợp đồng và 0 kỳ. Bảy nhật ký được giữ. QA 13155 trên Trial đã đăng xuất, trả nhóm 1117 và khóa. Giữ quyền Helios chặt hơn Trial đối với URL nhập lương. Sửa Excel lỗi lương để ghi ô trống thật. Sau khi phát hành có thể tải lại tệp lỗi của lần nhập lúc 15:34 để kiểm tra, không cần nhập thêm.

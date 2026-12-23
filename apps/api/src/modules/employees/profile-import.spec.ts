@@ -7,7 +7,7 @@ import { importRights, checkRights } from "./profile-import-writer";
 
 describe("HR-41 import hồ sơ", () => {
   it("separates Trial fields with matching labels and preserves the two required keys", () => {
-    expect(standardFields).toHaveLength(98);
+    expect(standardFields).toHaveLength(110);
     expect(Object.keys(otherGroups)).toHaveLength(8);
     expect(labels.size).toBe(standardFields.length + otherFields.length);
     expect(standardFields.filter((f) => f.required).map((f) => f.key)).toEqual(["code", "fullName"]);

@@ -47,6 +47,7 @@ const coreKeys = new Set([
   "minimumWageRegionId", "standardWorkdays", "customFieldsJson"
 ]);
 const profileKeys = [
+  "salutation","permanentWardCode","permanentWardName","permanentProvince","permanentFullAddress",
   "profileCode", "birthDate", "gender", "militaryStatus", "birthPlace", "hometown",
   "nationality", "maritalStatus", "ethnicity", "religion", "syncCode", "generalEducation",
   "previousExperienceYears", "major", "highestEducation", "gpsAttendanceLocation",

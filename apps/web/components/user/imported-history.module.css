@@ -1,0 +1,47 @@
+.title {
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 600;
+  padding-block: 8px;
+}
+.note {
+  display: block;
+  color: var(--text-secondary, #626b79);
+  margin: 4px 0 12px;
+  font-size: 13px;
+}
+.scroll {
+  max-height: 420px;
+  overflow: auto;
+}
+.table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 520px;
+  text-align: left;
+  font-size: 14px;
+}
+.table td,
+.table th {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-color, #e5ebf4);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.table th {
+  font-weight: 500;
+  position: sticky;
+  top: 0;
+  background: var(--surface-muted, #f6f7fa);
+}
+.table td:first-child {
+  white-space: nowrap;
+}
+.table tr:hover {
+  background: var(--surface-muted, #f6f7fa);
+}
+.scroll:focus-visible,
+.title:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}

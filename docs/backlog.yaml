@@ -682,6 +682,15 @@ modules:
         status: done
         note: "23/12 CORE-18 nhận file import tới 100 MiB qua từng phần 8 MiB. HR-42 gắn ảnh theo ô đã ghép, xác nhận bỏ qua ảnh chồng, giữ ảnh cũ khi để trống. Chrome thử nguyên Excel 100 MiB, 2/2 hồ sơ. Xem docs/test-reports/2026-12-23-hr42-import-images.md."
         depends: [CORE-18, HR-41]
+      - id: HR-43
+        title: Bổ sung bảy nhóm trường và lịch sử trong file xuất hồ sơ nhân sự
+        ui: [/apps/personnel-profile-profile/import, "/user?customMenu=employee-profile"]
+        api: ["GET /employees/:id/imported-history"]
+        phase: 9
+        status: done
+        note: "23/12 Hoàn thành phần nhập bổ sung và tra cứu bảy nhóm. Các mốc lịch sử không tự thay đổi lương, trạng thái hoặc phân quyền. Phạm vi QA và khác biệt Trial trong docs/test-reports/2026-12-23-hr43-profile-history.md."
+        depends: [HR-41, HR-42]
+
 
   # ---------------------------------------------------------------------------
   - code: CT

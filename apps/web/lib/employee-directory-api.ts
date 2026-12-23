@@ -58,6 +58,7 @@ export type EmployeeDirectoryRecord = {
     createdAt: string;
   }>;
   contracts?: Array<{
+    displayName?: string | null;
     id: string;
     code?: string | null;
     type: string;

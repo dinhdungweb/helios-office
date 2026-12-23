@@ -1,3 +1,4 @@
+import { historyKeys, historyPlan } from "./profile-import-history";
 import { isDeepStrictEqual } from "node:util";
 import { BadRequestException, ConflictException } from "@nestjs/common";
 import { Prisma, type Employee, type EmployeeStatus } from "@prisma/client";
@@ -60,6 +61,7 @@ const native = new Set([
 ]);
 const special = new Set([
   ...contractKeys,
+  ...historyKeys,
   ...native,
   "family",
   "degrees",
@@ -78,11 +80,12 @@ const confidential =
 export function displayImportValue(key: string, v: unknown) {
   if (typeof v === "boolean" && key.startsWith("onboardingItem")) return v ? "Có" : "Không";
   if (typeof v !== "string") return v;
+  if (["insuranceHistory","allowanceHistory","concurrentHistory"].includes(key)) return "Đã có dữ liệu lịch sử";
   if (confidential.test(key)) return ["salaryAllowances", "family", "certificates"].includes(key) ? "••••" : mask(v);
   return choices[key]?.[v] ?? v;
 }
 
-export async function planProfile(db: DB, pii: PiiCipherService, actor: Actor, target: Target, c: Cells,pictures:string[]=[]) {
+export async function planProfile(db: DB, pii: PiiCipherService, actor: Actor, target: Target, c: Cells, pictures: string[] = [], supplementOnly = false) {
   const { id } = target;
   const previous = id
     ? await db.employee.findUniqueOrThrow({
@@ -213,7 +216,25 @@ export async function planProfile(db: DB, pii: PiiCipherService, actor: Actor, t
     if (accounts.some((a) => pii.decrypt(a.accountNumber, F.bank) === bank.accountNumber))
       throw new ConflictException("Tài khoản ngân hàng đã có trong hồ sơ.");
   }
-  const contract = await contractInput(
+  const history = await historyPlan(db,pii,id,c);
+  if (c.contractName && !c.contractCode)
+    reject("Ghép Mã hợp đồng đang áp dụng để xác định hợp đồng cần đặt tên.");
+  const matches = c.contractName && id ? await db.contract.findMany({
+    where: { employeeId: id, code: { equals: c.contractCode, mode: "insensitive" } },
+    select: { id: true, displayName: true, status: true },
+    take: 2,
+  }) : [];
+  if (matches.length > 1) reject("Mã hợp đồng trùng nhau trong cùng hồ sơ.");
+  const named = matches[0] ?? null;
+  if (supplementOnly && c.contractName && !named)
+    reject("Không tìm thấy hợp đồng có mã này của nhân sự. Kiểm tra lại mã hợp đồng đang áp dụng.");
+  if (named) {
+    if (named.status !== "active" || contractKeys.some(k => k !== "contractName" && k !== "contractCode" && c[k]))
+      reject("Để bổ sung tên hợp đồng hiện có, chỉ ghép mã và tên hợp đồng đang áp dụng.");
+    prior.contractName = named.displayName;
+    prior.contractCode = c.contractCode;
+  }
+  const contract = named ? undefined : await contractInput(
     db,
     c,
     c.signer ? await personnel(db, c.signer, actor.scope) : undefined,
@@ -252,10 +273,10 @@ export async function planProfile(db: DB, pii: PiiCipherService, actor: Actor, t
   )
     throw new BadRequestException("Trùng kỳ lương. Kiểm tra hồ sơ lương trước khi nhập.");
   const changed = Object.keys(c).filter(
-    (k) =>
+    (k) => historyKeys.includes(k) ? history.some(group => group.fields.includes(k)) :
       JSON.stringify(prior[k] ?? null) !==
       JSON.stringify(k === "managerId" ? patch.managerId : isProfile(k) ? next[k] : values[k]),
   );
-  return { next, patch, regionId, contract, salaries, related, fingerprints, prior, values, changed };
+  return { next, patch, regionId, contract, history, named, salaries, related, fingerprints, prior, values, changed };
 }
 export type ProfilePlan = Awaited<ReturnType<typeof planProfile>>;

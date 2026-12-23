@@ -1,3 +1,4 @@
+import { saveHistory } from "./profile-import-history";
 import { ConflictException, ForbiddenException, Injectable } from "@nestjs/common";
 import type { Prisma, Employee } from "@prisma/client";
 import type { AuthenticatedUser } from "../auth/auth.types";
@@ -55,6 +56,7 @@ export class ProfileImportWriter {
   ) {}
   async write(tx: Prisma.TransactionClient, user: AuthenticatedUser, employee: Employee, c: Cells, plan: ProfilePlan) {
     const employeeId = employee.id;
+    await saveHistory(tx,this.pii,employeeId,plan.history);
     const actor = { accountId: user.account!.id, employeeId: user.account!.employeeId ?? null };
     await documents(tx, this.pii, user, employeeId, c, true);
     if (plan.regionId)
@@ -129,5 +131,12 @@ export class ProfileImportWriter {
         },
         actor,
       );
+    if(c.contractName){
+      const target=plan.named
+        ? {id:plan.named.id,displayName:plan.named.displayName}
+        : {code:c.contractCode,displayName:null};
+      const saved=await tx.contract.updateMany({where:{employeeId,...target},data:{displayName:c.contractName}});
+      if(saved.count!==1) throw new ConflictException("Không thể gán tên cho hợp đồng này.");
+    }
   }
 }

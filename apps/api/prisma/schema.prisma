@@ -350,6 +350,7 @@ model InsuranceMovement {
 }
 
 model Employee {
+  importedHistory EmployeeImportedHistory[]
   insuranceMovements InsuranceMovement[]
   contractFormDrafts ContractFormDraft[]
   overtimeOpenings OvertimeOpening[]
@@ -1144,6 +1145,7 @@ model WelfarePackageItem {
 // contract has started or run out is read from its dates (not_started / expired are not stored).
 // One employee has at most one active contract on a day (checked by ContractsService).
 model Contract {
+  displayName String?
   id         String    @id @default(uuid())
   // HĐ-<year>-<4 digits>, generated; HR may change it (unique).
   code       String?   @unique
@@ -3191,4 +3193,16 @@ model ContractFormDraft {
   updatedAt      DateTime @updatedAt
 
   @@unique([accountId, slot])
+}
+
+// Imported information is historical. It never grants access or alters pay or employment state.
+model EmployeeImportedHistory {
+  id         String   @id @default(uuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  section    String
+  payload    String
+  updatedAt  DateTime @updatedAt
+
+  @@unique([employeeId, section])
 }

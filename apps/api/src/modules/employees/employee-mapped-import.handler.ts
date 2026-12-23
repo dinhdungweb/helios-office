@@ -82,13 +82,15 @@ export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, On
     return scope.level === "company" && (await this.scopes.resolve(user, SENSITIVE_MANAGE_PERMISSIONS)).level === "company";
   }
   async prepareOptions(raw: unknown, user: AuthenticatedUser, mapping: MappingOptions | null) {
-    const input = raw as { skipImageConflicts?:boolean;mode?: unknown; autoCreate?: unknown };
+    const input = raw as { supplementOnly?:boolean;skipImageConflicts?:boolean;mode?: unknown; autoCreate?: unknown };
     if (!mapping || typeof input?.mode !== "string" || !["overwrite", "warning"].includes(input.mode)) throw new BadRequestException("Chọn chế độ import.");
-    const autoCreate = autoCatalogFields(input.autoCreate, await this.canAutoCreate(user));
+    if (input.supplementOnly === true && (input.mode !== "warning" || !["code", "fullName"].every(key => mapping.mapping.some(pair => pair.field === key))))
+      throw new BadRequestException("Khi bổ sung, cần ghép Mã NS, Họ và tên và dùng chế độ Import và cảnh báo.");
+    const autoCreate = input.supplementOnly === true ? [] : autoCatalogFields(input.autoCreate, await this.canAutoCreate(user));
     const [catalog, sensitiveScope] = await Promise.all([this.fields.list(user), this.scopes.resolve(user, SENSITIVE_MANAGE_PERMISSIONS)]);
     if (!catalog.canWriteValues) throw new ForbiddenException("Cần quyền sửa hồ sơ nhạy cảm.");
     const profileRights=await importRights(this.scopes,user,mapping.mapping.map(pair=>pair.field));
-    return { ...mapping,imageFields,skipImageConflicts:input.skipImageConflicts===true, profileRights, autoCreate, mode: input.mode, sensitiveScope, fieldVersions: catalog.items.filter(field => field.active).map(field => ({ id: field.id, version: field.version })) };
+    return { ...mapping,...(input.supplementOnly===true?{supplementOnly:true}:{}),imageFields,skipImageConflicts:input.skipImageConflicts===true, profileRights, autoCreate, mode: input.mode, sensitiveScope, fieldVersions: catalog.items.filter(field => field.active).map(field => ({ id: field.id, version: field.version })) };
   }
 
   async validate(rows: SheetRow[], context: TransferContext): Promise<RowValidation<SealedRow>[]> {
@@ -114,7 +116,13 @@ export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, On
         seen.add(code.toLowerCase());
         const current = byCode.get(code.toLowerCase()) ?? null;
         if (current) this.assertScope(context, access.scope, current.departmentId);
-        const fullName = textCell(row.values.fullName ?? null) ?? current?.fullName ?? "";
+        const suppliedName = textCell(row.values.fullName ?? null);
+        const fullName = suppliedName ?? current?.fullName ?? "";
+        if(context.options?.supplementOnly===true){
+          if(!current||!suppliedName||current.fullName.normalize("NFC")!==fullName.normalize("NFC"))throw new ConflictException("Mã NS và họ tên phải khớp hồ sơ cần bổ sung.");
+          const allowed = new Set(["code","fullName","contractCode","salutation","permanentWardCode","permanentWardName","permanentProvince","permanentFullAddress","concurrentHistory","insuranceHistory","allowanceHistory","leftOn","returnedOn","resignationSubmittedOn","contractName"]);
+          if([...mappedFields].some(k=>!allowed.has(k)))throw new BadRequestException("Bỏ chế độ bổ sung để nhập thêm trường ngoài bảy nhóm.");
+        }
         if (fullName.length < 2 || fullName.length > 200) throw new BadRequestException("Họ và tên phải có từ 2 đến 200 ký tự.");
         const plan: CatalogStep[] = [];
         const department = resolveImportCatalog(catalogs.departments, "department", textCell(row.values.department ?? null), current?.departmentId, access.auto, staged, plan);
@@ -132,6 +140,8 @@ export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, On
         const keys=pictures.map(p=>p.field);
         if(keys.some(k=>!mappedFields.has(k)))throw new BadRequestException("Chưa ghép cột ảnh.");
         const cells=parseCells(Object.fromEntries(Object.entries(row.values).filter(([k])=>!skipped.includes(k))));
+        // In supplement mode the code is a lookup key only. Blank names leave contracts untouched.
+        if (context.options?.supplementOnly === true && !cells.contractName) delete cells.contractCode;
         for(const key of keys){
           if(key.startsWith("other:family:")&&!cells["other:family:fullName"])throw new BadRequestException("Cần ghép họ tên người thân với ảnh.");
           if(key.startsWith("onboardingFile")){
@@ -141,7 +151,8 @@ export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, On
           }
         }
         if([...salaryKeys,...contractKeys].some(k=>cells[k]&&!mappedFields.has(k)))throw new ForbiddenException("Trường lương hoặc hợp đồng chưa được cấp quyền.");
-        const extra = keys.length||Object.keys(cells).length ? {cells,plan:await planProfile(this.prisma,this.pii,access,{id:current?.id,fullName,startDate:start.toISOString(),positionId:position?.id??null},cells,keys)} : undefined;
+        const extra = keys.length||Object.keys(cells).length ? {cells,plan:await planProfile(this.prisma,this.pii,access,{id:current?.id,fullName,startDate:start.toISOString(),positionId:position?.id??null},cells,keys,context.options?.supplementOnly === true)} : undefined;
+        if(context.options?.supplementOnly===true&&extra?.plan.contract)throw new ConflictException("Không tạo hợp đồng mới khi bổ sung hồ sơ.");
         const unique=[...(extra?.plan.fingerprints??[]),...(attendanceCode?["attendance:"+attendanceCode.toLowerCase()]:[]),...(cells.contractCode?["contract:"+cells.contractCode.toLowerCase()]:[])];
         if(unique.some(v=>numbers.has(v)))throw new BadRequestException("Trùng mã chấm công, hợp đồng, giấy tờ hoặc mã số thuế trong file.");
         const oldValues = current ? (await this.fields.values(access.user, current.id)).values : [];
@@ -237,8 +248,10 @@ export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, On
           checkRights(this.scopes,access.rights,context,payload.profile.departmentId);
           if(current)checkRights(this.scopes,access.rights,context,current.departmentId);
           const extra=payload.extra;
-          const verified=extra ? await planProfile(tx,this.pii,access,{...payload.profile,id:current?.id},extra.cells,payload.pictures?.map(p=>p.field)) : null;
+          const verified=extra ? await planProfile(tx,this.pii,access,{...payload.profile,id:current?.id},extra.cells,payload.pictures?.map(p=>p.field),context.options?.supplementOnly === true) : null;
           if(verified&&!isDeepStrictEqual(JSON.parse(JSON.stringify(verified)),extra!.plan))throw new ConflictException("Thông tin hồ sơ đã thay đổi. Kiểm tra lại file.");
+          const supplement = context.options?.supplementOnly === true;
+          if (supplement && !payload.changed.length) continue;
           const writes=stagedImages?.get(row);
           if(verified&&writes)for(const item of writes){
             if(item.field==="avatar")verified.patch.avatarUrl="/api/files/"+item.id;
@@ -247,17 +260,17 @@ export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, On
           const existing=current?.profileData;
           const profileData=verified&&Object.keys(verified.next).length ? {...(existing&&typeof existing==="object"&&!Array.isArray(existing)?existing:{}),...verified.next} as Prisma.InputJsonObject : undefined;
           const data = { ...payload.profile, startDate: new Date(payload.profile.startDate), ...verified?.patch, ...(profileData?{profileData}:{}) };
-          const employee = current ? await tx.employee.update({ where: { id: current.id }, data }) : await tx.employee.create({ data });
+          const employee = current ? await tx.employee.update({ where: { id: current.id }, data: supplement ? { profileData, updatedAt: new Date() } : data }) : await tx.employee.create({ data });
           if(verified&&extra){
             if(!this.writer)throw new ConflictException("Chưa khởi tạo dịch vụ ghi hồ sơ.");
             if(this.images&&writes)await this.images.bind(tx,writes,employee.id,context.accountId,extra.cells,verified);
             await this.writer.write(tx,access.user,employee,extra.cells,verified);
           }
-          await this.fields.applyImportedValues(tx, access.user, employee.id, employee.departmentId, payload.custom, !current);
+          if (!supplement) await this.fields.applyImportedValues(tx, access.user, employee.id, employee.departmentId, payload.custom, !current);
           const historyContext = { sourceType: "profile" as const, sourceId: employee.id, createdById: access.user.account!.employeeId };
           if (current) await recordTermsChange(tx, employee.id, current, employee, { ...historyContext, effectiveDate: companyDay().toISOString().slice(0, 10) });
           else await writeWorkHistory(tx, { ...historyContext, employeeId: employee.id, kind: "hire", title: "Tiếp nhận nhân sự", effectiveDate: employee.startDate.toISOString().slice(0, 10), after: { ...await termsOf(tx, employee) } });
-          await tx.auditLog.create({ data: { actorId: access.user.account!.employeeId, actorAccountId: context.accountId, action: current ? "employee.update" : "employee.create", entityType: "Employee", entityId: employee.id, afterValue: { source: "import", jobId: context.jobId!, importFields: Object.keys(payload.preview), fieldIds: payload.custom.values.map(value => value.fieldId) } } });
+          await tx.auditLog.create({ data: { actorId: access.user.account!.employeeId, actorAccountId: context.accountId, action: current ? "employee.update" : "employee.create", entityType: "Employee", entityId: employee.id, afterValue: { source: "import", jobId: context.jobId!, importFields: Object.keys(payload.preview), fieldIds: supplement ? [] : payload.custom.values.map(value => value.fieldId) } } });
           if (current) updated++; else created++;
         }
         return { created, updated };

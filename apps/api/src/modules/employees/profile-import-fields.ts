@@ -15,6 +15,18 @@ export const receipts: [number, string][] = [
 const core: [string, string][] = [
   ["code", "Mã NS"],
   ["attendanceCode", "Mã chấm công"],
+  ["salutation", "Danh xưng"],
+  ["permanentWardCode", "[Thường trú] Mã phường xã"],
+  ["permanentWardName", "[Thường trú] Phường xã"],
+  ["permanentProvince", "[Thường trú] Tỉnh"],
+  ["permanentFullAddress", "[Thường trú] Địa chỉ đầy đủ"],
+  ["concurrentHistory", "Kiêm nhiệm"],
+  ["insuranceHistory", "Lịch sử đóng bảo hiểm"],
+  ["allowanceHistory", "Phụ cấp chi tiết"],
+  ["leftOn", "Nghỉ việc từ ngày"],
+  ["returnedOn", "Ngày quay trở lại làm việc"],
+  ["resignationSubmittedOn", "Ngày nộp đơn thôi việc"],
+  ["contractName", "Tên hợp đồng đang áp dụng"],
   ["profileCode", "Mã hồ sơ"],
   ["fullName", "Họ và tên"],
   ["department", "Phòng ban"],
@@ -168,6 +180,7 @@ export const otherFields = Object.entries(otherGroups).flatMap(([id, [group, ...
   }),
 );
 export const contractKeys = [
+  "contractName",
   "contractCode",
   "contractType",
   "signedDate",
@@ -177,7 +190,7 @@ export const contractKeys = [
   "signer",
   "contractNote",
 ];
-export const salaryKeys = ["salaryAllowances", "salaryForm"];
+export const salaryKeys = ["insuranceHistory", "allowanceHistory", "salaryAllowances", "salaryForm"];
 export const labels = new Map([...standardFields, ...otherFields].map((f) => [f.key, f.label]));
 export const originalKeys = new Set([
   "code",

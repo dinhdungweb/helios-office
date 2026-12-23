@@ -1,3 +1,7 @@
+## 23/12/2026 · HR-43 · Nhập bổ sung hồ sơ nhân sự
+
+Đối chiếu Chrome HELIOSOFFICIAL ở Trial và HOFF cục bộ. Bổ sung 12 trường, ghép tối đa 15 cột để cập nhật hồ sơ khớp mã và họ tên. Kiểm tra ghép cột, khóa ghi đè, xem lịch sử từ PostgreSQL qua phiên QA, kiểm thử ghi bằng handler. Đã qua 590 bài Jest và kiểm thử tích hợp HR-41, HR-42, HR-43. Tùy chọn bổ sung là phần mở rộng. Trial chưa có dữ liệu bảo hiểm trên hồ sơ đã xem. [Đối chiếu và giới hạn kiểm thử](test-reports/2026-12-23-hr43-profile-history.md).
+
 ## 23/12/2026 · CT-15 · Kiểm tra nhập lương trên production và quyền Trial
 
 Chrome HELIOSOFFICIAL dùng cùng hồ sơ quản trị để xem Trial và Helios. Trên production 4ab0898 tạo hợp đồng chưa ký QA-CT15-S2312 hiệu lực từ 01/06/2098 tới 31/05/2099 cho QA-E2E-0512. Trước thử không có hợp đồng hoặc lương. Ghép Mã HĐ, Từ ngày, Lương cơ bản, Phụ cấp điện thoại, Ghi chú với A–E. Thử 0/3 và 2/3, kiểm tra hai Excel lỗi. Kỳ 05/06 sau gộp là 1.890.000, giữ 195.000 và QA-15 A, kỳ 06/07 còn 1.620.000 và 215.000. Nhập 0 ở phụ cấp, mở lại thấy 0. Hủy thay toàn bộ giữ nguyên hai kỳ. Đồng ý chỉ còn 10/08, 1.920.000 và 301.000. Kiểm tra bằng chi tiết và dữ liệu đã lưu. Cột Ghi đè bằng 0 như các lần thử Trial 4024–4027. Mở lại form đã nhớ Giữ toàn bộ. Bảy nhật ký thử gồm một lần tạo hợp đồng và sáu lần nhập lương. Đối chiếu bản sao giới hạn và ràng buộc trước khi dọn trong giao dịch. Xác nhận 0 hợp đồng và 0 kỳ, giữ nhật ký và kiểm toán.

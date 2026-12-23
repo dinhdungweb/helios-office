@@ -14,6 +14,7 @@ type Target = PiiField & { json?: JsonTarget[]; requestType?: string; envelope?:
 
 const targets: Target[] = [
   ...Object.values(RECORD_PII_FIELDS),
+  { table: "EmployeeImportedHistory", column: "payload" },
   SALARY_PII.insuranceSalary,
   SALARY_PII.lineAmount,
   gradeBaseField,

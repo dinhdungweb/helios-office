@@ -1,3 +1,4 @@
+import { ImportedHistoryController } from "../employees/imported-history.controller";
 import {MinimumWageRegionsController} from "./minimum-wage-regions.controller";
 import {MinimumWageRegionsService} from "./minimum-wage-regions.service";
 import {EmployeeLabelsController} from "./employee-labels.controller";
@@ -22,6 +23,7 @@ import { ProfileDataImportService } from "./profile-data-import.service";
 @Module({
   imports: [AuthModule, SalaryProfilesModule],
   controllers: [
+    ImportedHistoryController,
     MinimumWageRegionsController, EmployeeRecordsController, CertificateTypesController, CertificateIssuersController,
     EducationLevelsController, EmployeeLabelsController, EmployeeLabelSelectionController
   ],

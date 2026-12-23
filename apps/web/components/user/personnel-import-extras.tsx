@@ -11,6 +11,7 @@ export const hintFor = (field: string) => {
   if (
     field.startsWith("onboardingDate") ||
     [
+      "leftOn","returnedOn","resignationSubmittedOn",
       "birthDate",
       "dueDate",
       "identityIssuedDate",
@@ -29,6 +30,10 @@ export const hintFor = (field: string) => {
   if (field.startsWith("onboardingItem") || field === "isDigitalContract") return "Nhập Có hoặc Không.";
   return (
     {
+      concurrentHistory: "Ghép cột Kiêm nhiệm có phòng ban, vị trí, chức vụ và ngày bắt đầu. Quyền nhân sự được lưu để đối chiếu, không cấp quyền truy cập.",
+      allowanceHistory: "Ghép Phụ cấp chi tiết. Mỗi kỳ bắt đầu bằng Từ ngày, sau đó mỗi dòng ghi tên phụ cấp và số tiền. Giữ số 0 khi ngừng áp dụng.",
+      insuranceHistory: "Ghép Lịch sử đóng bảo hiểm gồm Từ tháng (MM/YYYY), Lý do và Mức đóng BH nếu có.",
+      contractName: "Hợp đồng hiện có chỉ cần ghép mã và tên. Khi tạo mới cần cả loại hợp đồng và ngày bắt đầu.",
       department: "Sử dụng dấu || để phân cấp phòng ban. Ví dụ Công ty ABC||Chi nhánh Hà Nội||Phòng hành chính",
       managerId: "Nhập mã nhân sự hoặc họ tên duy nhất của quản lý trực tiếp.",
       avatar: "Đặt một ảnh trong ô Excel hoặc nhập đường dẫn ảnh.",

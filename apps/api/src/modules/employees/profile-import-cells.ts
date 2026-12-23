@@ -46,6 +46,7 @@ export const choices: Record<string, Cells> = {
   },
 };
 const dates = new Set([
+  "leftOn","returnedOn","resignationSubmittedOn",
   "birthDate",
   "dueDate",
   "endDate",
@@ -75,7 +76,7 @@ export function parseCells(input: SheetRow["values"]) {
     if (!value) continue;
     const sub = key.split(":")[2];
     if (
-      value.length > (["note", "family", "degrees", "certificates", "salaryAllowances"].includes(key) ? 16000 : 1000) ||
+      value.length > (["allowanceHistory","insuranceHistory","concurrentHistory","note", "family", "degrees", "certificates", "salaryAllowances"].includes(key) ? 16000 : 1000) ||
       value.startsWith("pii:")
     )
       reject(label + " không hợp lệ.");
@@ -86,6 +87,7 @@ export function parseCells(input: SheetRow["values"]) {
     if (key === "status" && /^đang bàn giao$/i.test(value)) value = "offboarding";
     if (key === "salaryForm" && /^lương cố định$/i.test(value)) value = "fixed";
     if (key === "employeeType" && /^chính thức$/i.test(value)) value = "official";
+    if(key==="contractName" && value.length>250) reject("Tên hợp đồng tối đa 250 ký tự.");
     if (choices[key]) value = lookup(value, choices[key], label);
     if (dates.has(key) || key.startsWith("onboardingDate") || sub?.match(/Date$|^date$|^dependent(From|To)$/)) {
       if (sub === "birthDate" && /^\d{4}$/.test(value)) value = "01/01/" + value;

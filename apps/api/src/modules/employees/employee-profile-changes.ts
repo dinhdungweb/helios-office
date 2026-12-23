@@ -10,6 +10,7 @@ import { EMPLOYEE_DIRECTORY_KEYS } from "./employee-permissions";
 // Only columns edited by the profile form in HR-04. Identifiers, salary, bank
 // accounts, family and HR-35 fields have their own encrypted records and guards.
 const textFields = new Set([
+  "salutation","permanentWardCode","permanentWardName","permanentProvince","permanentFullAddress",
   "profileCode", "birthDate", "gender", "militaryStatus", "birthPlace", "hometown",
   "nationality", "maritalStatus", "ethnicity", "religion", "syncCode", "generalEducation",
   "previousExperienceYears", "major", "highestEducation", "gpsAttendanceLocation",

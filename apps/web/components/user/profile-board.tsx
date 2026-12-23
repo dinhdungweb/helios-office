@@ -1,3 +1,4 @@
+import { ImportedHistory } from "./imported-history";
 import {formatMinimumWageAmount} from "@/lib/minimum-wage-format";
 import { employeeGenderLabel, employeeJobTitleLabel, employeePositionLabel, employeeTypeLabel } from "@/lib/employee-profile-display";
 import {EmployeeEmploymentStatusButton} from "./employee-employment-status";
@@ -623,7 +624,7 @@ function WorkHistoryPanel({ employee }: { employee?: EmployeeDirectoryRecord }) 
             <article className="profile-work-card">
               <div>
                 <h4>
-                  {contract ? (contract.contractType?.name ?? contract.type) : "Chưa có hợp đồng"}
+                  {contract ? (contract.displayName ?? contract.contractType?.name ?? contract.type) : "Chưa có hợp đồng"}
                   <ArrowSquareOut size={15} weight="duotone" aria-hidden="true" />
                 </h4>
                 <time dateTime={contract?.startDate}>{formatProfileDate(contract?.startDate)}</time>
@@ -1003,6 +1004,7 @@ function ResumeFieldGrid({ fields }: { fields: Array<{ label: string; value: str
 
 function ResumeInfoPanel({ employee, records }: { employee?: EmployeeDirectoryRecord; records?: EmployeeRecords | null }) {
   const fields = employee ? [
+    { label: "Danh xưng", value: profileValue(employee, "salutation") },
     { label: "Dân tộc", value: profileValue(employee, "ethnicity") },
     { label: "Tôn giáo", value: profileValue(employee, "religion") },
     { label: "Nơi sinh", value: profileValue(employee, "birthPlace") },
@@ -1010,6 +1012,10 @@ function ResumeInfoPanel({ employee, records }: { employee?: EmployeeDirectoryRe
     { label: "Chỗ ở hiện nay", value: profileValue(employee, "currentAddress") },
     { label: "Email cá nhân", value: profileValue(employee, "personalEmail") },
     { label: "Thường trú", value: profileValue(employee, "permanentAddress") },
+    { label: "Mã phường xã", value: profileValue(employee, "permanentWardCode") },
+    { label: "Phường xã", value: profileValue(employee, "permanentWardName") },
+    { label: "Tỉnh", value: profileValue(employee, "permanentProvince") },
+    { label: "Địa chỉ thường trú đầy đủ", value: profileValue(employee, "permanentFullAddress") },
     { label: "Quốc tịch", value: profileValue(employee, "nationality") },
     // Encrypted since Phase 4 (task 6): read from the records API, masked by permission.
     { label: "Mã số thuế cá nhân", value: records ? shown(records.identity.taxCode).replace("—", "--") : "--" },
@@ -1083,7 +1089,9 @@ function BankPanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
 }
 
 function WorkInfoPanel({ employee, rankLabel }: { employee?: EmployeeDirectoryRecord; rankLabel: string }) {
-  const contract = employee?.contracts?.[0];
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" });
+  const contract = employee?.contracts?.find(item => item.status === "active"
+    && item.startDate.slice(0, 10) <= today && (!item.endDate || item.endDate.slice(0, 10) >= today));
   const fields = employee ? [
     { label: "Trạng thái", value: profileStatusLabel(employee.status,employee.employmentStatus), variant: "status" as const },
     { label: "Phòng ban", value: employee.department },
@@ -1092,7 +1100,7 @@ function WorkInfoPanel({ employee, rankLabel }: { employee?: EmployeeDirectoryRe
     { label: "Ngày vào", value: formatProfileDate(employee.startDate) },
     { label: "Ngày chính thức", value: formatProfileDate(employee.officialStartDate) },
     { label: "Loại lao động", value: employeeTypeLabel(employee) },
-    { label: "Tên hợp đồng", value: contract ? (contract.contractType?.name ?? contract.type) : "--" },
+    { label: "Tên hợp đồng đang áp dụng", value: contract ? (contract.displayName ?? contract.contractType?.name ?? contract.type) : "--" },
     { label: "Nơi làm việc", value: profileValue(employee, "workplace") },
     { label: "Cấp bậc", value: rankLabel },
     { label: "Mã đồng bộ", value: profileValue(employee, "syncCode") },
@@ -1131,7 +1139,7 @@ function ContractListPanel({ employee, ownContracts, error }: {
     id: contract.code ?? contract.id,
     href: `/apps/personnel-contract-contract/view?ID=${encodeURIComponent(contract.id)}`,
     creator: "--",
-    name: contract.contractType.name,
+    name: employee?.contracts?.find(item => item.id === contract.id)?.displayName ?? contract.contractType.name,
     department: contract.department?.name ?? "--",
     status: CONTRACT_STATUS_LABEL[contract.status],
     signedAt: formatProfileDate(contract.signedDate),
@@ -1142,7 +1150,7 @@ function ContractListPanel({ employee, ownContracts, error }: {
   const rows = realRows ?? (error ? [] : employee ? (employee.contracts ?? []).map((contract) => ({
     id: contract.code ?? contract.id,
     creator: "--",
-    name: contract.contractType?.name ?? contract.type,
+    name: contract.displayName ?? contract.contractType?.name ?? contract.type,
     department: employee.department,
     status: statusOf(contract),
     signedAt: formatProfileDate(profileValue(employee, "contractSignedDate") === "--" ? null : profileValue(employee, "contractSignedDate")),
@@ -1243,7 +1251,7 @@ function WorkTimelineTabsPanel({ employee, salary, workHistory }: { employee?: E
             <article className="profile-work-card">
               <div>
                 <h4>
-                  {contract ? (contract.contractType?.name ?? contract.type) : "Chưa có hợp đồng"}
+                  {contract ? (contract.displayName ?? contract.contractType?.name ?? contract.type) : "Chưa có hợp đồng"}
                   <ArrowSquareOut size={15} weight="duotone" aria-hidden="true" />
                 </h4>
                 <time dateTime={contract?.startDate}>{formatProfileDate(contract?.startDate)}</time>
@@ -1279,7 +1287,7 @@ function WorkTimelineTabsPanel({ employee, salary, workHistory }: { employee?: E
 
 function InsuranceInfoPanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
   const sections = employee
-    ? insuranceSections.map((section) => ({ ...section, fields: section.fields.map((field) => ({ ...field, value: "--" })) }))
+    ? insuranceSections.map((section) => ({ ...section, fields: section.fields.map((field) => ({ ...field, value: field.label === "Pháp nhân" ? employee.legalEntity || "--" : "--" })) }))
     : insuranceSections;
   return (
     <section className="employee-profile-panel" aria-labelledby="profile-insurance-info">
@@ -1736,6 +1744,7 @@ function ProfileWorkContent({ employee, rankLabel, salary, workHistory, ownContr
       <div className="employee-profile-column">
         <WorkInfoPanel employee={employee} rankLabel={rankLabel} />
         <ContractListPanel employee={employee} ownContracts={ownContracts} error={ownContractsError} />
+        {employee && <ImportedHistory employeeId={employee.id} tab="work" />}
       </div>
 
       <aside className="employee-profile-column" aria-label="Lịch sử công việc và hợp đồng">
@@ -1750,6 +1759,7 @@ function ProfileBenefitContent({ employee, welfare }: { employee?: EmployeeDirec
     <section className="employee-profile-benefit-grid" aria-label="Bảo hiểm và phúc lợi">
       <div className="employee-profile-column">
         <InsuranceInfoPanel employee={employee} />
+        {employee && <ImportedHistory employeeId={employee.id} tab="insurance" />}
         <InsuranceContributionPanel employee={employee} />
         {employee && welfare ? <EmployeeWelfarePanel key={employee.id} employeeId={employee.id} result={welfare} /> : null}
       </div>
@@ -1767,6 +1777,7 @@ function ProfileAllowanceContent({ employee }: { employee?: EmployeeDirectoryRec
     <section className="employee-profile-allowance-grid" aria-label="Lương và phụ cấp">
       <div className="employee-profile-column">
         <AllowanceOverviewPanel employee={employee} />
+        {employee && <ImportedHistory employeeId={employee.id} tab="allowances" />}
         <AllowanceMonthGridPanel employee={employee} />
       </div>
 

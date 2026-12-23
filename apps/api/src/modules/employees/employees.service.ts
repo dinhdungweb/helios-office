@@ -63,7 +63,7 @@ const employeeInclude = {
   // Only what profile pages show: never the salary written on a contract (CT-09, encrypted).
   contracts: {
     orderBy: { startDate: "desc" },
-    select: { id: true, code: true, type: true, status: true, startDate: true, endDate: true, terminatedAt: true, createdAt: true, contractType: { select: { name: true } } }
+    select: { id: true, code: true, displayName:true, type: true, status: true, startDate: true, endDate: true, terminatedAt: true, createdAt: true, contractType: { select: { name: true } } }
   },
   documents: {
     select: {

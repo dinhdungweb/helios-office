@@ -97,6 +97,7 @@ export function PersonalFields({ employee: e, options, taxCode, idScan }: Fields
         <Field name="attendanceCode" label="Mã chấm công" value={e.attendanceCode} />
         <Field name="profileCode" label="Mã hồ sơ" value={val("profileCode")} />
       </div>
+      <Field name="salutation" label="Danh xưng" value={val("salutation")} />
       <Field key={"fullName-" + idScan?.revision} name="fullName" label="Họ và tên" value={idScan?.fullName ?? e.fullName} required wide />
       <div className={css.triple}>
         <Field key={"birthDate-" + idScan?.revision} name="birthDate" label="Ngày sinh" value={idScan?.birthDate ?? val("birthDate")} type="date" />
@@ -133,6 +134,12 @@ export function Contacts({ employee: e, idScan }: Pick<Fields, "employee"> & { i
       <Field name="email" label="Email" type="email" value={val("personalEmail") || val("email")} />
       <Field key={"permanentAddress-" + idScan?.revision} name="permanentAddress" label="Thường trú, số nhà, đường" value={idScan?.permanentAddress ?? val("permanentAddress")} />
       <PersonnelAddressField key={"permanentWard-" + idScan?.revision} name="permanentWard" label="Phường xã, Quận huyện, Tỉnh thành" value={idScan?.permanentWard ?? val("permanentWard")} />
+      <div className={css.triple}>
+        <Field name="permanentWardCode" label="Mã phường xã" value={val("permanentWardCode")} />
+        <Field name="permanentWardName" label="Phường xã" value={val("permanentWardName")} />
+        <Field name="permanentProvince" label="Tỉnh" value={val("permanentProvince")} />
+      </div>
+      <Field name="permanentFullAddress" label="Địa chỉ thường trú đầy đủ" value={val("permanentFullAddress")} wide />
       <Field name="currentAddress" label="Chỗ ở hiện nay, số nhà, đường" value={val("currentAddress")} />
       <PersonnelAddressField name="currentWard" label="Phường xã, Quận huyện, Tỉnh thành" value={val("currentWard")} />
       <Field name="workEmail" label="Email công việc" type="email" value={e.workEmail} maxLength={254} />
