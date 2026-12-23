@@ -749,8 +749,16 @@
 @container (width < 1320px) {
   .inner .standardSalary {
     --code-col: 32%;
-    --extra-col: 12%;
   }
+}
+@container (1230px <= width < 1320px) {
+  /* Trial keeps the natural proportions of the data columns as minimums
+     before distributing the remaining space by percentage. */
+  .inner .standardSalary th:nth-child(3) { min-width: min(400px, 31.25cqi); }
+  .inner .standardSalary th:nth-child(4) { min-width: 14.169cqi; }
+  .inner .standardSalary th:nth-child(5) { min-width: 18.389cqi; }
+  .inner .standardSalary th:nth-child(6) { min-width: 11.519cqi; }
+  .inner .standardSalary th:last-child { min-width: 11.088cqi; }
 }
 @container (width < 1230px) {
   .inner .standardSalary {
