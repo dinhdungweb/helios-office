@@ -48,9 +48,11 @@ export function ContractImportMenu({ anchor, canPay, close }: { anchor: DOMRect;
       role="menu"
       aria-label="Import hợp đồng"
       style={{
-        width: "min(300px, calc(100vw - 16px))",
-        left: Math.max(8, Math.min(anchor.left, window.innerWidth - 308)),
-        top: Math.max(8, Math.min(anchor.bottom, window.innerHeight - 162))
+        right: Math.max(8, Math.min(window.innerWidth - anchor.right, window.innerWidth - 248)),
+        top: Math.max(8, Math.min(anchor.bottom, window.innerHeight - (canPay ? 164 : 126))),
+        letterSpacing: "-0.25px",
+        maxHeight: "calc(100dvh - 16px)",
+        overflowY: "auto"
       }}
     >
       <Link role="menuitem" href={"/apps/personnel-contract-contract/import" as Route} onClick={close}>

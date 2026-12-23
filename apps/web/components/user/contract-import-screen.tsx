@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { FormCheckbox, FormSelect } from "@/components/ui/form-controls";
 import { Button, ModalDialog } from "@/components/ui/primitives";
 import { ListPagination } from "@/components/ui/list-pagination";
-import { UploadSimple, Plus, X, Export } from "@/lib/icons";
+import { UploadSimple, Plus, X, Export, FileImport } from "@/lib/icons";
 import {
   contractImportErrors,
   contractImportHistory,
@@ -282,7 +282,7 @@ function SheetForm({ salary, config }: { salary: boolean; config: ContractMappin
                     placeholder="Trường dữ liệu"
                     options={config.fields
                       .filter((f) => f.key === p.field || !pairs.some((item) => item.field === f.key))
-                      .map((f) => ({ value: f.key, label: f.label + (f.required ? " *" : "") }))}
+                      .map((f) => ({ value: f.key, label: f.label + (f.required ? "*" : ""), triggerLabel: f.label }))}
                     onValueChange={(field) => setPairs((items) => items.map((t) => (t.id === p.id ? { ...t, field } : t)))}
                   />
                   {p.field && (
@@ -452,7 +452,7 @@ export function ContractImportScreen({ screen, id, config }: { screen: ImportScr
           )}
           <Button
             variant="text"
-            icon={<UploadSimple size={16} />}
+            icon={<FileImport size={16} />}
             onClick={(e) => setAnchor(e.currentTarget.getBoundingClientRect())}
           >
             Import

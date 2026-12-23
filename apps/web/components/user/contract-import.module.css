@@ -11,7 +11,7 @@
 }
 .page > header {
   min-height: 50px;
-  padding-block: 7px;
+  padding-block: 8px 6px;
   flex-wrap: wrap;
 }
 .page > header h2 {
@@ -24,6 +24,11 @@
   gap: 8px;
 }
 .page > header button {
+  min-height: 32px;
+  height: 32px;
+  letter-spacing: -0.2px;
+  padding-inline: 8px;
+  gap: 6px;
   font-size: 12px;
   color: var(--color-text-secondary);
 }
@@ -113,7 +118,7 @@
   border-inline-width: 0;
 }
 .salary label:has(input[type="file"]) {
-  height: 70px;
+  height: 71px;
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
@@ -266,7 +271,12 @@
 .page .form summary { margin-bottom:20px; }
 .page .form input[type=number] { padding-inline:11px; }
 .page .form .picker:first-child :global(.form-control) { height: 52.65625px; }
-.page .form .required .picker:first-child :global(.form-control) > span { color:var(--color-danger); }
+.page .form .required .picker:first-child :global(.form-control) > span::after {
+  content: "*";
+  vertical-align: super;
+  font-size: 12px;
+  line-height: 0;
+}
 .page .form .required .picker:first-child :global(.form-control) {color:var(--color-danger);}
 .report .inner .history :is(td,th):first-child { width:50px;min-width:50px;padding-inline:16px; }
 .report .inner .history :global(.form-checkbox) { gap:0; }
@@ -333,4 +343,25 @@
   margin: 0;
   transform: none;
   overflow: auto;
+}
+.form:not(.salary) label:has(input[type="file"]) {
+  height: 51px;
+}
+.form label:has(input[type="file"]),
+.form input[type="number"]:not(:focus),
+.page .form :global(.form-control):not(:focus):not(:hover):not([aria-expanded="true"]) {
+  border-color: color-mix(in srgb, var(--color-border-strong) 82%, var(--color-text-secondary));
+}
+.page .form > footer > :is(button, a) {
+  padding-inline: 16px;
+  letter-spacing: -0.2px;
+  border-radius: var(--radius-xs);
+  font-weight: 400;
+}
+.page .form > footer > a {
+  color: var(--color-text-secondary);
+  border-color: var(--color-border-strong);
+}
+.page .form .required .picker:first-child :global(.form-control) > span {
+  color: var(--color-danger);
 }
