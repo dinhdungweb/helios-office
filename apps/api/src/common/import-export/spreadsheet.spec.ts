@@ -1,6 +1,6 @@
 import * as ExcelJS from "exceljs";
 import type { SheetColumn } from "./import-export.types";
-import { dateCell, normalizeHeader, readSheet, writeSheet } from "./spreadsheet";
+import { dateCell, normalizeHeader, readMappedSheet, readSheet, writeSheet } from "./spreadsheet";
 
 const columns: SheetColumn[] = [
   { key: "code", header: "Mã vị trí", required: true, example: "POS-HR" },
@@ -78,4 +78,13 @@ describe("spreadsheet helpers", () => {
     expect(dateCell("hôm qua")).toBe("invalid");
     expect(dateCell(null)).toBeNull();
   });
+});
+
+it("gives recovery instructions instead of parser internals for an unreadable mapped workbook", async () => {
+  const options = { fromRow: 2, toRow: null, mapping: [{ field: "code", column: "A" }] };
+  await expect(readMappedSheet(Buffer.from("invalid workbook"), options)).rejects.toThrow(
+    /^Không đọc được tệp Excel\..*lưu lại dưới dạng \.xlsx.*nhập lại\.$/,
+  );
+  const valid = await workbook([["Mã HĐ"], ["QA-CT15"]]);
+  expect(await readMappedSheet(valid, options)).toMatchObject([{ row: 2, values: { code: "QA-CT15" } }]);
 });

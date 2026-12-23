@@ -68,7 +68,15 @@ export function validateMapping(options: MappingOptions, fields: readonly Mappin
 // Reads the rows the user asked for, each value keyed by the field mapped to that column.
 export async function readMappedSheet(buffer: Buffer, options: MappingOptions & ImageOptions): Promise<SheetRow[]> {
   const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(buffer as unknown as ArrayBuffer);
+  try {
+    await workbook.xlsx.load(buffer as unknown as ArrayBuffer);
+  } catch (cause) {
+    // The worker displays the message in import history. Keep parser internals out of it.
+    throw new Error(
+      "Không đọc được tệp Excel. Hãy mở tệp bằng Excel hoặc LibreOffice Calc, lưu lại dưới dạng .xlsx không đặt mật khẩu rồi nhập lại.",
+      { cause },
+    );
+  }
   const sheet = workbook.worksheets[0];
   if (!sheet) return [];
 
