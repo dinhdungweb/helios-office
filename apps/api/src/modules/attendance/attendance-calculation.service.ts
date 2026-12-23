@@ -426,7 +426,10 @@ export function toRequestInputs(adjustments: WindowAdjustment[], options: { over
       }
     }
   }
-  return { absences, overtime, overtimeWindows, requestCompensatoryWindows, requestCompensatoryCredits, explanations, businessTrips, workRegimes };
+  const explanationCheckouts = new Set(correctedPunches
+    .filter(punch => punch.direction === "out").map(punch => punch.time.getTime()));
+  return { absences, overtime, overtimeWindows, requestCompensatoryWindows, requestCompensatoryCredits,
+    explanations, explanationCheckouts, businessTrips, workRegimes };
 }
 
 function toManualOverride(adjustment: {

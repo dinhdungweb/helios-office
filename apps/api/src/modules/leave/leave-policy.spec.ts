@@ -981,3 +981,36 @@ it("AT-34/35 applies one policy to mixed shifts and advances across a mid-month 
   });
   expect(policyAdvance(config, { ...staff, id: "peer" }, "2026-01-15")).toBe(3);
 });
+
+it("AT-34/35 Trial 13156 keeps the original policy during overlapping shifts and a later scoped rule", () => {
+  const { config, p } = setup({
+    from: "2023-12", monthlyMode: "first", minimumWorkedDays: 20,
+    cycleMonth: 7, cycleEndMonth: 6, cycleEndYear: "next",
+  });
+  const scoped = {
+    ...defaultLeavePolicy("qa-department-position", "2026-12"),
+    to: "2027-01", departments: ["team"], positions: ["dev"],
+    advanceEnabled: true, advanceMode: "custom" as const, advanceDays: 2,
+    advanceMinimumMonths: 1, advanceContracts: ["ct"],
+    longUnpaidExcluded: true, longUnpaidLeaveCutoff: 15, longUnpaidReturnCutoff: 15,
+  };
+  config.policies.push(scoped);
+  const contract = { ...person().contracts[0], start: "2026-10-01" };
+  const staff = person({
+    start: "2025-01-01", official: "2026-10-01",
+    contracts: [contract, { ...contract, start: "2026-12-04", end: "2026-12-06" }],
+    attendance: [{ date: "2026-12-10", worked: 600, units: 2, paidLeave: 0 }],
+  });
+  expect(policyFor(config, staff, "2026-12")).toBe(p);
+  expect(policyAdvance(config, staff, "2026-12-23")).toBe(0);
+  expect(policyAdvance({ ...config, policies: [scoped] }, staff, "2026-12-23")).toBe(2);
+  const grant = () => monthlyPolicyGrant(config, staff, "2026-12", "2026-12-31").annual;
+  expect(grant()).toBe(0);
+  // Boundary checks beyond the single double-shift day observed in Trial.
+  for (let day = 11; day <= 28; day++) {
+    staff.attendance.push({ date: `2026-12-${day}`, worked: 480, units: 1, paidLeave: 0 });
+  }
+  expect(grant()).toBe(0);
+  staff.attendance.push({ date: "2026-12-29", worked: 480, units: 1, paidLeave: 0 });
+  expect(grant()).toBe(1);
+});

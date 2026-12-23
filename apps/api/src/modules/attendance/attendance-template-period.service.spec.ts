@@ -1,3 +1,5 @@
+import { mealAttendanceCount } from "./attendance-meal-formula";
+import { compileTemplateFormulas, evaluateTemplateFormulas } from "./attendance-template-formulas";
 import {AttendanceTemplatePeriodService} from "./attendance-template-period.service";
 import type {AuthenticatedUser} from "../auth/auth.types";
 const actor={account:{id:"owner",employeeId:"e",adminRole:"user",effectivePermissionKeys:["permission.attendance-period.lock"]}} as unknown as AuthenticatedUser;
@@ -286,4 +288,34 @@ it("AT-37 Trial 556 keeps 1|0 after punch removal until live recalculation retur
   templates.report.mockResolvedValue(reportWith(0) as never);
   expect((await service.report(actor, "t", query)).items[0].cells).toMatchObject(reportWith(1).items[0].cells);
   expect((await service.report(actor, "t", query)).items[0].cells).toMatchObject(reportWith(0).items[0].cells);
+});
+
+it("AT-37 Trial 588 freezes both sides of 1|1 until recalculation returns 0|0", async () => {
+  const { service, prisma, templates } = fixture();
+  const date = "2026-12-21";
+  const compiled = compileTemplateFormulas([{
+    scope: "SHIFTS", kind: "formula", key: "CAL_MEALDAY", label: "Công ăn",
+    expression: "=IF(WORKHOUR>=2,1,0)", result: "number", personal: false, company: false, description: "",
+  }]);
+  const withMorning = (workedMinutes: number) => {
+    const am = { shiftId: "am", workedMinutes, workUnits: workedMinutes ? 0.5 : 0, paidLeaveUnits: 0,
+      lateMinutes: 0, earlyMinutes: 0, status: workedMinutes ? "present" : "absent" };
+    const pm = { ...am, shiftId: "pm", workedMinutes: 0, workUnits: 0, status: "absent" };
+    const source = { ...am, overtimeMinutes: 0, flags: ["multiple_shifts"], policySnapshot: { shiftParts: [am, pm] } };
+    const { days, issues } = evaluateTemplateFormulas(compiled, [{ date, source }], [date]);
+    expect(issues).toEqual([]);
+    const cell = { date, meal: days[0].meal, mealCount: mealAttendanceCount(source) };
+    return { ...result, items: [{ ...result.items[0], cells: [cell] }] };
+  };
+  const query = { month: "2026-11" }; // The fixture ends on Dec 25.
+  templates.report.mockResolvedValue(withMorning(240) as never);
+  await service.change(actor, "t", { ...query, action: "lock" });
+  prisma.attendanceTemplatePeriod.findUnique.mockResolvedValueOnce(prisma.attendanceTemplatePeriod.upsert.mock.calls[0][0].create);
+  templates.report.mockResolvedValue(withMorning(0) as never);
+  for (const count of [1, 0]) {
+    const report = await service.report(actor, "t", query);
+    expect(report.items[0].cells).toMatchObject([{
+      date, mealCount: { planned: 2, shift: count }, meal: { shift: count, total: count },
+    }]);
+  }
 });

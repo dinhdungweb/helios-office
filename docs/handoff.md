@@ -1,3 +1,11 @@
+## 23/12/2026 · AT-34, AT-35, AT-37, AT-38, AT-39 và LV-41 · Trial 588
+
+Đã đẩy aea2c6f lên main, hiện có trong 3a4efaf. [GitHub Actions](https://github.com/dinhdungweb/helios-office/actions/runs/51226976296) không khởi chạy vì tài khoản gặp vấn đề thanh toán. Nhánh codex/AT-38-six-trial từ 3a4efaf có bản sửa mới cho tự chốt khi có giải trình ra và ưu tiên ngày nghỉ trọn ngày. Chưa đẩy bản mới, chưa triển khai. Khi phát hành cần đồng bộ API và worker, không có migration.
+
+Đóng AT-37, AT-38 và AT-39 theo kết quả cuối. AT-34 còn đổi loại hợp đồng khi đủ ngày công. AT-35 cần chính sách thử ưu tiên độc lập cho ứng dương và nghỉ không lương đủ 30 ngày. LV-41 còn thời điểm chốt nền trên Trial đang để Thủ công. AT-33 để sau. Mẫu 588 đã tắt, lịch sử thao tác QA còn trên Trial.
+
+Xem [kết quả sáu mục và các giới hạn](test-reports/2026-12-23-at38-six-trial.md).
+
 ## 23/12/2026 · CT-15 · Nhập Excel hợp đồng
 
 Cần phát hành web, API và worker cùng nhau. Không có migration. Bốn trang dưới /apps/personnel-contract-contract gồm import, import/salary, import-histories và import-detail. Đã đối chiếu trên Trial và QA. Xem phạm vi, các khác biệt có chủ đích và kiểm thử ở đầu progress-changelog. Lần cuối mở production trước phát hành, Chrome yêu cầu đăng nhập. Hậu kiểm sau phát hành không nhập lại dữ liệu trên production.

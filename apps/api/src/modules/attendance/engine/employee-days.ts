@@ -113,6 +113,8 @@ export type EmployeeDaysInput = {
   requestCompensatoryWindows?: Map<string, Array<{ start: Date; end: Date }>>;
   workRegimes?: Map<string, WorkRegimeAllowance>;
   explanations?: Map<string, Date[]>;
+  // Only actual approved exit corrections, excluding overtime and directionless punches.
+  explanationCheckouts?: ReadonlySet<number>;
   // LV-22: approved business trip days. A null start / end means from the shift's start / to its
   // end, so a whole day follows the shift worked that day.
   businessTrips?: Map<string, Array<{ start: Date | null; end: Date | null; requiresPunches?: boolean; sourceRequestId?: string }>>;
@@ -444,21 +446,29 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
         && (!levels.length || (input.jobLevelId != null && levels.includes(input.jobLevelId)));
       const unlabelledPair = recorded.length === 2 &&
         recorded.every(punch => !input.punchDirections?.has(punch.getTime()));
-      const directedPairs = day.enginePolicy.punchPairing === "first_last" && recorded.length >= 2 &&
-        recorded.length % 2 === 0 && recorded.every((punch, index) =>
+      const orderedPunches = day.enginePolicy.punchPairing === "first_last" &&
+        recorded.every((punch, index) =>
           input.punchDirections?.get(punch.getTime()) === (index % 2 ? "out" : "in"));
+      const directedPairs = orderedPunches && recorded.length >= 2 && recorded.length % 2 === 0;
       const earlyExit = (unlabelledPair || directedPairs) && recorded[recorded.length - 1].getTime() < own.end;
+      // Trial 323: an approved Out can complete a pair or follow a real Out.
+      // Never treat the correction as a second punch if it is the only exit.
+      const approvedExit = orderedPunches && explained.length === 1 &&
+        input.explanationCheckouts?.has(+explained[0]) &&
+        +explained[0] >= own.start && +explained[0] < own.end &&
+        (!recorded.length || +recorded[recorded.length - 1] <= +explained[0]);
+      const recordedExit = !explained.length && (recorded.length === 1 || earlyExit) &&
+        recorded[0].getTime() < own.end && input.punchDirections?.get(+recorded[0]) !== "out";
       if (!automaticAttendance && checkoutApplies
         && !day.shift.midShiftPunchRequired && !tripRequiresPunches && !absenceRequiresPunches
-        && !input.manual.has(day.date) && !explained.length && (recorded.length === 1 || earlyExit)
-        && own.end <= (input.now ?? Date.now()) && recorded[0].getTime() < own.end
-        && input.punchDirections?.get(recorded[0].getTime()) !== "out") {
-        recorded = [recorded[0], new Date(own.end)];
+        && !input.manual.has(day.date) && (recordedExit || approvedExit)
+        && own.end <= (input.now ?? Date.now())) {
+        recorded = recorded.length ? [recorded[0], new Date(own.end)] : [new Date(own.end)];
         autoCheckout = true;
       }
     }
     const actualPunchCount = new Set([...rawRecorded, ...explained].map(p => p.getTime()));
-    const punches = explained.length > 0 ? [...recorded, ...explained].sort((a, b) => a.getTime() - b.getTime()) : recorded;
+    const punches = !autoCheckout && explained.length > 0 ? [...recorded, ...explained].sort((a, b) => a.getTime() - b.getTime()) : recorded;
     // A business trip is time out on company business covering (part of) the shift.
     const trips = day.shift ? input.businessTrips?.get(day.date) ?? [] : [];
     const tripWindows = trips.map((trip) => {

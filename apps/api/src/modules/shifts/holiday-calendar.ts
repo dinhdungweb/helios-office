@@ -44,7 +44,20 @@ export async function calendarRows(
   return expandCalendar(rows, from, to);
 }
 export function fullDays(rows: Holiday[], person?: Who) {
-  return rows.filter((day) => day.startMinute == null && holidayApplies(day, person));
+  const matching = rows.filter(day => day.startMinute == null && holidayApplies(day, person));
+  // Trial 132–134: for overlapping full-day events the earliest created
+  // matching event sets the credit, regardless of scope specificity.
+  // Preserve the normal calendar order for public holidays and make-up days.
+  const earliest = new Map<number, Holiday>();
+  for (const day of matching) {
+    if (day.type !== "company_off" || day.annual || day.exceptional) continue;
+    const key = day.date.getTime();
+    const prior = earliest.get(key);
+    if (!prior || day.createdAt < prior.createdAt ||
+        (+day.createdAt === +prior.createdAt && day.id < prior.id)) earliest.set(key, day);
+  }
+  return matching.filter(day => day.type !== "company_off" || day.annual || day.exceptional ||
+    earliest.get(day.date.getTime()) === day);
 }
 export function dayMap(rows: Holiday[], person?: Who) {
   return new Map(fullDays(rows, person).map((day) => [iso(day.date), day]));

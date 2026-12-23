@@ -1,3 +1,11 @@
+## 23/12/2026 · AT-34, AT-35, AT-37, AT-38, AT-39 và LV-41 · Trial 588
+
+Chrome 1Office Trial trên hồ sơ HELIOSOFFICIAL. Đối chiếu hai ca trên 585, chính sách theo phòng và vị trí QA, công ăn dương khi chốt, giải trình 323, làm thêm 551 và ba sự kiện nghỉ trọn ngày. Sửa tính giờ ra và ưu tiên ngày nghỉ. Đóng AT-37, AT-38 và AT-39. Chưa xác nhận đổi loại hợp đồng đủ ngưỡng, ứng dương theo hợp đồng, đơn nghỉ dài và giờ chốt tự động.
+
+Helios kiểm tra bằng dịch vụ, PostgreSQL tạm và kiểm thử tự động, không đổi UI hay chạy lại Chrome Helios trong đợt này. Đạt 2.546 API, 160 HTTP và 208 web, kiểm tra kiểu đạt, ESLint còn 84 cảnh báo. Đã hoàn nguyên cấu hình và trạng thái nghiệp vụ thử. Mẫu 588 đã tắt và còn lịch sử QA.
+
+Xem [kết quả sáu mục và các giới hạn](test-reports/2026-12-23-at38-six-trial.md).
+
 ## 23/12/2026 · CT-15 · Import hợp đồng và lương
 
 Chrome cùng hồ sơ trên 1Office Trial và trang QA Helios tách biệt. Đã đối chiếu menu, hai biểu mẫu, lịch sử, chi tiết, thiếu tệp, bỏ lựa chọn, tải mẫu, nhập sai, nhập một phần, nhập lương, xuất lỗi. Tệp mẫu Trial tải từ “Tại đây” có Sheet1, hàng tiêu đề A1:D1, bộ lọc, Arial 11 đậm, rộng 6 / 8,4 / 14,4 / 19,2. Tệp Helios tải bằng Chrome khớp các thuộc tính trên. Bảng kết quả QA đã kiểm tra ở chiều rộng 1920. Chưa chứng nhận khớp từng điểm ảnh ở mọi kích thước.

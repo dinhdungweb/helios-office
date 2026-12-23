@@ -145,3 +145,18 @@ it.each([
     {code: "c", date, actual: null, hours: null, status: "Không"},
   ]);
 });
+
+it("AT-39 Trial 551 counts previous-year compensatory hours in both December reports", async () => {
+  const date = "2025-12-30";
+  const service = fixture([{ requesterId: "a", payload: {
+    date, fromTime: "19:00", toTime: "19:45", minutes: 45, kind: "weekday",
+    attendanceCloseRequested: false, compensationMode: "leave",
+  } }]);
+  const december = { from: "2025-12-01", to: "2025-12-31" };
+  expect(await service.report(user, "overtime", december)).toMatchObject({
+    total: 1, rows: [{ cells: { date, hours: null, leaveHours: 0.75, yearHours: null, yearLeaveHours: 0.75 } }],
+  });
+  expect(await service.report(user, "overtime-actual", december)).toMatchObject({
+    total: 1, rows: [{ cells: { date, window: "19:00 - 19:45", actual: "19:00 - 19:45", hours: 0.75, status: "Có" } }],
+  });
+});

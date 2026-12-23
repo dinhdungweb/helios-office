@@ -1,4 +1,4 @@
-import { partialWindows } from "../../shifts/holiday-calendar";
+import { dayMap, expandCalendar, partialWindows } from "../../shifts/holiday-calendar";
 import type { Holiday } from "@prisma/client";
 import { automaticReportUnits } from "../automatic-report-units";
 import { Workbook } from "exceljs";
@@ -1209,5 +1209,71 @@ describe("AT-38 / LV-41 Trial 1097 on board 556", () => {
     const windows = [...partialWindows([paid], staff, TZ),
       { start: vn(date, "08:00"), end: vn(date, "10:00"), counted: false }];
     expect(day(pair, { absences: new Map([[date, windows]]) }).result?.workedMinutes).toBe(120);
+  });
+});
+
+describe("AT-38 / LV-41 Trial 588, 21 December 2026", () => {
+  const date = "2026-12-21";
+  const stamp = (time: string) => vn(date, time);
+  const shared = {
+    from: date, to: date, now: +stamp("20:00"), positionId: "role", departmentId: "qa",
+    planned: new Map([[date, {
+      shiftIds: ["am", "pm"], title: "QA", kind: "shifts" as const, planId: "qa", autoAttendance: false,
+    }]]),
+    shifts: new Map([
+      ["am", shift("am", 480, 720, { workUnits: 0.5, autoCheckoutPositionIds: ["role"] })],
+      ["pm", shift("pm", 900, 1140)],
+    ]),
+  };
+  const corrected = (times: string[], out: string, patch: Partial<EmployeeDaysInput> = {}) => {
+    const punches = times.map(stamp);
+    const exit = stamp(out);
+    return run({
+      ...shared, punches,
+      punchDirections: new Map(punches.map((p, i) => [+p, i % 2 ? "out" as const : "in" as const])),
+      explanations: new Map([[date, [exit]]]),
+      explanationCheckouts: new Set([+exit]),
+      ...patch,
+    })[0];
+  };
+  const three = ["08:00", "09:30", "10:00"];
+  it.each([3, 4])("keeps %i raw punches plus approved exit 323, and closes at noon", n => {
+    const value = corrected([...three, "11:30"].slice(0, n), "11:45");
+    expect(value.punchCount).toBe(n + 1);
+    expect(value.shiftParts?.[0]).toMatchObject({
+      checkIn: stamp("08:00").toISOString(), checkOut: stamp("12:00").toISOString(),
+      workedMinutes: 240, workUnits: 0.5, flags: expect.arrayContaining(["auto_checkout", "explained"]),
+    });
+    expect(value.shiftParts?.[1].workedMinutes).toBe(0);
+  });
+  it("an approved exit alone never becomes an arrival", () => {
+    const value = corrected([], "11:45");
+    expect(value.punchCount).toBe(1);
+    expect(value.shiftParts?.[0]).toMatchObject({
+      checkIn: null, checkOut: stamp("12:00").toISOString(), workedMinutes: 0, workUnits: 0,
+    });
+  });
+  it("preserves an actual later exit, manual or out-of-scope shift and non-exit corrections", () => {
+    for (const patch of [
+      { positionId: "different" }, { explanationCheckouts: new Set<number>() },
+      { now: +stamp("11:59") }, { manual: new Map([[date, { workedMinutes: 120 }]]) },
+      { policy: { ...policy, punchPairing: "pairs" as const } },
+    ]) {
+      expect(corrected(three, "11:45", patch).shiftParts?.[0].flags).not.toContain("auto_checkout");
+    }
+    expect(corrected(three, "12:10").shiftParts?.[0].checkOut).toBe(stamp("12:10").toISOString());
+  });
+  it.each([[true, 1.5], [false, 0]] as const)("uses the first applicable full-day event when paid is %s", (paid, units) => {
+    const event = (isPaid: boolean, order: number) => ({
+      id: isPaid ? "133" : "132", date: new Date(date), type: "company_off", paid: isPaid,
+      departmentIds: ["qa"], positionIds: isPaid ? [] : ["role"], jobTitleIds: [], annual: false,
+      startMinute: null, endMinute: null, exceptional: false, createdAt: new Date(1000 * order),
+    }) as unknown as Holiday;
+    const days = expandCalendar([event(!paid, 2), event(paid, 1)], date, date);
+    const holidays = dayMap(days, shared);
+    expect(holidays.get(date)?.paid).toBe(paid);
+    expect(run({ ...shared, holidays })[0].result?.paidLeaveUnits).toBe(units);
+    expect(dayMap(days, { ...shared, positionId: "different" }).get(date)?.paid).toBe(true);
+    expect(dayMap(days, { ...shared, departmentId: "different" }).size).toBe(0);
   });
 });

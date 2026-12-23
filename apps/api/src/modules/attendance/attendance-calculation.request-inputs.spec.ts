@@ -168,3 +168,15 @@ it.each([
   );
   expect(result.overtime.size).toBe(0);
 });
+
+it("AT-38 distinguishes approved exits from arrivals and overtime punches", () => {
+  const workDate = new Date("2026-12-21");
+  const time = (value: string) => new Date("2026-12-21T" + value + ":00+07:00");
+  const data = toRequestInputs([
+    { type: "explanation", workDate, paid: null, checkIn: time("08:00"), checkOut: null },
+    { type: "explanation", workDate, paid: null, checkIn: null, checkOut: time("11:45") },
+    { type: "overtime", workDate, paid: null, checkIn: time("18:00"), checkOut: time("19:00"), sourceRequestId: "ot" },
+  ], { overtimePunchRequests: new Set(["ot"]) });
+  expect(data.explanationCheckouts).toEqual(new Set([+time("11:45")]));
+  expect(data.explanations.get("2026-12-21")).toHaveLength(4);
+});
