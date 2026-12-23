@@ -1,3 +1,11 @@
+## 23/12/2026 · CT-15 · Kiểm tra nhập lương trên production và quyền Trial
+
+Chrome HELIOSOFFICIAL dùng cùng hồ sơ quản trị để xem Trial và Helios. Trên production 4ab0898 tạo hợp đồng chưa ký QA-CT15-S2312 hiệu lực từ 01/06/2098 tới 31/05/2099 cho QA-E2E-0512. Trước thử không có hợp đồng hoặc lương. Ghép Mã HĐ, Từ ngày, Lương cơ bản, Phụ cấp điện thoại, Ghi chú với A–E. Thử 0/3 và 2/3, kiểm tra hai Excel lỗi. Kỳ 05/06 sau gộp là 1.890.000, giữ 195.000 và QA-15 A, kỳ 06/07 còn 1.620.000 và 215.000. Nhập 0 ở phụ cấp, mở lại thấy 0. Hủy thay toàn bộ giữ nguyên hai kỳ. Đồng ý chỉ còn 10/08, 1.920.000 và 301.000. Kiểm tra bằng chi tiết và dữ liệu đã lưu. Cột Ghi đè bằng 0 như các lần thử Trial 4024–4027. Mở lại form đã nhớ Giữ toàn bộ. Bảy nhật ký thử gồm một lần tạo hợp đồng và sáu lần nhập lương. Đối chiếu bản sao giới hạn và ràng buộc trước khi dọn trong giao dịch. Xác nhận 0 hợp đồng và 0 kỳ, giữ nhật ký và kiểm toán.
+
+Phiên tách biệt Trial 13155, nhóm 1431 chỉ xem, danh sách có 5 hợp đồng và Export, ẩn Import. Tới thẳng form lương vẫn thấy trường, lịch sử riêng ban đầu trống. Tệp không có mã hợp đồng hợp lệ tạo kết quả 4028 ghi 0/3. Không suy ra được quyền ghi lương hợp lệ từ thử nghiệm này. Đã đăng xuất, trả về 1117 và xác nhận đã khóa, dự tính tháng vẫn 0. Helios tiếp tục cần cả quyền quản lý hợp đồng và lương, không mở thêm quyền khi nhập bằng URL.
+
+Tệp Excel lỗi trước sửa dùng chuỗi rỗng. Calc và ExcelJS hiển thị trống, trình đọc khác trả về chỉ mục 16. Sửa riêng Excel lỗi lương để lưu ô trống đúng như Trial, giữ chuỗi số 0 và lỗi dạng văn bản. Kiểm thử hồi quy thất bại trước sửa và đạt sau sửa. Bộ kiểm thử local đạt 2.956.
+
 ## 23/12/2026 · HR-42, CORE-18 · Import 100 MB và ảnh hồ sơ
 
 Cùng hồ sơ Chrome, đối chiếu trường ảnh trên Trial và thử nguyên file Excel 100 MiB trên HOFF cục bộ. Hiển thị 5 ảnh, gắn 3 ảnh riêng, xác nhận bỏ qua 2 ảnh ở I3, ghi 2/2 hồ sơ. Kiểm tra MinIO và PostgreSQL riêng, không tải file thật. Qua 2.580 kiểm thử đơn vị, 163 kiểm thử đầu cuối, 208 kiểm thử logic UI và 7 kiểm thử Excel máy chấm công và báo cáo phép. Lint không có lỗi, còn 84 cảnh báo.

@@ -1,3 +1,7 @@
+## 23/12/2026 · CT-15 · Kiểm tra nhập lương trên production và quyền Trial
+
+Đã thử trên production 4ab0898 bằng hợp đồng QA-CT15-S2312, kiểm tra thay thế và gộp rồi sao lưu, dọn riêng dữ liệu thử. Hồ sơ cũ còn 0 hợp đồng và 0 kỳ. Bảy nhật ký được giữ. QA 13155 trên Trial đã đăng xuất, trả nhóm 1117 và khóa. Giữ quyền Helios chặt hơn Trial đối với URL nhập lương. Sửa Excel lỗi lương để ghi ô trống thật. Sau khi phát hành có thể tải lại tệp lỗi của lần nhập lúc 15:34 để kiểm tra, không cần nhập thêm.
+
 ## 23/12/2026 · HR-42, CORE-18 · Import 100 MB và ảnh hồ sơ
 
 Tích hợp HR-42 từ ec68d19 trên nền 97d7991, giữ bản CT-15. Kiểm tra trạng thái triển khai trên VPS sau khi đẩy main. Cần phát hành đồng thời web, API và worker. Không cần tăng giới hạn Nginx hoặc chạy migration mới. File công ty chỉ có 9 dòng dữ liệu, 66 ảnh chồng ở CN6 và CO6. Chưa nhập dữ liệu thật.

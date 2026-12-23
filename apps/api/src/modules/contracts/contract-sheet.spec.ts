@@ -265,4 +265,27 @@ describe("CT-15 salary import parity", () => {
       "QA-NO-CONTRACT-SAL23", "07/07/2098", "99999", "12345", "QA-15 C", "Mã hợp đồng không tồn tại"
     ]);
   });
+
+  it("exports missing salary values as blank Excel cells while preserving explicit zero", async () => {
+    const { svc } = fixture();
+    const labels = { code: "Mã HĐ", "component:gross": "Lương cơ bản", "component:phone": "Điện thoại" };
+    const options = { mapping: Object.keys(labels).map((field, i) => ({ field, column: "ABC"[i] })), labels };
+    const db = {
+      auditLog: { findMany: async () => [] },
+      importJob: { findFirst: async () => ({ createdBy: { displayName: "QA" }, options, type: SALARIES }) }
+    };
+    jest.spyOn(svc, "report").mockResolvedValue([{
+      row: 2, name: "", cells: { code: "", "component:gross": "0" },
+      issues: [{ column: "code", message: "Mã hợp đồng bắt buộc phải nhập" }]
+    }]);
+    const controller = new ContractImportController(db as unknown as PrismaService, svc);
+    const data = await controller.errors(user(rights), "salary");
+    const book = new Workbook();
+    await book.xlsx.load(Buffer.from(data.base64, "base64") as unknown as Parameters<typeof book.xlsx.load>[0]);
+    const sheet = book.getWorksheet("Sheet1")!;
+    expect(sheet.getCell("A2").value).toBeNull();
+    expect(sheet.getCell("B2").value).toBe("0");
+    expect(sheet.getCell("C2").value).toBeNull();
+    expect(sheet.getCell("D2").value).toBe("Mã hợp đồng bắt buộc phải nhập");
+  });
 });

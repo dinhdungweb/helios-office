@@ -184,6 +184,8 @@ export class ContractImportController {
       // Preserve text, including leading zeroes and formula-like values, for re-import.
       const values = columns.map(({ key }) => {
         const raw = row.cells[key] ?? "";
+        // An empty shared string can be read back as its index. Keep "0" as text.
+        if (type === SALARIES && raw === "") return null;
         return dates.has(key) ? raw.replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$3/$2/$1") : raw;
       });
       const messages = row.issues.map(({ column, message }) => {
