@@ -672,8 +672,8 @@ modules:
         title: Import hồ sơ đủ các trường dựng sẵn như Trial
         ui: [/apps/personnel-profile-profile/import]
         phase: 9
-        status: todo
-        note: "Tách từ HR-35 (18/12): danh sách Trường dữ liệu của trang Import hồ sơ Trial có khoảng 122 lựa chọn (Giới tính, Ngày sinh, giấy tờ, liên hệ, hợp đồng...), Helios mới có Mã NS, Họ và tên, Phòng ban, Chức vụ, Vị trí, Ngày vào, Mã chấm công và các trường tùy biến. Đối chiếu từng trường Trial trước khi làm."
+        status: done
+        note: "23/12 Đối chiếu Chrome Trial, 98 trường dựng sẵn và 24 trường riêng trên tài khoản mẫu. HOFF dùng cấu hình HR-35 của đơn vị, thêm 48 trường trong 8 nhóm. Dùng API Import hiện có, kiểm tra phạm vi, lương, hợp đồng, nhật ký và hoàn tác trên PostgreSQL riêng. Xem docs/test-reports/2026-12-23-hr41-profile-import.md."
         depends: [HR-35, HR-29]
 
   # ---------------------------------------------------------------------------

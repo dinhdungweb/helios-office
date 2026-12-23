@@ -1,3 +1,9 @@
+## 23/12/2026 · HR-41 · Import hồ sơ nhân sự
+
+Đã hoàn thành trên nhánh codex/HR-41-profile-import từ 9314616, chưa đẩy main hoặc nhập dữ liệu thật. Trước khi chuyển dữ liệu công ty, cần bản xuất đủ số nhân sự dự kiến. Bản đã kiểm tra có 9 dòng dữ liệu dù tên ghi 112. Đối chiếu giao diện trên Trial, chỉ thử ghi ở HOFF cục bộ.
+
+Xem [phạm vi đối chiếu và kiểm thử](test-reports/2026-12-23-hr41-profile-import.md).
+
 ## 23/12/2026 · LV-41 · Chốt quỹ nghỉ bù
 
 Đã đẩy b76beac lên main. [GitHub Actions](https://github.com/dinhdungweb/helios-office/actions/runs/51240018879) bị chặn do thanh toán. Bản sửa LV-41 từ 9f98eee được tích hợp trên nền 559dcd3. Cần kiểm tra trạng thái phát hành trên máy chủ. Khi phát hành đồng bộ API và worker, không có migration.

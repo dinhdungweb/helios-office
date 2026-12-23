@@ -1,3 +1,9 @@
+## 23/12/2026 · HR-41 · Import hồ sơ nhân sự
+
+Chrome cùng hồ sơ, kiểm tra Import trên Trial và nhập hồ sơ giả trên HOFF cục bộ. Thêm trường dựng sẵn, tìm kiếm, tám nhóm phụ, cảnh báo sai số hồ sơ và xử lý file lớn. Kiểm thử PostgreSQL gồm quyền, ghi nhận lịch sử, lương theo bậc, hợp đồng, cập nhật và hoàn tác. Đạt 2.575 kiểm thử đơn vị, 163 kiểm thử đầu cuối và 208 kiểm thử logic giao diện. Build web và API thành công. Không nhập dữ liệu thật.
+
+Xem [phạm vi đối chiếu và kiểm thử](test-reports/2026-12-23-hr41-profile-import.md).
+
 ## 23/12/2026 · LV-41 · Chốt nghỉ bù theo ngày cấu hình
 
 Chrome Trial đã kiểm tra lịch sử cài đặt, bảng tháng 11 và 12 và 13 kỳ của QA 13155. Giữ Thủ công toàn hệ thống. Chưa xác minh giờ chạy nội bộ của Trial. Đóng chức năng theo ngày quy định. Worker Helios kiểm tra khi sang ngày theo giờ Việt Nam, thử lại sau lỗi và tránh chạy chồng. Không sửa giao diện, không chạy lại Chrome Helios trong đợt này.
