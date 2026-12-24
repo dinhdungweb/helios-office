@@ -47,7 +47,7 @@ const templateSelect = {
 
 const day = (value: string | null) => value?.split("-").reverse().join("/") ?? "";
 const formatAmount = (amount: number | null) =>
-  amount === null ? "" : new Intl.NumberFormat("vi-VN").format(amount);
+  amount === null ? "" : new Intl.NumberFormat("en-US").format(amount);
 
 export function hasContractCatalogPermission(user: AuthenticatedUser, manage = false) {
   const keys = manage ? CONTRACT_MANAGE_KEYS : CONTRACT_VIEW_KEYS;

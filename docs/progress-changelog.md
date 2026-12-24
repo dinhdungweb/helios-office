@@ -1,3 +1,9 @@
+## 24/12/2026 · CT-11 · Xuất biểu mẫu hợp đồng
+
+Chrome HELIOSOFFICIAL, 1Office Trial. Đã thử menu chuột phải trên dòng, thanh chọn một dòng và trang chi tiết. Menu ở dòng rộng 240 px, thanh tác vụ và chi tiết rộng 468 px, ô tìm kiếm 48 px, hàng chọn mẫu 40 px, lệnh xuất 38 px. Thử tìm không dấu, di chuột mở menu con, Xuất file, Xem online hoặc in và Xuất file pdf. Trial chỉ báo đang xử lý ở lệnh PDF trực tiếp. Đã đọc Word tải trực tiếp và hai PDF tải qua Word Online với mẫu QA-CT11-2412 (1057), hợp đồng 7336. Nhóm chỉ xem 1431 thử ở phiên riêng. Đã đưa tài khoản về nhóm 1117, xác minh trong danh sách khóa, dọn mẫu và hợp đồng, kiểm tra lại lương chính.
+
+Lương 1,276,543 và phụ cấp tháng 120,000 cho tổng 1,396,543. Trial che ba trường bằng sáu dấu sao nhưng vẫn in tiền trong dòng chi tiết phụ cấp của người xem hạn chế. Helios che cả các trường lặp. Trial bỏ trống dòng salaryexport trong mẫu thử. Helios giữ số liệu có nguồn khi có quyền. Xem trước và in bằng PDF nội bộ. Giữ thao tác đính kèm trên chi tiết qua nút kẹp giấy. Chưa kết nối dịch vụ ký số.
+
 ## 24/12/2026 · CT-10 · Hậu kiểm 6c00010 và sửa mất lần bấm đầu tiên
 
 Hai mẫu production ngừng dùng, một thường và một ký số. Mỗi mẫu được thử ở 11 kích thước bên dưới, gồm chi tiết, form thu gọn và mở rộng. 66 lần đo ở Chrome khớp khung chi tiết, cụm thao tác, kích thước form và khoảng cách chân form so với mốc tham chiếu. Chỉ so vùng chứa tài liệu vì Trial hiển thị trắng. Lọc Chỉnh sửa cho hai sự kiện, giới hạn đến 23/12 còn 0, đến 24/12 trở lại 2. Mô tả đậm từ phiên cũ mở lại được. Mẫu ký số chỉ kiểm tra giao diện quản trị, không gửi ký.

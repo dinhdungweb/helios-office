@@ -1,4 +1,6 @@
 "use client";
+import { AppendixTemplates } from "./appendix-templates";
+import { applicableForms } from "@/lib/contract-template-options";
 import { ContractExportMenu, ContractExportNotice, type ExportSelection } from "./contract-export-menu";
 import { useLayout, LayoutEditor, ColumnDrawer, ConfirmContractDelete } from "./contract-preferences";
 
@@ -124,6 +126,8 @@ function readColumns(key: string) {
 }
 
 export function PersonnelContractDirectoryBoard({
+  templateOptions = [],
+  templateError,
   options,
   accountKey,
   initialTab,
@@ -136,6 +140,8 @@ export function PersonnelContractDirectoryBoard({
   importType,
   query = ""
 }: {
+  templateOptions?: Parameters<typeof applicableForms>[0];
+  templateError?: string;
   options: ContractOptions;
   accountKey: string;
   initialTab: Tab;
@@ -464,6 +470,10 @@ export function PersonnelContractDirectoryBoard({
     event.preventDefault();
     openContractDetail(id);
   };
+  const formMenu = (row: PersonnelContractRecord, nested: boolean) => (
+    <AppendixTemplates key={row.id} item={row} isContract nested={nested} alignStart={!nested}
+      templates={applicableForms(templateOptions, row.extra.contractType.id)} templateError={templateError} />
+  );
   const rowActions: Record<string, ReactNode> = menu
     ? {
         quick: (
@@ -478,7 +488,7 @@ export function PersonnelContractDirectoryBoard({
           </button>
         ),
         detail: <a href={contractDetailHref(menu.row.id)}>Chi tiết</a>,
-        template: <a href={contractDetailHref(menu.row.id) + "&action=template"}>Biểu mẫu</a>,
+        template: formMenu(menu.row, true),
         ...(menu.row.canManage
           ? {
               sign: (
@@ -547,12 +557,12 @@ export function PersonnelContractDirectoryBoard({
           <button type="button" disabled title="Chưa kết nối nhà cung cấp ký số">
             <Certificate size={16} /> Tạo hồ sơ ký số
           </button>
-          {selectedContracts.length === 1 && <a href={contractDetailHref(selectedContracts[0].id) + "&action=template"}>Biểu mẫu</a>}
           {selectedContracts.length === 1 && selectedContracts[0].canManage && (
             <>
               <a href={contractDetailHref(selectedContracts[0].id) + "&action=terminate"}>Thanh lý</a>
             </>
           )}
+          {selectedContracts.length === 1 && formMenu(selectedContracts[0], false)}
           <button type="button" onClick={() => setSelectedContractIds(new Set())}>
             Bỏ chọn
           </button>

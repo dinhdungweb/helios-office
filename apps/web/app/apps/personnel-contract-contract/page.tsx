@@ -1,3 +1,4 @@
+import { getContractTemplates } from "@/lib/contract-templates-api";
 import { contractPageAllowed } from "@/lib/contract-page-rules";
 import { ContractDenied } from "@/components/user/contract-denied";
 import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
@@ -29,7 +30,7 @@ export default async function PersonnelContractDirectoryPage({
       : filter === "active"
         ? { label: "Hợp đồng còn hiệu lực", matches: isContractActive }
         : null;
-  const [data, { importType, canExport }, options] = await Promise.all([getPersonnelContractDirectoryData(), getContractTransferTypes(), getContractDirectoryOptions()]);
+  const [data, { importType, canExport }, options, templates] = await Promise.all([getPersonnelContractDirectoryData(), getContractTransferTypes(), getContractDirectoryOptions(), getContractTemplates()]);
 
   const view = params?.view === "split" || params?.view === "slide" ? params.view : "default";
   const tab = params?.tab === "ended" || params?.tab === "type" ? params.tab : "all";
@@ -70,6 +71,9 @@ export default async function PersonnelContractDirectoryPage({
         </section>
       ) : null}
       <PersonnelContractDirectoryBoard
+        templateOptions={templates.items.map(({id,name,status,signing,contractType,target,requiresSalary}) =>
+          ({id,name,status,signing,contractType,target,requiresSalary}))}
+        templateError={templates.error}
         options={options}
         key={query + (selection?.label ?? "all") + JSON.stringify(options.components.map(c=>c.id))}
         query={query}

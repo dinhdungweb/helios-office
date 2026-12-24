@@ -1,3 +1,7 @@
+## 24/12/2026 · CT-11 · Xuất biểu mẫu
+
+CT-10 đã hậu kiểm lưu và hủy trên fbcc7c8, dọn hai mẫu thử sau đối chiếu, giữ nhật ký. CT-11 đã đối chiếu ba điểm vào trên Trial, kiểm tra nhóm chỉ xem, dọn dữ liệu thử Trial. Khi phát hành cần so lại Word, PDF, xem trước bằng hồ sơ QA trên đúng phiên bản production và dọn riêng dữ liệu thử sau khi sao lưu. Không sao chép lỗi lộ tiền phụ cấp trong dòng chi tiết của Trial. Xem docs/progress-changelog.md.
+
 ## 24/12/2026 · CT-10 · Kiểm tra lại nút lưu khi đang sửa mô tả
 
 Đã đo đủ 66 trường hợp trên production 6c00010. Bản sửa kế tiếp giữ vị trí nút khi bấm. Hai mẫu QA-CT10-2412-R5 – Đã sửa và QA-CT10-2412-S5 đều ngừng dùng, không gửi ký. Hậu kiểm bằng một lần bấm, lưu bản sao trước khi dọn hai mẫu và giữ nhật ký. Xem progress-changelog.

@@ -1,3 +1,4 @@
+import { applicableForms } from "@/lib/contract-template-options";
 import { contractPageAllowed } from "@/lib/contract-page-rules";
 import { ContractDenied } from "@/components/user/contract-denied";
 import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
@@ -39,11 +40,7 @@ export async function ContractWorkspace({
   const [options, templates, levels] = data.contract?.permissions.canManage
     ? await Promise.all([getContractFormOptions(), getContractTemplates(), contractLevels()])
     : [NO_OPTIONS, await getContractTemplates(), []];
-  const applicable = templates.items.filter(
-    (template) =>
-      (!template.contractType || template.contractType.id === data.contract?.contractType.id) &&
-      template.target!=="appendix"
-  );
+  const applicable = applicableForms(templates.items, data.contract?.contractType.id);
   const appendix = data.contract?.appendices.find((a) => a.id === appendixId);
   if (appendixId && !appendix) return <ContractDenied />;
   const scopedOptions = {
@@ -74,7 +71,7 @@ export async function ContractWorkspace({
       appendixId={appendixId}
       options={scopedOptions}
       templates={applicable}
-      appendixTemplates={templates.items.filter(t=>t.target!=="contract" && (!t.contractType || t.contractType.id===data.contract?.contractType.id)).map(({id,name})=>({id,name}))}
+      appendixTemplates={templates.items.filter(t=>!t.signing && t.target!=="contract" && (!t.contractType || t.contractType.id===data.contract?.contractType.id)).map(({id,name})=>({id,name}))}
       templateError={templates.error}
     />
   );

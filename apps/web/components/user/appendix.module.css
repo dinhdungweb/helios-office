@@ -510,3 +510,41 @@
 .templateRoot .templates input.searchTemplate{width:calc(100% - 20px);margin:8px 10px 12px;height:48px;padding:0 12px;border:1px solid #dce3ef;border-radius:4px;font:inherit}
 .templates .settingsLink{display:block;border-top:1px solid #e6e9ee;padding:10px 12px 0;color:var(--color-primary)}
 .templates button:disabled{opacity:.5;cursor:not-allowed}
+
+.formRow { position: relative; }
+.formRow > button > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.formRow > button > svg { flex: none; }
+.templates.templates.templates .attachForm {
+  position: absolute; top: 6px; right: 26px; min-height: 0; height: 28px; width: 28px;
+  padding: 0; justify-content: center; opacity: 0;
+}
+.formRow:is(:hover,:focus-within) .attachForm {opacity:1}
+.formRow:has(.attachForm) > button:first-child {gap:32px}
+.templateRoot[data-contract-export="nested"] > button {
+  width:100%; padding:0 8px; height:40px;
+}
+.templateRoot[data-contract-export="nested"] > button > svg:last-child { margin-left:auto }
+.templateRoot[data-contract-export] > .templates {
+  box-sizing:border-box;
+  background:white;
+  padding:12px;
+  max-height:min(60dvh,calc(100dvh - 8px));
+  font-size:14px;
+  line-height:18px;
+  border-radius:6px;
+}
+.templateRoot[data-contract-export] > .templates.formats {max-height:calc(100dvh - 8px)}
+.templateRoot[data-contract-export="nested"] > .templates:not(.formats) {width:min(240px,calc(100vw - 8px))}
+.templateRoot[data-contract-export] .templates input.searchTemplate {
+  display:block; box-sizing:border-box; width:calc(100% - 20px);
+  margin:10px; height:48px; padding:0 10px; border-color:#ccc;
+}
+.templateRoot[data-contract-export] .templates input.searchTemplate:focus {
+  border:2px solid var(--color-primary); padding:0 9px; outline:none;
+}
+.templateRoot[data-contract-export] .templates.templates button:not(.attachForm) {
+  padding:0 8px; width:100%; margin:0; border-radius:6px; font:inherit;
+}
+.templateRoot[data-contract-export] .templates.templates button:is(:hover,:focus-visible,[aria-expanded="true"]) {
+  background:#f8f8f8; color:inherit;
+}

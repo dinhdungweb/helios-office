@@ -1,7 +1,8 @@
 "use client";
 import { renderContractTemplate } from "@/lib/contract-template-actions";
 import { useState, useEffect, useRef } from "react";
-import { FormTemplate, CaretDown, CaretRight } from "@/lib/icons";
+import { templatePosition, templateSearchKey } from "@/lib/contract-template-options";
+import { Paperclip, FormTemplate, CaretDown, CaretRight } from "@/lib/icons";
 import type { AppendixProps } from "./appendix-editor";
 import type { ContractAppendix } from "@/lib/contracts";
 import ui from "./appendix.module.css";
@@ -11,14 +12,19 @@ const actions = [
   ["preview", "Xem online hoặc in"],
   ["pdf", "Xuất file pdf"],
 ] as const;
-type Template = { id: string; name: string };
-function anchor(el: HTMLElement, side: boolean, w: number, h: number) {
+type Template = { id: string; name: string; signing?: boolean; requiresSalary?: boolean };
+
+function anchor(el: HTMLElement, side: boolean, w: number, h: number, start = false) {
   const r = el.getBoundingClientRect();
-  const left = side ? (r.right + w <= window.innerWidth ? r.right : r.left - w) : r.right - w;
-  return {
-    left: Math.max(4, Math.min(left, window.innerWidth - w - 4)),
-    top: Math.max(4, Math.min(side ? r.top : r.bottom, window.innerHeight - h - 4)),
-  };
+  const panel = side && el.closest('[role="menu"]')?.getBoundingClientRect();
+  return templatePosition(
+    panel ? { left: panel.left, right: panel.right, top: r.top, bottom: r.bottom } : r,
+    side ? "side" : start ? "left" : "right",
+    w,
+    h,
+    innerWidth,
+    innerHeight,
+  );
 }
 export function AppendixTemplates({
   templates = [],
@@ -28,12 +34,14 @@ export function AppendixTemplates({
   manage = false,
   canPay = false,
   nested = false,
+  alignStart = false,
 }: Pick<AppendixProps, "templates" | "templateError"> & {
   item: Pick<ContractAppendix, "id" | "code">;
   isContract?: boolean;
   manage?: boolean;
   canPay?: boolean;
   nested?: boolean;
+  alignStart?: boolean;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
@@ -41,10 +49,11 @@ export function AppendixTemplates({
   const [busy, setBusy] = useState("");
   const [error, fail] = useState("");
   const [q, search] = useState("");
+  const term = templateSearchKey(q);
   const forms: Template[] = (
     templates.length || contract ? templates : [{ id: "summary", name: "Phụ lục hợp đồng" }]
-  ).filter((t) => t.name.toLowerCase().includes(q.trim().toLowerCase()));
-  const active = templates.find((t) => t.id === sub?.id) as (Template & { requiresSalary?: boolean }) | undefined;
+  ).filter((t) => templateSearchKey(t.name).includes(term));
+  const active = forms.find((t) => t.id === sub?.id);
   function close() {
     search("");
     setPosition(null);
@@ -65,24 +74,36 @@ export function AppendixTemplates({
       if (trigger && box) {
         const rect = trigger.getBoundingClientRect();
         if (rect.bottom < 0 || rect.top > innerHeight) return close();
-        const next = anchor(trigger, nested, box.offsetWidth, box.offsetHeight);
+        const next = anchor(trigger, nested, box.offsetWidth, box.offsetHeight, alignStart);
         if (next.left !== position.left || next.top !== position.top) {
           setPosition(next);
           select(null);
         }
       }
     };
+    const sibling = (e: PointerEvent) => {
+      if (!nested || !contract || e.pointerType !== "mouse") return;
+      const target = e.target as Element;
+      if (target.closest("a,button") && !root.current?.contains(target)) close();
+    };
+    const menu = root.current?.closest<HTMLElement>('[role="menu"]');
+    menu?.addEventListener("pointerover", sibling);
+    const observer = new ResizeObserver(reposition);
+    const panel = root.current?.querySelector("." + ui.templates);
+    if (panel) observer.observe(panel);
     window.addEventListener("pointerdown", dismiss);
     window.addEventListener("resize", reposition);
     window.addEventListener("keydown", key);
     window.addEventListener("scroll", reposition, true);
     return () => {
+      menu?.removeEventListener("pointerover", sibling);
+      observer.disconnect();
       window.removeEventListener("pointerdown", dismiss);
       window.removeEventListener("resize", reposition);
       window.removeEventListener("keydown", key);
       window.removeEventListener("scroll", reposition, true);
     };
-  }, [position, nested]);
+  }, [position, nested, alignStart, contract]);
   async function download(templateId: string, format: string) {
     if (busy) return;
     const preview = format === "preview" ? window.open("about:blank", "_blank") : null;
@@ -141,7 +162,7 @@ export function AppendixTemplates({
         a.click();
         a.remove();
       }
-      close();
+      if (!contract) close();
     } catch {
       preview?.close();
       fail("Không thể tải biểu mẫu. Hãy thử lại.");
@@ -150,26 +171,48 @@ export function AppendixTemplates({
     }
   }
   function open(el: HTMLElement) {
-    setPosition(anchor(el, nested, 468, Math.min(476, forms.length * 40 + 132)));
+    setPosition(
+      anchor(
+        el,
+        nested,
+        nested && contract ? 240 : 468,
+        Math.min(innerHeight * 0.6, forms.length * 40 + 92),
+        alignStart,
+      ),
+    );
   }
   function choose(id: string, el: HTMLElement) {
-    const box = el.parentElement!;
-    const coords = anchor(box, true, 240, 222);
-    select({ id, left: coords.left, top: anchor(el, true, 240, 222).top });
+    const box = el.closest("." + ui.templates)!.getBoundingClientRect();
+    const row = el.getBoundingClientRect();
+    const signing = forms.find((t) => t.id === id)?.signing;
+    const coords = templatePosition(
+      { left: box.left, right: box.right, top: row.top, bottom: row.bottom },
+      "side",
+      240,
+      contract && !signing ? 138 : 176,
+      innerWidth,
+      innerHeight,
+    );
+    select({ id, ...coords });
   }
   return (
-    <div data-template-menu ref={root} className={ui.templateRoot}>
+    <div
+      data-template-menu
+      ref={root}
+      className={ui.templateRoot}
+      data-contract-export={contract ? (nested ? "nested" : "toolbar") : undefined}
+    >
       <button
         type="button"
         data-template-trigger
         aria-expanded={!!position}
         className={nested ? undefined : "admin-account-action-button"}
         onPointerEnter={(e) => {
-          if (nested) open(e.currentTarget);
+          if (nested && !position) open(e.currentTarget);
         }}
         onClick={(e) => (position && !nested ? close() : open(e.currentTarget))}
       >
-        {!nested && <FormTemplate size={16} />}Biểu mẫu
+        {(!nested || contract) && <FormTemplate size={16} />}Biểu mẫu
         {nested ? <CaretRight size={14} /> : <CaretDown size={14} />}
       </button>
       {position && (
@@ -178,7 +221,9 @@ export function AppendixTemplates({
             className={ui.searchTemplate}
             type="search"
             aria-label="Tìm kiếm biểu mẫu"
-            placeholder="Tìm kiếm"
+            placeholder={contract ? "Tìm kiếm ..." : "Tìm kiếm"}
+            onFocus={() => select(null)}
+            onMouseEnter={() => select(null)}
             value={q}
             onChange={(e) => {
               search(e.target.value);
@@ -192,19 +237,32 @@ export function AppendixTemplates({
             </div>
           )}
           {forms.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              aria-expanded={sub?.id === t.id}
-              onMouseEnter={(e) => choose(t.id, e.currentTarget)}
-              onClick={(e) => choose(t.id, e.currentTarget)}
-              onFocus={(e) => choose(t.id, e.currentTarget)}
-            >
-              {t.name}
-              <CaretRight size={14} />
-            </button>
+            <div key={t.id} className={ui.formRow}>
+              <button
+                type="button"
+                aria-expanded={sub?.id === t.id}
+                onMouseEnter={(e) => choose(t.id, e.currentTarget)}
+                onClick={(e) => choose(t.id, e.currentTarget)}
+                onFocus={(e) => choose(t.id, e.currentTarget)}
+              >
+                <span title={t.name}>{t.name}</span>
+                <CaretRight size={14} />
+              </button>
+              {contract && manage && !t.signing && (canPay || !t.requiresSalary) && (
+                <button
+                  className={ui.attachForm}
+                  type="button"
+                  title="Lưu tệp vào hợp đồng"
+                  aria-label={"Lưu tệp vào hợp đồng · " + t.name}
+                  disabled={!!busy}
+                  onClick={() => download(t.id, "attach")}
+                >
+                  <Paperclip size={14} />
+                </button>
+              )}
+            </div>
           ))}
-          {contract && manage && (
+          {contract && manage && !templates.length && (
             <a className={ui.settingsLink} href="/apps/personnel-contract-contract/templates">
               Cài đặt biểu mẫu
             </a>
@@ -223,19 +281,16 @@ export function AppendixTemplates({
           )}
         </div>
       )}
-      {sub && (
+      {sub && active && (
         <div className={ui.templates + " " + ui.formats} style={{ top: sub.top, left: sub.left }}>
           {actions.map(([format, label]) => (
             <button key={format} type="button" disabled={!!busy} onClick={() => download(sub.id, format)}>
               {label}
             </button>
           ))}
-          <button type="button" title="Chưa kết nối dịch vụ ký số" disabled>
-            Tạo hồ sơ ký số
-          </button>
-          {contract && manage && (canPay || !active?.requiresSalary) && (
-            <button disabled={!!busy} type="button" onClick={() => download(sub.id, "attach")}>
-              Lưu tệp vào hợp đồng
+          {(!contract || active.signing) && (
+            <button type="button" title="Chưa kết nối dịch vụ ký số" disabled>
+              Tạo hồ sơ ký số
             </button>
           )}
         </div>

@@ -79,6 +79,63 @@ describe("CT-10 and CT-11", () => {
     expect(canApply({ audience: ["@permission:1431"] }, "contract", ["@permission:1431"])).toBe(true);
     await expect(configure({} as never, user, { audience: "" }, ["@user:admin"])).rejects.toThrow();
   });
+  it("CT-11 formats the contract and hides individual amounts, totals and repeated rows without salary access", async () => {
+    const source = word(
+      p("{salary} {allow_salary} {total_salary}") +
+        "<w:tbl><w:tr><w:tc>" +
+        p("{allowance.allow_id} {allowance.money}") +
+        "</w:tc></w:tr><w:tr><w:tc>" +
+        p("{salaryexport.method_id} {salaryexport.money}") +
+        "</w:tc></w:tr></w:tbl>",
+    );
+    const row = {
+      status: "active",
+      target: "contract",
+      fields: await validateContractTemplate(source),
+      file: { status: "ready" },
+    };
+    const db = {
+      contractTemplate: { findUnique: async () => row },
+      auditLog: { create: jest.fn() },
+      salaryComponent: { findMany: async () => [] },
+      contractComponentSettings: { count: async () => 1 },
+    };
+    const detail = {
+      id: "ct",
+      employee: {},
+      contractType: {},
+      permissions: { canViewSalary: true },
+      salary: { basicSalary: 1276543, allowances: [] },
+      salaryProfiles: [
+        {
+          sourceType: "contract",
+          sourceId: "ct",
+          effectiveFrom: "2098-06-01",
+          lines: [
+            { kind: "salary", amount: 1276543, name: "QA Salary" },
+            { kind: "allowance", amount: 120000, name: "QA Lunch" },
+          ],
+        },
+      ],
+    };
+    const svc = new ContractTemplatesService(
+      db as never,
+      { detail: async () => detail } as never,
+      null as never,
+      { get: async () => source } as never,
+      { contextFields: () => ({}) } as never,
+    );
+    const render = async () =>
+      xml((await svc.document(user, "x", { contractId: "ct", format: "word" })).body);
+    const full = await render();
+    expect(full).toContain("1,276,543 120,000 1,396,543");
+    expect(full).toContain("QA Lunch 120,000");
+    expect(full).toContain("QA Salary 1,276,543");
+    detail.permissions.canViewSalary = false;
+    const restricted = await render();
+    expect(restricted).toContain("****** ****** ******");
+    expect(restricted).not.toMatch(/120,000|1,276,543|1,396,543|QA Lunch|QA Salary/);
+  });
   it("blocks the catalogue and uses scoped contract details for non-persistent downloads", async () => {
     const source = word(p("{salary} {contract.insuranceSalary}"));
     const row = {
@@ -155,9 +212,11 @@ describe("CT-10 editor", () => {
   it("preserves formatted descriptions and treats legacy text as literal", () => {
     expect(templateDescriptionHtml("QA <b>text")).toBe("");
     expect(templateDescriptionHtml("<p><strong>QA</strong></p>")).toBe("<p><strong>QA</strong></p>");
-    expect(templateDescriptionHtml('<b onclick="bad()">test</b><script>bad()</script><img src="bad">')).toBe("<b>test</b>");
-    expect(templateDescriptionHtml('<table><tr><td>QA</td></tr></table>')).toContain("<td>QA</td>");
+    expect(templateDescriptionHtml('<b onclick="bad()">test</b><script>bad()</script><img src="bad">')).toBe(
+      "<b>test</b>",
+    );
+    expect(templateDescriptionHtml("<table><tr><td>QA</td></tr></table>")).toContain("<td>QA</td>");
     expect(templateDescriptionHtml('<a href="javascript:bad()">link</a>')).not.toContain("javascript");
-    expect(templateDescriptionHtml('<p>'+ "a".repeat(5001)+'</p>')).toBe("");
+    expect(templateDescriptionHtml("<p>" + "a".repeat(5001) + "</p>")).toBe("");
   });
 });

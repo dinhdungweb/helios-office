@@ -45,3 +45,23 @@ test("CT-02 changing widths and columns keeps every widget exactly once", () => 
   }
   assert.deepEqual(readBoard('{"shape":"1 cột","rows":[["unexpected"]]}'), readBoard(null));
 });
+
+import { applicableForms, templatePosition, templateSearchKey } from "./contract-template-options.ts";
+
+test("CT-11 filter the active contract forms by type and search Vietnamese names", () => {
+  const base = { id: "any", target: "both", status: "active" };
+  const forms = [base, { ...base, id: "type", contractType: { id: "A" } },
+    { ...base, target: "appendix" }, { ...base, status: "archived" }];
+  assert.deepEqual(applicableForms(forms, "A").map(x=>x.id), ["any", "type"]);
+  assert.deepEqual(applicableForms(forms, "B"), [base]);
+  assert.deepEqual(applicableForms(forms, null), [base]);
+  assert.equal(templateSearchKey(" Mẫu HĐLĐ đơn giản "), "mau hdld don gian");
+});
+
+test("CT-11 toolbar alignment, adjacent flyout and viewport bounds", () => {
+  const r = { left: 172, right: 272, top: 69, bottom: 101 };
+  assert.deepEqual(templatePosition(r,"left",468,132,1920,847), {left:172,top:101});
+  assert.deepEqual(templatePosition({...r,right:1868},"right",468,132,1920,847), {left:1400,top:101});
+  assert.deepEqual(templatePosition({...r,top:430,left:349,right:589},"side",240,132,1920,847),{left:589,top:430});
+  assert.deepEqual(templatePosition({...r,top:430,left:349,right:589},"side",240,138,650,480),{left:109,top:338});
+});
