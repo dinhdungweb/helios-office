@@ -83,7 +83,7 @@ describe("CT-15 salary export", () => {
     expect(JSON.stringify([db.auditLog.create.mock.calls, params])).not.toContain("1234567");
     const [masked, readable] = db.salaryProfile.findMany.mock.calls.map(([query]) => query);
     expect(masked.where.OR[0].sourceId.in).toEqual(["c"]);
-    expect(masked.select.lines.select).toEqual({ component: { select: { name: true } } });
+    expect(masked.select.lines.select).toEqual({ component: { select: { name: true, kind: true } } });
     expect(readable.where.OR[0].sourceId.in).toEqual(["a", "b"]);
   });
 

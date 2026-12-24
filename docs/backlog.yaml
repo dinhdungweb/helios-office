@@ -746,7 +746,7 @@ modules:
         api: ["GET /contracts/:id/appendices", "POST /contracts/:id/appendices", "PATCH /contract-appendices/:id", "DELETE /contract-appendices/:id", "GET /contract-appendices/:id/activity", "POST /contract-appendices/:id/comments", "POST /contract-appendices/:id/files", "GET /contract-appendices/:id/reasons", "POST /contract-appendices/:id/terminate", "POST /contract-appendices/:id/render"]
         ui: ["/apps/personnel-contract-contract/view", "/apps/personnel-contract-appendix/view", "/apps/personnel-contract-appendix/add"]
         status: done
-        note: "CT-07: thanh lý riêng, mô tả có định dạng, biểu mẫu Word/PDF theo quyền, danh sách, tạo, sửa, nhân bản, chi tiết, lịch sử, thảo luận và tệp riêng. Nhiều kỳ lương, che số tiền theo phạm vi. Phụ lục (mã <HĐ>_PL01…), đổi điều khoản làm việc và / hoặc lương từ ngày hiệu lực (dòng hồ sơ lương nguồn appendix, cần permission.salary.manage); phụ lục đã đổi lương không xoá / không đổi ngày được. Áp điều khoản vào hồ sơ + quá trình công tác: task 7 (HR-18)"
+        note: "CT-07: bảng phụ lục che riêng lương và phụ cấp, hiển thị đơn vị theo danh mục cho người được xem, thanh lý riêng, mô tả có định dạng, biểu mẫu Word/PDF theo quyền, danh sách, tạo, sửa, nhân bản, chi tiết, lịch sử, thảo luận và tệp riêng. Nhiều kỳ lương, che số tiền theo phạm vi. Phụ lục (mã <HĐ>_PL01…), đổi điều khoản làm việc và / hoặc lương từ ngày hiệu lực (dòng hồ sơ lương nguồn appendix, cần permission.salary.manage); phụ lục đã đổi lương không xoá / không đổi ngày được. Áp điều khoản vào hồ sơ + quá trình công tác: task 7 (HR-18)"
       - id: CT-08
         title: Danh mục loại hợp đồng
         api: ["GET /contract-types", "POST /contract-types", "PATCH /contract-types/:id", "DELETE /contract-types/:id"]

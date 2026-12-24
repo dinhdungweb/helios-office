@@ -1,3 +1,4 @@
+import { appendixAmount, appendixMask } from "@/lib/appendix-pay";
 import ui from "./appendix.module.css";
 import { ContractPanels } from "./contract-preferences";
 import type { ReactNode } from "react";
@@ -132,6 +133,7 @@ function GeneralInfo({ contract,parent }: { contract: ContractDetail; parent?:Co
 
 // Restricted readers receive dates and labels only, never the monetary profiles.
 function MaskedSalaryPanel({ periods }: { periods: NonNullable<ContractDetail["maskedSalaryPeriods"]> }) {
+  const appendix = periods.some(p => p.appendixId);
   const names = [...new Set(periods.flatMap(period => period.names))];
   return (
     <DetailPanel title="Lương và phụ cấp" id="contract-salary">
@@ -140,13 +142,15 @@ function MaskedSalaryPanel({ periods }: { periods: NonNullable<ContractDetail["m
           <table className="personnel-contract-detail-table">
             <thead><tr>
               <th scope="col">Từ ngày</th>
+              {appendix && <th scope="col" aria-hidden="true" />}
               {names.map(name => <th key={name} scope="col">{name}</th>)}
               <th scope="col">Ghi chú</th>
             </tr></thead>
             <tbody>{periods.map((period, i) => (
               <tr key={i}>
                 <td>{formatDay(period.effectiveFrom)}</td>
-                {names.map(name => <td key={name}>{period.names.includes(name) ? "*****" : "--"}</td>)}
+                {appendix && <td aria-hidden="true">--</td>}
+                {names.map(name => <td key={name}>{appendixMask(period, name)}</td>)}
                 <td>--</td>
               </tr>
             ))}</tbody>
@@ -162,6 +166,7 @@ function SalaryPanel({ contract }: { contract: ContractDetail }) {
     return contract.maskedSalaryPeriods ? <MaskedSalaryPanel periods={contract.maskedSalaryPeriods} /> : null;
   if (!contract.salary) return null;
   const rows = contract.salaryProfiles.filter((row) => !row.replaced);
+  const appendix = rows.some(row => row.sourceType === "appendix");
   const amounts = new Map(rows.flatMap((row) => row.lines.map((line) => [line.componentId, line.name] as const)));
   return (
     <DetailPanel title="Lương và phụ cấp" id="contract-salary">
@@ -196,6 +201,7 @@ function SalaryPanel({ contract }: { contract: ContractDetail }) {
             <thead>
               <tr>
                 <th scope="col">Từ ngày</th>
+                {appendix && <th scope="col" aria-hidden="true" />}
                 {[...amounts].map(([key, name]) => (
                   <th key={key} scope="col">
                     {name}
@@ -209,6 +215,7 @@ function SalaryPanel({ contract }: { contract: ContractDetail }) {
               {rows.map((row) => (
                 <tr key={row.id}>
                   <td title={SALARY_SOURCE_LABEL[row.sourceType]}>{formatDay(row.effectiveFrom)}</td>
+                  {appendix && <td aria-hidden="true">--</td>}
                   {[...amounts.keys()].map((key) => {
                     const lines = row.lines.filter((line) => line.componentId === key);
                     return (
@@ -218,14 +225,16 @@ function SalaryPanel({ contract }: { contract: ContractDetail }) {
                               .map(
                                 (line) =>
                                   (line.gradeId ? (line.gradeCode ?? line.gradeName) + " · Bậc " + line.gradeLevel + " · " : "") +
-                                  formatMoney(line.amount)
+                                  (appendix
+                                    ? appendixAmount(line.amount, contract.appendixAllowanceUnits?.[line.componentId])
+                                    : formatMoney(line.amount))
                               )
                               .join(" + ")
                           : "--"}
                       </td>
                     );
                   })}
-                  {rows.some((period) => period.insuranceSalary != null) && <td>{formatMoney(row.insuranceSalary)}</td>}
+                  {rows.some((period) => period.insuranceSalary != null) && <td>{appendix && row.insuranceSalary != null ? appendixAmount(row.insuranceSalary) : formatMoney(row.insuranceSalary)}</td>}
                   <td>{row.note ?? "--"}</td>
                 </tr>
               ))}

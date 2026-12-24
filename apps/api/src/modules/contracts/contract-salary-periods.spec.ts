@@ -105,6 +105,36 @@ describe("CT-16 restricted salary visibility", () => {
     expect(db.auditLog.create.mock.calls[0][0].data).toMatchObject({ action: "contract.salary.view", entityId: "c", actorId: actor });
   });
 
+  it("CT-07 reads only the unit of a visible appendix allowance, never the catalogue amount", async () => {
+    const { db, detail } = setup("e", true);
+    const findMany = jest.fn().mockResolvedValue([{ id: "meal", unit: "day" }]);
+    Object.assign(db, { contractComponentSettings: { findMany } });
+    db.salaryProfile.findMany.mockResolvedValue([{ ...appendix, id: "ap", lines: [
+      { componentId: "base", component: { kind: "salary" }, amount: "1276543" },
+      { componentId: "meal", component: { kind: "allowance" }, amount: "120000" }
+    ] }]);
+    const data = await detail();
+    expect(data.appendixAllowanceUnits).toEqual({ meal: "day" });
+    expect(findMany).toHaveBeenCalledWith({
+      where: { id: { in: ["meal"] }, unit: { not: null } }, select: { id: true, unit: true }
+    });
+    expect(data.permissions.canManageSalary).toBe(false);
+  });
+
+  it("CT-07 classifies hidden allowances by kind without fetching values, units or notes", async () => {
+    const { db, detail } = setup("viewer", false);
+    db.salaryProfile.findMany.mockResolvedValue([{ ...appendix, id: "ap", lines: [
+      { component: { name: "Sales", kind: "salary" } }, { component: { name: "Meal", kind: "allowance" } }
+    ] }]);
+    const data = await detail();
+    expect(data.maskedSalaryPeriods).toEqual([{
+      appendixId: "a", effectiveFrom: "2026-12-12", names: ["Sales", "Meal"], allowanceNames: ["Meal"]
+    }]);
+    expect(data.appendixAllowanceUnits).toBeUndefined();
+    expect(data.salaryProfiles).toEqual([]);
+    expect(JSON.stringify(db.salaryProfile.findMany.mock.calls)).not.toMatch(/amount|note|gradeLevel|unit/i);
+  });
+
   it("never bypasses contract scope or grants salary rights to unrelated viewers", async () => {
     await expect(setup("creator", true, false).detail()).rejects.toThrow("Không tìm thấy hợp đồng");
     for (const { db, detail } of [setup("other", true), setup(null, true)]) {

@@ -1,3 +1,7 @@
+## 24/12/2026 · CT-07 · Phân quyền thanh lý và xuất phụ lục
+
+Không cần migration. Danh mục không có đơn vị thì chỉ hiện số tiền. Giữ nguyên quyền và cách che tiền của Word, PDF, Excel. Trial chưa trả PDF để so bố cục. Xem docs/progress-changelog.md.
+
 ## 23/12/2026 · CT-07 · Thanh lý, biểu mẫu và mô tả phụ lục
 
 Đã thử hai vai trò trên Chrome và dọn QA Trial. Xem docs/progress-changelog.md. Không cần migration mới. Khi chuyển máy chủ phải dựng dịch vụ PDF nội bộ theo infra/deploy/README.md. Kiểm tra SHA web, API, worker và mở lại PDF QA từ mạng API sau phát hành. Chưa so được PDF gốc của Trial vì chỉ nhận thông báo đang xử lý. Không thử âm thanh hay ký số. Không tạo hợp đồng thật để nghiệm thu.

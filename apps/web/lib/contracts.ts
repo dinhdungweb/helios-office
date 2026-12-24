@@ -71,7 +71,8 @@ export type ContractDetail = ContractSummary & {
   permissions: { canManage: boolean; canViewSalary: boolean; canViewContractSalary?: boolean; canManageSalary: boolean };
   salary: { basicSalary: number | null; insuranceSalary: number | null; allowances: { componentId: string; name: string; amount: number }[] } | null;
   salaryProfiles: SalaryProfile[];
-  maskedSalaryPeriods?: { appendixId?: string; effectiveFrom: string; names: string[] }[];
+  appendixAllowanceUnits?: Record<string, string | null>;
+  maskedSalaryPeriods?: { appendixId?: string; allowanceNames?: string[]; effectiveFrom: string; names: string[] }[];
   nextAppendixCode?: string;
   appendices: ContractAppendix[];
   files: { id: string; fileName: string; mimeType: string; size: number; createdAt: string }[];

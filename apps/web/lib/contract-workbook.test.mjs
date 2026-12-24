@@ -41,3 +41,17 @@ test("CT-15 distinguishes a restricted file inbox from the contract list and exp
   assert.equal(contractProgressMode({ ...basic, effectivePermissionKeys: ["permission.hrm-contracts.view"] }), "history");
   assert.equal(contractProgressMode({ ...basic, adminRole: "system_admin" }), "history");
 });
+
+test("CT-07 shows configured allowance units and masks only the current appendix period", async () => {
+  const { appendixAmount, appendixMask } = await import("./appendix-pay.ts");
+  assert.equal(appendixAmount(1276543), "1,276,543");
+  assert.equal(appendixAmount(120000, "day"), "120,000 / Ngày");
+  assert.equal(appendixAmount(0, "month"), "0 / Tháng");
+  assert.equal(appendixAmount(120000, "year"), "120,000 / Năm");
+  assert.equal(appendixAmount(120000, null), "120,000");
+  const p = { appendixId: "a", names: ["Sales", "Meal"], allowanceNames: ["Meal"] };
+  assert.equal(appendixMask(p, "Meal"), "****");
+  assert.equal(appendixMask(p, "Sales"), "*****");
+  assert.equal(appendixMask(p, "Other"), "--");
+  assert.equal(appendixMask({ names: ["Meal"] }, "Meal"), "*****");
+});

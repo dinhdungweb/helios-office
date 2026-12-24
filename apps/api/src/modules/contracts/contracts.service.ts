@@ -735,7 +735,14 @@ export class ContractsService {
       access.canView ? this.salary.list(user, row.employeeId).then((history) => history.history.filter((item) => (item.sourceType === "contract" && item.sourceId === row.id) || (item.sourceType === "appendix" && row.appendices.some(a => a.id === item.sourceId && appendixPeriodIds(a).includes(item.id))))) : this.salary.contractPartyPeriods(user, row)
     ]);
     const manage = await this.canManage(user, row.employee);
-    const [comments, history] = await Promise.all([
+    // Derive units only from rows the caller can already read, without exposing catalogue amounts.
+    const allowanceIds = new Set(salaryRows?.flatMap(p => p.sourceType === "appendix"
+      ? p.lines.filter(l => l.kind === "allowance").map(l => l.componentId) : []));
+    const [units, comments, history] = await Promise.all([
+      allowanceIds.size ? this.prisma.contractComponentSettings.findMany({
+        where: { id: { in: [...allowanceIds] }, unit: { not: null } },
+        select: { id: true, unit: true }
+      }) : [],
       this.prisma.contractComment.findMany({ where: { contractId: id }, orderBy: { createdAt: "asc" },
         select: { id: true, body: true, authorName: true, createdAt: true } }),
       this.prisma.auditLog.findMany({ where: { entityType: "Contract", entityId: id, source: "domain" },
@@ -754,6 +761,7 @@ export class ContractsService {
       permissions: { canManage: manage, canViewSalary: access.canView, canViewContractSalary: salaryRows !== null, canManageSalary: access.canManage },
       salary: salaryRows !== null ? this.contractSalary(row) : null,
       salaryProfiles: salaryRows ?? [],
+      appendixAllowanceUnits: units.length ? Object.fromEntries(units.map(u => [u.id, u.unit])) : undefined,
       maskedSalaryPeriods: salaryRows === null
         ? ((await maskedPeriods(this.prisma, [row])).get(id) ?? []).map(p => ({ ...p, effectiveFrom: iso(p.effectiveFrom)! }))
         : undefined,

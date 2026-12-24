@@ -14,7 +14,7 @@ type Source = {
   allowances: unknown;
   appendices: { id: string; salaryProfileId: string | null; changes?: Prisma.JsonValue }[];
 };
-type Period = { effectiveFrom: Date; names: string[]; appendixId?: string };
+type Period = { effectiveFrom: Date; names: string[]; appendixId?: string; allowanceNames?: string[] };
 
 // Call only with contracts already in the reader's scope. No amounts, grade values or
 // free-text salary notes belong in the response, even in hidden fields.
@@ -30,7 +30,7 @@ export async function maskedPeriods(db: PrismaService, contracts: Source[]) {
     ] },
     select: {
       id: true, employeeId: true, sourceType: true, sourceId: true, effectiveFrom: true, effectiveTo: true,
-      lines: { select: { component: { select: { name: true } } },
+      lines: { select: { component: { select: { name: true, kind: true } } },
         orderBy: [{ component: { kind: "desc" } }, { component: { catalogNumber: "asc" } }] }
     },
     orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }]
@@ -42,7 +42,14 @@ export async function maskedPeriods(db: PrismaService, contracts: Source[]) {
       : p.sourceType === "appendix" && link && link.profiles.includes(p.id) ? link.c : undefined;
     if (!owner || owner.employeeId !== p.employeeId) continue;
     const list = result.get(owner.id) ?? [];
-    list.push({ ...(p.sourceType === 'appendix' ? {appendixId: p.sourceId} : {}), effectiveFrom: p.effectiveFrom, names: p.lines.map(l => l.component.name) });
+    list.push({
+      ...(p.sourceType === "appendix" ? {
+        appendixId: p.sourceId,
+        allowanceNames: p.lines.filter(l => l.component.kind === "allowance").map(l => l.component.name)
+      } : {}),
+      effectiveFrom: p.effectiveFrom,
+      names: p.lines.map(l => l.component.name)
+    });
     result.set(owner.id, list);
   }
   for (const c of contracts) {

@@ -1,3 +1,10 @@
+## 24/12/2026 · CT-07 · Phân quyền thanh lý và xuất phụ lục
+
+- Chrome HELIOSOFFICIAL, Trial 7332 và 7333. Thử quản trị và BASIC nhóm 1431. Chỉ xem được xuất mẫu, không được thanh lý, sửa hoặc tải lên. Lương 1,276,543 và phụ cấp 120,000 / Ngày đổi thành `*****` và `****` trên màn hình. Sau “Từ ngày” có cột không tiêu đề. Đã trả nhóm 1117, khóa lại tài khoản, xóa hai bản ghi thử và xác minh lịch sử lương chính trống.
+- Production trước sửa, tài khoản QA độc lập với người đứng tên trong phòng riêng. Kiểm tra Chrome với quyền chỉ xem và quản lý không xem lương. Chọn Thôi việc, hủy, mở lại, lưu Ký hợp đồng mới ngày 15/07/2098. Tải lại vẫn giữ hạn gốc 31/07, hợp đồng cha không bị thanh lý.
+- API production thử sáu phạm vi. Không quyền và ngoài phạm vi bị chặn. Bốn tổ hợp xem hoặc quản lý hợp đồng, có hoặc không xem lương, xuất 12 tệp Word, PDF và bản xem trước. Đọc nội dung từng tệp, chỉ người được xem lương có cả hai số tiền. Mẫu Word thử của Trial tham chiếu khoản khác hai khoản nhập nên chỉ đối chiếu được mã và cách che tiền. Trial báo đang chuyển PDF, chưa lấy được tệp để so bố cục.
+- CT-07 điều chỉnh bảng phụ lục, số và ký hiệu che theo loại khoản. API không lấy số tiền khi trả dòng bị che. Đơn vị chỉ lấy từ cấu hình của các phụ cấp đã được phép đọc. Khoản thử production chưa cấu hình đơn vị.
+
 ## 24/12/2026 · HR-44 · Biểu tượng Thông tin bổ sung
 
 Thay tam giác mặc định bằng CaretRight của HOFF ở bên trái. Chrome trên hồ sơ QA cục bộ hiển thị một biểu tượng, bấm chuột mở thì mũi tên hướng xuống, nhấn Enter thu lại thì hướng sang phải. Tiêu đề cao 53 px ở cả hai trạng thái. Đây là mục riêng của HOFF, giữ nguyên cơ chế đóng mở và dữ liệu.
