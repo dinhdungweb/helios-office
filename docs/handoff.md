@@ -4,7 +4,7 @@ Không cần migration. Cần triển khai đồng bộ API, worker và web. Sau
 
 ## 24/12/2026 · CT-07 · Mẫu PDF phụ lục
 
-Đã lấy bản PDF Trial cho quản trị và chỉ xem qua Word Online. Lệnh Xuất file pdf trên Trial vẫn báo chờ. Helios không cần migration. Xem chi tiết và khác biệt mẫu trong progress-changelog. Đã khóa lại QA 13155, nhóm 1117. Chỉ dọn bộ thử Trial mới 7335, 7334 và kỳ lương liên quan khi có xác nhận riêng.
+Đã lấy bản PDF Trial cho quản trị và chỉ xem qua Word Online. Lệnh Xuất file pdf trên Trial vẫn báo chờ. Helios không cần migration. Xem chi tiết và khác biệt mẫu trong progress-changelog. Đã khóa lại QA 13155, nhóm 1117. Đã dọn 7335, 7334 và kiểm tra lại lịch sử lương QA trên Trial sau khi được xác nhận.
 
 ## 24/12/2026 · CT-07 · Phân quyền thanh lý và xuất phụ lục
 

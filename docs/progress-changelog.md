@@ -8,7 +8,7 @@ Thử với PostgreSQL 18 riêng, ngày 24/12, 19 người. Loại 5 ô sau ngà
 
 ## 24/12/2026 · CT-07 · PDF phụ lục theo quyền
 
-- Chrome HELIOSOFFICIAL trên Trial, hợp đồng 7334 và phụ lục QA 7335. Lệnh Xuất file pdf chỉ báo đang xử lý. Qua Xem online hoặc in → Word Online → Download as PDF, đã mở được hai bản của cùng biểu mẫu test phụ lục. Bản quản trị có lương 1,276,543. Bản chỉ xem nhóm 1431 che bằng sáu dấu sao, đính chính số dấu sao ghi trước đây. Đã trả QA 13155 về nhóm 1117 và khóa lại.
+- Chrome HELIOSOFFICIAL trên Trial, hợp đồng 7334 và phụ lục QA 7335. Lệnh Xuất file pdf chỉ báo đang xử lý. Qua Xem online hoặc in → Word Online → Download as PDF, đã mở được hai bản của cùng biểu mẫu test phụ lục. Bản quản trị có lương 1,276,543. Bản chỉ xem nhóm 1431 che bằng sáu dấu sao, đính chính số dấu sao ghi trước đây. Đã trả QA 13155 về nhóm 1117 và khóa lại. Trial báo xóa thành công riêng phụ lục 7335 và hợp đồng 7334. Đã mở lại Lương chính của hồ sơ 13153 và xác nhận không còn kỳ 01/06/2098.
 - Cả hai bản Trial có trang A4 thứ hai trắng và bỏ trống khoản phụ cấp 120.000 đồng/ngày trên giao diện. Bản mặc định Helios dùng một trang cho ca thử ngắn, hai cột đầu trang, bảng thông tin, bảng tiền bốn cột và hai vị trí ký. Chỉ dùng dữ liệu của hồ sơ, giữ phụ cấp theo đơn vị khi có quyền, không cộng khoản theo ngày với lương tháng. Không đưa điều khoản hoặc thông tin công ty của Trial vào mẫu chung.
 - Word, PDF và xem trước dùng chung nội dung. Đã kiểm tra che tiền với quyền xem hoặc quản lý hợp đồng thiếu quyền xem lương, mẫu tải lên, ký tự đặc biệt và ghi chú nhiều trang. Giữ phân quyền hiện tại, không đổi giao diện hay Excel.
 
