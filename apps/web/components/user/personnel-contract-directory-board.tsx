@@ -478,6 +478,7 @@ export function PersonnelContractDirectoryBoard({
           </button>
         ),
         detail: <a href={contractDetailHref(menu.row.id)}>Chi tiết</a>,
+        template: <a href={contractDetailHref(menu.row.id) + "&action=template"}>Biểu mẫu</a>,
         ...(menu.row.canManage
           ? {
               sign: (
@@ -488,7 +489,6 @@ export function PersonnelContractDirectoryBoard({
               terminate: <a href={contractDetailHref(menu.row.id) + "&action=terminate"}>Thanh lý hợp đồng</a>,
               create: <a href={"/apps/personnel-contract-contract/add?renewFrom=" + menu.row.id + "&from=list"}>Tạo mới hợp đồng</a>,
               appendix: <a href={contractDetailHref(menu.row.id) + "&action=appendix"}>Thêm phụ lục hợp đồng</a>,
-              template: <a href={contractDetailHref(menu.row.id) + "&action=template"}>Biểu mẫu</a>,
               file: <a href={contractDetailHref(menu.row.id) + "#contract-files-title"}>Thêm tài liệu</a>,
               edit: <a href={"/apps/personnel-contract-contract/add?edit=" + menu.row.id + "&from=list"}>Sửa</a>,
               remove: (
@@ -547,10 +547,10 @@ export function PersonnelContractDirectoryBoard({
           <button type="button" disabled title="Chưa kết nối nhà cung cấp ký số">
             <Certificate size={16} /> Tạo hồ sơ ký số
           </button>
+          {selectedContracts.length === 1 && <a href={contractDetailHref(selectedContracts[0].id) + "&action=template"}>Biểu mẫu</a>}
           {selectedContracts.length === 1 && selectedContracts[0].canManage && (
             <>
               <a href={contractDetailHref(selectedContracts[0].id) + "&action=terminate"}>Thanh lý</a>
-              <a href={contractDetailHref(selectedContracts[0].id) + "&action=template"}>Biểu mẫu</a>
             </>
           )}
           <button type="button" onClick={() => setSelectedContractIds(new Set())}>
@@ -988,10 +988,10 @@ export function PersonnelContractDirectoryBoard({
           style={{
             position: "fixed",
             left: Math.max(4, Math.min(menu.x, window.innerWidth - 244)),
-            top: Math.max(4, Math.min(menu.y, window.innerHeight - (menu.row.canManage ? 535 : 108)))
+            top: Math.max(4, Math.min(menu.y, window.innerHeight - (menu.row.canManage ? 535 : 150)))
           }}
         >
-          {(menu.row.canManage ? rowGroups : [["quick", "detail"]])
+          {(menu.row.canManage ? rowGroups : [["quick", "detail","template"]])
             .filter((g) => g.length)
             .map((g, i) => (
               <Fragment key={i}>

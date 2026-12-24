@@ -1,18 +1,18 @@
 "use client";
 
 import {useLayout,LayoutEditor,ConfirmContractDelete} from "./contract-preferences";
-import { Fragment, useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { FormDatePicker, FormSelect } from "@/components/ui/form-controls";
 import { ModalDialog } from "@/components/ui/primitives";
 import css from "./contracts.module.css";
 import { commentOnContract, deleteContractScanAction, terminateContractAction, uploadContractScanAction } from "@/lib/contract-actions";
-import { renderContractTemplate } from "@/lib/contract-template-actions";
+import { AppendixTemplates } from "./appendix-templates";
 import type { ContractTemplate } from "@/lib/contract-templates-api";
 import type { ContractFormOptions } from "@/lib/contract-form-options";
 import { TERMINATION_REASON_LABEL, type ContractDetail, type TerminationReason } from "@/lib/contracts";
 
-import { PaperPlaneTilt, ArchiveRestore, CaretDown, Certificate, FormTemplate, LinkSimple, PencilSimple, Paperclip, Plus, Trash } from "@/lib/icons";
+import { PaperPlaneTilt, ArchiveRestore, CaretDown, Certificate, LinkSimple, PencilSimple, Paperclip, Plus, Trash } from "@/lib/icons";
 import { AppendixDialog } from "./appendix-editor";
 
 
@@ -95,93 +95,6 @@ function TerminateDialog({ contract, onClose }: { contract: ContractDetail; onCl
   );
 }
 
-function ContractTemplateMenu({ contractId, templates, error }: {
-  contractId: string; templates: ContractTemplate[]; error?: string;
-}) {
-  const router = useRouter();
-  const menuId = useId();
-  const trigger = useRef<HTMLButtonElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
-  const [download, setDownload] = useState("");
-  const [failure, setFailure] = useState("");
-  const [pending, start] = useTransition();
-
-  useEffect(() => {
-    const popup = menu.current;
-    const anchor = trigger.current;
-    if (!popup || !anchor) return;
-
-    function placeMenu() {
-      if (!popup || !anchor) return;
-      const rect = anchor.getBoundingClientRect();
-      const margin = 8;
-      const width = Math.min(280, document.documentElement.clientWidth - margin * 2);
-      const left = Math.max(margin, rect.right - width);
-      const below = window.innerHeight - rect.bottom - margin * 2;
-      const above = rect.top - margin * 2;
-      const openAbove = below < 160 && above > below;
-      Object.assign(popup.style, {
-        width: `${width}px`,
-        left: `${left}px`,
-        top: openAbove ? "auto" : `${rect.bottom + 4}px`,
-        bottom: openAbove ? `${window.innerHeight - rect.top + 4}px` : "auto",
-        maxHeight: `${Math.min(360, Math.max(0, openAbove ? above : below))}px`
-      });
-    }
-
-    const reposition = () => { if (popup.matches(":popover-open")) placeMenu(); };
-    popup.addEventListener("beforetoggle", placeMenu);
-    window.addEventListener("resize", reposition);
-    window.addEventListener("scroll", reposition, true);
-    return () => {
-      popup.removeEventListener("beforetoggle", placeMenu);
-      window.removeEventListener("resize", reposition);
-      window.removeEventListener("scroll", reposition, true);
-    };
-  }, []);
-
-  function exportWord(templateId: string) {
-    setFailure("");
-    setDownload("");
-    start(async () => {
-      const result = await renderContractTemplate(contractId, templateId);
-      if (!result.ok) {
-        setFailure(result.error);
-        return;
-      }
-      const href = `/api/files/${encodeURIComponent(result.id)}?download=1`;
-      setDownload(href);
-      router.refresh();
-      window.location.assign(href);
-    });
-  }
-
-  return (
-    <div className="admin-account-action-menu-wrap">
-      <button className="admin-account-action-button" type="button" ref={trigger} popoverTarget={menuId}>
-        <FormTemplate size={16} weight="duotone" aria-hidden="true" />
-        Biểu mẫu
-        <CaretDown size={13} aria-hidden="true" />
-      </button>
-      <div className="admin-account-action-menu contract-template-menu" id={menuId} ref={menu} popover="auto" aria-label="Biểu mẫu hợp đồng">
-        {error ? <p className="contract-template-menu-message" role="alert">{error}</p> :
-          templates.length ? templates.map((template) => (
-            <button key={template.id} type="button" onClick={() => exportWord(template.id)} disabled={pending}
-              aria-label={`Xuất Word theo mẫu ${template.name}`}>
-              <FormTemplate size={16} aria-hidden="true" />
-              <span>{template.name}</span>
-            </button>
-          )) : <p className="contract-template-menu-message">Chưa có mẫu phù hợp.</p>}
-        {pending ? <p className="contract-template-menu-message" role="status">Đang tạo tệp Word…</p> : null}
-        {failure ? <p className="contract-template-menu-message" role="alert">{failure}</p> : null}
-        {download ? <a href={download}><span>Tải tệp Word</span></a> : null}
-        <span className="admin-account-action-menu-separator" aria-hidden="true" />
-        <a href="/apps/personnel-contract-contract/templates">Cài đặt biểu mẫu</a>
-      </div>
-    </div>
-  );
-}
-
 export function ContractDetailActions({ accountKey, initialAction, contract, options, templates, templateError }: {
   accountKey:string; initialAction?: string;
   contract: ContractDetail; options: ContractFormOptions; templates: ContractTemplate[]; templateError?: string;
@@ -194,10 +107,10 @@ export function ContractDetailActions({ accountKey, initialAction, contract, opt
   useEffect(()=>{
     const url = new URL(window.location.href);
     const action = url.searchParams.get("action");
-    if(!action || !contract.permissions.canManage) return;
+    if(!action || (action!=="template"&&!contract.permissions.canManage)) return;
     url.searchParams.delete("action");
     window.history.replaceState(window.history.state,"",url);
-    if(action==="template") actions.current?.querySelector<HTMLButtonElement>("button[popovertarget]")?.click();
+    if(action==="template") actions.current?.querySelector<HTMLButtonElement>("button[data-template-trigger]")?.click();
   },[contract.permissions.canManage]);
   const {groups}=useLayout(accountKey,"detail");
   const [editing,setEditing]=useState<"detail"|null>(null);
@@ -210,7 +123,7 @@ export function ContractDetailActions({ accountKey, initialAction, contract, opt
    terminate:open&&<button type="button" className={button} onClick={()=>setDialog("terminate")}><ArchiveRestore size={16}/>Thanh lý</button>,
    create:open&&<a className={button} href={"/apps/personnel-contract-contract/add?renewFrom="+contract.id}><Plus size={16}/>Tạo mới</a>,
    appendix:open&&<button type="button" className={button} onClick={()=>setDialog("appendix")}><LinkSimple size={16}/>Phụ lục</button>,
-   template:manage&&<ContractTemplateMenu key={contract.id} contractId={contract.id} templates={templates} error={templateError}/>,
+   template:<AppendixTemplates key={contract.id} isContract manage={manage} canPay={contract.permissions.canViewSalary} item={{id:contract.id,code:contract.code??"HD"}} templates={templates} templateError={templateError}/>,
    file:manage&&<a className={button} href="#contract-files-title"><Paperclip size={16}/>Thêm tài liệu</a>,
    edit:open&&<a className={button} href={"/apps/personnel-contract-contract/add?edit="+contract.id}><PencilSimple size={16}/>Sửa</a>,
    remove:open&&<button className={button} type="button" disabled={!contract.updatedAt} onClick={()=>setDeleting(true)}><Trash size={16}/>Xóa</button>,
@@ -227,7 +140,7 @@ export function ContractDetailActions({ accountKey, initialAction, contract, opt
       {inline.map(render)}
       {manage&&<details ref={more} className={css.more}>
         <summary aria-label="Thao tác khác"><CaretDown size={15}/></summary>
-        <div className={css.menu} onClick={e=>{if(more.current && !(e.target as Element).closest("[popovertarget]"))more.current.open=false}}>
+        <div className={css.menu} onClick={e=>{if(more.current && !(e.target as Element).closest("[data-template-menu]"))more.current.open=false}}>
           {rest.map((g,i)=><Fragment key={i}>{g.map(render)}<hr/></Fragment>)}
           <button type="button" onClick={()=>setEditing("detail")}>Tùy chỉnh</button>
         </div>

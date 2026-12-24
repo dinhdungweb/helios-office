@@ -1,4 +1,5 @@
 "use client";
+import { renderContractTemplate } from "@/lib/contract-template-actions";
 import { useState, useEffect, useRef } from "react";
 import { FormTemplate, CaretDown, CaretRight } from "@/lib/icons";
 import type { AppendixProps } from "./appendix-editor";
@@ -8,7 +9,7 @@ import ui from "./appendix.module.css";
 const actions = [
   ["word", "Xuất file"],
   ["preview", "Xem online hoặc in"],
-  ["pdf", "Xuất file pdf"]
+  ["pdf", "Xuất file pdf"],
 ] as const;
 type Template = { id: string; name: string };
 function anchor(el: HTMLElement, side: boolean, w: number, h: number) {
@@ -16,22 +17,36 @@ function anchor(el: HTMLElement, side: boolean, w: number, h: number) {
   const left = side ? (r.right + w <= window.innerWidth ? r.right : r.left - w) : r.right - w;
   return {
     left: Math.max(4, Math.min(left, window.innerWidth - w - 4)),
-    top: Math.max(4, Math.min(side ? r.top : r.bottom, window.innerHeight - h - 4))
+    top: Math.max(4, Math.min(side ? r.top : r.bottom, window.innerHeight - h - 4)),
   };
 }
 export function AppendixTemplates({
   templates = [],
   templateError,
   item,
-  nested = false
-}: Pick<AppendixProps, "templates" | "templateError"> & { item: ContractAppendix; nested?: boolean }) {
+  isContract: contract = false,
+  manage = false,
+  canPay = false,
+  nested = false,
+}: Pick<AppendixProps, "templates" | "templateError"> & {
+  item: Pick<ContractAppendix, "id" | "code">;
+  isContract?: boolean;
+  manage?: boolean;
+  canPay?: boolean;
+  nested?: boolean;
+}) {
   const root = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
   const [sub, select] = useState<{ id: string; top: number; left: number } | null>(null);
   const [busy, setBusy] = useState("");
   const [error, fail] = useState("");
-  const forms: Template[] = templates.length ? templates : [{ id: "summary", name: "Phụ lục hợp đồng" }];
+  const [q, search] = useState("");
+  const forms: Template[] = (
+    templates.length || contract ? templates : [{ id: "summary", name: "Phụ lục hợp đồng" }]
+  ).filter((t) => t.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const active = templates.find((t) => t.id === sub?.id) as (Template & { requiresSalary?: boolean }) | undefined;
   function close() {
+    search("");
     setPosition(null);
     select(null);
     fail("");
@@ -66,18 +81,29 @@ export function AppendixTemplates({
     setBusy(format);
     fail("");
     try {
-      const r = await fetch("/api/contract-appendices/" + encodeURIComponent(item.id) + "/render", {
-        method: "POST",
-        cache: "no-store",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ templateId, format })
-      });
+      if (format === "attach") {
+        const result = await renderContractTemplate(item.id, templateId);
+        if (!result.ok) return fail(result.error);
+        close();
+        return;
+      }
+      const r = await fetch(
+        contract
+          ? "/api/contract-templates/" + encodeURIComponent(templateId) + "/document"
+          : "/api/contract-appendices/" + encodeURIComponent(item.id) + "/render",
+        {
+          method: "POST",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(contract ? { contractId: item.id, format } : { templateId, format }),
+        },
+      );
       if (
         !r.ok ||
         !(r.headers.get("content-type") ?? "").startsWith(
           format === "word"
             ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-            : "application/pdf"
+            : "application/pdf",
         )
       ) {
         preview?.close();
@@ -86,7 +112,7 @@ export function AppendixTemplates({
             ? "Bạn không có quyền xuất biểu mẫu."
             : r.status === 503
               ? "Không thể chuyển PDF. Hãy thử lại hoặc tải Word."
-              : "Không xuất được biểu mẫu. Hãy tải lại trang và thử lại."
+              : "Không xuất được biểu mẫu. Hãy tải lại trang và thử lại.",
         );
       }
       const url = URL.createObjectURL(await r.blob());
@@ -95,7 +121,9 @@ export function AppendixTemplates({
       else {
         const a = document.createElement("a");
         a.href = url;
-        a.download = item.code.replace(/[/\\]/g, "-") + (format === "word" ? ".docx" : ".pdf");
+        a.download =
+          (contract && active ? active.name : item.code).replace(/[/\\]/g, "-") +
+          (format === "word" ? ".docx" : ".pdf");
         document.body.append(a);
         a.click();
         a.remove();
@@ -109,17 +137,18 @@ export function AppendixTemplates({
     }
   }
   function open(el: HTMLElement) {
-    setPosition(anchor(el, nested, 480, forms.length * 40 + 24));
+    setPosition(anchor(el, nested, 468, Math.min(476, forms.length * 40 + 132)));
   }
   function choose(id: string, el: HTMLElement) {
     const box = el.parentElement!;
-    const coords = anchor(box, true, 240, 134);
-    select({ id, left: coords.left, top: anchor(el, true, 240, 134).top });
+    const coords = anchor(box, true, 240, 222);
+    select({ id, left: coords.left, top: anchor(el, true, 240, 222).top });
   }
   return (
-    <div ref={root} className={ui.templateRoot}>
+    <div data-template-menu ref={root} className={ui.templateRoot}>
       <button
         type="button"
+        data-template-trigger
         aria-expanded={!!position}
         className={nested ? undefined : "admin-account-action-button"}
         onPointerEnter={(e) => {
@@ -127,10 +156,23 @@ export function AppendixTemplates({
         }}
         onClick={(e) => (position && !nested ? close() : open(e.currentTarget))}
       >
-        {!nested && <FormTemplate size={16} />}Biểu mẫu{nested ? <CaretRight size={14} /> : <CaretDown size={14} />}
+        {!nested && <FormTemplate size={16} />}Biểu mẫu
+        {nested ? <CaretRight size={14} /> : <CaretDown size={14} />}
       </button>
       {position && (
         <div className={ui.templates} style={position} onScroll={() => select(null)}>
+          <input
+            className={ui.searchTemplate}
+            type="search"
+            aria-label="Tìm kiếm biểu mẫu"
+            placeholder="Tìm kiếm"
+            value={q}
+            onChange={(e) => {
+              search(e.target.value);
+              select(null);
+            }}
+          />
+          {!forms.length && !templateError && <p>Chưa có mẫu phù hợp.</p>}
           {templateError && (
             <div role="alert" className={ui.error}>
               {templateError}
@@ -149,6 +191,11 @@ export function AppendixTemplates({
               <CaretRight size={14} />
             </button>
           ))}
+          {contract && manage && (
+            <a className={ui.settingsLink} href="/apps/personnel-contract-contract/templates">
+              Cài đặt biểu mẫu
+            </a>
+          )}
           {busy && (
             <div role="status">
               {busy === "word"
@@ -170,6 +217,14 @@ export function AppendixTemplates({
               {label}
             </button>
           ))}
+          <button type="button" title="Chưa kết nối dịch vụ ký số" disabled>
+            Tạo hồ sơ ký số
+          </button>
+          {contract && manage && (canPay || !active?.requiresSalary) && (
+            <button disabled={!!busy} type="button" onClick={() => download(sub.id, "attach")}>
+              Lưu tệp vào hợp đồng
+            </button>
+          )}
         </div>
       )}
     </div>

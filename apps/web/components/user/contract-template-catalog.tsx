@@ -1,150 +1,1107 @@
 "use client";
-
-import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
+import type { Route } from "next";
+import { useEffect, useRef, useState, useTransition, type ReactNode, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { FormSelect } from "@/components/ui/form-controls";
-import { FormField, FormInput, ModalDialog, StateBlock } from "@/components/ui/primitives";
-import { deleteContractTemplate, saveContractTemplate } from "@/lib/contract-template-actions";
-import type { ContractTemplate, ContractTemplatesData } from "@/lib/contract-templates-api";
+import { ModalDialog } from "@/components/ui/primitives";
+import { saveContractTemplate, deleteContractTemplate } from "@/lib/contract-template-actions";
+import type { ContractTemplate as Row, ContractTemplatesData as Catalog } from "@/lib/contract-templates-api";
 import type { ContractType } from "@/lib/contracts";
-import { FileText, PencilSimple, Plus, Trash } from "@/lib/icons";
+import {
+  FileText,
+  FileDownload,
+  PencilSimple,
+  Plus,
+  Trash,
+  List,
+  CaretRight,
+  CaretLeft,
+  CaretDown,
+  GearSix,
+  Clock,
+  Eye,
+  Certificate,
+  X,
+  UploadSimple,
+  Copy,
+  MagnifyingGlass,
+  LinkSimple,
+  SlidersHorizontal,
+} from "@/lib/icons";
+import css from "./contract-catalog.module.css";
 
-function TemplateEditor({ template, types, fields, onClose }: {
-  template: ContractTemplate | null;
-  types: ContractType[];
-  fields: Record<string, string>;
-  onClose: () => void;
-}) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const router = useRouter();
-  const [error, setError] = useState("");
-  const [pending, start] = useTransition();
+const objects = { contract: "Hợp đồng lao động", appendix: "Phụ lục hợp đồng", both: "Hợp đồng và phụ lục" };
+const columns = [
+  "Loại",
+  "Tên biểu mẫu",
+  "Đối tượng",
+  "Áp dụng cho",
+  "Ngày sửa",
+  "Ngày tạo",
+  "Người sửa",
+  "Người tạo",
+];
+const sizes = [5, 25, 19, 10, 10, 10, 8, 10];
+const endpoint = "/api/contract-templates/";
+const base = "/apps/personnel-contract-contract/templates";
+const date = (s: string) => new Date(s).toLocaleDateString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" });
+type Target = keyof typeof objects;
+type Popup = "edit" | "delete" | "history" | "library" | "keywords" | "columns" | "preview" | "signing";
+type Menu = "create" | "row" | "filter" | "pages" | "nav";
+type Editor = { row?: Row; file?: File; target: Target; signing: boolean };
+function Slot({ name, children }: { name: string; children: ReactNode }) {
+  const [node, set] = useState<HTMLElement | null>(null);
   useEffect(() => {
-    const dialog = dialogRef.current;
-    dialog?.showModal();
-    return () => dialog?.close();
+    const frame = requestAnimationFrame(() => set(document.getElementById("ct-" + name)));
+    return () => cancelAnimationFrame(frame);
+  }, [name]);
+  return node ? createPortal(children, node) : null;
+}
+function Box({
+  title,
+  close,
+  children,
+  wide = "",
+}: {
+  title: string;
+  close: () => void;
+  children: ReactNode;
+  wide?: string;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    el?.showModal();
+    return () => el?.close();
   }, []);
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const file = data.get("file");
-    if (file instanceof File && file.size > 5 * 1024 * 1024) {
-      setError("Tệp mẫu lớn hơn 5 MB.");
-      return;
-    }
-    setError("");
-    start(async () => {
-      const result = await saveContractTemplate(template?.id ?? null, data);
-      if (!result.ok) return setError(result.error);
-      router.refresh();
-      onClose();
-    });
-  }
-
-  function close() {
-    if (!pending) onClose();
-  }
-
   return (
-    <ModalDialog ref={dialogRef} className="contract-dialog contract-template-editor-dialog" title={template ? "Cập nhật mẫu hợp đồng" : "Tạo mẫu hợp đồng"} onCloseRequest={close}
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && event.currentTarget.querySelector(".form-control[aria-expanded='true']")) event.preventDefault();
+    <ModalDialog
+      ref={ref}
+      title={title}
+      className={css.dialog + " " + wide}
+      onCloseRequest={close}
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
       }}
-      onCancel={(event) => { event.preventDefault(); close(); }}>
-      <form className="account-dialog-form contract-dialog-form" onSubmit={submit}>
-        <FormField label="Tên mẫu">
-          <FormInput name="name" maxLength={160} required defaultValue={template?.name} />
-        </FormField>
-        <div className="form-field">
-          <span>Loại hợp đồng</span>
-          <FormSelect floating name="contractTypeId" ariaLabel="Loại hợp đồng" menuLabel="Loại hợp đồng" placeholder="Tất cả loại hợp đồng"
-            defaultValue={template?.contractType?.id ?? ""} options={[
-              { value: "", label: "Tất cả loại hợp đồng" },
-              ...(template?.contractType && !types.some((type) => type.id === template.contractType?.id)
-                ? [{ value: template.contractType.id, label: template.contractType.name }] : []),
-              ...types.map((type) => ({ value: type.id, label: type.name }))
-            ]} />
-        </div>
-        <div className="form-field">
-          <span>Trạng thái</span>
-          <FormSelect floating name="status" ariaLabel="Trạng thái" menuLabel="Trạng thái" placeholder="Chọn trạng thái" defaultValue={template?.status ?? "active"}
-            options={[{ value: "active", label: "Hoạt động" }, { value: "archived", label: "Không hoạt động" }]} />
-        </div>
-        <FormField label={template ? "Thay tệp Word" : "Tệp Word (.docx)"}>
-          <input type="file" name="file" accept=".docx" required={!template} />
-        </FormField>
-        {template ? <p className="salary-dialog-hint">Tệp hiện tại là {template.fileName}.</p> : null}
-        <details>
-          <summary>Danh sách từ khóa</summary>
-          <dl className="contract-template-fields">
-            {Object.entries(fields).map(([name, label]) => (
-              <div key={name}><dt><code>{`{{${name}}}`}</code></dt><dd>{label}</dd></div>
-            ))}
-          </dl>
-        </details>
-        {error ? <p className="account-dialog-error" role="alert">{error}</p> : null}
-        <div className="account-dialog-actions">
-          <button className="secondary-button" type="button" disabled={pending} onClick={close}>Đóng</button>
-          <button className="primary-button" type="submit" disabled={pending}>{pending ? "Đang lưu…" : "Cập nhật"}</button>
-        </div>
-      </form>
+    >
+      {children}
     </ModalDialog>
   );
 }
-
-export function ContractTemplateCatalog({ data, types, query }: { data: ContractTemplatesData; types: ContractType[]; query?: string }) {
-  const router = useRouter();
-  const [editor, setEditor] = useState<{ template: ContractTemplate | null } | null>(null);
-  const [error, setError] = useState("");
-  const [pending, start] = useTransition();
+function Footer({
+  cancel,
+  disabled,
+  label = "Cập nhật",
+}: {
+  cancel: () => void;
+  disabled?: boolean;
+  label?: string;
+}) {
   return (
-    <>
-      <section className="personnel-catalog-panel personnel-title-catalog-panel" aria-labelledby="contract-template-title">
-        <header className="personnel-catalog-header personnel-title-catalog-header">
-          <div className="personnel-title-tabs">
-            <h2 className="contract-template-heading" id="contract-template-title">Biểu mẫu</h2>
+    <footer>
+      <button type="button" onClick={cancel} disabled={disabled}>
+        Hủy bỏ
+      </button>
+      <button disabled={disabled} type="submit">
+        {disabled ? "Đang xử lý…" : label}
+      </button>
+    </footer>
+  );
+}
+function TemplateEditor({
+  draft,
+  types,
+  data,
+  close,
+  complete,
+}: {
+  draft: Editor;
+  types: ContractType[];
+  data: Catalog;
+  close: () => void;
+  complete: () => void;
+}) {
+  const { row, file, target, signing } = draft;
+  const [audience, set] = useState(row?.audience ?? []);
+  const [open, show] = useState(false),
+    [q, search] = useState("");
+  const [error, fail] = useState(""),
+    [pending, start] = useTransition();
+  const opts = data.options.filter((o) =>
+    (o.name + " " + o.category).toLowerCase().includes(q.trim().toLowerCase()),
+  );
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    if (file) form.set("file", file);
+    if (data.canSetAudience) form.set("audience", audience.join(","));
+    form.set("signing", String(signing));
+    start(async () => {
+      const result = await saveContractTemplate(row?.id ?? null, form);
+      if (!result.ok) fail(result.error);
+      else complete();
+    });
+  }
+  const cancel = () => {
+    if (!pending) close();
+  };
+  return (
+    <Box title={row ? "Sửa biểu mẫu" : "Biểu mẫu"} close={cancel}>
+      <form onSubmit={submit}>
+        <section className={css.editor}>
+          <label>
+            Tên biểu mẫu <b>*</b>
+            <input
+              required
+              maxLength={160}
+              autoFocus
+              name="name"
+              defaultValue={row?.name ?? file?.name.replace(/\.docx$/i, "")}
+            />
+          </label>
+          <label>
+            Đối tượng <b>*</b>
+            <select name="target" defaultValue={target}>
+              {Object.entries(objects).map(([key, value]) => (
+                <option key={key} value={key}>
+                  {value}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div
+            className={css.audience}
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget)) show(false);
+            }}
+          >
+            <button type="button" aria-expanded={open} disabled={!data.canSetAudience} onClick={() => show(!open)}>
+              {audience.length
+                ? audience.map((key) => (
+                    <span key={key}>{data.options.find((o) => o.key === key)?.name ?? "Đã giới hạn"}</span>
+                  ))
+                : "Áp dụng cho"}
+              <CaretDown size={14} />
+            </button>
+            {open && (
+              <div className={css.picker}>
+                <input type="search" placeholder="Tìm kiếm" value={q} onChange={(e) => search(e.target.value)} />
+                <button
+                  type="button"
+                  onClick={() => {
+                    set([]);
+                    show(false);
+                  }}
+                >
+                  Tất cả
+                </button>
+                {[...new Set(opts.map((o) => o.category))].map((cat) => (
+                  <details key={cat} open={!!q || cat === "Nhóm người dùng"}>
+                    <summary>{cat}</summary>
+                    {opts
+                      .filter((o) => o.category === cat)
+                      .map((o) => (
+                        <label key={o.key}>
+                          <input
+                            type="checkbox"
+                            checked={audience.includes(o.key)}
+                            onChange={(e) =>
+                              set(e.target.checked ? [...audience, o.key] : audience.filter((k) => k !== o.key))
+                            }
+                          />
+                          {o.name}
+                        </label>
+                      ))}
+                  </details>
+                ))}
+              </div>
+            )}
           </div>
-          {data.canManage ? (
-            <div className="personnel-catalog-actions">
-              <button type="button" onClick={() => setEditor({ template: null })}><Plus size={16} aria-hidden="true" /> Tạo mới</button>
-            </div>
-          ) : null}
-        </header>
-        {error ? <p className="account-dialog-error contract-panel-message" role="alert">{error}</p> : null}
-        {data.error ? <StateBlock tone="error" title="Không tải được mẫu hợp đồng">{data.error}</StateBlock> :
-          data.items.length ? (
-            <div className="personnel-contract-detail-table-shell" tabIndex={0} aria-label="Bảng mẫu hợp đồng">
-              <table className="personnel-contract-detail-table">
-                <thead><tr>
-                  <th scope="col">Tên mẫu</th><th scope="col">Loại hợp đồng</th><th scope="col">Tệp Word</th><th scope="col">Trạng thái</th>
-                  {data.canManage ? <th scope="col">Thao tác</th> : null}
-                </tr></thead>
-                <tbody>{data.items.map((template) => (
-                  <tr key={template.id}>
-                    <td>{template.name}</td>
-                    <td>{template.contractType?.name ?? "Tất cả"}</td>
-                    <td>{data.canManage ? <a href={`/api/files/${encodeURIComponent(template.fileId)}?download=1`}>{template.fileName}</a> : template.fileName}</td>
-                    <td>{template.status === "active" ? "Hoạt động" : "Không hoạt động"}</td>
-                    {data.canManage ? <td>
-                      <button type="button" className="contract-row-action" aria-label={`Sửa ${template.name}`} onClick={() => setEditor({ template })}><PencilSimple size={15} /></button>
-                      <button type="button" className="contract-row-action" disabled={pending} aria-label={`Xóa ${template.name}`} onClick={() => {
-                        if (!window.confirm(`Xóa mẫu “${template.name}”?`)) return;
-                        setError("");
-                        start(async () => {
-                          const result = await deleteContractTemplate(template.id);
-                          if (!result.ok) return setError(result.error);
-                          router.refresh();
-                        });
-                      }}><Trash size={15} /></button>
-                    </td> : null}
-                  </tr>
-                ))}</tbody>
-              </table>
-            </div>
-          ) : <div className="personnel-level-empty workplace-empty"><FileText size={32} aria-hidden="true" /><span>{query ? "Không tìm thấy mẫu phù hợp" : "Chưa có mẫu hợp đồng"}</span></div>}
+          <textarea
+            placeholder="Mô tả"
+            aria-label="Mô tả"
+            name="description"
+            maxLength={5000}
+            defaultValue={row?.description}
+          />
+          <details>
+            <summary>Tùy chỉnh</summary>
+            <label>
+              Loại hợp đồng
+              <select name="contractTypeId" defaultValue={row?.contractType?.id ?? ""}>
+                <option value="">Tất cả</option>
+                {row?.contractType && !types.some((t) => t.id === row.contractType?.id) && (
+                  <option value={row.contractType.id}>{row.contractType.name}</option>
+                )}
+                {types.map((t) => (
+                  <option value={t.id} key={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Trạng thái
+              <select name="status" defaultValue={row?.status ?? "active"}>
+                <option value="active">Đang dùng</option>
+                <option value="archived">Ngừng dùng</option>
+              </select>
+            </label>
+          </details>
+          {error && <div role="alert">{error}</div>}
+        </section>
+        <Footer cancel={cancel} disabled={pending} />
+      </form>
+    </Box>
+  );
+}
+const example: Record<string, string> = {
+  upper: "personnel_name",
+  lower: "personnel_name",
+  remove_accent: "personnel_name",
+  short_department: "department_id",
+  date_format: "date_start,'d/m/Y'",
+  date_diff: "date_start,date_finish",
+  date_diff_part: "date_start,date_finish,month",
+  date_diff_text: "date_start,date_finish",
+  sum: "allowance.money",
+  sub: "salary,100",
+  div: "salary,2",
+  multip: "salary,2",
+  round: "salary,0",
+  read_money_currency: "salary,VND",
+  prop: "personnel_name",
+};
+const functions =
+  "day Day month Month year Year upper lower remove_accent number float sum sub multip div round short_department date_format date_diff date_diff_part date_diff_text read_number read_money read_money_currency prop".split(
+    " ",
+  );
+const desc =
+  "Ngày|Ngày hai chữ số|Tháng|Tháng hai chữ số|Năm|Năm|Viết hoa|Viết thường|Bỏ dấu|Tên phòng ban|Định dạng số|Số thập phân|Tổng|Hiệu|Tích|Thương|Làm tròn|Tên phòng ban rút gọn|Định dạng ngày|Khoảng cách ngày|Khoảng thời gian|Khoảng thời gian bằng chữ|Đọc số|Đọc tiền|Đọc tiền theo đơn vị|Thuộc tính".split(
+    "|",
+  );
+function Keywords({ data, close }: { data: Catalog; close: () => void }) {
+  const [tab, choose] = useState(0),
+    [copied, set] = useState("");
+  const list =
+    tab === 3
+      ? functions.map((fn, i) => [fn + "(" + (example[fn] ?? (i < 6 ? "date_start" : "salary")) + ")", desc[i]])
+      : Object.entries(data.fields).filter(
+          ([k]) => (k.endsWith("_NOW") ? 2 : /^(allowance|salaryexport)\./.test(k) ? 1 : 0) === tab,
+        );
+  return (
+    <Box title="Từ khóa" close={close} wide={css.keys}>
+      <div className={css.tabs}>
+        {["Từ khóa của đối tượng", "Từ khóa danh sách", "Từ khóa mặc định", "Các hàm hỗ trợ", "Hướng dẫn"].map(
+          (v, i) => (
+            <button key={v} aria-pressed={tab === i} onClick={() => choose(i)}>
+              {v}
+            </button>
+          ),
+        )}
+      </div>
+      <section key={tab}>
+        {tab === 4 ? (
+          <div className={css.text}>
+            Tạo tệp Word .docx tối đa 5 MB. Bấm từ khóa để sao chép rồi dán vào tài liệu. Ví dụ{" "}
+            <code>{"{upper(personnel_name)}"}</code>. Đặt các trường cùng danh sách trong một hàng của bảng Word để
+            lặp hàng theo từng khoản. Người thiếu quyền xem lương nhận giá trị ******. Mẫu cũ dùng hai dấu ngoặc
+            nhọn vẫn được hỗ trợ.
+          </div>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>Từ khóa</th>
+                <th>Mô tả</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.map(([key, value]) => (
+                <tr key={key}>
+                  <td>
+                    <button
+                      onClick={async () => {
+                        await navigator.clipboard.writeText("{" + key + "}");
+                        set(key);
+                      }}
+                    >
+                      {"{" + key + "}"} {copied === key ? "✓" : <Copy size={14} />}
+                    </button>
+                  </td>
+                  <td>{value}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </section>
-      {editor ? <TemplateEditor template={editor.template} types={types} fields={data.fields} onClose={() => setEditor(null)} /> : null}
-    </>
+    </Box>
+  );
+}
+async function request(path: string, payload?: Record<string, string>) {
+  const result = await fetch(
+    endpoint + path,
+    payload
+      ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }
+      : { cache: "no-store" },
+  );
+  if (!result.ok || result.headers.get("content-type")?.includes("text/html"))
+    throw new Error(
+      result.status === 403
+        ? "Bạn không có quyền thực hiện thao tác này."
+        : "Không tải được dữ liệu. Hãy thử lại.",
+    );
+  return result;
+}
+function History({ row, close }: { row: Row; close: () => void }) {
+  const [items, set] = useState<{ id: string; actor: string; at: string; action: string; file: boolean }[]>([]),
+    [error, fail] = useState("");
+  useEffect(() => {
+    void request(row.id + "/history")
+      .then((r) => r.json())
+      .then(set)
+      .catch((e) => fail(e.message));
+  }, [row.id]);
+  return (
+    <Box title="Lịch sử" close={close} wide={css.keys}>
+      <section className={css.text}>
+        <a href={base + "?ID=" + row.id}>{row.name}</a>
+        {error}
+        <table>
+          <thead>
+            <tr>
+              <th>Người thực hiện</th>
+              <th>Thời gian</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((i) => (
+              <tr key={i.id}>
+                <td>{i.actor}</td>
+                <td>{new Date(i.at).toLocaleString("vi-VN")}</td>
+                <td>{i.action.endsWith(".create") ? "Tạo mới" : i.file ? "Upload file mới" : "Chỉnh sửa"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    </Box>
+  );
+}
+function Preview({ id, contractId }: { id: string; contractId?: string }) {
+  const [url, set] = useState(""),
+    [error, fail] = useState("");
+  useEffect(() => {
+    let active = true,
+      src = "";
+    void (contractId ? request(id + "/document", { contractId, format: "preview" }) : request(id + "/preview", {}))
+      .then((r) => r.blob())
+      .then((b) => {
+        if (active) {
+          src = URL.createObjectURL(b);
+          set(src);
+        }
+      })
+      .catch((e) => fail(e.message));
+    return () => {
+      active = false;
+      if (src) URL.revokeObjectURL(src);
+    };
+  }, [id, contractId]);
+  return url ? <iframe title="Xem trước" src={url} /> : <p>{error || "Đang chuẩn bị biểu mẫu…"}</p>;
+}
+type Props = {
+  data: Catalog;
+  types: ContractType[];
+  query: string;
+  initialId?: string;
+  initialTarget?: string;
+  contracts: { id: string; name: string; type: string | null }[];
+};
+export function ContractTemplateCatalog({ data, types, query, initialId, initialTarget, contracts }: Props) {
+  const router = useRouter();
+  const [target, filter] = useState<Target | "">(
+    initialTarget === "appendix" ? "appendix" : initialTarget === "all" ? "" : "contract",
+  );
+  const [signing, tab] = useState(false),
+    [q, search] = useState(query),
+    [page, jump] = useState(0);
+  const [hidden, hide] = useState<number[]>([]),
+    [selection, check] = useState<string[]>([]);
+  const [menu, pop] = useState<{ x: number; y: number; kind: Menu } | null>(null);
+  const [popup, dialog] = useState<Popup | null>(null),
+    [sub, expand] = useState("");
+  const [draft, edit] = useState<Editor>(),
+    [id, select] = useState(""),
+    [contractId, preview] = useState("");
+  const [error, fail] = useState(""),
+    [pending, start] = useTransition();
+  const [find, seek] = useState("");
+  const input = useRef<HTMLInputElement>(null),
+    mode = useRef<"create" | "replace" | "digital">("create");
+  const menuRef = useRef<HTMLDivElement>(null);
+  const current = data.items.find((r) => r.id === initialId),
+    row = data.items.find((r) => r.id === (current?.id ?? id));
+  const entries = data.items.filter(
+    (r) =>
+      (!target || r.target === "both" || r.target === target) &&
+      r.name.toLowerCase().includes(q.trim().toLowerCase()),
+  );
+  const rows = entries.filter((r) => r.signing === signing);
+  const pages = Math.ceil(rows.length / 50),
+    index = Math.min(page, Math.max(0, pages - 1)),
+    offset = index * 50,
+    visible = rows.slice(offset, offset + 50);
+  const checked = rows.filter((r) => selection.includes(r.id));
+  const all = !!visible.length && visible.every((r) => selection.includes(r.id));
+  const names = new Map(data.options.map((o) => [o.key, o.name]));
+  const detail = base + "?ID=" + row?.id;
+  const active = (i: number) => !hidden.includes(i);
+  function reset() {
+    jump(0);
+    check([]);
+    pop(null);
+  }
+  function close() {
+    dialog(null);
+    pop(null);
+    fail("");
+    preview("");
+  }
+  function done() {
+    close();
+    check([]);
+    router.refresh();
+  }
+  function show(kind: Popup) {
+    pop(null);
+    fail("");
+    dialog(kind);
+  }
+  function open(kind: Menu, x: number, y: number) {
+    expand("");
+    seek("");
+    fail("");
+    pop({
+      kind,
+      x: Math.max(4, Math.min(x, innerWidth - 250)),
+      y: Math.max(4, Math.min(y, innerHeight - (kind === "row" ? 430 : 200))),
+    });
+  }
+  function anchor(kind: Menu, el: HTMLElement) {
+    const r = el.getBoundingClientRect();
+    open(kind, r.left, r.bottom);
+  }
+  useEffect(() => {
+    const saved = localStorage.getItem("ct10-columns");
+    if (saved && /^\[[0-7,]*\]$/.test(saved)) {
+      const frame = requestAnimationFrame(() => hide(JSON.parse(saved)));
+      return () => cancelAnimationFrame(frame);
+    }
+  }, []);
+  useEffect(() => {
+    if (!menu) return;
+    const dismiss = (e: Event) => {
+      if (!menuRef.current?.contains(e.target as Node)) pop(null);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") pop(null);
+    };
+    window.addEventListener("pointerdown", dismiss);
+    window.addEventListener("keydown", esc);
+    window.addEventListener("resize", dismiss);
+    window.addEventListener("scroll", dismiss, true);
+    return () => {
+      window.removeEventListener("pointerdown", dismiss);
+      window.removeEventListener("keydown", esc);
+      window.removeEventListener("resize", dismiss);
+      window.removeEventListener("scroll", dismiss, true);
+    };
+  }, [menu]);
+  function pick(action: typeof mode.current) {
+    mode.current = action;
+    pop(null);
+    input.current?.click();
+  }
+  function fileChosen(file?: File) {
+    if (!file) return;
+    if (!/\.docx$/i.test(file.name) || file.size > 5242880) return fail("Chọn tệp Word .docx không quá 5 MB.");
+    if (mode.current === "replace" && row) {
+      const form = new FormData();
+      form.set("file", file);
+      update(row, form);
+    } else {
+      edit({ file, signing: mode.current === "digital", target: target || "contract" });
+      show("edit");
+    }
+  }
+  function update(r: Row, form: FormData) {
+    start(async () => {
+      const result = await saveContractTemplate(r.id, form);
+      if (!result.ok) fail(result.error);
+      else done();
+    });
+  }
+  function modify(r: Row) {
+    edit({ row: r, target: r.target, signing: r.signing });
+    show("edit");
+  }
+  function remove(r: Row) {
+    start(async () => {
+      const result = await deleteContractTemplate(r.id);
+      if (!result.ok) return fail(result.error);
+      if (current) router.replace(base);
+      done();
+    });
+  }
+  async function starter(kind: Target, install: boolean) {
+    try {
+      const b = await (await request("library/" + kind)).blob();
+      if (!install) {
+        const url = URL.createObjectURL(b);
+        const a = document.createElement("a");
+        a.download = objects[kind] + ".docx";
+        a.href = url;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        return;
+      }
+      edit({ target: kind, signing: false, file: new File([b], objects[kind] + ".docx", { type: b.type }) });
+      filter(kind);
+      tab(false);
+      show("edit");
+    } catch (e) {
+      fail((e as Error).message);
+    }
+  }
+  async function download() {
+    try {
+      const b = await (
+        await request("list/export", { ids: (checked.length ? checked : rows).map((r) => r.id).join(",") })
+      ).blob();
+      const url = URL.createObjectURL(b);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "Danh sách biểu mẫu.xlsx";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (e) {
+      fail((e as Error).message);
+    }
+  }
+  const contractsForPreview = contracts.filter(
+    (c) =>
+      (!row?.contractType || c.type === row.contractType.id) && c.name.toLowerCase().includes(find.toLowerCase()),
+  );
+  const actor = (name: string) =>
+    name ? (
+      <span className={css.person} title={name}>
+        <i>{name.trim().split(" ").at(-1)?.[0]}</i>
+        {name}
+      </span>
+    ) : (
+      "--"
+    );
+  return (
+    <main className={css.root} aria-label="Danh sách biểu mẫu">
+      <Slot name="title">{current?.name ?? "Danh sách biểu mẫu" + (target ? " / " + objects[target] : "")}</Slot>
+      <Slot name="plus">
+        <button className={css.plus} aria-label="Thêm biểu mẫu" onClick={(e) => anchor("create", e.currentTarget)}>
+          <Plus size={16} />
+        </button>
+      </Slot>
+      <Slot name="search">
+        <div className="user-top-search">
+          <MagnifyingGlass size={17} />
+          <input
+            aria-label="Tìm kiếm"
+            placeholder="Tìm kiếm"
+            type="search"
+            value={q}
+            onChange={(e) => {
+              search(e.target.value);
+              reset();
+            }}
+          />
+          <button
+            className="icon-button"
+            aria-label="Lọc nhanh"
+            onClick={(e) => anchor("filter", e.currentTarget)}
+          >
+            <SlidersHorizontal size={17} />
+          </button>
+        </div>
+      </Slot>
+      <input
+        hidden
+        ref={input}
+        type="file"
+        accept=".docx"
+        onChange={(e) => {
+          fileChosen(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+      {initialId ? (
+        <>
+          <div className={css.tools}>
+            <a href={base}>
+              <CaretLeft size={16} />
+              Danh sách biểu mẫu
+            </a>
+            <span />
+            {current && (
+              <>
+                <button onClick={() => show("delete")}>
+                  <Trash size={16} />
+                  Xóa
+                </button>
+                <button onClick={() => show("history")}>
+                  <Clock size={16} />
+                  Lịch sử
+                </button>
+                <button onClick={(e) => anchor("row", e.currentTarget)}>
+                  <GearSix size={16} />
+                  Tùy chỉnh
+                </button>
+              </>
+            )}
+          </div>
+          <div className={css.preview}>
+            {current ? <Preview id={current.id} key={current.fileId} /> : <p>Không tìm thấy biểu mẫu.</p>}
+          </div>
+        </>
+      ) : (
+        <>
+          <div className={css.tabs}>
+            <button aria-label="Danh mục" onClick={(e) => anchor("nav", e.currentTarget)}>
+              <List size={18} />
+            </button>
+            {["Biểu mẫu thường", "Biểu mẫu ký số"].map((name, i) => (
+              <button
+                key={name}
+                aria-pressed={signing === !!i}
+                onClick={() => {
+                  tab(!!i);
+                  reset();
+                }}
+              >
+                {name} ({entries.filter((r) => r.signing === !!i).length})
+              </button>
+            ))}
+          </div>
+          <div className={css.tools}>
+            <button aria-label="Cài đặt cột" onClick={() => show("columns")}>
+              <SlidersHorizontal size={16} />
+            </button>
+            <i />
+            {checked.length
+              ? "Đã chọn " + checked.length + " bản ghi"
+              : "Hiển thị " +
+                (rows.length ? offset + 1 : 0) +
+                " - " +
+                (offset + visible.length) +
+                " / " +
+                rows.length +
+                " bản ghi"}
+            {pages > 1 && (
+              <>
+                <button onClick={(e) => anchor("pages", e.currentTarget)}>
+                  Trang: {String(index + 1).padStart(2, "0")} / {String(pages).padStart(2, "0")}
+                  <CaretDown size={14} />
+                </button>
+                <button disabled={!index} aria-label="Trang trước" onClick={() => jump(index - 1)}>
+                  <CaretLeft size={14} />
+                </button>
+                <button disabled={index + 1 >= pages} aria-label="Trang sau" onClick={() => jump(index + 1)}>
+                  <CaretRight size={14} />
+                </button>
+              </>
+            )}
+            <span />
+            <button onClick={(e) => anchor("filter", e.currentTarget)}>
+              Lọc nhanh
+              <CaretDown size={12} />
+            </button>
+            <button onClick={() => show("keywords")}>
+              <FileText size={16} />
+              Từ khóa
+            </button>
+            <button disabled={!rows.length} onClick={download}>
+              <FileDownload size={16} />
+              Export
+            </button>
+          </div>
+          <section className={css.grid}>
+            <table>
+              <colgroup>
+                <col style={{ width: 50 }} />
+                {columns.map((c, i) => active(i) && <col key={c} style={{ width: sizes[i] + "%" }} />)}
+              </colgroup>
+              <thead>
+                <tr>
+                  <th>
+                    <input
+                      aria-label="Chọn trang"
+                      type="checkbox"
+                      checked={all}
+                      onChange={() =>
+                        check([
+                          ...selection.filter((k) => !visible.some((r) => r.id === k)),
+                          ...(all ? [] : visible.map((r) => r.id)),
+                        ])
+                      }
+                    />
+                  </th>
+                  {columns.map((c, i) => active(i) && <th key={c}>{c}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {visible.map((r) => (
+                  <tr
+                    key={r.id}
+                    aria-selected={selection.includes(r.id)}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      select(r.id);
+                      open("row", e.clientX, e.clientY);
+                    }}
+                    onDoubleClick={() => router.push((base + "?ID=" + r.id) as Route)}
+                  >
+                    <td>
+                      <input
+                        type="checkbox"
+                        aria-label={"Chọn " + r.name}
+                        checked={selection.includes(r.id)}
+                        onChange={(e) =>
+                          check(e.target.checked ? [...selection, r.id] : selection.filter((k) => k !== r.id))
+                        }
+                      />
+                    </td>
+                    {active(0) && (
+                      <td>
+                        <span className={css.word}>DOC</span>
+                      </td>
+                    )}
+                    {active(1) && (
+                      <td>
+                        <button
+                          className={css.name}
+                          title={r.name}
+                          onClick={(e) => {
+                            select(r.id);
+                            anchor("row", e.currentTarget);
+                          }}
+                        >
+                          {r.name}
+                        </button>
+                        {r.status === "archived" && " · Ngừng dùng"}
+                      </td>
+                    )}
+                    {active(2) && <td>{objects[r.target]}</td>}
+                    {active(3) && (
+                      <td title={r.audience.map((k) => names.get(k)).join(", ")}>
+                        {r.audience.length ? (
+                          <span className={css.chip}>
+                            {names.get(r.audience[0]) ?? "Đã giới hạn"}
+                            {r.audience.length > 1 && " +" + (r.audience.length - 1)}
+                          </span>
+                        ) : (
+                          "--"
+                        )}
+                      </td>
+                    )}
+                    {active(4) && <td>{date(r.updatedAt)}</td>}
+                    {active(5) && <td>{date(r.createdAt)}</td>}
+                    {active(6) && <td>{actor(r.updatedBy)}</td>}
+                    {active(7) && <td>{actor(r.createdBy)}</td>}
+                  </tr>
+                ))}
+                {!visible.length && (
+                  <tr>
+                    <td className={css.empty} colSpan={9 - hidden.length}>
+                      Không có dữ liệu
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </section>
+        </>
+      )}
+      {menu && (
+        <div
+          className={css.menu}
+          ref={menuRef}
+          style={{ top: menu.y, left: menu.x }}
+          onMouseLeave={() => expand("")}
+        >
+          {menu.kind === "create" && (
+            <>
+              <button onClick={() => show("library")}>
+                <FileText size={16} />
+                Thêm Biểu mẫu từ thư viện mẫu
+              </button>
+              <button onClick={() => pick("create")}>
+                <UploadSimple size={16} />
+                Tải file
+              </button>
+              <button onClick={() => pick("digital")}>
+                <Certificate size={16} />
+                Tải file ký số
+              </button>
+            </>
+          )}
+          {menu.kind === "nav" && (
+            <>
+              <a href={base}>Biểu mẫu</a>
+              <a href="/apps/personnel-contract-contract">Hợp đồng lao động</a>
+            </>
+          )}
+          {menu.kind === "filter" &&
+            (["", "contract", "appendix"] as const).map((k) => (
+              <button
+                key={k}
+                aria-pressed={target === k}
+                onClick={() => {
+                  filter(k);
+                  reset();
+                }}
+              >
+                {k ? objects[k] : "Tất cả"}
+              </button>
+            ))}
+          {menu.kind === "pages" && (
+            <div className={css.scroll}>
+              {Array.from({ length: pages }, (_, i) => (
+                <button
+                  key={i}
+                  onClick={() => {
+                    jump(i);
+                    pop(null);
+                  }}
+                >
+                  Trang {i + 1}
+                </button>
+              ))}
+            </div>
+          )}
+          {menu.kind === "row" && row && (
+            <>
+              <button onClick={() => modify(row)}>
+                <PencilSimple size={16} />
+                Sửa biểu mẫu
+              </button>
+              <a href={"/api/files/" + encodeURIComponent(row.fileId) + "?download=1"} onClick={() => pop(null)}>
+                <FileDownload size={16} />
+                Tải file
+              </a>
+              <button onClick={() => pick("replace")}>
+                <UploadSimple size={16} />
+                Upload file mới
+              </button>
+              <button onClick={() => show("signing")}>
+                <Certificate size={16} />
+                Cấu hình ký số
+              </button>
+              <button
+                disabled={!row.signing}
+                onClick={() => {
+                  const f = new FormData();
+                  f.set("signing", "false");
+                  tab(false);
+                  update(row, f);
+                }}
+              >
+                <FileText size={16} />
+                Chuyển biểu mẫu thường
+              </button>
+              <button disabled title="Chỉnh sửa bằng Word rồi upload file mới">
+                <PencilSimple size={16} />
+                Soạn thảo
+              </button>
+              <div onMouseEnter={() => expand("preview")} onMouseLeave={() => expand("")}>
+                <button onClick={() => show("preview")}>
+                  <Eye size={16} />
+                  Xem trước
+                  <CaretRight size={14} />
+                </button>
+                {sub === "preview" && (
+                  <div
+                    className={css.sub}
+                    style={{ left: menu.x + 564 > window.innerWidth && menu.x >= 310 ? -300 : "100%" }}
+                  >
+                    <button onClick={() => show("preview")}>Xem biểu mẫu gốc</button>
+                    {!row.signing && row.target !== "appendix" && row.status === "active" && (
+                      <>
+                        <input
+                          type="search"
+                          value={find}
+                          onChange={(e) => seek(e.target.value)}
+                          placeholder="Tìm kiếm"
+                        />
+                        {contractsForPreview.map((c) => (
+                          <button
+                            key={c.id}
+                            onClick={() => {
+                              preview(c.id);
+                              show("preview");
+                            }}
+                          >
+                            {c.name}
+                          </button>
+                        ))}
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+              <hr />
+              <button onClick={() => show("delete")}>
+                <Trash size={16} />
+                Xóa
+              </button>
+              <div onMouseEnter={() => expand("detail")} onMouseLeave={() => expand("")}>
+                <button onClick={() => router.push(detail as Route)}>
+                  <FileText size={16} />
+                  Chi tiết
+                  <CaretRight size={14} />
+                </button>
+                {sub === "detail" && (
+                  <div
+                    className={css.sub}
+                    style={{ left: menu.x + 564 > window.innerWidth && menu.x >= 310 ? -300 : "100%" }}
+                  >
+                    <a href={detail}>Xem chi tiết</a>
+                    <button
+                      onClick={() => {
+                        void navigator.clipboard.writeText(location.origin + detail);
+                        pop(null);
+                      }}
+                    >
+                      <LinkSimple size={14} />
+                      Sao chép đường dẫn
+                    </button>
+                    <a href={detail} target="_blank" rel="noreferrer">
+                      Mở tab mới
+                    </a>
+                  </div>
+                )}
+              </div>
+              <button onClick={() => show("columns")}>
+                <GearSix size={16} />
+                Tùy chỉnh
+              </button>
+            </>
+          )}
+        </div>
+      )}
+      {popup === "edit" && draft && (
+        <TemplateEditor
+          draft={draft}
+          types={types}
+          data={data}
+          close={close}
+          complete={() => {
+            filter("");
+            tab(draft.signing);
+            search("");
+            reset();
+            done();
+          }}
+        />
+      )}
+      {popup === "columns" && (
+        <Box title="Tùy chỉnh" close={close}>
+          <section className={css.text}>
+            {columns.map((c, i) => (
+              <label className={css.option} key={c}>
+                <input
+                  type="checkbox"
+                  checked={active(i)}
+                  disabled={i === 1}
+                  onChange={(e) => {
+                    const next = e.target.checked ? hidden.filter((n) => n !== i) : [...hidden, i];
+                    hide(next);
+                    localStorage.setItem("ct10-columns", JSON.stringify(next));
+                  }}
+                />
+                {c}
+              </label>
+            ))}
+          </section>
+        </Box>
+      )}
+      {popup === "keywords" && <Keywords data={data} close={close} />}
+      {popup === "history" && row && <History row={row} close={close} />}
+      {popup === "preview" && row && (
+        <Box title={row.name} close={close} wide={css.large}>
+          <div className={css.preview}>
+            <Preview id={row.id} contractId={contractId} />
+          </div>
+        </Box>
+      )}
+      {popup === "library" && (
+        <Box title="Thêm mới từ thư viện mẫu" close={close} wide={css.large}>
+          <section className={css.library}>
+            {(["contract", "appendix"] as const).map((kind) => (
+              <article key={kind}>
+                <div>
+                  <strong>{objects[kind].toUpperCase()}</strong>
+                  <p>Số {"{code}"}</p>
+                  <p>Người lao động　{"{personnel_name}"}</p>
+                  <p>Mã nhân sự　{"{personnel_code}"}</p>
+                  <p>Phòng ban　{"{department_id}"}</p>
+                  <p>Vị trí　{"{position_id}"}</p>
+                  <p>Hiệu lực từ　{"{date_start}"}</p>
+                </div>
+                <h3>{objects[kind]}</h3>
+                <button onClick={() => starter(kind, false)}>Xem thử</button>
+                <button onClick={() => starter(kind, true)}>Cài đặt</button>
+              </article>
+            ))}
+            {error}
+          </section>
+        </Box>
+      )}
+      {row && (popup === "delete" || popup === "signing") && (
+        <Box title={popup === "delete" ? "Xóa biểu mẫu" : "Cấu hình ký số"} close={close}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (popup === "delete") remove(row);
+              else {
+                const f = new FormData();
+                f.set("signing", "true");
+                tab(true);
+                update(row, f);
+              }
+            }}
+          >
+            <section className={css.text}>
+              {popup === "delete"
+                ? "Bạn có chắc chắn muốn xóa biểu mẫu “" + row.name + "” không?"
+                : (row.signing
+                    ? "Biểu mẫu thuộc nhóm ký số. "
+                    : "Chuyển mẫu này sang nhóm ký số sẽ ẩn mẫu khỏi menu xuất thông thường. ") +
+                  "Chưa kết nối nhà cung cấp ký số."}
+              {error && <div role="alert">{error}</div>}
+            </section>
+            {(!row.signing || popup === "delete") && <Footer cancel={close} disabled={pending} label="Đồng ý" />}
+          </form>
+        </Box>
+      )}
+      {!popup && (error || pending) && (
+        <div className={css.notice} role="alert">
+          {error || "Đang cập nhật…"}
+          <button onClick={() => fail("")}>
+            <X size={14} />
+          </button>
+        </div>
+      )}
+    </main>
   );
 }

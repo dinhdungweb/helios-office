@@ -1,0 +1,7 @@
+ALTER TABLE "ContractTemplate"
+  ADD COLUMN "target" TEXT NOT NULL DEFAULT 'both',
+  ADD COLUMN "signing" BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN "description" TEXT NOT NULL DEFAULT '',
+  ADD COLUMN "audience" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+  ADD COLUMN "createdById" TEXT,
+  ADD COLUMN "updatedById" TEXT;

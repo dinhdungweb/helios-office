@@ -1,3 +1,4 @@
+import { expression, prepareWord, salaryTag, type MergeData } from "./template-keywords";
 import { BadRequestException } from "@nestjs/common";
 import Docxtemplater from "docxtemplater";
 import type InspectModule from "docxtemplater/js/inspect-module";
@@ -29,17 +30,16 @@ export const CONTRACT_TEMPLATE_FIELDS = {
   "contract.workingHours": "Giờ làm việc",
   "contract.basicSalary": "Lương cơ bản (VNĐ)",
   "contract.insuranceSalary": "Lương đóng bảo hiểm (VNĐ)",
-  "contract.allowances": "Phụ cấp (VNĐ)"
+  "contract.allowances": "Phụ cấp (VNĐ)",
 } as const;
 
 export type ContractTemplateField = keyof typeof CONTRACT_TEMPLATE_FIELDS;
 
-const FIELD_NAMES = new Set(Object.keys(CONTRACT_TEMPLATE_FIELDS));
 const createInspector = createRequire(__filename)("docxtemplater/js/inspect-module") as () => InspectModule;
 const REQUIRED_PARTS = ["[Content_Types].xml", "word/document.xml"];
 
 export function includesSalary(fields: readonly string[]) {
-  return fields.some((field) => field === "contract.basicSalary" || field === "contract.insuranceSalary" || field === "contract.allowances");
+  return fields.some(salaryTag);
 }
 
 // Bound the sizes before handing the ZIP to the in-memory Word renderer.
@@ -48,7 +48,8 @@ async function checkArchive(body: Buffer) {
     throw new BadRequestException("Tệp mẫu phải có dung lượng từ 1 byte đến 5 MB.");
   }
   await new Promise<void>((resolve, reject) => {
-    const invalid = () => new BadRequestException("Tệp mẫu phải là tệp Word .docx hợp lệ và không chứa macro hoặc đối tượng nhúng.");
+    const invalid = () =>
+      new BadRequestException("Tệp mẫu phải là tệp Word .docx hợp lệ và không chứa macro hoặc đối tượng nhúng.");
     fromBuffer(body, { lazyEntries: true, validateEntrySizes: true }, (error, zip) => {
       if (error || !zip) return reject(invalid());
       const paths = new Set<string>();
@@ -57,8 +58,11 @@ async function checkArchive(body: Buffer) {
       zip.on("entry", (entry) => {
         size += entry.uncompressedSize;
         if (
-          paths.has(entry.fileName) || size > 32 * 1024 * 1024 || entry.uncompressedSize > 12 * 1024 * 1024 ||
-          (entry.generalPurposeBitFlag & 1) !== 0 || /(?:vbaProject\.bin|^word\/(?:activeX|embeddings)\/)/i.test(entry.fileName)
+          paths.has(entry.fileName) ||
+          size > 32 * 1024 * 1024 ||
+          entry.uncompressedSize > 12 * 1024 * 1024 ||
+          (entry.generalPurposeBitFlag & 1) !== 0 ||
+          /(?:vbaProject\.bin|^word\/(?:activeX|embeddings)\/)/i.test(entry.fileName)
         ) {
           zip.close();
           reject(invalid());
@@ -79,7 +83,7 @@ async function checkArchive(body: Buffer) {
           stream.resume();
         });
       });
-      zip.on("end", () => REQUIRED_PARTS.every((path) => paths.has(path)) ? resolve() : reject(invalid()));
+      zip.on("end", () => (REQUIRED_PARTS.every((path) => paths.has(path)) ? resolve() : reject(invalid())));
       if (zip.entryCount > 512) {
         zip.close();
         reject(invalid());
@@ -90,21 +94,23 @@ async function checkArchive(body: Buffer) {
   });
 }
 
-function compile(body: Buffer) {
+function compile(body: Buffer, data: MergeData = {}) {
   try {
     const inspector = createInspector();
-    const doc = new Docxtemplater(new PizZip(body), {
+    const zip = new PizZip(body);
+    const slots = prepareWord(zip, data, CONTRACT_TEMPLATE_FIELDS);
+    const doc = new Docxtemplater(zip, {
       delimiters: { start: "{{", end: "}}" },
       errorLogging: false,
       linebreaks: true,
       nullGetter: () => "",
-      modules: [inspector]
+      modules: [inspector],
     });
     const tags = inspector.getAllStructuredTags();
-    if (tags.some((tag) => tag.module || (typeof tag.value !== "string" || !FIELD_NAMES.has(tag.value)))) {
+    if (tags.some((tag) => tag.module || typeof tag.value !== "string" || !slots.has(tag.value))) {
       throw new BadRequestException("Mẫu có trường không được hỗ trợ. Hãy kiểm tra danh sách trường mẫu.");
     }
-    return { doc, fields: [...new Set(tags.map((tag) => String(tag.value)))] };
+    return { doc, slots, fields: [...new Set([...slots.values()].map((s) => s.tag))] };
   } catch (error) {
     if (error instanceof BadRequestException) throw error;
     throw new BadRequestException("Không đọc được tệp Word hoặc cú pháp trường mẫu không hợp lệ.");
@@ -116,7 +122,36 @@ export async function validateContractTemplate(body: Buffer) {
   return compile(body).fields;
 }
 
-export function renderContractDocx(body: Buffer, values: Record<ContractTemplateField, string>) {
-  const { doc, fields } = compile(body);
-  return { body: doc.render(values).toBuffer(), fields };
+export function renderContractDocx(
+  body: Buffer,
+  values: Record<ContractTemplateField, string>,
+  data: MergeData = {},
+) {
+  const { doc, fields, slots } = compile(body, data);
+  const now = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    hourCycle: "h23",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).formatToParts(new Date());
+  const part = (name: string) => now.find((p) => p.type === name)?.value ?? "";
+  const base = {
+    ...values,
+    ...data.values,
+    DATE_NOW: [part("day"), part("month"), part("year")].join("/"),
+    HOUR_NOW: part("hour"),
+    MINUTE_NOW: part("minute"),
+  };
+  const merged = Object.fromEntries(
+    [...slots].map(([k, { tag, row }]) => [
+      k,
+      data.masked && salaryTag(tag)
+        ? "******"
+        : expression(tag, CONTRACT_TEMPLATE_FIELDS, { ...base, ...row }, data),
+    ]),
+  );
+  return { body: doc.render(merged).toBuffer(), fields };
 }

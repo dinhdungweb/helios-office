@@ -42,7 +42,7 @@ export async function ContractWorkspace({
   const applicable = templates.items.filter(
     (template) =>
       (!template.contractType || template.contractType.id === data.contract?.contractType.id) &&
-      (!template.requiresSalary || data.contract?.permissions.canViewSalary)
+      template.target!=="appendix"
   );
   const appendix = data.contract?.appendices.find((a) => a.id === appendixId);
   if (appendixId && !appendix) return <ContractDenied />;
@@ -73,8 +73,8 @@ export async function ContractWorkspace({
       data={activity && data.contract ? { ...data, contract: { ...data.contract, ...activity } } : data}
       appendixId={appendixId}
       options={scopedOptions}
-      templates={data.contract?.permissions.canManage ? applicable : []}
-      appendixTemplates={templates.items.filter(t=>!t.contractType || t.contractType.id===data.contract?.contractType.id).map(({id,name})=>({id,name}))}
+      templates={applicable}
+      appendixTemplates={templates.items.filter(t=>t.target!=="contract" && (!t.contractType || t.contractType.id===data.contract?.contractType.id)).map(({id,name})=>({id,name}))}
       templateError={templates.error}
     />
   );

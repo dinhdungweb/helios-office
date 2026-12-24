@@ -1,3 +1,7 @@
+## 24/12/2026 · CT-10 và CT-11 · Biểu mẫu hợp đồng
+
+Triển khai đồng bộ web và API với migration bổ sung 20261224123000_ct10_template_catalog. Mẫu cũ áp dụng cho cả hai đối tượng. Biểu mẫu ký số chỉ phân nhóm, chưa kết nối nhà cung cấp. Nhóm 1117 và khóa QA 13155 trên Trial đã được khôi phục. Cần kiểm tra lại danh sách, tải, thay, lịch sử và dọn mẫu QA-CT10-2412 sau phát hành. Phạm vi kiểm chứng và giới hạn trong progress-changelog.
+
 ## 24/12/2026 · AT-12 và AT-57 · Lịch tính công
 
 Không cần migration. Cần triển khai đồng bộ API, worker và web. Sau 01:15 giờ công ty, worker sẽ tự tính hôm qua, hôm nay và bù ngày thiếu trong kỳ hiện tại kể cả khi khởi động muộn. Kiểm tra Lịch sử tính lại công sau triển khai. Chưa chạy trên production. Mốc giờ dựa vào một lần cập nhật quan sát được trên Trial. Chu kỳ rà 5 phút là lựa chọn của HOFF. Phạm vi thử nghiệm ghi trong docs/progress-changelog.md.

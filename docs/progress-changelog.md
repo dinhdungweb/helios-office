@@ -1,3 +1,11 @@
+## 24/12/2026 · CT-10 và CT-11 · Biểu mẫu hợp đồng
+
+Chrome HELIOSOFFICIAL trên 1Office Trial, Cài đặt → Biểu mẫu → Lọc nhanh → Hợp đồng lao động và Phụ lục. So sánh hai thẻ, thứ tự tám cột, menu dấu cộng, menu chuột phải, thêm tệp, sửa, thay tệp giữ nguyên tên, tải lại, từ khóa, chi tiết và lịch sử. Mẫu thử 1054 với Word A và B. Đã kiểm tra menu mẫu hợp đồng với quản trị và QA 13155 nhóm 1431. Nhóm chỉ xem bị chặn quản lý mẫu, không xem được hợp đồng ngoài phạm vi, được xuất mẫu công khai trên hợp đồng trong phòng. Giới hạn cho giám sát phòng đã ẩn mẫu. Đã khôi phục nhóm 1117 và khóa tài khoản.
+
+Helios trước sửa dùng bảng 5 cột trong cài đặt nhân sự và yêu cầu quản lý khi xuất. Bổ sung kho mẫu, cấu hình phạm vi động, lịch sử, xuất danh sách, xem trước, tải Word và PDF theo quyền đọc, kiểm tra lại quyền trên máy chủ, mặt nạ lương và lệnh lưu riêng cho quản lý. So sánh 2 tài liệu Word tải từ Trial 7308 và 7318 với kết quả máy trộn Helios cùng dữ liệu thử, khớp 16/16 giá trị trong bảng gồm viết hoa, ngày hiện tại và ngày kết thúc trống. Kiểm thử API 2633, e2e 163, web 215 đạt. Build API và web thành công. Lint còn 85 cảnh báo có sẵn.
+
+Phạm vi CT-10 là Word .docx. Thư viện gồm hai mẫu khởi tạo nội bộ. Chưa sao chép thư viện dịch vụ, trường riêng ngoài dữ liệu Helios, hàm dịch, trình soạn thảo online hay dịch vụ ký số. Mô tả lưu văn bản thường. Dùng thanh điều hướng Helios. Quyền đặt nhóm áp dụng chỉ dành cho quản trị hệ thống. Đối chiếu Chrome production sau phát hành còn chờ.
+
 ## 24/12/2026 · AT-12 và AT-57 · Tính công hằng ngày và tiến trình
 
 Trên Chrome, bảng 1Office Trial 1, 551, 552 và 558 hiển thị 100% khi các ngày sau 24/12 còn trống. Bảng 558 ghi lần tính lại hằng ngày lúc 01:15:06 ngày 24/12. Nút Thêm người ghi cập nhật người tiếp nhận trong tháng. Không tạo hồ sơ trên Trial. Chưa xác minh được công thức nội bộ, lịch cố định hay độ trễ khi nhập Excel.

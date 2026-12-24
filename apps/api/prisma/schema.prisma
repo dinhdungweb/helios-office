@@ -2692,6 +2692,12 @@ model SalaryGradeLevel {
 
 // CT-10: source Word file and the fields recognized at upload.
 model ContractTemplate {
+  target         String           @default("both")
+  signing        Boolean          @default(false)
+  description    String           @default("")
+  audience       String[]         @default([])
+  createdById    String?
+  updatedById    String?
   id             String           @id @default(uuid())
   name           String           @unique
   contractTypeId String?

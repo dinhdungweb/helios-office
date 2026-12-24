@@ -506,3 +506,7 @@
     padding-right: 16px;
   }
 }
+.templateRoot > .templates:not(.formats) {width:min(468px,calc(100vw - 8px));max-height:min(476px,calc(100dvh - 8px));background:white}
+.templateRoot .templates input.searchTemplate{width:calc(100% - 20px);margin:8px 10px 12px;height:48px;padding:0 12px;border:1px solid #dce3ef;border-radius:4px;font:inherit}
+.templates .settingsLink{display:block;border-top:1px solid #e6e9ee;padding:10px 12px 0;color:var(--color-primary)}
+.templates button:disabled{opacity:.5;cursor:not-allowed}
