@@ -2,6 +2,7 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 import type { EmployeeDirectoryRecord } from "@/lib/employee-directory-api";
 import { shown, formatDay, type EmployeeRecords } from "@/lib/employee-records";
+import { CaretRight } from "@/lib/icons";
 import { newRecordRow } from "@/lib/personnel-record-drafts";
 import { resumeImages, studyMonth } from "@/lib/resume-display";
 import { CollapseButton } from "./collapse-button";
@@ -280,7 +281,10 @@ export function ResumeTables({ employee, records }: Props) {
       )}
       {extras.length > 0 && (
         <details className={css.more}>
-          <summary>Thông tin bổ sung</summary>
+          <summary>
+            <CaretRight size={14} aria-hidden="true" />
+            Thông tin bổ sung
+          </summary>
           <dl className="profile-resume-fields">
             {extras.map(({ label, value }) => (
               <div key={label}>

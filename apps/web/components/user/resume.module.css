@@ -110,9 +110,19 @@
   background: var(--color-surface-muted);
   border-radius: var(--radius-md);
 }
-.more summary {
+.more > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
   padding: var(--space-8);
   cursor: pointer;
+  list-style: none;
+}
+.more > summary::-webkit-details-marker {
+  display: none;
+}
+.more[open] > summary > svg {
+  transform: rotate(90deg);
 }
 
 .dialog .footer,

@@ -1,3 +1,7 @@
+## 24/12/2026 · HR-44 · Biểu tượng Thông tin bổ sung
+
+Thay tam giác mặc định bằng CaretRight của HOFF ở bên trái. Chrome trên hồ sơ QA cục bộ hiển thị một biểu tượng, bấm chuột mở thì mũi tên hướng xuống, nhấn Enter thu lại thì hướng sang phải. Tiêu đề cao 53 px ở cả hai trạng thái. Đây là mục riêng của HOFF, giữ nguyên cơ chế đóng mở và dữ liệu.
+
 ## 23/12/2026 · CT-07 · Thanh lý, biểu mẫu và mô tả phụ lục
 
 - Đã đối chiếu Chrome trên Trial với hợp đồng QA 7330 và phụ lục 7331. Lưu mô tả đậm, nghiêng, kiểm tra điều kiện Thôi việc, đổi sang Ký hợp đồng mới và thanh lý riêng ngày 15/07/2098. Hạn gốc 31/07/2098 còn nguyên, hợp đồng cha không đổi. Đã xóa 7331 rồi 7330. QA 13155 được trả từ nhóm 1431 về 1117 và khóa lại.
