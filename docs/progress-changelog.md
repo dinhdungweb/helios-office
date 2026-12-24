@@ -1,6 +1,12 @@
+## 24/12/2026 · CT-12 · Hậu kiểm và chiều rộng khung đính kèm
+
+Bản 22843f7 lên production đồng bộ web, API, worker. VPS đạt 2.658 kiểm thử API, 163 tích hợp và 219 web. Trở lại đúng các tab Chrome đã dùng với hợp đồng Trial 7337 để đăng nhập và kiểm tra danh sách, chi tiết, thêm, sửa trên production. Menu nguồn 240 × 100 px ở cả danh sách và chi tiết. Thư viện nội bộ tải thành công và trống. Vùng thả trên hai form rộng 550 px, cao 120 px, nhận nhiều tệp PDF, JPEG, PNG, WebP. Đính kèm trống cao 157 px. Chưa ghi hồ sơ hay tệp lên production.
+
+Sau khi đo, điều chỉnh lề phải và thanh cuộn dọc trong bố cục hợp đồng mặc định để khớp Trial. Kiểm tra trên Chrome local với trang ngắn và trang có thanh cuộn ở 1920, 1440, 1280, 1181, 1180, 1024, 821, 820, 768 và 390 px. Chiều rộng tại 1920 px là 593,328125 px, tại 1280 px là 380 px và tại 1024 px là 932 px. Menu CT-11 vẫn ở (1400, 101) khi rộng 1920 px. Giữ chế độ thu gọn của Helios từ 820 px trở xuống, không chừa khoảng trống cho thanh điều hướng đã thu gọn như cột cố định trên Trial.
+
 ## 24/12/2026 · CT-12 · Bản scan hợp đồng đã ký
 
-Chrome HELIOSOFFICIAL, 1Office Trial. Đã tạo hợp đồng thử 7337 không lương, không ký, từ tháng 6 đến tháng 7/2098. Đã kiểm tra menu trên danh sách, chi tiết, thêm mới và sửa. Tải lên một PDF và một PNG giả, đổi tên rồi thay PDF, mở lại vẫn có hai tệp. Quan sát trạng thái trống, menu trực tiếp và nguồn khác, chọn nhiều, trình xem, lưới ảnh và lệnh văn thư. Sau khi thay, tệp mang tên mới và lên đầu. Trial chưa trả đường dẫn tải về qua Chrome. Chưa mở lại tài khoản Trial có phí, chưa xóa hợp đồng QA khi chưa có xác nhận.
+Chrome, 1Office Trial. Đã tạo hợp đồng thử 7337 không lương, không ký, từ tháng 6 đến tháng 7/2098. Đã kiểm tra menu trên danh sách, chi tiết, thêm mới và sửa. Tải lên một PDF và một PNG giả, đổi tên rồi thay PDF, mở lại vẫn có hai tệp. Quan sát trạng thái trống, menu trực tiếp và nguồn khác, chọn nhiều, trình xem, lưới ảnh và lệnh văn thư. Sau khi thay, tệp mang tên mới và lên đầu. Trial chưa trả đường dẫn tải về qua Chrome. Chưa mở lại tài khoản Trial có phí, chưa xóa hợp đồng QA khi chưa có xác nhận.
 
 Helios. Tải nhiều tệp qua Thêm tài liệu, hiển thị người tạo, thời gian, dung lượng, xem ảnh và PDF trong trang, in, đổi tên, thay tệp, chọn nhiều và tải ZIP hoặc xóa. Form sửa chỉ gỡ khi lưu thành công và giữ tệp cũ nếu tệp mới tải lỗi. Giới hạn CT-12 là PDF/JPEG/PNG/WebP tối đa 10 MB từng tệp. Gói ZIP tối đa 50 tệp, 40 MB. Bản scan không làm thay đổi trạng thái ký. Drive ngoài và văn thư chưa tích hợp, sử dụng thư viện tệp Đơn từ nội bộ khi có quyền. Người tạo hiển thị chữ cái đầu kèm tên khi rê chuột.
 

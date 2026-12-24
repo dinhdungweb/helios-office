@@ -363,10 +363,36 @@
 /* Trial places the default attachment column below the main panel on smaller screens.
    Leave custom grids, preview drawers and appendix detail alone. */
 :global(main.personnel-contract-detail-page) > :global(.personnel-contract-detail-layout[data-default-columns="true"]):has(.panel) {
-  grid-template-columns: minmax(0, 1fr) minmax(0, calc((100% - 32px) / 3));
+  grid-template-columns: minmax(0, calc((100% - 8px) * 2 / 3)) minmax(0, calc((100% - 32px) / 3));
 }
 @media (max-width: 1180px) {
   :global(main.personnel-contract-detail-page) > :global(.personnel-contract-detail-layout[data-default-columns="true"]):has(.panel) {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Trial reserves 6px at the end of the contract board, including the scroll track.
+   Overlay scrollbars take no layout space. Leave the compact Helios rail unchanged. */
+@media (min-width: 821px) {
+  :global(html):has(:global(main.personnel-contract-detail-page > [data-default-columns="true"]) .panel) {
+    scrollbar-color: auto;
+    scrollbar-width: auto;
+  }
+  :global(html):has(:global(main.personnel-contract-detail-page > [data-default-columns="true"]) .panel)::-webkit-scrollbar {
+    width: 6px;
+  }
+  :global(html):has(:global(main.personnel-contract-detail-page > [data-default-columns="true"]) .panel)::-webkit-scrollbar-thumb {
+    border: none;
+    background-color: rgb(0 0 0 / 22%);
+  }
+  :global(main.personnel-contract-detail-page) > :global(.personnel-contract-detail-layout[data-default-columns="true"]):has(.panel) {
+    --rail: 70px;
+    --end-gap: 22px;
+    padding-inline-end: clamp(0px, 100% + var(--rail) + var(--end-gap) - 100vw, var(--end-gap));
+  }
+}
+@media (min-width: 821px) and (max-width: 1180px) {
+  :global(main.personnel-contract-detail-page) > :global(.personnel-contract-detail-layout[data-default-columns="true"]):has(.panel) {
+    --end-gap: 6px;
   }
 }
