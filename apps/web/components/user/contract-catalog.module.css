@@ -4,7 +4,7 @@
 .plus {
   --accent: var(--color-primary);
   --line: #e2e6eb;
-  --gray: #848890;
+  --gray: #83868c;
   color: var(--color-text-primary);
   font-size: 14px;
   font-weight: 400;
@@ -15,7 +15,8 @@
   flex-direction: column;
   background: #ecf1f8;
   min-width: 0;
-  height: calc(100dvh - 63px);
+  height: calc(100dvh - 60px);
+  position: relative;
   overflow: hidden;
 }
 .root button,
@@ -96,8 +97,9 @@
   padding: 0 2px;
 }
 .tools {
-  height: 46px;
-  font-size: 13px;
+  height: 47px;
+  padding: 0 24px;
+  font-size: 14px;
 }
 .tools a {
   display: inline-flex;
@@ -116,7 +118,9 @@
   font-size: 12px;
 }
 .grid {
-  margin: 16px;
+  margin: 16px 0 0 16px;
+  padding-right: 6px;
+  flex: 1;
   overflow: auto;
   min-height: 0;
 }
@@ -176,12 +180,12 @@
   justify-content: center;
   padding-bottom: 2px;
   font-weight: 700;
-  font-size: 9px;
+  font-size: 6px;
   background: #3271c9;
   color: white;
   border-radius: 3px;
-  width: 23px;
-  height: 28px;
+  width: 16px;
+  height: 21px;
   clip-path: polygon(0 0, 70% 0, 100% 25%, 100% 100%, 0 100%);
 }
 .grid button.name,
@@ -308,7 +312,7 @@
   min-height: 0;
 }
 .dialog .editor {
-  padding: 20px 16px;
+  padding: 20px 16px 16px;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -365,7 +369,7 @@
 .editor summary {
   cursor: pointer;
   color: var(--gray);
-  font-size: 13px;
+  font-size: 12px;
 }
 .editor > details {
   margin-top: -12px;
@@ -423,7 +427,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: 10px;
-  padding: 12px 16px;
+  padding: 8px;
   flex: none;
 }
 .dialog footer button,
@@ -431,9 +435,9 @@
   border-radius: 5px;
   text-transform: uppercase;
   height: 36px;
-  padding: 0 14px;
+  padding: 0 12px;
   border: 1px solid var(--line);
-  font-size: 13px;
+  font-size: 12px;
 }
 .dialog footer button:last-child,
 .dialog .library button:last-child {
@@ -534,5 +538,213 @@
   .dialog.keys,
   .dialog.large {
     max-height: calc(100dvh - 24px);
+  }
+}
+
+.grid .center {
+  text-align: center;
+}
+.grid .person i {
+  margin-right: 0;
+  width: 32px;
+  height: 32px;
+}
+.grid input {
+  appearance: none;
+  border: 1px solid #b8b9bb;
+  border-radius: 3px;
+}
+.grid input:checked {
+  appearance: auto;
+}
+.root > .tabs button:first-child {
+  margin-right: 4px;
+}
+.tools > button:first-child {
+  width: 22px;
+  justify-content: center;
+}
+.tools > span ~ button {
+  font-size: 12px;
+}
+.tools > .viewModes {
+  flex: none;
+}
+.viewModes summary {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  height: 32px;
+  color: var(--gray);
+}
+.viewModes summary::-webkit-details-marker {
+  display: none;
+}
+.viewModes > .menu {
+  top: 155px;
+  left: 130px;
+}
+.viewModes > .menu > span {
+  display: block;
+  padding: 8px;
+  color: #b9b9b9;
+  font-size: 14px;
+}
+.viewModes > .menu > button {
+  font-size: 14px;
+}
+.root[data-split="true"] > :is(.tools, .grid) {
+  max-width: min(800px, 49%);
+  border-right: 1px solid var(--line);
+}
+.root[data-split="true"] > .grid {
+  max-width: calc(min(800px, 49%) - 16px);
+}
+.side {
+  display: flex;
+  flex-direction: column;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  top: 50px;
+  left: min(800px, 49%);
+  z-index: 4;
+  background: white;
+  box-shadow: -3px 0 18px #1d232e15;
+}
+.root[data-split="false"] .side {
+  left: 20%;
+  box-shadow: -6px 0 25px #1d232e2b;
+}
+.side strong {
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dialog .editor > label {
+  height: 48px;
+  min-height: 48px;
+  padding: 0 11px;
+  display: flex;
+  align-items: center;
+}
+.editor > label > span {
+  position: absolute;
+  left: 9px;
+  top: -10px;
+  padding: 0 3px;
+  background: white;
+  font-size: 12px;
+}
+.dialog .editor > label input,
+.dialog .editor > label select {
+  height: 38px;
+  appearance: none;
+}
+.editor > label:has(select)::after {
+  content: "⌄";
+  position: absolute;
+  right: 12px;
+  pointer-events: none;
+}
+.dialog .editor > .description {
+  height: auto;
+  display: block;
+}
+.dialog .description textarea {
+  display: block;
+  height: 46px;
+  min-height: 46px;
+  border: 0;
+  padding: 12px 0;
+  resize: none;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--color-text-primary);
+}
+.dialog .description textarea:focus {
+  height: 112px;
+  resize: vertical;
+}
+.advanced:not([hidden]) {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.advanced label {
+  flex: 1;
+  min-width: 175px;
+  font-size: 12px;
+}
+.dialog form > button.config {
+  position: absolute;
+  bottom: 10px;
+  left: 14px;
+  height: 32px;
+  width: 34px;
+  justify-content: center;
+  color: var(--gray);
+}
+.dialog form > button.config[aria-expanded="true"] {
+  color: var(--accent);
+}
+.dialog > header h2 {
+  font-size: 14px;
+  font-weight: 500;
+}
+.dialog > header {
+  padding-right: 10px;
+}
+.dialog footer button {
+  font-size: 12px;
+  padding: 0 12px;
+}
+.dialog footer {
+  padding: 8px;
+  gap: 12px;
+}
+@media (max-width: 840px) {
+  .side,
+  .root[data-split="false"] .side {
+    left: 0;
+  }
+  .root[data-split="true"] > :is(.tools, .grid) {
+    max-width: none;
+  }
+}
+.dialog footer button:first-child {
+  min-width: 74px;
+  justify-content: center;
+}
+.dialog footer button:last-child {
+  min-width: 85.375px;
+  justify-content: center;
+}
+.editor .description:focus-within {
+  border-color: var(--accent);
+}
+/* Keep the document grid independent of the OS overlay scrollbar preference. */
+.grid {
+  padding-right: 0;
+  scrollbar-gutter: stable;
+}
+.grid::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.grid::-webkit-scrollbar-thumb {
+  background: #c2c9d2;
+  border-radius: 4px;
+}
+.grid table {
+  width: calc(100vw - 92px);
+  min-width: 1567.84375px;
+}
+.root[data-split="true"] .grid table {
+  width: 1567.84375px;
+}
+@media (max-width: 840px) {
+  .grid table {
+    min-width: 1140px;
   }
 }

@@ -59,17 +59,30 @@ export function AppendixTemplates({
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") close();
     };
+    const reposition = () => {
+      const trigger = root.current?.querySelector<HTMLElement>("[data-template-trigger]");
+      const box = root.current?.querySelector<HTMLElement>("." + ui.templates);
+      if (trigger && box) {
+        const rect = trigger.getBoundingClientRect();
+        if (rect.bottom < 0 || rect.top > innerHeight) return close();
+        const next = anchor(trigger, nested, box.offsetWidth, box.offsetHeight);
+        if (next.left !== position.left || next.top !== position.top) {
+          setPosition(next);
+          select(null);
+        }
+      }
+    };
     window.addEventListener("pointerdown", dismiss);
-    window.addEventListener("resize", close);
+    window.addEventListener("resize", reposition);
     window.addEventListener("keydown", key);
-    window.addEventListener("scroll", dismiss, true);
+    window.addEventListener("scroll", reposition, true);
     return () => {
       window.removeEventListener("pointerdown", dismiss);
-      window.removeEventListener("resize", close);
+      window.removeEventListener("resize", reposition);
       window.removeEventListener("keydown", key);
-      window.removeEventListener("scroll", dismiss, true);
+      window.removeEventListener("scroll", reposition, true);
     };
-  }, [position]);
+  }, [position, nested]);
   async function download(templateId: string, format: string) {
     if (busy) return;
     const preview = format === "preview" ? window.open("about:blank", "_blank") : null;

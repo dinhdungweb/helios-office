@@ -1,6 +1,6 @@
 ## 24/12/2026 · CT-10 và CT-11 · Biểu mẫu hợp đồng
 
-Triển khai đồng bộ web và API với migration bổ sung 20261224123000_ct10_template_catalog. Mẫu cũ áp dụng cho cả hai đối tượng. Biểu mẫu ký số chỉ phân nhóm, chưa kết nối nhà cung cấp. Nhóm 1117 và khóa QA 13155 trên Trial đã được khôi phục. Cần kiểm tra lại danh sách, tải, thay, lịch sử và dọn mẫu QA-CT10-2412 sau phát hành. Phạm vi kiểm chứng và giới hạn trong progress-changelog.
+Triển khai đồng bộ web và API với migration bổ sung 20261224123000_ct10_template_catalog. Mẫu cũ áp dụng cho cả hai đối tượng. Biểu mẫu ký số chỉ phân nhóm, chưa kết nối nhà cung cấp. Nhóm 1117 và khóa QA 13155 trên Trial đã được khôi phục. Đã xóa ID 1054 trên Trial, danh sách còn 31. Đã xác nhận bản 07a66f5 và migration trên production, thử và dọn Word A/B qua dịch vụ trong giao dịch hoàn tác. Bản tiếp theo chỉ sửa giao diện, không có migration. Chrome HELIOSOFFICIAL chuyển về đăng nhập trước lúc kiểm tra giao diện production. Cần kiểm tra sau đăng nhập tại /apps/personnel-contract-contract/templates. Phạm vi kiểm chứng và giới hạn trong progress-changelog.
 
 ## 24/12/2026 · AT-12 và AT-57 · Lịch tính công
 

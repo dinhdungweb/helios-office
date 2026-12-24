@@ -27,6 +27,8 @@ import {
   MagnifyingGlass,
   LinkSimple,
   SlidersHorizontal,
+  Columns,
+  FunnelSimple,
 } from "@/lib/icons";
 import css from "./contract-catalog.module.css";
 
@@ -41,7 +43,9 @@ const columns = [
   "Người sửa",
   "Người tạo",
 ];
-const sizes = [5, 25, 19, 10, 10, 10, 8, 10];
+const sizes = [6, 26, 15, 10, 11, 11, 9, 0];
+// Minimum column widths measured in Trial's split pane (before horizontal scrolling).
+const compact = [88.828125, 400, 242.0625, 163.375, 173.390625, 173.390625, 139.921875, 136.875];
 const endpoint = "/api/contract-templates/";
 const base = "/apps/personnel-contract-contract/templates";
 const date = (s: string) => new Date(s).toLocaleDateString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" });
@@ -124,6 +128,7 @@ function TemplateEditor({
 }) {
   const { row, file, target, signing } = draft;
   const [audience, set] = useState(row?.audience ?? []);
+  const [advanced, toggle] = useState(false);
   const [open, show] = useState(false),
     [q, search] = useState("");
   const [error, fail] = useState(""),
@@ -151,7 +156,7 @@ function TemplateEditor({
       <form onSubmit={submit}>
         <section className={css.editor}>
           <label>
-            Tên biểu mẫu <b>*</b>
+            <span>Tên biểu mẫu</span>
             <input
               required
               maxLength={160}
@@ -161,7 +166,7 @@ function TemplateEditor({
             />
           </label>
           <label>
-            Đối tượng <b>*</b>
+            <span>Đối tượng</span>
             <select name="target" defaultValue={target}>
               {Object.entries(objects).map(([key, value]) => (
                 <option key={key} value={key}>
@@ -173,6 +178,7 @@ function TemplateEditor({
           <div
             className={css.audience}
             onBlur={(e) => {
+              if (e.relatedTarget instanceof HTMLElement && e.relatedTarget.closest("footer")) return;
               if (!e.currentTarget.contains(e.relatedTarget)) show(false);
             }}
           >
@@ -218,15 +224,18 @@ function TemplateEditor({
               </div>
             )}
           </div>
-          <textarea
-            placeholder="Mô tả"
-            aria-label="Mô tả"
-            name="description"
-            maxLength={5000}
-            defaultValue={row?.description}
-          />
-          <details>
-            <summary>Tùy chỉnh</summary>
+          <label className={css.description}>
+            <span>Mô tả</span>
+            <textarea
+              rows={1}
+              placeholder="Nhập mô tả"
+              aria-label="Mô tả"
+              name="description"
+              maxLength={5000}
+              defaultValue={row?.description}
+            />
+          </label>
+          <div hidden={!advanced} className={css.advanced}>
             <label>
               Loại hợp đồng
               <select name="contractTypeId" defaultValue={row?.contractType?.id ?? ""}>
@@ -248,9 +257,19 @@ function TemplateEditor({
                 <option value="archived">Ngừng dùng</option>
               </select>
             </label>
-          </details>
+          </div>
           {error && <div role="alert">{error}</div>}
         </section>
+        <button
+          type="button"
+          title="Tùy chỉnh loại hợp đồng và trạng thái"
+          aria-label="Tùy chỉnh"
+          aria-expanded={advanced}
+          className={css.config}
+          onClick={() => toggle(!advanced)}
+        >
+          <GearSix size={15} />
+        </button>
         <Footer cancel={cancel} disabled={pending} />
       </form>
     </Box>
@@ -429,6 +448,9 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
   const [signing, tab] = useState(false),
     [q, search] = useState(query),
     [page, jump] = useState(0);
+  const [viewMode, modeChoice] = useState(0);
+  const [panelId, panel] = useState("");
+  const pane = data.items.find((t) => t.id === panelId);
   const [hidden, hide] = useState<number[]>([]),
     [selection, check] = useState<string[]>([]);
   const [menu, pop] = useState<{ x: number; y: number; kind: Menu } | null>(null);
@@ -461,6 +483,7 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
   const detail = base + "?ID=" + row?.id;
   const active = (i: number) => !hidden.includes(i);
   function reset() {
+    panel("");
     jump(0);
     check([]);
     pop(null);
@@ -600,13 +623,13 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
     name ? (
       <span className={css.person} title={name}>
         <i>{name.trim().split(" ").at(-1)?.[0]}</i>
-        {name}
+        <span className="sr-only">{name}</span>
       </span>
     ) : (
       "--"
     );
   return (
-    <main className={css.root} aria-label="Danh sách biểu mẫu">
+    <main className={css.root} data-split={!initialId && viewMode === 2} aria-label="Danh sách biểu mẫu">
       <Slot name="title">{current?.name ?? "Danh sách biểu mẫu" + (target ? " / " + objects[target] : "")}</Slot>
       <Slot name="plus">
         <button className={css.plus} aria-label="Thêm biểu mẫu" onClick={(e) => anchor("create", e.currentTarget)}>
@@ -697,7 +720,32 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
             <button aria-label="Cài đặt cột" onClick={() => show("columns")}>
               <SlidersHorizontal size={16} />
             </button>
-            <i />
+            <details
+              className={css.viewModes}
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false;
+              }}
+            >
+              <summary title="Chọn vị trí phân chia màn hình kiểu xem" aria-label="Chọn kiểu xem">
+                <Columns size={18} />
+              </summary>
+              <div className={css.menu}>
+                <span>Chọn kiểu xem</span>
+                {["Mặc định", "Trượt qua", "Chia đôi"].map((label, i) => (
+                  <button
+                    key={label}
+                    aria-pressed={viewMode === i}
+                    onClick={(e) => {
+                      modeChoice(i);
+                      panel("");
+                      e.currentTarget.closest("details")!.open = false;
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </details>
             {checked.length
               ? "Đã chọn " + checked.length + " bản ghi"
               : "Hiển thị " +
@@ -723,6 +771,7 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
             )}
             <span />
             <button onClick={(e) => anchor("filter", e.currentTarget)}>
+              <FunnelSimple size={14} />
               Lọc nhanh
               <CaretDown size={12} />
             </button>
@@ -739,7 +788,23 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
             <table>
               <colgroup>
                 <col style={{ width: 50 }} />
-                {columns.map((c, i) => active(i) && <col key={c} style={{ width: sizes[i] + "%" }} />)}
+                {columns.map(
+                  (c, i) =>
+                    active(i) && (
+                      <col
+                        key={c}
+                        style={{
+                          width: hidden.length
+                            ? undefined
+                            : viewMode === 2
+                              ? compact[i]
+                              : i === 7
+                                ? undefined
+                                : sizes[i] + "%",
+                        }}
+                      />
+                    ),
+                )}
               </colgroup>
               <thead>
                 <tr>
@@ -756,14 +821,24 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
                       }
                     />
                   </th>
-                  {columns.map((c, i) => active(i) && <th key={c}>{c}</th>)}
+                  {columns.map(
+                    (c, i) =>
+                      active(i) && (
+                        <th key={c} className={i >= 3 ? css.center : undefined}>
+                          {c}
+                        </th>
+                      ),
+                  )}
                 </tr>
               </thead>
               <tbody>
                 {visible.map((r) => (
                   <tr
                     key={r.id}
-                    aria-selected={selection.includes(r.id)}
+                    aria-selected={selection.includes(r.id) || panelId === r.id}
+                    onClick={(e) => {
+                      if (viewMode && !(e.target as HTMLElement).closest("input,button")) panel(r.id);
+                    }}
                     onContextMenu={(e) => {
                       e.preventDefault();
                       select(r.id);
@@ -793,7 +868,8 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
                           title={r.name}
                           onClick={(e) => {
                             select(r.id);
-                            anchor("row", e.currentTarget);
+                            if (viewMode) panel(r.id);
+                            else anchor("row", e.currentTarget);
                           }}
                         >
                           {r.name}
@@ -803,7 +879,7 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
                     )}
                     {active(2) && <td>{objects[r.target]}</td>}
                     {active(3) && (
-                      <td title={r.audience.map((k) => names.get(k)).join(", ")}>
+                      <td className={css.center} title={r.audience.map((k) => names.get(k)).join(", ")}>
                         {r.audience.length ? (
                           <span className={css.chip}>
                             {names.get(r.audience[0]) ?? "Đã giới hạn"}
@@ -814,10 +890,10 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
                         )}
                       </td>
                     )}
-                    {active(4) && <td>{date(r.updatedAt)}</td>}
-                    {active(5) && <td>{date(r.createdAt)}</td>}
-                    {active(6) && <td>{actor(r.updatedBy)}</td>}
-                    {active(7) && <td>{actor(r.createdBy)}</td>}
+                    {active(4) && <td className={css.center}>{date(r.updatedAt)}</td>}
+                    {active(5) && <td className={css.center}>{date(r.createdAt)}</td>}
+                    {active(6) && <td className={css.center}>{actor(r.updatedBy)}</td>}
+                    {active(7) && <td className={css.center}>{actor(r.createdBy)}</td>}
                   </tr>
                 ))}
                 {!visible.length && (
@@ -830,6 +906,39 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
               </tbody>
             </table>
           </section>
+          {viewMode !== 0 && pane && (
+            <aside
+              className={css.side}
+              aria-label="Chi tiết biểu mẫu"
+              onKeyDown={(e) => {
+                if (e.key === "Escape") panel("");
+              }}
+            >
+              <div className={css.tools}>
+                <strong>{pane.name}</strong>
+                <span />
+                <button onClick={() => modify(pane)}>
+                  <PencilSimple size={16} />
+                  Sửa biểu mẫu
+                </button>
+                <button
+                  onClick={() => {
+                    select(pane.id);
+                    show("history");
+                  }}
+                >
+                  <Clock size={16} />
+                  Lịch sử
+                </button>
+                <button aria-label="Đóng chi tiết" onClick={() => panel("")}>
+                  <X size={16} />
+                </button>
+              </div>
+              <div className={css.preview}>
+                <Preview key={pane.fileId} id={pane.id} />
+              </div>
+            </aside>
+          )}
         </>
       )}
       {menu && (

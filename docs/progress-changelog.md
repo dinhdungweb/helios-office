@@ -4,7 +4,11 @@ Chrome HELIOSOFFICIAL trên 1Office Trial, Cài đặt → Biểu mẫu → Lọ
 
 Helios trước sửa dùng bảng 5 cột trong cài đặt nhân sự và yêu cầu quản lý khi xuất. Bổ sung kho mẫu, cấu hình phạm vi động, lịch sử, xuất danh sách, xem trước, tải Word và PDF theo quyền đọc, kiểm tra lại quyền trên máy chủ, mặt nạ lương và lệnh lưu riêng cho quản lý. So sánh 2 tài liệu Word tải từ Trial 7308 và 7318 với kết quả máy trộn Helios cùng dữ liệu thử, khớp 16/16 giá trị trong bảng gồm viết hoa, ngày hiện tại và ngày kết thúc trống. Kiểm thử API 2633, e2e 163, web 215 đạt. Build API và web thành công. Lint còn 85 cảnh báo có sẵn.
 
-Phạm vi CT-10 là Word .docx. Thư viện gồm hai mẫu khởi tạo nội bộ. Chưa sao chép thư viện dịch vụ, trường riêng ngoài dữ liệu Helios, hàm dịch, trình soạn thảo online hay dịch vụ ký số. Mô tả lưu văn bản thường. Dùng thanh điều hướng Helios. Quyền đặt nhóm áp dụng chỉ dành cho quản trị hệ thống. Đối chiếu Chrome production sau phát hành còn chờ.
+Phạm vi CT-10 là Word .docx. Thư viện gồm hai mẫu khởi tạo nội bộ. Chưa sao chép thư viện dịch vụ, trường riêng ngoài dữ liệu Helios, hàm dịch, trình soạn thảo online hay dịch vụ ký số. Mô tả lưu văn bản thường. Dùng thanh điều hướng Helios. Quyền đặt nhóm áp dụng chỉ dành cho quản trị hệ thống. Đã xóa đúng mẫu Trial 1054 và kiểm tra lại còn 31 mẫu thường.
+
+Hậu kiểm production 07a66f5. Đã thấy bản sao lưu tự động, migration hoàn tất, web, API, worker đồng phiên bản. Dùng dịch vụ thực trong transaction QA, tệp A và B trên kho thật, tải lại từng byte, lịch sử hai dòng, Excel, xem trước PDF, thay và dọn tệp. Kiểm tra riêng 6 vai trò bằng dữ liệu tạm không đăng nhập được, trong đó 2 bị chặn, 2 bị che tiền, 2 được đọc lương. Mười hai kết quả Word, PDF và xem trước qua kiểm tra. Các giao dịch đã hoàn tác, không còn biểu mẫu hoặc hồ sơ QA của đợt này.
+
+Đối chiếu thêm trên Chrome HELIOSOFFICIAL với trang thử cục bộ sử dụng thành phần thật và 75 mẫu giả, không nối dịch vụ khi đo UI. Ở 1920 × 791, bảng mặc định bắt đầu tại (86, 173), rộng 1828, hàng tiêu đề 44,5 và hàng dữ liệu 54 px. Tọa độ và độ rộng của cả 9 cột kể cả ô chọn khớp Trial ở hai kiểu mặc định và chia đôi. Cửa sổ thêm mẫu 500 × 390, nút Cập nhật tại (1116,625, 546,5). Thử trang 2, chuyển thẻ, tải tệp đến bước nhập thông tin, chọn nhóm rồi hủy, xem từ khóa, mở ngăn trượt, lọc menu và kiểm tra nút xuất. Đã trả Trial về Mặc định. Kiểm tra trực tiếp trên Chrome production sau phát hành còn chờ đăng nhập. Không suy rộng số đo sang mọi kích thước cửa sổ.
 
 ## 24/12/2026 · AT-12 và AT-57 · Tính công hằng ngày và tiến trình
 
