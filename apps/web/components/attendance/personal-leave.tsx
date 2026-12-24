@@ -73,16 +73,18 @@ function reason(entry: Entry) {
       : "phép năm";
   return (entry.amount < 0 ? "Trừ " : "Cộng ") + name;
 }
-function PeriodTable({
+export function PeriodTable({
+  embedded = false,
   rows,
   monthly = false,
 }: {
   rows: Period[];
   monthly?: boolean;
+  embedded?: boolean;
 }) {
   return (
     <section className={css.card}>
-      <h2>Thông tin phép {monthly ? "tháng" : "năm"}</h2>
+      {!embedded && <h2>Thông tin phép {monthly ? "tháng" : "năm"}</h2>}
       <div className={monthly ? css.monthly : css.grid}>
         <table>
           <thead>
@@ -147,7 +149,7 @@ function PeriodTable({
     </section>
   );
 }
-function Usage({ rows }: { rows: Entry[] }) {
+export function Usage({ rows }: { rows: Entry[] }) {
   return (
     <div className={css.history}>
       <table>

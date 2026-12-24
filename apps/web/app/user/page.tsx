@@ -47,6 +47,7 @@ type UserPageProps = {
     dashboardQueue?: string;
     employeeId?: string;
     auditPage?: string;
+    returnTab?: string;
     month?: string;
     profileTab?: string;
     tab?: string;
@@ -311,10 +312,12 @@ function UserRequests({ params }: { params?: RequestParams }) {
 async function UserProfile({
   activeTab = "overview",
   auditPage,
+  returnTab,
   employeeId
 }: {
   activeTab?: ProfileTabKey | "audit";
   auditPage?: string;
+  returnTab?: string;
   employeeId?: string;
 }) {
   const [sessionUser, directory, auditEmployee, jobLevels] = await Promise.all([
@@ -336,16 +339,17 @@ async function UserProfile({
   const auditResult = employee && activeTab === "audit" ? await getEmployeeAudit(employee.id, validAuditPage) : undefined;
   if (employee && auditResult?.ok && auditResult.data.page > auditResult.data.pageCount) {
     const params = new URLSearchParams({ customMenu: "employee-profile", employeeId: employee.id, tab: "audit", auditPage: String(auditResult.data.pageCount) });
+    if (returnTab) params.set("returnTab",returnTab);
     redirect(`/user?${params}`);
   }
-  const isOverview = activeTab === "overview" || (isAdminView && activeTab === "furlough");
+  const showSettlements = activeTab === "overview" || activeTab === "allowance";
   const [rewards, disciplines, welfare] = await Promise.all([
-    employee && isOverview ? getEmployeeRewards(employee.id) : undefined,
-    employee && isOverview ? getEmployeeDisciplines(employee.id) : undefined,
+    employee && showSettlements ? getEmployeeRewards(employee.id) : undefined,
+    employee && showSettlements ? getEmployeeDisciplines(employee.id) : undefined,
     employee && activeTab === "benefit" ? getEmployeeWelfare(employee.id) : undefined
   ]);
-  // Phase 4 task 3: the records (identity, bank, relatives…) only for the resume tab, where they show.
-  const recordsResult = employee && activeTab === "resume" ? await getEmployeeRecords(employee.id) : null;
+  // Phase 4 task 3: the records (identity, bank, relatives…) for the resume and insurance tabs.
+  const recordsResult = employee && (activeTab === "resume" || activeTab === "benefit") ? await getEmployeeRecords(employee.id) : null;
   // Phase 4 task 4: the salary history only for the work tab; left out when the viewer may not see it.
   const [salaryResult, componentsResult, workHistoryResult, contractsResult] = employee && activeTab === "work"
     ? await Promise.all([getSalaryHistory(employee.id), getSalaryComponents(), getWorkHistory(employee.id), getEmployeeContracts(employee.id)])
@@ -381,6 +385,7 @@ async function UserProfile({
       <ProfileBoard
         activeTab={activeTab}
         auditResult={auditResult}
+        returnTab={returnTab}
         canViewAudit={Boolean(employee && canManageTermination)}
         employee={employee}
         rankLabel={employeeRankLabel(employee, jobLevels, directory?.jobTitles)}
@@ -497,7 +502,7 @@ export default async function UserPage({ searchParams }: UserPageProps) {
   ) {
     const activeTab = resolveProfileTab(params);
     return params.customMenu === "employee-profile" && params.employeeId
-      ? <UserProfile activeTab={params.tab === "audit" ? "audit" : activeTab} auditPage={params.auditPage} employeeId={params.employeeId} />
+      ? <UserProfile activeTab={params.tab === "audit" ? "audit" : activeTab} auditPage={params.auditPage} returnTab={params.returnTab} employeeId={params.employeeId} />
       : <MyProfile activeTab={activeTab} />;
   }
 

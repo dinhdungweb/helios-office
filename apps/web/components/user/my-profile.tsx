@@ -27,8 +27,8 @@ export async function MyProfile({ activeTab = "overview" }: { activeTab?: Profil
 
   const [work, rewards, disciplines, welfare] = await Promise.all([
     activeTab === "work" ? getWorkHistory(data.employee.id) : null,
-    activeTab === "overview" ? getEmployeeRewards(data.employee.id) : undefined,
-    activeTab === "overview" ? getEmployeeDisciplines(data.employee.id) : undefined,
+    activeTab === "overview" || activeTab === "allowance" ? getEmployeeRewards(data.employee.id) : undefined,
+    activeTab === "overview" || activeTab === "allowance" ? getEmployeeDisciplines(data.employee.id) : undefined,
     activeTab === "benefit" ? getEmployeeWelfare(data.employee.id) : undefined
   ]);
   return (

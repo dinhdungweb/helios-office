@@ -1,3 +1,17 @@
+## 24/12/2026 · HR-45 · Công việc, lương, phép, bảo hiểm và hoạt động
+
+Đối chiếu trên Chrome với 1Office Trial ở hồ sơ quản trị, gồm hồ sơ 13161, 3307 và hồ sơ QA có kỳ phép tháng 7 đến tháng 6. Đã xem thứ tự tab, thẻ, menu, trường kiêm nhiệm, bộ lọc quá trình, lương thỏa thuận, bộ chọn năm, hộp thoại tháng, kỳ phép, phúc lợi và lịch sử hoạt động. Ba hồ sơ Trial không có hồ sơ bảo hiểm. Chưa so sánh đủ dữ liệu lương có phát sinh hoặc kết quả lưu ở các quyền khác.
+
+- HOFF đưa Phép năm vào hồ sơ quản trị và dùng kỳ thực của báo cáo phép. Hồ sơ cá nhân giữ đường dẫn đến số dư phép. Lịch sử hoạt động nằm trong menu, giữ các trường được phép đối chiếu và trở lại tab gốc sau khi đóng.
+- Công việc hiện tình trạng hồ sơ, ngạch và bậc theo dữ liệu được xem, hợp đồng liên kết, tệp, bộ lọc và lịch sử lương thỏa thuận. Gộp mốc Excel vào dòng thời gian, giữ nguồn và dùng thẻ cộng trừ cho kiêm nhiệm, phụ cấp. Chọn hợp đồng cho phép sao chép mã. Đây là thao tác bổ sung của HOFF.
+- Kiêm nhiệm lưu nhiều dòng trong một giao dịch có nhật ký. HOFF giữ yêu cầu quản trị hệ thống, quyền lương và xác thực hai bước. Lưu tên vị trí, chức vụ và phạm vi quản lý tại thời điểm phân công. Không tự cấp quyền tài khoản hay biến lịch sử Excel thành phân công tính lương.
+- Lương dùng kỳ đã phát hành, nhóm theo tháng bắt đầu và loại tiền. Quản trị xem tổng thu nhập nếu kỳ có số liệu và tổng thực nhận theo phạm vi quyền cùng quy tắc từng bảng. Hồ sơ cá nhân dùng danh sách phiếu lương được phép xem, chỉ có số thực nhận. Thưởng và bồi hoàn theo ngày hiệu lực của khoản đã thanh toán hoặc đã bồi hoàn. Không cộng riêng khoản chờ tính qua lương.
+- Bảo hiểm dùng số sổ theo quyền, mức đóng từ lịch sử đã nhập và biến động đúng ID nhân sự. Chưa có dữ liệu đối chiếu cho tỷ lệ đóng và phép tính chi tiết BHXH. Không ước tính các khoản thiếu.
+
+Trong cùng hồ sơ Chrome đã mở HOFF cục bộ với API giả lập. Thử lọc nguồn, bỏ lọc, thu mở thẻ, chọn tất cả hợp đồng, mở và thêm dòng kiêm nhiệm, chuyển qua Lương chính, đổi năm riêng, xem tổng thu nhập và thực nhận tháng, đọc phép năm và tháng, ẩn cột BHXH, mở khai báo và gán phúc lợi, mở chi tiết thay đổi và đóng về tab cũ. Không gửi biểu mẫu vào hệ thống thật. Đã sửa trùng khóa React ở thanh thao tác và bỏ hẹn giờ khi mở Lương chính. Chrome có tiện ích đặt thuộc tính cz-shortcut-listen trên body, còn cảnh báo hydration cho thuộc tính này.
+
+PostgreSQL 18 tách biệt đã chạy migration. Gọi controller với Prisma thật kiểm tra từ chối quyền, lưu hai phân công và nhật ký, hủy giao dịch khi trùng, ẩn kỳ nháp, đã xóa, ngoài quyền hoặc ngoài quy tắc bảng lương. Kiểm tra TypeScript web và API, ESLint các file đã đổi, 2.636 kiểm thử API và 215 kiểm thử chính sách UI và build Next.js với Webpack đều qua. GitNexus đánh giá rủi ro tổng thể cao do trang /user dùng chung. Đã kiểm tra các thay đổi của trang này chỉ liên quan đến hồ sơ và tham số quay lại tab.
+
 ## 24/12/2026 · CT-10 và CT-11 · Biểu mẫu hợp đồng
 
 Chrome HELIOSOFFICIAL trên 1Office Trial, Cài đặt → Biểu mẫu → Lọc nhanh → Hợp đồng lao động và Phụ lục. So sánh hai thẻ, thứ tự tám cột, menu dấu cộng, menu chuột phải, thêm tệp, sửa, thay tệp giữ nguyên tên, tải lại, từ khóa, chi tiết và lịch sử. Mẫu thử 1054 với Word A và B. Đã kiểm tra menu mẫu hợp đồng với quản trị và QA 13155 nhóm 1431. Nhóm chỉ xem bị chặn quản lý mẫu, không xem được hợp đồng ngoài phạm vi, được xuất mẫu công khai trên hợp đồng trong phòng. Giới hạn cho giám sát phòng đã ẩn mẫu. Đã khôi phục nhóm 1117 và khóa tài khoản.

@@ -231,7 +231,8 @@ export type InsuranceData = {
   employees: {id:string;code:string;fullName:string}[];
   movements: {id:string;kind:string;effectiveDate:string;employee:{code:string;fullName:string}}[];
 };
-export async function getInsuranceData(q:string) {
+export async function getInsuranceData(q:string, employeeId?:string) {
+  if (employeeId) return send<InsuranceData>("/contracts/directory/insurance?employeeId="+encodeURIComponent(employeeId),"GET");
   return send<InsuranceData>("/contracts/directory/insurance?q="+encodeURIComponent(q),"GET");
 }
 export async function saveMovement(entry:string|{employeeId:string;kind:string;effectiveDate:string}) {

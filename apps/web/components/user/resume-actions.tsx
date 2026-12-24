@@ -43,6 +43,8 @@ type Props = {
   department?: string;
   position?: string;
   canViewAudit?: boolean;
+  returnTab?: string;
+  admin?: boolean;
   canEdit?: boolean;
 };
 const widths = {
@@ -365,6 +367,8 @@ export function ResumeActions(props: Props) {
         {menu && (
           <div className={css.menu} ref={menuRef}>
             {manage && option("work", "Cập nhật công việc")}
+            {props.admin && <a href={base + "work&assign=1"}>Kiêm nhiệm</a>}
+            {props.admin && <a href={base + "benefit&welfare=1#profile-welfare-title"}>Chế độ phúc lợi</a>}
             <a href={base + "benefit"}>Bảo hiểm &amp; Phúc lợi</a>
             {sensitive && option("work_permit")}
             {sensitive && option("visa")}
@@ -375,14 +379,14 @@ export function ResumeActions(props: Props) {
               <>
                 {option("national_id")}
                 {option("passport")}
-                {option("tax")}
               </>
             )}
+            {sensitive && (props.returnTab === "benefit" || !manage || !props.canEdit) && option("tax")}
             {manage && option("document")}
             {manage && props.canEdit && (
               <a href={personnelEditHref(props.employeeId, readPersonnelListQuery())}>Sửa</a>
             )}
-            {props.canViewAudit && <a href={base + "audit"}>Lịch sử hoạt động</a>}
+            {props.canViewAudit && <a href={base + "audit&returnTab=" + (props.returnTab ?? "overview")}>Lịch sử hoạt động</a>}
           </div>
         )}
       </div>

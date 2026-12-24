@@ -1,3 +1,9 @@
+## 24/12/2026 · HR-45 · Bốn tab cuối trong hồ sơ nhân sự
+
+Nhánh fix/HR-45-profile-tabs. Khi triển khai, chạy migration 20261224122000_hr45_assignment_details rồi cập nhật API và web cùng phiên bản. Cột JSONB mới cho phép null, không cần chuyển đổi các phân công đã có. Chưa ghi dữ liệu nghiệp vụ lên Trial hoặc production.
+
+Cần đối chiếu thêm hồ sơ Trial có mức đóng BHXH và bảng lương đã phát hành. Thử luồng lưu từ trình duyệt đến API với phiên có xác thực hai bước và vai trò quản lý phòng ban. Kiểm tra riêng quyền kiêm nhiệm. HOFF ghi phạm vi quản lý vào hồ sơ, quyền tài khoản vẫn do quản trị cấp. Các giới hạn và kết quả thử được ghi trong docs/progress-changelog.md.
+
 ## 24/12/2026 · CT-10 và CT-11 · Biểu mẫu hợp đồng
 
 Triển khai đồng bộ web và API với migration bổ sung 20261224123000_ct10_template_catalog. Mẫu cũ áp dụng cho cả hai đối tượng. Biểu mẫu ký số chỉ phân nhóm, chưa kết nối nhà cung cấp. Nhóm 1117 và khóa QA 13155 trên Trial đã được khôi phục. Đã xóa ID 1054 trên Trial, danh sách còn 31. Đã xác nhận bản 07a66f5 và migration trên production, thử và dọn Word A/B qua dịch vụ trong giao dịch hoàn tác. Bản tiếp theo chỉ sửa giao diện, không có migration. Chrome HELIOSOFFICIAL chuyển về đăng nhập trước lúc kiểm tra giao diện production. Cần kiểm tra sau đăng nhập tại /apps/personnel-contract-contract/templates. Phạm vi kiểm chứng và giới hạn trong progress-changelog.

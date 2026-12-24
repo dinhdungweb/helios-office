@@ -1,3 +1,4 @@
+import { EmployeePayrollHistoryController } from "./employee-payroll-history.controller";
 import { PayrollCalculationModule } from "./payroll-calculation.module";
 import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/auth.module";
@@ -36,6 +37,7 @@ import { PayslipFeedbackController } from "./payslip-feedback.controller";
   imports: [AuthModule, SalaryProfilesModule, PayrollApprovalsModule, PayrollCalculationModule],
   // Register the static workbook preview before POST :id/preview.
   controllers: [
+    EmployeePayrollHistoryController,
     PayrollController, PayrollCyclesController, PayrollCycleAttachmentsController, PayrollWorkbookController, PayrollCyclePreviewController,
     PayrollTemplatePreviewController, PayrollTemplatesController, PayrollCycleMutationsController, PayrollItemMutationsController,
     PayrollSettingsController, PayrollLockRulesController, PayrollProductTypesController, PayrollProductsController, PayslipsController,

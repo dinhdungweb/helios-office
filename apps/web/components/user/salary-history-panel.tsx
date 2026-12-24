@@ -1,4 +1,5 @@
 "use client";
+import { CollapseButton } from "./collapse-button";
 
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -8,7 +9,6 @@ import { formatDay } from "@/lib/employee-records";
 import { addSalaryProfileAction } from "@/lib/salary-profile-actions";
 import { SALARY_SOURCE_LABEL, formatMoney, type SalaryComponent, type SalaryHistory, type SalaryProfile } from "@/lib/salary-profiles";
 import { SalaryGroupEditor, emptySalaryGroup, salaryGroupsPayload, type SalaryGroupDraft } from "./salary-group-editor";
-import { OPEN_SALARY_HISTORY_EVENT } from "./role-salary-dialog";
 
 // Phase 4 task 4 (PY-07): the right-hand panel of "Công việc & hợp đồng", like 1Office: "Quá trình làm
 // việc" and "Lịch sử lương" tabs. The salary tab shows each salary from its date, newest first,
@@ -115,13 +115,16 @@ export function WorkSalaryTabsPanel({
   const panelRef = useRef<HTMLElement | null>(null);
   // AT-54: the header menu's "Lương chính" opens this tab.
   useEffect(() => {
-    const open = () => {
+    const url = new URL(location.href);
+    if (url.searchParams.get("salary") !== "1" || (!salary && !salaryError)) return;
+    const frame = requestAnimationFrame(() => {
       setTab("salary");
       panelRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    };
-    window.addEventListener(OPEN_SALARY_HISTORY_EVENT, open);
-    return () => window.removeEventListener(OPEN_SALARY_HISTORY_EVENT, open);
-  }, []);
+      url.searchParams.delete("salary");
+      history.replaceState(null, "", url);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [salary, salaryError]);
   const [adding, setAdding] = useState(false);
   const showSalary = Boolean(salary || salaryError);
   const visible = salary?.history.filter((profile) => !profile.replaced) ?? [];
@@ -136,7 +139,7 @@ export function WorkSalaryTabsPanel({
           </button>
           {showSalary ? (
             <button className={tab === "salary" ? "is-active" : ""} type="button" role="tab" aria-selected={tab === "salary"} onClick={() => setTab("salary")}>
-              Lịch sử lương
+              Lịch sử lương thỏa thuận
             </button>
           ) : null}
         </div>
@@ -148,6 +151,7 @@ export function WorkSalaryTabsPanel({
             </button>
           ) : null}
           {tab === "work" ? workActions : null}
+          <CollapseButton label="quá trình làm việc và lương" />
         </div>
       </header>
 

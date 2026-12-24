@@ -2227,6 +2227,7 @@ model PayrollPayslipNotice {
 }
 
 model PayrollSecondaryAssignment {
+  profileDetails Json?
   id           String     @id @default(uuid())
   employeeId   String
   departmentId String

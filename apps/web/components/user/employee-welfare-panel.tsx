@@ -115,6 +115,17 @@ export function EmployeeWelfarePanel({ employeeId, result }: { employeeId: strin
   const data = result.ok ? result.data : null;
   const canAssign = Boolean(data?.permissions.canAssign && (data.benefits.length || data.packages.length));
 
+  useEffect(() => {
+    const url = new URL(location.href);
+    if (canAssign && url.searchParams.get("welfare") === "1") {
+      const frame = requestAnimationFrame(() => {
+        setOpen(true);
+        url.searchParams.delete("welfare");
+        history.replaceState(null, "", url);
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [canAssign]);
   return (
     <section className="employee-profile-panel" aria-labelledby="profile-welfare-title">
       <header className="employee-profile-panel-header">

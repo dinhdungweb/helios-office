@@ -1,16 +1,16 @@
-import { getApiBaseUrl } from "@/lib/api-base";
-import { getSessionAccessToken } from "@/lib/auth-session";
+import { CollapseButton } from "./collapse-button";
+import { profileData } from "./profile-data";
 import styles from "./imported-history.module.css";
 
 type Tab = "work" | "insurance" | "allowances";
 const titles = {
   employment: "Quá trình làm việc",
   concurrent: "Kiêm nhiệm",
-  insurance: "Lịch sử đóng bảo hiểm",
+  insurance: "Mức đóng BHXH",
   allowances: "Lịch sử phụ cấp",
 };
 type Section = keyof typeof titles;
-type History = {
+export type History = {
   section: Section;
   rows: {
     date: string;
@@ -23,40 +23,26 @@ type History = {
   }[];
 };
 
+export function readHistory(employeeId: string, tab: Tab) {
+  return profileData<History[]>(`/employees/${encodeURIComponent(employeeId)}/imported-history?tab=${tab}`);
+}
 export async function ImportedHistory({ employeeId, tab }: { employeeId: string; tab: Tab }) {
-  let groups: History[];
-  try {
-    const token = await getSessionAccessToken();
-    if (!token) return null;
-    const response = await fetch(
-      `${getApiBaseUrl()}/employees/${encodeURIComponent(employeeId)}/imported-history?tab=${tab}`,
-      {
-        headers: { Authorization: `Bearer ${token}` },
-        cache: "no-store",
-      },
-    );
-    if (response.status === 403 || response.status === 404) return null;
-    if (!response.ok) throw new Error();
-    groups = await response.json();
-  } catch {
-    return <p role="status">Chưa tải được lịch sử từ file hồ sơ.</p>;
-  }
-  return groups.map(({ section, rows }) => {
-    const concurrent = section === "concurrent";
-    const money = section === "insurance" || section === "allowances";
-    return (
-      <section key={section} className="employee-profile-panel" aria-label={titles[section]}>
-        <details open>
-          <summary className={styles.title}>
-            {titles[section]} ({rows.length})
-          </summary>
-          <p className={styles.note}>
-            {section === "concurrent"
-              ? "Quyền trong file chỉ để đối chiếu. HOFF không tự cấp quyền."
-              : money
-                ? "Lịch sử từ file hồ sơ. Các mốc này không thay đổi bảng lương."
-                : "Các mốc từ file hồ sơ giữ nguyên trạng thái làm việc hiện tại."}
-          </p>
+  const { data, error, denied } = await readHistory(employeeId, tab);
+  if (denied) return null;
+  return data ? <HistoryPanels groups={data} /> : <p role="status">{error}</p>;
+}
+export function HistoryPanels({ groups }: { groups: History[] }) {
+  return groups
+    .filter((g) => g.rows.length)
+    .map(({ section, rows }) => {
+      const concurrent = section === "concurrent";
+      const money = section === "insurance" || section === "allowances";
+      return (
+        <section key={section} className="employee-profile-panel" aria-label={titles[section]}>
+          <header className="employee-profile-panel-header">
+            <h2>{titles[section]}</h2>
+            <CollapseButton label={titles[section]} />
+          </header>
           <div className={styles.scroll} tabIndex={0} role="region" aria-label={titles[section]}>
             <table className={styles.table}>
               <thead>
@@ -77,15 +63,15 @@ export async function ImportedHistory({ employeeId, tab }: { employeeId: string;
                     <>
                       <th>Vị trí</th>
                       <th>Chức vụ</th>
-                      <th>Quyền nhân sự</th>
+                      <th>Quyền nhân sự (theo hồ sơ)</th>
                     </>
                   )}
                   {section === "allowances" && <th>Ghi chú</th>}
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r) => (
-                  <tr key={r.date + r.label}>
+                {rows.map((r, index) => (
+                  <tr key={r.date + r.label + index}>
                     <td>{r.date.split("-").reverse().join("/")}</td>
                     {concurrent && <td>{r.end ? r.end.split("-").reverse().join("/") : "--"}</td>}
                     <td>{r.label}</td>
@@ -103,8 +89,7 @@ export async function ImportedHistory({ employeeId, tab }: { employeeId: string;
               </tbody>
             </table>
           </div>
-        </details>
-      </section>
-    );
-  });
+        </section>
+      );
+    });
 }

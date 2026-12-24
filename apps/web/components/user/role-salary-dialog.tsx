@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import Link from "next/link";
 import { ModalDialog } from "@/components/ui/primitives";
 import { FormDatePicker, FormSelect } from "@/components/ui/form-controls";
 import { formatDay } from "@/lib/employee-records";
@@ -225,7 +224,6 @@ export function RoleSalaryDialog({ employeeId, kind, onClose }: { employeeId: st
   );
 }
 
-export const OPEN_SALARY_HISTORY_EVENT = "helios:open-salary-history";
 
 // AT-54: the profile header's "Lương" button, a menu like 1Office: Lương chính (the salary history tab),
 // Lương kiêm nhiệm (AT-49) and Lương lưu động.
@@ -254,7 +252,7 @@ export function ProfileSalaryMenu({ employeeId }: { employeeId: string }) {
       </button>
       {open ? (
         <div className="profile-salary-menu-list" role="menu">
-          <Link role="menuitem" href={`/user?customMenu=employee-profile&employeeId=${encodeURIComponent(employeeId)}&tab=work`} onClick={() => { setOpen(false); window.setTimeout(() => window.dispatchEvent(new Event(OPEN_SALARY_HISTORY_EVENT)), 300); }}>Lương chính</Link>
+          <a role="menuitem" href={`/user?customMenu=employee-profile&employeeId=${encodeURIComponent(employeeId)}&tab=work&salary=1`} onClick={() => setOpen(false)}>Lương chính</a>
           <button role="menuitem" type="button" onClick={() => { setOpen(false); setDialog("concurrent"); }}>Lương kiêm nhiệm</button>
           <button role="menuitem" type="button" onClick={() => { setOpen(false); setDialog("mobile"); }}>Lương lưu động</button>
         </div>

@@ -366,17 +366,20 @@ export class ContractsService {
     return { AND: [view, manage] };
   }
 
-  async insuranceRegister(user: AuthenticatedUser, search = "") {
+  async insuranceRegister(user: AuthenticatedUser, search = "", employeeId?: string) {
     const scope = await this.insuranceScope(user);
     if (typeof search !== "string") throw new BadRequestException("Từ khóa không hợp lệ.");
     const contains = search.trim().slice(0, 100);
     const filter = { contains, mode: "insensitive" as const };
-    const where = { ...scope, ...(contains ? { OR: [{ code: filter }, { fullName: filter }] } : {}) };
+    if (employeeId !== undefined && (typeof employeeId !== "string" || !/^[\w-]{1,100}$/.test(employeeId))) {
+      throw new BadRequestException("Mã hồ sơ không hợp lệ.");
+    }
+    const where = { ...scope, ...(employeeId ? { id: employeeId } : contains ? { OR: [{ code: filter }, { fullName: filter }] } : {}) };
     const [employees, movements] = await Promise.all([
       this.prisma.employee.findMany({ where, take: 30, orderBy: { code: "asc" }, select: { id: true, code: true, fullName: true } }),
       this.prisma.insuranceMovement.findMany({
         where: { employee: where },
-        take: 50,
+        take: employeeId ? undefined : 50,
         orderBy: [{ effectiveDate: "desc" }, { createdAt: "desc" }],
         select: { id: true, kind: true, effectiveDate: true, employee: { select: { code: true, fullName: true } } }
       })

@@ -48,7 +48,7 @@ export function WorkHistoryTimeline({ entries, error }: { entries: WorkHistoryEn
             <div className="profile-work-content">
               <header>
                 <h3>{entry.title}</h3>
-                <span className={`work-history-badge is-${entry.kind}`}>{WORK_HISTORY_KIND_LABEL[entry.kind]}</span>
+                <span className={`work-history-badge is-${entry.kind}`}>{entry.id.startsWith("import-") ? "Hồ sơ nhập" : WORK_HISTORY_KIND_LABEL[entry.kind]}</span>
               </header>
               <article className="profile-work-card">
                 <div>
@@ -58,7 +58,7 @@ export function WorkHistoryTimeline({ entries, error }: { entries: WorkHistoryEn
                         {entry.sourceType === "decision" ? "Xem quyết định" : "Xem hợp đồng"}
                         <ArrowSquareOut size={15} weight="duotone" aria-hidden="true" />
                       </a>
-                    ) : entry.sourceType === "manual" ? (
+                    ) : entry.id.startsWith("import-") ? "Nhập từ hồ sơ nhân sự" : entry.sourceType === "manual" ? (
                       "Cập nhật hồ sơ thủ công"
                     ) : (
                       "Cập nhật từ hồ sơ"

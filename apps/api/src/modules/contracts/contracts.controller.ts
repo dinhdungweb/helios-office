@@ -82,8 +82,8 @@ export class ContractsController {
   @Get("directory/insurance")
   @UseGuards(PermissionGuard)
   @RequireAnyPermission(...EMPLOYEE_MANAGE_KEYS)
-  insuranceRegister(@CurrentUser() user: AuthenticatedUser, @Query("q") query?: string) {
-    return this.contracts.insuranceRegister(user, query);
+  insuranceRegister(@CurrentUser() user: AuthenticatedUser, @Query("q") query?: string, @Query("employeeId") employeeId?: string) {
+    return this.contracts.insuranceRegister(user, query, employeeId);
   }
 
   @Post("directory/insurance")

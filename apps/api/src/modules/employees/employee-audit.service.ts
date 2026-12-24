@@ -26,6 +26,10 @@ const profileActions: Record<string, string> = {
 };
 
 const relatedActions: Record<string, string> = {
+  "payroll_secondary_assignment.create": "Thêm kiêm nhiệm",
+  "payroll_secondary_assignment.delete": "Xóa kiêm nhiệm",
+  "insurance.movement.create": "Khai báo bảo hiểm",
+  "insurance.movement.delete": "Xóa khai báo bảo hiểm",
   "employee_identity.create": "Thêm giấy tờ tùy thân",
   "employee_identity.update": "Cập nhật giấy tờ tùy thân",
   "employee_identity.delete": "Xóa giấy tờ tùy thân",
@@ -140,7 +144,7 @@ export class EmployeeAuditService {
       OR: [
         { entityType: "Employee", entityId: employeeId, action: { in: Object.keys(profileActions) } },
         {
-          entityType: { in: ["EmployeeIdentityDocument", "EmployeeRelative", "EmployeeQualification", "EmployeeExperience"] },
+          entityType: { in: ["EmployeeIdentityDocument", "EmployeeRelative", "EmployeeQualification", "EmployeeExperience", "PayrollSecondaryAssignment", "InsuranceMovement"] },
           action: { in: Object.keys(relatedActions) },
           OR: [
             { beforeValue: { path: ["employeeId"], equals: employeeId } },

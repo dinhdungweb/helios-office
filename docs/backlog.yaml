@@ -700,6 +700,15 @@ modules:
         note: "24/12 Card Thông tin bổ sung dùng dấu cộng/trừ đồng bộ với Ngân hàng. 23/12 Đã đối chiếu màn hình, biểu mẫu và lưu thử dữ liệu QA. Còn khác ở phần mở rộng chứng chỉ, các lệnh liên phân hệ và việc sửa mốc công việc cũ. Xem docs/progress-changelog.md."
         depends: [HR-43]
 
+      - id: HR-45
+        title: Công việc, lương, phép, bảo hiểm và nhật ký hoạt động trong hồ sơ
+        phase: 9
+        status: partial
+        note: "24/12 Đã nối bốn tab cuối, lịch sử hoạt động và kiêm nhiệm. Còn đối chiếu hồ sơ Trial có dữ liệu BHXH và lương, kiểm tra lưu qua giao diện với tài khoản phân quyền. Xem docs/progress-changelog.md."
+        ui: ["/user?customMenu=employee-profile"]
+        api: ["GET /employees/:id/payroll-history", "GET /leave-reports/:employeeId/detail", "GET /employees/:id/audit", "GET /payroll-settings/secondary-assignments", "POST /payroll-settings/secondary-assignments", "POST /payroll-settings/secondary-assignments/batch"]
+        depends: [HR-18, HR-22, HR-34, HR-43, HR-44]
+
 
   # ---------------------------------------------------------------------------
   - code: CT
