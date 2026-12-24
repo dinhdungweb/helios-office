@@ -2,7 +2,7 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 import type { EmployeeDirectoryRecord } from "@/lib/employee-directory-api";
 import { shown, formatDay, type EmployeeRecords } from "@/lib/employee-records";
-import { CaretRight } from "@/lib/icons";
+import { Minus, Plus } from "@/lib/icons";
 import { newRecordRow } from "@/lib/personnel-record-drafts";
 import { resumeImages, studyMonth } from "@/lib/resume-display";
 import { CollapseButton } from "./collapse-button";
@@ -280,10 +280,13 @@ export function ResumeTables({ employee, records }: Props) {
         />
       )}
       {extras.length > 0 && (
-        <details className={css.more}>
-          <summary>
-            <CaretRight size={14} aria-hidden="true" />
-            Thông tin bổ sung
+        <details className={`employee-profile-panel ${css.more}`}>
+          <summary className="employee-profile-panel-header">
+            <h2>Thông tin bổ sung</h2>
+            <span className="icon-button" aria-hidden="true">
+              <Plus className={css.expand} size={16} weight="duotone" />
+              <Minus className={css.collapse} size={16} weight="duotone" />
+            </span>
           </summary>
           <dl className="profile-resume-fields">
             {extras.map(({ label, value }) => (

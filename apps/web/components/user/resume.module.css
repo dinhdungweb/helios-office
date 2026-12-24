@@ -106,23 +106,20 @@
   place-items: center;
   min-height: 120px;
 }
-.more {
-  background: var(--color-surface-muted);
-  border-radius: var(--radius-md);
-}
 .more > summary {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-8);
   cursor: pointer;
   list-style: none;
+}
+.more > summary:focus-visible {
+  outline: 2px solid var(--color-accent-primary);
+  outline-offset: -2px;
 }
 .more > summary::-webkit-details-marker {
   display: none;
 }
-.more[open] > summary > svg {
-  transform: rotate(90deg);
+.more[open] .expand,
+.more:not([open]) .collapse {
+  display: none;
 }
 
 .dialog .footer,

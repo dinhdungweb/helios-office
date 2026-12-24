@@ -697,7 +697,7 @@ modules:
         api: ["GET /employees/:id/records", "GET /employees/:id/work-history", "POST /employees/:id/work-history"]
         phase: 9
         status: partial
-        note: "23/12 Đã đối chiếu màn hình, biểu mẫu và lưu thử dữ liệu QA. Còn khác ở phần mở rộng chứng chỉ, các lệnh liên phân hệ và việc sửa mốc công việc cũ. Xem docs/progress-changelog.md."
+        note: "24/12 Card Thông tin bổ sung dùng dấu cộng/trừ đồng bộ với Ngân hàng. 23/12 Đã đối chiếu màn hình, biểu mẫu và lưu thử dữ liệu QA. Còn khác ở phần mở rộng chứng chỉ, các lệnh liên phân hệ và việc sửa mốc công việc cũ. Xem docs/progress-changelog.md."
         depends: [HR-43]
 
 

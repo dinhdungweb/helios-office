@@ -1,3 +1,7 @@
+## 24/12/2026 · HR-44 · Dấu cộng và trừ cho Thông tin bổ sung
+
+Thay mũi tên trái bằng dấu cộng khi đóng và dấu trừ khi mở ở bên phải. Giữ mặc định đóng, bấm được toàn bộ hàng tiêu đề. Trên Chrome, hồ sơ Trial đã xem có Ngân hàng nhưng không có card Thông tin bổ sung riêng. Theo yêu cầu, dùng tiêu đề và biểu tượng của card Ngân hàng trên HOFF. Cùng Chrome, hồ sơ thử cục bộ có hai tiêu đề cao 56 px, chữ và biểu tượng 16 px, cùng lề trái và phải. Đã thử bấm tiêu đề, bấm cả hai dấu và nhấn Enter. Nội dung hiện và ẩn đúng, Ngân hàng giữ nguyên. Không thay đổi dữ liệu, quyền hoặc nút thu gọn dùng chung.
+
 ## 24/12/2026 · HR-02 · Tài khoản HOffice trong hồ sơ
 
 Thông tin chung và Công việc & Hợp đồng hiển thị tên đăng nhập tài khoản liên kết. Nếu thiếu username, hiện email tài khoản đầy đủ. Nếu thiếu cả hai, hiện --. Áp dụng cho hồ sơ quản lý và cá nhân. Khi cấp tài khoản cùng hồ sơ, lưu username trả về từ dịch vụ xác thực. Không sửa tài khoản đã tạo, không đổi thông tin đăng nhập, không cần migration.
