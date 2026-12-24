@@ -88,3 +88,30 @@ export function sortTemplates(rows: ContractTemplate[], sort: Sorting) {
     return sort.descending ? -delta : delta;
   });
 }
+
+// Intrinsic column widths measured on Trial before the grid stretches to fill
+// its scroll container. The two tabs have different document and date content.
+const naturalWidths = {
+  normal: [53.828125, 400, 146.671875, 99, 105.0625, 105.0625, 84.78125, 82.90625],
+  signed: [53.828125, 372.65625, 146.671875, 99, 104.5625, 104.625, 84.78125, 82.90625],
+};
+
+export function templateColumnSizes(available: number, signing: boolean) {
+  const natural = signing ? naturalWidths.signed : naturalWidths.normal;
+  const checkbox = 50;
+  const intrinsic = natural.reduce((sum, n) => sum + n, 0);
+  const space = Math.max(intrinsic, available - checkbox);
+  // Chromium lays out table cells in 1/64 CSS pixel units. Keep the remainder
+  // on the final cell before limiting the template title's minimum to 400px.
+  let left = space;
+  const min = natural.map((width, i) => {
+    const scaled = i === natural.length - 1 ? left : Math.floor(((width * space) / intrinsic) * 64) / 64;
+    left -= scaled;
+    return i === 1 ? Math.min(400, scaled) : scaled;
+  });
+  const total = min.reduce((sum, n) => sum + n, checkbox);
+  return min.map((minWidth, i) => ({
+    minWidth,
+    width: i === min.length - 1 ? undefined : Math.round((minWidth * 100) / total) + "%",
+  }));
+}

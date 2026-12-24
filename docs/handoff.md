@@ -1,3 +1,7 @@
+## 24/12/2026 · CT-10 · Biểu mẫu hợp đồng ở nhiều kích thước
+
+Đã xác nhận production 3540704 lưu mô tả in đậm ngay lần đầu và mở chi tiết không còn che PDF. Dọn mẫu đã tắt sau sao lưu, nguồn đã đánh dấu deleted, còn đủ 5 sự kiện kiểm toán. Đã xác nhận 31 mẫu thường trên Trial. Bản tiếp theo chỉnh giao diện và kéo vách chia theo kích thước, không có migration. Xem cách đo cả lúc mở và khi đổi kích thước trong progress-changelog.
+
 ## 24/12/2026 · CT-10 · Hậu kiểm danh sách biểu mẫu
 
 Bản vá chỉ thay đổi web, không có migration. Đã vào Chrome production sau đăng nhập và đối chiếu Trial. Đã dọn 1055, 1056 trên Trial, xác nhận còn 31 mẫu thường và trả chế độ xem về mặc định. Lưu ý Trial có thể tạo mẫu ngay khi chọn tệp kể cả khi bấm Hủy bỏ. Helios chỉ lưu khi xác nhận. Hậu kiểm bản mới cần thử mô tả, cột và menu chi tiết trên mẫu thử đã ngừng dùng, sau đó dọn đúng mẫu và giữ audit.

@@ -43,15 +43,14 @@ import {
   moveField,
   sortable,
   sortTemplates,
+  templateColumnSizes,
   type Layout,
 } from "@/lib/contract-template-list";
 const RichNoteEditor = dynamic(() => import("@/components/ui/rich-note-editor").then((m) => m.RichNoteEditor), {
   ssr: false,
 });
-const signedSizes = [6, 25, 16, 11, 11, 11, 9, 0];
-const sizes = [6, 26, 15, 10, 11, 11, 9, 0];
-// Minimum column widths measured in Trial's split pane (before horizontal scrolling).
-const compact = [88.828125, 400, 242.0625, 163.375, 173.390625, 173.390625, 139.921875, 136.875];
+// Trial divides the width remaining after an 8px resize handle.
+const initialSplit = 43.4547;
 const endpoint = "/api/contract-templates/";
 const base = "/apps/personnel-contract-contract/templates";
 const date = (s: string) => new Date(s).toLocaleDateString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" });
@@ -653,6 +652,53 @@ type Props = {
   initialTarget?: string;
   contracts: { id: string; name: string; type: string | null }[];
 };
+function ListDivider({ ratio, onChange }: { ratio: number; onChange: (pct: number) => void }) {
+  const update = (value: number) => onChange(Math.min(85, Math.max(15, value)));
+  const drag = useRef<{ x: number; initial: number; available: number } | null>(null);
+  return (
+    <div
+      className={css.divider}
+      role="separator"
+      aria-label="Điều chỉnh độ rộng danh sách"
+      aria-orientation="vertical"
+      aria-valuenow={Math.round(ratio)}
+      aria-valuemin={15}
+      aria-valuemax={85}
+      tabIndex={0}
+      title="Kéo để thay đổi độ rộng, nhấp đúp để đặt lại"
+      onPointerDown={(e) => {
+        if (e.button !== 0 || !e.isPrimary) return;
+        const parent = e.currentTarget.parentElement;
+        if (!parent) return;
+        drag.current = {
+          x: e.clientX,
+          initial: ratio,
+          available: Math.max(1, parent.clientWidth - e.currentTarget.offsetWidth),
+        };
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }}
+      onLostPointerCapture={() => {
+        drag.current = null;
+      }}
+      onPointerMove={(e) => {
+        const state = drag.current;
+        if (state && e.currentTarget.hasPointerCapture(e.pointerId))
+          update(state.initial + ((e.clientX - state.x) * 100) / state.available);
+      }}
+      onDoubleClick={() => onChange(initialSplit)}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+          e.preventDefault();
+          update(ratio + (e.key === "ArrowRight" ? 2 : -2));
+        }
+        if (e.key === "Home") update(15);
+        if (e.key === "End") update(85);
+        if (e.key === "Enter") onChange(initialSplit);
+      }}
+    />
+  );
+}
+
 export function ContractTemplateCatalog({ data, types, query, initialId, initialTarget, contracts }: Props) {
   const router = useRouter();
   const [target, filter] = useState<Target | "">(
@@ -662,12 +708,27 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
     [q, search] = useState(query),
     [page, jump] = useState(0);
   const [viewMode, modeChoice] = useState(0);
+  const [ratio, splitAt] = useState(initialSplit);
   const [panelId, panel] = useState("");
   const pane = data.items.find((t) => t.id === panelId);
   const [layout, setLayout] = useState(defaultLayout);
   const { order, hidden, sort } = layout;
   const shown = order.filter((i) => !hidden.includes(i));
+  // Snapshot the full list width on entry or tab switch. On subsequent
+  // resizes CSS distributes spare space, retaining each column's minimum.
+  const grid = useRef<HTMLElement>(null);
+  const [baseline, measure] = useState(0);
+  useEffect(() => {
+    if (initialId) return;
+    const frame = requestAnimationFrame(() => {
+      const el = grid.current;
+      if (el) measure(el.clientWidth);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [signing, initialId]);
+  const widths = templateColumnSizes(baseline, signing);
   const standard = shown.length === 8 && shown.every((n, i) => i === n);
+
   function configure(next: Layout) {
     setLayout(next);
     try {
@@ -767,7 +828,7 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
   useEffect(() => {
     if (!menu) return;
     const dismiss = (e: Event) => {
-      if (!menuRef.current?.contains(e.target as Node)) pop(null);
+      if (!(e.target instanceof Node) || !menuRef.current?.contains(e.target)) pop(null);
     };
     const esc = (e: KeyboardEvent) => {
       if (e.key === "Escape") pop(null);
@@ -872,6 +933,14 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
       className={css.root}
       data-signing={signing}
       data-split={!initialId && viewMode === 2}
+      style={
+        viewMode === 2 && !initialId
+          ? {
+              gridTemplateColumns:
+                "round(nearest, calc((100% - 8px) * " + ratio / 100 + "), 0.015625px) 8px minmax(0, 1fr)",
+            }
+          : undefined
+      }
       aria-label="Danh sách biểu mẫu"
     >
       <Slot name="title">{current?.name ?? "Danh sách biểu mẫu" + (target ? "  /  " + objects[target] : "")}</Slot>
@@ -1033,25 +1102,8 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
               Export
             </button>
           </div>
-          <section className={css.grid}>
+          <section ref={grid} className={css.grid} aria-label="Bảng biểu mẫu" tabIndex={0}>
             <table>
-              <colgroup>
-                <col style={{ width: 50 }} />
-                {shown.map((i) => (
-                  <col
-                    key={i}
-                    style={{
-                      width: !standard
-                        ? undefined
-                        : viewMode === 2
-                          ? compact[i]
-                          : i === 7
-                            ? undefined
-                            : (signing ? signedSizes : sizes)[i] + "%",
-                    }}
-                  />
-                ))}
-              </colgroup>
               <thead>
                 <tr>
                   <th>
@@ -1070,6 +1122,7 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
                   {shown.map((i) => (
                     <th
                       key={i}
+                      style={standard ? widths[i] : { minWidth: widths[i]?.minWidth ?? 220 }}
                       className={i >= 3 && i < 8 ? css.center : undefined}
                       aria-sort={sort?.column === i ? (sort.descending ? "descending" : "ascending") : undefined}
                     >
@@ -1191,6 +1244,7 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
               </tbody>
             </table>
           </section>
+          {viewMode === 2 && <ListDivider ratio={ratio} onChange={splitAt} />}
           {viewMode !== 0 && pane && (
             <aside
               className={css.side}
@@ -1202,11 +1256,13 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
               <div className={css.tools}>
                 <strong>{pane.name}</strong>
                 <span />
-                <button onClick={() => modify(pane)}>
+                <button title="Sửa biểu mẫu" aria-label="Sửa biểu mẫu" onClick={() => modify(pane)}>
                   <PencilSimple size={16} />
                   Sửa biểu mẫu
                 </button>
                 <button
+                  aria-label="Lịch sử"
+                  title="Lịch sử"
                   onClick={() => {
                     select(pane.id);
                     show("history");

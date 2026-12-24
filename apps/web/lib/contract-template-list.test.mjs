@@ -7,6 +7,7 @@ import {
   moveField,
   sortable,
   sortTemplates,
+  templateColumnSizes,
 } from "./contract-template-list.ts";
 
 test("CT-10 restores prior hidden fields, validates local options and rejects invalid orders", () => {
@@ -43,4 +44,24 @@ test("CT-10 sorts the whole result before pagination and export, preserves ties 
   assert.equal(sortTemplates(rows, { column: 4, descending: true })[0], rows[1]);
   assert.deepEqual(sortTemplates(rows, { column: 6, descending: false }), rows);
   assert.equal(sortTemplates(rows, null)[0].name, "Mẫu 55");
+});
+
+test("CT-10 starts from each tab’s own intrinsic widths and caps the title minimum", () => {
+  for (const [available, signed, expected, expectedMin] of [
+    [298, false, [5, 35, 13, 9, 9, 9, 8], 1127.3125],
+    [676, true, [5, 34, 13, 9, 10, 10, 8], 1099.03125],
+    [1274, false, [5, 33, 14, 9, 10, 10, 8], 1219.546875],
+    [1828, false, [6, 26, 15, 10, 11, 11, 9], 1567.84375],
+    [1828, true, [6, 25, 16, 11, 11, 11, 9], 1596.390625],
+  ]) {
+    const cells = templateColumnSizes(available, signed);
+    assert.deepEqual(
+      cells.map((c) => c.width),
+      [...expected.map((n) => n + "%"), undefined],
+    );
+    assert.equal(
+      cells.reduce((sum, c) => sum + c.minWidth, 50),
+      expectedMin,
+    );
+  }
 });

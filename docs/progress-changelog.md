@@ -1,3 +1,13 @@
+## 24/12/2026 · CT-10 · Bố cục danh sách biểu mẫu theo kích thước
+
+Chrome HELIOSOFFICIAL, vào 1Office Trial và Helios production 3540704. Xác nhận lần phát hành trước lưu mô tả đậm sau một lần bấm Cập nhật, tải lại không mất, mở chi tiết không còn menu che PDF. Đã dọn riêng mẫu QA sau sao lưu và còn 5 sự kiện kiểm toán.
+
+Đợt kiểm tra kích thước dùng 1920×1080, 1800×900, 1728×972, 1680×900, 1660×860, 1600×900, 1536×864, 1440×900, 1366×768, 1280×720, 1024×768, 820×720, 768×1024, 390×844. Tại mỗi cỡ, đo sau tải lại và phân biệt với kéo liên tục từ cửa sổ rộng. Trên Trial có 31 mẫu thường và 21 mẫu ký số. Đã mở form sửa và hủy, không tải thêm mẫu. Trên production danh sách trống, kiểm tra tiêu đề và độ rộng các cột. Ở 1366 px trước sửa, Helios rộng 1567,84375 px thay vì 1274 px khi mở trực tiếp. Ở 768 px mất tìm kiếm, thanh bên chuyển xuống chân trang và dư 72 px chiều cao.
+
+Bản thử cục bộ dùng cùng thành phần và 75 mẫu giả. Đo đủ 28 lượt mở hai thẻ, khớp chiều rộng cả chín ô tiêu đề với Trial tại các kích thước trên. Khi thu hẹp cửa sổ, giữ mức tối thiểu đã tính lúc mở. Vách chia 8 px kéo được bằng chuột, phím mũi tên, Enter đặt lại. Đã đo vị trí vách ở 1920, 1366, 1024, 768, 390 px. Thử chế độ xem, sắp xếp, cuộn ngang, tìm kiếm rỗng, menu, từ khóa, nút lưu và hủy trên khung thấp 640×360. Đóng menu khi resize không còn gọi Node.contains với Window. CSS chỉ áp dụng cho kho mẫu. Khi ngăn chi tiết hẹp, rút gọn nút thành biểu tượng có nhãn và giữ nút đóng.
+
+Giới hạn đo là Chrome với phông và bộ mẫu tại thời điểm kiểm tra. Kích thước tối thiểu dựa trên nội dung hai thẻ của Trial. Tên dài tùy chỉnh có thể bị rút gọn. Số lượng và dữ liệu hai môi trường khác nhau. Không thay đổi phạm vi phân quyền, mẫu nội bộ, dịch vụ tạo PDF hoặc ký số.
+
 ## 24/12/2026 · CT-10 · Đối chiếu trực tiếp sau đăng nhập
 
 Chrome HELIOSOFFICIAL trên production 10f6f06 và 1Office Trial. Kiểm tra hai thẻ, lọc, menu dấu cộng, menu dòng, các chế độ xem, sửa, thay tệp, lịch sử, xem PDF, từ khóa, thư viện, hủy xóa. Tạo QA-CT10-2412 ở trạng thái Ngừng dùng. Word tải về sau thay khớp từng byte với B. Excel có 8 cột và một dòng đúng tên, đối tượng. Audit có tạo, sửa và thay tệp. Đã đối chiếu từng byte và dọn 1055, 1056 trên Trial với xác nhận của người dùng.

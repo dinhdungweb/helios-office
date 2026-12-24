@@ -17,7 +17,7 @@
   min-width: 0;
   height: calc(100dvh - 60px);
   position: relative;
-  overflow: hidden;
+  overflow: clip;
 }
 .root button,
 .dialog :is(section, footer, div) button:where(:not(:global(.mantine-RichTextEditor-control))),
@@ -58,7 +58,7 @@
   vertical-align: middle;
 }
 .root:has(.grid) {
-  min-height: 240px;
+  min-height: 0;
 }
 :global(.user-topbar):has(+ .root) {
   min-height: 60px;
@@ -120,7 +120,7 @@
 }
 .grid {
   margin: 16px 0 0 16px;
-  padding-right: 6px;
+  padding-right: 0;
   flex: 1;
   overflow: auto;
   min-height: 0;
@@ -134,8 +134,7 @@
   font-size: 14px;
 }
 .grid table {
-  min-width: 1140px;
-  table-layout: fixed;
+  table-layout: auto;
 }
 .grid th,
 .grid td,
@@ -159,8 +158,10 @@
   font-size: 12px;
   font-weight: 500;
 }
-.grid :is(td, th):first-child {
+.grid :is(td, th):first-child:not([colspan]) {
   width: 50px;
+  min-width: 50px;
+  max-width: 50px;
 }
 .grid tbody tr:is(:hover, [aria-selected="true"]),
 .dialog tbody tr:hover {
@@ -282,8 +283,9 @@
   max-height: 160px;
 }
 .dialog.dialog {
-  width: min(500px, calc(100vw - 24px));
-  max-height: calc(100dvh - 40px);
+  width: min(500px, 98vw);
+  max-width: 98vw;
+  max-height: 90dvh;
   border: 0;
   border-radius: 8px;
   background: white;
@@ -450,8 +452,8 @@
   border-color: var(--accent);
 }
 .dialog.keys {
-  width: min(800px, calc(100vw - 24px));
-  max-height: calc(100dvh - 80px);
+  width: min(800px, 98vw);
+  max-height: 90dvh;
 }
 .keys .tabs {
   height: 64px;
@@ -614,18 +616,6 @@
     position: static;
     width: 100%;
   }
-  .grid {
-    margin: 8px;
-  }
-  .tabs,
-  .tools {
-    padding: 0 10px;
-    gap: 14px;
-  }
-  .dialog.keys,
-  .dialog.large {
-    max-height: calc(100dvh - 24px);
-  }
 }
 
 .grid .center {
@@ -669,7 +659,7 @@
 }
 .viewModes > .menu {
   top: 155px;
-  left: 130px;
+  left: clamp(4px, 100vw - 246px, 130px);
 }
 .viewModes > .menu > span {
   display: block;
@@ -680,27 +670,55 @@
 .viewModes > .menu > button {
   font-size: 14px;
 }
-.root[data-split="true"] > :is(.tools, .grid) {
-  max-width: min(800px, 49%);
-  border-right: 1px solid var(--line);
+
+.root[data-split="true"] {
+  display: grid;
+  grid-template-rows: 50px 47px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 43.4547fr) 8px minmax(0, 56.5453fr);
+}
+.root[data-split="true"] > :is(.tabs, .tools, .grid) {
+  grid-column: 1;
+  min-width: 0;
+}
+.root[data-split="true"] > .tabs {
+  grid-row: 1;
+}
+.root[data-split="true"] > .tools {
+  grid-row: 2;
 }
 .root[data-split="true"] > .grid {
-  max-width: calc(min(800px, 49%) - 16px);
+  grid-row: 3;
+}
+.divider {
+  grid-area: 1 / 2 / -1 / 3;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  border-inline: 1px solid #d5d9df;
+}
+.divider:is(:hover, :focus-visible, :active) {
+  background: #dce3ed;
+  outline: none;
+  border-color: var(--accent);
+}
+.root[data-split="true"] .side {
+  position: relative;
+  grid-area: 1 / 3 / -1 / 4;
+  min-width: 0;
+  min-height: 0;
 }
 .side {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  top: 50px;
-  left: min(800px, 49%);
+
   z-index: 4;
   background: white;
   box-shadow: -3px 0 18px #1d232e15;
 }
 .root[data-split="false"] .side {
-  left: 20%;
+  position: absolute;
+  inset: 50px 0 0 20%;
   box-shadow: -6px 0 25px #1d232e2b;
 }
 .side strong {
@@ -772,13 +790,15 @@
   gap: 12px;
 }
 @media (max-width: 840px) {
-  .side,
   .root[data-split="false"] .side {
     left: 0;
   }
-  .root[data-split="true"] > :is(.tools, .grid) {
-    max-width: none;
-  }
+}
+.side .tools button:last-child {
+  position: sticky;
+  right: 0;
+  background: white;
+  flex-shrink: 0;
 }
 .dialog footer button:first-child {
   min-width: 74px;
@@ -795,6 +815,8 @@
 .grid {
   padding-right: 0;
   scrollbar-gutter: stable;
+  scrollbar-width: auto;
+  scrollbar-color: auto;
 }
 .grid::-webkit-scrollbar {
   width: 6px;
@@ -803,18 +825,6 @@
 .grid::-webkit-scrollbar-thumb {
   background: #c2c9d2;
   border-radius: 4px;
-}
-.grid table {
-  width: calc(100vw - 92px);
-  min-width: 1567.84375px;
-}
-.root[data-split="true"] .grid table {
-  width: 1567.84375px;
-}
-@media (max-width: 840px) {
-  .grid table {
-    min-width: 1140px;
-  }
 }
 :global(.user-title-cluster):has(.plus) h1 {
   font-size: 16.8px;
@@ -863,9 +873,7 @@
     linear-gradient(currentColor, currentColor) center 5px/9px 1px no-repeat,
     linear-gradient(currentColor, currentColor) center 9px/4px 1px no-repeat;
 }
-.root[data-signing="true"] .grid table {
-  width: 100%;
-}
+
 .grid th button {
   font: inherit;
   max-width: 100%;
@@ -1149,14 +1157,9 @@
   color: #626262;
 }
 @media (max-width: 840px) {
-  .root > .tabs:after {
-    display: none;
-  }
-  .dialog.keyList .tabs {
-    padding: 0 4px;
-  }
   .menu .sortMenu {
     width: 100%;
+    position: static;
   }
 }
 
@@ -1168,4 +1171,168 @@
 }
 .dialog.keyList .tabs button {
   font-weight: 500;
+}
+
+/* Keep horizontal overflow on the table even for a very long filename or note. */
+.grid :is(th, td):not(:first-child) {
+  max-width: 0;
+}
+.grid:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+.grid td.empty {
+  max-width: none;
+}
+.grid th button {
+  overflow: hidden;
+}
+.grid button.name {
+  text-align: left;
+}
+.tabs,
+.tools {
+  min-width: 0;
+}
+.tools > button,
+.tools > a,
+.tabs > button {
+  flex: none;
+}
+.tools > span {
+  min-width: 0;
+}
+.dialog > header {
+  min-height: 49px;
+}
+.dialog.confirm > header {
+  min-height: 46px;
+}
+.dialog form > section {
+  overscroll-behavior: contain;
+}
+.dialog.fields[open] {
+  max-width: 100vw;
+}
+.dialog.keyList .tabs {
+  flex: none;
+}
+.dialog.keyList tr.related td button {
+  align-items: flex-start;
+}
+.dialog.keyList table td {
+  word-break: break-word;
+}
+.dialog.keyList section {
+  overscroll-behavior: contain;
+}
+:global(.user-shell):has(.root) {
+  grid-template-columns: 70px minmax(0, 1fr);
+  height: 100dvh;
+  min-height: 0;
+  padding-bottom: 0;
+}
+:global(.user-workspace):has(> .root) {
+  grid-column: 2;
+  min-width: 0;
+  min-height: 0;
+}
+:global(.user-shell):has(.root) > :global(.user-rail) {
+  display: grid;
+}
+:global(.user-shell):has(.root) > :global(.user-mobile-nav),
+:global(.user-topbar):has(+ .root) :global(.user-mobile-launcher) {
+  display: none;
+}
+:global(.user-topbar):has(+ .root) {
+  gap: 16px;
+  padding: 0 16px;
+  height: 60px;
+  min-width: 0;
+}
+:global(.user-topbar):has(+ .root) :global(.user-title-cluster) {
+  flex: 1 1 0;
+  min-width: 22px;
+}
+:global(.user-topbar):has(+ .root) :global(.user-top-actions) {
+  gap: 9.6px;
+  flex: none;
+}
+:global(.user-topbar):has(+ .root) :global(.desktop-only-action) {
+  display: inline-flex;
+}
+.searchSlot {
+  min-width: 0;
+  flex: 0 1 260px;
+}
+.searchSlot :global(.user-top-search) {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+}
+.searchSlot :global(.user-top-search) input {
+  min-width: 0;
+}
+@media (max-width: 700px) {
+  :global(.user-topbar):has(+ .root) :global(.user-top-actions) > :not(:last-child) {
+    display: none;
+  }
+}
+@media (max-width: 520px) {
+  :global(.user-topbar):has(+ .root) :global(.user-title-cluster) h1 {
+    display: none;
+  }
+  :global(.user-topbar):has(+ .root) :global(.user-title-cluster) {
+    flex: none;
+  }
+  :global(.user-topbar):has(+ .root) {
+    gap: 10px;
+    padding-right: 8px;
+  }
+  .searchSlot {
+    flex: 1;
+  }
+  .root > .tabs {
+    padding-right: 16px;
+  }
+  .dialog.keyList .tabs {
+    overflow-x: auto;
+  }
+  .dialog.keyList td,
+  .dialog.keyList th {
+    padding-inline: 8px;
+  }
+  .dialog.keyList td button {
+    font-size: 13px;
+  }
+  .dialog .editor {
+    padding-inline: 16px;
+  }
+  .side .tools {
+    padding-inline: 12px;
+    gap: 12px;
+  }
+}
+
+@container (max-width: 360px) {
+  .side .tools {
+    padding-inline: 8px;
+    gap: 4px;
+  }
+  .side .tools button:not(:last-child) {
+    font-size: 0;
+    gap: 0;
+  }
+  .side .tools button {
+    width: 30px;
+    height: 32px;
+    justify-content: center;
+  }
+  .side .tools button svg {
+    flex: none;
+  }
+  .side .tools strong {
+    min-width: 0;
+  }
 }
