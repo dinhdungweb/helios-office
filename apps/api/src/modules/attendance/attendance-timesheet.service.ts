@@ -1,3 +1,4 @@
+import { boardProgress } from "./attendance-coverage";
 import { calendarRows, dayMap } from "../shifts/holiday-calendar";
 import { contractPayPeriods } from "../contracts/contract-salary-periods";
 import { mealOrderBy, mealOrganizationScope, matchesMealFilter } from "./meal-sort";
@@ -94,19 +95,7 @@ export class AttendanceTimesheetService {
   }
 
   private async calculationProgress(where: Prisma.EmployeeWhereInput, from: string, to: string, today: string, timeZone: string) {
-    const last = to < today ? to : today;
-    if (last < from) return 100;
-    const [people, computed, pending] = await Promise.all([
-      this.prisma.employee.findMany({ where, select: { startDate: true, endDate: true } }),
-      this.prisma.attendanceDay.count({ where: { employee: where, workDate: { gte: dbDate(from), lte: dbDate(last) } } }),
-      this.prisma.attendanceRecalcJob.count({ where: { status: { in: ["queued", "running"] }, from: { lte: dbDate(to) }, to: { gte: dbDate(from) } } })
-    ]);
-    const expected = people.reduce((sum, person) => {
-      const start = [from, localDate(person.startDate.getTime(), timeZone)].sort()[1];
-      const end = person.endDate ? [last, localDate(person.endDate.getTime(), timeZone)].sort()[0] : last;
-      return sum + (end >= start ? datesBetween(start, end).length : 0);
-    }, 0);
-    return calculationProgress(expected, computed, pending > 0);
+    return boardProgress(this.prisma, where, from, to, today, timeZone);
   }
 
   private async build(scope: ResolvedScope, query: TimesheetQueryDto, paged: boolean) {
@@ -416,12 +405,7 @@ export class AttendanceTimesheetService {
   }
 }
 
-// AT-57: share of the days that should already have a result (each person's employed days up to
-// today) that do; while a recalculation covering the month is queued or running it stays below 100.
-export function calculationProgress(expected: number, computed: number, pending: boolean) {
-  const percent = expected ? Math.min(100, Math.floor((computed * 100) / expected)) : 100;
-  return pending ? Math.min(percent, 99) : percent;
-}
+export { calculationProgress } from "./attendance-coverage";
 
 // AT-41: a day's overtime in units, at that day's shift ratio (units per minute); a day without a
 // shift uses the company default shift, else 1 công = 8 giờ.

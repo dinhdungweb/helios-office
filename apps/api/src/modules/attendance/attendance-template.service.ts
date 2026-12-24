@@ -48,7 +48,8 @@ import type { AuthenticatedUser } from "../auth/auth.types";
 import { ATTENDANCE_READ_PERMISSIONS, ATTENDANCE_SETUP_PERMISSION } from "./automatic-attendance.permissions";
 import { parseAutomaticDate } from "./automatic-attendance.service";
 import { compileMealFormula,mealAttendanceCount,mealForAttendanceDay } from "./attendance-meal-formula";
-import { calculationProgress,type SplitChange } from "./attendance-timesheet.service";
+import { boardProgress, coverage } from "./attendance-coverage";
+import type { SplitChange } from "./attendance-timesheet.service";
 import {locationKey} from "./attendance-location-code";
 import {templateContractValues} from "./attendance-template-contract-values";
 import {assignmentFacts,shiftTypeTimeline,templateSplitModes,templateEmploymentDays,templateSegments,templateSalaryFacts,templateContractFacts} from "./attendance-template-segments";
@@ -369,11 +370,25 @@ export class AttendanceTemplateService {
     ]);
     if(locked.length)throw new ConflictException(`Kỳ có tháng đã chốt: ${locked.map(row=>row.month).join(", ")}. Mở chốt trước khi tính lại.`);
     const viewerWhere=await attendanceTemplateViewerWhere(this.prisma,user,template,departments);
-    const people=await this.prisma.employee.findMany({where:{AND:[this.scopes.employeeWhere(scope),this.scopes.employeeWhere(readScope),viewerWhere,await loadTemplateSubjects(this.prisma,template,from,to,undefined,this.customFields),{startDate:{lte:new Date(to)}},{OR:[{endDate:null},{endDate:{gte:new Date(from)}}]}]},select:{id:true}});
-    let ids=people.map(person=>person.id);
-    if(mode==="missing"&&ids.length){
-      const present=await this.prisma.attendanceDay.findMany({where:{employeeId:{in:ids},workDate:{gte:new Date(from),lte:new Date(to)}},select:{employeeId:true},distinct:["employeeId"]});
-      const existing=new Set(present.map(day=>day.employeeId));ids=ids.filter(id=>!existing.has(id));
+    const zone = await this.calculation.timezone();
+    const today = localDate(Date.now(), zone);
+    const last = to < today ? to : today;
+    const people = last < from ? [] : await this.prisma.employee.findMany({
+      where: { AND: [this.scopes.employeeWhere(scope), this.scopes.employeeWhere(readScope), viewerWhere,
+        await loadTemplateSubjects(this.prisma,template,from,to,undefined,this.customFields),
+        { startDate: { lt: new Date(zonedInstant(addDays(last, 1), 0, zone)) } },
+        { OR: [{ endDate: null }, { endDate: { gte: new Date(zonedInstant(from, 0, zone)) } }] }
+      ] },
+      select: { id: true, startDate: true, endDate: true }
+    });
+    let ids = people.map(person => person.id);
+    if (mode === "missing" && ids.length) {
+      const present = await this.prisma.attendanceDay.findMany({
+        where: { employeeId: { in: ids }, workDate: { gte: new Date(from), lte: new Date(last) } },
+        select: { employeeId: true, workDate: true }
+      });
+      ids = [...coverage(people, present, from, last, zone)]
+        .filter(([, window]) => window.computed < window.expected).map(([id]) => id);
     }
     const job=ids.length?await this.recalc.request({from,to,employeeIds:ids,reason:"manual",overtimeReportFormula:reportOvertimeFormula(template.formulaRows),requestedById:user.account?.id}):null;
     await this.prisma.auditLog.create({data:this.auditData(user,mode==="missing"?"attendance_template.add_people":"attendance_template.recalculate",id,null,{month,from,to,employeeIds:ids,jobId:job?.id??null})});
@@ -833,11 +848,8 @@ export class AttendanceTemplateService {
       }
       return prepared.map(part=>part.finish(cycle));
     });
-    // AT-57: "Tiến trình tính công" for the people on this page, as on the company board.
-    const last=to<today?to:today;
-    const expected=last<from?0:people.reduce((sum,employee)=>{const start=[from,localDate(employee.startDate.getTime(),timezone)].sort()[1],end=employee.endDate?[last,localDate(employee.endDate.getTime(),timezone)].sort()[0]:last;return sum+(end>=start?datesBetween(start,end).length:0);},0);
-    const pending=await this.prisma.attendanceRecalcJob.count({where:{status:{in:["queued","running"]},from:{lte:new Date(to)},to:{gte:new Date(from)}}});
-    const progress=calculationProgress(expected,results.filter(row=>row.workDate.toISOString().slice(0,10)<=last).length,pending>0);
+    const progress = await boardProgress(this.prisma, where, from, to, today, timezone,
+      people.length === total ? { people, days: results } : undefined);
     return {...paginated(rows.filter(row=>matchesMealFilter(row.employee,query)),total,query),template:{...template,criteriaGroups:[]},display,personalDisplay,formulaColumns,from,to,today,dates,progress};
   }
 }

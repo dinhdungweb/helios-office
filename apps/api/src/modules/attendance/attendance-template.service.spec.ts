@@ -6,7 +6,7 @@ jest.mock("./attendance-template-catalogs",()=>({loadTemplateCatalogs:jest.fn().
 const user={account:{id:"u",employeeId:"e",adminRole:"admin"}} as unknown as AuthenticatedUser;
 const fixture={id:"t",name:"QA",active:true,fromDay:1,toDay:31,endNextMonth:false,effectiveFrom:new Date("2026-12-01"),effectiveTo:null,subjectMode:"list",matchMode:"and",employeeIds:["e","outside"],departmentIds:[],positionIds:[],jobTitleIds:[],viewerIds:["e"],createdById:"other",mealShiftFormula:"IF(WORKED_MINUTES >= 360,1,0)",mealOvertimeFormula:"0",description:""};
 function setup(){
- const prisma={request:{findMany:jest.fn().mockResolvedValue([])},department:{findMany:jest.fn().mockResolvedValue([])},attendanceTemplate:{findFirst:jest.fn().mockResolvedValue(fixture),findMany:jest.fn().mockResolvedValue([fixture]),count:jest.fn().mockResolvedValue(1)},employee:{findMany:jest.fn().mockResolvedValue([{id:"e",code:"E",fullName:"QA",department:{id:"d",name:"QA"},position:null,jobTitle:null,departmentId:"d",positionId:null,startDate:new Date("2026-01-01"),endDate:null}]),count:jest.fn().mockResolvedValue(1)},attendanceDay:{findMany:jest.fn().mockResolvedValue([{employeeId:"e",workDate:new Date("2026-12-01"),shiftId:"s",workedMinutes:480,workUnits:1,paidLeaveUnits:0,overtimeMinutes:0,lateMinutes:0,earlyMinutes:0,status:"on_time",flags:[],policySnapshot:null}])},attendanceRecalcJob:{count:jest.fn().mockResolvedValue(0)},userAccount:{findMany:jest.fn().mockResolvedValue([])},$transaction:jest.fn()};
+ const prisma={request:{findMany:jest.fn().mockResolvedValue([])},department:{findMany:jest.fn().mockResolvedValue([])},attendanceTemplate:{findFirst:jest.fn().mockResolvedValue(fixture),findMany:jest.fn().mockResolvedValue([fixture]),count:jest.fn().mockResolvedValue(1)},employee:{findMany:jest.fn().mockResolvedValue([{id:"e",code:"E",fullName:"QA",department:{id:"d",name:"QA"},position:null,jobTitle:null,departmentId:"d",positionId:null,startDate:new Date("2026-01-01"),endDate:null}]),count:jest.fn().mockResolvedValue(1)},attendanceDay:{findMany:jest.fn().mockResolvedValue([{employeeId:"e",workDate:new Date("2026-12-01"),shiftId:"s",workedMinutes:480,workUnits:1,paidLeaveUnits:0,overtimeMinutes:0,lateMinutes:0,earlyMinutes:0,status:"on_time",flags:[],policySnapshot:null}])},attendanceRecalcJob:{findMany:jest.fn().mockResolvedValue([])},userAccount:{findMany:jest.fn().mockResolvedValue([])},$transaction:jest.fn()};
  const scopes={grantsFor:jest.fn().mockResolvedValue([]),resolve:jest.fn().mockResolvedValue({level:"self"}),employeeWhere:jest.fn().mockReturnValue({id:{in:["e"]}})},audit={contextFields:jest.fn()},calculation={getPolicy:jest.fn().mockResolvedValue({timesheetDisplay:"shift_units",workWeekdays:[1,2,3,4,5]}),timezone:jest.fn().mockResolvedValue("Asia/Ho_Chi_Minh")};
  Object.assign(prisma,{salaryComponent:{findMany:jest.fn().mockResolvedValue([])},attendanceTemplatePeriod:{findUnique:jest.fn().mockResolvedValue(null),findFirst:jest.fn().mockResolvedValue(null)},attendancePeriod:{findMany:jest.fn().mockResolvedValue([])},auditLog:{create:jest.fn().mockResolvedValue({id:"audit"}),findMany:jest.fn().mockResolvedValue([])},jobTitle:{findMany:jest.fn().mockResolvedValue([])},contract:{findMany:jest.fn().mockResolvedValue([])},shift:{findMany:jest.fn().mockResolvedValue([])},shiftAssignment:{findMany:jest.fn().mockResolvedValue([])},holiday:{findMany:jest.fn().mockResolvedValue([])},leaveType:{findMany:jest.fn().mockResolvedValue([])},attendanceAdjustment:{findMany:jest.fn().mockResolvedValue([])},leaveBalance:{findMany:jest.fn().mockResolvedValue([])}});
  const recalc={request:jest.fn()};
@@ -83,6 +83,8 @@ describe("attendance template scope and report",()=>{
 });
 
 describe("AT-26 template report operations",()=>{
+ beforeEach(()=>jest.useFakeTimers().setSystemTime(new Date("2026-12-09T10:00:00+07:00")));
+ afterEach(()=>jest.useRealTimers());
  it("never starts a job for a template the caller may only view",async()=>{
   const {service,recalc}=setup();
   await expect(service.recalculate(user,"t","2026-12","all")).rejects.toThrow("Chỉ người tạo");
@@ -98,12 +100,14 @@ describe("AT-26 template report operations",()=>{
   expect((prisma as unknown as {auditLog:{create:jest.Mock}}).auditLog.create).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({action:"attendance_template.recalculate",entityId:"t",afterValue:{month:"2026-12",from:"2026-12-01",to:"2026-12-31",employeeIds:["e"],jobId:"j"}})}));
   expect(result.count).toBe(1);
  });
- it("updates only people missing from the period and does not queue an empty population",async()=>{
+ it("adds partially computed people, ignoring future dates and skipping complete people",async()=>{
   const {service,prisma,recalc}=setup();
-  prisma.attendanceTemplate.findFirst.mockResolvedValueOnce({...fixture,createdById:"u"});
-  const result=await service.recalculate(user,"t","2026-12","missing");
-  expect(result).toEqual({count:0,job:null});expect(recalc.request).not.toHaveBeenCalled();
-  expect(prisma.attendanceDay.findMany).toHaveBeenCalledWith(expect.objectContaining({where:{employeeId:{in:["e"]},workDate:{gte:new Date("2026-12-01"),lte:new Date("2026-12-31")}},distinct:["employeeId"]}));
+  prisma.attendanceTemplate.findFirst.mockResolvedValue({...fixture,createdById:"u"});
+  expect((await service.recalculate(user,"t","2026-12","missing")).count).toBe(1);
+  expect(recalc.request).toHaveBeenCalledWith(expect.objectContaining({employeeIds:["e"]}));
+  prisma.attendanceDay.findMany.mockResolvedValueOnce(Array.from({length:9},(_,i)=>({employeeId:"e",workDate:new Date(Date.UTC(2026,11,i+1))})));
+  expect(await service.recalculate(user,"t","2026-12","missing")).toEqual({count:0,job:null});
+  expect(recalc.request).toHaveBeenCalledTimes(1);
  });
  it("refuses a cycle overlapping any locked calendar month",async()=>{
   const {service,prisma,recalc}=setup();

@@ -110,7 +110,7 @@ const STATUS_LABELS: Record<AttendanceDayStatus, string> = {
 
 const CHANGE_SOURCE_LABELS: Record<string, string> = {
   punch_sync: "có lượt chấm công mới",
-  recalculation: "tính lại",
+  recalculation: "tính lại", daily: "tính toán lại hằng ngày", backfill: "tính bổ sung ngày còn thiếu",
   manual: "HR sửa tay"
 };
 

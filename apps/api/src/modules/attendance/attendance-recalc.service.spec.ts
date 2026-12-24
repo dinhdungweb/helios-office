@@ -62,6 +62,16 @@ describe("AttendanceRecalcService (AT-12)", () => {
     expect(job).toMatchObject({ status: "done", employees: 2, reason: "schedule", result: { days: 20, changed: 4, removed: 0 } });
   });
 
+  it.each(["daily", "backfill", "manual", "request"])("preserves the source of %s jobs", async reason => {
+    const { service, calculation, rows } = setup();
+    rows.set("auto", { id: "auto", from: day("2026-10-21"), to: day("2026-10-22"), reason, employeeIds: ["e1"] });
+    await service.run("auto");
+    expect(calculation.recalculate).toHaveBeenCalledWith({
+      from: "2026-10-21", to: "2026-10-22", employeeIds: ["e1"],
+      source: reason === "daily" || reason === "backfill" ? reason : "recalculation"
+    });
+  });
+
   it("queues a large request and stops at today", async () => {
     const { service, queue, prisma } = setup();
 

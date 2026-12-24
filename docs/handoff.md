@@ -1,3 +1,7 @@
+## 24/12/2026 · AT-12 và AT-57 · Lịch tính công
+
+Không cần migration. Cần triển khai đồng bộ API, worker và web. Sau 01:15 giờ công ty, worker sẽ tự tính hôm qua, hôm nay và bù ngày thiếu trong kỳ hiện tại kể cả khi khởi động muộn. Kiểm tra Lịch sử tính lại công sau triển khai. Chưa chạy trên production. Mốc giờ dựa vào một lần cập nhật quan sát được trên Trial. Chu kỳ rà 5 phút là lựa chọn của HOFF. Phạm vi thử nghiệm ghi trong docs/progress-changelog.md.
+
 ## 24/12/2026 · CT-07 · Mẫu PDF phụ lục
 
 Đã lấy bản PDF Trial cho quản trị và chỉ xem qua Word Online. Lệnh Xuất file pdf trên Trial vẫn báo chờ. Helios không cần migration. Xem chi tiết và khác biệt mẫu trong progress-changelog. Đã khóa lại QA 13155, nhóm 1117. Chỉ dọn bộ thử Trial mới 7335, 7334 và kỳ lương liên quan khi có xác nhận riêng.

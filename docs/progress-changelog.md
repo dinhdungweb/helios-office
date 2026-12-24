@@ -1,3 +1,11 @@
+## 24/12/2026 · AT-12 và AT-57 · Tính công hằng ngày và tiến trình
+
+Trên Chrome, bảng 1Office Trial 1, 551, 552 và 558 hiển thị 100% khi các ngày sau 24/12 còn trống. Bảng 558 ghi lần tính lại hằng ngày lúc 01:15:06 ngày 24/12. Nút Thêm người ghi cập nhật người tiếp nhận trong tháng. Không tạo hồ sơ trên Trial. Chưa xác minh được công thức nội bộ, lịch cố định hay độ trễ khi nhập Excel.
+
+HOFF chọn mốc 01:15 theo múi giờ công ty. Worker tính hôm nay và hôm qua, rà các ngày thiếu mỗi 5 phút từ mốc đó trong tháng và phần tháng trước của chu kỳ đang áp dụng cho từng người. Dùng dữ liệu nhân sự đã lưu, kể cả nhập Excel, không đổi thành viên danh sách cố định. Tôn trọng tháng chốt và các ngày chốt theo mẫu của từng nhân sự. Tiến trình dùng số ngày đã có kết quả trong thời gian làm việc đến hôm nay, tính trên toàn phạm vi lọc. Chỉ tác vụ đang chờ hoặc đang chạy trùng người và ngày mới giữ tiến trình dưới 100%. Thêm người nhận cả hồ sơ đã có một phần kết quả.
+
+Thử với PostgreSQL 18 riêng, ngày 24/12, 19 người. Loại 5 ô sau ngày kết thúc, từ 162/373 ô hợp lệ lên 373/373 sau khi bổ sung 211 ô. Hai worker cùng chạy, khởi động lại, thêm hồ sơ giữa ngày, ca có ngày liền kề, người chưa vào làm, kỳ qua tháng, khóa tháng và khóa từng người theo mẫu đều đã kiểm tra. Cùng Chrome, web HOFF cục bộ dùng phiên giả lập và dữ liệu từ các service thật trên DB thử. Bảng theo mẫu và tháng hiện 100%. Đã mở Lịch sử tính lại công và tab Tiến trình tính công của từng ngày để kiểm tra hai nguồn cập nhật. Không tính lại production.
+
 ## 24/12/2026 · CT-07 · PDF phụ lục theo quyền
 
 - Chrome HELIOSOFFICIAL trên Trial, hợp đồng 7334 và phụ lục QA 7335. Lệnh Xuất file pdf chỉ báo đang xử lý. Qua Xem online hoặc in → Word Online → Download as PDF, đã mở được hai bản của cùng biểu mẫu test phụ lục. Bản quản trị có lương 1,276,543. Bản chỉ xem nhóm 1431 che bằng sáu dấu sao, đính chính số dấu sao ghi trước đây. Đã trả QA 13155 về nhóm 1117 và khóa lại.

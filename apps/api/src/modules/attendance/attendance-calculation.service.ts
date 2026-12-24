@@ -18,7 +18,7 @@ import { hasRequiredOvertimePunches, syncRequestOvertimeCredits } from "../atten
 // Stores the engine's results in AttendanceDay (AT-11, design §6.5). Reads every input for a batch
 // of employees at once; the engine itself never touches the database.
 
-export type ChangeSource = "punch_sync" | "recalculation" | "manual";
+export type ChangeSource = "punch_sync" | "recalculation" | "manual" | "daily" | "backfill";
 
 export type RecalculateOptions = {
   from: string;
@@ -101,6 +101,14 @@ export class AttendanceCalculationService {
     for (let month = options.from.slice(0, 7); month <= options.to.slice(0, 7); month = addDays(`${month}-01`, 31).slice(0, 7)) months.push(month);
     const lockedRows = await this.prisma.attendancePeriod.findMany({ where: { month: { in: months }, status: "locked" }, select: { month: true } });
     const locked = new Set(lockedRows.map((row) => row.month));
+    const automatic = requested.source === "daily" || requested.source === "backfill";
+    const closed = automatic ? await this.prisma.attendanceTemplatePeriod.findMany({
+      where: { lockedAt: { not: null }, from: { lte: dbDate(requested.to) }, to: { gte: dbDate(requested.from) } },
+      select: { from: true, to: true, employeeIds: true }
+    }) : [];
+    const protectedRanges = closed.map(period => ({
+      first: isoDate(period.from), last: isoDate(period.to), ids: new Set(period.employeeIds)
+    }));
 
     // AT-30: Nghỉ bù overtime windows of shifts credit the compensatory leave type of LV-18.
     const compensation = await readOvertimePolicy(this.prisma);
@@ -218,7 +226,11 @@ export class AttendanceCalculationService {
 
         const stored = new Map(existing.filter((row) => row.employeeId === employee.id).map((row) => [isoDate(row.workDate), row]));
         for (const day of days) {
-          if (locked.has(day.workDate.slice(0, 7))) {
+          // Neighbouring days are context only for automatic jobs. A punch may have filled a gap since planning.
+          if (automatic && (day.workDate < requested.from || day.workDate > requested.to ||
+            !day.result || (requested.source === "backfill" && stored.has(day.workDate)))) continue;
+          if (locked.has(day.workDate.slice(0, 7)) || protectedRanges.some(range =>
+            range.first <= day.workDate && day.workDate <= range.last && range.ids.has(employee.id))) {
             totals.skipped += 1;
             continue;
           }
@@ -259,7 +271,12 @@ export class AttendanceCalculationService {
         await this.prisma.$transaction(writes.slice(start, start + WRITE_CHUNK));
       }
       await this.syncCompensatoryLeave(ids, compensatory, compensation);
+      // Adjustments include neighbouring shifts. Only sync requests for a day this job processed.
+      const affectedRequests = automatic ? new Set(adjustments
+        .filter(row => row.type === "overtime" && compensatory.has(row.employeeId + "|" + isoDate(row.workDate)))
+        .map(row => row.sourceRequestId)) : null;
       for (const request of overtimeRequests) {
+        if (affectedRequests && !affectedRequests.has(request.id)) continue;
         if (!(request.payload as { compensatory?: unknown } | null)?.compensatory || !hasRequiredOvertimePunches(request.payload)) continue;
         await this.prisma.$transaction(tx=>syncRequestOvertimeCredits(tx,request.id));
       }

@@ -134,8 +134,9 @@ export class AttendanceRecalcService {
     try {
       const employeeIds = Array.isArray(job.employeeIds) ? (job.employeeIds as string[]) : undefined;
       const totals = { days: 0, changed: 0, removed: 0, skipped: 0 };
+      const source = job.reason === "daily" || job.reason === "backfill" ? job.reason : "recalculation";
       for (const chunk of monthChunks(isoDate(job.from), isoDate(job.to))) {
-        const result = await this.calculation.recalculate({ ...chunk, employeeIds, source: "recalculation" });
+        const result = await this.calculation.recalculate({ ...chunk, employeeIds, source });
         totals.days += result.days;
         totals.changed += result.changed;
         totals.removed += result.removed;

@@ -32,7 +32,7 @@ export const STATUS_LABELS: Record<AttendanceDayStatus, string> = {
   leave: "Nghỉ phép"
 };
 
-const SOURCE_LABELS: Record<string, string> = { punch_sync: "có lượt chấm công mới", recalculation: "tính lại", manual: "HR sửa tay" };
+const SOURCE_LABELS: Record<string, string> = { punch_sync: "có lượt chấm công mới", recalculation: "tính lại", daily: "tính toán lại hằng ngày", backfill: "tính bổ sung ngày còn thiếu", manual: "HR sửa tay" };
 const VIOLATIONS = new Set<AttendanceDayStatus>(["late", "early_leave", "late_and_early", "missing_checkin", "missing_checkout", "absent"]);
 
 const pad = (value: number) => String(value).padStart(2, "0");

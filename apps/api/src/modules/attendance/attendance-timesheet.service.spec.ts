@@ -39,7 +39,7 @@ function setup(timesheetSplit:string[] = []) {
         { id: "e2", code: "HL-009", fullName: "Mới", startDate: new Date("2026-10-21T00:00:00+07:00"), endDate: null, department: { id: "d1", name: "Bán hàng", defaultShiftId: null } }
       ])
     },
-    attendanceRecalcJob: { count: jest.fn().mockResolvedValue(0) },
+    attendanceRecalcJob: { findMany: jest.fn().mockResolvedValue([]) },
     attendanceDay: {
       count: jest.fn().mockResolvedValue(0),
       findMany: jest.fn().mockResolvedValue([

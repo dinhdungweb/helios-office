@@ -7,6 +7,8 @@ import { recalculateAttendanceAction } from "@/lib/shift-actions";
 import type { RecalcData, RecalcJob } from "@/lib/shift-format";
 
 const REASON_LABELS: Record<RecalcJob["reason"], string> = {
+  daily: "Tính lại hằng ngày",
+  backfill: "Tính bổ sung ngày còn thiếu",
   manual: "Tính lại thủ công",
   schedule: "Đổi lịch ca",
   holiday: "Đổi ngày lễ",
