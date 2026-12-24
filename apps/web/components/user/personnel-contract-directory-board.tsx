@@ -1,4 +1,5 @@
 "use client";
+import { ContractFileMenu } from "./contract-scans";
 import { AppendixTemplates } from "./appendix-templates";
 import { applicableForms } from "@/lib/contract-template-options";
 import { ContractExportMenu, ContractExportNotice, type ExportSelection } from "./contract-export-menu";
@@ -506,7 +507,7 @@ export function PersonnelContractDirectoryBoard({
               terminate: <a href={contractDetailHref(menu.row.id) + "&action=terminate"}>Thanh lý hợp đồng</a>,
               create: <a href={"/apps/personnel-contract-contract/add?renewFrom=" + menu.row.id + "&from=list"}>Tạo mới hợp đồng</a>,
               appendix: <a href={contractDetailHref(menu.row.id) + "&action=appendix"}>Thêm phụ lục hợp đồng</a>,
-              file: <a href={contractDetailHref(menu.row.id) + "#contract-files-title"}>Thêm tài liệu</a>,
+              file: <ContractFileMenu id={menu.row.id} onDone={() => setMenu(null)} />,
               edit: <a href={"/apps/personnel-contract-contract/add?edit=" + menu.row.id + "&from=list"}>Sửa</a>,
               remove: (
                 <button

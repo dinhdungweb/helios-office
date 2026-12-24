@@ -75,7 +75,7 @@ export type ContractDetail = ContractSummary & {
   maskedSalaryPeriods?: { appendixId?: string; allowanceNames?: string[]; effectiveFrom: string; names: string[] }[];
   nextAppendixCode?: string;
   appendices: ContractAppendix[];
-  files: { id: string; fileName: string; mimeType: string; size: number; createdAt: string }[];
+  files: { id: string; purpose?: string; uploadedBy?: { displayName: string } | null; fileName: string; mimeType: string; size: number; createdAt: string }[];
   renewedFrom: { id: string; code: string | null } | null;
   renewedBy: { id: string; code: string | null } | null;
 };

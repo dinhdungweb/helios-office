@@ -829,6 +829,7 @@ export function ContractPanels({
       <div
         className={"admin-group-detail-layout personnel-contract-detail-layout " + css.board}
         style={{ "--ct-grid": grid } as React.CSSProperties}
+        data-default-columns={shape === shapes[3] && !draft}
         data-editing={!!draft}
       >
         {rows.map((row, i) => (

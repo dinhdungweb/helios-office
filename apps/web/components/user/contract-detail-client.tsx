@@ -13,6 +13,7 @@ import type { ContractFormOptions } from "@/lib/contract-form-options";
 import { TERMINATION_REASON_LABEL, type ContractDetail, type TerminationReason } from "@/lib/contracts";
 
 import { PaperPlaneTilt, ArchiveRestore, CaretDown, Certificate, LinkSimple, PencilSimple, Paperclip, Plus, Trash } from "@/lib/icons";
+import { ContractFileMenu, ContractScanPanel } from "./contract-scans";
 import { AppendixDialog } from "./appendix-editor";
 
 
@@ -124,7 +125,7 @@ export function ContractDetailActions({ accountKey, initialAction, contract, opt
    create:open&&<a className={button} href={"/apps/personnel-contract-contract/add?renewFrom="+contract.id}><Plus size={16}/>Tạo mới</a>,
    appendix:open&&<button type="button" className={button} onClick={()=>setDialog("appendix")}><LinkSimple size={16}/>Phụ lục</button>,
    template:<AppendixTemplates key={contract.id} isContract manage={manage} canPay={contract.permissions.canViewSalary} item={{id:contract.id,code:contract.code??"HD"}} templates={templates} templateError={templateError}/>,
-   file:manage&&<a className={button} href="#contract-files-title"><Paperclip size={16}/>Thêm tài liệu</a>,
+   file:manage&&<ContractFileMenu id={contract.id}/>,
    edit:open&&<a className={button} href={"/apps/personnel-contract-contract/add?edit="+contract.id}><PencilSimple size={16}/>Sửa</a>,
    remove:open&&<button className={button} type="button" disabled={!contract.updatedAt} onClick={()=>setDeleting(true)}><Trash size={16}/>Xóa</button>,
    copy:open&&<a className={button} href={"/apps/personnel-contract-contract/add?copy="+contract.id}>Nhân bản</a>,
@@ -140,7 +141,7 @@ export function ContractDetailActions({ accountKey, initialAction, contract, opt
       {inline.map(render)}
       {manage&&<details ref={more} className={css.more}>
         <summary aria-label="Thao tác khác"><CaretDown size={15}/></summary>
-        <div className={css.menu} onClick={e=>{if(more.current && !(e.target as Element).closest("[data-template-menu]"))more.current.open=false}}>
+        <div className={css.menu} onClick={e=>{if(more.current && !(e.target as Element).closest("[data-template-menu],[data-scan-menu]"))more.current.open=false}}>
           {rest.map((g,i)=><Fragment key={i}>{g.map(render)}<hr/></Fragment>)}
           <button type="button" onClick={()=>setEditing("detail")}>Tùy chỉnh</button>
         </div>
@@ -158,6 +159,10 @@ function formatSize(size: number) {
 }
 
 export function ContractFilesPanel({ contract, appendix = false }: { contract: ContractDetail; appendix?: boolean }) {
+  return appendix ? <AppendixFilesPanel contract={contract} /> : <ContractScanPanel contract={contract} />;
+}
+
+function AppendixFilesPanel({contract}: {contract: ContractDetail}) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
@@ -172,7 +177,7 @@ export function ContractFilesPanel({ contract, appendix = false }: { contract: C
             {busy ? "Đang tải lên..." : "Tải bản scan"}
             <input
               type="file"
-              accept="application/pdf,image/*"
+              accept="application/pdf,image/png,image/jpeg,image/webp"
               disabled={busy}
               onChange={(event) => {
                 const file = event.target.files?.[0];
@@ -182,7 +187,7 @@ export function ContractFilesPanel({ contract, appendix = false }: { contract: C
                 body.append("file", file);
                 setError(null);
                 start(async () => {
-                  const result = await uploadContractScanAction(contract.id, body, appendix);
+                  const result = await uploadContractScanAction(contract.id, body, true);
                   if (!result.ok) return setError(result.error);
                   router.refresh();
                 });

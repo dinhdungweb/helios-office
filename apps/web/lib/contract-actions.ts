@@ -258,3 +258,12 @@ export async function terminateAppendixAction(
   revalidatePath("/apps/personnel-contract-appendix/view");
   return { ok: true };
 }
+
+export async function changeContractScanAction(contractId: string, fileId: string, value: string | FormData): Promise<Result> {
+  if (!ID.test(contractId) || !ID.test(fileId)) return { ok: false, error: "Yêu cầu không hợp lệ." };
+  const path = "/contracts/" + contractId + "/files/" + fileId;
+  const result = typeof value === "string" ? await send(path, "PATCH", { name: value }) : await send(path, "POST", value);
+  if (!result.ok) return result;
+  refresh(contractId);
+  return { ok: true };
+}

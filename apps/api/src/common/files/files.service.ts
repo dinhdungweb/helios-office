@@ -1,3 +1,4 @@
+import { validateScan } from "./contract-scan";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { StoredFile } from "@prisma/client";
@@ -48,6 +49,7 @@ export class FilesService {
   }
 
   async presignUpload(user: AuthenticatedUser, request: UploadRequest & {multipart?: boolean}) {
+    if (request.purpose === "contract_scan") throw new BadRequestException("Vui lòng tải trực tiếp bản scan để kiểm tra nội dung.");
     if(request.multipart && request.purpose!=="import_file")throw new BadRequestException("Chỉ hỗ trợ tải từng phần cho tệp import.");
     const file = await this.createPending(user, request);
     if(request.multipart){
@@ -71,6 +73,7 @@ export class FilesService {
     if (file.status === "ready") return publicFields(file);
     if (file.status !== "pending") throw new NotFoundException(`File ${fileId} was not found`);
 
+    if (file.purpose === "contract_scan") throw new BadRequestException("Vui lòng tải lại bản scan trực tiếp.");
     let stored = await this.storage.head(file.objectKey);
     if(!stored && file.purpose==="import_file" && file.checksum?.startsWith(UPLOAD_MARKER)){
       await this.storage.finishSpreadsheet(file.objectKey,file.checksum.slice(UPLOAD_MARKER.length),file.size);
@@ -99,6 +102,7 @@ export class FilesService {
 
   // Multipart fallback for scripts and integrations; the API holds the bytes, so keep it small.
   async uploadDirect(user: AuthenticatedUser, purpose: FilePurpose, ownerId: string, upload: { originalname: string; mimetype: string; size: number; buffer: Buffer }) {
+    if (purpose === "contract_scan") validateScan(upload);
     const file = await this.createPending(user, { fileName: upload.originalname, mimeType: upload.mimetype, size: upload.size, purpose, ownerId });
     const { etag } = await this.storage.put(file.objectKey, upload.buffer, file.mimeType);
     const ready = await this.prisma.storedFile.update({ where: { id: file.id }, data: { status: "ready", checksum: etag } });
@@ -124,6 +128,16 @@ export class FilesService {
       throw new ForbiddenException("You may not delete this file");
     }
 
+    if (file.purpose === "contract_scan") {
+      // A replacement keeps the public id. Never delete the new bytes via a stale request.
+      await this.storage.delete(file.objectKey);
+      const deleted = await this.prisma.storedFile.updateMany({
+        where: { id: file.id, objectKey: file.objectKey, status: file.status },
+        data: { status: "deleted", deletedAt: new Date() }
+      });
+      if (!deleted.count) throw new ConflictException("Tệp đã thay đổi. Hãy tải lại trang.");
+      return { id: file.id, deleted: true };
+    }
     await this.storage.delete(file.objectKey);
     await this.prisma.storedFile.update({ where: { id: file.id }, data: { status: "deleted", deletedAt: new Date() } });
     return { id: file.id, deleted: true };

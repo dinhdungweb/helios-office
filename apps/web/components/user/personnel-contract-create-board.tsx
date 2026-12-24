@@ -14,7 +14,7 @@ import {
   previewContractCodeAction,
   renewContractAction,
   updateContractAction,
-  uploadContractScanAction,
+  deleteContractScanAction,
   type ContractInput
 } from "@/lib/contract-actions";
 import type { ContractFormOptions } from "@/lib/contract-form-options";
@@ -23,7 +23,8 @@ import { WORK_MODE_OPTIONS, type ContractDetail } from "@/lib/contracts";
 import { formatMoney } from "@/lib/salary-profiles";
 import { contractToday, contractEnd } from "@/lib/contract-page-rules";
 import { formatDay } from "@/lib/employee-records";
-import { CaretDown, WarningCircle, MagnifyingGlass, UploadSimple, X } from "@/lib/icons";
+import { CaretDown, WarningCircle, MagnifyingGlass, UploadSimple, FileText, X } from "@/lib/icons";
+import { scanError, scanTypes, uploadScans } from "@/lib/contract-scans";
 import { RequestCloudPicker } from "./request-cloud-picker";
 import { SalaryGroupEditor, emptySalaryGroup, salaryGroupsPayload, type SalaryGroupDraft } from "./salary-group-editor";
 import css from "./contracts.module.css";
@@ -332,6 +333,8 @@ export function PersonnelContractCreateBoard({
   const [cloud, setCloud] = useState(false);
   const cloudId = useId();
   const [files, setFiles] = useState<File[]>([]);
+  const [removedScans, removeScans] = useState<string[]>([]);
+  const savedScans = mode === "edit" ? contract?.files?.filter(f => f.purpose === "contract_scan") ?? [] : [];
   const [error, setError] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
   const fileInput = useRef<HTMLInputElement | null>(null);
@@ -424,11 +427,9 @@ export function PersonnelContractCreateBoard({
 
   const addFiles = (items: FileList | File[] | null) => {
     const batch = Array.from(items ?? []);
-    if (batch.some((f) => f.size > 10 * 1024 * 1024 || !(f.type === "application/pdf" || f.type.startsWith("image/")))) {
-      setMissing(["Chỉ nhận PDF hoặc ảnh, tối đa 10 MB mỗi tệp."]);
-      return;
-    }
-    setFiles((current) => [...current, ...batch]);
+    const errors = batch.filter(scanError).map(file => file.name + " – " + scanError(file));
+    if (errors.length) setMissing(errors);
+    setFiles((current) => [...current, ...batch.filter(file => !scanError(file))]);
   };
 
   const slot = mode === "create" ? mode : mode + ":" + contract?.id;
@@ -449,6 +450,7 @@ export function PersonnelContractCreateBoard({
 
   const storeDraft = () => {
     if (!form.employeeId) return setMissing(["Nhân sự chưa nhập"]);
+    if (removedScans.length) return setError("Hãy hoàn tác gỡ tệp trước khi lưu nháp.");
     if (files.length) return setError("Bản nháp không lưu tệp. Hãy bỏ tệp đính kèm trước khi lưu nháp.");
     if (editor?.draft && !resume) return setError("Hãy mở hoặc xóa bản nháp trước khi lưu bản mới.");
     if (
@@ -475,6 +477,7 @@ export function PersonnelContractCreateBoard({
     });
   };
   const openDraft = () => {
+    if (removedScans.length) return setError("Hãy hoàn tác gỡ tệp trước khi mở bản nháp.");
     if (files.length) return setError("Hãy bỏ tệp đính kèm trước khi mở bản nháp.");
     startSaving(async () => {
       const response = await loadContractDraft(slot);
@@ -573,16 +576,20 @@ export function PersonnelContractCreateBoard({
         router.push(("/user/requests/detail?id=" + encodeURIComponent(result.requestId)) as Route);
         return;
       }
-      for (const file of files) {
-        const body = new FormData();
-        body.append("file", file);
-        const uploaded = await uploadContractScanAction(result.id, body);
-        if (!uploaded.ok) {
-          setError(`Đã lưu hợp đồng, nhưng chưa tải lên được ${file.name}: ${uploaded.error}`);
-          router.push(`/apps/personnel-contract-contract/view?ID=${result.id}` as Route);
-          return;
+      const failed = await uploadScans(result.id, files);
+      if (removedScans.length && mode === "edit" && result.id === contract?.id) {
+        // Never remove the original when the intended replacement did not upload.
+        if (failed.length) failed.push("Đã giữ các tệp cũ vì có tệp chưa tải được.");
+        else for (const scan of savedScans.filter(f => removedScans.includes(f.id))) {
+          try {
+            const deleted = await deleteContractScanAction(scan.id);
+            if (!deleted.ok) failed.push(scan.fileName + " – " + deleted.error);
+          } catch {
+            failed.push("Chưa xác nhận được việc gỡ " + scan.fileName);
+          }
         }
       }
+      if (failed.length) window.alert("Đã lưu hợp đồng. Kiểm tra các tệp sau trong mục Đính kèm.\n" + failed.join("\n"));
       router.push(`/apps/personnel-contract-contract/view?ID=${result.id}` as Route);
     });
   };
@@ -778,9 +785,10 @@ export function PersonnelContractCreateBoard({
           <p className="contract-form-hint" role="note">
             Hợp đồng cần được phê duyệt.{" "}
             {mode !== "edit" && (!allowCodeEdit || !form.code) && "Mã hợp đồng được cấp chính thức khi duyệt. "}
-            Sau khi duyệt, mở chi tiết hợp đồng và chọn <strong>Tải bản scan</strong> trong mục Đính kèm.
+            Sau khi duyệt, mở chi tiết hợp đồng và chọn <strong>Thêm tài liệu</strong>.
           </p>
         ) : (
+          <div className={css.scanForm}>
           <section
             className="personnel-create-attachment-dropzone"
             aria-label="Đính kèm"
@@ -802,7 +810,7 @@ export function PersonnelContractCreateBoard({
                   <input
                     ref={fileInput}
                     type="file"
-                    accept="application/pdf,image/*"
+                    accept={scanTypes}
                     multiple
                     onChange={(e) => {
                       addFiles(e.target.files);
@@ -828,24 +836,20 @@ export function PersonnelContractCreateBoard({
                   disabled={false}
                 />
               )}
-              {files.length ? (
-                <ul className="contract-form-files">
-                  {files.map((file, index) => (
-                    <li key={`${file.name}-${index}`}>
-                      <span>{file.name}</span>
-                      <button
-                        type="button"
-                        aria-label={`Bỏ ${file.name}`}
-                        onClick={() => setFiles((current) => current.filter((_, position) => position !== index))}
-                      >
-                        <X size={14} weight="duotone" aria-hidden="true" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
             </div>
           </section>
+          {savedScans.filter(file => !removedScans.includes(file.id)).map(file => (
+            <FormScan key={file.id} name={file.fileName} size={file.size} disabled={saving}
+              href={"/api/contract-scans/" + contract!.id + "?ids=" + file.id + "&inline=1"}
+              remove={() => removeScans(prev => [...prev, file.id])} />
+          ))}
+          {files.map((file,index) => (
+            <FormScan key={index} name={file.name} size={file.size} disabled={saving}
+              remove={() => setFiles(prev => prev.filter((_,i) => i !== index))} />
+          ))}
+          {removedScans.length > 0 && <button type="button" className="secondary-button" disabled={saving}
+            onClick={() => removeScans([])}>Hoàn tác gỡ {removedScans.length} tệp</button>}
+          </div>
         )}
 
         <Section title="Trường tùy biến">
@@ -923,4 +927,21 @@ export function PersonnelContractCreateBoard({
       </form>
     </main>
   );
+}
+
+function FormScan({name, size, href, remove, disabled}: {
+  name: string; size: number; href?: string; remove: () => void; disabled: boolean;
+}) {
+  const mb = size >= 1024 * 1024;
+  const label = name.replace(/\.[^.]+$/, "");
+  return <div className={css.formScan}>
+    <FileText size={40} weight="duotone" />
+    <div title={name}>
+      {href ? <a href={href} target="_blank" rel="noreferrer">{label}</a> : <span>{label}</span>}
+      <small>{Number((size / (mb ? 1048576 : 1024)).toFixed(2))}{mb ? " MB" : " KB"}</small>
+    </div>
+    <button title="Xóa đính kèm này" type="button" aria-label={"Bỏ " + name} disabled={disabled} onClick={remove}>
+      <X size={14} />
+    </button>
+  </div>;
 }

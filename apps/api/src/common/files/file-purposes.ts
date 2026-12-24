@@ -47,11 +47,13 @@ export function isFilePurpose(value: unknown): value is FilePurpose {
 }
 
 export function allowedMimeTypes(purpose: FilePurpose): readonly string[] {
+  if (purpose === "contract_scan") return ["application/pdf", ...IMAGE_MIME_TYPES];
   const kind: FileKind = FILE_PURPOSES[purpose].kind;
   return kind === "image" ? IMAGE_MIME_TYPES : kind === "spreadsheet" ? SPREADSHEET_MIME_TYPES : DOCUMENT_MIME_TYPES;
 }
 
 export function maxBytes(purpose: FilePurpose, limitsMb: { image: number; document: number }) {
+  if (purpose === "contract_scan") return Math.min(10, limitsMb.document) * 1024 * 1024;
   if (purpose === "import_file") return 100 * 1024 * 1024;
   return (FILE_PURPOSES[purpose].kind === "image" ? limitsMb.image : limitsMb.document) * 1024 * 1024;
 }

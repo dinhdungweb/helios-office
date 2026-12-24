@@ -781,9 +781,10 @@ modules:
         depends: [CT-10]
       - id: CT-12
         title: Upload bản scan hợp đồng đã ký
-        api: ["POST /contracts/:id/files"]
+        api: ["POST /contracts/:id/files", "PATCH /contracts/:id/files/:fileId", "POST /contracts/:id/files/:fileId", "GET /contracts/:id/scans", "DELETE /files/:id"]
+        ui: [/apps/personnel-contract-contract, /apps/personnel-contract-contract/view, /apps/personnel-contract-contract/add]
         status: done
-        note: "Phase 4 task 5: POST /contracts/:id/files (PDF / ảnh, tối đa 10 MB, purpose contract_scan); đọc: nhân viên đó + người xem được hợp đồng; xoá: người quản lý hợp đồng (DELETE /files/:id)"
+        note: "Bản scan PDF, JPEG, PNG, WebP tối đa 10 MB mỗi tệp. Nhân viên của hợp đồng và người được xem trong phạm vi có thể xem, in và tải. Quản lý đúng phạm vi được thêm, thay, đổi tên và xóa. Tải nhiều tệp thành ZIP tối đa 50 tệp và 40 MB. Không đổi trạng thái ký. Drive ngoài và văn thư chưa kết nối."
         depends: [CORE-11]
       - id: CT-13
         title: Cảnh báo hợp đồng sắp hết hạn (job hằng ngày + API)

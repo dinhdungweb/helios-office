@@ -1,6 +1,10 @@
+## 24/12/2026 · CT-12 · Bản scan hợp đồng
+
+Đã đối chiếu Trial và Helios QA. Xem docs/progress-changelog.md. Còn chờ xác nhận mở lại tài khoản giới hạn 13155, dọn đúng hợp đồng Trial 7337 kèm hai tệp giả và thử ghi bộ QA trên production. Không tự kích hoạt tài khoản tính phí. Không có migration.
+
 ## 24/12/2026 · CT-11 · Vị trí menu xuất biểu mẫu hợp đồng
 
-Đã đối chiếu vị trí menu trên Trial và kiểm tra co giãn ở 11 kích thước trên local. Cần hậu kiểm bản production mới với lựa chọn một, hai hợp đồng và chi tiết có thanh cuộn. Chỉ đo khung, không cần tạo hoặc tải hợp đồng thật. Xem docs/progress-changelog.md.
+Đã đối chiếu vị trí menu trên Trial và kiểm tra co giãn ở 11 kích thước trên local. Đã hậu kiểm production 8ce7c64 với lựa chọn một, hai hợp đồng và chi tiết có thanh cuộn. Đạt 44 lượt đo và kiểm tra riêng màn hình 390 px. Không tạo hoặc tải hợp đồng thật. Xem docs/progress-changelog.md.
 
 ## 24/12/2026 · CT-11 · Xuất biểu mẫu
 

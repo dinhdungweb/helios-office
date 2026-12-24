@@ -1,3 +1,4 @@
+import { ContractScansController } from "./contract-scans.controller";
 import { ContractSheetImports } from "./contract-sheet-imports";
 import { ContractImportController } from "./contract-import.controller";
 import { ContractExportController } from "./contract-export.controller";
@@ -27,7 +28,7 @@ import { ContractCatalogsService } from "./contract-catalogs.service";
 @Module({
   imports: [AuthModule, SalaryProfilesModule, NotificationsModule, ApprovalsModule],
   controllers: [
-    ContractImportController, ContractExportController, ContractsController, ContractAppendicesController, ContractTypesController, ContractTemplatesController,
+    ContractScansController, ContractImportController, ContractExportController, ContractsController, ContractAppendicesController, ContractTypesController, ContractTemplatesController,
     ContractSettingsController, ContractCatalogsController
   ],
   providers: [

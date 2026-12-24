@@ -733,7 +733,7 @@ export class ContractsService {
     const names = await this.appendixNames(row);
     const access = await this.salary.access(user, row.employeeId);
     const [files, renewals, salaryRows] = await Promise.all([
-      this.prisma.storedFile.findMany({ where: { purpose: { in: ["contract_scan", "contract_generated", ...(access.canView ? ["contract_generated_salary"] : [])] }, ownerId: row.id, status: "ready" }, select: { id: true, fileName: true, mimeType: true, size: true, createdAt: true }, orderBy: { createdAt: "asc" } }),
+      this.prisma.storedFile.findMany({ where: { purpose: { in: ["contract_scan", "contract_generated", ...(access.canView ? ["contract_generated_salary"] : [])] }, ownerId: row.id, status: "ready" }, select: { id: true, fileName: true, mimeType: true, size: true, createdAt: true, purpose: true, uploadedBy: { select: { displayName: true } } }, orderBy: { createdAt: "desc" } }),
       this.prisma.contract.findMany({ where: { OR: [{ renewedFromId: row.id }, ...(row.renewedFromId ? [{ id: row.renewedFromId }] : [])] }, select: { id: true, code: true, renewedFromId: true } }),
       access.canView ? this.salary.list(user, row.employeeId).then((history) => history.history.filter((item) => (item.sourceType === "contract" && item.sourceId === row.id) || (item.sourceType === "appendix" && row.appendices.some(a => a.id === item.sourceId && appendixPeriodIds(a).includes(item.id))))) : this.salary.contractPartyPeriods(user, row)
     ]);
@@ -796,7 +796,7 @@ export class ContractsService {
         throw new ConflictException("Không thể xóa hợp đồng đã ký hoặc có dữ liệu lương.");
       }
       if (row.fileUrl || row._count.comments ||
-          await tx.storedFile.count({ where: { ownerId: id, purpose: { in: ["contract_scan", "contract_generated", "contract_generated_salary"] } } }) ||
+          await tx.storedFile.count({ where: { ownerId: id, NOT: { purpose: "contract_scan", status: "deleted" }, purpose: { in: ["contract_scan", "contract_generated", "contract_generated_salary"] } } }) ||
           await tx.salaryProfile.count({ where: { sourceType: "contract", sourceId: id } })) {
         throw new ConflictException("Hợp đồng có dữ liệu liên quan (lương, tài liệu hoặc thảo luận). Không thể xóa.");
       }
