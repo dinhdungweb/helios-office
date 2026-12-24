@@ -6,7 +6,6 @@ import {profileData} from "./profile-data";
 import {leaveReportRequest} from "@/lib/leave-report-api";
 import {getInsuranceData} from "@/lib/contract-actions";
 import {PeriodTable,Usage,type PersonalReport} from "../attendance/personal-leave";
-import leaveStyle from "../attendance/personal-leave.module.css";
 import css from "./profile-detail.module.css";
 import { ImportedHistory, readHistory, HistoryPanels } from "./imported-history";
 import {formatMinimumWageAmount} from "@/lib/minimum-wage-format";
@@ -109,7 +108,7 @@ const profileTabs: ProfileTabItem[] = [
   { key: "resume", label: "Sơ yếu lý lịch" },
   { key: "work", label: "Công việc & Hợp đồng" },
   { key: "allowance", label: "Lương & Phụ cấp" },
-  { key: "furlough", label: "Phép năm" },
+  { key: "furlough", label: "Thông tin phép" },
   { key: "benefit", label: "Bảo hiểm & Phúc lợi" }
 ];
 
@@ -1423,30 +1422,20 @@ async function ProfileFurloughContent({ employee }: { employee: EmployeeDirector
     );
   const { annual, months, history } = result.data;
   return (
-    <section className={css.leave} aria-label="Phép năm">
-      {annual.length || months.length ? (
-        <>
-          {[false, true].map((monthly) => {
-            const label = monthly ? "Thông tin phép tháng" : "Thông tin phép năm";
-            return (
-              <ProfilePanel key={label} title={label} id={monthly ? "profile-leave-month" : "profile-leave-year"}>
-                <div className={leaveStyle.content}>
-                  <PeriodTable rows={monthly ? months : annual} monthly={monthly} embedded />
-                </div>
-              </ProfilePanel>
-            );
-          })}
-        </>
-      ) : (
-        <p className={css.empty}>Chưa có dữ liệu phép.</p>
-      )}
-      {history.length > 0 && (
-        <ProfilePanel title="Lịch sử sử dụng phép" id="profile-leave-usage">
-          <div className={leaveStyle.content}>
-            <Usage rows={history} />
-          </div>
+    <section className="employee-profile-furlough-grid" aria-label="Thông tin phép">
+      <div className="employee-profile-column">
+        <ProfilePanel title="Thông tin phép năm" id="profile-furlough-year">
+          <PeriodTable rows={annual} embedded />
         </ProfilePanel>
-      )}
+        <ProfilePanel title="Thông tin phép tháng" id="profile-furlough-month">
+          <PeriodTable rows={months} monthly embedded />
+        </ProfilePanel>
+      </div>
+      <aside className="employee-profile-column" aria-label="Lịch sử sử dụng phép">
+        <ProfilePanel title="Lịch sử sử dụng" id="profile-furlough-history">
+          <Usage rows={history} embedded />
+        </ProfilePanel>
+      </aside>
     </section>
   );
 }

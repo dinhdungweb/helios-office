@@ -1,3 +1,9 @@
+## 24/12/2026 · HR-45 · Trả lại bố cục lương và phép trước e4a934e
+
+Đã mở lại Lương & Phụ cấp và Phép năm trong hồ sơ 13161 trên 1Office Trial. Theo yêu cầu, lấy giao diện HOFF ở 10f6f06 làm chuẩn cho hai tab. Giữ dữ liệu theo quyền, bộ chọn năm và chi tiết tháng. Dùng biểu đồ đường, lưới 12 tháng, các thẻ có biểu tượng và lịch sử theo năm. Tháng chưa có phiếu không được coi là lương bằng 0. Đổi tên tab thành Thông tin phép, xếp bảng năm và tháng trong cột trái, lịch sử sử dụng trong cột phải. Giữ đường dẫn số dư phép cá nhân và quyền mở tab ở hồ sơ quản trị.
+
+Đã thử HOFF cục bộ cùng hồ sơ Chrome, dùng dữ liệu giả lập có 11 tháng lương và kỳ phép qua năm. Kiểm tra trực quan, chọn năm, mở tháng có và chưa có phiếu, thu mở lịch sử, thu mở riêng bảng năm, kiểm tra 19 cột năm và 20 cột tháng cuộn ngang. TypeScript web, ESLint và 219 kiểm thử chính sách giao diện đều đạt. Không thay đổi API hay dữ liệu.
+
 ## 24/12/2026 · CT-11 · Xuất biểu mẫu hợp đồng
 
 Chọn hai hợp đồng QA trên Trial nhận ZIP với hai Word, mỗi tên bắt đầu bằng ID hợp đồng trong ngoặc vuông. Helios cho tải ZIP Word hoặc PDF, xem trước bằng PDF gộp nội bộ, tối đa 50 hợp đồng mỗi lần. Kiểm tra quyền từng dòng, không trả tệp khi có dòng ngoài phạm vi. Cho xuất mẫu ký số trên hợp đồng, giữ nguyên quyền và chưa kết nối dịch vụ ký.

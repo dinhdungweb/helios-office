@@ -73,6 +73,71 @@ function reason(entry: Entry) {
       : "phép năm";
   return (entry.amount < 0 ? "Trừ " : "Cộng ") + name;
 }
+function ProfileLeaveTable({ rows, monthly }: { rows: Period[]; monthly: boolean }) {
+  const type = monthly ? "tháng" : "năm";
+  const hints = ["Tổng số ngày phép của kỳ", "Phép chuyển từ kỳ trước", "Phép được hưởng theo thâm niên"];
+  const help = (text: string) => <span className="profile-leave-help" title={text} aria-label={text}>?</span>;
+  const value = (n: number, tone?: string) => (
+    <span className={"profile-leave-value profile-leave-value--" + (tone ?? (n < 0 ? "danger" : "default"))}>
+      {balance.format(n)}
+    </span>
+  );
+  return (
+    <div className="profile-leave-table-shell" tabIndex={0} role="region" aria-label={"Bảng thông tin phép " + type + " có thể cuộn ngang"}>
+      <table className={"profile-leave-table profile-leave-table--" + (monthly ? "month" : "year")}>
+        <thead>
+          <tr>
+            <th rowSpan={2} scope="col">{monthly ? "Tháng" : "Năm"}</th>
+            <th rowSpan={2} scope="col">Tổng tồn {help("Số ngày phép còn lại")}</th>
+            {groups.map((g, i) => (
+              <Fragment key={g}>
+                <th scope="colgroup" colSpan={monthly && g === "seniority" ? 5 : 4}>
+                  {labels[i]} {hints[i] && !(monthly && g === "seniority") && help(hints[i])}
+                </th>
+                {g === "total" && <th rowSpan={2} scope="col">Phép ứng</th>}
+              </Fragment>
+            ))}
+          </tr>
+          <tr>
+            {groups.map(g => (
+              <Fragment key={g}>
+                <th scope="col">{monthly || g === "seniority" ? "Hiện tại" : "Tổng"}</th>
+                {monthly && g === "seniority" && <th scope="col">Lũy kế</th>}
+                {metrics.map(label => <th scope="col" key={label}>{label}</th>)}
+              </Fragment>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(r => (
+            <tr key={r.start}>
+              <th scope="row"><strong>{monthly ? r.month + "/" : ""}{r.year}</strong>
+                <span title={date(r.start) + " - " + date(r.end)}>{date(r.start).slice(0,5)} - {date(r.end).slice(0,5)}</span>
+              </th>
+              <td>{value(r.remaining, "success")}</td>
+              {groups.map(g => {
+                const { total, used, expired, closing } = r[g];
+                const split = monthly && g === "seniority";
+                const color = g === "carryover" ? "purple" : g === "total" ? undefined : g;
+                const endColor = g === "seniority" ? undefined : color;
+                return <Fragment key={g}>
+                  <td>{value(split ? total - r.prior : total, color)}</td>
+                  {split && <td>{value(r.prior, color)}</td>}
+                  <td>{value(used, g === "total" || g === "annual" ? "danger" : color)}</td>
+                  <td>{value(expired, endColor)}</td>
+                  <td>{value(closing, endColor)}</td>
+                  {g === "total" && <td>{value(r.advance)}</td>}
+                </Fragment>;
+              })}
+            </tr>
+          ))}
+          {!rows.length && <tr><td colSpan={monthly ? 20 : 19}>Chưa có dữ liệu phép {type}.</td></tr>}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function PeriodTable({
   embedded = false,
   rows,
@@ -82,9 +147,10 @@ export function PeriodTable({
   monthly?: boolean;
   embedded?: boolean;
 }) {
+  if (embedded) return <ProfileLeaveTable rows={rows} monthly={monthly} />;
   return (
     <section className={css.card}>
-      {!embedded && <h2>Thông tin phép {monthly ? "tháng" : "năm"}</h2>}
+      <h2>Thông tin phép {monthly ? "tháng" : "năm"}</h2>
       <div className={monthly ? css.monthly : css.grid}>
         <table>
           <thead>
@@ -149,7 +215,28 @@ export function PeriodTable({
     </section>
   );
 }
-export function Usage({ rows }: { rows: Entry[] }) {
+export function Usage({ rows, embedded = false }: { rows: Entry[]; embedded?: boolean }) {
+  if (embedded) return (
+    <div className="profile-leave-history" role="list" aria-label="Lịch sử sử dụng phép">
+      {rows.map((h, index) => {
+        const positive = h.amount >= 0;
+        const meta = [h.expires && "Hạn: " + date(h.expires), h.note].filter(Boolean).join(" · ");
+        return (
+          <article className={"profile-leave-history-item profile-leave-history-item--" + (positive ? "success" : "danger")} role="listitem" key={h.date + "-" + index}>
+            <span className="profile-leave-history-marker" aria-hidden="true">{positive ? "↗" : "↘"}</span>
+            <div>
+              <time dateTime={h.date}>{date(h.date)}</time>
+              <section className="profile-leave-history-card">
+                <div><h3>{reason(h)}</h3><strong>{h.amount > 0 ? "+" : ""}{balance.format(h.amount)} Ngày</strong></div>
+                {meta && <p>{meta}</p>}
+              </section>
+            </div>
+          </article>
+        );
+      })}
+      {!rows.length && <div role="listitem">Chưa có lịch sử sử dụng phép.</div>}
+    </div>
+  );
   return (
     <div className={css.history}>
       <table>
