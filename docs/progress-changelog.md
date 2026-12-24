@@ -1,3 +1,9 @@
+## 24/12/2026 · HR-02 · Tài khoản HOffice trong hồ sơ
+
+Thông tin chung và Công việc & Hợp đồng hiển thị tên đăng nhập tài khoản liên kết. Nếu thiếu username, hiện email tài khoản đầy đủ. Nếu thiếu cả hai, hiện --. Áp dụng cho hồ sơ quản lý và cá nhân. Khi cấp tài khoản cùng hồ sơ, lưu username trả về từ dịch vụ xác thực. Không sửa tài khoản đã tạo, không đổi thông tin đăng nhập, không cần migration.
+
+Đã mở Trial trên Chrome, xem vị trí trường và giá trị -- tại Thông tin chung của hồ sơ không có tài khoản hiển thị. Chưa xác nhận được hồ sơ có username trên Trial. Cùng Chrome, HOFF cục bộ với dữ liệu mô phỏng đã kiểm tra hai tab với username khác họ tên và email. Kiểm tra thêm hồ sơ chỉ có email và hồ sơ chưa có tài khoản ở Thông tin chung. 2.613 ca API, 215 ca UI policy và kiểm tra kiểu API, web đạt. Không thao tác trên tài khoản thật.
+
 ## 24/12/2026 · HR-17 và HR-39 · Nghỉ việc trong Trạng thái
 
 Trên Chrome, hồ sơ đang làm việc của 1Office Trial có Trạng thái → Nghỉ việc, Từ ngày, Đến ngày bị vô hiệu hóa, Lý do nghỉ và Trạng thái bàn giao. Không có khối Cho nghỉ việc riêng. Đã hủy biểu mẫu, không lưu dữ liệu Trial.

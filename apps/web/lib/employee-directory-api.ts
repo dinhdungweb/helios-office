@@ -44,6 +44,7 @@ export type EmployeeDirectoryRecord = {
   accountId?: string | null;
   accountEmail?: string | null;
   accountStatus?: "pending_activation" | "active" | "closed" | null;
+  accountUsername?: string | null;
   accountDisplayName?: string | null;
   accountRole?: "system_admin" | "user" | null;
   accountCreatedAt?: string | null;

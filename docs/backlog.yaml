@@ -411,7 +411,7 @@ modules:
         title: Chi tiết hồ sơ nhân sự
         api: ["GET /employees/:id"]
         status: done
-        note: "18/12 Hồ sơ quản trị và cá nhân hiển thị tên loại lao động và cấp bậc. Vẫn đọc được mã chức danh đã lưu từ form cũ."
+        note: "18/12 Hồ sơ quản trị và cá nhân hiển thị tên loại lao động và cấp bậc. Vẫn đọc được mã chức danh đã lưu từ form cũ. 24/12 Tài khoản HOffice hiển thị tên đăng nhập ở Thông tin chung và Công việc & Hợp đồng, dùng email tài khoản đầy đủ nếu thiếu username."
       - id: HR-03
         title: Tạo hồ sơ (tuỳ chọn cấp tài khoản kèm theo)
         api: ["POST /employees"]

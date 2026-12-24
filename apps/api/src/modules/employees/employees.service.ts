@@ -351,6 +351,7 @@ export class EmployeesService {
           const account = await tx.userAccount.create({
             data: {
               keycloakUserId: provisionedAccount?.id ?? `local-${keycloakIdentity}`,
+              username: provisionedAccount?.username ?? keycloakIdentity,
               email: dto.account.email,
               displayName: dto.fullName,
               roles: [dto.account.adminRole ?? "user"],
@@ -2163,6 +2164,7 @@ export class EmployeesService {
       managerName: employee.manager?.fullName ?? null,
       managerCode: employee.manager?.code ?? null,
       accountId: employee.userAccount?.id ?? null,
+      accountUsername: employee.userAccount?.username ?? null,
       accountEmail: employee.userAccount?.email ?? null,
       accountStatus: employee.userAccount?.accountStatus ?? null,
       accountDisplayName: employee.userAccount?.displayName ?? null,

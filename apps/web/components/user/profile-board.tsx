@@ -1,6 +1,6 @@
 import { ImportedHistory } from "./imported-history";
 import {formatMinimumWageAmount} from "@/lib/minimum-wage-format";
-import { employeeGenderLabel, employeeJobTitleLabel, employeePositionLabel, employeeTypeLabel } from "@/lib/employee-profile-display";
+import { employeeGenderLabel, employeeJobTitleLabel, employeeLoginLabel, employeePositionLabel, employeeTypeLabel } from "@/lib/employee-profile-display";
 import {EmployeeEmploymentStatusButton} from "./employee-employment-status";
 import {
   ArrowSquareOut,
@@ -119,7 +119,7 @@ const profileRows: ProfileInfoRow[] = [
   { label: "Nguyên quán", value: "--", icon: HouseLine },
   { label: "Giới tính", value: "Nam", icon: GenderMale },
   { label: "Hôn nhân", value: "Độc thân", icon: Star },
-  { label: "Tài khoản HOffice", value: "dungdd", icon: UserCircle }
+  { label: "Tài khoản HOffice", value: "--", icon: UserCircle }
 ];
 
 function profileValue(employee: EmployeeDirectoryRecord | undefined, key: string) {
@@ -157,8 +157,6 @@ function employeeProfileRows(employee?: EmployeeDirectoryRecord): ProfileInfoRow
     return profileRows;
   }
 
-  const accountName = employee.accountDisplayName ?? employee.accountEmail?.split("@")[0] ?? "--";
-
   return [
     { label: "Email", value: resumeEmail(employee.profileData, employee.accountEmail), icon: EnvelopeSimple },
     { label: "Điện thoại", value: profileValue(employee, "phone"), icon: Phone, variant: "phone" },
@@ -166,7 +164,7 @@ function employeeProfileRows(employee?: EmployeeDirectoryRecord): ProfileInfoRow
     { label: "Nguyên quán", value: profileValue(employee, "hometown"), icon: HouseLine },
     { label: "Giới tính", value: employeeGenderLabel(employee.profileData?.gender), icon: GenderMale },
     { label: "Hôn nhân", value: maritalLabels[profileValue(employee, "maritalStatus")] ?? profileValue(employee, "maritalStatus"), icon: Star },
-    { label: "Tài khoản HOffice", value: accountName, icon: UserCircle }
+    { label: "Tài khoản HOffice", value: employeeLoginLabel(employee), icon: UserCircle }
   ];
 }
 
@@ -313,7 +311,7 @@ const workInfoFields: Array<{ label: string; value: string; variant?: "status" }
   { label: "Nơi làm việc", value: "--" },
   { label: "Cấp bậc", value: "--" },
   { label: "Mã đồng bộ", value: "--" },
-  { label: "Tài khoản HOffice", value: "dungdd (26/02/2024)" },
+  { label: "Tài khoản HOffice", value: "--" },
   { label: "Nhóm người dùng", value: "Nhóm Nhân viên Basic" }
 ];
 
@@ -1098,7 +1096,7 @@ function WorkInfoPanel({ employee, rankLabel }: { employee?: EmployeeDirectoryRe
     { label: "Cấp bậc", value: rankLabel },
     { label: "Mã đồng bộ", value: profileValue(employee, "syncCode") },
     { label: "Mã chấm công", value: employee.attendanceCode ?? "--" },
-    { label: "Tài khoản HOffice", value: employee.accountEmail ?? "--" }
+    { label: "Tài khoản HOffice", value: employeeLoginLabel(employee) }
   ] : workInfoFields;
   return (
     <ProfilePanel title="Công việc" id="profile-work-info">

@@ -6,6 +6,10 @@ export function educationLevelNames(items: readonly { name: string; sortOrder?: 
     .map(item => item.name);
 }
 
+export function employeeLoginLabel(employee: { accountUsername?: string | null; accountEmail?: string | null }) {
+  return employee.accountUsername?.trim() || employee.accountEmail?.trim() || "--";
+}
+
 type Profile = {
   profileData?: Record<string, unknown> | null;
   employeeType?: string | null;

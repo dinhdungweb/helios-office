@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { educationLevelNames, employeeEditorTypeOptions, employeeGenderLabel, employeeJobTitleLabel, employeePositionLabel, employeeRankLabel, employeeTypeLabel, employeeTypeOptions, isProbationEmployee } from './employee-profile-display.ts';
+import { educationLevelNames, employeeEditorTypeOptions, employeeGenderLabel, employeeJobTitleLabel, employeeLoginLabel, employeePositionLabel, employeeRankLabel, employeeTypeLabel, employeeTypeOptions, isProbationEmployee } from './employee-profile-display.ts';
 
 test('HR-24 active levels are available with both employee and administrator responses', () => {
   const options = [
@@ -80,4 +80,13 @@ test('HR-01 gender labels agree with the profile and do not invent an unset valu
   assert.equal(employeeGenderLabel('male'), 'Nam');
   assert.equal(employeeGenderLabel('other'), 'Khác');
   assert.equal(employeeGenderLabel(undefined), '--');
+});
+
+test('HR-02 shows the login rather than a display name or a guessed email prefix', () => {
+  const profile = { accountDisplayName: 'Hồ sơ QA', accountEmail: 'other@example.test' };
+  assert.equal(employeeLoginLabel({ ...profile, accountUsername: ' qa.login ' }), 'qa.login');
+  assert.equal(employeeLoginLabel({ ...profile, accountUsername: '  ' }), 'other@example.test');
+  assert.equal(employeeLoginLabel({ accountUsername: 'login@example.test' }), 'login@example.test');
+  assert.equal(employeeLoginLabel({ ...profile, accountEmail: null }), '--');
+  assert.equal(employeeLoginLabel({}), '--');
 });

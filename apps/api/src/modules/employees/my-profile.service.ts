@@ -61,7 +61,7 @@ export class MyProfileService {
       departmentId: row.departmentId, department: row.department, departmentCode: row.departmentCode,
       positionId: row.positionId, positionName: row.positionName, jobTitleId: row.jobTitleId,
       jobTitleName: row.jobTitleName, managerName: row.managerName, managerCode: row.managerCode,
-      accountEmail: row.accountEmail, accountDisplayName: row.accountDisplayName,
+      accountUsername: row.accountUsername, accountEmail: row.accountEmail, accountDisplayName: row.accountDisplayName,
       profileData: row.profileData, documents: row.documents, contracts: row.contracts
     };
     return { employee, records, salary, options: { departments, positions, jobTitles, jobLevels } };
